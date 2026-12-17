@@ -12,7 +12,7 @@ import (
 	"sync"
 	"testing"
 
-	"craftland/compiler/internal/contract"
+	"craftland/compiler/contract"
 	"craftland/compiler/internal/testenv"
 )
 

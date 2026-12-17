@@ -2,7 +2,7 @@
 
 Go module `craftland/compiler` — trái tim của toolchain: compiler FCG tất định, dialect descriptor, parser/index, symbolic HIR, allocator, emit, validator độc lập và cache engine (L1/L2/L3).
 
-- **Trạng thái:** R1 hoàn thành (compiler core + contract + dialect; gate T1 + parity fixture pass, `E-003`). Tiếp theo: R2.
+- **Trạng thái:** R2 core hoàn thành (R1 core + L1/L3 cache + public backend/contract + wrapper mỏng; `E-005`). Tiếp theo: T3 Studio/pilot (R3).
 - **Stack:** Go 1.27.5, stdlib-only.
 - **Boundary:** chỉ import stdlib + package nội bộ `craftland/compiler/...`; không biết argv/env Studio; không chứa JS; không gọi compiler stock lúc runtime.
 
@@ -10,18 +10,22 @@ Go module `craftland/compiler` — trái tim của toolchain: compiler FCG tất
 
 ```text
 compiler/
-├─ cmd/fcbackend/            # CLI backend: snapshot → compile → validate → output/proof
+├─ contract/                  # public leaf: PreparedInputs, BundleIdentity, VerifiedBundle, Proof, CompilerBackend
+├─ backend/                   # public API cho wrapper: LoadInputs + Backend adapter
+├─ cache/                     # L3 exact-bundle store: Open/Get/Put/Prune, verify/proof/namespace
+├─ cmd/fcbackend/             # CLI backend: snapshot → compile → validate → output/proof
 ├─ testdata/
 │  ├─ fixtures/{mini,invalid,enums}/Assets/*.{fcg,fcc}
-│  └─ golden/mini-synthetic.json
+│  ├─ toolchain/              # toolchain hermetic cho T1
+│  ├─ corpus/                 # 19 fixture parity T2
+│  └─ golden/mini-{synthetic,hermetic}.json
 └─ internal/
-   ├─ contract/              # PreparedInputs, BundleIdentity, VerifiedBundle, Backend, proof
    ├─ dialect/               # descriptor OB56/1.14.0, profiles.json + ImplicitEnumValues
    ├─ compwire/              # codec wire duy nhất + fuzz/roundtrip tests
    ├─ snapshot/              # đọc/chuẩn hóa input, hash, verify drift
    ├─ generation/            # toolchain/registry/EditorGen bindings + hash helpers
    ├─ pathutil/              # path/hash tiện ích nội bộ
-   ├─ compiler/              # parser/{grammar,antlr,lexer,gen}, index, bind/HIR, alloc, emit, manifest, api
+   ├─ compiler/              # parser/{grammar,antlr,lexer,gen}, index, L1 parse cache, bind/HIR, alloc, emit, manifest, api
    └─ validate/              # validator độc lập (không import compiler/emit)
 ```
 

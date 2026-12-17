@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
+	"craftland/compiler/contract"
 	engine "craftland/compiler/internal/compiler"
 	wire "craftland/compiler/internal/compwire"
-	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/generation"
 	"craftland/compiler/internal/testenv"
 	"craftland/compiler/internal/validate"

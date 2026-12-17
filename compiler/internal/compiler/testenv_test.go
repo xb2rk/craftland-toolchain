@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"craftland/compiler/internal/contract"
+	"craftland/compiler/contract"
 	"craftland/compiler/internal/snapshot"
 )
 

@@ -13,7 +13,7 @@ import (
 	"sort"
 	"strings"
 
-	"craftland/compiler/internal/contract"
+	"craftland/compiler/contract"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/generation"
 )

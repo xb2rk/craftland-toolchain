@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"craftland/compiler/internal/contract"
+	"craftland/compiler/contract"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/generation"
 	"craftland/compiler/internal/snapshot"
@@ -125,7 +125,11 @@ func (b *Backend) Compile(ctx context.Context, in contract.PreparedInputs, opts 
 	if err != nil {
 		return fail(err, nil)
 	}
-	idx, err := buildProjectIndexContext(ctx, in.AssetsDir, true, startBundleProfile(), workers)
+	var parseCache *l1ParseCache
+	if opts.ParseCacheDir != "" {
+		parseCache = openParseCache(opts.ParseCacheDir)
+	}
+	idx, err := buildProjectIndexCached(ctx, in.AssetsDir, true, startBundleProfile(), workers, parseCache, d.ID)
 	if err != nil {
 		return fail(err, nil)
 	}

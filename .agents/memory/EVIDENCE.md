@@ -70,6 +70,28 @@
 - **Bổ sung R1.2 (2026-12-18):** refactor file lớn (index/emitgraph/binding/manifest/validate), xóa driver lab + delta shadow analysis dead code, chuyển helper editorgen test ra khỏi production, thu gọn `internal/generation` bỏ wrapper legacy, truyền `context.Context` qua snapshot/index/generate với `TestHermeticCompileCanceledContext`; `go test ./compiler/... ./tools/...` pass (bao gồm 19/19 corpus parity).
 - **Fixture/test/ADR cập nhật:** `compiler/testdata/toolchain/*`; `compiler/testdata/golden/mini-hermetic.json`; `compiler/testdata/corpus/*`; `compiler/internal/testenv`; `compiler/internal/dialect/profiles.json`; `compiler/internal/compiler/{api,builtin_cache,builtin_libraries,manifest,alloc,editorgen,bundle_files,parity_test,hermetic_test,benchmark_test,ast,index,paths,emit,emitgraph,emit_lower,binding,binding_calls,binding_types,dependency,compiler_contract}.go`; `compiler/internal/generation/*`; `compiler/internal/snapshot/snapshot.go`; `compiler/internal/validate/{validate,graph,resolve}.go`.
 
+## E-005 - R2: L1/L3 cache + wrapper mỏng, concurrent/atomic/fallback
+
+- **Ngày:** 2026-12-18
+- **Môi trường:** Windows; Go 1.27.5; Node 24.22.3; npm 12.0.2. Oracle OB56 `3349e38d.` (1.14.0); toolchain thật `resources/LocalData/Utilities/UGCLanguage/release`.
+- **Mục tiêu:** hiện thực R2 core - public contract/backend/cache, L1 parse cache đĩa, L3 exact bundle store, wrapper mỏng route/lock/telemetry/fallback; giữ T1/T2 xanh.
+- **Lệnh:**
+  - `go test ./compiler/... ./tools/... -count=1`
+  - `cd wrapper; go test -race ./... -count=1`
+  - `go test -race ./compiler/cache ./compiler/internal/compiler -run 'TestParseCache|TestHermeticCompileWithParseCache|TestPrune|TestConcurrentPutGet' -count=1`
+  - `go test ./compiler/internal/compiler -run '^$' -bench 'BenchmarkIndexHermeticMiniNoCache|BenchmarkIndexHermeticMiniParseCacheWarm|BenchmarkCompileHermeticMini$' -benchtime=20x -benchmem`
+  - `go run ./tools/cmd/crafttool verify`
+  - smoke thật: build `wrapper/cmd/fcwrap`, chạy trên bản copy `compiler/testdata/fixtures/mini/Assets` với `FC_WRAPPER_STOCK=<OB56>`, `FC_CACHE_DIR=<temp>` và fixture EditorGen tạm (seed 100017); chạy Preview 2 lần, Publish 1 lần.
+- **Kết quả (2026-12-18):**
+  - **L1 parse cache:** `TestParseCacheOnlyReparsesChangedFile` pass - lần đầu 5 miss/5 store, lần hai 5 hit, sửa đúng `Alias.fcc` chỉ miss 1 + hit 4; đổi dialect scope miss lại 5. `TestParseCacheCorruptEntryRemovedAndRebuilt`: xóa entry hỏng rồi rebuild, lần sau 5 hit; `TestParseCacheSkipsParseErrorsAndBadEntries`: parse error không cache, trailing-data/bad digest bị reject+xóa; `TestHermeticCompileWithParseCache`: compile 2 lần giống identity/proof/output, tạo 5 entry L1.
+  - **L1 benchmark (hermetic mini, 4 worker):** no cache 35.61 ms/op, 30.65 MB/op, 415k allocs; warm cache 1.34 ms/op, 130 KB/op, 1.48k allocs (~26x nhanh hơn, ~235x ít allocation). `BenchmarkCompileHermeticMini` 51.76 ms/op, 33.86 MB/op (chưa bật L1).
+  - **L3 cache:** `compiler/cache` pass roundtrip, producer namespace isolation, tamper file/metadata/trailing/extra/missing/stale, reject unvalidated/producer mismatch/missing manifest/bad proof/StringCollection/path traversal/absolute path, prune oldest + protect recent entry, concurrent Put/Get; race pass.
+  - **Wrapper:** `wrapper` tests pass (race pass) - argv/delegated table gồm Publish/`-c`/`-k`/`-m`/`-beta`/help/version/agent/session/elog/unknown/multi-input; Preview compile rồi cache hit + atomic output swap/stale cleanup; snapshot/compile/validation/output/symbol fallback stock với argv gốc; cache corruption rebuild + warning; lock mutual exclusion/timeout/cancel/stale reclaim/heartbeat/token-safe release; hai build đồng thời cùng project serialize, một compile một hit; lock busy trả exit 1 route error; telemetry JSONL đủ schema.
+  - **Real smoke (OB56 + toolchain thật, fixture mini):** Preview lần 1 route `emitter-compile` exit 0 (6 files/2432 bytes, ~507 ms gồm `go run`); lần 2 route `emitter-cache-hit` exit 0 (6 files/2432 bytes, ~119 ms); 5 entry L1; Publish route `stock-direct` giữ nguyên exit code stock (exit 2 do fixture EditorGen tối giản thiếu field stock yêu cầu - wrapper không can thiệp).
+  - **T2 corpus:** 19/19 fixture pass canonical parity với stock sau thay đổi contract/cache/wrapper (`TestParityCorpusWithStock`).
+- **Kết luận:** R2 core đạt gate T1 + corpus T2; T3 Studio/PVZ và cutover chuyển R3. L2 bound HIR cache chưa bật vì chưa có bằng chứng phần bind/emit đáng tối ưu sau L1 + builtin index cache.
+- **Fixture/test/ADR cập nhật:** `compiler/cache/cache.go`, `compiler/cache/cache_test.go`; `compiler/contract/{contract,hash}.go`; `compiler/backend/backend.go`; `compiler/internal/compiler/{parse_cache.go,parse_cache_test.go,index.go,api.go,repo_guard_test.go,benchmark_test.go}`; `wrapper/internal/fcwrap/{args,run,lock,output,telemetry,args_test,lock_test,run_test}.go`; `wrapper/go.mod`; `go.work`; `D-013`; `PHASE-2-CACHE-WRAPPER.md`.
+
 ## Mẫu ghi mới
 
 ```text
