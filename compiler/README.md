@@ -2,7 +2,7 @@
 
 Go module `craftland/compiler` — trái tim của toolchain: compiler FCG tất định, dialect descriptor, parser/index, symbolic HIR, allocator, emit, validator độc lập và cache engine (L1/L2/L3).
 
-- **Trạng thái:** R2 core + R2.5 B1 hoàn thành (R1 core + L1/L2/L3 cache + public backend/contract + wrapper mỏng; P2 parameterized CLI xong). Tiếp theo: R3 Studio/pilot.
+- **Trạng thái:** R2 core + R2.5 B1 + P2 + P3 code hoàn thành (R1 core + L1/L2/L3 cache + public backend/contract + wrapper mỏng; P2 parameterized CLI; P3 canonical parity comparator `backend.CompareOutputs` dùng chung T2 + wrapper shadow). Tiếp theo: T3 Studio thủ công, P4 corpus/reject parity.
 - **Stack:** Go 1.27.5, stdlib-only.
 - **Boundary:** chỉ import stdlib + package nội bộ `craftland/compiler/...`; không biết argv/env Studio; không chứa JS; không gọi compiler stock lúc runtime.
 
@@ -11,7 +11,7 @@ Go module `craftland/compiler` — trái tim của toolchain: compiler FCG tất
 ```text
 compiler/
 ├─ contract/                  # public leaf: PreparedInputs, BundleIdentity, VerifiedBundle, Proof, CompilerBackend
-├─ backend/                   # public API cho wrapper: LoadInputs + Backend adapter
+├─ backend/                   # public API cho wrapper: LoadInputs + Backend adapter + CompareOutputs (canonical parity)
 ├─ cache/                     # L3 exact-bundle store: Open/Get/Put/Stats/Prune/Clean, verify/proof/namespace
 ├─ cmd/fcbackend/             # CLI backend: snapshot → compile → validate → output/proof (flag > FC_BACKEND_* > default)
 ├─ cmd/fccache/               # CLI quản lý L3 cache: stats/clean/prune
@@ -44,6 +44,7 @@ compiler/
 - `contract.CompileOptions` nhận `Workers` + `ParseCacheDir` (L1 parse + L2 graph cache; không vào identity).
 - `fcbackend` precedence: flag > env `FC_BACKEND_{ROOT,ASSETS,EDITORGEN,COMPILER,TOOLCHAIN,OUT,WORKERS,DEBUG,OPTIMIZE,CACHE,PROOF,KIND,PROFILES,DIALECT}` > default; `-parseCache` là alias tương thích của `-cache`.
 - Cache L3: `cache.Store.Stats/Clean/Prune`; CLI `fccache stats|clean|prune -root DIR` chỉ xóa entry dưới `bundles/`, giữ lock/telemetry/L1.
+- Canonical parity: `backend.CompareOutputs(backend.ParityRequest)` (`internal/compiler/parity_compare.go`) so stock output dir với emitter files theo tên/owner (assembly, graph, manifest rows, bindings, inventory) — không so byte vì stock ID không tất định. Dùng bởi `TestParity*` (corpus 19, PVZ project, implicit enums) và wrapper shadow mode; `ParityReport` có `Equal()/TotalDiff()/Summary()`.
 
 ## Kiểm tra
 
