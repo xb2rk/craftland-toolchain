@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 
 	"craftland/compiler/contract"
 	"craftland/compiler/internal/compwire"
@@ -24,6 +25,10 @@ type Options struct {
 	Context      *generation.Context
 	EditorGenDir string
 	Editor       generation.EditorDeclarations
+	// Workers bounds parallel per-graph validation. Zero or negative means
+	// sequential. Worker count never changes the reported result: errors
+	// are collected in sorted graph-ID order.
+	Workers int
 }
 
 type manifestDoc struct {
@@ -423,7 +428,12 @@ func ValidateErr(opts Options) error {
 		members[gid] = m
 	}
 
-	for gid, g := range graphsByID {
+	graphIDs := make([]string, 0, len(graphsByID))
+	for gid := range graphsByID {
+		graphIDs = append(graphIDs, gid)
+	}
+	sort.Strings(graphIDs)
+	checkGraph := func(gid string, g *compwire.Msg) error {
 		rel := manifest.GraphID2Path[gid]
 		if opts.Context != nil {
 			if err := generation.ValidateGraphSignatures(files[gid], gm, opts.Context); err != nil {
@@ -496,6 +506,42 @@ func ValidateErr(opts Options) error {
 			return nil
 		}); err != nil {
 			return fmt.Errorf("validate: %w", err)
+		}
+		return nil
+	}
+	workers := opts.Workers
+	if workers < 1 {
+		workers = 1
+	}
+	if workers > len(graphIDs) {
+		workers = len(graphIDs)
+	}
+	graphErrs := make([]error, len(graphIDs))
+	if workers <= 1 {
+		for i, gid := range graphIDs {
+			graphErrs[i] = checkGraph(gid, graphsByID[gid])
+		}
+	} else {
+		next := make(chan int)
+		var wg sync.WaitGroup
+		for range workers {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				for i := range next {
+					graphErrs[i] = checkGraph(graphIDs[i], graphsByID[graphIDs[i]])
+				}
+			}()
+		}
+		for i := range graphIDs {
+			next <- i
+		}
+		close(next)
+		wg.Wait()
+	}
+	for _, err := range graphErrs {
+		if err != nil {
+			return err
 		}
 	}
 	if err := validateForceExports(manifest, files); err != nil {

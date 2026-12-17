@@ -190,6 +190,7 @@ func (b *Backend) Compile(ctx context.Context, in contract.PreparedInputs, opts 
 	verdict := validate.Validate(validate.Options{
 		Files: files, Identity: identity, Proof: proof,
 		Context: editor.profile, EditorGenDir: in.EditorGenDir, Editor: editorDecl,
+		Workers: workers,
 	})
 	profile.record("validate", start)
 	out := contract.VerifiedBundle{
