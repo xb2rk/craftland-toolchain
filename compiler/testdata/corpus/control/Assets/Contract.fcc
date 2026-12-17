@@ -1,0 +1,7 @@
+component FirstState {
+  Count int = 0
+}
+component SecondState {
+  Count int = 0
+}
+event ProbePulse(amount int)

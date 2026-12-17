@@ -1,0 +1,23 @@
+import "StdLibrary.fcc" as Core
+import "Player.fcc" as Player
+
+[platform_server]
+static graph Probe {
+  async func Work(n int) {
+    WaitForMillisecond(n)
+    WaitForNextFrame()
+  }
+
+  async func Batch(n int) {
+    Work(n)
+    wait Work(n)
+    start Work(n)
+    wait Core.WaitForMillisecond(n)
+  }
+
+  event OnPlayerJoin(joined entity<Player>) {
+    wait WaitForMillisecond(1)
+    WaitForNextFrame()
+    Work(2)
+  }
+}

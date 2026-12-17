@@ -1,0 +1,32 @@
+import "StdLibrary.fcc" as StdLibrary
+import "./Types.fcc" as Types
+
+[platform_server]
+static graph Probe {
+  _Initial int = Stage.Ready
+
+  func Try(x int, out var result int) bool {
+    result = x
+    return true
+  }
+
+  func ReadStage() Stage {
+    return Stage.Ready
+  }
+
+  func Exercise(n int) int {
+    ReadStage()
+    var state = ReadStage()
+    var ok = Try(n, out var captured)
+    if Try(captured, out var first) && first > 0 {
+      var inner = first
+      return inner
+    } else if Try(n, out var second) {
+      return second
+    }
+    if ok && (state as int) == 0 {
+      return captured
+    }
+    return first
+  }
+}

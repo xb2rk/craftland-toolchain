@@ -1,0 +1,48 @@
+import "StdLibrary.fcc" as Core
+import "EditorGenLib.fcc" as Editor
+
+[platform_server]
+static graph Probe {
+  Count int
+  Wide int64
+  Ratio float
+  Enabled bool
+  Display string
+  Point Vector2
+  Position Vector3
+  Rotation Quaternion
+  Tint Color
+  Items List<int>
+  MapItems Map<int,string>
+  Target entity
+  ExplicitRatio float = 1
+  Escaped string = "a\nb\tc\rd\\e\"f"
+  Raw string = `a\n\t\r`
+  Text LocString = LocString{"KEY", {}}
+  Messages Map<string,StringOrLocString> = Map<string,StringOrLocString>{
+    "plain": "Message",
+    "translated": LocString{"MESSAGE", {}},
+  }
+
+  func WithDefault(x int, step int = 2, text string = "u\nv") int {
+    return x + step
+  }
+
+  func Check(value object, uid UUID) int {
+    var wide int64
+    var rotation Quaternion
+    if value == nil || uid == nil || 1 == nil {
+      return WithDefault(4)
+    }
+    if TypeIs(value, typeof(int)) || TypeIs(value, typeof(float)) {
+      return WithDefault(4, 5)
+    }
+    if TypeIs(value, typeof(object)) || TypeIs(value, typeof(List<object>)) {
+      return WithDefault(4, 5, Escaped)
+    }
+    if TypeIs(value, typeof(Player)) || TypeIs(value, typeof(EResKeyPrefab)) {
+      return 1
+    }
+    return 0
+  }
+}

@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -13,9 +12,8 @@ import (
 	engine "craftland/compiler/internal/compiler"
 	wire "craftland/compiler/internal/compwire"
 	"craftland/compiler/internal/contract"
-	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/generation"
-	"craftland/compiler/internal/snapshot"
+	"craftland/compiler/internal/testenv"
 	"craftland/compiler/internal/validate"
 )
 
@@ -29,48 +27,30 @@ type validState struct {
 	editorGen string
 }
 
+// setupValid builds a fully hermetic bundle from the committed fixture
+// toolchain. It never reads the stock compiler, so validator controls run
+// in T1 CI.
 func setupValid(t *testing.T) validState {
 	t.Helper()
-	compilerPath := os.Getenv("FC_TEST_COMPILER")
-	if compilerPath == "" {
-		compilerPath = filepath.Join(os.Getenv("LOCALAPPDATA"), "Programs", "Craftland Studio",
-			"resources", "LocalData", "Utilities", "UGCLanguage", "release", "fccompile_external_OB56.exe")
-		if _, err := os.Stat(compilerPath); err != nil {
-			t.Skip("stock toolchain not available; set FC_TEST_COMPILER")
-		}
+	repoRoot, err := filepath.Abs(filepath.Join("..", "..", ".."))
+	if err != nil {
+		t.Fatal(err)
 	}
-	toolchainDir := filepath.Dir(compilerPath)
+	tc, err := testenv.NewToolchain(repoRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
 	editorGen := t.TempDir()
-	if err := os.WriteFile(filepath.Join(editorGen, "EditorGenSymbol.json"),
-		[]byte(`{"NameSpace":{"Name":"AAAA","UIDSeed":100017},"FileSpaces":[]}`+"\n"), 0o644); err != nil {
+	if err := testenv.WriteEditorGen(editorGen); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(editorGen, "EditorGenLib.fcc"), nil, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	root, err := filepath.Abs(filepath.Join("..", "..", "testdata", "fixtures", "mini"))
+	in, genCtx, err := testenv.Load(repoRoot, "mini", editorGen, tc)
 	if err != nil {
 		t.Fatal(err)
 	}
-	in, err := snapshot.Load(snapshot.LoadOptions{
-		ProjectID: "mini", Kind: contract.InvocationPreview,
-		Root: root, AssetsDir: filepath.Join(root, "Assets"), EditorGenDir: editorGen,
-		CompilerPath: compilerPath, ToolchainDir: toolchainDir,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	bundle, err := engine.NewBackend().Compile(context.Background(), in, contract.CompileOptions{Workers: 2})
+	bundle, err := engine.NewBackendWithRegistry(tc.Registry).Compile(context.Background(), in, contract.CompileOptions{Workers: 2})
 	if err != nil {
 		t.Fatalf("compile fixture: %v", err)
-	}
-	profiles, err := dialect.Profiles()
-	if err != nil {
-		t.Fatal(err)
-	}
-	genCtx, err := generation.NewGenerationFromProfiles(compilerPath, editorGen, profiles)
-	if err != nil {
-		t.Fatal(err)
 	}
 	return validState{
 		files: bundle.Files, identity: bundle.Identity, proof: bundle.Proof,

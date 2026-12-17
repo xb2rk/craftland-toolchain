@@ -1,0 +1,61 @@
+{
+  "identity": {
+    "key": "010ad32f0f7a333581d8b1b227f06aba18f93d6331a1b8049b8524ed8c4542aa",
+    "producer": "craftland-emitter",
+    "producerVersion": "0.1.0-r1",
+    "schemaVersion": "ob56-wire-1",
+    "validatorVersion": "r1",
+    "dialectId": "hermetic-test-1.0",
+    "compilerHash": "dc0a12849dd3446ad93fbc1a5eb1ad2178d5e25ead1fd8778d9cfbb051090372",
+    "librariesHash": "11185618b2dd940a863f5774782479b6dfaa459e1d7f1d0fa74a6b01a78593a9",
+    "mirrorHash": "ab590ec7e19d3053d1343bd40894d5ab11ca6b3b0b10e19ac8ed2151d82e5940",
+    "profileHash": "798ef6a96bf69bc503b7c48795911460f47227777f1d593c39f455317dac29ac",
+    "registryHash": "d2782790702d209da9d52ace659b234e1410919d14fce06a22cfe8f7b7c6847c",
+    "editorStable": "stable:549f353e0f72a539ca6c7de9421a040200d5cacd7a8c00dfe20de53dfcdfa646",
+    "editorVolatile": "generation:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "seed": 100017,
+    "effectiveSeed": 100017,
+    "debug": false,
+    "optimize": false,
+    "sourcesDigest": "7c0c9b3214505193939ff38e19985a8e80d7b10c03473e24a56389f1c7bbdd35",
+    "editorGenDigest": "77df5c6744bb032db9ab3ca278dff38972ceb4a677e5a2711d09fb4594896485",
+    "sourceCount": 5,
+    "editorGenFileCount": 2
+  },
+  "proof": {
+    "version": "r1",
+    "identity": {
+      "key": "010ad32f0f7a333581d8b1b227f06aba18f93d6331a1b8049b8524ed8c4542aa",
+      "producer": "craftland-emitter",
+      "producerVersion": "0.1.0-r1",
+      "schemaVersion": "ob56-wire-1",
+      "validatorVersion": "r1",
+      "dialectId": "hermetic-test-1.0",
+      "compilerHash": "dc0a12849dd3446ad93fbc1a5eb1ad2178d5e25ead1fd8778d9cfbb051090372",
+      "librariesHash": "11185618b2dd940a863f5774782479b6dfaa459e1d7f1d0fa74a6b01a78593a9",
+      "mirrorHash": "ab590ec7e19d3053d1343bd40894d5ab11ca6b3b0b10e19ac8ed2151d82e5940",
+      "profileHash": "798ef6a96bf69bc503b7c48795911460f47227777f1d593c39f455317dac29ac",
+      "registryHash": "d2782790702d209da9d52ace659b234e1410919d14fce06a22cfe8f7b7c6847c",
+      "editorStable": "stable:549f353e0f72a539ca6c7de9421a040200d5cacd7a8c00dfe20de53dfcdfa646",
+      "editorVolatile": "generation:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "seed": 100017,
+      "effectiveSeed": 100017,
+      "debug": false,
+      "optimize": false,
+      "sourcesDigest": "7c0c9b3214505193939ff38e19985a8e80d7b10c03473e24a56389f1c7bbdd35",
+      "editorGenDigest": "77df5c6744bb032db9ab3ca278dff38972ceb4a677e5a2711d09fb4594896485",
+      "sourceCount": 5,
+      "editorGenFileCount": 2
+    },
+    "files": {
+      "AAAALi9Bc3NldHMvQ29tcC5mY2M=.fccb": "d2eb1ed4fa298a19dc3ea661c1450e1acc27f15443200a4cb6a987d374ad1bfd",
+      "AAAALi9Bc3NldHMvQWxpYXMuZmNj.fccb": "3e7f0f667eef7f85aafc4b86cb48c5c54992e07cc24f7cedc805f918533d7276",
+      "AAAALi9Bc3NldHMvTGliLmZjZw==": "2353328f3f76db0b8e1970bc5a259cc6ee45ec42bf20754b4af307362d8554fb",
+      "AAAALi9Bc3NldHMvTWFpbi5mY2c=": "c077de5182dfe16fac32c3266aeb3b3b77771e9942404b0f0a5c417aa1b1c01d",
+      "AAAALi9Bc3NldHMvVXNlcy5mY2c=": "32ec039b06205b995ed489efe948a929637fa90fa341c10354785e039aff7f04",
+      "ScriptManifest.json": "96e752ceeca99c921d6f590b339f30448af8a97b05cd0156bd2d4055c714d2a7"
+    },
+    "manifestDigest": "96e752ceeca99c921d6f590b339f30448af8a97b05cd0156bd2d4055c714d2a7",
+    "totalBytes": 2432
+  }
+}

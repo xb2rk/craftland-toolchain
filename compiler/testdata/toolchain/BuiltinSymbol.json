@@ -1,0 +1,179 @@
+{
+  "FileSpaces": [
+    {
+      "Path": "StdLibrary.fcc",
+      "Symbol": {
+        "Components": [
+          {
+            "Name": "object",
+            "ID": 0,
+            "Props": null
+          },
+          {
+            "Name": "bool",
+            "ID": 2,
+            "Props": null
+          },
+          {
+            "Name": "int",
+            "ID": 3,
+            "Props": null
+          },
+          {
+            "Name": "float",
+            "ID": 4,
+            "Props": null
+          },
+          {
+            "Name": "string",
+            "ID": 5,
+            "Props": null
+          },
+          {
+            "Name": "Vector3",
+            "ID": 6,
+            "Props": null
+          },
+          {
+            "Name": "Number",
+            "ID": 7,
+            "Props": null
+          },
+          {
+            "Name": "int64",
+            "ID": 108,
+            "Props": null
+          },
+          {
+            "Name": "AssetID",
+            "ID": 283,
+            "Props": null
+          },
+          {
+            "Name": "EffectID",
+            "ID": 380,
+            "Props": null
+          }
+        ],
+        "Enums": [
+          {
+            "ID": 29,
+            "Name": "VFXType",
+            "Items": []
+          }
+        ],
+        "APIs": [
+          {
+            "ID": 55,
+            "Name": "FuncPointInvokeSync"
+          },
+          {
+            "ID": 56,
+            "Name": "FuncPointInvokeAsync"
+          },
+          {
+            "ID": 95,
+            "Name": "GetLocalVarByIndex"
+          },
+          {
+            "ID": 117,
+            "Name": "BitwiseCommon"
+          },
+          {
+            "ID": 1001,
+            "Name": "ProcessCtlIf"
+          },
+          {
+            "ID": 1002,
+            "Name": "ProcessCtlForIndex"
+          },
+          {
+            "ID": 1004,
+            "Name": "ProcessCtlBreak"
+          },
+          {
+            "ID": 1005,
+            "Name": "ProcessCtlContinue"
+          },
+          {
+            "ID": 1006,
+            "Name": "ProcessCtlReturn"
+          },
+          {
+            "ID": 1007,
+            "Name": "ProcessCtlWhile"
+          },
+          {
+            "ID": 1011,
+            "Name": "CodeBlock"
+          },
+          {
+            "ID": 1012,
+            "Name": "FindAndInvokeCustomAPIWithSerial"
+          },
+          {
+            "ID": 1013,
+            "Name": "FindAndInvokeCustomAPIWithParallel"
+          },
+          {
+            "ID": 1014,
+            "Name": "FindAndInvokeSelfCustomAPIWithSerial"
+          },
+          {
+            "ID": 1015,
+            "Name": "FindAndInvokeSelfCustomAPIWithParallel"
+          },
+          {
+            "ID": 1019,
+            "Name": "DispatchEvent"
+          },
+          {
+            "ID": 1020,
+            "Name": "ProcessCtlForLoopRange"
+          },
+          {
+            "ID": 1060,
+            "Name": "Compare"
+          },
+          {
+            "ID": 1061,
+            "Name": "Arithmetic"
+          },
+          {
+            "ID": 1065,
+            "Name": "Not"
+          },
+          {
+            "ID": 2002,
+            "Name": "SetGraphProperty"
+          },
+          {
+            "ID": 2003,
+            "Name": "GetGraphProperty"
+          },
+          {
+            "ID": 2004,
+            "Name": "DefLocalVar"
+          },
+          {
+            "ID": 2013,
+            "Name": "SetSelfGraphProperty"
+          },
+          {
+            "ID": 2014,
+            "Name": "GetSelfGraphProperty"
+          },
+          {
+            "ID": 10000,
+            "Name": "ThisEntity"
+          },
+          {
+            "ID": 10002,
+            "Name": "GetGlobalEntity"
+          }
+        ],
+        "Events": []
+      }
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+import "StdLibrary.fcc" as Core
+
+[platform_server]
+static graph Peer {
+  func Value(x int) int {
+    return x + 1
+  }
+}

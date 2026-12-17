@@ -1,0 +1,6 @@
+tuple Record {
+  Member int
+  Label string
+}
+event BundleEvent(values List<int>, keyed Map<int,string>, row Record)
+event BundlePing()

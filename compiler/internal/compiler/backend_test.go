@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"craftland/compiler/internal/contract"
+	"craftland/compiler/internal/dialect"
 )
 
 func TestCompileMiniEndToEnd(t *testing.T) {
@@ -149,7 +150,17 @@ static graph MissingEnum {
 	}
 	compilerPath, toolchainDir := testToolchain(t)
 	in := loadInputsAt(t, work, syntheticEditorGen(t), compilerPath, toolchainDir)
-	_, err := NewBackend().Compile(context.Background(), in, contract.CompileOptions{Workers: 1})
+	all, err := dialect.All()
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := all[0]
+	delete(d.ImplicitEnumValues, "VFXType.Sphere")
+	registry, err := dialect.NewRegistry([]dialect.Descriptor{d})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = NewBackendWithRegistry(registry).Compile(context.Background(), in, contract.CompileOptions{Workers: 1})
 	if err == nil || !strings.Contains(err.Error(), "missing reviewed implicit enum values in dialect ob56-1.14.0: VFXType.Sphere") {
 		t.Fatalf("error = %v, want fail-closed missing implicit enum", err)
 	}

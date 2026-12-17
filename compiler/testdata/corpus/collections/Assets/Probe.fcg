@@ -1,0 +1,19 @@
+import "StdLibrary.fcc" as StdLibrary
+import "List.fcc" as List
+import "Map.fcc" as Map
+
+[platform_server]
+static graph Probe {
+  Count int = 0
+  func Run(names List<string>, scores Map<string,int>, key string, i int) int {
+    var n int = scores[key]
+    var label string = names[i]
+    n += i
+    n *= i
+    n = i
+    Count += n
+    n++
+    Count--
+    return scores[label] + n
+  }
+}

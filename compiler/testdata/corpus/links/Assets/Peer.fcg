@@ -1,0 +1,18 @@
+import "StdLibrary.fcc" as StdLibrary
+import "./Records.fcc" as Records
+[platform_server]
+static graph Peer {
+  Items int = 0
+  func Increase(x int) int {
+    return x + 1
+  }
+  func MakeRecord(x int) Record {
+    return Record{Count=x}
+  }
+  func AcceptRecord(record Record) {
+    Items = record.Count
+  }
+  async func Pause(delay int) {
+    wait WaitForMillisecond(delay)
+  }
+}

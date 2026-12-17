@@ -1,0 +1,18 @@
+import "StdLibrary.fcc" as StdLibrary
+import "Convert.fcc" as Convert
+import "Player.fcc" as Player
+
+[platform_server]
+static graph Probe {
+  func Copy(value int, out var result int) {
+    result = value
+  }
+  func Run(text string) int {
+    Convert.StringToInt(text, out var n, out var ok)
+    Copy(n, out var m)
+    return m
+  }
+  event OnPlayerJoin(joined entity<Player>) {
+    return
+  }
+}

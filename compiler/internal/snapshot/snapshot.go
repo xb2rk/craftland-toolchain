@@ -29,6 +29,10 @@ type LoadOptions struct {
 	ToolchainDir string
 	Debug        bool
 	Optimize     bool
+	// Registry optionally replaces the embedded production dialect registry.
+	// It exists so hermetic tests and alternate reviewed toolchains can be
+	// pinned without mutating package state.
+	Registry *dialect.Registry
 }
 
 // Load scans the project and toolchain and returns deterministic inputs.
@@ -106,11 +110,20 @@ func LoadWithContext(opts LoadOptions) (contract.PreparedInputs, *generation.Con
 	if err != nil {
 		return in, nil, err
 	}
+	registry := opts.Registry
+	if registry != nil {
+		profiles = registry.Profiles()
+	}
 	ctx, err := generation.NewGenerationFromProfiles(in.CompilerPath, in.EditorGenDir, profiles)
 	if err != nil {
 		return in, nil, fmt.Errorf("snapshot: generation: %w", err)
 	}
-	d, err := dialect.DescriptorFor(ctx.Profile)
+	var d *dialect.Descriptor
+	if registry != nil {
+		d, err = registry.DescriptorFor(ctx.Profile)
+	} else {
+		d, err = dialect.DescriptorFor(ctx.Profile)
+	}
 	if err != nil {
 		return in, nil, err
 	}
@@ -144,11 +157,17 @@ func Verify(in contract.PreparedInputs) error {
 // VerifyWithContext is Verify plus the freshly harvested generation
 // context, so the backend can compile with the same pinned context.
 func VerifyWithContext(in contract.PreparedInputs) (*generation.Context, error) {
+	return VerifyWithContextRegistry(in, nil)
+}
+
+// VerifyWithContextRegistry is VerifyWithContext with an optional dialect
+// registry, used by hermetic tests and alternate reviewed toolchains.
+func VerifyWithContextRegistry(in contract.PreparedInputs, registry *dialect.Registry) (*generation.Context, error) {
 	opts := LoadOptions{
 		ProjectID: in.ProjectID, Kind: in.Kind, Root: in.Root,
 		AssetsDir: in.AssetsDir, EditorGenDir: in.EditorGenDir,
 		CompilerPath: in.CompilerPath, ToolchainDir: in.ToolchainDir,
-		Debug: in.Debug, Optimize: in.Optimize,
+		Debug: in.Debug, Optimize: in.Optimize, Registry: registry,
 	}
 	fresh, ctx, err := LoadWithContext(opts)
 	if err != nil {

@@ -1,0 +1,9 @@
+import "StdLibrary.fcc" as Core
+import "./PEER.fcg" as Peer
+
+[platform_server]
+static graph Probe {
+  func Run(x int) int {
+    return Peer.Value(x)
+  }
+}

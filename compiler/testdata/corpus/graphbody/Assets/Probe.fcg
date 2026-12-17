@@ -1,0 +1,43 @@
+import "StdLibrary.fcc" as Core
+import "Hud.fcc" as Hud
+import "EditorGenLib.fcc" as Generated
+
+static graph Probe {
+  StartIndex = 0
+
+  func Parent(target entity<UIWidget>) entity<Entity> {
+    return GetParent(target)
+  }
+
+  func Count(target entity<UIWidget>, stop int) int {
+    var count int
+    var children = GetChildren(target)
+    for i = StartIndex, stop, 1 {
+      var child = children[i]
+      if HasComponent(child, typeof(Collider)) {
+        count += child<Collider>.Arg0
+      }
+    }
+    return count
+  }
+
+  func Join(prefix string, target entity, count int) string {
+    var unused float
+    var v Vector3
+    var o object = target
+    var entityCopy entity<Entity> = o as entity<Entity>
+    return prefix + count + entityCopy
+  }
+
+  func ReadAndWrite(target entity) int {
+    var p Vector3 = target<Transform>.LocalPosition
+    target<Transform>.LocalPosition = Vector3{1, 2, 3}
+    var now int = globalEntity<Global>.GameTimeCount
+    return now
+  }
+
+  func Spawn() {
+    CreateFromPrefab(out var made, EResPrefab.LevelUpEffect)
+    made<Collider>.Arg0 = 1
+  }
+}
