@@ -126,6 +126,28 @@
 - **Kết luận:** clean-room full compile nhanh hơn stock full ~4x; HIT ổn định đạt mục tiêu; warm-edit chậm do full rebuild + bindLower tuần tự + encode/validate lặp. Chốt checkpoint A-low/A-big/A-hit/B1/B2 trong `PHASE-3-PERFORMANCE-INCREMENTAL.md`; commit profiling `764f6c5`.
 - **Fixture/test/ADR cập nhật:** `PHASE-3-PERFORMANCE-INCREMENTAL.md`; `MASTER-PLAN.md`; `TRACEABILITY.md`; `D-014`; `CHANGELOG.md`.
 
+## E-008 - R2.5 A-low: single-pass encode/materialize, parallel validator, L1 index + toolchain disk caches
+
+- **Ngày:** 2026-12-18
+- **Môi trường:** Windows 11; AMD Ryzen 7 8745H (8C/16T); Go 1.27.5; Node 24.22.3. Stock OB56 `3349e38d...` (1.14.0); toolchain thật `resources/LocalData/Utilities/UGCLanguage/release`; PVZ staged copy 322 source/5,066,119 bytes (313 `.fcg` + 9 `.fcc`), output 323 file/22,237,127 bytes.
+- **Mục tiêu:** thực hiện checkpoint A-low-1/2/3 của R2.5: encode blob một lần, validator song song độc lập, L1 index cache + disk cache toolchain/EditorGen + reuse generation.Context.
+- **Lệnh:**
+  - `go test ./compiler/... ./tools/... -count=1`; `cd wrapper; go test -race ./... -count=1`
+  - `go test -race ./compiler/internal/compiler -run 'TestParseCache|TestBuiltinDiskCache|TestEditorGenDiskCache|TestGenerationContext|TestHermeticCompileWithParseCache|TestHermeticCompileWithDiskCaches|TestHermeticCompileDeterministicAcrossWorkers' -count=1`
+  - `go test ./compiler/internal/compiler -run '^TestParityCorpusWithStock$' -count=1 -v` (19/19)
+  - Build `wrapper/cmd/fcwrap`; chạy PVZ staged với `FC_WRAPPER_WORKERS=4`, `FC_COMPILER_PROFILE=1`, `FC_WRAPPER_PROFILE=1`, `FC_CACHE_DIR=<temp>/cache-bench`; cold, rồi sửa 1 dòng `Assets/Scripts/Components/Client_PlantEntity.fcg` (thêm newline/comment) và HIT.
+- **Kết quả (2026-12-18):**
+  - **A-low-1 (`b25fb84`):** `generate/preencode` giữ bytes canonical của graph/assembly; `materializeFiles` dùng lại bytes đã encode, không encode lại. `materializeFiles` cold 1,145 ms → 185 ms; warm-edit 1,204 ms → 239-302 ms (máy có nhiễu AV/CPU nên dao động; cấu trúc bỏ hẳn pass encode thứ hai). Output/proof/golden/corpus giữ nguyên.
+  - **A-low-2 (`77edbe0`):** `validate.Validate` dựng bảng symbol/manifest chung một lần rồi kiểm tra từng graph song song theo `Workers`; lỗi gom theo thứ tự graph-ID đã sort nên deterministic. Thêm `TestParallelValidationDeterministic` (nhiều graph lỗi, workers 0/1/2/4/8 cho cùng lỗi). `validate` cold 1,569 ms → 856 ms; warm-edit 1,620 ms → 1,426 ms (nhiễu cùng máy).
+  - **A-low-3 (`e72bb81`):**
+    - L1 format v2 (`FCL1IDX`, parser version `fcg-antlr4.9.3-index-v2`) cache `FileIndex` đầy đủ (decls/imports/refs/gnode con cần cho lowering) + tree cho `.fcg`; `.fcc/.fcgt` chỉ cache index, không giữ full tree. Key vẫn content SHA-256 + parser version + dialect; entry hỏng/trailing/sai digest bị xóa và parse lại fail-closed. `TestParseCacheOnlyReparsesChangedFile` so `reflect.DeepEqual` toàn bộ `FileIndex` (kể cả gnode/`graphTree`) giữa cold và warm.
+    - Disk cache `builtinSymbol` + `editorSnapshot` đặt dưới `ParseCacheDir/_builtin` và `_editorgen`, key theo hash toolchain/profile/registry/EditorGen files, entry có SHA-256 + key trong body; lỗi/thiếu/sửa file bị xóa và rebuild. `TestBuiltinDiskCacheRoundTripCorruptAndKeyInvalidation`, `TestEditorGenDiskCacheRoundTripCorruptAndTamper`, `TestHermeticCompileWithDiskCachesAndCorruption` xác nhận codec `DeepEqual` với parse trực tiếp, xóa/rebuild entry hỏng, đổi toolchain/EditorGen/contract tạo key khác; EditorGen file digest được verify lại trước khi dùng cache.
+    - `generation.NewGenerationFromProfiles` cache in-process `generation.Context` theo toolchain + profile + symbol identity; `TestGenerationContextReusedWithinProcess` xác nhận cùng pointer khi content không đổi; `Verify` vẫn quét/hash lại source/EditorGen/toolchain để phát hiện drift (`TestHermeticCompileDetectsSnapshotDrift` vẫn pass).
+    - Profile PVZ warm-edit: `indexWall` 1,077 ms → 352-600 ms; `parseCacheHit` CPU 3,411 ms → 628-1,167 ms; `loadBuiltin` 332-390 ms → 9-11 ms; `loadEditor` 83-97 ms → 1-3 ms; `verifySnapshot` ~78-81 ms (vẫn hash đầy đủ). Cold wall 20,908 ms → 19,838 ms; warm-edit wall ~15,2 s (compile 13,57 s) trong lúc máy đo có nhiễu AV/CPU (bindLower dao động 8,6-11,8 s, cachePut 0,7-0,9 s, HIT first-read outlier 4,7-5,3 s); các stage đã tối ưu rõ nhưng `bindLower` tuần tự vẫn là nút thắt chính → chuyển A-big.
+  - **Regression:** toàn bộ `compiler/...` pass (gồm 19/19 corpus parity, 37,9 s), `wrapper` race pass, race trên cache/validator/generation tests pass; CLI/wrapper output giữ nguyên.
+- **Kết luận:** A-low đạt gate chức năng/determinism/fail-closed/parity. Tiếp theo A-big-1: tách symbol/ID phase khỏi lowering để chuẩn bị parallel lowering + stable IDs cho B1.
+- **Fixture/test/ADR cập nhật:** `compiler/internal/compiler/{cache_codec,builtin_disk,editorgen_disk,disk_cache,parse_cache,index,api,builtin_cache,editorgen}.go`; `compiler/internal/generation/context.go`; `compiler/internal/validate/validate.go`; `compiler/internal/compiler/{parse_cache_test,disk_cache_test,hermetic_test}.go`; `compiler/internal/validate/validate_test.go`; `PHASE-3-PERFORMANCE-INCREMENTAL.md`.
+
 ## Mẫu ghi mới
 
 ```text

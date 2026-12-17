@@ -1,7 +1,7 @@
 # Craftland Toolchain — Master Plan
 
 - **Ngày lập:** 2026-12-17
-- **Trạng thái:** Accepted (R0, R1, R1.1/R1.2, R2 core hoàn thành; R2.5 performance + incremental L2 đang triển khai; R3 cutover/Studio là phase kế tiếp)
+- **Trạng thái:** Accepted (R0, R1, R1.1/R1.2, R2 core hoàn thành; R2.5 performance + incremental L2 đang triển khai: A-low xong `E-008`, đang làm A-big; R3 cutover/Studio là phase kế tiếp)
 - **Phạm vi:** compiler FCG, cache/incremental, wrapper cho Craftland Studio, và cấu trúc monorepo cho các track ASAR/WASM/patchmod/devtools.
 - **Quan hệ repo cũ:** `craftland-patcher` (branch `phase3/emit` @ `3ad503c`) được **đóng băng** làm oracle + tham chiếu; không phát triển tiếp ở đó.
 
