@@ -34,6 +34,12 @@ Mọi thay đổi đáng chú ý được ghi ở đây. Định dạng tham kh�
 - **Thu gọn `internal/generation`:** loại code wrapper cũ không còn dùng (`detail`, replication, stringcollection, builtin calls, builtin scalar table, merge manifest helpers, ProcessGeneration/CompatibleSnapshot/Record, fingerprint cache/registration APIs, wrapper-only validation); giữ lại đúng toolchain pin, EditorGen symbol fingerprint, registry harvest, `PartialFields`, `ResourceKeyIDs`, `BlobSourcePath` và `ValidateGraphSignatures`. `context.go`/`validate.go` gọn còn phần compiler/validator cần.
 - **Context cancellation:** `Backend.Compile` truyền `ctx` qua snapshot scan (`LoadWithContextContext`, `VerifyWithContextRegistryContext`), `buildProjectIndexContext` (worker loop), `generateBundleModeContext`, và `loadBuiltinIndexContext`; cache chỉ lưu kết quả hoàn chỉnh, không poison cache khi bị hủy. Thêm `TestHermeticCompileCanceledContext`.
 
+### R2.5 roadmap - performance + incremental L2
+
+- Lập `PHASE-3-PERFORMANCE-INCREMENTAL.md` với baseline PVZ từ `E-007`, checkpoint A-low (single-pass encode/materialize, parallel validator, L1 index/toolchain cache/snapshot reuse), A-big (tách symbol/ID khỏi lowering + parallel lowering), A-hit timebox (L3 archive/output), B1 (stable IDs + L2 graph cache logic-only edit, false-closed fallback), B2/B3 nếu cần.
+- Cập nhật `D-014`, `MASTER-PLAN.md`, `TRACEABILITY.md` (REQ-25), `CONTEXT.md`; ghi `E-007` (baseline profile clean-room + benchmark wrapper cũ: stock full 84,3 s vs clean-room cold 20,9 s; HIT ổn định 0,5-0,6 s; warm-edit 14,9 s do full rebuild).
+- Roadmap sau R2.5: P2 parameterized/CLI có chọn lọc; P3 wrapper shadow/pilot/cutover Preview + T3 Studio; P4 corpus/reject parity; P5 Track B (ASAR/loader/devtools/Publish gate/patchmod; WASM chỉ lab + ADR).
+
 ### R2 cache + wrapper mỏng
 
 - **Public API:** chuyển `contract` ra `compiler/contract`; thêm `compiler/backend` (`LoadInputs` + adapter `Backend`) và `compiler/cache` (L3 exact-bundle store `Open/Get/Put/Prune`, namespace producer/version, atomic stage/rename, verify proof/identity/validation/file set, reject `StringCollection.json`, corrupt entry removed fail-closed, prune bảo vệ entry vừa dùng).

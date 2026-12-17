@@ -109,6 +109,23 @@
 - **Kết luận:** R2 gate T1/T2 (bao gồm PVZ thật) xanh sau rebuild EditorGenLib; chuyển R3: HIT fast-path, shadow/pilot/allowlist, rollback + release pin, T3 Studio/Run Game, Publish vẫn stock direct.
 - **Fixture/test/ADR cập nhật:** `PHASE-2-CACHE-WRAPPER.md`; `E-005`/`D-013`; chưa đổi code production trong bước đo này.
 
+## E-007 - Baseline R2.5: profile stage PVZ + benchmark wrapper cũ
+
+- **Ngày:** 2026-12-18
+- **Môi trường:** Windows 11; AMD Ryzen 7 8745H (8C/16T); Go 1.27.5; Node 24.22.3. Stock OB56 `3349e38d...` (1.14.0); toolchain thật `resources/LocalData/Utilities/UGCLanguage/release`; PVZ 322 source/5,066,119 bytes, output 323 file/22,237,127 bytes.
+- **Mục tiêu:** đo stage compile/wrapper trên PVZ staged, so sánh wrapper cũ; chốt baseline cho R2.5.
+- **Lệnh:**
+  - Build `wrapper/cmd/fcwrap` với profiling; chạy PVZ staged copy (`%TEMP%/opencode/pvz-r2-smoke`) với `FC_WRAPPER_STOCK=<OB56>`, `FC_CACHE_DIR=<temp>`, `FC_WRAPPER_WORKERS=4`, `FC_COMPILER_PROFILE=1`, `FC_WRAPPER_PROFILE=1`; cold, HIT, warm-edit 1 file.
+  - Build/chạy wrapper cũ: `go run ./cmd/crafttool spawn --project <PVZ thật> --mode serve --stage-dir <temp>` trên bản copy staging (source read-only), ghi shadow-v2.
+- **Kết quả:**
+  - **Clean-room cold:** wall 20,908 ms; loadInputs 242 ms; compile 19,753 ms: verifySnapshot 106 ms, loadEditor 97 ms, loadBuiltin 390 ms, indexWall 6,974 ms (parseIndex CPU 23,739 ms / 4 worker), generateBundle 9,442 ms (bindLower 8,209 ms tuần tự; preencode 857 ms; dependencies 145 ms), materializeFiles 1,145 ms, validate 1,569 ms, proof 21 ms; cachePut 412 ms; writeOutput 226 ms.
+  - **Clean-room warm-edit 1 file:** wall 14,876 ms; compile 13,976 ms: indexWall 1,077 ms (parse cache hit 321/322; parseCacheHit CPU 3,411 ms), generateBundle 9,539 ms (bindLower 8,246 ms; preencode 901 ms), materializeFiles 1,204 ms, validate 1,620 ms; cachePut 383 ms; writeOutput 312 ms.
+  - **Clean-room HIT:** lần đầu cache mới 3,740 ms (`cacheGet` 3,298 ms outlier first-read/AV; writeOutput 299 ms); các lần sau 503-602 ms (loadInputs 113-132 ms, cacheGet 76-91 ms, writeOutput 276-315 ms); entry mới tạo sau warm-edit HIT lần đầu 602 ms.
+  - **8 worker thử nhanh:** cold wall 22,406 ms; indexWall 5,595 ms nhưng parseIndex CPU 36,852 ms (contention); bindLower vẫn 8,579 ms.
+  - **Wrapper cũ (headless PVZ staged):** exit 0 wall 90.0 s; shadow-v2 `serveMs` 84,303 ms, `hashMs` 1,167 ms, `gateMs` 3,057 ms; verdict `full-nostore`, reasons `hit:no-snapshot-for-key`, `merge:no-prev`, `bad-symbol` (không lưu snapshot nên không reproduce HIT/merge).
+- **Kết luận:** clean-room full compile nhanh hơn stock full ~4x; HIT ổn định đạt mục tiêu; warm-edit chậm do full rebuild + bindLower tuần tự + encode/validate lặp. Chốt checkpoint A-low/A-big/A-hit/B1/B2 trong `PHASE-3-PERFORMANCE-INCREMENTAL.md`; commit profiling `764f6c5`.
+- **Fixture/test/ADR cập nhật:** `PHASE-3-PERFORMANCE-INCREMENTAL.md`; `MASTER-PLAN.md`; `TRACEABILITY.md`; `D-014`; `CHANGELOG.md`.
+
 ## Mẫu ghi mới
 
 ```text
