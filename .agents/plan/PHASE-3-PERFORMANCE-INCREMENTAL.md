@@ -1,6 +1,6 @@
 # Phase R2.5 - Performance hardening + Incremental L2
 
-- **Trạng thái:** Active (P2 xong; R2.5 A/B1 xong, B2/B3 hoãn; bước tiếp theo P3 wrapper cutover/Studio).
+- **Trạng thái:** Active (P3 code xong `E-013`: mode off/shadow/serve, allowlist/rollback, canonical shadow parity; T3 Studio thủ công còn lại; R2.5 A/B1 xong, B2/B3 hoãn; bước tiếp theo P4 corpus/reject parity).
 - **Phụ thuộc:** R0, R1, R1.1/R1.2, R2 core xanh (`E-001`..`E-006`).
 - **Mục tiêu:** đóng khoảng cách hiệu năng so với wrapper cũ mà vẫn giữ clean-room, deterministic, fail-closed, wrapper mỏng; đưa warm-edit logic-only xuống mức 1-2 s (mục tiêu mềm), full fallback nhanh hơn nhiều, HIT giữ ~0.3-0.6 s.
 - **Không mục tiêu:** port merge-serve/stub/parallel-iso/remap black-box của repo cũ; dùng emitter cho Publish; thêm dependency Go ngoài stdlib khi chưa có ADR; rewrite parser/ASAR/WASM trong phase này.
@@ -165,4 +165,6 @@ Track B không chặn P1/P2/P3; nhưng không nhảy sang ASAR/WASM/patchmod là
 - [x] **B1:** stable IDs + L2 graph cache logic-only edit + fail-closed fallback (`E-011`): PVZ warm-edit 1 graph wall 3.0 s / compile 2.1 s (`graphCacheHits` 312, misses 1), HIT 0.63 s; output 323/323 trùng full compile.
 - [ ] **B2/B3:** hoãn theo số đo B1 — B2 không giúp logic-only edit (đã chỉ miss 1 graph) và interface edit hiếm; B3 validator incremental tiết kiệm ~0.9 s nhưng đánh đổi tính độc lập/fail-closed nên chỉ làm nếu cần gắt mục tiêu wall ≤2 s.
 - [x] **P2:** parameterized backend/CLI (alternate reviewed dialect profiles/ID + flag > env > default), `crafttool bench|parity|cache stats|clean|prune`, wrapper env dialect knobs; `E-012`.
-- [ ] **P3/P4/P5:** wrapper cutover/Studio (R3), corpus/reject parity mở rộng, Track B; theo roadmap mục 7.
+- [x] **P3 (code):** wrapper `FC_WRAPPER_MODE=off|shadow|serve`, `FC_WRAPPER_ROLLBACK` pin (thắng allowlist), `FC_WRAPPER_ALLOWLIST` basename/path; mode `shadow` chạy stock ghi output authoritative + emitter/L3 vào memory + canonical parity comparator dùng chung với T2 (`backend.CompareOutputs`) + `shadow.jsonl` counts/sample ≤32 + telemetry `mode/shadowStatus/shadowEqual/shadowDiff`; lỗi/fallback luôn trả exit stock; test `mode_test.go`, `p3_test.go`, `TestCompareOutputs*`; PVZ staged shadow equal 323/323 (`emitterMs` 303 ms, `compareMs` 24.3 s), parity corpus 19/19 + PVZ project pass; `crafttool verify` xanh (`E-013`, `D-018`).
+- [ ] **P3-T3 (gate thủ công còn lại):** chạy Studio thật: Preview cold/HIT/warm-edit, Run Game, 2 build đồng thời, rollback drill với `FC_WRAPPER_ROLLBACK=1`/`off`, Publish vẫn stock direct; chưa thực hiện trong session này.
+- [ ] **P4/P5:** corpus/reject parity mở rộng (DigAPet/Bee-Swarm/Fish-it manifest ngoài Git, mutation generator), Track B; theo roadmap mục 7.
