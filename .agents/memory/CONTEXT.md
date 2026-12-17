@@ -4,7 +4,8 @@
 
 ## Trạng thái repo mới
 
-- **R0 bootstrap + R1 compiler core + R1.1/R1.2 hardening + R2 core:** đã đạt gate (`E-001`, `E-003`, `E-004`, `E-005`); tiếp theo R3 (T3 Studio/pilot/cutover).
+- **R0 bootstrap + R1 compiler core + R1.1/R1.2 hardening + R2 core:** đã đạt gate (`E-001`, `E-003`, `E-004`, `E-005`); R2.5 performance/incremental L2 đang triển khai theo `PHASE-3-PERFORMANCE-INCREMENTAL.md` (baseline `E-007`); sau đó R3 cutover/Studio.
+- **Baseline R2.5 (PVZ staged, 4 worker):** cold ~20.9 s; warm-edit 1 file ~14.9 s (bindLower tuần tự 8.2 s, parse/index 1.1 s, materialize 1.2 s, validate 1.6 s); HIT ổn định ~0.5-0.6 s; stock full cũ ~84-90 s cùng máy. Profile env: `FC_COMPILER_PROFILE=1`, `FC_WRAPPER_PROFILE=1`.
 - **Module Go:** `compiler/` (`craftland/compiler`), `tools/` (`craftland/tools`), `wrapper/` (`craftland/wrapper`), stdlib-only, dùng chung `go.work`; chưa có dependency ngoài stdlib. Public API mới: `compiler/contract`, `compiler/backend`, `compiler/cache`; L1 parse cache trong `compiler/internal/compiler/parse_cache.go`.
 - **Wrapper:** `wrapper/cmd/fcwrap` parse argv Studio, lock project heartbeat/token, snapshot → L1/L3 → emitter/fallback stock direct, output atomic swap, telemetry JSONL (`FC_CACHE_DIR`, `FC_WRAPPER_STOCK`, `FC_WRAPPER_TELEMETRY`, `FC_WRAPPER_WORKERS`, `FCC_BUILD_KIND`).
 - **Fixture/golden trong Git:** `compiler/testdata/fixtures/{mini,invalid,enums}`, `compiler/testdata/toolchain/` (hermetic), `compiler/testdata/corpus/` (19 fixture), golden `mini-synthetic.json` (stock) + `mini-hermetic.json` (T1).

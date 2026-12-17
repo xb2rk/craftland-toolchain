@@ -90,6 +90,14 @@
 - **Quyết định:** triển khai theo lát cắt end-to-end (R1 compiler core trước, R2 incremental/wrapper...), mỗi lát cắt có differential/oracle gate; không port toàn bộ leaf package rồi mới chạy.
 - **Hệ quả:** phát hiện sớm hợp đồng ngầm với Studio; tránh tạo shim vô hạn.
 
+## D-014 — R2.5: tối ưu theo checkpoint, stable ID + L2 graph cache fail-closed; Track B sau Preview cutover
+
+- **Ngày:** 2026-12-18
+- **Trạng thái:** Accepted
+- **Bối cảnh:** đo PVZ thật cho thấy clean-room full cold ~20.9 s (stock full ~84-90 s cùng máy), HIT ổn định ~0.5-0.6 s, nhưng warm-edit vẫn ~14.9 s do full rebuild (bindLower tuần tự 8.2 s, encode/validate lặp ~2.8 s, L1 chỉ cache parse tree). Wrapper cũ nhanh vì serve snapshot/merge stock chứ không full compile.
+- **Quyết định:** triển khai `PHASE-3-PERFORMANCE-INCREMENTAL.md` theo checkpoint nhỏ, commit riêng: A-low (single-pass encode/materialize, parallel validator, L1 index/toolchain cache, snapshot reuse) → A-big (tách symbol/ID khỏi lowering, parallel lowering) → A-hit timebox (L3 archive/output) → B1 (stable symbol IDs + L2 per-graph cache cho logic-only edit, fallback full fail-closed) → B2/B3 chỉ khi đo thấy cần. Không port merge/transform black-box của repo cũ. Parameterization/CLI làm có chọn lọc phục vụ wrapper/ops/test; Track B (ASAR/loader/devtools/Publish gate/patchmod) để sau khi Preview cutover ổn định, WASM chỉ lab + ADR.
+- **Hệ quả:** mỗi checkpoint phải có benchmark trước/sau, determinism 1/2/4/8 worker, corpus/PVZ parity xanh, fail-closed cache/mutation test, cập nhật plan/evidence/CHANGELOG; bước nào quá rủi ro/lợi ích thấp thì dừng và ghi lý do. Wrapper vẫn chỉ route/lock/telemetry/staging/fallback; Publish tiếp tục stock direct.
+
 ## D-013 — R2: public API `contract`/`backend`/`cache`, L1 parse cache đĩa, wrapper module riêng
 
 - **Ngày:** 2026-12-18
