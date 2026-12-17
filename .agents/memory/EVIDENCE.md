@@ -148,6 +148,29 @@
 - **Kết luận:** A-low đạt gate chức năng/determinism/fail-closed/parity. Tiếp theo A-big-1: tách symbol/ID phase khỏi lowering để chuẩn bị parallel lowering + stable IDs cho B1.
 - **Fixture/test/ADR cập nhật:** `compiler/internal/compiler/{cache_codec,builtin_disk,editorgen_disk,disk_cache,parse_cache,index,api,builtin_cache,editorgen}.go`; `compiler/internal/generation/context.go`; `compiler/internal/validate/validate.go`; `compiler/internal/compiler/{parse_cache_test,disk_cache_test,hermetic_test}.go`; `compiler/internal/validate/validate_test.go`; `PHASE-3-PERFORMANCE-INCREMENTAL.md`.
 
+## E-009 - R2.5 A-big-1: symbol/ID phase tách khỏi lowering, freeze fail-closed
+
+- **Ngày:** 2026-12-18
+- **Môi trường:** Windows 11; AMD Ryzen 7 8745H (8C/16T); Go 1.27.5; Node 24.22.3. Stock OB56 `3349e38d...` (1.14.0); toolchain thật `resources/LocalData/Utilities/UGCLanguage/release`; PVZ staged copy 322 source/5,066,119 bytes, output 323 file/22,237,127 bytes.
+- **Mục tiêu:** checkpoint A-big-1: tách phase bind/symbol-ID khỏi lowering, loại phụ thuộc thứ tự `alloc.next`/`internType`/`facts`; giữ output deterministic/byte-identical 1/2/4/8 worker, corpus/PVZ parity xanh, không tăng thời gian đáng kể.
+- **Lệnh:**
+  - `go test ./compiler/... ./tools/... -count=1`; `go run ./tools/cmd/crafttool verify`
+  - `go test -race ./compiler/internal/compiler -run 'TestHermeticCompileDeterministicAcrossWorkers|TestHermeticConcurrentCompiles|TestFrozenTypeTable|TestParallelValidationDeterministic' -count=1`
+  - `go test ./compiler/internal/compiler -run '^TestParityCorpusWithStock$' -count=1 -v` (19/19)
+  - `FC_TEST_PROJECT=...\PlantsVsZombiesFCC go test ./compiler/internal/compiler -run '^TestParityProjectWithStock$' -count=1 -v`
+  - Build `wrapper/cmd/fcwrap`; chạy PVZ staged (`cache-abig`, 4 worker, `FC_COMPILER_PROFILE=1`, `FC_WRAPPER_PROFILE=1`): cold, warm-edit `Assets/Scripts/Components/Client_PlantEntity.fcg` (thêm comment), HIT; so SHA-256 323 file output với bản trước A-big-1 (`compiled-bench`).
+- **Kết quả (2026-12-18):**
+  - **Thiết kế:** `bindGraphFile` chỉ resolve tên/scope/IR và ghi `facts`/`unresolved` vào map riêng của file; `resolveBoundGraphTypes` chạy trước lowering theo đúng thứ tự type-resolution của lowering cũ (`storageTypeID`, `returnTypeID`, runtime entity, collection/tuple/call result) để cấp derived/runtime ID deterministic; `freezeTypes` khóa bảng ID. `lowerGraphFile` chỉ đọc bảng frozen; `internType` sau freeze trả 0 + ghi `missingTypes` → diagnostic `unprepared type: ...` fail-closed. `graphCtx.facts` per-file thay ghi shared `alloc.facts` trong lúc lower.
+  - **Tests:** thêm fixture hermetic `compiler/testdata/fixtures/symbols` (runtime entity + function type) và `TestHermeticSymbolPhaseDeterministic` (workers 1/2/4/8, output/identity/proof trùng), `TestFrozenTypeTableRejectsLateAllocation`; mở rộng `TestHermeticCompileDeterministicAcrossWorkers` lên 8 worker. `TestHermeticGoldenMini` giữ nguyên golden (ID/output mini không đổi).
+  - **Parity:** corpus 19/19 pass; `TestParityProjectWithStock` **PASS** (114.35 s); output PVZ **byte-identical** với trước refactor: 323/323 file SHA-256 trùng.
+  - **Profile PVZ staged (4 worker):**
+    - Cold: wall 26,688 ms (cache-abig mới, lần chạy chịu nhiễu máy/AV; compile 20,888 ms): `bindGraph` 5,825 ms, `resolveSymbols` 1,874 ms, `bindLower` 3,050 ms, `preencode` 836 ms, `parseIndex` CPU 23,915 ms/4 worker, `validate` 947 ms, `materializeFiles` 179 ms.
+    - Warm-edit 1 file: wall 16,118 ms (compile 14,875 ms): `indexWall` 1,265 ms, `bindGraph` 5,700 ms, `resolveSymbols` 2,005 ms, `bindLower` 3,149 ms, `preencode` 969 ms, `validate` 1,090 ms, `materializeFiles` 172 ms; so với A-low (compile 13.6-16.3 s) tương đương trong nhiễu, symbol pass thêm ~1-2 s sẽ được bù ở A-big-2 khi parallel hóa bind/lower.
+    - HIT: outlier first-read `cacheGet` 3,890 ms (wall 4,414 ms); các lần ổn định trước đó 0.5-0.6 s.
+  - **Regression:** `crafttool verify` xanh (sau format docs); race selected pass; wrapper tests pass.
+- **Kết luận:** A-big-1 đạt gate: symbol/ID deterministic, lowering read-only với allocator frozen, output giữ nguyên byte-for-byte. Tiếp theo A-big-2: parallel hóa bind/lower + merge facts/unresolved/diagnostics theo thứ tự canon.
+- **Fixture/test/ADR cập nhật:** `compiler/internal/compiler/{alloc,types,dependency,binding,emitgraph,emit_lower,replication,enums,resource,manifest,symbol_phase}.go`; `symbol_phase_test.go`; `hermetic_test.go`; `compiler/testdata/fixtures/symbols/Assets/Symbols.fcg`; `PHASE-3-PERFORMANCE-INCREMENTAL.md`; `MASTER-PLAN.md` (thêm P6/R6 tự sinh EditorGenLib optional); `DECISIONS.md` (`D-015`).
+
 ## Mẫu ghi mới
 
 ```text

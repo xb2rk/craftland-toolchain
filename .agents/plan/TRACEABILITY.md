@@ -2,7 +2,7 @@
 
 - **Ngày:** 2026-12-18
 - **Cập nhật:** khi hoàn thành phase hoặc thêm yêu cầu/test mới.
-- **Trạng thái:** R0, R1, R1.1/R1.2 và R2 core (cache L1/L3 + wrapper) đạt gate, bao gồm PVZ thật parity T2 (`E-006`); R2.5 performance hardening + incremental L2 đang triển khai: A-low xong (`E-008`), đang làm A-big (`PHASE-3-PERFORMANCE-INCREMENTAL.md`, baseline `E-007`); R3 (wrapper shadow/pilot/cutover + T3 Studio) tiếp theo.
+- **Trạng thái:** R0, R1, R1.1/R1.2 và R2 core (cache L1/L3 + wrapper) đạt gate, bao gồm PVZ thật parity T2 (`E-006`); R2.5 performance hardening + incremental L2 đang triển khai: A-low xong (`E-008`), A-big-1 xong (`E-009`, symbol phase + output byte-identical), đang làm A-big-2 (parallel bind/lower); R3 (wrapper shadow/pilot/cutover + T3 Studio) tiếp theo; P6 tự sinh EditorGenLib là hạng mục cuối optional (`D-015`).
 - Ký hiệu: `Unit` là nơi hiện thực chính; `Test/Gate` là bằng chứng bắt buộc; `Phase` là lúc phải xanh.
 
 | ID     | Yêu cầu                                                               | Unit / package                                                    | Test / Gate                                                                                                                                                                                                                                                                              | Phase           |
