@@ -152,10 +152,10 @@ Track B không chặn P1/P2/P3; nhưng không nhảy sang ASAR/WASM/patchmod là
 
 ## 9. Bảng checkpoint
 
-- [ ] **C0:** plan/ADR/evidence baseline commit (phase này).
-- [ ] **A-low-1:** single-pass encode/materialize.
-- [ ] **A-low-2:** parallel validator.
-- [ ] **A-low-3:** L1 index cache + builtin/editor disk cache + snapshot context reuse.
+- [x] **C0:** plan/ADR/evidence baseline commit (phase này).
+- [x] **A-low-1:** single-pass encode/materialize.
+- [x] **A-low-2:** parallel validator.
+- [x] **A-low-3:** L1 index cache + builtin/editor disk cache + snapshot context reuse.
 - [ ] **A-big-1:** symbol/ID phase tách khỏi lowering, deterministic.
 - [ ] **A-big-2:** parallel lowering + deterministic merge.
 - [ ] **A-hit:** L3 archive/output fast-path (timebox, nếu cần).
