@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 
+	"craftland/compiler/contract"
 	wire "craftland/compiler/internal/compwire"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/generation"
@@ -31,11 +32,26 @@ type graphLowerResult struct {
 	diag       string
 }
 
-func generateBundleMode(idx *ProjectIndex, root string, bs *builtinSymbol, e *editorSnapshot, roles map[uint64]operandRole, registry *dialect.Registry, debug bool, workers int) (*bundleBuilder, error) {
-	return generateBundleModeContext(context.Background(), idx, root, bs, e, roles, registry, debug, workers)
+type graphPlanItem struct {
+	file     string
+	fi       *FileIndex
+	key      string
+	hit      *l2GraphEntry
+	hitGraph *wire.Msg
+	job      int
+	bg       *boundGraph
 }
 
-func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root string, bs *builtinSymbol, e *editorSnapshot, roles map[uint64]operandRole, registry *dialect.Registry, debug bool, workers int) (*bundleBuilder, error) {
+type l2PendingStore struct {
+	key   string
+	entry *l2GraphEntry
+}
+
+func generateBundleMode(idx *ProjectIndex, root string, bs *builtinSymbol, e *editorSnapshot, roles map[uint64]operandRole, registry *dialect.Registry, debug bool, workers int) (*bundleBuilder, error) {
+	return generateBundleModeContext(context.Background(), idx, root, bs, e, roles, registry, debug, workers, contract.BundleIdentity{}, nil)
+}
+
+func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root string, bs *builtinSymbol, e *editorSnapshot, roles map[uint64]operandRole, registry *dialect.Registry, debug bool, workers int, identity contract.BundleIdentity, graphCache *l2GraphCache) (*bundleBuilder, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -144,11 +160,19 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 		slices.Sort(edges)
 		b.manifest.ScriptDepend[id] = dependencyRow{Scripts: slices.Compact(edges)}
 	}
-	// Bind every graph file first. Binding resolves names/scopes and records
-	// per-file facts but allocates no derived type IDs, so the symbol phase
-	// below can assign IDs in canonical file order before any lowering.
+	// Build the stable symbol/interface digest once. Logic-only graph body
+	// edits keep this digest unchanged while changing only the edited graph's
+	// source digest, so unchanged graphs can be served from L2.
+	cacheDigest := ""
+	if graphCache != nil {
+		cacheDigest = l2InterfaceDigest(identity, e, roles, idx, b.alloc, b.assemblyBytes)
+	}
+
+	// First pass: list graph files with cache keys, load/decode/validate in
+	// parallel, then restore cached derived-type metadata in canonical file
+	// order. Misses are prepared/bound afterwards.
 	phaseStart := profile.start()
-	var jobs []graphBindJob
+	var items []graphPlanItem
 	for _, file := range idx.Order {
 		if err := ctx.Err(); err != nil {
 			return b, err
@@ -160,6 +184,78 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 		if fi.ParseErrs != 0 {
 			continue
 		}
+		item := graphPlanItem{file: file, fi: fi, job: -1}
+		if graphCache != nil {
+			item.key = l2GraphCacheKey(cacheDigest, file, fi.sourceDigest)
+		}
+		items = append(items, item)
+	}
+	if graphCache != nil && len(items) > 0 {
+		lookupWorkers := min(max(1, workers), len(items))
+		parallelForContext(ctx, lookupWorkers, len(items), func(_, i int) {
+			item := &items[i]
+			entry, ok := graphCache.load(item.key, item.file, item.fi.sourceDigest, cacheDigest)
+			if !ok {
+				return
+			}
+			if !b.alloc.validateL2Derived(entry.derived) {
+				graphCache.reject(item.key)
+				return
+			}
+			g, err := decodeL2GraphMessage(entry, item.file, e)
+			if err != nil {
+				graphCache.reject(item.key)
+				return
+			}
+			item.hit = entry
+			item.hitGraph = g
+		})
+		if err := ctx.Err(); err != nil {
+			return b, err
+		}
+	}
+	profile.record("graphCacheLookup", phaseStart)
+	start = profile.start()
+	for i := range items {
+		item := &items[i]
+		if item.hit == nil {
+			continue
+		}
+		var inserted []string
+		restored := true
+		for _, t := range item.hit.derived {
+			wasInserted, good := b.alloc.restoreDerived(t)
+			if !good {
+				restored = false
+				break
+			}
+			if wasInserted {
+				inserted = append(inserted, t.Key)
+			}
+		}
+		if !restored {
+			for _, k := range inserted {
+				b.alloc.rollbackDerived(k)
+			}
+			graphCache.reject(item.key)
+			item.hit = nil
+			item.hitGraph = nil
+		}
+	}
+	profile.record("graphCacheRestore", start)
+
+	// Bind every graph file without a valid cache entry first. Binding
+	// resolves names/scopes and records per-file facts but allocates no
+	// derived type IDs, so the symbol phase below can assign IDs in canonical
+	// file order before any lowering.
+	phaseStart = profile.start()
+	var jobs []graphBindJob
+	for i := range items {
+		item := &items[i]
+		if item.hit != nil {
+			continue
+		}
+		file, fi := item.file, item.fi
 		tree := fi.graphTree
 		if tree == nil {
 			start = profile.start()
@@ -180,6 +276,7 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 				continue
 			}
 		}
+		item.job = len(jobs)
 		jobs = append(jobs, graphBindJob{file: file, fi: fi, tree: tree})
 	}
 	bindResults := make([]*boundGraph, len(jobs))
@@ -190,39 +287,60 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 	if err := ctx.Err(); err != nil {
 		return b, err
 	}
-	var bound []*boundGraph
-	for i, j := range jobs {
-		bg := bindResults[i]
-		if bg == nil {
-			b.diagnostics[j.file+":missing Graph message"] = true
+	for i := range items {
+		item := &items[i]
+		if item.hit != nil {
+			if b.alloc.facts != nil {
+				b.alloc.facts[item.file] = item.hit.facts
+			}
 			continue
 		}
-		if b.alloc.facts != nil {
-			b.alloc.facts[j.file] = bg.facts
+		if item.job < 0 {
+			continue
 		}
-		bound = append(bound, bg)
+		bg := bindResults[item.job]
+		if bg == nil {
+			b.diagnostics[item.file+":missing Graph message"] = true
+			continue
+		}
+		item.bg = bg
+		if b.alloc.facts != nil {
+			b.alloc.facts[item.file] = bg.facts
+		}
 	}
 	profile.record("bindGraph", phaseStart)
 
 	start = profile.start()
-	for _, bg := range bound {
-		resolveBoundGraphTypes(bg, b.alloc, bs, idx)
+	for i := range items {
+		item := &items[i]
+		if item.hit != nil || item.bg == nil {
+			continue
+		}
+		resolveBoundGraphTypes(item.bg, b.alloc, bs, idx)
 	}
 	b.alloc.freezeTypes()
 	profile.record("resolveSymbols", start)
 
 	// Lowering runs after the type table is frozen, so workers only read
 	// shared symbols and write file-local facts/unresolved maps. The main
-	// goroutine later merges results in canonical bind order.
-	lowerWorkers := min(max(1, workers), max(1, len(bound)))
+	// goroutine later merges results in canonical ordering, mixing cached
+	// hits and freshly lowered misses.
+	var lowerIndices []int
+	for i := range items {
+		if items[i].hit == nil && items[i].bg != nil {
+			lowerIndices = append(lowerIndices, i)
+		}
+	}
+	lowerWorkers := min(max(1, workers), max(1, len(lowerIndices)))
 	workerProfiles := make([]*bundleProfile, lowerWorkers)
 	for w := range workerProfiles {
 		workerProfiles[w] = startBundleProfile()
 	}
-	lowerResults := make([]graphLowerResult, len(bound))
+	lowerResults := make([]graphLowerResult, len(items))
 	phaseStart = profile.start()
-	parallelForContext(ctx, lowerWorkers, len(bound), func(worker, i int) {
-		bg := bound[i]
+	parallelForContext(ctx, lowerWorkers, len(lowerIndices), func(worker, j int) {
+		i := lowerIndices[j]
+		bg := items[i].bg
 		stats := workerProfiles[worker]
 		t := stats.start()
 		g := lowerGraphFile(bg, b.alloc, bs, idx)
@@ -258,22 +376,37 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 	if err := ctx.Err(); err != nil {
 		return b, err
 	}
-	for i, bg := range bound {
+	var pendingStores []l2PendingStore
+	for i := range items {
 		if err := ctx.Err(); err != nil {
 			return b, err
 		}
-		file := bg.file
-		for diag := range bg.unresolved {
-			b.diagnostics[diag] = true
+		item := &items[i]
+		file := item.file
+		var g *wire.Msg
+		var graphBytes []byte
+		var row dependencyRow
+		if item.hit != nil {
+			g = item.hitGraph
+			graphBytes = item.hit.graphBytes
+			row = item.hit.row
+		} else {
+			if item.bg == nil {
+				continue
+			}
+			bg := item.bg
+			for diag := range bg.unresolved {
+				b.diagnostics[diag] = true
+			}
+			res := lowerResults[i]
+			if res.diag != "" {
+				b.diagnostics[res.diag] = true
+				continue
+			}
+			g = res.g
+			graphBytes = res.graphBytes
+			row = res.row
 		}
-		res := lowerResults[i]
-		if res.diag != "" {
-			b.diagnostics[res.diag] = true
-			continue
-		}
-		g := res.g
-		graphBytes := res.graphBytes
-		row := res.row
 		id, err := e.blobID(file)
 		if err != nil || wire.MsgStr(g, wire.GraphFieldID) != id {
 			return b, fmt.Errorf("graph identity does not bind to path: %s", file)
@@ -302,6 +435,25 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 					elements[kind][value] = true
 				}
 			}
+		}
+		if item.hit == nil && graphCache != nil && graphCacheKeyReady(item.key) && g != nil &&
+			len(item.bg.unresolved) == 0 && item.bg.derived != nil {
+			derived := make([]derivedType, 0, len(item.bg.derived))
+			for _, t := range item.bg.derived {
+				derived = append(derived, t)
+			}
+			pendingStores = append(pendingStores, l2PendingStore{
+				key: item.key,
+				entry: &l2GraphEntry{
+					file:            file,
+					sourceDigest:    item.fi.sourceDigest,
+					interfaceDigest: cacheDigest,
+					graphBytes:      graphBytes,
+					row:             row,
+					facts:           item.bg.facts,
+					derived:         derived,
+				},
+			})
 		}
 	}
 	if len(b.alloc.missingTypes) != 0 {
@@ -332,9 +484,30 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 	if err := b.validateGraphLinks(); err != nil {
 		b.diagnostics["graph-link:"+err.Error()] = true
 	}
+	if graphCache != nil && len(pendingStores) > 0 && len(b.diagnostics) == 0 {
+		storeStart := profile.start()
+		storeWorkers := min(max(1, workers), len(pendingStores))
+		parallelForContext(ctx, storeWorkers, len(pendingStores), func(_, i int) {
+			p := pendingStores[i]
+			graphCache.store(p.key, p.entry)
+		})
+		profile.record("graphCacheStore", storeStart)
+		if err := ctx.Err(); err != nil {
+			return b, err
+		}
+	}
+	if profile != nil && graphCache != nil {
+		stats := graphCache.stats()
+		profile.counts["graphCacheHits"] = int(stats.Hits)
+		profile.counts["graphCacheMisses"] = int(stats.Misses)
+		profile.counts["graphCacheCorrupt"] = int(stats.Corrupt)
+		profile.counts["graphCacheStores"] = int(stats.Stores)
+	}
 	b.bindings = ids
 	return b, nil
 }
+
+func graphCacheKeyReady(key string) bool { return len(key) >= 2 }
 
 func manifestImportTarget(file, target string, idx *ProjectIndex) string {
 	name := localImportPath(file, target)

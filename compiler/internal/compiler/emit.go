@@ -163,6 +163,16 @@ type emitCtx struct {
 	unresolved    map[string]bool
 	file          string
 	assemblyTypes map[uint64]*wire.Msg
+	usedDerived   map[string]derivedType
+}
+
+func (c *emitCtx) recordDerived(key string) {
+	if c.usedDerived == nil {
+		return
+	}
+	if t, ok := c.alloc.derived[key]; ok {
+		c.usedDerived[key] = t
+	}
 }
 
 func (c *emitCtx) unres(what string) {

@@ -157,7 +157,7 @@ func (c *graphCtx) runtimeEntity(name, pos string) *wire.Msg {
 	}
 	f := caller(pos, label, op, nil, nil)
 	if c.alloc.editor != nil {
-		tid := c.alloc.internType("runtime:"+name, "entity", nil)
+		tid := c.internType("runtime:"+name, "entity", nil)
 		f.V[wire.FuncCallerFieldReturnType] = v64(tid)
 	}
 	return f

@@ -69,6 +69,7 @@ type graphCtx struct {
 	anonymous     *anonymousTable
 	tupleDefaults map[*Decl]bool
 	fieldTypes    map[fieldTypeKey]sourceType
+	usedDerived   map[string]derivedType
 }
 
 func (c *graphCtx) unres(what string) {
@@ -206,7 +207,7 @@ func (c *graphCtx) fieldPos(name string) (string, *Member) {
 
 // typeID mirrors emit.go resolveTypeText but as a method on graphCtx.
 func (c *graphCtx) typeID(text string) uint64 {
-	e := &emitCtx{alloc: c.alloc, idx: c.idx, bs: c.bs, unresolved: c.unresolved, file: c.file}
+	e := &emitCtx{alloc: c.alloc, idx: c.idx, bs: c.bs, unresolved: c.unresolved, file: c.file, usedDerived: c.usedDerived}
 	id := e.typeIDOf(text)
 	c.unresolved = e.unresolved
 	return id
@@ -277,9 +278,11 @@ func bindGraphFile(fi *FileIndex, root *gnode, alloc *allocResult, bs *builtinSy
 		platform = "server"
 	}
 	c := &graphCtx{alloc: alloc, bs: bs, idx: idx, unresolved: map[string]bool{}, facts: newGraphFacts(),
-		file: fi.Path, display: displayPath(fi.Path), owner: gd.Name, platform: platform,
+		usedDerived: map[string]derivedType{},
+		file:        fi.Path, display: displayPath(fi.Path), owner: gd.Name, platform: platform,
 		fieldTypes: make(map[fieldTypeKey]sourceType)}
-	bg := &boundGraph{file: fi.Path, decl: gd, platform: platform, facts: c.facts, unresolved: c.unresolved}
+	bg := &boundGraph{file: fi.Path, decl: gd, platform: platform, facts: c.facts, unresolved: c.unresolved,
+		derived: c.usedDerived}
 	gid, err := candidateGraphID(fi.Path, alloc.editor)
 	if err != nil {
 		c.unres(err.Error())
@@ -338,7 +341,8 @@ func lowerGraphFile(bg *boundGraph, alloc *allocResult, bs *builtinSymbol, idx *
 		return nil
 	}
 	c := &graphCtx{alloc: alloc, bs: bs, idx: idx, unresolved: bg.unresolved, facts: bg.facts,
-		file: bg.file, display: displayPath(bg.file), owner: bg.decl.Name, platform: bg.platform}
+		usedDerived: bg.derived,
+		file:        bg.file, display: displayPath(bg.file), owner: bg.decl.Name, platform: bg.platform}
 	g := &wire.Msg{V: map[int][]any{
 		wire.GraphFieldID:   s1(bg.gid),
 		wire.GraphFieldName: s1(bg.decl.Name),

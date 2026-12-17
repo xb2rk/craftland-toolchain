@@ -29,6 +29,7 @@ type boundGraph struct {
 	listeners  []*functionIR
 	facts      *graphFacts
 	unresolved map[string]bool
+	derived    map[string]derivedType
 }
 
 // resolveBoundGraphTypes allocates all type IDs a later lowerGraphFile call
@@ -41,7 +42,8 @@ func resolveBoundGraphTypes(bg *boundGraph, alloc *allocResult, bs *builtinSymbo
 		return
 	}
 	c := &graphCtx{alloc: alloc, bs: bs, idx: idx, unresolved: map[string]bool{},
-		file: bg.file, display: displayPath(bg.file), owner: bg.decl.Name, platform: bg.platform}
+		usedDerived: bg.derived,
+		file:        bg.file, display: displayPath(bg.file), owner: bg.decl.Name, platform: bg.platform}
 	for _, f := range bg.fields {
 		c.resolveGraphFieldDefault(f)
 		c.storageTypeID(f.typ)
@@ -233,7 +235,7 @@ func (c *graphCtx) resolveOperator(op operatorIR) {
 
 func (c *graphCtx) resolveRuntimeEntity(name string) {
 	if c.alloc.editor != nil {
-		c.alloc.internType("runtime:"+name, "entity", nil)
+		c.internType("runtime:"+name, "entity", nil)
 	}
 }
 
@@ -251,11 +253,11 @@ func (c *graphCtx) resolveReturnType(t sourceType) {
 			return
 		}
 		if key := entityReturnClass(typ, c.bs, c.alloc.editor); key != "" {
-			c.alloc.internType(key, "entity", nil)
+			c.internType(key, "entity", nil)
 			return
 		}
 		if key := c.functionResultClass(t); key != "" {
-			c.alloc.internType(key, "func", nil)
+			c.internType(key, "func", nil)
 			return
 		}
 	}
