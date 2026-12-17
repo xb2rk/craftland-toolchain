@@ -1,0 +1,28 @@
+import "./Records.fcc" as Records
+import "Map.fcc" as Map
+import "List.fcc" as List
+
+static graph Probe {
+  Counts Map<int,int> = {1: 2}
+  Samples List<int> = {1, 2}
+  Current Record = nil
+
+  func Update(key int, amount int) int {
+    Counts[key] += amount
+    Counts[key]++
+    Samples[key] -= amount
+    Samples[key]--
+    Counts[1] |= amount
+    if amount > 0 {
+      Counts[key] += amount
+    }
+    for index, sample in Samples {
+      Counts[index] += sample
+    }
+    for index = 0, 1, 1 {
+      Counts[index] += amount
+    }
+    var next int = 17
+    return next
+  }
+}

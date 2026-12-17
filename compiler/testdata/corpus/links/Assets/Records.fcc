@@ -1,0 +1,3 @@
+tuple Record {
+  Count int = 0
+}

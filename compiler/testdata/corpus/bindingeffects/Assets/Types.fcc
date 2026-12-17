@@ -1,0 +1,3 @@
+enum Stage {
+  Ready = 2
+}

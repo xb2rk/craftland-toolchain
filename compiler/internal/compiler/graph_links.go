@@ -16,7 +16,7 @@ type exportedGraphMembers struct {
 // Check registration, import edge and declaration independently of
 // the binder. A valid graph ID alone does not authorize another graph's
 // property or function declaration.
-func (b *labBundle) validateGraphLinks() error {
+func (b *bundleBuilder) validateGraphLinks() error {
 	members := map[string]exportedGraphMembers{}
 	for _, g := range b.graphs {
 		id := wire.MsgStr(g, wire.GraphFieldID)

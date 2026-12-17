@@ -1,0 +1,67 @@
+import "StdLibrary.fcc" as StdLibrary
+import "List.fcc" as ListAPI
+import "Map.fcc" as MapAPI
+import "Camera.fcc" as CameraAPI
+import "EditorGenLib.fcc" as Generated
+
+[platform_server]
+static graph Probe {
+  Items Map<string,int> = {"fist": ItemIDType.DefaultFist, "melee": ItemIDType.Katana}
+  Scores List<int> = {2, 3}
+  EmptyMap Map<int,string> = {}
+  Uninitialized List<int>
+  Item ItemIDType = ItemIDType.DefaultFist
+  CameraStyle CameraType = CameraAPI.CameraType.ThirdPerson
+
+  func ReadProperty(target entity) int {
+    return target<Collider>.Arg0
+  }
+
+  func Write(items List<int>, dict Map<string,int>, ix int, key string, n int) int {
+    items[ix] = n
+    dict[key] = items[ix]
+    items[ix] += n
+    dict[key]++
+    ListAPI.Append(items, dict[key])
+    return MapAPI.Length(dict)
+  }
+  func Box(value object) int {
+    return value as int
+  }
+  func BoxString(value object) string {
+    return value as string
+  }
+  func Prim(n int, x float, s string) float {
+    var a int = x as int
+    var b int = s as int
+    var f float = n as float
+    return (a + b) as float + f
+  }
+  func Values(n int) Map<string,int> {
+    var data Map<string,int> = {}
+    var other Map<string,int> = Map<string,int>{"n": n}
+    data["n"] = other["n"]
+    data = {}
+    return data
+  }
+  func Copy() List<int> {
+    var a List<int> = {1}
+    var empty List<int>
+    return a
+  }
+  func Modify(li List<int>, m Map<int,int>, mf Map<int,float>, i int, x int, f float) {
+    m[i] -= x
+    m[i] *= x
+    m[i] /= x
+    m[i] %= x
+    m[i] &= x
+    m[i] ^= x
+    m[i] |= x
+    m[i] >>= x
+    m[i] <<= x
+    m[i]--
+    li[i]--
+    mf[i] += f
+  }
+}
+

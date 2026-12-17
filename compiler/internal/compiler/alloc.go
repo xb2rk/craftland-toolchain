@@ -25,30 +25,9 @@ package compiler
 // events). Function/local IDs are out of scope for this slice.
 
 import (
-	"encoding/json"
 	"fmt"
-	"os"
 	"sort"
-	"strings"
 )
-
-type groundTruth struct {
-	Types  map[string]uint64 `json:"types"`
-	Props  map[string]uint64 `json:"props"`
-	Events map[string]uint64 `json:"events"`
-}
-
-func readGroundTruth(path string) groundTruth {
-	b, err := os.ReadFile(path)
-	if err != nil {
-		panic(err)
-	}
-	var gt groundTruth
-	if err := json.Unmarshal(b, &gt); err != nil {
-		panic(err)
-	}
-	return gt
-}
 
 type allocResult struct {
 	SeedEff        uint64
@@ -202,58 +181,4 @@ func topoOrder(idx *ProjectIndex) []string {
 		visit(p, map[string]bool{})
 	}
 	return order
-}
-
-// compareAllocVsGroundTruth summarises determinism-level agreement
-// between an allocation and stock ground-truth maps: by construction
-// numeric equality is NOT expected (PHASE2.md); what must hold is
-// coverage — every stock name is allocated exactly once, and the
-// relative ORDER of props/events (which stock keeps stable across
-// generations) is preserved where the deterministic topo order agrees
-// with source order.
-func compareAllocVsGroundTruth(alloc *allocResult, gtTypes, gtProps, gtEvents map[string]uint64) (report string) {
-	cov := func(space string, mine, stock map[string]uint64) string {
-		missing, extra := 0, 0
-		for name := range stock {
-			if _, ok := mine[name]; !ok {
-				missing++
-			}
-		}
-		for name := range mine {
-			if _, ok := stock[name]; !ok {
-				extra++
-			}
-		}
-		return fmt.Sprintf("%s: stock=%d mine=%d missing=%d extra=%d", space, len(stock), len(mine), missing, extra)
-	}
-	orderAgree := func(space string, mine, stock map[string]uint64) string {
-		names := make([]string, 0, len(stock))
-		for n := range stock {
-			if _, ok := mine[n]; ok {
-				names = append(names, n)
-			}
-		}
-		sort.Slice(names, func(i, j int) bool { return stock[names[i]] < stock[names[j]] })
-		agree := 0
-		for i := 1; i < len(names); i++ {
-			if mine[names[i-1]] < mine[names[i]] {
-				agree++
-			}
-		}
-		total := len(names) - 1
-		if total < 0 {
-			total = 0
-		}
-		return fmt.Sprintf("%s order-agreement(adjacent pairs): %d/%d", space, agree, total)
-	}
-	parts := []string{
-		cov("types", alloc.Types, gtTypes),
-		cov("props", alloc.Props, gtProps),
-		cov("events", alloc.Events, gtEvents),
-		orderAgree("props", alloc.Props, gtProps),
-		orderAgree("events", alloc.Events, gtEvents),
-		"seedEff=" + fmt.Sprint(alloc.SeedEff),
-		"allocations=" + fmt.Sprint(len(alloc.Order)),
-	}
-	return strings.Join(parts, "\n")
 }

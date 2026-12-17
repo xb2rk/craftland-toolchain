@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	wire "craftland/compiler/internal/compwire"
+	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/generation"
 )
 
@@ -30,7 +31,7 @@ type scriptManifest struct {
 	ElementEnumValueIDs map[string]json.RawMessage
 }
 
-type labBundle struct {
+type bundleBuilder struct {
 	editor             *editorSnapshot
 	alloc              *allocResult
 	graphs, assemblies map[string]*wire.Msg // source-relative keys
@@ -313,14 +314,10 @@ func newManifest() scriptManifest {
 	}
 }
 
-func generateBundle(idx *ProjectIndex, root string, bs *builtinSymbol, e *editorSnapshot, roles map[uint64]operandRole) (*labBundle, error) {
-	return generateBundleMode(idx, root, bs, e, roles, false)
-}
-
-func generateBundleMode(idx *ProjectIndex, root string, bs *builtinSymbol, e *editorSnapshot, roles map[uint64]operandRole, debug bool) (*labBundle, error) {
+func generateBundleMode(idx *ProjectIndex, root string, bs *builtinSymbol, e *editorSnapshot, roles map[uint64]operandRole, registry *dialect.Registry, debug bool) (*bundleBuilder, error) {
 	profile := idx.profile
 	start := profile.start()
-	b := &labBundle{
+	b := &bundleBuilder{
 		editor: e, alloc: allocateWithEditor(idx, e.profile.Symbol.Seed, e),
 		graphs: map[string]*wire.Msg{}, assemblies: map[string]*wire.Msg{},
 		manifest: newManifest(), diagnostics: map[string]bool{},
@@ -329,7 +326,7 @@ func generateBundleMode(idx *ProjectIndex, root string, bs *builtinSymbol, e *ed
 	profile.record("allocate", start)
 	b.alloc.debug = debug
 	start = profile.start()
-	witnesses, err := resolveElementEnums(idx, bs, e)
+	witnesses, err := resolveElementEnums(idx, bs, e, registry)
 	profile.record("probeEnum", start)
 	if err != nil {
 		b.diagnostics["element witness: "+err.Error()] = true
@@ -589,72 +586,6 @@ func validatePropertyRows(m scriptManifest, d dependencyIndex) error {
 	return nil
 }
 
-func (b *labBundle) writeBundle(output, editorGen string) error {
-	if len(b.diagnostics) != 0 {
-		return fmt.Errorf("%d unresolved diagnostics", len(b.diagnostics))
-	}
-	if len(b.graphs) == 0 {
-		return fmt.Errorf("empty graph inventory")
-	}
-	output, err := filepath.Abs(output)
-	if err != nil {
-		return err
-	}
-	if _, err := os.Lstat(output); !os.IsNotExist(err) {
-		return fmt.Errorf("output path already exists or cannot be verified")
-	}
-	stage, err := os.MkdirTemp(filepath.Dir(output), ".phase3-")
-	if err != nil {
-		return err
-	}
-	defer os.RemoveAll(stage)
-	files, err := b.materializeFiles()
-	if err != nil {
-		return err
-	}
-	if err := writeBundleFiles(stage, files); err != nil {
-		return err
-	}
-	if err := b.editor.validateOutput(stage, editorGen); err != nil {
-		return err
-	}
-	if current, _, _, err := generation.ReadToolchain(b.editor.profile.Exe); err != nil || current != b.editor.profile.Profile.Toolchain {
-		return fmt.Errorf("compiler toolchain changed before write")
-	}
-	for file, hash := range b.editor.files {
-		live, err := generation.HashFileHex(filepath.Join(editorGen, file))
-		if err != nil || live != hash {
-			return fmt.Errorf("EditorGen changed before write: %s", file)
-		}
-	}
-	for file, hash := range b.sourceDigests {
-		live, err := generation.HashFileHex(filepath.Join(b.root, filepath.FromSlash(file)))
-		if err != nil || live != hash {
-			return fmt.Errorf("source changed before write: %s", file)
-		}
-	}
-	identity := struct {
-		Profile string
-		Seed    uint64
-		Files   map[string]string
-		Types   []derivedType
-		Sources map[string]string
-		Debug   bool `json:"Debug,omitempty"`
-	}{b.editor.profile.ProfileHash, b.alloc.SeedEff, b.editor.files, b.alloc.derivedTypes(), b.sourceDigests, b.alloc.debug}
-	if err := writeJSON(filepath.Join(stage, "LabGeneration.json"), identity); err != nil {
-		return err
-	}
-	return os.Rename(stage, output)
-}
-
-func writeJSON(path string, value any) error {
-	data, err := json.MarshalIndent(value, "", "  ")
-	if err != nil {
-		return err
-	}
-	return os.WriteFile(path, append(data, '\n'), 0644)
-}
-
 func sameElementValues(a, b map[string]json.RawMessage) bool {
 	if len(a) != len(b) {
 		return false
@@ -691,49 +622,6 @@ func elementValueKeys(raw json.RawMessage) []string {
 	}
 	slices.Sort(result)
 	return result
-}
-
-func runEmitBundleWithWorkers(assets, compiler, editorGen, output string, debug bool, workers int) error {
-	profile := startBundleProfile()
-	defer profile.report()
-	stopCPU, err := startBundleCPUProfile()
-	if err != nil {
-		return err
-	}
-	defer stopCPU()
-	start := profile.start()
-	editor, err := readEditorSnapshot(compiler, editorGen)
-	if err != nil {
-		return err
-	}
-	lib := filepath.Dir(compiler)
-	bs, err := loadBuiltinSymbol(filepath.Join(lib, "BuiltinSymbol.json"))
-	if err != nil {
-		return err
-	}
-	if err := loadCallables(lib, bs); err != nil {
-		return err
-	}
-	roles, err := bs.operandRoles(profileOperandRoles(editor.profile))
-	if err != nil {
-		return err
-	}
-	profile.record("setup", start)
-	idx, err := buildProjectIndex(assets, true, profile, workers)
-	if err != nil {
-		return err
-	}
-	b, err := generateBundleMode(idx, assets, bs, editor, roles, debug)
-	if err != nil {
-		return err
-	}
-	if len(b.diagnostics) != 0 {
-		return newPreviewDiagnostics(b.diagnostics)
-	}
-	start = profile.start()
-	err = b.writeBundle(output, editorGen)
-	profile.record("writeValidate", start)
-	return err
 }
 
 func profileOperandRoles(p *generation.Context) map[string]operandRole {

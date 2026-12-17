@@ -1,0 +1,7 @@
+tuple Sample {
+  First int = 0
+  Second int = 1
+  Fraction float = 0.25
+  Label string = "sample"
+  Nested Map<string,List<int>> = {"row": {2, 4}}
+}

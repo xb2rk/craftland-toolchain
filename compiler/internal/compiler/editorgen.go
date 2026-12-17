@@ -39,25 +39,6 @@ type editorSnapshot struct {
 	directory   string
 }
 
-func (e *editorSnapshot) validateOutput(dir, editorGen string) error {
-	paired := generation.EditorDeclarations{
-		Components: make(map[uint64]string, len(e.components)),
-		Enums:      e.enumTypes,
-		Events:     make(map[uint64]string, len(e.events)),
-		Properties: make(generation.PartialFields, len(e.props)),
-	}
-	for name, id := range e.components {
-		paired.Components[id] = name
-	}
-	for name, event := range e.events {
-		paired.Events[event.id] = name
-	}
-	for id, prop := range e.props {
-		paired.Properties[id] = generation.PartialField{Owner: prop.owner, Component: prop.component, Name: prop.name}
-	}
-	return generation.ValidateGenerationBindingsWithEditor(dir, editorGen, e.profile, paired)
-}
-
 type editorSymbols struct {
 	NameSpace struct {
 		Name    string

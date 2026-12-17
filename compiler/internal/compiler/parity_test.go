@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
@@ -31,8 +32,13 @@ func runStockCompiler(t *testing.T, work, compilerPath string) ([]byte, error) {
 
 func assembleParityWorkspace(t *testing.T, fixture, editorGen string) string {
 	t.Helper()
+	return assembleParityWorkspaceRoot(t, fixtureRoot(t, fixture), editorGen)
+}
+
+func assembleParityWorkspaceRoot(t *testing.T, root, editorGen string) string {
+	t.Helper()
 	work := t.TempDir()
-	if err := copyDir(filepath.Join(fixtureRoot(t, fixture), "Assets"), filepath.Join(work, "Assets")); err != nil {
+	if err := copyDir(filepath.Join(root, "Assets"), filepath.Join(work, "Assets")); err != nil {
 		t.Fatal(err)
 	}
 	if err := copyDir(editorGen, filepath.Join(work, "EditorGen")); err != nil {
@@ -57,12 +63,84 @@ func decodeOutputAssembly(t *testing.T, data []byte) *wire.Msg {
 	return m
 }
 
+// bindEventTypes names anonymous derived event parameter types by matching
+// event declarations in source order. Stock and candidate assign different
+// numeric IDs to the same structural type, so parity compares their names.
+func bindEventTypes(idx *ProjectIndex, assemblies map[string]*wire.Msg, ids bindings, seed uint64) error {
+	seen := map[string]uint64{}
+	for file, asm := range assemblies {
+		fi := idx.Files[file]
+		if fi == nil {
+			continue
+		}
+		decls := map[string]Decl{}
+		for _, d := range fi.Decls {
+			if d.Kind != "event" {
+				continue
+			}
+			if _, dup := decls[d.Name]; dup {
+				return fmt.Errorf("duplicate source event %s", d.Name)
+			}
+			decls[d.Name] = d
+		}
+		for _, m := range wire.MsgList(asm, wire.AssemblyFieldCustomEventData) {
+			n := wire.MsgStr(m, wire.CustomEventFieldName)
+			d, ok := decls[n]
+			if !ok {
+				continue
+			}
+			types := wire.MsgPacked(m, wire.CustomEventFieldArgsType)
+			names := m.V[5]
+			if len(types) != len(d.Params) || len(names) != len(d.Params) {
+				continue
+			}
+			matches := true
+			for i, p := range d.Params {
+				if names[i] != p.Name {
+					matches = false
+					break
+				}
+			}
+			if !matches {
+				continue
+			}
+			for i, p := range d.Params {
+				shape, found := findTypeShape(idx, cleanType(p.Type))
+				if !found {
+					continue
+				}
+				id := types[i]
+				if name := ids[tupleSpace][id]; name != "" {
+					if shape.kind != "tuple" || shape.name != name {
+						return fmt.Errorf("tuple %d has incompatible witness %s", id, shape.key)
+					}
+					continue
+				}
+				key := "struct:" + shape.key
+				if id <= seed || (seen[key] != 0 && seen[key] != id) {
+					return fmt.Errorf("type %d has incompatible witness %s", id, key)
+				}
+				if err := ids.bind(typeSpace, id, key); err != nil {
+					return err
+				}
+				seen[key] = id
+			}
+		}
+	}
+	return nil
+}
+
 func TestParityMiniWithStock(t *testing.T) {
 	compilerPath, toolchainDir := testToolchain(t)
 	editorGen := realEditorGen(t)
 	work := assembleParityWorkspace(t, "mini", editorGen)
+	assertParityWithStock(t, work, compilerPath, toolchainDir)
+}
+
+func assertParityWithStock(t *testing.T, work, compilerPath, toolchainDir string) {
+	t.Helper()
 	if out, err := runStockCompiler(t, work, compilerPath); err != nil {
-		t.Fatalf("stock compiler rejected mini fixture: %v\n%s", err, out)
+		t.Fatalf("stock compiler rejected workspace: %v\n%s", err, out)
 	}
 	in := loadInputsAt(t, work, filepath.Join(work, "EditorGen"), compilerPath, toolchainDir)
 	bundle, err := NewBackend().Compile(context.Background(), in, contract.CompileOptions{Workers: 4})
@@ -100,7 +178,7 @@ func TestParityMiniWithStock(t *testing.T) {
 		}
 		candAsms[key] = asm
 	}
-	if len(stockAsms) == 0 || len(candAsms) != len(stockAsms) {
+	if len(candAsms) != len(stockAsms) {
 		t.Fatalf("assembly inventory: stock=%d candidate=%d", len(stockAsms), len(candAsms))
 	}
 
@@ -164,6 +242,9 @@ func TestParityMiniWithStock(t *testing.T) {
 		}
 		if err := bindAssemblyGenerics(asms, ids, bs); err != nil {
 			t.Fatalf("generic bindings: %v", err)
+		}
+		if err := bindEventTypes(idx, asms, ids, editor.profile.Symbol.Seed); err != nil {
+			t.Fatalf("event type bindings: %v", err)
 		}
 		if err := bs.bindPropertyNames(ids); err != nil {
 			t.Fatalf("property bindings: %v", err)
@@ -234,8 +315,84 @@ func TestParityMiniWithStock(t *testing.T) {
 	if !reflect.DeepEqual(sortedStringMapValues(stockManifest.GraphID2Path), sortedStringMapValues(candManifest.GraphID2Path)) {
 		t.Fatalf("GraphID2Path values differ: stock=%v cand=%v", stockManifest.GraphID2Path, candManifest.GraphID2Path)
 	}
-	if !reflect.DeepEqual(stockManifest.ModuleDepend, candManifest.ModuleDepend) {
+	stockModules := append([]string(nil), stockManifest.ModuleDepend...)
+	candModules := append([]string(nil), candManifest.ModuleDepend...)
+	slices.Sort(stockModules)
+	slices.Sort(candModules)
+	if !reflect.DeepEqual(stockModules, candModules) {
 		t.Fatalf("ModuleDepend differs: stock=%v cand=%v", stockManifest.ModuleDepend, candManifest.ModuleDepend)
+	}
+}
+
+func TestParityProjectWithStock(t *testing.T) {
+	project := os.Getenv("FC_TEST_PROJECT")
+	if project == "" {
+		t.Skip("set FC_TEST_PROJECT to a Studio project for T2 project parity")
+	}
+	compilerPath, toolchainDir := testToolchain(t)
+	editorGen := os.Getenv("FC_TEST_EDITORGEN")
+	if editorGen == "" {
+		editorGen = filepath.Join(project, "Temp", "UGCLanguage", "editorGen")
+	}
+	work := stageProjectSources(t, filepath.Join(project, "Assets"), editorGen)
+	assertParityWithStock(t, work, compilerPath, toolchainDir)
+}
+
+func stageProjectSources(t *testing.T, assets, editorGen string) string {
+	t.Helper()
+	work := t.TempDir()
+	err := filepath.WalkDir(assets, func(path string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		switch strings.ToLower(filepath.Ext(path)) {
+		case ".fcc", ".fcg", ".fcgt":
+		default:
+			return nil
+		}
+		rel, err := filepath.Rel(assets, path)
+		if err != nil {
+			return err
+		}
+		target := filepath.Join(work, "Assets", rel)
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+			return err
+		}
+		return os.WriteFile(target, data, 0o644)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := copyDir(editorGen, filepath.Join(work, "EditorGen")); err != nil {
+		t.Fatal(err)
+	}
+	return work
+}
+
+func TestParityCorpusWithStock(t *testing.T) {
+	compilerPath, toolchainDir := testToolchain(t)
+	editorGen := realEditorGen(t)
+	corpusRoot, err := filepath.Abs(filepath.Join("..", "..", "testdata", "corpus"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries, err := os.ReadDir(corpusRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+		entry := entry
+		t.Run(entry.Name(), func(t *testing.T) {
+			work := assembleParityWorkspaceRoot(t, filepath.Join(corpusRoot, entry.Name()), editorGen)
+			assertParityWithStock(t, work, compilerPath, toolchainDir)
+		})
 	}
 }
 

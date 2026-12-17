@@ -98,7 +98,7 @@ func (c *graphCtx) bindEditorGraphField(local, name string) (editorGraph, editor
 	return picked, field, ok
 }
 
-func (b *labBundle) validateEditorGraphLink(op uint64, target editorGraph, fieldID string, receiver *wire.Msg) error {
+func (b *bundleBuilder) validateEditorGraphLink(op uint64, target editorGraph, fieldID string, receiver *wire.Msg) error {
 	host := wire.MsgFirst(receiver, wire.VarValueFieldFuncValue)
 	hostOp, _ := wire.MsgVar(host, wire.FuncCallerFieldType)
 	if op != opGetGraphField || !target.fieldIDs[fieldID] || hostOp != opGlobalEntity ||

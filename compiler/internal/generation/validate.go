@@ -37,6 +37,10 @@ type EditorDeclarations struct {
 	Enums      map[uint64]string
 	Events     map[uint64]string
 	Properties PartialFields
+	// Graphs maps external EditorGen graph registration IDs to their
+	// declared field registration IDs. These graph IDs are not part of the
+	// project inventory and are referenced through GetGlobalEntity.
+	Graphs map[string]map[string]bool
 }
 
 // ValidateGenerationBindingsWithEditor validates a full emitted generation

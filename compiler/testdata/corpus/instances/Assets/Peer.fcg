@@ -1,0 +1,14 @@
+import "StdLibrary.fcc" as StdLibrary
+[platform_server]
+graph Peer {
+  Items int = 0
+  func Increase(x int) int {
+    return x + 1
+  }
+  func UpdateLocal(target entity, value int) {
+    target<Peer>.Items = target<Peer>.Items + value
+  }
+  async func Pause(delay int) {
+    wait WaitForMillisecond(delay)
+  }
+}

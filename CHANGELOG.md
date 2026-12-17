@@ -2,7 +2,7 @@
 
 Mọi thay đổi đáng chú ý được ghi ở đây. Định dạng tham khảo Keep a Changelog; version theo `VERSION`.
 
-## [Unreleased] - 2026-12-17
+## [Unreleased] - 2026-12-18
 
 ### Added
 
@@ -16,6 +16,16 @@ Mọi thay đổi đáng chú ý được ghi ở đây. Định dạng tham kh�
 - Validator độc lập `compiler/internal/validate` với negative controls proof/identity/file/owner-PropID/event/return type/graph link/unknown wire/missing blob.
 - Fixture/golden T1: `compiler/testdata/fixtures/{mini,invalid,enums}`, `compiler/testdata/golden/mini-synthetic.json`; parity T2 với stock OB56 cho mini và implicit enum; reject-parity fixture lỗi.
 - Fuzz tests: `FuzzCompwire`, `FuzzLexerParser`, `FuzzEditorGenSymbolFingerprint`; guard test cấm dependency ngoài stdlib, wire codec trùng và profile trùng.
+
+### R1.1 hardening
+
+- **T1 hermetic thật sự:** fixture toolchain `compiler/testdata/toolchain/` (`BuiltinSymbol.json` + `StdLibrary.fcc` + fake compiler) và `internal/testenv` dựng `EditorGen`/dialect fixture; thêm `TestHermeticCompileMini/Deterministic/ImplicitEnums/MissingImplicitEnum/Invalid/SnapshotDrift/GoldenMini/Concurrent` và golden `compiler/testdata/golden/mini-hermetic.json`; chuyển toàn bộ validator tests sang hermetic (không còn skip khi không có Studio).
+- **Bảng implicit enum OB56 đầy đủ:** probe offline stock cho 1.325 member của các `[element ...]` enum trong 7 module thư viện, ghi vào `dialect/profiles.json`; thêm test cho `ItemIDType`, `CameraType`, `BuiltInUIType`.
+- **Corpus parity với stock:** port 19 fixture cũ vào `compiler/testdata/corpus/` (bindingeffects, bodyir, callaliases, callmodes, casepaths, collections, collectionwrites, control, editorresources, generation, graphbody, initializers, instances, links, modern_assembly, outargs, propertyvalues, tuplefields, vectorexpr) + `TestParityCorpusWithStock`; `TestParityProjectWithStock` env-gated cho project Studio thật.
+- **Sửa bug qua corpus:** validator chấp nhận generic declaration rỗng tên (`declare=16`, List/Map structural) và external EditorGen graph link (`GetGlobalEntity<opGetGraphField>`), không báo sai là graph link nội bộ; parity helper bind event param derived types để so canonical; `ModuleDepend` so không phụ thuộc thứ tự.
+- **Tối ưu in-process:** cache builtin index (`BuiltinSymbol` + 48 thư viện `.fcc`) theo `(compilerHash, librariesHash, mirrorHash)`; warm compile mini với toolchain thật ~74 ms/43 MB thay vì ~428 ms/176 MB (cold parse còn ~363 ms/134 MB; R2 sẽ cache đĩa/L1). Đo bằng `benchmark_test.go`; thử parse song song thư viện bị loại vì tăng allocation gấp ~2–3 lần do DFA cache riêng mỗi parser.
+- **Dọn legacy/refactor nhỏ:** tách `loadCallables` khỏi `binding.go` sang `builtin_libraries.go`; xóa `runEmitBundleWithWorkers`/`writeBundle`/`writeJSON`/`writeFile`/`readGroundTruth`/`compareAllocVsGroundTruth`/`validateOutput`; đổi `labBundle` → `bundleBuilder`, env legacy `FC_PHASE3_PROFILE` → `FC_COMPILER_PROFILE`.
+- **Dependency injection:** `dialect.Registry` + `snapshot.LoadOptions.Registry` + `Backend.NewBackendWithRegistry` cho phép test hermetic và toolchain review khác không đụng global state.
 
 ### Changed
 

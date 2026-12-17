@@ -51,7 +51,40 @@ const (
 	opStartGraphFunc  = 1013
 	opSetGraphField   = 2002
 	opGetGraphField   = 2003
+	opGlobalEntity    = 10002
 )
+
+func genericDeclarationName(m *compwire.Msg) string {
+	tag, _ := compwire.MsgVar(m, compwire.UgcTypeFieldGenericsID)
+	t0, _ := compwire.MsgVar(m, compwire.UgcTypeFieldT0ID)
+	t1, _ := compwire.MsgVar(m, compwire.UgcTypeFieldT1ID)
+	switch {
+	case tag == 1 && t1 == 0:
+		return fmt.Sprintf("struct:List<%d>", t0)
+	case tag == 216:
+		return fmt.Sprintf("struct:Map<%d,%d>", t0, t1)
+	default:
+		return fmt.Sprintf("struct:generic:%d<%d,%d>", tag, t0, t1)
+	}
+}
+
+func validateExternalGraphLink(f *compwire.Msg, fields map[string]bool, fieldID string) error {
+	op, _ := compwire.MsgVar(f, compwire.FuncCallerFieldType)
+	if op != opGetGraphField || !fields[fieldID] {
+		return fmt.Errorf("invalid external graph field reference")
+	}
+	params := compwire.MsgList(f, compwire.FuncCallerFieldParams)
+	if len(params) == 0 {
+		return fmt.Errorf("incomplete external graph field reference")
+	}
+	host := compwire.MsgFirst(params[0], compwire.VarValueFieldFuncValue)
+	hostOp, _ := compwire.MsgVar(host, compwire.FuncCallerFieldType)
+	if hostOp != opGlobalEntity || compwire.MsgStr(host, compwire.FuncCallerFieldName) != "Invoke GetGlobalEntity" ||
+		len(compwire.MsgList(host, compwire.FuncCallerFieldParams)) != 0 {
+		return fmt.Errorf("invalid external graph receiver")
+	}
+	return nil
+}
 
 var callerKindTags = map[uint64]bool{55: true, 56: true, 1012: true, 1013: true, 1014: true, 1015: true}
 
@@ -150,7 +183,15 @@ func ValidateErr(opts Options) error {
 		tree := compwire.MsgFirst(m, compwire.AssemblyFieldCustomTypeMap)
 		for _, ty := range compwire.MsgList(tree, compwire.TypeTreeFieldTypeMap) {
 			id, _ := compwire.MsgVar(ty, compwire.UgcTypeFieldID)
-			if err := declare("type", id, compwire.MsgStr(ty, compwire.UgcTypeFieldName)); err != nil {
+			name := compwire.MsgStr(ty, compwire.UgcTypeFieldName)
+			declareKind, _ := compwire.MsgVar(ty, compwire.UgcTypeFieldDeclare)
+			if name == "" && declareKind == 16 {
+				// Structural generic declarations (List/Map instantiations)
+				// carry no display name; give them a deterministic structural
+				// identity so signature/store type references resolve.
+				name = genericDeclarationName(ty)
+			}
+			if err := declare("type", id, name); err != nil {
 				return err
 			}
 		}
@@ -430,6 +471,15 @@ func ValidateErr(opts Options) error {
 			}
 			to := compwire.MsgStr(p[1], compwire.VarValueFieldStringValue)
 			at := compwire.MsgStr(p[2], compwire.VarValueFieldStringValue)
+			if fields, external := opts.Editor.Graphs[to]; external {
+				if manifest.GraphID2Path[to] != "" || containsString(row.Scripts, to) {
+					return fmt.Errorf("%s: external graph registration appears in project inventory", rel)
+				}
+				if err := validateExternalGraphLink(f, fields, at); err != nil {
+					return fmt.Errorf("%s: %w", rel, err)
+				}
+				return nil
+			}
 			target, ok := members[to]
 			if !ok || manifest.GraphID2Path[to] == "" {
 				return fmt.Errorf("%s: unknown graph link target %q", rel, to)

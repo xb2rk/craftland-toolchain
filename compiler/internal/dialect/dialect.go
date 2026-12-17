@@ -53,31 +53,95 @@ type Descriptor struct {
 }
 
 var (
-	loadOnce sync.Once
-	loaded   []Descriptor
-	loadErr  error
+	defaultOnce sync.Once
+	defaultReg  *Registry
+	defaultErr  error
 )
 
-func load() ([]Descriptor, error) {
-	loadOnce.Do(func() {
+// Registry is an immutable set of reviewed dialect descriptors. Production
+// uses DefaultRegistry (embedded profiles.json); tests and tools can build a
+// fixture registry with NewRegistry without mutating package state.
+type Registry struct {
+	descriptors []Descriptor
+}
+
+// NewRegistry validates and defensively copies a descriptor set.
+func NewRegistry(list []Descriptor) (*Registry, error) {
+	if len(list) == 0 {
+		return nil, fmt.Errorf("dialect profiles are empty")
+	}
+	out := make([]Descriptor, len(list))
+	ids := map[string]bool{}
+	for i := range list {
+		if err := Validate(list[i]); err != nil {
+			return nil, fmt.Errorf("profile %d: %w", i, err)
+		}
+		if ids[list[i].ID] {
+			return nil, fmt.Errorf("duplicate dialect ID %q", list[i].ID)
+		}
+		ids[list[i].ID] = true
+		out[i] = cloneDescriptor(list[i])
+	}
+	return &Registry{descriptors: out}, nil
+}
+
+// DefaultRegistry returns the reviewed descriptors embedded in the binary.
+func DefaultRegistry() (*Registry, error) {
+	defaultOnce.Do(func() {
 		var list []Descriptor
 		if err := json.Unmarshal(profilesJSON, &list); err != nil {
-			loadErr = fmt.Errorf("decode dialect profiles: %w", err)
+			defaultErr = fmt.Errorf("decode dialect profiles: %w", err)
 			return
 		}
-		if len(list) == 0 {
-			loadErr = fmt.Errorf("dialect profiles are empty")
-			return
-		}
-		for i := range list {
-			if err := Validate(list[i]); err != nil {
-				loadErr = fmt.Errorf("profile %d: %w", i, err)
-				return
-			}
-		}
-		loaded = list
+		defaultReg, defaultErr = NewRegistry(list)
 	})
-	return loaded, loadErr
+	return defaultReg, defaultErr
+}
+
+// All returns a defensive copy of all descriptors in the registry.
+func (r *Registry) All() []Descriptor {
+	if r == nil {
+		return nil
+	}
+	out := make([]Descriptor, len(r.descriptors))
+	for i, d := range r.descriptors {
+		out[i] = cloneDescriptor(d)
+	}
+	return out
+}
+
+// Profiles returns the compatibility profiles consumed by
+// generation.NewGenerationFromProfiles.
+func (r *Registry) Profiles() []generation.Compatibility {
+	if r == nil {
+		return nil
+	}
+	out := make([]generation.Compatibility, len(r.descriptors))
+	for i, d := range r.descriptors {
+		out[i] = d.Profile
+	}
+	return out
+}
+
+// DescriptorFor finds the descriptor matching a pinned generation profile.
+func (r *Registry) DescriptorFor(p generation.Compatibility) (*Descriptor, error) {
+	if r == nil {
+		return nil, fmt.Errorf("nil dialect registry")
+	}
+	var match *Descriptor
+	for i := range r.descriptors {
+		if sameProfile(r.descriptors[i].Profile, p) {
+			if match != nil {
+				return nil, fmt.Errorf("ambiguous dialect profile for toolchain %s", p.Toolchain.Compiler)
+			}
+			d := cloneDescriptor(r.descriptors[i])
+			match = &d
+		}
+	}
+	if match == nil {
+		return nil, fmt.Errorf("unreviewed compiler dialect (%s)", p.Toolchain.Compiler)
+	}
+	return match, nil
 }
 
 // Validate checks a descriptor for the invariants required before compilation.
@@ -110,51 +174,30 @@ func Validate(d Descriptor) error {
 
 // All returns a defensive copy of all reviewed descriptors.
 func All() ([]Descriptor, error) {
-	list, err := load()
+	r, err := DefaultRegistry()
 	if err != nil {
 		return nil, err
 	}
-	out := make([]Descriptor, len(list))
-	for i, d := range list {
-		out[i] = cloneDescriptor(d)
-	}
-	return out, nil
+	return r.All(), nil
 }
 
 // Profiles returns the compatibility profiles consumed by
 // generation.NewGenerationFromProfiles.
 func Profiles() ([]generation.Compatibility, error) {
-	list, err := load()
+	r, err := DefaultRegistry()
 	if err != nil {
 		return nil, err
 	}
-	out := make([]generation.Compatibility, len(list))
-	for i, d := range list {
-		out[i] = d.Profile
-	}
-	return out, nil
+	return r.Profiles(), nil
 }
 
 // DescriptorFor finds the descriptor matching a pinned generation profile.
 func DescriptorFor(p generation.Compatibility) (*Descriptor, error) {
-	list, err := load()
+	r, err := DefaultRegistry()
 	if err != nil {
 		return nil, err
 	}
-	var match *Descriptor
-	for i := range list {
-		if sameProfile(list[i].Profile, p) {
-			if match != nil {
-				return nil, fmt.Errorf("ambiguous dialect profile for toolchain %s", p.Toolchain.Compiler)
-			}
-			d := cloneDescriptor(list[i])
-			match = &d
-		}
-	}
-	if match == nil {
-		return nil, fmt.Errorf("unreviewed compiler dialect (%s)", p.Toolchain.Compiler)
-	}
-	return match, nil
+	return r.DescriptorFor(p)
 }
 
 // LookupImplicitEnum returns the offline-captured value for an implicit

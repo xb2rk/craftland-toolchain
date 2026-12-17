@@ -16,14 +16,32 @@ import (
 // Backend is the emitter implementation of contract.CompilerBackend. It
 // reads the pinned toolchain libraries and EditorGen snapshot but never
 // spawns the stock compiler executable.
-type Backend struct{}
+type Backend struct {
+	registry *dialect.Registry
+}
 
-// NewBackend returns a reusable emitter backend.
+// NewBackend returns a reusable emitter backend using the embedded dialect
+// registry.
 func NewBackend() *Backend { return &Backend{} }
+
+// NewBackendWithRegistry returns a backend pinned to an explicit dialect
+// registry. Hermetic tests and alternate reviewed toolchains use it; normal
+// callers should use NewBackend.
+func NewBackendWithRegistry(registry *dialect.Registry) *Backend {
+	return &Backend{registry: registry}
+}
 
 func (b *Backend) Name() string    { return contract.GeneratorName }
 func (b *Backend) Version() string { return contract.GeneratorVersion }
-func (b *Backend) Dialect() string { return dialect.OB56DialectID }
+func (b *Backend) Dialect() string {
+	if b != nil && b.registry != nil {
+		all := b.registry.All()
+		if len(all) != 0 {
+			return all[0].ID
+		}
+	}
+	return dialect.OB56DialectID
+}
 
 // CompileError carries deterministic diagnostics for an uncompilable
 // project. It still allows callers to inspect the partial bundle verdict.
@@ -53,11 +71,16 @@ func (b *Backend) Compile(ctx context.Context, in contract.PreparedInputs, opts 
 	if err := ctx.Err(); err != nil {
 		return fail(err, nil)
 	}
-	genCtx, err := snapshot.VerifyWithContext(in)
+	genCtx, err := snapshot.VerifyWithContextRegistry(in, b.registry)
 	if err != nil {
 		return fail(err, nil)
 	}
-	d, err := dialect.DescriptorFor(genCtx.Profile)
+	var d *dialect.Descriptor
+	if b.registry != nil {
+		d, err = b.registry.DescriptorFor(genCtx.Profile)
+	} else {
+		d, err = dialect.DescriptorFor(genCtx.Profile)
+	}
 	if err != nil {
 		return fail(err, nil)
 	}
@@ -87,11 +110,12 @@ func (b *Backend) Compile(ctx context.Context, in contract.PreparedInputs, opts 
 	if toolchainDir == "" {
 		toolchainDir = filepath.Dir(in.CompilerPath)
 	}
-	bs, err := loadBuiltinSymbol(filepath.Join(toolchainDir, "BuiltinSymbol.json"))
+	bs, err := loadBuiltinIndex(toolchainDir, builtinCacheKey{
+		compilerHash:  in.CompilerHash,
+		librariesHash: in.LibrariesHash,
+		mirrorHash:    in.MirrorHash,
+	})
 	if err != nil {
-		return fail(err, nil)
-	}
-	if err := loadCallables(toolchainDir, bs); err != nil {
 		return fail(err, nil)
 	}
 	roles, err := bs.operandRoles(profileOperandRoles(editor.profile))
@@ -102,7 +126,7 @@ func (b *Backend) Compile(ctx context.Context, in contract.PreparedInputs, opts 
 	if err != nil {
 		return fail(err, nil)
 	}
-	bundle, err := generateBundleMode(idx, in.AssetsDir, bs, editor, roles, in.Debug)
+	bundle, err := generateBundleMode(idx, in.AssetsDir, bs, editor, roles, b.registry, in.Debug)
 	if err != nil {
 		return fail(err, nil)
 	}
@@ -120,6 +144,7 @@ func (b *Backend) Compile(ctx context.Context, in contract.PreparedInputs, opts 
 		Enums:      editor.enumTypes,
 		Events:     make(map[uint64]string, len(editor.events)),
 		Properties: make(generation.PartialFields, len(editor.props)),
+		Graphs:     make(map[string]map[string]bool, len(editor.graphIDs)),
 	}
 	for name, id := range editor.components {
 		editorDecl.Components[id] = name
@@ -129,6 +154,13 @@ func (b *Backend) Compile(ctx context.Context, in contract.PreparedInputs, opts 
 	}
 	for id, prop := range editor.props {
 		editorDecl.Properties[id] = generation.PartialField{Owner: prop.owner, Component: prop.component, Name: prop.name}
+	}
+	for id, g := range editor.graphIDs {
+		fields := make(map[string]bool, len(g.fieldIDs))
+		for fieldID := range g.fieldIDs {
+			fields[fieldID] = true
+		}
+		editorDecl.Graphs[id] = fields
 	}
 	verdict := validate.Validate(validate.Options{
 		Files: files, Identity: identity, Proof: proof,

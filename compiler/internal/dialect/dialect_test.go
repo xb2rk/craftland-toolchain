@@ -68,8 +68,12 @@ func TestReviewedOB56ImplicitEnumValues(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]EnumValue{
-		"VFXType.FrozenGrenade": {Name: "FrozenGrenade", String: "UGC_T_37_WZY_WS_VFX4", IsString: true, LocalType: 380},
-		"VFXType.Thunder":       {Name: "Thunder", String: "WS_VFX_THUNDER", IsString: true, LocalType: 380},
+		"VFXType.FrozenGrenade":   {Name: "FrozenGrenade", String: "UGC_T_37_WZY_WS_VFX4", IsString: true, LocalType: 380},
+		"VFXType.Thunder":         {Name: "Thunder", String: "WS_VFX_THUNDER", IsString: true, LocalType: 380},
+		"ItemIDType.DefaultFist":  {Name: "DefaultFist", Integer: 1, LocalType: 264},
+		"ItemIDType.Katana":       {Name: "Katana", Integer: 34, LocalType: 264},
+		"CameraType.ThirdPerson":  {Name: "ThirdPerson", Integer: 2, LocalType: 282},
+		"BuiltInUIType.ActionHud": {Name: "ActionHud", Integer: 83, LocalType: 1027},
 	}
 	for key, expected := range want {
 		got, ok := LookupImplicitEnum(d, key)

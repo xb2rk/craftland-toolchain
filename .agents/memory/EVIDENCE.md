@@ -46,6 +46,29 @@
 - **Kết luận:** R1 đạt toàn bộ gate phase; sẵn sàng commit và chuyển R2.
 - **Fixture/test/ADR cập nhật:** `compiler/testdata/fixtures/enums/Assets/Enums.fcg`; `compiler/internal/dialect/profiles.json`; `compiler/testdata/golden/mini-synthetic.json`; tests R1; `E-002` (oracle); quyết định `D-006`.
 
+## E-004 — R1.1 hardening: T1 hermetic, đầy đủ implicit enum, corpus parity, cache in-process
+
+- **Ngày:** 2026-12-18
+- **Môi trường:** Windows; Go 1.27.5; Node 24.22.3; npm 12.0.2. Oracle OB56 `3349e38d…` (1.14.0); libraries `d2074b18…`, mirror `655e0099…`; EditorGen PVZ thật (stable `549f353e…`, volatile `4f53cda1…`, seed 100017).
+- **Mục tiêu:** đóng nợ R1 sau audit — T1 không skip khi thiếu Studio, tối ưu parse thư viện toolchain, mở rộng parity corpus, sửa bug validator/dialect và dọn dead code.
+- **Probe enum offline:** mở rộng `ElementWitness.fcg` thành 1.325 biến `var witnessN EnumType = EnumType.Member` (13 batch function, 100 biến/batch) cho tất cả member của enum có decorator `[element ...]` trong 7 module thư viện; chạy stock một lần, giải mã Graph bằng `compwire`, lấy int/int64/string value + localType; ghi vào `ImplicitEnumValues` trong `profiles.json`. Runtime không spawn stock.
+- **Lệnh:**
+  - `go test ./compiler/internal/compiler -run 'TestHermetic|TestParityCorpusWithStock|TestParityMiniWithStock|TestParityImplicitEnumsWithStock|TestRejectParityInvalidWithStock' -count=1 -v`
+  - `go test -race ./compiler/internal/compiler -run TestHermetic -count=1`
+  - `go test ./compiler/internal/compiler -run '^$' -bench 'BenchmarkCompilePinnedToolchainMini|BenchmarkLoadBuiltinIndexPinnedCold|BenchmarkCompileHermeticMini' -benchtime=1x|5x -benchmem`
+  - `go run ./tools/cmd/crafttool verify`
+- **Kết quả (2026-12-18):**
+  - **T1 hermetic:** `TestHermetic{CompileMini,CompileDeterministicAcrossWorkers,CompileImplicitEnums,MissingImplicitEnumFailsClosed,CompileRejectsInvalidFixture,GoldenMini,CompileDetectsSnapshotDrift,ConcurrentCompiles,BuiltinIndexCacheReuses}` pass không cần Studio; `validate` tests chạy hermetic (positive + 9 negative controls). Race pass.
+  - **Corpus parity:** 19/19 fixture pass canonical parity với stock (`bindingeffects`, `bodyir`, `callaliases`, `callmodes`, `casepaths`, `collections`, `collectionwrites`, `control`, `editorresources`, `generation`, `graphbody`, `initializers`, `instances`, `links`, `modern_assembly`, `outargs`, `propertyvalues`, `tuplefields`, `vectorexpr`).
+  - **Bug tìm & sửa:** validator reject sai generic declaration rỗng tên (`declare=16` List/Map) trong modern_assembly/tuplefields; validator reject sai external EditorGen graph link (`GetGlobalEntity` + `GetGraphField`) trong editorresources; parity thiếu bind event param derived types trong generation; `ModuleDepend` stock khác thứ tự nhưng canonical order-insensitive.
+  - **Benchmark toolchain thật OB56 (mini project, 4 worker):**
+    - Trước (không cache, cold mỗi lần): `Backend.Compile` ~428 ms, ~176 MB/op, ~2.75M allocs; `loadCallables` ~375 ms, ~131 MB/op.
+    - Sau (builtin index cache in-process, warm): `Backend.Compile` ~74 ms, ~43 MB/op, ~0.48M allocs; cold parse `loadCallables` ~363 ms / ~134 MB (đo lại baseline).
+    - Thử parse thư viện song song 1/2/4/8 worker: 363/270/225/203 ms nhưng allocation tăng 134→173→230→323 MB do mỗi parser ANTLR có DFA cache riêng → loại, giữ tuần tự + cache in-process; cold-start sẽ xử lý bằng cache đĩa L1 ở R2.
+  - **Quan sát T2 project PVZ:** `FC_TEST_PROJECT=...\PlantsVsZombiesFCC` — stock hiện reject project tại `Client_PlantSkillFxData.fcg:58:58` (`Error_IdentifierUndefinedInDomain: PlantSkillFxData in enum EResCSV`), không phải lỗi emitter; `TestParityProjectWithStock` để env-gated chờ project state sạch.
+- **Kết luận:** R1.1 đóng nợ T1/performance/coverage; sẵn sàng R2 (cache L1–L3/incremental + wrapper).
+- **Fixture/test/ADR cập nhật:** `compiler/testdata/toolchain/*`; `compiler/testdata/golden/mini-hermetic.json`; `compiler/testdata/corpus/*`; `compiler/internal/testenv`; `compiler/internal/dialect/profiles.json`; `compiler/internal/compiler/{api,builtin_cache,builtin_libraries,manifest,alloc,editorgen,bundle_files,parity_test,hermetic_test,benchmark_test}.go`; `compiler/internal/validate/validate.go`; `compiler/internal/generation/validate.go`.
+
 ## Mẫu ghi mới
 
 ```text

@@ -1,0 +1,29 @@
+import "StdLibrary.fcc" as Core
+import "Hud.fcc" as Hud
+
+[platform_server]
+static graph Probe {
+  Display string = ""
+  Ratio float = 0.0
+  Wide int64
+
+  func Keep(v StringOrLocString) StringOrLocString {
+    return v
+  }
+
+  func Run(owner entity<Player>, ui entity<CustomUI>, label entity<UIWidgetLabel>) {
+    var widget = Hud.GetWidgetByPath(owner, ui, "Panel")
+    var text = Keep("Text")
+    var loc = Keep(LocString{"KEY", {}})
+    var count = 4
+    Ratio = count
+    Wide = count
+    Display = 15
+    Display = label
+    Display = nil
+    label<UIWidgetLabel>.Content = loc
+    label<UIWidgetLabel>.Content = Keep("Text") as entity<UIWidgetLabel>
+    label<UIWidgetLabel>.Content = count as entity<UIWidgetLabel>
+    label<UIWidgetLabel>.Content = LocString{"KEY", {}}
+  }
+}

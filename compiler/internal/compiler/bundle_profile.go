@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"runtime/pprof"
 	"time"
 )
 
@@ -15,7 +14,7 @@ type bundleProfile struct {
 }
 
 func startBundleProfile() *bundleProfile {
-	if os.Getenv("FC_PHASE3_PROFILE") == "" {
+	if os.Getenv("FC_COMPILER_PROFILE") == "" {
 		return nil
 	}
 	return &bundleProfile{time.Now(), map[string]time.Duration{}, map[string]int{}}
@@ -55,24 +54,5 @@ func (p *bundleProfile) report() {
 		StageMS map[string]float64 `json:"stageMs"`
 		Counts  map[string]int     `json:"counts"`
 	}{float64(time.Since(p.started)) / float64(time.Millisecond), ms, p.counts})
-	fmt.Fprintln(os.Stderr, "phase310-profile", string(data))
-}
-
-func startBundleCPUProfile() (func(), error) {
-	path := os.Getenv("FC_PHASE3_CPU_PROFILE")
-	if path == "" {
-		return func() {}, nil
-	}
-	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
-	if err != nil {
-		return nil, err
-	}
-	if err := pprof.StartCPUProfile(file); err != nil {
-		_ = file.Close()
-		return nil, err
-	}
-	return func() {
-		pprof.StopCPUProfile()
-		_ = file.Close()
-	}, nil
+	fmt.Fprintln(os.Stderr, "fc-compiler-profile", string(data))
 }

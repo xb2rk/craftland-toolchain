@@ -1,0 +1,149 @@
+package compiler
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"craftland/compiler/internal/contract"
+	"craftland/compiler/internal/snapshot"
+	"craftland/compiler/internal/testenv"
+)
+
+func BenchmarkCompileHermeticMini(b *testing.B) {
+	root, err := filepath.Abs(filepath.Join("..", "..", ".."))
+	if err != nil {
+		b.Fatal(err)
+	}
+	tc, err := testenv.NewToolchain(root)
+	if err != nil {
+		b.Fatal(err)
+	}
+	editorGen := b.TempDir()
+	if err := testenv.WriteEditorGen(editorGen); err != nil {
+		b.Fatal(err)
+	}
+	in, _, err := testenv.Load(root, "mini", editorGen, tc)
+	if err != nil {
+		b.Fatal(err)
+	}
+	backend := NewBackendWithRegistry(tc.Registry)
+	if _, err := backend.Compile(context.Background(), in, contract.CompileOptions{Workers: 4}); err != nil {
+		b.Fatal(err)
+	}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		if _, err := backend.Compile(context.Background(), in, contract.CompileOptions{Workers: 4}); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func BenchmarkLoadBuiltinIndexHermeticCold(b *testing.B) {
+	root, err := filepath.Abs(filepath.Join("..", "..", ".."))
+	if err != nil {
+		b.Fatal(err)
+	}
+	tc, err := testenv.NewToolchain(root)
+	if err != nil {
+		b.Fatal(err)
+	}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		bs, err := loadBuiltinSymbol(filepath.Join(tc.Dir, "BuiltinSymbol.json"))
+		if err != nil {
+			b.Fatal(err)
+		}
+		if err := loadCallables(tc.Dir, bs); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func BenchmarkSnapshotLoadHermetic(b *testing.B) {
+	root, err := filepath.Abs(filepath.Join("..", "..", ".."))
+	if err != nil {
+		b.Fatal(err)
+	}
+	tc, err := testenv.NewToolchain(root)
+	if err != nil {
+		b.Fatal(err)
+	}
+	editorGen := b.TempDir()
+	if err := testenv.WriteEditorGen(editorGen); err != nil {
+		b.Fatal(err)
+	}
+	project := filepath.Join(root, "compiler", "testdata", "fixtures", "mini")
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		if _, _, err := testenv.LoadProject(project, editorGen, tc); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func realToolchainForBenchmark(b *testing.B) (compilerPath, toolchainDir string) {
+	compilerPath = os.Getenv("FC_TEST_COMPILER")
+	if compilerPath == "" {
+		compilerPath = filepath.Join(os.Getenv("LOCALAPPDATA"), "Programs", "Craftland Studio",
+			"resources", "LocalData", "Utilities", "UGCLanguage", "release", "fccompile_external_OB56.exe")
+	}
+	if _, err := os.Stat(compilerPath); err != nil {
+		b.Skip("stock toolchain not available; set FC_TEST_COMPILER")
+	}
+	return compilerPath, filepath.Dir(compilerPath)
+}
+
+func BenchmarkCompilePinnedToolchainMini(b *testing.B) {
+	compilerPath, toolchainDir := realToolchainForBenchmark(b)
+	project, err := filepath.Abs(filepath.Join("..", "..", "testdata", "fixtures", "mini"))
+	if err != nil {
+		b.Fatal(err)
+	}
+	editorGen := b.TempDir()
+	symbol := `{"NameSpace":{"Name":"AAAA","UIDSeed":100017},"FileSpaces":[]}` + "\n"
+	if err := os.WriteFile(filepath.Join(editorGen, "EditorGenSymbol.json"), []byte(symbol), 0o644); err != nil {
+		b.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(editorGen, "EditorGenLib.fcc"), nil, 0o644); err != nil {
+		b.Fatal(err)
+	}
+	in, err := snapshot.Load(snapshot.LoadOptions{
+		ProjectID: "mini", Kind: contract.InvocationPreview,
+		Root: project, AssetsDir: filepath.Join(project, "Assets"),
+		EditorGenDir: editorGen, CompilerPath: compilerPath, ToolchainDir: toolchainDir,
+	})
+	if err != nil {
+		b.Fatal(err)
+	}
+	backend := NewBackend()
+	if _, err := backend.Compile(context.Background(), in, contract.CompileOptions{Workers: 4}); err != nil {
+		b.Fatal(err)
+	}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		if _, err := backend.Compile(context.Background(), in, contract.CompileOptions{Workers: 4}); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func BenchmarkLoadBuiltinIndexPinnedCold(b *testing.B) {
+	_, toolchainDir := realToolchainForBenchmark(b)
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		bs, err := loadBuiltinSymbol(filepath.Join(toolchainDir, "BuiltinSymbol.json"))
+		if err != nil {
+			b.Fatal(err)
+		}
+		if err := loadCallables(toolchainDir, bs); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
