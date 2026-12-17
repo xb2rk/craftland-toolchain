@@ -183,6 +183,22 @@ function parseSpec(raw: unknown, path: string, errors: string[]): Spec | undefin
   };
 }
 
+/** Load and validate one spec file (used by the loader spec tooling). */
+export function loadSpecFile(path: string): Spec {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(readFileSync(path, "utf8"));
+  } catch (err) {
+    throw new SpecError(`${path}: invalid JSON: ${(err as Error).message}`);
+  }
+  const errors: string[] = [];
+  const spec = parseSpec(raw, path, errors);
+  if (!spec) {
+    throw new SpecError(errors.join("\n"));
+  }
+  return spec;
+}
+
 /** Load and validate every patch spec in a directory (non-recursive). */
 export function loadSpecs(dir: string): Spec[] {
   const paths = specFilePaths(dir);

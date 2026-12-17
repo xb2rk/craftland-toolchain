@@ -26,6 +26,7 @@ import {
 import {
   activeSelection,
   idsOf,
+  loadSpecFile,
   loadSpecs,
   selectActive,
   selectSpecs,
@@ -34,6 +35,11 @@ import {
 import { applySpecs } from "./specs/apply";
 import { formatAnchorReport, loadAnchorAllowlist } from "./specs/anchor";
 import { DENY_LIST, Spec, SpecError } from "./specs/types";
+import { generateLoaderSpec, LOADER_SPEC_ID } from "./loader/genSpec";
+import { syncPatchmods, SyncError } from "./loader/sync";
+import { verifyAnchors } from "./loader/verifyAnchors";
+import { verifyCandidate } from "./loader/verifyCandidate";
+import { isInside } from "./util/path";
 
 export interface CliIO {
   stdout: (line: string) => void;
@@ -58,6 +64,17 @@ interface Flags {
   allowRejected: boolean;
   help: boolean;
   positional: string[];
+  spec?: string;
+  runtime?: string;
+  source?: string;
+  dest?: string;
+  liveInstall?: string;
+  apply: boolean;
+  allowLive: boolean;
+  outputDir?: string;
+  report?: string;
+  studioDir?: string;
+  candidate?: string;
 }
 
 function parseFlags(args: readonly string[]): Flags {
@@ -70,6 +87,8 @@ function parseFlags(args: readonly string[]): Flags {
     allowRejected: false,
     help: false,
     positional: [],
+    apply: false,
+    allowLive: false,
   };
   const takeValue = (index: number, name: string): string => {
     const value = args[index + 1];
@@ -121,6 +140,48 @@ function parseFlags(args: readonly string[]): Flags {
       case "--allow-rejected":
         flags.allowRejected = true;
         break;
+      case "--spec":
+        flags.spec = takeValue(i, arg);
+        i++;
+        break;
+      case "--runtime":
+        flags.runtime = takeValue(i, arg);
+        i++;
+        break;
+      case "--source":
+        flags.source = takeValue(i, arg);
+        i++;
+        break;
+      case "--dest":
+        flags.dest = takeValue(i, arg);
+        i++;
+        break;
+      case "--live-install":
+        flags.liveInstall = takeValue(i, arg);
+        i++;
+        break;
+      case "--apply":
+        flags.apply = true;
+        break;
+      case "--allow-live":
+        flags.allowLive = true;
+        break;
+      case "--output-dir":
+        flags.outputDir = takeValue(i, arg);
+        i++;
+        break;
+      case "--report":
+        flags.report = takeValue(i, arg);
+        i++;
+        break;
+      case "--studio-dir":
+        flags.studioDir = takeValue(i, arg);
+        i++;
+        break;
+      case "--candidate":
+        flags.candidate = takeValue(i, arg);
+        i++;
+        break;
       default:
         if (arg.startsWith("-")) {
           throw new Error(`unknown flag ${arg}`);
@@ -143,6 +204,11 @@ function usage(): string[] {
     "  asar-tool build --stock <archive> --specs <dir> --out <archive> [flags]",
     "  asar-tool specs list <dir>",
     "  asar-tool specs validate <dir>",
+    "  asar-tool loader gen-spec --runtime <dist/runtime> --out <loader.spec.json>",
+    "  asar-tool loader sync --source <dist/runtime> --dest <dir> [--apply] [--allow-live]",
+    "  asar-tool loader verify-anchors --stock <archive> --spec <loader.spec.json>",
+    "  asar-tool loader build --stock <archive> --spec <loader.spec.json> --out <archive>",
+    "  asar-tool loader verify-candidate --stock <archive> --candidate <archive> --spec <loader.spec.json> --output-dir <dir>",
     "",
     "Build flags:",
     "  --only <id>            apply only this spec (repeatable)",
@@ -341,6 +407,167 @@ function buildArchive(flags: Flags, io: CliIO): number {
   return 0;
 }
 
+function defaultStudioDir(): string {
+  const env = process.env.CRAFTLAND_STUDIO_DIR;
+  if (env) {
+    return resolve(env);
+  }
+  const local = process.env.LOCALAPPDATA;
+  if (!local) {
+    return "";
+  }
+  return resolve(local, "Programs", "Craftland Studio");
+}
+
+function loaderBuild(flags: Flags, io: CliIO): number {
+  if (!flags.stock || !flags.spec || !flags.out) {
+    throw new Error("loader build requires --stock, --spec and --out");
+  }
+  if (!existsSync(flags.spec)) {
+    throw new Error(`spec not found: ${flags.spec} (run loader gen-spec first)`);
+  }
+  const spec = loadSpecFile(flags.spec);
+  if (spec.id !== LOADER_SPEC_ID) {
+    throw new Error(
+      `loader builder refuses non-loader spec id: ${JSON.stringify(spec.id)} (${flags.spec})`,
+    );
+  }
+  if (spec.files.length === 0) {
+    throw new Error("spec 'files' must be a non-empty list");
+  }
+  if (!existsSync(flags.stock)) {
+    throw new Error(`stock asar not found: ${flags.stock}`);
+  }
+  const outAbs = resolve(flags.out);
+  const outputDir = resolve(flags.outputDir ?? dirname(outAbs));
+  const studioDir = flags.studioDir ? resolve(flags.studioDir) : defaultStudioDir();
+  if (studioDir !== "" && isInside(outAbs, studioDir)) {
+    throw new Error(`refusing to write candidate into the live install dir: ${flags.out}`);
+  }
+  if (!isInside(outAbs, outputDir)) {
+    throw new Error(`refusing --out outside output root ${outputDir}: ${flags.out}`);
+  }
+
+  const stock = readFileSync(flags.stock);
+  const parsed = parseAsar(stock);
+  const blobs = extractBlobs(parsed, stock);
+  io.stdout(`base asar: ${flags.stock}`);
+  io.stdout(`stock leaves: ${parsed.leaves.size}`);
+  if (!verifyUnchanged(stock)) {
+    throw new Error("repacker does not reproduce stock byte-for-byte; aborting");
+  }
+  io.stdout(`unchanged repack == stock: true ${stock.length} vs ${stock.length}`);
+
+  const applied = applySpecs([spec], blobs, { repoRoot: process.cwd(), log: io.stdout });
+  const output = buildAsar(parsed, blobs, applied.replacements);
+  if (!flags.noSyntaxCheck) {
+    checkNodeSyntax(applied.replacements);
+  }
+
+  const reparsed = parseAsar(output);
+  const reBlobs = extractBlobs(reparsed, output);
+  let bad = 0;
+  for (const [path, blob] of reBlobs) {
+    const want = applied.replacements.get(path) ?? blobs.get(path);
+    if (!want || !blob.equals(want)) {
+      bad++;
+      io.stdout(`MISMATCH leaf: ${path}`);
+    }
+  }
+  io.stdout(`verify leaves: ${reparsed.leaves.size} mismatches: ${bad}`);
+  if (bad > 0) {
+    throw new Error("verification failed, candidate NOT installed");
+  }
+  writeAtomic(outAbs, output);
+  io.stdout(`wrote ${outAbs} size ${output.length} delta ${output.length - stock.length}`);
+  io.stdout(`candidate sha256: ${sha256(output)}`);
+  io.stdout(`stock sha256:     ${sha256(stock)}`);
+
+  if (!flags.noExtract) {
+    const extracted = resolve(flags.extractedDir ?? join(outputDir, "extracted"));
+    if (extracted === outputDir || !isInside(extracted, outputDir)) {
+      throw new Error(`refusing --extracted-dir outside output root ${outputDir}: ${extracted}`);
+    }
+    if (existsSync(extracted)) {
+      rmSync(extracted, { recursive: true, force: true });
+    }
+    for (const [leaf, data] of applied.replacements) {
+      const target = safeExtractPath(extracted, leaf);
+      mkdirSync(dirname(target), { recursive: true });
+      writeFileSync(target, data);
+    }
+    io.stdout(`extracted patched leaves to: ${extracted} (${applied.replacements.size} files)`);
+  }
+  io.stdout("PATCH BUILD OK (candidate only; live app.asar untouched)");
+  return 0;
+}
+
+function loaderCommand(flags: Flags, io: CliIO): number {
+  const action = flags.positional[0];
+  if (action === "gen-spec") {
+    if (!flags.runtime || !flags.out) {
+      throw new Error("loader gen-spec requires --runtime and --out");
+    }
+    const generated = generateLoaderSpec({ runtimeDir: flags.runtime, log: io.stdout });
+    const outAbs = resolve(flags.out);
+    mkdirSync(dirname(outAbs), { recursive: true });
+    writeFileSync(outAbs, generated.text);
+    io.stdout(`wrote ${outAbs} (${generated.spec.files.length} anchor(s))`);
+    return 0;
+  }
+  if (action === "sync") {
+    if (!flags.source || !flags.dest) {
+      throw new Error("loader sync requires --source and --dest");
+    }
+    syncPatchmods({
+      sourceRoot: flags.source,
+      destRoot: flags.dest,
+      liveInstall: flags.liveInstall ?? defaultStudioDir(),
+      allowLive: flags.allowLive,
+      apply: flags.apply,
+      out: io.stdout,
+    });
+    return 0;
+  }
+  if (action === "verify-anchors") {
+    if (!flags.stock || !flags.spec) {
+      throw new Error("loader verify-anchors requires --stock and --spec");
+    }
+    const result = verifyAnchors({
+      stockPath: flags.stock,
+      specPath: flags.spec,
+      out: io.stdout,
+    });
+    if (!result.ok) {
+      io.stderr(`ANCHOR VERIFY FAILED: ${result.failures} required anchor(s) failed`);
+      return 1;
+    }
+    io.stdout(
+      "ANCHOR VERIFY OK: every loader find occurs exactly once in its target chunk and globally in window JS",
+    );
+    return 0;
+  }
+  if (action === "build") {
+    return loaderBuild(flags, io);
+  }
+  if (action === "verify-candidate") {
+    if (!flags.stock || !flags.candidate || !flags.spec) {
+      throw new Error("loader verify-candidate requires --stock, --candidate and --spec");
+    }
+    const outputDir = flags.outputDir ?? dirname(resolve(flags.candidate));
+    verifyCandidate({
+      stockPath: flags.stock,
+      candidatePath: flags.candidate,
+      specPath: flags.spec,
+      outputDir,
+      reportPath: flags.report,
+      out: io.stdout,
+    });
+    return 0;
+  }
+  throw new Error(`unknown loader action ${JSON.stringify(action ?? "")}`);
+}
+
 function specsCommand(flags: Flags, io: CliIO): number {
   const action = flags.positional[0];
   const dir = flags.positional[1];
@@ -399,11 +626,16 @@ export function run(argv: readonly string[], io: CliIO = DEFAULT_IO): number {
         return buildArchive(flags, io);
       case "specs":
         return specsCommand(flags, io);
+      case "loader":
+        return loaderCommand(flags, io);
       default:
         throw new Error(`unknown command ${JSON.stringify(command)}`);
     }
   } catch (err) {
     io.stderr(`asar-tool: ${(err as Error).message}`);
+    if (err instanceof SyncError) {
+      return err.kind === "usage" ? 2 : 1;
+    }
     return 1;
   }
 }

@@ -7,9 +7,9 @@
     "node": ">=24"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "npm run build && node --test \"dist/test/*.test.js\"",
+    "build": "tsc -p tsconfig.json && tsc -p tsconfig.runtime.json && tsc -p tsconfig.modules.json && node dist/src/build/copy-assets.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.runtime.json --noEmit && tsc -p tsconfig.modules.json --noEmit",
+    "test": "npm run build && node --test \"dist/test/**/*.test.js\"",
     "check": "npm run typecheck && npm test"
   },
   "devDependencies": {

@@ -1,0 +1,18 @@
+{
+  "compilerOptions": {
+    "target": "ES2019",
+    "module": "none",
+    "moduleResolution": "Node",
+    "rootDir": "runtime",
+    "outDir": "dist/runtime",
+    "strict": true,
+    "alwaysStrict": false,
+    "esModuleInterop": false,
+    "forceConsistentCasingInFileNames": true,
+    "skipLibCheck": true,
+    "sourceMap": false,
+    "declaration": false,
+    "types": ["node"]
+  },
+  "include": ["runtime/types.d.ts", "runtime/snippets/**/*.ts"]
+}
