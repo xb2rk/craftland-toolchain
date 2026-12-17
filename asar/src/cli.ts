@@ -1,0 +1,413 @@
+import { createHash } from "node:crypto";
+import { spawnSync } from "node:child_process";
+import {
+  closeSync,
+  existsSync,
+  fsyncSync,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+  writeSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+
+import {
+  AsarFormatError,
+  buildAsar,
+  extractBlobs,
+  parseAsar,
+  verifyUnchanged,
+} from "./asar/archive";
+import {
+  activeSelection,
+  idsOf,
+  loadSpecs,
+  selectActive,
+  selectSpecs,
+  validateSpecs,
+} from "./specs/load";
+import { applySpecs } from "./specs/apply";
+import { formatAnchorReport, loadAnchorAllowlist } from "./specs/anchor";
+import { DENY_LIST, Spec, SpecError } from "./specs/types";
+
+export interface CliIO {
+  stdout: (line: string) => void;
+  stderr: (line: string) => void;
+}
+
+const DEFAULT_IO: CliIO = {
+  stdout: (line) => process.stdout.write(`${line}\n`),
+  stderr: (line) => process.stderr.write(`${line}\n`),
+};
+
+interface Flags {
+  stock?: string;
+  specs?: string;
+  out?: string;
+  extractedDir?: string;
+  only: string[];
+  exclude: string[];
+  noExtract: boolean;
+  noSyntaxCheck: boolean;
+  strictAnchors: boolean;
+  allowRejected: boolean;
+  help: boolean;
+  positional: string[];
+}
+
+function parseFlags(args: readonly string[]): Flags {
+  const flags: Flags = {
+    only: [],
+    exclude: [],
+    noExtract: false,
+    noSyntaxCheck: false,
+    strictAnchors: false,
+    allowRejected: false,
+    help: false,
+    positional: [],
+  };
+  const takeValue = (index: number, name: string): string => {
+    const value = args[index + 1];
+    if (value === undefined || value.startsWith("--")) {
+      throw new Error(`missing value for ${name}`);
+    }
+    return value;
+  };
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i] as string;
+    switch (arg) {
+      case "--help":
+      case "-h":
+        flags.help = true;
+        break;
+      case "--stock":
+        flags.stock = takeValue(i, arg);
+        i++;
+        break;
+      case "--specs":
+        flags.specs = takeValue(i, arg);
+        i++;
+        break;
+      case "--out":
+        flags.out = takeValue(i, arg);
+        i++;
+        break;
+      case "--extracted-dir":
+        flags.extractedDir = takeValue(i, arg);
+        i++;
+        break;
+      case "--only":
+        flags.only.push(takeValue(i, arg));
+        i++;
+        break;
+      case "--exclude":
+        flags.exclude.push(takeValue(i, arg));
+        i++;
+        break;
+      case "--no-extract":
+        flags.noExtract = true;
+        break;
+      case "--no-syntax-check":
+        flags.noSyntaxCheck = true;
+        break;
+      case "--strict-anchors":
+        flags.strictAnchors = true;
+        break;
+      case "--allow-rejected":
+        flags.allowRejected = true;
+        break;
+      default:
+        if (arg.startsWith("-")) {
+          throw new Error(`unknown flag ${arg}`);
+        }
+        flags.positional.push(arg);
+        break;
+    }
+  }
+  return flags;
+}
+
+function usage(): string[] {
+  return [
+    "craftland asar toolchain",
+    "",
+    "Usage:",
+    "  asar-tool list <archive>",
+    "  asar-tool extract <archive> <out-dir>",
+    "  asar-tool verify <archive>",
+    "  asar-tool build --stock <archive> --specs <dir> --out <archive> [flags]",
+    "  asar-tool specs list <dir>",
+    "  asar-tool specs validate <dir>",
+    "",
+    "Build flags:",
+    "  --only <id>            apply only this spec (repeatable)",
+    "  --exclude <id>         skip this spec (repeatable)",
+    "  --extracted-dir <dir>  where to write patched leaves (default <out>/extracted)",
+    "  --no-extract           do not write patched leaves",
+    "  --no-syntax-check      skip node --check on patched .js leaves",
+    "  --strict-anchors       fail on short unallowlisted find anchors",
+    "  --allow-rejected       allow ADR-004 deny-listed specs deliberately",
+  ];
+}
+
+function sha256(data: Buffer): string {
+  return createHash("sha256").update(data).digest("hex");
+}
+
+function readSpecSelection(specsDir: string, only: readonly string[], exclude: readonly string[]) {
+  const all = loadSpecs(specsDir);
+  if (only.length > 0 || exclude.length > 0) {
+    return selectSpecs(all, only, exclude);
+  }
+  const active = activeSelection(specsDir);
+  if (active.present) {
+    return selectActive(all, active.ids);
+  }
+  return selectSpecs(all);
+}
+
+function safeExtractPath(root: string, leaf: string): string {
+  if (leaf === "" || isAbsolute(leaf) || leaf.includes("\u0000")) {
+    throw new AsarFormatError(`unsafe leaf path ${JSON.stringify(leaf)}`);
+  }
+  const target = resolve(root, leaf);
+  const rel = relative(resolve(root), target);
+  if (rel === "" || rel.startsWith("..") || isAbsolute(rel)) {
+    throw new AsarFormatError(`leaf path escapes extraction root: ${leaf}`);
+  }
+  return target;
+}
+
+function extractAll(archivePath: string, outDir: string, io: CliIO): number {
+  const data = readFileSync(archivePath);
+  const parsed = parseAsar(data);
+  const blobs = extractBlobs(parsed, data);
+  const root = resolve(outDir);
+  for (const [leaf, blob] of blobs) {
+    const target = safeExtractPath(root, leaf);
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, blob);
+  }
+  io.stdout(`extracted ${blobs.size} leaf/leaves to ${root}`);
+  return 0;
+}
+
+function listArchive(archivePath: string, io: CliIO): number {
+  const data = readFileSync(archivePath);
+  const parsed = parseAsar(data);
+  io.stdout(
+    `leaves=${parsed.leaves.size} dataBase=${parsed.dataBase} headerSize=${parsed.headerSize}`,
+  );
+  for (const path of parsed.order) {
+    io.stdout(path);
+  }
+  return 0;
+}
+
+function verifyArchive(archivePath: string, io: CliIO): number {
+  const data = readFileSync(archivePath);
+  const parsed = parseAsar(data);
+  const ok = verifyUnchanged(data);
+  io.stdout(`leaves=${parsed.leaves.size} unchanged_repack=${ok ? "byte-identical" : "MISMATCH"}`);
+  return ok ? 0 : 1;
+}
+
+function checkNodeSyntax(replacements: ReadonlyMap<string, Buffer>): void {
+  const jsLeaves = [...replacements.entries()]
+    .filter(([path]) => path.endsWith(".js"))
+    .sort(([a], [b]) => a.localeCompare(b));
+  if (jsLeaves.length === 0) {
+    return;
+  }
+  const dir = mkdtempSync(join(tmpdir(), "craftland-asar-nodecheck-"));
+  try {
+    for (const [path, data] of jsLeaves) {
+      const file = join(dir, `${sha256(Buffer.from(path)).slice(0, 16)}.js`);
+      writeFileSync(file, data);
+      const result = spawnSync(process.execPath, ["--check", file], { encoding: "utf8" });
+      if (result.status !== 0) {
+        const detail = `${result.stdout ?? ""}${result.stderr ?? ""}`.trim().slice(0, 600);
+        throw new Error(`node --check failed for ${path}:\n${detail}`);
+      }
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+function writeAtomic(path: string, data: Buffer): void {
+  mkdirSync(dirname(path), { recursive: true });
+  const tmp = join(dirname(path), `.${Date.now()}-${process.pid}.partial`);
+  const fd = openSync(tmp, "w");
+  try {
+    writeSync(fd, data);
+    fsyncSync(fd);
+  } finally {
+    closeSync(fd);
+  }
+  try {
+    renameSync(tmp, path);
+  } catch (err) {
+    rmSync(tmp, { force: true });
+    throw err;
+  }
+}
+
+function buildArchive(flags: Flags, io: CliIO): number {
+  if (!flags.stock || !flags.specs || !flags.out) {
+    throw new Error("build requires --stock, --specs and --out");
+  }
+  const stock = readFileSync(flags.stock);
+  const parsed = parseAsar(stock);
+  const blobs = extractBlobs(parsed, stock);
+  if (!verifyUnchanged(stock)) {
+    throw new Error("repacker does not reproduce stock byte-for-byte; aborting");
+  }
+
+  const { selected, skipped } = readSpecSelection(flags.specs, flags.only, flags.exclude);
+  const denied = selected.filter((spec) => DENY_LIST.has(spec.id)).map((spec) => spec.id);
+  if (denied.length > 0 && !flags.allowRejected) {
+    throw new Error(
+      `refusing to build: deny-listed spec(s) would be applied: ${denied.join(", ")} (ADR-004; use --allow-rejected deliberately)`,
+    );
+  }
+  if (denied.length > 0) {
+    io.stderr(`WARNING: --allow-rejected: applying deny-listed spec(s) ${denied.join(", ")}`);
+  }
+
+  const allow = loadAnchorAllowlist(flags.specs);
+  const anchor = formatAnchorReport(selected, allow ?? []);
+  for (const line of anchor.lines) {
+    io.stdout(line);
+  }
+  if (flags.strictAnchors) {
+    if (allow === null) {
+      throw new Error(`--strict-anchors set but no anchor-allowlist.json in ${flags.specs}`);
+    }
+    if (anchor.unallowlisted > 0) {
+      throw new Error(
+        `--strict-anchors: ${anchor.unallowlisted} short find(s) lack an allowlist entry`,
+      );
+    }
+  }
+
+  const applied = applySpecs(selected, blobs, {
+    repoRoot: process.cwd(),
+    log: io.stdout,
+  });
+  const output = buildAsar(parsed, blobs, applied.replacements);
+  if (!flags.noSyntaxCheck) {
+    checkNodeSyntax(applied.replacements);
+  }
+  writeAtomic(flags.out, output);
+
+  if (!flags.noExtract) {
+    const extracted = flags.extractedDir ?? join(dirname(flags.out), "extracted");
+    const root = resolve(extracted);
+    if (existsSync(root)) {
+      rmSync(root, { recursive: true, force: true });
+    }
+    for (const [leaf, data] of applied.replacements) {
+      const target = safeExtractPath(root, leaf);
+      mkdirSync(dirname(target), { recursive: true });
+      writeFileSync(target, data);
+    }
+    io.stdout(`extracted patched files to: ${root} (${applied.replacements.size} files)`);
+  }
+
+  io.stdout(`active spec set: ${selected.length} spec(s) selected`);
+  for (const spec of selected) {
+    io.stdout(`  ACTIVE ${spec.id}${DENY_LIST.has(spec.id) ? " DENY-LISTED" : ""}`);
+  }
+  if (skipped.length > 0) {
+    io.stdout(`specs skipped/inactive: ${skipped.join(", ")}`);
+  }
+  for (const spec of applied.perSpec) {
+    io.stdout(
+      `  ${spec.id}: files=${spec.files} replacement_entries=${spec.entries} expected_occurrences=${spec.expected}`,
+    );
+  }
+  io.stdout(`patched leaves (${applied.patchedPaths.length}):`);
+  for (const path of applied.patchedPaths) {
+    io.stdout(`  ${path}`);
+  }
+  io.stdout(`stock sha256: ${sha256(stock)}`);
+  io.stdout(`out sha256: ${sha256(output)}`);
+  return 0;
+}
+
+function specsCommand(flags: Flags, io: CliIO): number {
+  const action = flags.positional[0];
+  const dir = flags.positional[1];
+  if (!action || !dir) {
+    throw new Error("specs requires an action and directory: specs list|validate <dir>");
+  }
+  if (action === "list") {
+    const specs = loadSpecs(dir);
+    for (const spec of specs) {
+      io.stdout(`${spec.id}\t${spec.risk}\t${spec.title}`);
+    }
+    io.stdout(`total=${specs.length}`);
+    return 0;
+  }
+  if (action === "validate") {
+    const errors = validateSpecs(dir);
+    if (errors.length > 0) {
+      for (const error of errors) {
+        io.stderr(error);
+      }
+      return 1;
+    }
+    io.stdout(`specs validate: OK (${loadSpecs(dir).length} spec(s))`);
+    return 0;
+  }
+  throw new Error(`unknown specs action ${JSON.stringify(action)}`);
+}
+
+export function run(argv: readonly string[], io: CliIO = DEFAULT_IO): number {
+  try {
+    const command = argv[0];
+    const flags = parseFlags(argv.slice(1));
+    if (flags.help || !command || command === "help") {
+      for (const line of usage()) {
+        io.stdout(line);
+      }
+      return 0;
+    }
+    switch (command) {
+      case "list":
+        if (!flags.positional[0]) {
+          throw new Error("list requires an archive path");
+        }
+        return listArchive(flags.positional[0], io);
+      case "extract":
+        if (!flags.positional[0] || !flags.positional[1]) {
+          throw new Error("extract requires an archive path and output directory");
+        }
+        return extractAll(flags.positional[0], flags.positional[1], io);
+      case "verify":
+        if (!flags.positional[0]) {
+          throw new Error("verify requires an archive path");
+        }
+        return verifyArchive(flags.positional[0], io);
+      case "build":
+        return buildArchive(flags, io);
+      case "specs":
+        return specsCommand(flags, io);
+      default:
+        throw new Error(`unknown command ${JSON.stringify(command)}`);
+    }
+  } catch (err) {
+    io.stderr(`asar-tool: ${(err as Error).message}`);
+    return 1;
+  }
+}
+
+if (require.main === module) {
+  process.exitCode = run(process.argv.slice(2));
+}
