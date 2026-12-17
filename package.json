@@ -1,0 +1,17 @@
+{
+  "name": "craftland-toolchain-tooling",
+  "version": "0.1.0-dev",
+  "private": true,
+  "description": "Root formatting tooling for the craftland-toolchain monorepo.",
+  "packageManager": "npm@12.0.2",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "prettier": "3.10.3"
+  }
+}

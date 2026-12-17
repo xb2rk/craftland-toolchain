@@ -1,0 +1,41 @@
+# craftland-toolchain - ignore rules
+# Principle: ignore only regenerable build output, tool caches,
+# and local-only data. Rules here never untrack an already-tracked file.
+
+# --- Build output ---
+/out/
+/dist/
+*.exe
+*.dll
+*.so
+*.dylib
+*.test
+cover.out
+*.prof
+
+# --- Tool caches and dependencies ---
+node_modules/
+npm-debug.log*
+__pycache__/
+*.pyc
+.venv/
+.ruff_cache/
+.pytest_cache/
+graphify-out/
+*.tmp
+*.log
+
+# --- Local oracle / verification data (never committed) ---
+/evidence/
+/corpus/
+/cache/
+.phase310-cache/
+
+# --- Editor and OS noise ---
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+Thumbs.db
+Desktop.ini

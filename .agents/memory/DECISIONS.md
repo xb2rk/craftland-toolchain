@@ -1,0 +1,91 @@
+# Decisions Log
+
+- **Ngày bắt đầu:** 2026-12-17
+- **Định dạng:** mỗi mục có ID, trạng thái, ngày, bối cảnh, quyết định, hệ quả. Append-only.
+
+---
+
+## D-001 — Đóng băng `craftland-patcher`, chuyển sang repo mới `craftland-toolchain`
+
+- **Ngày:** 2026-12-17
+- **Trạng thái:** Accepted
+- **Bối cảnh:** repo cũ trộn compiler/wrapper/cache/ASAR/loader/patchmod, nửa JS nửa Go, khó bảo trì; chưa có người dùng bên ngoài.
+- **Quyết định:** dừng phát triển repo cũ; giữ read-only làm oracle + tham chiếu rollback. Repo mới `craftland-toolchain` là repo chính.
+- **Hệ quả:** không dual-maintain; được phép archive repo cũ; mọi pin cũ chỉ giữ trong repo cũ/tag.
+
+## D-002 — Monorepo nhiều unit độc lập, không trộn toolchain
+
+- **Ngày:** 2026-12-17
+- **Trạng thái:** Accepted
+- **Quyết định:** monorepo với `compiler/`, `wrapper/`, `tools/` (Go); `asar/`, `devtools/` (Node/TS); `patchmod/`, `lab/`, `release/`. Mỗi unit có version/test/release riêng; CI path filter; giao tiếp qua artifact/JSON/CLI, không import chéo ngôn ngữ.
+- **Hệ quả:** Go dùng `go.work`; mỗi unit Node có `package.json` riêng; release manifest pin chéo.
+
+## D-003 — Tech stack: Go stdlib-only + Node/TS; Python chỉ lab
+
+- **Ngày:** 2026-12-17
+- **Trạng thái:** Accepted
+- **Quyết định:** compiler + wrapper + crafttool dùng Go 1.27.5, stdlib-only (thêm dependency cần ADR). ASAR/devtools dùng Node 24 + TypeScript/JS; runtime inject JS thuần. Không dùng Python cho production.
+- **Hệ quả:** build offline đơn giản, ít supply-chain; test Go built-in + node:test; không thêm DB ở giai đoạn đầu.
+
+## D-004 — Clean-room rewrite, không port 1:1; chỉ giữ tương thích biên ngoài
+
+- **Ngày:** 2026-12-17
+- **Trạng thái:** Accepted
+- **Quyết định:** viết lại compiler/cache/wrapper theo kiến trúc mới; giữ tương thích cách Studio gọi `fccompile_external.exe`, argv/env/exit code, vị trí file output, format `.fcg`/bundle/assembly/manifest, ASAR/loader runtime. Không cần tương thích Meta v4, proof v3, cache root cũ, layout package cũ, merge-serve/stub/parallel-iso/remap legacy.
+- **Hệ quả:** cache format/epoch mới; rollback bằng binary cũ; tái sử dụng code/thuật toán có chọn lọc kèm test, không bê nguyên cấu trúc.
+
+## D-005 — Symbolic IR trước ID; cache hai tầng
+
+- **Ngày:** 2026-12-17
+- **Trạng thái:** Accepted
+- **Quyết định:** AST/HIR dùng `SymbolRef` chưa có ID số; allocator tất định sinh IDMap/SlotPlan ở cuối pipeline. L1 parse/declaration cache + L2 bound HIR cache (khi đo thấy đáng) chỉ chứa dữ liệu trước ID. L3 exact bundle cache **được phép** chứa ID/slot nhưng key phải là `BundleIdentity` đầy đủ + producer namespace/version, restore phải verify generation/binding/proof.
+- **Hệ quả:** không cache/xuyên generation ID thô; worker count không vào key; cache sai phải fail-closed.
+
+## D-006 — Dialect là dữ liệu; compiler không spawn stock lúc runtime
+
+- **Ngày:** 2026-12-17
+- **Trạng thái:** Accepted
+- **Quyết định:** mọi khác biệt compiler/Studio version nằm trong `CompilerDialect` descriptor (compiler hash, grammar/schema version, builtin/library digest, implicit enum values, platform rules, feature flags, diagnostic map, ABI profile). Bảng enum ngầm định (thay `elementprobe.go`) sinh offline từ oracle; emitter không được exec compiler stock lúc chạy.
+- **Hệ quả:** thêm version mới = thêm descriptor + fixture/test; dialect lạ fail-closed về stock direct ở wrapper.
+
+## D-007 — Một wire codec duy nhất, một nguồn schema
+
+- **Ngày:** 2026-12-17
+- **Trạng thái:** Accepted
+- **Quyết định:** chỉ `compiler/internal/compwire` giữ codec/schema; xóa/loại bản vendored trùng trong `lab`/package khác khi port. Test phát hiện duplicate/lệch schema.
+- **Hệ quả:** sửa schema một chỗ; golden/fuzz test đi kèm.
+
+## D-008 — Wrapper mỏng; Publish luôn stock direct tới khi có runtime package gate
+
+- **Ngày:** 2026-12-17
+- **Trạng thái:** Accepted
+- **Quyết định:** wrapper chỉ parse invocation/lock/snapshot/route/telemetry/fallback. Preview dùng emitter cho dialect hỗ trợ; lỗi/không hỗ trợ → stock direct. Publish luôn stock direct cho tới khi Track B3 (material/texture/animation/prefab/scene trên client thật) xanh + ADR mới.
+- **Hệ quả:** wrapper không chứa merge/remap/canonical/validation phức tạp; cutover shadow → pilot → Preview default + rollback pin.
+
+## D-009 — Test 3 tầng; corpus/evidence lớn ngoài Git
+
+- **Ngày:** 2026-12-17
+- **Trạng thái:** Accepted
+- **Quyết định:** T1 fast CI (unit/golden/property/fuzz); T2 differential với stock trên 4 corpus + mutation (local/nightly/release); T3 Studio/E2E/runtime. Fixture nhỏ commit trong testdata; corpus/manifest/log để ngoài Git, ghi hash + cách tái lập. Không so raw byte với stock (ID stock không tất định) — so canonical.
+- **Hệ quả:** mỗi bug fix/feature có test/fixture; golden sinh từ oracle + review; coverage gate theo rule/feature.
+
+## D-010 — REA/Ghidra là oracle chẩn đoán, không copy code
+
+- **Ngày:** 2026-12-17
+- **Trạng thái:** Accepted
+- **Quyết định:** dùng REA static/pclntab/strings trước, JS oracle cho grammar, Ghidra decompile chỉ đúng hàm cần; mọi phát hiện ghi evidence (SHA/ngày/lệnh/kết luận) + biến thành fixture/test/dialect; không đưa mã decompile vào production.
+- **Hệ quả:** quy trình leo thang khi "thiếu/sai" nằm trong MASTER-PLAN mục 8.
+
+## D-011 — fc-format/fclint là track riêng, không vướng bản quyền
+
+- **Ngày:** 2026-12-17
+- **Trạng thái:** Accepted
+- **Quyết định:** `PlantsVsZombiesFCC/tools/fc-format` do chủ repo tự viết (phong cách prettier), không cần license ngoài; giữ nguyên tại project game ở giai đoạn đầu. 10% edge case là backlog. Khi compiler có parser/CST ổn định, Track B5 mới hợp nhất grammar/dialect và port sang `devtools/`.
+- **Hệ quả:** không chặn Track A; formatter có thể làm oracle phụ cho parser.
+
+## D-012 — Làm theo vertical slice, không port leaf hàng loạt trước
+
+- **Ngày:** 2026-12-17
+- **Trạng thái:** Accepted
+- **Quyết định:** triển khai theo lát cắt end-to-end (R1 compiler core trước, R2 incremental/wrapper...), mỗi lát cắt có differential/oracle gate; không port toàn bộ leaf package rồi mới chạy.
+- **Hệ quả:** phát hiện sớm hợp đồng ngầm với Studio; tránh tạo shim vô hạn.

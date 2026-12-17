@@ -1,0 +1,48 @@
+# Context — môi trường và tài nguyên tham chiếu
+
+- **Cập nhật:** 2026-12-17
+
+## Máy phát triển
+
+- **Workspace mới:** `C:\Users\N0BODY\Documents\Git\craftland-toolchain`
+- **Repo cũ (đóng băng):** `C:\Users\N0BODY\Documents\Git\craftland-patcher` — nhánh `phase3/emit` @ `3ad503c1bd8d5806c5cf3e6c828b5b2a3515fc27` (2026-12-17).
+- **Toolchain đo được:**
+  - Go `go1.27.5 windows/amd64`
+  - Node `v24.22.3`, npm `12.0.2`
+  - Python `3.13.11` (chỉ dùng cho lab/script nếu cần)
+  - Git `2.52.0.windows.1`
+- **Craftland Studio:** cài tại `C:\Users\N0BODY\AppData\Local\Programs\Craftland Studio`.
+- **Ghidra:** `C:\Program Files\ghidra` (12.1.4) — dùng qua REA/Ghidra headless khi cần; startup lần đầu chậm, ưu tiên static REA/pclntab trước.
+
+## Oracle compiler stock
+
+- **File:** `C:\Users\N0BODY\AppData\Local\Programs\Craftland Studio\resources\LocalData\Utilities\UGCLanguage\release\fccompile_external_OB56.exe`
+- **SHA-256:** `3349e38d80fb38ed15418eaa0f4301e2ccd7f912197b767beca06762e1d1108c`
+- **Thông tin:** version 1.14.0, Go 1.21.13, PE x86-64, `trimpath=true`, `CGO_ENABLED=1`, ~12.196.352 bytes; không có flag parallel/incremental/cache; đơn luồng.
+- **Số liệu tham chiếu repo cũ:** 24.754 function trong pclntab; các symbol quan trọng: `main.Compiler`, `main.PreCompileAssembly`, `main.Preprocessing`, `_TopologicalSort`, `GenCustomUID`, `GetTokenStream`, `ParseCmpTypeMemberExpr`, `CheckPlatformDecorator`, `ParseTupleFieldRef2ValueData`.
+- **Pin trong repo cũ:** `releases/v2.0.12-rc.5.json` (wrapper `f1d5c038…`, ASAR candidate `8d94b30b…`, loader `ade0741b…`, stock ASAR `50f8678c…`, stock compiler `3349e38d…`).
+
+## Project corpus tham chiếu
+
+- **PlantsVsZombiesFCC (PVZ):** `C:\Users\N0BODY\Documents\Craftland Studio\Projects\PlantsVsZombiesFCC`
+  - `tools/fc-format`: formatter/linter tự viết của chủ repo (JS/Node, phong cách prettier; ~90% coverage, 10% edge case backlog). Không vướng bản quyền.
+- **DigAPet, Bee-Swarm, Fish-it:** corpus bổ sung theo ghi chép repo cũ (`docs/architecture/cc12/OB56-*`), cần ghi manifest/hash khi dùng.
+- **Corpus cục bộ repo mới:** đặt ngoài Git tại `corpus/` (đã ignore), manifest `corpus/manifest.json`.
+- **Evidence/benchmark:** ngoài Git tại `evidence/` (đã ignore).
+
+## Tài liệu tham chiếu repo cũ (chỉ đọc)
+
+- `docs/architecture/cc12/OB56-NEXT.md`, `OB56-HANDOFF.md`, `PRODUCTION-INTEGRATION.md`
+- `docs/architecture/cc12/PHASE3.md`
+- `docs/architecture/CODEBASE-REFACTOR-PLAN.md`, `APP-ASAR-REFACTOR-PLAN.md`
+- `lab/cc12-oracle/full/README.md` (grammar reconstruction, 62 file Go ~31k dòng)
+- `lab/cc12-oracle/spike/` (FCGLexer.g4/FCGParser.g4 + pipeline)
+- `internal/phase310trial/trial.go` (allowlist PVZFCC/DigAPet), `internal/wrapper/*`, `internal/generation/*`
+- Extension cài sẵn: `craftlandstudio.ffugclanguage-1.11.1` (dist JS webpack, không có `.g4` gốc; library release là bản 1.13.1 SHA `a5d003dd…`), `craftland-community.fc-format-v5-vscode-1.4.0` (parser JS viết tay).
+
+## Lưu ý vận hành
+
+- Studio gọi external compiler qua slot `fccompile_external.exe`; wrapper phải giữ contract CLI/env/output/exit.
+- `StringCollection.json` thuộc live editor, không bao giờ đưa vào cache/archive.
+- Stock ID không tất định giữa các lần chạy → chỉ so canonical.
+- Cache epoch mới tách hẳn cache root/version cũ.

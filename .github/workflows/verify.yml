@@ -1,0 +1,35 @@
+name: verify
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: compiler/go.mod
+          cache: false
+
+      - name: Set up Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Install root JS tooling
+        run: npm ci
+
+      - name: Check go.work formatting
+        shell: pwsh
+        run: |
+          go work edit -fmt
+          git diff --exit-code -- go.work
+
+      - name: Run T1 verification (gofmt, go vet, go test, prettier)
+        run: go run ./tools/cmd/crafttool verify

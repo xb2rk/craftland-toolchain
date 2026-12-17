@@ -1,0 +1,18 @@
+# Dependencies and tool caches
+node_modules/
+
+# Build outputs (gitignored; regenerate via crafttool)
+out/
+dist/
+evidence/
+corpus/
+cache/
+
+# Local workspace files are not Markdown/JS/JSON payloads.
+go.work
+go.sum
+VERSION
+
+# Frozen records - evidence, corpus manifests and archived material
+# are never reformatted.
+.agents/archived/
