@@ -4,15 +4,17 @@
 
 ## Trạng thái repo mới
 
-- **R0 bootstrap + R1 compiler core + R1.1 hardening:** đã đạt gate (`E-001`, `E-003`, `E-004`); bước tiếp theo là R2 (cache L1–L3/incremental + wrapper).
-- **Module Go:** `compiler/` (`craftland/compiler`) + `tools/` (`craftland/tools`), stdlib-only, dùng chung `go.work`; chưa có dependency ngoài stdlib.
+- **R0 bootstrap + R1 compiler core + R1.1/R1.2 hardening + R2 core:** đã đạt gate (`E-001`, `E-003`, `E-004`, `E-005`); tiếp theo R3 (T3 Studio/pilot/cutover).
+- **Module Go:** `compiler/` (`craftland/compiler`), `tools/` (`craftland/tools`), `wrapper/` (`craftland/wrapper`), stdlib-only, dùng chung `go.work`; chưa có dependency ngoài stdlib. Public API mới: `compiler/contract`, `compiler/backend`, `compiler/cache`; L1 parse cache trong `compiler/internal/compiler/parse_cache.go`.
+- **Wrapper:** `wrapper/cmd/fcwrap` parse argv Studio, lock project heartbeat/token, snapshot → L1/L3 → emitter/fallback stock direct, output atomic swap, telemetry JSONL (`FC_CACHE_DIR`, `FC_WRAPPER_STOCK`, `FC_WRAPPER_TELEMETRY`, `FC_WRAPPER_WORKERS`, `FCC_BUILD_KIND`).
 - **Fixture/golden trong Git:** `compiler/testdata/fixtures/{mini,invalid,enums}`, `compiler/testdata/toolchain/` (hermetic), `compiler/testdata/corpus/` (19 fixture), golden `mini-synthetic.json` (stock) + `mini-hermetic.json` (T1).
 - **Backend/validator:** `compiler/internal/compiler/api.go` (`Backend.Compile`) + `compiler/internal/validate` độc lập; CLI `compiler/cmd/fcbackend`; T1 hermetic chạy không cần Studio nhờ `internal/testenv` + `dialect.Registry` injectable.
 - **Parity oracle:** stock OB56 + EditorGen PVZ thật (`C:\Users\N0BODY\Documents\Craftland Studio\Projects\PlantsVsZombiesFCC\Temp\UGCLanguage\editorGen`) chỉ dùng trong test; `TestParityCorpusWithStock` phủ 19 fixture, `TestParityMiniWithStock`, `TestParityImplicitEnumsWithStock`, `TestRejectParityInvalidWithStock`; `TestParityProjectWithStock` bật bằng `FC_TEST_PROJECT`.
 - **Implicit enum offline:** `compiler/internal/dialect/profiles.json` chứa đầy đủ 1.325 member của enum `[element ...]` trong 7 module (gồm `VFXType.FrozenGrenade`/`Thunder`, `ItemIDType.DefaultFist`, `CameraType.ThirdPerson`, `BuiltInUIType.ActionHud`); không spawn stock lúc runtime.
 - **Tối ưu:** builtin index cache in-process theo hash toolchain; warm compile toolchain thật ~74 ms/43 MB (trước ~428 ms/176 MB); cold parse còn ~363 ms/134 MB, sẽ xử lý bằng cache đĩa/L1 ở R2.
 - **Refactor R1.2:** tách các file lớn (`index`/`emitgraph`/`binding`/`manifest`/`validate`) thành đơn vị nhỏ hơn; xóa driver lab/delta dead code; thu gọn `internal/generation` về đúng phần compiler+validator dùng (bỏ wrapper legacy); truyền `context.Context` qua snapshot/index/generate để hủy compile giữa chừng an toàn; thêm test hủy context.
-- **Evidence/traceability:** `memory/EVIDENCE.md` (`E-002`, `E-003`, `E-004`), `.agents/plan/TRACEABILITY.md`.
+- **Evidence/traceability:** `memory/EVIDENCE.md` (`E-002`, `E-003`, `E-004`, `E-005`), `.agents/plan/TRACEABILITY.md`.
+- **R2 smoke thật:** fixture mini với toolchain OB56 thật qua wrapper: Preview đầu `emitter-compile` exit 0, lần hai `emitter-cache-hit` exit 0; L1 5 entry; Publish route `stock-direct` giữ exit code stock.
 
 ## Máy phát triển
 

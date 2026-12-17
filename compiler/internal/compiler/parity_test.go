@@ -15,8 +15,8 @@ import (
 	"strings"
 	"testing"
 
+	"craftland/compiler/contract"
 	wire "craftland/compiler/internal/compwire"
-	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/generation"
 )
 

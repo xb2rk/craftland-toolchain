@@ -137,9 +137,12 @@ type VerifiedBundle struct {
 	Validation      ValidationResult  `json:"validation"`
 }
 
-// CompileOptions carries non-identity build controls.
+// CompileOptions carries non-identity build controls. ParseCacheDir is a
+// machine-local L1 parse/declaration cache directory; it never affects
+// BundleIdentity or output bytes.
 type CompileOptions struct {
-	Workers int
+	Workers       int    `json:"-"`
+	ParseCacheDir string `json:"-"`
 }
 
 // CompilerBackend is implemented by the stock adapter and the emitter

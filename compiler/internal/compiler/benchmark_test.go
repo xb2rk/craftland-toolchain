@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"craftland/compiler/internal/contract"
+	"craftland/compiler/contract"
 	"craftland/compiler/internal/snapshot"
 	"craftland/compiler/internal/testenv"
 )
@@ -58,6 +58,41 @@ func BenchmarkLoadBuiltinIndexHermeticCold(b *testing.B) {
 			b.Fatal(err)
 		}
 		if err := loadCallables(tc.Dir, bs); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func BenchmarkIndexHermeticMiniNoCache(b *testing.B) {
+	root, err := filepath.Abs(filepath.Join("..", "..", ".."))
+	if err != nil {
+		b.Fatal(err)
+	}
+	assets := filepath.Join(root, "compiler", "testdata", "fixtures", "mini", "Assets")
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		if _, err := buildProjectIndexContext(context.Background(), assets, true, nil, 4); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func BenchmarkIndexHermeticMiniParseCacheWarm(b *testing.B) {
+	root, err := filepath.Abs(filepath.Join("..", "..", ".."))
+	if err != nil {
+		b.Fatal(err)
+	}
+	assets := filepath.Join(root, "compiler", "testdata", "fixtures", "mini", "Assets")
+	cache := openParseCache(b.TempDir())
+	scope := "hermetic-test-1.0"
+	if _, err := buildProjectIndexCached(context.Background(), assets, true, nil, 4, cache, scope); err != nil {
+		b.Fatal(err)
+	}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		if _, err := buildProjectIndexCached(context.Background(), assets, true, nil, 4, cache, scope); err != nil {
 			b.Fatal(err)
 		}
 	}

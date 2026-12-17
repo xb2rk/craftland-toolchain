@@ -12,8 +12,8 @@ import (
 	"os"
 	"path/filepath"
 
+	"craftland/compiler/contract"
 	"craftland/compiler/internal/compiler"
-	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/snapshot"
 )
 
@@ -27,6 +27,7 @@ func main() {
 		out        = flag.String("out", "", "output directory for emitted files")
 		workers    = flag.Int("workers", 1, "maximum source parse workers")
 		debug      = flag.Bool("debug", false, "emit debug graphs")
+		parseCache = flag.String("parseCache", "", "optional L1 parse cache directory")
 		proofPath  = flag.String("proof", "", "optional path to write the proof JSON")
 		invocation = flag.String("kind", string(contract.InvocationPreview), "invocation kind: preview or publish")
 	)
@@ -48,7 +49,7 @@ func main() {
 		fail(err)
 	}
 	backend := compiler.NewBackend()
-	bundle, err := backend.Compile(context.Background(), in, contract.CompileOptions{Workers: *workers})
+	bundle, err := backend.Compile(context.Background(), in, contract.CompileOptions{Workers: *workers, ParseCacheDir: *parseCache})
 	if err != nil {
 		if len(bundle.Files) == 0 {
 			fail(err)

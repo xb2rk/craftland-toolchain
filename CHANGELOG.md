@@ -34,6 +34,13 @@ Mọi thay đổi đáng chú ý được ghi ở đây. Định dạng tham kh�
 - **Thu gọn `internal/generation`:** loại code wrapper cũ không còn dùng (`detail`, replication, stringcollection, builtin calls, builtin scalar table, merge manifest helpers, ProcessGeneration/CompatibleSnapshot/Record, fingerprint cache/registration APIs, wrapper-only validation); giữ lại đúng toolchain pin, EditorGen symbol fingerprint, registry harvest, `PartialFields`, `ResourceKeyIDs`, `BlobSourcePath` và `ValidateGraphSignatures`. `context.go`/`validate.go` gọn còn phần compiler/validator cần.
 - **Context cancellation:** `Backend.Compile` truyền `ctx` qua snapshot scan (`LoadWithContextContext`, `VerifyWithContextRegistryContext`), `buildProjectIndexContext` (worker loop), `generateBundleModeContext`, và `loadBuiltinIndexContext`; cache chỉ lưu kết quả hoàn chỉnh, không poison cache khi bị hủy. Thêm `TestHermeticCompileCanceledContext`.
 
+### R2 cache + wrapper mỏng
+
+- **Public API:** chuyển `contract` ra `compiler/contract`; thêm `compiler/backend` (`LoadInputs` + adapter `Backend`) và `compiler/cache` (L3 exact-bundle store `Open/Get/Put/Prune`, namespace producer/version, atomic stage/rename, verify proof/identity/validation/file set, reject `StringCollection.json`, corrupt entry removed fail-closed, prune bảo vệ entry vừa dùng).
+- **L1 parse cache:** `compiler/internal/compiler/parse_cache.go` cache cây parse theo content SHA-256 + parser version + dialect ID; entry binary có digest/header, ghi atomic, hỏng bị xóa + parse lại; không cache file lỗi parse; `CompileOptions.ParseCacheDir` runtime-only. Sửa 1 file chỉ parse lại đúng file đó (`TestParseCacheOnlyReparsesChangedFile`). Benchmark index mini warm ~1.34 ms/130 KB so với ~35.6 ms/30.7 MB (chưa cache).
+- **Wrapper `craftland/wrapper`:** thêm module vào `go.work`; `cmd/fcwrap` parse argv Studio, delegate Publish/`-c`/flag lạ/help/version, lock project file heartbeat+token, snapshot → L1/L3 → emitter/fallback stock direct, output atomic swap, telemetry JSONL; env `FC_CACHE_DIR`/`FC_WRAPPER_*`/`FCC_BUILD_KIND`; test đầy đủ fallback/cache corruption/concurrency/race.
+- **T2 corpus:** 19/19 fixture canonical parity giữ nguyên xanh; smoke thật OB56 + toolchain thật trên fixture mini đạt Preview compile/cache-hit + Publish stock direct. Bằng chứng `E-005`.
+
 ### Changed
 
 - Chuyển định hướng từ "port 1:1" sang clean-room rewrite có oracle; chỉ giữ tương thích biên ngoài (Studio CLI/output/ASAR runtime).

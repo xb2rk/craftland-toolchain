@@ -322,6 +322,10 @@ func buildProjectIndex(root string, keepGraphs bool, profile *bundleProfile, wor
 }
 
 func buildProjectIndexContext(ctx context.Context, root string, keepGraphs bool, profile *bundleProfile, workers int) (*ProjectIndex, error) {
+	return buildProjectIndexCached(ctx, root, keepGraphs, profile, workers, nil, "")
+}
+
+func buildProjectIndexCached(ctx context.Context, root string, keepGraphs bool, profile *bundleProfile, workers int, cache *l1ParseCache, cacheScope string) (*ProjectIndex, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -364,7 +368,7 @@ func buildProjectIndexContext(ctx context.Context, root string, keepGraphs bool,
 				failures[i] = err
 				continue
 			}
-			entries[i], failures[i] = indexSourceFile(root, paths[i], keepGraphs, &parser, stats)
+			entries[i], failures[i] = indexSourceFile(root, paths[i], keepGraphs, &parser, stats, cache, cacheScope)
 		}
 		workerProfiles[worker] = stats
 	}
@@ -403,7 +407,7 @@ func buildProjectIndexContext(ctx context.Context, root string, keepGraphs bool,
 	return idx, nil
 }
 
-func indexSourceFile(root, path string, keepGraphs bool, parser *sourceParser, profile *bundleProfile) (*FileIndex, error) {
+func indexSourceFile(root, path string, keepGraphs bool, parser *sourceParser, profile *bundleProfile, cache *l1ParseCache, cacheScope string) (*FileIndex, error) {
 	start := profile.start()
 	data, err := os.ReadFile(filepath.Join(root, path))
 	profile.record("sourceRead", start)
@@ -411,9 +415,33 @@ func indexSourceFile(root, path string, keepGraphs bool, parser *sourceParser, p
 		return nil, err
 	}
 	src := string(data)
-	start = profile.start()
-	tree, errs := parser.parse(src)
-	profile.record("parseIndex", start)
+	digest := digestHex(data)
+	var tree *gnode
+	var errs int
+	loaded := false
+	if cache != nil {
+		key := parseCacheKey(cacheScope, digest)
+		start = profile.start()
+		if cached, ok := cache.load(key, digest, cacheScope); ok {
+			profile.record("parseCacheHit", start)
+			tree = cached
+			loaded = true
+		} else {
+			profile.record("parseCacheMiss", start)
+		}
+		if !loaded {
+			start = profile.start()
+			tree, errs = parser.parse(src)
+			profile.record("parseIndex", start)
+			if errs == 0 {
+				cache.store(key, digest, cacheScope, tree)
+			}
+		}
+	} else {
+		start = profile.start()
+		tree, errs = parser.parse(src)
+		profile.record("parseIndex", start)
+	}
 	start = profile.start()
 	fi := indexParsedFile(path, src, tree, errs)
 	profile.record("index", start)

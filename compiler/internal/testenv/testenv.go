@@ -7,7 +7,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"craftland/compiler/internal/contract"
+	"craftland/compiler/contract"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/generation"
 	"craftland/compiler/internal/snapshot"

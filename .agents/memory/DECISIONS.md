@@ -89,3 +89,11 @@
 - **Trạng thái:** Accepted
 - **Quyết định:** triển khai theo lát cắt end-to-end (R1 compiler core trước, R2 incremental/wrapper...), mỗi lát cắt có differential/oracle gate; không port toàn bộ leaf package rồi mới chạy.
 - **Hệ quả:** phát hiện sớm hợp đồng ngầm với Studio; tránh tạo shim vô hạn.
+
+## D-013 — R2: public API `contract`/`backend`/`cache`, L1 parse cache đĩa, wrapper module riêng
+
+- **Ngày:** 2026-12-18
+- **Trạng thái:** Accepted
+- **Bối cảnh:** wrapper là module Go riêng (`craftland/wrapper`) cần import contract/backend/cache mà không phá boundary `internal`; L3 phải dùng chung giữa compiler/wrapper; L1 cần sống qua tiến trình để warm-edit không parse lại toàn bộ.
+- **Quyết định:** chuyển `contract` ra `compiler/contract`; thêm public `compiler/backend` (adapter `Backend` + `LoadInputs`) và `compiler/cache` (L3 store path `bundles/<producer>/<producerVersion>/<key>`); L1 parse cache đặt trong `compiler/internal/compiler/parse_cache.go`, key gồm content SHA-256 + parser version + dialect ID, header/payload có digest, entry hỏng bị xóa fail-closed; `CompileOptions.ParseCacheDir` là đường dẫn runtime-only không vào identity; wrapper dùng `craftland/wrapper` trong `go.work`, lock file có heartbeat/token, output atomic swap, telemetry JSONL, env `FC_CACHE_DIR`/`FC_WRAPPER_*`.
+- **Hệ quả:** cache epoch mới tách khỏi cache cũ; L2 chỉ bật khi benchmark chứng minh đáng (hiện chưa); wrapper không đọc wire/canonical trực tiếp; T3/cutover giữ ở R3.

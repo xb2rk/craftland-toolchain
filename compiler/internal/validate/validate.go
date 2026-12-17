@@ -11,8 +11,8 @@ import (
 	"strconv"
 	"strings"
 
+	"craftland/compiler/contract"
 	"craftland/compiler/internal/compwire"
-	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/generation"
 )
 
