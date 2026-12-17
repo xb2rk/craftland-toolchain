@@ -58,6 +58,9 @@ func (e *CompileError) Error() string {
 
 // Compile implements contract.CompilerBackend.
 func (b *Backend) Compile(ctx context.Context, in contract.PreparedInputs, opts contract.CompileOptions) (contract.VerifiedBundle, error) {
+	profile := startBundleProfile()
+	defer profile.report()
+	start := profile.start()
 	identity := in.Identity(contract.GeneratorName, contract.GeneratorVersion, contract.ValidatorVersion)
 	fail := func(err error, diags []contract.Diagnostic) (contract.VerifiedBundle, error) {
 		return contract.VerifiedBundle{
@@ -72,6 +75,7 @@ func (b *Backend) Compile(ctx context.Context, in contract.PreparedInputs, opts 
 		return fail(err, nil)
 	}
 	genCtx, err := snapshot.VerifyWithContextRegistryContext(ctx, in, b.registry)
+	profile.record("verifySnapshot", start)
 	if err != nil {
 		return fail(err, nil)
 	}
@@ -95,11 +99,13 @@ func (b *Backend) Compile(ctx context.Context, in contract.PreparedInputs, opts 
 		workers = 1
 	}
 
+	start = profile.start()
 	editor, err := loadEditorSnapshot(genCtx, emitterContract{
 		TupleAssembly:   d.Features.TupleAssembly,
 		EnforcePlatform: d.Features.EnforcePlatform,
 		IndexedUpdate:   d.Features.IndexedUpdate,
 	}, in.EditorGenDir)
+	profile.record("loadEditor", start)
 	if err != nil {
 		return fail(err, nil)
 	}
@@ -113,11 +119,13 @@ func (b *Backend) Compile(ctx context.Context, in contract.PreparedInputs, opts 
 	if toolchainDir == "" {
 		toolchainDir = filepath.Dir(in.CompilerPath)
 	}
+	start = profile.start()
 	bs, err := loadBuiltinIndexContext(ctx, toolchainDir, builtinCacheKey{
 		compilerHash:  in.CompilerHash,
 		librariesHash: in.LibrariesHash,
 		mirrorHash:    in.MirrorHash,
 	})
+	profile.record("loadBuiltin", start)
 	if err != nil {
 		return fail(err, nil)
 	}
@@ -129,11 +137,13 @@ func (b *Backend) Compile(ctx context.Context, in contract.PreparedInputs, opts 
 	if opts.ParseCacheDir != "" {
 		parseCache = openParseCache(opts.ParseCacheDir)
 	}
-	idx, err := buildProjectIndexCached(ctx, in.AssetsDir, true, startBundleProfile(), workers, parseCache, d.ID)
+	idx, err := buildProjectIndexCached(ctx, in.AssetsDir, true, profile, workers, parseCache, d.ID)
 	if err != nil {
 		return fail(err, nil)
 	}
+	start = profile.start()
 	bundle, err := generateBundleModeContext(ctx, idx, in.AssetsDir, bs, editor, roles, b.registry, in.Debug)
+	profile.record("generateBundle", start)
 	if err != nil {
 		return fail(err, nil)
 	}
@@ -144,11 +154,15 @@ func (b *Backend) Compile(ctx context.Context, in contract.PreparedInputs, opts 
 		diags := diagnosticsFromRaw(bundle.diagnostics)
 		return fail(&CompileError{Diagnostics: diags}, diags)
 	}
+	start = profile.start()
 	files, err := bundle.materializeFiles()
+	profile.record("materializeFiles", start)
 	if err != nil {
 		return fail(err, nil)
 	}
+	start = profile.start()
 	proof := contract.ProofFor(identity, files)
+	profile.record("proof", start)
 	editorDecl := generation.EditorDeclarations{
 		Components: make(map[uint64]string, len(editor.components)),
 		Enums:      editor.enumTypes,
@@ -172,10 +186,12 @@ func (b *Backend) Compile(ctx context.Context, in contract.PreparedInputs, opts 
 		}
 		editorDecl.Graphs[id] = fields
 	}
+	start = profile.start()
 	verdict := validate.Validate(validate.Options{
 		Files: files, Identity: identity, Proof: proof,
 		Context: editor.profile, EditorGenDir: in.EditorGenDir, Editor: editorDecl,
 	})
+	profile.record("validate", start)
 	out := contract.VerifiedBundle{
 		Identity:        identity,
 		Producer:        contract.GeneratorName,

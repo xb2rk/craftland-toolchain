@@ -244,12 +244,25 @@ func Run(ctx context.Context, cfg Config) int {
 	if staleAfter == 0 {
 		staleAfter = 30 * time.Minute
 	}
+	profileOn := cfg.Getenv("FC_WRAPPER_PROFILE") != ""
+	profileStart := time.Now()
+	profileLast := profileStart
+	profileMark := func(stage string) {
+		if !profileOn {
+			return
+		}
+		now := time.Now()
+		fmt.Fprintf(cfg.Stderr, "fcwrap-profile %s %.1fms\n", stage, float64(now.Sub(profileLast))/float64(time.Millisecond))
+		profileLast = now
+	}
+
 	lock, err := acquireProjectLock(ctx, lockPath, lockTimeout, staleAfter, cfg.LockPoll)
 	if err != nil {
 		fmt.Fprintf(cfg.Stderr, "fcwrap: project lock: %v\n", err)
 		return finish("error", "lock:"+err.Error(), 1)
 	}
 	defer lock.Release()
+	profileMark("lock")
 
 	in, err := cfg.Compiler.LoadInputs(ctx, backend.LoadOptions{
 		ProjectID:    filepath.Base(rootAbs),
@@ -268,6 +281,7 @@ func Run(ctx context.Context, cfg Config) int {
 		}
 		return runStock("stock-fallback", "snapshot:"+err.Error())
 	}
+	profileMark("loadInputs")
 	identity := in.Identity(cfg.Compiler.Name(), cfg.Compiler.Version(), contract.ValidatorVersion)
 	event.IdentityKey = identity.Key
 	event.Producer = identity.Producer
@@ -280,6 +294,7 @@ func Run(ctx context.Context, cfg Config) int {
 	}
 	if store != nil {
 		bundle, hit, cacheErr := store.Get(identity)
+		profileMark("cacheGet")
 		if cacheErr != nil {
 			addWarning(cacheErr.Error())
 		}
@@ -291,6 +306,7 @@ func Run(ctx context.Context, cfg Config) int {
 				}
 				return runStock("stock-fallback", "output:"+err.Error())
 			}
+			profileMark("writeOutput")
 			event.CacheHit = true
 			event.Files = len(bundle.Files)
 			event.Bytes = bundleByteSize(bundle.Files)
@@ -316,6 +332,7 @@ func Run(ctx context.Context, cfg Config) int {
 		}
 	}
 	bundle, err := cfg.Compiler.Compile(ctx, in, contract.CompileOptions{Workers: workers, ParseCacheDir: filepath.Join(cacheRoot, "l1")})
+	profileMark("compile")
 	if err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			fmt.Fprintf(cfg.Stderr, "fcwrap: %v\n", err)
@@ -333,6 +350,7 @@ func Run(ctx context.Context, cfg Config) int {
 		if err := store.Put(bundle); err != nil {
 			addWarning("cache-put:" + err.Error())
 		}
+		profileMark("cachePut")
 	}
 	if err := writeBundleAtomic(outAbs, bundle.Files); err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
@@ -341,6 +359,7 @@ func Run(ctx context.Context, cfg Config) int {
 		}
 		return runStock("stock-fallback", "output:"+err.Error())
 	}
+	profileMark("writeOutput")
 	event.Files = len(bundle.Files)
 	event.Bytes = bundleByteSize(bundle.Files)
 	return finish("emitter-compile", "", 0)
