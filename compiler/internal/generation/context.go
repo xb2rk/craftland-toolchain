@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 )
 
 // Reviewed toolchains are data. A matching executable alone is insufficient:
@@ -108,6 +109,19 @@ func ReadToolchain(exe string) (Toolchain, map[string][]byte, []byte, error) {
 	return tc, raw, data, nil
 }
 
+type pinCacheKey struct {
+	exe         string
+	toolchain   Toolchain
+	profileHash string
+	symbol      SymbolIdentity
+}
+
+// The generation context is immutable once pinned. Reusing it for identical
+// toolchain/profile/EditorGen content avoids re-harvesting declarations in
+// the same process, while the caller still re-reads and hashes the input
+// files around Verify to detect drift fail-closed.
+var pinCache sync.Map // pinCacheKey -> *Context
+
 // NewGenerationFromProfiles pins a consumer's explicitly reviewed profiles
 // alongside the exact toolchain and EditorGen input.
 func NewGenerationFromProfiles(exe, eg string, profiles []Compatibility) (*Context, error) {
@@ -131,6 +145,11 @@ func NewGenerationFromProfiles(exe, eg string, profiles []Compatibility) (*Conte
 	if err != nil {
 		return nil, err
 	}
+	profileHash := JsonDigest(matched)
+	key := pinCacheKey{exe: exe, toolchain: tc, profileHash: profileHash, symbol: s}
+	if cached, ok := pinCache.Load(key); ok {
+		return cached.(*Context), nil
+	}
 	r, err := HarvestRegistry(files, b, *matched)
 	if err != nil {
 		return nil, err
@@ -142,5 +161,9 @@ func NewGenerationFromProfiles(exe, eg string, profiles []Compatibility) (*Conte
 	if err != nil {
 		return nil, err
 	}
-	return &Context{Exe: exe, Profile: *matched, ProfileHash: JsonDigest(matched), Registry: r, Encoded: encoded, RegistryHash: DigestBytes(encoded), Symbol: s}, nil
+	ctx := &Context{Exe: exe, Profile: *matched, ProfileHash: profileHash, Registry: r, Encoded: encoded, RegistryHash: DigestBytes(encoded), Symbol: s}
+	if cached, loaded := pinCache.LoadOrStore(key, ctx); loaded {
+		return cached.(*Context), nil
+	}
+	return ctx, nil
 }

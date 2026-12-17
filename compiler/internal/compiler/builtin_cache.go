@@ -2,7 +2,6 @@ package compiler
 
 import (
 	"context"
-	"path/filepath"
 	"sync"
 )
 
@@ -27,13 +26,14 @@ var builtinIndexCache sync.Map // builtinCacheKey -> *builtinCacheEntry
 // one toolchain. The first caller parses BuiltinSymbol.json and the
 // shipped .fcc libraries; subsequent compiles reuse the same value.
 func loadBuiltinIndex(toolchainDir string, key builtinCacheKey) (*builtinSymbol, error) {
+	return loadBuiltinIndexWithDisk(toolchainDir, key, nil)
+}
+
+func loadBuiltinIndexWithDisk(toolchainDir string, key builtinCacheKey, disk *l1DiskCache) (*builtinSymbol, error) {
 	actual, _ := builtinIndexCache.LoadOrStore(key, &builtinCacheEntry{})
 	entry := actual.(*builtinCacheEntry)
 	entry.once.Do(func() {
-		bs, err := loadBuiltinSymbol(filepath.Join(toolchainDir, "BuiltinSymbol.json"))
-		if err == nil {
-			err = loadCallables(toolchainDir, bs)
-		}
+		bs, err := loadBuiltinIndexFromDisk(toolchainDir, key, disk)
 		if err != nil {
 			entry.err = err
 			return
@@ -46,11 +46,11 @@ func loadBuiltinIndex(toolchainDir string, key builtinCacheKey) (*builtinSymbol,
 // loadBuiltinIndexContext checks cancellation around the shared parse.
 // The cache stores only completed immutable results, never a canceled
 // partial parse.
-func loadBuiltinIndexContext(ctx context.Context, toolchainDir string, key builtinCacheKey) (*builtinSymbol, error) {
+func loadBuiltinIndexContext(ctx context.Context, toolchainDir string, key builtinCacheKey, disk *l1DiskCache) (*builtinSymbol, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	bs, err := loadBuiltinIndex(toolchainDir, key)
+	bs, err := loadBuiltinIndexWithDisk(toolchainDir, key, disk)
 	if err != nil {
 		return nil, err
 	}

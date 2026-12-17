@@ -142,7 +142,13 @@ func TestParseCacheSkipsParseErrorsAndBadEntries(t *testing.T) {
 
 	// Truncated and trailing-data entries are rejected and removed.
 	tree := &gnode{Rule: "sourceFile", Children: []*gnode{{Tok: "x", TokType: 1, Channel: 0, Line: 1, Col: 0}}}
-	entry, err := encodeParseCacheEntry("digest", "scope", tree)
+	fi := &FileIndex{
+		Path:         "Test.fcg",
+		RefNames:     []string{"x"},
+		sourceDigest: "digest",
+		graphTree:    tree,
+	}
+	entry, err := encodeParseCacheEntry("digest", "scope", fi, tree)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,10 +166,10 @@ func TestParseCacheSkipsParseErrorsAndBadEntries(t *testing.T) {
 	if _, err := os.Stat(cache.path(key)); !os.IsNotExist(err) {
 		t.Fatalf("corrupt trailing entry not removed: %v", err)
 	}
-	cache.store(key, "digest", "scope", tree)
+	cache.store(key, "digest", "scope", fi, tree)
 	got, ok := cache.load(key, "digest", "scope")
-	if !ok || !reflect.DeepEqual(got, tree) {
-		t.Fatalf("round-trip tree = %+v (ok=%v), want %+v", got, ok, tree)
+	if !ok || !reflect.DeepEqual(got, fi) {
+		t.Fatalf("round-trip index = %+v (ok=%v), want %+v", got, ok, fi)
 	}
 	if _, ok := cache.load(key, "other", "scope"); ok {
 		t.Fatal("entry served for wrong content digest")

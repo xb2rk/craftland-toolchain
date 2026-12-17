@@ -20,9 +20,9 @@ import (
 )
 
 const (
-	parseCacheMagic        = "FCL1TREE"
-	parseCacheFormat       = uint8(1)
-	parseCacheParserVer    = "fcg-antlr4.9.3-tree-v1"
+	parseCacheMagic        = "FCL1IDX"
+	parseCacheFormat       = uint8(2)
+	parseCacheParserVer    = "fcg-antlr4.9.3-index-v2"
 	parseCacheHeaderBytes  = len(parseCacheMagic) + 1 + sha256.Size
 	maxParseCacheNodes     = 5_000_000
 	maxParseCacheDepth     = 4096
@@ -72,7 +72,7 @@ func (c *l1ParseCache) path(key string) string {
 	return filepath.Join(c.root, key[:2], key+".bin")
 }
 
-func (c *l1ParseCache) load(key, contentDigest, scope string) (*gnode, bool) {
+func (c *l1ParseCache) load(key, contentDigest, scope string) (*FileIndex, bool) {
 	if c == nil {
 		return nil, false
 	}
@@ -91,25 +91,32 @@ func (c *l1ParseCache) load(key, contentDigest, scope string) (*gnode, bool) {
 		_ = os.Remove(entry)
 		return nil, false
 	}
-	tree, err := decodeParseCacheEntry(data, contentDigest, scope)
+	fi, err := decodeParseCacheEntry(data, contentDigest, scope)
 	if err != nil {
 		c.misses.Add(1)
 		_ = os.Remove(entry)
 		return nil, false
 	}
 	c.hits.Add(1)
-	return tree, true
+	return fi, true
 }
 
-func (c *l1ParseCache) store(key, contentDigest, scope string, tree *gnode) {
-	if c == nil || tree == nil {
+func (c *l1ParseCache) remove(key string) {
+	if c == nil {
+		return
+	}
+	_ = os.Remove(c.path(key))
+}
+
+func (c *l1ParseCache) store(key, contentDigest, scope string, fi *FileIndex, tree *gnode) {
+	if c == nil || fi == nil {
 		return
 	}
 	entry := c.path(key)
 	if _, err := os.Stat(entry); err == nil {
 		return
 	}
-	payload, err := encodeParseCacheEntry(contentDigest, scope, tree)
+	payload, err := encodeParseCacheEntry(contentDigest, scope, fi, tree)
 	if err != nil {
 		return
 	}
@@ -152,14 +159,23 @@ func (c *l1ParseCache) store(key, contentDigest, scope string, tree *gnode) {
 	c.stores.Add(1)
 }
 
-func encodeParseCacheEntry(contentDigest, scope string, tree *gnode) ([]byte, error) {
+func encodeParseCacheEntry(contentDigest, scope string, fi *FileIndex, tree *gnode) ([]byte, error) {
 	var body treeWriter
 	body.putString(contentDigest)
 	body.putString(scope)
 	body.putString(parseCacheParserVer)
+	body.putBool(tree != nil)
 	nodes := 0
-	if err := body.putNode(tree, 0, &nodes); err != nil {
+	if err := body.putFileIndex(fi, &nodes); err != nil {
 		return nil, err
+	}
+	if tree != nil {
+		body.putUvarint(1)
+		if err := body.putNode(tree, 0, &nodes); err != nil {
+			return nil, err
+		}
+	} else {
+		body.putUvarint(0)
 	}
 	sum := sha256.Sum256(body.buf)
 	out := make([]byte, 0, parseCacheHeaderBytes+len(body.buf))
@@ -170,7 +186,7 @@ func encodeParseCacheEntry(contentDigest, scope string, tree *gnode) ([]byte, er
 	return out, nil
 }
 
-func decodeParseCacheEntry(data []byte, contentDigest, scope string) (*gnode, error) {
+func decodeParseCacheEntry(data []byte, contentDigest, scope string) (*FileIndex, error) {
 	if len(data) <= parseCacheHeaderBytes {
 		return nil, errors.New("parse cache entry truncated")
 	}
@@ -208,15 +224,39 @@ func decodeParseCacheEntry(data []byte, contentDigest, scope string) (*gnode, er
 	if gotParser != parseCacheParserVer {
 		return nil, errors.New("parse cache parser version mismatch")
 	}
-	nodes := 0
-	root, err := r.readNode(0, &nodes)
+	hasTree, err := r.readBool()
 	if err != nil {
 		return nil, err
+	}
+	nodes := 0
+	fi, err := r.readFileIndex(&nodes)
+	if err != nil {
+		return nil, err
+	}
+	if fi.sourceDigest != contentDigest {
+		return nil, errors.New("parse cache index source digest mismatch")
+	}
+	if fi.ParseErrs != 0 {
+		return nil, errors.New("parse cache entry with parse errors")
+	}
+	treeFlag, err := r.readUvarint()
+	if err != nil {
+		return nil, err
+	}
+	if (treeFlag == 1) != hasTree {
+		return nil, errors.New("parse cache tree flag mismatch")
+	}
+	if hasTree {
+		tree, err := r.readNode(0, &nodes)
+		if err != nil {
+			return nil, err
+		}
+		fi.graphTree = tree
 	}
 	if r.pos != len(r.data) {
 		return nil, errors.New("parse cache trailing data")
 	}
-	return root, nil
+	return fi, nil
 }
 
 type treeWriter struct {

@@ -24,5 +24,5 @@ func readEditorSnapshot(exe, dir string) (*editorSnapshot, error) {
 		TupleAssembly:   d.Features.TupleAssembly,
 		EnforcePlatform: d.Features.EnforcePlatform,
 		IndexedUpdate:   d.Features.IndexedUpdate,
-	}, dir)
+	}, dir, nil, "")
 }
