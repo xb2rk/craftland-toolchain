@@ -23,3 +23,31 @@
   - `npm test`: 12/12 pass (archive, integrity, text rules, chunk/name resolver, spec load/validate/select, apply/replace_file pin, anchor lint, CLI build/verify/deny-list, stock integration).
 - **Kết luận:** B0 core đạt gate kỹ thuật: ASAR codec/spec engine TS clean-room hoạt động trên stock live, không cần Go/`@electron/asar`; chưa sửa live Studio. Tiếp theo B1 loader runtime + harness.
 - **Fixture/test/ADR cập nhật:** `asar/package.json`, `asar/tsconfig.json`, `asar/src/**`, `asar/test/**`, `.agents/plan/PHASE-5-TRACK-B.md`; inventory/hash ngoài Git `evidence/track-b/`.
+
+## E-TB-002 — B1 loader host parity (+ warn-off) trên stock live
+
+- **Ngày:** 2026-12-18
+- **Mục tiêu:** port snippet main/renderer, manifest, gen-spec, sync, verify-anchors, verify-candidate sang TS; chứng minh fail-safe và candidate loader xây được trên bản copy stock live mà không đụng live Studio.
+- **Thay đổi chính:**
+  - `runtime/snippets/{main-loader,renderer-loader}.ts` → build `dist/runtime/snippets/*.js` (module none, IIFE, không `"use strict"` toàn file); `runtime/types.d.ts` ambient `PatchmodApi`; `runtime/manifest.json` (version 1, `stockPackage` 1.20.4813431, `warn-off` renderer).
+  - `runtime/modules/warn-off.ts` (port đầu tiên; CommonJS export function) → `dist/runtime/modules/warn-off.js`.
+  - `src/loader/{manifest,anchors,genSpec,sync,verifyAnchors,verifyCandidate,types}.ts`; `src/util/path.ts` (`isInside`); `src/build/{assets,copy-assets}.ts`; `specs/load.ts` thêm `loadSpecFile`.
+  - `src/cli.ts`: nhóm lệnh `loader gen-spec|sync|verify-anchors|build|verify-candidate`; `SyncError` map exit 2 (usage) / 1 (verify).
+  - Build: `npm run build` chạy 3 tsconfig (`tsconfig.json`, `tsconfig.runtime.json`, `tsconfig.modules.json`) + copy manifest.
+- **Lệnh (chạy trong `asar/`):**
+  - `npm run typecheck && npm test`
+  - `node dist/src/cli.js loader gen-spec --runtime dist/runtime --out ..\evidence\track-b\work\loader.spec.json`
+  - `node dist/src/cli.js loader verify-anchors --stock ..\evidence\track-b\stock\app-50f8678c.asar --spec ..\evidence\track-b\work\loader.spec.json`
+  - `node dist/src/cli.js loader build --stock ..\evidence\track-b\stock\app-50f8678c.asar --spec ..\evidence\track-b\work\loader.spec.json --out ..\evidence\track-b\work\app.loader-candidate.asar --output-dir ..\evidence\track-b\work --studio-dir "C:\Users\N0BODY\AppData\Local\Programs\Craftland Studio"`
+  - `node dist/src/cli.js loader verify-candidate --stock ... --candidate ... --spec ... --output-dir ..\evidence\track-b\work --report ..\evidence\track-b\work\loader-verify-report.json`
+  - `node dist/src/cli.js loader sync --source dist/runtime --dest ..\evidence\track-b\work\_patchmods` (dry-run)
+  - Log ngoài Git: `evidence/track-b/logs/loader-e2e.txt`; hash live sau B1: `evidence/track-b/logs/live-sha256-after-b1.txt`.
+- **Kết quả:**
+  - `npm test`: **36/36 pass** (4 archive + 5 specs + 3 CLI core + 10 loader snippets/warn-off harness + 4 manifest + 3 gen-spec + 3 sync + 4 CLI loader).
+  - Anchors trên stock live: `background.js` (count 1), `name:editorview` → `js/editorview.31a63902.js` (1), `name:gameview` → `js/gameview.a35efc85.js` (1), `name:index` → `js/index.de131b07.js` (1); global window JS count = 1 cho cả 4. INFO `R-tail-editor` = 0 (không fatal). `no-throttle` anchor `a.contextIsolation=!1;` count 1; `chunk:6867` → `js/common~E.74abf070.js`; warn-off original find 2 hit (`common~E` + `gameview`) — khớp spec cũ.
+  - Candidate loader: size 71.783.820 bytes (delta +32.285), sha256 `f9899983cf7f68a8efe080c9e5ac5ea0bb618cd0ac4eb061a8ad1fd3a4cdb2a4`; 4 leaf patched (`background.js` 3.802.839→3.808.115, editorview 3.674.653→3.683.380, gameview 1.941.435→1.950.162, index 1.135.196→1.143.923); reparse 630 leaf, 0 mismatch.
+  - `verify-candidate`: **19/19 check PASS** — diff đúng 4 leaf, snippet verbatim, strings main 8/renderer 10, không có external marker (`__patchmodDedupe`/`compile-dedupe`/`__patchmodWarnOff`/`Send UpdateResourceByData to Unity"]`), anchor-only proof 4 leaf, `node --check` cả 4 leaf exit 0; report JSON `ok=true`, `failures=[]`.
+  - `loader sync` dry-run: plan 2 file (`manifest.json` 177 bytes, `modules/warn-off.js` 1.487 bytes), không tạo thư mục đích.
+  - Live Studio hash sau B1 trùng khít `live-sha256.txt` (app.asar, EditorApp.wasm, GameApp.wasm không đổi).
+- **Kết luận:** Gate B1 đạt: loader host parity chạy trên built JS, candidate loader-only verify đủ 7 nhóm check, không sửa live Studio. Module `warn-off` đã port kèm unit test; 7 module còn lại + 6 test đơn vị chuyển B2 cùng spec port.
+- **Fixture/test cập nhật:** `asar/runtime/**`, `asar/src/loader/**`, `asar/src/util/path.ts`, `asar/src/build/**`, `asar/src/cli.ts`, `asar/src/specs/load.ts`, `asar/test/loader/*.test.ts`, `asar/tsconfig.runtime.json`, `asar/tsconfig.modules.json`, `asar/package.json`.

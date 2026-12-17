@@ -2,7 +2,7 @@
 
 Unit riêng cho đóng gói/đồng bộ patch module ngoài `app.asar` (thư mục `_patchmods` của Studio).
 
-- **Trạng thái:** B0 inventory; chưa port code. Loader runtime contract thuộc `asar/src/loader/` (B1); unit này sẽ lo packaging/sync/release và không import chéo `asar`.
+- **Trạng thái:** B1 — loader runtime host/snippet/sync/verify nằm trong `asar/runtime/` + `asar/src/loader/` (CLI `asar-tool loader ...`); sync mặc định dry-run và chặn live install dir. Unit này sẽ lo packaging/release riêng và không import chéo `asar`.
 - **Stack dự kiến:** Node/TS, package/lock riêng, `node --test`.
 - **Nguyên tắc:**
   - Manifest + module phải hash-verify trước khi sync.
