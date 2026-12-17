@@ -29,20 +29,28 @@ type LoadOptions struct {
 	ToolchainDir string
 	Debug        bool
 	Optimize     bool
+	// DialectID pins one reviewed dialect by ID. Empty accepts the profile
+	// that matches the pinned toolchain hashes.
+	DialectID string
+	// DialectProfilesPath optionally points at an alternate reviewed dialect
+	// descriptor JSON file; empty uses the embedded production registry.
+	DialectProfilesPath string
 }
 
 // LoadInputs scans a project/toolchain and returns immutable prepared inputs.
 func LoadInputs(ctx context.Context, opts LoadOptions) (contract.PreparedInputs, error) {
 	in, _, err := snapshot.LoadWithContextContext(ctx, snapshot.LoadOptions{
-		ProjectID:    opts.ProjectID,
-		Kind:         opts.Kind,
-		Root:         opts.Root,
-		AssetsDir:    opts.AssetsDir,
-		EditorGenDir: opts.EditorGenDir,
-		CompilerPath: opts.CompilerPath,
-		ToolchainDir: opts.ToolchainDir,
-		Debug:        opts.Debug,
-		Optimize:     opts.Optimize,
+		ProjectID:           opts.ProjectID,
+		Kind:                opts.Kind,
+		Root:                opts.Root,
+		AssetsDir:           opts.AssetsDir,
+		EditorGenDir:        opts.EditorGenDir,
+		CompilerPath:        opts.CompilerPath,
+		ToolchainDir:        opts.ToolchainDir,
+		Debug:               opts.Debug,
+		Optimize:            opts.Optimize,
+		DialectID:           opts.DialectID,
+		DialectProfilesPath: opts.DialectProfilesPath,
 	})
 	return in, err
 }

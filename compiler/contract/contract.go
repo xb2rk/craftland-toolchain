@@ -49,6 +49,10 @@ type PreparedInputs struct {
 	EditorGenDir string `json:"-"`
 	CompilerPath string `json:"-"`
 	ToolchainDir string `json:"-"`
+	// DialectProfilesPath is a runtime-only alternate reviewed dialect file
+	// (same JSON shape as the embedded profiles.json). It never affects
+	// BundleIdentity; the selected profile/toolchain hashes already do.
+	DialectProfilesPath string `json:"-"`
 
 	DialectID      string       `json:"dialectId"`
 	CompilerHash   string       `json:"compilerHash"`

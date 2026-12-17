@@ -265,14 +265,16 @@ func Run(ctx context.Context, cfg Config) int {
 	profileMark("lock")
 
 	in, err := cfg.Compiler.LoadInputs(ctx, backend.LoadOptions{
-		ProjectID:    filepath.Base(rootAbs),
-		Kind:         kind,
-		Root:         rootAbs,
-		AssetsDir:    assetsAbs,
-		EditorGenDir: egenAbs,
-		CompilerPath: stock,
-		ToolchainDir: filepath.Dir(stock),
-		Debug:        parsed.has["-d"],
+		ProjectID:           filepath.Base(rootAbs),
+		Kind:                kind,
+		Root:                rootAbs,
+		AssetsDir:           assetsAbs,
+		EditorGenDir:        egenAbs,
+		CompilerPath:        stock,
+		ToolchainDir:        filepath.Dir(stock),
+		Debug:               parsed.has["-d"],
+		DialectProfilesPath: resolveOptionalPath(cwd, cfg.Getenv("FC_WRAPPER_DIALECT_PROFILES")),
+		DialectID:           strings.TrimSpace(cfg.Getenv("FC_WRAPPER_DIALECT_ID")),
 	})
 	if err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
@@ -370,6 +372,14 @@ func resolvePath(cwd, p string) string {
 		return filepath.Clean(p)
 	}
 	return filepath.Join(cwd, filepath.FromSlash(p))
+}
+
+func resolveOptionalPath(cwd, p string) string {
+	p = strings.TrimSpace(p)
+	if p == "" {
+		return ""
+	}
+	return resolvePath(cwd, p)
 }
 
 func sameLocalPath(a, b string) bool {

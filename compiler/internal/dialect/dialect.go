@@ -4,10 +4,13 @@
 package dialect
 
 import (
+	"bytes"
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"io"
 	"maps"
+	"os"
 	"reflect"
 	"strings"
 	"sync"
@@ -83,6 +86,49 @@ func NewRegistry(list []Descriptor) (*Registry, error) {
 		out[i] = cloneDescriptor(list[i])
 	}
 	return &Registry{descriptors: out}, nil
+}
+
+// LoadFile reads a reviewed descriptor list from a JSON file. The format is
+// the same array used by the embedded profiles.json. Alternate reviewed
+// toolchains can be pinned without rebuilding the compiler; validation and
+// duplicate checks are identical to the embedded registry.
+func LoadFile(path string) (*Registry, error) {
+	if strings.TrimSpace(path) == "" {
+		return nil, fmt.Errorf("empty dialect profile path")
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("read dialect profiles: %w", err)
+	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	var list []Descriptor
+	if err := dec.Decode(&list); err != nil {
+		return nil, fmt.Errorf("decode dialect profiles: %w", err)
+	}
+	var trailing any
+	if err := dec.Decode(&trailing); err != io.EOF {
+		if err == nil {
+			return nil, fmt.Errorf("decode dialect profiles: trailing data")
+		}
+		return nil, fmt.Errorf("decode dialect profiles: %w", err)
+	}
+	return NewRegistry(list)
+}
+
+// Select returns a registry containing only the descriptor with id. It is
+// used by CLI/backend callers that pin an explicit dialect instead of
+// matching the first profile by toolchain hashes.
+func (r *Registry) Select(id string) (*Registry, error) {
+	if r == nil {
+		return nil, fmt.Errorf("nil dialect registry")
+	}
+	for _, d := range r.descriptors {
+		if d.ID == id {
+			return NewRegistry([]Descriptor{d})
+		}
+	}
+	return nil, fmt.Errorf("unknown dialect %q", id)
 }
 
 // DefaultRegistry returns the reviewed descriptors embedded in the binary.

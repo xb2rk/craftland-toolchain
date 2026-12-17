@@ -10,6 +10,7 @@ import (
 	"bufio"
 	"bytes"
 	"errors"
+	"flag"
 	"fmt"
 	"io"
 	"os"
@@ -52,6 +53,12 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		return cmdBootstrap(root, stdout, stderr)
 	case "verify":
 		return cmdVerify(root, args[1:], stdout, stderr)
+	case "bench":
+		return cmdBench(root, args[1:], stdout, stderr)
+	case "parity":
+		return cmdParity(root, args[1:], stdout, stderr)
+	case "cache":
+		return cmdCache(root, args[1:], stdout, stderr)
 	default:
 		fmt.Fprintf(stderr, "crafttool: unknown command %q\n\n", args[0])
 		printUsage(stderr)
@@ -68,6 +75,10 @@ Usage:
 Commands:
   bootstrap          Check required tools and install npm dependencies (npm ci)
   doctor             Print toolchain versions and required files
+  bench              Run compiler benchmarks (default hermetic mini)
+  cache stats|clean|prune
+                     Inspect or maintain the L3 bundle cache
+  parity             Run corpus/project parity tests against stock
   help               Show this help
   verify [--skip-format]
                      Run gofmt, go vet, go test and prettier check
@@ -269,6 +280,144 @@ func cmdVerify(root string, args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
+func cmdBench(root string, args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("bench", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	bench := fs.String("bench", "BenchmarkCompileHermeticMini", "benchmark regexp")
+	benchtime := fs.String("benchtime", "1x", "go test -benchtime value")
+	module := fs.String("module", "compiler", "workspace module containing the benchmark")
+	pkg := fs.String("package", "./internal/compiler", "package inside the module")
+	project := fs.String("project", "", "project directory exported as FC_TEST_PROJECT")
+	compilerPath := fs.String("compiler", "", "stock compiler exported as FC_TEST_COMPILER")
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
+	if fs.NArg() != 0 {
+		fmt.Fprintf(stderr, "bench: unexpected arguments: %v\n", fs.Args())
+		return 2
+	}
+	if !filepath.IsLocal(*module) || !filepath.IsLocal(*pkg) {
+		fmt.Fprintln(stderr, "bench: -module and -package must stay inside the repository")
+		return 2
+	}
+	dir := filepath.Join(root, filepath.FromSlash(*module))
+	if _, err := os.Stat(filepath.Join(dir, "go.mod")); err != nil {
+		fmt.Fprintf(stderr, "bench: %s is not a Go module: %v\n", dir, err)
+		return 1
+	}
+	extra := []string{}
+	if *project != "" {
+		extra = append(extra, "FC_TEST_PROJECT="+absFrom(root, *project))
+	}
+	if *compilerPath != "" {
+		extra = append(extra, "FC_TEST_COMPILER="+absFrom(root, *compilerPath))
+	}
+	fmt.Fprintf(stdout, "[bench] module=%s package=%s bench=%s benchtime=%s\n", *module, *pkg, *bench, *benchtime)
+	if err := runWithEnv("go", dir, stdout, stderr, extra,
+		"test", *pkg, "-run", "^$", "-bench", *bench, "-benchtime", *benchtime, "-count=1"); err != nil {
+		fmt.Fprintf(stderr, "bench: %v\n", err)
+		return 1
+	}
+	return 0
+}
+
+func cmdParity(root string, args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("parity", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	project := fs.String("project", "", "Studio project directory exported as FC_TEST_PROJECT")
+	editorGen := fs.String("editorgen", "", "EditorGen directory exported as FC_TEST_EDITORGEN")
+	compilerPath := fs.String("compiler", "", "stock compiler exported as FC_TEST_COMPILER")
+	testPattern := fs.String("test", "^(TestParityCorpusWithStock|TestParityProjectWithStock)$", "go test -run pattern")
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
+	if fs.NArg() != 0 {
+		fmt.Fprintf(stderr, "parity: unexpected arguments: %v\n", fs.Args())
+		return 2
+	}
+	extra := []string{}
+	if *project != "" {
+		extra = append(extra, "FC_TEST_PROJECT="+absFrom(root, *project))
+	}
+	if *editorGen != "" {
+		extra = append(extra, "FC_TEST_EDITORGEN="+absFrom(root, *editorGen))
+	}
+	if *compilerPath != "" {
+		extra = append(extra, "FC_TEST_COMPILER="+absFrom(root, *compilerPath))
+	}
+	fmt.Fprintf(stdout, "[parity] pattern=%s\n", *testPattern)
+	if err := runWithEnv("go", root, stdout, stderr, extra,
+		"test", "./compiler/internal/compiler", "-run", *testPattern, "-count=1", "-v"); err != nil {
+		fmt.Fprintf(stderr, "parity: %v\n", err)
+		return 1
+	}
+	return 0
+}
+
+func cmdCache(root string, args []string, stdout, stderr io.Writer) int {
+	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" {
+		fmt.Fprint(stdout, `usage: crafttool cache <stats|clean|prune> [--root DIR] [--max-bytes N]
+
+The command delegates to compiler/cmd/fccache so cache layout and safety
+checks stay in the compiler cache package.
+`)
+		if len(args) == 0 {
+			return 2
+		}
+		return 0
+	}
+	command := args[0]
+	switch command {
+	case "stats", "clean", "prune":
+	default:
+		fmt.Fprintf(stderr, "cache: unknown command %q\n", command)
+		return 2
+	}
+	fs := flag.NewFlagSet("cache "+command, flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	cacheRoot := fs.String("root", "", "cache root (default FC_CACHE_DIR or user cache)")
+	maxBytes := fs.Int64("max-bytes", -1, "maximum retained bytes (prune)")
+	if err := fs.Parse(args[1:]); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
+	if fs.NArg() != 0 {
+		fmt.Fprintf(stderr, "cache: unexpected arguments: %v\n", fs.Args())
+		return 2
+	}
+	if command == "prune" && *maxBytes < 0 {
+		fmt.Fprintln(stderr, "cache: prune requires --max-bytes")
+		return 2
+	}
+	cacheArgs := []string{"run", "./compiler/cmd/fccache", command}
+	if *cacheRoot != "" {
+		cacheArgs = append(cacheArgs, "-root", *cacheRoot)
+	}
+	if command == "prune" {
+		cacheArgs = append(cacheArgs, "-max-bytes", fmt.Sprintf("%d", *maxBytes))
+	}
+	if err := run("go", root, stdout, stderr, cacheArgs...); err != nil {
+		fmt.Fprintf(stderr, "cache: %v\n", err)
+		return 1
+	}
+	return 0
+}
+
+func absFrom(root, p string) string {
+	if filepath.IsAbs(p) {
+		return filepath.Clean(p)
+	}
+	return filepath.Join(root, filepath.FromSlash(p))
+}
+
 func checkGofmt(root string, modules []string, stdout, stderr io.Writer) error {
 	if len(modules) == 0 {
 		return errors.New("no Go modules found in go.work")
@@ -372,12 +521,39 @@ func toolAvailable(name string) bool {
 }
 
 func run(name, dir string, stdout, stderr io.Writer, args ...string) error {
+	return runWithEnv(name, dir, stdout, stderr, nil, args...)
+}
+
+func runWithEnv(name, dir string, stdout, stderr io.Writer, extraEnv []string, args ...string) error {
 	cmd := exec.Command(name, args...)
 	cmd.Dir = dir
 	cmd.Stdout = stdout
 	cmd.Stderr = stderr
-	cmd.Env = os.Environ()
+	cmd.Env = mergeEnv(os.Environ(), extraEnv)
 	return cmd.Run()
+}
+
+// mergeEnv appends extra KEY=VALUE pairs, replacing existing keys so an
+// explicit CLI value always wins over the caller's environment.
+func mergeEnv(base, extra []string) []string {
+	if len(extra) == 0 {
+		return append([]string(nil), base...)
+	}
+	replaced := map[string]bool{}
+	for _, item := range extra {
+		if i := strings.IndexByte(item, '='); i > 0 {
+			replaced[strings.ToUpper(item[:i])] = true
+		}
+	}
+	out := make([]string, 0, len(base)+len(extra))
+	for _, item := range base {
+		i := strings.IndexByte(item, '=')
+		if i > 0 && replaced[strings.ToUpper(item[:i])] {
+			continue
+		}
+		out = append(out, item)
+	}
+	return append(out, extra...)
 }
 
 func prettierInstalled(root string) bool {

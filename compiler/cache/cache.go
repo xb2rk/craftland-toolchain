@@ -178,6 +178,102 @@ func (s *Store) Put(bundle contract.VerifiedBundle) error {
 	return nil
 }
 
+// Stats summarizes the L3 bundle store. Corrupt entries are counted by
+// size/directory but are not validated or removed by Stats; callers that
+// need fail-closed cleanup should use Get or Clean explicitly.
+type Stats struct {
+	Entries int       `json:"entries"`
+	Bytes   int64     `json:"bytes"`
+	Oldest  time.Time `json:"oldest,omitempty"`
+	Newest  time.Time `json:"newest,omitempty"`
+}
+
+type cacheEntry struct {
+	dir   string
+	bytes int64
+	mod   time.Time
+}
+
+func (s *Store) entries() ([]cacheEntry, error) {
+	if s == nil {
+		return nil, fmt.Errorf("cache: nil store")
+	}
+	root := filepath.Join(s.root, bundlesDirName)
+	var out []cacheEntry
+	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			if os.IsNotExist(err) {
+				return nil
+			}
+			return err
+		}
+		if !d.IsDir() {
+			return nil
+		}
+		if path == root {
+			return nil
+		}
+		if strings.HasPrefix(d.Name(), ".stage-") {
+			return filepath.SkipDir
+		}
+		if _, err := os.Stat(filepath.Join(path, metadataName)); err != nil {
+			return nil
+		}
+		size, err := dirSize(path)
+		if err != nil {
+			return err
+		}
+		info, err := d.Info()
+		if err != nil {
+			return err
+		}
+		out = append(out, cacheEntry{dir: path, bytes: size, mod: info.ModTime()})
+		return filepath.SkipDir
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Stats returns the current entry count, total bytes and access/modification
+// time range of the L3 bundle store.
+func (s *Store) Stats() (Stats, error) {
+	entries, err := s.entries()
+	if err != nil {
+		return Stats{}, err
+	}
+	var stats Stats
+	for _, entry := range entries {
+		stats.Entries++
+		stats.Bytes += entry.bytes
+		if stats.Oldest.IsZero() || entry.mod.Before(stats.Oldest) {
+			stats.Oldest = entry.mod
+		}
+		if stats.Newest.IsZero() || entry.mod.After(stats.Newest) {
+			stats.Newest = entry.mod
+		}
+	}
+	return stats, nil
+}
+
+// Clean removes every L3 bundle entry and returns how many entries and bytes
+// were removed. Locks, telemetry and unrelated cache layers are preserved.
+func (s *Store) Clean() (removed int, freed int64, err error) {
+	entries, err := s.entries()
+	if err != nil {
+		return 0, 0, err
+	}
+	for _, entry := range entries {
+		if err := os.RemoveAll(entry.dir); err != nil {
+			return removed, freed, err
+		}
+		removed++
+		freed += entry.bytes
+	}
+	return removed, freed, nil
+}
+
 // Prune removes oldest entries, skipping entries accessed within
 // recentUseGrace, until the total bytes of cached entries are at most
 // maxBytes or only protected entries remain. It returns how many entries
