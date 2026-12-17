@@ -29,14 +29,15 @@ type scriptManifest struct {
 }
 
 type bundleBuilder struct {
-	editor             *editorSnapshot
-	alloc              *allocResult
-	graphs, assemblies map[string]*wire.Msg // source-relative keys
-	manifest           scriptManifest
-	bindings           bindings
-	diagnostics        map[string]bool
-	root               string
-	sourceDigests      map[string]string
+	editor                    *editorSnapshot
+	alloc                     *allocResult
+	graphs, assemblies        map[string]*wire.Msg // source-relative keys
+	graphBytes, assemblyBytes map[string][]byte
+	manifest                  scriptManifest
+	bindings                  bindings
+	diagnostics               map[string]bool
+	root                      string
+	sourceDigests             map[string]string
 }
 
 type propertyEdge struct {
