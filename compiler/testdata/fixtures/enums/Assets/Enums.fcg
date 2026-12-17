@@ -1,0 +1,11 @@
+import "StdLibrary.fcc" as StdLibrary
+
+static graph Enums {
+  func Frozen() string {
+    return VFXType.FrozenGrenade as string
+  }
+
+  func Thunder() string {
+    return VFXType.Thunder as string
+  }
+}

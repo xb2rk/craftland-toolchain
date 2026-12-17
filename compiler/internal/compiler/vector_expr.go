@@ -1,0 +1,125 @@
+package compiler
+
+import "strings"
+
+type vectorABI struct {
+	constructor string
+	axes        map[string]vectorAxisABI
+	binary      map[string]string
+}
+
+type vectorAxisABI struct{ read, write string }
+
+type vectorAxisIR struct {
+	base typedOperand
+	abi  vectorAxisABI
+	pos  string
+}
+
+// These are grammar intrinsics in the reviewed compiler, even when the
+// source omits Math.fcc. Take their numeric identities from its paired mirror.
+var vectorExpressions = map[string]vectorABI{
+	"Vector2": {"NewVector2", map[string]vectorAxisABI{"X": {"Vector2GetX", "Vector2SetX"}, "Y": {"Vector2GetY", "Vector2SetY"}},
+		map[string]string{"+": "Vector2Add", "-": "Vector2Sub", "*": "Vector2Scale"}},
+	"Vector3": {"NewVector3", map[string]vectorAxisABI{"X": {"GetX", "SetX"}, "Y": {"GetY", "SetY"}, "Z": {"GetZ", "SetZ"}},
+		map[string]string{"+": "Add", "-": "Sub", "*": "Mul"}},
+}
+
+func vectorArity(typ string) int {
+	if typ == "Quaternion" {
+		return 4
+	}
+	return len(vectorExpressions[typ].axes)
+}
+
+func (c *graphCtx) vectorIntrinsic(name, typ, pos string, args ...typedOperand) (typedOperand, bool) {
+	id := c.bs.APIsByFile["Math.fcc"][name]
+	if name == "" || id == 0 || c.bs.TypesByName[typ] == 0 {
+		return typedOperand{}, false
+	}
+	t := callable{file: "Math.fcc", name: name, apiID: id, builtin: true, result: typ}
+	return typedOperand{typ: typ, call: &callIR{target: t, position: pos, operands: args}}, true
+}
+
+func (c *graphCtx) bindVectorLiteral(n *gnode) (typedOperand, bool) {
+	tok := tokAt(n)
+	typ := tok.Tok
+	arity := vectorArity(typ)
+	raw := tokTextJoined(n)
+	if values, parsed := parseFloatList(raw); arity != 0 && parsed && len(values) == arity {
+		return typedOperand{typ: typ, literal: raw}, true
+	}
+	spec, supported := vectorExpressions[typ]
+	items := findChildren(findChild(n, "literalList"), "expression")
+	if !supported || len(items) != arity {
+		return typedOperand{}, false
+	}
+	args := make([]typedOperand, 0, arity)
+	for _, item := range items {
+		v, ok := c.bindAfter(args, item, "")
+		if !ok || !numberType(v.typ) {
+			return typedOperand{}, false
+		}
+		args = append(args, v)
+	}
+	return c.vectorIntrinsic(spec.constructor, typ, c.pos(tok), args...)
+}
+
+func (c *graphCtx) bindVectorAxis(n *gnode) (typedOperand, bool) {
+	axis, ok := c.bindVectorAddress(n)
+	if !ok {
+		return typedOperand{}, false
+	}
+	return c.vectorIntrinsic(axis.abi.read, "float", axis.pos, axis.base)
+}
+
+func (c *graphCtx) bindVectorAddress(n *gnode) (vectorAxisIR, bool) {
+	if n == nil || n.Rule != "expression" || len(n.Children) != 3 || n.Children[1].Tok != "." {
+		return vectorAxisIR{}, false
+	}
+	axis := identOf(n.Children[2])
+	if axis != "X" && axis != "Y" && axis != "Z" {
+		return vectorAxisIR{}, false
+	}
+	base, ok := c.bindOperand(n.Children[0])
+	if !ok {
+		return vectorAxisIR{}, false
+	}
+	abi, ok := vectorExpressions[base.typ].axes[axis]
+	return vectorAxisIR{base, abi, c.pos(n.Children[1])}, ok
+}
+
+func (c *graphCtx) bindVectorWrite(axis vectorAxisIR, value typedOperand, pos, assignment string) *callIR {
+	if _, allowed := propertyAssignmentMode("float", assignment); !allowed || !numberType(value.typ) {
+		c.unres("vector-assignment:" + pos)
+		return nil
+	}
+	if assignment != "=" {
+		current, ok := c.vectorIntrinsic(axis.abi.read, "float", axis.pos, axis.base)
+		if !ok {
+			c.unres("vector-getter:" + pos)
+			return nil
+		}
+		value = typedOperand{
+			typ: "float", operator: &operatorIR{
+				binary: binaryOperators[strings.TrimSuffix(assignment, "=")],
+				pos:    pos, left: current, right: value,
+			},
+		}
+	}
+	result, ok := c.vectorIntrinsic(axis.abi.write, axis.base.typ, pos, axis.base, value)
+	if !ok {
+		c.unres("vector-setter:" + pos)
+		return nil
+	}
+	result.call.mode = callStatement
+	return result.call
+}
+
+func (c *graphCtx) bindVectorOperator(token, pos string, left, right typedOperand) (typedOperand, bool) {
+	spec, supported := vectorExpressions[left.typ]
+	if !supported || (token == "*" && !numberType(right.typ)) || (token != "*" && right.typ != left.typ) {
+		return typedOperand{}, false
+	}
+	return c.vectorIntrinsic(spec.binary[token], left.typ, pos, left, right)
+}

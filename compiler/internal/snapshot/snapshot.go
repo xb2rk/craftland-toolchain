@@ -1,0 +1,243 @@
+// Package snapshot turns a project directory plus pinned toolchain and
+// EditorGen directories into the immutable contract.PreparedInputs used
+// by the compiler backend. It never spawns the stock compiler.
+package snapshot
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+
+	"craftland/compiler/internal/contract"
+	"craftland/compiler/internal/dialect"
+	"craftland/compiler/internal/generation"
+)
+
+// LoadOptions locates the inputs of one compile and selects the build
+// flags that affect output.
+type LoadOptions struct {
+	ProjectID    string
+	Kind         contract.InvocationKind
+	Root         string
+	AssetsDir    string
+	EditorGenDir string
+	CompilerPath string
+	ToolchainDir string
+	Debug        bool
+	Optimize     bool
+}
+
+// Load scans the project and toolchain and returns deterministic inputs.
+// Every path stored in the returned value is project-relative and slash
+// normalized; machine-local absolute paths remain runtime-only fields.
+func Load(opts LoadOptions) (contract.PreparedInputs, error) {
+	in, _, err := LoadWithContext(opts)
+	return in, err
+}
+
+// LoadWithContext is Load plus the pinned generation context it already
+// harvested, avoiding a second toolchain/library read in the backend.
+func LoadWithContext(opts LoadOptions) (contract.PreparedInputs, *generation.Context, error) {
+	in := contract.PreparedInputs{
+		ProjectID:    opts.ProjectID,
+		Kind:         opts.Kind,
+		Root:         opts.Root,
+		AssetsDir:    opts.AssetsDir,
+		EditorGenDir: opts.EditorGenDir,
+		CompilerPath: opts.CompilerPath,
+		ToolchainDir: opts.ToolchainDir,
+		Debug:        opts.Debug,
+		Optimize:     opts.Optimize,
+	}
+	if in.Kind == "" {
+		in.Kind = contract.InvocationPreview
+	}
+	if in.Root == "" {
+		return in, nil, fmt.Errorf("snapshot: missing project root")
+	}
+	if in.AssetsDir == "" {
+		in.AssetsDir = filepath.Join(in.Root, "Assets")
+	}
+	if in.CompilerPath == "" {
+		return in, nil, fmt.Errorf("snapshot: missing compiler path")
+	}
+	if in.EditorGenDir == "" {
+		return in, nil, fmt.Errorf("snapshot: missing EditorGen directory")
+	}
+	compilerDir := filepath.Dir(in.CompilerPath)
+	if in.ToolchainDir == "" {
+		in.ToolchainDir = compilerDir
+	} else if !sameLocalPath(in.ToolchainDir, compilerDir) {
+		return in, nil, fmt.Errorf("snapshot: toolchain directory must be the compiler directory")
+	}
+	for name, dir := range map[string]string{
+		"root": in.Root, "assets": in.AssetsDir, "editorGen": in.EditorGenDir, "toolchain": in.ToolchainDir,
+	} {
+		if _, err := os.Stat(dir); err != nil {
+			return in, nil, fmt.Errorf("snapshot: %s directory: %w", name, err)
+		}
+	}
+	if _, err := os.Stat(in.CompilerPath); err != nil {
+		return in, nil, fmt.Errorf("snapshot: compiler binary: %w", err)
+	}
+
+	sources, err := scanFiles(in.AssetsDir, func(rel string) bool {
+		switch strings.ToLower(filepath.Ext(rel)) {
+		case ".fcg", ".fcc", ".fcgt":
+			return true
+		}
+		return false
+	})
+	if err != nil {
+		return in, nil, fmt.Errorf("snapshot: assets: %w", err)
+	}
+	editorFiles, err := scanFiles(in.EditorGenDir, func(rel string) bool {
+		return true
+	})
+	if err != nil {
+		return in, nil, fmt.Errorf("snapshot: editorGen: %w", err)
+	}
+
+	profiles, err := dialect.Profiles()
+	if err != nil {
+		return in, nil, err
+	}
+	ctx, err := generation.NewGenerationFromProfiles(in.CompilerPath, in.EditorGenDir, profiles)
+	if err != nil {
+		return in, nil, fmt.Errorf("snapshot: generation: %w", err)
+	}
+	d, err := dialect.DescriptorFor(ctx.Profile)
+	if err != nil {
+		return in, nil, err
+	}
+	in.DialectID = d.ID
+	in.CompilerHash = ctx.Profile.Toolchain.Compiler
+	in.LibrariesHash = ctx.Profile.Toolchain.Libraries
+	in.MirrorHash = ctx.Profile.Toolchain.Mirror
+	in.ProfileHash = ctx.ProfileHash
+	in.RegistryHash = ctx.RegistryHash
+	in.EditorStable = ctx.Symbol.Stable
+	in.EditorVolatile = ctx.Symbol.Volatile
+	in.Seed = ctx.Symbol.Seed
+	if in.Seed < d.Profile.Floor {
+		in.EffectiveSeed = d.Profile.Floor
+	} else {
+		in.EffectiveSeed = in.Seed
+	}
+	in.Sources = sources
+	in.EditorGenFiles = editorFiles
+	return in, ctx, nil
+}
+
+// Verify recomputes the snapshot from the current filesystem and rejects
+// any drift from the supplied inputs. It does not compare runtime-only
+// locations, so callers must pass the same locations in opts.
+func Verify(in contract.PreparedInputs) error {
+	_, err := VerifyWithContext(in)
+	return err
+}
+
+// VerifyWithContext is Verify plus the freshly harvested generation
+// context, so the backend can compile with the same pinned context.
+func VerifyWithContext(in contract.PreparedInputs) (*generation.Context, error) {
+	opts := LoadOptions{
+		ProjectID: in.ProjectID, Kind: in.Kind, Root: in.Root,
+		AssetsDir: in.AssetsDir, EditorGenDir: in.EditorGenDir,
+		CompilerPath: in.CompilerPath, ToolchainDir: in.ToolchainDir,
+		Debug: in.Debug, Optimize: in.Optimize,
+	}
+	fresh, ctx, err := LoadWithContext(opts)
+	if err != nil {
+		return nil, err
+	}
+	if err := comparePrepared(in, fresh); err != nil {
+		return nil, fmt.Errorf("snapshot: %w", err)
+	}
+	return ctx, nil
+}
+
+func comparePrepared(want, got contract.PreparedInputs) error {
+	if want.ProjectID != got.ProjectID || want.Kind != got.Kind {
+		return fmt.Errorf("project metadata changed")
+	}
+	if want.DialectID != got.DialectID || want.CompilerHash != got.CompilerHash ||
+		want.LibrariesHash != got.LibrariesHash || want.MirrorHash != got.MirrorHash ||
+		want.ProfileHash != got.ProfileHash || want.RegistryHash != got.RegistryHash {
+		return fmt.Errorf("toolchain or dialect changed")
+	}
+	if want.EditorStable != got.EditorStable || want.EditorVolatile != got.EditorVolatile {
+		return fmt.Errorf("EditorGen symbol changed")
+	}
+	if want.Seed != got.Seed || want.EffectiveSeed != got.EffectiveSeed ||
+		want.Debug != got.Debug || want.Optimize != got.Optimize {
+		return fmt.Errorf("build options changed")
+	}
+	if !equalFiles(want.Sources, got.Sources) {
+		return fmt.Errorf("project sources changed")
+	}
+	if !equalFiles(want.EditorGenFiles, got.EditorGenFiles) {
+		return fmt.Errorf("EditorGen files changed")
+	}
+	return nil
+}
+
+func sameLocalPath(a, b string) bool {
+	aa, errA := filepath.Abs(a)
+	bb, errB := filepath.Abs(b)
+	if errA != nil || errB != nil {
+		return filepath.Clean(a) == filepath.Clean(b)
+	}
+	return strings.EqualFold(filepath.Clean(aa), filepath.Clean(bb))
+}
+
+func equalFiles(a, b []contract.SourceFile) bool {
+	a = contract.SortSourceFiles(a)
+	b = contract.SortSourceFiles(b)
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
+func scanFiles(root string, include func(rel string) bool) ([]contract.SourceFile, error) {
+	var out []contract.SourceFile
+	err := filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			return nil
+		}
+		rel, err := filepath.Rel(root, p)
+		if err != nil {
+			return err
+		}
+		rel = filepath.ToSlash(rel)
+		if !include(rel) {
+			return nil
+		}
+		data, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		sum := sha256.Sum256(data)
+		out = append(out, contract.SourceFile{
+			Path: rel, SHA256: hex.EncodeToString(sum[:]), Size: int64(len(data)),
+		})
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Path < out[j].Path })
+	return out, nil
+}

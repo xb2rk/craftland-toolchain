@@ -1,0 +1,97 @@
+package compiler
+
+import (
+	"fmt"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+
+	"craftland/compiler/internal/dialect"
+)
+
+// elementEnumRequest describes one implicit builtin element-enum member
+// referenced by project source.
+type elementEnumRequest struct {
+	typ, member string
+	id, storage uint64
+	lib         string
+}
+
+var validEnumIdent = regexp.MustCompile("^[A-Za-z_][A-Za-z0-9_]*$")
+
+// requiredElementEnums scans the indexed source for implicit element-enum
+// member chains (for example VFXType.FrozenGrenade). The numeric values
+// come exclusively from the reviewed dialect table captured offline;
+// nothing is spawned at runtime.
+func requiredElementEnums(idx *ProjectIndex, bs *builtinSymbol) []elementEnumRequest {
+	requests := map[string]elementEnumRequest{}
+	for _, fi := range idx.Files {
+		for _, chain := range fi.RefChains {
+			dot := strings.LastIndexByte(chain, '.')
+			if dot < 1 || !validEnumIdent.MatchString(chain[dot+1:]) {
+				continue
+			}
+			def, ok := bs.builtinEnum(fi, chain[:dot])
+			typ, member := def.decl.Name, chain[dot+1:]
+			if !ok || !validEnumIdent.MatchString(typ) || def.decl.ElementType == "" || bs.EnumsByName[typ] == 0 {
+				continue
+			}
+			lib := def.file
+			if !filepath.IsLocal(lib) || filepath.Base(lib) != lib || !validEnumIdent.MatchString(strings.TrimSuffix(lib, ".fcc")) {
+				continue
+			}
+			for _, field := range def.decl.Members {
+				if field.Name == member {
+					requests[typ+"."+member] = elementEnumRequest{
+						typ: typ, member: member, id: bs.EnumsByName[typ],
+						storage: bs.TypesByName[def.decl.ElementType], lib: lib,
+					}
+					break
+				}
+			}
+		}
+	}
+	out := make([]elementEnumRequest, 0, len(requests))
+	for _, r := range requests {
+		out = append(out, r)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].typ+"."+out[i].member < out[j].typ+"."+out[j].member })
+	return out
+}
+
+// resolveElementEnums resolves required implicit enum members from the
+// dialect descriptor. Missing reviewed values fail closed with an error
+// that names every missing key; no stock compiler process is spawned.
+func resolveElementEnums(idx *ProjectIndex, bs *builtinSymbol, e *editorSnapshot) (map[string]enumValue, error) {
+	requests := requiredElementEnums(idx, bs)
+	if len(requests) == 0 {
+		return nil, nil
+	}
+	d, err := dialect.DescriptorFor(e.profile.Profile)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]enumValue{}
+	var missing []string
+	for _, r := range requests {
+		key := r.typ + "." + r.member
+		v, ok := dialect.LookupImplicitEnum(d, key)
+		if !ok {
+			missing = append(missing, key)
+			continue
+		}
+		if v.Integer == 0 && !v.IsString && v.String == "" && v.Name == "" {
+			missing = append(missing, key)
+			continue
+		}
+		if v.Name == "" {
+			v.Name = r.member
+		}
+		out[key] = enumValue{name: v.Name, integer: v.Integer, str: v.String, isString: v.IsString, localType: v.LocalType}
+	}
+	if len(missing) > 0 {
+		return out, fmt.Errorf("missing reviewed implicit enum values in dialect %s: %s", d.ID, strings.Join(missing, ", "))
+	}
+	return out, nil
+}

@@ -1,0 +1,4 @@
+component Widget {
+  Value int = 0
+  Label string = ""
+}

@@ -1,0 +1,116 @@
+package compiler
+
+import "strconv"
+
+func (c *graphCtx) tupleDeclaration(typ string) (*Decl, bool) {
+	return c.tupleDeclarationAt(c.file, typ)
+}
+
+func (c *graphCtx) tupleDeclarationAt(file, typ string) (*Decl, bool) {
+	if typ == "" || typ == "object" || isEntity(typ) || c.bs.TypesByName[typ] != 0 || c.bs.EnumsByName[typ] != 0 {
+		return nil, false
+	}
+	if _, _, _, collection := collectionTypes(typ); collection {
+		return nil, false
+	}
+	return c.visibleDeclAt(file, "tuple", typ)
+}
+
+// Tuple fields use their ordered declaration slot in the List ABI. The
+// tuple shape still supplies the source type for chaining and assignment.
+func (c *graphCtx) bindTupleField(n *gnode) (collectionReadIR, bool) {
+	base, ok := c.bindOperand(n.Children[0])
+	if !ok {
+		return collectionReadIR{}, false
+	}
+	file := base.source.file
+	if file == "" {
+		file = c.file
+	}
+	d, ok := c.tupleDeclarationAt(file, base.typ)
+	if !ok {
+		return collectionReadIR{}, false
+	}
+	name := identOf(n.Children[2])
+	ir := collectionReadIR{family: "List", base: base, position: c.pos(n.Children[1])}
+	slot := 0
+	for _, m := range d.Members {
+		if m.Kind != "tuple-field" {
+			continue
+		}
+		if m.Name == name {
+			if ir.typ != "" || m.TypeText == "" {
+				return collectionReadIR{}, false
+			}
+			ir.typ = m.TypeText
+			ir.source = typeAt(m.typeNode, d.file)
+			ir.key = typedOperand{typ: "int", literal: strconv.Itoa(slot)}
+		}
+		slot++
+	}
+	return ir, ir.typ != ""
+}
+
+func (c *graphCtx) bindTupleLiteral(expr *gnode, expected string) (typedOperand, bool) {
+	n := unwrapTo(expr, "tupleV")
+	if n == nil {
+		return typedOperand{}, false
+	}
+	typ := tokTextJoined(findChild(n, "tupleLiteralType"))
+	if typ == "" {
+		typ = expected
+	}
+	d, ok := c.tupleDeclaration(typ)
+	if !ok {
+		return typedOperand{}, false
+	}
+	overrides := map[string]*gnode{}
+	for _, field := range findChildren(findChild(n, "tupleNamedFieldList"), "tupleNamedField") {
+		name := identOf(findChild(field, "qualifiedIdent"))
+		value := findChild(field, "expression")
+		if name == "" || value == nil || overrides[name] != nil {
+			return typedOperand{}, false
+		}
+		overrides[name] = value
+	}
+	out := typedOperand{typ: typ, source: sourceType{text: typ, file: c.file}, list: []typedOperand{}}
+	for _, field := range d.Members {
+		if field.Kind != "tuple-field" {
+			continue
+		}
+		value := typedOperand{typ: field.TypeText, defaultValue: true}
+		fieldType := typeAt(field.typeNode, d.file)
+		if fieldType.text == "" {
+			fieldType.text = field.TypeText
+		}
+		if source := overrides[field.Name]; source != nil {
+			value, ok = c.bindTypedValue(source, fieldType)
+			if !ok {
+				return typedOperand{}, false
+			}
+			delete(overrides, field.Name)
+		} else if field.initNode != nil {
+			value, ok = c.bindTupleDefault(d, field.initNode, fieldType)
+			if !ok {
+				return typedOperand{}, false
+			}
+		}
+		out.list = append(out.list, value)
+	}
+	return out, len(overrides) == 0
+}
+
+func (c *graphCtx) bindTupleDefault(d *Decl, expr *gnode, expected sourceType) (typedOperand, bool) {
+	if c.tupleDefaults[d] {
+		return typedOperand{}, false
+	}
+	if c.tupleDefaults == nil {
+		c.tupleDefaults = map[*Decl]bool{}
+	}
+	c.tupleDefaults[d] = true
+	defer delete(c.tupleDefaults, d)
+	declaration := *c
+	declaration.file, declaration.display = d.file, displayPath(d.file)
+	declaration.scope, declaration.owner = nil, ""
+	return declaration.bindTypedValue(expr, expected)
+}

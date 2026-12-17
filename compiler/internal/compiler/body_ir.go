@@ -1,0 +1,221 @@
+package compiler
+
+import (
+	"fmt"
+
+	wire "craftland/compiler/internal/compwire"
+)
+
+// A bound block carries resolved operands and lexical slot identities.
+// Wire lowering never needs to walk its syntax or modify a value scope.
+type blockIR []statementIR
+
+type statementIR struct {
+	local      *localIR
+	assignment *assignmentIR
+	call       *callIR
+	result     *typedOperand
+	control    *controlIR
+	pos        string
+	jump       string
+}
+
+type localIR struct {
+	pos         string
+	typ         sourceType
+	value       typedOperand
+	declaration string
+}
+
+// Stock appends anonymous functions after the named graph functions.
+type anonymousTable struct {
+	graph string
+	base  int
+	funcs []*functionIR
+}
+
+func (c *graphCtx) bindAnonymous(header, body *gnode) functionValue {
+	table := c.anonymous
+	slot := table.base + len(table.funcs)
+	index := len(table.funcs)
+	table.funcs = append(table.funcs, nil)
+	child := *c
+	child.loopDepth = 0
+	token := tokAt(header)
+	name := fmt.Sprintf("AnonFunc:%d:%d", token.Line, token.Col)
+	table.funcs[index] = child.bindFunction(header, name, c.pos(token), body, c.nextSlot)
+	return functionValue{graph: table.graph, slot: slot}
+}
+
+type functionIR struct {
+	name, pos string
+	result    sourceType
+	params    []Param
+	body      blockIR
+	eventID   *uint64
+}
+
+type assignmentIR struct {
+	pos, assignment string
+	value           typedOperand
+	index           *collectionReadIR
+	field           *graphFieldIR
+	property        *propertyIR
+	symbol          *valueSymbol
+	call            *callIR
+	locals          []localIR
+}
+
+func (c *graphCtx) commitOutputs(operands ...typedOperand) {
+	for _, op := range operands {
+		for out := range op.outputDeclarations() {
+			c.declareTypedSlot(out.outName, out.source, out.position)
+		}
+	}
+}
+
+func (c *graphCtx) bindBlock(cb *gnode) blockIR {
+	return c.bindBlockFrom(cb, c.nextSlot)
+}
+
+// Native debug temporaries count declarations made by the frame prefix,
+// including function parameters and iterator slots installed before a body.
+func (c *graphCtx) bindBlockFrom(cb *gnode, frameBase int) blockIR {
+	sl := findChild(cb, "statementList")
+	if sl == nil {
+		return nil
+	}
+	parent, slot := c.scope, c.nextSlot
+	c.scope = newValueScope(parent)
+	c.scope.baseSlot = frameBase
+	defer func() { c.scope, c.nextSlot = parent, slot }()
+	var block blockIR
+	for _, st := range findChildren(sl, "statement") {
+		block = append(block, c.bindStatement(st))
+	}
+	return block
+}
+
+func (c *graphCtx) lowerBlock(block blockIR) []*wire.Msg {
+	var out []*wire.Msg
+	for _, stmt := range block {
+		if stmt.assignment != nil {
+			for _, local := range stmt.assignment.locals {
+				if lowered := c.lowerLocal(local); lowered != nil {
+					out = append(out, lowered)
+				}
+			}
+		}
+		if lowered := c.lowerStatement(stmt); lowered != nil {
+			out = append(out, lowered)
+		}
+	}
+	return out
+}
+
+func (c *graphCtx) bindStatement(st *gnode) statementIR {
+	for _, ch := range st.Children {
+		switch ch.Rule {
+		case "localVarDecl":
+			return statementIR{local: c.bindLocal(ch)}
+		case "varModify":
+			return statementIR{assignment: c.bindAssignmentStatement(ch)}
+		case "varSelfModify":
+			return statementIR{assignment: c.bindSelfModify(ch)}
+		case "returnStmt":
+			return statementIR{result: c.bindReturn(ch), pos: c.pos(tokAt(ch))}
+		case "funcCallStatement":
+			call := c.bindStatementCall(ch)
+			if call != nil {
+				c.commitOutputs(typedOperand{call: call})
+			}
+			return statementIR{call: call}
+		case "ifStmt", "forStmt", "whileStmt":
+			control, ok := c.controlAST(ch)
+			if ok {
+				return statementIR{control: c.bindControlStatement(control)}
+			}
+			c.unres("control-syntax:" + ch.Rule)
+		case "breakStmt", "continueStmt":
+			if c.loopDepth != 0 {
+				return statementIR{jump: ch.Rule, pos: c.pos(tokAt(ch))}
+			}
+			c.unres("jump-outside-loop:" + ch.Rule)
+		case "funcPointModify":
+			c.bindAnonymousModification(ch)
+		case "eos", "terminator", "":
+			continue
+		default:
+			c.unres("unsupported-statement:" + ch.Rule + ":" + c.pos(tokAt(ch)))
+		}
+		return statementIR{}
+	}
+	return statementIR{}
+}
+
+// Stock registers the literal body at this site without an assignment caller.
+func (c *graphCtx) bindAnonymousModification(n *gnode) {
+	target := findChild(n, "expression")
+	anon := findChild(n, "anonFuncDecl")
+	header, body := findChild(anon, "anonFuncHeaderDecl"), findChild(anon, "codeBlock")
+	value, ok := c.bindOperand(target)
+	if c.anonymous == nil || header == nil || body == nil || !ok ||
+		!c.sameFunctionType(value.source, typeAt(header, c.file)) {
+		c.unres("anonymous-assignment:" + c.pos(tokAt(n)))
+		return
+	}
+	c.bindAnonymous(header, body)
+}
+func (c *graphCtx) lowerStatement(stmt statementIR) *wire.Msg {
+	switch {
+	case stmt.local != nil:
+		return c.lowerLocal(*stmt.local)
+	case stmt.assignment != nil:
+		return c.lowerAssignment(*stmt.assignment)
+	case stmt.call != nil:
+		if c.omitReleaseCall(stmt.call.target) {
+			return nil
+		}
+		return c.lowerCall(*stmt.call)
+	case stmt.result != nil:
+		value := c.lowerOperand(*stmt.result)
+		if value == nil {
+			c.unres("return-value")
+			return nil
+		}
+		return caller(stmt.pos, "Invoke ProcessCtlReturn", opProcessCtlReturn, []*wire.Msg{value}, nil)
+	case stmt.control != nil:
+		return c.lowerControl(*stmt.control)
+	case stmt.jump == "breakStmt":
+		return statementCaller(stmt.pos, "Invoke ProcessCtlBreak", opProcessCtlBreak, nil, nil)
+	case stmt.jump == "continueStmt":
+		return statementCaller(stmt.pos, "Invoke ProcessCtlContinue", opProcessCtlContinue, nil, nil)
+	}
+	return nil
+}
+
+// The reviewed CallStack.Filter uses builtin IDs, so aliases share the same
+// rule for optimized compilation.
+func (c *graphCtx) omitReleaseCall(target callable) bool {
+	if c.alloc.debug || !target.builtin || c.alloc.editor == nil || target.apiID == 0 {
+		return false
+	}
+	std := c.bs.APIsByFile["StdLibrary.fcc"]
+	return target.apiID == std["LogInfo"] || target.apiID == std["LogWarning"] ||
+		target.apiID == std["LogError"] || target.apiID == std["Assert"]
+}
+func (c *graphCtx) lowerAssignment(ir assignmentIR) *wire.Msg {
+	switch {
+	case ir.call != nil:
+		return c.lowerCall(*ir.call)
+	case ir.index != nil:
+		return c.lowerCollectionWrite(*ir.index, ir.pos, ir.value, ir.assignment)
+	case ir.field != nil:
+		return c.lowerGraphFieldWrite(*ir.field, ir.value, ir.assignment)
+	case ir.property != nil:
+		return c.lowerPropertyWrite(*ir.property, ir.value, ir.assignment, ir.pos)
+	case ir.symbol != nil:
+		return c.lowerValueWrite(*ir.symbol, ir.pos, ir.value, ir.assignment)
+	}
+	return nil
+}

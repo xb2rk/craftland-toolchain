@@ -1,0 +1,8 @@
+import "./Lib.fcg" as Lib
+
+static graph Main {
+  func Run() {
+    var c int = Lib.GetCount()
+    Lib.SetCount(c + 1)
+  }
+}

@@ -1,0 +1,123 @@
+package compiler
+
+import (
+	"encoding/json"
+	"sort"
+	"strings"
+)
+
+// Named types keep allocation identity. Anonymous collection and tuple
+// types have a structural declaration witness and a candidate-local ID.
+type derivedType struct {
+	ID    uint64
+	Key   string
+	Kind  string
+	Parts []uint64
+}
+
+func (a *allocResult) internType(key, kind string, parts []uint64) uint64 {
+	if old, ok := a.derived[key]; ok {
+		return old.ID
+	}
+	id := a.freshID()
+	if id != 0 {
+		a.derived[key] = derivedType{ID: id, Key: key, Kind: kind, Parts: parts}
+	}
+	return id
+}
+
+func (a *allocResult) derivedTypes() []derivedType {
+	out := make([]derivedType, 0, len(a.derived))
+	for _, v := range a.derived {
+		out = append(out, v)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	return out
+}
+
+type typeShape struct {
+	kind, key, name string
+	parts           []string
+}
+
+func findTypeShape(idx *ProjectIndex, typ string) (typeShape, bool) {
+	if family, key, elem, ok := collectionTypes(typ); ok {
+		parts := []string{cleanType(elem)}
+		if family == "Map" {
+			parts = append([]string{cleanType(key)}, parts...)
+		}
+		sig, _ := json.Marshal(parts)
+		return typeShape{kind: family, key: family + string(sig), parts: parts}, true
+	}
+	if idx == nil {
+		return typeShape{}, false
+	}
+	var tuple *Decl
+	for _, fi := range idx.Files {
+		for i, d := range fi.Decls {
+			if d.Kind != "tuple" || d.Name != typ {
+				continue
+			}
+			if tuple != nil {
+				return typeShape{}, false
+			}
+			tuple = &fi.Decls[i]
+		}
+	}
+	if tuple == nil {
+		return typeShape{}, false
+	}
+	var fields [][2]string
+	var parts []string
+	for _, m := range tuple.Members {
+		if m.Kind != "tuple-field" || m.Name == "" || m.TypeText == "" {
+			return typeShape{}, false
+		}
+		parts = append(parts, cleanType(m.TypeText))
+		fields = append(fields, [2]string{m.Name, parts[len(parts)-1]})
+	}
+	sig, _ := json.Marshal(fields)
+	return typeShape{kind: "tuple", key: "tuple:" + tuple.Name + ":" + string(sig), name: tuple.Name, parts: parts}, true
+}
+
+func cleanType(s string) string { return strings.Join(strings.Fields(s), "") }
+
+func (c *emitCtx) derivedTypeOf(text string, path map[string]bool) (uint64, bool) {
+	if c.alloc.derived == nil {
+		return 0, false
+	}
+	shape, ok := findTypeShape(c.idx, cleanType(text))
+	if !ok {
+		return 0, false
+	}
+	if shape.kind == "tuple" && c.alloc.editor != nil && c.alloc.editor.contract.TupleAssembly {
+		return c.alloc.Types[shape.name], true
+	}
+	if id := c.alloc.derived[shape.key].ID; id != 0 {
+		return id, true
+	}
+	if path[shape.key] {
+		c.unres("recursive type " + text)
+		return 0, true
+	}
+	path[shape.key] = true
+	defer delete(path, shape.key)
+	var parts []uint64
+	for _, part := range shape.parts {
+		id, ok := c.derivedTypeOf(part, path)
+		if !ok {
+			id = c.baseTypeIDOf(part)
+		}
+		if id == 0 && part != "object" {
+			c.unres("unresolved type member " + part)
+			return 0, true
+		}
+		parts = append(parts, id)
+	}
+	if c.alloc.editor != nil && c.alloc.editor.contract.TupleAssembly {
+		if family := assemblyGenericFamily[shape.kind]; family != 0 && allObjectTypes(parts) {
+			return family, true
+		}
+	}
+	return c.alloc.internType(shape.key, shape.kind, parts), true
+}
