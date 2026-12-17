@@ -2,7 +2,7 @@
 
 Go module `craftland/compiler` — trái tim của toolchain: compiler FCG tất định, dialect descriptor, parser/index, symbolic HIR, allocator, emit, validator độc lập và cache engine (L1/L2/L3).
 
-- **Trạng thái:** R2 core hoàn thành (R1 core + L1/L3 cache + public backend/contract + wrapper mỏng; `E-005`). Tiếp theo: T3 Studio/pilot (R3).
+- **Trạng thái:** R2 core + R2.5 B1 hoàn thành (R1 core + L1/L2/L3 cache + public backend/contract + wrapper mỏng; P2 parameterized CLI xong). Tiếp theo: R3 Studio/pilot.
 - **Stack:** Go 1.27.5, stdlib-only.
 - **Boundary:** chỉ import stdlib + package nội bộ `craftland/compiler/...`; không biết argv/env Studio; không chứa JS; không gọi compiler stock lúc runtime.
 
@@ -12,8 +12,9 @@ Go module `craftland/compiler` — trái tim của toolchain: compiler FCG tất
 compiler/
 ├─ contract/                  # public leaf: PreparedInputs, BundleIdentity, VerifiedBundle, Proof, CompilerBackend
 ├─ backend/                   # public API cho wrapper: LoadInputs + Backend adapter
-├─ cache/                     # L3 exact-bundle store: Open/Get/Put/Prune, verify/proof/namespace
-├─ cmd/fcbackend/             # CLI backend: snapshot → compile → validate → output/proof
+├─ cache/                     # L3 exact-bundle store: Open/Get/Put/Stats/Prune/Clean, verify/proof/namespace
+├─ cmd/fcbackend/             # CLI backend: snapshot → compile → validate → output/proof (flag > FC_BACKEND_* > default)
+├─ cmd/fccache/               # CLI quản lý L3 cache: stats/clean/prune
 ├─ testdata/
 │  ├─ fixtures/{mini,invalid,enums}/Assets/*.{fcg,fcc}
 │  ├─ toolchain/              # toolchain hermetic cho T1
@@ -36,6 +37,13 @@ compiler/
 - Dialect là dữ liệu; không `exec` stock khi chạy production.
 - Validator không dùng chung code emit.
 - Cache L1/L2 chỉ chứa dữ liệu trước ID; L3 exact bundle key đầy đủ + verify.
+
+## Parameter hóa & cache
+
+- `backend.LoadOptions` nhận `DialectID` và `DialectProfilesPath` (file JSON cùng format `profiles.json`; fail-closed nếu sai/không khớp toolchain). Các field khác: `ProjectID/Kind/Root/AssetsDir/EditorGenDir/CompilerPath/ToolchainDir/Debug/Optimize`.
+- `contract.CompileOptions` nhận `Workers` + `ParseCacheDir` (L1 parse + L2 graph cache; không vào identity).
+- `fcbackend` precedence: flag > env `FC_BACKEND_{ROOT,ASSETS,EDITORGEN,COMPILER,TOOLCHAIN,OUT,WORKERS,DEBUG,OPTIMIZE,CACHE,PROOF,KIND,PROFILES,DIALECT}` > default; `-parseCache` là alias tương thích của `-cache`.
+- Cache L3: `cache.Store.Stats/Clean/Prune`; CLI `fccache stats|clean|prune -root DIR` chỉ xóa entry dưới `bundles/`, giữ lock/telemetry/L1.
 
 ## Kiểm tra
 

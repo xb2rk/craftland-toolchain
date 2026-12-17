@@ -1,7 +1,7 @@
 # Plan của `craftland-toolchain`
 
 - **Ngày lập:** 2026-12-17
-- **Trạng thái:** R2 core đã đạt gate (T1 + corpus T2 + smoke thật mini + PVZ parity; `E-005`, `E-006`). R2.5 performance hardening + incremental L2 đang triển khai: A-low (`E-008`) + A-big-1 (`E-009`) + A-big-2 (`E-010`) + B1 (`E-011`) xong, A-hit skip theo timebox, B2/B3 hoãn theo số đo (`PHASE-3-PERFORMANCE-INCREMENTAL.md`). R3 cutover/Studio sau R2.5; P6 tự sinh EditorGenLib cuối roadmap optional.
+- **Trạng thái:** R2 core đã đạt gate (T1 + corpus T2 + smoke thật mini + PVZ parity; `E-005`, `E-006`). R2.5 performance hardening + incremental L2: A-low (`E-008`) + A-big-1 (`E-009`) + A-big-2 (`E-010`) + B1 (`E-011`) xong, A-hit skip theo timebox, B2/B3 hoãn theo số đo; P2 parameterized CLI/cache management (`E-012`) xong. Tiếp theo P3 wrapper cutover/Studio; P6 tự sinh EditorGenLib cuối roadmap optional.
 - **Repo:** `craftland-toolchain` (repo mới), thay thế `craftland-patcher` đã đóng băng.
 - **Nguyên tắc:** tài liệu là hợp đồng; gate phải xanh mới sang phase sau; mọi thay đổi hành vi phải có oracle/test.
 

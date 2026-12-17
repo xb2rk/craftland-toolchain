@@ -23,6 +23,8 @@ Go adapter mỏng thay slot `fccompile_external.exe` của Craftland Studio.
 - `FC_WRAPPER_STOCK`: đường dẫn compiler stock (mặc định tìm sibling `fccompile_external.real.exe`, `fccompile_external_OB56.exe`, `fccompile.exe`, hoặc `fccompile_external_<sha8>.exe`).
 - `FC_WRAPPER_TELEMETRY`: đường dẫn telemetry JSONL (mặc định `<cacheRoot>/telemetry.jsonl`).
 - `FC_WRAPPER_WORKERS`: giới hạn worker parse (mặc định `min(GOMAXPROCS, 4)`).
+- `FC_WRAPPER_DIALECT_PROFILES`: file JSON descriptor dialect reviewed khác (rỗng = embedded `profiles.json`); đường dẫn tương đối theo cwd.
+- `FC_WRAPPER_DIALECT_ID`: pin đúng ID dialect reviewed (rỗng = khớp profile theo toolchain hash).
 
 ## Không làm
 

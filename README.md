@@ -48,13 +48,18 @@ go build -o out/crafttool.exe ./tools/cmd/crafttool
 
 ## Lệnh thường dùng
 
-| Lệnh                             | Việc                                                 |
-| -------------------------------- | ---------------------------------------------------- |
-| `crafttool doctor`               | In version Go/Node/npm/git và kiểm file bắt buộc     |
-| `crafttool bootstrap`            | Kiểm toolchain + `npm ci`                            |
-| `crafttool verify`               | `gofmt` + `go vet` + `go test` + prettier check (T1) |
-| `crafttool verify --skip-format` | Bỏ prettier khi chỉ cần test Go                      |
-| `crafttool version`              | In version repo (`VERSION`)                          |
+| Lệnh                                                 | Việc                                                                              |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `crafttool doctor`                                   | In version Go/Node/npm/git và kiểm file bắt buộc                                  |
+| `crafttool bootstrap`                                | Kiểm toolchain + `npm ci`                                                         |
+| `crafttool verify`                                   | `gofmt` + `go vet` + `go test` + prettier check (T1)                              |
+| `crafttool verify --skip-format`                     | Bỏ prettier khi chỉ cần test Go                                                   |
+| `crafttool bench [--project DIR] [--bench NAME]`     | Chạy benchmark Go trong `compiler` (`BenchmarkCompileProject` khi có `--project`) |
+| `crafttool parity [--project DIR] [--editorgen DIR]` | Chạy corpus/project parity tests với stock                                        |
+| `crafttool cache <stats\|clean\|prune> [--root DIR]` | Quản lý L3 bundle cache qua `compiler/cmd/fccache`                                |
+| `crafttool version`                                  | In version repo (`VERSION`)                                                       |
+
+`compiler/cmd/fcbackend` nhận flag `-root -assets -editorGen -compiler -toolchain -out -workers -debug -optimize -cache -proof -kind -profiles -dialect` (env `FC_BACKEND_*` tương ứng, flag thắng env, env thắng default; `-parseCache` là alias tương thích của `-cache`). `<cache>/l1` là L1/L2; cache đĩa L3 dùng `fccache`/`crafttool cache`. Wrapper vẫn là đường runtime Studio mỏng; các knob chẩn đoán nằm ở `fcbackend`/`crafttool`.
 
 ## Cấu trúc và boundary
 
