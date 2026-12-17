@@ -162,6 +162,6 @@ Track B không chặn P1/P2/P3; nhưng không nhảy sang ASAR/WASM/patchmod là
 - [x] **A-big-1:** symbol/ID phase tách khỏi lowering, deterministic.
 - [x] **A-big-2:** parallel lowering + deterministic merge (kèm parallel bind; `E-010`).
 - [x] **A-hit:** skipped theo timebox — HIT ổn định ~0.6 s, `cacheGet` 89 ms, `writeOutput` 321 ms; gộp archive 323 file không còn đáng (`E-010`).
-- [ ] **B1:** stable IDs + L2 graph cache logic-only edit + fail-closed fallback.
-- [ ] **B2/B3:** interface closure/validator incremental nếu đo thấy cần.
+- [x] **B1:** stable IDs + L2 graph cache logic-only edit + fail-closed fallback (`E-011`): PVZ warm-edit 1 graph wall 3.0 s / compile 2.1 s (`graphCacheHits` 312, misses 1), HIT 0.63 s; output 323/323 trùng full compile.
+- [ ] **B2/B3:** hoãn theo số đo B1 — B2 không giúp logic-only edit (đã chỉ miss 1 graph) và interface edit hiếm; B3 validator incremental tiết kiệm ~0.9 s nhưng đánh đổi tính độc lập/fail-closed nên chỉ làm nếu cần gắt mục tiêu wall ≤2 s.
 - [ ] **P2/P3/P4/P5:** theo roadmap mục 7.
