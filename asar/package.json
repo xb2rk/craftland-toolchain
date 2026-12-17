@@ -1,0 +1,19 @@
+{
+  "name": "@craftland/asar-toolchain",
+  "version": "0.1.0-dev",
+  "private": true,
+  "description": "Clean-room TypeScript ASAR patch/loader toolchain for Craftland Studio.",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run build && node --test \"dist/test/*.test.js\"",
+    "check": "npm run typecheck && npm test"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "typescript": "5.9.3"
+  }
+}
