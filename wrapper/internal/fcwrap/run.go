@@ -7,8 +7,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
-	"strconv"
 	"strings"
 	"time"
 
@@ -50,6 +48,9 @@ type Config struct {
 	Compiler       Compiler
 	Runner         StockRunner
 	Now            func() time.Time
+	// Compare compares a stock output directory with emitter bundle files at
+	// the canonical level. Zero uses the compiler's canonical comparator.
+	Compare func(backend.ParityRequest) (backend.ParityReport, error)
 }
 
 type defaultCompiler struct {
@@ -87,6 +88,81 @@ func (execRunner) Run(ctx context.Context, exe string, args []string, dir string
 	}
 	fmt.Fprintf(stderr, "fcwrap: stock compiler: %v\n", err)
 	return 1
+}
+
+type emitterError struct {
+	stage  string
+	err    error
+	bundle contract.VerifiedBundle
+}
+
+func (e *emitterError) Error() string { return e.err.Error() }
+func (e *emitterError) Unwrap() error { return e.err }
+
+type emitterRun struct {
+	bundle   contract.VerifiedBundle
+	identity contract.BundleIdentity
+	cacheHit bool
+}
+
+// runEmitterBundle loads inputs and returns a verified cache/compile result.
+// It does not write output, so serve and shadow modes can decide what to do
+// with the resulting files while sharing identical cache/compile behavior.
+func runEmitterBundle(ctx context.Context, cfg Config, kind contract.InvocationKind, debug bool,
+	rootAbs, assetsAbs, egenAbs, stock, cacheRoot, cwd string, store *cache.Store,
+	profileMark func(string), addWarning func(string)) (emitterRun, error) {
+	var res emitterRun
+	in, err := cfg.Compiler.LoadInputs(ctx, backend.LoadOptions{
+		ProjectID:           filepath.Base(rootAbs),
+		Kind:                kind,
+		Root:                rootAbs,
+		AssetsDir:           assetsAbs,
+		EditorGenDir:        egenAbs,
+		CompilerPath:        stock,
+		ToolchainDir:        filepath.Dir(stock),
+		Debug:               debug,
+		DialectProfilesPath: resolveOptionalPath(cwd, cfg.Getenv("FC_WRAPPER_DIALECT_PROFILES")),
+		DialectID:           strings.TrimSpace(cfg.Getenv("FC_WRAPPER_DIALECT_ID")),
+	})
+	if err != nil {
+		return res, &emitterError{stage: "snapshot", err: err}
+	}
+	profileMark("loadInputs")
+	res.identity = in.Identity(cfg.Compiler.Name(), cfg.Compiler.Version(), contract.ValidatorVersion)
+	if store != nil {
+		bundle, hit, cacheErr := store.Get(res.identity)
+		profileMark("cacheGet")
+		if cacheErr != nil {
+			addWarning(cacheErr.Error())
+		}
+		if hit {
+			res.bundle = bundle
+			res.cacheHit = true
+			return res, nil
+		}
+	}
+	workers := resolveWorkers(cfg)
+	bundle, err := cfg.Compiler.Compile(ctx, in, contract.CompileOptions{
+		Workers:       workers,
+		ParseCacheDir: filepath.Join(cacheRoot, "l1"),
+	})
+	profileMark("compile")
+	if err != nil {
+		res.bundle = bundle
+		return res, &emitterError{stage: "compile", err: err, bundle: bundle}
+	}
+	if !bundle.Validation.Valid || bundle.Identity != res.identity {
+		res.bundle = bundle
+		return res, &emitterError{stage: "validation", err: fmt.Errorf("validation-failed"), bundle: bundle}
+	}
+	if store != nil {
+		if err := store.Put(bundle); err != nil {
+			addWarning("cache-put:" + err.Error())
+		}
+		profileMark("cachePut")
+	}
+	res.bundle = bundle
+	return res, nil
 }
 
 // Main is the command entry point using process defaults.
@@ -131,6 +207,9 @@ func Run(ctx context.Context, cfg Config) int {
 	}
 	if cfg.Runner == nil {
 		cfg.Runner = execRunner{}
+	}
+	if cfg.Compare == nil {
+		cfg.Compare = backend.CompareOutputs
 	}
 
 	start := time.Now()
@@ -223,6 +302,16 @@ func Run(ctx context.Context, cfg Config) int {
 		return runStock("stock-direct", "unsupported-build-kind:"+rawKind)
 	}
 
+	mode, modeReason := resolveMode(cfg.Getenv("FC_WRAPPER_MODE"), cfg.Getenv("FC_WRAPPER_ROLLBACK"))
+	if mode == "" {
+		event.Mode = strings.TrimSpace(cfg.Getenv("FC_WRAPPER_MODE"))
+		return runStock("stock-direct", modeReason)
+	}
+	event.Mode = mode
+	if mode == "off" {
+		return runStock("stock-direct", modeReason)
+	}
+
 	assetsAbs := resolvePath(cwd, parsed.values["-i"])
 	outAbs := resolvePath(cwd, parsed.values["-o"])
 	egenAbs := resolvePath(cwd, parsed.values["-e"])
@@ -234,6 +323,9 @@ func Run(ctx context.Context, cfg Config) int {
 		return runStock("stock-fallback", "unsupported-symbol-path")
 	}
 	rootAbs := filepath.Dir(assetsAbs)
+	if !projectAllowed(cfg.Getenv("FC_WRAPPER_ALLOWLIST"), rootAbs, cwd) {
+		return runStock("stock-direct", "not-allowlisted")
+	}
 
 	lockPath := filepath.Join(cacheRoot, "locks", lockNameForPath(rootAbs))
 	lockTimeout := cfg.LockTimeout
@@ -264,97 +356,135 @@ func Run(ctx context.Context, cfg Config) int {
 	defer lock.Release()
 	profileMark("lock")
 
-	in, err := cfg.Compiler.LoadInputs(ctx, backend.LoadOptions{
-		ProjectID:           filepath.Base(rootAbs),
-		Kind:                kind,
-		Root:                rootAbs,
-		AssetsDir:           assetsAbs,
-		EditorGenDir:        egenAbs,
-		CompilerPath:        stock,
-		ToolchainDir:        filepath.Dir(stock),
-		Debug:               parsed.has["-d"],
-		DialectProfilesPath: resolveOptionalPath(cwd, cfg.Getenv("FC_WRAPPER_DIALECT_PROFILES")),
-		DialectID:           strings.TrimSpace(cfg.Getenv("FC_WRAPPER_DIALECT_ID")),
-	})
-	if err != nil {
-		if ctxErr := ctx.Err(); ctxErr != nil {
-			fmt.Fprintf(cfg.Stderr, "fcwrap: %v\n", err)
-			return finish("error", "canceled:"+ctxErr.Error(), 1)
-		}
-		return runStock("stock-fallback", "snapshot:"+err.Error())
-	}
-	profileMark("loadInputs")
-	identity := in.Identity(cfg.Compiler.Name(), cfg.Compiler.Version(), contract.ValidatorVersion)
-	event.IdentityKey = identity.Key
-	event.Producer = identity.Producer
-	event.ProducerVersion = identity.ProducerVersion
-
 	store, storeErr := cache.Open(cacheRoot)
 	if storeErr != nil {
 		addWarning("cache-open:" + storeErr.Error())
 		store = nil
 	}
-	if store != nil {
-		bundle, hit, cacheErr := store.Get(identity)
-		profileMark("cacheGet")
-		if cacheErr != nil {
-			addWarning(cacheErr.Error())
+
+	if mode == "shadow" {
+		if stock == "" {
+			fmt.Fprintln(cfg.Stderr, "fcwrap: stock compiler not found beside wrapper")
+			return finish("error", "stock-not-found", 1)
 		}
-		if hit {
-			if err := writeBundleAtomic(outAbs, bundle.Files); err != nil {
-				if ctxErr := ctx.Err(); ctxErr != nil {
-					fmt.Fprintf(cfg.Stderr, "fcwrap: %v\n", err)
-					return finish("error", "canceled:"+ctxErr.Error(), 1)
-				}
-				return runStock("stock-fallback", "output:"+err.Error())
+		shadow := newShadowEvent(cfg, mode, rootAbs, 0)
+		shadowLog := shadowLogPath(cfg, cwd, cacheRoot)
+		stockCode := cfg.Runner.Run(ctx, stock, append([]string(nil), parsed.args...), cwd, cfg.Stdout, cfg.Stderr)
+		shadow.ExitCode = stockCode
+		if stockCode != 0 {
+			shadow.Status = "stock-failed"
+			if err := appendShadowLog(shadowLog, shadow); err != nil {
+				addWarning("shadow-log:" + err.Error())
 			}
-			profileMark("writeOutput")
-			event.CacheHit = true
-			event.Files = len(bundle.Files)
-			event.Bytes = bundleByteSize(bundle.Files)
-			return finish("emitter-cache-hit", "", 0)
+			event.ShadowStatus = shadow.Status
+			return finish("shadow-stock", "stock-failed", stockCode)
 		}
+		emitterStart := time.Now()
+		res, emitterErr := runEmitterBundle(ctx, cfg, kind, parsed.has["-d"], rootAbs, assetsAbs, egenAbs, stock, cacheRoot, cwd, store, profileMark, addWarning)
+		shadow.EmitterMS = time.Since(emitterStart).Milliseconds()
+		if res.identity.Key != "" {
+			shadow.IdentityKey = res.identity.Key
+			event.IdentityKey = res.identity.Key
+			event.Producer = res.identity.Producer
+			event.ProducerVersion = res.identity.ProducerVersion
+		}
+		if emitterErr != nil {
+			shadow.Status = "emitter-error"
+			shadow.CacheHit = res.cacheHit
+			shadow.Error = shortReason(emitterErr.Error())
+			if err := appendShadowLog(shadowLog, shadow); err != nil {
+				addWarning("shadow-log:" + err.Error())
+			}
+			addWarning("shadow:" + emitterErr.Error())
+			event.ShadowStatus = shadow.Status
+			if ee, ok := emitterErr.(*emitterError); ok && ee.stage == "compile" {
+				event.Diagnostics = len(ee.bundle.Diagnostics)
+				v := ee.bundle.Validation
+				event.Validation = &v
+			}
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				fmt.Fprintf(cfg.Stderr, "fcwrap: %v\n", ctxErr)
+			}
+			return finish("shadow-stock", "shadow-emitter-error", stockCode)
+		}
+		shadow.CacheHit = res.cacheHit
+		event.CacheHit = res.cacheHit
+		event.Files = len(res.bundle.Files)
+		event.Bytes = bundleByteSize(res.bundle.Files)
+		compareStart := time.Now()
+		report, compareErr := cfg.Compare(backend.ParityRequest{
+			AssetsDir:    assetsAbs,
+			EditorGenDir: egenAbs,
+			CompilerPath: stock,
+			ToolchainDir: filepath.Dir(stock),
+			StockDir:     outAbs,
+			EmitterFiles: res.bundle.Files,
+		})
+		shadow.CompareMS = time.Since(compareStart).Milliseconds()
+		profileMark("compare")
+		if compareErr != nil {
+			shadow.Status = "compare-error"
+			shadow.Error = shortReason(compareErr.Error())
+			if err := appendShadowLog(shadowLog, shadow); err != nil {
+				addWarning("shadow-log:" + err.Error())
+			}
+			addWarning("shadow-compare:" + compareErr.Error())
+			event.ShadowStatus = shadow.Status
+			return finish("shadow-stock", "shadow-compare-error", stockCode)
+		}
+		shadow.Status = shadowStatus(report)
+		shadow.Diff = newShadowDiff(report)
+		if err := appendShadowLog(shadowLog, shadow); err != nil {
+			addWarning("shadow-log:" + err.Error())
+		}
+		event.ShadowStatus = shadow.Status
+		event.ShadowEqual = report.Equal()
+		event.ShadowDiff = report.TotalDiff()
+		return finish("shadow-stock", "shadow-"+shadow.Status, stockCode)
 	}
 
-	workers := cfg.Workers
-	if workers <= 0 {
-		if raw := cfg.Getenv("FC_WRAPPER_WORKERS"); raw != "" {
-			if n, err := strconv.Atoi(raw); err == nil && n > 0 {
-				workers = n
-			}
-		}
+	res, err := runEmitterBundle(ctx, cfg, kind, parsed.has["-d"], rootAbs, assetsAbs, egenAbs, stock, cacheRoot, cwd, store, profileMark, addWarning)
+	if res.identity.Key != "" {
+		event.IdentityKey = res.identity.Key
+		event.Producer = res.identity.Producer
+		event.ProducerVersion = res.identity.ProducerVersion
 	}
-	if workers <= 0 {
-		workers = runtime.GOMAXPROCS(0)
-		if workers < 1 {
-			workers = 1
-		}
-		if workers > 4 {
-			workers = 4
-		}
-	}
-	bundle, err := cfg.Compiler.Compile(ctx, in, contract.CompileOptions{Workers: workers, ParseCacheDir: filepath.Join(cacheRoot, "l1")})
-	profileMark("compile")
 	if err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			fmt.Fprintf(cfg.Stderr, "fcwrap: %v\n", err)
 			return finish("error", "canceled:"+ctxErr.Error(), 1)
 		}
-		event.Diagnostics = len(bundle.Diagnostics)
-		v := bundle.Validation
-		event.Validation = &v
-		return runStock("stock-fallback", "compile:"+err.Error())
-	}
-	if !bundle.Validation.Valid || bundle.Identity != identity {
-		return runStock("stock-fallback", "validation-failed")
-	}
-	if store != nil {
-		if err := store.Put(bundle); err != nil {
-			addWarning("cache-put:" + err.Error())
+		stage := "compile"
+		if ee, ok := err.(*emitterError); ok {
+			stage = ee.stage
 		}
-		profileMark("cachePut")
+		switch stage {
+		case "snapshot":
+			return runStock("stock-fallback", "snapshot:"+err.Error())
+		case "validation":
+			return runStock("stock-fallback", "validation-failed")
+		default:
+			event.Diagnostics = len(res.bundle.Diagnostics)
+			v := res.bundle.Validation
+			event.Validation = &v
+			return runStock("stock-fallback", "compile:"+err.Error())
+		}
 	}
-	if err := writeBundleAtomic(outAbs, bundle.Files); err != nil {
+	if res.cacheHit {
+		if err := writeBundleAtomic(outAbs, res.bundle.Files); err != nil {
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				fmt.Fprintf(cfg.Stderr, "fcwrap: %v\n", err)
+				return finish("error", "canceled:"+ctxErr.Error(), 1)
+			}
+			return runStock("stock-fallback", "output:"+err.Error())
+		}
+		profileMark("writeOutput")
+		event.CacheHit = true
+		event.Files = len(res.bundle.Files)
+		event.Bytes = bundleByteSize(res.bundle.Files)
+		return finish("emitter-cache-hit", "", 0)
+	}
+	if err := writeBundleAtomic(outAbs, res.bundle.Files); err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			fmt.Fprintf(cfg.Stderr, "fcwrap: %v\n", err)
 			return finish("error", "canceled:"+ctxErr.Error(), 1)
@@ -362,8 +492,8 @@ func Run(ctx context.Context, cfg Config) int {
 		return runStock("stock-fallback", "output:"+err.Error())
 	}
 	profileMark("writeOutput")
-	event.Files = len(bundle.Files)
-	event.Bytes = bundleByteSize(bundle.Files)
+	event.Files = len(res.bundle.Files)
+	event.Bytes = bundleByteSize(res.bundle.Files)
 	return finish("emitter-compile", "", 0)
 }
 
