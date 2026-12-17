@@ -1,6 +1,6 @@
 # Phase R1 — Compiler Core + Contract + Dialect
 
-- **Trạng thái:** Next (chưa bắt đầu code)
+- **Trạng thái:** Done (đạt toàn bộ gate R1; bằng chứng `E-003`)
 - **Phụ thuộc:** R0 xanh
 - **Mục tiêu:** một vertical slice compiler chạy end-to-end từ `PreparedInputs` nhỏ → `VerifiedBundle`, tất định, có validator độc lập và parity canonical với stock trên fixture mini. Chưa cần cache bền vững hay wrapper thật.
 
@@ -32,13 +32,24 @@
 
 ## Gate R1
 
-- [ ] `crafttool verify` xanh (T1).
-- [ ] 1 project mini compile end-to-end → `VerifiedBundle` hợp lệ.
-- [ ] Canonical parity với stock trên toàn bộ fixture mini (graph/assembly/manifest/owner-PropID/operand).
-- [ ] Reject parity trên fixture lỗi; validator độc lập fail các negative control.
-- [ ] Test chứng minh emitter/compiler không spawn stock lúc runtime (`elementprobe` không tồn tại trên đường production).
-- [ ] 1/2/4 worker ra output byte-identical (nếu đã bật parse song song; nếu chưa, test chứng minh hiện single-thread và để R2).
-- [ ] Không thêm Go dependency ngoài stdlib; không có wire/profile trùng.
+- [x] `crafttool verify` xanh (T1).
+- [x] 1 project mini compile end-to-end → `VerifiedBundle` hợp lệ (`TestCompileMiniEndToEnd`, `TestGoldenMiniSynthetic`).
+- [x] Canonical parity với stock trên toàn bộ fixture mini (`TestParityMiniWithStock`) và fixture implicit enum (`TestParityImplicitEnumsWithStock`).
+- [x] Reject parity trên fixture lỗi (`TestRejectParityInvalidWithStock`); validator độc lập fail các negative control (`TestNegativeControls`: proof/identity/file/owner-PropID/event/return type/graph link/unknown wire/missing graph).
+- [x] Test chứng minh emitter/compiler không spawn stock lúc runtime (`TestNoStockSpawnInProductionSources`); implicit enum lấy từ bảng offline trong `compiler/internal/dialect/profiles.json`, fail-closed khi thiếu (`TestMissingImplicitEnumFailsClosed`).
+- [x] 1/2/4 worker ra output byte-identical (`TestCompileDeterministicAcrossWorkers`); parse song song theo file, merge theo thứ tự chuẩn; race detector pass.
+- [x] Không thêm Go dependency ngoài stdlib; không có wire/profile trùng (`TestRepoGuardsStdlibAndSingleCodec`).
+
+## Kết quả hiện thực
+
+- **Contract & snapshot:** `contract.PreparedInputs`, `BundleIdentity`, `VerifiedBundle`, `CompilerBackend`, `Proof`/verify canonical; `snapshot.Load`/`VerifyWithContext` hash source/EditorGen/toolchain, fail-closed khi snapshot drift.
+- **Dialect:** descriptor OB56/1.14.0 data-driven trong `compiler/internal/dialect/profiles.json`; bảng `ImplicitEnumValues` capture offline cho `VFXType.FrozenGrenade`/`VFXType.Thunder` (storage EffectID=380), không exec stock runtime.
+- **Parser/index:** grammar `cc12-antlr4.9.3` vendored trong `compiler/internal/compiler/parser`; bỏ package-global `tokPos`, hỗ trợ parse song song 1/2/4 worker.
+- **Bind/IR/allocator:** `SymbolRef`/declaration index trước ID; thứ tự cấp ID cố định, không phụ thuộc map order; mọi giới hạn `BundleIdentity` loại trừ path tuyệt đối/worker/timing.
+- **Emit/bundle:** `compiler/internal/compiler/api.go` compile end-to-end ra output tree + manifest + proof; CLI `compiler/cmd/fcbackend`; golden `compiler/testdata/golden/mini-synthetic.json`.
+- **Validator độc lập:** `compiler/internal/validate` chỉ import `compwire`/`contract`/`generation`; kiểm identity/proof/file digest, owner/PropID, event, return type, graph link, wire field lạ, graph blob thiếu.
+- **Fixtures:** `compiler/testdata/fixtures/{mini,invalid,enums}`; test T1 và parity T2 chạy bằng stock OB56 + EditorGen PVZ thật.
+- **Fuzz smoke:** `FuzzCompwire`, `FuzzLexerParser`, `FuzzEditorGenSymbolFingerprint` pass; seed corpus chạy trong `go test`.
 
 ## Không làm trong R1
 

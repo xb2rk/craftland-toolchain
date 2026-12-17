@@ -1,0 +1,47 @@
+[
+  {
+    "ID": "ob56-1.14.0",
+    "CompilerVersion": "1.14.0",
+    "GrammarVersion": "cc12-antlr4.9.3",
+    "Profile": {
+      "Toolchain": {
+        "Compiler": "3349e38d80fb38ed15418eaa0f4301e2ccd7f912197b767beca06762e1d1108c",
+        "Libraries": "d2074b18045071e9351b67b92c21eb2bf6c32c2cd9f8f520d8db0d2886bbd0c2",
+        "Mirror": "655e0099ad23ad1131ec72f846e4d4797bc2848196a2f93fb40a0acd8e1898ba"
+      },
+      "Version": "1.20.4813431",
+      "Schema": "4b05d0367b6764ba6cdf93339814b84aa4884a961ed3d64745b0aca1b5d95e9b",
+      "Adapter": "fcc-v1",
+      "Floor": 100000,
+      "Roles": {
+        "DispatchEvent": { "Space": "event", "Position": 0 },
+        "DispatchEventWithPlatform": { "Space": "event", "Position": 0 },
+        "DispatchEventWithPlatform_Deprecated": { "Space": "event", "Position": 0 },
+        "DispatchCustomEvent": { "Space": "event", "Position": 0 },
+        "DispatchEventToEntity": { "Space": "event", "Position": 0 },
+        "BroadcastCustomEvent": { "Space": "event", "Position": 0 },
+        "GetReplicationData": { "Space": "prop", "Position": 1 },
+        "SetReplicationData": { "Space": "prop", "Position": 1 }
+      }
+    },
+    "Features": {
+      "TupleAssembly": true,
+      "EnforcePlatform": true,
+      "IndexedUpdate": true
+    },
+    "ImplicitEnumValues": {
+      "VFXType.FrozenGrenade": {
+        "name": "FrozenGrenade",
+        "string": "UGC_T_37_WZY_WS_VFX4",
+        "isString": true,
+        "localType": 380
+      },
+      "VFXType.Thunder": {
+        "name": "Thunder",
+        "string": "WS_VFX_THUNDER",
+        "isString": true,
+        "localType": 380
+      }
+    }
+  }
+]

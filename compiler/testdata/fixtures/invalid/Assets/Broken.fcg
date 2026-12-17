@@ -1,0 +1,5 @@
+static graph Broken {
+  func Run() {
+    var x MissingType = 0
+  }
+}

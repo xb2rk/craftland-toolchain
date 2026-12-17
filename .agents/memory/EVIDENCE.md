@@ -23,6 +23,29 @@
 - **Kết luận:** binary đơn luồng, không có flag parallel/incremental/cache; wrapper cũ phải bù trừ bằng merge/remap; emitter mới cần tự sở hữu parallelism/incremental/cache.
 - **Ghi chú REA:** Ghidra 12.1.4 startup lần đầu chậm/timeout; lần sau ưu tiên static REA + pclntab + JS oracle trước, tăng startup timeout khi cần decompile.
 
+## E-003 — R1 compiler core: implicit enum offline + cổng kiểm chứng
+
+- **Ngày:** 2026-12-17
+- **Môi trường:** Windows; Go 1.27.5; Node 24.22.3; npm 12.0.2; Git 2.52.0. Oracle OB56 `fccompile_external_OB56.exe` SHA-256 `3349e38d80fb38ed15418eaa0f4301e2ccd7f912197b767beca06762e1d1108c` (1.14.0); libraries `d2074b18…`, mirror `655e0099…`; EditorGen PVZ thật (stable `stable:549f353e…`, volatile `generation:4f53cda1…`, seed 100017).
+- **Mục tiêu:** đạt gate R1 — vertical slice compiler core, dialect implicit enum dữ liệu offline, validator độc lập, determinism và parity canonical với stock.
+- **Thu thập enum offline:** chạy stock trên project tạm `ElementWitness.fcg` (`var witness0 VFXType = VFXType.FrozenGrenade`, `witness1 VFXType.Thunder`); giải mã Graph thấy operand string lần lượt `UGC_T_37_WZY_WS_VFX4`, `WS_VFX_THUNDER`, storage type ID `380` (EffectID). Ghi vào `compiler/internal/dialect/profiles.json` (`ImplicitEnumValues`) và fixture `compiler/testdata/fixtures/enums/Assets/Enums.fcg`; runtime emitter không spawn stock.
+- **Lệnh:**
+  - `go run ./tools/cmd/crafttool verify`
+  - `go test ./compiler/internal/compiler -run 'TestCompileMiniEndToEnd|TestCompileDeterministicAcrossWorkers|TestGoldenMiniSynthetic|TestCompileImplicitEnumsFixture|TestMissingImplicitEnumFailsClosed|TestParityMiniWithStock|TestParityImplicitEnumsWithStock|TestRejectParityInvalidWithStock|TestNoStockSpawnInProductionSources|TestRepoGuardsStdlibAndSingleCodec' -count=1 -v`
+  - `go test ./compiler/internal/validate -count=1 -v`
+  - `go test -race ./compiler/internal/compiler -run TestCompileDeterministicAcrossWorkers -count=1`
+  - fuzz smoke: `FuzzCompwire`, `FuzzLexerParser`, `FuzzEditorGenSymbolFingerprint` (`-fuzztime=2s`).
+- **Kết quả (2026-12-17):**
+  - `crafttool verify`: OK — gofmt sạch; `go vet` sạch; toàn bộ Go tests pass (`internal/compiler`, `compwire`, `contract`, `dialect`, `snapshot`, `validate`, `tools/crafttool`); prettier check pass.
+  - `TestParityMiniWithStock`: pass — canonical assembly/graph, owner/PropID, dependency manifest rows khớp stock; `TestParityImplicitEnumsWithStock`: pass — `ElementEnumValueIDs["29"] = ["UGC_T_37_WZY_WS_VFX4","WS_VFX_THUNDER"]`, graph canonical parity; `TestRejectParityInvalidWithStock`: pass.
+  - `TestCompileDeterministicAcrossWorkers`: 1/2/4/1 worker byte-identical; race detector pass.
+  - Validator: positive pass; 9 negative controls (proof/identity/file/owner-PropID/event/return type/graph link/unknown wire/missing graph blob) đều bị reject; thêm 1 blob không tham chiếu bị reject.
+  - Golden `compiler/testdata/golden/mini-synthetic.json` khớp; identity key `d3abdc70c4133b972dde2fb6b0ff156e9f3295c5cd712d51089131d74505605a`; proof totalBytes 2432.
+  - Fuzz smoke pass: `FuzzCompwire` ~114k execs/2s, `FuzzEditorGenSymbolFingerprint` ~193k execs/2s, `FuzzLexerParser` 431 execs/2s; không panic/hang.
+  - `TestMissingImplicitEnumFailsClosed` (`VFXType.Sphere` không có trong bảng) fail-closed với lỗi nêu rõ key, không spawn stock.
+- **Kết luận:** R1 đạt toàn bộ gate phase; sẵn sàng commit và chuyển R2.
+- **Fixture/test/ADR cập nhật:** `compiler/testdata/fixtures/enums/Assets/Enums.fcg`; `compiler/internal/dialect/profiles.json`; `compiler/testdata/golden/mini-synthetic.json`; tests R1; `E-002` (oracle); quyết định `D-006`.
+
 ## Mẫu ghi mới
 
 ```text

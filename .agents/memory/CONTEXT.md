@@ -2,6 +2,16 @@
 
 - **Cập nhật:** 2026-12-17
 
+## Trạng thái repo mới
+
+- **R0 bootstrap + R1 compiler core:** đã đạt gate (`E-001`, `E-003`); bước tiếp theo là R2 (cache/incremental + wrapper).
+- **Module Go:** `compiler/` (`craftland/compiler`) + `tools/` (`craftland/tools`), stdlib-only, dùng chung `go.work`; chưa có dependency ngoài stdlib.
+- **Fixture/golden trong Git:** `compiler/testdata/fixtures/{mini,invalid,enums}`, `compiler/testdata/golden/mini-synthetic.json`.
+- **Backend/validator:** `compiler/internal/compiler/api.go` (`Backend.Compile`) + `compiler/internal/validate` độc lập; CLI `compiler/cmd/fcbackend`.
+- **Parity oracle:** stock OB56 + EditorGen PVZ thật (`C:\Users\N0BODY\Documents\Craftland Studio\Projects\PlantsVsZombiesFCC\Temp\UGCLanguage\editorGen`) chỉ dùng trong test; fixture mini/enums đã có test canonical parity.
+- **Implicit enum offline:** `compiler/internal/dialect/profiles.json` chứa `VFXType.FrozenGrenade`/`VFXType.Thunder` (EffectID storage 380); không spawn stock lúc runtime.
+- **Evidence/traceability:** `memory/EVIDENCE.md` (`E-002`, `E-003`), `.agents/plan/TRACEABILITY.md`.
+
 ## Máy phát triển
 
 - **Workspace mới:** `C:\Users\N0BODY\Documents\Git\craftland-toolchain`
