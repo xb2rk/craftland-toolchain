@@ -154,7 +154,7 @@ func (c *graphCtx) bindPropertyValue(qualifier, owner, member string) (typedOper
 }
 
 func (c *graphCtx) recordBoundProperty(owner, id uint64) {
-	if f := c.alloc.graphFacts(c.file); f != nil {
+	if f := c.graphFacts(); f != nil {
 		f.properties[boundProperty{owner: owner, id: id}] = true
 	}
 }

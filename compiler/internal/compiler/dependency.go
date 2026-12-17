@@ -69,20 +69,23 @@ func (a *allocResult) graphFacts(file string) *graphFacts {
 	}
 	f := a.facts[file]
 	if f == nil {
-		f = &graphFacts{
-			enums: map[uint64]bool{}, events: map[uint64]bool{}, elements: map[uint64]map[any]bool{},
-			components: map[uint64]bool{}, properties: map[boundProperty]bool{},
-		}
+		f = newGraphFacts()
 		a.facts[file] = f
 	}
 	return f
 }
 
-func (a *allocResult) recordEnum(file string, op typedOperand, unqualified bool) {
-	if a.facts == nil || (op.enumLocal == 0 && op.elementEnum == 0) {
+func newGraphFacts() *graphFacts {
+	return &graphFacts{
+		enums: map[uint64]bool{}, events: map[uint64]bool{}, elements: map[uint64]map[any]bool{},
+		components: map[uint64]bool{}, properties: map[boundProperty]bool{},
+	}
+}
+
+func (f *graphFacts) recordEnum(op typedOperand, unqualified bool) {
+	if f == nil || (op.enumLocal == 0 && op.elementEnum == 0) {
 		return
 	}
-	f := a.graphFacts(file)
 	if op.enumLocal != 0 {
 		f.enums[op.enumLocal] = true
 		// Resolving a bare type name in an expression also records the

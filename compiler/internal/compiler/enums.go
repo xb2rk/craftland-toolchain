@@ -261,6 +261,6 @@ func (c *graphCtx) bindEnum(expr *gnode, qualifier, typeName, item string) (type
 			out.enum = &witness
 		}
 	}
-	c.alloc.recordEnum(c.file, out, recordsBareEnumType(expr, qualifier))
+	c.recordEnum(out, recordsBareEnumType(expr, qualifier))
 	return out, true
 }

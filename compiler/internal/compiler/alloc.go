@@ -44,6 +44,8 @@ type allocResult struct {
 	elements       map[string]enumValue
 	elementStorage map[string]uint64
 	debug          bool
+	frozen         bool            // derived/runtime IDs are immutable
+	missingTypes   map[string]bool // requests made after freeze, fail-closed
 }
 
 const allocFloor = 100000

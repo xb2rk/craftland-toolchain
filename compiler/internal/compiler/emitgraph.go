@@ -56,6 +56,7 @@ type graphCtx struct {
 	bs            *builtinSymbol
 	idx           *ProjectIndex
 	unresolved    map[string]bool
+	facts         *graphFacts
 	file          string // slash rel path
 	display       string // "./Assets/..."
 	owner         string // enclosing graph name
@@ -75,6 +76,25 @@ func (c *graphCtx) unres(what string) {
 		c.unresolved = map[string]bool{}
 	}
 	c.unresolved[c.file+":"+what] = true
+}
+
+// graphFacts returns the per-file fact table. A lowering worker owns its
+// own table; contexts built only for assembly probing fall back to the
+// allocator's table so legacy behavior is unchanged.
+func (c *graphCtx) graphFacts() *graphFacts {
+	if c.facts != nil {
+		return c.facts
+	}
+	if c.alloc == nil {
+		return nil
+	}
+	return c.alloc.graphFacts(c.file)
+}
+
+func (c *graphCtx) recordEnum(op typedOperand, unqualified bool) {
+	if f := c.graphFacts(); f != nil {
+		f.recordEnum(op, unqualified)
+	}
 }
 
 func (c *graphCtx) pos(t *gnode) string {
@@ -238,9 +258,10 @@ func (c *graphCtx) storageTypeIDAt(file, typ string) uint64 {
 	return c.typeID(typ)
 }
 
-// emitGraphFile builds the Graph Msg for one .fcg file.
-// Returns nil when the file declares no graph.
-func emitGraphFile(fi *FileIndex, root *gnode, alloc *allocResult, bs *builtinSymbol, idx *ProjectIndex, unresolved map[string]bool) *wire.Msg {
+// bindGraphFile resolves names, scopes and declaration facts for one .fcg
+// file. It never lowers wire messages and never allocates derived type IDs,
+// so the symbol phase can run every binding before IDs are frozen.
+func bindGraphFile(fi *FileIndex, root *gnode, alloc *allocResult, bs *builtinSymbol, idx *ProjectIndex) *boundGraph {
 	var gd *Decl
 	for i := range fi.Decls {
 		if fi.Decls[i].Kind == "graph" {
@@ -255,13 +276,17 @@ func emitGraphFile(fi *FileIndex, root *gnode, alloc *allocResult, bs *builtinSy
 	if platform == "" {
 		platform = "server"
 	}
-	c := &graphCtx{alloc: alloc, bs: bs, idx: idx, unresolved: unresolved, file: fi.Path, display: displayPath(fi.Path), owner: gd.Name, platform: platform,
+	c := &graphCtx{alloc: alloc, bs: bs, idx: idx, unresolved: map[string]bool{}, facts: newGraphFacts(),
+		file: fi.Path, display: displayPath(fi.Path), owner: gd.Name, platform: platform,
 		fieldTypes: make(map[fieldTypeKey]sourceType)}
+	bg := &boundGraph{file: fi.Path, decl: gd, platform: platform, facts: c.facts, unresolved: c.unresolved}
 	gid, err := candidateGraphID(fi.Path, alloc.editor)
 	if err != nil {
 		c.unres(err.Error())
-		return nil
+		bg.invalid = true
+		return bg
 	}
+	bg.gid = gid
 	if gd.IsStatic {
 		c.anonymous = &anonymousTable{graph: gid}
 		for _, member := range gd.Members {
@@ -270,19 +295,10 @@ func emitGraphFile(fi *FileIndex, root *gnode, alloc *allocResult, bs *builtinSy
 			}
 		}
 	}
-	g := &wire.Msg{V: map[int][]any{
-		wire.GraphFieldID:   s1(gid),
-		wire.GraphFieldName: s1(gd.Name),
-		6:                   v64(graphDeclareValue(gd)),
-	}}
 	decl := findChild(findChild(root, "graphFile"), "graphDecl")
-	vars := c.emitGraphFields(decl)
-	if len(vars) > 0 {
-		g.V[wire.GraphFieldVariables] = msgsToAny(vars)
-	}
+	bg.fields = c.bindGraphFields(decl)
 	// Functions and rules: walk the tree to find funcDecl/eventDecl nodes
 	// in source order (index Members loses body subtrees, so re-walk root).
-	var functions, listeners []*functionIR
 	var walk func(n *gnode)
 	walk = func(n *gnode) {
 		if n == nil {
@@ -291,12 +307,12 @@ func emitGraphFile(fi *FileIndex, root *gnode, alloc *allocResult, bs *builtinSy
 		switch n.Rule {
 		case "funcDecl":
 			if fc := c.bindNamedFunction(n); fc != nil {
-				functions = append(functions, fc)
+				bg.functions = append(bg.functions, fc)
 			}
 			return
 		case "eventDecl":
 			if r := c.bindEventRule(n); r != nil {
-				listeners = append(listeners, r)
+				bg.listeners = append(bg.listeners, r)
 			}
 			return
 		case "codeBlock":
@@ -309,18 +325,39 @@ func emitGraphFile(fi *FileIndex, root *gnode, alloc *allocResult, bs *builtinSy
 	// find graphDecl subtree first
 	walk(decl)
 	if c.anonymous != nil {
-		functions = append(functions, c.anonymous.funcs...)
+		bg.functions = append(bg.functions, c.anonymous.funcs...)
 	}
-	if len(functions) > 0 {
-		funcs := make([]*wire.Msg, 0, len(functions))
-		for _, f := range functions {
+	return bg
+}
+
+// lowerGraphFile builds the Graph Msg for a previously bound .fcg file.
+// The allocator is frozen at this point: lowering only reads type IDs and
+// writes facts into the file-local table.
+func lowerGraphFile(bg *boundGraph, alloc *allocResult, bs *builtinSymbol, idx *ProjectIndex) *wire.Msg {
+	if bg == nil || bg.invalid {
+		return nil
+	}
+	c := &graphCtx{alloc: alloc, bs: bs, idx: idx, unresolved: bg.unresolved, facts: bg.facts,
+		file: bg.file, display: displayPath(bg.file), owner: bg.decl.Name, platform: bg.platform}
+	g := &wire.Msg{V: map[int][]any{
+		wire.GraphFieldID:   s1(bg.gid),
+		wire.GraphFieldName: s1(bg.decl.Name),
+		6:                   v64(graphDeclareValue(bg.decl)),
+	}}
+	vars := c.lowerGraphFields(bg.fields)
+	if len(vars) > 0 {
+		g.V[wire.GraphFieldVariables] = msgsToAny(vars)
+	}
+	if len(bg.functions) > 0 {
+		funcs := make([]*wire.Msg, 0, len(bg.functions))
+		for _, f := range bg.functions {
 			funcs = append(funcs, c.lowerFunction(f))
 		}
 		g.V[wire.GraphFieldFunctions] = msgsToAny(funcs)
 	}
-	if len(listeners) > 0 {
-		rules := make([]*wire.Msg, 0, len(listeners))
-		for _, f := range listeners {
+	if len(bg.listeners) > 0 {
+		rules := make([]*wire.Msg, 0, len(bg.listeners))
+		for _, f := range bg.listeners {
 			rules = append(rules, c.lowerFunction(f))
 		}
 		g.V[wire.GraphFieldRules] = msgsToAny(rules)
@@ -328,9 +365,9 @@ func emitGraphFile(fi *FileIndex, root *gnode, alloc *allocResult, bs *builtinSy
 	return g
 }
 
-func (c *graphCtx) emitGraphFields(decl *gnode) []*wire.Msg {
+func (c *graphCtx) bindGraphFields(decl *gnode) []boundGraphField {
 	elements := findChild(findChild(decl, "graphBlock"), "graphElementList")
-	var vars []*wire.Msg
+	var fields []boundGraphField
 	for _, prop := range findChildren(elements, "propertyDecl") {
 		field := findChild(prop, "fieldDecl")
 		m := memberFromField(field)
@@ -338,27 +375,40 @@ func (c *graphCtx) emitGraphFields(decl *gnode) []*wire.Msg {
 		if init == nil {
 			init = findChild(field, "identLiteralValue")
 		}
-		var value *wire.Msg
-		typ := m.TypeText
-		if init == nil {
-			value = c.scalarDefault(typ)
-		} else {
+		f := boundGraphField{name: m.Name, typ: m.TypeText,
+			pos: fmt.Sprintf("%s:%d:%d", c.display, m.Line, m.Col)}
+		if init != nil {
+			f.hasInit = true
 			op, ok := c.bindExpectedType(init, typeAt(m.typeNode, c.file))
-			if ok && typ == "" {
-				typ = op.typ
+			f.bound, f.value = ok, op
+			if ok && f.typ == "" {
+				f.typ = op.typ
 			}
-			if ok && !op.isNil && c.assignmentCompatible(typ, op) {
-				value = c.lowerOperand(op)
+			f.compatible = ok && !op.isNil && c.assignmentCompatible(f.typ, op)
+		}
+		fields = append(fields, f)
+	}
+	return fields
+}
+
+func (c *graphCtx) lowerGraphFields(fields []boundGraphField) []*wire.Msg {
+	var vars []*wire.Msg
+	for _, f := range fields {
+		var value *wire.Msg
+		if !f.hasInit {
+			value = c.scalarDefault(f.typ)
+		} else {
+			if f.bound && !f.value.isNil && f.compatible {
+				value = c.lowerOperand(f.value)
 			}
-			if !ok || (value == nil && !op.isNil) {
-				c.unres("graph-default:" + m.Name)
+			if !f.bound || (value == nil && !f.value.isNil) {
+				c.unres("graph-default:" + f.name)
 			}
 		}
-		pos := fmt.Sprintf("%s:%d:%d", c.display, m.Line, m.Col)
 		vd := msg(map[int][]any{
-			wire.VarDefFieldID: s1(pos), wire.VarDefFieldName: s1(m.Name),
+			wire.VarDefFieldID: s1(f.pos), wire.VarDefFieldName: s1(f.name),
 		})
-		if id := c.storageTypeID(typ); id != 0 {
+		if id := c.storageTypeID(f.typ); id != 0 {
 			vd.V[wire.VarDefFieldTypeID] = v64(id)
 		}
 		if value != nil {

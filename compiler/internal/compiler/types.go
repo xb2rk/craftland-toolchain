@@ -19,12 +19,27 @@ func (a *allocResult) internType(key, kind string, parts []uint64) uint64 {
 	if old, ok := a.derived[key]; ok {
 		return old.ID
 	}
+	if a.frozen {
+		// The deterministic symbol phase must have pre-resolved every type
+		// the lowering pass can request. A miss is a compiler bug, never a
+		// reason to allocate an order-dependent ID during lowering.
+		if a.missingTypes == nil {
+			a.missingTypes = map[string]bool{}
+		}
+		a.missingTypes[key] = true
+		return 0
+	}
 	id := a.freshID()
 	if id != 0 {
 		a.derived[key] = derivedType{ID: id, Key: key, Kind: kind, Parts: parts}
 	}
 	return id
 }
+
+// freezeTypes makes the derived/runtime type table immutable. It is called
+// after the deterministic symbol phase and before any graph lowering, so
+// parallel workers can never allocate order-dependent IDs.
+func (a *allocResult) freezeTypes() { a.frozen = true }
 
 func (a *allocResult) derivedTypes() []derivedType {
 	out := make([]derivedType, 0, len(a.derived))
