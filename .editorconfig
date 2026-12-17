@@ -1,0 +1,29 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.go]
+indent_style = tab
+
+[*.{js,mjs,cjs,ts,json}]
+indent_style = space
+indent_size = 2
+
+[*.py]
+indent_style = space
+indent_size = 4
+
+[*.{yml,yaml,toml}]
+indent_style = space
+indent_size = 2
+
+# Trailing spaces are meaningful in Markdown (hard line break),
+# so they are not trimmed. Everything else keeps the [*] defaults.
+[*.md]
+indent_style = space
+indent_size = 2
+trim_trailing_whitespace = false

@@ -1,0 +1,56 @@
+# Line endings: all text files are LF in the repo and on checkout,
+# on every platform (overrides core.autocrlf). Later patterns win,
+# so the binary section must stay after the text rules.
+
+# Default for everything not listed explicitly.
+* text=auto eol=lf
+
+# Source code and configuration.
+*.go text eol=lf
+*.js text eol=lf
+*.mjs text eol=lf
+*.cjs text eol=lf
+*.ts text eol=lf
+*.py text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+*.txt text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.toml text eol=lf
+*.mod text eol=lf
+*.sum text eol=lf
+*.work text eol=lf
+*.g4 text eol=lf
+.editorconfig text eol=lf
+.gitattributes text eol=lf
+.gitignore text eol=lf
+.prettierignore text eol=lf
+VERSION text eol=lf
+
+# Generated parser / wire artifacts (kept in Git for deterministic builds,
+# but not useful to diff by hand). Uncomment once those paths exist:
+# compiler/internal/compiler/parser/generated/** linguist-generated=true -diff
+# compiler/internal/compwire/*.pb.go linguist-generated=true -diff
+
+# Binary artifacts: never normalized, never diffed as text.
+*.exe binary
+*.dll binary
+*.so binary
+*.dylib binary
+*.asar binary
+*.wasm binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.zip binary
+*.gz binary
+*.7z binary
+
+# Raw fuzz corpus seeds keep their original bytes.
+# compiler/**/testdata/fuzz/** binary
+# wrapper/**/testdata/fuzz/** binary
