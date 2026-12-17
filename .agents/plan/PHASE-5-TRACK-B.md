@@ -1,6 +1,6 @@
 # Phase 5 — Track B: ASAR / loader / patchmod / WASM / devtools
 
-- **Trạng thái:** Active (B0 inventory + ASAR core TS đã dựng; B1 loader parity là bước tiếp theo).
+- **Trạng thái:** Active (B0 + B1 loader host hoàn tất; B2 module runtime còn lại + spec port là bước tiếp theo).
 - **Ngày mở:** 2026-12-18.
 - **Phụ thuộc:** Track A không bắt buộc; Track B chạy song song trong worktree riêng.
 - **Nguyên tắc:** full TypeScript cho code của mình; stock `app.asar`/`gameview`/`editorview`/WASM chỉ đọc và patch, không rewrite.
@@ -62,44 +62,58 @@ Nguồn: `C:\Users\N0BODY\Documents\Git\craftland-patcher` @ `phase3/emit` `3ad5
 
 ```text
 asar/
-  package.json / tsconfig.json
+  package.json / tsconfig.json / tsconfig.runtime.json / tsconfig.modules.json
   src/
     asar/       archive reader/writer, integrity, text replacement
     specs/      types, load/validate, select/active, chunk resolver, apply, anchor lint
-    loader/     manifest, snippets, module host, sync (B1)
+    loader/     manifest, anchors/gen-spec, sync, verify-anchors, verify-candidate
+    util/       path guards
+    build/      runtime asset copy
     cli.ts
-  test/         archive/specs/CLI + stock optional integration
-  dist/         generated JS (ignored)
+  runtime/
+    snippets/   main-loader.ts, renderer-loader.ts (TS → dist/runtime/snippets/*.js)
+    modules/    warn-off.ts (TS CommonJS → dist/runtime/modules/*.js)
+    manifest.json
+    types.d.ts  ambient PatchmodApi
+  test/         archive/specs/CLI/loader harness + stock optional integration
+  dist/         generated JS (ignored; dist/runtime = layout để sync)
 ```
 
 - Codec: parse/repack byte-identical, integrity SHA256 4 MiB chỉ cho leaf thay thế.
 - Spec: `chunk:<id>`, `name:<prefix>`, literal path; anchor count; `replace_file` SHA-256 pin; cumulative order.
-- CLI: `list`, `extract`, `verify`, `build`, `specs list|validate`.
-- Gate hiện tại: `npm test` 12/12 pass; stock 630 leaf repack byte-identical.
+- Loader: snippet TS build riêng (`tsconfig.runtime.json`, `tsconfig.modules.json`); manifest + sync + gen-spec + verify-anchors + verify-candidate; CLI `loader gen-spec|sync|verify-anchors|build|verify-candidate`.
+- CLI: `list`, `extract`, `verify`, `build`, `specs list|validate`, `loader ...`.
+- Gate hiện tại: `npm test` 36/36 pass; stock 630 leaf repack byte-identical; B1 candidate 19/19 check pass.
 
 ## 5. Thứ tự migration và gate
 
-### B0 — Inventory + ASAR core (đang hoàn tất)
+### B0 — Inventory + ASAR core (hoàn tất, commit `fb1d353` / `8fa13d9`)
 
 - [x] Worktree/branch riêng.
 - [x] Snapshot + hash stock live.
 - [x] Inventory nhóm/file/hash cũ.
 - [x] TS ASAR codec + spec engine + CLI core.
 - [x] Test synthetic + stock repack byte-identical.
-- [ ] Hoàn tất tài liệu inventory chi tiết từng spec/module (đang trong file này + hash ngoài Git).
-- Gate: không đụng Track A; `npm test` xanh; stock repack byte-identical.
+- [x] Tài liệu inventory nhóm/file/hash (file này + `evidence/track-b/inventory/old-track-b-sha256.txt` ngoài Git).
+- Gate: không đụng Track A; `npm test` 12/12 xanh; stock repack byte-identical (`leaves=630`).
 
-### B1 — Loader/runtime parity
+### B1 — Loader/runtime parity (host hoàn tất; module đơn lẻ chuyển B2)
 
-- Port snippet main/renderer + module contract TS → JS.
-- Port manifest + sync; `DISABLE`, missing/corrupt manifest, module throw, idempotency, main/renderer ordering.
-- Port 7 loader tests; chạy harness trên built JS, không cần live Studio.
-- Chỉ dry-run/harness; live install chờ user duyệt.
-- Gate: fail-safe tests xanh; anchor/spec loader build xanh; không sửa live.
+- [x] Snippet main/renderer viết bằng TS (`runtime/snippets/*.ts`) → build JS inject (`dist/runtime/snippets/*.js`), không maintain JS tay.
+- [x] Manifest schema + validator + context selector (`src/loader/manifest.ts`).
+- [x] `loader gen-spec`: sinh spec từ built snippets + 4 anchor M1/R1; verify anchor trên stock live (mỗi find đúng 1 lần toàn cục).
+- [x] `loader build`: chỉ nhận spec id `loader`, bắt buộc repack unchanged, verify reparse 630 leaf, từ chối live install dir.
+- [x] `loader verify-candidate`: 7 nhóm check (diff đúng leaf, snippet verbatim, strings, external markers, anchor-only proof, `node --check`), ghi JSON report.
+- [x] `loader sync`: dry-run mặc định, `--apply` copy + SHA-256 verify, preserve file lạ, guard live install (exit 2 usage / 1 verify).
+- [x] Harness host fail-safe: `DISABLE`, missing/corrupt manifest, module throw cách ly, idempotency, context filter, stockPackage verbatim; chạy trên built JS trong `vm`, không cần live Studio.
+- [x] Module đầu tiên port TS: `warn-off` (`runtime/modules/warn-off.ts` + unit test).
+- [x] Gate B1 trên stock live: candidate `f9899983…` dài 71.783.820 bytes (delta +32.285), 4 leaf patched, 19/19 check pass, live Studio hash không đổi.
+- Chuyển B2: 7 module còn lại (`compile-dedupe`, `freeze-guard`, `read-probe`, `cache-uptodate`, `log-method-filters`, `startup-cache`, `_proto-scan`) + 6 file test đơn vị tương ứng.
 
-### B2 — Spec port + gates
+### B2 — Module runtime còn lại + spec port + gates
 
-- Port 40 spec gốc theo inventory; loại superseded/deny-list.
+- Port 7 module runtime còn lại kèm harness đơn vị (6 test file còn lại của repo cũ); cập nhật `runtime/manifest.json` và `stockPackage`.
+- Port 40 spec gốc theo inventory; loại superseded/deny-list; re-baseline anchor trên stock `50f8678c` (no-throttle + warn-off static đã xác nhận có trên stock mới).
 - Signature dispositions + dupscan gates (nếu cần) trên stock thật.
 - Mỗi spec: build `--only`, verify leaf, `node --check`; ghi hash.
 - Gate: active set build + verify; spec không áp nhầm; reject diagnostics rõ.
@@ -121,9 +135,10 @@ asar/
 
 ## 6. Rủi ro / open questions
 
-- **Signature/dupscan gates:** chưa port trong B0; cần trước khi build production đầy đủ. Sẽ port sau loader core.
-- **Loader live parity:** cần Studio đóng + user duyệt; B1 chỉ harness/dry-run.
-- **Spec anchors:** bản live 1.20 có thể lệch anchor so với spec cũ; mỗi spec phải build `--only` trên stock mới, không copy mù.
+- **Signature/dupscan gates:** chưa port trong B0/B1; cần trước khi build production đầy đủ. Sẽ port trong B2.
+- **Loader live parity:** cần Studio đóng + user duyệt; B1 đã chứng minh host + candidate trên bản copy/harness, chưa sync vào live (`loader sync` mặc định dry-run và chặn live dir).
+- **Module runtime:** mới port `warn-off`; 7 module còn lại chưa port, nên `dist/runtime/manifest.json` hiện chỉ khai báo `warn-off`. Candidate B1 vì vậy là loader-host candidate (inject 4 anchor), chưa kèm external modules.
+- **Spec anchors:** bản live 1.20 lệch anchor so với spec cũ; no-throttle và warn-off static đã xác nhận còn trên stock `50f8678c`; các spec khác phải build `--only` lại, không copy mù. `R-tail-editor` INFO anchor không còn (0 hit) — chỉ INFO, không ảnh hưởng gate.
 - **ASAR numeric-like keys:** codec hiện dựa trên thứ tự key của JS object; stock hiện không có key số. Nếu gặp archive có key số, cần ordered JSON parser (ghi nhận, chưa cần).
 - **Node/TS build:** `dist/` ignored; release phải build trước khi sync loader.
 - **Không sửa file Track A**; mọi thay đổi docs dùng chung do main session merge sau.
