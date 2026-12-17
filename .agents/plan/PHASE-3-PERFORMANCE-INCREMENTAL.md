@@ -87,6 +87,8 @@ Kết luận baseline:
 
 ## 4. Checkpoint A-hit - L3 archive/output (timebox, optional)
 
+- **Quyết định sau A-big-2 (`E-010`):** skip — HIT ổn định ~0.6 s (`loadInputs` 131 ms, `cacheGet` 89 ms, `writeOutput` 321 ms); gộp 323 file thành archive không còn đáng theo timebox. Chuyển sang B1.
+
 - Gom bundle cache thành một archive/manifest duy nhất (hoặc format nhiều file ít overhead hơn) thay vì 323 file rời; verify per-file digest, fsync một lần, atomic rename; giữ fail-closed/tamper tests.
 - Tối ưu ghi output: parallel an toàn hoặc hardlink/copy khi có bằng chứng; giữ atomic swap, không để lại file stale.
 - Timebox: chỉ làm nếu HIT/output còn đáng kể sau A-low/A-big; HIT hiện đã ~0.5 s.
@@ -158,8 +160,8 @@ Track B không chặn P1/P2/P3; nhưng không nhảy sang ASAR/WASM/patchmod là
 - [x] **A-low-2:** parallel validator.
 - [x] **A-low-3:** L1 index cache + builtin/editor disk cache + snapshot context reuse.
 - [x] **A-big-1:** symbol/ID phase tách khỏi lowering, deterministic.
-- [ ] **A-big-2:** parallel lowering + deterministic merge.
-- [ ] **A-hit:** L3 archive/output fast-path (timebox, nếu cần).
+- [x] **A-big-2:** parallel lowering + deterministic merge (kèm parallel bind; `E-010`).
+- [x] **A-hit:** skipped theo timebox — HIT ổn định ~0.6 s, `cacheGet` 89 ms, `writeOutput` 321 ms; gộp archive 323 file không còn đáng (`E-010`).
 - [ ] **B1:** stable IDs + L2 graph cache logic-only edit + fail-closed fallback.
 - [ ] **B2/B3:** interface closure/validator incremental nếu đo thấy cần.
 - [ ] **P2/P3/P4/P5:** theo roadmap mục 7.
