@@ -13,8 +13,8 @@
 - **Implicit enum offline:** `compiler/internal/dialect/profiles.json` chứa đầy đủ 1.325 member của enum `[element ...]` trong 7 module (gồm `VFXType.FrozenGrenade`/`Thunder`, `ItemIDType.DefaultFist`, `CameraType.ThirdPerson`, `BuiltInUIType.ActionHud`); không spawn stock lúc runtime.
 - **Tối ưu:** builtin index cache in-process theo hash toolchain; warm compile toolchain thật ~74 ms/43 MB (trước ~428 ms/176 MB); cold parse còn ~363 ms/134 MB, sẽ xử lý bằng cache đĩa/L1 ở R2.
 - **Refactor R1.2:** tách các file lớn (`index`/`emitgraph`/`binding`/`manifest`/`validate`) thành đơn vị nhỏ hơn; xóa driver lab/delta dead code; thu gọn `internal/generation` về đúng phần compiler+validator dùng (bỏ wrapper legacy); truyền `context.Context` qua snapshot/index/generate để hủy compile giữa chừng an toàn; thêm test hủy context.
-- **Evidence/traceability:** `memory/EVIDENCE.md` (`E-002`, `E-003`, `E-004`, `E-005`), `.agents/plan/TRACEABILITY.md`.
-- **R2 smoke thật:** fixture mini với toolchain OB56 thật qua wrapper: Preview đầu `emitter-compile` exit 0, lần hai `emitter-cache-hit` exit 0; L1 5 entry; Publish route `stock-direct` giữ exit code stock.
+- **Evidence/traceability:** `memory/EVIDENCE.md` (`E-002`, `E-003`, `E-004`, `E-005`, `E-006`), `.agents/plan/TRACEABILITY.md`.
+- **R2 smoke thật:** fixture mini với toolchain OB56 thật qua wrapper: Preview đầu `emitter-compile` exit 0, lần hai `emitter-cache-hit` exit 0; L1 5 entry. PVZ thật sau rebuild EditorGenLib: `TestParityProjectWithStock` PASS (110.43s); wrapper staged PVZ cold ~24.3s / HIT ~4.1s / warm-edit 1 file ~14.1s, L1 322→323 entries.
 
 ## Máy phát triển
 

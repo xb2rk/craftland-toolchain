@@ -92,6 +92,23 @@
 - **Kết luận:** R2 core đạt gate T1 + corpus T2; T3 Studio/PVZ và cutover chuyển R3. L2 bound HIR cache chưa bật vì chưa có bằng chứng phần bind/emit đáng tối ưu sau L1 + builtin index cache.
 - **Fixture/test/ADR cập nhật:** `compiler/cache/cache.go`, `compiler/cache/cache_test.go`; `compiler/contract/{contract,hash}.go`; `compiler/backend/backend.go`; `compiler/internal/compiler/{parse_cache.go,parse_cache_test.go,index.go,api.go,repo_guard_test.go,benchmark_test.go}`; `wrapper/internal/fcwrap/{args,run,lock,output,telemetry,args_test,lock_test,run_test}.go`; `wrapper/go.mod`; `go.work`; `D-013`; `PHASE-2-CACHE-WRAPPER.md`.
 
+## E-006 - PVZ thật chạy lại: parity T2 PASS + wrapper smoke cold/HIT/warm-edit
+
+- **Ngày:** 2026-12-18
+- **Môi trường:** Windows; Go 1.27.5; Node 24.22.3; npm 12.0.2. Stock OB56 `3349e38d.` (1.14.0); toolchain thật `resources/LocalData/Utilities/UGCLanguage/release`. PVZ `C:\Users\N0BODY\Documents\Craftland Studio\Projects\PlantsVsZombiesFCC`, EditorGen build lại lúc `2026-12-18 00:53:20`; `EditorGenSymbol.json` SHA-256 `06DC0BEA99C78CB4ABF20F8256C0761D82FF98470E570B6D49B8CDD7BF568687`, `EditorGenLib.fcc` SHA-256 `6F5B4B5BE2D3358B65CE044A8BA0845938EDAB8BD33A3C90EE23BC6CC88EDC27`; project 322 file nguồn `.fcg/.fcc/.fcgt`, tổng 5,066,119 bytes.
+- **Mục tiêu:** kiểm chứng lại parity PVZ sau khi rebuild EditorGenLib; đo wrapper thật trên quy mô PVZ (cold/HIT/warm-edit) để chốt R2 gate và ưu tiên R3.
+- **Lệnh:**
+  - `FC_TEST_PROJECT=...\PlantsVsZombiesFCC go test ./compiler/internal/compiler -run '^TestParityProjectWithStock$' -count=1 -v`
+  - Build `wrapper/cmd/fcwrap`; stage bản copy chỉ file nguồn PVZ + EditorGen vào temp (không ghi vào project thật); chạy Preview 3 lần (cold, HIT, sửa 1 file `Client_PlantEntity.fcg` thêm newline) với `FC_WRAPPER_STOCK=<OB56>`, `FC_CACHE_DIR=<temp>`, `FC_WRAPPER_WORKERS=4`.
+- **Kết quả (2026-12-18):**
+  - **PVZ parity T2:** `TestParityProjectWithStock` **PASS** (110.43s), không còn lỗi stock `PlantSkillFxData`; canonical assembly/graph/manifest/binding khớp stock trên toàn project.
+  - **Wrapper cold:** route `emitter-compile`, exit 0, wall 24,456 ms (elapsedMs 24,267), 323 output files / 22,237,127 bytes, tạo 322 L1 entries.
+  - **Wrapper HIT:** route `emitter-cache-hit`, exit 0, wall 4,094 ms (elapsedMs 4,068), cùng identity key/323 files; L1 giữ 322 entries.
+  - **Wrapper warm-edit:** sửa 1 file, route `emitter-compile`, exit 0, wall 14,169 ms (elapsedMs 14,075), L1 tăng lên 323 entries (chỉ thêm 1 entry cho file đổi).
+- **Quan sát:** HIT ~4.1s còn cao so với cache hit lý tưởng (snapshot/EditorGen/toolchain hash + L1/L3 restore + ghi lại 323 files 22MB trên Windows). Đây là mục tiêu tối ưu đầu R3 (HIT fast-path), cần profile trước khi sửa; chưa tối ưu cảm tính.
+- **Kết luận:** R2 gate T1/T2 (bao gồm PVZ thật) xanh sau rebuild EditorGenLib; chuyển R3: HIT fast-path, shadow/pilot/allowlist, rollback + release pin, T3 Studio/Run Game, Publish vẫn stock direct.
+- **Fixture/test/ADR cập nhật:** `PHASE-2-CACHE-WRAPPER.md`; `E-005`/`D-013`; chưa đổi code production trong bước đo này.
+
 ## Mẫu ghi mới
 
 ```text
