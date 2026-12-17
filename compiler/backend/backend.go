@@ -74,6 +74,20 @@ func (b *Backend) Version() string { return b.inner.Version() }
 // Dialect implements contract.CompilerBackend.
 func (b *Backend) Dialect() string { return b.inner.Dialect() }
 
+// ParityRequest identifies one stock output directory and one emitter bundle
+// file map for canonical (ID-independent) output comparison.
+type ParityRequest = engine.ParityRequest
+
+// ParityReport is the canonical stock-vs-emitter parity verdict.
+type ParityReport = engine.ParityReport
+
+// CompareOutputs compares a stock output directory with emitter bundle files
+// at the canonical name/owner level. Stock allocates symbol IDs independently
+// per run, so byte equality is not a parity signal.
+func CompareOutputs(req ParityRequest) (ParityReport, error) {
+	return engine.CompareOutputs(req)
+}
+
 // Compile implements contract.CompilerBackend.
 func (b *Backend) Compile(ctx context.Context, in contract.PreparedInputs, opts contract.CompileOptions) (contract.VerifiedBundle, error) {
 	return b.inner.Compile(ctx, in, opts)

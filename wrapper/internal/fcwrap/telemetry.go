@@ -13,6 +13,7 @@ type telemetryEvent struct {
 	Time            string                     `json:"ts"`
 	Route           string                     `json:"route"`
 	Reason          string                     `json:"reason,omitempty"`
+	Mode            string                     `json:"mode,omitempty"`
 	Kind            string                     `json:"kind,omitempty"`
 	CacheHit        bool                       `json:"cacheHit"`
 	IdentityKey     string                     `json:"identityKey,omitempty"`
@@ -20,6 +21,9 @@ type telemetryEvent struct {
 	ProducerVersion string                     `json:"producerVersion,omitempty"`
 	Files           int                        `json:"files"`
 	Bytes           int64                      `json:"bytes"`
+	ShadowStatus    string                     `json:"shadowStatus,omitempty"`
+	ShadowEqual     bool                       `json:"shadowEqual,omitempty"`
+	ShadowDiff      int                        `json:"shadowDiff,omitempty"`
 	Exit            int                        `json:"exit"`
 	ElapsedMS       int64                      `json:"elapsedMs"`
 	Warning         string                     `json:"warning,omitempty"`

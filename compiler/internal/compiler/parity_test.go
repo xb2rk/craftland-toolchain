@@ -4,20 +4,16 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
-	"slices"
 	"sort"
-	"strconv"
 	"strings"
 	"testing"
 
 	"craftland/compiler/contract"
 	wire "craftland/compiler/internal/compwire"
-	"craftland/compiler/internal/generation"
 )
 
 func runStockCompiler(t *testing.T, work, compilerPath string) ([]byte, error) {
@@ -47,89 +43,6 @@ func assembleParityWorkspaceRoot(t *testing.T, root, editorGen string) string {
 	return work
 }
 
-func sourceKeyFromDisplay(p string) string {
-	p = strings.ReplaceAll(p, "\\", "/")
-	p = strings.TrimPrefix(p, "./")
-	p = strings.TrimPrefix(p, "Assets/")
-	return p
-}
-
-func decodeOutputAssembly(t *testing.T, data []byte) *wire.Msg {
-	t.Helper()
-	m := wire.DecodeMsg(wire.UnwrapBlob(data), "Assembly")
-	if m == nil {
-		t.Fatal("nil assembly")
-	}
-	return m
-}
-
-// bindEventTypes names anonymous derived event parameter types by matching
-// event declarations in source order. Stock and candidate assign different
-// numeric IDs to the same structural type, so parity compares their names.
-func bindEventTypes(idx *ProjectIndex, assemblies map[string]*wire.Msg, ids bindings, seed uint64) error {
-	seen := map[string]uint64{}
-	for file, asm := range assemblies {
-		fi := idx.Files[file]
-		if fi == nil {
-			continue
-		}
-		decls := map[string]Decl{}
-		for _, d := range fi.Decls {
-			if d.Kind != "event" {
-				continue
-			}
-			if _, dup := decls[d.Name]; dup {
-				return fmt.Errorf("duplicate source event %s", d.Name)
-			}
-			decls[d.Name] = d
-		}
-		for _, m := range wire.MsgList(asm, wire.AssemblyFieldCustomEventData) {
-			n := wire.MsgStr(m, wire.CustomEventFieldName)
-			d, ok := decls[n]
-			if !ok {
-				continue
-			}
-			types := wire.MsgPacked(m, wire.CustomEventFieldArgsType)
-			names := m.V[5]
-			if len(types) != len(d.Params) || len(names) != len(d.Params) {
-				continue
-			}
-			matches := true
-			for i, p := range d.Params {
-				if names[i] != p.Name {
-					matches = false
-					break
-				}
-			}
-			if !matches {
-				continue
-			}
-			for i, p := range d.Params {
-				shape, found := findTypeShape(idx, cleanType(p.Type))
-				if !found {
-					continue
-				}
-				id := types[i]
-				if name := ids[tupleSpace][id]; name != "" {
-					if shape.kind != "tuple" || shape.name != name {
-						return fmt.Errorf("tuple %d has incompatible witness %s", id, shape.key)
-					}
-					continue
-				}
-				key := "struct:" + shape.key
-				if id <= seed || (seen[key] != 0 && seen[key] != id) {
-					return fmt.Errorf("type %d has incompatible witness %s", id, key)
-				}
-				if err := ids.bind(typeSpace, id, key); err != nil {
-					return err
-				}
-				seen[key] = id
-			}
-		}
-	}
-	return nil
-}
-
 func TestParityMiniWithStock(t *testing.T) {
 	compilerPath, toolchainDir := testToolchain(t)
 	editorGen := realEditorGen(t)
@@ -150,177 +63,19 @@ func assertParityWithStock(t *testing.T, work, compilerPath, toolchainDir string
 	if !bundle.Validation.Valid {
 		t.Fatalf("validator rejected emitter bundle: %+v", bundle.Validation)
 	}
-
-	stockDir := filepath.Join(work, "compiled")
-	stockManifest := readManifestForTest(t, filepath.Join(stockDir, "ScriptManifest.json"))
-	candManifest := readManifestForTestBytes(t, bundle.Files[scriptManifestFileName])
-
-	// Assemblies keyed by source-relative path.
-	stockAsms := map[string]*wire.Msg{}
-	stockPaths, _ := filepath.Glob(filepath.Join(stockDir, "*.fccb"))
-	for _, p := range stockPaths {
-		asm := decodeOutputAssembly(t, mustReadFile(t, p))
-		key := sourceKeyFromDisplay(wire.MsgStr(asm, 5))
-		if key == "" || stockAsms[key] != nil {
-			t.Fatalf("invalid stock assembly path %q in %s", key, p)
-		}
-		stockAsms[key] = asm
-	}
-	candAsms := map[string]*wire.Msg{}
-	for name, data := range bundle.Files {
-		if !strings.HasSuffix(name, ".fccb") {
-			continue
-		}
-		asm := decodeOutputAssembly(t, data)
-		key := sourceKeyFromDisplay(wire.MsgStr(asm, 5))
-		if key == "" || candAsms[key] != nil {
-			t.Fatalf("invalid candidate assembly path %q in %s", key, name)
-		}
-		candAsms[key] = asm
-	}
-	if len(candAsms) != len(stockAsms) {
-		t.Fatalf("assembly inventory: stock=%d candidate=%d", len(stockAsms), len(candAsms))
-	}
-
-	// Graphs keyed by source-relative path via GraphID2Path.
-	stockGraphs := map[string]*wire.Msg{}
-	for id, rel := range stockManifest.GraphID2Path {
-		key := sourceKeyFromDisplay(rel)
-		if stockGraphs[key] != nil {
-			t.Fatalf("duplicate stock graph path %q", key)
-		}
-		stockGraphs[key] = wire.DecodeMsg(wire.UnwrapBlob(mustReadFile(t, filepath.Join(stockDir, id))), "Graph")
-	}
-	candGraphs := map[string]*wire.Msg{}
-	for id, rel := range candManifest.GraphID2Path {
-		key := sourceKeyFromDisplay(rel)
-		if candGraphs[key] != nil {
-			t.Fatalf("duplicate candidate graph path %q", key)
-		}
-		data, ok := bundle.Files[id]
-		if !ok {
-			t.Fatalf("missing candidate graph blob %s", id)
-		}
-		candGraphs[key] = wire.DecodeMsg(wire.UnwrapBlob(data), "Graph")
-	}
-	if !reflect.DeepEqual(paritySortedKeys(stockGraphs), paritySortedKeys(candGraphs)) {
-		t.Fatalf("graph paths: stock=%v candidate=%v", paritySortedKeys(stockGraphs), paritySortedKeys(candGraphs))
-	}
-
-	// Shared generation bindings and operand roles.
-	stockIDs, err := assemblyBindings(stockAsms)
+	report, err := CompareOutputs(ParityRequest{
+		AssetsDir:    filepath.Join(work, "Assets"),
+		EditorGenDir: filepath.Join(work, "EditorGen"),
+		CompilerPath: compilerPath,
+		ToolchainDir: toolchainDir,
+		StockDir:     filepath.Join(work, "compiled"),
+		EmitterFiles: bundle.Files,
+	})
 	if err != nil {
-		t.Fatalf("stock bindings: %v", err)
+		t.Fatalf("canonical parity compare: %v", err)
 	}
-	candIDs, err := assemblyBindings(candAsms)
-	if err != nil {
-		t.Fatalf("candidate bindings: %v", err)
-	}
-	editor, err := readEditorSnapshot(compilerPath, filepath.Join(work, "EditorGen"))
-	if err != nil {
-		t.Fatalf("editor snapshot: %v", err)
-	}
-	bs, err := loadBuiltinSymbol(filepath.Join(toolchainDir, "BuiltinSymbol.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := loadCallables(toolchainDir, bs); err != nil {
-		t.Fatal(err)
-	}
-	roles, err := bs.operandRoles(profileOperandRoles(editor.profile))
-	if err != nil {
-		t.Fatal(err)
-	}
-	idx, err := buildProjectIndex(filepath.Join(work, "Assets"), true, nil, 1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	bindAll := func(ids bindings, asms, graphs map[string]*wire.Msg) {
-		t.Helper()
-		if err := bindEditorIDs(ids, editor); err != nil {
-			t.Fatalf("editor bindings: %v", err)
-		}
-		if err := bindAssemblyGenerics(asms, ids, bs); err != nil {
-			t.Fatalf("generic bindings: %v", err)
-		}
-		if err := bindEventTypes(idx, asms, ids, editor.profile.Symbol.Seed); err != nil {
-			t.Fatalf("event type bindings: %v", err)
-		}
-		if err := bs.bindPropertyNames(ids); err != nil {
-			t.Fatalf("property bindings: %v", err)
-		}
-		if err := bindStockReceiverTypes(graphs, ids, editor.profile.Symbol.Seed); err != nil {
-			t.Fatalf("receiver witness: %v", err)
-		}
-		if err := bindStockReturnTypes(graphs, idx, bs, editor, ids); err != nil {
-			t.Fatalf("return-type witness: %v", err)
-		}
-	}
-	bindAll(stockIDs, stockAsms, stockGraphs)
-	bindAll(candIDs, candAsms, candGraphs)
-
-	// Assembly canonical parity, including owner/PropID bindings.
-	wantCan := canonicalizer{ids: stockIDs, roles: roles, unproven: map[string]bool{}}
-	gotCan := canonicalizer{ids: candIDs, roles: roles, unproven: map[string]bool{}}
-	var assemblyDiffs []string
-	for _, key := range paritySortedKeys(stockAsms) {
-		cm, ok := candAsms[key]
-		if !ok {
-			t.Fatalf("candidate missing assembly %s", key)
-		}
-		wantKey, err := wantCan.key(stockAsms[key], "Assembly", "")
-		if err != nil {
-			t.Fatalf("stock assembly %s: %v", key, err)
-		}
-		gotKey, err := gotCan.key(cm, "Assembly", "")
-		if err != nil {
-			t.Fatalf("candidate assembly %s: %v", key, err)
-		}
-		if !bytes.Equal(gotKey, wantKey) {
-			assemblyDiffs = append(assemblyDiffs, fmt.Sprintf("assembly %s differs canonically:\nstock=%s\ncand =%s", key, wantKey, gotKey))
-		}
-	}
-	if len(assemblyDiffs) != 0 {
-		t.Fatal(strings.Join(assemblyDiffs, "\n"))
-	}
-	if !reflect.DeepEqual(bindingNameSet(stockIDs[propSpace]), bindingNameSet(candIDs[propSpace])) {
-		t.Fatalf("owner/PropID names differ:\nstock=%v\ncand =%v", stockIDs[propSpace], candIDs[propSpace])
-	}
-
-	// Graph canonical parity.
-	for _, key := range paritySortedKeys(stockGraphs) {
-		wantKey, err := wantCan.key(stockGraphs[key], "Graph", "")
-		if err != nil {
-			t.Fatalf("stock graph %s: %v", key, err)
-		}
-		gotKey, err := gotCan.key(candGraphs[key], "Graph", "")
-		if err != nil {
-			t.Fatalf("candidate graph %s: %v", key, err)
-		}
-		if !bytes.Equal(gotKey, wantKey) {
-			t.Fatalf("graph %s differs canonically:\nstock=%s\ncand =%s", key, wantKey, gotKey)
-		}
-	}
-	if len(wantCan.unproven) != 0 || len(gotCan.unproven) != 0 {
-		t.Fatalf("unproven generation operands: stock=%v candidate=%v", wantCan.unproven, gotCan.unproven)
-	}
-
-	// Manifest dependency rows canonical parity (ignoring duplicate script
-	// spellings and null-vs-empty containers).
-	wantRows := canonicalManifestRows(t, stockManifest, stockIDs)
-	gotRows := canonicalManifestRows(t, candManifest, candIDs)
-	if !reflect.DeepEqual(gotRows, wantRows) {
-		t.Fatalf("dependency manifest differs:\nstock=%+v\ncand =%+v", wantRows, gotRows)
-	}
-	if !reflect.DeepEqual(sortedStringMapValues(stockManifest.GraphID2Path), sortedStringMapValues(candManifest.GraphID2Path)) {
-		t.Fatalf("GraphID2Path values differ: stock=%v cand=%v", stockManifest.GraphID2Path, candManifest.GraphID2Path)
-	}
-	stockModules := append([]string(nil), stockManifest.ModuleDepend...)
-	candModules := append([]string(nil), candManifest.ModuleDepend...)
-	slices.Sort(stockModules)
-	slices.Sort(candModules)
-	if !reflect.DeepEqual(stockModules, candModules) {
-		t.Fatalf("ModuleDepend differs: stock=%v cand=%v", stockManifest.ModuleDepend, candManifest.ModuleDepend)
+	if !report.Equal() {
+		t.Fatalf("canonical parity diff: %s", report.Summary())
 	}
 }
 
@@ -546,105 +301,107 @@ func readManifestForTest(t *testing.T, path string) scriptManifest {
 
 func readManifestForTestBytes(t *testing.T, data []byte) scriptManifest {
 	t.Helper()
-	var m scriptManifest
-	if err := json.Unmarshal(data, &m); err != nil {
+	m, err := parseScriptManifest(data)
+	if err != nil {
 		t.Fatalf("manifest decode: %v", err)
 	}
 	return m
 }
 
-func paritySortedKeys[V any](m map[string]V) []string {
-	out := make([]string, 0, len(m))
-	for k := range m {
-		out = append(out, k)
-	}
-	slices.Sort(out)
-	return out
-}
-
-func sortedStringMapValues(m map[string]string) []string {
-	out := make([]string, 0, len(m))
-	for _, v := range m {
-		out = append(out, sourceKeyFromDisplay(v))
-	}
-	slices.Sort(out)
-	return out
-}
-
-func bindingNameSet(m map[uint64]string) map[string]bool {
-	out := make(map[string]bool, len(m))
-	for _, v := range m {
-		out[v] = true
+func cloneOutputFiles(in map[string][]byte) map[string][]byte {
+	out := make(map[string][]byte, len(in))
+	for name, data := range in {
+		out[name] = data
 	}
 	return out
 }
 
-type canonicalManifestRow struct {
-	Scripts, Components, Props, Enums, Events []string
-}
-
-func canonicalManifestRows(t *testing.T, m scriptManifest, ids bindings) map[string]canonicalManifestRow {
-	t.Helper()
-	out := map[string]canonicalManifestRow{}
-	for id, row := range m.ScriptDepend {
-		src := generation.BlobSourcePath(id)
-		if src == "" {
-			t.Fatalf("cannot recover source path for manifest key %q", id)
-		}
-		key := sourceKeyFromDisplay(src)
-		var c canonicalManifestRow
-		for _, sid := range row.Scripts {
-			sp := generation.BlobSourcePath(sid)
-			if sp == "" {
-				t.Fatalf("cannot recover script path for %q", sid)
-			}
-			c.Scripts = append(c.Scripts, sourceKeyFromDisplay(sp))
-		}
-		sort.Strings(c.Scripts)
-		c.Scripts = slices.Compact(c.Scripts)
-		c.Props = canonicalProps(t, row.PartialPropItems, ids)
-		c.Components = canonicalIDs(t, row.ComponentItems, ids[typeSpace], "component")
-		c.Enums = canonicalIDs(t, row.EnumItems, ids[typeSpace], "enum")
-		c.Events = canonicalIDs(t, row.EventItems, ids[eventSpace], "event")
-		out[key] = c
+func TestCompareOutputsDetectsTamper(t *testing.T) {
+	compilerPath, toolchainDir := testToolchain(t)
+	editorGen := realEditorGen(t)
+	work := assembleParityWorkspace(t, "mini", editorGen)
+	if out, err := runStockCompiler(t, work, compilerPath); err != nil {
+		t.Fatalf("stock compiler rejected workspace: %v\n%s", err, out)
 	}
-	return out
-}
+	in := loadInputsAt(t, work, filepath.Join(work, "EditorGen"), compilerPath, toolchainDir)
+	bundle, err := NewBackend().Compile(context.Background(), in, contract.CompileOptions{Workers: 2})
+	if err != nil {
+		t.Fatalf("emitter failed: %v", err)
+	}
+	req := ParityRequest{
+		AssetsDir:    filepath.Join(work, "Assets"),
+		EditorGenDir: filepath.Join(work, "EditorGen"),
+		CompilerPath: compilerPath,
+		ToolchainDir: toolchainDir,
+		StockDir:     filepath.Join(work, "compiled"),
+		EmitterFiles: bundle.Files,
+	}
+	report, err := CompareOutputs(req)
+	if err != nil || !report.Equal() {
+		t.Fatalf("baseline parity: err=%v report=%s", err, report.Summary())
+	}
 
-func canonicalProps(t *testing.T, in map[string][]uint64, ids bindings) []string {
-	t.Helper()
-	var out []string
-	for ownerKey, list := range in {
-		owner, err := strconv.ParseUint(ownerKey, 10, 64)
-		if err != nil {
-			t.Fatalf("owner key %q: %v", ownerKey, err)
-		}
-		ownerName := ids[typeSpace][owner]
-		for _, pid := range list {
-			propName := ids[propSpace][pid]
-			if propName == "" {
-				t.Fatalf("unbound property %d in owner %d", pid, owner)
-			}
-			if ownerName == "" || !strings.HasPrefix(propName, ownerName+".") {
-				t.Fatalf("property %q does not belong to owner %d (%q)", propName, owner, ownerName)
-			}
-			out = append(out, propName)
+	// Dropping one emitter assembly must surface as missing output plus an
+	// assembly difference without touching the stock tree.
+	dropped := cloneOutputFiles(bundle.Files)
+	var droppedName string
+	for name := range dropped {
+		if strings.HasSuffix(name, ".fccb") {
+			droppedName = name
+			delete(dropped, name)
+			break
 		}
 	}
-	sort.Strings(out)
-	return out
+	if droppedName == "" {
+		t.Fatal("mini fixture produced no assembly")
+	}
+	req.EmitterFiles = dropped
+	report, err = CompareOutputs(req)
+	if err != nil {
+		t.Fatalf("dropped compare: %v", err)
+	}
+	if report.Equal() || len(report.MissingEmitter) == 0 || len(report.AssemblyDiffs) == 0 {
+		t.Fatalf("dropped assembly report = %s", report.Summary())
+	}
+
+	// A structurally valid but empty manifest must fail manifest parity.
+	req.EmitterFiles = cloneOutputFiles(bundle.Files)
+	req.EmitterFiles[scriptManifestFileName] = []byte("{}")
+	report, err = CompareOutputs(req)
+	if err != nil {
+		t.Fatalf("manifest compare: %v", err)
+	}
+	if report.Equal() || len(report.ManifestDiffs) == 0 || len(report.GraphDiffs) == 0 {
+		t.Fatalf("empty manifest report = %s", report.Summary())
+	}
+
+	// Corrupt emitter blob bytes must be reported, not silently accepted.
+	req.EmitterFiles = cloneOutputFiles(bundle.Files)
+	for name := range req.EmitterFiles {
+		if strings.HasSuffix(name, ".fccb") {
+			req.EmitterFiles[name] = []byte("not-a-blob")
+			break
+		}
+	}
+	report, err = CompareOutputs(req)
+	if err != nil {
+		t.Fatalf("corrupt compare: %v", err)
+	}
+	if report.Equal() || len(report.AssemblyDiffs) == 0 {
+		t.Fatalf("corrupt assembly report = %s", report.Summary())
+	}
 }
 
-func canonicalIDs(t *testing.T, ids []uint64, names map[uint64]string, space string) []string {
-	t.Helper()
-	var out []string
-	for _, id := range ids {
-		name := names[id]
-		if name == "" {
-			t.Fatalf("unbound %s ID %d", space, id)
-		}
-		out = append(out, name)
+func TestCompareOutputsRejectsMissingStockOutput(t *testing.T) {
+	if _, err := CompareOutputs(ParityRequest{StockDir: filepath.Join(t.TempDir(), "missing")}); err == nil {
+		t.Fatal("missing stock output directory accepted")
 	}
-	sort.Strings(out)
-	return out
+	empty := t.TempDir()
+	_, err := CompareOutputs(ParityRequest{
+		StockDir:     empty,
+		EmitterFiles: map[string][]byte{"ScriptManifest.json": []byte("{}")},
+	})
+	if err == nil || !strings.Contains(err.Error(), "ScriptManifest.json") {
+		t.Fatalf("empty stock output err = %v, want missing manifest error", err)
+	}
 }
