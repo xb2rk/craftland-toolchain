@@ -1,7 +1,7 @@
 # Plan của `craftland-toolchain`
 
 - **Ngày lập:** 2026-12-17
-- **Trạng thái:** R0 — Bootstrap (đang hoàn tất)
+- **Trạng thái:** R0 — Bootstrap (đạt gate; mục oracle manifest chuyển sang đầu R1). Tiếp theo: R1 — Compiler core.
 - **Repo:** `craftland-toolchain` (repo mới), thay thế `craftland-patcher` đã đóng băng.
 - **Nguyên tắc:** tài liệu là hợp đồng; gate phải xanh mới sang phase sau; mọi thay đổi hành vi phải có oracle/test.
 

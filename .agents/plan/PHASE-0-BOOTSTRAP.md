@@ -1,6 +1,6 @@
 # Phase R0 — Bootstrap + Docs
 
-- **Trạng thái:** In progress (repo vừa tạo, đang hoàn tất bootstrap)
+- **Trạng thái:** Done (R0 gate xanh; mục oracle/corpus manifest ngoài Git để đầu R1)
 - **Phụ thuộc:** không
 - **Gate thoát:** `crafttool verify` xanh; docs review; baseline oracle manifest + traceability v0.
 
