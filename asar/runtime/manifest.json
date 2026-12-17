@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "stockPackage": "1.20.4813431",
+  "modules": [
+    {
+      "id": "warn-off",
+      "file": "modules/warn-off.js",
+      "contexts": ["renderer"]
+    }
+  ]
+}
