@@ -11,6 +11,7 @@
 - **Parity oracle:** stock OB56 + EditorGen PVZ thật (`C:\Users\N0BODY\Documents\Craftland Studio\Projects\PlantsVsZombiesFCC\Temp\UGCLanguage\editorGen`) chỉ dùng trong test; `TestParityCorpusWithStock` phủ 19 fixture, `TestParityMiniWithStock`, `TestParityImplicitEnumsWithStock`, `TestRejectParityInvalidWithStock`; `TestParityProjectWithStock` bật bằng `FC_TEST_PROJECT`.
 - **Implicit enum offline:** `compiler/internal/dialect/profiles.json` chứa đầy đủ 1.325 member của enum `[element ...]` trong 7 module (gồm `VFXType.FrozenGrenade`/`Thunder`, `ItemIDType.DefaultFist`, `CameraType.ThirdPerson`, `BuiltInUIType.ActionHud`); không spawn stock lúc runtime.
 - **Tối ưu:** builtin index cache in-process theo hash toolchain; warm compile toolchain thật ~74 ms/43 MB (trước ~428 ms/176 MB); cold parse còn ~363 ms/134 MB, sẽ xử lý bằng cache đĩa/L1 ở R2.
+- **Refactor R1.2:** tách các file lớn (`index`/`emitgraph`/`binding`/`manifest`/`validate`) thành đơn vị nhỏ hơn; xóa driver lab/delta dead code; thu gọn `internal/generation` về đúng phần compiler+validator dùng (bỏ wrapper legacy); truyền `context.Context` qua snapshot/index/generate để hủy compile giữa chừng an toàn; thêm test hủy context.
 - **Evidence/traceability:** `memory/EVIDENCE.md` (`E-002`, `E-003`, `E-004`), `.agents/plan/TRACEABILITY.md`.
 
 ## Máy phát triển

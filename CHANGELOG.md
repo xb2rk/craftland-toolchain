@@ -27,6 +27,13 @@ Mọi thay đổi đáng chú ý được ghi ở đây. Định dạng tham kh�
 - **Dọn legacy/refactor nhỏ:** tách `loadCallables` khỏi `binding.go` sang `builtin_libraries.go`; xóa `runEmitBundleWithWorkers`/`writeBundle`/`writeJSON`/`writeFile`/`readGroundTruth`/`compareAllocVsGroundTruth`/`validateOutput`; đổi `labBundle` → `bundleBuilder`, env legacy `FC_PHASE3_PROFILE` → `FC_COMPILER_PROFILE`.
 - **Dependency injection:** `dialect.Registry` + `snapshot.LoadOptions.Registry` + `Backend.NewBackendWithRegistry` cho phép test hermetic và toolchain review khác không đụng global state.
 
+### R1.2 refactor & cancellation
+
+- **Tách file lớn:** `index.go` → `ast.go` + `index.go` + `paths.go` (bỏ hẳn delta/invalidate shadow analysis không dùng); `emitgraph.go` → `emitgraph.go` + `emit_lower.go`; `binding.go` → `binding.go` + `binding_calls.go` + `binding_types.go`; `manifest.go` → `dependency.go` + `manifest.go`; `validate/validate.go` → `validate.go` + `graph.go` + `resolve.go`.
+- **Dọn legacy compiler:** xóa các driver lab không còn dùng (`runEmit`, `runEmitGraph`, `runIndex`, `runDeltaInvalidate`, `emitAssemblies`); chuyển helper test `readEditorSnapshot`/`compilerContract` ra khỏi production (`editorgen_helpers_test.go`).
+- **Thu gọn `internal/generation`:** loại code wrapper cũ không còn dùng (`detail`, replication, stringcollection, builtin calls, builtin scalar table, merge manifest helpers, ProcessGeneration/CompatibleSnapshot/Record, fingerprint cache/registration APIs, wrapper-only validation); giữ lại đúng toolchain pin, EditorGen symbol fingerprint, registry harvest, `PartialFields`, `ResourceKeyIDs`, `BlobSourcePath` và `ValidateGraphSignatures`. `context.go`/`validate.go` gọn còn phần compiler/validator cần.
+- **Context cancellation:** `Backend.Compile` truyền `ctx` qua snapshot scan (`LoadWithContextContext`, `VerifyWithContextRegistryContext`), `buildProjectIndexContext` (worker loop), `generateBundleModeContext`, và `loadBuiltinIndexContext`; cache chỉ lưu kết quả hoàn chỉnh, không poison cache khi bị hủy. Thêm `TestHermeticCompileCanceledContext`.
+
 ### Changed
 
 - Chuyển định hướng từ "port 1:1" sang clean-room rewrite có oracle; chỉ giữ tương thích biên ngoài (Studio CLI/output/ASAR runtime).

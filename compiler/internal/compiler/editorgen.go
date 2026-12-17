@@ -72,14 +72,6 @@ type editorSymbols struct {
 	}
 }
 
-func readEditorSnapshot(exe, dir string) (*editorSnapshot, error) {
-	ctx, contract, err := compilerContract(exe, dir)
-	if err != nil {
-		return nil, err
-	}
-	return loadEditorSnapshot(ctx, contract, dir)
-}
-
 func loadEditorSnapshot(ctx *generation.Context, contract emitterContract, dir string) (*editorSnapshot, error) {
 	file := filepath.Join(dir, generation.EditorGenSymbolName)
 	data, err := os.ReadFile(file)

@@ -6,28 +6,13 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"os"
-	"path/filepath"
 	"sort"
 	"strings"
 )
 
-// symbolparts: EditorGenSymbol.json fingerprint parts —
-// SymbolFingerprintParts (the REA two-part stable/generation split),
-// its projection helpers (symbolValueString, symbolEntryName/IDString,
-// symbolSortKey, sortSymbolParts, isEResName, isVolatileSymbolName,
-// symbolMemberCollections), SymbolPartsOfEgen/GenerationTokenOfEgen,
-// NormalizeSymbolBytes and normalizedSymbolHash. NormalizeSymbolBytes
-// is a byte-for-byte port of v1 (wrapper/main.go);
-// SymbolFingerprintParts deliberately diverges from v1 (see its doc
-// comment and README). Mechanically split out of fingerprint.go
-// (behavior-preserving); key/egen/reg hashing stays in fingerprint.go.
+// EditorGenSymbol.json fingerprint parts: a stable projection plus a
+// volatile generation token. The split replaces runtime stock probing.
 
-// Unparseable-symbol fallback markers for SymbolFingerprintParts.
-// Valid parts are always "<kind>:<64 lowercase hex>", so these strings
-// can never collide with a valid part; the reg gate additionally
-// treats them as a hard mismatch via SymbolPartsParseable (two
-// identical unparseable symbols must never pass as equal).
 const (
 	SymbolStableUnparseable     = "stable:unparseable"
 	SymbolGenerationUnparseable = "generation:unparseable"
@@ -38,9 +23,6 @@ const (
 // non-ERes entries.
 var symbolMemberCollections = []string{"Props", "Funcs", "Vars", "Items", "Params", "Members", "APIs"}
 
-// symbolValueString renders a JSON value canonically (Go marshal:
-// object keys sorted, numbers via float64) for fingerprinting. A
-// missing key renders as "<missing>", distinct from null/0/"".
 func symbolValueString(v interface{}, present bool) string {
 	if !present {
 		return "<missing>"
@@ -79,8 +61,7 @@ func sortSymbolParts(parts []interface{}) {
 }
 
 // isEResName matches the volatile resource enums: the static ERes*
-// enums and the graph-map EResKey* enums (the latter also carry the
-// ERes prefix, so one prefix check covers both families).
+// enums and the graph-map EResKey* enums.
 func isEResName(name string) bool { return strings.HasPrefix(name, "ERes") }
 
 // isVolatileSymbolName matches every entry whose ID the editor
@@ -89,39 +70,12 @@ func isVolatileSymbolName(name string) bool {
 	return strings.HasPrefix(name, "ERes") || name == "Res"
 }
 
-// SymbolFingerprintParts splits EditorGenSymbol.json content into the
-// two REA-recommended parts (docs/audits/regid-permutation.md
-// section 5):
-//
-//   - stableHash ("stable:<hex>"): NameSpace Name+ID (UIDSeed
-//     excluded), plus per FileSpace (sorted by Path) and section
-//     (sorted by name) the sorted entries. Non-ERes entries contribute
-//     (Name, ID, sorted member (collection, Name, ID) triples);
-//     ERes*/EResKey* entries contribute (Name, sorted Items
-//     (Name, Value) pairs) and NEVER their IDs -- the editor assigns
-//     those with Math.random() on every regeneration, while
-//     stable-section IDs are persisted IntValues.
-//   - generationToken ("generation:<hex>"): sha256 over the sorted
-//     (Name, ID) pairs of the volatile entries (ERes*, EResKey* and
-//     the Res graph). It identifies the exact editor generation a
-//     compile consumed; storeSnapshot persists it in Meta from the
-//     symbol copy stored in the snapshot's editorGen.
-//
-// Both parts are computed from suffix-normalized bytes
-// (NormalizeSymbolBytes before parsing), so a registration-suffix-only
-// change (new editor session; the Res graph ID) leaves stableHash AND
-// the token unchanged -- the suffix is byte-remapped on HIT serve, it
-// is not part of generation identity here. Key/array serialization
-// order across writers is normalized away by sorted maps/slices at
-// every level, so editor-format and compiler-format serializations of
-// the same generation converge in both parts.
-//
-// Parse failure returns the *-unparseable fallback markers, distinct
-// from every valid part; callers must treat them as mismatches, never
-// as equal (SymbolPartsParseable). Fields outside this projection
-// (UIDSeed, unknown top-level/entry/member keys, non-array sections)
-// are deliberately not fingerprinted -- a divergence from v1.0.21's
-// whole-symbol canonical hash, documented in README.
+// SymbolFingerprintParts splits EditorGenSymbol.json content into a stable
+// projection and a volatile generation token. ERes entries never
+// contribute IDs to the stable half; their values are sorted. The suffix
+// normalized before parsing keeps a registration-session change from
+// changing either identity. Parse failure returns distinct unparseable
+// markers that SymbolPartsParseable rejects.
 func SymbolFingerprintParts(data []byte) (string, string) {
 	norm := NormalizeSymbolBytes(data)
 	var root map[string]interface{}
@@ -237,89 +191,16 @@ func SymbolFingerprintParts(data []byte) (string, string) {
 	return stableHash, "generation:" + hex.EncodeToString(th[:])
 }
 
-// stripEResValues deletes Items[].Value from every ERes* entry in a
-// parsed symbol tree (in place). Used by SymbolCoreOfEgen: a
-// mid-regeneration live symbol whose ERes values are not yet written
-// must still core-match its completed snapshot generation.
-func stripEResValues(v interface{}) {
-	switch t := v.(type) {
-	case map[string]interface{}:
-		if name, ok := t["Name"].(string); ok && isEResName(name) {
-			if items, ok2 := t["Items"].([]interface{}); ok2 {
-				for _, it := range items {
-					if im, ok3 := it.(map[string]interface{}); ok3 {
-						delete(im, "Value")
-					}
-				}
-			}
-		}
-		for _, val := range t {
-			stripEResValues(val)
-		}
-	case []interface{}:
-		for _, e := range t {
-			stripEResValues(e)
-		}
-	}
-}
-
-// SymbolCoreOfEgen returns the stable hash computed with ERes item
-// Values stripped — the "core identity" of a generation, insensitive
-// to whether the editor has finished writing ERes values yet. The
-// bool result reports parseability (false on missing/unparseable).
-func SymbolCoreOfEgen(egenAbs string) (string, bool) {
-	data, err := os.ReadFile(filepath.Join(egenAbs, EditorGenSymbolName))
-	if err != nil {
-		return "", false
-	}
-	var root interface{}
-	if json.Unmarshal(data, &root) != nil {
-		return "", false
-	}
-	stripEResValues(root)
-	stripped, err := json.Marshal(root)
-	if err != nil {
-		return "", false
-	}
-	stable, _ := SymbolFingerprintParts(stripped)
-	if stable == SymbolStableUnparseable {
-		return "", false
-	}
-	return stable, true
-}
-
-// SymbolPartsParseable reports whether both parts came from a
-// parseable symbol (neither empty nor an unparseable fallback). The
-// reg gate requires this in addition to equality: two identical
-// unparseable symbols must never pass as "equal".
+// SymbolPartsParseable reports whether both parts came from a parseable
+// symbol (neither empty nor an unparseable fallback). Two identical
+// unparseable symbols must never pass as equal.
 func SymbolPartsParseable(stableHash, generationToken string) bool {
 	return stableHash != "" && generationToken != "" &&
 		stableHash != SymbolStableUnparseable && generationToken != SymbolGenerationUnparseable
 }
 
-// SymbolPartsOfEgen reads EditorGenSymbol.json under egenAbs and
-// returns its fingerprint parts; a missing/unreadable file yields the
-// unparseable fallbacks.
-func SymbolPartsOfEgen(egenAbs string) (string, string) {
-	data, err := os.ReadFile(filepath.Join(egenAbs, EditorGenSymbolName))
-	if err != nil {
-		return SymbolStableUnparseable, SymbolGenerationUnparseable
-	}
-	return SymbolFingerprintParts(data)
-}
-
-// GenerationTokenOfEgen is the generation-token half of
-// SymbolPartsOfEgen, for store-time persistence into Meta.
-func GenerationTokenOfEgen(egenAbs string) string {
-	_, token := SymbolPartsOfEgen(egenAbs)
-	return token
-}
-
 // NormalizeSymbolBytes rewrites every registration ID suffix to a
-// constant, so EditorGenSymbol.json content compares equal across
-// editor sessions (the suffix is minted per session; the rest is the
-// registration content). Suffix characters consumed are [0-9A-Za-z]
-// only (v1 behaviour, kept exactly).
+// constant so EditorGenSymbol.json compares equal across editor sessions.
 func NormalizeSymbolBytes(data []byte) []byte {
 	out := make([]byte, 0, len(data))
 	i := 0

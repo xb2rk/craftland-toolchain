@@ -4,6 +4,7 @@
 package snapshot
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -46,6 +47,15 @@ func Load(opts LoadOptions) (contract.PreparedInputs, error) {
 // LoadWithContext is Load plus the pinned generation context it already
 // harvested, avoiding a second toolchain/library read in the backend.
 func LoadWithContext(opts LoadOptions) (contract.PreparedInputs, *generation.Context, error) {
+	return LoadWithContextContext(context.Background(), opts)
+}
+
+// LoadWithContextContext is LoadWithContext with cooperative cancellation
+// while scanning snapshot files.
+func LoadWithContextContext(reqCtx context.Context, opts LoadOptions) (contract.PreparedInputs, *generation.Context, error) {
+	if err := reqCtx.Err(); err != nil {
+		return contract.PreparedInputs{}, nil, err
+	}
 	in := contract.PreparedInputs{
 		ProjectID:    opts.ProjectID,
 		Kind:         opts.Kind,
@@ -89,7 +99,7 @@ func LoadWithContext(opts LoadOptions) (contract.PreparedInputs, *generation.Con
 		return in, nil, fmt.Errorf("snapshot: compiler binary: %w", err)
 	}
 
-	sources, err := scanFiles(in.AssetsDir, func(rel string) bool {
+	sources, err := scanFiles(reqCtx, in.AssetsDir, func(rel string) bool {
 		switch strings.ToLower(filepath.Ext(rel)) {
 		case ".fcg", ".fcc", ".fcgt":
 			return true
@@ -99,7 +109,7 @@ func LoadWithContext(opts LoadOptions) (contract.PreparedInputs, *generation.Con
 	if err != nil {
 		return in, nil, fmt.Errorf("snapshot: assets: %w", err)
 	}
-	editorFiles, err := scanFiles(in.EditorGenDir, func(rel string) bool {
+	editorFiles, err := scanFiles(reqCtx, in.EditorGenDir, func(rel string) bool {
 		return true
 	})
 	if err != nil {
@@ -163,20 +173,26 @@ func VerifyWithContext(in contract.PreparedInputs) (*generation.Context, error) 
 // VerifyWithContextRegistry is VerifyWithContext with an optional dialect
 // registry, used by hermetic tests and alternate reviewed toolchains.
 func VerifyWithContextRegistry(in contract.PreparedInputs, registry *dialect.Registry) (*generation.Context, error) {
+	return VerifyWithContextRegistryContext(context.Background(), in, registry)
+}
+
+// VerifyWithContextRegistryContext is VerifyWithContextRegistry with
+// cooperative cancellation.
+func VerifyWithContextRegistryContext(ctx context.Context, in contract.PreparedInputs, registry *dialect.Registry) (*generation.Context, error) {
 	opts := LoadOptions{
 		ProjectID: in.ProjectID, Kind: in.Kind, Root: in.Root,
 		AssetsDir: in.AssetsDir, EditorGenDir: in.EditorGenDir,
 		CompilerPath: in.CompilerPath, ToolchainDir: in.ToolchainDir,
 		Debug: in.Debug, Optimize: in.Optimize, Registry: registry,
 	}
-	fresh, ctx, err := LoadWithContext(opts)
+	fresh, ctx2, err := LoadWithContextContext(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
 	if err := comparePrepared(in, fresh); err != nil {
 		return nil, fmt.Errorf("snapshot: %w", err)
 	}
-	return ctx, nil
+	return ctx2, nil
 }
 
 func comparePrepared(want, got contract.PreparedInputs) error {
@@ -227,10 +243,13 @@ func equalFiles(a, b []contract.SourceFile) bool {
 	return true
 }
 
-func scanFiles(root string, include func(rel string) bool) ([]contract.SourceFile, error) {
+func scanFiles(ctx context.Context, root string, include func(rel string) bool) ([]contract.SourceFile, error) {
 	var out []contract.SourceFile
 	err := filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {
 		if err != nil {
+			return err
+		}
+		if err := ctx.Err(); err != nil {
 			return err
 		}
 		if d.IsDir() {

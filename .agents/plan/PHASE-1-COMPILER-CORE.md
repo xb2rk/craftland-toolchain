@@ -59,6 +59,7 @@
 - **Bug fixes:** validator nhận generic structural declaration (`declare=16`, empty name) và external EditorGen graph link; parity bind event derived types; so `ModuleDepend` không phụ thuộc thứ tự.
 - **Tối ưu:** in-process builtin index cache theo hash toolchain; warm compile ~74 ms/43 MB so với ~428 ms/176 MB trước đó; cold parse ~363 ms/134 MB (để R2 xử lý bằng cache đĩa/L1); bỏ hướng parse thư viện song song vì tăng allocation do DFA cache riêng từng parser.
 - **Dọn legacy:** xóa dead code emit/write bundle/ground truth, rename `labBundle` → `bundleBuilder`, đổi env profile; tách `loadCallables` sang `builtin_libraries.go`; thêm injectable `dialect.Registry`.
+- **Refactor R1.2:** tách `index.go`, `emitgraph.go`, `binding.go`, `manifest.go`, `validate.go` thành các file chuyên trách; bỏ driver lab và delta shadow analysis không dùng; thu gọn `internal/generation` chỉ còn toolchain/EditorGen/registry/validator dùng bởi compiler; truyền `context.Context` qua snapshot/index/generate (`TestHermeticCompileCanceledContext`).
 - **Bằng chứng:** `E-004`.
 
 ## Không làm trong R1
