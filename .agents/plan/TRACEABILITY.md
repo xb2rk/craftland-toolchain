@@ -2,7 +2,7 @@
 
 - **Ngày:** 2026-12-18
 - **Cập nhật:** khi hoàn thành phase hoặc thêm yêu cầu/test mới.
-- **Trạng thái:** R0, R1, R1.1/R1.2 và R2 core (cache L1/L3 + wrapper) đạt gate; T3 Studio/pilot tiếp theo ở R3.
+- **Trạng thái:** R0, R1, R1.1/R1.2 và R2 core (cache L1/L3 + wrapper) đạt gate, bao gồm PVZ thật parity T2 (`E-006`); R3 (HIT fast-path + shadow/pilot/rollback + T3 Studio) tiếp theo.
 - Ký hiệu: `Unit` là nơi hiện thực chính; `Test/Gate` là bằng chứng bắt buộc; `Phase` là lúc phải xanh.
 
 | ID     | Yêu cầu                                                               | Unit / package                                                    | Test / Gate                                                                                                                                                                                                                                                                              | Phase           |

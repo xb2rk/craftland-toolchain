@@ -29,8 +29,10 @@
 - [x] L3: roundtrip, producer namespace, tamper file/metadata/trailing/extra/missing/stale, `StringCollection.json` reject, path traversal reject, atomic stage cleanup, concurrent Put/Get, prune oldest + protect recently used.
 - [x] Wrapper: argv/delegated table, Preview compile → cache hit + atomic swap, Publish/`-c` delegate stock, snapshot/compile/validation/output/symbol fallback, cache corruption rebuild + warning, project lock busy/serialization, concurrent builds an toàn, telemetry schema, `findStockCompiler`.
 - [x] T2 corpus 19/19 canonical parity vẫn xanh sau refactor/cache (`TestParityCorpusWithStock`).
+- [x] T2 project PVZ thật: `TestParityProjectWithStock` **PASS** (110.43s) sau khi EditorGenLib được build lại (322 file nguồn / 5,066,119 bytes; `EditorGenSymbol.json` SHA-256 `06DC0BEA...`, `EditorGenLib.fcc` SHA-256 `6F5B4B5B...`); `E-006`.
 - [x] Smoke thật với stock OB56 + toolchain thật trên fixture mini: Preview lần đầu `emitter-compile` exit 0, lần hai `emitter-cache-hit` exit 0, 5 entry L1 được tạo; Publish route `stock-direct` giữ nguyên exit code stock.
-- [ ] T3 Studio/PVZ thật trong editor + Run Game + rollback binary (thuộc R3; project PVZ hiện bị stock reject tại `Client_PlantSkillFxData.fcg:58:58`, không phải lỗi emitter).
+- [x] Smoke thật wrapper trên bản copy PVZ (322 file nguồn): Preview cold `emitter-compile` exit 0 (~24.3s, 323 output files/22.2 MB, 322 L1 entries); HIT `emitter-cache-hit` exit 0 (~4.1s); warm-edit 1 file `emitter-compile` exit 0 (~14.1s, 323 L1 entries). `E-006`.
+- [ ] T3 Studio/PVZ thật trong editor + Run Game + rollback binary (thuộc R3; PVZ parity/CLI đã chạy lại).
 - [ ] Machine-wide cross-process parse slot semaphore: hiện cap worker trong process + project lock; để R3 nếu đo thấy tranh CPU giữa nhiều project.
 
 ## Benchmark L1 (hermetic mini, 4 worker, cùng máy)
