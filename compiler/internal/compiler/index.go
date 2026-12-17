@@ -416,37 +416,56 @@ func indexSourceFile(root, path string, keepGraphs bool, parser *sourceParser, p
 	}
 	src := string(data)
 	digest := digestHex(data)
-	var tree *gnode
-	var errs int
+	graphFile := filepath.Ext(path) == ".fcg"
+	key := ""
+	var fi *FileIndex
 	loaded := false
 	if cache != nil {
-		key := parseCacheKey(cacheScope, digest)
+		key = parseCacheKey(cacheScope, digest)
 		start = profile.start()
 		if cached, ok := cache.load(key, digest, cacheScope); ok {
 			profile.record("parseCacheHit", start)
-			tree = cached
-			loaded = true
+			if graphFile && keepGraphs && cached.graphTree == nil {
+				// A graph entry without its lowering tree is unusable; rebuild
+				// fail-closed instead of lowering from a partial cache entry.
+				cache.remove(key)
+			} else {
+				cached.Path = path
+				for i := range cached.Decls {
+					cached.Decls[i].file = path
+				}
+				if !keepGraphs {
+					cached.graphTree = nil
+				}
+				fi = cached
+				loaded = true
+			}
 		} else {
 			profile.record("parseCacheMiss", start)
 		}
-		if !loaded {
-			start = profile.start()
-			tree, errs = parser.parse(src)
-			profile.record("parseIndex", start)
-			if errs == 0 {
-				cache.store(key, digest, cacheScope, tree)
-			}
-		}
-	} else {
+	}
+	if !loaded {
+		var tree *gnode
+		var errs int
 		start = profile.start()
 		tree, errs = parser.parse(src)
 		profile.record("parseIndex", start)
-	}
-	start = profile.start()
-	fi := indexParsedFile(path, src, tree, errs)
-	profile.record("index", start)
-	if keepGraphs && filepath.Ext(path) == ".fcg" {
-		fi.graphTree = tree
+		start = profile.start()
+		fi = indexParsedFile(path, src, tree, errs)
+		profile.record("index", start)
+		if keepGraphs && graphFile {
+			fi.graphTree = tree
+		}
+		if cache != nil && errs == 0 {
+			if key == "" {
+				key = parseCacheKey(cacheScope, digest)
+			}
+			var storeTree *gnode
+			if graphFile {
+				storeTree = tree
+			}
+			cache.store(key, digest, cacheScope, fi, storeTree)
+		}
 	}
 	return fi, nil
 }

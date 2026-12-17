@@ -98,13 +98,17 @@ func (b *Backend) Compile(ctx context.Context, in contract.PreparedInputs, opts 
 	if workers <= 0 {
 		workers = 1
 	}
+	var parseCache *l1ParseCache
+	if opts.ParseCacheDir != "" {
+		parseCache = openParseCache(opts.ParseCacheDir)
+	}
 
 	start = profile.start()
 	editor, err := loadEditorSnapshot(genCtx, emitterContract{
 		TupleAssembly:   d.Features.TupleAssembly,
 		EnforcePlatform: d.Features.EnforcePlatform,
 		IndexedUpdate:   d.Features.IndexedUpdate,
-	}, in.EditorGenDir)
+	}, in.EditorGenDir, parseCache.sub("_editorgen"), editorGenKeySalt(in.EditorGenFiles))
 	profile.record("loadEditor", start)
 	if err != nil {
 		return fail(err, nil)
@@ -124,7 +128,7 @@ func (b *Backend) Compile(ctx context.Context, in contract.PreparedInputs, opts 
 		compilerHash:  in.CompilerHash,
 		librariesHash: in.LibrariesHash,
 		mirrorHash:    in.MirrorHash,
-	})
+	}, parseCache.sub("_builtin"))
 	profile.record("loadBuiltin", start)
 	if err != nil {
 		return fail(err, nil)
@@ -132,10 +136,6 @@ func (b *Backend) Compile(ctx context.Context, in contract.PreparedInputs, opts 
 	roles, err := bs.operandRoles(profileOperandRoles(editor.profile))
 	if err != nil {
 		return fail(err, nil)
-	}
-	var parseCache *l1ParseCache
-	if opts.ParseCacheDir != "" {
-		parseCache = openParseCache(opts.ParseCacheDir)
 	}
 	idx, err := buildProjectIndexCached(ctx, in.AssetsDir, true, profile, workers, parseCache, d.ID)
 	if err != nil {

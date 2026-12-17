@@ -5,7 +5,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -70,45 +69,6 @@ type editorSymbols struct {
 			Graphs []editorGraphSymbol
 		}
 	}
-}
-
-func loadEditorSnapshot(ctx *generation.Context, contract emitterContract, dir string) (*editorSnapshot, error) {
-	file := filepath.Join(dir, generation.EditorGenSymbolName)
-	data, err := os.ReadFile(file)
-	if err != nil {
-		return nil, err
-	}
-	s, v := generation.SymbolFingerprintParts(data)
-	if s != ctx.Symbol.Stable || v != ctx.Symbol.Volatile {
-		return nil, fmt.Errorf("EditorGen symbol changed while pairing")
-	}
-	library, err := os.ReadFile(filepath.Join(dir, editorGenLibrary))
-	if err != nil {
-		return nil, err
-	}
-	e, err := parseEditorSnapshot(ctx, data, library)
-	if err != nil {
-		return nil, err
-	}
-	e.directory = dir
-	e.contract = contract
-	for _, file := range e.libraries {
-		if file == editorGenLibrary {
-			continue
-		}
-		digest, err := generation.HashFileHex(filepath.Join(dir, file))
-		if err != nil {
-			return nil, fmt.Errorf("pair EditorGen library %s: %w", file, err)
-		}
-		e.files[file] = digest
-	}
-	for name, digest := range e.files {
-		verified, err := generation.HashFileHex(filepath.Join(dir, name))
-		if err != nil || verified != digest {
-			return nil, fmt.Errorf("EditorGen input changed while pairing: %s", name)
-		}
-	}
-	return e, nil
 }
 
 func parseEditorSnapshot(ctx *generation.Context, data, library []byte) (*editorSnapshot, error) {
