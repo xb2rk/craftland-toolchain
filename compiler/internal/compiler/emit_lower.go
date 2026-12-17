@@ -63,7 +63,7 @@ func sameParams(a, b []Param) bool {
 
 func (c *graphCtx) lowerOperand(op typedOperand) *wire.Msg {
 	if op.componentView != 0 {
-		if f := c.alloc.graphFacts(c.file); f != nil {
+		if f := c.graphFacts(); f != nil {
 			f.components[op.componentView] = true
 		}
 	}

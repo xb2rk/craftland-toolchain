@@ -44,7 +44,7 @@ func (c *graphCtx) bindEditorEnum(expr *gnode) (typedOperand, bool) {
 	id := e.types[owner]
 	if e.enumTypes[id] == owner {
 		out.enumLocal = id
-		c.alloc.recordEnum(c.file, out, recordsBareEnumType(expr, qualifier))
+		c.recordEnum(out, recordsBareEnumType(expr, qualifier))
 	}
 	return out, true
 }

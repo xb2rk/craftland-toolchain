@@ -403,7 +403,7 @@ func (c *graphCtx) bindExpectedType(expr *gnode, expected sourceType) (typedOper
 }
 
 func (c *graphCtx) eventOperand(id uint64) typedOperand {
-	if facts := c.alloc.graphFacts(c.file); facts != nil {
+	if facts := c.graphFacts(); facts != nil {
 		facts.events[id] = true
 	}
 	return typedOperand{typ: "EventID", event: id}

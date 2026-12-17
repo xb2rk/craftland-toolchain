@@ -77,7 +77,7 @@ func TestHermeticCompileDeterministicAcrossWorkers(t *testing.T) {
 	in, tc := hermeticFixture(t, "mini")
 	backend := NewBackendWithRegistry(tc.Registry)
 	var base contract.VerifiedBundle
-	for i, workers := range []int{1, 2, 4, 1} {
+	for i, workers := range []int{1, 2, 4, 8, 1} {
 		bundle, err := backend.Compile(context.Background(), in, contract.CompileOptions{Workers: workers})
 		if err != nil {
 			t.Fatalf("workers=%d: %v", workers, err)

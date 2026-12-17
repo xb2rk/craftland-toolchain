@@ -131,6 +131,11 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 		slices.Sort(edges)
 		b.manifest.ScriptDepend[id] = dependencyRow{Scripts: slices.Compact(edges)}
 	}
+	// Bind every graph file first. Binding resolves names/scopes and records
+	// per-file facts but allocates no derived type IDs, so the symbol phase
+	// below can assign IDs in canonical file order before any lowering.
+	start = profile.start()
+	var bound []*boundGraph
 	for _, file := range idx.Order {
 		if err := ctx.Err(); err != nil {
 			return b, err
@@ -162,9 +167,36 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 				continue
 			}
 		}
+		bg := bindGraphFile(fi, tree, b.alloc, bs, idx)
+		if bg == nil {
+			b.diagnostics[file+":missing Graph message"] = true
+			continue
+		}
+		if b.alloc.facts != nil {
+			b.alloc.facts[file] = bg.facts
+		}
+		bound = append(bound, bg)
+	}
+	profile.record("bindGraph", start)
+
+	start = profile.start()
+	for _, bg := range bound {
+		resolveBoundGraphTypes(bg, b.alloc, bs, idx)
+	}
+	b.alloc.freezeTypes()
+	profile.record("resolveSymbols", start)
+
+	for _, bg := range bound {
+		if err := ctx.Err(); err != nil {
+			return b, err
+		}
+		file := bg.file
 		start = profile.start()
-		g := emitGraphFile(fi, tree, b.alloc, bs, idx, b.diagnostics)
+		g := lowerGraphFile(bg, b.alloc, bs, idx)
 		profile.record("bindLower", start)
+		for diag := range bg.unresolved {
+			b.diagnostics[diag] = true
+		}
 		start = profile.start()
 		graphBytes, err := encodeCandidate(g, "Graph")
 		if err != nil {
@@ -207,6 +239,11 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 					elements[kind][value] = true
 				}
 			}
+		}
+	}
+	if len(b.alloc.missingTypes) != 0 {
+		for key := range b.alloc.missingTypes {
+			b.diagnostics["unprepared type: "+key] = true
 		}
 	}
 	for kind, values := range elements {
