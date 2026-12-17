@@ -39,9 +39,10 @@ func TestHermeticSymbolPhaseDeterministic(t *testing.T) {
 func TestFrozenTypeTableRejectsLateAllocation(t *testing.T) {
 	a := &allocResult{
 		SeedEff:  100,
-		next:     100,
 		reserved: map[uint64]bool{},
 		Types:    map[string]uint64{},
+		Props:    map[string]uint64{},
+		Events:   map[string]uint64{},
 		derived:  map[string]derivedType{},
 	}
 	first := a.internType(`List["int"]`, "List", []uint64{scalarInt})

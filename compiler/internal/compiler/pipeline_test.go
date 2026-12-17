@@ -72,14 +72,27 @@ func TestAllocatorDeterministic(t *testing.T) {
 	if clamped.SeedEff != 100000 {
 		t.Fatalf("clamped seedEff = %d", clamped.SeedEff)
 	}
-	min := uint64(^uint64(0))
-	for _, id := range clamped.Types {
-		if id < min {
-			min = id
-		}
+	if !reflect.DeepEqual(a.Types, b.Types) || !reflect.DeepEqual(a.Props, b.Props) || !reflect.DeepEqual(a.Events, b.Events) {
+		t.Fatalf("stable allocation changed:\n%+v\n%+v", a, b)
 	}
-	if min != 100001 {
-		t.Fatalf("first type id = %d, want 100001", min)
+	seen := map[uint64]string{}
+	for name, id := range clamped.Types {
+		if id <= clamped.SeedEff || id > stableMaxID {
+			t.Fatalf("type %s id %d outside (%d, 2^53-1]", name, id, clamped.SeedEff)
+		}
+		if old := seen[id]; old != "" {
+			t.Fatalf("id %d collision between %s and %s", id, old, name)
+		}
+		seen[id] = "type:" + name
+	}
+	for name, id := range clamped.Props {
+		if id <= clamped.SeedEff || id > stableMaxID {
+			t.Fatalf("prop %s id %d outside (%d, 2^53-1]", name, id, clamped.SeedEff)
+		}
+		if old := seen[id]; old != "" {
+			t.Fatalf("id %d collision between %s and %s", id, old, name)
+		}
+		seen[id] = "prop:" + name
 	}
 	if len(a.Types) != 2 {
 		t.Fatalf("types = %v", a.Types)

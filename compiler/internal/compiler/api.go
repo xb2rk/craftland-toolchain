@@ -17,7 +17,8 @@ import (
 // reads the pinned toolchain libraries and EditorGen snapshot but never
 // spawns the stock compiler executable.
 type Backend struct {
-	registry *dialect.Registry
+	registry   *dialect.Registry
+	graphCache *l2GraphCache // optional test hook; nil opens cache from CompileOptions
 }
 
 // NewBackend returns a reusable emitter backend using the embedded dialect
@@ -102,6 +103,12 @@ func (b *Backend) Compile(ctx context.Context, in contract.PreparedInputs, opts 
 	if opts.ParseCacheDir != "" {
 		parseCache = openParseCache(opts.ParseCacheDir)
 	}
+	var graphCache *l2GraphCache
+	if b != nil && b.graphCache != nil {
+		graphCache = b.graphCache
+	} else {
+		graphCache = openL2GraphCache(parseCache)
+	}
 
 	start = profile.start()
 	editor, err := loadEditorSnapshot(genCtx, emitterContract{
@@ -142,7 +149,7 @@ func (b *Backend) Compile(ctx context.Context, in contract.PreparedInputs, opts 
 		return fail(err, nil)
 	}
 	start = profile.start()
-	bundle, err := generateBundleModeContext(ctx, idx, in.AssetsDir, bs, editor, roles, b.registry, in.Debug, workers)
+	bundle, err := generateBundleModeContext(ctx, idx, in.AssetsDir, bs, editor, roles, b.registry, in.Debug, workers, identity, graphCache)
 	profile.record("generateBundle", start)
 	if err != nil {
 		return fail(err, nil)

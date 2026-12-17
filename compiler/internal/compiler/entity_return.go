@@ -48,10 +48,10 @@ func (c *graphCtx) returnTypeID(t sourceType) uint64 {
 			return id
 		}
 		if key := entityReturnClass(typ, c.bs, c.alloc.editor); key != "" {
-			return c.alloc.internType(key, "entity", nil)
+			return c.internType(key, "entity", nil)
 		}
 		if key := c.functionResultClass(t); key != "" {
-			return c.alloc.internType(key, "func", nil)
+			return c.internType(key, "func", nil)
 		}
 	}
 	if c.builtinEnumStorage(file, typ) != 0 {
