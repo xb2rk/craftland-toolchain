@@ -288,6 +288,61 @@ func TestNegativeControls(t *testing.T) {
 	})
 }
 
+func TestParallelValidationDeterministic(t *testing.T) {
+	s := setupValid(t)
+	for _, workers := range []int{0, 1, 2, 4, 8} {
+		opts := optionsFor(s, cloneFiles(s.files))
+		opts.Workers = workers
+		if err := validate.ValidateErr(opts); err != nil {
+			t.Fatalf("valid bundle rejected with workers=%d: %v", workers, err)
+		}
+	}
+
+	files := cloneFiles(s.files)
+	doc := decodeManifest(t, files)
+	inventory, _ := doc["GraphID2Path"].(map[string]any)
+	unused := uint64(0)
+	for id := s.ctx.Profile.Floor - 1; id > 1; id-- {
+		if s.ctx.ScalarNames()[id] == "" && len(s.ctx.Registry.TypeAliases[id]) == 0 && s.ctx.Registry.Enums[id] == "" {
+			unused = id
+			break
+		}
+	}
+	if unused == 0 {
+		t.Fatal("cannot find unused reserved type ID")
+	}
+	corrupted := 0
+	for gid := range inventory {
+		g := wire.DecodeMsg(wire.UnwrapBlob(files[gid]), "Graph")
+		fns := wire.MsgList(g, wire.GraphFieldFunctions)
+		if len(fns) == 0 {
+			continue
+		}
+		fns[0].V[wire.FuncCallerFieldReturnType] = []any{unused}
+		files[gid] = wire.WrapBlob(wire.EncodeMsg(g, "Graph"))
+		corrupted++
+	}
+	if corrupted == 0 {
+		t.Fatal("fixture has no graph functions to corrupt")
+	}
+	want := ""
+	for _, workers := range []int{1, 2, 4, 8} {
+		opts := optionsFor(s, cloneFiles(files))
+		opts.Workers = workers
+		err := validate.ValidateErr(opts)
+		if err == nil {
+			t.Fatalf("corrupted bundle accepted with workers=%d", workers)
+		}
+		if want == "" {
+			want = err.Error()
+			continue
+		}
+		if err.Error() != want {
+			t.Fatalf("workers=%d error changed: got %q, want %q", workers, err.Error(), want)
+		}
+	}
+}
+
 func TestUnknownTopLevelFileIsReported(t *testing.T) {
 	// A proof computed over an extra file still must fail structural checks:
 	// the validator rejects unreferenced graph-like blobs.
