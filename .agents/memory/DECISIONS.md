@@ -98,6 +98,14 @@
 - **Quyết định:** triển khai `PHASE-3-PERFORMANCE-INCREMENTAL.md` theo checkpoint nhỏ, commit riêng: A-low (single-pass encode/materialize, parallel validator, L1 index/toolchain cache, snapshot reuse) → A-big (tách symbol/ID khỏi lowering, parallel lowering) → A-hit timebox (L3 archive/output) → B1 (stable symbol IDs + L2 per-graph cache cho logic-only edit, fallback full fail-closed) → B2/B3 chỉ khi đo thấy cần. Không port merge/transform black-box của repo cũ. Parameterization/CLI làm có chọn lọc phục vụ wrapper/ops/test; Track B (ASAR/loader/devtools/Publish gate/patchmod) để sau khi Preview cutover ổn định, WASM chỉ lab + ADR.
 - **Hệ quả:** mỗi checkpoint phải có benchmark trước/sau, determinism 1/2/4/8 worker, corpus/PVZ parity xanh, fail-closed cache/mutation test, cập nhật plan/evidence/CHANGELOG; bước nào quá rủi ro/lợi ích thấp thì dừng và ghi lý do. Wrapper vẫn chỉ route/lock/telemetry/staging/fallback; Publish tiếp tục stock direct.
 
+## D-015 — Tự sinh EditorGenLib là hạng mục cuối, optional, có fallback Studio
+
+- **Ngày:** 2026-12-18
+- **Trạng thái:** Accepted (định hướng; chỉ triển khai sau khi Track A/cutover ổn định)
+- **Bối cảnh:** compiler hiện dùng `EditorGenLib.fcc` + `EditorGenSymbol.json` do Studio/EditorGen sinh; muốn giảm phụ thuộc Studio và có thể tái lập headless/hermetic.
+- **Quyết định:** thêm hạng mục P6/R6 "tự sinh EditorGenLib" ở cuối roadmap, optional. Phải nghiên cứu format/ID thực tế, viết generator + comparator với bản Studio, có fixture/corpus và ADR riêng; nếu không chứng minh tương đương (ID/semantics) thì fallback dùng bản Studio-generated, không đoán.
+- **Hệ quả:** không chặn R2.5/R3–R5; chỉ bắt đầu khi có thời gian và sau khi Preview ổn định; mọi thay đổi identity/cache do EditorGenLib sinh khác phải được đo và ghi evidence.
+
 ## D-013 — R2: public API `contract`/`backend`/`cache`, L1 parse cache đĩa, wrapper module riêng
 
 - **Ngày:** 2026-12-18
