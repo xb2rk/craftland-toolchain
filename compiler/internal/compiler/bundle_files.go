@@ -31,17 +31,21 @@ func (b *bundleBuilder) materializeFiles() (map[string][]byte, error) {
 	for _, group := range []struct {
 		schema, suffix string
 		blobs          map[string]*wire.Msg
+		encoded        map[string][]byte
 	}{
-		{"Assembly", ".fccb", b.assemblies}, {"Graph", "", b.graphs},
+		{"Assembly", ".fccb", b.assemblies, b.assemblyBytes}, {"Graph", "", b.graphs, b.graphBytes},
 	} {
 		for file, m := range group.blobs {
 			id, err := b.editor.blobID(file)
 			if err != nil {
 				return nil, err
 			}
-			bytes, err := encodeCandidate(m, group.schema)
-			if err != nil {
-				return nil, err
+			bytes := group.encoded[file]
+			if bytes == nil {
+				bytes, err = encodeCandidate(m, group.schema)
+				if err != nil {
+					return nil, err
+				}
 			}
 			files[id+group.suffix] = wire.WrapBlob(bytes)
 		}

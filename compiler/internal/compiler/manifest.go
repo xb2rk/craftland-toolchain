@@ -31,6 +31,7 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 	b := &bundleBuilder{
 		editor: e, alloc: allocateWithEditor(idx, e.profile.Symbol.Seed, e),
 		graphs: map[string]*wire.Msg{}, assemblies: map[string]*wire.Msg{},
+		graphBytes: map[string][]byte{}, assemblyBytes: map[string][]byte{},
 		manifest: newManifest(), diagnostics: map[string]bool{},
 		root: root, sourceDigests: map[string]string{},
 	}
@@ -86,11 +87,13 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 			}
 		}
 		if asm := emitAssemblyForFile(fi, emit); asm != nil {
-			if _, err := encodeCandidate(asm, "Assembly"); err != nil {
+			bytes, err := encodeCandidate(asm, "Assembly")
+			if err != nil {
 				b.diagnostics[file+":"+err.Error()] = true
 				continue
 			}
 			b.assemblies[file] = asm
+			b.assemblyBytes[file] = bytes
 		}
 	}
 	ids, err := assemblyBindings(b.assemblies)
@@ -163,7 +166,8 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 		g := emitGraphFile(fi, tree, b.alloc, bs, idx, b.diagnostics)
 		profile.record("bindLower", start)
 		start = profile.start()
-		if _, err := encodeCandidate(g, "Graph"); err != nil {
+		graphBytes, err := encodeCandidate(g, "Graph")
+		if err != nil {
 			b.diagnostics[file+":"+err.Error()] = true
 			continue
 		}
@@ -193,6 +197,7 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 			b.manifest.ScriptDepend[id] = row
 		}
 		b.graphs[file] = g
+		b.graphBytes[file] = graphBytes
 		if f := b.alloc.facts[file]; f != nil {
 			for kind, values := range f.elements {
 				if elements[kind] == nil {
