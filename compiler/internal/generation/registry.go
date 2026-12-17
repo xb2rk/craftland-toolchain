@@ -164,14 +164,6 @@ func (c *Context) RoleOf(f *compwire.Msg) OperandRole {
 	return c.Roles()[name]
 }
 
-func (c *Context) OperandSpace(f *compwire.Msg, i int) string {
-	role := c.RoleOf(f)
-	if role.Position == i {
-		return role.Space
-	}
-	return ""
-}
-
 // A registered compiler has a reserved domain below the allocator floor.
 // The interval from the floor to UIDSeed may contain editor-owned partials
 // that still require owner and manifest checks, never blanket identity.
@@ -202,25 +194,10 @@ func (c *Context) StableOperand(space string, id uint64) bool {
 	}
 }
 
-// Editor symbols below the staged effective seed must not be translated
-// between two different numbers by positional pairing.
-func (c *Context) ProtectedID(id uint64) bool {
-	if c == nil {
-		return true
-	}
-	return id < max(c.Symbol.Seed, c.Profile.Floor)
-}
-
-// A declaration on both sides supplies the alias. A bare ID is never
-// sufficient to pick one of multiple names for an owner.
+// OwnerMatches reports whether a registered alias binds owner to name.
 func (c *Context) OwnerMatches(owner uint64, name string) bool {
 	if name == "" || c == nil {
 		return false
 	}
 	return slices.Contains(c.Registry.TypeAliases[owner], name)
 }
-
-// BuiltinScalarTypeNames is the exported alias for the generated
-// builtinScalarTypeNames table (builtin_types.go): the table itself
-// is generated, this alias is the wrapper-facing accessor.
-var BuiltinScalarTypeNames = builtinScalarTypeNames

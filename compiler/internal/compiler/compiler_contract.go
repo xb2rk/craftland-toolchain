@@ -1,36 +1,11 @@
 package compiler
 
-import (
-	"strings"
-
-	"craftland/compiler/internal/dialect"
-	"craftland/compiler/internal/generation"
-)
+import "strings"
 
 type emitterContract struct {
 	TupleAssembly   bool
 	EnforcePlatform bool
 	IndexedUpdate   bool
-}
-
-func compilerContract(exe, editorGen string) (*generation.Context, emitterContract, error) {
-	profiles, err := dialect.Profiles()
-	if err != nil {
-		return nil, emitterContract{}, err
-	}
-	ctx, err := generation.NewGenerationFromProfiles(exe, editorGen, profiles)
-	if err != nil {
-		return nil, emitterContract{}, err
-	}
-	d, err := dialect.DescriptorFor(ctx.Profile)
-	if err != nil {
-		return nil, emitterContract{}, err
-	}
-	return ctx, emitterContract{
-		TupleAssembly:   d.Features.TupleAssembly,
-		EnforcePlatform: d.Features.EnforcePlatform,
-		IndexedUpdate:   d.Features.IndexedUpdate,
-	}, nil
 }
 
 func declarationPlatform(decl *gnode) string {

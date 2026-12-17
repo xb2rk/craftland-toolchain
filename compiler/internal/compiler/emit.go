@@ -23,7 +23,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 
@@ -235,11 +234,6 @@ func (c *emitCtx) baseTypeIDOf(text string) uint64 {
 	}
 	c.unres("unresolved-type:" + text)
 	return 0
-}
-
-type emitResult struct {
-	Files      int      `json:"files"`
-	Unresolved []string `json:"unresolved,omitempty"`
 }
 
 // emitAssemblyForFile builds the Assembly Msg for one indexed file, or
@@ -455,55 +449,4 @@ func displayPath(file string) string {
 		return "./" + file
 	}
 	return "./Assets/" + file
-}
-
-// emitAssemblies writes .fccb files for every assembly-shaped header
-// file in idx into outDir. Blob filenames use the stock convention
-// (base64 of display path seed is opaque; consumers key by manifest,
-// which this slice does not generate yet — canonical comparison maps
-// by OriginalScriptPath instead).
-func emitAssemblies(idx *ProjectIndex, alloc *allocResult, bs *builtinSymbol, outDir string) (*emitResult, error) {
-	ctx := &emitCtx{alloc: alloc, bs: bs, unresolved: map[string]bool{}}
-	res := &emitResult{}
-	for _, file := range idx.Order {
-		fi := idx.Files[file]
-		ctx.file = file
-		asm := emitAssemblyForFile(fi, ctx)
-		if asm == nil {
-			continue
-		}
-		blob := wire.WrapBlob(wire.EncodeMsg(asm, "Assembly"))
-		if err := os.MkdirAll(outDir, 0o755); err != nil {
-			return res, err
-		}
-		name := strings.ReplaceAll(filepath.Base(file), filepath.Ext(file), "") + ".fccb"
-		if err := os.WriteFile(filepath.Join(outDir, name), blob, 0o644); err != nil {
-			return res, err
-		}
-		res.Files++
-	}
-	for u := range ctx.unresolved {
-		res.Unresolved = append(res.Unresolved, u)
-	}
-	sort.Strings(res.Unresolved)
-	return res, nil
-}
-
-func runEmit(projectRoot, builtinPath, outDir string, seed uint64) {
-	idx, err := indexProject(projectRoot)
-	if err != nil {
-		panic(err)
-	}
-	bs, err := loadBuiltinSymbol(builtinPath)
-	if err != nil {
-		panic(err)
-	}
-	alloc := allocate(idx, seed)
-	res, err := emitAssemblies(idx, alloc, bs, outDir)
-	if err != nil {
-		panic(err)
-	}
-	enc := json.NewEncoder(os.Stdout)
-	enc.SetEscapeHTML(false)
-	_ = enc.Encode(res)
 }

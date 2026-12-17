@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync/atomic"
 )
 
 // Reviewed toolchains are data. A matching executable alone is insufficient:
@@ -26,10 +25,7 @@ type OperandRole struct {
 	Space    string
 	Position int
 }
-type Record struct {
-	ID, Parent, Input, Profile, Registry, Stable, Volatile, Manifest string
-	Seed, EffectiveSeed                                              uint64
-}
+
 type Context struct {
 	Exe          string
 	Profile      Compatibility
@@ -44,16 +40,8 @@ type SymbolIdentity struct {
 	Stable, Volatile string
 }
 
-// One wrapper process serves one compiler invocation. Pin one immutable
-// context before starting any shard. Never overwrite a running generation.
-var ProcessGeneration atomic.Pointer[Context]
-
-// Current returns the pinned process generation, or nil when unset.
-func Current() *Context { return ProcessGeneration.Load() }
-
-const RegistryFile = "registry.json"
-
 func DigestBytes(b []byte) string { return fmt.Sprintf("%x", sha256.Sum256(b)) }
+
 func JsonDigest(v any) string {
 	b, err := json.Marshal(v)
 	if err != nil {
@@ -61,6 +49,7 @@ func JsonDigest(v any) string {
 	}
 	return DigestBytes(b)
 }
+
 func ReadIdentity(eg string) (SymbolIdentity, error) {
 	b, err := os.ReadFile(filepath.Join(eg, EditorGenSymbolName))
 	if err != nil {
@@ -76,6 +65,7 @@ func ReadIdentity(eg string) (SymbolIdentity, error) {
 	}
 	return SymbolIdentity{*doc.NameSpace.UIDSeed, s, v}, nil
 }
+
 func ReadToolchain(exe string) (Toolchain, map[string][]byte, []byte, error) {
 	var tc Toolchain
 	hash, err := HashFileHex(exe)
@@ -118,9 +108,8 @@ func ReadToolchain(exe string) (Toolchain, map[string][]byte, []byte, error) {
 	return tc, raw, data, nil
 }
 
-// NewGenerationFromProfiles pins a local consumer's explicitly reviewed
-// profiles alongside the exact toolchain and EditorGen input. The wrapper
-// continues to use only its embedded production profiles.
+// NewGenerationFromProfiles pins a consumer's explicitly reviewed profiles
+// alongside the exact toolchain and EditorGen input.
 func NewGenerationFromProfiles(exe, eg string, profiles []Compatibility) (*Context, error) {
 	tc, files, b, err := ReadToolchain(exe)
 	if err != nil {
@@ -155,45 +144,3 @@ func NewGenerationFromProfiles(exe, eg string, profiles []Compatibility) (*Conte
 	}
 	return &Context{Exe: exe, Profile: *matched, ProfileHash: JsonDigest(matched), Registry: r, Encoded: encoded, RegistryHash: DigestBytes(encoded), Symbol: s}, nil
 }
-func (c *Context) Compatible(eg string) bool {
-	s, err := ReadIdentity(eg)
-	return err == nil && s.Seed == c.Symbol.Seed && s.Stable == c.Symbol.Stable
-}
-func (c *Context) Unchanged() bool {
-	tc, _, _, err := ReadToolchain(c.Exe)
-	return err == nil && c.Profile.Toolchain == tc
-}
-func (c *Context) Input(key string) string {
-	return JsonDigest([]any{key, c.ProfileHash, c.RegistryHash, c.Symbol.Seed, c.Symbol.Stable})
-}
-
-// CompatibleSnapshot reports whether the snapshot generation record g
-// (Meta.Generation) still matches the pinned process generation and
-// the on-disk registry.json/ScriptManifest.json hashes in dir. The
-// Meta-level stale-merge-binding check stays with the wrapper caller
-// (Meta is a wrapper store type); the wrapper shim passes
-// m.Generation, m.Key, m.CompilerHash, and m.GenerationToken here.
-func CompatibleSnapshot(dir string, g *Record, key, compilerHash, generationToken string) bool {
-	c := ProcessGeneration.Load()
-	if c == nil {
-		return g == nil
-	}
-	if g == nil || g.ID == "" || g.Input != key || g.Profile != c.ProfileHash || g.Registry != c.RegistryHash || compilerHash != c.Profile.Toolchain.Compiler || g.Seed != c.Symbol.Seed || g.EffectiveSeed != max(g.Seed, c.Profile.Floor) || g.Stable != c.Symbol.Stable || g.Volatile != generationToken {
-		return false
-	}
-	s, err := ReadIdentity(filepath.Join(dir, editorGenDirName))
-	if err != nil || s != (SymbolIdentity{g.Seed, g.Stable, g.Volatile}) {
-		return false
-	}
-	for path, want := range map[string]string{RegistryFile: g.Registry, filepath.Join(compiledDirName, ScriptManifestName): g.Manifest} {
-		if h, err := HashFileHex(filepath.Join(dir, path)); err != nil || h != want {
-			return false
-		}
-	}
-	return true
-}
-
-const (
-	editorGenDirName = "editorGen"
-	compiledDirName  = "compiled"
-)

@@ -1,6 +1,7 @@
 package compiler
 
 import (
+	"context"
 	"path/filepath"
 	"sync"
 )
@@ -40,4 +41,21 @@ func loadBuiltinIndex(toolchainDir string, key builtinCacheKey) (*builtinSymbol,
 		entry.symbol = bs
 	})
 	return entry.symbol, entry.err
+}
+
+// loadBuiltinIndexContext checks cancellation around the shared parse.
+// The cache stores only completed immutable results, never a canceled
+// partial parse.
+func loadBuiltinIndexContext(ctx context.Context, toolchainDir string, key builtinCacheKey) (*builtinSymbol, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	bs, err := loadBuiltinIndex(toolchainDir, key)
+	if err != nil {
+		return nil, err
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return bs, nil
 }

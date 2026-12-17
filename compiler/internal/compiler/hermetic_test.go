@@ -63,6 +63,16 @@ func TestHermeticCompileMini(t *testing.T) {
 	}
 }
 
+func TestHermeticCompileCanceledContext(t *testing.T) {
+	in, tc := hermeticFixture(t, "mini")
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, err := NewBackendWithRegistry(tc.Registry).Compile(ctx, in, contract.CompileOptions{Workers: 2})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("Compile canceled context error = %v, want context.Canceled", err)
+	}
+}
+
 func TestHermeticCompileDeterministicAcrossWorkers(t *testing.T) {
 	in, tc := hermeticFixture(t, "mini")
 	backend := NewBackendWithRegistry(tc.Registry)

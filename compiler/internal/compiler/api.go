@@ -71,7 +71,7 @@ func (b *Backend) Compile(ctx context.Context, in contract.PreparedInputs, opts 
 	if err := ctx.Err(); err != nil {
 		return fail(err, nil)
 	}
-	genCtx, err := snapshot.VerifyWithContextRegistry(in, b.registry)
+	genCtx, err := snapshot.VerifyWithContextRegistryContext(ctx, in, b.registry)
 	if err != nil {
 		return fail(err, nil)
 	}
@@ -106,11 +106,14 @@ func (b *Backend) Compile(ctx context.Context, in contract.PreparedInputs, opts 
 	if editor.profile.ProfileHash != in.ProfileHash || editor.profile.RegistryHash != in.RegistryHash {
 		return fail(fmt.Errorf("EditorGen pairing drifted from PreparedInputs"), nil)
 	}
+	if err := ctx.Err(); err != nil {
+		return fail(err, nil)
+	}
 	toolchainDir := in.ToolchainDir
 	if toolchainDir == "" {
 		toolchainDir = filepath.Dir(in.CompilerPath)
 	}
-	bs, err := loadBuiltinIndex(toolchainDir, builtinCacheKey{
+	bs, err := loadBuiltinIndexContext(ctx, toolchainDir, builtinCacheKey{
 		compilerHash:  in.CompilerHash,
 		librariesHash: in.LibrariesHash,
 		mirrorHash:    in.MirrorHash,
@@ -122,12 +125,15 @@ func (b *Backend) Compile(ctx context.Context, in contract.PreparedInputs, opts 
 	if err != nil {
 		return fail(err, nil)
 	}
-	idx, err := buildProjectIndex(in.AssetsDir, true, startBundleProfile(), workers)
+	idx, err := buildProjectIndexContext(ctx, in.AssetsDir, true, startBundleProfile(), workers)
 	if err != nil {
 		return fail(err, nil)
 	}
-	bundle, err := generateBundleMode(idx, in.AssetsDir, bs, editor, roles, b.registry, in.Debug)
+	bundle, err := generateBundleModeContext(ctx, idx, in.AssetsDir, bs, editor, roles, b.registry, in.Debug)
 	if err != nil {
+		return fail(err, nil)
+	}
+	if err := ctx.Err(); err != nil {
 		return fail(err, nil)
 	}
 	if len(bundle.diagnostics) != 0 {
