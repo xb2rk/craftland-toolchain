@@ -222,6 +222,27 @@
 - **Kết luận:** B1 đạt gate chức năng/fail-closed/parity/determinism: logic-only edit 1 graph giảm còn ~3.0 s wall (compile 2.12 s), HIT ~0.63 s; output/proof/identity khớp full compile; mọi thay đổi interface/EditorGen/toolchain/cache hỏng đều fallback full hoặc rebuild an toàn.
 - **Fixture/test/ADR cập nhật:** `compiler/internal/compiler/{alloc,types,emit,emitgraph,entity_return,manifest,symbol_phase,project_calls,api}.go`; `l2_graph_cache.go`; `{l2_graph_cache_test,l2_interface_test,stable_ids_test,pipeline_test,symbol_phase_test}.go`; `compiler/testdata/golden/{mini-hermetic,mini-synthetic}.json`; `DECISIONS.md` (`D-016`); `PHASE-3-PERFORMANCE-INCREMENTAL.md`; `TRACEABILITY.md`; `MASTER-PLAN.md`; `CONTEXT.md`; `CHANGELOG.md`.
 
+## E-012 - P2: parameter hóa backend/CLI + `crafttool bench|parity|cache` + cache management
+
+- **Ngày:** 2026-12-18
+- **Môi trường:** Windows 11; Go 1.27.5; Node 24.22.3; repo `craftland-toolchain`.
+- **Mục tiêu:** P2 — parameter hóa dialect/profile/toolchain/EditorGen/workers/cache/kind qua contract/backend/CLI; thêm `crafttool bench|parity|cache stats|clean|prune`; quản lý cache L3 an toàn; giữ wrapper mỏng, không phá contract.
+- **Lệnh:**
+  - `gofmt -w ...` các file P2
+  - `go test ./compiler/cmd/fcbackend ./compiler/cmd/fccache ./compiler/backend ./compiler/cache ./compiler/internal/dialect ./compiler/internal/snapshot ./tools/internal/crafttool ./wrapper/internal/fcwrap -count=1`
+  - `go run ./tools/cmd/crafttool cache stats|prune --max-bytes 0|clean --root %TEMP%/opencode-p2-cache-smoke`
+  - `go run ./tools/cmd/crafttool bench --benchtime=1x`
+  - `go run ./tools/cmd/crafttool verify` (sau format docs)
+- **Kết quả (2026-12-18):**
+  - **Thiết kế:** `dialect.LoadFile`/`Registry.Select`; `snapshot.LoadOptions` + `backend.LoadOptions` thêm `DialectProfilesPath` + `DialectID` (path runtime-only trong `PreparedInputs`, không vào identity; verify/compile dùng cùng registry; fail-closed nếu file thiếu/sai hoặc ID không khớp toolchain). `fcbackend` dùng public `backend.LoadInputs`/`backend.New`; precedence flag > env `FC_BACKEND_*` > default; thêm `-cache`, `-optimize`, `-profiles`, `-dialect`, giữ `-parseCache` alias; root/toolchain suy ra từ assets/compiler; worker >0 validate. `wrapper` thêm 2 env `FC_WRAPPER_DIALECT_PROFILES`/`FC_WRAPPER_DIALECT_ID` (đường dẫn chuẩn hóa theo cwd) nhưng vẫn chỉ route/lock/telemetry/output/fallback.
+  - **Cache management:** `cache.Store.Stats()` (entries/bytes/oldest/newest), `Clean()` (xóa mọi entry dưới `bundles/`, giữ lock/telemetry/L1), `Prune()` giữ nguyên; CLI `compiler/cmd/fccache stats|clean|prune`; `crafttool cache` chỉ delegate `go run ./compiler/cmd/fccache` nên logic cache vẫn nằm trong package `compiler/cache`.
+  - **Crafttool:** `bench` chạy `go test` benchmark (flag `--module/--package/--bench/--benchtime/--project/--compiler`; export `FC_TEST_*`), mặc định `BenchmarkCompileHermeticMini`; thêm `BenchmarkCompileProject` env-gated; `parity` chạy `TestParityCorpusWithStock|TestParityProjectWithStock` với env `FC_TEST_*`; `cache` stats/clean/prune; tất cả có test CLI/usage/merge env.
+  - **Tests:** fcbackend config precedence (env đầy đủ nhưng flag thắng; env workers rác bị bỏ qua khi flag hợp lệ; defaults suy dẫn; `-parseCache` fallback; lỗi missing/worker/kind/arg) + integration compile hermetic mini với profile JSON ngoài + cache + proof; backend alternate reviewed profile compile + dialect ID; dialect file/select/trailing/malformed; cache Stats/Clean giữ unrelated; wrapper env pass-through; crafttool help/usage/mergeEnv; fccache CLI usage/empty-root.
+  - **Smoke:** tất cả package test trên **PASS**; `crafttool cache` empty-root in `entries=0/bytes=0`, prune/clean `removed=0/freed=0`; `crafttool bench --benchtime=1x` PASS `BenchmarkCompileHermeticMini 42630300 ns/op 33764424 B/op`.
+  - **Regression/verify:** `crafttool verify` xanh (gofmt/vet/test 3 module + prettier) sau format docs; contract identity không đổi (field mới runtime-only `json:"-"`).
+- **Kết luận:** P2 đạt gate: parameter hóa backend/CLI có precedence rõ và fail-closed; crafttool có bench/parity/cache; cache L3 thống kê/xóa/prune an toàn; wrapper vẫn mỏng.
+- **Fixture/test/ADR cập nhật:** `compiler/{contract/contract.go,backend/backend.go,backend/backend_test.go,internal/snapshot/snapshot.go,internal/compiler/api.go,internal/compiler/benchmark_test.go,internal/dialect/dialect.go,internal/dialect/dialect_test.go,cache/cache.go,cache/cache_test.go,cmd/fcbackend/main.go,cmd/fcbackend/main_test.go,cmd/fccache/main.go,cmd/fccache/main_test.go}`; `tools/internal/crafttool/{crafttool.go,crafttool_test.go}`; `wrapper/internal/fcwrap/{run.go,run_test.go}`; README/compiler/tools/wrapper docs; `PHASE-3-PERFORMANCE-INCREMENTAL.md`; `TRACEABILITY.md`; `MASTER-PLAN.md`; `CONTEXT.md`; `CHANGELOG.md`; `DECISIONS.md` (`D-017`).
+
 ## Mẫu ghi mới
 
 ```text

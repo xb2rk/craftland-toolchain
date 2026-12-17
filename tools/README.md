@@ -2,8 +2,8 @@
 
 Go module `craftland/tools` — CLI `crafttool` làm entrypoint duy nhất cho dev/CI.
 
-- **Trạng thái:** R0 đã có `bootstrap`, `doctor`, `verify`, `version`, `help` + unit test.
-- **Stack:** Go 1.27.5 stdlib-only; chạy subprocess tới các unit (`go test`, `npm run ...`), không import domain compiler/ASAR.
+- **Trạng thái:** R0 + P2: `bootstrap`, `doctor`, `verify`, `bench`, `parity`, `cache stats|clean|prune`, `version`, `help` + unit test.
+- **Stack:** Go 1.27.5 stdlib-only; chạy subprocess tới các unit (`go test`, `npm run ...`, `go run ./compiler/cmd/fccache`), không import domain compiler/ASAR.
 
 ## Lệnh
 
@@ -12,6 +12,13 @@ go run ./tools/cmd/crafttool doctor
 go run ./tools/cmd/crafttool bootstrap
 go run ./tools/cmd/crafttool verify
 go run ./tools/cmd/crafttool verify --skip-format
+go run ./tools/cmd/crafttool bench
+go run ./tools/cmd/crafttool bench --project "C:\...\PlantsVsZombiesFCC" --bench BenchmarkCompileProject --benchtime 1x
+go run ./tools/cmd/crafttool parity
+go run ./tools/cmd/crafttool parity --project "C:\...\PlantsVsZombiesFCC" --test '^TestParityProjectWithStock$'
+go run ./tools/cmd/crafttool cache stats --root out/cache
+go run ./tools/cmd/crafttool cache prune --root out/cache --max-bytes 1073741824
+go run ./tools/cmd/crafttool cache clean --root out/cache
 go run ./tools/cmd/crafttool version
 ```
 
@@ -24,8 +31,9 @@ go run ./tools/cmd/crafttool version
 ## Kế hoạch bổ sung
 
 - `oracle`: chạy T2 differential với stock binary + corpus manifest ngoài Git (R1/R2).
-- `bench`: benchmark cold/HIT/warm-edit/RSS (R2/R5).
 - `pin`/`release`: sinh/verify `release/manifest.json` hash chéo unit (R3/R4).
 - `evidence`: tạo entry/log ngoài Git đúng mẫu.
+
+`bench`/`parity` nhận `--project`/`--editorgen`/`--compiler` và export env `FC_TEST_PROJECT`/`FC_TEST_EDITORGEN`/`FC_TEST_COMPILER`; `cache` delegate cho `compiler/cmd/fccache` để logic cache nằm trong package `compiler/cache`.
 
 Mã nguồn: `cmd/crafttool/main.go` (mỏng), `internal/crafttool/crafttool.go` (logic + test).

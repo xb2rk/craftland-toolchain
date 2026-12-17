@@ -1,6 +1,6 @@
 # Phase R2.5 - Performance hardening + Incremental L2
 
-- **Trạng thái:** Active (plan chốt 2026-12-18; triển khai theo checkpoint nhỏ, commit riêng từng bước).
+- **Trạng thái:** Active (P2 xong; R2.5 A/B1 xong, B2/B3 hoãn; bước tiếp theo P3 wrapper cutover/Studio).
 - **Phụ thuộc:** R0, R1, R1.1/R1.2, R2 core xanh (`E-001`..`E-006`).
 - **Mục tiêu:** đóng khoảng cách hiệu năng so với wrapper cũ mà vẫn giữ clean-room, deterministic, fail-closed, wrapper mỏng; đưa warm-edit logic-only xuống mức 1-2 s (mục tiêu mềm), full fallback nhanh hơn nhiều, HIT giữ ~0.3-0.6 s.
 - **Không mục tiêu:** port merge-serve/stub/parallel-iso/remap black-box của repo cũ; dùng emitter cho Publish; thêm dependency Go ngoài stdlib khi chưa có ADR; rewrite parser/ASAR/WASM trong phase này.
@@ -164,4 +164,5 @@ Track B không chặn P1/P2/P3; nhưng không nhảy sang ASAR/WASM/patchmod là
 - [x] **A-hit:** skipped theo timebox — HIT ổn định ~0.6 s, `cacheGet` 89 ms, `writeOutput` 321 ms; gộp archive 323 file không còn đáng (`E-010`).
 - [x] **B1:** stable IDs + L2 graph cache logic-only edit + fail-closed fallback (`E-011`): PVZ warm-edit 1 graph wall 3.0 s / compile 2.1 s (`graphCacheHits` 312, misses 1), HIT 0.63 s; output 323/323 trùng full compile.
 - [ ] **B2/B3:** hoãn theo số đo B1 — B2 không giúp logic-only edit (đã chỉ miss 1 graph) và interface edit hiếm; B3 validator incremental tiết kiệm ~0.9 s nhưng đánh đổi tính độc lập/fail-closed nên chỉ làm nếu cần gắt mục tiêu wall ≤2 s.
-- [ ] **P2/P3/P4/P5:** theo roadmap mục 7.
+- [x] **P2:** parameterized backend/CLI (alternate reviewed dialect profiles/ID + flag > env > default), `crafttool bench|parity|cache stats|clean|prune`, wrapper env dialect knobs; `E-012`.
+- [ ] **P3/P4/P5:** wrapper cutover/Studio (R3), corpus/reject parity mở rộng, Track B; theo roadmap mục 7.
