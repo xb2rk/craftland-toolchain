@@ -171,6 +171,30 @@
 - **Kết luận:** A-big-1 đạt gate: symbol/ID deterministic, lowering read-only với allocator frozen, output giữ nguyên byte-for-byte. Tiếp theo A-big-2: parallel hóa bind/lower + merge facts/unresolved/diagnostics theo thứ tự canon.
 - **Fixture/test/ADR cập nhật:** `compiler/internal/compiler/{alloc,types,dependency,binding,emitgraph,emit_lower,replication,enums,resource,manifest,symbol_phase}.go`; `symbol_phase_test.go`; `hermetic_test.go`; `compiler/testdata/fixtures/symbols/Assets/Symbols.fcg`; `PHASE-3-PERFORMANCE-INCREMENTAL.md`; `MASTER-PLAN.md` (thêm P6/R6 tự sinh EditorGenLib optional); `DECISIONS.md` (`D-015`).
 
+## E-010 - R2.5 A-big-2: parallel bind/lower, canonical merge; A-hit skipped theo số đo
+
+- **Ngày:** 2026-12-18
+- **Môi trường:** Windows 11; AMD Ryzen 7 8745H (8C/16T); Go 1.27.5; Node 24.22.3. Stock OB56 `3349e38d...` (1.14.0); toolchain thật `resources/LocalData/Utilities/UGCLanguage/release`; PVZ staged copy 322 source/5,066,119 bytes, output 323 file/22,237,127 bytes.
+- **Mục tiêu:** checkpoint A-big-2: worker pool bind + lower graph theo file, merge facts/unresolved/diagnostics/manifest theo thứ tự canonical; determinism 1/2/4/8 worker; race; profile `bindLower` giảm rõ; đánh giá A-hit theo số đo.
+- **Lệnh:**
+  - `go test -race ./compiler/internal/compiler -run 'TestHermetic|TestFrozen|TestParseCache' -count=1`
+  - `go test ./compiler/internal/compiler -run '^TestParityCorpusWithStock$' -count=1 -v` (19/19)
+  - `FC_TEST_PROJECT=...\PlantsVsZombiesFCC go test ./compiler/internal/compiler -run '^TestParityProjectWithStock$' -count=1 -v`
+  - `go test ./compiler/internal/validate ./compiler/cache ./wrapper/... -count=1`
+  - Build `wrapper/cmd/fcwrap`; PVZ staged 4 worker (`cache-abig2`): cold, warm-edit 1 file, HIT; chạy thêm workers 1 và 8 với cache/output riêng để so SHA-256 323 file với bản 4 worker.
+- **Kết quả (2026-12-18):**
+  - **Thiết kế:** `parallelForContext` claim việc bằng atomic index, kết quả ghi vào slot theo index; bind phase chạy `bindGraphFile` song song (không chạm shared map; facts/unresolved/scope per-file), sau join main mới gán `alloc.facts` theo thứ tự `idx.Order`; `resolveBoundGraphTypes` + `freezeTypes` vẫn tuần tự canonical; lower phase chạy `lowerGraphFile` + `encodeCandidate` + `graphRow` song song với profile riêng từng worker và `missingTypes` có mutex; main merge `unresolved`, manifest rows, graphs, bytes, elements theo canonical order. Worker 1 dùng cùng pipeline nên không có nhánh output khác biệt.
+  - **Determinism/output:** PVZ 323/323 file SHA-256 trùng giữa workers 1/4/8 (`OUTPUT_IDENTICAL`); mini + fixture `symbols` workers 1/2/4/8 trùng identity/proof/output; `TestParityCorpusWithStock` 19/19; `TestParityProjectWithStock` **PASS** 99.20s.
+  - **Profile PVZ staged 4 worker:**
+    - Cold: wrapper wall 17,711 ms; compiler profile total 12,656 ms; `indexWall` 6,459 ms; `generateBundle` 4,675 ms: `bindGraph` 1,528 ms, `resolveSymbols` 1,867 ms, `bindLowerWall` 1,078 ms (`bindLower` CPU sum 3,125 ms), `preencode` CPU 874 ms, `dependencies` 147 ms; `materializeFiles` 189 ms; `validate` 783 ms.
+    - Warm-edit 1 file: wrapper wall 8,331 ms; compile 7,320 ms; `indexWall` 1,307 ms; `generateBundle` 4,815 ms: `bindGraph` 1,639 ms, `resolveSymbols` 1,871 ms, `bindLowerWall` 1,089 ms (`bindLower` CPU sum 3,172 ms), `preencode` CPU 898 ms, `dependencies` 150 ms; `materializeFiles` 162 ms; `validate` 875 ms. So với A-big-1 (wall 16.1 s/compile 14.9 s) và baseline `E-007` (wall 14.9 s): giảm ~45-50%.
+    - HIT: entry mới sau warm-edit lần đầu `cacheGet` 4,191 ms (wall 4,659 ms, outlier first-read/AV); lần kế tiếp wall 611 ms (`loadInputs` 131 ms, `cacheGet` 89 ms, `writeOutput` 321 ms).
+    - Workers scaling cold: w1 wall 31,919 ms; w8 wall 11,043 ms; output parity với w4.
+  - **A-hit đánh giá:** HIT ổn định ~0.6 s, `cacheGet` 89 ms, `writeOutput` 321 ms; L3 archive gộp 323 file không còn đáng theo tiêu chí timebox (rủi ro/hiệu ích thấp). Ghi quyết định skip A-hit, chuyển B1 (stable symbol IDs + L2 graph cache logic-only edit).
+  - **Regression:** race hermetic/cache pass; validator/cache/wrapper pass.
+- **Kết luận:** A-big-2 đạt gate: bind/lower song song deterministic, output byte-identical, warm-edit 1 file giảm còn ~8.3 s (compile ~7.3 s); bước tiếp theo B1 nhắm logic-only edit 0.5-2 s bằng L2 graph cache + stable ID, fallback full ~8 s đã nhanh hơn nhiều.
+- **Fixture/test/ADR cập nhật:** `compiler/internal/compiler/{parallel.go,manifest.go,alloc.go,types.go,api.go}`; `PHASE-3-PERFORMANCE-INCREMENTAL.md` (checkpoint A-big-2, A-hit skip).
+
 ## Mẫu ghi mới
 
 ```text
