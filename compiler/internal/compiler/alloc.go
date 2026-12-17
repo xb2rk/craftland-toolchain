@@ -27,6 +27,7 @@ package compiler
 import (
 	"fmt"
 	"sort"
+	"sync"
 )
 
 type allocResult struct {
@@ -45,6 +46,7 @@ type allocResult struct {
 	elementStorage map[string]uint64
 	debug          bool
 	frozen         bool            // derived/runtime IDs are immutable
+	missingMu      sync.Mutex      // guards missingTypes during parallel lowering
 	missingTypes   map[string]bool // requests made after freeze, fail-closed
 }
 
