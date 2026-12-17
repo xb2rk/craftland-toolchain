@@ -30,6 +30,12 @@ type LoadOptions struct {
 	ToolchainDir string
 	Debug        bool
 	Optimize     bool
+	// DialectID optionally pins one reviewed dialect by ID instead of
+	// accepting whichever profile matches the toolchain first.
+	DialectID string
+	// DialectProfilesPath optionally replaces the embedded profiles with a
+	// reviewed JSON descriptor list (for alternate pinned toolchains).
+	DialectProfilesPath string
 	// Registry optionally replaces the embedded production dialect registry.
 	// It exists so hermetic tests and alternate reviewed toolchains can be
 	// pinned without mutating package state.
@@ -57,15 +63,16 @@ func LoadWithContextContext(reqCtx context.Context, opts LoadOptions) (contract.
 		return contract.PreparedInputs{}, nil, err
 	}
 	in := contract.PreparedInputs{
-		ProjectID:    opts.ProjectID,
-		Kind:         opts.Kind,
-		Root:         opts.Root,
-		AssetsDir:    opts.AssetsDir,
-		EditorGenDir: opts.EditorGenDir,
-		CompilerPath: opts.CompilerPath,
-		ToolchainDir: opts.ToolchainDir,
-		Debug:        opts.Debug,
-		Optimize:     opts.Optimize,
+		ProjectID:           opts.ProjectID,
+		Kind:                opts.Kind,
+		Root:                opts.Root,
+		AssetsDir:           opts.AssetsDir,
+		EditorGenDir:        opts.EditorGenDir,
+		CompilerPath:        opts.CompilerPath,
+		ToolchainDir:        opts.ToolchainDir,
+		Debug:               opts.Debug,
+		Optimize:            opts.Optimize,
+		DialectProfilesPath: opts.DialectProfilesPath,
 	}
 	if in.Kind == "" {
 		in.Kind = contract.InvocationPreview
@@ -121,6 +128,27 @@ func LoadWithContextContext(reqCtx context.Context, opts LoadOptions) (contract.
 		return in, nil, err
 	}
 	registry := opts.Registry
+	if opts.DialectProfilesPath != "" {
+		if registry != nil {
+			return in, nil, fmt.Errorf("snapshot: dialect profiles path and registry are mutually exclusive")
+		}
+		registry, err = dialect.LoadFile(opts.DialectProfilesPath)
+		if err != nil {
+			return in, nil, fmt.Errorf("snapshot: dialect profiles: %w", err)
+		}
+	}
+	if opts.DialectID != "" {
+		if registry == nil {
+			registry, err = dialect.DefaultRegistry()
+			if err != nil {
+				return in, nil, err
+			}
+		}
+		registry, err = registry.Select(opts.DialectID)
+		if err != nil {
+			return in, nil, fmt.Errorf("snapshot: %w", err)
+		}
+	}
 	if registry != nil {
 		profiles = registry.Profiles()
 	}
@@ -136,6 +164,9 @@ func LoadWithContextContext(reqCtx context.Context, opts LoadOptions) (contract.
 	}
 	if err != nil {
 		return in, nil, err
+	}
+	if opts.DialectID != "" && d.ID != opts.DialectID {
+		return in, nil, fmt.Errorf("snapshot: dialect %q does not match toolchain %q", opts.DialectID, d.ID)
 	}
 	in.DialectID = d.ID
 	in.CompilerHash = ctx.Profile.Toolchain.Compiler
@@ -184,6 +215,10 @@ func VerifyWithContextRegistryContext(ctx context.Context, in contract.PreparedI
 		AssetsDir: in.AssetsDir, EditorGenDir: in.EditorGenDir,
 		CompilerPath: in.CompilerPath, ToolchainDir: in.ToolchainDir,
 		Debug: in.Debug, Optimize: in.Optimize, Registry: registry,
+		DialectID: in.DialectID,
+	}
+	if registry == nil {
+		opts.DialectProfilesPath = in.DialectProfilesPath
 	}
 	fresh, ctx2, err := LoadWithContextContext(ctx, opts)
 	if err != nil {

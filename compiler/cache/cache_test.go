@@ -59,6 +59,70 @@ func newStore(t *testing.T) (*Store, string) {
 	return s, root
 }
 
+func TestStatsAndClean(t *testing.T) {
+	s, root := newStore(t)
+	empty, err := s.Stats()
+	if err != nil || empty.Entries != 0 || empty.Bytes != 0 || !empty.Oldest.IsZero() {
+		t.Fatalf("empty stats = %+v, %v", empty, err)
+	}
+	if removed, freed, err := s.Clean(); err != nil || removed != 0 || freed != 0 {
+		t.Fatalf("empty clean = %d/%d, %v", removed, freed, err)
+	}
+	first := sampleBundle(t, "stats1")
+	second := sampleBundle(t, "stats2")
+	if err := s.Put(first); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Put(second); err != nil {
+		t.Fatal(err)
+	}
+	// Unrelated cache layers/telemetry must survive Clean.
+	telemetry := filepath.Join(root, "telemetry.jsonl")
+	l1 := filepath.Join(root, "l1", "entry.bin")
+	if err := os.MkdirAll(filepath.Dir(l1), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(telemetry, []byte("log\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(l1, []byte("l1"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	stats, err := s.Stats()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stats.Entries != 2 || stats.Bytes <= 0 || stats.Oldest.IsZero() || stats.Newest.IsZero() || stats.Oldest.After(stats.Newest) {
+		t.Fatalf("stats = %+v", stats)
+	}
+	removed, freed, err := s.Clean()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if removed != 2 || freed != stats.Bytes {
+		t.Fatalf("clean = removed %d freed %d, want 2/%d", removed, freed, stats.Bytes)
+	}
+	if after, err := s.Stats(); err != nil || after.Entries != 0 || after.Bytes != 0 {
+		t.Fatalf("stats after clean = %+v, %v", after, err)
+	}
+	for _, id := range []contract.BundleIdentity{first.Identity, second.Identity} {
+		if _, hit, err := s.Get(id); err != nil || hit {
+			t.Fatalf("entry survived clean: hit=%v err=%v", hit, err)
+		}
+	}
+	for _, path := range []string{telemetry, l1} {
+		if _, err := os.Stat(path); err != nil {
+			t.Fatalf("clean removed unrelated %s: %v", path, err)
+		}
+	}
+	if err := s.Put(first); err != nil {
+		t.Fatalf("Put after clean: %v", err)
+	}
+	if _, hit, err := s.Get(first.Identity); err != nil || !hit {
+		t.Fatalf("Get after clean rebuild: hit=%v err=%v", hit, err)
+	}
+}
+
 func TestPutGetRoundTrip(t *testing.T) {
 	s, _ := newStore(t)
 	want := sampleBundle(t, "roundtrip")

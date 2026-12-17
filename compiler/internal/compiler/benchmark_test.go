@@ -168,6 +168,39 @@ func BenchmarkCompilePinnedToolchainMini(b *testing.B) {
 	}
 }
 
+func BenchmarkCompileProject(b *testing.B) {
+	project := os.Getenv("FC_TEST_PROJECT")
+	if project == "" {
+		b.Skip("set FC_TEST_PROJECT to a Studio project")
+	}
+	compilerPath, toolchainDir := realToolchainForBenchmark(b)
+	editorGen := os.Getenv("FC_TEST_EDITORGEN")
+	if editorGen == "" {
+		editorGen = filepath.Join(project, "Temp", "UGCLanguage", "editorGen")
+	}
+	in, err := snapshot.Load(snapshot.LoadOptions{
+		ProjectID: filepath.Base(filepath.Clean(project)), Kind: contract.InvocationPreview,
+		Root: project, AssetsDir: filepath.Join(project, "Assets"),
+		EditorGenDir: editorGen, CompilerPath: compilerPath, ToolchainDir: toolchainDir,
+	})
+	if err != nil {
+		b.Fatal(err)
+	}
+	backend := NewBackend()
+	cacheDir := b.TempDir()
+	opts := contract.CompileOptions{Workers: 4, ParseCacheDir: cacheDir}
+	if _, err := backend.Compile(context.Background(), in, opts); err != nil {
+		b.Fatal(err)
+	}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		if _, err := backend.Compile(context.Background(), in, opts); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
 func BenchmarkLoadBuiltinIndexPinnedCold(b *testing.B) {
 	_, toolchainDir := realToolchainForBenchmark(b)
 	b.ReportAllocs()

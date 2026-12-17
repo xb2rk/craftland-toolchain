@@ -297,6 +297,26 @@ func (r *fakeRunner) recorded() []runnerCall {
 	return out
 }
 
+func TestWrapperPassesDialectProfileParameters(t *testing.T) {
+	h := newHarness(t)
+	h.env["FC_WRAPPER_DIALECT_PROFILES"] = "config/profiles-alt.json"
+	h.env["FC_WRAPPER_DIALECT_ID"] = "reviewed-alt-1.0"
+	comp := newFakeCompiler()
+	if exit := Run(context.Background(), h.config(comp, &fakeRunner{})); exit != 0 {
+		t.Fatalf("run exit = %d", exit)
+	}
+	comp.mu.Lock()
+	defer comp.mu.Unlock()
+	if len(comp.loadOptions) != 1 {
+		t.Fatalf("LoadInputs calls = %d", len(comp.loadOptions))
+	}
+	opts := comp.loadOptions[0]
+	if opts.DialectID != "reviewed-alt-1.0" ||
+		opts.DialectProfilesPath != filepath.Join(h.root, "config", "profiles-alt.json") {
+		t.Fatalf("dialect parameters = id %q path %q", opts.DialectID, opts.DialectProfilesPath)
+	}
+}
+
 func TestPreviewCompileCacheHitAndAtomicSwap(t *testing.T) {
 	h := newHarness(t)
 	comp := newFakeCompiler()

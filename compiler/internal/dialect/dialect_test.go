@@ -1,6 +1,9 @@
 package dialect
 
 import (
+	"encoding/json"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"craftland/compiler/internal/generation"
@@ -89,5 +92,56 @@ func TestReviewedOB56ImplicitEnumValues(t *testing.T) {
 func TestValidateRejectsIncompleteDescriptor(t *testing.T) {
 	if err := Validate(Descriptor{}); err == nil {
 		t.Fatal("empty descriptor accepted")
+	}
+}
+
+func TestLoadFileAndSelect(t *testing.T) {
+	all, err := All()
+	if err != nil {
+		t.Fatal(err)
+	}
+	alt := cloneDescriptor(all[0])
+	alt.ID = "reviewed-alt-1.0"
+	path := filepath.Join(t.TempDir(), "profiles-alt.json")
+	raw, err := json.Marshal([]Descriptor{alt})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, raw, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	reg, err := LoadFile(path)
+	if err != nil {
+		t.Fatalf("LoadFile: %v", err)
+	}
+	if got := reg.All(); len(got) != 1 || got[0].ID != alt.ID {
+		t.Fatalf("LoadFile registry = %+v", got)
+	}
+	selected, err := reg.Select(alt.ID)
+	if err != nil {
+		t.Fatalf("Select known: %v", err)
+	}
+	if got := selected.All(); len(got) != 1 || got[0].ID != alt.ID {
+		t.Fatalf("Select = %+v", got)
+	}
+	if _, err := reg.Select("missing"); err == nil {
+		t.Fatal("Select unknown must fail closed")
+	}
+	if _, err := LoadFile(filepath.Join(t.TempDir(), "missing.json")); err == nil {
+		t.Fatal("LoadFile missing must fail")
+	}
+	bad := filepath.Join(t.TempDir(), "bad.json")
+	if err := os.WriteFile(bad, []byte(`{"not":"a list"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadFile(bad); err == nil {
+		t.Fatal("LoadFile malformed must fail")
+	}
+	trailing := filepath.Join(t.TempDir(), "trailing.json")
+	if err := os.WriteFile(trailing, append(raw, []byte(` []`)...), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadFile(trailing); err == nil {
+		t.Fatal("LoadFile trailing data must fail")
 	}
 }

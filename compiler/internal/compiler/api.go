@@ -75,14 +75,28 @@ func (b *Backend) Compile(ctx context.Context, in contract.PreparedInputs, opts 
 	if err := ctx.Err(); err != nil {
 		return fail(err, nil)
 	}
-	genCtx, err := snapshot.VerifyWithContextRegistryContext(ctx, in, b.registry)
+	registry := b.registry
+	var err error
+	if registry == nil && in.DialectProfilesPath != "" {
+		registry, err = dialect.LoadFile(in.DialectProfilesPath)
+		if err != nil {
+			return fail(fmt.Errorf("dialect profiles: %w", err), nil)
+		}
+	}
+	if registry != nil && in.DialectID != "" {
+		registry, err = registry.Select(in.DialectID)
+		if err != nil {
+			return fail(err, nil)
+		}
+	}
+	genCtx, err := snapshot.VerifyWithContextRegistryContext(ctx, in, registry)
 	profile.record("verifySnapshot", start)
 	if err != nil {
 		return fail(err, nil)
 	}
 	var d *dialect.Descriptor
-	if b.registry != nil {
-		d, err = b.registry.DescriptorFor(genCtx.Profile)
+	if registry != nil {
+		d, err = registry.DescriptorFor(genCtx.Profile)
 	} else {
 		d, err = dialect.DescriptorFor(genCtx.Profile)
 	}
