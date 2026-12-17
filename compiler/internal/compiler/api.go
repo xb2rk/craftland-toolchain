@@ -142,7 +142,7 @@ func (b *Backend) Compile(ctx context.Context, in contract.PreparedInputs, opts 
 		return fail(err, nil)
 	}
 	start = profile.start()
-	bundle, err := generateBundleModeContext(ctx, idx, in.AssetsDir, bs, editor, roles, b.registry, in.Debug)
+	bundle, err := generateBundleModeContext(ctx, idx, in.AssetsDir, bs, editor, roles, b.registry, in.Debug, workers)
 	profile.record("generateBundle", start)
 	if err != nil {
 		return fail(err, nil)

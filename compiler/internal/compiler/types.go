@@ -23,10 +23,12 @@ func (a *allocResult) internType(key, kind string, parts []uint64) uint64 {
 		// The deterministic symbol phase must have pre-resolved every type
 		// the lowering pass can request. A miss is a compiler bug, never a
 		// reason to allocate an order-dependent ID during lowering.
+		a.missingMu.Lock()
 		if a.missingTypes == nil {
 			a.missingTypes = map[string]bool{}
 		}
 		a.missingTypes[key] = true
+		a.missingMu.Unlock()
 		return 0
 	}
 	id := a.freshID()

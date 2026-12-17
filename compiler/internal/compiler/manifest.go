@@ -18,11 +18,24 @@ import (
 	"craftland/compiler/internal/generation"
 )
 
-func generateBundleMode(idx *ProjectIndex, root string, bs *builtinSymbol, e *editorSnapshot, roles map[uint64]operandRole, registry *dialect.Registry, debug bool) (*bundleBuilder, error) {
-	return generateBundleModeContext(context.Background(), idx, root, bs, e, roles, registry, debug)
+type graphBindJob struct {
+	file string
+	fi   *FileIndex
+	tree *gnode
 }
 
-func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root string, bs *builtinSymbol, e *editorSnapshot, roles map[uint64]operandRole, registry *dialect.Registry, debug bool) (*bundleBuilder, error) {
+type graphLowerResult struct {
+	g          *wire.Msg
+	graphBytes []byte
+	row        dependencyRow
+	diag       string
+}
+
+func generateBundleMode(idx *ProjectIndex, root string, bs *builtinSymbol, e *editorSnapshot, roles map[uint64]operandRole, registry *dialect.Registry, debug bool, workers int) (*bundleBuilder, error) {
+	return generateBundleModeContext(context.Background(), idx, root, bs, e, roles, registry, debug, workers)
+}
+
+func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root string, bs *builtinSymbol, e *editorSnapshot, roles map[uint64]operandRole, registry *dialect.Registry, debug bool, workers int) (*bundleBuilder, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -134,8 +147,8 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 	// Bind every graph file first. Binding resolves names/scopes and records
 	// per-file facts but allocates no derived type IDs, so the symbol phase
 	// below can assign IDs in canonical file order before any lowering.
-	start = profile.start()
-	var bound []*boundGraph
+	phaseStart := profile.start()
+	var jobs []graphBindJob
 	for _, file := range idx.Order {
 		if err := ctx.Err(); err != nil {
 			return b, err
@@ -167,17 +180,29 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 				continue
 			}
 		}
-		bg := bindGraphFile(fi, tree, b.alloc, bs, idx)
+		jobs = append(jobs, graphBindJob{file: file, fi: fi, tree: tree})
+	}
+	bindResults := make([]*boundGraph, len(jobs))
+	parallelForContext(ctx, workers, len(jobs), func(_, i int) {
+		j := jobs[i]
+		bindResults[i] = bindGraphFile(j.fi, j.tree, b.alloc, bs, idx)
+	})
+	if err := ctx.Err(); err != nil {
+		return b, err
+	}
+	var bound []*boundGraph
+	for i, j := range jobs {
+		bg := bindResults[i]
 		if bg == nil {
-			b.diagnostics[file+":missing Graph message"] = true
+			b.diagnostics[j.file+":missing Graph message"] = true
 			continue
 		}
 		if b.alloc.facts != nil {
-			b.alloc.facts[file] = bg.facts
+			b.alloc.facts[j.file] = bg.facts
 		}
 		bound = append(bound, bg)
 	}
-	profile.record("bindGraph", start)
+	profile.record("bindGraph", phaseStart)
 
 	start = profile.start()
 	for _, bg := range bound {
@@ -186,31 +211,69 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 	b.alloc.freezeTypes()
 	profile.record("resolveSymbols", start)
 
-	for _, bg := range bound {
+	// Lowering runs after the type table is frozen, so workers only read
+	// shared symbols and write file-local facts/unresolved maps. The main
+	// goroutine later merges results in canonical bind order.
+	lowerWorkers := min(max(1, workers), max(1, len(bound)))
+	workerProfiles := make([]*bundleProfile, lowerWorkers)
+	for w := range workerProfiles {
+		workerProfiles[w] = startBundleProfile()
+	}
+	lowerResults := make([]graphLowerResult, len(bound))
+	phaseStart = profile.start()
+	parallelForContext(ctx, lowerWorkers, len(bound), func(worker, i int) {
+		bg := bound[i]
+		stats := workerProfiles[worker]
+		t := stats.start()
+		g := lowerGraphFile(bg, b.alloc, bs, idx)
+		stats.record("bindLower", t)
+		if ctx.Err() != nil {
+			return
+		}
+		t = stats.start()
+		graphBytes, err := encodeCandidate(g, "Graph")
+		stats.record("preencode", t)
+		if err != nil {
+			lowerResults[i].diag = bg.file + ":" + err.Error()
+			return
+		}
+		t = stats.start()
+		row, err := d.graphRow(g, roles, e, b.alloc.facts[bg.file])
+		stats.record("dependencies", t)
+		if err != nil {
+			lowerResults[i].diag = bg.file + ":" + err.Error()
+			return
+		}
+		lowerResults[i] = graphLowerResult{g: g, graphBytes: graphBytes, row: row}
+	})
+	if profile != nil {
+		profile.counts["lowerWorkers"] = lowerWorkers
+		for _, stats := range workerProfiles {
+			if stats != nil {
+				profile.merge(stats)
+			}
+		}
+	}
+	profile.record("bindLowerWall", phaseStart)
+	if err := ctx.Err(); err != nil {
+		return b, err
+	}
+	for i, bg := range bound {
 		if err := ctx.Err(); err != nil {
 			return b, err
 		}
 		file := bg.file
-		start = profile.start()
-		g := lowerGraphFile(bg, b.alloc, bs, idx)
-		profile.record("bindLower", start)
 		for diag := range bg.unresolved {
 			b.diagnostics[diag] = true
 		}
-		start = profile.start()
-		graphBytes, err := encodeCandidate(g, "Graph")
-		if err != nil {
-			b.diagnostics[file+":"+err.Error()] = true
+		res := lowerResults[i]
+		if res.diag != "" {
+			b.diagnostics[res.diag] = true
 			continue
 		}
-		profile.record("preencode", start)
-		start = profile.start()
-		row, err := d.graphRow(g, roles, e, b.alloc.facts[file])
-		profile.record("dependencies", start)
-		if err != nil {
-			b.diagnostics[file+":"+err.Error()] = true
-			continue
-		}
+		g := res.g
+		graphBytes := res.graphBytes
+		row := res.row
 		id, err := e.blobID(file)
 		if err != nil || wire.MsgStr(g, wire.GraphFieldID) != id {
 			return b, fmt.Errorf("graph identity does not bind to path: %s", file)
