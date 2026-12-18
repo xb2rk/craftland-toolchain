@@ -460,6 +460,24 @@ func TestPublishAndDelegatedFlagsGoStockDirect(t *testing.T) {
 }
 
 func TestPreviewFallbacksToStock(t *testing.T) {
+	t.Run("snapshot canceled", func(t *testing.T) {
+		h := newHarness(t)
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		comp := newFakeCompiler()
+		comp.loadFn = func(ctx context.Context, _ backend.LoadOptions) (contract.PreparedInputs, error) {
+			cancel()
+			return contract.PreparedInputs{}, ctx.Err()
+		}
+		runner := &fakeRunner{}
+		if exit := Run(ctx, h.config(comp, runner)); exit != 1 || len(runner.recorded()) != 0 {
+			t.Fatalf("canceled snapshot: exit %d, stock calls %+v", exit, runner.recorded())
+		}
+		if event := h.events(t)[0]; event.Route != "error" || event.Reason != "canceled:context canceled" {
+			t.Fatalf("telemetry = %+v", event)
+		}
+	})
+
 	t.Run("snapshot failure", func(t *testing.T) {
 		h := newHarness(t)
 		comp := newFakeCompiler()

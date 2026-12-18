@@ -330,7 +330,7 @@ func cmdParity(root string, args []string, stdout, stderr io.Writer) int {
 	project := fs.String("project", "", "Studio project directory exported as FC_TEST_PROJECT")
 	editorGen := fs.String("editorgen", "", "EditorGen directory exported as FC_TEST_EDITORGEN")
 	compilerPath := fs.String("compiler", "", "stock compiler exported as FC_TEST_COMPILER")
-	testPattern := fs.String("test", "^(TestParityCorpusWithStock|TestParityProjectWithStock)$", "go test -run pattern")
+	testPattern := fs.String("test", "^(TestParityCorpusWithStock|TestParityProjectWithStock|TestParityCarrierMetadataWithStock|TestCarrierIdentityWithStock)$", "go test -run pattern")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
@@ -341,7 +341,7 @@ func cmdParity(root string, args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "parity: unexpected arguments: %v\n", fs.Args())
 		return 2
 	}
-	extra := []string{}
+	extra := []string{"FC_REQUIRE_STOCK_PARITY=1"}
 	if *project != "" {
 		extra = append(extra, "FC_TEST_PROJECT="+absFrom(root, *project))
 	}
