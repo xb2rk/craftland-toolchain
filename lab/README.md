@@ -2,7 +2,7 @@
 
 Nơi đặt oracle, differential harness, mutation generator, benchmark, thử nghiệm REA/Ghidra/WASM.
 
-- **Trạng thái:** khung; chưa có code.
+- **Trạng thái:** `wasm/` đã có code B4 (4 tool TS, 10/10 test, instrumentation pinned Editor/Game); các lab khác còn khung.
 - **Boundary:** **không được production import** (`compiler/`, `wrapper/`, `tools/` không phụ thuộc `lab/`). Lab được phép dùng Go/JS/Python tùy nhu cầu nghiên cứu, nhưng kết quả production phải được hiện thực lại trong unit chính kèm test T1.
 - **Dữ liệu:** corpus, evidence, log benchmark để ngoài Git (`corpus/`, `evidence/`); chỉ fixture nhỏ/expected/manifest hash vào Git.
 - **Quy tắc oracle:** ghi SHA binary/extension, ngày, lệnh, kết quả vào `.agents/memory/EVIDENCE.md`; không copy mã decompile vào production.

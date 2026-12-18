@@ -129,11 +129,14 @@ asar/
 - Chỉ mở Publish khi có ADR + gate runtime đầy đủ; mặc định compiler Publish vẫn stock direct.
 - Không thuộc B0/B1.
 
-### B4 — WASM lab
+### B4 — WASM lab (hoàn tất phần binary-level, E-TB-004)
 
-- Port 4 tool profiling vào `lab/wasm/`; hash-pin EditorApp/GameApp.
-- WABT/REA chỉ lab; không dependency production.
-- Gate: chạy trên copy, không ghi live; ghi blocker nếu thiếu WABT.
+- [x] Port 4 tool cũ sang TypeScript trong `lab/wasm/`: `instrument` (editor/game), `inspectHud`, `benchmarkAssetIO`; package/lock/test riêng, `npm run check` 10/10 pass.
+- [x] Hash-pin EditorApp `8e069aa3…` / GameApp `b2ef54b7…`; verify trước khi instrument.
+- [x] Chạy instrumentation trên bản pinned (read-only input, output ngoài Git): Editor 49.831.891 bytes `e01be71c…`; Game 122.464.083 bytes `5dd66651…`; output validate bằng `WebAssembly.Module`, export prefix giữ nguyên.
+- [x] `inspect-hud` decode `createWidget` (id 152686) 20 direct-call edges; benchmark helpers có unit test, end-to-end cần fixture project + PVRTexTool.
+- WABT/REA chỉ lab; không dependency production. **Blocker:** WABT chưa có nên chưa decompile/audit WASM bằng REA; binary instrumentation không cần WABT.
+- Gate: chạy trên copy, không ghi live; hash live sau B4 không đổi.
 
 ### B5 — Devtools
 
