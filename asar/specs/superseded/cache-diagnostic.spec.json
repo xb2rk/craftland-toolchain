@@ -1,0 +1,17 @@
+{
+  "id": "cache-diagnostic",
+  "title": "DIAGNOSTIC ONLY: log [CACHEDIAG] lines for atlas/pck cache-server requests (stat before/after, sampled checksum, range/if-none-match headers). Serve semantics unchanged.",
+  "risk": "medium",
+  "files": [
+    {
+      "path": "background.js",
+      "replacements": [
+        {
+          "find": "c=z.join(n,o);i.ReadFile(c).then((e=>{let n=\"application/octet-stream\"",
+          "replace": "c=z.join(n,o);let __ds1=null;try{__ds1=i.StatSync?i.StatSync(c):null}catch(_){}i.ReadFile(c).then(__b=>{try{const __du=o.toLowerCase();if(__du.includes(\"atlas\")||__du.includes(\"merged_image\")||__du.endsWith(\".pck\")){const __ds2=i.StatSync?i.StatSync(c):null;let __sum=-1;if(__b){__sum=0;for(let __k=0;__k<__b.length;__k+=4096)__sum=(__sum+__b[__k]*31)>>>0}console.log(\"[CACHEDIAG] u=\"+o+\" len=\"+(__b?__b.length:-1)+\" s1=\"+(__ds1?__ds1.size+\"@\"+__ds1.mtimeMs:\"-\")+\" s2=\"+(__ds2?__ds2.size+\"@\"+__ds2.mtimeMs:\"-\")+\" sum=\"+__sum+\" rng=\"+(e.headers&&e.headers.range||\"-\")+\" inm=\"+(e.headers&&e.headers[\"if-none-match\"]||\"-\"))}}catch(_){}return __b}).then((e=>{let n=\"application/octet-stream\"",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

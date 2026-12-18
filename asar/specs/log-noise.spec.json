@@ -1,0 +1,67 @@
+{
+  "id": "log-noise",
+  "title": "Filter log noise at source (MapLoadingProgress, Invalid gfile desc, Unity print); HandleLogMsg moved to loader log-method-filters",
+  "risk": "low",
+  "files": [
+    {
+      "path": "chunk:6867",
+      "replacements": [
+        {
+          "find": "console.warn(\"Debug: MapLoadingProgress \"+e.progress+\" \"+e.name)",
+          "replace": "void 0",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "name:gameview",
+      "replacements": [
+        {
+          "find": "console.warn(\"Debug: MapLoadingProgress \"+e.progress+\" \"+e.name)",
+          "replace": "void 0",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "chunk:8349",
+      "replacements": [
+        {
+          "find": "console.warn(\"Invalid gfile desc from \"+this.fileType),o=_.q",
+          "replace": "o=_.q",
+          "count": 1
+        },
+        {
+          "find": "!!e.includes(\"Filename: currently not available on il2cpp Line\")",
+          "replace": "(!!e.includes(\"Filename: currently not available on il2cpp Line\")||!!e.includes(\"is missing!\"))",
+          "count": 1
+        },
+        {
+          "find": "e?console.error(\"Unity stderr: \"+i):console.log(\"Unity stdout: \"+i)",
+          "replace": "i.includes(\"is missing!\")?null:e?console.error(\"Unity stderr: \"+i):console.log(\"Unity stdout: \"+i)",
+          "count": 2
+        },
+        {
+          "find": "console.userLogWarning=function(...e){t.enquePending(e,i,\"warn\",u.FY.WARNING,!0),t.triggerPendingLog()}",
+          "replace": "console.userLogWarning=function(...e){const __a=e[0];if(\"string\"==typeof __a&&__a.includes(\"is missing!\"))return;t.enquePending(e,i,\"warn\",u.FY.WARNING,!0),t.triggerPendingLog()}",
+          "count": 1
+        },
+        {
+          "find": "console.warn=function(...e){0!=t.enableDevWarning&&(t.enquePending(e,n,\"warn\",u.FY.WARNING,!1,!1,u.nh.SYSTEM),t.triggerPendingLog())}",
+          "replace": "console.warn=function(...e){if(e.some(_a=>\"string\"==typeof _a&&_a.includes(\"is missing!\")))return;0!=t.enableDevWarning&&(t.enquePending(e,n,\"warn\",u.FY.WARNING,!1,!1,u.nh.SYSTEM),t.triggerPendingLog())}",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "name:common~LGP",
+      "replacements": [
+        {
+          "find": "console.warn(\"Invalid gfile desc from \"+this.fileType),i=g.q",
+          "replace": "i=g.q",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

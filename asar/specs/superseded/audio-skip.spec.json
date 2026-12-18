@@ -1,0 +1,17 @@
+{
+  "id": "audio-skip",
+  "title": "Skip audio reimport when source is older than cache snapshot and converted files exist (stock CheckCacheUpToDate hash mismatch otherwise deletes cache and reimports every open). Forced reimport path (a=true) unchanged.",
+  "risk": "medium",
+  "files": [
+    {
+      "path": "name:common~EGD",
+      "replacements": [
+        {
+          "find": "let n=null==t.properties||t.version!=b||!_.ExistsSync(v)||!_.ExistsSync(I);if(n||!u.CheckCacheUpToDate(e,t)){",
+          "replace": "let n=null==t.properties||t.version!=b||!_.ExistsSync(v)||!_.ExistsSync(I);let __au=false;try{const __si=_.StatSync(E),__so=_.StatSync(m+\".info\");__au=!!(__si&&__so&&__si.mtimeMs<=__so.mtimeMs&&_.ExistsSync(v)&&_.ExistsSync(I))}catch(_){}if(!__au&&(n||!u.CheckCacheUpToDate(e,t))){",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

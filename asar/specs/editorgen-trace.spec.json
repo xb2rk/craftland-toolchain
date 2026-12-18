@@ -1,0 +1,82 @@
+{
+  "id": "editorgen-trace",
+  "title": "Pair EditorGen completion and stabilize Preview resource enum identities at their producers",
+  "risk": "medium",
+  "files": [
+    {
+      "path": "chunk:8734",
+      "replacements": [
+        {
+          "find": "RegisterGenStaticEnumSymbol((()=>{let e=(0,ga.oB)();if(!e){const t=o.V.Get(f.B);e=new vi.i(t)}return e.GenerateSymbolTableResourceEnumInfo()",
+          "replace": "RegisterGenStaticEnumSymbol((fcStatic=>{let e=(0,ga.oB)();const fcFresh=!e;if(!e){const t=o.V.Get(f.B);e=new vi.i(t)}const fcResult=e.GenerateSymbolTableResourceEnumInfo();fcStatic?.push(...fcResult);if(globalThis.FCC_TRACE_EDITORGEN===true){try{const hud=fcResult.find(x=>x.Name==='EResUI')?.Items||[];console.info('[FCC EditorGen]',JSON.stringify({fresh:fcFresh,context:!!e.exportContext,hud:hud.length,empty:hud.filter(x=>!x.Value).length}))}catch{}}return fcResult",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "name:editorview",
+      "replacements": [
+        {
+          "find": "_={cwd:this.projectModule.CurrentProjectFolder},m=await this.CallCompiler(s,h,_,this.compiledOutputPath",
+          "replace": "_={cwd:this.projectModule.CurrentProjectFolder,...(typeof process!=='undefined'&&process.env?{env:{...process.env,FCC_EDITORGEN_READY:'1',FCC_BUILD_KIND:fcMode,...(typeof fcTrace==='string'&&!h.includes('-c')?{FCC_TRACE_ID:fcTrace}:{})}}:{})},m=await this.CallCompiler(s,h,_,this.compiledOutputPath",
+          "count": 1
+        },
+        {
+          "find": "async GenerateEditorLib(){const e=f.V.Get(V.B)",
+          "replace": "async GenerateEditorLib(fcMode){const e=f.V.Get(V.B)",
+          "count": 1
+        },
+        {
+          "find": "const n=this.editorLibGenerator.GenerateSymbolFile(),o=t.JoinPath(this.editorGenPath,Oo.jG.EditorGenSymbolName);",
+          "replace": "const fcStable=fcMode===\"preview\"&&typeof process!==\"undefined\"&&process.env?.FCC_PHASE310_ONLY===\"1\"&&/(?:^|[\\\\/])(?:PlantsVsZombiesFCC|DigAPet)[\\\\/]?$/i.test(this.projectModule.CurrentProjectFolder||\"\");const n=this.editorLibGenerator.GenerateSymbolFile(fcStable),o=t.JoinPath(this.editorGenPath,Oo.jG.EditorGenSymbolName);",
+          "count": 1
+        },
+        {
+          "find": "GenerateEnumsSymbol(e=\"\"){const t=f.V.Get(q.Pw)",
+          "replace": "GenerateEnumsSymbol(e=\"\",fcResources){const t=f.V.Get(q.Pw)",
+          "count": 1
+        },
+        {
+          "find": "s=e?[]:o.GenerateResourceEnumSymbolInfo(),l=[...n,...s];",
+          "replace": "s=e?[]:o.GenerateResourceEnumSymbolInfo(fcResources),l=[...n,...s];",
+          "count": 1
+        },
+        {
+          "find": "GenerateSymbolFile(){const e=f.V.Get(V.B)",
+          "replace": "GenerateSymbolFile(fcStable){const fcResources=fcStable?{static:[],keys:[]}:null;const e=f.V.Get(V.B)",
+          "count": 1
+        },
+        {
+          "find": "n=this.GenerateGraphsSymbol(),o=this.GenerateEnumsSymbol(),s=this.GenerateTuplesSymbol()",
+          "replace": "n=this.GenerateGraphsSymbol(),o=this.GenerateEnumsSymbol('',fcResources),s=this.GenerateTuplesSymbol()",
+          "count": 1
+        },
+        {
+          "find": "c.FileSpaces.push({Path:e+\".fcc\",Symbol:a})}return JSON.stringify(c,null,2)}GetTypeIdToEditorIdMap()",
+          "replace": "c.FileSpaces.push({Path:e+\".fcc\",Symbol:a})}if(fcResources)this.__fcStableResourceIDs(c,fcResources);return JSON.stringify(c,null,2)}\n__fcStableResourceIDs(document,resources){\n const groups=[[resources.static,-1],[resources.keys,1]],slots=999999;\n const generated=new Set,used=new Set,plan=[];\n // Stock has two independently random domains. The producer supplies the domain even when stock generated zero.\n for(const [rows,sign] of groups)for(const entry of rows){\n  if(generated.has(entry)||typeof entry.Name!==\"string\"||!entry.Name||!Number.isInteger(entry.ID)||entry.ID*sign<0||entry.ID*sign>slots)return;\n  generated.add(entry);\n }\n if(new Set(Array.from(generated,entry=>entry.Name)).size!==generated.size)return;\n for(const space of document.FileSpaces)for(const declarations of Object.values(space.Symbol)){\n  if(!Array.isArray(declarations))continue;\n  for(const declaration of declarations)if(declaration&&!generated.has(declaration)&&Number.isInteger(declaration.ID))used.add(declaration.ID);\n }\n const crypto=require(\"crypto\");\n for(const [rows,sign] of groups){\n  const ordered=rows.slice().sort((a,b)=>a.Name<b.Name?-1:a.Name>b.Name?1:0);\n  for(const entry of ordered){\n   const hash=crypto.createHash(\"sha256\").update(JSON.stringify([document.NameSpace.Name,entry.Name])).digest().readUInt32LE(0);\n   const start=1+hash%slots;\n   let offset=start;\n   while(used.has(sign*offset)){\n    offset=offset===slots?1:offset+1;\n    if(offset===start)return;\n   }\n   const id=sign*offset;\n   used.add(id);plan.push([entry,id]);\n  }\n }\n for(const [entry,id] of plan)entry.ID=id;\n}\nGetTypeIdToEditorIdMap()",
+          "count": 1
+        },
+        {
+          "find": "GenerateResourceEnumSymbolInfo(){return this.resourceRegisterationHelper.GenerateSymbolTableEnumInfo()}",
+          "replace": "GenerateResourceEnumSymbolInfo(fcResources){return this.resourceRegisterationHelper.GenerateSymbolTableEnumInfo(fcResources)}",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "name:common~E",
+      "replacements": [
+        {
+          "find": "GenerateSymbolTableEnumInfo(){if(!this.IsAnyDataRegistered())return[];let e=[];this.__cb_genStaticEnumSymbol&&(e=this.__cb_genStaticEnumSymbol());const t=this.GenerateGraphMapEnumSymbol();return[...e,...t]}GenerateGraphMapEnumSymbol(){",
+          "replace": "GenerateSymbolTableEnumInfo(fcResources){if(!this.IsAnyDataRegistered())return[];let e=[];this.__cb_genStaticEnumSymbol&&(e=this.__cb_genStaticEnumSymbol(fcResources?.static));const t=this.GenerateGraphMapEnumSymbol(fcResources?.keys);return[...e,...t]}GenerateGraphMapEnumSymbol(fcKeys){",
+          "count": 1
+        },
+        {
+          "find": "return i.length>0&&i.forEach((n=>{e.push({Name:this.GenerateResourceGraphEnumName(n.scriptName),ID:t(),Items:[]})})),e}",
+          "replace": "return i.length>0&&i.forEach((n=>{e.push({Name:this.GenerateResourceGraphEnumName(n.scriptName),ID:t(),Items:[]})})),fcKeys?.push(...e),e}",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

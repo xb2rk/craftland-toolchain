@@ -1,0 +1,52 @@
+{
+  "id": "trial-warm",
+  "title": "Profile Unity merge and fuse model list traversal, validate PVR metadata cache (OB56: MergeModel is now a pure local traversal - no Unity RequestMergeModel/loadScene switch; loadScene fcMerge hooks and Y/Q/J/K collider-exec wrappings dropped because OB56 exec helpers use (0,G.f) execFile with structured results; metadata cache hooks retargeted to the G function in common~E)",
+  "risk": "medium",
+  "files": [
+    {
+      "path": "name:editorview",
+      "replacements": [
+        {
+          "find": "globalThis.__fcTrialTime=function(phase,start,ok,types){try{",
+          "replace": "globalThis.__fcWarm=(()=>{\n let fs,crypto,path;\n try{fs=require(\"fs\");crypto=require(\"crypto\");path=require(\"path\")}catch{return null}\n const flags=typeof process===\"object\"?process.env||{}:{};\n const meta=new Map,mesh=new Map;\n const stats={metadataHits:0,metadataMisses:0,colliderHits:0,colliderMisses:0,colliderStores:0};\n function put(map,key,value,max){\n  if(map.size>=max&&!map.has(key))map.delete(map.keys().next().value);\n  map.set(key,value)\n }\n function stamp(p,metadata=false){\n  try{\n   const s=fs.statSync(p,{bigint:true});\n   if(metadata&&s.size>16384n)return null;\n   if(s.isFile()&&s.size>0n&&s.mtimeNs!==undefined&&s.ctimeNs!==undefined)return [s.dev,s.ino,s.size,s.mtimeNs,s.ctimeNs].join(\"/\")\n  }catch{}\n  return null\n }\n function metadata(file,read){\n  if(flags.FCC_METADATA_CACHE===\"0\")return read();\n  const id=stamp(file,true),last=meta.get(file);\n  if(id&&last&&last.id===id){stats.metadataHits++;return last.data}\n  stats.metadataMisses++;meta.delete(file);\n  const data=read();\n  if(id&&data&&stamp(file)===id)put(meta,file,{id,data},4096);\n  return data\n }\n function hash(p){\n  const bytes=fs.readFileSync(p);\n  if(!bytes.length)throw Error(\"empty\");\n  return crypto.createHash(\"sha256\").update(bytes).digest(\"hex\")\n }\n async function collider(exe,src,dst,run){\n  if(flags.FCC_COLLIDER_CACHE===\"0\"||dst!==src+\"-mc\"||!/^st-mesh-[a-z0-9_+.-]+$/i.test(path.basename(src))||path.basename(path.dirname(src))!==\"statics\")return run();\n  let key,old;\n  try{\n   key=JSON.stringify([exe,hash(exe),src,hash(src)]);\n   const last=mesh.get(dst);\n   old=stamp(dst);\n   if(old&&last&&last.key===key&&hash(dst)===last.output){stats.colliderHits++;return}\n  }catch{key=null}\n  mesh.delete(dst);stats.colliderMisses++;\n  const ok=await run();\n  if(key&&ok===true)try{\n   const now=stamp(dst);\n   if(now&&now!==old&&key===JSON.stringify([exe,hash(exe),src,hash(src)])){\n    const output=hash(dst);\n    if(stamp(dst)===now){put(mesh,dst,{key,output},256);stats.colliderStores++}\n   }\n  }catch{}\n }\n function report(phase,data){\n  if(!data)return;\n  const prefix=phase===\"texture.stats\"?\"metadata\":phase===\"mesh.stats\"?\"collider\":null;\n  if(prefix)for(const k of Object.keys(stats))if(k.startsWith(prefix)){data[k]=stats[k];stats[k]=0}\n }\n return {metadata,collider,report}\n})();\nglobalThis.__fcTrialTime=function(phase,start,ok,types){try{globalThis.__fcWarm?.report(phase,types);",
+          "count": 1
+        },
+        {
+          "find": "MergeModel(e){let t=new Map,a=[];if(this.printWarningECA(e),e.children)for(let s of e.children)this.collectModelMergeList(s,t,a);const r=nN.z,i=e instanceof hg.S?r.GetWorldToLocalMatrix(e):oN.u.identity(4);let n=[];",
+          "replace": "MergeModel(e){\n const fcStart=Date.now(),fc={fileId:e.Root?.__gfile?.fileId,entityId:e._entityId,loadMs:0,requestMs:0,switched:false};\n let fcOk=false;\n try{\n let t=new Map,a=[];\n this.printWarningECA(e,{root:e,black:t,ids:a,project:f.V.Get(V.B)});\n fc.entities=a.length;fc.black=t.size;\n const r=nN.z,i=e instanceof hg.S?r.GetWorldToLocalMatrix(e):oN.u.identity(4);let n=[];",
+          "count": 1
+        },
+        {
+          "find": "return{objects:n,blacks:o}}collectModelMergeList(e,t,a){",
+          "replace": "fcOk=true;return{objects:n,blacks:o}}finally{globalThis.__fcTrialTime?.(\"merge.detail\",fcStart,fcOk,fc)}}collectModelMergeList(e,t,a){",
+          "count": 1
+        },
+        {
+          "find": "printWarningECA(e){const t=f.V.Get(V.B);let a=e;",
+          "replace": "printWarningECA(e,fc){const t=fc?fc.project:f.V.Get(V.B);let a=e;if(fc&&a!==fc.root){if(a instanceof hg.S&&a.allowStatic)fc.ids.push(a);else fc.black.set(a._entityId,a)}",
+          "count": 1
+        },
+        {
+          "find": "if(a.children)for(let r of a.children)this.printWarningECA(r)}CanSelectedAddEmptyParent",
+          "replace": "if(a.children)for(let r of a.children)this.printWarningECA(r,fc)}CanSelectedAddEmptyParent",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "chunk:6867",
+      "replacements": [
+        {
+          "find": "let C=(0,A.BC)(f);",
+          "replace": "let C=globalThis.__fcWarm?globalThis.__fcWarm.metadata(f+\".info\",()=>(0,A.BC)(f)):(0,A.BC)(f);",
+          "count": 1
+        },
+        {
+          "find": "b=JSON.parse(p.ReadFileSync(y,\"utf8\"))",
+          "replace": "b=globalThis.__fcWarm?globalThis.__fcWarm.metadata(y,()=>JSON.parse(p.ReadFileSync(y,\"utf8\"))):JSON.parse(p.ReadFileSync(y,\"utf8\"))",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

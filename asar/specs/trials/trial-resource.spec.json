@@ -1,0 +1,137 @@
+{
+  "id": "trial-resource",
+  "title": "Profile prefab traversal, batch independent texture platforms and static collider conversion (OB56: EGD anchors in common~ chunk:2650; editorview/GD PVR-probe entries dropped - OB56 G writes a unique tmp suffix per call and already Ensures the cache dir, so the fcProbe path-suffix mechanism is unnecessary)",
+  "risk": "medium",
+  "files": [
+    {
+      "path": "chunk:2650",
+      "replacements": [
+        {
+          "find": "sceneMs:0,prepareMs:0",
+          "replace": "sceneMs:0,prepareMs:0,variantMs:0,rootMs:0,entities:0,leaves:0,combineCalls:0,combineMs:0,mergeCalls:0,mergeMs:0,slowestMs:0",
+          "count": 1
+        },
+        {
+          "find": "this.m_sceneExport?.ExportPrefab(t)),e.nsResourceId)",
+          "replace": "this.m_sceneExport?.ExportPrefab(t,void 0,fcStats)),e.nsResourceId)",
+          "count": 1
+        },
+        {
+          "find": "async ExportPrefab(e,t){",
+          "replace": "async ExportPrefab(e,t,fc){",
+          "count": 1
+        },
+        {
+          "find": "await this.exportPrefab(e,t).catch((e=>{throw e}))",
+          "replace": "await this.exportPrefab(e,t,fc)",
+          "count": 1
+        },
+        {
+          "find": "async exportPrefab(e,t){this.m_CurrentScene=e;let i=e.children[0];if(i instanceof D.S){(0,M.DZ)(i,this.recursiveUpdateVariant);let n=e.__gfile;await this.exportPrefabRoot(i,n,t).catch((e=>{throw e}))}}",
+          "replace": "async exportPrefab(e,t,fc){this.m_CurrentScene=e;let i=e.children[0];if(i instanceof D.S){const start=performance.now();(0,M.DZ)(i,this.recursiveUpdateVariant);const root=performance.now();let n=e.__gfile;await this.exportPrefabRoot(i,n,t,fc);if(fc){const end=performance.now();fc.variantMs+=root-start;fc.rootMs+=end-root;fc.slowestMs=Math.max(fc.slowestMs,end-start)}}}",
+          "count": 1
+        },
+        {
+          "find": "async exportPrefabRoot(e,t,i){let n=this.m_ugcLevelData.PrefabData,r=[],a={ObjectHierachy:r,ObjectList:!1};",
+          "replace": "async exportPrefabRoot(e,t,i,fc){let n=this.m_ugcLevelData.PrefabData,r=[],a={ObjectHierachy:r,ObjectList:!1};if(fc)Object.defineProperty(a,\"__fcPrefab\",{value:fc});",
+          "count": 1
+        },
+        {
+          "find": "e.children&&await this.startOfflineCombines(e.children,e,a).catch((e=>{throw e}))):await this.exportSceneEntity(e,a,!1,void 0).catch((e=>{throw e}))",
+          "replace": "e.children&&e.children.length!==0&&await this.startOfflineCombines(e.children,e,a)):await this.exportSceneEntity(e,a,!1,void 0)",
+          "count": 1
+        },
+        {
+          "find": "async exportSceneEntity(e,t,i,n){let r=t.ObjectHierachy",
+          "replace": "async exportSceneEntity(e,t,i,n){return this.__fcEntity(e,t,i,n)}__fcEntity(e,t,i,n){const fc=t.__fcPrefab;if(fc)fc.entities++;let r=t.ObjectHierachy",
+          "count": 1
+        },
+        {
+          "find": "r.push(o),e.modelOptimization==E.Zl.MergeChildren?await this.startMergeModel(e,t,[],a?.isStatic):e.children&&e.children.length!==0&&await this._exportEntityChildren(e,t,i,n)",
+          "replace": "r.push(o);if(e.modelOptimization==E.Zl.MergeChildren)return this.startMergeModel(e,t,[],a?.isStatic);if(e.children&&e.children.length!==0)return this._exportEntityChildren(e,t,i,n);if(fc)fc.leaves++",
+          "count": 1
+        },
+        {
+          "find": "for(let a of e.children)this.checkCanCombineStatic(a)?r.push(a):await this.exportSceneEntity(a,t,i,n);",
+          "replace": "for(let a of e.children){if(this.checkCanCombineStatic(a)){r.push(a);continue}if(!t.__fcPrefab){await this.exportSceneEntity(a,t,i,n);continue}const job=this.__fcEntity(a,t,i,n);if(job)await job}",
+          "count": 1
+        },
+        {
+          "find": "let r=c.V.Get(C.Ev),a=await r.CombineMeshes(e,t),o=t.Root;",
+          "replace": "let r=c.V.Get(C.Ev),fcStart=performance.now(),a=await r.CombineMeshes(e,t),o=t.Root;if(i.__fcPrefab){i.__fcPrefab.combineCalls++;i.__fcPrefab.combineMs+=performance.now()-fcStart}",
+          "count": 1
+        },
+        {
+          "find": "let o=c.V.Get(C.Ev),s=o.MergeModel(e),l=e.Root;",
+          "replace": "let o=c.V.Get(C.Ev),fcStart=performance.now(),s=o.MergeModel(e),l=e.Root;if(t.__fcPrefab){t.__fcPrefab.mergeCalls++;t.__fcPrefab.mergeMs+=performance.now()-fcStart}",
+          "count": 1
+        },
+        {
+          "find": "const q={jobs:[],seen:new Set,stats:",
+          "replace": "const q={jobs:[],seen:new Set,texture:{groups:0,parallel:0,platforms:0,wallMs:0,pvrMs:0,readMs:0,failures:0},stats:",
+          "count": 1
+        },
+        {
+          "find": "globalThis.__fcTrialTime?.('prefab.stats',Date.now(),true,q.stats)",
+          "replace": "globalThis.__fcTrialTime?.('prefab.stats',Date.now(),true,q.stats);if(q.texture.platforms)globalThis.__fcTrialTime?.('texture.stats',Date.now(),true,q.texture)",
+          "count": 1
+        },
+        {
+          "find": "let i={};for(let n of e.platforms)i[n]=await this.pacItem(t,n,fcQ);",
+          "replace": "let i={};const fc=fcQ?.texture,tex=fc&&t.fileType===l.yO.TEXTURE&&!t.info?.ItemByteInfo,start=tex?performance.now():0;let batch=tex&&e.platforms.length>1&&e.platforms.length<=3&&e.platforms.every(p=>['Android','IOS','WebGL'].includes(p))&&new Set(e.platforms).size===e.platforms.length;if(batch)try{if(process.env.FCC_TEXTURE_BATCH==='1')batch=false}catch{}if(batch){fc.parallel++;const probe={},platforms=e.platforms.slice(),results=await Promise.allSettled(platforms.map(p=>this.pacItem(t,p,fcQ,probe)));for(let j=0;j<results.length;j++){const result=results[j];if(result.status==='rejected')throw result.reason;i[platforms[j]]=result.value}}else for(let n of e.platforms)i[n]=await this.pacItem(t,n,fcQ);if(tex){fc.groups++;fc.wallMs+=performance.now()-start}",
+          "count": 1
+        },
+        {
+          "find": "if(e.fileType==l.yO.TEXTURE)return await this.pacTexture(e,t);",
+          "replace": "if(e.fileType==l.yO.TEXTURE)return await this.pacTexture(e,t,fcQ?.texture,probe);",
+          "count": 1
+        },
+        {
+          "find": "async pacTexture(e,t){",
+          "replace": "async pacTexture(e,t,fc,probe){",
+          "count": 1
+        },
+        {
+          "find": "loadPacItemInternal(e,t,i,a){if(!He.ExistsSync(e))",
+          "replace": "loadPacItemInternal(e,t,i,a,fcBytes){if(fcBytes===void 0&&!He.ExistsSync(e))",
+          "count": 1
+        },
+        {
+          "find": "let o=He.ReadFileSync(e);if(null==o)return console.error(",
+          "replace": "let o=fcBytes??He.ReadFileSync(e);if(null==o)return console.error(",
+          "count": 1
+        },
+        {
+          "find": "await(0,T.ot)(s,a,e.fileId+\".pvr\",Ke.GetFullPath(e.path),e.mipmap,e.noAlpha,e.maxsize,o);const l=He.JoinPath(Ke.CurrentProjectFolder,\"Cache\",e.fileId,a,e.fileId+\".pvr\");return this.loadPacItem(l,e,r.i.EUGCResourceType.Texture2D)",
+          "replace": "const start=performance.now(),ok=await(0,T.ot)(s,a,e.fileId+\".pvr\",Ke.GetFullPath(e.path),e.mipmap,e.noAlpha,e.maxsize,o,void 0,probe),ready=performance.now();const l=He.JoinPath(s,a,e.fileId+\".pvr\");let bytes;if(this.__fcPreviewResource&&process.env?.FCC_TEXTURE_PREVIEW_SYNC!==\"1\"){try{\nconst fs=require(\"fs\").promises;\nif(fc&&process.env?.FCC_TEXTURE_READ_PROFILE===\"1\"){\n const probe=fc.readProfile??={count:0,bytes:0,errors:0,openAwaitMs:0,dataAwaitMs:0,closeAwaitMs:0,maxAwaitMs:0,histogram:[0,0,0,0,0,0]};\n const begin=performance.now();let handle;\n try{\n  handle=await fs.open(l,\"r\");const opened=performance.now();probe.openAwaitMs+=opened-begin;\n  bytes=await handle.readFile();probe.dataAwaitMs+=performance.now()-opened;probe.bytes+=bytes.length;probe.count++;\n }catch(error){probe.errors++;throw error}\n finally{\n  if(handle){const close=performance.now();await handle.close();probe.closeAwaitMs+=performance.now()-close}\n  const elapsed=performance.now()-begin;probe.maxAwaitMs=Math.max(probe.maxAwaitMs,elapsed);\n  const bucket=[1,4,16,64,250].findIndex(bound=>elapsed<bound);probe.histogram[bucket<0?5:bucket]++;\n }\n}else bytes=await fs.readFile(l)\n}catch{}}const loaded=performance.now(),item=this.loadPacItemInternal(l,e.nsResourceId,e.path,r.i.EUGCResourceType.Texture2D,bytes);if(fc){fc.platforms++;fc.pvrMs+=ready-start;fc.readMs+=loaded-ready;fc.packMs=(fc.packMs||0)+performance.now()-loaded;fc.asyncReads=(fc.asyncReads||0)+(bytes===void 0?0:1);if(ok===false||item==null)fc.failures++}return item",
+          "count": 1
+        },
+        {
+          "find": "async pacItem(e,t,fcQ){",
+          "replace": "async pacItem(e,t,fcQ,probe){",
+          "count": 1
+        },
+        {
+          "find": "let a=await i.Request(\"GetCombinedMeshFiles\"),o=v.Reader.create(a);o.uint32();let s=o.string(),l=JSON.parse(s);this.m_meshCombineTotal=l.length;for(let c of l){",
+          "replace": "const fcStart=performance.now();let a=await i.Request(\"GetCombinedMeshFiles\"),fcReady=performance.now(),o=v.Reader.create(a);o.uint32();let s=o.string(),l=JSON.parse(s);const fcParsed=performance.now(),fc={unityMs:fcReady-fcStart,parseMs:fcParsed-fcReady,entries:l.length,colliders:0,waitMs:0,peak:0};let limit=4;try{if(process.env.FCC_COLLIDER_BATCH==='1')limit=1}catch{}const fcIO=t,fcProject=e, pending=new Map,files=l.filter(c=>c.Value?.isfile&&!c.Value.builtin&&typeof c.Key==='string'&&c.Key.startsWith('st-mesh-'));const paths=new Set;for(const {Key:key} of files){const k=key.toLowerCase();if(!/^st-mesh-[a-z0-9_+.-]+$/.test(k)||k.endsWith('.')||paths.has(k)||paths.has(k+'-mc')){limit=1;break}paths.add(k);paths.add(k+'-mc')}let cursor=0,fcDone=false;const launch=(entry,path)=>{fc.colliders++;pending.set(entry,Promise.resolve().then(()=>(0,M.mK)(path,path+'-mc')).then(()=>null,error=>({error})));fc.peak=Math.max(fc.peak,pending.size)};this.m_meshCombineTotal=l.length;try{for(let c of l){",
+          "count": 1
+        },
+        {
+          "find": "await(0,M.mK)(a,a+\"-mc\");let t=this.loadPacItemInternal",
+          "replace": "if(!pending.has(c)){launch(c,a);if(limit>1){while(cursor<files.length&&files[cursor]!==c)cursor++;for(cursor++;cursor<files.length&&pending.size<limit;cursor++){const next=files[cursor],path=fcIO.JoinPath(fcProject.CurrentProjectFolder,\"Cache\",\"statics\",next.Key);if(!fcIO.ExistsSync(path))break;launch(next,path)}}}const wait=performance.now(),result=await pending.get(c);pending.delete(c);fc.waitMs+=performance.now()-wait;if(result)throw result.error;let t=this.loadPacItemInternal",
+          "count": 1
+        },
+        {
+          "find": "Fe.nh.RESOURCE})}}}async buildAtlas(){",
+          "replace": "Fe.nh.RESOURCE})}}fcDone=true}finally{await Promise.all(pending.values());fc.packMs=performance.now()-fcParsed;globalThis.__fcTrialTime?.('mesh.stats',Date.now(),fcDone,fc)}}async buildAtlas(){",
+          "count": 1
+        },
+        {
+          "find": "s.Data=\"string\"===typeof o?(new TextEncoder).encode(o):new Uint8Array(o),s",
+          "replace": "s.Data=\"string\"===typeof o?(new TextEncoder).encode(o):fcBytes===void 0?new Uint8Array(o):new Uint8Array(fcBytes.buffer,fcBytes.byteOffset,fcBytes.byteLength),s",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

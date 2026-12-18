@@ -1,0 +1,62 @@
+{
+  "id": "trial-timing",
+  "title": "Trial build phase durations in temp directory, no asset names",
+  "risk": "low",
+  "files": [
+    {
+      "path": "name:editorview",
+      "replacements": [
+        {
+          "find": "(()=>{var e={106:(e,t,a)=>{",
+          "replace": "globalThis.__fcTrialTime=function(phase,start,ok,types){try{const end=Date.now(),line=JSON.stringify({phase,start,end,ms:end-start,ok,types,pid:globalThis.process?.pid});try{require('fs').appendFileSync(require('path').join(require('os').tmpdir(),'fc-trial-build.jsonl'),line+'\\n')}catch{console.info('[fc-trial]',line)}}catch{}};\n(()=>{\nif(typeof window==='undefined'||typeof document==='undefined'||globalThis.__fcFocusProbe||globalThis.process?.env?.FCC_FOCUS_TRACE==='0')return;\nlet sequence=0,timer,until=0,last=0,frame=0,waiting=false,prior;\nconst report=(event,extra={})=>{try{const now=Date.now(),p=globalThis.process,cpu=p?.cpuUsage?.();\nglobalThis.__fcTrialTime('focus.'+event,now,true,{pid:p?.pid,hidden:document.hidden,focused:document.hasFocus(),rss:p?.memoryUsage?.().rss,cpuUs:cpu&&prior?cpu.user+cpu.system-prior.user-prior.system:undefined,...extra});prior=cpu}catch{}};\nconst tick=()=>{const now=Date.now(),gap=now-last;\nif(now>until){clearInterval(timer);timer=null;report('end',{gap});return}\nreport('sample',{gap,frameAge:now-frame});last=now;\nif(!waiting&&window.requestAnimationFrame){waiting=true;window.requestAnimationFrame(()=>{frame=Date.now();waiting=false})}};\nglobalThis.__fcFocusProbe=(kind='editor')=>{if(kind!=='editor'&&kind!=='preview')return;try{const now=Date.now();until=now+180000;if(!timer){last=frame=now;prior=null;timer=setInterval(tick,1000)}const traceId=[globalThis.process?.pid||0,now,++sequence].join('-');report('start',{kind,traceId});return traceId}catch{}};\nglobalThis.__fcCompilerMark=(traceId,event,extra)=>{if(!traceId)return;try{globalThis.__fcTrialTime('compiler.'+event,Date.now(),true,{traceId,focused:document.hasFocus(),hidden:document.hidden,...extra})}catch{}};\nfor(const event of ['focus','blur'])window.addEventListener(event,()=>{if(timer)report(event)});\ndocument.addEventListener('visibilitychange',()=>{if(timer)report('visibility')});\n})();\n(()=>{var e={106:(e,t,a)=>{",
+          "count": 1
+        },
+        {
+          "find": "try{await this.GenerateEditorLib()}catch(b){return console.error(b),Promise.resolve(b)}",
+          "replace": "const fcTrace=globalThis.__fcFocusProbe?.(fcMode);const fcStart=Date.now();try{await this.GenerateEditorLib(fcMode)}catch(b){globalThis.__fcTrialTime('EditorGen',fcStart,false,{traceId:fcTrace});return console.error(b),Promise.resolve(b)}globalThis.__fcTrialTime('EditorGen',fcStart,true,{traceId:fcTrace});",
+          "count": 1
+        },
+        {
+          "find": "this.LogComplierVersion.bind(this));if(m===Ha.rW){await this.compileHelper.HandleAfterCompileSuccess(),this.cachedFccDataAssembly=null",
+          "replace": "this.LogComplierVersion.bind(this));globalThis.__fcCompilerMark?.(fcTrace,'resolved',{success:m===Ha.rW});if(m===Ha.rW){await this.compileHelper.HandleAfterCompileSuccess(),globalThis.__fcCompilerMark?.(fcTrace,'ready'),this.cachedFccDataAssembly=null",
+          "count": 1
+        },
+        {
+          "find": "let o;try{o=(0,iN.spawn)(e,t,a)}catch(l){return console.error(l),Promise.resolve(Ha.zj)}if(!o)return Promise.resolve(Ha.zj);o.stdout.setEncoding(\"utf8\")",
+          "replace": "const fcKind=a?.env?.FCC_BUILD_KIND,fcId=(fcKind==='preview'||fcKind==='editor')&&!t.includes('-c')?a.env.FCC_TRACE_ID:undefined,fcMark=(event,extra)=>globalThis.__fcCompilerMark?.(fcId,event,extra);let o,fcFirst=false;fcMark('request');try{o=(0,iN.spawn)(e,t,a)}catch(l){fcMark('spawnFailed');return console.error(l),Promise.resolve(Ha.zj)}if(!o){fcMark('spawnFailed');return Promise.resolve(Ha.zj)}fcMark('spawn',{wrapperPid:o.pid});o.stdout.setEncoding(\"utf8\")",
+          "count": 1
+        },
+        {
+          "find": "o.stderr.on(\"data\",(e=>{s(e,ji.FY.ERROR)})),new Promise",
+          "replace": "o.stderr.on(\"data\",(e=>{if(!fcStrict)return s(e,ji.FY.ERROR);fcStderr+=e;const cut=fcStderr.lastIndexOf(vV.ComplierLogBoundary);if(cut<0)return;const end=cut+vV.ComplierLogBoundary.length;s(fcStderr.slice(0,end),ji.FY.ERROR);fcStderr=fcStderr.slice(end)})),o.stderr.on(\"end\",(()=>{if(fcStrict&&fcStderr.trim())s(fcStderr,ji.FY.ERROR)})),new Promise",
+          "count": 1
+        },
+        {
+          "find": "o.stdout.setEncoding(\"utf8\"),o.stderr.setEncoding(\"utf8\");const s=(e,t)=>{",
+          "replace": "o.stdout.setEncoding(\"utf8\"),o.stderr.setEncoding(\"utf8\");const fcStrict=fcKind===\"preview\"&&a?.env?.FCC_PHASE310_ONLY===\"1\"&&!t.includes(\"-c\")&&/(?:^|[\\\\/])(?:PlantsVsZombiesFCC|DigAPet)[\\\\/]?$/i.test(a?.cwd||\"\");let fcStderr=\"\";const s=(e,t)=>{",
+          "count": 1
+        },
+        {
+          "find": "const s=(e,t)=>{const a=e.split(vV.ComplierLogBoundary).filter((e=>e.trim()))",
+          "replace": "const s=(e,t)=>{if(!fcFirst){fcFirst=true;fcMark(\"firstOutput\")}const a=e.split(vV.ComplierLogBoundary).filter((e=>e.trim()))",
+          "count": 1
+        },
+        {
+          "find": "o.on(\"exit\",(async t=>{console.userLog(`fccompile exited with code ${t}`),i(),0===t?(await this.RefreshManifest(r),e(Ha.rW))",
+          "replace": "o.on(\"exit\",(async t=>{fcMark(\"exit\",{code:t,wrapperPid:o.pid});console.userLog(`fccompile exited with code ${t}`),i(),0===t?(await this.RefreshManifest(r),fcMark(\"manifest\"),e(Ha.rW))",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "chunk:8349",
+      "replacements": [
+        {
+          "find": "WrapSpan(e,t,i){if(!this._sentry)return i();\"string\"==typeof t&&(t={name:t,op:t});let r=t;return this._sentry.withActiveSpan(e,(()=>this._sentry.startSpan(r,i)))}",
+          "replace": "WrapSpan(e,t,i){const log=globalThis.__fcTrialTime,run=(e,t,i)=>{if(!this._sentry)return i();\"string\"==typeof t&&(t={name:t,op:t});let r=t;return this._sentry.withActiveSpan(e,(()=>this._sentry.startSpan(r,i)))};if(typeof log!=='function'||!['build','compile','exportFCG','exportMainScene','exportUI','resourceExport','visit','meshCombine','mergeModel','packScene','atlas','strategy','buildPreview'].includes(t))return run(e,t,i);const start=Date.now();let result;try{result=run(e,t,i)}catch(err){log(t,start,false);throw err}if(result instanceof Promise)result.then(()=>log(t,start,true),()=>log(t,start,false));else log(t,start,true);return result}",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

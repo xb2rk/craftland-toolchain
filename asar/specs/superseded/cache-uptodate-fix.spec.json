@@ -1,0 +1,17 @@
+{
+  "id": "cache-uptodate-fix",
+  "title": "CheckCacheUpToDate: mtime fast-path - if source is no newer than snapshot and all snapshot outputs exist, report up-to-date instead of hash-mismatch delete+reimport on every open (fixes audio/GIF/terrain/FBX reimport loops).",
+  "risk": "medium",
+  "files": [
+    {
+      "path": "chunk:8349",
+      "replacements": [
+        {
+          "find": "t.__infoMd5=s;try{let e=!0;",
+          "replace": "t.__infoMd5=s;try{const __si=ve.StatSync(r),__so=ve.StatSync(o);if(__si&&__so&&__si.mtimeMs<=__so.mtimeMs){const __t2=JSON.parse(ve.ReadFileSync(o,'utf8'));if(__t2&&__t2.files&&__t2.files.every(__f=>ve.ExistsSync(i+__f.path)))return!0}}catch(_){}try{let e=!0;",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

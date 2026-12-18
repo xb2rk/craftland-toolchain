@@ -1,0 +1,323 @@
+{
+  "signatures": [
+    {
+      "id": "dc-77677",
+      "moduleIds": [
+        77677
+      ],
+      "markers": [
+        "image merge: invalid canvas size"
+      ],
+      "specs": [
+        "atlas-skip"
+      ],
+      "note": "dc image-merge definition, copies in common~E (chunk:6867, patched by atlas-skip definition guard), debugView and gameview (accepted-miss). OB56: former GD chunk:4311 and editorview copies merged into these three leaves; module id 77677 unchanged. Evidence: docs/history/audits/v2-asar-loader.md section 2.1 (D1)."
+    },
+    {
+      "id": "package-saveordelete",
+      "moduleIds": [
+        14635,
+        21370
+      ],
+      "markers": [
+        "SaveOrDelete(",
+        "packageAtlas"
+      ],
+      "specs": [
+        "atlas-tier3-egd",
+        "pvr-parallel",
+        "atlas-parallel"
+      ],
+      "note": "Packaging copies: common~ 14635 (chunk:2650, tier3 async propagation) vs 1370 21370 (tier3 not ported, D8). OB56: former EGD leaf merged into common~ (chunk:2650); module ids unchanged."
+    },
+    {
+      "id": "handlelogmsg-93161",
+      "moduleIds": [
+        93161
+      ],
+      "markers": [
+        "HandleLogMsg(e){switch(e.logType)"
+      ],
+      "specs": [],
+      "note": "HandleLogMsg switch variant in common~E (chunk:6867) and gameview; common~LD carries the module id in a truncated span without the switch. Evidence: v2-asar-loader B1 seed list (93161)."
+    },
+    {
+      "id": "handlelogmsg-editor-26194",
+      "moduleIds": [
+        87188
+      ],
+      "markers": [
+        "HandleLogMsg(e){4==e.logType&&"
+      ],
+      "specs": [
+        "log-noise"
+      ],
+      "note": "Editorview HandleLogMsg logType-4 toast variant; log-noise patches the switch variant only. Reachability spike S5 open. OB56: module renumbered 26194 -> 87188 (editorview mega-module span)."
+    },
+    {
+      "id": "checkcache-57706",
+      "moduleIds": [
+        80115
+      ],
+      "markers": [
+        "CheckCacheUpToDate(e,t,i){const"
+      ],
+      "specs": [],
+      "note": "CheckCacheUpToDate definition in common~ED (chunk:8349); cache-uptodate loader module wraps it at runtime by method name. OB56: module renumbered 57706 -> 80115, third parameter renamed a -> i."
+    },
+    {
+      "id": "zipcontentdata",
+      "moduleIds": [
+        45393,
+        94428,
+        87188
+      ],
+      "markers": [
+        "zipContentData(e){"
+      ],
+      "specs": [
+        "scene-gzip-stash-p2"
+      ],
+      "note": "zipContentData definitions: common~ 45393 and 94428 covered by scene-gzip-stash (P2a stash in 45393 span, P2b reuse in 94428 span); editorview 87188 copy not covered. OB56: former E 47906 copy merged into common~ 45393, editorview module renumbered 26194 -> 87188."
+    },
+    {
+      "id": "unitylogs-31083",
+      "moduleIds": [
+        9863
+      ],
+      "markers": [
+        "handleUnityLogs(e=!1){"
+      ],
+      "specs": [
+        "log-noise"
+      ],
+      "note": "handleUnityLogs in ED (chunk:8349) module 9863 and its gameview copy; log-noise filters missing-script lines at the ED source. OB56: former EGD 31083 renumbered/moved to ED+gameview 9863."
+    },
+    {
+      "id": "gif-20612",
+      "moduleIds": [
+        90389
+      ],
+      "markers": [
+        "\"Cache\",\"Gif\""
+      ],
+      "specs": [
+        "atlas-skip"
+      ],
+      "note": "GIF frame-extraction module embedded in ED (chunk:8349) and gameview; both copies currently run stock frame extraction because the __fh guards were removed from atlas-skip pending GIF-UI regression isolation (spec NOTE-bisect). OB56: module renumbered 20612 -> 90389, former GD/editorview copies now in ED/gameview."
+    },
+    {
+      "id": "bus-preview-66907",
+      "moduleIds": [
+        66907
+      ],
+      "markers": [
+        "BUSPreviewModule_Slave"
+      ],
+      "specs": [
+        "bus-else-parallel"
+      ],
+      "note": "BUSPreviewModule_Slave exists only in chunk:6907 module 66907 (v2-asar-loader section 2); bus-else-parallel patches its loadData else-branch in place."
+    },
+    {
+      "id": "org-fffub-15128",
+      "moduleIds": [
+        15128
+      ],
+      "markers": [
+        "OrgExtName||\".~@FFFUB\""
+      ],
+      "specs": [],
+      "note": "Negative control (v2-asar-loader B1 seed list / section 2.3): 15128 is a CacheServerUrl path fallback sharing the .~@FFFUB literal with mesh LOD path construction in 14635/21370 — same marker, different logic; every hit needs an explicit disposition so a future real copy cannot hide behind the literal."
+    },
+    {
+      "id": "ffmc-loops",
+      "moduleIds": [
+        24010,
+        47938
+      ],
+      "markers": [
+        "case\".~@FFFUB\":case\".~@FFSKIN\":"
+      ],
+      "specs": [
+        "mesh2collider-parallel"
+      ],
+      "note": "Mesh2Collider conversion loops: module 24010 collider switch loop in common~E (chunk:6867) and gameview, plus the separate ED 47938 endsWith loop (chunk:8349). The debugView 24010 copy is accepted-miss. All in-scope copies patched by mesh2collider-parallel. OB56: former GD chunk:4311/editorview copies now in common~E/gameview/debugView; ids unchanged."
+    }
+  ],
+  "dispositions": [
+    {
+      "signature": "dc-77677",
+      "chunk": "chunk:6867",
+      "moduleId": 77677,
+      "disposition": "patched"
+    },
+    {
+      "signature": "dc-77677",
+      "chunk": "name:debugView",
+      "moduleId": 77677,
+      "disposition": "accepted-miss",
+      "reason": "OB56 dc (77677) definition copy in debugView is not covered by the common~E definition guard (atlas-skip); debug-window atlas repack may run redundantly (perf-only, output unchanged). Former OB55 editorview copy of this disposition."
+    },
+    {
+      "signature": "dc-77677",
+      "chunk": "name:gameview",
+      "moduleId": 77677,
+      "disposition": "accepted-miss",
+      "reason": "OB56 dc (77677) definition copy in gameview is not covered by the common~E definition guard (atlas-skip); preview-window atlas repack may run redundantly (perf-only, output unchanged)."
+    },
+    {
+      "signature": "package-saveordelete",
+      "chunk": "chunk:2650",
+      "moduleId": 14635,
+      "disposition": "patched"
+    },
+    {
+      "signature": "package-saveordelete",
+      "chunk": "chunk:1370",
+      "moduleId": 21370,
+      "disposition": "accepted-miss",
+      "reason": "D8: tier3 async SaveOrDelete/packageAtlas await-propagation is intentionally not ported to the 1370 (21370) packaging copy; pvr-parallel and the atlas-skip 1370 callsite guard patch their own behaviors inside this span, but the async packaging contract remains common~ (14635) only."
+    },
+    {
+      "signature": "handlelogmsg-93161",
+      "chunk": "chunk:6867",
+      "moduleId": 93161,
+      "disposition": "loader",
+      "loaderModule": "log-method-filters"
+    },
+    {
+      "signature": "handlelogmsg-93161",
+      "chunk": "name:gameview",
+      "moduleId": 93161,
+      "disposition": "loader",
+      "loaderModule": "log-method-filters"
+    },
+    {
+      "signature": "handlelogmsg-93161",
+      "chunk": "name:common~LD",
+      "moduleId": 93161,
+      "disposition": "accepted-miss",
+      "reason": "common~LD carries module id 93161 in a truncated span without the HandleLogMsg logType switch (module-id hit only, no marker hit): a distinct truncated copy. log-noise intentionally targets the E (chunk:6867) and gameview copies only (same family as the former OB55 debugView copy)."
+    },
+    {
+      "signature": "handlelogmsg-editor-26194",
+      "chunk": "name:editorview",
+      "moduleId": 87188,
+      "disposition": "accepted-miss",
+      "reason": "Editorview HandleLogMsg logType-4 toast variant (OB56 module 87188, formerly 26194) is not targeted by log-noise, which patches the switch variant in E/gameview; whether missing-script logs surface through this variant is spike S5 in v2-asar-loader section 7. Accepted-miss until S5 decides."
+    },
+    {
+      "signature": "checkcache-57706",
+      "chunk": "chunk:8349",
+      "moduleId": 80115,
+      "disposition": "loader",
+      "loaderModule": "cache-uptodate"
+    },
+    {
+      "signature": "zipcontentdata",
+      "chunk": "chunk:2650",
+      "moduleId": 45393,
+      "disposition": "patched"
+    },
+    {
+      "signature": "zipcontentdata",
+      "chunk": "chunk:2650",
+      "moduleId": 94428,
+      "disposition": "patched"
+    },
+    {
+      "signature": "zipcontentdata",
+      "chunk": "name:editorview",
+      "moduleId": 87188,
+      "disposition": "accepted-miss",
+      "reason": "scene-gzip-stash covers the common~ 45393 (P2a stash) and 94428 (P2b reuse) zipContentData copies; the editorview (87188) copy is not patched. Stash reuse is a pure optimization, so the stock gzip-on-save behavior in this copy remains correct."
+    },
+    {
+      "signature": "unitylogs-31083",
+      "chunk": "chunk:8349",
+      "moduleId": 9863,
+      "disposition": "patched"
+    },
+    {
+      "signature": "unitylogs-31083",
+      "chunk": "name:gameview",
+      "moduleId": 9863,
+      "disposition": "accepted-miss",
+      "reason": "gameview carries the same handleUnityLogs copy (module 9863); log-noise filters missing-script lines at the ED editor copy only, so preview-window Unity log handling keeps stock behavior (noise-only)."
+    },
+    {
+      "signature": "gif-20612",
+      "chunk": "chunk:8349",
+      "moduleId": 90389,
+      "disposition": "accepted-miss",
+      "reason": "GIF frame-extraction guards (__fh) were removed from atlas-skip pending GIF-UI regression isolation (atlas-skip spec NOTE-bisect); this 90389 copy currently runs stock frame extraction. Perf-only accepted-miss until the bisect decides reinstatement."
+    },
+    {
+      "signature": "gif-20612",
+      "chunk": "name:gameview",
+      "moduleId": 90389,
+      "disposition": "accepted-miss",
+      "reason": "GIF frame-extraction guards (__fh) were removed from atlas-skip pending GIF-UI regression isolation (atlas-skip spec NOTE-bisect); this 90389 copy currently runs stock frame extraction. Perf-only accepted-miss until the bisect decides reinstatement (the atlas-skip PVR freshness guard also sits in this span but does not guard frame extraction)."
+    },
+    {
+      "signature": "bus-preview-66907",
+      "chunk": "chunk:6907",
+      "moduleId": 66907,
+      "disposition": "patched"
+    },
+    {
+      "signature": "org-fffub-15128",
+      "chunk": "chunk:1370",
+      "moduleId": 21370,
+      "disposition": "accepted-miss",
+      "reason": "marker-only hit (negative control): mesh LOD path construction in 21370 shares the .~@FFFUB fallback literal; it is not the 15128 CacheServerUrl fallback this signature tracks, and no patch targets the literal"
+    },
+    {
+      "signature": "org-fffub-15128",
+      "chunk": "chunk:8349",
+      "moduleId": 15128,
+      "disposition": "accepted-miss",
+      "reason": "negative control: the ED 15128 occurrence is a CacheServerUrl path fallback (OrgExtName||'.~@FFFUB'), not a conversion loop (v2-asar-loader section 2.3); nothing to patch"
+    },
+    {
+      "signature": "org-fffub-15128",
+      "chunk": "chunk:2650",
+      "moduleId": 14635,
+      "disposition": "accepted-miss",
+      "reason": "marker-only hit (negative control): mesh LOD path construction in 14635 (common~) shares the .~@FFFUB fallback literal; it is not the 15128 CacheServerUrl fallback this signature tracks, and no patch targets the literal"
+    },
+    {
+      "signature": "org-fffub-15128",
+      "chunk": "name:index",
+      "moduleId": 15128,
+      "disposition": "accepted-miss",
+      "reason": "negative control: the index-entry 15128 copy is the same CacheServerUrl path fallback as the ED copy (v2-asar-loader section 2.3); nothing to patch"
+    },
+    {
+      "signature": "ffmc-loops",
+      "chunk": "chunk:6867",
+      "moduleId": 24010,
+      "disposition": "patched"
+    },
+    {
+      "signature": "ffmc-loops",
+      "chunk": "chunk:8349",
+      "moduleId": 47938,
+      "disposition": "patched"
+    },
+    {
+      "signature": "ffmc-loops",
+      "chunk": "name:gameview",
+      "moduleId": 24010,
+      "disposition": "patched"
+    },
+    {
+      "signature": "ffmc-loops",
+      "chunk": "name:debugView",
+      "moduleId": 24010,
+      "disposition": "accepted-miss",
+      "reason": "debugView 24010 collider-loop copy is outside mesh2collider-parallel's common~E/gameview scope (debug window); the stock sequential conversion loop remains there (perf-only)."
+    }
+  ]
+}

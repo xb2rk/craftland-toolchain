@@ -1,0 +1,17 @@
+{
+  "id": "cache-headers",
+  "title": "Cache-server immutable headers + ETag for Cache-served files",
+  "risk": "medium",
+  "files": [
+    {
+      "path": "background.js",
+      "replacements": [
+        {
+          "find": "t.writeHead(200,{\"Content-Type\":n,\"Content-Length\":Buffer.byteLength(e)})",
+          "replace": "t.writeHead(200,{\"Content-Type\":n,\"Content-Length\":Buffer.byteLength(e),...((s.startsWith(\"/ld/\")||s.startsWith(\"/cache/\")||s.startsWith(\"/temp/\")||s.startsWith(\"/packages/\")||s.startsWith(\"/atlas/\"))?{}:{\"Cache-Control\":\"public, max-age=31536000, immutable\",\"ETag\":'+e.length+'})})",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

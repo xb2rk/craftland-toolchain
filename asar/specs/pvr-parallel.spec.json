@@ -1,0 +1,27 @@
+{
+  "id": "pvr-parallel",
+  "title": "Run PVR encodes for Android/WebGL/Ios concurrently in packageAtlas (each H0 spawns a fresh PVRTexToolCLI process writing to a distinct platform dir - no shared encoder/temp; REA docs/audits/rea-parallel-safety.md Q1). allSettled + rethrow first rejection to preserve sequential error propagation.",
+  "risk": "low",
+  "files": [
+    {
+      "path": "chunk:2650",
+      "replacements": [
+        {
+          "find": "await y(s,\"Android\"),await y(s,\"WebGL\"),await y(s,\"Ios\");",
+          "replace": "await Promise.allSettled([y(s,\"Android\"),y(s,\"WebGL\"),y(s,\"Ios\")]).then(__rs=>{for(const __x of __rs)if(__x.status===\"rejected\")throw __x.reason});",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "chunk:1370",
+      "replacements": [
+        {
+          "find": "await p(o,\"Android\"),await p(o,\"WebGL\"),await p(o,\"Ios\");",
+          "replace": "await Promise.allSettled([p(o,\"Android\"),p(o,\"WebGL\"),p(o,\"Ios\")]).then(__rs=>{for(const __x of __rs)if(__x.status===\"rejected\")throw __x.reason});",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}
