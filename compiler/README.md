@@ -16,9 +16,9 @@ compiler/
 ├─ cmd/fcbackend/             # CLI backend: snapshot → compile → validate → output/proof (flag > FC_BACKEND_* > default)
 ├─ cmd/fccache/               # CLI quản lý L3 cache: stats/clean/prune
 ├─ testdata/
-│  ├─ fixtures/{mini,invalid,enums}/Assets/*.{fcg,fcc}
+│  ├─ fixtures/{mini,invalid,invalid-event-conflict,invalid-component-dup,enums}/Assets/*.{fcg,fcc}
 │  ├─ toolchain/              # toolchain hermetic cho T1
-│  ├─ corpus/                 # 19 fixture parity T2
+│  ├─ corpus/                 # 20 fixture parity T2 (gồm duplicateevent)
 │  └─ golden/mini-{synthetic,hermetic}.json
 └─ internal/
    ├─ dialect/               # descriptor OB56/1.14.0, profiles.json + ImplicitEnumValues
@@ -44,7 +44,8 @@ compiler/
 - `contract.CompileOptions` nhận `Workers` + `ParseCacheDir` (L1 parse + L2 graph cache; không vào identity).
 - `fcbackend` precedence: flag > env `FC_BACKEND_{ROOT,ASSETS,EDITORGEN,COMPILER,TOOLCHAIN,OUT,WORKERS,DEBUG,OPTIMIZE,CACHE,PROOF,KIND,PROFILES,DIALECT}` > default; `-parseCache` là alias tương thích của `-cache`.
 - Cache L3: `cache.Store.Stats/Clean/Prune`; CLI `fccache stats|clean|prune -root DIR` chỉ xóa entry dưới `bundles/`, giữ lock/telemetry/L1.
-- Canonical parity: `backend.CompareOutputs(backend.ParityRequest)` (`internal/compiler/parity_compare.go`) so stock output dir với emitter files theo tên/owner (assembly, graph, manifest rows, bindings, inventory) — không so byte vì stock ID không tất định. Dùng bởi `TestParity*` (corpus 19, PVZ project, implicit enums) và wrapper shadow mode; `ParityReport` có `Equal()/TotalDiff()/Summary()`.
+- Canonical parity: `backend.CompareOutputs(backend.ParityRequest)` (`internal/compiler/parity_compare.go`) so stock output dir với emitter files theo tên/owner (assembly, graph, manifest rows, bindings, inventory) — không so byte vì stock ID không tất định. Dùng bởi `TestParity*` (corpus 20, PVZ project, implicit enums) và wrapper shadow mode; `ParityReport` có `Equal()/TotalDiff()/Summary()`.
+- Mutation/reject parity: `TestParityMutationsWithStock` sinh mutation grammar-agnostic (mặc định `mini`,`control`; `FC_TEST_MUTATION_FULL=1` thêm 4 corpus) và bắt stock/emitter khớp accept/reject + canonical parity; `TestRejectParityInvalidWithStock` table 3 fixture reject. Stock chấp nhận khai báo event trùng y hệt nên index gộp decl trùng cùng tên/SigHash/params (`parseCacheParserVer` v3).
 
 ## Kiểm tra
 

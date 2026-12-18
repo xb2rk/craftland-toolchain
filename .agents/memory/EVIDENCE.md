@@ -265,6 +265,27 @@
 - **Kết luận:** P3 code đạt gate chức năng: shadow canonical diff = 0 trên PVZ (323/323 file), stock output luôn được giữ, rollback/allowlist fail-closed về stock, wrapper vẫn mỏng, comparator canonical dùng chung test + runtime. **Còn lại gate thủ công T3:** chạy trong Studio thật (Preview cold/HIT/warm-edit, Run Game, 2 build đồng thời, rollback drill bằng `FC_WRAPPER_ROLLBACK`/off) — chưa thực hiện trong session này.
 - **Fixture/test/ADR cập nhật:** `compiler/internal/compiler/{parity_compare.go,parity_test.go}` (xóa `editorgen_helpers_test.go` sau khi chuyển `readEditorSnapshot` sang production), `compiler/backend/backend.go`; `wrapper/internal/fcwrap/{mode.go,mode_test.go,shadow.go,telemetry.go,run.go,p3_test.go}`; `wrapper/README.md`; `compiler/README.md`; `PHASE-3-PERFORMANCE-INCREMENTAL.md`; `TRACEABILITY.md`; `MASTER-PLAN.md`; `CONTEXT.md`; `CHANGELOG.md`; `DECISIONS.md` (`D-018`).
 
+## E-014 - P4 (increment 1): mutation/reject parity + duplicate identical event + phân loại fish-it
+
+- **Ngày:** 2026-12-18
+- **Môi trường:** Windows 11; Go 1.27.5; Node 24.22.3; stock OB56 `3349e38d...` (1.14.0); EditorGen PVZ thật; project fish-it, DigAPet, Bee-Swarm tại `Documents/Craftland Studio/Projects`.
+- **Mục tiêu:** P4 increment 1 — mutation differential generator; reject parity + negative controls; fixture mới cho bug phát hiện; phân loại các project ngoài PVZ (manifest/hash ngoài Git).
+- **Lệnh:**
+  - `go test ./compiler/internal/compiler -run '^TestParityMutationsWithStock$' -count=1 -v` (mặc định 2 fixture) và `FC_TEST_MUTATION_FULL=1` (6 fixture)
+  - `FC_TEST_PROJECT=...\fish-it FC_TEST_EDITORGEN=...\fish-it\Temp\UGCLanguage\editorGen go test ./compiler/internal/compiler -run '^TestParityProjectWithStock$' -count=1 -v`
+  - `go test ./compiler/internal/compiler -run 'TestRejectParityInvalidWithStock|TestParityCorpusWithStock' -count=1 -v`
+  - `go test ./compiler/internal/compiler -count=1`
+  - `FC_TEST_PROJECT=...\PlantsVsZombiesFCC go test ./compiler/internal/compiler -run 'TestParityProjectWithStock|TestParityCorpusWithStock' -count=1`
+- **Kết quả (2026-12-18):**
+  - **Mutation parity (`mutation_parity_test.go`):** 9 mutation grammar-agnostic (append-comment, append-garbage, truncate-half, drop-last-brace, duplicate-last-line, unknown-type, unterminated-comment, swap-assign, unknown-call) × fixture (`mini`,`control`; full env thêm `bodyir`,`generation`,`collections`,`tuplefields`). Mỗi case: stock accept ⇔ emitter accept; accept/accept phải canonical parity (`CompareOutputs` equal); reject/reject phải có `*CompileError` + diagnostics và bundle không valid. Default **PASS** 16.4 s; `FC_TEST_MUTATION_FULL=1` **PASS** 45.3 s (54 case, một số mutation không áp dụng bị skip).
+  - **Bug + fix 1 (từ mutation `control/duplicate-last-line`):** stock chấp nhận khai báo event trùng y hệt (`event ProbePulse(amount int)` 2 lần → exit 0; khác signature → reject `Error_ArgsCountMissMatch`; component trùng → reject `Error_IdentifierRedefinition`). Emitter reject `event-type: ProbePulse` vì `visibleDeclAt` đếm 2 decl. Fix `indexParsedFile` gộp event trùng cùng tên + `SigHash` + params trong cùng file; bump `parseCacheParserVer` `fcg-antlr4.9.3-index-v2` → `-v3` (invalidate L1 cũ). Khác signature vẫn giữ 2 decl → reject.
+  - **Fixture mới:** corpus `duplicateevent` (accept/accept canonical, corpus **20/20** PASS); reject fixture `invalid-event-conflict` (event khác signature) + `invalid-component-dup` (component trùng) → `TestRejectParityInvalidWithStock` table 3 fixture đều reject với diagnostics, bundle invalid.
+  - **fish-it (525 source, digest `2f9901c9...`, có EditorGen):** stock **accept**, emitter **reject 94 diagnostics** (chưa phải parity pass): `assignment-value` 37, `return-value` 19, `control-binding` 10, `unbound-call-statement` 7, `event-type` 4, `local-type` 4, `local-value` 4, `graph-default` 3, `local-encoding` 3, `parse` 1, `unresolved` 1, `value-write` 1. Nguồn `parse` duy nhất: `DiceDetailBackpackScriptClient.fcg:180` có **multi-line string literal** (newline thô trong `"..."`); grammar `INTERPRETED_STRING_LIT` cấm `\r\n`, stock chấp nhận → cần regenerate lexer bằng ANTLR tool. Nhóm inference/generic chiếm 74/94 (`PlayerEffect.fcg` 28, `PlayerFishingUIClient.fcg` 17...).
+  - **DigAPet (184 source, digest `8361a407...`) & Bee-Swarm (117 source, digest `479ebc4c...`):** chưa có `Temp/UGCLanguage/editorGen` (chỉ `ProjectSettings/EditorGenSymbolSetting.asset`) → chặn T2 parity tới khi Studio mở project sinh EditorGen hoặc P6; ghi vào `corpus/manifest.json` (ngoài Git, kèm stock hash + classification fish-it).
+  - **Regression:** `go test ./compiler/internal/compiler -count=1` **PASS** 55.2 s; PVZ project + corpus 20/20 **PASS** 134.2 s.
+- **Kết luận:** có mutation/reject parity gate tự động và bằng chứng cho 4 bug-class mới (dup event fix + 3 fixture reject); fish-it được phân loại rõ thay vì coi là pass; các hạng mục còn lại của P4: fix multi-line string (lexer regen), nhóm local inference/return/value 74 chẩn đoán fish-it, chạy lại DigAPet/Bee-Swarm khi có EditorGen, mở rộng mutation corpus.
+- **Fixture/test/ADR cập nhật:** `compiler/internal/compiler/{mutation_parity_test.go,parity_test.go,index.go,parse_cache.go}`; `compiler/testdata/corpus/duplicateevent/`; `compiler/testdata/fixtures/{invalid-event-conflict,invalid-component-dup}/`; `corpus/manifest.json` (ngoài Git); `PHASE-3-PERFORMANCE-INCREMENTAL.md`; `TRACEABILITY.md`; `MASTER-PLAN.md`; `CONTEXT.md`; `CHANGELOG.md`; `compiler/README.md`.
+
 ## Mẫu ghi mới
 
 ```text

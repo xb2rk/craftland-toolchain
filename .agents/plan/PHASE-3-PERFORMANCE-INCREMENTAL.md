@@ -1,6 +1,6 @@
 # Phase R2.5 - Performance hardening + Incremental L2
 
-- **Trạng thái:** Active (P3 code xong `E-013`: mode off/shadow/serve, allowlist/rollback, canonical shadow parity; T3 Studio thủ công còn lại; R2.5 A/B1 xong, B2/B3 hoãn; bước tiếp theo P4 corpus/reject parity).
+- **Trạng thái:** Active (P3 code xong `E-013`: mode off/shadow/serve, allowlist/rollback, canonical shadow parity; T3 Studio thủ công còn lại; P4 increment 1 xong `E-014`: mutation/reject parity + duplicate-event fix + phân loại fish-it/DigAPet/Bee-Swarm; R2.5 A/B1 xong, B2/B3 hoãn).
 - **Phụ thuộc:** R0, R1, R1.1/R1.2, R2 core xanh (`E-001`..`E-006`).
 - **Mục tiêu:** đóng khoảng cách hiệu năng so với wrapper cũ mà vẫn giữ clean-room, deterministic, fail-closed, wrapper mỏng; đưa warm-edit logic-only xuống mức 1-2 s (mục tiêu mềm), full fallback nhanh hơn nhiều, HIT giữ ~0.3-0.6 s.
 - **Không mục tiêu:** port merge-serve/stub/parallel-iso/remap black-box của repo cũ; dùng emitter cho Publish; thêm dependency Go ngoài stdlib khi chưa có ADR; rewrite parser/ASAR/WASM trong phase này.
@@ -167,4 +167,6 @@ Track B không chặn P1/P2/P3; nhưng không nhảy sang ASAR/WASM/patchmod là
 - [x] **P2:** parameterized backend/CLI (alternate reviewed dialect profiles/ID + flag > env > default), `crafttool bench|parity|cache stats|clean|prune`, wrapper env dialect knobs; `E-012`.
 - [x] **P3 (code):** wrapper `FC_WRAPPER_MODE=off|shadow|serve`, `FC_WRAPPER_ROLLBACK` pin (thắng allowlist), `FC_WRAPPER_ALLOWLIST` basename/path; mode `shadow` chạy stock ghi output authoritative + emitter/L3 vào memory + canonical parity comparator dùng chung với T2 (`backend.CompareOutputs`) + `shadow.jsonl` counts/sample ≤32 + telemetry `mode/shadowStatus/shadowEqual/shadowDiff`; lỗi/fallback luôn trả exit stock; test `mode_test.go`, `p3_test.go`, `TestCompareOutputs*`; PVZ staged shadow equal 323/323 (`emitterMs` 303 ms, `compareMs` 24.3 s), parity corpus 19/19 + PVZ project pass; `crafttool verify` xanh (`E-013`, `D-018`).
 - [ ] **P3-T3 (gate thủ công còn lại):** chạy Studio thật: Preview cold/HIT/warm-edit, Run Game, 2 build đồng thời, rollback drill với `FC_WRAPPER_ROLLBACK=1`/`off`, Publish vẫn stock direct; chưa thực hiện trong session này.
-- [ ] **P4/P5:** corpus/reject parity mở rộng (DigAPet/Bee-Swarm/Fish-it manifest ngoài Git, mutation generator), Track B; theo roadmap mục 7.
+- [x] **P4 (increment 1):** mutation differential `TestParityMutationsWithStock` (accept/reject + canonical; full env 6 fixture), reject table 3 fixture, corpus `duplicateevent` (20/20); fix gộp event trùng y hệt + bump L1 parser v3; phân loại fish-it (94 diagnostics; parse = multi-line string literal), DigAPet/Bee-Swarm blocked thiếu EditorGen; `corpus/manifest.json` ngoài Git (`E-014`).
+- [ ] **P4 (tiếp):** hỗ trợ multi-line string literal (regenerate lexer ANTLR), xử lý nhóm local inference/return/assignment/value (74/94 chẩn đoán fish-it), chạy lại fish-it parity + DigAPet/Bee-Swarm khi có EditorGen, mở rộng mutation corpus.
+- [ ] **P5:** Track B (ASAR/loader/devtools/Publish gate/patchmod; WASM chỉ lab + ADR) — theo roadmap mục 7.

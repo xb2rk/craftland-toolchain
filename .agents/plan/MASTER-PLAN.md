@@ -1,7 +1,7 @@
 # Craftland Toolchain — Master Plan
 
 - **Ngày lập:** 2026-12-17
-- **Trạng thái:** Accepted (R0, R1, R1.1/R1.2, R2 core hoàn thành; R2.5 performance + incremental L2: A-low + A-big-1 + A-big-2 + B1 xong, A-hit skipped, B2/B3 hoãn theo số đo; P2 parameterized CLI + cache management xong; P3 wrapper cutover code xong (mode off/shadow/serve, allowlist/rollback, canonical shadow parity) — T3 Studio là gate thủ công còn lại; tiếp theo P4 corpus/reject parity; P6 tự sinh EditorGenLib cuối roadmap optional)
+- **Trạng thái:** Accepted (R0, R1, R1.1/R1.2, R2 core hoàn thành; R2.5 performance + incremental L2: A-low + A-big-1 + A-big-2 + B1 xong, A-hit skipped, B2/B3 hoãn theo số đo; P2 parameterized CLI + cache management xong; P3 wrapper cutover code xong (mode off/shadow/serve, allowlist/rollback, canonical shadow parity) — T3 Studio là gate thủ công còn lại; P4 increment 1 xong (mutation/reject parity, duplicate-event fix, phân loại fish-it/DigAPet/Bee-Swarm); tiếp theo P4 còn lại (multi-line string, inference fish-it) + P5; P6 tự sinh EditorGenLib cuối roadmap optional)
 - **Phạm vi:** compiler FCG, cache/incremental, wrapper cho Craftland Studio, và cấu trúc monorepo cho các track ASAR/WASM/patchmod/devtools.
 - **Quan hệ repo cũ:** `craftland-patcher` (branch `phase3/emit` @ `3ad503c`) được **đóng băng** làm oracle + tham chiếu; không phát triển tiếp ở đó.
 
