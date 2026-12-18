@@ -234,18 +234,23 @@ Rà soát tĩnh toàn bộ production (không chỉ hai diff fish-it lịch sử
 ### Kết quả probe P0 ngày 2026-12-18
 
 REA trên `assignmentCheckWithContext`/`CheckFuncCallExprValid`/`ParseArguments2ValueArray` và hai vòng black-box (127 ca) đã chốt ConversionMatrix hai cơ chế (strict cho argument/local, permissive cho return), resolution theo tên-trước-không-xếp-hạng (≥2 package cùng identifier → `Error_IdentifierAmbiguous`), điền default literal từ cuối (trừ funcpoint) và prelude chỉ cho vị trí type. Bốn lệch thật còn lại (V-01 cặp ID strict thiếu, V-02 literal cast khác họ, V-03 tuple cast, V-04 prelude identifier) ghi ở [audit mục 7](PHASE-4-COMPILER-AUDIT.md#7-kết-quả-probe-p0-ngày-2026-12-18-rea--black-box-e-020) và E-020/D-028. Chưa sửa code ở lượt probe này.
+
 ### Kết quả probe vòng 3 ngày 2026-12-18
 
 REA `isAliasMatchWithContext`/`_ExitVarModify` và 225+16 ca black-box đã chốt thêm các lệch W-01..W-09: literal nguyên ngoài int32/int64 ở return bị stock đóng hộp int64 còn candidate ghi field thường; BigFloat chưa là số ở operator/compound/container và int64 không trộn float; compound string đi qua StrConcat; cặp strict còn thiếu ở assignment statement; miền vòng for là int/float/Number (không phải int64); hex float và color rút gọn stock nhận candidate chưa nhận; `var z = nil`, thiếu return, trùng graph field là các accept thừa hai chiều. Chi tiết ở [audit mục 8](PHASE-4-COMPILER-AUDIT.md#8-kết-quả-probe-vòng-3-ngày-2026-12-18-e-021) và E-021/D-029. Chưa sửa code ở lượt probe này.
+
 ### Đợt sửa toàn bộ lệch vòng 3 ngày 2026-12-18
 
 Toàn bộ V-01..V-04 và W-01..W-09 đã được sửa trong code và kiểm chứng bằng probe 5/5b/6/7/8/9 cùng lần chạy lại probe 3 (225 ca): cặp strict theo TypeID, miền số theo toán tử (int64 khỏi Arithmetic, BigFloat vào Arithmetic/ordering, `%` loại BigFloat), literal đóng hộp theo biên độ int32, encoder BigFloat mantissa×10^exponent, StrConcat cho compound string, loop domain int/float/Number, break trong anon thừa hưởng loop context, hex float + color rút gọn + reject `\0`, prelude chỉ cho vị trí type, enum boxing theo ID, nil inference storage `-2`, siết accept thừa (thiếu return, trùng graph field, empty literal) và pin `UGCMetaTypeMap.bytes`. Gate sau sửa: verify, corpus/reject/implicit/carrier, mutation full và parity bốn project đều xanh. Chi tiết ở [audit mục 9](PHASE-4-COMPILER-AUDIT.md#9-đợt-sửa-toàn-bộ-lệch-vòng-3-ngày-2026-12-18-e-022) và E-022/D-030. Preview/Publish vẫn stock trực tiếp cho tới khi qua gate Studio T3.
+
 ### Đóng A-05/B-02 và thu hẹp cấu trúc ngày 2026-12-18
 
 `bindFunctionValue`/`graphImport` không còn bắt buộc EditorGen, toàn bộ hằng opcode gom về `opcodes.go`. Các mục cấu trúc A-06/A-07/B-01/B-03/B-13 được thu hẹp tường minh ở [audit mục 10](PHASE-4-COMPILER-AUDIT.md#10-đóng-nốt-a-05b-02-và-thu-hẹp-phạm-vi-cấu-trúc-còn-lại-ngày-2026-12-18-e-023) và D-031 (giữ nguyên hiện trạng dựa vào pin drift + parity, không coi là đã tái cấu trúc); regen parser chính thức chờ jar ANTLR. Parity bốn project trên code cuối vẫn equal; probe 3 toàn bộ chạy lại trên code cuối cho DIVERGENT (0).
+
 ### Regen parser chính thức ngày 2026-12-18
 
 Jar ANTLR 4.9.3 đã tải từ trang chủ ANTLR và lexer/parser được regen chính thức từ grammar hiện tại; vá tay `BasicLit`/`Float_`, remap token và `SetTokenType` đã gỡ bỏ. Verify và corpus parity xanh trên parser đã regen, hex float parity-equal không cần vá tay (E-024/D-032).
+
 ### Rewrite lát cắt TypeRef/storage ngày 2026-12-18
 
 `compwire.IDFieldSpaces` sinh `idFields` cho comparator; `storageTypeIDFor` mang `sourceType` (node đã parse) qua return/local/param/graph-field; `validateIntrinsics` chặn drift bảng collection/vector ở điểm nạp. Verify + corpus/reject + parity bốn project xanh trên code cuối (E-028/D-036).

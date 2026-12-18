@@ -214,6 +214,7 @@
 - **Bối cảnh:** probe P0 (E-020) cho thấy `assignmentCheckWithContext` của stock là cổng strict dùng cho đối số và khởi tạo local, trong khi return đi đường conversion permissive theo declared type tree (`CompileArgValue2VarValueData`); gộp hai ngữ cảnh thành một bảng accept sẽ sai một trong hai chiều. Resolution của call cũng là name-first: một identifier thuộc đúng một package/header hoặc ambiguous, không có xếp hạng overload theo đối số.
 - **Quyết định:** (1) ConversionMatrix phải tách theo ngữ cảnh — strict theo bảng cặp ID/type-relation của `assignmentCheckWithContext` (kèm `IsNullable`, container đệ quy và phân biệt alias union `Number` với `BigFloat` trần), permissive ở return/chuyển đổi giá trị như hiện tại đã khớp probe. (2) Overload giữ nguyên tắc resolve-tên-trước: ≥2 package visible cùng identifier → reject ambiguous bất kể đối số; một package → đúng header của nó rồi mới kiểm kiểu. (3) Default điền từ cuối bằng default literal đã clone của formal (grammar .fcc chỉ cho literal), không điền cho funcpoint caller. (4) Prelude chỉ áp dụng cho tên type ở vị trí type; identifier giá trị/API/enum phải qua package đã import.
 - **Hệ quả:** hàng sửa còn lại thu hẹp thành V-01 (thêm cặp ID strict còn thiếu), V-02 (literal cast khác họ — chờ probe wire), V-03 (chặn cast sang tuple trừ object/List<object>), V-04 (bỏ prelude fallback cho identifier). `string` nhận mọi actual và cast literal số sai carrier ra `0` là luật stock đã chứng minh, giữ nguyên. Chi tiết: [audit mục 7](../plan/PHASE-4-COMPILER-AUDIT.md#7-kết-quả-probe-p0-ngày-2026-12-18-rea--black-box-e-020).
+
 ## D-029 - Miền số theo toán tử, literal theo biên độ và modify theo họ đích
 
 - **Ngày** - 2026-12-18
@@ -221,6 +222,7 @@
 - **Bối cảnh:** probe vòng 3 (E-021) cho thấy candidate gom miền số bằng danh sách text (`numberType`, `propertyAssignmentMode`, `loopIndexType`) trong khi stock phân miền theo toán tử và họ đích: Arithmetic nhận int/float/Number/BigFloat nhưng int64 không trộn float, BitwiseCommon chỉ nhận int, vòng for chỉ nhận int/float/Number, compound string đi qua StrConcat. Literal nguyên ở graph operand được đóng hộp int64 theo carrier đích hoặc biên độ ngoài int32.
 - **Quyết định:** (1) Numeric domain tách theo toán tử như trên, không dùng một danh sách số chung. (2) Compound assignment phát theo `ModifyType` và họ đích như `_ExitVarModify` (StrConcat cho string với mọi RHS, Arithmetic cho Number/BigFloat, setter riêng cho container/vector) thay vì mode số áp cho mọi đích. (3) Integer literal chọn representation theo (carrier đích, biên độ int32) ở lớp ABI. (4) Cặp strict của `assignmentCheckWithContext` dùng chung cho mọi ngữ cảnh strict kể cả phần tử container. (5) Siết các accept thừa đã chứng minh: hàm thiếu return, trùng graph field, empty literal không có expected type.
 - **Hệ quả:** thứ tự sửa theo lát cắt ở mục 8.4 của audit; `break` trong anonymous function và gán anon sai chữ ký cần thêm bằng chứng wire trước khi đổi hành vi. Chi tiết: [audit mục 8](../plan/PHASE-4-COMPILER-AUDIT.md#8-kết-quả-probe-vòng-3-ngày-2026-12-18-e-021).
+
 ## D-030 - Đóng toàn bộ lệch probe bằng miền đã chốt, không nới heuristic ngoài bằng chứng
 
 - **Ngày** - 2026-12-18
@@ -228,6 +230,7 @@
 - **Bối cảnh:** E-020/E-021 đã chốt V-01..V-04 và W-01..W-09 bằng REA/probe; yêu cầu sửa hết để khớp stock tối đa thay vì vá từng fixture.
 - **Quyết định:** áp đúng các miền đã chốt ở D-028/D-029 và audit mục 8 (cặp ID strict, miền số theo toán tử, literal theo biên độ, BigFloat mantissa×10^exponent, StrConcat cho compound string, loop domain int/float/Number, prelude chỉ cho vị trí type, enum boxing theo ID); siết accept thừa (thiếu return, trùng graph field, empty literal không expected); pin thêm `UGCMetaTypeMap.bytes` vào fingerprint toolchain. Hex float dùng remap token + vá tay parser đã sinh vì jar ANTLR không có trong máy; grammar đã cập nhật để regen chính thức sau này.
 - **Hệ quả:** corpus/reject/carrier/mutation và parity bốn project xanh sau sửa, probe 3 từ 37 lệch xuống 0 sau các vòng đóng tiếp theo. Tái cấu trúc A-06/A-07/B-02 hoãn vì không đổi hành vi đã chứng minh và rủi ro hồi quy cao; Preview/Publish vẫn stock tới khi qua gate Studio T3. Chi tiết: [audit mục 9](../plan/PHASE-4-COMPILER-AUDIT.md#9-đợt-sửa-toàn-bộ-lệch-vòng-3-ngày-2026-12-18-e-022).
+
 ## D-031 - Thu hẹp phạm vi cấu trúc A-06/A-07/B-01/B-03/B-13 sau khi đóng lệch hành vi
 
 - **Ngày** - 2026-12-18
@@ -235,6 +238,7 @@
 - **Bối cảnh:** sau E-022 toàn bộ lệch hành vi đã probe đều đã đóng và parity xanh; các mục cấu trúc còn lại (A-06 thứ tự name-index, A-07 schema comparator khai tay, B-01 hằng scalar, B-03 intrinsic theo tên, B-13 storage projection theo text) không có lệch hành vi nào chưa parity, trong khi tái cấu trúc TypeRef/schema toàn cục có rủi ro hồi quy cao và phải có đợt riêng với gate đầy đủ.
 - **Quyết định:** đóng A-05 (bỏ phụ thuộc EditorGen không cần thiết) và B-02 (gom bảng opcode một chỗ). Các mục A-06/A-07/B-01/B-03/B-13 được thu hẹp tường minh: giữ nguyên hiện trạng, dựa vào pin toolchain để chặn drift và parity bốn project làm bằng chứng; không coi là đã tái cấu trúc. Parser hex float giữ remap token + vá tay cho tới khi có jar ANTLR 4.9.3 để regen chính thức.
 - **Hệ quả:** không còn lệch hành vi đã biết trong phạm vi đã probe; việc mở lại các mục cấu trúc phải kèm spec và gate riêng. Chi tiết: [audit mục 10](../plan/PHASE-4-COMPILER-AUDIT.md#10-đóng-nốt-a-05b-02-và-thu-hẹp-phạm-vi-cấu-trúc-còn-lại-ngày-2026-12-18-e-023).
+
 ## D-032 - Regen parser chính thức bằng jar ANTLR 4.9.3 tải từ nguồn chính thức
 
 - **Ngày** - 2026-12-18
@@ -242,6 +246,7 @@
 - **Bối cảnh:** D-031 hoãn regen vì jar không còn trên máy sau khi profile cũ biến mất; vá tay generated parser + remap token đã parity-equal nhưng là nợ trong generated code.
 - **Quyết định:** tải `antlr-4.9.3-complete.jar` từ trang chủ ANTLR, regen lexer/parser từ grammar hiện tại (`float_` đã gồm HEX_FLOAT_LIT), đổi package/import về fork nội bộ, gỡ vá tay và remap token. Grammar là nguồn duy nhất cho parser; mọi thay đổi parser sau này đi qua regen.
 - **Hệ quả:** verify + corpus parity xanh trên parser đã regen (E-024); jar nằm ngoài Git — máy khác cần tải lại cùng phiên bản khi regen. Các mục cấu trúc A-06/A-07/B-01/B-03/B-13 vẫn thu hẹp như D-031 cho tới khi có đợt tái cấu trúc riêng được duyệt.
+
 ## D-033 - Scalar ID được validate từ mirror đã pin (B-01)
 
 - **Ngày** - 2026-12-18
@@ -249,6 +254,7 @@
 - **Bối cảnh:** D-031 giữ hằng số scalar tay và dựa vào pin digest để chặn drift; pin chỉ chặn khi toàn bộ toolchain đổi, không chặn mirror tự thân lệch ID so với hằng số ABI trong code.
 - **Quyết định:** mọi đường vào builtin symbol (`loadBuiltinSymbol`, `decodeBuiltinSymbol`) đều chạy `validateBuiltinScalars`: ID trong `TypesByName` phải bằng bảng kỳ vọng OB56 đã pin; thiếu scalar bắt buộc hoặc lệch ID (kể cả optional Vector2/Color/Component khi có mặt) đều fail-closed.
 - **Hệ quả:** drift scalar bị chặn tại điểm nạp thay vì âm thầm renumber wire; hermetic fixture tối thiểu vẫn nạp được nhờ các scalar optional. Verify + corpus/carrier/implicit xanh sau thay đổi (E-025). A-06/A-07/B-03/B-13 tiếp tục theo D-031 cho tới khi có đợt tái cấu trúc TypeRef/schema riêng được duyệt.
+
 ## D-034 - Storage Property derive từ mirror và guard schema comparator
 
 - **Ngày** - 2026-12-18
@@ -256,6 +262,7 @@
 - **Bối cảnh:** B-13 còn nhánh `Property` trả hằng số tay trong khi `FuncPoint` đã derive từ mirror; A-07 dựa vào bảng tay không có chắn drift ngoài các ca đã thấy.
 - **Quyết định:** (1) Carrier int64 của `Property` derive từ `TypesByName["int64"]` khi mirror có mặt. (2) Ba identity type `Type/EventID/Property` vào bảng pin optional của B-01. (3) Guard test schema bao phủ cả `idFields` lẫn `unordered`: entry lạ hoặc sai kind đều fail test.
 - **Hệ quả:** drift ID identity và drift schema comparator bị chặn ở điểm nạp/test; phần TypeRef toàn cục của A-06/B-03 vẫn theo D-031 cho tới khi có đợt riêng được duyệt.
+
 ## D-035 - Hằng field một nguồn từ compwire và nhận diện theo danh tính đã resolve
 
 - **Ngày** - 2026-12-18
@@ -263,6 +270,7 @@
 - **Bối cảnh:** `idFields`/`unordered` dùng số field trần tách khỏi bảng `Schemas` (drift hình thức không bị `Schemas` phát hiện); storage projection nhận diện func/Property bằng text trong khi mirror đã có ID ổn định.
 - **Quyết định:** (1) Mọi số field của comparator lấy từ hằng `wire.*` trong `compwire/access.go` — nguồn số duy nhất cạnh `Schemas`, có guard test bao phủ khoảng trống. (2) `storageTypeIDAt` nhận diện funcpoint/Property theo khai báo/ID đã resolve trước, text chỉ là fallback cho inline type không mang node AST.
 - **Hệ quả:** đổi số field phải sửa một chỗ và bị guard test chặn; phần TypeRef toàn cục của A-06 (mang node qua mọi projection) và B-03 vẫn theo D-031 cho tới khi có đợt riêng được duyệt.
+
 ## D-036 - Lát cắt rewrite TypeRef qua storage và ID-space sinh từ schema
 
 - **Ngày** - 2026-12-18
@@ -270,6 +278,7 @@
 - **Bối cảnh:** người dùng chốt hướng big-bang rewrite thay vì vá tiếp; các lát cắt kiểm chứng được đi trước là mang `sourceType` xuyên storage và sinh bảng comparator từ dữ liệu schema.
 - **Quyết định:** (1) `compwire.IDFieldSpaces` là nguồn duy nhất cho phân loại ID-space; canonical sinh `idFields` từ đó. (2) Storage projection nhận `sourceType` (kèm node) cho return/local/param/graph-field; nhận diện func/collection từ node đã parse, text chỉ là fallback ở site không có node. (3) Intrinsic collection/vector được validate với mirror đã pin mỗi lần nạp/decode.
 - **Hệ quả:** đổi classification sửa một chỗ trong `compwire`; drift intrinsic fail-closed ở điểm nạp. Phần còn lại của A-06 (xóa hẳn fallback text ở site thiếu node) và B-03 theo signature vẫn cần đợt tiếp theo có gate riêng.
+
 ## D-037 - Fallback text chỉ còn khi thiếu node hoặc thiếu mirror
 
 - **Ngày** - 2026-12-18
@@ -277,6 +286,7 @@
 - **Bối cảnh:** sau lát cắt mang `sourceType` qua storage, các nhánh text còn lại chỉ chạy ở đúng hai tình huống biên: site không có node AST, hoặc mirror tối thiểu không có entry (hermetic fixture).
 - **Quyết định:** (1) Prefix func trong storage chỉ áp khi `t.node == nil`; có node thì `functionSignature` là thẩm quyền duy nhất. (2) Fallback text `Property` chỉ khi mirror thiếu hẳn `Property`; có mặt thì nhận diện theo ID đã resolve. (3) Vector intrinsic dispatch theo TypeID đã resolve trong mirror, keyword text chỉ là fallback hermetic.
 - **Hệ quả:** đường chính của storage/vector không còn phụ thuộc text khi đủ dữ liệu; xóa hẳn fallback ở site thiếu node cần mang node tới mọi call site còn sót (type-only paths), đợt riêng có gate parity.
+
 ## D-038 - Đường storage duy nhất mang sourceType, không còn fallback text
 
 - **Ngày** - 2026-12-18
@@ -284,6 +294,7 @@
 - **Bối cảnh:** wrapper text-only không còn call site sau khi return/local/param/field đều mang `sourceType`; giữ lại chỉ tạo đường suy đoán thứ hai có thể che lỗi thiếu node.
 - **Quyết định:** (1) Xóa `storageTypeID/storageTypeIDAt`; mọi storage projection đi qua `storageTypeIDFor`. (2) Xóa fallback prefix func và text Property trong storage: thiếu node/ID thì unresolved fail-closed. (3) Carrier Number trong Arithmetic derive từ mirror đã pin.
 - **Hệ quả:** một đường storage duy nhất để kiểm chứng; native collection APIs là ngoại lệ có ghi nhận — không có chữ ký nguồn trong `.fcc` nên bảng tên đối chiếu mirror là cơ chế đúng, không phải nợ signature.
+
 ## D-039 - Assembly emit resolution mang sourceType
 
 - **Ngày** - 2026-12-18
@@ -291,6 +302,7 @@
 - **Bối cảnh:** các lát cắt trước mang `sourceType` qua storage/binder nhưng assembly emit vẫn resolve kiểu bằng text tại event params, component/tuple properties và alias refs.
 - **Quyết định:** mọi resolution ở assembly emit đi qua `typeIDOfSource(sourceType)`: node đã parse quyết định collection/entity, scoped `namedTypeID` quyết định tên định danh, derived shape vẫn key theo spelling đã chuẩn hóa. Text-only entry point `typeIDOf(text)` chỉ còn là wrapper cho site không có node.
 - **Hệ quả:** một cơ chế resolution cho cả graph và assembly; thêm loại mới cần mở rộng `typeIDOfSource` một chỗ. Phần còn lại của A-06 là các site suy diễn từ spelling tổng hợp (derived key, alias leaf đã bind) — không phải fallback đoán mò.
+
 ## D-040 - baseTypeIDOf scoped-only; structural spelling qua typeIDOfSource
 
 - **Ngày** - 2026-12-18
@@ -298,6 +310,7 @@
 - **Bối cảnh:** nhánh `entity<>/List<>/Map<>` dạng text trong `baseTypeIDOf` là đường suy đoán thứ hai tách khỏi `typeIDOfSource` mang node.
 - **Quyết định:** (1) Structural spelling chỉ được xử lý trong `typeIDOfSource` (node trước, spelling dữ-liệu-đã-bind sau). (2) `baseTypeIDOf` thu hẹp thành scoped `namedTypeID` + bare fallback site-less + unresolved, với một call site duy nhất. (3) Derived parts và storage resolver đi qua `typeIDOfSource`.
 - **Hệ quả:** thêm hình dạng kiểu mới sửa một chỗ; bare fallback site-less còn lại phục vụ witness/manifest không file với spelling đã bind — xóa hẳn cần mang file/site vào các context đó, đợt riêng.
+
 ## D-041 - Xóa bare fallback site-less khi mọi emitCtx đã mang site
 
 - **Ngày** - 2026-12-18
@@ -305,6 +318,7 @@
 - **Bối cảnh:** manifest/witness loops đã gán `emit.file` theo từng file; fallback tên trần chỉ còn cứu test tổng hợp thiếu `idx`.
 - **Quyết định:** mang `idx` vào test tổng hợp và xóa khối bare fallback trong `baseTypeIDOf`; resolution không site thì unresolved thay vì đoán theo name-index toàn cục.
 - **Hệ quả:** một cơ chế resolution duy nhất (scoped) cho graph và assembly; collection intrinsic native vẫn là bảng tên đối chiếu mirror như D-038 đã ghi nhận.
+
 ## D-042 - Collection intrinsic theo chữ ký khi có decl nguồn, native thì theo mirror
 
 - **Ngày** - 2026-12-18
@@ -312,6 +326,7 @@
 - **Bối cảnh:** `ListGetElement/ListSetElement/MapGetValue/SetElement` không có decl trong bất kỳ `.fcc` nào của release OB56 (chỉ có trong `BuiltinSymbol.json`), nên không tồn tại chữ ký nguồn để resolve; các intrinsic có decl nguồn thì có thể và nên kiểm chứng theo chữ ký.
 - **Quyết định:** (1) Có decl nguồn: resolve theo chữ ký (số tham số, receiver erased, ID khớp mirror), lệch thì fail-closed. (2) Native mirror-only: dùng entry mirror đã pin + `validateIntrinsics` đối chiếu mỗi lần nạp. Đây là ngoại lệ có bằng chứng, không phải nợ signature.
 - **Hệ quả:** đường collection không còn tra bảng tên mù quáng khi nguồn có chữ ký; phần thu hẹp còn lại duy nhất là chính ngoại lệ native này, chờ phê duyệt tường minh của người dùng để đóng D-031.
+
 ## D-043 - Chữ ký collection native suy từ binary stock
 
 - **Ngày** - 2026-12-18
@@ -319,6 +334,7 @@
 - **Bối cảnh:** người dùng không phê duyệt thu hẹp D-031/D-038 cho native collection APIs mà yêu cầu truy vết stock; các `*HeaderDecl` constructor trong binary dựng sẵn toàn bộ chữ ký (loại tham số, return) của từng intrinsic.
 - **Quyết định:** chữ ký native được suy từ pseudocode của các constructor đó và mã hóa thành dữ liệu trong `collectionABI` (clean-room: chỉ hành vi, không copy decompile vào production); mọi resolve/validate đều đối chiếu chữ ký này, lệch thì fail-closed. Constructor của Map read chưa định vị trực tiếp trong binary — chữ ký read của Map là suy luận đối xứng có parity kiểm chứng, ghi rõ giới hạn này thay vì khẳng định quá mức.
 - **Hệ quả:** bảng collection không còn là bảng tên vô căn cứ: từng mục truy được tới địa chỉ hàm stock; ngoại lệ native chuyển từ “chấp nhận” sang “đã dẫn xuất từ binary”, chỉ còn Map-read constructor cần xác minh trực tiếp ở đợt REA sau.
+
 ## D-044 - Map read chữ ký đã xác minh trực tiếp từ constructor
 
 - **Ngày** - 2026-12-18
@@ -326,6 +342,7 @@
 - **Bối cảnh:** D-043 ghi Map-read là suy luận đối xứng vì chưa tìm thấy constructor theo tên `MapGetValue`; tên thật trong binary là `MapGetElementHeaderDecl 0x835560`.
 - **Quyết định:** giữ nguyên chữ ký Map read trong `collectionABI` — nay có bằng chứng trực tiếp (args=2, receiver Map node +0x160, key/return object node +0x70); ghi nhận errata cho E-035/D-043.
 - **Hệ quả:** cả bốn chữ ký collection native đều truy được tới constructor stock đã decompile; không còn mục suy luận đối xứng trong bảng này.
+
 ## D-045 - Derived func intern on-demand và witness assembly-field
 
 - **Ngày** - 2026-12-18
