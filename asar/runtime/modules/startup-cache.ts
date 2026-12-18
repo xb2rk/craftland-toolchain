@@ -29,9 +29,46 @@ function startupCache(api: PatchmodApi): void {
       if (api.log) api.log("startup-cache", msg);
     } catch (_) {}
   };
+  let opts: Record<string, unknown> = {};
+  try {
+    const ms = (api.manifest && api.manifest.modules) || [];
+    for (const m of ms) {
+      if (m && m.id === "startup-cache") {
+        opts = m.options || {};
+        break;
+      }
+    }
+  } catch (_) {}
   const MAX_BYTES = 8 * 1024 * 1024;
   const MAX_ENTRIES = 4096;
+  // Bounded LRU cache (improvement over the prototype's count-only clear):
+  // total retained bytes and entry count are both capped; hits refresh order
+  // and the oldest entries are evicted first.
+  const maxBytes =
+    typeof opts.maxBytes === "number" && opts.maxBytes > 0 ? opts.maxBytes : 64 * 1024 * 1024;
+  const maxEntries =
+    typeof opts.maxEntries === "number" && opts.maxEntries > 0 ? opts.maxEntries : MAX_ENTRIES;
   const cache = new Map<string, { status: number; headers: any; body: Buffer }>();
+  let cacheBytes = 0;
+  function store(key: string, entry: { status: number; headers: any; body: Buffer }): void {
+    if (cache.has(key)) {
+      const old = cache.get(key)!;
+      cache.delete(key);
+      cacheBytes -= old.body.length;
+    }
+    cache.set(key, entry);
+    cacheBytes += entry.body.length;
+    for (const [oldKey, oldEntry] of cache) {
+      if (cache.size <= maxEntries && cacheBytes <= maxBytes) break;
+      if (oldKey === key) break;
+      cache.delete(oldKey);
+      cacheBytes -= oldEntry.body.length;
+    }
+  }
+  function touch(key: string, hit: { status: number; headers: any; body: Buffer }): void {
+    cache.delete(key);
+    cache.set(key, hit);
+  }
 
   function candidatePaths(pathname: string): string[] {
     const pathMod = api.path || require("path");
@@ -73,16 +110,18 @@ function startupCache(api: PatchmodApi): void {
       const key = cacheKeyFor(pathname);
       if (key) {
         const hit = cache.get(key);
-        if (hit) return new Response(hit.body as any, { status: hit.status, headers: hit.headers });
+        if (hit) {
+          touch(key, hit);
+          return new Response(hit.body as any, { status: hit.status, headers: hit.headers });
+        }
       }
       const resp = await handler(request);
       if (!resp || !key) return resp;
       try {
         if (resp.status === 200 && typeof resp.clone === "function") {
           const bytes = Buffer.from(await resp.clone().arrayBuffer());
-          if (bytes.length < MAX_BYTES) {
-            if (cache.size > MAX_ENTRIES) cache.clear();
-            cache.set(key, { status: resp.status, headers: resp.headers, body: bytes });
+          if (bytes.length < MAX_BYTES && bytes.length <= maxBytes) {
+            store(key, { status: resp.status, headers: resp.headers, body: bytes });
           }
         }
       } catch (_) {}

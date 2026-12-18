@@ -2,7 +2,7 @@
 
 Unit TypeScript cho `app.asar` của Craftland Studio: đọc/ghép archive, patch spec, loader runtime, CLI và test.
 
-- **Trạng thái:** B0 core + B1 loader host parity + B2 module runtime/spec catalog/gates hoàn tất trên stock live `50f8678c…`: 8 module runtime TS (+ differential oracle), `specs audit` 0 problem, `loader audit` 24/24 check, active-set candidate `a10fa55c…` 11 leaf patched + strict gates pass, `npm run check` 72/72 test. `read-probe` vẫn dormant/opt-in bằng sentinel như cũ.
+- **Trạng thái:** B0 core + B1 loader host parity + B2 module runtime/spec catalog/gates + B2.1 cải tiến có kiểm soát hoàn tất trên stock live `50f8678c…`: 8 module runtime TS (+ differential oracle), `specs audit` 0 problem, `loader audit` 24/24 check, active-set candidate `a10fa55c…` 11 leaf patched + strict gates pass, `npm run check` 74/74 test. `read-probe` vẫn dormant/opt-in bằng sentinel như cũ; `freeze-guard` dùng LRU negative cache, `startup-cache` dùng bounded LRU (4096 entry / 64 MiB mặc định, override qua manifest options `maxBytes`/`maxEntries`).
 - **Stack:** Node >= 24, TypeScript 5.9, `node --test`; không dùng Go/Python/`@electron/asar` trong production.
 - **Boundary:** không import compiler/wrapper/tools; stock `app.asar`/`gameview`/`editorview` chỉ đọc và patch, không rewrite.
 

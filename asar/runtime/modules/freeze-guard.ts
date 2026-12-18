@@ -49,6 +49,10 @@ function freezeGuard(api: PatchmodApi): void {
       if (expiry !== undefined) {
         if (expiry > now) {
           stats.cacheHits++;
+          // LRU: refresh insertion order on a hit so hot polled paths survive
+          // capacity eviction longer than one-shot paths.
+          negative.delete(p);
+          negative.set(p, expiry);
           return false;
         }
         negative.delete(p);

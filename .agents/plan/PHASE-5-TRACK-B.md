@@ -1,6 +1,6 @@
 # Phase 5 — Track B: ASAR / loader / patchmod / WASM / devtools
 
-- **Trạng thái:** Active (B0 + B1 hoàn tất; B2 module runtime + spec catalog + audit gates hoàn tất, 72/72 test, active-set candidate verify trên stock live; tiếp theo B4/B5).
+- **Trạng thái:** Active (B0 + B1 + B2 + B4 binary-level hoàn tất: 74/74 test asar, 10/10 test lab/wasm, active-set candidate verify trên stock live; B5 devtools chờ grammar/CST compiler ổn định).
 - **Ngày mở:** 2026-12-18.
 - **Phụ thuộc:** Track A không bắt buộc; Track B chạy song song trong worktree riêng.
 - **Nguyên tắc:** full TypeScript cho code của mình; stock `app.asar`/`gameview`/`editorview`/WASM chỉ đọc và patch, không rewrite.
@@ -85,7 +85,7 @@ asar/
 - Spec: `chunk:<id>`, `name:<prefix>`, literal path; anchor count; `replace_file` SHA-256 pin; cumulative order; signature registry + dupscan allowlist gates.
 - Loader: snippet/module TS build riêng (`tsconfig.runtime.json`, `tsconfig.modules.json`); manifest + sync + gen-spec + verify-anchors + verify-candidate + module audit; CLI `loader gen-spec|sync|verify-anchors|build|verify-candidate|audit`.
 - CLI: `list`, `extract`, `verify`, `build` (kèm `--strict-anchors`, `--strict-dupes`, `--strict-signatures`), `specs list|validate|audit|stage`, `loader ...`.
-- Gate hiện tại: `npm test` 72/72 pass; stock 630 leaf repack byte-identical; B1 candidate 19/19 check pass; B2 module audit 24/24 check pass; active-set candidate `a10fa55c…` 11 leaf patched, `node --check` 11/11, 0 strict-gate problem.
+- Gate hiện tại: `npm run check` 74/74 pass; stock 630 leaf repack byte-identical; B1 candidate 19/19 check pass; B2 module audit 24/24 check pass; active-set candidate `a10fa55c…` 11 leaf patched, `node --check` 11/11, 0 strict-gate problem; B4 lab 10/10 test + pinned instrumentation output validate.
 
 ## 5. Thứ tự migration và gate
 
@@ -123,6 +123,13 @@ asar/
 - [x] Active set build trên stock copy với cả 3 strict gate: candidate `a10fa55cf0d20dc542f3350a27e384c3d39b2a4919a49d5ab3ec093e0c7191c6`, 71.811.697 bytes (delta +60.162), 630 leaf, 11 leaf patched, `node --check` 11/11 pass, reparse 0 mismatch; `loader sync` dry-run plan 9 file (manifest + 7 module + `_proto-scan`).
 - [x] Live Studio hash sau B2 không đổi (app.asar + EditorApp/GameApp.wasm).
 - Gate: `npm run check` 72/72 test pass + typecheck sạch; active set build + strict gates pass; spec không áp nhầm; live untouched.
+
+### B2.1 — Thử nghiệm cải tiến có kiểm soát (E-TB-005)
+
+- [x] `freeze-guard`: negative cache LRU touch trên hit (hot path polled liên tục sống lâu hơn khi chạm cap 1024) — test eviction mới pass.
+- [x] `startup-cache`: thay count-only clear bằng LRU bounded cả entry count (mặc định 4096) và total bytes (mặc định 64 MiB, override qua manifest options `maxBytes`/`maxEntries`); hit refresh thứ tự; test eviction theo entry/bytes pass.
+- [x] Differential parity giữ nguyên ở các scenario thường (capacity-only divergence có chủ đích, có test riêng); `npm run check` 74/74 pass; `loader audit` 24/24 pass lại.
+- Chỉ giữ thay đổi khi pass test; ghi evidence trước khi commit.
 
 ### B3 — Publish package runtime gate
 
