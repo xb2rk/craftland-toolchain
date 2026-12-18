@@ -153,3 +153,25 @@
   - Root `crafttool verify`/`.github/workflows/verify.yml` chưa chạy `asar`/`lab/wasm` unit checks (Track B không sở hữu `tools/`/`.github/`); root CI chỉ mới pass phần prettier sau khi format.
   - B3 publish package runtime gate chưa mở (theo kế hoạch); B4 WABT decompile/audit + benchmark E2E (thiếu fixture + PVRTexTool); B5 devtools deferred D-011; live Studio trial chưa làm (chỉ trên copy khi được duyệt).
 - **Kết luận:** gate unit hiện tại đầy đủ cho phần đã port (core/loader/runtime/spec catalog/lab binary) và install/build tài liệu hóa đầy đủ; chưa ngang bằng 100% battery verify của bản gốc (feature harness/COW/synthetic/release/CI integration), đã liệt kê rõ trong plan.
+
+## E-TB-007 - Port test/tooling (synthetic stock, COW, feature harness oracle) + CLI parity
+
+- **Ngày:** 2026-12-18
+- **Mục tiêu:** hoàn tất các gap test/tooling + CLI còn lại so với bản gốc sau E-TB-006.
+- **Thay đổi:**
+  - `asar/src/loader/synthetic.ts`: port `GenerateSyntheticStock` (Go `internal/loader/synthetic.go`) sang TS — sinh stock ASAR tối thiểu từ active spec set, mô phỏng apply cumulative, xử lý chained find, publish webpack runtime map cho `chunk:`/`name:` selectors; export ở `loader/index.ts`.
+  - `asar/src/accept/cow.ts`: port `extractCowFn` + `GenerateCowTest` (`internal/accept/cow.go`); CLI `accept cow-test [--chunk] [--out]`; resolve chunk `common~.*.js` đúng luật không khớp `common~E`/`common~ED`.
+  - `asar/src/cli.ts`: CLI parity — `--base`/`--specs-dir`/`--loader-dir` alias; `build --dry-run`; `--min-lit-len`/`--dup-max-chunks`; default stock discovery `CRAFTLAND_STOCK_ASAR` → `CRAFTLAND_STUDIO_DIR\resources\app.asar.stock-50f8678c` → `app.asar`; chặn ghi đè stock/live; `loader gen-spec --check`; alias `loader anchors`/`loader verify`; top-level `validate`.
+  - Tests mới: `test/loader/synthetic.test.ts` (6 test gồm full catalog active set build+replay), `test/accept/cow.test.ts` (2 test), `test/stockAcceptance.test.ts` (trial candidate + COW + 24 old feature harness oracle), bổ sung `test/cli.test.ts`, `test/loader/cli.test.ts`.
+- **Lệnh/log ngoài Git:**
+  - `cd asar && npm run check` (worktree đủ stock+oracle): **88/88 test pass**, 0 fail, 0 skip; typecheck sạch.
+  - Clean copy `npm ci && npm run check`: asar **76 pass / 12 skip / 0 fail**; `lab/wasm` **10/10 pass**.
+  - `prettier --check` toàn bộ path Track B: sạch.
+  - Log: `evidence/track-b/logs/tooling-cli-audit.txt`.
+- **Kết quả chính:**
+  - Synthetic stock full catalog active set (24 spec) apply + build/reparse/replay pass không cần stock thật.
+  - Trial-extended candidate build từ TS CLI; COW test trên `common~.070a6b7d.js` đạt `COW TEST PASS` (5/5 case `clientEqual=true`, patched/stock unchanged); 24/24 feature harness cũ pass với runtime TS mới (old JS harness chỉ là oracle test/dev, skip nếu thiếu oracle).
+  - CLI tests mới verify flags/alias/dry-run/default stock/guard/accept cow-test/gen-spec check/aliases.
+  - Live Studio hash sau đợt này trùng baseline: `app.asar` `50f8678c…` 71.751.535; `EditorApp.wasm` `8e069aa3…` 49.831.350; `GameApp.wasm` `b2ef54b7…` 122.463.715.
+- **Còn lại (chưa làm):** Go fuzz/bench tests (`fuzz_bench_test.go`, `dupscan_bench_test.go`); release manifest/pin hash + runtime inventory verify trong TS; root `crafttool verify`/CI chưa gọi 2 unit TS; B3 publish runtime gate chưa mở; B4 WABT decompile/audit + benchmark asset I/O E2E (thiếu fixture + PVRTexTool); B5 devtools deferred D-011; live Studio trial chưa làm (chỉ trên copy khi được duyệt).
+- **Kết luận:** test/tooling + CLI parity theo danh sách E-TB-006 đã hoàn tất và tự động hóa trong `npm run check` (khi có stock/oracle), giữ boundary Track B, không đụng live.
