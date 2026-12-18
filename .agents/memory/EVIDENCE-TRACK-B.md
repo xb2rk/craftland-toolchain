@@ -175,3 +175,26 @@
   - Live Studio hash sau đợt này trùng baseline: `app.asar` `50f8678c…` 71.751.535; `EditorApp.wasm` `8e069aa3…` 49.831.350; `GameApp.wasm` `b2ef54b7…` 122.463.715.
 - **Còn lại (chưa làm):** Go fuzz/bench tests (`fuzz_bench_test.go`, `dupscan_bench_test.go`); release manifest/pin hash + runtime inventory verify trong TS; root `crafttool verify`/CI chưa gọi 2 unit TS; B3 publish runtime gate chưa mở; B4 WABT decompile/audit + benchmark asset I/O E2E (thiếu fixture + PVRTexTool); B5 devtools deferred D-011; live Studio trial chưa làm (chỉ trên copy khi được duyệt).
 - **Kết luận:** test/tooling + CLI parity theo danh sách E-TB-006 đã hoàn tất và tự động hóa trong `npm run check` (khi có stock/oracle), giữ boundary Track B, không đụng live.
+
+## E-TB-008 - Release manifest/runtime-inventory helper, deterministic ASAR mutation test, handoff CI
+
+- **Ngày:** 2026-12-18
+- **Mục tiêu:** xử lý nốt các gap còn lại sau E-TB-007 mà không cần port Go fuzz/bench nguyên xi và không sửa ownership ngoài Track B: release pin verify trong TS, mutation test cho ASAR codec, ghi handoff CI cho Track A/main.
+- **Thay đổi:**
+  - `asar/src/release/manifest.ts` (export ở `src/index.ts`): port helper từ Go `internal/release/{release,runtime_test}.go` và phần verify của `internal/cli/verify_asar.go`:
+    - `loadManifest` validate JSON schema (`version`/`artifacts`/`stock`/`features`/`runtime`), giữ `raw`, legacy manifest không có `runtime` load được với `runtime: undefined`.
+    - `compilerSha` kiểm conflict `fccompile_real` vs `fccompile_real_live` (case-insensitive).
+    - `sha256File` stream, `verifyArtifactPin` (SHA-256 + size dương nếu có), `verifyCandidateArtifact` (version manifest + `artifacts.app_asar_candidate`).
+    - `inventoryRuntime` walk regular file, path posix sorted, SHA-256 + size; bỏ root `DISABLE` như user data, nested `modules/DISABLE` vẫn managed.
+    - `verifyRuntimeInventory` / `verifyManifestRuntimePin`: fail deterministic khi missing/mismatch/extra (tóm tắt tối đa 3 path + `+N more`); legacy hoặc `runtime: []` trả `pinned: false` kèm inventory thực tế.
+  - `asar/test/release.test.ts`: 11 test phủ sort/hash/size/path, tamper cùng size, lệch size, missing/extra, tóm tắt nhiều path, root/nested `DISABLE`, load legacy/pinned + reject JSON/shape lỗi, compiler conflict, artifact pin/version, runtime pin/legacy, không mutate file manifest.
+  - `asar/test/archiveMutation.test.ts`: 3 test deterministic — 3 seed cố định × 600 mutations (truncate/delete/bit-flip/overwrite/header-size/header-JSON/insert/append), mọi truncation của archive hợp lệ, fixed malformed seeds; bất biến parse chỉ throw `AsarFormatError`, parse được thì extract→build→reparse lossless. Không port coverage-guided fuzzer/bench Go.
+  - `asar/README.md`, `.agents/plan/PHASE-5-TRACK-B.md`: cập nhật trạng thái/gate/layout/API; ghi handoff CI rõ command cho Track A/main (không sửa `tools/`/`.github/`): sau root `npm ci`, thêm `npm --prefix asar ci`, `npm --prefix asar run check`, `npm --prefix lab/wasm ci`, `npm --prefix lab/wasm run check`; CI sạch kỳ vọng asar 90 pass / 12 skip, lab/wasm 10/10.
+- **Lệnh/log ngoài Git:**
+  - `cd asar && npm run check` (worktree đủ stock+oracle): **102/102 test pass**, 0 fail, 0 skip; typecheck sạch.
+  - Clean copy `npm ci && npm run check`: asar **90 pass / 12 skip / 0 fail**; `lab/wasm` **10/10 pass**.
+  - `prettier --check` toàn bộ path Track B: sạch.
+  - Log: `evidence/track-b/logs/release-mutation-ci-audit.txt`.
+- **Kết quả:** release manifest/runtime-inventory verify + mutation test đã tự động trong `npm run check`; handoff CI ghi trong plan/README; live Studio hash sau đợt này không đổi (`app.asar` `50f8678c…` 71.751.535; `EditorApp.wasm` `8e069aa3…` 49.831.350; `GameApp.wasm` `b2ef54b7…` 122.463.715).
+- **Còn lại (không chặn):** Go benchmark/coverage-guided fuzz (`fuzz_bench_test.go`, `dupscan_bench_test.go`) chưa port (mutation test đã cover crash-safety); root CI/`crafttool verify` cần Track A/main nối theo handoff; B3 publish runtime gate chưa mở; B4 WABT decompile/audit + benchmark asset I/O E2E (thiếu fixture + PVRTexTool); B5 devtools deferred D-011; live Studio trial chưa làm (chỉ trên copy khi được duyệt).
+- **Kết luận:** hoàn tất 1+2+3 của đợt gap cuối; mọi code Track B thuần TS, test không phụ thuộc artifact ngoài Git cho release/mutation, boundary ownership được giữ nguyên.

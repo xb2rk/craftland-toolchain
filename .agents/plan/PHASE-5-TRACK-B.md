@@ -1,6 +1,6 @@
 # Phase 5 — Track B: ASAR / loader / patchmod / WASM / devtools
 
-- **Trạng thái:** Active (B0 + B1 + B2 + B2.1 + B4 binary-level + audit install/build/test + port test/tooling & CLI parity hoàn tất: 88/88 test asar khi có stock+oracle, 10/10 test lab/wasm, active-set candidate verify trên stock live; B5 devtools chờ grammar/CST compiler ổn định).
+- **Trạng thái:** Active (B0 + B1 + B2 + B2.1 + B4 binary-level + audit install/build/test + port test/tooling & CLI parity + release manifest/runtime-inventory helper + deterministic mutation test hoàn tất: 102/102 test asar khi có stock+oracle, 10/10 test lab/wasm, active-set candidate verify trên stock live; B5 devtools chờ grammar/CST compiler ổn định).
 - **Ngày mở:** 2026-12-18.
 - **Phụ thuộc:** Track A không bắt buộc; Track B chạy song song trong worktree riêng.
 - **Nguyên tắc:** full TypeScript cho code của mình; stock `app.asar`/`gameview`/`editorview`/WASM chỉ đọc và patch, không rewrite.
@@ -66,7 +66,9 @@ asar/
   src/
     asar/       archive reader/writer, integrity, text replacement
     specs/      types, load/validate, select/active, chunk resolver, apply, anchor lint, signatures, dupscan, stage
-    loader/     manifest, anchors/gen-spec, sync, verify-anchors, verify-candidate, audit
+    loader/     manifest, anchors/gen-spec, sync, verify-anchors, verify-candidate, audit, synthetic stock
+    accept/     COW equivalence harness generator
+    release/    release manifest loader, artifact/runtime inventory pin verify
     util/       path guards
     build/      runtime asset copy
     cli.ts
@@ -85,7 +87,7 @@ asar/
 - Spec: `chunk:<id>`, `name:<prefix>`, literal path; anchor count; `replace_file` SHA-256 pin; cumulative order; signature registry + dupscan allowlist gates.
 - Loader: snippet/module TS build riêng (`tsconfig.runtime.json`, `tsconfig.modules.json`); manifest + sync + gen-spec + verify-anchors + verify-candidate + module audit; CLI `loader gen-spec|sync|verify-anchors|build|verify-candidate|audit`.
 - CLI: `list`, `extract`, `verify`, `build` (kèm `--strict-anchors`, `--strict-dupes`, `--strict-signatures`), `specs list|validate|audit|stage`, `loader ...`.
-- Gate hiện tại: `npm run check` 88/88 pass với stock+oracle (clone sạch: 76 pass / 12 skip / 0 fail); prettier root sạch; stock 630 leaf repack byte-identical; B1 candidate 19/19 check pass; B2 module audit 24/24 check pass; active-set candidate `a10fa55c…` 11 leaf patched, `node --check` 11/11, 0 strict-gate problem; B4 lab 10/10 test + pinned instrumentation output validate; synthetic stock catalog build/replay + COW + 24 old harness oracle pass.
+- Gate hiện tại: `npm run check` 102/102 pass với stock+oracle (clone sạch: 90 pass / 12 skip / 0 fail); prettier root sạch; stock 630 leaf repack byte-identical; B1 candidate 19/19 check pass; B2 module audit 24/24 check pass; active-set candidate `a10fa55c…` 11 leaf patched, `node --check` 11/11, 0 strict-gate problem; B4 lab 10/10 test + pinned instrumentation output validate; synthetic stock catalog build/replay + COW + 24 old harness oracle pass; release manifest/runtime-inventory pin tests + deterministic ASAR mutation corpus pass.
 
 ## 5. Thứ tự migration và gate
 
@@ -158,7 +160,7 @@ asar/
 - [x] Bổ sung 2 test archive port coverage từ Go `asar_test.go`: zero-size leaf share offset và reject truncated/gapped archive.
 - [x] README `asar/` + `lab/wasm/` bổ sung quickstart install/build/check, env test đầy đủ (`FC_TRACK_B_STOCK`, `FC_TRACK_B_STAGED_SPECS`, `FC_PATCHER_ORACLE_MODULES`), full pipeline command và ghi rõ output ngoài live.
 - [x] Đối chiếu oracle cũ: dựng layout tạm ngoài Git với old harnesses/runtime/specs/tools + trial-extended candidate build bằng TS CLI (toàn bộ root + trials): **24/24 harness cũ pass**. Active-set candidate chỉ pass 20/24 vì 4 harness cần trial spec vắng trong active (`r16_u4`, `rg_runtime`, `trial_atlas_sub`, `ui_yield`), không phải regression. Đã tự động hóa thành acceptance test (E-TB-007).
-- [x] Gap test/tooling + CLI đã xử lý ở E-TB-007 (bên dưới); còn lại: Go fuzz/bench tests (`fuzz_bench_test.go`, `dupscan_bench_test.go`), release manifest/runtime-inventory pin verify, nối `npm --prefix asar run check` + `lab/wasm` vào `crafttool verify`/root CI (Track B không sở hữu `tools/`/`.github/`).
+- [x] Gap test/tooling + CLI đã xử lý ở E-TB-007; release manifest/runtime-inventory + mutation test ở E-TB-008; còn lại: Go benchmark/coverage-guided fuzz (`fuzz_bench_test.go`, `dupscan_bench_test.go`) và nối `npm --prefix asar run check` + `lab/wasm` vào `crafttool verify`/root CI (Track B không sở hữu `tools/`/`.github/`) — đã ghi handoff ở E-TB-008.
 - [ ] Ngoài phạm vi đợt này: B3 publish runtime gate (chưa mở), B4 WABT decompile + benchmark E2E fixture/PVRTexTool, B5 devtools (deferred D-011), live Studio trial (chỉ làm trên copy khi được duyệt).
 
 ### Port test/tooling + CLI parity (E-TB-007)
@@ -169,7 +171,16 @@ asar/
 - [x] CLI parity: `build --base/--specs-dir` alias, `--dry-run` (không ghi output/extracted, output cũ nguyên vẹn), `--min-lit-len`, `--dup-max-chunks`, default stock discovery (`CRAFTLAND_STOCK_ASAR` → `CRAFTLAND_STUDIO_DIR\resources\app.asar.stock-50f8678c` / `app.asar`), chặn ghi đè stock/live; `loader gen-spec --loader-dir` + `--check` (stale exit 1, không ghi); alias `loader anchors`/`loader verify`; top-level `validate <specs-dir>`.
 - [x] Test bổ sung: `test/cli.test.ts` (flags/alias/dry-run/default stock/guard/accept cow-test), `test/loader/cli.test.ts` (gen-spec check + alias), `test/loader/synthetic.test.ts`, `test/accept/cow.test.ts`, `test/stockAcceptance.test.ts`.
 - [x] Gate: `npm run check` trong worktree đủ stock+oracle **88/88 pass**; clean clone **76 pass / 12 skip / 0 fail**; prettier check sạch; `lab/wasm` 10/10; live Studio hash không đổi.
-- [ ] Còn lại ngoài E-TB-007: fuzz/bench, release pin/runtime inventory verify trong TS, nối root CI/`crafttool verify`, B3/B4 WABT/benchmark fixture/B5/live trial.
+- [x] Còn lại ngoài E-TB-007 (trừ root CI handoff) đã xử lý ở E-TB-008: release pin/runtime inventory verify + deterministic mutation test; root CI/`crafttool verify` đã ghi handoff command cho Track A/main.
+
+### Release manifest + mutation test + handoff CI (E-TB-008)
+
+- [x] `asar/src/release/manifest.ts` + export `src/index.ts`: port TS từ Go `internal/release/{release,runtime_test}.go` và phần verify của `internal/cli/verify_asar.go` — `loadManifest` (validate schema, giữ `raw`, legacy không có `runtime`), `compilerSha` (conflict parked/live), `sha256File`, `verifyArtifactPin`, `verifyCandidateArtifact` (version + pin `app_asar_candidate`), `inventoryRuntime` (regular file, posix sorted, bỏ root `DISABLE`, nested `DISABLE` là managed), `verifyRuntimeInventory`, `verifyManifestRuntimePin` (legacy trả `pinned: false` + inventory thực tế).
+- [x] `asar/test/release.test.ts`: 11 test — inventory sort/hash/size/forward slash, tamper hash cùng size, size lệch, missing/extra, tóm tắt nhiều path (`+N more`), root vs nested `DISABLE`, load legacy/pinned + reject JSON/shape lỗi, compiler pin conflict, artifact sha/size/version, runtime pin/legacy, không mutate file manifest.
+- [x] `asar/test/archiveMutation.test.ts`: deterministic seeded mutation corpus (3 seed cố định × 600 mutation, các mode truncate/delete/bit-flip/overwrite/header-size/header-JSON/insert/append) + mọi truncation của archive hợp lệ + fixed malformed seeds; bất biến: `parseAsar` chỉ reject bằng `AsarFormatError`, còn nếu parse được thì `extractBlobs → buildAsar → parseAsar → extractBlobs` phải lossless. Không cần coverage-guided fuzzer/Go bench.
+- [x] Handoff CI ghi trong `asar/README.md` + mục 6 plan: Track A/main thêm `npm --prefix asar ci && npm --prefix asar run check` và `npm --prefix lab/wasm ci && npm --prefix lab/wasm run check` vào `crafttool verify`/workflow (Track B không sửa `tools/`/`.github/`); CI không có stock/oracle kỳ vọng asar 90 pass / 12 skip, lab/wasm 10/10.
+- [x] Gate: worktree đủ stock+oracle **102/102 pass**, clean copy **90 pass / 12 skip / 0 fail**, `lab/wasm` 10/10, prettier root sạch, live Studio hash không đổi (E-TB-008).
+- [ ] Còn lại ngoài E-TB-008: Go benchmark/coverage-guided fuzz (`fuzz_bench_test.go`, `dupscan_bench_test.go` — mutation test đã cover crash-safety); root CI wiring thực tế (chờ Track A/main); B3 publish runtime gate chưa mở; B4 WABT decompile + benchmark E2E fixture/PVRTexTool; B5 devtools deferred D-011; live Studio trial chưa làm.
 
 ## 6. Rủi ro / open questions
 
@@ -180,6 +191,7 @@ asar/
 - **B4 blocker:** WABT chưa có trên máy nên chưa dịch/audit WASM bằng REA; ghi blocker khi làm B4.
 - **ASAR numeric-like keys:** codec hiện dựa trên thứ tự key của JS object; stock hiện không có key số. Nếu gặp archive có key số, cần ordered JSON parser (ghi nhận, chưa cần).
 - **Node/TS build:** `dist/` ignored; release phải build trước khi sync loader.
-- **Tích hợp CI/verify:** unit TS đã có gate riêng (`npm run check`) và pass prettier, nhưng root `crafttool verify`/CI chưa gọi 2 unit này; cần main/Track A nối vào trước khi coi là gate repo hoàn chỉnh.
-- **Test oracle ngoài repo:** `differential.test.ts` và phần feature harness trong `stockAcceptance.test.ts` dùng JS cũ ngoài repo làm oracle test/dev (tự skip nếu thiếu); production không import. Synthetic stock/COW/CLI là TS thuần.
+- **Tích hợp CI/verify (handoff):** unit TS đã có gate riêng (`npm run check`) và pass prettier, nhưng root `crafttool verify`/CI chưa gọi 2 unit này. Track A/main thêm các bước `npm --prefix asar ci`, `npm --prefix asar run check`, `npm --prefix lab/wasm ci`, `npm --prefix lab/wasm run check` (sau root `npm ci`); trên CI không có stock/oracle kỳ vọng asar 90 pass / 12 skip, lab/wasm 10/10. Track B không sửa `tools/`/`.github/`.
+- **Release manifest:** helper TS nằm ở `asar/src/release/manifest.ts`, không sửa `release/` của repo (manifest thật do `crafttool`/R3-R4 sinh, hiện chưa có); helper chỉ load/verify schema + pin, không tự sinh manifest.
+- **Test oracle ngoài repo:** `differential.test.ts` và phần feature harness trong `stockAcceptance.test.ts` dùng JS cũ ngoài repo làm oracle test/dev (tự skip nếu thiếu); production không import. Synthetic stock/COW/CLI/release/mutation là TS thuần.
 - **Không sửa file Track A**; mọi thay đổi docs dùng chung do main session merge sau.
