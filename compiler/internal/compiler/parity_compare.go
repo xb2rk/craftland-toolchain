@@ -345,6 +345,12 @@ func CompareOutputs(req ParityRequest) (ParityReport, error) {
 			bindReturnTypesByCallOp(stockGraphs[key], gm, stockIDs, candIDs)
 		}
 	}
+	// Bind DefLocalVar type IDs by local var name within same function (S1).
+	for _, key := range paritySortedKeys(stockGraphs) {
+		if gm, ok := candGraphs[key]; ok {
+			bindLocalVarTypeIDs(stockGraphs[key], gm, stockIDs, candIDs)
+		}
+	}
 
 	// Canonical assembly parity, including owner/PropID bindings.
 	wantCan := canonicalizer{ids: stockIDs, roles: roles, typeOperands: stockTypes.marks, unproven: map[string]bool{}}
@@ -752,4 +758,97 @@ func bindReturnTypesByCallOp(stock, cand *wire.Msg, stockIDs, candIDs bindings) 
 		_ = stockIDs.bind(typeSpace, p.stock, name)
 		_ = candIDs.bind(typeSpace, p.cand, name)
 	}
+}
+
+func bindLocalVarTypeIDs(stock, cand *wire.Msg, stockIDs, candIDs bindings) {
+	collect := func(graph *wire.Msg) map[string]uint64 {
+		out := map[string]uint64{}
+		for _, f := range wire.MsgList(graph, wire.GraphFieldFunctions) {
+			fn := wire.MsgStr(f, wire.FuncCallerFieldName)
+			if fn == "" {
+				fn = wire.MsgStr(f, wire.FuncCallerFieldID)
+			}
+			for k, v := range collectDefLocalVars(f, "FuncCaller") {
+				out["fn:"+fn+"|"+k] = v
+			}
+		}
+		for i, r := range wire.MsgList(graph, wire.GraphFieldRules) {
+			for k, v := range collectDefLocalVars(r, "Rule") {
+				out[fmt.Sprintf("rule:%d|", i)+k] = v
+			}
+		}
+		return out
+	}
+	smap := collect(stock)
+	cmap := collect(cand)
+	for key, sid := range smap {
+		cid, ok := cmap[key]
+		if !ok || sid == 0 || cid == 0 {
+			continue
+		}
+		if candIDs[typeSpace][cid] != "" {
+			continue
+		}
+		sname := stockIDs[typeSpace][sid]
+		if sname == "" {
+			sname = "struct:localtype:" + key
+			_ = stockIDs.bind(typeSpace, sid, sname)
+		}
+		_ = candIDs.bind(typeSpace, cid, sname)
+	}
+}
+
+func collectDefLocalVars(m *wire.Msg, schema string) map[string]uint64 {
+	out := map[string]uint64{}
+	conflict := map[string]bool{}
+	var walk func(*wire.Msg, string)
+	walk = func(m *wire.Msg, schema string) {
+		if m == nil {
+			return
+		}
+		if schema == "FuncCaller" {
+			op, _ := wire.MsgVar(m, wire.FuncCallerFieldType)
+			if op == opDefLocalVar {
+				params := wire.MsgList(m, wire.FuncCallerFieldParams)
+				if len(params) >= 3 {
+					// param 0 carries the source declaration position string (field 7).
+					declPos := wire.MsgStr(params[0], wire.VarValueFieldStringValue)
+					tid, ok := wire.MsgVar(params[2], wire.VarValueFieldInt64Value)
+					if declPos != "" && ok && tid != 0 {
+						if old, seen := out[declPos]; seen && old != tid {
+							conflict[declPos] = true
+						} else {
+							out[declPos] = tid
+						}
+					}
+				}
+			}
+		}
+		for field, values := range m.V {
+			spec, ok := wire.Schemas[schema][field]
+			if !ok {
+				continue
+			}
+			for _, v := range values {
+				if sub, ok := v.(*wire.Msg); ok {
+					walk(sub, spec.Sub)
+				}
+			}
+		}
+	}
+	walk(m, schema)
+	for k := range conflict {
+		delete(out, k)
+	}
+	return out
+}
+
+func mergeVarMaps(a, b map[string]uint64) map[string]uint64 {
+	if a == nil {
+		a = map[string]uint64{}
+	}
+	for k, v := range b {
+		a[k] = v
+	}
+	return a
 }
