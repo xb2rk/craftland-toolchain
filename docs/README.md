@@ -7,6 +7,7 @@ Tài liệu sống của repo nằm trong [`.agents/`](../.agents/README.md):
 - [`.agents/plan/TRACEABILITY.md`](../.agents/plan/TRACEABILITY.md) — yêu cầu ↔ unit ↔ test.
 - [`.agents/memory/`](../.agents/memory/) — quyết định, ngữ cảnh, glossary, evidence.
 - [`.agents/archived/`](../.agents/archived/) — tài liệu đóng băng.
+- [Spec triển khai đồng bộ compiler OB56](OB56-COMPILER-REWRITE-SPEC.md) — bằng chứng đã chốt, probe còn mở và gate tích hợp.
 
 Khi một chủ đề ổn định, tài liệu chính thức sẽ được đưa vào `docs/`:
 

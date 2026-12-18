@@ -33,7 +33,7 @@
   - Python `3.13.11` (chỉ dùng cho lab/script nếu cần)
   - Git `2.52.0.windows.1`
 - **Craftland Studio:** cài tại `C:\Users\N0BODY\AppData\Local\Programs\Craftland Studio`.
-- **Ghidra:** `C:\Program Files\ghidra` (12.1.4) — dùng qua REA/Ghidra headless khi cần; startup lần đầu chậm, ưu tiên static REA/pclntab trước.
+- **Ghidra:** `D:\Program Files\ghidra_12.2_PUBLIC` (12.2; `GHIDRA_INSTALL_DIR` trong user env và `~/.config/opencode/opencode.jsonc`) — dùng qua REA/Ghidra headless khi cần; startup lần đầu chậm, ưu tiên static REA/pclntab trước.
 
 ## Oracle compiler stock
 

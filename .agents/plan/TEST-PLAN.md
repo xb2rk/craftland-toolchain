@@ -123,6 +123,7 @@ Mỗi fixture có:
 ### 3.4 Gate T2
 
 - 4 corpus chính + fixture mini + mutation suite chạy xong.
+- Ma trận carrier `TestParityCarrierMetadataWithStock` của `crafttool parity` đọc `BuiltinSymbol.json` và khai báo `.fcc` từ cùng toolchain. Kiểm hai chiều với operand trực tiếp và EditorGen, thêm ca cùng base khác Type ID. `TestCarrierIdentityWithStock` kiểm các biên initializer, cast, callback, toán tử, return và nullability.
 - Mọi khác biệt được giải thích hoặc thành bug/fixture mới; không còn diff chưa phân loại thuộc dialect đã promote.
 - Kết quả lưu `evidence/oracle/<date>/summary.json` + log; tóm tắt vào docs/CHANGELOG.
 

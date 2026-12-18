@@ -1,7 +1,7 @@
 # Plan của `craftland-toolchain`
 
 - **Ngày lập:** 2026-12-17
-- **Trạng thái:** R2 core đã đạt gate (T1 + corpus T2 + smoke thật mini + PVZ parity; `E-005`, `E-006`). R2.5 performance hardening + incremental L2: A-low (`E-008`) + A-big-1 (`E-009`) + A-big-2 (`E-010`) + B1 (`E-011`) xong, A-hit skip theo timebox, B2/B3 hoãn theo số đo; P2 parameterized CLI/cache management (`E-012`) xong. Tiếp theo P3 wrapper cutover/Studio; P6 tự sinh EditorGenLib cuối roadmap optional.
+- **Trạng thái** — R2/R2.5, P2, P3 code và P4 increment 2 đã có kết quả trong [handoff](../HANDOFF.md). Công việc compiler tiếp theo là rewrite hợp đồng caller/operand, sau đó mở rộng sang `.fcc` và EditorGen. T3 Studio và việc tự sinh EditorGen được theo dõi riêng.
 - **Repo:** `craftland-toolchain` (repo mới), thay thế `craftland-patcher` đã đóng băng.
 - **Nguyên tắc:** tài liệu là hợp đồng; gate phải xanh mới sang phase sau; mọi thay đổi hành vi phải có oracle/test.
 
@@ -16,6 +16,8 @@
 | [`PHASE-1-COMPILER-CORE.md`](PHASE-1-COMPILER-CORE.md)                     | Chi tiết lát cắt compiler core đầu tiên                                             | Done        |
 | [`PHASE-2-CACHE-WRAPPER.md`](PHASE-2-CACHE-WRAPPER.md)                     | Cache L1/L3 + wrapper mỏng; T3 Studio/pilot còn chờ R3                              | Done (core) |
 | [`PHASE-3-PERFORMANCE-INCREMENTAL.md`](PHASE-3-PERFORMANCE-INCREMENTAL.md) | R2.5: performance hardening A-low/A-big/A-hit + incremental L2 B1/B2; roadmap sau B | Active      |
+| [`PHASE-4-COMPILER-REWRITE.md`](PHASE-4-COMPILER-REWRITE.md)               | Hợp đồng binder → cấp ID → emitter, tích hợp `.fcc`/EditorGen, oracle OB56 và gate  | Kế hoạch    |
+| [`PHASE-4-COMPILER-AUDIT.md`](PHASE-4-COMPILER-AUDIT.md)               | Audit phần chưa generic của compiler OB56 (P0/P1/P2) và spec tái cấu trúc | Kế hoạch     |
 
 ## Cách dùng
 

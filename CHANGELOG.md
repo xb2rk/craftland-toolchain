@@ -4,6 +4,13 @@ Mọi thay đổi đáng chú ý được ghi ở đây. Định dạng tham kh�
 
 ## [Unreleased] - 2026-12-18
 
+### Fixed
+
+- Sửa toàn bộ lệch compiler so với stock OB56 đã chốt bằng REA/probe (audit mục 7–9): cặp chuyển đổi strict theo TypeID (BigFloat/Type/ScriptID) dùng chung mọi ngữ cảnh strict; miền số theo toán tử (Arithmetic nhận int/float/Number/BigFloat, int64 chỉ còn trong indexed compound, `%` loại BigFloat; vòng for nhận int/float/Number); literal nguyên đóng hộp int64 theo biên độ ngoài int32; encoder BigFloat mantissa×10^exponent; cast literal khác carrier về 0 của carrier đích; compound string phát StrConcat, Number/BigFloat qua setter mode; hex float (grammar + remap token, chờ regen ANTLR chính thức), color 3/4 ký tự mở rộng nibble, reject escape `\0`; bỏ prelude fallback cho API/enum identifier; enum boxing theo ID/carrier thay vì tên element; `var z = nil` storage `-2`; reject empty literal không expected, hàm thiếu return và trùng graph field; fingerprint toolchain pin thêm `UGCMetaTypeMap.bytes` (golden identity cập nhật).
+- Bỏ phụ thuộc EditorGen không cần thiết cho function value/graph import (A-05); gom hằng opcode/sentinel về `opcodes.go` (B-02). Các mục cấu trúc A-06/A-07/B-01/B-03/B-13 được thu hẹp tường minh ở audit mục 10/D-031 (giữ nguyên dựa vào pin drift + parity); regen ANTLR chính thức chờ jar 4.9.3.
+- Regen chính thức lexer/parser bằng ANTLR 4.9.3 (jar tải từ antlr.org): grammar `float_` gồm HEX_FLOAT_LIT; gỡ vá tay BasicLit/Float_, remap token và SetTokenType. Verify + corpus parity xanh trên parser đã regen (E-024/D-032).
+- Validate scalar ID từ mirror đã pin tại điểm nạp builtin symbol (B-01): lệch/thiếu ID bắt buộc fail-closed, không đổi cache format.
+
 ### Added
 
 - Khởi tạo repo `craftland-toolchain` (monorepo nhiều unit độc lập) thay cho `craftland-patcher` đã đóng băng.
@@ -43,6 +50,34 @@ Mọi thay đổi đáng chú ý được ghi ở đây. Định dạng tham kh�
 - **Đã xong `E-013` (code), `D-018`:** wrapper thêm `FC_WRAPPER_MODE=off|shadow|serve` (mặc định serve), `FC_WRAPPER_ROLLBACK` pin `stock-direct` (thắng allowlist), `FC_WRAPPER_ALLOWLIST` (basename/path, rỗng/`*` = all), mode lạ fail-closed về stock.
 - **Shadow canonical:** tách comparator `CompareOutputs` ra production `compiler/internal/compiler/parity_compare.go` + expose `backend.CompareOutputs`/`ParityRequest`/`ParityReport`; `TestParity*` dùng chung comparator. Shadow chạy stock ghi output authoritative, emitter/L3 chỉ vào memory, so canonical (assembly/graph/manifest/bindings/inventory), ghi `shadow.jsonl` (status, counts + sample ≤32/nhóm, `emitterMs`, `compareMs`) và telemetry `mode/shadowStatus/shadowEqual/shadowDiff`; lỗi vẫn trả exit code stock.
 - **Đo & test:** stock cùng input 2 run khác 246/323 file (ID không tất định) → xác nhận cần canonical diff; PVZ staged shadow equal 323/323 (`emitterMs` 303 ms, `compareMs` 24.3 s); `TestCompareOutputs*`, `TestModesOffRollbackAndAllowlist`, `TestShadowMode*` pass; parity corpus 19/19 + PVZ project pass; `crafttool verify` xanh. Còn gate thủ công T3 Studio (Preview/Run Game/2 build/rollback drill/Publish stock).
+
+### P4 — Gate OB56 trước Preview
+
+- Thêm ma trận stock Debug và candidate Debug/Optimize. PVZ, DigAPet và fish-it pass 12/12 ô canonical. Optimize được kiểm như trường phân vùng cache của OB56.
+- Shadow ghi thời gian stock riêng và kiểm lại identity nguồn/EditorGen sau canonical compare, kể cả khi candidate lấy bundle từ L3. Thêm script lặp lại cold, HIT, warm-edit, invalidation, concurrency và stock rollback qua CLI. T3 Run Game trong Studio còn mở.
+- L3 dùng khóa liên tiến trình cho từng nhóm cache key trong lúc đọc, sửa entry hỏng, publish và dọn cache. Lỗi I/O tạm thời giữ entry tại chỗ. Stress test có nhiều Store, nhiều tiến trình và ca chia sẻ file Windows.
+
+### P4 — Định danh carrier của enum OB56
+
+- `crafttool parity` chạy ma trận carrier sinh từ metadata OB56. Probe bao phủ mỗi chiều của tên nominal cùng Type ID có carrier int/string và ca cùng base nhưng khác ID.
+- Kiểm tương thích khi khởi tạo local, dùng định danh builtin trong callback/cast, và tách luật so sánh, điều kiện và return theo kết quả stock. Giữ `[notnull]` theo khai báo trong registry và cache. Producer r6 cách ly bundle cũ.
+- Binder dùng cùng quan hệ định danh và kế thừa cho operand trực tiếp, carrier của enum và nhánh của alias hợp. Đối chiếu các tên builtin qua Type ID từ mirror và kiểm tra lại khai báo theo scope. Giữ carrier wire đã bind.
+- Pin probe hai chiều và ca reject cùng base, khác miền hoặc khác enum. Bump producer lên r5 để cách ly bundle cache theo quy tắc bind mới.
+
+### P4 — Canonical witness và ma trận compiler
+
+- Kiểm `typeof` bằng witness tại operand đã bind, kể cả generic lồng và property default trong assembly. Canonical comparator giữ riêng số boxed thường, EventID và PropID.
+- Pha cấp ID chuẩn bị ABI cho field, local, parameter và caller trước khi serialize. Dùng chung scalar encoder cho graph và assembly. Thêm probe type literal, reject type thiếu và ma trận full/incremental theo worker count.
+
+### P4 — Registry khai báo FCC và EditorGen
+
+- Dùng cùng declaration index cho builtin, project và EditorGen. Resolve import theo module, giữ cặp owner và property, ghép signature và ID theo module. Registry generation đọc signature bằng grammar ANTLR dùng trong compiler.
+- Hỗ trợ alias hợp, giao và nhóm lồng, cạnh `[combine]`, quyền ghi field và platform của listener. Resolve `typeof` qua registry và pha cấp ID. Thêm probe dương và probe reject với stock OB56, đổi producer version và cache chứa khai báo.
+
+### P4 — Rewrite caller và operand OB56
+
+- Binder lưu kiểu trả về hiệu lực của mỗi thao tác. Cấp ID và emitter dùng chung phép chiếu return, gồm kiểu entity của component project và caller bỏ kết quả.
+- Operand enum giữ literal carrier và kiểu element để graph và assembly dùng chung encoding. Indexed compound update dùng cùng binder với scalar expression. Thêm probe stock `calleroperand` và `invalid-enum-assembly`, đổi producer version và cache EditorGen disk format.
 
 ### P4 — Corpus / reject parity (increment 2: generic type model + fish-it)
 

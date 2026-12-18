@@ -259,7 +259,7 @@ Kỷ luật:
 - Ghi rõ SHA binary/extension, ngày, câu hỏi, lệnh/evidence ID, kết luận. Log/artifact lớn để ngoài Git (`evidence/`).
 - Không copy mã decompile vào production; chỉ dùng để hiểu hành vi rồi tự viết + test.
 - Pin oracle: OB56 `fccompile_external_OB56.exe` SHA-256 `3349e38d80fb38ed15418eaa0f4301e2ccd7f912197b767beca06762e1d1108c` (1.14.0, Go 1.21.13, `trimpath`, không có flag parallel/incremental). Ghi lại hash mỗi lần dùng.
-- Ghidra đã cài trên máy (`C:\Program Files\ghidra`, 12.1.4); startup lần đầu có thể chậm, ưu tiên REA/pclntab trước; đóng binary REA khi xong phiên.
+- Ghidra đã cài trên máy (`D:\Program Files\ghidra_12.2_PUBLIC`, 12.2; khai báo qua `GHIDRA_INSTALL_DIR` trong user env và `~/.config/opencode/opencode.jsonc`); startup lần đầu có thể chậm, ưu tiên REA/pclntab trước; đóng binary REA khi xong phiên.
 
 ---
 
