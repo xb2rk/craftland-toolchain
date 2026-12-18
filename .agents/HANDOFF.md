@@ -6,6 +6,8 @@
 - **Phạm vi session:** chỉ Track A (compiler/cache/wrapper/parity). Track B (ASAR/loader/devtools/Publish gate/patchmod/WASM) làm ở session fork riêng.
 - **Trạng thái hiện tại:** P4 increment 2 đã xong code + docs + test (corpus 28/28, PVZ T2 pass, fish-it 524/526 graph parity). 2 graph fish-it còn lệch được ghi rõ bên dưới, **chưa vá cục bộ**.
 
+Kế hoạch triển khai tiếp theo nằm ở [rewrite semantic pipeline và ABI OB56](plan/PHASE-4-COMPILER-REWRITE.md). Plan ghi baseline theo từng snapshot, quy tắc đã kiểm bằng probe và thứ tự chuyển caller/operand trước `.fcc` và EditorGen.
+
 ## 1. Commit / cây làm việc
 
 Đợt này commit 2 commit riêng (code và docs):
@@ -78,16 +80,14 @@ Emitter đã accept fish-it (trước đây reject 94 diagnostics), bundle valid
   } else if id := c.returnTypeID(...); id != 0 { ... }
   ```
   Rule `f.builtin && ir.mode != callExpression` quá rộng: nó biến mọi builtin call dạng statement thành `retSub`, trong khi stock giữ declared result cho `Math.Next(...)`.
-- **Nhưng không được bỏ hẳn exception**: thử đổi thành chỉ `if f.result == ""` làm fixture `bodyir` fail ở `Probe.fcg:83` (`v.Y += 2.0`, compound vector field assignment): stock dùng `retSub=-2`, candidate khi đó dùng declared result `6`. Vì vậy cần phân biệt **call thường** (stock giữ declared result) với **compound assignment/operator call đặc biệt** (stock dùng `retSub`).
-- Hướng generic cần rút spec (REA/Ghidra hoặc probe thêm): xem trong `binding`/`operators.go`/`tuple_fields.go` loại callIR nào sinh ra call cho `v.Y += 2.0` (khả năng là operator/assignment lowering có `mode`/`op` riêng) và đánh dấu đúng loại đó thay vì mọi `f.builtin`. Đừng thêm điều kiện theo tên hàm.
+- Bỏ điều kiện statement ở emitter riêng lẻ làm fixture `bodyir` fail tại `v.Y += 2.0`. Probe sau đó cho thấy cả vector write `=` và `+=` đều có `retSub=-2`. `resolveCall` trong `symbol_phase.go` cũng đang dùng điều kiện giống emitter. Hợp đồng mới giữ effective return của thao tác đã bind và mô tả cách dùng kết quả riêng, rồi dùng chung quyết định ABI ở pha cấp ID và emit.
 
 ### 4.2 `_Scripts/Global/TeleportManager.fcg` (lệch tại offset canonical ~130807)
 
 - Source line 369: `FilterLevelObjects(LevelObjectType.Car)` (truyền vào `DefLocalVar`; signature `FilterLevelObjects(filterType LevelObjectType) List<entity<LevelObject>>`).
 - Stock wire cho argument enum element `LevelObjectType.Car = 412`: **boxed int64** `{"Fields":{"16":[1],"17":[412]}}` (`IsInt64=1`, `Int64Value=412`).
 - Candidate wire: **plain int** `{"Fields":{"5":[412]}}` (`VarValueFieldIntValue`).
-- **Nhưng default value của element-enum lại là plain int**: fixture `collectionwrites` (`Item ItemIDType = ItemIDType.DefaultFist`, `CameraStyle CameraType = CameraAPI.CameraType.ThirdPerson`, map default `{"fist": ItemIDType.DefaultFist, ...}`) stock dùng plain int `{"Fields":{"5":[1]}}`. Thử cho mọi element-enum emit boxed int64 (`emit_lower.go` `op.elementEnum != 0`) làm fail `collectionwrites` + `generation`.
-- Kết luận: representation phụ thuộc ngữ cảnh (**compile-time default** → plain int; **runtime value như function argument / expression** → boxed int64). Cần rút spec generic cho value representation của element enum theo ngữ cảnh (có thể liên quan `elementEnum`/`enumLocal` + `defaultValue` flag hoặc typed conversion khi bind argument), rồi implement một chỗ duy nhất. Kiểm tra thêm: assignment thường, return, comparison, collection literal runtime (không phải default) để đảm bảo rule đúng, không chỉ vá 2 fixture.
+- Probe cùng ngữ cảnh bác bỏ giả thuyết default/runtime ban đầu. `LevelObjectType.Car` vẫn boxed tại graph default và return. `ItemIDType.DefaultFist` và `CameraType.ThirdPerson` vẫn plain int tại các vị trí đó. Chuyển kiểu enum, carrier và payload đã resolve qua chung một lớp ABI. Ma trận probe đầy đủ và các carrier cần kiểm tiếp nằm trong [plan rewrite](plan/PHASE-4-COMPILER-REWRITE.md#4-oracle-ob56-và-ma-trận-probe).
 
 Sau khi fix: chạy lại `TestParityCorpusWithStock` (28/28), PVZ T2, fish-it T2 (kỳ vọng 526/526), `TestParityMutationsWithStock` (`FC_TEST_MUTATION_FULL=1` nếu có thời gian), rồi mới commit.
 
@@ -119,10 +119,10 @@ Trước đây có `compiler/internal/compiler/zz_debug_test.go` (đã xóa) tá
 
 ## 7. Việc còn lại của roadmap
 
-1. Fix 2 graph fish-it ở mục 4 theo hướng generic (rút spec, không vá tên hàm/fixture) → fish-it 526/526 + corpus/PVZ xanh.
+1. Triển khai [plan rewrite](plan/PHASE-4-COMPILER-REWRITE.md) theo caller/operand → `.fcc`/EditorGen → kiểm toàn pipeline. Dùng hai graph fish-it ở mục 4 làm hồi quy và chạy lại cả PVZ, DigAPet, fish-it trên snapshot đã pin.
 2. Cập nhật `corpus/manifest.json` (fish-it parity mới, corpus 28 fixture) và docs/evidence bổ sung khi fix xong.
 3. **T3 Studio thủ công** (chưa chạy): Preview cold/HIT/warm-edit, Run Game, 2 build đồng thời, rollback drill (`FC_WRAPPER_ROLLBACK=1`/`FC_WRAPPER_MODE=off`), Publish vẫn stock direct.
-4. DigAPet / Bee-Swarm T2 khi có EditorGen.
+4. Chạy DigAPet trong gate rewrite cùng PVZ và fish-it. Bee-Swarm thuộc corpus T2 mở rộng.
 5. **P5 Track B** (session fork riêng): ASAR/loader/devtools/Publish gate/patchmod; WASM chỉ lab + ADR.
 6. **P6 optional cuối** (`D-015`): tự sinh EditorGenLib/EditorGenSymbol, comparator với bản Studio, fallback Studio.
 
