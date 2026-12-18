@@ -449,6 +449,12 @@
 - **Ý nghĩa:** ID script/derived type ở stock phụ thuộc thứ tự duyệt/merge (allocation-order state), không phải hash nội dung. Đây là nguyên nhân cơ chế của diff còn lại ở plantsvspet (local `entity<Client_UIWeather graph>` có type ID stock 22 nhưng candidate dùng derived hash ID). Candidate chỉ an toàn khi mọi ID như vậy được bind bằng key cấu trúc chung hoặc được emit như metadata khai báo.
 - **Raw:** `evidence/oracle/2026-12-18/compiler-p0-probe/text81.txt`, `text82.txt`, `rea-evidence-bundle5.json` (local, ngoài git).
 
+## E-039 - R-01: alias/type-tree node IDs dùng global counter (GetAlias/MergeAlias)
+
+- **Ngày:** 2026-12-18. REA decompile xác nhận cả `AliasCompilerHelper.GetAlias` (`0x824f80`, `AliasCompilerHelper.go:84`) và `_MergeAlias` (`0x8251c0`, `AliasCompilerHelper.go:114`) cấp node ID bằng `DAT_00f384c8 = DAT_00f384c8 + 1` rồi gán vào node mới. `PopOP` (`0x824d00`) gọi `_MergeAlias`.
+- **Ý nghĩa:** alias/type-tree node IDs là counter toàn cục theo thứ tự build. Điều này củng cố S3: ID undeclared/derived không nên phụ thuộc comparator per-kind; cần BindingKey chung hoặc metadata bindable. plantsvspet còn 23 type-ID diffs trong 1 graph (stock small IDs như 22/100050/100053/100060/100614/100615/101074 vs candidate derived hash IDs) — đều là ID type-space chưa được bind.
+- **Raw:** `evidence/oracle/2026-12-18/compiler-p0-probe/text84.txt`, `r01_EnterDeclareGraphDefFunc.txt`, `r01_GetAlias.txt`, `r01_PushType.txt`, `rea-evidence-bundle7.json`, `rea-evidence-bundle8.json` (local, ngoài git).
+
 ## Mẫu ghi mới
 
 ```text
