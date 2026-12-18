@@ -1,6 +1,6 @@
 # Phase 5 — Track B: ASAR / loader / patchmod / WASM / devtools
 
-- **Trạng thái:** Active (B0 + B1 loader host hoàn tất; B2 module runtime còn lại + spec port là bước tiếp theo).
+- **Trạng thái:** Active (B0 + B1 hoàn tất; B2 module runtime + spec catalog + audit gates hoàn tất, 72/72 test, active-set candidate verify trên stock live; tiếp theo B4/B5).
 - **Ngày mở:** 2026-12-18.
 - **Phụ thuộc:** Track A không bắt buộc; Track B chạy song song trong worktree riêng.
 - **Nguyên tắc:** full TypeScript cho code của mình; stock `app.asar`/`gameview`/`editorview`/WASM chỉ đọc và patch, không rewrite.
@@ -32,11 +32,11 @@ Nguồn: `C:\Users\N0BODY\Documents\Git\craftland-patcher` @ `phase3/emit` `3ad5
 
 | Nhóm                   |   Số lượng | Nguồn chính                                                                                                                  | Đích / quyết định                                                 |
 | ---------------------- | ---------: | ---------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| Loader runtime modules |          8 | `asar/runtime/modules/`                                                                                                      | Port sang TS module contract trong `asar/src/loader/modules/`; B1 |
+| Loader runtime modules |          8 | `asar/runtime/modules/`                                                                                                      | Port TS xong ở B1/B2: 7 manifest module + helper `_proto-scan`     |
 | Bootstrap snippets     |          2 | `asar/runtime/snippets/`                                                                                                     | Port TS → JS inject; B1                                           |
-| Runtime manifest       |          1 | `asar/runtime/manifest.json`                                                                                                 | Schema TS + loader sync; B1                                       |
-| Active/aux spec data   |          5 | `asar/specs/{active,anchor-allowlist,dupscan-allowlist,signatures}.json`                                                     | Port schema/selection/anchor trước; signature/dupscan B1/B2       |
-| Patch specs gốc        |         40 | `asar/specs/*.spec.json`                                                                                                     | Inventory; chỉ port spec đã review, deny-list loại                |
+| Runtime manifest       |          1 | `asar/runtime/manifest.json`                                                                                                 | Schema TS + loader sync; B1, full module list B2                  |
+| Active/aux spec data   |          5 | `asar/specs/{active,anchor-allowlist,dupscan-allowlist,signatures}.json`                                                     | Port schema/selection/anchor; signature/dupscan gates B2          |
+| Patch specs gốc        |         40 | `asar/specs/*.spec.json`                                                                                                     | Catalog port B2: 18 root spec + 11 trials staged; 11 superseded freeze; deny-list loại |
 | Superseded specs       |         11 | `asar/specs/superseded/`                                                                                                     | Freeze/retire; không port mặc định                                |
 | Trial specs            |         11 | `asar/specs/trials/`                                                                                                         | Inventory; chỉ promote sau gate live                              |
 | Loader tests           |          7 | `asar/tests/loader/`                                                                                                         | Port harness B1, chạy trên built JS                               |
@@ -65,25 +65,27 @@ asar/
   package.json / tsconfig.json / tsconfig.runtime.json / tsconfig.modules.json
   src/
     asar/       archive reader/writer, integrity, text replacement
-    specs/      types, load/validate, select/active, chunk resolver, apply, anchor lint
-    loader/     manifest, anchors/gen-spec, sync, verify-anchors, verify-candidate
+    specs/      types, load/validate, select/active, chunk resolver, apply, anchor lint, signatures, dupscan, stage
+    loader/     manifest, anchors/gen-spec, sync, verify-anchors, verify-candidate, audit
     util/       path guards
     build/      runtime asset copy
     cli.ts
   runtime/
     snippets/   main-loader.ts, renderer-loader.ts (TS → dist/runtime/snippets/*.js)
-    modules/    warn-off.ts (TS CommonJS → dist/runtime/modules/*.js)
+    modules/    _proto-scan, warn-off, compile-dedupe, freeze-guard, read-probe,
+                cache-uptodate, log-method-filters, startup-cache (TS CJS → dist/runtime/modules/*.js)
     manifest.json
     types.d.ts  ambient PatchmodApi
-  test/         archive/specs/CLI/loader harness + stock optional integration
+  specs/        catalog đã port: 18 root spec + 11 trials + 11 superseded + aux + loader.spec.json
+  test/         archive/specs/CLI/loader harness + differential oracle + stock optional integration
   dist/         generated JS (ignored; dist/runtime = layout để sync)
 ```
 
 - Codec: parse/repack byte-identical, integrity SHA256 4 MiB chỉ cho leaf thay thế.
-- Spec: `chunk:<id>`, `name:<prefix>`, literal path; anchor count; `replace_file` SHA-256 pin; cumulative order.
-- Loader: snippet TS build riêng (`tsconfig.runtime.json`, `tsconfig.modules.json`); manifest + sync + gen-spec + verify-anchors + verify-candidate; CLI `loader gen-spec|sync|verify-anchors|build|verify-candidate`.
-- CLI: `list`, `extract`, `verify`, `build`, `specs list|validate`, `loader ...`.
-- Gate hiện tại: `npm test` 36/36 pass; stock 630 leaf repack byte-identical; B1 candidate 19/19 check pass.
+- Spec: `chunk:<id>`, `name:<prefix>`, literal path; anchor count; `replace_file` SHA-256 pin; cumulative order; signature registry + dupscan allowlist gates.
+- Loader: snippet/module TS build riêng (`tsconfig.runtime.json`, `tsconfig.modules.json`); manifest + sync + gen-spec + verify-anchors + verify-candidate + module audit; CLI `loader gen-spec|sync|verify-anchors|build|verify-candidate|audit`.
+- CLI: `list`, `extract`, `verify`, `build` (kèm `--strict-anchors`, `--strict-dupes`, `--strict-signatures`), `specs list|validate|audit|stage`, `loader ...`.
+- Gate hiện tại: `npm test` 72/72 pass; stock 630 leaf repack byte-identical; B1 candidate 19/19 check pass; B2 module audit 24/24 check pass; active-set candidate `a10fa55c…` 11 leaf patched, `node --check` 11/11, 0 strict-gate problem.
 
 ## 5. Thứ tự migration và gate
 
@@ -110,13 +112,17 @@ asar/
 - [x] Gate B1 trên stock live: candidate `f9899983…` dài 71.783.820 bytes (delta +32.285), 4 leaf patched, 19/19 check pass, live Studio hash không đổi.
 - Chuyển B2: 7 module còn lại (`compile-dedupe`, `freeze-guard`, `read-probe`, `cache-uptodate`, `log-method-filters`, `startup-cache`, `_proto-scan`) + 6 file test đơn vị tương ứng.
 
-### B2 — Module runtime còn lại + spec port + gates
+### B2 — Module runtime còn lại + spec port + gates (hoàn tất, E-TB-003)
 
-- Port 7 module runtime còn lại kèm harness đơn vị (6 test file còn lại của repo cũ); cập nhật `runtime/manifest.json` và `stockPackage`.
-- Port 40 spec gốc theo inventory; loại superseded/deny-list; re-baseline anchor trên stock `50f8678c` (no-throttle + warn-off static đã xác nhận có trên stock mới).
-- Signature dispositions + dupscan gates (nếu cần) trên stock thật.
-- Mỗi spec: build `--only`, verify leaf, `node --check`; ghi hash.
-- Gate: active set build + verify; spec không áp nhầm; reject diagnostics rõ.
+- [x] Port 7 module runtime còn lại (`_proto-scan`, `log-method-filters`, `cache-uptodate`, `freeze-guard`, `read-probe`, `startup-cache`, `compile-dedupe`) sang TS; cập nhật `runtime/manifest.json` đủ 7 module + contexts/options (`compile-dedupe` hostModuleId 87188, `cache-uptodate` 80115, `log-method-filters` 93161); `read-probe` giữ dormant/opt-in bằng sentinel như cũ.
+- [x] Harness đơn vị trên built JS (`test/loader/modules.test.ts`, 7 test) + differential oracle với JS cũ (`test/loader/differential.test.ts`, 8 module; skip nếu thiếu oracle ngoài repo).
+- [x] Port catalog spec cũ vào `asar/specs/` (18 root spec + 11 trials + 11 superseded + 4 aux); regenerate `loader.spec.json` từ TS snippets; `specs validate` OK (18 spec).
+- [x] `specs stage` catalog ra staging; `specs audit --stock --specs` trên stock `50f8678c`: 24 selected / 5 skipped, audit problems 0 — anchor 24 short allowlisted/0 unallowlisted; dupscan 18 duplicate-found-unpatched / 28 uncovered / 28 allowlisted / 0 unallowlisted; signatures 26 hit / 0 missing / 0 stale.
+- [x] `loader audit --stock --runtime --specs`: 24/24 check pass (module files, helper, moduleId hints, DI container/token/factory, token name, loader dispositions + markers).
+- [x] CLI gates: `build --strict-dupes/--strict-signatures/--strict-anchors`; test CLI stage/audit/build gates trên catalog synthetic (`test/specsCli.test.ts`, `test/loader/audit.test.ts`).
+- [x] Active set build trên stock copy với cả 3 strict gate: candidate `a10fa55cf0d20dc542f3350a27e384c3d39b2a4919a49d5ab3ec093e0c7191c6`, 71.811.697 bytes (delta +60.162), 630 leaf, 11 leaf patched, `node --check` 11/11 pass, reparse 0 mismatch; `loader sync` dry-run plan 9 file (manifest + 7 module + `_proto-scan`).
+- [x] Live Studio hash sau B2 không đổi (app.asar + EditorApp/GameApp.wasm).
+- Gate: `npm run check` 72/72 test pass + typecheck sạch; active set build + strict gates pass; spec không áp nhầm; live untouched.
 
 ### B3 — Publish package runtime gate
 
@@ -135,10 +141,11 @@ asar/
 
 ## 6. Rủi ro / open questions
 
-- **Signature/dupscan gates:** chưa port trong B0/B1; cần trước khi build production đầy đủ. Sẽ port trong B2.
-- **Loader live parity:** cần Studio đóng + user duyệt; B1 đã chứng minh host + candidate trên bản copy/harness, chưa sync vào live (`loader sync` mặc định dry-run và chặn live dir).
-- **Module runtime:** mới port `warn-off`; 7 module còn lại chưa port, nên `dist/runtime/manifest.json` hiện chỉ khai báo `warn-off`. Candidate B1 vì vậy là loader-host candidate (inject 4 anchor), chưa kèm external modules.
-- **Spec anchors:** bản live 1.20 lệch anchor so với spec cũ; no-throttle và warn-off static đã xác nhận còn trên stock `50f8678c`; các spec khác phải build `--only` lại, không copy mù. `R-tail-editor` INFO anchor không còn (0 hit) — chỉ INFO, không ảnh hưởng gate.
+- **Signature/dupscan gates:** đã port TS + test, chạy trên stock thật với 0 problem; dùng `--strict-*` khi build production để fail-closed.
+- **Loader live parity:** cần Studio đóng + user duyệt; B1/B2 đã chứng minh host + module + active candidate trên bản copy/harness, chưa sync vào live (`loader sync` mặc định dry-run và chặn live dir).
+- **Module runtime:** đã port đủ 7 manifest module + helper `_proto-scan`; manifest `stockPackage` 1.20.4813431. `read-probe` vẫn dormant trừ khi có sentinel `read-probe.enabled`. Candidate active-set kèm loader host; external modules sync qua `loader sync --apply` (staging).
+- **Spec anchors:** bản live 1.20 lệch anchor so với spec cũ; catalog staged trên stock `50f8678c` audit 0 problem. `R-tail-editor` INFO anchor không còn (0 hit) — chỉ INFO, không ảnh hưởng gate.
+- **B4 blocker:** WABT chưa có trên máy nên chưa dịch/audit WASM bằng REA; ghi blocker khi làm B4.
 - **ASAR numeric-like keys:** codec hiện dựa trên thứ tự key của JS object; stock hiện không có key số. Nếu gặp archive có key số, cần ordered JSON parser (ghi nhận, chưa cần).
 - **Node/TS build:** `dist/` ignored; release phải build trước khi sync loader.
 - **Không sửa file Track A**; mọi thay đổi docs dùng chung do main session merge sau.
