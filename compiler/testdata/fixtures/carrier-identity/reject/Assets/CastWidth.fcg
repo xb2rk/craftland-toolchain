@@ -1,0 +1,9 @@
+import "StdLibrary.fcc" as Std
+import "EditorGenLib.fcc" as Editor
+
+[platform_client]
+static graph CastWidth {
+  func Run() int64 {
+    return EResWidget.First as int64
+  }
+}

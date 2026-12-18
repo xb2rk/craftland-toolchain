@@ -7,16 +7,9 @@ import (
 	"strconv"
 	"strings"
 
+	"craftland/compiler/internal/compiler/parser"
 	"craftland/compiler/internal/compwire"
 )
-
-// Declaration is the declaration parser type owned by this package; the
-// parser stays testable against the shipped toolchain libraries without
-// depending on the compiler engine.
-
-func declarations(owner string, data []byte) map[string][]Declaration {
-	return Declarations(owner, data)
-}
 
 type APIEntry struct {
 	ID          uint64
@@ -71,9 +64,10 @@ func HarvestRegistry(files map[string][]byte, mirror []byte, p Compatibility) (R
 		}
 		index[k] = name
 	}
+	var source parser.Source
 	for _, space := range doc.FileSpaces {
 		owner := strings.ReplaceAll(space.Path, "\\", "/")
-		decls := declarations(owner, files[owner])
+		decls := declarations(&source, owner, files[owner])
 		for _, v := range space.Symbol.Components {
 			put(r.Types, v.ID, v.Name)
 			if v.ID >= 0 && v.Name != "" {

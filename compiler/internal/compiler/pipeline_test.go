@@ -118,7 +118,7 @@ func TestEmitAssemblySynthetic(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := &emitCtx{
-		file: "Comp.fcc", alloc: allocate(idx, 100010), unresolved: map[string]bool{},
+		file: "Comp.fcc", idx: idx, alloc: allocate(idx, 100010), unresolved: map[string]bool{},
 		bs: &builtinSymbol{TypesByName: map[string]uint64{"int": 3, "string": 5}},
 	}
 	asm := emitAssemblyForFile(idx.Files["Comp.fcc"], ctx)

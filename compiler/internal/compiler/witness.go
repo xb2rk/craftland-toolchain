@@ -12,8 +12,8 @@ func bindEditorIDs(ids bindings, e *editorSnapshot) error {
 			return err
 		}
 	}
-	for name, signature := range e.events {
-		if err := ids.bind(eventSpace, signature.id, name); err != nil {
+	for site, signature := range e.events {
+		if err := ids.bind(eventSpace, signature.id, editorSymbolName(site)); err != nil {
 			return err
 		}
 	}

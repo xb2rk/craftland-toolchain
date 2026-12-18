@@ -1,6 +1,6 @@
 // Code generated from FCGParser.g4 by ANTLR 4.9.3. DO NOT EDIT.
 
-package gen
+package gen // FCGParser
 
 import "craftland/compiler/internal/compiler/parser/antlr"
 

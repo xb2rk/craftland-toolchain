@@ -15,18 +15,42 @@ type collectionReadIR struct {
 
 type collectionABI struct {
 	library, read, write, erased string
+	// Native signatures derived from stock header-decl constructors
+	// (REA: ListGetElementHeaderDecl 0x834ba0, ListSetElementHeaderDecl
+	// 0x834640, MapGetElementHeaderDecl 0x835560, MapSetElementHeaderDecl
+	// 0x835000): parameter type-node
+	// offsets identify List/Map erased receiver, int index for List,
+	// object key/value for Map, object return for reads, none for writes.
+	readParams, writeParams []string
+	readReturn, writeReturn string
 }
 
 var collectionAPIs = map[string]collectionABI{
-	"List": {"List.fcc", "ListGetElement", "ListSetElement", "List<object>"},
-	"Map":  {"Map.fcc", "MapGetValue", "SetElement", "Map<object, object>"},
+	"List": {library: "List.fcc", read: "ListGetElement", write: "ListSetElement", erased: "List<object>",
+		readParams: []string{"List<object>", "int"}, readReturn: "object",
+		writeParams: []string{"List<object>", "int", "object"}},
+	"Map": {library: "Map.fcc", read: "MapGetValue", write: "SetElement", erased: "Map<object, object>",
+		readParams: []string{"Map<object, object>", "object"}, readReturn: "object",
+		writeParams: []string{"Map<object, object>", "object", "object"}},
+}
+
+func callableMatchesSignature(cand callable, wantTypes []string, wantReturn string) bool {
+	if len(cand.params) != len(wantTypes) || cand.result != wantReturn {
+		return false
+	}
+	for i, p := range cand.params {
+		if p.Type != wantTypes[i] || p.IsOut {
+			return false
+		}
+	}
+	return true
 }
 
 func collectionConstructorFits(typ string, target callable) bool {
 	family, _, _, ok := collectionTypes(typ)
 	// List.New supplies an untyped container. A read or clone of an
 	// existing List<object> keeps its object element type.
-	return ok && family == "List" && target.builtin && target.file == collectionAPIs[family].library && target.name == "New"
+	return ok && (family == "List" || family == "Map") && target.builtin && target.file == collectionAPIs[family].library && target.name == "New"
 }
 
 func (c *graphCtx) bindCollectionRead(n *gnode) (collectionReadIR, bool) {
@@ -59,9 +83,38 @@ func (c *graphCtx) bindCollectionRead(n *gnode) (collectionReadIR, bool) {
 	return collectionReadIR{family: family, typ: valueType.text, position: c.pos(tokAt(index)), base: base, key: key, source: valueType}, true
 }
 
+// collectionAPIID resolves a collection intrinsic by signature when a
+// source declaration exists, falling back to the pinned mirror entry
+// for native APIs that have no .fcc declaration (e.g. ListGetElement
+// exists only in BuiltinSymbol.json). A declared candidate whose
+// shape disagrees with the erased receiver fails closed.
+func (c *graphCtx) collectionAPIID(spec collectionABI, write bool) uint64 {
+	name := spec.read
+	wantTypes, wantReturn := spec.readParams, spec.readReturn
+	if write {
+		name = spec.write
+		wantTypes, wantReturn = spec.writeParams, spec.writeReturn
+	}
+	mirrorID := c.bs.APIsByFile[spec.library][name]
+	var sigID uint64
+	for _, cand := range c.bs.callables[name] {
+		if cand.file != spec.library {
+			continue
+		}
+		if !callableMatchesSignature(cand, wantTypes, wantReturn) || cand.apiID != mirrorID {
+			return 0
+		}
+		sigID = cand.apiID
+	}
+	if sigID != 0 {
+		return sigID
+	}
+	return mirrorID
+}
+
 func (c *graphCtx) lowerCollectionRead(n collectionReadIR) *wire.Msg {
 	spec := collectionAPIs[n.family]
-	id := c.bs.APIsByFile[spec.library][spec.read]
+	id := c.collectionAPIID(spec, false)
 	base, key := c.lowerOperand(n.base), c.lowerOperand(n.key)
 	if id == 0 || base == nil || key == nil {
 		c.unres("collection-read:" + n.family)
@@ -70,19 +123,11 @@ func (c *graphCtx) lowerCollectionRead(n collectionReadIR) *wire.Msg {
 	return caller(n.position, "Invoke "+spec.read, id, []*wire.Msg{base, key}, nil)
 }
 
-func collectionWriteOperator(typ, assignment string) (binaryOperator, bool) {
-	compound, hasEquals := strings.CutSuffix(assignment, "=")
-	op := binaryOperators[compound]
-	return op, assignment == "=" || hasEquals &&
-		(op.op == opArithmetic && (typ == "int" || typ == "float") || op.op == opBitwiseCommon && typ == "int")
-}
-
 // Capture dynamic address operands once, then use the same typed address
 // for reading and writing the element. Native temp slots live to block exit.
 func (c *graphCtx) bindIndexedUpdate(ir *assignmentIR) bool {
 	n := ir.index
-	op, allowed := collectionWriteOperator(n.typ, ir.assignment)
-	if !allowed || !c.assignmentCompatibleAt(n.source.file, n.typ, ir.value) {
+	if !c.assignmentCompatibleAt(n.source.file, n.typ, ir.value) {
 		c.unres("indexed update:" + ir.pos)
 		return false
 	}
@@ -105,22 +150,20 @@ func (c *graphCtx) bindIndexedUpdate(ir *assignmentIR) bool {
 	}
 	n.base, n.key = capture(n.base), capture(n.key)
 	current := typedOperand{typ: n.typ, source: n.source, collectionRead: n}
-	ir.value = typedOperand{
-		typ: n.typ, source: n.source,
-		operator: &operatorIR{binary: op, pos: ir.pos, left: current, right: ir.value},
+	operator, _ := strings.CutSuffix(ir.assignment, "=")
+	value, ok := c.bindCompoundOperator(operator, ir.pos, ir.pos, current, ir.value)
+	if !ok || !c.assignmentCompatibleAt(n.source.file, n.typ, value) {
+		c.unres("indexed update:" + ir.pos)
+		return false
 	}
+	ir.value = value
 	ir.assignment = "="
 	return true
 }
 
-func (c *graphCtx) lowerCollectionWrite(n collectionReadIR, pos string, v typedOperand, assignment string) *wire.Msg {
-	_, allowed := collectionWriteOperator(n.typ, assignment)
-	if !c.assignmentCompatibleAt(n.source.file, n.typ, v) || !allowed {
-		c.unres("collection-write:" + pos + ":" + n.family + ":" + n.typ + assignment + v.typ)
-		return nil
-	}
+func (c *graphCtx) lowerCollectionWrite(n collectionReadIR, pos string, v typedOperand) *wire.Msg {
 	spec := collectionAPIs[n.family]
-	id := c.bs.APIsByFile[spec.library][spec.write]
+	id := c.collectionAPIID(spec, true)
 	base, key, value := c.lowerOperand(n.base), c.lowerOperand(n.key), c.lowerOperand(v)
 	if id == 0 || base == nil || key == nil || value == nil {
 		c.unres("collection-write-abi:" + n.family)
@@ -170,7 +213,10 @@ func (c *graphCtx) bindCollectionLiteral(expr *gnode, expected sourceType) (type
 		if family, _, _, ok := typ.collection(); ok && family == "Map" && len(items) == 0 {
 			return typedOperand{typ: typ.text, source: typ, entries: []mapEntry{}}, true
 		}
-		if len(items) == 0 && (typ.text == "" || typ.text == "object") {
+		if len(items) == 0 && typ.text == "" {
+			return typedOperand{}, false
+		}
+		if typ.text == "object" {
 			typ = sourceType{text: "List<object>", file: c.file}
 		}
 	}
@@ -220,7 +266,7 @@ func (c *graphCtx) lowerValueWrite(target valueSymbol, pos string, v typedOperan
 		return nil
 	}
 	if target.kind == localSlot {
-		return statementCaller(pos, "Invoke SetLocalVarByIndex", 94, []*wire.Msg{
+		return statementCaller(pos, "Invoke SetLocalVarByIndex", opSetLocalVarByIndex, []*wire.Msg{
 			intVal(int64(target.slot)), rhs, intVal(mode), strVal(target.position),
 		}, nil)
 	}

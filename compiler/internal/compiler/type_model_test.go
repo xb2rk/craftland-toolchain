@@ -73,32 +73,15 @@ func TestEnumCarrierRejectsMixedKinds(t *testing.T) {
 	}
 }
 
-func TestCoercibleControlTypes(t *testing.T) {
-	accepted := [][2]string{
-		{"bool", "bool"},
-		{"int", "int"},
-		{"int", "bool"},
-		{"int64", "bool"},
-		{"Number", "bool"},
-		{"int64", "int"},
-		{"Number", "int"},
-		{"int", "Number"},
-	}
-	for _, pair := range accepted {
-		if !coercibleTo(pair[0], pair[1]) {
-			t.Fatalf("coercibleTo(actual=%q, expected=%q) = false, want true", pair[0], pair[1])
+func TestLoopIndexTypes(t *testing.T) {
+	for _, typ := range []string{"int", "float", "Number"} {
+		if !loopIndexType(typ) {
+			t.Fatalf("loopIndexType(%q) = false, want true", typ)
 		}
 	}
-	rejected := [][2]string{
-		{"string", "bool"},
-		{"bool", "string"},
-		{"float", "int"},
-		{"int", "float"},
-		{"bool", "int"},
-	}
-	for _, pair := range rejected {
-		if coercibleTo(pair[0], pair[1]) {
-			t.Fatalf("coercibleTo(actual=%q, expected=%q) = true, want false", pair[0], pair[1])
+	for _, typ := range []string{"string", "int64", "BigFloat", "bool"} {
+		if loopIndexType(typ) {
+			t.Fatalf("loopIndexType(%q) = true, want false", typ)
 		}
 	}
 }

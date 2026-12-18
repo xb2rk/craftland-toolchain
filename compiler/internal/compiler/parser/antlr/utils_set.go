@@ -28,6 +28,7 @@ type Array2DHashSet struct {
 	threshold int // when to expand
 
 	currentPrime          int // jump by 4 primes each expand or whatever
+	initialCapacity       int
 	initialBucketCapacity int
 }
 
@@ -66,6 +67,9 @@ func (as *Array2DHashSet) Contains(value interface{}) bool {
 }
 
 func (as *Array2DHashSet) Add(value interface{}) interface{} {
+	if as.buckets == nil {
+		as.buckets = as.createBuckets(as.initialCapacity)
+	}
 	if as.n > as.threshold {
 		as.expand()
 	}
@@ -125,7 +129,7 @@ func (as *Array2DHashSet) Len() int {
 }
 
 func (as *Array2DHashSet) Get(o interface{}) interface{} {
-	if o == nil {
+	if o == nil || as.n == 0 {
 		return nil
 	}
 
@@ -222,10 +226,9 @@ func NewArray2DHashSetWithCap(
 		threshold: int(math.Floor(_initalCapacity * _loadFactor)),
 
 		currentPrime:          1,
+		initialCapacity:       initCap,
 		initialBucketCapacity: initBucketCap,
 	}
-
-	ret.buckets = ret.createBuckets(initCap)
 	return ret
 }
 

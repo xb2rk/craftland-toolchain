@@ -8,14 +8,7 @@ import (
 	wire "craftland/compiler/internal/compwire"
 )
 
-const (
-	opInvokeGraphFunc uint64 = 1012
-	opStartGraphFunc  uint64 = 1013
-	opSetGraphField   uint64 = 2002
-	opGetGraphField   uint64 = 2003
-	opThisEntity      uint64 = 10000
-	opGlobalEntity    uint64 = 10002
-)
+// Opcode constants live in opcodes.go.
 
 type graphFieldIR struct {
 	gid, member, typ, position                          string
@@ -27,7 +20,7 @@ type graphFieldIR struct {
 }
 
 func (c *graphCtx) graphImport(qualifier string, instance bool) (*FileIndex, *Decl, string, bool) {
-	if qualifier == "" || c.alloc == nil || c.alloc.editor == nil {
+	if qualifier == "" || c.alloc == nil {
 		return nil, nil, "", false
 	}
 	if !instance {
@@ -43,7 +36,7 @@ func (c *graphCtx) graphImport(qualifier string, instance bool) (*FileIndex, *De
 		for i := range caller.Decls {
 			d := &caller.Decls[i]
 			if d.Kind == "graph" && d.Name == qualifier && d.IsStatic != instance {
-				gid, err := c.alloc.editor.blobID(c.file)
+				gid, err := candidateGraphID(c.file, c.alloc.editor)
 				return caller, d, gid, err == nil
 			}
 		}
@@ -67,7 +60,7 @@ func (c *graphCtx) graphImport(qualifier string, instance bool) (*FileIndex, *De
 	}
 	for i, d := range fi.Decls {
 		if d.Kind == "graph" && d.IsStatic != instance {
-			gid, err := c.alloc.editor.blobID(target)
+			gid, err := candidateGraphID(target, c.alloc.editor)
 			return fi, &fi.Decls[i], gid, err == nil
 		}
 	}
@@ -220,5 +213,5 @@ func propertyAssignmentMode(typ, assignment string) (int64, bool) {
 	}
 	op := binaryOperators[strings.TrimSuffix(assignment, "=")]
 	return op.selector, strings.HasSuffix(assignment, "=") &&
-		(op.op == opArithmetic && (typ == "int" || typ == "int64" || typ == "float") || op.op == opBitwiseCommon && typ == "int")
+		(op.op == opArithmetic && (typ == "int" || typ == "int64" || typ == "float" || typ == "Number" || typ == "BigFloat") || op.op == opBitwiseCommon && typ == "int")
 }

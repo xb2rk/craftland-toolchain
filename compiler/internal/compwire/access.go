@@ -75,6 +75,7 @@ const (
 	UgcTypeFieldName            = 5
 	UgcTypeDeclareTuple         = 64
 	EnumTypeFieldTypeID         = 1
+	EnumTypeFieldItemTypeID     = 2
 	EnumTypeFieldItemData       = 3
 	EnumTypeFieldName           = 4
 	EnumItemFieldName           = 1
@@ -135,6 +136,7 @@ const (
 	MapValueFieldValues = 2
 
 	AssemblyFieldCustomEventData = 3
+	AssemblyFieldCustomAPIData   = 4
 
 	TypeTreeFieldCmpProps   = 2
 	TypeTreeFieldComponents = 3
@@ -149,14 +151,35 @@ const (
 	TypePropFieldType = 2
 	TypePropFieldName = 5
 
-	TypeCompFieldID    = 1
-	TypeCompFieldProps = 2
+	TypeCompFieldID                 = 1
+	TypeCompFieldProps              = 2
+	TypeCompFieldAddables           = 3
+	TypeCompFieldMutuallyExclusives = 4
 
 	CustomEventFieldID       = 1
 	CustomEventFieldName     = 2
 	CustomEventFieldArgsType = 3
 
+	CustomAPIFieldID         = 2
 	CustomAPIFieldReturnType = 5
 
 	CustomParamFieldType = 2
 )
+
+// IDFieldSpaces classifies numeric schema fields by ID space for the
+// canonical comparator. It lives beside Schemas so the comparator
+// table is generated from schema data, not hand-copied numbers.
+// Values: "type", "owner.property", "event", "api".
+var IDFieldSpaces = map[string]map[int]string{
+	"UgcType":      {UgcTypeFieldBaseTypeIDs: "type", UgcTypeFieldAcceptTypeIDs: "type", UgcTypeFieldID: "type", UgcTypeFieldGenericsID: "type", UgcTypeFieldT0ID: "type", UgcTypeFieldT1ID: "type"},
+	"TypeProp":     {TypePropFieldID: "owner.property", TypePropFieldType: "type"},
+	"TypeComp":     {TypeCompFieldID: "type", TypeCompFieldProps: "owner.property", TypeCompFieldAddables: "type", TypeCompFieldMutuallyExclusives: "type"},
+	"EnumType":     {EnumTypeFieldTypeID: "type", EnumTypeFieldItemTypeID: "type"},
+	"CustomEvent":  {CustomEventFieldID: "event", CustomEventFieldArgsType: "type"},
+	"CustomAPI":    {CustomAPIFieldID: "api", CustomAPIFieldReturnType: "type"},
+	"CustomParam":  {CustomParamFieldType: "type"},
+	"VarDef":       {VarDefFieldTypeID: "type"},
+	"Rule":         {RuleFieldEventType: "event"},
+	"FuncCaller":   {FuncCallerFieldType: "api", FuncCallerFieldParamTypes: "type", FuncCallerFieldReturnType: "type"},
+	"FuncDefParam": {FuncDefParamFieldType: "type", FuncDefParamFieldOutType: "type"},
+}

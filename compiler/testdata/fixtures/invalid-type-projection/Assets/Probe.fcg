@@ -1,0 +1,6 @@
+[platform_server]
+static graph Probe {
+  func Reject(value TypeThatDoesNotExist) object {
+    return value
+  }
+}

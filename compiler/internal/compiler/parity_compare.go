@@ -7,6 +7,7 @@ package compiler
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -18,6 +19,7 @@ import (
 	"strconv"
 	"strings"
 
+	"craftland/compiler/contract"
 	wire "craftland/compiler/internal/compwire"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/generation"
@@ -32,6 +34,41 @@ type ParityRequest struct {
 	ToolchainDir string
 	StockDir     string
 	EmitterFiles map[string][]byte
+	Debug        bool // use the bundle's debug mode when projecting witness paths
+	// Inputs pins the source for comparison. A matching SourceIndex may come
+	// from the successful compile in this invocation. On a bundle cache hit,
+	// the comparator can index the pinned inputs through the parse cache.
+	Inputs        *contract.PreparedInputs
+	SourceIndex   *ParitySourceIndex
+	SourceOptions contract.CompileOptions
+}
+
+// ParitySourceIndex holds only raw syntax and declarations. It is scoped to
+// one prepared generation and holds no emitter IDs, bindings or witnesses.
+type ParitySourceIndex struct {
+	index     *ProjectIndex
+	identity  contract.BundleIdentity
+	assetsDir string
+}
+
+func (req ParityRequest) projectIndex() (*ProjectIndex, error) {
+	if req.Inputs == nil {
+		if req.SourceIndex != nil {
+			return nil, fmt.Errorf("reusing a parity source index requires prepared inputs")
+		}
+		return buildProjectIndex(req.AssetsDir, true, nil, 1)
+	}
+	in := *req.Inputs
+	if in.AssetsDir != req.AssetsDir || in.EditorGenDir != req.EditorGenDir || in.CompilerPath != req.CompilerPath || in.ToolchainDir != req.ToolchainDir || in.Debug != req.Debug {
+		return nil, fmt.Errorf("parity paths or debug mode differ from prepared inputs")
+	}
+	if source := req.SourceIndex; source != nil {
+		if source.identity != in.Identity(contract.GeneratorName, contract.GeneratorVersion, contract.ValidatorVersion) || source.assetsDir != in.AssetsDir {
+			return nil, fmt.Errorf("parity source index belongs to another snapshot")
+		}
+		return source.index, nil
+	}
+	return indexPreparedSources(context.Background(), in, nil, req.SourceOptions.Workers, openParseCache(req.SourceOptions.ParseCacheDir))
 }
 
 // ParityReport is the canonical parity verdict. The report lists every
@@ -234,10 +271,13 @@ func CompareOutputs(req ParityRequest) (ParityReport, error) {
 	if err != nil {
 		return rep, fmt.Errorf("operand roles: %w", err)
 	}
-	idx, err := buildProjectIndex(req.AssetsDir, true, nil, 1)
+	source, err := req.projectIndex()
 	if err != nil {
 		return rep, fmt.Errorf("project index: %w", err)
 	}
+	project := *source
+	idx := &project
+	idx.declarations = newDeclarationRegistry(idx, bs, editor)
 	stockIDs, err := assemblyBindings(stockAsms)
 	if err != nil {
 		return rep, fmt.Errorf("stock bindings: %w", err)
@@ -265,6 +305,9 @@ func CompareOutputs(req ParityRequest) (ParityReport, error) {
 		if err := bindStockReturnTypes(graphs, idx, bs, editor, ids); err != nil {
 			return fmt.Errorf("%s return-type witness: %w", side, err)
 		}
+		if err := bindAssemblyFieldTypes(asms, idx, bs, ids); err != nil {
+			return fmt.Errorf("%s assembly-field witness: %w", side, err)
+		}
 		return nil
 	}
 	if err := bindSide("stock", stockIDs, stockAsms, stockGraphs); err != nil {
@@ -273,10 +316,32 @@ func CompareOutputs(req ParityRequest) (ParityReport, error) {
 	if err := bindSide("emitter", candIDs, candAsms, candGraphs); err != nil {
 		return rep, err
 	}
+	plans, refs, err := typeOperandPlans(idx, bs, editor, req.Debug)
+	if err != nil {
+		return rep, fmt.Errorf("typeof witness: %w", err)
+	}
+	stockTypes, candidateTypes := newTypeOperandBindings(stockIDs), newTypeOperandBindings(candIDs)
+	for _, file := range paritySortedKeys(plans) {
+		plan := plans[file]
+		stockRoot, candidateRoot := stockGraphs[file], candGraphs[file]
+		if plan.schema == "Assembly" {
+			stockRoot, candidateRoot = stockAsms[file], candAsms[file]
+		}
+		if stockRoot != nil {
+			if err := stockTypes.bind(stockRoot, plan, refs, editor, false); err != nil {
+				rep.BindingDiffs = append(rep.BindingDiffs, fmt.Sprintf("%s: stock typeof witness: %v", file, err))
+			}
+		}
+		if candidateRoot != nil {
+			if err := candidateTypes.bind(candidateRoot, plan, refs, editor, true); err != nil {
+				rep.BindingDiffs = append(rep.BindingDiffs, fmt.Sprintf("%s: emitter typeof witness: %v", file, err))
+			}
+		}
+	}
 
 	// Canonical assembly parity, including owner/PropID bindings.
-	wantCan := canonicalizer{ids: stockIDs, roles: roles, unproven: map[string]bool{}}
-	gotCan := canonicalizer{ids: candIDs, roles: roles, unproven: map[string]bool{}}
+	wantCan := canonicalizer{ids: stockIDs, roles: roles, typeOperands: stockTypes.marks, unproven: map[string]bool{}}
+	gotCan := canonicalizer{ids: candIDs, roles: roles, typeOperands: candidateTypes.marks, unproven: map[string]bool{}}
 	for _, key := range paritySortedKeys(stockAsms) {
 		cm, ok := candAsms[key]
 		if !ok {
@@ -374,6 +439,84 @@ func CompareOutputs(req ParityRequest) (ParityReport, error) {
 		}
 	}
 	return rep, nil
+}
+
+// bindAssemblyFieldTypes binds derived func IDs referenced only from
+// assembly TypeProp fields (tuple/component) by the same class key the
+// emitter interns, mirroring bindStockReturnTypes for graph returns.
+func bindAssemblyFieldTypes(asms map[string]*wire.Msg, idx *ProjectIndex, bs *builtinSymbol, ids bindings) error {
+	ctx := &graphCtx{idx: idx, bs: bs}
+	for file, asm := range asms {
+		fi := idx.Files[file]
+		if fi == nil || asm == nil {
+			continue
+		}
+		tree := wire.MsgFirst(asm, wire.AssemblyFieldCustomTypeMap)
+		if tree == nil {
+			continue
+		}
+		propsByID := map[uint64]*wire.Msg{}
+		for _, p := range wire.MsgList(tree, wire.TypeTreeFieldCmpProps) {
+			if pid, ok := wire.MsgVar(p, wire.TypePropFieldID); ok {
+				propsByID[pid] = p
+			}
+		}
+		compsByOwner := map[string]*wire.Msg{}
+		for _, comp := range wire.MsgList(tree, wire.TypeTreeFieldComponents) {
+			cid, ok := wire.MsgVar(comp, wire.TypeCompFieldID)
+			if !ok {
+				continue
+			}
+			if name := ids[typeSpace][cid]; name != "" {
+				compsByOwner[name] = comp
+			}
+		}
+		ctx.file = file
+		for i := range fi.Decls {
+			d := &fi.Decls[i]
+			if d.Kind != "tuple" && d.Kind != "component" {
+				continue
+			}
+			comp := compsByOwner[d.Name]
+			if comp == nil {
+				continue
+			}
+			var propIDs []uint64
+			if vals, ok := comp.V[wire.TypeCompFieldProps]; ok && len(vals) > 0 {
+				propIDs, _ = vals[0].([]uint64)
+			}
+			for _, m := range d.Members {
+				eligible := d.Kind == "tuple" && m.Kind == "tuple-field" || d.Kind == "component" && m.Kind == "field"
+				if !eligible || m.typeNode == nil {
+					continue
+				}
+				class := ctx.functionResultClass(typeAt(m.typeNode, file))
+				if class == "" {
+					continue
+				}
+				// Match by field name within the owner, not position:
+				// stock prop order need not follow declaration order.
+				var prop *wire.Msg
+				for _, pid := range propIDs {
+					if p := propsByID[pid]; p != nil && wire.MsgStr(p, wire.TypePropFieldName) == m.Name {
+						prop = p
+						break
+					}
+				}
+				if prop == nil {
+					continue
+				}
+				tid, ok := wire.MsgVar(prop, wire.TypePropFieldType)
+				if !ok || tid == 0 {
+					continue
+				}
+				if err := ids.bind(typeSpace, tid, "struct:"+class); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	return nil
 }
 
 func parseScriptManifest(data []byte) (scriptManifest, error) {

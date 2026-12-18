@@ -74,7 +74,7 @@ func (la *LL1Analyzer) Look(s, stopState ATNState, ctx RuleContext) *IntervalSet
 	seeThruPreds := true // ignore preds get all lookahead
 	var lookContext PredictionContext
 	if ctx != nil {
-		lookContext = predictionContextFromRuleContext(s.GetATN(), ctx)
+		lookContext = predictionContextFromRuleContext(s.GetATN(), ctx, SingletonBasePredictionContextCreate)
 	}
 	la.look1(s, stopState, lookContext, r, NewArray2DHashSet(nil, nil), NewBitSet(), seeThruPreds, true)
 	return r

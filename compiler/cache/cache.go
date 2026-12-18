@@ -10,6 +10,7 @@ package cache
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -70,6 +71,8 @@ type entryMeta struct {
 	Diagnostics     []contract.Diagnostic     `json:"diagnostics,omitempty"`
 }
 
+var errCorruptEntry = errors.New("cache: corrupt entry")
+
 // Get looks up want in the producer namespace. A missing entry returns
 // (zero, false, nil). A corrupt or mismatched entry is removed and reported
 // as an error with hit=false.
@@ -78,13 +81,38 @@ func (s *Store) Get(want contract.BundleIdentity) (contract.VerifiedBundle, bool
 	if err != nil {
 		return contract.VerifiedBundle{}, false, err
 	}
-	bundle, err := loadEntry(dir, want)
+	// An absent key is a miss even if a writer publishes just after this
+	// check. Existing entries are read and repaired only under the lock.
+	if _, err := os.Stat(dir); os.IsNotExist(err) {
+		return contract.VerifiedBundle{}, false, nil
+	}
+	release, err := s.lockEntry(dir)
 	if err != nil {
+		return contract.VerifiedBundle{}, false, err
+	}
+	defer release()
+	return restoreEntry(dir, want)
+}
+
+// restoreEntry runs under the entry lock. Only proof/format failures or a
+// missing part of an existing entry justify removing the published directory.
+func restoreEntry(dir string, want contract.BundleIdentity) (contract.VerifiedBundle, bool, error) {
+	if _, err := os.Stat(dir); err != nil {
 		if os.IsNotExist(err) {
 			return contract.VerifiedBundle{}, false, nil
 		}
-		_ = os.RemoveAll(dir)
-		return contract.VerifiedBundle{}, false, fmt.Errorf("cache: corrupt entry %s: %w", want.Key, err)
+		return contract.VerifiedBundle{}, false, err
+	}
+	bundle, err := loadEntry(dir, want)
+	if err != nil {
+		var ioErr *os.PathError
+		if errors.As(err, &ioErr) && !os.IsNotExist(err) {
+			return contract.VerifiedBundle{}, false, fmt.Errorf("cache: read entry %s: %w", want.Key, err)
+		}
+		if removeErr := os.RemoveAll(dir); removeErr != nil {
+			return contract.VerifiedBundle{}, false, fmt.Errorf("cache: remove corrupt entry %s (%v): %w", want.Key, err, removeErr)
+		}
+		return contract.VerifiedBundle{}, false, fmt.Errorf("%w %s: %w", errCorruptEntry, want.Key, err)
 	}
 	now := time.Now()
 	_ = os.Chtimes(dir, now, now)
@@ -105,8 +133,15 @@ func (s *Store) Put(bundle contract.VerifiedBundle) error {
 	if err != nil {
 		return err
 	}
-	if existing, ok, err := s.Get(bundle.Identity); err == nil && ok && existing.Identity == bundle.Identity {
+	release, err := s.lockEntry(dir)
+	if err != nil {
+		return err
+	}
+	defer release()
+	if _, hit, err := restoreEntry(dir, bundle.Identity); hit {
 		return nil
+	} else if err != nil && !errors.Is(err, errCorruptEntry) {
+		return err
 	}
 	parent := filepath.Dir(dir)
 	if err := os.MkdirAll(parent, 0o755); err != nil {
@@ -156,21 +191,7 @@ func (s *Store) Put(bundle contract.VerifiedBundle) error {
 		return err
 	}
 
-	// If a previous valid entry appeared concurrently, keep it. If the
-	// existing entry is corrupt, replace it.
-	if _, err := os.Stat(dir); err == nil {
-		if _, loadErr := loadEntry(dir, bundle.Identity); loadErr == nil {
-			return nil
-		}
-		if err := os.RemoveAll(dir); err != nil {
-			return err
-		}
-	}
 	if err := os.Rename(stage, dir); err != nil {
-		// Another writer may have won the race with a valid entry.
-		if _, loadErr := loadEntry(dir, bundle.Identity); loadErr == nil {
-			return nil
-		}
 		return err
 	}
 	keepStage = true
@@ -221,10 +242,16 @@ func (s *Store) entries() ([]cacheEntry, error) {
 		}
 		size, err := dirSize(path)
 		if err != nil {
+			if os.IsNotExist(err) {
+				return filepath.SkipDir
+			}
 			return err
 		}
 		info, err := d.Info()
 		if err != nil {
+			if os.IsNotExist(err) {
+				return filepath.SkipDir
+			}
 			return err
 		}
 		out = append(out, cacheEntry{dir: path, bytes: size, mod: info.ModTime()})
@@ -265,11 +292,14 @@ func (s *Store) Clean() (removed int, freed int64, err error) {
 		return 0, 0, err
 	}
 	for _, entry := range entries {
-		if err := os.RemoveAll(entry.dir); err != nil {
+		_, deleted, err := s.removeEntry(entry, false)
+		if err != nil {
 			return removed, freed, err
 		}
-		removed++
-		freed += entry.bytes
+		if deleted {
+			removed++
+			freed += entry.bytes
+		}
 	}
 	return removed, freed, nil
 }
@@ -285,66 +315,59 @@ func (s *Store) Prune(maxBytes int64) (removed int, freed int64, err error) {
 	if maxBytes < 0 {
 		return 0, 0, fmt.Errorf("cache: negative byte budget")
 	}
-	root := filepath.Join(s.root, bundlesDirName)
-	type item struct {
-		dir   string
-		bytes int64
-		mod   time.Time
+	entries, err := s.entries()
+	if err != nil {
+		return 0, 0, err
 	}
-	var items []item
 	var total int64
-	walkErr := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
-		if err != nil {
-			if os.IsNotExist(err) {
-				return nil
-			}
-			return err
-		}
-		if !d.IsDir() {
-			return nil
-		}
-		if strings.HasPrefix(d.Name(), ".stage-") {
-			return filepath.SkipDir
-		}
-		if _, err := os.Stat(filepath.Join(path, metadataName)); err != nil {
-			return nil
-		}
-		size, err := dirSize(path)
-		if err != nil {
-			return err
-		}
-		info, err := d.Info()
-		if err != nil {
-			return err
-		}
-		total += size
-		items = append(items, item{dir: path, bytes: size, mod: info.ModTime()})
-		return filepath.SkipDir
-	})
-	if walkErr != nil {
-		return 0, 0, walkErr
+	for _, entry := range entries {
+		total += entry.bytes
 	}
-	sort.Slice(items, func(i, j int) bool {
-		if items[i].mod.Equal(items[j].mod) {
-			return items[i].dir < items[j].dir
+	sort.Slice(entries, func(i, j int) bool {
+		if entries[i].mod.Equal(entries[j].mod) {
+			return entries[i].dir < entries[j].dir
 		}
-		return items[i].mod.Before(items[j].mod)
+		return entries[i].mod.Before(entries[j].mod)
 	})
-	for _, it := range items {
+	for _, entry := range entries {
 		if total <= maxBytes {
 			break
 		}
-		if time.Since(it.mod) < recentUseGrace {
-			continue
-		}
-		if err := os.RemoveAll(it.dir); err != nil {
+		reclaimed, deleted, err := s.removeEntry(entry, true)
+		if err != nil {
 			return removed, freed, err
 		}
-		removed++
-		freed += it.bytes
-		total -= it.bytes
+		total -= reclaimed
+		if deleted {
+			removed++
+			freed += reclaimed
+		}
 	}
 	return removed, freed, nil
+}
+
+// Maintenance shares the entry lock with readers and rechecks last use before
+// pruning an entry found by an earlier directory walk.
+func (s *Store) removeEntry(entry cacheEntry, protectRecent bool) (reclaimed int64, deleted bool, err error) {
+	release, err := s.lockEntry(entry.dir)
+	if err != nil {
+		return 0, false, err
+	}
+	defer release()
+	info, err := os.Stat(entry.dir)
+	if os.IsNotExist(err) {
+		return entry.bytes, false, nil
+	}
+	if err != nil {
+		return 0, false, err
+	}
+	if protectRecent && time.Since(info.ModTime()) < recentUseGrace {
+		return 0, false, nil
+	}
+	if err := os.RemoveAll(entry.dir); err != nil {
+		return 0, false, err
+	}
+	return entry.bytes, true, nil
 }
 
 func validateBundle(bundle contract.VerifiedBundle) error {

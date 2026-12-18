@@ -36,6 +36,53 @@ func resolvesType(types, components map[uint64]string, id uint64) bool {
 	return types[id] != "" || components[id] != ""
 }
 
+func validateAliases(aliases map[uint64]*compwire.Msg, types, enums map[uint64]string, ctx *generation.Context) error {
+	visited, active := map[uint64]bool{}, map[uint64]bool{}
+	var visit func(uint64) error
+	visit = func(id uint64) error {
+		if active[id] {
+			return fmt.Errorf("validate: cyclic alias %d", id)
+		}
+		if visited[id] {
+			return nil
+		}
+		active[id] = true
+		alias := aliases[id]
+		base := compwire.MsgPacked(alias, compwire.UgcTypeFieldBaseTypeIDs)
+		accept := compwire.MsgPacked(alias, compwire.UgcTypeFieldAcceptTypeIDs)
+		if (len(base) == 0) == (len(accept) == 0) {
+			return fmt.Errorf("validate: invalid alias relation %d", id)
+		}
+		refs := base
+		if len(refs) == 0 {
+			refs = accept
+		}
+		for _, ref := range refs {
+			if aliases[ref] != nil {
+				if err := visit(ref); err != nil {
+					return err
+				}
+			} else if ref != 0 && types[ref] == "" && !ctxScalar(ctx, ref) && !resolvesEnum(enums, types, ref, ctx) {
+				return fmt.Errorf("validate: alias %d references unknown type %d", id, ref)
+			}
+		}
+		delete(active, id)
+		visited[id] = true
+		return nil
+	}
+	for id, alias := range aliases {
+		if compwire.MsgStr(alias, compwire.UgcTypeFieldName) != "" {
+			if err := visit(id); err != nil {
+				return err
+			}
+		}
+	}
+	if len(visited) != len(aliases) {
+		return fmt.Errorf("validate: unreferenced anonymous alias")
+	}
+	return nil
+}
+
 func ctxScalar(ctx *generation.Context, id uint64) bool {
 	if ctx == nil {
 		return false

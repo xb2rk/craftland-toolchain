@@ -18,6 +18,19 @@ type elementEnumRequest struct {
 	lib         string
 }
 
+func (a *allocResult) setElementWitnesses(witnesses map[string]enumValue) error {
+	a.elements = witnesses
+	a.elementStorage = map[string]uint64{}
+	for key, value := range witnesses {
+		typ, _, _ := strings.Cut(key, ".")
+		if previous := a.elementStorage[typ]; previous != 0 && previous != value.localType {
+			return fmt.Errorf("inconsistent element storage type for %s", typ)
+		}
+		a.elementStorage[typ] = value.localType
+	}
+	return nil
+}
+
 var validEnumIdent = regexp.MustCompile("^[A-Za-z_][A-Za-z0-9_]*$")
 
 // requiredElementEnums scans the indexed source for implicit element-enum
@@ -26,26 +39,29 @@ var validEnumIdent = regexp.MustCompile("^[A-Za-z_][A-Za-z0-9_]*$")
 // nothing is spawned at runtime.
 func requiredElementEnums(idx *ProjectIndex, bs *builtinSymbol) []elementEnumRequest {
 	requests := map[string]elementEnumRequest{}
+	r := idx.declarations
+	if r == nil {
+		r = newDeclarationRegistry(idx, bs, nil)
+	}
 	for _, fi := range idx.Files {
 		for _, chain := range fi.RefChains {
 			dot := strings.LastIndexByte(chain, '.')
 			if dot < 1 || !validEnumIdent.MatchString(chain[dot+1:]) {
 				continue
 			}
-			def, ok := bs.builtinEnum(fi, chain[:dot])
-			typ, member := def.decl.Name, chain[dot+1:]
-			if !ok || !validEnumIdent.MatchString(typ) || def.decl.ElementType == "" || bs.EnumsByName[typ] == 0 {
+			def, ok := r.external(fi.Path, builtinDeclaration, "enum", chain[:dot], true)
+			if !ok || !validEnumIdent.MatchString(def.Name) || def.ElementType == "" || bs.EnumsByFile[def.file][def.Name] == 0 {
 				continue
 			}
-			lib := def.file
+			typ, member, lib := def.Name, chain[dot+1:], def.file
 			if !filepath.IsLocal(lib) || filepath.Base(lib) != lib || !validEnumIdent.MatchString(strings.TrimSuffix(lib, ".fcc")) {
 				continue
 			}
-			for _, field := range def.decl.Members {
+			for _, field := range def.Members {
 				if field.Name == member {
 					requests[typ+"."+member] = elementEnumRequest{
-						typ: typ, member: member, id: bs.EnumsByName[typ],
-						storage: bs.TypesByName[def.decl.ElementType], lib: lib,
+						typ: typ, member: member, id: bs.EnumsByFile[lib][typ],
+						storage: bs.TypesByName[def.ElementType], lib: lib,
 					}
 					break
 				}

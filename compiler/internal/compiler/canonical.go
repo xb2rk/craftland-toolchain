@@ -80,6 +80,9 @@ func assemblyBindings(assemblies map[string]*wire.Msg) (bindings, error) {
 	}
 	for path, asm := range assemblies {
 		tree := wire.MsgFirst(asm, wire.AssemblyFieldCustomTypeMap)
+		if err := bindAssemblyAliasNodes(b, tree); err != nil {
+			return nil, fmt.Errorf("%s: %w", path, err)
+		}
 		for _, c := range wire.MsgList(tree, wire.TypeTreeFieldComponents) {
 			ownerID, _ := wire.MsgVar(c, wire.TypeCompFieldID)
 			owner := b[typeSpace][ownerID]
@@ -115,30 +118,74 @@ func assemblyBindings(assemblies map[string]*wire.Msg) (bindings, error) {
 	return b, nil
 }
 
+func bindAssemblyAliasNodes(ids bindings, tree *wire.Msg) error {
+	types := wire.MsgList(tree, wire.TypeTreeFieldTypeMap)
+	unnamed := map[uint64]*wire.Msg{}
+	var roots []*wire.Msg
+	for _, typ := range types {
+		if declare, _ := wire.MsgVar(typ, wire.UgcTypeFieldDeclare); declare != 4 {
+			continue
+		}
+		if wire.MsgStr(typ, wire.UgcTypeFieldName) != "" {
+			roots = append(roots, typ)
+		} else if id, _ := wire.MsgVar(typ, wire.UgcTypeFieldID); id != 0 {
+			unnamed[id] = typ
+		}
+	}
+	slices.SortFunc(roots, func(a, b *wire.Msg) int {
+		return strings.Compare(wire.MsgStr(a, wire.UgcTypeFieldName), wire.MsgStr(b, wire.UgcTypeFieldName))
+	})
+	var visit func(*wire.Msg, string) error
+	visit = func(typ *wire.Msg, name string) error {
+		for _, field := range []int{wire.UgcTypeFieldBaseTypeIDs, wire.UgcTypeFieldAcceptTypeIDs} {
+			for i, id := range wire.MsgPacked(typ, field) {
+				child := unnamed[id]
+				if child == nil || ids[typeSpace][id] != "" {
+					continue
+				}
+				childName := fmt.Sprintf("alias:%s/%d/%d", name, field, i)
+				if err := ids.bind(typeSpace, id, childName); err != nil {
+					return err
+				}
+				if err := visit(child, childName); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	}
+	for _, root := range roots {
+		if err := visit(root, wire.MsgStr(root, wire.UgcTypeFieldName)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 type fieldKey struct {
 	schema string
 	field  int
 }
 
-var idFields = map[fieldKey]idSpace{
-	{"UgcType", 2}: typeSpace, {"UgcType", 3}: typeSpace, {"UgcType", 4}: typeSpace,
-	{"UgcType", 6}: typeSpace, {"UgcType", 7}: typeSpace, {"UgcType", 9}: typeSpace,
-	{"TypeProp", 1}: propSpace, {"TypeProp", 2}: typeSpace,
-	{"TypeComp", 1}: typeSpace, {"TypeComp", 2}: propSpace,
-	{"TypeComp", 3}: typeSpace, {"TypeComp", 4}: typeSpace,
-	{"EnumType", 1}: typeSpace, {"EnumType", 2}: typeSpace,
-	{"CustomEvent", 1}: eventSpace, {"CustomEvent", 3}: typeSpace,
-	{"CustomAPI", 2}: apiSpace, {"CustomAPI", 5}: typeSpace, {"CustomParam", 2}: typeSpace,
-	{"VarDef", 3}: typeSpace, {"Rule", 1}: eventSpace,
-	{"FuncCaller", 3}: apiSpace, {"FuncCaller", 7}: typeSpace, {"FuncCaller", 9}: typeSpace,
-	{"FuncDefParam", 2}: typeSpace, {"FuncDefParam", 3}: typeSpace,
+// idFields is generated from compwire.IDFieldSpaces (single source
+// beside Schemas); TestCanonicalIDFieldsCoverSchema fails on drift.
+var idFields = buildIDFields()
+
+func buildIDFields() map[fieldKey]idSpace {
+	out := make(map[fieldKey]idSpace, 24)
+	for schema, fields := range wire.IDFieldSpaces {
+		for num, space := range fields {
+			out[fieldKey{schema, num}] = idSpace(space)
+		}
+	}
+	return out
 }
 
 // Only collections whose order is immaterial in the stock contract.
 var unordered = map[fieldKey]bool{
-	{"Assembly", 2}: true, {"Assembly", 3}: true, {"Assembly", 4}: true,
-	{"TypeTree", 1}: true, {"TypeTree", 2}: true, {"TypeTree", 3}: true, {"TypeComp", 2}: true,
-	{"Graph", 3}: true, {"Graph", 4}: true,
+	{"Assembly", wire.AssemblyFieldCustomEnumData}: true, {"Assembly", wire.AssemblyFieldCustomEventData}: true, {"Assembly", wire.AssemblyFieldCustomAPIData}: true,
+	{"TypeTree", wire.TypeTreeFieldTypeMap}: true, {"TypeTree", wire.TypeTreeFieldCmpProps}: true, {"TypeTree", wire.TypeTreeFieldComponents}: true, {"TypeComp", wire.TypeCompFieldProps}: true,
+	{"Graph", wire.GraphFieldVariables}: true, {"Graph", wire.GraphFieldFunctions}: true,
 }
 
 // Stock serializes distinct event rules in varying order with identical
@@ -191,8 +238,9 @@ func (bs *builtinSymbol) operandRoles(roles map[string]operandRole) (map[uint64]
 }
 
 type canonicalizer struct {
-	ids   bindings
-	roles map[uint64]operandRole
+	ids          bindings
+	roles        map[uint64]operandRole
+	typeOperands map[*wire.Msg]bool
 	// Nil for pure structural unit checks. The corpus uses this to require
 	// explicit evidence for every generation-sensitive operand encountered.
 	unproven map[string]bool
@@ -221,6 +269,9 @@ func (c canonicalizer) key(m *wire.Msg, schema string, inherited idSpace) (json.
 		space := idFields[k]
 		if schema == "VarValue" && field == wire.VarValueFieldInt64Value {
 			space = inherited
+			if c.typeOperands[m] {
+				space = typeSpace
+			}
 		}
 		for slot, value := range values {
 			var encoded json.RawMessage

@@ -206,7 +206,7 @@ func (c *emitCtx) derivedTypeOf(text string, path map[string]bool) (uint64, bool
 	for _, part := range shape.parts {
 		id, ok := c.derivedTypeOf(part, path)
 		if !ok {
-			id = c.baseTypeIDOf(part)
+			id = c.typeIDOfSource(sourceType{text: part, file: c.file})
 		}
 		if id == 0 && part != "object" {
 			c.unres("unresolved type member " + part)

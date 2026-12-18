@@ -13,24 +13,22 @@ import (
 
 func (c *graphCtx) lowerFunction(f *functionIR) *wire.Msg {
 	fc := caller(f.pos, f.name, opCodeBlock, nil, c.lowerBlock(f.body))
-	c.lowerParams(fc, f.params)
+	c.lowerParams(fc, f.params, f.paramIDs)
 	if f.eventID != nil {
 		return msg(map[int][]any{1: v64(*f.eventID), 2: sub(fc)})
 	}
-	if f.result.text == "" {
-		fc.V[wire.FuncCallerFieldReturnType] = v64(retVoid)
-	} else if id := c.returnTypeID(f.result); id != 0 {
-		fc.V[wire.FuncCallerFieldReturnType] = v64(id)
+	if f.resultID != 0 {
+		fc.V[wire.FuncCallerFieldReturnType] = v64(f.resultID)
 	}
 	return fc
 }
 
-func (c *graphCtx) lowerParams(fc *wire.Msg, params []Param) {
+func (c *graphCtx) lowerParams(fc *wire.Msg, params []Param, ids []uint64) {
 	var keys, defs []*wire.Msg
-	for _, p := range params {
+	for i, p := range params {
 		pos := fmt.Sprintf("%s:%d:%d", c.display, p.Line, p.Col)
 		keys = append(keys, strVal(pos))
-		tid := c.storageTypeID(p.Type)
+		tid := ids[i]
 		def := msg(map[int][]any{})
 		if tid != 0 {
 			def.V[wire.FuncDefParamFieldType] = v64(tid)
@@ -128,7 +126,7 @@ func (c *graphCtx) lowerOperand(op typedOperand) *wire.Msg {
 	case op.event != 0:
 		return int64Val(op.event)
 	case op.typeValue != nil:
-		return boxedTypeOrInt64(*op.typeValue)
+		return c.lowerTypeLiteral(*op.typeValue)
 	case op.propertyValue != 0:
 		return int64Val(op.propertyValue)
 	case op.functionValue != nil:
@@ -136,13 +134,7 @@ func (c *graphCtx) lowerOperand(op typedOperand) *wire.Msg {
 	case op.graphRef != "":
 		return strVal(op.graphRef)
 	case op.enum != nil:
-		if op.enum.isString {
-			if isEntity(op.enumBase) {
-				return msg(map[int][]any{wire.VarValueFieldEntityRefValue: s1(op.enum.str)})
-			}
-			return strVal(op.enum.str)
-		}
-		return intVal(op.enum.integer)
+		return op.enum.wireValue(op.enumBase, c.enumBoxed(op))
 	case op.entity != "":
 		return funcVal(c.runtimeEntity(op.entity, op.position))
 	case op.operator != nil:
@@ -153,6 +145,43 @@ func (c *graphCtx) lowerOperand(op typedOperand) *wire.Msg {
 		return literalVarValue(op.literal, op.typ, c)
 	}
 	return nil
+}
+
+// Enum declarations and graph operands share primitive encoding. An operand
+// may additionally carry an ID or resource reference from a bound element type.
+// enumBoxed reports whether an enum operand uses the boxed int64
+// carrier: its element type resolves to int64, or its type ID is one of
+// the builtin int64-backed identity types Type/EventID/Property
+// (resolved from the pinned mirror, not from the element name).
+func (c *graphCtx) enumBoxed(op typedOperand) bool {
+	if c.scalarCarrier(op.source.file, op.enumBase) == "int64" {
+		return true
+	}
+	if c.bs == nil {
+		return false
+	}
+	id, ok := c.namedTypeID(op.source.file, op.enumBase)
+	if !ok {
+		return false
+	}
+	return id == c.bs.TypesByName["Type"] || id == c.bs.TypesByName["EventID"] ||
+		id == c.bs.TypesByName["Property"]
+}
+
+func (v enumValue) wireValue(element string, boxed bool) *wire.Msg {
+	if v.literal != "" {
+		return encodeLiteralValue(v.literal, v.carrier)
+	}
+	if v.isString {
+		if isEntity(element) {
+			return msg(map[int][]any{wire.VarValueFieldEntityRefValue: s1(v.str)})
+		}
+		return strVal(v.str)
+	}
+	if boxed {
+		return int64Val(uint64(v.integer))
+	}
+	return intVal(v.integer)
 }
 
 func (c *graphCtx) lowerFunctionValue(value functionValue) *wire.Msg {
@@ -217,21 +246,13 @@ func (c *graphCtx) lowerCall(ir callIR) *wire.Msg {
 		operands = []*wire.Msg{strVal(f.position), listVal(args)}
 	}
 	call := caller(ir.position, "Invoke "+f.name, op, operands, nil)
-	// Graph calls carry the declared result even when the caller discards it.
-	// A builtin invoked as a statement uses the subcaller marker.
-	if f.result == "" || (f.builtin && ir.mode != callExpression) {
-		call.V[wire.FuncCallerFieldReturnType] = v64(retSub)
-	} else if id := c.returnTypeID(sourceType{f.result, f.file, f.resultType}); id != 0 {
-		call.V[wire.FuncCallerFieldReturnType] = v64(id)
+	if ir.resultID != 0 {
+		call.V[wire.FuncCallerFieldReturnType] = v64(ir.resultID)
 	}
 	return call
 }
 
-const (
-	opInvokeFunctionValue  uint64 = 55
-	opStartFunctionValue   uint64 = 56
-	opInvokeLocalFuncAsync uint64 = 1015
-)
+// Opcode constants live in opcodes.go.
 
 func (c *graphCtx) bindStatementCall(cs *gnode) *callIR {
 	mode := callStatement
@@ -268,6 +289,14 @@ func (c *graphCtx) bindStatementCall(cs *gnode) *callIR {
 // literalVarValue converts literal text to a VarValue for field defaults
 // (shared with emit.go defaults where shapes overlap).
 func literalVarValue(text, typeText string, c *graphCtx) *wire.Msg {
+	v := encodeLiteralValue(text, typeText)
+	if v == nil && strings.TrimSpace(text) != "" {
+		c.unres("literal:" + strings.TrimSpace(text))
+	}
+	return v
+}
+
+func encodeLiteralValue(text, typeText string) *wire.Msg {
 	t := strings.TrimSpace(text)
 	if t == "" {
 		return nil
@@ -281,51 +310,108 @@ func literalVarValue(text, typeText string, c *graphCtx) *wire.Msg {
 		if vals, ok := parseFloatList(t); ok && len(vals) == 3 {
 			return vector3Value(vals[0], vals[1], vals[2])
 		}
-		c.unres("literal:" + t)
-		return nil
 	case typeText == "Vector2" || strings.HasPrefix(t, "Vector2{"):
 		if vals, ok := parseFloatList(t); ok && len(vals) == 2 {
 			return vector2Value(vals[0], vals[1])
 		}
-		c.unres("literal:" + t)
-		return nil
 	case typeText == "Quaternion" || strings.HasPrefix(t, "Quaternion{"):
 		if vals, ok := parseFloatList(t); ok && len(vals) == 4 {
 			return quaternionValue(vals)
 		}
-		c.unres("literal:" + t)
-		return nil
 	case typeText == "bool" || t == "true" || t == "false":
 		return boolVal(t == "true")
 	case typeText == "float":
 		if f, err := strconv.ParseFloat(t, 64); err == nil {
-			bits := float32bits(float32(f))
-			b := []byte{byte(bits), byte(bits >> 8), byte(bits >> 16), byte(bits >> 24)}
-			return &wire.Msg{V: map[int][]any{6: {b}}}
+			return floatVal(f)
+		}
+	case typeText == "int64":
+		if n, ok := parseIntegerLiteral(t); ok {
+			return boxedTypeOrInt64(uint64(n))
+		}
+	case typeText == "BigFloat":
+		if v, ok := bigFloatLiteralValue(t); ok {
+			return v
 		}
 	case typeText == "string" || t[0] == '"' || t[0] == '\x60':
 		if value, ok := stringLiteralValue(t); ok {
-			return strValue(value)
+			return strVal(value)
 		}
 	default:
 		if n, ok := parseIntegerLiteral(t); ok {
-			return intValue(n)
+			if n < -2147483648 || n > 2147483647 {
+				return boxedTypeOrInt64(uint64(n))
+			}
+			return intVal(n)
 		}
 		if f, err := strconv.ParseFloat(t, 64); err == nil {
-			bits := float32bits(float32(f))
-			b := []byte{byte(bits), byte(bits >> 8), byte(bits >> 16), byte(bits >> 24)}
-			return &wire.Msg{V: map[int][]any{6: {b}}}
+			return floatVal(f)
 		}
 	}
-	c.unres("literal:" + t)
 	return nil
+}
+
+// Stock encodes a BigFloat literal as decimal mantissa * 10^exponent
+// with trailing decimal zeros stripped (100 -> mantissa 1, exponent 2;
+// 1.5 -> mantissa 15, exponent -1; -1 -> mantissa -1 as uint64).
+func bigFloatLiteralValue(t string) (*wire.Msg, bool) {
+	s := strings.TrimSpace(t)
+	neg := false
+	if strings.HasPrefix(s, "-") {
+		neg = true
+		s = s[1:]
+	} else if strings.HasPrefix(s, "+") {
+		s = s[1:]
+	}
+	exp10 := 0
+	if i := strings.IndexAny(s, "eE"); i >= 0 {
+		e, err := strconv.Atoi(s[i+1:])
+		if err != nil {
+			return nil, false
+		}
+		exp10 = e
+		s = s[:i]
+	}
+	intPart, fracPart := s, ""
+	if i := strings.IndexByte(s, '.'); i >= 0 {
+		intPart, fracPart = s[:i], s[i+1:]
+	}
+	digits := strings.ReplaceAll(intPart+fracPart, "_", "")
+	exp10 -= len(fracPart)
+	digits = strings.TrimLeft(digits, "0")
+	bf := &wire.Msg{V: map[int][]any{}}
+	if digits == "" {
+		return &wire.Msg{V: map[int][]any{wire.VarValueFieldBigFloatValue: {bf}}}, true
+	}
+	for strings.HasSuffix(digits, "0") {
+		digits = strings.TrimSuffix(digits, "0")
+		exp10++
+	}
+	n, err := strconv.ParseUint(digits, 10, 64)
+	if err != nil {
+		return nil, false
+	}
+	mant := n
+	if neg {
+		mant = -n
+	}
+	if mant != 0 {
+		bf.V[wire.BigFloatValueFieldMantissa] = []any{mant}
+	}
+	if exp10 != 0 {
+		bf.V[wire.BigFloatValueFieldExponent] = []any{uint64(int64(exp10))}
+	}
+	return &wire.Msg{V: map[int][]any{wire.VarValueFieldBigFloatValue: {bf}}}, true
 }
 
 func quaternionValue(values []float64) *wire.Msg {
 	return msg(map[int][]any{10: {vectorPayload(values)}})
 }
 
-func float32bits(f float32) uint32 { return math.Float32bits(f) }
+func floatVal(f float64) *wire.Msg {
+	bits := math.Float32bits(float32(f))
+	b := []byte{byte(bits), byte(bits >> 8), byte(bits >> 16), byte(bits >> 24)}
+	return msg(map[int][]any{6: {b}})
+}
 
 // parseFloatList extracts comma-separated floats inside {...}.
 func parseFloatList(t string) ([]float64, bool) {

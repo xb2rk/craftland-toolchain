@@ -8,16 +8,15 @@ import (
 )
 
 func (c *graphCtx) bindCast(value typedOperand, target sourceType) (typedOperand, bool) {
-	enumCast := c.enumScalar(c.file, value.typ) == target.text || c.enumScalar(target.file, target.text) == value.typ
 	if target.text == "" || value.typ == "" {
 		return typedOperand{}, false
 	}
-	if base := c.enumElement(value.source.file, value.typ); base == target.text {
-		enumCast = true
-	}
-	if value.typ == target.text || enumAssignableTo(value, target.text) || enumCast || c.entityCast(value, target.text) ||
+	enumCast := c.enumScalar(c.file, value.typ) == target.text || c.enumScalar(target.file, target.text) == value.typ ||
+		value.enum != nil && target.text == "string"
+	if c.declarationValueAssignable(target, value) || enumAssignableTo(value, target.text) || enumCast ||
+		c.declarationValueAssignable(c.enumElementType(target.file, target.text), value) || c.entityCast(value, target.text) ||
 		c.enumAcceptsValue(target.file, target.text, value) ||
-		(value.hasRuntimeValue() && c.runtimeCastTarget(target)) {
+		(value.hasRuntimeValue() && c.runtimeCastTarget(target)) || c.tupleCastAllowed(value, target) {
 		value.typ, value.source = target.text, target
 		return value, true
 	}
@@ -40,22 +39,51 @@ func (c *graphCtx) bindCast(value typedOperand, target sourceType) (typedOperand
 func (c *graphCtx) bindLiteralCast(value typedOperand, target sourceType) (typedOperand, bool) {
 	switch {
 	case value.typ == "int" && target.text == "int64":
-		n, ok := parseIntegerLiteral(value.literal)
-		if !ok {
+		if _, ok := parseIntegerLiteral(value.literal); !ok {
 			return typedOperand{}, false
 		}
-		id := uint64(n)
-		return typedOperand{typ: target.text, source: target, typeValue: &id}, true
 	case (value.typ == "int" || value.typ == "float") && (target.text == "int" || target.text == "float"):
 		// Explicit scalar casts of constants read the target carrier slot.
 		// A constant in a different carrier has no value in that slot.
 		value.literal = "0"
 	case c.nominalAssignable(target.file, value.typ, target.text):
+	case c.scalarCarrier(target.file, target.text) != "":
+		// A constant in a different carrier reads the target carrier
+		// slot, which holds its zero value (verified in stock dumps
+		// for string/bool/int targets, audit E-021).
+		value.literal = scalarZeroLiteral(c.scalarCarrier(target.file, target.text))
 	default:
 		return typedOperand{}, false
 	}
 	value.typ, value.source = target.text, target
 	return value, true
+}
+
+func (c *graphCtx) isBigFloatType(file, typ string) bool {
+	if c.bs == nil {
+		return false
+	}
+	id, ok := c.namedTypeID(file, typ)
+	return ok && id == c.bs.TypesByName["BigFloat"]
+}
+
+func scalarZeroLiteral(carrier string) string {
+	switch carrier {
+	case "bool":
+		return "false"
+	case "string":
+		return "\"\""
+	case "Color":
+		return "#00000000"
+	case "Vector3":
+		return "Vector3{0,0,0}"
+	case "Vector2":
+		return "Vector2{0,0}"
+	case "Quaternion":
+		return "Quaternion{0,0,0,0}"
+	default:
+		return "0"
+	}
 }
 
 func (c *graphCtx) runtimeCastTarget(target sourceType) bool {
@@ -69,7 +97,7 @@ func (c *graphCtx) runtimeCastTarget(target sourceType) bool {
 	if _, ok := c.functionSignature(target); ok {
 		return true
 	}
-	if c.bs.TypesByName[target.text] != 0 || len(c.visibleAliasTypes(target.file, target.text)) != 0 {
+	if c.sameBuiltinType(target, target) || c.aliasDeclaration(target.file, target.text) != nil {
 		return true
 	}
 	if c.enumScalar(target.file, target.text) != "" {
@@ -78,8 +106,20 @@ func (c *graphCtx) runtimeCastTarget(target sourceType) bool {
 	if c.enumElement(target.file, target.text) != "" {
 		return true
 	}
-	_, ok := c.tupleDeclarationAt(target.file, target.text)
-	return ok
+	return false
+}
+
+// Stock only casts to a tuple type from object or List<object>
+// (Error_TupleCastSourceInvalid otherwise).
+func (c *graphCtx) tupleCastAllowed(value typedOperand, target sourceType) bool {
+	if _, ok := c.tupleDeclarationAt(target.file, target.text); !ok {
+		return false
+	}
+	if value.typ == "object" {
+		return true
+	}
+	family, _, element, isCollection := collectionTypes(value.typ)
+	return isCollection && family == "List" && element == "object"
 }
 
 func (v typedOperand) hasRuntimeValue() bool {
@@ -114,6 +154,13 @@ func numberType(typ string) bool { return typ == "int" || typ == "float" || typ 
 func rootEntityType(typ string) bool { return typ == "entity" || typ == "entity<Entity>" }
 
 func (c *graphCtx) entityCast(value typedOperand, target string) bool {
+	// Resource enum values cast directly to a typed entity view in
+	// stock (e.g. EResKeySound.MoleSound as entity<SoundEffect>).
+	if value.enum != nil {
+		component, hasPrefix := strings.CutPrefix(target, "entity<")
+		component, hasSuffix := strings.CutSuffix(component, ">")
+		return hasPrefix && hasSuffix && c.componentType(component) != 0
+	}
 	// A runtime caller or read keeps its operand under a typed entity
 	// assertion. Literal conversions use a distinct wire representation.
 	if !value.isEntity() && value.typ != "object" && !value.hasRuntimeValue() {
@@ -135,11 +182,17 @@ func operandAssignable(want string, v typedOperand) bool {
 		return true
 	}
 	_, _, _, collection := collectionTypes(want)
-	return v.isNil && (isEntity(want) || collection)
+	return v.isNil && !v.nilCast && (isEntity(want) || collection)
 }
 
 func enumAssignableTo(value typedOperand, target string) bool {
-	return value.enum != nil && (value.enum.isString && target == "string" || !value.enum.isString && target == "int")
+	if value.enum == nil {
+		return false
+	}
+	if value.enum.carrier != "" {
+		return target == value.enum.carrier
+	}
+	return value.enum.isString && target == "string" || !value.enum.isString && target == "int"
 }
 
 func (c *graphCtx) callArgumentAssignable(f callable, p Param, value typedOperand) bool {
@@ -149,7 +202,7 @@ func (c *graphCtx) callArgumentAssignable(f callable, p Param, value typedOperan
 	}
 	expected := sourceType{text: want, file: f.file, node: p.typeNode}
 	if _, ok := c.functionSignature(expected); ok {
-		return value.isNil || c.sameFunctionType(expected, value.source)
+		return value.isNil && !value.nilCast || c.sameFunctionType(expected, value.source)
 	}
 	family, key, element, ok := collectionTypes(want)
 	actual, _, _, known := collectionTypes(value.typ)
@@ -209,6 +262,11 @@ func primitiveLiteralType(s string) string {
 	}
 	if _, ok := parseColorLiteral(s); ok {
 		return "Color"
+	}
+	if t := strings.TrimPrefix(s, "-"); strings.HasPrefix(t, "0x") || strings.HasPrefix(t, "0X") {
+		if _, err := strconv.ParseFloat(s, 64); err == nil {
+			return "float"
+		}
 	}
 	if strings.ContainsAny(s, ".eE") {
 		if _, err := strconv.ParseFloat(s, 32); err == nil {

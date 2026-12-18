@@ -15,7 +15,7 @@ import (
 // Review data itself lives in the dialect package; this package pins a
 // generation context from an explicit reviewed profile list.
 
-type Toolchain struct{ Compiler, Libraries, Mirror string }
+type Toolchain struct{ Compiler, Libraries, Mirror, MetaTypeMap string }
 type Compatibility struct {
 	Toolchain                Toolchain
 	Version, Schema, Adapter string
@@ -106,6 +106,11 @@ func ReadToolchain(exe string) (Toolchain, map[string][]byte, []byte, error) {
 		return tc, nil, nil, err
 	}
 	tc.Mirror = DigestBytes(data)
+	if meta, err := os.ReadFile(filepath.Join(root, "UGCMetaTypeMap.bytes")); err == nil {
+		tc.MetaTypeMap = DigestBytes(meta)
+	} else if !os.IsNotExist(err) {
+		return tc, nil, nil, err
+	}
 	return tc, raw, data, nil
 }
 

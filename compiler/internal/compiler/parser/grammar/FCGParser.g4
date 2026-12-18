@@ -139,6 +139,6 @@ basicLit: nil_ | boolV | integer | string_ | float_ | colorV | vectorV;
 nil_: NIL_LIT;
 boolV: (TRUE | FALSE);
 integer: (MINUS)? DECIMAL_LIT | BINARY_LIT | OCTAL_LIT | HEX_LIT | IMAGINARY_LIT | RUNE_LIT;
-float_: (MINUS)? FLOAT_LIT;
+float_: (MINUS)? (FLOAT_LIT | HEX_FLOAT_LIT);
 string_: (RAW_STRING_LIT | INTERPRETED_STRING_LIT);
 eos: SEMI | EOF | EOS | {p.closingBracket()}?;

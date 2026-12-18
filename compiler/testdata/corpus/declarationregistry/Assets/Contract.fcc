@@ -1,0 +1,12 @@
+[platform_server]
+event RegistryPing(count int)
+
+component RegistryBase {
+  Value int
+}
+
+[combine RegistryBase]
+component RegistryChild {
+  [readonly]
+  Value int
+}

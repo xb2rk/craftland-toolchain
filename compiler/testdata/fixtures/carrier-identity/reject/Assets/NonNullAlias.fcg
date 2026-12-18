@@ -1,0 +1,8 @@
+import "StdLibrary.fcc" as Std
+
+[platform_client]
+static graph NonNullAlias {
+  func Run() {
+    var wrong CustomUIWidgetID = nil
+  }
+}

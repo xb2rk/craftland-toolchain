@@ -111,7 +111,7 @@ type SingletonPredictionContext interface {
 }
 
 type BaseSingletonPredictionContext struct {
-	*BasePredictionContext
+	BasePredictionContext
 
 	parentCtx   PredictionContext
 	returnState int
@@ -126,7 +126,7 @@ func NewBaseSingletonPredictionContext(parent PredictionContext, returnState int
 	}
 
 	s := new(BaseSingletonPredictionContext)
-	s.BasePredictionContext = NewBasePredictionContext(cachedHash)
+	s.cachedHash = cachedHash
 
 	s.parentCtx = parent
 	s.returnState = returnState
@@ -340,7 +340,7 @@ func (a *ArrayPredictionContext) String() string {
 // Convert a {@link RuleContext} tree to a {@link BasePredictionContext} graph.
 // Return {@link //EMPTY} if {@code outerContext} is empty or nil.
 // /
-func predictionContextFromRuleContext(a *ATN, outerContext RuleContext) PredictionContext {
+func predictionContextFromRuleContext(a *ATN, outerContext RuleContext, push func(PredictionContext, int) PredictionContext) PredictionContext {
 	if outerContext == nil {
 		outerContext = RuleContextEmpty
 	}
@@ -350,11 +350,11 @@ func predictionContextFromRuleContext(a *ATN, outerContext RuleContext) Predicti
 		return BasePredictionContextEMPTY
 	}
 	// If we have a parent, convert it to a BasePredictionContext graph
-	parent := predictionContextFromRuleContext(a, outerContext.GetParent().(RuleContext))
+	parent := predictionContextFromRuleContext(a, outerContext.GetParent().(RuleContext), push)
 	state := a.states[outerContext.GetInvokingState()]
 	transition := state.GetTransitions()[0]
 
-	return SingletonBasePredictionContextCreate(parent, transition.(*RuleTransition).followState.GetStateNumber())
+	return push(parent, transition.(*RuleTransition).followState.GetStateNumber())
 }
 
 func merge(a, b PredictionContext, rootIsWildcard bool, mergeCache *DoubleDict) PredictionContext {

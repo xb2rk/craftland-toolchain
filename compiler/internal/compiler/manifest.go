@@ -55,6 +55,9 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
+	project := *idx
+	project.declarations = newDeclarationRegistry(idx, bs, e)
+	idx = &project
 	profile := idx.profile
 	start := profile.start()
 	b := &bundleBuilder{
@@ -72,14 +75,8 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 	if err != nil {
 		b.diagnostics["element witness: "+err.Error()] = true
 	}
-	b.alloc.elements = witnesses
-	b.alloc.elementStorage = map[string]uint64{}
-	for key, value := range witnesses {
-		typ, _, _ := strings.Cut(key, ".")
-		if previous := b.alloc.elementStorage[typ]; previous != 0 && previous != value.localType {
-			return b, fmt.Errorf("inconsistent element storage type for %s", typ)
-		}
-		b.alloc.elementStorage[typ] = value.localType
+	if err := b.alloc.setElementWitnesses(witnesses); err != nil {
+		return b, err
 	}
 	emit := &emitCtx{alloc: b.alloc, idx: idx, bs: bs, unresolved: b.diagnostics}
 	modules := map[string]bool{}
@@ -96,22 +93,19 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 			b.diagnostics[file+":parse"] = true
 			continue
 		}
-		for _, im := range fi.Imports {
-			if target := manifestImportTarget(file, im.Target, idx); target != "" {
-				gid, err := e.blobID(target)
+		for _, im := range idx.declarations.imports[declarationModule{projectDeclaration, file}] {
+			switch {
+			case im.module.path != "" && im.module.origin == projectDeclaration:
+				gid, err := e.blobID(im.module.path)
 				if err != nil {
 					return b, err
 				}
 				imports[file] = append(imports[file], gid)
-			} else if im.Target == pathBase(im.Target) {
-				if _, ok := bs.libraries[im.Target]; ok || im.Target == editorGenLibrary {
-					modules[strings.TrimSuffix(im.Target, ".fcc")] = true
-				} else if _, ok := e.files[im.Target]; ok {
-					modules[strings.TrimSuffix(im.Target, ".fcc")] = true
-				} else {
-					b.diagnostics[file+":unproved import:"+im.Target] = true
-				}
-			} else {
+			case im.module.path != "":
+				modules[strings.TrimSuffix(im.module.path, ".fcc")] = true
+			case im.Target == pathBase(im.Target):
+				b.diagnostics[file+":unproved import:"+im.Target] = true
+			default:
 				b.diagnostics[file+":unproved relative import:"+im.Target] = true
 			}
 		}
@@ -318,6 +312,7 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 		}
 		resolveBoundGraphTypes(item.bg, b.alloc, bs, idx)
 	}
+	preInternAssemblyFieldTypes(idx, b.alloc, bs)
 	b.alloc.freezeTypes()
 	profile.record("resolveSymbols", start)
 

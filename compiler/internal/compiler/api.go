@@ -59,6 +59,18 @@ func (e *CompileError) Error() string {
 
 // Compile implements contract.CompilerBackend.
 func (b *Backend) Compile(ctx context.Context, in contract.PreparedInputs, opts contract.CompileOptions) (contract.VerifiedBundle, error) {
+	return b.compile(ctx, in, opts, nil)
+}
+
+// CompileForParity also returns the raw source index. Comparison still builds
+// its own declaration registry, bindings and witnesses from that syntax.
+func (b *Backend) CompileForParity(ctx context.Context, in contract.PreparedInputs, opts contract.CompileOptions) (contract.VerifiedBundle, *ParitySourceIndex, error) {
+	var source *ParitySourceIndex
+	bundle, err := b.compile(ctx, in, opts, &source)
+	return bundle, source, err
+}
+
+func (b *Backend) compile(ctx context.Context, in contract.PreparedInputs, opts contract.CompileOptions, paritySource **ParitySourceIndex) (contract.VerifiedBundle, error) {
 	profile := startBundleProfile()
 	defer profile.report()
 	start := profile.start()
@@ -158,7 +170,7 @@ func (b *Backend) Compile(ctx context.Context, in contract.PreparedInputs, opts 
 	if err != nil {
 		return fail(err, nil)
 	}
-	idx, err := buildProjectIndexCached(ctx, in.AssetsDir, true, profile, workers, parseCache, d.ID)
+	idx, err := indexPreparedSources(ctx, in, profile, workers, parseCache)
 	if err != nil {
 		return fail(err, nil)
 	}
@@ -194,8 +206,8 @@ func (b *Backend) Compile(ctx context.Context, in contract.PreparedInputs, opts 
 	for name, id := range editor.components {
 		editorDecl.Components[id] = name
 	}
-	for name, ev := range editor.events {
-		editorDecl.Events[ev.id] = name
+	for site, ev := range editor.events {
+		editorDecl.Events[ev.id] = editorSymbolName(site)
 	}
 	for id, prop := range editor.props {
 		editorDecl.Properties[id] = generation.PartialField{Owner: prop.owner, Component: prop.component, Name: prop.name}
@@ -224,6 +236,11 @@ func (b *Backend) Compile(ctx context.Context, in contract.PreparedInputs, opts 
 	}
 	if !verdict.Valid {
 		return out, fmt.Errorf("independent validation failed: %s", strings.Join(verdict.Errors, "; "))
+	}
+	if paritySource != nil {
+		source := *idx
+		source.profile = nil
+		*paritySource = &ParitySourceIndex{index: &source, identity: identity, assetsDir: in.AssetsDir}
 	}
 	return out, nil
 }

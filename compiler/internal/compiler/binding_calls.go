@@ -36,26 +36,16 @@ func (c *graphCtx) callCandidates(s callSyntax) []callable {
 		if s.receiver != nil {
 			return nil
 		}
-		var candidates []callable
-		count := 0
-		for _, im := range fi.Imports {
-			if im.Alias != s.qualifier {
-				continue
-			}
-			count++
-			// Reuse the project index's import resolver. A project import
-			// must not silently bind to a builtin with the same basename.
-			if im.Target != pathBase(im.Target) || resolveImportTarget(c.file, im.Target, c.idx) != "" {
-				continue
-			}
-			for _, b := range c.bs.callables[s.name] {
-				if b.file == pathBase(im.Target) {
-					candidates = append(candidates, b)
-				}
-			}
-		}
-		if count != 1 {
+		r := c.declarations()
+		module := r.qualifiedImport(r.sourceModule(c.file), s.qualifier, s.name)
+		if module.origin != builtinDeclaration {
 			return nil
+		}
+		var candidates []callable
+		for _, b := range c.bs.callables[s.name] {
+			if b.file == module.path {
+				candidates = append(candidates, b)
+			}
 		}
 		return candidates
 	}
@@ -88,16 +78,12 @@ func (c *graphCtx) visibleBuiltinCalls(fi *FileIndex, name string) []callable {
 	if len(candidates) < 2 {
 		return candidates
 	}
-	packages := map[string]bool{}
-	for _, im := range fi.Imports {
-		if im.Ident == "" || im.Ident == name {
-			packages[im.Target] = true
-		}
-	}
+	r := c.declarations()
+	from := r.sourceModule(fi.Path)
 	var visible []callable
 	module := ""
 	for _, candidate := range candidates {
-		if !packages[candidate.file] {
+		if !r.visible(from, declarationModule{builtinDeclaration, candidate.file}, "", name) {
 			continue
 		}
 		if module != "" && module != candidate.file {
@@ -109,14 +95,10 @@ func (c *graphCtx) visibleBuiltinCalls(fi *FileIndex, name string) []callable {
 	if len(visible) != 0 {
 		return visible
 	}
-	// Some compiler prelude entries are available without a local import.
-	// Keep that path only where all surviving declarations share a module.
-	for _, candidate := range candidates[1:] {
-		if candidate.file != candidates[0].file {
-			return nil
-		}
-	}
-	return candidates
+	// Stock resolves a bare API name only through an imported package
+	// (otherIdentifierPackageMapping); without an import the name is
+	// undefined even when exactly one library declares it.
+	return nil
 }
 
 func (c *graphCtx) bindCall(s callSyntax) (callIR, bool) {
@@ -195,6 +177,7 @@ func (c *graphCtx) bindCall(s callSyntax) (callIR, bool) {
 		matched = candidate
 	}
 	if found {
+		ir.result = sourceType{ir.target.result, ir.target.file, ir.target.resultType}
 		c.checkPlatform(ir.target.platform, ir.target.name, s.position)
 		ir.operands = matched
 		for i := range ir.operands {

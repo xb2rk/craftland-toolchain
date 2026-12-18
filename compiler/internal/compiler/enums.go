@@ -11,6 +11,8 @@ type enumValue struct {
 	str       string
 	isString  bool
 	localType uint64
+	literal   string
+	carrier   string
 }
 
 func enumDecl(n *gnode) Decl {
@@ -60,23 +62,27 @@ func enumLiteralCarrier(lit string) (string, bool) {
 	if t == "" {
 		return "", true
 	}
-	if strings.HasPrefix(t, "\"") || strings.HasPrefix(t, "`") {
-		return "string", true
-	}
-	if strings.HasPrefix(t, "#") {
-		if _, ok := parseColorLiteral(t); !ok {
-			return "", false
+	if kind := primitiveLiteralType(t); kind != "" {
+		if kind == "int" {
+			n, _ := parseIntegerLiteral(t)
+			// OB56 can box int64 in a graph, but its enum assembly encoder
+			// only accepts the narrower integer literal carrier.
+			if n != int64(int32(n)) {
+				return "", false
+			}
 		}
-		return "Color", true
+		return kind, true
 	}
-	if _, err := strconv.ParseInt(t, 0, 64); err != nil {
-		return "", false
+	kind, _, _ := strings.Cut(t, "{")
+	if kind == "Vector2" || kind == "Vector3" {
+		values, ok := parseFloatList(t)
+		return kind, ok && len(values) == vectorArity(kind)
 	}
-	return "int", true
+	return "", false
 }
 
-// enumCarrierKind infers the storage carrier from explicit member literals:
-// strings -> string, color literals -> Color, otherwise int.
+// enumCarrierKind infers the common literal carrier. Empty integer members
+// follow the stock auto-increment path.
 func enumCarrierKind(d Decl) (string, bool) {
 	kind := ""
 	for _, m := range d.Members {
@@ -104,8 +110,8 @@ func enumBaseName(d Decl) string {
 	if d.ElementType != "" {
 		return d.ElementType
 	}
-	if kind, ok := enumCarrierKind(d); ok && kind == "Color" {
-		return "Color"
+	if kind, ok := enumCarrierKind(d); ok && kind != "int" && kind != "string" {
+		return kind
 	}
 	return ""
 }
@@ -114,6 +120,14 @@ func enumValues(d Decl) ([]enumValue, uint64, bool) {
 	kind, valid := enumCarrierKind(d)
 	itemType := uint64(enumBaseInt)
 	switch kind {
+	case "bool":
+		itemType = scalarBool
+	case "float":
+		itemType = scalarFloat
+	case "Vector2":
+		itemType = scalarVector2
+	case "Vector3":
+		itemType = scalarVector3
 	case "string":
 		itemType = scalarString
 	case "Color":
@@ -141,10 +155,10 @@ func enumValues(d Decl) ([]enumValue, uint64, bool) {
 			} else {
 				value.integer = v
 			}
-		default:
+		case "int":
 			if t != "" {
-				v, err := strconv.ParseInt(t, 0, 64)
-				if err != nil {
+				v, ok := parseIntegerLiteral(t)
+				if !ok {
 					valid = false
 				} else {
 					next = v
@@ -152,39 +166,13 @@ func enumValues(d Decl) ([]enumValue, uint64, bool) {
 			}
 			value.integer = next
 			next++
+		default:
+			value.literal, value.carrier = t, kind
+			valid = valid && t != ""
 		}
 		out = append(out, value)
 	}
 	return out, itemType, valid
-}
-
-type builtinEnum struct {
-	file string
-	decl Decl
-}
-
-func (bs *builtinSymbol) builtinEnum(fi *FileIndex, typeName string) (builtinEnum, bool) {
-	qualifier, name, qualified := strings.Cut(typeName, ".")
-	if !qualified {
-		name = qualifier
-	}
-	matches := bs.enumDecls[name]
-	if len(matches) != 1 {
-		return builtinEnum{}, false
-	}
-	if !qualified {
-		return matches[0], true
-	}
-	if fi == nil {
-		return builtinEnum{}, false
-	}
-	visible := 0
-	for _, im := range fi.Imports {
-		if im.Alias == qualifier && im.Target == matches[0].file && (im.Ident == "" || im.Ident == name) {
-			visible++
-		}
-	}
-	return matches[0], visible == 1
 }
 
 // A scalar default looks up an enum value directly. An executable bare
@@ -200,62 +188,67 @@ func (c *graphCtx) projectEnumType(file, typ string) (storage, declared uint64) 
 		return 0, 0
 	}
 	d, ok := c.visibleDeclAt(file, "enum", typ)
-	if !ok || d.ElementType != "" {
+	if !ok {
 		return 0, 0
 	}
 	_, base, valid := enumValues(*d)
-	if !valid {
+	if !valid || (d.ElementType != "" && c.bs.TypesByName[d.ElementType] != base) {
 		return 0, 0
 	}
-	switch base {
-	case scalarInt, scalarString, scalarColor:
-		return base, id
-	}
-	return 0, 0
+	return base, id
 }
 
 func (c *graphCtx) builtinEnumStorage(file, typ string) uint64 {
-	match, ok := c.bs.builtinEnum(c.idx.Files[file], typ)
+	match, ok := c.declarations().external(file, builtinDeclaration, "enum", typ, true)
 	if !ok {
 		return 0
 	}
-	if match.decl.ElementType != "" {
-		return c.bs.TypesByName[match.decl.ElementType]
+	if match.ElementType != "" {
+		return c.bs.TypesByName[match.ElementType]
 	}
-	_, kind, valid := enumValues(match.decl)
-	if valid && kind == enumBaseInt {
-		return scalarInt
-	}
-	if valid && kind == scalarString {
-		return scalarString
+	_, kind, valid := enumValues(*match)
+	if valid {
+		return kind
 	}
 	return 0
 }
 
 func (c *graphCtx) enumElement(file, typ string) string {
+	return c.enumElementType(file, typ).text
+}
+
+func (c *graphCtx) enumElementType(file, typ string) sourceType {
 	if d, ok := c.visibleDeclAt(file, "enum", typ); ok {
-		return enumBaseName(*d)
+		return sourceType{text: enumBaseName(*d), file: d.file}
 	}
-	if e := c.alloc.editor; e != nil && e.enumBases[typ] != "" {
-		return e.enumBases[typ]
+	if e := c.alloc.editor; e != nil {
+		if d, ok := c.declarations().external(file, editorDeclaration, "enum", typ, true); ok {
+			if base := e.enumBases[d.Name]; base != "" {
+				return sourceType{text: base, file: d.file}
+			}
+		}
 	}
-	if d, ok := c.bs.builtinEnum(c.idx.Files[file], typ); ok {
-		return enumBaseName(d.decl)
+	if d, ok := c.declarations().external(file, builtinDeclaration, "enum", typ, true); ok {
+		return sourceType{text: enumBaseName(*d), file: d.file}
 	}
-	return ""
+	return sourceType{}
 }
 
 func (c *graphCtx) enumAcceptsValue(file, typ string, value typedOperand) bool {
-	d, ok := c.bs.builtinEnum(c.idx.Files[file], typ)
+	d, ok := c.declarations().external(file, builtinDeclaration, "enum", typ, true)
 	if !ok {
 		return false
 	}
-	actual := c.enumElement(value.source.file, value.typ)
-	if actual == "" {
-		actual = value.typ
+	file = value.source.file
+	if file == "" {
+		file = c.file
 	}
-	for _, accepted := range d.decl.acceptedTypes {
-		if accepted == actual || c.nominalAssignable(value.source.file, accepted, actual) {
+	actual := c.enumElementType(file, value.typ)
+	if actual.text == "" {
+		actual = sourceType{text: value.typ, file: file}
+	}
+	for _, accepted := range d.acceptedTypes {
+		if c.declarationAssignable(sourceType{text: accepted, file: d.file}, actual) {
 			return true
 		}
 	}
@@ -289,11 +282,11 @@ func (c *graphCtx) bindEnum(expr *gnode, qualifier, typeName, item string) (type
 	}
 	d, ok := c.visibleDecl("enum", typeName)
 	if !ok {
-		match, visible := c.bs.builtinEnum(c.idx.Files[c.file], typeName)
+		match, visible := c.declarations().external(c.file, builtinDeclaration, "enum", typeName, false)
 		if !visible {
 			return typedOperand{}, false
 		}
-		d = &match.decl
+		d = match
 	}
 	items, _, valid := enumValues(*d)
 	if !valid {
@@ -319,12 +312,9 @@ func (c *graphCtx) bindEnum(expr *gnode, qualifier, typeName, item string) (type
 		typ: d.Name, enum: value, enumBase: enumBaseName(*d),
 		enumLocal: c.alloc.Types[d.Name], source: sourceType{text: d.Name, file: srcFile},
 	}
-	if d.ElementType != "" {
-		out.elementEnum = out.enumLocal
-		if out.elementEnum == 0 {
-			out.elementEnum = c.bs.EnumsByName[d.Name]
-		}
-		if c.alloc.editor != nil && out.enumLocal == 0 && out.elementEnum != 0 {
+	if d.ElementType != "" && out.enumLocal == 0 {
+		out.elementEnum = c.bs.EnumsByFile[d.file][d.Name]
+		if c.alloc.editor != nil && out.elementEnum != 0 {
 			witness, ok := c.alloc.elements[d.Name+"."+item]
 			if !ok {
 				return typedOperand{}, false

@@ -1,0 +1,305 @@
+package compiler
+
+import (
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+
+	wire "craftland/compiler/internal/compwire"
+)
+
+type typeOperandPlan struct {
+	root   *wire.Msg
+	schema string
+	marks  map[*wire.Msg]uint64
+}
+
+// Replay the bound source through the same wire projection. Only files with
+// generation-local typeof expressions need a witness. Stable builtin values
+// and the unresolved sentinel compare directly as wire integers.
+func typeOperandPlans(idx *ProjectIndex, bs *builtinSymbol, editor *editorSnapshot, debug bool) (map[string]typeOperandPlan, bindings, error) {
+	alloc := allocateWithEditor(idx, editor.profile.Symbol.Seed, editor)
+	alloc.debug = debug
+	graphWitnesses := map[string]bool{}
+	assemblyWitnesses := map[string]bool{}
+	replayAll := false
+	for _, file := range idx.Order {
+		fi := idx.Files[file]
+		binder := graphCtx{idx: idx, bs: bs, alloc: alloc, file: file}
+		if kind := localTypeLiteralKind(&binder, fi.graphTree); kind != noLocalTypeLiteral {
+			graphWitnesses[file] = true
+			replayAll = replayAll || kind == structuralTypeLiteral
+		}
+		for _, d := range fi.Decls {
+			if d.Kind != "graph" && slices.ContainsFunc(d.Members, func(m Member) bool {
+				return localTypeLiteralKind(&binder, m.initNode) != noLocalTypeLiteral
+			}) {
+				assemblyWitnesses[file] = true
+				break
+			}
+		}
+	}
+	if len(graphWitnesses) == 0 && len(assemblyWitnesses) == 0 {
+		return nil, nil, nil
+	}
+	witnesses, err := resolveElementEnums(idx, bs, editor, nil)
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := alloc.setElementWitnesses(witnesses); err != nil {
+		return nil, nil, err
+	}
+	plans := map[string]typeOperandPlan{}
+	emit := emitCtx{idx: idx, bs: bs, alloc: alloc}
+	for _, file := range idx.Order {
+		fi := idx.Files[file]
+		if fi.ParseErrs == 0 {
+			emit.file = file
+			emit.typeOperands = nil
+			if assemblyWitnesses[file] {
+				emit.typeOperands = map[*wire.Msg]uint64{}
+			}
+			asm := emitAssemblyForFile(fi, &emit)
+			if len(emit.typeOperands) != 0 {
+				plans[file] = typeOperandPlan{asm, "Assembly", emit.typeOperands}
+			}
+		}
+	}
+	// Structural IDs can collide. Replay the complete allocation order
+	// when a graph literal needs such an ID, even for graphs with no marks.
+	var graphs []*boundGraph
+	for _, file := range idx.Order {
+		fi := idx.Files[file]
+		if fi.graphTree == nil || !replayAll && !graphWitnesses[file] {
+			continue
+		}
+		bg := bindGraphFile(fi, fi.graphTree, alloc, bs, idx)
+		if bg == nil || bg.invalid {
+			return nil, nil, fmt.Errorf("%s: unable to bind graph for typeof witness", file)
+		}
+		if graphWitnesses[file] {
+			bg.typeOperands = map[*wire.Msg]uint64{}
+		}
+		graphs = append(graphs, bg)
+	}
+	for _, bg := range graphs {
+		resolveBoundGraphTypes(bg, alloc, bs, idx)
+	}
+	preInternAssemblyFieldTypes(idx, alloc, bs)
+	alloc.freezeTypes()
+	refs := bindings{typeSpace: map[uint64]string{}, propSpace: map[uint64]string{}}
+	if err := bindEditorIDs(refs, editor); err != nil {
+		return nil, nil, err
+	}
+	for name, id := range alloc.Types {
+		refs[typeSpace][id] = name
+	}
+	for name, id := range alloc.Props {
+		refs[propSpace][id] = name
+	}
+	var structuralTypes []*wire.Msg
+	for _, typ := range alloc.derived {
+		if family := assemblyGenericFamily[typ.Kind]; family != 0 {
+			structuralTypes = append(structuralTypes, assemblyGeneric(typ.ID, family, typ.Parts))
+		} else {
+			refs[typeSpace][typ.ID] = "struct:" + typ.Key
+		}
+	}
+	// Use the assembly shape reader to name resolved child IDs.
+	tree := msg(map[int][]any{wire.TypeTreeFieldTypeMap: msgsToAny(structuralTypes)})
+	types := msg(map[int][]any{wire.AssemblyFieldCustomTypeMap: sub(tree)})
+	if err := bindAssemblyGenerics(map[string]*wire.Msg{"": types}, refs, bs); err != nil {
+		return nil, nil, err
+	}
+	for _, bg := range graphs {
+		if bg.typeOperands == nil {
+			continue
+		}
+		g := lowerGraphFile(bg, alloc, bs, idx)
+		if len(bg.typeOperands) != 0 {
+			plans[bg.file] = typeOperandPlan{g, "Graph", bg.typeOperands}
+		}
+	}
+	return plans, refs, nil
+}
+
+type typeLiteralKind uint8
+
+const (
+	noLocalTypeLiteral typeLiteralKind = iota
+	namedTypeLiteral
+	structuralTypeLiteral
+)
+
+func localTypeLiteralKind(c *graphCtx, n *gnode) typeLiteralKind {
+	if n == nil {
+		return noLocalTypeLiteral
+	}
+	if n.Rule == "typeofExpr" {
+		x := c.resolveTypeLiteral(typeAt(findChild(n, "domainType"), c.file))
+		if x.kind != "" {
+			return structuralTypeLiteral
+		}
+		if x.id > c.alloc.SeedEff && x.id <= stableMaxID && !c.alloc.reserved[x.id] {
+			return namedTypeLiteral
+		}
+		return noLocalTypeLiteral
+	}
+	var found typeLiteralKind
+	for _, child := range n.Children {
+		found = max(found, localTypeLiteralKind(c, child))
+		if found == structuralTypeLiteral {
+			break
+		}
+	}
+	return found
+}
+
+type typeOperandStep struct {
+	field, slot, arity int
+	schema             string
+	unordered          bool
+	node               *wire.Msg
+}
+
+func walkTypeOperandPaths(plan typeOperandPlan, visit func([]typeOperandStep, uint64) error) error {
+	var walk func(*wire.Msg, string, []typeOperandStep) error
+	walk = func(m *wire.Msg, schema string, path []typeOperandStep) error {
+		if id, found := plan.marks[m]; found {
+			return visit(path, id)
+		}
+		for _, field := range slices.Sorted(maps.Keys(m.V)) {
+			spec := wire.Schemas[schema][field]
+			if spec.Kind != wire.KMsg {
+				continue
+			}
+			values := m.V[field]
+			for slot, value := range values {
+				if child, ok := value.(*wire.Msg); ok {
+					reorder := schema == "Graph" || schema == "TypeTree" && field == wire.TypeTreeFieldCmpProps
+					step := typeOperandStep{field, slot, len(values), spec.Sub, reorder, child}
+					if err := walk(child, spec.Sub, append(path, step)); err != nil {
+						return err
+					}
+				}
+			}
+		}
+		return nil
+	}
+	return walk(plan.root, plan.schema, nil)
+}
+
+func sameTypeOperandAnchor(schema string, expected, actual *wire.Msg, refs, actualIDs bindings) bool {
+	if expected == nil || actual == nil {
+		return false
+	}
+	switch schema {
+	case "FuncCaller":
+		a, _ := wire.MsgVar(expected, wire.FuncCallerFieldType)
+		b, _ := wire.MsgVar(actual, wire.FuncCallerFieldType)
+		return a == b &&
+			wire.MsgStr(expected, wire.FuncCallerFieldID) == wire.MsgStr(actual, wire.FuncCallerFieldID) &&
+			wire.MsgStr(expected, wire.FuncCallerFieldName) == wire.MsgStr(actual, wire.FuncCallerFieldName)
+	case "VarDef":
+		return wire.MsgStr(expected, wire.VarDefFieldID) == wire.MsgStr(actual, wire.VarDefFieldID) &&
+			wire.MsgStr(expected, wire.VarDefFieldName) == wire.MsgStr(actual, wire.VarDefFieldName)
+	case "Rule":
+		return sameTypeOperandAnchor("FuncCaller", wire.MsgFirst(expected, 2), wire.MsgFirst(actual, 2), refs, actualIDs)
+	case "TypeProp":
+		want, _ := wire.MsgVar(expected, wire.TypePropFieldID)
+		got, _ := wire.MsgVar(actual, wire.TypePropFieldID)
+		key := refs[propSpace][want]
+		return key != "" && key == actualIDs[propSpace][got]
+	default:
+		return true
+	}
+}
+
+func findTypeOperandAt(graph *wire.Msg, path []typeOperandStep, refs, actualIDs bindings) (*wire.Msg, error) {
+	node := graph
+	for depth, step := range path {
+		values := node.V[step.field]
+		var next *wire.Msg
+		if step.unordered {
+			// Stock can permute graph roots and assembly property rows.
+			for _, value := range values {
+				child, _ := value.(*wire.Msg)
+				if !sameTypeOperandAnchor(step.schema, step.node, child, refs, actualIDs) {
+					continue
+				}
+				if next != nil {
+					return nil, fmt.Errorf("ambiguous %s anchor", step.schema)
+				}
+				next = child
+			}
+		} else if len(values) == step.arity {
+			child, _ := values[step.slot].(*wire.Msg)
+			if sameTypeOperandAnchor(step.schema, step.node, child, refs, actualIDs) {
+				next = child
+			}
+		}
+		if next == nil {
+			return nil, fmt.Errorf("no matched %s at field %d operand %d (depth %d)", step.schema, step.field, step.slot, depth)
+		}
+		node = next
+	}
+	return node, nil
+}
+
+type typeOperandBindings struct {
+	ids    bindings
+	marks  map[*wire.Msg]bool
+	shapes map[string]uint64
+}
+
+func newTypeOperandBindings(ids bindings) typeOperandBindings {
+	shapes := map[string]uint64{}
+	for id, name := range ids[typeSpace] {
+		if prior := shapes[name]; prior != 0 && prior != id {
+			shapes[name] = retVoid
+		} else {
+			shapes[name] = id
+		}
+	}
+	return typeOperandBindings{ids: ids, marks: map[*wire.Msg]bool{}, shapes: shapes}
+}
+
+func (b typeOperandBindings) bind(root *wire.Msg, plan typeOperandPlan, refs bindings, editor *editorSnapshot, candidate bool) error {
+	return walkTypeOperandPaths(plan, func(path []typeOperandStep, expected uint64) error {
+		m, err := findTypeOperandAt(root, path, refs, b.ids)
+		if err != nil {
+			return err
+		}
+		tag, _ := wire.MsgVar(m, wire.VarValueFieldIsInt64)
+		id, _ := wire.MsgVar(m, wire.VarValueFieldInt64Value)
+		if tag != 1 || len(m.V) != 2 || len(m.U) != 0 ||
+			len(m.V[wire.VarValueFieldIsInt64]) != 1 || len(m.V[wire.VarValueFieldInt64Value]) != 1 {
+			return fmt.Errorf("invalid boxed typeof operand")
+		}
+		name := refs[typeSpace][expected]
+		if name == "" || candidate && expected != id {
+			return fmt.Errorf("typeof operand %d does not match bound type %q (%d)", id, name, expected)
+		}
+		if prior := b.shapes[name]; prior != 0 && prior != id {
+			return fmt.Errorf("typeof shape %q has conflicting IDs %d and %d", name, prior, id)
+		}
+		if prior := b.ids[typeSpace][id]; prior != "" {
+			if prior != name {
+				return fmt.Errorf("typeof operand %d names %q, want %q", id, prior, name)
+			}
+		} else {
+			if id <= max(editor.profile.Symbol.Seed, editor.profile.Profile.Floor) || id > stableMaxID ||
+				editor.reserved[id] || b.ids[propSpace][id] != "" || b.ids[eventSpace][id] != "" || b.ids[apiSpace][id] != "" ||
+				!strings.HasPrefix(name, "struct:") {
+				return fmt.Errorf("typeof operand %d has no matching declaration for %q", id, name)
+			}
+			if err := b.ids.bind(typeSpace, id, name); err != nil {
+				return err
+			}
+			b.shapes[name] = id
+		}
+		b.marks[m] = true
+		return nil
+	})
+}

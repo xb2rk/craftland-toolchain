@@ -1,6 +1,7 @@
 package compiler
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -14,13 +15,12 @@ import (
 func loadCallables(dir string, bs *builtinSymbol) error {
 	bs.callables = map[string][]callable{}
 	bs.properties = map[string][]builtinProperty{}
-	bs.enumDecls = map[string][]builtinEnum{}
-	bs.aliases = map[string][][]string{}
 	bs.nominalBases = map[string]string{}
 	bs.libraries = map[string]bool{}
 	bs.components = map[string]bool{}
 	bs.componentBases = map[string][]string{}
 	bs.listeners = map[string][]listenerSignature{}
+	bs.declarationFiles = map[string]*FileIndex{}
 	var parser sourceParser
 	err := filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
@@ -30,14 +30,13 @@ func loadCallables(dir string, bs *builtinSymbol) error {
 			return nil
 		}
 		file := filepath.Base(path)
-		if strings.EqualFold(filepath.Ext(file), ".fcc") {
-			bs.libraries[file] = true
-		}
-		apis := bs.APIsByFile[file]
-		events := bs.EventsByFile[file]
-		if (len(apis) == 0 && len(events) == 0 && len(bs.componentMirror[file]) == 0) || !strings.EqualFold(filepath.Ext(file), ".fcc") {
+		if !strings.EqualFold(filepath.Ext(file), ".fcc") {
 			return nil
 		}
+		if bs.libraries[file] {
+			return fmt.Errorf("ambiguous builtin library %q", file)
+		}
+		bs.libraries[file] = true
 		data, err := os.ReadFile(path)
 		if err != nil {
 			return err
@@ -46,50 +45,35 @@ func loadCallables(dir string, bs *builtinSymbol) error {
 		if errs != 0 {
 			return nil
 		} // no signature witness from recovered trees
-		h := findChild(findChild(root, "headerFile"), "headerDecl")
-		for _, n := range findChildren(h, "defineType") {
-			if d := nominalTypeDecl(n); d.Name != "" && d.nominalBase != "" && bs.TypesByName[d.Name] != 0 {
-				bs.nominalBases[d.Name] = d.nominalBase
+		fi := indexParsedFile(file, digestHex(data), root, errs)
+		bs.declarationFiles[file] = fi
+		for _, d := range fi.Decls {
+			switch d.Kind {
+			case "type":
+				if d.Name != "" && d.nominalBase != "" && bs.TypesByName[d.Name] != 0 {
+					bs.nominalBases[d.Name] = d.nominalBase
+				}
+			case "component":
+				if d.Name != "" {
+					bs.components[d.Name] = true
+					bs.componentBases[d.Name] = append(bs.componentBases[d.Name], d.componentBases...)
+					bs.readBuiltinProperties(file, d)
+				}
+			case "event":
+				if id := bs.EventsByFile[file][d.Name]; id != 0 {
+					bs.listeners[d.Name] = append(bs.listeners[d.Name], listenerSignature{
+						module: file, id: id, params: d.Params, platform: d.Platform,
+					})
+				}
+			case "func":
+				if id, ok := bs.APIsByFile[file][d.Name]; ok {
+					m := d.Members[0]
+					bs.callables[m.Name] = append(bs.callables[m.Name], callable{
+						file: file, owner: file, name: m.Name, params: m.Params, result: m.Result, apiID: id, builtin: true, async: m.IsAsync, resultType: m.resultNode,
+						platform: d.Platform,
+					})
+				}
 			}
-		}
-		for _, decl := range findChildren(h, "defineComponent") {
-			header := findChild(decl, "defineComponentHeader")
-			name := domainTypeName(findChild(findChild(header, "componentDecl"), "domainType"))
-			if name != "" {
-				bs.components[name] = true
-				bs.componentBases[name] = append(bs.componentBases[name], componentBases(decl)...)
-				bs.readBuiltinProperties(file, name, findChild(findChild(header, "componentDecl"), "componentBlockDecl"))
-			}
-		}
-		for _, decl := range findChildren(h, "defineEnum") {
-			d := enumDecl(decl)
-			bs.enumDecls[d.Name] = append(bs.enumDecls[d.Name], builtinEnum{file, d})
-		}
-		for _, decl := range findChildren(h, "defineAlias") {
-			header := findChild(decl, "defineAliasHeader")
-			name := identOf(findChild(header, "qualifiedIdent"))
-			if name != "" {
-				bs.aliases[name] = append(bs.aliases[name], aliasAlternatives(findChild(header, "aliasStmt")))
-			}
-		}
-		for _, decl := range findChildren(h, "defineEvent") {
-			m := memberFromEvent(decl)
-			if id := events[m.Name]; id != 0 {
-				bs.listeners[m.Name] = append(bs.listeners[m.Name], listenerSignature{
-					module: file, id: id, params: m.Params, platform: declarationPlatform(decl),
-				})
-			}
-		}
-		for _, decl := range findChildren(h, "defineFunc") {
-			m := memberFromFunc(decl)
-			id, ok := apis[m.Name]
-			if !ok {
-				continue
-			}
-			bs.callables[m.Name] = append(bs.callables[m.Name], callable{
-				file: file, owner: file, name: m.Name, params: m.Params, result: m.Result, apiID: id, builtin: true, async: m.IsAsync, resultType: m.resultNode,
-				platform: declarationPlatform(decl),
-			})
 		}
 		return nil
 	})

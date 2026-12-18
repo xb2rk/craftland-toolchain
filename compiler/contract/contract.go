@@ -14,7 +14,7 @@ import (
 // Generator identity for bundles produced by this repository.
 const (
 	GeneratorName    = "craftland-emitter"
-	GeneratorVersion = "0.1.0-r1"
+	GeneratorVersion = "0.1.0-r7"
 	SchemaVersion    = "ob56-wire-1"
 	ValidatorVersion = "r1"
 )

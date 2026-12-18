@@ -22,7 +22,7 @@ type gnode struct {
 	Children []*gnode
 }
 
-func dumpTree(t antlr.Tree) *gnode {
+func dumpTree(t antlr.Tree, ruleNames []string) *gnode {
 	if tn, ok := t.(antlr.TerminalNode); ok {
 		sym := tn.GetSymbol()
 		return &gnode{Tok: sym.GetText(), TokType: sym.GetTokenType(), Channel: sym.GetChannel(), Line: sym.GetLine(), Col: sym.GetColumn()}
@@ -31,14 +31,21 @@ func dumpTree(t antlr.Tree) *gnode {
 	if !ok {
 		return &gnode{Rule: reflect.TypeOf(t).String()}
 	}
-	name := reflect.TypeOf(t).String()
-	name = name[strings.LastIndex(name, ".")+1:]
-	name = strings.TrimPrefix(name, "*")
-	name = strings.TrimSuffix(name, "Context")
-	rule := strings.ToLower(name[:1]) + name[1:]
+	var rule string
+	if index := rc.GetRuleIndex(); index >= 0 && index < len(ruleNames) {
+		rule = ruleNames[index]
+	} else {
+		name := reflect.TypeOf(t).String()
+		name = name[strings.LastIndex(name, ".")+1:]
+		name = strings.TrimSuffix(strings.TrimPrefix(name, "*"), "Context")
+		rule = strings.ToLower(name[:1]) + name[1:]
+	}
 	n := &gnode{Rule: rule}
-	for i := 0; i < rc.GetChildCount(); i++ {
-		n.Children = append(n.Children, dumpTree(rc.GetChild(i)))
+	if children := rc.GetChildren(); len(children) != 0 {
+		n.Children = make([]*gnode, len(children))
+		for i, child := range children {
+			n.Children[i] = dumpTree(child, ruleNames)
+		}
 	}
 	return n
 }
@@ -62,6 +69,8 @@ type Member struct {
 	Col        int    `json:"col,omitempty"`
 	Owner      string `json:"owner,omitempty"`
 	IsAsync    bool   `json:"isAsync,omitempty"`
+	platform   string
+	readOnly   bool
 }
 
 type Param struct {
@@ -79,12 +88,13 @@ type Decl struct {
 	Kind           string `json:"kind"` // type|enum|tuple|alias|funcpoint|component|graph|func|event
 	SigHash        string `json:"sigHash,omitempty"`
 	TargetText     string `json:"targetText,omitempty"`
-	aliasTypes     []string
+	aliasExpr      *gnode
 	functionHeader *gnode
 	file           string
 	nominalBase    string
 	componentBases []string
 	acceptedTypes  []string
+	notNull        bool
 	IsStatic       bool     `json:"isStatic,omitempty"`
 	Platform       string   `json:"platform,omitempty"` // client|server from [platform_*] decorator
 	Members        []Member `json:"members,omitempty"`
@@ -110,9 +120,10 @@ type FileIndex struct {
 }
 
 type ProjectIndex struct {
-	Files   map[string]*FileIndex `json:"files"`
-	Order   []string              `json:"order"`
-	profile *bundleProfile
+	Files        map[string]*FileIndex `json:"files"`
+	Order        []string              `json:"order"`
+	profile      *bundleProfile
+	declarations *declarationRegistry
 }
 
 func chan0Toks(n *gnode, out *[]*gnode) {
@@ -261,6 +272,11 @@ func unquoteStringTok(n *gnode) string {
 // memberFromField builds a Member from a fieldDecl node.
 func nominalTypeDecl(n *gnode) Decl {
 	d := Decl{Kind: "type"}
+	for _, decorator := range findChildren(n, "decoratorForTypeDecl") {
+		if tokTextJoined(decorator) == "[notnull]" {
+			d.notNull = true
+		}
+	}
 	h := findChild(n, "defineTypeHeader")
 	if h == nil {
 		return d
@@ -413,6 +429,14 @@ func collectMembers(block *gnode) []Member {
 			return
 		}
 		switch n.Rule {
+		case "componentFieldDecl", "propertyDecl":
+			m := memberFromField(findChild(n, "fieldDecl"))
+			m.platform = declarationPlatform(n)
+			for _, decorator := range findChildren(n, "decoratorForFieldDecl") {
+				m.readOnly = m.readOnly || findChild(decorator, "decoratorReadOnlyDecl") != nil
+			}
+			out = append(out, m)
+			return
 		case "fieldDecl":
 			out = append(out, memberFromField(n))
 			return

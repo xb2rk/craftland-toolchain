@@ -11,28 +11,61 @@ import (
 // Stock uses the plain component ID for slots and parameter metadata.
 // A function returning a component-qualified entity carries the ID of
 // the corresponding entity type allocated within this generation.
-func entityReturnClass(typ string, bs *builtinSymbol, e *editorSnapshot) string {
-	owner, open := strings.CutPrefix(typ, "entity<")
+func (c *graphCtx) entityReturnClass(t sourceType, e *editorSnapshot) string {
+	class, _ := c.entityReturnBinding(t, e)
+	return class
+}
+
+func (c *graphCtx) entityReturnBinding(t sourceType, e *editorSnapshot) (string, uint64) {
+	owner, open := strings.CutPrefix(t.text, "entity<")
 	owner, close := strings.CutSuffix(owner, ">")
 	if !open || !close {
-		return ""
+		return "", 0
 	}
+	if decl, ok := c.visibleDeclAt(t.file, "component", owner); ok {
+		var id uint64
+		if c.alloc != nil {
+			id = c.alloc.Types[decl.Name]
+		}
+		return "runtime:entity:" + decl.file + "#" + decl.Name, id
+	}
+	qualifier, name := qualifiedDeclaration(owner)
 	var id uint64
-	if bs.components[owner] {
-		id = bs.TypesByName[owner]
-	} else if e != nil {
-		id = e.components[owner]
+	if qualifier == "" {
+		if c.bs.components[name] {
+			id = c.bs.TypesByName[name]
+		} else if e != nil {
+			id = e.components[name]
+		}
+	} else {
+		r := c.declarations()
+		if d, ok := r.external(t.file, builtinDeclaration, "component", owner, false); ok {
+			id = c.bs.componentMirror[d.file][name].ID
+		} else if e != nil {
+			if _, ok := r.external(t.file, editorDeclaration, "component", owner, false); ok {
+				id = e.components[name]
+			}
+		}
 	}
 	if id == 0 {
-		return ""
+		return "", 0
 	}
-	switch owner {
+	switch name {
 	case "Entity":
-		return "runtime:thisEntity"
+		return "runtime:thisEntity", id
 	case "Global":
-		return "runtime:globalEntity"
+		return "runtime:globalEntity", id
 	}
-	return "runtime:entity:" + strconv.FormatUint(id, 10)
+	return "runtime:entity:" + strconv.FormatUint(id, 10), id
+}
+
+// A declared return and a caller share the type projection. Their respective
+// no-result markers differ, and discarding a result preserves its type.
+func (c *graphCtx) callableReturnID(result sourceType, noResult uint64) uint64 {
+	if result.text == "" {
+		return noResult
+	}
+	return c.returnTypeID(result)
 }
 
 func (c *graphCtx) returnTypeID(t sourceType) uint64 {
@@ -47,7 +80,7 @@ func (c *graphCtx) returnTypeID(t sourceType) uint64 {
 		if id := c.alloc.editor.types[typ]; c.alloc.editor.enumTypes[id] == typ && id != 0 {
 			return id
 		}
-		if key := entityReturnClass(typ, c.bs, c.alloc.editor); key != "" {
+		if key := c.entityReturnClass(t, c.alloc.editor); key != "" {
 			return c.internType(key, "entity", nil)
 		}
 		if key := c.functionResultClass(t); key != "" {
@@ -55,12 +88,14 @@ func (c *graphCtx) returnTypeID(t sourceType) uint64 {
 		}
 	}
 	if c.builtinEnumStorage(file, typ) != 0 {
-		name := typ[strings.LastIndex(typ, ".")+1:]
-		if id := c.bs.EnumsByName[name]; id != 0 {
-			return id
+		if d, ok := c.declarations().external(file, builtinDeclaration, "enum", typ, true); ok {
+			id := c.bs.EnumsByFile[d.file][d.Name]
+			if id != 0 {
+				return id
+			}
 		}
 	}
-	return c.storageTypeIDAt(file, typ)
+	return c.storageTypeIDFor(file, t)
 }
 
 type builtinReturnKey struct {
@@ -73,7 +108,7 @@ type builtinReturnKey struct {
 func bindStockReturnTypes(graphs map[string]*wire.Msg, idx *ProjectIndex, bs *builtinSymbol, e *editorSnapshot, ids bindings) error {
 	ctx := graphCtx{idx: idx, bs: bs}
 	classOf := func(typ sourceType) string {
-		if key := entityReturnClass(typ.text, bs, e); key != "" {
+		if key := ctx.entityReturnClass(typ, e); key != "" {
 			return key
 		}
 		return ctx.functionResultClass(typ)

@@ -190,7 +190,11 @@ func allocateWithEditor(idx *ProjectIndex, seed uint64, e *editorSnapshot) *allo
 		}
 		for _, d := range fi.Decls {
 			switch d.Kind {
-			case "type", "enum", "alias", "funcpoint", "component":
+			case "type":
+				if e == nil && d.Name != "" {
+					alloc(res.Types, "type", d.Name, file)
+				}
+			case "enum", "alias", "funcpoint", "component":
 				// Stock TypeByID has no graph names (registration string
 				// space) and no tuple names (tuples are structural).
 				if d.Name != "" {

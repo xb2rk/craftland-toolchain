@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -16,26 +17,27 @@ const editorGenLibrary = "EditorGenLib.fcc"
 type editorProperty struct {
 	owner, id            uint64
 	component, name, typ string
+	library              string
 }
 
 type editorSnapshot struct {
-	profile     *generation.Context
-	contract    emitterContract
-	prefix      []byte
-	files       map[string]string
-	types       map[string]uint64
-	reserved    map[uint64]bool
-	props       map[uint64]editorProperty
-	enums       map[string]map[string]enumValue
-	enumBases   map[string]string
-	enumStorage map[string]uint64
-	enumTypes   map[uint64]string
-	components  map[string]uint64
-	events      map[string]listenerSignature
-	graphs      map[string]editorGraph
-	graphIDs    map[string]editorGraph
-	libraries   []string
-	directory   string
+	profile          *generation.Context
+	contract         emitterContract
+	prefix           []byte
+	files            map[string]string
+	types            map[string]uint64
+	reserved         map[uint64]bool
+	props            map[uint64]editorProperty
+	enums            map[string]map[string]enumValue
+	enumBases        map[string]string
+	enumStorage      map[string]uint64
+	enumTypes        map[uint64]string
+	components       map[string]uint64
+	events           map[string]listenerSignature
+	graphs           map[string]editorGraph
+	graphIDs         map[string]editorGraph
+	directory        string
+	declarationFiles map[string]*FileIndex
 }
 
 type editorSymbols struct {
@@ -71,7 +73,7 @@ type editorSymbols struct {
 	}
 }
 
-func parseEditorSnapshot(ctx *generation.Context, data, library []byte) (*editorSnapshot, error) {
+func parseEditorSnapshot(ctx *generation.Context, data, library []byte, dir string) (*editorSnapshot, error) {
 	var doc editorSymbols
 	if err := json.Unmarshal(data, &doc); err != nil {
 		return nil, err
@@ -92,51 +94,7 @@ func parseEditorSnapshot(ctx *generation.Context, data, library []byte) (*editor
 	if fi.ParseErrs != 0 {
 		return nil, fmt.Errorf("%s: %d syntax errors", editorGenLibrary, fi.ParseErrs)
 	}
-	members := map[string]map[string]string{}
-	editorEnums := map[string]map[string]bool{}
-	sourceEnums := map[string]Decl{}
-	sourceEvents := map[string]Decl{}
-	sourceGraphs := map[string]Decl{}
-	for _, d := range fi.Decls {
-		if d.Kind == "graph" && d.IsStatic {
-			if _, exists := sourceGraphs[d.Name]; exists {
-				return nil, fmt.Errorf("ambiguous EditorGen graph %s", d.Name)
-			}
-			sourceGraphs[d.Name] = d
-		}
-		if d.Kind == "event" {
-			if _, exists := sourceEvents[d.Name]; exists {
-				return nil, fmt.Errorf("ambiguous EditorGen event %s", d.Name)
-			}
-			sourceEvents[d.Name] = d
-		}
-		if d.Kind == "enum" {
-			sourceEnums[d.Name] = d
-			fields := map[string]bool{}
-			for _, m := range d.Members {
-				if m.Kind == "enum-member" {
-					fields[m.Name] = true
-				}
-			}
-			editorEnums[d.Name] = fields
-		}
-		if d.Kind != "component" {
-			continue
-		}
-		if members[d.Name] != nil {
-			return nil, fmt.Errorf("ambiguous EditorGen component %s", d.Name)
-		}
-		members[d.Name] = map[string]string{}
-		for _, m := range d.Members {
-			if m.Kind != "field" {
-				continue
-			}
-			if m.Name == "" || m.TypeText == "" || members[d.Name][m.Name] != "" {
-				return nil, fmt.Errorf("invalid EditorGen field %s.%s", d.Name, m.Name)
-			}
-			members[d.Name][m.Name] = m.TypeText
-		}
-	}
+	e.declarationFiles = map[string]*FileIndex{editorGenLibrary: fi}
 	owners := map[uint64]string{}
 	eventNames := map[uint64]string{}
 	files := map[string]bool{}
@@ -145,11 +103,25 @@ func parseEditorSnapshot(ctx *generation.Context, data, library []byte) (*editor
 			return nil, fmt.Errorf("invalid EditorGen library identity %q", f.Path)
 		}
 		files[f.Path] = true
-		e.libraries = append(e.libraries, f.Path)
-		if f.Path == editorGenLibrary {
-			if err := e.pairGraphDeclarations(f.Path, sourceGraphs, f.Symbol.Graphs); err != nil {
-				return nil, err
+		module := fi
+		if f.Path != editorGenLibrary {
+			raw, err := os.ReadFile(filepath.Join(dir, f.Path))
+			if err != nil {
+				return nil, fmt.Errorf("pair EditorGen library %s: %w", f.Path, err)
 			}
+			module = indexFile(f.Path, string(raw))
+			if module.ParseErrs != 0 {
+				return nil, fmt.Errorf("%s: %d syntax errors", f.Path, module.ParseErrs)
+			}
+			e.files[f.Path] = digestHex(raw)
+			e.declarationFiles[f.Path] = module
+		}
+		declarations, err := editorFileDeclarations(module)
+		if err != nil {
+			return nil, err
+		}
+		if err := e.pairGraphDeclarations(f.Path, declarations.graphs, f.Symbol.Graphs); err != nil {
+			return nil, err
 		}
 		for _, c := range f.Symbol.Components {
 			if err := e.addType(c.Name, c.ID); err != nil {
@@ -162,11 +134,11 @@ func parseEditorSnapshot(ctx *generation.Context, data, library []byte) (*editor
 			e.components[c.Name] = c.ID
 			seen := map[string]bool{}
 			for _, p := range c.Props {
-				typ := members[c.Name][p.Name]
-				if f.Path != editorGenLibrary || p.ID == 0 || typ == "" || seen[p.Name] || e.props[p.ID].id != 0 {
+				typ := declarations.members[c.Name][p.Name]
+				if p.ID == 0 || typ == "" || seen[p.Name] || e.props[p.ID].id != 0 {
 					return nil, fmt.Errorf("invalid EditorGen property %s.%s (%d)", c.Name, p.Name, p.ID)
 				}
-				e.props[p.ID] = editorProperty{c.ID, p.ID, c.Name, p.Name, typ}
+				e.props[p.ID] = editorProperty{c.ID, p.ID, c.Name, p.Name, typ, f.Path}
 				seen[p.Name] = true
 				e.reserved[p.ID] = true
 			}
@@ -175,13 +147,10 @@ func parseEditorSnapshot(ctx *generation.Context, data, library []byte) (*editor
 			if err := e.addType(n.Name, uint64(n.ID)); err != nil {
 				return nil, err
 			}
-			if f.Path != editorGenLibrary {
-				continue
-			}
 			// Positive generated enums can carry their values in the pinned
 			// declaration even when the symbol mirror has only the type ID.
 			if n.ID >= 0 {
-				d, declared := sourceEnums[n.Name]
+				d, declared := declarations.enums[n.Name]
 				if len(n.Items) != 0 || !declared {
 					continue
 				}
@@ -203,7 +172,7 @@ func parseEditorSnapshot(ctx *generation.Context, data, library []byte) (*editor
 					if old := e.enumTypes[id]; old != "" && old != n.Name {
 						return nil, fmt.Errorf("ambiguous EditorGen enum %d", id)
 					}
-					e.enums[n.Name] = items
+					e.enums[editorSymbolSite(f.Path, n.Name)] = items
 					base := enumBaseName(d)
 					e.enumBases[n.Name] = base
 					if base == "" {
@@ -216,7 +185,7 @@ func parseEditorSnapshot(ctx *generation.Context, data, library []byte) (*editor
 			items := map[string]enumValue{}
 			duplicates := map[string]bool{}
 			for _, item := range n.Items {
-				if !editorEnums[n.Name][item.Name] {
+				if !declarations.enumMembers[n.Name][item.Name] {
 					continue
 				}
 				if _, exists := items[item.Name]; exists {
@@ -236,18 +205,15 @@ func parseEditorSnapshot(ctx *generation.Context, data, library []byte) (*editor
 				delete(items, name)
 			}
 			if len(items) > 0 {
-				e.enums[n.Name] = items
-				e.enumBases[n.Name] = enumBaseName(sourceEnums[n.Name])
+				e.enums[editorSymbolSite(f.Path, n.Name)] = items
+				e.enumBases[n.Name] = enumBaseName(declarations.enums[n.Name])
 			}
 		}
 		for _, n := range f.Symbol.Events {
 			id := uint64(n.ID)
 			e.reserved[id] = true
-			if f.Path != editorGenLibrary {
-				continue
-			}
-			d, found := sourceEvents[n.Name]
-			if n.ID <= 0 || !found || e.events[n.Name].id != 0 || eventNames[id] != "" {
+			d, found := declarations.events[n.Name]
+			if n.ID <= 0 || !found || e.events[editorSymbolSite(f.Path, n.Name)].id != 0 || eventNames[id] != "" {
 				return nil, fmt.Errorf("unpaired EditorGen event %s (%d)", n.Name, n.ID)
 			}
 			for _, p := range d.Params {
@@ -255,7 +221,7 @@ func parseEditorSnapshot(ctx *generation.Context, data, library []byte) (*editor
 					return nil, fmt.Errorf("unpaired EditorGen parameter for %s", n.Name)
 				}
 			}
-			e.events[n.Name] = listenerSignature{module: f.Path, id: id, params: d.Params}
+			e.events[editorSymbolSite(f.Path, n.Name)] = listenerSignature{module: f.Path, id: id, params: d.Params, platform: d.Platform}
 			eventNames[id] = n.Name
 		}
 		for _, n := range f.Symbol.APIs {
@@ -263,6 +229,62 @@ func parseEditorSnapshot(ctx *generation.Context, data, library []byte) (*editor
 		}
 	}
 	return e, nil
+}
+
+type editorDeclarations struct {
+	members     map[string]map[string]string
+	enumMembers map[string]map[string]bool
+	enums       map[string]Decl
+	events      map[string]Decl
+	graphs      map[string]Decl
+}
+
+func editorFileDeclarations(fi *FileIndex) (editorDeclarations, error) {
+	result := editorDeclarations{
+		members: map[string]map[string]string{}, enumMembers: map[string]map[string]bool{},
+		enums: map[string]Decl{}, events: map[string]Decl{}, graphs: map[string]Decl{},
+	}
+	for _, d := range fi.Decls {
+		if d.Kind == "graph" && d.IsStatic {
+			if _, exists := result.graphs[d.Name]; exists {
+				return result, fmt.Errorf("ambiguous EditorGen graph %s", d.Name)
+			}
+			result.graphs[d.Name] = d
+		}
+		if d.Kind == "event" {
+			if _, exists := result.events[d.Name]; exists {
+				return result, fmt.Errorf("ambiguous EditorGen event %s", d.Name)
+			}
+			result.events[d.Name] = d
+		}
+		if d.Kind == "enum" {
+			result.enums[d.Name] = d
+			fields := map[string]bool{}
+			for _, m := range d.Members {
+				if m.Kind == "enum-member" {
+					fields[m.Name] = true
+				}
+			}
+			result.enumMembers[d.Name] = fields
+		}
+		if d.Kind != "component" {
+			continue
+		}
+		if result.members[d.Name] != nil {
+			return result, fmt.Errorf("ambiguous EditorGen component %s", d.Name)
+		}
+		result.members[d.Name] = map[string]string{}
+		for _, m := range d.Members {
+			if m.Kind != "field" {
+				continue
+			}
+			if m.Name == "" || m.TypeText == "" || result.members[d.Name][m.Name] != "" {
+				return result, fmt.Errorf("invalid EditorGen field %s.%s", d.Name, m.Name)
+			}
+			result.members[d.Name][m.Name] = m.TypeText
+		}
+	}
+	return result, nil
 }
 
 func (e *editorSnapshot) addType(name string, id uint64) error {
@@ -274,10 +296,17 @@ func (e *editorSnapshot) addType(name string, id uint64) error {
 	return nil
 }
 
-func (e *editorSnapshot) findProp(owner, name string) (editorProperty, bool) {
+func editorSymbolSite(file, name string) string { return file + "\x00" + name }
+
+func editorSymbolName(site string) string {
+	_, name, _ := strings.Cut(site, "\x00")
+	return name
+}
+
+func (e *editorSnapshot) findProp(library, owner, name string) (editorProperty, bool) {
 	var found editorProperty
 	for _, p := range e.props {
-		if p.name == name && (p.component == owner || e.profile.OwnerMatches(p.owner, owner)) {
+		if (library == "" || p.library == library) && p.name == name && (p.component == owner || e.profile.OwnerMatches(p.owner, owner)) {
 			if found.id != 0 {
 				return editorProperty{}, false
 			}

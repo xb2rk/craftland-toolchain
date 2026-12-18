@@ -177,38 +177,6 @@ func (r *treeReader) readStringStringMap() (map[string]string, error) {
 	return readStringValues(r, r.readString)
 }
 
-func (w *treeWriter) putStringStringListMap(m map[string][][]string) error {
-	return putStringValues(w, m, func(v [][]string) error {
-		w.putCount(len(v), v == nil)
-		for _, item := range v {
-			w.putStringSlice(item)
-		}
-		return nil
-	})
-}
-
-func (r *treeReader) readStringStringListMap() (map[string][][]string, error) {
-	return readStringValues(r, func() ([][]string, error) {
-		n, isNil, err := r.readCount()
-		if err != nil {
-			return nil, err
-		}
-		if isNil {
-			return nil, nil
-		}
-		if n > len(r.data)-r.pos {
-			return nil, errors.New("cache list invalid")
-		}
-		out := make([][]string, n)
-		for i := range out {
-			if out[i], err = r.readStringSlice(); err != nil {
-				return nil, err
-			}
-		}
-		return out, nil
-	})
-}
-
 func (w *treeWriter) putBytes(b []byte) {
 	w.putCount(len(b), b == nil)
 	w.buf = append(w.buf, b...)
@@ -436,6 +404,8 @@ func (w *treeWriter) putMember(m Member, nodes *int) error {
 	w.putInt(m.Col)
 	w.putString(m.Owner)
 	w.putBool(m.IsAsync)
+	w.putBool(m.readOnly)
+	w.putString(m.platform)
 	return nil
 }
 
@@ -493,6 +463,12 @@ func (r *treeReader) readMember(nodes *int) (Member, error) {
 	if m.IsAsync, err = r.readBool(); err != nil {
 		return m, err
 	}
+	if m.readOnly, err = r.readBool(); err != nil {
+		return m, err
+	}
+	if m.platform, err = r.readString(); err != nil {
+		return m, err
+	}
 	return m, nil
 }
 
@@ -501,13 +477,16 @@ func (w *treeWriter) putDecl(d Decl, nodes *int) error {
 	w.putString(d.Kind)
 	w.putString(d.SigHash)
 	w.putString(d.TargetText)
-	w.putStringSlice(d.aliasTypes)
+	if err := w.putMaybeNode(d.aliasExpr, nodes); err != nil {
+		return err
+	}
 	if err := w.putMaybeNode(d.functionHeader, nodes); err != nil {
 		return err
 	}
 	w.putString(d.nominalBase)
 	w.putStringSlice(d.componentBases)
 	w.putStringSlice(d.acceptedTypes)
+	w.putBool(d.notNull)
 	w.putBool(d.IsStatic)
 	w.putString(d.Platform)
 	w.putCount(len(d.Members), d.Members == nil)
@@ -538,7 +517,7 @@ func (r *treeReader) readDecl(nodes *int) (Decl, error) {
 	if d.TargetText, err = r.readString(); err != nil {
 		return d, err
 	}
-	if d.aliasTypes, err = r.readStringSlice(); err != nil {
+	if d.aliasExpr, err = r.readMaybeNode(nodes); err != nil {
 		return d, err
 	}
 	if d.functionHeader, err = r.readMaybeNode(nodes); err != nil {
@@ -551,6 +530,9 @@ func (r *treeReader) readDecl(nodes *int) (Decl, error) {
 		return d, err
 	}
 	if d.acceptedTypes, err = r.readStringSlice(); err != nil {
+		return d, err
+	}
+	if d.notNull, err = r.readBool(); err != nil {
 		return d, err
 	}
 	if d.IsStatic, err = r.readBool(); err != nil {
@@ -583,6 +565,14 @@ func (r *treeReader) readDecl(nodes *int) (Decl, error) {
 		return d, err
 	}
 	return d, nil
+}
+
+func (w *treeWriter) putDeclarationFiles(files map[string]*FileIndex, nodes *int) error {
+	return putStringValues(w, files, func(fi *FileIndex) error { return w.putFileIndex(fi, nodes) })
+}
+
+func (r *treeReader) readDeclarationFiles(nodes *int) (map[string]*FileIndex, error) {
+	return readStringValues(r, func() (*FileIndex, error) { return r.readFileIndex(nodes) })
 }
 
 func (w *treeWriter) putFileIndex(fi *FileIndex, nodes *int) error {

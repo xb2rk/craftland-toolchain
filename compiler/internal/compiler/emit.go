@@ -19,32 +19,30 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
-	"math"
 	"os"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 
 	wire "craftland/compiler/internal/compwire"
 )
 
 type builtinSymbol struct {
-	TypesByName     map[string]uint64
-	EnumsByName     map[string]uint64
-	APIsByFile      map[string]map[string]uint64 // basename(.fcc) -> api name -> ID
-	EventsByFile    map[string]map[string]uint64
-	callables       map[string][]callable
-	libraries       map[string]bool
-	components      map[string]bool
-	componentBases  map[string][]string
-	listeners       map[string][]listenerSignature
-	enumDecls       map[string][]builtinEnum
-	aliases         map[string][][]string
-	nominalBases    map[string]string
-	componentMirror map[string]map[string]builtinComponent
-	properties      map[string][]builtinProperty
-	propertyNames   map[uint64]string
+	TypesByName      map[string]uint64
+	EnumsByName      map[string]uint64
+	EnumsByFile      map[string]map[string]uint64
+	APIsByFile       map[string]map[string]uint64 // basename(.fcc) -> api name -> ID
+	EventsByFile     map[string]map[string]uint64
+	callables        map[string][]callable
+	libraries        map[string]bool
+	components       map[string]bool
+	componentBases   map[string][]string
+	listeners        map[string][]listenerSignature
+	nominalBases     map[string]string
+	componentMirror  map[string]map[string]builtinComponent
+	properties       map[string][]builtinProperty
+	propertyNames    map[uint64]string
+	declarationFiles map[string]*FileIndex
 }
 
 type builtinComponent struct {
@@ -89,6 +87,7 @@ func loadBuiltinSymbol(path string) (*builtinSymbol, error) {
 	bs := &builtinSymbol{
 		TypesByName:     map[string]uint64{},
 		EnumsByName:     map[string]uint64{},
+		EnumsByFile:     map[string]map[string]uint64{},
 		APIsByFile:      map[string]map[string]uint64{},
 		EventsByFile:    map[string]map[string]uint64{},
 		componentMirror: map[string]map[string]builtinComponent{},
@@ -110,8 +109,17 @@ func loadBuiltinSymbol(path string) (*builtinSymbol, error) {
 			components[c.Name] = c
 		}
 		for _, e := range fs.Symbol.Enums {
-			if _, dup := bs.EnumsByName[e.Name]; !dup {
+			if bs.EnumsByFile[base] == nil {
+				bs.EnumsByFile[base] = map[string]uint64{}
+			}
+			if old, dup := bs.EnumsByFile[base][e.Name]; dup && old != e.ID {
+				return nil, fmt.Errorf("ambiguous enum %q in builtin library %s", e.Name, base)
+			}
+			bs.EnumsByFile[base][e.Name] = e.ID
+			if old, dup := bs.EnumsByName[e.Name]; !dup {
 				bs.EnumsByName[e.Name] = e.ID
+			} else if old != e.ID {
+				bs.EnumsByName[e.Name] = 0
 			}
 		}
 		if len(fs.Symbol.APIs) > 0 {
@@ -141,21 +149,117 @@ func loadBuiltinSymbol(path string) (*builtinSymbol, error) {
 			bs.EventsByFile[base] = m
 		}
 	}
+	if err := validateBuiltinScalars(bs); err != nil {
+		return nil, err
+	}
+	if err := validateIntrinsics(bs); err != nil {
+		return nil, err
+	}
 	return bs, nil
 }
 
-// Stable builtin scalar IDs (BuiltinSymbol Components section):
+// Pinned builtin scalar IDs for OB56 1.14.0 (BuiltinSymbol Components
+// in StdLibrary.fcc). These constants are the expected ABI values;
+// validateBuiltinScalars derives the actual IDs from the pinned
+// mirror on every load/decode and fails closed on drift instead of
+// silently renumbering the wire format (audit B-01). Vector2, Color
+// and Component are optional because the minimal hermetic fixture
+// omits them; when present their IDs must still match.
 const (
 	scalarObject  = 0
 	scalarBool    = 2
 	scalarInt     = 3
 	scalarFloat   = 4
 	scalarString  = 5
+	scalarVector3 = 6
+	scalarVector2 = 159
 	scalarColor   = 87 // StdLibrary component Color
 	scalarInt64   = 108
 	componentBase = 164
 	enumBaseInt   = scalarInt
 )
+
+var pinnedScalars = []struct {
+	name     string
+	id       uint64
+	required bool
+}{
+	{"object", scalarObject, true},
+	{"bool", scalarBool, true},
+	{"int", scalarInt, true},
+	{"float", scalarFloat, true},
+	{"string", scalarString, true},
+	{"Vector3", scalarVector3, true},
+	{"int64", scalarInt64, true},
+	{"Vector2", scalarVector2, false},
+	{"Color", scalarColor, false},
+	{"Component", componentBase, false},
+	// Identity types whose mirror IDs drive enum boxing; optional for
+	// the minimal hermetic fixture, pinned when present.
+	{"Type", 1027, false},
+	{"EventID", 358, false},
+	{"Property", 180, false},
+}
+
+func validateIntrinsics(bs *builtinSymbol) error {
+	for family, spec := range collectionAPIs {
+		lib, present := bs.APIsByFile[spec.library]
+		if !present {
+			continue
+		}
+		for _, name := range []string{spec.read, spec.write} {
+			if lib[name] == 0 {
+				return fmt.Errorf("builtin intrinsic %s.%s missing from pinned mirror (family %s)", spec.library, name, family)
+			}
+		}
+		for _, cand := range bs.callables[spec.read] {
+			if cand.file == spec.library && !callableMatchesSignature(cand, spec.readParams, spec.readReturn) {
+				return fmt.Errorf("builtin intrinsic %s.%s signature drifted from stock native signature (family %s)", spec.library, spec.read, family)
+			}
+		}
+		for _, cand := range bs.callables[spec.write] {
+			if cand.file == spec.library && !callableMatchesSignature(cand, spec.writeParams, spec.writeReturn) {
+				return fmt.Errorf("builtin intrinsic %s.%s signature drifted from stock native signature (family %s)", spec.library, spec.write, family)
+			}
+		}
+	}
+	if lib, present := bs.APIsByFile["Math.fcc"]; present {
+		for typ, spec := range vectorExpressions {
+			names := []string{spec.constructor}
+			for _, axis := range spec.axes {
+				names = append(names, axis.read, axis.write)
+			}
+			for _, name := range spec.binary {
+				names = append(names, name)
+			}
+			for _, name := range names {
+				if lib[name] == 0 {
+					return fmt.Errorf("builtin intrinsic Math.fcc.%s missing from pinned mirror (type %s)", name, typ)
+				}
+			}
+		}
+	}
+	return nil
+}
+
+func validateBuiltinScalars(bs *builtinSymbol) error {
+	if bs == nil {
+		return fmt.Errorf("builtin symbol is nil")
+	}
+	for _, s := range pinnedScalars {
+		id, ok := bs.TypesByName[s.name]
+		if !ok {
+			if s.required {
+				return fmt.Errorf("builtin scalar %q missing from pinned mirror", s.name)
+			}
+			continue
+		}
+		if id != s.id {
+			return fmt.Errorf("builtin scalar %q id=%d, want pinned OB56 id=%d", s.name, id, s.id)
+		}
+	}
+	return nil
+}
 
 type emitCtx struct {
 	alloc         *allocResult
@@ -165,6 +269,7 @@ type emitCtx struct {
 	file          string
 	assemblyTypes map[uint64]*wire.Msg
 	usedDerived   map[string]derivedType
+	typeOperands  map[*wire.Msg]uint64
 }
 
 func (c *emitCtx) recordDerived(key string) {
@@ -192,10 +297,87 @@ func (c *emitCtx) unres(what string) {
 //   - project type names         -> allocator ID
 //   - anything else              -> 0 + unresolved recorded (never guessed)
 func (c *emitCtx) typeIDOf(text string) uint64 {
+	return c.typeIDOfSource(sourceType{text: strings.TrimSpace(text), file: c.file})
+}
+
+// typeIDOfSource resolves a carried sourceType on the assembly path:
+// derived shapes key by spelling, collections and entity<...> are
+// recognized from the parsed node when present, and everything else
+// goes through the scoped namedTypeID lookup in baseTypeIDOf.
+func (c *emitCtx) typeIDOfSource(t sourceType) uint64 {
+	text := strings.TrimSpace(t.text)
+	if text == "" {
+		c.unres("<empty-type>")
+		return 0
+	}
 	if id, ok := c.derivedTypeOf(text, map[string]bool{}); ok {
 		return id
 	}
+	if t.node != nil {
+		g := graphCtx{alloc: c.alloc, idx: c.idx, bs: c.bs, file: t.file}
+		if _, isFunc := g.functionSignature(t); isFunc {
+			// Stock interns a derived func shape ID for every
+			// func-typed position (fields, params, locals); intern
+			// on demand during the symbol phase, fall back to the
+			// FuncPoint carrier only after freeze on a miss.
+			if class := g.functionResultClass(t); class != "" {
+				if old, ok := c.alloc.derived[class]; ok {
+					return old.ID
+				}
+				if id := c.alloc.internType(class, "func", nil); id != 0 {
+					return id
+				}
+			}
+			return c.bs.TypesByName["FuncPoint"]
+		}
+		if family, _, _, isCollection := t.collection(); isCollection {
+			if id, ok := c.bs.TypesByName[text]; ok {
+				return id
+			}
+			return c.bs.TypesByName[family]
+		}
+		if inner := entityInnerSource(t); inner.text != "" {
+			g := graphCtx{alloc: c.alloc, idx: c.idx, bs: c.bs, file: t.file}
+			for _, instance := range []bool{true, false} {
+				if fi, decl, _, ok := g.graphImport(inner.text, instance); ok && decl != nil {
+					return c.alloc.internType("runtime:entity:"+fi.Path+"#"+decl.Name, "entity", nil)
+				}
+			}
+			return c.typeIDOfSource(inner)
+		}
+	}
+	// Node-less structural spellings (derived parts, erased intrinsic
+	// forms, EditorGen carrier names) are data-derived, not source
+	// text: handle their shape here so baseTypeIDOf stays scoped-only.
+	if strings.HasPrefix(text, "entity<") && strings.HasSuffix(text, ">") {
+		inner := sourceType{text: strings.TrimSpace(text[len("entity<") : len(text)-1]), file: t.file}
+		g := graphCtx{alloc: c.alloc, idx: c.idx, bs: c.bs, file: t.file}
+		for _, instance := range []bool{true, false} {
+			if fi, decl, _, ok := g.graphImport(inner.text, instance); ok && decl != nil {
+				return c.alloc.internType("runtime:entity:"+fi.Path+"#"+decl.Name, "entity", nil)
+			}
+		}
+		return c.typeIDOfSource(inner)
+	}
+	if strings.HasPrefix(text, "List<") || strings.HasPrefix(text, "Map<") {
+		if id, ok := c.bs.TypesByName[text]; ok {
+			return id
+		}
+		family, _, _, _ := collectionTypes(text)
+		return c.bs.TypesByName[family]
+	}
 	return c.baseTypeIDOf(text)
+}
+
+func entityInnerSource(t sourceType) sourceType {
+	et := unwrapTo(t.node, "entityT")
+	if et == nil {
+		return sourceType{}
+	}
+	if dt := findChild(et, "domainType"); dt != nil {
+		return typeAt(dt, t.file)
+	}
+	return sourceType{}
 }
 
 func (c *emitCtx) baseTypeIDOf(text string) uint64 {
@@ -204,45 +386,16 @@ func (c *emitCtx) baseTypeIDOf(text string) uint64 {
 		c.unres("<empty-type>")
 		return 0
 	}
-	if id, ok := c.bs.TypesByName[text]; ok {
-		return id
-	}
-	if id, ok := c.bs.EnumsByName[text]; ok {
-		return id
-	}
-	if id, ok := c.alloc.Types[text]; ok {
-		return id
-	}
-	if c.alloc.editor != nil {
-		if id, ok := c.alloc.editor.types[text]; ok {
+	if c.idx != nil && c.file != "" {
+		g := graphCtx{alloc: c.alloc, idx: c.idx, bs: c.bs}
+		if id, ok := g.namedTypeID(c.file, text); ok {
 			return id
 		}
 	}
-	if strings.HasPrefix(text, "entity<") && strings.HasSuffix(text, ">") {
-		return c.typeIDOf(strings.TrimSpace(text[len("entity<") : len(text)-1]))
-	}
-	if strings.HasPrefix(text, "List<") {
-		if id, ok := c.bs.TypesByName[text]; ok {
-			return id
-		}
-		return c.bs.TypesByName["List"]
-	}
-	if strings.HasPrefix(text, "Map<") {
-		if id, ok := c.bs.TypesByName[text]; ok {
-			return id
-		}
-		return c.bs.TypesByName["Map"]
-	}
-	// qualified name A.B: resolve final segment if unique in alloc/builtin
-	if i := strings.LastIndex(text, "."); i > 0 {
-		tail := text[i+1:]
-		if id, ok := c.alloc.Types[tail]; ok {
-			return id
-		}
-		if id, ok := c.bs.TypesByName[tail]; ok {
-			return id
-		}
-	}
+	// No bare-name fallback: every emitCtx now carries a declaration
+	// site (manifest/witness loops set file per iteration), so an
+	// unscoped name fails closed instead of being rescued by a global
+	// name index (audit A-06).
 	c.unres("unresolved-type:" + text)
 	return 0
 }
@@ -260,7 +413,7 @@ func emitAssemblyForFile(fi *FileIndex, ctx *emitCtx) *wire.Msg {
 		case "enum":
 			tid := ctx.alloc.Types[d.Name]
 			items, itemType, valid := enumItems(d)
-			if !valid {
+			if !valid || (d.ElementType != "" && ctx.bs.TypesByName[d.ElementType] != itemType) {
 				ctx.unres("enum-value:" + d.Name)
 			}
 			enums = append(enums, &wire.Msg{V: map[int][]any{
@@ -271,15 +424,9 @@ func emitAssemblyForFile(fi *FileIndex, ctx *emitCtx) *wire.Msg {
 			}})
 			typeMap = append(typeMap, ugcTypeMsg(1, []uint64{itemType}, tid, d.Name))
 		case "type":
-			typeMap = append(typeMap, ugcTypeMsg(1, []uint64{scalarObject}, ctx.alloc.Types[d.Name], d.Name))
+			ctx.unres("Error_IdentifierUndefined:" + d.Name)
 		case "alias":
-			// Stock encodes aliases as UgcType{declare:4, accept:[target], id, name}.
-			typeMap = append(typeMap, &wire.Msg{V: map[int][]any{
-				wire.UgcTypeFieldDeclare:       {uint64(4)},
-				wire.UgcTypeFieldAcceptTypeIDs: {[]uint64{ctx.typeIDOf(d.TargetText)}},
-				wire.UgcTypeFieldID:            {ctx.alloc.Types[d.Name]},
-				wire.UgcTypeFieldName:          {d.Name},
-			}})
+			typeMap = append(typeMap, ctx.emitAlias(d)...)
 		case "funcpoint":
 			// Function declaration types are bound from code sites. The stock
 			// header blob carries no runtime type declaration for them.
@@ -292,7 +439,17 @@ func emitAssemblyForFile(fi *FileIndex, ctx *emitCtx) *wire.Msg {
 			}
 		case "component":
 			cid := ctx.alloc.Types[d.Name]
-			typeMap = append(typeMap, ugcTypeMsg(2, []uint64{componentBase}, cid, d.Name))
+			bases := []uint64{componentBase}
+			g := graphCtx{idx: ctx.idx, alloc: ctx.alloc, bs: ctx.bs, file: fi.Path}
+			for _, base := range d.componentBases {
+				id := g.componentType(base)
+				if id == 0 || id == cid {
+					ctx.unres("unresolved component relation:" + d.Name + ":" + base)
+					continue
+				}
+				bases = append(bases, id)
+			}
+			typeMap = append(typeMap, ugcTypeMsg(2, bases, cid, d.Name))
 			propIDs := []uint64{}
 			for _, m := range d.Members {
 				if m.Kind != "field" {
@@ -300,10 +457,14 @@ func emitAssemblyForFile(fi *FileIndex, ctx *emitCtx) *wire.Msg {
 				}
 				pid := ctx.alloc.Props[d.Name+"."+m.Name]
 				propIDs = append(propIDs, pid)
+				attributes := uint64(4)
+				if m.readOnly {
+					attributes |= 32
+				}
 				pm := &wire.Msg{V: map[int][]any{
 					wire.TypePropFieldID:   {pid},
-					wire.TypePropFieldType: {ctx.assemblyPropertyType(m.TypeText)},
-					4:                      {uint64(4)},
+					wire.TypePropFieldType: {ctx.assemblyPropertyTypeFor(sourceType{text: m.TypeText, file: fi.Path, node: m.typeNode})},
+					4:                      {attributes},
 					wire.TypePropFieldName: {m.Name},
 				}}
 				if dv := defaultValueMsg(m, ctx); dv != nil {
@@ -327,7 +488,7 @@ func emitAssemblyForFile(fi *FileIndex, ctx *emitCtx) *wire.Msg {
 			var types []uint64
 			var names []any
 			for _, p := range d.Params {
-				types = append(types, ctx.typeIDOf(p.Type))
+				types = append(types, ctx.typeIDOfSource(sourceType{text: p.Type, file: file, node: p.typeNode}))
 				names = append(names, p.Name)
 			}
 			if len(types) != 0 {
@@ -391,64 +552,46 @@ func enumItems(d Decl) ([]*wire.Msg, uint64, bool) {
 	values, kind, valid := enumValues(d)
 	var items []*wire.Msg
 	for _, item := range values {
-		val := intValue(item.integer)
-		if item.isString {
-			val = strValue(item.str)
+		val := item.wireValue("", false)
+		if val == nil {
+			valid = false
+			continue
 		}
 		items = append(items, msg(map[int][]any{wire.EnumItemFieldName: s1(item.name), wire.EnumItemFieldValue: sub(val)}))
 	}
 	return items, kind, valid
 }
-func intValue(n int64) *wire.Msg {
-	return &wire.Msg{V: map[int][]any{wire.VarValueFieldIntValue: {uint64(n)}}}
-}
-func strValue(s string) *wire.Msg {
-	return &wire.Msg{V: map[int][]any{wire.VarValueFieldStringValue: {s}}}
-}
 
-// defaultValueMsg: stock emits TypeProp field 3 only when an explicit
-// default exists and it is non-nil (entity nil has none). Float defaults
-// use KFixed (wire5) — covered by literal parsing below.
+// Assembly int64 field defaults use an unboxed integer. Graph code boxes
+// explicit int64 casts.
 func defaultValueMsg(m Member, ctx *emitCtx) *wire.Msg {
 	t := strings.TrimSpace(m.InitText)
 	if t == "" {
 		return nil
 	}
 	tt := strings.TrimSpace(m.TypeText)
-	if tt == "bool" {
-		if t == "true" {
-			return &wire.Msg{V: map[int][]any{4: {uint64(1)}}}
-		}
-		return &wire.Msg{V: map[int][]any{4: {uint64(0)}}}
-	}
 	if strings.HasPrefix(tt, "entity<") {
-		return nil // nil default: absent in stock
+		return nil
 	}
-	switch {
-	case tt == "int" || tt == "int64":
-		if n, err := strconv.ParseInt(t, 0, 64); err == nil {
-			return intValue(n)
+	if tt == "Type" {
+		g := graphCtx{alloc: ctx.alloc, idx: ctx.idx, bs: ctx.bs, file: ctx.file,
+			unresolved: ctx.unresolved, typeOperands: ctx.typeOperands}
+		if value, ok := g.bindTypeValue(m.initNode); ok {
+			return g.lowerOperand(value)
 		}
-		ctx.unres(m.Name + ":default:" + t)
-		return nil
-	case tt == "float":
-		if f, err := strconv.ParseFloat(t, 64); err == nil {
-			bits := math.Float32bits(float32(f))
-			b := []byte{byte(bits), byte(bits >> 8), byte(bits >> 16), byte(bits >> 24)}
-			return &wire.Msg{V: map[int][]any{6: {b}}}
+	}
+	switch tt {
+	case "bool", "float", "string":
+		if value := encodeLiteralValue(t, tt); value != nil {
+			return value
 		}
-		ctx.unres(m.Name + ":default:" + t)
-		return nil
-	case tt == "string":
-		return strValue(strings.Trim(t, "\"`"))
 	default:
-		// enum-typed / other defaults: emit int if numeric literal
-		if n, err := strconv.ParseInt(t, 0, 64); err == nil {
-			return intValue(n)
+		if n, ok := parseIntegerLiteral(t); ok {
+			return intVal(n)
 		}
-		ctx.unres(m.Name + ":default:" + tt + "=" + t)
-		return nil
 	}
+	ctx.unres(m.Name + ":default:" + tt + "=" + t)
+	return nil
 }
 
 func msgsToAny(msgs []*wire.Msg) []any {
