@@ -1,0 +1,83 @@
+import "StdLibrary.fcc" as StdLibrary
+import "List.fcc" as List
+import "Map.fcc" as Map
+import "./Contract.fcc" as Contract
+
+[platform_server]
+static graph Probe {
+  func Get(value int) int {
+    return value
+  }
+
+  event ProbePulse(amount int) {
+    if true {
+      return
+    }
+  }
+
+  async func Pause(delay int) {
+    wait WaitForMillisecond(delay)
+  }
+
+  async func Run(goAhead bool, value int, subject entity, nums List<int>) {
+    while goAhead {
+      if goAhead {
+        continue
+      } else if !goAhead {
+        break
+      } else {
+        return
+      }
+    }
+    for i = 1, 10 {
+      if i == value {
+        break
+      }
+    }
+    for index, item in nums {
+      if index == item {
+        continue
+      }
+    }
+    start Pause(value)
+    wait Pause(value)
+    var a int = subject<FirstState>.Count
+    subject<SecondState>.Count = a
+    DispatchEvent(ProbePulse, subject, List<object>{a})
+  }
+
+  func Visit(entries Map<int,string>, target entity) {
+    for key, entry in entries {
+      if key > 0 {
+        DispatchEventWithPlatform(ProbePulse, target, PlatformType.Client, List<object>{key})
+      }
+    }
+  }
+
+  func Operators(a int, b int, x bool, y bool, subject entity) {
+    if a == b { return }
+    if a != b { return }
+    if a < b { return }
+    if a <= b { return }
+    if a > b { return }
+    if a >= b { return }
+    if x && y { return }
+    if x || y { return }
+    if !x { return }
+    var add int = a + b
+    var sub int = a - b
+    var mul int = a * b
+    var div int = a / b
+    var mod int = a % b
+    var lsh int = a << b
+    var rsh int = a >> b
+    var andBits int = a & b
+    var xorBits int = a ^ b
+    var orBits int = a | b
+    subject<FirstState>.Count += add
+    subject<SecondState>.Count -= sub
+    subject<FirstState>.Count *= mul
+    subject<SecondState>.Count /= div
+    subject<FirstState>.Count %= mod
+  }
+}

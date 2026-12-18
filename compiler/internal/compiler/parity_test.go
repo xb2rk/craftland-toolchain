@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -282,15 +283,27 @@ func canonicalElementEnums(t *testing.T, in map[string]json.RawMessage) map[stri
 func TestRejectParityInvalidWithStock(t *testing.T) {
 	compilerPath, toolchainDir := testToolchain(t)
 	editorGen := realEditorGen(t)
-	work := assembleParityWorkspace(t, "invalid", editorGen)
-	out, stockErr := runStockCompiler(t, work, compilerPath)
-	if stockErr == nil {
-		t.Fatalf("stock compiler accepted invalid fixture:\n%s", out)
-	}
-	in := loadInputsAt(t, work, filepath.Join(work, "EditorGen"), compilerPath, toolchainDir)
-	_, err := NewBackend().Compile(context.Background(), in, contract.CompileOptions{Workers: 1})
-	if err == nil {
-		t.Fatal("emitter accepted invalid fixture that stock rejected")
+	for _, name := range []string{"invalid", "invalid-event-conflict", "invalid-component-dup"} {
+		name := name
+		t.Run(name, func(t *testing.T) {
+			work := assembleParityWorkspace(t, name, editorGen)
+			out, stockErr := runStockCompiler(t, work, compilerPath)
+			if stockErr == nil {
+				t.Fatalf("stock compiler accepted invalid fixture:\n%s", out)
+			}
+			in := loadInputsAt(t, work, filepath.Join(work, "EditorGen"), compilerPath, toolchainDir)
+			bundle, err := NewBackend().Compile(context.Background(), in, contract.CompileOptions{Workers: 1})
+			if err == nil {
+				t.Fatal("emitter accepted invalid fixture that stock rejected")
+			}
+			if bundle.Validation.Valid {
+				t.Fatal("rejected compile reported a valid bundle")
+			}
+			var compileErr *CompileError
+			if !errors.As(err, &compileErr) || len(compileErr.Diagnostics) == 0 {
+				t.Fatalf("emitter rejection lacks diagnostics: %T %v", err, err)
+			}
+		})
 	}
 }
 
