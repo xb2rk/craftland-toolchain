@@ -151,6 +151,7 @@ const (
 	scalarInt     = 3
 	scalarFloat   = 4
 	scalarString  = 5
+	scalarColor   = 87 // StdLibrary component Color
 	scalarInt64   = 108
 	componentBase = 164
 	enumBaseInt   = scalarInt
@@ -315,8 +316,12 @@ func emitAssemblyForFile(fi *FileIndex, ctx *emitCtx) *wire.Msg {
 				wire.TypeCompFieldProps: {propIDs},
 			}})
 		case "event":
+			file := d.file
+			if file == "" {
+				file = fi.Path
+			}
 			ev := &wire.Msg{V: map[int][]any{
-				wire.CustomEventFieldID:   {ctx.alloc.Events[d.Name]},
+				wire.CustomEventFieldID:   {ctx.alloc.eventID(file, d.Name)},
 				wire.CustomEventFieldName: {d.Name},
 			}}
 			var types []uint64

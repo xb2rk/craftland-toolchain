@@ -204,8 +204,9 @@ func parseEditorSnapshot(ctx *generation.Context, data, library []byte) (*editor
 						return nil, fmt.Errorf("ambiguous EditorGen enum %d", id)
 					}
 					e.enums[n.Name] = items
-					e.enumBases[n.Name] = d.ElementType
-					if d.ElementType == "" {
+					base := enumBaseName(d)
+					e.enumBases[n.Name] = base
+					if base == "" {
 						e.enumStorage[n.Name] = kind
 					}
 					e.enumTypes[id] = n.Name
@@ -236,7 +237,7 @@ func parseEditorSnapshot(ctx *generation.Context, data, library []byte) (*editor
 			}
 			if len(items) > 0 {
 				e.enums[n.Name] = items
-				e.enumBases[n.Name] = sourceEnums[n.Name].ElementType
+				e.enumBases[n.Name] = enumBaseName(sourceEnums[n.Name])
 			}
 		}
 		for _, n := range f.Symbol.Events {

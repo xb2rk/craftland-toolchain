@@ -3,6 +3,7 @@ package compiler
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	wire "craftland/compiler/internal/compwire"
 )
@@ -127,8 +128,15 @@ func bindAssemblyGenerics(assemblies map[string]*wire.Msg, ids bindings, bs *bui
 			}
 		}
 	}
-	if len(generics) == 0 {
-		return nil
+	// Erased generic carriers are the assembly-level family declarations
+	// whose arguments are all "object". Their IDs are fixed by the contract
+	// and graph event witnesses may refer to them directly.
+	erased := map[uint64]struct {
+		name  string
+		parts []string
+	}{
+		assemblyGenericFamily["List"]: {"List", []string{"object"}},
+		assemblyGenericFamily["Map"]:  {"Map", []string{"object", "object"}},
 	}
 	text := map[uint64]string{}
 	for _, names := range []map[string]uint64{bs.TypesByName, bs.EnumsByName} {
@@ -141,14 +149,21 @@ func bindAssemblyGenerics(assemblies map[string]*wire.Msg, ids bindings, bs *bui
 	for id, name := range ids[typeSpace] {
 		text[id] = name
 	}
-	erased := map[uint64]string{
-		0: "object", assemblyGenericFamily["List"]: "List<object>", assemblyGenericFamily["Map"]: "Map<object,object>",
-	}
 	active := map[uint64]bool{}
+	bindName := func(id uint64, family string, parts []string) (string, error) {
+		sig, _ := json.Marshal(parts)
+		if err := ids.bind(typeSpace, id, "struct:"+family+string(sig)); err != nil {
+			return "", err
+		}
+		return family + "<" + strings.Join(parts, ",") + ">", nil
+	}
 	var bind func(uint64) (string, error)
 	bind = func(id uint64) (string, error) {
+		if id == 0 {
+			return "object", nil
+		}
 		t := generics[id]
-		if name := erased[id]; name != "" {
+		if erasedEntry, ok := erased[id]; ok {
 			if t != nil {
 				tag, _ := wire.MsgVar(t, wire.UgcTypeFieldGenericsID)
 				a, _ := wire.MsgVar(t, wire.UgcTypeFieldT0ID)
@@ -157,6 +172,11 @@ func bindAssemblyGenerics(assemblies map[string]*wire.Msg, ids bindings, bs *bui
 					return "", fmt.Errorf("invalid erased generic declaration %d", id)
 				}
 			}
+			name, err := bindName(id, erasedEntry.name, erasedEntry.parts)
+			if err != nil {
+				return "", err
+			}
+			text[id] = name
 			return name, nil
 		}
 		if t == nil || ids[typeSpace][id] != "" {
@@ -191,17 +211,18 @@ func bindAssemblyGenerics(assemblies map[string]*wire.Msg, ids bindings, bs *bui
 		default:
 			return "", fmt.Errorf("unknown assembly generic family %d", tag)
 		}
-		sig, _ := json.Marshal(parts)
-		if err := ids.bind(typeSpace, id, "struct:"+family+string(sig)); err != nil {
+		name, err := bindName(id, family, parts)
+		if err != nil {
 			return "", err
 		}
-		text[id] = family + "<" + parts[0]
-		if len(parts) == 2 {
-			text[id] += "," + parts[1]
-		}
-		text[id] += ">"
+		text[id] = name
 		delete(active, id)
-		return text[id], nil
+		return name, nil
+	}
+	for id := range erased {
+		if _, err := bind(id); err != nil {
+			return err
+		}
 	}
 	for id := range generics {
 		if _, err := bind(id); err != nil {

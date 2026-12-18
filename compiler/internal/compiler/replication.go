@@ -49,19 +49,38 @@ func (c *graphCtx) visibleDeclAt(file, kind, qualified string) (*Decl, bool) {
 		}
 	}
 	var matched *Decl
-	declarations := 0
+	declarations, visibleMatches := 0, 0
+	identicalVisible := true
 	for path, entry := range c.idx.Files {
-		for i, d := range entry.Decls {
+		for i := range entry.Decls {
+			d := &entry.Decls[i]
 			if d.Kind != kind || d.Name != name {
 				continue
 			}
 			declarations++
-			if visible[path] {
-				matched = &entry.Decls[i]
+			if !visible[path] {
+				continue
+			}
+			visibleMatches++
+			if matched == nil {
+				matched = d
+				continue
+			}
+			if kind != "event" || d.SigHash != matched.SigHash ||
+				!c.sameParamTypes(d.Params, d.file, matched.Params, matched.file) {
+				identicalVisible = false
 			}
 		}
 	}
-	return matched, matched != nil && declarations == 1
+	if matched == nil {
+		return nil, false
+	}
+	// Event declarations are per-file headers. Hidden duplicates may differ;
+	// only the declarations actually visible at this site must agree.
+	if kind == "event" {
+		return matched, identicalVisible
+	}
+	return matched, declarations == 1
 }
 
 func (c *graphCtx) bindProperty(expr *gnode) (propertyIR, bool) {
@@ -269,30 +288,34 @@ func (bs *builtinSymbol) uniqueAPI(name string) (uint64, bool) {
 	return seen, seen != 0
 }
 
-func (c *graphCtx) bindEvent(qualifier, name string) (uint64, []Param, bool) {
+func (c *graphCtx) bindEvent(qualifier, name string) (uint64, []Param, string, bool) {
 	qualified := name
 	if qualifier == "" {
 		if _, shadowed := c.value(name); shadowed {
-			return 0, nil, false
+			return 0, nil, "", false
 		}
 	} else {
 		if _, shadowed := c.value(qualifier); shadowed {
-			return 0, nil, false
+			return 0, nil, "", false
 		}
 		qualified = qualifier + "." + name
 	}
 	if d, ok := c.visibleDecl("event", qualified); ok {
-		id := c.alloc.Events[d.Name]
-		return id, d.Params, id != 0
+		id := c.alloc.eventID(d.file, d.Name)
+		file := d.file
+		if file == "" {
+			file = c.file
+		}
+		return id, d.Params, file, id != 0
 	}
 	e := c.alloc.editor
 	fi := c.idx.Files[c.file]
 	if e == nil || fi == nil || qualifier == "" && c.alloc.Events[name] != 0 {
-		return 0, nil, false
+		return 0, nil, "", false
 	}
 	sig, found := e.events[name]
 	if !found {
-		return 0, nil, false
+		return 0, nil, "", false
 	}
 	visible := 0
 	for _, im := range fi.Imports {
@@ -300,5 +323,5 @@ func (c *graphCtx) bindEvent(qualifier, name string) (uint64, []Param, bool) {
 			visible++
 		}
 	}
-	return sig.id, sig.params, visible == 1
+	return sig.id, sig.params, editorGenLibrary, visible == 1
 }

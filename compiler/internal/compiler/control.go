@@ -103,7 +103,7 @@ func (c *graphCtx) bindControl(s controlSyntax) (controlIR, bool) {
 	ir := controlIR{kind: s.kind, pos: s.pos}
 	read := func(n *gnode, typ string) bool {
 		v, ok := c.bindAfter(ir.values, n, "")
-		if !ok || (typ != "" && v.typ != typ) {
+		if !ok || (typ != "" && !coercibleTo(v.typ, typ)) {
 			return false
 		}
 		ir.values = append(ir.values, v)
@@ -168,7 +168,7 @@ func (c *graphCtx) bindBranches(s controlSyntax) *controlIR {
 		valid := arm.block != nil
 		if arm.condition != nil {
 			guard, ok := c.bindOperand(arm.condition)
-			if ok && guard.typ == "bool" {
+			if ok && coercibleTo(guard.typ, "bool") {
 				condition = guard
 				c.commitOutputs(guard)
 			} else {

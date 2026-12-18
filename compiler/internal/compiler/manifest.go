@@ -621,7 +621,7 @@ func elementValueKeys(raw json.RawMessage) []string {
 
 func profileOperandRoles(p *generation.Context) map[string]operandRole {
 	out := map[string]operandRole{}
-	for name, role := range p.Profile.Roles {
+	for name, role := range p.Roles() {
 		out[name] = operandRole{Space: role.Space, Position: role.Position}
 	}
 	return out

@@ -162,6 +162,7 @@ type typedOperand struct {
 	graphField     *graphFieldIR
 	collectionRead *collectionReadIR
 	isNil          bool
+	nilCast        bool
 	componentView  uint64
 	call           *callIR
 	operator       *operatorIR
@@ -307,7 +308,7 @@ func (c *graphCtx) bindExpectedType(expr *gnode, expected sourceType) (typedOper
 		if typ := primitiveLiteralType(raw); typ != "" {
 			return typedOperand{typ: typ, position: pos, literal: raw}, true
 		}
-		if id, _, ok := c.bindEvent("", raw); ok {
+		if id, _, _, ok := c.bindEvent("", raw); ok {
 			return c.eventOperand(id), true
 		}
 		if operand, ok := c.bindGraphRef(raw); ok {
@@ -352,7 +353,7 @@ func (c *graphCtx) bindExpectedType(expr *gnode, expected sourceType) (typedOper
 		return c.bindCast(value, typeAt(expr.Children[2], c.file))
 	}
 	if len(tokens) == 3 && tokens[1].Tok == "." {
-		if id, _, ok := c.bindEvent(tokens[0].Tok, tokens[2].Tok); ok {
+		if id, _, _, ok := c.bindEvent(tokens[0].Tok, tokens[2].Tok); ok {
 			return c.eventOperand(id), true
 		}
 		if v, ok := c.bindEnum(expr, "", tokens[0].Tok, tokens[2].Tok); ok {

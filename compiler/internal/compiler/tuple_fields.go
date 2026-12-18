@@ -78,7 +78,7 @@ func (c *graphCtx) bindTupleLiteral(expr *gnode, expected string) (typedOperand,
 		if field.Kind != "tuple-field" {
 			continue
 		}
-		value := typedOperand{typ: field.TypeText, defaultValue: true}
+		value := typedOperand{typ: field.TypeText, source: sourceType{text: field.TypeText, file: d.file}, defaultValue: true}
 		fieldType := typeAt(field.typeNode, d.file)
 		if fieldType.text == "" {
 			fieldType.text = field.TypeText

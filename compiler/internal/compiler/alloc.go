@@ -33,11 +33,14 @@ import (
 	"sync"
 )
 
+type eventSite struct{ file, name string }
+
 type allocResult struct {
 	SeedEff        uint64
 	Types          map[string]uint64
 	Props          map[string]uint64
 	Events         map[string]uint64
+	eventSites     map[eventSite]uint64
 	Order          []string // allocation trace, for audit/debugging
 	Exceeded       bool
 	reserved       map[uint64]bool
@@ -76,6 +79,17 @@ func (a *allocResult) ensureTaken() {
 	for name, t := range a.derived {
 		a.taken[t.ID] = "derived\x00" + name
 	}
+}
+
+// eventID returns the declaration-site event ID. Identical repeated event
+// declarations in separate files get distinct stable IDs, matching stock.
+func (a *allocResult) eventID(file, name string) uint64 {
+	if a.eventSites != nil {
+		if id := a.eventSites[eventSite{file, name}]; id != 0 {
+			return id
+		}
+	}
+	return a.Events[name]
 }
 
 // stableID derives a key-addressed ID in [SeedEff+1, 2^53-1]. Reordering
@@ -144,6 +158,18 @@ func allocateWithEditor(idx *ProjectIndex, seed uint64, e *editorSnapshot) *allo
 			res.reserved[id] = true
 		}
 	}
+	eventCounts := map[string]int{}
+	for _, file := range topoOrder(idx) {
+		fi := idx.Files[file]
+		if fi == nil {
+			continue
+		}
+		for _, d := range fi.Decls {
+			if d.Kind == "event" && d.Name != "" {
+				eventCounts[d.Name]++
+			}
+		}
+	}
 	alloc := func(space map[string]uint64, namespace, key, why string) {
 		if _, dup := space[key]; dup {
 			return
@@ -175,9 +201,27 @@ func allocateWithEditor(idx *ProjectIndex, seed uint64, e *editorSnapshot) *allo
 					alloc(res.Types, "type", d.Name, file)
 				}
 			case "event":
-				if d.Name != "" {
-					alloc(res.Events, "event", d.Name, file)
+				if d.Name == "" {
+					continue
 				}
+				if eventCounts[d.Name] > 1 {
+					if res.eventSites == nil {
+						res.eventSites = map[eventSite]uint64{}
+					}
+					key := d.Name + "\x00" + file
+					id := res.stableID("event", key)
+					if id == 0 {
+						res.Exceeded = true
+						continue
+					}
+					res.eventSites[eventSite{file, d.Name}] = id
+					if res.Events[d.Name] == 0 {
+						res.Events[d.Name] = id
+					}
+					res.Order = append(res.Order, fmt.Sprintf("%s=%d (%s)", key, id, file))
+					continue
+				}
+				alloc(res.Events, "event", d.Name, file)
 			}
 			for _, m := range d.Members {
 				switch m.Kind {

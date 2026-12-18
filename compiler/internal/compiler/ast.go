@@ -391,6 +391,7 @@ func memberFromEvent(ed *gnode) Member {
 				}
 				if dt := findChild(pd, "domainType"); dt != nil {
 					par.Type = tokTextJoined(dt)
+					par.typeNode = dt
 				}
 				m.Params = append(m.Params, par)
 			}

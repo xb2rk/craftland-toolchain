@@ -122,7 +122,7 @@ HEX_BYTE_VALUE: '\\' 'x' [0-9A-Fa-f] [0-9A-Fa-f]*;
 LITTLE_U_VALUE: '\\' 'u' [0-9A-Fa-f] (( |  | ) [0-9A-Fa-f])*;
 BIG_U_VALUE: '\\' 'U' [0-9A-Fa-f] (( |  |  |  |  |  | ) [0-9A-Fa-f])*;
 RAW_STRING_LIT: ('`' '`' | '`' ~'`' ~'`'* '`') -> mode(MODE1);
-INTERPRETED_STRING_LIT: '"' ( '\\' . | ~["\\\r\n] )* '"' -> mode(MODE1);
+INTERPRETED_STRING_LIT: '"' ( '\\' . | ~["\\] )* '"' -> mode(MODE1);
 WS: ([\t ] | [\t ] [\t ]* [\t ]) [\t ]* -> channel(1);
 COMMENT: '/*' .*? '*/' -> channel(1);
 TERMINATOR: ([\n\r] | [\n\r] [\n\r]* [\n\r]) [\n\r]* -> channel(1);

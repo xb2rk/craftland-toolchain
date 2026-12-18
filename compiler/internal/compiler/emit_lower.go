@@ -69,7 +69,11 @@ func (c *graphCtx) lowerOperand(op typedOperand) *wire.Msg {
 	}
 	switch {
 	case op.defaultValue:
-		return c.localDefault(op.typ)
+		file := op.source.file
+		if file == "" {
+			file = c.file
+		}
+		return c.localDefault(file, op.typ)
 	case op.outName != "":
 		return strVal(op.position)
 	case op.symbol.kind != 0:
@@ -87,6 +91,15 @@ func (c *graphCtx) lowerOperand(op typedOperand) *wire.Msg {
 			return funcVal(lowered)
 		}
 	case op.isNil:
+		if op.nilCast {
+			file := op.source.file
+			if file == "" {
+				file = c.file
+			}
+			if value := c.nilCastDefault(file, op.typ); value != nil {
+				return value
+			}
+		}
 		return msg(map[int][]any{})
 	case op.call != nil:
 		if lowered := c.lowerCall(*op.call); lowered != nil {

@@ -10,8 +10,8 @@ type listenerSignature struct {
 // Pin a listener to either a source event declaration or an unambiguous
 // official declaration paired with the builtin numeric symbol mirror.
 func (c *graphCtx) listenerID(qualifier, name string, params []Param) (uint64, bool) {
-	if id, signature, ok := c.bindEvent(qualifier, name); ok {
-		return id, sameParams(signature, params)
+	if id, signature, file, ok := c.bindEvent(qualifier, name); ok {
+		return id, c.sameParamTypes(signature, file, params, c.file)
 	}
 	module := ""
 	if qualifier != "" {
@@ -34,7 +34,7 @@ func (c *graphCtx) listenerID(qualifier, name string, params []Param) (uint64, b
 	}
 	var selected listenerSignature
 	for _, candidate := range c.bs.listeners[name] {
-		if (module != "" && candidate.module != module) || !sameParams(candidate.params, params) {
+		if (module != "" && candidate.module != module) || !c.sameParamTypes(candidate.params, candidate.module, params, c.file) {
 			continue
 		}
 		if selected.id != 0 && (selected.id != candidate.id || selected.platform != candidate.platform) {
