@@ -1,95 +1,203 @@
-# Phase 4.5 - Compiler V2 Strangler Plan (OB56)
+# Phase 4.5 - Compiler V2 Strangler/Rebuild Plan (OB56)
 
 - **Date:** 2026-12-18
 - **Status:** Proposed (after r7; plantsvspet 1 diff remains)
-- **Scope:** close the remaining structural debt so the compiler is generic by construction, not by accumulated witnesses. This plan does not change OB56 target, Preview/Publish direct-to-stock policy, or the REA/Ghidra oracle rule.
+- **Goal:** đưa compiler OB56 tới ~90% đúng với stock theo bằng chứng, đồng thời có kiến trúc chuyên nghiệp/generic để người khác bảo trì/mở rộng. Tối ưu hiệu năng chỉ làm khi không làm mờ tính đúng và ưu tiên sau correctness.
+- **Non-goals:** đổi target ABI/OB56, copy decompile vào production, vá theo tên project/graph, hoặc mở Preview/Publish local cache trước khi qua gate.
 
-## 1. Why grammar/lexer/parser being "correct" was not enough
+## 1. Tại sao parser/lexer/grammar đúng vẫn lệch
 
-The stock compiler is not `parse -> emit bytes`. Decompile/oracle shows a multi-phase pipeline where correctness depends on semantic state built across phases:
+Stock compiler là pipeline nhiều pha có trạng thái, không phải `parse -> emit bytes`. Bằng chứng REA/Ghidra/probe đã chốt:
 
-| Phase (stock, REA names)                                                                                   | What it actually does                                                                                                 | Failure mode when reimplemented as syntax-only                                              |
-| ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| Parse (`FCG.g4`/`FCC.g4`, ANTLR Go runtime)                                                                | Builds parse tree + typed literals/decl nodes.                                                                        | Syntax accepted, but no wire semantics yet.                                                 |
-| Symbol/type collection (`EnterGraphDecl`, `_MergeAlias`, type tree build)                                  | Registers graph/script names, merges alias/type trees, allocates script/derived type nodes via global counters/state. | Wrong or missing type IDs (e.g. plantsvspet `entity<Client_UIWeather>` local type ID `22`). |
-| Binding/resolution (`GetVarType*`, `ParseExprNode*`, `FCGCallArgTypeCheck*`, `assignmentCheckWithContext`) | Resolves overloads, operand carriers, aliases, implicit conversions by `(node, contextType, srcType, dstType)`.       | "Parses fine" but wrong carrier/TypeID/wire slot (W-01..W-09 class of bugs).                |
-| Post-validate/IR lowering (`CheckControlFlowLaws`, branch/body build)                                      | Enforces missing return / control-flow laws; lowers to typed statement/expr IR.                                       | Valid-looking source emits invalid wire.                                                    |
-| Emit (`Pack*`)                                                                                             | Serializes already-resolved IDs/slots.                                                                                | Any earlier wrong decision becomes a byte diff.                                             |
+| Pha (stock)                   | Bằng chứng REA/Ghidra                                                                                                                                                                                                                                                                                                         | Quyết định thực sự                                                                          | Hệ quả nếu chỉ làm parser/AST                                                                               |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Parse (ANTLR `FCG.g4/FCC.g4`) | Grammar + tree node types; hex-float drift đã thấy ở lexer.                                                                                                                                                                                                                                                                   | Cây cú pháp, literal token.                                                                 | Chỉ sửa được lỗi cú pháp (vd hex float).                                                                    |
+| Thu thập symbol/type          | `EnterGraphDecl @0x879060` (`FCCompiler.go:964`) chỉ đăng ký tên graph vào `refScriptMapping`/check trùng, không cấp ID. `_MergeAlias @0x8251c0` (`AliasCompilerHelper.go:114`) khi tạo alias/type node mới gán `id = DAT_00f384c8 + 1` rồi ghi lại counter toàn cục.                                                         | Đăng ký tên, merge alias/type tree, cấp script/derived type ID theo thứ tự/state.           | ID sai/missing cho type chưa khai báo (`plantsvspet` local `entity<Client_UIWeather graph>` = stock ID 22). |
+| Bind/resolve                  | `FCGCallArgTypeCheck @0x855c20` (mode + expected type + `SetExpectedType` + default arg); `assignmentCheckWithContext @0x8319a0` (phân nhánh theo dst/src TypeID, string/int64/BigFloat/list/map/enum/entity); `ParseIdentifier/ParseVarModifyExpr/ParseTypeCast/ParseNumber` (0x8664a0/0x830200/0x832fc0/0x894a20/0x8a3100). | Overload, carrier, implicit conversion, literal boxing, cast validity, lvalue/type operand. | "Parse được" nhưng sai TypeID/carrier/slot/wire (W-01..W-09).                                               |
+| Post-validate/lowering        | `CheckControlFlowLaws @0x854a80`; build body/index/return/call (`0x860900/0x867b20/0x861bc0/0x862e00/0x85ea60/0x85eb40/0x85ec20`).                                                                                                                                                                                            | Luật return/control-flow, chọn nhánh index/call, materialize IR có kiểu.                    | Chấp nhận source invalid hoặc emit wire sai.                                                                |
+| Emit/pack                     | `Pack*` dùng ID/slot đã resolve.                                                                                                                                                                                                                                                                                              | Serialize bytes.                                                                            | Mọi quyết định sai ở trên thành diff byte.                                                                  |
 
-Conclusion: parser correctness is necessary but small. Most divergences were **semantic binding + ID allocation + ABI carrier** decisions, not grammar bugs. The only grammar-side drift found was hex float (`HEX_FLOAT_LIT`) and it was fixed by official ANTLR regen.
+Kết luận: grammar đúng là cần nhưng chỉ là tầng nhỏ. ~90% độ đúng đến từ **mô hình semantic + allocation + ABI binding**.
 
-## 2. Current measured debt (production code, 2026-12-18)
+## 2. Hiện trạng đo được (2026-12-18, sau r7)
 
-Inventory command: `rg` over `compiler/internal/compiler compiler/internal/generation compiler/internal/validate`.
+### 2.1 Gate đã xanh
 
-| Debt                                                                               |                                                                                                                                                  Count/evidence | Why it is risky                                                                                                           |
-| ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------: | ------------------------------------------------------------------------------------------------------------------------- |
-| Mirror name lookups (`TypesByName[`, `EnumsByName[`, `APIsByFile[`)                |                                                                                                                                                      32 / 7 / 8 | Mirror-derived and mostly pinned, but name-keyed lookups bypass resolved identity and hide missing bindings.              |
-| Text/shape parsing (`cleanType(`, `findTypeShape`, `typeIDOf(`)                    |                                                                                                                                                       6 / 3 / 2 | Reconstructs semantic shape from spelling; duplicates binder knowledge.                                                   |
-| String-kind branches (`== "int64"/"string"/"Number"/"BigFloat"/"Type"/"Property"`) |                                                                                                                                                    9/12/5/7/2/1 | Type behavior encoded as ad-hoc string checks.                                                                            |
-| Intrinsic name tables (`collectionAPIs`, `vectorExpressions`, `uniqueAPI`)         |                                                                                                                                                       6 / 6 / 4 | Necessary until mirror carries signatures, but each table is a local ABI contract that must stay REA-pinned.              |
-| Comparator witness/binding passes                                                  | 6 passes (`bindAssemblyGenerics`, `bindEventTypes`, `bindStockReceiverTypes`, `bindStockReturnTypes`, `bindAssemblyFieldTypes`, `bindEditorIDs`) + typeof plans | Each new ID kind needs a new witness; this is the patchwork source.                                                       |
-| ID allocation model mismatch                                                       |       stock monotonic/global in type-tree/merge path (`_MergeAlias @0x8251c0` increments `DAT_00f384c8` for alias node id) vs candidate hash-stable derived IDs | Parity relies on name/key rebinding; undeclared script/derived IDs surface as raw diffs (`plantsvspet` graph local type). |
-| EditorGen adapter heuristics                                                       |                                                                                     EResKey prefix, blobID `prefix+path`, force-export listener/param-type rule | Narrowly observed; not fully probed.                                                                                      |
+- `crafttool verify`: OK.
+- Corpus + reject parity: OK.
+- Project parity (stock 3349e38d / OB56): PlantsVsZombiesFCC 323/323, DigAPet 257/257, fish-it 526/526, LethalRun 116/116, StealAPet 301/301 equal.
+- Còn lại: `plantsvspet` 1 diff graph (`Client_WeatherMgr.fcg`, local `uiWeather` type operand stock `22` vs candidate derived ID) — diff cấp phát/binding ID, không phải grammar.
 
-## 3. REA evidence relevant to the remaining diff
+### 2.2 Nợ cấu trúc (đo bằng `rg` trên production)
 
-- `fcg_parser/src.(*FCCompiler).EnterGraphDecl` (`0x879060`, `FCCompiler.go:964`): registers graph name in `refScriptMapping`, duplicate-name error only; **no ID allocation observed**.
-- `fcg_parser/src.(*AliasCompilerHelper)._MergeAlias` (`0x8251c0`, `AliasCompilerHelper.go:114`): when merging alias nodes creates a new alias/type node, it sets node id from a global monotonic counter (`DAT_00f384c8 + 1`, stored into node and written back). This confirms stock script/alias type IDs are allocation-order state, not content-hash IDs.
-- Implication: candidate hash-stable IDs are acceptable only when every such ID is either declared in output metadata or rebound by a single shared binding key. The remaining plantsvspet diff is an undeclared/binding-gap case, not a parser case.
+| Nhóm nợ                                                                      |                                                             Số liệu | Rủi ro                                                                  |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------: | ----------------------------------------------------------------------- |
+| Mirror name lookup (`TypesByName[`, `EnumsByName[`, `APIsByFile[`)           |                                                          32 / 7 / 8 | Bypass identity đã resolve; dễ lệch khi thêm type/API.                  |
+| Tái dựng shape từ spelling (`cleanType`, `findTypeShape`, `typeIDOf(`)       |                                                           6 / 3 / 2 | Trùng logic binder; nguồn fallback text.                                |
+| Nhánh theo string kind (`int64/string/Number/BigFloat/Type/Property`)        |                                                        9/12/5/7/2/1 | Luật ABI nằm rải rác.                                                   |
+| Bảng intrinsic theo tên (`collectionAPIs`, `vectorExpressions`, `uniqueAPI`) |                                                           6 / 6 / 4 | Cần thiết vì mirror không có chữ ký, nhưng phải REA-pin và gom một chỗ. |
+| Comparator/witness riêng lẻ                                                  |                                    6 bind pass + type-operand plans | Mỗi loại ID mới = thêm một witness; dấu hiệu patchwork.                 |
+| Mismatch cấp phát ID                                                         |                  stock counter/order-state vs candidate hash-stable | Undeclared IDs lộ diff số; comparator phải vá.                          |
+| Adapter EditorGen heuristic                                                  | prefix `EResKey*`, `blobID` prefix+path, force-export theo listener | Chưa probe đủ biên.                                                     |
 
-Raw decompile: `evidence/oracle/2026-12-18/compiler-p0-probe/text81.txt`, `text82.txt`, bundle `rea-evidence-bundle5.json` (local temp/oracle folder; outside git).
+### 2.3 Điểm nóng code (file production lớn)
 
-## 4. Recommended approach: strangler, not big-bang
+`emitgraph.go` 28k, `parity_compare.go` 22k, `emit.go` 19k, `l2_graph_cache.go` 17k, `manifest.go` 17k, `index.go` 15k, `cache_codec.go` 14k, `binding.go` 13k, `source_types.go` 13k, `emit_lower.go` 13k, `canonical.go` 12k. Ranh giới bind/emit/witness đang chồng.
 
-Big-bang rewrite would discard passing parity gates and create a long uncheckable interval. Do strangler slices; every slice must keep existing parity projects green and add one structural invariant.
+## 3. Mục tiêu kiến trúc (đích đến)
 
-### Slice S1 - One binding-key model (highest leverage)
+Không phải "nhiều file hơn", mà là **một chiều dữ liệu rõ**:
 
-- **Goal:** one source of truth for "stock ID <-> semantic key".
-- **Work:** extract a shared `BindingKey` builder used by both emitter allocation and comparator binding. Keys must be structural (kind + owner + name + normalized signature/shape), never display spelling.
-- **Replace:** the six comparator bind passes become consumers of one key index; `bindAssemblyFieldTypes`/return/receiver/generic/event become thin adapters or deleted.
-- **Gate:** PVZ/DigAPet/fish-it/LethalRun/StealAPet parity equal; plantsvspet diff reduced or explained by key gap.
-- **REA check:** confirm key fields match stock's own identity inputs (name/signature/owner), not guessed fields.
+```text
+source (.fcg/.fcc) + EditorGen + builtin mirror
+  -> Parse (AST)
+  -> Index/Symbol (declarations, scopes, aliases, imports)
+  -> Bind/Resolve (typed IR nodes, resolved overloads, carriers, conversions)
+  -> Type/ID Plan (one binding-key registry, allocation policy)
+  -> Lower (control-flow/literal/call/index/collection canonical forms)
+  -> Emit (wire graph/assembly/manifest/resources)
+  -> Verify (self-check) / Compare (oracle gate only)
+```
 
-### Slice S2 - Shape carried from binder (remove text reconstruction)
+### 3.1 Ranh giới module đề xuất
 
-- **Goal:** stop parsing type meaning from strings after bind.
-- **Work:** make binder produce a canonical `TypeShape`/`TypeRef` for every expr/decl/param/field; store on typed nodes. `derivedTypeOf`/storage projection consume shape, not `cleanType/findTypeShape` spelling.
-- **Delete after parity:** string-shape reconstruction in hot paths; keep only a narrow display/diagnostic formatter.
-- **Gate:** corpus + reject + all parity projects.
+| Module (đích)                           | Trách nhiệm                                                                                             | Không được làm                                  |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| `compiler/internal/front` (parse/index) | Parse AST, project index, file graph, import resolution.                                                | Không quyết định TypeID/carrier.                |
+| `compiler/internal/semantic`            | Scope, symbol table, overload resolution, assignability/cast rules, type shape inference.               | Không encode wire field numbers.                |
+| `compiler/internal/ir`                  | Typed IR node (`Expr`, `Stmt`, `Call`, `LValue`, `TypeRef/Shape`).                                      | Không chứa text fallback.                       |
+| `compiler/internal/layout` (idplan)     | Một `BindingKey` registry + allocator policy (stock-order hoặc declared metadata, theo S3).             | Không có witness comparator riêng theo loại ID. |
+| `compiler/internal/lower`               | Chuẩn hoá literal/cast/collection/index/string-concat/branch về dạng emit được.                         | Không gọi mirror name lookup ad-hoc.            |
+| `compiler/internal/emit`                | Chỉ map IR đã resolve -> compwire Msg/bytes.                                                            | Không resolve overload/cast/ID.                 |
+| `compiler/internal/abi`                 | Bảng ABI đã pin bằng REA/mirror (scalar IDs, opcode, carrier, intrinsic signatures, conversion matrix). | Không suy luận từ tên project.                  |
+| `compiler/internal/oracle` (test-only)  | So sánh stock, witness bind-by-key, diff report.                                                        | Không tham gia đường emit production.           |
 
-### Slice S3 - Script/derived type allocation policy
+Repo hiện là package đơn `internal/compiler`; strangler có thể bắt đầu bằng tách file + type nội bộ trước, rồi tách package khi biên đã sạch.
 
-- **Goal:** eliminate raw numeric ID diffs for undeclared derived/script types.
-- **Options (choose by evidence):**
-  - **A. Stock-order allocator:** reproduce stock traversal/order and monotonic allocation for script/type nodes (needs REA trace of full TypeTree build / CompileAll order).
-  - **B. Fully declared derived types:** emit explicit type metadata for every derived/script func/entity type so stock loader/canonical compare binds by key, never by naked number.
-- **Preferred direction:** B if OB56 format accepts it (generic, no order emulation); else A with REA-proven order.
-- **Gate:** plantsvspet becomes parity-equal; no comparator special-case for graph-local script type IDs.
+## 4. Bằng chứng còn thiếu (REA/Ghidra) để chốt 90%
 
-### Slice S4 - Name-index cleanup
+Các điểm này phải có evidence trước khi code lớn:
 
-- **Goal:** make remaining `TypesByName`/`EnumsByName`/`APIsByFile` lookups either (a) mirror bootstrap only, or (b) resolved through binder identity.
-- **Work:** annotate each remaining lookup as BOOTSTRAP/ABI/DIAGNOSTIC; convert ABI-path lookups to resolved IDs/shapes.
-- **Gate:** no new name-keyed lookup in emit/bind hot path without annotation test.
+| ID   | Câu hỏi                                                                                         | Hàm/điểm REA cần đọc                                                                                                                                        | Quyết định bị chặn                   |
+| ---- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| R-01 | Script/entity-graph local type ID (`plantsvspet` ID 22) được cấp ở đâu, theo thứ tự nào?        | `_MergeAlias` callers, TypeTree build/add, graph compile order (`CompileAll`/`compileFCGFiles`/graph decl loop), nơi gán type cho param/local entity graph. | S3 allocation policy.                |
+| R-02 | Derived func/container IDs không khai báo: stock cấp khi nào?                                   | Hàm cấp ID type mới trong TypeTree/TypeFactory; callsites từ bind/lower.                                                                                    | S3 + xoá witness func field đặc thù. |
+| R-03 | Quy tắc export EditorGen đầy đủ?                                                                | `_IsExportGraph`, resource pack/manifest path, `EResKey*` handling, param-type force export.                                                                | S5 adapter.                          |
+| R-04 | Default arg / variadic / generic bound ở mọi call mode?                                         | `FCGCallArgTypeCheck` nhánh default/variadic/generic; callsites đặc biệt.                                                                                   | S1/S2 call resolver completeness.    |
+| R-05 | Luật `TypeID` cho type-operand/listener/member-ref ở mọi context?                               | `parseTypeRefExpr*`, `parse_var_modify`, `parse_listener_*`, `PackExprNodeForType`.                                                                         | S2/S1 type operand plan.             |
+| R-06 | Control-flow legality đầy đủ (missing return/branch reachability)?                              | `CheckControlFlowLaws`, return stmt validation.                                                                                                             | lower/validate parity.               |
+| R-07 | Canonicalization/packing order của stock cho field/list không có trong schema witness hiện tại? | `Pack*` cho assembly/graph lists, deterministic order sites.                                                                                                | canonical/diff stability.            |
 
-### Slice S5 - EditorGen adapter probe + normalization
+Nguyên tắc: mỗi R-0x xong phải có entry E-0xx (địa chỉ + source file + rule rút ra + fixture/probe).
 
-- **Goal:** remove narrow heuristics.
-- **Work:** REA-probe `_IsExportGraph` / resource-pack path for edge cases (non-EResKey prefixes, nested resources, param-type force export, partial EditorGen outside `EditorGenLib.fcc`). Then replace prefix heuristics with probed rule.
-- **Gate:** existing editorgen fixtures + real EditorGen projects.
+## 5. Lộ trình strangler (làm từng bước, luôn có gate)
 
-## 5. What NOT to do
+### S0 - Baseline freeze (ngay)
 
-- Do not big-bang rewrite parser/binder/emitter in one branch without parity gates.
-- Do not copy Ghidra/REA pseudocode into production; keep raw evidence outside git.
-- Do not "fix" plantsvspet by special-casing `Client_UIWeather`/ID 22/graph names.
-- Do not add more comparator-only witnesses unless they are explicitly temporary and recorded with an exit criterion.
+- **Code:** không đổi behavior.
+- **Việc:** chốt baseline parity artifacts cho 6 project (5 equal + plantsvspet known diff), lưu manifest hash ngoài git; thêm script tái chạy nhanh.
+- **Gate:** reproduce đúng kết quả hiện tại.
+- **Thoát:** baseline có thể so sánh trước/sau từng slice.
 
-## 6. Immediate next actions
+### S1 - Một BindingKey registry dùng chung (đòn bẩy lớn nhất)
 
-1. Record this plan in README and memory (E-038: MergeAlias monotonic script-type node counter).
-2. Start S1: inventory every comparator bind pass and define `BindingKey` structs + one builder function (no behavior change yet).
-3. Run focused parity (plantsvspet + StealAPet) after S1 scaffold; then full five-project gate.
-4. REA trace for S3 decision: find where `_MergeAlias` result IDs are consumed for graph-local entity script types and where graph param/local type IDs are assigned (`TypeTree`/`GenType*`/file compile order).
+- **Vấn đề:** 6 witness bind pass + emitter alloc đang là hai bộ luật.
+- **Thiết kế:** `BindingKey{Space, Kind, OwnerKey, Name, SignatureShape}`; builder dùng chung bởi emitter và oracle compare. Key là dữ liệu cấu trúc, không dùng display string thô.
+- **Code:**
+  - thêm `binding_key.go` (builder + canonical signature);
+  - đổi `alloc`/`symbol_phase` cấp derived ID qua builder;
+  - đổi `parity_compare`/`type_operand_witness` bind theo key index;
+  - xoá bind pass đặc thù khi key coverage đủ.
+- **Gate:** 5 project đang equal vẫn equal; plantsvspet không tệ hơn; `crafttool verify` xanh.
+- **Ước lượng rủi ro:** trung bình; dễ rollback vì chỉ chạm binding layer.
+
+### S2 - Typed IR + shape từ binder (bỏ parse spelling)
+
+- **Vấn đề:** shape/type tái dựng từ string (`cleanType/findTypeShape`).
+- **Thiết kế:** binder trả `TypedExpr/TypedStmt/TypedLValue` có `TypeRef{Kind, Args, EntityKey, FuncSig, Raw}`; lower/emit chỉ đọc shape.
+- **Code:**
+  - tạo `ir.go`/`type_ref.go`;
+  - chuyển `bindOperand/bindCall/bindCast` trả typed IR;
+  - chuyển `emit_lower.go`/`emitgraph.go` sang consume IR;
+  - để `cleanType/findTypeShape` chỉ ở compatibility shim cho debug.
+- **Gate:** corpus + reject + 6 project parity.
+- **Lợi ích:** xóa nguyên nhân "vá thêm một nhánh string nữa".
+
+### S3 - Chốt cấp phát ID (quyết định bằng REA R-01/R-02)
+
+- **Vấn đề:** stock counter/order-state vs candidate hash-stable.
+- **Lựa chọn (chọn sau evidence):**
+  - **A. Reproduce stock order:** cấp ID tuần tự theo cùng thứ tự compile/merge/type-tree. Đúng byte-for-byte nhưng nhạy thứ tự.
+  - **B. Fully declared/bindable IDs:** mọi derived/script/entity-graph type được materialize có metadata key để loader/compare bind theo key; số ID không còn là semantic.
+- **Khuyến nghị:** ưu tiên B nếu không phá runtime/loader OB56; nếu B không được, làm A nhưng vẫn giữ BindingKey làm nguồn sự thật.
+- **Gate:** plantsvspet 323/323 equal; không còn comparator đặc thù cho script-type local.
+
+### S4 - ABI table hóa (generic, không rải rác)
+
+- **Vấn đề:** luật ABI nằm trong if/else.
+- **Code:** gom vào `abi/` (data + test):
+  - scalar IDs/opcodes (đã có nền),
+  - conversion matrix (ID pair đã probe),
+  - numeric domains,
+  - intrinsic signatures (List/Map/Vec/Str/NewList/NewMap) với REA evidence,
+  - carrier rules cho literal/index/call return.
+- **Gate:** bảng có test "missing entry => fail"; parity không đổi.
+
+### S5 - EditorGen adapter chuẩn hóa (R-03)
+
+- **Code:** thay heuristic prefix bằng luật đã probe; tách `editorgen` package rõ input/output.
+- **Gate:** editorgen fixtures + real projects có EditorGen.
+
+### S6 - Dọn comparator thành oracle-only
+
+- **Vấn đề:** comparator đang mang logic "sửa nghĩa".
+- **Code:** comparator chỉ bind theo BindingKey/index công khai; không suy luận kiểu từ tên file/field đặc thù ngoài key builder chung.
+- **Gate:** diff report vẫn đọc được; không còn pass bind mang tính vá.
+
+### S7 - Hiệu năng sau correctness
+
+- Chỉ sau S1-S3 xanh: profile compile/parity, tối ưu parse cache/L2/index.
+- Không đổi key/ABI/hash input semantics khi tối ưu cache.
+
+## 6. Đề xuất "đập đi xây lại" có kiểm soát
+
+Có thể rebuild, nhưng theo strangler nội bộ (không big-bang mù):
+
+1. **Giữ nguyên contract ngoài:** `compiler/contract`, `compiler/backend`, CLI, cache key schema versioning.
+2. **Tạo lõi mới song song:** `semantic + ir + layout + lower + emit` (tên gói có thể điều chỉnh theo repo thực tế).
+3. **Cổng một chiều:** frontend chỉ tạo AST/index; semantic chỉ tạo typed IR; emit chỉ ăn IR đã resolve.
+4. **Cutover theo lát cắt:** chuyển từng đường (literal/cast/call/index/collection/entity) sang IR mới, giữ đường cũ chỉ đến khi parity xanh.
+5. **Xóa code cũ khi hết đường đi:** cấm giữ "fallback text" sau khi slice đó có gate.
+6. **Oracle song song:** stock compare là cổng bắt buộc; không chấp nhận "gần đúng".
+
+Điều này cho "rebuild" thực chất nhưng không mất khả năng kiểm chứng.
+
+## 7. Definition of Done cho "90% đúng"
+
+- 6/6 project smoke/parity mục tiêu equal (bao gồm plantsvspet).
+- Corpus + reject parity xanh.
+- Mọi luật ABI nhạy cảm có evidence (E-xxx) hoặc test fixture trích từ probe.
+- Không còn bind pass comparator theo loại ID đặc thù; chỉ còn binding-key/index chung.
+- Không còn suy luận semantic từ text spelling ở đường emit/bind chính.
+- `crafttool verify` xanh; docs (EVIDENCE/DECISIONS/CHANGELOG) cập nhật.
+- Thêm loại cú pháp/ABI mới chỉ cần sửa 1 nơi ở ABI + 1 nơi ở semantic/lower, không vá comparator.
+
+## 8. Việc làm ngay (đề xuất thực thi)
+
+1. **REA R-01/R-02**: trace cấp ID type tree/alias/graph-local entity type (đóng plantsvspet bằng bằng chứng).
+2. **Thiết kế S1 BindingKey** (doc + skeleton type, chưa đổi behavior).
+3. **S1a**: chuyển func-derived ID (vừa xong) sang builder chung làm mẫu.
+4. **S1b**: chuyển assembly field/return/receiver/event/generic/typeof.
+5. **S2**: đưa TypeRef/TypedIR vào biên bind->emit cho call/cast/index trước.
+6. **S3**: chốt allocation policy theo kết quả R-01/R-02.
+7. Mỗi bước: chạy parity target + full gate; commit nhỏ; evidence append-only.
+
+## 9. Rủi ro và kiểm soát
+
+| Rủi ro                           | Kiểm soát                                                                           |
+| -------------------------------- | ----------------------------------------------------------------------------------- |
+| Tái hiện sai thứ tự cấp ID stock | Chỉ chọn A sau khi có trace R-01/R-02; nếu không đủ bằng chứng dùng B.              |
+| Refactor làm vỡ parity đang xanh | Baseline freeze S0; chạy 5 project equal sau mọi slice.                             |
+| Overfit comparator               | Comparator chỉ được bind bằng BindingKey chung; cấm thêm tên field/project đặc thù. |
+| Mirror/EditorGen drift           | Hash pin + schema guard + probe biên R-03.                                          |
+| Tối ưu làm mờ bug                | Không tối ưu trước S1-S3; profile sau correctness.                                  |
