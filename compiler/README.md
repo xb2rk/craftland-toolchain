@@ -2,7 +2,7 @@
 
 Go module `craftland/compiler` — trái tim của toolchain: compiler FCG tất định, dialect descriptor, parser/index, symbolic HIR, allocator, emit, validator độc lập và cache engine (L1/L2/L3).
 
-- **Trạng thái:** R2 core + R2.5 B1 + P2 + P3 code hoàn thành (R1 core + L1/L2/L3 cache + public backend/contract + wrapper mỏng; P2 parameterized CLI; P3 canonical parity comparator `backend.CompareOutputs` dùng chung T2 + wrapper shadow). Tiếp theo: T3 Studio thủ công, P4 corpus/reject parity.
+- **Trạng thái:** R2 core + R2.5 B1 + P2 + P3 code + P4 increment 1/2 hoàn thành (R1 core + L1/L2/L3 cache + public backend/contract + wrapper mỏng; P2 parameterized CLI; P3 canonical parity comparator `backend.CompareOutputs` dùng chung T2 + wrapper shadow; P4 mutation/reject parity + generic type model/operand roles/enum carrier/event witness). Tiếp theo: T3 Studio thủ công, P5 Track B, P6 optional.
 - **Stack:** Go 1.27.5, stdlib-only.
 - **Boundary:** chỉ import stdlib + package nội bộ `craftland/compiler/...`; không biết argv/env Studio; không chứa JS; không gọi compiler stock lúc runtime.
 
@@ -18,7 +18,7 @@ compiler/
 ├─ testdata/
 │  ├─ fixtures/{mini,invalid,invalid-event-conflict,invalid-component-dup,enums}/Assets/*.{fcg,fcc}
 │  ├─ toolchain/              # toolchain hermetic cho T1
-│  ├─ corpus/                 # 20 fixture parity T2 (gồm duplicateevent)
+│  ├─ corpus/                 # 28 fixture parity T2 (gồm duplicateevent + 8 fixture P4 increment 2)
 │  └─ golden/mini-{synthetic,hermetic}.json
 └─ internal/
    ├─ dialect/               # descriptor OB56/1.14.0, profiles.json + ImplicitEnumValues
@@ -46,6 +46,7 @@ compiler/
 - Cache L3: `cache.Store.Stats/Clean/Prune`; CLI `fccache stats|clean|prune -root DIR` chỉ xóa entry dưới `bundles/`, giữ lock/telemetry/L1.
 - Canonical parity: `backend.CompareOutputs(backend.ParityRequest)` (`internal/compiler/parity_compare.go`) so stock output dir với emitter files theo tên/owner (assembly, graph, manifest rows, bindings, inventory) — không so byte vì stock ID không tất định. Dùng bởi `TestParity*` (corpus 20, PVZ project, implicit enums) và wrapper shadow mode; `ParityReport` có `Equal()/TotalDiff()/Summary()`.
 - Mutation/reject parity: `TestParityMutationsWithStock` sinh mutation grammar-agnostic (mặc định `mini`,`control`; `FC_TEST_MUTATION_FULL=1` thêm 4 corpus) và bắt stock/emitter khớp accept/reject + canonical parity; `TestRejectParityInvalidWithStock` table 3 fixture reject. Stock chấp nhận khai báo event trùng y hệt nên index gộp decl trùng cùng tên/SigHash/params (`parseCacheParserVer` v3).
+- Type system chung (P4 increment 2, `D-020`..`D-023`): operand role (`EventID`/`PropID`) suy luận từ signature thư viện, profile `Roles` chỉ bổ sung API không có declaration; enum carrier suy luận từ literal member (string/Color/int, trộn = invalid); default value và `nil as T` đi qua `type_model.go` (`isKnownType`/`scalarCarrier`/`nilCastDefault`/`coercibleTo`); erased generic family (`List`/`Map`) bind canonical và event type witness dùng chung `bindEventTypeWitness`. Lexer `INTERPRETED_STRING_LIT` cho phép string literal nhiều dòng.
 
 ## Kiểm tra
 

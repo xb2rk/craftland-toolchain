@@ -137,3 +137,43 @@
 - **Bối cảnh:** cần vận hành/bench/parity/cache management mà không phình wrapper; các knob dialect/profile/toolchain/EditorGen/workers/cache/kind phải đi qua contract/backend/CLI có kiểm soát và fail-closed.
 - **Quyết định:** thêm `DialectProfilesPath`/`DialectID` vào snapshot/backend LoadOptions (và `dialect.LoadFile`/`Registry.Select`; path runtime-only trong PreparedInputs, không vào identity; verify dùng lại cùng registry). `fcbackend` parse flag với precedence flag > env `FC_BACKEND_*` > default, giữ `-parseCache` làm alias `-cache`; wrapper chỉ thêm 2 env dialect. Cache L3 có `Stats`/`Clean` (không đụng lock/telemetry/L1); CLI `fccache` sở hữu logic quản lý cache; `crafttool` chỉ orchestrate subprocess (`bench`/`parity`/`cache`), không import domain compiler. Không thêm dependency Go/Node; không đổi `BundleIdentity`/contract bắt buộc.
 - **Hệ quả:** CLI/công cụ vận hành có test riêng và docs; wrapper vẫn mỏng; mọi thay đổi P3/P4 sau này dùng cùng config precedence và cache management.
+
+## D-019 — P4: rút spec generic từ oracle (REA/Ghidra), không vá từng fixture
+
+- **Ngày:** 2026-12-18
+- **Trạng thái:** Accepted
+- **Bối cảnh:** fish-it lộ nhiều lệch nhỏ (local inference, return value, event witness, enum carrier) nếu xử lý riêng từng fixture sẽ tạo loạt nhánh chắp vá, khó mở rộng/bảo trì compiler.
+- **Quyết định:** dùng REA + Ghidra trên oracle `fccompile_external_OB56.exe` để rút spec generic cho type system/ID, dependency manifest, enum, coercion/control, event/type witness. Chỉ ghi Evidence/spec (hành vi, bảng, quy tắc) rồi tự implement clean-room; không copy pseudocode/decompile vào production.
+- **Hệ quả:** thay đổi tiếp theo trong vùng type/emit phải dựa trên spec/evidence và test parity, không thêm heuristic riêng lẻ; nếu chưa đủ evidence thì giữ fail-closed thay vì đoán.
+
+## D-020 — Operand role suy luận từ signature, profile chỉ bổ sung API không có declaration
+
+- **Ngày:** 2026-12-18
+- **Trạng thái:** Accepted
+- **Bối cảnh:** `profiles.json` liệt kê tay operand role (EventID/PropID) dễ trôi khi thư viện đổi và bỏ sót API mới; fish-it lệch graph vì thiếu role cho `DispatchEventToPlayer` dù `StdLibrary.fcc` đã khai báo `EventID`.
+- **Quyết định:** `generation.HarvestRegistry` suy luận role từ tham số `EventID`/`PropID` trong mọi signature của API; profile `Roles` chỉ dùng cho API không có declaration nguồn (ví dụ `GetReplicationData`/`SetReplicationData` chỉ có trong `BuiltinSymbol.json`), và phải khớp role suy luận nếu cả hai cùng có. `dialect.Validate` chỉ validate entry thay vì bắt buộc danh sách.
+- **Hệ quả:** thêm API thư viện có `EventID`/`PropID` tự động có canonical binding; profile ngắn hơn, ít drift; xung đột signature/role fail-closed.
+
+## D-021 — Enum carrier suy luận từ literal member, trộn carrier là invalid
+
+- **Ngày:** 2026-12-18
+- **Trạng thái:** Accepted
+- **Bối cảnh:** enum có thể là int, string hoặc Color; heuristic cũ chỉ nhận string và suy Color từ "toàn bộ member là color", dễ sai với enum element/alias.
+- **Quyết định:** phân loại từng literal (`string`/backtick → string, `#RRGGBB[AA]` → Color, số → int); mọi member phải cùng carrier, trộn = invalid; enum không có literal → int. `enumBaseName` trả `[element T]` nếu có, ngược lại `Color` khi carrier Color. Storage/type projection dùng chung carrier này cho enum dự án, EditorGen và builtin.
+- **Hệ quả:** bỏ nhánh "all color" riêng; enum Color dự án có `scalarColor = 87`; validate/emit dùng cùng carrier.
+
+## D-022 — Một type model chung cho default value và `nil as T`
+
+- **Ngày:** 2026-12-18
+- **Trạng thái:** Accepted
+- **Bối cảnh:** `localDefault`, `castNilValue`, `controlTypeAccepts` mỗi nơi có bảng loại riêng, lệch nhau khi gặp enum/nominal/alias/tuple.
+- **Quyết định:** gom vào `compiler/internal/compiler/type_model.go`: `isKnownType(file, typ)` (loại có zero value), `scalarCarrier` (đi theo enum element/scalar, nominal parent tới scalar), `nilCastDefault` (zero scalar của carrier, ngược lại nil) và `coercibleTo(actual, expected)` (bool/int index coercion). `localDefault(file, typ)` và `nilCastDefault` dùng chung; default mang `source.file` để resolve enum/nominal đúng file khai báo.
+- **Hệ quả:** thêm loại mới chỉ cần mở rộng type model; control/default/cast không còn bảng riêng; hành vi lệch sẽ lộ qua corpus parity.
+
+## D-023 — Erased generic family bind canonical; event type witness dùng chung một binder
+
+- **Ngày:** 2026-12-18
+- **Trạng thái:** Accepted
+- **Bối cảnh:** assembly có generic declaration bị erase (`List`=1, `Map`=216) và event witness tham chiếu trực tiếp; trước đây chỉ bind khi có generic declaration, và stock/candidate có hai bản bind event type gần trùng nhau.
+- **Quyết định:** luôn bind erased family ID canonical `struct:List["object"]`/`struct:Map["object","object"]` (kể cả khi không có declaration), kiểm tra declaration nếu có; `bindEventTypeWitness` là binder duy nhất cho event parameter type ID (tuple theo tên declaration, generic/structural theo shape), dùng cho cả hai phía; trùng tên khác shape fail-closed thay vì skip.
+- **Hệ quả:** witness ổn định giữa stock/candidate; hết dead code `bindStockEventTypes`; ID lạ/không tương thích bị reject thay vì bỏ qua.
