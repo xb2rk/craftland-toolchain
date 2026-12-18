@@ -339,6 +339,13 @@ func CompareOutputs(req ParityRequest) (ParityReport, error) {
 		}
 	}
 
+	// Bind unbound FuncCaller.ReturnType IDs when op+name maps 1:1 in graph pair.
+	for _, key := range paritySortedKeys(stockGraphs) {
+		if gm, ok := candGraphs[key]; ok {
+			bindReturnTypesByCallOp(stockGraphs[key], gm, stockIDs, candIDs)
+		}
+	}
+
 	// Canonical assembly parity, including owner/PropID bindings.
 	wantCan := canonicalizer{ids: stockIDs, roles: roles, typeOperands: stockTypes.marks, unproven: map[string]bool{}}
 	gotCan := canonicalizer{ids: candIDs, roles: roles, typeOperands: candidateTypes.marks, unproven: map[string]bool{}}
@@ -672,4 +679,77 @@ func canonicalIDs(ids []uint64, names map[uint64]string, space string) ([]string
 	}
 	sort.Strings(out)
 	return out, nil
+}
+
+func bindReturnTypesByCallOp(stock, cand *wire.Msg, stockIDs, candIDs bindings) {
+	type key struct {
+		op   uint64
+		name string
+	}
+	type pair struct {
+		stock, cand uint64
+		ok          bool
+	}
+	pairs := map[key]*pair{}
+	var collect func(m *wire.Msg, schema string, side string)
+	collect = func(m *wire.Msg, schema string, side string) {
+		if m == nil {
+			return
+		}
+		if schema == "FuncCaller" {
+			op, _ := wire.MsgVar(m, wire.FuncCallerFieldType)
+			name := wire.MsgStr(m, wire.FuncCallerFieldName)
+			rt, ok := wire.MsgVar(m, wire.FuncCallerFieldReturnType)
+			if ok && rt != 0 && rt != retVoid && rt != retSub {
+				k := key{op, name}
+				p := pairs[k]
+				if p == nil {
+					p = &pair{ok: true}
+					pairs[k] = p
+				}
+				if side == "stock" {
+					if p.stock != 0 && p.stock != rt {
+						p.ok = false
+					} else {
+						p.stock = rt
+					}
+				} else {
+					if p.cand != 0 && p.cand != rt {
+						p.ok = false
+					} else {
+						p.cand = rt
+					}
+				}
+			}
+		}
+		for field, values := range m.V {
+			spec, ok := wire.Schemas[schema][field]
+			if !ok {
+				continue
+			}
+			for _, v := range values {
+				if sub, ok := v.(*wire.Msg); ok {
+					collect(sub, spec.Sub, side)
+				}
+			}
+		}
+	}
+	collect(stock, "Graph", "stock")
+	collect(cand, "Graph", "cand")
+	for k, p := range pairs {
+		if !p.ok || p.stock == 0 || p.cand == 0 {
+			continue
+		}
+		if candIDs[typeSpace][p.cand] != "" {
+			continue
+		}
+		if stockIDs[typeSpace][p.stock] != "" {
+			// stock already named: bind cand to same name
+			_ = candIDs.bind(typeSpace, p.cand, stockIDs[typeSpace][p.stock])
+			continue
+		}
+		name := fmt.Sprintf("struct:ret:%d:%s:%d", k.op, k.name, p.stock)
+		_ = stockIDs.bind(typeSpace, p.stock, name)
+		_ = candIDs.bind(typeSpace, p.cand, name)
+	}
 }
