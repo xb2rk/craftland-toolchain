@@ -277,6 +277,19 @@
   - `go test ./compiler/internal/compiler -count=1`
   - `FC_TEST_PROJECT=...\PlantsVsZombiesFCC go test ./compiler/internal/compiler -run 'TestParityProjectWithStock|TestParityCorpusWithStock' -count=1`
 - **Kết quả (2026-12-18):**
+
+## E-040 - R-01: entity graph-local type ID được cấp qua GetEntityTypeNodeWithComponent
+
+- **Ngày:** 2026-12-18 (REA/Ghidra, OB56 `3349e38d...`).
+- **Hàm/địa chỉ:**
+  - `ParseEntityType2TypeNode @0x869660` (`fcg_parser/src/ExpressionCompilerHelper.go:2761`): resolve component/domain type rồi gọi `GetEntityTypeNodeWithComponent`.
+  - `GetEntityTypeNodeWithComponent @0x869080` (`fcg_parser/src/ExpressionCompilerHelper.go:2708`): dựng tên `entity<%v>` / `entity<%v:%v>`; `FindType`; nếu chưa có/tạo mới thì tạo `EntityTypeTreeNode` (id=-1), lấy ID bằng call vtable +0x20 trên compiler/context (`iVar4 = (**(code **)(iStack...+0x20))(...)`), gán id, `DefineType` vào TypeTree (hoặc replace TypeTreeNodePoint). Cũng add component ref manifest khi FCG và component ID > 99999.
+  - `ParseType2TypeNodeWithCreate @0x867fc0` (`ExpressionCompilerHelper.go:2575`): named type miss + create => tạo `VirtualTypeTreeNode` id=-1 rồi `DefineType` (ID gán sau theo đường merge/define); entity/list/map dispatch tới parser riêng.
+  - `EnterGraphDecl @0x879060` (FCCompiler.go:964) chỉ đăng ký tên graph/check trùng; `_MergeAlias @0x8251c0` / `GetAlias @0x824f80` cấp ID bằng global counter `DAT_00f384c8+1` (E-039).
+- **Kết luận R-01:** ID graph-local/entity type (ví dụ DefLocalVar type cho `entity<Client_UIWeather graph>`) là ID cấp theo trạng thái/order compile (compiler/context counter / type-tree define-merge), không phải tên ổn định trong source. Candidate đang dùng derived hash ID => khác số nhưng có thể bind semantic.
+- **Hệ quả:** xác nhận S3 Option B là phù hợp cho parity canonical: bind bằng khóa semantic (source decl position/scope cho DefLocalVar; type identity cho các node khác) thay vì tái hiện counter toàn cục mong manh. plantsvspet đã equal sau bind DefLocalVar theo source decl position (commit `e53d365`).
+- **Raw:** REA pseudocode thu thập phiên 2026-12-18 (open binary 3349e38d..., functions 0x869660/0x869080/0x867fc0/0x879060/0x882700/0x872660/0x824f80/0x8251c0/0x824d00). Không copy decompile vào production.
+
   - **Mutation parity (`mutation_parity_test.go`):** 9 mutation grammar-agnostic (append-comment, append-garbage, truncate-half, drop-last-brace, duplicate-last-line, unknown-type, unterminated-comment, swap-assign, unknown-call) × fixture (`mini`,`control`; full env thêm `bodyir`,`generation`,`collections`,`tuplefields`). Mỗi case: stock accept ⇔ emitter accept; accept/accept phải canonical parity (`CompareOutputs` equal); reject/reject phải có `*CompileError` + diagnostics và bundle không valid. Default **PASS** 16.4 s; `FC_TEST_MUTATION_FULL=1` **PASS** 45.3 s (54 case, một số mutation không áp dụng bị skip).
   - **Bug + fix 1 (từ mutation `control/duplicate-last-line`):** stock chấp nhận khai báo event trùng y hệt (`event ProbePulse(amount int)` 2 lần → exit 0; khác signature → reject `Error_ArgsCountMissMatch`; component trùng → reject `Error_IdentifierRedefinition`). Emitter reject `event-type: ProbePulse` vì `visibleDeclAt` đếm 2 decl. Fix `indexParsedFile` gộp event trùng cùng tên + `SigHash` + params trong cùng file; bump `parseCacheParserVer` `fcg-antlr4.9.3-index-v2` → `-v3` (invalidate L1 cũ). Khác signature vẫn giữ 2 decl → reject.
   - **Fixture mới:** corpus `duplicateevent` (accept/accept canonical, corpus **20/20** PASS); reject fixture `invalid-event-conflict` (event khác signature) + `invalid-component-dup` (component trùng) → `TestRejectParityInvalidWithStock` table 3 fixture đều reject với diagnostics, bundle invalid.
