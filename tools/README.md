@@ -16,6 +16,7 @@ go run ./tools/cmd/crafttool bench
 go run ./tools/cmd/crafttool bench --project "C:\...\PlantsVsZombiesFCC" --bench BenchmarkCompileProject --benchtime 1x
 go run ./tools/cmd/crafttool parity
 go run ./tools/cmd/crafttool parity --project "C:\...\PlantsVsZombiesFCC" --test '^TestParityProjectWithStock$'
+go run ./tools/cmd/crafttool parity --compiler "C:\...\fccompile_external_OB56.exe" --test '^TestParityCarrierMetadataWithStock$'
 go run ./tools/cmd/crafttool cache stats --root out/cache
 go run ./tools/cmd/crafttool cache prune --root out/cache --max-bytes 1073741824
 go run ./tools/cmd/crafttool cache clean --root out/cache
@@ -35,5 +36,7 @@ go run ./tools/cmd/crafttool version
 - `evidence`: tạo entry/log ngoài Git đúng mẫu.
 
 `bench`/`parity` nhận `--project`/`--editorgen`/`--compiler` và export env `FC_TEST_PROJECT`/`FC_TEST_EDITORGEN`/`FC_TEST_COMPILER`; `cache` delegate cho `compiler/cmd/fccache` để logic cache nằm trong package `compiler/cache`.
+
+`parity` mặc định chạy corpus, parity project khi có `--project`, ma trận carrier sinh từ `BuiltinSymbol.json` và các khai báo `.fcc`, cùng fixture cho các ngữ cảnh binder. Hai bài kiểm carrier tự sinh hoặc mang theo EditorGen và chạy với OB56 cục bộ. Nếu thiếu compiler, lệnh parity báo lỗi để gate có verdict rõ ràng.
 
 Mã nguồn: `cmd/crafttool/main.go` (mỏng), `internal/crafttool/crafttool.go` (logic + test).

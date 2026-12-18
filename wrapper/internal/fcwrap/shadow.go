@@ -37,18 +37,20 @@ type shadowDiffSample struct {
 }
 
 type shadowEvent struct {
-	Time        string            `json:"ts"`
-	Mode        string            `json:"mode,omitempty"`
-	Project     string            `json:"project,omitempty"`
-	IdentityKey string            `json:"identityKey,omitempty"`
-	Status      string            `json:"status"`
-	ExitCode    int               `json:"exitCode"`
-	CacheHit    bool              `json:"cacheHit,omitempty"`
-	Diff        *shadowDiffSample `json:"diff,omitempty"`
-	Error       string            `json:"error,omitempty"`
-	EmitterMS   int64             `json:"emitterMs,omitempty"`
-	CompareMS   int64             `json:"compareMs,omitempty"`
-	ElapsedMS   int64             `json:"elapsedMs,omitempty"`
+	Time              string            `json:"ts"`
+	Mode              string            `json:"mode,omitempty"`
+	Project           string            `json:"project,omitempty"`
+	IdentityKey       string            `json:"identityKey,omitempty"`
+	Status            string            `json:"status"`
+	ExitCode          int               `json:"exitCode"`
+	CacheHit          bool              `json:"cacheHit,omitempty"`
+	SourceIndexReused bool              `json:"sourceIndexReused,omitempty"`
+	Diff              *shadowDiffSample `json:"diff,omitempty"`
+	Error             string            `json:"error,omitempty"`
+	StockMS           int64             `json:"stockMs"`
+	EmitterMS         int64             `json:"emitterMs,omitempty"`
+	CompareMS         int64             `json:"compareMs,omitempty"`
+	ElapsedMS         int64             `json:"elapsedMs,omitempty"`
 }
 
 func shadowStatus(rep backend.ParityReport) string {

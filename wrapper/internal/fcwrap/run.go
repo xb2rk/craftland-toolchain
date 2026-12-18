@@ -25,6 +25,10 @@ type Compiler interface {
 	Compile(ctx context.Context, in contract.PreparedInputs, opts contract.CompileOptions) (contract.VerifiedBundle, error)
 }
 
+type parityCompiler interface {
+	CompileForParity(context.Context, contract.PreparedInputs, contract.CompileOptions) (contract.VerifiedBundle, *backend.ParitySourceIndex, error)
+}
+
 // StockRunner executes the real stock compiler for direct and fallback paths.
 type StockRunner interface {
 	Run(ctx context.Context, exe string, args []string, dir string, stdout, stderr io.Writer) int
@@ -71,6 +75,10 @@ func (d *defaultCompiler) Compile(ctx context.Context, in contract.PreparedInput
 	return d.backend.Compile(ctx, in, opts)
 }
 
+func (d *defaultCompiler) CompileForParity(ctx context.Context, in contract.PreparedInputs, opts contract.CompileOptions) (contract.VerifiedBundle, *backend.ParitySourceIndex, error) {
+	return d.backend.CompileForParity(ctx, in, opts)
+}
+
 type execRunner struct{}
 
 func (execRunner) Run(ctx context.Context, exe string, args []string, dir string, stdout, stderr io.Writer) int {
@@ -100,34 +108,17 @@ func (e *emitterError) Error() string { return e.err.Error() }
 func (e *emitterError) Unwrap() error { return e.err }
 
 type emitterRun struct {
-	bundle   contract.VerifiedBundle
-	identity contract.BundleIdentity
-	cacheHit bool
+	bundle      contract.VerifiedBundle
+	identity    contract.BundleIdentity
+	cacheHit    bool
+	parityIndex *backend.ParitySourceIndex
 }
 
-// runEmitterBundle loads inputs and returns a verified cache/compile result.
-// It does not write output, so serve and shadow modes can decide what to do
-// with the resulting files while sharing identical cache/compile behavior.
-func runEmitterBundle(ctx context.Context, cfg Config, kind contract.InvocationKind, debug bool,
-	rootAbs, assetsAbs, egenAbs, stock, cacheRoot, cwd string, store *cache.Store,
+// runEmitterBundle returns a verified cache/compile result for the prepared
+// generation. The caller decides whether to publish or compare its files.
+func runEmitterBundle(ctx context.Context, cfg Config, in contract.PreparedInputs, opts contract.CompileOptions, store *cache.Store, shadow bool,
 	profileMark func(string), addWarning func(string)) (emitterRun, error) {
 	var res emitterRun
-	in, err := cfg.Compiler.LoadInputs(ctx, backend.LoadOptions{
-		ProjectID:           filepath.Base(rootAbs),
-		Kind:                kind,
-		Root:                rootAbs,
-		AssetsDir:           assetsAbs,
-		EditorGenDir:        egenAbs,
-		CompilerPath:        stock,
-		ToolchainDir:        filepath.Dir(stock),
-		Debug:               debug,
-		DialectProfilesPath: resolveOptionalPath(cwd, cfg.Getenv("FC_WRAPPER_DIALECT_PROFILES")),
-		DialectID:           strings.TrimSpace(cfg.Getenv("FC_WRAPPER_DIALECT_ID")),
-	})
-	if err != nil {
-		return res, &emitterError{stage: "snapshot", err: err}
-	}
-	profileMark("loadInputs")
 	res.identity = in.Identity(cfg.Compiler.Name(), cfg.Compiler.Version(), contract.ValidatorVersion)
 	if store != nil {
 		bundle, hit, cacheErr := store.Get(res.identity)
@@ -141,11 +132,13 @@ func runEmitterBundle(ctx context.Context, cfg Config, kind contract.InvocationK
 			return res, nil
 		}
 	}
-	workers := resolveWorkers(cfg)
-	bundle, err := cfg.Compiler.Compile(ctx, in, contract.CompileOptions{
-		Workers:       workers,
-		ParseCacheDir: filepath.Join(cacheRoot, "l1"),
-	})
+	var bundle contract.VerifiedBundle
+	var err error
+	if compiler, ok := cfg.Compiler.(parityCompiler); shadow && ok {
+		bundle, res.parityIndex, err = compiler.CompileForParity(ctx, in, opts)
+	} else {
+		bundle, err = cfg.Compiler.Compile(ctx, in, opts)
+	}
 	profileMark("compile")
 	if err != nil {
 		res.bundle = bundle
@@ -362,6 +355,13 @@ func Run(ctx context.Context, cfg Config) int {
 		store = nil
 	}
 
+	loadOptions := backend.LoadOptions{
+		ProjectID: filepath.Base(rootAbs), Kind: kind, Root: rootAbs, AssetsDir: assetsAbs, EditorGenDir: egenAbs,
+		CompilerPath: stock, ToolchainDir: filepath.Dir(stock), Debug: parsed.has["-d"],
+		DialectProfilesPath: resolveOptionalPath(cwd, cfg.Getenv("FC_WRAPPER_DIALECT_PROFILES")),
+		DialectID:           strings.TrimSpace(cfg.Getenv("FC_WRAPPER_DIALECT_ID")),
+	}
+	compileOptions := contract.CompileOptions{Workers: resolveWorkers(cfg), ParseCacheDir: filepath.Join(cacheRoot, "l1")}
 	if mode == "shadow" {
 		if stock == "" {
 			fmt.Fprintln(cfg.Stderr, "fcwrap: stock compiler not found beside wrapper")
@@ -369,7 +369,12 @@ func Run(ctx context.Context, cfg Config) int {
 		}
 		shadow := newShadowEvent(cfg, mode, rootAbs, 0)
 		shadowLog := shadowLogPath(cfg, cwd, cacheRoot)
+		in, loadErr := cfg.Compiler.LoadInputs(ctx, loadOptions)
+		profileMark("loadInputs")
+		stockStart := time.Now()
 		stockCode := cfg.Runner.Run(ctx, stock, append([]string(nil), parsed.args...), cwd, cfg.Stdout, cfg.Stderr)
+		shadow.StockMS = time.Since(stockStart).Milliseconds()
+		profileMark("stock")
 		shadow.ExitCode = stockCode
 		if stockCode != 0 {
 			shadow.Status = "stock-failed"
@@ -380,7 +385,13 @@ func Run(ctx context.Context, cfg Config) int {
 			return finish("shadow-stock", "stock-failed", stockCode)
 		}
 		emitterStart := time.Now()
-		res, emitterErr := runEmitterBundle(ctx, cfg, kind, parsed.has["-d"], rootAbs, assetsAbs, egenAbs, stock, cacheRoot, cwd, store, profileMark, addWarning)
+		var res emitterRun
+		var emitterErr error
+		if loadErr != nil {
+			emitterErr = &emitterError{stage: "snapshot", err: loadErr}
+		} else {
+			res, emitterErr = runEmitterBundle(ctx, cfg, in, compileOptions, store, true, profileMark, addWarning)
+		}
 		shadow.EmitterMS = time.Since(emitterStart).Milliseconds()
 		if res.identity.Key != "" {
 			shadow.IdentityKey = res.identity.Key
@@ -413,15 +424,28 @@ func Run(ctx context.Context, cfg Config) int {
 		event.Bytes = bundleByteSize(res.bundle.Files)
 		compareStart := time.Now()
 		report, compareErr := cfg.Compare(backend.ParityRequest{
-			AssetsDir:    assetsAbs,
-			EditorGenDir: egenAbs,
-			CompilerPath: stock,
-			ToolchainDir: filepath.Dir(stock),
-			StockDir:     outAbs,
-			EmitterFiles: res.bundle.Files,
+			AssetsDir:     assetsAbs,
+			EditorGenDir:  egenAbs,
+			CompilerPath:  stock,
+			ToolchainDir:  filepath.Dir(stock),
+			StockDir:      outAbs,
+			EmitterFiles:  res.bundle.Files,
+			Debug:         res.identity.Debug,
+			Inputs:        &in,
+			SourceIndex:   res.parityIndex,
+			SourceOptions: compileOptions,
 		})
 		shadow.CompareMS = time.Since(compareStart).Milliseconds()
 		profileMark("compare")
+		if compareErr == nil {
+			after, err := cfg.Compiler.LoadInputs(ctx, loadOptions)
+			profileMark("verifyShadowInputs")
+			if err != nil {
+				compareErr = fmt.Errorf("recheck shadow generation: %w", err)
+			} else if after.Identity(cfg.Compiler.Name(), cfg.Compiler.Version(), contract.ValidatorVersion) != res.identity {
+				compareErr = fmt.Errorf("shadow generation changed while stock and candidate were running")
+			}
+		}
 		if compareErr != nil {
 			shadow.Status = "compare-error"
 			shadow.Error = shortReason(compareErr.Error())
@@ -433,6 +457,7 @@ func Run(ctx context.Context, cfg Config) int {
 			return finish("shadow-stock", "shadow-compare-error", stockCode)
 		}
 		shadow.Status = shadowStatus(report)
+		shadow.SourceIndexReused = res.parityIndex != nil
 		shadow.Diff = newShadowDiff(report)
 		if err := appendShadowLog(shadowLog, shadow); err != nil {
 			addWarning("shadow-log:" + err.Error())
@@ -443,7 +468,16 @@ func Run(ctx context.Context, cfg Config) int {
 		return finish("shadow-stock", "shadow-"+shadow.Status, stockCode)
 	}
 
-	res, err := runEmitterBundle(ctx, cfg, kind, parsed.has["-d"], rootAbs, assetsAbs, egenAbs, stock, cacheRoot, cwd, store, profileMark, addWarning)
+	in, err := cfg.Compiler.LoadInputs(ctx, loadOptions)
+	profileMark("loadInputs")
+	if err != nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			fmt.Fprintf(cfg.Stderr, "fcwrap: %v\n", ctxErr)
+			return finish("error", "canceled:"+ctxErr.Error(), 1)
+		}
+		return runStock("stock-fallback", "snapshot:"+err.Error())
+	}
+	res, err := runEmitterBundle(ctx, cfg, in, compileOptions, store, false, profileMark, addWarning)
 	if res.identity.Key != "" {
 		event.IdentityKey = res.identity.Key
 		event.Producer = res.identity.Producer
@@ -459,8 +493,6 @@ func Run(ctx context.Context, cfg Config) int {
 			stage = ee.stage
 		}
 		switch stage {
-		case "snapshot":
-			return runStock("stock-fallback", "snapshot:"+err.Error())
 		case "validation":
 			return runStock("stock-fallback", "validation-failed")
 		default:

@@ -196,6 +196,45 @@ func TestShadowModeEqualDiffAndCache(t *testing.T) {
 }
 
 func TestShadowModeErrorsAndStockFailure(t *testing.T) {
+	t.Run("generation changed with an L3 hit", func(t *testing.T) {
+		h := newHarness(t)
+		h.env["FC_WRAPPER_MODE"] = "shadow"
+		comp := newFakeCompiler()
+		changed := false
+		comp.loadFn = func(_ context.Context, opts backend.LoadOptions) (contract.PreparedInputs, error) {
+			in := fakeInputs(opts)
+			if changed {
+				in.EditorGenFiles[0].SHA256 = "changed-editor-generation"
+			}
+			return in, nil
+		}
+		runner := &fakeRunner{fn: func(_ context.Context, _ string, _ []string, _ string) int {
+			h.writeStockOutput(t, comp.files)
+			return 0
+		}}
+		compare := func(backend.ParityRequest) (backend.ParityReport, error) {
+			return backend.ParityReport{}, nil
+		}
+		if exit := Run(context.Background(), h.configWithCompare(comp, runner, compare)); exit != 0 {
+			t.Fatalf("cold shadow: %d", exit)
+		}
+		drifting := &fakeRunner{fn: func(_ context.Context, _ string, _ []string, _ string) int {
+			changed = true
+			h.writeStockOutput(t, comp.files)
+			return 0
+		}}
+		if exit := Run(context.Background(), h.configWithCompare(comp, drifting, compare)); exit != 0 {
+			t.Fatalf("shadow must return the stock exit: %d", exit)
+		}
+		ev := h.events(t)[1]
+		if !ev.CacheHit || ev.ShadowEqual || ev.Reason != "shadow-compare-error" {
+			t.Fatalf("drifting shadow telemetry = %+v", ev)
+		}
+		if _, compiles := comp.counts(); compiles != 1 {
+			t.Fatalf("compiles = %d, want only the cold build", compiles)
+		}
+	})
+
 	t.Run("emitter error", func(t *testing.T) {
 		h := newHarness(t)
 		h.env["FC_WRAPPER_MODE"] = "shadow"
@@ -265,8 +304,8 @@ func TestShadowModeErrorsAndStockFailure(t *testing.T) {
 		if exit := Run(context.Background(), h.configWithCompare(comp, runner, compare)); exit != 9 {
 			t.Fatalf("shadow stock failure exit = %d, want 9", exit)
 		}
-		if loads, compiles := comp.counts(); loads != 0 || compiles != 0 {
-			t.Fatalf("emitter ran after stock failure: %d/%d", loads, compiles)
+		if loads, compiles := comp.counts(); loads != 1 || compiles != 0 {
+			t.Fatalf("stock failure must only capture initial inputs: %d/%d", loads, compiles)
 		}
 		ev := h.events(t)[0]
 		if ev.Route != "shadow-stock" || ev.Reason != "stock-failed" || ev.ShadowStatus != "stock-failed" || ev.Exit != 9 {
