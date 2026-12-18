@@ -1,0 +1,8 @@
+import "StdLibrary.fcc" as Std
+
+[platform_client]
+static graph ScalarNil {
+  func Run() {
+    var wrong int = nil
+  }
+}

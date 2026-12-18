@@ -37,31 +37,25 @@ func (c *graphCtx) assignmentCompatible(typ string, value typedOperand) bool {
 }
 
 func (c *graphCtx) assignmentCompatibleAt(file, typ string, value typedOperand) bool {
-	if typ != "" && value.typ != "" {
-		valueFile := value.source.file
-		if valueFile == "" {
-			valueFile = c.file
-		}
-		if c.sameSourceType(sourceType{text: typ, file: file}, sourceType{text: value.typ, file: valueFile}) {
-			return true
-		}
-	}
-	if operandAssignable(typ, value) || c.aliasAccepts(file, typ, value) || typ == "string" && value.typ != "" {
-		return true
-	}
-	if c.sameBuiltinType(typ, value.typ) {
+	return c.assignmentCompatibleAtMode(file, typ, value, false)
+}
+
+// assignmentCheckWithContext in stock accepts a small set of ID-pair
+// conversions beyond same-type assignment (audit E-020): BigFloat (69)
+// accepts int/int64/float, float and int64 accept int, int accepts Type
+// (1027), and ScriptID/GraphID (286) accept StaticScriptID/StaticGraphID
+// (287). Inside a container comparison the BigFloat pair is blocked by
+// containerAssignmentCheckWithContext, so it only applies at scalar level.
+func (c *graphCtx) assignmentCompatibleAtMode(file, typ string, value typedOperand, inContainer bool) bool {
+	if operandAssignable(typ, value) || typ == "string" && value.typ != "" ||
+		c.declarationValueAssignable(sourceType{text: typ, file: file}, value) ||
+		c.aliasAccepts(file, typ, value) || c.strictIDPair(file, typ, value, inContainer) {
 		return true
 	}
 	if c.componentTypeAssignable(value.source.file, typ, value.typ) {
 		return true
 	}
-	if base := c.enumElement(value.source.file, value.typ); base != "" && (base == typ || c.nominalAssignable(file, typ, base)) {
-		return true
-	}
 	if c.enumAcceptsValue(file, typ, value) {
-		return true
-	}
-	if c.nominalAssignable(value.source.file, typ, value.typ) {
 		return true
 	}
 	if scalar := c.enumScalar(value.source.file, value.typ); scalar != "" && scalar == typ {
@@ -73,25 +67,97 @@ func (c *graphCtx) assignmentCompatibleAt(file, typ string, value typedOperand) 
 	if c.collectionAssignable(file, typ, value) {
 		return true
 	}
-	if value.isNil {
-		if c.nominalAssignable(file, "object", typ) || len(c.visibleAliasTypes(file, typ)) != 0 {
-			return true
-		}
-		if _, ok := c.functionSignature(sourceType{text: typ, file: file}); ok {
-			return true
-		}
-		_, tuple := c.tupleDeclarationAt(file, typ)
-		return tuple
+	return value.isNil && !value.nilCast && c.nullableDeclaration(file, typ)
+}
+
+func (c *graphCtx) strictIDPair(file, typ string, value typedOperand, inContainer bool) bool {
+	expectedID, ok := c.namedTypeID(file, typ)
+	if !ok {
+		return false
+	}
+	actualFile := value.source.file
+	if actualFile == "" {
+		actualFile = c.file
+	}
+	actualID, ok := c.namedTypeID(actualFile, value.typ)
+	if !ok {
+		return false
+	}
+	switch expectedID {
+	case 69: // BigFloat
+		return !inContainer && (actualID == 3 || actualID == 108 || actualID == 4)
+	case 4: // float
+		return actualID == 3
+	case 108: // int64
+		return actualID == 3
+	case 3: // int
+		return actualID == 1027 // Type
+	case 286: // ScriptID / GraphID
+		return actualID == 287 // StaticScriptID / StaticGraphID
 	}
 	return false
 }
 
-func (c *graphCtx) sameBuiltinType(want, actual string) bool {
-	if id := c.bs.TypesByName[want]; id != 0 && id == c.bs.TypesByName[actual] {
+// OB56 attaches nullability to the visible declaration. Names sharing a
+// builtin Type ID can carry different [notnull] annotations.
+func (c *graphCtx) nullableDeclaration(file, typ string) bool {
+	if typ == "Type" || typ == "Color" || c.aliasDeclaration(file, typ) != nil {
 		return true
 	}
-	id := c.bs.EnumsByName[want]
-	return id != 0 && id == c.bs.EnumsByName[actual]
+	if _, ok := c.functionSignature(sourceType{text: typ, file: file}); ok {
+		return true
+	}
+	if _, ok := c.tupleDeclarationAt(file, typ); ok {
+		return true
+	}
+	if d, ok := c.visibleDeclAt(file, "type", typ); ok {
+		return !d.notNull
+	}
+	if _, ok := c.visibleDeclAt(file, "component", typ); ok {
+		return true
+	}
+	registry := c.declarations()
+	for _, origin := range [...]declarationOrigin{editorDeclaration, builtinDeclaration} {
+		if d, ok := registry.external(file, origin, "type", typ, true); ok {
+			return !d.notNull
+		}
+		if _, ok := registry.external(file, origin, "component", typ, true); ok {
+			return true
+		}
+	}
+	return false
+}
+
+// A declaration and an enum's declared carrier obey the same identity and
+// inheritance checks. Runtime scalar encoding is independent of those checks.
+func (c *graphCtx) declarationValueAssignable(want sourceType, value typedOperand) bool {
+	actual := sourceType{text: value.typ, file: value.source.file}
+	if actual.file == "" {
+		actual.file = c.file
+	}
+	return c.declarationAssignable(want, actual) ||
+		c.declarationAssignable(want, c.enumElementType(actual.file, actual.text))
+}
+
+func (c *graphCtx) declarationAssignable(want, actual sourceType) bool {
+	return want.text != "" && actual.text != "" &&
+		(c.sameSourceType(want, actual) || c.nominalAssignable(actual.file, want.text, actual.text))
+}
+
+func (c *graphCtx) sameBuiltinType(want, actual sourceType) bool {
+	_, left := qualifiedDeclaration(want.text)
+	_, right := qualifiedDeclaration(actual.text)
+	typeID := c.bs.TypesByName[left]
+	enumID := c.bs.EnumsByName[left]
+	sameType := typeID != 0 && typeID == c.bs.TypesByName[right]
+	sameEnum := enumID != 0 && enumID == c.bs.EnumsByName[right]
+	// Component/type and enum mirror IDs live in separate name indexes.
+	if !sameType && !sameEnum {
+		return false
+	}
+	wantID, wok := c.namedTypeID(want.file, want.text)
+	actualID, aok := c.namedTypeID(actual.file, actual.text)
+	return wok && aok && wantID == actualID && (sameType && wantID == typeID || sameEnum && wantID == enumID)
 }
 func (c *graphCtx) collectionAssignable(file, typ string, value typedOperand) bool {
 	want, wantKey, wantItem, expected := collectionTypes(typ)
@@ -102,34 +168,8 @@ func (c *graphCtx) collectionAssignable(file, typ string, value typedOperand) bo
 	ref := func(name string) typedOperand {
 		return typedOperand{typ: name, source: sourceType{text: name, file: value.source.file}}
 	}
-	return c.assignmentCompatibleAt(file, wantKey, ref(actualKey)) &&
-		c.assignmentCompatibleAt(file, wantItem, ref(actualItem))
-}
-
-// Comparisons consider scalar/nominal carriers and union membership.
-// The wire retains the values bound on each side.
-func (c *graphCtx) comparableTypes(a, b typedOperand) bool {
-	if c.aliasAccepts(c.file, a.typ, b) || c.aliasAccepts(c.file, b.typ, a) {
-		return true
-	}
-	carrier := func(v typedOperand) string {
-		file := v.source.file
-		if file == "" {
-			file = c.file
-		}
-		if base := c.enumScalar(file, v.typ); base != "" {
-			return base
-		}
-		if base := c.enumElement(file, v.typ); base != "" {
-			v.typ = base
-		}
-		if parents := c.nominalParents(file, v.typ); len(parents) != 0 {
-			return parents[len(parents)-1]
-		}
-		return v.typ
-	}
-	left, right := carrier(a), carrier(b)
-	return left == right || left == "object" || right == "object"
+	return c.assignmentCompatibleAtMode(file, wantKey, ref(actualKey), true) &&
+		c.assignmentCompatibleAtMode(file, wantItem, ref(actualItem), true)
 }
 
 func (c *graphCtx) componentTypeAssignable(file, want, actual string) bool {
@@ -200,7 +240,7 @@ func (c *graphCtx) sameSourceType(a, b sourceType) bool {
 			return lok && rok && left == right
 		}
 	}
-	return a.text == b.text
+	return a.text == b.text || c.sameBuiltinType(a, b)
 }
 
 func (c *graphCtx) sameFunctionParameters(actual, expected []Param, actualFile, expectedFile string) bool {
@@ -303,7 +343,7 @@ func (c *graphCtx) sourceTypeIdentity(typ sourceType) string {
 
 func (c *graphCtx) bindFunctionValue(qualifier, name string, receiver *typedOperand, expected sourceType) (typedOperand, bool) {
 	file := c.idx.Files[c.file]
-	if file == nil || c.alloc.editor == nil {
+	if file == nil {
 		return typedOperand{}, false
 	}
 	var graph *Decl

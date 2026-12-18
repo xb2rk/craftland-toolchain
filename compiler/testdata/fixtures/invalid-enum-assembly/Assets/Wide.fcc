@@ -1,0 +1,3 @@
+enum Wide {
+  Overflow = 2147483648
+}

@@ -1,0 +1,12 @@
+import "StdLibrary.fcc" as Std
+
+[platform_client]
+static graph CallbackSibling {
+  func Read(value CustomUIWidgetID) int {
+    return 1
+  }
+
+  func Run() {
+    var wrong func(value ItemID) int = Read
+  }
+}

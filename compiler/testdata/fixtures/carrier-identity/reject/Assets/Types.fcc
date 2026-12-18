@@ -1,0 +1,8 @@
+import "StdLibrary.fcc" as Std
+
+alias WidgetOrFlag = CustomHudWidgetID | bool
+
+enum BooleanCarrier {
+  Off = false
+  On = true
+}

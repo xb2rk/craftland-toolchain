@@ -25,6 +25,29 @@ var vectorExpressions = map[string]vectorABI{
 		map[string]string{"+": "Add", "-": "Sub", "*": "Mul"}},
 }
 
+// vectorABIFor resolves the intrinsic table by the operand type's
+// identity in the pinned mirror when available, falling back to the
+// grammar keyword text for minimal hermetic mirrors.
+func (c *graphCtx) vectorABIFor(typ string, src sourceType) (vectorABI, bool) {
+	file := src.file
+	if file == "" {
+		file = c.file
+	}
+	if c.bs != nil {
+		if id, ok := c.namedTypeID(file, typ); ok {
+			if id != 0 && id == c.bs.TypesByName["Vector2"] {
+				return vectorExpressions["Vector2"], true
+			}
+			if id != 0 && id == c.bs.TypesByName["Vector3"] {
+				return vectorExpressions["Vector3"], true
+			}
+			return vectorABI{}, false
+		}
+	}
+	spec, ok := vectorExpressions[typ]
+	return spec, ok
+}
+
 func vectorArity(typ string) int {
 	if typ == "Quaternion" {
 		return 4
@@ -34,11 +57,11 @@ func vectorArity(typ string) int {
 
 func (c *graphCtx) vectorIntrinsic(name, typ, pos string, args ...typedOperand) (typedOperand, bool) {
 	id := c.bs.APIsByFile["Math.fcc"][name]
-	if name == "" || id == 0 || c.bs.TypesByName[typ] == 0 {
+	if name == "" || id == 0 || (typ != "" && c.bs.TypesByName[typ] == 0) {
 		return typedOperand{}, false
 	}
-	t := callable{file: "Math.fcc", name: name, apiID: id, builtin: true, result: typ}
-	return typedOperand{typ: typ, call: &callIR{target: t, position: pos, operands: args}}, true
+	t := callable{file: "Math.fcc", name: name, apiID: id, builtin: true}
+	return typedOperand{typ: typ, call: &callIR{target: t, result: sourceType{text: typ, file: t.file}, position: pos, operands: args}}, true
 }
 
 func (c *graphCtx) bindVectorLiteral(n *gnode) (typedOperand, bool) {
@@ -49,7 +72,7 @@ func (c *graphCtx) bindVectorLiteral(n *gnode) (typedOperand, bool) {
 	if values, parsed := parseFloatList(raw); arity != 0 && parsed && len(values) == arity {
 		return typedOperand{typ: typ, literal: raw}, true
 	}
-	spec, supported := vectorExpressions[typ]
+	spec, supported := c.vectorABIFor(typ, sourceType{text: typ, file: c.file})
 	items := findChildren(findChild(n, "literalList"), "expression")
 	if !supported || len(items) != arity {
 		return typedOperand{}, false
@@ -85,7 +108,11 @@ func (c *graphCtx) bindVectorAddress(n *gnode) (vectorAxisIR, bool) {
 	if !ok {
 		return vectorAxisIR{}, false
 	}
-	abi, ok := vectorExpressions[base.typ].axes[axis]
+	spec, supported := c.vectorABIFor(base.typ, base.source)
+	if !supported {
+		return vectorAxisIR{}, false
+	}
+	abi, ok := spec.axes[axis]
 	return vectorAxisIR{base, abi, c.pos(n.Children[1])}, ok
 }
 
@@ -107,7 +134,7 @@ func (c *graphCtx) bindVectorWrite(axis vectorAxisIR, value typedOperand, pos, a
 			},
 		}
 	}
-	result, ok := c.vectorIntrinsic(axis.abi.write, axis.base.typ, pos, axis.base, value)
+	result, ok := c.vectorIntrinsic(axis.abi.write, "", pos, axis.base, value)
 	if !ok {
 		c.unres("vector-setter:" + pos)
 		return nil
@@ -117,7 +144,12 @@ func (c *graphCtx) bindVectorWrite(axis vectorAxisIR, value typedOperand, pos, a
 }
 
 func (c *graphCtx) bindVectorOperator(token, pos string, left, right typedOperand) (typedOperand, bool) {
-	spec, supported := vectorExpressions[left.typ]
+	if token == "*" && numberType(left.typ) {
+		if spec, supported := c.vectorABIFor(right.typ, right.source); supported {
+			return c.vectorIntrinsic(spec.binary[token], right.typ, pos, right, left)
+		}
+	}
+	spec, supported := c.vectorABIFor(left.typ, left.source)
 	if !supported || (token == "*" && !numberType(right.typ)) || (token != "*" && right.typ != left.typ) {
 		return typedOperand{}, false
 	}

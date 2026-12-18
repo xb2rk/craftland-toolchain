@@ -13,8 +13,8 @@ import (
 
 const (
 	builtinDiskMagic   = "FCL1BSYM"
-	builtinDiskFormat  = uint8(1)
-	builtinDiskVersion = "builtin-index-v1"
+	builtinDiskFormat  = uint8(2)
+	builtinDiskVersion = "builtin-index-v3"
 )
 
 func builtinDiskKey(key builtinCacheKey) string {
@@ -70,6 +70,9 @@ func encodeBuiltinSymbol(bs *builtinSymbol) ([]byte, error) {
 	if err := w.putStringMap(bs.EnumsByName); err != nil {
 		return nil, err
 	}
+	if err := w.putNestedStringMap(bs.EnumsByFile); err != nil {
+		return nil, err
+	}
 	if err := w.putNestedStringMap(bs.APIsByFile); err != nil {
 		return nil, err
 	}
@@ -91,12 +94,6 @@ func encodeBuiltinSymbol(bs *builtinSymbol) ([]byte, error) {
 	if err := w.putListenerMap(bs.listeners, &nodes); err != nil {
 		return nil, err
 	}
-	if err := w.putBuiltinEnumMap(bs.enumDecls, &nodes); err != nil {
-		return nil, err
-	}
-	if err := w.putStringStringListMap(bs.aliases); err != nil {
-		return nil, err
-	}
 	if err := w.putStringStringMap(bs.nominalBases); err != nil {
 		return nil, err
 	}
@@ -107,6 +104,9 @@ func encodeBuiltinSymbol(bs *builtinSymbol) ([]byte, error) {
 		return nil, err
 	}
 	if err := w.putUint64StringMap(bs.propertyNames); err != nil {
+		return nil, err
+	}
+	if err := w.putDeclarationFiles(bs.declarationFiles, &nodes); err != nil {
 		return nil, err
 	}
 	return w.buf, nil
@@ -120,6 +120,9 @@ func decodeBuiltinSymbol(data []byte) (*builtinSymbol, error) {
 		return nil, err
 	}
 	if bs.EnumsByName, err = r.readStringMap(); err != nil {
+		return nil, err
+	}
+	if bs.EnumsByFile, err = r.readNestedStringMap(); err != nil {
 		return nil, err
 	}
 	if bs.APIsByFile, err = r.readNestedStringMap(); err != nil {
@@ -144,12 +147,6 @@ func decodeBuiltinSymbol(data []byte) (*builtinSymbol, error) {
 	if bs.listeners, err = r.readListenerMap(&nodes); err != nil {
 		return nil, err
 	}
-	if bs.enumDecls, err = r.readBuiltinEnumMap(&nodes); err != nil {
-		return nil, err
-	}
-	if bs.aliases, err = r.readStringStringListMap(); err != nil {
-		return nil, err
-	}
 	if bs.nominalBases, err = r.readStringStringMap(); err != nil {
 		return nil, err
 	}
@@ -162,14 +159,23 @@ func decodeBuiltinSymbol(data []byte) (*builtinSymbol, error) {
 	if bs.propertyNames, err = r.readUint64StringMap(); err != nil {
 		return nil, err
 	}
+	if bs.declarationFiles, err = r.readDeclarationFiles(&nodes); err != nil {
+		return nil, err
+	}
 	if r.pos != len(r.data) {
 		return nil, errors.New("builtin cache trailing data")
 	}
 	if bs.TypesByName == nil || bs.EnumsByName == nil || bs.APIsByFile == nil || bs.EventsByFile == nil ||
 		bs.callables == nil || bs.libraries == nil || bs.components == nil || bs.componentBases == nil ||
-		bs.listeners == nil || bs.enumDecls == nil || bs.aliases == nil || bs.nominalBases == nil ||
+		bs.listeners == nil || bs.nominalBases == nil || bs.declarationFiles == nil ||
 		bs.componentMirror == nil || bs.properties == nil || bs.propertyNames == nil {
 		return nil, errors.New("builtin cache incomplete")
+	}
+	if err := validateBuiltinScalars(bs); err != nil {
+		return nil, err
+	}
+	if err := validateIntrinsics(bs); err != nil {
+		return nil, err
 	}
 	return bs, nil
 }
@@ -316,44 +322,6 @@ func (r *treeReader) readListenerMap(nodes *int) (map[string][]listenerSignature
 				return nil, err
 			}
 			if l.platform, err = r.readString(); err != nil {
-				return nil, err
-			}
-		}
-		return list, nil
-	})
-}
-
-func (w *treeWriter) putBuiltinEnumMap(m map[string][]builtinEnum, nodes *int) error {
-	return putStringValues(w, m, func(list []builtinEnum) error {
-		w.putCount(len(list), list == nil)
-		for _, e := range list {
-			w.putString(e.file)
-			if err := w.putDecl(e.decl, nodes); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
-}
-
-func (r *treeReader) readBuiltinEnumMap(nodes *int) (map[string][]builtinEnum, error) {
-	return readStringValues(r, func() ([]builtinEnum, error) {
-		n, isNil, err := r.readCount()
-		if err != nil {
-			return nil, err
-		}
-		if isNil {
-			return nil, nil
-		}
-		if n > len(r.data)-r.pos {
-			return nil, errors.New("builtin cache enums invalid")
-		}
-		list := make([]builtinEnum, n)
-		for i := range list {
-			if list[i].file, err = r.readString(); err != nil {
-				return nil, err
-			}
-			if list[i].decl, err = r.readDecl(nodes); err != nil {
 				return nil, err
 			}
 		}

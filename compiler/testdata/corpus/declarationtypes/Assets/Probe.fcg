@@ -1,0 +1,25 @@
+import "StdLibrary.fcc" as Core
+import "./Types.fcc" as Local
+
+[platform_server]
+static graph Probe {
+  func EnumType() Type {
+    return typeof(Local.RegistryMode)
+  }
+
+  func TupleType() Type {
+    return typeof(RegistryTuple)
+  }
+
+  func AliasType() Type {
+    return typeof(RegistryValue)
+  }
+
+  func ComponentType() Type {
+    return typeof(RegistryBridged)
+  }
+
+  func MissingType() Type {
+    return typeof(RegistryMissing)
+  }
+}

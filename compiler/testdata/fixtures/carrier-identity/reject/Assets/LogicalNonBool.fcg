@@ -1,0 +1,8 @@
+import "StdLibrary.fcc" as Std
+
+[platform_client]
+static graph LogicalNonBool {
+  func Run(first ItemID, second bool) bool {
+    return first && second
+  }
+}

@@ -21,7 +21,7 @@ func (c *graphCtx) isKnownType(file, typ string) bool {
 	if _, ok := c.tupleDeclarationAt(file, typ); ok {
 		return true
 	}
-	if len(c.visibleAliasTypes(file, typ)) != 0 {
+	if c.aliasDeclaration(file, typ) != nil {
 		return true
 	}
 	if len(c.nominalParents(file, typ)) != 0 || c.nominalAssignable(file, "object", typ) {
@@ -73,18 +73,10 @@ func (c *graphCtx) nilCastDefault(file, typ string) *wire.Msg {
 	return nil
 }
 
-// coercibleTo collects stock's implicit control-value conversions: integer
-// carriers are accepted as truthy bool conditions, and Number/int64 integer
-// carriers are accepted where an int index is expected.
-func coercibleTo(actual, expected string) bool {
-	if actual == expected || canAssign(expected, actual) {
-		return true
-	}
-	switch expected {
-	case "int":
-		return actual == "Number" || actual == "int64"
-	case "bool":
-		return actual == "int" || actual == "int64" || actual == "Number"
-	}
-	return false
+// Counted loops accept int, float and Number operands for their bounds
+// and step; int64 and BigFloat are rejected by stock
+// (Error_NonNumericForLoop). Branch conditions are passed to the runtime
+// as bound operands.
+func loopIndexType(actual string) bool {
+	return actual == "int" || actual == "float" || actual == "Number"
 }

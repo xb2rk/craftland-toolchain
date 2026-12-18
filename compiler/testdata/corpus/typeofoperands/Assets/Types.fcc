@@ -1,0 +1,23 @@
+import "StdLibrary.fcc" as Core
+
+enum WitnessMode {
+  Active = 1
+}
+
+tuple WitnessRow {
+  Value int
+}
+
+component WitnessDefaults {
+  Kind Type = typeof(List<Map<string,int>>)
+  Count int64 = 5
+  Enabled bool = false
+  Tint float = 1.25
+  Text string = "example\nsecond"
+}
+
+tuple WitnessTuple {
+  Kind Type = typeof(List<Map<string,int>>)
+}
+
+event WitnessSequence(values List<int>)

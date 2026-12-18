@@ -1,0 +1,73 @@
+import "StdLibrary.fcc" as Core
+import "Math.fcc" as Math
+import "LevelObject.fcc" as LevelObject
+import "Hud.fcc" as HUD
+import "Camera.fcc" as CameraAPI
+import "List.fcc" as ListAPI
+import "Map.fcc" as MapAPI
+import "./Types.fcc" as Types
+
+[platform_server]
+static graph Probe {
+  Vehicle LevelObjectType = LevelObjectType.Car
+  Screen BuiltInUIType = BuiltInUIType.CountdownHud
+  Item ItemIDType = ItemIDType.DefaultFist
+  Camera CameraType = CameraAPI.CameraType.ThirdPerson
+  Enabled Toggle = Toggle.Off
+  Factor Weight = Weight.Half
+  Point Offset = Offset.Ahead
+  Constant NaturalConstantType = Math.NaturalConstantType.Pi
+
+  func Calls(x float) int {
+    var seed = Math.CreateRandomSeed(3)
+    Math.CreateRandomSeed(4)
+    Math.Next(seed, 2, 20)
+    var n int = Math.Next(seed, 2, 20)
+    var v = Vector3{x, 2.0, x}
+    v.Y = x
+    v.Y += x
+    return n
+  }
+
+  func Accept(value LevelObjectType) LevelObjectType {
+    return value
+  }
+
+  func EnumOperands() List<LevelObjectType> {
+    var vehicle LevelObjectType = Accept(LevelObjectType.Car)
+    vehicle = LevelObjectType.Car
+    Vehicle = vehicle
+    var enabled Toggle = Toggle.On
+    Enabled = enabled
+    var factor Weight = Weight.Full
+    Factor = factor
+    return List<LevelObjectType>{LevelObjectType.Car}
+  }
+
+  func EnabledValue() bool {
+    return Toggle.On
+  }
+
+  func OffsetValue() Vector2 {
+    return Offset.Ahead
+  }
+
+  func Retain(marker entity<Marker>) entity<Marker> {
+    return marker
+  }
+
+  func AsObject(value object) object {
+    return value
+  }
+
+  func Discard(marker entity<Marker>) {
+    Retain(marker)
+    AsObject(marker)
+  }
+
+  func Index(numbers List<int64>, general List<Number>, text Map<int,string>, index int) {
+    numbers[index] += 7
+    general[index] += 7
+    text[index] += "test"
+  }
+}

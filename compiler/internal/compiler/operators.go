@@ -42,11 +42,11 @@ func (c *graphCtx) bindOperator(n *gnode) (typedOperand, bool) {
 	k := n.Children
 	if len(k) == 2 && k[0].Tok == "!" {
 		v, ok := c.bindOperand(k[1])
-		return typedOperand{typ: "bool", operator: &operatorIR{pos: c.pos(k[0]), left: v, not: true}}, ok && v.typ == "bool"
+		return typedOperand{typ: "bool", operator: &operatorIR{pos: c.pos(k[0]), left: v, not: true}}, ok
 	}
 	if len(k) == 2 && k[0].Tok == "-" {
 		v, ok := c.bindOperand(k[1])
-		if !ok || !numberType(v.typ) {
+		if !ok || !(numberType(v.typ) || v.typ == "BigFloat") {
 			return typedOperand{}, false
 		}
 		minusOne := typedOperand{typ: "int", literal: "-1"}
@@ -61,7 +61,7 @@ func (c *graphCtx) bindOperator(n *gnode) (typedOperand, bool) {
 		return c.bindOperand(k[1])
 	}
 	token := tokTextJoined(k[1])
-	op, known := binaryOperators[token]
+	_, known := binaryOperators[token]
 	if !known || k[0].Rule != "expression" || k[2].Rule != "expression" {
 		return typedOperand{}, false
 	}
@@ -73,47 +73,89 @@ func (c *graphCtx) bindOperator(n *gnode) (typedOperand, bool) {
 	if value, ok := c.bindVectorOperator(token, c.pos(tokAt(k[1])), l, r); ok {
 		return value, true
 	}
-	if token == "+" && (l.typ == "string" || r.typ == "string") {
-		return typedOperand{typ: "string", operator: &operatorIR{pos: c.pos(tokAt(k[1])), left: l, right: r, concat: true}}, true
-	}
-	equality := token == "==" || token == "!="
-	nilCmp := equality && (l.isNil || r.isNil)
-	objectCmp := equality && c.comparableTypes(l, r)
-	enumCmp := op.op == opCompare && (enumAssignableTo(l, r.typ) || enumAssignableTo(r, l.typ))
-	if op.op == opCompare && token != "&&" && token != "||" {
-		enumCmp = enumCmp || l.typ == "int" && c.enumScalar(c.file, r.typ) == "int" ||
-			r.typ == "int" && c.enumScalar(c.file, l.typ) == "int"
-	}
-	entityCmp := equality && l.isEntity() && r.isEntity()
-	numeric := numberType(l.typ) && numberType(r.typ)
-	numericMix := numeric && (op.op == opArithmetic || op.op == opCompare)
-	if l.typ != r.typ && !nilCmp && !objectCmp && !enumCmp && !entityCmp && !numericMix {
+	return c.bindBinaryOperator(token, c.pos(tokAt(k[1])), c.pos(tokAt(k[0])), l, r)
+}
+
+// A compound write uses the same scalar operator as its read/compute/write
+// expression, with the write site as the position of the generated operation.
+func (c *graphCtx) bindBinaryOperator(token, pos, leftPos string, l, r typedOperand) (typedOperand, bool) {
+	return c.bindBinaryOperatorMode(token, pos, leftPos, l, r, false)
+}
+
+// bindCompoundOperator serves indexed compound updates, whose
+// read-compute-write lowering accepts int64 arithmetic even though
+// stock rejects int64 in arithmetic expressions.
+func (c *graphCtx) bindCompoundOperator(token, pos, leftPos string, l, r typedOperand) (typedOperand, bool) {
+	return c.bindBinaryOperatorMode(token, pos, leftPos, l, r, true)
+}
+
+func (c *graphCtx) bindBinaryOperatorMode(token, pos, leftPos string, l, r typedOperand, allowInt64 bool) (typedOperand, bool) {
+	op, known := binaryOperators[token]
+	if !known {
 		return typedOperand{}, false
 	}
-	pos := c.pos(tokAt(k[1]))
+	if token == "+" && (l.typ == "string" || r.typ == "string") {
+		return typedOperand{typ: "string", operator: &operatorIR{pos: pos, left: l, right: r, concat: true}}, true
+	}
 	typ := l.typ
 	switch op.op {
 	case opBitwiseCommon:
-		if typ != "int" {
+		if l.typ != "int" || r.typ != "int" {
 			return typedOperand{}, false
 		}
-		pos = c.pos(tokAt(k[0]))
+		pos = leftPos
 	case opArithmetic:
-		if !numeric {
+		numeric := func(typ string) bool {
+			return numericForArithmetic(typ) || allowInt64 && typ == "int64"
+		}
+		if !numeric(l.typ) || !numeric(r.typ) ||
+			token == "%" && (l.typ == "BigFloat" || r.typ == "BigFloat") {
 			return typedOperand{}, false
 		}
-		if l.typ == "float" || r.typ == "float" {
+		if l.typ == "BigFloat" || r.typ == "BigFloat" {
+			typ = "BigFloat"
+		} else if l.typ == "float" || r.typ == "float" {
 			typ = "float"
 		} else if l.typ == "Number" || r.typ == "Number" {
 			typ = "Number"
+		} else if allowInt64 && (l.typ == "int64" || r.typ == "int64") {
+			typ = "int64"
 		}
 	case opCompare:
-		if (token == "&&" || token == "||") && typ != "bool" {
-			return typedOperand{}, false
+		switch token {
+		case "==", "!=":
+			// OB56 accepts equality between unrelated types with a warning.
+		case "&&", "||":
+			if l.typ != "bool" || r.typ != "bool" {
+				return typedOperand{}, false
+			}
+		default:
+			if !c.canOrder(l) || !c.canOrder(r) {
+				return typedOperand{}, false
+			}
 		}
 		typ = "bool"
 	}
 	return typedOperand{typ: typ, operator: &operatorIR{binary: op, pos: pos, left: l, right: r}}, true
+}
+
+// Stock arithmetic expressions accept int, float, Number and BigFloat
+// operands; int64 is rejected (Error_NonNumericForArithmetic), and the
+// modulus operator additionally rejects BigFloat.
+func numericForArithmetic(typ string) bool {
+	return numberType(typ) || typ == "BigFloat"
+}
+
+func (c *graphCtx) canOrder(value typedOperand) bool {
+	if value.isNil || numberType(value.typ) || value.typ == "int64" || value.typ == "BigFloat" {
+		return true
+	}
+	file := value.source.file
+	if file == "" {
+		file = c.file
+	}
+	carrier := c.scalarCarrier(file, value.typ)
+	return numberType(carrier) || carrier == "int64"
 }
 
 func (c *graphCtx) lowerOperator(op operatorIR) *wire.Msg {
@@ -152,7 +194,7 @@ func (c *graphCtx) lowerBinary(op binaryOperator, pos string, left, right *wire.
 	case opCompare:
 		name, ret = "Invoke Compare", scalarBool
 	case opArithmetic:
-		name, ret = "Invoke Arithmetic", c.typeID("Number")
+		name, ret = "Invoke Arithmetic", c.numberTypeID()
 	case opBitwiseCommon:
 		name, ret = "Invoke BitwiseCommon", scalarInt
 		params = []*wire.Msg{left, right, intVal(op.selector)}

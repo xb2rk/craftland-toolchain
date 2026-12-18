@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -438,19 +439,27 @@ func TestConcurrentPutGet(t *testing.T) {
 	b := sampleBundle(t, "concurrent")
 	var wg sync.WaitGroup
 	errs := make(chan error, 8)
+	start := make(chan struct{})
 	for i := 0; i < 8; i++ {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if err := s.Put(b); err != nil {
+			<-start
+			writer, err := Open(s.Root())
+			if err != nil {
 				errs <- err
 				return
 			}
-			if _, hit, err := s.Get(b.Identity); err != nil || !hit {
+			if err := writer.Put(b); err != nil {
 				errs <- err
+				return
+			}
+			if got, hit, err := s.Get(b.Identity); err != nil || !hit || got.Identity != b.Identity {
+				errs <- fmt.Errorf("Get after Put: hit=%t, err=%v", hit, err)
 			}
 		}()
 	}
+	close(start)
 	wg.Wait()
 	close(errs)
 	for err := range errs {

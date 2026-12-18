@@ -167,6 +167,7 @@ func ValidateErr(opts Options) error {
 	}
 
 	assemblies := map[string]*compwire.Msg{}
+	aliases := map[uint64]*compwire.Msg{}
 	var assemblyIDs []string
 	for name := range files {
 		if strings.HasSuffix(name, ".fccb") {
@@ -188,6 +189,15 @@ func ValidateErr(opts Options) error {
 			id, _ := compwire.MsgVar(ty, compwire.UgcTypeFieldID)
 			name := compwire.MsgStr(ty, compwire.UgcTypeFieldName)
 			declareKind, _ := compwire.MsgVar(ty, compwire.UgcTypeFieldDeclare)
+			if declareKind == 4 {
+				if id == 0 || aliases[id] != nil {
+					return fmt.Errorf("validate: duplicate or zero alias ID %d", id)
+				}
+				aliases[id] = ty
+				if name == "" {
+					name = fmt.Sprintf("anonymous alias %d", id)
+				}
+			}
 			if name == "" && declareKind == 16 {
 				// Structural generic declarations (List/Map instantiations)
 				// carry no display name; give them a deterministic structural
@@ -274,6 +284,9 @@ func ValidateErr(opts Options) error {
 		if err := declare("event", id, name); err != nil {
 			return err
 		}
+	}
+	if err := validateAliases(aliases, types, enums, opts.Context); err != nil {
+		return err
 	}
 	partial := generation.PartialFields{}
 	if opts.EditorGenDir != "" {

@@ -1,0 +1,10 @@
+import "StdLibrary.fcc" as Std
+import "./Types.fcc" as Local
+
+[platform_client]
+static graph AliasSibling {
+  func TakeEither(value WidgetOrFlag) {}
+  func Run(item ItemID) {
+    TakeEither(item)
+  }
+}

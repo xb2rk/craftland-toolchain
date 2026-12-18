@@ -81,6 +81,9 @@ type ParityRequest = engine.ParityRequest
 // ParityReport is the canonical stock-vs-emitter parity verdict.
 type ParityReport = engine.ParityReport
 
+// ParitySourceIndex is an opaque source index for one prepared generation.
+type ParitySourceIndex = engine.ParitySourceIndex
+
 // CompareOutputs compares a stock output directory with emitter bundle files
 // at the canonical name/owner level. Stock allocates symbol IDs independently
 // per run, so byte equality is not a parity signal.
@@ -91,4 +94,9 @@ func CompareOutputs(req ParityRequest) (ParityReport, error) {
 // Compile implements contract.CompilerBackend.
 func (b *Backend) Compile(ctx context.Context, in contract.PreparedInputs, opts contract.CompileOptions) (contract.VerifiedBundle, error) {
 	return b.inner.Compile(ctx, in, opts)
+}
+
+// CompileForParity returns a source index alongside the verified bundle.
+func (b *Backend) CompileForParity(ctx context.Context, in contract.PreparedInputs, opts contract.CompileOptions) (contract.VerifiedBundle, *ParitySourceIndex, error) {
+	return b.inner.CompileForParity(ctx, in, opts)
 }

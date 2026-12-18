@@ -134,6 +134,8 @@ type callable struct {
 
 type callIR struct {
 	target   callable
+	result   sourceType // effective result of the operation, independent of mode
+	resultID uint64
 	position string
 	operands []typedOperand
 	mode     callMode
@@ -152,7 +154,7 @@ type typedOperand struct {
 	outName        string
 	enum           *enumValue
 	enumBase       string
-	typeValue      *uint64
+	typeValue      *typeLiteral
 	propertyValue  uint64
 	functionValue  *functionValue
 	graphRef       string
@@ -286,6 +288,9 @@ func (c *graphCtx) bindExpectedType(expr *gnode, expected sourceType) (typedOper
 	if literal := unwrapTo(expr, "basicLit"); literal != nil {
 		raw := tokTextJoined(literal)
 		if typ := primitiveLiteralType(raw); typ != "" {
+			if (typ == "int" || typ == "float") && expected.text != "" && c.isBigFloatType(expected.file, expected.text) {
+				typ = "BigFloat"
+			}
 			return typedOperand{typ: typ, position: c.pos(tokAt(literal)), literal: raw}, true
 		}
 	}
@@ -308,8 +313,8 @@ func (c *graphCtx) bindExpectedType(expr *gnode, expected sourceType) (typedOper
 		if typ := primitiveLiteralType(raw); typ != "" {
 			return typedOperand{typ: typ, position: pos, literal: raw}, true
 		}
-		if id, _, _, ok := c.bindEvent("", raw); ok {
-			return c.eventOperand(id), true
+		if sig, ok := c.bindEvent("", raw); ok {
+			return c.eventOperand(sig.id), true
 		}
 		if operand, ok := c.bindGraphRef(raw); ok {
 			return operand, true
@@ -317,7 +322,7 @@ func (c *graphCtx) bindExpectedType(expr *gnode, expected sourceType) (typedOper
 		return c.bindFunctionValue("", raw, nil, expected)
 	}
 	if p, ok := c.bindProperty(expr); ok {
-		return typedOperand{typ: p.typ, property: &p}, true
+		return typedOperand{typ: p.source.text, source: p.source, property: &p}, true
 	}
 	if p, ok := c.bindGraphField(expr); ok {
 		return typedOperand{typ: p.typ, source: p.source, graphField: &p}, true
@@ -353,8 +358,8 @@ func (c *graphCtx) bindExpectedType(expr *gnode, expected sourceType) (typedOper
 		return c.bindCast(value, typeAt(expr.Children[2], c.file))
 	}
 	if len(tokens) == 3 && tokens[1].Tok == "." {
-		if id, _, _, ok := c.bindEvent(tokens[0].Tok, tokens[2].Tok); ok {
-			return c.eventOperand(id), true
+		if sig, ok := c.bindEvent(tokens[0].Tok, tokens[2].Tok); ok {
+			return c.eventOperand(sig.id), true
 		}
 		if v, ok := c.bindEnum(expr, "", tokens[0].Tok, tokens[2].Tok); ok {
 			return v, true
@@ -384,7 +389,7 @@ func (c *graphCtx) bindExpectedType(expr *gnode, expected sourceType) (typedOper
 		if s, ok := c.callTarget(expr.Children[0]); ok {
 			collectCallArgs(&s, expr.Children[1:])
 			if ir, ok := c.bindCall(s); ok {
-				return typedOperand{typ: ir.target.result, source: typeAt(ir.target.resultType, ir.target.file), call: &ir}, true
+				return typedOperand{typ: ir.result.text, source: ir.result, call: &ir}, true
 			}
 		}
 	}
@@ -396,7 +401,7 @@ func (c *graphCtx) bindExpectedType(expr *gnode, expected sourceType) (typedOper
 				position: c.pos(tokAt(name)), builtinPosition: c.pos(tokAt(left))}
 			collectCallArgs(&s, expr.Children[3:])
 			if ir, ok := c.bindCall(s); ok {
-				return typedOperand{typ: ir.target.result, source: typeAt(ir.target.resultType, ir.target.file), call: &ir}, true
+				return typedOperand{typ: ir.result.text, source: ir.result, call: &ir}, true
 			}
 		}
 	}

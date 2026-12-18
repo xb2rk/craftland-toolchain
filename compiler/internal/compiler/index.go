@@ -4,23 +4,24 @@ package compiler
 // files; the ordered index is assembled deterministically afterwards.
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
-	"sync"
 
-	"craftland/compiler/internal/compiler/parser/antlr"
-	gen "craftland/compiler/internal/compiler/parser/gen"
-	lex "craftland/compiler/internal/compiler/parser/lexer"
+	"craftland/compiler/contract"
+	"craftland/compiler/internal/compiler/parser"
 )
 
 func indexFile(rel string, src string) *FileIndex {
 	root, errs := parseSourceTree(src)
-	return indexParsedFile(rel, src, root, errs)
+	return indexParsedFile(rel, digestHex([]byte(src)), root, errs)
 }
 
 func parseSourceTree(src string) (*gnode, int) {
@@ -31,33 +32,16 @@ func parseSourceTree(src string) (*gnode, int) {
 // One project owns the ANTLR recognizers and their prediction tables. The
 // copied tree has no references to the recognizers or their input streams.
 type sourceParser struct {
-	lexer        *lex.FCGLexer
-	parser       *gen.FCGParser
-	lexerErrors  errListener
-	parserErrors errListener
+	source parser.Source
 }
 
 func (s *sourceParser) parse(src string) (*gnode, int) {
-	input := antlr.NewInputStream(src)
-	if s.lexer == nil {
-		s.lexer = lex.NewFCGLexer(input)
-		s.lexer.RemoveErrorListeners()
-		s.lexer.AddErrorListener(&s.lexerErrors)
-		s.parser = gen.NewFCGParser(antlr.NewCommonTokenStream(s.lexer, 0))
-		s.parser.RemoveErrorListeners()
-		s.parser.AddErrorListener(&s.parserErrors)
-	} else {
-		s.lexer.SetInputStream(input)
-		s.parser.SetInputStream(antlr.NewCommonTokenStream(s.lexer, 0))
-	}
-	s.lexerErrors.msgs = s.lexerErrors.msgs[:0]
-	s.parserErrors.msgs = s.parserErrors.msgs[:0]
-	tree := s.parser.SourceFile()
-	return dumpTree(tree), len(s.lexerErrors.msgs) + len(s.parserErrors.msgs)
+	tree, errors := s.source.Parse(src)
+	return dumpTree(tree, s.source.RuleNames()), errors
 }
 
-func indexParsedFile(rel, src string, root *gnode, errs int) *FileIndex {
-	fi := &FileIndex{Path: rel, ParseErrs: errs, sourceDigest: digestHex([]byte(src))}
+func indexParsedFile(rel, digest string, root *gnode, errs int) *FileIndex {
+	fi := &FileIndex{Path: rel, ParseErrs: errs, sourceDigest: digest}
 
 	var visit func(n *gnode)
 	visit = func(n *gnode) {
@@ -112,7 +96,7 @@ func indexParsedFile(rel, src string, root *gnode, errs int) *FileIndex {
 				if a := findChild(h, "aliasStmt"); a != nil {
 					d.TargetText = tokTextJoined(a)
 					d.SigHash = hashNode(a)
-					d.aliasTypes = aliasAlternatives(a)
+					d.aliasExpr = a
 				}
 			}
 			fi.Decls = append(fi.Decls, d)
@@ -196,13 +180,14 @@ func indexParsedFile(rel, src string, root *gnode, errs int) *FileIndex {
 			return
 		case "defineFunc":
 			if h := findChild(n, "funcHeaderDecl"); h != nil {
-				m := memberFromFunc(&gnode{Rule: "funcDecl", Children: []*gnode{h}})
-				fi.Decls = append(fi.Decls, Decl{Kind: "func", Name: m.Name, SigHash: m.SigHash})
+				m := memberFromFunc(n)
+				fi.Decls = append(fi.Decls, Decl{Kind: "func", Name: m.Name, SigHash: m.SigHash,
+					Platform: declarationPlatform(n), Members: []Member{m}})
 			}
 			return
 		case "defineEvent":
 			hdr := findChild(n, "eventHeaderDecl")
-			d := Decl{Kind: "event"}
+			d := Decl{Kind: "event", Platform: declarationPlatform(n)}
 			if hdr != nil {
 				d.Name = identOf(findChild(hdr, "qualifiedIdent"))
 				if p := findChild(hdr, "parameters"); p != nil {
@@ -217,7 +202,7 @@ func indexParsedFile(rel, src string, root *gnode, errs int) *FileIndex {
 			if d.Name != "" {
 				duplicate := false
 				for _, prev := range fi.Decls {
-					if prev.Kind == "event" && prev.Name == d.Name && prev.SigHash == d.SigHash && sameParams(prev.Params, d.Params) {
+					if prev.Kind == "event" && prev.Name == d.Name && prev.Platform == d.Platform && prev.SigHash == d.SigHash && sameParams(prev.Params, d.Params) {
 						duplicate = true
 						break
 					}
@@ -345,7 +330,7 @@ func buildProjectIndexCached(ctx context.Context, root string, keepGraphs bool, 
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	var paths []string
+	var sources []contract.SourceFile
 	err := filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -357,47 +342,60 @@ func buildProjectIndexCached(ctx context.Context, root string, keepGraphs bool, 
 			return nil
 		}
 		ext := filepath.Ext(p)
-		if ext != ".fcg" && ext != ".fcc" && ext != ".fcgt" {
+		if !indexedSourceExtension(ext) {
 			return nil
 		}
 		rel, err := filepath.Rel(root, p)
 		if err == nil {
-			paths = append(paths, filepath.ToSlash(rel))
+			sources = append(sources, contract.SourceFile{Path: filepath.ToSlash(rel)})
 		}
 		return err
 	})
 	if err != nil {
 		return nil, err
 	}
-	workers = min(max(1, workers), max(1, len(paths)))
-	entries := make([]*FileIndex, len(paths))
-	failures := make([]error, len(paths))
+	return buildSourceIndex(ctx, root, sources, keepGraphs, profile, workers, cache, cacheScope)
+}
+
+func indexedSourceExtension(ext string) bool {
+	return ext == ".fcg" || ext == ".fcc" || ext == ".fcgt"
+}
+
+func indexPreparedSources(ctx context.Context, in contract.PreparedInputs, profile *bundleProfile, workers int, cache *l1ParseCache) (*ProjectIndex, error) {
+	sources := make([]contract.SourceFile, 0, len(in.Sources))
+	for _, source := range in.Sources {
+		if indexedSourceExtension(filepath.Ext(source.Path)) {
+			sources = append(sources, source)
+		}
+	}
+	return buildSourceIndex(ctx, in.AssetsDir, sources, true, profile, workers, cache, in.DialectID)
+}
+
+func buildSourceIndex(ctx context.Context, root string, sources []contract.SourceFile, keepGraphs bool, profile *bundleProfile, workers int, cache *l1ParseCache, cacheScope string) (*ProjectIndex, error) {
+	workers = min(max(1, workers), max(1, len(sources)))
+	entries := make([]*FileIndex, len(sources))
+	failures := make([]error, len(sources))
+	jobs := make([]int, len(sources))
+	for i := range jobs {
+		jobs[i] = i
+	}
+	if workers > 1 {
+		// Start the large files early, then let free workers take the next job.
+		// Parse completion order never changes diagnostics or the assembled index.
+		slices.SortStableFunc(jobs, func(a, b int) int { return cmp.Compare(sources[b].Size, sources[a].Size) })
+	}
+	parsers := make([]sourceParser, workers)
 	workerProfiles := make([]*bundleProfile, workers)
-	run := func(worker int) {
-		var parser sourceParser
-		var stats *bundleProfile
-		if profile != nil {
-			stats = startBundleProfile()
+	if profile != nil {
+		for worker := range workerProfiles {
+			workerProfiles[worker] = startBundleProfile()
 		}
-		for i := worker; i < len(paths); i += workers {
-			if err := ctx.Err(); err != nil {
-				failures[i] = err
-				continue
-			}
-			entries[i], failures[i] = indexSourceFile(root, paths[i], keepGraphs, &parser, stats, cache, cacheScope)
-		}
-		workerProfiles[worker] = stats
 	}
 	start := profile.start()
-	if workers == 1 {
-		run(0)
-	} else {
-		var group sync.WaitGroup
-		for worker := range workers {
-			group.Go(func() { run(worker) })
-		}
-		group.Wait()
-	}
+	parallelForContext(ctx, workers, len(jobs), func(worker, j int) {
+		i := jobs[j]
+		entries[i], failures[i] = indexSourceFile(root, sources[i], keepGraphs, &parsers[worker], workerProfiles[worker], cache, cacheScope)
+	})
 	profile.record("indexWall", start)
 	if profile != nil {
 		for _, stats := range workerProfiles {
@@ -411,27 +409,31 @@ func buildProjectIndexCached(ctx context.Context, root string, keepGraphs bool, 
 
 	// Workers produce file-local trees only. Identity allocation still consumes
 	// the same ordered index, independent of when any worker finishes.
-	idx := &ProjectIndex{Files: make(map[string]*FileIndex, len(paths)), Order: paths, profile: profile}
-	for i, path := range paths {
+	idx := &ProjectIndex{Files: make(map[string]*FileIndex, len(sources)), Order: make([]string, 0, len(sources)), profile: profile}
+	for i, source := range sources {
 		if failures[i] != nil {
 			return nil, failures[i]
 		}
-		idx.Files[path] = entries[i]
+		idx.Files[source.Path] = entries[i]
+		idx.Order = append(idx.Order, source.Path)
 	}
 	indexGraphImportSpellings(root, idx)
 	sort.Strings(idx.Order)
 	return idx, nil
 }
 
-func indexSourceFile(root, path string, keepGraphs bool, parser *sourceParser, profile *bundleProfile, cache *l1ParseCache, cacheScope string) (*FileIndex, error) {
+func indexSourceFile(root string, source contract.SourceFile, keepGraphs bool, parser *sourceParser, profile *bundleProfile, cache *l1ParseCache, cacheScope string) (*FileIndex, error) {
+	path := source.Path
 	start := profile.start()
 	data, err := os.ReadFile(filepath.Join(root, path))
 	profile.record("sourceRead", start)
 	if err != nil {
 		return nil, err
 	}
-	src := string(data)
 	digest := digestHex(data)
+	if source.SHA256 != "" && (source.SHA256 != digest || source.Size != int64(len(data))) {
+		return nil, fmt.Errorf("snapshot: project source changed while indexing: %s", path)
+	}
 	graphFile := filepath.Ext(path) == ".fcg"
 	key := ""
 	var fi *FileIndex
@@ -464,10 +466,10 @@ func indexSourceFile(root, path string, keepGraphs bool, parser *sourceParser, p
 		var tree *gnode
 		var errs int
 		start = profile.start()
-		tree, errs = parser.parse(src)
+		tree, errs = parser.parse(string(data))
 		profile.record("parseIndex", start)
 		start = profile.start()
-		fi = indexParsedFile(path, src, tree, errs)
+		fi = indexParsedFile(path, digest, tree, errs)
 		profile.record("index", start)
 		if keepGraphs && graphFile {
 			fi.graphTree = tree
@@ -480,7 +482,9 @@ func indexSourceFile(root, path string, keepGraphs bool, parser *sourceParser, p
 			if graphFile {
 				storeTree = tree
 			}
+			start = profile.start()
 			cache.store(key, digest, cacheScope, fi, storeTree)
+			profile.record("parseCacheStore", start)
 		}
 	}
 	return fi, nil

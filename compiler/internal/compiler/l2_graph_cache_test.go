@@ -70,6 +70,9 @@ func l2AssertBundlesEqual(t *testing.T, got, want contract.VerifiedBundle) {
 	if !reflect.DeepEqual(got.Validation, want.Validation) {
 		t.Fatalf("validation differs: %+v vs %+v", got.Validation, want.Validation)
 	}
+	if !reflect.DeepEqual(got.Diagnostics, want.Diagnostics) {
+		t.Fatalf("diagnostics differ: %+v vs %+v", got.Diagnostics, want.Diagnostics)
+	}
 	if len(got.Files) != len(want.Files) {
 		t.Fatalf("file count %d vs %d", len(got.Files), len(want.Files))
 	}

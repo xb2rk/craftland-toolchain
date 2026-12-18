@@ -1,0 +1,18 @@
+import "StdLibrary.fcc" as Core
+import "Hud.fcc" as Hud
+import "EditorGenLib.fcc" as Generated
+import "./Contract.fcc" as Contract
+
+[platform_server]
+static graph Probe {
+  func Read(target entity, widget entity) int {
+    target<RegistryBase>.Value = 7
+    var value int = target<Contract.RegistryChild>.Value
+    widget<UIWidgetButton>.Arg0 = value
+    return target<Collider>.Arg0
+  }
+
+  event Contract.RegistryPing(count int) {
+    return
+  }
+}

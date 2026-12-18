@@ -1,0 +1,18 @@
+enum RegistryMode {
+  One = 1
+}
+
+tuple RegistryTuple {
+  Value int
+}
+
+alias RegistryValue = int | float
+
+abstract component RegistryAbstract {
+  Value int
+}
+
+[bridging]
+component RegistryBridged {
+  Value int
+}

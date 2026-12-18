@@ -38,7 +38,8 @@ func (e *editorSnapshot) pairGraphDeclarations(library string, declarations map[
 		if json.Unmarshal(symbol.ID, &id) != nil || id == "" {
 			continue
 		}
-		if e.graphs[symbol.Name].id != "" || e.graphIDs[id].id != "" {
+		site := editorSymbolSite(library, symbol.Name)
+		if e.graphs[site].id != "" || e.graphIDs[id].id != "" {
 			return fmt.Errorf("ambiguous EditorGen registration for %s", symbol.Name)
 		}
 		memberIDs := map[string]string{}
@@ -61,7 +62,7 @@ func (e *editorSnapshot) pairGraphDeclarations(library string, declarations map[
 			g.fields[field.Name] = editorGraphField{id: memberID, typ: field.TypeText}
 			g.fieldIDs[memberID] = true
 		}
-		e.graphs[symbol.Name] = g
+		e.graphs[site] = g
 		e.graphIDs[id] = g
 	}
 	return nil
@@ -77,7 +78,8 @@ func (c *graphCtx) bindEditorGraphField(local, name string) (editorGraph, editor
 		return editorGraph{}, editorGraphField{}, false
 	}
 	var picked editorGraph
-	for _, im := range fi.Imports {
+	r := c.declarations()
+	for _, im := range r.imports[r.sourceModule(c.file)] {
 		if im.Ident == "" {
 			continue
 		}
@@ -88,8 +90,8 @@ func (c *graphCtx) bindEditorGraphField(local, name string) (editorGraph, editor
 		if alias != local {
 			continue
 		}
-		g := e.graphs[im.Ident]
-		if picked.id != "" || g.id == "" || im.Target != g.library || manifestImportTarget(c.file, im.Target, c.idx) != "" {
+		g := e.graphs[editorSymbolSite(im.module.path, im.Ident)]
+		if picked.id != "" || g.id == "" || im.module.origin != editorDeclaration {
 			return editorGraph{}, editorGraphField{}, false
 		}
 		picked = g

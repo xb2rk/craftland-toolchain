@@ -9,6 +9,7 @@ type emitterContract struct {
 }
 
 func declarationPlatform(decl *gnode) string {
+	var client, server bool
 	if decl != nil {
 		for _, child := range decl.Children {
 			if !strings.HasPrefix(child.Rule, "decorator") {
@@ -16,11 +17,17 @@ func declarationPlatform(decl *gnode) string {
 			}
 			switch tokTextJoined(child) {
 			case "[platform_client]":
-				return "client"
+				client = true
 			case "[platform_server]":
-				return "server"
+				server = true
 			}
 		}
+	}
+	if client != server {
+		if client {
+			return "client"
+		}
+		return "server"
 	}
 	return ""
 }

@@ -19,8 +19,8 @@ import (
 
 const (
 	editorDiskMagic   = "FCL1EDGN"
-	editorDiskFormat  = uint8(1)
-	editorDiskVersion = "editorgen-snapshot-v1"
+	editorDiskFormat  = uint8(3)
+	editorDiskVersion = "editorgen-snapshot-v4"
 )
 
 func editorGenKeySalt(files []contract.SourceFile) string {
@@ -61,22 +61,12 @@ func loadEditorSnapshot(ctx *generation.Context, contract emitterContract, dir s
 	if err != nil {
 		return nil, err
 	}
-	e, err := parseEditorSnapshot(ctx, data, library)
+	e, err := parseEditorSnapshot(ctx, data, library, dir)
 	if err != nil {
 		return nil, err
 	}
 	e.directory = dir
 	e.contract = contract
-	for _, file := range e.libraries {
-		if file == editorGenLibrary {
-			continue
-		}
-		digest, err := generation.HashFileHex(filepath.Join(dir, file))
-		if err != nil {
-			return nil, fmt.Errorf("pair EditorGen library %s: %w", file, err)
-		}
-		e.files[file] = digest
-	}
 	for name, digest := range e.files {
 		verified, err := generation.HashFileHex(filepath.Join(dir, name))
 		if err != nil || verified != digest {
@@ -152,6 +142,7 @@ func encodeEditorSnapshot(e *editorSnapshot, keySalt string) ([]byte, error) {
 		w.putString(p.component)
 		w.putString(p.name)
 		w.putString(p.typ)
+		w.putString(p.library)
 		return nil
 	}); err != nil {
 		return nil, err
@@ -163,6 +154,8 @@ func encodeEditorSnapshot(e *editorSnapshot, keySalt string) ([]byte, error) {
 			w.putString(v.str)
 			w.putBool(v.isString)
 			w.putUvarint(v.localType)
+			w.putString(v.literal)
+			w.putString(v.carrier)
 			return nil
 		})
 	}); err != nil {
@@ -189,7 +182,10 @@ func encodeEditorSnapshot(e *editorSnapshot, keySalt string) ([]byte, error) {
 	if err := w.putEditorGraphMap(e.graphIDs); err != nil {
 		return nil, err
 	}
-	w.putStringSlice(e.libraries)
+	nodes := 0
+	if err := w.putDeclarationFiles(e.declarationFiles, &nodes); err != nil {
+		return nil, err
+	}
 	return w.buf, nil
 }
 
@@ -250,6 +246,9 @@ func decodeEditorSnapshot(data []byte, ctx *generation.Context, contract emitter
 		if p.typ, err = r.readString(); err != nil {
 			return p, err
 		}
+		if p.library, err = r.readString(); err != nil {
+			return p, err
+		}
 		return p, nil
 	}); err != nil {
 		return nil, err
@@ -270,6 +269,12 @@ func decodeEditorSnapshot(data []byte, ctx *generation.Context, contract emitter
 				return v, err
 			}
 			if v.localType, err = r.readUvarint(); err != nil {
+				return v, err
+			}
+			if v.literal, err = r.readString(); err != nil {
+				return v, err
+			}
+			if v.carrier, err = r.readString(); err != nil {
 				return v, err
 			}
 			return v, nil
@@ -298,7 +303,8 @@ func decodeEditorSnapshot(data []byte, ctx *generation.Context, contract emitter
 	if e.graphIDs, err = r.readEditorGraphMap(); err != nil {
 		return nil, err
 	}
-	if e.libraries, err = r.readStringSlice(); err != nil {
+	nodes := 0
+	if e.declarationFiles, err = r.readDeclarationFiles(&nodes); err != nil {
 		return nil, err
 	}
 	if r.pos != len(r.data) {

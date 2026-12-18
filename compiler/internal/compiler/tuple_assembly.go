@@ -36,7 +36,7 @@ func (c *emitCtx) emitTupleDeclaration(decl Decl) (*wire.Msg, []*wire.Msg, *wire
 	var fields []*wire.Msg
 	var positions []uint64
 	binder := graphCtx{alloc: c.alloc, bs: c.bs, idx: c.idx, unresolved: c.unresolved,
-		file: c.file, display: displayPath(c.file)}
+		file: c.file, display: displayPath(c.file), typeOperands: c.typeOperands}
 	for _, member := range decl.Members {
 		if member.Kind != "tuple-field" {
 			continue
@@ -48,7 +48,7 @@ func (c *emitCtx) emitTupleDeclaration(decl Decl) (*wire.Msg, []*wire.Msg, *wire
 			wire.TypePropFieldName: s1(member.Name),
 			4:                      v64(4),
 		})
-		if fieldType := c.assemblyPropertyType(member.TypeText); fieldType != 0 {
+		if fieldType := c.assemblyPropertyTypeFor(typeAt(member.typeNode, decl.file)); fieldType != 0 {
 			p.V[wire.TypePropFieldType] = v64(fieldType)
 		}
 		if member.initNode != nil {
@@ -67,8 +67,8 @@ func (c *emitCtx) emitTupleDeclaration(decl Decl) (*wire.Msg, []*wire.Msg, *wire
 	})
 }
 
-func (c *emitCtx) assemblyPropertyType(text string) uint64 {
-	id := c.typeIDOf(text)
+func (c *emitCtx) assemblyPropertyTypeFor(t sourceType) uint64 {
+	id := c.typeIDOfSource(t)
 	if c.assemblyTypes == nil {
 		return id
 	}

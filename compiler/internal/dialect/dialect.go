@@ -212,6 +212,9 @@ func Validate(d Descriptor) error {
 			return fmt.Errorf("%s: invalid %s hash", d.ID, name)
 		}
 	}
+	if h := p.Toolchain.MetaTypeMap; h != "" && (len(h) != 64 || strings.ToLower(h) != h || strings.Trim(h, "0123456789abcdef") != "") {
+		return fmt.Errorf("%s: invalid metaTypeMap hash", d.ID)
+	}
 	for name, role := range p.Roles {
 		if name == "" || role.Position < 0 {
 			return fmt.Errorf("%s: invalid operand role %q", d.ID, name)

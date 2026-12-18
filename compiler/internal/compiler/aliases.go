@@ -1,62 +1,122 @@
 package compiler
 
-import "strings"
+import (
+	"strconv"
 
-// A disjunction accepts any of its declared alternatives. Intersection
-// constraints need a separate type proof and leave this path unavailable.
-func aliasAlternatives(node *gnode) []string {
-	if node == nil {
+	wire "craftland/compiler/internal/compwire"
+)
+
+func (c *graphCtx) aliasDeclaration(file, typ string) *Decl {
+	if d, ok := c.visibleDeclAt(file, "alias", typ); ok {
+		return d
+	}
+	_, name := qualifiedDeclaration(typ)
+	if c.alloc != nil && c.alloc.Types[name] != 0 {
 		return nil
 	}
-	k := node.Children
-	switch {
-	case len(k) == 1 && k[0].Rule == "domainType":
-		return []string{tokTextJoined(k[0])}
-	case len(k) == 3 && k[0].Tok == "(" && k[2].Tok == ")":
-		return aliasAlternatives(k[1])
-	case len(k) == 3 && k[1].Tok == "|":
-		left, right := aliasAlternatives(k[0]), aliasAlternatives(k[2])
-		if len(left) != 0 && len(right) != 0 {
-			return append(left, right...)
-		}
+	if d, ok := c.declarations().external(file, editorDeclaration, "alias", typ, false); ok {
+		return d
+	}
+	if d, ok := c.declarations().external(file, builtinDeclaration, "alias", typ, true); ok {
+		return d
 	}
 	return nil
 }
 
-func (c *graphCtx) visibleAliasTypes(file, typ string) []string {
-	name := typ[strings.LastIndex(typ, ".")+1:]
-	if c.alloc.Types[name] != 0 {
-		if d, ok := c.visibleDeclAt(file, "alias", typ); ok {
-			return d.aliasTypes
+// Preserve parentheses in the parsed declaration, but erase them when they
+// do not change the operation. A change of operator remains a nested type.
+func aliasNode(node *gnode) (op, leaf string, children []*gnode) {
+	if node == nil {
+		return "", "", nil
+	}
+	k := node.Children
+	if len(k) == 1 && k[0].Rule == "domainType" {
+		return "", tokTextJoined(k[0]), nil
+	}
+	if len(k) == 3 {
+		if k[0].Tok == "(" && k[2].Tok == ")" {
+			return aliasNode(k[1])
 		}
-		return nil
+		if op = k[1].Tok; op == "|" || op == "&" {
+			var parts []*gnode
+			for _, child := range []*gnode{k[0], k[2]} {
+				if next, _, nested := aliasNode(child); next == op {
+					parts = append(parts, nested...)
+				} else {
+					parts = append(parts, child)
+				}
+			}
+			return op, "", parts
+		}
 	}
-	if choices := c.bs.aliases[typ]; len(choices) == 1 {
-		return choices[0]
-	}
-	return nil
+	return "", "", nil
 }
 
 func (c *graphCtx) aliasAccepts(file, typ string, v typedOperand) bool {
-	choices := c.visibleAliasTypes(file, typ)
-	if len(choices) == 0 {
-		return false
-	}
-	seen := map[string]bool{typ: true}
-	var accepts func([]string) bool
-	accepts = func(types []string) bool {
-		for _, choice := range types {
-			if operandAssignable(choice, v) || c.componentTypeAssignable(v.source.file, choice, v.typ) {
+	seen := map[*Decl]bool{}
+	var accepts func(string, *gnode) bool
+	accepts = func(at string, node *gnode) bool {
+		op, leaf, children := aliasNode(node)
+		if op == "" {
+			if leaf == "" {
+				return false
+			}
+			if operandAssignable(leaf, v) ||
+				c.declarationValueAssignable(sourceType{text: leaf, file: at}, v) ||
+				c.componentTypeAssignable(v.source.file, leaf, v.typ) {
 				return true
 			}
-			if !seen[choice] {
-				seen[choice] = true
-				if accepts(c.visibleAliasTypes(file, choice)) {
-					return true
+			if d := c.aliasDeclaration(at, leaf); d != nil && !seen[d] {
+				seen[d] = true
+				defer delete(seen, d)
+				return accepts(d.file, d.aliasExpr)
+			}
+			return false
+		}
+		for _, child := range children {
+			if match := accepts(at, child); match == (op == "|") {
+				return match
+			}
+		}
+		return op == "&"
+	}
+	if d := c.aliasDeclaration(file, typ); d != nil {
+		seen[d] = true
+		return accepts(d.file, d.aliasExpr)
+	}
+	return false
+}
+
+func (c *emitCtx) emitAlias(d Decl) []*wire.Msg {
+	var entries []*wire.Msg
+	var emit func(*gnode, uint64, string, string)
+	emit = func(node *gnode, id uint64, name, site string) {
+		op, leaf, children := aliasNode(node)
+		field := wire.UgcTypeFieldAcceptTypeIDs
+		var refs []uint64
+		if op == "" {
+			refs = append(refs, c.typeIDOfSource(sourceType{text: leaf, file: c.file, node: node}))
+		} else {
+			if op == "&" {
+				field = wire.UgcTypeFieldBaseTypeIDs
+			}
+			for i, child := range children {
+				if _, childType, _ := aliasNode(child); childType != "" {
+					refs = append(refs, c.typeIDOfSource(sourceType{text: childType, file: c.file, node: child}))
+				} else {
+					childSite := site + "/" + strconv.Itoa(i)
+					childID := c.alloc.stableID("alias", childSite)
+					emit(child, childID, "", childSite)
+					refs = append(refs, childID)
 				}
 			}
 		}
-		return false
+		m := msg(map[int][]any{wire.UgcTypeFieldDeclare: v64(4), wire.UgcTypeFieldID: v64(id), field: {refs}})
+		if name != "" {
+			m.V[wire.UgcTypeFieldName] = s1(name)
+		}
+		entries = append(entries, m)
 	}
-	return accepts(choices)
+	emit(d.aliasExpr, c.alloc.Types[d.Name], d.Name, d.file+"#"+d.Name)
+	return entries
 }

@@ -1,0 +1,33 @@
+import "StdLibrary.fcc" as Std
+import "EditorGenLib.fcc" as Editor
+import "./Types.fcc" as Local
+
+[platform_client]
+static graph Probe {
+  func TakeWidget(value CustomUIWidgetID) CustomUIWidgetID {
+    return value
+  }
+
+  func TakeEither(value WidgetOrFlag) {}
+
+  func Run(current CustomUIWidgetID, legacy CustomHudWidgetID) {
+    var sourceWidgets = List<CustomUIWidgetID>{legacy, EResLegacyWidget.First}
+    var storedWidgets List<CustomHudWidgetID> = sourceWidgets
+    var recoveredWidgets List<CustomUIWidgetID> = storedWidgets
+    var edges = Map<CustomHudWidgetID,CustomUIWidgetID>{EResWidget.First: EResLegacyWidget.First}
+    var options = List<WidgetOrFlag>{EResWidget.First}
+    TakeEither(EResWidget.First)
+    for i, value in List<CustomHudWidgetID>{current, EResWidget.First} {
+      var widget = TakeWidget(value)
+    }
+    var collider ColliderID = EResColliders.First
+  }
+
+  func ReadLegacy() CustomHudWidgetID {
+    return EResWidget.First
+  }
+
+  func ReadCurrent() CustomUIWidgetID {
+    return EResLegacyWidget.First
+  }
+}

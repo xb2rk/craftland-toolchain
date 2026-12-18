@@ -1,0 +1,45 @@
+import "StdLibrary.fcc" as Core
+import "./Types.fcc" as Types
+
+[platform_server]
+static graph Probe {
+  Initial Type = typeof(List<Map<string,int>>)
+
+  func Take(a object, b object, n int64) List<object> {
+    return List<object>{a, b, n}
+  }
+
+  func Nested() List<object> {
+    var direct Type = typeof(List<Map<string,int>>)
+    Initial = typeof(List<Types.WitnessRow>)
+    return Take(typeof(List<Map<string,int>>), List<object>{typeof(List<WitnessRow>), typeof(Types.WitnessMode)}, 100766 as int64)
+  }
+
+  func RuntimeCheck(value object) bool {
+    return TypeIs(value, typeof(List<WitnessRow>))
+  }
+
+  func Mapped() Map<string,object> {
+    return Map<string,object>{"named": typeof(List<WitnessRow>), "nested": typeof(List<Map<string,int>>)}
+  }
+
+  func Zero() Type {
+    return typeof(object)
+  }
+
+  func Missing() Type {
+    return typeof(TypeThatDoesNotExist)
+  }
+
+  func SequenceTypes() List<Type> {
+    return List<Type>{typeof(List<int>), typeof(List<MissingItemA>), typeof(List<MissingItemB>), typeof(List<object>)}
+  }
+
+  func NativeEntity(value entity<Player>) entity<Player> {
+    return value
+  }
+
+  func EntityTypes() List<Type> {
+    return List<Type>{typeof(entity<Player>), typeof(entity<Core.Player>), typeof(entity<WitnessDefaults>), typeof(entity<MissingOwner>), typeof(List<entity<WitnessDefaults>>)}
+  }
+}

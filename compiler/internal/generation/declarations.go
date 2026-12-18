@@ -1,132 +1,37 @@
 package generation
 
 import (
-	"regexp"
-	"strings"
+	"craftland/compiler/internal/compiler/parser"
+	gen "craftland/compiler/internal/compiler/parser/gen"
 )
 
-// Declaration is one parsed library function declaration. Signature
-// candidates retain declaration ownership and overloads: IDs alias
-// across APIs, so neither the numeric ID nor the name alone is unique.
+// Declaration is the signature information needed for a wire operand role.
+// The source type parser also handles multiline signatures, default arguments
+// and inline function types in the declarations used by the binder.
 type Declaration struct {
 	Owner, Name string
 	Params      []string
 	Return      string
 }
 
-var funcDeclaration = regexp.MustCompile(`^func[ \t]+([A-Za-z_]\w*)[ \t]*\(([^()]*)\)[ \t]*([^{};]*)$`)
-
-// Read plain library declarations conservatively. A nested generic comma
-// is not a parameter separator. Do not infer IDs from declaration order.
-// Read plain library declarations conservatively. A nested generic comma
-// is not a parameter separator. Do not infer IDs from declaration order.
-func Declarations(owner string, data []byte) map[string][]Declaration {
-	out := map[string][]Declaration{}
-	text := StripComments(string(data))
-	for _, line := range strings.Split(text, "\n") {
-		m := funcDeclaration.FindStringSubmatch(strings.TrimSpace(line))
-		if m == nil {
-			continue
-		}
-		d := Declaration{Owner: owner, Name: m[1], Return: strings.Join(strings.Fields(m[3]), "")}
-		args := strings.TrimSpace(m[2])
-		depth, start := 0, 0
-		valid := true
-		if args != "" {
-			for i, c := range args + "," {
-				switch c {
-				case '<':
-					depth++
-				case '>':
-					depth--
-				case ',':
-					if depth != 0 {
-						continue
-					}
-					fields := strings.Fields(args[start:i])
-					if len(fields) < 2 {
-						valid = false
-						break
-					}
-					d.Params = append(d.Params, strings.Join(fields[1:], ""))
-					start = i + 1
-				}
-				if depth < 0 {
-					valid = false
-				}
-			}
-		}
-		if valid && depth == 0 {
-			out[d.Name] = append(out[d.Name], d)
-		}
+func declarations(source *parser.Source, owner string, data []byte) map[string][]Declaration {
+	result := map[string][]Declaration{}
+	tree, errors := source.Parse(string(data))
+	header, ok := tree.HeaderFile().(*gen.HeaderFileContext)
+	if errors != 0 || !ok {
+		return result
 	}
-	return out
-}
-
-// StripComments removes // and /* */ comments while preserving string
-// literals and newline positions (block comments become spaces except
-// newlines, line comments become a single space).
-func StripComments(text string) string {
-	var b strings.Builder
-	b.Grow(len(text))
-	i := 0
-	n := len(text)
-	for i < n {
-		c := text[i]
-		if c == '"' {
-			j := SkipStringAt(text, i)
-			b.WriteString(text[i:j])
-			i = j
-			continue
+	for _, node := range header.HeaderDecl().(*gen.HeaderDeclContext).AllDefineFunc() {
+		f := node.(*gen.DefineFuncContext).FuncHeaderDecl().(*gen.FuncHeaderDeclContext)
+		d := Declaration{Owner: owner, Name: f.QualifiedIdent().GetText()}
+		sig := f.Signature().(*gen.SignatureContext)
+		for _, p := range sig.ParametersWithOut().(*gen.ParametersWithOutContext).AllParameterWithOutDecl() {
+			d.Params = append(d.Params, p.(*gen.ParameterWithOutDeclContext).DomainType().GetText())
 		}
-		if c == '/' && i+1 < n && text[i+1] == '/' {
-			j := strings.IndexByte(text[i:], 10)
-			end := n
-			if j >= 0 {
-				end = i + j
-			}
-			b.WriteByte(' ')
-			i = end
-			continue
+		if r, ok := sig.Result().(*gen.ResultContext); ok {
+			d.Return = r.DomainType().GetText()
 		}
-		if c == '/' && i+1 < n && text[i+1] == '*' {
-			rel := strings.Index(text[i+2:], "*/")
-			end := n
-			if rel >= 0 {
-				end = i + 2 + rel + 2
-			}
-			for k := i; k < end; k++ {
-				if text[k] == 10 {
-					b.WriteByte(10)
-				} else {
-					b.WriteByte(' ')
-				}
-			}
-			i = end
-			continue
-		}
-		b.WriteByte(c)
-		i++
+		result[d.Name] = append(result[d.Name], d)
 	}
-	return b.String()
-}
-
-// SkipStringAt returns the index just past the closing quote of the
-// string literal starting at i (text[i] is assumed to be '"'), skipping
-// the byte after each backslash escape; it returns len(text) if the
-// literal is unterminated.
-func SkipStringAt(text string, i int) int {
-	j := i + 1
-	n := len(text)
-	for j < n {
-		if text[j] == 92 {
-			j += 2
-			continue
-		}
-		if text[j] == '"' {
-			return j + 1
-		}
-		j++
-	}
-	return n
+	return result
 }

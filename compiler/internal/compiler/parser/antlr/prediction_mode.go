@@ -471,7 +471,7 @@ func PredictionModegetConflictingAltSubsets(configs ATNConfigSet) []*BitSet {
 	configToAlts := make(map[int]*BitSet)
 
 	for _, c := range configs.GetItems() {
-		key := 31*c.GetState().GetStateNumber() + c.GetContext().hash()
+		key := conflictGroupKey(c)
 
 		alts, ok := configToAlts[key]
 		if !ok {
@@ -486,6 +486,31 @@ func PredictionModegetConflictingAltSubsets(configs ATNConfigSet) []*BitSet {
 		values = append(values, v)
 	}
 	return values
+}
+
+func conflictGroupKey(c ATNConfig) int {
+	return 31*c.GetState().GetStateNumber() + c.GetContext().hash()
+}
+
+// Ordinary LL only asks whether every conflict group has the same minimum
+// alternative. The exact ambiguity mode still needs the full subsets.
+func singleViableConfigAlt(configs ATNConfigSet) int {
+	minimums := make(map[int]int)
+	for _, config := range configs.GetItems() {
+		key := conflictGroupKey(config)
+		alt := config.GetAlt()
+		if current, exists := minimums[key]; !exists || alt < current {
+			minimums[key] = alt
+		}
+	}
+	result := ATNInvalidAltNumber
+	for _, alt := range minimums {
+		if result != ATNInvalidAltNumber && result != alt {
+			return ATNInvalidAltNumber
+		}
+		result = alt
+	}
+	return result
 }
 
 // Get a map from state to alt subset from a configuration set. For each

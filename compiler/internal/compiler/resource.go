@@ -1,6 +1,12 @@
 package compiler
 
-import "strings"
+import (
+	"encoding/json"
+	"maps"
+	"strings"
+
+	wire "craftland/compiler/internal/compwire"
+)
 
 // EditorGen binds a declared enum to either its mirrored values or its
 // declaration values according to the paired symbol's ID space.
@@ -33,20 +39,17 @@ func (c *graphCtx) bindEditorEnum(expr *gnode) (typedOperand, bool) {
 			return typedOperand{}, false
 		}
 	}
-	if !c.editorEnumVisible(qualifier, owner) {
+	module, values := c.editorEnumValues(qualifier, owner)
+	if values == nil {
 		return typedOperand{}, false
 	}
-	v, ok := e.enums[owner][name]
+	v, ok := values[name]
 	if !ok {
 		return typedOperand{}, false
 	}
-	srcFile := c.file
-	if e.types[owner] != 0 {
-		srcFile = editorGenLibrary
-	}
 	out := typedOperand{
 		typ: owner, enum: &v, enumBase: e.enumBases[owner],
-		source: sourceType{text: owner, file: srcFile},
+		source: sourceType{text: owner, file: module},
 	}
 	id := e.types[owner]
 	if e.enumTypes[id] == owner {
@@ -56,21 +59,25 @@ func (c *graphCtx) bindEditorEnum(expr *gnode) (typedOperand, bool) {
 	return out, true
 }
 
-func (c *graphCtx) editorEnumVisible(qualifier, name string) bool {
-	fi := c.idx.Files[c.file]
-	if fi == nil {
-		return false
-	}
-	visible := 0
-	for _, im := range fi.Imports {
-		if qualifier != "" && im.Alias != qualifier {
+func (c *graphCtx) editorEnumValues(qualifier, name string) (string, map[string]enumValue) {
+	r := c.declarations()
+	from := r.sourceModule(c.file)
+	var module string
+	var values map[string]enumValue
+	for _, entry := range r.entries[declarationKey{"enum", name}] {
+		if entry.module.origin != editorDeclaration || !r.visible(from, entry.module, qualifier, name) {
 			continue
 		}
-		if im.Target == editorGenLibrary && (im.Ident == "" || im.Ident == name) {
-			visible++
+		items := c.alloc.editor.enums[editorSymbolSite(entry.module.path, name)]
+		if items == nil {
+			continue
 		}
+		if values != nil && !maps.Equal(values, items) {
+			return "", nil
+		}
+		module, values = entry.module.path, items
 	}
-	return visible == 1
+	return module, values
 }
 
 // A cast to a generated enum of the same scalar layout is a source type
@@ -85,7 +92,10 @@ func (c *graphCtx) editorEnumCast(value typedOperand, target string) (string, bo
 		name, qualifier = qualifier, ""
 	}
 	store := e.enumStorage[name]
-	if store == 0 || c.alloc.Types[name] != 0 || !c.editorEnumVisible(qualifier, name) {
+	if store == 0 || c.alloc.Types[name] != 0 {
+		return "", false
+	}
+	if _, values := c.editorEnumValues(qualifier, name); values == nil {
 		return "", false
 	}
 	allowed := value.hasRuntimeValue() || store == scalarString && value.typ == "string" || store == scalarInt && value.typ == "int"
@@ -121,13 +131,22 @@ func (c *graphCtx) componentType(text string) uint64 {
 	if d, local := c.visibleDecl("component", text); local {
 		return c.alloc.Types[d.Name]
 	}
+	qualifier, name := qualifiedDeclaration(text)
 	var id uint64
-	if !strings.Contains(text, ".") && c.alloc.Types[text] == 0 {
+	if c.alloc.Types[name] == 0 {
 		if c.alloc.editor != nil {
-			id = c.alloc.editor.components[text]
+			r := c.declarations()
+			if qualifier == "" || r.visible(r.sourceModule(c.file), declarationModule{editorDeclaration, editorGenLibrary}, qualifier, name) {
+				id = c.alloc.editor.components[name]
+			}
 		}
-		if id == 0 && c.bs.components[text] {
-			id = c.bs.TypesByName[text]
+		if id == 0 {
+			if d, ok := c.declarations().external(c.file, builtinDeclaration, "component", text, true); ok {
+				id = c.bs.componentMirror[d.file][name].ID
+			}
+			if id == 0 && qualifier == "" && c.bs.components[name] {
+				id = c.bs.TypesByName[name]
+			}
 		}
 	}
 	return id
@@ -135,43 +154,157 @@ func (c *graphCtx) componentType(text string) uint64 {
 
 func (c *graphCtx) bindTypeValue(n *gnode) (typedOperand, bool) {
 	if expr := unwrapTo(n, "typeofExpr"); expr != nil {
-		if id, ok := c.literalTypeID(tokTextJoined(findChild(expr, "domainType"))); ok {
-			return typedOperand{typ: "Type", typeValue: &id}, true
-		}
+		typ := typeAt(findChild(expr, "domainType"), c.file)
+		value := c.resolveTypeLiteral(typ)
+		return typedOperand{typ: "Type", typeValue: &value}, true
 	}
 	return typedOperand{}, false
 }
 
-func (c *graphCtx) literalTypeID(typ string) (uint64, bool) {
-	if id := c.componentType(typ); id != 0 {
-		return id, true
+// A type literal can refer to a registered type or to a structural type
+// that the symbol pass must intern before graph serialization.
+type typeLiteral struct {
+	id        uint64
+	kind, key string
+	spelling  string
+	parts     []typeLiteral
+	component uint64
+}
+
+func (c *graphCtx) resolveTypeLiteral(typ sourceType) typeLiteral {
+	if family, key, value, ok := typ.collection(); ok {
+		parts := []typeLiteral{c.boundTypeArgument(value)}
+		if family == "Map" {
+			parts = append([]typeLiteral{c.boundTypeArgument(key)}, parts...)
+		}
+		var names []string
+		allObjects := true
+		for _, part := range parts {
+			names = append(names, part.spelling)
+			allObjects = allObjects && part.id == scalarObject && part.kind == ""
+		}
+		spelling := family + "<" + strings.Join(names, ",") + ">"
+		if allObjects {
+			return typeLiteral{id: assemblyGenericFamily[family], spelling: spelling}
+		}
+		sig, _ := json.Marshal(names)
+		return typeLiteral{kind: family, key: family + string(sig), spelling: spelling, parts: parts}
 	}
-	if family, key, value, ok := collectionTypes(typ); ok {
-		if family == "List" {
-			typ = "List<" + value + ">"
-		} else {
-			typ = "Map<" + key + ", " + value + ">"
+	if owner := componentName(typ.text); owner != "" {
+		class, component := c.entityReturnBinding(typ, c.alloc.editor)
+		if class == "" {
+			class = "runtime:entity:unresolved:" + owner
+		}
+		return typeLiteral{kind: "entity", key: class, component: component, spelling: "entity<" + c.typeLiteralSpelling(typ.file, owner) + ">"}
+	}
+	if id, ok := c.namedTypeID(typ.file, typ.text); ok {
+		return typeLiteral{id: id, spelling: c.typeLiteralSpelling(typ.file, typ.text)}
+	}
+	return typeLiteral{id: retVoid, spelling: typ.text}
+}
+
+func (c *graphCtx) boundTypeArgument(typ sourceType) typeLiteral {
+	value := c.resolveTypeLiteral(typ)
+	if value.id == retVoid {
+		// Stock interns distinct unresolved arguments inside a structural
+		// type. The same spelling by itself produces the unresolved sentinel.
+		value.id = 0
+		value.kind = "unresolved"
+		value.key = "unresolved:" + value.spelling
+	}
+	return value
+}
+
+// A qualified and bare name share a structural key when they resolve to
+// the same declaration at this site.
+func (c *graphCtx) typeLiteralSpelling(file, text string) string {
+	if qualifier, name := qualifiedDeclaration(text); qualifier != "" {
+		if qualifiedID, ok := c.namedTypeID(file, text); ok {
+			if bareID, ok := c.namedTypeID(file, name); ok && bareID == qualifiedID {
+				return name
+			}
 		}
 	}
-	if id, ok := c.bs.TypesByName[typ]; ok {
-		return id, true
+	return text
+}
+
+func (c *graphCtx) typeLiteralID(value typeLiteral) uint64 {
+	if value.kind == "" {
+		return value.id
 	}
-	if id, ok := c.bs.EnumsByName[typ]; ok {
-		return id, true
+	var parts []uint64
+	for _, part := range value.parts {
+		parts = append(parts, c.typeLiteralID(part))
 	}
-	if _, ok := c.bindGraphRef(typ); ok {
-		// typeof on a graph import produces the stock unresolved type
-		// sentinel, rather than a component or a script registration ID.
-		return retVoid, true
+	return c.internType(value.key, value.kind, parts)
+}
+
+func (c *graphCtx) lowerTypeLiteral(value typeLiteral) *wire.Msg {
+	id := c.typeLiteralID(value)
+	if c.facts != nil {
+		value.recordTypeLiteralComponents(c.facts)
+	}
+	operand := boxedTypeOrInt64(id)
+	if c.typeOperands != nil && id > c.alloc.SeedEff && id <= stableMaxID && !c.alloc.reserved[id] {
+		c.typeOperands[operand] = id
+	}
+	return operand
+}
+
+func (value typeLiteral) recordTypeLiteralComponents(facts *graphFacts) {
+	if value.component != 0 {
+		facts.components[value.component] = true
+	}
+	for _, part := range value.parts {
+		part.recordTypeLiteralComponents(facts)
+	}
+}
+
+// Resolve names using the declaration site. Builtin ABI-only scalar and
+// generic spellings still come from the pinned symbol mirror.
+func (c *graphCtx) namedTypeID(file, typ string) (uint64, bool) {
+	qualifier, name := qualifiedDeclaration(typ)
+	for _, kind := range [...]string{"type", "enum", "tuple", "alias", "component", "funcpoint"} {
+		if d, ok := c.visibleDeclAt(file, kind, typ); ok {
+			id := c.alloc.Types[d.Name]
+			return id, id != 0
+		}
 	}
 	if e := c.alloc.editor; e != nil {
-		qualifier, name, qualified := strings.Cut(typ, ".")
-		if !qualified {
-			name, qualifier = qualifier, ""
+		r := c.declarations()
+		for _, kind := range [...]string{"type", "enum", "tuple", "alias", "component"} {
+			if d, ok := r.external(file, editorDeclaration, kind, typ, qualifier == "" && kind == "component"); ok {
+				if id := e.types[d.Name]; id != 0 {
+					return id, true
+				}
+			}
 		}
-		if id := e.types[name]; id != 0 && e.enumTypes[id] == name && c.editorEnumVisible(qualifier, name) {
+	}
+	r := c.declarations()
+	if d, ok := r.external(file, builtinDeclaration, "enum", typ, true); ok {
+		if id := c.bs.EnumsByFile[d.file][name]; id != 0 {
 			return id, true
 		}
 	}
-	return 0, typ == "object"
+	if qualifier == "" {
+		if id, ok := c.bs.TypesByName[name]; ok {
+			return id, true
+		}
+		if id := c.bs.EnumsByName[name]; id != 0 {
+			return id, true
+		}
+		return 0, name == "object"
+	}
+	if d, ok := r.external(file, builtinDeclaration, "component", typ, false); ok {
+		id := c.bs.componentMirror[d.file][name].ID
+		return id, id != 0
+	}
+	for _, kind := range [...]string{"type", "alias"} {
+		if d, ok := r.external(file, builtinDeclaration, kind, typ, false); ok {
+			if id, ok := c.bs.TypesByName[d.Name]; ok {
+				return id, true
+			}
+		}
+	}
+	return 0, false
 }

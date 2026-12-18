@@ -21,8 +21,8 @@ import (
 
 const (
 	parseCacheMagic        = "FCL1IDX"
-	parseCacheFormat       = uint8(2)
-	parseCacheParserVer    = "fcg-antlr4.9.3-index-v3"
+	parseCacheFormat       = uint8(4)
+	parseCacheParserVer    = "fcg-antlr4.9.3-index-v5"
 	parseCacheHeaderBytes  = len(parseCacheMagic) + 1 + sha256.Size
 	maxParseCacheNodes     = 5_000_000
 	maxParseCacheDepth     = 4096

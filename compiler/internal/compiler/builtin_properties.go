@@ -1,7 +1,5 @@
 package compiler
 
-import "strings"
-
 type builtinProperty struct {
 	library, component, member, typ string
 	owner, id                       uint64
@@ -12,8 +10,8 @@ type builtinProperty struct {
 // Pair the native property identity with the declaration and the source
 // type from the reviewed library. An ID in the mirror alone cannot type an
 // expression. Partial/editor declarations use their own generation registry.
-func (bs *builtinSymbol) readBuiltinProperties(file, component string, block *gnode) {
-	symbol := bs.componentMirror[file][component]
+func (bs *builtinSymbol) readBuiltinProperties(file string, component Decl) {
+	symbol := bs.componentMirror[file][component.Name]
 	if symbol.ID == 0 {
 		return
 	}
@@ -25,18 +23,14 @@ func (bs *builtinSymbol) readBuiltinProperties(file, component string, block *gn
 		}
 		byName[p.Name] = p.ID
 	}
-	for _, field := range findChildren(block, "componentFieldDecl") {
-		decl := memberFromField(findChild(field, "fieldDecl"))
+	for _, decl := range component.Members {
 		id := byName[decl.Name]
 		if id >= 0 || decl.TypeText == "" {
 			continue
 		}
-		p := builtinProperty{library: file, component: component, member: decl.Name,
-			typ: decl.TypeText, owner: symbol.ID, id: uint64(id), platform: declarationPlatform(field)}
-		for _, decorator := range findChildren(field, "decoratorForFieldDecl") {
-			p.readOnly = p.readOnly || findChild(decorator, "decoratorReadOnlyDecl") != nil
-		}
-		key := component + "." + decl.Name
+		p := builtinProperty{library: file, component: component.Name, member: decl.Name,
+			typ: decl.TypeText, owner: symbol.ID, id: uint64(id), platform: decl.platform, readOnly: decl.readOnly}
+		key := component.Name + "." + decl.Name
 		bs.properties[key] = append(bs.properties[key], p)
 	}
 }
@@ -73,30 +67,22 @@ func (bs *builtinSymbol) bindPropertyNames(ids bindings) error {
 }
 
 func (c *graphCtx) bindBuiltinProperty(text, member, pos string, host typedOperand) (propertyIR, bool) {
-	qualifier, owner, qualified := strings.Cut(text, ".")
-	if !qualified {
-		owner, qualifier = qualifier, ""
-	}
+	qualifier, owner := qualifiedDeclaration(text)
 	if c.alloc.Types[owner] != 0 {
 		return propertyIR{}, false
 	}
-	fi := c.idx.Files[c.file]
-	if fi == nil {
+	if c.idx.Files[c.file] == nil {
 		return propertyIR{}, false
 	}
 	var visible, prelude []builtinProperty
+	registry := c.declarations()
+	from := registry.sourceModule(c.file)
 	for _, p := range c.bs.properties[owner+"."+member] {
 		if c.bs.propertyNames[p.id] == "" {
 			continue
 		}
-		imported := qualifier == "" && p.library == "StdLibrary.fcc"
-		for _, im := range fi.Imports {
-			if im.Target == p.library && (qualifier == "" || im.Alias == qualifier) &&
-				(im.Ident == "" || im.Ident == owner) && manifestImportTarget(c.file, im.Target, c.idx) == "" {
-				imported = true
-				break
-			}
-		}
+		imported := qualifier == "" && p.library == "StdLibrary.fcc" ||
+			registry.visible(from, declarationModule{builtinDeclaration, p.library}, qualifier, owner)
 		if imported {
 			visible = append(visible, p)
 		} else if qualifier == "" {
@@ -118,6 +104,6 @@ func (c *graphCtx) bindBuiltinProperty(text, member, pos string, host typedOpera
 	if selected.id != 0 {
 		c.checkPlatform(selected.platform, owner+"."+member, pos)
 	}
-	return propertyIR{component: owner, member: member, typ: selected.typ, position: pos,
+	return propertyIR{component: owner, member: member, source: sourceType{text: selected.typ, file: selected.library}, position: pos,
 		id: selected.id, receiver: host, readOnly: selected.readOnly}, selected.id != 0
 }

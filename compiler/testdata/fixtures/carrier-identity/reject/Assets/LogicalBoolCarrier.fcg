@@ -1,0 +1,8 @@
+import "./Types.fcc" as Local
+
+[platform_client]
+static graph LogicalBoolCarrier {
+  func Run() bool {
+    return true && BooleanCarrier.On
+  }
+}

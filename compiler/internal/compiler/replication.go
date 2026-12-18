@@ -9,10 +9,11 @@ import (
 // A source property reference names a component and a member. Its numeric
 // operand comes only from this candidate's assembly allocation.
 type propertyIR struct {
-	component, member, typ, position string
-	id                               uint64
-	receiver                         typedOperand
-	readOnly                         bool
+	component, member, position string
+	source                      sourceType
+	id                          uint64
+	receiver                    typedOperand
+	readOnly                    bool
 }
 
 // Bind declarations visible in this file. Reject duplicate allocation names
@@ -22,54 +23,29 @@ func (c *graphCtx) visibleDecl(kind, qualified string) (*Decl, bool) {
 }
 
 func (c *graphCtx) visibleDeclAt(file, kind, qualified string) (*Decl, bool) {
-	qualifier, name, ok := strings.Cut(qualified, ".")
-	if !ok {
-		qualifier, name = "", qualifier
-	}
+	qualifier, name := qualifiedDeclaration(qualified)
 	if name == "" || strings.Contains(name, ".") {
 		return nil, false
 	}
-	visible := map[string]bool{}
-	if qualifier == "" {
-		visible[file] = true
-	}
-	fi := c.idx.Files[file]
-	if fi == nil {
-		return nil, false
-	}
-	for _, im := range fi.Imports {
-		if qualifier != "" && im.Alias != qualifier {
-			continue
-		}
-		if im.Ident != "" && im.Ident != name {
-			continue
-		}
-		if target := resolveImportTarget(file, im.Target, c.idx); target != "" {
-			visible[target] = true
-		}
-	}
+	registry := c.declarations()
+	from := registry.sourceModule(file)
 	var matched *Decl
-	declarations, visibleMatches := 0, 0
+	declarations := 0
 	identicalVisible := true
-	for path, entry := range c.idx.Files {
-		for i := range entry.Decls {
-			d := &entry.Decls[i]
-			if d.Kind != kind || d.Name != name {
-				continue
-			}
-			declarations++
-			if !visible[path] {
-				continue
-			}
-			visibleMatches++
-			if matched == nil {
-				matched = d
-				continue
-			}
-			if kind != "event" || d.SigHash != matched.SigHash ||
-				!c.sameParamTypes(d.Params, d.file, matched.Params, matched.file) {
-				identicalVisible = false
-			}
+	for _, entry := range registry.entries[declarationKey{kind, name}] {
+		if entry.module.origin != projectDeclaration {
+			continue
+		}
+		declarations++
+		if !registry.visible(from, entry.module, qualifier, name) {
+			continue
+		}
+		d := entry.decl
+		if matched == nil {
+			matched = d
+		} else if kind != "event" || d.Platform != matched.Platform || d.SigHash != matched.SigHash ||
+			!c.sameParamTypes(d.Params, d.file, matched.Params, matched.file) {
+			identicalVisible = false
 		}
 	}
 	if matched == nil {
@@ -105,21 +81,17 @@ func (c *graphCtx) bindProperty(expr *gnode) (propertyIR, bool) {
 		}
 		return c.bindBuiltinProperty(owner, name, pos, host)
 	}
-	var typ string
-	for _, field := range d.Members {
-		if field.Kind == "field" && field.Name == name {
-			if typ != "" {
-				return propertyIR{}, false
-			}
-			typ = field.TypeText
-		}
-	}
+	fields := c.declarations().members[d][declarationKey{"field", name}]
 	id := c.alloc.Props[d.Name+"."+name]
-	if typ == "" || id == 0 {
+	if len(fields) != 1 || fields[0].TypeText == "" || id == 0 {
 		return propertyIR{}, false
 	}
+	field := fields[0]
+	pos := c.pos(expr.Children[1])
+	c.checkPlatform(field.platform, d.Name+"."+name, pos)
 	c.recordBoundProperty(c.alloc.Types[d.Name], id)
-	return propertyIR{component: d.Name, member: name, typ: typ, position: c.pos(expr.Children[1]), id: id, receiver: host}, true
+	return propertyIR{component: d.Name, member: name, source: sourceType{field.TypeText, d.file, field.typeNode}, position: pos, id: id,
+		receiver: host, readOnly: field.readOnly}, true
 }
 
 func (c *graphCtx) bindEditorProperty(owner, name, pos string, host typedOperand) (propertyIR, bool) {
@@ -127,32 +99,35 @@ func (c *graphCtx) bindEditorProperty(owner, name, pos string, host typedOperand
 	if e == nil {
 		return propertyIR{}, false
 	}
-	if alias, ident, ok := strings.Cut(owner, "."); ok {
-		matched := false
-		for _, im := range c.idx.Files[c.file].Imports {
-			if im.Alias == alias {
-				if matched || im.Target != editorGenLibrary {
-					return propertyIR{}, false
-				}
-				matched = true
-			}
-		}
-		if !matched {
+	qualifier, owner := qualifiedDeclaration(owner)
+	registry := c.declarations()
+	library := ""
+	if qualifier != "" {
+		target := registry.qualifiedImport(registry.sourceModule(c.file), qualifier, owner)
+		if target.origin != editorDeclaration {
 			return propertyIR{}, false
 		}
-		owner = ident
+		library = target.path
 	}
 	// A same-named project declaration that failed scope/uniqueness
 	// checks cannot be rescued by a similarly spelled editor symbol.
 	if c.alloc.Types[owner] != 0 {
 		return propertyIR{}, false
 	}
-	p, ok := e.findProp(owner, name)
+	p, ok := e.findProp(library, owner, name)
 	if !ok {
 		return propertyIR{}, false
 	}
+	var readOnly bool
+	if d, ok := registry.external(p.library, editorDeclaration, "component", p.component, false); ok {
+		if fields := registry.members[d][declarationKey{"field", name}]; len(fields) == 1 {
+			c.checkPlatform(fields[0].platform, p.component+"."+p.name, pos)
+			readOnly = fields[0].readOnly
+		}
+	}
 	c.recordBoundProperty(p.owner, p.id)
-	return propertyIR{component: p.component, member: p.name, typ: p.typ, position: pos, id: p.id, receiver: host}, true
+	return propertyIR{component: p.component, member: p.name, source: sourceType{text: p.typ, file: p.library},
+		position: pos, id: p.id, receiver: host, readOnly: readOnly}, true
 }
 
 // A named property can be passed as a value without an entity receiver.
@@ -256,16 +231,7 @@ func (c *graphCtx) lowerPropertyRead(p propertyIR) *wire.Msg {
 	return caller(p.position, "Invoke GetReplicationData", id, []*wire.Msg{host, int64Val(p.id)}, nil)
 }
 
-func (c *graphCtx) lowerPropertyWrite(p propertyIR, read typedOperand, assignment, pos string) *wire.Msg {
-	mode, allowed := propertyAssignmentMode(p.typ, assignment)
-	if !allowed || p.readOnly {
-		c.unres("replication-assignment:" + assignment + ":" + p.component + "." + p.member)
-		return nil
-	}
-	if !c.assignmentCompatible(p.typ, read) {
-		c.unres("replication-value:" + p.component + "." + p.member)
-		return nil
-	}
+func (c *graphCtx) lowerPropertyWrite(p propertyIR, read typedOperand, mode int64, pos string) *wire.Msg {
 	host, value := c.lowerOperand(p.receiver), c.lowerOperand(read)
 	id, ok := c.bs.uniqueAPI("SetReplicationData")
 	if host == nil || value == nil || !ok {
@@ -288,15 +254,15 @@ func (bs *builtinSymbol) uniqueAPI(name string) (uint64, bool) {
 	return seen, seen != 0
 }
 
-func (c *graphCtx) bindEvent(qualifier, name string) (uint64, []Param, string, bool) {
+func (c *graphCtx) bindEvent(qualifier, name string) (listenerSignature, bool) {
 	qualified := name
 	if qualifier == "" {
 		if _, shadowed := c.value(name); shadowed {
-			return 0, nil, "", false
+			return listenerSignature{}, false
 		}
 	} else {
 		if _, shadowed := c.value(qualifier); shadowed {
-			return 0, nil, "", false
+			return listenerSignature{}, false
 		}
 		qualified = qualifier + "." + name
 	}
@@ -306,22 +272,17 @@ func (c *graphCtx) bindEvent(qualifier, name string) (uint64, []Param, string, b
 		if file == "" {
 			file = c.file
 		}
-		return id, d.Params, file, id != 0
+		return listenerSignature{module: file, id: id, params: d.Params, platform: d.Platform}, id != 0
 	}
 	e := c.alloc.editor
-	fi := c.idx.Files[c.file]
-	if e == nil || fi == nil || qualifier == "" && c.alloc.Events[name] != 0 {
-		return 0, nil, "", false
+	if e == nil || c.idx.Files[c.file] == nil || qualifier == "" && c.alloc.Events[name] != 0 {
+		return listenerSignature{}, false
 	}
-	sig, found := e.events[name]
+	registry := c.declarations()
+	d, found := registry.external(c.file, editorDeclaration, "event", qualified, false)
 	if !found {
-		return 0, nil, "", false
+		return listenerSignature{}, false
 	}
-	visible := 0
-	for _, im := range fi.Imports {
-		if im.Target == sig.module && (qualifier == "" || im.Alias == qualifier) && (im.Ident == "" || im.Ident == name) {
-			visible++
-		}
-	}
-	return sig.id, sig.params, editorGenLibrary, visible == 1
+	sig, found := e.events[editorSymbolSite(d.file, name)]
+	return sig, found
 }

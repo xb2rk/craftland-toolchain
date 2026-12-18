@@ -25,6 +25,7 @@ type localIR struct {
 	typ         sourceType
 	value       typedOperand
 	declaration string
+	storageID   uint64
 }
 
 // Stock appends anonymous functions after the named graph functions.
@@ -40,7 +41,6 @@ func (c *graphCtx) bindAnonymous(header, body *gnode) functionValue {
 	index := len(table.funcs)
 	table.funcs = append(table.funcs, nil)
 	child := *c
-	child.loopDepth = 0
 	token := tokAt(header)
 	name := fmt.Sprintf("AnonFunc:%d:%d", token.Line, token.Col)
 	table.funcs[index] = child.bindFunction(header, name, c.pos(token), body, c.nextSlot)
@@ -53,6 +53,8 @@ type functionIR struct {
 	params    []Param
 	body      blockIR
 	eventID   *uint64
+	paramIDs  []uint64
+	resultID  uint64
 }
 
 type assignmentIR struct {
@@ -61,6 +63,7 @@ type assignmentIR struct {
 	index           *collectionReadIR
 	field           *graphFieldIR
 	property        *propertyIR
+	propertyMode    int64
 	symbol          *valueSymbol
 	call            *callIR
 	locals          []localIR
@@ -159,8 +162,8 @@ func (c *graphCtx) bindAnonymousModification(n *gnode) {
 	anon := findChild(n, "anonFuncDecl")
 	header, body := findChild(anon, "anonFuncHeaderDecl"), findChild(anon, "codeBlock")
 	value, ok := c.bindOperand(target)
-	if c.anonymous == nil || header == nil || body == nil || !ok ||
-		!c.sameFunctionType(value.source, typeAt(header, c.file)) {
+	_, isFunc := c.functionSignature(value.source)
+	if c.anonymous == nil || header == nil || body == nil || !ok || !isFunc {
 		c.unres("anonymous-assignment:" + c.pos(tokAt(n)))
 		return
 	}
@@ -209,11 +212,11 @@ func (c *graphCtx) lowerAssignment(ir assignmentIR) *wire.Msg {
 	case ir.call != nil:
 		return c.lowerCall(*ir.call)
 	case ir.index != nil:
-		return c.lowerCollectionWrite(*ir.index, ir.pos, ir.value, ir.assignment)
+		return c.lowerCollectionWrite(*ir.index, ir.pos, ir.value)
 	case ir.field != nil:
 		return c.lowerGraphFieldWrite(*ir.field, ir.value, ir.assignment)
 	case ir.property != nil:
-		return c.lowerPropertyWrite(*ir.property, ir.value, ir.assignment, ir.pos)
+		return c.lowerPropertyWrite(*ir.property, ir.value, ir.propertyMode, ir.pos)
 	case ir.symbol != nil:
 		return c.lowerValueWrite(*ir.symbol, ir.pos, ir.value, ir.assignment)
 	}

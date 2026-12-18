@@ -1,29 +1,5 @@
 package compiler
 
-import (
-	"fmt"
-
-	"craftland/compiler/internal/compiler/parser/antlr"
-	gen "craftland/compiler/internal/compiler/parser/gen"
-	lex "craftland/compiler/internal/compiler/parser/lexer"
-)
-
-// errListener collects lexer/parser syntax errors for a source file.
-type errListener struct{ msgs []string }
-
-func (e *errListener) SyntaxError(recognizer antlr.Recognizer, offendingSymbol any, line, col int, msg string, ex antlr.RecognitionException) {
-	e.msgs = append(e.msgs, fmt.Sprintf("%d:%d %s", line, col, msg))
-}
-
-func (e *errListener) ReportAmbiguity(recognizer antlr.Parser, dfa *antlr.DFA, startIndex, stopIndex int, exact bool, ambigAlts *antlr.BitSet, configs antlr.ATNConfigSet) {
-}
-
-func (e *errListener) ReportAttemptingFullContext(recognizer antlr.Parser, dfa *antlr.DFA, startIndex, stopIndex int, conflictingAlts *antlr.BitSet, configs antlr.ATNConfigSet) {
-}
-
-func (e *errListener) ReportContextSensitivity(recognizer antlr.Parser, dfa *antlr.DFA, startIndex, stopIndex int, prediction int, configs antlr.ATNConfigSet) {
-}
-
 // firstTok returns the first terminal node in a parse subtree.
 func firstTok(n *gnode) *gnode {
 	if n == nil {
@@ -52,17 +28,7 @@ type tokInfo struct {
 // rendered positions. Positions are not stored in a package-global map;
 // callers that need token offsets walk the returned tree themselves.
 func parsePositioned(src string) (*gnode, []tokInfo, int) {
-	lexer := lex.NewFCGLexer(antlr.NewInputStream(src))
-	stream := antlr.NewCommonTokenStream(lexer, 0)
-	parser := gen.NewFCGParser(stream)
-	el := &errListener{}
-	parser.RemoveErrorListeners()
-	parser.AddErrorListener(el)
-	lexErrs := &errListener{}
-	lexer.RemoveErrorListeners()
-	lexer.AddErrorListener(lexErrs)
-	tree := parser.SourceFile()
-	root := dumpTree(tree)
+	root, errors := parseSourceTree(src)
 	var toks []tokInfo
 	pos := 0
 	var assign func(n *gnode)
@@ -82,5 +48,5 @@ func parsePositioned(src string) (*gnode, []tokInfo, int) {
 		}
 	}
 	assign(root)
-	return root, toks, len(el.msgs) + len(lexErrs.msgs)
+	return root, toks, errors
 }

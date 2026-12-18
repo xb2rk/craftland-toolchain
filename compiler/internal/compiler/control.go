@@ -101,9 +101,9 @@ func (c *graphCtx) bindControlStatement(s controlSyntax) *controlIR {
 
 func (c *graphCtx) bindControl(s controlSyntax) (controlIR, bool) {
 	ir := controlIR{kind: s.kind, pos: s.pos}
-	read := func(n *gnode, typ string) bool {
+	read := func(n *gnode, index bool) bool {
 		v, ok := c.bindAfter(ir.values, n, "")
-		if !ok || (typ != "" && !coercibleTo(v.typ, typ)) {
+		if !ok || (index && !loopIndexType(v.typ)) {
 			return false
 		}
 		ir.values = append(ir.values, v)
@@ -114,7 +114,7 @@ func (c *graphCtx) bindControl(s controlSyntax) (controlIR, bool) {
 	}
 	switch s.kind {
 	case whileControl:
-		if len(s.args) != 1 || !read(s.args[0], "bool") {
+		if len(s.args) != 1 || !read(s.args[0], false) {
 			return ir, false
 		}
 	case indexControl:
@@ -123,7 +123,7 @@ func (c *graphCtx) bindControl(s controlSyntax) (controlIR, bool) {
 		}
 		addVar(s.names[0], sourceType{text: "int", file: c.file})
 		for _, arg := range s.args {
-			if !read(arg, "int") {
+			if !read(arg, true) {
 				return ir, false
 			}
 		}
@@ -143,7 +143,7 @@ func (c *graphCtx) bindControl(s controlSyntax) (controlIR, bool) {
 		if len(s.names) != 2 || len(s.args) != 1 {
 			return ir, false
 		}
-		bound := read(s.args[0], "")
+		bound := read(s.args[0], false)
 		var typ sourceType
 		if bound {
 			typ = ir.values[0].source
@@ -168,7 +168,7 @@ func (c *graphCtx) bindBranches(s controlSyntax) *controlIR {
 		valid := arm.block != nil
 		if arm.condition != nil {
 			guard, ok := c.bindOperand(arm.condition)
-			if ok && coercibleTo(guard.typ, "bool") {
+			if ok {
 				condition = guard
 				c.commitOutputs(guard)
 			} else {
@@ -260,10 +260,4 @@ func statementCaller(pos, name string, op uint64, ops, body []*wire.Msg) *wire.M
 	return m
 }
 
-const (
-	opProcessCtlForIndex uint64 = 1002
-	opProcessCtlBreak    uint64 = 1004
-	opProcessCtlContinue uint64 = 1005
-	opProcessCtlWhile    uint64 = 1007
-	opProcessCtlForRange uint64 = 1020
-)
+// Opcode constants live in opcodes.go.

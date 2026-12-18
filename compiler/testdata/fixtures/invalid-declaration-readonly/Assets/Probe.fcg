@@ -1,0 +1,9 @@
+import "StdLibrary.fcc" as Core
+import "./Types.fcc" as Local
+
+[platform_server]
+static graph Probe {
+  func Write(target entity) {
+    target<RegistryOwner>.Value = 7
+  }
+}
