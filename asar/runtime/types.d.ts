@@ -36,7 +36,7 @@ interface PatchmodApi {
   globalThis?: typeof globalThis;
   wr?: any;
   origConsole?: PatchmodOrigConsole;
-  log(id: string, msg: string): void;
+  log?(id: string, msg: string): void;
   has(id: string): boolean;
   mark(id: string): void;
   requireModule?(id: number): any;

@@ -21,8 +21,15 @@ test("shipped runtime manifest parses and selects modules by context", () => {
   );
   assert.equal(manifest.version, 1);
   assert.equal(manifest.stockPackage, "1.20.4813431");
-  assert.deepEqual(selectModules(manifest, "renderer").map(moduleId), ["warn-off"]);
-  assert.deepEqual(selectModules(manifest, "main"), []);
+  assert.deepEqual(selectModules(manifest, "renderer").map(moduleId), [
+    "warn-off",
+    "compile-dedupe",
+    "freeze-guard",
+    "read-probe",
+    "cache-uptodate",
+    "log-method-filters",
+  ]);
+  assert.deepEqual(selectModules(manifest, "main").map(moduleId), ["startup-cache"]);
 });
 
 test("manifest file paths normalize to posix modules/<name>.js", () => {
