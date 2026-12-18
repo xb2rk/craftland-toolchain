@@ -210,6 +210,22 @@ func indexParsedFile(rel, src string, root *gnode, errs int) *FileIndex {
 					d.Params = memberFromEvent(n).Params
 				}
 			}
+			// Stock tolerates a repeated identical event declaration; keep a
+			// single declaration so lookup and binding stay unambiguous. A
+			// repeated name with a different signature still stays duplicated
+			// and fails binding.
+			if d.Name != "" {
+				duplicate := false
+				for _, prev := range fi.Decls {
+					if prev.Kind == "event" && prev.Name == d.Name && prev.SigHash == d.SigHash && sameParams(prev.Params, d.Params) {
+						duplicate = true
+						break
+					}
+				}
+				if duplicate {
+					return
+				}
+			}
 			fi.Decls = append(fi.Decls, d)
 			return
 		}
