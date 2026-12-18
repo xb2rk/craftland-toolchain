@@ -47,9 +47,7 @@ function sigSpec(find: string): Spec {
 
 function sigRegistry(dispositions: SignatureDisposition[]): SignatureRegistry {
   return {
-    signatures: [
-      { id: "dc", moduleIds: [77677], markers: ["image merge: invalid canvas size"] },
-    ],
+    signatures: [{ id: "dc", moduleIds: [77677], markers: ["image merge: invalid canvas size"] }],
     dispositions,
   };
 }
@@ -82,7 +80,12 @@ test("evaluateSignatures resolves dispositions and evidence", () => {
   const insideFind = 'return "image merge: invalid canvas size"';
   const chunks = new Map<string, string>();
   const patched: SignatureDisposition[] = [
-    { signature: "dc", chunk: "js/main.aaaa.js", moduleId: 77677, disposition: DISPOSITION_PATCHED },
+    {
+      signature: "dc",
+      chunk: "js/main.aaaa.js",
+      moduleId: 77677,
+      disposition: DISPOSITION_PATCHED,
+    },
   ];
 
   let rep = evaluateSignatures([sigSpec(insideFind)], blobs, chunks, sigRegistry(patched));
@@ -219,7 +222,13 @@ test("printSignatureReport summarizes hits, missing and stale", () => {
       ],
       missing: [],
       stale: [
-        { signature: "dc", chunk: "name:b", moduleId: 2, disposition: "accepted-miss", reason: "x" },
+        {
+          signature: "dc",
+          chunk: "name:b",
+          moduleId: 2,
+          disposition: "accepted-miss",
+          reason: "x",
+        },
       ],
     },
     (line) => lines.push(line),
@@ -380,8 +389,20 @@ test("dupscanUnallowed matches alternate chunk spellings and pins find hash", ()
       disposition: "duplicate-found-unpatched",
       reason: "",
       candidates: [
-        { chunk: "js/copy.js", matchedLiterals: [], exact: false, coveredBy: ["s2#0"], evidence: "" },
-        { chunk: "js/other.111.js", matchedLiterals: [], exact: false, coveredBy: [], evidence: "" },
+        {
+          chunk: "js/copy.js",
+          matchedLiterals: [],
+          exact: false,
+          coveredBy: ["s2#0"],
+          evidence: "",
+        },
+        {
+          chunk: "js/other.111.js",
+          matchedLiterals: [],
+          exact: false,
+          coveredBy: [],
+          evidence: "",
+        },
         { chunk: "js/third.js", matchedLiterals: [], exact: false, coveredBy: [], evidence: "" },
       ],
     },
@@ -426,9 +447,7 @@ test("loadDupAllowlist validates schema and duplicate keys", () => {
   });
   assert.equal(loadDupAllowlist(dir)?.length, 1);
   write({
-    entries: [
-      { specId: "s1", path: "chunk:4311", findSha256: sha, candidateChunk: "chunk:1370" },
-    ],
+    entries: [{ specId: "s1", path: "chunk:4311", findSha256: sha, candidateChunk: "chunk:1370" }],
   });
   assert.throws(() => loadDupAllowlist(dir), /missing reason/);
   write({
@@ -477,7 +496,10 @@ test("printDuplicateGateReport counts uncovered and unallowlisted", () => {
   ];
   const n = printDuplicateGateReport((line) => lines.push(line), results, [], new Map());
   assert.equal(n, 1);
-  assert.match(lines[0]!, /dupscan gate: 1 replacement\(s\) duplicate-found-unpatched, 1 uncovered candidate\(s\), 0 allowlisted, 1 unallowlisted/);
+  assert.match(
+    lines[0]!,
+    /dupscan gate: 1 replacement\(s\) duplicate-found-unpatched, 1 uncovered candidate\(s\), 0 allowlisted, 1 unallowlisted/,
+  );
   assert.match(lines[1]!, /DUP-UNALLOWED \[s1\] chunk:4311#0 candidate=name:copy/);
 });
 

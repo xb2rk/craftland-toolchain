@@ -1,11 +1,4 @@
-import {
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 
 import { activeSelection, idsOf, loadSpecs, selectActive, selectSpecs } from "./load";
@@ -105,8 +98,6 @@ export function validateCatalog(staging: string): void {
 export function selectedIds(dir: string): string[] {
   const all = loadSpecs(dir);
   const active = activeSelection(dir);
-  const { selected } = active.present
-    ? selectActive(all, active.ids)
-    : selectSpecs(all);
+  const { selected } = active.present ? selectActive(all, active.ids) : selectSpecs(all);
   return idsOf(selected);
 }

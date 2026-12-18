@@ -17,7 +17,11 @@ function loadModule(name: string): any {
   return require(join(MODULES, `${name}.js`));
 }
 
-function makeMarked(): { has: (id: string) => boolean; mark: (id: string) => void; set: Set<string> } {
+function makeMarked(): {
+  has: (id: string) => boolean;
+  mark: (id: string) => void;
+  set: Set<string>;
+} {
   const set = new Set<string>();
   return { has: (id) => set.has(id), mark: (id) => set.add(id), set };
 }
@@ -43,11 +47,15 @@ test("_proto-scan finds prototype/singleton owners and wraps once", () => {
   assert.equal(protoScan.findMethodOwner({}, "Nope"), null);
 
   let wrappedCalls = 0;
-  const didWrap = protoScan.wrapOnce(Host.prototype, "Run", "brand-1", (orig: any) =>
-    function (this: any) {
-      wrappedCalls++;
-      return `wrapped:${orig.call(this)}`;
-    },
+  const didWrap = protoScan.wrapOnce(
+    Host.prototype,
+    "Run",
+    "brand-1",
+    (orig: any) =>
+      function (this: any) {
+        wrappedCalls++;
+        return `wrapped:${orig.call(this)}`;
+      },
   );
   assert.equal(didWrap, true);
   assert.equal(singleton.Run(), "wrapped:orig");
@@ -57,7 +65,10 @@ test("_proto-scan finds prototype/singleton owners and wraps once", () => {
     protoScan.wrapOnce(Host.prototype, "Run", "brand-1", () => () => "no"),
     false,
   );
-  assert.equal(protoScan.wrapOnce(Host.prototype, "Missing", "brand", () => () => "no"), false);
+  assert.equal(
+    protoScan.wrapOnce(Host.prototype, "Missing", "brand", () => () => "no"),
+    false,
+  );
 });
 
 test("freeze-guard negative-caches existsSync and keeps live paths uncached", async () => {
@@ -417,7 +428,11 @@ test("startup-cache bounds entries and bytes with LRU eviction", async () => {
     has: () => false,
     mark: () => {},
     log: () => {},
-    manifest: { modules: [{ id: "startup-cache", file: "modules/startup-cache.js", contexts: ["main"], options }] },
+    manifest: {
+      modules: [
+        { id: "startup-cache", file: "modules/startup-cache.js", contexts: ["main"], options },
+      ],
+    },
     onProtocolWrap: (fn: (handler: any) => any) => {
       registered = fn;
     },
@@ -559,7 +574,9 @@ test("compile-dedupe coalesces, memoizes, respects regen, DI and strict scopes",
     mark: marked.mark,
     log: () => {},
     manifest: {
-      modules: [{ id: "compile-dedupe", options: { hostModuleId: 26194, keyFn: () => currentKey } }],
+      modules: [
+        { id: "compile-dedupe", options: { hostModuleId: 26194, keyFn: () => currentKey } },
+      ],
     },
     requireModule: (id: number) => {
       if (id !== 26194) throw new Error("bad id");
@@ -630,13 +647,17 @@ test("compile-dedupe coalesces, memoizes, respects regen, DI and strict scopes",
       mark: marked2.mark,
       log: () => {},
       manifest: {
-        modules: [{ id: "compile-dedupe", options: { hostModuleId: 26194, keyFn: () => "di-key" } }],
+        modules: [
+          { id: "compile-dedupe", options: { hostModuleId: 26194, keyFn: () => "di-key" } },
+        ],
       },
       requireModule: (id: number) => {
         if (id === 32492) return { V: container };
         if (id === 95228) return { j_: token };
         if (id === 71727)
-          return { f: (name: string) => (name === "reserved.mod.ugclanguage" ? token : function () {}) };
+          return {
+            f: (name: string) => (name === "reserved.mod.ugclanguage" ? token : function () {}),
+          };
         if (id === 26194) return {};
         throw new Error("bad id " + id);
       },
@@ -697,7 +718,9 @@ test("compile-dedupe coalesces, memoizes, respects regen, DI and strict scopes",
       mark: marked3.mark,
       log: () => {},
       manifest: {
-        modules: [{ id: "compile-dedupe", options: { hostModuleId: 26194, keyFn: () => "null-key" } }],
+        modules: [
+          { id: "compile-dedupe", options: { hostModuleId: 26194, keyFn: () => "null-key" } },
+        ],
       },
       requireModule: (id: number) => {
         if (id !== 26194) throw new Error("bad id");
@@ -731,7 +754,9 @@ test("compile-dedupe coalesces, memoizes, respects regen, DI and strict scopes",
       mark: marked4.mark,
       log: () => {},
       manifest: {
-        modules: [{ id: "compile-dedupe", options: { hostModuleId: 26194, keyFn: () => "weird-key" } }],
+        modules: [
+          { id: "compile-dedupe", options: { hostModuleId: 26194, keyFn: () => "weird-key" } },
+        ],
       },
       requireModule: (id: number) => {
         if (id !== 26194) throw new Error("bad id");

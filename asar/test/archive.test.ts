@@ -3,9 +3,30 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 
-import { buildAsar, extractBlobs, parseAsar, verifyUnchanged } from "../src/asar/archive";
+import {
+  ASAR_PREAMBLE_SIZE,
+  align4,
+  buildAsar,
+  extractBlobs,
+  parseAsar,
+  verifyUnchanged,
+} from "../src/asar/archive";
 import { applyTextReplacements } from "../src/asar/text";
 import { makeArchive } from "./helpers";
+
+function rawArchive(
+  files: Record<string, { size: number; offset: string }>,
+  payload: Buffer,
+): Buffer {
+  const json = Buffer.from(JSON.stringify({ files }), "utf8");
+  const aligned = align4(json.length);
+  const preamble = Buffer.alloc(ASAR_PREAMBLE_SIZE);
+  preamble.writeUInt32LE(4, 0);
+  preamble.writeUInt32LE(8 + aligned, 4);
+  preamble.writeUInt32LE(aligned + 4, 8);
+  preamble.writeUInt32LE(json.length, 12);
+  return Buffer.concat([preamble, json, Buffer.alloc(aligned - json.length), payload]);
+}
 
 test("parse, extract and unchanged repack are stable", () => {
   const { data, blobs } = makeArchive({
@@ -40,6 +61,35 @@ test("replacement writes integrity only for replaced leaves", () => {
   assert.equal(reparsed.leaves.get("js/b.js")?.integrity?.algorithm, "SHA256");
   assert.equal(reparsed.leaves.get("a.txt")?.integrity, undefined);
   assert.equal(reparsed.leaves.get("c.bin")?.integrity, undefined);
+});
+
+test("parse accepts a zero-size leaf sharing an offset with the next leaf", () => {
+  const data = rawArchive(
+    {
+      "empty.txt": { size: 0, offset: "0" },
+      "data.txt": { size: 3, offset: "0" },
+    },
+    Buffer.from("abc"),
+  );
+  const parsed = parseAsar(data);
+  assert.equal(parsed.leaves.size, 2);
+  const blobs = extractBlobs(parsed, data);
+  assert.equal(blobs.get("empty.txt")?.length, 0);
+  assert.equal(blobs.get("data.txt")?.toString("utf8"), "abc");
+});
+
+test("parse rejects truncated and gapped archives", () => {
+  const valid = makeArchive({ "a.txt": "alpha", "b.txt": "beta" }).data;
+  assert.throws(() => parseAsar(valid.subarray(0, valid.length - 1)), /exceeds file data/);
+  assert.throws(() => parseAsar(valid.subarray(0, ASAR_PREAMBLE_SIZE - 1)), /too small/);
+  const gapped = rawArchive(
+    {
+      "a.txt": { size: 1, offset: "0" },
+      "b.txt": { size: 1, offset: "2" },
+    },
+    Buffer.from("abcd"),
+  );
+  assert.throws(() => parseAsar(gapped), /non-contiguous layout/);
 });
 
 test("text replacement enforces exact count and cumulative order", () => {

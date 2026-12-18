@@ -1,6 +1,6 @@
 # Phase 5 — Track B: ASAR / loader / patchmod / WASM / devtools
 
-- **Trạng thái:** Active (B0 + B1 + B2 + B4 binary-level hoàn tất: 74/74 test asar, 10/10 test lab/wasm, active-set candidate verify trên stock live; B5 devtools chờ grammar/CST compiler ổn định).
+- **Trạng thái:** Active (B0 + B1 + B2 + B2.1 + B4 binary-level + audit install/build/test hoàn tất: 76/76 test asar khi có stock+oracle, 10/10 test lab/wasm, active-set candidate verify trên stock live; B5 devtools chờ grammar/CST compiler ổn định).
 - **Ngày mở:** 2026-12-18.
 - **Phụ thuộc:** Track A không bắt buộc; Track B chạy song song trong worktree riêng.
 - **Nguyên tắc:** full TypeScript cho code của mình; stock `app.asar`/`gameview`/`editorview`/WASM chỉ đọc và patch, không rewrite.
@@ -30,25 +30,25 @@ Codec TS đã chứng minh: `leaves=630`, `unchanged_repack=byte-identical`.
 
 Nguồn: `C:\Users\N0BODY\Documents\Git\craftland-patcher` @ `phase3/emit` `3ad503c1bd8d5806c5cf3e6c828b5b2a3515fc27`. `asar-loader/` và `asar-patches/` không còn file tracked; nguồn thật là `asar/` + Go packages bên dưới.
 
-| Nhóm                   |   Số lượng | Nguồn chính                                                                                                                  | Đích / quyết định                                                 |
-| ---------------------- | ---------: | ---------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| Loader runtime modules |          8 | `asar/runtime/modules/`                                                                                                      | Port TS xong ở B1/B2: 7 manifest module + helper `_proto-scan`     |
-| Bootstrap snippets     |          2 | `asar/runtime/snippets/`                                                                                                     | Port TS → JS inject; B1                                           |
-| Runtime manifest       |          1 | `asar/runtime/manifest.json`                                                                                                 | Schema TS + loader sync; B1, full module list B2                  |
-| Active/aux spec data   |          5 | `asar/specs/{active,anchor-allowlist,dupscan-allowlist,signatures}.json`                                                     | Port schema/selection/anchor; signature/dupscan gates B2          |
+| Nhóm                   |   Số lượng | Nguồn chính                                                                                                                  | Đích / quyết định                                                                      |
+| ---------------------- | ---------: | ---------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Loader runtime modules |          8 | `asar/runtime/modules/`                                                                                                      | Port TS xong ở B1/B2: 7 manifest module + helper `_proto-scan`                         |
+| Bootstrap snippets     |          2 | `asar/runtime/snippets/`                                                                                                     | Port TS → JS inject; B1                                                                |
+| Runtime manifest       |          1 | `asar/runtime/manifest.json`                                                                                                 | Schema TS + loader sync; B1, full module list B2                                       |
+| Active/aux spec data   |          5 | `asar/specs/{active,anchor-allowlist,dupscan-allowlist,signatures}.json`                                                     | Port schema/selection/anchor; signature/dupscan gates B2                               |
 | Patch specs gốc        |         40 | `asar/specs/*.spec.json`                                                                                                     | Catalog port B2: 18 root spec + 11 trials staged; 11 superseded freeze; deny-list loại |
-| Superseded specs       |         11 | `asar/specs/superseded/`                                                                                                     | Freeze/retire; không port mặc định                                |
-| Trial specs            |         11 | `asar/specs/trials/`                                                                                                         | Inventory; chỉ promote sau gate live                              |
-| Loader tests           |          7 | `asar/tests/loader/`                                                                                                         | Port harness B1, chạy trên built JS                               |
-| Feature harnesses      |         25 | `asar/tests/harnesses/`                                                                                                      | Inventory; port theo feature sau B1                               |
-| WASM/bench tools       |          4 | `asar/tools/`                                                                                                                | Port sang `lab/wasm/`; không production                           |
-| Phase310 bridge        |          4 | `asar/phase310-*`                                                                                                            | Retire sau khi wrapper mới tự route Preview; không port           |
-| ASAR Go codec          | ~1 package | `internal/asar/`                                                                                                             | Oracle hành vi; TS rewrite đã có core                             |
-| ASAR Go build pipeline | ~1 package | `internal/asarbuild/`                                                                                                        | Oracle; TS CLI đã có build/verify/extract                         |
-| Spec engine Go         |    ~6 file | `internal/specs/`                                                                                                            | Oracle; TS load/select/apply/chunk/anchor đã có                   |
-| Loader Go tooling      |    ~6 file | `internal/loader/`                                                                                                           | Oracle; TS loader sync/build B1                                   |
-| CLI Go                 |    ~4 file | `internal/cli/{asar,loader,verify_asar}.go`                                                                                  | Oracle; TS CLI B0                                                 |
-| Tài liệu               |   ~10 file | `ADR-005`, `APP-ASAR-REFACTOR-PLAN`, `SPEC-INVENTORY`, `v2-asar-loader`, `U11-RUNTIME`, `UPDATE-STUDIO`, `TOOLING-MIGRATION` | Đọc/đối chiếu; không copy                                         |
+| Superseded specs       |         11 | `asar/specs/superseded/`                                                                                                     | Freeze/retire; không port mặc định                                                     |
+| Trial specs            |         11 | `asar/specs/trials/`                                                                                                         | Inventory; chỉ promote sau gate live                                                   |
+| Loader tests           |          7 | `asar/tests/loader/`                                                                                                         | Port harness B1, chạy trên built JS                                                    |
+| Feature harnesses      |         25 | `asar/tests/harnesses/`                                                                                                      | Inventory; port theo feature sau B1                                                    |
+| WASM/bench tools       |          4 | `asar/tools/`                                                                                                                | Port sang `lab/wasm/`; không production                                                |
+| Phase310 bridge        |          4 | `asar/phase310-*`                                                                                                            | Retire sau khi wrapper mới tự route Preview; không port                                |
+| ASAR Go codec          | ~1 package | `internal/asar/`                                                                                                             | Oracle hành vi; TS rewrite đã có core                                                  |
+| ASAR Go build pipeline | ~1 package | `internal/asarbuild/`                                                                                                        | Oracle; TS CLI đã có build/verify/extract                                              |
+| Spec engine Go         |    ~6 file | `internal/specs/`                                                                                                            | Oracle; TS load/select/apply/chunk/anchor đã có                                        |
+| Loader Go tooling      |    ~6 file | `internal/loader/`                                                                                                           | Oracle; TS loader sync/build B1                                                        |
+| CLI Go                 |    ~4 file | `internal/cli/{asar,loader,verify_asar}.go`                                                                                  | Oracle; TS CLI B0                                                                      |
+| Tài liệu               |   ~10 file | `ADR-005`, `APP-ASAR-REFACTOR-PLAN`, `SPEC-INVENTORY`, `v2-asar-loader`, `U11-RUNTIME`, `UPDATE-STUDIO`, `TOOLING-MIGRATION` | Đọc/đối chiếu; không copy                                                              |
 
 ### 3.1 Disposition theo nhóm
 
@@ -85,7 +85,7 @@ asar/
 - Spec: `chunk:<id>`, `name:<prefix>`, literal path; anchor count; `replace_file` SHA-256 pin; cumulative order; signature registry + dupscan allowlist gates.
 - Loader: snippet/module TS build riêng (`tsconfig.runtime.json`, `tsconfig.modules.json`); manifest + sync + gen-spec + verify-anchors + verify-candidate + module audit; CLI `loader gen-spec|sync|verify-anchors|build|verify-candidate|audit`.
 - CLI: `list`, `extract`, `verify`, `build` (kèm `--strict-anchors`, `--strict-dupes`, `--strict-signatures`), `specs list|validate|audit|stage`, `loader ...`.
-- Gate hiện tại: `npm run check` 74/74 pass; stock 630 leaf repack byte-identical; B1 candidate 19/19 check pass; B2 module audit 24/24 check pass; active-set candidate `a10fa55c…` 11 leaf patched, `node --check` 11/11, 0 strict-gate problem; B4 lab 10/10 test + pinned instrumentation output validate.
+- Gate hiện tại: `npm run check` 76/76 pass với stock+oracle (clone sạch: 65 pass / 11 skip / 0 fail); prettier root sạch; stock 630 leaf repack byte-identical; B1 candidate 19/19 check pass; B2 module audit 24/24 check pass; active-set candidate `a10fa55c…` 11 leaf patched, `node --check` 11/11, 0 strict-gate problem; B4 lab 10/10 test + pinned instrumentation output validate.
 
 ## 5. Thứ tự migration và gate
 
@@ -128,7 +128,7 @@ asar/
 
 - [x] `freeze-guard`: negative cache LRU touch trên hit (hot path polled liên tục sống lâu hơn khi chạm cap 1024) — test eviction mới pass.
 - [x] `startup-cache`: thay count-only clear bằng LRU bounded cả entry count (mặc định 4096) và total bytes (mặc định 64 MiB, override qua manifest options `maxBytes`/`maxEntries`); hit refresh thứ tự; test eviction theo entry/bytes pass.
-- [x] Differential parity giữ nguyên ở các scenario thường (capacity-only divergence có chủ đích, có test riêng); `npm run check` 74/74 pass; `loader audit` 24/24 pass lại.
+- [x] Differential parity giữ nguyên ở các scenario thường (capacity-only divergence có chủ đích, có test riêng); `npm run check` 74/74 pass tại thời điểm B2.1 (hiện 76/76 sau audit); `loader audit` 24/24 pass lại.
 - Chỉ giữ thay đổi khi pass test; ghi evidence trước khi commit.
 
 ### B3 — Publish package runtime gate
@@ -150,6 +150,17 @@ asar/
 - `fc-format`/`fclint`/extension giữ nguyên tại `PlantsVsZombiesFCC/tools/fc-format` theo quyết định D-011 cho tới khi compiler có parser/CST ổn định; khi đó hợp nhất grammar/dialect và port sang `devtools/`, dùng corpus đóng 10% edge case.
 - Không chặn B0-B4; chưa bắt đầu trong đợt này.
 
+### Audit install/build/test so với bản gốc (E-TB-006)
+
+- [x] Clean install thật trong bản copy không có `node_modules`/`dist`: `npm ci && npm run check`. `asar`: 65 pass / 11 skip / 0 fail (11 test stock+differential tự skip vì không có artifact ngoài Git); `lab/wasm`: 10/10 pass.
+- [x] Trong worktree đủ stock copy + oracle + staged specs: `asar` 76/76 pass, differential oracle 8/8, typecheck sạch; `lab/wasm` 10/10 pass.
+- [x] Root prettier: 21 file Track B lệch format đã sửa; `prettier --check` toàn bộ path Track B sạch (trước đó root CI `format:check` sẽ fail).
+- [x] Bổ sung 2 test archive port coverage từ Go `asar_test.go`: zero-size leaf share offset và reject truncated/gapped archive.
+- [x] README `asar/` + `lab/wasm/` bổ sung quickstart install/build/check, env test đầy đủ (`FC_TRACK_B_STOCK`, `FC_TRACK_B_STAGED_SPECS`, `FC_PATCHER_ORACLE_MODULES`), full pipeline command và ghi rõ output ngoài live.
+- [x] Đối chiếu oracle cũ: dựng layout tạm ngoài Git với old harnesses/runtime/specs/tools + trial-extended candidate build bằng TS CLI (toàn bộ root + trials): **24/24 harness cũ pass**. Active-set candidate chỉ pass 20/24 vì 4 harness cần trial spec vắng trong active (`r16_u4`, `rg_runtime`, `trial_atlas_sub`, `ui_yield`), không phải regression. Chưa port các harness này vào `npm run check`.
+- [ ] Gap còn lại so với bản gốc: port 24 feature harnesses + COW equivalence test + synthetic-stock replay + fuzz/bench Go tests; CLI parity (`build --dry-run`, `--min-lit-len`, `--dup-max-chunks`, default stock discovery, `loader gen-spec --check/--loader-dir`, alias `loader verify`/`loader anchors`); release manifest/runtime-inventory pin verify; nối `npm --prefix asar run check` + `lab/wasm` vào `crafttool verify`/root CI (Track B không sở hữu `tools/`/`.github/`).
+- [ ] Ngoài phạm vi đợt này: B3 publish runtime gate (chưa mở), B4 WABT decompile + benchmark E2E fixture/PVRTexTool, B5 devtools (deferred D-011), live Studio trial (chỉ làm trên copy khi được duyệt).
+
 ## 6. Rủi ro / open questions
 
 - **Signature/dupscan gates:** đã port TS + test, chạy trên stock thật với 0 problem; dùng `--strict-*` khi build production để fail-closed.
@@ -159,4 +170,5 @@ asar/
 - **B4 blocker:** WABT chưa có trên máy nên chưa dịch/audit WASM bằng REA; ghi blocker khi làm B4.
 - **ASAR numeric-like keys:** codec hiện dựa trên thứ tự key của JS object; stock hiện không có key số. Nếu gặp archive có key số, cần ordered JSON parser (ghi nhận, chưa cần).
 - **Node/TS build:** `dist/` ignored; release phải build trước khi sync loader.
+- **Tích hợp CI/verify:** unit TS đã có gate riêng (`npm run check`) và pass prettier, nhưng root `crafttool verify`/CI chưa gọi 2 unit này; cần main/Track A nối vào trước khi coi là gate repo hoàn chỉnh.
 - **Không sửa file Track A**; mọi thay đổi docs dùng chung do main session merge sau.

@@ -9,8 +9,7 @@ import { cat, extended, hash, reader, sized, u } from "./wasm";
  * table entries need no edits.
  */
 
-export const editorSourceHash =
-  "8e069aa3b6be5f35ebbd8e3794cee11ccbc22c980707da737def195d97fd2758";
+export const editorSourceHash = "8e069aa3b6be5f35ebbd8e3794cee11ccbc22c980707da737def195d97fd2758";
 
 // OB56 retarget (2026-12-16): subset of OB55 labels re-identified by name
 // in OB56 symbols; remaining OB55 labels were not re-identifiable by name in
@@ -23,8 +22,7 @@ export const editorTargets: Record<number, string> = {
   57000: "scene",
 };
 
-export const gameSourceHash =
-  "b2ef54b75b61bfa57202c9bada33429f35bf3935baa4ee54bd51aea745c089b9";
+export const gameSourceHash = "b2ef54b75b61bfa57202c9bada33429f35bf3935baa4ee54bd51aea745c089b9";
 
 export const gameTargets: Record<number, string> = {
   152686: "createWidget",
@@ -50,11 +48,7 @@ export function timedBody(
   // Place the original result below the measurement operands on the stack.
   const start = u(args);
   const elapsed = cat([0x10], u(clock), [0x20], start, [0xa1]); // now - start
-  const invoke = cat(
-    ...Array.from({ length: args }, (_, j) => cat([0x20], u(j))),
-    [0x10],
-    u(id),
-  );
+  const invoke = cat(...Array.from({ length: args }, (_, j) => cat([0x20], u(j))), [0x10], u(id));
   // Subtract the sum of all timed descendants' self time exactly once.
   // Untimed child work stays attributed to the nearest timed ancestor.
   const track = total !== undefined;
@@ -228,10 +222,7 @@ export function instrument(
   sectionMap.set(6, extended(sectionMap.get(6) as Buffer, globals));
   sectionMap.set(7, extended(sectionMap.get(7) as Buffer, exports));
   sectionMap.set(10, Buffer.concat([u(n + added.length), ...bodies, ...added]));
-  const out = cat(
-    header,
-    ...Array.from(sectionMap, ([id, data]) => cat([id], sized(data))),
-  );
+  const out = cat(header, ...Array.from(sectionMap, ([id, data]) => cat([id], sized(data))));
   const mod = new WebAssembly.Module(out as any);
   assert.deepEqual(WebAssembly.Module.imports(mod), imports);
   const all = WebAssembly.Module.exports(mod);

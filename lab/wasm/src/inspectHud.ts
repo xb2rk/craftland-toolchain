@@ -50,10 +50,7 @@ export function inspectHud(
       } else if (op >= 40 && op <= 62) {
         num();
         num();
-      } else if (
-        [2, 3, 4, 12, 13, 63, 64, 65, 66].includes(op) ||
-        (op >= 32 && op <= 36)
-      ) {
+      } else if ([2, 3, 4, 12, 13, 63, 64, 65, 66].includes(op) || (op >= 32 && op <= 36)) {
         num();
       } else if (op === 67) {
         i += 4;
@@ -83,11 +80,7 @@ export function inspectHud(
           rows.push({
             id,
             length,
-            calls: calls(next).map(([to, count]) => [
-              to,
-              count,
-              nameOf(to).split("_m")[0],
-            ]),
+            calls: calls(next).map(([to, count]) => [to, count, nameOf(to).split("_m")[0]]),
           });
         }
         i = next;

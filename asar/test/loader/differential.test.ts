@@ -71,12 +71,16 @@ test("differential: _proto-scan lookup and wrap-once behavior", (t) => {
     const foundInst = mod.findMethodOwner({ x: singleton }, "Run");
     let wrappedCalls = 0;
     let firstCall = "";
-    const wrap1 = mod.wrapOnce(Host.prototype, "Run", "brand-1", (orig: any) =>
-      function (this: any) {
-        wrappedCalls++;
-        firstCall = orig.call(this);
-        return `wrapped:${firstCall}`;
-      },
+    const wrap1 = mod.wrapOnce(
+      Host.prototype,
+      "Run",
+      "brand-1",
+      (orig: any) =>
+        function (this: any) {
+          wrappedCalls++;
+          firstCall = orig.call(this);
+          return `wrapped:${firstCall}`;
+        },
     );
     const value1 = new Host().Run();
     const value2 = new Host().Run();
@@ -94,10 +98,14 @@ test("differential: _proto-scan lookup and wrap-once behavior", (t) => {
       brand: (Host.prototype.Run as any).__patchmodBrand,
       hasOrig: typeof (Host.prototype.Run as any).__patchmodOrig === "function",
       wrapAgain: mod.wrapOnce(Host.prototype, "Run", "brand-1", () => () => "no"),
-      wrapOtherBrand: mod.wrapOnce(Host.prototype, "Run", "brand-2", (orig: any) =>
-        function (this: any) {
-          return `second:${orig.call(this)}`;
-        },
+      wrapOtherBrand: mod.wrapOnce(
+        Host.prototype,
+        "Run",
+        "brand-2",
+        (orig: any) =>
+          function (this: any) {
+            return `second:${orig.call(this)}`;
+          },
       ),
       value3: new Host().Run(),
       brand3: (Host.prototype.Run as any).__patchmodBrand,
@@ -248,7 +256,12 @@ test("differential: log-method-filters predicate and host scan", (t) => {
     }
     const marked = makeMarked();
     const logs: string[] = [];
-    const makeApi = (ctx: string, exp: any, m: ReturnType<typeof makeMarked>, lg: string[]): any => ({
+    const makeApi = (
+      ctx: string,
+      exp: any,
+      m: ReturnType<typeof makeMarked>,
+      lg: string[],
+    ): any => ({
       ctx,
       manifest: {
         modules: [{ id: "log-method-filters", options: { moduleId: 93161, whenTimeoutMs: 5 } }],
@@ -498,7 +511,9 @@ test("differential: cache-uptodate fast path and miss fallbacks", (t) => {
         return true;
       },
     });
-    const wrappedOnce = marked2.marked.length === 1 && (Ce2.prototype.CheckCacheUpToDate as any).__patchmodBrand === "__patchmodCacheUptoDate";
+    const wrappedOnce =
+      marked2.marked.length === 1 &&
+      (Ce2.prototype.CheckCacheUpToDate as any).__patchmodBrand === "__patchmodCacheUptoDate";
     return {
       results,
       fsCalls,
@@ -560,7 +575,8 @@ async function runStartupCacheScenario(mod: any): Promise<any> {
   mod(api);
   const wrapped = registered!(async (req: any) => req.__handler(req));
   let calls = 0;
-  const mkHandler = (body: string, status = 200, headers: any = { "Content-Type": "text/javascript" }): any =>
+  const mkHandler =
+    (body: string, status = 200, headers: any = { "Content-Type": "text/javascript" }): any =>
     async (): Promise<any> => {
       calls++;
       return new Response(body + calls, { status, headers });
@@ -573,7 +589,13 @@ async function runStartupCacheScenario(mod: any): Promise<any> {
       const reqObj = Object.assign({}, request, { __handler: h });
       const resp = await wrapped(reqObj);
       const text = await resp.text();
-      return { label, status: resp.status, text, delta: calls - before, ct: resp.headers.get("content-type") };
+      return {
+        label,
+        status: resp.status,
+        text,
+        delta: calls - before,
+        ct: resp.headers.get("content-type"),
+      };
     } catch (err: any) {
       return { label, err: String(err && err.message), delta: calls - before };
     }
@@ -599,8 +621,15 @@ async function runStartupCacheScenario(mod: any): Promise<any> {
   statMode = "local";
   mtime = 555;
   const hLocal = mkHandler("LOCAL");
-  out.push(await call("local-first", hLocal, { url: "app://./StreamingAssets/webgl/x.js", method: "GET" }));
-  out.push(await call("local-cached", hLocal, { url: "app://./StreamingAssets/webgl/x.js", method: "GET" }));
+  out.push(
+    await call("local-first", hLocal, { url: "app://./StreamingAssets/webgl/x.js", method: "GET" }),
+  );
+  out.push(
+    await call("local-cached", hLocal, {
+      url: "app://./StreamingAssets/webgl/x.js",
+      method: "GET",
+    }),
+  );
   statMode = "throw";
   out.push(await call("no-candidate-key", hLocal, { url: "app://./other/x.js", method: "GET" }));
   statMode = "asar";
@@ -660,7 +689,12 @@ test("differential: read-probe dormant and enabled counters", (t) => {
           readFileSync: (p: any, ...args: any[]) => (realFs.readFileSync as any)(p, ...args),
           appendFileSync: (p: any, data: any) => realFs.appendFileSync(p, data),
         });
-        const makeApi = (ctx: string, fs: any, m: ReturnType<typeof makeMarked>, logs: string[]): any => ({
+        const makeApi = (
+          ctx: string,
+          fs: any,
+          m: ReturnType<typeof makeMarked>,
+          logs: string[],
+        ): any => ({
           ctx,
           fs,
           path: pathMod,
@@ -696,7 +730,8 @@ test("differential: read-probe dormant and enabled counters", (t) => {
         const c1 = fs2.readFileSync(dataFile, "utf8");
         const c2 = fs2.readFileSync(Buffer.from(dataFile), "utf8");
         const c3 = fs2.readFileSync(dataFile);
-        const readOk = c1 === "graph G1 {}\n" && c2 === c1 && c3 instanceof Buffer && c3.toString("utf8") === c1;
+        const readOk =
+          c1 === "graph G1 {}\n" && c2 === c1 && c3 instanceof Buffer && c3.toString("utf8") === c1;
         wrappedExists(dataFile);
         wrappedExists(dataFile + ".nope");
         const probeState: any = wrapped.__patchmodReadProbe;
@@ -721,7 +756,9 @@ test("differential: read-probe dormant and enabled counters", (t) => {
         const normalize = (v: any): any =>
           JSON.parse(
             JSON.stringify(v, (_k, val) =>
-              typeof val === "string" ? val.split(tmp).join("<TMP>").split(tmpSlash).join("<TMP>") : val,
+              typeof val === "string"
+                ? val.split(tmp).join("<TMP>").split(tmpSlash).join("<TMP>")
+                : val,
             ),
           );
         const enabled = {
@@ -743,7 +780,11 @@ test("differential: read-probe dormant and enabled counters", (t) => {
         const orig3 = fs3.readFileSync;
         const marked3 = makeMarked();
         mod(makeApi("main", fs3, marked3, []));
-        return { dormant, enabled, mainUntouched: fs3.readFileSync === orig3 && marked3.marked.length === 0 };
+        return {
+          dormant,
+          enabled,
+          mainUntouched: fs3.readFileSync === orig3 && marked3.marked.length === 0,
+        };
       } finally {
         process.env.TEMP = prevEnv.TEMP;
         process.env.TMP = prevEnv.TMP;
@@ -919,13 +960,19 @@ async function runCompileDedupeScenario(mod: any): Promise<any> {
       log: () => {},
       manifest: {
         modules: [
-          { id: "compile-dedupe", options: { hostModuleId: 87188, keyFn: () => "di-key", heartbeatMs: 0 } },
+          {
+            id: "compile-dedupe",
+            options: { hostModuleId: 87188, keyFn: () => "di-key", heartbeatMs: 0 },
+          },
         ],
       },
       requireModule: (id: number) => {
         if (id === 32492) return { V: container };
         if (id === 95228) return { j_: token };
-        if (id === 71727) return { f: (name: string) => (name === "reserved.mod.ugclanguage" ? token : function () {}) };
+        if (id === 71727)
+          return {
+            f: (name: string) => (name === "reserved.mod.ugclanguage" ? token : function () {}),
+          };
         if (id === 87188) return {};
         throw new Error("bad id " + id);
       },
@@ -976,7 +1023,12 @@ async function runCompileDedupeScenario(mod: any): Promise<any> {
     mark: m3.mark,
     log: () => {},
     manifest: {
-      modules: [{ id: "compile-dedupe", options: { hostModuleId: 87188, keyFn: () => "undef", heartbeatMs: 0 } }],
+      modules: [
+        {
+          id: "compile-dedupe",
+          options: { hostModuleId: 87188, keyFn: () => "undef", heartbeatMs: 0 },
+        },
+      ],
     },
     requireModule: () => ({ Host: HostUndef }),
     whenModule: () => false,
@@ -1018,7 +1070,11 @@ test("differential: warn-off console filtering", (t) => {
       console.warn = realWarn;
       return snapshot;
     };
-    assert.deepEqual(run(loadNew("warn-off")), run(loadOracle("warn-off")), "differential mismatch for warn-off");
+    assert.deepEqual(
+      run(loadNew("warn-off")),
+      run(loadOracle("warn-off")),
+      "differential mismatch for warn-off",
+    );
   } finally {
     console.warn = realWarn;
   }

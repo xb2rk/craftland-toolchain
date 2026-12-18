@@ -23,19 +23,35 @@ lab/wasm/
 └─ dist/                   # generated JS (ignored)
 ```
 
+## Cài đặt và build (từ clone sạch)
+
+Yêu cầu: **Node >= 24** (đã kiểm `24.22.3`), **npm 12.x** (đã kiểm `12.0.2`); chỉ cần `typescript` + `@types/node` khai báo trong lockfile riêng, không cần Go/Python/WABT.
+
+```powershell
+cd lab\wasm
+npm ci                # cài đúng lockfile (dùng npm install khi cập nhật dependency)
+npm run typecheck     # tsc --noEmit
+npm run build         # tsc -p tsconfig.json -> dist/
+npm test              # build + node --test "dist/test/**/*.test.js"
+npm run check         # typecheck + build + test (10/10 test)
+```
+
+`dist/` và `node_modules/` là generated, không commit. Formatting theo prettier root: từ repo root chạy `npm ci && npm run format:check`.
+
 ## Lệnh
 
 ```powershell
 cd lab\wasm
-npm install
 npm run check
 
 node dist\src\cli.js hash --input <wasm>
 node dist\src\cli.js profile-editor --input <EditorApp.wasm> --out <out.wasm>
 node dist\src\cli.js profile-game --input <GameApp.wasm> --out <out.wasm>
 node dist\src\cli.js inspect-hud --input <GameApp.wasm> --symbols <GameApp.symbols.json> --select 152686
-node dist\src\benchmarkAssetIO.js <benchmark-config.json>
+npm run benchmark -- <benchmark-config.json>
 ```
+
+Output instrumentation chỉ ghi ra ngoài Git (`evidence/track-b/work/wasm/`); input live chỉ đọc, không ghi đè. `benchmark` end-to-end cần project fixture có `Cache/<id>/<Platform>/*.pvr` + `PVRTexToolCLI*.exe`; unit test chỉ kiểm helper.
 
 `profile-editor`/`profile-game` kiểm tra SHA-256 pinned trước khi sửa; function gốc giữ index/signature, body instrumented nằm ở tail; output được `WebAssembly.Module` validate và so export prefix với bản gốc. `inspect-hud` chỉ decode direct call, gặp opcode lạ thì dừng thay vì scan byte mù.
 
