@@ -5,3 +5,4 @@ export * from "./specs/apply";
 export * from "./specs/chunk";
 export * from "./specs/load";
 export * from "./specs/types";
+export { extractCowFn, generateCowTest } from "./accept/cow";
