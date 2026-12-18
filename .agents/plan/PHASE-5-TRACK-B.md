@@ -145,9 +145,10 @@ asar/
 - WABT/REA chỉ lab; không dependency production. **Blocker:** WABT chưa có nên chưa decompile/audit WASM bằng REA; binary instrumentation không cần WABT.
 - Gate: chạy trên copy, không ghi live; hash live sau B4 không đổi.
 
-### B5 — Devtools
+### B5 - Devtools (deferred theo D-011)
 
-- `fc-format`/`fclint`/extension sau khi ASAR/loader ổn định; corpus edge case.
+- `fc-format`/`fclint`/extension giữ nguyên tại `PlantsVsZombiesFCC/tools/fc-format` theo quyết định D-011 cho tới khi compiler có parser/CST ổn định; khi đó hợp nhất grammar/dialect và port sang `devtools/`, dùng corpus đóng 10% edge case.
+- Không chặn B0-B4; chưa bắt đầu trong đợt này.
 
 ## 6. Rủi ro / open questions
 
