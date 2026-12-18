@@ -151,12 +151,12 @@ Phân loại dùng trong báo cáo:
 
 Gắn vào các lát cắt sở hữu hiện có, không mở lát cắt mới:
 
-| Lát cắt | Việc | Gate đóng |
-| --- | --- | --- |
-| 1 — Caller/operand | A-01 (phần call/operator), A-02, B-04, B-05 | Probe caller/operand/enum theo ma trận ngữ cảnh; hai diff fish-it lịch sử vẫn kín |
-| 2 — `.fcc`/EditorGen | A-03, A-05, A-06 (registry), B-01 (derive+assert), B-07, B-09, B-10, B-11, B-12, A-08 | Fixture visibility/collision/prelude/force-export/resource-key; reject parity |
+| Lát cắt                | Việc                                                                                            | Gate đóng                                                                                                                                      |
+| ---------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1 — Caller/operand     | A-01 (phần call/operator), A-02, B-04, B-05                                                     | Probe caller/operand/enum theo ma trận ngữ cảnh; hai diff fish-it lịch sử vẫn kín                                                              |
+| 2 — `.fcc`/EditorGen   | A-03, A-05, A-06 (registry), B-01 (derive+assert), B-07, B-09, B-10, B-11, B-12, A-08           | Fixture visibility/collision/prelude/force-export/resource-key; reject parity                                                                  |
 | 3 — Kiểm toán pipeline | A-01 (bảng quan hệ), A-06 (projection theo slot), A-07, B-02, B-03, B-06, B-08, B-13, C-01…C-05 | Comparator strict (mutation owner/thứ tự phải báo diff); 4 project + corpus + mutation xanh; byte-identical 1/2/4/8 worker và full/incremental |
-| 4 — Preview | Chạy lại toàn bộ gate trên + Studio shadow/T3/rollback | Chưa đạt thì Preview và Publish vẫn stock |
+| 4 — Preview            | Chạy lại toàn bộ gate trên + Studio shadow/T3/rollback                                          | Chưa đạt thì Preview và Publish vẫn stock                                                                                                      |
 
 ## 6. Giới hạn bằng chứng — cần probe/REA tiếp
 
@@ -188,14 +188,14 @@ Raw evidence (pseudocode REA, script và JSON hai vòng probe) nằm ngoài Git 
 3. Cờ “cứng” `bVar2`: tắt khi một phía là alias node có field `+0x70 < 1`, hoặc expected virtual; ngược lại `bVar2 = !actual.IsVirtual()`. Chỉ khi cờ bật mới xét subclass/combine/enum-element/entity/container ở bước 5–8.
 4. Cặp ID đặc biệt theo `ID()` của type node đã unwrap (đã tra tên trong `BuiltinSymbol.json` OB56):
 
-   | Expected | Actual được chấp nhận | Tên |
-   | --- | --- | --- |
-   | `69` | `3`, `108`, `4` | `BigFloat` ← `int`/`int64`/`float` |
-   | `4` | `3` | `float` ← `int` |
-   | `108` | `3` | `int64` ← `int` |
-   | `3` | `1027` | `int` ← `Type` |
-   | `286` | `287` | `ScriptID`/`GraphID` ← `StaticScriptID`/`StaticGraphID` (mirror có hai tên trùng ID) |
-   | `5` | mọi actual | `string` ← mọi kiểu |
+   | Expected | Actual được chấp nhận | Tên                                                                                  |
+   | -------- | --------------------- | ------------------------------------------------------------------------------------ |
+   | `69`     | `3`, `108`, `4`       | `BigFloat` ← `int`/`int64`/`float`                                                   |
+   | `4`      | `3`                   | `float` ← `int`                                                                      |
+   | `108`    | `3`                   | `int64` ← `int`                                                                      |
+   | `3`      | `1027`                | `int` ← `Type`                                                                       |
+   | `286`    | `287`                 | `ScriptID`/`GraphID` ← `StaticScriptID`/`StaticGraphID` (mirror có hai tên trùng ID) |
+   | `5`      | mọi actual            | `string` ← mọi kiểu                                                                  |
 
 5. Khi cờ bật: `IsSubClassOf` / `IsCombineHas` / `IsEnumElementType` (expected, actual) → accept.
 6. Actual ID `-2` (nil) và `IsNullable(expected)` → accept. `IsNullable` (`0x831000`): enum node (hoặc node thật của nó là enum) → `false`; còn lại `!HasDecorator("notnull")`. Probe argument xác nhận `int`/`BigFloat` ([notnull] trong StdLibrary.fcc) không nhận nil, còn `string`/`object`/`List<int>`/tuple nhận.
@@ -239,6 +239,7 @@ Probe đối chiếu: hai package cùng export `Length` (`Strings.fcc`/`List.fcc
 ### 7.5 Điểm còn mở
 
 Wire của V-02; `out` param không phải string (B-05) chưa probe; scope khi package tự tham chiếu và alias chọn lọc (selective import) chưa có probe riêng; `UGCMetaTypeMap.bytes` stock có đọc hay không chưa kết luận được bằng REA ở lượt này (không thấy consumer trong các hàm đã đọc).
+
 ## 8. Kết quả probe vòng 3 ngày 2026-12-18 (E-021)
 
 Raw evidence nằm ngoài Git tại `evidence/oracle/2026-12-18/compiler-p0-probe/` (`probe3.cjs`, `probe4.cjs`, `p0-probe3-results.json`, `p0-probe4-results.json`, pseudocode REA `text50.txt`/`text51.txt`, bundle `rea-evidence-bundle.json`). Vòng 3: 225 ca; vòng 4: 16 ca tách escape, loop, hex float và color. Oracle OB56 SHA-256 `3349e38d80fb38ed15418eaa0f4301e2ccd7f912197b767beca06762e1d1108c`, EditorGen fish-it bản sao.
@@ -307,6 +308,7 @@ Truthiness của `if`/`while` và phủ định `!` trên mọi kiểu; `&&`/`||
 - Lát 3 (kiểm toán): W-02 (container), W-05, W-06; break trong anon chờ bằng chứng wire.
 
 Ưu tiên: W-09 và W-07-empty (accept thừa) trước khi nới các ca reject thừa, vì accept thừa âm thầm đổi ngữ nghĩa; mọi sửa đổi phải kèm fixture parity và bump producer/cache identity.
+
 ## 9. Đợt sửa toàn bộ lệch vòng 3 ngày 2026-12-18 (E-022)
 
 Raw evidence bổ sung ở cùng thư mục (`probe5.cjs`, `probe5b.cjs`, `probe6.cjs`, `probe7.cjs`, `probe8.cjs`, `probe9.cjs` và JSON tương ứng; `p0-probe3-results.json` là lần chạy lại 225 ca sau đợt sửa đầu — còn 3 lệch tại thời điểm đó, cả ba đã đóng và kiểm chứng lại bằng probe 8/9).
@@ -331,16 +333,17 @@ Raw evidence bổ sung ở cùng thư mục (`probe5.cjs`, `probe5b.cjs`, `probe
 Gate sau đợt sửa: `crafttool verify` xanh (golden identity cập nhật theo pin mới, `TestLoopIndexTypes` cập nhật miền mới); corpus + reject + implicit enum + carrier metadata/identity xanh; mutation full xanh; parity bốn project xanh (PVZ checkout hiện tại 323 file, DigAPet 257, fish-it 526, LethalRun 116). Probe 3 chạy lại: 37 lệch xuống còn 3 tại thời điểm chạy (hex float, `string++`, break-in-anon), cả ba đã đóng và kiểm chứng lại bằng probe 8/9.
 
 Chưa làm (ngoài phạm vi lệch hành vi đã probe): tái cấu trúc tra cứu theo name-index (A-06), sinh schema comparator từ codec (A-07) và bảng opcode tập trung (B-02); các hằng số ABI hiện tại đã đúng với OB56 đã pin. Preview/Publish vẫn stock trực tiếp cho tới khi qua gate Studio T3.
+
 ## 10. Đóng nốt A-05/B-02 và thu hẹp phạm vi cấu trúc còn lại ngày 2026-12-18 (E-023)
 
 - **A-05:** `bindFunctionValue` và `graphImport` không còn bắt buộc EditorGen snapshot; graph ID khi thiếu EditorGen đi qua `candidateGraphID` (đường synthetic `own://` sẵn có cho hermetic). Khi có EditorGen hành vi giữ nguyên (`blobID`).
 - **B-02:** toàn bộ hằng opcode/sentinel gom về `compiler/internal/compiler/opcodes.go` (hằng 94 được đặt tên `opSetLocalVarByIndex`). Bảng `callerKindTag` trong `generation/validate.go` giữ nguyên vì thuộc package tầng dưới, không import được compiler.
 - **Thu hẹp có chủ đích** (ghi rõ để không suy diễn là đã xử lý):
-  - *A-06* (thứ tự name-index trong `typeIDOf`/`namedTypeID`): giữ nguyên. Identifier đã qua registry theo scope ở `declarations.go`; mirror đã pin digest nên drift bị chặn ở `DescriptorFor`. Tái cấu trúc sang TypeRef toàn cục không đổi hành vi đã parity và rủi ro hồi quy cao. Cập nhật: graph field mang `typSource sourceType` xuyên symbol phase, storage/return/local/param đi qua `storageTypeIDFor(file, sourceType)` dùng node đã parse cho func/collection; fallback text chỉ còn ở site không có node.
-  - *A-07* (`idFields`/`unordered`/`distinctEventRules` khai tay trong `canonical.go`): **đã siết bằng guard test** — `TestCanonicalIDFieldsCoverSchema` bắt buộc mọi field số trong `compwire.Schemas` phải được phân loại (ID space hoặc non-ID tường minh) và mọi entry `unordered` phải là collection field (KMsg/KPacked) có thật trong schema; drift schema sẽ fail test thay vì âm thầm che diff. Sinh bảng từ codec vẫn là việc riêng khi sửa `compwire`. Nay số field trong `idFields`/`unordered` lấy từ hằng `wire.*` trong `compwire/access.go` (đã bổ sung AssemblyFieldCustomAPIData, EnumTypeFieldItemTypeID, TypeCompFieldAddables/MutuallyExclusives, CustomAPIFieldID) — một nguồn số duy nhất cạnh `Schemas`.
-- *B-01* (scalar ID hằng số): **đã triển khai** — `validateBuiltinScalars` đối chiếu `TypesByName` từ mirror đã pin với bảng ID kỳ vọng mỗi lần `loadBuiltinSymbol`/`decodeBuiltinSymbol`, fail-closed khi lệch/thiếu scalar bắt buộc (object/bool/int/float/string/Vector3/int64); Vector2/Color/Component là optional vì hermetic fixture tối thiểu thiếu chúng, nhưng khi có mặt vẫn phải khớp 159/87/164. Drift được chặn ở hai điểm vào thay vì chỉ dựa vào pin digest.
-  - *B-03* (intrinsic theo tên file/API): giữ nguyên. Tên/API đều tra qua mirror đã pin (`APIsByFile`) và đã parity trên bốn project; đổi sang TypeRef thuộc cùng đợt tái cấu trúc A-06. Nay `validateIntrinsics` đối chiếu toàn bộ bảng `collectionAPIs` + `vectorExpressions` với mirror đã pin mỗi lần nạp/decode (thiếu API khi thư viện có mặt → fail-closed).
-  - *B-13* (storage projection theo text): **đã derive một phần** — nhánh `Property` lấy carrier int64 từ `TypesByName["int64"]` của mirror đã pin (fallback hằng số khi mirror tối thiểu thiếu), và ba identity type `Type/EventID/Property` (1027/358/180) đã vào bảng pin optional. Phần còn lại (alias→object ABI, erased collection qua `collectionAPIs`) giữ nguyên vì đã parity; chuyển hẳn sang TypeRef thuộc đợt A-06. Nhánh funcpoint nay nhận diện qua khai báo đã resolve trước, prefix text chỉ còn fallback cho inline type không mang node; nhánh Property nhận diện qua ID đã resolve so với mirror trước khi dùng fallback text.
+  - _A-06_ (thứ tự name-index trong `typeIDOf`/`namedTypeID`): giữ nguyên. Identifier đã qua registry theo scope ở `declarations.go`; mirror đã pin digest nên drift bị chặn ở `DescriptorFor`. Tái cấu trúc sang TypeRef toàn cục không đổi hành vi đã parity và rủi ro hồi quy cao. Cập nhật: graph field mang `typSource sourceType` xuyên symbol phase, storage/return/local/param đi qua `storageTypeIDFor(file, sourceType)` dùng node đã parse cho func/collection; fallback text chỉ còn ở site không có node.
+  - _A-07_ (`idFields`/`unordered`/`distinctEventRules` khai tay trong `canonical.go`): **đã siết bằng guard test** — `TestCanonicalIDFieldsCoverSchema` bắt buộc mọi field số trong `compwire.Schemas` phải được phân loại (ID space hoặc non-ID tường minh) và mọi entry `unordered` phải là collection field (KMsg/KPacked) có thật trong schema; drift schema sẽ fail test thay vì âm thầm che diff. Sinh bảng từ codec vẫn là việc riêng khi sửa `compwire`. Nay số field trong `idFields`/`unordered` lấy từ hằng `wire.*` trong `compwire/access.go` (đã bổ sung AssemblyFieldCustomAPIData, EnumTypeFieldItemTypeID, TypeCompFieldAddables/MutuallyExclusives, CustomAPIFieldID) — một nguồn số duy nhất cạnh `Schemas`.
+- _B-01_ (scalar ID hằng số): **đã triển khai** — `validateBuiltinScalars` đối chiếu `TypesByName` từ mirror đã pin với bảng ID kỳ vọng mỗi lần `loadBuiltinSymbol`/`decodeBuiltinSymbol`, fail-closed khi lệch/thiếu scalar bắt buộc (object/bool/int/float/string/Vector3/int64); Vector2/Color/Component là optional vì hermetic fixture tối thiểu thiếu chúng, nhưng khi có mặt vẫn phải khớp 159/87/164. Drift được chặn ở hai điểm vào thay vì chỉ dựa vào pin digest.
+  - _B-03_ (intrinsic theo tên file/API): giữ nguyên. Tên/API đều tra qua mirror đã pin (`APIsByFile`) và đã parity trên bốn project; đổi sang TypeRef thuộc cùng đợt tái cấu trúc A-06. Nay `validateIntrinsics` đối chiếu toàn bộ bảng `collectionAPIs` + `vectorExpressions` với mirror đã pin mỗi lần nạp/decode (thiếu API khi thư viện có mặt → fail-closed).
+  - _B-13_ (storage projection theo text): **đã derive một phần** — nhánh `Property` lấy carrier int64 từ `TypesByName["int64"]` của mirror đã pin (fallback hằng số khi mirror tối thiểu thiếu), và ba identity type `Type/EventID/Property` (1027/358/180) đã vào bảng pin optional. Phần còn lại (alias→object ABI, erased collection qua `collectionAPIs`) giữ nguyên vì đã parity; chuyển hẳn sang TypeRef thuộc đợt A-06. Nhánh funcpoint nay nhận diện qua khai báo đã resolve trước, prefix text chỉ còn fallback cho inline type không mang node; nhánh Property nhận diện qua ID đã resolve so với mirror trước khi dùng fallback text.
 - **Parser (cập nhật):** jar ANTLR 4.9.3 đã tải từ trang chủ ANTLR (`antlr.org/download/antlr-4.9.3-complete.jar`) và lexer/parser đã regen chính thức từ `FCGLexer.g4`/`FCGParser.g4` (chỉ còn hai warning cũ 146/154); tên package/import đã đổi về fork nội bộ như quy trình trước. Vá tay `BasicLit`/`Float_` và remap token trong `parser/source.go` đã gỡ bỏ; hex float parity-equal trên parser đã regen (probe 8), `crafttool verify` và corpus parity xanh.
 - **Gate trên code cuối:** `crafttool verify` xanh; parity bốn project equal (PVZ 323 file checkout hiện tại, DigAPet 257, fish-it 526, LethalRun 116). Probe 3 (225 ca) chạy lại toàn bộ trên code cuối: **DIVERGENT (0)**.
 - **Errata (khi probe 3 hoàn tất):** lần chạy lại toàn bộ trên code cuối cho 0 lệch accept/reject và 0 lệch parity trong các ca cờ (`p0-probe3-results.json` mới nhất trong thư mục evidence đi kèm). Như vậy toàn bộ V-01..V-04 và W-01..W-09 đã đóng trên cùng một code cuối được kiểm chứng.
