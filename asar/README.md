@@ -2,7 +2,7 @@
 
 Unit TypeScript cho `app.asar` của Craftland Studio: đọc/ghép archive, patch spec, loader runtime, CLI và test.
 
-- **Trạng thái:** B0 core + B1 loader host parity + B2 module runtime/spec catalog/gates + B2.1 cải tiến có kiểm soát hoàn tất trên stock live `50f8678c…`: 8 module runtime TS (+ differential oracle), `specs audit` 0 problem, `loader audit` 24/24 check, active-set candidate `a10fa55c…` 11 leaf patched + strict gates pass, `npm run check` 76/76 test (clone sạch không có stock/oracle: 65 pass / 11 skip). `read-probe` vẫn dormant/opt-in bằng sentinel như cũ; `freeze-guard` dùng LRU negative cache, `startup-cache` dùng bounded LRU (4096 entry / 64 MiB mặc định, override qua manifest options `maxBytes`/`maxEntries`).
+- **Trạng thái:** B0 core + B1 loader host parity + B2 module runtime/spec catalog/gates + B2.1 cải tiến có kiểm soát + test/tooling port (synthetic stock, COW, feature harness oracle) + CLI parity hoàn tất trên stock live `50f8678c…`: 8 module runtime TS (+ differential oracle), `specs audit` 0 problem, `loader audit` 24/24 check, active-set candidate `a10fa55c…` 11 leaf patched + strict gates pass, `npm run check` 88/88 test khi có stock+oracle (clone sạch: 76 pass / 12 skip). `read-probe` vẫn dormant/opt-in bằng sentinel như cũ; `freeze-guard` dùng LRU negative cache, `startup-cache` dùng bounded LRU (4096 entry / 64 MiB mặc định, override qua manifest options `maxBytes`/`maxEntries`).
 - **Stack:** Node >= 24, TypeScript 5.9, `node --test`; không dùng Go/Python/`@electron/asar` trong production.
 - **Boundary:** không import compiler/wrapper/tools; stock `app.asar`/`gameview`/`editorview` chỉ đọc và patch, không rewrite.
 
@@ -12,7 +12,8 @@ Unit TypeScript cho `app.asar` của Craftland Studio: đọc/ghép archive, pat
 asar/
 ├─ src/asar/        # archive reader/writer, integrity, text replacement
 ├─ src/specs/       # spec schema/load/select/apply, chunk resolver, anchor lint, signatures, dupscan, stage
-├─ src/loader/      # manifest, anchor/gen-spec, sync, verify-anchors, verify-candidate, audit
+├─ src/loader/      # manifest, anchor/gen-spec, sync, verify-anchors, verify-candidate, audit, synthetic stock
+├─ src/accept/      # COW equivalence harness generator
 ├─ src/util/        # path guards (inside live install / output root)
 ├─ src/build/       # runtime asset copy (manifest.json → dist/runtime)
 ├─ runtime/         # TypeScript source cho thứ được inject/ship
@@ -47,13 +48,14 @@ Formatting root CI dùng prettier của repo root (`cd ..; npm ci; npm run forma
 
 Mặc định test tự tìm các artifact ngoài Git này:
 
-| Biến môi trường             | Mặc định                                                               | Dùng cho                                              |
-| --------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------- |
-| `FC_TRACK_B_STOCK`          | `..\evidence\track-b\stock\app-50f8678c.asar`                          | stock integration, loader/audit/CLI end-to-end        |
-| `FC_TRACK_B_STAGED_SPECS`   | `..\evidence\track-b\work\_specs`                                      | loader audit với catalog staged                       |
-| `FC_PATCHER_ORACLE_MODULES` | `C:\Users\N0BODY\Documents\Git\craftland-patcher\asar\runtime\modules` | differential oracle 8 module với JS cũ (chỉ test/dev) |
+| Biến môi trường               | Mặc định                                                               | Dùng cho                                                              |
+| ----------------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `FC_TRACK_B_STOCK`            | `..\evidence\track-b\stock\app-50f8678c.asar`                          | stock integration, loader/audit/CLI, COW + feature harness acceptance |
+| `FC_TRACK_B_STAGED_SPECS`     | `..\evidence\track-b\work\_specs`                                      | loader audit với catalog staged                                       |
+| `FC_PATCHER_ORACLE_MODULES`   | `C:\Users\N0BODY\Documents\Git\craftland-patcher\asar\runtime\modules` | differential oracle 8 module với JS cũ (chỉ test/dev)                 |
+| `FC_PATCHER_ORACLE_HARNESSES` | suy ra từ oracle `asar/tests/harnesses`                                | 24 feature harness cũ chạy như oracle acceptance (chỉ test/dev)       |
 
-Nếu thiếu stock/oracle, các test tương ứng **skip có chủ đích** (clone sạch: 65 pass / 11 skip / 0 fail). Khi có đủ stock copy + staged specs + oracle trên máy: **76/76 pass**. Không bao giờ trỏ test vào live Studio; luôn dùng bản copy ngoài Git.
+Nếu thiếu stock/oracle, các test tương ứng **skip có chủ đích** (clone sạch: 76 pass / 12 skip / 0 fail). Khi có đủ stock copy + staged specs + oracle trên máy: **88/88 pass**, gồm synthetic catalog build/replay (không cần stock), COW equivalence test và 24 feature harness cũ chạy trên trial candidate với runtime TS mới. Không bao giờ trỏ test vào live Studio; luôn dùng bản copy ngoài Git.
 
 ## Lệnh
 
@@ -67,19 +69,26 @@ node dist/src/cli.js list ..\evidence\track-b\stock\app-50f8678c.asar
 
 # catalog + gates
 node dist/src/cli.js specs validate specs
+node dist/src/cli.js validate specs                # alias cũ
 node dist/src/cli.js specs stage --specs specs --out ..\evidence\track-b\work\_specs
 node dist/src/cli.js specs audit --stock <stock.asar> --specs <staging-specs-dir> [--only <id>...] [--exclude <id>...]
 
 # build candidate (strict gate fail-closed cho production)
 node dist/src/cli.js build --stock <stock.asar> --specs <staging-specs-dir> --out <candidate.asar> [--extracted-dir <dir>] [--strict-anchors --strict-dupes --strict-signatures]
+# aliases/flag cũ: --base = --stock, --specs-dir = --specs; thêm --dry-run, --min-lit-len, --dup-max-chunks
+# nếu bỏ --stock: tự tìm CRAFTLAND_STOCK_ASAR, rồi CRAFTLAND_STUDIO_DIR\resources\app.asar.stock-50f8678c / app.asar
+node dist/src/cli.js build --specs <staging-specs-dir> --out <candidate.asar> --dry-run
 
-# loader pipeline
-node dist/src/cli.js loader gen-spec --runtime dist\runtime --out <loader.spec.json>
+# loader pipeline (alias cũ: --loader-dir = --runtime, verify-anchors|anchors, verify-candidate|verify)
+node dist/src/cli.js loader gen-spec --runtime dist\runtime --out <loader.spec.json> [--check]
 node dist/src/cli.js loader verify-anchors --stock <stock.asar> --spec <loader.spec.json>
 node dist/src/cli.js loader audit --stock <stock.asar> --runtime dist\runtime [--specs <staging-specs-dir>]
 node dist/src/cli.js loader build --stock <stock.asar> --spec <loader.spec.json> --out <loader-candidate.asar>
 node dist/src/cli.js loader verify-candidate --stock <stock.asar> --candidate <loader-candidate.asar> --spec <loader.spec.json> --output-dir <dir> --report <report.json>
 node dist/src/cli.js loader sync --source dist\runtime --dest <staging\_patchmods> [--apply]
+
+# COW equivalence test generator từ chunk common~ đã patch
+node dist/src/cli.js accept cow-test --chunk <extracted\js\common~.*.js> --out <cow-test.mjs>
 ```
 
 `specs stage` copy catalog (root + `trials/`) và validate `loader.spec.json` + `active.json`; `specs audit` chạy anchor lint, dupscan allowlist, signature dispositions và in `audit problems: N` (exit 0 khi 0). `loader audit` kiểm tra module files, helper, moduleId hints, DI token bindings và loader dispositions/markers trên stock thật.
@@ -114,4 +123,5 @@ Tất cả output build/sync phải trỏ ra ngoài live Studio (staging/`eviden
 - Root CI (`.github/workflows/verify.yml`) hiện mới chạy Go T1 + prettier của root; chưa chạy `npm --prefix asar run check` hay `lab/wasm`. Cần Track A/main nối các unit TS vào `crafttool verify`/CI (Track B không sở hữu `tools/` hay `.github/`).
 - B4 đã port sang `lab/wasm/`; blocker còn lại là WABT cho decompile/audit WASM bằng REA (binary instrumentation không cần WABT).
 - B5 (`fc-format`/`fclint`/extension) deferred theo D-011 tới khi compiler có parser/CST ổn định.
-- Các feature harness cũ (24 file) và COW/synthetic-stock replay chưa port thành test TS trong unit này; đã chạy đối chiếu ad-hoc trên trial candidate nhưng chưa nằm trong `npm run check` (xem `.agents/plan/PHASE-5-TRACK-B.md`).
+- Test/tooling đã port: synthetic-stock generator/replay (`src/loader/synthetic.ts`), COW generator (`src/accept/cow.ts`), `stockAcceptance.test.ts` chạy COW + 24 feature harness cũ trên trial candidate khi có stock+oracle (oracle JS chỉ dùng test/dev, không vào production).
+- Còn thiếu so với bản gốc: Go fuzz/bench tests (`fuzz_bench_test.go`, `dupscan_bench_test.go`), release manifest/runtime-inventory pin verify (old `verify_asar.go`), và root CI/`crafttool verify` nối 2 unit TS; B3 publish gate chưa mở, live Studio trial chưa làm (chỉ trên copy khi được duyệt).

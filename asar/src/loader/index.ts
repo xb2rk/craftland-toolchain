@@ -15,6 +15,7 @@ export { LOADER_CONTEXTS, ManifestError } from "./types";
 export type { LoaderContext, PatchmodManifest, PatchmodModuleEntry } from "./types";
 export { countOccurrences, verifyAnchors } from "./verifyAnchors";
 export type { VerifyAnchorsOptions, VerifyAnchorsResult } from "./verifyAnchors";
+export { generateSyntheticStock } from "./synthetic";
 export { verifyCandidate } from "./verifyCandidate";
 export type {
   NodeCheckResult,

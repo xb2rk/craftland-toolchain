@@ -53,12 +53,43 @@ test("loader CLI end-to-end on stock: gen-spec, verify-anchors, build, verify-ca
 
   res = collect();
   assert.equal(
+    run(["loader", "gen-spec", "--loader-dir", RUNTIME_ROOT, "--out", specPath, "--check"], res.io),
+    0,
+    res.err.join("\n"),
+  );
+  assert.ok(res.out.some((line) => line.includes("is up to date")));
+
+  // --check fails when the committed spec is stale and leaves it untouched.
+  const stalePath = join(dir, "stale.spec.json");
+  writeFileSync(stalePath, "{}\n");
+  res = collect();
+  assert.equal(
+    run(
+      ["loader", "gen-spec", "--loader-dir", RUNTIME_ROOT, "--out", stalePath, "--check"],
+      res.io,
+    ),
+    1,
+  );
+  assert.match(res.err.join("\n"), /stale: .*does not match snippets/);
+  assert.equal(readFileSync(stalePath, "utf8"), "{}\n");
+
+  res = collect();
+  assert.equal(
     run(["loader", "verify-anchors", "--stock", stock, "--spec", specPath], res.io),
     0,
     res.out.join("\n"),
   );
   assert.ok(res.out.some((line) => line.startsWith("ANCHOR VERIFY OK")));
   assert.ok(res.out.some((line) => line.includes("target_count=1 expected=1 global_js_count=1")));
+
+  // Legacy alias `loader anchors` resolves to the same verifier.
+  res = collect();
+  assert.equal(
+    run(["loader", "anchors", "--stock", stock, "--spec", specPath], res.io),
+    0,
+    res.err.join("\n"),
+  );
+  assert.ok(res.out.some((line) => line.startsWith("ANCHOR VERIFY OK")));
 
   res = collect();
   assert.equal(
@@ -113,6 +144,30 @@ test("loader CLI end-to-end on stock: gen-spec, verify-anchors, build, verify-ca
     ),
     0,
     res.out.join("\n"),
+  );
+  assert.ok(res.out.some((line) => line.startsWith("VERIFY-CANDIDATE2 OK")));
+  // Legacy alias `loader verify` resolves to the same verifier.
+  res = collect();
+  assert.equal(
+    run(
+      [
+        "loader",
+        "verify",
+        "--stock",
+        stock,
+        "--candidate",
+        candidate,
+        "--spec",
+        specPath,
+        "--output-dir",
+        outDir,
+        "--report",
+        report,
+      ],
+      res.io,
+    ),
+    0,
+    res.err.join("\n"),
   );
   assert.ok(res.out.some((line) => line.startsWith("VERIFY-CANDIDATE2 OK")));
   const parsedReport = JSON.parse(readFileSync(report, "utf8"));

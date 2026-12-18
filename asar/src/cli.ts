@@ -7,14 +7,16 @@ import {
   mkdirSync,
   mkdtempSync,
   openSync,
+  readdirSync,
   readFileSync,
   renameSync,
   rmSync,
+  statSync,
   writeFileSync,
   writeSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 
 import {
   AsarFormatError,
@@ -52,6 +54,7 @@ import {
 } from "./specs/signatures";
 import { stageCombined } from "./specs/stage";
 import { DENY_LIST, Spec, SpecError } from "./specs/types";
+import { generateCowTest } from "./accept/cow";
 import { auditModules } from "./loader/audit";
 import { generateLoaderSpec, LOADER_SPEC_ID } from "./loader/genSpec";
 import { syncPatchmods, SyncError } from "./loader/sync";
@@ -95,6 +98,11 @@ interface Flags {
   report?: string;
   studioDir?: string;
   candidate?: string;
+  chunk?: string;
+  dryRun: boolean;
+  minLitLen?: number;
+  dupMaxChunks?: number;
+  check: boolean;
 }
 
 function parseFlags(args: readonly string[]): Flags {
@@ -111,11 +119,21 @@ function parseFlags(args: readonly string[]): Flags {
     positional: [],
     apply: false,
     allowLive: false,
+    dryRun: false,
+    check: false,
   };
   const takeValue = (index: number, name: string): string => {
     const value = args[index + 1];
     if (value === undefined || value.startsWith("--")) {
       throw new Error(`missing value for ${name}`);
+    }
+    return value;
+  };
+  const takePositiveInt = (index: number, name: string): number => {
+    const raw = takeValue(index, name);
+    const value = Number(raw);
+    if (!Number.isInteger(value) || value < 1) {
+      throw new Error(`${name} must be >= 1 (got ${JSON.stringify(raw)})`);
     }
     return value;
   };
@@ -127,10 +145,12 @@ function parseFlags(args: readonly string[]): Flags {
         flags.help = true;
         break;
       case "--stock":
+      case "--base":
         flags.stock = takeValue(i, arg);
         i++;
         break;
       case "--specs":
+      case "--specs-dir":
         flags.specs = takeValue(i, arg);
         i++;
         break;
@@ -173,8 +193,23 @@ function parseFlags(args: readonly string[]): Flags {
         i++;
         break;
       case "--runtime":
+      case "--loader-dir":
         flags.runtime = takeValue(i, arg);
         i++;
+        break;
+      case "--dry-run":
+        flags.dryRun = true;
+        break;
+      case "--min-lit-len":
+        flags.minLitLen = takePositiveInt(i, arg);
+        i++;
+        break;
+      case "--dup-max-chunks":
+        flags.dupMaxChunks = takePositiveInt(i, arg);
+        i++;
+        break;
+      case "--check":
+        flags.check = true;
         break;
       case "--source":
         flags.source = takeValue(i, arg);
@@ -210,6 +245,10 @@ function parseFlags(args: readonly string[]): Flags {
         flags.candidate = takeValue(i, arg);
         i++;
         break;
+      case "--chunk":
+        flags.chunk = takeValue(i, arg);
+        i++;
+        break;
       default:
         if (arg.startsWith("-")) {
           throw new Error(`unknown flag ${arg}`);
@@ -229,24 +268,30 @@ function usage(): string[] {
     "  asar-tool list <archive>",
     "  asar-tool extract <archive> <out-dir>",
     "  asar-tool verify <archive>",
-    "  asar-tool build --stock <archive> --specs <dir> --out <archive> [flags]",
+    "  asar-tool build [--stock <archive>] --specs <dir> --out <archive> [flags]",
+    "  asar-tool validate <specs-dir>",
     "  asar-tool specs list <dir>",
     "  asar-tool specs validate <dir>",
     "  asar-tool specs audit --stock <archive> --specs <dir> [--only <id>...] [--exclude <id>...]",
     "  asar-tool specs stage --specs <master-dir> --out <staging-dir>",
-    "  asar-tool loader gen-spec --runtime <dist/runtime> --out <loader.spec.json>",
+    "  asar-tool loader gen-spec --runtime <dist/runtime> --out <loader.spec.json> [--check]",
     "  asar-tool loader audit --stock <archive> --runtime <dist/runtime> [--specs <staged-specs-dir>]",
     "  asar-tool loader sync --source <dist/runtime> --dest <dir> [--apply] [--allow-live]",
-    "  asar-tool loader verify-anchors --stock <archive> --spec <loader.spec.json>",
+    "  asar-tool loader verify-anchors|anchors --stock <archive> --spec <loader.spec.json>",
     "  asar-tool loader build --stock <archive> --spec <loader.spec.json> --out <archive>",
-    "  asar-tool loader verify-candidate --stock <archive> --candidate <archive> --spec <loader.spec.json> --output-dir <dir>",
+    "  asar-tool loader verify-candidate|verify --stock <archive> --candidate <archive> --spec <loader.spec.json> --output-dir <dir>",
+    "  asar-tool accept cow-test [--chunk <file>] [--out <file>]",
     "",
+    "Aliases: --base = --stock, --specs-dir = --specs, --loader-dir = --runtime.",
     "Build flags:",
     "  --only <id>            apply only this spec (repeatable)",
     "  --exclude <id>         skip this spec (repeatable)",
     "  --extracted-dir <dir>  where to write patched leaves (default <out>/extracted)",
     "  --no-extract           do not write patched leaves",
     "  --no-syntax-check      skip node --check on patched .js leaves",
+    "  --dry-run              run all checks/apply in memory; write nothing (output untouched)",
+    "  --min-lit-len <n>      minimum quoted-literal length for the duplicate scan (default 24)",
+    "  --dup-max-chunks <n>   literal is distinctive when present in at most N window chunks (default 8)",
     "  --strict-anchors       fail on short unallowlisted find anchors",
     "  --allow-rejected       allow ADR-004 deny-listed specs deliberately",
     "  --strict-dupes         fail when uncovered duplicate candidates lack a dupscan-allowlist entry",
@@ -362,25 +407,25 @@ function runAuxGates(
   selected: readonly Spec[],
   blobs: ReadonlyMap<string, Buffer>,
   io: CliIO,
-  opts: { strictDupes: boolean; strictSignatures: boolean },
+  opts: {
+    strictDupes: boolean;
+    strictSignatures: boolean;
+    minLitLen?: number;
+    dupMaxChunks?: number;
+  },
 ): void {
   const chunks = chunkMap(blobs);
   const texts = windowTexts(blobs);
+  const minLitLen = opts.minLitLen ?? DEFAULT_MIN_LIT_LEN;
+  const dupMaxChunks = opts.dupMaxChunks ?? DEFAULT_DUP_MAX_CHUNKS;
   const { results, replaceFileRecords } = scanDuplicates(
     selected,
     texts,
-    DEFAULT_MIN_LIT_LEN,
-    DEFAULT_DUP_MAX_CHUNKS,
+    minLitLen,
+    dupMaxChunks,
     pathResolver(blobs, chunks),
   );
-  printDuplicateReport(
-    io.stdout,
-    results,
-    replaceFileRecords,
-    texts.size,
-    DEFAULT_MIN_LIT_LEN,
-    DEFAULT_DUP_MAX_CHUNKS,
-  );
+  printDuplicateReport(io.stdout, results, replaceFileRecords, texts.size, minLitLen, dupMaxChunks);
   const dupAllow = loadDupAllowlist(specsDir);
   const nBadDup = printDuplicateGateReport(io.stdout, results, dupAllow ?? [], chunks);
   if (opts.strictDupes && nBadDup > 0) {
@@ -407,11 +452,47 @@ function buildArchive(flags: Flags, io: CliIO): number {
   return runBuildArchive(flags, io);
 }
 
-function runBuildArchive(flags: Flags, io: CliIO): number {
-  if (!flags.stock || !flags.specs || !flags.out) {
-    throw new Error("build requires --stock, --specs and --out");
+function findDefaultStock(): string {
+  const candidates: string[] = [];
+  if (process.env.CRAFTLAND_STOCK_ASAR) {
+    candidates.push(resolve(process.env.CRAFTLAND_STOCK_ASAR));
   }
-  const stock = readFileSync(flags.stock);
+  const studio = defaultStudioDir();
+  if (studio !== "") {
+    const resources = join(studio, "resources");
+    candidates.push(join(resources, "app.asar.stock-50f8678c"), join(resources, "app.asar"));
+  }
+  for (const candidate of candidates) {
+    try {
+      if (statSync(candidate).isFile()) {
+        return candidate;
+      }
+    } catch {
+      // try the next candidate
+    }
+  }
+  throw new Error(
+    `no stock app.asar found; pass --stock <archive> (checked: ${candidates.join(", ") || "no candidates"})`,
+  );
+}
+
+function runBuildArchive(flags: Flags, io: CliIO): number {
+  if (!flags.specs || !flags.out) {
+    throw new Error(
+      "build requires --specs and --out (and --stock unless a stock is discoverable)",
+    );
+  }
+  const stockPath = flags.stock ?? findDefaultStock();
+  const stockAbs = resolve(stockPath);
+  const outAbs = resolve(flags.out);
+  if (stockAbs === outAbs) {
+    throw new Error(`refusing to overwrite stock archive with --out: ${flags.out}`);
+  }
+  const studioDir = flags.studioDir ? resolve(flags.studioDir) : defaultStudioDir();
+  if (studioDir !== "" && isInside(outAbs, studioDir)) {
+    throw new Error(`refusing to write candidate into the live install dir: ${flags.out}`);
+  }
+  const stock = readFileSync(stockPath);
   const parsed = parseAsar(stock);
   const blobs = extractBlobs(parsed, stock);
   if (!verifyUnchanged(stock)) {
@@ -448,6 +529,8 @@ function runBuildArchive(flags: Flags, io: CliIO): number {
   runAuxGates(flags.specs, selected, blobs, io, {
     strictDupes: flags.strictDupes,
     strictSignatures: flags.strictSignatures,
+    minLitLen: flags.minLitLen,
+    dupMaxChunks: flags.dupMaxChunks,
   });
 
   const applied = applySpecs(selected, blobs, {
@@ -458,20 +541,21 @@ function runBuildArchive(flags: Flags, io: CliIO): number {
   if (!flags.noSyntaxCheck) {
     checkNodeSyntax(applied.replacements);
   }
-  writeAtomic(flags.out, output);
-
-  if (!flags.noExtract) {
-    const extracted = flags.extractedDir ?? join(dirname(flags.out), "extracted");
-    const root = resolve(extracted);
-    if (existsSync(root)) {
-      rmSync(root, { recursive: true, force: true });
+  if (!flags.dryRun) {
+    writeAtomic(flags.out, output);
+    if (!flags.noExtract) {
+      const extracted = flags.extractedDir ?? join(dirname(flags.out), "extracted");
+      const root = resolve(extracted);
+      if (existsSync(root)) {
+        rmSync(root, { recursive: true, force: true });
+      }
+      for (const [leaf, data] of applied.replacements) {
+        const target = safeExtractPath(root, leaf);
+        mkdirSync(dirname(target), { recursive: true });
+        writeFileSync(target, data);
+      }
+      io.stdout(`extracted patched files to: ${root} (${applied.replacements.size} files)`);
     }
-    for (const [leaf, data] of applied.replacements) {
-      const target = safeExtractPath(root, leaf);
-      mkdirSync(dirname(target), { recursive: true });
-      writeFileSync(target, data);
-    }
-    io.stdout(`extracted patched files to: ${root} (${applied.replacements.size} files)`);
   }
 
   io.stdout(`active spec set: ${selected.length} spec(s) selected`);
@@ -492,6 +576,9 @@ function runBuildArchive(flags: Flags, io: CliIO): number {
   }
   io.stdout(`stock sha256: ${sha256(stock)}`);
   io.stdout(`out sha256: ${sha256(output)}`);
+  if (flags.dryRun) {
+    io.stdout(`DRY-RUN OK: no output written (--out ${flags.out} untouched)`);
+  }
   return 0;
 }
 
@@ -590,14 +677,36 @@ function loaderBuild(flags: Flags, io: CliIO): number {
   return 0;
 }
 
+function defaultLoaderSpecPath(): string {
+  const cwd = process.cwd();
+  if (existsSync(join(cwd, "specs"))) {
+    return join(cwd, "specs", "loader.spec.json");
+  }
+  return join(cwd, "asar", "specs", "loader.spec.json");
+}
+
 function loaderCommand(flags: Flags, io: CliIO): number {
   const action = flags.positional[0];
   if (action === "gen-spec") {
-    if (!flags.runtime || !flags.out) {
-      throw new Error("loader gen-spec requires --runtime and --out");
+    if (!flags.runtime) {
+      throw new Error("loader gen-spec requires --runtime (or --loader-dir)");
     }
     const generated = generateLoaderSpec({ runtimeDir: flags.runtime, log: io.stdout });
-    const outAbs = resolve(flags.out);
+    const outAbs = resolve(flags.out ?? defaultLoaderSpecPath());
+    if (flags.check) {
+      let current: string;
+      try {
+        current = readFileSync(outAbs, "utf8");
+      } catch (err) {
+        throw new Error(`loader gen-spec --check cannot read ${outAbs}: ${(err as Error).message}`);
+      }
+      if (current !== generated.text) {
+        io.stderr(`stale: ${outAbs} does not match snippets (regenerate with loader gen-spec)`);
+        return 1;
+      }
+      io.stdout(`ok: ${basename(outAbs)} is up to date`);
+      return 0;
+    }
     mkdirSync(dirname(outAbs), { recursive: true });
     writeFileSync(outAbs, generated.text);
     io.stdout(`wrote ${outAbs} (${generated.spec.files.length} anchor(s))`);
@@ -629,7 +738,7 @@ function loaderCommand(flags: Flags, io: CliIO): number {
     });
     return result.ok ? 0 : 1;
   }
-  if (action === "verify-anchors") {
+  if (action === "verify-anchors" || action === "anchors") {
     if (!flags.stock || !flags.spec) {
       throw new Error("loader verify-anchors requires --stock and --spec");
     }
@@ -650,7 +759,7 @@ function loaderCommand(flags: Flags, io: CliIO): number {
   if (action === "build") {
     return loaderBuild(flags, io);
   }
-  if (action === "verify-candidate") {
+  if (action === "verify-candidate" || action === "verify") {
     if (!flags.stock || !flags.candidate || !flags.spec) {
       throw new Error("loader verify-candidate requires --stock, --candidate and --spec");
     }
@@ -666,6 +775,39 @@ function loaderCommand(flags: Flags, io: CliIO): number {
     return 0;
   }
   throw new Error(`unknown loader action ${JSON.stringify(action ?? "")}`);
+}
+
+function resolveExtractedChunk(dir: string, prefix: string): string {
+  const names = readdirSync(dir)
+    .filter((name) => {
+      if (!name.startsWith(`${prefix}.`) || !name.endsWith(".js")) {
+        return false;
+      }
+      const rest = name.slice(prefix.length + 1, -".js".length);
+      return rest !== "" && !rest.includes(".");
+    })
+    .sort();
+  if (names.length !== 1) {
+    throw new Error(
+      `expected exactly 1 extracted chunk "${prefix}.*.js" under ${dir}, got ${names.length}`,
+    );
+  }
+  return join(dir, names[0] as string);
+}
+
+function acceptCommand(flags: Flags, io: CliIO): number {
+  const action = flags.positional[0];
+  if (action === "cow-test") {
+    const cwd = process.cwd();
+    const chunkPath = flags.chunk
+      ? resolve(flags.chunk)
+      : resolveExtractedChunk(join(cwd, "out", "asar", "extracted", "js"), "common~");
+    const outPath = resolve(flags.out ?? join(cwd, "out", "asar", "cow-test.mjs"));
+    mkdirSync(dirname(outPath), { recursive: true });
+    generateCowTest(chunkPath, outPath, io.stdout);
+    return 0;
+  }
+  throw new Error(`unknown accept action ${JSON.stringify(action ?? "")}`);
 }
 
 function auditSpecs(flags: Flags, io: CliIO): number {
@@ -700,21 +842,16 @@ function auditSpecs(flags: Flags, io: CliIO): number {
 
   const chunks = chunkMap(blobs);
   const texts = windowTexts(blobs);
+  const minLitLen = flags.minLitLen ?? DEFAULT_MIN_LIT_LEN;
+  const dupMaxChunks = flags.dupMaxChunks ?? DEFAULT_DUP_MAX_CHUNKS;
   const { results, replaceFileRecords } = scanDuplicates(
     selected,
     texts,
-    DEFAULT_MIN_LIT_LEN,
-    DEFAULT_DUP_MAX_CHUNKS,
+    minLitLen,
+    dupMaxChunks,
     pathResolver(blobs, chunks),
   );
-  printDuplicateReport(
-    io.stdout,
-    results,
-    replaceFileRecords,
-    texts.size,
-    DEFAULT_MIN_LIT_LEN,
-    DEFAULT_DUP_MAX_CHUNKS,
-  );
+  printDuplicateReport(io.stdout, results, replaceFileRecords, texts.size, minLitLen, dupMaxChunks);
   const dupAllow = loadDupAllowlist(flags.specs);
   const nBadDup = printDuplicateGateReport(io.stdout, results, dupAllow ?? [], chunks);
   if (dupAllow !== null) {
@@ -801,10 +938,27 @@ export function run(argv: readonly string[], io: CliIO = DEFAULT_IO): number {
         return verifyArchive(flags.positional[0], io);
       case "build":
         return buildArchive(flags, io);
+      case "validate": {
+        const dir = flags.positional[0];
+        if (!dir) {
+          throw new Error("validate requires a specs directory");
+        }
+        const errors = validateSpecs(dir);
+        if (errors.length > 0) {
+          for (const error of errors) {
+            io.stderr(error);
+          }
+          return 1;
+        }
+        io.stdout(`specs validate: OK (${loadSpecs(dir).length} spec(s))`);
+        return 0;
+      }
       case "specs":
         return specsCommand(flags, io);
       case "loader":
         return loaderCommand(flags, io);
+      case "accept":
+        return acceptCommand(flags, io);
       default:
         throw new Error(`unknown command ${JSON.stringify(command)}`);
     }
