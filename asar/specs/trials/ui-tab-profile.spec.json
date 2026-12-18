@@ -1,0 +1,57 @@
+{
+  "id": "ui-tab-profile",
+  "title": "Studio UI tab timings and renderer frame delays (OB56: tab-close in editorview; OpenUIFromGFile/loadNewUIScene/UnLoadCurrentUI in common~E; SendLoadUIInUnity delegates to 8734 LoadCurrentUI)",
+  "risk": "low",
+  "files": [
+    {
+      "path": "name:editorview",
+      "replacements": [
+        {
+          "find": "globalThis.__fcWarm=(()=>{",
+          "replace": "globalThis.__fcUITrace=(action,file,id)=>{\n try{\n  const name=String(file?.path||\"\").split(/[\\\\/]/).pop();\n  if(!/\\.ui$/i.test(name))return;\n  const start=performance.now(),row={action,name,id:id??(globalThis.__fcUISeq=(globalThis.__fcUISeq||0)+1),ts:Date.now()},steps={};\n  let prev=start;\n  const elapsed=()=>Math.round((performance.now()-start)*100)/100;\n  const save=()=>{try{require(\"fs\").appendFile(require(\"path\").join(require(\"os\").tmpdir(),\"fc-trial-ui.jsonl\"),JSON.stringify(row)+\"\\n\",()=>{})}catch{}};\n  return {id:row.id,info(fields){Object.assign(row,fields||{})},mark(key){const n=performance.now();steps[key]=Math.round((n-prev)*100)/100;prev=n},end(status=\"ok\"){\n   row.ms=elapsed();row.steps=steps;row.status=status;\n   try{\n    if(document.hidden){row.hidden=true;save();return}\n    let sent=false;\n    const finish=()=>{if(!sent){sent=true;save()}};\n    const timeout=setTimeout(finish,2000);\n    requestAnimationFrame(()=>{row.firstFrameMs=elapsed();requestAnimationFrame(()=>{row.secondFrameMs=elapsed();clearTimeout(timeout);finish()})})\n   }catch{save()}\n  }}\n }catch{}\n};\nglobalThis.__fcWarm=(()=>{",
+          "count": 1
+        },
+        {
+          "find": "closeTab(e){if(this.tabList.length<=1)return;const t=this.tabList.findIndex((t=>t.id===e));if(-1!==t){const a=this.tabList[t]===this.activeTabGFile;if(this.tabTypeMap.get(this.tabList[t].gfile.fileType).delete(this.tabList[t]),this.tabList.splice(t,1),this.tabMap.delete(e),this.tabStates.delete(e),a){const e=Math.min(t,this.tabList.length-1),a=this.tabList[e].gfile;this.setActiveTab(a),f.V.Get(V.B).OpenGFile(a,{navigateToTab:!0})}nf.H.SaveLastOpenedTabs()}}",
+          "replace": "closeTab(e){if(this.tabList.length<=1)return;const t=this.tabList.findIndex((t=>t.id===e));if(-1!==t){const fc=globalThis.__fcUITrace?.(\"close\",this.tabList[t].gfile);try{const a=this.tabList[t]===this.activeTabGFile;if(this.tabTypeMap.get(this.tabList[t].gfile.fileType).delete(this.tabList[t]),this.tabList.splice(t,1),this.tabMap.delete(e),this.tabStates.delete(e),fc?.mark(\"remove\"),a){const e=Math.min(t,this.tabList.length-1),a=this.tabList[e].gfile;this.setActiveTab(a),f.V.Get(V.B).OpenGFile(a,{navigateToTab:!0})}fc?.mark(\"activateNext\");nf.H.SaveLastOpenedTabs();fc?.mark(\"saveTabs\")}finally{fc?.end()}}}",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "chunk:6867",
+      "replacements": [
+        {
+          "find": "async OpenUIFromGFile(e,t){let n=t?.navigateToTab??!0,i=t?.forceOpen??!1;return null==e?T.u9:(n&&f.V.Get(K.h).SetCurrentActiveTab(m.i.ui),this.CurrentFileId===e.fileId&&0==i&&e.content?(f.V.Get(Pe.s).openTab(e),T.rW):this.loadNewUIScene(e,i))}",
+          "replace": "async OpenUIFromGFile(e,t){const fc=globalThis.__fcUITrace?.(\"open\",e);let status=\"ok\";try{let n=t?.navigateToTab??!0,i=t?.forceOpen??!1;return null==e?T.u9:(n&&f.V.Get(K.h).SetCurrentActiveTab(m.i.ui),this.CurrentFileId===e.fileId&&0==i&&e.content?(f.V.Get(Pe.s).openTab(e),T.rW):this.loadNewUIScene(e,i,fc))}catch(err){status=\"error\";throw err}finally{fc?.end(status)}}",
+          "count": 1
+        },
+        {
+          "find": "loadNewUIScene(e,t){let n=f.V.Get(se.j);n.RelatedGFile=e;const i=f.V.Get(m.B);this.UnLoadCurrentUI();const s=i.LoadGFile(e,t),r=s instanceof y.W?s:new y.W(e);return this.currentUIRoot=r,this.RegisterAndCreateNode(this.currentUIRoot),this.onEvtUILoaded.Fire(this.currentUIRoot),(0,ve.DZ)(this.currentUIRoot,new Map),this.SendLoadUIInUnity(),this.SyncUIGridSettingsToUnity(),f.V.Get(Pe.s).openTab(e),this.RefreshRootDepthRange(this.currentUIRoot),this.FindRootConflictHud(this.currentUIRoot),T.rW}",
+          "replace": "loadNewUIScene(e,t,fc){fc?.mark(\"navigate\");let n=f.V.Get(se.j);n.RelatedGFile=e;const i=f.V.Get(m.B);this.UnLoadCurrentUI();fc?.mark(\"unload\");const s=i.LoadGFile(e,t),r=s instanceof y.W?s:new y.W(e);fc?.mark(\"loadFile\");return this.currentUIRoot=r,this.RegisterAndCreateNode(this.currentUIRoot),fc?.mark(\"widgets\"),this.onEvtUILoaded.Fire(this.currentUIRoot),fc?.mark(\"listeners\"),(0,ve.DZ)(this.currentUIRoot,new Map),fc?.mark(\"variants\"),this.SendLoadUIInUnity(fc,e),fc?.mark(\"queuePreview\"),this.SyncUIGridSettingsToUnity(),fc?.mark(\"grid\"),f.V.Get(Pe.s).openTab(e),fc?.mark(\"activateTab\"),this.RefreshRootDepthRange(this.currentUIRoot),fc?.mark(\"depth\"),this.FindRootConflictHud(this.currentUIRoot),fc?.mark(\"conflicts\"),T.rW}",
+          "count": 1
+        },
+        {
+          "find": "UnLoadCurrentUI(){null!=this.currentUIRoot&&(this.refreshEasyListPreviewThrottled.cancel(),this.easyListPreviewDirty=!1,this.inViewportTransformGesture=!1,this.CleanSelection(),this.currentUIRoot=null,this.onEvtUIUnLoaded.Fire())}",
+          "replace": "UnLoadCurrentUI(){const fc=globalThis.__fcUITrace?.(\"unload\",this.currentUIRoot?.__gfile);try{null!=this.currentUIRoot&&(this.refreshEasyListPreviewThrottled.cancel(),this.easyListPreviewDirty=!1,this.inViewportTransformGesture=!1,this.CleanSelection(),fc?.mark(\"selection\"),this.currentUIRoot=null,this.onEvtUIUnLoaded.Fire()),fc?.mark(\"listeners\")}finally{fc?.end()}}",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "chunk:8734",
+      "replacements": [
+        {
+          "find": "LoadCurrentUI(){const e=++this.loadVersion,t=JSON.stringify(this.exporter.Export());",
+          "replace": "LoadCurrentUI(fc,fcFile){if(typeof fc?.mark!==\"function\")fc=null;const e=++this.loadVersion;let t=this.exporter.Export();fc?.mark(\"export\");t=JSON.stringify(t);",
+          "count": 1
+        },
+        {
+          "find": "this.WriteDebugJson(\"UIModuleExport.json\",t),(0,Ft.G)((async()=>{await this.SyncResources(),e===this.loadVersion&&o.V.Get(D.j).Message(\"LoadUI\",t)}))}",
+          "replace": "fc?.mark(\"serialize\");this.WriteDebugJson(\"UIModuleExport.json\",t),fc?.mark(\"writeDebug\"),(0,Ft.G)((async()=>{const preview=fc&&globalThis.__fcUITrace?.(\"preview\",fcFile,fc.id);let state=\"ok\";try{await this.SyncResources()}catch(ex){state=\"error\";console.error(\"Sync UI preview resources failed\",ex)}preview?.mark(\"syncResources\");if(e!==this.loadVersion){preview?.end(\"superseded\");return}try{o.V.Get(D.j).Message(\"LoadUI\",t);preview?.mark(\"sendUnity\")}finally{preview?.end(state)}}))}",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

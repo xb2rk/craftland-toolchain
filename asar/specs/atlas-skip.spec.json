@@ -1,0 +1,42 @@
+{
+  "id": "atlas-skip",
+  "title": "Skip redundant GIF atlas rebuild: do not repack merged_image.png when image_info.json unchanged; do not re-crunch WebGL PVR when PVR is at least as new as the png. OB56 mapping: editorview O/M copies moved - O callsite now common~E module 2581 (chunk:6867), PVR helper M now gameview, dc (77677) definition now common~E (chunk:6867, was chunk:4311 GD); 1370 callsite guard unchanged in role. v3 GIF frame guards remain removed pending bisect (NOTE-bisect).",
+  "risk": "medium",
+  "files": [
+    {
+      "path": "chunk:6867",
+      "replacements": [
+        {
+          "find": "let a=JSON.stringify(i);t.WriteFileSync(r,a),await(0,h.dc)(s,e.gap>=2),e.edgeBleedVersion=h.MZ,e.textureFileInfo=(0,d.v)(o);",
+          "replace": "let a=JSON.stringify(i);let __old=null;try{__old=t.ReadFileSync(r,\"utf8\")}catch(_){}if(__old===a&&t.ExistsSync(o)&&e.textureFileInfo&&(0,d.v)(o)===e.textureFileInfo);else{t.WriteFileSync(r,a),await(0,h.dc)(s,e.gap>=2),e.textureFileInfo=(0,d.v)(o)}e.edgeBleedVersion=h.MZ;",
+          "count": 1
+        },
+        {
+          "find": "if(o<=0||c<=0)return console.error(`image merge: invalid canvas size ${o}x${c}: `+i),!1;const d=new h.O({width:o,height:c});",
+          "replace": "if(o<=0||c<=0)return console.error(`image merge: invalid canvas size ${o}x${c}: `+i),!1;try{const __png=n.JoinPath(e,\"merged_image.png\"),__aj=n.JoinPath(e,\"atlas.json\");if(n.ExistsSync(__png)&&n.ExistsSync(__aj)){const __ps=n.StatSync(__png);const __ao=JSON.parse(n.ReadFileSync(__aj,\"utf8\"));const __map={};for(const __si of __ao.spriteInfos||[])__map[__si.fileId]=__si;let __ok=((__ao.spriteInfos||[]).length===(r.imageInfos||[]).length);if(__ok)for(const __s of r.imageInfos||[]){const __ss=n.StatSync(__s.path),__os=__map[__s.fileId];if(!__ss||__ss.mtimeMs>__ps.mtimeMs||!__os||__os.x!==__s.x||__os.y!==__s.y||__os.width!==__s.width||__os.height!==__s.height){__ok=false;break}}if(__ok)return n.ExistsSync(__png)}}catch(_){}const d=new h.O({width:o,height:c});",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "chunk:1370",
+      "replacements": [
+        {
+          "find": "let l=JSON.stringify(r);t.WriteFileSync(o,l),await(0,M.d)(s,e.gap>=2),e.edgeBleedVersion=E.MZ,e.textureFileInfo=(0,x.v)(n);",
+          "replace": "let l=JSON.stringify(r);let __old=null;try{__old=t.ReadFileSync(o,\"utf8\")}catch(_){}if(__old===l&&t.ExistsSync(n)&&e.textureFileInfo&&(0,x.v)(n)===e.textureFileInfo);else{t.WriteFileSync(o,l),await(0,M.d)(s,e.gap>=2),e.textureFileInfo=(0,x.v)(n)}e.edgeBleedVersion=E.MZ;",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "name:gameview",
+      "replacements": [
+        {
+          "find": "async function M(e,t=!1){const i=n.V.Get(a.Ol),s=i.JoinPath(e,\"WebGL\",\"merged_image.pvr\");if(!t&&i.ExistsSync(s))return s;",
+          "replace": "async function M(e,t=!1){const i=n.V.Get(a.Ol),s=i.JoinPath(e,\"WebGL\",\"merged_image.pvr\");try{const __sp=i.ExistsSync(s)?i.StatSync(s):null,__sn=__sp?x(e):null;if(__sp&&__sn){const __sa=i.StatSync(__sn);if(__sa&&__sp.mtimeMs>=__sa.mtimeMs)return s}}catch(_){}if(!t&&i.ExistsSync(s))return s;",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

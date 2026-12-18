@@ -1,0 +1,22 @@
+{
+  "id": "scene-gzip-stash-p2",
+  "title": "Scene P2: gzip stash P2a in packagePrebuild + reuse stashed gzip P2b in uploadGSResource (OB56: both callsites in common~ chunk:2650)",
+  "risk": "high",
+  "files": [
+    {
+      "path": "chunk:2650",
+      "replacements": [
+        {
+          "find": "this.zipContentData(r);let l=o.JoinPath(c,\"FEUserLevelData.bytes\"),f=L.ju.encode(r).finish();o.WriteFileSync(l,f);",
+          "replace": "this.zipContentData(r);e._gzPrebuild=r;let l=o.JoinPath(c,\"FEUserLevelData.bytes\"),f=L.ju.encode(r).finish();o.WriteFileSync(l,f);",
+          "count": 1
+        },
+        {
+          "find": "let S=new n.i.UGCVersionControlData({PublicVersion:p.PublicVersion,CompatibleVersion:p.CompatibleVersion,ContentData:p.ContentData,DownloadDesc:n.i.UGCGameDataDownloadDesc.encode(d).finish()});this.zipContentData(S);",
+          "replace": "let _z=s._gzPrebuild;let S=new n.i.UGCVersionControlData({PublicVersion:p.PublicVersion,CompatibleVersion:p.CompatibleVersion,ContentData:_z?_z.ContentData:p.ContentData,IsGzip:_z?_z.IsGzip:p.IsGzip,DownloadDesc:n.i.UGCGameDataDownloadDesc.encode(d).finish()});_z||this.zipContentData(S);",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

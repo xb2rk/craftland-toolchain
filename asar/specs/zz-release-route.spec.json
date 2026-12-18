@@ -1,0 +1,67 @@
+{
+  "id": "zz-release-route",
+  "title": "zz-release-route (OB56: Export/CompileForBuild already thread a second argument; fcMode is threaded as a trailing parameter common~ Export -> CompileForBuild -> runCompile -> runCompileInternal -> CompileInternal, and Compile's third argument is forwarded as fcMode when it is a string. CompileInternal keeps its boolean second parameter semantics: a string t no longer skips the dirty-words restore, and a string t becomes fcMode when fcMode is still the default 'editor')",
+  "risk": "medium",
+  "files": [
+    {
+      "path": "chunk:2650",
+      "replacements": [
+        {
+          "find": "];if(f&&!Ce&&le.SetIgnoreActions([L.to.EUGCFunctionType_PrintString,",
+          "replace": "];const fcBuildMode=k||f?\"publish\":\"prebuild\"===K?\"build\":\"preview\";if(f&&!Ce&&le.SetIgnoreActions([L.to.EUGCFunctionType_PrintString,",
+          "count": 1
+        },
+        {
+          "find": "(()=>_e.Export(e,n))",
+          "replace": "(()=>_e.Export(e,n,fcBuildMode))",
+          "count": 1
+        },
+        {
+          "find": "(t=>de.Export(ee,K,e,t,be))),se!=c.rW)return se;",
+          "replace": "(t=>de.Export(ee,K,e,t,be,fcBuildMode===\"preview\"&&!be))),se!=c.rW)return se;",
+          "count": 1
+        },
+        {
+          "find": "async Export(e,t){const i=r.V.Get(a.j_),n=await i.CompileForBuild(e,t);",
+          "replace": "async Export(e,t,fcMode=\"build\"){const i=r.V.Get(a.j_),n=await i.CompileForBuild(e,t,fcMode);",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "chunk:6867",
+      "replacements": [
+        {
+          "find": "try{await i.Compile()}catch(o){}h.B.OnProgress(n,\"ExportPackage\"",
+          "replace": "try{await i.Compile(!1,!0,\"build\")}catch(o){}h.B.OnProgress(n,\"ExportPackage\"",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "name:editorview",
+      "replacements": [
+        {
+          "find": "this.runCompile(e,a)}async CompileForBuild(e,t){while(this.compilingPromise)await this.compilingPromise;return this.runCompile(e,t)}",
+          "replace": "this.runCompile(e,a,typeof a==\"string\"?a:void 0)}async CompileForBuild(e,t,fcMode){while(this.compilingPromise)await this.compilingPromise;return this.runCompile(e,t,fcMode)}",
+          "count": 1
+        },
+        {
+          "find": "async runCompile(e,t){const a=this.runCompileInternal(e,t);",
+          "replace": "async runCompile(e,t,fcMode){const a=this.runCompileInternal(e,t,fcMode);",
+          "count": 1
+        },
+        {
+          "find": "async runCompileInternal(e,t){let a;this.isCompiling=!0;try{this.currentCompileStatus=Oo.P2.compiling,a=await this.CompileInternal(e,t)}",
+          "replace": "async runCompileInternal(e,t,fcMode){let a;this.isCompiling=!0;try{this.currentCompileStatus=Oo.P2.compiling,a=await this.CompileInternal(e,t,fcMode)}",
+          "count": 1
+        },
+        {
+          "find": "async CompileInternal(e=!1,t=!1){this.refreshFcProjFile();const a=t?null:this.readDirtyWords();",
+          "replace": "async CompileInternal(e=!1,t=!1,fcMode='editor'){this.refreshFcProjFile();const a=t&&\"string\"!=typeof t?null:this.readDirtyWords();if(\"string\"==typeof t&&\"editor\"==fcMode)fcMode=t;",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

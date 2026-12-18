@@ -1,0 +1,27 @@
+{
+  "id": "warn-off",
+  "title": "Remove console.warn Send UpdateResourceByData in common~E and gameview",
+  "risk": "low",
+  "files": [
+    {
+      "path": "chunk:6867",
+      "replacements": [
+        {
+          "find": "console.warn(\"Send UpdateResourceByData to Unity\",e.name,e.uuid,e.type,e.data?.substring(0,64))",
+          "replace": "void 0",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "name:gameview",
+      "replacements": [
+        {
+          "find": "console.warn(\"Send UpdateResourceByData to Unity\",e.name,e.uuid,e.type,e.data?.substring(0,64))",
+          "replace": "void 0",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

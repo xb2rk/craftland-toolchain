@@ -1,0 +1,28 @@
+{
+  "selected": [
+    "atlas-skip",
+    "atlas-parallel",
+    "bus-else-parallel",
+    "editorgen-trace",
+    "loader",
+    "loader-protocol-hook",
+    "log-noise",
+    "mesh-parallel",
+    "mesh2collider-parallel",
+    "no-throttle",
+    "project-create-refresh",
+    "pvr-parallel",
+    "scene-cow-p1",
+    "scene-gzip-stash-p2",
+    "sprite-import",
+    "atlas-tier3-egd",
+    "trial-export",
+    "trial-prefab",
+    "trial-r16",
+    "trial-resource",
+    "trial-timing",
+    "trial-warm",
+    "warn-off",
+    "zz-release-route"
+  ]
+}

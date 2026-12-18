@@ -1,0 +1,27 @@
+{
+  "id": "gif-png-material",
+  "title": "GIF atlas editor material: load merged_image.png instead of WebGL PVR (Unity LoadImage cannot decode PVR containers; importer preview works but UI-apply path rendered white). Game builds keep using pck-embedded PVR.",
+  "risk": "medium",
+  "files": [
+    {
+      "path": "js/editorview.fb057455.js",
+      "replacements": [
+        {
+          "find": "`${n.CacheServerUrl}Atlas/${l}/WebGL/merged_image.pvr`",
+          "replace": "`${n.CacheServerUrl}Atlas/${l}/merged_image.png`",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "js/common~GD.78a09702.js",
+      "replacements": [
+        {
+          "find": "`${i.CacheServerUrl}Atlas/${l}/WebGL/merged_image.pvr`",
+          "replace": "`${i.CacheServerUrl}Atlas/${l}/merged_image.png`",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

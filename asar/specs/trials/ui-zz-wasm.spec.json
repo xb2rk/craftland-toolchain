@@ -1,0 +1,32 @@
+{
+  "id": "ui-zz-wasm",
+  "title": "Optional hash-pinned EditorApp timing counters for LoadUI",
+  "risk": "medium",
+  "files": [
+    {
+      "path": "chunk:8349",
+      "replacements": [
+        {
+          "find": "window.UnityLoader={instantiate:(i,r,n)=>{",
+          "replace": "globalThis.__fcU4=(()=>{\n const active=new WeakMap();\n function url(original){\n  try{\n   if(!original.endsWith(\"/EditorApp.wasm\")||process.env.FCC_UI_WASM===\"0\")return original;\n   const fs=require(\"fs\"),path=require(\"path\"),crypto=require(\"crypto\");\n   const dir=path.join(process.resourcesPath,\"LocalData\",\"EditorApp\",\"Build\");\n   const profile=path.join(dir,\"EditorApp.fc-u5.wasm\");\n   if(!fs.existsSync(profile))return original;\n   const digest=file=>crypto.createHash(\"sha256\").update(fs.readFileSync(file)).digest(\"hex\");\n   if(digest(path.join(dir,\"EditorApp.wasm\"))!==\"8e069aa3b6be5f35ebbd8e3794cee11ccbc22c980707da737def195d97fd2758\"||\n      digest(profile)!==\"e01be71c40f609740db9b78f155f846e8cc19dea2c9c6b4d856f5f76543b9204\")return original;\n   return original.slice(0,-5)+\".fc-u5.wasm\"\n  }catch{return original}\n }\n function wrap(instance,trace){\n  const id={};\n  try{\n   const asm=instance?.Module?.asm;\n   const labels=Object.keys(asm||{}).filter(k=>k.startsWith(\"fc_n_\")).map(k=>k.slice(5)).filter(k=>asm[\"fc_ms_\"+k]);\n   if(!asm?.fc_active||!labels.length){trace?.info?.({wasmProfile:false});return trace}\n   const snap=()=>labels.map(k=>[asm[\"fc_n_\"+k].value,asm[\"fc_ms_\"+k].value]);\n   function delta(a,b){\n    const result={};\n    for(let i=0;i<labels.length;i++){\n     const calls=b[i][0]-a[i][0];\n     if(calls)result[labels[i]]={calls,ms:Math.round((b[i][1]-a[i][1])*100)/100}\n    }\n    return result\n   }\n   const before=snap();\n   active.set(asm,id);\n   asm.fc_active.value=1;\n   let after,done=false;\n   const finish=()=>{\n    if(done)return;\n    done=true;\n    clearTimeout(timer);\n    const current=active.get(asm)===id;\n    if(current)asm.fc_active.value=0;\n    try{if(after)trace.info({wasmToFrame:current?delta(after,snap()):null})}catch{}\n   };\n   const timer=setTimeout(finish,100);\n   return {info(fields){\n    try{\n     after=snap();\n     fields.wasmProfile=true;\n     fields.wasm=delta(before,after);\n     if(typeof requestAnimationFrame===\"function\")requestAnimationFrame(finish);else finish()\n    }catch{}\n    trace.info(fields)\n   }}\n  }catch{return trace}\n }\n return {url,wrap}\n})();\nwindow.UnityLoader={instantiate:(i,r,n)=>{",
+          "count": 1
+        },
+        {
+          "find": "s.codeUrl=e+\".wasm\",s.symbolsUrl",
+          "replace": "s.codeUrl=globalThis.__fcU4.url(e+\".wasm\"),s.symbolsUrl",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "chunk:6867",
+      "replacements": [
+        {
+          "find": "if(n=n||this.defaultChannel,void 0==n)return;let i,s;",
+          "replace": "if(n=n||this.defaultChannel,void 0==n)return;if(e===\"LoadUI\"&&fcTrace?.info&&globalThis.__fcU4)fcTrace=globalThis.__fcU4.wrap(this.gameInstance,fcTrace);let i,s;",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

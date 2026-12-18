@@ -1,0 +1,22 @@
+{
+  "id": "startup-cache",
+  "title": "Stat-validated RAM cache for app:// install files only (background.js protocol handler). Fixed v2: declare __sc in createScheme body (v1 assigned undeclared var and broke startup).",
+  "risk": "medium",
+  "files": [
+    {
+      "path": "background.js",
+      "replacements": [
+        {
+          "find": "createScheme(e,t=__dirname){d.protocol.handle(e,(async n=>{",
+          "replace": "createScheme(e,t=__dirname){let __sc=new Map();d.protocol.handle(e,(async n=>{",
+          "count": 1
+        },
+        {
+          "find": "const l=await c.ReadFile($().join(a,i)).catch((t=>{t&&console.error(`Failed to read ${i} on ${e} protocol`,t)}));",
+          "replace": "const __p=$().join(a,i);let __hit=null,__key=\"\";try{const __st=c.StatSync?c.StatSync(__p):null;if(__st){__key=__p+\"|\"+__st.size+\"|\"+__st.mtimeMs,__hit=__sc.get(__key)||null}}catch(_){__key=\"\",__hit=null}const l=__hit||await c.ReadFile(__p).catch((t=>{t&&console.error(`Failed to read ${i} on ${e} protocol`,t)}));if(l&&__key&&l.length<8388608){if(__sc.size>4096)__sc.clear();__sc.set(__key,l)}",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

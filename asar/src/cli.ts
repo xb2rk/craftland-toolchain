@@ -34,7 +34,25 @@ import {
 } from "./specs/load";
 import { applySpecs } from "./specs/apply";
 import { formatAnchorReport, loadAnchorAllowlist } from "./specs/anchor";
+import { chunkMap } from "./specs/chunk";
+import {
+  DEFAULT_DUP_MAX_CHUNKS,
+  DEFAULT_MIN_LIT_LEN,
+  loadDupAllowlist,
+  pathResolver,
+  printDuplicateGateReport,
+  printDuplicateReport,
+  scanDuplicates,
+  windowTexts,
+} from "./specs/dupscan";
+import {
+  evaluateSignatures,
+  loadSignatureRegistry,
+  printSignatureReport,
+} from "./specs/signatures";
+import { stageCombined } from "./specs/stage";
 import { DENY_LIST, Spec, SpecError } from "./specs/types";
+import { auditModules } from "./loader/audit";
 import { generateLoaderSpec, LOADER_SPEC_ID } from "./loader/genSpec";
 import { syncPatchmods, SyncError } from "./loader/sync";
 import { verifyAnchors } from "./loader/verifyAnchors";
@@ -62,6 +80,8 @@ interface Flags {
   noSyntaxCheck: boolean;
   strictAnchors: boolean;
   allowRejected: boolean;
+  strictDupes: boolean;
+  strictSignatures: boolean;
   help: boolean;
   positional: string[];
   spec?: string;
@@ -85,6 +105,8 @@ function parseFlags(args: readonly string[]): Flags {
     noSyntaxCheck: false,
     strictAnchors: false,
     allowRejected: false,
+    strictDupes: false,
+    strictSignatures: false,
     help: false,
     positional: [],
     apply: false,
@@ -139,6 +161,12 @@ function parseFlags(args: readonly string[]): Flags {
         break;
       case "--allow-rejected":
         flags.allowRejected = true;
+        break;
+      case "--strict-dupes":
+        flags.strictDupes = true;
+        break;
+      case "--strict-signatures":
+        flags.strictSignatures = true;
         break;
       case "--spec":
         flags.spec = takeValue(i, arg);
@@ -204,7 +232,10 @@ function usage(): string[] {
     "  asar-tool build --stock <archive> --specs <dir> --out <archive> [flags]",
     "  asar-tool specs list <dir>",
     "  asar-tool specs validate <dir>",
+    "  asar-tool specs audit --stock <archive> --specs <dir> [--only <id>...] [--exclude <id>...]",
+    "  asar-tool specs stage --specs <master-dir> --out <staging-dir>",
     "  asar-tool loader gen-spec --runtime <dist/runtime> --out <loader.spec.json>",
+    "  asar-tool loader audit --stock <archive> --runtime <dist/runtime> [--specs <staged-specs-dir>]",
     "  asar-tool loader sync --source <dist/runtime> --dest <dir> [--apply] [--allow-live]",
     "  asar-tool loader verify-anchors --stock <archive> --spec <loader.spec.json>",
     "  asar-tool loader build --stock <archive> --spec <loader.spec.json> --out <archive>",
@@ -218,6 +249,8 @@ function usage(): string[] {
     "  --no-syntax-check      skip node --check on patched .js leaves",
     "  --strict-anchors       fail on short unallowlisted find anchors",
     "  --allow-rejected       allow ADR-004 deny-listed specs deliberately",
+    "  --strict-dupes         fail when uncovered duplicate candidates lack a dupscan-allowlist entry",
+    "  --strict-signatures    fail when signature dispositions are missing, stale or unsupported",
   ];
 }
 
@@ -324,7 +357,57 @@ function writeAtomic(path: string, data: Buffer): void {
   }
 }
 
+function runAuxGates(
+  specsDir: string,
+  selected: readonly Spec[],
+  blobs: ReadonlyMap<string, Buffer>,
+  io: CliIO,
+  opts: { strictDupes: boolean; strictSignatures: boolean },
+): void {
+  const chunks = chunkMap(blobs);
+  const texts = windowTexts(blobs);
+  const { results, replaceFileRecords } = scanDuplicates(
+    selected,
+    texts,
+    DEFAULT_MIN_LIT_LEN,
+    DEFAULT_DUP_MAX_CHUNKS,
+    pathResolver(blobs, chunks),
+  );
+  printDuplicateReport(
+    io.stdout,
+    results,
+    replaceFileRecords,
+    texts.size,
+    DEFAULT_MIN_LIT_LEN,
+    DEFAULT_DUP_MAX_CHUNKS,
+  );
+  const dupAllow = loadDupAllowlist(specsDir);
+  const nBadDup = printDuplicateGateReport(io.stdout, results, dupAllow ?? [], chunks);
+  if (opts.strictDupes && nBadDup > 0) {
+    throw new Error(
+      `--strict-dupes: ${nBadDup} uncovered duplicate candidate(s) lack a dupscan-allowlist entry (see report above); refusing to build`,
+    );
+  }
+  const reg = loadSignatureRegistry(specsDir);
+  if (opts.strictSignatures && !reg) {
+    throw new Error(`--strict-signatures set but no signatures.json in ${specsDir}`);
+  }
+  if (reg) {
+    const rep = evaluateSignatures(selected, blobs, chunks, reg);
+    const nBad = printSignatureReport(rep, io.stdout);
+    if (opts.strictSignatures && nBad > 0) {
+      throw new Error(
+        `--strict-signatures: ${nBad} signature disposition problem(s) (see report above); refusing to build`,
+      );
+    }
+  }
+}
+
 function buildArchive(flags: Flags, io: CliIO): number {
+  return runBuildArchive(flags, io);
+}
+
+function runBuildArchive(flags: Flags, io: CliIO): number {
   if (!flags.stock || !flags.specs || !flags.out) {
     throw new Error("build requires --stock, --specs and --out");
   }
@@ -361,6 +444,11 @@ function buildArchive(flags: Flags, io: CliIO): number {
       );
     }
   }
+
+  runAuxGates(flags.specs, selected, blobs, io, {
+    strictDupes: flags.strictDupes,
+    strictSignatures: flags.strictSignatures,
+  });
 
   const applied = applySpecs(selected, blobs, {
     repoRoot: process.cwd(),
@@ -529,6 +617,18 @@ function loaderCommand(flags: Flags, io: CliIO): number {
     });
     return 0;
   }
+  if (action === "audit") {
+    if (!flags.stock || !flags.runtime) {
+      throw new Error("loader audit requires --stock and --runtime");
+    }
+    const result = auditModules({
+      stockPath: flags.stock,
+      runtimeDir: flags.runtime,
+      specsDir: flags.specs,
+      out: io.stdout,
+    });
+    return result.ok ? 0 : 1;
+  }
   if (action === "verify-anchors") {
     if (!flags.stock || !flags.spec) {
       throw new Error("loader verify-anchors requires --stock and --spec");
@@ -568,8 +668,85 @@ function loaderCommand(flags: Flags, io: CliIO): number {
   throw new Error(`unknown loader action ${JSON.stringify(action ?? "")}`);
 }
 
+function auditSpecs(flags: Flags, io: CliIO): number {
+  if (!flags.stock || !flags.specs) {
+    throw new Error("specs audit requires --stock and --specs");
+  }
+  const stock = readFileSync(flags.stock);
+  const parsed = parseAsar(stock);
+  const blobs = extractBlobs(parsed, stock);
+  const unchanged = verifyUnchanged(stock);
+  io.stdout(`stock: ${flags.stock}`);
+  io.stdout(`stock size: ${stock.length} bytes  sha256: ${sha256(stock)}`);
+  io.stdout(
+    `leaves: ${parsed.leaves.size}  unchanged_repack=${unchanged ? "byte-identical" : "MISMATCH"}`,
+  );
+  const { selected, skipped } = readSpecSelection(flags.specs, flags.only, flags.exclude);
+  io.stdout(`specs: ${selected.length} selected, ${skipped.length} skipped`);
+  const denied = selected.filter((spec) => DENY_LIST.has(spec.id)).map((spec) => spec.id);
+  if (denied.length > 0) {
+    io.stdout(`deny-listed selected: ${denied.join(", ")}`);
+  }
+  let problems = unchanged ? 0 : 1;
+
+  const allow = loadAnchorAllowlist(flags.specs);
+  const anchor = formatAnchorReport(selected, allow ?? []);
+  for (const line of anchor.lines) {
+    io.stdout(line);
+  }
+  if (allow !== null) {
+    problems += anchor.unallowlisted;
+  }
+
+  const chunks = chunkMap(blobs);
+  const texts = windowTexts(blobs);
+  const { results, replaceFileRecords } = scanDuplicates(
+    selected,
+    texts,
+    DEFAULT_MIN_LIT_LEN,
+    DEFAULT_DUP_MAX_CHUNKS,
+    pathResolver(blobs, chunks),
+  );
+  printDuplicateReport(
+    io.stdout,
+    results,
+    replaceFileRecords,
+    texts.size,
+    DEFAULT_MIN_LIT_LEN,
+    DEFAULT_DUP_MAX_CHUNKS,
+  );
+  const dupAllow = loadDupAllowlist(flags.specs);
+  const nBadDup = printDuplicateGateReport(io.stdout, results, dupAllow ?? [], chunks);
+  if (dupAllow !== null) {
+    problems += nBadDup;
+  } else {
+    io.stdout(`dupscan gate: no dupscan-allowlist.json in ${flags.specs}`);
+  }
+
+  const reg = loadSignatureRegistry(flags.specs);
+  if (reg) {
+    const rep = evaluateSignatures(selected, blobs, chunks, reg);
+    problems += printSignatureReport(rep, io.stdout);
+  } else {
+    io.stdout(`signature dispositions: no signatures.json in ${flags.specs}`);
+  }
+  io.stdout(`audit problems: ${problems}`);
+  return problems === 0 ? 0 : 1;
+}
+
 function specsCommand(flags: Flags, io: CliIO): number {
   const action = flags.positional[0];
+  if (action === "audit") {
+    return auditSpecs(flags, io);
+  }
+  if (action === "stage") {
+    if (!flags.specs || !flags.out) {
+      throw new Error("specs stage requires --specs and --out");
+    }
+    stageCombined(flags.specs, flags.out);
+    io.stdout(`staged spec catalog: ${flags.out}`);
+    return 0;
+  }
   const dir = flags.positional[1];
   if (!action || !dir) {
     throw new Error("specs requires an action and directory: specs list|validate <dir>");
