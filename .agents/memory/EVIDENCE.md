@@ -443,6 +443,12 @@
 - **Ngày:** 2026-12-18. `typeIDOfSource` intern derived func class on-demand trong symbol phase (params/locals/fields dùng chung ID như stock thay vì FuncPoint carrier); `preInternAssemblyFieldTypes` intern trước freeze ở cả manifest và witness replay; comparator thêm `bindAssemblyFieldTypes` bind TypeProp func IDs theo cùng class key. Bump producer `0.1.0-r6 -> 0.1.0-r7` để invalidate cache/golden (identity golden cập nhật).
 - **Gate:** StealAPet parity equal 301/301; bốn project chính equal (PVZ 323, DigAPet 257, fish-it 526, LethalRun 116); `crafttool verify` OK; corpus + reject OK. Còn lại: plantsvspet đúng 1 diff graph `Client_WeatherMgr` (local `uiWeather`: stock script-type ID 22 vs candidate derived intern) — cần truy vết bộ cấp phát script-type của stock.
 
+## E-038 - Stock cấp script/alias type node ID bằng counter toàn cục trong MergeAlias
+
+- **Ngày:** 2026-12-18. REA decompile `fcg_parser/src.(*AliasCompilerHelper)._MergeAlias` (`0x8251c0`, `AliasCompilerHelper.go:114`) cho thấy khi tạo alias/type node mới, stock gán `id = DAT_00f384c8 + 1` rồi ghi ngược counter toàn cục; node được bọc bằng `AliasTypeTreeNode` với `realNode` trỏ về chính nó. `EnterGraphDecl` (`0x879060`) chỉ đăng ký tên graph vào `refScriptMapping`/kiểm tra trùng, không cấp ID.
+- **Ý nghĩa:** ID script/derived type ở stock phụ thuộc thứ tự duyệt/merge (allocation-order state), không phải hash nội dung. Đây là nguyên nhân cơ chế của diff còn lại ở plantsvspet (local `entity<Client_UIWeather graph>` có type ID stock 22 nhưng candidate dùng derived hash ID). Candidate chỉ an toàn khi mọi ID như vậy được bind bằng key cấu trúc chung hoặc được emit như metadata khai báo.
+- **Raw:** `evidence/oracle/2026-12-18/compiler-p0-probe/text81.txt`, `text82.txt`, `rea-evidence-bundle5.json` (local, ngoài git).
+
 ## Mẫu ghi mới
 
 ```text
