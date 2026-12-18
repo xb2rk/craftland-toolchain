@@ -51,3 +51,32 @@
   - Live Studio hash sau B1 trùng khít `live-sha256.txt` (app.asar, EditorApp.wasm, GameApp.wasm không đổi).
 - **Kết luận:** Gate B1 đạt: loader host parity chạy trên built JS, candidate loader-only verify đủ 7 nhóm check, không sửa live Studio. Module `warn-off` đã port kèm unit test; 7 module còn lại + 6 test đơn vị chuyển B2 cùng spec port.
 - **Fixture/test cập nhật:** `asar/runtime/**`, `asar/src/loader/**`, `asar/src/util/path.ts`, `asar/src/build/**`, `asar/src/cli.ts`, `asar/src/specs/load.ts`, `asar/test/loader/*.test.ts`, `asar/tsconfig.runtime.json`, `asar/tsconfig.modules.json`, `asar/package.json`.
+
+## E-TB-003 - B2 module runtime đầy đủ + spec catalog + signature/dupscan/anchor/module audit gates
+
+- **Ngày:** 2026-12-18
+- **Mục tiêu:** port 7 module runtime còn lại sang TypeScript kèm harness + differential oracle; port signature/dupscan/stage gates và catalog spec; chứng minh active-set candidate build + strict gates trên bản copy stock live mà không sửa live Studio.
+- **Thay đổi chính:**
+  - `runtime/modules/{_proto-scan,log-method-filters,cache-uptodate,freeze-guard,read-probe,startup-cache,compile-dedupe}.ts` (CommonJS export function; TS → `dist/runtime/modules/*.js`); `runtime/manifest.json` đủ 7 module + `stockPackage` 1.20.4813431, options `compile-dedupe.hostModuleId=87188`, `cache-uptodate.moduleId=80115`, `log-method-filters.moduleId=93161`; `read-probe` giữ dormant/opt-in bằng sentinel `read-probe.enabled` như cũ. `runtime/types.d.ts` cho `PatchmodApi.log` optional.
+  - `src/specs/{signatures,dupscan,stage}.ts` port đầy đủ signature registry/evaluate/report + dupscan/allowlist + stage/trial/validate catalog.
+  - `src/loader/audit.ts` + CLI `loader audit --stock --runtime [--specs]` (24 check: module files, helper, moduleId hint, DI container/token/factory/token name, loader disposition + marker).
+  - CLI `build` thêm `--strict-dupes`, `--strict-signatures` (cùng `--strict-anchors`); `specs audit --stock --specs [--only/--exclude]`; `specs stage --specs --out`.
+  - `asar/specs/`: copy catalog cũ (18 root spec + 11 trials + 11 superseded + aux `active.json`, `anchor-allowlist.json`, `dupscan-allowlist.json`, `signatures.json`), regenerate `loader.spec.json` từ TS snippets; `specs validate` OK (18 spec).
+  - Test mới: `test/gates.test.ts` (signature/dupscan/allowlist), `test/loader/modules.test.ts` (7 harness module trên built JS), `test/loader/differential.test.ts` (8 module so JS cũ vs TS mới; oracle ngoài repo, skip nếu thiếu), `test/loader/audit.test.ts`, `test/specsCli.test.ts`.
+- **Lệnh (chạy trong `asar/`):**
+  - `npm run check` (typecheck + build + test)
+  - `node dist/src/cli.js specs stage --specs specs --out ..\evidence\track-b\work\_specs`
+  - `node dist/src/cli.js specs audit --stock ..\evidence\track-b\stock\app-50f8678c.asar --specs ..\evidence\track-b\work\_specs`
+  - `node dist/src/cli.js loader audit --stock ..\evidence\track-b\stock\app-50f8678c.asar --runtime dist\runtime --specs ..\evidence\track-b\work\_specs`
+  - `node dist/src/cli.js build --stock ..\evidence\track-b\stock\app-50f8678c.asar --specs ..\evidence\track-b\work\_specs --out ..\evidence\track-b\work\app.active-candidate.asar --extracted-dir ..\evidence\track-b\work\extracted-active --strict-anchors --strict-dupes --strict-signatures`
+  - `node dist/src/cli.js loader sync --source dist\runtime --dest ..\evidence\track-b\work\_patchmods` (dry-run)
+  - Log ngoài Git: `evidence/track-b/logs/{specs-audit,b2-stage,b2-active-build,module-audit,b2-sync-dryrun}.txt`, `b2-active-diff.json`, `live-sha256-after-b2.txt`.
+- **Kết quả:**
+  - `npm run check`: **typecheck sạch; 72/72 test pass**. Differential oracle: 8/8 module khớp hành vi với JS cũ (gồm fail-safe, allowlist, TTL, DI pre/post, strict preview, bypass, sentinel dormant, console filter).
+  - `specs audit` stock `50f8678c`: **audit problems 0** — 24 selected / 5 skipped; anchor lint 24 short allowlisted / 0 unallowlisted; dupscan 18 replacement `duplicate-found-unpatched`, 28 uncovered / 28 allowlisted / 0 unallowlisted; signatures 26 hit / 0 missing / 0 stale.
+  - `loader audit`: **24/24 check pass**, 0 failure (gồm compile-dedupe DI module 32492 → 4 hit, token 95228/factory 71727 → 3 hit, token name `reserved.mod.ugclanguage`, cache-uptodate 80115 → chunk:8349, log-method-filters 93161 → chunk:6867 + name:gameview; loader dispositions + markers khớp).
+  - Active-set build với cả 3 strict gate: **pass**; candidate `a10fa55cf0d20dc542f3350a27e384c3d39b2a4919a49d5ab3ec093e0c7191c6`, 71.811.697 bytes (delta **+60.162**), 630 leaf, 11 leaf patched, reparse mismatch 0, extracted 11 leaf, `node --check` 11/11 pass. Danh sách leaf + size delta ở `b2-active-diff.json` (background.js +5365, editorview +18334, gameview +8860, index +8727, common~E +1005, common~ED +3271, common~. +11407, common~LGP -55, 1370 +490, 6907 +36, 8734 +378).
+  - `loader sync` dry-run: plan 9 file (manifest.json 1035 bytes + 7 module + `_proto-scan.js` 1939 bytes; note `_proto-scan.js` không khai báo manifest nhưng sẽ sync verbatim và loader nạp qua relative require).
+  - Live Studio hash sau B2 trùng `live-sha256.txt`: `app.asar` `50f8678c…` 71.751.535, `EditorApp.wasm` `8e069aa3…` 49.831.350, `GameApp.wasm` `b2ef54b7…` 122.463.715 — không đổi.
+- **Kết luận:** Gate B2 đạt: toàn bộ module runtime TS có harness + differential parity, catalog spec staged/audit 0 problem, active-set candidate verify fail-closed với strict gates, live Studio không bị chạm. Tiếp theo B4 (WASM lab — blocker WABT chưa có) / B5 devtools, hoặc thử nghiệm cải tiến có kiểm soát sau B2.
+- **Fixture/test cập nhật:** `asar/runtime/modules/*.ts`, `asar/runtime/{manifest.json,types.d.ts}`, `asar/src/specs/{signatures,dupscan,stage}.ts`, `asar/src/loader/audit.ts`, `asar/src/cli.ts`, `asar/specs/**`, `asar/test/{gates,specsCli}.test.ts`, `asar/test/loader/{modules,differential,audit,manifest}.test.ts`, docs plan/README.
