@@ -46,10 +46,7 @@ test("specs stage/audit and build gates work together on a synthetic catalog", (
     const master = join(dir, "master");
     mkdirSync(join(master, "trials"), { recursive: true });
     writeFileSync(join(master, "loader.spec.json"), loaderSpec);
-    writeFileSync(
-      join(master, "active.json"),
-      JSON.stringify({ selected: ["loader"] }),
-    );
+    writeFileSync(join(master, "active.json"), JSON.stringify({ selected: ["loader"] }));
     writeFileSync(
       join(master, "trials", "trial.spec.json"),
       JSON.stringify({
@@ -87,17 +84,17 @@ test("specs stage/audit and build gates work together on a synthetic catalog", (
     assert.ok(res.out.some((line) => line === "audit problems: 0"));
 
     res = collect();
-    assert.equal(
-      run(["specs", "stage", "--specs", master], res.io),
-      1,
-    );
+    assert.equal(run(["specs", "stage", "--specs", master], res.io), 1);
     assert.match(res.err.join("\n"), /specs stage requires --specs and --out/);
 
     // Staging without a loader spec fails catalog validation.
     const broken = join(dir, "broken");
     mkdirSync(broken);
     res = collect();
-    assert.equal(run(["specs", "stage", "--specs", broken, "--out", join(dir, "broken-out")], res.io), 1);
+    assert.equal(
+      run(["specs", "stage", "--specs", broken, "--out", join(dir, "broken-out")], res.io),
+      1,
+    );
     assert.match(res.err.join("\n"), /loader spec missing in staging/);
 
     // --strict-dupes refuses unlallowlisted duplicates; default build succeeds.

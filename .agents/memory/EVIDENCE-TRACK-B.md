@@ -125,3 +125,31 @@
   - Live Studio hash không đổi.
 - **Kết luận:** giữ cả hai cải tiến; divergence duy nhất ở capacity eviction (đã có test riêng), các scenario thường vẫn parity với JS cũ.
 - **Fixture/test cập nhật:** `asar/runtime/modules/{freeze-guard,startup-cache}.ts`, `asar/test/loader/modules.test.ts`.
+
+## E-TB-006 - Audit install/build/test, prettier và đối chiếu bản gốc
+
+- **Ngày:** 2026-12-18
+- **Mục tiêu:** kiểm tra độ đầy đủ của test/install/build so với bản gốc; sửa các gap thuộc phạm vi Track B; ghi rõ phần còn thiếu.
+- **Việc đã làm:**
+  - Clean install thật trong bản copy tạm không có `node_modules`/`dist`: `npm ci && npm run check` cho `asar` và `lab/wasm`.
+  - `asar/test/archive.test.ts`: thêm 2 test port coverage từ Go `asar_test.go` — chấp nhận zero-size leaf share offset; reject archive truncated/gapped/too-small.
+  - Chạy prettier 3.10.3 theo root config trên toàn bộ path Track B: sửa 21 file lệch format (gồm TS, `asar/specs/signatures.json`, plan). `signatures.json` chỉ đổi format, semantic JSON bằng bản cũ.
+  - `asar/README.md`, `lab/wasm/README.md`: bổ sung quickstart cài đặt/build/check từ clone sạch, yêu cầu Node/npm, env test đầy đủ, full pipeline command, ghi rõ output ngoài live và gap đã biết.
+  - Đối chiếu old oracle ngoài repo: dựng layout tạm `evidence/track-b/work/harness-run2` (old harnesses/runtime/specs/tools) + build trial-extended candidate bằng TS CLI từ full root+trials; chạy 24 harness cũ.
+- **Lệnh/log ngoài Git:**
+  - `evidence/track-b/logs/install-build-audit.txt`
+  - `evidence/track-b/logs/trial-build.txt`, `harnesses-old-on-new-trial.txt`, `harnesses-old-on-new-v2.txt`, `harnesses-old-on-new.txt`
+  - `evidence/track-b/work/trial-run/app.trial.asar` sha256 `228bb05a2d80a91ff5ce9ffec93ae0af757bcd3380cc0f62a9159ae455db4b31` (build từ stock copy, không ghi live).
+- **Kết quả:**
+  - Trong worktree đủ stock+oracle+staged specs: `asar` **76/76 pass**, typecheck sạch; differential 8/8; `lab/wasm` **10/10 pass**.
+  - Clean copy không có artifact ngoài Git: `asar` **65 pass / 11 skip / 0 fail** (11 test stock/differential skip có chủ đích); `lab/wasm` 10/10.
+  - Prettier check toàn bộ path Track B: sạch.
+  - Old harness ad-hoc: **24/24 pass** trên trial-extended candidate (active-set chỉ 20/24 vì 4 harness cần trial spec không nằm trong `active.json`: `harness_r16_u4`, `harness_rg_runtime`, `harness_trial_atlas_sub`, `harness_ui_yield`).
+  - Live Studio hash sau audit trùng baseline: `app.asar` `50f8678c…`, `EditorApp.wasm` `8e069aa3…`, `GameApp.wasm` `b2ef54b7…`; không ghi live.
+- **Gap còn lại so với bản gốc (chưa làm):**
+  - Test/tooling gốc chưa port vào `npm run check`: 24 feature harnesses, COW equivalence test (`accept.GenerateCowTest`), synthetic-stock generator/replay (`loader.GenerateSyntheticStock`), Go fuzz/bench (`fuzz_bench_test.go`, `dupscan_bench_test.go`), synthetic/loader test tương ứng.
+  - CLI parity: `build --dry-run`, `--min-lit-len`, `--dup-max-chunks`, default stock discovery qua env/live, `loader gen-spec --check`/`--loader-dir`, alias `loader verify`/`loader anchors`, tên `asar validate`/`asar list` specs.
+  - Release integration: verify release manifest/pin hash + runtime inventory (old `verify_asar.go`) chưa có trong unit TS.
+  - Root `crafttool verify`/`.github/workflows/verify.yml` chưa chạy `asar`/`lab/wasm` unit checks (Track B không sở hữu `tools/`/`.github/`); root CI chỉ mới pass phần prettier sau khi format.
+  - B3 publish package runtime gate chưa mở (theo kế hoạch); B4 WABT decompile/audit + benchmark E2E (thiếu fixture + PVRTexTool); B5 devtools deferred D-011; live Studio trial chưa làm (chỉ trên copy khi được duyệt).
+- **Kết luận:** gate unit hiện tại đầy đủ cho phần đã port (core/loader/runtime/spec catalog/lab binary) và install/build tài liệu hóa đầy đủ; chưa ngang bằng 100% battery verify của bản gốc (feature harness/COW/synthetic/release/CI integration), đã liệt kê rõ trong plan.

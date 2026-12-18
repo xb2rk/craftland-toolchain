@@ -273,8 +273,7 @@ export function scanDuplicates(
       const exact = record.find !== "" && text.includes(record.find);
       const isCandidate =
         exact ||
-        (matched.length > 0 &&
-          (record.distinctiveLiterals.length <= 1 || matched.length >= 2));
+        (matched.length > 0 && (record.distinctiveLiterals.length <= 1 || matched.length >= 2));
       if (!isCandidate) {
         continue;
       }
@@ -378,8 +377,7 @@ export function printDuplicateReport(
     const runes = Array.from(r.find);
     out(`    find[:110]=${JSON.stringify(runes.slice(0, 110).join(""))}`);
     for (const c of r.candidates) {
-      const tag =
-        c.coveredBy.length > 0 ? `covered_by=${c.coveredBy.join(",")}` : "UNPATCHED";
+      const tag = c.coveredBy.length > 0 ? `covered_by=${c.coveredBy.join(",")}` : "UNPATCHED";
       out(
         `    candidate ${c.chunk} matched=${quoteList(c.matchedLiterals)} exact=${c.exact} ${tag}`,
       );
@@ -390,8 +388,7 @@ export function printDuplicateReport(
   for (const r of results) {
     const cand = r.candidates
       .map((c) => {
-        const tag =
-          c.coveredBy.length > 0 ? `covered:${c.coveredBy.join(",")}` : "UNPATCHED";
+        const tag = c.coveredBy.length > 0 ? `covered:${c.coveredBy.join(",")}` : "UNPATCHED";
         return `${c.chunk}[${tag}]`;
       })
       .join(", ");

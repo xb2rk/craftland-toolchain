@@ -56,11 +56,7 @@ export function reader(data: Buffer): Reader {
 export function extended(section: Buffer, extra: Buffer[]): Buffer {
   const sectionReader = reader(section);
   const count = sectionReader.num();
-  return cat(
-    u(count + extra.length),
-    sectionReader.take(sectionReader.remaining()),
-    ...extra,
-  );
+  return cat(u(count + extra.length), sectionReader.take(sectionReader.remaining()), ...extra);
 }
 
 /** Read every wasm section, preserving order; rejects duplicate ids. */

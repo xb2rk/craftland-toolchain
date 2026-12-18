@@ -90,8 +90,7 @@ export function run(argv: readonly string[], io: CliIO = DEFAULT_IO): number {
       }
       const data = readFileSync(resolve(flags.input));
       const names = JSON.parse(readFileSync(resolve(flags.symbols), "utf8")) as
-        | string[]
-        | Record<string, string>;
+        string[] | Record<string, string>;
       if (typeof names !== "object" || names === null) {
         throw new Error("symbols JSON must be an array or numeric-key object");
       }

@@ -55,7 +55,10 @@ test("textureFiles only keeps complete PVR triples and sorts by bytes", () => {
       groups.map((group) => group.id),
       ["small", "big"],
     );
-    assert.deepEqual(groups[0]?.files.map((file) => file.endsWith(".pvr")), [true, true, true]);
+    assert.deepEqual(
+      groups[0]?.files.map((file) => file.endsWith(".pvr")),
+      [true, true, true],
+    );
     assert.equal(groups[0]?.bytes, 30);
   } finally {
     rmSync(root, { recursive: true, force: true });

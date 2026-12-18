@@ -71,8 +71,18 @@ test("auditModules reports missing module files and unavailable bindings", () =>
       JSON.stringify({
         version: 1,
         modules: [
-          { id: "cache-uptodate", file: "modules/cache-uptodate.js", contexts: ["renderer"], options: { moduleId: 80115 } },
-          { id: "compile-dedupe", file: "modules/compile-dedupe.js", contexts: ["renderer"], options: { hostModuleId: 87188 } },
+          {
+            id: "cache-uptodate",
+            file: "modules/cache-uptodate.js",
+            contexts: ["renderer"],
+            options: { moduleId: 80115 },
+          },
+          {
+            id: "compile-dedupe",
+            file: "modules/compile-dedupe.js",
+            contexts: ["renderer"],
+            options: { hostModuleId: 87188 },
+          },
         ],
       }),
     );

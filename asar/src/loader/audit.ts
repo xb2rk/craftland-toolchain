@@ -209,11 +209,7 @@ export function auditModules(options: ModuleAuditOptions): ModuleAuditResult {
           const text = (blobs.get(leaf) as Buffer).toString("utf8");
           const markers = sig.markers ?? [];
           const allMarkers = markers.length > 0 && markers.every((marker) => text.includes(marker));
-          record(
-            `loader disposition markers ${disp.signature}`,
-            allMarkers,
-            markers.join(" | "),
-          );
+          record(`loader disposition markers ${disp.signature}`, allMarkers, markers.join(" | "));
         }
       }
     }
@@ -221,6 +217,8 @@ export function auditModules(options: ModuleAuditOptions): ModuleAuditResult {
     out("signature dispositions: skipped (pass --specs to audit loader dispositions)");
   }
 
-  out(`module audit: ${checks.length - failures.length}/${checks.length} checks pass, ${failures.length} failure(s)`);
+  out(
+    `module audit: ${checks.length - failures.length}/${checks.length} checks pass, ${failures.length} failure(s)`,
+  );
   return { ok: failures.length === 0, checks, failures };
 }

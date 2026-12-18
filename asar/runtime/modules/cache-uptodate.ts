@@ -83,7 +83,8 @@ function cacheUpToDate(api: PatchmodApi): void {
     if (!(si.mtimeMs <= so.mtimeMs)) return fail("source-newer");
     const snap = JSON.parse(fs.readFileSync(o, "utf8"));
     if (!snap || !snap.files) return fail("snap-unparseable");
-    if (!snap.files.every((f: any) => fs.existsSync(i + f.path))) return fail("snap-output-missing");
+    if (!snap.files.every((f: any) => fs.existsSync(i + f.path)))
+      return fail("snap-output-missing");
     if (
       (typeof t.__infoMd5 !== "string" || t.__infoMd5.length === 0) &&
       typeof snap.infoMd5 === "string"

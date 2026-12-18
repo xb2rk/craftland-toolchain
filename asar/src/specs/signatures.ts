@@ -63,7 +63,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function rejectUnknownFields(raw: Record<string, unknown>, allowed: readonly string[], where: string): void {
+function rejectUnknownFields(
+  raw: Record<string, unknown>,
+  allowed: readonly string[],
+  where: string,
+): void {
   for (const key of Object.keys(raw)) {
     if (!allowed.includes(key)) {
       throw new SpecError(`${where}: unknown field ${JSON.stringify(key)}`);
@@ -100,7 +104,10 @@ export function validateSignatureRegistry(raw: unknown): SignatureRegistry {
     ids.add(item.id);
     const moduleIds = item.moduleIds === undefined ? [] : item.moduleIds;
     const markers = item.markers === undefined ? [] : item.markers;
-    if (!Array.isArray(moduleIds) || moduleIds.some((id) => typeof id !== "number" || !Number.isInteger(id))) {
+    if (
+      !Array.isArray(moduleIds) ||
+      moduleIds.some((id) => typeof id !== "number" || !Number.isInteger(id))
+    ) {
       throw new SpecError(`${where}: moduleIds must be integers`);
     }
     if (!Array.isArray(markers) || markers.some((marker) => typeof marker !== "string")) {
@@ -119,7 +126,10 @@ export function validateSignatureRegistry(raw: unknown): SignatureRegistry {
         throw new SpecError(`signature ${JSON.stringify(item.id)}: empty marker`);
       }
     }
-    if (item.specs !== undefined && (!Array.isArray(item.specs) || item.specs.some((s) => typeof s !== "string"))) {
+    if (
+      item.specs !== undefined &&
+      (!Array.isArray(item.specs) || item.specs.some((s) => typeof s !== "string"))
+    ) {
       throw new SpecError(`${where}: specs must be strings`);
     }
     if (item.note !== undefined && typeof item.note !== "string") {
@@ -143,14 +153,22 @@ export function validateSignatureRegistry(raw: unknown): SignatureRegistry {
     if (!isRecord(item)) {
       throw new SpecError(`${where}: must be an object`);
     }
-    rejectUnknownFields(item, ["signature", "chunk", "moduleId", "disposition", "reason", "loaderModule"], where);
+    rejectUnknownFields(
+      item,
+      ["signature", "chunk", "moduleId", "disposition", "reason", "loaderModule"],
+      where,
+    );
     if (typeof item.signature !== "string" || !ids.has(item.signature)) {
       throw new SpecError(`${where}: unknown signature ${JSON.stringify(item.signature)}`);
     }
     if (typeof item.chunk !== "string" || item.chunk === "") {
       throw new SpecError(`${where} (${item.signature}): missing chunk`);
     }
-    if (typeof item.moduleId !== "number" || !Number.isInteger(item.moduleId) || item.moduleId < 0) {
+    if (
+      typeof item.moduleId !== "number" ||
+      !Number.isInteger(item.moduleId) ||
+      item.moduleId < 0
+    ) {
       throw new SpecError(`${where} (${item.signature}): negative or non-integer moduleId`);
     }
     const disposition = item.disposition;
@@ -163,7 +181,10 @@ export function validateSignatureRegistry(raw: unknown): SignatureRegistry {
         `${where} (${item.signature}): disposition must be patched|accepted-miss|loader, got ${JSON.stringify(disposition)}`,
       );
     }
-    if (disposition === DISPOSITION_ACCEPTED_MISS && (typeof item.reason !== "string" || item.reason === "")) {
+    if (
+      disposition === DISPOSITION_ACCEPTED_MISS &&
+      (typeof item.reason !== "string" || item.reason === "")
+    ) {
       throw new SpecError(
         `${where} (${item.signature} ${item.chunk}#${item.moduleId}): accepted-miss requires a reason`,
       );
@@ -230,7 +251,7 @@ export function loadSignatureRegistry(dir: string): SignatureRegistry | null {
 }
 
 const WEBPACK_MODULE_RE =
-  /(?:^|[{,])\s*"?(\d+)"?\s*:\s*(?:async\s*)?(?:\((?:[^(){}]*)\)\s*=>|function\s*\((?:[^(){}]*)\))\s*\{/gd;
+  /(?:^|[{,])\s*"?(\d+)"?\s*:\s*(?:async\s*)?(?:\((?:[^(){}]*)\)\s*=>|function\s*\((?:[^(){}]*)\))\s*\{/dg;
 
 function matchBrace(masked: Buffer, open: number): { end: number; ok: boolean } {
   let depth = 0;
@@ -280,11 +301,7 @@ function regexAllowingKeyword(word: string): boolean {
 
 function isJSIdentStart(c: number): boolean {
   return (
-    c === 0x5f ||
-    c === 0x24 ||
-    (c >= 0x61 && c <= 0x7a) ||
-    (c >= 0x41 && c <= 0x5a) ||
-    c >= 0x80
+    c === 0x5f || c === 0x24 || (c >= 0x61 && c <= 0x7a) || (c >= 0x41 && c <= 0x5a) || c >= 0x80
   );
 }
 
@@ -335,7 +352,9 @@ export function maskJS(text: Buffer): Buffer {
       }
     }
   };
-  const stack: MaskFrame[] = [{ template: false, subst: false, depth: 0, lastValue: false, hasLast: false }];
+  const stack: MaskFrame[] = [
+    { template: false, subst: false, depth: 0, lastValue: false, hasLast: false },
+  ];
   let i = 0;
   while (i < b.length) {
     if (stack[stack.length - 1]!.template) {

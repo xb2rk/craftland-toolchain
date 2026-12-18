@@ -50,7 +50,10 @@ test("instrument rejects a wrong pin and unknown target counts", () => {
 });
 
 test("pinned hashes and target maps match the old lab tools", () => {
-  assert.equal(editorSourceHash, "8e069aa3b6be5f35ebbd8e3794cee11ccbc22c980707da737def195d97fd2758");
+  assert.equal(
+    editorSourceHash,
+    "8e069aa3b6be5f35ebbd8e3794cee11ccbc22c980707da737def195d97fd2758",
+  );
   assert.equal(gameSourceHash, "b2ef54b75b61bfa57202c9bada33429f35bf3935baa4ee54bd51aea745c089b9");
   assert.deepEqual(editorTargets, {
     65599: "localPosition",

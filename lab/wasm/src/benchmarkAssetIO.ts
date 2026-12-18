@@ -120,7 +120,10 @@ export function textureFiles(root: string, limit: number): TextureGroup[] {
   groups.sort((a, b) => a.bytes - b.bytes || a.id.localeCompare(b.id));
   const count = Math.min(groups.length, limit);
   assert(count > 0, "No complete PVR groups in " + cache);
-  return Array.from({ length: count }, (_, index) => groups[Math.floor((index * groups.length) / count)] as TextureGroup);
+  return Array.from(
+    { length: count },
+    (_, index) => groups[Math.floor((index * groups.length) / count)] as TextureGroup,
+  );
 }
 
 export function textureHost(
@@ -188,7 +191,12 @@ export async function textureTrial(
   mode: "files" | "ram",
 ): Promise<{ stats: TextureStats; blobs: Buffer[] }> {
   const stats: TextureStats = { platforms: 0, pvrMs: 0, readMs: 0, failures: 0 };
-  const host = textureHost(fixture.code, fixture.root, fixture.buffers ?? new Map(), mode === "ram");
+  const host = textureHost(
+    fixture.code,
+    fixture.root,
+    fixture.buffers ?? new Map(),
+    mode === "ram",
+  );
   const blobs: any[] = [];
   let yieldAt = performance.now() + 16;
   for (const group of fixture.groups) {
@@ -343,7 +351,9 @@ export async function execute(jobs: Job[]): Promise<JobResult[]> {
     });
     let readyDone!: () => void;
     let readyFail!: (error: Error) => void;
-    ready.push(new Promise<void>((resolve, reject) => ((readyDone = resolve), (readyFail = reject))));
+    ready.push(
+      new Promise<void>((resolve, reject) => ((readyDone = resolve), (readyFail = reject))),
+    );
     results.push(
       new Promise<JobResult>((resolve, reject) => {
         child.on("message", (message: any) => (message.ready ? readyDone() : resolve(message)));

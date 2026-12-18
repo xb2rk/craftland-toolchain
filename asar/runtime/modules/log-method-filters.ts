@@ -49,8 +49,7 @@ function logMethodFilters(api: PatchmodApi): void {
             if (
               e &&
               typeof e.locKey === "string" &&
-              (e.locKey.toLowerCase().includes("missing") ||
-                e.locKey.includes("referenced script"))
+              (e.locKey.toLowerCase().includes("missing") || e.locKey.includes("referenced script"))
             )
               return undefined;
             if (e && e.locParams && String(e.locParams).includes("is missing")) return undefined;

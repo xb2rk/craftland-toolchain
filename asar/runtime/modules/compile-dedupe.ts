@@ -83,7 +83,8 @@ function compileDedupe(api: PatchmodApi): void {
   const tokenModuleId = typeof opts.tokenModuleId === "number" ? opts.tokenModuleId : 95228;
   const tokenFactoryModuleId =
     typeof opts.tokenFactoryModuleId === "number" ? opts.tokenFactoryModuleId : 71727;
-  const tokenName = typeof opts.tokenName === "string" ? opts.tokenName : "reserved.mod.ugclanguage";
+  const tokenName =
+    typeof opts.tokenName === "string" ? opts.tokenName : "reserved.mod.ugclanguage";
   const whenTimeoutMs = typeof opts.whenTimeoutMs === "number" ? opts.whenTimeoutMs : 8000;
   const successValues = Array.isArray(opts.successValues) ? opts.successValues : null;
 
@@ -139,7 +140,8 @@ function compileDedupe(api: PatchmodApi): void {
         return true;
       }
       const origCall = proto.CallCompiler;
-      const origGen = typeof proto.GenerateEditorLib === "function" ? proto.GenerateEditorLib : null;
+      const origGen =
+        typeof proto.GenerateEditorLib === "function" ? proto.GenerateEditorLib : null;
       let inflight: { key: string; promise: Promise<any> } | null = null;
       let lastGood: { key: string; result: any } | null = null;
       let regenP: Promise<any> | null = null;
