@@ -80,3 +80,27 @@
   - Live Studio hash sau B2 trùng `live-sha256.txt`: `app.asar` `50f8678c…` 71.751.535, `EditorApp.wasm` `8e069aa3…` 49.831.350, `GameApp.wasm` `b2ef54b7…` 122.463.715 — không đổi.
 - **Kết luận:** Gate B2 đạt: toàn bộ module runtime TS có harness + differential parity, catalog spec staged/audit 0 problem, active-set candidate verify fail-closed với strict gates, live Studio không bị chạm. Tiếp theo B4 (WASM lab — blocker WABT chưa có) / B5 devtools, hoặc thử nghiệm cải tiến có kiểm soát sau B2.
 - **Fixture/test cập nhật:** `asar/runtime/modules/*.ts`, `asar/runtime/{manifest.json,types.d.ts}`, `asar/src/specs/{signatures,dupscan,stage}.ts`, `asar/src/loader/audit.ts`, `asar/src/cli.ts`, `asar/specs/**`, `asar/test/{gates,specsCli}.test.ts`, `asar/test/loader/{modules,differential,audit,manifest}.test.ts`, docs plan/README.
+
+## E-TB-004 - B4 WASM lab port + instrumentation trên pinned Editor/Game
+
+- **Ngày:** 2026-12-18
+- **Mục tiêu:** port 4 tool WASM/benchmark cũ sang TypeScript trong `lab/wasm/`, hash-pin EditorApp/GameApp, chứng minh instrumentation chạy trên bản pinned mà không ghi live.
+- **Thay đổi chính:**
+  - `lab/wasm/package.json` + `tsconfig.json` + `.gitignore` + lock riêng; scripts `build/typecheck/test/check/benchmark`.
+  - `src/wasm.ts` (LEB128/reader/section/hash), `src/instrument.ts` (port `profile_editor_wasm` + `profile_game_wasm`), `src/inspectHud.ts` (port `inspect_hud_wasm`), `src/benchmarkAssetIO.ts` (port `benchmark_asset_io.cjs`), `src/cli.ts`.
+  - Test synthetic wasm + benchmark fixtures: `test/{fixtures,instrument,inspectHud,cli,benchmark}.test.ts`.
+  - `lab/wasm/README.md`, `lab/README.md` cập nhật trạng thái/lệnh/kết quả.
+- **Lệnh:**
+  - `cd lab\wasm && npm install && npm run check`
+  - `node dist\src\cli.js profile-editor --input <live EditorApp.wasm> --out ..\..\evidence\track-b\work\wasm\EditorApp.fc-u5.wasm`
+  - `node dist\src\cli.js profile-game --input <live GameApp.wasm> --out ..\..\evidence\track-b\work\wasm\GameApp.fc-u11.wasm`
+  - `node dist\src\cli.js inspect-hud --input <live GameApp.wasm> --symbols <GameApp.symbols.json> --select 152686`
+  - Log ngoài Git: `evidence/track-b/logs/{b4-editor-profile,b4-game-profile,b4-inspect-hud}.txt`, `b4-wasm-module-check.json`, `live-sha256-after-b4.txt`; output `evidence/track-b/work/wasm/`.
+- **Kết quả:**
+  - `npm run check`: **10/10 test pass**, typecheck sạch; synthetic module chứng minh instrument giữ export prefix, thêm `fc_*`, reject sai pin; inspect-hud decode direct call và refuse opcode lạ; benchmark helpers test extraction/scan.
+  - Editor: input `8e069aa3…` 49.831.350 → output 49.831.891 bytes sha256 `e01be71c40f609740db9b78f155f846e8cc19dea2c9c6b4d856f5f76543b9204`; 537 import, 549 export, 11 `fc_*` metric.
+  - Game: input `b2ef54b7…` 122.463.715 → output 122.464.083 bytes sha256 `5dd66651eb3b1517170bc8e5acc927da5385c097a32d2ba8992785bb94e36ce6`; 652 import, 1138 export, 8 `fc_*` metric.
+  - `inspect-hud` `createWidget` id 152686 body 427 bytes: 20 direct-call edges (7× `il2cpp_codegen_initialize_runtime`, `UGCRuntime_InstantiateEntity`, `UGCHudPrefabMgr_GetHudWidgetID`, 2× `Dictionary_2_set_Item`, …).
+  - Live hash sau B4 không đổi (app.asar + EditorApp/GameApp.wasm).
+- **Kết luận:** B4 binary-level gate đạt; benchmark end-to-end chưa chạy vì thiếu project fixture + PVRTexTool; blocker decompile/audit WASM bằng REA vẫn do WABT chưa có, không ảnh hưởng instrumentation.
+- **Fixture/test cập nhật:** `lab/wasm/**`, `lab/README.md`.
