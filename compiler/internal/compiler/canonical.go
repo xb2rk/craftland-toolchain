@@ -98,7 +98,12 @@ func assemblyBindings(assemblies map[string]*wire.Msg) (bindings, error) {
 			return nil, fmt.Errorf("property %d has no owner", id)
 		}
 	}
-	for _, ids := range b {
+	for space, ids := range b {
+		if space == eventSpace {
+			// Identical header event declarations in separate files get
+			// distinct stock IDs; canonical identity is the event name.
+			continue
+		}
 		seen := map[string]uint64{}
 		for id, name := range ids {
 			if old, ok := seen[name]; ok && old != id {

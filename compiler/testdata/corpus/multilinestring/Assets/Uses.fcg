@@ -1,0 +1,9 @@
+import "./Comp.fcc" as Comp
+import "./Alias.fcc" as Alias
+
+static graph Uses {
+  func F() {
+    var x MyInt = 0
+    var w Widget = nil
+  }
+}

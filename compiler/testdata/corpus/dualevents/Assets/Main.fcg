@@ -1,0 +1,9 @@
+import "StdLibrary.fcc" as StdLibrary
+import "./EventOne.fcc" as EventOne
+
+[platform_client]
+static graph PingUser {
+  event OnPing(value int) {
+    var copy = value
+  }
+}

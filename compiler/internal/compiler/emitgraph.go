@@ -543,7 +543,7 @@ func (c *graphCtx) bindLocal(lv *gnode) *localIR {
 			anonymousHeader, anonymousBody = header, body
 		}
 	} else {
-		ir.value = typedOperand{typ: expected.text, defaultValue: true}
+		ir.value = typedOperand{typ: expected.text, source: expected, defaultValue: true}
 	}
 	c.declareTypedSlot(name, ir.typ, pos)
 	if anonymousHeader != nil {
@@ -611,20 +611,14 @@ func (c *graphCtx) scalarDefault(typ string) *wire.Msg {
 	return nil
 }
 
-func (c *graphCtx) localDefault(typ string) *wire.Msg {
+func (c *graphCtx) localDefault(file, typ string) *wire.Msg {
 	if value := c.scalarDefault(typ); value != nil {
 		return value
 	}
-	if _, _, _, collection := collectionTypes(typ); collection || isEntity(typ) || typ == "object" {
-		return msg(map[int][]any{})
+	if !c.isKnownType(file, typ) {
+		return nil
 	}
-	if _, tuple := c.tupleDeclaration(typ); tuple {
-		return msg(map[int][]any{})
-	}
-	if len(c.visibleAliasTypes(c.file, typ)) != 0 || c.nominalAssignable(c.file, "object", typ) {
-		return msg(map[int][]any{})
-	}
-	return nil
+	return msg(map[int][]any{})
 }
 
 func (c *graphCtx) bindAssignmentStatement(vm *gnode) *assignmentIR {

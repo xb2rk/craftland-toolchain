@@ -1,0 +1,18 @@
+import "StdLibrary.fcc" as StdLibrary
+import "List.fcc" as List
+import "./Types.fcc" as TypeDefs
+
+[platform_client]
+static graph ModeUser {
+  mode TypeDefs.Mode = TypeDefs.Mode.On
+
+  func Apply(value Mode) {
+    mode = value
+  }
+
+  event ModeChanged(nextMode TypeDefs.Mode, extra List<object>) {
+    var next = TypeDefs.Mode.Off
+    Apply(next)
+    mode = TypeDefs.Mode.On
+  }
+}

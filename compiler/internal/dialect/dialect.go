@@ -212,8 +212,15 @@ func Validate(d Descriptor) error {
 			return fmt.Errorf("%s: invalid %s hash", d.ID, name)
 		}
 	}
-	if len(p.Roles) == 0 {
-		return fmt.Errorf("%s: missing operand roles", d.ID)
+	for name, role := range p.Roles {
+		if name == "" || role.Position < 0 {
+			return fmt.Errorf("%s: invalid operand role %q", d.ID, name)
+		}
+		switch role.Space {
+		case "event", "prop":
+		default:
+			return fmt.Errorf("%s: unsupported operand space %q", d.ID, role.Space)
+		}
 	}
 	return nil
 }

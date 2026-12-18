@@ -53,21 +53,79 @@ func enumDecl(n *gnode) Decl {
 	return d
 }
 
-func enumValues(d Decl) ([]enumValue, uint64, bool) {
-	kind := uint64(enumBaseInt)
-	for _, m := range d.Members {
-		if t := strings.TrimSpace(m.InitText); strings.HasPrefix(t, "\"") || strings.HasPrefix(t, "\x60") {
-			kind = scalarString
-			break
+// enumLiteralCarrier classifies one explicit enum value literal by its
+// language carrier. Stock rejects an enum mixing carrier kinds.
+func enumLiteralCarrier(lit string) (string, bool) {
+	t := strings.TrimSpace(lit)
+	if t == "" {
+		return "", true
+	}
+	if strings.HasPrefix(t, "\"") || strings.HasPrefix(t, "`") {
+		return "string", true
+	}
+	if strings.HasPrefix(t, "#") {
+		if _, ok := parseColorLiteral(t); !ok {
+			return "", false
 		}
+		return "Color", true
+	}
+	if _, err := strconv.ParseInt(t, 0, 64); err != nil {
+		return "", false
+	}
+	return "int", true
+}
+
+// enumCarrierKind infers the storage carrier from explicit member literals:
+// strings -> string, color literals -> Color, otherwise int.
+func enumCarrierKind(d Decl) (string, bool) {
+	kind := ""
+	for _, m := range d.Members {
+		t := strings.TrimSpace(m.InitText)
+		if t == "" {
+			continue
+		}
+		next, ok := enumLiteralCarrier(t)
+		if !ok {
+			return "", false
+		}
+		if kind == "" {
+			kind = next
+		} else if kind != next {
+			return "", false
+		}
+	}
+	if kind == "" {
+		kind = "int"
+	}
+	return kind, true
+}
+
+func enumBaseName(d Decl) string {
+	if d.ElementType != "" {
+		return d.ElementType
+	}
+	if kind, ok := enumCarrierKind(d); ok && kind == "Color" {
+		return "Color"
+	}
+	return ""
+}
+
+func enumValues(d Decl) ([]enumValue, uint64, bool) {
+	kind, valid := enumCarrierKind(d)
+	itemType := uint64(enumBaseInt)
+	switch kind {
+	case "string":
+		itemType = scalarString
+	case "Color":
+		itemType = scalarColor
 	}
 	var out []enumValue
 	var next int64
-	valid := true
 	for _, m := range d.Members {
 		t := strings.TrimSpace(m.InitText)
-		value := enumValue{name: m.Name, isString: kind == scalarString}
-		if value.isString {
+		value := enumValue{name: m.Name, isString: kind == "string"}
+		switch kind {
+		case "string":
 			if t != "" {
 				v, err := strconv.Unquote(t)
 				if err != nil {
@@ -75,7 +133,15 @@ func enumValues(d Decl) ([]enumValue, uint64, bool) {
 				}
 				value.str = v
 			}
-		} else {
+		case "Color":
+			if t == "" {
+				valid = false
+			} else if v, ok := parseColorLiteral(t); !ok {
+				valid = false
+			} else {
+				value.integer = v
+			}
+		default:
 			if t != "" {
 				v, err := strconv.ParseInt(t, 0, 64)
 				if err != nil {
@@ -89,7 +155,7 @@ func enumValues(d Decl) ([]enumValue, uint64, bool) {
 		}
 		out = append(out, value)
 	}
-	return out, kind, valid
+	return out, itemType, valid
 }
 
 type builtinEnum struct {
@@ -142,10 +208,8 @@ func (c *graphCtx) projectEnumType(file, typ string) (storage, declared uint64) 
 		return 0, 0
 	}
 	switch base {
-	case enumBaseInt:
-		return scalarInt, id
-	case scalarString:
-		return scalarString, id
+	case scalarInt, scalarString, scalarColor:
+		return base, id
 	}
 	return 0, 0
 }
@@ -170,13 +234,13 @@ func (c *graphCtx) builtinEnumStorage(file, typ string) uint64 {
 
 func (c *graphCtx) enumElement(file, typ string) string {
 	if d, ok := c.visibleDeclAt(file, "enum", typ); ok {
-		return d.ElementType
+		return enumBaseName(*d)
 	}
 	if e := c.alloc.editor; e != nil && e.enumBases[typ] != "" {
 		return e.enumBases[typ]
 	}
 	if d, ok := c.bs.builtinEnum(c.idx.Files[file], typ); ok {
-		return d.decl.ElementType
+		return enumBaseName(d.decl)
 	}
 	return ""
 }
@@ -247,7 +311,14 @@ func (c *graphCtx) bindEnum(expr *gnode, qualifier, typeName, item string) (type
 	if value == nil {
 		return typedOperand{}, false
 	}
-	out := typedOperand{typ: d.Name, enum: value, enumBase: d.ElementType, enumLocal: c.alloc.Types[d.Name]}
+	srcFile := d.file
+	if srcFile == "" {
+		srcFile = c.file
+	}
+	out := typedOperand{
+		typ: d.Name, enum: value, enumBase: enumBaseName(*d),
+		enumLocal: c.alloc.Types[d.Name], source: sourceType{text: d.Name, file: srcFile},
+	}
 	if d.ElementType != "" {
 		out.elementEnum = out.enumLocal
 		if out.elementEnum == 0 {

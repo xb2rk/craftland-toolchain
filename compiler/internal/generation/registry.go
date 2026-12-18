@@ -107,34 +107,91 @@ func HarvestRegistry(files map[string][]byte, mirror []byte, p Compatibility) (R
 			delete(r.Types, id)
 		}
 	}
+	roleNames := map[string]OperandRole{}
 	for _, a := range r.APIs {
-		role, approved := p.Roles[a.Name]
-		if !approved {
+		role, found, err := inferOperandRole(a)
+		if err != nil {
+			return r, err
+		}
+		if !found {
 			continue
+		}
+		if old, dup := roleNames[a.Name]; dup && old != role {
+			return r, fmt.Errorf("conflicting operand roles for API %s", a.Name)
+		}
+		roleNames[a.Name] = role
+	}
+	apiNames := map[string]bool{}
+	for _, a := range r.APIs {
+		if a.Name != "" {
+			apiNames[a.Name] = true
+		}
+	}
+	// Reviewed profile roles supplement signatures (for APIs whose declaration
+	// is not shipped in a library .fcc) and must agree with inferred roles.
+	for name, role := range p.Roles {
+		if !apiNames[name] {
+			return r, fmt.Errorf("operand role for unknown API %s", name)
 		}
 		if role.Position < 0 {
 			return r, fmt.Errorf("invalid operand position")
 		}
 		switch role.Space {
-		case "event":
-			if len(a.Signatures) == 0 {
-				return r, fmt.Errorf("missing event declaration %s", a.Name)
-			}
-			for _, d := range a.Signatures {
-				if role.Position >= len(d.Params) || d.Params[role.Position] != "EventID" {
-					return r, fmt.Errorf("event signature drift %s", a.Name)
-				}
-			}
-		case "prop": // dedicated compiler codegen, verified by the binding probe
+		case "event", "prop":
 		default:
 			return r, fmt.Errorf("unsupported operand space")
 		}
-		r.Roles[a.Name] = role
+		if old, ok := roleNames[name]; ok && old != role {
+			return r, fmt.Errorf("operand role drift for %s", name)
+		}
+		roleNames[name] = role
 	}
-	if len(r.Roles) != len(p.Roles) || len(r.Types) == 0 || len(r.APIs) == 0 {
+	for _, a := range r.APIs {
+		role, ok := roleNames[a.Name]
+		if !ok || role.Space != "event" {
+			continue
+		}
+		if len(a.Signatures) == 0 {
+			return r, fmt.Errorf("missing event declaration %s", a.Name)
+		}
+		for _, d := range a.Signatures {
+			if role.Position >= len(d.Params) || d.Params[role.Position] != "EventID" {
+				return r, fmt.Errorf("event signature drift %s", a.Name)
+			}
+		}
+	}
+	r.Roles = roleNames
+	if len(r.Types) == 0 || len(r.APIs) == 0 {
 		return r, fmt.Errorf("incomplete builtin registry")
 	}
 	return r, nil
+}
+
+// inferOperandRole derives canonical operand positions from a library
+// signature: EventID and PropID parameters carry IDs that are renumbered by
+// every compilation and therefore need a canonical name binding.
+func inferOperandRole(a APIEntry) (OperandRole, bool, error) {
+	var role OperandRole
+	found := false
+	for _, d := range a.Signatures {
+		for i, typ := range d.Params {
+			var space string
+			switch typ {
+			case "EventID":
+				space = "event"
+			case "PropID":
+				space = "prop"
+			default:
+				continue
+			}
+			candidate := OperandRole{Space: space, Position: i}
+			if found && candidate != role {
+				return OperandRole{}, false, fmt.Errorf("conflicting operand roles for API %s", a.Name)
+			}
+			role, found = candidate, true
+		}
+	}
+	return role, found, nil
 }
 
 // The registry accessors below are the pin boundary: production pins

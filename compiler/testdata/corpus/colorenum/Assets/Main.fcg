@@ -1,0 +1,28 @@
+import "StdLibrary.fcc" as StdLibrary
+import "List.fcc" as List
+import "Map.fcc" as Map
+import "./Palette.fcc" as PaletteTypes
+
+static graph Main {
+  Paint Color = Palette.Red
+
+  func Pick(which int) Color {
+    var c = Palette.Green
+    if which == 0 {
+      c = Palette.Blue
+    }
+    return c
+  }
+
+  func Run() {
+    var local = Palette.Red
+    Paint = local
+    var palette Map<int, Color> = Map<int, Color>{
+      1 : Palette.Green,
+      2 : #11223344,
+    }
+    var list List<Color> = List<Color>{ Palette.Blue, #112233 }
+    var fromArrow Color = Pick(1)
+    Paint = fromArrow
+  }
+}

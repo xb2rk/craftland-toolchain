@@ -1,0 +1,15 @@
+import "./Lib.fcg" as Lib
+
+static graph Main {
+  func FirstLine() string {
+    var lines string = "head
+tail"
+    return lines
+  }
+
+  func Run() {
+    var c int = Lib.GetCount()
+    Lib.SetCount(c + 1)
+    var text string = FirstLine()
+  }
+}

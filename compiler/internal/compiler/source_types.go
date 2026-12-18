@@ -37,6 +37,15 @@ func (c *graphCtx) assignmentCompatible(typ string, value typedOperand) bool {
 }
 
 func (c *graphCtx) assignmentCompatibleAt(file, typ string, value typedOperand) bool {
+	if typ != "" && value.typ != "" {
+		valueFile := value.source.file
+		if valueFile == "" {
+			valueFile = c.file
+		}
+		if c.sameSourceType(sourceType{text: typ, file: file}, sourceType{text: value.typ, file: valueFile}) {
+			return true
+		}
+	}
 	if operandAssignable(typ, value) || c.aliasAccepts(file, typ, value) || typ == "string" && value.typ != "" {
 		return true
 	}
@@ -157,6 +166,22 @@ func (c *graphCtx) nominalAssignable(file, want, actual string) bool {
 		}
 	}
 	return false
+}
+
+func (c *graphCtx) sameParamTypes(a []Param, aFile string, b []Param, bFile string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i].IsOut != b[i].IsOut ||
+			!c.sameSourceType(
+				sourceType{text: a[i].Type, file: aFile, node: a[i].typeNode},
+				sourceType{text: b[i].Type, file: bFile, node: b[i].typeNode},
+			) {
+			return false
+		}
+	}
+	return true
 }
 
 func (c *graphCtx) sameSourceType(a, b sourceType) bool {

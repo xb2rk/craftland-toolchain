@@ -1,0 +1,9 @@
+import "StdLibrary.fcc" as StdLibrary
+
+static graph NilCast {
+  func Clear() {
+    var m MaterialID = (nil as MaterialID)
+    var p PrefabID = (nil as PrefabID)
+    var missing MaterialID = nil
+  }
+}

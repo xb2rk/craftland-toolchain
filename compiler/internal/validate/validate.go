@@ -361,7 +361,7 @@ func ValidateErr(opts Options) error {
 			}
 		}
 		for _, id := range row.ComponentItems {
-			if !resolvesType(types, components, id) && !ctxScalar(opts.Context, id) && resourceKeys[id] == "" {
+			if !resolvesType(types, components, id) && !resolvesEnum(enums, types, id, opts.Context) && !ctxScalar(opts.Context, id) && resourceKeys[id] == "" {
 				return fmt.Errorf("validate: %s: ComponentItems has no declaration for %d", graphID, id)
 			}
 		}

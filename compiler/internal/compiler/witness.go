@@ -84,14 +84,47 @@ func walkCallers(m *wire.Msg, schema string, visit func(*wire.Msg) error) error 
 	return nil
 }
 
-// A stock event assembly carries opaque type IDs. Pair an ID with a
-// structural source declaration only when the original event signature
-// gives the exact name, position and name of each argument. A consistent
-// renumbering is allowed. Collisions, missing witnesses and ID reuse across
-// distinct shapes are not.
-func bindStockEventTypes(idx *ProjectIndex, stock map[string]*wire.Msg, ids bindings, seed uint64) error {
+// bindEventTypeWitness resolves one opaque event parameter type ID. Tuple
+// witnesses are named by source declaration; generic/structural witnesses
+// must agree with any pre-bound assembly generic name and share one ID per
+// canonical shape.
+func bindEventTypeWitness(prefix string, ids bindings, id uint64, shape typeShape, seen map[string]uint64, seed uint64) error {
+	label := func(kind string) string {
+		if prefix == "" {
+			return kind
+		}
+		return prefix + " " + kind
+	}
+	key := "struct:" + shape.key
+	if shape.kind == "tuple" {
+		if name := ids[tupleSpace][id]; name != "" {
+			if shape.name != name {
+				return fmt.Errorf("%s %d has incompatible witness %s", label("tuple"), id, shape.key)
+			}
+			return nil
+		}
+	} else if name := ids[typeSpace][id]; name != "" {
+		if name != key {
+			return fmt.Errorf("%s %d has incompatible witness %s", label("type"), id, key)
+		}
+		return nil
+	}
+	if id <= seed || (seen[key] != 0 && seen[key] != id) {
+		return fmt.Errorf("%s %d has incompatible witness %s", label("type"), id, key)
+	}
+	if err := ids.bind(typeSpace, id, key); err != nil {
+		return err
+	}
+	seen[key] = id
+	return nil
+}
+
+// bindEventTypes names anonymous derived event parameter types by matching
+// event declarations in source order. Stock and candidate assign different
+// numeric IDs to the same structural type, so parity compares their names.
+func bindEventTypes(idx *ProjectIndex, assemblies map[string]*wire.Msg, ids bindings, seed uint64) error {
 	seen := map[string]uint64{}
-	for file, asm := range stock {
+	for file, asm := range assemblies {
 		fi := idx.Files[file]
 		if fi == nil {
 			continue
@@ -132,21 +165,9 @@ func bindStockEventTypes(idx *ProjectIndex, stock map[string]*wire.Msg, ids bind
 				if !found {
 					continue
 				}
-				id := types[i]
-				if name := ids[tupleSpace][id]; name != "" {
-					if shape.kind != "tuple" || shape.name != name {
-						return fmt.Errorf("stock tuple %d has incompatible witness %s", id, shape.key)
-					}
-					continue
-				}
-				key := "struct:" + shape.key
-				if id <= seed || (seen[key] != 0 && seen[key] != id) {
-					return fmt.Errorf("stock type %d has incompatible witness %s", id, key)
-				}
-				if err := ids.bind(typeSpace, id, key); err != nil {
+				if err := bindEventTypeWitness("", ids, types[i], shape, seen, seed); err != nil {
 					return err
 				}
-				seen[key] = id
 			}
 		}
 	}

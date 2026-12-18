@@ -21,6 +21,11 @@ func (c *graphCtx) bindCast(value typedOperand, target sourceType) (typedOperand
 		value.typ, value.source = target.text, target
 		return value, true
 	}
+	if value.isNil {
+		value.typ, value.source = target.text, target
+		value.nilCast = true
+		return value, true
+	}
 	if typ, ok := c.editorEnumCast(value, target.text); ok {
 		target.text = typ
 		value.typ, value.source = typ, target

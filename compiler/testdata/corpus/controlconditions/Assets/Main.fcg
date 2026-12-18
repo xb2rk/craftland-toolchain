@@ -1,0 +1,26 @@
+import "StdLibrary.fcc" as StdLibrary
+import "Math.fcc" as Math
+import "List.fcc" as List
+
+static graph Controls {
+  func Bound(nums List<int>) {
+    var count = Math.Min(List.Length(nums), 10)
+    for i = 0, count, 1 {
+      var x int = i
+    }
+  }
+
+  func Flag() int {
+    return 1
+  }
+
+  func Check() {
+    if(Flag()) {
+      return
+    }
+    var flag int = Flag()
+    if(flag) {
+      return
+    }
+  }
+}

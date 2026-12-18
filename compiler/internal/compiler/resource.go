@@ -40,7 +40,14 @@ func (c *graphCtx) bindEditorEnum(expr *gnode) (typedOperand, bool) {
 	if !ok {
 		return typedOperand{}, false
 	}
-	out := typedOperand{typ: owner, enum: &v, enumBase: e.enumBases[owner]}
+	srcFile := c.file
+	if e.types[owner] != 0 {
+		srcFile = editorGenLibrary
+	}
+	out := typedOperand{
+		typ: owner, enum: &v, enumBase: e.enumBases[owner],
+		source: sourceType{text: owner, file: srcFile},
+	}
 	id := e.types[owner]
 	if e.enumTypes[id] == owner {
 		out.enumLocal = id
