@@ -350,3 +350,12 @@
 - **Bối cảnh:** func-typed fields/params/locals ở stock mang derived func ID (không khai báo), candidate dùng FuncPoint carrier nên lệch assembly; bind witness theo vị trí từng gây lệch graph do carrier dùng chung bị bind thành một class cụ thể.
 - **Quyết định:** (1) typeIDOfSource intern class on-demand trong symbol phase (miss sau freeze mới fallback FuncPoint). (2) Pre-intern tuple/component func fields trước freeze ở cả manifest và witness replay. (3) Comparator bind assembly field func IDs theo cùng class key, khớp theo tên field trong owner. (4) Bump producer r6->r7 + golden identity.
 - **Hệ quả:** StealAPet equal toàn bộ; witness không còn độc ID carrier dùng chung vì emitter không phát carrier cho func types đã intern được.
+
+
+## D-046 - S3: graph-local type IDs dùng binding semantic (Option B) cho parity
+
+- **Ngày** - 2026-12-18
+- **Trạng thái** - Accepted (dựa trên R-01/E-040)
+- **Bối cảnh:** R-01 cho thấy entity/graph-local type IDs được cấp bởi compiler/context/type-tree define path (vtable +0x20 trong GetEntityTypeNodeWithComponent; GetAlias/_MergeAlias global counter `DAT_00f384c8+1`) theo order-state compile. Candidate dùng derived hash IDs.
+- **Quyết định:** Chọn **Option B** cho lớp graph-local type IDs chưa có tên assembly ổn định: không tái hiện global counter stock; thay vào đó bind semantic bằng khóa nguồn ổn định (ví dụ DefLocalVar: scope function/rule + source declaration position string). Áp dụng generic, không special-case graph/name/id.
+- **Hệ quả:** parity canonical xanh khi khóa semantic đủ. S1 phải tiếp tục đưa khóa này vào BindingKey chung (emitter+oracle) và mở rộng cho các site graph-local type ID khác nếu xuất hiện. Option A chỉ xem lại nếu gặp case OB56 từ chối metadata/binding không đủ.
