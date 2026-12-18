@@ -377,6 +377,94 @@ test("startup-cache caches only app:// GET 200 responses", async () => {
   assert.equal(marked2.set.has("startup-cache"), false);
 });
 
+test("freeze-guard eviction keeps hot paths via LRU touch", () => {
+  const freezeGuard = loadModule("freeze-guard");
+  const realNow = Date.now;
+  let now = 500000;
+  Date.now = () => now;
+  try {
+    const fakeFs: any = { existsSync: () => false };
+    const marked = makeMarked();
+    freezeGuard({ ctx: "renderer", has: marked.has, mark: marked.mark, fs: fakeFs });
+    const wrapped = fakeFs.existsSync as any;
+    const stats = wrapped.__patchmodFreezeGuard;
+    for (let i = 0; i < 1024; i++) wrapped(`/lru/${i}`);
+    const underlying = stats.underlying;
+    wrapped("/lru/0"); // hit, moves /lru/0 to the LRU tail
+    assert.equal(stats.underlying, underlying);
+    wrapped("/lru/1024"); // evicts /lru/1, not /lru/0
+    assert.equal(stats.underlying, underlying + 1);
+    wrapped("/lru/0");
+    assert.equal(stats.underlying, underlying + 1, "hot path survived eviction");
+    wrapped("/lru/1");
+    assert.equal(stats.underlying, underlying + 2, "oldest untouched path was evicted");
+    assert.ok(stats.cacheHits >= 2);
+  } finally {
+    Date.now = realNow;
+  }
+});
+
+test("startup-cache bounds entries and bytes with LRU eviction", async () => {
+  const startupCache = loadModule("startup-cache");
+  const pathMod = require("node:path") as typeof import("node:path");
+  const fakeFs = { statSync: () => ({ size: 1, mtimeMs: 1 }) };
+  let registered: ((handler: any) => any) | null = null;
+  const makeApi = (options: any): any => ({
+    ctx: "main",
+    fs: fakeFs,
+    path: pathMod,
+    resourcesPath: "/res",
+    has: () => false,
+    mark: () => {},
+    log: () => {},
+    manifest: { modules: [{ id: "startup-cache", file: "modules/startup-cache.js", contexts: ["main"], options }] },
+    onProtocolWrap: (fn: (handler: any) => any) => {
+      registered = fn;
+    },
+  });
+  startupCache(makeApi({ maxEntries: 2, maxBytes: 1024 * 1024 }));
+  const wrapped = registered!(async (req: any) => req.__handler(req));
+  const mk = (label: string, size: number): any => {
+    const h: any = async () => new Response(label.repeat(size), { status: 200 });
+    h.label = label;
+    return h;
+  };
+  const hit = async (label: string, h: any): Promise<string> => {
+    const resp = await wrapped({ url: `app:///${label}.js`, method: "GET", __handler: h });
+    return await resp.text();
+  };
+  const a = mk("a", 10);
+  const b = mk("b", 10);
+  const c = mk("c", 10);
+  await hit("a", a);
+  await hit("b", b);
+  await hit("a", a); // refresh A: order [B, A]
+  await hit("c", c); // evict B (entry cap 2)
+  assert.equal(await hit("a", a), "a".repeat(10));
+  assert.equal(await hit("c", c), "c".repeat(10));
+  // Byte cap: A(10)+C(10); refresh A, insert D(10) with maxBytes 25 -> evict C.
+  startupCache(makeApi({ maxEntries: 8, maxBytes: 25 }));
+  const wrapped2 = registered!(async (req: any) => req.__handler(req));
+  const hit2 = async (label: string, h: any): Promise<string> => {
+    const resp = await wrapped2({ url: `app:///${label}.js`, method: "GET", __handler: h });
+    return await resp.text();
+  };
+  const d = mk("d", 10);
+  await hit2("a", a);
+  await hit2("c", c);
+  await hit2("a", a);
+  await hit2("d", d); // evict C by bytes
+  assert.equal(await hit2("a", a), "a".repeat(10));
+  assert.equal(await hit2("d", d), "d".repeat(10));
+  let calls = 0;
+  const c2: any = async () => {
+    calls++;
+    return new Response("cccccccccc", { status: 200 });
+  };
+  await hit2("c", c2); // C was evicted, so handler runs (counter not directly visible)
+  assert.equal(calls, 1);
+});
+
 test("read-probe is dormant without sentinel and counts pass-through when enabled", () => {
   const readProbe = loadModule("read-probe");
   const fs = require("node:fs") as typeof import("node:fs");

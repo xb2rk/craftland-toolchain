@@ -104,3 +104,24 @@
   - Live hash sau B4 không đổi (app.asar + EditorApp/GameApp.wasm).
 - **Kết luận:** B4 binary-level gate đạt; benchmark end-to-end chưa chạy vì thiếu project fixture + PVRTexTool; blocker decompile/audit WASM bằng REA vẫn do WABT chưa có, không ảnh hưởng instrumentation.
 - **Fixture/test cập nhật:** `lab/wasm/**`, `lab/README.md`.
+
+## E-TB-005 - B2.1 thử nghiệm cải tiến có kiểm soát (freeze-guard LRU + startup-cache bounded LRU)
+
+- **Ngày:** 2026-12-18
+- **Mục tiêu:** thử cải tiến runtime module sau khi B2 parity hoàn tất; chỉ giữ thay đổi nếu pass test + không phá hành vi thường.
+- **Thay đổi:**
+  - `runtime/modules/freeze-guard.ts`: negative-cache hit refresh thứ tự Map (LRU) thay vì FIFO thuần; expiry giữ nguyên, chỉ tác động khi cache chạm cap 1024.
+  - `runtime/modules/startup-cache.ts`: thay `if (cache.size > MAX_ENTRIES) cache.clear()` bằng LRU bounded theo cả số entry (mặc định 4096) và tổng bytes (mặc định 64 MiB); hit refresh thứ tự; entry quá lớn `maxBytes` không được cache; manifest options `maxBytes`/`maxEntries` override được (default giữ hành vi cũ). Entry count/byte cap chỉ khác old JS ở điều kiện capacity thực tế.
+  - Test mới trong `test/loader/modules.test.ts`: eviction giữ hot path cho freeze-guard; bounded LRU theo entry cap và byte cap cho startup-cache.
+- **Lệnh:**
+  - `cd asar && npm run check`
+  - `node dist/src/cli.js loader audit --stock ..\evidence\track-b\stock\app-50f8678c.asar --runtime dist/runtime --specs ..\evidence\track-b\work\_specs`
+  - `node dist/src/cli.js loader sync --source dist/runtime --dest ..\evidence\track-b\work\_patchmods` (dry-run)
+  - Log cập nhật: `evidence/track-b/logs/{module-audit,b2-sync-dryrun}.txt`.
+- **Kết quả:**
+  - `npm run check`: **74/74 test pass** (thêm 2 test improvement); differential oracle 8 module vẫn pass ở scenario thường; typecheck sạch.
+  - `loader audit`: **24/24 check pass**, 0 failure.
+  - Sync dry-run: 9 file, `freeze-guard.js` 3215 bytes sha256 `bd433c6e…`, `startup-cache.js` 5384 bytes sha256 `ebb57e46…`; active candidate ASAR không đổi (snippets không đổi).
+  - Live Studio hash không đổi.
+- **Kết luận:** giữ cả hai cải tiến; divergence duy nhất ở capacity eviction (đã có test riêng), các scenario thường vẫn parity với JS cũ.
+- **Fixture/test cập nhật:** `asar/runtime/modules/{freeze-guard,startup-cache}.ts`, `asar/test/loader/modules.test.ts`.
