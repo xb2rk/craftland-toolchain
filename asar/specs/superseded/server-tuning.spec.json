@@ -1,0 +1,17 @@
+{
+  "id": "server-tuning",
+  "title": "Cache-server keep-alive timeouts (avoid connection churn between bursts)",
+  "risk": "low",
+  "files": [
+    {
+      "path": "background.js",
+      "replacements": [
+        {
+          "find": "this.cacheServer=i,i.on(\"error\"",
+          "replace": "this.cacheServer=i,i.keepAliveTimeout=60000,i.headersTimeout=120000,i.on(\"error\"",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

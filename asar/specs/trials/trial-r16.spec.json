@@ -1,0 +1,27 @@
+{
+  "id": "trial-r16",
+  "title": "Defer contextless automatic HUD compiles before clearing editor output and serialize Build behind automatic work",
+  "risk": "medium",
+  "files": [
+    {
+      "path": "name:editorview",
+      "replacements": [
+        {
+          "find": "log?.('auto.'+reason,start,true);return this.Compile(!1,!0)}async Compile(e=!1,t=!0,a=!1){return this.buildScopeCount>0?this.lastCompileResult??Ha.rW:this.isCompiling?Ha.o6:this.runCompile(e,a)}",
+          "replace": "log?.('auto.'+reason,start,true);\nif(this.isCompiling||this.__fcAutoPending){log?.('skip.busy.'+reason,start,true);return}\nlet empty=0;\ntry{\n const helper=this.ResourceRegisterationHelper;\n if((typeof process==='undefined'||process.env?.FCC_AUTO_HUD_GUARD!=='0')&&helper?.__fcHasContext?.()===false&&helper.IsAnyDataRegistered()){\n  const ui=helper.uiData,items=helper.Setting.GetResource(ui.id)?.children;\n  if(Array.isArray(items)&&ui.scriptName==='UI')empty=items.length\n }\n}catch{}\nif(empty){try{this.refreshFcProjFile()}catch(error){console.error(error)}log?.('defer.'+reason,start,true,{reason:'empty-hud',count:empty});return}\nconst pending=this.Compile(!1,!0);this.__fcAutoPending=pending;\ntry{return await pending}finally{if(this.__fcAutoPending===pending)this.__fcAutoPending=null}\n}\nasync Compile(e=!1,t=!0,a=!1){\n const pending=this.__fcAutoPending;\n if(pending){const start=Date.now();try{await pending}finally{globalThis.__fcTrialTime?.('wait.auto',start,true)}}\nreturn this.buildScopeCount>0?this.lastCompileResult??Ha.rW:this.isCompiling?Ha.o6:this.runCompile(e,a)}",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "chunk:8734",
+      "replacements": [
+        {
+          "find": "t=e.ResourceRegisterationHelper;t.RegisterGenStaticEnumSymbol(",
+          "replace": "t=e.ResourceRegisterationHelper;t.__fcHasContext=()=>!!(0,ga.oB)()?.exportContext;t.RegisterGenStaticEnumSymbol(",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

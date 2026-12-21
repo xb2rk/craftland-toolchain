@@ -1,0 +1,17 @@
+{
+  "id": "merge-wait",
+  "title": "Keep MergeModel serialized without a post-call cooldown",
+  "risk": "medium",
+  "files": [
+    {
+      "path": "name:editorview",
+      "replacements": [
+        {
+          "find": "(0,tf.YZ)(\"wait\")],yG.prototype,\"MergeModel\",null)",
+          "replace": "(0,tf.YZ)(\"wait\",{timeout:0})],yG.prototype,\"MergeModel\",null)",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

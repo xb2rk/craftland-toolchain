@@ -1,0 +1,27 @@
+{
+  "id": "zz-runtime-hud",
+  "title": "zz-runtime-hud",
+  "risk": "medium",
+  "files": [
+    {
+      "path": "chunk:8349",
+      "replacements": [
+        {
+          "find": "window.UnityLoader={instantiate:(i,r,n)=>{",
+          "replace": "globalThis.__fcGameProfile=(()=>{\n const originalHash='b2ef54b75b61bfa57202c9bada33429f35bf3935baa4ee54bd51aea745c089b9';\n const profileHash='41a017213ca97eeb12e41bc447c0a5a0ad2db0fd751c0ddebcd83aba1bc2db4d';\n function url(src){\n  try{\n   if(process.env.FCC_GAME_PROFILE!=='1'||!src.endsWith('/GameApp.wasm'))return src;\n   const fs=require('fs'),p=require('path'),dir=p.join(process.resourcesPath,'LocalData','GameApp','Build');\n   const hash=name=>require('crypto').createHash('sha256').update(fs.readFileSync(p.join(dir,name))).digest('hex');\n   if(hash('GameApp.wasm')===originalHash&&hash('GameApp.fc-u11.wasm')===profileHash)return src.slice(0,-5)+'.fc-u11.wasm'\n  }catch{}\n  return src\n }\n function attach(promise,code){\n  if(!code.endsWith('/GameApp.fc-u11.wasm'))return promise;\n  promise.then(instance=>{\n   const asm=instance?.Module?.asm;\n   if(!asm?.fc_active)return;\n   const names=Object.keys(asm).filter(k=>k.startsWith('fc_n_')).map(k=>k.slice(5)).filter(k=>['ms','self','first','last','peak'].every(x=>asm['fc_'+x+'_'+k]));\n   if(!names.length)return;\n   const counters=names.map(k=>{const [n,t,s,f,l,p]=['n','ms','self','first','last','peak'].map(x=>asm['fc_'+x+'_'+k]);return {k,n,t,s,f,l,p,count:n.value,time:t.value,self:s.value}});\n   const round=x=>Math.round(x*100)/100;\n   let history=[],last=performance.now(),until=last+600000,near=0,queue=[],seq=0;\n   const file=require('path').join(require('os').tmpdir(),'fc-game-ui.jsonl');\n   const flush=()=>{if(queue.length)require('fs').appendFile(file,queue.splice(0).join(''),()=>{})};\n   const stop=()=>{asm.fc_active.value=0;flush()};\n   function frame(){\n    try{\n     const now=performance.now(),dt=now-last,metrics={};\n     for(const c of counters){\n      const count=c.n.value,n=count-c.count;\n      if(!n)continue;\n      const time=c.t.value,self=c.s.value;\n      metrics[c.k]=[n,round(time-c.time),round(self-c.self),round(c.p.value),round(c.f.value),round(c.l.value)];\n      c.count=count;c.time=time;c.self=self;c.f.value=c.p.value=0\n     }\n     if(metrics.spriteCallback||metrics.atlasLoaded||metrics.spriteChanged||metrics.entityCreated?.[0]>=8||metrics.sync?.[1]>=5||metrics.createHud||metrics.createWidget||metrics.client||metrics.clientV2||metrics.createByAsset||metrics.fromAsset||metrics.bindPanel||metrics.bindWidget||metrics.cloneWidget||metrics.cloneApi)near=5;\n     const row={schema:111,ts:Date.now(),pid:process.pid,frame:seq,gapMs:Math.round(dt*10)/10,hidden:document.hidden,heapBytes:instance.Module.HEAPU8?.byteLength,metrics};\n     if(near>0||dt>=50||seq===0){\n      history.push(row);\n      for(const sample of history)queue.push(JSON.stringify(sample)+'\\n');\n      history.length=0;\n      if(near>0)near--;\n     }else{history.push(row);if(history.length>3)history.shift()}\n     if(++seq%60===0||queue.length>=24)flush();\n     last=now;\n     if(now>=until||!asm.fc_active.value)return stop();\n     requestAnimationFrame(frame)\n    }catch{stop()}\n   }\n   window.addEventListener('pagehide',stop,{once:true});\n   requestAnimationFrame(frame);asm.fc_active.value=1\n  }).catch(()=>{});\n  return promise\n }\n return {url,attach}\n})();window.UnityLoader={instantiate:(i,r,n)=>{",
+          "count": 1
+        },
+        {
+          "find": "s.codeUrl=globalThis.__fcU4.url(e+\".wasm\")",
+          "replace": "s.codeUrl=globalThis.__fcGameProfile.url(globalThis.__fcU4.url(e+\".wasm\"))",
+          "count": 1
+        },
+        {
+          "find": "createUnityInstance(a,s,n?.onProgress)",
+          "replace": "globalThis.__fcGameProfile.attach(createUnityInstance(a,s,n?.onProgress),s.codeUrl)",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

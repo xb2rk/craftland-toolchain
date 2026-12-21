@@ -1,0 +1,17 @@
+{
+  "id": "no-throttle",
+  "title": "Disable Electron background throttling for editor windows (minimize freeze)",
+  "risk": "low",
+  "files": [
+    {
+      "path": "background.js",
+      "replacements": [
+        {
+          "find": "a.contextIsolation=!1;",
+          "replace": "a.contextIsolation=!1,a.backgroundThrottling=!1;",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}
