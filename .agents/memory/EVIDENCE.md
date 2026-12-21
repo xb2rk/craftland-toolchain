@@ -285,7 +285,3 @@
   - `ParseEntityType2TypeNode @0x869660` (`fcg_parser/src/ExpressionCompilerHelper.go:2761`): resolve component/domain type rồi gọi `GetEntityTypeNodeWithComponent`.
 
 ## E-041 - R-04/R-05: call-mode and operand-kind entry points (REA)
-
-
-
-

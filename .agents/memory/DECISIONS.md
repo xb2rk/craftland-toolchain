@@ -351,7 +351,6 @@
 - **Quyết định:** (1) typeIDOfSource intern class on-demand trong symbol phase (miss sau freeze mới fallback FuncPoint). (2) Pre-intern tuple/component func fields trước freeze ở cả manifest và witness replay. (3) Comparator bind assembly field func IDs theo cùng class key, khớp theo tên field trong owner. (4) Bump producer r6->r7 + golden identity.
 - **Hệ quả:** StealAPet equal toàn bộ; witness không còn độc ID carrier dùng chung vì emitter không phát carrier cho func types đã intern được.
 
-
 ## D-046 - S3: graph-local type IDs dùng binding semantic (Option B) cho parity
 
 - **Ngày** - 2026-12-18
