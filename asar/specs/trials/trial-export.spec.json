@@ -1,0 +1,102 @@
+{
+  "id": "trial-export",
+  "title": "Trace automatic compile triggers, limit resource progress and skip empty scene work",
+  "risk": "medium",
+  "files": [
+    {
+      "path": "name:editorview",
+      "replacements": [
+        {
+          "find": "async Compile(e=!1,t=!0,a=!1){",
+          "replace": "async __fcAuto(reason){const start=Date.now(),log=globalThis.__fcTrialTime;let mode;try{mode=process.env.FCC_SKIP_AUTO_COMPILE}catch{}if(mode===reason||mode==='both'){log?.('skip.'+reason,start,true);return}log?.('auto.'+reason,start,true);return this.Compile(!1,!0)}async Compile(e=!1,t=!0,a=!1){",
+          "count": 1
+        },
+        {
+          "find": "this.onEvtModuleReady.Fire(),await this.Compile(!1,!0)",
+          "replace": "this.onEvtModuleReady.Fire(),await this.__fcAuto('open')",
+          "count": 1
+        },
+        {
+          "find": "e!==ZR.w.programic&&this.Compile(!1,!0)",
+          "replace": "e!==ZR.w.programic&&this.__fcAuto('save')",
+          "count": 1
+        },
+        {
+          "find": "RunGame(){(0,Du.kB)(oT.zJ.RunProject),this.isSkipLogin||(f.V.Get(q.Pw).saveFileDebugConfig(!0),this.commandModule.Send(J.d.game_run,this.selectClientCount))}",
+          "replace": "RunGame(){const fcRun=Date.now();globalThis.__fcTrialTime?.(\"run.click\",fcRun,true);(0,Du.kB)(oT.zJ.RunProject);if(this.isSkipLogin)return;this.commandModule.Send(J.d.game_run,this.selectClientCount,()=>{const fcDebug=Date.now();f.V.Get(q.Pw).saveFileDebugConfig(!0);globalThis.__fcTrialTime?.(\"run.debugSave\",fcDebug,true)})}",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "chunk:2650",
+      "replacements": [
+        {
+          "find": "this.m_progressCallback=i;const l=new r.i.UGCResourceContentData,c=new r.i.UGCResourceContentData;",
+          "replace": "this.m_progressCallback=i;this.__fcPreviewResource=arguments[5]===true;const l=new r.i.UGCResourceContentData,c=new r.i.UGCResourceContentData;",
+          "count": 1
+        },
+        {
+          "find": "async visitResources(e,t){let i=this.m_ResourceCollector.NewlyResources;",
+          "replace": "async visitResources(e,t){let i=this.m_ResourceCollector.NewlyResources,fcNext=0,fcLast,fcStats=new Map,fcStart,fcType;const fcYield=()=>typeof globalThis.scheduler?.yield===\"function\"?globalThis.scheduler.yield():new Promise(resolve=>(typeof setImmediate===\"function\"?setImmediate:setTimeout)(resolve,0));let fcSlices=0,fcUntil=0;if(this.__fcPreviewResource){await fcYield();fcUntil=performance.now()+16}",
+          "count": 1
+        },
+        {
+          "find": "i=s.path,this.reportProgress(i);let r=s;",
+          "replace": "i=s.path;fcStart=Date.now();fcType=s.fileType;if(fcStart>=fcNext){this.reportProgress(i);fcNext=fcStart+50;fcLast=null}else fcLast=i;let r=s;",
+          "count": 1
+        },
+        {
+          "find": "this.m_visitedCount++}this.m_ResourceCollector.FinishLastCollect()",
+          "replace": "if(s instanceof o.o){const stat=fcStats.get(fcType)||[0,0];stat[0]++;stat[1]+=Date.now()-fcStart;fcStats.set(fcType,stat)}this.m_visitedCount++;if(this.__fcPreviewResource&&performance.now()>=fcUntil){await fcYield();fcSlices++;fcUntil=performance.now()+16}}if(fcLast)this.reportProgress(fcLast);this.m_ResourceCollector.FinishLastCollect();if(this.__fcPreviewResource)globalThis.__fcTrialTime?.('visit.yields',Date.now(),true,{count:fcSlices+1});globalThis.__fcTrialTime?.('visit.types',Date.now(),true,Array.from(fcStats))",
+          "count": 1
+        },
+        {
+          "find": "e.children&&await this._exportEntityChildren(e,t,i,n)",
+          "replace": "e.children&&e.children.length!==0&&await this._exportEntityChildren(e,t,i,n)",
+          "count": 1
+        },
+        {
+          "find": "await this.exportSceneEntity(a,t,i,n).catch((e=>{throw e}));await this.startOfflineCombines(r,e,t).catch((e=>{throw e}))",
+          "replace": "await this.exportSceneEntity(a,t,i,n);if(r.length)await this.startOfflineCombines(r,e,t)",
+          "count": 1
+        },
+        {
+          "find": "this.exportedScenes.add(e),(0,M.DZ)(e,this.recursiveUpdateVariant),this.m_CurrentScene=e;",
+          "replace": "this.exportedScenes.add(e);const fcVariant=Date.now();(0,M.DZ)(e,this.recursiveUpdateVariant);globalThis.__fcTrialTime?.('scene.variant',fcVariant,true);this.m_CurrentScene=e;",
+          "count": 1
+        },
+        {
+          "find": "s.PrepareExport(),await this._exportEntityChildren(e,i,!0,o);",
+          "replace": "s.PrepareExport();const fcTree=Date.now();await this._exportEntityChildren(e,i,!0,o);globalThis.__fcTrialTime?.('scene.tree',fcTree,true);",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "name:common~",
+      "replacements": [
+        {
+          "find": "async RunGame(e,t){const i=r.V.Get(k.$u);",
+          "replace": "async RunGame(e,t,fcPrepare){if(this.__fcProgressPending)return;const i=r.V.Get(k.$u);",
+          "count": 1
+        },
+        {
+          "find": "r.V.Get(V.n)?.OnGameRun(),this.updateRunCache();try{const s=r.V.Get(h.B);",
+          "replace": "try{\nconst fcStart=Date.now();\nif(typeof window!==\"undefined\"&&typeof window.requestAnimationFrame===\"function\"&&!window.document?.hidden){\n this.__fcProgressPending=true;\n try{\n  await new Promise(resolve=>{\n   let first,second;\n   const finish=()=>{clearTimeout(timer);if(first!==undefined)window.cancelAnimationFrame(first);if(second!==undefined)window.cancelAnimationFrame(second);resolve()};\n   const timer=setTimeout(finish,64);\n   first=window.requestAnimationFrame(()=>{second=window.requestAnimationFrame(finish)});\n  });\n }finally{this.__fcProgressPending=false}\n}\nglobalThis.__fcTrialTime?.(\"run.progressPaintOpportunity\",fcStart,true);\nif(typeof fcPrepare===\"function\")fcPrepare();\nconst fcSetup=Date.now();r.V.Get(V.n)?.OnGameRun();this.updateRunCache();globalThis.__fcTrialTime?.(\"run.setup\",fcSetup,true);\nconst s=r.V.Get(h.B);",
+          "count": 1
+        },
+        {
+          "find": "async Build(e){let t=a.V.Get(l.B),i=await t.SaveProject(f.w.programic);return i!=c.rW?",
+          "replace": "async Build(e){const fcSave=Date.now();let t=a.V.Get(l.B),i=await t.SaveProject(f.w.programic);globalThis.__fcTrialTime?.(\"build.saveProject\",fcSave,i===c.rW);return i!=c.rW?",
+          "count": 1
+        },
+        {
+          "find": "Register(p.d.game_run,(e=>{this.RunGame(e,{exportScene:!0})}))",
+          "replace": "Register(p.d.game_run,((e,t)=>{this.RunGame(e,{exportScene:!0},t)}))",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

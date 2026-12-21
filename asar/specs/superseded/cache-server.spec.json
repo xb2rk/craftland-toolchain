@@ -1,0 +1,27 @@
+{
+  "id": "cache-server",
+  "title": "background.js: RAM cache __cc TTL 60s + immutable header; exclude /ld/ /cache/ /temp/ /packages/ from RAM, /atlas/ from immutable",
+  "risk": "medium",
+  "files": [
+    {
+      "path": "background.js",
+      "replacements": [
+        {
+          "find": "this.cacheServer=i,i.on(\"error\"",
+          "replace": "this.cacheServer=i,i.__cc=new Map(),i.on(\"error\"",
+          "count": 1
+        },
+        {
+          "find": "i.ReadFile(c).then((e=>{let n=\"application/octet-stream\"",
+          "replace": "((()=>{const __h=s.startsWith(\"/ld/\")||s.startsWith(\"/cache/\")||s.startsWith(\"/temp/\")||s.startsWith(\"/packages/\");if(__h)return i.ReadFile(c);const __m=r.cacheServer.__cc,__v=__m&&__m.get(c);if(__v&&Date.now()-__v.t<6e4)return Promise.resolve(__v.b);return i.ReadFile(c).then(__b=>{null!=__b&&__m&&(__m.size>4096&&__m.clear(),__m.set(c,{b:__b,t:Date.now()})),__b})})()).then((e=>{let n=\"application/octet-stream\"",
+          "count": 1
+        },
+        {
+          "find": "t.writeHead(200,{\"Content-Type\":n,\"Content-Length\":Buffer.byteLength(e)})",
+          "replace": "t.writeHead(200,{\"Content-Type\":n,\"Content-Length\":Buffer.byteLength(e),...((s.startsWith(\"/ld/\")||s.startsWith(\"/cache/\")||s.startsWith(\"/temp/\")||s.startsWith(\"/packages/\")||s.startsWith(\"/atlas/\"))?{}:{\"Cache-Control\":\"public, max-age=31536000, immutable\",\"ETag\":'+e.length+'})})",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

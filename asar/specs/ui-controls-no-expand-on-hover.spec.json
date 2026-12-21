@@ -1,0 +1,52 @@
+{
+  "id": "ui-controls-no-expand-on-hover",
+  "title": "UI editor: hovering the Controls widget palette must not expand-on-hover (activateFloat position:fixed pulls the docker out of flow and stretches the Hierarchy column). Guard Tab.expandOnHover getter for component Controls and drop expandOnHover:!0 from the ui layout default in every copy (common~ED, gameview getter, common~LGP, urlview).",
+  "risk": "low",
+  "files": [
+    {
+      "path": "js/common~ED.c1b881f8.js",
+      "replacements": [
+        {
+          "find": "get expandOnHover(){return this._expandOnHover||g.isExpandOnHoverForced(this.componentName)}",
+          "replace": "get expandOnHover(){return\"Controls\"!==this.componentName&&(this._expandOnHover||g.isExpandOnHoverForced(this.componentName))}",
+          "count": 1
+        },
+        {
+          "find": "{type:n.zH.Tab,title:\"FE_0_HW_LAYOUT_CONTROL\",componentName:\"Controls\",expandOnHover:!0}",
+          "replace": "{type:n.zH.Tab,title:\"FE_0_HW_LAYOUT_CONTROL\",componentName:\"Controls\"}",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "name:gameview",
+      "replacements": [
+        {
+          "find": "get expandOnHover(){return this._expandOnHover||g.isExpandOnHoverForced(this.componentName)}",
+          "replace": "get expandOnHover(){return\"Controls\"!==this.componentName&&(this._expandOnHover||g.isExpandOnHoverForced(this.componentName))}",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "js/common~LGP.92f9d6cb.js",
+      "replacements": [
+        {
+          "find": "{type:o.zH.Tab,title:\"FE_0_HW_LAYOUT_CONTROL\",componentName:\"Controls\",expandOnHover:!0}",
+          "replace": "{type:o.zH.Tab,title:\"FE_0_HW_LAYOUT_CONTROL\",componentName:\"Controls\"}",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "js/urlview.e97d93e7.js",
+      "replacements": [
+        {
+          "find": "{type:i.zH.Tab,title:\"FE_0_HW_LAYOUT_CONTROL\",componentName:\"Controls\",expandOnHover:!0}",
+          "replace": "{type:i.zH.Tab,title:\"FE_0_HW_LAYOUT_CONTROL\",componentName:\"Controls\"}",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

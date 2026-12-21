@@ -1,0 +1,27 @@
+{
+  "id": "cache-server-v2",
+  "title": "Cache-server v2: stat-validated RAM cache + conditional GET (ETag/304, no immutable)",
+  "risk": "medium",
+  "files": [
+    {
+      "path": "background.js",
+      "replacements": [
+        {
+          "find": "this.cacheServer=i,i.on(\"error\"",
+          "replace": "this.cacheServer=i,i.__cc=new Map(),i.on(\"error\"",
+          "count": 1
+        },
+        {
+          "find": "const a=z.extname(o).toLowerCase(),c=z.join(n,o);i.ReadFile(c).then((e=>{let n=\"application/octet-stream\"",
+          "replace": "const a=z.extname(o).toLowerCase(),c=z.join(n,o),__reqH=e.headers;let __etag=null;((()=>{let __st=null;try{__st=i.StatSync(c)}catch(_){}__etag=__st?'\"'+__st.size+\"-\"+__st.mtimeMs+'\"':null;const __m=r.cacheServer.__cc,__key=__st&&__m?c+\"|\"+__st.size+\"|\"+__st.mtimeMs:\"\",__v=__key?__m.get(__key):null;if(__v)return Promise.resolve(__v.b);return i.ReadFile(c).then(__b=>{null!=__b&&__key&&__b.length<8388608&&(__m.size>4096&&__m.clear(),__m.set(__key,{b:__b})),__b})})()).then((e=>{let n=\"application/octet-stream\"",
+          "count": 1
+        },
+        {
+          "find": "else t.writeHead(200,{\"Content-Type\":n,\"Content-Length\":Buffer.byteLength(e)}),t.write(e);t.end()",
+          "replace": "else if(__etag&&__reqH&&__reqH[\"if-none-match\"]===__etag)t.writeHead(304,{\"ETag\":__etag,\"Cache-Control\":\"private, max-age=0, must-revalidate\"});else t.writeHead(200,{\"Content-Type\":n,\"Content-Length\":Buffer.byteLength(e),...(__etag?{\"ETag\":__etag,\"Cache-Control\":\"private, max-age=0, must-revalidate\"}:{})}),t.write(e);t.end()",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

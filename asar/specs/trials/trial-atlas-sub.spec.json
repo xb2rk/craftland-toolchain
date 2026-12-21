@@ -1,0 +1,57 @@
+{
+  "id": "trial-atlas-sub",
+  "title": "Trial atlas hash, PVR, package construction and save spans gated by FCC_ATLAS_PROFILE",
+  "risk": "low",
+  "files": [
+    {
+      "path": "chunk:2650",
+      "replacements": [
+        {
+          "find": "async packageAtlas(e){const t=n.V.Get(p.B),i=n.V.Get(u.Ol),a=i.JoinPath(t.CurrentProjectFolder,\"Cache\",\"Atlas\",e.resourceId),o=i.JoinPath(a,\"merged_image.png\");",
+          "replace": "async packageAtlas(e){const fcAtlas=globalThis.process?.env?.FCC_ATLAS_PROFILE===\"1\",fcMark=(stage,start,extra)=>{if(fcAtlas)globalThis.__fcTrialTime?.(\"atlas.\"+stage,start,true,extra)},fcAt=fcAtlas?Date.now():0;let fcConverted=0;const t=n.V.Get(p.B),i=n.V.Get(u.Ol),a=i.JoinPath(t.CurrentProjectFolder,\"Cache\",\"Atlas\",e.resourceId),o=i.JoinPath(a,\"merged_image.png\");",
+          "count": 1
+        },
+        {
+          "find": "await Promise.allSettled([y(s,\"Android\"),y(s,\"WebGL\"),y(s,\"Ios\")]).then(__rs=>{for(const __x of __rs)if(__x.status===\"rejected\")throw __x.reason});",
+          "replace": "fcMark(\"hash\",fcAt,{sprites:e.spriteInfos?.length||0});const fcPVRStart=fcAtlas?Date.now():0;await Promise.allSettled([y(s,\"Android\"),y(s,\"WebGL\"),y(s,\"Ios\")]).then(__rs=>{for(const __x of __rs)if(__x.status===\"rejected\")throw __x.reason});",
+          "count": 1
+        },
+        {
+          "find": "let c=Je(e,a);await this.SaveOrDelete(i.JoinPath(a,\"Android.pck\"),c.Android),await this.SaveOrDelete(i.JoinPath(a,\"Ios.pck\"),c.IOS),await this.SaveOrDelete(i.JoinPath(a,\"WebGL.pck\"),c.WebGL);const d=e.nsResourceId;",
+          "replace": "fcMark(\"pvr\",fcPVRStart,{converted:fcConverted});const fcPackStart=fcAtlas?Date.now():0;let c=Je(e,a);fcMark(\"pack\",fcPackStart);const fcSaveStart=fcAtlas?Date.now():0;await this.SaveOrDelete(i.JoinPath(a,\"Android.pck\"),c.Android),await this.SaveOrDelete(i.JoinPath(a,\"Ios.pck\"),c.IOS),await this.SaveOrDelete(i.JoinPath(a,\"WebGL.pck\"),c.WebGL);fcMark(\"save\",fcSaveStart);const d=e.nsResourceId;",
+          "count": 1
+        },
+        {
+          "find": "(l||(0,P.zZ)(e,i))&&await(0,T.H0)(a,t,\"merged_image.pvr\",o,!1,!1,!0)",
+          "replace": "if(l||(0,P.zZ)(e,i)){fcConverted++;await(0,T.H0)(a,t,\"merged_image.pvr\",o,!1,!1,!0)}",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "chunk:1370",
+      "replacements": [
+        {
+          "find": "async packageAtlas(e){const t=this.pm,a=l.V.Get(v.Ol),i=a.JoinPath(t.CurrentProjectFolder,\"Cache\",\"Atlas\",e.resourceId),s=a.JoinPath(i,\"merged_image.png\");",
+          "replace": "async packageAtlas(e){const fcAtlas=globalThis.process?.env?.FCC_ATLAS_PROFILE===\"1\",fcMark=(stage,start,extra)=>{if(fcAtlas)globalThis.__fcTrialTime?.(\"atlas2.\"+stage,start,true,extra)},fcAt=fcAtlas?Date.now():0;let fcConverted=0;const t=this.pm,a=l.V.Get(v.Ol),i=a.JoinPath(t.CurrentProjectFolder,\"Cache\",\"Atlas\",e.resourceId),s=a.JoinPath(i,\"merged_image.png\");",
+          "count": 1
+        },
+        {
+          "find": "await Promise.allSettled([p(o,\"Android\"),p(o,\"WebGL\"),p(o,\"Ios\")]).then(__rs=>{for(const __x of __rs)if(__x.status===\"rejected\")throw __x.reason});",
+          "replace": "fcMark(\"hash\",fcAt,{sprites:e.spriteInfos?.length||0});const fcPVRStart=fcAtlas?Date.now():0;await Promise.allSettled([p(o,\"Android\"),p(o,\"WebGL\"),p(o,\"Ios\")]).then(__rs=>{for(const __x of __rs)if(__x.status===\"rejected\")throw __x.reason});",
+          "count": 1
+        },
+        {
+          "find": "let n=ve(e,i,t);this.SaveOrDelete(a.JoinPath(i,\"Android.pck\"),n.Android),this.SaveOrDelete(a.JoinPath(i,\"Ios.pck\"),n.IOS),this.SaveOrDelete(a.JoinPath(i,\"WebGL.pck\"),n.WebGL);const c=e.nsResourceId;",
+          "replace": "fcMark(\"pvr\",fcPVRStart,{converted:fcConverted});const fcPackStart=fcAtlas?Date.now():0;let n=ve(e,i,t);fcMark(\"pack\",fcPackStart);const fcSaveStart=fcAtlas?Date.now():0;this.SaveOrDelete(a.JoinPath(i,\"Android.pck\"),n.Android),this.SaveOrDelete(a.JoinPath(i,\"Ios.pck\"),n.IOS),this.SaveOrDelete(a.JoinPath(i,\"WebGL.pck\"),n.WebGL);fcMark(\"save\",fcSaveStart);const c=e.nsResourceId;",
+          "count": 1
+        },
+        {
+          "find": "(r||(0,N.zZ)(e,a))&&await(0,F.H0)(i,t,\"merged_image.pvr\",s,!1,!1,!0)",
+          "replace": "if(r||(0,N.zZ)(e,a)){fcConverted++;await(0,F.H0)(i,t,\"merged_image.pvr\",s,!1,!1,!0)}",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

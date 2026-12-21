@@ -1,0 +1,305 @@
+{
+  "entries": [
+    {
+      "specId": "atlas-skip",
+      "path": "chunk:6867",
+      "findSha256": "898770705b5dd99995d7227d1c61a0c54ad07d947a05bb0c197cb7bcd311474f",
+      "candidateChunk": "name:debugView",
+      "reason": "OB56 dc (77677) definition copy uses a guard-miss variant with renamed locals; the definition guard is patched in the common~E copy only (D1 family in v2-asar-loader section 2.1, perf-only redundant repack)"
+    },
+    {
+      "specId": "atlas-skip",
+      "path": "chunk:6867",
+      "findSha256": "898770705b5dd99995d7227d1c61a0c54ad07d947a05bb0c197cb7bcd311474f",
+      "candidateChunk": "name:gameview",
+      "reason": "OB56 dc (77677) definition copy uses a guard-miss variant with renamed locals; the definition guard is patched in the common~E copy only (D1 family in v2-asar-loader section 2.1, perf-only redundant repack)"
+    },
+    {
+      "specId": "atlas-skip",
+      "path": "name:gameview",
+      "findSha256": "1c983372f5584bb063e6c976f2edcee6f90aa5cd45a44ced6f7ff339db026be7",
+      "candidateChunk": "chunk:1370",
+      "reason": "1370 occurrence is the PVR crunch helper (async function p), a different code path sharing only the merged_image.pvr filename literal"
+    },
+    {
+      "specId": "atlas-skip",
+      "path": "name:gameview",
+      "findSha256": "1c983372f5584bb063e6c976f2edcee6f90aa5cd45a44ced6f7ff339db026be7",
+      "candidateChunk": "chunk:2650",
+      "reason": "common~ packageAtlas PVR getter (async function y) has the same shape but is outside atlas-skip's gameview scope; missing the freshness skip costs at most a redundant PVR crunch (perf-only)"
+    },
+    {
+      "specId": "atlas-skip",
+      "path": "name:gameview",
+      "findSha256": "1c983372f5584bb063e6c976f2edcee6f90aa5cd45a44ced6f7ff339db026be7",
+      "candidateChunk": "chunk:8349",
+      "reason": "ED atlas/PVR code shares the merged_image.pvr literal in a different module (90389 gif/atlas copy); perf-only difference, deliberately not ported"
+    },
+    {
+      "specId": "atlas-tier3-egd",
+      "path": "chunk:2650",
+      "findSha256": "1a02649d3fbff54e649535016ea86b9f420e9207ef6e0190b5f9025aba2ffa72",
+      "candidateChunk": "chunk:1370",
+      "reason": "D8: saveResoucePackage await-propagation is common~-only by the same accepted-miss (signatures.json package-saveordelete, chunk:1370)"
+    },
+    {
+      "specId": "atlas-tier3-egd",
+      "path": "chunk:2650",
+      "findSha256": "1a6a0422cd7170e8bc32edb7290c3f760698beaae7cc9fae7af2deb82d0b0ef0",
+      "candidateChunk": "chunk:1370",
+      "reason": "D8: tier3 await-propagation over the SaveOrDelete(package) calls is intentionally common~-only; the 1370 (21370) packaging copy keeps its stock synchronous contract (signatures.json package-saveordelete accepted-miss)"
+    },
+    {
+      "specId": "atlas-tier3-egd",
+      "path": "chunk:2650",
+      "findSha256": "f87ac7dbdb6c25f1855b8267e4185561306ead36646858cc6977e2cba1e928b5",
+      "candidateChunk": "background.js",
+      "reason": "the 'Package ' hit sits inside background.js help/documentation text, not executable packaging code"
+    },
+    {
+      "specId": "atlas-tier3-egd",
+      "path": "chunk:2650",
+      "findSha256": "f87ac7dbdb6c25f1855b8267e4185561306ead36646858cc6977e2cba1e928b5",
+      "candidateChunk": "chunk:1370",
+      "reason": "D8: the 1370 (21370) packagePckLet loop is the same packaging copy tier3 deliberately does not async-propagate (signatures.json package-saveordelete accepted-miss)"
+    },
+    {
+      "specId": "atlas-tier3-egd",
+      "path": "chunk:2650",
+      "findSha256": "f87ac7dbdb6c25f1855b8267e4185561306ead36646858cc6977e2cba1e928b5",
+      "candidateChunk": "chunk:6867",
+      "reason": "'Package ' here is the ImportPackage failure log string in common~E, unrelated to tier3's packagePckLet loop"
+    },
+    {
+      "specId": "atlas-tier3-egd",
+      "path": "chunk:2650",
+      "findSha256": "f87ac7dbdb6c25f1855b8267e4185561306ead36646858cc6977e2cba1e928b5",
+      "candidateChunk": "name:editorview",
+      "reason": "'Package ' here is the SavePackage failure AddLog string in editorview, unrelated to tier3's packagePckLet loop"
+    },
+    {
+      "specId": "log-noise",
+      "path": "chunk:8349",
+      "findSha256": "91c3e3ca76512618eda8bc4107d004ae1c04c796c44b13bdf971ecfb020e707e",
+      "candidateChunk": "name:gameview",
+      "reason": "gameview carries the same handleUnityLogs copy (module 9863) with the identical Unity stderr/stdout ternary; log-noise patches the ED editor copy only (noise-only accepted-miss)"
+    },
+    {
+      "specId": "log-noise",
+      "path": "chunk:8349",
+      "findSha256": "c5a6e8d576e9013cf26348599c5e30b5af4a124b4527f0a9368e1db011de860b",
+      "candidateChunk": "name:gameview",
+      "reason": "gameview carries the same ignoreUnityLog copy (module 9863); log-noise filters at the ED editor copy only, the preview-window path keeps stock log filtering (noise-only accepted-miss)"
+    },
+    {
+      "specId": "mesh-parallel",
+      "path": "chunk:6907",
+      "findSha256": "154bd5d819e67bf8ae2b5620a7e338e8fbf4f80b9e6c60a74ae35710493b464d",
+      "candidateChunk": "name:debugView",
+      "reason": "debugView contains its own mesh-conversion loop sharing the .~@FFSKIN literal; mesh-parallel scopes the 6907 BUS preview loadData path only"
+    },
+    {
+      "specId": "mesh2collider-parallel",
+      "path": "chunk:6867",
+      "findSha256": "3e7f2f373832e8eb65d7933a67170918b7bf97b53be4f1500ead285aa798452d",
+      "candidateChunk": "name:debugView",
+      "reason": "debugView 24010 collider-loop copy is outside mesh2collider's common~E/gameview scope (debug window); perf-only"
+    },
+    {
+      "specId": "mesh2collider-parallel",
+      "path": "name:gameview",
+      "findSha256": "ff8112a1410c6d761457c33fdcf20351dae1a3955e1963b01a8c4a590d1d37f5",
+      "candidateChunk": "name:debugView",
+      "reason": "debugView 24010 collider-loop copy is outside mesh2collider's common~E/gameview scope (debug window); perf-only"
+    },
+    {
+      "specId": "scene-gzip-stash-p2",
+      "path": "chunk:2650",
+      "findSha256": "225bdf30be10740ef4d6cabde67903f5d065d165de8396f2e04cb9991cb8aa44",
+      "candidateChunk": "chunk:1370",
+      "reason": "FEUserLevelData.bytes write sites in other chunks are different export paths (1370 packaging copy here); gzip stash reuse is scoped to the common~ packagePrebuild->uploadGSResource pair and is perf-only"
+    },
+    {
+      "specId": "scene-gzip-stash-p2",
+      "path": "chunk:2650",
+      "findSha256": "225bdf30be10740ef4d6cabde67903f5d065d165de8396f2e04cb9991cb8aa44",
+      "candidateChunk": "chunk:6867",
+      "reason": "FEUserLevelData.bytes write sites in other chunks are different export paths (common~E level-data writer copies here); gzip stash reuse is scoped to the common~ packagePrebuild->uploadGSResource pair and is perf-only"
+    },
+    {
+      "specId": "scene-gzip-stash-p2",
+      "path": "chunk:2650",
+      "findSha256": "225bdf30be10740ef4d6cabde67903f5d065d165de8396f2e04cb9991cb8aa44",
+      "candidateChunk": "name:common~LE",
+      "reason": "FEUserLevelData.bytes write sites in other chunks are different export paths (common~LE copy here); gzip stash reuse is scoped to the common~ packagePrebuild->uploadGSResource pair and is perf-only"
+    },
+    {
+      "specId": "scene-gzip-stash-p2",
+      "path": "chunk:2650",
+      "findSha256": "225bdf30be10740ef4d6cabde67903f5d065d165de8396f2e04cb9991cb8aa44",
+      "candidateChunk": "name:debugView",
+      "reason": "FEUserLevelData.bytes write sites in other chunks are different export paths (debugView copy here); gzip stash reuse is scoped to the common~ packagePrebuild->uploadGSResource pair and is perf-only"
+    },
+    {
+      "specId": "scene-gzip-stash-p2",
+      "path": "chunk:2650",
+      "findSha256": "225bdf30be10740ef4d6cabde67903f5d065d165de8396f2e04cb9991cb8aa44",
+      "candidateChunk": "name:editorview",
+      "reason": "FEUserLevelData.bytes write sites in other chunks are different export paths (editorview copy here); gzip stash reuse is scoped to the common~ packagePrebuild->uploadGSResource pair and is perf-only"
+    },
+    {
+      "specId": "sprite-import",
+      "path": "chunk:8349",
+      "findSha256": "8973e2ec1377a1098e14a32d80bc7d1a7ad0ecf4da49a335691a6ff152fd80e9",
+      "candidateChunk": "name:editorview",
+      "reason": "editorview occurrence is the downstream OnGfileChanged consumer gate (\"importSource\"==a -> OnGfileChanged), not the ED import implementation sprite-import patches; it must keep recognizing importSource to propagate reimports"
+    },
+    {
+      "specId": "trial-atlas-sub",
+      "path": "chunk:1370",
+      "findSha256": "d2cc12eef7e80714b2ccc2722d0210513efffc67598966b0ef5d86d6bc9b0756",
+      "candidateChunk": "chunk:4311",
+      "reason": "GD dc/buildAtlasEntity code shares the merged_image.png literal; it does not define packageAtlas or write .pck files"
+    },
+    {
+      "specId": "trial-atlas-sub",
+      "path": "chunk:1370",
+      "findSha256": "d2cc12eef7e80714b2ccc2722d0210513efffc67598966b0ef5d86d6bc9b0756",
+      "candidateChunk": "chunk:6867",
+      "reason": "1370 entry anchor instruments the 21370 packageAtlas definition only; common~E merged_image.png hits are build/read code sharing the filename literal"
+    },
+    {
+      "specId": "trial-atlas-sub",
+      "path": "chunk:1370",
+      "findSha256": "d2cc12eef7e80714b2ccc2722d0210513efffc67598966b0ef5d86d6bc9b0756",
+      "candidateChunk": "chunk:8349",
+      "reason": "1370 entry anchor instruments the 21370 packageAtlas definition only; merged_image.png in other chunks is build/read code sharing the filename literal"
+    },
+    {
+      "specId": "trial-atlas-sub",
+      "path": "chunk:1370",
+      "findSha256": "d2cc12eef7e80714b2ccc2722d0210513efffc67598966b0ef5d86d6bc9b0756",
+      "candidateChunk": "name:debugView",
+      "reason": "1370 entry anchor instruments the 21370 packageAtlas definition only; merged_image.png in other chunks is build/read code sharing the filename literal"
+    },
+    {
+      "specId": "trial-atlas-sub",
+      "path": "chunk:1370",
+      "findSha256": "d2cc12eef7e80714b2ccc2722d0210513efffc67598966b0ef5d86d6bc9b0756",
+      "candidateChunk": "name:editorview",
+      "reason": "editorview atlas/PVR helper code shares the merged_image.png literal but is not a packaging definition; instrumentation is scoped to 14635/21370"
+    },
+    {
+      "specId": "trial-atlas-sub",
+      "path": "chunk:1370",
+      "findSha256": "d2cc12eef7e80714b2ccc2722d0210513efffc67598966b0ef5d86d6bc9b0756",
+      "candidateChunk": "name:gameview",
+      "reason": "1370 entry anchor instruments the 21370 packageAtlas definition only; merged_image.png in other chunks is build/read code sharing the filename literal"
+    },
+    {
+      "specId": "trial-atlas-sub",
+      "path": "chunk:2650",
+      "findSha256": "27dd99184241a29731a41eb01906db29109eef057f1ff2beb5083a210257251f",
+      "candidateChunk": "chunk:6867",
+      "reason": "trial-atlas-sub instruments the two packageAtlas definitions that write .pck files (common~ 14635 and 1370 21370); merged_image.png in other chunks is atlas build/read code sharing the filename literal, not a packageAtlas definition"
+    },
+    {
+      "specId": "trial-atlas-sub",
+      "path": "chunk:2650",
+      "findSha256": "27dd99184241a29731a41eb01906db29109eef057f1ff2beb5083a210257251f",
+      "candidateChunk": "chunk:8349",
+      "reason": "trial-atlas-sub instruments the two packageAtlas definitions that write .pck files (common~ 14635 and 1370 21370); merged_image.png in other chunks is atlas build/read code sharing the filename literal, not a packageAtlas definition"
+    },
+    {
+      "specId": "trial-atlas-sub",
+      "path": "chunk:2650",
+      "findSha256": "27dd99184241a29731a41eb01906db29109eef057f1ff2beb5083a210257251f",
+      "candidateChunk": "name:debugView",
+      "reason": "trial-atlas-sub instruments the two packageAtlas definitions that write .pck files (common~ 14635 and 1370 21370); merged_image.png in other chunks is atlas build/read code sharing the filename literal, not a packageAtlas definition"
+    },
+    {
+      "specId": "trial-atlas-sub",
+      "path": "chunk:2650",
+      "findSha256": "27dd99184241a29731a41eb01906db29109eef057f1ff2beb5083a210257251f",
+      "candidateChunk": "name:gameview",
+      "reason": "trial-atlas-sub instruments the two packageAtlas definitions that write .pck files (common~ 14635 and 1370 21370); merged_image.png in other chunks is atlas build/read code sharing the filename literal, not a packageAtlas definition"
+    },
+    {
+      "specId": "trial-atlas-sub",
+      "path": "name:common~EGD",
+      "findSha256": "35cf769a73677bd370503fe4a6cf00045f17eaff8821cee7e55c621e65fd745c",
+      "candidateChunk": "chunk:4311",
+      "reason": "GD dc/buildAtlasEntity code shares the merged_image.png literal; it does not define packageAtlas or write .pck files, so the EGD instrumentation anchor intentionally does not target it"
+    },
+    {
+      "specId": "trial-atlas-sub",
+      "path": "name:common~EGD",
+      "findSha256": "35cf769a73677bd370503fe4a6cf00045f17eaff8821cee7e55c621e65fd745c",
+      "candidateChunk": "chunk:6867",
+      "reason": "trial-atlas-sub instruments only the two packageAtlas definitions that write .pck files (EGD 14635 and 1370 21370); merged_image.png in common~E is atlas build/read code sharing the filename literal, not a packageAtlas definition"
+    },
+    {
+      "specId": "trial-atlas-sub",
+      "path": "name:common~EGD",
+      "findSha256": "35cf769a73677bd370503fe4a6cf00045f17eaff8821cee7e55c621e65fd745c",
+      "candidateChunk": "name:editorview",
+      "reason": "editorview atlas/PVR helper code shares the merged_image.png literal but is not a packaging definition; sub-phase timing is scoped to the 14635/21370 packageAtlas copies"
+    },
+    {
+      "specId": "trial-prefab",
+      "path": "chunk:2650",
+      "findSha256": "ab1e4e3b1e060fb41801be782dbf04be70f3b108dd350b9a4f1e1d2fe55b734b",
+      "candidateChunk": "name:editorview",
+      "reason": "'RequestBoundingBox' here is editorview's own cloneSceneEntityForBoundingBox bounds request in a different feature; trial-prefab anchors the common~ prefab-export bounding-box request"
+    },
+    {
+      "specId": "trial-prefab",
+      "path": "chunk:2650",
+      "findSha256": "afa3be062dc45ce1f7663e31ff6c80a56b038518a09824755ca276baefbd3372",
+      "candidateChunk": "chunk:1370",
+      "reason": "exact method header also exists verbatim in the 1370 (21370) BatchUploadStoreExt packaging copy; trial-prefab instruments the common~ editor-export copies only (D8 module family, signatures.json package-saveordelete)"
+    },
+    {
+      "specId": "trial-prefab",
+      "path": "chunk:2650",
+      "findSha256": "d2c380d1f700a1f393ef6f6db1f6387525a923b2f25769cb7368f9959ee722d3",
+      "candidateChunk": "chunk:1370",
+      "reason": "exact method header also exists verbatim in the 1370 (21370) BatchUploadStoreExt packaging copy; trial-prefab instruments the common~ editor-export copies only (D8 module family, signatures.json package-saveordelete)"
+    },
+    {
+      "specId": "trial-resource",
+      "path": "chunk:2650",
+      "findSha256": "1dd347896559c42a94a64945a6d066f194d98436095c54231a50b280454c846e",
+      "candidateChunk": "chunk:1370",
+      "reason": "exact method header also exists verbatim in the 1370 (21370) packaging copy; trial-resource instruments the common~ pacTexture copy, the BUS-flow copy is deliberately not ported (D8 family)"
+    },
+    {
+      "specId": "trial-warm",
+      "path": "chunk:6867",
+      "findSha256": "1bcb8b598e883444e15097a8108c58208befe9da4b495d413139ed605481f864",
+      "candidateChunk": "name:debugView",
+      "reason": "debugView carries the same G-function PVR metadata read (exact copy); the trial-warm metadata-cache hook is applied to the common~E copy only (instrumentation-only)"
+    },
+    {
+      "specId": "zz-release-route",
+      "path": "chunk:6867",
+      "findSha256": "ead15d36484ce76dedd7954bf075d6255f65234873b3eabd317940cf0b147025",
+      "candidateChunk": "name:editorview",
+      "reason": "'ExportPackage' here is the editorview Init deps-collector call (ExportPackage(this.gfiles)); a different feature from the common~E release-route progress callsite zz-release-route anchors"
+    },
+    {
+      "specId": "trial-atlas-sub",
+      "path": "chunk:2650",
+      "findSha256": "676cb09cf923fb91ad92ab7fa1ef678bac9daafeb5a114fc3167eac30cf69a49",
+      "candidateChunk": "chunk:8349",
+      "reason": "ED gif/atlas helper shares the PVR filename literal. The trial counts conversions only inside the two packageAtlas definitions."
+    },
+    {
+      "specId": "trial-atlas-sub",
+      "path": "chunk:1370",
+      "findSha256": "63548a0e9e1abcc95cc532a29ceaa4832ee56734291be2950d792bde9aed18a5",
+      "candidateChunk": "chunk:8349",
+      "reason": "ED gif/atlas helper shares the PVR filename literal. The trial counts conversions only inside the two packageAtlas definitions."
+    }
+  ]
+}

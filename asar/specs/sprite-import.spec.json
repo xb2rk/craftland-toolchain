@@ -1,0 +1,57 @@
+{
+  "id": "sprite-import",
+  "title": "Verify sprite metadata and registration before Project CREATE",
+  "risk": "medium",
+  "files": [
+    {
+      "path": "chunk:8349",
+      "replacements": [
+        {
+          "find": "async ImportSourceFile(e,t,i){this.assertProjectOpened();",
+          "replace": "async __fcImportSprite(path,opts,log){\n const fs=n.V.Get(o.Ol),rel=this.ConverToAssetPath(path);\n const note=(phase,data={})=>log(phase,data);\n const meta=()=>fs.ExistsSync(path+\".meta\")?_.X.Create(path).fileId:\"\";\n if(this.readOnly||!rel||!fs.StatSync(path)?.isFile()){note(\"blocked\");return null}\n const before=this.FindGFileByPath(rel);\n if(before?.IsDirty?.()){note(\"dirty\");return null}\n const valid=v=>!!v?.fileId&&v.fileType!==d.yO.BAD&&meta()===v.fileId&&this.FindGFile(v.fileId)===v&&this.FindGFileByPath(rel)===v;\n note(\"start\",{stale:!!before,meta:!!meta()});\n for(let attempt=0;attempt<2;attempt++){\n  if(this.readOnly||this.ConverToAssetPath(path)!==rel||!fs.ExistsSync(path))break;\n  const current=this.FindGFileByPath(rel);\n  if(current?.IsDirty?.())break;\n  const options={...opts,update:true,__fcSpriteTrace:note};\n  let v;\n  try{v=await this.import(path,options)}\n  catch(error){note(\"exception\",{attempt,error:String(error)});if(attempt||meta())throw error;continue}\n  if(valid(v)){note(\"verified\",{attempt,id:v.fileId});return v}\n  note(\"invalid\",{attempt,meta:!!meta(),registered:!!v?.fileId});\n  if(v?.fileType===d.yO.BAD||!v&&meta())break\n }\n note(\"failed\");\n console.error(\"Sprite import incomplete\",path);\n return null\n}async ImportSourceFile(e,t,i){this.assertProjectOpened();",
+          "count": 1
+        },
+        {
+          "find": "while(r.ExistsSync(u))p++,u=d+s().sep+a+\" (\"+p+\")\"+l;",
+          "replace": "const __sprite=/^\\.(png|jpe?g|webp|tga|bmp)$/i.test(l)&&!this.readOnly&&r.StatSync(e)?.isFile()===true;\nwhile(r.ExistsSync(u)||__sprite&&r.ExistsSync(u+\".meta\"))p++,u=d+s().sep+a+\" (\"+p+\")\"+l;\nconst __started=Date.now(),__trace=(phase,extra={})=>{\n if(!__sprite)return;\n try{require(\"fs\").appendFile(require(\"path\").join(require(\"os\").tmpdir(),\"fc-trial-sprite.jsonl\"),JSON.stringify({ts:Date.now(),start:__started,file:s().basename(u),phase,ms:Date.now()-__started,...extra})+\"\\n\",()=>{})}catch{}\n};",
+          "count": 1
+        },
+        {
+          "find": "await r.CopyFileAsync(e,u);const t=r.StatSync(e+\".meta\");",
+          "replace": "__trace(\"copy.begin\");const __result=await r.CopyFileAsync(e,u);\nif(__sprite){\n const stat=r.StatSync(u);\n if(__result instanceof Error||!stat?.isFile()||stat.size!==b.size){__trace(\"copy.failed\",{error:String(__result)});console.error(\"Sprite copy failed\",u);return null}\n __trace(\"copy.end\")\n}\nconst t=r.StatSync(e+\".meta\");",
+          "count": 1
+        },
+        {
+          "find": "let y=await this.import(u,i);return y&&(t.AddChild(y),this.onEvtProjectGFileChanged.Fire(y,T.Dq.CREATE,\"importSource\"))",
+          "replace": "let y=__sprite&&b?.isFile()?await this.__fcImportSprite(u,i,__trace):await this.import(u,i);\nreturn y&&((!__sprite||!t.treeViewData?._children?.includes(y.treeViewData))&&t.AddChild(y),this.onEvtProjectGFileChanged.Fire(y,T.Dq.CREATE,\"importSource\"),__trace(\"create\"))",
+          "count": 1
+        },
+        {
+          "find": "async importSingle(e,t){let i=await this._importSingleMutex.acquire();try{return await this._importSingle(e,t)}finally{i()}}",
+          "replace": "async importSingle(e,t){t?.__fcSpriteTrace?.(\"wait\");let i=await this._importSingleMutex.acquire();try{t?.__fcSpriteTrace?.(\"importSingle\");return await this._importSingle(e,t)}finally{i()}}",
+          "count": 1
+        },
+        {
+          "find": "let t,n,s=_.X.Create(e);if(s.fileId){let t=this.FindGFile(s.fileId);if(t){let t=a?.fileId??(0,g.g)();",
+          "replace": "let t,n,s=_.X.Create(e);__note?.(\"meta.read\",{id:s.fileId});if(s.fileId){let t=this.FindGFile(s.fileId);if(t){let t=a?.fileId??(0,g.g)();",
+          "count": 1
+        },
+        {
+          "find": "async _importSingle(e,t){const i=n.V.Get(o.Ol);",
+          "replace": "async _importSingle(e,t){const __note=t?.__fcSpriteTrace;const i=n.V.Get(o.Ol);",
+          "count": 1
+        },
+        {
+          "find": "s.fileId=t,s.Save(e)}}else{if(this.readOnly)return null;s.fileId=a?.fileId??(0,g.g)(),s.Save(e)}if(a&&a.fileId==s.fileId&&a.IsDirty())",
+          "replace": "s.fileId=t,s.Save(e),__note?.(\"meta.save\",{id:s.fileId})}}else{if(this.readOnly)return null;s.fileId=a?.fileId??(0,g.g)(),s.Save(e),__note?.(\"meta.save\",{id:s.fileId})}if(a&&a.fileId==s.fileId&&a.IsDirty())",
+          "count": 1
+        },
+        {
+          "find": "m&&t&&t.isFile()&&(await r.CopyFileAsync(e+\".meta\",u+\".meta\"),r.ChmodSync(u+\".meta\",511))",
+          "replace": "if(m&&t&&t.isFile()){\n const __copyMeta=await r.CopyFileAsync(e+\".meta\",u+\".meta\");\n if(__sprite&&(__copyMeta instanceof Error||!r.ExistsSync(u+\".meta\"))){__trace(\"meta.copy.failed\");console.error(\"Sprite metadata copy failed\",u);return null}\n r.ChmodSync(u+\".meta\",511)\n}",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

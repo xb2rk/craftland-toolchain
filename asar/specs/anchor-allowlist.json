@@ -1,0 +1,208 @@
+{
+  "entries": [
+    {
+      "specId": "atlas-tier3-egd",
+      "path": "chunk:2650",
+      "findSha256": "4188552ef671f1b40b662dc164f6d7b59a2611658ce0ac95013b95294c15f8ec",
+      "reason": "grandfathered short anchor at B7 introduction: Apply enforces the exact occurrence count in the resolved target chunk and the duplicate scan guards cross-chunk copies; broaden this anchor on its next spec edit"
+    },
+    {
+      "specId": "loader",
+      "path": "name:editorview",
+      "findSha256": "bec49b737331d4386eb881d35daeffba34ffad934475efd4cdfe9afadad69188",
+      "reason": "loader bootstrap anchor; exact-once presence in stock is verified separately by loader anchor verification and the snippet is prepended verbatim"
+    },
+    {
+      "specId": "loader",
+      "path": "name:gameview",
+      "findSha256": "9ddcfa892178670980cdcdd0021bceeddf8bfc7ab422be5e730b3da4533a20c2",
+      "reason": "loader bootstrap anchor; exact-once presence in stock is verified separately by loader anchor verification and the snippet is prepended verbatim"
+    },
+    {
+      "specId": "loader",
+      "path": "name:index",
+      "findSha256": "17910daa86185318b09fc2f5f94a7063e521a96f38d7ff8fcc05e10e582f8844",
+      "reason": "loader bootstrap anchor; exact-once presence in stock is verified separately by loader anchor verification and the snippet is prepended verbatim"
+    },
+    {
+      "specId": "loader-protocol-hook",
+      "path": "background.js",
+      "findSha256": "5280e500317d0d276e6e81e2c41dd94f364681f671e7877a9df2084e740537f7",
+      "reason": "31-char protocol.handle registration fragment; the hook wraps handler registration only and cache logic lives in patchmod startup-cache, exact occurrence count enforced by Apply"
+    },
+    {
+      "specId": "no-throttle",
+      "path": "background.js",
+      "findSha256": "7dbc9916f12a7f6f1c47e39fe244e28b41793af6a5fa4e40167af1bb1777d96b",
+      "reason": "22-char WebPreferences fragment adjacent to nodeIntegration in background.js; broadening would span Electron-version-variable API surface (B7 seed allowlist from v2-asar-loader B7)"
+    },
+    {
+      "specId": "trial-atlas-sub",
+      "path": "name:common~EGD",
+      "findSha256": "2cd8d72f652ac4217b5114b6a67f7fc0e82224124a6cd4b53507375059f97fb8",
+      "reason": "34-char trial-only atlas.save boundary marker at the Cd snapshot write; broadening would couple this trial spec to the pacItem signature that later trial specs rewrite (fcQ/probe), and exact occurrence count is enforced by Apply"
+    },
+    {
+      "specId": "trial-atlas-sub",
+      "path": "chunk:2650",
+      "findSha256": "5ac3041086448b46690307644540c7ff67c92b1817e7ef8baf04029cbfba4738",
+      "reason": "OB56 trial-only atlas.save boundary marker at the Cd snapshot write (34 chars); broadening would couple this trial spec to the pacItem signature that later trial specs rewrite (fcQ/probe), and exact occurrence count is enforced by Apply"
+    },
+    {
+      "specId": "ui-zz-wasm",
+      "path": "chunk:8349",
+      "findSha256": "9fc2f3f2ac32ed785c8613b9a33ef90e8e47f4b4e213b0aecc69034eb0d20e4e",
+      "reason": "OB56 32-char UnityLoader codeUrl fragment in common~ED; exact-once presence is enforced by Apply and the WASM profile URL swap is hash-pinned in the injected __fcU4 module"
+    },
+    {
+      "specId": "zz-runtime-hud",
+      "path": "chunk:8349",
+      "findSha256": "3792d234f4821aa2664e2b968bf268dd6ffc1d143428eaa590e0656dc3c59c4c",
+      "reason": "OB56 38-char createUnityInstance attach point in common~ED; exact-once presence is enforced by Apply and the GameApp profile swap is hash-pinned in the injected __fcGameProfile module"
+    },
+    {
+      "specId": "trial-export",
+      "path": "name:editorview",
+      "findSha256": "46630236d10991aae9dbfdeb1341996708a88a18d34e33d363334dc50bb6061d",
+      "reason": "grandfathered short anchor at B7 introduction: Apply enforces the exact occurrence count in the resolved target chunk and the duplicate scan guards cross-chunk copies; broaden this anchor on its next spec edit"
+    },
+    {
+      "specId": "trial-export",
+      "path": "name:editorview",
+      "findSha256": "cf7a7f3a2e46ddc5a236e12f0f6bde9db3ef31f28efa8ca3e016d09787afb4d4",
+      "reason": "grandfathered short anchor at B7 introduction: Apply enforces the exact occurrence count in the resolved target chunk and the duplicate scan guards cross-chunk copies; broaden this anchor on its next spec edit"
+    },
+    {
+      "specId": "trial-prefab",
+      "path": "chunk:2650",
+      "findSha256": "43e47507f971ca5f7a2db15f1f06815414f35649b4d5fcbe558ece7c5828b4c6",
+      "reason": "grandfathered short anchor at B7 introduction: Apply enforces the exact occurrence count in the resolved target chunk and the duplicate scan guards cross-chunk copies; broaden this anchor on its next spec edit"
+    },
+    {
+      "specId": "trial-prefab",
+      "path": "chunk:2650",
+      "findSha256": "59193975ebce2d98b43eb710867fb099b9caeab5c16701d852df0ba526475a68",
+      "reason": "grandfathered short anchor at B7 introduction: Apply enforces the exact occurrence count in the resolved target chunk and the duplicate scan guards cross-chunk copies; broaden this anchor on its next spec edit"
+    },
+    {
+      "specId": "trial-prefab",
+      "path": "chunk:2650",
+      "findSha256": "afa3be062dc45ce1f7663e31ff6c80a56b038518a09824755ca276baefbd3372",
+      "reason": "grandfathered short anchor at B7 introduction: Apply enforces the exact occurrence count in the resolved target chunk and the duplicate scan guards cross-chunk copies; broaden this anchor on its next spec edit"
+    },
+    {
+      "specId": "trial-prefab",
+      "path": "chunk:2650",
+      "findSha256": "b4535371d414e6284e1d6b708d4d87d67c664ddb6973a1d54c2eb703a593adf6",
+      "reason": "grandfathered short anchor at B7 introduction: Apply enforces the exact occurrence count in the resolved target chunk and the duplicate scan guards cross-chunk copies; broaden this anchor on its next spec edit"
+    },
+    {
+      "specId": "trial-prefab",
+      "path": "chunk:2650",
+      "findSha256": "bd072d461f01b6cdbba30feeab899ca0bdbb939e55bdf9f435b968c6105faa82",
+      "reason": "grandfathered short anchor at B7 introduction: Apply enforces the exact occurrence count in the resolved target chunk and the duplicate scan guards cross-chunk copies; broaden this anchor on its next spec edit"
+    },
+    {
+      "specId": "trial-prefab",
+      "path": "chunk:2650",
+      "findSha256": "d2c380d1f700a1f393ef6f6db1f6387525a923b2f25769cb7368f9959ee722d3",
+      "reason": "grandfathered short anchor at B7 introduction: Apply enforces the exact occurrence count in the resolved target chunk and the duplicate scan guards cross-chunk copies; broaden this anchor on its next spec edit"
+    },
+    {
+      "specId": "trial-resource",
+      "path": "chunk:2650",
+      "findSha256": "1dd347896559c42a94a64945a6d066f194d98436095c54231a50b280454c846e",
+      "reason": "grandfathered short anchor at B7 introduction: Apply enforces the exact occurrence count in the resolved target chunk and the duplicate scan guards cross-chunk copies; broaden this anchor on its next spec edit"
+    },
+    {
+      "specId": "trial-resource",
+      "path": "chunk:2650",
+      "findSha256": "53fde44832dbbe02b42c4366dffef7c46989d35c946e739dcd822bdf6eea4323",
+      "reason": "grandfathered short anchor at B7 introduction: Apply enforces the exact occurrence count in the resolved target chunk and the duplicate scan guards cross-chunk copies; broaden this anchor on its next spec edit"
+    },
+    {
+      "specId": "trial-resource",
+      "path": "chunk:2650",
+      "findSha256": "66cd8f0e990a38d623434a22111c5931515d434a1cd5e669f0ba6fd5f2736adc",
+      "reason": "grandfathered short anchor at B7 introduction: Apply enforces the exact occurrence count in the resolved target chunk and the duplicate scan guards cross-chunk copies; broaden this anchor on its next spec edit"
+    },
+    {
+      "specId": "trial-resource",
+      "path": "chunk:2650",
+      "findSha256": "a39b8eee98e2dcf752f26310056196b21f280508bb394bccec1fcab567fd6f4a",
+      "reason": "grandfathered short anchor at B7 introduction: Apply enforces the exact occurrence count in the resolved target chunk and the duplicate scan guards cross-chunk copies; broaden this anchor on its next spec edit"
+    },
+    {
+      "specId": "trial-resource",
+      "path": "chunk:2650",
+      "findSha256": "dcca8e9e370e9ac3eb4af38f8913e401ea22819dfc5eee808a374fc5b719fad3",
+      "reason": "grandfathered short anchor at B7 introduction: Apply enforces the exact occurrence count in the resolved target chunk and the duplicate scan guards cross-chunk copies; broaden this anchor on its next spec edit"
+    },
+    {
+      "specId": "trial-resource",
+      "path": "chunk:2650",
+      "findSha256": "e665a0b0a44c1ab8f3af4f19c553124b9c16f9d9c3fd79f6bee2578dbc6b45b0",
+      "reason": "grandfathered short anchor at B7 introduction: Apply enforces the exact occurrence count in the resolved target chunk and the duplicate scan guards cross-chunk copies; broaden this anchor on its next spec edit"
+    },
+    {
+      "specId": "trial-timing",
+      "path": "name:editorview",
+      "findSha256": "bec49b737331d4386eb881d35daeffba34ffad934475efd4cdfe9afadad69188",
+      "reason": "grandfathered short anchor at B7 introduction: Apply enforces the exact occurrence count in the resolved target chunk and the duplicate scan guards cross-chunk copies; broaden this anchor on its next spec edit"
+    },
+    {
+      "specId": "trial-warm",
+      "path": "chunk:6867",
+      "findSha256": "1bcb8b598e883444e15097a8108c58208befe9da4b495d413139ed605481f864",
+      "reason": "OB56 anchor migration (chunk reshuffle): Apply enforces the exact occurrence count in the resolved target chunk and the duplicate scan guards cross-chunk copies"
+    },
+    {
+      "specId": "trial-warm",
+      "path": "chunk:6867",
+      "findSha256": "543a1248e6fdc31a13f1ceaea2c23ae9808843321713a103c88a367aeaca91e7",
+      "reason": "OB56 anchor migration (chunk reshuffle): Apply enforces the exact occurrence count in the resolved target chunk and the duplicate scan guards cross-chunk copies"
+    },
+    {
+      "specId": "ui-tab-profile",
+      "path": "name:editorview",
+      "findSha256": "8ed45be8edcae808508871348e2378bc8f92d06bd4d73ceee0c3f24cc44abea7",
+      "reason": "grandfathered short anchor at B7 introduction: Apply enforces the exact occurrence count in the resolved target chunk and the duplicate scan guards cross-chunk copies; broaden this anchor on its next spec edit"
+    },
+    {
+      "specId": "ui-yield",
+      "path": "chunk:6867",
+      "findSha256": "47611d42660f97f533360b069c5b2e537652699b8d738437acc7bd6cf708905f",
+      "reason": "grandfathered short anchor at B7 introduction: Apply enforces the exact occurrence count in the resolved target chunk and the duplicate scan guards cross-chunk copies; broaden this anchor on its next spec edit"
+    },
+    {
+      "specId": "ui-yield",
+      "path": "name:editorview",
+      "findSha256": "4b1262180aca1a1f1ccab6fcad94b97a1466998449ce739d0b6d51a8b86762c4",
+      "reason": "grandfathered short anchor at B7 introduction: Apply enforces the exact occurrence count in the resolved target chunk and the duplicate scan guards cross-chunk copies; broaden this anchor on its next spec edit"
+    },
+    {
+      "specId": "ui-zz-wasm",
+      "path": "name:common~EGD",
+      "findSha256": "80bf86b70caa7253217858bd93080628857366c6e2c0a381a1396a6dc2591b1e",
+      "reason": "grandfathered short anchor at B7 introduction: Apply enforces the exact occurrence count in the resolved target chunk and the duplicate scan guards cross-chunk copies; broaden this anchor on its next spec edit"
+    },
+    {
+      "specId": "ui-zz-wasm",
+      "path": "name:common~EGD",
+      "findSha256": "ba42b0d25412f9be38a3a29d50f00f3fad10c0e90de100e16bca933dedeabb43",
+      "reason": "grandfathered short anchor at B7 introduction: Apply enforces the exact occurrence count in the resolved target chunk and the duplicate scan guards cross-chunk copies; broaden this anchor on its next spec edit"
+    },
+    {
+      "specId": "zz-release-route",
+      "path": "chunk:2650",
+      "findSha256": "30dc7ee901adedcfced6ba5c959e9fea77b1724f1bb6d349ad80048dbb03bfba",
+      "reason": "OB56 anchor migration (chunk reshuffle): Apply enforces the exact occurrence count in the resolved target chunk and the duplicate scan guards cross-chunk copies"
+    },
+    {
+      "specId": "zz-runtime-hud",
+      "path": "name:common~EGD",
+      "findSha256": "266395c860991f72807552140a6d3005e09a27c66efb04adc4a7489e1f420c6f",
+      "reason": "grandfathered short anchor at B7 introduction: Apply enforces the exact occurrence count in the resolved target chunk and the duplicate scan guards cross-chunk copies; broaden this anchor on its next spec edit"
+    }
+  ]
+}

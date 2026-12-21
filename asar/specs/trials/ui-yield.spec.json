@@ -1,0 +1,42 @@
+{
+  "id": "ui-yield",
+  "title": "Yield for tab paint before current Unity preview, preserve message ordering and trace SendMessage (OB56: SendLoadUI replaced by 8734 LoadCurrentUI; bridge Message in common~E)",
+  "risk": "medium",
+  "files": [
+    {
+      "path": "name:editorview",
+      "replacements": [
+        {
+          "find": "globalThis.__fcUITrace=(action,file,id)=>{",
+          "replace": "globalThis.__fcPreview=(()=>{\n const pending=new WeakMap,heavyUntil=new WeakMap;\n let burst=true;\n try{burst=process.env.FCC_UI_BURST!==\"0\"}catch{}\n let enabled=true;\n try{enabled=process.env.FCC_UI_YIELD!==\"0\"}catch{}\n function post(bridge,send,trace){\n  if(!enabled||typeof requestAnimationFrame!==\"function\"||typeof document===\"undefined\"||document.hidden)return send(\"direct\");\n  return new Promise((resolve,reject)=>{\n   let done=false,timer,frameTimer;\n   const delay=burst&&(heavyUntil.get(bridge)||0)>performance.now()?55:0;\n   trace?.info?.({burstWaitMs:delay});\n   function finish(reason){\n    if(done)return;\n    done=true;\n    pending.delete(bridge);\n    clearTimeout(timer);clearTimeout(frameTimer);\n    try{trace?.mark(\"yield\");const started=performance.now();\n    const result=send(reason);\n    const end=performance.now();\n    if(end-started>=90)heavyUntil.set(bridge,end+160);\n    resolve(result)}catch(err){reject(err)}\n   }\n   pending.get(bridge)?.(\"prior\");\n   pending.set(bridge,finish);\n   timer=setTimeout(()=>finish(\"timeout\"),64+delay);\n   try{requestAnimationFrame(()=>{if(!done)frameTimer=setTimeout(()=>finish(delay?\"burst\":\"frame\"),delay)})}catch{finish(\"fallback\")}\n  })\n }\n function flush(bridge,method){\n  if(pending.has(bridge)&&/^(?:UpdateUIEntities|UpdateCurrentUISelections|ChangeUIEditor|SetUIParent|CreateUIEntity|DeleteUIEntity|OnLanguageChange|SetUIPreviewResolution|SetUICameraSize|LoadUI)/.test(method))pending.get(bridge)(\"beforeEdit\")\n }\n return {post,flush}\n})();\nglobalThis.__fcUITrace=(action,file,id)=>{",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "chunk:8734",
+      "replacements": [
+        {
+          "find": "LoadCurrentUI(fc,fcFile){if(typeof fc?.mark!==\"function\")fc=null;const e=++this.loadVersion;let t=this.exporter.Export();fc?.mark(\"export\");t=JSON.stringify(t);fc?.mark(\"serialize\");this.WriteDebugJson(\"UIModuleExport.json\",t),fc?.mark(\"writeDebug\"),(0,Ft.G)((async()=>{const preview=fc&&globalThis.__fcUITrace?.(\"preview\",fcFile,fc.id);let state=\"ok\";try{await this.SyncResources()}catch(ex){state=\"error\";console.error(\"Sync UI preview resources failed\",ex)}preview?.mark(\"syncResources\");if(e!==this.loadVersion){preview?.end(\"superseded\");return}try{o.V.Get(D.j).Message(\"LoadUI\",t);preview?.mark(\"sendUnity\")}finally{preview?.end(state)}}))}",
+          "replace": "LoadCurrentUI(fc,fcFile){if(typeof fc?.mark!==\"function\")fc=null;const fcRoot=this.currentUIRoot,e=++this.loadVersion;let t=this.exporter.Export();fc?.mark(\"export\");t=JSON.stringify(t);fc?.mark(\"serialize\");this.WriteDebugJson(\"UIModuleExport.json\",t),fc?.mark(\"writeDebug\"),(0,Ft.G)((async()=>{const preview=fc&&globalThis.__fcUITrace?.(\"preview\",fcFile,fc.id);let state=\"ok\";const stale=()=>e!==this.loadVersion||fcRoot!==this.currentUIRoot;if(stale()){preview?.end(\"superseded\");return}try{await this.SyncResources()}catch(ex){state=\"error\";console.error(\"Sync UI preview resources failed\",ex)}preview?.mark(\"syncResources\");if(stale()){preview?.end(\"superseded\");return}\nconst bridge=o.V.Get(D.j);\nconst send=reason=>{\n if(stale()){preview?.end(\"superseded\");return}\n try{\n  preview?.info({dispatch:reason,characters:t.length});\n  bridge.Message(\"LoadUI\",t,void 0,preview);\n  preview?.mark(\"sendUnity\")\n }catch(error){state=\"error\";throw error}finally{preview?.end(state)}\n};\nif(fc&&globalThis.__fcPreview)return globalThis.__fcPreview.post(bridge,send,preview);\nreturn send(\"direct\")}))}",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "chunk:6867",
+      "replacements": [
+        {
+          "find": "Message(e,t,n){if(!this.gameInstance",
+          "replace": "Message(e,t,n,fcTrace){globalThis.__fcPreview?.flush(this,e);if(!this.gameInstance",
+          "count": 1
+        },
+        {
+          "find": "else this.gameInstance.SendMessage(n,e,s);if(\"UpdateResourceByData\"===e)",
+          "replace": "else if(e===\"LoadUI\"&&fcTrace?.info){const start=performance.now();try{this.gameInstance.SendMessage(n,e,s)}finally{fcTrace.info({nativeMs:Math.round((performance.now()-start)*100)/100})}}else this.gameInstance.SendMessage(n,e,s);if(\"UpdateResourceByData\"===e)",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}
