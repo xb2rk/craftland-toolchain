@@ -1,0 +1,37 @@
+{
+  "id": "ui-tab-drag-wiring",
+  "title": "Restore tab drag-to-dock: TabView.onTitleMouseDown never called setMoveEvent and the titles container template never bound mousemove:onTitleContainerMouseMove, so tabs could not be reordered, floated, or dropped onto docker edge zones. Wire both (common~ED + gameview copies).",
+  "risk": "low",
+  "files": [
+    {
+      "path": "js/common~ED.c1b881f8.js",
+      "replacements": [
+        {
+          "find": "this.$nextTick(this.Resize),this.handleMouseDownPanel(t)}changeTab(e){this.switchTab(e)}",
+          "replace": "this.$nextTick(this.Resize),this.handleMouseDownPanel(t),this.setMoveEvent(e.currentTarget,t)}changeTab(e){this.switchTab(e)}",
+          "count": 1
+        },
+        {
+          "find": "on:{mousedown:function(t){return e.onTitleContainerMouseDown(t)},mouseup:function(t){return e.onTitleContainerMouseUp(t)},mouseenter:function(t){return e.onTitleContainerMouseEnter(t)},mouseleave:function(t){return e.onTitleContainerMouseLeave(t)}}",
+          "replace": "on:{mousedown:function(t){return e.onTitleContainerMouseDown(t)},mousemove:function(t){return e.onTitleContainerMouseMove(t)},mouseup:function(t){return e.onTitleContainerMouseUp(t)},mouseenter:function(t){return e.onTitleContainerMouseEnter(t)},mouseleave:function(t){return e.onTitleContainerMouseLeave(t)}}",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "name:gameview",
+      "replacements": [
+        {
+          "find": "this.$nextTick(this.Resize),this.handleMouseDownPanel(t)}changeTab(e){this.switchTab(e)}",
+          "replace": "this.$nextTick(this.Resize),this.handleMouseDownPanel(t),this.setMoveEvent(e.currentTarget,t)}changeTab(e){this.switchTab(e)}",
+          "count": 1
+        },
+        {
+          "find": "on:{mousedown:function(t){return e.onTitleContainerMouseDown(t)},mouseup:function(t){return e.onTitleContainerMouseUp(t)},mouseenter:function(t){return e.onTitleContainerMouseEnter(t)},mouseleave:function(t){return e.onTitleContainerMouseLeave(t)}}",
+          "replace": "on:{mousedown:function(t){return e.onTitleContainerMouseDown(t)},mousemove:function(t){return e.onTitleContainerMouseMove(t)},mouseup:function(t){return e.onTitleContainerMouseUp(t)},mouseenter:function(t){return e.onTitleContainerMouseEnter(t)},mouseleave:function(t){return e.onTitleContainerMouseLeave(t)}}",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}
