@@ -215,6 +215,12 @@
       "path": "name:gameview",
       "findSha256": "130ce441688b7050da71d56da0201fb3a6077e2aae3c6aad6f3f35a20989214e",
       "reason": "Trial-only probe hook at the load-feedback setup entry; broadening would span the whole relay closure. Exact-once enforced by Apply."
+    },
+    {
+      "specId": "visit-probe",
+      "path": "js/common~.070a6b7d.js",
+      "findSha256": "4353833d72334890ca4b2150c43e502e04af17bd6ab2a0f5467d3ede5ac28d09",
+      "reason": "Probe-only timing wrapper around 3 identical minified pacItem(Dummy) call sites; exact count=3 enforced by Apply."
     }
   ]
 }

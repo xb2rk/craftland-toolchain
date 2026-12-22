@@ -1,0 +1,48 @@
+{
+  "id": "visit-probe",
+  "title": "Probe visitResources/pacItem timing+counts to temp jsonl (no behavior change)",
+  "risk": "low",
+  "status": "trial",
+  "files": [
+    {
+      "path": "js/common~.070a6b7d.js",
+      "replacements": [
+        {
+          "find": "async visitResources(e,t){let i=this.m_ResourceCollector.NewlyResources;for(let[a,s]of i){",
+          "replace": "async visitResources(e,t){let i=this.m_ResourceCollector.NewlyResources;globalThis.__fcPacItemStats={};const __vp={t0:Date.now(),newly:(i&&typeof i.size==='number'?i.size:(i?Array.from(i).length:0)),ab:0,abMs:0,abPrefab:0,abPrefabMs:0,pac:0,pacMs:0,item:0,itemMs:0,lib:0,terrain:0};for(let[a,s]of i){",
+          "count": 1
+        },
+        {
+          "find": "e&&this.m_ResourceCollector.add(e,\"default\");let i=this.packageAssetBundle(r);i&&t.ResourcePackageInfo.RefPackages.push(i)",
+          "replace": "e&&this.m_ResourceCollector.add(e,\"default\");const __tAb=Date.now();let i=this.packageAssetBundle(r);__vp.ab++;__vp.abMs+=Date.now()-__tAb;i&&t.ResourcePackageInfo.RefPackages.push(i)",
+          "count": 1
+        },
+        {
+          "find": "await(this.m_sceneExport?.ExportABGameObjAsPrefab(r))",
+          "replace": "await(async()=>{const __t=Date.now();const __r=await(this.m_sceneExport?.ExportABGameObjAsPrefab(r));__vp.abPrefab++;__vp.abPrefabMs+=Date.now()-__t;return __r})()",
+          "count": 1
+        },
+        {
+          "find": "await this.pacItem(r,\"Dummy\")",
+          "replace": "await(async()=>{const __t=Date.now();const __r=await this.pacItem(r,\"Dummy\");__vp.item++;__vp.itemMs+=Date.now()-__t;return __r})()",
+          "count": 3
+        },
+        {
+          "find": "let t=await this.pacPcklet(e,r);this.pushPckLet(\"Auto\",e,t)",
+          "replace": "const __tPac=Date.now();let t=await this.pacPcklet(e,r);__vp.pac++;__vp.pacMs+=Date.now()-__tPac;this.pushPckLet(\"Auto\",e,t)",
+          "count": 3
+        },
+        {
+          "find": "for(let n of e.platforms)i[n]=await this.pacItem(t,n);return t.DynamicResource&&(i.dynamic=!0),i}",
+          "replace": "for(let n of e.platforms){const __pt=Date.now();i[n]=await this.pacItem(t,n);try{const __ms=Date.now()-__pt;const __ty=(t&&t.fileType)||\"na\";const __g=globalThis.__fcPacItemStats||(globalThis.__fcPacItemStats={});const __s=__g[__ty]||(__g[__ty]={n:0,ms:0,max:0});__s.n++;__s.ms+=__ms;if(__ms>__s.max)__s.max=__ms;if(__ms>200){try{require(\"fs\").appendFileSync(require(\"path\").join(require(\"os\").tmpdir(),\"fc-visit-probe.jsonl\"),JSON.stringify({phase:\"pacItemSlow\",ms:__ms,ty:__ty,platform:n,fileType:t&&t.fileType,pid:globalThis.process?.pid})+\"\\n\")}catch{}}}catch{}}return t.DynamicResource&&(i.dynamic=!0),i}",
+          "count": 1
+        },
+        {
+          "find": "this.m_ResourceCollector.FinishLastCollect()}",
+          "replace": "this.m_ResourceCollector.FinishLastCollect();try{const __line=JSON.stringify({phase:'visitResources',start:__vp.t0,end:Date.now(),ms:Date.now()-__vp.t0,newly:__vp.newly,ab:__vp.ab,abMs:__vp.abMs,abPrefab:__vp.abPrefab,abPrefabMs:__vp.abPrefabMs,pac:__vp.pac,pacMs:__vp.pacMs,item:__vp.item,itemMs:__vp.itemMs,pid:globalThis.process?.pid,byType:globalThis.__fcPacItemStats||{}});require('fs').appendFileSync(require('path').join(require('os').tmpdir(),'fc-visit-probe.jsonl'),__line+'\\n')}catch{} }",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}
