@@ -1,4 +1,4 @@
-package compiler
+package carrier
 
 // Carrier knowledge for the OB56 type system lives in one descriptor
 // registry (D-050, wave V2-2). Before this slice the same facts were
@@ -40,13 +40,27 @@ package compiler
 // where they are.
 
 import (
-	"fmt"
 	"strconv"
 	"strings"
 
 	"craftland/compiler/internal/alloc"
 	wire "craftland/compiler/internal/compwire"
-	"craftland/compiler/internal/loader"
+	"craftland/compiler/internal/syntax"
+)
+
+// Pinned OB56 mirror IDs for the carrier types (validated against the
+// mirror on every builtin load by the pipeline; drift fails closed).
+const (
+	pinObject  = 0
+	pinBool    = 2
+	pinInt     = 3
+	pinFloat   = 4
+	pinString  = 5
+	pinVector3 = 6
+	pinVector2 = 159
+	pinColor   = 87
+	pinInt64   = 108
+	pinType    = 1027
 )
 
 type carrierDescriptor struct {
@@ -57,7 +71,7 @@ type carrierDescriptor struct {
 	pinRequired bool
 
 	zeroLiteral string
-	zero        func(c *graphCtx) *wire.Msg
+	zero        func() *wire.Msg
 
 	matchPrimitive func(t string) bool
 	matchEnum      func(t string) bool
@@ -76,54 +90,54 @@ type carrierDescriptor struct {
 	namedBase   bool
 }
 
-type carrierRegistry struct {
+type Registry struct {
 	byName map[string]*carrierDescriptor
 	// all keeps declaration order, which is load-bearing in two places:
 	// literalKind checks matchers in order (bool, string, int, Color,
 	// float) and prefix encode dispatch visits Color before the vector
-	// carriers. Do not sort.
+	// Table. Do not sort.
 	all []*carrierDescriptor
 }
 
-func (r *carrierRegistry) lookup(name string) (*carrierDescriptor, bool) {
+func (r *Registry) Lookup(name string) (*carrierDescriptor, bool) {
 	d, ok := r.byName[name]
 	return d, ok
 }
 
 // isValueCarrier reports whether name is a scalar value carrier (has a
 // wire zero). This replaces the old scalarDefault(name) != nil test.
-func (r *carrierRegistry) isValueCarrier(name string) bool {
+func (r *Registry) IsValueCarrier(name string) bool {
 	d, ok := r.byName[name]
 	return ok && d.zero != nil
 }
 
 // zeroLiteral returns the source zero literal for a carrier, or "0" for
 // names without one (the old scalarZeroLiteral default branch).
-func (r *carrierRegistry) zeroLiteral(name string) string {
+func (r *Registry) ZeroLiteral(name string) string {
 	if d, ok := r.byName[name]; ok && d.zeroLiteral != "" {
 		return d.zeroLiteral
 	}
 	return "0"
 }
 
-func (r *carrierRegistry) isNumeric(name string) bool {
+func (r *Registry) IsNumeric(name string) bool {
 	d, ok := r.byName[name]
 	return ok && d.numeric
 }
 
-func (r *carrierRegistry) isBoxedInt64(name string) bool {
+func (r *Registry) IsBoxedInt64(name string) bool {
 	d, ok := r.byName[name]
 	return ok && d.boxedInt64
 }
 
-func (r *carrierRegistry) isRuntimeCast(name string) bool {
+func (r *Registry) IsRuntimeCast(name string) bool {
 	d, ok := r.byName[name]
 	return ok && d.runtimeCast
 }
 
 // literalKind classifies a literal by primitive operand typing. Port of
 // the old primitiveLiteralType switch, matcher order preserved.
-func (r *carrierRegistry) literalKind(s string) string {
+func (r *Registry) LiteralKind(s string) string {
 	for _, d := range r.all {
 		if d.matchPrimitive != nil && d.matchPrimitive(s) {
 			return d.name
@@ -136,7 +150,7 @@ func (r *carrierRegistry) literalKind(s string) string {
 // language carrier, applying the descriptor constraint (int32 range for
 // int). An empty literal yields ("", true): it carries no vote, matching
 // the old enumLiteralCarrier contract.
-func (r *carrierRegistry) enumLiteralKind(lit string) (string, bool) {
+func (r *Registry) EnumLiteralKind(lit string) (string, bool) {
 	t := strings.TrimSpace(lit)
 	if t == "" {
 		return "", true
@@ -153,35 +167,35 @@ func (r *carrierRegistry) enumLiteralKind(lit string) (string, bool) {
 	return "", false
 }
 
-// validatePins checks every pinned descriptor against the builtin
-// mirror, with the same fail-closed errors validateBuiltinScalars has
-// always produced.
-func (r *carrierRegistry) validatePins(bs *loader.BuiltinSymbol) error {
-	for _, d := range r.all {
-		if !d.hasPin {
-			continue
-		}
-		id, ok := bs.TypesByName[d.name]
-		if !ok {
-			if d.pinRequired {
-				return fmt.Errorf("builtin scalar %q missing from pinned mirror", d.name)
-			}
-			continue
-		}
-		if id != d.pinID {
-			return fmt.Errorf("builtin scalar %q id=%d, want pinned OB56 id=%d", d.name, id, d.pinID)
-		}
-	}
-	return nil
+// Pin is one pinned carrier identity, validated against the mirror by
+// the caller (the pipeline owns pin validation timing and errors).
+type Pin struct {
+	Name     string
+	ID       uint64
+	Required bool
 }
 
-// encodeLiteral is the registry form of encodeLiteralValue. The dispatch
-// order preserves the legacy precedence exactly: prefix carriers
-// (Color, Vector3, Vector2, Quaternion), bool literals by text, then
-// typed float/int64/BigFloat/string, then quoted strings, then the
-// untyped int/float heuristic. A matched branch that fails to parse
-// returns nil instead of falling through, as the old switch did.
-func (r *carrierRegistry) encodeLiteral(text, typeText string) *wire.Msg {
+// Pins returns every descriptor pin in declaration order.
+func (r *Registry) Pins() []Pin {
+	var out []Pin
+	for _, d := range r.all {
+		if d.hasPin {
+			out = append(out, Pin{Name: d.name, ID: d.pinID, Required: d.pinRequired})
+		}
+	}
+	return out
+}
+
+// ZeroWire returns the wire zero for a value carrier, or nil when the
+// name is not a value carrier.
+func (r *Registry) ZeroWire(name string) *wire.Msg {
+	d, ok := r.byName[name]
+	if !ok || d.zero == nil {
+		return nil
+	}
+	return d.zero()
+}
+func (r *Registry) EncodeLiteral(text, typeText string) *wire.Msg {
 	t := strings.TrimSpace(text)
 	if t == "" {
 		return nil
@@ -213,48 +227,48 @@ func (r *carrierRegistry) encodeLiteral(text, typeText string) *wire.Msg {
 }
 
 func encodeUntypedLiteral(t string) *wire.Msg {
-	if n, ok := parseIntegerLiteral(t); ok {
+	if n, ok := syntax.ParseIntegerLiteral(t); ok {
 		if n < -2147483648 || n > 2147483647 {
-			return boxedTypeOrInt64(uint64(n))
+			return wire.BoxedInt64Value(uint64(n))
 		}
-		return intVal(n)
+		return wire.VarValueInt(n)
 	}
 	if f, err := strconv.ParseFloat(t, 64); err == nil {
-		return floatVal(f)
+		return wire.VarValueFloat(f)
 	}
 	return nil
 }
 
-// carriers is the OB56 carrier registry. Declaration order matters; see
-// the carrierRegistry comment. It is built in init() rather than a var
+// Table is the OB56 carrier registry. Declaration order matters; see
+// the Registry comment. It is built in init() rather than a var
 // initializer because a descriptor zero func reaches literalVarValue,
-// which reaches encodeLiteralValue, which reads carriers - a var
+// which reaches encodeLiteralValue, which reads Table - a var
 // initializer would be an initialization cycle.
-var carriers *carrierRegistry
+var Table *Registry
 
-func init() { carriers = newOB56CarrierRegistry() }
+func init() { Table = newOB56CarrierRegistry() }
 
-func newOB56CarrierRegistry() *carrierRegistry {
-	r := &carrierRegistry{byName: map[string]*carrierDescriptor{}}
+func newOB56CarrierRegistry() *Registry {
+	r := &Registry{byName: map[string]*carrierDescriptor{}}
 	add := func(d *carrierDescriptor) { r.all = append(r.all, d); r.byName[d.name] = d }
 
 	add(&carrierDescriptor{
-		name: "bool", pinID: scalarBool, hasPin: true, pinRequired: true,
+		name: "bool", pinID: pinBool, hasPin: true, pinRequired: true,
 		zeroLiteral:    "false",
-		zero:           func(c *graphCtx) *wire.Msg { return boolVal(false) },
+		zero:           func() *wire.Msg { return wire.VarValueBool(false) },
 		matchPrimitive: matchBoolLiteral, matchEnum: matchBoolLiteral,
-		encode:      func(t string) *wire.Msg { return boolVal(t == "true") },
+		encode:      func(t string) *wire.Msg { return wire.VarValueBool(t == "true") },
 		decodeEnum:  decodeLiteralEnum,
 		runtimeCast: true, namedBase: true,
 	})
 	add(&carrierDescriptor{
-		name: "string", pinID: scalarString, hasPin: true, pinRequired: true,
+		name: "string", pinID: pinString, hasPin: true, pinRequired: true,
 		zeroLiteral:    "\"\"",
-		zero:           func(c *graphCtx) *wire.Msg { return strVal("") },
+		zero:           func() *wire.Msg { return wire.VarValueString("") },
 		matchPrimitive: matchStringLiteral, matchEnum: matchStringLiteral,
 		encode: func(t string) *wire.Msg {
-			if v, ok := stringLiteralValue(t); ok {
-				return strVal(v)
+			if v, ok := syntax.StringLiteralValue(t); ok {
+				return wire.VarValueString(v)
 			}
 			return nil
 		},
@@ -262,12 +276,12 @@ func newOB56CarrierRegistry() *carrierRegistry {
 		runtimeCast: true,
 	})
 	add(&carrierDescriptor{
-		name: "int", pinID: scalarInt, hasPin: true, pinRequired: true,
+		name: "int", pinID: pinInt, hasPin: true, pinRequired: true,
 		zeroLiteral:    "0",
-		zero:           func(c *graphCtx) *wire.Msg { return intVal(0) },
+		zero:           func() *wire.Msg { return wire.VarValueInt(0) },
 		matchPrimitive: matchIntLiteral, matchEnum: matchIntLiteral,
 		enumConstraint: func(t string) bool {
-			n, _ := parseIntegerLiteral(t)
+			n, _ := syntax.ParseIntegerLiteral(t)
 			// OB56 can box int64 in a graph, but its enum assembly encoder
 			// only accepts the narrower integer literal carrier.
 			return n == int64(int32(n))
@@ -276,12 +290,12 @@ func newOB56CarrierRegistry() *carrierRegistry {
 		numeric:    true, runtimeCast: true,
 	})
 	add(&carrierDescriptor{
-		name: "int64", pinID: scalarInt64, hasPin: true, pinRequired: true,
+		name: "int64", pinID: pinInt64, hasPin: true, pinRequired: true,
 		zeroLiteral: "0",
-		zero:        func(c *graphCtx) *wire.Msg { return boxedTypeOrInt64(0) },
+		zero:        func() *wire.Msg { return wire.BoxedInt64Value(0) },
 		encode: func(t string) *wire.Msg {
-			if n, ok := parseIntegerLiteral(t); ok {
-				return boxedTypeOrInt64(uint64(n))
+			if n, ok := syntax.ParseIntegerLiteral(t); ok {
+				return wire.BoxedInt64Value(uint64(n))
 			}
 			return nil
 		},
@@ -289,13 +303,13 @@ func newOB56CarrierRegistry() *carrierRegistry {
 		numeric:    true, boxedInt64: true, runtimeCast: true, namedBase: true,
 	})
 	add(&carrierDescriptor{
-		name: "Color", pinID: scalarColor, hasPin: true,
+		name: "Color", pinID: pinColor, hasPin: true,
 		zeroLiteral:    "#00000000",
-		zero:           func(c *graphCtx) *wire.Msg { return intVal(0) },
+		zero:           func() *wire.Msg { return wire.VarValueInt(0) },
 		matchPrimitive: matchColorLiteral, matchEnum: matchColorLiteral,
 		encode: func(t string) *wire.Msg {
-			if v, ok := parseColorLiteral(t); ok {
-				return intVal(v)
+			if v, ok := syntax.ParseColorLiteral(t); ok {
+				return wire.VarValueInt(v)
 			}
 			return nil
 		},
@@ -303,13 +317,13 @@ func newOB56CarrierRegistry() *carrierRegistry {
 		literalPrefix: "#", runtimeCast: true, namedBase: true,
 	})
 	add(&carrierDescriptor{
-		name: "float", pinID: scalarFloat, hasPin: true, pinRequired: true,
+		name: "float", pinID: pinFloat, hasPin: true, pinRequired: true,
 		zeroLiteral:    "0",
-		zero:           func(c *graphCtx) *wire.Msg { return literalVarValue("0", "float", c) },
+		zero:           func() *wire.Msg { return Table.EncodeLiteral("0", "float") },
 		matchPrimitive: matchFloatLiteral, matchEnum: matchFloatLiteral,
 		encode: func(t string) *wire.Msg {
 			if f, err := strconv.ParseFloat(t, 64); err == nil {
-				return floatVal(f)
+				return wire.VarValueFloat(f)
 			}
 			return nil
 		},
@@ -317,13 +331,13 @@ func newOB56CarrierRegistry() *carrierRegistry {
 		numeric:    true, runtimeCast: true, namedBase: true,
 	})
 	add(&carrierDescriptor{
-		name: "Vector3", pinID: scalarVector3, hasPin: true, pinRequired: true,
+		name: "Vector3", pinID: pinVector3, hasPin: true, pinRequired: true,
 		zeroLiteral: "Vector3{0,0,0}",
-		zero:        func(c *graphCtx) *wire.Msg { return vector3Value(0, 0, 0) },
+		zero:        func() *wire.Msg { return wire.VarValueVector3(0, 0, 0) },
 		matchEnum:   matchVectorEnum("Vector3{", 3),
 		encode: func(t string) *wire.Msg {
-			if vals, ok := parseFloatList(t); ok && len(vals) == 3 {
-				return vector3Value(vals[0], vals[1], vals[2])
+			if vals, ok := syntax.ParseFloatList(t); ok && len(vals) == 3 {
+				return wire.VarValueVector3(vals[0], vals[1], vals[2])
 			}
 			return nil
 		},
@@ -331,13 +345,13 @@ func newOB56CarrierRegistry() *carrierRegistry {
 		literalPrefix: "Vector3{", runtimeCast: true, namedBase: true,
 	})
 	add(&carrierDescriptor{
-		name: "Vector2", pinID: scalarVector2, hasPin: true,
+		name: "Vector2", pinID: pinVector2, hasPin: true,
 		zeroLiteral: "Vector2{0,0}",
-		zero:        func(c *graphCtx) *wire.Msg { return vector2Value(0, 0) },
+		zero:        func() *wire.Msg { return wire.VarValueVector2(0, 0) },
 		matchEnum:   matchVectorEnum("Vector2{", 2),
 		encode: func(t string) *wire.Msg {
-			if vals, ok := parseFloatList(t); ok && len(vals) == 2 {
-				return vector2Value(vals[0], vals[1])
+			if vals, ok := syntax.ParseFloatList(t); ok && len(vals) == 2 {
+				return wire.VarValueVector2(vals[0], vals[1])
 			}
 			return nil
 		},
@@ -347,12 +361,12 @@ func newOB56CarrierRegistry() *carrierRegistry {
 	add(&carrierDescriptor{
 		name:        "Quaternion",
 		zeroLiteral: "Quaternion{0,0,0,0}",
-		zero:        func(c *graphCtx) *wire.Msg { return quaternionValue([]float64{0, 0, 0, 0}) },
+		zero:        func() *wire.Msg { return wire.VarValueQuaternion([]float64{0, 0, 0, 0}) },
 		// No enum matcher: stock rejects quaternion-carried enums, as
 		// before this registry existed.
 		encode: func(t string) *wire.Msg {
-			if vals, ok := parseFloatList(t); ok && len(vals) == 4 {
-				return quaternionValue(vals)
+			if vals, ok := syntax.ParseFloatList(t); ok && len(vals) == 4 {
+				return wire.VarValueQuaternion(vals)
 			}
 			return nil
 		},
@@ -371,8 +385,8 @@ func newOB56CarrierRegistry() *carrierRegistry {
 	})
 	// Registered names without a value carrier: pinned or runtime-cast
 	// targets whose zero is the empty VarValue handled by localDefault.
-	add(&carrierDescriptor{name: "object", pinID: scalarObject, hasPin: true, pinRequired: true, runtimeCast: true})
-	add(&carrierDescriptor{name: "Type", pinID: scalarTypeID, hasPin: true, runtimeCast: true})
+	add(&carrierDescriptor{name: "object", pinID: pinObject, hasPin: true, pinRequired: true, runtimeCast: true})
+	add(&carrierDescriptor{name: "Type", pinID: pinType, hasPin: true, runtimeCast: true})
 	add(&carrierDescriptor{name: "LocString", runtimeCast: true})
 	return r
 }
@@ -385,9 +399,9 @@ func matchStringLiteral(t string) bool {
 	return len(t) >= 2 && t[0] == t[len(t)-1] && (t[0] == '"' || t[0] == 0x60)
 }
 
-func matchIntLiteral(t string) bool { _, ok := parseIntegerLiteral(t); return ok }
+func matchIntLiteral(t string) bool { _, ok := syntax.ParseIntegerLiteral(t); return ok }
 
-func matchColorLiteral(t string) bool { _, ok := parseColorLiteral(t); return ok }
+func matchColorLiteral(t string) bool { _, ok := syntax.ParseColorLiteral(t); return ok }
 
 func matchFloatLiteral(t string) bool {
 	if u := strings.TrimPrefix(t, "-"); strings.HasPrefix(u, "0x") || strings.HasPrefix(u, "0X") {
@@ -408,7 +422,7 @@ func matchVectorEnum(prefix string, arity int) func(string) bool {
 		if !strings.HasPrefix(t, prefix) {
 			return false
 		}
-		vals, ok := parseFloatList(t)
+		vals, ok := syntax.ParseFloatList(t)
 		return ok && len(vals) == arity
 	}
 }
@@ -429,7 +443,7 @@ func decodeColorEnum(t string, v *alloc.EnumValue, _ *int64) bool {
 	if t == "" {
 		return false
 	}
-	color, ok := parseColorLiteral(t)
+	color, ok := syntax.ParseColorLiteral(t)
 	if !ok {
 		return false
 	}
@@ -439,7 +453,7 @@ func decodeColorEnum(t string, v *alloc.EnumValue, _ *int64) bool {
 
 func decodeIntEnum(t string, v *alloc.EnumValue, autoNext *int64) bool {
 	if t != "" {
-		n, ok := parseIntegerLiteral(t)
+		n, ok := syntax.ParseIntegerLiteral(t)
 		if !ok {
 			// Keep the legacy shape: the member still takes the current
 			// auto-increment slot before the enum is rejected.
@@ -461,25 +475,127 @@ func decodeLiteralEnum(t string, v *alloc.EnumValue, _ *int64) bool {
 	return t != ""
 }
 
-// --- moved entry points (signatures kept for existing callers) ---
-
-// scalarDefault returns the wire zero for a carrier type, or nil when
-// typ is not a value carrier. Implemented by the registry (D-050).
-func (c *graphCtx) scalarDefault(typ string) *wire.Msg {
-	if d, ok := carriers.lookup(typ); ok && d.zero != nil {
-		return d.zero(c)
+// bigFloatLiteralValue encodes a BigFloat literal as decimal mantissa *
+// 10^exponent with trailing decimal zeros stripped.
+func bigFloatLiteralValue(t string) (*wire.Msg, bool) {
+	s := strings.TrimSpace(t)
+	neg := false
+	if strings.HasPrefix(s, "-") {
+		neg = true
+		s = s[1:]
+	} else if strings.HasPrefix(s, "+") {
+		s = s[1:]
 	}
-	return nil
+	exp10 := 0
+	if i := strings.IndexAny(s, "eE"); i >= 0 {
+		e, err := strconv.Atoi(s[i+1:])
+		if err != nil {
+			return nil, false
+		}
+		exp10 = e
+		s = s[:i]
+	}
+	intPart, fracPart := s, ""
+	if i := strings.IndexByte(s, '.'); i >= 0 {
+		intPart, fracPart = s[:i], s[i+1:]
+	}
+	digits := strings.ReplaceAll(intPart+fracPart, "_", "")
+	exp10 -= len(fracPart)
+	digits = strings.TrimLeft(digits, "0")
+	bf := &wire.Msg{V: map[int][]any{}}
+	if digits == "" {
+		return &wire.Msg{V: map[int][]any{wire.VarValueFieldBigFloatValue: {bf}}}, true
+	}
+	for strings.HasSuffix(digits, "0") {
+		digits = strings.TrimSuffix(digits, "0")
+		exp10++
+	}
+	n, err := strconv.ParseUint(digits, 10, 64)
+	if err != nil {
+		return nil, false
+	}
+	mant := n
+	if neg {
+		mant = -n
+	}
+	if mant != 0 {
+		bf.V[wire.BigFloatValueFieldMantissa] = []any{mant}
+	}
+	if exp10 != 0 {
+		bf.V[wire.BigFloatValueFieldExponent] = []any{uint64(int64(exp10))}
+	}
+	return &wire.Msg{V: map[int][]any{wire.VarValueFieldBigFloatValue: {bf}}}, true
+
 }
 
-// scalarZeroLiteral returns the source zero literal for a carrier.
-func scalarZeroLiteral(carrier string) string { return carriers.zeroLiteral(carrier) }
+// EnumCarrierKind infers the common literal carrier of an enum
+// declaration. Empty integer members follow the stock auto-increment
+// path (carrier int).
+func EnumCarrierKind(d syntax.Decl) (string, bool) {
+	kind := ""
+	for _, m := range d.Members {
+		t := strings.TrimSpace(m.InitText)
+		if t == "" {
+			continue
+		}
+		next, ok := Table.EnumLiteralKind(t)
+		if !ok {
+			return "", false
+		}
+		if kind == "" {
+			kind = next
+		} else if kind != next {
+			return "", false
+		}
+	}
+	if kind == "" {
+		kind = "int"
+	}
+	return kind, true
+}
 
-// primitiveLiteralType classifies a literal by primitive operand typing.
-func primitiveLiteralType(s string) string { return carriers.literalKind(s) }
+// EnumBaseName returns the element type name reported for an enum:
+// the explicit element type, or the carrier name for carriers whose
+// base is not implied (namedBase descriptors).
+func EnumBaseName(d syntax.Decl) string {
+	if d.ElementType != "" {
+		return d.ElementType
+	}
+	if kind, ok := EnumCarrierKind(d); ok {
+		if dc, found := Table.Lookup(kind); found && dc.namedBase {
+			return kind
+		}
+	}
+	return ""
+}
 
-// encodeLiteralValue encodes a literal under a carrier (or untyped)
-// type name. See carrierRegistry.encodeLiteral for dispatch order.
-func encodeLiteralValue(text, typeText string) *wire.Msg {
-	return carriers.encodeLiteral(text, typeText)
+// DecodeEnumValues decodes every member of an enum declaration through
+// its carrier descriptor, returning the values, the pinned item type
+// ID, and whether the declaration is valid (mixed carriers, missing
+// literal-carried values and bad literals are invalid).
+func DecodeEnumValues(d syntax.Decl) ([]alloc.EnumValue, uint64, bool) {
+	kind, valid := EnumCarrierKind(d)
+	itemType := uint64(pinInt)
+	dc, hasDC := Table.Lookup(kind)
+	if hasDC && dc.hasPin {
+		itemType = dc.pinID
+	}
+	var out []alloc.EnumValue
+	var next int64
+	for _, m := range d.Members {
+		t := strings.TrimSpace(m.InitText)
+		value := alloc.EnumValue{Name: m.Name}
+		decode := decodeLiteralEnum
+		if hasDC {
+			value.Carrier = dc.name
+			if dc.decodeEnum != nil {
+				decode = dc.decodeEnum
+			}
+		}
+		if !decode(t, &value, &next) {
+			valid = false
+		}
+		out = append(out, value)
+	}
+	return out, itemType, valid
 }

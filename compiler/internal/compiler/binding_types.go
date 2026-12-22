@@ -3,6 +3,7 @@ package compiler
 // Casts, assignability and collection type helpers.
 
 import (
+	"craftland/compiler/internal/carrier"
 	irpkg "craftland/compiler/internal/ir"
 	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/syntax"
@@ -41,7 +42,7 @@ func (c *graphCtx) bindCast(value irpkg.TypedOperand, target syntax.SourceType) 
 func (c *graphCtx) bindLiteralCast(value irpkg.TypedOperand, target syntax.SourceType) (irpkg.TypedOperand, bool) {
 	switch {
 	case value.Typ == "int" && target.Text == "int64":
-		if _, ok := parseIntegerLiteral(value.Literal); !ok {
+		if _, ok := syntax.ParseIntegerLiteral(value.Literal); !ok {
 			return irpkg.TypedOperand{}, false
 		}
 	case (value.Typ == "int" || value.Typ == "float") && (target.Text == "int" || target.Text == "float"):
@@ -70,7 +71,7 @@ func (c *graphCtx) isBigFloatType(file, typ string) bool {
 }
 
 func (c *graphCtx) runtimeCastTarget(target syntax.SourceType) bool {
-	if carriers.isRuntimeCast(target.Text) {
+	if carrier.Table.IsRuntimeCast(target.Text) {
 		return true
 	}
 	if _, _, _, ok := target.Collection(); ok {

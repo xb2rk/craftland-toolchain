@@ -4,11 +4,10 @@ package compiler
 
 import (
 	"fmt"
-	"math"
-	"strconv"
 	"strings"
 
 	"craftland/compiler/internal/alloc"
+	"craftland/compiler/internal/carrier"
 	wire "craftland/compiler/internal/compwire"
 	irpkg "craftland/compiler/internal/ir"
 	"craftland/compiler/internal/syntax"
@@ -145,7 +144,7 @@ func (c *graphCtx) lowerOperand(op irpkg.TypedOperand) *wire.Msg {
 // the builtin int64-backed identity types Type/EventID/Property
 // (resolved from the pinned mirror, not from the element name).
 func (c *graphCtx) enumBoxed(op irpkg.TypedOperand) bool {
-	if carriers.isBoxedInt64(c.scalarCarrier(op.Source.File, op.EnumBase)) {
+	if carrier.Table.IsBoxedInt64(c.scalarCarrier(op.Source.File, op.EnumBase)) {
 		return true
 	}
 	if c.bs == nil {
@@ -290,109 +289,13 @@ func literalVarValue(text, typeText string, c *graphCtx) *wire.Msg {
 // Stock encodes a BigFloat literal as decimal mantissa * 10^exponent
 // with trailing decimal zeros stripped (100 -> mantissa 1, exponent 2;
 // 1.5 -> mantissa 15, exponent -1; -1 -> mantissa -1 as uint64).
-func bigFloatLiteralValue(t string) (*wire.Msg, bool) {
-	s := strings.TrimSpace(t)
-	neg := false
-	if strings.HasPrefix(s, "-") {
-		neg = true
-		s = s[1:]
-	} else if strings.HasPrefix(s, "+") {
-		s = s[1:]
-	}
-	exp10 := 0
-	if i := strings.IndexAny(s, "eE"); i >= 0 {
-		e, err := strconv.Atoi(s[i+1:])
-		if err != nil {
-			return nil, false
-		}
-		exp10 = e
-		s = s[:i]
-	}
-	intPart, fracPart := s, ""
-	if i := strings.IndexByte(s, '.'); i >= 0 {
-		intPart, fracPart = s[:i], s[i+1:]
-	}
-	digits := strings.ReplaceAll(intPart+fracPart, "_", "")
-	exp10 -= len(fracPart)
-	digits = strings.TrimLeft(digits, "0")
-	bf := &wire.Msg{V: map[int][]any{}}
-	if digits == "" {
-		return &wire.Msg{V: map[int][]any{wire.VarValueFieldBigFloatValue: {bf}}}, true
-	}
-	for strings.HasSuffix(digits, "0") {
-		digits = strings.TrimSuffix(digits, "0")
-		exp10++
-	}
-	n, err := strconv.ParseUint(digits, 10, 64)
-	if err != nil {
-		return nil, false
-	}
-	mant := n
-	if neg {
-		mant = -n
-	}
-	if mant != 0 {
-		bf.V[wire.BigFloatValueFieldMantissa] = []any{mant}
-	}
-	if exp10 != 0 {
-		bf.V[wire.BigFloatValueFieldExponent] = []any{uint64(int64(exp10))}
-	}
-	return &wire.Msg{V: map[int][]any{wire.VarValueFieldBigFloatValue: {bf}}}, true
-}
 
-func quaternionValue(values []float64) *wire.Msg {
-	return msg(map[int][]any{10: {vectorPayload(values)}})
-}
+func quaternionValue(values []float64) *wire.Msg { return wire.VarValueQuaternion(values) }
 
-func floatVal(f float64) *wire.Msg {
-	bits := math.Float32bits(float32(f))
-	b := []byte{byte(bits), byte(bits >> 8), byte(bits >> 16), byte(bits >> 24)}
-	return msg(map[int][]any{6: {b}})
-}
+func floatVal(f float64) *wire.Msg { return wire.VarValueFloat(f) }
 
-// parseFloatList extracts comma-separated floats inside {...}.
-func parseFloatList(t string) ([]float64, bool) {
-	i := strings.Index(t, "{")
-	j := strings.LastIndex(t, "}")
-	if i < 0 || j <= i {
-		return nil, false
-	}
-	parts := strings.Split(t[i+1:j], ",")
-	out := make([]float64, 0, len(parts))
-	for _, p := range parts {
-		p = strings.TrimSpace(p)
-		if p == "" {
-			continue
-		}
-		f, err := strconv.ParseFloat(p, 64)
-		if err != nil {
-			return nil, false
-		}
-		out = append(out, f)
-	}
-	return out, true
-}
+func vectorPayload(vals []float64) []byte { return wire.VectorPayload(vals) }
 
-// Vector and quaternion payloads are opaque nested messages
-// whose wire form is: for each nonzero float32 component, tag
-// (field<<3|5) + 4-byte little-endian float. Zero components are
-// omitted entirely — verified against stock dumps of {0,0,0} (empty),
-// {1,1} Vector2, and nonzero Vector3 defaults.
-func vectorPayload(vals []float64) []byte {
-	b := make([]byte, 0, 5*len(vals))
-	for i, f := range vals {
-		if f == 0 {
-			continue
-		}
-		bits := math.Float32bits(float32(f))
-		b = append(b, byte((i+1)<<3|5), byte(bits), byte(bits>>8), byte(bits>>16), byte(bits>>24))
-	}
-	return b
-}
+func vector3Value(x, y, z float64) *wire.Msg { return wire.VarValueVector3(x, y, z) }
 
-func vector3Value(x, y, z float64) *wire.Msg {
-	return &wire.Msg{V: map[int][]any{8: {vectorPayload([]float64{x, y, z})}}}
-}
-func vector2Value(x, y float64) *wire.Msg {
-	return &wire.Msg{V: map[int][]any{11: {vectorPayload([]float64{x, y})}}}
-}
+func vector2Value(x, y float64) *wire.Msg { return wire.VarValueVector2(x, y) }

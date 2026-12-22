@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"craftland/compiler/internal/alloc"
+	"craftland/compiler/internal/carrier"
 	"craftland/compiler/internal/generation"
 	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/syntax"
@@ -158,7 +159,7 @@ func parseEditorSnapshot(ctx *generation.Context, data, library []byte, dir stri
 					continue
 				}
 				resourceKey := strings.HasPrefix(n.Name, "EResKey")
-				values, kind, ok := enumValues(d)
+				values, kind, ok := carrier.DecodeEnumValues(d)
 				if !ok || (resourceKey && kind != scalarString) {
 					continue
 				}
@@ -176,7 +177,7 @@ func parseEditorSnapshot(ctx *generation.Context, data, library []byte, dir stri
 						return nil, fmt.Errorf("ambiguous EditorGen enum %d", id)
 					}
 					e.enums[editorSymbolSite(f.Path, n.Name)] = items
-					base := enumBaseName(d)
+					base := carrier.EnumBaseName(d)
 					e.enumBases[n.Name] = base
 					if base == "" {
 						e.enumStorage[n.Name] = kind
@@ -209,7 +210,7 @@ func parseEditorSnapshot(ctx *generation.Context, data, library []byte, dir stri
 			}
 			if len(items) > 0 {
 				e.enums[editorSymbolSite(f.Path, n.Name)] = items
-				e.enumBases[n.Name] = enumBaseName(declarations.enums[n.Name])
+				e.enumBases[n.Name] = carrier.EnumBaseName(declarations.enums[n.Name])
 			}
 		}
 		for _, n := range f.Symbol.Events {

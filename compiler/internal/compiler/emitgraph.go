@@ -135,15 +135,10 @@ func sub(m *wire.Msg) []any {
 	return []any{m}
 }
 
-func strVal(s string) *wire.Msg { return msg(map[int][]any{wire.VarValueFieldStringValue: s1(s)}) }
-func intVal(n int64) *wire.Msg  { return msg(map[int][]any{wire.VarValueFieldIntValue: v64(uint64(n))}) }
-func boolVal(b bool) *wire.Msg {
-	v := uint64(0)
-	if b {
-		v = 1
-	}
-	return msg(map[int][]any{4: v64(v)})
-}
+func strVal(s string) *wire.Msg { return wire.VarValueString(s) }
+func intVal(n int64) *wire.Msg  { return wire.VarValueInt(n) }
+func boolVal(b bool) *wire.Msg  { return wire.VarValueBool(b) }
+
 func funcVal(caller *wire.Msg) *wire.Msg {
 	return msg(map[int][]any{wire.VarValueFieldFuncValue: sub(caller)})
 }
