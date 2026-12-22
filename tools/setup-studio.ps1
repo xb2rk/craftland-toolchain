@@ -3,7 +3,8 @@ param(
   [string]$SlotDir = "",
   [switch]$SkipCompiler,
   [switch]$SkipAsar,
-  [switch]$ApplyAsar
+  [switch]$ApplyAsar,
+  [switch]$Uninstall
 )
 
 $ErrorActionPreference = "Stop"
@@ -24,9 +25,35 @@ $studio = Resolve-StudioRoot -studioDir $StudioDir
 if (-not (Test-Path $studio)) { throw "Khong tim thay Craftland Studio: $studio" }
 Write-Host "[setup] Studio: $studio"
 
+if ($Uninstall) {
+  if (-not $SkipCompiler) {
+    Write-Host "[setup] Uninstalling compiler..."
+    $uninstaller = Join-Path $PSScriptRoot "uninstall-studio.ps1"
+    if ($SlotDir) { & $uninstaller -StudioDir $studio -SlotDir $SlotDir } else { & $uninstaller -StudioDir $studio }
+    if ($LASTEXITCODE -ne 0) { throw "compiler uninstall failed" }
+  }
+  if (-not $SkipAsar) {
+    $target = Join-Path $studio "resources\app.asar"
+    $bak = Join-Path $studio "resources\app.asar.bak"
+    if (Test-Path $bak) {
+      Copy-Item $bak $target -Force
+      Write-Host "[setup] Restored app.asar from backup: $bak"
+    } else {
+      Write-Host "[setup] No app.asar.bak found, skip asar restore."
+    }
+  }
+  Write-Host "[ok] Uninstall done."
+  exit 0
+}
+
 if (-not $SkipCompiler) {
   Write-Host "[setup] Installing compiler..."
-  & powershell -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "install-studio.ps1") -StudioDir $studio -SlotDir $SlotDir
+  $installer = Join-Path $PSScriptRoot "install-studio.ps1"
+  if ($SlotDir) {
+    & $installer -StudioDir $studio -SlotDir $SlotDir
+  } else {
+    & $installer -StudioDir $studio
+  }
   if ($LASTEXITCODE -ne 0) { throw "compiler install failed" }
 }
 
