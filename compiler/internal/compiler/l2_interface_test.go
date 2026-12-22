@@ -93,3 +93,23 @@ func TestL2InterfaceDigestLogicBoundaryAndIdentitySensitivity(t *testing.T) {
 		t.Fatal("assembly interface change did not change the interface digest")
 	}
 }
+func TestL2PerGraphAssemblyDependencyDigest(t *testing.T) {
+	asm := map[string][]byte{"A.fcc": []byte("asm-a"), "B.fcc": []byte("asm-b")}
+	base := emit.L2AssemblyDepDigest(asm, []string{"A.fcc"})
+	if base == "" {
+		t.Fatal("expected non-empty dep digest")
+	}
+	if got := emit.L2AssemblyDepDigest(asm, []string{"A.fcc"}); got != base {
+		t.Fatal("dep digest must be deterministic")
+	}
+	if got := emit.L2AssemblyDepDigest(asm, []string{"B.fcc"}); got == base {
+		t.Fatal("different assembly import must change dep digest")
+	}
+	asm2 := map[string][]byte{"A.fcc": []byte("asm-a"), "B.fcc": []byte("asm-b-changed")}
+	if got := emit.L2AssemblyDepDigest(asm2, []string{"A.fcc"}); got != base {
+		t.Fatal("unrelated assembly change must not affect graph importing only A")
+	}
+	if got := emit.L2AssemblyDepDigest(asm2, []string{"B.fcc"}); got == emit.L2AssemblyDepDigest(asm, []string{"B.fcc"}) {
+		t.Fatal("changed imported assembly must change dep digest")
+	}
+}
