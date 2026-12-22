@@ -10,12 +10,15 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
+	"sync"
 
 	"craftland/compiler/contract"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/generation"
+	"craftland/compiler/internal/parallel"
 )
 
 // LoadOptions locates the inputs of one compile and selects the build
@@ -279,7 +282,12 @@ func equalFiles(a, b []contract.SourceFile) bool {
 }
 
 func scanFiles(ctx context.Context, root string, include func(rel string) bool) ([]contract.SourceFile, error) {
-	var out []contract.SourceFile
+	// Collect candidate paths first (walk order is deterministic),
+	// then read+hash them in parallel into indexed slots. Output is
+	// sorted by path exactly as the sequential version produced, so
+	// identity fingerprints are unchanged.
+	type cand struct{ full, rel string }
+	var cands []cand
 	err := filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -298,17 +306,35 @@ func scanFiles(ctx context.Context, root string, include func(rel string) bool) 
 		if !include(rel) {
 			return nil
 		}
-		data, err := os.ReadFile(p)
-		if err != nil {
-			return err
-		}
-		sum := sha256.Sum256(data)
-		out = append(out, contract.SourceFile{
-			Path: rel, SHA256: hex.EncodeToString(sum[:]), Size: int64(len(data)),
-		})
+		cands = append(cands, cand{full: p, rel: rel})
 		return nil
 	})
 	if err != nil {
+		return nil, err
+	}
+	out := make([]contract.SourceFile, len(cands))
+	var mu sync.Mutex
+	var firstErr error
+	workers := runtime.NumCPU()
+	parallel.ForContext(ctx, workers, len(cands), func(_, j int) {
+		data, err := os.ReadFile(cands[j].full)
+		if err != nil {
+			mu.Lock()
+			if firstErr == nil {
+				firstErr = err
+			}
+			mu.Unlock()
+			return
+		}
+		sum := sha256.Sum256(data)
+		out[j] = contract.SourceFile{
+			Path: cands[j].rel, SHA256: hex.EncodeToString(sum[:]), Size: int64(len(data)),
+		}
+	})
+	if firstErr != nil {
+		return nil, firstErr
+	}
+	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Path < out[j].Path })
