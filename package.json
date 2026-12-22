@@ -13,7 +13,9 @@
     "setup:studio": "powershell -ExecutionPolicy Bypass -File ./tools/setup-studio.ps1",
     "install:compiler": "powershell -ExecutionPolicy Bypass -File ./tools/install-studio.ps1",
     "install:asar": "powershell -ExecutionPolicy Bypass -File ./tools/setup-studio.ps1 -SkipCompiler -ApplyAsar",
-    "build:asar": "powershell -ExecutionPolicy Bypass -File ./tools/setup-studio.ps1 -SkipCompiler"
+    "build:asar": "powershell -ExecutionPolicy Bypass -File ./tools/setup-studio.ps1 -SkipCompiler",
+    "uninstall:studio": "powershell -ExecutionPolicy Bypass -File ./tools/setup-studio.ps1 -Uninstall",
+    "setup:studio:apply": "powershell -ExecutionPolicy Bypass -File ./tools/setup-studio.ps1 -ApplyAsar"
   },
   "devDependencies": {
     "prettier": "3.10.3"
