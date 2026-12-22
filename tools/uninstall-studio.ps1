@@ -22,8 +22,11 @@ function Resolve-SlotDir([string]$studioDir, [string]$slotDir) {
 
 $slot = Resolve-SlotDir -studioDir $StudioDir -slotDir $SlotDir
 Push-Location (Join-Path $repo "tools")
-go run ./cmd/crafttool uninstall --slot "$slot"
+& go run ./cmd/crafttool uninstall --slot "$slot"
 $code = $LASTEXITCODE
 Pop-Location
-if ($code -ne 0) { throw "uninstall failed" }
+if ($code -ne 0) {
+  Write-Host "[error] uninstall failed (exit $code). Neu slot nam trong Program Files, hay chay PowerShell as Administrator."
+  throw "uninstall failed (exit $code)"
+}
 Write-Host "[ok] Restored stock compiler."
