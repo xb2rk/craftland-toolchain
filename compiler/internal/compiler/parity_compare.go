@@ -23,6 +23,7 @@ import (
 	"craftland/compiler/internal/bind"
 	wire "craftland/compiler/internal/compwire"
 	"craftland/compiler/internal/dialect"
+	"craftland/compiler/internal/emit"
 	"craftland/compiler/internal/generation"
 	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/syntax"
@@ -199,7 +200,7 @@ func CompareOutputs(req ParityRequest) (ParityReport, error) {
 	}
 
 	// Manifests.
-	stockManifestData, err := readStock(scriptManifestFileName)
+	stockManifestData, err := readStock(emit.ScriptManifestFileName)
 	if err != nil {
 		return rep, err
 	}
@@ -207,12 +208,12 @@ func CompareOutputs(req ParityRequest) (ParityReport, error) {
 	if err != nil {
 		return rep, fmt.Errorf("stock manifest: %w", err)
 	}
-	var candManifest scriptManifest
+	var candManifest emit.ScriptManifest
 	haveCandManifest := false
-	if data, ok := req.EmitterFiles[scriptManifestFileName]; !ok {
-		rep.ManifestDiffs = append(rep.ManifestDiffs, scriptManifestFileName+": missing")
+	if data, ok := req.EmitterFiles[emit.ScriptManifestFileName]; !ok {
+		rep.ManifestDiffs = append(rep.ManifestDiffs, emit.ScriptManifestFileName+": missing")
 	} else if m, err := parseScriptManifest(data); err != nil {
-		rep.ManifestDiffs = append(rep.ManifestDiffs, scriptManifestFileName+": "+err.Error())
+		rep.ManifestDiffs = append(rep.ManifestDiffs, emit.ScriptManifestFileName+": "+err.Error())
 	} else {
 		candManifest = m
 		haveCandManifest = true
@@ -263,14 +264,14 @@ func CompareOutputs(req ParityRequest) (ParityReport, error) {
 	if err != nil {
 		return rep, fmt.Errorf("editor snapshot: %w", err)
 	}
-	bs, err := loadBuiltinSymbol(filepath.Join(req.ToolchainDir, "BuiltinSymbol.json"))
+	bs, err := emit.LoadBuiltinSymbol(filepath.Join(req.ToolchainDir, "BuiltinSymbol.json"))
 	if err != nil {
 		return rep, fmt.Errorf("builtin Symbol: %w", err)
 	}
 	if err := loader.LoadCallables(req.ToolchainDir, bs); err != nil {
 		return rep, fmt.Errorf("callables: %w", err)
 	}
-	roles, err := builtinOperandRoles(bs, profileOperandRoles(editor.Profile))
+	roles, err := builtinOperandRoles(bs, editor.Profile.Roles())
 	if err != nil {
 		return rep, fmt.Errorf("operand roles: %w", err)
 	}
@@ -293,7 +294,7 @@ func CompareOutputs(req ParityRequest) (ParityReport, error) {
 		if err := bind.BindEditorIDs(ids, editor); err != nil {
 			return fmt.Errorf("%s editor bindings: %w", side, err)
 		}
-		if err := bindAssemblyGenerics(asms, ids, bs); err != nil {
+		if err := emit.BindAssemblyGenerics(asms, ids, bs); err != nil {
 			return fmt.Errorf("%s generic bindings: %w", side, err)
 		}
 		if err := bindEventTypes(&idx.ProjectIndex, asms, ids, editor.Profile.Symbol.Seed); err != nil {
@@ -535,8 +536,8 @@ func bindAssemblyFieldTypes(asms map[string]*wire.Msg, idx *ProjectIndex, bs *lo
 	return nil
 }
 
-func parseScriptManifest(data []byte) (scriptManifest, error) {
-	var m scriptManifest
+func parseScriptManifest(data []byte) (emit.ScriptManifest, error) {
+	var m emit.ScriptManifest
 	if err := json.Unmarshal(data, &m); err != nil {
 		return m, err
 	}
@@ -618,7 +619,7 @@ type canonicalManifestRow struct {
 	Scripts, Components, Props, Enums, Events []string
 }
 
-func canonicalManifestRows(m scriptManifest, ids bindings) (map[string]canonicalManifestRow, error) {
+func canonicalManifestRows(m emit.ScriptManifest, ids bindings) (map[string]canonicalManifestRow, error) {
 	out := map[string]canonicalManifestRow{}
 	for id, row := range m.ScriptDepend {
 		src := generation.BlobSourcePath(id)

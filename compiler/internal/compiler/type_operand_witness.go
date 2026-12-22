@@ -9,6 +9,7 @@ import (
 	"craftland/compiler/internal/alloc"
 	"craftland/compiler/internal/bind"
 	wire "craftland/compiler/internal/compwire"
+	"craftland/compiler/internal/emit"
 	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/syntax"
 )
@@ -55,18 +56,18 @@ func typeOperandPlans(idx *ProjectIndex, bs *loader.BuiltinSymbol, editor *loade
 		return nil, nil, err
 	}
 	plans := map[string]typeOperandPlan{}
-	emit := emitCtx{editor: editor, idx: idx, bs: bs, alloc: alloc}
+	ec := emit.EmitCtx{Editor: editor, Idx: bindIndexOf(idx), BS: bs, Alloc: alloc}
 	for _, file := range idx.Order {
 		fi := idx.Files[file]
 		if fi.ParseErrs == 0 {
-			emit.file = file
-			emit.typeOperands = nil
+			ec.File = file
+			ec.TypeOperands = nil
 			if assemblyWitnesses[file] {
-				emit.typeOperands = map[*wire.Msg]uint64{}
+				ec.TypeOperands = map[*wire.Msg]uint64{}
 			}
-			asm := emitAssemblyForFile(fi, &emit)
-			if len(emit.typeOperands) != 0 {
-				plans[file] = typeOperandPlan{asm, "Assembly", emit.typeOperands}
+			asm := emit.EmitAssemblyForFile(fi, &ec)
+			if len(ec.TypeOperands) != 0 {
+				plans[file] = typeOperandPlan{asm, "Assembly", ec.TypeOperands}
 			}
 		}
 	}
@@ -104,8 +105,8 @@ func typeOperandPlans(idx *ProjectIndex, bs *loader.BuiltinSymbol, editor *loade
 	}
 	var structuralTypes []*wire.Msg
 	for _, typ := range alloc.DerivedTable() {
-		if family := assemblyGenericFamily[typ.Kind]; family != 0 {
-			structuralTypes = append(structuralTypes, assemblyGeneric(typ.ID, family, typ.Parts))
+		if family := bind.AssemblyGenericFamily[typ.Kind]; family != 0 {
+			structuralTypes = append(structuralTypes, emit.AssemblyGeneric(typ.ID, family, typ.Parts))
 		} else {
 			refs[typeSpace][typ.ID] = "struct:" + typ.Key
 		}
@@ -113,7 +114,7 @@ func typeOperandPlans(idx *ProjectIndex, bs *loader.BuiltinSymbol, editor *loade
 	// Use the assembly shape reader to name resolved child IDs.
 	tree := msg(map[int][]any{wire.TypeTreeFieldTypeMap: msgsToAny(structuralTypes)})
 	types := msg(map[int][]any{wire.AssemblyFieldCustomTypeMap: sub(tree)})
-	if err := bindAssemblyGenerics(map[string]*wire.Msg{"": types}, refs, bs); err != nil {
+	if err := emit.BindAssemblyGenerics(map[string]*wire.Msg{"": types}, refs, bs); err != nil {
 		return nil, nil, err
 	}
 	for _, bg := range graphs {

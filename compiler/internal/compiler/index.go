@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"craftland/compiler/contract"
+	"craftland/compiler/internal/emit"
 	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/parallel"
 	"craftland/compiler/internal/parser"
@@ -41,15 +42,15 @@ func (s *sourceParser) parse(src string) (*syntax.Node, int) {
 	return syntax.Build(tree, s.source.RuleNames()), errors
 }
 
-func buildProjectIndex(root string, keepGraphs bool, profile *bundleProfile, workers int) (*ProjectIndex, error) {
+func buildProjectIndex(root string, keepGraphs bool, profile *emit.Profile, workers int) (*ProjectIndex, error) {
 	return buildProjectIndexContext(context.Background(), root, keepGraphs, profile, workers)
 }
 
-func buildProjectIndexContext(ctx context.Context, root string, keepGraphs bool, profile *bundleProfile, workers int) (*ProjectIndex, error) {
+func buildProjectIndexContext(ctx context.Context, root string, keepGraphs bool, profile *emit.Profile, workers int) (*ProjectIndex, error) {
 	return buildProjectIndexCached(ctx, root, keepGraphs, profile, workers, nil, "")
 }
 
-func buildProjectIndexCached(ctx context.Context, root string, keepGraphs bool, profile *bundleProfile, workers int, cache *l1ParseCache, cacheScope string) (*ProjectIndex, error) {
+func buildProjectIndexCached(ctx context.Context, root string, keepGraphs bool, profile *emit.Profile, workers int, cache *l1ParseCache, cacheScope string) (*ProjectIndex, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -84,7 +85,7 @@ func indexedSourceExtension(ext string) bool {
 	return ext == ".fcg" || ext == ".fcc" || ext == ".fcgt"
 }
 
-func indexPreparedSources(ctx context.Context, in contract.PreparedInputs, profile *bundleProfile, workers int, cache *l1ParseCache) (*ProjectIndex, error) {
+func indexPreparedSources(ctx context.Context, in contract.PreparedInputs, profile *emit.Profile, workers int, cache *l1ParseCache) (*ProjectIndex, error) {
 	sources := make([]contract.SourceFile, 0, len(in.Sources))
 	for _, source := range in.Sources {
 		if indexedSourceExtension(filepath.Ext(source.Path)) {
@@ -94,7 +95,7 @@ func indexPreparedSources(ctx context.Context, in contract.PreparedInputs, profi
 	return buildSourceIndex(ctx, in.AssetsDir, sources, true, profile, workers, cache, in.DialectID)
 }
 
-func buildSourceIndex(ctx context.Context, root string, sources []contract.SourceFile, keepGraphs bool, profile *bundleProfile, workers int, cache *l1ParseCache, cacheScope string) (*ProjectIndex, error) {
+func buildSourceIndex(ctx context.Context, root string, sources []contract.SourceFile, keepGraphs bool, profile *emit.Profile, workers int, cache *l1ParseCache, cacheScope string) (*ProjectIndex, error) {
 	workers = min(max(1, workers), max(1, len(sources)))
 	entries := make([]*syntax.FileIndex, len(sources))
 	failures := make([]error, len(sources))
@@ -108,23 +109,23 @@ func buildSourceIndex(ctx context.Context, root string, sources []contract.Sourc
 		slices.SortStableFunc(jobs, func(a, b int) int { return cmp.Compare(sources[b].Size, sources[a].Size) })
 	}
 	parsers := make([]sourceParser, workers)
-	workerProfiles := make([]*bundleProfile, workers)
+	workerProfiles := make([]*emit.Profile, workers)
 	if profile != nil {
 		for worker := range workerProfiles {
-			workerProfiles[worker] = startBundleProfile()
+			workerProfiles[worker] = emit.StartProfile()
 		}
 	}
-	start := profile.start()
+	start := profile.Start()
 	parallel.ForContext(ctx, workers, len(jobs), func(worker, j int) {
 		i := jobs[j]
 		entries[i], failures[i] = indexSourceFile(root, sources[i], keepGraphs, &parsers[worker], workerProfiles[worker], cache, cacheScope)
 	})
-	profile.record("indexWall", start)
+	profile.Record("indexWall", start)
 	if profile != nil {
 		for _, stats := range workerProfiles {
-			profile.merge(stats)
+			profile.Merge(stats)
 		}
-		profile.counts["parseWorkers"] = workers
+		profile.Counts["parseWorkers"] = workers
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -145,11 +146,11 @@ func buildSourceIndex(ctx context.Context, root string, sources []contract.Sourc
 	return idx, nil
 }
 
-func indexSourceFile(root string, source contract.SourceFile, keepGraphs bool, parser *sourceParser, profile *bundleProfile, cache *l1ParseCache, cacheScope string) (*syntax.FileIndex, error) {
+func indexSourceFile(root string, source contract.SourceFile, keepGraphs bool, parser *sourceParser, profile *emit.Profile, cache *l1ParseCache, cacheScope string) (*syntax.FileIndex, error) {
 	path := source.Path
-	start := profile.start()
+	start := profile.Start()
 	data, err := os.ReadFile(filepath.Join(root, path))
-	profile.record("sourceRead", start)
+	profile.Record("sourceRead", start)
 	if err != nil {
 		return nil, err
 	}
@@ -163,9 +164,9 @@ func indexSourceFile(root string, source contract.SourceFile, keepGraphs bool, p
 	loaded := false
 	if cache != nil {
 		key = parseCacheKey(cacheScope, digest)
-		start = profile.start()
+		start = profile.Start()
 		if cached, ok := cache.load(key, digest, cacheScope); ok {
-			profile.record("parseCacheHit", start)
+			profile.Record("parseCacheHit", start)
 			if graphFile && keepGraphs && cached.GraphTree == nil {
 				// A graph entry without its lowering tree is unusable; rebuild
 				// fail-closed instead of lowering from a partial cache entry.
@@ -182,18 +183,18 @@ func indexSourceFile(root string, source contract.SourceFile, keepGraphs bool, p
 				loaded = true
 			}
 		} else {
-			profile.record("parseCacheMiss", start)
+			profile.Record("parseCacheMiss", start)
 		}
 	}
 	if !loaded {
 		var tree *syntax.Node
 		var errs int
-		start = profile.start()
+		start = profile.Start()
 		tree, errs = parser.parse(string(data))
-		profile.record("parseIndex", start)
-		start = profile.start()
+		profile.Record("parseIndex", start)
+		start = profile.Start()
 		fi = syntax.IndexParsedFile(path, digest, tree, errs)
-		profile.record("index", start)
+		profile.Record("index", start)
 		if keepGraphs && graphFile {
 			fi.GraphTree = tree
 		}
@@ -205,9 +206,9 @@ func indexSourceFile(root string, source contract.SourceFile, keepGraphs bool, p
 			if graphFile {
 				storeTree = tree
 			}
-			start = profile.start()
+			start = profile.Start()
 			cache.store(key, digest, cacheScope, fi, storeTree)
-			profile.record("parseCacheStore", start)
+			profile.Record("parseCacheStore", start)
 		}
 	}
 	return fi, nil

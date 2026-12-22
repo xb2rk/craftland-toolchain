@@ -18,6 +18,7 @@ import (
 	"craftland/compiler/contract"
 	"craftland/compiler/internal/bind"
 	wire "craftland/compiler/internal/compwire"
+	"craftland/compiler/internal/emit"
 	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/snapshot"
 )
@@ -318,7 +319,7 @@ func TestParityImplicitEnumsWithStock(t *testing.T) {
 
 	stockDir := filepath.Join(work, "compiled")
 	stockManifest := readManifestForTest(t, filepath.Join(stockDir, "ScriptManifest.json"))
-	candManifest := readManifestForTestBytes(t, bundle.Files[scriptManifestFileName])
+	candManifest := readManifestForTestBytes(t, bundle.Files[emit.ScriptManifestFileName])
 	wantEnums := canonicalElementEnums(t, stockManifest.ElementEnumValueIDs)
 	gotEnums := canonicalElementEnums(t, candManifest.ElementEnumValueIDs)
 	if !reflect.DeepEqual(gotEnums, wantEnums) {
@@ -351,14 +352,14 @@ func TestParityImplicitEnumsWithStock(t *testing.T) {
 		t.Fatal("missing enums graph")
 	}
 
-	bs, err := loadBuiltinSymbol(filepath.Join(toolchainDir, "BuiltinSymbol.json"))
+	bs, err := emit.LoadBuiltinSymbol(filepath.Join(toolchainDir, "BuiltinSymbol.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := loader.LoadCallables(toolchainDir, bs); err != nil {
 		t.Fatal(err)
 	}
-	roles, err := builtinOperandRoles(bs, profileOperandRoles(editor.Profile))
+	roles, err := builtinOperandRoles(bs, editor.Profile.Roles())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -380,7 +381,7 @@ func TestParityImplicitEnumsWithStock(t *testing.T) {
 		if err := bind.BindEditorIDs(ids, editor); err != nil {
 			t.Fatalf("editor bindings: %v", err)
 		}
-		if err := bindAssemblyGenerics(map[string]*wire.Msg{}, ids, bs); err != nil {
+		if err := emit.BindAssemblyGenerics(map[string]*wire.Msg{}, ids, bs); err != nil {
 			t.Fatalf("generic bindings: %v", err)
 		}
 		if err := bind.BindBuiltinPropertyNames(bs, ids); err != nil {
@@ -474,12 +475,12 @@ func TestRejectParityInvalidWithStock(t *testing.T) {
 	}
 }
 
-func readManifestForTest(t *testing.T, path string) scriptManifest {
+func readManifestForTest(t *testing.T, path string) emit.ScriptManifest {
 	t.Helper()
 	return readManifestForTestBytes(t, mustReadFile(t, path))
 }
 
-func readManifestForTestBytes(t *testing.T, data []byte) scriptManifest {
+func readManifestForTestBytes(t *testing.T, data []byte) emit.ScriptManifest {
 	t.Helper()
 	m, err := parseScriptManifest(data)
 	if err != nil {
@@ -586,7 +587,7 @@ func TestCompareOutputsDetectsTamper(t *testing.T) {
 
 	// A structurally valid but empty manifest must fail manifest parity.
 	req.EmitterFiles = cloneOutputFiles(bundle.Files)
-	req.EmitterFiles[scriptManifestFileName] = []byte("{}")
+	req.EmitterFiles[emit.ScriptManifestFileName] = []byte("{}")
 	report, err = CompareOutputs(req)
 	if err != nil {
 		t.Fatalf("manifest compare: %v", err)
@@ -631,7 +632,7 @@ func TestParityDetectsWrongDeclaredPropertyOwner(t *testing.T) {
 	if report, err := CompareOutputs(req); err != nil || !report.Equal() {
 		t.Fatalf("baseline: %v %s", err, report.Summary())
 	}
-	manifest := readManifestForTestBytes(t, bundle.Files[scriptManifestFileName])
+	manifest := readManifestForTestBytes(t, bundle.Files[emit.ScriptManifestFileName])
 	var graphID string
 	for id, file := range manifest.GraphID2Path {
 		if sourceKeyFromDisplay(file) == "Probe.fcg" {
@@ -699,7 +700,7 @@ func TestParityDetectsWrongDeclaredPropertyOwner(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		req.EmitterFiles[scriptManifestFileName] = data
+		req.EmitterFiles[emit.ScriptManifestFileName] = data
 		report, err := CompareOutputs(req)
 		if err != nil || len(report.ManifestDiffs) == 0 {
 			t.Fatalf("wrong valid owner accepted: %v %s", err, report.Summary())

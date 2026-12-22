@@ -22,7 +22,7 @@ func TestEnumCarrierInference(t *testing.T) {
 				{Kind: "enum-member", Name: "Zero", InitText: "0"},
 				{Kind: "enum-member", Name: "One"},
 			}},
-			itemType:  scalarInt,
+			itemType:  carrier.PinInt,
 			wantNames: []string{"Zero", "One"},
 		},
 		{
@@ -31,7 +31,7 @@ func TestEnumCarrierInference(t *testing.T) {
 				{Kind: "enum-member", Name: "A", InitText: `"alpha"`},
 				{Kind: "enum-member", Name: "B", InitText: "`" + "beta" + "`"},
 			}},
-			itemType:  scalarString,
+			itemType:  carrier.PinString,
 			wantNames: []string{"A", "B"},
 		},
 		{
@@ -40,7 +40,7 @@ func TestEnumCarrierInference(t *testing.T) {
 				{Kind: "enum-member", Name: "Red", InitText: "#FF0000"},
 				{Kind: "enum-member", Name: "Blue", InitText: "#0000FFFF"},
 			}},
-			itemType:  scalarColor,
+			itemType:  carrier.PinColor,
 			base:      "Color",
 			wantNames: []string{"Red", "Blue"},
 		},

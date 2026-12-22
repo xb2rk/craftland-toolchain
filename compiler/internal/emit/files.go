@@ -1,4 +1,4 @@
-package compiler
+package emit
 
 import (
 	"encoding/json"
@@ -10,14 +10,14 @@ import (
 // materializeFiles encodes the compiled graph/assembly blobs and the
 // ScriptManifest into the in-memory Studio output tree. It performs the
 // same pre-write checks the disk path performs and never writes files.
-func (b *bundleBuilder) materializeFiles() (map[string][]byte, error) {
-	if len(b.diagnostics) != 0 {
-		return nil, fmt.Errorf("%d unresolved diagnostics", len(b.diagnostics))
+func (b *Builder) MaterializeFiles() (map[string][]byte, error) {
+	if len(b.Diagnostics) != 0 {
+		return nil, fmt.Errorf("%d unresolved diagnostics", len(b.Diagnostics))
 	}
 	if len(b.graphs) == 0 {
 		return nil, fmt.Errorf("empty graph inventory")
 	}
-	d, err := buildDependencyIndex(b.assemblies, b.editor, b.bindings)
+	d, err := buildDependencyIndex(b.assemblies, b.Editor, b.bindings)
 	if err != nil {
 		return nil, err
 	}
@@ -36,7 +36,7 @@ func (b *bundleBuilder) materializeFiles() (map[string][]byte, error) {
 		{"Assembly", ".fccb", b.assemblies, b.assemblyBytes}, {"Graph", "", b.graphs, b.graphBytes},
 	} {
 		for file, m := range group.blobs {
-			id, err := b.editor.BlobID(file)
+			id, err := b.Editor.BlobID(file)
 			if err != nil {
 				return nil, err
 			}
@@ -54,8 +54,9 @@ func (b *bundleBuilder) materializeFiles() (map[string][]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	files[scriptManifestFileName] = append(manifest, '\n')
+	files[ScriptManifestFileName] = append(manifest, '\n')
 	return files, nil
 }
 
-const scriptManifestFileName = "ScriptManifest.json"
+// ScriptManifestFileName is the Studio-visible manifest file name.
+const ScriptManifestFileName = "ScriptManifest.json"

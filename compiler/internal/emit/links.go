@@ -1,4 +1,4 @@
-package compiler
+package emit
 
 import (
 	"fmt"
@@ -17,7 +17,7 @@ type exportedGraphMembers struct {
 // Check registration, import edge and declaration independently of
 // the binder. A valid graph ID alone does not authorize another graph's
 // property or function declaration.
-func (b *bundleBuilder) validateGraphLinks() error {
+func (b *Builder) validateGraphLinks() error {
 	members := map[string]exportedGraphMembers{}
 	for _, g := range b.graphs {
 		id := wire.MsgStr(g, wire.GraphFieldID)
@@ -35,8 +35,8 @@ func (b *bundleBuilder) validateGraphLinks() error {
 		row := b.manifest.ScriptDepend[from]
 		err := bind.WalkCallers(g, "Graph", func(f *wire.Msg) error {
 			op, _ := wire.MsgVar(f, wire.FuncCallerFieldType)
-			fn := op == opInvokeGraphFunc || op == opStartGraphFunc
-			if !fn && op != opGetGraphField && op != opSetGraphField {
+			fn := op == bind.OpInvokeGraphFunc || op == bind.OpStartGraphFunc
+			if !fn && op != bind.OpGetGraphField && op != bind.OpSetGraphField {
 				return nil
 			}
 			p := wire.MsgList(f, wire.FuncCallerFieldParams)
@@ -45,7 +45,7 @@ func (b *bundleBuilder) validateGraphLinks() error {
 			}
 			to := wire.MsgStr(p[1], wire.VarValueFieldStringValue)
 			at := wire.MsgStr(p[2], wire.VarValueFieldStringValue)
-			if ext, external := b.editor.GraphIDs[to]; external {
+			if ext, external := b.Editor.GraphIDs[to]; external {
 				if b.manifest.GraphID2Path[to] != "" || slices.Contains(row.Scripts, to) {
 					return fmt.Errorf("external graph registration appears in project inventory")
 				}

@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"craftland/compiler/contract"
+	"craftland/compiler/internal/emit"
 	"craftland/compiler/internal/loader"
 )
 
@@ -26,7 +27,7 @@ type nominalCarrierProbe struct {
 // probe accepts and how it encodes the operand.
 func TestParityCarrierMetadataWithStock(t *testing.T) {
 	stock, libraries := testToolchain(t)
-	bs, err := loadBuiltinSymbol(filepath.Join(libraries, "BuiltinSymbol.json"))
+	bs, err := emit.LoadBuiltinSymbol(filepath.Join(libraries, "BuiltinSymbol.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"craftland/compiler/contract"
+	"craftland/compiler/internal/emit"
 	"craftland/compiler/internal/syntax"
 )
 
@@ -75,7 +76,7 @@ func TestProjectFullAndIncrementalAcrossWorkers(t *testing.T) {
 			if hit.Hits != graphCount-1 || hit.Misses != 1 || hit.Stores != 1 || hit.Corrupt != 0 {
 				t.Fatalf("logic edit did not replace exactly one graph: %+v", hit)
 			}
-			manifest, err := parseScriptManifest(want.Files[scriptManifestFileName])
+			manifest, err := parseScriptManifest(want.Files[emit.ScriptManifestFileName])
 			if err != nil {
 				t.Fatal(err)
 			}

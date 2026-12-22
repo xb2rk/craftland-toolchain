@@ -53,35 +53,12 @@ func builtinOperandRoles(bs *loader.BuiltinSymbol, roles map[string]operandRole)
 	return res, nil
 }
 
-type fieldKey struct {
-	schema string
-	field  int
-}
+type fieldKey = wire.FieldKey
 
-// idFields is generated from compwire.IDFieldSpaces (single source
-// beside Schemas); TestCanonicalIDFieldsCoverSchema fails on drift.
-var idFields = buildIDFields()
+var idFields = wire.IDFields
 
-func buildIDFields() map[fieldKey]idSpace {
-	out := make(map[fieldKey]idSpace, 24)
-	for schema, fields := range wire.IDFieldSpaces {
-		for num, space := range fields {
-			out[fieldKey{schema, num}] = idSpace(space)
-		}
-	}
-	return out
-}
+var unordered = wire.UnorderedFields
 
-// Only collections whose order is immaterial in the stock contract.
-var unordered = map[fieldKey]bool{
-	{"Assembly", wire.AssemblyFieldCustomEnumData}: true, {"Assembly", wire.AssemblyFieldCustomEventData}: true, {"Assembly", wire.AssemblyFieldCustomAPIData}: true,
-	{"TypeTree", wire.TypeTreeFieldTypeMap}: true, {"TypeTree", wire.TypeTreeFieldCmpProps}: true, {"TypeTree", wire.TypeTreeFieldComponents}: true, {"TypeComp", wire.TypeCompFieldProps}: true,
-	{"Graph", wire.GraphFieldVariables}: true, {"Graph", wire.GraphFieldFunctions}: true,
-}
-
-// Stock serializes distinct event rules in varying order with identical
-// source and an identical EditorGen snapshot. Preserve the order if any
-// event ID is repeated or the rule key cannot be validated.
 func distinctEventRules(values []any) bool {
 	seen := map[uint64]bool{}
 	for _, item := range values {
@@ -122,12 +99,12 @@ func (c canonicalizer) key(m *wire.Msg, schema string, inherited idSpace) (json.
 	fields := map[int][]json.RawMessage{}
 	op, _ := wire.MsgVar(m, wire.FuncCallerFieldType)
 	for field, values := range m.V {
-		k := fieldKey{schema, field}
+		k := fieldKey{Schema: schema, Field: field}
 		if schema == "Graph" && field == wire.GraphFieldID {
 			// The caller validates graph identity against the manifest/path.
 			continue
 		}
-		space := idFields[k]
+		space := idSpace(idFields[k])
 		if schema == "VarValue" && field == wire.VarValueFieldInt64Value {
 			space = inherited
 			if c.typeOperands[m] {

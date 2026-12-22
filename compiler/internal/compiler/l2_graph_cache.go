@@ -15,27 +15,21 @@ package compiler
 
 import (
 	"bytes"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"os"
 	"sort"
 	"sync/atomic"
 
-	"craftland/compiler/contract"
 	"craftland/compiler/internal/alloc"
 	"craftland/compiler/internal/blobcodec"
-	wire "craftland/compiler/internal/compwire"
-	"craftland/compiler/internal/loader"
+	"craftland/compiler/internal/emit"
 )
 
 const (
-	l2GraphMagic        = "FCL2GRF"
-	l2GraphFormat       = uint8(2)
-	l2GraphCacheVersion = "fcg-l2-graph-v2"
-	l2AllocatorVersion  = "stable-id-v1"
-	maxL2GraphBytes     = 256 << 20
+	l2GraphMagic    = "FCL2GRF"
+	l2GraphFormat   = uint8(2)
+	maxL2GraphBytes = 256 << 20
 )
 
 type l2GraphEntry struct {
@@ -43,7 +37,7 @@ type l2GraphEntry struct {
 	sourceDigest    string
 	interfaceDigest string
 	graphBytes      []byte
-	row             dependencyRow
+	row             emit.DependencyRow
 	facts           *alloc.Facts
 	derived         []alloc.DerivedType
 }
@@ -81,10 +75,6 @@ func (c *l2GraphCache) stats() l2GraphCacheStats {
 		Corrupt: c.corrupt.Load(),
 		Stores:  c.stores.Load(),
 	}
-}
-
-func l2GraphCacheKey(interfaceDigest, file, sourceDigest string) string {
-	return blobcodec.DiskCacheKey(l2GraphCacheVersion, l2AllocatorVersion, interfaceDigest, file, sourceDigest)
 }
 
 func (c *l2GraphCache) load(key, file, sourceDigest, interfaceDigest string) (*l2GraphEntry, bool) {
@@ -151,162 +141,6 @@ func (c *l2GraphCache) store(key string, entry *l2GraphEntry) bool {
 	}
 	c.stores.Add(1)
 	return true
-}
-
-// decodeL2GraphMessage decodes a cached canonical graph blob and verifies
-// that it still carries the expected graph registration identity.
-func decodeL2GraphMessage(entry *l2GraphEntry, file string, e *loader.EditorSnapshot) (*wire.Msg, error) {
-	if entry == nil || len(entry.graphBytes) == 0 {
-		return nil, errors.New("empty cached graph")
-	}
-	g := wire.DecodeMsg(entry.graphBytes, "Graph")
-	if g == nil || len(g.U) != 0 {
-		return nil, errors.New("invalid cached graph message")
-	}
-	want, err := e.BlobID(file)
-	if err != nil {
-		return nil, err
-	}
-	if got := wire.MsgStr(g, wire.GraphFieldID); got == "" || got != want {
-		return nil, errors.New("cached graph identity mismatch")
-	}
-	return g, nil
-}
-
-// l2InterfaceDigest hashes every input other than graph bodies that can
-// affect lowering of an unchanged graph: full build identity minus source
-// digests, declarations/signatures/positions, EditorGen and toolchain
-// hashes, dialect features, operand roles, element witnesses and generated
-// assembly interface bytes. Graph function/event BodyHash values are the
-// only excluded declaration field, which is exactly the logic-only boundary.
-func l2InterfaceDigest(identity contract.BundleIdentity, e *loader.EditorSnapshot, roles map[uint64]operandRole,
-	idx *ProjectIndex, alloc *alloc.Allocator, assemblyBytes map[string][]byte) string {
-	var w blobcodec.Writer
-	w.PutString(l2GraphCacheVersion)
-	w.PutString(l2AllocatorVersion)
-	for _, s := range []string{
-		identity.Producer, identity.ProducerVersion, identity.SchemaVersion, identity.ValidatorVersion,
-		identity.DialectID, identity.CompilerHash, identity.LibrariesHash, identity.MirrorHash,
-		identity.ProfileHash, identity.RegistryHash, identity.EditorStable, identity.EditorVolatile,
-	} {
-		w.PutString(s)
-	}
-	w.PutUvarint(identity.Seed)
-	w.PutUvarint(identity.EffectiveSeed)
-	w.PutBool(identity.Debug)
-	w.PutBool(identity.Optimize)
-	w.PutString(identity.EditorGenDigest)
-	w.PutInt(identity.EditorGenFileCount)
-	if e != nil {
-		w.PutBool(e.Contract.TupleAssembly)
-		w.PutBool(e.Contract.EnforcePlatform)
-		w.PutBool(e.Contract.IndexedUpdate)
-		for _, name := range blobcodec.SortedKeys(e.Files) {
-			w.PutString(name)
-			w.PutString(e.Files[name])
-		}
-	}
-	if alloc != nil {
-		w.PutUvarint(alloc.SeedEff)
-		for _, key := range blobcodec.SortedKeys(alloc.ElementsTable()) {
-			v := alloc.ElementsTable()[key]
-			w.PutString(key)
-			w.PutString(v.Name)
-			w.PutUvarint(uint64(v.Integer))
-			w.PutString(v.Str)
-			w.PutBool(v.IsString)
-			w.PutUvarint(v.LocalType)
-		}
-		for _, key := range blobcodec.SortedKeys(alloc.ElementStorageTable()) {
-			w.PutString(key)
-			w.PutUvarint(alloc.ElementStorageTable()[key])
-		}
-	}
-	roleIDs := make([]uint64, 0, len(roles))
-	for id := range roles {
-		roleIDs = append(roleIDs, id)
-	}
-	sort.Slice(roleIDs, func(i, j int) bool { return roleIDs[i] < roleIDs[j] })
-	for _, id := range roleIDs {
-		role := roles[id]
-		w.PutUvarint(id)
-		w.PutString(role.Space)
-		w.PutInt(role.Position)
-	}
-	for _, file := range blobcodec.SortedKeys(assemblyBytes) {
-		w.PutString(file)
-		sum := sha256.Sum256(assemblyBytes[file])
-		w.PutString(hex.EncodeToString(sum[:]))
-	}
-	if idx != nil {
-		for _, file := range idx.Order {
-			fi := idx.Files[file]
-			w.PutString(file)
-			if fi == nil {
-				w.PutBool(false)
-				continue
-			}
-			w.PutBool(true)
-			w.PutString(fi.Path)
-			w.PutInt(fi.ParseErrs)
-			w.PutCount(len(fi.Imports), fi.Imports == nil)
-			for _, im := range fi.Imports {
-				w.PutString(im.Alias)
-				w.PutString(im.Target)
-				w.PutString(im.Ident)
-			}
-			w.PutCount(len(fi.Decls), fi.Decls == nil)
-			for _, d := range fi.Decls {
-				w.PutString(d.Name)
-				w.PutString(d.Kind)
-				w.PutString(d.SigHash)
-				w.PutString(d.TargetText)
-				w.PutString(d.NominalBase)
-				w.PutStringSlice(d.ComponentBases)
-				w.PutStringSlice(d.AcceptedTypes)
-				w.PutBool(d.NotNull)
-				w.PutBool(d.IsStatic)
-				w.PutString(d.Platform)
-				w.PutString(d.ElementType)
-				w.PutCount(len(d.Params), d.Params == nil)
-				for _, p := range d.Params {
-					w.PutString(p.Name)
-					w.PutString(p.Type)
-					w.PutBool(p.IsOut)
-					w.PutInt(p.Line)
-					w.PutInt(p.Col)
-				}
-				w.PutCount(len(d.Members), d.Members == nil)
-				for _, m := range d.Members {
-					w.PutString(m.Name)
-					w.PutString(m.Kind)
-					w.PutString(m.SigHash)
-					// m.BodyHash is deliberately excluded: function bodies
-					// are the logic-only mutable region.
-					w.PutString(m.InitHash)
-					w.PutString(m.InitText)
-					w.PutString(m.TypeText)
-					w.PutString(m.Result)
-					w.PutString(m.Owner)
-					w.PutBool(m.IsAsync)
-					w.PutBool(m.ReadOnly)
-					w.PutString(m.Platform)
-					w.PutInt(m.Line)
-					w.PutInt(m.Col)
-					w.PutCount(len(m.Params), m.Params == nil)
-					for _, p := range m.Params {
-						w.PutString(p.Name)
-						w.PutString(p.Type)
-						w.PutBool(p.IsOut)
-						w.PutInt(p.Line)
-						w.PutInt(p.Col)
-					}
-				}
-			}
-		}
-	}
-	sum := sha256.Sum256(w.Buf)
-	return hex.EncodeToString(sum[:])
 }
 
 func encodeL2GraphEntry(e *l2GraphEntry) ([]byte, error) {
@@ -421,7 +255,7 @@ func readUint64Slice(r *blobcodec.Reader) ([]uint64, error) {
 	return out, nil
 }
 
-func putDependencyRow(w *blobcodec.Writer, row dependencyRow) {
+func putDependencyRow(w *blobcodec.Writer, row emit.DependencyRow) {
 	w.PutStringSlice(row.Scripts)
 	putUint64Slice(w, row.ComponentItems)
 	putUint64Slice(w, row.EnumItems)
@@ -433,8 +267,8 @@ func putDependencyRow(w *blobcodec.Writer, row dependencyRow) {
 	}
 }
 
-func readDependencyRow(r *blobcodec.Reader) (dependencyRow, error) {
-	var row dependencyRow
+func readDependencyRow(r *blobcodec.Reader) (emit.DependencyRow, error) {
+	var row emit.DependencyRow
 	var err error
 	if row.Scripts, err = r.ReadStringSlice(); err != nil {
 		return row, err

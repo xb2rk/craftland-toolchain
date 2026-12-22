@@ -5,6 +5,7 @@ package compiler
 
 import (
 	"craftland/compiler/internal/bind"
+	"craftland/compiler/internal/emit"
 	"craftland/compiler/internal/syntax"
 )
 
@@ -13,6 +14,6 @@ import (
 // installed by bundle assembly).
 type ProjectIndex struct {
 	syntax.ProjectIndex
-	profile      *bundleProfile
+	profile      *emit.Profile
 	declarations *bind.DeclarationRegistry
 }

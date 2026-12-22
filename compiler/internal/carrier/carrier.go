@@ -40,6 +40,7 @@ package carrier
 // where they are.
 
 import (
+	"fmt"
 	"strconv"
 	"strings"
 
@@ -176,6 +177,9 @@ type Pin struct {
 }
 
 // Pins returns every descriptor pin in declaration order.
+// PinType is the pinned mirror ID of the Type identity type.
+const PinType = pinType
+
 // PinBool is the pinned mirror ID of the bool carrier.
 const PinBool = pinBool
 
@@ -211,6 +215,25 @@ func (r *Registry) Pins() []Pin {
 		}
 	}
 	return out
+}
+
+// ValidatePins checks every registry pin against the mirror's type
+// table, failing closed on drift (same errors the pipeline wrapper
+// produced before V2-4b).
+func (r *Registry) ValidatePins(typesByName map[string]uint64) error {
+	for _, s := range r.Pins() {
+		id, ok := typesByName[s.Name]
+		if !ok {
+			if s.Required {
+				return fmt.Errorf("builtin scalar %q missing from pinned mirror", s.Name)
+			}
+			continue
+		}
+		if id != s.ID {
+			return fmt.Errorf("builtin scalar %q id=%d, want pinned OB56 id=%d", s.Name, id, s.ID)
+		}
+	}
+	return nil
 }
 
 // ZeroWire returns the wire zero for a value carrier, or nil when the
