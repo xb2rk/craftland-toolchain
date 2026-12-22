@@ -111,6 +111,9 @@ func TestRepoGuardsImportDAG(t *testing.T) {
 		modulePath + "/backend": {
 			modulePath + "/contract",
 			modulePath + "/internal/alloc",
+			modulePath + "/internal/blobcodec",
+			modulePath + "/internal/incremental",
+			modulePath + "/internal/parallel",
 			modulePath + "/internal/bind",
 			modulePath + "/internal/compiler",
 			modulePath + "/internal/compwire",

@@ -13,19 +13,24 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"slices"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 
 	"craftland/compiler/contract"
 	"craftland/compiler/internal/bind"
+	"craftland/compiler/internal/blobcodec"
 	engine "craftland/compiler/internal/compiler"
 	wire "craftland/compiler/internal/compwire"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/emit"
 	"craftland/compiler/internal/generation"
+	"craftland/compiler/internal/incremental"
 	"craftland/compiler/internal/loader"
+	"craftland/compiler/internal/parallel"
 	"craftland/compiler/internal/syntax"
 )
 
@@ -260,7 +265,15 @@ func CompareOutputs(req ParityRequest) (ParityReport, error) {
 
 	// Bindings shared by the canonical comparator. Each side resolves its own
 	// allocated IDs before comparison.
-	editor, err := readEditorSnapshot(req.CompilerPath, req.EditorGenDir)
+	var editorDisk *blobcodec.DiskCache
+	if req.SourceOptions.CacheDir != "" {
+		editorDisk = incremental.OpenParseCache(req.SourceOptions.CacheDir).Sub("_editorgen")
+	}
+	var editorSalt string
+	if req.Inputs != nil {
+		editorSalt = loader.EditorGenKeySalt(req.Inputs.EditorGenFiles)
+	}
+	editor, err := readEditorSnapshot(req.CompilerPath, req.EditorGenDir, editorDisk, editorSalt)
 	if err != nil {
 		return rep, fmt.Errorf("editor snapshot: %w", err)
 	}
@@ -280,6 +293,7 @@ func CompareOutputs(req ParityRequest) (ParityReport, error) {
 		return rep, fmt.Errorf("project index: %w", err)
 	}
 	bi := &bind.Index{Files: source.Files, Order: source.Order, Declarations: bind.NewDeclarationRegistry(source, bs, editor)}
+	workers := parityWorkers(req)
 	stockIDs, err := bind.AssemblyBindings(stockAsms)
 	if err != nil {
 		return rep, fmt.Errorf("stock bindings: %w", err)
@@ -307,18 +321,30 @@ func CompareOutputs(req ParityRequest) (ParityReport, error) {
 		if err := bind.BindStockReturnTypes(graphs, bi, bs, editor, ids); err != nil {
 			return fmt.Errorf("%s return-type witness: %w", side, err)
 		}
-		if err := bindAssemblyFieldTypes(asms, source, bs, ids); err != nil {
+		if err := bindAssemblyFieldTypes(asms, source, bs, ids, workers); err != nil {
 			return fmt.Errorf("%s assembly-field witness: %w", side, err)
 		}
 		return nil
 	}
-	if err := bindSide("stock", stockIDs, stockAsms, stockGraphs); err != nil {
-		return rep, err
+	// The two sides bind independently (disjoint ID maps and decoded
+	// trees; shared editor/builtin/index inputs are read-only here), so
+	// run them concurrently. Error precedence stays stock-first.
+	var stockErr, candErr error
+	var bindWg sync.WaitGroup
+	bindWg.Add(1)
+	go func() {
+		defer bindWg.Done()
+		stockErr = bindSide("stock", stockIDs, stockAsms, stockGraphs)
+	}()
+	candErr = bindSide("emitter", candIDs, candAsms, candGraphs)
+	bindWg.Wait()
+	if stockErr != nil {
+		return rep, stockErr
 	}
-	if err := bindSide("emitter", candIDs, candAsms, candGraphs); err != nil {
-		return rep, err
+	if candErr != nil {
+		return rep, candErr
 	}
-	plans, refs, err := typeOperandPlans(source, bs, editor, req.Debug)
+	plans, refs, err := typeOperandPlans(source, bs, editor, req.Debug, workers)
 	if err != nil {
 		return rep, fmt.Errorf("typeof witness: %w", err)
 	}
@@ -355,27 +381,11 @@ func CompareOutputs(req ParityRequest) (ParityReport, error) {
 	}
 
 	// Canonical assembly parity, including owner/PropID bind.Bindings.
-	wantCan := canonicalizer{ids: stockIDs, roles: roles, typeOperands: stockTypes.marks, unproven: map[string]bool{}}
-	gotCan := canonicalizer{ids: candIDs, roles: roles, typeOperands: candidateTypes.marks, unproven: map[string]bool{}}
-	for _, key := range paritySortedKeys(stockAsms) {
-		cm, ok := candAsms[key]
-		if !ok {
-			rep.AssemblyDiffs = append(rep.AssemblyDiffs, "missing in emitter: "+key)
-			continue
-		}
-		wantKey, err := wantCan.key(stockAsms[key], "Assembly", "")
-		if err != nil {
-			return rep, fmt.Errorf("canonical stock assembly %s: %w", key, err)
-		}
-		gotKey, err := gotCan.key(cm, "Assembly", "")
-		if err != nil {
-			rep.AssemblyDiffs = append(rep.AssemblyDiffs, key+": "+err.Error())
-			continue
-		}
-		if !bytes.Equal(gotKey, wantKey) {
-			rep.AssemblyDiffs = append(rep.AssemblyDiffs, key)
-		}
+	asmDiffs, wantAsmUnproven, gotAsmUnproven, err := canonicalCompareMaps(stockAsms, candAsms, "Assembly", stockIDs, candIDs, roles, stockTypes.marks, candidateTypes.marks, workers)
+	if err != nil {
+		return rep, err
 	}
+	rep.AssemblyDiffs = append(rep.AssemblyDiffs, asmDiffs...)
 	for _, key := range paritySortedKeys(candAsms) {
 		if _, ok := stockAsms[key]; !ok {
 			rep.AssemblyDiffs = append(rep.AssemblyDiffs, "extra in emitter: "+key)
@@ -386,33 +396,25 @@ func CompareOutputs(req ParityRequest) (ParityReport, error) {
 	}
 
 	// Canonical graph parity.
-	for _, key := range paritySortedKeys(stockGraphs) {
-		gm, ok := candGraphs[key]
-		if !ok {
-			rep.GraphDiffs = append(rep.GraphDiffs, "missing in emitter: "+key)
-			continue
-		}
-		wantKey, err := wantCan.key(stockGraphs[key], "Graph", "")
-		if err != nil {
-			return rep, fmt.Errorf("canonical stock graph %s: %w", key, err)
-		}
-		gotKey, err := gotCan.key(gm, "Graph", "")
-		if err != nil {
-			rep.GraphDiffs = append(rep.GraphDiffs, key+": "+err.Error())
-			continue
-		}
-		if !bytes.Equal(gotKey, wantKey) {
-			rep.GraphDiffs = append(rep.GraphDiffs, key)
-		}
+	graphDiffs, wantGraphUnproven, gotGraphUnproven, err := canonicalCompareMaps(stockGraphs, candGraphs, "Graph", stockIDs, candIDs, roles, stockTypes.marks, candidateTypes.marks, workers)
+	if err != nil {
+		return rep, err
 	}
+	rep.GraphDiffs = append(rep.GraphDiffs, graphDiffs...)
 	for _, key := range paritySortedKeys(candGraphs) {
 		if _, ok := stockGraphs[key]; !ok {
 			rep.GraphDiffs = append(rep.GraphDiffs, "extra in emitter: "+key)
 		}
 	}
-	if len(wantCan.unproven) != 0 || len(gotCan.unproven) != 0 {
+	for k := range wantGraphUnproven {
+		wantAsmUnproven[k] = true
+	}
+	for k := range gotGraphUnproven {
+		gotAsmUnproven[k] = true
+	}
+	if len(wantAsmUnproven) != 0 || len(gotAsmUnproven) != 0 {
 		rep.BindingDiffs = append(rep.BindingDiffs,
-			fmt.Sprintf("unproven generation operands: stock=%d emitter=%d", len(wantCan.unproven), len(gotCan.unproven)))
+			fmt.Sprintf("unproven generation operands: stock=%d emitter=%d", len(wantAsmUnproven), len(gotAsmUnproven)))
 	}
 
 	// Manifest dependency rows canonical parity (ignoring duplicate script
@@ -459,17 +461,42 @@ func CompareOutputs(req ParityRequest) (ParityReport, error) {
 // bindAssemblyFieldTypes binds derived func IDs referenced only from
 // assembly TypeProp fields (tuple/component) by the same class key the
 // emitter interns, mirroring bindStockReturnTypes for graph returns.
-func bindAssemblyFieldTypes(asms map[string]*wire.Msg, idx *syntax.ProjectIndex, bs *loader.BuiltinSymbol, ids bind.Bindings) error {
-	ctx := &bind.GraphCtx{Idx: &bind.Index{Files: idx.Files, Order: idx.Order}, BS: bs}
-	for file, asm := range asms {
+func bindAssemblyFieldTypes(asms map[string]*wire.Msg, idx *syntax.ProjectIndex, bs *loader.BuiltinSymbol, ids bind.Bindings, workers int) error {
+	// Files bind independently except for the shared ids map: each worker
+	// collects its additions locally and they merge in sorted file order
+	// afterwards, preserving ids.Bind conflict semantics deterministically.
+	files := paritySortedKeys(asms)
+	nw := workers
+	if nw < 1 {
+		nw = 1
+	}
+	if nw > len(files) && len(files) > 0 {
+		nw = len(files)
+	}
+	type fieldBind struct {
+		tid  uint64
+		name string
+	}
+	type fileResult struct{ adds []fieldBind }
+	results := make([]fileResult, len(files))
+	bidx := &bind.Index{Files: idx.Files, Order: idx.Order}
+	ctxs := make([]bind.GraphCtx, nw)
+	for i := range ctxs {
+		ctxs[i] = bind.GraphCtx{Idx: bidx, BS: bs}
+	}
+	parallel.ForContext(context.Background(), nw, len(files), func(w, j int) {
+		file := files[j]
+		asm := asms[file]
 		fi := idx.Files[file]
 		if fi == nil || asm == nil {
-			continue
+			return
 		}
 		tree := wire.MsgFirst(asm, wire.AssemblyFieldCustomTypeMap)
 		if tree == nil {
-			continue
+			return
 		}
+		ctx := &ctxs[w]
+		ctx.File = file
 		propsByID := map[uint64]*wire.Msg{}
 		for _, p := range wire.MsgList(tree, wire.TypeTreeFieldCmpProps) {
 			if pid, ok := wire.MsgVar(p, wire.TypePropFieldID); ok {
@@ -525,9 +552,14 @@ func bindAssemblyFieldTypes(asms map[string]*wire.Msg, idx *syntax.ProjectIndex,
 				if !ok || tid == 0 {
 					continue
 				}
-				if err := ids.Bind(bind.TypeSpace, tid, "struct:"+class); err != nil {
-					return err
-				}
+				results[j].adds = append(results[j].adds, fieldBind{tid, "struct:" + class})
+			}
+		}
+	})
+	for _, r := range results {
+		for _, add := range r.adds {
+			if err := ids.Bind(bind.TypeSpace, add.tid, add.name); err != nil {
+				return err
 			}
 		}
 	}
@@ -550,9 +582,77 @@ func decodeGraph(data []byte) (*wire.Msg, error) {
 	return m, nil
 }
 
+// parityWorkers resolves the worker count for comparator passes: the
+// request's configured workers, else all logical CPUs.
+func parityWorkers(req ParityRequest) int {
+	if req.SourceOptions.Workers > 0 {
+		return req.SourceOptions.Workers
+	}
+	return runtime.NumCPU()
+}
+
+// canonicalCompareMaps canonicalizes paired stock/candidate messages in
+// parallel (one independent job per source key) and returns diffs in
+// sorted key order plus the union of unproven-operand evidence per side.
+// Each job uses its own canonicalizer so the unproven sets never race;
+// ids/roles/typeOperands are read-only by this stage.
+func canonicalCompareMaps(stock, cand map[string]*wire.Msg, schema string, stockIDs, candIDs bind.Bindings, roles map[uint64]generation.OperandRole, stockOps, candOps map[*wire.Msg]bool, workers int) ([]string, map[string]bool, map[string]bool, error) {
+	keys := paritySortedKeys(stock)
+	type result struct {
+		missing                   bool
+		wantKey, gotKey           []byte
+		wantErr, gotErr           error
+		wantUnproven, gotUnproven map[string]bool
+	}
+	results := make([]result, len(keys))
+	parallel.ForContext(context.Background(), workers, len(keys), func(_, j int) {
+		key := keys[j]
+		cm, ok := cand[key]
+		if !ok {
+			results[j].missing = true
+			return
+		}
+		wantCan := canonicalizer{ids: stockIDs, roles: roles, typeOperands: stockOps, unproven: map[string]bool{}}
+		gotCan := canonicalizer{ids: candIDs, roles: roles, typeOperands: candOps, unproven: map[string]bool{}}
+		results[j].wantKey, results[j].wantErr = wantCan.key(stock[key], schema, "")
+		if results[j].wantErr == nil {
+			results[j].gotKey, results[j].gotErr = gotCan.key(cm, schema, "")
+		}
+		results[j].wantUnproven = wantCan.unproven
+		results[j].gotUnproven = gotCan.unproven
+	})
+	var diffs []string
+	wantUnproven := map[string]bool{}
+	gotUnproven := map[string]bool{}
+	for j, key := range keys {
+		r := results[j]
+		for k := range r.wantUnproven {
+			wantUnproven[k] = true
+		}
+		for k := range r.gotUnproven {
+			gotUnproven[k] = true
+		}
+		if r.missing {
+			diffs = append(diffs, "missing in emitter: "+key)
+			continue
+		}
+		if r.wantErr != nil {
+			return diffs, wantUnproven, gotUnproven, fmt.Errorf("canonical stock %s %s: %w", strings.ToLower(schema), key, r.wantErr)
+		}
+		if r.gotErr != nil {
+			diffs = append(diffs, key+": "+r.gotErr.Error())
+			continue
+		}
+		if !bytes.Equal(r.gotKey, r.wantKey) {
+			diffs = append(diffs, key)
+		}
+	}
+	return diffs, wantUnproven, gotUnproven, nil
+}
+
 // readEditorSnapshot pins the reviewed stock dialect snapshot for the
 // canonical parity comparator.
-func readEditorSnapshot(exe, dir string) (*loader.EditorSnapshot, error) {
+func readEditorSnapshot(exe, dir string, disk *blobcodec.DiskCache, salt string) (*loader.EditorSnapshot, error) {
 	profiles, err := dialect.Profiles()
 	if err != nil {
 		return nil, err
@@ -569,7 +669,7 @@ func readEditorSnapshot(exe, dir string) (*loader.EditorSnapshot, error) {
 		TupleAssembly:   d.Features.TupleAssembly,
 		EnforcePlatform: d.Features.EnforcePlatform,
 		IndexedUpdate:   d.Features.IndexedUpdate,
-	}, dir, nil, "")
+	}, dir, disk, salt)
 }
 
 func paritySortedKeys[V any](m map[string]V) []string {
