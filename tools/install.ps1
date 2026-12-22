@@ -124,48 +124,23 @@ function Install-Asar([string]$RepoRoot, [string]$Studio, [bool]$Apply) {
   $candidate = Join-Path $distDir "app.patched.asar"
   $resources = Join-Path $Studio "resources"
   $target = Join-Path $resources "app.asar"
-  $backup = Join-Path $resources "app.asar.bak"
+  $backup = Join-Path $resources "app.real.asar"
 
-  # Stock source priority: explicit known stock > app.real.asar > our backup > live app.asar.
-  # Prefer a candidate whose SHA256 starts with 50f8678c (the verified baseline).
-  $stockCandidates = @(
-    @(
-      (Join-Path $resources "app.asar.stock-50f8678c"),
-      (Join-Path $resources "app.real.asar"),
-      $backup,
-      $target
-    ) | Where-Object { Test-Path -LiteralPath $_ }
-  )
-
-  if ($stockCandidates.Count -eq 0) {
-    Fail $Exit.NotFound "Stock app.asar not found in: $resources"
+  # Build from the clean backup (app.real.asar). Apply to app.asar.
+  $stock = $backup
+  if (-not (Test-Path -LiteralPath $stock)) {
+    Fail $Exit.NotFound "Clean stock backup not found: $backup"
   }
-
-  $stock = $null
-  foreach ($candidate in @($stockCandidates)) {
-    $candidateHash = (Get-FileHash -LiteralPath $candidate -Algorithm SHA256).Hash.ToLower()
-    if ($candidateHash.StartsWith("50f8678c")) {
-      $stock = $candidate
-      $stockHash = $candidateHash
-      break
-    }
-  }
-  if (-not $stock) {
-    $stock = $stockCandidates[0]
-    $stockHash = (Get-FileHash -LiteralPath $stock -Algorithm SHA256).Hash.ToLower()
-  }
-
-  # Preserve the original stock before any apply, so reinstalls can rebuild from it.
-  if ($stock -eq $target -and -not (Test-Path -LiteralPath $backup)) {
-    Copy-Item -LiteralPath $target -Destination $backup -Force
-    Write-Info "Stock backup created: $backup"
+  if (-not (Test-Path -LiteralPath $target)) {
+    Fail $Exit.NotFound "Target app.asar not found: $target"
   }
 
   Write-Info "Stock source: $stock"
+  $stockHash = (Get-FileHash -LiteralPath $stock -Algorithm SHA256).Hash.ToLower()
   Write-Info "Stock SHA256: $stockHash"
   if (-not $stockHash.StartsWith("50f8678c")) {
-    Write-Warn "Stock hash does not start with 50f8678c (the stock this spec set was verified against)."
-    Write-Warn "If build fails with signature mismatches, your Craftland Studio version may differ from the supported version, or the stock file is not the original."
+    Write-Warn "Stock hash does not start with 50f8678c (the baseline this spec set was verified against)."
+    Write-Warn "If build fails with signature mismatches, the stock backup does not match the supported Studio build."
   }
 
   New-Item -ItemType Directory -Force -Path $distDir | Out-Null
@@ -183,14 +158,6 @@ function Install-Asar([string]$RepoRoot, [string]$Studio, [bool]$Apply) {
     return
   }
 
-  if (-not (Test-Path -LiteralPath $target)) { Fail $Exit.NotFound "Target app.asar not found: $target" }
-  if (-not (Test-Path -LiteralPath $backup)) {
-    # Should not happen (backup is created above), but keep as a safety net.
-    Copy-Item -LiteralPath $target -Destination $backup -Force
-    Write-Info "Backup created: $backup"
-  } else {
-    Write-Info "Backup exists: $backup"
-  }
   Copy-Item -LiteralPath $candidate -Destination $target -Force
   Write-Info "app.asar applied: $target"
 }

@@ -68,7 +68,7 @@ node dist/src/cli.js specs audit --stock <stock.asar> --specs <staging-specs-dir
 # build candidate (strict gate fail-closed cho production)
 node dist/src/cli.js build --stock <stock.asar> --specs <staging-specs-dir> --out <candidate.asar> [--extracted-dir <dir>] [--strict-anchors --strict-dupes --strict-signatures]
 # aliases/flag cũ: --base = --stock, --specs-dir = --specs; thêm --dry-run, --min-lit-len, --dup-max-chunks
-# nếu bỏ --stock: tự tìm CRAFTLAND_STOCK_ASAR, rồi CRAFTLAND_STUDIO_DIR\resources\app.asar.stock-50f8678c / app.asar
+# nếu bỏ --stock: tự tìm CRAFTLAND_STOCK_ASAR, rồi CRAFTLAND_STUDIO_DIR\resources\app.real.asar / app.asar
 node dist/src/cli.js build --specs <staging-specs-dir> --out <candidate.asar> --dry-run
 
 # loader pipeline (alias cũ: --loader-dir = --runtime, verify-anchors|anchors, verify-candidate|verify)
