@@ -362,17 +362,38 @@ func slotBackupName(name string) string {
 
 // swapInstall backs up each stock slot binary once (to its .real.exe
 // sibling) and copies candidate into every slot name.
+func fileExists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
+}
+
+func hasAnyStockBackup(slotDir string) bool {
+	for _, name := range slotNames {
+		if fileExists(filepath.Join(slotDir, slotBackupName(name))) {
+			return true
+		}
+	}
+	return false
+}
+
+// swapInstall backs up each stock slot binary once (to its .real.exe
+// sibling) and copies candidate into every slot name. If any stock
+// backup already exists, we treat the slot as already installed and
+// never back up a slot file again (it may be our own wrapper).
 func swapInstall(slotDir, candidate string) error {
 	if st, err := os.Stat(slotDir); err != nil || !st.IsDir() {
 		return fmt.Errorf("slot dir %s not found (pass --slot)", slotDir)
 	}
+	alreadyInstalled := hasAnyStockBackup(slotDir)
 	for _, name := range slotNames {
 		slot := filepath.Join(slotDir, name)
 		backup := filepath.Join(slotDir, slotBackupName(name))
-		if _, err := os.Stat(backup); errors.Is(err, fs.ErrNotExist) {
-			if _, err := os.Stat(slot); err == nil {
-				if err := os.Rename(slot, backup); err != nil {
-					return fmt.Errorf("backup %s: %w", name, err)
+		if !alreadyInstalled {
+			if _, err := os.Stat(backup); errors.Is(err, fs.ErrNotExist) {
+				if _, err := os.Stat(slot); err == nil {
+					if err := os.Rename(slot, backup); err != nil {
+						return fmt.Errorf("backup %s: %w", name, err)
+					}
 				}
 			}
 		}
@@ -381,8 +402,21 @@ func swapInstall(slotDir, candidate string) error {
 			return fmt.Errorf("stage %s: %w", name, err)
 		}
 		if err := os.Rename(tmp, slot); err != nil {
-			os.Remove(tmp)
-			return fmt.Errorf("install %s: %w", name, err)
+			return fmt.Errorf("activate %s: %w", name, err)
+		}
+	}
+	// Ensure a canonical backup exists for runtimes that only look
+	// for fccompile_external.real.exe: if we backed up a different
+	// slot name, copy it to the canonical name (never overwrite).
+	canonical := filepath.Join(slotDir, slotBackupName("fccompile_external.exe"))
+	if !fileExists(canonical) {
+		for _, name := range slotNames {
+			b := filepath.Join(slotDir, slotBackupName(name))
+			if name != "fccompile_external.exe" && fileExists(b) {
+				if err := copyFile(b, canonical, 0o755); err == nil {
+					break
+				}
+			}
 		}
 	}
 	return nil
