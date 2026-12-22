@@ -538,6 +538,20 @@
       "findSha256": "3405172816876f496c2af6b7f87295f7ade548071913fd38ab9235caa4f3b6cc",
       "candidateChunk": "chunk:8349",
       "reason": "editor-side PVR helper copy in common~ED keeps its stock exists-check (accepted-miss): atlas-skip v2 sidecar guards the gameview preview helper only; the editor path still produces correct PVR output via the patched dc/H0 copies"
+    },
+    {
+      "specId": "texture-pack-stat-skip",
+      "path": "js/common~E.74abf070.js",
+      "findSha256": "0931f4ec0e994f23a4698307520fe9dc97415356e35a0b9e35bc5541196a365e",
+      "candidateChunk": "name:debugView",
+      "reason": "Accepted miss: editor-build perf patch only; debugView/gameview carry their own copy and are not on the hot export path measured. Can be patched later if needed."
+    },
+    {
+      "specId": "texture-pack-stat-skip",
+      "path": "js/common~E.74abf070.js",
+      "findSha256": "0931f4ec0e994f23a4698307520fe9dc97415356e35a0b9e35bc5541196a365e",
+      "candidateChunk": "name:gameview",
+      "reason": "Accepted miss: editor-build perf patch only; debugView/gameview carry their own copy and are not on the hot export path measured. Can be patched later if needed."
     }
   ]
 }

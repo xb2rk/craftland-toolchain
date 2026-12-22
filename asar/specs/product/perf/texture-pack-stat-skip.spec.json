@@ -1,0 +1,18 @@
+{
+  "id": "texture-pack-stat-skip",
+  "title": "Skip texture PVR repack when source stat+format match cached imageInfo (avoid source md5 read on warm visit)",
+  "risk": "medium",
+  "status": "trial",
+  "files": [
+    {
+      "path": "js/common~E.74abf070.js",
+      "replacements": [
+        {
+          "find": "async function G(e,t,n,s,r=!0,o=!1,l=!1,h=!1,c=t){try{let d=o?B[t]:O[t];const p=i.V.Get(a.Ol);let g=(0,u.v)(s);const f=p.JoinPath(e,c),m=p.JoinPath(f,n),y=p.JoinPath(f,\"imageInfo.json\");let C=(0,A.BC)(f);d=R(d,s,r,l),a.ik.EnsureDir(f);let b=null;p.ExistsSync(y)&&p.ExistsSync(m)&&(b=JSON.parse(p.ReadFileSync(y,\"utf8\")));const w=!s.toLocaleLowerCase().endsWith(\".tga\")&&d.includes(\"ETC2\"),v=w?\"ect2\":void 0;if(null==b||!C||(0,A.zZ)(C)||b.infoMd5!=g||b.format!=d||b.version!=v||b.readable!=h){b={infoMd5:g??\"no-file-info\",format:d,version:v,readable:h};const e=p.JoinPath(p.GetPathProvider().GetUtilityPath(),w?\"PVRTexToolCLI_etc2.exe\":\"PVRTexToolCLI.exe\"),t=`${m}.tmp-${Date.now()}-${Math.random().toString(16).slice(2)}.pvr`;let n=await z(e,[\"-i\",s,\"-o\",t,...d.split(\" \")]);if(n?.stdout&&n.stdout.includes(\"Error:\")||n?.stderr&&n.stderr.includes(\"Error:\"))return console.error(n.stdout||n.stderr),p.DeleteSync(t),!1;if(!p.ExistsSync(t))return!1;V(t,h);let i=p.RenameSync(t,m);return i&&(p.DeleteSync(m),i=p.RenameSync(t,m)),i?(console.error(i),p.DeleteSync(t),!1):(p.WriteFileSync(y,JSON.stringify(b),\"utf8\"),(0,A.Cd)(f,s),!0)}return!0}catch(d){return console.error(d),!1}}",
+          "replace": "async function G(e,t,n,s,r=!0,o=!1,l=!1,h=!1,c=t){try{let d=o?B[t]:O[t];const p=i.V.Get(a.Ol);const f=p.JoinPath(e,c),m=p.JoinPath(f,n),y=p.JoinPath(f,\"imageInfo.json\");let b=null;p.ExistsSync(y)&&p.ExistsSync(m)&&(b=JSON.parse(p.ReadFileSync(y,\"utf8\")));const w=!s.toLocaleLowerCase().endsWith(\".tga\")&&d.includes(\"ETC2\"),v=w?\"ect2\":void 0;let _ss=null;try{const _st=require(\"fs\").statSync(s);_ss={sz:_st.size,mt:Math.round(_st.mtimeMs)}}catch(_e){}d=R(d,s,r,l);if(null!=b&&p.ExistsSync(m)&&b.format==d&&b.version==v&&b.readable==h&&_ss&&b.srcSize===_ss.sz&&b.srcMtimeMs===_ss.mt)return!0;let g=(0,u.v)(s);let C=(0,A.BC)(f);a.ik.EnsureDir(f);if(null==b||!C||(0,A.zZ)(C)||b.infoMd5!=g||b.format!=d||b.version!=v||b.readable!=h){b={infoMd5:g??\"no-file-info\",format:d,version:v,readable:h,srcSize:_ss?_ss.sz:void 0,srcMtimeMs:_ss?_ss.mt:void 0};const e=p.JoinPath(p.GetPathProvider().GetUtilityPath(),w?\"PVRTexToolCLI_etc2.exe\":\"PVRTexToolCLI.exe\"),t=`${m}.tmp-${Date.now()}-${Math.random().toString(16).slice(2)}.pvr`;let n=await z(e,[\"-i\",s,\"-o\",t,...d.split(\" \")]);if(n?.stdout&&n.stdout.includes(\"Error:\")||n?.stderr&&n.stderr.includes(\"Error:\"))return console.error(n.stdout||n.stderr),p.DeleteSync(t),!1;if(!p.ExistsSync(t))return!1;V(t,h);let i=p.RenameSync(t,m);return i&&(p.DeleteSync(m),i=p.RenameSync(t,m)),i?(console.error(i),p.DeleteSync(t),!1):(p.WriteFileSync(y,JSON.stringify(b),\"utf8\"),(0,A.Cd)(f,s),!0)}if(_ss&&(b.srcSize!==_ss.sz||b.srcMtimeMs!==_ss.mt)){b.srcSize=_ss.sz;b.srcMtimeMs=_ss.mt;try{p.WriteFileSync(y,JSON.stringify(b),\"utf8\")}catch(_e){}}return!0}catch(d){return console.error(d),!1}}",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}
