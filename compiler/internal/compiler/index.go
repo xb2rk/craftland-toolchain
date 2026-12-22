@@ -35,12 +35,11 @@ func parseSourceTree(src string) (*syntax.Node, int) {
 // One project owns the ANTLR recognizers and their prediction tables. The
 // copied tree has no references to the recognizers or their input streams.
 type sourceParser struct {
-	source parser.Source
+	source parser.HandSource
 }
 
 func (s *sourceParser) parse(src string) (*syntax.Node, int) {
-	tree, errors := s.source.Parse(src)
-	return syntax.Build(tree, s.source.RuleNames()), errors
+	return s.source.Parse(src)
 }
 
 func buildProjectIndex(root string, keepGraphs bool, profile *emit.Profile, workers int) (*ProjectIndex, error) {

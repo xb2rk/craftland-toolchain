@@ -64,10 +64,10 @@ func HarvestRegistry(files map[string][]byte, mirror []byte, p Compatibility) (R
 		}
 		index[k] = name
 	}
-	var source parser.Source
+	var source parser.HandSource
 	for _, space := range doc.FileSpaces {
 		owner := strings.ReplaceAll(space.Path, "\\", "/")
-		decls := declarations(&source, owner, files[owner])
+		decls := declarations(source, owner, files[owner])
 		for _, v := range space.Symbol.Components {
 			put(r.Types, v.ID, v.Name)
 			if v.ID >= 0 && v.Name != "" {

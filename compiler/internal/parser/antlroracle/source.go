@@ -1,5 +1,7 @@
-// Package parser owns reusable recognizers for the pinned FCG/FCC grammar.
-package parser
+// Package antlroracle wraps the ANTLR recognizer for the pinned FC
+// grammar. It is the differential-test oracle for the hand parser in
+// internal/parser and is not on the production compile path.
+package antlroracle
 
 import (
 	"craftland/compiler/internal/parser/antlr"

@@ -17,6 +17,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -126,7 +127,7 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (c
 	fs.StringVar(&compilerPath, "compiler", "", "pinned stock compiler executable used only for toolchain identity/libraries")
 	fs.StringVar(&toolchain, "toolchain", "", "toolchain library directory (default directory of -compiler)")
 	fs.StringVar(&out, "out", "", "output directory for emitted files")
-	fs.IntVar(&workers, "workers", 0, "maximum source/lowering workers (default 1)")
+	fs.IntVar(&workers, "workers", 0, "maximum source/lowering workers (default NumCPU)")
 	fs.BoolVar(&debug, "debug", false, "emit debug graphs")
 	fs.BoolVar(&optimize, "optimize", false, "set the optimize identity bit (OB56 emission is unchanged)")
 	fs.StringVar(&cache, "cache", "", "optional L1/L2 cache directory")
@@ -192,7 +193,7 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (c
 		}
 		cfg.workers = n
 	} else {
-		cfg.workers = 1
+		cfg.workers = runtime.NumCPU()
 	}
 	if cfg.assets == "" || cfg.editorGen == "" || cfg.compilerPath == "" || cfg.out == "" {
 		return config{}, fmt.Errorf("-assets, -editorGen, -compiler and -out are required (or set FC_BACKEND_ASSETS/EDITORGEN/COMPILER/OUT)")

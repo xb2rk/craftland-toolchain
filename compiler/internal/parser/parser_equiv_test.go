@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"craftland/compiler/internal/parser/antlroracle"
 	"craftland/compiler/internal/syntax"
 )
 
@@ -36,7 +37,7 @@ func dumpNode(n *syntax.Node) string {
 }
 
 func antlrParse(src string) (*syntax.Node, int) {
-	var s Source
+	var s antlroracle.Source
 	tree, errs := s.Parse(src)
 	return syntax.Build(tree, s.RuleNames()), errs
 }

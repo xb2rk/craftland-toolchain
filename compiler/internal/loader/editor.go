@@ -350,8 +350,7 @@ func displayPath(file string) string {
 // without the pipeline project builder (same semantics as the former
 // compiler indexFile over a throwaway Source).
 func indexLibrarySource(path, src string) *syntax.FileIndex {
-	var sp parser.Source
-	tree, errs := sp.Parse(src)
-	root := syntax.Build(tree, sp.RuleNames())
+	var sp parser.HandSource
+	root, errs := sp.Parse(src)
 	return syntax.IndexParsedFile(path, DigestHex([]byte(src)), root, errs)
 }

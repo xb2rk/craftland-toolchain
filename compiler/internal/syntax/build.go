@@ -8,7 +8,7 @@ import (
 )
 
 // Build converts an ANTLR parse tree into the typed AST. ruleNames is the
-// parser rule-name table (parser.Source.RuleNames()); it is used only to
+// parser rule-name table (antlroracle.Source.RuleNames()); it is used only to
 // recognize out-of-range rule indexes, never as the Kind source - Kind
 // comes from GetRuleIndex() directly.
 //
