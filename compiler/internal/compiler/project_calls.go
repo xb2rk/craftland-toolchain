@@ -37,7 +37,7 @@ func (c *graphCtx) graphImport(qualifier string, instance bool) (*syntax.FileInd
 		for i := range caller.Decls {
 			d := &caller.Decls[i]
 			if d.Kind == "graph" && d.Name == qualifier && d.IsStatic != instance {
-				gid, err := candidateGraphID(c.file, c.alloc.editor)
+				gid, err := candidateGraphID(c.file, c.editor)
 				return caller, d, gid, err == nil
 			}
 		}
@@ -61,7 +61,7 @@ func (c *graphCtx) graphImport(qualifier string, instance bool) (*syntax.FileInd
 	}
 	for i, d := range fi.Decls {
 		if d.Kind == "graph" && d.IsStatic != instance {
-			gid, err := candidateGraphID(target, c.alloc.editor)
+			gid, err := candidateGraphID(target, c.editor)
 			return fi, &fi.Decls[i], gid, err == nil
 		}
 	}
@@ -150,7 +150,7 @@ func (c *graphCtx) runtimeEntity(name, pos string) *wire.Msg {
 		op, label = opGlobalEntity, "Invoke GetGlobalEntity"
 	}
 	f := caller(pos, label, op, nil, nil)
-	if c.alloc.editor != nil {
+	if c.editor != nil {
 		tid := c.internType("runtime:"+name, "entity", nil)
 		f.V[wire.FuncCallerFieldReturnType] = v64(tid)
 	}

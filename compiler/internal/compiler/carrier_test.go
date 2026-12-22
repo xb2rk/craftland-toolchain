@@ -110,14 +110,14 @@ func TestEnumValuesDecodeViaRegistry(t *testing.T) {
 	}}
 	values, itemType, valid := enumValues(strDecl)
 	if !valid || itemType != scalarString || len(values) != 2 ||
-		values[0].str != "a" || !values[0].isString || values[1].str != "b" {
+		values[0].Str != "a" || !values[0].IsString || values[1].Str != "b" {
 		t.Fatalf("string enum decode = %+v type=%d valid=%v", values, itemType, valid)
 	}
 
 	colorDecl := syntax.Decl{Kind: "enum", Members: []syntax.Member{{Name: "C", InitText: "#ff0000"}}}
 	values, itemType, valid = enumValues(colorDecl)
 	wantColor, _ := parseColorLiteral("#ff0000")
-	if !valid || itemType != scalarColor || len(values) != 1 || values[0].integer != wantColor {
+	if !valid || itemType != scalarColor || len(values) != 1 || values[0].Integer != wantColor {
 		t.Fatalf("Color enum decode = %+v type=%d valid=%v", values, itemType, valid)
 	}
 
@@ -126,14 +126,14 @@ func TestEnumValuesDecodeViaRegistry(t *testing.T) {
 	}}
 	values, itemType, valid = enumValues(intDecl)
 	if !valid || itemType != scalarInt || len(values) != 3 ||
-		values[0].integer != 5 || values[1].integer != 6 || values[2].integer != 7 {
+		values[0].Integer != 5 || values[1].Integer != 6 || values[2].Integer != 7 {
 		t.Fatalf("int enum decode = %+v type=%d valid=%v", values, itemType, valid)
 	}
 
 	boolDecl := syntax.Decl{Kind: "enum", Members: []syntax.Member{{Name: "T", InitText: "true"}}}
 	values, itemType, valid = enumValues(boolDecl)
 	if !valid || itemType != scalarBool || len(values) != 1 ||
-		values[0].literal != "true" || values[0].carrier != "bool" {
+		values[0].Literal != "true" || values[0].Carrier != "bool" {
 		t.Fatalf("bool enum decode = %+v type=%d valid=%v", values, itemType, valid)
 	}
 

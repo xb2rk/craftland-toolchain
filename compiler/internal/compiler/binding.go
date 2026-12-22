@@ -3,6 +3,7 @@ package compiler
 // Value scopes, operand binding and symbolic output declarations.
 
 import (
+	"craftland/compiler/internal/alloc"
 	"craftland/compiler/internal/syntax"
 	"maps"
 )
@@ -153,7 +154,7 @@ type typedOperand struct {
 	entries        []mapEntry
 	event          uint64
 	outName        string
-	enum           *enumValue
+	enum           *alloc.EnumValue
 	enumBase       string
 	typeValue      *typeLiteral
 	propertyValue  uint64
@@ -411,7 +412,7 @@ func (c *graphCtx) bindExpectedType(expr *syntax.Node, expected sourceType) (typ
 
 func (c *graphCtx) eventOperand(id uint64) typedOperand {
 	if facts := c.graphFacts(); facts != nil {
-		facts.events[id] = true
+		facts.Events[id] = true
 	}
 	return typedOperand{typ: "EventID", event: id}
 }

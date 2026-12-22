@@ -70,7 +70,7 @@ func (e *editorSnapshot) pairGraphDeclarations(library string, declarations map[
 }
 
 func (c *graphCtx) bindEditorGraphField(local, name string) (editorGraph, editorGraphField, bool) {
-	e := c.alloc.editor
+	e := c.editor
 	fi := c.idx.Files[c.file]
 	if e == nil || fi == nil {
 		return editorGraph{}, editorGraphField{}, false

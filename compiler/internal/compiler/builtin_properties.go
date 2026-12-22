@@ -1,6 +1,8 @@
 package compiler
 
-import "craftland/compiler/internal/syntax"
+import (
+	"craftland/compiler/internal/syntax"
+)
 
 type builtinProperty struct {
 	library, component, member, typ string

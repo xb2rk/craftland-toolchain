@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"craftland/compiler/internal/alloc"
 	wire "craftland/compiler/internal/compwire"
 )
 
@@ -60,15 +61,15 @@ func TestAllocatorDeterministic(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a := allocate(idx, 100010)
-	b := allocate(idx, 100010)
+	a := alloc.Allocate(allocIndexOf(idx), 100010)
+	b := alloc.Allocate(allocIndexOf(idx), 100010)
 	if !reflect.DeepEqual(a.Order, b.Order) {
 		t.Fatalf("allocation order nondeterministic:\n%v\n%v", a.Order, b.Order)
 	}
 	if a.SeedEff != 100010 {
 		t.Fatalf("seedEff = %d", a.SeedEff)
 	}
-	clamped := allocate(idx, 42)
+	clamped := alloc.Allocate(allocIndexOf(idx), 42)
 	if clamped.SeedEff != 100000 {
 		t.Fatalf("clamped seedEff = %d", clamped.SeedEff)
 	}
@@ -77,7 +78,7 @@ func TestAllocatorDeterministic(t *testing.T) {
 	}
 	seen := map[uint64]string{}
 	for name, id := range clamped.Types {
-		if id <= clamped.SeedEff || id > stableMaxID {
+		if id <= clamped.SeedEff || id > alloc.StableMaxID {
 			t.Fatalf("type %s id %d outside (%d, 2^53-1]", name, id, clamped.SeedEff)
 		}
 		if old := seen[id]; old != "" {
@@ -86,7 +87,7 @@ func TestAllocatorDeterministic(t *testing.T) {
 		seen[id] = "type:" + name
 	}
 	for name, id := range clamped.Props {
-		if id <= clamped.SeedEff || id > stableMaxID {
+		if id <= clamped.SeedEff || id > alloc.StableMaxID {
 			t.Fatalf("prop %s id %d outside (%d, 2^53-1]", name, id, clamped.SeedEff)
 		}
 		if old := seen[id]; old != "" {
@@ -118,7 +119,7 @@ func TestEmitAssemblySynthetic(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := &emitCtx{
-		file: "Comp.fcc", idx: idx, alloc: allocate(idx, 100010), unresolved: map[string]bool{},
+		file: "Comp.fcc", idx: idx, alloc: alloc.Allocate(allocIndexOf(idx), 100010), unresolved: map[string]bool{},
 		bs: &builtinSymbol{TypesByName: map[string]uint64{"int": 3, "string": 5}},
 	}
 	asm := emitAssemblyForFile(idx.Files["Comp.fcc"], ctx)

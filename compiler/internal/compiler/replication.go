@@ -3,6 +3,7 @@ package compiler
 import (
 	"strings"
 
+	"craftland/compiler/internal/alloc"
 	wire "craftland/compiler/internal/compwire"
 	"craftland/compiler/internal/syntax"
 )
@@ -96,7 +97,7 @@ func (c *graphCtx) bindProperty(expr *syntax.Node) (propertyIR, bool) {
 }
 
 func (c *graphCtx) bindEditorProperty(owner, name, pos string, host typedOperand) (propertyIR, bool) {
-	e := c.alloc.editor
+	e := c.editor
 	if e == nil {
 		return propertyIR{}, false
 	}
@@ -150,7 +151,7 @@ func (c *graphCtx) bindPropertyValue(qualifier, owner, member string) (typedOper
 
 func (c *graphCtx) recordBoundProperty(owner, id uint64) {
 	if f := c.graphFacts(); f != nil {
-		f.properties[boundProperty{owner: owner, id: id}] = true
+		f.Properties[alloc.BoundProperty{Owner: owner, ID: id}] = true
 	}
 }
 func isEntity(typ string) bool {
@@ -268,14 +269,14 @@ func (c *graphCtx) bindEvent(qualifier, name string) (listenerSignature, bool) {
 		qualified = qualifier + "." + name
 	}
 	if d, ok := c.visibleDecl("event", qualified); ok {
-		id := c.alloc.eventID(d.File, d.Name)
+		id := c.alloc.EventID(d.File, d.Name)
 		file := d.File
 		if file == "" {
 			file = c.file
 		}
 		return listenerSignature{module: file, id: id, params: d.Params, platform: d.Platform}, id != 0
 	}
-	e := c.alloc.editor
+	e := c.editor
 	if e == nil || c.idx.Files[c.file] == nil || qualifier == "" && c.alloc.Events[name] != 0 {
 		return listenerSignature{}, false
 	}

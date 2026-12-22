@@ -3,137 +3,8 @@ package compiler
 import (
 	"craftland/compiler/internal/syntax"
 	"encoding/json"
-	"sort"
 	"strings"
 )
-
-// Named types keep allocation identity. Anonymous collection and tuple
-// types have a structural declaration witness and a candidate-local ID.
-type derivedType struct {
-	ID    uint64
-	Key   string
-	Kind  string
-	Parts []uint64
-}
-
-func (a *allocResult) internType(key, kind string, parts []uint64) uint64 {
-	if old, ok := a.derived[key]; ok {
-		return old.ID
-	}
-	if a.frozen {
-		// The deterministic symbol phase must have pre-resolved every type
-		// the lowering pass can request. A miss is a compiler bug, never a
-		// reason to allocate an order-dependent ID during lowering.
-		a.missingMu.Lock()
-		if a.missingTypes == nil {
-			a.missingTypes = map[string]bool{}
-		}
-		a.missingTypes[key] = true
-		a.missingMu.Unlock()
-		return 0
-	}
-	id := a.stableID("derived:"+kind, key)
-	if id != 0 {
-		if a.derived == nil {
-			a.derived = map[string]derivedType{}
-		}
-		a.derived[key] = derivedType{ID: id, Key: key, Kind: kind, Parts: parts}
-	}
-	return id
-}
-
-// freezeTypes makes the derived/runtime type table immutable. It is called
-// after the deterministic symbol phase and before any graph lowering, so
-// parallel workers can never allocate order-dependent IDs.
-func (a *allocResult) freezeTypes() { a.frozen = true }
-
-func sameDerivedParts(a, b []uint64) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i] != b[i] {
-			return false
-		}
-	}
-	return true
-}
-
-// validateL2Derived independently checks a cached per-graph derived table
-// against the deterministic allocator without mutating the real allocator.
-func (a *allocResult) validateL2Derived(list []derivedType) bool {
-	probe := &allocResult{
-		SeedEff:  a.SeedEff,
-		Types:    a.Types,
-		Props:    a.Props,
-		Events:   a.Events,
-		reserved: a.reserved,
-		derived:  map[string]derivedType{},
-	}
-	for _, t := range list {
-		if t.ID == 0 || t.ID <= a.SeedEff || t.ID > stableMaxID || t.Key == "" || t.Kind == "" {
-			return false
-		}
-		id := probe.internType(t.Key, t.Kind, t.Parts)
-		if id != t.ID {
-			return false
-		}
-		got, ok := probe.derived[t.Key]
-		if !ok || got.ID != t.ID || got.Kind != t.Kind || !sameDerivedParts(got.Parts, t.Parts) {
-			return false
-		}
-	}
-	return true
-}
-
-// restoreDerived inserts one validated cached derived type into the live
-// allocator, preserving the same collision table used by stableID. It
-// returns whether a new entry was inserted so a caller can roll back.
-func (a *allocResult) restoreDerived(t derivedType) (bool, bool) {
-	if t.ID == 0 || t.ID <= a.SeedEff || t.ID > stableMaxID || t.Key == "" || t.Kind == "" {
-		return false, false
-	}
-	if a.reserved[t.ID] {
-		return false, false
-	}
-	a.ensureTaken()
-	if old, exists := a.derived[t.Key]; exists {
-		if old.ID != t.ID || old.Kind != t.Kind || !sameDerivedParts(old.Parts, t.Parts) {
-			return false, false
-		}
-		return false, true
-	}
-	want := "derived\x00" + t.Key
-	if owner, used := a.taken[t.ID]; used && owner != want {
-		return false, false
-	}
-	if a.derived == nil {
-		a.derived = map[string]derivedType{}
-	}
-	a.derived[t.Key] = t
-	a.taken[t.ID] = want
-	return true, true
-}
-
-func (a *allocResult) rollbackDerived(key string) {
-	t, ok := a.derived[key]
-	if !ok {
-		return
-	}
-	delete(a.derived, key)
-	if a.taken != nil && a.taken[t.ID] == "derived\x00"+key {
-		delete(a.taken, t.ID)
-	}
-}
-
-func (a *allocResult) derivedTypes() []derivedType {
-	out := make([]derivedType, 0, len(a.derived))
-	for _, v := range a.derived {
-		out = append(out, v)
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
-	return out
-}
 
 type typeShape struct {
 	kind, key, name string
@@ -183,17 +54,17 @@ func findTypeShape(idx *ProjectIndex, typ string) (typeShape, bool) {
 func cleanType(s string) string { return strings.Join(strings.Fields(s), "") }
 
 func (c *emitCtx) derivedTypeOf(text string, path map[string]bool) (uint64, bool) {
-	if c.alloc.derived == nil {
+	if c.alloc.DerivedTable() == nil {
 		return 0, false
 	}
 	shape, ok := findTypeShape(c.idx, cleanType(text))
 	if !ok {
 		return 0, false
 	}
-	if shape.kind == "tuple" && c.alloc.editor != nil && c.alloc.editor.contract.TupleAssembly {
+	if shape.kind == "tuple" && c.editor != nil && c.editor.contract.TupleAssembly {
 		return c.alloc.Types[shape.name], true
 	}
-	if id := c.alloc.derived[shape.key].ID; id != 0 {
+	if id := c.alloc.DerivedTable()[shape.key].ID; id != 0 {
 		c.recordDerived(shape.key)
 		return id, true
 	}
@@ -215,12 +86,12 @@ func (c *emitCtx) derivedTypeOf(text string, path map[string]bool) (uint64, bool
 		}
 		parts = append(parts, id)
 	}
-	if c.alloc.editor != nil && c.alloc.editor.contract.TupleAssembly {
+	if c.editor != nil && c.editor.contract.TupleAssembly {
 		if family := assemblyGenericFamily[shape.kind]; family != 0 && allObjectTypes(parts) {
 			return family, true
 		}
 	}
-	id := c.alloc.internType(shape.key, shape.kind, parts)
+	id := c.alloc.InternType(shape.key, shape.kind, parts)
 	if id != 0 {
 		c.recordDerived(shape.key)
 	}
@@ -230,9 +101,9 @@ func (c *emitCtx) derivedTypeOf(text string, path map[string]bool) (uint64, bool
 // internType routes graph-scope type requests through a per-graph derived
 // witness map so a successful lowering can be persisted in the L2 cache.
 func (c *graphCtx) internType(key, kind string, parts []uint64) uint64 {
-	id := c.alloc.internType(key, kind, parts)
+	id := c.alloc.InternType(key, kind, parts)
 	if id != 0 && c.usedDerived != nil {
-		if t, ok := c.alloc.derived[key]; ok {
+		if t, ok := c.alloc.DerivedTable()[key]; ok {
 			c.usedDerived[key] = t
 		}
 	}

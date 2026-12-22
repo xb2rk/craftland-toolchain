@@ -76,11 +76,11 @@ func (c *graphCtx) returnTypeID(t sourceType) uint64 {
 	if _, id := c.projectEnumType(file, typ); id != 0 {
 		return id
 	}
-	if c.alloc.editor != nil {
-		if id := c.alloc.editor.types[typ]; c.alloc.editor.enumTypes[id] == typ && id != 0 {
+	if c.editor != nil {
+		if id := c.editor.types[typ]; c.editor.enumTypes[id] == typ && id != 0 {
 			return id
 		}
-		if key := c.entityReturnClass(t, c.alloc.editor); key != "" {
+		if key := c.entityReturnClass(t, c.editor); key != "" {
 			return c.internType(key, "entity", nil)
 		}
 		if key := c.functionResultClass(t); key != "" {

@@ -47,16 +47,18 @@ package compiler
 import (
 	"fmt"
 
+	"craftland/compiler/internal/alloc"
 	wire "craftland/compiler/internal/compwire"
 	"craftland/compiler/internal/syntax"
 )
 
 type graphCtx struct {
-	alloc         *allocResult
+	alloc         *alloc.Allocator
+	editor        *editorSnapshot
 	bs            *builtinSymbol
 	idx           *ProjectIndex
 	unresolved    map[string]bool
-	facts         *graphFacts
+	facts         *alloc.Facts
 	file          string // slash rel path
 	display       string // "./Assets/..."
 	owner         string // enclosing graph name
@@ -69,7 +71,7 @@ type graphCtx struct {
 	anonymous     *anonymousTable
 	tupleDefaults map[*syntax.Decl]bool
 	fieldTypes    map[fieldTypeKey]sourceType
-	usedDerived   map[string]derivedType
+	usedDerived   map[string]alloc.DerivedType
 	typeOperands  map[*wire.Msg]uint64
 }
 
@@ -83,19 +85,19 @@ func (c *graphCtx) unres(what string) {
 // graphFacts returns the per-file fact table. A lowering worker owns its
 // own table; contexts built only for assembly probing fall back to the
 // allocator's table so legacy behavior is unchanged.
-func (c *graphCtx) graphFacts() *graphFacts {
+func (c *graphCtx) graphFacts() *alloc.Facts {
 	if c.facts != nil {
 		return c.facts
 	}
 	if c.alloc == nil {
 		return nil
 	}
-	return c.alloc.graphFacts(c.file)
+	return c.alloc.GraphFacts(c.file)
 }
 
 func (c *graphCtx) recordEnum(op typedOperand, unqualified bool) {
 	if f := c.graphFacts(); f != nil {
-		f.recordEnum(op, unqualified)
+		recordGraphEnum(f, op, unqualified)
 	}
 }
 
@@ -206,7 +208,7 @@ func (c *graphCtx) numberTypeID() uint64 {
 }
 
 func (c *graphCtx) typeIDFor(file string, t sourceType) uint64 {
-	e := &emitCtx{alloc: c.alloc, idx: c.idx, bs: c.bs, unresolved: c.unresolved, file: file, usedDerived: c.usedDerived}
+	e := &emitCtx{editor: c.editor, alloc: c.alloc, idx: c.idx, bs: c.bs, unresolved: c.unresolved, file: file, usedDerived: c.usedDerived}
 	if t.file == "" {
 		t.file = file
 	}
@@ -216,7 +218,7 @@ func (c *graphCtx) typeIDFor(file string, t sourceType) uint64 {
 }
 
 func (c *graphCtx) typeIDAt(file, text string) uint64 {
-	e := &emitCtx{alloc: c.alloc, idx: c.idx, bs: c.bs, unresolved: c.unresolved, file: file, usedDerived: c.usedDerived}
+	e := &emitCtx{editor: c.editor, alloc: c.alloc, idx: c.idx, bs: c.bs, unresolved: c.unresolved, file: file, usedDerived: c.usedDerived}
 	id := e.typeIDOf(text)
 	c.unresolved = e.unresolved
 	return id
@@ -259,12 +261,12 @@ func (c *graphCtx) storageTypeIDFor(file string, t sourceType) uint64 {
 	if id := c.builtinEnumStorage(file, typ); id != 0 {
 		return id
 	}
-	if id := c.alloc.elementStorage[typ]; id != 0 {
+	if id := c.alloc.ElementStorage(typ); id != 0 {
 		return id
 	}
-	if e := c.alloc.editor; e != nil {
+	if e := c.editor; e != nil {
 		if base := e.enumBases[typ]; base != "" {
-			resolver := emitCtx{alloc: c.alloc, idx: c.idx, bs: c.bs, unresolved: c.unresolved, file: file}
+			resolver := emitCtx{editor: c.editor, alloc: c.alloc, idx: c.idx, bs: c.bs, unresolved: c.unresolved, file: file}
 			if id := resolver.typeIDOfSource(sourceType{text: base, file: file}); id != 0 {
 				return id
 			}
@@ -280,7 +282,7 @@ func (c *graphCtx) storageTypeIDFor(file string, t sourceType) uint64 {
 		}
 	}
 	if abi, ok := collectionAPIs[family]; ok {
-		resolver := emitCtx{alloc: c.alloc, idx: c.idx, bs: c.bs, unresolved: c.unresolved, file: file}
+		resolver := emitCtx{editor: c.editor, alloc: c.alloc, idx: c.idx, bs: c.bs, unresolved: c.unresolved, file: file}
 		return resolver.typeIDOfSource(sourceType{text: abi.erased, file: file})
 	}
 	return c.typeIDFor(file, t)
@@ -289,7 +291,7 @@ func (c *graphCtx) storageTypeIDFor(file string, t sourceType) uint64 {
 // bindGraphFile resolves names, scopes and declaration facts for one .fcg
 // file. It never lowers wire messages and never allocates derived type IDs,
 // so the symbol phase can run every binding before IDs are frozen.
-func bindGraphFile(fi *syntax.FileIndex, root *syntax.Node, alloc *allocResult, bs *builtinSymbol, idx *ProjectIndex) *boundGraph {
+func bindGraphFile(fi *syntax.FileIndex, root *syntax.Node, al *alloc.Allocator, editor *editorSnapshot, bs *builtinSymbol, idx *ProjectIndex) *boundGraph {
 	var gd *syntax.Decl
 	for i := range fi.Decls {
 		if fi.Decls[i].Kind == "graph" {
@@ -304,13 +306,13 @@ func bindGraphFile(fi *syntax.FileIndex, root *syntax.Node, alloc *allocResult, 
 	if platform == "" {
 		platform = "server"
 	}
-	c := &graphCtx{alloc: alloc, bs: bs, idx: idx, unresolved: map[string]bool{}, facts: newGraphFacts(),
-		usedDerived: map[string]derivedType{},
+	c := &graphCtx{alloc: al, editor: editor, bs: bs, idx: idx, unresolved: map[string]bool{}, facts: alloc.NewFacts(),
+		usedDerived: map[string]alloc.DerivedType{},
 		file:        fi.Path, display: displayPath(fi.Path), owner: gd.Name, platform: platform,
 		fieldTypes: make(map[fieldTypeKey]sourceType)}
 	bg := &boundGraph{file: fi.Path, decl: gd, platform: platform, facts: c.facts, unresolved: c.unresolved,
 		derived: c.usedDerived}
-	gid, err := candidateGraphID(fi.Path, alloc.editor)
+	gid, err := candidateGraphID(fi.Path, editor)
 	if err != nil {
 		c.unres(err.Error())
 		bg.invalid = true
@@ -363,11 +365,11 @@ func bindGraphFile(fi *syntax.FileIndex, root *syntax.Node, alloc *allocResult, 
 // lowerGraphFile builds the Graph Msg for a previously bound .fcg file.
 // The allocator is frozen at this point: lowering only reads type IDs and
 // writes facts into the file-local table.
-func lowerGraphFile(bg *boundGraph, alloc *allocResult, bs *builtinSymbol, idx *ProjectIndex) *wire.Msg {
+func lowerGraphFile(bg *boundGraph, al *alloc.Allocator, editor *editorSnapshot, bs *builtinSymbol, idx *ProjectIndex) *wire.Msg {
 	if bg == nil || bg.invalid {
 		return nil
 	}
-	c := &graphCtx{alloc: alloc, bs: bs, idx: idx, unresolved: bg.unresolved, facts: bg.facts,
+	c := &graphCtx{alloc: al, editor: editor, bs: bs, idx: idx, unresolved: bg.unresolved, facts: bg.facts,
 		usedDerived:  bg.derived,
 		typeOperands: bg.typeOperands,
 		file:         bg.file, display: displayPath(bg.file), owner: bg.decl.Name, platform: bg.platform}
@@ -736,7 +738,7 @@ func (c *graphCtx) bindAssignment(lhs, rhs *syntax.Node, assignment string, unit
 		}
 	}
 	if ir.index != nil {
-		if assignment != "=" && c.alloc.editor != nil && c.alloc.editor.contract.IndexedUpdate {
+		if assignment != "=" && c.editor != nil && c.editor.contract.IndexedUpdate {
 			if !c.bindIndexedUpdate(ir) {
 				return nil
 			}

@@ -36,7 +36,7 @@ func (c *emitCtx) emitTupleDeclaration(decl syntax.Decl) (*wire.Msg, []*wire.Msg
 	})
 	var fields []*wire.Msg
 	var positions []uint64
-	binder := graphCtx{alloc: c.alloc, bs: c.bs, idx: c.idx, unresolved: c.unresolved,
+	binder := graphCtx{editor: c.editor, alloc: c.alloc, bs: c.bs, idx: c.idx, unresolved: c.unresolved,
 		file: c.file, display: displayPath(c.file), typeOperands: c.typeOperands}
 	for _, member := range decl.Members {
 		if member.Kind != "tuple-field" {
@@ -87,7 +87,7 @@ func (c *emitCtx) emitAssemblyGeneric(id uint64) {
 			return
 		}
 	}
-	for _, typ := range c.alloc.derived {
+	for _, typ := range c.alloc.DerivedTable() {
 		family := assemblyGenericFamily[typ.Kind]
 		if typ.ID != id || family == 0 || len(typ.Parts) == 0 {
 			continue

@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"craftland/compiler/contract"
+	"craftland/compiler/internal/alloc"
 	wire "craftland/compiler/internal/compwire"
 	"craftland/compiler/internal/testenv"
 )
@@ -230,7 +231,7 @@ func TestL2GraphCacheDerivedMetadataSymbols(t *testing.T) {
 	// Corrupt derived metadata while keeping a valid disk checksum: the
 	// semantic validator must reject it and re-lower fail-closed.
 	bad := *entry
-	bad.derived = append([]derivedType(nil), entry.derived...)
+	bad.derived = append([]alloc.DerivedType(nil), entry.derived...)
 	bad.derived[0].ID++
 	badPayload, err := encodeL2GraphEntry(&bad)
 	if err != nil {

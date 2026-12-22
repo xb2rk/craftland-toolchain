@@ -201,7 +201,7 @@ func (c *graphCtx) lowerStatement(stmt statementIR) *wire.Msg {
 // The reviewed CallStack.Filter uses builtin IDs, so aliases share the same
 // rule for optimized compilation.
 func (c *graphCtx) omitReleaseCall(target callable) bool {
-	if c.alloc.debug || !target.builtin || c.alloc.editor == nil || target.apiID == 0 {
+	if c.alloc.Debug || !target.builtin || c.editor == nil || target.apiID == 0 {
 		return false
 	}
 	std := c.bs.APIsByFile["StdLibrary.fcc"]

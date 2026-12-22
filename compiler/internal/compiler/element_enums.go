@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 
+	"craftland/compiler/internal/alloc"
 	"craftland/compiler/internal/dialect"
 )
 
@@ -16,19 +17,6 @@ type elementEnumRequest struct {
 	typ, member string
 	id, storage uint64
 	lib         string
-}
-
-func (a *allocResult) setElementWitnesses(witnesses map[string]enumValue) error {
-	a.elements = witnesses
-	a.elementStorage = map[string]uint64{}
-	for key, value := range witnesses {
-		typ, _, _ := strings.Cut(key, ".")
-		if previous := a.elementStorage[typ]; previous != 0 && previous != value.localType {
-			return fmt.Errorf("inconsistent element storage type for %s", typ)
-		}
-		a.elementStorage[typ] = value.localType
-	}
-	return nil
 }
 
 var validEnumIdent = regexp.MustCompile("^[A-Za-z_][A-Za-z0-9_]*$")
@@ -79,7 +67,7 @@ func requiredElementEnums(idx *ProjectIndex, bs *builtinSymbol) []elementEnumReq
 // resolveElementEnums resolves required implicit enum members from the
 // dialect descriptor. Missing reviewed values fail closed with an error
 // that names every missing key; no stock compiler process is spawned.
-func resolveElementEnums(idx *ProjectIndex, bs *builtinSymbol, e *editorSnapshot, registry *dialect.Registry) (map[string]enumValue, error) {
+func resolveElementEnums(idx *ProjectIndex, bs *builtinSymbol, e *editorSnapshot, registry *dialect.Registry) (map[string]alloc.EnumValue, error) {
 	requests := requiredElementEnums(idx, bs)
 	if len(requests) == 0 {
 		return nil, nil
@@ -95,7 +83,7 @@ func resolveElementEnums(idx *ProjectIndex, bs *builtinSymbol, e *editorSnapshot
 	if err != nil {
 		return nil, err
 	}
-	out := map[string]enumValue{}
+	out := map[string]alloc.EnumValue{}
 	var missing []string
 	for _, r := range requests {
 		key := r.typ + "." + r.member
@@ -111,7 +99,7 @@ func resolveElementEnums(idx *ProjectIndex, bs *builtinSymbol, e *editorSnapshot
 		if v.Name == "" {
 			v.Name = r.member
 		}
-		out[key] = enumValue{name: v.Name, integer: v.Integer, str: v.String, isString: v.IsString, localType: v.LocalType}
+		out[key] = alloc.EnumValue{Name: v.Name, Integer: v.Integer, Str: v.String, IsString: v.IsString, LocalType: v.LocalType}
 	}
 	if len(missing) > 0 {
 		return out, fmt.Errorf("missing reviewed implicit enum values in dialect %s: %s", d.ID, strings.Join(missing, ", "))

@@ -169,10 +169,10 @@ func enumAssignableTo(value typedOperand, target string) bool {
 	if value.enum == nil {
 		return false
 	}
-	if value.enum.carrier != "" {
-		return target == value.enum.carrier
+	if value.enum.Carrier != "" {
+		return target == value.enum.Carrier
 	}
-	return value.enum.isString && target == "string" || !value.enum.isString && target == "int"
+	return value.enum.IsString && target == "string" || !value.enum.IsString && target == "int"
 }
 
 func (c *graphCtx) callArgumentAssignable(f callable, p syntax.Param, value typedOperand) bool {

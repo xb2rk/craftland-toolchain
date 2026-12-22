@@ -357,7 +357,7 @@ func (c *graphCtx) bindFunctionValue(qualifier, name string, receiver *typedOper
 				break
 			}
 		}
-		id, _ = candidateGraphID(c.file, c.alloc.editor)
+		id, _ = candidateGraphID(c.file, c.editor)
 	} else {
 		var ok bool
 		file, graph, id, ok = c.graphProjection(qualifier, receiver)

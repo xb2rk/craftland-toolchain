@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"craftland/compiler/internal/alloc"
 	wire "craftland/compiler/internal/compwire"
 	"craftland/compiler/internal/syntax"
 )
@@ -63,7 +64,7 @@ func sameParams(a, b []syntax.Param) bool {
 func (c *graphCtx) lowerOperand(op typedOperand) *wire.Msg {
 	if op.componentView != 0 {
 		if f := c.graphFacts(); f != nil {
-			f.components[op.componentView] = true
+			f.Components[op.componentView] = true
 		}
 	}
 	switch {
@@ -135,7 +136,7 @@ func (c *graphCtx) lowerOperand(op typedOperand) *wire.Msg {
 	case op.graphRef != "":
 		return strVal(op.graphRef)
 	case op.enum != nil:
-		return op.enum.wireValue(op.enumBase, c.enumBoxed(op))
+		return enumWireValue(*op.enum, op.enumBase, c.enumBoxed(op))
 	case op.entity != "":
 		return funcVal(c.runtimeEntity(op.entity, op.position))
 	case op.operator != nil:
@@ -169,20 +170,20 @@ func (c *graphCtx) enumBoxed(op typedOperand) bool {
 		id == c.bs.TypesByName["Property"]
 }
 
-func (v enumValue) wireValue(element string, boxed bool) *wire.Msg {
-	if v.literal != "" {
-		return encodeLiteralValue(v.literal, v.carrier)
+func enumWireValue(v alloc.EnumValue, element string, boxed bool) *wire.Msg {
+	if v.Literal != "" {
+		return encodeLiteralValue(v.Literal, v.Carrier)
 	}
-	if v.isString {
+	if v.IsString {
 		if isEntity(element) {
-			return msg(map[int][]any{wire.VarValueFieldEntityRefValue: s1(v.str)})
+			return msg(map[int][]any{wire.VarValueFieldEntityRefValue: s1(v.Str)})
 		}
-		return strVal(v.str)
+		return strVal(v.Str)
 	}
 	if boxed {
-		return int64Val(uint64(v.integer))
+		return int64Val(uint64(v.Integer))
 	}
-	return intVal(v.integer)
+	return intVal(v.Integer)
 }
 
 func (c *graphCtx) lowerFunctionValue(value functionValue) *wire.Msg {
