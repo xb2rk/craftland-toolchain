@@ -1,6 +1,6 @@
 {
   "id": "atlas-parallel",
-  "title": "Parallelize packageAtlas across atlases with bounded worker pool 2 in buildAtlas (common~ + 1370); stop launching after first error; preview icons flush in atlas order. PVR platform parallelism is capped separately by pvr-parallel semaphore.",
+  "title": "[retired] Parallelize packageAtlas across atlases with bounded worker pool 2 in buildAtlas (common~ + 1370); stop launching after first error; preview icons flush in atlas order. PVR platform parallelism is capped separately by pvr-parallel semaphore. — retired 2026-12-22: live A/B proved concurrent packageAtlas breaks in-game sprites (square placeholders) while editor preview stays fine; sequential stock packaging restored. See docs/GROUP-B-AUDIT.md W1.",
   "risk": "medium",
   "files": [
     {
@@ -23,5 +23,6 @@
         }
       ]
     }
-  ]
+  ],
+  "status": "retired"
 }

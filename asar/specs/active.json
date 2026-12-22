@@ -3,7 +3,6 @@
     "loader",
     "loader-protocol-hook",
     "ui-fc-killswitch",
-    "ui-compile-signature-skip",
     "ui-loading-cancel-wiring",
     "ui-build-run-busy-guard",
     "ui-projectloading-minimize",

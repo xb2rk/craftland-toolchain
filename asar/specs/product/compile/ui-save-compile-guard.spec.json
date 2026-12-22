@@ -1,0 +1,19 @@
+{
+  "id": "ui-save-compile-guard",
+  "title": "Save-guard: skip the save-triggered auto-compile when no dirty file can affect EditorGen/scripts (.fcg/.fcc/.ecad, .gproj, settings); falls back to stock Compile when dirty state is unreadable or empty.",
+  "risk": "medium",
+  "status": "production",
+  "kind": "static-text",
+  "files": [
+    {
+      "path": "name:editorview",
+      "replacements": [
+        {
+          "find": "this.projectModule.OnEvtProjectBeforeSave.Listen((e=>{e!==ZR.w.programic&&this.Compile(!1,!0)}))",
+          "replace": "this.projectModule.OnEvtProjectBeforeSave.Listen((e=>{if(e!==ZR.w.programic){try{let __need=!1,__cnt=0;const __scan=(__g)=>{try{if(!__g)return;__cnt++;const __p=String(__g.path||__g||\"\");if(/\\.(fcg|fcc|ecad)$/i.test(__p)||/\\.gproj$/i.test(__p)||/setting/i.test(__p))__need=!0}catch(_){}};const __pm=this.projectModule;let __used=!1;try{if(__pm&&typeof __pm.GetDirtyGFiles===\"function\"){const __set=__pm.GetDirtyGFiles();if(__set&&typeof __set.forEach===\"function\"){__set.forEach(__scan);__used=!0}}}catch(_){}if(!__used&&__pm&&__pm.fileDictByID&&typeof __pm.fileDictByID.forEach===\"function\"){__pm.fileDictByID.forEach((__g)=>{try{if(__g&&__g.IsDirty&&__g.IsDirty())__scan(__g)}catch(_){}})}if(__cnt>0&&!__need){try{console.log(\"[fc-guard] save without script-affecting changes; auto-compile skipped\")}catch(_){}return}}catch(_){}this.Compile(!1,!0)}}))",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

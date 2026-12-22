@@ -1,0 +1,29 @@
+{
+  "id": "ui-stoprun-grace",
+  "title": "Shutdown grace: delay game-window Dispose 3s after closeGameWindow (StopRunGame/RemoveClient) so Unity can flush LocalDB, and delay gameserver kill() 3s so the server can persist DataStorageFile_Server before TerminateProcess.",
+  "risk": "medium",
+  "status": "trial",
+  "kind": "static-text",
+  "files": [
+    {
+      "path": "chunk:2650",
+      "replacements": [
+        {
+          "find": "StopRunGame(){if(this.IsGameRunning()){for(let e of this.gameWindows)r.V.Get(p.q4)?.closeGameWindow?.(e,Date.now()),e.Dispose();this.gameWindows.splice(0,this.gameWindows.length),this.stopServer(),this.onEvtRunningStateChanged.Fire(this.IsGameRunning())}}",
+          "replace": "StopRunGame(){if(this.IsGameRunning()){for(let e of this.gameWindows){r.V.Get(p.q4)?.closeGameWindow?.(e,Date.now());const __w=e;setTimeout(()=>{try{__w.Dispose()}catch(_){}},3000)}this.gameWindows.splice(0,this.gameWindows.length),this.stopServer(),this.onEvtRunningStateChanged.Fire(this.IsGameRunning())}}",
+          "count": 1
+        },
+        {
+          "find": "RemoveClient(e){const t=this.gameWindows.find((t=>t.ClientIndex===e));return!!t&&(r.V.Get(p.q4)?.closeGameWindow?.(t,Date.now()),t.Dispose(),!0)}",
+          "replace": "RemoveClient(e){const t=this.gameWindows.find((t=>t.ClientIndex===e));if(!t)return!1;r.V.Get(p.q4)?.closeGameWindow?.(t,Date.now());setTimeout(()=>{try{t.Dispose()}catch(_){}},3000);return!0}",
+          "count": 1
+        },
+        {
+          "find": "stopServer(){null!=this.serverProc&&(this.serverProc.kill(),this.serverProc=null),this.notifyGSRunningStatus(m.Gc)}",
+          "replace": "stopServer(){if(null!=this.serverProc){const __proc=this.serverProc;this.serverProc=null;setTimeout(()=>{try{__proc.kill()}catch(_){}},3000)}this.notifyGSRunningStatus(m.Gc)}",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}
