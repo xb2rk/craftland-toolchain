@@ -3,6 +3,8 @@ package compiler
 import (
 	"context"
 	"sync"
+
+	"craftland/compiler/internal/blobcodec"
 )
 
 // builtinCacheKey pins the parsed toolchain library index to the exact
@@ -29,7 +31,7 @@ func loadBuiltinIndex(toolchainDir string, key builtinCacheKey) (*builtinSymbol,
 	return loadBuiltinIndexWithDisk(toolchainDir, key, nil)
 }
 
-func loadBuiltinIndexWithDisk(toolchainDir string, key builtinCacheKey, disk *l1DiskCache) (*builtinSymbol, error) {
+func loadBuiltinIndexWithDisk(toolchainDir string, key builtinCacheKey, disk *blobcodec.DiskCache) (*builtinSymbol, error) {
 	actual, _ := builtinIndexCache.LoadOrStore(key, &builtinCacheEntry{})
 	entry := actual.(*builtinCacheEntry)
 	entry.once.Do(func() {
@@ -46,7 +48,7 @@ func loadBuiltinIndexWithDisk(toolchainDir string, key builtinCacheKey, disk *l1
 // loadBuiltinIndexContext checks cancellation around the shared parse.
 // The cache stores only completed immutable results, never a canceled
 // partial parse.
-func loadBuiltinIndexContext(ctx context.Context, toolchainDir string, key builtinCacheKey, disk *l1DiskCache) (*builtinSymbol, error) {
+func loadBuiltinIndexContext(ctx context.Context, toolchainDir string, key builtinCacheKey, disk *blobcodec.DiskCache) (*builtinSymbol, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}

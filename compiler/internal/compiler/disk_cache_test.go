@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"craftland/compiler/contract"
+	"craftland/compiler/internal/blobcodec"
 	"craftland/compiler/internal/testenv"
 )
 
@@ -67,7 +68,7 @@ func TestBuiltinDiskCacheRoundTripCorruptAndKeyInvalidation(t *testing.T) {
 		t.Fatal("cold disk load differs from direct parse")
 	}
 	dk := builtinDiskKey(key)
-	if data, err := disk.get(dk); err != nil || len(data) == 0 {
+	if data, err := disk.Get(dk); err != nil || len(data) == 0 {
 		t.Fatalf("cold load did not populate cache: len=%d err=%v", len(data), err)
 	}
 	second, err := loadBuiltinIndexFromDisk(tc.Dir, key, disk)
@@ -79,7 +80,7 @@ func TestBuiltinDiskCacheRoundTripCorruptAndKeyInvalidation(t *testing.T) {
 	}
 
 	// Corrupt entry is removed and rebuilt from the pinned toolchain.
-	if err := os.WriteFile(disk.path(dk), []byte("corrupt"), 0o644); err != nil {
+	if err := os.WriteFile(disk.Path(dk), []byte("corrupt"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	rebuilt, err := loadBuiltinIndexFromDisk(tc.Dir, key, disk)
@@ -89,11 +90,11 @@ func TestBuiltinDiskCacheRoundTripCorruptAndKeyInvalidation(t *testing.T) {
 	if !reflect.DeepEqual(rebuilt, fresh) {
 		t.Fatal("corrupt cache rebuild differs from direct parse")
 	}
-	data, err := disk.get(dk)
+	data, err := disk.Get(dk)
 	if err != nil {
 		t.Fatalf("rebuilt cache entry missing: %v", err)
 	}
-	gotPayload, err := decodeDiskEntry(builtinDiskMagic, builtinDiskFormat, data, dk)
+	gotPayload, err := blobcodec.DecodeDiskEntry(builtinDiskMagic, builtinDiskFormat, data, dk)
 	if err != nil {
 		t.Fatalf("rebuilt cache entry invalid: %v", err)
 	}
@@ -111,7 +112,7 @@ func TestBuiltinDiskCacheRoundTripCorruptAndKeyInvalidation(t *testing.T) {
 	if _, err := loadBuiltinIndexFromDisk(tc.Dir, otherKey, disk); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := disk.get(builtinDiskKey(otherKey)); err != nil {
+	if _, err := disk.Get(builtinDiskKey(otherKey)); err != nil {
 		t.Fatalf("new toolchain key not cached: %v", err)
 	}
 }
@@ -130,7 +131,7 @@ func TestEditorGenDiskCacheRoundTripCorruptAndTamper(t *testing.T) {
 		t.Fatal(err)
 	}
 	key := editorDiskKey(genCtx, contract, salt)
-	if _, err := disk.get(key); err != nil {
+	if _, err := disk.Get(key); err != nil {
 		t.Fatalf("cold EditorGen load did not populate cache: %v", err)
 	}
 	warm, err := loadEditorSnapshot(genCtx, contract, editorGen, disk, salt)
@@ -142,7 +143,7 @@ func TestEditorGenDiskCacheRoundTripCorruptAndTamper(t *testing.T) {
 	}
 
 	// Corrupt entry is removed and rebuilt.
-	if err := os.WriteFile(disk.path(key), []byte("corrupt"), 0o644); err != nil {
+	if err := os.WriteFile(disk.Path(key), []byte("corrupt"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	rebuilt, err := loadEditorSnapshot(genCtx, contract, editorGen, disk, salt)

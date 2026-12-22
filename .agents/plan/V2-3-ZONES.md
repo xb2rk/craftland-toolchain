@@ -1,7 +1,7 @@
 # V2-3 ZONES — kế hoạch bóc tách ir/bind/alloc khỏi god package
 
 - **Ngày:** 2026-12-22
-- **Trạng thái:** inventory + thiết kế cho đợt V2-3 (D-047/D-048); 3a xong — index model đã xuống `internal/syntax`; 3b xong — `internal/alloc` sở hữu Allocator/DerivedType/Facts/EnumValue với input thu hẹp (`Index`/`Editor`), `editor` được plumbing tường minh vào `graphCtx`/`emitCtx` thay back-pointer `alloc.editor`; 3c-0 xong — `internal/blobcodec` sở hữu primitive/node/index codec (trước khi bóc loader, tránh cycle qua `treeWriter`); 3c-1 (builtin loader) và nửa editor (defer tới sau 3e vì `enumValues`/carrier registry) là các bước tiếp theo
+- **Trạng thái:** inventory + thiết kế cho đợt V2-3 (D-047/D-048); 3a xong — index model đã xuống `internal/syntax`; 3b xong — `internal/alloc` sở hữu Allocator/DerivedType/Facts/EnumValue với input thu hẹp (`Index`/`Editor`), `editor` được plumbing tường minh vào `graphCtx`/`emitCtx` thay back-pointer `alloc.editor`; 3c-0 xong — `internal/blobcodec` sở hữu primitive/node/index codec (trước khi bóc loader, tránh cycle qua `treeWriter`); 3c-1a xong — blob store (`DiskCache`/`EncodeDiskEntry`/`DecodeDiskEntry`/`DiskCacheKey`) xuống `blobcodec`, `disk_cache.go` xoá, `sub()` về `parse_cache.go`; tiếp theo: 3c-1b index builders → `syntax`, rồi 3c-1c builtin loader; nửa editor (defer tới sau 3e vì `enumValues`/carrier registry)
 - **Cơ sở:** sau V2-1b (`37931ad`, cây là `syntax.Node`) và V2-2 (`c708456`, carrier registry). `internal/compiler` còn 58 file production dùng chung một namespace.
 
 ## 1. Vì sao không băm thẳng theo file

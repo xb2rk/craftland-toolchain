@@ -1,14 +1,13 @@
-package compiler
+package blobcodec
 
-// Generic machine-local disk cache helpers shared by the L1 parse/index,
-// toolchain and EditorGen caches. Every cache root lives under the single
-// caller-supplied ParseCacheDir, in a private subdirectory, and every entry
-// is content-addressed and checksummed. Corrupt entries are removed and the
-// caller rebuilds from source fail-closed.
+// Generic machine-local disk blob store shared by the L1 parse/index,
+// toolchain and EditorGen caches. Every cache root lives under the
+// single caller-supplied cache dir in a private subdirectory, and every
+// entry is content-addressed and checksummed. Corrupt entries are
+// removed and the caller rebuilds from source fail-closed.
 
 import (
 	"bytes"
-	"craftland/compiler/internal/blobcodec"
 	"crypto/sha256"
 	"errors"
 	"fmt"
@@ -16,28 +15,27 @@ import (
 	"path/filepath"
 )
 
-const maxDiskCacheFileBytes = 512 << 20
+const maxFileBytes = 512 << 20
 
-type l1DiskCache struct {
-	root string
+// DiskCache is a directory-backed key/value blob store. Keys are hex
+// digests produced by DiskCacheKey; entries are sharded by the first
+// two key characters. A nil *DiskCache is a valid no-op receiver.
+type DiskCache struct {
+	Root string
 }
 
-func (c *l1ParseCache) sub(name string) *l1DiskCache {
-	if c == nil || name == "" {
-		return nil
-	}
-	return &l1DiskCache{root: filepath.Join(c.root, name)}
+// Path returns the on-disk entry path for key.
+func (c *DiskCache) Path(key string) string {
+	return filepath.Join(c.Root, key[:2], key+".bin")
 }
 
-func (c *l1DiskCache) path(key string) string {
-	return filepath.Join(c.root, key[:2], key+".bin")
-}
-
-func (c *l1DiskCache) get(key string) ([]byte, error) {
+// Get reads the blob for key. A missing entry returns os.ErrNotExist;
+// oversized or unreadable entries are removed and reported as errors.
+func (c *DiskCache) Get(key string) ([]byte, error) {
 	if c == nil {
 		return nil, os.ErrNotExist
 	}
-	entry := c.path(key)
+	entry := c.Path(key)
 	info, err := os.Stat(entry)
 	if err != nil {
 		if !os.IsNotExist(err) {
@@ -45,7 +43,7 @@ func (c *l1DiskCache) get(key string) ([]byte, error) {
 		}
 		return nil, err
 	}
-	if info.IsDir() || info.Size() > maxDiskCacheFileBytes {
+	if info.IsDir() || info.Size() > maxFileBytes {
 		_ = os.Remove(entry)
 		return nil, errors.New("disk cache entry invalid size")
 	}
@@ -57,18 +55,21 @@ func (c *l1DiskCache) get(key string) ([]byte, error) {
 	return data, nil
 }
 
-func (c *l1DiskCache) remove(key string) {
+// Remove deletes the blob for key, if present.
+func (c *DiskCache) Remove(key string) {
 	if c == nil || len(key) < 2 {
 		return
 	}
-	_ = os.Remove(c.path(key))
+	_ = os.Remove(c.Path(key))
 }
 
-func (c *l1DiskCache) put(key string, data []byte) bool {
-	if c == nil || len(key) < 2 || len(data) > maxDiskCacheFileBytes {
+// Put atomically stores data under key (temp file + rename in the same
+// directory). It is a no-op when an entry already exists.
+func (c *DiskCache) Put(key string, data []byte) bool {
+	if c == nil || len(key) < 2 || len(data) > maxFileBytes {
 		return false
 	}
-	entry := c.path(key)
+	entry := c.Path(key)
 	if _, err := os.Stat(entry); err == nil {
 		return false
 	}
@@ -108,8 +109,10 @@ func (c *l1DiskCache) put(key string, data []byte) bool {
 	return true
 }
 
-func encodeDiskEntry(magic string, format uint8, key string, payload []byte) []byte {
-	var body blobcodec.Writer
+// EncodeDiskEntry frames payload as magic || format || sha256(key ||
+// payload) || key || payload, the shared on-disk entry envelope.
+func EncodeDiskEntry(magic string, format uint8, key string, payload []byte) []byte {
+	var body Writer
 	body.PutString(key)
 	body.Buf = append(body.Buf, payload...)
 	sum := sha256.Sum256(body.Buf)
@@ -121,7 +124,9 @@ func encodeDiskEntry(magic string, format uint8, key string, payload []byte) []b
 	return out
 }
 
-func decodeDiskEntry(magic string, format uint8, data []byte, key string) ([]byte, error) {
+// DecodeDiskEntry verifies and unwraps an entry produced by
+// EncodeDiskEntry for the same magic, format and key.
+func DecodeDiskEntry(magic string, format uint8, data []byte, key string) ([]byte, error) {
 	header := len(magic) + 1 + sha256.Size
 	if len(data) <= header || string(data[:len(magic)]) != magic || data[len(magic)] != format {
 		return nil, errors.New("disk cache header mismatch")
@@ -132,7 +137,7 @@ func decodeDiskEntry(magic string, format uint8, data []byte, key string) ([]byt
 	if !bytes.Equal(wantSum, gotSum[:]) {
 		return nil, errors.New("disk cache digest mismatch")
 	}
-	r := blobcodec.Reader{Data: body}
+	r := Reader{Data: body}
 	gotKey, err := r.ReadString()
 	if err != nil {
 		return nil, err
@@ -143,9 +148,9 @@ func decodeDiskEntry(magic string, format uint8, data []byte, key string) ([]byt
 	return r.Data[r.Pos:], nil
 }
 
-// diskCacheKey derives a stable hex key from the version tag and the exact
-// content identity fields supplied by the caller.
-func diskCacheKey(parts ...string) string {
+// DiskCacheKey derives a stable hex key from the version tag and the
+// exact content identity fields supplied by the caller.
+func DiskCacheKey(parts ...string) string {
 	h := sha256.New()
 	for _, p := range parts {
 		fmt.Fprintf(h, "%d:%s\x00", len(p), p)

@@ -60,6 +60,16 @@ func (c *l1ParseCache) stats() parseCacheStats {
 	return parseCacheStats{Hits: c.hits.Load(), Misses: c.misses.Load(), Stores: c.stores.Load()}
 }
 
+// sub returns the named sub-cache rooted below this cache root, or nil
+// when caching is disabled. The blob store itself lives in blobcodec
+// (V2-3c-1a); this keeps the parse-cache-relative layout in one place.
+func (c *l1ParseCache) sub(name string) *blobcodec.DiskCache {
+	if c == nil || name == "" {
+		return nil
+	}
+	return &blobcodec.DiskCache{Root: filepath.Join(c.root, name)}
+}
+
 func parseCacheKey(scope, contentDigest string) string {
 	h := sha256.New()
 	fmt.Fprintf(h, "%s\x00%s\x00%s\x00", parseCacheParserVer, scope, contentDigest)
