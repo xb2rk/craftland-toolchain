@@ -1,4 +1,4 @@
-package compiler
+package backend
 
 import (
 	"fmt"
@@ -23,15 +23,15 @@ type typeOperandPlan struct {
 // Replay the bound source through the same wire projection. Only files with
 // generation-local typeof expressions need a witness. Stable builtin values
 // and the unresolved sentinel compare directly as wire integers.
-func typeOperandPlans(idx *ProjectIndex, bs *loader.BuiltinSymbol, editor *loader.EditorSnapshot, debug bool) (map[string]typeOperandPlan, bindings, error) {
-	alloc := alloc.AllocateWithEditor(allocIndexOf(idx), editor.Profile.Symbol.Seed, allocEditorOf(editor))
+func typeOperandPlans(idx *syntax.ProjectIndex, bs *loader.BuiltinSymbol, editor *loader.EditorSnapshot, debug bool) (map[string]typeOperandPlan, bind.Bindings, error) {
+	alloc := alloc.AllocateWithEditor(alloc.Index{Files: idx.Files, Order: idx.Order}, editor.Profile.Symbol.Seed, emit.EditorAllocInput(editor))
 	alloc.Debug = debug
 	graphWitnesses := map[string]bool{}
 	assemblyWitnesses := map[string]bool{}
 	replayAll := false
 	for _, file := range idx.Order {
 		fi := idx.Files[file]
-		binder := bind.GraphCtx{Editor: editor, Idx: bindIndexOf(idx), BS: bs, Alloc: alloc, File: file}
+		binder := bind.GraphCtx{Editor: editor, Idx: &bind.Index{Files: idx.Files, Order: idx.Order}, BS: bs, Alloc: alloc, File: file}
 		if kind := localTypeLiteralKind(&binder, fi.GraphTree); kind != noLocalTypeLiteral {
 			graphWitnesses[file] = true
 			replayAll = replayAll || kind == structuralTypeLiteral
@@ -48,7 +48,7 @@ func typeOperandPlans(idx *ProjectIndex, bs *loader.BuiltinSymbol, editor *loade
 	if len(graphWitnesses) == 0 && len(assemblyWitnesses) == 0 {
 		return nil, nil, nil
 	}
-	witnesses, err := bind.ResolveElementEnums(bindIndexOf(idx), bs, editor, nil)
+	witnesses, err := bind.ResolveElementEnums(&bind.Index{Files: idx.Files, Order: idx.Order}, bs, editor, nil)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -56,7 +56,7 @@ func typeOperandPlans(idx *ProjectIndex, bs *loader.BuiltinSymbol, editor *loade
 		return nil, nil, err
 	}
 	plans := map[string]typeOperandPlan{}
-	ec := emit.EmitCtx{Editor: editor, Idx: bindIndexOf(idx), BS: bs, Alloc: alloc}
+	ec := emit.EmitCtx{Editor: editor, Idx: &bind.Index{Files: idx.Files, Order: idx.Order}, BS: bs, Alloc: alloc}
 	for _, file := range idx.Order {
 		fi := idx.Files[file]
 		if fi.ParseErrs == 0 {
@@ -79,7 +79,7 @@ func typeOperandPlans(idx *ProjectIndex, bs *loader.BuiltinSymbol, editor *loade
 		if fi.GraphTree == nil || !replayAll && !graphWitnesses[file] {
 			continue
 		}
-		bg := bind.BindGraphFile(fi, fi.GraphTree, alloc, editor, bs, bindIndexOf(idx))
+		bg := bind.BindGraphFile(fi, fi.GraphTree, alloc, editor, bs, &bind.Index{Files: idx.Files, Order: idx.Order})
 		if bg == nil || bg.Invalid {
 			return nil, nil, fmt.Errorf("%s: unable to bind graph for typeof witness", file)
 		}
@@ -89,31 +89,31 @@ func typeOperandPlans(idx *ProjectIndex, bs *loader.BuiltinSymbol, editor *loade
 		graphs = append(graphs, bg)
 	}
 	for _, bg := range graphs {
-		bind.ResolveBoundGraphTypes(bg, alloc, editor, bs, bindIndexOf(idx))
+		bind.ResolveBoundGraphTypes(bg, alloc, editor, bs, &bind.Index{Files: idx.Files, Order: idx.Order})
 	}
-	bind.PreInternAssemblyFieldTypes(bindIndexOf(idx), alloc, editor, bs)
+	bind.PreInternAssemblyFieldTypes(&bind.Index{Files: idx.Files, Order: idx.Order}, alloc, editor, bs)
 	alloc.FreezeTypes()
-	refs := bindings{typeSpace: map[uint64]string{}, propSpace: map[uint64]string{}}
+	refs := bind.Bindings{bind.TypeSpace: map[uint64]string{}, bind.PropSpace: map[uint64]string{}}
 	if err := bind.BindEditorIDs(refs, editor); err != nil {
 		return nil, nil, err
 	}
 	for name, id := range alloc.Types {
-		refs[typeSpace][id] = name
+		refs[bind.TypeSpace][id] = name
 	}
 	for name, id := range alloc.Props {
-		refs[propSpace][id] = name
+		refs[bind.PropSpace][id] = name
 	}
 	var structuralTypes []*wire.Msg
 	for _, typ := range alloc.DerivedTable() {
 		if family := bind.AssemblyGenericFamily[typ.Kind]; family != 0 {
 			structuralTypes = append(structuralTypes, emit.AssemblyGeneric(typ.ID, family, typ.Parts))
 		} else {
-			refs[typeSpace][typ.ID] = "struct:" + typ.Key
+			refs[bind.TypeSpace][typ.ID] = "struct:" + typ.Key
 		}
 	}
 	// Use the assembly shape reader to name resolved child IDs.
-	tree := msg(map[int][]any{wire.TypeTreeFieldTypeMap: msgsToAny(structuralTypes)})
-	types := msg(map[int][]any{wire.AssemblyFieldCustomTypeMap: sub(tree)})
+	tree := wire.NewMsg(map[int][]any{wire.TypeTreeFieldTypeMap: wire.MsgsToAny(structuralTypes)})
+	types := wire.NewMsg(map[int][]any{wire.AssemblyFieldCustomTypeMap: wire.Sub(tree)})
 	if err := emit.BindAssemblyGenerics(map[string]*wire.Msg{"": types}, refs, bs); err != nil {
 		return nil, nil, err
 	}
@@ -121,7 +121,7 @@ func typeOperandPlans(idx *ProjectIndex, bs *loader.BuiltinSymbol, editor *loade
 		if bg.TypeOperands == nil {
 			continue
 		}
-		g := bind.LowerGraphFile(bg, alloc, editor, bs, bindIndexOf(idx))
+		g := bind.LowerGraphFile(bg, alloc, editor, bs, &bind.Index{Files: idx.Files, Order: idx.Order})
 		if len(bg.TypeOperands) != 0 {
 			plans[bg.File] = typeOperandPlan{g, "Graph", bg.TypeOperands}
 		}
@@ -195,7 +195,7 @@ func walkTypeOperandPaths(plan typeOperandPlan, visit func([]typeOperandStep, ui
 	return walk(plan.root, plan.schema, nil)
 }
 
-func sameTypeOperandAnchor(schema string, expected, actual *wire.Msg, refs, actualIDs bindings) bool {
+func sameTypeOperandAnchor(schema string, expected, actual *wire.Msg, refs, actualIDs bind.Bindings) bool {
 	if expected == nil || actual == nil {
 		return false
 	}
@@ -214,14 +214,14 @@ func sameTypeOperandAnchor(schema string, expected, actual *wire.Msg, refs, actu
 	case "TypeProp":
 		want, _ := wire.MsgVar(expected, wire.TypePropFieldID)
 		got, _ := wire.MsgVar(actual, wire.TypePropFieldID)
-		key := refs[propSpace][want]
-		return key != "" && key == actualIDs[propSpace][got]
+		key := refs[bind.PropSpace][want]
+		return key != "" && key == actualIDs[bind.PropSpace][got]
 	default:
 		return true
 	}
 }
 
-func findTypeOperandAt(graph *wire.Msg, path []typeOperandStep, refs, actualIDs bindings) (*wire.Msg, error) {
+func findTypeOperandAt(graph *wire.Msg, path []typeOperandStep, refs, actualIDs bind.Bindings) (*wire.Msg, error) {
 	node := graph
 	for depth, step := range path {
 		values := node.V[step.field]
@@ -253,16 +253,16 @@ func findTypeOperandAt(graph *wire.Msg, path []typeOperandStep, refs, actualIDs 
 }
 
 type typeOperandBindings struct {
-	ids    bindings
+	ids    bind.Bindings
 	marks  map[*wire.Msg]bool
 	shapes map[string]uint64
 }
 
-func newTypeOperandBindings(ids bindings) typeOperandBindings {
+func newTypeOperandBindings(ids bind.Bindings) typeOperandBindings {
 	shapes := map[string]uint64{}
-	for id, name := range ids[typeSpace] {
+	for id, name := range ids[bind.TypeSpace] {
 		if prior := shapes[name]; prior != 0 && prior != id {
-			shapes[name] = retVoid
+			shapes[name] = bind.RetVoid
 		} else {
 			shapes[name] = id
 		}
@@ -270,7 +270,7 @@ func newTypeOperandBindings(ids bindings) typeOperandBindings {
 	return typeOperandBindings{ids: ids, marks: map[*wire.Msg]bool{}, shapes: shapes}
 }
 
-func (b typeOperandBindings) bind(root *wire.Msg, plan typeOperandPlan, refs bindings, editor *loader.EditorSnapshot, candidate bool) error {
+func (b typeOperandBindings) bind(root *wire.Msg, plan typeOperandPlan, refs bind.Bindings, editor *loader.EditorSnapshot, candidate bool) error {
 	return walkTypeOperandPaths(plan, func(path []typeOperandStep, expected uint64) error {
 		m, err := findTypeOperandAt(root, path, refs, b.ids)
 		if err != nil {
@@ -282,24 +282,24 @@ func (b typeOperandBindings) bind(root *wire.Msg, plan typeOperandPlan, refs bin
 			len(m.V[wire.VarValueFieldIsInt64]) != 1 || len(m.V[wire.VarValueFieldInt64Value]) != 1 {
 			return fmt.Errorf("invalid boxed typeof operand")
 		}
-		name := refs[typeSpace][expected]
+		name := refs[bind.TypeSpace][expected]
 		if name == "" || candidate && expected != id {
 			return fmt.Errorf("typeof operand %d does not match bound type %q (%d)", id, name, expected)
 		}
 		if prior := b.shapes[name]; prior != 0 && prior != id {
 			return fmt.Errorf("typeof shape %q has conflicting IDs %d and %d", name, prior, id)
 		}
-		if prior := b.ids[typeSpace][id]; prior != "" {
+		if prior := b.ids[bind.TypeSpace][id]; prior != "" {
 			if prior != name {
 				return fmt.Errorf("typeof operand %d names %q, want %q", id, prior, name)
 			}
 		} else {
 			if id <= max(editor.Profile.Symbol.Seed, editor.Profile.Profile.Floor) || id > alloc.StableMaxID ||
-				editor.Reserved[id] || b.ids[propSpace][id] != "" || b.ids[eventSpace][id] != "" || b.ids[apiSpace][id] != "" ||
+				editor.Reserved[id] || b.ids[bind.PropSpace][id] != "" || b.ids[bind.EventSpace][id] != "" || b.ids[bind.ApiSpace][id] != "" ||
 				!strings.HasPrefix(name, "struct:") {
 				return fmt.Errorf("typeof operand %d has no matching declaration for %q", id, name)
 			}
-			if err := b.ids.Bind(typeSpace, id, name); err != nil {
+			if err := b.ids.Bind(bind.TypeSpace, id, name); err != nil {
 				return err
 			}
 			b.shapes[name] = id

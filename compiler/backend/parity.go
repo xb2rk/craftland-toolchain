@@ -1,4 +1,4 @@
-package compiler
+package backend
 
 // Canonical (ID-independent) output parity between the stock compiler's output
 // tree and an emitter bundle. Stock allocates symbol IDs independently on every
@@ -8,7 +8,6 @@ package compiler
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
 	"maps"
 	"os"
@@ -21,6 +20,7 @@ import (
 
 	"craftland/compiler/contract"
 	"craftland/compiler/internal/bind"
+	engine "craftland/compiler/internal/compiler"
 	wire "craftland/compiler/internal/compwire"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/emit"
@@ -48,19 +48,19 @@ type ParityRequest struct {
 }
 
 // ParitySourceIndex holds only raw syntax and declarations. It is scoped to
-// one prepared generation and holds no emitter IDs, bindings or witnesses.
+// one prepared generation and holds no emitter IDs, bind.Bindings or witnesses.
 type ParitySourceIndex struct {
-	index     *ProjectIndex
+	index     *syntax.ProjectIndex
 	identity  contract.BundleIdentity
 	assetsDir string
 }
 
-func (req ParityRequest) projectIndex() (*ProjectIndex, error) {
+func (req ParityRequest) projectIndex() (*syntax.ProjectIndex, error) {
 	if req.Inputs == nil {
 		if req.SourceIndex != nil {
 			return nil, fmt.Errorf("reusing a parity source index requires prepared inputs")
 		}
-		return buildProjectIndex(req.AssetsDir, true, nil, 1)
+		return engine.BuildProjectIndex(req.AssetsDir)
 	}
 	in := *req.Inputs
 	if in.AssetsDir != req.AssetsDir || in.EditorGenDir != req.EditorGenDir || in.CompilerPath != req.CompilerPath || in.ToolchainDir != req.ToolchainDir || in.Debug != req.Debug {
@@ -72,7 +72,7 @@ func (req ParityRequest) projectIndex() (*ProjectIndex, error) {
 		}
 		return source.index, nil
 	}
-	return indexPreparedSources(context.Background(), in, nil, req.SourceOptions.Workers, openParseCache(req.SourceOptions.ParseCacheDir))
+	return engine.IndexPreparedSources(context.Background(), in, req.SourceOptions.Workers, req.SourceOptions.ParseCacheDir)
 }
 
 // ParityReport is the canonical parity verdict. The report lists every
@@ -114,7 +114,7 @@ func (r ParityReport) Summary() string {
 	add("assemblies", r.AssemblyDiffs)
 	add("graphs", r.GraphDiffs)
 	add("manifest", r.ManifestDiffs)
-	add("bindings", r.BindingDiffs)
+	add("bind.Bindings", r.BindingDiffs)
 	return fmt.Sprintf("diff (stock=%d emitter=%d files): %s", r.StockFiles, r.EmitterFiles, strings.Join(parts, "; "))
 }
 
@@ -175,7 +175,7 @@ func CompareOutputs(req ParityRequest) (ParityReport, error) {
 		if err != nil {
 			return rep, fmt.Errorf("stock assembly %s: %w", name, err)
 		}
-		key := sourceKeyFromDisplay(wire.MsgStr(asm, 5))
+		key := emit.SourceKeyFromDisplay(wire.MsgStr(asm, 5))
 		if key == "" || stockAsms[key] != nil {
 			return rep, fmt.Errorf("invalid stock assembly path %q in %s", key, name)
 		}
@@ -191,7 +191,7 @@ func CompareOutputs(req ParityRequest) (ParityReport, error) {
 			rep.AssemblyDiffs = append(rep.AssemblyDiffs, name+": "+err.Error())
 			continue
 		}
-		key := sourceKeyFromDisplay(wire.MsgStr(asm, 5))
+		key := emit.SourceKeyFromDisplay(wire.MsgStr(asm, 5))
 		if key == "" || candAsms[key] != nil {
 			rep.AssemblyDiffs = append(rep.AssemblyDiffs, fmt.Sprintf("%s: invalid source path %q", name, key))
 			continue
@@ -204,7 +204,7 @@ func CompareOutputs(req ParityRequest) (ParityReport, error) {
 	if err != nil {
 		return rep, err
 	}
-	stockManifest, err := parseScriptManifest(stockManifestData)
+	stockManifest, err := emit.ParseScriptManifest(stockManifestData)
 	if err != nil {
 		return rep, fmt.Errorf("stock manifest: %w", err)
 	}
@@ -212,7 +212,7 @@ func CompareOutputs(req ParityRequest) (ParityReport, error) {
 	haveCandManifest := false
 	if data, ok := req.EmitterFiles[emit.ScriptManifestFileName]; !ok {
 		rep.ManifestDiffs = append(rep.ManifestDiffs, emit.ScriptManifestFileName+": missing")
-	} else if m, err := parseScriptManifest(data); err != nil {
+	} else if m, err := emit.ParseScriptManifest(data); err != nil {
 		rep.ManifestDiffs = append(rep.ManifestDiffs, emit.ScriptManifestFileName+": "+err.Error())
 	} else {
 		candManifest = m
@@ -222,7 +222,7 @@ func CompareOutputs(req ParityRequest) (ParityReport, error) {
 	// Graphs keyed by source-relative path through the manifest.
 	stockGraphs := map[string]*wire.Msg{}
 	for id, rel := range stockManifest.GraphID2Path {
-		key := sourceKeyFromDisplay(rel)
+		key := emit.SourceKeyFromDisplay(rel)
 		if key == "" || stockGraphs[key] != nil {
 			return rep, fmt.Errorf("invalid stock graph path %q (%s)", rel, id)
 		}
@@ -239,7 +239,7 @@ func CompareOutputs(req ParityRequest) (ParityReport, error) {
 	candGraphs := map[string]*wire.Msg{}
 	if haveCandManifest {
 		for id, rel := range candManifest.GraphID2Path {
-			key := sourceKeyFromDisplay(rel)
+			key := emit.SourceKeyFromDisplay(rel)
 			if key == "" || candGraphs[key] != nil {
 				rep.GraphDiffs = append(rep.GraphDiffs, fmt.Sprintf("invalid graph path %q (%s)", rel, id))
 				continue
@@ -271,7 +271,7 @@ func CompareOutputs(req ParityRequest) (ParityReport, error) {
 	if err := loader.LoadCallables(req.ToolchainDir, bs); err != nil {
 		return rep, fmt.Errorf("callables: %w", err)
 	}
-	roles, err := builtinOperandRoles(bs, editor.Profile.Roles())
+	roles, err := emit.OperandRolesFor(bs, editor.Profile.Roles())
 	if err != nil {
 		return rep, fmt.Errorf("operand roles: %w", err)
 	}
@@ -279,9 +279,7 @@ func CompareOutputs(req ParityRequest) (ParityReport, error) {
 	if err != nil {
 		return rep, fmt.Errorf("project index: %w", err)
 	}
-	project := *source
-	idx := &project
-	idx.declarations = bind.NewDeclarationRegistry(&idx.ProjectIndex, bs, editor)
+	bi := &bind.Index{Files: source.Files, Order: source.Order, Declarations: bind.NewDeclarationRegistry(source, bs, editor)}
 	stockIDs, err := bind.AssemblyBindings(stockAsms)
 	if err != nil {
 		return rep, fmt.Errorf("stock bindings: %w", err)
@@ -290,14 +288,14 @@ func CompareOutputs(req ParityRequest) (ParityReport, error) {
 	if err != nil {
 		return rep, fmt.Errorf("emitter bindings: %w", err)
 	}
-	bindSide := func(side string, ids bindings, asms, graphs map[string]*wire.Msg) error {
+	bindSide := func(side string, ids bind.Bindings, asms, graphs map[string]*wire.Msg) error {
 		if err := bind.BindEditorIDs(ids, editor); err != nil {
 			return fmt.Errorf("%s editor bindings: %w", side, err)
 		}
 		if err := emit.BindAssemblyGenerics(asms, ids, bs); err != nil {
 			return fmt.Errorf("%s generic bindings: %w", side, err)
 		}
-		if err := bindEventTypes(&idx.ProjectIndex, asms, ids, editor.Profile.Symbol.Seed); err != nil {
+		if err := bindEventTypes(source, asms, ids, editor.Profile.Symbol.Seed); err != nil {
 			return fmt.Errorf("%s event type bindings: %w", side, err)
 		}
 		if err := bind.BindBuiltinPropertyNames(bs, ids); err != nil {
@@ -306,10 +304,10 @@ func CompareOutputs(req ParityRequest) (ParityReport, error) {
 		if err := bind.BindStockReceiverTypes(graphs, ids, editor.Profile.Symbol.Seed); err != nil {
 			return fmt.Errorf("%s receiver witness: %w", side, err)
 		}
-		if err := bind.BindStockReturnTypes(graphs, bindIndexOf(idx), bs, editor, ids); err != nil {
+		if err := bind.BindStockReturnTypes(graphs, bi, bs, editor, ids); err != nil {
 			return fmt.Errorf("%s return-type witness: %w", side, err)
 		}
-		if err := bindAssemblyFieldTypes(asms, idx, bs, ids); err != nil {
+		if err := bindAssemblyFieldTypes(asms, source, bs, ids); err != nil {
 			return fmt.Errorf("%s assembly-field witness: %w", side, err)
 		}
 		return nil
@@ -320,7 +318,7 @@ func CompareOutputs(req ParityRequest) (ParityReport, error) {
 	if err := bindSide("emitter", candIDs, candAsms, candGraphs); err != nil {
 		return rep, err
 	}
-	plans, refs, err := typeOperandPlans(idx, bs, editor, req.Debug)
+	plans, refs, err := typeOperandPlans(source, bs, editor, req.Debug)
 	if err != nil {
 		return rep, fmt.Errorf("typeof witness: %w", err)
 	}
@@ -356,7 +354,7 @@ func CompareOutputs(req ParityRequest) (ParityReport, error) {
 		}
 	}
 
-	// Canonical assembly parity, including owner/PropID bindings.
+	// Canonical assembly parity, including owner/PropID bind.Bindings.
 	wantCan := canonicalizer{ids: stockIDs, roles: roles, typeOperands: stockTypes.marks, unproven: map[string]bool{}}
 	gotCan := canonicalizer{ids: candIDs, roles: roles, typeOperands: candidateTypes.marks, unproven: map[string]bool{}}
 	for _, key := range paritySortedKeys(stockAsms) {
@@ -383,7 +381,7 @@ func CompareOutputs(req ParityRequest) (ParityReport, error) {
 			rep.AssemblyDiffs = append(rep.AssemblyDiffs, "extra in emitter: "+key)
 		}
 	}
-	if !maps.Equal(bindingNameSet(stockIDs[propSpace]), bindingNameSet(candIDs[propSpace])) {
+	if !maps.Equal(bindingNameSet(stockIDs[bind.PropSpace]), bindingNameSet(candIDs[bind.PropSpace])) {
 		rep.BindingDiffs = append(rep.BindingDiffs, "owner/property names differ")
 	}
 
@@ -461,8 +459,8 @@ func CompareOutputs(req ParityRequest) (ParityReport, error) {
 // bindAssemblyFieldTypes binds derived func IDs referenced only from
 // assembly TypeProp fields (tuple/component) by the same class key the
 // emitter interns, mirroring bindStockReturnTypes for graph returns.
-func bindAssemblyFieldTypes(asms map[string]*wire.Msg, idx *ProjectIndex, bs *loader.BuiltinSymbol, ids bindings) error {
-	ctx := &bind.GraphCtx{Idx: bindIndexOf(idx), BS: bs}
+func bindAssemblyFieldTypes(asms map[string]*wire.Msg, idx *syntax.ProjectIndex, bs *loader.BuiltinSymbol, ids bind.Bindings) error {
+	ctx := &bind.GraphCtx{Idx: &bind.Index{Files: idx.Files, Order: idx.Order}, BS: bs}
 	for file, asm := range asms {
 		fi := idx.Files[file]
 		if fi == nil || asm == nil {
@@ -484,7 +482,7 @@ func bindAssemblyFieldTypes(asms map[string]*wire.Msg, idx *ProjectIndex, bs *lo
 			if !ok {
 				continue
 			}
-			if name := ids[typeSpace][cid]; name != "" {
+			if name := ids[bind.TypeSpace][cid]; name != "" {
 				compsByOwner[name] = comp
 			}
 		}
@@ -527,21 +525,13 @@ func bindAssemblyFieldTypes(asms map[string]*wire.Msg, idx *ProjectIndex, bs *lo
 				if !ok || tid == 0 {
 					continue
 				}
-				if err := ids.Bind(typeSpace, tid, "struct:"+class); err != nil {
+				if err := ids.Bind(bind.TypeSpace, tid, "struct:"+class); err != nil {
 					return err
 				}
 			}
 		}
 	}
 	return nil
-}
-
-func parseScriptManifest(data []byte) (emit.ScriptManifest, error) {
-	var m emit.ScriptManifest
-	if err := json.Unmarshal(data, &m); err != nil {
-		return m, err
-	}
-	return m, nil
 }
 
 func decodeAssembly(data []byte) (*wire.Msg, error) {
@@ -582,13 +572,6 @@ func readEditorSnapshot(exe, dir string) (*loader.EditorSnapshot, error) {
 	}, dir, nil, "")
 }
 
-func sourceKeyFromDisplay(p string) string {
-	p = strings.ReplaceAll(p, "\\", "/")
-	p = strings.TrimPrefix(p, "./")
-	p = strings.TrimPrefix(p, "Assets/")
-	return p
-}
-
 func paritySortedKeys[V any](m map[string]V) []string {
 	out := make([]string, 0, len(m))
 	for k := range m {
@@ -601,7 +584,7 @@ func paritySortedKeys[V any](m map[string]V) []string {
 func sortedStringMapValues(m map[string]string) []string {
 	out := make([]string, 0, len(m))
 	for _, v := range m {
-		out = append(out, sourceKeyFromDisplay(v))
+		out = append(out, emit.SourceKeyFromDisplay(v))
 	}
 	slices.Sort(out)
 	return out
@@ -619,21 +602,21 @@ type canonicalManifestRow struct {
 	Scripts, Components, Props, Enums, Events []string
 }
 
-func canonicalManifestRows(m emit.ScriptManifest, ids bindings) (map[string]canonicalManifestRow, error) {
+func canonicalManifestRows(m emit.ScriptManifest, ids bind.Bindings) (map[string]canonicalManifestRow, error) {
 	out := map[string]canonicalManifestRow{}
 	for id, row := range m.ScriptDepend {
 		src := generation.BlobSourcePath(id)
 		if src == "" {
 			return nil, fmt.Errorf("cannot recover source path for manifest key %q", id)
 		}
-		key := sourceKeyFromDisplay(src)
+		key := emit.SourceKeyFromDisplay(src)
 		var c canonicalManifestRow
 		for _, sid := range row.Scripts {
 			sp := generation.BlobSourcePath(sid)
 			if sp == "" {
 				return nil, fmt.Errorf("cannot recover script path for %q", sid)
 			}
-			c.Scripts = append(c.Scripts, sourceKeyFromDisplay(sp))
+			c.Scripts = append(c.Scripts, emit.SourceKeyFromDisplay(sp))
 		}
 		sort.Strings(c.Scripts)
 		c.Scripts = slices.Compact(c.Scripts)
@@ -641,13 +624,13 @@ func canonicalManifestRows(m emit.ScriptManifest, ids bindings) (map[string]cano
 		if c.Props, err = canonicalProps(row.PartialPropItems, ids); err != nil {
 			return nil, err
 		}
-		if c.Components, err = canonicalIDs(row.ComponentItems, ids[typeSpace], "component"); err != nil {
+		if c.Components, err = canonicalIDs(row.ComponentItems, ids[bind.TypeSpace], "component"); err != nil {
 			return nil, err
 		}
-		if c.Enums, err = canonicalIDs(row.EnumItems, ids[typeSpace], "enum"); err != nil {
+		if c.Enums, err = canonicalIDs(row.EnumItems, ids[bind.TypeSpace], "enum"); err != nil {
 			return nil, err
 		}
-		if c.Events, err = canonicalIDs(row.EventItems, ids[eventSpace], "event"); err != nil {
+		if c.Events, err = canonicalIDs(row.EventItems, ids[bind.EventSpace], "event"); err != nil {
 			return nil, err
 		}
 		out[key] = c
@@ -655,16 +638,16 @@ func canonicalManifestRows(m emit.ScriptManifest, ids bindings) (map[string]cano
 	return out, nil
 }
 
-func canonicalProps(in map[string][]uint64, ids bindings) ([]string, error) {
+func canonicalProps(in map[string][]uint64, ids bind.Bindings) ([]string, error) {
 	var out []string
 	for ownerKey, list := range in {
 		owner, err := strconv.ParseUint(ownerKey, 10, 64)
 		if err != nil {
 			return nil, fmt.Errorf("owner key %q: %w", ownerKey, err)
 		}
-		ownerName := ids[typeSpace][owner]
+		ownerName := ids[bind.TypeSpace][owner]
 		for _, pid := range list {
-			propName := ids[propSpace][pid]
+			propName := ids[bind.PropSpace][pid]
 			if propName == "" {
 				return nil, fmt.Errorf("unbound property %d in owner %d", pid, owner)
 			}
@@ -691,7 +674,7 @@ func canonicalIDs(ids []uint64, names map[uint64]string, space string) ([]string
 	return out, nil
 }
 
-func bindReturnTypesByCallOp(stock, cand *wire.Msg, stockIDs, candIDs bindings) {
+func bindReturnTypesByCallOp(stock, cand *wire.Msg, stockIDs, candIDs bind.Bindings) {
 	type key struct {
 		op   uint64
 		name string
@@ -710,7 +693,7 @@ func bindReturnTypesByCallOp(stock, cand *wire.Msg, stockIDs, candIDs bindings) 
 			op, _ := wire.MsgVar(m, wire.FuncCallerFieldType)
 			name := wire.MsgStr(m, wire.FuncCallerFieldName)
 			rt, ok := wire.MsgVar(m, wire.FuncCallerFieldReturnType)
-			if ok && rt != 0 && rt != retVoid && rt != retSub {
+			if ok && rt != 0 && rt != bind.RetVoid && rt != bind.RetSub {
 				k := key{op, name}
 				p := pairs[k]
 				if p == nil {
@@ -750,21 +733,21 @@ func bindReturnTypesByCallOp(stock, cand *wire.Msg, stockIDs, candIDs bindings) 
 		if !p.ok || p.stock == 0 || p.cand == 0 {
 			continue
 		}
-		if candIDs[typeSpace][p.cand] != "" {
+		if candIDs[bind.TypeSpace][p.cand] != "" {
 			continue
 		}
-		if stockIDs[typeSpace][p.stock] != "" {
+		if stockIDs[bind.TypeSpace][p.stock] != "" {
 			// stock already named: bind cand to same name
-			_ = candIDs.Bind(typeSpace, p.cand, stockIDs[typeSpace][p.stock])
+			_ = candIDs.Bind(bind.TypeSpace, p.cand, stockIDs[bind.TypeSpace][p.stock])
 			continue
 		}
 		name := fmt.Sprintf("struct:ret:%d:%s:%d", k.op, k.name, p.stock)
-		_ = stockIDs.Bind(typeSpace, p.stock, name)
-		_ = candIDs.Bind(typeSpace, p.cand, name)
+		_ = stockIDs.Bind(bind.TypeSpace, p.stock, name)
+		_ = candIDs.Bind(bind.TypeSpace, p.cand, name)
 	}
 }
 
-func bindLocalVarTypeIDs(stock, cand *wire.Msg, stockIDs, candIDs bindings) {
+func bindLocalVarTypeIDs(stock, cand *wire.Msg, stockIDs, candIDs bind.Bindings) {
 	collect := func(graph *wire.Msg) map[string]uint64 {
 		out := map[string]uint64{}
 		for _, f := range wire.MsgList(graph, wire.GraphFieldFunctions) {
@@ -790,15 +773,15 @@ func bindLocalVarTypeIDs(stock, cand *wire.Msg, stockIDs, candIDs bindings) {
 		if !ok || sid == 0 || cid == 0 {
 			continue
 		}
-		if candIDs[typeSpace][cid] != "" {
+		if candIDs[bind.TypeSpace][cid] != "" {
 			continue
 		}
-		sname := stockIDs[typeSpace][sid]
+		sname := stockIDs[bind.TypeSpace][sid]
 		if sname == "" {
 			sname = "struct:localtype:" + key
-			_ = stockIDs.Bind(typeSpace, sid, sname)
+			_ = stockIDs.Bind(bind.TypeSpace, sid, sname)
 		}
-		_ = candIDs.Bind(typeSpace, cid, sname)
+		_ = candIDs.Bind(bind.TypeSpace, cid, sname)
 	}
 }
 
@@ -812,7 +795,7 @@ func collectDefLocalVars(m *wire.Msg, schema string) map[string]uint64 {
 		}
 		if schema == "FuncCaller" {
 			op, _ := wire.MsgVar(m, wire.FuncCallerFieldType)
-			if op == opDefLocalVar {
+			if op == bind.OpDefLocalVar {
 				params := wire.MsgList(m, wire.FuncCallerFieldParams)
 				if len(params) >= 3 {
 					// param 0 carries the source declaration position string (field 7).

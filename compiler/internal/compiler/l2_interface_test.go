@@ -6,6 +6,7 @@ import (
 	"craftland/compiler/contract"
 	"craftland/compiler/internal/alloc"
 	"craftland/compiler/internal/emit"
+	"craftland/compiler/internal/generation"
 	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/syntax"
 )
@@ -39,7 +40,7 @@ func TestL2InterfaceDigestLogicBoundaryAndIdentitySensitivity(t *testing.T) {
 	e := &loader.EditorSnapshot{Contract: loader.EmitterContract{TupleAssembly: true, EnforcePlatform: true, IndexedUpdate: true}, Files: map[string]string{"EditorGenSymbol.json": "s", "EditorGenLib.fcc": "l"}}
 	al := alloc.NewAllocator(100017)
 	asm := map[string][]byte{"A.fcc": []byte("asm")}
-	roles := map[uint64]operandRole{7: {Space: "event", Position: 1}}
+	roles := map[uint64]generation.OperandRole{7: {Space: "event", Position: 1}}
 	digest := func(identity contract.BundleIdentity, idx *ProjectIndex) string {
 		return emit.L2InterfaceDigest(identity, e, roles, bindIndexOf(idx), al, asm)
 	}

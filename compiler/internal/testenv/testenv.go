@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"craftland/compiler/contract"
@@ -231,6 +232,53 @@ func RunStockCompilerMode(work, compilerPath, output string, debug bool) ([]byte
 	cmd := exec.Command(compilerPath, args...)
 	cmd.Dir = work
 	return cmd.CombinedOutput()
+}
+
+// StageProjectSources copies project sources (.fcc/.fcg/.fcgt) from
+// assets plus the EditorGen dir into a fresh parity workspace.
+func StageProjectSources(t *testing.T, assets, editorGen string) string {
+	t.Helper()
+	work := t.TempDir()
+	err := filepath.WalkDir(assets, func(path string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		switch strings.ToLower(filepath.Ext(path)) {
+		case ".fcc", ".fcg", ".fcgt":
+		default:
+			return nil
+		}
+		rel, err := filepath.Rel(assets, path)
+		if err != nil {
+			return err
+		}
+		target := filepath.Join(work, "Assets", rel)
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+			return err
+		}
+		return os.WriteFile(target, data, 0o644)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := CopyDir(editorGen, filepath.Join(work, "EditorGen")); err != nil {
+		t.Fatal(err)
+	}
+	return work
+}
+
+// MustReadFile reads path or fails the test.
+func MustReadFile(t *testing.T, path string) []byte {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
 }
 
 // AssembleParityWorkspace copies a fixture Assets tree plus the given

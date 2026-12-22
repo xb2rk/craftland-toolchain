@@ -1,4 +1,4 @@
-package compiler
+package backend
 
 // Mutation-based differential parity: apply deterministic source mutations to
 // corpus fixtures and require stock and emitter to agree on accept/reject.
@@ -16,6 +16,8 @@ import (
 	"testing"
 
 	"craftland/compiler/contract"
+	engine "craftland/compiler/internal/compiler"
+	"craftland/compiler/internal/testenv"
 )
 
 type sourceMutation struct {
@@ -65,7 +67,7 @@ func mutationCatalog() []sourceMutation {
 func parityFixtureRoot(t *testing.T, name string) string {
 	t.Helper()
 	if name == "mini" {
-		return fixtureRoot(t, name)
+		return testenv.FixtureRoot(t, name)
 	}
 	root, err := filepath.Abs(filepath.Join("..", "..", "testdata", "corpus", name))
 	if err != nil {
@@ -113,8 +115,8 @@ func mutationFixtures() []string {
 }
 
 func TestParityMutationsWithStock(t *testing.T) {
-	compilerPath, toolchainDir := testToolchain(t)
-	editorGen := realEditorGen(t)
+	compilerPath, toolchainDir := testenv.TestToolchain(t)
+	editorGen := testenv.RealEditorGen(t)
 	for _, fixture := range mutationFixtures() {
 		fixture := fixture
 		root := parityFixtureRoot(t, fixture)
@@ -130,13 +132,13 @@ func TestParityMutationsWithStock(t *testing.T) {
 				if !changed {
 					t.Skip("mutation not applicable")
 				}
-				work := assembleParityWorkspaceRoot(t, root, editorGen)
+				work := testenv.AssembleParityWorkspaceRoot(t, root, editorGen)
 				if err := os.WriteFile(filepath.Join(work, "Assets", filepath.FromSlash(rel)), []byte(mutated), 0o644); err != nil {
 					t.Fatal(err)
 				}
-				stockOut, stockErr := runStockCompiler(t, work, compilerPath)
-				in := loadInputsAt(t, work, filepath.Join(work, "EditorGen"), compilerPath, toolchainDir)
-				bundle, emitErr := NewBackend().Compile(context.Background(), in, contract.CompileOptions{Workers: 2})
+				stockOut, stockErr := testenv.RunStockCompiler(t, work, compilerPath)
+				in := testenv.LoadInputsAt(t, work, filepath.Join(work, "EditorGen"), compilerPath, toolchainDir)
+				bundle, emitErr := New().Compile(context.Background(), in, contract.CompileOptions{Workers: 2})
 				switch {
 				case stockErr == nil && emitErr == nil:
 					report, err := CompareOutputs(ParityRequest{
@@ -158,7 +160,7 @@ func TestParityMutationsWithStock(t *testing.T) {
 				case emitErr == nil:
 					t.Fatalf("emitter accepted source stock rejected:\n%s", stockOut)
 				default:
-					var compileErr *CompileError
+					var compileErr *engine.CompileError
 					if !errors.As(emitErr, &compileErr) || len(compileErr.Diagnostics) == 0 {
 						t.Fatalf("emitter rejection lacks diagnostics: %T %v", emitErr, emitErr)
 					}

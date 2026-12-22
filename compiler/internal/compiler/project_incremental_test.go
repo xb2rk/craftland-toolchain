@@ -13,6 +13,7 @@ import (
 	"craftland/compiler/contract"
 	"craftland/compiler/internal/emit"
 	"craftland/compiler/internal/syntax"
+	"craftland/compiler/internal/testenv"
 )
 
 func TestProjectFullAndIncrementalAcrossWorkers(t *testing.T) {
@@ -26,7 +27,7 @@ func TestProjectFullAndIncrementalAcrossWorkers(t *testing.T) {
 	if editorGen == "" {
 		editorGen = filepath.Join(project, "Temp", "UGCLanguage", "editorGen")
 	}
-	work := stageProjectSources(t, assets, editorGen)
+	work := testenv.StageProjectSources(t, assets, editorGen)
 	editorGen = filepath.Join(work, "EditorGen")
 	assets = filepath.Join(work, "Assets")
 	before := loadInputsAt(t, work, editorGen, compilerPath, toolchainDir)
@@ -76,13 +77,13 @@ func TestProjectFullAndIncrementalAcrossWorkers(t *testing.T) {
 			if hit.Hits != graphCount-1 || hit.Misses != 1 || hit.Stores != 1 || hit.Corrupt != 0 {
 				t.Fatalf("logic edit did not replace exactly one graph: %+v", hit)
 			}
-			manifest, err := parseScriptManifest(want.Files[emit.ScriptManifestFileName])
+			manifest, err := emit.ParseScriptManifest(want.Files[emit.ScriptManifestFileName])
 			if err != nil {
 				t.Fatal(err)
 			}
 			var graphID string
 			for id, path := range manifest.GraphID2Path {
-				if sourceKeyFromDisplay(path) == edited {
+				if emit.SourceKeyFromDisplay(path) == edited {
 					graphID = id
 					break
 				}

@@ -1,4 +1,4 @@
-package compiler
+package backend
 
 import (
 	"bytes"
@@ -16,6 +16,7 @@ import (
 
 	"craftland/compiler/contract"
 	"craftland/compiler/internal/bind"
+	engine "craftland/compiler/internal/compiler"
 	wire "craftland/compiler/internal/compwire"
 	"craftland/compiler/internal/emit"
 	"craftland/compiler/internal/loader"
@@ -23,38 +24,19 @@ import (
 	"craftland/compiler/internal/testenv"
 )
 
-func runStockCompiler(t *testing.T, work, compilerPath string) ([]byte, error) {
-	t.Helper()
-	return testenv.RunStockCompiler(t, work, compilerPath)
-}
-
-func runStockCompilerMode(work, compilerPath, output string, debug bool) ([]byte, error) {
-	return testenv.RunStockCompilerMode(work, compilerPath, output, debug)
-}
-
-func assembleParityWorkspace(t *testing.T, fixture, editorGen string) string {
-	t.Helper()
-	return testenv.AssembleParityWorkspace(t, fixture, editorGen)
-}
-
-func assembleParityWorkspaceRoot(t *testing.T, root, editorGen string) string {
-	t.Helper()
-	return testenv.AssembleParityWorkspaceRoot(t, root, editorGen)
-}
-
 func TestParityMiniWithStock(t *testing.T) {
-	compilerPath, toolchainDir := testToolchain(t)
-	editorGen := realEditorGen(t)
-	work := assembleParityWorkspace(t, "mini", editorGen)
+	compilerPath, toolchainDir := testenv.TestToolchain(t)
+	editorGen := testenv.RealEditorGen(t)
+	work := testenv.AssembleParityWorkspace(t, "mini", editorGen)
 	assertParityWithStock(t, work, compilerPath, toolchainDir)
 }
 
 func TestCarrierIdentityWithStock(t *testing.T) {
-	compilerPath, toolchainDir := testToolchain(t)
-	root := fixtureRoot(t, "carrier-identity")
+	compilerPath, toolchainDir := testenv.TestToolchain(t)
+	root := testenv.FixtureRoot(t, "carrier-identity")
 	editorGen := filepath.Join(root, "EditorGen")
 	t.Run("accept", func(t *testing.T) {
-		work := assembleParityWorkspaceRoot(t, filepath.Join(root, "accept"), editorGen)
+		work := testenv.AssembleParityWorkspaceRoot(t, filepath.Join(root, "accept"), editorGen)
 		assertParityWithStock(t, work, compilerPath, toolchainDir)
 	})
 	for _, test := range []struct {
@@ -85,7 +67,7 @@ func TestCarrierIdentityWithStock(t *testing.T) {
 			work := t.TempDir()
 			assets := filepath.Join(work, "Assets")
 			editor := filepath.Join(work, "EditorGen")
-			if err := copyDir(editorGen, editor); err != nil {
+			if err := testenv.CopyDir(editorGen, editor); err != nil {
 				t.Fatal(err)
 			}
 			if err := os.Mkdir(assets, 0o755); err != nil {
@@ -93,18 +75,18 @@ func TestCarrierIdentityWithStock(t *testing.T) {
 			}
 			file := test.name + ".fcg"
 			for _, source := range []string{file, "Types.fcc"} {
-				raw := mustReadFile(t, filepath.Join(root, "reject", "Assets", source))
+				raw := testenv.MustReadFile(t, filepath.Join(root, "reject", "Assets", source))
 				if err := os.WriteFile(filepath.Join(assets, source), raw, 0o644); err != nil {
 					t.Fatal(err)
 				}
 			}
-			out, stockErr := runStockCompiler(t, work, compilerPath)
+			out, stockErr := testenv.RunStockCompiler(t, work, compilerPath)
 			site := file + ":" + strconv.Itoa(test.line) + ":"
 			if stockErr == nil || !bytes.Contains(out, []byte(test.stockCode)) || !bytes.Contains(out, []byte(site)) {
 				t.Fatalf("expected %s at %s: %v\n%s", test.stockCode, site, stockErr, out)
 			}
-			in := loadInputsAt(t, work, editor, compilerPath, toolchainDir)
-			bundle, err := NewBackend().Compile(context.Background(), in, contract.CompileOptions{Workers: 1})
+			in := testenv.LoadInputsAt(t, work, editor, compilerPath, toolchainDir)
+			bundle, err := New().Compile(context.Background(), in, contract.CompileOptions{Workers: 1})
 			if err != nil && !bundle.Validation.Valid {
 				for _, diagnostic := range bundle.Diagnostics {
 					if diagnostic.File == file && diagnostic.Line == test.line && diagnostic.Code == test.candidateCode {
@@ -119,11 +101,11 @@ func TestCarrierIdentityWithStock(t *testing.T) {
 
 func assertParityWithStock(t *testing.T, work, compilerPath, toolchainDir string) {
 	t.Helper()
-	if out, err := runStockCompiler(t, work, compilerPath); err != nil {
+	if out, err := testenv.RunStockCompiler(t, work, compilerPath); err != nil {
 		t.Fatalf("stock compiler rejected workspace: %v\n%s", err, out)
 	}
-	in := loadInputsAt(t, work, filepath.Join(work, "EditorGen"), compilerPath, toolchainDir)
-	bundle, source, err := NewBackend().CompileForParity(context.Background(), in, contract.CompileOptions{Workers: 4})
+	in := testenv.LoadInputsAt(t, work, filepath.Join(work, "EditorGen"), compilerPath, toolchainDir)
+	bundle, source, err := New().CompileForParity(context.Background(), in, contract.CompileOptions{Workers: 4})
 	if err != nil {
 		t.Fatalf("emitter failed: %v (%+v)", err, bundle.Diagnostics)
 	}
@@ -154,12 +136,12 @@ func TestParityProjectWithStock(t *testing.T) {
 	if project == "" {
 		t.Skip("set FC_TEST_PROJECT to a Studio project for T2 project parity")
 	}
-	compilerPath, toolchainDir := testToolchain(t)
+	compilerPath, toolchainDir := testenv.TestToolchain(t)
 	editorGen := os.Getenv("FC_TEST_EDITORGEN")
 	if editorGen == "" {
 		editorGen = filepath.Join(project, "Temp", "UGCLanguage", "editorGen")
 	}
-	work := stageProjectSources(t, filepath.Join(project, "Assets"), editorGen)
+	work := testenv.StageProjectSources(t, filepath.Join(project, "Assets"), editorGen)
 	assertParityWithStock(t, work, compilerPath, toolchainDir)
 }
 
@@ -168,12 +150,12 @@ func TestParityProjectModeMatrix(t *testing.T) {
 	if project == "" {
 		t.Skip("set FC_TEST_PROJECT to run the OB56 mode matrix")
 	}
-	compilerPath, toolchainDir := testToolchain(t)
+	compilerPath, toolchainDir := testenv.TestToolchain(t)
 	editorGen := os.Getenv("FC_TEST_EDITORGEN")
 	if editorGen == "" {
 		editorGen = filepath.Join(project, "Temp", "UGCLanguage", "editorGen")
 	}
-	work := stageProjectSources(t, filepath.Join(project, "Assets"), editorGen)
+	work := testenv.StageProjectSources(t, filepath.Join(project, "Assets"), editorGen)
 	assets := filepath.Join(work, "Assets")
 	editorGen = filepath.Join(work, "EditorGen")
 	// OB56 exposes -d. Optimize currently changes only the candidate's identity.
@@ -182,7 +164,7 @@ func TestParityProjectModeMatrix(t *testing.T) {
 		t.Run("debug-"+strconv.FormatBool(debug), func(t *testing.T) {
 			start := time.Now()
 			stockDir := "compiled-" + strconv.FormatBool(debug)
-			out, stockErr := runStockCompilerMode(work, compilerPath, stockDir, debug)
+			out, stockErr := testenv.RunStockCompilerMode(work, compilerPath, stockDir, debug)
 			t.Logf("stock elapsed=%s error=%v", time.Since(start).Round(time.Millisecond), stockErr)
 			var baseline contract.VerifiedBundle
 			for _, optimize := range []bool{false, true} {
@@ -195,16 +177,15 @@ func TestParityProjectModeMatrix(t *testing.T) {
 					if err != nil {
 						t.Fatal(err)
 					}
-					b := NewBackend()
-					b.graphCache = openL2GraphCache(openParseCache(cacheDir))
+					b := NewWithGraphCacheDir(cacheDir)
 					start := time.Now()
 					got, compileErr := b.Compile(context.Background(), in, contract.CompileOptions{Workers: 4, ParseCacheDir: cacheDir})
-					t.Logf("candidate elapsed=%s error=%v L2=%+v", time.Since(start).Round(time.Millisecond), compileErr, b.graphCache.stats())
+					t.Logf("candidate elapsed=%s error=%v L2=%+v", time.Since(start).Round(time.Millisecond), compileErr, b.GraphCacheStats())
 					if stockErr != nil || compileErr != nil || !got.Validation.Valid {
 						t.Fatalf("expected both compilers to accept; stock=%v %s; candidate=%v %+v %+v", stockErr, out, compileErr, got.Diagnostics, got.Validation)
 					}
-					if got.Identity.Debug != debug || got.Identity.Optimize != optimize || b.graphCache.stats().Hits != 0 {
-						t.Fatalf("mode isolation failed: identity=%+v L2=%+v", got.Identity, b.graphCache.stats())
+					if got.Identity.Debug != debug || got.Identity.Optimize != optimize || b.GraphCacheHits() != 0 {
+						t.Fatalf("mode isolation failed: identity=%+v L2=%+v", got.Identity, b.GraphCacheStats())
 					}
 					report, err := CompareOutputs(ParityRequest{
 						AssetsDir: assets, EditorGenDir: editorGen, CompilerPath: compilerPath,
@@ -226,44 +207,9 @@ func TestParityProjectModeMatrix(t *testing.T) {
 	}
 }
 
-func stageProjectSources(t *testing.T, assets, editorGen string) string {
-	t.Helper()
-	work := t.TempDir()
-	err := filepath.WalkDir(assets, func(path string, d os.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return err
-		}
-		switch strings.ToLower(filepath.Ext(path)) {
-		case ".fcc", ".fcg", ".fcgt":
-		default:
-			return nil
-		}
-		rel, err := filepath.Rel(assets, path)
-		if err != nil {
-			return err
-		}
-		target := filepath.Join(work, "Assets", rel)
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
-			return err
-		}
-		return os.WriteFile(target, data, 0o644)
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := copyDir(editorGen, filepath.Join(work, "EditorGen")); err != nil {
-		t.Fatal(err)
-	}
-	return work
-}
-
 func TestParityCorpusWithStock(t *testing.T) {
-	compilerPath, toolchainDir := testToolchain(t)
-	editorGen := realEditorGen(t)
+	compilerPath, toolchainDir := testenv.TestToolchain(t)
+	editorGen := testenv.RealEditorGen(t)
 	corpusRoot, err := filepath.Abs(filepath.Join("..", "..", "testdata", "corpus"))
 	if err != nil {
 		t.Fatal(err)
@@ -278,21 +224,21 @@ func TestParityCorpusWithStock(t *testing.T) {
 		}
 		entry := entry
 		t.Run(entry.Name(), func(t *testing.T) {
-			work := assembleParityWorkspaceRoot(t, filepath.Join(corpusRoot, entry.Name()), editorGen)
+			work := testenv.AssembleParityWorkspaceRoot(t, filepath.Join(corpusRoot, entry.Name()), editorGen)
 			assertParityWithStock(t, work, compilerPath, toolchainDir)
 		})
 	}
 }
 
 func TestParityImplicitEnumsWithStock(t *testing.T) {
-	compilerPath, toolchainDir := testToolchain(t)
-	editorGen := realEditorGen(t)
-	work := assembleParityWorkspace(t, "enums", editorGen)
-	if out, err := runStockCompiler(t, work, compilerPath); err != nil {
+	compilerPath, toolchainDir := testenv.TestToolchain(t)
+	editorGen := testenv.RealEditorGen(t)
+	work := testenv.AssembleParityWorkspace(t, "enums", editorGen)
+	if out, err := testenv.RunStockCompiler(t, work, compilerPath); err != nil {
 		t.Fatalf("stock compiler rejected enums fixture: %v\n%s", err, out)
 	}
-	in := loadInputsAt(t, work, filepath.Join(work, "EditorGen"), compilerPath, toolchainDir)
-	bundle, err := NewBackend().Compile(context.Background(), in, contract.CompileOptions{Workers: 2})
+	in := testenv.LoadInputsAt(t, work, filepath.Join(work, "EditorGen"), compilerPath, toolchainDir)
+	bundle, err := New().Compile(context.Background(), in, contract.CompileOptions{Workers: 2})
 	if err != nil {
 		t.Fatalf("emitter failed: %v", err)
 	}
@@ -323,10 +269,10 @@ func TestParityImplicitEnumsWithStock(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	stockGraph := wire.DecodeMsg(wire.UnwrapBlob(mustReadFile(t, filepath.Join(stockDir, stockGID))), "Graph")
+	stockGraph := wire.DecodeMsg(wire.UnwrapBlob(testenv.MustReadFile(t, filepath.Join(stockDir, stockGID))), "Graph")
 	var candGraph *wire.Msg
 	for id, rel := range candManifest.GraphID2Path {
-		if sourceKeyFromDisplay(rel) != "Enums.fcg" {
+		if emit.SourceKeyFromDisplay(rel) != "Enums.fcg" {
 			t.Fatalf("unexpected candidate graph path %q", rel)
 		}
 		candGraph = wire.DecodeMsg(wire.UnwrapBlob(bundle.Files[id]), "Graph")
@@ -342,11 +288,11 @@ func TestParityImplicitEnumsWithStock(t *testing.T) {
 	if err := loader.LoadCallables(toolchainDir, bs); err != nil {
 		t.Fatal(err)
 	}
-	roles, err := builtinOperandRoles(bs, editor.Profile.Roles())
+	roles, err := emit.OperandRolesFor(bs, editor.Profile.Roles())
 	if err != nil {
 		t.Fatal(err)
 	}
-	idx, err := buildProjectIndex(filepath.Join(work, "Assets"), true, nil, 1)
+	idx, err := engine.BuildProjectIndex(filepath.Join(work, "Assets"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -358,22 +304,22 @@ func TestParityImplicitEnumsWithStock(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	bindAll := func(ids bindings, graph *wire.Msg) {
+	bindAll := func(ids bind.Bindings, graph *wire.Msg) {
 		t.Helper()
 		graphs := map[string]*wire.Msg{"Enums.fcg": graph}
 		if err := bind.BindEditorIDs(ids, editor); err != nil {
-			t.Fatalf("editor bindings: %v", err)
+			t.Fatalf("editor bind.Bindings: %v", err)
 		}
 		if err := emit.BindAssemblyGenerics(map[string]*wire.Msg{}, ids, bs); err != nil {
-			t.Fatalf("generic bindings: %v", err)
+			t.Fatalf("generic bind.Bindings: %v", err)
 		}
 		if err := bind.BindBuiltinPropertyNames(bs, ids); err != nil {
-			t.Fatalf("property bindings: %v", err)
+			t.Fatalf("property bind.Bindings: %v", err)
 		}
 		if err := bind.BindStockReceiverTypes(graphs, ids, editor.Profile.Symbol.Seed); err != nil {
 			t.Fatalf("receiver witness: %v", err)
 		}
-		if err := bind.BindStockReturnTypes(graphs, bindIndexOf(idx), bs, editor, ids); err != nil {
+		if err := bind.BindStockReturnTypes(graphs, &bind.Index{Files: idx.Files, Order: idx.Order}, bs, editor, ids); err != nil {
 			t.Fatalf("return-type witness: %v", err)
 		}
 	}
@@ -413,8 +359,8 @@ func canonicalElementEnums(t *testing.T, in map[string]json.RawMessage) map[stri
 }
 
 func TestRejectParityInvalidWithStock(t *testing.T) {
-	compilerPath, toolchainDir := testToolchain(t)
-	editorGen := realEditorGen(t)
+	compilerPath, toolchainDir := testenv.TestToolchain(t)
+	editorGen := testenv.RealEditorGen(t)
 	diagnosticCode := map[string]string{
 		"invalid-declaration-nominal":  "Error_IdentifierUndefined",
 		"invalid-declaration-readonly": "Error_Readonly",
@@ -426,20 +372,20 @@ func TestRejectParityInvalidWithStock(t *testing.T) {
 	} {
 		name := name
 		t.Run(name, func(t *testing.T) {
-			work := assembleParityWorkspace(t, name, editorGen)
-			out, stockErr := runStockCompiler(t, work, compilerPath)
+			work := testenv.AssembleParityWorkspace(t, name, editorGen)
+			out, stockErr := testenv.RunStockCompiler(t, work, compilerPath)
 			if stockErr == nil {
 				t.Fatalf("stock compiler accepted invalid fixture:\n%s", out)
 			}
-			in := loadInputsAt(t, work, filepath.Join(work, "EditorGen"), compilerPath, toolchainDir)
-			bundle, err := NewBackend().Compile(context.Background(), in, contract.CompileOptions{Workers: 1})
+			in := testenv.LoadInputsAt(t, work, filepath.Join(work, "EditorGen"), compilerPath, toolchainDir)
+			bundle, err := New().Compile(context.Background(), in, contract.CompileOptions{Workers: 1})
 			if err == nil {
 				t.Fatal("emitter accepted invalid fixture that stock rejected")
 			}
 			if bundle.Validation.Valid {
 				t.Fatal("rejected compile reported a valid bundle")
 			}
-			var compileErr *CompileError
+			var compileErr *engine.CompileError
 			if !errors.As(err, &compileErr) || len(compileErr.Diagnostics) == 0 {
 				t.Fatalf("emitter rejection lacks diagnostics: %T %v", err, err)
 			}
@@ -460,12 +406,12 @@ func TestRejectParityInvalidWithStock(t *testing.T) {
 
 func readManifestForTest(t *testing.T, path string) emit.ScriptManifest {
 	t.Helper()
-	return readManifestForTestBytes(t, mustReadFile(t, path))
+	return readManifestForTestBytes(t, testenv.MustReadFile(t, path))
 }
 
 func readManifestForTestBytes(t *testing.T, data []byte) emit.ScriptManifest {
 	t.Helper()
-	m, err := parseScriptManifest(data)
+	m, err := emit.ParseScriptManifest(data)
 	if err != nil {
 		t.Fatalf("manifest decode: %v", err)
 	}
@@ -481,15 +427,15 @@ func cloneOutputFiles(in map[string][]byte) map[string][]byte {
 }
 
 func TestCompareOutputsDetectsTamper(t *testing.T) {
-	compilerPath, toolchainDir := testToolchain(t)
-	editorGen := realEditorGen(t)
-	work := assembleParityWorkspace(t, "mini", editorGen)
-	if out, err := runStockCompiler(t, work, compilerPath); err != nil {
+	compilerPath, toolchainDir := testenv.TestToolchain(t)
+	editorGen := testenv.RealEditorGen(t)
+	work := testenv.AssembleParityWorkspace(t, "mini", editorGen)
+	if out, err := testenv.RunStockCompiler(t, work, compilerPath); err != nil {
 		t.Fatalf("stock compiler rejected workspace: %v\n%s", err, out)
 	}
-	in := loadInputsAt(t, work, filepath.Join(work, "EditorGen"), compilerPath, toolchainDir)
+	in := testenv.LoadInputsAt(t, work, filepath.Join(work, "EditorGen"), compilerPath, toolchainDir)
 	opts := contract.CompileOptions{Workers: 2, ParseCacheDir: t.TempDir()}
-	bundle, source, err := NewBackend().CompileForParity(context.Background(), in, opts)
+	bundle, source, err := New().CompileForParity(context.Background(), in, opts)
 	if err != nil {
 		t.Fatalf("emitter failed: %v", err)
 	}
@@ -527,7 +473,7 @@ func TestCompareOutputsDetectsTamper(t *testing.T) {
 		changed := req
 		changed.SourceIndex = nil
 		file := filepath.Join(in.AssetsDir, "Main.fcg")
-		sourceBytes := mustReadFile(t, file)
+		sourceBytes := testenv.MustReadFile(t, file)
 		edited := bytes.Replace(sourceBytes, []byte("graph"), []byte("Graph"), 1)
 		if bytes.Equal(edited, sourceBytes) {
 			t.Fatal("fixture needs a same-size edit")
@@ -597,15 +543,15 @@ func TestCompareOutputsDetectsTamper(t *testing.T) {
 }
 
 func TestParityDetectsWrongDeclaredPropertyOwner(t *testing.T) {
-	compilerPath, toolchainDir := testToolchain(t)
+	compilerPath, toolchainDir := testenv.TestToolchain(t)
 	fixture := filepath.Join("..", "..", "testdata", "corpus", "declarationregistry")
-	work := assembleParityWorkspaceRoot(t, fixture, realEditorGen(t))
-	if out, err := runStockCompiler(t, work, compilerPath); err != nil {
+	work := testenv.AssembleParityWorkspaceRoot(t, fixture, testenv.RealEditorGen(t))
+	if out, err := testenv.RunStockCompiler(t, work, compilerPath); err != nil {
 		t.Fatalf("stock rejected registry fixture: %v\n%s", err, out)
 	}
 	editorGen := filepath.Join(work, "EditorGen")
-	in := loadInputsAt(t, work, editorGen, compilerPath, toolchainDir)
-	bundle, source, err := NewBackend().CompileForParity(context.Background(), in, contract.CompileOptions{Workers: 2})
+	in := testenv.LoadInputsAt(t, work, editorGen, compilerPath, toolchainDir)
+	bundle, source, err := New().CompileForParity(context.Background(), in, contract.CompileOptions{Workers: 2})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -618,7 +564,7 @@ func TestParityDetectsWrongDeclaredPropertyOwner(t *testing.T) {
 	manifest := readManifestForTestBytes(t, bundle.Files[emit.ScriptManifestFileName])
 	var graphID string
 	for id, file := range manifest.GraphID2Path {
-		if sourceKeyFromDisplay(file) == "Probe.fcg" {
+		if emit.SourceKeyFromDisplay(file) == "Probe.fcg" {
 			graphID = id
 			break
 		}
@@ -666,7 +612,7 @@ func TestParityDetectsWrongDeclaredPropertyOwner(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Run("graph operand", func(t *testing.T) {
-		read.V[wire.VarValueFieldInt64Value] = v64(written)
+		read.V[wire.VarValueFieldInt64Value] = wire.V64(written)
 		req.EmitterFiles = cloneOutputFiles(bundle.Files)
 		req.EmitterFiles[graphID] = wire.WrapBlob(wire.EncodeMsg(graph, "Graph"))
 		report, err := CompareOutputs(req)

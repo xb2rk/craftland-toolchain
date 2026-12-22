@@ -3,6 +3,7 @@ package emit
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	wire "craftland/compiler/internal/compwire"
 )
@@ -60,3 +61,18 @@ func (b *Builder) MaterializeFiles() (map[string][]byte, error) {
 
 // ScriptManifestFileName is the Studio-visible manifest file name.
 const ScriptManifestFileName = "ScriptManifest.json"
+
+func ParseScriptManifest(data []byte) (ScriptManifest, error) {
+	var m ScriptManifest
+	if err := json.Unmarshal(data, &m); err != nil {
+		return m, err
+	}
+	return m, nil
+}
+
+func SourceKeyFromDisplay(p string) string {
+	p = strings.ReplaceAll(p, "\\", "/")
+	p = strings.TrimPrefix(p, "./")
+	p = strings.TrimPrefix(p, "Assets/")
+	return p
+}
