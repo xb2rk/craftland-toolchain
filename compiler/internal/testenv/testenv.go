@@ -138,8 +138,16 @@ func TestToolchain(t *testing.T) (compilerPath, toolchainDir string) {
 		}
 		return env, filepath.Dir(env)
 	}
-	candidate := filepath.Join(os.Getenv("LOCALAPPDATA"), "Programs", "Craftland Studio",
-		"resources", "LocalData", "Utilities", "UGCLanguage", "release", "fccompile_external_OB56.exe")
+	releaseDir := filepath.Join(os.Getenv("LOCALAPPDATA"), "Programs", "Craftland Studio",
+		"resources", "LocalData", "Utilities", "UGCLanguage", "release")
+	candidate := filepath.Join(releaseDir, "fccompile_external_OB56.exe")
+	// After crafttool install the slot names carry our fccompiler;
+	// the stock binary then lives at fccompile_external.real.exe.
+	// Tests need the real stock compiler, so prefer the backup when
+	// present (toolchain pinning downstream still verifies its hash).
+	if real := filepath.Join(releaseDir, "fccompile_external.real.exe"); fileExists(real) {
+		candidate = real
+	}
 	if _, err := os.Stat(candidate); err != nil {
 		if os.Getenv("FC_REQUIRE_STOCK_PARITY") == "1" {
 			t.Fatalf("stock toolchain unavailable: set FC_TEST_COMPILER or pass crafttool parity --compiler: %v", err)
@@ -147,6 +155,11 @@ func TestToolchain(t *testing.T) (compilerPath, toolchainDir string) {
 		t.Skip("stock toolchain not available; set FC_TEST_COMPILER")
 	}
 	return candidate, filepath.Dir(candidate)
+}
+
+func fileExists(path string) bool {
+	st, err := os.Stat(path)
+	return err == nil && !st.IsDir()
 }
 
 // RealEditorGen resolves a real EditorGen snapshot (FC_TEST_EDITORGEN
