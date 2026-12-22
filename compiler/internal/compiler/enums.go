@@ -2,7 +2,6 @@ package compiler
 
 import (
 	"craftland/compiler/internal/syntax"
-	"strconv"
 	"strings"
 )
 
@@ -57,29 +56,11 @@ func enumDecl(n *syntax.Node) Decl {
 }
 
 // enumLiteralCarrier classifies one explicit enum value literal by its
-// language carrier. Stock rejects an enum mixing carrier kinds.
+// language carrier. Stock rejects an enum mixing carrier kinds. The
+// classification (including the OB56 int32 constraint) lives in the
+// carrier registry (D-050).
 func enumLiteralCarrier(lit string) (string, bool) {
-	t := strings.TrimSpace(lit)
-	if t == "" {
-		return "", true
-	}
-	if kind := primitiveLiteralType(t); kind != "" {
-		if kind == "int" {
-			n, _ := parseIntegerLiteral(t)
-			// OB56 can box int64 in a graph, but its enum assembly encoder
-			// only accepts the narrower integer literal carrier.
-			if n != int64(int32(n)) {
-				return "", false
-			}
-		}
-		return kind, true
-	}
-	kind, _, _ := strings.Cut(t, "{")
-	if kind == "Vector2" || kind == "Vector3" {
-		values, ok := parseFloatList(t)
-		return kind, ok && len(values) == vectorArity(kind)
-	}
-	return "", false
+	return carriers.enumLiteralKind(lit)
 }
 
 // enumCarrierKind infers the common literal carrier. Empty integer members
@@ -111,8 +92,10 @@ func enumBaseName(d Decl) string {
 	if d.ElementType != "" {
 		return d.ElementType
 	}
-	if kind, ok := enumCarrierKind(d); ok && kind != "int" && kind != "string" {
-		return kind
+	if kind, ok := enumCarrierKind(d); ok {
+		if dc, found := carriers.lookup(kind); found && dc.namedBase {
+			return kind
+		}
 	}
 	return ""
 }
@@ -120,56 +103,24 @@ func enumBaseName(d Decl) string {
 func enumValues(d Decl) ([]enumValue, uint64, bool) {
 	kind, valid := enumCarrierKind(d)
 	itemType := uint64(enumBaseInt)
-	switch kind {
-	case "bool":
-		itemType = scalarBool
-	case "float":
-		itemType = scalarFloat
-	case "Vector2":
-		itemType = scalarVector2
-	case "Vector3":
-		itemType = scalarVector3
-	case "string":
-		itemType = scalarString
-	case "Color":
-		itemType = scalarColor
+	dc, hasDC := carriers.lookup(kind)
+	if hasDC && dc.hasPin {
+		itemType = dc.pinID
 	}
 	var out []enumValue
 	var next int64
 	for _, m := range d.Members {
 		t := strings.TrimSpace(m.InitText)
-		value := enumValue{name: m.Name, isString: kind == "string"}
-		switch kind {
-		case "string":
-			if t != "" {
-				v, err := strconv.Unquote(t)
-				if err != nil {
-					valid = false
-				}
-				value.str = v
+		value := enumValue{name: m.Name}
+		decode := decodeLiteralEnum
+		if hasDC {
+			value.carrier = dc.name
+			if dc.decodeEnum != nil {
+				decode = dc.decodeEnum
 			}
-		case "Color":
-			if t == "" {
-				valid = false
-			} else if v, ok := parseColorLiteral(t); !ok {
-				valid = false
-			} else {
-				value.integer = v
-			}
-		case "int":
-			if t != "" {
-				v, ok := parseIntegerLiteral(t)
-				if !ok {
-					valid = false
-				} else {
-					next = v
-				}
-			}
-			value.integer = next
-			next++
-		default:
-			value.literal, value.carrier = t, kind
-			valid = valid && t != ""
+		}
+		if !decode(t, &value, &next) {
+			valid = false
 		}
 		out = append(out, value)
 	}

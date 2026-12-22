@@ -167,39 +167,35 @@ func loadBuiltinSymbol(path string) (*builtinSymbol, error) {
 // and Component are optional because the minimal hermetic fixture
 // omits them; when present their IDs must still match.
 const (
-	scalarObject  = 0
-	scalarBool    = 2
-	scalarInt     = 3
-	scalarFloat   = 4
-	scalarString  = 5
-	scalarVector3 = 6
-	scalarVector2 = 159
-	scalarColor   = 87 // StdLibrary component Color
-	scalarInt64   = 108
-	componentBase = 164
-	enumBaseInt   = scalarInt
+	scalarObject   = 0
+	scalarBool     = 2
+	scalarInt      = 3
+	scalarFloat    = 4
+	scalarString   = 5
+	scalarVector3  = 6
+	scalarVector2  = 159
+	scalarColor    = 87 // StdLibrary component Color
+	scalarInt64    = 108
+	componentBase  = 164
+	scalarTypeID   = 1027 // StdLibrary Type (identity type)
+	scalarEventID  = 358  // StdLibrary EventID (identity type)
+	scalarProperty = 180  // StdLibrary Property (identity type)
+	enumBaseInt    = scalarInt
 )
 
+// pinnedScalars holds the mirror pins that are not carrier descriptors
+// (carrier pins live on the descriptors, D-050, and are validated by
+// carriers.validatePins). Component is optional for the minimal hermetic
+// fixture; EventID/Property are identity types whose mirror IDs drive
+// enum boxing, also optional there, pinned when present.
 var pinnedScalars = []struct {
 	name     string
 	id       uint64
 	required bool
 }{
-	{"object", scalarObject, true},
-	{"bool", scalarBool, true},
-	{"int", scalarInt, true},
-	{"float", scalarFloat, true},
-	{"string", scalarString, true},
-	{"Vector3", scalarVector3, true},
-	{"int64", scalarInt64, true},
-	{"Vector2", scalarVector2, false},
-	{"Color", scalarColor, false},
 	{"Component", componentBase, false},
-	// Identity types whose mirror IDs drive enum boxing; optional for
-	// the minimal hermetic fixture, pinned when present.
-	{"Type", 1027, false},
-	{"EventID", 358, false},
-	{"Property", 180, false},
+	{"EventID", scalarEventID, false},
+	{"Property", scalarProperty, false},
 }
 
 func validateIntrinsics(bs *builtinSymbol) error {
@@ -246,6 +242,9 @@ func validateIntrinsics(bs *builtinSymbol) error {
 func validateBuiltinScalars(bs *builtinSymbol) error {
 	if bs == nil {
 		return fmt.Errorf("builtin symbol is nil")
+	}
+	if err := carriers.validatePins(bs); err != nil {
+		return err
 	}
 	for _, s := range pinnedScalars {
 		id, ok := bs.TypesByName[s.name]

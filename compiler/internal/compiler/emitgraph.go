@@ -633,30 +633,9 @@ func (c *graphCtx) lowerLocal(ir localIR) *wire.Msg {
 	return statementCaller(ir.pos, "Invoke DefLocalVar", opDefLocalVar, []*wire.Msg{strVal(declaration), value, typeOperand}, nil)
 }
 
-// Scalar defaults use the same carrier in named fields and local slots.
-// Missing reference defaults are represented separately by each storage site.
-func (c *graphCtx) scalarDefault(typ string) *wire.Msg {
-	switch typ {
-	case "int", "Color":
-		return intVal(0)
-	case "int64":
-		return boxedTypeOrInt64(0)
-	case "float":
-		return literalVarValue("0", typ, c)
-	case "bool":
-		return boolVal(false)
-	case "string":
-		return strVal("")
-	case "Vector2":
-		return vector2Value(0, 0)
-	case "Vector3":
-		return vector3Value(0, 0, 0)
-	case "Quaternion":
-		return quaternionValue([]float64{0, 0, 0, 0})
-	}
-	return nil
-}
-
+// Scalar defaults use the same carrier in named fields and local slots
+// (carrier registry, D-050). Missing reference defaults are represented
+// separately by each storage site.
 func (c *graphCtx) localDefault(file, typ string) *wire.Msg {
 	if value := c.scalarDefault(typ); value != nil {
 		return value

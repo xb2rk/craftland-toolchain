@@ -150,7 +150,7 @@ func numericForArithmetic(typ string) bool {
 }
 
 func (c *graphCtx) canOrder(value typedOperand) bool {
-	if value.isNil || numberType(value.typ) || value.typ == "int64" || value.typ == "BigFloat" {
+	if value.isNil || numberType(value.typ) || carriers.isNumeric(value.typ) {
 		return true
 	}
 	file := value.source.file
@@ -158,7 +158,7 @@ func (c *graphCtx) canOrder(value typedOperand) bool {
 		file = c.file
 	}
 	carrier := c.scalarCarrier(file, value.typ)
-	return numberType(carrier) || carrier == "int64"
+	return numberType(carrier) || carriers.isNumeric(carrier)
 }
 
 func (c *graphCtx) lowerOperator(op operatorIR) *wire.Msg {
