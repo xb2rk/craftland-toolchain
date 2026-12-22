@@ -1,6 +1,6 @@
 {
   "identity": {
-    "key": "70cdf96ccb31d0219fb14e5d13200641a573e7ba317edb6777a01234502b3f13",
+    "key": "a7eb8a325d393e0534328ab708b136ec1bb625c6f01e32066fe255ade736bb29",
     "producer": "craftland-emitter",
     "producerVersion": "0.2.0-v2",
     "schemaVersion": "ob56-wire-1",
@@ -18,14 +18,15 @@
     "debug": false,
     "optimize": false,
     "sourcesDigest": "7c0c9b3214505193939ff38e19985a8e80d7b10c03473e24a56389f1c7bbdd35",
-    "editorGenDigest": "77df5c6744bb032db9ab3ca278dff38972ceb4a677e5a2711d09fb4594896485",
+    "editorGenDigest": "e77a71a259f1591babead8befcdc4cddc6f30d4984312d72457bee503c88ad9e",
+    "editorGenRawDigest": "77df5c6744bb032db9ab3ca278dff38972ceb4a677e5a2711d09fb4594896485",
     "sourceCount": 5,
     "editorGenFileCount": 2
   },
   "proof": {
     "version": "r1",
     "identity": {
-      "key": "70cdf96ccb31d0219fb14e5d13200641a573e7ba317edb6777a01234502b3f13",
+      "key": "a7eb8a325d393e0534328ab708b136ec1bb625c6f01e32066fe255ade736bb29",
       "producer": "craftland-emitter",
       "producerVersion": "0.2.0-v2",
       "schemaVersion": "ob56-wire-1",
@@ -43,7 +44,8 @@
       "debug": false,
       "optimize": false,
       "sourcesDigest": "7c0c9b3214505193939ff38e19985a8e80d7b10c03473e24a56389f1c7bbdd35",
-      "editorGenDigest": "77df5c6744bb032db9ab3ca278dff38972ceb4a677e5a2711d09fb4594896485",
+      "editorGenDigest": "e77a71a259f1591babead8befcdc4cddc6f30d4984312d72457bee503c88ad9e",
+      "editorGenRawDigest": "77df5c6744bb032db9ab3ca278dff38972ceb4a677e5a2711d09fb4594896485",
       "sourceCount": 5,
       "editorGenFileCount": 2
     },

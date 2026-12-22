@@ -17,6 +17,7 @@ import (
 	"craftland/compiler/contract"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/generation"
+	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/parallel"
 )
 
@@ -186,7 +187,28 @@ func LoadWithContextContext(reqCtx context.Context, opts LoadOptions) (contract.
 	}
 	in.Sources = sources
 	in.EditorGenFiles = editorFiles
+	sem, err := editorSemanticDigest(ctx, in.EditorGenDir)
+	if err != nil {
+		return in, nil, fmt.Errorf("snapshot: editorGen semantic: %w", err)
+	}
+	in.EditorGenSemanticDigest = sem
 	return in, ctx, nil
+}
+
+func editorSemanticDigest(ctx *generation.Context, dir string) (string, error) {
+	data, err := os.ReadFile(filepath.Join(dir, generation.EditorGenSymbolName))
+	if err != nil {
+		return "", err
+	}
+	library, err := os.ReadFile(filepath.Join(dir, "EditorGenLib.fcc"))
+	if err != nil {
+		return "", err
+	}
+	snap, err := loader.ParseEditorSnapshot(ctx, data, library, dir)
+	if err != nil {
+		return "", err
+	}
+	return snap.SemanticDigest()
 }
 
 // Verify recomputes the snapshot from the current filesystem and rejects
@@ -241,15 +263,22 @@ func comparePrepared(want, got contract.PreparedInputs) error {
 		want.ProfileHash != got.ProfileHash || want.RegistryHash != got.RegistryHash {
 		return fmt.Errorf("toolchain or dialect changed")
 	}
-	if want.EditorStable != got.EditorStable || want.EditorVolatile != got.EditorVolatile {
-		return fmt.Errorf("EditorGen symbol changed")
-	}
 	if want.Seed != got.Seed || want.EffectiveSeed != got.EffectiveSeed ||
 		want.Debug != got.Debug || want.Optimize != got.Optimize {
 		return fmt.Errorf("build options changed")
 	}
 	if !equalFiles(want.Sources, got.Sources) {
 		return fmt.Errorf("project sources changed")
+	}
+	// Prefer semantic editor snapshot comparison (ignores no-op Studio regen).
+	if want.EditorGenSemanticDigest != "" && got.EditorGenSemanticDigest != "" {
+		if want.EditorGenSemanticDigest != got.EditorGenSemanticDigest {
+			return fmt.Errorf("EditorGen semantic snapshot changed")
+		}
+		return nil
+	}
+	if want.EditorStable != got.EditorStable || want.EditorVolatile != got.EditorVolatile {
+		return fmt.Errorf("EditorGen symbol changed")
 	}
 	if !equalFiles(want.EditorGenFiles, got.EditorGenFiles) {
 		return fmt.Errorf("EditorGen files changed")

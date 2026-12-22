@@ -405,6 +405,7 @@ func Run(ctx context.Context, cfg Config) int {
 			event.ProducerVersion = res.identity.ProducerVersion
 			event.SourcesDigest = res.identity.SourcesDigest
 			event.EditorGenDigest = res.identity.EditorGenDigest
+			event.EditorGenRawDigest = res.identity.EditorGenRawDigest
 			event.EditorStable = res.identity.EditorStable
 			event.EditorVolatile = res.identity.EditorVolatile
 			event.SourceCount = res.identity.SourceCount
@@ -498,6 +499,7 @@ func Run(ctx context.Context, cfg Config) int {
 		event.ProducerVersion = res.identity.ProducerVersion
 		event.SourcesDigest = res.identity.SourcesDigest
 		event.EditorGenDigest = res.identity.EditorGenDigest
+		event.EditorGenRawDigest = res.identity.EditorGenRawDigest
 		event.EditorStable = res.identity.EditorStable
 		event.EditorVolatile = res.identity.EditorVolatile
 		event.SourceCount = res.identity.SourceCount

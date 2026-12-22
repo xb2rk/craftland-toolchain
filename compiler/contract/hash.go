@@ -15,6 +15,11 @@ import (
 func (p PreparedInputs) Identity(producer, producerVersion, validatorVersion string) BundleIdentity {
 	sources := SortSourceFiles(p.Sources)
 	editorFiles := SortSourceFiles(p.EditorGenFiles)
+	raw := digestFileList(editorFiles)
+	semantic := p.EditorGenSemanticDigest
+	if semantic == "" {
+		semantic = raw
+	}
 	id := BundleIdentity{
 		Producer:           producer,
 		ProducerVersion:    producerVersion,
@@ -33,7 +38,8 @@ func (p PreparedInputs) Identity(producer, producerVersion, validatorVersion str
 		Debug:              p.Debug,
 		Optimize:           p.Optimize,
 		SourcesDigest:      digestFileList(sources),
-		EditorGenDigest:    digestFileList(editorFiles),
+		EditorGenDigest:    semantic,
+		EditorGenRawDigest: raw,
 		SourceCount:        len(sources),
 		EditorGenFileCount: len(editorFiles),
 	}

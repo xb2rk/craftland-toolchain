@@ -1,6 +1,8 @@
 package loader
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"os"
@@ -106,6 +108,51 @@ func EditorDiskKey(ctx *generation.Context, contract EmitterContract, keySalt st
 		strconv.FormatBool(contract.IndexedUpdate),
 		keySalt,
 	)
+}
+
+// SemanticDigest hashes the compiler-consumed semantic content of the editor
+// snapshot. It intentionally excludes raw EditorGen file hashes and symbol
+// volatile/stable fingerprint strings; those can change when Studio regenerates
+// editorGen without changing the parsed semantic snapshot. Any semantic field
+// that affects bind/emit/validate must be included (fail-closed by inclusion).
+func (e *EditorSnapshot) SemanticDigest() (string, error) {
+	if e == nil {
+		return "", errors.New("nil editor snapshot")
+	}
+	var w blobcodec.Writer
+	w.PutString(editorDiskVersion)
+	if e.Profile != nil {
+		w.PutUvarint(e.Profile.Symbol.Seed)
+		w.PutString(e.Profile.ProfileHash)
+		w.PutString(e.Profile.RegistryHash)
+	}
+	w.PutBool(e.Contract.TupleAssembly)
+	w.PutBool(e.Contract.EnforcePlatform)
+	w.PutBool(e.Contract.IndexedUpdate)
+	w.PutBytes(e.Prefix)
+	// NOTE: deliberately NOT including e.Files (raw editorGen file hashes).
+	if err := w.PutStringMap(e.Types); err != nil { return "", err }
+	if err := blobcodec.PutUint64Values(&w, e.Reserved, func(_ uint64, v bool) error { w.PutBool(v); return nil }); err != nil { return "", err }
+	if err := blobcodec.PutUint64Values(&w, e.Props, func(_ uint64, p EditorProperty) error {
+		w.PutUvarint(p.Owner); w.PutUvarint(p.ID); w.PutString(p.Component); w.PutString(p.Name); w.PutString(p.Typ); w.PutString(p.Library); return nil
+	}); err != nil { return "", err }
+	if err := blobcodec.PutStringValues(&w, e.Enums, func(items map[string]alloc.EnumValue) error {
+		return blobcodec.PutStringValues(&w, items, func(v alloc.EnumValue) error {
+			w.PutString(v.Name); w.PutInt64(v.Integer); w.PutString(v.Str); w.PutBool(v.IsString)
+			w.PutUvarint(v.LocalType); w.PutString(v.Literal); w.PutString(v.Carrier); return nil
+		})
+	}); err != nil { return "", err }
+	if err := w.PutStringStringMap(e.EnumBases); err != nil { return "", err }
+	if err := w.PutStringMap(e.EnumStorage); err != nil { return "", err }
+	if err := PutUint64StringMap(&w, e.EnumTypes); err != nil { return "", err }
+	if err := w.PutStringMap(e.Components); err != nil { return "", err }
+	if err := putEditorEventMap(&w, e.Events); err != nil { return "", err }
+	if err := putEditorGraphMap(&w, e.Graphs); err != nil { return "", err }
+	if err := putEditorGraphMap(&w, e.GraphIDs); err != nil { return "", err }
+	nodes := 0
+	if err := w.PutDeclarationFiles(e.DeclarationFiles, &nodes); err != nil { return "", err }
+	sum := sha256.Sum256(w.Buf)
+	return hex.EncodeToString(sum[:]), nil
 }
 
 func encodeEditorSnapshot(e *EditorSnapshot, keySalt string) ([]byte, error) {
