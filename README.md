@@ -1,13 +1,12 @@
 # craftland-toolchain
 
-Monorepo mới cho toolchain Craftland Studio/Free Fire UGC:
+Monorepo cho toolchain Craftland Studio / Free Fire UGC.
 
-- **compiler/** — compiler FCG tất định, có incremental/parallelism/cache, thay dần compiler stock.
-- **wrapper/** — adapter mỏng thay slot `fccompile_external.exe` của Studio.
-- **tools/** — CLI `crafttool` cho bootstrap/verify/pin/release.
-- **asar/**, **patchmod/**, **devtools/** — các unit riêng cho ASAR/loader, mod và formatter/lint/extension.
-- **lab/** — oracle, differential, benchmark, thử nghiệm; không ship production.
-- **.agents/** — kế hoạch, quyết định, ngữ cảnh, bằng chứng.
+- **compiler/** - compiler FCG deterministic, có incremental/parallelism/cache; thay thế compiler stock.
+- **tools/** - CLI `crafttool` cho bootstrap/verify/pin/release; có `tools/devtools/` cho script hỗ trợ.
+- **asar/** - unit ASAR/loader/runtime/specs.
+- **lab/** - oracle, differential, benchmark, thử nghiệm; không ship production.
+- **.agents/** - kế hoạch, quyết định, ngữ cảnh, bằng chứng.
 
 Repo `craftland-patcher` cũ đã **đóng băng** làm oracle/tham chiếu; xem [`.agents/archived/OLD-REPO.md`](.agents/archived/OLD-REPO.md).
 
@@ -23,11 +22,11 @@ Repo `craftland-patcher` cũ đã **đóng băng** làm oracle/tham chiếu; xem
 | Tool | Version                                                    |
 | ---- | ---------------------------------------------------------- |
 | Go   | 1.27.5 (theo `compiler/go.mod`, `tools/go.mod`, `go.work`) |
-| Node | >= 24 (đã kiểm với 24.22.3)                                |
-| npm  | 12.x (đã kiểm với 12.0.2)                                  |
-| Git  | bất kỳ bản hiện đại                                        |
+| Node | >= 24                                                      |
+| npm  | 12.x                                                       |
+| Git  | bản mới                                                    |
 
-Go dùng stdlib-only; Node chỉ cần cho prettier/asar/devtools. Python không cần cho production.
+Go dùng stdlib-only; Node chỉ cần cho prettier/asar.
 
 ## Bắt đầu
 
@@ -52,28 +51,28 @@ go build -o out/crafttool.exe ./tools/cmd/crafttool
 | ---------------------------------------------------- | --------------------------------------------------------------------------------- |
 | `crafttool doctor`                                   | In version Go/Node/npm/git và kiểm file bắt buộc                                  |
 | `crafttool bootstrap`                                | Kiểm toolchain + `npm ci`                                                         |
-| `crafttool verify`                                   | `gofmt` + `go vet` + `go test` + prettier check (T1)                              |
+| `crafttool verify`                                   | `gofmt` + `go vet` + `go test` + prettier (formatter warn, lint/test fail)        |
 | `crafttool verify --skip-format`                     | Bỏ prettier khi chỉ cần test Go                                                   |
 | `crafttool bench [--project DIR] [--bench NAME]`     | Chạy benchmark Go trong `compiler` (`BenchmarkCompileProject` khi có `--project`) |
 | `crafttool parity [--project DIR] [--editorgen DIR]` | Chạy corpus/project parity tests với stock                                        |
 | `crafttool cache <stats\|clean\|prune> [--root DIR]` | Quản lý L3 bundle cache qua `compiler/cmd/fccache`                                |
 | `crafttool version`                                  | In version repo (`VERSION`)                                                       |
 
-`compiler/cmd/fcbackend` nhận flag `-root -assets -editorGen -compiler -toolchain -out -workers -debug -optimize -cache -proof -kind -profiles -dialect` (env `FC_BACKEND_*` tương ứng, flag thắng env, env thắng default; `-parseCache` là alias tương thích của `-cache`). `<cache>/l1` là L1/L2; cache đĩa L3 dùng `fccache`/`crafttool cache`. Wrapper vẫn là đường runtime Studio mỏng; các knob chẩn đoán nằm ở `fcbackend`/`crafttool`.
+`compiler/cmd/fccompiler` là binary hợp nhất: slot Studio (argv `-i/-o/-e/-s/-g/-bnd`) + dev CLI (flag > `FC_BACKEND_*` > default). `<cache>/l1` là L1/L2; cache đĩa L3 dùng `fccache`/`crafttool cache`. Slot adapter Studio nằm trong `compiler/internal/studiowrap`.
 
 ## Cấu trúc và boundary
 
 - `compiler/` chỉ phụ thuộc stdlib + package nội bộ; `contract`/`dialect`/`compwire` là leaf.
-- `wrapper/` chỉ dùng contract/API backend; không chứa thuật toán compiler/cache.
+- Slot adapter Studio nằm trong `compiler/internal/studiowrap` và dùng contract/API backend.
 - `tools/` orchestrate bằng subprocess, không import domain compiler/ASAR.
 - Go và JS/TS giao tiếp qua artifact JSON/CLI; không import chéo ngôn ngữ.
-- Mỗi unit có test/version/release riêng; `release/` giữ manifest pin chéo.
+- Mỗi unit có test/version riêng; dùng `CHANGELOG.md` + git history cho release notes.
 
 ## Nguyên tắc
 
 - Tất định: mọi thứ sort trước khi hash/ghi; worker count không đổi output.
 - ID/slot chỉ sinh ở allocator; cache trước ID là dữ liệu biểu tượng.
-- Cache exact bundle phải key đầy đủ + verify + producer namespace; sai → fail-closed.
+- Cache exact bundle phải key đầy đủ + verify + producer namespace; sai => fail-closed.
 - Publish luôn stock direct cho tới khi package runtime gate xanh.
 - Không có test/oracle = chưa xong.
 

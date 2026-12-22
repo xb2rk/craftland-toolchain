@@ -25,7 +25,7 @@ Chạy từ repo với đường dẫn snapshot, compiler và file sửa tương
 ```powershell
 go build -o ./out/fcwrap.exe ./wrapper/cmd/fcwrap
 $stock = Join-Path $env:LOCALAPPDATA 'Programs/Craftland Studio/resources/LocalData/Utilities/UGCLanguage/release/fccompile_external_OB56.exe'
-./devtools/check-ob56-shadow.ps1 -Wrapper ./out/fcwrap.exe -Stock $stock -Snapshot 'C:/snapshots/PlantsVsZombiesFCC' -EditFile 'Scripts/Components/Client_PlantEntity.fcg' -Evidence ./evidence/ob56-pvz-shadow -DebugCompile -Concurrency
+./tools/tools/devtools/check-ob56-shadow.ps1 -Wrapper ./out/fcwrap.exe -Stock $stock -Snapshot 'C:/snapshots/PlantsVsZombiesFCC' -EditFile 'Scripts/Components/Client_PlantEntity.fcg' -Evidence ./evidence/ob56-pvz-shadow -DebugCompile -Concurrency
 ```
 
 `drill.jsonl` ghi kết quả từng ca. `shadow.jsonl` ghi canonical diff và thời gian candidate/compare. `telemetry.jsonl` ghi route, key và exit status. `*.stderr.log` giữ profile compiler và `*.stdout.log` giữ output stock. Đây là gate CLI dùng invocation kiểu Studio. Gate Run Game còn cần route từ Studio và smoke runtime thực tế.
