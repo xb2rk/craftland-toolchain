@@ -13,6 +13,7 @@ import (
 
 	"craftland/compiler/contract"
 	"craftland/compiler/internal/dialect"
+	"craftland/compiler/internal/emit"
 )
 
 func TestCompileMiniEndToEnd(t *testing.T) {
@@ -44,7 +45,7 @@ func TestCompileMiniEndToEnd(t *testing.T) {
 		GraphID2Path map[string]string
 		ScriptDepend map[string]json.RawMessage
 	}
-	if err := json.Unmarshal(bundle.Files[scriptManifestFileName], &manifest); err != nil {
+	if err := json.Unmarshal(bundle.Files[emit.ScriptManifestFileName], &manifest); err != nil {
 		t.Fatalf("manifest: %v", err)
 	}
 	wantPaths := map[string]bool{
@@ -113,8 +114,8 @@ func TestCompileImplicitEnumsFixture(t *testing.T) {
 	if !bundle.Validation.Valid {
 		t.Fatalf("validator rejected bundle: %+v", bundle.Validation)
 	}
-	var manifest scriptManifest
-	if err := json.Unmarshal(bundle.Files[scriptManifestFileName], &manifest); err != nil {
+	var manifest emit.ScriptManifest
+	if err := json.Unmarshal(bundle.Files[emit.ScriptManifestFileName], &manifest); err != nil {
 		t.Fatalf("manifest: %v", err)
 	}
 	raw, ok := manifest.ElementEnumValueIDs["29"]

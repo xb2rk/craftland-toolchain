@@ -7,6 +7,7 @@ package compiler
 
 import (
 	"craftland/compiler/internal/blobcodec"
+	"craftland/compiler/internal/emit"
 	"craftland/compiler/internal/loader"
 	"os"
 	"path/filepath"
@@ -23,7 +24,7 @@ func builtinDiskKey(key builtinCacheKey) string {
 }
 
 func parseBuiltinIndex(toolchainDir string) (*loader.BuiltinSymbol, error) {
-	bs, err := loadBuiltinSymbol(filepath.Join(toolchainDir, "BuiltinSymbol.json"))
+	bs, err := emit.LoadBuiltinSymbol(filepath.Join(toolchainDir, "BuiltinSymbol.json"))
 	if err != nil {
 		return nil, err
 	}
@@ -39,7 +40,7 @@ func loadBuiltinIndexFromDisk(toolchainDir string, key builtinCacheKey, disk *bl
 		if data, err := disk.Get(dk); err == nil {
 			if payload, err := blobcodec.DecodeDiskEntry(builtinDiskMagic, builtinDiskFormat, data, dk); err == nil {
 				if bs, err := loader.DecodeBuiltinSymbol(payload); err == nil &&
-					validateBuiltinScalars(bs) == nil && validateIntrinsics(bs) == nil {
+					emit.ValidateBuiltinScalars(bs) == nil && emit.ValidateIntrinsics(bs) == nil {
 					return bs, nil
 				}
 			}

@@ -1,6 +1,7 @@
 package compiler
 
 import "craftland/compiler/internal/alloc"
+import "craftland/compiler/internal/carrier"
 import "craftland/compiler/internal/syntax"
 
 import "testing"
@@ -66,7 +67,7 @@ func TestStableSymbolIDsIndependentOfFileOrderAndAdditions(t *testing.T) {
 	dc := alloc.Allocate(allocIndexOf(mkIndex(extra)), 100017)
 	keyA := `List["int"]`
 	keyB := "runtime:thisEntity"
-	if da.InternType(keyA, "List", []uint64{scalarInt}) != dc.InternType(keyA, "List", []uint64{scalarInt}) {
+	if da.InternType(keyA, "List", []uint64{carrier.PinInt}) != dc.InternType(keyA, "List", []uint64{carrier.PinInt}) {
 		t.Fatal("derived ID changed after adding an unrelated symbol")
 	}
 	if da.InternType(keyB, "entity", nil) != dc.InternType(keyB, "entity", nil) {

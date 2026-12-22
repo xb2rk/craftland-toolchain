@@ -1,11 +1,11 @@
-package compiler
+package emit
 
 import (
 	"encoding/json"
 	"fmt"
 	"strings"
 
-	"craftland/compiler/internal/bind"
+	bindpkg "craftland/compiler/internal/bind"
 	wire "craftland/compiler/internal/compwire"
 	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/syntax"
@@ -20,8 +20,8 @@ const (
 // erased parameter carrier used by graph callers.
 var assemblyGenericFamily = map[string]uint64{"List": 1, "Map": 216}
 
-func (c *emitCtx) emitTupleDeclaration(decl syntax.Decl) (*wire.Msg, []*wire.Msg, *wire.Msg) {
-	id := c.alloc.Types[decl.Name]
+func (c *EmitCtx) emitTupleDeclaration(decl syntax.Decl) (*wire.Msg, []*wire.Msg, *wire.Msg) {
+	id := c.Alloc.Types[decl.Name]
 	typ := wire.NewMsg(map[int][]any{
 		1:                     wire.V64(assemblyTupleDeclare),
 		wire.UgcTypeFieldID:   wire.V64(id),
@@ -29,13 +29,13 @@ func (c *emitCtx) emitTupleDeclaration(decl syntax.Decl) (*wire.Msg, []*wire.Msg
 	})
 	var fields []*wire.Msg
 	var positions []uint64
-	binder := bind.GraphCtx{Editor: c.editor, Alloc: c.alloc, BS: c.bs, Idx: bindIndexOf(c.idx), Unresolved: c.unresolved,
-		File: c.file, Display: displayPath(c.file), TypeOperands: c.typeOperands}
+	binder := bindpkg.GraphCtx{Editor: c.Editor, Alloc: c.Alloc, BS: c.BS, Idx: c.Idx, Unresolved: c.Unresolved,
+		File: c.File, Display: displayPath(c.File), TypeOperands: c.TypeOperands}
 	for _, member := range decl.Members {
 		if member.Kind != "tuple-field" {
 			continue
 		}
-		pid := c.alloc.Props[decl.Name+"."+member.Name]
+		pid := c.Alloc.Props[decl.Name+"."+member.Name]
 		positions = append(positions, pid)
 		p := wire.NewMsg(map[int][]any{
 			wire.TypePropFieldID:   wire.V64(pid),
@@ -61,7 +61,7 @@ func (c *emitCtx) emitTupleDeclaration(decl syntax.Decl) (*wire.Msg, []*wire.Msg
 	})
 }
 
-func (c *emitCtx) assemblyPropertyTypeFor(t syntax.SourceType) uint64 {
+func (c *EmitCtx) assemblyPropertyTypeFor(t syntax.SourceType) uint64 {
 	id := c.typeIDOfSource(t)
 	if c.assemblyTypes == nil {
 		return id
@@ -70,22 +70,22 @@ func (c *emitCtx) assemblyPropertyTypeFor(t syntax.SourceType) uint64 {
 	return id
 }
 
-func (c *emitCtx) emitAssemblyGeneric(id uint64) {
+func (c *EmitCtx) emitAssemblyGeneric(id uint64) {
 	if c.assemblyTypes[id] != nil {
 		return
 	}
 	for _, family := range assemblyGenericFamily {
 		if id == family {
-			c.assemblyTypes[id] = assemblyGeneric(id, family, nil)
+			c.assemblyTypes[id] = AssemblyGeneric(id, family, nil)
 			return
 		}
 	}
-	for _, typ := range c.alloc.DerivedTable() {
+	for _, typ := range c.Alloc.DerivedTable() {
 		family := assemblyGenericFamily[typ.Kind]
 		if typ.ID != id || family == 0 || len(typ.Parts) == 0 {
 			continue
 		}
-		c.assemblyTypes[id] = assemblyGeneric(id, family, typ.Parts)
+		c.assemblyTypes[id] = AssemblyGeneric(id, family, typ.Parts)
 		for _, part := range typ.Parts {
 			c.emitAssemblyGeneric(part)
 		}
@@ -93,7 +93,7 @@ func (c *emitCtx) emitAssemblyGeneric(id uint64) {
 	}
 }
 
-func assemblyGeneric(id, family uint64, parts []uint64) *wire.Msg {
+func AssemblyGeneric(id, family uint64, parts []uint64) *wire.Msg {
 	fields := map[int][]any{
 		1:                           wire.V64(assemblyGenericDeclare),
 		wire.UgcTypeFieldID:         wire.V64(id),
@@ -107,7 +107,7 @@ func assemblyGeneric(id, family uint64, parts []uint64) *wire.Msg {
 	return wire.NewMsg(fields)
 }
 
-func bindAssemblyGenerics(assemblies map[string]*wire.Msg, ids bindings, bs *loader.BuiltinSymbol) error {
+func BindAssemblyGenerics(assemblies map[string]*wire.Msg, ids bindpkg.Bindings, bs *loader.BuiltinSymbol) error {
 	generics := map[uint64]*wire.Msg{}
 	for _, asm := range assemblies {
 		for _, t := range wire.MsgList(wire.MsgFirst(asm, wire.AssemblyFieldCustomTypeMap), wire.TypeTreeFieldTypeMap) {
@@ -140,13 +140,13 @@ func bindAssemblyGenerics(assemblies map[string]*wire.Msg, ids bindings, bs *loa
 			}
 		}
 	}
-	for id, name := range ids[typeSpace] {
+	for id, name := range ids[bindpkg.TypeSpace] {
 		text[id] = name
 	}
 	active := map[uint64]bool{}
 	bindName := func(id uint64, family string, parts []string) (string, error) {
 		sig, _ := json.Marshal(parts)
-		if err := ids.Bind(typeSpace, id, "struct:"+family+string(sig)); err != nil {
+		if err := ids.Bind(bindpkg.TypeSpace, id, "struct:"+family+string(sig)); err != nil {
 			return "", err
 		}
 		return family + "<" + strings.Join(parts, ",") + ">", nil
@@ -173,7 +173,7 @@ func bindAssemblyGenerics(assemblies map[string]*wire.Msg, ids bindings, bs *loa
 			text[id] = name
 			return name, nil
 		}
-		if t == nil || ids[typeSpace][id] != "" {
+		if t == nil || ids[bindpkg.TypeSpace][id] != "" {
 			if name := text[id]; name != "" {
 				return name, nil
 			}

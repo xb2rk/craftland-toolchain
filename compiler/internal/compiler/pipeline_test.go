@@ -10,6 +10,7 @@ import (
 	"craftland/compiler/internal/alloc"
 	"craftland/compiler/internal/bind"
 	wire "craftland/compiler/internal/compwire"
+	"craftland/compiler/internal/emit"
 	"craftland/compiler/internal/loader"
 )
 
@@ -120,13 +121,13 @@ func TestEmitAssemblySynthetic(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx := &emitCtx{
-		file: "Comp.fcc", idx: idx, alloc: alloc.Allocate(allocIndexOf(idx), 100010), unresolved: map[string]bool{},
-		bs: &loader.BuiltinSymbol{TypesByName: map[string]uint64{"int": 3, "string": 5}},
+	ctx := &emit.EmitCtx{
+		File: "Comp.fcc", Idx: bindIndexOf(idx), Alloc: alloc.Allocate(allocIndexOf(idx), 100010), Unresolved: map[string]bool{},
+		BS: &loader.BuiltinSymbol{TypesByName: map[string]uint64{"int": 3, "string": 5}},
 	}
-	asm := emitAssemblyForFile(idx.Files["Comp.fcc"], ctx)
-	if asm == nil || wire.MsgStr(asm, 5) != "./Assets/Comp.fcc" || len(ctx.unresolved) != 0 {
-		t.Fatalf("invalid assembly or unresolved declarations: %v", ctx.unresolved)
+	asm := emit.EmitAssemblyForFile(idx.Files["Comp.fcc"], ctx)
+	if asm == nil || wire.MsgStr(asm, 5) != "./Assets/Comp.fcc" || len(ctx.Unresolved) != 0 {
+		t.Fatalf("invalid assembly or unresolved declarations: %v", ctx.Unresolved)
 	}
 	tree := wire.MsgFirst(asm, wire.AssemblyFieldCustomTypeMap)
 	types := wire.MsgList(tree, wire.TypeTreeFieldTypeMap)

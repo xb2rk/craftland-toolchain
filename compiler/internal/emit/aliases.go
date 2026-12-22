@@ -1,4 +1,4 @@
-package compiler
+package emit
 
 import (
 	"strconv"
@@ -8,7 +8,7 @@ import (
 	"craftland/compiler/internal/syntax"
 )
 
-func (c *emitCtx) emitAlias(d syntax.Decl) []*wire.Msg {
+func (c *EmitCtx) emitAlias(d syntax.Decl) []*wire.Msg {
 	var entries []*wire.Msg
 	var emit func(*syntax.Node, uint64, string, string)
 	emit = func(node *syntax.Node, id uint64, name, site string) {
@@ -16,28 +16,28 @@ func (c *emitCtx) emitAlias(d syntax.Decl) []*wire.Msg {
 		field := wire.UgcTypeFieldAcceptTypeIDs
 		var refs []uint64
 		if op == "" {
-			refs = append(refs, c.typeIDOfSource(syntax.SourceType{Text: leaf, File: c.file, Node: node}))
+			refs = append(refs, c.typeIDOfSource(syntax.SourceType{Text: leaf, File: c.File, Node: node}))
 		} else {
 			if op == "&" {
 				field = wire.UgcTypeFieldBaseTypeIDs
 			}
 			for i, child := range children {
 				if _, childType, _ := bind.AliasNode(child); childType != "" {
-					refs = append(refs, c.typeIDOfSource(syntax.SourceType{Text: childType, File: c.file, Node: child}))
+					refs = append(refs, c.typeIDOfSource(syntax.SourceType{Text: childType, File: c.File, Node: child}))
 				} else {
 					childSite := site + "/" + strconv.Itoa(i)
-					childID := c.alloc.StableID("alias", childSite)
+					childID := c.Alloc.StableID("alias", childSite)
 					emit(child, childID, "", childSite)
 					refs = append(refs, childID)
 				}
 			}
 		}
-		m := msg(map[int][]any{wire.UgcTypeFieldDeclare: v64(4), wire.UgcTypeFieldID: v64(id), field: {refs}})
+		m := wire.NewMsg(map[int][]any{wire.UgcTypeFieldDeclare: wire.V64(4), wire.UgcTypeFieldID: wire.V64(id), field: {refs}})
 		if name != "" {
-			m.V[wire.UgcTypeFieldName] = s1(name)
+			m.V[wire.UgcTypeFieldName] = wire.S1(name)
 		}
 		entries = append(entries, m)
 	}
-	emit(d.AliasExpr, c.alloc.Types[d.Name], d.Name, d.File+"#"+d.Name)
+	emit(d.AliasExpr, c.Alloc.Types[d.Name], d.Name, d.File+"#"+d.Name)
 	return entries
 }

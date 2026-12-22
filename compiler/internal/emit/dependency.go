@@ -1,4 +1,4 @@
-package compiler
+package emit
 
 // Declaration dependency closure and per-graph manifest rows.
 
@@ -10,11 +10,13 @@ import (
 	"strings"
 
 	"craftland/compiler/internal/alloc"
+	"craftland/compiler/internal/bind"
 	wire "craftland/compiler/internal/compwire"
+	"craftland/compiler/internal/generation"
 	"craftland/compiler/internal/loader"
 )
 
-type dependencyRow struct {
+type DependencyRow struct {
 	Scripts          []string
 	ComponentItems   []uint64
 	PartialPropItems map[string][]uint64
@@ -22,22 +24,22 @@ type dependencyRow struct {
 	EventItems       []uint64
 }
 
-type scriptManifest struct {
-	ScriptDepend        map[string]dependencyRow
+type ScriptManifest struct {
+	ScriptDepend        map[string]DependencyRow
 	ModuleDepend        []string
 	ForceExportScripts  map[string][]string
 	GraphID2Path        map[string]string
 	ElementEnumValueIDs map[string]json.RawMessage
 }
 
-type bundleBuilder struct {
-	editor                    *loader.EditorSnapshot
-	alloc                     *alloc.Allocator
+type Builder struct {
+	Editor                    *loader.EditorSnapshot
+	Alloc                     *alloc.Allocator
 	graphs, assemblies        map[string]*wire.Msg // source-relative keys
 	graphBytes, assemblyBytes map[string][]byte
-	manifest                  scriptManifest
-	bindings                  bindings
-	diagnostics               map[string]bool
+	manifest                  ScriptManifest
+	bindings                  bind.Bindings
+	Diagnostics               map[string]bool
 	root                      string
 	sourceDigests             map[string]string
 }
@@ -53,11 +55,11 @@ type dependencyIndex struct {
 	propertyNames                    map[uint64]string
 }
 
-func buildDependencyIndex(asms map[string]*wire.Msg, e *loader.EditorSnapshot, ids bindings) (dependencyIndex, error) {
+func buildDependencyIndex(asms map[string]*wire.Msg, e *loader.EditorSnapshot, ids bind.Bindings) (dependencyIndex, error) {
 	d := dependencyIndex{
 		props: map[uint64]propertyEdge{}, compPaths: map[uint64]string{},
 		enumPaths: map[uint64]string{}, eventPaths: map[uint64]string{},
-		propertyNames: ids[propSpace],
+		propertyNames: ids[bind.PropSpace],
 	}
 	for _, id := range e.Components {
 		d.compPaths[id] = ""
@@ -76,13 +78,13 @@ func buildDependencyIndex(asms map[string]*wire.Msg, e *loader.EditorSnapshot, i
 		tree := wire.MsgFirst(asm, wire.AssemblyFieldCustomTypeMap)
 		for _, c := range wire.MsgList(tree, wire.TypeTreeFieldComponents) {
 			owner, _ := wire.MsgVar(c, wire.TypeCompFieldID)
-			if ids[tupleSpace][owner] != "" {
+			if ids[bind.TupleSpace][owner] != "" {
 				continue
 			}
 			d.compPaths[owner] = file
 			for _, pid := range wire.MsgPacked(c, wire.TypeCompFieldProps) {
-				ownerName := ids[typeSpace][owner]
-				name, ok := strings.CutPrefix(ids[propSpace][pid], ownerName+".")
+				ownerName := ids[bind.TypeSpace][owner]
+				name, ok := strings.CutPrefix(ids[bind.PropSpace][pid], ownerName+".")
 				if old, dup := d.props[pid]; !ok || (dup && (old.owner != owner || old.name != name)) {
 					return d, fmt.Errorf("conflicting property binding %d for component %s", pid, ownerName)
 				}
@@ -101,8 +103,8 @@ func buildDependencyIndex(asms map[string]*wire.Msg, e *loader.EditorSnapshot, i
 	return d, nil
 }
 
-func (d dependencyIndex) graphRow(g *wire.Msg, roles map[uint64]operandRole, e *loader.EditorSnapshot, facts *alloc.Facts) (dependencyRow, error) {
-	row := dependencyRow{}
+func (d dependencyIndex) graphRow(g *wire.Msg, roles map[uint64]generation.OperandRole, e *loader.EditorSnapshot, facts *alloc.Facts) (DependencyRow, error) {
+	row := DependencyRow{}
 	comps, enums, events := map[uint64]bool{}, map[uint64]bool{}, map[uint64]bool{}
 	props := map[uint64]map[uint64]bool{}
 	addProperty := func(id, owner uint64) error {
@@ -124,7 +126,7 @@ func (d dependencyIndex) graphRow(g *wire.Msg, roles map[uint64]operandRole, e *
 		props[p.owner][id] = true
 		return nil
 	}
-	var visit func(*wire.Msg, string, operandRole) error
+	var visit func(*wire.Msg, string, generation.OperandRole) error
 	if facts != nil {
 		for id := range facts.Events {
 			if _, known := d.eventPaths[id]; !known {
@@ -155,7 +157,7 @@ func (d dependencyIndex) graphRow(g *wire.Msg, roles map[uint64]operandRole, e *
 			}
 		}
 	}
-	visit = func(m *wire.Msg, schema string, parent operandRole) error {
+	visit = func(m *wire.Msg, schema string, parent generation.OperandRole) error {
 		if m == nil {
 			return nil
 		}
@@ -167,14 +169,14 @@ func (d dependencyIndex) graphRow(g *wire.Msg, roles map[uint64]operandRole, e *
 		}
 		op, _ := wire.MsgVar(m, wire.FuncCallerFieldType)
 		for field, vs := range m.V {
-			k := fieldKey{schema, field}
+			k := wire.FieldKey{Schema: schema, Field: field}
 			for i, v := range vs {
 				var numbers []uint64
 				switch value := v.(type) {
 				case *wire.Msg:
 					role := parent
 					if schema == "FuncCaller" {
-						role = operandRole{}
+						role = generation.OperandRole{}
 						if special, ok := roles[op]; ok && field == wire.FuncCallerFieldParams && special.Position == i {
 							role = special
 						}
@@ -188,7 +190,7 @@ func (d dependencyIndex) graphRow(g *wire.Msg, roles map[uint64]operandRole, e *
 					numbers = value
 				}
 				for _, id := range numbers {
-					if idFields[k] == typeSpace {
+					if wire.IDFields[k] == string(bind.TypeSpace) {
 						if _, known := d.compPaths[id]; known && id >= e.Profile.Profile.Floor {
 							comps[id] = true
 						}
@@ -212,7 +214,7 @@ func (d dependencyIndex) graphRow(g *wire.Msg, roles map[uint64]operandRole, e *
 		}
 		return nil
 	}
-	if err := visit(g, "Graph", operandRole{}); err != nil {
+	if err := visit(g, "Graph", generation.OperandRole{}); err != nil {
 		return row, err
 	}
 	row.ComponentItems = sortedIDs(comps)
@@ -254,9 +256,9 @@ func sortedIDs(m map[uint64]bool) []uint64 {
 	return ids
 }
 
-func newManifest() scriptManifest {
-	return scriptManifest{
-		ScriptDepend: map[string]dependencyRow{}, GraphID2Path: map[string]string{},
+func newManifest() ScriptManifest {
+	return ScriptManifest{
+		ScriptDepend: map[string]DependencyRow{}, GraphID2Path: map[string]string{},
 		ForceExportScripts: map[string][]string{}, ElementEnumValueIDs: map[string]json.RawMessage{},
 	}
 }

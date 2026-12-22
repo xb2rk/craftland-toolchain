@@ -51,3 +51,31 @@ func ValidateCandidate(m *Msg, schema string) error {
 	}
 	return nil
 }
+
+// FieldKey identifies one wire field by schema and field number.
+type FieldKey struct {
+	Schema string
+	Field  int
+}
+
+// IDFields maps every ID-carrying field to its canonical ID space,
+// generated from IDFieldSpaces (single source beside Schemas).
+var IDFields = buildIDFields()
+
+func buildIDFields() map[FieldKey]string {
+	out := make(map[FieldKey]string, 24)
+	for schema, fields := range IDFieldSpaces {
+		for num, space := range fields {
+			out[FieldKey{schema, num}] = space
+		}
+	}
+	return out
+}
+
+// UnorderedFields lists collections whose element order is immaterial
+// in the stock contract.
+var UnorderedFields = map[FieldKey]bool{
+	{"Assembly", AssemblyFieldCustomEnumData}: true, {"Assembly", AssemblyFieldCustomEventData}: true, {"Assembly", AssemblyFieldCustomAPIData}: true,
+	{"TypeTree", TypeTreeFieldTypeMap}: true, {"TypeTree", TypeTreeFieldCmpProps}: true, {"TypeTree", TypeTreeFieldComponents}: true, {"TypeComp", TypeCompFieldProps}: true,
+	{"Graph", GraphFieldVariables}: true, {"Graph", GraphFieldFunctions}: true,
+}

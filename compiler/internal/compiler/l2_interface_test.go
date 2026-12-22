@@ -5,6 +5,7 @@ import (
 
 	"craftland/compiler/contract"
 	"craftland/compiler/internal/alloc"
+	"craftland/compiler/internal/emit"
 	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/syntax"
 )
@@ -40,7 +41,7 @@ func TestL2InterfaceDigestLogicBoundaryAndIdentitySensitivity(t *testing.T) {
 	asm := map[string][]byte{"A.fcc": []byte("asm")}
 	roles := map[uint64]operandRole{7: {Space: "event", Position: 1}}
 	digest := func(identity contract.BundleIdentity, idx *ProjectIndex) string {
-		return l2InterfaceDigest(identity, e, roles, idx, al, asm)
+		return emit.L2InterfaceDigest(identity, e, roles, bindIndexOf(idx), al, asm)
 	}
 	base := digest(baseID, mkIndex("body-1", "sig-1", 10, false))
 	if got := digest(baseID, mkIndex("body-2", "sig-1", 10, false)); got != base {

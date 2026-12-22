@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"craftland/compiler/contract"
+	"craftland/compiler/internal/emit"
 	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/snapshot"
 	"craftland/compiler/internal/testenv"
@@ -54,7 +55,7 @@ func BenchmarkLoadBuiltinIndexHermeticCold(b *testing.B) {
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		bs, err := loadBuiltinSymbol(filepath.Join(tc.Dir, "BuiltinSymbol.json"))
+		bs, err := emit.LoadBuiltinSymbol(filepath.Join(tc.Dir, "BuiltinSymbol.json"))
 		if err != nil {
 			b.Fatal(err)
 		}
@@ -207,7 +208,7 @@ func BenchmarkLoadBuiltinIndexPinnedCold(b *testing.B) {
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		bs, err := loadBuiltinSymbol(filepath.Join(toolchainDir, "BuiltinSymbol.json"))
+		bs, err := emit.LoadBuiltinSymbol(filepath.Join(toolchainDir, "BuiltinSymbol.json"))
 		if err != nil {
 			b.Fatal(err)
 		}

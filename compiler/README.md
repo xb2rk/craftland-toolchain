@@ -35,6 +35,7 @@ compiler/
    ├─ parser/                # grammar + antlr runtime (vendored) + lexer/gen (generated; chỉ đổi import path khi regen)
    ├─ parallel/              # worker pool tất định không mang type compiler (D-047)
    ├─ bind/                  # graph bind + lowering + symbol phase (GraphCtx/BoundGraph, V2-3e-3b)
+   ├─ emit/                  # assembly + bundle emission (EmitCtx/Builder/GenerateBundle/Profile, V2-4b)
    ├─ compiler/              # pipeline: index, L1/L2 cache, emit/bundle assembly, manifest, api (emit zone move ở V2-4)
    └─ validate/              # validator độc lập (không import compiler/emit)
 ```

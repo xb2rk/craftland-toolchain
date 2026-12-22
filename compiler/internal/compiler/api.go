@@ -7,7 +7,9 @@ import (
 	"strings"
 
 	"craftland/compiler/contract"
+	"craftland/compiler/internal/bind"
 	"craftland/compiler/internal/dialect"
+	"craftland/compiler/internal/emit"
 	"craftland/compiler/internal/generation"
 	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/snapshot"
@@ -72,9 +74,9 @@ func (b *Backend) CompileForParity(ctx context.Context, in contract.PreparedInpu
 }
 
 func (b *Backend) compile(ctx context.Context, in contract.PreparedInputs, opts contract.CompileOptions, paritySource **ParitySourceIndex) (contract.VerifiedBundle, error) {
-	profile := startBundleProfile()
-	defer profile.report()
-	start := profile.start()
+	profile := emit.StartProfile()
+	defer profile.Report()
+	start := profile.Start()
 	identity := in.Identity(contract.GeneratorName, contract.GeneratorVersion, contract.ValidatorVersion)
 	fail := func(err error, diags []contract.Diagnostic) (contract.VerifiedBundle, error) {
 		return contract.VerifiedBundle{
@@ -103,7 +105,7 @@ func (b *Backend) compile(ctx context.Context, in contract.PreparedInputs, opts 
 		}
 	}
 	genCtx, err := snapshot.VerifyWithContextRegistryContext(ctx, in, registry)
-	profile.record("verifySnapshot", start)
+	profile.Record("verifySnapshot", start)
 	if err != nil {
 		return fail(err, nil)
 	}
@@ -137,13 +139,13 @@ func (b *Backend) compile(ctx context.Context, in contract.PreparedInputs, opts 
 		graphCache = openL2GraphCache(parseCache)
 	}
 
-	start = profile.start()
+	start = profile.Start()
 	editor, err := loader.LoadEditorSnapshot(genCtx, loader.EmitterContract{
 		TupleAssembly:   d.Features.TupleAssembly,
 		EnforcePlatform: d.Features.EnforcePlatform,
 		IndexedUpdate:   d.Features.IndexedUpdate,
 	}, in.EditorGenDir, parseCache.sub("_editorgen"), loader.EditorGenKeySalt(in.EditorGenFiles))
-	profile.record("loadEditor", start)
+	profile.Record("loadEditor", start)
 	if err != nil {
 		return fail(err, nil)
 	}
@@ -157,17 +159,17 @@ func (b *Backend) compile(ctx context.Context, in contract.PreparedInputs, opts 
 	if toolchainDir == "" {
 		toolchainDir = filepath.Dir(in.CompilerPath)
 	}
-	start = profile.start()
+	start = profile.Start()
 	bs, err := loadBuiltinIndexContext(ctx, toolchainDir, builtinCacheKey{
 		compilerHash:  in.CompilerHash,
 		librariesHash: in.LibrariesHash,
 		mirrorHash:    in.MirrorHash,
 	}, parseCache.sub("_builtin"))
-	profile.record("loadBuiltin", start)
+	profile.Record("loadBuiltin", start)
 	if err != nil {
 		return fail(err, nil)
 	}
-	roles, err := builtinOperandRoles(bs, profileOperandRoles(editor.Profile))
+	roles, err := builtinOperandRoles(bs, editor.Profile.Roles())
 	if err != nil {
 		return fail(err, nil)
 	}
@@ -175,28 +177,30 @@ func (b *Backend) compile(ctx context.Context, in contract.PreparedInputs, opts 
 	if err != nil {
 		return fail(err, nil)
 	}
-	start = profile.start()
-	bundle, err := generateBundleModeContext(ctx, idx, in.AssetsDir, bs, editor, roles, b.registry, in.Debug, workers, identity, graphCache)
-	profile.record("generateBundle", start)
+	start = profile.Start()
+	bi := bindIndexOf(idx)
+	bi.Declarations = bind.NewDeclarationRegistry(&idx.ProjectIndex, bs, editor)
+	bundle, err := emit.GenerateBundle(emit.BundleInput{Ctx: ctx, Index: bi, Profile: profile, Root: in.AssetsDir, BS: bs, Editor: editor, Roles: roles, Registry: b.registry, Debug: in.Debug, Workers: workers, Identity: identity, GraphCache: graphCacheAdapterOf(graphCache)})
+	profile.Record("generateBundle", start)
 	if err != nil {
 		return fail(err, nil)
 	}
 	if err := ctx.Err(); err != nil {
 		return fail(err, nil)
 	}
-	if len(bundle.diagnostics) != 0 {
-		diags := diagnosticsFromRaw(bundle.diagnostics)
+	if len(bundle.Diagnostics) != 0 {
+		diags := diagnosticsFromRaw(bundle.Diagnostics)
 		return fail(&CompileError{Diagnostics: diags}, diags)
 	}
-	start = profile.start()
-	files, err := bundle.materializeFiles()
-	profile.record("materializeFiles", start)
+	start = profile.Start()
+	files, err := bundle.MaterializeFiles()
+	profile.Record("materializeFiles", start)
 	if err != nil {
 		return fail(err, nil)
 	}
-	start = profile.start()
+	start = profile.Start()
 	proof := contract.ProofFor(identity, files)
-	profile.record("proof", start)
+	profile.Record("proof", start)
 	editorDecl := generation.EditorDeclarations{
 		Components: make(map[uint64]string, len(editor.Components)),
 		Enums:      editor.EnumTypes,
@@ -220,13 +224,13 @@ func (b *Backend) compile(ctx context.Context, in contract.PreparedInputs, opts 
 		}
 		editorDecl.Graphs[id] = fields
 	}
-	start = profile.start()
+	start = profile.Start()
 	verdict := validate.Validate(validate.Options{
 		Files: files, Identity: identity, Proof: proof,
 		Context: editor.Profile, EditorGenDir: in.EditorGenDir, Editor: editorDecl,
 		Workers: workers,
 	})
-	profile.record("validate", start)
+	profile.Record("validate", start)
 	out := contract.VerifiedBundle{
 		Identity:        identity,
 		Producer:        contract.GeneratorName,

@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"craftland/compiler/contract"
+	"craftland/compiler/internal/emit"
 	"craftland/compiler/internal/testenv"
 )
 
@@ -170,8 +171,8 @@ func TestHermeticCompileImplicitEnums(t *testing.T) {
 	if !bundle.Validation.Valid {
 		t.Fatalf("validator rejected bundle: %+v", bundle.Validation)
 	}
-	var manifest scriptManifest
-	if err := json.Unmarshal(bundle.Files[scriptManifestFileName], &manifest); err != nil {
+	var manifest emit.ScriptManifest
+	if err := json.Unmarshal(bundle.Files[emit.ScriptManifestFileName], &manifest); err != nil {
 		t.Fatalf("manifest: %v", err)
 	}
 	raw, ok := manifest.ElementEnumValueIDs["29"]

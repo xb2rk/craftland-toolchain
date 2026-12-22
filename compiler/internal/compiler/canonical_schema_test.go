@@ -10,24 +10,24 @@ import (
 // payload values rather than remappable IDs. VarValue.Int64Value is
 // classified by inherited operand role in canonical.key, not idFields.
 var nonIDVarFields = map[fieldKey]bool{
-	{"Graph", 6}:         true, // declare flags
-	{"FuncCaller", 6}:    true, // UseUpvalue
-	{"FuncDefParam", 1}:  true, // IsUpvalue
-	{"VarValue", 1}:      true, // IsList
-	{"VarValue", 4}:      true, // BoolValue payload
-	{"VarValue", 5}:      true, // IntValue payload
-	{"VarValue", 13}:     true, // IsMap
-	{"VarValue", 15}:     true, // IsFuncPoint
-	{"VarValue", 16}:     true, // IsInt64
-	{"VarValue", 17}:     true, // inherited-space Int64Value (see canonical.key)
-	{"BigFloatValue", 1}: true, // Mantissa payload
-	{"BigFloatValue", 2}: true, // Exponent payload
-	{"UgcType", 1}:       true, // Declare
-	{"UgcType", 8}:       true, // Attributes
-	{"TypeProp", 4}:      true, // Attributes
-	{"CustomEvent", 4}:   true, // Attribute
-	{"CustomAPI", 1}:     true, // Attribute
-	{"CustomParam", 1}:   true, // IsOut
+	{Schema: "Graph", Field: 6}:         true, // declare flags
+	{Schema: "FuncCaller", Field: 6}:    true, // UseUpvalue
+	{Schema: "FuncDefParam", Field: 1}:  true, // IsUpvalue
+	{Schema: "VarValue", Field: 1}:      true, // IsList
+	{Schema: "VarValue", Field: 4}:      true, // BoolValue payload
+	{Schema: "VarValue", Field: 5}:      true, // IntValue payload
+	{Schema: "VarValue", Field: 13}:     true, // IsMap
+	{Schema: "VarValue", Field: 15}:     true, // IsFuncPoint
+	{Schema: "VarValue", Field: 16}:     true, // IsInt64
+	{Schema: "VarValue", Field: 17}:     true, // inherited-space Int64Value (see canonical.key)
+	{Schema: "BigFloatValue", Field: 1}: true, // Mantissa payload
+	{Schema: "BigFloatValue", Field: 2}: true, // Exponent payload
+	{Schema: "UgcType", Field: 1}:       true, // Declare
+	{Schema: "UgcType", Field: 8}:       true, // Attributes
+	{Schema: "TypeProp", Field: 4}:      true, // Attributes
+	{Schema: "CustomEvent", Field: 4}:   true, // Attribute
+	{Schema: "CustomAPI", Field: 1}:     true, // Attribute
+	{Schema: "CustomParam", Field: 1}:   true, // IsOut
 }
 
 // TestCanonicalIDFieldsCoverSchema guards the hand-maintained idFields
@@ -40,7 +40,7 @@ func TestCanonicalIDFieldsCoverSchema(t *testing.T) {
 			if spec.Kind != wire.KVar && spec.Kind != wire.KPacked {
 				continue
 			}
-			k := fieldKey{schema, num}
+			k := fieldKey{Schema: schema, Field: num}
 			if _, classified := idFields[k]; classified {
 				continue
 			}
@@ -51,26 +51,26 @@ func TestCanonicalIDFieldsCoverSchema(t *testing.T) {
 		}
 	}
 	for k := range unordered {
-		spec, ok := wire.Schemas[k.schema][k.field]
+		spec, ok := wire.Schemas[k.Schema][k.Field]
 		if !ok {
-			t.Errorf("unordered entry %s.%d has no schema field", k.schema, k.field)
+			t.Errorf("unordered entry %s.%d has no schema field", k.Schema, k.Field)
 			continue
 		}
 		if spec.Kind != wire.KMsg && spec.Kind != wire.KPacked {
-			t.Errorf("unordered entry %s.%d is not a collection field (%s)", k.schema, k.field, spec.Name)
+			t.Errorf("unordered entry %s.%d is not a collection field (%s)", k.Schema, k.Field, spec.Name)
 		}
 	}
 	for k := range idFields {
-		spec, ok := wire.Schemas[k.schema][k.field]
+		spec, ok := wire.Schemas[k.Schema][k.Field]
 		if !ok {
-			t.Errorf("idFields entry %s.%d has no schema field", k.schema, k.field)
+			t.Errorf("idFields entry %s.%d has no schema field", k.Schema, k.Field)
 			continue
 		}
 		if spec.Kind != wire.KVar && spec.Kind != wire.KPacked {
-			t.Errorf("idFields entry %s.%d is not a numeric field (%s)", k.schema, k.field, spec.Name)
+			t.Errorf("idFields entry %s.%d is not a numeric field (%s)", k.Schema, k.Field, spec.Name)
 		}
 		if nonIDVarFields[k] {
-			t.Errorf("field %s.%d classified both as ID and non-ID", k.schema, k.field)
+			t.Errorf("field %s.%d classified both as ID and non-ID", k.Schema, k.Field)
 		}
 	}
 }

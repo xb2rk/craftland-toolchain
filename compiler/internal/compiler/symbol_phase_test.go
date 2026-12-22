@@ -8,6 +8,7 @@ import (
 
 	"craftland/compiler/contract"
 	"craftland/compiler/internal/alloc"
+	"craftland/compiler/internal/carrier"
 )
 
 func TestHermeticSymbolPhaseDeterministic(t *testing.T) {
@@ -39,12 +40,12 @@ func TestHermeticSymbolPhaseDeterministic(t *testing.T) {
 
 func TestFrozenTypeTableRejectsLateAllocation(t *testing.T) {
 	a := alloc.NewAllocator(100)
-	first := a.InternType(`List["int"]`, "List", []uint64{scalarInt})
+	first := a.InternType(`List["int"]`, "List", []uint64{carrier.PinInt})
 	if first == 0 {
 		t.Fatal("internType returned zero before freeze")
 	}
 	a.FreezeTypes()
-	if got := a.InternType(`List["int"]`, "List", []uint64{scalarInt}); got != first {
+	if got := a.InternType(`List["int"]`, "List", []uint64{carrier.PinInt}); got != first {
 		t.Fatalf("frozen lookup = %d, want %d", got, first)
 	}
 	if got := a.InternType("runtime:late", "entity", nil); got != 0 {
