@@ -370,7 +370,7 @@ func CompareOutputs(req ParityRequest) (ParityReport, error) {
 	// Bind unbound FuncCaller.ReturnType IDs when op+name maps 1:1 in graph pair.
 	for _, key := range paritySortedKeys(stockGraphs) {
 		if gm, ok := candGraphs[key]; ok {
-			bindReturnTypesByCallOp(stockGraphs[key], gm, stockIDs, candIDs)
+			bindReturnTypesByCallOp(key, stockGraphs[key], gm, stockIDs, candIDs)
 		}
 	}
 	// Bind DefLocalVar type IDs by local var name within same function (S1).
@@ -774,7 +774,7 @@ func canonicalIDs(ids []uint64, names map[uint64]string, space string) ([]string
 	return out, nil
 }
 
-func bindReturnTypesByCallOp(stock, cand *wire.Msg, stockIDs, candIDs bind.Bindings) {
+func bindReturnTypesByCallOp(file string, stock, cand *wire.Msg, stockIDs, candIDs bind.Bindings) {
 	type key struct {
 		op   uint64
 		name string
@@ -841,7 +841,7 @@ func bindReturnTypesByCallOp(stock, cand *wire.Msg, stockIDs, candIDs bind.Bindi
 			_ = bind.BindKey(candIDs, bind.NamedBindingKey(bind.TypeSpace, "func-return", existing), p.cand)
 			continue
 		}
-		key := bind.FuncReturnBindingKey(k.op, k.name, p.stock)
+		key := bind.FuncReturnBindingKey(file, k.op, k.name)
 		_ = bind.BindKey(stockIDs, key, p.stock)
 		_ = bind.BindKey(candIDs, key, p.cand)
 	}

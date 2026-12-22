@@ -90,8 +90,9 @@ func LocalTypeBindingKey(key string) BindingKey {
 }
 
 // FuncReturnBindingKey names a FuncCaller return type paired across
-// stock/candidate by call opcode and callee name. The stock ID remains
-// part of the name for cross-graph uniqueness (see bindReturnTypesByCallOp).
-func FuncReturnBindingKey(op uint64, name string, stockID uint64) BindingKey {
-	return BindingKey{Space: TypeSpace, Kind: "func-return", Name: fmt.Sprintf("struct:ret:%d:%s:%d", op, name, stockID)}
+// stock/candidate by source file, call opcode and callee name. The
+// file scope keeps names unique across graphs without embedding
+// numeric stock IDs.
+func FuncReturnBindingKey(file string, op uint64, name string) BindingKey {
+	return BindingKey{Space: TypeSpace, Kind: "func-return", Name: fmt.Sprintf("struct:ret:%s:%d:%s", file, op, name)}
 }
