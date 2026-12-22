@@ -9,17 +9,21 @@
 package cache
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"craftland/compiler/contract"
+	"craftland/compiler/internal/parallel"
 )
 
 const (
@@ -179,10 +183,24 @@ func (s *Store) Put(bundle contract.VerifiedBundle) error {
 		return err
 	}
 	names := sortedFileNames(bundle.Files)
-	for _, name := range names {
+	// File writes (each fsynced) are independent: run them in
+	// parallel so per-file sync latency overlaps. Durability
+	// semantics are unchanged — every file is still synced before
+	// the stage rename publishes the entry.
+	var putMu sync.Mutex
+	var putErr error
+	parallel.ForContext(context.Background(), runtime.NumCPU(), len(names), func(_, j int) {
+		name := names[j]
 		if err := writeSyncedFile(filepath.Join(filesDir, name), bundle.Files[name]); err != nil {
-			return err
+			putMu.Lock()
+			if putErr == nil {
+				putErr = fmt.Errorf("cache: write %s: %w", name, err)
+			}
+			putMu.Unlock()
 		}
+	})
+	if putErr != nil {
+		return putErr
 	}
 	if err := syncDir(filesDir); err != nil {
 		return err
