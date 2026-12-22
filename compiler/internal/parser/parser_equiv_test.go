@@ -1,0 +1,193 @@
+package parser
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"testing"
+
+	"craftland/compiler/internal/syntax"
+)
+
+// dumpNode is the canonical tree serialization used by differential
+// tests: rule kinds, terminal text/type/channel/position, structure.
+func dumpNode(n *syntax.Node) string {
+	var sb strings.Builder
+	var walk func(n *syntax.Node, depth int)
+	walk = func(n *syntax.Node, depth int) {
+		pad := strings.Repeat("  ", depth)
+		if n.Kind == syntax.KindNone {
+			fmt.Fprintf(&sb, "%sT%d %q @%d:%d ch%d\n", pad, int(n.TokType), n.Tok, n.Line, n.Col, n.Channel)
+			return
+		}
+		if n.Kind == syntax.KindError {
+			fmt.Fprintf(&sb, "%sERROR(%s)\n", pad, n.RawRule)
+			return
+		}
+		fmt.Fprintf(&sb, "%s%s\n", pad, n.Kind.String())
+		for _, c := range n.Children {
+			walk(c, depth+1)
+		}
+	}
+	walk(n, 0)
+	return sb.String()
+}
+
+func antlrParse(src string) (*syntax.Node, int) {
+	var s Source
+	tree, errs := s.Parse(src)
+	return syntax.Build(tree, s.RuleNames()), errs
+}
+
+func handParse(src string) (*syntax.Node, int) {
+	return HandSource{}.Parse(src)
+}
+
+// compareParses reports a mismatch message or "" when the parsers
+// agree. Valid inputs (both zero errors) must produce identical
+// trees; invalid inputs must at least agree on rejection.
+func compareParses(path, src string) string {
+	want, wantErrs := antlrParse(src)
+	got, gotErrs := handParse(src)
+	if (wantErrs > 0) != (gotErrs > 0) {
+		return fmt.Sprintf("%s: accept mismatch antlrErrs=%d handErrs=%d", path, wantErrs, gotErrs)
+	}
+	if wantErrs > 0 {
+		return ""
+	}
+	wd, gd := dumpNode(want), dumpNode(got)
+	if wd == gd {
+		return ""
+	}
+	return path + ": tree mismatch\n" + firstDiff(wd, gd)
+}
+
+func firstDiff(want, got string) string {
+	wl := strings.Split(want, "\n")
+	gl := strings.Split(got, "\n")
+	n := len(wl)
+	if len(gl) > n {
+		n = len(gl)
+	}
+	for i := 0; i < n; i++ {
+		var w, g string
+		if i < len(wl) {
+			w = wl[i]
+		}
+		if i < len(gl) {
+			g = gl[i]
+		}
+		if w != g {
+			lo := i - 3
+			if lo < 0 {
+				lo = 0
+			}
+			var sb strings.Builder
+			fmt.Fprintf(&sb, "first diff at dump line %d:\n--- antlr\n", i)
+			for j := lo; j < i+4 && j < len(wl); j++ {
+				sb.WriteString(wl[j] + "\n")
+			}
+			sb.WriteString("--- hand\n")
+			for j := lo; j < i+4 && j < len(gl); j++ {
+				sb.WriteString(gl[j] + "\n")
+			}
+			return sb.String()
+		}
+	}
+	return "trees differ"
+}
+
+var equivSnippets = map[string]string{
+	"call-stmt":       "graph G { func f() { foo(a, b); } }",
+	"start-call":      "graph G { func f() { start foo(a); } }",
+	"modify":          "graph G { func f() { x = 1; x += 2; x++; } }",
+	"funcpoint":       "graph G { func f() { x = func() string { return \"\"; }; } }",
+	"generic-vs-less": "graph G { func f() { if a < b > c { } } }",
+	"generic-call":    "graph G { func f() { var x = a<List<int>>(1); } }",
+	"generic2":        "graph G { func f() { var x = a.b<int>(1); } }",
+	"generic3":        "graph G { func f() { var x = a<int>; } }",
+	"braces-empty":    "graph G { func f() { var a = {}; } }",
+	"braces-list":     "graph G { func f() { var a = {1, 2}; } }",
+	"braces-map":      "graph G { func f() { var a = {\"k\": 1}; } }",
+	"braces-tuple":    "graph G { func f() { var a = {x = 1}; } }",
+	"tuple-type":      "graph G { func f() { var a = MyTuple{x = 1}; } }",
+	"chain":           "graph G { func f() { var a = x.b[0].c(d)[1]; } }",
+	"neg-numbers":     "graph G { func f() { var a = -5; var b = -0x1F; var c = -1.5; } }",
+	"typeof":          "graph G { func f() { var t = typeof(int); } }",
+	"out-proper":      "graph G { func f() { foo(out var x, 1); } }",
+	"cast":            "graph G { func f() { var x = a as int; } }",
+	"cast-chain":      "graph G { func f() { var x = a as int as string; } }",
+	"empty-graph":     "graph G {}",
+	"locstr":          "graph G { func f() { var s = LocString { \"k\", {\"a\"} }; } }",
+	"semi-variants":   "graph G { func f() { ; x = 1;;\n y = 2 } }",
+	"for-forms":       "graph G { func f() { for i = 0, 10 { } for k, v in xs { } } }",
+}
+
+func runEquiv(t *testing.T, items map[string]string, files []string) {
+	t.Helper()
+	var failures []string
+	check := func(path, src string) {
+		if msg := compareParses(path, src); msg != "" {
+			failures = append(failures, msg)
+		}
+	}
+	for name, src := range items {
+		check("snippet/"+name, src)
+	}
+	for _, f := range files {
+		data, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		check(f, string(data))
+		if len(failures) >= 10 {
+			break
+		}
+	}
+	if len(failures) > 0 {
+		t.Fatalf("%d mismatch(es) (first %d):\n%s", len(failures), len(failures), strings.Join(failures, "\n---\n"))
+	}
+}
+
+// TestHandParserMatchesANTLRFixtures compares hand vs ANTLR trees on
+// curated snippets and all in-repo fixtures.
+func TestHandParserMatchesANTLRFixtures(t *testing.T) {
+	files := collectSources(t, []string{filepath.Join("..", "..", "testdata", "fixtures")})
+	runEquiv(t, equivSnippets, files)
+	t.Logf("fixtures+snippets equal (%d files, %d snippets)", len(files), len(equivSnippets))
+}
+
+// TestHandParserMatchesANTLRProjects compares hand vs ANTLR trees on
+// real project Assets when FC_EQUIV_PROJECTS_ROOT is set.
+func TestHandParserMatchesANTLRProjects(t *testing.T) {
+	projRoot := os.Getenv("FC_EQUIV_PROJECTS_ROOT")
+	if projRoot == "" {
+		t.Skip("set FC_EQUIV_PROJECTS_ROOT for project equivalence")
+	}
+	names := map[string]bool{}
+	for _, n := range strings.Split(os.Getenv("FC_EQUIV_PROJECTS"), ",") {
+		if n = strings.TrimSpace(n); n != "" {
+			names[n] = true
+		}
+	}
+	entries, err := os.ReadDir(projRoot)
+	if err != nil {
+		t.Fatalf("FC_EQUIV_PROJECTS_ROOT: %v", err)
+	}
+	var roots []string
+	for _, e := range entries {
+		if !e.IsDir() || (len(names) > 0 && !names[e.Name()]) {
+			continue
+		}
+		assets := filepath.Join(projRoot, e.Name(), "Assets")
+		if st, err := os.Stat(assets); err == nil && st.IsDir() {
+			roots = append(roots, assets)
+		}
+	}
+	files := collectSources(t, roots)
+	sort.Strings(files)
+	runEquiv(t, nil, files)
+	t.Logf("project assets equal (%d files)", len(files))
+}
