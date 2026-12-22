@@ -501,38 +501,6 @@ func (p *handParser) locStrV() *syntax.Node {
 		p.parseExprRetry(followComma), p.expect(TokCOMMA), p.listV(), p.expect(TokRCURLY))
 }
 
-// braceLiteralKind classifies a bare {...} operand by scanning the
-// token slice: a COLON at brace depth 1 means map, an ASSIGN at depth
-// 1 means tuple, otherwise list (ANTLR picks the first matching
-// alternative: listV before tupleV before mapV).
-func (p *handParser) braceLiteralKind() syntax.Kind {
-	depth := 0
-	kind := syntax.KindListV
-	for i := p.pos; i < len(p.toks); i++ {
-		t := p.toks[i].Type
-		switch t {
-		case TokLCURLY, TokLBRACKET, TokLPAREN:
-			depth++
-		case TokRCURLY, TokRBRACKET, TokRPAREN:
-			depth--
-			if depth == 0 {
-				return kind
-			}
-		case TokCOLON:
-			if depth == 1 {
-				return syntax.KindMapV
-			}
-		case TokASSIGN:
-			if depth == 1 && kind == syntax.KindListV {
-				kind = syntax.KindTupleV
-			}
-		case TokEOF:
-			return kind
-		}
-	}
-	return kind
-}
-
 func (p *handParser) typeofExpr() *syntax.Node {
 	return ruleNode(syntax.KindTypeofExpr, p.expect(TokTYPEOF), p.expect(TokLPAREN), p.domainType(), p.expect(TokRPAREN))
 }
@@ -546,14 +514,7 @@ func (p *handParser) operand() *syntax.Node {
 	case p.at(TokLOCSTRING):
 		return ruleNode(syntax.KindOperand, p.locStrV())
 	case p.at(TokLCURLY):
-		switch p.braceLiteralKind() {
-		case syntax.KindMapV:
-			return ruleNode(syntax.KindOperand, p.mapV())
-		case syntax.KindTupleV:
-			return ruleNode(syntax.KindOperand, p.tupleV())
-		default:
-			return ruleNode(syntax.KindOperand, p.listV())
-		}
+		return ruleNode(syntax.KindOperand, p.braceLiteral())
 	case p.at(TokLIST) && p.peek(1).Type == TokLESS && p.specSucceeds(func(p *handParser) bool {
 		p.listT()
 		return p.at(TokLCURLY)
@@ -588,6 +549,30 @@ func (p *handParser) atBasicLitStart() bool {
 		return n == TokDECIMALLIT || n == TokFLOATLIT || n == TokHEXFLOATLIT
 	}
 	return false
+}
+
+// specNode runs fn on a speculative parse (restoring position and
+// error count on failure) and returns the node when the parse was clean.
+func (p *handParser) specNode(fn func() *syntax.Node) (*syntax.Node, bool) {
+	savePos, saveErrs := p.pos, p.errs
+	n := fn()
+	if n != nil && p.errs == saveErrs {
+		return n, true
+	}
+	p.pos, p.errs = savePos, saveErrs
+	return nil, false
+}
+
+// braceLiteral parses a bare {...} operand by trying the grammar
+// alternatives in order (listV, tupleV, mapV) and keeping the first
+// that parses cleanly to the closing brace.
+func (p *handParser) braceLiteral() *syntax.Node {
+	for _, try := range []func() *syntax.Node{p.listV, p.tupleV, p.mapV} {
+		if n, ok := p.specNode(try); ok {
+			return n
+		}
+	}
+	return p.listV()
 }
 
 // specSucceeds runs fn on a speculative parse (restoring position and
