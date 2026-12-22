@@ -53,6 +53,7 @@ import {
   printSignatureReport,
 } from "./specs/signatures";
 import { stageCombined } from "./specs/stage";
+import { buildInventoryMarkdown } from "./specs/inventory";
 import { DENY_LIST, Spec, SpecError } from "./specs/types";
 import { generateCowTest } from "./accept/cow";
 import { auditModules } from "./loader/audit";
@@ -273,6 +274,7 @@ function usage(): string[] {
     "  asar-tool specs list <dir>",
     "  asar-tool specs validate <dir>",
     "  asar-tool specs audit --stock <archive> --specs <dir> [--only <id>...] [--exclude <id>...]",
+    "  asar-tool specs inventory <dir> [--out <file>]",
     "  asar-tool specs stage --specs <master-dir> --out <staging-dir>",
     "  asar-tool loader gen-spec --runtime <dist/runtime> --out <loader.spec.json> [--check]",
     "  asar-tool loader audit --stock <archive> --runtime <dist/runtime> [--specs <staged-specs-dir>]",
@@ -679,10 +681,18 @@ function loaderBuild(flags: Flags, io: CliIO): number {
 
 function defaultLoaderSpecPath(): string {
   const cwd = process.cwd();
-  if (existsSync(join(cwd, "specs"))) {
-    return join(cwd, "specs", "loader.spec.json");
+  const candidates = [
+    join(cwd, "specs", "generated", "loader.spec.json"),
+    join(cwd, "specs", "loader.spec.json"),
+    join(cwd, "asar", "specs", "generated", "loader.spec.json"),
+    join(cwd, "asar", "specs", "loader.spec.json"),
+  ];
+  for (const candidate of candidates) {
+    if (existsSync(candidate)) {
+      return candidate;
+    }
   }
-  return join(cwd, "asar", "specs", "loader.spec.json");
+  return candidates[0] as string;
 }
 
 function loaderCommand(flags: Flags, io: CliIO): number {
@@ -882,6 +892,22 @@ function specsCommand(flags: Flags, io: CliIO): number {
     }
     stageCombined(flags.specs, flags.out);
     io.stdout(`staged spec catalog: ${flags.out}`);
+    return 0;
+  }
+  if (action === "inventory") {
+    const invDir = flags.positional[1];
+    if (!invDir) {
+      throw new Error("specs inventory requires a specs directory");
+    }
+    const markdown = buildInventoryMarkdown(invDir);
+    if (flags.out) {
+      const target = resolve(flags.out);
+      mkdirSync(dirname(target), { recursive: true });
+      writeFileSync(target, markdown);
+      io.stdout(`wrote spec inventory to: ${target}`);
+    } else {
+      io.stdout(markdown);
+    }
     return 0;
   }
   const dir = flags.positional[1];

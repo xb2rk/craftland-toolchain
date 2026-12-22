@@ -22,11 +22,13 @@
           "count": 1
         },
         {
-          "find": "t(\"Layout\",{ref:\"layout\",staticClass:\"layout\",attrs:{layoutData:e.layoutData,editor:e.editor}",
-          "replace": "t(\"Layout\",{ref:\"layout\",staticClass:\"layout\",style:e.toolbarHidden?{height:\"calc(100% - 48px)\"}:{},attrs:{layoutData:e.layoutData,editor:e.editor}",
+          "find": "div[main][data-v-293307a8]{height:100vh;position:relative;overflow:hidden}div[main] .layout[data-v-293307a8]{height:calc(100% - 116px)}",
+          "replace": "div[main][data-v-293307a8]{height:100vh;position:relative;overflow:hidden;display:flex;flex-direction:column}div[main] .layout[data-v-293307a8]{flex:1;height:auto;min-height:0;width:100%}",
           "count": 1
         }
       ]
     }
-  ]
+  ],
+  "status": "production",
+  "kind": "static-text"
 }

@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { AsarLeaf, ParsedAsar, buildAsar } from "../src/asar/archive";
+import { AsarLeaf, ParsedAsar, buildAsar } from "../../src/asar/archive";
 
 export interface SyntheticArchive {
   data: Buffer;

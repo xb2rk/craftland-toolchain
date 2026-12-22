@@ -1,0 +1,24 @@
+{
+  "id": "ui-layout-reset-per-type",
+  "title": "Window > Layout: reset layout per editor type (scene/ui/logic) in addition to wipe-all default.",
+  "risk": "low",
+  "status": "production",
+  "kind": "static-text",
+  "files": [
+    {
+      "path": "name:editorview",
+      "replacements": [
+        {
+          "find": "{id:J.d.menu_layout_default,label:\"FE_43_SD_WINDOW_LAYOUT_DEF\",click:()=>{f.V.Get(Gi.y3).SetDefaultLayout()}}",
+          "replace": "{id:J.d.menu_layout_default,label:\"FE_43_SD_WINDOW_LAYOUT_DEF\",click:()=>{f.V.Get(Gi.y3).SetDefaultLayout()}},{id:\"editor.menus.window.layout.resetScene\",label:\"FE_0_HW_EDITOR_SCENE\",click:()=>{f.V.Get(Gi.y3).SetDefaultLayout(\"scene\")}},{id:\"editor.menus.window.layout.resetUi\",label:\"FE_0_HW_EDITOR_UI\",click:()=>{f.V.Get(Gi.y3).SetDefaultLayout(\"ui\")}},{id:\"editor.menus.window.layout.resetLogic\",label:\"FE_0_HW_EDITOR_LOGIC\",click:()=>{f.V.Get(Gi.y3).SetDefaultLayout(\"logic\")}}",
+          "count": 1
+        },
+        {
+          "find": "SetDefaultLayout(){v=0,this._lastLayoutInfos=this.deepCloneLayoutMap(this._defaultLayoutConfigMap),",
+          "replace": "SetDefaultLayout(e){if(void 0!==e){const m={scene:\"ObjectSelect\",ui:\"Controls\",logic:\"BlocklyWorkspace\"},mk=m[e];if(mk){let k=null;this._defaultLayoutConfigMap.forEach(((t,a)=>{if(null===k&&JSON.stringify(t).includes('\"'+mk+'\"'))k=a}));if(null!==k){const a=JSON.parse(JSON.stringify(this._defaultLayoutConfigMap.get(k)));this._lastLayoutInfos.set(k,a);const r=(this.storageModule.Get(\"LastLayoutInfos\")||[]).filter((t=>t.tab!==k));r.push({tab:k,layoutJSON:a}),this.storageModule.Set(\"LastLayoutInfos\",r),this.onEvtLayoutUpdate.Fire(k,a)}}return}v=0,",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

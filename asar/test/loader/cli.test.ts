@@ -6,7 +6,7 @@ import test from "node:test";
 
 import { extractBlobs, parseAsar } from "../../src/asar/archive";
 import { run } from "../../src/cli";
-import { makeArchive, writeTree } from "../helpers";
+import { makeArchive, writeTree } from "../support/helpers";
 
 const DIST_ROOT = resolve(__dirname, "..", "..");
 const RUNTIME_ROOT = join(DIST_ROOT, "runtime");

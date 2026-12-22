@@ -31,16 +31,45 @@ function previewFind(find: string, limit = 90): string {
 }
 
 function specFilePaths(dir: string): string[] {
-  let entries;
-  try {
-    entries = readdirSync(dir, { withFileTypes: true });
-  } catch (err) {
-    throw new SpecError(`specs dir not found: ${dir}: ${(err as Error).message}`);
+  const out: string[] = [];
+  const walk = (current: string): void => {
+    let entries;
+    try {
+      entries = readdirSync(current, { withFileTypes: true });
+    } catch (err) {
+      throw new SpecError(`specs dir not found: ${dir}: ${(err as Error).message}`);
+    }
+    for (const entry of [...entries].sort((a, b) => a.name.localeCompare(b.name))) {
+      const full = join(current, entry.name);
+      if (entry.isDirectory()) {
+        walk(full);
+      } else if (entry.isFile() && entry.name.endsWith(".json") && !isAuxSpecFile(entry.name)) {
+        out.push(full);
+      }
+    }
+  };
+  walk(dir);
+  return out.sort();
+}
+
+function parseOptionalString(raw: unknown): string | undefined {
+  return nonEmptyString(raw) ? (raw as string) : undefined;
+}
+
+function parseOptionalStringList(
+  raw: unknown,
+  field: string,
+  path: string,
+  errors: string[],
+): string[] | undefined {
+  if (raw === undefined) {
+    return undefined;
   }
-  return entries
-    .filter((entry) => entry.isFile() && entry.name.endsWith(".json") && !isAuxSpecFile(entry.name))
-    .map((entry) => join(dir, entry.name))
-    .sort();
+  if (!Array.isArray(raw) || !raw.every((item) => typeof item === "string" && item !== "")) {
+    errors.push(`${path}: '${field}' must be a list of non-empty strings`);
+    return undefined;
+  }
+  return raw as string[];
 }
 
 function parseReplacement(raw: unknown, where: string, errors: string[]): Replacement | undefined {
@@ -159,6 +188,14 @@ function parseSpec(raw: unknown, path: string, errors: string[]): Spec | undefin
   if (!nonEmptyString(raw.risk)) {
     errors.push(`${path}: missing or empty 'risk'`);
   }
+  const status = parseOptionalString(raw.status);
+  const kind = parseOptionalString(raw.kind);
+  const dependsOn = parseOptionalStringList(raw.dependsOn, "dependsOn", path, errors);
+  const conflictsWith = parseOptionalStringList(raw.conflictsWith, "conflictsWith", path, errors);
+  const evidence = parseOptionalStringList(raw.evidence, "evidence", path, errors);
+  if (errors.length > 0) {
+    return undefined;
+  }
   if (!Array.isArray(raw.files) || raw.files.length === 0) {
     errors.push(`${path}: 'files' must be a non-empty list`);
     return undefined;
@@ -178,6 +215,11 @@ function parseSpec(raw: unknown, path: string, errors: string[]): Spec | undefin
     id: raw.id as string,
     title: raw.title as string,
     risk: raw.risk as string,
+    ...(status !== undefined ? { status } : {}),
+    ...(kind !== undefined ? { kind } : {}),
+    ...(dependsOn !== undefined ? { dependsOn } : {}),
+    ...(conflictsWith !== undefined ? { conflictsWith } : {}),
+    ...(evidence !== undefined ? { evidence } : {}),
     files,
     source: path,
   };
@@ -199,7 +241,7 @@ export function loadSpecFile(path: string): Spec {
   return spec;
 }
 
-/** Load and validate every patch spec in a directory (non-recursive). */
+/** Load and validate every patch spec in a directory (recursive catalog). */
 export function loadSpecs(dir: string): Spec[] {
   const paths = specFilePaths(dir);
   if (paths.length === 0) {

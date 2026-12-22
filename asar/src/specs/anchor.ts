@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { Spec, SpecError } from "./types";
@@ -32,7 +32,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 /** Load `anchor-allowlist.json`; null when absent. Malformed is an error. */
 export function loadAnchorAllowlist(dir: string): AnchorAllowEntry[] | null {
-  const path = join(dir, "anchor-allowlist.json");
+  const path = existsSync(join(dir, "anchor-allowlist.json"))
+    ? join(dir, "anchor-allowlist.json")
+    : join(dir, "registry", "anchor-allowlist.json");
   let data: string;
   try {
     data = readFileSync(path, "utf8");

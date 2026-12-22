@@ -1,7 +1,9 @@
 {
-  "id": "ui-layout-autosave",
-  "title": "Persist window layouts promptly: editor NotifyLayout updates the in-memory map and debounce-writes LastLayoutInfos, initial layout prefers the live layout manager JSON, flushViewLayouts also writes LastLayoutInfos on unload; GameView layout JSON is saved to localStorage on resize/toggle and restored on launch (validated to contain the Unity tab).",
+  "id": "ui-layout-autosave-editor",
+  "title": "Editor/debug/profiler windows: persist LastLayoutInfos via NotifyLayout debounce, prefer live layout JSON on init, and flush on unload.",
   "risk": "low",
+  "status": "production",
+  "kind": "static-text",
   "files": [
     {
       "path": "name:editorview",
@@ -19,31 +21,6 @@
         {
           "find": "this.flushViewLayouts=()=>{this.viewLayoutSaveTimer&&(clearTimeout(this.viewLayoutSaveTimer),this.viewLayoutSaveTimer=null);",
           "replace": "this.flushViewLayouts=()=>{try{const a=g.iT.getAllLayoutMgr().map((e=>({tab:e.tabIndex,layoutJSON:e.getLayoutJSON()})));a.length&&this.storageModule.Set(\"LastLayoutInfos\",a)}catch(e){}this.viewLayoutSaveTimer&&(clearTimeout(this.viewLayoutSaveTimer),this.viewLayoutSaveTimer=null);",
-          "count": 1
-        }
-      ]
-    },
-    {
-      "path": "name:gameview",
-      "replacements": [
-        {
-          "find": "this.layoutData={type:d.zH.Layout,orientation:\"vertical\",children:[{type:d.zH.Docker,height:60,children:[{type:d.zH.Tab,title:\"Game\",componentName:\"Unity\",closeable:!1}]},{type:d.zH.Docker,height:40,children:[{type:d.zH.Tab,title:\"FE_0_HW_LAYOUT_CONSOLE\",componentName:\"Console\"},{type:d.zH.Tab,title:\"Profiler\",componentName:\"GamePerformance\"}]}]},this.dynamicProfilerCapturing=!1}",
-          "replace": "this.layoutData={type:d.zH.Layout,orientation:\"vertical\",children:[{type:d.zH.Docker,height:60,children:[{type:d.zH.Tab,title:\"Game\",componentName:\"Unity\",closeable:!1}]},{type:d.zH.Docker,height:40,children:[{type:d.zH.Tab,title:\"FE_0_HW_LAYOUT_CONSOLE\",componentName:\"Console\"},{type:d.zH.Tab,title:\"Profiler\",componentName:\"GamePerformance\"}]}]},(()=>{try{const _s=localStorage.getItem(\"fc-gameview-layout\");if(_s){const _j=JSON.parse(_s);_j&&_j.type&&JSON.stringify(_j).includes('\"componentName\":\"Unity\"')&&(this.layoutData=_j)}}catch(e){}})(),this.dynamicProfilerCapturing=!1}",
-          "count": 1
-        },
-        {
-          "find": "onResize(){this.$nextTick().then((()=>{this.gameUnityVue?.onRefreshSize(),this.gamePerformanceVue?.onRefreshSize()}));",
-          "replace": "onResize(){try{this._gvSaveTimer&&clearTimeout(this._gvSaveTimer);this._gvSaveTimer=setTimeout(()=>{try{const _j=this.layoutVue?.layoutMgr?.getLayoutJSON();_j&&localStorage.setItem(\"fc-gameview-layout\",JSON.stringify(_j))}catch(e){}},400)}catch(e){}this.$nextTick().then((()=>{this.gameUnityVue?.onRefreshSize(),this.gamePerformanceVue?.onRefreshSize()}));",
-          "count": 1
-        },
-        {
-          "find": "getTabEditorInitialLayout(e){let t=this._lastLayoutInfos.get(e);",
-          "replace": "getTabEditorInitialLayout(e){let t=u.iT.getLayoutMgr(e)?.getLayoutJSON()||this._lastLayoutInfos.get(e);",
-          "count": 1
-        },
-        {
-          "find": "this.flushViewLayouts=()=>{this.viewLayoutSaveTimer&&(clearTimeout(this.viewLayoutSaveTimer),this.viewLayoutSaveTimer=null);",
-          "replace": "this.flushViewLayouts=()=>{try{const a=u.iT.getAllLayoutMgr().map((e=>({tab:e.tabIndex,layoutJSON:e.getLayoutJSON()})));a.length&&this.storageModule.Set(\"LastLayoutInfos\",a)}catch(e){}this.viewLayoutSaveTimer&&(clearTimeout(this.viewLayoutSaveTimer),this.viewLayoutSaveTimer=null);",
           "count": 1
         }
       ]

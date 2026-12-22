@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-import { findSha256 } from "../src/specs/anchor";
+import { findSha256 } from "../../src/specs/anchor";
 import {
   dupscanUnallowed,
   extractStringLiterals,
@@ -13,7 +13,7 @@ import {
   printDuplicateGateReport,
   scanDuplicates,
   windowTexts,
-} from "../src/specs/dupscan";
+} from "../../src/specs/dupscan";
 import {
   DISPOSITION_ACCEPTED_MISS,
   DISPOSITION_LOADER,
@@ -25,8 +25,8 @@ import {
   printSignatureReport,
   type SignatureDisposition,
   type SignatureRegistry,
-} from "../src/specs/signatures";
-import type { Spec } from "../src/specs/types";
+} from "../../src/specs/signatures";
+import type { Spec } from "../../src/specs/types";
 
 const trickyChunk =
   '(()=>{var m={77677:(e,t,n)=>{const q=a/b/c;const s="} { 123:(e,t,n)=>{";const u=`tpl ${ {a:1} } tail }`;/* } */const re=/[}]/g;if(s){return "image merge: invalid canvas size"}},123:(e,t,n)=>{return "{77677}"}};})()';

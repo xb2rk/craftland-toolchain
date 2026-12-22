@@ -302,28 +302,28 @@
       "reason": "ED gif/atlas helper shares the PVR filename literal. The trial counts conversions only inside the two packageAtlas definitions."
     },
     {
-      "specId": "ui-loading-cancel",
+      "specId": "ui-loading-cancel-wiring",
       "path": "name:editorview",
       "findSha256": "fe8eff1ebef1138dee5df1f45d3103f421d77d7a42e2759a642ddbd7d1a24cc2",
       "candidateChunk": "name:common~LGD",
       "reason": "common~LGD occurrence is the shortcut-description label for key.editor.build_project, not the Build progress Show; cancel wiring targets the editorview copy only"
     },
     {
-      "specId": "ui-loading-cancel",
+      "specId": "ui-loading-cancel-wiring",
       "path": "js/common~.070a6b7d.js",
       "findSha256": "8f909f7f64db4a21acbc6429fca2332552cef362b54cd2e472b747d96e6481a4",
       "candidateChunk": "name:gameview",
       "reason": "gameview occurrence is the UnityWebGL mounted loading Show (progressKey UnityWebGL), not AddClients; GameView loading is covered by the ProjectLoading minimize pill instead"
     },
     {
-      "specId": "ui-loading-cancel",
+      "specId": "ui-loading-cancel-wiring",
       "path": "name:debugView",
       "findSha256": "9f15b3168c7df790b0cc948b098806b82bddb419014b11606b6a91990d5d1f3a",
       "candidateChunk": "name:gameview",
       "reason": "gameview occurrence is the UnityWebGL mounted loading Show (progressKey UnityWebGL), not AddClients; GameView loading is covered by the ProjectLoading minimize pill instead"
     },
     {
-      "specId": "ui-quickwins",
+      "specId": "ui-layout-reset-per-type",
       "path": "name:editorview",
       "findSha256": "f13c725cdd50d0d6edacb83554b5d020df86b51038beb2f9a6cb29e45c5afa34",
       "candidateChunk": "chunk:8734",
@@ -372,77 +372,77 @@
       "reason": "candidate shares only the FE_0_HW_LAYOUT_MODEL/ObjectSelect literals; no expandOnHover layout copy exists there and the Tab getter guard covers the behavior regardless"
     },
     {
-      "specId": "ui-loading-cancel",
+      "specId": "ui-projectloading-minimize",
       "path": "js/common~ED.c1b881f8.js",
       "findSha256": "47edd2503da36267d839e5ad59454738620e1fd46fc63e1ee8eec3207dee6e34",
       "candidateChunk": "name:common~LGP",
       "reason": "candidate shares only the title-close literal (generic Dialog close button); ProjectLoading header copies exist only in common~ED/common~LG and are both patched"
     },
     {
-      "specId": "ui-loading-cancel",
+      "specId": "ui-projectloading-minimize",
       "path": "js/common~ED.c1b881f8.js",
       "findSha256": "47edd2503da36267d839e5ad59454738620e1fd46fc63e1ee8eec3207dee6e34",
       "candidateChunk": "name:editorview",
       "reason": "candidate shares only the title-close literal (generic Dialog close button); ProjectLoading header copies exist only in common~ED/common~LG and are both patched"
     },
     {
-      "specId": "ui-loading-cancel",
+      "specId": "ui-projectloading-minimize",
       "path": "js/common~ED.c1b881f8.js",
       "findSha256": "49e8dd5b9be742e773b105b4e0b771dc0a13a2dbb99b4e4fdb06446ccbc4582a",
       "candidateChunk": "name:common~LGP",
       "reason": "candidate shares only the title-close literal (generic Dialog close button); ProjectLoading header copies exist only in common~ED/common~LG and are both patched"
     },
     {
-      "specId": "ui-loading-cancel",
+      "specId": "ui-projectloading-minimize",
       "path": "js/common~ED.c1b881f8.js",
       "findSha256": "49e8dd5b9be742e773b105b4e0b771dc0a13a2dbb99b4e4fdb06446ccbc4582a",
       "candidateChunk": "name:editorview",
       "reason": "candidate shares only the title-close literal (generic Dialog close button); ProjectLoading header copies exist only in common~ED/common~LG and are both patched"
     },
     {
-      "specId": "ui-loading-cancel",
+      "specId": "ui-projectloading-minimize",
       "path": "js/common~LG.c6b49e5b.js",
       "findSha256": "47edd2503da36267d839e5ad59454738620e1fd46fc63e1ee8eec3207dee6e34",
       "candidateChunk": "name:common~LGP",
       "reason": "candidate shares only the title-close literal (generic Dialog close button); ProjectLoading header copies exist only in common~ED/common~LG and are both patched"
     },
     {
-      "specId": "ui-loading-cancel",
+      "specId": "ui-projectloading-minimize",
       "path": "js/common~LG.c6b49e5b.js",
       "findSha256": "47edd2503da36267d839e5ad59454738620e1fd46fc63e1ee8eec3207dee6e34",
       "candidateChunk": "name:editorview",
       "reason": "candidate shares only the title-close literal (generic Dialog close button); ProjectLoading header copies exist only in common~ED/common~LG and are both patched"
     },
     {
-      "specId": "ui-loading-cancel",
+      "specId": "ui-projectloading-minimize",
       "path": "js/common~LG.c6b49e5b.js",
       "findSha256": "49e8dd5b9be742e773b105b4e0b771dc0a13a2dbb99b4e4fdb06446ccbc4582a",
       "candidateChunk": "name:common~LGP",
       "reason": "candidate shares only the title-close literal (generic Dialog close button); ProjectLoading header copies exist only in common~ED/common~LG and are both patched"
     },
     {
-      "specId": "ui-loading-cancel",
+      "specId": "ui-projectloading-minimize",
       "path": "js/common~LG.c6b49e5b.js",
       "findSha256": "49e8dd5b9be742e773b105b4e0b771dc0a13a2dbb99b4e4fdb06446ccbc4582a",
       "candidateChunk": "name:editorview",
       "reason": "candidate shares only the title-close literal (generic Dialog close button); ProjectLoading header copies exist only in common~ED/common~LG and are both patched"
     },
     {
-      "specId": "ui-layout-autosave",
+      "specId": "ui-layout-autosave-gameview",
       "path": "name:gameview",
       "findSha256": "733ba2e0ce2c0f4462e5ff973f3af35fb6c7889c400e3e8abca3bfc59952e441",
       "candidateChunk": "name:debugView",
       "reason": "debugView occurrence is the debug-window layout/view code sharing only the GamePerformance literal; fc-gameview-layout persistence targets the GameView root only"
     },
     {
-      "specId": "ui-build-responsiveness",
+      "specId": "ui-build-phase-yields",
       "path": "js/common~.070a6b7d.js",
       "findSha256": "0eea2a5b5f777c0236e73593ab37f0c3d44144b8b4504d0420dfd0ab34ec49f3",
       "candidateChunk": "chunk:8734",
       "reason": "8734 occurrence is the item-bytes resource exporter, not the _OnBuild resourceExport phase; yield targets the 070 build pipeline only"
     },
     {
-      "specId": "ui-build-responsiveness",
+      "specId": "ui-build-phase-yields",
       "path": "js/common~.070a6b7d.js",
       "findSha256": "0eea2a5b5f777c0236e73593ab37f0c3d44144b8b4504d0420dfd0ab34ec49f3",
       "candidateChunk": "chunk:6867",

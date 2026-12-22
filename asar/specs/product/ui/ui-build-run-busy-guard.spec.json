@@ -1,0 +1,54 @@
+{
+  "id": "ui-build-run-busy-guard",
+  "title": "Block overlapping Build/Run: Build service _building flag plus global __fcRunActive set/cleared around RunGame.",
+  "risk": "low",
+  "status": "production",
+  "kind": "static-text",
+  "files": [
+    {
+      "path": "js/common~.070a6b7d.js",
+      "replacements": [
+        {
+          "find": "async Build(e){let t=a.V.Get(l.B),i=await t.SaveProject(f.w.programic);return i!=c.rW?(a.V.Get(y.$u).ReportError(i),i):this.OnBuild(e).catch((e=>(a.V.Get(y.$u).ReportError(e),e instanceof Error?e:new Error(e)))).finally((()=>{e.progressCallback&&e.progressCallback(1)}))}",
+          "replace": "async Build(e){if(this._building){try{a.V.Get(y.$u).ReportError(new Error(\"Build already in progress; cancel it before starting another.\"))}catch(t){}return c.C2}this._building=!0;let t=a.V.Get(l.B),i=await t.SaveProject(f.w.programic);return i!=c.rW?(this._building=!1,a.V.Get(y.$u).ReportError(i),i):this.OnBuild(e).catch((e=>(a.V.Get(y.$u).ReportError(e),e instanceof Error?e:new Error(e)))).finally((()=>{this._building=!1,e.progressCallback&&e.progressCallback(1)}))}",
+          "count": 1
+        },
+        {
+          "find": "async RunGame(e,t){const i=r.V.Get(k.$u);if(this.IsGameRunning()){if(!this.fastrunningInfo)return;",
+          "replace": "async RunGame(e,t){if(globalThis.__fcRunActive){try{r.V.Get(C.L).GetStore(E.KM).Fire(D.Fh,\"error\",\"Build/Run already in progress; cancel it before starting another.\")}catch(e){}return l.C2}const i=r.V.Get(k.$u);if(this.IsGameRunning()){if(!this.fastrunningInfo)return;",
+          "count": 1
+        },
+        {
+          "find": "this.rungame_span=i.StartTransaction(\"rungame\"),this.clientCount=e;let n=t?.nobuild;",
+          "replace": "this.rungame_span=i.StartTransaction(\"rungame\"),this.clientCount=e;globalThis.__fcRunActive=!0;let n=t?.nobuild;",
+          "count": 1
+        },
+        {
+          "find": "finally{P.B.Finish(d),this.rungame_span?.end(),this.rungame_span=null,this.onEvtRunningStateChanged.Fire(this.IsGameRunning())}",
+          "replace": "finally{globalThis.__fcRunActive=!1,P.B.Finish(d),this.rungame_span?.end(),this.rungame_span=null,this.onEvtRunningStateChanged.Fire(this.IsGameRunning())}",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "name:debugView",
+      "replacements": [
+        {
+          "find": "async RunGame(e,t){const i=n.V.Get(R.$u);if(this.IsGameRunning()){if(!this.fastrunningInfo)return;",
+          "replace": "async RunGame(e,t){if(globalThis.__fcRunActive){try{n.V.Get(b.L).GetStore(v.KM).Fire(P.Fh,\"error\",\"Build/Run already in progress; cancel it before starting another.\")}catch(e){}return s.C2}const i=n.V.Get(R.$u);if(this.IsGameRunning()){if(!this.fastrunningInfo)return;",
+          "count": 1
+        },
+        {
+          "find": "this.rungame_span=i.StartTransaction(\"rungame\"),this.clientCount=e;let A=t?.nobuild;",
+          "replace": "this.rungame_span=i.StartTransaction(\"rungame\"),this.clientCount=e;globalThis.__fcRunActive=!0;let A=t?.nobuild;",
+          "count": 1
+        },
+        {
+          "find": "finally{C.B.Finish(u),this.rungame_span?.end(),this.rungame_span=null,this.onEvtRunningStateChanged.Fire(this.IsGameRunning())}",
+          "replace": "finally{globalThis.__fcRunActive=!1,C.B.Finish(u),this.rungame_span?.end(),this.rungame_span=null,this.onEvtRunningStateChanged.Fire(this.IsGameRunning())}",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

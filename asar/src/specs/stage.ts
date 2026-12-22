@@ -1,81 +1,85 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { basename, join } from "node:path";
+import { basename, join, relative, sep } from "node:path";
 
 import { activeSelection, idsOf, loadSpecs, selectActive, selectSpecs } from "./load";
 import { SpecError } from "./types";
 
-function jsonFiles(dir: string): string[] {
-  if (!existsSync(dir)) {
-    return [];
-  }
-  return readdirSync(dir, { withFileTypes: true })
-    .filter((entry) => entry.isFile() && entry.name.endsWith(".json"))
-    .map((entry) => entry.name)
-    .sort();
+interface JsonFileRef {
+  rel: string;
+  name: string;
+  full: string;
 }
 
-function copyCatalogFile(src: string, dst: string): void {
-  if (existsSync(dst)) {
-    const a = readFileSync(src);
-    const b = readFileSync(dst);
-    if (a.equals(b)) {
-      return;
+function collectJsonFiles(rootDir: string, current: string, out: JsonFileRef[]): void {
+  let entries;
+  try {
+    entries = readdirSync(current, { withFileTypes: true });
+  } catch {
+    return;
+  }
+  for (const entry of [...entries].sort((a, b) => a.name.localeCompare(b.name))) {
+    const full = join(current, entry.name);
+    if (entry.isDirectory()) {
+      collectJsonFiles(rootDir, full, out);
+    } else if (entry.isFile() && entry.name.endsWith(".json")) {
+      out.push({
+        rel: relative(rootDir, full).split(sep).join("/"),
+        name: entry.name,
+        full,
+      });
     }
-    throw new SpecError(
-      `catalog file ${basename(src)} collides with a staged file of the same name (${dst})`,
-    );
   }
-  writeFileSync(dst, readFileSync(src));
 }
 
-/**
- * Stage the full spec catalog into `outDir`: every root *.json (specs,
- * aux data, active.json, generated loader.spec.json) plus trials/*.json.
- * Selection is not decided here; active.json travels with the catalog.
- */
-export function stageCombined(specsDir: string, outDir: string): string {
-  rmSync(outDir, { recursive: true, force: true });
-  mkdirSync(outDir, { recursive: true });
-  for (const name of jsonFiles(specsDir)) {
-    writeFileSync(join(outDir, name), readFileSync(join(specsDir, name)));
-  }
-  for (const name of jsonFiles(join(specsDir, "trials"))) {
-    copyCatalogFile(join(specsDir, "trials", name), join(outDir, name));
-  }
-  validateCatalog(outDir);
-  return outDir;
+function catalogJsonFiles(specsDir: string, includeRetired: boolean): JsonFileRef[] {
+  const out: JsonFileRef[] = [];
+  collectJsonFiles(specsDir, specsDir, out);
+  return out.filter(
+    (file) => includeRetired || !(file.rel === "retired" || file.rel.startsWith("retired/")),
+  );
 }
 
-/**
- * Stage production specs plus every trial spec without active.json so
- * a trial build selects the whole catalog. Root specs come from
- * `prodStaging` (already staged).
- */
-export function stageTrial(specsDir: string, prodStaging: string, outDir: string): string {
-  rmSync(outDir, { recursive: true, force: true });
-  mkdirSync(outDir, { recursive: true });
-  for (const name of jsonFiles(prodStaging)) {
-    if (name === "active.json") {
-      continue;
-    }
-    writeFileSync(join(outDir, name), readFileSync(join(prodStaging, name)));
-  }
-  for (const name of jsonFiles(join(specsDir, "trials"))) {
-    const dst = join(outDir, name);
+function copyFlattened(files: readonly JsonFileRef[], outDir: string): void {
+  for (const file of files) {
+    const dst = join(outDir, file.name);
     if (existsSync(dst)) {
-      const a = readFileSync(join(specsDir, "trials", name));
+      const a = readFileSync(file.full);
       const b = readFileSync(dst);
       if (a.equals(b)) {
         continue;
       }
-      throw new SpecError(`trial spec ${name} collides with a production spec of the same name`);
+      throw new SpecError(
+        `catalog file ${file.name} collides with a staged file of the same name (${file.rel} -> ${dst})`,
+      );
     }
-    writeFileSync(dst, readFileSync(join(specsDir, "trials", name)));
+    writeFileSync(dst, readFileSync(file.full));
   }
+}
+
+export function stageCombined(specsDir: string, outDir: string): string {
+  rmSync(outDir, { recursive: true, force: true });
+  mkdirSync(outDir, { recursive: true });
+  copyFlattened(catalogJsonFiles(specsDir, false), outDir);
+  validateCatalog(outDir);
   return outDir;
 }
 
-/** Validate a staged catalog: loader present/loadable and active ids resolve. */
+export function stageTrial(specsDir: string, prodStaging: string, outDir: string): string {
+  rmSync(outDir, { recursive: true, force: true });
+  mkdirSync(outDir, { recursive: true });
+  const flat: JsonFileRef[] = [];
+  collectJsonFiles(prodStaging, prodStaging, flat);
+  copyFlattened(
+    flat.filter((file) => file.name !== "active.json"),
+    outDir,
+  );
+  const trialsRoot = join(specsDir, "trials");
+  const trialFiles: JsonFileRef[] = [];
+  collectJsonFiles(trialsRoot, trialsRoot, trialFiles);
+  copyFlattened(trialFiles, outDir);
+  return outDir;
+}
+
 export function validateCatalog(staging: string): void {
   const loaderStaged = join(staging, "loader.spec.json");
   if (!existsSync(loaderStaged)) {
@@ -94,7 +98,6 @@ export function validateCatalog(staging: string): void {
   selectActive(all, active.ids);
 }
 
-/** Ids a production build from `dir` would apply, in apply order. */
 export function selectedIds(dir: string): string[] {
   const all = loadSpecs(dir);
   const active = activeSelection(dir);

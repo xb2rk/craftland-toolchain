@@ -4,9 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-import { extractBlobs, parseAsar } from "../src/asar/archive";
-import { run } from "../src/cli";
-import { makeArchive, writeTree } from "./helpers";
+import { extractBlobs, parseAsar } from "../../src/asar/archive";
+import { run } from "../../src/cli";
+import { makeArchive, writeTree } from "../support/helpers";
 
 function collect() {
   const out: string[] = [];

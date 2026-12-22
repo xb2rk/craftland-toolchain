@@ -5,17 +5,18 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-import { applySpecs } from "../src/specs/apply";
-import { chunkMap, resolveSpecPath } from "../src/specs/chunk";
-import { loadAnchorAllowlist, lintAnchors } from "../src/specs/anchor";
+import { applySpecs, orderSpecsByDependencies } from "../../src/specs/apply";
+import { buildInventoryMarkdown } from "../../src/specs/inventory";
+import { chunkMap, resolveSpecPath } from "../../src/specs/chunk";
+import { loadAnchorAllowlist, lintAnchors } from "../../src/specs/anchor";
 import {
   activeSelection,
   loadSpecs,
   selectActive,
   selectSpecs,
   validateSpecs,
-} from "../src/specs/load";
-import { writeTree } from "./helpers";
+} from "../../src/specs/load";
+import { writeTree } from "../support/helpers";
 
 function tempDir(): string {
   return mkdtempSync(join(tmpdir(), "craftland-asar-test-"));
@@ -160,4 +161,93 @@ test("anchor lint allows only matching spec/path/hash entries", () => {
   const issues = lintAnchors([spec], allow);
   assert.equal(issues.length, 1);
   assert.equal(issues[0]?.find, "other");
+});
+
+test("recursive catalog loads nested specs, metadata and registry allowlists", () => {
+  const dir = tempDir();
+  writeTree(dir, {
+    "product/ui/a.spec.json": JSON.stringify({
+      id: "a",
+      title: "A",
+      risk: "low",
+      status: "production",
+      kind: "static-text",
+      dependsOn: ["b"],
+      evidence: ["docs/example.md"],
+      files: [{ path: "js/a.js", replacements: [{ find: "alpha", replace: "A", count: 1 }] }],
+    }),
+    "trials/probes/b.spec.json": JSON.stringify({
+      id: "b",
+      title: "B",
+      risk: "medium",
+      files: [{ path: "js/b.js", replacements: [{ find: "beta", replace: "B", count: 1 }] }],
+    }),
+    "retired/c.spec.json": JSON.stringify({
+      id: "c",
+      title: "C",
+      risk: "low",
+      files: [{ path: "js/c.js", replacements: [{ find: "gamma", replace: "C", count: 1 }] }],
+    }),
+    "registry/anchor-allowlist.json": JSON.stringify({ entries: [] }),
+    "active.json": JSON.stringify({ selected: ["a"] }),
+  });
+  const specs = loadSpecs(dir);
+  assert.deepEqual(
+    specs.map((spec) => spec.id),
+    ["a", "c", "b"],
+  );
+  assert.equal(specs[0]?.status, "production");
+  assert.deepEqual(specs[0]?.dependsOn, ["b"]);
+  assert.deepEqual(loadAnchorAllowlist(dir), []);
+  const inventory = buildInventoryMarkdown(dir);
+  assert.match(
+    inventory,
+    /\| a \| production \| yes \| low \| 1 \| product\/ui\/a\.spec\.json \| A \|/,
+  );
+  assert.match(
+    inventory,
+    /\| b \| probe \| no \| medium \| 1 \| trials\/probes\/b\.spec\.json \| B \|/,
+  );
+  assert.match(inventory, /\| c \| retired \| no \| low \| 1 \| retired\/c\.spec\.json \| C \|/);
+});
+
+test("applySpecs honors dependsOn order and rejects missing dependencies", () => {
+  const dependent = {
+    id: "dependent",
+    title: "Dependent",
+    risk: "low",
+    dependsOn: ["base"],
+    files: [
+      {
+        path: "js/a.js",
+        replacements: [{ find: "BASE", replace: "DONE", count: 1 }],
+      },
+    ],
+  };
+  const base = {
+    id: "base",
+    title: "Base",
+    risk: "low",
+    files: [
+      {
+        path: "js/a.js",
+        replacements: [{ find: "alpha", replace: "BASE", count: 1 }],
+      },
+    ],
+  };
+  assert.deepEqual(
+    orderSpecsByDependencies([dependent, base]).map((spec) => spec.id),
+    ["base", "dependent"],
+  );
+  const blobs = new Map([["js/a.js", Buffer.from("alpha\n")]]);
+  const result = applySpecs([dependent, base], blobs, { repoRoot: tempDir() });
+  assert.equal(result.replacements.get("js/a.js")?.toString("utf8"), "DONE\n");
+  assert.deepEqual(
+    result.perSpec.map((spec) => spec.id),
+    ["base", "dependent"],
+  );
+  assert.throws(
+    () => applySpecs([dependent], blobs, { repoRoot: tempDir() }),
+    /dependsOn 'base' is not in the selected set/,
+  );
 });

@@ -1,0 +1,25 @@
+{
+  "id": "ui-compile-signature-skip",
+  "title": "Skip fccompile when script signature (compiler+flags+.fcg stat list) and freshly generated EditorGen fingerprint are unchanged and compiled outputs still exist.",
+  "risk": "medium",
+  "status": "production",
+  "kind": "compile-cache",
+  "dependsOn": ["ui-fc-killswitch"],
+  "files": [
+    {
+      "path": "name:editorview",
+      "replacements": [
+        {
+          "find": "globalThis.__fcCancelCompile=()=>{try{this.CancelCompile()}catch(e){}};this.refreshFcProjFile();",
+          "replace": "globalThis.__fcCancelCompile=()=>{try{this.CancelCompile()}catch(e){}};this.refreshFcProjFile();const _sig=(()=>{try{const _fh=(s)=>{let h=0x811c9dc5;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0}return h.toString(36)};const _g=this.editorLibGenerator;const _tp=f.V.Get(Oi.Ol);const _ep=[_g.GenerateHeaderFile()];for(const _l of this.projectModule.RootPackageGFile){const _n=_tp.FileName(_l.path,!1);if(_n!==\"ff\")_ep.push(_g.GenerateHeaderFile(_n))}_ep.push(_g.GenerateSymbolFile());const _eg=_fh(_ep.join(\"\\n\"));const roots=[this.projectModule.GetAssetPath()];for(let f2 of this.projectModule.RootPackageGFile){const t2=\"Temp/UGCLanguage/packages/\"+f2.fileId;const a2=this.projectModule.GetFullPath(t2);const r2=f2.content;rV.existsSync(a2)&&r2.ContentVersion[\"FC\"]>=yV&&roots.push(a2)}let parts=[];const walk=(d)=>{let ents=[];try{ents=rV.readdirSync(d,{withFileTypes:!0})}catch(e){return}for(const en of ents){const p2=Pi.join(d,en.name);if(en.isDirectory())walk(p2);else if(en.isFile()&&p2.endsWith(\".fcg\")){try{const st=rV.statSync(p2);parts.push(p2+\"|\"+st.size+\"|\"+Math.round(st.mtimeMs))}catch(e){}}}};roots.forEach(walk);parts.sort();return [this.GetCompilerPath(),e?1:0,t?1:0,_eg,parts.join(\";\")].join(\"~\")}catch(err){return null}})();if(_sig&&this._fcSig===_sig&&rV.existsSync(Pi.join(this.compiledOutputPath,Oo.jG.ManifestName))&&rV.existsSync(Pi.join(this.editorGenPath,Oo.jG.EditorGenLibName))&&rV.existsSync(Pi.join(this.editorGenPath,Oo.jG.EditorGenSymbolName))){try{await this.RefreshManifest(this.compiledOutputPath);this.cachedFccDataAssembly=null;const _e2=this.CheckModuleDepend();if(_e2)return _e2;return Ha.rW}catch(err){}}",
+          "count": 1
+        },
+        {
+          "find": "if(m===Ha.rW){await this.compileHelper.HandleAfterCompileSuccess(),",
+          "replace": "if(m===Ha.rW){this._fcSig=_sig;await this.compileHelper.HandleAfterCompileSuccess(),",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}
