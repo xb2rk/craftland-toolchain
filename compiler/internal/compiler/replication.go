@@ -158,20 +158,6 @@ func isEntity(typ string) bool {
 	return typ == "entity" || (strings.HasPrefix(typ, "entity<") && strings.HasSuffix(typ, ">"))
 }
 
-func componentBases(n *syntax.Node) []string {
-	var bases []string
-	for _, decorator := range findChildren(n, syntax.KindDecoratorForComponentDecl) {
-		if combine := findChild(decorator, syntax.KindDecoratorCombineDecl); combine != nil {
-			for _, child := range combine.Children {
-				if child.Kind == syntax.KindDomainType || child.Kind == syntax.KindQualifiedIdent {
-					bases = append(bases, tokTextJoined(child))
-				}
-			}
-		}
-	}
-	return bases
-}
-
 func componentName(typ string) string {
 	name, prefix := strings.CutPrefix(typ, "entity<")
 	name, suffix := strings.CutSuffix(name, ">")

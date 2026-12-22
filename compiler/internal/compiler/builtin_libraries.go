@@ -46,7 +46,7 @@ func loadCallables(dir string, bs *builtinSymbol) error {
 		if errs != 0 {
 			return nil
 		} // no signature witness from recovered trees
-		fi := indexParsedFile(file, digestHex(data), root, errs)
+		fi := syntax.IndexParsedFile(file, digestHex(data), root, errs)
 		bs.declarationFiles[file] = fi
 		for _, d := range fi.Decls {
 			switch d.Kind {

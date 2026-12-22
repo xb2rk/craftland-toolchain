@@ -6,46 +6,6 @@ import (
 	"strings"
 )
 
-func enumDecl(n *syntax.Node) syntax.Decl {
-	h := findChild(n, syntax.KindDefineEnumHeader)
-	d := syntax.Decl{Kind: "enum", Name: domainTypeName(findChild(h, syntax.KindDomainType))}
-	for _, decorator := range findChildren(n, syntax.KindDecoratorForEnumDecl) {
-		if element := findChild(decorator, syntax.KindDecoratorElementDecl); element != nil {
-			d.ElementType = tokTextJoined(findChild(element, syntax.KindDomainType))
-		}
-		if accept := findChild(decorator, syntax.KindDecoratorAcceptDecl); accept != nil {
-			for _, typ := range findChildren(accept, syntax.KindDomainType) {
-				d.AcceptedTypes = append(d.AcceptedTypes, tokTextJoined(typ))
-			}
-		}
-	}
-	blk := findChild(h, syntax.KindEnumBlock)
-	if blk == nil {
-		blk = findChild(n, syntax.KindEnumBlock)
-	}
-	var visit func(*syntax.Node)
-	visit = func(x *syntax.Node) {
-		if x == nil {
-			return
-		}
-		if x.Kind == syntax.KindEnumStmt {
-			m := syntax.Member{Kind: "enum-member", Name: identOf(findChild(x, syntax.KindQualifiedIdent))}
-			if lit := findChild(x, syntax.KindBasicLit); lit != nil {
-				m.SigHash = hashNode(lit)
-				m.InitHash = m.SigHash
-				m.InitText = tokTextJoined(lit)
-			}
-			d.Members = append(d.Members, m)
-			return
-		}
-		for _, ch := range x.Children {
-			visit(ch)
-		}
-	}
-	visit(blk)
-	return d
-}
-
 // enumLiteralCarrier classifies one explicit enum value literal by its
 // language carrier. Stock rejects an enum mixing carrier kinds. The
 // classification (including the OB56 int32 constraint) lives in the
