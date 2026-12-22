@@ -1,0 +1,32 @@
+{
+  "id": "ui-gameview-toolbar-hide",
+  "title": "GameView window: hide the top toolbar (Keyboard + GM commands + layout buttons) via a chevron in the commands row; a small edge tab under the TopBar restores it, and the layout reclaims the freed height while hidden.",
+  "risk": "low",
+  "files": [
+    {
+      "path": "name:gameview",
+      "replacements": [
+        {
+          "find": "this.terminalInputVisible=!1,this.editor=le.i.game,",
+          "replace": "this.terminalInputVisible=!1,this.toolbarHidden=!1,this.editor=le.i.game,",
+          "count": 1
+        },
+        {
+          "find": "t(\"div\",{attrs:{id:\"webglframedebugger\"}}),t(\"div\",{staticClass:\"toolbar\"},[t(\"div\",{staticClass:\"commands\"},[",
+          "replace": "t(\"div\",{attrs:{id:\"webglframedebugger\"}}),e.toolbarHidden?t(\"div\",{staticClass:\"toolbar-show-tab\",style:{position:\"absolute\",top:\"48px\",right:\"16px\",zIndex:1000,cursor:\"pointer\",background:\"var(--bg3)\",color:\"var(--t13)\",padding:\"2px 12px\",borderRadius:\"0 0 4px 4px\",fontSize:\"14px\",lineHeight:\"18px\"},on:{click:function(t){return e.toolbarHidden=!1}}},[e._v(\"⌄\")]):e._e(),t(\"div\",{directives:[{name:\"show\",value:!e.toolbarHidden,expression:\"!toolbarHidden\"}],staticClass:\"toolbar\"},[t(\"div\",{staticClass:\"commands\"},[",
+          "count": 1
+        },
+        {
+          "find": "t(\"ToolbarList\",{attrs:{toolbarList:e.toolbarList},on:{selectItem:e.handleToolItem}})],1),t(\"div\",{staticClass:\"layout-tool-bar\"}",
+          "replace": "t(\"ToolbarList\",{attrs:{toolbarList:e.toolbarList},on:{selectItem:e.handleToolItem}}),t(\"div\",{staticClass:\"toolbar-hide-btn\",style:{cursor:\"pointer\",alignSelf:\"center\",padding:\"0 8px\",color:\"var(--t11)\",fontSize:\"14px\"},on:{click:function(t){return e.toolbarHidden=!0}}},[e._v(\"⌃\")])],1),t(\"div\",{staticClass:\"layout-tool-bar\"}",
+          "count": 1
+        },
+        {
+          "find": "t(\"Layout\",{ref:\"layout\",staticClass:\"layout\",attrs:{layoutData:e.layoutData,editor:e.editor}",
+          "replace": "t(\"Layout\",{ref:\"layout\",staticClass:\"layout\",style:e.toolbarHidden?{height:\"calc(100% - 48px)\"}:{},attrs:{layoutData:e.layoutData,editor:e.editor}",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}
