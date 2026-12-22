@@ -9,7 +9,11 @@
   },
   "scripts": {
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "setup:studio": "powershell -ExecutionPolicy Bypass -File ./tools/setup-studio.ps1",
+    "install:compiler": "powershell -ExecutionPolicy Bypass -File ./tools/install-studio.ps1",
+    "install:asar": "powershell -ExecutionPolicy Bypass -File ./tools/setup-studio.ps1 -SkipCompiler -ApplyAsar",
+    "build:asar": "powershell -ExecutionPolicy Bypass -File ./tools/setup-studio.ps1 -SkipCompiler"
   },
   "devDependencies": {
     "prettier": "3.10.3"
