@@ -11,6 +11,7 @@ import (
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/emit"
 	"craftland/compiler/internal/generation"
+	"craftland/compiler/internal/incremental"
 	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/snapshot"
 	"craftland/compiler/internal/syntax"
@@ -22,7 +23,7 @@ import (
 // spawns the stock compiler executable.
 type Backend struct {
 	registry   *dialect.Registry
-	graphCache *l2GraphCache // optional test hook; nil opens cache from CompileOptions
+	graphCache *incremental.GraphCache // optional test hook; nil opens cache from CompileOptions
 }
 
 // NewBackend returns a reusable emitter backend using the embedded dialect
@@ -32,7 +33,7 @@ func NewBackend() *Backend { return &Backend{} }
 // NewBackendWithGraphCacheDir returns a backend whose L2 graph cache is
 // pre-opened at dir (test hook for cache-statistics assertions).
 func NewBackendWithGraphCacheDir(dir string) *Backend {
-	return &Backend{graphCache: openL2GraphCache(openParseCache(dir))}
+	return &Backend{graphCache: incremental.OpenGraphCache(incremental.OpenParseCache(dir))}
 }
 
 // NewBackendWithRegistry returns a backend pinned to an explicit dialect
@@ -90,7 +91,7 @@ func (b *Backend) CompileForParity(ctx context.Context, in contract.PreparedInpu
 }
 
 // L2GraphCacheStats is the exported counter snapshot for tests.
-type L2GraphCacheStats = l2GraphCacheStats
+type L2GraphCacheStats = incremental.GraphStats
 
 // GraphCacheStats returns the L2 cache counters for the test-hook
 // cache installed on this backend (zero when none is installed).
@@ -98,7 +99,7 @@ func (b *Backend) GraphCacheStats() (hits, misses, corrupt, stores int64) {
 	if b == nil || b.graphCache == nil {
 		return 0, 0, 0, 0
 	}
-	s := b.graphCache.stats()
+	s := b.graphCache.Stats()
 	return s.Hits, s.Misses, s.Corrupt, s.Stores
 }
 
@@ -115,7 +116,7 @@ func BuildProjectIndex(root string) (*syntax.ProjectIndex, error) {
 // IndexPreparedSources indexes prepared inputs (optionally through the
 // machine-local parse cache at parseCacheDir) for parity comparison.
 func IndexPreparedSources(ctx context.Context, in contract.PreparedInputs, workers int, parseCacheDir string) (*syntax.ProjectIndex, error) {
-	idx, err := indexPreparedSources(ctx, in, nil, workers, openParseCache(parseCacheDir))
+	idx, err := indexPreparedSources(ctx, in, nil, workers, incremental.OpenParseCache(parseCacheDir))
 	if err != nil {
 		return nil, err
 	}
@@ -177,15 +178,15 @@ func (b *Backend) compile(ctx context.Context, in contract.PreparedInputs, opts 
 	if workers <= 0 {
 		workers = 1
 	}
-	var parseCache *l1ParseCache
+	var parseCache *incremental.ParseCache
 	if opts.ParseCacheDir != "" {
-		parseCache = openParseCache(opts.ParseCacheDir)
+		parseCache = incremental.OpenParseCache(opts.ParseCacheDir)
 	}
-	var graphCache *l2GraphCache
+	var graphCache *incremental.GraphCache
 	if b != nil && b.graphCache != nil {
 		graphCache = b.graphCache
 	} else {
-		graphCache = openL2GraphCache(parseCache)
+		graphCache = incremental.OpenGraphCache(parseCache)
 	}
 
 	start = profile.Start()
@@ -193,7 +194,7 @@ func (b *Backend) compile(ctx context.Context, in contract.PreparedInputs, opts 
 		TupleAssembly:   d.Features.TupleAssembly,
 		EnforcePlatform: d.Features.EnforcePlatform,
 		IndexedUpdate:   d.Features.IndexedUpdate,
-	}, in.EditorGenDir, parseCache.sub("_editorgen"), loader.EditorGenKeySalt(in.EditorGenFiles))
+	}, in.EditorGenDir, parseCache.Sub("_editorgen"), loader.EditorGenKeySalt(in.EditorGenFiles))
 	profile.Record("loadEditor", start)
 	if err != nil {
 		return fail(err, nil)
@@ -213,7 +214,7 @@ func (b *Backend) compile(ctx context.Context, in contract.PreparedInputs, opts 
 		compilerHash:  in.CompilerHash,
 		librariesHash: in.LibrariesHash,
 		mirrorHash:    in.MirrorHash,
-	}, parseCache.sub("_builtin"))
+	}, parseCache.Sub("_builtin"))
 	profile.Record("loadBuiltin", start)
 	if err != nil {
 		return fail(err, nil)
@@ -229,7 +230,7 @@ func (b *Backend) compile(ctx context.Context, in contract.PreparedInputs, opts 
 	start = profile.Start()
 	bi := bindIndexOf(idx)
 	bi.Declarations = bind.NewDeclarationRegistry(&idx.ProjectIndex, bs, editor)
-	bundle, err := emit.GenerateBundle(emit.BundleInput{Ctx: ctx, Index: bi, Profile: profile, Root: in.AssetsDir, BS: bs, Editor: editor, Roles: roles, Registry: b.registry, Debug: in.Debug, Workers: workers, Identity: identity, GraphCache: graphCacheAdapterOf(graphCache)})
+	bundle, err := emit.GenerateBundle(emit.BundleInput{Ctx: ctx, Index: bi, Profile: profile, Root: in.AssetsDir, BS: bs, Editor: editor, Roles: roles, Registry: b.registry, Debug: in.Debug, Workers: workers, Identity: identity, GraphCache: graphCacheInterface(graphCache)})
 	profile.Record("generateBundle", start)
 	if err != nil {
 		return fail(err, nil)

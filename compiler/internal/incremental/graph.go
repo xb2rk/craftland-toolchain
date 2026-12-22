@@ -1,4 +1,4 @@
-package compiler
+package incremental
 
 // Machine-local L2 per-graph cache. It is keyed by the compiler/allocator
 // version, the full symbol/interface digest (declarations, EditorGen,
@@ -26,30 +26,29 @@ import (
 	"craftland/compiler/internal/emit"
 )
 
+// GraphMagic and GraphFormat are the L2 disk entry framing values,
+// exported for cache tests that craft corrupted entries.
 const (
-	l2GraphMagic    = "FCL2GRF"
-	l2GraphFormat   = uint8(2)
+	GraphMagic  = "FCL2GRF"
+	GraphFormat = uint8(2)
+)
+
+const (
+	l2GraphMagic    = GraphMagic
+	l2GraphFormat   = GraphFormat
 	maxL2GraphBytes = 256 << 20
 )
 
-type l2GraphEntry struct {
-	file            string
-	sourceDigest    string
-	interfaceDigest string
-	graphBytes      []byte
-	row             emit.DependencyRow
-	facts           *alloc.Facts
-	derived         []alloc.DerivedType
-}
+type GraphEntry = emit.GraphCacheEntry
 
-type l2GraphCacheStats struct {
+type GraphStats struct {
 	Hits    int64
 	Misses  int64
 	Corrupt int64
 	Stores  int64
 }
 
-type l2GraphCache struct {
+type GraphCache struct {
 	disk    *blobcodec.DiskCache
 	hits    atomic.Int64
 	misses  atomic.Int64
@@ -57,19 +56,19 @@ type l2GraphCache struct {
 	stores  atomic.Int64
 }
 
-func openL2GraphCache(parseCache *l1ParseCache) *l2GraphCache {
-	disk := parseCache.sub("_graphs")
+func OpenGraphCache(parseCache *ParseCache) *GraphCache {
+	disk := parseCache.Sub("_graphs")
 	if disk == nil {
 		return nil
 	}
-	return &l2GraphCache{disk: disk}
+	return &GraphCache{disk: disk}
 }
 
-func (c *l2GraphCache) stats() l2GraphCacheStats {
+func (c *GraphCache) Stats() GraphStats {
 	if c == nil {
-		return l2GraphCacheStats{}
+		return GraphStats{}
 	}
-	return l2GraphCacheStats{
+	return GraphStats{
 		Hits:    c.hits.Load(),
 		Misses:  c.misses.Load(),
 		Corrupt: c.corrupt.Load(),
@@ -77,7 +76,14 @@ func (c *l2GraphCache) stats() l2GraphCacheStats {
 	}
 }
 
-func (c *l2GraphCache) load(key, file, sourceDigest, interfaceDigest string) (*l2GraphEntry, bool) {
+// GraphStats returns the cache counters in the emit-facing shape
+// (emit.GraphCache implementation).
+func (c *GraphCache) GraphStats() emit.GraphCacheStats {
+	s := c.Stats()
+	return emit.GraphCacheStats{Hits: s.Hits, Misses: s.Misses, Corrupt: s.Corrupt, Stores: s.Stores}
+}
+
+func (c *GraphCache) LoadGraph(key, file, sourceDigest, interfaceDigest string) (*GraphEntry, bool) {
 	if c == nil {
 		return nil, false
 	}
@@ -96,9 +102,9 @@ func (c *l2GraphCache) load(key, file, sourceDigest, interfaceDigest string) (*l
 		c.misses.Add(1)
 		return nil, false
 	}
-	entry, err := decodeL2GraphEntry(payload)
-	if err != nil || entry.file != file || entry.sourceDigest != sourceDigest ||
-		entry.interfaceDigest != interfaceDigest || len(entry.graphBytes) == 0 || len(entry.graphBytes) > maxL2GraphBytes {
+	entry, err := DecodeGraphEntry(payload)
+	if err != nil || entry.File != file || entry.SourceDigest != sourceDigest ||
+		entry.InterfaceDigest != interfaceDigest || len(entry.GraphBytes) == 0 || len(entry.GraphBytes) > maxL2GraphBytes {
 		c.disk.Remove(key)
 		c.corrupt.Add(1)
 		c.misses.Add(1)
@@ -108,7 +114,7 @@ func (c *l2GraphCache) load(key, file, sourceDigest, interfaceDigest string) (*l
 	return entry, true
 }
 
-func (c *l2GraphCache) invalidate(key string) {
+func (c *GraphCache) invalidate(key string) {
 	if c == nil {
 		return
 	}
@@ -118,7 +124,7 @@ func (c *l2GraphCache) invalidate(key string) {
 
 // reject converts an optimistic load hit into a miss after semantic
 // validation failed. The corrupt entry is removed; the caller lowers normally.
-func (c *l2GraphCache) reject(key string) {
+func (c *GraphCache) RejectGraph(key string) {
 	if c == nil {
 		return
 	}
@@ -127,11 +133,11 @@ func (c *l2GraphCache) reject(key string) {
 	c.invalidate(key)
 }
 
-func (c *l2GraphCache) store(key string, entry *l2GraphEntry) bool {
+func (c *GraphCache) StoreGraph(key string, entry *GraphEntry) bool {
 	if c == nil || entry == nil {
 		return false
 	}
-	payload, err := encodeL2GraphEntry(entry)
+	payload, err := EncodeGraphEntry(entry)
 	if err != nil || len(payload) > maxL2GraphBytes {
 		return false
 	}
@@ -143,20 +149,20 @@ func (c *l2GraphCache) store(key string, entry *l2GraphEntry) bool {
 	return true
 }
 
-func encodeL2GraphEntry(e *l2GraphEntry) ([]byte, error) {
-	if e == nil || e.file == "" || e.sourceDigest == "" || e.graphBytes == nil || e.facts == nil {
+func EncodeGraphEntry(e *GraphEntry) ([]byte, error) {
+	if e == nil || e.File == "" || e.SourceDigest == "" || e.GraphBytes == nil || e.Facts == nil {
 		return nil, errors.New("incomplete L2 graph entry")
 	}
 	var w blobcodec.Writer
-	w.PutString(e.file)
-	w.PutString(e.sourceDigest)
-	w.PutString(e.interfaceDigest)
-	w.PutBytes(e.graphBytes)
-	putDependencyRow(&w, e.row)
-	if err := putGraphFacts(&w, e.facts); err != nil {
+	w.PutString(e.File)
+	w.PutString(e.SourceDigest)
+	w.PutString(e.InterfaceDigest)
+	w.PutBytes(e.GraphBytes)
+	putDependencyRow(&w, e.Row)
+	if err := putGraphFacts(&w, e.Facts); err != nil {
 		return nil, err
 	}
-	derived := append([]alloc.DerivedType(nil), e.derived...)
+	derived := append([]alloc.DerivedType(nil), e.Derived...)
 	sort.Slice(derived, func(i, j int) bool {
 		if derived[i].Key != derived[j].Key {
 			return derived[i].Key < derived[j].Key
@@ -173,26 +179,26 @@ func encodeL2GraphEntry(e *l2GraphEntry) ([]byte, error) {
 	return w.Buf, nil
 }
 
-func decodeL2GraphEntry(data []byte) (*l2GraphEntry, error) {
+func DecodeGraphEntry(data []byte) (*GraphEntry, error) {
 	r := &blobcodec.Reader{Data: data}
-	entry := &l2GraphEntry{}
+	entry := &GraphEntry{}
 	var err error
-	if entry.file, err = r.ReadString(); err != nil {
+	if entry.File, err = r.ReadString(); err != nil {
 		return nil, err
 	}
-	if entry.sourceDigest, err = r.ReadString(); err != nil {
+	if entry.SourceDigest, err = r.ReadString(); err != nil {
 		return nil, err
 	}
-	if entry.interfaceDigest, err = r.ReadString(); err != nil {
+	if entry.InterfaceDigest, err = r.ReadString(); err != nil {
 		return nil, err
 	}
-	if entry.graphBytes, err = r.ReadBytes(); err != nil {
+	if entry.GraphBytes, err = r.ReadBytes(); err != nil {
 		return nil, err
 	}
-	if entry.row, err = readDependencyRow(r); err != nil {
+	if entry.Row, err = readDependencyRow(r); err != nil {
 		return nil, err
 	}
-	if entry.facts, err = readGraphFacts(r); err != nil {
+	if entry.Facts, err = readGraphFacts(r); err != nil {
 		return nil, err
 	}
 	n, isNil, err := r.ReadCount()
@@ -200,14 +206,14 @@ func decodeL2GraphEntry(data []byte) (*l2GraphEntry, error) {
 		return nil, err
 	}
 	if isNil {
-		entry.derived = nil
+		entry.Derived = nil
 	} else {
 		if n > len(r.Data)-r.Pos {
 			return nil, errors.New("L2 graph derived list invalid")
 		}
-		entry.derived = make([]alloc.DerivedType, n)
-		for i := range entry.derived {
-			t := &entry.derived[i]
+		entry.Derived = make([]alloc.DerivedType, n)
+		for i := range entry.Derived {
+			t := &entry.Derived[i]
 			if t.Key, err = r.ReadString(); err != nil {
 				return nil, err
 			}

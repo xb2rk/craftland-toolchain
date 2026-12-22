@@ -1,4 +1,4 @@
-package compiler
+package incremental
 
 // L1 parse/declaration cache. Entries are keyed by source bytes, parser
 // grammar version and dialect ID, and contain only the reconstructed parse
@@ -27,14 +27,14 @@ const (
 	maxParseCacheFileBytes = 256 << 20
 )
 
-type l1ParseCache struct {
+type ParseCache struct {
 	root   string
 	hits   atomic.Int64
 	misses atomic.Int64
 	stores atomic.Int64
 }
 
-type parseCacheStats struct {
+type ParseStats struct {
 	Hits   int64
 	Misses int64
 	Stores int64
@@ -42,7 +42,7 @@ type parseCacheStats struct {
 
 // openParseCache returns a disk-backed L1 cache rooted at root. An empty root
 // disables the cache; callers treat a nil cache as a no-op.
-func openParseCache(root string) *l1ParseCache {
+func OpenParseCache(root string) *ParseCache {
 	if strings.TrimSpace(root) == "" {
 		return nil
 	}
@@ -50,41 +50,41 @@ func openParseCache(root string) *l1ParseCache {
 	if err != nil {
 		return nil
 	}
-	return &l1ParseCache{root: filepath.Clean(abs)}
+	return &ParseCache{root: filepath.Clean(abs)}
 }
 
-func (c *l1ParseCache) stats() parseCacheStats {
+func (c *ParseCache) Stats() ParseStats {
 	if c == nil {
-		return parseCacheStats{}
+		return ParseStats{}
 	}
-	return parseCacheStats{Hits: c.hits.Load(), Misses: c.misses.Load(), Stores: c.stores.Load()}
+	return ParseStats{Hits: c.hits.Load(), Misses: c.misses.Load(), Stores: c.stores.Load()}
 }
 
 // sub returns the named sub-cache rooted below this cache root, or nil
 // when caching is disabled. The blob store itself lives in blobcodec
 // (V2-3c-1a); this keeps the parse-cache-relative layout in one place.
-func (c *l1ParseCache) sub(name string) *blobcodec.DiskCache {
+func (c *ParseCache) Sub(name string) *blobcodec.DiskCache {
 	if c == nil || name == "" {
 		return nil
 	}
 	return &blobcodec.DiskCache{Root: filepath.Join(c.root, name)}
 }
 
-func parseCacheKey(scope, contentDigest string) string {
+func ParseCacheKey(scope, contentDigest string) string {
 	h := sha256.New()
 	fmt.Fprintf(h, "%s\x00%s\x00%s\x00", parseCacheParserVer, scope, contentDigest)
 	return hex.EncodeToString(h.Sum(nil))
 }
 
-func (c *l1ParseCache) path(key string) string {
+func (c *ParseCache) Path(key string) string {
 	return filepath.Join(c.root, key[:2], key+".bin")
 }
 
-func (c *l1ParseCache) load(key, contentDigest, scope string) (*syntax.FileIndex, bool) {
+func (c *ParseCache) Load(key, contentDigest, scope string) (*syntax.FileIndex, bool) {
 	if c == nil {
 		return nil, false
 	}
-	entry := c.path(key)
+	entry := c.Path(key)
 	info, err := os.Stat(entry)
 	if err != nil || info.IsDir() || info.Size() > maxParseCacheFileBytes {
 		c.misses.Add(1)
@@ -99,7 +99,7 @@ func (c *l1ParseCache) load(key, contentDigest, scope string) (*syntax.FileIndex
 		_ = os.Remove(entry)
 		return nil, false
 	}
-	fi, err := decodeParseCacheEntry(data, contentDigest, scope)
+	fi, err := DecodeParseEntry(data, contentDigest, scope)
 	if err != nil {
 		c.misses.Add(1)
 		_ = os.Remove(entry)
@@ -109,22 +109,22 @@ func (c *l1ParseCache) load(key, contentDigest, scope string) (*syntax.FileIndex
 	return fi, true
 }
 
-func (c *l1ParseCache) remove(key string) {
+func (c *ParseCache) Remove(key string) {
 	if c == nil {
 		return
 	}
-	_ = os.Remove(c.path(key))
+	_ = os.Remove(c.Path(key))
 }
 
-func (c *l1ParseCache) store(key, contentDigest, scope string, fi *syntax.FileIndex, tree *syntax.Node) {
+func (c *ParseCache) Store(key, contentDigest, scope string, fi *syntax.FileIndex, tree *syntax.Node) {
 	if c == nil || fi == nil {
 		return
 	}
-	entry := c.path(key)
+	entry := c.Path(key)
 	if _, err := os.Stat(entry); err == nil {
 		return
 	}
-	payload, err := encodeParseCacheEntry(contentDigest, scope, fi, tree)
+	payload, err := EncodeParseEntry(contentDigest, scope, fi, tree)
 	if err != nil {
 		return
 	}
@@ -167,7 +167,7 @@ func (c *l1ParseCache) store(key, contentDigest, scope string, fi *syntax.FileIn
 	c.stores.Add(1)
 }
 
-func encodeParseCacheEntry(contentDigest, scope string, fi *syntax.FileIndex, tree *syntax.Node) ([]byte, error) {
+func EncodeParseEntry(contentDigest, scope string, fi *syntax.FileIndex, tree *syntax.Node) ([]byte, error) {
 	var body blobcodec.Writer
 	body.PutString(contentDigest)
 	body.PutString(scope)
@@ -194,7 +194,7 @@ func encodeParseCacheEntry(contentDigest, scope string, fi *syntax.FileIndex, tr
 	return out, nil
 }
 
-func decodeParseCacheEntry(data []byte, contentDigest, scope string) (*syntax.FileIndex, error) {
+func DecodeParseEntry(data []byte, contentDigest, scope string) (*syntax.FileIndex, error) {
 	if len(data) <= parseCacheHeaderBytes {
 		return nil, errors.New("parse cache entry truncated")
 	}

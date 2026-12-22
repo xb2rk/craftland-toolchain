@@ -3,6 +3,8 @@ package compiler
 import (
 	"craftland/compiler/internal/alloc"
 	"craftland/compiler/internal/bind"
+	"craftland/compiler/internal/emit"
+	"craftland/compiler/internal/incremental"
 	"craftland/compiler/internal/loader"
 )
 
@@ -31,4 +33,13 @@ func allocEditorOf(e *loader.EditorSnapshot) *alloc.Editor {
 		out.Floor = e.Profile.Profile.Floor
 	}
 	return out
+}
+
+// graphCacheInterface returns the emit-facing graph cache, or nil
+// when caching is disabled (typed-nil safe).
+func graphCacheInterface(c *incremental.GraphCache) emit.GraphCache {
+	if c == nil {
+		return nil
+	}
+	return c
 }

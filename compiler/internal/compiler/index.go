@@ -15,6 +15,7 @@ import (
 
 	"craftland/compiler/contract"
 	"craftland/compiler/internal/emit"
+	"craftland/compiler/internal/incremental"
 	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/parallel"
 	"craftland/compiler/internal/parser"
@@ -50,7 +51,7 @@ func buildProjectIndexContext(ctx context.Context, root string, keepGraphs bool,
 	return buildProjectIndexCached(ctx, root, keepGraphs, profile, workers, nil, "")
 }
 
-func buildProjectIndexCached(ctx context.Context, root string, keepGraphs bool, profile *emit.Profile, workers int, cache *l1ParseCache, cacheScope string) (*ProjectIndex, error) {
+func buildProjectIndexCached(ctx context.Context, root string, keepGraphs bool, profile *emit.Profile, workers int, cache *incremental.ParseCache, cacheScope string) (*ProjectIndex, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -85,7 +86,7 @@ func indexedSourceExtension(ext string) bool {
 	return ext == ".fcg" || ext == ".fcc" || ext == ".fcgt"
 }
 
-func indexPreparedSources(ctx context.Context, in contract.PreparedInputs, profile *emit.Profile, workers int, cache *l1ParseCache) (*ProjectIndex, error) {
+func indexPreparedSources(ctx context.Context, in contract.PreparedInputs, profile *emit.Profile, workers int, cache *incremental.ParseCache) (*ProjectIndex, error) {
 	sources := make([]contract.SourceFile, 0, len(in.Sources))
 	for _, source := range in.Sources {
 		if indexedSourceExtension(filepath.Ext(source.Path)) {
@@ -95,7 +96,7 @@ func indexPreparedSources(ctx context.Context, in contract.PreparedInputs, profi
 	return buildSourceIndex(ctx, in.AssetsDir, sources, true, profile, workers, cache, in.DialectID)
 }
 
-func buildSourceIndex(ctx context.Context, root string, sources []contract.SourceFile, keepGraphs bool, profile *emit.Profile, workers int, cache *l1ParseCache, cacheScope string) (*ProjectIndex, error) {
+func buildSourceIndex(ctx context.Context, root string, sources []contract.SourceFile, keepGraphs bool, profile *emit.Profile, workers int, cache *incremental.ParseCache, cacheScope string) (*ProjectIndex, error) {
 	workers = min(max(1, workers), max(1, len(sources)))
 	entries := make([]*syntax.FileIndex, len(sources))
 	failures := make([]error, len(sources))
@@ -146,7 +147,7 @@ func buildSourceIndex(ctx context.Context, root string, sources []contract.Sourc
 	return idx, nil
 }
 
-func indexSourceFile(root string, source contract.SourceFile, keepGraphs bool, parser *sourceParser, profile *emit.Profile, cache *l1ParseCache, cacheScope string) (*syntax.FileIndex, error) {
+func indexSourceFile(root string, source contract.SourceFile, keepGraphs bool, parser *sourceParser, profile *emit.Profile, cache *incremental.ParseCache, cacheScope string) (*syntax.FileIndex, error) {
 	path := source.Path
 	start := profile.Start()
 	data, err := os.ReadFile(filepath.Join(root, path))
@@ -163,14 +164,14 @@ func indexSourceFile(root string, source contract.SourceFile, keepGraphs bool, p
 	var fi *syntax.FileIndex
 	loaded := false
 	if cache != nil {
-		key = parseCacheKey(cacheScope, digest)
+		key = incremental.ParseCacheKey(cacheScope, digest)
 		start = profile.Start()
-		if cached, ok := cache.load(key, digest, cacheScope); ok {
+		if cached, ok := cache.Load(key, digest, cacheScope); ok {
 			profile.Record("parseCacheHit", start)
 			if graphFile && keepGraphs && cached.GraphTree == nil {
 				// A graph entry without its lowering tree is unusable; rebuild
 				// fail-closed instead of lowering from a partial cache entry.
-				cache.remove(key)
+				cache.Remove(key)
 			} else {
 				cached.Path = path
 				for i := range cached.Decls {
@@ -200,14 +201,14 @@ func indexSourceFile(root string, source contract.SourceFile, keepGraphs bool, p
 		}
 		if cache != nil && errs == 0 {
 			if key == "" {
-				key = parseCacheKey(cacheScope, digest)
+				key = incremental.ParseCacheKey(cacheScope, digest)
 			}
 			var storeTree *syntax.Node
 			if graphFile {
 				storeTree = tree
 			}
 			start = profile.Start()
-			cache.store(key, digest, cacheScope, fi, storeTree)
+			cache.Store(key, digest, cacheScope, fi, storeTree)
 			profile.Record("parseCacheStore", start)
 		}
 	}
