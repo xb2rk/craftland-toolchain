@@ -285,3 +285,24 @@
   - `ParseEntityType2TypeNode @0x869660` (`fcg_parser/src/ExpressionCompilerHelper.go:2761`): resolve component/domain type rồi gọi `GetEntityTypeNodeWithComponent`.
 
 ## E-041 - R-04/R-05: call-mode and operand-kind entry points (REA)
+
+## E-042 - Post-V2 project parity sweep: 6/6 equal (đóng DoD "6/6 project parity equal")
+
+- **Ngày:** 2026-12-22
+- **Môi trường:** Windows 11; Go 1.27.5; stock OB56 mặc định của `testenv.TestToolchain` (Studio `fccompile_external_OB56.exe`, hash pin `3349e38d...`); compiler tại `8bd619d` (`GeneratorVersion 0.2.0-v2`, sau landing V2-6). Projects tại `D:\Craftland Projects\<name>`, EditorGen mặc định `<project>\Temp\UGCLanguage\editorGen` (plantsvspet vừa được rebuild EditorGen trước lượt chạy này theo xác nhận của người dùng, nên không còn lệch EditorGen).
+- **Mục tiêu:** chạy lại `TestParityProjectWithStock` cho cả 6 project từng đo ở baseline r7 (E-040/ROADMAP §0.1), sau đợt refactor V2-1 → V2-6 chưa từng có run ghi nhận. Đây là lần đầu plantsvspet được chạy lại kể từ fix S3 Option B (`e53d365`, D-046).
+- **Lệnh (mỗi project):** `$env:FC_TEST_PROJECT = "D:\Craftland Projects\<name>"; go test -count=1 ./compiler/backend/ -run '^TestParityProjectWithStock$' -v` (test đã chuyển sang package `compiler/backend` ở V2-4c; test stage bản sao source/EditorGen ra TempDir, không ghi vào project thật).
+- **Kết quả:** cả 6 **PASS canonical equal** (stock = emitter files), không diff:
+
+  | Project            | Output files (stock = emitter) | Thời gian test |
+  | ------------------ | ------------------------------ | -------------- |
+  | LethalRun          | 116                            | 27.25 s        |
+  | plantsvspet        | 119                            | 13.44 s        |
+  | DigAPet            | 257                            | 50.91 s        |
+  | StealAPet          | 320                            | 40.44 s        |
+  | PlantsVsZombiesFCC | 324                            | 47.20 s        |
+  | fish-it            | 526                            | 56.81 s        |
+
+- **Kết luận:**
+  - DoD của ROADMAP-COMPILER-V2 §6 "6/6 project parity equal (kể cả plantsvspet)" **đạt** trên checkout hiện tại. Diff plantsvspet (`Client_WeatherMgr.fcg`, graph-local entity type ID) đóng bằng Option B (D-046): R-01/E-040 + fix `e53d365` đã đúng; refactor V2 không phá parity ở cả 6 project.
+  - Chưa sửa gì trong lượt này theo quyết định đã chốt: phần tồn đọng Track A còn mở là S6 (comparator còn witness pass, chưa thuần BindingKey — hệ quả D-046 đã ghi), R-03/S5 (luật export EditorGen thay heuristic prefix). Các hạng mục ngoài đợt: T3 Studio thủ công, P6 tự sinh EditorGenLib, lệnh crafttool `probe-oracle`/`snapshot-inspect`/`editorgen-generate`, Bee-Swarm (chưa chạy trong lượt này).
