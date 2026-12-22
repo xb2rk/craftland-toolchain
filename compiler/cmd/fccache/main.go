@@ -15,11 +15,19 @@ import (
 	"craftland/compiler/cache"
 )
 
+// version is stamped at build time by crafttool bundle
+// (-ldflags -X main.version=...); source builds report "dev".
+var version = "dev"
+
 func main() {
 	os.Exit(run(os.Args[1:], os.Getenv, os.Stdout, os.Stderr))
 }
 
 func run(args []string, getenv func(string) string, stdout, stderr io.Writer) int {
+	if len(args) > 0 && (args[0] == "-version" || args[0] == "--version" || args[0] == "version") {
+		fmt.Fprintln(stdout, "fccache "+version)
+		return 0
+	}
 	if len(args) == 0 {
 		printUsage(stderr)
 		return 2

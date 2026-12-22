@@ -59,6 +59,12 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		return cmdParity(root, args[1:], stdout, stderr)
 	case "cache":
 		return cmdCache(root, args[1:], stdout, stderr)
+	case "bundle":
+		return cmdBundle(root, args[1:], stdout, stderr)
+	case "install":
+		return cmdInstall(root, args[1:], stdout, stderr)
+	case "uninstall":
+		return cmdUninstall(root, args[1:], stdout, stderr)
 	default:
 		fmt.Fprintf(stderr, "crafttool: unknown command %q\n\n", args[0])
 		printUsage(stderr)
@@ -82,6 +88,12 @@ Commands:
   help               Show this help
   verify [--skip-format]
                      Run gofmt, go vet, go test and prettier check
+  bundle [--out dist] [--os windows] [--arch amd64]
+                     Build fccompiler+fccache, stamp version, zip bundle with checksums
+  install --from <zip|dir|binary> [--slot dir]
+                     Install fccompiler into the Studio compiler slot (stock backed up once)
+  uninstall [--slot dir]
+                     Restore the backed-up stock compiler
   version            Print the repository version from VERSION
 
 The CLI only orchestrates units. Domain logic belongs in compiler/,
