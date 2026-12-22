@@ -361,6 +361,14 @@
 - **Trial serve trên slot tạm** (toàn bộ thư mục release của stock sao sang TempDir, stock đổi tên `.real.exe`, binary bundle đặt tên `fccompile_external.exe`; workspace staged bản sao Assets+EditorGen, không đụng project thật): PVZ serve exit 0 (324 files, telemetry route=emitter-compile mode=serve producerVersion=0.2.0-v2, elapsedMs 3507) và output hash-identical với dev-mode chạy cùng workspace; DigAPet serve exit 0 (257 files, 2985ms, hash-identical); mini serve exit 0 (6 files, 215ms). Drill rollback (`FC_WRAPPER_ROLLBACK=1`) → stock-direct reason=rollback exit 0; drill publish (`FCC_BUILD_KIND=publish`) → stock-direct reason=publish-direct exit 0; `crafttool uninstall` khôi phục stock đúng hash gốc. Lần chạy đầu trong slot thiếu file toolchain cạnh binary (chỉ chép mỗi `.exe`) đã fail đúng như máy thật thiếu thư mục release sẽ fail — slot cài đặt thật luôn có đủ thư mục release.
 - **Kết quả gate:** vet sạch; full suite PASS; race spot PASS; `crafttool verify --skip-format` OK (kể cả sau khi xoá module wrapper khỏi `go.work`). Đây là phần tự động hoá được của T3; gate mở project trong Studio thật (Preview/Run Game trong GUI) vẫn còn nguyên theo TEST-PLAN.
 
+## E-049 - Cài thật vào slot Studio + sửa lệch -ver (argv0 slot detection)
+
+- **Ngày:** 2026-12-22
+- **Bối cảnh:** thư mục release của Studio đã có sẵn `fccompile_external.real.exe` (backup) cùng các bản stock cùng hash `3349E38D...` dưới nhiều tên; slot `fccompile_external.exe` hiện tại chính là stock.
+- **Đã làm:** `crafttool bundle` + `crafttool install` cài `fccompiler` (hash `CDCA1F21...`) đè slot `fccompile_external.exe` (backup stock giữ nguyên không bị ghi đè lần hai). Smoke trực tiếp trên binary đã cài: serve-mode mini staged exit 0 (telemetry emitter-compile, 6 files); dev-mode `--version` qua `go run` in `fccompiler dev`.
+- **Lệch phát hiện khi cài:** `-ver` đứng một mình trước đây bị dev-mode bắt (in version của ta) thay vì delegate cho stock như wrapper cũ — trên slot thật Studio có thể hỏi version đúng cách này. Đã sửa: slot mode còn được chọn khi tên binary bắt đầu `fccompile_external` (argv0), nên binary đã cài delegate `-ver`/`-h` cho stock đúng nguyên văn (kiểm chứng: `-ver` in `1.14.0` từ stock, exit 0). Test `TestIsSlotInvocation` khoá hành vi này.
+- **Rollback:** `crafttool uninstall` khôi phục `fccompile_external.real.exe` về slot (đã kiểm chứng ở trial E-048 trên slot tạm; trên slot thật chỉ cần chạy lệnh khi muốn gỡ).
+
 ## E-047 - Typed event resolution + captured type-operand plans (đóng nợ S6 còn lại)
 
 - **Ngày:** 2026-12-22
