@@ -300,6 +300,76 @@
       "findSha256": "63548a0e9e1abcc95cc532a29ceaa4832ee56734291be2950d792bde9aed18a5",
       "candidateChunk": "chunk:8349",
       "reason": "ED gif/atlas helper shares the PVR filename literal. The trial counts conversions only inside the two packageAtlas definitions."
+    },
+    {
+      "specId": "ui-loading-cancel",
+      "path": "name:editorview",
+      "findSha256": "fe8eff1ebef1138dee5df1f45d3103f421d77d7a42e2759a642ddbd7d1a24cc2",
+      "candidateChunk": "name:common~LGD",
+      "reason": "common~LGD occurrence is the shortcut-description label for key.editor.build_project, not the Build progress Show; cancel wiring targets the editorview copy only"
+    },
+    {
+      "specId": "ui-loading-cancel",
+      "path": "js/common~.070a6b7d.js",
+      "findSha256": "8f909f7f64db4a21acbc6429fca2332552cef362b54cd2e472b747d96e6481a4",
+      "candidateChunk": "name:gameview",
+      "reason": "gameview occurrence is the UnityWebGL mounted loading Show (progressKey UnityWebGL), not AddClients; GameView loading is covered by the ProjectLoading minimize pill instead"
+    },
+    {
+      "specId": "ui-loading-cancel",
+      "path": "name:debugView",
+      "findSha256": "9f15b3168c7df790b0cc948b098806b82bddb419014b11606b6a91990d5d1f3a",
+      "candidateChunk": "name:gameview",
+      "reason": "gameview occurrence is the UnityWebGL mounted loading Show (progressKey UnityWebGL), not AddClients; GameView loading is covered by the ProjectLoading minimize pill instead"
+    },
+    {
+      "specId": "ui-quickwins",
+      "path": "name:editorview",
+      "findSha256": "f13c725cdd50d0d6edacb83554b5d020df86b51038beb2f9a6cb29e45c5afa34",
+      "candidateChunk": "chunk:8734",
+      "reason": "8734 occurrence is the scene-optimization dropdown option label (Se.Zl.None), not the Window>Layout menu item; per-type reset menu lives in editorview only"
+    },
+    {
+      "specId": "ui-controls-no-expand-on-hover",
+      "path": "js/common~ED.c1b881f8.js",
+      "findSha256": "0352ca5117cc216f00963e1073ec25bc23a1d182b432acfe4b71f075f6a4d6cb",
+      "candidateChunk": "name:common~LGD",
+      "reason": "candidate shares only the FE_0_HW_LAYOUT_MODEL/ObjectSelect literals; no expandOnHover layout copy exists there and the Tab getter guard covers the behavior regardless"
+    },
+    {
+      "specId": "ui-controls-no-expand-on-hover",
+      "path": "js/common~ED.c1b881f8.js",
+      "findSha256": "0352ca5117cc216f00963e1073ec25bc23a1d182b432acfe4b71f075f6a4d6cb",
+      "candidateChunk": "name:editorview",
+      "reason": "candidate shares only the FE_0_HW_LAYOUT_MODEL/ObjectSelect literals; no expandOnHover layout copy exists there and the Tab getter guard covers the behavior regardless"
+    },
+    {
+      "specId": "ui-controls-no-expand-on-hover",
+      "path": "js/common~LGP.92f9d6cb.js",
+      "findSha256": "80fbb78293b72f234184a4c99cf7ba1375abaa09f16c34c32768f2693550fceb",
+      "candidateChunk": "name:common~LGD",
+      "reason": "candidate shares only the FE_0_HW_LAYOUT_MODEL/ObjectSelect literals; no expandOnHover layout copy exists there and the Tab getter guard covers the behavior regardless"
+    },
+    {
+      "specId": "ui-controls-no-expand-on-hover",
+      "path": "js/common~LGP.92f9d6cb.js",
+      "findSha256": "80fbb78293b72f234184a4c99cf7ba1375abaa09f16c34c32768f2693550fceb",
+      "candidateChunk": "name:editorview",
+      "reason": "candidate shares only the FE_0_HW_LAYOUT_MODEL/ObjectSelect literals; no expandOnHover layout copy exists there and the Tab getter guard covers the behavior regardless"
+    },
+    {
+      "specId": "ui-controls-no-expand-on-hover",
+      "path": "js/urlview.e97d93e7.js",
+      "findSha256": "a64be2b156e0e80ab0aaa055acb1cba9b04563bd121fa66ea7134bf1b12e746c",
+      "candidateChunk": "name:common~LGD",
+      "reason": "candidate shares only the FE_0_HW_LAYOUT_MODEL/ObjectSelect literals; no expandOnHover layout copy exists there and the Tab getter guard covers the behavior regardless"
+    },
+    {
+      "specId": "ui-controls-no-expand-on-hover",
+      "path": "js/urlview.e97d93e7.js",
+      "findSha256": "a64be2b156e0e80ab0aaa055acb1cba9b04563bd121fa66ea7134bf1b12e746c",
+      "candidateChunk": "name:editorview",
+      "reason": "candidate shares only the FE_0_HW_LAYOUT_MODEL/ObjectSelect literals; no expandOnHover layout copy exists there and the Tab getter guard covers the behavior regardless"
     }
   ]
 }
