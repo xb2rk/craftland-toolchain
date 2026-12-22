@@ -1,6 +1,6 @@
 {
   "id": "ui-loading-cancel",
-  "title": "Loading overlay: wire cancelObject (new-style header + X) into Run/Build progress like Publish already does, add fccompile kill-switch (store spawned child in CompileInternal, CancelCompile() kill, bridge via globalThis to Build.CancelBuild), honor canceled after Build/runServer before launching clients, and make ProjectLoading minimizable to a corner pill when no cancelObject is provided (X always rendered, including old logo style).",
+  "title": "Loading overlay: wire cancelObject into Run/Build progress like Publish already does (stock logo style kept, no forced new-style header), add fccompile kill-switch (store spawned child in CompileInternal, CancelCompile() kill, bridge via globalThis to Build.CancelBuild), honor canceled after Build/runServer before launching clients, and make ProjectLoading minimizable to a corner pill via a dedicated minimize button (X cancels when cancelable, minimizes otherwise; both header styles render the buttons).",
   "risk": "medium",
   "files": [
     {
@@ -23,7 +23,7 @@
         },
         {
           "find": "async Build(e){const t=Ni.B.Show((0,Z.$t)(\"FE_40A_B_SETTING_BUILD\"),[tO],{progressKey:eO});",
-          "replace": "async Build(e){const _cxl={canceled:!1,cancelTitle:\"FE_40A_B_SETTING_BUILD\",onCancel:null};const t=Ni.B.Show((0,Z.$t)(\"FE_40A_B_SETTING_BUILD\"),[tO],{progressKey:eO,showNewStyle:!0,loadingTitle:\"FE_40A_B_SETTING_BUILD\",cancelObject:_cxl});_cxl.onCancel=()=>{try{f.V.Get(Ge.g).CancelBuild()}catch(e){}};",
+          "replace": "async Build(e){const _cxl={canceled:!1,cancelTitle:\"FE_40A_B_SETTING_BUILD\",onCancel:null};const t=Ni.B.Show((0,Z.$t)(\"FE_40A_B_SETTING_BUILD\"),[tO],{progressKey:eO,cancelObject:_cxl});_cxl.onCancel=()=>{try{f.V.Get(Ge.g).CancelBuild()}catch(e){}};",
           "count": 1
         },
         {
@@ -43,7 +43,7 @@
         },
         {
           "find": "const d=P.B.Show((0,S.$t)(\"FE_0_F_RUNTIME_LOADING\"),[{eventName:U,title:\"FE_40A_B_SETTING_BUILD\",weight:10},{eventName:B,weight:s?5:1}]);",
-          "replace": "const _cxl={canceled:!1,cancelTitle:\"FE_0_F_RUNTIME_LOADING\",onCancel:null};const d=P.B.Show((0,S.$t)(\"FE_0_F_RUNTIME_LOADING\"),[{eventName:U,title:\"FE_40A_B_SETTING_BUILD\",weight:10},{eventName:B,weight:s?5:1}],{showNewStyle:!0,loadingTitle:\"FE_0_F_RUNTIME_LOADING\",cancelObject:_cxl});_cxl.onCancel=()=>{try{r.V.Get(a.g).CancelBuild()}catch(e){}try{this.StopRunGame()}catch(e){}};",
+          "replace": "const _cxl={canceled:!1,cancelTitle:\"FE_0_F_RUNTIME_LOADING\",onCancel:null};const d=P.B.Show((0,S.$t)(\"FE_0_F_RUNTIME_LOADING\"),[{eventName:U,title:\"FE_40A_B_SETTING_BUILD\",weight:10},{eventName:B,weight:s?5:1}],{cancelObject:_cxl});_cxl.onCancel=()=>{try{r.V.Get(a.g).CancelBuild()}catch(e){}try{this.StopRunGame()}catch(e){}};",
           "count": 1
         },
         {
@@ -58,7 +58,7 @@
         },
         {
           "find": "const t=P.B.Show((0,S.$t)(\"FE_0_F_RUNTIME_LOADING\"),[B]);try{var i=await this.runAddUserServer(e);if(i!=l.rW)throw i}finally{P.B.Finish(t)}await this.runClients(e)}",
-          "replace": "const _cxl={canceled:!1,cancelTitle:\"FE_0_F_RUNTIME_LOADING\",onCancel:null};const t=P.B.Show((0,S.$t)(\"FE_0_F_RUNTIME_LOADING\"),[B],{showNewStyle:!0,loadingTitle:\"FE_0_F_RUNTIME_LOADING\",cancelObject:_cxl});_cxl.onCancel=()=>{try{this.StopRunGame()}catch(e){}};try{var i=await this.runAddUserServer(e);if(i!=l.rW)throw i}finally{P.B.Finish(t)}if(!_cxl.canceled)await this.runClients(e)}",
+          "replace": "const _cxl={canceled:!1,cancelTitle:\"FE_0_F_RUNTIME_LOADING\",onCancel:null};const t=P.B.Show((0,S.$t)(\"FE_0_F_RUNTIME_LOADING\"),[B],{cancelObject:_cxl});_cxl.onCancel=()=>{try{this.StopRunGame()}catch(e){}};try{var i=await this.runAddUserServer(e);if(i!=l.rW)throw i}finally{P.B.Finish(t)}if(!_cxl.canceled)await this.runClients(e)}",
           "count": 1
         }
       ]
@@ -68,7 +68,7 @@
       "replacements": [
         {
           "find": "const u=C.B.Show((0,w.$t)(\"FE_0_F_RUNTIME_LOADING\"),[{eventName:N,title:\"FE_40A_B_SETTING_BUILD\",weight:10},{eventName:V,weight:o?5:1}]);",
-          "replace": "const _cxl={canceled:!1,cancelTitle:\"FE_0_F_RUNTIME_LOADING\",onCancel:null};const u=C.B.Show((0,w.$t)(\"FE_0_F_RUNTIME_LOADING\"),[{eventName:N,title:\"FE_40A_B_SETTING_BUILD\",weight:10},{eventName:V,weight:o?5:1}],{showNewStyle:!0,loadingTitle:\"FE_0_F_RUNTIME_LOADING\",cancelObject:_cxl});_cxl.onCancel=()=>{try{n.V.Get(r.g).CancelBuild()}catch(e){}try{this.StopRunGame()}catch(e){}};",
+          "replace": "const _cxl={canceled:!1,cancelTitle:\"FE_0_F_RUNTIME_LOADING\",onCancel:null};const u=C.B.Show((0,w.$t)(\"FE_0_F_RUNTIME_LOADING\"),[{eventName:N,title:\"FE_40A_B_SETTING_BUILD\",weight:10},{eventName:V,weight:o?5:1}],{cancelObject:_cxl});_cxl.onCancel=()=>{try{n.V.Get(r.g).CancelBuild()}catch(e){}try{this.StopRunGame()}catch(e){}};",
           "count": 1
         },
         {
@@ -83,7 +83,7 @@
         },
         {
           "find": "const t=C.B.Show((0,w.$t)(\"FE_0_F_RUNTIME_LOADING\"),[V]);try{var i=await this.runAddUserServer(e);if(i!=s.rW)throw i}finally{C.B.Finish(t)}await this.runClients(e)}",
-          "replace": "const _cxl={canceled:!1,cancelTitle:\"FE_0_F_RUNTIME_LOADING\",onCancel:null};const t=C.B.Show((0,w.$t)(\"FE_0_F_RUNTIME_LOADING\"),[V],{showNewStyle:!0,loadingTitle:\"FE_0_F_RUNTIME_LOADING\",cancelObject:_cxl});_cxl.onCancel=()=>{try{this.StopRunGame()}catch(e){}};try{var i=await this.runAddUserServer(e);if(i!=s.rW)throw i}finally{C.B.Finish(t)}if(!_cxl.canceled)await this.runClients(e)}",
+          "replace": "const _cxl={canceled:!1,cancelTitle:\"FE_0_F_RUNTIME_LOADING\",onCancel:null};const t=C.B.Show((0,w.$t)(\"FE_0_F_RUNTIME_LOADING\"),[V],{cancelObject:_cxl});_cxl.onCancel=()=>{try{this.StopRunGame()}catch(e){}};try{var i=await this.runAddUserServer(e);if(i!=s.rW)throw i}finally{C.B.Finish(t)}if(!_cxl.canceled)await this.runClients(e)}",
           "count": 1
         }
       ]
@@ -120,6 +120,16 @@
           "find": "t(\"div\",{staticClass:\"logo\"},[t(\"img\",{attrs:{src:e.logo}})])",
           "replace": "t(\"div\",{staticClass:\"logo\"},[t(\"img\",{attrs:{src:e.logo}}),t(\"div\",{staticClass:\"title-close\",style:{position:\"absolute\",top:\"8px\",right:\"8px\",cursor:\"pointer\"},on:{click:function(t){return e.close()}}},[t(\"svg-icon\",{attrs:{width:\"24\",height:\"24\",iconClass:\"General_Close_32\"}})])])",
           "count": 1
+        },
+        {
+          "find": "t(\"div\",{staticClass:\"title-close\"},[e.isCanceling?e._e():t(\"svg-icon\",{attrs:{width:\"24\",height:\"24\",iconClass:\"General_Close_32\"},on:{click:e.close}})],1)",
+          "replace": "t(\"div\",{staticClass:\"title-close\"},[t(\"div\",{staticClass:\"minimize-btn\",style:{cursor:\"pointer\",padding:\"0 6px\",fontSize:\"16px\",lineHeight:\"24px\"},on:{click:function(t){return e.minimized=!0}}},[e._v(\"–\")]),e.isCanceling?e._e():t(\"svg-icon\",{attrs:{width:\"24\",height:\"24\",iconClass:\"General_Close_32\"},on:{click:e.close}})],1)",
+          "count": 1
+        },
+        {
+          "find": "t(\"div\",{staticClass:\"logo\"},[t(\"img\",{attrs:{src:e.logo}}),t(\"div\",{staticClass:\"title-close\",style:{position:\"absolute\",top:\"8px\",right:\"8px\",cursor:\"pointer\"},on:{click:function(t){return e.close()}}},[t(\"svg-icon\",{attrs:{width:\"24\",height:\"24\",iconClass:\"General_Close_32\"}})])])",
+          "replace": "t(\"div\",{staticClass:\"logo\"},[t(\"img\",{attrs:{src:e.logo}}),t(\"div\",{staticClass:\"loading-window-btns\",style:{position:\"absolute\",top:\"8px\",right:\"8px\",display:\"flex\",gap:\"4px\",alignItems:\"center\"}},[t(\"div\",{staticClass:\"minimize-btn\",style:{cursor:\"pointer\",padding:\"0 6px\",fontSize:\"16px\",lineHeight:\"24px\"},on:{click:function(t){return e.minimized=!0}}},[e._v(\"–\")]),t(\"div\",{staticClass:\"title-close\",style:{cursor:\"pointer\"},on:{click:function(t){return e.close()}}},[t(\"svg-icon\",{attrs:{width:\"24\",height:\"24\",iconClass:\"General_Close_32\"}})])])])",
+          "count": 1
         }
       ]
     },
@@ -154,6 +164,16 @@
         {
           "find": "t(\"div\",{staticClass:\"logo\"},[t(\"img\",{attrs:{src:e.logo}})])",
           "replace": "t(\"div\",{staticClass:\"logo\"},[t(\"img\",{attrs:{src:e.logo}}),t(\"div\",{staticClass:\"title-close\",style:{position:\"absolute\",top:\"8px\",right:\"8px\",cursor:\"pointer\"},on:{click:function(t){return e.close()}}},[t(\"svg-icon\",{attrs:{width:\"24\",height:\"24\",iconClass:\"General_Close_32\"}})])])",
+          "count": 1
+        },
+        {
+          "find": "t(\"div\",{staticClass:\"title-close\"},[e.isCanceling?e._e():t(\"svg-icon\",{attrs:{width:\"24\",height:\"24\",iconClass:\"General_Close_32\"},on:{click:e.close}})],1)",
+          "replace": "t(\"div\",{staticClass:\"title-close\"},[t(\"div\",{staticClass:\"minimize-btn\",style:{cursor:\"pointer\",padding:\"0 6px\",fontSize:\"16px\",lineHeight:\"24px\"},on:{click:function(t){return e.minimized=!0}}},[e._v(\"–\")]),e.isCanceling?e._e():t(\"svg-icon\",{attrs:{width:\"24\",height:\"24\",iconClass:\"General_Close_32\"},on:{click:e.close}})],1)",
+          "count": 1
+        },
+        {
+          "find": "t(\"div\",{staticClass:\"logo\"},[t(\"img\",{attrs:{src:e.logo}}),t(\"div\",{staticClass:\"title-close\",style:{position:\"absolute\",top:\"8px\",right:\"8px\",cursor:\"pointer\"},on:{click:function(t){return e.close()}}},[t(\"svg-icon\",{attrs:{width:\"24\",height:\"24\",iconClass:\"General_Close_32\"}})])])",
+          "replace": "t(\"div\",{staticClass:\"logo\"},[t(\"img\",{attrs:{src:e.logo}}),t(\"div\",{staticClass:\"loading-window-btns\",style:{position:\"absolute\",top:\"8px\",right:\"8px\",display:\"flex\",gap:\"4px\",alignItems:\"center\"}},[t(\"div\",{staticClass:\"minimize-btn\",style:{cursor:\"pointer\",padding:\"0 6px\",fontSize:\"16px\",lineHeight:\"24px\"},on:{click:function(t){return e.minimized=!0}}},[e._v(\"–\")]),t(\"div\",{staticClass:\"title-close\",style:{cursor:\"pointer\"},on:{click:function(t){return e.close()}}},[t(\"svg-icon\",{attrs:{width:\"24\",height:\"24\",iconClass:\"General_Close_32\"}})])])])",
           "count": 1
         }
       ]

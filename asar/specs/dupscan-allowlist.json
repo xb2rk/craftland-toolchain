@@ -370,6 +370,62 @@
       "findSha256": "a64be2b156e0e80ab0aaa055acb1cba9b04563bd121fa66ea7134bf1b12e746c",
       "candidateChunk": "name:editorview",
       "reason": "candidate shares only the FE_0_HW_LAYOUT_MODEL/ObjectSelect literals; no expandOnHover layout copy exists there and the Tab getter guard covers the behavior regardless"
+    },
+    {
+      "specId": "ui-loading-cancel",
+      "path": "js/common~ED.c1b881f8.js",
+      "findSha256": "47edd2503da36267d839e5ad59454738620e1fd46fc63e1ee8eec3207dee6e34",
+      "candidateChunk": "name:common~LGP",
+      "reason": "candidate shares only the title-close literal (generic Dialog close button); ProjectLoading header copies exist only in common~ED/common~LG and are both patched"
+    },
+    {
+      "specId": "ui-loading-cancel",
+      "path": "js/common~ED.c1b881f8.js",
+      "findSha256": "47edd2503da36267d839e5ad59454738620e1fd46fc63e1ee8eec3207dee6e34",
+      "candidateChunk": "name:editorview",
+      "reason": "candidate shares only the title-close literal (generic Dialog close button); ProjectLoading header copies exist only in common~ED/common~LG and are both patched"
+    },
+    {
+      "specId": "ui-loading-cancel",
+      "path": "js/common~ED.c1b881f8.js",
+      "findSha256": "49e8dd5b9be742e773b105b4e0b771dc0a13a2dbb99b4e4fdb06446ccbc4582a",
+      "candidateChunk": "name:common~LGP",
+      "reason": "candidate shares only the title-close literal (generic Dialog close button); ProjectLoading header copies exist only in common~ED/common~LG and are both patched"
+    },
+    {
+      "specId": "ui-loading-cancel",
+      "path": "js/common~ED.c1b881f8.js",
+      "findSha256": "49e8dd5b9be742e773b105b4e0b771dc0a13a2dbb99b4e4fdb06446ccbc4582a",
+      "candidateChunk": "name:editorview",
+      "reason": "candidate shares only the title-close literal (generic Dialog close button); ProjectLoading header copies exist only in common~ED/common~LG and are both patched"
+    },
+    {
+      "specId": "ui-loading-cancel",
+      "path": "js/common~LG.c6b49e5b.js",
+      "findSha256": "47edd2503da36267d839e5ad59454738620e1fd46fc63e1ee8eec3207dee6e34",
+      "candidateChunk": "name:common~LGP",
+      "reason": "candidate shares only the title-close literal (generic Dialog close button); ProjectLoading header copies exist only in common~ED/common~LG and are both patched"
+    },
+    {
+      "specId": "ui-loading-cancel",
+      "path": "js/common~LG.c6b49e5b.js",
+      "findSha256": "47edd2503da36267d839e5ad59454738620e1fd46fc63e1ee8eec3207dee6e34",
+      "candidateChunk": "name:editorview",
+      "reason": "candidate shares only the title-close literal (generic Dialog close button); ProjectLoading header copies exist only in common~ED/common~LG and are both patched"
+    },
+    {
+      "specId": "ui-loading-cancel",
+      "path": "js/common~LG.c6b49e5b.js",
+      "findSha256": "49e8dd5b9be742e773b105b4e0b771dc0a13a2dbb99b4e4fdb06446ccbc4582a",
+      "candidateChunk": "name:common~LGP",
+      "reason": "candidate shares only the title-close literal (generic Dialog close button); ProjectLoading header copies exist only in common~ED/common~LG and are both patched"
+    },
+    {
+      "specId": "ui-loading-cancel",
+      "path": "js/common~LG.c6b49e5b.js",
+      "findSha256": "49e8dd5b9be742e773b105b4e0b771dc0a13a2dbb99b4e4fdb06446ccbc4582a",
+      "candidateChunk": "name:editorview",
+      "reason": "candidate shares only the title-close literal (generic Dialog close button); ProjectLoading header copies exist only in common~ED/common~LG and are both patched"
     }
   ]
 }
