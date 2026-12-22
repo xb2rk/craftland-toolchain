@@ -19,11 +19,7 @@ import (
 
 func hermeticRepoRoot(t *testing.T) string {
 	t.Helper()
-	root, err := filepath.Abs(filepath.Join("..", "..", ".."))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return root
+	return testenv.RepoRoot(t)
 }
 
 func hermeticEnv(t *testing.T) (string, testenv.Toolchain, string) {

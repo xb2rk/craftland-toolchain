@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"sort"
@@ -21,42 +20,26 @@ import (
 	"craftland/compiler/internal/emit"
 	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/snapshot"
+	"craftland/compiler/internal/testenv"
 )
 
 func runStockCompiler(t *testing.T, work, compilerPath string) ([]byte, error) {
 	t.Helper()
-	return runStockCompilerMode(work, compilerPath, "compiled", false)
+	return testenv.RunStockCompiler(t, work, compilerPath)
 }
 
 func runStockCompilerMode(work, compilerPath, output string, debug bool) ([]byte, error) {
-	args := []string{
-		"-i", "Assets", "-o", output,
-		"-e", "EditorGen", "-s", filepath.Join("EditorGen", "EditorGenSymbol.json"),
-		"-g", "-bnd", "-----------boundary-----------",
-	}
-	if debug {
-		args = append(args, "-d")
-	}
-	cmd := exec.Command(compilerPath, args...)
-	cmd.Dir = work
-	return cmd.CombinedOutput()
+	return testenv.RunStockCompilerMode(work, compilerPath, output, debug)
 }
 
 func assembleParityWorkspace(t *testing.T, fixture, editorGen string) string {
 	t.Helper()
-	return assembleParityWorkspaceRoot(t, fixtureRoot(t, fixture), editorGen)
+	return testenv.AssembleParityWorkspace(t, fixture, editorGen)
 }
 
 func assembleParityWorkspaceRoot(t *testing.T, root, editorGen string) string {
 	t.Helper()
-	work := t.TempDir()
-	if err := copyDir(filepath.Join(root, "Assets"), filepath.Join(work, "Assets")); err != nil {
-		t.Fatal(err)
-	}
-	if err := copyDir(editorGen, filepath.Join(work, "EditorGen")); err != nil {
-		t.Fatal(err)
-	}
-	return work
+	return testenv.AssembleParityWorkspaceRoot(t, root, editorGen)
 }
 
 func TestParityMiniWithStock(t *testing.T) {
