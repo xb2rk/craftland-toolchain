@@ -150,7 +150,7 @@ function Install-Asar([string]$RepoRoot, [string]$Studio, [bool]$Apply) {
   }
   Invoke-Native "npm" @("run", "build") $asarDir
   Invoke-Native "node" @("dist/src/cli.js", "specs", "stage", "--specs", "specs", "--out", $specsOut) $asarDir
-  Invoke-Native "node" @("dist/src/cli.js", "build", "--stock", $stock, "--specs", $specsOut, "--out", $candidate, "--strict-anchors", "--strict-dupes") $asarDir
+  Invoke-Native "node" @("dist/src/cli.js", "build", "--stock", $stock, "--specs", $specsOut, "--out", $candidate, "--strict-anchors", "--strict-dupes", "--strict-signatures") $asarDir
 
   if (-not $Apply) {
     Write-Info "app.asar candidate built: $candidate"
