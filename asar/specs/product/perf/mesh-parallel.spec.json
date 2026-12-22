@@ -1,6 +1,6 @@
 {
   "id": "mesh-parallel",
-  "title": "6907 loadData: Promise.all parallel mesh file reads",
+  "title": "6907 loadData: bounded-4 parallel mesh reads, flush Message/push in original order, throw first error by index after flushing prior successes",
   "risk": "medium",
   "files": [
     {
@@ -8,7 +8,7 @@
       "replacements": [
         {
           "find": "for(let d of c)if(d.endsWith(\".~@FFFUB\")||d.endsWith(\".~@FFSKIN\")){const e=`${t}-${d}`;let o={uuid:e,name:d,type:p.R.Mesh,data:\"bytes\"};const n=await a.ReadFile(a.JoinPath(r,d));s.Message(\"UpdateResourceByData\",[JSON.stringify(o),n]),i.push(o)}",
-          "replace": "await Promise.all(c.filter(d=>d.endsWith(\".~@FFFUB\")||d.endsWith(\".~@FFSKIN\")).map(async d=>{const e=`${t}-${d}`;let o={uuid:e,name:d,type:p.R.Mesh,data:\"bytes\"};const n=await a.ReadFile(a.JoinPath(r,d));s.Message(\"UpdateResourceByData\",[JSON.stringify(o),n]),i.push(o)}))",
+          "replace": "{const __items=c.filter(d=>d.endsWith(\".~@FFFUB\")||d.endsWith(\".~@FFSKIN\"));const __res=new Array(__items.length);let __nx=0;await Promise.all([0,1,2,3].map(async()=>{while(__nx<__items.length){const __i=__nx++;const d=__items[__i];const e=`${t}-${d}`;let o={uuid:e,name:d,type:p.R.Mesh,data:\"bytes\"};try{const n=await a.ReadFile(a.JoinPath(r,d));__res[__i]={o,n}}catch(__e){__res[__i]={o,e:__e}}}}));for(let __i=0;__i<__items.length;__i++){const __r=__res[__i];if(__r.e)throw __r.e;s.Message(\"UpdateResourceByData\",[JSON.stringify(__r.o),__r.n]),i.push(__r.o)}}",
           "count": 1
         }
       ]

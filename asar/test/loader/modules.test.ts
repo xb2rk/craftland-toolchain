@@ -104,7 +104,11 @@ test("freeze-guard negative-caches existsSync and keeps live paths uncached", as
     assert.ok(stats.cacheHits > 0);
 
     fs.writeFileSync(missing, "now");
+    assert.equal(wrapped(missing), true, "in-process write must invalidate the negative cache");
+    fs.unlinkSync(missing);
     assert.equal(wrapped(missing), false);
+    (fs.writeFileSync as any).__patchmodOrig(missing, "ext");
+    assert.equal(wrapped(missing), false, "external write stays cached until TTL");
     await new Promise((r) => setTimeout(r, 90));
     assert.equal(wrapped(missing), true);
 
@@ -540,6 +544,109 @@ test("read-probe is dormant without sentinel and counts pass-through when enable
     process.env.TMP = savedEnv.TMP;
     process.env.TMPDIR = savedEnv.TMPDIR;
     rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("compile-dedupe scheduler serializes distinct keys, verifies outputs, drops queued on cancel", async () => {
+  const compileDedupe = loadModule("compile-dedupe");
+  function makeApi(keyFn: any, HostClass: any): any {
+    const marked = makeMarked();
+    return {
+      ctx: "renderer",
+      has: marked.has,
+      mark: marked.mark,
+      log: () => {},
+      fs: require("fs"),
+      path: require("path"),
+      manifest: { modules: [{ id: "compile-dedupe", options: { hostModuleId: 26194, keyFn } }] },
+      requireModule: (id: number) => {
+        if (id !== 26194) throw new Error("bad id");
+        return { Host: HostClass };
+      },
+      whenModule: () => false,
+    };
+  }
+  // Distinct keys never spawn concurrently (serialized through tail chain).
+  {
+    class HostSlow {
+      calls = 0;
+      active = 0;
+      maxActive = 0;
+      async CallCompiler(): Promise<any> {
+        this.calls++;
+        this.active++;
+        this.maxActive = Math.max(this.maxActive, this.active);
+        await new Promise((r) => setTimeout(r, 40));
+        this.active--;
+        return null;
+      }
+    }
+    let seq = 0;
+    compileDedupe(makeApi(() => "seq-" + ++seq, HostSlow));
+    const h = new HostSlow();
+    const rs = await Promise.all([h.CallCompiler(), h.CallCompiler(), h.CallCompiler()]);
+    assert.equal(h.calls, 3);
+    assert.equal(h.maxActive, 1);
+    assert.ok(rs.every((r) => r === null));
+  }
+  // Memoize hit requires compiled outputs to exist on disk.
+  {
+    class HostOut {
+      calls = 0;
+      compiledOutputPath = "";
+      editorGenPath = "";
+      async CallCompiler(): Promise<any> {
+        this.calls++;
+        return null;
+      }
+    }
+    compileDedupe(makeApi(() => "out-key", HostOut));
+    const h = new HostOut();
+    const base = mkdtempSync(join(tmpdir(), "fc-dedupe-out-"));
+    try {
+      h.compiledOutputPath = join(base, "out");
+      h.editorGenPath = join(base, "gen");
+      mkdirSync(h.compiledOutputPath);
+      mkdirSync(h.editorGenPath);
+      await h.CallCompiler();
+      await h.CallCompiler();
+      assert.equal(h.calls, 2, "empty output dirs must miss the memoize cache");
+      const { writeFileSync } = require("fs");
+      writeFileSync(join(h.compiledOutputPath, "ScriptManifest.json"), "{}");
+      writeFileSync(join(h.editorGenPath, "EditorGenLib.fcc"), "x");
+      writeFileSync(join(h.editorGenPath, "EditorGenSymbol.json"), "{}");
+      await h.CallCompiler();
+      assert.equal(h.calls, 2, "present outputs must hit the memoize cache");
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
+  }
+  // CancelCompile while a call is queued drops the queued spawn.
+  {
+    class HostCancel {
+      calls = 0;
+      cancelCalls = 0;
+      CancelCompile(): void {
+        this.cancelCalls++;
+      }
+      async CallCompiler(): Promise<any> {
+        this.calls++;
+        await new Promise((r) => setTimeout(r, 90));
+        return null;
+      }
+    }
+    let seq2 = 0;
+    compileDedupe(makeApi(() => "cx-" + ++seq2, HostCancel));
+    const h = new HostCancel();
+    const first = h.CallCompiler();
+    const second = h.CallCompiler();
+    await new Promise((r) => setTimeout(r, 15));
+    h.CancelCompile();
+    const r1 = await first;
+    const r2 = await second;
+    assert.equal(r1, null);
+    assert.ok(r2 instanceof Error, "queued call must be dropped after cancel");
+    assert.equal(h.calls, 1);
   }
 });
 

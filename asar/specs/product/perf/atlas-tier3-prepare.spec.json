@@ -1,0 +1,19 @@
+{
+  "id": "atlas-tier3-prepare",
+  "title": "Tier3: Prepare keeps Cache/packages (only Cache/statics is deleted) so package fingerprints can hit.",
+  "risk": "high",
+  "status": "trial",
+  "kind": "static-text",
+  "files": [
+    {
+      "path": "chunk:2650",
+      "replacements": [
+        {
+          "find": "let c=He.JoinPath(Ke.CurrentProjectFolder,\"Cache\",\"statics\");u.ik.DeleteDirectory(c);let p=He.JoinPath(Ke.CurrentProjectFolder,\"Cache\",\"packages\");u.ik.DeleteDirectory(p)",
+          "replace": "let c=He.JoinPath(Ke.CurrentProjectFolder,\"Cache\",\"statics\");u.ik.DeleteDirectory(c)",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

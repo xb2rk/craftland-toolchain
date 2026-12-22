@@ -1,0 +1,22 @@
+{
+  "id": "atlas-tier3-sweep",
+  "title": "Tier3: prune Cache/packages dirs not referenced by the current build only when older than 7 days.",
+  "risk": "high",
+  "status": "trial",
+  "kind": "static-text",
+  "dependsOn": [
+    "atlas-tier3-await"
+  ],
+  "files": [
+    {
+      "path": "chunk:2650",
+      "replacements": [
+        {
+          "find": "He.WriteFileSync(o,r),this.packageRecords=i}",
+          "replace": "He.WriteFileSync(o,r),this.packageRecords=i;try{const _k=new Set;for(const _p of this.downloadTemplate&&this.downloadTemplate.PackageList||[])_p&&_p.PackageUUID&&_k.add(_p.PackageUUID);if(this.allServerData&&this.allServerData.ResourceList.length>0&&this.allServerData.UUID)_k.add(this.allServerData.UUID);for(const _r of i)_r&&_r.Package&&_k.add(_r.Package);if(this.resourceContentData&&this.resourceContentData.ResourcePackageInfo&&this.resourceContentData.ResourcePackageInfo.RefPackages)for(const _r of this.resourceContentData.ResourcePackageInfo.RefPackages)_r&&_r.UUID&&_k.add(_r.UUID);const _root=He.JoinPath(Ke.CurrentProjectFolder,\"Cache\",\"packages\");if(He.ExistsSync(_root)){const _ns=He.ReaddirSync(_root);_ns&&_ns.forEach((_n)=>{if(_k.has(_n))return;const _pp=He.JoinPath(_root,_n),_st=He.StatSync(_pp);_st&&_st.isDirectory()&&Date.now()-_st.mtimeMs>7*24*3600*1000&&u.ik.DeleteDirectory(_pp)})}}catch(_e){console.error(\"[tier3] sweep Cache/packages failed\",_e)}}",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

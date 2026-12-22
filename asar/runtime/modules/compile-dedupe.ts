@@ -1,4 +1,13 @@
-// compile-dedupe (v2 loader prototype): coalesce + memoize editor compile calls.
+// compile-dedupe (v3 scheduler): serialize, coalesce and memoize editor
+// compile calls. B3 redesign: default key is a SHA-256 over compiler
+// stamp + normalized argv/cwd/kind + EditorGen content + fcconfig.json
+// content + .fcg/.fcc stamps. Distinct keys run sequentially through a
+// tail chain (never two spawns at once); memoize hits additionally
+// require compiled outputs (ScriptManifest.json + EditorGen files) to
+// still exist on disk, so a CompileInternal output wipe cannot turn a
+// hit into a silent no-op. Queued calls are dropped (Error result) when
+// CancelCompile fires while they wait. publish/build/-c/strict preview
+// always bypass.
 //
 // Problem (live evidence): one UI save + Run triggers compiler spawns A
 // (save-triggered), B (build-game), C (start-clients). This module wraps
@@ -19,6 +28,7 @@
 // and Error objects on failure, so null counts as success unless
 // options.successValues pins exact values.
 "use strict";
+import fcOpt = require("./_fc-opt");
 
 function findHostClass(exportsObj: any): any {
   if (!exportsObj || (typeof exportsObj !== "object" && typeof exportsObj !== "function"))
@@ -44,22 +54,86 @@ function isSuccessResult(res: any, successValues: any): boolean {
   return res === null;
 }
 
-function defaultKey(self: any, api: any): string | null {
+function defaultKey(self: any, api: any, args?: any[]): string | null {
   try {
     const fs = api && api.fs;
     const path = api && api.path;
     if (!fs || !path || !self || !self.editorGenPath) return null;
-    const entries = fs.readdirSync(self.editorGenPath);
-    const parts: string[] = [];
-    for (const e of entries) {
-      const low = String(e).toLowerCase();
-      if (low.endsWith(".fcc") || low === "editor" + "gensymbol.json") {
-        const st = fs.statSync(path.join(self.editorGenPath, e));
-        parts.push(e + ":" + st.size + ":" + Math.round(st.mtimeMs));
+    const crypto = require("crypto");
+    const h = crypto.createHash("sha256");
+    const part = (label: string, value: any): void => {
+      h.update(label);
+      h.update("\0");
+      h.update(value === undefined || value === null ? "" : String(value));
+      h.update("\0");
+    };
+    const exe = args && args[0] ? String(args[0]) : "";
+    const argv = args && Array.isArray(args[1]) ? args[1].join(" ") : "";
+    const cwd = args && args[2] && args[2].cwd ? String(args[2].cwd) : "";
+    const env = (args && args[2] && args[2].env) || {};
+    part("exe", exe);
+    part("exeStamp", exe ? fcOpt.stampOf(fs, exe) || "" : "");
+    part("argv", argv);
+    part("cwd", cwd);
+    part("kind", env.FCC_BUILD_KIND || "");
+    part("phase310", env.FCC_PHASE310_ONLY || "");
+    for (const name of ["EditorGenLib.fcc", "EditorGenSymbol.json"]) {
+      try {
+        part(
+          "gen:" + name,
+          crypto.createHash("sha256").update(fs.readFileSync(path.join(self.editorGenPath, name))).digest("hex"),
+        );
+      } catch (_) {
+        return null;
       }
     }
-    parts.sort();
-    return parts.join(";");
+    if (cwd) {
+      try {
+        part(
+          "fcconfig",
+          crypto.createHash("sha256").update(fs.readFileSync(path.join(cwd, "fcconfig.json"))).digest("hex"),
+        );
+      } catch (_) {
+        part("fcconfig", "missing");
+      }
+    }
+    const roots: string[] = [];
+    if (cwd) {
+      roots.push(path.join(cwd, "Assets"));
+      roots.push(path.join(cwd, "Temp", "UGCLanguage", "packages"));
+    }
+    const stamps: string[] = [];
+    let overflow = false;
+    const walk = (dir: string): void => {
+      if (overflow) return;
+      let ents: any[];
+      try {
+        ents = fs.readdirSync(dir, { withFileTypes: true });
+      } catch (_) {
+        return;
+      }
+      for (const en of ents) {
+        if (overflow) return;
+        const p = path.join(dir, en.name);
+        const isDir = typeof en.isDirectory === "function" ? en.isDirectory() : false;
+        const isFile = typeof en.isFile === "function" ? en.isFile() : false;
+        if (isDir) {
+          walk(p);
+        } else if (isFile && (en.name.endsWith(".fcg") || en.name.endsWith(".fcc"))) {
+          if (stamps.length > 20000) {
+            overflow = true;
+            return;
+          }
+          const rel = cwd && p.startsWith(cwd) ? p.slice(cwd.length) : p;
+          stamps.push(rel + "=" + (fcOpt.stampOf(fs, p) || "nostamp"));
+        }
+      }
+    };
+    for (const r of roots) walk(r);
+    if (overflow) return null;
+    stamps.sort();
+    part("scripts", stamps.join(";"));
+    return h.digest("hex");
   } catch (_) {
     return null;
   }
@@ -142,8 +216,12 @@ function compileDedupe(api: PatchmodApi): void {
       const origCall = proto.CallCompiler;
       const origGen =
         typeof proto.GenerateEditorLib === "function" ? proto.GenerateEditorLib : null;
-      let inflight: { key: string; promise: Promise<any> } | null = null;
+      const origCancel =
+        typeof proto.CancelCompile === "function" ? proto.CancelCompile : null;
       let lastGood: { key: string; result: any } | null = null;
+      const inflightByKey = new Map<string, Promise<any>>();
+      let tail: Promise<any> = Promise.resolve();
+      let epoch = 0;
       let regenP: Promise<any> | null = null;
       if (origGen) {
         proto.GenerateEditorLib = function (this: any, ...args: any[]): any {
@@ -167,6 +245,74 @@ function compileDedupe(api: PatchmodApi): void {
           return p;
         };
       }
+      if (origCancel && !(origCancel as any).__patchmodDedupeCancel) {
+        const wrappedCancel: any = function (this: any, ...cargs: any[]): any {
+          epoch++;
+          lastGood = null;
+          return origCancel.apply(this, cargs);
+        };
+        wrappedCancel.__patchmodDedupeCancel = true;
+        proto.CancelCompile = wrappedCancel;
+      }
+      const outputsExistFor = (self: any): boolean => {
+        try {
+          const fsx: any = (api && api.fs) || require("fs");
+          const pathx: any = (api && api.path) || require("path");
+          const outDir = self && self.compiledOutputPath;
+          const genDir = self && self.editorGenPath;
+          if (!outDir || !genDir) return true;
+          const nonEmpty = (p: string): boolean => {
+            try {
+              const st = fsx.statSync(p);
+              return !!st && typeof st.isFile === "function" && st.isFile() && st.size > 0;
+            } catch (_) {
+              return false;
+            }
+          };
+          return (
+            nonEmpty(pathx.join(outDir, "ScriptManifest.json")) &&
+            nonEmpty(pathx.join(genDir, "EditorGenLib.fcc")) &&
+            nonEmpty(pathx.join(genDir, "EditorGenSymbol.json"))
+          );
+        } catch (_) {
+          return false;
+        }
+      };
+      const spawnTracked = async (
+        self: any,
+        args: any[],
+        key: string | null,
+        runEpoch: number,
+      ): Promise<any> => {
+        const raw = origCall.apply(self, args);
+        const heartbeatMs =
+          typeof opts.heartbeatMs === "number" && opts.heartbeatMs > 0 ? opts.heartbeatMs : 10000;
+        let hbTimer: any = null;
+        const hbStart = Date.now();
+        if (heartbeatMs > 0 && typeof setInterval === "function") {
+          hbTimer = setInterval(() => {
+            try {
+              console.log(
+                "[patchmod] compile-dedupe: compiling... " +
+                  Math.round((Date.now() - hbStart) / 1000) +
+                  "s",
+              );
+            } catch (_) {}
+          }, heartbeatMs);
+          if (hbTimer && typeof hbTimer.unref === "function") hbTimer.unref();
+        }
+        try {
+          const res = await raw;
+          if (isSuccessResult(res, successValues)) {
+            if (key !== null && epoch === runEpoch) lastGood = { key, result: res };
+          } else {
+            lastGood = null;
+          }
+          return res;
+        } finally {
+          if (hbTimer) clearInterval(hbTimer);
+        }
+      };
       proto.CallCompiler = async function (this: any, ...args: any[]): Promise<any> {
         const self = this;
         if (regenP) {
@@ -190,49 +336,59 @@ function compileDedupe(api: PatchmodApi): void {
           lastGood = null;
           return origCall.apply(self, args);
         }
-        let key: string | null = null;
-        try {
-          key = typeof opts.keyFn === "function" ? opts.keyFn(self, api) : defaultKey(self, api);
-        } catch (_) {
-          key = null;
-        }
-        if (key !== null) {
-          if (inflight && inflight.key === key) return inflight.promise;
-          if (lastGood && lastGood.key === key) return lastGood.result;
-        }
-        const raw = origCall.apply(self, args);
-        const heartbeatMs =
-          typeof opts.heartbeatMs === "number" && opts.heartbeatMs > 0 ? opts.heartbeatMs : 10000;
-        let hbTimer: any = null;
-        const hbStart = Date.now();
-        if (heartbeatMs > 0 && typeof setInterval === "function") {
-          hbTimer = setInterval(() => {
-            try {
-              console.log(
-                "[patchmod] compile-dedupe: compiling... " +
-                  Math.round((Date.now() - hbStart) / 1000) +
-                  "s",
-              );
-            } catch (_) {}
-          }, heartbeatMs);
-          if (hbTimer && typeof hbTimer.unref === "function") hbTimer.unref();
-        }
-        const tracked = (async (): Promise<any> => {
+        const computeKey = (): string | null => {
           try {
-            const res = await raw;
-            if (isSuccessResult(res, successValues) && key !== null)
-              lastGood = { key, result: res };
-            return res;
-          } finally {
-            if (hbTimer) clearInterval(hbTimer);
+            return typeof opts.keyFn === "function"
+              ? opts.keyFn(self, api, args)
+              : defaultKey(self, api, args);
+          } catch (_) {
+            return null;
           }
-        })();
-        if (key !== null) inflight = { key, promise: tracked };
-        try {
-          return await tracked;
-        } finally {
-          if (inflight && inflight.promise === tracked) inflight = null;
+        };
+        const enqueueKey = computeKey();
+        if (enqueueKey !== null) {
+          const existing = inflightByKey.get(enqueueKey);
+          if (existing) return existing;
+          if (lastGood && lastGood.key === enqueueKey && outputsExistFor(self))
+            return lastGood.result;
         }
+        const runEpoch = epoch;
+        const task: Promise<any> = tail.then(async (): Promise<any> => {
+          if (regenP) {
+            try {
+              await regenP;
+            } catch (_) {}
+          }
+          if (epoch !== runEpoch) return new Error("compile-dedupe: cancelled while queued");
+          const freshKey = computeKey();
+          if (
+            freshKey !== null &&
+            lastGood &&
+            lastGood.key === freshKey &&
+            outputsExistFor(self)
+          ) {
+            return lastGood.result;
+          }
+          return spawnTracked(self, args, freshKey, runEpoch);
+        });
+        const settled: Promise<any> = task.then(
+          (v) => v,
+          (e) => {
+            throw e;
+          },
+        );
+        tail = settled.then(
+          () => undefined,
+          () => undefined,
+        );
+        if (enqueueKey !== null) {
+          inflightByKey.set(enqueueKey, settled);
+          const clearInflight = (): void => {
+            if (inflightByKey.get(enqueueKey) === settled) inflightByKey.delete(enqueueKey);
+          };
+          settled.then(clearInflight, clearInflight);
+        }
+        return settled;
       };
       proto.CallCompiler.__patchmodDedupe = true;
       installed = true;

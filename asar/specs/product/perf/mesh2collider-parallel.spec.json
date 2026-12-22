@@ -1,6 +1,6 @@
 {
   "id": "mesh2collider-parallel",
-  "title": "Bounded-4 parallel Mesh2ColliderMesh submesh processing (OB56: ED 47938 endsWith loop chunk:8349; E 24010 collider switch loop chunk:6867; gameview 24010 collider switch loop - was EGD/GD/editorview on OB55)",
+  "title": "Bounded-4 parallel Mesh2ColliderMesh submesh processing; E/gameview copies stop launching after first failure and return false, ED copy keeps stock log-only semantics",
   "risk": "low",
   "files": [
     {
@@ -18,7 +18,7 @@
       "replacements": [
         {
           "find": "for(let n of t){const t=O().extname(n);switch(t){case\".~@FFFUB\":case\".~@FFSKIN\":let t=n.replace(\".~@FFFUB\",\".~@FFMC\");t=t.replace(\".~@FFSKIN\",\".~@FFMC\");const i=O().join(y,t),s=await(0,G.f)(e,[O().join(y,n),i]);if(console.log(s.stderr),console.log(s.stdout),!s.succeeded||!o.StatSync(i)?.size)return!1;break;default:break}}",
-          "replace": "{const _f=t.filter((n=>{const x=O().extname(n);return\".~@FFFUB\"===x||\".~@FFSKIN\"===x}));let _nx=0,__fail=!1;await Promise.all([0,1,2,3].map(async()=>{while(_nx<_f.length){const n=_f[_nx++];let t=n.replace(\".~@FFFUB\",\".~@FFMC\");t=t.replace(\".~@FFSKIN\",\".~@FFMC\");const i=O().join(y,t),s=await(0,G.f)(e,[O().join(y,n),i]);console.log(s.stderr),console.log(s.stdout);if(!s.succeeded||!o.StatSync(i)?.size)__fail=!0}}))}if(__fail)return!1",
+          "replace": "{const _f=t.filter((n=>{const x=O().extname(n);return\".~@FFFUB\"===x||\".~@FFSKIN\"===x}));let _nx=0,__fail=!1;await Promise.all([0,1,2,3].map(async()=>{while(!__fail&&_nx<_f.length){const n=_f[_nx++];let t=n.replace(\".~@FFFUB\",\".~@FFMC\");t=t.replace(\".~@FFSKIN\",\".~@FFMC\");const i=O().join(y,t),s=await(0,G.f)(e,[O().join(y,n),i]);console.log(s.stderr),console.log(s.stdout);if(!s.succeeded||!o.StatSync(i)?.size)__fail=!0}}))}if(__fail)return!1",
           "count": 1
         }
       ]
@@ -28,7 +28,7 @@
       "replacements": [
         {
           "find": "for(let i of t){const t=L().extname(i);switch(t){case\".~@FFFUB\":case\".~@FFSKIN\":let t=i.replace(\".~@FFFUB\",\".~@FFMC\");t=t.replace(\".~@FFSKIN\",\".~@FFMC\");const n=L().join(m,t),s=await(0,F.f)(e,[L().join(m,i),n]);if(console.log(s.stderr),console.log(s.stdout),!s.succeeded||!r.StatSync(n)?.size)return!1;break;default:break}}",
-          "replace": "{const _f=t.filter((i=>{const x=L().extname(i);return\".~@FFFUB\"===x||\".~@FFSKIN\"===x}));let _nx=0,__fail=!1;await Promise.all([0,1,2,3].map(async()=>{while(_nx<_f.length){const i=_f[_nx++];let t=i.replace(\".~@FFFUB\",\".~@FFMC\");t=t.replace(\".~@FFSKIN\",\".~@FFMC\");const n=L().join(m,t),s=await(0,F.f)(e,[L().join(m,i),n]);console.log(s.stderr),console.log(s.stdout);if(!s.succeeded||!r.StatSync(n)?.size)__fail=!0}}))}if(__fail)return!1",
+          "replace": "{const _f=t.filter((i=>{const x=L().extname(i);return\".~@FFFUB\"===x||\".~@FFSKIN\"===x}));let _nx=0,__fail=!1;await Promise.all([0,1,2,3].map(async()=>{while(!__fail&&_nx<_f.length){const i=_f[_nx++];let t=i.replace(\".~@FFFUB\",\".~@FFMC\");t=t.replace(\".~@FFSKIN\",\".~@FFMC\");const n=L().join(m,t),s=await(0,F.f)(e,[L().join(m,i),n]);console.log(s.stderr),console.log(s.stdout);if(!s.succeeded||!r.StatSync(n)?.size)__fail=!0}}))}if(__fail)return!1",
           "count": 1
         }
       ]

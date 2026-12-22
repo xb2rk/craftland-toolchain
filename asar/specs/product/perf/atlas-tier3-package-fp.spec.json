@@ -1,0 +1,27 @@
+{
+  "id": "atlas-tier3-package-fp",
+  "title": "Tier3: async SaveOrDelete with v2 domain-separated SHA-256 package fingerprint (mode+ge1+gzip-default), output hash validation and atomic .fp.json sidecar; await propagation in packageAtlas.",
+  "risk": "high",
+  "status": "trial",
+  "kind": "static-text",
+  "dependsOn": [
+    "atlas-tier3-dogzip"
+  ],
+  "files": [
+    {
+      "path": "chunk:2650",
+      "replacements": [
+        {
+          "find": "SaveOrDelete(e,t,i=!1){if(null!=t&&t.ResourceList.length>0){if(!i&&e.endsWith(\"Server\"))return void this.allServerData.ResourceList.push(...t.ResourceList);t.ResourceList.sort(((e,t)=>e.UUID.localeCompare(t.UUID)));const a=n.V.Get(p.B);if(a.ProjectInfo.noExportVFS||i){let i=r.i.UGCResourcePackageData.encode(t).finish();i=this.dogzip(i),He.WriteFileSync(e,i)}else He.WriteFileSync(e,Ge.Export(t))}else He.DeleteSync(e)}async Export(e,t,i,o,s){",
+          "replace": "async SaveOrDelete(e,t,i=!1){if(null!=t&&t.ResourceList.length>0){if(!i&&e.endsWith(\"Server\"))return void this.allServerData.ResourceList.push(...t.ResourceList);t.ResourceList.sort(((e,t)=>e.UUID.localeCompare(t.UUID)));const _a2=n.V.Get(p.B);const _mode=_a2.ProjectInfo.noExportVFS||i?\"raw\":\"vfs\";let _inFp=null;try{const _h=g().createHash(\"sha256\"),_enc=new TextEncoder(),_lp=(x)=>{const b=new Uint8Array(4);new DataView(b.buffer).setUint32(0,x>>>0,true);_h.update(b)};_h.update(_enc.encode(\"fc-package-fp-v2|\"+_mode+\"|ge1|gzip-default\"));for(const _it of t.ResourceList){const _u=_enc.encode(String(_it.UUID??\"\"));_lp(_u.length),_h.update(_u);if(\"number\"==typeof _it.Type)_lp(_it.Type);else{const _tb=_enc.encode(String(_it.Type??\"\"));_lp(_tb.length),_h.update(_tb)}_h.update(_enc.encode(String(_it.Path??\"\")));const _d=_it.Data,_db=null==_d?new Uint8Array(0):\"string\"==typeof _d?_enc.encode(_d):_d;_lp(_db.length),_h.update(_db)}_inFp=_h.digest(\"hex\")}catch(_e){_inFp=null}if(null!=_inFp)try{if(He.ExistsSync(e)&&He.ExistsSync(e+\".fp.json\")){const _sj=JSON.parse(He.ReadFileSync(e+\".fp.json\",\"utf8\"));if(_sj&&2===_sj.v&&_sj.inFp===_inFp&&\"string\"==typeof _sj.outSha256&&\"number\"==typeof _sj.outSize){const _cur=He.ReadFileSync(e),_st=He.StatSync(e);if(_cur&&null!=_cur.length&&_cur.length===_sj.outSize&&_st&&_st.size===_sj.outSize&&g().createHash(\"sha256\").update(_cur).digest(\"hex\")===_sj.outSha256)return}}}catch(_e){}const a=n.V.Get(p.B);let _out;if(a.ProjectInfo.noExportVFS||i){let i=r.i.UGCResourcePackageData.encode(t).finish();i=await this.dogzip(i),_out=i,He.WriteFileSync(e,i)}else _out=await Ge.Export(t),He.WriteFileSync(e,_out);if(null!=_inFp)try{const _sjStr=JSON.stringify({v:2,inFp:_inFp,outSha256:g().createHash(\"sha256\").update(_out).digest(\"hex\"),outSize:_out.length,_mode}),_tmp=e+\".fp.json.tmp\";He.WriteFileSync(_tmp,_sjStr,\"utf8\");try{require(\"fs\").renameSync(_tmp,e+\".fp.json\")}catch(_){He.WriteFileSync(e+\".fp.json\",_sjStr,\"utf8\")}}catch(_e){}}else{He.DeleteSync(e);try{He.DeleteSync(e+\".fp.json\")}catch(_e){}}}async Export(e,t,i,o,s){",
+          "count": 1
+        },
+        {
+          "find": "let c=Je(e,a);this.SaveOrDelete(i.JoinPath(a,\"Android.pck\"),c.Android),this.SaveOrDelete(i.JoinPath(a,\"Ios.pck\"),c.IOS),this.SaveOrDelete(i.JoinPath(a,\"WebGL.pck\"),c.WebGL)",
+          "replace": "let c=Je(e,a);await this.SaveOrDelete(i.JoinPath(a,\"Android.pck\"),c.Android),await this.SaveOrDelete(i.JoinPath(a,\"Ios.pck\"),c.IOS),await this.SaveOrDelete(i.JoinPath(a,\"WebGL.pck\"),c.WebGL)",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}
