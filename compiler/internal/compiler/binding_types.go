@@ -4,7 +4,6 @@ package compiler
 
 import (
 	"craftland/compiler/internal/syntax"
-	"strconv"
 	"strings"
 )
 
@@ -68,28 +67,8 @@ func (c *graphCtx) isBigFloatType(file, typ string) bool {
 	return ok && id == c.bs.TypesByName["BigFloat"]
 }
 
-func scalarZeroLiteral(carrier string) string {
-	switch carrier {
-	case "bool":
-		return "false"
-	case "string":
-		return "\"\""
-	case "Color":
-		return "#00000000"
-	case "Vector3":
-		return "Vector3{0,0,0}"
-	case "Vector2":
-		return "Vector2{0,0}"
-	case "Quaternion":
-		return "Quaternion{0,0,0,0}"
-	default:
-		return "0"
-	}
-}
-
 func (c *graphCtx) runtimeCastTarget(target sourceType) bool {
-	switch target.text {
-	case "object", "bool", "int", "int64", "float", "string", "LocString", "Vector2", "Vector3", "Quaternion", "Color", "Type":
+	if carriers.isRuntimeCast(target.text) {
 		return true
 	}
 	if _, _, _, ok := target.collection(); ok {
@@ -247,32 +226,6 @@ func collectionTypes(typ string) (family, key, value string, ok bool) {
 func (c *graphCtx) resultType(expr *syntax.Node) string {
 	if v, ok := c.bindOperand(expr); ok {
 		return v.typ
-	}
-	return ""
-}
-
-func primitiveLiteralType(s string) string {
-	if s == "true" || s == "false" {
-		return "bool"
-	}
-	if len(s) >= 2 && s[0] == s[len(s)-1] && (s[0] == '"' || s[0] == 0x60) {
-		return "string"
-	}
-	if _, ok := parseIntegerLiteral(s); ok {
-		return "int"
-	}
-	if _, ok := parseColorLiteral(s); ok {
-		return "Color"
-	}
-	if t := strings.TrimPrefix(s, "-"); strings.HasPrefix(t, "0x") || strings.HasPrefix(t, "0X") {
-		if _, err := strconv.ParseFloat(s, 64); err == nil {
-			return "float"
-		}
-	}
-	if strings.ContainsAny(s, ".eE") {
-		if _, err := strconv.ParseFloat(s, 32); err == nil {
-			return "float"
-		}
 	}
 	return ""
 }

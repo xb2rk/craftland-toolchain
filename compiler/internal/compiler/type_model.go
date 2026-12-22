@@ -9,7 +9,7 @@ import wire "craftland/compiler/internal/compwire"
 // type (enum, nominal, alias, tuple, collection, entity, object) uses an
 // empty VarValue as its zero.
 func (c *graphCtx) isKnownType(file, typ string) bool {
-	if c.scalarDefault(typ) != nil {
+	if carriers.isValueCarrier(typ) {
 		return true
 	}
 	if typ == "object" || isEntity(typ) {
@@ -44,7 +44,7 @@ func (c *graphCtx) scalarCarrier(file, typ string) string {
 	seen := map[string]bool{}
 	for typ != "" && !seen[typ] {
 		seen[typ] = true
-		if c.scalarDefault(typ) != nil {
+		if carriers.isValueCarrier(typ) {
 			return typ
 		}
 		if base := c.enumElement(file, typ); base != "" {

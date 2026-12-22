@@ -155,7 +155,7 @@ func (c *graphCtx) lowerOperand(op typedOperand) *wire.Msg {
 // the builtin int64-backed identity types Type/EventID/Property
 // (resolved from the pinned mirror, not from the element name).
 func (c *graphCtx) enumBoxed(op typedOperand) bool {
-	if c.scalarCarrier(op.source.file, op.enumBase) == "int64" {
+	if carriers.isBoxedInt64(c.scalarCarrier(op.source.file, op.enumBase)) {
 		return true
 	}
 	if c.bs == nil {
@@ -295,60 +295,6 @@ func literalVarValue(text, typeText string, c *graphCtx) *wire.Msg {
 		c.unres("literal:" + strings.TrimSpace(text))
 	}
 	return v
-}
-
-func encodeLiteralValue(text, typeText string) *wire.Msg {
-	t := strings.TrimSpace(text)
-	if t == "" {
-		return nil
-	}
-	switch {
-	case typeText == "Color" || strings.HasPrefix(t, "#"):
-		if color, ok := parseColorLiteral(t); ok {
-			return intVal(color)
-		}
-	case typeText == "Vector3" || strings.HasPrefix(t, "Vector3{"):
-		if vals, ok := parseFloatList(t); ok && len(vals) == 3 {
-			return vector3Value(vals[0], vals[1], vals[2])
-		}
-	case typeText == "Vector2" || strings.HasPrefix(t, "Vector2{"):
-		if vals, ok := parseFloatList(t); ok && len(vals) == 2 {
-			return vector2Value(vals[0], vals[1])
-		}
-	case typeText == "Quaternion" || strings.HasPrefix(t, "Quaternion{"):
-		if vals, ok := parseFloatList(t); ok && len(vals) == 4 {
-			return quaternionValue(vals)
-		}
-	case typeText == "bool" || t == "true" || t == "false":
-		return boolVal(t == "true")
-	case typeText == "float":
-		if f, err := strconv.ParseFloat(t, 64); err == nil {
-			return floatVal(f)
-		}
-	case typeText == "int64":
-		if n, ok := parseIntegerLiteral(t); ok {
-			return boxedTypeOrInt64(uint64(n))
-		}
-	case typeText == "BigFloat":
-		if v, ok := bigFloatLiteralValue(t); ok {
-			return v
-		}
-	case typeText == "string" || t[0] == '"' || t[0] == '\x60':
-		if value, ok := stringLiteralValue(t); ok {
-			return strVal(value)
-		}
-	default:
-		if n, ok := parseIntegerLiteral(t); ok {
-			if n < -2147483648 || n > 2147483647 {
-				return boxedTypeOrInt64(uint64(n))
-			}
-			return intVal(n)
-		}
-		if f, err := strconv.ParseFloat(t, 64); err == nil {
-			return floatVal(f)
-		}
-	}
-	return nil
 }
 
 // Stock encodes a BigFloat literal as decimal mantissa * 10^exponent
