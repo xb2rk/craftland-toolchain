@@ -93,7 +93,7 @@ func typeOperandPlans(idx *ProjectIndex, bs *loader.BuiltinSymbol, editor *loade
 	bind.PreInternAssemblyFieldTypes(bindIndexOf(idx), alloc, editor, bs)
 	alloc.FreezeTypes()
 	refs := bindings{typeSpace: map[uint64]string{}, propSpace: map[uint64]string{}}
-	if err := bindEditorIDs(refs, editor); err != nil {
+	if err := bind.BindEditorIDs(refs, editor); err != nil {
 		return nil, nil, err
 	}
 	for name, id := range alloc.Types {

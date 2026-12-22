@@ -366,18 +366,18 @@ func TestParityImplicitEnumsWithStock(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	stockIDs, err := assemblyBindings(map[string]*wire.Msg{})
+	stockIDs, err := bind.AssemblyBindings(map[string]*wire.Msg{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	candIDs, err := assemblyBindings(map[string]*wire.Msg{})
+	candIDs, err := bind.AssemblyBindings(map[string]*wire.Msg{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	bindAll := func(ids bindings, graph *wire.Msg) {
 		t.Helper()
 		graphs := map[string]*wire.Msg{"Enums.fcg": graph}
-		if err := bindEditorIDs(ids, editor); err != nil {
+		if err := bind.BindEditorIDs(ids, editor); err != nil {
 			t.Fatalf("editor bindings: %v", err)
 		}
 		if err := bindAssemblyGenerics(map[string]*wire.Msg{}, ids, bs); err != nil {
@@ -386,7 +386,7 @@ func TestParityImplicitEnumsWithStock(t *testing.T) {
 		if err := bind.BindBuiltinPropertyNames(bs, ids); err != nil {
 			t.Fatalf("property bindings: %v", err)
 		}
-		if err := bindStockReceiverTypes(graphs, ids, editor.Profile.Symbol.Seed); err != nil {
+		if err := bind.BindStockReceiverTypes(graphs, ids, editor.Profile.Symbol.Seed); err != nil {
 			t.Fatalf("receiver witness: %v", err)
 		}
 		if err := bind.BindStockReturnTypes(graphs, bindIndexOf(idx), bs, editor, ids); err != nil {

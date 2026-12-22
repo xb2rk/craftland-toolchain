@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"craftland/compiler/internal/alloc"
+	"craftland/compiler/internal/bind"
 	wire "craftland/compiler/internal/compwire"
 	"craftland/compiler/internal/loader"
 )
@@ -132,7 +133,7 @@ func TestEmitAssemblySynthetic(t *testing.T) {
 	if len(types) != 1 || wire.MsgStr(types[0], wire.UgcTypeFieldName) != "Widget" {
 		t.Fatalf("missing Widget type: %+v", types)
 	}
-	ids, err := assemblyBindings(map[string]*wire.Msg{"Comp.fcc": asm})
+	ids, err := bind.AssemblyBindings(map[string]*wire.Msg{"Comp.fcc": asm})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -144,7 +145,7 @@ func TestEmitAssemblySynthetic(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("component properties = %v, want %v", got, want)
 	}
-	blob, err := encodeCandidate(asm, "Assembly")
+	blob, err := wire.EncodeCandidate(asm, "Assembly")
 	if err != nil {
 		t.Fatal(err)
 	}

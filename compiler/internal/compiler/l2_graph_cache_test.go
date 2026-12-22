@@ -296,7 +296,7 @@ func TestL2GraphCacheCorruptionFallback(t *testing.T) {
 		t.Fatal("tamper target graph did not decode")
 	}
 	g.V[wire.GraphFieldID] = []any{"tampered"}
-	encodeTampered, err := encodeCandidate(g, "Graph")
+	encodeTampered, err := wire.EncodeCandidate(g, "Graph")
 	if err != nil {
 		t.Fatal(err)
 	}
