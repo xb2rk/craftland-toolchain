@@ -123,9 +123,30 @@ function Install-Asar([string]$RepoRoot, [string]$Studio, [bool]$Apply) {
   $candidate = Join-Path $distDir "app.patched.asar"
   $resources = Join-Path $Studio "resources"
   $target = Join-Path $resources "app.asar"
+  $backup = Join-Path $resources "app.asar.bak"
+
+  # Stock source priority: explicit known stock > our backup > live app.asar.
   $stock = Join-Path $resources "app.asar.stock-50f8678c"
+  if (-not (Test-Path -LiteralPath $stock)) { $stock = $backup }
   if (-not (Test-Path -LiteralPath $stock)) { $stock = $target }
-  if (-not (Test-Path -LiteralPath $stock)) { Fail $Exit.NotFound "Stock app.asar not found in: $resources" }
+  if (-not (Test-Path -LiteralPath $stock)) {
+    Fail $Exit.NotFound "Stock app.asar not found in: $resources"
+  }
+
+  # Preserve the original stock before any apply, so reinstalls can rebuild from it.
+  if ($stock -eq $target -and -not (Test-Path -LiteralPath $backup)) {
+    Copy-Item -LiteralPath $target -Destination $backup -Force
+    Write-Info "Stock backup created: $backup"
+    $stock = $backup
+  }
+
+  Write-Info "Stock source: $stock"
+  $stockHash = (Get-FileHash -LiteralPath $stock -Algorithm SHA256).Hash.ToLower()
+  Write-Info "Stock SHA256: $stockHash"
+  if (-not $stockHash.StartsWith("50f8678c")) {
+    Write-Warn "Stock hash does not start with 50f8678c (the stock this spec set was verified against)."
+    Write-Warn "If build fails with signature mismatches, your Craftland Studio version may differ from the supported version, or the stock file is not the original."
+  }
 
   New-Item -ItemType Directory -Force -Path $distDir | Out-Null
 
@@ -143,12 +164,12 @@ function Install-Asar([string]$RepoRoot, [string]$Studio, [bool]$Apply) {
   }
 
   if (-not (Test-Path -LiteralPath $target)) { Fail $Exit.NotFound "Target app.asar not found: $target" }
-  $backup = Join-Path $resources "app.asar.bak"
   if (-not (Test-Path -LiteralPath $backup)) {
+    # Should not happen (backup is created above), but keep as a safety net.
     Copy-Item -LiteralPath $target -Destination $backup -Force
     Write-Info "Backup created: $backup"
   } else {
-    Write-Info "Backup already exists: $backup"
+    Write-Info "Backup exists: $backup"
   }
   Copy-Item -LiteralPath $candidate -Destination $target -Force
   Write-Info "app.asar applied: $target"
@@ -170,7 +191,7 @@ if (-not $SkipCompiler) {
     Install-Compiler $repoRoot $slot
   } catch {
     Write-Err $_.Exception.Message
-    Write-Err "If Studio is installed under Program Files, run PowerShell as Administrator."
+    Write-Err "If this is a file-permission error and Studio is under Program Files, rerun PowerShell as Administrator."
     exit $Exit.General
   }
 }
@@ -180,7 +201,7 @@ if (-not $SkipAsar) {
     Install-Asar $repoRoot $studio (-not $NoApplyAsar)
   } catch {
     Write-Err $_.Exception.Message
-    Write-Err "If Studio is installed under Program Files, run PowerShell as Administrator."
+    Write-Err "If this is a file-permission error and Studio is under Program Files, rerun PowerShell as Administrator."
     exit $Exit.General
   }
 }
