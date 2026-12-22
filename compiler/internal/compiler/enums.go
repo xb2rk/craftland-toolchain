@@ -2,82 +2,11 @@ package compiler
 
 import (
 	"craftland/compiler/internal/alloc"
+	"craftland/compiler/internal/carrier"
 	irpkg "craftland/compiler/internal/ir"
 	"craftland/compiler/internal/syntax"
 	"strings"
 )
-
-// enumLiteralCarrier classifies one explicit enum value literal by its
-// language carrier. Stock rejects an enum mixing carrier kinds. The
-// classification (including the OB56 int32 constraint) lives in the
-// carrier registry (D-050).
-func enumLiteralCarrier(lit string) (string, bool) {
-	return carriers.enumLiteralKind(lit)
-}
-
-// enumCarrierKind infers the common literal carrier. Empty integer members
-// follow the stock auto-increment path.
-func enumCarrierKind(d syntax.Decl) (string, bool) {
-	kind := ""
-	for _, m := range d.Members {
-		t := strings.TrimSpace(m.InitText)
-		if t == "" {
-			continue
-		}
-		next, ok := enumLiteralCarrier(t)
-		if !ok {
-			return "", false
-		}
-		if kind == "" {
-			kind = next
-		} else if kind != next {
-			return "", false
-		}
-	}
-	if kind == "" {
-		kind = "int"
-	}
-	return kind, true
-}
-
-func enumBaseName(d syntax.Decl) string {
-	if d.ElementType != "" {
-		return d.ElementType
-	}
-	if kind, ok := enumCarrierKind(d); ok {
-		if dc, found := carriers.lookup(kind); found && dc.namedBase {
-			return kind
-		}
-	}
-	return ""
-}
-
-func enumValues(d syntax.Decl) ([]alloc.EnumValue, uint64, bool) {
-	kind, valid := enumCarrierKind(d)
-	itemType := uint64(enumBaseInt)
-	dc, hasDC := carriers.lookup(kind)
-	if hasDC && dc.hasPin {
-		itemType = dc.pinID
-	}
-	var out []alloc.EnumValue
-	var next int64
-	for _, m := range d.Members {
-		t := strings.TrimSpace(m.InitText)
-		value := alloc.EnumValue{Name: m.Name}
-		decode := decodeLiteralEnum
-		if hasDC {
-			value.Carrier = dc.name
-			if dc.decodeEnum != nil {
-				decode = dc.decodeEnum
-			}
-		}
-		if !decode(t, &value, &next) {
-			valid = false
-		}
-		out = append(out, value)
-	}
-	return out, itemType, valid
-}
 
 // A scalar default looks up an enum value directly. An executable bare
 // identifier also resolves its enum as a type in the current file.
@@ -95,7 +24,7 @@ func (c *graphCtx) projectEnumType(file, typ string) (storage, declared uint64) 
 	if !ok {
 		return 0, 0
 	}
-	_, base, valid := enumValues(*d)
+	_, base, valid := carrier.DecodeEnumValues(*d)
 	if !valid || (d.ElementType != "" && c.bs.TypesByName[d.ElementType] != base) {
 		return 0, 0
 	}
@@ -110,7 +39,7 @@ func (c *graphCtx) builtinEnumStorage(file, typ string) uint64 {
 	if match.ElementType != "" {
 		return c.bs.TypesByName[match.ElementType]
 	}
-	_, kind, valid := enumValues(*match)
+	_, kind, valid := carrier.DecodeEnumValues(*match)
 	if valid {
 		return kind
 	}
@@ -123,7 +52,7 @@ func (c *graphCtx) enumElement(file, typ string) string {
 
 func (c *graphCtx) enumElementType(file, typ string) syntax.SourceType {
 	if d, ok := c.visibleDeclAt(file, "enum", typ); ok {
-		return syntax.SourceType{Text: enumBaseName(*d), File: d.File}
+		return syntax.SourceType{Text: carrier.EnumBaseName(*d), File: d.File}
 	}
 	if e := c.editor; e != nil {
 		if d, ok := c.declarations().external(file, editorDeclaration, "enum", typ, true); ok {
@@ -133,7 +62,7 @@ func (c *graphCtx) enumElementType(file, typ string) syntax.SourceType {
 		}
 	}
 	if d, ok := c.declarations().external(file, builtinDeclaration, "enum", typ, true); ok {
-		return syntax.SourceType{Text: enumBaseName(*d), File: d.File}
+		return syntax.SourceType{Text: carrier.EnumBaseName(*d), File: d.File}
 	}
 	return syntax.SourceType{}
 }
@@ -192,7 +121,7 @@ func (c *graphCtx) bindEnum(expr *syntax.Node, qualifier, typeName, item string)
 		}
 		d = match
 	}
-	items, _, valid := enumValues(*d)
+	items, _, valid := carrier.DecodeEnumValues(*d)
 	if !valid {
 		return irpkg.TypedOperand{}, false
 	}
@@ -213,7 +142,7 @@ func (c *graphCtx) bindEnum(expr *syntax.Node, qualifier, typeName, item string)
 		srcFile = c.file
 	}
 	out := irpkg.TypedOperand{
-		Typ: d.Name, Enum: value, EnumBase: enumBaseName(*d),
+		Typ: d.Name, Enum: value, EnumBase: carrier.EnumBaseName(*d),
 		EnumLocal: c.alloc.Types[d.Name], Source: syntax.SourceType{Text: d.Name, File: srcFile},
 	}
 	if d.ElementType != "" && out.EnumLocal == 0 {

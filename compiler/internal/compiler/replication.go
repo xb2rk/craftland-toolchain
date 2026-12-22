@@ -191,17 +191,9 @@ func (c *graphCtx) entityComponentAssignable(file, want, actual string) bool {
 	return extends(file, actual)
 }
 
-func int64Val(id uint64) *wire.Msg {
-	return msg(map[int][]any{wire.VarValueFieldIsInt64: v64(1), wire.VarValueFieldInt64Value: v64(id)})
-}
+func int64Val(id uint64) *wire.Msg { return wire.VarValueInt64(id) }
 
-func boxedTypeOrInt64(id uint64) *wire.Msg {
-	value := int64Val(id)
-	if id == 0 {
-		delete(value.V, wire.VarValueFieldInt64Value)
-	}
-	return value
-}
+func boxedTypeOrInt64(id uint64) *wire.Msg { return wire.BoxedInt64Value(id) }
 
 func (c *graphCtx) lowerPropertyRead(p irpkg.PropertyIR) *wire.Msg {
 	host := c.lowerOperand(p.Receiver)

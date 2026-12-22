@@ -31,6 +31,7 @@ compiler/
    ├─ blobcodec/             # framing/codec nhị phân dùng chung cho mọi disk cache (V2-3c-0)
    ├─ loader/                # builtin toolchain index (mirror + callables + disk codec, V2-3c-1c); editor snapshot còn ở compiler tới sau 3e
    ├─ ir/                    # vocabulary IR đã bind (statement/call/operand/control..., V2-3d)
+   ├─ carrier/               # descriptor registry cho carrier OB56 (pin/zero/literal/enum decode/encode, V2-3e-1)
    ├─ parser/                # grammar + antlr runtime (vendored) + lexer/gen (generated; chỉ đổi import path khi regen)
    ├─ parallel/              # worker pool tất định không mang type compiler (D-047)
    ├─ compiler/              # index + bind/HIR + alloc + emit trên syntax.Node (V2-1b xong), L1/L2 cache, manifest, api; zone move theo D-048

@@ -1,5 +1,6 @@
 package compiler
 
+import "craftland/compiler/internal/carrier"
 import "craftland/compiler/internal/syntax"
 
 import "testing"
@@ -43,12 +44,12 @@ func TestEnumCarrierInference(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			values, itemType, ok := enumValues(tc.decl)
+			values, itemType, ok := carrier.DecodeEnumValues(tc.decl)
 			if !ok {
 				t.Fatal("enumValues rejected valid enum")
 			}
-			if itemType != tc.itemType || enumBaseName(tc.decl) != tc.base {
-				t.Fatalf("carrier = (%d, %q), want (%d, %q)", itemType, enumBaseName(tc.decl), tc.itemType, tc.base)
+			if itemType != tc.itemType || carrier.EnumBaseName(tc.decl) != tc.base {
+				t.Fatalf("carrier = (%d, %q), want (%d, %q)", itemType, carrier.EnumBaseName(tc.decl), tc.itemType, tc.base)
 			}
 			if len(values) != len(tc.wantNames) {
 				t.Fatalf("values = %+v, want %v", values, tc.wantNames)
@@ -67,11 +68,11 @@ func TestEnumCarrierRejectsMixedKinds(t *testing.T) {
 		{Kind: "enum-member", Name: "A", InitText: `"alpha"`},
 		{Kind: "enum-member", Name: "B", InitText: "1"},
 	}}
-	if _, _, ok := enumValues(decl); ok {
+	if _, _, ok := carrier.DecodeEnumValues(decl); ok {
 		t.Fatal("mixed string/int enum was accepted")
 	}
-	if enumBaseName(decl) != "" {
-		t.Fatalf("mixed enum inferred base %q", enumBaseName(decl))
+	if carrier.EnumBaseName(decl) != "" {
+		t.Fatalf("mixed enum inferred base %q", carrier.EnumBaseName(decl))
 	}
 }
 

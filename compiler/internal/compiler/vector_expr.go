@@ -59,7 +59,7 @@ func (c *graphCtx) bindVectorLiteral(n *syntax.Node) (irpkg.TypedOperand, bool) 
 	typ := tok.Tok
 	arity := vectorArity(typ)
 	raw := tokTextJoined(n)
-	if values, parsed := parseFloatList(raw); arity != 0 && parsed && len(values) == arity {
+	if values, parsed := syntax.ParseFloatList(raw); arity != 0 && parsed && len(values) == arity {
 		return irpkg.TypedOperand{Typ: typ, Literal: raw}, true
 	}
 	spec, supported := c.vectorABIFor(typ, syntax.SourceType{Text: typ, File: c.file})

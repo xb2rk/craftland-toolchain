@@ -1,6 +1,7 @@
 package compiler
 
 import (
+	"craftland/compiler/internal/carrier"
 	wire "craftland/compiler/internal/compwire"
 	irpkg "craftland/compiler/internal/ir"
 	"craftland/compiler/internal/syntax"
@@ -139,15 +140,15 @@ func numericForArithmetic(typ string) bool {
 }
 
 func (c *graphCtx) canOrder(value irpkg.TypedOperand) bool {
-	if value.IsNil || numberType(value.Typ) || carriers.isNumeric(value.Typ) {
+	if value.IsNil || numberType(value.Typ) || carrier.Table.IsNumeric(value.Typ) {
 		return true
 	}
 	file := value.Source.File
 	if file == "" {
 		file = c.file
 	}
-	carrier := c.scalarCarrier(file, value.Typ)
-	return numberType(carrier) || carriers.isNumeric(carrier)
+	carrierName := c.scalarCarrier(file, value.Typ)
+	return numberType(carrierName) || carrier.Table.IsNumeric(carrierName)
 }
 
 func (c *graphCtx) lowerOperator(op irpkg.OperatorIR) *wire.Msg {

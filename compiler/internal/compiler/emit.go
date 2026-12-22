@@ -22,6 +22,7 @@ import (
 	"strings"
 
 	"craftland/compiler/internal/alloc"
+	"craftland/compiler/internal/carrier"
 	wire "craftland/compiler/internal/compwire"
 	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/syntax"
@@ -128,7 +129,7 @@ func validateBuiltinScalars(bs *loader.BuiltinSymbol) error {
 	if bs == nil {
 		return fmt.Errorf("builtin symbol is nil")
 	}
-	if err := carriers.validatePins(bs); err != nil {
+	if err := validateCarrierPins(bs); err != nil {
 		return err
 	}
 	for _, s := range pinnedScalars {
@@ -435,7 +436,7 @@ func ugcTypeMsg(declare uint64, base []uint64, id uint64, name string) *wire.Msg
 // (stock behaviour verified on ResultCode: UnknownError=-1 explicit,
 // following items continue from it).
 func enumItems(d syntax.Decl) ([]*wire.Msg, uint64, bool) {
-	values, kind, valid := enumValues(d)
+	values, kind, valid := carrier.DecodeEnumValues(d)
 	var items []*wire.Msg
 	for _, item := range values {
 		val := enumWireValue(item, "", false)
@@ -472,7 +473,7 @@ func defaultValueMsg(m syntax.Member, ctx *emitCtx) *wire.Msg {
 			return value
 		}
 	default:
-		if n, ok := parseIntegerLiteral(t); ok {
+		if n, ok := syntax.ParseIntegerLiteral(t); ok {
 			return intVal(n)
 		}
 	}
