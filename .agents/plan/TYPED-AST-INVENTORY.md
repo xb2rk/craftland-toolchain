@@ -2,6 +2,7 @@
 
 - **Ngày:** 2026-12-22
 - **Trạng thái:** S0 inventory xong; shape typed AST ở mục 6 được chốt tại D-049; thứ tự slice cuối cùng theo đợt V2 (D-048, mục 9)
+- **Tiến độ:** V2-1a — lõi `internal/syntax` hoàn thành (builder song song + guard/equivalence tests trên 43 fixture); V2-1b — chuyển tầng index và các trường `*gnode` trên `Decl`/`Member`/`Param` sang node có kiểu, là sub-slice tiếp theo trong V2-1
 - **Cơ sở:** commit `651d90c` (Bước 1–2: `internal/parser`, `internal/parallel`, `TestRepoGuardsImportDAG`, D-047)
 - **Quyết định đã chốt:** lát syntax **thiết kế lại typed AST ngay**, không dùng phương án read-only `gnode` chuyển tiếp
 

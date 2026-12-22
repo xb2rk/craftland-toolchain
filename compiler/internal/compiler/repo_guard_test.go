@@ -118,6 +118,10 @@ func TestRepoGuardsImportDAG(t *testing.T) {
 		modulePath + "/internal/compwire": {},
 		modulePath + "/internal/pathutil": {},
 		modulePath + "/internal/parallel": {},
+		modulePath + "/internal/syntax": {
+			modulePath + "/internal/parser/antlr",
+			modulePath + "/internal/parser/gen",
+		},
 		modulePath + "/internal/parser": {
 			modulePath + "/internal/parser/antlr",
 			modulePath + "/internal/parser/gen",
