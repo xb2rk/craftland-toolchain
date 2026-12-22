@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"craftland/compiler/internal/alloc"
+	"craftland/compiler/internal/bind"
 	wire "craftland/compiler/internal/compwire"
 	irpkg "craftland/compiler/internal/ir"
 	"craftland/compiler/internal/loader"
@@ -19,24 +20,24 @@ func (c *graphCtx) visibleDecl(kind, qualified string) (*syntax.Decl, bool) {
 }
 
 func (c *graphCtx) visibleDeclAt(file, kind, qualified string) (*syntax.Decl, bool) {
-	qualifier, name := qualifiedDeclaration(qualified)
+	qualifier, name := bind.QualifiedDeclaration(qualified)
 	if name == "" || strings.Contains(name, ".") {
 		return nil, false
 	}
 	registry := c.declarations()
-	from := registry.sourceModule(file)
+	from := registry.SourceModule(file)
 	var matched *syntax.Decl
 	declarations := 0
 	identicalVisible := true
-	for _, entry := range registry.entries[declarationKey{kind, name}] {
-		if entry.module.origin != projectDeclaration {
+	for _, entry := range registry.EntriesFor(kind, name) {
+		if entry.Module.Origin != bind.ProjectDeclaration {
 			continue
 		}
 		declarations++
-		if !registry.visible(from, entry.module, qualifier, name) {
+		if !registry.Visible(from, entry.Module, qualifier, name) {
 			continue
 		}
-		d := entry.decl
+		d := entry.Decl
 		if matched == nil {
 			matched = d
 		} else if kind != "event" || d.Platform != matched.Platform || d.SigHash != matched.SigHash ||
@@ -77,7 +78,7 @@ func (c *graphCtx) bindProperty(expr *syntax.Node) (irpkg.PropertyIR, bool) {
 		}
 		return c.bindBuiltinProperty(owner, name, pos, host)
 	}
-	fields := c.declarations().members[d][declarationKey{"field", name}]
+	fields := c.declarations().MembersOf(d)[bind.DeclarationKey{Kind: "field", Name: name}]
 	id := c.alloc.Props[d.Name+"."+name]
 	if len(fields) != 1 || fields[0].TypeText == "" || id == 0 {
 		return irpkg.PropertyIR{}, false
@@ -95,15 +96,15 @@ func (c *graphCtx) bindEditorProperty(owner, name, pos string, host irpkg.TypedO
 	if e == nil {
 		return irpkg.PropertyIR{}, false
 	}
-	qualifier, owner := qualifiedDeclaration(owner)
+	qualifier, owner := bind.QualifiedDeclaration(owner)
 	registry := c.declarations()
 	library := ""
 	if qualifier != "" {
-		target := registry.qualifiedImport(registry.sourceModule(c.file), qualifier, owner)
-		if target.origin != editorDeclaration {
+		target := registry.QualifiedImport(registry.SourceModule(c.file), qualifier, owner)
+		if target.Origin != bind.EditorDeclaration {
 			return irpkg.PropertyIR{}, false
 		}
-		library = target.path
+		library = target.Path
 	}
 	// A same-named project declaration that failed scope/uniqueness
 	// checks cannot be rescued by a similarly spelled editor symbol.
@@ -115,8 +116,8 @@ func (c *graphCtx) bindEditorProperty(owner, name, pos string, host irpkg.TypedO
 		return irpkg.PropertyIR{}, false
 	}
 	var readOnly bool
-	if d, ok := registry.external(p.Library, editorDeclaration, "component", p.Component, false); ok {
-		if fields := registry.members[d][declarationKey{"field", name}]; len(fields) == 1 {
+	if d, ok := registry.External(p.Library, bind.EditorDeclaration, "component", p.Component, false); ok {
+		if fields := registry.MembersOf(d)[bind.DeclarationKey{Kind: "field", Name: name}]; len(fields) == 1 {
 			c.checkPlatform(fields[0].Platform, p.Component+"."+p.Name, pos)
 			readOnly = fields[0].ReadOnly
 		}
@@ -240,7 +241,7 @@ func (c *graphCtx) bindEvent(qualifier, name string) (loader.ListenerSignature, 
 		return loader.ListenerSignature{}, false
 	}
 	registry := c.declarations()
-	d, found := registry.external(c.file, editorDeclaration, "event", qualified, false)
+	d, found := registry.External(c.file, bind.EditorDeclaration, "event", qualified, false)
 	if !found {
 		return loader.ListenerSignature{}, false
 	}

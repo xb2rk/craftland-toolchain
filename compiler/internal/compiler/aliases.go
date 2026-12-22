@@ -3,6 +3,7 @@ package compiler
 import (
 	"strconv"
 
+	"craftland/compiler/internal/bind"
 	wire "craftland/compiler/internal/compwire"
 	irpkg "craftland/compiler/internal/ir"
 	"craftland/compiler/internal/syntax"
@@ -12,14 +13,14 @@ func (c *graphCtx) aliasDeclaration(file, typ string) *syntax.Decl {
 	if d, ok := c.visibleDeclAt(file, "alias", typ); ok {
 		return d
 	}
-	_, name := qualifiedDeclaration(typ)
+	_, name := bind.QualifiedDeclaration(typ)
 	if c.alloc != nil && c.alloc.Types[name] != 0 {
 		return nil
 	}
-	if d, ok := c.declarations().external(file, editorDeclaration, "alias", typ, false); ok {
+	if d, ok := c.declarations().External(file, bind.EditorDeclaration, "alias", typ, false); ok {
 		return d
 	}
-	if d, ok := c.declarations().external(file, builtinDeclaration, "alias", typ, true); ok {
+	if d, ok := c.declarations().External(file, bind.BuiltinDeclaration, "alias", typ, true); ok {
 		return d
 	}
 	return nil

@@ -4,14 +4,17 @@ package compiler
 // The index model types themselves live in internal/syntax (V2-3a).
 
 import (
+	"craftland/compiler/internal/bind"
 	"craftland/compiler/internal/syntax"
 )
 
+// ProjectIndex is the pipeline view of the project index: the syntax
+// data plus pipeline-owned state (profile, declaration registry
+// installed by bundle assembly).
 type ProjectIndex struct {
-	Files        map[string]*syntax.FileIndex `json:"files"`
-	Order        []string                     `json:"order"`
+	syntax.ProjectIndex
 	profile      *bundleProfile
-	declarations *declarationRegistry
+	declarations *bind.DeclarationRegistry
 }
 
 // Transition wrappers over syntax.Node (V2-1b, D-049). Production call

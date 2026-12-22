@@ -2,6 +2,7 @@ package compiler
 
 import (
 	"craftland/compiler/internal/alloc"
+	"craftland/compiler/internal/bind"
 	"craftland/compiler/internal/carrier"
 	irpkg "craftland/compiler/internal/ir"
 	"craftland/compiler/internal/syntax"
@@ -32,7 +33,7 @@ func (c *graphCtx) projectEnumType(file, typ string) (storage, declared uint64) 
 }
 
 func (c *graphCtx) builtinEnumStorage(file, typ string) uint64 {
-	match, ok := c.declarations().external(file, builtinDeclaration, "enum", typ, true)
+	match, ok := c.declarations().External(file, bind.BuiltinDeclaration, "enum", typ, true)
 	if !ok {
 		return 0
 	}
@@ -55,20 +56,20 @@ func (c *graphCtx) enumElementType(file, typ string) syntax.SourceType {
 		return syntax.SourceType{Text: carrier.EnumBaseName(*d), File: d.File}
 	}
 	if e := c.editor; e != nil {
-		if d, ok := c.declarations().external(file, editorDeclaration, "enum", typ, true); ok {
+		if d, ok := c.declarations().External(file, bind.EditorDeclaration, "enum", typ, true); ok {
 			if base := e.EnumBases[d.Name]; base != "" {
 				return syntax.SourceType{Text: base, File: d.File}
 			}
 		}
 	}
-	if d, ok := c.declarations().external(file, builtinDeclaration, "enum", typ, true); ok {
+	if d, ok := c.declarations().External(file, bind.BuiltinDeclaration, "enum", typ, true); ok {
 		return syntax.SourceType{Text: carrier.EnumBaseName(*d), File: d.File}
 	}
 	return syntax.SourceType{}
 }
 
 func (c *graphCtx) enumAcceptsValue(file, typ string, value irpkg.TypedOperand) bool {
-	d, ok := c.declarations().external(file, builtinDeclaration, "enum", typ, true)
+	d, ok := c.declarations().External(file, bind.BuiltinDeclaration, "enum", typ, true)
 	if !ok {
 		return false
 	}
@@ -115,7 +116,7 @@ func (c *graphCtx) bindEnum(expr *syntax.Node, qualifier, typeName, item string)
 	}
 	d, ok := c.visibleDecl("enum", typeName)
 	if !ok {
-		match, visible := c.declarations().external(c.file, builtinDeclaration, "enum", typeName, false)
+		match, visible := c.declarations().External(c.file, bind.BuiltinDeclaration, "enum", typeName, false)
 		if !visible {
 			return irpkg.TypedOperand{}, false
 		}

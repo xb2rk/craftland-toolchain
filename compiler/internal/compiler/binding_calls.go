@@ -3,6 +3,7 @@ package compiler
 // Callable lookup and call-candidate binding.
 
 import (
+	"craftland/compiler/internal/bind"
 	irpkg "craftland/compiler/internal/ir"
 	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/syntax"
@@ -40,13 +41,13 @@ func (c *graphCtx) callCandidates(s callSyntax) []loader.Callable {
 			return nil
 		}
 		r := c.declarations()
-		module := r.qualifiedImport(r.sourceModule(c.file), s.qualifier, s.name)
-		if module.origin != builtinDeclaration {
+		module := r.QualifiedImport(r.SourceModule(c.file), s.qualifier, s.name)
+		if module.Origin != bind.BuiltinDeclaration {
 			return nil
 		}
 		var candidates []loader.Callable
 		for _, b := range c.bs.Callables[s.name] {
-			if b.File == module.path {
+			if b.File == module.Path {
 				candidates = append(candidates, b)
 			}
 		}
@@ -82,11 +83,11 @@ func (c *graphCtx) visibleBuiltinCalls(fi *syntax.FileIndex, name string) []load
 		return candidates
 	}
 	r := c.declarations()
-	from := r.sourceModule(fi.Path)
+	from := r.SourceModule(fi.Path)
 	var visible []loader.Callable
 	module := ""
 	for _, candidate := range candidates {
-		if !r.visible(from, declarationModule{builtinDeclaration, candidate.File}, "", name) {
+		if !r.Visible(from, bind.DeclarationModule{Origin: bind.BuiltinDeclaration, Path: candidate.File}, "", name) {
 			continue
 		}
 		if module != "" && module != candidate.File {

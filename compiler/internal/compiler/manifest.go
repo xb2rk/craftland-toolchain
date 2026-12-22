@@ -15,6 +15,7 @@ import (
 
 	"craftland/compiler/contract"
 	"craftland/compiler/internal/alloc"
+	"craftland/compiler/internal/bind"
 	wire "craftland/compiler/internal/compwire"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/generation"
@@ -60,7 +61,7 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 		return nil, err
 	}
 	project := *idx
-	project.declarations = newDeclarationRegistry(idx, bs, e)
+	project.declarations = bind.NewDeclarationRegistry(&idx.ProjectIndex, bs, e)
 	idx = &project
 	profile := idx.profile
 	start := profile.start()
@@ -97,20 +98,20 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 			b.diagnostics[file+":parse"] = true
 			continue
 		}
-		for _, im := range idx.declarations.imports[declarationModule{projectDeclaration, file}] {
+		for _, im := range idx.declarations.ProjectImportModules(file) {
 			switch {
-			case im.module.path != "" && im.module.origin == projectDeclaration:
-				gid, err := e.BlobID(im.module.path)
+			case im.Module.Path != "" && im.Module.Origin == bind.ProjectDeclaration:
+				gid, err := e.BlobID(im.Module.Path)
 				if err != nil {
 					return b, err
 				}
 				imports[file] = append(imports[file], gid)
-			case im.module.path != "":
-				modules[strings.TrimSuffix(im.module.path, ".fcc")] = true
-			case im.Target == pathBase(im.Target):
-				b.diagnostics[file+":unproved import:"+im.Target] = true
+			case im.Module.Path != "":
+				modules[strings.TrimSuffix(im.Module.Path, ".fcc")] = true
+			case im.Import.Target == pathBase(im.Import.Target):
+				b.diagnostics[file+":unproved import:"+im.Import.Target] = true
 			default:
-				b.diagnostics[file+":unproved relative import:"+im.Target] = true
+				b.diagnostics[file+":unproved relative import:"+im.Import.Target] = true
 			}
 		}
 		if asm := emitAssemblyForFile(fi, emit); asm != nil {

@@ -1,6 +1,7 @@
 package compiler
 
 import (
+	"craftland/compiler/internal/bind"
 	irpkg "craftland/compiler/internal/ir"
 	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/syntax"
@@ -98,11 +99,11 @@ func (c *graphCtx) nullableDeclaration(file, typ string) bool {
 		return true
 	}
 	registry := c.declarations()
-	for _, origin := range [...]declarationOrigin{editorDeclaration, builtinDeclaration} {
-		if d, ok := registry.external(file, origin, "type", typ, true); ok {
+	for _, origin := range [...]bind.DeclarationOrigin{bind.EditorDeclaration, bind.BuiltinDeclaration} {
+		if d, ok := registry.External(file, origin, "type", typ, true); ok {
 			return !d.NotNull
 		}
-		if _, ok := registry.external(file, origin, "component", typ, true); ok {
+		if _, ok := registry.External(file, origin, "component", typ, true); ok {
 			return true
 		}
 	}
@@ -126,8 +127,8 @@ func (c *graphCtx) declarationAssignable(want, actual syntax.SourceType) bool {
 }
 
 func (c *graphCtx) sameBuiltinType(want, actual syntax.SourceType) bool {
-	_, left := qualifiedDeclaration(want.Text)
-	_, right := qualifiedDeclaration(actual.Text)
+	_, left := bind.QualifiedDeclaration(want.Text)
+	_, right := bind.QualifiedDeclaration(actual.Text)
 	typeID := c.bs.TypesByName[left]
 	enumID := c.bs.EnumsByName[left]
 	sameType := typeID != 0 && typeID == c.bs.TypesByName[right]

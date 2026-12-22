@@ -20,6 +20,7 @@ import (
 	"strings"
 
 	"craftland/compiler/contract"
+	"craftland/compiler/internal/bind"
 	wire "craftland/compiler/internal/compwire"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/generation"
@@ -279,7 +280,7 @@ func CompareOutputs(req ParityRequest) (ParityReport, error) {
 	}
 	project := *source
 	idx := &project
-	idx.declarations = newDeclarationRegistry(idx, bs, editor)
+	idx.declarations = bind.NewDeclarationRegistry(&idx.ProjectIndex, bs, editor)
 	stockIDs, err := assemblyBindings(stockAsms)
 	if err != nil {
 		return rep, fmt.Errorf("stock bindings: %w", err)

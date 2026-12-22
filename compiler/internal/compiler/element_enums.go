@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"craftland/compiler/internal/alloc"
+	"craftland/compiler/internal/bind"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/loader"
 )
@@ -30,7 +31,7 @@ func requiredElementEnums(idx *ProjectIndex, bs *loader.BuiltinSymbol) []element
 	requests := map[string]elementEnumRequest{}
 	r := idx.declarations
 	if r == nil {
-		r = newDeclarationRegistry(idx, bs, nil)
+		r = bind.NewDeclarationRegistry(&idx.ProjectIndex, bs, nil)
 	}
 	for _, fi := range idx.Files {
 		for _, chain := range fi.RefChains {
@@ -38,7 +39,7 @@ func requiredElementEnums(idx *ProjectIndex, bs *loader.BuiltinSymbol) []element
 			if dot < 1 || !validEnumIdent.MatchString(chain[dot+1:]) {
 				continue
 			}
-			def, ok := r.external(fi.Path, builtinDeclaration, "enum", chain[:dot], true)
+			def, ok := r.External(fi.Path, bind.BuiltinDeclaration, "enum", chain[:dot], true)
 			if !ok || !validEnumIdent.MatchString(def.Name) || def.ElementType == "" || bs.EnumsByFile[def.File][def.Name] == 0 {
 				continue
 			}

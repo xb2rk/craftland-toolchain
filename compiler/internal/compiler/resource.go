@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"craftland/compiler/internal/alloc"
+	"craftland/compiler/internal/bind"
 	wire "craftland/compiler/internal/compwire"
 	irpkg "craftland/compiler/internal/ir"
 	"craftland/compiler/internal/loader"
@@ -65,21 +66,21 @@ func (c *graphCtx) bindEditorEnum(expr *syntax.Node) (irpkg.TypedOperand, bool) 
 
 func (c *graphCtx) editorEnumValues(qualifier, name string) (string, map[string]alloc.EnumValue) {
 	r := c.declarations()
-	from := r.sourceModule(c.file)
+	from := r.SourceModule(c.file)
 	var module string
 	var values map[string]alloc.EnumValue
-	for _, entry := range r.entries[declarationKey{"enum", name}] {
-		if entry.module.origin != editorDeclaration || !r.visible(from, entry.module, qualifier, name) {
+	for _, entry := range r.EntriesFor("enum", name) {
+		if entry.Module.Origin != bind.EditorDeclaration || !r.Visible(from, entry.Module, qualifier, name) {
 			continue
 		}
-		items := c.editor.Enums[loader.SymbolSite(entry.module.path, name)]
+		items := c.editor.Enums[loader.SymbolSite(entry.Module.Path, name)]
 		if items == nil {
 			continue
 		}
 		if values != nil && !maps.Equal(values, items) {
 			return "", nil
 		}
-		module, values = entry.module.path, items
+		module, values = entry.Module.Path, items
 	}
 	return module, values
 }
@@ -135,17 +136,17 @@ func (c *graphCtx) componentType(text string) uint64 {
 	if d, local := c.visibleDecl("component", text); local {
 		return c.alloc.Types[d.Name]
 	}
-	qualifier, name := qualifiedDeclaration(text)
+	qualifier, name := bind.QualifiedDeclaration(text)
 	var id uint64
 	if c.alloc.Types[name] == 0 {
 		if c.editor != nil {
 			r := c.declarations()
-			if qualifier == "" || r.visible(r.sourceModule(c.file), declarationModule{editorDeclaration, loader.EditorGenLibrary}, qualifier, name) {
+			if qualifier == "" || r.Visible(r.SourceModule(c.file), bind.DeclarationModule{Origin: bind.EditorDeclaration, Path: loader.EditorGenLibrary}, qualifier, name) {
 				id = c.editor.Components[name]
 			}
 		}
 		if id == 0 {
-			if d, ok := c.declarations().external(c.file, builtinDeclaration, "component", text, true); ok {
+			if d, ok := c.declarations().External(c.file, bind.BuiltinDeclaration, "component", text, true); ok {
 				id = c.bs.ComponentMirror[d.File][name].ID
 			}
 			if id == 0 && qualifier == "" && c.bs.Components[name] {
@@ -214,7 +215,7 @@ func (c *graphCtx) boundTypeArgument(typ syntax.SourceType) irpkg.TypeLiteral {
 // A qualified and bare name share a structural key when they resolve to
 // the same declaration at this site.
 func (c *graphCtx) typeLiteralSpelling(file, text string) string {
-	if qualifier, name := qualifiedDeclaration(text); qualifier != "" {
+	if qualifier, name := bind.QualifiedDeclaration(text); qualifier != "" {
 		if qualifiedID, ok := c.namedTypeID(file, text); ok {
 			if bareID, ok := c.namedTypeID(file, name); ok && bareID == qualifiedID {
 				return name
@@ -250,7 +251,7 @@ func (c *graphCtx) lowerTypeLiteral(value irpkg.TypeLiteral) *wire.Msg {
 // Resolve names using the declaration site. Builtin ABI-only scalar and
 // generic spellings still come from the pinned symbol mirror.
 func (c *graphCtx) namedTypeID(file, typ string) (uint64, bool) {
-	qualifier, name := qualifiedDeclaration(typ)
+	qualifier, name := bind.QualifiedDeclaration(typ)
 	for _, kind := range [...]string{"type", "enum", "tuple", "alias", "component", "funcpoint"} {
 		if d, ok := c.visibleDeclAt(file, kind, typ); ok {
 			id := c.alloc.Types[d.Name]
@@ -260,7 +261,7 @@ func (c *graphCtx) namedTypeID(file, typ string) (uint64, bool) {
 	if e := c.editor; e != nil {
 		r := c.declarations()
 		for _, kind := range [...]string{"type", "enum", "tuple", "alias", "component"} {
-			if d, ok := r.external(file, editorDeclaration, kind, typ, qualifier == "" && kind == "component"); ok {
+			if d, ok := r.External(file, bind.EditorDeclaration, kind, typ, qualifier == "" && kind == "component"); ok {
 				if id := e.Types[d.Name]; id != 0 {
 					return id, true
 				}
@@ -268,7 +269,7 @@ func (c *graphCtx) namedTypeID(file, typ string) (uint64, bool) {
 		}
 	}
 	r := c.declarations()
-	if d, ok := r.external(file, builtinDeclaration, "enum", typ, true); ok {
+	if d, ok := r.External(file, bind.BuiltinDeclaration, "enum", typ, true); ok {
 		if id := c.bs.EnumsByFile[d.File][name]; id != 0 {
 			return id, true
 		}
@@ -282,12 +283,12 @@ func (c *graphCtx) namedTypeID(file, typ string) (uint64, bool) {
 		}
 		return 0, name == "object"
 	}
-	if d, ok := r.external(file, builtinDeclaration, "component", typ, false); ok {
+	if d, ok := r.External(file, bind.BuiltinDeclaration, "component", typ, false); ok {
 		id := c.bs.ComponentMirror[d.File][name].ID
 		return id, id != 0
 	}
 	for _, kind := range [...]string{"type", "alias"} {
-		if d, ok := r.external(file, builtinDeclaration, kind, typ, false); ok {
+		if d, ok := r.External(file, bind.BuiltinDeclaration, kind, typ, false); ok {
 			if id, ok := c.bs.TypesByName[d.Name]; ok {
 				return id, true
 			}
