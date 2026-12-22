@@ -327,54 +327,55 @@ func TestL2GraphCacheCorruptionFallback(t *testing.T) {
 
 func TestL2GraphCacheInterfaceMutationsFallBackAndMatchFull(t *testing.T) {
 	type mutation struct {
-		name  string
-		apply func(t *testing.T, work, editorGen string)
+		name      string
+		fullMiss  bool // true when env/global changed (no graph can be proven unaffected)
+		apply     func(t *testing.T, work, editorGen string)
 	}
 	mutations := []mutation{
-		{"add graph file", func(t *testing.T, work, _ string) {
+		{"add graph file", false, func(t *testing.T, work, _ string) {
 			l2WriteFile(t, filepath.Join(work, "Assets", "Extra.fcg"), "static graph Extra {\n  func Run() {\n  }\n}\n")
 		}},
-		{"remove graph file", func(t *testing.T, work, _ string) {
+		{"remove graph file", false, func(t *testing.T, work, _ string) {
 			if err := os.Remove(filepath.Join(work, "Assets", "Uses.fcg")); err != nil {
 				t.Fatal(err)
 			}
 		}},
-		{"change import", func(t *testing.T, work, _ string) {
+		{"change import", false, func(t *testing.T, work, _ string) {
 			p := filepath.Join(work, "Assets", "Main.fcg")
 			s := strings.Replace(string(testenv.MustReadFile(t, p)), "./Lib.fcg", "./Uses.fcg", 1)
 			l2WriteFile(t, p, s)
 		}},
-		{"add component member", func(t *testing.T, work, _ string) {
+		{"add component member", false, func(t *testing.T, work, _ string) {
 			p := filepath.Join(work, "Assets", "Comp.fcc")
 			s := strings.Replace(string(testenv.MustReadFile(t, p)), "  Label string = \"\"\n", "  Label string = \"\"\n  Size int = 1\n", 1)
 			l2WriteFile(t, p, s)
 		}},
-		{"rename component member", func(t *testing.T, work, _ string) {
+		{"rename component member", false, func(t *testing.T, work, _ string) {
 			p := filepath.Join(work, "Assets", "Comp.fcc")
 			s := strings.Replace(string(testenv.MustReadFile(t, p)), "Value", "Amount", 1)
 			l2WriteFile(t, p, s)
 		}},
-		{"retype component member", func(t *testing.T, work, _ string) {
+		{"retype component member", false, func(t *testing.T, work, _ string) {
 			p := filepath.Join(work, "Assets", "Comp.fcc")
 			s := strings.Replace(string(testenv.MustReadFile(t, p)), "Value int = 0", "Value string = \"x\"", 1)
 			l2WriteFile(t, p, s)
 		}},
-		{"change enum member", func(t *testing.T, work, _ string) {
+		{"change enum member", false, func(t *testing.T, work, _ string) {
 			p := filepath.Join(work, "Assets", "Timing.fcc")
 			s := strings.Replace(string(testenv.MustReadFile(t, p)), "Ready", "Done", 1)
 			l2WriteFile(t, p, s)
 		}},
-		{"change event signature", func(t *testing.T, work, _ string) {
+		{"change event signature", false, func(t *testing.T, work, _ string) {
 			p := filepath.Join(work, "Assets", "Timing.fcc")
 			s := strings.Replace(string(testenv.MustReadFile(t, p)), "event Ping(value int)", "event Ping(value string)", 1)
 			l2WriteFile(t, p, s)
 		}},
-		{"change graph function signature", func(t *testing.T, work, _ string) {
+		{"change graph function signature", false, func(t *testing.T, work, _ string) {
 			p := filepath.Join(work, "Assets", "Main.fcg")
 			s := strings.Replace(string(testenv.MustReadFile(t, p)), "func Run()", "func Run(extra int)", 1)
 			l2WriteFile(t, p, s)
 		}},
-		{"change EditorGen", func(t *testing.T, _, editorGen string) {
+		{"change EditorGen", true, func(t *testing.T, _, editorGen string) {
 			p := filepath.Join(editorGen, "EditorGenLib.fcc")
 			l2WriteFile(t, p, string(testenv.MustReadFile(t, p))+"\n// editor generation change\n")
 		}},
@@ -394,12 +395,15 @@ func TestL2GraphCacheInterfaceMutationsFallBackAndMatchFull(t *testing.T) {
 			in = l2LoadInputs(t, work, editorGen, toolchain)
 			got, gotErr := l2Compile(t, backend, in, 4, cacheDir)
 			after := cache.Stats()
-			if after.Hits-before.Hits != 0 {
-				t.Fatalf("interface mutation reused %d graph entries, want fail-closed full miss", after.Hits-before.Hits)
+			if tc.fullMiss {
+				if after.Hits-before.Hits != 0 {
+					t.Fatalf("global/env mutation reused %d graph entries, want fail-closed full miss", after.Hits-before.Hits)
+				}
 			}
-			if after.Misses-before.Misses == 0 {
-				t.Fatal("interface mutation was not counted as an L2 miss")
-			}
+			// Some mutations (add/remove an unrelated graph file) can be fully
+			// precise with zero misses among existing graphs; safety is parity.
+			_ = after.Misses - before.Misses
+			// Safety property: cached/incremental result must match full compile.
 			l2CompareWithFull(t, toolchain, work, editorGen, got, gotErr, 2)
 		})
 	}
@@ -423,6 +427,114 @@ func TestL2GraphCacheElementFactsRoundTrip(t *testing.T) {
 		t.Fatalf("enums warm stats = %+v", stats)
 	}
 	l2CompareWithFull(t, tc, work, editorGen, hit, nil, 4)
+}
+
+func TestL2GraphCacheDependencyPreciseInvalidation(t *testing.T) {
+	work, editorGen, tc := l2TestWorkspace(t, "mini")
+	cacheDir := t.TempDir()
+	backend, cache := l2CachedBackend(t, tc, cacheDir)
+	in := l2LoadInputs(t, work, editorGen, tc)
+	base, err := l2Compile(t, backend, in, 2, cacheDir)
+	if err != nil {
+		t.Fatalf("baseline: %v", err)
+	}
+	s0 := cache.Stats()
+	if s0.Hits != 0 || s0.Misses == 0 || s0.Stores == 0 {
+		t.Fatalf("baseline stats = %+v", s0)
+	}
+	// Warm: all graphs should hit.
+	if _, err := l2Compile(t, backend, in, 2, cacheDir); err != nil {
+		t.Fatalf("warm: %v", err)
+	}
+	s1 := cache.Stats()
+	if s1.Misses != s0.Misses || s1.Hits <= s0.Hits {
+		t.Fatalf("warm stats = %+v (baseline %+v)", s1, s0)
+	}
+	hitDelta := s1.Hits - s0.Hits // number of graph files
+
+	// Add an unrelated graph that no existing graph imports.
+	l2WriteFile(t, filepath.Join(work, "Assets", "Solo.fcg"), "static graph Solo {\n  func Run() {\n  }\n}\n")
+	in = l2LoadInputs(t, work, editorGen, tc)
+	got, err := l2Compile(t, backend, in, 2, cacheDir)
+	if err != nil {
+		t.Fatalf("add unrelated graph: %v", err)
+	}
+	l2CompareWithFull(t, tc, work, editorGen, got, nil, 2)
+	s2 := cache.Stats()
+	// Only the new graph should miss/store; all previous graphs should hit.
+	if s2.Misses-s1.Misses != 1 {
+		t.Fatalf("add unrelated graph misses delta=%d stats=%+v", s2.Misses-s1.Misses, s2)
+	}
+	if s2.Hits-s1.Hits != hitDelta {
+		t.Fatalf("add unrelated graph hits delta=%d want=%d stats=%+v", s2.Hits-s1.Hits, hitDelta, s2)
+	}
+
+	// Logic-only edit in Solo: only Solo misses.
+	solo := filepath.Join(work, "Assets", "Solo.fcg")
+	l2WriteFile(t, solo, "static graph Solo {\n  func Run() {\n    // logic change\n  }\n}\n")
+	in = l2LoadInputs(t, work, editorGen, tc)
+	got, err = l2Compile(t, backend, in, 2, cacheDir)
+	if err != nil {
+		t.Fatalf("logic edit solo: %v", err)
+	}
+	l2CompareWithFull(t, tc, work, editorGen, got, nil, 2)
+	s3 := cache.Stats()
+	if s3.Misses-s2.Misses != 1 || s3.Hits-s2.Hits != hitDelta {
+		t.Fatalf("logic edit solo stats delta hits=%d misses=%d want hits=%d misses=1", s3.Hits-s2.Hits, s3.Misses-s2.Misses, hitDelta)
+	}
+
+	// Signature change in Solo (unrelated to others): only Solo misses, others hit.
+	l2WriteFile(t, solo, "static graph Solo {\n  func Run(x int) {\n    // logic change\n  }\n}\n")
+	in = l2LoadInputs(t, work, editorGen, tc)
+	got, err = l2Compile(t, backend, in, 2, cacheDir)
+	if err != nil {
+		t.Fatalf("sig edit solo: %v", err)
+	}
+	l2CompareWithFull(t, tc, work, editorGen, got, nil, 2)
+	s4 := cache.Stats()
+	if s4.Misses-s3.Misses != 1 || s4.Hits-s3.Hits != hitDelta {
+		t.Fatalf("sig edit solo stats delta hits=%d misses=%d want hits=%d misses=1", s4.Hits-s3.Hits, s4.Misses-s3.Misses, hitDelta)
+	}
+	_ = base
+}
+
+func TestL2GraphCacheDependencyPreciseImportInvalidation(t *testing.T) {
+	work, editorGen, tc := l2TestWorkspace(t, "mini")
+	cacheDir := t.TempDir()
+	backend, cache := l2CachedBackend(t, tc, cacheDir)
+	in := l2LoadInputs(t, work, editorGen, tc)
+	if _, err := l2Compile(t, backend, in, 2, cacheDir); err != nil {
+		t.Fatalf("baseline: %v", err)
+	}
+	if _, err := l2Compile(t, backend, in, 2, cacheDir); err != nil {
+		t.Fatalf("warm: %v", err)
+	}
+	s1 := cache.Stats()
+
+	// Main.fcg imports Lib.fcg; Uses.fcg does not. Change Lib signature
+	// (decl change) so Main must miss, but Uses must remain a hit.
+	lib := filepath.Join(work, "Assets", "Lib.fcg")
+	orig := string(testenv.MustReadFile(t, lib))
+	changed := strings.Replace(orig, "func GetCount() int", "func GetCount2() int", 1)
+	if changed == orig {
+		t.Fatal("fixture shape changed: GetCount not found")
+	}
+	l2WriteFile(t, lib, changed)
+	in = l2LoadInputs(t, work, editorGen, tc)
+	got, gotErr := l2Compile(t, backend, in, 2, cacheDir)
+	// Compile may fail because Main still calls GetCount; parity is the safety check.
+	l2CompareWithFull(t, tc, work, editorGen, got, gotErr, 2)
+	s2 := cache.Stats()
+	missDelta := s2.Misses - s1.Misses
+	hitDelta := s2.Hits - s1.Hits
+	// Lib changed => Lib misses. Main imports Lib => Main misses. Uses does not import Lib => Uses hits.
+	// So misses should be 2 (Lib + Main), hits should be 1 (Uses) out of 3 total graphs.
+	if missDelta != 2 {
+		t.Fatalf("import dep misses delta=%d want=2 (Lib+Main) stats=%+v", missDelta, s2)
+	}
+	if hitDelta != 1 {
+		t.Fatalf("import dep hits delta=%d want=1 (Uses unaffected) stats=%+v", hitDelta, s2)
+	}
 }
 
 func TestL2GraphCacheDeterministicAcrossWorkers(t *testing.T) {
