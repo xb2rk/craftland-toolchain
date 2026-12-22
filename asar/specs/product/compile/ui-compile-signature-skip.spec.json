@@ -4,9 +4,7 @@
   "risk": "medium",
   "status": "production",
   "kind": "compile-cache",
-  "dependsOn": [
-    "ui-fc-killswitch"
-  ],
+  "dependsOn": ["ui-fc-killswitch"],
   "files": [
     {
       "path": "name:editorview",

@@ -69,7 +69,5 @@
       ]
     }
   ],
-  "dependsOn": [
-    "ui-fc-killswitch"
-  ]
+  "dependsOn": ["ui-fc-killswitch"]
 }

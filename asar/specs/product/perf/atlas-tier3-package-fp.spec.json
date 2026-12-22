@@ -4,9 +4,7 @@
   "risk": "high",
   "status": "trial",
   "kind": "static-text",
-  "dependsOn": [
-    "atlas-tier3-dogzip"
-  ],
+  "dependsOn": ["atlas-tier3-dogzip"],
   "files": [
     {
       "path": "chunk:2650",
