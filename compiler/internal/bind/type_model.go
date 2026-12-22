@@ -1,4 +1,4 @@
-package compiler
+package bind
 
 // Type semantics shared by lowering, casts and control flow.
 
@@ -12,7 +12,7 @@ import (
 // a default value. Scalar carriers have populated zeros; every other known
 // type (enum, nominal, alias, tuple, collection, entity, object) uses an
 // empty VarValue as its zero.
-func (c *graphCtx) isKnownType(file, typ string) bool {
+func (c *GraphCtx) isKnownType(file, typ string) bool {
 	if carrier.Table.IsValueCarrier(typ) {
 		return true
 	}
@@ -44,7 +44,7 @@ func (c *graphCtx) isKnownType(file, typ string) bool {
 
 // scalarCarrier follows enum element/scalar bases and nominal parents until
 // it reaches a scalar primitive. It returns "" for reference-like values.
-func (c *graphCtx) scalarCarrier(file, typ string) string {
+func (c *GraphCtx) scalarCarrier(file, typ string) string {
 	seen := map[string]bool{}
 	for typ != "" && !seen[typ] {
 		seen[typ] = true
@@ -70,7 +70,7 @@ func (c *graphCtx) scalarCarrier(file, typ string) string {
 
 // nilCastDefault is the value produced by (nil as T): the scalar zero of
 // T's carrier chain when one exists, otherwise nil (caller emits {}).
-func (c *graphCtx) nilCastDefault(file, typ string) *wire.Msg {
+func (c *GraphCtx) nilCastDefault(file, typ string) *wire.Msg {
 	if carrier := c.scalarCarrier(file, typ); carrier != "" {
 		return c.scalarDefault(carrier)
 	}
@@ -81,6 +81,6 @@ func (c *graphCtx) nilCastDefault(file, typ string) *wire.Msg {
 // and step; int64 and BigFloat are rejected by stock
 // (Error_NonNumericForLoop). Branch conditions are passed to the runtime
 // as bound operands.
-func loopIndexType(actual string) bool {
+func LoopIndexType(actual string) bool {
 	return actual == "int" || actual == "float" || actual == "Number"
 }

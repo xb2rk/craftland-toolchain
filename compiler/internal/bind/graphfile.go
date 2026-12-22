@@ -1,4 +1,4 @@
-package compiler
+package bind
 
 // Phase 3 slice 3: graph (.fcg) emitter, canonical-equivalent level.
 //
@@ -48,130 +48,15 @@ import (
 	"fmt"
 
 	"craftland/compiler/internal/alloc"
+	"craftland/compiler/internal/carrier"
 	wire "craftland/compiler/internal/compwire"
 	irpkg "craftland/compiler/internal/ir"
 	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/syntax"
 )
 
-type graphCtx struct {
-	alloc         *alloc.Allocator
-	editor        *loader.EditorSnapshot
-	bs            *loader.BuiltinSymbol
-	idx           *ProjectIndex
-	unresolved    map[string]bool
-	facts         *alloc.Facts
-	file          string // slash rel path
-	display       string // "./Assets/..."
-	owner         string // enclosing graph name
-	platform      string // effective execution target of the graph
-	scope         *irpkg.ValueScope
-	nextSlot      int
-	loopDepth     int
-	asyncContext  bool
-	returnSource  syntax.SourceType
-	anonymous     *anonymousTable
-	tupleDefaults map[*syntax.Decl]bool
-	fieldTypes    map[fieldTypeKey]syntax.SourceType
-	usedDerived   map[string]alloc.DerivedType
-	typeOperands  map[*wire.Msg]uint64
-}
-
-func (c *graphCtx) unres(what string) {
-	if c.unresolved == nil {
-		c.unresolved = map[string]bool{}
-	}
-	c.unresolved[c.file+":"+what] = true
-}
-
-// graphFacts returns the per-file fact table. A lowering worker owns its
-// own table; contexts built only for assembly probing fall back to the
-// allocator's table so legacy behavior is unchanged.
-func (c *graphCtx) graphFacts() *alloc.Facts {
-	if c.facts != nil {
-		return c.facts
-	}
-	if c.alloc == nil {
-		return nil
-	}
-	return c.alloc.GraphFacts(c.file)
-}
-
-func (c *graphCtx) recordEnum(op irpkg.TypedOperand, unqualified bool) {
-	if f := c.graphFacts(); f != nil {
-		recordGraphEnum(f, op, unqualified)
-	}
-}
-
-func (c *graphCtx) pos(t *syntax.Node) string {
-	if t == nil {
-		return c.display + ":1:1"
-	}
-	return fmt.Sprintf("%s:%d:%d", c.display, t.Line, t.Col)
-}
-
-func tokAt(n *syntax.Node) *syntax.Node {
-	if n == nil {
-		return nil
-	}
-	if n.Kind == syntax.KindNone {
-		return n
-	}
-	for _, ch := range n.Children {
-		if t := tokAt(ch); t != nil {
-			return t
-		}
-	}
-	return nil
-}
-
-func msg(fields map[int][]any) *wire.Msg { return &wire.Msg{V: fields} }
-func v64(v uint64) []any                 { return []any{v} }
-func s1(s string) []any                  { return []any{s} }
-func sub(m *wire.Msg) []any {
-	if m == nil {
-		return nil
-	}
-	return []any{m}
-}
-
-func strVal(s string) *wire.Msg { return wire.VarValueString(s) }
-func intVal(n int64) *wire.Msg  { return wire.VarValueInt(n) }
-func boolVal(b bool) *wire.Msg  { return wire.VarValueBool(b) }
-
-func funcVal(caller *wire.Msg) *wire.Msg {
-	return msg(map[int][]any{wire.VarValueFieldFuncValue: sub(caller)})
-}
-func listVal(items []*wire.Msg) *wire.Msg {
-	m := msg(map[int][]any{1: v64(1)})
-	if len(items) > 0 {
-		m.V[wire.VarValueFieldListValue] = msgsToAny(items)
-	}
-	return m
-}
-
-// caller builds a FuncCaller Msg. params are VarValue messages; subs are
-// nested FuncCallers (field 5).
-func caller(idPos string, name string, typ uint64, params []*wire.Msg, subs []*wire.Msg) *wire.Msg {
-	m := &wire.Msg{V: map[int][]any{
-		wire.FuncCallerFieldID:   s1(idPos),
-		wire.FuncCallerFieldName: s1(name),
-		wire.FuncCallerFieldType: v64(typ),
-	}}
-	if len(params) > 0 {
-		m.V[wire.FuncCallerFieldParams] = msgsToAny(params)
-	}
-	if len(subs) > 0 {
-		m.V[wire.FuncCallerFieldSubCallerData] = msgsToAny(subs)
-	}
-	return m
-}
-
-// Opcode and sentinel constants live in opcodes.go.
-
-// fieldByName returns the graph field syntax.Member with that name (for position).
-func (c *graphCtx) fieldPos(name string) (string, *syntax.Member) {
-	fi := c.idx.Files[c.file]
+func (c *GraphCtx) fieldPos(name string) (string, *syntax.Member) {
+	fi := c.Idx.Files[c.File]
 	if fi == nil {
 		return "", nil
 	}
@@ -183,42 +68,36 @@ func (c *graphCtx) fieldPos(name string) (string, *syntax.Member) {
 		for mi := range d.Members {
 			m := &d.Members[mi]
 			if m.Kind == "field" && m.Name == name {
-				return fmt.Sprintf("%s:%d:%d", c.display, m.Line, m.Col), m
+				return fmt.Sprintf("%s:%d:%d", c.Display, m.Line, m.Col), m
 			}
 		}
 	}
 	return "", nil
 }
 
-// typeID mirrors emit.go resolveTypeText but as a method on graphCtx.
-func (c *graphCtx) typeID(text string) uint64 {
-	return c.typeIDAt(c.file, text)
+// typeID mirrors emit.go resolveTypeText but as a method on GraphCtx.
+func (c *GraphCtx) typeID(text string) uint64 {
+	return c.typeIDAt(c.File, text)
 }
 
-func (c *graphCtx) numberTypeID() uint64 {
-	if c.bs != nil {
-		if id := c.bs.TypesByName["Number"]; id != 0 {
+func (c *GraphCtx) numberTypeID() uint64 {
+	if c.BS != nil {
+		if id := c.BS.TypesByName["Number"]; id != 0 {
 			return id
 		}
 	}
 	return c.typeID("Number")
 }
 
-func (c *graphCtx) typeIDFor(file string, t syntax.SourceType) uint64 {
-	e := &emitCtx{editor: c.editor, alloc: c.alloc, idx: c.idx, bs: c.bs, unresolved: c.unresolved, file: file, usedDerived: c.usedDerived}
+func (c *GraphCtx) typeIDFor(file string, t syntax.SourceType) uint64 {
 	if t.File == "" {
 		t.File = file
 	}
-	id := e.typeIDOfSource(t)
-	c.unresolved = e.unresolved
-	return id
+	return c.typeIDOfSourceAt(file, t)
 }
 
-func (c *graphCtx) typeIDAt(file, text string) uint64 {
-	e := &emitCtx{editor: c.editor, alloc: c.alloc, idx: c.idx, bs: c.bs, unresolved: c.unresolved, file: file, usedDerived: c.usedDerived}
-	id := e.typeIDOf(text)
-	c.unresolved = e.unresolved
-	return id
+func (c *GraphCtx) typeIDAt(file, text string) uint64 {
+	return c.typeIDOfSourceAt(file, syntax.SourceType{Text: text, File: file})
 }
 
 // Graph variables, function signatures and local slots erase the collection
@@ -226,7 +105,7 @@ func (c *graphCtx) typeIDAt(file, text string) uint64 {
 // storageTypeIDFor is the syntax.SourceType-carrying storage projection:
 // inline function types and collections are recognized from the
 // parsed node when present, with text only as fallback.
-func (c *graphCtx) storageTypeIDFor(file string, t syntax.SourceType) uint64 {
+func (c *GraphCtx) storageTypeIDFor(file string, t syntax.SourceType) uint64 {
 	if t.File == "" {
 		t.File = file
 	}
@@ -234,22 +113,22 @@ func (c *graphCtx) storageTypeIDFor(file string, t syntax.SourceType) uint64 {
 	if typ == "nil" {
 		// An inferred nil local keeps the nil type node's ID (-2) as its
 		// storage type in stock (audit E-021).
-		return retSub
+		return RetSub
 	}
 	if _, ok := c.visibleDeclAt(file, "alias", typ); ok {
-		return scalarObject
+		return carrier.PinObject
 	}
 	if _, ok := c.functionSignature(t); ok {
-		return c.bs.TypesByName["FuncPoint"]
+		return c.BS.TypesByName["FuncPoint"]
 	}
-	if propID := c.bs.TypesByName["Property"]; propID != 0 {
+	if propID := c.BS.TypesByName["Property"]; propID != 0 {
 		if id, ok := c.namedTypeID(file, typ); ok && id == propID {
 			// Storage carrier for Property is int64, derived from
 			// the pinned mirror instead of the bare constant.
-			if carrier := c.bs.TypesByName["int64"]; carrier != 0 {
+			if carrier := c.BS.TypesByName["int64"]; carrier != 0 {
 				return carrier
 			}
-			return scalarInt64
+			return carrier.PinInt64
 		}
 	}
 	if id, _ := c.projectEnumType(file, typ); id != 0 {
@@ -258,13 +137,12 @@ func (c *graphCtx) storageTypeIDFor(file string, t syntax.SourceType) uint64 {
 	if id := c.builtinEnumStorage(file, typ); id != 0 {
 		return id
 	}
-	if id := c.alloc.ElementStorage(typ); id != 0 {
+	if id := c.Alloc.ElementStorage(typ); id != 0 {
 		return id
 	}
-	if e := c.editor; e != nil {
+	if e := c.Editor; e != nil {
 		if base := e.EnumBases[typ]; base != "" {
-			resolver := emitCtx{editor: c.editor, alloc: c.alloc, idx: c.idx, bs: c.bs, unresolved: c.unresolved, file: file}
-			if id := resolver.typeIDOfSource(syntax.SourceType{Text: base, File: file}); id != 0 {
+			if id := c.typeIDOfSourceAt(file, syntax.SourceType{Text: base, File: file}); id != 0 {
 				return id
 			}
 		}
@@ -278,9 +156,8 @@ func (c *graphCtx) storageTypeIDFor(file string, t syntax.SourceType) uint64 {
 			family = "List"
 		}
 	}
-	if abi, ok := collectionAPIs[family]; ok {
-		resolver := emitCtx{editor: c.editor, alloc: c.alloc, idx: c.idx, bs: c.bs, unresolved: c.unresolved, file: file}
-		return resolver.typeIDOfSource(syntax.SourceType{Text: abi.erased, File: file})
+	if abi, ok := CollectionAPIs[family]; ok {
+		return c.typeIDOfSourceAt(file, syntax.SourceType{Text: abi.Erased, File: file})
 	}
 	return c.typeIDFor(file, t)
 }
@@ -288,7 +165,7 @@ func (c *graphCtx) storageTypeIDFor(file string, t syntax.SourceType) uint64 {
 // bindGraphFile resolves names, scopes and declaration facts for one .fcg
 // file. It never lowers wire messages and never allocates derived type IDs,
 // so the symbol phase can run every binding before IDs are frozen.
-func bindGraphFile(fi *syntax.FileIndex, root *syntax.Node, al *alloc.Allocator, editor *loader.EditorSnapshot, bs *loader.BuiltinSymbol, idx *ProjectIndex) *boundGraph {
+func BindGraphFile(fi *syntax.FileIndex, root *syntax.Node, al *alloc.Allocator, editor *loader.EditorSnapshot, bs *loader.BuiltinSymbol, idx *Index) *BoundGraph {
 	var gd *syntax.Decl
 	for i := range fi.Decls {
 		if fi.Decls[i].Kind == "graph" {
@@ -303,29 +180,29 @@ func bindGraphFile(fi *syntax.FileIndex, root *syntax.Node, al *alloc.Allocator,
 	if platform == "" {
 		platform = "server"
 	}
-	c := &graphCtx{alloc: al, editor: editor, bs: bs, idx: idx, unresolved: map[string]bool{}, facts: alloc.NewFacts(),
-		usedDerived: map[string]alloc.DerivedType{},
-		file:        fi.Path, display: displayPath(fi.Path), owner: gd.Name, platform: platform,
-		fieldTypes: make(map[fieldTypeKey]syntax.SourceType)}
-	bg := &boundGraph{file: fi.Path, decl: gd, platform: platform, facts: c.facts, unresolved: c.unresolved,
-		derived: c.usedDerived}
-	gid, err := candidateGraphID(fi.Path, editor)
+	c := &GraphCtx{Alloc: al, Editor: editor, BS: bs, Idx: idx, Unresolved: map[string]bool{}, Facts: alloc.NewFacts(),
+		UsedDerived: map[string]alloc.DerivedType{},
+		File:        fi.Path, Display: displayPath(fi.Path), Owner: gd.Name, Platform: platform,
+		FieldTypes: make(map[fieldTypeKey]syntax.SourceType)}
+	bg := &BoundGraph{File: fi.Path, Decl: gd, Platform: platform, Facts: c.Facts, Unresolved: c.Unresolved,
+		Derived: c.UsedDerived}
+	GID, err := CandidateGraphID(fi.Path, editor)
 	if err != nil {
 		c.unres(err.Error())
-		bg.invalid = true
+		bg.Invalid = true
 		return bg
 	}
-	bg.gid = gid
+	bg.GID = GID
 	if gd.IsStatic {
-		c.anonymous = &anonymousTable{graph: gid}
+		c.Anonymous = &anonymousTable{graph: GID}
 		for _, member := range gd.Members {
 			if member.Kind == "func" {
-				c.anonymous.base++
+				c.Anonymous.base++
 			}
 		}
 	}
 	decl := findChild(findChild(root, syntax.KindGraphFile), syntax.KindGraphDecl)
-	bg.fields = c.bindGraphFields(decl)
+	bg.Fields = c.bindGraphFields(decl)
 	// Functions and rules: walk the tree to find funcDecl/eventDecl nodes
 	// in source order (index Members loses body subtrees, so re-walk root).
 	var walk func(n *syntax.Node)
@@ -336,12 +213,12 @@ func bindGraphFile(fi *syntax.FileIndex, root *syntax.Node, al *alloc.Allocator,
 		switch n.Kind {
 		case syntax.KindFuncDecl:
 			if fc := c.bindNamedFunction(n); fc != nil {
-				bg.functions = append(bg.functions, fc)
+				bg.Functions = append(bg.Functions, fc)
 			}
 			return
 		case syntax.KindEventDecl:
 			if r := c.bindEventRule(n); r != nil {
-				bg.listeners = append(bg.listeners, r)
+				bg.Listeners = append(bg.Listeners, r)
 			}
 			return
 		case syntax.KindCodeBlock:
@@ -353,8 +230,8 @@ func bindGraphFile(fi *syntax.FileIndex, root *syntax.Node, al *alloc.Allocator,
 	}
 	// find graphDecl subtree first
 	walk(decl)
-	if c.anonymous != nil {
-		bg.functions = append(bg.functions, c.anonymous.funcs...)
+	if c.Anonymous != nil {
+		bg.Functions = append(bg.Functions, c.Anonymous.funcs...)
 	}
 	return bg
 }
@@ -362,43 +239,43 @@ func bindGraphFile(fi *syntax.FileIndex, root *syntax.Node, al *alloc.Allocator,
 // lowerGraphFile builds the Graph Msg for a previously bound .fcg file.
 // The allocator is frozen at this point: lowering only reads type IDs and
 // writes facts into the file-local table.
-func lowerGraphFile(bg *boundGraph, al *alloc.Allocator, editor *loader.EditorSnapshot, bs *loader.BuiltinSymbol, idx *ProjectIndex) *wire.Msg {
-	if bg == nil || bg.invalid {
+func LowerGraphFile(bg *BoundGraph, al *alloc.Allocator, editor *loader.EditorSnapshot, bs *loader.BuiltinSymbol, idx *Index) *wire.Msg {
+	if bg == nil || bg.Invalid {
 		return nil
 	}
-	c := &graphCtx{alloc: al, editor: editor, bs: bs, idx: idx, unresolved: bg.unresolved, facts: bg.facts,
-		usedDerived:  bg.derived,
-		typeOperands: bg.typeOperands,
-		file:         bg.file, display: displayPath(bg.file), owner: bg.decl.Name, platform: bg.platform}
+	c := &GraphCtx{Alloc: al, Editor: editor, BS: bs, Idx: idx, Unresolved: bg.Unresolved, Facts: bg.Facts,
+		UsedDerived:  bg.Derived,
+		TypeOperands: bg.TypeOperands,
+		File:         bg.File, Display: displayPath(bg.File), Owner: bg.Decl.Name, Platform: bg.Platform}
 	g := &wire.Msg{V: map[int][]any{
-		wire.GraphFieldID:   s1(bg.gid),
-		wire.GraphFieldName: s1(bg.decl.Name),
-		6:                   v64(graphDeclareValue(bg.decl)),
+		wire.GraphFieldID:   wire.S1(bg.GID),
+		wire.GraphFieldName: wire.S1(bg.Decl.Name),
+		6:                   wire.V64(graphDeclareValue(bg.Decl)),
 	}}
-	vars := c.lowerGraphFields(bg.fields)
+	vars := c.lowerGraphFields(bg.Fields)
 	if len(vars) > 0 {
-		g.V[wire.GraphFieldVariables] = msgsToAny(vars)
+		g.V[wire.GraphFieldVariables] = wire.MsgsToAny(vars)
 	}
-	if len(bg.functions) > 0 {
-		funcs := make([]*wire.Msg, 0, len(bg.functions))
-		for _, f := range bg.functions {
+	if len(bg.Functions) > 0 {
+		funcs := make([]*wire.Msg, 0, len(bg.Functions))
+		for _, f := range bg.Functions {
 			funcs = append(funcs, c.lowerFunction(f))
 		}
-		g.V[wire.GraphFieldFunctions] = msgsToAny(funcs)
+		g.V[wire.GraphFieldFunctions] = wire.MsgsToAny(funcs)
 	}
-	if len(bg.listeners) > 0 {
-		rules := make([]*wire.Msg, 0, len(bg.listeners))
-		for _, f := range bg.listeners {
+	if len(bg.Listeners) > 0 {
+		rules := make([]*wire.Msg, 0, len(bg.Listeners))
+		for _, f := range bg.Listeners {
 			rules = append(rules, c.lowerFunction(f))
 		}
-		g.V[wire.GraphFieldRules] = msgsToAny(rules)
+		g.V[wire.GraphFieldRules] = wire.MsgsToAny(rules)
 	}
 	return g
 }
 
-func (c *graphCtx) bindGraphFields(decl *syntax.Node) []boundGraphField {
+func (c *GraphCtx) bindGraphFields(decl *syntax.Node) []BoundGraphField {
 	elements := findChild(findChild(decl, syntax.KindGraphBlock), syntax.KindGraphElementList)
-	var fields []boundGraphField
+	var fields []BoundGraphField
 	seenFields := map[string]bool{}
 	for _, prop := range findChildren(elements, syntax.KindPropertyDecl) {
 		field := findChild(prop, syntax.KindFieldDecl)
@@ -407,83 +284,56 @@ func (c *graphCtx) bindGraphFields(decl *syntax.Node) []boundGraphField {
 		if init == nil {
 			init = findChild(field, syntax.KindIdentLiteralValue)
 		}
-		f := boundGraphField{name: m.Name, typ: m.TypeText, typSource: syntax.TypeAt(m.TypeNode, c.file),
-			pos: fmt.Sprintf("%s:%d:%d", c.display, m.Line, m.Col)}
+		f := BoundGraphField{Name: m.Name, Typ: m.TypeText, TypSource: syntax.TypeAt(m.TypeNode, c.File),
+			Pos: fmt.Sprintf("%s:%d:%d", c.Display, m.Line, m.Col)}
 		if seenFields[m.Name] {
-			c.unres("duplicate graph field:" + m.Name + ":" + f.pos)
+			c.unres("duplicate graph field:" + m.Name + ":" + f.Pos)
 		}
 		seenFields[m.Name] = true
 		if init != nil {
-			f.hasInit = true
-			op, ok := c.bindExpectedType(init, syntax.TypeAt(m.TypeNode, c.file))
-			f.bound, f.value = ok, op
-			if ok && f.typ == "" {
-				f.typ = op.Typ
-				f.typSource = op.Source
+			f.HasInit = true
+			op, ok := c.bindExpectedType(init, syntax.TypeAt(m.TypeNode, c.File))
+			f.Bound, f.Value = ok, op
+			if ok && f.Typ == "" {
+				f.Typ = op.Typ
+				f.TypSource = op.Source
 			}
-			f.compatible = ok && !op.IsNil && c.assignmentCompatible(f.typ, op)
+			f.Compatible = ok && !op.IsNil && c.assignmentCompatible(f.Typ, op)
 		}
 		fields = append(fields, f)
 	}
 	return fields
 }
 
-func (c *graphCtx) lowerGraphFields(fields []boundGraphField) []*wire.Msg {
+func (c *GraphCtx) lowerGraphFields(fields []BoundGraphField) []*wire.Msg {
 	var vars []*wire.Msg
 	for _, f := range fields {
 		var value *wire.Msg
-		if !f.hasInit {
-			value = c.scalarDefault(f.typ)
+		if !f.HasInit {
+			value = c.scalarDefault(f.Typ)
 		} else {
 			if operand := f.initialOperand(); operand != nil {
-				value = c.lowerOperand(*operand)
+				value = c.LowerOperand(*operand)
 			}
-			if !f.bound || (value == nil && !f.value.IsNil) {
-				c.unres("graph-default:" + f.name)
+			if !f.Bound || (value == nil && !f.Value.IsNil) {
+				c.unres("graph-default:" + f.Name)
 			}
 		}
-		vd := msg(map[int][]any{
-			wire.VarDefFieldID: s1(f.pos), wire.VarDefFieldName: s1(f.name),
+		vd := wire.NewMsg(map[int][]any{
+			wire.VarDefFieldID: wire.S1(f.Pos), wire.VarDefFieldName: wire.S1(f.Name),
 		})
-		if f.storageID != 0 {
-			vd.V[wire.VarDefFieldTypeID] = v64(f.storageID)
+		if f.StorageID != 0 {
+			vd.V[wire.VarDefFieldTypeID] = wire.V64(f.StorageID)
 		}
 		if value != nil {
-			vd.V[wire.VarDefFieldValue] = sub(value)
+			vd.V[wire.VarDefFieldValue] = wire.Sub(value)
 		}
 		vars = append(vars, vd)
 	}
 	return vars
 }
 
-func graphRegistrationID(file string) string {
-	// Stock GraphID is base64 of "./Assets/..." style path with the
-	// namespace prefix. Canonical comparison keys graphs by path, so a
-	// stable synthetic ID derived from the display path is sufficient
-	// for this slice; manifest generation will adopt the stock formula.
-	return "own://" + displayPath(file)
-}
-
-func candidateGraphID(file string, editor *loader.EditorSnapshot) (string, error) {
-	if editor != nil {
-		return editor.BlobID(file)
-	}
-	return graphRegistrationID(file), nil
-}
-
-func graphDeclareValue(gd *syntax.Decl) uint64 {
-	// Stock uses the server flags when the platform decorator is omitted.
-	v := uint64(12)
-	if gd.IsStatic {
-		v += 1
-	}
-	if gd.Platform != "client" {
-		v += 8
-	}
-	return v
-}
-
-func (c *graphCtx) bindNamedFunction(fd *syntax.Node) *irpkg.FunctionIR {
+func (c *GraphCtx) bindNamedFunction(fd *syntax.Node) *irpkg.FunctionIR {
 	h := findChild(fd, syntax.KindFuncHeaderDecl)
 	if h == nil {
 		return nil
@@ -493,10 +343,10 @@ func (c *graphCtx) bindNamedFunction(fd *syntax.Node) *irpkg.FunctionIR {
 	return c.bindFunction(h, name, c.pos(nameTok), findChild(fd, syntax.KindCodeBlock), 0)
 }
 
-func (c *graphCtx) bindFunction(h *syntax.Node, name, pos string, body *syntax.Node, firstSlot int) *irpkg.FunctionIR {
+func (c *GraphCtx) bindFunction(h *syntax.Node, name, pos string, body *syntax.Node, firstSlot int) *irpkg.FunctionIR {
 	sig := findChild(h, syntax.KindSignature)
 	params := syntax.ParamsOf(sig)
-	result := syntax.TypeAt(findChild(findChild(sig, syntax.KindResult), syntax.KindDomainType), c.file)
+	result := syntax.TypeAt(findChild(findChild(sig, syntax.KindResult), syntax.KindDomainType), c.File)
 	f := &irpkg.FunctionIR{Name: name, Pos: pos, Result: result, Params: params}
 	f.Body = c.bindFunctionBody(f, body, firstSlot, firstTok(h) != nil && firstTok(h).Tok == "async")
 	if result.Text != "" && !blockHasReturn(f.Body) {
@@ -524,7 +374,7 @@ func blockHasReturn(block irpkg.Block) bool {
 	return false
 }
 
-func (c *graphCtx) bindEventRule(ed *syntax.Node) *irpkg.FunctionIR {
+func (c *GraphCtx) bindEventRule(ed *syntax.Node) *irpkg.FunctionIR {
 	hdr := findChild(ed, syntax.KindEventListenHeaderDecl)
 	if hdr == nil {
 		hdr = findChild(ed, syntax.KindEventHeaderDecl)
@@ -548,29 +398,29 @@ func (c *graphCtx) bindEventRule(ed *syntax.Node) *irpkg.FunctionIR {
 		c.unres("event-type:" + name)
 		return nil
 	}
-	f := &irpkg.FunctionIR{Name: name, Pos: c.pos(nameTok), Result: syntax.SourceType{File: c.file}, Params: params, EventID: &evType}
+	f := &irpkg.FunctionIR{Name: name, Pos: c.pos(nameTok), Result: syntax.SourceType{File: c.File}, Params: params, EventID: &evType}
 	f.Body = c.bindFunctionBody(f, findChild(ed, syntax.KindCodeBlock), 0, true)
 	return f
 }
 
-func (c *graphCtx) bindFunctionBody(f *irpkg.FunctionIR, body *syntax.Node, firstSlot int, async bool) irpkg.Block {
+func (c *GraphCtx) bindFunctionBody(f *irpkg.FunctionIR, body *syntax.Node, firstSlot int, async bool) irpkg.Block {
 	binder := *c
-	binder.scope, binder.nextSlot = irpkg.NewScope(nil), firstSlot
+	binder.Scope, binder.NextSlot = irpkg.NewScope(nil), firstSlot
 	// loopDepth is inherited from the definition site: stock accepts
 	// break/continue inside an anonymous function defined in a loop.
-	binder.asyncContext, binder.returnSource = async, f.Result
+	binder.AsyncContext, binder.ReturnSource = async, f.Result
 	for _, p := range f.Params {
-		pos := fmt.Sprintf("%s:%d:%d", binder.display, p.Line, p.Col)
-		binder.declareTypedSlot(p.Name, syntax.SourceType{Text: p.Type, File: binder.file, Node: p.TypeNode}, pos)
+		pos := fmt.Sprintf("%s:%d:%d", binder.Display, p.Line, p.Col)
+		binder.declareTypedSlot(p.Name, syntax.SourceType{Text: p.Type, File: binder.File, Node: p.TypeNode}, pos)
 	}
 	return binder.bindBlockFrom(body, firstSlot)
 }
 
-func (c *graphCtx) bindLocal(lv *syntax.Node) *irpkg.LocalIR {
+func (c *GraphCtx) bindLocal(lv *syntax.Node) *irpkg.LocalIR {
 	name := identOf(findChild(lv, syntax.KindQualifiedIdent))
 	nameTok := tokAt(findChild(lv, syntax.KindQualifiedIdent))
 	pos := c.pos(nameTok)
-	expected := syntax.TypeAt(findChild(lv, syntax.KindDomainType), c.file)
+	expected := syntax.TypeAt(findChild(lv, syntax.KindDomainType), c.File)
 	ir := &irpkg.LocalIR{Pos: pos, Type: expected}
 	valid := true
 	var anonymousHeader, anonymousBody *syntax.Node
@@ -590,11 +440,11 @@ func (c *graphCtx) bindLocal(lv *syntax.Node) *irpkg.LocalIR {
 	} else if anon := findChild(lv, syntax.KindAnonFuncDecl); anon != nil {
 		header := findChild(anon, syntax.KindAnonFuncHeaderDecl)
 		body := findChild(anon, syntax.KindCodeBlock)
-		actual := syntax.TypeAt(header, c.file)
+		actual := syntax.TypeAt(header, c.File)
 		if ir.Type.Text == "" {
 			ir.Type = actual
 		}
-		if c.anonymous == nil || header == nil || body == nil || !c.sameFunctionType(ir.Type, actual) {
+		if c.Anonymous == nil || header == nil || body == nil || !c.sameFunctionType(ir.Type, actual) {
 			c.unres("def-local-anonfunc:" + pos)
 			valid = false
 		} else {
@@ -618,8 +468,8 @@ func (c *graphCtx) bindLocal(lv *syntax.Node) *irpkg.LocalIR {
 	return ir
 }
 
-func (c *graphCtx) lowerLocal(ir irpkg.LocalIR) *wire.Msg {
-	value := c.lowerOperand(ir.Value)
+func (c *GraphCtx) lowerLocal(ir irpkg.LocalIR) *wire.Msg {
+	value := c.LowerOperand(ir.Value)
 	if value == nil {
 		c.unres("local-encoding:" + ir.Pos)
 		return nil
@@ -629,23 +479,23 @@ func (c *graphCtx) lowerLocal(ir irpkg.LocalIR) *wire.Msg {
 	if declaration == "" {
 		declaration = ir.Pos
 	}
-	return statementCaller(ir.Pos, "Invoke DefLocalVar", opDefLocalVar, []*wire.Msg{strVal(declaration), value, typeOperand}, nil)
+	return statementCaller(ir.Pos, "Invoke DefLocalVar", OpDefLocalVar, []*wire.Msg{wire.VarValueString(declaration), value, typeOperand}, nil)
 }
 
 // Scalar defaults use the same carrier in named fields and local slots
 // (carrier registry, D-050). Missing reference defaults are represented
 // separately by each storage site.
-func (c *graphCtx) localDefault(file, typ string) *wire.Msg {
+func (c *GraphCtx) localDefault(file, typ string) *wire.Msg {
 	if value := c.scalarDefault(typ); value != nil {
 		return value
 	}
 	if !c.isKnownType(file, typ) {
 		return nil
 	}
-	return msg(map[int][]any{})
+	return wire.NewMsg(map[int][]any{})
 }
 
-func (c *graphCtx) bindAssignmentStatement(vm *syntax.Node) *irpkg.AssignmentIR {
+func (c *GraphCtx) bindAssignmentStatement(vm *syntax.Node) *irpkg.AssignmentIR {
 	kids := vm.Children
 	if len(kids) < 3 {
 		c.unres("assignment-syntax")
@@ -654,9 +504,9 @@ func (c *graphCtx) bindAssignmentStatement(vm *syntax.Node) *irpkg.AssignmentIR 
 	return c.bindAssignment(kids[0], kids[len(kids)-1], kids[1].Tok, false)
 }
 
-func (c *graphCtx) bindAssignment(lhs, rhs *syntax.Node, assignment string, unitStep bool) *irpkg.AssignmentIR {
+func (c *GraphCtx) bindAssignment(lhs, rhs *syntax.Node, assignment string, unitStep bool) *irpkg.AssignmentIR {
 	ir := &irpkg.AssignmentIR{Pos: c.pos(tokAt(lhs)), Assignment: assignment}
-	typ := syntax.SourceType{File: c.file}
+	typ := syntax.SourceType{File: c.File}
 	var address []irpkg.TypedOperand
 	var vector *irpkg.VectorAxisIR
 	if index, ok := c.bindCollectionRead(lhs); ok {
@@ -735,7 +585,7 @@ func (c *graphCtx) bindAssignment(lhs, rhs *syntax.Node, assignment string, unit
 		}
 	}
 	if ir.Index != nil {
-		if assignment != "=" && c.editor != nil && c.editor.Contract.IndexedUpdate {
+		if assignment != "=" && c.Editor != nil && c.Editor.Contract.IndexedUpdate {
 			if !c.bindIndexedUpdate(ir) {
 				return nil
 			}
@@ -779,7 +629,7 @@ func literalOnly(rhs *syntax.Node) string {
 	return ""
 }
 
-func (c *graphCtx) bindSelfModify(n *syntax.Node) *irpkg.AssignmentIR {
+func (c *GraphCtx) bindSelfModify(n *syntax.Node) *irpkg.AssignmentIR {
 	if len(n.Children) != 2 {
 		c.unres("unit-assignment-syntax")
 		return nil
@@ -794,14 +644,14 @@ func (c *graphCtx) bindSelfModify(n *syntax.Node) *irpkg.AssignmentIR {
 	return nil
 }
 
-func (c *graphCtx) bindReturn(n *syntax.Node) *irpkg.TypedOperand {
+func (c *GraphCtx) bindReturn(n *syntax.Node) *irpkg.TypedOperand {
 	expr := findChild(n, syntax.KindExpression)
-	if (expr != nil) != (c.returnSource.Text != "") {
+	if (expr != nil) != (c.ReturnSource.Text != "") {
 		c.unres("return-value:" + c.pos(tokAt(n)))
 		return nil
 	}
 	if expr != nil {
-		if bound, ok := c.bindExpectedType(expr, c.returnSource); ok {
+		if bound, ok := c.bindExpectedType(expr, c.ReturnSource); ok {
 			c.commitOutputs(bound)
 			return &bound
 		}
@@ -813,13 +663,13 @@ func (c *graphCtx) bindReturn(n *syntax.Node) *irpkg.TypedOperand {
 
 func lowerRead(pos string, value irpkg.ValueSymbol) *wire.Msg {
 	if value.Kind == irpkg.LocalSlot {
-		params := []*wire.Msg{intVal(int64(value.Slot)), strVal(value.Position)}
-		return caller(pos, "Invoke GetLocalVarByIndex", opGetLocalVarByIndex, params, nil)
+		params := []*wire.Msg{wire.VarValueInt(int64(value.Slot)), wire.VarValueString(value.Position)}
+		return wire.Caller(pos, "Invoke GetLocalVarByIndex", OpGetLocalVarByIndex, params, nil)
 	}
-	return caller(pos, "Invoke GetSelfGraphProperty", opGetSelfGraphProperty, []*wire.Msg{strVal(value.Position)}, nil)
+	return wire.Caller(pos, "Invoke GetSelfGraphProperty", OpGetSelfGraphProperty, []*wire.Msg{wire.VarValueString(value.Position)}, nil)
 }
 
-func (c *graphCtx) callTarget(lhs *syntax.Node) (callSyntax, bool) {
+func (c *GraphCtx) callTarget(lhs *syntax.Node) (callSyntax, bool) {
 	if name := bareValueName(lhs); name != "" {
 		if sym, found := c.value(name); found {
 			point := irpkg.TypedOperand{Typ: sym.Typ, Source: sym.Source, Symbol: sym, Position: c.pos(tokAt(lhs))}
@@ -842,7 +692,7 @@ func (c *graphCtx) callTarget(lhs *syntax.Node) (callSyntax, bool) {
 	return callSyntax{}, false
 }
 
-func (c *graphCtx) indirectCallTarget(point irpkg.TypedOperand, lhs *syntax.Node) (callSyntax, bool) {
+func (c *GraphCtx) indirectCallTarget(point irpkg.TypedOperand, lhs *syntax.Node) (callSyntax, bool) {
 	if _, ok := c.functionSignature(point.Source); !ok {
 		return callSyntax{}, false
 	}

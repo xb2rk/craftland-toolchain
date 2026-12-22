@@ -1,4 +1,4 @@
-package compiler
+package bind
 
 import (
 	"strconv"
@@ -23,7 +23,7 @@ type controlSyntax struct {
 	body  *syntax.Node
 }
 
-func (c *graphCtx) controlAST(n *syntax.Node) (controlSyntax, bool) {
+func (c *GraphCtx) controlAST(n *syntax.Node) (controlSyntax, bool) {
 	s := controlSyntax{pos: c.pos(tokAt(n)), rule: n.Kind.String()}
 	switch n.Kind {
 	case syntax.KindIfStmt:
@@ -60,7 +60,7 @@ func (c *graphCtx) controlAST(n *syntax.Node) (controlSyntax, bool) {
 	return s, s.body != nil && len(s.args) > 0
 }
 
-func (c *graphCtx) bindControlStatement(s controlSyntax) *irpkg.ControlIR {
+func (c *GraphCtx) bindControlStatement(s controlSyntax) *irpkg.ControlIR {
 	if s.kind == irpkg.BranchControl {
 		return c.bindBranches(s)
 	}
@@ -75,11 +75,11 @@ func (c *graphCtx) bindControlStatement(s controlSyntax) *irpkg.ControlIR {
 	return &ir
 }
 
-func (c *graphCtx) bindControl(s controlSyntax) (irpkg.ControlIR, bool) {
+func (c *GraphCtx) bindControl(s controlSyntax) (irpkg.ControlIR, bool) {
 	ir := irpkg.ControlIR{Kind: s.kind, Pos: s.pos}
 	read := func(n *syntax.Node, index bool) bool {
 		v, ok := c.bindAfter(ir.Values, n, "")
-		if !ok || (index && !loopIndexType(v.Typ)) {
+		if !ok || (index && !LoopIndexType(v.Typ)) {
 			return false
 		}
 		ir.Values = append(ir.Values, v)
@@ -97,7 +97,7 @@ func (c *graphCtx) bindControl(s controlSyntax) (irpkg.ControlIR, bool) {
 		if len(s.names) != 1 || (len(s.args) != 2 && len(s.args) != 3) {
 			return ir, false
 		}
-		addVar(s.names[0], syntax.SourceType{Text: "int", File: c.file})
+		addVar(s.names[0], syntax.SourceType{Text: "int", File: c.File})
 		for _, arg := range s.args {
 			if !read(arg, true) {
 				return ir, false
@@ -124,7 +124,7 @@ func (c *graphCtx) bindControl(s controlSyntax) (irpkg.ControlIR, bool) {
 		if bound {
 			typ = ir.Values[0].Source
 			if typ.Text == "" {
-				typ = syntax.SourceType{Text: ir.Values[0].Typ, File: c.file}
+				typ = syntax.SourceType{Text: ir.Values[0].Typ, File: c.File}
 			}
 		}
 		_, key, element, iterable := typ.Collection()
@@ -137,7 +137,7 @@ func (c *graphCtx) bindControl(s controlSyntax) (irpkg.ControlIR, bool) {
 	return ir, true
 }
 
-func (c *graphCtx) bindBranches(s controlSyntax) *irpkg.ControlIR {
+func (c *GraphCtx) bindBranches(s controlSyntax) *irpkg.ControlIR {
 	ir := &irpkg.ControlIR{Kind: irpkg.BranchControl, Pos: s.pos, Valid: true}
 	for _, arm := range s.arms {
 		condition := irpkg.TypedOperand{Typ: "bool", Literal: "true"}
@@ -160,7 +160,7 @@ func (c *graphCtx) bindBranches(s controlSyntax) *irpkg.ControlIR {
 	return ir
 }
 
-func (c *graphCtx) lowerBranches(ir irpkg.ControlIR) *wire.Msg {
+func (c *GraphCtx) lowerBranches(ir irpkg.ControlIR) *wire.Msg {
 	var values, bodies []*wire.Msg
 	valid := ir.Valid
 	for _, arm := range ir.Arms {
@@ -168,22 +168,22 @@ func (c *graphCtx) lowerBranches(ir irpkg.ControlIR) *wire.Msg {
 		if !arm.Valid {
 			continue
 		}
-		condition := c.lowerOperand(arm.Condition)
+		condition := c.LowerOperand(arm.Condition)
 		if condition == nil {
 			c.unres("control-operand:" + arm.Pos)
 			valid = false
 			continue
 		}
 		values = append(values, condition)
-		bodies = append(bodies, caller(arm.Pos, "CodeBlock", opCodeBlock, []*wire.Msg{listVal(nil)}, body))
+		bodies = append(bodies, wire.Caller(arm.Pos, "CodeBlock", OpCodeBlock, []*wire.Msg{wire.ListVal(nil)}, body))
 	}
 	if !valid {
 		return nil
 	}
-	return statementCaller(ir.Pos, "Invoke ProcessCtlIf", opProcessCtlIf, values, bodies)
+	return statementCaller(ir.Pos, "Invoke ProcessCtlIf", OpProcessCtlIf, values, bodies)
 }
 
-func (c *graphCtx) lowerControl(ir irpkg.ControlIR) *wire.Msg {
+func (c *GraphCtx) lowerControl(ir irpkg.ControlIR) *wire.Msg {
 	if ir.Kind == irpkg.BranchControl {
 		return c.lowerBranches(ir)
 	}
@@ -193,7 +193,7 @@ func (c *graphCtx) lowerControl(ir irpkg.ControlIR) *wire.Msg {
 	}
 	var values []*wire.Msg
 	for _, op := range ir.Values {
-		v := c.lowerOperand(op)
+		v := c.LowerOperand(op)
 		if v == nil {
 			c.unres("control-operand:" + ir.Pos)
 			return nil
@@ -202,38 +202,32 @@ func (c *graphCtx) lowerControl(ir irpkg.ControlIR) *wire.Msg {
 	}
 	operands := make([]*wire.Msg, 0, len(ir.Vars)+len(values))
 	for _, v := range ir.Vars {
-		operands = append(operands, strVal(v.Position))
+		operands = append(operands, wire.VarValueString(v.Position))
 	}
 	operands = append(operands, values...)
 	switch ir.Kind {
 	case irpkg.WhileControl:
-		return statementCaller(ir.Pos, "Invoke ProcessCtlWhile", opProcessCtlWhile, operands, body)
+		return statementCaller(ir.Pos, "Invoke ProcessCtlWhile", OpProcessCtlWhile, operands, body)
 	case irpkg.IndexControl:
-		return statementCaller(ir.Pos, "Invoke ProcessCtlForIndex", opProcessCtlForIndex, operands, body)
+		return statementCaller(ir.Pos, "Invoke ProcessCtlForIndex", OpProcessCtlForIndex, operands, body)
 	case irpkg.RangeControl:
-		return statementCaller(ir.Pos, "Invoke ProcessCtlForLoopRange", opProcessCtlForRange, operands, body)
+		return statementCaller(ir.Pos, "Invoke ProcessCtlForLoopRange", OpProcessCtlForRange, operands, body)
 	}
 	return nil
 }
 
-func (c *graphCtx) bindLoopBody(vars []irpkg.ValueSymbol, body *syntax.Node) irpkg.Block {
-	parent, slot := c.scope, c.nextSlot
-	c.scope = irpkg.NewScope(parent)
-	c.loopDepth++
+func (c *GraphCtx) bindLoopBody(vars []irpkg.ValueSymbol, body *syntax.Node) irpkg.Block {
+	parent, slot := c.Scope, c.NextSlot
+	c.Scope = irpkg.NewScope(parent)
+	c.LoopDepth++
 	defer func() {
-		c.loopDepth--
-		c.scope, c.nextSlot = parent, slot
+		c.LoopDepth--
+		c.Scope, c.NextSlot = parent, slot
 	}()
 	for _, v := range vars {
 		c.declareTypedSlot(v.Name, v.Source, v.Position)
 	}
 	return c.bindBlockFrom(body, slot)
-}
-
-func statementCaller(pos, name string, op uint64, ops, body []*wire.Msg) *wire.Msg {
-	m := caller(pos, name, op, ops, body)
-	m.V[wire.FuncCallerFieldReturnType] = v64(retSub)
-	return m
 }
 
 // Opcode constants live in opcodes.go.

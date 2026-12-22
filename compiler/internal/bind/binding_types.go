@@ -1,4 +1,4 @@
-package compiler
+package bind
 
 // Casts, assignability and collection type helpers.
 
@@ -10,11 +10,11 @@ import (
 	"strings"
 )
 
-func (c *graphCtx) bindCast(value irpkg.TypedOperand, target syntax.SourceType) (irpkg.TypedOperand, bool) {
+func (c *GraphCtx) bindCast(value irpkg.TypedOperand, target syntax.SourceType) (irpkg.TypedOperand, bool) {
 	if target.Text == "" || value.Typ == "" {
 		return irpkg.TypedOperand{}, false
 	}
-	enumCast := c.enumScalar(c.file, value.Typ) == target.Text || c.enumScalar(target.File, target.Text) == value.Typ ||
+	enumCast := c.enumScalar(c.File, value.Typ) == target.Text || c.enumScalar(target.File, target.Text) == value.Typ ||
 		value.Enum != nil && target.Text == "string"
 	if c.declarationValueAssignable(target, value) || enumAssignableTo(value, target.Text) || enumCast ||
 		c.declarationValueAssignable(c.enumElementType(target.File, target.Text), value) || c.entityCast(value, target.Text) ||
@@ -39,7 +39,7 @@ func (c *graphCtx) bindCast(value irpkg.TypedOperand, target syntax.SourceType) 
 	return irpkg.TypedOperand{}, false
 }
 
-func (c *graphCtx) bindLiteralCast(value irpkg.TypedOperand, target syntax.SourceType) (irpkg.TypedOperand, bool) {
+func (c *GraphCtx) bindLiteralCast(value irpkg.TypedOperand, target syntax.SourceType) (irpkg.TypedOperand, bool) {
 	switch {
 	case value.Typ == "int" && target.Text == "int64":
 		if _, ok := syntax.ParseIntegerLiteral(value.Literal); !ok {
@@ -54,7 +54,7 @@ func (c *graphCtx) bindLiteralCast(value irpkg.TypedOperand, target syntax.Sourc
 		// A constant in a different carrier reads the target carrier
 		// slot, which holds its zero value (verified in stock dumps
 		// for string/bool/int targets, audit E-021).
-		value.Literal = scalarZeroLiteral(c.scalarCarrier(target.File, target.Text))
+		value.Literal = carrier.Table.ZeroLiteral(c.scalarCarrier(target.File, target.Text))
 	default:
 		return irpkg.TypedOperand{}, false
 	}
@@ -62,15 +62,15 @@ func (c *graphCtx) bindLiteralCast(value irpkg.TypedOperand, target syntax.Sourc
 	return value, true
 }
 
-func (c *graphCtx) isBigFloatType(file, typ string) bool {
-	if c.bs == nil {
+func (c *GraphCtx) isBigFloatType(file, typ string) bool {
+	if c.BS == nil {
 		return false
 	}
 	id, ok := c.namedTypeID(file, typ)
-	return ok && id == c.bs.TypesByName["BigFloat"]
+	return ok && id == c.BS.TypesByName["BigFloat"]
 }
 
-func (c *graphCtx) runtimeCastTarget(target syntax.SourceType) bool {
+func (c *GraphCtx) runtimeCastTarget(target syntax.SourceType) bool {
 	if carrier.Table.IsRuntimeCast(target.Text) {
 		return true
 	}
@@ -94,7 +94,7 @@ func (c *graphCtx) runtimeCastTarget(target syntax.SourceType) bool {
 
 // Stock only casts to a tuple type from object or List<object>
 // (Error_TupleCastSourceInvalid otherwise).
-func (c *graphCtx) tupleCastAllowed(value irpkg.TypedOperand, target syntax.SourceType) bool {
+func (c *GraphCtx) tupleCastAllowed(value irpkg.TypedOperand, target syntax.SourceType) bool {
 	if _, ok := c.tupleDeclarationAt(target.File, target.Text); !ok {
 		return false
 	}
@@ -127,13 +127,13 @@ func numberType(typ string) bool { return typ == "int" || typ == "float" || typ 
 
 func rootEntityType(typ string) bool { return typ == "entity" || typ == "entity<Entity>" }
 
-func (c *graphCtx) entityCast(value irpkg.TypedOperand, target string) bool {
+func (c *GraphCtx) entityCast(value irpkg.TypedOperand, target string) bool {
 	// Resource enum values cast directly to a typed entity view in
 	// stock (e.g. EResKeySound.MoleSound as entity<SoundEffect>).
 	if value.Enum != nil {
 		component, hasPrefix := strings.CutPrefix(target, "entity<")
 		component, hasSuffix := strings.CutSuffix(component, ">")
-		return hasPrefix && hasSuffix && c.componentType(component) != 0
+		return hasPrefix && hasSuffix && c.ComponentType(component) != 0
 	}
 	// A runtime caller or read keeps its operand under a typed entity
 	// assertion. Literal conversions use a distinct wire representation.
@@ -145,7 +145,7 @@ func (c *graphCtx) entityCast(value irpkg.TypedOperand, target string) bool {
 	}
 	component, hasPrefix := strings.CutPrefix(target, "entity<")
 	component, hasSuffix := strings.CutSuffix(component, ">")
-	return hasPrefix && hasSuffix && c.componentType(component) != 0
+	return hasPrefix && hasSuffix && c.ComponentType(component) != 0
 }
 
 func operandAssignable(want string, v irpkg.TypedOperand) bool {
@@ -169,7 +169,7 @@ func enumAssignableTo(value irpkg.TypedOperand, target string) bool {
 	return value.Enum.IsString && target == "string" || !value.Enum.IsString && target == "int"
 }
 
-func (c *graphCtx) callArgumentAssignable(f loader.Callable, p syntax.Param, value irpkg.TypedOperand) bool {
+func (c *GraphCtx) callArgumentAssignable(f loader.Callable, p syntax.Param, value irpkg.TypedOperand) bool {
 	want := p.Type
 	if c.assignmentCompatibleAt(f.File, want, value) {
 		return true
@@ -189,7 +189,7 @@ func (c *graphCtx) callArgumentAssignable(f loader.Callable, p syntax.Param, val
 
 // The generic collection retains its element types in the binder, even
 // when a FuncDefParam uses the erased collection type in the wire ABI.
-func (c *graphCtx) resultType(expr *syntax.Node) string {
+func (c *GraphCtx) resultType(expr *syntax.Node) string {
 	if v, ok := c.bindOperand(expr); ok {
 		return v.Typ
 	}

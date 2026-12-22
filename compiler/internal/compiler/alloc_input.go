@@ -2,6 +2,7 @@ package compiler
 
 import (
 	"craftland/compiler/internal/alloc"
+	"craftland/compiler/internal/bind"
 	"craftland/compiler/internal/loader"
 )
 
@@ -9,6 +10,14 @@ import (
 // The allocator depends only on the indexed files and their order.
 func allocIndexOf(idx *ProjectIndex) alloc.Index {
 	return alloc.Index{Files: idx.Files, Order: idx.Order}
+}
+
+// bindIndexOf adapts the pipeline ProjectIndex to the bind view.
+func bindIndexOf(idx *ProjectIndex) *bind.Index {
+	if idx == nil {
+		return nil
+	}
+	return &bind.Index{Files: idx.Files, Order: idx.Order, Declarations: idx.declarations}
 }
 
 // allocEditorOf extracts the editor-derived allocation inputs from the

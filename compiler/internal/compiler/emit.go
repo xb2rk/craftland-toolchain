@@ -22,6 +22,7 @@ import (
 	"strings"
 
 	"craftland/compiler/internal/alloc"
+	"craftland/compiler/internal/bind"
 	"craftland/compiler/internal/carrier"
 	wire "craftland/compiler/internal/compwire"
 	"craftland/compiler/internal/loader"
@@ -85,29 +86,29 @@ var pinnedScalars = []struct {
 }
 
 func validateIntrinsics(bs *loader.BuiltinSymbol) error {
-	for family, spec := range collectionAPIs {
-		lib, present := bs.APIsByFile[spec.library]
+	for family, spec := range bind.CollectionAPIs {
+		lib, present := bs.APIsByFile[spec.Library]
 		if !present {
 			continue
 		}
-		for _, name := range []string{spec.read, spec.write} {
+		for _, name := range []string{spec.Read, spec.Write} {
 			if lib[name] == 0 {
-				return fmt.Errorf("builtin intrinsic %s.%s missing from pinned mirror (family %s)", spec.library, name, family)
+				return fmt.Errorf("builtin intrinsic %s.%s missing from pinned mirror (family %s)", spec.Library, name, family)
 			}
 		}
-		for _, cand := range bs.Callables[spec.read] {
-			if cand.File == spec.library && !callableMatchesSignature(cand, spec.readParams, spec.readReturn) {
-				return fmt.Errorf("builtin intrinsic %s.%s signature drifted from stock native signature (family %s)", spec.library, spec.read, family)
+		for _, cand := range bs.Callables[spec.Read] {
+			if cand.File == spec.Library && !bind.CallableMatchesSignature(cand, spec.ReadParams, spec.ReadReturn) {
+				return fmt.Errorf("builtin intrinsic %s.%s signature drifted from stock native signature (family %s)", spec.Library, spec.Read, family)
 			}
 		}
-		for _, cand := range bs.Callables[spec.write] {
-			if cand.File == spec.library && !callableMatchesSignature(cand, spec.writeParams, spec.writeReturn) {
-				return fmt.Errorf("builtin intrinsic %s.%s signature drifted from stock native signature (family %s)", spec.library, spec.write, family)
+		for _, cand := range bs.Callables[spec.Write] {
+			if cand.File == spec.Library && !bind.CallableMatchesSignature(cand, spec.WriteParams, spec.WriteReturn) {
+				return fmt.Errorf("builtin intrinsic %s.%s signature drifted from stock native signature (family %s)", spec.Library, spec.Write, family)
 			}
 		}
 	}
 	if lib, present := bs.APIsByFile["Math.fcc"]; present {
-		for typ, spec := range vectorExpressions {
+		for typ, spec := range bind.VectorExpressions {
 			names := []string{spec.Constructor}
 			for _, axis := range spec.Axes {
 				names = append(names, axis.Read, axis.Write)
@@ -176,115 +177,19 @@ func (c *emitCtx) unres(what string) {
 }
 
 // typeIDOf resolves a type-expression text to an ID.
-// Evidence-based rules (stock dumps):
-//   - plain scalar/builtin names -> BuiltinSymbol component ID
-//   - entity<T>                  -> ID of T (dump: _Owner entity<Player> -> 14=Player)
-//   - List<T>/Map<K,V>           -> builtin generic instantiation ID if the
-//     exact spelling exists in BuiltinSymbol, else bare List(19)/Map(217)
-//   - project type names         -> allocator ID
-//   - anything else              -> 0 + unresolved recorded (never guessed)
 func (c *emitCtx) typeIDOf(text string) uint64 {
 	return c.typeIDOfSource(syntax.SourceType{Text: strings.TrimSpace(text), File: c.file})
 }
 
-// typeIDOfSource resolves a carried syntax.SourceType on the assembly path:
-// derived shapes key by spelling, collections and entity<...> are
-// recognized from the parsed node when present, and everything else
-// goes through the scoped namedTypeID lookup in baseTypeIDOf.
+// typeIDOfSource delegates to bind type resolution (V2-3e-3b); the
+// emit context shares its unresolved/usedDerived maps with the bind
+// context so diagnostics and interning stay coherent.
 func (c *emitCtx) typeIDOfSource(t syntax.SourceType) uint64 {
-	text := strings.TrimSpace(t.Text)
-	if text == "" {
-		c.unres("<empty-type>")
-		return 0
-	}
-	if id, ok := c.derivedTypeOf(text, map[string]bool{}); ok {
-		return id
-	}
-	if t.Node != nil {
-		g := graphCtx{editor: c.editor, alloc: c.alloc, idx: c.idx, bs: c.bs, file: t.File}
-		if _, isFunc := g.functionSignature(t); isFunc {
-			// Stock interns a derived func shape ID for every
-			// func-typed position (fields, params, locals); intern
-			// on demand during the symbol phase, fall back to the
-			// FuncPoint carrier only after freeze on a miss.
-			if class := g.functionResultClass(t); class != "" {
-				if old, ok := c.alloc.DerivedTable()[class]; ok {
-					return old.ID
-				}
-				if id := c.alloc.InternType(class, "func", nil); id != 0 {
-					return id
-				}
-			}
-			return c.bs.TypesByName["FuncPoint"]
-		}
-		if family, _, _, isCollection := t.Collection(); isCollection {
-			if id, ok := c.bs.TypesByName[text]; ok {
-				return id
-			}
-			return c.bs.TypesByName[family]
-		}
-		if inner := entityInnerSource(t); inner.Text != "" {
-			g := graphCtx{editor: c.editor, alloc: c.alloc, idx: c.idx, bs: c.bs, file: t.File}
-			for _, instance := range []bool{true, false} {
-				if fi, decl, _, ok := g.graphImport(inner.Text, instance); ok && decl != nil {
-					return c.alloc.InternType("runtime:entity:"+fi.Path+"#"+decl.Name, "entity", nil)
-				}
-			}
-			return c.typeIDOfSource(inner)
-		}
-	}
-	// Node-less structural spellings (derived parts, erased intrinsic
-	// forms, EditorGen carrier names) are data-derived, not source
-	// text: handle their shape here so baseTypeIDOf stays scoped-only.
-	if strings.HasPrefix(text, "entity<") && strings.HasSuffix(text, ">") {
-		inner := syntax.SourceType{Text: strings.TrimSpace(text[len("entity<") : len(text)-1]), File: t.File}
-		g := graphCtx{editor: c.editor, alloc: c.alloc, idx: c.idx, bs: c.bs, file: t.File}
-		for _, instance := range []bool{true, false} {
-			if fi, decl, _, ok := g.graphImport(inner.Text, instance); ok && decl != nil {
-				return c.alloc.InternType("runtime:entity:"+fi.Path+"#"+decl.Name, "entity", nil)
-			}
-		}
-		return c.typeIDOfSource(inner)
-	}
-	if strings.HasPrefix(text, "List<") || strings.HasPrefix(text, "Map<") {
-		if id, ok := c.bs.TypesByName[text]; ok {
-			return id
-		}
-		family, _, _, _ := syntax.CollectionTypes(text)
-		return c.bs.TypesByName[family]
-	}
-	return c.baseTypeIDOf(text)
-}
-
-func entityInnerSource(t syntax.SourceType) syntax.SourceType {
-	et := unwrapTo(t.Node, syntax.KindEntityT)
-	if et == nil {
-		return syntax.SourceType{}
-	}
-	if dt := findChild(et, syntax.KindDomainType); dt != nil {
-		return syntax.TypeAt(dt, t.File)
-	}
-	return syntax.SourceType{}
-}
-
-func (c *emitCtx) baseTypeIDOf(text string) uint64 {
-	text = strings.TrimSpace(text)
-	if text == "" {
-		c.unres("<empty-type>")
-		return 0
-	}
-	if c.idx != nil && c.file != "" {
-		g := graphCtx{editor: c.editor, alloc: c.alloc, idx: c.idx, bs: c.bs}
-		if id, ok := g.namedTypeID(c.file, text); ok {
-			return id
-		}
-	}
-	// No bare-name fallback: every emitCtx now carries a declaration
-	// site (manifest/witness loops set file per iteration), so an
-	// unscoped name fails closed instead of being rescued by a global
-	// name index (audit A-06).
-	c.unres("unresolved-type:" + text)
-	return 0
+	g := bind.GraphCtx{Editor: c.editor, Alloc: c.alloc, Idx: bindIndexOf(c.idx), BS: c.bs, Unresolved: c.unresolved, File: c.file, Display: displayPath(c.file), UsedDerived: c.usedDerived, TypeOperands: c.typeOperands}
+	id := g.TypeIDOfSource(t)
+	c.unresolved = g.Unresolved
+	c.usedDerived = g.UsedDerived
+	return id
 }
 
 // emitAssemblyForFile builds the Assembly Msg for one indexed file, or
@@ -327,9 +232,9 @@ func emitAssemblyForFile(fi *syntax.FileIndex, ctx *emitCtx) *wire.Msg {
 		case "component":
 			cid := ctx.alloc.Types[d.Name]
 			bases := []uint64{componentBase}
-			g := graphCtx{editor: ctx.editor, idx: ctx.idx, alloc: ctx.alloc, bs: ctx.bs, file: fi.Path}
+			g := bind.GraphCtx{Editor: ctx.editor, Idx: bindIndexOf(ctx.idx), Alloc: ctx.alloc, BS: ctx.bs, File: fi.Path}
 			for _, base := range d.ComponentBases {
-				id := g.componentType(base)
+				id := g.ComponentType(base)
 				if id == 0 || id == cid {
 					ctx.unres("unresolved component relation:" + d.Name + ":" + base)
 					continue
@@ -439,7 +344,7 @@ func enumItems(d syntax.Decl) ([]*wire.Msg, uint64, bool) {
 	values, kind, valid := carrier.DecodeEnumValues(d)
 	var items []*wire.Msg
 	for _, item := range values {
-		val := enumWireValue(item, "", false)
+		val := bind.EnumWireValue(item, "", false)
 		if val == nil {
 			valid = false
 			continue
@@ -461,10 +366,10 @@ func defaultValueMsg(m syntax.Member, ctx *emitCtx) *wire.Msg {
 		return nil
 	}
 	if tt == "Type" {
-		g := graphCtx{editor: ctx.editor, alloc: ctx.alloc, idx: ctx.idx, bs: ctx.bs, file: ctx.file,
-			unresolved: ctx.unresolved, typeOperands: ctx.typeOperands}
-		if value, ok := g.bindTypeValue(m.InitNode); ok {
-			return g.lowerOperand(value)
+		g := bind.GraphCtx{Editor: ctx.editor, Alloc: ctx.alloc, Idx: bindIndexOf(ctx.idx), BS: ctx.bs, File: ctx.file,
+			Unresolved: ctx.unresolved, TypeOperands: ctx.typeOperands}
+		if value, ok := g.BindTypeValue(m.InitNode); ok {
+			return g.LowerOperand(value)
 		}
 	}
 	switch tt {
@@ -479,14 +384,6 @@ func defaultValueMsg(m syntax.Member, ctx *emitCtx) *wire.Msg {
 	}
 	ctx.unres(m.Name + ":default:" + tt + "=" + t)
 	return nil
-}
-
-func msgsToAny(msgs []*wire.Msg) []any {
-	out := make([]any, len(msgs))
-	for i, m := range msgs {
-		out[i] = m
-	}
-	return out
 }
 
 func displayPath(file string) string {

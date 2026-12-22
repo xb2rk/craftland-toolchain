@@ -51,8 +51,8 @@ func TestParserAndIndexSynthetic(t *testing.T) {
 	if errs != 0 || root == nil || len(toks) == 0 {
 		t.Fatalf("parsePositioned = root=%v toks=%d errs=%d", root != nil, len(toks), errs)
 	}
-	if firstTok(root) == nil {
-		t.Fatal("firstTok returned nil")
+	if root.FirstToken() == nil {
+		t.Fatal("FirstToken returned nil")
 	}
 }
 

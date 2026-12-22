@@ -1,4 +1,4 @@
-package compiler
+package bind
 
 import (
 	"craftland/compiler/internal/carrier"
@@ -8,27 +8,27 @@ import (
 )
 
 var binaryOperators = map[string]irpkg.BinaryOperator{
-	"<":  {Op: opCompare, Selector: 1},
-	"<=": {Op: opCompare, Selector: 2},
-	">=": {Op: opCompare, Selector: 3},
-	">":  {Op: opCompare, Selector: 4},
-	"==": {Op: opCompare, Selector: 5},
-	"!=": {Op: opCompare, Selector: 6},
-	"&&": {Op: opCompare, Selector: 7},
-	"||": {Op: opCompare, Selector: 8},
-	"+":  {Op: opArithmetic, Selector: 1},
-	"-":  {Op: opArithmetic, Selector: 2},
-	"*":  {Op: opArithmetic, Selector: 3},
-	"/":  {Op: opArithmetic, Selector: 4},
-	"%":  {Op: opArithmetic, Selector: 5},
-	"&":  {Op: opBitwiseCommon, Selector: 6},
-	"|":  {Op: opBitwiseCommon, Selector: 7},
-	"^":  {Op: opBitwiseCommon, Selector: 8},
-	"<<": {Op: opBitwiseCommon, Selector: 9},
-	">>": {Op: opBitwiseCommon, Selector: 10},
+	"<":  {Op: OpCompare, Selector: 1},
+	"<=": {Op: OpCompare, Selector: 2},
+	">=": {Op: OpCompare, Selector: 3},
+	">":  {Op: OpCompare, Selector: 4},
+	"==": {Op: OpCompare, Selector: 5},
+	"!=": {Op: OpCompare, Selector: 6},
+	"&&": {Op: OpCompare, Selector: 7},
+	"||": {Op: OpCompare, Selector: 8},
+	"+":  {Op: OpArithmetic, Selector: 1},
+	"-":  {Op: OpArithmetic, Selector: 2},
+	"*":  {Op: OpArithmetic, Selector: 3},
+	"/":  {Op: OpArithmetic, Selector: 4},
+	"%":  {Op: OpArithmetic, Selector: 5},
+	"&":  {Op: OpBitwiseCommon, Selector: 6},
+	"|":  {Op: OpBitwiseCommon, Selector: 7},
+	"^":  {Op: OpBitwiseCommon, Selector: 8},
+	"<<": {Op: OpBitwiseCommon, Selector: 9},
+	">>": {Op: OpBitwiseCommon, Selector: 10},
 }
 
-func (c *graphCtx) bindOperator(n *syntax.Node) (irpkg.TypedOperand, bool) {
+func (c *GraphCtx) bindOperator(n *syntax.Node) (irpkg.TypedOperand, bool) {
 	if n == nil || n.Kind != syntax.KindExpression {
 		return irpkg.TypedOperand{}, false
 	}
@@ -71,18 +71,18 @@ func (c *graphCtx) bindOperator(n *syntax.Node) (irpkg.TypedOperand, bool) {
 
 // A compound write uses the same scalar operator as its read/compute/write
 // expression, with the write site as the position of the generated operation.
-func (c *graphCtx) bindBinaryOperator(token, pos, leftPos string, l, r irpkg.TypedOperand) (irpkg.TypedOperand, bool) {
+func (c *GraphCtx) bindBinaryOperator(token, pos, leftPos string, l, r irpkg.TypedOperand) (irpkg.TypedOperand, bool) {
 	return c.bindBinaryOperatorMode(token, pos, leftPos, l, r, false)
 }
 
 // bindCompoundOperator serves indexed compound updates, whose
 // read-compute-write lowering accepts int64 arithmetic even though
 // stock rejects int64 in arithmetic expressions.
-func (c *graphCtx) bindCompoundOperator(token, pos, leftPos string, l, r irpkg.TypedOperand) (irpkg.TypedOperand, bool) {
+func (c *GraphCtx) bindCompoundOperator(token, pos, leftPos string, l, r irpkg.TypedOperand) (irpkg.TypedOperand, bool) {
 	return c.bindBinaryOperatorMode(token, pos, leftPos, l, r, true)
 }
 
-func (c *graphCtx) bindBinaryOperatorMode(token, pos, leftPos string, l, r irpkg.TypedOperand, allowInt64 bool) (irpkg.TypedOperand, bool) {
+func (c *GraphCtx) bindBinaryOperatorMode(token, pos, leftPos string, l, r irpkg.TypedOperand, allowInt64 bool) (irpkg.TypedOperand, bool) {
 	op, known := binaryOperators[token]
 	if !known {
 		return irpkg.TypedOperand{}, false
@@ -92,12 +92,12 @@ func (c *graphCtx) bindBinaryOperatorMode(token, pos, leftPos string, l, r irpkg
 	}
 	typ := l.Typ
 	switch op.Op {
-	case opBitwiseCommon:
+	case OpBitwiseCommon:
 		if l.Typ != "int" || r.Typ != "int" {
 			return irpkg.TypedOperand{}, false
 		}
 		pos = leftPos
-	case opArithmetic:
+	case OpArithmetic:
 		numeric := func(typ string) bool {
 			return numericForArithmetic(typ) || allowInt64 && typ == "int64"
 		}
@@ -114,7 +114,7 @@ func (c *graphCtx) bindBinaryOperatorMode(token, pos, leftPos string, l, r irpkg
 		} else if allowInt64 && (l.Typ == "int64" || r.Typ == "int64") {
 			typ = "int64"
 		}
-	case opCompare:
+	case OpCompare:
 		switch token {
 		case "==", "!=":
 			// OB56 accepts equality between unrelated types with a warning.
@@ -139,62 +139,62 @@ func numericForArithmetic(typ string) bool {
 	return numberType(typ) || typ == "BigFloat"
 }
 
-func (c *graphCtx) canOrder(value irpkg.TypedOperand) bool {
+func (c *GraphCtx) canOrder(value irpkg.TypedOperand) bool {
 	if value.IsNil || numberType(value.Typ) || carrier.Table.IsNumeric(value.Typ) {
 		return true
 	}
 	file := value.Source.File
 	if file == "" {
-		file = c.file
+		file = c.File
 	}
 	carrierName := c.scalarCarrier(file, value.Typ)
 	return numberType(carrierName) || carrier.Table.IsNumeric(carrierName)
 }
 
-func (c *graphCtx) lowerOperator(op irpkg.OperatorIR) *wire.Msg {
-	l := c.lowerOperand(op.Left)
+func (c *GraphCtx) lowerOperator(op irpkg.OperatorIR) *wire.Msg {
+	l := c.LowerOperand(op.Left)
 	if op.Not {
 		if l == nil {
 			return nil
 		}
-		f := caller(op.Pos, "Invoke Not", opNot, []*wire.Msg{l}, nil)
-		f.V[wire.FuncCallerFieldReturnType] = v64(scalarBool)
+		f := wire.Caller(op.Pos, "Invoke Not", OpNot, []*wire.Msg{l}, nil)
+		f.V[wire.FuncCallerFieldReturnType] = wire.V64(carrier.PinBool)
 		return f
 	}
-	r := c.lowerOperand(op.Right)
+	r := c.LowerOperand(op.Right)
 	if op.Concat {
-		id, ok := c.bs.UniqueAPI("Connect")
+		id, ok := c.BS.UniqueAPI("Connect")
 		if !ok || l == nil || r == nil {
 			c.unres("string-connect:" + op.Pos)
 			return nil
 		}
-		f := caller(op.Pos, "Invoke Connect", id, []*wire.Msg{l, r}, nil)
-		f.V[wire.FuncCallerFieldReturnType] = v64(scalarString)
+		f := wire.Caller(op.Pos, "Invoke Connect", id, []*wire.Msg{l, r}, nil)
+		f.V[wire.FuncCallerFieldReturnType] = wire.V64(carrier.PinString)
 		return f
 	}
 	return c.lowerBinary(op.Binary, op.Pos, l, r)
 }
 
-func (c *graphCtx) lowerBinary(op irpkg.BinaryOperator, pos string, left, right *wire.Msg) *wire.Msg {
+func (c *GraphCtx) lowerBinary(op irpkg.BinaryOperator, pos string, left, right *wire.Msg) *wire.Msg {
 	if left == nil || right == nil {
 		c.unres("binary-operand:" + pos)
 		return nil
 	}
 	var name string
 	var ret uint64
-	params := []*wire.Msg{left, intVal(op.Selector), right}
+	params := []*wire.Msg{left, wire.VarValueInt(op.Selector), right}
 	switch op.Op {
-	case opCompare:
-		name, ret = "Invoke Compare", scalarBool
-	case opArithmetic:
+	case OpCompare:
+		name, ret = "Invoke Compare", carrier.PinBool
+	case OpArithmetic:
 		name, ret = "Invoke Arithmetic", c.numberTypeID()
-	case opBitwiseCommon:
-		name, ret = "Invoke BitwiseCommon", scalarInt
-		params = []*wire.Msg{left, right, intVal(op.Selector)}
+	case OpBitwiseCommon:
+		name, ret = "Invoke BitwiseCommon", carrier.PinInt
+		params = []*wire.Msg{left, right, wire.VarValueInt(op.Selector)}
 	default:
 		return nil
 	}
-	f := caller(pos, name, op.Op, params, nil)
-	f.V[wire.FuncCallerFieldReturnType] = v64(ret)
+	f := wire.Caller(pos, name, op.Op, params, nil)
+	f.V[wire.FuncCallerFieldReturnType] = wire.V64(ret)
 	return f
 }

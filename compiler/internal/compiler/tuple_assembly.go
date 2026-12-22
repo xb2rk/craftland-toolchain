@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"craftland/compiler/internal/bind"
 	wire "craftland/compiler/internal/compwire"
 	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/syntax"
@@ -19,52 +20,43 @@ const (
 // erased parameter carrier used by graph callers.
 var assemblyGenericFamily = map[string]uint64{"List": 1, "Map": 216}
 
-func allObjectTypes(parts []uint64) bool {
-	for _, id := range parts {
-		if id != 0 {
-			return false
-		}
-	}
-	return len(parts) > 0
-}
-
 func (c *emitCtx) emitTupleDeclaration(decl syntax.Decl) (*wire.Msg, []*wire.Msg, *wire.Msg) {
 	id := c.alloc.Types[decl.Name]
-	typ := msg(map[int][]any{
-		1:                     v64(assemblyTupleDeclare),
-		wire.UgcTypeFieldID:   v64(id),
-		wire.UgcTypeFieldName: s1(decl.Name),
+	typ := wire.NewMsg(map[int][]any{
+		1:                     wire.V64(assemblyTupleDeclare),
+		wire.UgcTypeFieldID:   wire.V64(id),
+		wire.UgcTypeFieldName: wire.S1(decl.Name),
 	})
 	var fields []*wire.Msg
 	var positions []uint64
-	binder := graphCtx{editor: c.editor, alloc: c.alloc, bs: c.bs, idx: c.idx, unresolved: c.unresolved,
-		file: c.file, display: displayPath(c.file), typeOperands: c.typeOperands}
+	binder := bind.GraphCtx{Editor: c.editor, Alloc: c.alloc, BS: c.bs, Idx: bindIndexOf(c.idx), Unresolved: c.unresolved,
+		File: c.file, Display: displayPath(c.file), TypeOperands: c.typeOperands}
 	for _, member := range decl.Members {
 		if member.Kind != "tuple-field" {
 			continue
 		}
 		pid := c.alloc.Props[decl.Name+"."+member.Name]
 		positions = append(positions, pid)
-		p := msg(map[int][]any{
-			wire.TypePropFieldID:   v64(pid),
-			wire.TypePropFieldName: s1(member.Name),
-			4:                      v64(4),
+		p := wire.NewMsg(map[int][]any{
+			wire.TypePropFieldID:   wire.V64(pid),
+			wire.TypePropFieldName: wire.S1(member.Name),
+			4:                      wire.V64(4),
 		})
 		if fieldType := c.assemblyPropertyTypeFor(syntax.TypeAt(member.TypeNode, decl.File)); fieldType != 0 {
-			p.V[wire.TypePropFieldType] = v64(fieldType)
+			p.V[wire.TypePropFieldType] = wire.V64(fieldType)
 		}
 		if member.InitNode != nil {
 			expected := syntax.TypeAt(member.TypeNode, decl.File)
-			if value, ok := binder.bindTupleDefault(&decl, member.InitNode, expected); !ok {
+			if value, ok := binder.BindTupleDefault(&decl, member.InitNode, expected); !ok {
 				c.unres("tuple default " + decl.Name + "." + member.Name)
-			} else if v := binder.lowerOperand(value); v != nil && !value.IsNil {
-				p.V[3] = sub(v)
+			} else if v := binder.LowerOperand(value); v != nil && !value.IsNil {
+				p.V[3] = wire.Sub(v)
 			}
 		}
 		fields = append(fields, p)
 	}
-	return typ, fields, msg(map[int][]any{
-		wire.TypeCompFieldID:    v64(id),
+	return typ, fields, wire.NewMsg(map[int][]any{
+		wire.TypeCompFieldID:    wire.V64(id),
 		wire.TypeCompFieldProps: {positions},
 	})
 }
@@ -103,16 +95,16 @@ func (c *emitCtx) emitAssemblyGeneric(id uint64) {
 
 func assemblyGeneric(id, family uint64, parts []uint64) *wire.Msg {
 	fields := map[int][]any{
-		1:                           v64(assemblyGenericDeclare),
-		wire.UgcTypeFieldID:         v64(id),
-		wire.UgcTypeFieldGenericsID: v64(family),
+		1:                           wire.V64(assemblyGenericDeclare),
+		wire.UgcTypeFieldID:         wire.V64(id),
+		wire.UgcTypeFieldGenericsID: wire.V64(family),
 	}
 	for i, field := range []int{wire.UgcTypeFieldT0ID, wire.UgcTypeFieldT1ID} {
 		if i < len(parts) && parts[i] != 0 {
-			fields[field] = v64(parts[i])
+			fields[field] = wire.V64(parts[i])
 		}
 	}
-	return msg(fields)
+	return wire.NewMsg(fields)
 }
 
 func bindAssemblyGenerics(assemblies map[string]*wire.Msg, ids bindings, bs *loader.BuiltinSymbol) error {
@@ -154,7 +146,7 @@ func bindAssemblyGenerics(assemblies map[string]*wire.Msg, ids bindings, bs *loa
 	active := map[uint64]bool{}
 	bindName := func(id uint64, family string, parts []string) (string, error) {
 		sig, _ := json.Marshal(parts)
-		if err := ids.bind(typeSpace, id, "struct:"+family+string(sig)); err != nil {
+		if err := ids.Bind(typeSpace, id, "struct:"+family+string(sig)); err != nil {
 			return "", err
 		}
 		return family + "<" + strings.Join(parts, ",") + ">", nil

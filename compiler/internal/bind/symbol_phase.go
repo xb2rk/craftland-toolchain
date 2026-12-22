@@ -1,8 +1,7 @@
-package compiler
+package bind
 
 import (
 	"craftland/compiler/internal/alloc"
-	wire "craftland/compiler/internal/compwire"
 	irpkg "craftland/compiler/internal/ir"
 	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/syntax"
@@ -10,7 +9,7 @@ import (
 
 // Deterministic symbol phase for graph files.
 //
-// Binding runs first for every .fcg file and produces boundGraph values.
+// Binding runs first for every .fcg file and produces BoundGraph values.
 // resolveBoundGraphTypes then replays the type-resolution order that the
 // lowering pass would use, so every derived/runtime type ID is allocated
 // exactly once, in canonical file order, before any worker lowers a graph.
@@ -18,65 +17,33 @@ import (
 // request is a compiler bug reported as a fail-closed diagnostic instead of
 // an order-dependent allocation.
 
-type boundGraphField struct {
-	name, typ, pos string
-	typSource      syntax.SourceType
-	hasInit        bool
-	bound          bool
-	compatible     bool
-	value          irpkg.TypedOperand
-	storageID      uint64
-}
-
-func (f *boundGraphField) initialOperand() *irpkg.TypedOperand {
-	if f.hasInit && f.bound && f.compatible && !f.value.IsNil {
-		return &f.value
-	}
-	return nil
-}
-
-type boundGraph struct {
-	file         string
-	decl         *syntax.Decl
-	gid          string
-	platform     string
-	invalid      bool
-	fields       []boundGraphField
-	functions    []*irpkg.FunctionIR
-	listeners    []*irpkg.FunctionIR
-	facts        *alloc.Facts
-	unresolved   map[string]bool
-	derived      map[string]alloc.DerivedType
-	typeOperands map[*wire.Msg]uint64
-}
-
 // resolveBoundGraphTypes allocates all type IDs a later lowerGraphFile call
 // can request. The traversal mirrors the lowering order in emit_lower.go,
 // emitgraph.go, body_ir.go and control.go; keeping it adjacent to those
 // files makes drift visible in review. Missing entries are caught by the
 // frozen internType fail-closed path.
-func resolveBoundGraphTypes(bg *boundGraph, al *alloc.Allocator, editor *loader.EditorSnapshot, bs *loader.BuiltinSymbol, idx *ProjectIndex) {
-	if bg == nil || bg.invalid {
+func ResolveBoundGraphTypes(bg *BoundGraph, al *alloc.Allocator, editor *loader.EditorSnapshot, bs *loader.BuiltinSymbol, idx *Index) {
+	if bg == nil || bg.Invalid {
 		return
 	}
-	c := &graphCtx{alloc: al, editor: editor, bs: bs, idx: idx, unresolved: bg.unresolved,
-		usedDerived: bg.derived,
-		file:        bg.file, display: displayPath(bg.file), owner: bg.decl.Name, platform: bg.platform}
-	for i := range bg.fields {
-		f := &bg.fields[i]
+	c := &GraphCtx{Alloc: al, Editor: editor, BS: bs, Idx: idx, Unresolved: bg.Unresolved,
+		UsedDerived: bg.Derived,
+		File:        bg.File, Display: displayPath(bg.File), Owner: bg.Decl.Name, Platform: bg.Platform}
+	for i := range bg.Fields {
+		f := &bg.Fields[i]
 		if operand := f.initialOperand(); operand != nil {
 			c.resolveOperand(*operand)
 		}
-		effective := f.typSource
+		effective := f.TypSource
 		if effective.Text == "" {
-			effective.Text = f.typ
+			effective.Text = f.Typ
 		}
-		f.storageID = c.storageTypeIDFor(c.file, effective)
+		f.StorageID = c.storageTypeIDFor(c.File, effective)
 	}
-	for _, f := range bg.functions {
+	for _, f := range bg.Functions {
 		c.resolveFunctionTypes(f)
 	}
-	for _, f := range bg.listeners {
+	for _, f := range bg.Listeners {
 		c.resolveFunctionTypes(f)
 	}
 }
@@ -84,14 +51,14 @@ func resolveBoundGraphTypes(bg *boundGraph, al *alloc.Allocator, editor *loader.
 // preInternAssemblyFieldTypes interns derived func classes used by
 // tuple/component field types before the type table is frozen, so
 // assembly emission can reference the same derived IDs stock uses.
-func preInternAssemblyFieldTypes(idx *ProjectIndex, al *alloc.Allocator, editor *loader.EditorSnapshot, bs *loader.BuiltinSymbol) {
-	ctx := &graphCtx{alloc: al, editor: editor, bs: bs, idx: idx}
+func PreInternAssemblyFieldTypes(idx *Index, al *alloc.Allocator, editor *loader.EditorSnapshot, bs *loader.BuiltinSymbol) {
+	ctx := &GraphCtx{Alloc: al, Editor: editor, BS: bs, Idx: idx}
 	for _, file := range idx.Order {
 		fi := idx.Files[file]
 		if fi == nil {
 			continue
 		}
-		ctx.file = file
+		ctx.File = file
 		for i := range fi.Decls {
 			d := &fi.Decls[i]
 			if d.Kind != "tuple" && d.Kind != "component" {
@@ -103,7 +70,7 @@ func preInternAssemblyFieldTypes(idx *ProjectIndex, al *alloc.Allocator, editor 
 				}
 				t := syntax.TypeAt(m.TypeNode, file)
 				if _, isFunc := ctx.functionSignature(t); isFunc {
-					if class := ctx.functionResultClass(t); class != "" {
+					if class := ctx.FunctionResultClass(t); class != "" {
 						ctx.internType(class, "func", nil)
 					}
 				}
@@ -112,21 +79,21 @@ func preInternAssemblyFieldTypes(idx *ProjectIndex, al *alloc.Allocator, editor 
 	}
 }
 
-func (c *graphCtx) resolveFunctionTypes(f *irpkg.FunctionIR) {
+func (c *GraphCtx) resolveFunctionTypes(f *irpkg.FunctionIR) {
 	if f == nil {
 		return
 	}
 	c.resolveBlock(f.Body)
 	f.ParamIDs = make([]uint64, len(f.Params))
 	for i, p := range f.Params {
-		f.ParamIDs[i] = c.storageTypeIDFor(c.file, syntax.SourceType{Text: p.Type, File: c.file, Node: p.TypeNode})
+		f.ParamIDs[i] = c.storageTypeIDFor(c.File, syntax.SourceType{Text: p.Type, File: c.File, Node: p.TypeNode})
 	}
 	if f.EventID == nil {
-		f.ResultID = c.callableReturnID(f.Result, retVoid)
+		f.ResultID = c.callableReturnID(f.Result, RetVoid)
 	}
 }
 
-func (c *graphCtx) resolveBlock(block irpkg.Block) {
+func (c *GraphCtx) resolveBlock(block irpkg.Block) {
 	for _, stmt := range block {
 		if stmt.Assignment != nil {
 			for i := range stmt.Assignment.Locals {
@@ -137,7 +104,7 @@ func (c *graphCtx) resolveBlock(block irpkg.Block) {
 	}
 }
 
-func (c *graphCtx) resolveStatement(stmt irpkg.StatementIR) {
+func (c *GraphCtx) resolveStatement(stmt irpkg.StatementIR) {
 	switch {
 	case stmt.Local != nil:
 		c.resolveLocal(stmt.Local)
@@ -154,16 +121,16 @@ func (c *graphCtx) resolveStatement(stmt irpkg.StatementIR) {
 	}
 }
 
-func (c *graphCtx) resolveLocal(ir *irpkg.LocalIR) {
+func (c *GraphCtx) resolveLocal(ir *irpkg.LocalIR) {
 	c.resolveOperand(ir.Value)
 	file := ir.Type.File
 	if file == "" {
-		file = c.file
+		file = c.File
 	}
 	ir.StorageID = c.storageTypeIDFor(file, ir.Type)
 }
 
-func (c *graphCtx) resolveAssignment(ir irpkg.AssignmentIR) {
+func (c *GraphCtx) resolveAssignment(ir irpkg.AssignmentIR) {
 	switch {
 	case ir.Call != nil:
 		c.resolveCall(ir.Call)
@@ -181,7 +148,7 @@ func (c *graphCtx) resolveAssignment(ir irpkg.AssignmentIR) {
 	}
 }
 
-func (c *graphCtx) resolveGraphFieldWrite(field irpkg.GraphFieldIR, value irpkg.TypedOperand) {
+func (c *GraphCtx) resolveGraphFieldWrite(field irpkg.GraphFieldIR, value irpkg.TypedOperand) {
 	c.resolveOperand(value)
 	if field.Self {
 		return
@@ -189,7 +156,7 @@ func (c *graphCtx) resolveGraphFieldWrite(field irpkg.GraphFieldIR, value irpkg.
 	c.resolveGraphFieldAddress(field)
 }
 
-func (c *graphCtx) resolveGraphFieldAddress(field irpkg.GraphFieldIR) {
+func (c *GraphCtx) resolveGraphFieldAddress(field irpkg.GraphFieldIR) {
 	if field.Receiver != nil {
 		c.resolveOperand(*field.Receiver)
 		return
@@ -197,7 +164,7 @@ func (c *graphCtx) resolveGraphFieldAddress(field irpkg.GraphFieldIR) {
 	c.resolveRuntimeEntity("globalEntity")
 }
 
-func (c *graphCtx) resolveControl(ir irpkg.ControlIR) {
+func (c *GraphCtx) resolveControl(ir irpkg.ControlIR) {
 	if ir.Kind == irpkg.BranchControl {
 		for _, arm := range ir.Arms {
 			c.resolveBlock(arm.Body)
@@ -214,7 +181,7 @@ func (c *graphCtx) resolveControl(ir irpkg.ControlIR) {
 	}
 }
 
-func (c *graphCtx) resolveOperand(op irpkg.TypedOperand) {
+func (c *GraphCtx) resolveOperand(op irpkg.TypedOperand) {
 	switch {
 	case op.TypeValue != nil:
 		c.typeLiteralID(*op.TypeValue)
@@ -250,7 +217,7 @@ func (c *graphCtx) resolveOperand(op irpkg.TypedOperand) {
 	}
 }
 
-func (c *graphCtx) resolveCall(ir *irpkg.CallIR) {
+func (c *GraphCtx) resolveCall(ir *irpkg.CallIR) {
 	if ir.Indirect != nil {
 		c.resolveOperand(*ir.Indirect)
 	} else if ir.Target.GraphID != "" {
@@ -263,10 +230,10 @@ func (c *graphCtx) resolveCall(ir *irpkg.CallIR) {
 	for _, op := range ir.Operands {
 		c.resolveOperand(op)
 	}
-	ir.ResultID = c.callableReturnID(ir.Result, retSub)
+	ir.ResultID = c.callableReturnID(ir.Result, RetSub)
 }
 
-func (c *graphCtx) resolveOperator(op irpkg.OperatorIR) {
+func (c *GraphCtx) resolveOperator(op irpkg.OperatorIR) {
 	c.resolveOperand(op.Left)
 	if op.Not {
 		return
@@ -275,14 +242,14 @@ func (c *graphCtx) resolveOperator(op irpkg.OperatorIR) {
 	if op.Concat {
 		return
 	}
-	if op.Binary.Op == opArithmetic {
+	if op.Binary.Op == OpArithmetic {
 		// lowerBinary resolves the Number carrier after both operands.
 		c.numberTypeID()
 	}
 }
 
-func (c *graphCtx) resolveRuntimeEntity(name string) {
-	if c.editor != nil {
+func (c *GraphCtx) resolveRuntimeEntity(name string) {
+	if c.Editor != nil {
 		c.internType("runtime:"+name, "entity", nil)
 	}
 }

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"craftland/compiler/contract"
+	"craftland/compiler/internal/bind"
 	wire "craftland/compiler/internal/compwire"
 	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/snapshot"
@@ -382,13 +383,13 @@ func TestParityImplicitEnumsWithStock(t *testing.T) {
 		if err := bindAssemblyGenerics(map[string]*wire.Msg{}, ids, bs); err != nil {
 			t.Fatalf("generic bindings: %v", err)
 		}
-		if err := bindBuiltinPropertyNames(bs, ids); err != nil {
+		if err := bind.BindBuiltinPropertyNames(bs, ids); err != nil {
 			t.Fatalf("property bindings: %v", err)
 		}
 		if err := bindStockReceiverTypes(graphs, ids, editor.Profile.Symbol.Seed); err != nil {
 			t.Fatalf("receiver witness: %v", err)
 		}
-		if err := bindStockReturnTypes(graphs, idx, bs, editor, ids); err != nil {
+		if err := bind.BindStockReturnTypes(graphs, bindIndexOf(idx), bs, editor, ids); err != nil {
 			t.Fatalf("return-type witness: %v", err)
 		}
 	}
@@ -644,7 +645,7 @@ func TestParityDetectsWrongDeclaredPropertyOwner(t *testing.T) {
 	}
 	var written uint64
 	var read *wire.Msg
-	err = walkCallers(graph, "Graph", func(call *wire.Msg) error {
+	err = bind.WalkCallers(graph, "Graph", func(call *wire.Msg) error {
 		args := wire.MsgList(call, wire.FuncCallerFieldParams)
 		if len(args) < 2 {
 			return nil

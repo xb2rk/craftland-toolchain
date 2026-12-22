@@ -34,7 +34,8 @@ compiler/
    ├─ carrier/               # descriptor registry cho carrier OB56 (pin/zero/literal/enum decode/encode, V2-3e-1)
    ├─ parser/                # grammar + antlr runtime (vendored) + lexer/gen (generated; chỉ đổi import path khi regen)
    ├─ parallel/              # worker pool tất định không mang type compiler (D-047)
-   ├─ compiler/              # index + bind/HIR + alloc + emit trên syntax.Node (V2-1b xong), L1/L2 cache, manifest, api; zone move theo D-048
+   ├─ bind/                  # graph bind + lowering + symbol phase (GraphCtx/BoundGraph, V2-3e-3b)
+   ├─ compiler/              # pipeline: index, L1/L2 cache, emit/bundle assembly, manifest, api (emit zone move ở V2-4)
    └─ validate/              # validator độc lập (không import compiler/emit)
 ```
 

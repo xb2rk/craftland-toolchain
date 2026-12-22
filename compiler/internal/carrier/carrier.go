@@ -176,6 +176,30 @@ type Pin struct {
 }
 
 // Pins returns every descriptor pin in declaration order.
+// PinBool is the pinned mirror ID of the bool carrier.
+const PinBool = pinBool
+
+// PinInt is the pinned mirror ID of the int carrier.
+const PinInt = pinInt
+
+// PinFloat is the pinned mirror ID of the float carrier.
+const PinFloat = pinFloat
+
+// PinColor is the pinned mirror ID of the color carrier.
+const PinColor = pinColor
+
+// PinInt64 is the pinned mirror ID of the int64 carrier.
+const PinInt64 = pinInt64
+
+// PinObject is the pinned mirror ID of the object carrier.
+const PinObject = pinObject
+
+// PinVector2 is the pinned mirror ID of the Vector2 carrier.
+const PinVector2 = pinVector2
+
+// PinVector3 is the pinned mirror ID of the Vector3 carrier.
+const PinVector3 = pinVector3
+
 // PinString is the pinned mirror ID of the string carrier.
 const PinString = pinString
 

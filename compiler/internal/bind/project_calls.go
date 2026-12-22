@@ -1,4 +1,4 @@
-package compiler
+package bind
 
 import (
 	"fmt"
@@ -12,8 +12,8 @@ import (
 
 // Opcode constants live in opcodes.go.
 
-func (c *graphCtx) graphImport(qualifier string, instance bool) (*syntax.FileIndex, *syntax.Decl, string, bool) {
-	if qualifier == "" || c.alloc == nil {
+func (c *GraphCtx) graphImport(qualifier string, instance bool) (*syntax.FileIndex, *syntax.Decl, string, bool) {
+	if qualifier == "" || c.Alloc == nil {
 		return nil, nil, "", false
 	}
 	if !instance {
@@ -21,16 +21,16 @@ func (c *graphCtx) graphImport(qualifier string, instance bool) (*syntax.FileInd
 			return nil, nil, "", false
 		}
 	}
-	caller := c.idx.Files[c.file]
+	caller := c.Idx.Files[c.File]
 	if caller == nil {
 		return nil, nil, "", false
 	}
-	if qualifier == c.owner {
+	if qualifier == c.Owner {
 		for i := range caller.Decls {
 			d := &caller.Decls[i]
 			if d.Kind == "graph" && d.Name == qualifier && d.IsStatic != instance {
-				gid, err := candidateGraphID(c.file, c.editor)
-				return caller, d, gid, err == nil
+				GID, err := CandidateGraphID(c.File, c.Editor)
+				return caller, d, GID, err == nil
 			}
 		}
 	}
@@ -42,25 +42,25 @@ func (c *graphCtx) graphImport(qualifier string, instance bool) (*syntax.FileInd
 		if target != "" || im.Ident != "" {
 			return nil, nil, "", false
 		}
-		target = manifestImportTarget(c.file, im.Target, c.idx)
+		target = ManifestImportTarget(c.File, im.Target, c.Idx.SyntaxIndex())
 		if filepath.Ext(target) != ".fcg" {
 			return nil, nil, "", false
 		}
 	}
-	fi := c.idx.Files[target]
+	fi := c.Idx.Files[target]
 	if fi == nil || fi.ParseErrs != 0 {
 		return nil, nil, "", false
 	}
 	for i, d := range fi.Decls {
 		if d.Kind == "graph" && d.IsStatic != instance {
-			gid, err := candidateGraphID(target, c.editor)
-			return fi, &fi.Decls[i], gid, err == nil
+			GID, err := CandidateGraphID(target, c.Editor)
+			return fi, &fi.Decls[i], GID, err == nil
 		}
 	}
 	return nil, nil, "", false
 }
 
-func (c *graphCtx) bindGraphRef(name string) (irpkg.TypedOperand, bool) {
+func (c *GraphCtx) bindGraphRef(name string) (irpkg.TypedOperand, bool) {
 	if _, _, id, ok := c.graphImport(name, true); ok {
 		return irpkg.TypedOperand{Typ: "ScriptID", GraphRef: id}, true
 	}
@@ -70,14 +70,14 @@ func (c *graphCtx) bindGraphRef(name string) (irpkg.TypedOperand, bool) {
 	return irpkg.TypedOperand{}, false
 }
 
-func (c *graphCtx) graphProjection(qualifier string, receiver *irpkg.TypedOperand) (*syntax.FileIndex, *syntax.Decl, string, bool) {
+func (c *GraphCtx) graphProjection(qualifier string, receiver *irpkg.TypedOperand) (*syntax.FileIndex, *syntax.Decl, string, bool) {
 	file, graph, id, ok := c.graphImport(qualifier, receiver != nil)
 	if !ok && receiver != nil && receiver.Entity == "globalEntity" {
 		return c.graphImport(qualifier, false)
 	}
 	return file, graph, id, ok
 }
-func (c *graphCtx) projectSelector(left *syntax.Node) (string, *irpkg.TypedOperand, bool) {
+func (c *GraphCtx) projectSelector(left *syntax.Node) (string, *irpkg.TypedOperand, bool) {
 	if alias := bareValueName(left); alias != "" {
 		return alias, nil, true
 	}
@@ -95,7 +95,7 @@ func (c *graphCtx) projectSelector(left *syntax.Node) (string, *irpkg.TypedOpera
 	return tokTextJoined(k[2]), &receiver, true
 }
 
-func (c *graphCtx) bindGraphField(n *syntax.Node) (irpkg.GraphFieldIR, bool) {
+func (c *GraphCtx) bindGraphField(n *syntax.Node) (irpkg.GraphFieldIR, bool) {
 	if n == nil || n.Kind != syntax.KindExpression || len(n.Children) != 3 || n.Children[1].Tok != "." {
 		return irpkg.GraphFieldIR{}, false
 	}
@@ -110,18 +110,18 @@ func (c *graphCtx) bindGraphField(n *syntax.Node) (irpkg.GraphFieldIR, bool) {
 	name := identOf(right)
 	field := irpkg.GraphFieldIR{Member: name, QualifierPosition: c.pos(tokAt(left)),
 		SelectorPosition: c.pos(dot), MemberPosition: c.pos(tokAt(right)), Receiver: receiver}
-	fi, d, gid, ok := c.graphProjection(qualifier, receiver)
+	fi, d, GID, ok := c.graphProjection(qualifier, receiver)
 	if !ok {
 		if receiver != nil {
 			return irpkg.GraphFieldIR{}, false
 		}
 		g, member, known := c.bindEditorGraphField(qualifier, name)
 		field.GID, field.Typ, field.Position, field.External = g.ID, member.Typ, member.ID, known
-		field.Source = syntax.SourceType{Text: member.Typ, File: c.file}
+		field.Source = syntax.SourceType{Text: member.Typ, File: c.File}
 		return field, known
 	}
-	field.GID = gid
-	field.Self = fi.Path == c.file
+	field.GID = GID
+	field.Self = fi.Path == c.File
 	for _, m := range d.Members {
 		if m.Kind != "field" || m.Name != name {
 			continue
@@ -136,20 +136,20 @@ func (c *graphCtx) bindGraphField(n *syntax.Node) (irpkg.GraphFieldIR, bool) {
 	return field, field.Typ != ""
 }
 
-func (c *graphCtx) runtimeEntity(name, pos string) *wire.Msg {
-	op, label := opThisEntity, "Invoke ThisEntity"
+func (c *GraphCtx) runtimeEntity(name, pos string) *wire.Msg {
+	op, label := OpThisEntity, "Invoke ThisEntity"
 	if name == "globalEntity" {
-		op, label = opGlobalEntity, "Invoke GetGlobalEntity"
+		op, label = OpGlobalEntity, "Invoke GetGlobalEntity"
 	}
-	f := caller(pos, label, op, nil, nil)
-	if c.editor != nil {
+	f := wire.Caller(pos, label, op, nil, nil)
+	if c.Editor != nil {
 		tid := c.internType("runtime:"+name, "entity", nil)
-		f.V[wire.FuncCallerFieldReturnType] = v64(tid)
+		f.V[wire.FuncCallerFieldReturnType] = wire.V64(tid)
 	}
 	return f
 }
 
-func (c *graphCtx) lowerGraphField(field irpkg.GraphFieldIR) *wire.Msg {
+func (c *GraphCtx) lowerGraphField(field irpkg.GraphFieldIR) *wire.Msg {
 	args := c.fieldAddress(field, field.SelectorPosition)
 	if args == nil {
 		return nil
@@ -158,10 +158,10 @@ func (c *graphCtx) lowerGraphField(field irpkg.GraphFieldIR) *wire.Msg {
 	if field.Receiver != nil {
 		pos = field.SelectorPosition
 	}
-	return caller(pos, "Invoke GetGraphProperty", opGetGraphField, args, nil)
+	return wire.Caller(pos, "Invoke GetGraphProperty", OpGetGraphField, args, nil)
 }
 
-func (c *graphCtx) lowerGraphFieldWrite(field irpkg.GraphFieldIR, v irpkg.TypedOperand, assignment string) *wire.Msg {
+func (c *GraphCtx) lowerGraphFieldWrite(field irpkg.GraphFieldIR, v irpkg.TypedOperand, assignment string) *wire.Msg {
 	// Stock addresses writes to a declaration in the current graph by
 	// its local field key, including qualified writes through a receiver.
 	if field.Self {
@@ -173,7 +173,7 @@ func (c *graphCtx) lowerGraphFieldWrite(field irpkg.GraphFieldIR, v irpkg.TypedO
 		c.unres("graph-field-write:" + field.Member)
 		return nil
 	}
-	rhs := c.lowerOperand(v)
+	rhs := c.LowerOperand(v)
 	if rhs == nil {
 		return nil
 	}
@@ -181,23 +181,23 @@ func (c *graphCtx) lowerGraphFieldWrite(field irpkg.GraphFieldIR, v irpkg.TypedO
 	if args == nil {
 		return nil
 	}
-	args = append(args, rhs, intVal(mode))
-	return statementCaller(field.QualifierPosition, "Invoke SetGraphProperty", opSetGraphField, args, nil)
+	args = append(args, rhs, wire.VarValueInt(mode))
+	return statementCaller(field.QualifierPosition, "Invoke SetGraphProperty", OpSetGraphField, args, nil)
 }
 
-func (c *graphCtx) fieldAddress(field irpkg.GraphFieldIR, pos string) []*wire.Msg {
+func (c *GraphCtx) fieldAddress(field irpkg.GraphFieldIR, pos string) []*wire.Msg {
 	receiver := c.graphReceiver(field.Receiver, pos)
 	if receiver == nil {
 		return nil
 	}
-	return []*wire.Msg{receiver, strVal(field.GID), strVal(field.Position)}
+	return []*wire.Msg{receiver, wire.VarValueString(field.GID), wire.VarValueString(field.Position)}
 }
 
-func (c *graphCtx) graphReceiver(receiver *irpkg.TypedOperand, pos string) *wire.Msg {
+func (c *GraphCtx) graphReceiver(receiver *irpkg.TypedOperand, pos string) *wire.Msg {
 	if receiver != nil {
-		return c.lowerOperand(*receiver)
+		return c.LowerOperand(*receiver)
 	}
-	return funcVal(c.runtimeEntity("globalEntity", pos))
+	return wire.FuncVal(c.runtimeEntity("globalEntity", pos))
 }
 
 func propertyAssignmentMode(typ, assignment string) (int64, bool) {
@@ -206,5 +206,5 @@ func propertyAssignmentMode(typ, assignment string) (int64, bool) {
 	}
 	op := binaryOperators[strings.TrimSuffix(assignment, "=")]
 	return op.Selector, strings.HasSuffix(assignment, "=") &&
-		(op.Op == opArithmetic && (typ == "int" || typ == "int64" || typ == "float" || typ == "Number" || typ == "BigFloat") || op.Op == opBitwiseCommon && typ == "int")
+		(op.Op == OpArithmetic && (typ == "int" || typ == "int64" || typ == "float" || typ == "Number" || typ == "BigFloat") || op.Op == OpBitwiseCommon && typ == "int")
 }
