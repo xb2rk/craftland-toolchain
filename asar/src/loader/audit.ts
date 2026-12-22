@@ -162,11 +162,15 @@ export function auditModules(options: ModuleAuditOptions): ModuleAuditResult {
       }
     }
     if (id === "startup-cache" && options.specsDir) {
-      const hookSpec = join(options.specsDir, "loader-protocol-hook.spec.json");
+      const hookSpecFlat = join(options.specsDir, "loader-protocol-hook.spec.json");
+      const hookSpecNested = join(options.specsDir, "loader", "loader-protocol-hook.spec.json");
+      const hookFound = existsSync(hookSpecFlat) || existsSync(hookSpecNested);
       record(
         "startup-cache loader-protocol-hook spec",
-        existsSync(hookSpec),
-        "loader-protocol-hook.spec.json beside specs",
+        hookFound,
+        hookFound
+          ? "loader-protocol-hook.spec.json in specs root or specs/loader/"
+          : "loader-protocol-hook.spec.json beside specs or under specs/loader/",
       );
     }
   }

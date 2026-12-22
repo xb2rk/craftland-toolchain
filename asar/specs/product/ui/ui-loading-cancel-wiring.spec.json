@@ -1,0 +1,75 @@
+{
+  "id": "ui-loading-cancel-wiring",
+  "title": "Wire cancelObject into Run/Build/AddClients loading progress (kill still via stock CancelBuild flag + fc-killswitch when present).",
+  "risk": "medium",
+  "status": "production",
+  "kind": "static-text",
+  "dependsOn": ["ui-fc-killswitch"],
+  "files": [
+    {
+      "path": "name:editorview",
+      "replacements": [
+        {
+          "find": "async Build(e){const t=Ni.B.Show((0,Z.$t)(\"FE_40A_B_SETTING_BUILD\"),[tO],{progressKey:eO});",
+          "replace": "async Build(e){const _cxl={canceled:!1,cancelTitle:\"FE_40A_B_SETTING_BUILD\",onCancel:null};const t=Ni.B.Show((0,Z.$t)(\"FE_40A_B_SETTING_BUILD\"),[tO],{progressKey:eO,cancelObject:_cxl});_cxl.onCancel=()=>{try{f.V.Get(Ge.g).CancelBuild()}catch(e){}};",
+          "count": 1
+        },
+        {
+          "find": "finally{Ni.B.OnProgress(t,tO,1)}}onDialogShow",
+          "replace": "finally{_cxl.onCancel=null,Ni.B.OnProgress(t,tO,1)}}onDialogShow",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "js/common~.070a6b7d.js",
+      "replacements": [
+        {
+          "find": "const d=P.B.Show((0,S.$t)(\"FE_0_F_RUNTIME_LOADING\"),[{eventName:U,title:\"FE_40A_B_SETTING_BUILD\",weight:10},{eventName:B,weight:s?5:1}]);",
+          "replace": "const _cxl={canceled:!1,cancelTitle:\"FE_0_F_RUNTIME_LOADING\",onCancel:null};const d=P.B.Show((0,S.$t)(\"FE_0_F_RUNTIME_LOADING\"),[{eventName:U,title:\"FE_40A_B_SETTING_BUILD\",weight:10},{eventName:B,weight:s?5:1}],{cancelObject:_cxl});_cxl.onCancel=()=>{try{r.V.Get(a.g).CancelBuild()}catch(e){}try{this.StopRunGame()}catch(e){}};",
+          "count": 1
+        },
+        {
+          "find": "let c=n?this.nobuild():i.WrapSpan(this.rungame_span,\"build\",(()=>r.V.Get(a.g).Build(t))),u=await c;if(u!=l.rW)throw u;",
+          "replace": "let c=n?this.nobuild():i.WrapSpan(this.rungame_span,\"build\",(()=>r.V.Get(a.g).Build(t))),u=await c;if(_cxl.canceled)return l.C2;if(u!=l.rW)throw u;",
+          "count": 1
+        },
+        {
+          "find": "x.nh.BUILD}),await this.runClients(e),s.CurrentProjectType!=M.Offline&&this.openDebugWindow()",
+          "replace": "x.nh.BUILD});if(_cxl.canceled)return l.C2;await this.runClients(e),s.CurrentProjectType!=M.Offline&&this.openDebugWindow()",
+          "count": 1
+        },
+        {
+          "find": "const t=P.B.Show((0,S.$t)(\"FE_0_F_RUNTIME_LOADING\"),[B]);try{var i=await this.runAddUserServer(e);if(i!=l.rW)throw i}finally{P.B.Finish(t)}await this.runClients(e)}",
+          "replace": "const _cxl={canceled:!1,cancelTitle:\"FE_0_F_RUNTIME_LOADING\",onCancel:null};const t=P.B.Show((0,S.$t)(\"FE_0_F_RUNTIME_LOADING\"),[B],{cancelObject:_cxl});_cxl.onCancel=()=>{try{this.StopRunGame()}catch(e){}};try{var i=await this.runAddUserServer(e);if(i!=l.rW)throw i}finally{P.B.Finish(t)}if(!_cxl.canceled)await this.runClients(e)}",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "name:debugView",
+      "replacements": [
+        {
+          "find": "const u=C.B.Show((0,w.$t)(\"FE_0_F_RUNTIME_LOADING\"),[{eventName:N,title:\"FE_40A_B_SETTING_BUILD\",weight:10},{eventName:V,weight:o?5:1}]);",
+          "replace": "const _cxl={canceled:!1,cancelTitle:\"FE_0_F_RUNTIME_LOADING\",onCancel:null};const u=C.B.Show((0,w.$t)(\"FE_0_F_RUNTIME_LOADING\"),[{eventName:N,title:\"FE_40A_B_SETTING_BUILD\",weight:10},{eventName:V,weight:o?5:1}],{cancelObject:_cxl});_cxl.onCancel=()=>{try{n.V.Get(r.g).CancelBuild()}catch(e){}try{this.StopRunGame()}catch(e){}};",
+          "count": 1
+        },
+        {
+          "find": "let l=A?this.nobuild():i.WrapSpan(this.rungame_span,\"build\",(()=>n.V.Get(r.g).Build(t))),c=await l;if(c!=s.rW)throw c;",
+          "replace": "let l=A?this.nobuild():i.WrapSpan(this.rungame_span,\"build\",(()=>n.V.Get(r.g).Build(t))),c=await l;if(_cxl.canceled)return s.C2;if(c!=s.rW)throw c;",
+          "count": 1
+        },
+        {
+          "find": "x.nh.BUILD}),await this.runClients(e),o.CurrentProjectType!=M.Offline&&this.openDebugWindow()",
+          "replace": "x.nh.BUILD});if(_cxl.canceled)return s.C2;await this.runClients(e),o.CurrentProjectType!=M.Offline&&this.openDebugWindow()",
+          "count": 1
+        },
+        {
+          "find": "const t=C.B.Show((0,w.$t)(\"FE_0_F_RUNTIME_LOADING\"),[V]);try{var i=await this.runAddUserServer(e);if(i!=s.rW)throw i}finally{C.B.Finish(t)}await this.runClients(e)}",
+          "replace": "const _cxl={canceled:!1,cancelTitle:\"FE_0_F_RUNTIME_LOADING\",onCancel:null};const t=C.B.Show((0,w.$t)(\"FE_0_F_RUNTIME_LOADING\"),[V],{cancelObject:_cxl});_cxl.onCancel=()=>{try{this.StopRunGame()}catch(e){}};try{var i=await this.runAddUserServer(e);if(i!=s.rW)throw i}finally{C.B.Finish(t)}if(!_cxl.canceled)await this.runClients(e)}",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

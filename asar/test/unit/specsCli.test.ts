@@ -4,9 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-import { run } from "../src/cli";
-import { findSha256 } from "../src/specs/anchor";
-import { makeArchive } from "./helpers";
+import { run } from "../../src/cli";
+import { findSha256 } from "../../src/specs/anchor";
+import { makeArchive } from "../support/helpers";
 
 function collect() {
   const out: string[] = [];

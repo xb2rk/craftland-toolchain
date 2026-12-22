@@ -20,6 +20,37 @@ export interface ApplyResult {
   perSpec: PerSpec[];
 }
 
+export function orderSpecsByDependencies(selected: readonly Spec[]): Spec[] {
+  const byId = new Map(selected.map((spec) => [spec.id, spec]));
+  const ordered: Spec[] = [];
+  const state = new Map<string, "visiting" | "done">();
+  const visit = (spec: Spec, trail: readonly string[]): void => {
+    const mark = state.get(spec.id);
+    if (mark === "done") {
+      return;
+    }
+    if (mark === "visiting") {
+      throw new SpecError("spec dependency cycle: " + [...trail, spec.id].join(" -> "));
+    }
+    state.set(spec.id, "visiting");
+    for (const depId of spec.dependsOn ?? []) {
+      const dep = byId.get(depId);
+      if (!dep) {
+        throw new SpecError(
+          "[" + spec.id + "] dependsOn '" + depId + "' is not in the selected set",
+        );
+      }
+      visit(dep, [...trail, spec.id]);
+    }
+    state.set(spec.id, "done");
+    ordered.push(spec);
+  };
+  for (const spec of selected) {
+    visit(spec, []);
+  }
+  return ordered;
+}
+
 /**
  * Apply selected specs cumulatively to stock leaf blobs. Text rules see
  * the output of earlier specs on the same leaf; replace_file reads a
@@ -52,7 +83,7 @@ export function applySpecs(
     return resolveSpecPath(path, blobs, chunks ?? new Map());
   };
 
-  for (const spec of selected) {
+  for (const spec of orderSpecsByDependencies(selected)) {
     let entries = 0;
     let expected = 0;
     for (const entry of spec.files) {

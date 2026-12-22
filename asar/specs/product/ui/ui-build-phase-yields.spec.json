@@ -1,18 +1,10 @@
 {
-  "id": "ui-build-responsiveness",
-  "title": "Build responsiveness: yield to the UI thread between _OnBuild export phases and chunk the SaveProject file loop (await every 50 files) so the editor stays clickable and cancel is honored between phases instead of freezing for whole synchronous exports.",
+  "id": "ui-build-phase-yields",
+  "title": "Yield between _OnBuild export phases so cancel is honored between phases.",
   "risk": "low",
+  "status": "production",
+  "kind": "responsiveness",
   "files": [
-    {
-      "path": "js/common~ED.c1b881f8.js",
-      "replacements": [
-        {
-          "find": "if(this.promiseWaitSave.length=0,this.onEvtProjectBeforeSave.Fire(e),await Promise.all(this.promiseWaitSave),this.projectFiles={},this.fileDictByID.forEach(((e,t)=>{this.projectFiles[t]=e.path,e.IsDirty()?e.getSystemRStat()||(this.SaveGFile(e),p.Z.DirtyGFiles.delete(e)):this.SaveGFile(e)})),this.saveProjectInfo(),p.Z.DirtyGFiles.size>0)for(const r of[...p.Z.DirtyGFiles]){",
-          "replace": "this.promiseWaitSave.length=0;try{this.onEvtProjectBeforeSave.Fire(e)}catch(i){}await Promise.all(this.promiseWaitSave);this.projectFiles={};{let _i=0;for(const [t,e] of this.fileDictByID){this.projectFiles[t]=e.path;try{e.IsDirty()?e.getSystemRStat()||(this.SaveGFile(e),p.Z.DirtyGFiles.delete(e)):this.SaveGFile(e)}catch(i){}if(++_i%50===0)await new Promise((e=>setTimeout(e,0)));}}this.saveProjectInfo();if(p.Z.DirtyGFiles.size>0)for(const r of[...p.Z.DirtyGFiles]){",
-          "count": 1
-        }
-      ]
-    },
     {
       "path": "js/common~.070a6b7d.js",
       "replacements": [

@@ -10,9 +10,9 @@ import {
   extractBlobs,
   parseAsar,
   verifyUnchanged,
-} from "../src/asar/archive";
-import { applyTextReplacements } from "../src/asar/text";
-import { makeArchive } from "./helpers";
+} from "../../src/asar/archive";
+import { applyTextReplacements } from "../../src/asar/text";
+import { makeArchive } from "../support/helpers";
 
 function rawArchive(
   files: Record<string, { size: number; offset: string }>,

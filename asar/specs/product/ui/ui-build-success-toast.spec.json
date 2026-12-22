@@ -1,0 +1,19 @@
+{
+  "id": "ui-build-success-toast",
+  "title": "Replace the blocking post-build success modal with a success toast.",
+  "risk": "low",
+  "status": "production",
+  "kind": "static-text",
+  "files": [
+    {
+      "path": "name:editorview",
+      "replacements": [
+        {
+          "find": "Ga.uB.ShowConfirmMessageBox({title:(0,Z.$t)(\"T_CONFIRMBOX_TITLE\"),content:(0,Z.$t)(\"FE_0_B_BUILD_SUCCESS_CONTENT\")})",
+          "replace": "this.$Alert({type:\"success\",content:(0,Z.$t)(\"FE_0_B_BUILD_SUCCESS_CONTENT\")})",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

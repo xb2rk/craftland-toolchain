@@ -21,6 +21,16 @@ export interface Spec {
   id: string;
   title: string;
   risk: string;
+  /** Lifecycle bucket, e.g. production | trial | probe | retired | generated. */
+  status?: string;
+  /** How the patch is applied, e.g. static-text | compile-cache | responsiveness. */
+  kind?: string;
+  /** Spec ids that must be applied before this one. */
+  dependsOn?: string[];
+  /** Spec ids this patch is known to collide with at the anchor level. */
+  conflictsWith?: string[];
+  /** Free-form evidence/doc pointers (paths or notes). */
+  evidence?: string[];
   files: FileEntry[];
   /** Absolute source path, populated by the loader. */
   source?: string;

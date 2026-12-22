@@ -5,11 +5,11 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
 
-import { generateCowTest } from "../src/accept/cow";
-import { run } from "../src/cli";
-import { stageCombined, stageTrial } from "../src/specs/stage";
+import { generateCowTest } from "../../src/accept/cow";
+import { run } from "../../src/cli";
+import { stageCombined, stageTrial } from "../../src/specs/stage";
 
-const DIST_ROOT = resolve(__dirname, "..");
+const DIST_ROOT = resolve(__dirname, "../..");
 const RUNTIME_ROOT = join(DIST_ROOT, "runtime");
 const SPECS_DIR = join(DIST_ROOT, "..", "specs");
 

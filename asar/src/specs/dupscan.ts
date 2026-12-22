@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { findSha256 } from "./anchor";
@@ -408,7 +408,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 /** Load `dupscan-allowlist.json`; null when absent. Malformed is an error. */
 export function loadDupAllowlist(dir: string): DupAllowEntry[] | null {
-  const path = join(dir, "dupscan-allowlist.json");
+  const path = existsSync(join(dir, "dupscan-allowlist.json"))
+    ? join(dir, "dupscan-allowlist.json")
+    : join(dir, "registry", "dupscan-allowlist.json");
   let data: string;
   try {
     data = readFileSync(path, "utf8");

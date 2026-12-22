@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-import { extractCowFn, generateCowTest } from "../../src/accept/cow";
+import { extractCowFn, generateCowTest } from "../../../src/accept/cow";
 
 test("generateCowTest extracts fixture functions and writes harness markers", () => {
   const chunk = [

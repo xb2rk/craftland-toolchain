@@ -1,0 +1,24 @@
+{
+  "id": "ui-window-panel-toggles",
+  "title": "Window menu toggles for Inspector/Hierarchy/Project/Controls/ObjectSelect with checked-state sync.",
+  "risk": "low",
+  "status": "production",
+  "kind": "static-text",
+  "files": [
+    {
+      "path": "name:editorview",
+      "replacements": [
+        {
+          "find": "{id:\"editor.menus.window.component.timeline\",label:\"FE_50_XXJ_PERFORMANCE_BETA\"",
+          "replace": "{id:\"editor.menus.window.component.inspector\",label:\"FE_0_HW_LAYOUT_INSPECTOR\",type:\"checkbox\",checked:!1,click:(e,t)=>{this.toggleTab({type:Gi.zH.Tab,title:\"FE_0_HW_LAYOUT_INSPECTOR\",componentName:\"Inspector\",closeable:!0},e,\"Assets\")}},{id:\"editor.menus.window.component.hierarchy\",label:\"FE_0_HW_LAYOUT_HIERARCHY\",type:\"checkbox\",checked:!1,click:(e,t)=>{this.toggleTab({type:Gi.zH.Tab,title:\"FE_0_HW_LAYOUT_HIERARCHY\",componentName:\"Hierarchy\",closeable:!0},e,\"Assets\")}},{id:\"editor.menus.window.component.project\",label:\"FE_0_HW_LAYOUT_PROJECT\",type:\"checkbox\",checked:!1,click:(e,t)=>{this.toggleTab({type:Gi.zH.Tab,title:\"FE_0_HW_LAYOUT_PROJECT\",componentName:\"Assets\",closeable:!0,global:!0,common:!0},e,\"Assets\")}},{id:\"editor.menus.window.component.controls\",label:\"FE_0_HW_LAYOUT_CONTROL\",type:\"checkbox\",checked:!1,click:(e,t)=>{this.toggleTab({type:Gi.zH.Tab,title:\"FE_0_HW_LAYOUT_CONTROL\",componentName:\"Controls\",closeable:!0},e,\"Hierarchy\")}},{id:\"editor.menus.window.component.objectSelect\",label:\"FE_0_HW_LAYOUT_MODEL\",type:\"checkbox\",checked:!1,click:(e,t)=>{this.toggleTab({type:Gi.zH.Tab,title:\"FE_0_HW_LAYOUT_MODEL\",componentName:\"ObjectSelect\",closeable:!0},e,\"Hierarchy\")}},{id:\"editor.menus.window.component.timeline\",label:\"FE_50_XXJ_PERFORMANCE_BETA\"",
+          "count": 1
+        },
+        {
+          "find": "{id:\"editor.menus.window.component.timeline\",componentName:\"VueTimeline\"}]",
+          "replace": "{id:\"editor.menus.window.component.timeline\",componentName:\"VueTimeline\"},{id:\"editor.menus.window.component.inspector\",componentName:\"Inspector\"},{id:\"editor.menus.window.component.hierarchy\",componentName:\"Hierarchy\"},{id:\"editor.menus.window.component.project\",componentName:\"Assets\"},{id:\"editor.menus.window.component.controls\",componentName:\"Controls\"},{id:\"editor.menus.window.component.objectSelect\",componentName:\"ObjectSelect\"}]",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

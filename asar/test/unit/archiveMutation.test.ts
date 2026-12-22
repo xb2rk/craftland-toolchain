@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { AsarFormatError, buildAsar, extractBlobs, parseAsar } from "../src/asar/archive";
-import { makeArchive } from "./helpers";
+import { AsarFormatError, buildAsar, extractBlobs, parseAsar } from "../../src/asar/archive";
+import { makeArchive } from "../support/helpers";
 
 function mulberry32(seed: number): () => number {
   let state = seed >>> 0;

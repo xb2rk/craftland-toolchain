@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { chunkMap, resolveSpecPath } from "./chunk";
@@ -230,7 +230,9 @@ export function parseSignatureRegistry(text: string): SignatureRegistry {
 
 /** Load `signatures.json`; null when absent. Malformed is an error. */
 export function loadSignatureRegistry(dir: string): SignatureRegistry | null {
-  const path = join(dir, "signatures.json");
+  const path = existsSync(join(dir, "signatures.json"))
+    ? join(dir, "signatures.json")
+    : join(dir, "registry", "signatures.json");
   let data: string;
   try {
     data = readFileSync(path, "utf8");

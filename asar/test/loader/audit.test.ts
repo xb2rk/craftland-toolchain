@@ -6,7 +6,7 @@ import test from "node:test";
 
 import { run } from "../../src/cli";
 import { auditModules } from "../../src/loader/audit";
-import { makeArchive } from "../helpers";
+import { makeArchive } from "../support/helpers";
 
 const DIST_ROOT = resolve(__dirname, "..", "..");
 const RUNTIME_ROOT = join(DIST_ROOT, "runtime");

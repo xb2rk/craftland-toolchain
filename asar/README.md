@@ -2,7 +2,7 @@
 
 Unit TypeScript cho `app.asar` của Craftland Studio: đọc/ghép archive, patch spec, loader runtime, CLI và test.
 
-- **Trạng thái:** B0 core + B1 loader host parity + B2 module runtime/spec catalog/gates + B2.1 cải tiến có kiểm soát + test/tooling port (synthetic stock, COW, feature harness oracle) + CLI parity + release manifest/runtime-inventory helper + deterministic mutation test hoàn tất trên stock live `50f8678c…`: 8 module runtime TS (+ differential oracle), `specs audit` 0 problem, `loader audit` 24/24 check, active-set candidate `a10fa55c…` 11 leaf patched + strict gates pass, `npm run check` 102/102 test khi có stock+oracle (clone sạch: 90 pass / 12 skip). `read-probe` vẫn dormant/opt-in bằng sentinel như cũ; `freeze-guard` dùng LRU negative cache, `startup-cache` dùng bounded LRU (4096 entry / 64 MiB mặc định, override qua manifest options `maxBytes`/`maxEntries`).
+- **Trạng thái:** catalog đã restructure theo domain (`specs/product|loader|trials|retired|registry|generated`). `active.json` hiện chọn tập UI đã băm nhỏ + `loader` + `loader-protocol-hook` (23 spec); Nhóm B perf/trial vẫn nằm trong catalog để bật theo đợt có gate riêng. Candidate UI+loader build strict anchors/dupes xanh trên stock `50f8678c…`, loader audit 24/24, `specs/generated/loader.spec.json` khóa bằng `gen-spec --check`.
 - **Stack:** Node >= 24, TypeScript 5.9, `node --test`; không dùng Go/Python/`@electron/asar` trong production.
 - **Boundary:** không import compiler/wrapper/tools; stock `app.asar`/`gameview`/`editorview` chỉ đọc và patch, không rewrite.
 
@@ -10,22 +10,12 @@ Unit TypeScript cho `app.asar` của Craftland Studio: đọc/ghép archive, pat
 
 ```text
 asar/
-├─ src/asar/        # archive reader/writer, integrity, text replacement
-├─ src/specs/       # spec schema/load/select/apply, chunk resolver, anchor lint, signatures, dupscan, stage
-├─ src/loader/      # manifest, anchor/gen-spec, sync, verify-anchors, verify-candidate, audit, synthetic stock
-├─ src/accept/      # COW equivalence harness generator
-├─ src/release/     # release manifest loader, artifact/runtime inventory pin verify
-├─ src/util/        # path guards (inside live install / output root)
-├─ src/build/       # runtime asset copy (manifest.json → dist/runtime)
-├─ runtime/         # TypeScript source cho thứ được inject/ship
-│  ├─ snippets/     # main-loader.ts, renderer-loader.ts → dist/runtime/snippets/*.js
-│  ├─ modules/      # _proto-scan + 7 patchmod modules (CommonJS export function(api))
-│  ├─ manifest.json # patchmod manifest (modules + contexts/options)
-│  └─ types.d.ts    # ambient PatchmodApi contract
-├─ specs/           # catalog: 18 root spec + trials + superseded + aux + loader.spec.json
-├─ src/cli.ts       # list/extract/verify/build/specs/loader
-├─ test/            # unit + CLI + loader harness + differential oracle + optional stock integration
-└─ dist/            # generated JS (ignored; gồm dist/runtime layout để sync)
+├─ src/           # toolchain: asar codec, specs engine, loader, release, accept, cli
+├─ runtime/       # mã chạy trong Studio qua _patchmods: snippets/, modules/, manifest.json
+├─ specs/         # catalog đệ quy: product/{ui,perf,editor,compile}, loader/, generated/, registry/, trials/{perf,probes}/, retired/
+├─ docs/          # ARCHITECTURE.md, RUNBOOK.md, LIVE-TRIAL.md, SPEC-INVENTORY.md (generated)
+├─ test/          # unit/, loader/, integration/, support/, harnesses oracle khi có sẵn
+└─ dist/          # generated JS (ignored; gồm dist/runtime layout để sync)
 ```
 
 ## Cài đặt và build (từ clone sạch)
@@ -70,6 +60,7 @@ node dist/src/cli.js list ..\evidence\track-b\stock\app-50f8678c.asar
 
 # catalog + gates
 node dist/src/cli.js specs validate specs
+node dist/src/cli.js specs inventory specs --out docs/SPEC-INVENTORY.md
 node dist/src/cli.js validate specs                # alias cũ
 node dist/src/cli.js specs stage --specs specs --out ..\evidence\track-b\work\_specs
 node dist/src/cli.js specs audit --stock <stock.asar> --specs <staging-specs-dir> [--only <id>...] [--exclude <id>...]
@@ -81,7 +72,7 @@ node dist/src/cli.js build --stock <stock.asar> --specs <staging-specs-dir> --ou
 node dist/src/cli.js build --specs <staging-specs-dir> --out <candidate.asar> --dry-run
 
 # loader pipeline (alias cũ: --loader-dir = --runtime, verify-anchors|anchors, verify-candidate|verify)
-node dist/src/cli.js loader gen-spec --runtime dist\runtime --out <loader.spec.json> [--check]
+node dist/src/cli.js loader gen-spec --runtime dist\runtime --out specs/generated/loader.spec.json [--check]
 node dist/src/cli.js loader verify-anchors --stock <stock.asar> --spec <loader.spec.json>
 node dist/src/cli.js loader audit --stock <stock.asar> --runtime dist\runtime [--specs <staging-specs-dir>]
 node dist/src/cli.js loader build --stock <stock.asar> --spec <loader.spec.json> --out <loader-candidate.asar>
@@ -114,7 +105,7 @@ const checked = verifyManifestRuntimePin("_patchmods-staging", manifest);
 - `verifyRuntimeInventory` / `verifyManifestRuntimePin`: fail nếu thiếu file, lệch SHA-256/size hoặc có file lạ; legacy manifest được coi là unpinned nhưng vẫn trả inventory thực tế. Manifest có `runtime: []` cũng xử lý như legacy (không có pin).
 - `verifyArtifactPin` / `verifyCandidateArtifact`: kiểm SHA-256, size dương nếu có, version manifest và pin `artifacts.app_asar_candidate`; `compilerSha` phát hiện conflict giữa `fccompile_real` và `fccompile_real_live`.
 
-`specs stage` copy catalog (root + `trials/`) và validate `loader.spec.json` + `active.json`; `specs audit` chạy anchor lint, dupscan allowlist, signature dispositions và in `audit problems: N` (exit 0 khi 0). `loader audit` kiểm tra module files, helper, moduleId hints, DI token bindings và loader dispositions/markers trên stock thật.
+`specs stage` flatten catalog đệ quy (product/loader/generated/registry/trials) vào một thư mục staging và loại `retired/`; `specs audit` chạy anchor lint, dupscan allowlist, signature dispositions và in `audit problems: N` (exit 0 khi 0). `specs inventory` sinh `docs/SPEC-INVENTORY.md` từ catalog. `loader audit` kiểm tra module files, helper, moduleId hints, DI token bindings và loader dispositions/markers trên stock thật.
 
 `loader build` chỉ nhận spec id `loader`, bắt buộc repack unchanged byte-identical, verify reparse đủ 630 leaf trước khi ghi atomic, và từ chối ghi vào live Studio dir.
 

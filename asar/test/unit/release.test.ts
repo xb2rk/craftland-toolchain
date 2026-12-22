@@ -15,9 +15,9 @@ import {
   verifyCandidateArtifact,
   verifyManifestRuntimePin,
   verifyRuntimeInventory,
-} from "../src/release/manifest";
-import type { Manifest, ManifestStock } from "../src/release/manifest";
-import { writeTree } from "./helpers";
+} from "../../src/release/manifest";
+import type { Manifest, ManifestStock } from "../../src/release/manifest";
+import { writeTree } from "../support/helpers";
 
 function tempDir(t: { after: (fn: () => void) => void }): string {
   const dir = mkdtempSync(join(tmpdir(), "craftland-release-"));
