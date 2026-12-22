@@ -10,8 +10,10 @@
 // (-i/-o/-e/-s/-g/-bnd) or when the binary itself carries a slot
 // file name (fccompile.exe / fccompile_external*): an installed
 // slot binary must be indistinguishable from stock, including
-// -ver/-h delegation. The dev binary is named fccompiler (no
-// underscore), which never matches the slot rule.
+// -ver/-h delegation. Explicit dev flags (--assets/--compiler/...)
+// override the name rule: Studio never sends them, so an operator
+// can still drive the installed binary in dev mode. The dev binary
+// is named fccompiler (no underscore), which never matches.
 package main
 
 import (
@@ -37,7 +39,35 @@ func run(argv0 string, args []string, stdout, stderr io.Writer) int {
 // isSlotInvocation reports whether this invocation targets the Studio
 // slot: the executable carries the slot file name, or argv contains
 // any Studio compiler flag (as a bare token or -flag=value form).
+// devFlagNames are tokens that only dev mode defines; seeing any
+// of them selects dev mode regardless of the binary name.
+var devFlagNames = map[string]bool{
+	"-assets": true, "--assets": true,
+	"-editorGen": true, "--editorGen": true,
+	"-compiler": true, "--compiler": true,
+	"-out": true, "--out": true,
+	"-root": true, "--root": true,
+	"-toolchain": true, "--toolchain": true,
+	"-proof": true, "--proof": true,
+	"-profiles": true, "--profiles": true,
+	"-dialect": true, "--dialect": true,
+	"-kind": true, "--kind": true,
+	"-optimize": true, "--optimize": true,
+}
+
 func isSlotInvocation(argv0 string, args []string) bool {
+	for _, a := range args {
+		if a == "--" {
+			break
+		}
+		key := a
+		if eq := strings.IndexByte(a, '='); eq >= 0 {
+			key = a[:eq]
+		}
+		if devFlagNames[key] {
+			return false
+		}
+	}
 	base := filepath.Base(argv0)
 	if base == "fccompile.exe" || strings.HasPrefix(base, "fccompile_") {
 		return true

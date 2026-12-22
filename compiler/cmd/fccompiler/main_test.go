@@ -20,6 +20,9 @@ func TestIsSlotInvocation(t *testing.T) {
 		{"fccompiler.exe", []string{"--assets", "x"}, false},
 		{"fccompiler.exe", []string{"--", "-i"}, false},
 		{"fccompiler.exe", []string{"-h"}, false},
+		{"fccompile_external.exe", []string{"--assets", "x"}, false},
+		{"fccompile.exe", []string{"-compiler", "x"}, false},
+		{"fccompile_external.exe", []string{"-ver"}, true},
 	}
 	for _, tc := range cases {
 		if got := isSlotInvocation(tc.argv0, tc.args); got != tc.want {
