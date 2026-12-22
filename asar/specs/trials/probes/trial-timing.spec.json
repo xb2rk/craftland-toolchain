@@ -17,13 +17,13 @@
           "count": 1
         },
         {
-          "find": "this.LogComplierVersion.bind(this));if(m===Ha.rW){await this.compileHelper.HandleAfterCompileSuccess(),this.cachedFccDataAssembly=null",
-          "replace": "this.LogComplierVersion.bind(this));globalThis.__fcCompilerMark?.(fcTrace,'resolved',{success:m===Ha.rW});if(m===Ha.rW){await this.compileHelper.HandleAfterCompileSuccess(),globalThis.__fcCompilerMark?.(fcTrace,'ready'),this.cachedFccDataAssembly=null",
+          "find": "this.LogComplierVersion.bind(this));if(m===Ha.rW){this._fcSig=_sig;await this.compileHelper.HandleAfterCompileSuccess(),this.cachedFccDataAssembly=null",
+          "replace": "this.LogComplierVersion.bind(this));globalThis.__fcCompilerMark?.(fcTrace,'resolved',{success:m===Ha.rW});if(m===Ha.rW){this._fcSig=_sig;await this.compileHelper.HandleAfterCompileSuccess(),globalThis.__fcCompilerMark?.(fcTrace,'ready'),this.cachedFccDataAssembly=null",
           "count": 1
         },
         {
-          "find": "let o;try{o=(0,iN.spawn)(e,t,a)}catch(l){return console.error(l),Promise.resolve(Ha.zj)}if(!o)return Promise.resolve(Ha.zj);o.stdout.setEncoding(\"utf8\")",
-          "replace": "const fcKind=a?.env?.FCC_BUILD_KIND,fcId=(fcKind==='preview'||fcKind==='editor')&&!t.includes('-c')?a.env.FCC_TRACE_ID:undefined,fcMark=(event,extra)=>globalThis.__fcCompilerMark?.(fcId,event,extra);let o,fcFirst=false;fcMark('request');try{o=(0,iN.spawn)(e,t,a)}catch(l){fcMark('spawnFailed');return console.error(l),Promise.resolve(Ha.zj)}if(!o){fcMark('spawnFailed');return Promise.resolve(Ha.zj)}fcMark('spawn',{wrapperPid:o.pid});o.stdout.setEncoding(\"utf8\")",
+          "find": "let o;try{o=(0,iN.spawn)(e,t,a)}catch(l){return console.error(l),Promise.resolve(Ha.zj)}if(!o)return Promise.resolve(Ha.zj);this._fcChild=o,o.stdout.setEncoding(\"utf8\")",
+          "replace": "const fcKind=a?.env?.FCC_BUILD_KIND,fcId=(fcKind==='preview'||fcKind==='editor')&&!t.includes('-c')?a.env.FCC_TRACE_ID:undefined,fcMark=(event,extra)=>globalThis.__fcCompilerMark?.(fcId,event,extra);let o,fcFirst=false;fcMark('request');try{o=(0,iN.spawn)(e,t,a)}catch(l){fcMark('spawnFailed');return console.error(l),Promise.resolve(Ha.zj)}if(!o){fcMark('spawnFailed');return Promise.resolve(Ha.zj)}fcMark('spawn',{wrapperPid:o.pid,argv:t.join(' ')});this._fcChild=o,o.stdout.setEncoding(\"utf8\")",
           "count": 1
         },
         {
@@ -42,8 +42,8 @@
           "count": 1
         },
         {
-          "find": "o.on(\"exit\",(async t=>{console.userLog(`fccompile exited with code ${t}`),i(),0===t?(await this.RefreshManifest(r),e(Ha.rW))",
-          "replace": "o.on(\"exit\",(async t=>{fcMark(\"exit\",{code:t,wrapperPid:o.pid});console.userLog(`fccompile exited with code ${t}`),i(),0===t?(await this.RefreshManifest(r),fcMark(\"manifest\"),e(Ha.rW))",
+          "find": "o.on(\"exit\",(async t=>{this._fcChild===o&&(this._fcChild=null),console.userLog(`fccompile exited with code ${t}`),i(),this._fcCanceled?e(Ha.C2):0===t?(await this.RefreshManifest(r),e(Ha.rW))",
+          "replace": "o.on(\"exit\",(async t=>{fcMark(\"exit\",{code:t,wrapperPid:o.pid});this._fcChild===o&&(this._fcChild=null),console.userLog(`fccompile exited with code ${t}`),i(),this._fcCanceled?e(Ha.C2):0===t?(await this.RefreshManifest(r),fcMark(\"manifest\"),e(Ha.rW))",
           "count": 1
         }
       ]
@@ -58,5 +58,10 @@
         }
       ]
     }
+  ],
+  "dependsOn": [
+    "ui-fc-killswitch",
+    "zz-release-route",
+    "ui-compile-signature-skip"
   ]
 }

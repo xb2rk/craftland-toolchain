@@ -57,11 +57,19 @@
           "count": 1
         },
         {
-          "find": "async CompileInternal(e=!1,t=!1){this.refreshFcProjFile();const a=t?null:this.readDirtyWords();",
-          "replace": "async CompileInternal(e=!1,t=!1,fcMode='editor'){this.refreshFcProjFile();const a=t&&\"string\"!=typeof t?null:this.readDirtyWords();if(\"string\"==typeof t&&\"editor\"==fcMode)fcMode=t;",
+          "find": "async CompileInternal(e=!1,t=!1){if(this._fcChild)return Promise.resolve(Ha.C2);",
+          "replace": "async CompileInternal(e=!1,t=!1,fcMode='editor'){if(this._fcChild)return Promise.resolve(Ha.C2);",
+          "count": 1
+        },
+        {
+          "find": "const a=t?null:this.readDirtyWords();try{Oi.ik.DeleteDirectory(this.compiledOutputPath)",
+          "replace": "const a=t&&\"string\"!=typeof t?null:this.readDirtyWords();if(\"string\"==typeof t&&\"editor\"==fcMode)fcMode=t;try{Oi.ik.DeleteDirectory(this.compiledOutputPath)",
           "count": 1
         }
       ]
     }
+  ],
+  "dependsOn": [
+    "ui-fc-killswitch"
   ]
 }

@@ -1,0 +1,29 @@
+{
+  "id": "gv-localdb-harden",
+  "title": "Gameview LocalDB hardening: atomic tmp+rename writes, dirty-tracked flushLocalDB on beforeunload/visibility-hidden, guarded JSON.parse with corrupt-file quarantine.",
+  "risk": "medium",
+  "status": "trial",
+  "kind": "static-text",
+  "files": [
+    {
+      "path": "name:gameview",
+      "replacements": [
+        {
+          "find": "class Qi{constructor(e){this.clientIndex=e,this.projFolder=\"\",this.mapLocalDB=new Map,this.clientIndex=e}",
+          "replace": "class Qi{constructor(e){this.clientIndex=e,this.projFolder=\"\",this.mapLocalDB=new Map,this.clientIndex=e,this.__fcDirty=new Set;try{const __fl=()=>{try{this.flushLocalDB()}catch(_){}};window.addEventListener(\"beforeunload\",__fl);document.addEventListener(\"visibilitychange\",()=>{if(document.hidden)__fl()})}catch(_){}}",
+          "count": 1
+        },
+        {
+          "find": "saveLocalDB(e,t){if(t){const i=p.V.Get(Rt.Ol),n=this.getDBPath(e);this.mapLocalDB.set(e,t);let s=ii.i.UGCLocalNormalTable.decode(t);return i.WriteFileSync(n,JSON.stringify(s,null,2)),!0}}",
+          "replace": "saveLocalDB(e,t){if(t){this.mapLocalDB.set(e,t);try{this.__fcDirty&&this.__fcDirty.add(e)}catch(_){}return this.flushLocalDB(e)}}flushLocalDB(e){try{const i=p.V.Get(Rt.Ol);const doOne=(k)=>{try{const t=this.mapLocalDB.get(k);if(!t)return!1;const n=this.getDBPath(k);let s=ii.i.UGCLocalNormalTable.decode(t);const data=JSON.stringify(s,null,2);let done=!1;try{const tmp=n+\".fc-tmp\";i.WriteFileSync(tmp,data);if(i.ExistsSync&&i.ExistsSync(tmp)){if(i.RenameSync)i.RenameSync(tmp,n);else i.WriteFileSync(n,data);done=!0;if(i.ExistsSync&&i.ExistsSync(tmp))try{i.DeleteSync(tmp)}catch(_){}}}catch(_){}if(!done)try{i.WriteFileSync(n,data);done=!0}catch(_){}if(done){try{this.__fcDirty&&this.__fcDirty.delete(k)}catch(_){}}return done}catch(_){return!1}};if(void 0!==e)return doOne(e);let ok=!0;const keys=this.__fcDirty&&this.__fcDirty.size?Array.from(this.__fcDirty):Array.from(this.mapLocalDB.keys());for(const k of keys)if(!doOne(k))ok=!1;return ok}catch(_){return!1}}",
+          "count": 1
+        },
+        {
+          "find": "loadToCache(e){const t=p.V.Get(Rt.Ol),i=this.getDBPath(e);let n=t.ReadFileSync(i,\"utf-8\");if(n&&n.length>0){let t=JSON.parse(n),i=ii.i.UGCLocalNormalTable.encode(t).finish();return this.mapLocalDB.set(e,i),i}return null}",
+          "replace": "loadToCache(e){try{const t=p.V.Get(Rt.Ol),i=this.getDBPath(e);let n=t.ReadFileSync(i,\"utf-8\");if(n&&n.length>0){let t=JSON.parse(n),i2=ii.i.UGCLocalNormalTable.encode(t).finish();return this.mapLocalDB.set(e,i2),i2}}catch(err){try{console.error(\"[localdb] corrupt cache quarantined\",err);const t2=p.V.Get(Rt.Ol),p2=this.getDBPath(e);t2.RenameSync&&t2.RenameSync(p2,p2+\".corrupt-\"+Date.now())}catch(_){}}return null}",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

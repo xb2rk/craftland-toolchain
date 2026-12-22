@@ -1,0 +1,33 @@
+{
+  "id": "sig-probe",
+  "title": "Trial probe: log signature-skip hit/miss with segment lengths to TEMP/fc-sig-probe.log. Trial only, never production.",
+  "risk": "low",
+  "status": "trial",
+  "kind": "static-text",
+  "dependsOn": [
+    "ui-compile-signature-skip",
+    "trial-timing"
+  ],
+  "files": [
+    {
+      "path": "name:editorview",
+      "replacements": [
+        {
+          "find": "const _sig=(()=>{try{const _fh=(s)=>{let h=0x811c9dc5;",
+          "replace": "globalThis.__fcSigLog=(m)=>{try{require(\"fs\").appendFileSync(require(\"path\").join(require(\"os\").tmpdir(),\"fc-sig-probe.log\"),new Date().toISOString()+\" \"+m+\"\\n\")}catch(_){}};const _sig=(()=>{try{const _fh=(s)=>{let h=0x811c9dc5;",
+          "count": 1
+        },
+        {
+          "find": "if(_sig&&this._fcSig===_sig&&rV.existsSync(Pi.join(this.compiledOutputPath,Oo.jG.ManifestName))",
+          "replace": "if(__fcSigLog(\"check e=\"+e+\" t=\"+t+\" hit=\"+(_sig&&this._fcSig===_sig)+\" segs=\"+(_sig?_sig.split(\"~\").slice(1).join(\"|\"):\"null\")),_sig&&this._fcSig===_sig&&rV.existsSync(Pi.join(this.compiledOutputPath,Oo.jG.ManifestName))",
+          "count": 1
+        },
+        {
+          "find": "if(m===Ha.rW){this._fcSig=_sig;await this.compileHelper.HandleAfterCompileSuccess(),",
+          "replace": "if(m===Ha.rW){__fcSigLog(\"store segs=\"+(_sig?_sig.split(\"~\").slice(1).join(\"|\"):\"null\"));this._fcSig=_sig;await this.compileHelper.HandleAfterCompileSuccess(),",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

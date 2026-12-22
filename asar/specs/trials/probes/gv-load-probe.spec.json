@@ -1,0 +1,34 @@
+{
+  "id": "gv-load-probe",
+  "title": "Trial probe: log gameview load-feedback events (nd progress / gc joining) with timestamps to TEMP/fc-gv-load.log to capture the occasional in-game 0% loading stall. Trial only, never production.",
+  "risk": "low",
+  "status": "trial",
+  "kind": "static-text",
+  "files": [
+    {
+      "path": "name:gameview",
+      "replacements": [
+        {
+          "find": "(()=>{var e={363:(e,t,i)=>{",
+          "replace": "globalThis.__fcLog=(m)=>{try{require(\"fs\").appendFileSync(require(\"path\").join(require(\"os\").tmpdir(),\"fc-gv-load.log\"),new Date().toISOString()+\" \"+m+\"\\n\")}catch(_){}};\n(()=>{var e={363:(e,t,i)=>{",
+          "count": 1
+        },
+        {
+          "find": "setupGameViewLoadFeedback(){try{",
+          "replace": "setupGameViewLoadFeedback(){__fcLog(\"setup armed bridge=\"+(this.gameViewDebugBridge?\"yes\":\"null\"));try{",
+          "count": 1
+        },
+        {
+          "find": "(e=>{this.gameViewDebugBridge?.setUnityProgress(e)})",
+          "replace": "(e=>{if(e!==globalThis.__fcLastNd){globalThis.__fcLastNd=e;__fcLog(\"nd=\"+JSON.stringify(e).slice(0,160)+\" bridge=\"+(this.gameViewDebugBridge?\"yes\":\"null\"))}this.gameViewDebugBridge?.setUnityProgress(e)})",
+          "count": 1
+        },
+        {
+          "find": "(e=>{!1===e&&this.gameViewDebugBridge?.setJoining(\"Unity loaded, joining match\")})",
+          "replace": "(e=>{__fcLog(\"gc=\"+JSON.stringify(e)+\" bridge=\"+(this.gameViewDebugBridge?\"yes\":\"null\"));!1===e&&this.gameViewDebugBridge?.setJoining(\"Unity loaded, joining match\")})",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

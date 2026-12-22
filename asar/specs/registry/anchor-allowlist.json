@@ -203,6 +203,18 @@
       "path": "name:common~EGD",
       "findSha256": "266395c860991f72807552140a6d3005e09a27c66efb04adc4a7489e1f420c6f",
       "reason": "grandfathered short anchor at B7 introduction: Apply enforces the exact occurrence count in the resolved target chunk and the duplicate scan guards cross-chunk copies; broaden this anchor on its next spec edit"
+    },
+    {
+      "specId": "gv-load-probe",
+      "path": "name:gameview",
+      "findSha256": "9ddcfa892178670980cdcdd0021bceeddf8bfc7ab422be5e730b3da4533a20c2",
+      "reason": "Trial probe helper definition must precede the gameview webpack chunk body; exact-once presence in the gameview leaf is enforced by Apply (same anchor family as the loader bootstrap entry)."
+    },
+    {
+      "specId": "gv-load-probe",
+      "path": "name:gameview",
+      "findSha256": "130ce441688b7050da71d56da0201fb3a6077e2aae3c6aad6f3f35a20989214e",
+      "reason": "Trial-only probe hook at the load-feedback setup entry; broadening would span the whole relay closure. Exact-once enforced by Apply."
     }
   ]
 }
