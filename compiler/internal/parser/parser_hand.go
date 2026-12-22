@@ -24,7 +24,7 @@ func (HandSource) Parse(text string) (*syntax.Node, int) {
 			ch0 = append(ch0, t)
 		}
 	}
-	p := &handParser{toks: ch0}
+	p := &handParser{toks: ch0, genericFirst: true}
 	root := p.sourceFile()
 	return root, lexErrs + p.errs
 }
@@ -33,18 +33,72 @@ type handParser struct {
 	toks []HandToken
 	pos  int
 	errs int
-	// braceIsBlock marks expression contexts directly followed by a
-	// codeBlock (if/while/for heads): a following '{' belongs to the
-	// block, so a bare identifier there is not a tuple-literal type.
-	braceIsBlock bool
+	// genericFirst selects the generic-postfix reading of '<' over
+	// the comparison reading during speculative expression parses
+	// (see parseExprRetry); it is reset to true between retries.
+	genericFirst bool
+	// noTuplePrefix disallows tuple-literal type prefixes while
+	// reparsing if/while/for heads, where a '{' after the condition
+	// head belongs to the codeBlock.
+	noTuplePrefix bool
 }
 
-// withBlockBrace runs fn with the braceIsBlock flag set, restoring after.
-func (p *handParser) withBlockBrace(v bool, fn func()) {
-	save := p.braceIsBlock
-	p.braceIsBlock = v
+// Follow sets for expression retry acceptance, derived from the
+// grammar contexts that consume the expression afterwards.
+var (
+	followTerm         = map[int]bool{TokSEMI: true, TokEOS: true, TokEOF: true, TokRCURLY: true}
+	followCommaRParen  = map[int]bool{TokCOMMA: true, TokRPAREN: true}
+	followCommaRCurly  = map[int]bool{TokCOMMA: true, TokRCURLY: true}
+	followRParen       = map[int]bool{TokRPAREN: true}
+	followRBracket     = map[int]bool{TokRBRACKET: true}
+	followColon        = map[int]bool{TokCOLON: true}
+	followComma        = map[int]bool{TokCOMMA: true}
+	followLCurly       = map[int]bool{TokLCURLY: true}
+	followCommaLCurly  = map[int]bool{TokCOMMA: true, TokLCURLY: true, TokRPAREN: true}
+	followLCurlyRParen = map[int]bool{TokLCURLY: true, TokRPAREN: true}
+)
+
+var followStatement = func() map[int]bool {
+	m := map[int]bool{TokPLUSPLUS: true, TokMINUSMINUS: true, TokASSIGN: true}
+	for t := range followTerm {
+		m[t] = true
+	}
+	for t := range compoundAssignTypes {
+		m[t] = true
+	}
+	return m
+}()
+
+// parseExprRetry parses an expression under the uniform ambiguity
+// procedure: try the generic-postfix reading of '<' first (ANTLR
+// alternative order); if the parse does not finish cleanly at a
+// follow token, rewind and reparse with the comparison reading.
+// Nested entry points retry independently against their own follow
+// sets. Only genuinely ambiguous inputs (both readings complete
+// cleanly) can diverge from ANTLR's simulation tie-break.
+func (p *handParser) parseExprRetry(follow map[int]bool) *syntax.Node {
+	savePos, saveErrs := p.pos, p.errs
+	p.genericFirst = true
+	n := p.parseExpression(0)
+	if p.errs == saveErrs && follow[p.cur().Type] {
+		return n
+	}
+	p.pos, p.errs = savePos, saveErrs
+	p.genericFirst = false
+	n = p.parseExpression(0)
+	p.genericFirst = true
+	return n
+}
+
+// withTupleAllowed runs fn with tuple-literal prefixes allowed,
+// restoring the enclosing noTuplePrefix state afterwards. Used when
+// entering nested contexts (parens, call arguments, indexes, brace
+// literals) inside a reparsed condition head.
+func (p *handParser) withTupleAllowed(fn func()) {
+	save := p.noTuplePrefix
+	p.noTuplePrefix = false
 	fn()
-	p.braceIsBlock = save
+	p.noTuplePrefix = save
 }
 
 func (p *handParser) cur() HandToken {
@@ -331,7 +385,7 @@ func (p *handParser) vectorV() *syntax.Node {
 func (p *handParser) braceBody(body func(p *handParser) *syntax.Node) []*syntax.Node {
 	var children []*syntax.Node
 	if !p.at(TokRCURLY) {
-		p.withBlockBrace(false, func() { children = append(children, body(p)) })
+		p.withTupleAllowed(func() { children = append(children, body(p)) })
 	}
 	if p.at(TokCOMMA) {
 		children = append(children, termOf(p.advance()), p.eos())
@@ -342,7 +396,7 @@ func (p *handParser) braceBody(body func(p *handParser) *syntax.Node) []*syntax.
 func (p *handParser) literalList() []*syntax.Node {
 	var children []*syntax.Node
 	for {
-		children = append(children, p.parseExpression(0))
+		children = append(children, p.parseExprRetry(followCommaRCurly))
 		if !p.at(TokCOMMA) || p.peek(1).Type == TokRCURLY {
 			break
 		}
@@ -409,7 +463,7 @@ func (p *handParser) tupleNamedFieldList() []*syntax.Node {
 }
 
 func (p *handParser) tupleNamedField() *syntax.Node {
-	return ruleNode(syntax.KindTupleNamedField, p.qualifiedIdent(), p.expect(TokASSIGN), p.parseExpression(0))
+	return ruleNode(syntax.KindTupleNamedField, p.qualifiedIdent(), p.expect(TokASSIGN), p.parseExprRetry(followCommaRCurly))
 }
 
 func (p *handParser) mapV() *syntax.Node {
@@ -438,13 +492,13 @@ func (p *handParser) mapLiteralList() []*syntax.Node {
 }
 
 func (p *handParser) mapLiteralListItem() *syntax.Node {
-	return ruleNode(syntax.KindMapLiteralListItem, p.parseExpression(0), p.expect(TokCOLON), p.parseExpression(0))
+	return ruleNode(syntax.KindMapLiteralListItem, p.parseExprRetry(followColon), p.expect(TokCOLON), p.parseExprRetry(followCommaRCurly))
 }
 
 func (p *handParser) locStrV() *syntax.Node {
 	return ruleNode(syntax.KindLocStrV,
 		p.expect(TokLOCSTRING), p.expect(TokLCURLY),
-		p.parseExpression(0), p.expect(TokCOMMA), p.listV(), p.expect(TokRCURLY))
+		p.parseExprRetry(followComma), p.expect(TokCOMMA), p.listV(), p.expect(TokRCURLY))
 }
 
 // braceLiteralKind classifies a bare {...} operand by scanning the
@@ -510,7 +564,7 @@ func (p *handParser) operand() *syntax.Node {
 		return p.at(TokLCURLY)
 	}):
 		return ruleNode(syntax.KindOperand, p.mapV())
-	case !p.braceIsBlock && p.atTupleLiteralTypeStart():
+	case !p.noTuplePrefix && p.atTupleLiteralTypeStart():
 		return ruleNode(syntax.KindOperand, p.tupleV())
 	case p.atBasicLitStart():
 		return ruleNode(syntax.KindOperand, p.basicLit())
@@ -642,6 +696,9 @@ func (p *handParser) binaryOp() (prec int, shift bool) {
 // tryGenericPostfix speculatively parses `< domainType (, domainType)* >`.
 // On success it returns the consumed children (without the left operand).
 func (p *handParser) tryGenericPostfix() ([]*syntax.Node, bool) {
+	if !p.genericFirst {
+		return nil, false
+	}
 	savePos, saveErrs := p.pos, p.errs
 	var children []*syntax.Node
 	children = append(children, termOf(p.advance()))
@@ -650,13 +707,6 @@ func (p *handParser) tryGenericPostfix() ([]*syntax.Node, bool) {
 		before := p.errs
 		dt := p.domainType()
 		if p.errs != before {
-			ok = false
-			break
-		}
-		// ANTLR's prediction rejects the generic reading when the
-		// type argument is itself a generic type (a<List<int>> parses
-		// as comparisons with an inner generic postfix).
-		if isNestedGenericType(dt) {
 			ok = false
 			break
 		}
@@ -669,58 +719,15 @@ func (p *handParser) tryGenericPostfix() ([]*syntax.Node, bool) {
 	}
 	if ok && p.at(TokGREATER) {
 		children = append(children, termOf(p.advance()))
-		// Reject the generic reading when an operand-start token
-		// follows: ANTLR's prediction then prefers the comparison
-		// reading (a < b > c), since the generic path cannot continue.
-		if p.atOperandStartReject() && !(p.braceIsBlock && p.at(TokLCURLY)) {
-			p.pos, p.errs = savePos, saveErrs
-			return nil, false
-		}
 		return children, true
 	}
 	p.pos, p.errs = savePos, saveErrs
 	return nil, false
 }
 
-// atOperandStartReject reports whether the current token can only
-// start a new operand (not continue an expression), which rules out
-// the generic-postfix reading that ends just before it.
-func (p *handParser) atOperandStartReject() bool {
-	switch p.cur().Type {
-	case TokTYPEOF, TokTHISENTITY, TokGLOBALENTITY, TokLCURLY, TokLOCSTRING,
-		TokNILLIT, TokTRUE, TokFALSE, TokDECIMALLIT, TokBINARYLIT, TokOCTALLIT,
-		TokHEXLIT, TokIMAGINARYLIT, TokRUNELIT, TokFLOATLIT, TokHEXFLOATLIT,
-		TokRAWSTRING, TokINTERPRETEDSTRING, TokCOLORHEX,
-		TokVECTOR2, TokVECTOR3, TokQUATERNION, TokEXCLAMATION, TokBITNOT:
-		return true
-	}
-	return p.atGeneralIdent()
-}
-
-// isNestedGenericType reports whether dt's type_ is a reserved-word
-// generic form (listT/mapT/entityT) rather than a plain type.
-func isNestedGenericType(dt *syntax.Node) bool {
-	if dt == nil || len(dt.Children) == 0 {
-		return false
-	}
-	typ := dt.Children[len(dt.Children)-1]
-	if typ.Kind != syntax.KindType || len(typ.Children) == 0 {
-		return false
-	}
-	rw := typ.Children[0]
-	if rw.Kind != syntax.KindTypeReservedWord || len(rw.Children) == 0 {
-		return false
-	}
-	switch rw.Children[0].Kind {
-	case syntax.KindListT, syntax.KindMapT, syntax.KindEntityT:
-		return true
-	}
-	return false
-}
-
 func (p *handParser) callArguments() []*syntax.Node {
 	children := []*syntax.Node{p.expect(TokLPAREN)}
-	p.withBlockBrace(false, func() { p.callArgumentList(&children) })
+	p.withTupleAllowed(func() { p.callArgumentList(&children) })
 	children = append(children, p.expect(TokRPAREN))
 	return children
 }
@@ -744,13 +751,13 @@ func (p *handParser) callArgument() *syntax.Node {
 	if p.at(TokOUT) && p.peek(1).Type == TokVAR {
 		return ruleNode(syntax.KindOutVarArgExpr, p.outVar(), p.qualifiedIdent())
 	}
-	return p.parseExpression(0)
+	return p.parseExprRetry(followCommaRParen)
 }
 
 func (p *handParser) indexRule() *syntax.Node {
 	lb := p.expect(TokLBRACKET)
 	var inner *syntax.Node
-	p.withBlockBrace(false, func() { inner = p.parseExpression(0) })
+	p.withTupleAllowed(func() { inner = p.parseExprRetry(followRBracket) })
 	return ruleNode(syntax.KindIndex, lb, inner, p.expect(TokRBRACKET))
 }
 
@@ -785,7 +792,7 @@ func (p *handParser) parsePrimary() *syntax.Node {
 		}
 		lp := termOf(p.advance())
 		var inner *syntax.Node
-		p.withBlockBrace(false, func() { inner = p.parseExpression(0) })
+		p.withTupleAllowed(func() { inner = p.parseExprRetry(followRParen) })
 		rp := p.expect(TokRPAREN)
 		return ruleNode(syntax.KindExpression, lp, inner, rp)
 	}
@@ -796,10 +803,9 @@ func (p *handParser) parsePrimary() *syntax.Node {
 
 func (p *handParser) expressionStmt() *syntax.Node {
 	// ANTLR always takes the expression alternative here; the
-	// parenthesized form is expression's own paren alternative.
-	var inner *syntax.Node
-	p.withBlockBrace(true, func() { inner = p.parseExpression(0) })
-	return ruleNode(syntax.KindExpressionStmt, inner)
+	// parenthesized form is expression's own paren alternative. The
+	// retry follow set is the codeBlock opener (grammar FOLLOW).
+	return ruleNode(syntax.KindExpressionStmt, p.parseExprRetry(followLCurly))
 }
 
 func (p *handParser) codeBlock() *syntax.Node {
@@ -866,7 +872,7 @@ func (p *handParser) canStartExpression() bool {
 func (p *handParser) returnStmt() *syntax.Node {
 	children := []*syntax.Node{termOf(p.advance())}
 	if p.canStartExpression() {
-		children = append(children, p.parseExpression(0))
+		children = append(children, p.parseExprRetry(followTerm))
 	}
 	return ruleNode(syntax.KindReturnStmt, children...)
 }
@@ -888,7 +894,7 @@ func (p *handParser) assignRHS() *syntax.Node {
 	if p.atAnonFuncStart() {
 		return p.anonFuncDecl()
 	}
-	return p.parseExpression(0)
+	return p.parseExprRetry(followTerm)
 }
 
 func (p *handParser) anonFuncDecl() *syntax.Node {
@@ -911,21 +917,21 @@ func (p *handParser) exprStatement() *syntax.Node {
 		prefix = append(prefix, termOf(p.advance()))
 		hasPrefix = true
 	}
-	e := p.parseExpression(0)
+	e := p.parseExprRetry(followStatement)
 	if !hasPrefix {
 		if p.atAny(TokPLUSPLUS, TokMINUSMINUS) {
 			return ruleNode(syntax.KindVarSelfModify, e, termOf(p.advance()))
 		}
 		if compoundAssignTypes[p.cur().Type] {
 			op := termOf(p.advance())
-			return ruleNode(syntax.KindVarModify, e, op, p.parseExpression(0))
+			return ruleNode(syntax.KindVarModify, e, op, p.parseExprRetry(followTerm))
 		}
 		if p.at(TokASSIGN) {
 			op := termOf(p.advance())
 			if p.atAnonFuncStart() {
 				return ruleNode(syntax.KindFuncPointModify, e, op, p.anonFuncDecl())
 			}
-			return ruleNode(syntax.KindVarModify, e, op, p.parseExpression(0))
+			return ruleNode(syntax.KindVarModify, e, op, p.parseExprRetry(followTerm))
 		}
 	}
 	if isCallShape(e) {
@@ -965,24 +971,50 @@ func (p *handParser) ifStmt() *syntax.Node {
 }
 
 func (p *handParser) ifBranchStmt() *syntax.Node {
-	return ruleNode(syntax.KindIfBranchStmt, p.expect(TokIF), p.expressionStmt(), p.codeBlock())
+	savePos, saveErrs := p.pos, p.errs
+	ifTok := p.expect(TokIF)
+	head := p.expressionStmt()
+	block := p.codeBlock()
+	if p.errs == saveErrs {
+		return ruleNode(syntax.KindIfBranchStmt, ifTok, head, block)
+	}
+	// The '{' after the head may have been eaten as a tuple literal:
+	// reparse the head with tuple prefixes disallowed (the codeBlock
+	// itself is unaffected).
+	p.pos, p.errs = savePos, saveErrs
+	p.noTuplePrefix = true
+	ifTok = p.expect(TokIF)
+	head = p.expressionStmt()
+	p.noTuplePrefix = false
+	block = p.codeBlock()
+	return ruleNode(syntax.KindIfBranchStmt, ifTok, head, block)
 }
 
 func (p *handParser) forStmt() *syntax.Node {
-	return ruleNode(syntax.KindForStmt, p.expect(TokFOR), p.forExpressionStmt(), p.codeBlock())
+	savePos, saveErrs := p.pos, p.errs
+	forTok := p.expect(TokFOR)
+	head := p.forExpressionStmt()
+	block := p.codeBlock()
+	if p.errs == saveErrs {
+		return ruleNode(syntax.KindForStmt, forTok, head, block)
+	}
+	p.pos, p.errs = savePos, saveErrs
+	p.noTuplePrefix = true
+	forTok = p.expect(TokFOR)
+	head = p.forExpressionStmt()
+	p.noTuplePrefix = false
+	block = p.codeBlock()
+	return ruleNode(syntax.KindForStmt, forTok, head, block)
 }
 
 func (p *handParser) forExpressionStmt() *syntax.Node {
 	if p.at(TokLPAREN) {
 		lp := termOf(p.advance())
-		var inner *syntax.Node
-		p.withBlockBrace(false, func() { inner = p.forExpression() })
+		inner := p.forExpression()
 		rp := p.expect(TokRPAREN)
 		return ruleNode(syntax.KindForExpressionStmt, lp, inner, rp)
 	}
-	var inner *syntax.Node
-	p.withBlockBrace(true, func() { inner = p.forExpression() })
-	return ruleNode(syntax.KindForExpressionStmt, inner)
+	return ruleNode(syntax.KindForExpressionStmt, p.forExpression())
 }
 
 func (p *handParser) forExpression() *syntax.Node {
@@ -991,21 +1023,34 @@ func (p *handParser) forExpression() *syntax.Node {
 		comma := termOf(p.advance())
 		q2 := p.qualifiedIdent()
 		inTok := p.expect(TokIN)
-		return ruleNode(syntax.KindForExpression, ruleNode(syntax.KindRangeClause, q1, comma, q2, inTok, p.parseExpression(0)))
+		return ruleNode(syntax.KindForExpression, ruleNode(syntax.KindRangeClause, q1, comma, q2, inTok, p.parseExprRetry(followLCurlyRParen)))
 	}
 	assign := p.expect(TokASSIGN)
-	e1 := p.parseExpression(0)
+	e1 := p.parseExprRetry(followComma)
 	comma := p.expect(TokCOMMA)
-	e2 := p.parseExpression(0)
+	e2 := p.parseExprRetry(followCommaLCurly)
 	children := []*syntax.Node{q1, assign, e1, comma, e2}
 	if p.at(TokCOMMA) {
-		children = append(children, termOf(p.advance()), p.parseExpression(0))
+		children = append(children, termOf(p.advance()), p.parseExprRetry(followLCurlyRParen))
 	}
 	return ruleNode(syntax.KindForExpression, ruleNode(syntax.KindForClause, children...))
 }
 
 func (p *handParser) whileStmt() *syntax.Node {
-	return ruleNode(syntax.KindWhileStmt, p.expect(TokWHILE), p.expressionStmt(), p.codeBlock())
+	savePos, saveErrs := p.pos, p.errs
+	whileTok := p.expect(TokWHILE)
+	head := p.expressionStmt()
+	block := p.codeBlock()
+	if p.errs == saveErrs {
+		return ruleNode(syntax.KindWhileStmt, whileTok, head, block)
+	}
+	p.pos, p.errs = savePos, saveErrs
+	p.noTuplePrefix = true
+	whileTok = p.expect(TokWHILE)
+	head = p.expressionStmt()
+	p.noTuplePrefix = false
+	block = p.codeBlock()
+	return ruleNode(syntax.KindWhileStmt, whileTok, head, block)
 }
 
 // --- graph members ---
