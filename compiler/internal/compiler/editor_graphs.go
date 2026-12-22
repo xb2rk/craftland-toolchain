@@ -3,6 +3,7 @@ package compiler
 import (
 	"fmt"
 
+	"craftland/compiler/internal/bind"
 	wire "craftland/compiler/internal/compwire"
 	"craftland/compiler/internal/loader"
 )
@@ -18,19 +19,19 @@ func (c *graphCtx) bindEditorGraphField(local, name string) (loader.EditorGraph,
 	}
 	var picked loader.EditorGraph
 	r := c.declarations()
-	for _, im := range r.imports[r.sourceModule(c.file)] {
-		if im.Ident == "" {
+	for _, im := range r.ProjectImports(r.SourceModule(c.file)) {
+		if im.Import.Ident == "" {
 			continue
 		}
-		alias := im.Alias
+		alias := im.Import.Alias
 		if alias == "" {
-			alias = im.Ident
+			alias = im.Import.Ident
 		}
 		if alias != local {
 			continue
 		}
-		g := e.Graphs[loader.SymbolSite(im.module.path, im.Ident)]
-		if picked.ID != "" || g.ID == "" || im.module.origin != editorDeclaration {
+		g := e.Graphs[loader.SymbolSite(im.Module.Path, im.Import.Ident)]
+		if picked.ID != "" || g.ID == "" || im.Module.Origin != bind.EditorDeclaration {
 			return loader.EditorGraph{}, loader.EditorGraphField{}, false
 		}
 		picked = g

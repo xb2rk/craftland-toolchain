@@ -1,6 +1,7 @@
 package compiler
 
 import (
+	"craftland/compiler/internal/bind"
 	irpkg "craftland/compiler/internal/ir"
 	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/syntax"
@@ -18,7 +19,7 @@ func bindBuiltinPropertyNames(bs *loader.BuiltinSymbol, ids bindings) error {
 }
 
 func (c *graphCtx) bindBuiltinProperty(text, member, pos string, host irpkg.TypedOperand) (irpkg.PropertyIR, bool) {
-	qualifier, owner := qualifiedDeclaration(text)
+	qualifier, owner := bind.QualifiedDeclaration(text)
 	if c.alloc.Types[owner] != 0 {
 		return irpkg.PropertyIR{}, false
 	}
@@ -27,13 +28,13 @@ func (c *graphCtx) bindBuiltinProperty(text, member, pos string, host irpkg.Type
 	}
 	var visible, prelude []loader.BuiltinProperty
 	registry := c.declarations()
-	from := registry.sourceModule(c.file)
+	from := registry.SourceModule(c.file)
 	for _, p := range c.bs.Properties[owner+"."+member] {
 		if c.bs.PropertyNames[p.ID] == "" {
 			continue
 		}
 		imported := qualifier == "" && p.Library == "StdLibrary.fcc" ||
-			registry.visible(from, declarationModule{builtinDeclaration, p.Library}, qualifier, owner)
+			registry.Visible(from, bind.DeclarationModule{Origin: bind.BuiltinDeclaration, Path: p.Library}, qualifier, owner)
 		if imported {
 			visible = append(visible, p)
 		} else if qualifier == "" {

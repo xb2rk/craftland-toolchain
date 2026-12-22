@@ -1,6 +1,7 @@
 package compiler
 
 import (
+	"craftland/compiler/internal/bind"
 	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/syntax"
 )
@@ -15,11 +16,11 @@ func (c *graphCtx) listenerID(qualifier, name string, params []syntax.Param) (ui
 	module := ""
 	if qualifier != "" {
 		r := c.declarations()
-		target := r.qualifiedImport(r.sourceModule(c.file), qualifier, name)
-		if target.origin != builtinDeclaration {
+		target := r.QualifiedImport(r.SourceModule(c.file), qualifier, name)
+		if target.Origin != bind.BuiltinDeclaration {
 			return 0, false
 		}
-		module = target.path
+		module = target.Path
 	}
 	var selected loader.ListenerSignature
 	for _, candidate := range c.bs.Listeners[name] {

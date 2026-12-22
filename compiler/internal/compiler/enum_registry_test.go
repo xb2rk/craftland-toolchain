@@ -8,6 +8,7 @@ import (
 	"slices"
 	"testing"
 
+	"craftland/compiler/internal/bind"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/generation"
 )
@@ -49,12 +50,12 @@ func TestParityBuiltinEnumRegistryWithReviewedProfile(t *testing.T) {
 	if err := json.Unmarshal(raw, &mirror); err != nil {
 		t.Fatal(err)
 	}
-	r := newDeclarationRegistry(nil, bs, nil)
+	r := bind.NewDeclarationRegistry(nil, bs, nil)
 	extracted := map[string]dialect.EnumValue{}
 	for _, space := range mirror.FileSpaces {
 		file := filepath.Base(space.Path)
 		for _, en := range space.Symbol.Enums {
-			d, ok := r.external(file, builtinDeclaration, "enum", en.Name, false)
+			d, ok := r.External(file, bind.BuiltinDeclaration, "enum", en.Name, false)
 			if !ok || d.ElementType == "" {
 				continue
 			}
@@ -62,9 +63,9 @@ func TestParityBuiltinEnumRegistryWithReviewedProfile(t *testing.T) {
 			if carrier == 0 {
 				t.Fatalf("%s %s has no carrier ID for %s", file, en.Name, d.ElementType)
 			}
-			members := r.members[d]
+			members := r.MembersOf(d)
 			for _, item := range en.Items {
-				fields := members[declarationKey{"enum-member", item.Name}]
+				fields := members[bind.DeclarationKey{Kind: "enum-member", Name: item.Name}]
 				if len(fields) != 1 || fields[0].InitText != "" {
 					continue
 				}

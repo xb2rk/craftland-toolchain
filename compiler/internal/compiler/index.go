@@ -132,7 +132,7 @@ func buildSourceIndex(ctx context.Context, root string, sources []contract.Sourc
 
 	// Workers produce file-local trees only. Identity allocation still consumes
 	// the same ordered index, independent of when any worker finishes.
-	idx := &ProjectIndex{Files: make(map[string]*syntax.FileIndex, len(sources)), Order: make([]string, 0, len(sources)), profile: profile}
+	idx := &ProjectIndex{ProjectIndex: syntax.ProjectIndex{Files: make(map[string]*syntax.FileIndex, len(sources)), Order: make([]string, 0, len(sources))}, profile: profile}
 	for i, source := range sources {
 		if failures[i] != nil {
 			return nil, failures[i]

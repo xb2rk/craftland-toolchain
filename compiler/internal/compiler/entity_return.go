@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"craftland/compiler/internal/bind"
 	wire "craftland/compiler/internal/compwire"
 	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/syntax"
@@ -31,7 +32,7 @@ func (c *graphCtx) entityReturnBinding(t syntax.SourceType, e *loader.EditorSnap
 		}
 		return "runtime:entity:" + decl.File + "#" + decl.Name, id
 	}
-	qualifier, name := qualifiedDeclaration(owner)
+	qualifier, name := bind.QualifiedDeclaration(owner)
 	var id uint64
 	if qualifier == "" {
 		if c.bs.Components[name] {
@@ -41,10 +42,10 @@ func (c *graphCtx) entityReturnBinding(t syntax.SourceType, e *loader.EditorSnap
 		}
 	} else {
 		r := c.declarations()
-		if d, ok := r.external(t.File, builtinDeclaration, "component", owner, false); ok {
+		if d, ok := r.External(t.File, bind.BuiltinDeclaration, "component", owner, false); ok {
 			id = c.bs.ComponentMirror[d.File][name].ID
 		} else if e != nil {
-			if _, ok := r.external(t.File, editorDeclaration, "component", owner, false); ok {
+			if _, ok := r.External(t.File, bind.EditorDeclaration, "component", owner, false); ok {
 				id = e.Components[name]
 			}
 		}
@@ -90,7 +91,7 @@ func (c *graphCtx) returnTypeID(t syntax.SourceType) uint64 {
 		}
 	}
 	if c.builtinEnumStorage(file, typ) != 0 {
-		if d, ok := c.declarations().external(file, builtinDeclaration, "enum", typ, true); ok {
+		if d, ok := c.declarations().External(file, bind.BuiltinDeclaration, "enum", typ, true); ok {
 			id := c.bs.EnumsByFile[d.File][d.Name]
 			if id != 0 {
 				return id
