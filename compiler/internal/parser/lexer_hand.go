@@ -7,6 +7,10 @@ package parser
 
 import "unicode"
 
+// tokErrorSkip is an internal sentinel: skip n input bytes as a lexer
+// recognition error without emitting a token (ANTLR error recovery).
+const tokErrorSkip = -2
+
 // Token types mirror the FCGLexer vocabulary numbering.
 const (
 	TokEOF = -1
@@ -318,6 +322,11 @@ func LexHand(src string) ([]HandToken, int) {
 	var toks []HandToken
 	for l.pos < len(l.src) {
 		tok, n := l.next()
+		if tok.Type == tokErrorSkip {
+			l.advance(n)
+			l.errs++
+			continue
+		}
 		if n < 0 {
 			// Recognition error: ANTLR reports and skips one rune.
 			_, size := runeAt(src, l.pos)
@@ -388,6 +397,10 @@ func (l *handLexer) nextDefault() (HandToken, int) {
 		}
 		return HandToken{Type: TokTERMINATOR, Text: s[:n], Channel: 1, Line: l.line, Col: l.col}, n
 	case c == '/':
+		if len(s) >= 2 && s[1] == '*' && blockCommentLen(s) < 0 {
+			// Unterminated block comment: ANTLR consumes to EOF.
+			return HandToken{Type: tokErrorSkip}, len(s)
+		}
 		if n := blockCommentLen(s); n > 0 {
 			return HandToken{Type: TokCOMMENT, Text: s[:n], Channel: 1, Line: l.line, Col: l.col}, n
 		}
@@ -399,38 +412,37 @@ func (l *handLexer) nextDefault() (HandToken, int) {
 			return HandToken{Type: TokCOLORHEX, Text: s[:n], Line: l.line, Col: l.col}, n
 		}
 	case c == '"':
-		if n := interpretedStringLen(s); n > 0 {
+		if n, fail := interpretedStringLen(s); n > 0 {
 			return HandToken{Type: TokINTERPRETEDSTRING, Text: s[:n], Line: l.line, Col: l.col}, n
+		} else {
+			return HandToken{Type: tokErrorSkip}, failLen(fail)
 		}
-		return HandToken{}, -1
 	case c == '`':
-		if n := rawStringLen(s); n > 0 {
+		if n, fail := rawStringLen(s); n > 0 {
 			return HandToken{Type: TokRAWSTRING, Text: s[:n], Line: l.line, Col: l.col}, n
+		} else {
+			return HandToken{Type: tokErrorSkip}, failLen(fail)
 		}
-		return HandToken{}, -1
 	case c == '\'':
-		if n := runeLitLen(s); n > 0 {
+		if n, fail := runeLitLen(s); n > 0 {
 			return HandToken{Type: TokRUNELIT, Text: s[:n], Line: l.line, Col: l.col}, n
+		} else {
+			return HandToken{Type: tokErrorSkip}, failLen(fail)
 		}
-		return HandToken{}, -1
 	case c == '\\':
-		if n := byteEscapeLen(s); n > 0 {
+		if n, fail := byteEscapeLen(s); n > 0 {
+			// ANTLR tie-breaks \x and octal escapes to BYTE_VALUE
+			// (the HEX/OCTAL_BYTE_VALUE rules are unreachable duplicates).
 			typ := TokBYTEVALUE
-			switch s[1] {
-			case 'x':
-				typ = TokHEXBYTEVALUE
-			case 'u':
+			if s[1] == 'u' {
 				typ = TokLITTLEUVALUE
-			case 'U':
+			} else if s[1] == 'U' {
 				typ = TokBIGUVALUE
-			default:
-				if n >= 2 && s[1] >= '0' && s[1] <= '7' {
-					typ = TokOCTALBYTEVALUE
-				}
 			}
 			return HandToken{Type: typ, Text: s[:n], Line: l.line, Col: l.col}, n
+		} else {
+			return HandToken{Type: tokErrorSkip}, failLen(fail)
 		}
-		return HandToken{}, -1
 	case isDigitB(c) || (c == '.' && len(s) > 1 && isDigitB(s[1])):
 		if typ, n := numberToken(s); n > 0 {
 			return HandToken{Type: typ, Text: s[:n], Line: l.line, Col: l.col}, n
@@ -580,15 +592,25 @@ func identToken(s string) (int, int) {
 	return TokIDENTIFIER, n
 }
 
-func interpretedStringLen(s string) int {
+// failLen guarantees error-skip progress.
+func failLen(n int) int {
+	if n < 1 {
+		return 1
+	}
+	return n
+}
+
+// interpretedStringLen returns the match length, or a negative marker
+// plus the viable-prefix length ANTLR would consume on failure.
+func interpretedStringLen(s string) (int, int) {
 	i := 1
 	for i < len(s) {
 		switch s[i] {
 		case '"':
-			return i + 1
+			return i + 1, 0
 		case '\\':
 			if i+1 >= len(s) {
-				return -1
+				return -1, len(s)
 			}
 			_, size := runeAt(s, i+1)
 			i += 1 + size
@@ -597,71 +619,73 @@ func interpretedStringLen(s string) int {
 			i += size
 		}
 	}
-	return -1
+	return -1, len(s)
 }
 
-func rawStringLen(s string) int {
+func rawStringLen(s string) (int, int) {
 	if len(s) >= 2 && s[1] == '`' {
-		return 2
+		return 2, 0
 	}
 	i := 1
 	for i < len(s) && s[i] != '`' {
 		i++
 	}
 	if i >= len(s) || i == 1 {
-		return -1
+		return -1, len(s)
 	}
-	return i + 1
+	return i + 1, 0
 }
 
-func runeLitLen(s string) int {
+func runeLitLen(s string) (int, int) {
 	i := 1
 	for i < len(s) {
 		switch s[i] {
 		case '\'':
-			return i + 1
+			return i + 1, 0
 		case '\\':
 			if i+1 >= len(s) {
-				return -1
+				return -1, len(s)
 			}
 			_, size := runeAt(s, i+1)
 			i += 1 + size
 		case '\n', '\r':
-			return -1
+			// ANTLR consumes the offending newline too.
+			return -1, i + 1
 		default:
 			_, size := runeAt(s, i)
 			i += size
 		}
 	}
-	return -1
+	return -1, len(s)
 }
 
-func byteEscapeLen(s string) int {
+// byteEscapeLen returns the match length, or a negative marker plus
+// the ANTLR error-skip length: viable prefix + the dead-end char.
+func byteEscapeLen(s string) (int, int) {
 	if len(s) < 2 || s[0] != '\\' {
-		return -1
+		return -1, len(s)
 	}
 	switch s[1] {
-	case 'x':
+	case 'x', 'u', 'U':
 		n := 2
 		for n < len(s) && isHexB(s[n]) {
 			n++
 		}
 		if n == 2 {
-			return -1
+			fail := 2
+			if len(s) > 2 {
+				fail = 3
+			}
+			return -1, fail
 		}
-		return n
-	case 'u', 'U':
-		n := 2
-		for n < len(s) && isHexB(s[n]) {
-			n++
-		}
-		if n == 2 {
-			return -1
-		}
-		return n
+		return n, 0
 	default:
 		if s[1] < '0' || s[1] > '7' {
-			return -1
+			fail := 1
+			if len(s) > 1 {
+				fail = 2
+			}
+			return -1, fail
 		}
 		n := 2
 		for n < len(s) {
@@ -675,7 +699,7 @@ func byteEscapeLen(s string) int {
 			}
 			break
 		}
-		return n
+		return n, 0
 	}
 }
 
@@ -686,14 +710,6 @@ func colorHexLen(s string) int {
 	n := 1
 	for n < len(s) && isHexB(s[n]) {
 		n++
-	}
-	// Optional second hex group separated by a single space.
-	if n+1 < len(s) && s[n] == ' ' && isHexB(s[n+1]) {
-		m := n + 1
-		for m < len(s) && isHexB(s[m]) {
-			m++
-		}
-		n = m
 	}
 	return n
 }

@@ -151,3 +151,69 @@ func TestHandLexerMatchesANTLR(t *testing.T) {
 	}
 	t.Logf("token streams equal on %d files", len(files))
 }
+
+// lexerProbes returns systematic probe inputs for differential lexer
+// testing: numeric literal families, escapes outside strings, string
+// and rune forms, color literals, identifier/keyword edges and
+// operator clusters. Each probe is checked bare and in MODE1 contexts
+// (after an identifier), which is where the guessed patterns from the
+// reconstructed grammar (lost characters in .g4 text) can diverge.
+func lexerProbes() []string {
+	var probes []string
+	add := func(s string) { probes = append(probes, s) }
+	intHeads := []string{"0", "1", "9", "12", "1_2", "0x", "0X", "0b", "0B", "0o", "0O", "0x1F", "0b101", "0o777", "1__2", "0x_1", "0b_1", "00", "09", "0_1", "123", "0xFF", "5"}
+	intTails := []string{"", "_", "i", "a", "e5", ".5", "p3", "_5", "__5"}
+	for _, h := range intHeads {
+		for _, tt := range intTails {
+			add(h + tt)
+		}
+	}
+	for _, f := range []string{
+		"1.5", "1.", ".5", "1e5", "1E+5", "1.5e-2", "1e", "1e+", "1_0.5", "1.5_",
+		"1_.5", "1._5", ".e5", "1.e5", "0x1p3", "0x1.8p1", "0x.8p1", "0x1p", "0x1.8",
+		"0x1P-2", "0X1p3", "1.5i", "2i", ".5i", "1i", "0x1p3i", "1_000", "1_000.5", "0b1.1",
+	} {
+		add(f)
+	}
+	for _, e := range []string{`\x41`, `\x`, `\x4G`, `\101`, `\1`, `\8`, `\u1234`, `\U0001F600`, `\u12`, `\q`, `\\`, `\0`, `\77`, `\7778`} {
+		add(e)
+	}
+	for _, s := range []string{`"abc"`, `"a\nb"`, `"abc`, "`raw`", "``", "`a", "'a'", `'\n'`, "''", "'ab'", "\"a\nb\"", `'\''`, "'a\nb'"} {
+		add(s)
+	}
+	for _, c := range []string{"#FF0000", "#FFF", "#FF 00", "#FF00AA BB", "#", "#G", "#FF00AA ", "#12345678", "#1", "#12 34 56", "#FF_FF", "#F_F", "#FF__00", "#FF_0", "#_FF"} {
+		add(c)
+	}
+	for _, id := range []string{"define", "defineX", "define1", "Type", "type", "thisEntity", "thisentity", "int64", "int64x", "Color", "color", "Vector2", "Vector20", "nil", "truex", "_x", "x_1", "ηx", "λ"} {
+		add(id)
+	}
+	for _, op := range []string{"++", "+", "+=", "<<=", ">>=", ">>", ">>>", "<=", "&&&", "===", "!==", "->", "...", ":=", "::", "<<", "<", "<=>", "!~"} {
+		add(op)
+	}
+	return probes
+}
+
+// TestHandLexerDifferentialProbing compares hand vs ANTLR token
+// streams on systematic probe inputs, bare and in MODE1 contexts.
+func TestHandLexerDifferentialProbing(t *testing.T) {
+	var failures []string
+	check := func(src string) {
+		if msg := compareTokenStreams("probe", src); msg != "" {
+			failures = append(failures, fmt.Sprintf("src=%q\n%s", src, msg))
+		}
+	}
+	for _, p := range lexerProbes() {
+		check(p)
+		check("w " + p + " w")
+		check("w\n" + p)
+		check("w; " + p)
+		check("w /*c*/\n" + p)
+		check("w /*c\n*/ " + p)
+		if len(failures) >= 20 {
+			break
+		}
+	}
+	if len(failures) > 0 {
+		t.Fatalf("%d+ probe mismatches:\n%s", len(failures), strings.Join(failures, "\n---\n"))
+	}
+}
