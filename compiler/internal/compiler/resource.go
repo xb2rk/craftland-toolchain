@@ -5,6 +5,7 @@ import (
 	"maps"
 	"strings"
 
+	"craftland/compiler/internal/alloc"
 	wire "craftland/compiler/internal/compwire"
 	"craftland/compiler/internal/syntax"
 )
@@ -12,7 +13,7 @@ import (
 // EditorGen binds a declared enum to either its mirrored values or its
 // declaration values according to the paired symbol's ID space.
 func (c *graphCtx) bindEditorEnum(expr *syntax.Node) (typedOperand, bool) {
-	e := c.alloc.editor
+	e := c.editor
 	if e == nil {
 		return typedOperand{}, false
 	}
@@ -60,16 +61,16 @@ func (c *graphCtx) bindEditorEnum(expr *syntax.Node) (typedOperand, bool) {
 	return out, true
 }
 
-func (c *graphCtx) editorEnumValues(qualifier, name string) (string, map[string]enumValue) {
+func (c *graphCtx) editorEnumValues(qualifier, name string) (string, map[string]alloc.EnumValue) {
 	r := c.declarations()
 	from := r.sourceModule(c.file)
 	var module string
-	var values map[string]enumValue
+	var values map[string]alloc.EnumValue
 	for _, entry := range r.entries[declarationKey{"enum", name}] {
 		if entry.module.origin != editorDeclaration || !r.visible(from, entry.module, qualifier, name) {
 			continue
 		}
-		items := c.alloc.editor.enums[editorSymbolSite(entry.module.path, name)]
+		items := c.editor.enums[editorSymbolSite(entry.module.path, name)]
 		if items == nil {
 			continue
 		}
@@ -84,7 +85,7 @@ func (c *graphCtx) editorEnumValues(qualifier, name string) (string, map[string]
 // A cast to a generated enum of the same scalar layout is a source type
 // assertion. The stock caller retains the input value and its debug site.
 func (c *graphCtx) editorEnumCast(value typedOperand, target string) (string, bool) {
-	e := c.alloc.editor
+	e := c.editor
 	if e == nil {
 		return "", false
 	}
@@ -135,10 +136,10 @@ func (c *graphCtx) componentType(text string) uint64 {
 	qualifier, name := qualifiedDeclaration(text)
 	var id uint64
 	if c.alloc.Types[name] == 0 {
-		if c.alloc.editor != nil {
+		if c.editor != nil {
 			r := c.declarations()
 			if qualifier == "" || r.visible(r.sourceModule(c.file), declarationModule{editorDeclaration, editorGenLibrary}, qualifier, name) {
-				id = c.alloc.editor.components[name]
+				id = c.editor.components[name]
 			}
 		}
 		if id == 0 {
@@ -192,7 +193,7 @@ func (c *graphCtx) resolveTypeLiteral(typ sourceType) typeLiteral {
 		return typeLiteral{kind: family, key: family + string(sig), spelling: spelling, parts: parts}
 	}
 	if owner := componentName(typ.text); owner != "" {
-		class, component := c.entityReturnBinding(typ, c.alloc.editor)
+		class, component := c.entityReturnBinding(typ, c.editor)
 		if class == "" {
 			class = "runtime:entity:unresolved:" + owner
 		}
@@ -246,15 +247,15 @@ func (c *graphCtx) lowerTypeLiteral(value typeLiteral) *wire.Msg {
 		value.recordTypeLiteralComponents(c.facts)
 	}
 	operand := boxedTypeOrInt64(id)
-	if c.typeOperands != nil && id > c.alloc.SeedEff && id <= stableMaxID && !c.alloc.reserved[id] {
+	if c.typeOperands != nil && id > c.alloc.SeedEff && id <= alloc.StableMaxID && !c.alloc.IsReserved(id) {
 		c.typeOperands[operand] = id
 	}
 	return operand
 }
 
-func (value typeLiteral) recordTypeLiteralComponents(facts *graphFacts) {
+func (value typeLiteral) recordTypeLiteralComponents(facts *alloc.Facts) {
 	if value.component != 0 {
-		facts.components[value.component] = true
+		facts.Components[value.component] = true
 	}
 	for _, part := range value.parts {
 		part.recordTypeLiteralComponents(facts)
@@ -271,7 +272,7 @@ func (c *graphCtx) namedTypeID(file, typ string) (uint64, bool) {
 			return id, id != 0
 		}
 	}
-	if e := c.alloc.editor; e != nil {
+	if e := c.editor; e != nil {
 		r := c.declarations()
 		for _, kind := range [...]string{"type", "enum", "tuple", "alias", "component"} {
 			if d, ok := r.external(file, editorDeclaration, kind, typ, qualifier == "" && kind == "component"); ok {

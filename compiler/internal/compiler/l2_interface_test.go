@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"craftland/compiler/contract"
+	"craftland/compiler/internal/alloc"
 	"craftland/compiler/internal/syntax"
 )
 
@@ -34,11 +35,11 @@ func TestL2InterfaceDigestLogicBoundaryAndIdentitySensitivity(t *testing.T) {
 		Seed: 100017, EffectiveSeed: 100017, EditorGenDigest: "eg", EditorGenFileCount: 2,
 	}
 	e := &editorSnapshot{contract: emitterContract{TupleAssembly: true, EnforcePlatform: true, IndexedUpdate: true}, files: map[string]string{"EditorGenSymbol.json": "s", "EditorGenLib.fcc": "l"}}
-	alloc := &allocResult{SeedEff: 100017, elements: map[string]enumValue{}, elementStorage: map[string]uint64{}}
+	al := alloc.NewAllocator(100017)
 	asm := map[string][]byte{"A.fcc": []byte("asm")}
 	roles := map[uint64]operandRole{7: {Space: "event", Position: 1}}
 	digest := func(identity contract.BundleIdentity, idx *ProjectIndex) string {
-		return l2InterfaceDigest(identity, e, roles, idx, alloc, asm)
+		return l2InterfaceDigest(identity, e, roles, idx, al, asm)
 	}
 	base := digest(baseID, mkIndex("body-1", "sig-1", 10, false))
 	if got := digest(baseID, mkIndex("body-2", "sig-1", 10, false)); got != base {
@@ -79,11 +80,11 @@ func TestL2InterfaceDigestLogicBoundaryAndIdentitySensitivity(t *testing.T) {
 		}
 	}
 	// Element witnesses and assembly interface bytes are also part of the key.
-	alloc.elements["VFXType.Thunder"] = enumValue{name: "Thunder", str: "X", isString: true, localType: 42}
+	al.ElementsTable()["VFXType.Thunder"] = alloc.EnumValue{Name: "Thunder", Str: "X", IsString: true, LocalType: 42}
 	if digest(baseID, idx) == base {
 		t.Fatal("element witness change did not change the interface digest")
 	}
-	alloc.elements = map[string]enumValue{}
+	_ = al.SetElementWitnesses(map[string]alloc.EnumValue{})
 	asm["A.fcc"] = []byte("asm2")
 	if digest(baseID, idx) == base {
 		t.Fatal("assembly interface change did not change the interface digest")

@@ -1,5 +1,6 @@
 package compiler
 
+import "craftland/compiler/internal/alloc"
 import "craftland/compiler/internal/syntax"
 
 import "testing"
@@ -26,19 +27,19 @@ func TestStableSymbolIDsIndependentOfFileOrderAndAdditions(t *testing.T) {
 		}
 		return idx
 	}
-	a := allocate(mkIndex(baseDecls()), 100017)
+	a := alloc.Allocate(allocIndexOf(mkIndex(baseDecls())), 100017)
 	reordered := baseDecls()
 	reordered[0], reordered[1] = reordered[1], reordered[0]
-	b := allocate(mkIndex(reordered), 100017)
+	b := alloc.Allocate(allocIndexOf(mkIndex(reordered)), 100017)
 	extra := append(baseDecls(), mkFile("Z.fcc",
 		syntax.Decl{Kind: "type", Name: "Added"},
 		syntax.Decl{Kind: "component", Name: "Other", Members: []syntax.Member{{Kind: "field", Name: "X", TypeText: "int"}}},
 	))
-	c := allocate(mkIndex(extra), 100017)
+	c := alloc.Allocate(allocIndexOf(mkIndex(extra)), 100017)
 	if a.SeedEff != 100017 {
 		t.Fatalf("seedEff = %d", a.SeedEff)
 	}
-	for _, want := range []*allocResult{b, c} {
+	for _, want := range []*alloc.Allocator{b, c} {
 		for name, id := range a.Types {
 			if want.Types[name] != id {
 				t.Fatalf("type %s changed: %d vs %d", name, id, want.Types[name])
@@ -61,19 +62,19 @@ func TestStableSymbolIDsIndependentOfFileOrderAndAdditions(t *testing.T) {
 
 	// Derived/runtime type IDs use the same stable namespace and do not
 	// depend on unrelated symbol allocation.
-	da := allocate(mkIndex(baseDecls()), 100017)
-	dc := allocate(mkIndex(extra), 100017)
+	da := alloc.Allocate(allocIndexOf(mkIndex(baseDecls())), 100017)
+	dc := alloc.Allocate(allocIndexOf(mkIndex(extra)), 100017)
 	keyA := `List["int"]`
 	keyB := "runtime:thisEntity"
-	if da.internType(keyA, "List", []uint64{scalarInt}) != dc.internType(keyA, "List", []uint64{scalarInt}) {
+	if da.InternType(keyA, "List", []uint64{scalarInt}) != dc.InternType(keyA, "List", []uint64{scalarInt}) {
 		t.Fatal("derived ID changed after adding an unrelated symbol")
 	}
-	if da.internType(keyB, "entity", nil) != dc.internType(keyB, "entity", nil) {
+	if da.InternType(keyB, "entity", nil) != dc.InternType(keyB, "entity", nil) {
 		t.Fatal("runtime ID changed after adding an unrelated symbol")
 	}
 
 	// A different seed is a different generation and must not reuse IDs.
-	seeded := allocate(mkIndex(baseDecls()), 500000)
+	seeded := alloc.Allocate(allocIndexOf(mkIndex(baseDecls())), 500000)
 	for name, id := range a.Types {
 		if seeded.Types[name] == id {
 			t.Fatalf("seed change reused type ID for %s: %d", name, id)
@@ -84,24 +85,17 @@ func TestStableSymbolIDsIndependentOfFileOrderAndAdditions(t *testing.T) {
 func TestStableIDCollisionProbeReservedAndExhaustion(t *testing.T) {
 	// With a 2-ID span, reserve the salt-0 candidate so the allocator must
 	// deterministically probe salt 1; exhausting the span fails closed.
-	minID := stableMaxID - 1
-	a := &allocResult{
-		SeedEff:  stableMaxID - 2,
-		Types:    map[string]uint64{},
-		Props:    map[string]uint64{},
-		Events:   map[string]uint64{},
-		derived:  map[string]derivedType{},
-		reserved: map[uint64]bool{},
-	}
-	first := minID + stableHash("type", "Alpha", 0)%2
-	a.reserved[first] = true
-	got := a.stableID("type", "Alpha")
+	minID := alloc.StableMaxID - 1
+	a := alloc.NewAllocator(alloc.StableMaxID - 2)
+	first := minID + alloc.StableHash("type", "Alpha", 0)%2
+	a.Reserve(first)
+	got := a.StableID("type", "Alpha")
 	if got == 0 || got == first || got <= a.SeedEff {
 		t.Fatalf("probing reserved id = %d (reserved %d)", got, first)
 	}
 	var want uint64
 	for salt := uint64(1); ; salt++ {
-		if candidate := minID + stableHash("type", "Alpha", salt)%2; candidate != first {
+		if candidate := minID + alloc.StableHash("type", "Alpha", salt)%2; candidate != first {
 			want = candidate
 			break
 		}
@@ -113,13 +107,13 @@ func TestStableIDCollisionProbeReservedAndExhaustion(t *testing.T) {
 	if a.Exceeded {
 		t.Fatal("unexpected exhaustion after first allocation")
 	}
-	if second := a.stableID("type", "Beta"); second != 0 || !a.Exceeded {
+	if second := a.StableID("type", "Beta"); second != 0 || !a.Exceeded {
 		t.Fatalf("exhausted allocator returned %d exceeded=%v, want fail-closed", second, a.Exceeded)
 	}
 
 	// Too-small or overflowing seed ranges fail closed without looping.
-	b := &allocResult{SeedEff: stableMaxID, Types: map[string]uint64{}, Props: map[string]uint64{}, Events: map[string]uint64{}, reserved: map[uint64]bool{}}
-	if id := b.stableID("type", "Overflow"); id != 0 || !b.Exceeded {
+	b := alloc.NewAllocator(alloc.StableMaxID)
+	if id := b.StableID("type", "Overflow"); id != 0 || !b.Exceeded {
 		t.Fatalf("overflowing seed returned %d exceeded=%v", id, b.Exceeded)
 	}
 }

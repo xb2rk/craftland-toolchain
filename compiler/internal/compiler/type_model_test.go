@@ -54,8 +54,8 @@ func TestEnumCarrierInference(t *testing.T) {
 				t.Fatalf("values = %+v, want %v", values, tc.wantNames)
 			}
 			for i, name := range tc.wantNames {
-				if values[i].name != name {
-					t.Fatalf("value %d = %q, want %q", i, values[i].name, name)
+				if values[i].Name != name {
+					t.Fatalf("value %d = %q, want %q", i, values[i].Name, name)
 				}
 			}
 		})

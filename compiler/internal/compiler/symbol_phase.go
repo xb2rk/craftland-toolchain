@@ -1,6 +1,7 @@
 package compiler
 
 import (
+	"craftland/compiler/internal/alloc"
 	wire "craftland/compiler/internal/compwire"
 	"craftland/compiler/internal/syntax"
 )
@@ -41,9 +42,9 @@ type boundGraph struct {
 	fields       []boundGraphField
 	functions    []*functionIR
 	listeners    []*functionIR
-	facts        *graphFacts
+	facts        *alloc.Facts
 	unresolved   map[string]bool
-	derived      map[string]derivedType
+	derived      map[string]alloc.DerivedType
 	typeOperands map[*wire.Msg]uint64
 }
 
@@ -52,11 +53,11 @@ type boundGraph struct {
 // emitgraph.go, body_ir.go and control.go; keeping it adjacent to those
 // files makes drift visible in review. Missing entries are caught by the
 // frozen internType fail-closed path.
-func resolveBoundGraphTypes(bg *boundGraph, alloc *allocResult, bs *builtinSymbol, idx *ProjectIndex) {
+func resolveBoundGraphTypes(bg *boundGraph, al *alloc.Allocator, editor *editorSnapshot, bs *builtinSymbol, idx *ProjectIndex) {
 	if bg == nil || bg.invalid {
 		return
 	}
-	c := &graphCtx{alloc: alloc, bs: bs, idx: idx, unresolved: bg.unresolved,
+	c := &graphCtx{alloc: al, editor: editor, bs: bs, idx: idx, unresolved: bg.unresolved,
 		usedDerived: bg.derived,
 		file:        bg.file, display: displayPath(bg.file), owner: bg.decl.Name, platform: bg.platform}
 	for i := range bg.fields {
@@ -81,8 +82,8 @@ func resolveBoundGraphTypes(bg *boundGraph, alloc *allocResult, bs *builtinSymbo
 // preInternAssemblyFieldTypes interns derived func classes used by
 // tuple/component field types before the type table is frozen, so
 // assembly emission can reference the same derived IDs stock uses.
-func preInternAssemblyFieldTypes(idx *ProjectIndex, alloc *allocResult, bs *builtinSymbol) {
-	ctx := &graphCtx{alloc: alloc, bs: bs, idx: idx}
+func preInternAssemblyFieldTypes(idx *ProjectIndex, al *alloc.Allocator, editor *editorSnapshot, bs *builtinSymbol) {
+	ctx := &graphCtx{alloc: al, editor: editor, bs: bs, idx: idx}
 	for _, file := range idx.Order {
 		fi := idx.Files[file]
 		if fi == nil {
@@ -279,7 +280,7 @@ func (c *graphCtx) resolveOperator(op operatorIR) {
 }
 
 func (c *graphCtx) resolveRuntimeEntity(name string) {
-	if c.alloc.editor != nil {
+	if c.editor != nil {
 		c.internType("runtime:"+name, "entity", nil)
 	}
 }

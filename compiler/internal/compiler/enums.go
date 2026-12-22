@@ -1,19 +1,10 @@
 package compiler
 
 import (
+	"craftland/compiler/internal/alloc"
 	"craftland/compiler/internal/syntax"
 	"strings"
 )
-
-type enumValue struct {
-	name      string
-	integer   int64
-	str       string
-	isString  bool
-	localType uint64
-	literal   string
-	carrier   string
-}
 
 func enumDecl(n *syntax.Node) syntax.Decl {
 	h := findChild(n, syntax.KindDefineEnumHeader)
@@ -100,21 +91,21 @@ func enumBaseName(d syntax.Decl) string {
 	return ""
 }
 
-func enumValues(d syntax.Decl) ([]enumValue, uint64, bool) {
+func enumValues(d syntax.Decl) ([]alloc.EnumValue, uint64, bool) {
 	kind, valid := enumCarrierKind(d)
 	itemType := uint64(enumBaseInt)
 	dc, hasDC := carriers.lookup(kind)
 	if hasDC && dc.hasPin {
 		itemType = dc.pinID
 	}
-	var out []enumValue
+	var out []alloc.EnumValue
 	var next int64
 	for _, m := range d.Members {
 		t := strings.TrimSpace(m.InitText)
-		value := enumValue{name: m.Name}
+		value := alloc.EnumValue{Name: m.Name}
 		decode := decodeLiteralEnum
 		if hasDC {
-			value.carrier = dc.name
+			value.Carrier = dc.name
 			if dc.decodeEnum != nil {
 				decode = dc.decodeEnum
 			}
@@ -173,7 +164,7 @@ func (c *graphCtx) enumElementType(file, typ string) sourceType {
 	if d, ok := c.visibleDeclAt(file, "enum", typ); ok {
 		return sourceType{text: enumBaseName(*d), file: d.File}
 	}
-	if e := c.alloc.editor; e != nil {
+	if e := c.editor; e != nil {
 		if d, ok := c.declarations().external(file, editorDeclaration, "enum", typ, true); ok {
 			if base := e.enumBases[d.Name]; base != "" {
 				return sourceType{text: base, file: d.File}
@@ -209,7 +200,7 @@ func (c *graphCtx) enumAcceptsValue(file, typ string, value typedOperand) bool {
 
 func (c *graphCtx) enumScalar(file, typ string) string {
 	id, _ := c.projectEnumType(file, typ)
-	if e := c.alloc.editor; id == 0 && e != nil {
+	if e := c.editor; id == 0 && e != nil {
 		id = e.enumStorage[typ]
 	}
 	if id == 0 {
@@ -244,9 +235,9 @@ func (c *graphCtx) bindEnum(expr *syntax.Node, qualifier, typeName, item string)
 	if !valid {
 		return typedOperand{}, false
 	}
-	var value *enumValue
+	var value *alloc.EnumValue
 	for i, v := range items {
-		if v.name == item {
+		if v.Name == item {
 			if value != nil {
 				return typedOperand{}, false
 			}
@@ -266,8 +257,8 @@ func (c *graphCtx) bindEnum(expr *syntax.Node, qualifier, typeName, item string)
 	}
 	if d.ElementType != "" && out.enumLocal == 0 {
 		out.elementEnum = c.bs.EnumsByFile[d.File][d.Name]
-		if c.alloc.editor != nil && out.elementEnum != 0 {
-			witness, ok := c.alloc.elements[d.Name+"."+item]
+		if c.editor != nil && out.elementEnum != 0 {
+			witness, ok := c.alloc.ElementWitness(d.Name + "." + item)
 			if !ok {
 				return typedOperand{}, false
 			}

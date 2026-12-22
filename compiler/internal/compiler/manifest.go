@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"craftland/compiler/contract"
+	"craftland/compiler/internal/alloc"
 	wire "craftland/compiler/internal/compwire"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/generation"
@@ -63,24 +64,24 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 	profile := idx.profile
 	start := profile.start()
 	b := &bundleBuilder{
-		editor: e, alloc: allocateWithEditor(idx, e.profile.Symbol.Seed, e),
+		editor: e, alloc: alloc.AllocateWithEditor(allocIndexOf(idx), e.profile.Symbol.Seed, allocEditorOf(e)),
 		graphs: map[string]*wire.Msg{}, assemblies: map[string]*wire.Msg{},
 		graphBytes: map[string][]byte{}, assemblyBytes: map[string][]byte{},
 		manifest: newManifest(), diagnostics: map[string]bool{},
 		root: root, sourceDigests: map[string]string{},
 	}
 	profile.record("allocate", start)
-	b.alloc.debug = debug
+	b.alloc.Debug = debug
 	start = profile.start()
 	witnesses, err := resolveElementEnums(idx, bs, e, registry)
 	profile.record("probeEnum", start)
 	if err != nil {
 		b.diagnostics["element witness: "+err.Error()] = true
 	}
-	if err := b.alloc.setElementWitnesses(witnesses); err != nil {
+	if err := b.alloc.SetElementWitnesses(witnesses); err != nil {
 		return b, err
 	}
-	emit := &emitCtx{alloc: b.alloc, idx: idx, bs: bs, unresolved: b.diagnostics}
+	emit := &emitCtx{editor: b.editor, alloc: b.alloc, idx: idx, bs: bs, unresolved: b.diagnostics}
 	modules := map[string]bool{}
 	var elements = map[uint64]map[any]bool{}
 	imports := map[string][]string{}
@@ -194,7 +195,7 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 			if !ok {
 				return
 			}
-			if !b.alloc.validateL2Derived(entry.derived) {
+			if !b.alloc.ValidateL2Derived(entry.derived) {
 				graphCache.reject(item.key)
 				return
 			}
@@ -220,7 +221,7 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 		var inserted []string
 		restored := true
 		for _, t := range item.hit.derived {
-			wasInserted, good := b.alloc.restoreDerived(t)
+			wasInserted, good := b.alloc.RestoreDerived(t)
 			if !good {
 				restored = false
 				break
@@ -231,7 +232,7 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 		}
 		if !restored {
 			for _, k := range inserted {
-				b.alloc.rollbackDerived(k)
+				b.alloc.RollbackDerived(k)
 			}
 			graphCache.reject(item.key)
 			item.hit = nil
@@ -278,7 +279,7 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 	bindResults := make([]*boundGraph, len(jobs))
 	parallel.ForContext(ctx, workers, len(jobs), func(_, i int) {
 		j := jobs[i]
-		bindResults[i] = bindGraphFile(j.fi, j.tree, b.alloc, bs, idx)
+		bindResults[i] = bindGraphFile(j.fi, j.tree, b.alloc, b.editor, bs, idx)
 	})
 	if err := ctx.Err(); err != nil {
 		return b, err
@@ -286,8 +287,8 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 	for i := range items {
 		item := &items[i]
 		if item.hit != nil {
-			if b.alloc.facts != nil {
-				b.alloc.facts[item.file] = item.hit.facts
+			if b.alloc.FactsTable() != nil {
+				b.alloc.FactsTable()[item.file] = item.hit.facts
 			}
 			continue
 		}
@@ -300,8 +301,8 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 			continue
 		}
 		item.bg = bg
-		if b.alloc.facts != nil {
-			b.alloc.facts[item.file] = bg.facts
+		if b.alloc.FactsTable() != nil {
+			b.alloc.FactsTable()[item.file] = bg.facts
 		}
 	}
 	profile.record("bindGraph", phaseStart)
@@ -312,10 +313,10 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 		if item.hit != nil || item.bg == nil {
 			continue
 		}
-		resolveBoundGraphTypes(item.bg, b.alloc, bs, idx)
+		resolveBoundGraphTypes(item.bg, b.alloc, b.editor, bs, idx)
 	}
-	preInternAssemblyFieldTypes(idx, b.alloc, bs)
-	b.alloc.freezeTypes()
+	preInternAssemblyFieldTypes(idx, b.alloc, b.editor, bs)
+	b.alloc.FreezeTypes()
 	profile.record("resolveSymbols", start)
 
 	// Lowering runs after the type table is frozen, so workers only read
@@ -340,7 +341,7 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 		bg := items[i].bg
 		stats := workerProfiles[worker]
 		t := stats.start()
-		g := lowerGraphFile(bg, b.alloc, bs, idx)
+		g := lowerGraphFile(bg, b.alloc, b.editor, bs, idx)
 		stats.record("bindLower", t)
 		if ctx.Err() != nil {
 			return
@@ -353,7 +354,7 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 			return
 		}
 		t = stats.start()
-		row, err := d.graphRow(g, roles, e, b.alloc.facts[bg.file])
+		row, err := d.graphRow(g, roles, e, b.alloc.FactsTable()[bg.file])
 		stats.record("dependencies", t)
 		if err != nil {
 			lowerResults[i].diag = bg.file + ":" + err.Error()
@@ -423,8 +424,8 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 		}
 		b.graphs[file] = g
 		b.graphBytes[file] = graphBytes
-		if f := b.alloc.facts[file]; f != nil {
-			for kind, values := range f.elements {
+		if f := b.alloc.FactsTable()[file]; f != nil {
+			for kind, values := range f.Elements {
 				if elements[kind] == nil {
 					elements[kind] = map[any]bool{}
 				}
@@ -435,7 +436,7 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 		}
 		if item.hit == nil && graphCache != nil && graphCacheKeyReady(item.key) && g != nil &&
 			len(item.bg.unresolved) == 0 && item.bg.derived != nil {
-			derived := make([]derivedType, 0, len(item.bg.derived))
+			derived := make([]alloc.DerivedType, 0, len(item.bg.derived))
 			for _, t := range item.bg.derived {
 				derived = append(derived, t)
 			}
@@ -453,8 +454,8 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 			})
 		}
 	}
-	if len(b.alloc.missingTypes) != 0 {
-		for key := range b.alloc.missingTypes {
+	if len(b.alloc.MissingTypes()) != 0 {
+		for key := range b.alloc.MissingTypes() {
 			b.diagnostics["unprepared type: "+key] = true
 		}
 	}
@@ -470,7 +471,7 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 		}
 		b.manifest.ElementEnumValueIDs[strconv.FormatUint(kind, 10)] = data
 	}
-	for _, t := range b.alloc.derivedTypes() {
+	for _, t := range b.alloc.DerivedTypes() {
 		if err := ids.bind(typeSpace, t.ID, "struct:"+t.Key); err != nil {
 			return b, err
 		}

@@ -24,6 +24,7 @@ import (
 	"sync/atomic"
 
 	"craftland/compiler/contract"
+	"craftland/compiler/internal/alloc"
 	wire "craftland/compiler/internal/compwire"
 )
 
@@ -41,8 +42,8 @@ type l2GraphEntry struct {
 	interfaceDigest string
 	graphBytes      []byte
 	row             dependencyRow
-	facts           *graphFacts
-	derived         []derivedType
+	facts           *alloc.Facts
+	derived         []alloc.DerivedType
 }
 
 type l2GraphCacheStats struct {
@@ -177,7 +178,7 @@ func decodeL2GraphMessage(entry *l2GraphEntry, file string, e *editorSnapshot) (
 // assembly interface bytes. Graph function/event BodyHash values are the
 // only excluded declaration field, which is exactly the logic-only boundary.
 func l2InterfaceDigest(identity contract.BundleIdentity, e *editorSnapshot, roles map[uint64]operandRole,
-	idx *ProjectIndex, alloc *allocResult, assemblyBytes map[string][]byte) string {
+	idx *ProjectIndex, alloc *alloc.Allocator, assemblyBytes map[string][]byte) string {
 	var w treeWriter
 	w.putString(l2GraphCacheVersion)
 	w.putString(l2AllocatorVersion)
@@ -205,18 +206,18 @@ func l2InterfaceDigest(identity contract.BundleIdentity, e *editorSnapshot, role
 	}
 	if alloc != nil {
 		w.putUvarint(alloc.SeedEff)
-		for _, key := range sortedKeys(alloc.elements) {
-			v := alloc.elements[key]
+		for _, key := range sortedKeys(alloc.ElementsTable()) {
+			v := alloc.ElementsTable()[key]
 			w.putString(key)
-			w.putString(v.name)
-			w.putUvarint(uint64(v.integer))
-			w.putString(v.str)
-			w.putBool(v.isString)
-			w.putUvarint(v.localType)
+			w.putString(v.Name)
+			w.putUvarint(uint64(v.Integer))
+			w.putString(v.Str)
+			w.putBool(v.IsString)
+			w.putUvarint(v.LocalType)
 		}
-		for _, key := range sortedKeys(alloc.elementStorage) {
+		for _, key := range sortedKeys(alloc.ElementStorageTable()) {
 			w.putString(key)
-			w.putUvarint(alloc.elementStorage[key])
+			w.putUvarint(alloc.ElementStorageTable()[key])
 		}
 	}
 	roleIDs := make([]uint64, 0, len(roles))
@@ -319,7 +320,7 @@ func encodeL2GraphEntry(e *l2GraphEntry) ([]byte, error) {
 	if err := putGraphFacts(&w, e.facts); err != nil {
 		return nil, err
 	}
-	derived := append([]derivedType(nil), e.derived...)
+	derived := append([]alloc.DerivedType(nil), e.derived...)
 	sort.Slice(derived, func(i, j int) bool {
 		if derived[i].Key != derived[j].Key {
 			return derived[i].Key < derived[j].Key
@@ -368,7 +369,7 @@ func decodeL2GraphEntry(data []byte) (*l2GraphEntry, error) {
 		if n > len(r.data)-r.pos {
 			return nil, errors.New("L2 graph derived list invalid")
 		}
-		entry.derived = make([]derivedType, n)
+		entry.derived = make([]alloc.DerivedType, n)
 		for i := range entry.derived {
 			t := &entry.derived[i]
 			if t.Key, err = r.readString(); err != nil {
@@ -510,24 +511,24 @@ func readUint64BoolMap(r *treeReader) (map[uint64]bool, error) {
 	return out, nil
 }
 
-func putGraphFacts(w *treeWriter, f *graphFacts) error {
+func putGraphFacts(w *treeWriter, f *alloc.Facts) error {
 	if f == nil {
 		return errors.New("nil graph facts")
 	}
-	putUint64BoolMap(w, f.enums)
-	putUint64BoolMap(w, f.events)
-	putUint64BoolMap(w, f.components)
+	putUint64BoolMap(w, f.Enums)
+	putUint64BoolMap(w, f.Events)
+	putUint64BoolMap(w, f.Components)
 	// Elements map enum storage ID -> set of int64/string values. Values are
 	// encoded independently so sorting is total and independent of Go types.
-	w.putCount(len(f.elements), f.elements == nil)
-	elementIDs := make([]uint64, 0, len(f.elements))
-	for id := range f.elements {
+	w.putCount(len(f.Elements), f.Elements == nil)
+	elementIDs := make([]uint64, 0, len(f.Elements))
+	for id := range f.Elements {
 		elementIDs = append(elementIDs, id)
 	}
 	sort.Slice(elementIDs, func(i, j int) bool { return elementIDs[i] < elementIDs[j] })
 	for _, id := range elementIDs {
 		var values [][]byte
-		for value, present := range f.elements[id] {
+		for value, present := range f.Elements[id] {
 			if !present {
 				continue
 			}
@@ -554,36 +555,36 @@ func putGraphFacts(w *treeWriter, f *graphFacts) error {
 			w.putBytes(value)
 		}
 	}
-	props := make([]boundProperty, 0, len(f.properties))
-	for p, present := range f.properties {
+	props := make([]alloc.BoundProperty, 0, len(f.Properties))
+	for p, present := range f.Properties {
 		if present {
 			props = append(props, p)
 		}
 	}
 	sort.Slice(props, func(i, j int) bool {
-		if props[i].owner != props[j].owner {
-			return props[i].owner < props[j].owner
+		if props[i].Owner != props[j].Owner {
+			return props[i].Owner < props[j].Owner
 		}
-		return props[i].id < props[j].id
+		return props[i].ID < props[j].ID
 	})
-	w.putCount(len(props), f.properties == nil)
+	w.putCount(len(props), f.Properties == nil)
 	for _, p := range props {
-		w.putUvarint(p.owner)
-		w.putUvarint(p.id)
+		w.putUvarint(p.Owner)
+		w.putUvarint(p.ID)
 	}
 	return nil
 }
 
-func readGraphFacts(r *treeReader) (*graphFacts, error) {
-	f := newGraphFacts()
+func readGraphFacts(r *treeReader) (*alloc.Facts, error) {
+	f := alloc.NewFacts()
 	var err error
-	if f.enums, err = readUint64BoolMap(r); err != nil {
+	if f.Enums, err = readUint64BoolMap(r); err != nil {
 		return nil, err
 	}
-	if f.events, err = readUint64BoolMap(r); err != nil {
+	if f.Events, err = readUint64BoolMap(r); err != nil {
 		return nil, err
 	}
-	if f.components, err = readUint64BoolMap(r); err != nil {
+	if f.Components, err = readUint64BoolMap(r); err != nil {
 		return nil, err
 	}
 	n, isNil, err := r.readCount()
@@ -591,12 +592,12 @@ func readGraphFacts(r *treeReader) (*graphFacts, error) {
 		return nil, err
 	}
 	if isNil {
-		f.elements = nil
+		f.Elements = nil
 	} else {
 		if n > len(r.data)-r.pos {
 			return nil, errors.New("cache element map invalid")
 		}
-		f.elements = make(map[uint64]map[any]bool, n)
+		f.Elements = make(map[uint64]map[any]bool, n)
 		for range n {
 			id, err := r.readUvarint()
 			if err != nil {
@@ -650,7 +651,7 @@ func readGraphFacts(r *treeReader) (*graphFacts, error) {
 					values[value] = true
 				}
 			}
-			f.elements[id] = values
+			f.Elements[id] = values
 		}
 	}
 	props, isNil, err := r.readCount()
@@ -658,13 +659,13 @@ func readGraphFacts(r *treeReader) (*graphFacts, error) {
 		return nil, err
 	}
 	if isNil {
-		f.properties = nil
+		f.Properties = nil
 		return f, nil
 	}
 	if props > len(r.data)-r.pos {
 		return nil, errors.New("cache property fact list invalid")
 	}
-	f.properties = make(map[boundProperty]bool, props)
+	f.Properties = make(map[alloc.BoundProperty]bool, props)
 	for range props {
 		owner, err := r.readUvarint()
 		if err != nil {
@@ -674,7 +675,7 @@ func readGraphFacts(r *treeReader) (*graphFacts, error) {
 		if err != nil {
 			return nil, err
 		}
-		f.properties[boundProperty{owner: owner, id: id}] = true
+		f.Properties[alloc.BoundProperty{Owner: owner, ID: id}] = true
 	}
 	return f, nil
 }

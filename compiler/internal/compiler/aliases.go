@@ -106,7 +106,7 @@ func (c *emitCtx) emitAlias(d syntax.Decl) []*wire.Msg {
 					refs = append(refs, c.typeIDOfSource(sourceType{text: childType, file: c.file, node: child}))
 				} else {
 					childSite := site + "/" + strconv.Itoa(i)
-					childID := c.alloc.stableID("alias", childSite)
+					childID := c.alloc.StableID("alias", childSite)
 					emit(child, childID, "", childSite)
 					refs = append(refs, childID)
 				}

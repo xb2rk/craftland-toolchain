@@ -44,6 +44,7 @@ import (
 	"strconv"
 	"strings"
 
+	"craftland/compiler/internal/alloc"
 	wire "craftland/compiler/internal/compwire"
 )
 
@@ -61,7 +62,7 @@ type carrierDescriptor struct {
 	matchEnum      func(t string) bool
 	enumConstraint func(t string) bool
 	encode         func(t string) *wire.Msg
-	decodeEnum     func(t string, v *enumValue, autoNext *int64) bool
+	decodeEnum     func(t string, v *alloc.EnumValue, autoNext *int64) bool
 
 	// literalPrefix, when set, makes this descriptor a prefix carrier in
 	// encodeLiteralValue dispatch (Color "#", Vector2{, ...), in registry
@@ -413,17 +414,17 @@ func matchVectorEnum(prefix string, arity int) func(string) bool {
 
 // --- enum member decoders (ported from enumValues) ---
 
-func decodeStringEnum(t string, v *enumValue, _ *int64) bool {
-	v.isString = true
+func decodeStringEnum(t string, v *alloc.EnumValue, _ *int64) bool {
+	v.IsString = true
 	if t == "" {
 		return true
 	}
 	s, err := strconv.Unquote(t)
-	v.str = s
+	v.Str = s
 	return err == nil
 }
 
-func decodeColorEnum(t string, v *enumValue, _ *int64) bool {
+func decodeColorEnum(t string, v *alloc.EnumValue, _ *int64) bool {
 	if t == "" {
 		return false
 	}
@@ -431,31 +432,31 @@ func decodeColorEnum(t string, v *enumValue, _ *int64) bool {
 	if !ok {
 		return false
 	}
-	v.integer = color
+	v.Integer = color
 	return true
 }
 
-func decodeIntEnum(t string, v *enumValue, autoNext *int64) bool {
+func decodeIntEnum(t string, v *alloc.EnumValue, autoNext *int64) bool {
 	if t != "" {
 		n, ok := parseIntegerLiteral(t)
 		if !ok {
 			// Keep the legacy shape: the member still takes the current
 			// auto-increment slot before the enum is rejected.
-			v.integer = *autoNext
+			v.Integer = *autoNext
 			*autoNext++
 			return false
 		}
 		*autoNext = n
 	}
-	v.integer = *autoNext
+	v.Integer = *autoNext
 	*autoNext++
 	return true
 }
 
 // decodeLiteralEnum stores the raw literal for wire encoding through the
 // carrier encoder; empty text is invalid for literal-carried enums.
-func decodeLiteralEnum(t string, v *enumValue, _ *int64) bool {
-	v.literal = t
+func decodeLiteralEnum(t string, v *alloc.EnumValue, _ *int64) bool {
+	v.Literal = t
 	return t != ""
 }
 

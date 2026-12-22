@@ -184,7 +184,7 @@ func (c *graphCtx) declarations() *declarationRegistry {
 	}
 	var editor *editorSnapshot
 	if c.alloc != nil {
-		editor = c.alloc.editor
+		editor = c.editor
 	}
 	return newDeclarationRegistry(c.idx, c.bs, editor)
 }

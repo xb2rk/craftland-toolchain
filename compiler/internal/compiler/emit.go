@@ -24,6 +24,7 @@ import (
 	"slices"
 	"strings"
 
+	"craftland/compiler/internal/alloc"
 	wire "craftland/compiler/internal/compwire"
 	"craftland/compiler/internal/syntax"
 )
@@ -262,13 +263,14 @@ func validateBuiltinScalars(bs *builtinSymbol) error {
 }
 
 type emitCtx struct {
-	alloc         *allocResult
+	alloc         *alloc.Allocator
+	editor        *editorSnapshot
 	idx           *ProjectIndex
 	bs            *builtinSymbol
 	unresolved    map[string]bool
 	file          string
 	assemblyTypes map[uint64]*wire.Msg
-	usedDerived   map[string]derivedType
+	usedDerived   map[string]alloc.DerivedType
 	typeOperands  map[*wire.Msg]uint64
 }
 
@@ -276,7 +278,7 @@ func (c *emitCtx) recordDerived(key string) {
 	if c.usedDerived == nil {
 		return
 	}
-	if t, ok := c.alloc.derived[key]; ok {
+	if t, ok := c.alloc.DerivedTable()[key]; ok {
 		c.usedDerived[key] = t
 	}
 }
@@ -314,17 +316,17 @@ func (c *emitCtx) typeIDOfSource(t sourceType) uint64 {
 		return id
 	}
 	if t.node != nil {
-		g := graphCtx{alloc: c.alloc, idx: c.idx, bs: c.bs, file: t.file}
+		g := graphCtx{editor: c.editor, alloc: c.alloc, idx: c.idx, bs: c.bs, file: t.file}
 		if _, isFunc := g.functionSignature(t); isFunc {
 			// Stock interns a derived func shape ID for every
 			// func-typed position (fields, params, locals); intern
 			// on demand during the symbol phase, fall back to the
 			// FuncPoint carrier only after freeze on a miss.
 			if class := g.functionResultClass(t); class != "" {
-				if old, ok := c.alloc.derived[class]; ok {
+				if old, ok := c.alloc.DerivedTable()[class]; ok {
 					return old.ID
 				}
-				if id := c.alloc.internType(class, "func", nil); id != 0 {
+				if id := c.alloc.InternType(class, "func", nil); id != 0 {
 					return id
 				}
 			}
@@ -337,10 +339,10 @@ func (c *emitCtx) typeIDOfSource(t sourceType) uint64 {
 			return c.bs.TypesByName[family]
 		}
 		if inner := entityInnerSource(t); inner.text != "" {
-			g := graphCtx{alloc: c.alloc, idx: c.idx, bs: c.bs, file: t.file}
+			g := graphCtx{editor: c.editor, alloc: c.alloc, idx: c.idx, bs: c.bs, file: t.file}
 			for _, instance := range []bool{true, false} {
 				if fi, decl, _, ok := g.graphImport(inner.text, instance); ok && decl != nil {
-					return c.alloc.internType("runtime:entity:"+fi.Path+"#"+decl.Name, "entity", nil)
+					return c.alloc.InternType("runtime:entity:"+fi.Path+"#"+decl.Name, "entity", nil)
 				}
 			}
 			return c.typeIDOfSource(inner)
@@ -351,10 +353,10 @@ func (c *emitCtx) typeIDOfSource(t sourceType) uint64 {
 	// text: handle their shape here so baseTypeIDOf stays scoped-only.
 	if strings.HasPrefix(text, "entity<") && strings.HasSuffix(text, ">") {
 		inner := sourceType{text: strings.TrimSpace(text[len("entity<") : len(text)-1]), file: t.file}
-		g := graphCtx{alloc: c.alloc, idx: c.idx, bs: c.bs, file: t.file}
+		g := graphCtx{editor: c.editor, alloc: c.alloc, idx: c.idx, bs: c.bs, file: t.file}
 		for _, instance := range []bool{true, false} {
 			if fi, decl, _, ok := g.graphImport(inner.text, instance); ok && decl != nil {
-				return c.alloc.internType("runtime:entity:"+fi.Path+"#"+decl.Name, "entity", nil)
+				return c.alloc.InternType("runtime:entity:"+fi.Path+"#"+decl.Name, "entity", nil)
 			}
 		}
 		return c.typeIDOfSource(inner)
@@ -387,7 +389,7 @@ func (c *emitCtx) baseTypeIDOf(text string) uint64 {
 		return 0
 	}
 	if c.idx != nil && c.file != "" {
-		g := graphCtx{alloc: c.alloc, idx: c.idx, bs: c.bs}
+		g := graphCtx{editor: c.editor, alloc: c.alloc, idx: c.idx, bs: c.bs}
 		if id, ok := g.namedTypeID(c.file, text); ok {
 			return id
 		}
@@ -405,7 +407,7 @@ func (c *emitCtx) baseTypeIDOf(text string) uint64 {
 func emitAssemblyForFile(fi *syntax.FileIndex, ctx *emitCtx) *wire.Msg {
 	var typeMap, cmpProps, compList, enums, events []*wire.Msg
 	ctx.assemblyTypes = nil
-	if ctx.alloc.editor != nil && ctx.alloc.editor.contract.TupleAssembly {
+	if ctx.editor != nil && ctx.editor.contract.TupleAssembly {
 		ctx.assemblyTypes = map[uint64]*wire.Msg{}
 	}
 	for _, d := range fi.Decls {
@@ -440,7 +442,7 @@ func emitAssemblyForFile(fi *syntax.FileIndex, ctx *emitCtx) *wire.Msg {
 		case "component":
 			cid := ctx.alloc.Types[d.Name]
 			bases := []uint64{componentBase}
-			g := graphCtx{idx: ctx.idx, alloc: ctx.alloc, bs: ctx.bs, file: fi.Path}
+			g := graphCtx{editor: ctx.editor, idx: ctx.idx, alloc: ctx.alloc, bs: ctx.bs, file: fi.Path}
 			for _, base := range d.ComponentBases {
 				id := g.componentType(base)
 				if id == 0 || id == cid {
@@ -482,7 +484,7 @@ func emitAssemblyForFile(fi *syntax.FileIndex, ctx *emitCtx) *wire.Msg {
 				file = fi.Path
 			}
 			ev := &wire.Msg{V: map[int][]any{
-				wire.CustomEventFieldID:   {ctx.alloc.eventID(file, d.Name)},
+				wire.CustomEventFieldID:   {ctx.alloc.EventID(file, d.Name)},
 				wire.CustomEventFieldName: {d.Name},
 			}}
 			var types []uint64
@@ -552,12 +554,12 @@ func enumItems(d syntax.Decl) ([]*wire.Msg, uint64, bool) {
 	values, kind, valid := enumValues(d)
 	var items []*wire.Msg
 	for _, item := range values {
-		val := item.wireValue("", false)
+		val := enumWireValue(item, "", false)
 		if val == nil {
 			valid = false
 			continue
 		}
-		items = append(items, msg(map[int][]any{wire.EnumItemFieldName: s1(item.name), wire.EnumItemFieldValue: sub(val)}))
+		items = append(items, msg(map[int][]any{wire.EnumItemFieldName: s1(item.Name), wire.EnumItemFieldValue: sub(val)}))
 	}
 	return items, kind, valid
 }
@@ -574,7 +576,7 @@ func defaultValueMsg(m syntax.Member, ctx *emitCtx) *wire.Msg {
 		return nil
 	}
 	if tt == "Type" {
-		g := graphCtx{alloc: ctx.alloc, idx: ctx.idx, bs: ctx.bs, file: ctx.file,
+		g := graphCtx{editor: ctx.editor, alloc: ctx.alloc, idx: ctx.idx, bs: ctx.bs, file: ctx.file,
 			unresolved: ctx.unresolved, typeOperands: ctx.typeOperands}
 		if value, ok := g.bindTypeValue(m.InitNode); ok {
 			return g.lowerOperand(value)

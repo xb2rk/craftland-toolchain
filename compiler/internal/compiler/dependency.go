@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"craftland/compiler/internal/alloc"
 	wire "craftland/compiler/internal/compwire"
 )
 
@@ -30,7 +31,7 @@ type scriptManifest struct {
 
 type bundleBuilder struct {
 	editor                    *editorSnapshot
-	alloc                     *allocResult
+	alloc                     *alloc.Allocator
 	graphs, assemblies        map[string]*wire.Msg // source-relative keys
 	graphBytes, assemblyBytes map[string][]byte
 	manifest                  scriptManifest
@@ -51,62 +52,33 @@ type dependencyIndex struct {
 	propertyNames                    map[uint64]string
 }
 
-type boundProperty struct {
-	owner, id uint64
-}
-
-type graphFacts struct {
-	enums      map[uint64]bool
-	events     map[uint64]bool
-	elements   map[uint64]map[any]bool
-	components map[uint64]bool
-	properties map[boundProperty]bool
-}
-
-func (a *allocResult) graphFacts(file string) *graphFacts {
-	if a.facts == nil {
-		return nil
-	}
-	f := a.facts[file]
-	if f == nil {
-		f = newGraphFacts()
-		a.facts[file] = f
-	}
-	return f
-}
-
-func newGraphFacts() *graphFacts {
-	return &graphFacts{
-		enums: map[uint64]bool{}, events: map[uint64]bool{}, elements: map[uint64]map[any]bool{},
-		components: map[uint64]bool{}, properties: map[boundProperty]bool{},
-	}
-}
-
-func (f *graphFacts) recordEnum(op typedOperand, unqualified bool) {
+// recordGraphEnum folds one bound operand's enum usage into the facts
+// table. It is a free function because Facts lives in the alloc package
+// (V2-3b) while the operand vocabulary stays with bind.
+func recordGraphEnum(f *alloc.Facts, op typedOperand, unqualified bool) {
 	if f == nil || (op.enumLocal == 0 && op.elementEnum == 0) {
 		return
 	}
 	if op.enumLocal != 0 {
-		f.enums[op.enumLocal] = true
+		f.Enums[op.enumLocal] = true
 		// Resolving a bare type name in an expression also records the
 		// type load. A declaration annotation or a qualified enum lookup
 		// does not go through that stock identifier path.
 		if unqualified {
-			f.components[op.enumLocal] = true
+			f.Components[op.enumLocal] = true
 		}
 	}
 	if op.elementEnum != 0 && int64(op.elementEnum) > 0 {
-		var value any = op.enum.integer
-		if op.enum.isString {
-			value = op.enum.str
+		var value any = op.enum.Integer
+		if op.enum.IsString {
+			value = op.enum.Str
 		}
-		if f.elements[op.elementEnum] == nil {
-			f.elements[op.elementEnum] = map[any]bool{}
+		if f.Elements[op.elementEnum] == nil {
+			f.Elements[op.elementEnum] = map[any]bool{}
 		}
-		f.elements[op.elementEnum][value] = true
+		f.Elements[op.elementEnum][value] = true
 	}
 }
-
 func buildDependencyIndex(asms map[string]*wire.Msg, e *editorSnapshot, ids bindings) (dependencyIndex, error) {
 	d := dependencyIndex{
 		props: map[uint64]propertyEdge{}, compPaths: map[uint64]string{},
@@ -155,7 +127,7 @@ func buildDependencyIndex(asms map[string]*wire.Msg, e *editorSnapshot, ids bind
 	return d, nil
 }
 
-func (d dependencyIndex) graphRow(g *wire.Msg, roles map[uint64]operandRole, e *editorSnapshot, facts *graphFacts) (dependencyRow, error) {
+func (d dependencyIndex) graphRow(g *wire.Msg, roles map[uint64]operandRole, e *editorSnapshot, facts *alloc.Facts) (dependencyRow, error) {
 	row := dependencyRow{}
 	comps, enums, events := map[uint64]bool{}, map[uint64]bool{}, map[uint64]bool{}
 	props := map[uint64]map[uint64]bool{}
@@ -180,26 +152,26 @@ func (d dependencyIndex) graphRow(g *wire.Msg, roles map[uint64]operandRole, e *
 	}
 	var visit func(*wire.Msg, string, operandRole) error
 	if facts != nil {
-		for id := range facts.events {
+		for id := range facts.Events {
 			if _, known := d.eventPaths[id]; !known {
 				return row, fmt.Errorf("source event %d has no declaration", id)
 			}
 			events[id] = true
 		}
-		for p := range facts.properties {
-			if p.owner == 0 {
-				return row, fmt.Errorf("unbound owner of source property %d", p.id)
+		for p := range facts.Properties {
+			if p.Owner == 0 {
+				return row, fmt.Errorf("unbound owner of source property %d", p.ID)
 			}
-			if err := addProperty(p.id, p.owner); err != nil {
+			if err := addProperty(p.ID, p.Owner); err != nil {
 				return row, err
 			}
 		}
-		for id := range facts.enums {
+		for id := range facts.Enums {
 			if id >= e.profile.Profile.Floor {
 				enums[id] = true
 			}
 		}
-		for id := range facts.components {
+		for id := range facts.Components {
 			if id >= e.profile.Profile.Floor {
 				_, component := d.compPaths[id]
 				_, enum := d.enumPaths[id]

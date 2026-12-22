@@ -36,7 +36,7 @@ func declarationPlatform(decl *syntax.Node) string {
 
 func (c *graphCtx) checkPlatform(platform, name, pos string) {
 	if platform == "" || c.platform == "" || platform == c.platform ||
-		c.alloc == nil || c.alloc.editor == nil || !c.alloc.editor.contract.EnforcePlatform {
+		c.alloc == nil || c.editor == nil || !c.editor.contract.EnforcePlatform {
 		return
 	}
 	kind := "CallNonServerMetaWithServer"

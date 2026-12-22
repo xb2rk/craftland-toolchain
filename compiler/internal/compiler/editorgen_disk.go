@@ -14,6 +14,7 @@ import (
 	"strconv"
 
 	"craftland/compiler/contract"
+	"craftland/compiler/internal/alloc"
 	"craftland/compiler/internal/generation"
 )
 
@@ -147,15 +148,15 @@ func encodeEditorSnapshot(e *editorSnapshot, keySalt string) ([]byte, error) {
 	}); err != nil {
 		return nil, err
 	}
-	if err := putStringValues(&w, e.enums, func(items map[string]enumValue) error {
-		return putStringValues(&w, items, func(v enumValue) error {
-			w.putString(v.name)
-			w.putInt64(v.integer)
-			w.putString(v.str)
-			w.putBool(v.isString)
-			w.putUvarint(v.localType)
-			w.putString(v.literal)
-			w.putString(v.carrier)
+	if err := putStringValues(&w, e.enums, func(items map[string]alloc.EnumValue) error {
+		return putStringValues(&w, items, func(v alloc.EnumValue) error {
+			w.putString(v.Name)
+			w.putInt64(v.Integer)
+			w.putString(v.Str)
+			w.putBool(v.IsString)
+			w.putUvarint(v.LocalType)
+			w.putString(v.Literal)
+			w.putString(v.Carrier)
 			return nil
 		})
 	}); err != nil {
@@ -253,28 +254,28 @@ func decodeEditorSnapshot(data []byte, ctx *generation.Context, contract emitter
 	}); err != nil {
 		return nil, err
 	}
-	if e.enums, err = readStringValues(&r, func() (map[string]enumValue, error) {
-		return readStringValues(&r, func() (enumValue, error) {
-			var v enumValue
-			if v.name, err = r.readString(); err != nil {
+	if e.enums, err = readStringValues(&r, func() (map[string]alloc.EnumValue, error) {
+		return readStringValues(&r, func() (alloc.EnumValue, error) {
+			var v alloc.EnumValue
+			if v.Name, err = r.readString(); err != nil {
 				return v, err
 			}
-			if v.integer, err = r.readInt64(); err != nil {
+			if v.Integer, err = r.readInt64(); err != nil {
 				return v, err
 			}
-			if v.str, err = r.readString(); err != nil {
+			if v.Str, err = r.readString(); err != nil {
 				return v, err
 			}
-			if v.isString, err = r.readBool(); err != nil {
+			if v.IsString, err = r.readBool(); err != nil {
 				return v, err
 			}
-			if v.localType, err = r.readUvarint(); err != nil {
+			if v.LocalType, err = r.readUvarint(); err != nil {
 				return v, err
 			}
-			if v.literal, err = r.readString(); err != nil {
+			if v.Literal, err = r.readString(); err != nil {
 				return v, err
 			}
-			if v.carrier, err = r.readString(); err != nil {
+			if v.Carrier, err = r.readString(); err != nil {
 				return v, err
 			}
 			return v, nil

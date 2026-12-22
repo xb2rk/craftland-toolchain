@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"craftland/compiler/internal/alloc"
 	"craftland/compiler/internal/generation"
 	"craftland/compiler/internal/syntax"
 )
@@ -29,7 +30,7 @@ type editorSnapshot struct {
 	types            map[string]uint64
 	reserved         map[uint64]bool
 	props            map[uint64]editorProperty
-	enums            map[string]map[string]enumValue
+	enums            map[string]map[string]alloc.EnumValue
 	enumBases        map[string]string
 	enumStorage      map[string]uint64
 	enumTypes        map[uint64]string
@@ -86,7 +87,7 @@ func parseEditorSnapshot(ctx *generation.Context, data, library []byte, dir stri
 	e := &editorSnapshot{
 		profile: ctx, prefix: prefix, files: map[string]string{generation.EditorGenSymbolName: digestHex(data), editorGenLibrary: digestHex(library)},
 		types: map[string]uint64{}, reserved: map[uint64]bool{}, props: map[uint64]editorProperty{},
-		enums: map[string]map[string]enumValue{}, enumBases: map[string]string{},
+		enums: map[string]map[string]alloc.EnumValue{}, enumBases: map[string]string{},
 		enumStorage: map[string]uint64{}, enumTypes: map[uint64]string{},
 		components: map[string]uint64{}, events: map[string]listenerSignature{},
 		graphs: map[string]editorGraph{}, graphIDs: map[string]editorGraph{},
@@ -160,13 +161,13 @@ func parseEditorSnapshot(ctx *generation.Context, data, library []byte, dir stri
 				if !ok || (resourceKey && kind != scalarString) {
 					continue
 				}
-				items := map[string]enumValue{}
+				items := map[string]alloc.EnumValue{}
 				for _, v := range values {
-					if v.name == "" || items[v.name].name != "" || (resourceKey && v.str == "") {
+					if v.Name == "" || items[v.Name].Name != "" || (resourceKey && v.Str == "") {
 						items = nil
 						break
 					}
-					items[v.name] = v
+					items[v.Name] = v
 				}
 				if len(items) > 0 {
 					id := uint64(n.ID)
@@ -183,7 +184,7 @@ func parseEditorSnapshot(ctx *generation.Context, data, library []byte, dir stri
 				}
 				continue
 			}
-			items := map[string]enumValue{}
+			items := map[string]alloc.EnumValue{}
 			duplicates := map[string]bool{}
 			for _, item := range n.Items {
 				if !declarations.enumMembers[n.Name][item.Name] {
@@ -197,9 +198,9 @@ func parseEditorSnapshot(ctx *generation.Context, data, library []byte, dir stri
 				var i int64
 				switch {
 				case len(item.Value) > 0 && item.Value[0] == '"' && json.Unmarshal(item.Value, &s) == nil:
-					items[item.Name] = enumValue{name: item.Name, str: s, isString: true}
+					items[item.Name] = alloc.EnumValue{Name: item.Name, Str: s, IsString: true}
 				case len(item.Value) > 0 && item.Value[0] != 'n' && json.Unmarshal(item.Value, &i) == nil:
-					items[item.Name] = enumValue{name: item.Name, integer: i}
+					items[item.Name] = alloc.EnumValue{Name: item.Name, Integer: i}
 				}
 			}
 			for name := range duplicates {

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"craftland/compiler/contract"
+	"craftland/compiler/internal/alloc"
 )
 
 func TestHermeticSymbolPhaseDeterministic(t *testing.T) {
@@ -37,26 +38,19 @@ func TestHermeticSymbolPhaseDeterministic(t *testing.T) {
 }
 
 func TestFrozenTypeTableRejectsLateAllocation(t *testing.T) {
-	a := &allocResult{
-		SeedEff:  100,
-		reserved: map[uint64]bool{},
-		Types:    map[string]uint64{},
-		Props:    map[string]uint64{},
-		Events:   map[string]uint64{},
-		derived:  map[string]derivedType{},
-	}
-	first := a.internType(`List["int"]`, "List", []uint64{scalarInt})
+	a := alloc.NewAllocator(100)
+	first := a.InternType(`List["int"]`, "List", []uint64{scalarInt})
 	if first == 0 {
 		t.Fatal("internType returned zero before freeze")
 	}
-	a.freezeTypes()
-	if got := a.internType(`List["int"]`, "List", []uint64{scalarInt}); got != first {
+	a.FreezeTypes()
+	if got := a.InternType(`List["int"]`, "List", []uint64{scalarInt}); got != first {
 		t.Fatalf("frozen lookup = %d, want %d", got, first)
 	}
-	if got := a.internType("runtime:late", "entity", nil); got != 0 {
+	if got := a.InternType("runtime:late", "entity", nil); got != 0 {
 		t.Fatalf("late allocation = %d, want fail-closed zero", got)
 	}
-	if !a.missingTypes["runtime:late"] {
+	if !a.MissingTypes()["runtime:late"] {
 		t.Fatal("late allocation was not recorded for fail-closed diagnostics")
 	}
 }

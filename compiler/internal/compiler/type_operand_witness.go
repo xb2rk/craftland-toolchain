@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"craftland/compiler/internal/alloc"
 	wire "craftland/compiler/internal/compwire"
 	"craftland/compiler/internal/syntax"
 )
@@ -20,14 +21,14 @@ type typeOperandPlan struct {
 // generation-local typeof expressions need a witness. Stable builtin values
 // and the unresolved sentinel compare directly as wire integers.
 func typeOperandPlans(idx *ProjectIndex, bs *builtinSymbol, editor *editorSnapshot, debug bool) (map[string]typeOperandPlan, bindings, error) {
-	alloc := allocateWithEditor(idx, editor.profile.Symbol.Seed, editor)
-	alloc.debug = debug
+	alloc := alloc.AllocateWithEditor(allocIndexOf(idx), editor.profile.Symbol.Seed, allocEditorOf(editor))
+	alloc.Debug = debug
 	graphWitnesses := map[string]bool{}
 	assemblyWitnesses := map[string]bool{}
 	replayAll := false
 	for _, file := range idx.Order {
 		fi := idx.Files[file]
-		binder := graphCtx{idx: idx, bs: bs, alloc: alloc, file: file}
+		binder := graphCtx{editor: editor, idx: idx, bs: bs, alloc: alloc, file: file}
 		if kind := localTypeLiteralKind(&binder, fi.GraphTree); kind != noLocalTypeLiteral {
 			graphWitnesses[file] = true
 			replayAll = replayAll || kind == structuralTypeLiteral
@@ -48,11 +49,11 @@ func typeOperandPlans(idx *ProjectIndex, bs *builtinSymbol, editor *editorSnapsh
 	if err != nil {
 		return nil, nil, err
 	}
-	if err := alloc.setElementWitnesses(witnesses); err != nil {
+	if err := alloc.SetElementWitnesses(witnesses); err != nil {
 		return nil, nil, err
 	}
 	plans := map[string]typeOperandPlan{}
-	emit := emitCtx{idx: idx, bs: bs, alloc: alloc}
+	emit := emitCtx{editor: editor, idx: idx, bs: bs, alloc: alloc}
 	for _, file := range idx.Order {
 		fi := idx.Files[file]
 		if fi.ParseErrs == 0 {
@@ -75,7 +76,7 @@ func typeOperandPlans(idx *ProjectIndex, bs *builtinSymbol, editor *editorSnapsh
 		if fi.GraphTree == nil || !replayAll && !graphWitnesses[file] {
 			continue
 		}
-		bg := bindGraphFile(fi, fi.GraphTree, alloc, bs, idx)
+		bg := bindGraphFile(fi, fi.GraphTree, alloc, editor, bs, idx)
 		if bg == nil || bg.invalid {
 			return nil, nil, fmt.Errorf("%s: unable to bind graph for typeof witness", file)
 		}
@@ -85,10 +86,10 @@ func typeOperandPlans(idx *ProjectIndex, bs *builtinSymbol, editor *editorSnapsh
 		graphs = append(graphs, bg)
 	}
 	for _, bg := range graphs {
-		resolveBoundGraphTypes(bg, alloc, bs, idx)
+		resolveBoundGraphTypes(bg, alloc, editor, bs, idx)
 	}
-	preInternAssemblyFieldTypes(idx, alloc, bs)
-	alloc.freezeTypes()
+	preInternAssemblyFieldTypes(idx, alloc, editor, bs)
+	alloc.FreezeTypes()
 	refs := bindings{typeSpace: map[uint64]string{}, propSpace: map[uint64]string{}}
 	if err := bindEditorIDs(refs, editor); err != nil {
 		return nil, nil, err
@@ -100,7 +101,7 @@ func typeOperandPlans(idx *ProjectIndex, bs *builtinSymbol, editor *editorSnapsh
 		refs[propSpace][id] = name
 	}
 	var structuralTypes []*wire.Msg
-	for _, typ := range alloc.derived {
+	for _, typ := range alloc.DerivedTable() {
 		if family := assemblyGenericFamily[typ.Kind]; family != 0 {
 			structuralTypes = append(structuralTypes, assemblyGeneric(typ.ID, family, typ.Parts))
 		} else {
@@ -117,7 +118,7 @@ func typeOperandPlans(idx *ProjectIndex, bs *builtinSymbol, editor *editorSnapsh
 		if bg.typeOperands == nil {
 			continue
 		}
-		g := lowerGraphFile(bg, alloc, bs, idx)
+		g := lowerGraphFile(bg, alloc, editor, bs, idx)
 		if len(bg.typeOperands) != 0 {
 			plans[bg.file] = typeOperandPlan{g, "Graph", bg.typeOperands}
 		}
@@ -142,7 +143,7 @@ func localTypeLiteralKind(c *graphCtx, n *syntax.Node) typeLiteralKind {
 		if x.kind != "" {
 			return structuralTypeLiteral
 		}
-		if x.id > c.alloc.SeedEff && x.id <= stableMaxID && !c.alloc.reserved[x.id] {
+		if x.id > c.alloc.SeedEff && x.id <= alloc.StableMaxID && !c.alloc.IsReserved(x.id) {
 			return namedTypeLiteral
 		}
 		return noLocalTypeLiteral
@@ -290,7 +291,7 @@ func (b typeOperandBindings) bind(root *wire.Msg, plan typeOperandPlan, refs bin
 				return fmt.Errorf("typeof operand %d names %q, want %q", id, prior, name)
 			}
 		} else {
-			if id <= max(editor.profile.Symbol.Seed, editor.profile.Profile.Floor) || id > stableMaxID ||
+			if id <= max(editor.profile.Symbol.Seed, editor.profile.Profile.Floor) || id > alloc.StableMaxID ||
 				editor.reserved[id] || b.ids[propSpace][id] != "" || b.ids[eventSpace][id] != "" || b.ids[apiSpace][id] != "" ||
 				!strings.HasPrefix(name, "struct:") {
 				return fmt.Errorf("typeof operand %d has no matching declaration for %q", id, name)
