@@ -124,8 +124,7 @@ func TestRepoGuardsImportDAG(t *testing.T) {
 			modulePath + "/internal/snapshot",
 			modulePath + "/internal/syntax",
 		},
-		modulePath + "/cmd/fcbackend":     {modulePath + "/backend", modulePath + "/contract"},
-		modulePath + "/cmd/fccompiler":    {modulePath + "/internal/studiowrap"},
+		modulePath + "/cmd/fccompiler": {modulePath + "/internal/studiowrap"},
 		modulePath + "/internal/studiowrap": {
 			modulePath + "/backend",
 			modulePath + "/cache",

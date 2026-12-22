@@ -1,6 +1,9 @@
 package studiowrap
 
-import "strings"
+import (
+	"strconv"
+	"strings"
+)
 
 type flagSpec struct {
 	takesValue bool
@@ -39,13 +42,19 @@ type invocation struct {
 	values         map[string]string
 	has            map[string]bool
 	delegateReason string
+	devWorkers     int
+	devCache       string
 }
 
 func parseInvocation(args []string) invocation {
+	cleaned, devWorkers, devCache := extractDevFlags(args)
+	args = cleaned
 	inv := invocation{
-		args:   append([]string(nil), args...),
-		values: map[string]string{},
-		has:    map[string]bool{},
+		args:       append([]string(nil), args...),
+		values:     map[string]string{},
+		has:        map[string]bool{},
+		devWorkers: devWorkers,
+		devCache:   devCache,
 	}
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
@@ -86,4 +95,44 @@ func parseInvocation(args []string) invocation {
 		return inv
 	}
 	return inv
+}
+
+// extractDevFlags pulls the unified binary's dev-only performance
+// flags (-workers/--workers and -cache/--cache/-parseCache, either
+// "-flag value" or "-flag=value") out of a Studio invocation so a
+// human running the slot binary manually can tune them without
+// breaking argv delegation to stock. All other tokens pass through
+// untouched (including other dev-only flags, which then delegate as
+// unknown flags exactly as before).
+func extractDevFlags(args []string) (cleaned []string, workers int, cache string) {
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		key, val, hasVal := a, "", false
+		if eq := strings.IndexByte(a, '='); eq >= 0 {
+			key, val, hasVal = a[:eq], a[eq+1:], true
+		}
+		switch key {
+		case "-workers", "--workers":
+			if !hasVal && i+1 < len(args) {
+				i++
+				val = args[i]
+				hasVal = true
+			}
+			if n, err := strconv.Atoi(val); err == nil && n > 0 {
+				workers = n
+			}
+		case "-cache", "--cache", "-parseCache", "--parseCache":
+			if !hasVal && i+1 < len(args) {
+				i++
+				val = args[i]
+				hasVal = true
+			}
+			if hasVal {
+				cache = val
+			}
+		default:
+			cleaned = append(cleaned, a)
+		}
+	}
+	return cleaned, workers, cache
 }
