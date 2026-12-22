@@ -157,7 +157,7 @@ func TestRepoGuardsImportDAG(t *testing.T) {
 			modulePath + "/internal/syntax",
 		},
 		modulePath + "/internal/dialect":  {modulePath + "/internal/generation"},
-		modulePath + "/internal/snapshot": {modulePath + "/contract", modulePath + "/internal/dialect", modulePath + "/internal/generation", modulePath + "/internal/parallel"},
+		modulePath + "/internal/snapshot": {modulePath + "/contract", modulePath + "/internal/dialect", modulePath + "/internal/generation", modulePath + "/internal/loader", modulePath + "/internal/parallel"},
 		modulePath + "/internal/validate": {modulePath + "/contract", modulePath + "/internal/compwire", modulePath + "/internal/generation"},
 		modulePath + "/internal/testenv": {
 			modulePath + "/contract",

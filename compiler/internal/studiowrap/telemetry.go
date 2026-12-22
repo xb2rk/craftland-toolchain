@@ -19,9 +19,10 @@ type telemetryEvent struct {
 	IdentityKey     string                     `json:"identityKey,omitempty"`
 	Producer        string                     `json:"producer,omitempty"`
 	ProducerVersion string                     `json:"producerVersion,omitempty"`
-	SourcesDigest   string                     `json:"sourcesDigest,omitempty"`
-	EditorGenDigest string                     `json:"editorGenDigest,omitempty"`
-	EditorStable    string                     `json:"editorStable,omitempty"`
+	SourcesDigest      string                     `json:"sourcesDigest,omitempty"`
+	EditorGenDigest    string                     `json:"editorGenDigest,omitempty"`
+	EditorGenRawDigest string                     `json:"editorGenRawDigest,omitempty"`
+	EditorStable       string                     `json:"editorStable,omitempty"`
 	EditorVolatile  string                     `json:"editorVolatile,omitempty"`
 	SourceCount     int                        `json:"sourceCount,omitempty"`
 	EditorGenCount  int                        `json:"editorGenFileCount,omitempty"`
@@ -78,22 +79,23 @@ func nowString(now func() time.Time) string {
 }
 
 type identitySnapshot struct {
-	Key             string `json:"key"`
-	SourcesDigest   string `json:"sourcesDigest"`
-	EditorGenDigest string `json:"editorGenDigest"`
-	EditorStable    string `json:"editorStable"`
-	EditorVolatile  string `json:"editorVolatile"`
-	CompilerHash    string `json:"compilerHash"`
-	LibrariesHash   string `json:"librariesHash"`
-	ProfileHash     string `json:"profileHash"`
-	Debug           bool   `json:"debug"`
-	Optimize        bool   `json:"optimize"`
+	Key                string `json:"key"`
+	SourcesDigest      string `json:"sourcesDigest"`
+	EditorGenDigest    string `json:"editorGenDigest"`
+	EditorGenRawDigest string `json:"editorGenRawDigest,omitempty"`
+	EditorStable       string `json:"editorStable"`
+	EditorVolatile     string `json:"editorVolatile"`
+	CompilerHash       string `json:"compilerHash"`
+	LibrariesHash      string `json:"librariesHash"`
+	ProfileHash        string `json:"profileHash"`
+	Debug              bool   `json:"debug"`
+	Optimize           bool   `json:"optimize"`
 }
 
 func identityDiff(cacheRoot string, id contract.BundleIdentity) []string {
 	path := filepath.Join(cacheRoot, "last_identity.json")
 	cur := identitySnapshot{
-		Key: id.Key, SourcesDigest: id.SourcesDigest, EditorGenDigest: id.EditorGenDigest,
+		Key: id.Key, SourcesDigest: id.SourcesDigest, EditorGenDigest: id.EditorGenDigest, EditorGenRawDigest: id.EditorGenRawDigest,
 		EditorStable: id.EditorStable, EditorVolatile: id.EditorVolatile,
 		CompilerHash: id.CompilerHash, LibrariesHash: id.LibrariesHash, ProfileHash: id.ProfileHash,
 		Debug: id.Debug, Optimize: id.Optimize,
@@ -108,6 +110,7 @@ func identityDiff(cacheRoot string, id contract.BundleIdentity) []string {
 	} else {
 		if prev.SourcesDigest != cur.SourcesDigest { changed = append(changed, "sources") }
 		if prev.EditorGenDigest != cur.EditorGenDigest { changed = append(changed, "editorGen") }
+		if prev.EditorGenRawDigest != cur.EditorGenRawDigest { changed = append(changed, "editorGenRaw") }
 		if prev.EditorStable != cur.EditorStable { changed = append(changed, "editorStable") }
 		if prev.EditorVolatile != cur.EditorVolatile { changed = append(changed, "editorVolatile") }
 		if prev.CompilerHash != cur.CompilerHash { changed = append(changed, "compiler") }

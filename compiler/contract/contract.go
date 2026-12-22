@@ -68,6 +68,10 @@ type PreparedInputs struct {
 	Optimize       bool         `json:"optimize"`
 	Sources        []SourceFile `json:"sources"`
 	EditorGenFiles []SourceFile `json:"editorGenFiles"`
+	// EditorGenSemanticDigest is a digest of the parsed compiler-consumed editor
+	// snapshot (semantic). When set, it is used for bundle identity keying so
+	// no-op Studio editorGen regeneration does not bust L3.
+	EditorGenSemanticDigest string `json:"editorGenSemanticDigest,omitempty"`
 }
 
 // BundleIdentity is the complete content-addressed identity of a bundle.
@@ -94,10 +98,11 @@ type BundleIdentity struct {
 	Debug          bool   `json:"debug"`
 	Optimize       bool   `json:"optimize"`
 
-	SourcesDigest      string `json:"sourcesDigest"`
-	EditorGenDigest    string `json:"editorGenDigest"`
-	SourceCount        int    `json:"sourceCount"`
-	EditorGenFileCount int    `json:"editorGenFileCount"`
+	SourcesDigest         string `json:"sourcesDigest"`
+	EditorGenDigest       string `json:"editorGenDigest"`
+	EditorGenRawDigest    string `json:"editorGenRawDigest,omitempty"`
+	SourceCount           int    `json:"sourceCount"`
+	EditorGenFileCount    int    `json:"editorGenFileCount"`
 }
 
 // Diagnostic is one structured compiler diagnostic. Diagnostic classes are
