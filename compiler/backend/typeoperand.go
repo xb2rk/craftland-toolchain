@@ -1,6 +1,7 @@
 package backend
 
 import (
+	"context"
 	"fmt"
 	"maps"
 	"slices"
@@ -11,6 +12,7 @@ import (
 	wire "craftland/compiler/internal/compwire"
 	"craftland/compiler/internal/emit"
 	"craftland/compiler/internal/loader"
+	"craftland/compiler/internal/parallel"
 	"craftland/compiler/internal/syntax"
 )
 
@@ -23,26 +25,54 @@ type typeOperandPlan struct {
 // Replay the bound source through the same wire projection. Only files with
 // generation-local typeof expressions need a witness. Stable builtin values
 // and the unresolved sentinel compare directly as wire integers.
-func typeOperandPlans(idx *syntax.ProjectIndex, bs *loader.BuiltinSymbol, editor *loader.EditorSnapshot, debug bool) (map[string]typeOperandPlan, bind.Bindings, error) {
+func typeOperandPlans(idx *syntax.ProjectIndex, bs *loader.BuiltinSymbol, editor *loader.EditorSnapshot, debug bool, workers int) (map[string]typeOperandPlan, bind.Bindings, error) {
 	alloc := alloc.AllocateWithEditor(alloc.Index{Files: idx.Files, Order: idx.Order}, editor.Profile.Symbol.Seed, emit.EditorAllocInput(editor))
 	alloc.Debug = debug
+	// The witness scan only reads the index/editor/allocator views, so
+	// files scan in parallel into per-index slots and merge afterwards.
+	// (The emit replay below stays sequential: it interns into the shared
+	// allocator, which is not safe for concurrent use.)
+	nw := workers
+	if nw < 1 {
+		nw = 1
+	}
+	if nw > len(idx.Order) && len(idx.Order) > 0 {
+		nw = len(idx.Order)
+	}
+	bidx := &bind.Index{Files: idx.Files, Order: idx.Order}
+	binders := make([]bind.GraphCtx, nw)
+	for i := range binders {
+		binders[i] = bind.GraphCtx{Editor: editor, Idx: bidx, BS: bs, Alloc: alloc}
+	}
+	type scanResult struct{ graph, assembly, structural bool }
+	scans := make([]scanResult, len(idx.Order))
+	parallel.ForContext(context.Background(), nw, len(idx.Order), func(w, j int) {
+		file := idx.Order[j]
+		fi := idx.Files[file]
+		binder := &binders[w]
+		binder.File = file
+		kind := localTypeLiteralKind(binder, fi.GraphTree)
+		scans[j].graph = kind != noLocalTypeLiteral
+		scans[j].structural = kind == structuralTypeLiteral
+		for _, d := range fi.Decls {
+			if d.Kind != "graph" && slices.ContainsFunc(d.Members, func(m syntax.Member) bool {
+				return localTypeLiteralKind(binder, m.InitNode) != noLocalTypeLiteral
+			}) {
+				scans[j].assembly = true
+				break
+			}
+		}
+	})
 	graphWitnesses := map[string]bool{}
 	assemblyWitnesses := map[string]bool{}
 	replayAll := false
-	for _, file := range idx.Order {
-		fi := idx.Files[file]
-		binder := bind.GraphCtx{Editor: editor, Idx: &bind.Index{Files: idx.Files, Order: idx.Order}, BS: bs, Alloc: alloc, File: file}
-		if kind := localTypeLiteralKind(&binder, fi.GraphTree); kind != noLocalTypeLiteral {
+	for j, file := range idx.Order {
+		if scans[j].graph {
 			graphWitnesses[file] = true
-			replayAll = replayAll || kind == structuralTypeLiteral
+			replayAll = replayAll || scans[j].structural
 		}
-		for _, d := range fi.Decls {
-			if d.Kind != "graph" && slices.ContainsFunc(d.Members, func(m syntax.Member) bool {
-				return localTypeLiteralKind(&binder, m.InitNode) != noLocalTypeLiteral
-			}) {
-				assemblyWitnesses[file] = true
-				break
-			}
+		if scans[j].assembly {
+			assemblyWitnesses[file] = true
 		}
 	}
 	if len(graphWitnesses) == 0 && len(assemblyWitnesses) == 0 {

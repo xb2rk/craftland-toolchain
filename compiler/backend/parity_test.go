@@ -261,7 +261,7 @@ func TestParityImplicitEnumsWithStock(t *testing.T) {
 		t.Fatalf("GraphID2Path values differ: stock=%v cand=%v", stockManifest.GraphID2Path, candManifest.GraphID2Path)
 	}
 
-	editor, err := readEditorSnapshot(compilerPath, filepath.Join(work, "EditorGen"))
+	editor, err := readEditorSnapshot(compilerPath, filepath.Join(work, "EditorGen"), nil, "")
 	if err != nil {
 		t.Fatalf("editor snapshot: %v", err)
 	}
