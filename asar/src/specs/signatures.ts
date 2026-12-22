@@ -600,6 +600,7 @@ export function evaluateSignatures(
     dispByKey.set(`${d.signature}\u0000${d.chunk}\u0000${d.moduleId}`, index);
   });
   const used = new Array<boolean>(reg.dispositions.length).fill(false);
+  const selectedIds = new Set(selected.map((spec) => spec.id));
 
   const leaves = [...blobs.keys()].filter(isWindowJsLeaf).sort();
   const spansByLeaf = new Map<string, ModuleSpan[]>();
@@ -676,8 +677,15 @@ export function evaluateSignatures(
           hit.reason = d.reason ?? "";
           hit.loaderModule = d.loaderModule ?? "";
           if (d.disposition === DISPOSITION_PATCHED && hit.patchedBy.length === 0) {
-            hit.missing =
-              "declared patched but no selected replacement find occurs inside the module span";
+            const required = sig.specs ?? [];
+            const relevant = required.length === 0 || required.some((id) => selectedIds.has(id));
+            if (relevant) {
+              hit.missing =
+                "declared patched but no selected replacement find occurs inside the module span";
+            } else {
+              hit.disposition = "not-selected";
+              hit.reason = `patch spec(s) not selected: ${required.join(", ")}`;
+            }
           }
           if (d.disposition === DISPOSITION_LOADER) {
             hit.reason = d.loaderModule ?? "";
