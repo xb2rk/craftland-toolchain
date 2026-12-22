@@ -35,14 +35,14 @@ if (-not $From) {
 if ($Build -or -not (Test-Path $From)) {
   Write-Host "[install] Building fccompiler..."
   Push-Location (Join-Path $repo "compiler")
-  go build -o $From ./cmd/fccompiler
+  go build -o "$From" ./cmd/fccompiler
   if ($LASTEXITCODE -ne 0) { Pop-Location; throw "go build failed" }
   Pop-Location
 }
 
 Write-Host "[install] Installing into: $slot"
 Push-Location (Join-Path $repo "tools")
-go run ./cmd/crafttool install --from $From --slot $slot
+go run ./cmd/crafttool install --from "$From" --slot "$slot"
 $code = $LASTEXITCODE
 Pop-Location
 if ($code -ne 0) { throw "install failed" }
