@@ -126,23 +126,42 @@ function Install-Asar([string]$RepoRoot, [string]$Studio, [bool]$Apply) {
   $target = Join-Path $resources "app.asar"
   $backup = Join-Path $resources "app.asar.bak"
 
-  # Stock source priority: explicit known stock > our backup > live app.asar.
-  $stock = Join-Path $resources "app.asar.stock-50f8678c"
-  if (-not (Test-Path -LiteralPath $stock)) { $stock = $backup }
-  if (-not (Test-Path -LiteralPath $stock)) { $stock = $target }
-  if (-not (Test-Path -LiteralPath $stock)) {
+  # Stock source priority: explicit known stock > app.real.asar > our backup > live app.asar.
+  # Prefer a candidate whose SHA256 starts with 50f8678c (the verified baseline).
+  $stockCandidates = @(
+    @(
+      (Join-Path $resources "app.asar.stock-50f8678c"),
+      (Join-Path $resources "app.real.asar"),
+      $backup,
+      $target
+    ) | Where-Object { Test-Path -LiteralPath $_ }
+  )
+
+  if ($stockCandidates.Count -eq 0) {
     Fail $Exit.NotFound "Stock app.asar not found in: $resources"
+  }
+
+  $stock = $null
+  foreach ($candidate in @($stockCandidates)) {
+    $candidateHash = (Get-FileHash -LiteralPath $candidate -Algorithm SHA256).Hash.ToLower()
+    if ($candidateHash.StartsWith("50f8678c")) {
+      $stock = $candidate
+      $stockHash = $candidateHash
+      break
+    }
+  }
+  if (-not $stock) {
+    $stock = $stockCandidates[0]
+    $stockHash = (Get-FileHash -LiteralPath $stock -Algorithm SHA256).Hash.ToLower()
   }
 
   # Preserve the original stock before any apply, so reinstalls can rebuild from it.
   if ($stock -eq $target -and -not (Test-Path -LiteralPath $backup)) {
     Copy-Item -LiteralPath $target -Destination $backup -Force
     Write-Info "Stock backup created: $backup"
-    $stock = $backup
   }
 
   Write-Info "Stock source: $stock"
-  $stockHash = (Get-FileHash -LiteralPath $stock -Algorithm SHA256).Hash.ToLower()
   Write-Info "Stock SHA256: $stockHash"
   if (-not $stockHash.StartsWith("50f8678c")) {
     Write-Warn "Stock hash does not start with 50f8678c (the stock this spec set was verified against)."
