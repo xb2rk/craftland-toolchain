@@ -1,22 +1,23 @@
 package compiler
 
 import (
+	irpkg "craftland/compiler/internal/ir"
 	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/syntax"
 	"encoding/json"
 	"strings"
 )
 
-func (c *graphCtx) bindTypedValue(expr *syntax.Node, expected syntax.SourceType) (typedOperand, bool) {
+func (c *graphCtx) bindTypedValue(expr *syntax.Node, expected syntax.SourceType) (irpkg.TypedOperand, bool) {
 	value, ok := c.bindExpectedType(expr, expected)
 	return value, ok && c.assignmentCompatibleAt(expected.File, expected.Text, value)
 }
 
-func (c *graphCtx) assignmentCompatible(typ string, value typedOperand) bool {
+func (c *graphCtx) assignmentCompatible(typ string, value irpkg.TypedOperand) bool {
 	return c.assignmentCompatibleAt(c.file, typ, value)
 }
 
-func (c *graphCtx) assignmentCompatibleAt(file, typ string, value typedOperand) bool {
+func (c *graphCtx) assignmentCompatibleAt(file, typ string, value irpkg.TypedOperand) bool {
 	return c.assignmentCompatibleAtMode(file, typ, value, false)
 }
 
@@ -26,40 +27,40 @@ func (c *graphCtx) assignmentCompatibleAt(file, typ string, value typedOperand) 
 // (1027), and ScriptID/GraphID (286) accept StaticScriptID/StaticGraphID
 // (287). Inside a container comparison the BigFloat pair is blocked by
 // containerAssignmentCheckWithContext, so it only applies at scalar level.
-func (c *graphCtx) assignmentCompatibleAtMode(file, typ string, value typedOperand, inContainer bool) bool {
-	if operandAssignable(typ, value) || typ == "string" && value.typ != "" ||
+func (c *graphCtx) assignmentCompatibleAtMode(file, typ string, value irpkg.TypedOperand, inContainer bool) bool {
+	if operandAssignable(typ, value) || typ == "string" && value.Typ != "" ||
 		c.declarationValueAssignable(syntax.SourceType{Text: typ, File: file}, value) ||
 		c.aliasAccepts(file, typ, value) || c.strictIDPair(file, typ, value, inContainer) {
 		return true
 	}
-	if c.componentTypeAssignable(value.source.File, typ, value.typ) {
+	if c.componentTypeAssignable(value.Source.File, typ, value.Typ) {
 		return true
 	}
 	if c.enumAcceptsValue(file, typ, value) {
 		return true
 	}
-	if scalar := c.enumScalar(value.source.File, value.typ); scalar != "" && scalar == typ {
+	if scalar := c.enumScalar(value.Source.File, value.Typ); scalar != "" && scalar == typ {
 		return true
 	}
-	if value.call != nil && collectionConstructorFits(typ, value.call.target) {
+	if value.Call != nil && collectionConstructorFits(typ, value.Call.Target) {
 		return true
 	}
 	if c.collectionAssignable(file, typ, value) {
 		return true
 	}
-	return value.isNil && !value.nilCast && c.nullableDeclaration(file, typ)
+	return value.IsNil && !value.NilCast && c.nullableDeclaration(file, typ)
 }
 
-func (c *graphCtx) strictIDPair(file, typ string, value typedOperand, inContainer bool) bool {
+func (c *graphCtx) strictIDPair(file, typ string, value irpkg.TypedOperand, inContainer bool) bool {
 	expectedID, ok := c.namedTypeID(file, typ)
 	if !ok {
 		return false
 	}
-	actualFile := value.source.File
+	actualFile := value.Source.File
 	if actualFile == "" {
 		actualFile = c.file
 	}
-	actualID, ok := c.namedTypeID(actualFile, value.typ)
+	actualID, ok := c.namedTypeID(actualFile, value.Typ)
 	if !ok {
 		return false
 	}
@@ -110,8 +111,8 @@ func (c *graphCtx) nullableDeclaration(file, typ string) bool {
 
 // A declaration and an enum's declared carrier obey the same identity and
 // inheritance checks. Runtime scalar encoding is independent of those checks.
-func (c *graphCtx) declarationValueAssignable(want syntax.SourceType, value typedOperand) bool {
-	actual := syntax.SourceType{Text: value.typ, File: value.source.File}
+func (c *graphCtx) declarationValueAssignable(want syntax.SourceType, value irpkg.TypedOperand) bool {
+	actual := syntax.SourceType{Text: value.Typ, File: value.Source.File}
 	if actual.File == "" {
 		actual.File = c.file
 	}
@@ -139,14 +140,14 @@ func (c *graphCtx) sameBuiltinType(want, actual syntax.SourceType) bool {
 	actualID, aok := c.namedTypeID(actual.File, actual.Text)
 	return wok && aok && wantID == actualID && (sameType && wantID == typeID || sameEnum && wantID == enumID)
 }
-func (c *graphCtx) collectionAssignable(file, typ string, value typedOperand) bool {
+func (c *graphCtx) collectionAssignable(file, typ string, value irpkg.TypedOperand) bool {
 	want, wantKey, wantItem, expected := syntax.CollectionTypes(typ)
-	actual, actualKey, actualItem, found := syntax.CollectionTypes(value.typ)
+	actual, actualKey, actualItem, found := syntax.CollectionTypes(value.Typ)
 	if !expected || !found || want != actual {
 		return false
 	}
-	ref := func(name string) typedOperand {
-		return typedOperand{typ: name, source: syntax.SourceType{Text: name, File: value.source.File}}
+	ref := func(name string) irpkg.TypedOperand {
+		return irpkg.TypedOperand{Typ: name, Source: syntax.SourceType{Text: name, File: value.Source.File}}
 	}
 	return c.assignmentCompatibleAtMode(file, wantKey, ref(actualKey), true) &&
 		c.assignmentCompatibleAtMode(file, wantItem, ref(actualItem), true)
@@ -236,12 +237,6 @@ func (c *graphCtx) sameFunctionParameters(actual, expected []syntax.Param, actua
 	return true
 }
 
-type functionValue struct {
-	graph    string
-	slot     int
-	receiver *typedOperand
-}
-
 func (c *graphCtx) functionSignature(typ syntax.SourceType) (loader.Callable, bool) {
 	header := unwrapTo(typ.Node, syntax.KindAnonFuncHeaderDecl)
 	if header == nil && typ.Node != nil && typ.Node.Kind == syntax.KindFuncHeaderDecl {
@@ -321,10 +316,10 @@ func (c *graphCtx) sourceTypeIdentity(typ syntax.SourceType) string {
 	return typ.Text
 }
 
-func (c *graphCtx) bindFunctionValue(qualifier, name string, receiver *typedOperand, expected syntax.SourceType) (typedOperand, bool) {
+func (c *graphCtx) bindFunctionValue(qualifier, name string, receiver *irpkg.TypedOperand, expected syntax.SourceType) (irpkg.TypedOperand, bool) {
 	file := c.idx.Files[c.file]
 	if file == nil {
-		return typedOperand{}, false
+		return irpkg.TypedOperand{}, false
 	}
 	var graph *syntax.Decl
 	var id string
@@ -341,14 +336,14 @@ func (c *graphCtx) bindFunctionValue(qualifier, name string, receiver *typedOper
 		var ok bool
 		file, graph, id, ok = c.graphProjection(qualifier, receiver)
 		if !ok {
-			return typedOperand{}, false
+			return irpkg.TypedOperand{}, false
 		}
 	}
 	if graph == nil || id == "" {
-		return typedOperand{}, false
+		return irpkg.TypedOperand{}, false
 	}
 	slot := 0
-	var result typedOperand
+	var result irpkg.TypedOperand
 	for _, m := range graph.Members {
 		if m.Kind != "func" {
 			continue
@@ -372,16 +367,16 @@ func (c *graphCtx) bindFunctionValue(qualifier, name string, receiver *typedOper
 				}
 				actual = expected
 			}
-			if result.functionValue != nil {
-				return typedOperand{}, false
+			if result.FunctionValue != nil {
+				return irpkg.TypedOperand{}, false
 			}
-			value := &functionValue{graph: id, slot: slot, receiver: receiver}
-			result = typedOperand{typ: actual.Text, source: actual, functionValue: value}
+			value := &irpkg.FunctionValue{Graph: id, Slot: slot, Receiver: receiver}
+			result = irpkg.TypedOperand{Typ: actual.Text, Source: actual, FunctionValue: value}
 		}
 		slot++
 	}
-	if result.functionValue == nil {
-		return typedOperand{}, false
+	if result.FunctionValue == nil {
+		return irpkg.TypedOperand{}, false
 	}
 	return result, true
 }

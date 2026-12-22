@@ -264,7 +264,7 @@ func CompareOutputs(req ParityRequest) (ParityReport, error) {
 	}
 	bs, err := loadBuiltinSymbol(filepath.Join(req.ToolchainDir, "BuiltinSymbol.json"))
 	if err != nil {
-		return rep, fmt.Errorf("builtin symbol: %w", err)
+		return rep, fmt.Errorf("builtin Symbol: %w", err)
 	}
 	if err := loader.LoadCallables(req.ToolchainDir, bs); err != nil {
 		return rep, fmt.Errorf("callables: %w", err)
@@ -509,7 +509,7 @@ func bindAssemblyFieldTypes(asms map[string]*wire.Msg, idx *ProjectIndex, bs *lo
 				if class == "" {
 					continue
 				}
-				// Match by field name within the owner, not position:
+				// Match by field name within the owner, not Position:
 				// stock prop order need not follow declaration order.
 				var prop *wire.Msg
 				for _, pid := range propIDs {

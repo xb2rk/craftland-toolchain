@@ -3,68 +3,36 @@ package compiler
 // Value scopes, operand binding and symbolic output declarations.
 
 import (
-	"craftland/compiler/internal/alloc"
-	"craftland/compiler/internal/loader"
+	irpkg "craftland/compiler/internal/ir"
 	"craftland/compiler/internal/syntax"
 	"maps"
 )
 
-type storableKind uint8
-
-const (
-	localSlot storableKind = iota + 1
-	graphField
-)
-
-// A resolved value has declaration identity, not just a spelling.
-type valueSymbol struct {
-	kind                       storableKind
-	owner, name, typ, position string
-	slot                       int
-	source                     syntax.SourceType
-}
-
-type valueScope struct {
-	parent   *valueScope
-	values   map[string]valueSymbol
-	baseSlot int
-}
-
-func newValueScope(parent *valueScope) *valueScope {
-	return &valueScope{parent: parent, values: map[string]valueSymbol{}}
-}
-
-func (s *valueScope) find(name string) (valueSymbol, bool) {
-	for at := s; at != nil; at = at.parent {
-		if v, ok := at.values[name]; ok {
-			return v, true
-		}
-	}
-	return valueSymbol{}, false
-}
-
+// Restored in V2-3d: these graphCtx helpers were inside the excised
+// valueScope/valueSymbol definition block in binding.go; they are bind
+// behavior, not IR vocabulary.
 func (c *graphCtx) declareSlot(name, typ, pos string) {
 	c.declareTypedSlot(name, syntax.SourceType{Text: typ, File: c.file}, pos)
 }
 
 func (c *graphCtx) declareTypedSlot(name string, typ syntax.SourceType, pos string) {
-	if _, exists := c.scope.values[name]; exists || name == "" {
+	if _, exists := c.scope.Values[name]; exists || name == "" {
 		c.unres("duplicate local:" + name)
 		return
 	}
-	c.scope.values[name] = valueSymbol{kind: localSlot, owner: c.owner, name: name, typ: typ.Text, position: pos, slot: c.nextSlot, source: typ}
+	c.scope.Values[name] = irpkg.ValueSymbol{Kind: irpkg.LocalSlot, Owner: c.owner, Name: name, Typ: typ.Text, Position: pos, Slot: c.nextSlot, Source: typ}
 	c.nextSlot++
 }
 
-func (c *graphCtx) value(name string) (valueSymbol, bool) {
-	if s, ok := c.scope.find(name); ok {
+func (c *graphCtx) value(name string) (irpkg.ValueSymbol, bool) {
+	if s, ok := c.scope.Find(name); ok {
 		return s, true
 	}
 	if pos, m := c.fieldPos(name); m != nil {
 		typ := c.graphMemberType(c.file, c.owner, m)
-		return valueSymbol{kind: graphField, owner: c.owner, name: m.Name, typ: typ.Text, position: pos, source: typ}, true
+		return irpkg.ValueSymbol{Kind: irpkg.GraphField, Owner: c.owner, Name: m.Name, Typ: typ.Text, Position: pos, Source: typ}, true
 	}
-	return valueSymbol{}, false
+	return irpkg.ValueSymbol{}, false
 }
 
 type fieldTypeKey struct{ file, name string }
@@ -94,8 +62,8 @@ func (c *graphCtx) graphMemberType(file, owner string, m *syntax.Member) syntax.
 	binder := *c
 	binder.file, binder.display, binder.owner, binder.scope = file, displayPath(file), owner, nil
 	if op, ok := binder.bindExpectedType(m.InitNode, typ); ok {
-		typ = op.source
-		typ.Text = op.typ
+		typ = op.Source
+		typ.Text = op.Typ
 		if typ.File == "" {
 			typ.File = file
 		}
@@ -110,157 +78,57 @@ type callSyntax struct {
 	name, qualifier, position string
 	builtinPosition           string
 	args                      []*syntax.Node
-	mode                      callMode
-	receiver                  *typedOperand
-	indirect                  *typedOperand
-}
-
-type callMode uint8
-
-const (
-	callExpression callMode = iota
-	callStatement
-	callStart
-	callWait
-)
-
-type callIR struct {
-	target   loader.Callable
-	result   syntax.SourceType // effective result of the operation, independent of mode
-	resultID uint64
-	position string
-	operands []typedOperand
-	mode     callMode
-	receiver *typedOperand
-	indirect *typedOperand
-}
-
-type typedOperand struct {
-	typ, position  string
-	source         syntax.SourceType
-	symbol         valueSymbol
-	literal        string
-	list           []typedOperand
-	entries        []mapEntry
-	event          uint64
-	outName        string
-	enum           *alloc.EnumValue
-	enumBase       string
-	typeValue      *typeLiteral
-	propertyValue  uint64
-	functionValue  *functionValue
-	graphRef       string
-	enumLocal      uint64
-	elementEnum    uint64
-	property       *propertyIR
-	graphField     *graphFieldIR
-	collectionRead *collectionReadIR
-	isNil          bool
-	nilCast        bool
-	componentView  uint64
-	call           *callIR
-	operator       *operatorIR
-	locString      *locStringIR
-	defaultValue   bool
-	entity         string
+	mode                      irpkg.CallMode
+	receiver                  *irpkg.TypedOperand
+	indirect                  *irpkg.TypedOperand
 }
 
 func (c *graphCtx) operandType(expr *syntax.Node) string {
 	op, _ := c.bindOperand(expr)
-	return op.typ
+	return op.Typ
 }
 
-func (c *graphCtx) bindOperand(expr *syntax.Node) (typedOperand, bool) {
+func (c *graphCtx) bindOperand(expr *syntax.Node) (irpkg.TypedOperand, bool) {
 	return c.bindExpectedOperand(expr, "")
 }
 
 // Bind a later expression against the declarations produced by earlier
 // operands. The overlay is private to this binding attempt. The enclosing
 // statement commits effects only after binding has selected the call.
-func (c *graphCtx) bindAfter(prefix []typedOperand, expr *syntax.Node, expected string) (typedOperand, bool) {
+func (c *graphCtx) bindAfter(prefix []irpkg.TypedOperand, expr *syntax.Node, expected string) (irpkg.TypedOperand, bool) {
 	return c.bindAfterType(prefix, expr, syntax.SourceType{Text: expected, File: c.file})
 }
 
-func (c *graphCtx) bindAfterType(prefix []typedOperand, expr *syntax.Node, expected syntax.SourceType) (typedOperand, bool) {
+func (c *graphCtx) bindAfterType(prefix []irpkg.TypedOperand, expr *syntax.Node, expected syntax.SourceType) (irpkg.TypedOperand, bool) {
 	scope, next := c.scope, c.nextSlot
 	for _, op := range prefix {
-		for out := range op.outputDeclarations() {
-			if out.typ == "" {
+		for out := range op.OutputDeclarations() {
+			if out.Typ == "" {
 				continue
 			}
 			if c.scope == scope {
 				if scope == nil {
-					return typedOperand{}, false
+					return irpkg.TypedOperand{}, false
 				}
-				c.scope = &valueScope{parent: scope.parent, values: maps.Clone(scope.values)}
+				c.scope = &irpkg.ValueScope{Parent: scope.Parent, Values: maps.Clone(scope.Values)}
 				defer func() { c.scope, c.nextSlot = scope, next }()
 			}
-			if _, duplicate := c.scope.values[out.outName]; duplicate {
-				return typedOperand{}, false
+			if _, duplicate := c.scope.Values[out.OutName]; duplicate {
+				return irpkg.TypedOperand{}, false
 			}
-			c.declareTypedSlot(out.outName, out.source, out.position)
+			c.declareTypedSlot(out.OutName, out.Source, out.Position)
 		}
 	}
 	return c.bindExpectedType(expr, expected)
 }
 
-// Outputs become visible after evaluating the call's input operands.
-func (op typedOperand) outputDeclarations() func(func(typedOperand) bool) {
-	return func(yield func(typedOperand) bool) { op.walkOutputDeclarations(yield) }
-}
-
-func (op typedOperand) walkOutputDeclarations(yield func(typedOperand) bool) bool {
-	visit := func(children ...typedOperand) bool {
-		for _, child := range children {
-			if !child.walkOutputDeclarations(yield) {
-				return false
-			}
-		}
-		return true
-	}
-	switch {
-	case op.call != nil:
-		ir := op.call
-		receiver := ir.inputReceiver()
-		if receiver != nil && !visit(*receiver) || !visit(ir.operands...) {
-			return false
-		}
-		for _, arg := range ir.operands {
-			if arg.outName != "" && !yield(arg) {
-				return false
-			}
-		}
-	case op.operator != nil:
-		return visit(op.operator.left, op.operator.right)
-	case op.property != nil:
-		return visit(op.property.receiver)
-	case op.graphField != nil && op.graphField.receiver != nil:
-		return visit(*op.graphField.receiver)
-	case op.collectionRead != nil:
-		return visit(op.collectionRead.base, op.collectionRead.key)
-	case op.functionValue != nil && op.functionValue.receiver != nil:
-		return visit(*op.functionValue.receiver)
-	case op.locString != nil:
-		return visit(op.locString.text, op.locString.arguments)
-	case op.list != nil:
-		return visit(op.list...)
-	case op.entries != nil:
-		for _, entry := range op.entries {
-			if !visit(entry.key, entry.value) {
-				return false
-			}
-		}
-	}
-	return true
-}
-
-func (c *graphCtx) bindExpectedOperand(expr *syntax.Node, expected string) (typedOperand, bool) {
+func (c *graphCtx) bindExpectedOperand(expr *syntax.Node, expected string) (irpkg.TypedOperand, bool) {
 	return c.bindExpectedType(expr, syntax.SourceType{Text: expected, File: c.file})
 }
 
-func (c *graphCtx) bindExpectedType(expr *syntax.Node, expected syntax.SourceType) (typedOperand, bool) {
+func (c *graphCtx) bindExpectedType(expr *syntax.Node, expected syntax.SourceType) (irpkg.TypedOperand, bool) {
 	if expr == nil {
-		return typedOperand{}, false
+		return irpkg.TypedOperand{}, false
 	}
 	if expr.Kind == syntax.KindExpression && len(expr.Children) == 3 &&
 		expr.Children[0].Tok == "(" && expr.Children[2].Tok == ")" {
@@ -269,10 +137,10 @@ func (c *graphCtx) bindExpectedType(expr *syntax.Node, expected syntax.SourceTyp
 	if loc := unwrapTo(expr, syntax.KindLocStrV); loc != nil {
 		text, ok := c.bindOperand(findChild(loc, syntax.KindExpression))
 		args, valid := c.bindExpectedOperand(findChild(loc, syntax.KindListV), "List<object>")
-		if ok && text.typ == "string" && valid && args.list != nil {
-			return typedOperand{typ: "LocString", locString: &locStringIR{text, args}}, true
+		if ok && text.Typ == "string" && valid && args.List != nil {
+			return irpkg.TypedOperand{Typ: "LocString", LocString: &irpkg.LocStringIR{Text: text, Arguments: args}}, true
 		}
-		return typedOperand{}, false
+		return irpkg.TypedOperand{}, false
 	}
 	if v := unwrapTo(expr, syntax.KindVectorV); v != nil {
 		return c.bindVectorLiteral(v)
@@ -283,7 +151,7 @@ func (c *graphCtx) bindExpectedType(expr *syntax.Node, expected syntax.SourceTyp
 			if (typ == "int" || typ == "float") && expected.Text != "" && c.isBigFloatType(expected.File, expected.Text) {
 				typ = "BigFloat"
 			}
-			return typedOperand{typ: typ, position: c.pos(tokAt(literal)), literal: raw}, true
+			return irpkg.TypedOperand{Typ: typ, Position: c.pos(tokAt(literal)), Literal: raw}, true
 		}
 	}
 	tokens := allChan0(expr)
@@ -291,19 +159,19 @@ func (c *graphCtx) bindExpectedType(expr *syntax.Node, expected syntax.SourceTyp
 		raw := tokens[0].Tok
 		pos := c.pos(tokens[0])
 		if sym, ok := c.value(raw); ok {
-			return typedOperand{typ: sym.typ, source: sym.source, position: pos, symbol: sym}, sym.typ != ""
+			return irpkg.TypedOperand{Typ: sym.Typ, Source: sym.Source, Position: pos, Symbol: sym}, sym.Typ != ""
 		}
 		if raw == "thisEntity" {
-			return typedOperand{typ: "entity<Entity>", position: pos, entity: raw}, true
+			return irpkg.TypedOperand{Typ: "entity<Entity>", Position: pos, Entity: raw}, true
 		}
 		if raw == "globalEntity" {
-			return typedOperand{typ: "entity<Global>", position: pos, entity: raw}, true
+			return irpkg.TypedOperand{Typ: "entity<Global>", Position: pos, Entity: raw}, true
 		}
 		if raw == "nil" {
-			return typedOperand{typ: "nil", isNil: true, position: pos}, true
+			return irpkg.TypedOperand{Typ: "nil", IsNil: true, Position: pos}, true
 		}
 		if typ := primitiveLiteralType(raw); typ != "" {
-			return typedOperand{typ: typ, position: pos, literal: raw}, true
+			return irpkg.TypedOperand{Typ: typ, Position: pos, Literal: raw}, true
 		}
 		if sig, ok := c.bindEvent("", raw); ok {
 			return c.eventOperand(sig.ID), true
@@ -314,13 +182,13 @@ func (c *graphCtx) bindExpectedType(expr *syntax.Node, expected syntax.SourceTyp
 		return c.bindFunctionValue("", raw, nil, expected)
 	}
 	if p, ok := c.bindProperty(expr); ok {
-		return typedOperand{typ: p.source.Text, source: p.source, property: &p}, true
+		return irpkg.TypedOperand{Typ: p.Source.Text, Source: p.Source, Property: &p}, true
 	}
 	if p, ok := c.bindGraphField(expr); ok {
-		return typedOperand{typ: p.typ, source: p.source, graphField: &p}, true
+		return irpkg.TypedOperand{Typ: p.Typ, Source: p.Source, GraphField: &p}, true
 	}
-	if ir, ok := c.bindCollectionRead(expr); ok {
-		return typedOperand{typ: ir.typ, source: ir.source, collectionRead: &ir}, true
+	if readIR, ok := c.bindCollectionRead(expr); ok {
+		return irpkg.TypedOperand{Typ: readIR.Typ, Source: readIR.Source, CollectionRead: &readIR}, true
 	}
 	if expr.Kind == syntax.KindExpression && len(expr.Children) == 3 && expr.Children[1].Tok == "." &&
 		expr.Children[2].Kind == syntax.KindQualifiedIdent {
@@ -345,7 +213,7 @@ func (c *graphCtx) bindExpectedType(expr *syntax.Node, expected syntax.SourceTyp
 	if expr.Kind == syntax.KindExpression && len(expr.Children) == 3 && expr.Children[1].Tok == "as" {
 		value, ok := c.bindOperand(expr.Children[0])
 		if !ok {
-			return typedOperand{}, false
+			return irpkg.TypedOperand{}, false
 		}
 		return c.bindCast(value, syntax.TypeAt(expr.Children[2], c.file))
 	}
@@ -381,7 +249,7 @@ func (c *graphCtx) bindExpectedType(expr *syntax.Node, expected syntax.SourceTyp
 		if s, ok := c.callTarget(expr.Children[0]); ok {
 			collectCallArgs(&s, expr.Children[1:])
 			if ir, ok := c.bindCall(s); ok {
-				return typedOperand{typ: ir.result.Text, source: ir.result, call: &ir}, true
+				return irpkg.TypedOperand{Typ: ir.Result.Text, Source: ir.Result, Call: &ir}, true
 			}
 		}
 	}
@@ -393,18 +261,18 @@ func (c *graphCtx) bindExpectedType(expr *syntax.Node, expected syntax.SourceTyp
 				position: c.pos(tokAt(name)), builtinPosition: c.pos(tokAt(left))}
 			collectCallArgs(&s, expr.Children[3:])
 			if ir, ok := c.bindCall(s); ok {
-				return typedOperand{typ: ir.result.Text, source: ir.result, call: &ir}, true
+				return irpkg.TypedOperand{Typ: ir.Result.Text, Source: ir.Result, Call: &ir}, true
 			}
 		}
 	}
-	return typedOperand{}, false
+	return irpkg.TypedOperand{}, false
 }
 
-func (c *graphCtx) eventOperand(id uint64) typedOperand {
+func (c *graphCtx) eventOperand(id uint64) irpkg.TypedOperand {
 	if facts := c.graphFacts(); facts != nil {
 		facts.Events[id] = true
 	}
-	return typedOperand{typ: "EventID", event: id}
+	return irpkg.TypedOperand{Typ: "EventID", Event: id}
 }
 
 // Assertions keep the representation of an evaluated operand. The binder

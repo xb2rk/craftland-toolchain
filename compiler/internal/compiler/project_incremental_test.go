@@ -49,7 +49,7 @@ func TestProjectFullAndIncrementalAcrossWorkers(t *testing.T) {
 	cold, stats := compile(t, before, 4, baseCache, "baseline cold")
 	l2AssertBundlesEqual(t, cold, base)
 	if stats.Hits != 0 || stats.Stores < 2 || stats.Misses != stats.Stores {
-		t.Fatalf("cold cache did not populate graph entries: %+v", stats)
+		t.Fatalf("cold cache did not populate graph Entries: %+v", stats)
 	}
 	graphCount := stats.Stores
 	for _, workers := range []int{1, 2, 4, 8} {

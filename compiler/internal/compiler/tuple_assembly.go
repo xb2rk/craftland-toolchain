@@ -57,7 +57,7 @@ func (c *emitCtx) emitTupleDeclaration(decl syntax.Decl) (*wire.Msg, []*wire.Msg
 			expected := syntax.TypeAt(member.TypeNode, decl.File)
 			if value, ok := binder.bindTupleDefault(&decl, member.InitNode, expected); !ok {
 				c.unres("tuple default " + decl.Name + "." + member.Name)
-			} else if v := binder.lowerOperand(value); v != nil && !value.isNil {
+			} else if v := binder.lowerOperand(value); v != nil && !value.IsNil {
 				p.V[3] = sub(v)
 			}
 		}

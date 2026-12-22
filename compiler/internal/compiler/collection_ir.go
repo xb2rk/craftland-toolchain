@@ -5,15 +5,10 @@ import (
 	"strings"
 
 	wire "craftland/compiler/internal/compwire"
+	irpkg "craftland/compiler/internal/ir"
 	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/syntax"
 )
-
-type collectionReadIR struct {
-	family, typ, position string
-	base, key             typedOperand
-	source                syntax.SourceType
-}
 
 type collectionABI struct {
 	library, read, write, erased string
@@ -55,34 +50,34 @@ func collectionConstructorFits(typ string, target loader.Callable) bool {
 	return ok && (family == "List" || family == "Map") && target.Builtin && target.File == collectionAPIs[family].library && target.Name == "New"
 }
 
-func (c *graphCtx) bindCollectionRead(n *syntax.Node) (collectionReadIR, bool) {
+func (c *graphCtx) bindCollectionRead(n *syntax.Node) (irpkg.CollectionReadIR, bool) {
 	if n == nil || n.Kind != syntax.KindExpression {
-		return collectionReadIR{}, false
+		return irpkg.CollectionReadIR{}, false
 	}
 	if len(n.Children) == 3 && n.Children[1].Tok == "." && n.Children[2].Kind == syntax.KindQualifiedIdent {
 		return c.bindTupleField(n)
 	}
 	if len(n.Children) != 2 || n.Children[1].Kind != syntax.KindIndex {
-		return collectionReadIR{}, false
+		return irpkg.CollectionReadIR{}, false
 	}
 	index := n.Children[1]
 	base, ok := c.bindOperand(n.Children[0])
 	if !ok {
-		return collectionReadIR{}, false
+		return irpkg.CollectionReadIR{}, false
 	}
-	typ := base.source
+	typ := base.Source
 	if typ.Text == "" {
-		typ = syntax.SourceType{Text: base.typ, File: c.file}
+		typ = syntax.SourceType{Text: base.Typ, File: c.file}
 	}
 	family, keyType, valueType, ok := typ.Collection()
 	if !ok {
-		return collectionReadIR{}, false
+		return irpkg.CollectionReadIR{}, false
 	}
-	key, ok := c.bindAfterType([]typedOperand{base}, findChild(index, syntax.KindExpression), keyType)
+	key, ok := c.bindAfterType([]irpkg.TypedOperand{base}, findChild(index, syntax.KindExpression), keyType)
 	if !ok || !c.assignmentCompatibleAt(keyType.File, keyType.Text, key) {
-		return collectionReadIR{}, false
+		return irpkg.CollectionReadIR{}, false
 	}
-	return collectionReadIR{family: family, typ: valueType.Text, position: c.pos(tokAt(index)), base: base, key: key, source: valueType}, true
+	return irpkg.CollectionReadIR{Family: family, Typ: valueType.Text, Position: c.pos(tokAt(index)), Base: base, Key: key, Source: valueType}, true
 }
 
 // collectionAPIID resolves a collection intrinsic by signature when a
@@ -114,71 +109,67 @@ func (c *graphCtx) collectionAPIID(spec collectionABI, write bool) uint64 {
 	return mirrorID
 }
 
-func (c *graphCtx) lowerCollectionRead(n collectionReadIR) *wire.Msg {
-	spec := collectionAPIs[n.family]
+func (c *graphCtx) lowerCollectionRead(n irpkg.CollectionReadIR) *wire.Msg {
+	spec := collectionAPIs[n.Family]
 	id := c.collectionAPIID(spec, false)
-	base, key := c.lowerOperand(n.base), c.lowerOperand(n.key)
+	base, key := c.lowerOperand(n.Base), c.lowerOperand(n.Key)
 	if id == 0 || base == nil || key == nil {
-		c.unres("collection-read:" + n.family)
+		c.unres("collection-read:" + n.Family)
 		return nil
 	}
-	return caller(n.position, "Invoke "+spec.read, id, []*wire.Msg{base, key}, nil)
+	return caller(n.Position, "Invoke "+spec.read, id, []*wire.Msg{base, key}, nil)
 }
 
 // Capture dynamic address operands once, then use the same typed address
 // for reading and writing the element. Native temp slots live to block exit.
-func (c *graphCtx) bindIndexedUpdate(ir *assignmentIR) bool {
-	n := ir.index
-	if !c.assignmentCompatibleAt(n.source.File, n.typ, ir.value) {
-		c.unres("indexed update:" + ir.pos)
+func (c *graphCtx) bindIndexedUpdate(ir *irpkg.AssignmentIR) bool {
+	n := ir.Index
+	if !c.assignmentCompatibleAt(n.Source.File, n.Typ, ir.Value) {
+		c.unres("indexed update:" + ir.Pos)
 		return false
 	}
-	capture := func(value typedOperand) typedOperand {
-		if value.literal != "" || value.enum != nil || value.isNil {
+	capture := func(value irpkg.TypedOperand) irpkg.TypedOperand {
+		if value.Literal != "" || value.Enum != nil || value.IsNil {
 			return value
 		}
-		typ := value.source
+		typ := value.Source
 		if typ.Text == "" {
-			typ = syntax.SourceType{Text: value.typ, File: c.file}
+			typ = syntax.SourceType{Text: value.Typ, File: c.file}
 		}
 		slot := c.nextSlot
 		c.nextSlot++
-		id := fmt.Sprintf("%s:$modify:%d", ir.pos, slot-c.scope.baseSlot)
-		ir.locals = append(ir.locals, localIR{pos: ir.pos, typ: typ, declaration: id, value: value})
-		return typedOperand{
-			typ: typ.Text, source: typ, position: ir.pos,
-			symbol: valueSymbol{kind: localSlot, typ: typ.Text, source: typ, position: id, slot: slot},
+		id := fmt.Sprintf("%s:$modify:%d", ir.Pos, slot-c.scope.BaseSlot)
+		ir.Locals = append(ir.Locals, irpkg.LocalIR{Pos: ir.Pos, Type: typ, Declaration: id, Value: value})
+		return irpkg.TypedOperand{
+			Typ: typ.Text, Source: typ, Position: ir.Pos,
+			Symbol: irpkg.ValueSymbol{Kind: irpkg.LocalSlot, Typ: typ.Text, Source: typ, Position: id, Slot: slot},
 		}
 	}
-	n.base, n.key = capture(n.base), capture(n.key)
-	current := typedOperand{typ: n.typ, source: n.source, collectionRead: n}
-	operator, _ := strings.CutSuffix(ir.assignment, "=")
-	value, ok := c.bindCompoundOperator(operator, ir.pos, ir.pos, current, ir.value)
-	if !ok || !c.assignmentCompatibleAt(n.source.File, n.typ, value) {
-		c.unres("indexed update:" + ir.pos)
+	n.Base, n.Key = capture(n.Base), capture(n.Key)
+	current := irpkg.TypedOperand{Typ: n.Typ, Source: n.Source, CollectionRead: n}
+	operator, _ := strings.CutSuffix(ir.Assignment, "=")
+	value, ok := c.bindCompoundOperator(operator, ir.Pos, ir.Pos, current, ir.Value)
+	if !ok || !c.assignmentCompatibleAt(n.Source.File, n.Typ, value) {
+		c.unres("indexed update:" + ir.Pos)
 		return false
 	}
-	ir.value = value
-	ir.assignment = "="
+	ir.Value = value
+	ir.Assignment = "="
 	return true
 }
 
-func (c *graphCtx) lowerCollectionWrite(n collectionReadIR, pos string, v typedOperand) *wire.Msg {
-	spec := collectionAPIs[n.family]
+func (c *graphCtx) lowerCollectionWrite(n irpkg.CollectionReadIR, pos string, v irpkg.TypedOperand) *wire.Msg {
+	spec := collectionAPIs[n.Family]
 	id := c.collectionAPIID(spec, true)
-	base, key, value := c.lowerOperand(n.base), c.lowerOperand(n.key), c.lowerOperand(v)
+	base, key, value := c.lowerOperand(n.Base), c.lowerOperand(n.Key), c.lowerOperand(v)
 	if id == 0 || base == nil || key == nil || value == nil {
-		c.unres("collection-write-abi:" + n.family)
+		c.unres("collection-write-abi:" + n.Family)
 		return nil
 	}
 	return statementCaller(pos, "Invoke "+spec.write, id, []*wire.Msg{base, key, value}, nil)
 }
 
-type mapEntry struct {
-	key, value typedOperand
-}
-
-func (c *graphCtx) bindCollectionLiteral(expr *syntax.Node, expected syntax.SourceType) (typedOperand, bool) {
+func (c *graphCtx) bindCollectionLiteral(expr *syntax.Node, expected syntax.SourceType) (irpkg.TypedOperand, bool) {
 	if n := unwrapTo(expr, syntax.KindMapV); n != nil {
 		typ := syntax.TypeAt(findChild(n, syntax.KindMapT), c.file)
 		if typ.Text == "" {
@@ -186,26 +177,26 @@ func (c *graphCtx) bindCollectionLiteral(expr *syntax.Node, expected syntax.Sour
 		}
 		family, keyType, valueType, ok := typ.Collection()
 		if !ok || family != "Map" {
-			return typedOperand{}, false
+			return irpkg.TypedOperand{}, false
 		}
-		out := typedOperand{typ: typ.Text, source: typ, entries: []mapEntry{}}
+		out := irpkg.TypedOperand{Typ: typ.Text, Source: typ, Entries: []irpkg.MapEntry{}}
 		for _, entry := range findChildren(findChild(n, syntax.KindMapLiteralList), syntax.KindMapLiteralListItem) {
 			operands := findChildren(entry, syntax.KindExpression)
 			if len(operands) != 2 {
-				return typedOperand{}, false
+				return irpkg.TypedOperand{}, false
 			}
 			k, keyOK := c.bindTypedValue(operands[0], keyType)
 			v, valueOK := c.bindTypedValue(operands[1], valueType)
 			if !keyOK || !valueOK {
-				return typedOperand{}, false
+				return irpkg.TypedOperand{}, false
 			}
-			out.entries = append(out.entries, mapEntry{k, v})
+			out.Entries = append(out.Entries, irpkg.MapEntry{Key: k, Value: v})
 		}
 		return out, true
 	}
 	n := unwrapTo(expr, syntax.KindListV)
 	if n == nil {
-		return typedOperand{}, false
+		return irpkg.TypedOperand{}, false
 	}
 	typ := syntax.TypeAt(findChild(n, syntax.KindListT), c.file)
 	items := findChildren(findChild(n, syntax.KindLiteralList), syntax.KindExpression)
@@ -213,10 +204,10 @@ func (c *graphCtx) bindCollectionLiteral(expr *syntax.Node, expected syntax.Sour
 		typ = expected
 		// Empty braces use the list grammar alternative even in Map context.
 		if family, _, _, ok := typ.Collection(); ok && family == "Map" && len(items) == 0 {
-			return typedOperand{typ: typ.Text, source: typ, entries: []mapEntry{}}, true
+			return irpkg.TypedOperand{Typ: typ.Text, Source: typ, Entries: []irpkg.MapEntry{}}, true
 		}
 		if len(items) == 0 && typ.Text == "" {
-			return typedOperand{}, false
+			return irpkg.TypedOperand{}, false
 		}
 		if typ.Text == "object" {
 			typ = syntax.SourceType{Text: "List<object>", File: c.file}
@@ -224,23 +215,23 @@ func (c *graphCtx) bindCollectionLiteral(expr *syntax.Node, expected syntax.Sour
 	}
 	family, _, element, ok := typ.Collection()
 	if !ok || family != "List" {
-		return typedOperand{}, false
+		return irpkg.TypedOperand{}, false
 	}
-	out := typedOperand{typ: typ.Text, source: typ, list: []typedOperand{}}
+	out := irpkg.TypedOperand{Typ: typ.Text, Source: typ, List: []irpkg.TypedOperand{}}
 	for _, item := range items {
 		v, ok := c.bindTypedValue(item, element)
 		if !ok {
-			return typedOperand{}, false
+			return irpkg.TypedOperand{}, false
 		}
-		out.list = append(out.list, v)
+		out.List = append(out.List, v)
 	}
 	return out, true
 }
 
-func (c *graphCtx) lowerMap(entries []mapEntry) *wire.Msg {
+func (c *graphCtx) lowerMap(entries []irpkg.MapEntry) *wire.Msg {
 	var keys, values []*wire.Msg
 	for _, pair := range entries {
-		k, v := c.lowerOperand(pair.key), c.lowerOperand(pair.value)
+		k, v := c.lowerOperand(pair.Key), c.lowerOperand(pair.Value)
 		if k == nil || v == nil {
 			return nil
 		}
@@ -257,22 +248,22 @@ func (c *graphCtx) lowerMap(entries []mapEntry) *wire.Msg {
 
 // A local setter retains both the numeric slot and the declaration's
 // debug identity. Modes are the same as project-property setters.
-func (c *graphCtx) lowerValueWrite(target valueSymbol, pos string, v typedOperand, assignment string) *wire.Msg {
-	mode, ok := propertyAssignmentMode(target.typ, assignment)
-	if !ok || !c.assignmentCompatibleAt(target.source.File, target.typ, v) {
-		c.unres("value-write:" + pos + ":" + target.name + ":" + target.typ + assignment + v.typ)
+func (c *graphCtx) lowerValueWrite(target irpkg.ValueSymbol, pos string, v irpkg.TypedOperand, assignment string) *wire.Msg {
+	mode, ok := propertyAssignmentMode(target.Typ, assignment)
+	if !ok || !c.assignmentCompatibleAt(target.Source.File, target.Typ, v) {
+		c.unres("value-write:" + pos + ":" + target.Name + ":" + target.Typ + assignment + v.Typ)
 		return nil
 	}
 	rhs := c.lowerOperand(v)
 	if rhs == nil {
 		return nil
 	}
-	if target.kind == localSlot {
+	if target.Kind == irpkg.LocalSlot {
 		return statementCaller(pos, "Invoke SetLocalVarByIndex", opSetLocalVarByIndex, []*wire.Msg{
-			intVal(int64(target.slot)), rhs, intVal(mode), strVal(target.position),
+			intVal(int64(target.Slot)), rhs, intVal(mode), strVal(target.Position),
 		}, nil)
 	}
 	return statementCaller(pos, "Invoke SetSelfGraphProperty", opSetSelfGraphProperty, []*wire.Msg{
-		strVal(target.position), rhs, intVal(mode),
+		strVal(target.Position), rhs, intVal(mode),
 	}, nil)
 }

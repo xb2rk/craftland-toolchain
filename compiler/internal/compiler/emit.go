@@ -107,11 +107,11 @@ func validateIntrinsics(bs *loader.BuiltinSymbol) error {
 	}
 	if lib, present := bs.APIsByFile["Math.fcc"]; present {
 		for typ, spec := range vectorExpressions {
-			names := []string{spec.constructor}
-			for _, axis := range spec.axes {
-				names = append(names, axis.read, axis.write)
+			names := []string{spec.Constructor}
+			for _, axis := range spec.Axes {
+				names = append(names, axis.Read, axis.Write)
 			}
-			for _, name := range spec.binary {
+			for _, name := range spec.Binary {
 				names = append(names, name)
 			}
 			for _, name := range names {

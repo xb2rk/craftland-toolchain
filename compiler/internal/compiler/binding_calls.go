@@ -3,6 +3,7 @@ package compiler
 // Callable lookup and call-candidate binding.
 
 import (
+	irpkg "craftland/compiler/internal/ir"
 	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/syntax"
 	"fmt"
@@ -10,7 +11,7 @@ import (
 
 func (c *graphCtx) callCandidates(s callSyntax) []loader.Callable {
 	if s.indirect != nil {
-		if f, ok := c.functionSignature(s.indirect.source); ok {
+		if f, ok := c.functionSignature(s.indirect.Source); ok {
 			return []loader.Callable{f}
 		}
 		return nil
@@ -51,7 +52,7 @@ func (c *graphCtx) callCandidates(s callSyntax) []loader.Callable {
 		}
 		return candidates
 	}
-	if _, shadowed := c.scope.find(s.name); shadowed {
+	if _, shadowed := c.scope.Find(s.name); shadowed {
 		return nil
 	}
 	var local []loader.Callable
@@ -103,8 +104,8 @@ func (c *graphCtx) visibleBuiltinCalls(fi *syntax.FileIndex, name string) []load
 	return nil
 }
 
-func (c *graphCtx) bindCall(s callSyntax) (callIR, bool) {
-	ir := callIR{position: s.position, mode: s.mode, receiver: s.receiver, indirect: s.indirect}
+func (c *graphCtx) bindCall(s callSyntax) (irpkg.CallIR, bool) {
+	ir := irpkg.CallIR{Position: s.position, Mode: s.mode, Receiver: s.receiver, Indirect: s.indirect}
 	outNames := map[string]bool{}
 	type argumentGap struct {
 		index int
@@ -116,23 +117,23 @@ func (c *graphCtx) bindCall(s callSyntax) (callIR, bool) {
 			q := findChild(arg, syntax.KindQualifiedIdent)
 			name := identOf(q)
 			if name == "" || outNames[name] || c.scope == nil {
-				return callIR{}, false
+				return irpkg.CallIR{}, false
 			}
-			if _, exists := c.scope.values[name]; exists {
-				return callIR{}, false
+			if _, exists := c.scope.Values[name]; exists {
+				return irpkg.CallIR{}, false
 			}
 			outNames[name] = true
-			ir.operands = append(ir.operands, typedOperand{outName: name, position: c.pos(tokAt(q))})
+			ir.Operands = append(ir.Operands, irpkg.TypedOperand{OutName: name, Position: c.pos(tokAt(q))})
 			continue
 		}
-		val, ok := c.bindAfter(ir.inputPrefix(ir.operands), arg, "")
+		val, ok := c.bindAfter(ir.InputPrefix(ir.Operands), arg, "")
 		if !ok {
-			unbound = append(unbound, argumentGap{len(ir.operands), arg})
+			unbound = append(unbound, argumentGap{len(ir.Operands), arg})
 		}
-		ir.operands = append(ir.operands, val)
+		ir.Operands = append(ir.Operands, val)
 	}
-	args := ir.operands
-	var matched []typedOperand
+	args := ir.Operands
+	var matched []irpkg.TypedOperand
 	found := false
 	for _, f := range c.callCandidates(s) {
 		if len(f.Params) < len(args) || !c.acceptCallMode(f, s.mode) {
@@ -140,10 +141,10 @@ func (c *graphCtx) bindCall(s callSyntax) (callIR, bool) {
 		}
 		candidate := args
 		if len(unbound) != 0 || len(f.Params) > len(args) {
-			candidate = append([]typedOperand(nil), args...)
+			candidate = append([]irpkg.TypedOperand(nil), args...)
 			for _, gap := range unbound {
 				p := f.Params[gap.index]
-				if value, ok := c.bindAfterType(ir.inputPrefix(candidate[:gap.index]), gap.node, syntax.SourceType{Text: p.Type, File: f.File, Node: p.TypeNode}); ok {
+				if value, ok := c.bindAfterType(ir.InputPrefix(candidate[:gap.index]), gap.node, syntax.SourceType{Text: p.Type, File: f.File, Node: p.TypeNode}); ok {
 					candidate[gap.index] = value
 				}
 			}
@@ -152,7 +153,7 @@ func (c *graphCtx) bindCall(s callSyntax) (callIR, bool) {
 					break
 				}
 				value, ok := c.bindExpectedOperand(p.DefaultExpr, p.Type)
-				if !ok || (value.literal == "" && !value.isNil) {
+				if !ok || (value.Literal == "" && !value.IsNil) {
 					break
 				}
 				candidate = append(candidate, value)
@@ -164,7 +165,7 @@ func (c *graphCtx) bindCall(s callSyntax) (callIR, bool) {
 		match := true
 		for i, p := range f.Params {
 			operation := candidate[i]
-			if p.Type == "" || (operation.outName != "") != p.IsOut || (!p.IsOut && !c.callArgumentAssignable(f, p, operation)) {
+			if p.Type == "" || (operation.OutName != "") != p.IsOut || (!p.IsOut && !c.callArgumentAssignable(f, p, operation)) {
 				match = false
 				break
 			}
@@ -173,70 +174,56 @@ func (c *graphCtx) bindCall(s callSyntax) (callIR, bool) {
 			continue
 		}
 		if found {
-			return callIR{}, false
+			return irpkg.CallIR{}, false
 		}
-		ir.target, found = f, true
+		ir.Target, found = f, true
 		matched = candidate
 	}
 	if found {
-		ir.result = syntax.SourceType{Text: ir.target.Result, File: ir.target.File, Node: ir.target.ResultType}
-		c.checkPlatform(ir.target.Platform, ir.target.Name, s.position)
-		ir.operands = matched
-		for i := range ir.operands {
-			if ir.operands[i].outName != "" {
-				p := ir.target.Params[i]
-				ir.operands[i].typ = p.Type
-				ir.operands[i].source = syntax.SourceType{Text: p.Type, File: ir.target.File, Node: p.TypeNode}
+		ir.Result = syntax.SourceType{Text: ir.Target.Result, File: ir.Target.File, Node: ir.Target.ResultType}
+		c.checkPlatform(ir.Target.Platform, ir.Target.Name, s.position)
+		ir.Operands = matched
+		for i := range ir.Operands {
+			if ir.Operands[i].OutName != "" {
+				p := ir.Target.Params[i]
+				ir.Operands[i].Typ = p.Type
+				ir.Operands[i].Source = syntax.SourceType{Text: p.Type, File: ir.Target.File, Node: p.TypeNode}
 			}
 		}
 		if !c.validCallOutputs(ir) {
-			return callIR{}, false
+			return irpkg.CallIR{}, false
 		}
-		if ir.target.Builtin && s.builtinPosition != "" {
-			ir.position = s.builtinPosition
+		if ir.Target.Builtin && s.builtinPosition != "" {
+			ir.Position = s.builtinPosition
 		}
 	}
 	return ir, found
 }
 
-func (ir callIR) inputReceiver() *typedOperand {
-	if ir.indirect != nil {
-		return ir.indirect
-	}
-	return ir.receiver
-}
-
-func (ir callIR) inputPrefix(args []typedOperand) []typedOperand {
-	if receiver := ir.inputReceiver(); receiver != nil {
-		return append([]typedOperand{*receiver}, args...)
-	}
-	return args
-}
-
-func (c *graphCtx) validCallOutputs(ir callIR) bool {
+func (c *graphCtx) validCallOutputs(ir irpkg.CallIR) bool {
 	var seen map[string]bool
-	for out := range (typedOperand{call: &ir}).outputDeclarations() {
-		if c.scope == nil || seen[out.outName] {
+	for out := range (irpkg.TypedOperand{Call: &ir}).OutputDeclarations() {
+		if c.scope == nil || seen[out.OutName] {
 			return false
 		}
-		if _, duplicate := c.scope.values[out.outName]; duplicate {
+		if _, duplicate := c.scope.Values[out.OutName]; duplicate {
 			return false
 		}
 		if seen == nil {
 			seen = make(map[string]bool)
 		}
-		seen[out.outName] = true
+		seen[out.OutName] = true
 	}
 	return true
 }
 
-func (c *graphCtx) acceptCallMode(f loader.Callable, mode callMode) bool {
+func (c *graphCtx) acceptCallMode(f loader.Callable, mode irpkg.CallMode) bool {
 	switch mode {
-	case callStart:
+	case irpkg.CallStart:
 		return f.Async
-	case callWait:
+	case irpkg.CallWait:
 		return f.Async && c.asyncContext
-	case callExpression:
+	case irpkg.CallExpression:
 		return !f.Async && f.Result != ""
 	default:
 		return !f.Async || c.asyncContext
