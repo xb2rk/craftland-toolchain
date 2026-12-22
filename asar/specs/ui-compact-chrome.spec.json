@@ -1,0 +1,37 @@
+{
+  "id": "ui-compact-chrome",
+  "title": "Compact chrome: editor TopBar 48px -> 40px (inline style) and tab title bar 31px -> 26px (TabView titles CSS in common~ED + gameview copies).",
+  "risk": "low",
+  "files": [
+    {
+      "path": "name:editorview",
+      "replacements": [
+        {
+          "find": "t(\"TopBar\",{staticStyle:{height:\"48px\"},attrs:{beforeWindowClose:e.beforeWindowClose,bgType:\"navbar\"}",
+          "replace": "t(\"TopBar\",{staticStyle:{height:\"40px\"},attrs:{beforeWindowClose:e.beforeWindowClose,bgType:\"navbar\"}",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "js/common~ED.c1b881f8.js",
+      "replacements": [
+        {
+          "find": "div[tab] .title-bar .titles[data-v-c2d1ddae]{display:flex;flex:1;height:31px;position:relative}",
+          "replace": "div[tab] .title-bar .titles[data-v-c2d1ddae]{display:flex;flex:1;height:26px;position:relative}",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "name:gameview",
+      "replacements": [
+        {
+          "find": "div[tab] .title-bar .titles[data-v-c2d1ddae]{display:flex;flex:1;height:31px;position:relative}",
+          "replace": "div[tab] .title-bar .titles[data-v-c2d1ddae]{display:flex;flex:1;height:26px;position:relative}",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

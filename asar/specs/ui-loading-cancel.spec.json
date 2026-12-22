@@ -8,7 +8,7 @@
       "replacements": [
         {
           "find": "async CompileInternal(e=!1,t=!1){this.refreshFcProjFile();",
-          "replace": "CancelCompile(){this._fcCanceled=!0;try{this._fcChild&&this._fcChild.kill()}catch(e){}}async CompileInternal(e=!1,t=!1){this._fcCanceled=!1,globalThis.__fcCancelCompile=()=>{try{this.CancelCompile()}catch(e){}};this.refreshFcProjFile();",
+          "replace": "CancelCompile(){this._fcCanceled=!0;try{this._fcChild&&this._fcChild.kill()}catch(e){}}async CompileInternal(e=!1,t=!1){if(this._fcChild)return Promise.resolve(Ha.C2);this._fcCanceled=!1,globalThis.__fcCancelCompile=()=>{try{this.CancelCompile()}catch(e){}};this.refreshFcProjFile();",
           "count": 1
         },
         {
@@ -60,6 +60,26 @@
           "find": "const t=P.B.Show((0,S.$t)(\"FE_0_F_RUNTIME_LOADING\"),[B]);try{var i=await this.runAddUserServer(e);if(i!=l.rW)throw i}finally{P.B.Finish(t)}await this.runClients(e)}",
           "replace": "const _cxl={canceled:!1,cancelTitle:\"FE_0_F_RUNTIME_LOADING\",onCancel:null};const t=P.B.Show((0,S.$t)(\"FE_0_F_RUNTIME_LOADING\"),[B],{cancelObject:_cxl});_cxl.onCancel=()=>{try{this.StopRunGame()}catch(e){}};try{var i=await this.runAddUserServer(e);if(i!=l.rW)throw i}finally{P.B.Finish(t)}if(!_cxl.canceled)await this.runClients(e)}",
           "count": 1
+        },
+        {
+          "find": "async Build(e){let t=a.V.Get(l.B),i=await t.SaveProject(f.w.programic);return i!=c.rW?(a.V.Get(y.$u).ReportError(i),i):this.OnBuild(e).catch((e=>(a.V.Get(y.$u).ReportError(e),e instanceof Error?e:new Error(e)))).finally((()=>{e.progressCallback&&e.progressCallback(1)}))}",
+          "replace": "async Build(e){if(this._building){try{a.V.Get(y.$u).ReportError(new Error(\"Build already in progress; cancel it before starting another.\"))}catch(t){}return c.C2}this._building=!0;let t=a.V.Get(l.B),i=await t.SaveProject(f.w.programic);return i!=c.rW?(this._building=!1,a.V.Get(y.$u).ReportError(i),i):this.OnBuild(e).catch((e=>(a.V.Get(y.$u).ReportError(e),e instanceof Error?e:new Error(e)))).finally((()=>{this._building=!1,e.progressCallback&&e.progressCallback(1)}))}",
+          "count": 1
+        },
+        {
+          "find": "async RunGame(e,t){const i=r.V.Get(k.$u);if(this.IsGameRunning()){if(!this.fastrunningInfo)return;",
+          "replace": "async RunGame(e,t){if(globalThis.__fcRunActive){try{r.V.Get(C.L).GetStore(E.KM).Fire(D.Fh,\"error\",\"Build/Run already in progress; cancel it before starting another.\")}catch(e){}return l.C2}const i=r.V.Get(k.$u);if(this.IsGameRunning()){if(!this.fastrunningInfo)return;",
+          "count": 1
+        },
+        {
+          "find": "this.rungame_span=i.StartTransaction(\"rungame\"),this.clientCount=e;let n=t?.nobuild;",
+          "replace": "this.rungame_span=i.StartTransaction(\"rungame\"),this.clientCount=e;globalThis.__fcRunActive=!0;let n=t?.nobuild;",
+          "count": 1
+        },
+        {
+          "find": "finally{P.B.Finish(d),this.rungame_span?.end(),this.rungame_span=null,this.onEvtRunningStateChanged.Fire(this.IsGameRunning())}",
+          "replace": "finally{globalThis.__fcRunActive=!1,P.B.Finish(d),this.rungame_span?.end(),this.rungame_span=null,this.onEvtRunningStateChanged.Fire(this.IsGameRunning())}",
+          "count": 1
         }
       ]
     },
@@ -85,6 +105,21 @@
           "find": "const t=C.B.Show((0,w.$t)(\"FE_0_F_RUNTIME_LOADING\"),[V]);try{var i=await this.runAddUserServer(e);if(i!=s.rW)throw i}finally{C.B.Finish(t)}await this.runClients(e)}",
           "replace": "const _cxl={canceled:!1,cancelTitle:\"FE_0_F_RUNTIME_LOADING\",onCancel:null};const t=C.B.Show((0,w.$t)(\"FE_0_F_RUNTIME_LOADING\"),[V],{cancelObject:_cxl});_cxl.onCancel=()=>{try{this.StopRunGame()}catch(e){}};try{var i=await this.runAddUserServer(e);if(i!=s.rW)throw i}finally{C.B.Finish(t)}if(!_cxl.canceled)await this.runClients(e)}",
           "count": 1
+        },
+        {
+          "find": "async RunGame(e,t){const i=n.V.Get(R.$u);if(this.IsGameRunning()){if(!this.fastrunningInfo)return;",
+          "replace": "async RunGame(e,t){if(globalThis.__fcRunActive){try{n.V.Get(b.L).GetStore(v.KM).Fire(P.Fh,\"error\",\"Build/Run already in progress; cancel it before starting another.\")}catch(e){}return s.C2}const i=n.V.Get(R.$u);if(this.IsGameRunning()){if(!this.fastrunningInfo)return;",
+          "count": 1
+        },
+        {
+          "find": "this.rungame_span=i.StartTransaction(\"rungame\"),this.clientCount=e;let A=t?.nobuild;",
+          "replace": "this.rungame_span=i.StartTransaction(\"rungame\"),this.clientCount=e;globalThis.__fcRunActive=!0;let A=t?.nobuild;",
+          "count": 1
+        },
+        {
+          "find": "finally{C.B.Finish(u),this.rungame_span?.end(),this.rungame_span=null,this.onEvtRunningStateChanged.Fire(this.IsGameRunning())}",
+          "replace": "finally{globalThis.__fcRunActive=!1,C.B.Finish(u),this.rungame_span?.end(),this.rungame_span=null,this.onEvtRunningStateChanged.Fire(this.IsGameRunning())}",
+          "count": 1
         }
       ]
     },
@@ -108,12 +143,12 @@
         },
         {
           "find": "t(\"div\",{attrs:{loading:\"\"}},[t(\"div\",{staticClass:\"content\"},[",
-          "replace": "t(\"div\",{attrs:{loading:\"\"},style:e.minimized?{background:\"transparent\",pointerEvents:\"none\"}:{}},[t(\"div\",{staticClass:\"content\",style:e.minimized?{visibility:\"hidden\"}:{}},[",
+          "replace": "t(\"div\",{attrs:{loading:\"\"},style:e.minimized?{background:\"transparent\",pointerEvents:\"none\"}:{}},[t(\"div\",{staticClass:\"content\",style:e.minimized?{visibility:\"hidden\",position:\"relative\"}:{position:\"relative\"}},[",
           "count": 1
         },
         {
           "find": "e.showNewStyle?t(\"div\",{staticClass:\"new-header\"}",
-          "replace": "e.minimized?t(\"div\",{staticClass:\"minimized-pill\",style:{visibility:\"visible\",pointerEvents:\"auto\",position:\"fixed\",right:\"16px\",bottom:\"16px\",zIndex:10001,cursor:\"pointer\",background:\"var(--g6)\",color:\"#fff\",padding:\"8px 14px\",borderRadius:\"4px\",fontSize:\"13px\",boxShadow:\"0 4px 12px #00000066\"},on:{click:function(t){return e.minimized=!1}}},[e._v(e._s(e.title)+\" \"+e._s(e.displayProgress)+\"%\")]):e.showNewStyle?t(\"div\",{staticClass:\"new-header\"}",
+          "replace": "e.minimized?t(\"div\",{staticClass:\"minimized-pill\",style:{visibility:\"visible\",pointerEvents:\"auto\",position:\"absolute\",right:\"8px\",bottom:\"8px\",zIndex:10001,cursor:\"pointer\",background:\"var(--g6)\",color:\"#fff\",padding:\"8px 14px\",borderRadius:\"4px\",fontSize:\"13px\",boxShadow:\"0 4px 12px #00000066\"},on:{click:function(t){return e.minimized=!1}}},[e._v(e._s(e.title)+\" \"+e._s(e.displayProgress)+\"%\")]):e.showNewStyle?t(\"div\",{staticClass:\"new-header\"}",
           "count": 1
         },
         {
@@ -153,12 +188,12 @@
         },
         {
           "find": "t(\"div\",{attrs:{loading:\"\"}},[t(\"div\",{staticClass:\"content\"},[",
-          "replace": "t(\"div\",{attrs:{loading:\"\"},style:e.minimized?{background:\"transparent\",pointerEvents:\"none\"}:{}},[t(\"div\",{staticClass:\"content\",style:e.minimized?{visibility:\"hidden\"}:{}},[",
+          "replace": "t(\"div\",{attrs:{loading:\"\"},style:e.minimized?{background:\"transparent\",pointerEvents:\"none\"}:{}},[t(\"div\",{staticClass:\"content\",style:e.minimized?{visibility:\"hidden\",position:\"relative\"}:{position:\"relative\"}},[",
           "count": 1
         },
         {
           "find": "e.showNewStyle?t(\"div\",{staticClass:\"new-header\"}",
-          "replace": "e.minimized?t(\"div\",{staticClass:\"minimized-pill\",style:{visibility:\"visible\",pointerEvents:\"auto\",position:\"fixed\",right:\"16px\",bottom:\"16px\",zIndex:10001,cursor:\"pointer\",background:\"var(--g6)\",color:\"#fff\",padding:\"8px 14px\",borderRadius:\"4px\",fontSize:\"13px\",boxShadow:\"0 4px 12px #00000066\"},on:{click:function(t){return e.minimized=!1}}},[e._v(e._s(e.title)+\" \"+e._s(e.displayProgress)+\"%\")]):e.showNewStyle?t(\"div\",{staticClass:\"new-header\"}",
+          "replace": "e.minimized?t(\"div\",{staticClass:\"minimized-pill\",style:{visibility:\"visible\",pointerEvents:\"auto\",position:\"absolute\",right:\"8px\",bottom:\"8px\",zIndex:10001,cursor:\"pointer\",background:\"var(--g6)\",color:\"#fff\",padding:\"8px 14px\",borderRadius:\"4px\",fontSize:\"13px\",boxShadow:\"0 4px 12px #00000066\"},on:{click:function(t){return e.minimized=!1}}},[e._v(e._s(e.title)+\" \"+e._s(e.displayProgress)+\"%\")]):e.showNewStyle?t(\"div\",{staticClass:\"new-header\"}",
           "count": 1
         },
         {
