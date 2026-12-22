@@ -10,7 +10,7 @@ import (
 // its display name for the canonical comparator.
 func BindBuiltinPropertyNames(bs *loader.BuiltinSymbol, ids Bindings) error {
 	for id, name := range bs.PropertyNames {
-		if err := ids.Bind(PropSpace, id, name); err != nil {
+		if err := BindKey(ids, NamedBindingKey(PropSpace, "builtin-prop", name), id); err != nil {
 			return err
 		}
 	}

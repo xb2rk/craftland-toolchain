@@ -140,7 +140,7 @@ func BindStockReturnTypes(graphs map[string]*wire.Msg, idx *Index, bs *loader.Bu
 			return fmt.Errorf("conflicting return-type witness %s=%d", class, id)
 		}
 		seen[class] = id
-		return ids.Bind(TypeSpace, id, "struct:"+class)
+		return BindKey(ids, FuncDerivedBindingKey(class), id)
 	}
 	for file, graph := range graphs {
 		fi := idx.Files[strings.TrimPrefix(file, "Assets/")]

@@ -1,7 +1,6 @@
 package emit
 
 import (
-	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -145,8 +144,7 @@ func BindAssemblyGenerics(assemblies map[string]*wire.Msg, ids bindpkg.Bindings,
 	}
 	active := map[uint64]bool{}
 	bindName := func(id uint64, family string, parts []string) (string, error) {
-		sig, _ := json.Marshal(parts)
-		if err := ids.Bind(bindpkg.TypeSpace, id, "struct:"+family+string(sig)); err != nil {
+		if err := bindpkg.BindKey(ids, bindpkg.GenericTypeBindingKey(family, parts), id); err != nil {
 			return "", err
 		}
 		return family + "<" + strings.Join(parts, ",") + ">", nil

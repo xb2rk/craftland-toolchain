@@ -36,7 +36,7 @@ func bindEventTypeWitness(prefix string, ids bind.Bindings, id uint64, shape bin
 	if id <= seed || (seen[key] != 0 && seen[key] != id) {
 		return fmt.Errorf("%s %d has incompatible witness %s", label("type"), id, key)
 	}
-	if err := ids.Bind(bind.TypeSpace, id, key); err != nil {
+	if err := bind.BindKey(ids, bind.EventShapeBindingKey(shape.Kind, shape.Key), id); err != nil {
 		return err
 	}
 	seen[key] = id
