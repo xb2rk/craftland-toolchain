@@ -405,7 +405,7 @@ func (c *graphCtx) bindGraphFields(decl *syntax.Node) []boundGraphField {
 	seenFields := map[string]bool{}
 	for _, prop := range findChildren(elements, syntax.KindPropertyDecl) {
 		field := findChild(prop, syntax.KindFieldDecl)
-		m := memberFromField(field)
+		m := syntax.MemberFromField(field)
 		init := findChild(field, syntax.KindOperand)
 		if init == nil {
 			init = findChild(field, syntax.KindIdentLiteralValue)
@@ -498,7 +498,7 @@ func (c *graphCtx) bindNamedFunction(fd *syntax.Node) *functionIR {
 
 func (c *graphCtx) bindFunction(h *syntax.Node, name, pos string, body *syntax.Node, firstSlot int) *functionIR {
 	sig := findChild(h, syntax.KindSignature)
-	params := paramsOf(sig)
+	params := syntax.ParamsOf(sig)
 	result := typeAt(findChild(findChild(sig, syntax.KindResult), syntax.KindDomainType), c.file)
 	f := &functionIR{name: name, pos: pos, result: result, params: params}
 	f.body = c.bindFunctionBody(f, body, firstSlot, firstTok(h) != nil && firstTok(h).Tok == "async")
@@ -545,7 +545,7 @@ func (c *graphCtx) bindEventRule(ed *syntax.Node) *functionIR {
 	if len(qs) > 1 {
 		owner = identOf(qs[0])
 	}
-	params := memberFromEvent(ed).Params
+	params := syntax.MemberFromEvent(ed).Params
 	evType, known := c.listenerID(owner, name, params)
 	if !known {
 		c.unres("event-type:" + name)

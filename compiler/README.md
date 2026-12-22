@@ -26,7 +26,7 @@ compiler/
    ├─ snapshot/              # đọc/chuẩn hóa input, hash, verify drift
    ├─ generation/            # toolchain/registry/EditorGen bindings + hash helpers
    ├─ pathutil/              # path/hash tiện ích nội bộ
-   ├─ syntax/                # typed AST + index model (Node/Kind/TokKind/Decl/FileIndex, D-049, V2-3a)
+   ├─ syntax/                # typed AST + index model/builders (Node/Kind/TokKind/Decl/FileIndex/IndexParsedFile, D-049, V2-3a/3c-1b)
    ├─ alloc/                 # cấp ID tất định + derived table + facts/witness (V2-3b)
    ├─ blobcodec/             # framing/codec nhị phân dùng chung cho mọi disk cache (V2-3c-0)
    ├─ parser/                # grammar + antlr runtime (vendored) + lexer/gen (generated; chỉ đổi import path khi regen)

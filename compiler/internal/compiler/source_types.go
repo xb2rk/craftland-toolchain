@@ -278,7 +278,7 @@ func (c *graphCtx) functionSignature(typ sourceType) (callable, bool) {
 	}
 	signature := findChild(header, syntax.KindSignature)
 	f := callable{
-		file: typ.file, params: paramsOf(signature), async: tokAt(header).Tok == "async",
+		file: typ.file, params: syntax.ParamsOf(signature), async: tokAt(header).Tok == "async",
 		resultType: findChild(findChild(signature, syntax.KindResult), syntax.KindDomainType),
 	}
 	f.result = tokTextJoined(f.resultType)

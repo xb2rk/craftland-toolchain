@@ -49,18 +49,6 @@ func (c *graphCtx) lowerParams(fc *wire.Msg, params []syntax.Param, ids []uint64
 	}
 }
 
-func sameParams(a, b []syntax.Param) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i, p := range a {
-		if p.Type != b[i].Type || p.IsOut != b[i].IsOut {
-			return false
-		}
-	}
-	return true
-}
-
 func (c *graphCtx) lowerOperand(op typedOperand) *wire.Msg {
 	if op.componentView != 0 {
 		if f := c.graphFacts(); f != nil {
