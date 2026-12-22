@@ -56,8 +56,8 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 		return 1
 	}
 	bundle, err := backend.New().Compile(context.Background(), in, contract.CompileOptions{
-		Workers:       cfg.workers,
-		ParseCacheDir: cfg.cache,
+		Workers:  cfg.workers,
+		CacheDir: cfg.cache,
 	})
 	if err != nil {
 		report, _ := json.MarshalIndent(struct {

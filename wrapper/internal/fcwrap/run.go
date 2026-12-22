@@ -361,7 +361,7 @@ func Run(ctx context.Context, cfg Config) int {
 		DialectProfilesPath: resolveOptionalPath(cwd, cfg.Getenv("FC_WRAPPER_DIALECT_PROFILES")),
 		DialectID:           strings.TrimSpace(cfg.Getenv("FC_WRAPPER_DIALECT_ID")),
 	}
-	compileOptions := contract.CompileOptions{Workers: resolveWorkers(cfg), ParseCacheDir: filepath.Join(cacheRoot, "l1")}
+	compileOptions := contract.CompileOptions{Workers: resolveWorkers(cfg), CacheDir: filepath.Join(cacheRoot, "l1")}
 	if mode == "shadow" {
 		if stock == "" {
 			fmt.Fprintln(cfg.Stderr, "fcwrap: stock compiler not found beside wrapper")

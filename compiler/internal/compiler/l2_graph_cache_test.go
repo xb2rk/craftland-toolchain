@@ -54,7 +54,7 @@ func l2CachedBackend(t *testing.T, tc testenv.Toolchain, cacheDir string) (*Back
 
 func l2Compile(t *testing.T, backend *Backend, in contract.PreparedInputs, workers int, cacheDir string) (contract.VerifiedBundle, error) {
 	t.Helper()
-	return backend.Compile(context.Background(), in, contract.CompileOptions{Workers: workers, ParseCacheDir: cacheDir})
+	return backend.Compile(context.Background(), in, contract.CompileOptions{Workers: workers, CacheDir: cacheDir})
 }
 
 func l2FullCompile(t *testing.T, tc testenv.Toolchain, in contract.PreparedInputs, workers int) (contract.VerifiedBundle, error) {

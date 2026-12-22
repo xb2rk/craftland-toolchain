@@ -2,7 +2,7 @@
 
 Go module `craftland/compiler` — trái tim của toolchain: compiler FCG tất định, dialect descriptor, parser/index, symbolic HIR, allocator, emit, validator độc lập và cache engine (L1/L2/L3).
 
-- **Trạng thái:** R2 core + R2.5 B1 + P2 + P3 code + P4 increment 1/2 hoàn thành (R1 core + L1/L2/L3 cache + public backend/contract + wrapper mỏng; P2 parameterized CLI; P3 canonical parity comparator `backend.CompareOutputs` dùng chung T2 + wrapper shadow; P4 mutation/reject parity + generic type model/operand roles/enum carrier/event witness). Tiếp theo: T3 Studio thủ công, P5 Track B, P6 optional.
+- **Trạng thái:** R2 core + R2.5 B1 + P2 + P3 code + P4 increment 1/2 hoàn thành (R1 core + L1/L2/L3 cache + public backend/contract + wrapper mỏng; P2 parameterized CLI; P3 canonical parity comparator `backend.CompareOutputs` dùng chung T2 + wrapper shadow; P4 mutation/reject parity + generic type model/operand roles/enum carrier/event witness). Đợt refactor V2 (D-047..D-052) hoàn tất: pipeline tách theo stage package, `GeneratorVersion` bump một lần lên `0.2.0-v2` tại landing (V2-6), `SchemaVersion` giữ `ob56-wire-1`. Tiếp theo: T3 Studio thủ công, P5 Track B, P6 optional.
 - **Stack:** Go 1.27.5, stdlib-only.
 - **Boundary:** chỉ import stdlib + package nội bộ `craftland/compiler/...`; không biết argv/env Studio; không chứa JS; không gọi compiler stock lúc runtime.
 
@@ -52,7 +52,7 @@ compiler/
 ## Parameter hóa & cache
 
 - `backend.LoadOptions` nhận `DialectID` và `DialectProfilesPath` (file JSON cùng format `profiles.json`; fail-closed nếu sai/không khớp toolchain). Các field khác: `ProjectID/Kind/Root/AssetsDir/EditorGenDir/CompilerPath/ToolchainDir/Debug/Optimize`.
-- `contract.CompileOptions` nhận `Workers` + `ParseCacheDir` (L1 parse + L2 graph cache; không vào identity).
+- `contract.CompileOptions` nhận `Workers` + `CacheDir` (L1 parse + L2 graph cache; không vào identity; tên cũ `ParseCacheDir` trước V2-6).
 - `fcbackend` precedence: flag > env `FC_BACKEND_{ROOT,ASSETS,EDITORGEN,COMPILER,TOOLCHAIN,OUT,WORKERS,DEBUG,OPTIMIZE,CACHE,PROOF,KIND,PROFILES,DIALECT}` > default; `-parseCache` là alias tương thích của `-cache`.
 - Cache L3: `cache.Store.Stats/Clean/Prune`; CLI `fccache stats|clean|prune -root DIR` chỉ xóa entry dưới `bundles/`, giữ lock/telemetry/L1.
 - Canonical parity: `backend.CompareOutputs(backend.ParityRequest)` (`internal/compiler/parity_compare.go`) so stock output dir với emitter files theo tên/owner (assembly, graph, manifest rows, bindings, inventory) — không so byte vì stock ID không tất định. Dùng bởi `TestParity*` (corpus 20, PVZ project, implicit enums) và wrapper shadow mode; `ParityReport` có `Equal()/TotalDiff()/Summary()`.

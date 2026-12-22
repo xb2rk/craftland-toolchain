@@ -72,7 +72,7 @@ func (req ParityRequest) projectIndex() (*syntax.ProjectIndex, error) {
 		}
 		return source.index, nil
 	}
-	return engine.IndexPreparedSources(context.Background(), in, req.SourceOptions.Workers, req.SourceOptions.ParseCacheDir)
+	return engine.IndexPreparedSources(context.Background(), in, req.SourceOptions.Workers, req.SourceOptions.CacheDir)
 }
 
 // ParityReport is the canonical parity verdict. The report lists every

@@ -179,7 +179,7 @@ func TestParityProjectModeMatrix(t *testing.T) {
 					}
 					b := NewWithGraphCacheDir(cacheDir)
 					start := time.Now()
-					got, compileErr := b.Compile(context.Background(), in, contract.CompileOptions{Workers: 4, ParseCacheDir: cacheDir})
+					got, compileErr := b.Compile(context.Background(), in, contract.CompileOptions{Workers: 4, CacheDir: cacheDir})
 					t.Logf("candidate elapsed=%s error=%v L2=%+v", time.Since(start).Round(time.Millisecond), compileErr, b.GraphCacheStats())
 					if stockErr != nil || compileErr != nil || !got.Validation.Valid {
 						t.Fatalf("expected both compilers to accept; stock=%v %s; candidate=%v %+v %+v", stockErr, out, compileErr, got.Diagnostics, got.Validation)
@@ -434,7 +434,7 @@ func TestCompareOutputsDetectsTamper(t *testing.T) {
 		t.Fatalf("stock compiler rejected workspace: %v\n%s", err, out)
 	}
 	in := testenv.LoadInputsAt(t, work, filepath.Join(work, "EditorGen"), compilerPath, toolchainDir)
-	opts := contract.CompileOptions{Workers: 2, ParseCacheDir: t.TempDir()}
+	opts := contract.CompileOptions{Workers: 2, CacheDir: t.TempDir()}
 	bundle, source, err := New().CompileForParity(context.Background(), in, opts)
 	if err != nil {
 		t.Fatalf("emitter failed: %v", err)

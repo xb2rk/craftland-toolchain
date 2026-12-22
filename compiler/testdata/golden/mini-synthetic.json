@@ -1,8 +1,8 @@
 {
   "identity": {
-    "key": "25ac07723541987f483121f73f63b83ec6b6b04858ee3f5d571800b5f3567ab6",
+    "key": "70cdf96ccb31d0219fb14e5d13200641a573e7ba317edb6777a01234502b3f13",
     "producer": "craftland-emitter",
-    "producerVersion": "0.1.0-r7",
+    "producerVersion": "0.2.0-v2",
     "schemaVersion": "ob56-wire-1",
     "validatorVersion": "r1",
     "dialectId": "ob56-1.14.0",
@@ -25,9 +25,9 @@
   "proof": {
     "version": "r1",
     "identity": {
-      "key": "25ac07723541987f483121f73f63b83ec6b6b04858ee3f5d571800b5f3567ab6",
+      "key": "70cdf96ccb31d0219fb14e5d13200641a573e7ba317edb6777a01234502b3f13",
       "producer": "craftland-emitter",
-      "producerVersion": "0.1.0-r7",
+      "producerVersion": "0.2.0-v2",
       "schemaVersion": "ob56-wire-1",
       "validatorVersion": "r1",
       "dialectId": "ob56-1.14.0",
@@ -57,6 +57,5 @@
     },
     "manifestDigest": "96e752ceeca99c921d6f590b339f30448af8a97b05cd0156bd2d4055c714d2a7",
     "totalBytes": 2482
-  },
-  "files": 6
+  }
 }

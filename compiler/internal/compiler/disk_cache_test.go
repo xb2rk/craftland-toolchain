@@ -198,7 +198,7 @@ func TestGenerationContextReusedWithinProcess(t *testing.T) {
 func TestHermeticCompileWithDiskCachesAndCorruption(t *testing.T) {
 	in, tc := hermeticFixture(t, "mini")
 	cacheDir := t.TempDir()
-	opts := contract.CompileOptions{Workers: 2, ParseCacheDir: cacheDir}
+	opts := contract.CompileOptions{Workers: 2, CacheDir: cacheDir}
 	backend := NewBackendWithRegistry(tc.Registry)
 	first, err := backend.Compile(context.Background(), in, opts)
 	if err != nil {
