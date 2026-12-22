@@ -85,7 +85,11 @@ func bindEventTypes(idx *syntax.ProjectIndex, assemblies map[string]*wire.Msg, i
 				continue
 			}
 			for i, p := range d.Params {
-				shape, found := bind.FindTypeShape(idx, bind.CleanType(p.Type))
+				st := syntax.SourceType{Text: p.Type, File: file}
+				if p.TypeNode != nil {
+					st = syntax.TypeAt(p.TypeNode, file)
+				}
+				shape, found := bind.TypeShapeOfSourceType(idx, st)
 				if !found {
 					continue
 				}
