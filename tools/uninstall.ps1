@@ -111,10 +111,9 @@ function Restore-Compiler([string]$RepoRoot, [string]$Slot) {
 function Restore-Asar([string]$Studio) {
   $resources = Join-Path $Studio "resources"
   $target = Join-Path $resources "app.asar"
-  $backup = Join-Path $resources "app.asar.bak"
+  $backup = Join-Path $resources "app.real.asar"
   if (-not (Test-Path -LiteralPath $backup)) {
-    Write-Warn "No app.asar backup found: $backup (skipped)."
-    return
+    Fail $Exit.NotFound "Stock backup not found: $backup"
   }
   Copy-Item -LiteralPath $backup -Destination $target -Force
   Write-Info "app.asar restored from backup: $backup"

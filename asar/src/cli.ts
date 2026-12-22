@@ -462,7 +462,7 @@ function findDefaultStock(): string {
   const studio = defaultStudioDir();
   if (studio !== "") {
     const resources = join(studio, "resources");
-    candidates.push(join(resources, "app.asar.stock-50f8678c"), join(resources, "app.asar"));
+    candidates.push(join(resources, "app.real.asar"), join(resources, "app.asar"));
   }
   for (const candidate of candidates) {
     try {
