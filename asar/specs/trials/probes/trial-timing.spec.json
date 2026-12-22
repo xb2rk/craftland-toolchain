@@ -59,9 +59,5 @@
       ]
     }
   ],
-  "dependsOn": [
-    "ui-fc-killswitch",
-    "zz-release-route",
-    "ui-compile-signature-skip"
-  ]
+  "dependsOn": ["ui-fc-killswitch", "zz-release-route", "ui-compile-signature-skip"]
 }

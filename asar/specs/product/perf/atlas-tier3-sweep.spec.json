@@ -4,9 +4,7 @@
   "risk": "high",
   "status": "trial",
   "kind": "static-text",
-  "dependsOn": [
-    "atlas-tier3-await"
-  ],
+  "dependsOn": ["atlas-tier3-await"],
   "files": [
     {
       "path": "chunk:2650",

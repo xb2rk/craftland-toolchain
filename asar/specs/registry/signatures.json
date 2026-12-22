@@ -11,7 +11,14 @@
       "id": "package-saveordelete",
       "moduleIds": [14635, 21370],
       "markers": ["SaveOrDelete(", "packageAtlas"],
-      "specs": ["atlas-tier3-dogzip", "atlas-tier3-package-fp", "atlas-tier3-await", "atlas-tier3-prepare", "atlas-tier3-sweep", "pvr-parallel"],
+      "specs": [
+        "atlas-tier3-dogzip",
+        "atlas-tier3-package-fp",
+        "atlas-tier3-await",
+        "atlas-tier3-prepare",
+        "atlas-tier3-sweep",
+        "pvr-parallel"
+      ],
       "note": "Packaging copies: common~ 14635 (chunk:2650, tier3 async propagation) vs 1370 21370 (tier3 not ported, D8). OB56: former EGD leaf merged into common~ (chunk:2650); module ids unchanged."
     },
     {

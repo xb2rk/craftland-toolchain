@@ -4,9 +4,7 @@
   "risk": "high",
   "status": "trial",
   "kind": "static-text",
-  "dependsOn": [
-    "atlas-tier3-package-fp"
-  ],
+  "dependsOn": ["atlas-tier3-package-fp"],
   "files": [
     {
       "path": "chunk:2650",

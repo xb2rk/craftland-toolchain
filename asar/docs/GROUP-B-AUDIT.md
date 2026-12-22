@@ -20,18 +20,18 @@ JS runtime modules already existed there.
 New monorepo `craftland-toolchain` (bootstrap `6686bc9`, 2026-12-17)
 ported it to a single TypeScript toolchain:
 
-| Commit | What |
-|---|---|
-| `fb1d353` | B0: TS ASAR codec, spec engine, CLI |
-| `93b2f7d` | B1: loader host, sync, verification |
-| `ba3071c`, `e73972c` | B2: runtime modules in TS; signature/dupscan/module audit gates + catalog |
-| `4ad7943` | B2.1: bounded startup-cache LRU, freeze-guard cache order |
-| `98f7fe9`, `80698ac`, `592be46`, `94e74eb` | synthetic-stock/COW harness, release pins, mutation corpus, CI handoff |
-| `e7b0965` | UI hover spec (Track B) |
-| `00cd01f`, `69ee947` | Phase 1 fixes: Console/Overview toggle, tab drag wiring |
-| `06e5bb8`…`1e55072` | Phase 1.1–1.3: loading card/cancel/kill-switch, compact chrome, busy guards, pill, panel toggle, layout autosave, build yields/chunking, initial signature skip |
-| `3c0117e` | Restructure: domain catalog (`product/{ui,perf,editor,compile}`, `loader/`, `generated/`, `registry/`, `trials/{perf,probes}/`, `retired/`), recursive staging, generated loader spec, inventory; loader-first active candidate |
-| `efda510` | B1+B2+B3: bounded/ordered parallelism, atlas fingerprint v2, tier3 split (5 specs), compile scheduler + `_fc-opt` helpers, strengthened signature skip |
+| Commit                                     | What                                                                                                                                                                                                                            |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fb1d353`                                  | B0: TS ASAR codec, spec engine, CLI                                                                                                                                                                                             |
+| `93b2f7d`                                  | B1: loader host, sync, verification                                                                                                                                                                                             |
+| `ba3071c`, `e73972c`                       | B2: runtime modules in TS; signature/dupscan/module audit gates + catalog                                                                                                                                                       |
+| `4ad7943`                                  | B2.1: bounded startup-cache LRU, freeze-guard cache order                                                                                                                                                                       |
+| `98f7fe9`, `80698ac`, `592be46`, `94e74eb` | synthetic-stock/COW harness, release pins, mutation corpus, CI handoff                                                                                                                                                          |
+| `e7b0965`                                  | UI hover spec (Track B)                                                                                                                                                                                                         |
+| `00cd01f`, `69ee947`                       | Phase 1 fixes: Console/Overview toggle, tab drag wiring                                                                                                                                                                         |
+| `06e5bb8`…`1e55072`                        | Phase 1.1–1.3: loading card/cancel/kill-switch, compact chrome, busy guards, pill, panel toggle, layout autosave, build yields/chunking, initial signature skip                                                                 |
+| `3c0117e`                                  | Restructure: domain catalog (`product/{ui,perf,editor,compile}`, `loader/`, `generated/`, `registry/`, `trials/{perf,probes}/`, `retired/`), recursive staging, generated loader spec, inventory; loader-first active candidate |
+| `efda510`                                  | B1+B2+B3: bounded/ordered parallelism, atlas fingerprint v2, tier3 split (5 specs), compile scheduler + `_fc-opt` helpers, strengthened signature skip                                                                          |
 
 Old -> new deltas that matter:
 
@@ -51,24 +51,24 @@ Old -> new deltas that matter:
 
 ## 2. app.asar candidate chain (hash-verified from archive)
 
-| Hash | Meaning |
-|---|---|
-| `50f8678c…` | stock original (preserved as `app.real.asar`) |
-| `f35bc0d1…` | early trial candidate (pre-trial4 backup) |
-| `78d2b7fb…` | hover-fix candidate (pre-consolefix backup) |
-| `5c133a33…` | console-fix (pre-tabdrag) |
-| `c4f52151…` | tab-drag (pre-phase1) |
-| `377e6a57…` | Phase 1 (pre-phase11) |
-| `eb3cb1cd…` | Phase 1.1 (pre-phase12) |
-| `94effcd2…` | Phase 1.2 (pre-pillfix) |
-| `c0991c66…` | pill polish (pre-phase13) |
-| `e2d2e583…` | Phase 1.3 (pre-restructure) |
-| `77ebf1ba…` | restructure / loader-first = "A" (UI + loader) |
-| `1199650c…` | full B (A + B1 parallel + B2 atlas/tier3, B3 runtime) |
+| Hash        | Meaning                                                      |
+| ----------- | ------------------------------------------------------------ |
+| `50f8678c…` | stock original (preserved as `app.real.asar`)                |
+| `f35bc0d1…` | early trial candidate (pre-trial4 backup)                    |
+| `78d2b7fb…` | hover-fix candidate (pre-consolefix backup)                  |
+| `5c133a33…` | console-fix (pre-tabdrag)                                    |
+| `c4f52151…` | tab-drag (pre-phase1)                                        |
+| `377e6a57…` | Phase 1 (pre-phase11)                                        |
+| `eb3cb1cd…` | Phase 1.1 (pre-phase12)                                      |
+| `94effcd2…` | Phase 1.2 (pre-pillfix)                                      |
+| `c0991c66…` | pill polish (pre-phase13)                                    |
+| `e2d2e583…` | Phase 1.3 (pre-restructure)                                  |
+| `77ebf1ba…` | restructure / loader-first = "A" (UI + loader)               |
+| `1199650c…` | full B (A + B1 parallel + B2 atlas/tier3, B3 runtime)        |
 | `b72685b9…` | A + tier3 only (archived; currently installed working build) |
-| `18287d42…` | A + tier3 + parallel5 (temp only) |
-| `0a22d4a0…` | A + tier3 + pvr-parallel (temp only) |
-| `5ccd3bc1…` | A + pvr-parallel (temp only) |
+| `18287d42…` | A + tier3 + parallel5 (temp only)                            |
+| `0a22d4a0…` | A + tier3 + pvr-parallel (temp only)                         |
+| `5ccd3bc1…` | A + pvr-parallel (temp only)                                 |
 
 ## 3. How the current patcher works
 
@@ -91,15 +91,15 @@ retired 11.
 
 ## 4. Group B live verdicts (PlantsVsZombiesFCC, in-game)
 
-| Build | Sprites in game | Mesh/prefab/anim | Verdict |
-|---|---|---|---|
-| stock `50f8678c` | OK | OK | baseline clean (twice) |
-| A `77ebf1ba` | OK | not explicitly checked | UI+loader innocent for sprites |
-| A+tier3 `b72685b9` | OK | ambiguous (see below) | tier3 innocent for sprites |
-| A+tier3+parallel5 `18287d42` | BROKEN (square) | n/a | culprit inside parallel5 minus pvr |
-| A+tier3+pvr `0a22d4a0` | OK | reported missing (see below) | pvr-parallel innocent for sprites |
-| A+pvr `5ccd3bc1` | OK | reported still missing | mesh symptom not tier3-specific |
-| full B `1199650c` | BROKEN (square) | editor preview OK | static B culprit confirmed |
+| Build                        | Sprites in game | Mesh/prefab/anim             | Verdict                            |
+| ---------------------------- | --------------- | ---------------------------- | ---------------------------------- |
+| stock `50f8678c`             | OK              | OK                           | baseline clean (twice)             |
+| A `77ebf1ba`                 | OK              | not explicitly checked       | UI+loader innocent for sprites     |
+| A+tier3 `b72685b9`           | OK              | ambiguous (see below)        | tier3 innocent for sprites         |
+| A+tier3+parallel5 `18287d42` | BROKEN (square) | n/a                          | culprit inside parallel5 minus pvr |
+| A+tier3+pvr `0a22d4a0`       | OK              | reported missing (see below) | pvr-parallel innocent for sprites  |
+| A+pvr `5ccd3bc1`             | OK              | reported still missing       | mesh symptom not tier3-specific    |
+| full B `1199650c`            | BROKEN (square) | editor preview OK            | static B culprit confirmed         |
 
 Dead ends already eliminated offline: atlas `.pck` files parse clean
 (VFS index, gunzip lengths), embedded PVR bytes equal disk PVR, UIAtlas
@@ -188,14 +188,15 @@ disableable. Otherwise retire with recorded reason. Full B re-enters
   hashes (`_fcSrc`) in the compared image_info JSON, closing the
   pixel-only-change blind spot of the RC.5 guard.
 - Candidate `8ebdb709…` = A(23) + tier3(5) + mesh/bus/pvr/mesh2collider
-  + atlas-skip-fixed, strict gates pass, `npm run check` 151 pass.
-  Installed with B runtime (compile-dedupe v3 etc.) pending live
-  verification: sprites, meshes, spawn counts.
+  - atlas-skip-fixed, strict gates pass, `npm run check` 151 pass.
+    Installed with B runtime (compile-dedupe v3 etc.) pending live
+    verification: sprites, meshes, spawn counts.
 - Still open: W4 signature-skip spawn miss; W3 template downloadDesc
   extraction (not found in Client/Server packages by needle search —
   may be base64-nested in prebuild data); W6 scene COW/gzip decision.
 
 ## 9. Measurement run 2026-12-22 (trial-timing variant cffe2661)
+
 - One Play on PlantsVsZombiesFCC: fccompile spawned TWICE ~30s each (open-trigger 30.05s incl EditorGen 601ms; build-trigger inside exportFCG 28.7s). Signature-skip did not dedupe across triggers (flags/argv differ by path).
 - Build span 38.9s: exportFCG 29.8s (77%, mostly second compile), resourceExport 6.1s (atlas 3.7s with pvr-parallel, visit 1.6s, strategy 0.39s, meshCombine 0.33s). visitResources parallelization worth at most ~1.6s; compile dedupe worth ~30s per Play.
 - Compiler first output arrives ~27s after spawn. EditorGen warm cost 25ms.
@@ -204,6 +205,7 @@ disableable. Otherwise retire with recorded reason. Full B re-enters
 - Dedupe open-vs-build fccompile (~30s x2 per Play): PARKED by user 2026-12-22. Scheduler already serializes spawns; killing the second compiler process was floated as fallback but is unsafe mid-build (outputs already deleted by CompileInternal). Proper fix needs argv equivalence proof (next measurement logs argv).
 
 ## 10. Warm measurement with optimized compiler (2026-12-22, variant d46268fd)
+
 - fccompile now ~2.3s/spawn (was ~30s). Argv identical on all 4 spawns; CompileInternal flags e=false t=false on all checks.
 - sig-probe: 4/4 checks hit=false. Segment lengths stable 139/47/1/1/6/6/6 except one _eg segment length 6->7, proving the EditorGen fresh-hash segment (_eg) is unstable at least sometimes; other misses may be _eg value changes at equal length or the .fcg/.fcc stamp-list hash. Probe v2 (log segment values) needed to pinpoint.
 - Build spans warm: 10.5s and 9.8s (compile 2.3s, visit ~2-2.5s, atlas 0.13s warm vs 4.7s cold, strategy 0.4-0.5s warm). Client boots healthy ~2s (gv-load log).

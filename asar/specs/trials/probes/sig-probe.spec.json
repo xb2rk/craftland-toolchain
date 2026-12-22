@@ -4,10 +4,7 @@
   "risk": "low",
   "status": "trial",
   "kind": "static-text",
-  "dependsOn": [
-    "ui-compile-signature-skip",
-    "trial-timing"
-  ],
+  "dependsOn": ["ui-compile-signature-skip", "trial-timing"],
   "files": [
     {
       "path": "name:editorview",

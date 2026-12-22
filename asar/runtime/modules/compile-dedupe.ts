@@ -81,7 +81,10 @@ function defaultKey(self: any, api: any, args?: any[]): string | null {
       try {
         part(
           "gen:" + name,
-          crypto.createHash("sha256").update(fs.readFileSync(path.join(self.editorGenPath, name))).digest("hex"),
+          crypto
+            .createHash("sha256")
+            .update(fs.readFileSync(path.join(self.editorGenPath, name)))
+            .digest("hex"),
         );
       } catch (_) {
         return null;
@@ -91,7 +94,10 @@ function defaultKey(self: any, api: any, args?: any[]): string | null {
       try {
         part(
           "fcconfig",
-          crypto.createHash("sha256").update(fs.readFileSync(path.join(cwd, "fcconfig.json"))).digest("hex"),
+          crypto
+            .createHash("sha256")
+            .update(fs.readFileSync(path.join(cwd, "fcconfig.json")))
+            .digest("hex"),
         );
       } catch (_) {
         part("fcconfig", "missing");
@@ -216,8 +222,7 @@ function compileDedupe(api: PatchmodApi): void {
       const origCall = proto.CallCompiler;
       const origGen =
         typeof proto.GenerateEditorLib === "function" ? proto.GenerateEditorLib : null;
-      const origCancel =
-        typeof proto.CancelCompile === "function" ? proto.CancelCompile : null;
+      const origCancel = typeof proto.CancelCompile === "function" ? proto.CancelCompile : null;
       let lastGood: { key: string; result: any } | null = null;
       const inflightByKey = new Map<string, Promise<any>>();
       let tail: Promise<any> = Promise.resolve();
@@ -361,12 +366,7 @@ function compileDedupe(api: PatchmodApi): void {
           }
           if (epoch !== runEpoch) return new Error("compile-dedupe: cancelled while queued");
           const freshKey = computeKey();
-          if (
-            freshKey !== null &&
-            lastGood &&
-            lastGood.key === freshKey &&
-            outputsExistFor(self)
-          ) {
+          if (freshKey !== null && lastGood && lastGood.key === freshKey && outputsExistFor(self)) {
             return lastGood.result;
           }
           return spawnTracked(self, args, freshKey, runEpoch);
