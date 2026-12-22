@@ -13,12 +13,12 @@
         },
         {
           "find": "t(\"div\",{attrs:{id:\"webglframedebugger\"}}),t(\"div\",{staticClass:\"toolbar\"},[t(\"div\",{staticClass:\"commands\"},[",
-          "replace": "t(\"div\",{attrs:{id:\"webglframedebugger\"}}),e.toolbarHidden?t(\"div\",{staticClass:\"toolbar-show-tab\",style:{position:\"absolute\",top:\"48px\",right:\"16px\",zIndex:1000,cursor:\"pointer\",background:\"var(--bg3)\",color:\"var(--t13)\",padding:\"2px 12px\",borderRadius:\"0 0 4px 4px\",fontSize:\"14px\",lineHeight:\"18px\"},on:{click:function(t){return e.toolbarHidden=!1}}},[e._v(\"⌄\")]):e._e(),t(\"div\",{directives:[{name:\"show\",value:!e.toolbarHidden,expression:\"!toolbarHidden\"}],staticClass:\"toolbar\"},[t(\"div\",{staticClass:\"commands\"},[",
+          "replace": "t(\"div\",{attrs:{id:\"webglframedebugger\"}}),e.toolbarHidden?t(\"div\",{staticClass:\"toolbar-show-tab\",style:{position:\"absolute\",top:\"48px\",right:\"16px\",zIndex:1000,cursor:\"pointer\",background:\"var(--bg3)\",color:\"var(--t13)\",padding:\"2px 12px\",border:\"1px solid var(--bg4)\",borderTop:\"none\",borderRadius:\"0 0 6px 6px\",opacity:.9},on:{click:function(t){return e.toolbarHidden=!1}}},[t(\"svg-icon\",{attrs:{width:\"16\",height:\"16\",iconClass:\"General_ArrowDown_16\"}})]):e._e(),t(\"div\",{directives:[{name:\"show\",value:!e.toolbarHidden,expression:\"!toolbarHidden\"}],staticClass:\"toolbar\"},[t(\"div\",{staticClass:\"commands\"},[",
           "count": 1
         },
         {
           "find": "t(\"ToolbarList\",{attrs:{toolbarList:e.toolbarList},on:{selectItem:e.handleToolItem}})],1),t(\"div\",{staticClass:\"layout-tool-bar\"}",
-          "replace": "t(\"ToolbarList\",{attrs:{toolbarList:e.toolbarList},on:{selectItem:e.handleToolItem}}),t(\"div\",{staticClass:\"toolbar-hide-btn\",style:{cursor:\"pointer\",alignSelf:\"center\",padding:\"0 8px\",color:\"var(--t11)\",fontSize:\"14px\"},on:{click:function(t){return e.toolbarHidden=!0}}},[e._v(\"⌃\")])],1),t(\"div\",{staticClass:\"layout-tool-bar\"}",
+          "replace": "t(\"ToolbarList\",{attrs:{toolbarList:e.toolbarList},on:{selectItem:e.handleToolItem}}),t(\"div\",{staticClass:\"toolbar-hide-btn\",style:{cursor:\"pointer\",alignSelf:\"center\",display:\"flex\",alignItems:\"center\",padding:\"2px 8px\",color:\"var(--t11)\"},on:{click:function(t){return e.toolbarHidden=!0}}},[t(\"svg-icon\",{attrs:{width:\"16\",height:\"16\",iconClass:\"General_ArrowUp_16\"}})])],1),t(\"div\",{staticClass:\"layout-tool-bar\"}",
           "count": 1
         },
         {

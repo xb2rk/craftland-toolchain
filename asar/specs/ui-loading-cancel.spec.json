@@ -148,7 +148,7 @@
         },
         {
           "find": "e.showNewStyle?t(\"div\",{staticClass:\"new-header\"}",
-          "replace": "e.minimized?t(\"div\",{staticClass:\"minimized-pill\",style:{visibility:\"visible\",pointerEvents:\"auto\",position:\"absolute\",right:\"8px\",bottom:\"8px\",zIndex:10001,cursor:\"pointer\",background:\"var(--g6)\",color:\"#fff\",padding:\"8px 14px\",borderRadius:\"4px\",fontSize:\"13px\",boxShadow:\"0 4px 12px #00000066\"},on:{click:function(t){return e.minimized=!1}}},[e._v(e._s(e.title)+\" \"+e._s(e.displayProgress)+\"%\")]):e.showNewStyle?t(\"div\",{staticClass:\"new-header\"}",
+          "replace": "e.minimized?t(\"div\",{staticClass:\"minimized-pill\",style:{visibility:\"visible\",pointerEvents:\"auto\",position:\"fixed\",right:\"16px\",bottom:\"16px\",zIndex:10001,cursor:\"pointer\",display:\"flex\",alignItems:\"center\",gap:\"10px\",background:\"var(--bg3)\",color:\"var(--t13)\",border:\"1px solid var(--bg4)\",borderRadius:\"6px\",padding:\"8px 12px\",fontSize:\"13px\",boxShadow:\"0 6px 16px #00000059\",minWidth:\"210px\"},on:{click:function(t){return e.minimized=!1}}},[t(\"span\",[e._v(e._s(e.title))]),t(\"div\",{style:{flex:\"1\",height:\"4px\",background:\"var(--bg4)\",borderRadius:\"2px\",overflow:\"hidden\"}},[t(\"div\",{style:{height:\"100%\",width:(e.progress*100)+\"%\",background:\"#FFBA00\"}})]),t(\"span\",[e._v(e._s(e.displayProgress)+\"%\")]),t(\"svg-icon\",{attrs:{width:\"16\",height:\"16\",iconClass:\"General_ArrowUp_16\"}})]):e.showNewStyle?t(\"div\",{staticClass:\"new-header\"}",
           "count": 1
         },
         {
@@ -158,12 +158,12 @@
         },
         {
           "find": "t(\"div\",{staticClass:\"title-close\"},[e.isCanceling?e._e():t(\"svg-icon\",{attrs:{width:\"24\",height:\"24\",iconClass:\"General_Close_32\"},on:{click:e.close}})],1)",
-          "replace": "t(\"div\",{staticClass:\"title-close\"},[t(\"div\",{staticClass:\"minimize-btn\",style:{cursor:\"pointer\",padding:\"0 6px\",fontSize:\"16px\",lineHeight:\"24px\"},on:{click:function(t){return e.minimized=!0}}},[e._v(\"–\")]),e.isCanceling?e._e():t(\"svg-icon\",{attrs:{width:\"24\",height:\"24\",iconClass:\"General_Close_32\"},on:{click:e.close}})],1)",
+          "replace": "t(\"div\",{staticClass:\"title-close\"},[t(\"div\",{staticClass:\"minimize-btn\",style:{cursor:\"pointer\",display:\"flex\",alignItems:\"center\",padding:\"0 4px\",color:\"var(--t11)\"},on:{click:function(t){return e.minimized=!0}}},[t(\"svg-icon\",{attrs:{width:\"16\",height:\"16\",iconClass:\"General_Minus_16\"}})]),e.isCanceling?e._e():t(\"svg-icon\",{attrs:{width:\"24\",height:\"24\",iconClass:\"General_Close_32\"},on:{click:e.close}})],1)",
           "count": 1
         },
         {
           "find": "t(\"div\",{staticClass:\"logo\"},[t(\"img\",{attrs:{src:e.logo}}),t(\"div\",{staticClass:\"title-close\",style:{position:\"absolute\",top:\"8px\",right:\"8px\",cursor:\"pointer\"},on:{click:function(t){return e.close()}}},[t(\"svg-icon\",{attrs:{width:\"24\",height:\"24\",iconClass:\"General_Close_32\"}})])])",
-          "replace": "t(\"div\",{staticClass:\"logo\"},[t(\"img\",{attrs:{src:e.logo}}),t(\"div\",{staticClass:\"loading-window-btns\",style:{position:\"absolute\",top:\"8px\",right:\"8px\",display:\"flex\",gap:\"4px\",alignItems:\"center\"}},[t(\"div\",{staticClass:\"minimize-btn\",style:{cursor:\"pointer\",padding:\"0 6px\",fontSize:\"16px\",lineHeight:\"24px\"},on:{click:function(t){return e.minimized=!0}}},[e._v(\"–\")]),t(\"div\",{staticClass:\"title-close\",style:{cursor:\"pointer\"},on:{click:function(t){return e.close()}}},[t(\"svg-icon\",{attrs:{width:\"24\",height:\"24\",iconClass:\"General_Close_32\"}})])])])",
+          "replace": "t(\"div\",{staticClass:\"logo\"},[t(\"img\",{attrs:{src:e.logo}}),t(\"div\",{staticClass:\"loading-window-btns\",style:{position:\"absolute\",top:\"8px\",right:\"8px\",display:\"flex\",gap:\"4px\",alignItems:\"center\"}},[t(\"div\",{staticClass:\"minimize-btn\",style:{cursor:\"pointer\",display:\"flex\",alignItems:\"center\",padding:\"0 4px\",color:\"var(--t11)\"},on:{click:function(t){return e.minimized=!0}}},[t(\"svg-icon\",{attrs:{width:\"16\",height:\"16\",iconClass:\"General_Minus_16\"}})]),t(\"div\",{staticClass:\"title-close\",style:{cursor:\"pointer\"},on:{click:function(t){return e.close()}}},[t(\"svg-icon\",{attrs:{width:\"24\",height:\"24\",iconClass:\"General_Close_32\"}})])])])",
           "count": 1
         }
       ]
@@ -193,7 +193,7 @@
         },
         {
           "find": "e.showNewStyle?t(\"div\",{staticClass:\"new-header\"}",
-          "replace": "e.minimized?t(\"div\",{staticClass:\"minimized-pill\",style:{visibility:\"visible\",pointerEvents:\"auto\",position:\"absolute\",right:\"8px\",bottom:\"8px\",zIndex:10001,cursor:\"pointer\",background:\"var(--g6)\",color:\"#fff\",padding:\"8px 14px\",borderRadius:\"4px\",fontSize:\"13px\",boxShadow:\"0 4px 12px #00000066\"},on:{click:function(t){return e.minimized=!1}}},[e._v(e._s(e.title)+\" \"+e._s(e.displayProgress)+\"%\")]):e.showNewStyle?t(\"div\",{staticClass:\"new-header\"}",
+          "replace": "e.minimized?t(\"div\",{staticClass:\"minimized-pill\",style:{visibility:\"visible\",pointerEvents:\"auto\",position:\"fixed\",right:\"16px\",bottom:\"16px\",zIndex:10001,cursor:\"pointer\",display:\"flex\",alignItems:\"center\",gap:\"10px\",background:\"var(--bg3)\",color:\"var(--t13)\",border:\"1px solid var(--bg4)\",borderRadius:\"6px\",padding:\"8px 12px\",fontSize:\"13px\",boxShadow:\"0 6px 16px #00000059\",minWidth:\"210px\"},on:{click:function(t){return e.minimized=!1}}},[t(\"span\",[e._v(e._s(e.title))]),t(\"div\",{style:{flex:\"1\",height:\"4px\",background:\"var(--bg4)\",borderRadius:\"2px\",overflow:\"hidden\"}},[t(\"div\",{style:{height:\"100%\",width:(e.progress*100)+\"%\",background:\"#FFBA00\"}})]),t(\"span\",[e._v(e._s(e.displayProgress)+\"%\")]),t(\"svg-icon\",{attrs:{width:\"16\",height:\"16\",iconClass:\"General_ArrowUp_16\"}})]):e.showNewStyle?t(\"div\",{staticClass:\"new-header\"}",
           "count": 1
         },
         {
@@ -203,12 +203,12 @@
         },
         {
           "find": "t(\"div\",{staticClass:\"title-close\"},[e.isCanceling?e._e():t(\"svg-icon\",{attrs:{width:\"24\",height:\"24\",iconClass:\"General_Close_32\"},on:{click:e.close}})],1)",
-          "replace": "t(\"div\",{staticClass:\"title-close\"},[t(\"div\",{staticClass:\"minimize-btn\",style:{cursor:\"pointer\",padding:\"0 6px\",fontSize:\"16px\",lineHeight:\"24px\"},on:{click:function(t){return e.minimized=!0}}},[e._v(\"–\")]),e.isCanceling?e._e():t(\"svg-icon\",{attrs:{width:\"24\",height:\"24\",iconClass:\"General_Close_32\"},on:{click:e.close}})],1)",
+          "replace": "t(\"div\",{staticClass:\"title-close\"},[t(\"div\",{staticClass:\"minimize-btn\",style:{cursor:\"pointer\",display:\"flex\",alignItems:\"center\",padding:\"0 4px\",color:\"var(--t11)\"},on:{click:function(t){return e.minimized=!0}}},[t(\"svg-icon\",{attrs:{width:\"16\",height:\"16\",iconClass:\"General_Minus_16\"}})]),e.isCanceling?e._e():t(\"svg-icon\",{attrs:{width:\"24\",height:\"24\",iconClass:\"General_Close_32\"},on:{click:e.close}})],1)",
           "count": 1
         },
         {
           "find": "t(\"div\",{staticClass:\"logo\"},[t(\"img\",{attrs:{src:e.logo}}),t(\"div\",{staticClass:\"title-close\",style:{position:\"absolute\",top:\"8px\",right:\"8px\",cursor:\"pointer\"},on:{click:function(t){return e.close()}}},[t(\"svg-icon\",{attrs:{width:\"24\",height:\"24\",iconClass:\"General_Close_32\"}})])])",
-          "replace": "t(\"div\",{staticClass:\"logo\"},[t(\"img\",{attrs:{src:e.logo}}),t(\"div\",{staticClass:\"loading-window-btns\",style:{position:\"absolute\",top:\"8px\",right:\"8px\",display:\"flex\",gap:\"4px\",alignItems:\"center\"}},[t(\"div\",{staticClass:\"minimize-btn\",style:{cursor:\"pointer\",padding:\"0 6px\",fontSize:\"16px\",lineHeight:\"24px\"},on:{click:function(t){return e.minimized=!0}}},[e._v(\"–\")]),t(\"div\",{staticClass:\"title-close\",style:{cursor:\"pointer\"},on:{click:function(t){return e.close()}}},[t(\"svg-icon\",{attrs:{width:\"24\",height:\"24\",iconClass:\"General_Close_32\"}})])])])",
+          "replace": "t(\"div\",{staticClass:\"logo\"},[t(\"img\",{attrs:{src:e.logo}}),t(\"div\",{staticClass:\"loading-window-btns\",style:{position:\"absolute\",top:\"8px\",right:\"8px\",display:\"flex\",gap:\"4px\",alignItems:\"center\"}},[t(\"div\",{staticClass:\"minimize-btn\",style:{cursor:\"pointer\",display:\"flex\",alignItems:\"center\",padding:\"0 4px\",color:\"var(--t11)\"},on:{click:function(t){return e.minimized=!0}}},[t(\"svg-icon\",{attrs:{width:\"16\",height:\"16\",iconClass:\"General_Minus_16\"}})]),t(\"div\",{staticClass:\"title-close\",style:{cursor:\"pointer\"},on:{click:function(t){return e.close()}}},[t(\"svg-icon\",{attrs:{width:\"24\",height:\"24\",iconClass:\"General_Close_32\"}})])])])",
           "count": 1
         }
       ]
