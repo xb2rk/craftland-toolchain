@@ -72,9 +72,15 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 			fmt.Fprintf(stderr, "fccache: %v\n", err)
 			return 1
 		}
-		fmt.Fprintf(stdout, "root=%s\nentries=%d\nbytes=%d\n", store.Root(), stats.Entries, stats.Bytes)
+		fmt.Fprintf(stdout, "root=%s\nl3_entries=%d\nl3_bytes=%d\n", store.Root(), stats.Entries, stats.Bytes)
 		if !stats.Oldest.IsZero() {
-			fmt.Fprintf(stdout, "oldest=%s\nnewest=%s\n", stats.Oldest.UTC().Format("2006-01-02T15:04:05Z"), stats.Newest.UTC().Format("2006-01-02T15:04:05Z"))
+			fmt.Fprintf(stdout, "l3_oldest=%s\nl3_newest=%s\n", stats.Oldest.UTC().Format("2006-01-02T15:04:05Z"), stats.Newest.UTC().Format("2006-01-02T15:04:05Z"))
+		}
+		for _, name := range []string{"v2/inc", "v2/l3"} {
+			n, b := dirStats(filepath.Join(store.Root(), filepath.FromSlash(name)))
+			if n > 0 || b > 0 {
+				fmt.Fprintf(stdout, "dir.%s.files=%d\ndir.%s.bytes=%d\n", name, n, name, b)
+			}
 		}
 	case "clean":
 		removed, freed, err := store.Clean()
@@ -104,6 +110,28 @@ func defaultRoot(getenv func(string) string) string {
 	return filepath.Join(".", ".fc-cache")
 }
 
+func dirStats(root string) (files int, bytes int64) {
+	_ = filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			if os.IsNotExist(err) {
+				return nil
+			}
+			return nil
+		}
+		if d.IsDir() {
+			return nil
+		}
+		info, err := d.Info()
+		if err != nil {
+			return nil
+		}
+		files++
+		bytes += info.Size()
+		return nil
+	})
+	return files, bytes
+}
+
 func printUsage(w io.Writer) {
 	fmt.Fprint(w, `fccache - inspect and maintain the L3 bundle cache
 
@@ -113,5 +141,6 @@ Usage:
   fccache prune -max-bytes N [-root DIR]
 
 -root defaults to FC_CACHE_DIR or the per-user cache directory.
+Stats reports L3 entries and, when present, on-disk sizes for v2/inc, l1 (legacy), bundles (legacy), and v2/l3.
 `)
 }

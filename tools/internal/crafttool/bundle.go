@@ -350,11 +350,11 @@ func extractZipEntry(f *zip.File, dst string) error {
 	return err
 }
 
-// slotNames are the file names Studio may invoke the compiler by:
-// the generic slot, the plain name, and the OB56 dialect name. The
-// unified binary is installed under all of them (each backed up once
-// to its .real.exe sibling) so every invocation path lands on it.
-var slotNames = []string{"fccompile_external.exe", "fccompile.exe", "fccompile_external_OB56.exe"}
+// slotNames are the file names Studio invokes the compiler by.
+// The unified binary is installed under both names (each backed up once
+// to its .real.exe sibling). OB56-specific slot names are intentionally
+// not managed by default.
+var slotNames = []string{"fccompile_external.exe", "fccompile.exe"}
 
 func slotBackupName(name string) string {
 	return strings.TrimSuffix(name, ".exe") + ".real.exe"
@@ -492,7 +492,7 @@ param(
   [string]$SlotDir = (Join-Path $env:LOCALAPPDATA "Programs\Craftland Studio\resources\LocalData\Utilities\UGCLanguage\release")
 )
 $ErrorActionPreference = "Stop"
-$names = @("fccompile_external.exe", "fccompile.exe", "fccompile_external_OB56.exe")
+$names = @("fccompile_external.exe", "fccompile.exe")
 $sumFile = Join-Path $BundleDir "checksums.sha256"
 if (Test-Path $sumFile) {
   foreach ($line in Get-Content $sumFile) {
@@ -524,7 +524,7 @@ param(
   [string]$SlotDir = (Join-Path $env:LOCALAPPDATA "Programs\Craftland Studio\resources\LocalData\Utilities\UGCLanguage\release")
 )
 $ErrorActionPreference = "Stop"
-$names = @("fccompile_external.exe", "fccompile.exe", "fccompile_external_OB56.exe")
+$names = @("fccompile_external.exe", "fccompile.exe")
 $restored = 0
 foreach ($n in $names) {
   $slot = Join-Path $SlotDir $n

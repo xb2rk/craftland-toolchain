@@ -332,7 +332,7 @@ func TestPreviewCompileCacheHitAndAtomicSwap(t *testing.T) {
 		t.Fatalf("compiler counts = loads %d compiles %d, want 1/1", loads, compiles)
 	}
 	opts := comp.lastCompileOptions()
-	if opts.Workers != 2 || opts.CacheDir != filepath.Join(h.cacheRoot, "l1") {
+	if opts.Workers != 2 || opts.CacheDir != filepath.Join(h.cacheRoot, "v2", "inc") {
 		t.Fatalf("compile options = %+v", opts)
 	}
 	for name, want := range comp.files {
@@ -609,7 +609,7 @@ func TestCacheCorruptionRebuildsAndWarns(t *testing.T) {
 		t.Fatalf("first run exit = %d", exit)
 	}
 	first := h.events(t)[0]
-	entry := filepath.Join(h.cacheRoot, "bundles", contract.GeneratorName, contract.GeneratorVersion, first.IdentityKey, "files", "ScriptManifest.json")
+	entry := filepath.Join(h.cacheRoot, "v2", "l3", first.IdentityKey[:2], first.IdentityKey, "files", "ScriptManifest.json")
 	if err := os.WriteFile(entry, []byte("tampered"), 0o644); err != nil {
 		t.Fatal(err)
 	}

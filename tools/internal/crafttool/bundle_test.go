@@ -36,7 +36,7 @@ func TestInstallSwapAndUninstall(t *testing.T) {
 	if err := os.WriteFile(stock, []byte("stock"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	for name, content := range map[string]string{"fccompile.exe": "stock2", "fccompile_external_OB56.exe": "stock3"} {
+	for name, content := range map[string]string{"fccompile.exe": "stock2"} {
 		if err := os.WriteFile(filepath.Join(slot, name), []byte(content), 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -54,7 +54,7 @@ func TestInstallSwapAndUninstall(t *testing.T) {
 	if got := readMust(t, stock); got != "ours-v1" {
 		t.Fatalf("slot = %q, want ours-v1", got)
 	}
-	for name, wantBackup := range map[string]string{"fccompile.exe": "stock2", "fccompile_external_OB56.exe": "stock3"} {
+	for name, wantBackup := range map[string]string{"fccompile.exe": "stock2"} {
 		if got := readMust(t, filepath.Join(slot, name)); got != "ours-v1" {
 			t.Fatalf("%s after install = %q, want ours-v1", name, got)
 		}
@@ -84,8 +84,9 @@ func TestInstallSwapAndUninstall(t *testing.T) {
 	if got := readMust(t, filepath.Join(slot, "fccompile.exe")); got != "stock2" {
 		t.Fatalf("fccompile.exe after uninstall = %q, want stock2", got)
 	}
-	if got := readMust(t, filepath.Join(slot, "fccompile_external_OB56.exe")); got != "stock3" {
-		t.Fatalf("OB56 after uninstall = %q, want stock3", got)
+	// OB56 is not managed by default install/uninstall anymore.
+	if _, err := os.Stat(filepath.Join(slot, "fccompile_external_OB56.real.exe")); !os.IsNotExist(err) {
+		t.Fatalf("unexpected OB56 backup, stat err = %v", err)
 	}
 	if _, err := os.Stat(backup); !os.IsNotExist(err) {
 		t.Fatalf("backup should be gone after uninstall, stat err = %v", err)
