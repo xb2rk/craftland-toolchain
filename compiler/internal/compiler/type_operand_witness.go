@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"craftland/compiler/internal/alloc"
+	"craftland/compiler/internal/bind"
 	wire "craftland/compiler/internal/compwire"
 	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/syntax"
@@ -29,7 +30,7 @@ func typeOperandPlans(idx *ProjectIndex, bs *loader.BuiltinSymbol, editor *loade
 	replayAll := false
 	for _, file := range idx.Order {
 		fi := idx.Files[file]
-		binder := graphCtx{editor: editor, idx: idx, bs: bs, alloc: alloc, file: file}
+		binder := bind.GraphCtx{Editor: editor, Idx: bindIndexOf(idx), BS: bs, Alloc: alloc, File: file}
 		if kind := localTypeLiteralKind(&binder, fi.GraphTree); kind != noLocalTypeLiteral {
 			graphWitnesses[file] = true
 			replayAll = replayAll || kind == structuralTypeLiteral
@@ -46,7 +47,7 @@ func typeOperandPlans(idx *ProjectIndex, bs *loader.BuiltinSymbol, editor *loade
 	if len(graphWitnesses) == 0 && len(assemblyWitnesses) == 0 {
 		return nil, nil, nil
 	}
-	witnesses, err := resolveElementEnums(idx, bs, editor, nil)
+	witnesses, err := bind.ResolveElementEnums(bindIndexOf(idx), bs, editor, nil)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -71,25 +72,25 @@ func typeOperandPlans(idx *ProjectIndex, bs *loader.BuiltinSymbol, editor *loade
 	}
 	// Structural IDs can collide. Replay the complete allocation order
 	// when a graph literal needs such an ID, even for graphs with no marks.
-	var graphs []*boundGraph
+	var graphs []*bind.BoundGraph
 	for _, file := range idx.Order {
 		fi := idx.Files[file]
 		if fi.GraphTree == nil || !replayAll && !graphWitnesses[file] {
 			continue
 		}
-		bg := bindGraphFile(fi, fi.GraphTree, alloc, editor, bs, idx)
-		if bg == nil || bg.invalid {
+		bg := bind.BindGraphFile(fi, fi.GraphTree, alloc, editor, bs, bindIndexOf(idx))
+		if bg == nil || bg.Invalid {
 			return nil, nil, fmt.Errorf("%s: unable to bind graph for typeof witness", file)
 		}
 		if graphWitnesses[file] {
-			bg.typeOperands = map[*wire.Msg]uint64{}
+			bg.TypeOperands = map[*wire.Msg]uint64{}
 		}
 		graphs = append(graphs, bg)
 	}
 	for _, bg := range graphs {
-		resolveBoundGraphTypes(bg, alloc, editor, bs, idx)
+		bind.ResolveBoundGraphTypes(bg, alloc, editor, bs, bindIndexOf(idx))
 	}
-	preInternAssemblyFieldTypes(idx, alloc, editor, bs)
+	bind.PreInternAssemblyFieldTypes(bindIndexOf(idx), alloc, editor, bs)
 	alloc.FreezeTypes()
 	refs := bindings{typeSpace: map[uint64]string{}, propSpace: map[uint64]string{}}
 	if err := bindEditorIDs(refs, editor); err != nil {
@@ -116,12 +117,12 @@ func typeOperandPlans(idx *ProjectIndex, bs *loader.BuiltinSymbol, editor *loade
 		return nil, nil, err
 	}
 	for _, bg := range graphs {
-		if bg.typeOperands == nil {
+		if bg.TypeOperands == nil {
 			continue
 		}
-		g := lowerGraphFile(bg, alloc, editor, bs, idx)
-		if len(bg.typeOperands) != 0 {
-			plans[bg.file] = typeOperandPlan{g, "Graph", bg.typeOperands}
+		g := bind.LowerGraphFile(bg, alloc, editor, bs, bindIndexOf(idx))
+		if len(bg.TypeOperands) != 0 {
+			plans[bg.File] = typeOperandPlan{g, "Graph", bg.TypeOperands}
 		}
 	}
 	return plans, refs, nil
@@ -135,16 +136,16 @@ const (
 	structuralTypeLiteral
 )
 
-func localTypeLiteralKind(c *graphCtx, n *syntax.Node) typeLiteralKind {
+func localTypeLiteralKind(c *bind.GraphCtx, n *syntax.Node) typeLiteralKind {
 	if n == nil {
 		return noLocalTypeLiteral
 	}
 	if n.Kind == syntax.KindTypeofExpr {
-		x := c.resolveTypeLiteral(syntax.TypeAt(findChild(n, syntax.KindDomainType), c.file))
+		x := c.ResolveTypeLiteral(syntax.TypeAt(n.FindChild(syntax.KindDomainType), c.File))
 		if x.Kind != "" {
 			return structuralTypeLiteral
 		}
-		if x.ID > c.alloc.SeedEff && x.ID <= alloc.StableMaxID && !c.alloc.IsReserved(x.ID) {
+		if x.ID > c.Alloc.SeedEff && x.ID <= alloc.StableMaxID && !c.Alloc.IsReserved(x.ID) {
 			return namedTypeLiteral
 		}
 		return noLocalTypeLiteral
@@ -297,7 +298,7 @@ func (b typeOperandBindings) bind(root *wire.Msg, plan typeOperandPlan, refs bin
 				!strings.HasPrefix(name, "struct:") {
 				return fmt.Errorf("typeof operand %d has no matching declaration for %q", id, name)
 			}
-			if err := b.ids.bind(typeSpace, id, name); err != nil {
+			if err := b.ids.Bind(typeSpace, id, name); err != nil {
 				return err
 			}
 			b.shapes[name] = id

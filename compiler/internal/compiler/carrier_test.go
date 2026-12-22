@@ -49,15 +49,15 @@ func TestEncodeLiteralViaRegistry(t *testing.T) {
 		text, typ string
 		want      *wire.Msg
 	}{
-		{"true", "bool", boolVal(true)},
-		{"false", "bool", boolVal(false)},
-		{"#ff0000", "Color", intVal(mustColor(t, "#ff0000"))},
-		{"Vector3{1,2,3}", "", vector3Value(1, 2, 3)},
-		{"Vector2{1,2}", "Vector2", vector2Value(1, 2)},
-		{"1.5", "float", floatVal(1.5)},
+		{"true", "bool", wire.VarValueBool(true)},
+		{"false", "bool", wire.VarValueBool(false)},
+		{"#ff0000", "Color", wire.VarValueInt(mustColor(t, "#ff0000"))},
+		{"Vector3{1,2,3}", "", wire.VarValueVector3(1, 2, 3)},
+		{"Vector2{1,2}", "Vector2", wire.VarValueVector2(1, 2)},
+		{"1.5", "float", wire.VarValueFloat(1.5)},
 		{`"x"`, "string", strVal("x")},
-		{"42", "int", intVal(42)},
-		{"3000000000", "", boxedTypeOrInt64(3000000000)},
+		{"42", "int", wire.VarValueInt(42)},
+		{"3000000000", "", wire.BoxedInt64Value(3000000000)},
 		{"", "int", nil},
 		{"garbage", "float", nil},
 	}

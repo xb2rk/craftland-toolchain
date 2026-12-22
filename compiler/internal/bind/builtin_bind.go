@@ -1,7 +1,6 @@
-package compiler
+package bind
 
 import (
-	"craftland/compiler/internal/bind"
 	irpkg "craftland/compiler/internal/ir"
 	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/syntax"
@@ -9,32 +8,32 @@ import (
 
 // bindBuiltinPropertyNames binds every indexed builtin property ID to
 // its display name for the canonical comparator.
-func bindBuiltinPropertyNames(bs *loader.BuiltinSymbol, ids bindings) error {
+func BindBuiltinPropertyNames(bs *loader.BuiltinSymbol, ids Bindings) error {
 	for id, name := range bs.PropertyNames {
-		if err := ids.bind(propSpace, id, name); err != nil {
+		if err := ids.Bind(PropSpace, id, name); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (c *graphCtx) bindBuiltinProperty(text, member, pos string, host irpkg.TypedOperand) (irpkg.PropertyIR, bool) {
-	qualifier, owner := bind.QualifiedDeclaration(text)
-	if c.alloc.Types[owner] != 0 {
+func (c *GraphCtx) bindBuiltinProperty(text, member, pos string, host irpkg.TypedOperand) (irpkg.PropertyIR, bool) {
+	qualifier, owner := QualifiedDeclaration(text)
+	if c.Alloc.Types[owner] != 0 {
 		return irpkg.PropertyIR{}, false
 	}
-	if c.idx.Files[c.file] == nil {
+	if c.Idx.Files[c.File] == nil {
 		return irpkg.PropertyIR{}, false
 	}
 	var visible, prelude []loader.BuiltinProperty
-	registry := c.declarations()
-	from := registry.SourceModule(c.file)
-	for _, p := range c.bs.Properties[owner+"."+member] {
-		if c.bs.PropertyNames[p.ID] == "" {
+	registry := c.Declarations()
+	from := registry.SourceModule(c.File)
+	for _, p := range c.BS.Properties[owner+"."+member] {
+		if c.BS.PropertyNames[p.ID] == "" {
 			continue
 		}
 		imported := qualifier == "" && p.Library == "StdLibrary.fcc" ||
-			registry.Visible(from, bind.DeclarationModule{Origin: bind.BuiltinDeclaration, Path: p.Library}, qualifier, owner)
+			registry.Visible(from, DeclarationModule{Origin: BuiltinDeclaration, Path: p.Library}, qualifier, owner)
 		if imported {
 			visible = append(visible, p)
 		} else if qualifier == "" {

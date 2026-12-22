@@ -27,7 +27,7 @@ func FuzzLexerParser(f *testing.F) {
 		root, toks, errs := parsePositioned(string(data))
 		_ = errs
 		if root != nil {
-			firstTok(root)
+			root.FirstToken()
 			for _, tok := range toks {
 				if tok.Line < 0 {
 					t.Fatalf("negative token line: %+v", tok)

@@ -1,10 +1,9 @@
-package compiler
+package bind
 
 import (
 	"strings"
 
 	"craftland/compiler/internal/alloc"
-	"craftland/compiler/internal/bind"
 	wire "craftland/compiler/internal/compwire"
 	irpkg "craftland/compiler/internal/ir"
 	"craftland/compiler/internal/loader"
@@ -15,22 +14,22 @@ import (
 // operand comes only from this candidate's assembly allocation.
 // Bind declarations visible in this file. Reject duplicate allocation names
 // even when only one duplicate is imported, since the allocator keys by name.
-func (c *graphCtx) visibleDecl(kind, qualified string) (*syntax.Decl, bool) {
-	return c.visibleDeclAt(c.file, kind, qualified)
+func (c *GraphCtx) visibleDecl(kind, qualified string) (*syntax.Decl, bool) {
+	return c.visibleDeclAt(c.File, kind, qualified)
 }
 
-func (c *graphCtx) visibleDeclAt(file, kind, qualified string) (*syntax.Decl, bool) {
-	qualifier, name := bind.QualifiedDeclaration(qualified)
+func (c *GraphCtx) visibleDeclAt(file, kind, qualified string) (*syntax.Decl, bool) {
+	qualifier, name := QualifiedDeclaration(qualified)
 	if name == "" || strings.Contains(name, ".") {
 		return nil, false
 	}
-	registry := c.declarations()
+	registry := c.Declarations()
 	from := registry.SourceModule(file)
 	var matched *syntax.Decl
 	declarations := 0
 	identicalVisible := true
 	for _, entry := range registry.EntriesFor(kind, name) {
-		if entry.Module.Origin != bind.ProjectDeclaration {
+		if entry.Module.Origin != ProjectDeclaration {
 			continue
 		}
 		declarations++
@@ -56,7 +55,7 @@ func (c *graphCtx) visibleDeclAt(file, kind, qualified string) (*syntax.Decl, bo
 	return matched, declarations == 1
 }
 
-func (c *graphCtx) bindProperty(expr *syntax.Node) (irpkg.PropertyIR, bool) {
+func (c *GraphCtx) bindProperty(expr *syntax.Node) (irpkg.PropertyIR, bool) {
 	if expr == nil || expr.Kind != syntax.KindExpression || len(expr.Children) != 3 || expr.Children[1].Tok != "." {
 		return irpkg.PropertyIR{}, false
 	}
@@ -78,37 +77,37 @@ func (c *graphCtx) bindProperty(expr *syntax.Node) (irpkg.PropertyIR, bool) {
 		}
 		return c.bindBuiltinProperty(owner, name, pos, host)
 	}
-	fields := c.declarations().MembersOf(d)[bind.DeclarationKey{Kind: "field", Name: name}]
-	id := c.alloc.Props[d.Name+"."+name]
+	fields := c.Declarations().MembersOf(d)[DeclarationKey{Kind: "field", Name: name}]
+	id := c.Alloc.Props[d.Name+"."+name]
 	if len(fields) != 1 || fields[0].TypeText == "" || id == 0 {
 		return irpkg.PropertyIR{}, false
 	}
 	field := fields[0]
 	pos := c.pos(expr.Children[1])
 	c.checkPlatform(field.Platform, d.Name+"."+name, pos)
-	c.recordBoundProperty(c.alloc.Types[d.Name], id)
+	c.recordBoundProperty(c.Alloc.Types[d.Name], id)
 	return irpkg.PropertyIR{Component: d.Name, Member: name, Source: syntax.SourceType{Text: field.TypeText, File: d.File, Node: field.TypeNode}, Position: pos, ID: id,
 		Receiver: host, ReadOnly: field.ReadOnly}, true
 }
 
-func (c *graphCtx) bindEditorProperty(owner, name, pos string, host irpkg.TypedOperand) (irpkg.PropertyIR, bool) {
-	e := c.editor
+func (c *GraphCtx) bindEditorProperty(owner, name, pos string, host irpkg.TypedOperand) (irpkg.PropertyIR, bool) {
+	e := c.Editor
 	if e == nil {
 		return irpkg.PropertyIR{}, false
 	}
-	qualifier, owner := bind.QualifiedDeclaration(owner)
-	registry := c.declarations()
+	qualifier, owner := QualifiedDeclaration(owner)
+	registry := c.Declarations()
 	library := ""
 	if qualifier != "" {
-		target := registry.QualifiedImport(registry.SourceModule(c.file), qualifier, owner)
-		if target.Origin != bind.EditorDeclaration {
+		target := registry.QualifiedImport(registry.SourceModule(c.File), qualifier, owner)
+		if target.Origin != EditorDeclaration {
 			return irpkg.PropertyIR{}, false
 		}
 		library = target.Path
 	}
 	// A same-named project declaration that failed scope/uniqueness
 	// checks cannot be rescued by a similarly spelled editor symbol.
-	if c.alloc.Types[owner] != 0 {
+	if c.Alloc.Types[owner] != 0 {
 		return irpkg.PropertyIR{}, false
 	}
 	p, ok := e.FindProp(library, owner, name)
@@ -116,8 +115,8 @@ func (c *graphCtx) bindEditorProperty(owner, name, pos string, host irpkg.TypedO
 		return irpkg.PropertyIR{}, false
 	}
 	var readOnly bool
-	if d, ok := registry.External(p.Library, bind.EditorDeclaration, "component", p.Component, false); ok {
-		if fields := registry.MembersOf(d)[bind.DeclarationKey{Kind: "field", Name: name}]; len(fields) == 1 {
+	if d, ok := registry.External(p.Library, EditorDeclaration, "component", p.Component, false); ok {
+		if fields := registry.MembersOf(d)[DeclarationKey{Kind: "field", Name: name}]; len(fields) == 1 {
 			c.checkPlatform(fields[0].Platform, p.Component+"."+p.Name, pos)
 			readOnly = fields[0].ReadOnly
 		}
@@ -129,7 +128,7 @@ func (c *graphCtx) bindEditorProperty(owner, name, pos string, host irpkg.TypedO
 
 // A named property can be passed as a value without an entity receiver.
 // Only the paired declarations with a proved ID are eligible here.
-func (c *graphCtx) bindPropertyValue(qualifier, owner, member string) (irpkg.TypedOperand, bool) {
+func (c *GraphCtx) bindPropertyValue(qualifier, owner, member string) (irpkg.TypedOperand, bool) {
 	head := owner
 	if qualifier != "" {
 		head, owner = qualifier, qualifier+"."+owner
@@ -144,7 +143,7 @@ func (c *graphCtx) bindPropertyValue(qualifier, owner, member string) (irpkg.Typ
 	return irpkg.TypedOperand{Typ: "Property", PropertyValue: p.ID}, ok
 }
 
-func (c *graphCtx) recordBoundProperty(owner, id uint64) {
+func (c *GraphCtx) recordBoundProperty(owner, id uint64) {
 	if f := c.graphFacts(); f != nil {
 		f.Properties[alloc.BoundProperty{Owner: owner, ID: id}] = true
 	}
@@ -162,7 +161,7 @@ func componentName(typ string) string {
 	return ""
 }
 
-func (c *graphCtx) entityComponentAssignable(file, want, actual string) bool {
+func (c *GraphCtx) entityComponentAssignable(file, want, actual string) bool {
 	want, actual = componentName(want), componentName(actual)
 	if want == "" || actual == "" {
 		return false
@@ -178,7 +177,7 @@ func (c *graphCtx) entityComponentAssignable(file, want, actual string) bool {
 		if name == want {
 			return true
 		}
-		bases := c.bs.ComponentBases[name]
+		bases := c.BS.ComponentBases[name]
 		if d, ok := c.visibleDeclAt(at, "component", name); ok {
 			at, bases = d.File, d.ComponentBases
 		}
@@ -196,27 +195,27 @@ func int64Val(id uint64) *wire.Msg { return wire.VarValueInt64(id) }
 
 func boxedTypeOrInt64(id uint64) *wire.Msg { return wire.BoxedInt64Value(id) }
 
-func (c *graphCtx) lowerPropertyRead(p irpkg.PropertyIR) *wire.Msg {
-	host := c.lowerOperand(p.Receiver)
-	id, ok := c.bs.UniqueAPI("GetReplicationData")
+func (c *GraphCtx) lowerPropertyRead(p irpkg.PropertyIR) *wire.Msg {
+	host := c.LowerOperand(p.Receiver)
+	id, ok := c.BS.UniqueAPI("GetReplicationData")
 	if host == nil || !ok {
 		c.unres("replication-read:" + p.Component + "." + p.Member)
 		return nil
 	}
-	return caller(p.Position, "Invoke GetReplicationData", id, []*wire.Msg{host, int64Val(p.ID)}, nil)
+	return wire.Caller(p.Position, "Invoke GetReplicationData", id, []*wire.Msg{host, int64Val(p.ID)}, nil)
 }
 
-func (c *graphCtx) lowerPropertyWrite(p irpkg.PropertyIR, read irpkg.TypedOperand, mode int64, pos string) *wire.Msg {
-	host, value := c.lowerOperand(p.Receiver), c.lowerOperand(read)
-	id, ok := c.bs.UniqueAPI("SetReplicationData")
+func (c *GraphCtx) lowerPropertyWrite(p irpkg.PropertyIR, read irpkg.TypedOperand, mode int64, pos string) *wire.Msg {
+	host, value := c.LowerOperand(p.Receiver), c.LowerOperand(read)
+	id, ok := c.BS.UniqueAPI("SetReplicationData")
 	if host == nil || value == nil || !ok {
 		c.unres("replication-write:" + p.Component + "." + p.Member)
 		return nil
 	}
-	return statementCaller(pos, "Invoke SetReplicationData", id, []*wire.Msg{host, int64Val(p.ID), value, intVal(mode)}, nil)
+	return statementCaller(pos, "Invoke SetReplicationData", id, []*wire.Msg{host, int64Val(p.ID), value, wire.VarValueInt(mode)}, nil)
 }
 
-func (c *graphCtx) bindEvent(qualifier, name string) (loader.ListenerSignature, bool) {
+func (c *GraphCtx) bindEvent(qualifier, name string) (loader.ListenerSignature, bool) {
 	qualified := name
 	if qualifier == "" {
 		if _, shadowed := c.value(name); shadowed {
@@ -229,19 +228,19 @@ func (c *graphCtx) bindEvent(qualifier, name string) (loader.ListenerSignature, 
 		qualified = qualifier + "." + name
 	}
 	if d, ok := c.visibleDecl("event", qualified); ok {
-		id := c.alloc.EventID(d.File, d.Name)
+		id := c.Alloc.EventID(d.File, d.Name)
 		file := d.File
 		if file == "" {
-			file = c.file
+			file = c.File
 		}
 		return loader.ListenerSignature{Module: file, ID: id, Params: d.Params, Platform: d.Platform}, id != 0
 	}
-	e := c.editor
-	if e == nil || c.idx.Files[c.file] == nil || qualifier == "" && c.alloc.Events[name] != 0 {
+	e := c.Editor
+	if e == nil || c.Idx.Files[c.File] == nil || qualifier == "" && c.Alloc.Events[name] != 0 {
 		return loader.ListenerSignature{}, false
 	}
-	registry := c.declarations()
-	d, found := registry.External(c.file, bind.EditorDeclaration, "event", qualified, false)
+	registry := c.Declarations()
+	d, found := registry.External(c.File, EditorDeclaration, "event", qualified, false)
 	if !found {
 		return loader.ListenerSignature{}, false
 	}

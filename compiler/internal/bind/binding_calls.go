@@ -1,23 +1,22 @@
-package compiler
+package bind
 
 // Callable lookup and call-candidate binding.
 
 import (
-	"craftland/compiler/internal/bind"
 	irpkg "craftland/compiler/internal/ir"
 	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/syntax"
 	"fmt"
 )
 
-func (c *graphCtx) callCandidates(s callSyntax) []loader.Callable {
+func (c *GraphCtx) callCandidates(s callSyntax) []loader.Callable {
 	if s.indirect != nil {
 		if f, ok := c.functionSignature(s.indirect.Source); ok {
 			return []loader.Callable{f}
 		}
 		return nil
 	}
-	fi := c.idx.Files[c.file]
+	fi := c.Idx.Files[c.File]
 	if fi == nil {
 		return nil
 	}
@@ -27,12 +26,12 @@ func (c *graphCtx) callCandidates(s callSyntax) []loader.Callable {
 		if _, shadow := c.value(s.qualifier); shadow && s.receiver == nil {
 			return nil
 		}
-		if target, decl, gid, ok := c.graphProjection(s.qualifier, s.receiver); ok {
+		if target, decl, GID, ok := c.graphProjection(s.qualifier, s.receiver); ok {
 			var found []loader.Callable
 			for _, m := range decl.Members {
 				if m.Kind == "func" && m.Name == s.name {
 					found = append(found, loader.Callable{File: target.Path, Owner: decl.Name, Name: m.Name, Position: fmt.Sprintf("%s:%d:%d", displayPath(target.Path), m.Line, m.Col),
-						Params: m.Params, Result: m.Result, Async: m.IsAsync, GraphID: gid, ResultType: m.ResultNode})
+						Params: m.Params, Result: m.Result, Async: m.IsAsync, GraphID: GID, ResultType: m.ResultNode})
 				}
 			}
 			return found
@@ -40,20 +39,20 @@ func (c *graphCtx) callCandidates(s callSyntax) []loader.Callable {
 		if s.receiver != nil {
 			return nil
 		}
-		r := c.declarations()
-		module := r.QualifiedImport(r.SourceModule(c.file), s.qualifier, s.name)
-		if module.Origin != bind.BuiltinDeclaration {
+		r := c.Declarations()
+		module := r.QualifiedImport(r.SourceModule(c.File), s.qualifier, s.name)
+		if module.Origin != BuiltinDeclaration {
 			return nil
 		}
 		var candidates []loader.Callable
-		for _, b := range c.bs.Callables[s.name] {
+		for _, b := range c.BS.Callables[s.name] {
 			if b.File == module.Path {
 				candidates = append(candidates, b)
 			}
 		}
 		return candidates
 	}
-	if _, shadowed := c.scope.Find(s.name); shadowed {
+	if _, shadowed := c.Scope.Find(s.name); shadowed {
 		return nil
 	}
 	var local []loader.Callable
@@ -63,8 +62,8 @@ func (c *graphCtx) callCandidates(s callSyntax) []loader.Callable {
 		}
 		for _, m := range d.Members {
 			if m.Kind == "func" && m.Name == s.name {
-				local = append(local, loader.Callable{File: c.file, Owner: d.Name, Name: m.Name,
-					Position: fmt.Sprintf("%s:%d:%d", c.display, m.Line, m.Col), Params: m.Params, Result: m.Result, Async: m.IsAsync, ResultType: m.ResultNode})
+				local = append(local, loader.Callable{File: c.File, Owner: d.Name, Name: m.Name,
+					Position: fmt.Sprintf("%s:%d:%d", c.Display, m.Line, m.Col), Params: m.Params, Result: m.Result, Async: m.IsAsync, ResultType: m.ResultNode})
 			}
 		}
 	}
@@ -77,17 +76,17 @@ func (c *graphCtx) callCandidates(s callSyntax) []loader.Callable {
 // Resolve the package before considering argument conversions. In stock,
 // two imported modules exporting Length are ambiguous even when the
 // argument is valid for only one of their declarations.
-func (c *graphCtx) visibleBuiltinCalls(fi *syntax.FileIndex, name string) []loader.Callable {
-	candidates := c.bs.Callables[name]
+func (c *GraphCtx) visibleBuiltinCalls(fi *syntax.FileIndex, name string) []loader.Callable {
+	candidates := c.BS.Callables[name]
 	if len(candidates) < 2 {
 		return candidates
 	}
-	r := c.declarations()
+	r := c.Declarations()
 	from := r.SourceModule(fi.Path)
 	var visible []loader.Callable
 	module := ""
 	for _, candidate := range candidates {
-		if !r.Visible(from, bind.DeclarationModule{Origin: bind.BuiltinDeclaration, Path: candidate.File}, "", name) {
+		if !r.Visible(from, DeclarationModule{Origin: BuiltinDeclaration, Path: candidate.File}, "", name) {
 			continue
 		}
 		if module != "" && module != candidate.File {
@@ -105,7 +104,7 @@ func (c *graphCtx) visibleBuiltinCalls(fi *syntax.FileIndex, name string) []load
 	return nil
 }
 
-func (c *graphCtx) bindCall(s callSyntax) (irpkg.CallIR, bool) {
+func (c *GraphCtx) bindCall(s callSyntax) (irpkg.CallIR, bool) {
 	ir := irpkg.CallIR{Position: s.position, Mode: s.mode, Receiver: s.receiver, Indirect: s.indirect}
 	outNames := map[string]bool{}
 	type argumentGap struct {
@@ -117,10 +116,10 @@ func (c *graphCtx) bindCall(s callSyntax) (irpkg.CallIR, bool) {
 		if arg.Kind == syntax.KindOutVarArgExpr {
 			q := findChild(arg, syntax.KindQualifiedIdent)
 			name := identOf(q)
-			if name == "" || outNames[name] || c.scope == nil {
+			if name == "" || outNames[name] || c.Scope == nil {
 				return irpkg.CallIR{}, false
 			}
-			if _, exists := c.scope.Values[name]; exists {
+			if _, exists := c.Scope.Values[name]; exists {
 				return irpkg.CallIR{}, false
 			}
 			outNames[name] = true
@@ -201,13 +200,13 @@ func (c *graphCtx) bindCall(s callSyntax) (irpkg.CallIR, bool) {
 	return ir, found
 }
 
-func (c *graphCtx) validCallOutputs(ir irpkg.CallIR) bool {
+func (c *GraphCtx) validCallOutputs(ir irpkg.CallIR) bool {
 	var seen map[string]bool
 	for out := range (irpkg.TypedOperand{Call: &ir}).OutputDeclarations() {
-		if c.scope == nil || seen[out.OutName] {
+		if c.Scope == nil || seen[out.OutName] {
 			return false
 		}
-		if _, duplicate := c.scope.Values[out.OutName]; duplicate {
+		if _, duplicate := c.Scope.Values[out.OutName]; duplicate {
 			return false
 		}
 		if seen == nil {
@@ -218,16 +217,16 @@ func (c *graphCtx) validCallOutputs(ir irpkg.CallIR) bool {
 	return true
 }
 
-func (c *graphCtx) acceptCallMode(f loader.Callable, mode irpkg.CallMode) bool {
+func (c *GraphCtx) acceptCallMode(f loader.Callable, mode irpkg.CallMode) bool {
 	switch mode {
 	case irpkg.CallStart:
 		return f.Async
 	case irpkg.CallWait:
-		return f.Async && c.asyncContext
+		return f.Async && c.AsyncContext
 	case irpkg.CallExpression:
 		return !f.Async && f.Result != ""
 	default:
-		return !f.Async || c.asyncContext
+		return !f.Async || c.AsyncContext
 	}
 }
 

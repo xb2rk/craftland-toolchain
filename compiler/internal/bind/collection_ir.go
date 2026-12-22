@@ -1,4 +1,4 @@
-package compiler
+package bind
 
 import (
 	"fmt"
@@ -10,28 +10,28 @@ import (
 	"craftland/compiler/internal/syntax"
 )
 
-type collectionABI struct {
-	library, read, write, erased string
+type CollectionABI struct {
+	Library, Read, Write, Erased string
 	// Native signatures derived from stock header-decl constructors
 	// (REA: ListGetElementHeaderDecl 0x834ba0, ListSetElementHeaderDecl
 	// 0x834640, MapGetElementHeaderDecl 0x835560, MapSetElementHeaderDecl
 	// 0x835000): parameter type-node
 	// offsets identify List/Map erased receiver, int index for List,
 	// object key/value for Map, object return for reads, none for writes.
-	readParams, writeParams []string
-	readReturn, writeReturn string
+	ReadParams, WriteParams []string
+	ReadReturn, WriteReturn string
 }
 
-var collectionAPIs = map[string]collectionABI{
-	"List": {library: "List.fcc", read: "ListGetElement", write: "ListSetElement", erased: "List<object>",
-		readParams: []string{"List<object>", "int"}, readReturn: "object",
-		writeParams: []string{"List<object>", "int", "object"}},
-	"Map": {library: "Map.fcc", read: "MapGetValue", write: "SetElement", erased: "Map<object, object>",
-		readParams: []string{"Map<object, object>", "object"}, readReturn: "object",
-		writeParams: []string{"Map<object, object>", "object", "object"}},
+var CollectionAPIs = map[string]CollectionABI{
+	"List": {Library: "List.fcc", Read: "ListGetElement", Write: "ListSetElement", Erased: "List<object>",
+		ReadParams: []string{"List<object>", "int"}, ReadReturn: "object",
+		WriteParams: []string{"List<object>", "int", "object"}},
+	"Map": {Library: "Map.fcc", Read: "MapGetValue", Write: "SetElement", Erased: "Map<object, object>",
+		ReadParams: []string{"Map<object, object>", "object"}, ReadReturn: "object",
+		WriteParams: []string{"Map<object, object>", "object", "object"}},
 }
 
-func callableMatchesSignature(cand loader.Callable, wantTypes []string, wantReturn string) bool {
+func CallableMatchesSignature(cand loader.Callable, wantTypes []string, wantReturn string) bool {
 	if len(cand.Params) != len(wantTypes) || cand.Result != wantReturn {
 		return false
 	}
@@ -47,10 +47,10 @@ func collectionConstructorFits(typ string, target loader.Callable) bool {
 	family, _, _, ok := syntax.CollectionTypes(typ)
 	// List.New supplies an untyped container. A read or clone of an
 	// existing List<object> keeps its object element type.
-	return ok && (family == "List" || family == "Map") && target.Builtin && target.File == collectionAPIs[family].library && target.Name == "New"
+	return ok && (family == "List" || family == "Map") && target.Builtin && target.File == CollectionAPIs[family].Library && target.Name == "New"
 }
 
-func (c *graphCtx) bindCollectionRead(n *syntax.Node) (irpkg.CollectionReadIR, bool) {
+func (c *GraphCtx) bindCollectionRead(n *syntax.Node) (irpkg.CollectionReadIR, bool) {
 	if n == nil || n.Kind != syntax.KindExpression {
 		return irpkg.CollectionReadIR{}, false
 	}
@@ -67,7 +67,7 @@ func (c *graphCtx) bindCollectionRead(n *syntax.Node) (irpkg.CollectionReadIR, b
 	}
 	typ := base.Source
 	if typ.Text == "" {
-		typ = syntax.SourceType{Text: base.Typ, File: c.file}
+		typ = syntax.SourceType{Text: base.Typ, File: c.File}
 	}
 	family, keyType, valueType, ok := typ.Collection()
 	if !ok {
@@ -85,20 +85,20 @@ func (c *graphCtx) bindCollectionRead(n *syntax.Node) (irpkg.CollectionReadIR, b
 // for native APIs that have no .fcc declaration (e.g. ListGetElement
 // exists only in BuiltinSymbol.json). A declared candidate whose
 // shape disagrees with the erased receiver fails closed.
-func (c *graphCtx) collectionAPIID(spec collectionABI, write bool) uint64 {
-	name := spec.read
-	wantTypes, wantReturn := spec.readParams, spec.readReturn
+func (c *GraphCtx) collectionAPIID(spec CollectionABI, write bool) uint64 {
+	name := spec.Read
+	wantTypes, wantReturn := spec.ReadParams, spec.ReadReturn
 	if write {
-		name = spec.write
-		wantTypes, wantReturn = spec.writeParams, spec.writeReturn
+		name = spec.Write
+		wantTypes, wantReturn = spec.WriteParams, spec.WriteReturn
 	}
-	mirrorID := c.bs.APIsByFile[spec.library][name]
+	mirrorID := c.BS.APIsByFile[spec.Library][name]
 	var sigID uint64
-	for _, cand := range c.bs.Callables[name] {
-		if cand.File != spec.library {
+	for _, cand := range c.BS.Callables[name] {
+		if cand.File != spec.Library {
 			continue
 		}
-		if !callableMatchesSignature(cand, wantTypes, wantReturn) || cand.APIID != mirrorID {
+		if !CallableMatchesSignature(cand, wantTypes, wantReturn) || cand.APIID != mirrorID {
 			return 0
 		}
 		sigID = cand.APIID
@@ -109,20 +109,20 @@ func (c *graphCtx) collectionAPIID(spec collectionABI, write bool) uint64 {
 	return mirrorID
 }
 
-func (c *graphCtx) lowerCollectionRead(n irpkg.CollectionReadIR) *wire.Msg {
-	spec := collectionAPIs[n.Family]
+func (c *GraphCtx) lowerCollectionRead(n irpkg.CollectionReadIR) *wire.Msg {
+	spec := CollectionAPIs[n.Family]
 	id := c.collectionAPIID(spec, false)
-	base, key := c.lowerOperand(n.Base), c.lowerOperand(n.Key)
+	base, key := c.LowerOperand(n.Base), c.LowerOperand(n.Key)
 	if id == 0 || base == nil || key == nil {
-		c.unres("collection-read:" + n.Family)
+		c.unres("collection-Read:" + n.Family)
 		return nil
 	}
-	return caller(n.Position, "Invoke "+spec.read, id, []*wire.Msg{base, key}, nil)
+	return wire.Caller(n.Position, "Invoke "+spec.Read, id, []*wire.Msg{base, key}, nil)
 }
 
 // Capture dynamic address operands once, then use the same typed address
 // for reading and writing the element. Native temp slots live to block exit.
-func (c *graphCtx) bindIndexedUpdate(ir *irpkg.AssignmentIR) bool {
+func (c *GraphCtx) bindIndexedUpdate(ir *irpkg.AssignmentIR) bool {
 	n := ir.Index
 	if !c.assignmentCompatibleAt(n.Source.File, n.Typ, ir.Value) {
 		c.unres("indexed update:" + ir.Pos)
@@ -134,11 +134,11 @@ func (c *graphCtx) bindIndexedUpdate(ir *irpkg.AssignmentIR) bool {
 		}
 		typ := value.Source
 		if typ.Text == "" {
-			typ = syntax.SourceType{Text: value.Typ, File: c.file}
+			typ = syntax.SourceType{Text: value.Typ, File: c.File}
 		}
-		slot := c.nextSlot
-		c.nextSlot++
-		id := fmt.Sprintf("%s:$modify:%d", ir.Pos, slot-c.scope.BaseSlot)
+		slot := c.NextSlot
+		c.NextSlot++
+		id := fmt.Sprintf("%s:$modify:%d", ir.Pos, slot-c.Scope.BaseSlot)
 		ir.Locals = append(ir.Locals, irpkg.LocalIR{Pos: ir.Pos, Type: typ, Declaration: id, Value: value})
 		return irpkg.TypedOperand{
 			Typ: typ.Text, Source: typ, Position: ir.Pos,
@@ -158,20 +158,20 @@ func (c *graphCtx) bindIndexedUpdate(ir *irpkg.AssignmentIR) bool {
 	return true
 }
 
-func (c *graphCtx) lowerCollectionWrite(n irpkg.CollectionReadIR, pos string, v irpkg.TypedOperand) *wire.Msg {
-	spec := collectionAPIs[n.Family]
+func (c *GraphCtx) lowerCollectionWrite(n irpkg.CollectionReadIR, pos string, v irpkg.TypedOperand) *wire.Msg {
+	spec := CollectionAPIs[n.Family]
 	id := c.collectionAPIID(spec, true)
-	base, key, value := c.lowerOperand(n.Base), c.lowerOperand(n.Key), c.lowerOperand(v)
+	base, key, value := c.LowerOperand(n.Base), c.LowerOperand(n.Key), c.LowerOperand(v)
 	if id == 0 || base == nil || key == nil || value == nil {
 		c.unres("collection-write-abi:" + n.Family)
 		return nil
 	}
-	return statementCaller(pos, "Invoke "+spec.write, id, []*wire.Msg{base, key, value}, nil)
+	return statementCaller(pos, "Invoke "+spec.Write, id, []*wire.Msg{base, key, value}, nil)
 }
 
-func (c *graphCtx) bindCollectionLiteral(expr *syntax.Node, expected syntax.SourceType) (irpkg.TypedOperand, bool) {
+func (c *GraphCtx) bindCollectionLiteral(expr *syntax.Node, expected syntax.SourceType) (irpkg.TypedOperand, bool) {
 	if n := unwrapTo(expr, syntax.KindMapV); n != nil {
-		typ := syntax.TypeAt(findChild(n, syntax.KindMapT), c.file)
+		typ := syntax.TypeAt(findChild(n, syntax.KindMapT), c.File)
 		if typ.Text == "" {
 			typ = expected
 		}
@@ -198,7 +198,7 @@ func (c *graphCtx) bindCollectionLiteral(expr *syntax.Node, expected syntax.Sour
 	if n == nil {
 		return irpkg.TypedOperand{}, false
 	}
-	typ := syntax.TypeAt(findChild(n, syntax.KindListT), c.file)
+	typ := syntax.TypeAt(findChild(n, syntax.KindListT), c.File)
 	items := findChildren(findChild(n, syntax.KindLiteralList), syntax.KindExpression)
 	if typ.Text == "" {
 		typ = expected
@@ -210,7 +210,7 @@ func (c *graphCtx) bindCollectionLiteral(expr *syntax.Node, expected syntax.Sour
 			return irpkg.TypedOperand{}, false
 		}
 		if typ.Text == "object" {
-			typ = syntax.SourceType{Text: "List<object>", File: c.file}
+			typ = syntax.SourceType{Text: "List<object>", File: c.File}
 		}
 	}
 	family, _, element, ok := typ.Collection()
@@ -228,42 +228,42 @@ func (c *graphCtx) bindCollectionLiteral(expr *syntax.Node, expected syntax.Sour
 	return out, true
 }
 
-func (c *graphCtx) lowerMap(entries []irpkg.MapEntry) *wire.Msg {
+func (c *GraphCtx) lowerMap(entries []irpkg.MapEntry) *wire.Msg {
 	var keys, values []*wire.Msg
 	for _, pair := range entries {
-		k, v := c.lowerOperand(pair.Key), c.lowerOperand(pair.Value)
+		k, v := c.LowerOperand(pair.Key), c.LowerOperand(pair.Value)
 		if k == nil || v == nil {
 			return nil
 		}
 		keys = append(keys, k)
 		values = append(values, v)
 	}
-	return msg(map[int][]any{
-		wire.VarValueFieldIsMap: v64(1),
-		wire.VarValueFieldMapValue: sub(msg(map[int][]any{
-			wire.MapValueFieldKeys: msgsToAny(keys), wire.MapValueFieldValues: msgsToAny(values),
+	return wire.NewMsg(map[int][]any{
+		wire.VarValueFieldIsMap: wire.V64(1),
+		wire.VarValueFieldMapValue: wire.Sub(wire.NewMsg(map[int][]any{
+			wire.MapValueFieldKeys: wire.MsgsToAny(keys), wire.MapValueFieldValues: wire.MsgsToAny(values),
 		})),
 	})
 }
 
 // A local setter retains both the numeric slot and the declaration's
 // debug identity. Modes are the same as project-property setters.
-func (c *graphCtx) lowerValueWrite(target irpkg.ValueSymbol, pos string, v irpkg.TypedOperand, assignment string) *wire.Msg {
+func (c *GraphCtx) lowerValueWrite(target irpkg.ValueSymbol, pos string, v irpkg.TypedOperand, assignment string) *wire.Msg {
 	mode, ok := propertyAssignmentMode(target.Typ, assignment)
 	if !ok || !c.assignmentCompatibleAt(target.Source.File, target.Typ, v) {
-		c.unres("value-write:" + pos + ":" + target.Name + ":" + target.Typ + assignment + v.Typ)
+		c.unres("value-Write:" + pos + ":" + target.Name + ":" + target.Typ + assignment + v.Typ)
 		return nil
 	}
-	rhs := c.lowerOperand(v)
+	rhs := c.LowerOperand(v)
 	if rhs == nil {
 		return nil
 	}
 	if target.Kind == irpkg.LocalSlot {
-		return statementCaller(pos, "Invoke SetLocalVarByIndex", opSetLocalVarByIndex, []*wire.Msg{
-			intVal(int64(target.Slot)), rhs, intVal(mode), strVal(target.Position),
+		return statementCaller(pos, "Invoke SetLocalVarByIndex", OpSetLocalVarByIndex, []*wire.Msg{
+			wire.VarValueInt(int64(target.Slot)), rhs, wire.VarValueInt(mode), wire.VarValueString(target.Position),
 		}, nil)
 	}
-	return statementCaller(pos, "Invoke SetSelfGraphProperty", opSetSelfGraphProperty, []*wire.Msg{
-		strVal(target.Position), rhs, intVal(mode),
+	return statementCaller(pos, "Invoke SetSelfGraphProperty", OpSetSelfGraphProperty, []*wire.Msg{
+		wire.VarValueString(target.Position), rhs, wire.VarValueInt(mode),
 	}, nil)
 }

@@ -2,22 +2,6 @@ package compiler
 
 import "craftland/compiler/internal/syntax"
 
-// firstTok returns the first terminal node in a parse subtree.
-func firstTok(n *syntax.Node) *syntax.Node {
-	if n == nil {
-		return nil
-	}
-	if n.Kind == syntax.KindNone {
-		return n
-	}
-	for _, c := range n.Children {
-		if t := firstTok(c); t != nil {
-			return t
-		}
-	}
-	return nil
-}
-
 // tokInfo is one channel-0 terminal in source order.
 type tokInfo struct {
 	Text string

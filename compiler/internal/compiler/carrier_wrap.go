@@ -14,10 +14,6 @@ import (
 	"craftland/compiler/internal/loader"
 )
 
-func (c *graphCtx) scalarDefault(typ string) *wire.Msg {
-	return carrier.Table.ZeroWire(typ)
-}
-
 func scalarZeroLiteral(carrierName string) string {
 	return carrier.Table.ZeroLiteral(carrierName)
 }

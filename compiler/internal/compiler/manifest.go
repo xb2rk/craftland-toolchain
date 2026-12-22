@@ -44,7 +44,7 @@ type graphPlanItem struct {
 	hit      *l2GraphEntry
 	hitGraph *wire.Msg
 	job      int
-	bg       *boundGraph
+	bg       *bind.BoundGraph
 }
 
 type l2PendingStore struct {
@@ -75,7 +75,7 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 	profile.record("allocate", start)
 	b.alloc.Debug = debug
 	start = profile.start()
-	witnesses, err := resolveElementEnums(idx, bs, e, registry)
+	witnesses, err := bind.ResolveElementEnums(bindIndexOf(idx), bs, e, registry)
 	profile.record("probeEnum", start)
 	if err != nil {
 		b.diagnostics["element witness: "+err.Error()] = true
@@ -134,7 +134,7 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 	if err := bindAssemblyGenerics(b.assemblies, ids, bs); err != nil {
 		return b, err
 	}
-	if err := bindBuiltinPropertyNames(bs, ids); err != nil {
+	if err := bind.BindBuiltinPropertyNames(bs, ids); err != nil {
 		return b, err
 	}
 	d, err := buildDependencyIndex(b.assemblies, e, ids)
@@ -278,10 +278,10 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 		item.job = len(jobs)
 		jobs = append(jobs, graphBindJob{file: file, fi: fi, tree: tree})
 	}
-	bindResults := make([]*boundGraph, len(jobs))
+	bindResults := make([]*bind.BoundGraph, len(jobs))
 	parallel.ForContext(ctx, workers, len(jobs), func(_, i int) {
 		j := jobs[i]
-		bindResults[i] = bindGraphFile(j.fi, j.tree, b.alloc, b.editor, bs, idx)
+		bindResults[i] = bind.BindGraphFile(j.fi, j.tree, b.alloc, b.editor, bs, bindIndexOf(idx))
 	})
 	if err := ctx.Err(); err != nil {
 		return b, err
@@ -304,7 +304,7 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 		}
 		item.bg = bg
 		if b.alloc.FactsTable() != nil {
-			b.alloc.FactsTable()[item.file] = bg.facts
+			b.alloc.FactsTable()[item.file] = bg.Facts
 		}
 	}
 	profile.record("bindGraph", phaseStart)
@@ -315,9 +315,9 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 		if item.hit != nil || item.bg == nil {
 			continue
 		}
-		resolveBoundGraphTypes(item.bg, b.alloc, b.editor, bs, idx)
+		bind.ResolveBoundGraphTypes(item.bg, b.alloc, b.editor, bs, bindIndexOf(idx))
 	}
-	preInternAssemblyFieldTypes(idx, b.alloc, b.editor, bs)
+	bind.PreInternAssemblyFieldTypes(bindIndexOf(idx), b.alloc, b.editor, bs)
 	b.alloc.FreezeTypes()
 	profile.record("resolveSymbols", start)
 
@@ -343,7 +343,7 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 		bg := items[i].bg
 		stats := workerProfiles[worker]
 		t := stats.start()
-		g := lowerGraphFile(bg, b.alloc, b.editor, bs, idx)
+		g := bind.LowerGraphFile(bg, b.alloc, b.editor, bs, bindIndexOf(idx))
 		stats.record("bindLower", t)
 		if ctx.Err() != nil {
 			return
@@ -352,14 +352,14 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 		graphBytes, err := encodeCandidate(g, "Graph")
 		stats.record("preencode", t)
 		if err != nil {
-			lowerResults[i].diag = bg.file + ":" + err.Error()
+			lowerResults[i].diag = bg.File + ":" + err.Error()
 			return
 		}
 		t = stats.start()
-		row, err := d.graphRow(g, roles, e, b.alloc.FactsTable()[bg.file])
+		row, err := d.graphRow(g, roles, e, b.alloc.FactsTable()[bg.File])
 		stats.record("dependencies", t)
 		if err != nil {
-			lowerResults[i].diag = bg.file + ":" + err.Error()
+			lowerResults[i].diag = bg.File + ":" + err.Error()
 			return
 		}
 		lowerResults[i] = graphLowerResult{g: g, graphBytes: graphBytes, row: row}
@@ -395,7 +395,7 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 				continue
 			}
 			bg := item.bg
-			for diag := range bg.unresolved {
+			for diag := range bg.Unresolved {
 				b.diagnostics[diag] = true
 			}
 			res := lowerResults[i]
@@ -437,9 +437,9 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 			}
 		}
 		if item.hit == nil && graphCache != nil && graphCacheKeyReady(item.key) && g != nil &&
-			len(item.bg.unresolved) == 0 && item.bg.derived != nil {
-			derived := make([]alloc.DerivedType, 0, len(item.bg.derived))
-			for _, t := range item.bg.derived {
+			len(item.bg.Unresolved) == 0 && item.bg.Derived != nil {
+			derived := make([]alloc.DerivedType, 0, len(item.bg.Derived))
+			for _, t := range item.bg.Derived {
 				derived = append(derived, t)
 			}
 			pendingStores = append(pendingStores, l2PendingStore{
@@ -450,7 +450,7 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 					interfaceDigest: cacheDigest,
 					graphBytes:      graphBytes,
 					row:             row,
-					facts:           item.bg.facts,
+					facts:           item.bg.Facts,
 					derived:         derived,
 				},
 			})
@@ -474,7 +474,7 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 		b.manifest.ElementEnumValueIDs[strconv.FormatUint(kind, 10)] = data
 	}
 	for _, t := range b.alloc.DerivedTypes() {
-		if err := ids.bind(typeSpace, t.ID, "struct:"+t.Key); err != nil {
+		if err := ids.Bind(typeSpace, t.ID, "struct:"+t.Key); err != nil {
 			return b, err
 		}
 	}

@@ -116,11 +116,11 @@ func insertProjectLogicProbe(t *testing.T, assets string) string {
 		if errs != 0 {
 			return nil
 		}
-		graph := findChild(findChild(tree, syntax.KindGraphFile), syntax.KindGraphDecl)
-		elements := findChild(findChild(graph, syntax.KindGraphBlock), syntax.KindGraphElementList)
+		graph := tree.FindChild(syntax.KindGraphFile).FindChild(syntax.KindGraphDecl)
+		elements := graph.FindChild(syntax.KindGraphBlock).FindChild(syntax.KindGraphElementList)
 		lines := strings.Split(string(data), "\n")
-		for _, fn := range findChildren(elements, syntax.KindFuncDecl) {
-			open := firstTok(findChild(fn, syntax.KindCodeBlock))
+		for _, fn := range elements.FindChildren(syntax.KindFuncDecl) {
+			open := fn.FindChild(syntax.KindCodeBlock).FirstToken()
 			if open == nil || open.Tok != "{" {
 				continue
 			}

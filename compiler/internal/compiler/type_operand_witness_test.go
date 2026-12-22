@@ -13,7 +13,7 @@ func TestTypeOperandWitnessKeepsOrdinaryBoxedIntegers(t *testing.T) {
 	const stockID = 100123
 	const emitterID = 200123
 	makeGraph := func(typeID, integer uint64) *wire.Msg {
-		value := listVal([]*wire.Msg{int64Val(typeID), int64Val(integer)})
+		value := listVal([]*wire.Msg{wire.VarValueInt64(typeID), wire.VarValueInt64(integer)})
 		return msg(map[int][]any{wire.GraphFieldVariables: sub(msg(map[int][]any{
 			wire.VarDefFieldID: s1("Probe.fcg:2:2"), wire.VarDefFieldName: s1("Types"), wire.VarDefFieldValue: sub(value),
 		}))})
@@ -45,7 +45,7 @@ func TestTypeOperandWitnessKeepsOrdinaryBoxedIntegers(t *testing.T) {
 	if !bytes.Equal(canonical(stock, stockTypes), canonical(emitter, emitterTypes)) {
 		t.Fatal("the same Type and integer compare differently")
 	}
-	list(emitter).V[wire.VarValueFieldListValue][1] = int64Val(emitterID)
+	list(emitter).V[wire.VarValueFieldListValue][1] = wire.VarValueInt64(emitterID)
 	if bytes.Equal(canonical(stock, stockTypes), canonical(emitter, emitterTypes)) {
 		t.Fatal("the canonical witness obscured a changed boxed integer")
 	}

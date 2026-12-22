@@ -1,9 +1,12 @@
 package compiler
 
-import "craftland/compiler/internal/carrier"
-import "craftland/compiler/internal/syntax"
+import (
+	"testing"
 
-import "testing"
+	"craftland/compiler/internal/bind"
+	"craftland/compiler/internal/carrier"
+	"craftland/compiler/internal/syntax"
+)
 
 func TestEnumCarrierInference(t *testing.T) {
 	cases := []struct {
@@ -78,13 +81,13 @@ func TestEnumCarrierRejectsMixedKinds(t *testing.T) {
 
 func TestLoopIndexTypes(t *testing.T) {
 	for _, typ := range []string{"int", "float", "Number"} {
-		if !loopIndexType(typ) {
-			t.Fatalf("loopIndexType(%q) = false, want true", typ)
+		if !bind.LoopIndexType(typ) {
+			t.Fatalf("bind.LoopIndexType(%q) = false, want true", typ)
 		}
 	}
 	for _, typ := range []string{"string", "int64", "BigFloat", "bool"} {
-		if loopIndexType(typ) {
-			t.Fatalf("loopIndexType(%q) = true, want false", typ)
+		if bind.LoopIndexType(typ) {
+			t.Fatalf("bind.LoopIndexType(%q) = true, want false", typ)
 		}
 	}
 }

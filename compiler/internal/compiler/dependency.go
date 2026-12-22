@@ -11,7 +11,6 @@ import (
 
 	"craftland/compiler/internal/alloc"
 	wire "craftland/compiler/internal/compwire"
-	irpkg "craftland/compiler/internal/ir"
 	"craftland/compiler/internal/loader"
 )
 
@@ -54,33 +53,6 @@ type dependencyIndex struct {
 	propertyNames                    map[uint64]string
 }
 
-// recordGraphEnum folds one bound operand's enum usage into the facts
-// table. It is a free function because Facts lives in the alloc package
-// (V2-3b) while the operand vocabulary stays with bind.
-func recordGraphEnum(f *alloc.Facts, op irpkg.TypedOperand, unqualified bool) {
-	if f == nil || (op.EnumLocal == 0 && op.ElementEnum == 0) {
-		return
-	}
-	if op.EnumLocal != 0 {
-		f.Enums[op.EnumLocal] = true
-		// Resolving a bare type name in an expression also records the
-		// type load. A declaration annotation or a qualified enum lookup
-		// does not go through that stock identifier path.
-		if unqualified {
-			f.Components[op.EnumLocal] = true
-		}
-	}
-	if op.ElementEnum != 0 && int64(op.ElementEnum) > 0 {
-		var value any = op.Enum.Integer
-		if op.Enum.IsString {
-			value = op.Enum.Str
-		}
-		if f.Elements[op.ElementEnum] == nil {
-			f.Elements[op.ElementEnum] = map[any]bool{}
-		}
-		f.Elements[op.ElementEnum][value] = true
-	}
-}
 func buildDependencyIndex(asms map[string]*wire.Msg, e *loader.EditorSnapshot, ids bindings) (dependencyIndex, error) {
 	d := dependencyIndex{
 		props: map[uint64]propertyEdge{}, compPaths: map[uint64]string{},

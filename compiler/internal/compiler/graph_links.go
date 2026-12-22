@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"craftland/compiler/internal/bind"
 	wire "craftland/compiler/internal/compwire"
 )
 
@@ -32,7 +33,7 @@ func (b *bundleBuilder) validateGraphLinks() error {
 	for file, g := range b.graphs {
 		from := wire.MsgStr(g, wire.GraphFieldID)
 		row := b.manifest.ScriptDepend[from]
-		err := walkCallers(g, "Graph", func(f *wire.Msg) error {
+		err := bind.WalkCallers(g, "Graph", func(f *wire.Msg) error {
 			op, _ := wire.MsgVar(f, wire.FuncCallerFieldType)
 			fn := op == opInvokeGraphFunc || op == opStartGraphFunc
 			if !fn && op != opGetGraphField && op != opSetGraphField {

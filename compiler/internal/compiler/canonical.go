@@ -7,35 +7,23 @@ import (
 	"slices"
 	"strings"
 
+	"craftland/compiler/internal/bind"
 	wire "craftland/compiler/internal/compwire"
 	"craftland/compiler/internal/loader"
 )
 
-type idSpace string
+// Binding vocabulary lives in internal/bind (V2-3e-3b); aliases keep
+// the established names in canonical/parity code.
+type idSpace = bind.IDSpace
+type bindings = bind.Bindings
 
 const (
-	typeSpace  idSpace = "type"
-	propSpace  idSpace = "owner.property"
-	eventSpace idSpace = "event"
-	apiSpace   idSpace = "api"
-	tupleSpace idSpace = "tuple"
+	typeSpace  = bind.TypeSpace
+	propSpace  = bind.PropSpace
+	eventSpace = bind.EventSpace
+	apiSpace   = bind.ApiSpace
+	tupleSpace = bind.TupleSpace
 )
-
-type bindings map[idSpace]map[uint64]string
-
-func (b bindings) bind(space idSpace, id uint64, name string) error {
-	if id == 0 || name == "" {
-		return fmt.Errorf("invalid %s binding %d=%q", space, id, name)
-	}
-	if b[space] == nil {
-		b[space] = map[uint64]string{}
-	}
-	if old, exists := b[space][id]; exists && old != name {
-		return fmt.Errorf("%s %d resolves to both %q and %q", space, id, old, name)
-	}
-	b[space][id] = name
-	return nil
-}
 
 // Read the emitted ownership edges independently of the allocator. Build the
 // maps over all assemblies before canonicalizing any cross-file references.
@@ -48,11 +36,11 @@ func assemblyBindings(assemblies map[string]*wire.Msg) (bindings, error) {
 			id, _ := wire.MsgVar(ty, wire.UgcTypeFieldID)
 			name := wire.MsgStr(ty, wire.UgcTypeFieldName)
 			if name != "" {
-				if err := b.bind(typeSpace, id, name); err != nil {
+				if err := b.Bind(typeSpace, id, name); err != nil {
 					return nil, err
 				}
 				if declare, _ := wire.MsgVar(ty, 1); declare == assemblyTupleDeclare {
-					if err := b.bind(tupleSpace, id, name); err != nil {
+					if err := b.Bind(tupleSpace, id, name); err != nil {
 						return nil, err
 					}
 				}
@@ -68,13 +56,13 @@ func assemblyBindings(assemblies map[string]*wire.Msg) (bindings, error) {
 		}
 		for _, m := range wire.MsgList(asm, wire.AssemblyFieldCustomEventData) {
 			id, _ := wire.MsgVar(m, wire.CustomEventFieldID)
-			if err := b.bind(eventSpace, id, wire.MsgStr(m, wire.CustomEventFieldName)); err != nil {
+			if err := b.Bind(eventSpace, id, wire.MsgStr(m, wire.CustomEventFieldName)); err != nil {
 				return nil, err
 			}
 		}
 		for _, m := range wire.MsgList(asm, 4) {
 			id, _ := wire.MsgVar(m, 2)
-			if err := b.bind(apiSpace, id, wire.MsgStr(m, 3)); err != nil {
+			if err := b.Bind(apiSpace, id, wire.MsgStr(m, 3)); err != nil {
 				return nil, err
 			}
 		}
@@ -91,7 +79,7 @@ func assemblyBindings(assemblies map[string]*wire.Msg) (bindings, error) {
 				if owner == "" || props[propID] == "" {
 					return nil, fmt.Errorf("%s: unresolved owner/property edge %d/%d", path, ownerID, propID)
 				}
-				if err := b.bind(propSpace, propID, owner+"."+props[propID]); err != nil {
+				if err := b.Bind(propSpace, propID, owner+"."+props[propID]); err != nil {
 					return nil, err
 				}
 			}
@@ -145,7 +133,7 @@ func bindAssemblyAliasNodes(ids bindings, tree *wire.Msg) error {
 					continue
 				}
 				childName := fmt.Sprintf("alias:%s/%d/%d", name, field, i)
-				if err := ids.bind(typeSpace, id, childName); err != nil {
+				if err := ids.Bind(typeSpace, id, childName); err != nil {
 					return err
 				}
 				if err := visit(child, childName); err != nil {

@@ -1,16 +1,16 @@
-package compiler
+package bind
 
 import irpkg "craftland/compiler/internal/ir"
 import "craftland/compiler/internal/syntax"
 
 import "strconv"
 
-func (c *graphCtx) tupleDeclaration(typ string) (*syntax.Decl, bool) {
-	return c.tupleDeclarationAt(c.file, typ)
+func (c *GraphCtx) tupleDeclaration(typ string) (*syntax.Decl, bool) {
+	return c.tupleDeclarationAt(c.File, typ)
 }
 
-func (c *graphCtx) tupleDeclarationAt(file, typ string) (*syntax.Decl, bool) {
-	if typ == "" || typ == "object" || isEntity(typ) || c.bs.TypesByName[typ] != 0 || c.bs.EnumsByName[typ] != 0 {
+func (c *GraphCtx) tupleDeclarationAt(file, typ string) (*syntax.Decl, bool) {
+	if typ == "" || typ == "object" || isEntity(typ) || c.BS.TypesByName[typ] != 0 || c.BS.EnumsByName[typ] != 0 {
 		return nil, false
 	}
 	if _, _, _, collection := syntax.CollectionTypes(typ); collection {
@@ -21,14 +21,14 @@ func (c *graphCtx) tupleDeclarationAt(file, typ string) (*syntax.Decl, bool) {
 
 // Tuple fields use their ordered declaration slot in the List ABI. The
 // tuple shape still supplies the source type for chaining and assignment.
-func (c *graphCtx) bindTupleField(n *syntax.Node) (irpkg.CollectionReadIR, bool) {
+func (c *GraphCtx) bindTupleField(n *syntax.Node) (irpkg.CollectionReadIR, bool) {
 	base, ok := c.bindOperand(n.Children[0])
 	if !ok {
 		return irpkg.CollectionReadIR{}, false
 	}
 	file := base.Source.File
 	if file == "" {
-		file = c.file
+		file = c.File
 	}
 	d, ok := c.tupleDeclarationAt(file, base.Typ)
 	if !ok {
@@ -54,7 +54,7 @@ func (c *graphCtx) bindTupleField(n *syntax.Node) (irpkg.CollectionReadIR, bool)
 	return ir, ir.Typ != ""
 }
 
-func (c *graphCtx) bindTupleLiteral(expr *syntax.Node, expected string) (irpkg.TypedOperand, bool) {
+func (c *GraphCtx) bindTupleLiteral(expr *syntax.Node, expected string) (irpkg.TypedOperand, bool) {
 	n := unwrapTo(expr, syntax.KindTupleV)
 	if n == nil {
 		return irpkg.TypedOperand{}, false
@@ -76,7 +76,7 @@ func (c *graphCtx) bindTupleLiteral(expr *syntax.Node, expected string) (irpkg.T
 		}
 		overrides[name] = value
 	}
-	out := irpkg.TypedOperand{Typ: typ, Source: syntax.SourceType{Text: typ, File: c.file}, List: []irpkg.TypedOperand{}}
+	out := irpkg.TypedOperand{Typ: typ, Source: syntax.SourceType{Text: typ, File: c.File}, List: []irpkg.TypedOperand{}}
 	for _, field := range d.Members {
 		if field.Kind != "tuple-field" {
 			continue
@@ -93,7 +93,7 @@ func (c *graphCtx) bindTupleLiteral(expr *syntax.Node, expected string) (irpkg.T
 			}
 			delete(overrides, field.Name)
 		} else if field.InitNode != nil {
-			value, ok = c.bindTupleDefault(d, field.InitNode, fieldType)
+			value, ok = c.BindTupleDefault(d, field.InitNode, fieldType)
 			if !ok {
 				return irpkg.TypedOperand{}, false
 			}
@@ -103,17 +103,17 @@ func (c *graphCtx) bindTupleLiteral(expr *syntax.Node, expected string) (irpkg.T
 	return out, len(overrides) == 0
 }
 
-func (c *graphCtx) bindTupleDefault(d *syntax.Decl, expr *syntax.Node, expected syntax.SourceType) (irpkg.TypedOperand, bool) {
-	if c.tupleDefaults[d] {
+func (c *GraphCtx) BindTupleDefault(d *syntax.Decl, expr *syntax.Node, expected syntax.SourceType) (irpkg.TypedOperand, bool) {
+	if c.TupleDefaults[d] {
 		return irpkg.TypedOperand{}, false
 	}
-	if c.tupleDefaults == nil {
-		c.tupleDefaults = map[*syntax.Decl]bool{}
+	if c.TupleDefaults == nil {
+		c.TupleDefaults = map[*syntax.Decl]bool{}
 	}
-	c.tupleDefaults[d] = true
-	defer delete(c.tupleDefaults, d)
+	c.TupleDefaults[d] = true
+	defer delete(c.TupleDefaults, d)
 	declaration := *c
-	declaration.file, declaration.display = d.File, displayPath(d.File)
-	declaration.scope, declaration.owner = nil, ""
+	declaration.File, declaration.Display = d.File, displayPath(d.File)
+	declaration.Scope, declaration.Owner = nil, ""
 	return declaration.bindTypedValue(expr, expected)
 }

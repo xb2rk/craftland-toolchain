@@ -1,7 +1,6 @@
-package compiler
+package bind
 
 import (
-	"craftland/compiler/internal/bind"
 	irpkg "craftland/compiler/internal/ir"
 	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/syntax"
@@ -9,16 +8,16 @@ import (
 	"strings"
 )
 
-func (c *graphCtx) bindTypedValue(expr *syntax.Node, expected syntax.SourceType) (irpkg.TypedOperand, bool) {
+func (c *GraphCtx) bindTypedValue(expr *syntax.Node, expected syntax.SourceType) (irpkg.TypedOperand, bool) {
 	value, ok := c.bindExpectedType(expr, expected)
 	return value, ok && c.assignmentCompatibleAt(expected.File, expected.Text, value)
 }
 
-func (c *graphCtx) assignmentCompatible(typ string, value irpkg.TypedOperand) bool {
-	return c.assignmentCompatibleAt(c.file, typ, value)
+func (c *GraphCtx) assignmentCompatible(typ string, value irpkg.TypedOperand) bool {
+	return c.assignmentCompatibleAt(c.File, typ, value)
 }
 
-func (c *graphCtx) assignmentCompatibleAt(file, typ string, value irpkg.TypedOperand) bool {
+func (c *GraphCtx) assignmentCompatibleAt(file, typ string, value irpkg.TypedOperand) bool {
 	return c.assignmentCompatibleAtMode(file, typ, value, false)
 }
 
@@ -28,7 +27,7 @@ func (c *graphCtx) assignmentCompatibleAt(file, typ string, value irpkg.TypedOpe
 // (1027), and ScriptID/GraphID (286) accept StaticScriptID/StaticGraphID
 // (287). Inside a container comparison the BigFloat pair is blocked by
 // containerAssignmentCheckWithContext, so it only applies at scalar level.
-func (c *graphCtx) assignmentCompatibleAtMode(file, typ string, value irpkg.TypedOperand, inContainer bool) bool {
+func (c *GraphCtx) assignmentCompatibleAtMode(file, typ string, value irpkg.TypedOperand, inContainer bool) bool {
 	if operandAssignable(typ, value) || typ == "string" && value.Typ != "" ||
 		c.declarationValueAssignable(syntax.SourceType{Text: typ, File: file}, value) ||
 		c.aliasAccepts(file, typ, value) || c.strictIDPair(file, typ, value, inContainer) {
@@ -52,14 +51,14 @@ func (c *graphCtx) assignmentCompatibleAtMode(file, typ string, value irpkg.Type
 	return value.IsNil && !value.NilCast && c.nullableDeclaration(file, typ)
 }
 
-func (c *graphCtx) strictIDPair(file, typ string, value irpkg.TypedOperand, inContainer bool) bool {
+func (c *GraphCtx) strictIDPair(file, typ string, value irpkg.TypedOperand, inContainer bool) bool {
 	expectedID, ok := c.namedTypeID(file, typ)
 	if !ok {
 		return false
 	}
 	actualFile := value.Source.File
 	if actualFile == "" {
-		actualFile = c.file
+		actualFile = c.File
 	}
 	actualID, ok := c.namedTypeID(actualFile, value.Typ)
 	if !ok {
@@ -82,7 +81,7 @@ func (c *graphCtx) strictIDPair(file, typ string, value irpkg.TypedOperand, inCo
 
 // OB56 attaches nullability to the visible declaration. Names sharing a
 // builtin Type ID can carry different [notnull] annotations.
-func (c *graphCtx) nullableDeclaration(file, typ string) bool {
+func (c *GraphCtx) nullableDeclaration(file, typ string) bool {
 	if typ == "Type" || typ == "Color" || c.aliasDeclaration(file, typ) != nil {
 		return true
 	}
@@ -98,8 +97,8 @@ func (c *graphCtx) nullableDeclaration(file, typ string) bool {
 	if _, ok := c.visibleDeclAt(file, "component", typ); ok {
 		return true
 	}
-	registry := c.declarations()
-	for _, origin := range [...]bind.DeclarationOrigin{bind.EditorDeclaration, bind.BuiltinDeclaration} {
+	registry := c.Declarations()
+	for _, origin := range [...]DeclarationOrigin{EditorDeclaration, BuiltinDeclaration} {
 		if d, ok := registry.External(file, origin, "type", typ, true); ok {
 			return !d.NotNull
 		}
@@ -112,27 +111,27 @@ func (c *graphCtx) nullableDeclaration(file, typ string) bool {
 
 // A declaration and an enum's declared carrier obey the same identity and
 // inheritance checks. Runtime scalar encoding is independent of those checks.
-func (c *graphCtx) declarationValueAssignable(want syntax.SourceType, value irpkg.TypedOperand) bool {
+func (c *GraphCtx) declarationValueAssignable(want syntax.SourceType, value irpkg.TypedOperand) bool {
 	actual := syntax.SourceType{Text: value.Typ, File: value.Source.File}
 	if actual.File == "" {
-		actual.File = c.file
+		actual.File = c.File
 	}
 	return c.declarationAssignable(want, actual) ||
 		c.declarationAssignable(want, c.enumElementType(actual.File, actual.Text))
 }
 
-func (c *graphCtx) declarationAssignable(want, actual syntax.SourceType) bool {
+func (c *GraphCtx) declarationAssignable(want, actual syntax.SourceType) bool {
 	return want.Text != "" && actual.Text != "" &&
 		(c.sameSourceType(want, actual) || c.nominalAssignable(actual.File, want.Text, actual.Text))
 }
 
-func (c *graphCtx) sameBuiltinType(want, actual syntax.SourceType) bool {
-	_, left := bind.QualifiedDeclaration(want.Text)
-	_, right := bind.QualifiedDeclaration(actual.Text)
-	typeID := c.bs.TypesByName[left]
-	enumID := c.bs.EnumsByName[left]
-	sameType := typeID != 0 && typeID == c.bs.TypesByName[right]
-	sameEnum := enumID != 0 && enumID == c.bs.EnumsByName[right]
+func (c *GraphCtx) sameBuiltinType(want, actual syntax.SourceType) bool {
+	_, left := QualifiedDeclaration(want.Text)
+	_, right := QualifiedDeclaration(actual.Text)
+	typeID := c.BS.TypesByName[left]
+	enumID := c.BS.EnumsByName[left]
+	sameType := typeID != 0 && typeID == c.BS.TypesByName[right]
+	sameEnum := enumID != 0 && enumID == c.BS.EnumsByName[right]
 	// Component/type and enum mirror IDs live in separate name indexes.
 	if !sameType && !sameEnum {
 		return false
@@ -141,7 +140,7 @@ func (c *graphCtx) sameBuiltinType(want, actual syntax.SourceType) bool {
 	actualID, aok := c.namedTypeID(actual.File, actual.Text)
 	return wok && aok && wantID == actualID && (sameType && wantID == typeID || sameEnum && wantID == enumID)
 }
-func (c *graphCtx) collectionAssignable(file, typ string, value irpkg.TypedOperand) bool {
+func (c *GraphCtx) collectionAssignable(file, typ string, value irpkg.TypedOperand) bool {
 	want, wantKey, wantItem, expected := syntax.CollectionTypes(typ)
 	actual, actualKey, actualItem, found := syntax.CollectionTypes(value.Typ)
 	if !expected || !found || want != actual {
@@ -154,7 +153,7 @@ func (c *graphCtx) collectionAssignable(file, typ string, value irpkg.TypedOpera
 		c.assignmentCompatibleAtMode(file, wantItem, ref(actualItem), true)
 }
 
-func (c *graphCtx) componentTypeAssignable(file, want, actual string) bool {
+func (c *GraphCtx) componentTypeAssignable(file, want, actual string) bool {
 	if c.entityComponentAssignable(file, want, actual) {
 		return true
 	}
@@ -164,12 +163,12 @@ func (c *graphCtx) componentTypeAssignable(file, want, actual string) bool {
 		c.componentTypeAssignable(file, wantValue, actualValue)
 }
 
-func (c *graphCtx) nominalParents(file, typ string) []string {
+func (c *GraphCtx) nominalParents(file, typ string) []string {
 	seen := map[string]bool{}
 	var parents []string
 	for !seen[typ] {
 		seen[typ] = true
-		if base := c.bs.NominalBases[typ]; base != "" {
+		if base := c.BS.NominalBases[typ]; base != "" {
 			typ = base
 		} else if d, ok := c.visibleDeclAt(file, "type", typ); ok && d.NominalBase != "" {
 			file, typ = d.File, d.NominalBase
@@ -181,7 +180,7 @@ func (c *graphCtx) nominalParents(file, typ string) []string {
 	return parents
 }
 
-func (c *graphCtx) nominalAssignable(file, want, actual string) bool {
+func (c *GraphCtx) nominalAssignable(file, want, actual string) bool {
 	for _, parent := range c.nominalParents(file, actual) {
 		if parent == want {
 			return true
@@ -190,7 +189,7 @@ func (c *graphCtx) nominalAssignable(file, want, actual string) bool {
 	return false
 }
 
-func (c *graphCtx) sameParamTypes(a []syntax.Param, aFile string, b []syntax.Param, bFile string) bool {
+func (c *GraphCtx) sameParamTypes(a []syntax.Param, aFile string, b []syntax.Param, bFile string) bool {
 	if len(a) != len(b) {
 		return false
 	}
@@ -206,7 +205,7 @@ func (c *graphCtx) sameParamTypes(a []syntax.Param, aFile string, b []syntax.Par
 	return true
 }
 
-func (c *graphCtx) sameSourceType(a, b syntax.SourceType) bool {
+func (c *GraphCtx) sameSourceType(a, b syntax.SourceType) bool {
 	if a.File == b.File && a.Text == b.Text {
 		return true
 	}
@@ -225,7 +224,7 @@ func (c *graphCtx) sameSourceType(a, b syntax.SourceType) bool {
 	return a.Text == b.Text || c.sameBuiltinType(a, b)
 }
 
-func (c *graphCtx) sameFunctionParameters(actual, expected []syntax.Param, actualFile, expectedFile string) bool {
+func (c *GraphCtx) sameFunctionParameters(actual, expected []syntax.Param, actualFile, expectedFile string) bool {
 	if len(actual) != len(expected) {
 		return false
 	}
@@ -238,7 +237,7 @@ func (c *graphCtx) sameFunctionParameters(actual, expected []syntax.Param, actua
 	return true
 }
 
-func (c *graphCtx) functionSignature(typ syntax.SourceType) (loader.Callable, bool) {
+func (c *GraphCtx) functionSignature(typ syntax.SourceType) (loader.Callable, bool) {
 	header := unwrapTo(typ.Node, syntax.KindAnonFuncHeaderDecl)
 	if header == nil && typ.Node != nil && typ.Node.Kind == syntax.KindFuncHeaderDecl {
 		header = typ.Node
@@ -268,7 +267,7 @@ func (c *graphCtx) functionSignature(typ syntax.SourceType) (loader.Callable, bo
 	return f, true
 }
 
-func (c *graphCtx) sameFunctionType(expected, actual syntax.SourceType) bool {
+func (c *GraphCtx) sameFunctionType(expected, actual syntax.SourceType) bool {
 	a, aOK := c.functionSignature(expected)
 	b, bOK := c.functionSignature(actual)
 	return aOK && bOK && a.Async == b.Async &&
@@ -278,7 +277,7 @@ func (c *graphCtx) sameFunctionType(expected, actual syntax.SourceType) bool {
 
 // Named function types use their declaration ID. Inline return signatures
 // use the compiler's interned shape, with out flags encoded on parameters.
-func (c *graphCtx) functionResultClass(typ syntax.SourceType) string {
+func (c *GraphCtx) FunctionResultClass(typ syntax.SourceType) string {
 	if d, named := c.visibleDeclAt(typ.File, "funcpoint", typ.Text); named {
 		return "runtime:func-declaration:" + d.File + ":" + d.Name
 	}
@@ -289,7 +288,7 @@ func (c *graphCtx) functionResultClass(typ syntax.SourceType) string {
 	return "runtime:func:" + c.signatureIdentity(f)
 }
 
-func (c *graphCtx) signatureIdentity(f loader.Callable) string {
+func (c *GraphCtx) signatureIdentity(f loader.Callable) string {
 	sig := struct {
 		Async  bool
 		Params []string
@@ -302,7 +301,7 @@ func (c *graphCtx) signatureIdentity(f loader.Callable) string {
 	return string(key)
 }
 
-func (c *graphCtx) sourceTypeIdentity(typ syntax.SourceType) string {
+func (c *GraphCtx) sourceTypeIdentity(typ syntax.SourceType) string {
 	if family, key, value, ok := typ.Collection(); ok {
 		return family + "<" + c.sourceTypeIdentity(key) + "," + c.sourceTypeIdentity(value) + ">"
 	}
@@ -317,14 +316,14 @@ func (c *graphCtx) sourceTypeIdentity(typ syntax.SourceType) string {
 	return typ.Text
 }
 
-func (c *graphCtx) bindFunctionValue(qualifier, name string, receiver *irpkg.TypedOperand, expected syntax.SourceType) (irpkg.TypedOperand, bool) {
-	file := c.idx.Files[c.file]
+func (c *GraphCtx) bindFunctionValue(qualifier, name string, receiver *irpkg.TypedOperand, expected syntax.SourceType) (irpkg.TypedOperand, bool) {
+	file := c.Idx.Files[c.File]
 	if file == nil {
 		return irpkg.TypedOperand{}, false
 	}
 	var graph *syntax.Decl
 	var id string
-	if qualifier == "" || qualifier == c.owner && receiver != nil {
+	if qualifier == "" || qualifier == c.Owner && receiver != nil {
 		for i := range file.Decls {
 			d := &file.Decls[i]
 			if d.Kind == "graph" && (d.IsStatic || receiver != nil) {
@@ -332,7 +331,7 @@ func (c *graphCtx) bindFunctionValue(qualifier, name string, receiver *irpkg.Typ
 				break
 			}
 		}
-		id, _ = candidateGraphID(c.file, c.editor)
+		id, _ = CandidateGraphID(c.File, c.Editor)
 	} else {
 		var ok bool
 		file, graph, id, ok = c.graphProjection(qualifier, receiver)

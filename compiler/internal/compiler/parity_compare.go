@@ -296,16 +296,16 @@ func CompareOutputs(req ParityRequest) (ParityReport, error) {
 		if err := bindAssemblyGenerics(asms, ids, bs); err != nil {
 			return fmt.Errorf("%s generic bindings: %w", side, err)
 		}
-		if err := bindEventTypes(idx, asms, ids, editor.Profile.Symbol.Seed); err != nil {
+		if err := bindEventTypes(&idx.ProjectIndex, asms, ids, editor.Profile.Symbol.Seed); err != nil {
 			return fmt.Errorf("%s event type bindings: %w", side, err)
 		}
-		if err := bindBuiltinPropertyNames(bs, ids); err != nil {
+		if err := bind.BindBuiltinPropertyNames(bs, ids); err != nil {
 			return fmt.Errorf("%s property bindings: %w", side, err)
 		}
 		if err := bindStockReceiverTypes(graphs, ids, editor.Profile.Symbol.Seed); err != nil {
 			return fmt.Errorf("%s receiver witness: %w", side, err)
 		}
-		if err := bindStockReturnTypes(graphs, idx, bs, editor, ids); err != nil {
+		if err := bind.BindStockReturnTypes(graphs, bindIndexOf(idx), bs, editor, ids); err != nil {
 			return fmt.Errorf("%s return-type witness: %w", side, err)
 		}
 		if err := bindAssemblyFieldTypes(asms, idx, bs, ids); err != nil {
@@ -461,7 +461,7 @@ func CompareOutputs(req ParityRequest) (ParityReport, error) {
 // assembly TypeProp fields (tuple/component) by the same class key the
 // emitter interns, mirroring bindStockReturnTypes for graph returns.
 func bindAssemblyFieldTypes(asms map[string]*wire.Msg, idx *ProjectIndex, bs *loader.BuiltinSymbol, ids bindings) error {
-	ctx := &graphCtx{idx: idx, bs: bs}
+	ctx := &bind.GraphCtx{Idx: bindIndexOf(idx), BS: bs}
 	for file, asm := range asms {
 		fi := idx.Files[file]
 		if fi == nil || asm == nil {
@@ -487,7 +487,7 @@ func bindAssemblyFieldTypes(asms map[string]*wire.Msg, idx *ProjectIndex, bs *lo
 				compsByOwner[name] = comp
 			}
 		}
-		ctx.file = file
+		ctx.File = file
 		for i := range fi.Decls {
 			d := &fi.Decls[i]
 			if d.Kind != "tuple" && d.Kind != "component" {
@@ -506,7 +506,7 @@ func bindAssemblyFieldTypes(asms map[string]*wire.Msg, idx *ProjectIndex, bs *lo
 				if !eligible || m.TypeNode == nil {
 					continue
 				}
-				class := ctx.functionResultClass(syntax.TypeAt(m.TypeNode, file))
+				class := ctx.FunctionResultClass(syntax.TypeAt(m.TypeNode, file))
 				if class == "" {
 					continue
 				}
@@ -526,7 +526,7 @@ func bindAssemblyFieldTypes(asms map[string]*wire.Msg, idx *ProjectIndex, bs *lo
 				if !ok || tid == 0 {
 					continue
 				}
-				if err := ids.bind(typeSpace, tid, "struct:"+class); err != nil {
+				if err := ids.Bind(typeSpace, tid, "struct:"+class); err != nil {
 					return err
 				}
 			}
@@ -754,12 +754,12 @@ func bindReturnTypesByCallOp(stock, cand *wire.Msg, stockIDs, candIDs bindings) 
 		}
 		if stockIDs[typeSpace][p.stock] != "" {
 			// stock already named: bind cand to same name
-			_ = candIDs.bind(typeSpace, p.cand, stockIDs[typeSpace][p.stock])
+			_ = candIDs.Bind(typeSpace, p.cand, stockIDs[typeSpace][p.stock])
 			continue
 		}
 		name := fmt.Sprintf("struct:ret:%d:%s:%d", k.op, k.name, p.stock)
-		_ = stockIDs.bind(typeSpace, p.stock, name)
-		_ = candIDs.bind(typeSpace, p.cand, name)
+		_ = stockIDs.Bind(typeSpace, p.stock, name)
+		_ = candIDs.Bind(typeSpace, p.cand, name)
 	}
 }
 
@@ -795,9 +795,9 @@ func bindLocalVarTypeIDs(stock, cand *wire.Msg, stockIDs, candIDs bindings) {
 		sname := stockIDs[typeSpace][sid]
 		if sname == "" {
 			sname = "struct:localtype:" + key
-			_ = stockIDs.bind(typeSpace, sid, sname)
+			_ = stockIDs.Bind(typeSpace, sid, sname)
 		}
-		_ = candIDs.bind(typeSpace, cid, sname)
+		_ = candIDs.Bind(typeSpace, cid, sname)
 	}
 }
 

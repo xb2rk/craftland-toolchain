@@ -3,6 +3,7 @@ package compiler
 import (
 	"fmt"
 
+	"craftland/compiler/internal/bind"
 	wire "craftland/compiler/internal/compwire"
 	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/syntax"
@@ -10,22 +11,22 @@ import (
 
 func bindEditorIDs(ids bindings, e *loader.EditorSnapshot) error {
 	for name, id := range e.Components {
-		if err := ids.bind(typeSpace, id, name); err != nil {
+		if err := ids.Bind(typeSpace, id, name); err != nil {
 			return err
 		}
 	}
 	for site, signature := range e.Events {
-		if err := ids.bind(eventSpace, signature.ID, loader.SymbolName(site)); err != nil {
+		if err := ids.Bind(eventSpace, signature.ID, loader.SymbolName(site)); err != nil {
 			return err
 		}
 	}
 	for id, name := range e.EnumTypes {
-		if err := ids.bind(typeSpace, id, name); err != nil {
+		if err := ids.Bind(typeSpace, id, name); err != nil {
 			return err
 		}
 	}
 	for id, p := range e.Props {
-		if err := ids.bind(propSpace, id, p.Component+"."+p.Name); err != nil {
+		if err := ids.Bind(propSpace, id, p.Component+"."+p.Name); err != nil {
 			return err
 		}
 	}
@@ -38,7 +39,7 @@ func bindEditorIDs(ids bindings, e *loader.EditorSnapshot) error {
 func bindStockReceiverTypes(graphs map[string]*wire.Msg, ids bindings, seed uint64) error {
 	seen := map[string]uint64{}
 	for _, g := range graphs {
-		err := walkCallers(g, "Graph", func(f *wire.Msg) error {
+		err := bind.WalkCallers(g, "Graph", func(f *wire.Msg) error {
 			op, _ := wire.MsgVar(f, wire.FuncCallerFieldType)
 			if op != opGlobalEntity && op != opThisEntity {
 				return nil
@@ -55,32 +56,10 @@ func bindStockReceiverTypes(graphs map[string]*wire.Msg, ids bindings, seed uint
 				return fmt.Errorf("unproved receiver type %d for %s", id, label)
 			}
 			seen[key] = id
-			return ids.bind(typeSpace, id, key)
+			return ids.Bind(typeSpace, id, key)
 		})
 		if err != nil {
 			return err
-		}
-	}
-	return nil
-}
-
-func walkCallers(m *wire.Msg, schema string, visit func(*wire.Msg) error) error {
-	if m == nil {
-		return nil
-	}
-	if schema == "FuncCaller" {
-		if err := visit(m); err != nil {
-			return err
-		}
-	}
-	for field, values := range m.V {
-		spec := wire.Schemas[schema][field]
-		for _, value := range values {
-			if sub, ok := value.(*wire.Msg); ok {
-				if err := walkCallers(sub, spec.Sub, visit); err != nil {
-					return err
-				}
-			}
 		}
 	}
 	return nil
@@ -90,18 +69,18 @@ func walkCallers(m *wire.Msg, schema string, visit func(*wire.Msg) error) error 
 // witnesses are named by source declaration; generic/structural witnesses
 // must agree with any pre-bound assembly generic name and share one ID per
 // canonical shape.
-func bindEventTypeWitness(prefix string, ids bindings, id uint64, shape typeShape, seen map[string]uint64, seed uint64) error {
+func bindEventTypeWitness(prefix string, ids bindings, id uint64, shape bind.TypeShape, seen map[string]uint64, seed uint64) error {
 	label := func(kind string) string {
 		if prefix == "" {
 			return kind
 		}
 		return prefix + " " + kind
 	}
-	key := "struct:" + shape.key
-	if shape.kind == "tuple" {
+	key := "struct:" + shape.Key
+	if shape.Kind == "tuple" {
 		if name := ids[tupleSpace][id]; name != "" {
-			if shape.name != name {
-				return fmt.Errorf("%s %d has incompatible witness %s", label("tuple"), id, shape.key)
+			if shape.Name != name {
+				return fmt.Errorf("%s %d has incompatible witness %s", label("tuple"), id, shape.Key)
 			}
 			return nil
 		}
@@ -114,7 +93,7 @@ func bindEventTypeWitness(prefix string, ids bindings, id uint64, shape typeShap
 	if id <= seed || (seen[key] != 0 && seen[key] != id) {
 		return fmt.Errorf("%s %d has incompatible witness %s", label("type"), id, key)
 	}
-	if err := ids.bind(typeSpace, id, key); err != nil {
+	if err := ids.Bind(typeSpace, id, key); err != nil {
 		return err
 	}
 	seen[key] = id
@@ -124,7 +103,7 @@ func bindEventTypeWitness(prefix string, ids bindings, id uint64, shape typeShap
 // bindEventTypes names anonymous derived event parameter types by matching
 // event declarations in source order. Stock and candidate assign different
 // numeric IDs to the same structural type, so parity compares their names.
-func bindEventTypes(idx *ProjectIndex, assemblies map[string]*wire.Msg, ids bindings, seed uint64) error {
+func bindEventTypes(idx *syntax.ProjectIndex, assemblies map[string]*wire.Msg, ids bindings, seed uint64) error {
 	seen := map[string]uint64{}
 	for file, asm := range assemblies {
 		fi := idx.Files[file]
@@ -163,7 +142,7 @@ func bindEventTypes(idx *ProjectIndex, assemblies map[string]*wire.Msg, ids bind
 				continue
 			}
 			for i, p := range d.Params {
-				shape, found := findTypeShape(idx, cleanType(p.Type))
+				shape, found := bind.FindTypeShape(idx, bind.CleanType(p.Type))
 				if !found {
 					continue
 				}

@@ -1,43 +1,42 @@
-package compiler
+package bind
 
 // Value scopes, operand binding and symbolic output declarations.
 
 import (
+	"craftland/compiler/internal/carrier"
 	irpkg "craftland/compiler/internal/ir"
 	"craftland/compiler/internal/syntax"
 	"maps"
 )
 
-// Restored in V2-3d: these graphCtx helpers were inside the excised
+// Restored in V2-3d: these GraphCtx helpers were inside the excised
 // valueScope/valueSymbol definition block in binding.go; they are bind
 // behavior, not IR vocabulary.
-func (c *graphCtx) declareSlot(name, typ, pos string) {
-	c.declareTypedSlot(name, syntax.SourceType{Text: typ, File: c.file}, pos)
+func (c *GraphCtx) declareSlot(name, typ, pos string) {
+	c.declareTypedSlot(name, syntax.SourceType{Text: typ, File: c.File}, pos)
 }
 
-func (c *graphCtx) declareTypedSlot(name string, typ syntax.SourceType, pos string) {
-	if _, exists := c.scope.Values[name]; exists || name == "" {
+func (c *GraphCtx) declareTypedSlot(name string, typ syntax.SourceType, pos string) {
+	if _, exists := c.Scope.Values[name]; exists || name == "" {
 		c.unres("duplicate local:" + name)
 		return
 	}
-	c.scope.Values[name] = irpkg.ValueSymbol{Kind: irpkg.LocalSlot, Owner: c.owner, Name: name, Typ: typ.Text, Position: pos, Slot: c.nextSlot, Source: typ}
-	c.nextSlot++
+	c.Scope.Values[name] = irpkg.ValueSymbol{Kind: irpkg.LocalSlot, Owner: c.Owner, Name: name, Typ: typ.Text, Position: pos, Slot: c.NextSlot, Source: typ}
+	c.NextSlot++
 }
 
-func (c *graphCtx) value(name string) (irpkg.ValueSymbol, bool) {
-	if s, ok := c.scope.Find(name); ok {
+func (c *GraphCtx) value(name string) (irpkg.ValueSymbol, bool) {
+	if s, ok := c.Scope.Find(name); ok {
 		return s, true
 	}
 	if pos, m := c.fieldPos(name); m != nil {
-		typ := c.graphMemberType(c.file, c.owner, m)
-		return irpkg.ValueSymbol{Kind: irpkg.GraphField, Owner: c.owner, Name: m.Name, Typ: typ.Text, Position: pos, Source: typ}, true
+		typ := c.graphMemberType(c.File, c.Owner, m)
+		return irpkg.ValueSymbol{Kind: irpkg.GraphField, Owner: c.Owner, Name: m.Name, Typ: typ.Text, Position: pos, Source: typ}, true
 	}
 	return irpkg.ValueSymbol{}, false
 }
 
-type fieldTypeKey struct{ file, name string }
-
-func (c *graphCtx) graphMemberType(file, owner string, m *syntax.Member) syntax.SourceType {
+func (c *GraphCtx) graphMemberType(file, owner string, m *syntax.Member) syntax.SourceType {
 	if m.TypeNode != nil {
 		return syntax.TypeAt(m.TypeNode, file)
 	}
@@ -48,26 +47,26 @@ func (c *graphCtx) graphMemberType(file, owner string, m *syntax.Member) syntax.
 			return syntax.TypeAt(typ, file)
 		}
 	}
-	typ := syntax.SourceType{Text: primitiveLiteralType(m.InitText), File: file}
-	if typ.Text != "" || m.InitNode == nil || c.fieldTypes == nil {
+	typ := syntax.SourceType{Text: carrier.Table.LiteralKind(m.InitText), File: file}
+	if typ.Text != "" || m.InitNode == nil || c.FieldTypes == nil {
 		return typ
 	}
 	key := fieldTypeKey{file, m.Name}
-	if cached, ok := c.fieldTypes[key]; ok {
+	if cached, ok := c.FieldTypes[key]; ok {
 		return cached
 	}
 	// Cache the declaration's type, including the unresolved sentinel used
 	// while resolving it, so inference cannot recurse through field cycles.
-	c.fieldTypes[key] = typ
+	c.FieldTypes[key] = typ
 	binder := *c
-	binder.file, binder.display, binder.owner, binder.scope = file, displayPath(file), owner, nil
+	binder.File, binder.Display, binder.Owner, binder.Scope = file, displayPath(file), owner, nil
 	if op, ok := binder.bindExpectedType(m.InitNode, typ); ok {
 		typ = op.Source
 		typ.Text = op.Typ
 		if typ.File == "" {
 			typ.File = file
 		}
-		c.fieldTypes[key] = typ
+		c.FieldTypes[key] = typ
 	}
 	return typ
 }
@@ -83,37 +82,37 @@ type callSyntax struct {
 	indirect                  *irpkg.TypedOperand
 }
 
-func (c *graphCtx) operandType(expr *syntax.Node) string {
+func (c *GraphCtx) operandType(expr *syntax.Node) string {
 	op, _ := c.bindOperand(expr)
 	return op.Typ
 }
 
-func (c *graphCtx) bindOperand(expr *syntax.Node) (irpkg.TypedOperand, bool) {
+func (c *GraphCtx) bindOperand(expr *syntax.Node) (irpkg.TypedOperand, bool) {
 	return c.bindExpectedOperand(expr, "")
 }
 
 // Bind a later expression against the declarations produced by earlier
 // operands. The overlay is private to this binding attempt. The enclosing
 // statement commits effects only after binding has selected the call.
-func (c *graphCtx) bindAfter(prefix []irpkg.TypedOperand, expr *syntax.Node, expected string) (irpkg.TypedOperand, bool) {
-	return c.bindAfterType(prefix, expr, syntax.SourceType{Text: expected, File: c.file})
+func (c *GraphCtx) bindAfter(prefix []irpkg.TypedOperand, expr *syntax.Node, expected string) (irpkg.TypedOperand, bool) {
+	return c.bindAfterType(prefix, expr, syntax.SourceType{Text: expected, File: c.File})
 }
 
-func (c *graphCtx) bindAfterType(prefix []irpkg.TypedOperand, expr *syntax.Node, expected syntax.SourceType) (irpkg.TypedOperand, bool) {
-	scope, next := c.scope, c.nextSlot
+func (c *GraphCtx) bindAfterType(prefix []irpkg.TypedOperand, expr *syntax.Node, expected syntax.SourceType) (irpkg.TypedOperand, bool) {
+	scope, next := c.Scope, c.NextSlot
 	for _, op := range prefix {
 		for out := range op.OutputDeclarations() {
 			if out.Typ == "" {
 				continue
 			}
-			if c.scope == scope {
+			if c.Scope == scope {
 				if scope == nil {
 					return irpkg.TypedOperand{}, false
 				}
-				c.scope = &irpkg.ValueScope{Parent: scope.Parent, Values: maps.Clone(scope.Values)}
-				defer func() { c.scope, c.nextSlot = scope, next }()
+				c.Scope = &irpkg.ValueScope{Parent: scope.Parent, Values: maps.Clone(scope.Values)}
+				defer func() { c.Scope, c.NextSlot = scope, next }()
 			}
-			if _, duplicate := c.scope.Values[out.OutName]; duplicate {
+			if _, duplicate := c.Scope.Values[out.OutName]; duplicate {
 				return irpkg.TypedOperand{}, false
 			}
 			c.declareTypedSlot(out.OutName, out.Source, out.Position)
@@ -122,11 +121,11 @@ func (c *graphCtx) bindAfterType(prefix []irpkg.TypedOperand, expr *syntax.Node,
 	return c.bindExpectedType(expr, expected)
 }
 
-func (c *graphCtx) bindExpectedOperand(expr *syntax.Node, expected string) (irpkg.TypedOperand, bool) {
-	return c.bindExpectedType(expr, syntax.SourceType{Text: expected, File: c.file})
+func (c *GraphCtx) bindExpectedOperand(expr *syntax.Node, expected string) (irpkg.TypedOperand, bool) {
+	return c.bindExpectedType(expr, syntax.SourceType{Text: expected, File: c.File})
 }
 
-func (c *graphCtx) bindExpectedType(expr *syntax.Node, expected syntax.SourceType) (irpkg.TypedOperand, bool) {
+func (c *GraphCtx) bindExpectedType(expr *syntax.Node, expected syntax.SourceType) (irpkg.TypedOperand, bool) {
 	if expr == nil {
 		return irpkg.TypedOperand{}, false
 	}
@@ -147,7 +146,7 @@ func (c *graphCtx) bindExpectedType(expr *syntax.Node, expected syntax.SourceTyp
 	}
 	if literal := unwrapTo(expr, syntax.KindBasicLit); literal != nil {
 		raw := tokTextJoined(literal)
-		if typ := primitiveLiteralType(raw); typ != "" {
+		if typ := carrier.Table.LiteralKind(raw); typ != "" {
 			if (typ == "int" || typ == "float") && expected.Text != "" && c.isBigFloatType(expected.File, expected.Text) {
 				typ = "BigFloat"
 			}
@@ -170,7 +169,7 @@ func (c *graphCtx) bindExpectedType(expr *syntax.Node, expected syntax.SourceTyp
 		if raw == "nil" {
 			return irpkg.TypedOperand{Typ: "nil", IsNil: true, Position: pos}, true
 		}
-		if typ := primitiveLiteralType(raw); typ != "" {
+		if typ := carrier.Table.LiteralKind(raw); typ != "" {
 			return irpkg.TypedOperand{Typ: typ, Position: pos, Literal: raw}, true
 		}
 		if sig, ok := c.bindEvent("", raw); ok {
@@ -207,7 +206,7 @@ func (c *graphCtx) bindExpectedType(expr *syntax.Node, expected syntax.SourceTyp
 	if v, ok := c.bindEditorEnum(expr); ok {
 		return v, true
 	}
-	if v, ok := c.bindTypeValue(expr); ok {
+	if v, ok := c.BindTypeValue(expr); ok {
 		return v, true
 	}
 	if expr.Kind == syntax.KindExpression && len(expr.Children) == 3 && expr.Children[1].Tok == "as" {
@@ -215,7 +214,7 @@ func (c *graphCtx) bindExpectedType(expr *syntax.Node, expected syntax.SourceTyp
 		if !ok {
 			return irpkg.TypedOperand{}, false
 		}
-		return c.bindCast(value, syntax.TypeAt(expr.Children[2], c.file))
+		return c.bindCast(value, syntax.TypeAt(expr.Children[2], c.File))
 	}
 	if len(tokens) == 3 && tokens[1].Tok == "." {
 		if sig, ok := c.bindEvent(tokens[0].Tok, tokens[2].Tok); ok {
@@ -268,7 +267,7 @@ func (c *graphCtx) bindExpectedType(expr *syntax.Node, expected syntax.SourceTyp
 	return irpkg.TypedOperand{}, false
 }
 
-func (c *graphCtx) eventOperand(id uint64) irpkg.TypedOperand {
+func (c *GraphCtx) eventOperand(id uint64) irpkg.TypedOperand {
 	if facts := c.graphFacts(); facts != nil {
 		facts.Events[id] = true
 	}
