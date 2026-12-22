@@ -587,7 +587,15 @@ func findStockCompiler(exeDir string) string {
 		h, err := fileSHA256Hex(path)
 		return err == nil && h == ownHash
 	}
-	for _, name := range []string{"fccompile_external.real.exe", "fccompile_external_OB56.exe", "fccompile.exe"} {
+	// Prefer known stock backups (created by crafttool install), then
+	// the original slot names, then any hashed/original-named backup.
+	for _, name := range []string{
+		"fccompile_external.real.exe",
+		"fccompile_external_OB56.real.exe",
+		"fccompile.real.exe",
+		"fccompile_external_OB56.exe",
+		"fccompile.exe",
+	} {
 		path := filepath.Join(exeDir, name)
 		if info, err := os.Stat(path); err == nil && !info.IsDir() && !isSelf(path) {
 			return path
@@ -606,6 +614,17 @@ func findStockCompiler(exeDir string) string {
 		hashPart := name[len("fccompile_external_") : len("fccompile_external_")+8]
 		candidate := filepath.Join(exeDir, name)
 		if isLowerHex8(hashPart) && !isSelf(candidate) {
+			return candidate
+		}
+	}
+	// Last resort: any non-self *.real.exe backup.
+	for _, entry := range entries {
+		name := entry.Name()
+		if entry.IsDir() || !strings.HasSuffix(name, ".real.exe") {
+			continue
+		}
+		candidate := filepath.Join(exeDir, name)
+		if !isSelf(candidate) {
 			return candidate
 		}
 	}
