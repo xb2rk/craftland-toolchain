@@ -16,7 +16,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"runtime"
 	"sort"
 	"strings"
 	"sync"
@@ -189,7 +188,7 @@ func (s *Store) Put(bundle contract.VerifiedBundle) error {
 	// the stage rename publishes the entry.
 	var putMu sync.Mutex
 	var putErr error
-	parallel.ForContext(context.Background(), runtime.NumCPU(), len(names), func(_, j int) {
+	parallel.ForContext(context.Background(), parallel.DefaultWorkers(), len(names), func(_, j int) {
 		name := names[j]
 		if err := writeSyncedFile(filepath.Join(filesDir, name), bundle.Files[name]); err != nil {
 			putMu.Lock()

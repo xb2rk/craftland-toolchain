@@ -2,9 +2,10 @@ package studiowrap
 
 import (
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
+
+	"craftland/compiler/internal/parallel"
 )
 
 // resolveMode maps FC_WRAPPER_MODE/FC_WRAPPER_ROLLBACK to a routing mode.
@@ -78,7 +79,7 @@ func resolveWorkers(cfg Config, devWorkers int) int {
 		}
 	}
 	if workers <= 0 {
-		workers = runtime.NumCPU()
+		workers = parallel.DefaultWorkers()
 		if workers < 1 {
 			workers = 1
 		}

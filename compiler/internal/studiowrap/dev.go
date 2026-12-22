@@ -9,13 +9,13 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"runtime"
 	"sort"
 	"strconv"
 	"strings"
 
 	"craftland/compiler/backend"
 	"craftland/compiler/contract"
+	"craftland/compiler/internal/parallel"
 )
 
 // Version is the fccompiler binary version, stamped at build time by
@@ -130,7 +130,7 @@ func parseDevConfig(args []string, getenv func(string) string, stderr io.Writer)
 	fs.StringVar(&compilerPath, "compiler", "", "pinned stock compiler executable used only for toolchain identity/libraries")
 	fs.StringVar(&toolchain, "toolchain", "", "toolchain library directory (default directory of -compiler)")
 	fs.StringVar(&out, "out", "", "output directory for emitted files")
-	fs.IntVar(&workers, "workers", 0, "maximum source/lowering workers (default NumCPU)")
+	fs.IntVar(&workers, "workers", 0, "maximum source/lowering workers (default min(NumCPU,4))")
 	fs.BoolVar(&debug, "debug", false, "emit debug graphs")
 	fs.BoolVar(&optimize, "optimize", false, "set the optimize identity bit (OB56 emission is unchanged)")
 	fs.StringVar(&cache, "cache", "", "optional L1/L2 cache directory")
@@ -196,7 +196,7 @@ func parseDevConfig(args []string, getenv func(string) string, stderr io.Writer)
 		}
 		cfg.workers = n
 	} else {
-		cfg.workers = runtime.NumCPU()
+		cfg.workers = parallel.DefaultWorkers()
 	}
 	if cfg.assets == "" || cfg.editorGen == "" || cfg.compilerPath == "" || cfg.out == "" {
 		return devConfig{}, fmt.Errorf("-assets, -editorGen, -compiler and -out are required (or set FC_BACKEND_ASSETS/EDITORGEN/COMPILER/OUT)")

@@ -6,10 +6,10 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"runtime"
 	"testing"
 
 	"craftland/compiler/contract"
+	"craftland/compiler/internal/parallel"
 	"craftland/compiler/internal/testenv"
 )
 
@@ -74,9 +74,9 @@ func TestParseConfigFlagPrecedenceOverEnvAndDefaults(t *testing.T) {
 		t.Fatalf("defaults parse: %v", err)
 	}
 	if defaults.root != projectRoot || defaults.toolchain != filepath.Dir(compilerPath) ||
-		defaults.workers != runtime.NumCPU() || defaults.kind != contract.InvocationPreview ||
+		defaults.workers != parallel.DefaultWorkers() || defaults.kind != contract.InvocationPreview ||
 		defaults.cache != "" || defaults.debug || defaults.optimize {
-		t.Fatalf("defaults = %+v", defaults)
+		t.Fatalf("defaults = %+v (want workers=%d)", defaults, parallel.DefaultWorkers())
 	}
 
 	legacy, err := parseDevConfig([]string{
