@@ -40,3 +40,34 @@ go run ./tools/cmd/crafttool version
 `parity` mặc định chạy corpus, parity project khi có `--project`, ma trận carrier sinh từ `BuiltinSymbol.json` và các khai báo `.fcc`, cùng fixture cho các ngữ cảnh binder. Hai bài kiểm carrier tự sinh hoặc mang theo EditorGen và chạy với OB56 cục bộ. Nếu thiếu compiler, lệnh parity báo lỗi để gate có verdict rõ ràng.
 
 Mã nguồn: `cmd/crafttool/main.go` (mỏng), `internal/crafttool/crafttool.go` (logic + test).
+
+## Install / Uninstall (Craftland Studio)
+
+Entry points (thin wrappers, shared logic in `tools/studio-common.ps1`):
+
+```powershell
+pwsh -ExecutionPolicy Bypass -File .\tools\install.ps1
+pwsh -ExecutionPolicy Bypass -File .\tools\install.ps1 -StudioDir "C:\Program Files\Craftland Studio"
+pwsh -ExecutionPolicy Bypass -File .\tools\install.ps1 -NoApplyAsar   # build candidate only
+pwsh -ExecutionPolicy Bypass -File .\tools\uninstall.ps1
+```
+
+Flags: `-StudioDir`, `-SlotDir` (advanced compiler slot override), `-SkipCompiler`, `-SkipAsar`, `-NoApplyAsar` (install only).
+
+### Behavior
+
+- **Compiler**: delegated to `crafttool install/uninstall`.
+  - `install` backs up stock slot binaries once as `*.real.exe` (`fccompile_external.exe`, `fccompile.exe`, `fccompile_external_OB56.exe`) then swaps in the built compiler. Existing backup means "already installed" (no re-backup of wrapper).
+  - `uninstall` restores `*.real.exe` backups.
+- **app.asar**: hash-guarded, stock source of truth is `tools/stock-hashes.json` (`appAsar.sha256`).
+  - `install` requires a trusted stock backup (`resources\app.real.asar`) with matching SHA256.
+  - If `app.real.asar` is missing but `resources\app.asar` already matches the expected stock SHA256, install auto-creates `app.real.asar` as the backup (safe auto-backup).
+  - If `app.real.asar` is missing and `app.asar` does not match the expected stock hash, install fails (refuses to back up an unknown/modified file).
+  - Install builds a patched candidate from the verified stock, then applies it to `resources\app.asar` unless `-NoApplyAsar` is set.
+  - `uninstall` verifies `app.real.asar` hash before restoring it to `resources\app.asar`.
+
+### Logs / errors
+
+- Logs are prefixed with `[INFO]`, `[WARN]`, `[ERROR]` and include preflight paths, hash decisions, command cwd, and a final summary.
+- Exit codes: `0` success, `1` general/command failure, `2` invalid args, `3` missing prerequisite, `4` missing path/file.
+- Permission-denied hint is shown only for actual access errors (common when Studio is under `Program Files`).

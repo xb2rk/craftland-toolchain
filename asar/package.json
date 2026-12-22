@@ -15,5 +15,9 @@
   "devDependencies": {
     "@types/node": "24.19.5",
     "typescript": "5.9.3"
+  },
+  "allowScripts": {
+    "typescript": false,
+    "@types/node": false
   }
 }

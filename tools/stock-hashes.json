@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "appAsar": {
+    "sha256": "50f8678cf434c15d1019f937fc6942a03c2003a5b391c04149ab4a672b157c03",
+    "source": "Craftland Studio stock resources/app.asar",
+    "note": "Trusted stock backup identity. Auto-backup/restore is allowed only when file hash matches this value."
+  }
+}
