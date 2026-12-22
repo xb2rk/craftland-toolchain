@@ -1,12 +1,4 @@
-// Command fcbackend is the standalone CLI entry point of the craftland
-// compiler backend. It loads a project snapshot, compiles it with the
-// deterministic emitter, validates the result independently and writes
-// the Studio-visible output tree plus a proof JSON report.
-//
-// Flags take precedence over FC_BACKEND_* environment variables, which take
-// precedence over defaults. The same parameter surface is available to the
-// Studio wrapper through backend.LoadOptions and contract.CompileOptions.
-package main
+package studiowrap
 
 import (
 	"context"
@@ -26,17 +18,28 @@ import (
 	"craftland/compiler/contract"
 )
 
-func main() {
-	os.Exit(run(os.Args[1:], os.Getenv, os.Stdout, os.Stderr))
-}
+// Version is the fccompiler binary version, stamped at build time by
+// crafttool bundle (-ldflags -X .../internal/studiowrap.Version=...);
+// source builds report "dev".
+var Version = "dev"
 
-func run(args []string, getenv func(string) string, stdout, stderr io.Writer) int {
-	cfg, err := parseConfig(args, getenv, stderr)
+// RunDev is the direct dev-mode entry point (the former fcbackend
+// CLI): load inputs, compile, validate, write the output tree plus a
+// proof JSON report. Flags take precedence over FC_BACKEND_*
+// environment variables, which take precedence over defaults.
+func RunDev(args []string, getenv func(string) string, stdout, stderr io.Writer) int {
+	for _, a := range args {
+		if a == "-version" || a == "--version" || a == "-ver" {
+			fmt.Fprintln(stdout, "fccompiler "+Version)
+			return 0
+		}
+	}
+	cfg, err := parseDevConfig(args, getenv, stderr)
 	if errors.Is(err, flag.ErrHelp) {
 		return 0
 	}
 	if err != nil {
-		fmt.Fprintf(stderr, "fcbackend: %v\n", err)
+		fmt.Fprintf(stderr, "fccompiler: %v\n", err)
 		return 2
 	}
 	in, err := backend.LoadInputs(context.Background(), backend.LoadOptions{
@@ -53,7 +56,7 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 		DialectProfilesPath: cfg.profiles,
 	})
 	if err != nil {
-		fmt.Fprintf(stderr, "fcbackend: %v\n", err)
+		fmt.Fprintf(stderr, "fccompiler: %v\n", err)
 		return 1
 	}
 	bundle, err := backend.New().Compile(context.Background(), in, contract.CompileOptions{
@@ -70,7 +73,7 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 		return 1
 	}
 	if err := os.MkdirAll(cfg.out, 0o755); err != nil {
-		fmt.Fprintf(stderr, "fcbackend: %v\n", err)
+		fmt.Fprintf(stderr, "fccompiler: %v\n", err)
 		return 1
 	}
 	names := make([]string, 0, len(bundle.Files))
@@ -80,7 +83,7 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 	sort.Strings(names)
 	for _, name := range names {
 		if err := os.WriteFile(filepath.Join(cfg.out, name), bundle.Files[name], 0o644); err != nil {
-			fmt.Fprintf(stderr, "fcbackend: %v\n", err)
+			fmt.Fprintf(stderr, "fccompiler: %v\n", err)
 			return 1
 		}
 	}
@@ -90,12 +93,12 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 		Files    int                     `json:"files"`
 	}{bundle.Identity, bundle.Proof, len(bundle.Files)}, "", "  ")
 	if err != nil {
-		fmt.Fprintf(stderr, "fcbackend: %v\n", err)
+		fmt.Fprintf(stderr, "fccompiler: %v\n", err)
 		return 1
 	}
 	if cfg.proof != "" {
 		if err := os.WriteFile(cfg.proof, append(report, '\n'), 0o644); err != nil {
-			fmt.Fprintf(stderr, "fcbackend: %v\n", err)
+			fmt.Fprintf(stderr, "fccompiler: %v\n", err)
 			return 1
 		}
 	}
@@ -103,7 +106,7 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 	return 0
 }
 
-type config struct {
+type devConfig struct {
 	root, assets, editorGen, compilerPath, toolchain, out string
 	cache, proof, profiles, dialect                       string
 	workers                                               int
@@ -111,7 +114,7 @@ type config struct {
 	kind                                                  contract.InvocationKind
 }
 
-func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (config, error) {
+func parseDevConfig(args []string, getenv func(string) string, stderr io.Writer) (devConfig, error) {
 	var (
 		root, assets, editorGen, compilerPath, toolchain, out string
 		cache, parseCache, proof, profiles, dialect           string
@@ -119,7 +122,7 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (c
 		debug, optimize                                       bool
 		kind                                                  string
 	)
-	fs := flag.NewFlagSet("fcbackend", flag.ContinueOnError)
+	fs := flag.NewFlagSet("fccompiler", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	fs.StringVar(&root, "root", "", "project root (defaults to parent of -assets)")
 	fs.StringVar(&assets, "assets", "", "Assets source directory (default <root>/Assets)")
@@ -137,10 +140,10 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (c
 	fs.StringVar(&profiles, "profiles", "", "optional alternate reviewed dialect profiles JSON")
 	fs.StringVar(&dialect, "dialect", "", "optional dialect ID to pin")
 	if err := fs.Parse(args); err != nil {
-		return config{}, err
+		return devConfig{}, err
 	}
 	if fs.NArg() != 0 {
-		return config{}, fmt.Errorf("unexpected arguments: %s", strings.Join(fs.Args(), " "))
+		return devConfig{}, fmt.Errorf("unexpected arguments: %s", strings.Join(fs.Args(), " "))
 	}
 	set := map[string]bool{}
 	fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
@@ -163,7 +166,7 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (c
 		}
 		return value
 	}
-	cfg := config{
+	cfg := devConfig{
 		root:         resolveString("root", "FC_BACKEND_ROOT", root),
 		assets:       resolveString("assets", "FC_BACKEND_ASSETS", assets),
 		editorGen:    resolveString("editorGen", "FC_BACKEND_EDITORGEN", editorGen),
@@ -183,20 +186,20 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (c
 	}
 	if set["workers"] {
 		if workers <= 0 {
-			return config{}, fmt.Errorf("workers must be a positive integer")
+			return devConfig{}, fmt.Errorf("workers must be a positive integer")
 		}
 		cfg.workers = workers
 	} else if raw := strings.TrimSpace(getenv("FC_BACKEND_WORKERS")); raw != "" {
 		n, err := strconv.Atoi(raw)
 		if err != nil || n <= 0 {
-			return config{}, fmt.Errorf("workers must be a positive integer")
+			return devConfig{}, fmt.Errorf("workers must be a positive integer")
 		}
 		cfg.workers = n
 	} else {
 		cfg.workers = runtime.NumCPU()
 	}
 	if cfg.assets == "" || cfg.editorGen == "" || cfg.compilerPath == "" || cfg.out == "" {
-		return config{}, fmt.Errorf("-assets, -editorGen, -compiler and -out are required (or set FC_BACKEND_ASSETS/EDITORGEN/COMPILER/OUT)")
+		return devConfig{}, fmt.Errorf("-assets, -editorGen, -compiler and -out are required (or set FC_BACKEND_ASSETS/EDITORGEN/COMPILER/OUT)")
 	}
 	if cfg.root == "" {
 		cfg.root = filepath.Dir(filepath.Clean(cfg.assets))
@@ -212,7 +215,7 @@ func parseConfig(args []string, getenv func(string) string, stderr io.Writer) (c
 	}
 	cfg.kind = contract.InvocationKind(kind)
 	if cfg.kind != contract.InvocationPreview && cfg.kind != contract.InvocationPublish {
-		return config{}, fmt.Errorf("invalid -kind %q (want preview or publish)", kind)
+		return devConfig{}, fmt.Errorf("invalid -kind %q (want preview or publish)", kind)
 	}
 	return cfg, nil
 }

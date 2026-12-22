@@ -2,6 +2,7 @@ package studiowrap
 
 import (
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -49,15 +50,18 @@ func TestProjectAllowed(t *testing.T) {
 
 func TestResolveWorkersPrecedence(t *testing.T) {
 	cfg := Config{Workers: 3, Getenv: func(string) string { return "9" }}
-	if got := resolveWorkers(cfg); got != 3 {
+	if got := resolveWorkers(cfg, 0); got != 3 {
 		t.Fatalf("explicit workers = %d, want 3", got)
 	}
+	if got := resolveWorkers(cfg, 5); got != 5 {
+		t.Fatalf("dev-flag workers = %d, want 5", got)
+	}
 	cfg.Workers = 0
-	if got := resolveWorkers(cfg); got != 9 {
+	if got := resolveWorkers(cfg, 0); got != 9 {
 		t.Fatalf("env workers = %d, want 9", got)
 	}
 	cfg.Getenv = func(string) string { return "bad" }
-	if got := resolveWorkers(cfg); got < 1 || got > 4 {
-		t.Fatalf("default workers = %d, want 1..4", got)
+	if got := resolveWorkers(cfg, 0); got != runtime.NumCPU() {
+		t.Fatalf("default workers = %d, want NumCPU %d", got, runtime.NumCPU())
 	}
 }

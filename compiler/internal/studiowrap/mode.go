@@ -62,22 +62,25 @@ func projectAllowed(raw, rootAbs, cwd string) bool {
 	return false
 }
 
-func resolveWorkers(cfg Config) int {
-	workers := cfg.Workers
+func resolveWorkers(cfg Config, devWorkers int) int {
+	workers := devWorkers
 	if workers <= 0 {
-		if raw := cfg.Getenv("FC_WRAPPER_WORKERS"); raw != "" {
-			if n, err := strconv.Atoi(raw); err == nil && n > 0 {
-				workers = n
+		workers = cfg.Workers
+	}
+	if workers <= 0 {
+		for _, envName := range []string{"FC_BACKEND_WORKERS", "FC_WRAPPER_WORKERS"} {
+			if raw := cfg.Getenv(envName); raw != "" {
+				if n, err := strconv.Atoi(raw); err == nil && n > 0 {
+					workers = n
+					break
+				}
 			}
 		}
 	}
 	if workers <= 0 {
-		workers = runtime.GOMAXPROCS(0)
+		workers = runtime.NumCPU()
 		if workers < 1 {
 			workers = 1
-		}
-		if workers > 4 {
-			workers = 4
 		}
 	}
 	return workers

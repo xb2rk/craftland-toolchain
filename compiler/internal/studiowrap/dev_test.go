@@ -1,4 +1,4 @@
-package main
+package studiowrap
 
 import (
 	"bytes"
@@ -46,7 +46,7 @@ func TestParseConfigFlagPrecedenceOverEnvAndDefaults(t *testing.T) {
 		"-profiles", "/flag/profiles.json",
 		"-dialect", "flag-dialect",
 	}
-	cfg, err := parseConfig(args, env, io.Discard)
+	cfg, err := parseDevConfig(args, env, io.Discard)
 	if err != nil {
 		t.Fatalf("parseConfig: %v", err)
 	}
@@ -66,7 +66,7 @@ func TestParseConfigFlagPrecedenceOverEnvAndDefaults(t *testing.T) {
 	projectRoot := t.TempDir()
 	assets := filepath.Join(projectRoot, "Assets")
 	compilerPath := filepath.Join(t.TempDir(), "tools", "fccompile.exe")
-	defaults, err := parseConfig([]string{
+	defaults, err := parseDevConfig([]string{
 		"-assets", assets, "-editorGen", filepath.Join(projectRoot, "editorGen"),
 		"-compiler", compilerPath, "-out", filepath.Join(projectRoot, "out"),
 	}, mapEnv(nil), io.Discard)
@@ -79,13 +79,13 @@ func TestParseConfigFlagPrecedenceOverEnvAndDefaults(t *testing.T) {
 		t.Fatalf("defaults = %+v", defaults)
 	}
 
-	legacy, err := parseConfig([]string{
+	legacy, err := parseDevConfig([]string{
 		"-assets", "/p/Assets", "-editorGen", "/p/eg", "-compiler", "/p/fc", "-out", "/p/out",
 	}, mapEnv(map[string]string{"FC_BACKEND_PARSE_CACHE": "/legacy/cache"}), io.Discard)
 	if err != nil || legacy.cache != "/legacy/cache" {
 		t.Fatalf("legacy parse cache env = %+v, %v", legacy, err)
 	}
-	flagLegacy, err := parseConfig([]string{
+	flagLegacy, err := parseDevConfig([]string{
 		"-assets", "/p/Assets", "-editorGen", "/p/eg", "-compiler", "/p/fc", "-out", "/p/out",
 		"-parseCache", "/flag/cache",
 	}, mapEnv(nil), io.Discard)
@@ -112,7 +112,7 @@ func TestParseConfigRejectsInvalidValues(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if _, err := parseConfig(tc.args, mapEnv(tc.env), io.Discard); err == nil {
+			if _, err := parseDevConfig(tc.args, mapEnv(tc.env), io.Discard); err == nil {
 				t.Fatal("expected parse error")
 			}
 		})
@@ -121,12 +121,12 @@ func TestParseConfigRejectsInvalidValues(t *testing.T) {
 
 func TestRunHelpAndUsage(t *testing.T) {
 	var stdout, stderr bytes.Buffer
-	if code := run([]string{"-h"}, mapEnv(nil), &stdout, &stderr); code != 0 {
+	if code := RunDev([]string{"-h"}, mapEnv(nil), &stdout, &stderr); code != 0 {
 		t.Fatalf("run(-h) = %d", code)
 	}
 	stdout.Reset()
 	stderr.Reset()
-	if code := run(nil, mapEnv(nil), &stdout, &stderr); code != 2 {
+	if code := RunDev(nil, mapEnv(nil), &stdout, &stderr); code != 2 {
 		t.Fatalf("run(no args) = %d, want 2", code)
 	}
 }
@@ -170,7 +170,7 @@ func TestRunHermeticCompileWithAlternateProfiles(t *testing.T) {
 		"-proof", proofPath,
 	}
 	var stdout, stderr bytes.Buffer
-	if code := run(args, mapEnv(nil), &stdout, &stderr); code != 0 {
+	if code := RunDev(args, mapEnv(nil), &stdout, &stderr); code != 0 {
 		t.Fatalf("run exit %d, stderr: %s", code, stderr.String())
 	}
 	if _, err := os.Stat(filepath.Join(out, "ScriptManifest.json")); err != nil {
