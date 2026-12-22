@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"craftland/compiler/internal/generation"
+	"craftland/compiler/internal/syntax"
 )
 
 const editorGenLibrary = "EditorGenLib.fcc"
@@ -37,7 +38,7 @@ type editorSnapshot struct {
 	graphs           map[string]editorGraph
 	graphIDs         map[string]editorGraph
 	directory        string
-	declarationFiles map[string]*FileIndex
+	declarationFiles map[string]*syntax.FileIndex
 }
 
 type editorSymbols struct {
@@ -94,7 +95,7 @@ func parseEditorSnapshot(ctx *generation.Context, data, library []byte, dir stri
 	if fi.ParseErrs != 0 {
 		return nil, fmt.Errorf("%s: %d syntax errors", editorGenLibrary, fi.ParseErrs)
 	}
-	e.declarationFiles = map[string]*FileIndex{editorGenLibrary: fi}
+	e.declarationFiles = map[string]*syntax.FileIndex{editorGenLibrary: fi}
 	owners := map[uint64]string{}
 	eventNames := map[uint64]string{}
 	files := map[string]bool{}
@@ -234,15 +235,15 @@ func parseEditorSnapshot(ctx *generation.Context, data, library []byte, dir stri
 type editorDeclarations struct {
 	members     map[string]map[string]string
 	enumMembers map[string]map[string]bool
-	enums       map[string]Decl
-	events      map[string]Decl
-	graphs      map[string]Decl
+	enums       map[string]syntax.Decl
+	events      map[string]syntax.Decl
+	graphs      map[string]syntax.Decl
 }
 
-func editorFileDeclarations(fi *FileIndex) (editorDeclarations, error) {
+func editorFileDeclarations(fi *syntax.FileIndex) (editorDeclarations, error) {
 	result := editorDeclarations{
 		members: map[string]map[string]string{}, enumMembers: map[string]map[string]bool{},
-		enums: map[string]Decl{}, events: map[string]Decl{}, graphs: map[string]Decl{},
+		enums: map[string]syntax.Decl{}, events: map[string]syntax.Decl{}, graphs: map[string]syntax.Decl{},
 	}
 	for _, d := range fi.Decls {
 		if d.Kind == "graph" && d.IsStatic {

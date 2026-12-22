@@ -37,20 +37,20 @@ func TestParityCarrierMetadataWithStock(t *testing.T) {
 	modules := map[string]bool{}
 	for _, module := range slices.Sorted(maps.Keys(bs.declarationFiles)) {
 		for _, decl := range bs.declarationFiles[module].Decls {
-			if decl.Kind != "type" || decl.nominalBase == "" {
+			if decl.Kind != "type" || decl.NominalBase == "" {
 				continue
 			}
 			id := bs.componentMirror[module][decl.Name].ID
 			if id == 0 {
 				continue
 			}
-			root, seen := decl.nominalBase, map[string]bool{decl.Name: true}
+			root, seen := decl.NominalBase, map[string]bool{decl.Name: true}
 			for bs.nominalBases[root] != "" && !seen[root] {
 				seen[root] = true
 				root = bs.nominalBases[root]
 			}
 			if root == "int" || root == "string" {
-				carriers = append(carriers, nominalCarrierProbe{decl.Name, module, decl.nominalBase, root, id})
+				carriers = append(carriers, nominalCarrierProbe{decl.Name, module, decl.NominalBase, root, id})
 			}
 		}
 	}

@@ -500,10 +500,10 @@ func bindAssemblyFieldTypes(asms map[string]*wire.Msg, idx *ProjectIndex, bs *bu
 			}
 			for _, m := range d.Members {
 				eligible := d.Kind == "tuple" && m.Kind == "tuple-field" || d.Kind == "component" && m.Kind == "field"
-				if !eligible || m.typeNode == nil {
+				if !eligible || m.TypeNode == nil {
 					continue
 				}
-				class := ctx.functionResultClass(typeAt(m.typeNode, file))
+				class := ctx.functionResultClass(typeAt(m.TypeNode, file))
 				if class == "" {
 					continue
 				}

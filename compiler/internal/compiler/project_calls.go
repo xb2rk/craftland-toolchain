@@ -20,7 +20,7 @@ type graphFieldIR struct {
 	self                                                bool
 }
 
-func (c *graphCtx) graphImport(qualifier string, instance bool) (*FileIndex, *Decl, string, bool) {
+func (c *graphCtx) graphImport(qualifier string, instance bool) (*syntax.FileIndex, *syntax.Decl, string, bool) {
 	if qualifier == "" || c.alloc == nil {
 		return nil, nil, "", false
 	}
@@ -78,7 +78,7 @@ func (c *graphCtx) bindGraphRef(name string) (typedOperand, bool) {
 	return typedOperand{}, false
 }
 
-func (c *graphCtx) graphProjection(qualifier string, receiver *typedOperand) (*FileIndex, *Decl, string, bool) {
+func (c *graphCtx) graphProjection(qualifier string, receiver *typedOperand) (*syntax.FileIndex, *syntax.Decl, string, bool) {
 	file, graph, id, ok := c.graphImport(qualifier, receiver != nil)
 	if !ok && receiver != nil && receiver.entity == "globalEntity" {
 		return c.graphImport(qualifier, false)

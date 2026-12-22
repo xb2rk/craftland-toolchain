@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	wire "craftland/compiler/internal/compwire"
+	"craftland/compiler/internal/syntax"
 )
 
 const (
@@ -26,7 +27,7 @@ func allObjectTypes(parts []uint64) bool {
 	return len(parts) > 0
 }
 
-func (c *emitCtx) emitTupleDeclaration(decl Decl) (*wire.Msg, []*wire.Msg, *wire.Msg) {
+func (c *emitCtx) emitTupleDeclaration(decl syntax.Decl) (*wire.Msg, []*wire.Msg, *wire.Msg) {
 	id := c.alloc.Types[decl.Name]
 	typ := msg(map[int][]any{
 		1:                     v64(assemblyTupleDeclare),
@@ -48,12 +49,12 @@ func (c *emitCtx) emitTupleDeclaration(decl Decl) (*wire.Msg, []*wire.Msg, *wire
 			wire.TypePropFieldName: s1(member.Name),
 			4:                      v64(4),
 		})
-		if fieldType := c.assemblyPropertyTypeFor(typeAt(member.typeNode, decl.file)); fieldType != 0 {
+		if fieldType := c.assemblyPropertyTypeFor(typeAt(member.TypeNode, decl.File)); fieldType != 0 {
 			p.V[wire.TypePropFieldType] = v64(fieldType)
 		}
-		if member.initNode != nil {
-			expected := typeAt(member.typeNode, decl.file)
-			if value, ok := binder.bindTupleDefault(&decl, member.initNode, expected); !ok {
+		if member.InitNode != nil {
+			expected := typeAt(member.TypeNode, decl.File)
+			if value, ok := binder.bindTupleDefault(&decl, member.InitNode, expected); !ok {
 				c.unres("tuple default " + decl.Name + "." + member.Name)
 			} else if v := binder.lowerOperand(value); v != nil && !value.isNil {
 				p.V[3] = sub(v)

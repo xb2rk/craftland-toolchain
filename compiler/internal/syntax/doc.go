@@ -9,6 +9,10 @@
 // serialize Node directly (formats bumped with no migration: FCL2IDX,
 // fcg-l2-graph-v2). The contract remains pinned by the equivalence
 // tests in syntax_test.go, which walk the ANTLR tree independently.
+// The index model (Decl/Member/Param/Import/FileIndex in index.go)
+// also lives here since V2-3a, with its *Node fields exported for the
+// sibling zones; ProjectIndex stays in the pipeline package until the
+// declaration-registry ownership redesign (see V2-3-ZONES.md).
 //
 // Equivalence guarantee (the reason the dual-run is safe):
 //

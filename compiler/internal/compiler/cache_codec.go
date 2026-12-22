@@ -308,20 +308,20 @@ func (r *treeReader) readMaybeNode(nodes *int) (*syntax.Node, error) {
 	}
 }
 
-func (w *treeWriter) putParam(p Param, nodes *int) error {
+func (w *treeWriter) putParam(p syntax.Param, nodes *int) error {
 	w.putString(p.Name)
 	w.putString(p.Type)
 	w.putBool(p.IsOut)
 	w.putInt(p.Line)
 	w.putInt(p.Col)
-	if err := w.putMaybeNode(p.defaultExpr, nodes); err != nil {
+	if err := w.putMaybeNode(p.DefaultExpr, nodes); err != nil {
 		return err
 	}
-	return w.putMaybeNode(p.typeNode, nodes)
+	return w.putMaybeNode(p.TypeNode, nodes)
 }
 
-func (r *treeReader) readParam(nodes *int) (Param, error) {
-	var p Param
+func (r *treeReader) readParam(nodes *int) (syntax.Param, error) {
+	var p syntax.Param
 	var err error
 	if p.Name, err = r.readString(); err != nil {
 		return p, err
@@ -338,16 +338,16 @@ func (r *treeReader) readParam(nodes *int) (Param, error) {
 	if p.Col, err = r.readInt(); err != nil {
 		return p, err
 	}
-	if p.defaultExpr, err = r.readMaybeNode(nodes); err != nil {
+	if p.DefaultExpr, err = r.readMaybeNode(nodes); err != nil {
 		return p, err
 	}
-	if p.typeNode, err = r.readMaybeNode(nodes); err != nil {
+	if p.TypeNode, err = r.readMaybeNode(nodes); err != nil {
 		return p, err
 	}
 	return p, nil
 }
 
-func (w *treeWriter) putParams(ps []Param, nodes *int) error {
+func (w *treeWriter) putParams(ps []syntax.Param, nodes *int) error {
 	w.putCount(len(ps), ps == nil)
 	for _, p := range ps {
 		if err := w.putParam(p, nodes); err != nil {
@@ -357,7 +357,7 @@ func (w *treeWriter) putParams(ps []Param, nodes *int) error {
 	return nil
 }
 
-func (r *treeReader) readParams(nodes *int) ([]Param, error) {
+func (r *treeReader) readParams(nodes *int) ([]syntax.Param, error) {
 	n, isNil, err := r.readCount()
 	if err != nil {
 		return nil, err
@@ -368,7 +368,7 @@ func (r *treeReader) readParams(nodes *int) ([]Param, error) {
 	if n > len(r.data)-r.pos {
 		return nil, errors.New("cache params invalid")
 	}
-	out := make([]Param, n)
+	out := make([]syntax.Param, n)
 	for i := range out {
 		if out[i], err = r.readParam(nodes); err != nil {
 			return nil, err
@@ -377,7 +377,7 @@ func (r *treeReader) readParams(nodes *int) ([]Param, error) {
 	return out, nil
 }
 
-func (w *treeWriter) putMember(m Member, nodes *int) error {
+func (w *treeWriter) putMember(m syntax.Member, nodes *int) error {
 	w.putString(m.Name)
 	w.putString(m.Kind)
 	w.putString(m.SigHash)
@@ -385,33 +385,33 @@ func (w *treeWriter) putMember(m Member, nodes *int) error {
 	w.putString(m.InitHash)
 	w.putString(m.InitText)
 	w.putString(m.TypeText)
-	if err := w.putMaybeNode(m.typeNode, nodes); err != nil {
+	if err := w.putMaybeNode(m.TypeNode, nodes); err != nil {
 		return err
 	}
-	if err := w.putMaybeNode(m.initNode, nodes); err != nil {
+	if err := w.putMaybeNode(m.InitNode, nodes); err != nil {
 		return err
 	}
 	if err := w.putParams(m.Params, nodes); err != nil {
 		return err
 	}
 	w.putString(m.Result)
-	if err := w.putMaybeNode(m.resultNode, nodes); err != nil {
+	if err := w.putMaybeNode(m.ResultNode, nodes); err != nil {
 		return err
 	}
-	if err := w.putMaybeNode(m.funcHeader, nodes); err != nil {
+	if err := w.putMaybeNode(m.FuncHeader, nodes); err != nil {
 		return err
 	}
 	w.putInt(m.Line)
 	w.putInt(m.Col)
 	w.putString(m.Owner)
 	w.putBool(m.IsAsync)
-	w.putBool(m.readOnly)
-	w.putString(m.platform)
+	w.putBool(m.ReadOnly)
+	w.putString(m.Platform)
 	return nil
 }
 
-func (r *treeReader) readMember(nodes *int) (Member, error) {
-	var m Member
+func (r *treeReader) readMember(nodes *int) (syntax.Member, error) {
+	var m syntax.Member
 	var err error
 	if m.Name, err = r.readString(); err != nil {
 		return m, err
@@ -434,10 +434,10 @@ func (r *treeReader) readMember(nodes *int) (Member, error) {
 	if m.TypeText, err = r.readString(); err != nil {
 		return m, err
 	}
-	if m.typeNode, err = r.readMaybeNode(nodes); err != nil {
+	if m.TypeNode, err = r.readMaybeNode(nodes); err != nil {
 		return m, err
 	}
-	if m.initNode, err = r.readMaybeNode(nodes); err != nil {
+	if m.InitNode, err = r.readMaybeNode(nodes); err != nil {
 		return m, err
 	}
 	if m.Params, err = r.readParams(nodes); err != nil {
@@ -446,10 +446,10 @@ func (r *treeReader) readMember(nodes *int) (Member, error) {
 	if m.Result, err = r.readString(); err != nil {
 		return m, err
 	}
-	if m.resultNode, err = r.readMaybeNode(nodes); err != nil {
+	if m.ResultNode, err = r.readMaybeNode(nodes); err != nil {
 		return m, err
 	}
-	if m.funcHeader, err = r.readMaybeNode(nodes); err != nil {
+	if m.FuncHeader, err = r.readMaybeNode(nodes); err != nil {
 		return m, err
 	}
 	if m.Line, err = r.readInt(); err != nil {
@@ -464,30 +464,30 @@ func (r *treeReader) readMember(nodes *int) (Member, error) {
 	if m.IsAsync, err = r.readBool(); err != nil {
 		return m, err
 	}
-	if m.readOnly, err = r.readBool(); err != nil {
+	if m.ReadOnly, err = r.readBool(); err != nil {
 		return m, err
 	}
-	if m.platform, err = r.readString(); err != nil {
+	if m.Platform, err = r.readString(); err != nil {
 		return m, err
 	}
 	return m, nil
 }
 
-func (w *treeWriter) putDecl(d Decl, nodes *int) error {
+func (w *treeWriter) putDecl(d syntax.Decl, nodes *int) error {
 	w.putString(d.Name)
 	w.putString(d.Kind)
 	w.putString(d.SigHash)
 	w.putString(d.TargetText)
-	if err := w.putMaybeNode(d.aliasExpr, nodes); err != nil {
+	if err := w.putMaybeNode(d.AliasExpr, nodes); err != nil {
 		return err
 	}
-	if err := w.putMaybeNode(d.functionHeader, nodes); err != nil {
+	if err := w.putMaybeNode(d.FunctionHeader, nodes); err != nil {
 		return err
 	}
-	w.putString(d.nominalBase)
-	w.putStringSlice(d.componentBases)
-	w.putStringSlice(d.acceptedTypes)
-	w.putBool(d.notNull)
+	w.putString(d.NominalBase)
+	w.putStringSlice(d.ComponentBases)
+	w.putStringSlice(d.AcceptedTypes)
+	w.putBool(d.NotNull)
 	w.putBool(d.IsStatic)
 	w.putString(d.Platform)
 	w.putCount(len(d.Members), d.Members == nil)
@@ -503,8 +503,8 @@ func (w *treeWriter) putDecl(d Decl, nodes *int) error {
 	return nil
 }
 
-func (r *treeReader) readDecl(nodes *int) (Decl, error) {
-	var d Decl
+func (r *treeReader) readDecl(nodes *int) (syntax.Decl, error) {
+	var d syntax.Decl
 	var err error
 	if d.Name, err = r.readString(); err != nil {
 		return d, err
@@ -518,22 +518,22 @@ func (r *treeReader) readDecl(nodes *int) (Decl, error) {
 	if d.TargetText, err = r.readString(); err != nil {
 		return d, err
 	}
-	if d.aliasExpr, err = r.readMaybeNode(nodes); err != nil {
+	if d.AliasExpr, err = r.readMaybeNode(nodes); err != nil {
 		return d, err
 	}
-	if d.functionHeader, err = r.readMaybeNode(nodes); err != nil {
+	if d.FunctionHeader, err = r.readMaybeNode(nodes); err != nil {
 		return d, err
 	}
-	if d.nominalBase, err = r.readString(); err != nil {
+	if d.NominalBase, err = r.readString(); err != nil {
 		return d, err
 	}
-	if d.componentBases, err = r.readStringSlice(); err != nil {
+	if d.ComponentBases, err = r.readStringSlice(); err != nil {
 		return d, err
 	}
-	if d.acceptedTypes, err = r.readStringSlice(); err != nil {
+	if d.AcceptedTypes, err = r.readStringSlice(); err != nil {
 		return d, err
 	}
-	if d.notNull, err = r.readBool(); err != nil {
+	if d.NotNull, err = r.readBool(); err != nil {
 		return d, err
 	}
 	if d.IsStatic, err = r.readBool(); err != nil {
@@ -552,7 +552,7 @@ func (r *treeReader) readDecl(nodes *int) (Decl, error) {
 		if members > len(r.data)-r.pos {
 			return d, errors.New("cache members invalid")
 		}
-		d.Members = make([]Member, members)
+		d.Members = make([]syntax.Member, members)
 		for i := range d.Members {
 			if d.Members[i], err = r.readMember(nodes); err != nil {
 				return d, err
@@ -568,15 +568,15 @@ func (r *treeReader) readDecl(nodes *int) (Decl, error) {
 	return d, nil
 }
 
-func (w *treeWriter) putDeclarationFiles(files map[string]*FileIndex, nodes *int) error {
-	return putStringValues(w, files, func(fi *FileIndex) error { return w.putFileIndex(fi, nodes) })
+func (w *treeWriter) putDeclarationFiles(files map[string]*syntax.FileIndex, nodes *int) error {
+	return putStringValues(w, files, func(fi *syntax.FileIndex) error { return w.putFileIndex(fi, nodes) })
 }
 
-func (r *treeReader) readDeclarationFiles(nodes *int) (map[string]*FileIndex, error) {
-	return readStringValues(r, func() (*FileIndex, error) { return r.readFileIndex(nodes) })
+func (r *treeReader) readDeclarationFiles(nodes *int) (map[string]*syntax.FileIndex, error) {
+	return readStringValues(r, func() (*syntax.FileIndex, error) { return r.readFileIndex(nodes) })
 }
 
-func (w *treeWriter) putFileIndex(fi *FileIndex, nodes *int) error {
+func (w *treeWriter) putFileIndex(fi *syntax.FileIndex, nodes *int) error {
 	if fi == nil {
 		return errors.New("nil file index")
 	}
@@ -596,12 +596,12 @@ func (w *treeWriter) putFileIndex(fi *FileIndex, nodes *int) error {
 	w.putStringSlice(fi.RefNames)
 	w.putStringSlice(fi.RefChains)
 	w.putInt(fi.ParseErrs)
-	w.putString(fi.sourceDigest)
+	w.putString(fi.SourceDigest)
 	return nil
 }
 
-func (r *treeReader) readFileIndex(nodes *int) (*FileIndex, error) {
-	fi := &FileIndex{}
+func (r *treeReader) readFileIndex(nodes *int) (*syntax.FileIndex, error) {
+	fi := &syntax.FileIndex{}
 	var err error
 	if fi.Path, err = r.readString(); err != nil {
 		return nil, err
@@ -614,7 +614,7 @@ func (r *treeReader) readFileIndex(nodes *int) (*FileIndex, error) {
 		if imports > len(r.data)-r.pos {
 			return nil, errors.New("cache imports invalid")
 		}
-		fi.Imports = make([]Import, imports)
+		fi.Imports = make([]syntax.Import, imports)
 		for i := range fi.Imports {
 			if fi.Imports[i].Alias, err = r.readString(); err != nil {
 				return nil, err
@@ -635,12 +635,12 @@ func (r *treeReader) readFileIndex(nodes *int) (*FileIndex, error) {
 		if decls > len(r.data)-r.pos {
 			return nil, errors.New("cache decls invalid")
 		}
-		fi.Decls = make([]Decl, decls)
+		fi.Decls = make([]syntax.Decl, decls)
 		for i := range fi.Decls {
 			if fi.Decls[i], err = r.readDecl(nodes); err != nil {
 				return nil, err
 			}
-			fi.Decls[i].file = fi.Path
+			fi.Decls[i].File = fi.Path
 		}
 	}
 	if fi.RefNames, err = r.readStringSlice(); err != nil {
@@ -652,7 +652,7 @@ func (r *treeReader) readFileIndex(nodes *int) (*FileIndex, error) {
 	if fi.ParseErrs, err = r.readInt(); err != nil {
 		return nil, err
 	}
-	if fi.sourceDigest, err = r.readString(); err != nil {
+	if fi.SourceDigest, err = r.readString(); err != nil {
 		return nil, err
 	}
 	return fi, nil

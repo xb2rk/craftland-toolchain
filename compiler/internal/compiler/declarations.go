@@ -1,6 +1,7 @@
 package compiler
 
 import (
+	"craftland/compiler/internal/syntax"
 	"maps"
 	"slices"
 	"strings"
@@ -23,12 +24,12 @@ type declarationKey struct{ kind, name string }
 
 type declarationEntry struct {
 	module declarationModule
-	decl   *Decl
+	decl   *syntax.Decl
 }
 
 type declarationImport struct {
 	module declarationModule
-	Import
+	syntax.Import
 }
 
 // The registry indexes immutable source declarations. Numeric mirror IDs and
@@ -36,16 +37,16 @@ type declarationImport struct {
 type declarationRegistry struct {
 	entries map[declarationKey][]declarationEntry
 	imports map[declarationModule][]declarationImport
-	members map[*Decl]map[declarationKey][]*Member
+	members map[*syntax.Decl]map[declarationKey][]*syntax.Member
 }
 
 func newDeclarationRegistry(idx *ProjectIndex, bs *builtinSymbol, editor *editorSnapshot) *declarationRegistry {
 	r := &declarationRegistry{
 		entries: map[declarationKey][]declarationEntry{},
 		imports: map[declarationModule][]declarationImport{},
-		members: map[*Decl]map[declarationKey][]*Member{},
+		members: map[*syntax.Decl]map[declarationKey][]*syntax.Member{},
 	}
-	add := func(origin declarationOrigin, files map[string]*FileIndex) {
+	add := func(origin declarationOrigin, files map[string]*syntax.FileIndex) {
 		for _, path := range slices.Sorted(maps.Keys(files)) {
 			file := files[path]
 			if file == nil || file.ParseErrs != 0 {
@@ -58,7 +59,7 @@ func newDeclarationRegistry(idx *ProjectIndex, bs *builtinSymbol, editor *editor
 				key := declarationKey{d.Kind, d.Name}
 				r.entries[key] = append(r.entries[key], declarationEntry{module, d})
 				if len(d.Members) != 0 {
-					members := map[declarationKey][]*Member{}
+					members := map[declarationKey][]*syntax.Member{}
 					for j := range d.Members {
 						m := &d.Members[j]
 						key := declarationKey{m.Kind, m.Name}
@@ -156,10 +157,10 @@ func (r *declarationRegistry) visible(from, target declarationModule, qualifier,
 	return from == target || r.importCount(from, target, "", name) != 0
 }
 
-func (r *declarationRegistry) external(file string, origin declarationOrigin, kind, qualified string, prelude bool) (*Decl, bool) {
+func (r *declarationRegistry) external(file string, origin declarationOrigin, kind, qualified string, prelude bool) (*syntax.Decl, bool) {
 	qualifier, name := qualifiedDeclaration(qualified)
 	from := r.sourceModule(file)
-	var imported, fallback *Decl
+	var imported, fallback *syntax.Decl
 	imports, fallbacks := 0, 0
 	for _, entry := range r.entries[declarationKey{kind, name}] {
 		if entry.module.origin != origin {

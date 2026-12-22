@@ -112,7 +112,7 @@ func (c *graphCtx) nullableDeclaration(file, typ string) bool {
 		return true
 	}
 	if d, ok := c.visibleDeclAt(file, "type", typ); ok {
-		return !d.notNull
+		return !d.NotNull
 	}
 	if _, ok := c.visibleDeclAt(file, "component", typ); ok {
 		return true
@@ -120,7 +120,7 @@ func (c *graphCtx) nullableDeclaration(file, typ string) bool {
 	registry := c.declarations()
 	for _, origin := range [...]declarationOrigin{editorDeclaration, builtinDeclaration} {
 		if d, ok := registry.external(file, origin, "type", typ, true); ok {
-			return !d.notNull
+			return !d.NotNull
 		}
 		if _, ok := registry.external(file, origin, "component", typ, true); ok {
 			return true
@@ -190,8 +190,8 @@ func (c *graphCtx) nominalParents(file, typ string) []string {
 		seen[typ] = true
 		if base := c.bs.nominalBases[typ]; base != "" {
 			typ = base
-		} else if d, ok := c.visibleDeclAt(file, "type", typ); ok && d.nominalBase != "" {
-			file, typ = d.file, d.nominalBase
+		} else if d, ok := c.visibleDeclAt(file, "type", typ); ok && d.NominalBase != "" {
+			file, typ = d.File, d.NominalBase
 		} else {
 			break
 		}
@@ -209,15 +209,15 @@ func (c *graphCtx) nominalAssignable(file, want, actual string) bool {
 	return false
 }
 
-func (c *graphCtx) sameParamTypes(a []Param, aFile string, b []Param, bFile string) bool {
+func (c *graphCtx) sameParamTypes(a []syntax.Param, aFile string, b []syntax.Param, bFile string) bool {
 	if len(a) != len(b) {
 		return false
 	}
 	for i := range a {
 		if a[i].IsOut != b[i].IsOut ||
 			!c.sameSourceType(
-				sourceType{text: a[i].Type, file: aFile, node: a[i].typeNode},
-				sourceType{text: b[i].Type, file: bFile, node: b[i].typeNode},
+				sourceType{text: a[i].Type, file: aFile, node: a[i].TypeNode},
+				sourceType{text: b[i].Type, file: bFile, node: b[i].TypeNode},
 			) {
 			return false
 		}
@@ -244,13 +244,13 @@ func (c *graphCtx) sameSourceType(a, b sourceType) bool {
 	return a.text == b.text || c.sameBuiltinType(a, b)
 }
 
-func (c *graphCtx) sameFunctionParameters(actual, expected []Param, actualFile, expectedFile string) bool {
+func (c *graphCtx) sameFunctionParameters(actual, expected []syntax.Param, actualFile, expectedFile string) bool {
 	if len(actual) != len(expected) {
 		return false
 	}
 	for i, a := range actual {
 		b := expected[i]
-		if a.IsOut != b.IsOut || !c.sameSourceType(typeAt(a.typeNode, actualFile), typeAt(b.typeNode, expectedFile)) {
+		if a.IsOut != b.IsOut || !c.sameSourceType(typeAt(a.TypeNode, actualFile), typeAt(b.TypeNode, expectedFile)) {
 			return false
 		}
 	}
@@ -270,7 +270,7 @@ func (c *graphCtx) functionSignature(typ sourceType) (callable, bool) {
 	}
 	if header == nil && typ.text != "" {
 		if d, ok := c.visibleDeclAt(typ.file, "funcpoint", typ.text); ok {
-			header, typ.file = d.functionHeader, d.file
+			header, typ.file = d.FunctionHeader, d.File
 		}
 	}
 	if header == nil {
@@ -305,7 +305,7 @@ func (c *graphCtx) sameFunctionType(expected, actual sourceType) bool {
 // use the compiler's interned shape, with out flags encoded on parameters.
 func (c *graphCtx) functionResultClass(typ sourceType) string {
 	if d, named := c.visibleDeclAt(typ.file, "funcpoint", typ.text); named {
-		return "runtime:func-declaration:" + d.file + ":" + d.Name
+		return "runtime:func-declaration:" + d.File + ":" + d.Name
 	}
 	f, ok := c.functionSignature(typ)
 	if !ok {
@@ -321,7 +321,7 @@ func (c *graphCtx) signatureIdentity(f callable) string {
 		Result string
 	}{Async: f.async, Result: c.sourceTypeIdentity(typeAt(f.resultType, f.file))}
 	for _, p := range f.params {
-		sig.Params = append(sig.Params, c.sourceTypeIdentity(sourceType{p.Type, f.file, p.typeNode}))
+		sig.Params = append(sig.Params, c.sourceTypeIdentity(sourceType{p.Type, f.file, p.TypeNode}))
 	}
 	key, _ := json.Marshal(sig)
 	return string(key)
@@ -333,7 +333,7 @@ func (c *graphCtx) sourceTypeIdentity(typ sourceType) string {
 	}
 	for _, kind := range []string{"type", "enum", "component", "tuple", "alias", "funcpoint"} {
 		if d, ok := c.visibleDeclAt(typ.file, kind, typ.text); ok {
-			return kind + ":" + d.file + ":" + d.Name
+			return kind + ":" + d.File + ":" + d.Name
 		}
 	}
 	if f, ok := c.functionSignature(typ); ok {
@@ -347,7 +347,7 @@ func (c *graphCtx) bindFunctionValue(qualifier, name string, receiver *typedOper
 	if file == nil {
 		return typedOperand{}, false
 	}
-	var graph *Decl
+	var graph *syntax.Decl
 	var id string
 	if qualifier == "" || qualifier == c.owner && receiver != nil {
 		for i := range file.Decls {
@@ -385,7 +385,7 @@ func (c *graphCtx) bindFunctionValue(qualifier, name string, receiver *typedOper
 				}
 				text += p.Type
 			}
-			actual := sourceType{text: text + ")" + m.Result, file: file.Path, node: m.funcHeader}
+			actual := sourceType{text: text + ")" + m.Result, file: file.Path, node: m.FuncHeader}
 			if _, typed := c.functionSignature(expected); typed {
 				if !c.sameFunctionType(expected, actual) {
 					slot++

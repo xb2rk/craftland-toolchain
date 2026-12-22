@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	wire "craftland/compiler/internal/compwire"
+	"craftland/compiler/internal/syntax"
 )
 
 func carrierMirrorFixture() *builtinSymbol {
@@ -104,7 +105,7 @@ func TestEnumLiteralCarrierViaRegistry(t *testing.T) {
 }
 
 func TestEnumValuesDecodeViaRegistry(t *testing.T) {
-	strDecl := Decl{Kind: "enum", Members: []Member{
+	strDecl := syntax.Decl{Kind: "enum", Members: []syntax.Member{
 		{Name: "A", InitText: `"a"`}, {Name: "B", InitText: `"b"`},
 	}}
 	values, itemType, valid := enumValues(strDecl)
@@ -113,14 +114,14 @@ func TestEnumValuesDecodeViaRegistry(t *testing.T) {
 		t.Fatalf("string enum decode = %+v type=%d valid=%v", values, itemType, valid)
 	}
 
-	colorDecl := Decl{Kind: "enum", Members: []Member{{Name: "C", InitText: "#ff0000"}}}
+	colorDecl := syntax.Decl{Kind: "enum", Members: []syntax.Member{{Name: "C", InitText: "#ff0000"}}}
 	values, itemType, valid = enumValues(colorDecl)
 	wantColor, _ := parseColorLiteral("#ff0000")
 	if !valid || itemType != scalarColor || len(values) != 1 || values[0].integer != wantColor {
 		t.Fatalf("Color enum decode = %+v type=%d valid=%v", values, itemType, valid)
 	}
 
-	intDecl := Decl{Kind: "enum", Members: []Member{
+	intDecl := syntax.Decl{Kind: "enum", Members: []syntax.Member{
 		{Name: "A", InitText: "5"}, {Name: "B"}, {Name: "C"},
 	}}
 	values, itemType, valid = enumValues(intDecl)
@@ -129,14 +130,14 @@ func TestEnumValuesDecodeViaRegistry(t *testing.T) {
 		t.Fatalf("int enum decode = %+v type=%d valid=%v", values, itemType, valid)
 	}
 
-	boolDecl := Decl{Kind: "enum", Members: []Member{{Name: "T", InitText: "true"}}}
+	boolDecl := syntax.Decl{Kind: "enum", Members: []syntax.Member{{Name: "T", InitText: "true"}}}
 	values, itemType, valid = enumValues(boolDecl)
 	if !valid || itemType != scalarBool || len(values) != 1 ||
 		values[0].literal != "true" || values[0].carrier != "bool" {
 		t.Fatalf("bool enum decode = %+v type=%d valid=%v", values, itemType, valid)
 	}
 
-	mixed := Decl{Kind: "enum", Members: []Member{
+	mixed := syntax.Decl{Kind: "enum", Members: []syntax.Member{
 		{Name: "A", InitText: "1"}, {Name: "B", InitText: `"x"`},
 	}}
 	if _, _, valid := enumValues(mixed); valid {

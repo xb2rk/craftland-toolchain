@@ -143,11 +143,11 @@ func TestParseCacheSkipsParseErrorsAndBadEntries(t *testing.T) {
 
 	// Truncated and trailing-data entries are rejected and removed.
 	tree := &syntax.Node{Kind: syntax.KindSourceFile, Children: []*syntax.Node{{Kind: syntax.KindNone, Tok: "x", TokType: syntax.TokKind(1), Channel: 0, Line: 1, Col: 0}}}
-	fi := &FileIndex{
+	fi := &syntax.FileIndex{
 		Path:         "Test.fcg",
 		RefNames:     []string{"x"},
-		sourceDigest: "digest",
-		graphTree:    tree,
+		SourceDigest: "digest",
+		GraphTree:    tree,
 	}
 	entry, err := encodeParseCacheEntry("digest", "scope", fi, tree)
 	if err != nil {

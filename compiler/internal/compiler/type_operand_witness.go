@@ -28,13 +28,13 @@ func typeOperandPlans(idx *ProjectIndex, bs *builtinSymbol, editor *editorSnapsh
 	for _, file := range idx.Order {
 		fi := idx.Files[file]
 		binder := graphCtx{idx: idx, bs: bs, alloc: alloc, file: file}
-		if kind := localTypeLiteralKind(&binder, fi.graphTree); kind != noLocalTypeLiteral {
+		if kind := localTypeLiteralKind(&binder, fi.GraphTree); kind != noLocalTypeLiteral {
 			graphWitnesses[file] = true
 			replayAll = replayAll || kind == structuralTypeLiteral
 		}
 		for _, d := range fi.Decls {
-			if d.Kind != "graph" && slices.ContainsFunc(d.Members, func(m Member) bool {
-				return localTypeLiteralKind(&binder, m.initNode) != noLocalTypeLiteral
+			if d.Kind != "graph" && slices.ContainsFunc(d.Members, func(m syntax.Member) bool {
+				return localTypeLiteralKind(&binder, m.InitNode) != noLocalTypeLiteral
 			}) {
 				assemblyWitnesses[file] = true
 				break
@@ -72,10 +72,10 @@ func typeOperandPlans(idx *ProjectIndex, bs *builtinSymbol, editor *editorSnapsh
 	var graphs []*boundGraph
 	for _, file := range idx.Order {
 		fi := idx.Files[file]
-		if fi.graphTree == nil || !replayAll && !graphWitnesses[file] {
+		if fi.GraphTree == nil || !replayAll && !graphWitnesses[file] {
 			continue
 		}
-		bg := bindGraphFile(fi, fi.graphTree, alloc, bs, idx)
+		bg := bindGraphFile(fi, fi.GraphTree, alloc, bs, idx)
 		if bg == nil || bg.invalid {
 			return nil, nil, fmt.Errorf("%s: unable to bind graph for typeof witness", file)
 		}

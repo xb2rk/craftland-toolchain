@@ -20,7 +20,7 @@ package compiler
 // range is fail-closed through Exceeded.
 //
 // Spaces: types (defineType/enum/tuple/alias/funcpoint/component/
-// graph names), props (component fields as Owner.Member, matching
+// graph names), props (component fields as Owner.syntax.Member, matching
 // stock PropNameIndex keying), events (defineEvent + header-declared
 // events), and derived/runtime types created during the symbol phase.
 // Function/local IDs are out of scope for this slice.
@@ -231,12 +231,12 @@ func allocateWithEditor(idx *ProjectIndex, seed uint64, e *editorSnapshot) *allo
 				switch m.Kind {
 				case "field", "tuple-field":
 					// Stock PropNameIndex covers component fields only
-					// (Owner.Member); graph fields are locals, not props.
+					// (Owner.syntax.Member); graph fields are locals, not props.
 					if m.Name != "" && (d.Kind == "component" || (d.Kind == "tuple" && res.Types[d.Name] != 0)) {
 						alloc(res.Props, "prop", d.Name+"."+m.Name, file)
 					}
 				case "event":
-					// Member events (listeners inside graphs) are not
+					// syntax.Member events (listeners inside graphs) are not
 					// allocated event IDs by stock; only header-declared
 					// top-level events are. Keep them out of Events.
 					_ = m

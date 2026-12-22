@@ -67,19 +67,19 @@ func (c *graphCtx) value(name string) (valueSymbol, bool) {
 
 type fieldTypeKey struct{ file, name string }
 
-func (c *graphCtx) graphMemberType(file, owner string, m *Member) sourceType {
-	if m.typeNode != nil {
-		return typeAt(m.typeNode, file)
+func (c *graphCtx) graphMemberType(file, owner string, m *syntax.Member) sourceType {
+	if m.TypeNode != nil {
+		return typeAt(m.TypeNode, file)
 	}
 	// Implicitly typed fields can contain any of the explicitly typed
 	// initializer forms. Use declaration syntax, including nested type arguments.
 	for _, shape := range []struct{ value, typ syntax.Kind }{{syntax.KindListV, syntax.KindListT}, {syntax.KindMapV, syntax.KindMapT}, {syntax.KindTupleV, syntax.KindDomainType}} {
-		if typ := findChild(unwrapTo(m.initNode, shape.value), shape.typ); typ != nil {
+		if typ := findChild(unwrapTo(m.InitNode, shape.value), shape.typ); typ != nil {
 			return typeAt(typ, file)
 		}
 	}
 	typ := sourceType{text: primitiveLiteralType(m.InitText), file: file}
-	if typ.text != "" || m.initNode == nil || c.fieldTypes == nil {
+	if typ.text != "" || m.InitNode == nil || c.fieldTypes == nil {
 		return typ
 	}
 	key := fieldTypeKey{file, m.Name}
@@ -91,7 +91,7 @@ func (c *graphCtx) graphMemberType(file, owner string, m *Member) sourceType {
 	c.fieldTypes[key] = typ
 	binder := *c
 	binder.file, binder.display, binder.owner, binder.scope = file, displayPath(file), owner, nil
-	if op, ok := binder.bindExpectedType(m.initNode, typ); ok {
+	if op, ok := binder.bindExpectedType(m.InitNode, typ); ok {
 		typ = op.source
 		typ.text = op.typ
 		if typ.file == "" {
@@ -125,7 +125,7 @@ const (
 type callable struct {
 	file, owner, name, position, result string
 	graphID                             string
-	params                              []Param
+	params                              []syntax.Param
 	apiID                               uint64
 	builtin                             bool
 	async                               bool

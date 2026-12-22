@@ -7,7 +7,7 @@ import (
 	"craftland/compiler/internal/syntax"
 )
 
-func (c *graphCtx) aliasDeclaration(file, typ string) *Decl {
+func (c *graphCtx) aliasDeclaration(file, typ string) *syntax.Decl {
 	if d, ok := c.visibleDeclAt(file, "alias", typ); ok {
 		return d
 	}
@@ -54,7 +54,7 @@ func aliasNode(node *syntax.Node) (op, leaf string, children []*syntax.Node) {
 }
 
 func (c *graphCtx) aliasAccepts(file, typ string, v typedOperand) bool {
-	seen := map[*Decl]bool{}
+	seen := map[*syntax.Decl]bool{}
 	var accepts func(string, *syntax.Node) bool
 	accepts = func(at string, node *syntax.Node) bool {
 		op, leaf, children := aliasNode(node)
@@ -70,7 +70,7 @@ func (c *graphCtx) aliasAccepts(file, typ string, v typedOperand) bool {
 			if d := c.aliasDeclaration(at, leaf); d != nil && !seen[d] {
 				seen[d] = true
 				defer delete(seen, d)
-				return accepts(d.file, d.aliasExpr)
+				return accepts(d.File, d.AliasExpr)
 			}
 			return false
 		}
@@ -83,12 +83,12 @@ func (c *graphCtx) aliasAccepts(file, typ string, v typedOperand) bool {
 	}
 	if d := c.aliasDeclaration(file, typ); d != nil {
 		seen[d] = true
-		return accepts(d.file, d.aliasExpr)
+		return accepts(d.File, d.AliasExpr)
 	}
 	return false
 }
 
-func (c *emitCtx) emitAlias(d Decl) []*wire.Msg {
+func (c *emitCtx) emitAlias(d syntax.Decl) []*wire.Msg {
 	var entries []*wire.Msg
 	var emit func(*syntax.Node, uint64, string, string)
 	emit = func(node *syntax.Node, id uint64, name, site string) {
@@ -118,6 +118,6 @@ func (c *emitCtx) emitAlias(d Decl) []*wire.Msg {
 		}
 		entries = append(entries, m)
 	}
-	emit(d.aliasExpr, c.alloc.Types[d.Name], d.Name, d.file+"#"+d.Name)
+	emit(d.AliasExpr, c.alloc.Types[d.Name], d.Name, d.File+"#"+d.Name)
 	return entries
 }

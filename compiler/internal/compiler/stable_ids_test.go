@@ -1,23 +1,25 @@
 package compiler
 
+import "craftland/compiler/internal/syntax"
+
 import "testing"
 
 func TestStableSymbolIDsIndependentOfFileOrderAndAdditions(t *testing.T) {
-	mkFile := func(path string, decls ...Decl) *FileIndex {
-		return &FileIndex{Path: path, Decls: decls}
+	mkFile := func(path string, decls ...syntax.Decl) *syntax.FileIndex {
+		return &syntax.FileIndex{Path: path, Decls: decls}
 	}
-	baseDecls := func() []*FileIndex {
-		return []*FileIndex{
+	baseDecls := func() []*syntax.FileIndex {
+		return []*syntax.FileIndex{
 			mkFile("A.fcc",
-				Decl{Kind: "component", Name: "Widget", Members: []Member{{Kind: "field", Name: "Value", TypeText: "int"}}},
-				Decl{Kind: "enum", Name: "Mode", ElementType: "int", Members: []Member{{Kind: "enum-member", Name: "On"}}},
-				Decl{Kind: "event", Name: "Ping", Params: []Param{{Name: "v", Type: "int"}}},
+				syntax.Decl{Kind: "component", Name: "Widget", Members: []syntax.Member{{Kind: "field", Name: "Value", TypeText: "int"}}},
+				syntax.Decl{Kind: "enum", Name: "Mode", ElementType: "int", Members: []syntax.Member{{Kind: "enum-member", Name: "On"}}},
+				syntax.Decl{Kind: "event", Name: "Ping", Params: []syntax.Param{{Name: "v", Type: "int"}}},
 			),
-			mkFile("B.fcg", Decl{Kind: "graph", Name: "Game", IsStatic: true}),
+			mkFile("B.fcg", syntax.Decl{Kind: "graph", Name: "Game", IsStatic: true}),
 		}
 	}
-	mkIndex := func(files []*FileIndex) *ProjectIndex {
-		idx := &ProjectIndex{Files: map[string]*FileIndex{}}
+	mkIndex := func(files []*syntax.FileIndex) *ProjectIndex {
+		idx := &ProjectIndex{Files: map[string]*syntax.FileIndex{}}
 		for _, fi := range files {
 			idx.Files[fi.Path] = fi
 			idx.Order = append(idx.Order, fi.Path)
@@ -29,8 +31,8 @@ func TestStableSymbolIDsIndependentOfFileOrderAndAdditions(t *testing.T) {
 	reordered[0], reordered[1] = reordered[1], reordered[0]
 	b := allocate(mkIndex(reordered), 100017)
 	extra := append(baseDecls(), mkFile("Z.fcc",
-		Decl{Kind: "type", Name: "Added"},
-		Decl{Kind: "component", Name: "Other", Members: []Member{{Kind: "field", Name: "X", TypeText: "int"}}},
+		syntax.Decl{Kind: "type", Name: "Added"},
+		syntax.Decl{Kind: "component", Name: "Other", Members: []syntax.Member{{Kind: "field", Name: "X", TypeText: "int"}}},
 	))
 	c := allocate(mkIndex(extra), 100017)
 	if a.SeedEff != 100017 {

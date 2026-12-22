@@ -1,6 +1,7 @@
 package compiler
 
 import (
+	"craftland/compiler/internal/syntax"
 	"encoding/json"
 	"sort"
 	"strings"
@@ -151,7 +152,7 @@ func findTypeShape(idx *ProjectIndex, typ string) (typeShape, bool) {
 	if idx == nil {
 		return typeShape{}, false
 	}
-	var tuple *Decl
+	var tuple *syntax.Decl
 	for _, fi := range idx.Files {
 		for i, d := range fi.Decls {
 			if d.Kind != "tuple" || d.Name != typ {

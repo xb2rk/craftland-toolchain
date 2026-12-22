@@ -19,18 +19,18 @@ type propertyIR struct {
 
 // Bind declarations visible in this file. Reject duplicate allocation names
 // even when only one duplicate is imported, since the allocator keys by name.
-func (c *graphCtx) visibleDecl(kind, qualified string) (*Decl, bool) {
+func (c *graphCtx) visibleDecl(kind, qualified string) (*syntax.Decl, bool) {
 	return c.visibleDeclAt(c.file, kind, qualified)
 }
 
-func (c *graphCtx) visibleDeclAt(file, kind, qualified string) (*Decl, bool) {
+func (c *graphCtx) visibleDeclAt(file, kind, qualified string) (*syntax.Decl, bool) {
 	qualifier, name := qualifiedDeclaration(qualified)
 	if name == "" || strings.Contains(name, ".") {
 		return nil, false
 	}
 	registry := c.declarations()
 	from := registry.sourceModule(file)
-	var matched *Decl
+	var matched *syntax.Decl
 	declarations := 0
 	identicalVisible := true
 	for _, entry := range registry.entries[declarationKey{kind, name}] {
@@ -45,7 +45,7 @@ func (c *graphCtx) visibleDeclAt(file, kind, qualified string) (*Decl, bool) {
 		if matched == nil {
 			matched = d
 		} else if kind != "event" || d.Platform != matched.Platform || d.SigHash != matched.SigHash ||
-			!c.sameParamTypes(d.Params, d.file, matched.Params, matched.file) {
+			!c.sameParamTypes(d.Params, d.File, matched.Params, matched.File) {
 			identicalVisible = false
 		}
 	}
@@ -89,10 +89,10 @@ func (c *graphCtx) bindProperty(expr *syntax.Node) (propertyIR, bool) {
 	}
 	field := fields[0]
 	pos := c.pos(expr.Children[1])
-	c.checkPlatform(field.platform, d.Name+"."+name, pos)
+	c.checkPlatform(field.Platform, d.Name+"."+name, pos)
 	c.recordBoundProperty(c.alloc.Types[d.Name], id)
-	return propertyIR{component: d.Name, member: name, source: sourceType{field.TypeText, d.file, field.typeNode}, position: pos, id: id,
-		receiver: host, readOnly: field.readOnly}, true
+	return propertyIR{component: d.Name, member: name, source: sourceType{field.TypeText, d.File, field.TypeNode}, position: pos, id: id,
+		receiver: host, readOnly: field.ReadOnly}, true
 }
 
 func (c *graphCtx) bindEditorProperty(owner, name, pos string, host typedOperand) (propertyIR, bool) {
@@ -122,8 +122,8 @@ func (c *graphCtx) bindEditorProperty(owner, name, pos string, host typedOperand
 	var readOnly bool
 	if d, ok := registry.external(p.library, editorDeclaration, "component", p.component, false); ok {
 		if fields := registry.members[d][declarationKey{"field", name}]; len(fields) == 1 {
-			c.checkPlatform(fields[0].platform, p.component+"."+p.name, pos)
-			readOnly = fields[0].readOnly
+			c.checkPlatform(fields[0].Platform, p.component+"."+p.name, pos)
+			readOnly = fields[0].ReadOnly
 		}
 	}
 	c.recordBoundProperty(p.owner, p.id)
@@ -198,7 +198,7 @@ func (c *graphCtx) entityComponentAssignable(file, want, actual string) bool {
 		}
 		bases := c.bs.componentBases[name]
 		if d, ok := c.visibleDeclAt(at, "component", name); ok {
-			at, bases = d.file, d.componentBases
+			at, bases = d.File, d.ComponentBases
 		}
 		for _, base := range bases {
 			if extends(at, base) {
@@ -268,8 +268,8 @@ func (c *graphCtx) bindEvent(qualifier, name string) (listenerSignature, bool) {
 		qualified = qualifier + "." + name
 	}
 	if d, ok := c.visibleDecl("event", qualified); ok {
-		id := c.alloc.eventID(d.file, d.Name)
-		file := d.file
+		id := c.alloc.eventID(d.File, d.Name)
+		file := d.File
 		if file == "" {
 			file = c.file
 		}
@@ -284,6 +284,6 @@ func (c *graphCtx) bindEvent(qualifier, name string) (listenerSignature, bool) {
 	if !found {
 		return listenerSignature{}, false
 	}
-	sig, found := e.events[editorSymbolSite(d.file, name)]
+	sig, found := e.events[editorSymbolSite(d.File, name)]
 	return sig, found
 }

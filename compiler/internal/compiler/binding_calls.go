@@ -29,7 +29,7 @@ func (c *graphCtx) callCandidates(s callSyntax) []callable {
 			for _, m := range decl.Members {
 				if m.Kind == "func" && m.Name == s.name {
 					found = append(found, callable{file: target.Path, owner: decl.Name, name: m.Name, position: fmt.Sprintf("%s:%d:%d", displayPath(target.Path), m.Line, m.Col),
-						params: m.Params, result: m.Result, async: m.IsAsync, graphID: gid, resultType: m.resultNode})
+						params: m.Params, result: m.Result, async: m.IsAsync, graphID: gid, resultType: m.ResultNode})
 				}
 			}
 			return found
@@ -61,7 +61,7 @@ func (c *graphCtx) callCandidates(s callSyntax) []callable {
 		for _, m := range d.Members {
 			if m.Kind == "func" && m.Name == s.name {
 				local = append(local, callable{file: c.file, owner: d.Name, name: m.Name,
-					position: fmt.Sprintf("%s:%d:%d", c.display, m.Line, m.Col), params: m.Params, result: m.Result, async: m.IsAsync, resultType: m.resultNode})
+					position: fmt.Sprintf("%s:%d:%d", c.display, m.Line, m.Col), params: m.Params, result: m.Result, async: m.IsAsync, resultType: m.ResultNode})
 			}
 		}
 	}
@@ -74,7 +74,7 @@ func (c *graphCtx) callCandidates(s callSyntax) []callable {
 // Resolve the package before considering argument conversions. In stock,
 // two imported modules exporting Length are ambiguous even when the
 // argument is valid for only one of their declarations.
-func (c *graphCtx) visibleBuiltinCalls(fi *FileIndex, name string) []callable {
+func (c *graphCtx) visibleBuiltinCalls(fi *syntax.FileIndex, name string) []callable {
 	candidates := c.bs.callables[name]
 	if len(candidates) < 2 {
 		return candidates
@@ -142,15 +142,15 @@ func (c *graphCtx) bindCall(s callSyntax) (callIR, bool) {
 			candidate = append([]typedOperand(nil), args...)
 			for _, gap := range unbound {
 				p := f.params[gap.index]
-				if value, ok := c.bindAfterType(ir.inputPrefix(candidate[:gap.index]), gap.node, sourceType{p.Type, f.file, p.typeNode}); ok {
+				if value, ok := c.bindAfterType(ir.inputPrefix(candidate[:gap.index]), gap.node, sourceType{p.Type, f.file, p.TypeNode}); ok {
 					candidate[gap.index] = value
 				}
 			}
 			for _, p := range f.params[len(args):] {
-				if p.defaultExpr == nil || p.IsOut {
+				if p.DefaultExpr == nil || p.IsOut {
 					break
 				}
-				value, ok := c.bindExpectedOperand(p.defaultExpr, p.Type)
+				value, ok := c.bindExpectedOperand(p.DefaultExpr, p.Type)
 				if !ok || (value.literal == "" && !value.isNil) {
 					break
 				}
@@ -185,7 +185,7 @@ func (c *graphCtx) bindCall(s callSyntax) (callIR, bool) {
 			if ir.operands[i].outName != "" {
 				p := ir.target.params[i]
 				ir.operands[i].typ = p.Type
-				ir.operands[i].source = sourceType{p.Type, ir.target.file, p.typeNode}
+				ir.operands[i].source = sourceType{p.Type, ir.target.file, p.TypeNode}
 			}
 		}
 		if !c.validCallOutputs(ir) {

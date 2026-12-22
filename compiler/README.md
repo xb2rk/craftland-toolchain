@@ -26,7 +26,7 @@ compiler/
    ├─ snapshot/              # đọc/chuẩn hóa input, hash, verify drift
    ├─ generation/            # toolchain/registry/EditorGen bindings + hash helpers
    ├─ pathutil/              # path/hash tiện ích nội bộ
-   ├─ syntax/                # typed AST (Node/Kind/TokKind, D-049): lõi V2-1; index/bind chuyển dần ở V2-1b/V2-3
+   ├─ syntax/                # typed AST + index model (Node/Kind/TokKind/Decl/FileIndex, D-049, V2-3a)
    ├─ parser/                # grammar + antlr runtime (vendored) + lexer/gen (generated; chỉ đổi import path khi regen)
    ├─ parallel/              # worker pool tất định không mang type compiler (D-047)
    ├─ compiler/              # index + bind/HIR + alloc + emit trên syntax.Node (V2-1b xong), L1/L2 cache, manifest, api; zone move theo D-048

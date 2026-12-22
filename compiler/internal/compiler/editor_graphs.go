@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	wire "craftland/compiler/internal/compwire"
+	"craftland/compiler/internal/syntax"
 )
 
 type editorGraphSymbol struct {
@@ -28,7 +29,7 @@ type editorGraph struct {
 
 // EditorGen serializes external registration IDs separately from the
 // exported names and types in its FCC. Pair each field by declaration.
-func (e *editorSnapshot) pairGraphDeclarations(library string, declarations map[string]Decl, symbols []editorGraphSymbol) error {
+func (e *editorSnapshot) pairGraphDeclarations(library string, declarations map[string]syntax.Decl, symbols []editorGraphSymbol) error {
 	for _, symbol := range symbols {
 		decl, declared := declarations[symbol.Name]
 		if !declared {

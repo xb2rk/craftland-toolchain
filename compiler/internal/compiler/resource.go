@@ -143,7 +143,7 @@ func (c *graphCtx) componentType(text string) uint64 {
 		}
 		if id == 0 {
 			if d, ok := c.declarations().external(c.file, builtinDeclaration, "component", text, true); ok {
-				id = c.bs.componentMirror[d.file][name].ID
+				id = c.bs.componentMirror[d.File][name].ID
 			}
 			if id == 0 && qualifier == "" && c.bs.components[name] {
 				id = c.bs.TypesByName[name]
@@ -283,7 +283,7 @@ func (c *graphCtx) namedTypeID(file, typ string) (uint64, bool) {
 	}
 	r := c.declarations()
 	if d, ok := r.external(file, builtinDeclaration, "enum", typ, true); ok {
-		if id := c.bs.EnumsByFile[d.file][name]; id != 0 {
+		if id := c.bs.EnumsByFile[d.File][name]; id != 0 {
 			return id, true
 		}
 	}
@@ -297,7 +297,7 @@ func (c *graphCtx) namedTypeID(file, typ string) (uint64, bool) {
 		return 0, name == "object"
 	}
 	if d, ok := r.external(file, builtinDeclaration, "component", typ, false); ok {
-		id := c.bs.componentMirror[d.file][name].ID
+		id := c.bs.componentMirror[d.File][name].ID
 		return id, id != 0
 	}
 	for _, kind := range [...]string{"type", "alias"} {
