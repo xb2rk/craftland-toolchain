@@ -101,29 +101,43 @@ func firstDiff(want, got string) string {
 }
 
 var equivSnippets = map[string]string{
-	"call-stmt":       "graph G { func f() { foo(a, b); } }",
-	"start-call":      "graph G { func f() { start foo(a); } }",
-	"modify":          "graph G { func f() { x = 1; x += 2; x++; } }",
-	"funcpoint":       "graph G { func f() { x = func() string { return \"\"; }; } }",
-	"generic-vs-less": "graph G { func f() { if a < b > c { } } }",
-	"generic-call":    "graph G { func f() { var x = a<List<int>>(1); } }",
-	"generic2":        "graph G { func f() { var x = a.b<int>(1); } }",
-	"generic3":        "graph G { func f() { var x = a<int>; } }",
-	"braces-empty":    "graph G { func f() { var a = {}; } }",
-	"braces-list":     "graph G { func f() { var a = {1, 2}; } }",
-	"braces-map":      "graph G { func f() { var a = {\"k\": 1}; } }",
-	"braces-tuple":    "graph G { func f() { var a = {x = 1}; } }",
-	"tuple-type":      "graph G { func f() { var a = MyTuple{x = 1}; } }",
-	"chain":           "graph G { func f() { var a = x.b[0].c(d)[1]; } }",
-	"neg-numbers":     "graph G { func f() { var a = -5; var b = -0x1F; var c = -1.5; } }",
-	"typeof":          "graph G { func f() { var t = typeof(int); } }",
-	"out-proper":      "graph G { func f() { foo(out var x, 1); } }",
-	"cast":            "graph G { func f() { var x = a as int; } }",
-	"cast-chain":      "graph G { func f() { var x = a as int as string; } }",
-	"empty-graph":     "graph G {}",
-	"locstr":          "graph G { func f() { var s = LocString { \"k\", {\"a\"} }; } }",
-	"semi-variants":   "graph G { func f() { ; x = 1;;\n y = 2 } }",
-	"for-forms":       "graph G { func f() { for i = 0, 10 { } for k, v in xs { } } }",
+	"call-stmt":             "graph G { func f() { foo(a, b); } }",
+	"start-call":            "graph G { func f() { start foo(a); } }",
+	"modify":                "graph G { func f() { x = 1; x += 2; x++; } }",
+	"funcpoint":             "graph G { func f() { x = func() string { return \"\"; }; } }",
+	"generic-vs-less":       "graph G { func f() { if a < b > c { } } }",
+	"generic-call":          "graph G { func f() { var x = a<List<int>>(1); } }",
+	"generic2":              "graph G { func f() { var x = a.b<int>(1); } }",
+	"generic3":              "graph G { func f() { var x = a<int>; } }",
+	"braces-empty":          "graph G { func f() { var a = {}; } }",
+	"braces-list":           "graph G { func f() { var a = {1, 2}; } }",
+	"braces-map":            "graph G { func f() { var a = {\"k\": 1}; } }",
+	"braces-tuple":          "graph G { func f() { var a = {x = 1}; } }",
+	"tuple-type":            "graph G { func f() { var a = MyTuple{x = 1}; } }",
+	"chain":                 "graph G { func f() { var a = x.b[0].c(d)[1]; } }",
+	"neg-numbers":           "graph G { func f() { var a = -5; var b = -0x1F; var c = -1.5; } }",
+	"typeof":                "graph G { func f() { var t = typeof(int); } }",
+	"out-proper":            "graph G { func f() { foo(out var x, 1); } }",
+	"cast":                  "graph G { func f() { var x = a as int; } }",
+	"cast-chain":            "graph G { func f() { var x = a as int as string; } }",
+	"empty-graph":           "graph G {}",
+	"locstr":                "graph G { func f() { var s = LocString { \"k\", {\"a\"} }; } }",
+	"semi-variants":         "graph G { func f() { ; x = 1;;\n y = 2 } }",
+	"for-forms":             "graph G { func f() { for i = 0, 10 { } for k, v in xs { } } }",
+	"hdr-funcpoint":         "define Widget : func(int) int\n",
+	"hdr-alias-decorator":   "[tag]\nalias MyInt = int\n",
+	"hdr-enum-elem-decor":   "enum E {\n [tag]\n A\n}\n",
+	"hdr-component-bridge":  "[bridging]\ncomponent C {\n X int\n}\n",
+	"hdr-component-combine": "[combine int]\ncomponent C {\n X int\n}\n",
+	"hdr-func-decorator":    "[tag]\nfunc Foo(int a)\n",
+	"hdr-declare-graph":     "declare graph G {\n P int\n func F()\n}\n",
+	"anon-local":            "graph G { func f() { var g = func() int { return 1 }; } }",
+	"hdr-tuple":             "tuple Pair {\n A int\n B string\n}\n",
+	"graph-import-part":     "import Foo as Bar from \"./foo.fcc\"\ngraph G {}",
+	"hdr-identlit":          "component C {\n X int = Color.Red\n}\n",
+	"color-lit":             "graph G { func f() { var c = #FF0000; } }",
+	"vector-lit":            "graph G { func f() { var v = Vector3{1, 2, 3}; } }",
+	"entity-type":           "graph G { func f() { var e entity<Player>; } }",
 }
 
 func runEquiv(t *testing.T, items map[string]string, files []string) {
@@ -158,6 +172,78 @@ func TestHandParserMatchesANTLRFixtures(t *testing.T) {
 	files := collectSources(t, []string{filepath.Join("..", "..", "testdata", "fixtures")})
 	runEquiv(t, equivSnippets, files)
 	t.Logf("fixtures+snippets equal (%d files, %d snippets)", len(files), len(equivSnippets))
+}
+
+// kindCoverageAllowlist lists grammar kinds legitimately absent from
+// the fixture+project corpus, with reasons. Anything else missing is
+// a coverage hole: new grammar rules must add fixtures exercising
+// them before they can merge.
+var kindCoverageAllowlist = map[syntax.Kind]string{}
+
+// TestKindCoverageAcrossCorpus walks hand-parsed trees over fixtures
+// (and project Assets when FC_EQUIV_PROJECTS_ROOT is set) and asserts
+// every grammar kind is exercised or allowlisted.
+func TestKindCoverageAcrossCorpus(t *testing.T) {
+	roots := []string{filepath.Join("..", "..", "testdata", "fixtures")}
+	if projRoot := os.Getenv("FC_EQUIV_PROJECTS_ROOT"); projRoot != "" {
+		names := map[string]bool{}
+		for _, n := range strings.Split(os.Getenv("FC_EQUIV_PROJECTS"), ",") {
+			if n = strings.TrimSpace(n); n != "" {
+				names[n] = true
+			}
+		}
+		entries, err := os.ReadDir(projRoot)
+		if err != nil {
+			t.Fatalf("FC_EQUIV_PROJECTS_ROOT: %v", err)
+		}
+		for _, e := range entries {
+			if !e.IsDir() || (len(names) > 0 && !names[e.Name()]) {
+				continue
+			}
+			assets := filepath.Join(projRoot, e.Name(), "Assets")
+			if st, err := os.Stat(assets); err == nil && st.IsDir() {
+				roots = append(roots, assets)
+			}
+		}
+	}
+	files := collectSources(t, roots)
+	covered := map[syntax.Kind]bool{}
+	var walk func(n *syntax.Node)
+	walk = func(n *syntax.Node) {
+		if n == nil {
+			return
+		}
+		if n.Kind >= 0 {
+			covered[n.Kind] = true
+		}
+		for _, c := range n.Children {
+			walk(c)
+		}
+	}
+	for _, f := range files {
+		data, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		root, _ := handParse(string(data))
+		walk(root)
+	}
+	for _, src := range equivSnippets {
+		root, _ := handParse(src)
+		walk(root)
+	}
+	var missing []string
+	for k := syntax.Kind(0); k < syntax.KindCount; k++ {
+		if !covered[k] {
+			if _, ok := kindCoverageAllowlist[k]; !ok {
+				missing = append(missing, fmt.Sprintf("%s (%d)", k.String(), int(k)))
+			}
+		}
+	}
+	if len(missing) > 0 {
+		t.Fatalf("grammar kinds not exercised by corpus (%d files): %s", len(files), strings.Join(missing, ", "))
+	}
+	t.Logf("kind coverage complete over %d files (allowlisted: %d)", len(files), len(kindCoverageAllowlist))
 }
 
 // TestHandParserMatchesANTLRProjects compares hand vs ANTLR trees on
