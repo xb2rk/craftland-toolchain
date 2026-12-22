@@ -148,6 +148,7 @@ func GenerateBundle(in BundleInput) (*Builder, error) {
 	modules := map[string]bool{}
 	var elements = map[uint64]map[any]bool{}
 	imports := map[string][]string{}
+	moduleImports := map[string][]string{}
 	for _, file := range idx.Order {
 		if err := ctx.Err(); err != nil {
 			return b, err
@@ -170,6 +171,7 @@ func GenerateBundle(in BundleInput) (*Builder, error) {
 				imports[file] = append(imports[file], gid)
 			case im.Module.Path != "":
 				modules[strings.TrimSuffix(im.Module.Path, ".fcc")] = true
+				moduleImports[file] = append(moduleImports[file], im.Module.Path)
 			case im.Import.Target == pathBase(im.Import.Target):
 				b.Diagnostics[file+":unproved import:"+im.Import.Target] = true
 			default:
@@ -227,12 +229,14 @@ func GenerateBundle(in BundleInput) (*Builder, error) {
 		slices.Sort(edges)
 		b.manifest.ScriptDepend[id] = DependencyRow{Scripts: slices.Compact(edges)}
 	}
-	// Build the stable symbol/interface digest once. Logic-only graph body
-	// edits keep this digest unchanged while changing only the edited graph's
-	// source digest, so unchanged graphs can be served from L2.
-	cacheDigest := ""
+	// Build stable digests once. Logic-only graph body edits keep this
+	// unchanged while changing only the edited graph's source digest.
+	// The global digest captures environment/decl semantics; per-graph dep
+	// digest captures only imported assembly bytes so unrelated assembly edits
+	// do not invalidate unrelated graphs (fail-closed: any global change still misses).
+	globalDigest := ""
 	if graphCache != nil {
-		cacheDigest = L2InterfaceDigest(identity, e, roles, idx, b.Alloc, b.assemblyBytes)
+		globalDigest = L2GlobalDigest(identity, e, roles, idx, b.Alloc)
 	}
 
 	// First pass: list graph files with cache keys, load/decode/validate in
@@ -253,6 +257,8 @@ func GenerateBundle(in BundleInput) (*Builder, error) {
 		}
 		item := graphPlanItem{file: file, fi: fi, job: -1}
 		if graphCache != nil {
+			depDigest := L2AssemblyDepDigest(b.assemblyBytes, moduleImports[file])
+			cacheDigest := globalDigest + "\x00" + depDigest
 			item.key = graphCacheKey(cacheDigest, file, fi.SourceDigest)
 		}
 		items = append(items, item)
@@ -261,6 +267,8 @@ func GenerateBundle(in BundleInput) (*Builder, error) {
 		lookupWorkers := min(max(1, workers), len(items))
 		parallel.ForContext(ctx, lookupWorkers, len(items), func(_, i int) {
 			item := &items[i]
+			depDigest := L2AssemblyDepDigest(b.assemblyBytes, moduleImports[item.file])
+			cacheDigest := globalDigest + "\x00" + depDigest
 			entry, ok := graphCache.LoadGraph(item.key, item.file, item.fi.SourceDigest, cacheDigest)
 			if !ok {
 				return
@@ -517,6 +525,8 @@ func GenerateBundle(in BundleInput) (*Builder, error) {
 			for _, t := range item.bg.Derived {
 				derived = append(derived, t)
 			}
+			depDigest := L2AssemblyDepDigest(b.assemblyBytes, moduleImports[file])
+			cacheDigest := globalDigest + "\x00" + depDigest
 			pendingStores = append(pendingStores, l2PendingStore{
 				key: item.key,
 				entry: &GraphCacheEntry{
@@ -684,14 +694,13 @@ func EditorAllocInput(e *loader.EditorSnapshot) *alloc.Editor {
 	return out
 }
 
-// l2InterfaceDigest hashes every input other than graph bodies that can
-// affect lowering of an unchanged graph: full build identity minus source
-// digests, declarations/signatures/positions, EditorGen and toolchain
-// hashes, dialect features, operand roles, element witnesses and generated
-// assembly interface bytes. Graph function/event BodyHash values are the
-// only excluded declaration field, which is exactly the logic-only boundary.
-func L2InterfaceDigest(identity contract.BundleIdentity, e *loader.EditorSnapshot, roles map[uint64]generation.OperandRole,
-	idx *bind.Index, alloc *alloc.Allocator, assemblyBytes map[string][]byte) string {
+// L2GlobalDigest hashes environment/decl inputs that can affect any graph:
+// build identity, EditorGen/toolchain/profile, dialect features, operand roles,
+// element witnesses and declarations (function bodies excluded). It does NOT
+// include assembly bytes; those are mixed per-graph via L2AssemblyDepDigest so
+// unrelated assembly edits do not invalidate unrelated graphs.
+func L2GlobalDigest(identity contract.BundleIdentity, e *loader.EditorSnapshot, roles map[uint64]generation.OperandRole,
+	idx *bind.Index, alloc *alloc.Allocator) string {
 	var w blobcodec.Writer
 	w.PutString(L2GraphCacheVersion)
 	w.PutString(L2AllocatorVersion)
@@ -743,11 +752,6 @@ func L2InterfaceDigest(identity contract.BundleIdentity, e *loader.EditorSnapsho
 		w.PutUvarint(id)
 		w.PutString(role.Space)
 		w.PutInt(role.Position)
-	}
-	for _, file := range blobcodec.SortedKeys(assemblyBytes) {
-		w.PutString(file)
-		sum := sha256.Sum256(assemblyBytes[file])
-		w.PutString(hex.EncodeToString(sum[:]))
 	}
 	if idx != nil {
 		for _, file := range idx.Order {
@@ -818,6 +822,44 @@ func L2InterfaceDigest(identity contract.BundleIdentity, e *loader.EditorSnapsho
 	}
 	sum := sha256.Sum256(w.Buf)
 	return hex.EncodeToString(sum[:])
+}
+
+// L2AssemblyDepDigest hashes the assembly bytes of the named modules imported
+// by a graph. Only these assemblies can affect that graph's lowering; unrelated
+// assembly edits must not invalidate the graph.
+func L2AssemblyDepDigest(assemblyBytes map[string][]byte, names []string) string {
+	if len(names) == 0 {
+		return ""
+	}
+	uniq := map[string]bool{}
+	for _, n := range names {
+		if n != "" {
+			uniq[n] = true
+		}
+	}
+	if len(uniq) == 0 {
+		return ""
+	}
+	keys := blobcodec.SortedKeys(uniq)
+	var w blobcodec.Writer
+	for _, name := range keys {
+		w.PutString(name)
+		b := assemblyBytes[name]
+		sum := sha256.Sum256(b)
+		w.PutString(hex.EncodeToString(sum[:]))
+	}
+	h := sha256.Sum256(w.Buf)
+	return hex.EncodeToString(h[:])
+}
+
+// L2InterfaceDigest hashes every input other than graph bodies that can
+// affect lowering of an unchanged graph. It is the conservative full-project
+// digest (global env/decls + all assembly bytes) used by tests and diagnostics.
+func L2InterfaceDigest(identity contract.BundleIdentity, e *loader.EditorSnapshot, roles map[uint64]generation.OperandRole,
+	idx *bind.Index, alloc *alloc.Allocator, assemblyBytes map[string][]byte) string {
+	global := L2GlobalDigest(identity, e, roles, idx, alloc)
+	names := blobcodec.SortedKeys(assemblyBytes)
+	return global + "\x00" + L2AssemblyDepDigest(assemblyBytes, names)
 }
 
 // decodeL2GraphMessage decodes a cached canonical graph blob and verifies
