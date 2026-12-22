@@ -25,13 +25,16 @@ type typeOperandPlan struct {
 // Replay the bound source through the same wire projection. Only files with
 // generation-local typeof expressions need a witness. Stable builtin values
 // and the unresolved sentinel compare directly as wire integers.
-func typeOperandPlans(idx *syntax.ProjectIndex, bs *loader.BuiltinSymbol, editor *loader.EditorSnapshot, debug bool, workers int) (map[string]typeOperandPlan, bind.Bindings, error) {
-	alloc := alloc.AllocateWithEditor(alloc.Index{Files: idx.Files, Order: idx.Order}, editor.Profile.Symbol.Seed, emit.EditorAllocInput(editor))
-	alloc.Debug = debug
-	// The witness scan only reads the index/editor/allocator views, so
-	// files scan in parallel into per-index slots and merge afterwards.
-	// (The emit replay below stays sequential: it interns into the shared
-	// allocator, which is not safe for concurrent use.)
+type witnessScan struct {
+	graph     map[string]bool
+	assembly  map[string]bool
+	replayAll bool
+}
+
+// scanTypeOperandWitnesses finds files with generation-local typeof
+// literals. It only reads index/editor/allocator views, so files scan
+// in parallel into per-index slots and merge afterwards.
+func scanTypeOperandWitnesses(idx *syntax.ProjectIndex, bs *loader.BuiltinSymbol, editor *loader.EditorSnapshot, al *alloc.Allocator, workers int) witnessScan {
 	nw := workers
 	if nw < 1 {
 		nw = 1
@@ -42,7 +45,7 @@ func typeOperandPlans(idx *syntax.ProjectIndex, bs *loader.BuiltinSymbol, editor
 	bidx := &bind.Index{Files: idx.Files, Order: idx.Order}
 	binders := make([]bind.GraphCtx, nw)
 	for i := range binders {
-		binders[i] = bind.GraphCtx{Editor: editor, Idx: bidx, BS: bs, Alloc: alloc}
+		binders[i] = bind.GraphCtx{Editor: editor, Idx: bidx, BS: bs, Alloc: al}
 	}
 	type scanResult struct{ graph, assembly, structural bool }
 	scans := make([]scanResult, len(idx.Order))
@@ -63,18 +66,93 @@ func typeOperandPlans(idx *syntax.ProjectIndex, bs *loader.BuiltinSymbol, editor
 			}
 		}
 	})
-	graphWitnesses := map[string]bool{}
-	assemblyWitnesses := map[string]bool{}
-	replayAll := false
+	scan := witnessScan{graph: map[string]bool{}, assembly: map[string]bool{}}
 	for j, file := range idx.Order {
 		if scans[j].graph {
-			graphWitnesses[file] = true
-			replayAll = replayAll || scans[j].structural
+			scan.graph[file] = true
+			scan.replayAll = scan.replayAll || scans[j].structural
 		}
 		if scans[j].assembly {
-			assemblyWitnesses[file] = true
+			scan.assembly[file] = true
 		}
 	}
+	return scan
+}
+
+var errCapturedIncomplete = fmt.Errorf("captured type-operand plans incomplete")
+
+// typeOperandPlansCaptured binds typeof witnesses from plans captured
+// during the compile that produced src, without replaying emission.
+// It returns errCapturedIncomplete when a witness file has no captured
+// plan (e.g. its graph was served from the L2 cache), letting the
+// caller fall back to the replay path.
+func typeOperandPlansCaptured(src *ParitySourceIndex, bs *loader.BuiltinSymbol, editor *loader.EditorSnapshot, debug bool, workers int) (map[string]typeOperandPlan, bind.Bindings, error) {
+	idx := src.index
+	al := alloc.AllocateWithEditor(alloc.Index{Files: idx.Files, Order: idx.Order}, editor.Profile.Symbol.Seed, emit.EditorAllocInput(editor))
+	al.Debug = debug
+	scan := scanTypeOperandWitnesses(idx, bs, editor, al, workers)
+	plans := map[string]typeOperandPlan{}
+	for file := range scan.assembly {
+		plan, ok := src.plans[file]
+		if !ok || plan.schema != "Assembly" {
+			return nil, nil, errCapturedIncomplete
+		}
+		plans[file] = plan
+	}
+	for file := range scan.graph {
+		plan, ok := src.plans[file]
+		if !ok || plan.schema != "Graph" {
+			return nil, nil, errCapturedIncomplete
+		}
+		plans[file] = plan
+	}
+	refs, err := buildTypeOperandRefs(src.snapTypes, src.snapProps, src.snapDerived, editor, bs)
+	if err != nil {
+		return nil, nil, err
+	}
+	return plans, refs, nil
+}
+
+// buildTypeOperandRefs builds the ID-to-name tables typeof witness
+// binding resolves expected IDs through: editor names, allocator
+// type/prop names, derived-table names, then generic-shape naming.
+func buildTypeOperandRefs(types, props map[string]uint64, derived map[string]alloc.DerivedType, editor *loader.EditorSnapshot, bs *loader.BuiltinSymbol) (bind.Bindings, error) {
+	refs := bind.Bindings{bind.TypeSpace: map[uint64]string{}, bind.PropSpace: map[uint64]string{}}
+	if err := bind.BindEditorIDs(refs, editor); err != nil {
+		return nil, err
+	}
+	for name, id := range types {
+		refs[bind.TypeSpace][id] = name
+	}
+	for name, id := range props {
+		refs[bind.PropSpace][id] = name
+	}
+	var structuralTypes []*wire.Msg
+	for _, typ := range derived {
+		if family := bind.AssemblyGenericFamily[typ.Kind]; family != 0 {
+			structuralTypes = append(structuralTypes, emit.AssemblyGeneric(typ.ID, family, typ.Parts))
+		} else {
+			refs[bind.TypeSpace][typ.ID] = bind.FuncDerivedBindingKey(typ.Key).Name
+		}
+	}
+	// Use the assembly shape reader to name resolved child IDs.
+	tree := wire.NewMsg(map[int][]any{wire.TypeTreeFieldTypeMap: wire.MsgsToAny(structuralTypes)})
+	typesMsg := wire.NewMsg(map[int][]any{wire.AssemblyFieldCustomTypeMap: wire.Sub(tree)})
+	if err := emit.BindAssemblyGenerics(map[string]*wire.Msg{"": typesMsg}, refs, bs); err != nil {
+		return nil, err
+	}
+	return refs, nil
+}
+
+func typeOperandPlans(idx *syntax.ProjectIndex, bs *loader.BuiltinSymbol, editor *loader.EditorSnapshot, debug bool, workers int) (map[string]typeOperandPlan, bind.Bindings, error) {
+	alloc := alloc.AllocateWithEditor(alloc.Index{Files: idx.Files, Order: idx.Order}, editor.Profile.Symbol.Seed, emit.EditorAllocInput(editor))
+	alloc.Debug = debug
+	// The emit replay below stays sequential: it interns into the shared
+	// allocator, which is not safe for concurrent use.
+	scan := scanTypeOperandWitnesses(idx, bs, editor, alloc, workers)
+	graphWitnesses := scan.graph
+	assemblyWitnesses := scan.assembly
+	replayAll := scan.replayAll
 	if len(graphWitnesses) == 0 && len(assemblyWitnesses) == 0 {
 		return nil, nil, nil
 	}
@@ -123,28 +201,8 @@ func typeOperandPlans(idx *syntax.ProjectIndex, bs *loader.BuiltinSymbol, editor
 	}
 	bind.PreInternAssemblyFieldTypes(&bind.Index{Files: idx.Files, Order: idx.Order}, alloc, editor, bs)
 	alloc.FreezeTypes()
-	refs := bind.Bindings{bind.TypeSpace: map[uint64]string{}, bind.PropSpace: map[uint64]string{}}
-	if err := bind.BindEditorIDs(refs, editor); err != nil {
-		return nil, nil, err
-	}
-	for name, id := range alloc.Types {
-		refs[bind.TypeSpace][id] = name
-	}
-	for name, id := range alloc.Props {
-		refs[bind.PropSpace][id] = name
-	}
-	var structuralTypes []*wire.Msg
-	for _, typ := range alloc.DerivedTable() {
-		if family := bind.AssemblyGenericFamily[typ.Kind]; family != 0 {
-			structuralTypes = append(structuralTypes, emit.AssemblyGeneric(typ.ID, family, typ.Parts))
-		} else {
-			refs[bind.TypeSpace][typ.ID] = bind.FuncDerivedBindingKey(typ.Key).Name
-		}
-	}
-	// Use the assembly shape reader to name resolved child IDs.
-	tree := wire.NewMsg(map[int][]any{wire.TypeTreeFieldTypeMap: wire.MsgsToAny(structuralTypes)})
-	types := wire.NewMsg(map[int][]any{wire.AssemblyFieldCustomTypeMap: wire.Sub(tree)})
-	if err := emit.BindAssemblyGenerics(map[string]*wire.Msg{"": types}, refs, bs); err != nil {
+	refs, err := buildTypeOperandRefs(alloc.Types, alloc.Props, alloc.DerivedTable(), editor, bs)
+	if err != nil {
 		return nil, nil, err
 	}
 	for _, bg := range graphs {

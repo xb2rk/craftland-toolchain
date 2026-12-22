@@ -21,6 +21,7 @@ import (
 	"sync"
 
 	"craftland/compiler/contract"
+	"craftland/compiler/internal/alloc"
 	"craftland/compiler/internal/bind"
 	"craftland/compiler/internal/blobcodec"
 	engine "craftland/compiler/internal/compiler"
@@ -58,6 +59,13 @@ type ParitySourceIndex struct {
 	index     *syntax.ProjectIndex
 	identity  contract.BundleIdentity
 	assetsDir string
+	// Captured typeof plans and allocator snapshot from the compile
+	// that produced this index (nil on cache-hit compiles whose
+	// graphs were reused); lets the comparator skip emission replay.
+	plans       map[string]typeOperandPlan
+	snapTypes   map[string]uint64
+	snapProps   map[string]uint64
+	snapDerived map[string]alloc.DerivedType
 }
 
 func (req ParityRequest) projectIndex() (*syntax.ProjectIndex, error) {
@@ -344,7 +352,19 @@ func CompareOutputs(req ParityRequest) (ParityReport, error) {
 	if candErr != nil {
 		return rep, candErr
 	}
-	plans, refs, err := typeOperandPlans(source, bs, editor, req.Debug, workers)
+	var plans map[string]typeOperandPlan
+	var refs bind.Bindings
+	if req.SourceIndex != nil && req.SourceIndex.plans != nil {
+		plans, refs, err = typeOperandPlansCaptured(req.SourceIndex, bs, editor, req.Debug, workers)
+		if err == errCapturedIncomplete {
+			// e.g. graphs served from the L2 cache carry no marks:
+			// fall back to the emission replay.
+			plans, refs, err = nil, nil, nil
+		}
+	}
+	if plans == nil {
+		plans, refs, err = typeOperandPlans(source, bs, editor, req.Debug, workers)
+	}
 	if err != nil {
 		return rep, fmt.Errorf("typeof witness: %w", err)
 	}
