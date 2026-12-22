@@ -283,7 +283,10 @@ func TestTamperMetadataMissingExtraAndStale(t *testing.T) {
 		}
 		other := sampleBundle(t, "other")
 		dir := mustEntryDir(t, s, b.Identity)
-		destroyed := filepath.Join(filepath.Dir(dir), other.Identity.Key)
+		destroyed := mustEntryDir(t, s, other.Identity)
+		if err := os.MkdirAll(filepath.Dir(destroyed), 0o755); err != nil {
+			t.Fatal(err)
+		}
 		if err := os.Rename(dir, destroyed); err != nil {
 			t.Fatal(err)
 		}

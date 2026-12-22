@@ -366,7 +366,7 @@ func Run(ctx context.Context, cfg Config) int {
 		DialectProfilesPath: resolveOptionalPath(cwd, cfg.Getenv("FC_WRAPPER_DIALECT_PROFILES")),
 		DialectID:           strings.TrimSpace(cfg.Getenv("FC_WRAPPER_DIALECT_ID")),
 	}
-	compileOptions := contract.CompileOptions{Workers: resolveWorkers(cfg, parsed.devWorkers), CacheDir: filepath.Join(cacheRoot, "l1")}
+	compileOptions := contract.CompileOptions{Workers: resolveWorkers(cfg, parsed.devWorkers), CacheDir: filepath.Join(cacheRoot, "v2", "inc")}
 	if mode == "shadow" {
 		if stock == "" {
 			fmt.Fprintln(cfg.Stderr, "fcwrap: stock compiler not found beside wrapper")
@@ -403,6 +403,15 @@ func Run(ctx context.Context, cfg Config) int {
 			event.IdentityKey = res.identity.Key
 			event.Producer = res.identity.Producer
 			event.ProducerVersion = res.identity.ProducerVersion
+			event.SourcesDigest = res.identity.SourcesDigest
+			event.EditorGenDigest = res.identity.EditorGenDigest
+			event.EditorStable = res.identity.EditorStable
+			event.EditorVolatile = res.identity.EditorVolatile
+			event.SourceCount = res.identity.SourceCount
+			event.EditorGenCount = res.identity.EditorGenFileCount
+			event.Debug = res.identity.Debug
+			event.Optimize = res.identity.Optimize
+			event.IdentityChanged = identityDiff(cacheRoot, res.identity)
 		}
 		if emitterErr != nil {
 			shadow.Status = "emitter-error"
@@ -487,6 +496,15 @@ func Run(ctx context.Context, cfg Config) int {
 		event.IdentityKey = res.identity.Key
 		event.Producer = res.identity.Producer
 		event.ProducerVersion = res.identity.ProducerVersion
+		event.SourcesDigest = res.identity.SourcesDigest
+		event.EditorGenDigest = res.identity.EditorGenDigest
+		event.EditorStable = res.identity.EditorStable
+		event.EditorVolatile = res.identity.EditorVolatile
+		event.SourceCount = res.identity.SourceCount
+		event.EditorGenCount = res.identity.EditorGenFileCount
+		event.Debug = res.identity.Debug
+		event.Optimize = res.identity.Optimize
+		event.IdentityChanged = identityDiff(cacheRoot, res.identity)
 	}
 	if err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {

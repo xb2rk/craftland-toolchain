@@ -1,11 +1,11 @@
 // Package cache implements the L3 exact-bundle artifact store shared by the
 // compiler tooling and the thin wrapper.
 //
-// Entries are namespaced by producer and producer version and addressed by
-// the full contract.BundleIdentity key. Restoring an entry verifies the
-// identity, producer namespace, proof digests and exact file set before
-// returning a bundle. Corrupt entries are removed and reported as errors so
-// callers can rebuild fail-closed.
+// Entries are addressed by the full contract.BundleIdentity key and stored
+// under <root>/v2/l3/<key-prefix>/<key>/.
+// Restoring an entry verifies the identity, producer namespace, proof digests
+// and exact file set before returning a bundle. Corrupt entries are removed
+// and reported as errors so callers can rebuild fail-closed.
 package cache
 
 import (
@@ -26,14 +26,15 @@ import (
 )
 
 const (
-	entryFormat    = "craftland-cache-l3-v1"
-	metadataName   = "entry.json"
-	filesDirName   = "files"
-	stringCollName = "StringCollection.json"
-	bundlesDirName = "bundles"
-	manifestName   = "ScriptManifest.json"
-	maxMetaSize    = 4 << 20
-	maxFileSize    = 512 << 20
+	entryFormat     = "craftland-cache-l3-v1"
+	metadataName    = "entry.json"
+	filesDirName    = "files"
+	stringCollName  = "StringCollection.json"
+	// Layout: <root>/v2/l3/<key[:2]>/<key>/...
+	l3DirName       = "v2/l3"
+	manifestName    = "ScriptManifest.json"
+	maxMetaSize     = 4 << 20
+	maxFileSize     = 512 << 20
 	// Entries accessed recently are protected from prune so an in-flight
 	// restore or a just-written entry is never deleted underneath its user.
 	recentUseGrace = 5 * time.Minute
@@ -84,8 +85,6 @@ func (s *Store) Get(want contract.BundleIdentity) (contract.VerifiedBundle, bool
 	if err != nil {
 		return contract.VerifiedBundle{}, false, err
 	}
-	// An absent key is a miss even if a writer publishes just after this
-	// check. Existing entries are read and repaired only under the lock.
 	if _, err := os.Stat(dir); os.IsNotExist(err) {
 		return contract.VerifiedBundle{}, false, nil
 	}
@@ -236,7 +235,7 @@ func (s *Store) entries() ([]cacheEntry, error) {
 	if s == nil {
 		return nil, fmt.Errorf("cache: nil store")
 	}
-	root := filepath.Join(s.root, bundlesDirName)
+	root := filepath.Join(s.root, l3DirName)
 	var out []cacheEntry
 	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
@@ -271,7 +270,7 @@ func (s *Store) entries() ([]cacheEntry, error) {
 			}
 			return err
 		}
-		out = append(out, cacheEntry{dir: path, bytes: size, mod: info.ModTime()})
+		out = append(out, cacheEntry{dir: filepath.Clean(path), bytes: size, mod: info.ModTime()})
 		return filepath.SkipDir
 	})
 	if err != nil {
@@ -435,8 +434,10 @@ func (s *Store) entryDir(id contract.BundleIdentity) (string, error) {
 			return "", fmt.Errorf("cache: invalid identity key")
 		}
 	}
-	return filepath.Join(s.root, bundlesDirName, id.Producer, id.ProducerVersion, id.Key), nil
+	return filepath.Join(s.root, l3DirName, id.Key[:2], id.Key), nil
 }
+
+
 
 func safeSegment(s string) bool {
 	if s == "" || s == "." || s == ".." {
