@@ -41,7 +41,7 @@ type declarationRegistry struct {
 	members map[*syntax.Decl]map[declarationKey][]*syntax.Member
 }
 
-func newDeclarationRegistry(idx *ProjectIndex, bs *loader.BuiltinSymbol, editor *editorSnapshot) *declarationRegistry {
+func newDeclarationRegistry(idx *ProjectIndex, bs *loader.BuiltinSymbol, editor *loader.EditorSnapshot) *declarationRegistry {
 	r := &declarationRegistry{
 		entries: map[declarationKey][]declarationEntry{},
 		imports: map[declarationModule][]declarationImport{},
@@ -82,19 +82,19 @@ func newDeclarationRegistry(idx *ProjectIndex, bs *loader.BuiltinSymbol, editor 
 		add(builtinDeclaration, bs.DeclarationFiles)
 	}
 	if editor != nil {
-		add(editorDeclaration, editor.declarationFiles)
+		add(editorDeclaration, editor.DeclarationFiles)
 	}
 	return r
 }
 
-func resolveDeclarationImport(idx *ProjectIndex, bs *loader.BuiltinSymbol, editor *editorSnapshot, from declarationModule, target string) declarationModule {
+func resolveDeclarationImport(idx *ProjectIndex, bs *loader.BuiltinSymbol, editor *loader.EditorSnapshot, from declarationModule, target string) declarationModule {
 	if from.origin == projectDeclaration && idx != nil {
 		if path := manifestImportTarget(from.path, target, idx); path != "" {
 			return declarationModule{projectDeclaration, path}
 		}
 	}
 	if target == pathBase(target) {
-		if editor != nil && (editor.declarationFiles[target] != nil || editor.files[target] != "") {
+		if editor != nil && (editor.DeclarationFiles[target] != nil || editor.Files[target] != "") {
 			return declarationModule{editorDeclaration, target}
 		}
 		if bs != nil && bs.Libraries[target] {
@@ -183,7 +183,7 @@ func (c *graphCtx) declarations() *declarationRegistry {
 	if c.idx != nil && c.idx.declarations != nil {
 		return c.idx.declarations
 	}
-	var editor *editorSnapshot
+	var editor *loader.EditorSnapshot
 	if c.alloc != nil {
 		editor = c.editor
 	}

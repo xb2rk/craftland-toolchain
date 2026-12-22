@@ -124,18 +124,18 @@ func TestEditorGenDiskCacheRoundTripCorruptAndTamper(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	contract := emitterContract{TupleAssembly: true, EnforcePlatform: true, IndexedUpdate: true}
-	salt := editorGenKeySalt(in.EditorGenFiles)
+	contract := loader.EmitterContract{TupleAssembly: true, EnforcePlatform: true, IndexedUpdate: true}
+	salt := loader.EditorGenKeySalt(in.EditorGenFiles)
 	disk := openParseCache(t.TempDir()).sub("_editorgen")
-	cold, err := loadEditorSnapshot(genCtx, contract, editorGen, disk, salt)
+	cold, err := loader.LoadEditorSnapshot(genCtx, contract, editorGen, disk, salt)
 	if err != nil {
 		t.Fatal(err)
 	}
-	key := editorDiskKey(genCtx, contract, salt)
+	key := loader.EditorDiskKey(genCtx, contract, salt)
 	if _, err := disk.Get(key); err != nil {
 		t.Fatalf("cold EditorGen load did not populate cache: %v", err)
 	}
-	warm, err := loadEditorSnapshot(genCtx, contract, editorGen, disk, salt)
+	warm, err := loader.LoadEditorSnapshot(genCtx, contract, editorGen, disk, salt)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -147,7 +147,7 @@ func TestEditorGenDiskCacheRoundTripCorruptAndTamper(t *testing.T) {
 	if err := os.WriteFile(disk.Path(key), []byte("corrupt"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	rebuilt, err := loadEditorSnapshot(genCtx, contract, editorGen, disk, salt)
+	rebuilt, err := loader.LoadEditorSnapshot(genCtx, contract, editorGen, disk, salt)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,24 +157,24 @@ func TestEditorGenDiskCacheRoundTripCorruptAndTamper(t *testing.T) {
 
 	// Even with a stale key salt, changed EditorGen files are re-verified
 	// before a cached snapshot is served.
-	if err := os.WriteFile(filepath.Join(editorGen, editorGenLibrary), []byte("// changed\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(editorGen, loader.EditorGenLibrary), []byte("// changed\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	changed, err := loadEditorSnapshot(genCtx, contract, editorGen, disk, salt)
+	changed, err := loader.LoadEditorSnapshot(genCtx, contract, editorGen, disk, salt)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if changed.files[editorGenLibrary] == cold.files[editorGenLibrary] {
+	if changed.Files[loader.EditorGenLibrary] == cold.Files[loader.EditorGenLibrary] {
 		t.Fatal("changed EditorGen library served stale cached snapshot")
 	}
 
 	// A changed salt or contract selects a distinct cache key.
-	if editorDiskKey(genCtx, contract, salt+"x") == key {
+	if loader.EditorDiskKey(genCtx, contract, salt+"x") == key {
 		t.Fatal("cache key ignored EditorGen file identity")
 	}
 	otherContract := contract
 	otherContract.EnforcePlatform = false
-	if editorDiskKey(genCtx, otherContract, salt) == key {
+	if loader.EditorDiskKey(genCtx, otherContract, salt) == key {
 		t.Fatal("cache key ignored emitter contract")
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"craftland/compiler/contract"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/generation"
+	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/snapshot"
 	"craftland/compiler/internal/validate"
 )
@@ -137,16 +138,16 @@ func (b *Backend) compile(ctx context.Context, in contract.PreparedInputs, opts 
 	}
 
 	start = profile.start()
-	editor, err := loadEditorSnapshot(genCtx, emitterContract{
+	editor, err := loader.LoadEditorSnapshot(genCtx, loader.EmitterContract{
 		TupleAssembly:   d.Features.TupleAssembly,
 		EnforcePlatform: d.Features.EnforcePlatform,
 		IndexedUpdate:   d.Features.IndexedUpdate,
-	}, in.EditorGenDir, parseCache.sub("_editorgen"), editorGenKeySalt(in.EditorGenFiles))
+	}, in.EditorGenDir, parseCache.sub("_editorgen"), loader.EditorGenKeySalt(in.EditorGenFiles))
 	profile.record("loadEditor", start)
 	if err != nil {
 		return fail(err, nil)
 	}
-	if editor.profile.ProfileHash != in.ProfileHash || editor.profile.RegistryHash != in.RegistryHash {
+	if editor.Profile.ProfileHash != in.ProfileHash || editor.Profile.RegistryHash != in.RegistryHash {
 		return fail(fmt.Errorf("EditorGen pairing drifted from PreparedInputs"), nil)
 	}
 	if err := ctx.Err(); err != nil {
@@ -166,7 +167,7 @@ func (b *Backend) compile(ctx context.Context, in contract.PreparedInputs, opts 
 	if err != nil {
 		return fail(err, nil)
 	}
-	roles, err := builtinOperandRoles(bs, profileOperandRoles(editor.profile))
+	roles, err := builtinOperandRoles(bs, profileOperandRoles(editor.Profile))
 	if err != nil {
 		return fail(err, nil)
 	}
@@ -197,24 +198,24 @@ func (b *Backend) compile(ctx context.Context, in contract.PreparedInputs, opts 
 	proof := contract.ProofFor(identity, files)
 	profile.record("proof", start)
 	editorDecl := generation.EditorDeclarations{
-		Components: make(map[uint64]string, len(editor.components)),
-		Enums:      editor.enumTypes,
-		Events:     make(map[uint64]string, len(editor.events)),
-		Properties: make(generation.PartialFields, len(editor.props)),
-		Graphs:     make(map[string]map[string]bool, len(editor.graphIDs)),
+		Components: make(map[uint64]string, len(editor.Components)),
+		Enums:      editor.EnumTypes,
+		Events:     make(map[uint64]string, len(editor.Events)),
+		Properties: make(generation.PartialFields, len(editor.Props)),
+		Graphs:     make(map[string]map[string]bool, len(editor.GraphIDs)),
 	}
-	for name, id := range editor.components {
+	for name, id := range editor.Components {
 		editorDecl.Components[id] = name
 	}
-	for site, ev := range editor.events {
-		editorDecl.Events[ev.ID] = editorSymbolName(site)
+	for site, ev := range editor.Events {
+		editorDecl.Events[ev.ID] = loader.SymbolName(site)
 	}
-	for id, prop := range editor.props {
-		editorDecl.Properties[id] = generation.PartialField{Owner: prop.owner, Component: prop.component, Name: prop.name}
+	for id, prop := range editor.Props {
+		editorDecl.Properties[id] = generation.PartialField{Owner: prop.Owner, Component: prop.Component, Name: prop.Name}
 	}
-	for id, g := range editor.graphIDs {
-		fields := make(map[string]bool, len(g.fieldIDs))
-		for fieldID := range g.fieldIDs {
+	for id, g := range editor.GraphIDs {
+		fields := make(map[string]bool, len(g.FieldIDs))
+		for fieldID := range g.FieldIDs {
 			fields[fieldID] = true
 		}
 		editorDecl.Graphs[id] = fields
@@ -222,7 +223,7 @@ func (b *Backend) compile(ctx context.Context, in contract.PreparedInputs, opts 
 	start = profile.start()
 	verdict := validate.Validate(validate.Options{
 		Files: files, Identity: identity, Proof: proof,
-		Context: editor.profile, EditorGenDir: in.EditorGenDir, Editor: editorDecl,
+		Context: editor.Profile, EditorGenDir: in.EditorGenDir, Editor: editorDecl,
 		Workers: workers,
 	})
 	profile.record("validate", start)

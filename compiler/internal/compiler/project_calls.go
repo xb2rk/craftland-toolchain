@@ -116,8 +116,8 @@ func (c *graphCtx) bindGraphField(n *syntax.Node) (irpkg.GraphFieldIR, bool) {
 			return irpkg.GraphFieldIR{}, false
 		}
 		g, member, known := c.bindEditorGraphField(qualifier, name)
-		field.GID, field.Typ, field.Position, field.External = g.id, member.typ, member.id, known
-		field.Source = syntax.SourceType{Text: member.typ, File: c.file}
+		field.GID, field.Typ, field.Position, field.External = g.ID, member.Typ, member.ID, known
+		field.Source = syntax.SourceType{Text: member.Typ, File: c.file}
 		return field, known
 	}
 	field.GID = gid

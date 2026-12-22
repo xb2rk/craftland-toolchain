@@ -68,7 +68,7 @@ func requiredElementEnums(idx *ProjectIndex, bs *loader.BuiltinSymbol) []element
 // resolveElementEnums resolves required implicit enum members from the
 // dialect descriptor. Missing reviewed values fail closed with an error
 // that names every missing key; no stock compiler process is spawned.
-func resolveElementEnums(idx *ProjectIndex, bs *loader.BuiltinSymbol, e *editorSnapshot, registry *dialect.Registry) (map[string]alloc.EnumValue, error) {
+func resolveElementEnums(idx *ProjectIndex, bs *loader.BuiltinSymbol, e *loader.EditorSnapshot, registry *dialect.Registry) (map[string]alloc.EnumValue, error) {
 	requests := requiredElementEnums(idx, bs)
 	if len(requests) == 0 {
 		return nil, nil
@@ -80,7 +80,7 @@ func resolveElementEnums(idx *ProjectIndex, bs *loader.BuiltinSymbol, e *editorS
 			return nil, err
 		}
 	}
-	d, err := registry.DescriptorFor(e.profile.Profile)
+	d, err := registry.DescriptorFor(e.Profile.Profile)
 	if err != nil {
 		return nil, err
 	}

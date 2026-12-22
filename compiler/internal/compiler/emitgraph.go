@@ -56,7 +56,7 @@ import (
 
 type graphCtx struct {
 	alloc         *alloc.Allocator
-	editor        *editorSnapshot
+	editor        *loader.EditorSnapshot
 	bs            *loader.BuiltinSymbol
 	idx           *ProjectIndex
 	unresolved    map[string]bool
@@ -262,13 +262,13 @@ func (c *graphCtx) storageTypeIDFor(file string, t syntax.SourceType) uint64 {
 		return id
 	}
 	if e := c.editor; e != nil {
-		if base := e.enumBases[typ]; base != "" {
+		if base := e.EnumBases[typ]; base != "" {
 			resolver := emitCtx{editor: c.editor, alloc: c.alloc, idx: c.idx, bs: c.bs, unresolved: c.unresolved, file: file}
 			if id := resolver.typeIDOfSource(syntax.SourceType{Text: base, File: file}); id != 0 {
 				return id
 			}
 		}
-		if id := e.enumStorage[typ]; id != 0 {
+		if id := e.EnumStorage[typ]; id != 0 {
 			return id
 		}
 	}
@@ -288,7 +288,7 @@ func (c *graphCtx) storageTypeIDFor(file string, t syntax.SourceType) uint64 {
 // bindGraphFile resolves names, scopes and declaration facts for one .fcg
 // file. It never lowers wire messages and never allocates derived type IDs,
 // so the symbol phase can run every binding before IDs are frozen.
-func bindGraphFile(fi *syntax.FileIndex, root *syntax.Node, al *alloc.Allocator, editor *editorSnapshot, bs *loader.BuiltinSymbol, idx *ProjectIndex) *boundGraph {
+func bindGraphFile(fi *syntax.FileIndex, root *syntax.Node, al *alloc.Allocator, editor *loader.EditorSnapshot, bs *loader.BuiltinSymbol, idx *ProjectIndex) *boundGraph {
 	var gd *syntax.Decl
 	for i := range fi.Decls {
 		if fi.Decls[i].Kind == "graph" {
@@ -362,7 +362,7 @@ func bindGraphFile(fi *syntax.FileIndex, root *syntax.Node, al *alloc.Allocator,
 // lowerGraphFile builds the Graph Msg for a previously bound .fcg file.
 // The allocator is frozen at this point: lowering only reads type IDs and
 // writes facts into the file-local table.
-func lowerGraphFile(bg *boundGraph, al *alloc.Allocator, editor *editorSnapshot, bs *loader.BuiltinSymbol, idx *ProjectIndex) *wire.Msg {
+func lowerGraphFile(bg *boundGraph, al *alloc.Allocator, editor *loader.EditorSnapshot, bs *loader.BuiltinSymbol, idx *ProjectIndex) *wire.Msg {
 	if bg == nil || bg.invalid {
 		return nil
 	}
@@ -464,9 +464,9 @@ func graphRegistrationID(file string) string {
 	return "own://" + displayPath(file)
 }
 
-func candidateGraphID(file string, editor *editorSnapshot) (string, error) {
+func candidateGraphID(file string, editor *loader.EditorSnapshot) (string, error) {
 	if editor != nil {
-		return editor.blobID(file)
+		return editor.BlobID(file)
 	}
 	return graphRegistrationID(file), nil
 }
@@ -735,7 +735,7 @@ func (c *graphCtx) bindAssignment(lhs, rhs *syntax.Node, assignment string, unit
 		}
 	}
 	if ir.Index != nil {
-		if assignment != "=" && c.editor != nil && c.editor.contract.IndexedUpdate {
+		if assignment != "=" && c.editor != nil && c.editor.Contract.IndexedUpdate {
 			if !c.bindIndexedUpdate(ir) {
 				return nil
 			}

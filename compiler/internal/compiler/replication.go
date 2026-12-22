@@ -110,20 +110,20 @@ func (c *graphCtx) bindEditorProperty(owner, name, pos string, host irpkg.TypedO
 	if c.alloc.Types[owner] != 0 {
 		return irpkg.PropertyIR{}, false
 	}
-	p, ok := e.findProp(library, owner, name)
+	p, ok := e.FindProp(library, owner, name)
 	if !ok {
 		return irpkg.PropertyIR{}, false
 	}
 	var readOnly bool
-	if d, ok := registry.external(p.library, editorDeclaration, "component", p.component, false); ok {
+	if d, ok := registry.external(p.Library, editorDeclaration, "component", p.Component, false); ok {
 		if fields := registry.members[d][declarationKey{"field", name}]; len(fields) == 1 {
-			c.checkPlatform(fields[0].Platform, p.component+"."+p.name, pos)
+			c.checkPlatform(fields[0].Platform, p.Component+"."+p.Name, pos)
 			readOnly = fields[0].ReadOnly
 		}
 	}
-	c.recordBoundProperty(p.owner, p.id)
-	return irpkg.PropertyIR{Component: p.component, Member: p.name, Source: syntax.SourceType{Text: p.typ, File: p.library},
-		Position: pos, ID: p.id, Receiver: host, ReadOnly: readOnly}, true
+	c.recordBoundProperty(p.Owner, p.ID)
+	return irpkg.PropertyIR{Component: p.Component, Member: p.Name, Source: syntax.SourceType{Text: p.Typ, File: p.Library},
+		Position: pos, ID: p.ID, Receiver: host, ReadOnly: readOnly}, true
 }
 
 // A named property can be passed as a value without an entity receiver.
@@ -244,6 +244,6 @@ func (c *graphCtx) bindEvent(qualifier, name string) (loader.ListenerSignature, 
 	if !found {
 		return loader.ListenerSignature{}, false
 	}
-	sig, found := e.events[editorSymbolSite(d.File, name)]
+	sig, found := e.Events[loader.SymbolSite(d.File, name)]
 	return sig, found
 }

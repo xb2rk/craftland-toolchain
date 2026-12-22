@@ -61,7 +61,7 @@ func (c *emitCtx) derivedTypeOf(text string, path map[string]bool) (uint64, bool
 	if !ok {
 		return 0, false
 	}
-	if shape.kind == "tuple" && c.editor != nil && c.editor.contract.TupleAssembly {
+	if shape.kind == "tuple" && c.editor != nil && c.editor.Contract.TupleAssembly {
 		return c.alloc.Types[shape.name], true
 	}
 	if id := c.alloc.DerivedTable()[shape.key].ID; id != 0 {
@@ -86,7 +86,7 @@ func (c *emitCtx) derivedTypeOf(text string, path map[string]bool) (uint64, bool
 		}
 		parts = append(parts, id)
 	}
-	if c.editor != nil && c.editor.contract.TupleAssembly {
+	if c.editor != nil && c.editor.Contract.TupleAssembly {
 		if family := assemblyGenericFamily[shape.kind]; family != 0 && allObjectTypes(parts) {
 			return family, true
 		}

@@ -56,7 +56,7 @@ func (c *graphCtx) enumElementType(file, typ string) syntax.SourceType {
 	}
 	if e := c.editor; e != nil {
 		if d, ok := c.declarations().external(file, editorDeclaration, "enum", typ, true); ok {
-			if base := e.enumBases[d.Name]; base != "" {
+			if base := e.EnumBases[d.Name]; base != "" {
 				return syntax.SourceType{Text: base, File: d.File}
 			}
 		}
@@ -91,7 +91,7 @@ func (c *graphCtx) enumAcceptsValue(file, typ string, value irpkg.TypedOperand) 
 func (c *graphCtx) enumScalar(file, typ string) string {
 	id, _ := c.projectEnumType(file, typ)
 	if e := c.editor; id == 0 && e != nil {
-		id = e.enumStorage[typ]
+		id = e.EnumStorage[typ]
 	}
 	if id == 0 {
 		id = c.builtinEnumStorage(file, typ)

@@ -149,7 +149,7 @@ func validateBuiltinScalars(bs *loader.BuiltinSymbol) error {
 
 type emitCtx struct {
 	alloc         *alloc.Allocator
-	editor        *editorSnapshot
+	editor        *loader.EditorSnapshot
 	idx           *ProjectIndex
 	bs            *loader.BuiltinSymbol
 	unresolved    map[string]bool
@@ -292,7 +292,7 @@ func (c *emitCtx) baseTypeIDOf(text string) uint64 {
 func emitAssemblyForFile(fi *syntax.FileIndex, ctx *emitCtx) *wire.Msg {
 	var typeMap, cmpProps, compList, enums, events []*wire.Msg
 	ctx.assemblyTypes = nil
-	if ctx.editor != nil && ctx.editor.contract.TupleAssembly {
+	if ctx.editor != nil && ctx.editor.Contract.TupleAssembly {
 		ctx.assemblyTypes = map[uint64]*wire.Msg{}
 	}
 	for _, d := range fi.Decls {

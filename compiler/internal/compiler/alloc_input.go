@@ -1,6 +1,9 @@
 package compiler
 
-import "craftland/compiler/internal/alloc"
+import (
+	"craftland/compiler/internal/alloc"
+	"craftland/compiler/internal/loader"
+)
 
 // allocIndexOf adapts the pipeline ProjectIndex to the allocator input.
 // The allocator depends only on the indexed files and their order.
@@ -10,13 +13,13 @@ func allocIndexOf(idx *ProjectIndex) alloc.Index {
 
 // allocEditorOf extracts the editor-derived allocation inputs from the
 // editor snapshot. A nil snapshot yields nil (editor-less allocation).
-func allocEditorOf(e *editorSnapshot) *alloc.Editor {
+func allocEditorOf(e *loader.EditorSnapshot) *alloc.Editor {
 	if e == nil {
 		return nil
 	}
-	out := &alloc.Editor{Reserved: e.reserved, TupleAssembly: e.contract.TupleAssembly}
-	if e.profile != nil {
-		out.Floor = e.profile.Profile.Floor
+	out := &alloc.Editor{Reserved: e.Reserved, TupleAssembly: e.Contract.TupleAssembly}
+	if e.Profile != nil {
+		out.Floor = e.Profile.Profile.Floor
 	}
 	return out
 }
