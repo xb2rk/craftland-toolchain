@@ -9,6 +9,7 @@ import (
 
 	"craftland/compiler/internal/alloc"
 	wire "craftland/compiler/internal/compwire"
+	"craftland/compiler/internal/loader"
 )
 
 func TestParserAndIndexSynthetic(t *testing.T) {
@@ -120,7 +121,7 @@ func TestEmitAssemblySynthetic(t *testing.T) {
 	}
 	ctx := &emitCtx{
 		file: "Comp.fcc", idx: idx, alloc: alloc.Allocate(allocIndexOf(idx), 100010), unresolved: map[string]bool{},
-		bs: &builtinSymbol{TypesByName: map[string]uint64{"int": 3, "string": 5}},
+		bs: &loader.BuiltinSymbol{TypesByName: map[string]uint64{"int": 3, "string": 5}},
 	}
 	asm := emitAssemblyForFile(idx.Files["Comp.fcc"], ctx)
 	if asm == nil || wire.MsgStr(asm, 5) != "./Assets/Comp.fcc" || len(ctx.unresolved) != 0 {

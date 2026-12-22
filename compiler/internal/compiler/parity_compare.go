@@ -23,6 +23,7 @@ import (
 	wire "craftland/compiler/internal/compwire"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/generation"
+	"craftland/compiler/internal/loader"
 )
 
 // ParityRequest identifies one stock output directory and one emitter bundle
@@ -264,10 +265,10 @@ func CompareOutputs(req ParityRequest) (ParityReport, error) {
 	if err != nil {
 		return rep, fmt.Errorf("builtin symbol: %w", err)
 	}
-	if err := loadCallables(req.ToolchainDir, bs); err != nil {
+	if err := loader.LoadCallables(req.ToolchainDir, bs); err != nil {
 		return rep, fmt.Errorf("callables: %w", err)
 	}
-	roles, err := bs.operandRoles(profileOperandRoles(editor.profile))
+	roles, err := builtinOperandRoles(bs, profileOperandRoles(editor.profile))
 	if err != nil {
 		return rep, fmt.Errorf("operand roles: %w", err)
 	}
@@ -296,7 +297,7 @@ func CompareOutputs(req ParityRequest) (ParityReport, error) {
 		if err := bindEventTypes(idx, asms, ids, editor.profile.Symbol.Seed); err != nil {
 			return fmt.Errorf("%s event type bindings: %w", side, err)
 		}
-		if err := bs.bindPropertyNames(ids); err != nil {
+		if err := bindBuiltinPropertyNames(bs, ids); err != nil {
 			return fmt.Errorf("%s property bindings: %w", side, err)
 		}
 		if err := bindStockReceiverTypes(graphs, ids, editor.profile.Symbol.Seed); err != nil {
@@ -457,7 +458,7 @@ func CompareOutputs(req ParityRequest) (ParityReport, error) {
 // bindAssemblyFieldTypes binds derived func IDs referenced only from
 // assembly TypeProp fields (tuple/component) by the same class key the
 // emitter interns, mirroring bindStockReturnTypes for graph returns.
-func bindAssemblyFieldTypes(asms map[string]*wire.Msg, idx *ProjectIndex, bs *builtinSymbol, ids bindings) error {
+func bindAssemblyFieldTypes(asms map[string]*wire.Msg, idx *ProjectIndex, bs *loader.BuiltinSymbol, ids bindings) error {
 	ctx := &graphCtx{idx: idx, bs: bs}
 	for file, asm := range asms {
 		fi := idx.Files[file]

@@ -5,6 +5,7 @@ import (
 	"sync"
 
 	"craftland/compiler/internal/blobcodec"
+	"craftland/compiler/internal/loader"
 )
 
 // builtinCacheKey pins the parsed toolchain library index to the exact
@@ -18,7 +19,7 @@ type builtinCacheKey struct {
 
 type builtinCacheEntry struct {
 	once   sync.Once
-	symbol *builtinSymbol
+	symbol *loader.BuiltinSymbol
 	err    error
 }
 
@@ -27,11 +28,11 @@ var builtinIndexCache sync.Map // builtinCacheKey -> *builtinCacheEntry
 // loadBuiltinIndex returns the immutable builtin symbol/library index for
 // one toolchain. The first caller parses BuiltinSymbol.json and the
 // shipped .fcc libraries; subsequent compiles reuse the same value.
-func loadBuiltinIndex(toolchainDir string, key builtinCacheKey) (*builtinSymbol, error) {
+func loadBuiltinIndex(toolchainDir string, key builtinCacheKey) (*loader.BuiltinSymbol, error) {
 	return loadBuiltinIndexWithDisk(toolchainDir, key, nil)
 }
 
-func loadBuiltinIndexWithDisk(toolchainDir string, key builtinCacheKey, disk *blobcodec.DiskCache) (*builtinSymbol, error) {
+func loadBuiltinIndexWithDisk(toolchainDir string, key builtinCacheKey, disk *blobcodec.DiskCache) (*loader.BuiltinSymbol, error) {
 	actual, _ := builtinIndexCache.LoadOrStore(key, &builtinCacheEntry{})
 	entry := actual.(*builtinCacheEntry)
 	entry.once.Do(func() {
@@ -48,7 +49,7 @@ func loadBuiltinIndexWithDisk(toolchainDir string, key builtinCacheKey, disk *bl
 // loadBuiltinIndexContext checks cancellation around the shared parse.
 // The cache stores only completed immutable results, never a canceled
 // partial parse.
-func loadBuiltinIndexContext(ctx context.Context, toolchainDir string, key builtinCacheKey, disk *blobcodec.DiskCache) (*builtinSymbol, error) {
+func loadBuiltinIndexContext(ctx context.Context, toolchainDir string, key builtinCacheKey, disk *blobcodec.DiskCache) (*loader.BuiltinSymbol, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}

@@ -3,6 +3,7 @@ package compiler
 // Casts, assignability and collection type helpers.
 
 import (
+	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/syntax"
 	"strings"
 )
@@ -175,22 +176,22 @@ func enumAssignableTo(value typedOperand, target string) bool {
 	return value.enum.IsString && target == "string" || !value.enum.IsString && target == "int"
 }
 
-func (c *graphCtx) callArgumentAssignable(f callable, p syntax.Param, value typedOperand) bool {
+func (c *graphCtx) callArgumentAssignable(f loader.Callable, p syntax.Param, value typedOperand) bool {
 	want := p.Type
-	if c.assignmentCompatibleAt(f.file, want, value) {
+	if c.assignmentCompatibleAt(f.File, want, value) {
 		return true
 	}
-	expected := sourceType{text: want, file: f.file, node: p.TypeNode}
+	expected := sourceType{text: want, file: f.File, node: p.TypeNode}
 	if _, ok := c.functionSignature(expected); ok {
 		return value.isNil && !value.nilCast || c.sameFunctionType(expected, value.source)
 	}
 	family, key, element, ok := collectionTypes(want)
 	actual, _, _, known := collectionTypes(value.typ)
-	if f.builtin && family == "List" && element == "object" && !known {
+	if f.Builtin && family == "List" && element == "object" && !known {
 		_, tuple := c.tupleDeclarationAt(value.source.file, value.typ)
 		return tuple
 	}
-	return f.builtin && ok && known && family == actual && element == "object" && (family == "List" || key == "object")
+	return f.Builtin && ok && known && family == actual && element == "object" && (family == "List" || key == "object")
 }
 
 // The generic collection retains its element types in the binder, even

@@ -16,11 +16,11 @@ package compiler
 //     but Type=1011 and no params field unless params exist}
 //   - Statements lower to FuncCaller trees:
 //     assignment to graph field -> Invoke SetSelfGraphProperty (2013)
-//       params: [fieldPosString, valueCaller, IntValue(0)]  (stock shape
+//       Params: [fieldPosString, valueCaller, IntValue(0)]  (stock shape
 //       for literal RHS the value slot is a raw VarValue, for param RHS a
 //       GetLocalVarByIndex caller, for field RHS a GetSelfGraphProperty)
 //     local var decl -> Invoke DefLocalVar (2004)
-//       params: [posString, valueCaller, Int64Value index]
+//       Params: [posString, valueCaller, Int64Value index]
 //     return -> Invoke ProcessCtlReturn (1006), no params (value form
 //       appears as a preceding expression statement in stock dumps and
 //       is emitted by the expression statement path)
@@ -49,13 +49,14 @@ import (
 
 	"craftland/compiler/internal/alloc"
 	wire "craftland/compiler/internal/compwire"
+	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/syntax"
 )
 
 type graphCtx struct {
 	alloc         *alloc.Allocator
 	editor        *editorSnapshot
-	bs            *builtinSymbol
+	bs            *loader.BuiltinSymbol
 	idx           *ProjectIndex
 	unresolved    map[string]bool
 	facts         *alloc.Facts
@@ -291,7 +292,7 @@ func (c *graphCtx) storageTypeIDFor(file string, t sourceType) uint64 {
 // bindGraphFile resolves names, scopes and declaration facts for one .fcg
 // file. It never lowers wire messages and never allocates derived type IDs,
 // so the symbol phase can run every binding before IDs are frozen.
-func bindGraphFile(fi *syntax.FileIndex, root *syntax.Node, al *alloc.Allocator, editor *editorSnapshot, bs *builtinSymbol, idx *ProjectIndex) *boundGraph {
+func bindGraphFile(fi *syntax.FileIndex, root *syntax.Node, al *alloc.Allocator, editor *editorSnapshot, bs *loader.BuiltinSymbol, idx *ProjectIndex) *boundGraph {
 	var gd *syntax.Decl
 	for i := range fi.Decls {
 		if fi.Decls[i].Kind == "graph" {
@@ -365,7 +366,7 @@ func bindGraphFile(fi *syntax.FileIndex, root *syntax.Node, al *alloc.Allocator,
 // lowerGraphFile builds the Graph Msg for a previously bound .fcg file.
 // The allocator is frozen at this point: lowering only reads type IDs and
 // writes facts into the file-local table.
-func lowerGraphFile(bg *boundGraph, al *alloc.Allocator, editor *editorSnapshot, bs *builtinSymbol, idx *ProjectIndex) *wire.Msg {
+func lowerGraphFile(bg *boundGraph, al *alloc.Allocator, editor *editorSnapshot, bs *loader.BuiltinSymbol, idx *ProjectIndex) *wire.Msg {
 	if bg == nil || bg.invalid {
 		return nil
 	}

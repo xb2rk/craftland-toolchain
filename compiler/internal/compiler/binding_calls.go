@@ -3,14 +3,15 @@ package compiler
 // Callable lookup and call-candidate binding.
 
 import (
+	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/syntax"
 	"fmt"
 )
 
-func (c *graphCtx) callCandidates(s callSyntax) []callable {
+func (c *graphCtx) callCandidates(s callSyntax) []loader.Callable {
 	if s.indirect != nil {
 		if f, ok := c.functionSignature(s.indirect.source); ok {
-			return []callable{f}
+			return []loader.Callable{f}
 		}
 		return nil
 	}
@@ -25,11 +26,11 @@ func (c *graphCtx) callCandidates(s callSyntax) []callable {
 			return nil
 		}
 		if target, decl, gid, ok := c.graphProjection(s.qualifier, s.receiver); ok {
-			var found []callable
+			var found []loader.Callable
 			for _, m := range decl.Members {
 				if m.Kind == "func" && m.Name == s.name {
-					found = append(found, callable{file: target.Path, owner: decl.Name, name: m.Name, position: fmt.Sprintf("%s:%d:%d", displayPath(target.Path), m.Line, m.Col),
-						params: m.Params, result: m.Result, async: m.IsAsync, graphID: gid, resultType: m.ResultNode})
+					found = append(found, loader.Callable{File: target.Path, Owner: decl.Name, Name: m.Name, Position: fmt.Sprintf("%s:%d:%d", displayPath(target.Path), m.Line, m.Col),
+						Params: m.Params, Result: m.Result, Async: m.IsAsync, GraphID: gid, ResultType: m.ResultNode})
 				}
 			}
 			return found
@@ -42,9 +43,9 @@ func (c *graphCtx) callCandidates(s callSyntax) []callable {
 		if module.origin != builtinDeclaration {
 			return nil
 		}
-		var candidates []callable
-		for _, b := range c.bs.callables[s.name] {
-			if b.file == module.path {
+		var candidates []loader.Callable
+		for _, b := range c.bs.Callables[s.name] {
+			if b.File == module.path {
 				candidates = append(candidates, b)
 			}
 		}
@@ -53,15 +54,15 @@ func (c *graphCtx) callCandidates(s callSyntax) []callable {
 	if _, shadowed := c.scope.find(s.name); shadowed {
 		return nil
 	}
-	var local []callable
+	var local []loader.Callable
 	for _, d := range fi.Decls {
 		if d.Kind != "graph" {
 			continue
 		}
 		for _, m := range d.Members {
 			if m.Kind == "func" && m.Name == s.name {
-				local = append(local, callable{file: c.file, owner: d.Name, name: m.Name,
-					position: fmt.Sprintf("%s:%d:%d", c.display, m.Line, m.Col), params: m.Params, result: m.Result, async: m.IsAsync, resultType: m.ResultNode})
+				local = append(local, loader.Callable{File: c.file, Owner: d.Name, Name: m.Name,
+					Position: fmt.Sprintf("%s:%d:%d", c.display, m.Line, m.Col), Params: m.Params, Result: m.Result, Async: m.IsAsync, ResultType: m.ResultNode})
 			}
 		}
 	}
@@ -74,23 +75,23 @@ func (c *graphCtx) callCandidates(s callSyntax) []callable {
 // Resolve the package before considering argument conversions. In stock,
 // two imported modules exporting Length are ambiguous even when the
 // argument is valid for only one of their declarations.
-func (c *graphCtx) visibleBuiltinCalls(fi *syntax.FileIndex, name string) []callable {
-	candidates := c.bs.callables[name]
+func (c *graphCtx) visibleBuiltinCalls(fi *syntax.FileIndex, name string) []loader.Callable {
+	candidates := c.bs.Callables[name]
 	if len(candidates) < 2 {
 		return candidates
 	}
 	r := c.declarations()
 	from := r.sourceModule(fi.Path)
-	var visible []callable
+	var visible []loader.Callable
 	module := ""
 	for _, candidate := range candidates {
-		if !r.visible(from, declarationModule{builtinDeclaration, candidate.file}, "", name) {
+		if !r.visible(from, declarationModule{builtinDeclaration, candidate.File}, "", name) {
 			continue
 		}
-		if module != "" && module != candidate.file {
+		if module != "" && module != candidate.File {
 			return nil
 		}
-		module = candidate.file
+		module = candidate.File
 		visible = append(visible, candidate)
 	}
 	if len(visible) != 0 {
@@ -134,19 +135,19 @@ func (c *graphCtx) bindCall(s callSyntax) (callIR, bool) {
 	var matched []typedOperand
 	found := false
 	for _, f := range c.callCandidates(s) {
-		if len(f.params) < len(args) || !c.acceptCallMode(f, s.mode) {
+		if len(f.Params) < len(args) || !c.acceptCallMode(f, s.mode) {
 			continue
 		}
 		candidate := args
-		if len(unbound) != 0 || len(f.params) > len(args) {
+		if len(unbound) != 0 || len(f.Params) > len(args) {
 			candidate = append([]typedOperand(nil), args...)
 			for _, gap := range unbound {
-				p := f.params[gap.index]
-				if value, ok := c.bindAfterType(ir.inputPrefix(candidate[:gap.index]), gap.node, sourceType{p.Type, f.file, p.TypeNode}); ok {
+				p := f.Params[gap.index]
+				if value, ok := c.bindAfterType(ir.inputPrefix(candidate[:gap.index]), gap.node, sourceType{p.Type, f.File, p.TypeNode}); ok {
 					candidate[gap.index] = value
 				}
 			}
-			for _, p := range f.params[len(args):] {
+			for _, p := range f.Params[len(args):] {
 				if p.DefaultExpr == nil || p.IsOut {
 					break
 				}
@@ -157,11 +158,11 @@ func (c *graphCtx) bindCall(s callSyntax) (callIR, bool) {
 				candidate = append(candidate, value)
 			}
 		}
-		if len(candidate) != len(f.params) {
+		if len(candidate) != len(f.Params) {
 			continue
 		}
 		match := true
-		for i, p := range f.params {
+		for i, p := range f.Params {
 			operation := candidate[i]
 			if p.Type == "" || (operation.outName != "") != p.IsOut || (!p.IsOut && !c.callArgumentAssignable(f, p, operation)) {
 				match = false
@@ -178,20 +179,20 @@ func (c *graphCtx) bindCall(s callSyntax) (callIR, bool) {
 		matched = candidate
 	}
 	if found {
-		ir.result = sourceType{ir.target.result, ir.target.file, ir.target.resultType}
-		c.checkPlatform(ir.target.platform, ir.target.name, s.position)
+		ir.result = sourceType{ir.target.Result, ir.target.File, ir.target.ResultType}
+		c.checkPlatform(ir.target.Platform, ir.target.Name, s.position)
 		ir.operands = matched
 		for i := range ir.operands {
 			if ir.operands[i].outName != "" {
-				p := ir.target.params[i]
+				p := ir.target.Params[i]
 				ir.operands[i].typ = p.Type
-				ir.operands[i].source = sourceType{p.Type, ir.target.file, p.TypeNode}
+				ir.operands[i].source = sourceType{p.Type, ir.target.File, p.TypeNode}
 			}
 		}
 		if !c.validCallOutputs(ir) {
 			return callIR{}, false
 		}
-		if ir.target.builtin && s.builtinPosition != "" {
+		if ir.target.Builtin && s.builtinPosition != "" {
 			ir.position = s.builtinPosition
 		}
 	}
@@ -229,16 +230,16 @@ func (c *graphCtx) validCallOutputs(ir callIR) bool {
 	return true
 }
 
-func (c *graphCtx) acceptCallMode(f callable, mode callMode) bool {
+func (c *graphCtx) acceptCallMode(f loader.Callable, mode callMode) bool {
 	switch mode {
 	case callStart:
-		return f.async
+		return f.Async
 	case callWait:
-		return f.async && c.asyncContext
+		return f.Async && c.asyncContext
 	case callExpression:
-		return !f.async && f.result != ""
+		return !f.Async && f.Result != ""
 	default:
-		return !f.async || c.asyncContext
+		return !f.Async || c.asyncContext
 	}
 }
 

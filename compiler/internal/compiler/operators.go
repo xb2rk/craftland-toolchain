@@ -173,7 +173,7 @@ func (c *graphCtx) lowerOperator(op operatorIR) *wire.Msg {
 	}
 	r := c.lowerOperand(op.right)
 	if op.concat {
-		id, ok := c.bs.uniqueAPI("Connect")
+		id, ok := c.bs.UniqueAPI("Connect")
 		if !ok || l == nil || r == nil {
 			c.unres("string-connect:" + op.pos)
 			return nil

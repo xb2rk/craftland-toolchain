@@ -9,6 +9,7 @@ import (
 
 	"craftland/compiler/internal/alloc"
 	"craftland/compiler/internal/dialect"
+	"craftland/compiler/internal/loader"
 )
 
 // elementEnumRequest describes one implicit builtin element-enum member
@@ -25,7 +26,7 @@ var validEnumIdent = regexp.MustCompile("^[A-Za-z_][A-Za-z0-9_]*$")
 // member chains (for example VFXType.FrozenGrenade). The numeric values
 // come exclusively from the reviewed dialect table captured offline;
 // nothing is spawned at runtime.
-func requiredElementEnums(idx *ProjectIndex, bs *builtinSymbol) []elementEnumRequest {
+func requiredElementEnums(idx *ProjectIndex, bs *loader.BuiltinSymbol) []elementEnumRequest {
 	requests := map[string]elementEnumRequest{}
 	r := idx.declarations
 	if r == nil {
@@ -67,7 +68,7 @@ func requiredElementEnums(idx *ProjectIndex, bs *builtinSymbol) []elementEnumReq
 // resolveElementEnums resolves required implicit enum members from the
 // dialect descriptor. Missing reviewed values fail closed with an error
 // that names every missing key; no stock compiler process is spawned.
-func resolveElementEnums(idx *ProjectIndex, bs *builtinSymbol, e *editorSnapshot, registry *dialect.Registry) (map[string]alloc.EnumValue, error) {
+func resolveElementEnums(idx *ProjectIndex, bs *loader.BuiltinSymbol, e *editorSnapshot, registry *dialect.Registry) (map[string]alloc.EnumValue, error) {
 	requests := requiredElementEnums(idx, bs)
 	if len(requests) == 0 {
 		return nil, nil

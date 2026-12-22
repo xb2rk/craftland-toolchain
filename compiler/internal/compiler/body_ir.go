@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	wire "craftland/compiler/internal/compwire"
+	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/syntax"
 )
 
@@ -200,13 +201,13 @@ func (c *graphCtx) lowerStatement(stmt statementIR) *wire.Msg {
 
 // The reviewed CallStack.Filter uses builtin IDs, so aliases share the same
 // rule for optimized compilation.
-func (c *graphCtx) omitReleaseCall(target callable) bool {
-	if c.alloc.Debug || !target.builtin || c.editor == nil || target.apiID == 0 {
+func (c *graphCtx) omitReleaseCall(target loader.Callable) bool {
+	if c.alloc.Debug || !target.Builtin || c.editor == nil || target.APIID == 0 {
 		return false
 	}
 	std := c.bs.APIsByFile["StdLibrary.fcc"]
-	return target.apiID == std["LogInfo"] || target.apiID == std["LogWarning"] ||
-		target.apiID == std["LogError"] || target.apiID == std["Assert"]
+	return target.APIID == std["LogInfo"] || target.APIID == std["LogWarning"] ||
+		target.APIID == std["LogError"] || target.APIID == std["Assert"]
 }
 func (c *graphCtx) lowerAssignment(ir assignmentIR) *wire.Msg {
 	switch {

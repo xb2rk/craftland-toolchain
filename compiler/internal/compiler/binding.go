@@ -4,6 +4,7 @@ package compiler
 
 import (
 	"craftland/compiler/internal/alloc"
+	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/syntax"
 	"maps"
 )
@@ -123,19 +124,8 @@ const (
 	callWait
 )
 
-type callable struct {
-	file, owner, name, position, result string
-	graphID                             string
-	params                              []syntax.Param
-	apiID                               uint64
-	builtin                             bool
-	async                               bool
-	resultType                          *syntax.Node
-	platform                            string
-}
-
 type callIR struct {
-	target   callable
+	target   loader.Callable
 	result   sourceType // effective result of the operation, independent of mode
 	resultID uint64
 	position string
@@ -316,7 +306,7 @@ func (c *graphCtx) bindExpectedType(expr *syntax.Node, expected sourceType) (typ
 			return typedOperand{typ: typ, position: pos, literal: raw}, true
 		}
 		if sig, ok := c.bindEvent("", raw); ok {
-			return c.eventOperand(sig.id), true
+			return c.eventOperand(sig.ID), true
 		}
 		if operand, ok := c.bindGraphRef(raw); ok {
 			return operand, true
@@ -361,7 +351,7 @@ func (c *graphCtx) bindExpectedType(expr *syntax.Node, expected sourceType) (typ
 	}
 	if len(tokens) == 3 && tokens[1].Tok == "." {
 		if sig, ok := c.bindEvent(tokens[0].Tok, tokens[2].Tok); ok {
-			return c.eventOperand(sig.id), true
+			return c.eventOperand(sig.ID), true
 		}
 		if v, ok := c.bindEnum(expr, "", tokens[0].Tok, tokens[2].Tok); ok {
 			return v, true
@@ -418,4 +408,4 @@ func (c *graphCtx) eventOperand(id uint64) typedOperand {
 }
 
 // Assertions keep the representation of an evaluated operand. The binder
-// must still replace its full type, including collection and callable shape.
+// must still replace its full type, including collection and loader.Callable shape.

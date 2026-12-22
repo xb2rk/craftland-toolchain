@@ -1,6 +1,7 @@
 package compiler
 
 import (
+	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/syntax"
 	"maps"
 	"slices"
@@ -40,7 +41,7 @@ type declarationRegistry struct {
 	members map[*syntax.Decl]map[declarationKey][]*syntax.Member
 }
 
-func newDeclarationRegistry(idx *ProjectIndex, bs *builtinSymbol, editor *editorSnapshot) *declarationRegistry {
+func newDeclarationRegistry(idx *ProjectIndex, bs *loader.BuiltinSymbol, editor *editorSnapshot) *declarationRegistry {
 	r := &declarationRegistry{
 		entries: map[declarationKey][]declarationEntry{},
 		imports: map[declarationModule][]declarationImport{},
@@ -78,7 +79,7 @@ func newDeclarationRegistry(idx *ProjectIndex, bs *builtinSymbol, editor *editor
 		add(projectDeclaration, idx.Files)
 	}
 	if bs != nil {
-		add(builtinDeclaration, bs.declarationFiles)
+		add(builtinDeclaration, bs.DeclarationFiles)
 	}
 	if editor != nil {
 		add(editorDeclaration, editor.declarationFiles)
@@ -86,7 +87,7 @@ func newDeclarationRegistry(idx *ProjectIndex, bs *builtinSymbol, editor *editor
 	return r
 }
 
-func resolveDeclarationImport(idx *ProjectIndex, bs *builtinSymbol, editor *editorSnapshot, from declarationModule, target string) declarationModule {
+func resolveDeclarationImport(idx *ProjectIndex, bs *loader.BuiltinSymbol, editor *editorSnapshot, from declarationModule, target string) declarationModule {
 	if from.origin == projectDeclaration && idx != nil {
 		if path := manifestImportTarget(from.path, target, idx); path != "" {
 			return declarationModule{projectDeclaration, path}
@@ -96,7 +97,7 @@ func resolveDeclarationImport(idx *ProjectIndex, bs *builtinSymbol, editor *edit
 		if editor != nil && (editor.declarationFiles[target] != nil || editor.files[target] != "") {
 			return declarationModule{editorDeclaration, target}
 		}
-		if bs != nil && bs.libraries[target] {
+		if bs != nil && bs.Libraries[target] {
 			return declarationModule{builtinDeclaration, target}
 		}
 	}

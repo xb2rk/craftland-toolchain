@@ -1,7 +1,9 @@
-package compiler
+package loader
 
 import (
+	"craftland/compiler/internal/parser"
 	"craftland/compiler/internal/syntax"
+	"crypto/sha256"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -13,16 +15,16 @@ import (
 // Parsing is sequential on purpose: reusing one ANTLR parser keeps its
 // prediction DFA cache warm, while per-worker parsers multiplied both
 // allocations and peak memory in the pinned-toolchain benchmark.
-func loadCallables(dir string, bs *builtinSymbol) error {
-	bs.callables = map[string][]callable{}
-	bs.properties = map[string][]builtinProperty{}
-	bs.nominalBases = map[string]string{}
-	bs.libraries = map[string]bool{}
-	bs.components = map[string]bool{}
-	bs.componentBases = map[string][]string{}
-	bs.listeners = map[string][]listenerSignature{}
-	bs.declarationFiles = map[string]*syntax.FileIndex{}
-	var parser sourceParser
+func LoadCallables(dir string, bs *BuiltinSymbol) error {
+	bs.Callables = map[string][]Callable{}
+	bs.Properties = map[string][]BuiltinProperty{}
+	bs.NominalBases = map[string]string{}
+	bs.Libraries = map[string]bool{}
+	bs.Components = map[string]bool{}
+	bs.ComponentBases = map[string][]string{}
+	bs.Listeners = map[string][]ListenerSignature{}
+	bs.DeclarationFiles = map[string]*syntax.FileIndex{}
+	var src parser.Source
 	err := filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -34,44 +36,45 @@ func loadCallables(dir string, bs *builtinSymbol) error {
 		if !strings.EqualFold(filepath.Ext(file), ".fcc") {
 			return nil
 		}
-		if bs.libraries[file] {
+		if bs.Libraries[file] {
 			return fmt.Errorf("ambiguous builtin library %q", file)
 		}
-		bs.libraries[file] = true
+		bs.Libraries[file] = true
 		data, err := os.ReadFile(path)
 		if err != nil {
 			return err
 		}
-		root, errs := parser.parse(string(data))
+		tree, errs := src.Parse(string(data))
 		if errs != 0 {
 			return nil
 		} // no signature witness from recovered trees
-		fi := syntax.IndexParsedFile(file, digestHex(data), root, errs)
-		bs.declarationFiles[file] = fi
+		root := syntax.Build(tree, src.RuleNames())
+		fi := syntax.IndexParsedFile(file, fmt.Sprintf("%x", sha256.Sum256(data)), root, errs)
+		bs.DeclarationFiles[file] = fi
 		for _, d := range fi.Decls {
 			switch d.Kind {
 			case "type":
 				if d.Name != "" && d.NominalBase != "" && bs.TypesByName[d.Name] != 0 {
-					bs.nominalBases[d.Name] = d.NominalBase
+					bs.NominalBases[d.Name] = d.NominalBase
 				}
 			case "component":
 				if d.Name != "" {
-					bs.components[d.Name] = true
-					bs.componentBases[d.Name] = append(bs.componentBases[d.Name], d.ComponentBases...)
+					bs.Components[d.Name] = true
+					bs.ComponentBases[d.Name] = append(bs.ComponentBases[d.Name], d.ComponentBases...)
 					bs.readBuiltinProperties(file, d)
 				}
 			case "event":
 				if id := bs.EventsByFile[file][d.Name]; id != 0 {
-					bs.listeners[d.Name] = append(bs.listeners[d.Name], listenerSignature{
-						module: file, id: id, params: d.Params, platform: d.Platform,
+					bs.Listeners[d.Name] = append(bs.Listeners[d.Name], ListenerSignature{
+						Module: file, ID: id, Params: d.Params, Platform: d.Platform,
 					})
 				}
 			case "func":
 				if id, ok := bs.APIsByFile[file][d.Name]; ok {
 					m := d.Members[0]
-					bs.callables[m.Name] = append(bs.callables[m.Name], callable{
-						file: file, owner: file, name: m.Name, params: m.Params, result: m.Result, apiID: id, builtin: true, async: m.IsAsync, resultType: m.ResultNode,
-						platform: d.Platform,
+					bs.Callables[m.Name] = append(bs.Callables[m.Name], Callable{
+						File: file, Owner: file, Name: m.Name, Params: m.Params, Result: m.Result, APIID: id, Builtin: true, Async: m.IsAsync, ResultType: m.ResultNode,
+						Platform: d.Platform,
 					})
 				}
 			}

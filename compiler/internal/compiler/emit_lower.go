@@ -198,7 +198,7 @@ func (c *graphCtx) lowerCall(ir callIR) *wire.Msg {
 		if receiver == nil {
 			return nil
 		}
-	} else if f.graphID != "" {
+	} else if f.GraphID != "" {
 		receiver = c.graphReceiver(ir.receiver, ir.position)
 		if receiver == nil {
 			return nil
@@ -208,34 +208,34 @@ func (c *graphCtx) lowerCall(ir callIR) *wire.Msg {
 	for _, op := range ir.operands {
 		v := c.lowerOperand(op)
 		if v == nil {
-			c.unres("call-operand:" + ir.target.name)
+			c.unres("call-operand:" + ir.target.Name)
 			return nil
 		}
 		args = append(args, v)
 	}
-	op, operands := f.apiID, args
+	op, operands := f.APIID, args
 	switch {
-	case f.builtin:
+	case f.Builtin:
 	case ir.indirect != nil:
 		op = opInvokeFunctionValue
 		if ir.mode == callStart {
 			op = opStartFunctionValue
 		}
 		operands = []*wire.Msg{receiver, listVal(args)}
-	case f.graphID != "":
+	case f.GraphID != "":
 		op = opInvokeGraphFunc
 		if ir.mode == callStart {
 			op = opStartGraphFunc
 		}
-		operands = []*wire.Msg{receiver, strVal(f.graphID), strVal(f.position), listVal(args)}
+		operands = []*wire.Msg{receiver, strVal(f.GraphID), strVal(f.Position), listVal(args)}
 	default:
 		op = opInvokeLocalFunc
 		if ir.mode == callStart {
 			op = opInvokeLocalFuncAsync
 		}
-		operands = []*wire.Msg{strVal(f.position), listVal(args)}
+		operands = []*wire.Msg{strVal(f.Position), listVal(args)}
 	}
-	call := caller(ir.position, "Invoke "+f.name, op, operands, nil)
+	call := caller(ir.position, "Invoke "+f.Name, op, operands, nil)
 	if ir.resultID != 0 {
 		call.V[wire.FuncCallerFieldReturnType] = v64(ir.resultID)
 	}
@@ -263,7 +263,7 @@ func (c *graphCtx) bindStatementCall(cs *syntax.Node) *callIR {
 			s.mode = mode
 			collectCallArgs(&s, cs.Children[i+1:])
 			if ir, ok := c.bindCall(s); ok {
-				if prefix != nil && (ir.indirect != nil || ir.target.builtin) {
+				if prefix != nil && (ir.indirect != nil || ir.target.Builtin) {
 					ir.position = c.pos(prefix)
 				}
 				return &ir

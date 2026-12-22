@@ -8,6 +8,7 @@ import (
 
 	"craftland/compiler/internal/alloc"
 	wire "craftland/compiler/internal/compwire"
+	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/syntax"
 )
 
@@ -20,7 +21,7 @@ type typeOperandPlan struct {
 // Replay the bound source through the same wire projection. Only files with
 // generation-local typeof expressions need a witness. Stable builtin values
 // and the unresolved sentinel compare directly as wire integers.
-func typeOperandPlans(idx *ProjectIndex, bs *builtinSymbol, editor *editorSnapshot, debug bool) (map[string]typeOperandPlan, bindings, error) {
+func typeOperandPlans(idx *ProjectIndex, bs *loader.BuiltinSymbol, editor *editorSnapshot, debug bool) (map[string]typeOperandPlan, bindings, error) {
 	alloc := alloc.AllocateWithEditor(allocIndexOf(idx), editor.profile.Symbol.Seed, allocEditorOf(editor))
 	alloc.Debug = debug
 	graphWitnesses := map[string]bool{}

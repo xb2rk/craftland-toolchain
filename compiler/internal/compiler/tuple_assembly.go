@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	wire "craftland/compiler/internal/compwire"
+	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/syntax"
 )
 
@@ -114,7 +115,7 @@ func assemblyGeneric(id, family uint64, parts []uint64) *wire.Msg {
 	return msg(fields)
 }
 
-func bindAssemblyGenerics(assemblies map[string]*wire.Msg, ids bindings, bs *builtinSymbol) error {
+func bindAssemblyGenerics(assemblies map[string]*wire.Msg, ids bindings, bs *loader.BuiltinSymbol) error {
 	generics := map[uint64]*wire.Msg{}
 	for _, asm := range assemblies {
 		for _, t := range wire.MsgList(wire.MsgFirst(asm, wire.AssemblyFieldCustomTypeMap), wire.TypeTreeFieldTypeMap) {

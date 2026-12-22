@@ -17,6 +17,7 @@ import (
 	"craftland/compiler/internal/alloc"
 	"craftland/compiler/internal/blobcodec"
 	"craftland/compiler/internal/generation"
+	"craftland/compiler/internal/loader"
 )
 
 const (
@@ -169,7 +170,7 @@ func encodeEditorSnapshot(e *editorSnapshot, keySalt string) ([]byte, error) {
 	if err := w.PutStringMap(e.enumStorage); err != nil {
 		return nil, err
 	}
-	if err := putUint64StringMap(&w, e.enumTypes); err != nil {
+	if err := loader.PutUint64StringMap(&w, e.enumTypes); err != nil {
 		return nil, err
 	}
 	if err := w.PutStringMap(e.components); err != nil {
@@ -290,7 +291,7 @@ func decodeEditorSnapshot(data []byte, ctx *generation.Context, contract emitter
 	if e.enumStorage, err = r.ReadStringMap(); err != nil {
 		return nil, err
 	}
-	if e.enumTypes, err = readUint64StringMap(&r); err != nil {
+	if e.enumTypes, err = loader.ReadUint64StringMap(&r); err != nil {
 		return nil, err
 	}
 	if e.components, err = r.ReadStringMap(); err != nil {
@@ -320,34 +321,34 @@ func decodeEditorSnapshot(data []byte, ctx *generation.Context, contract emitter
 	return e, nil
 }
 
-func putEditorEventMap(w *blobcodec.Writer, m map[string]listenerSignature) error {
-	return blobcodec.PutStringValues(w, m, func(l listenerSignature) error {
-		w.PutString(l.module)
-		w.PutUvarint(l.id)
+func putEditorEventMap(w *blobcodec.Writer, m map[string]loader.ListenerSignature) error {
+	return blobcodec.PutStringValues(w, m, func(l loader.ListenerSignature) error {
+		w.PutString(l.Module)
+		w.PutUvarint(l.ID)
 		nodes := 0
-		if err := w.PutParams(l.params, &nodes); err != nil {
+		if err := w.PutParams(l.Params, &nodes); err != nil {
 			return err
 		}
-		w.PutString(l.platform)
+		w.PutString(l.Platform)
 		return nil
 	})
 }
 
-func readEditorEventMap(r *blobcodec.Reader) (map[string]listenerSignature, error) {
-	return blobcodec.ReadStringValues(r, func() (listenerSignature, error) {
-		var l listenerSignature
+func readEditorEventMap(r *blobcodec.Reader) (map[string]loader.ListenerSignature, error) {
+	return blobcodec.ReadStringValues(r, func() (loader.ListenerSignature, error) {
+		var l loader.ListenerSignature
 		var err error
-		if l.module, err = r.ReadString(); err != nil {
+		if l.Module, err = r.ReadString(); err != nil {
 			return l, err
 		}
-		if l.id, err = r.ReadUvarint(); err != nil {
+		if l.ID, err = r.ReadUvarint(); err != nil {
 			return l, err
 		}
 		nodes := 0
-		if l.params, err = r.ReadParams(&nodes); err != nil {
+		if l.Params, err = r.ReadParams(&nodes); err != nil {
 			return l, err
 		}
-		if l.platform, err = r.ReadString(); err != nil {
+		if l.Platform, err = r.ReadString(); err != nil {
 			return l, err
 		}
 		return l, nil

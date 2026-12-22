@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	wire "craftland/compiler/internal/compwire"
+	"craftland/compiler/internal/loader"
 )
 
 // Stock uses the plain component ID for slots and parameter metadata.
@@ -32,7 +33,7 @@ func (c *graphCtx) entityReturnBinding(t sourceType, e *editorSnapshot) (string,
 	qualifier, name := qualifiedDeclaration(owner)
 	var id uint64
 	if qualifier == "" {
-		if c.bs.components[name] {
+		if c.bs.Components[name] {
 			id = c.bs.TypesByName[name]
 		} else if e != nil {
 			id = e.components[name]
@@ -40,7 +41,7 @@ func (c *graphCtx) entityReturnBinding(t sourceType, e *editorSnapshot) (string,
 	} else {
 		r := c.declarations()
 		if d, ok := r.external(t.file, builtinDeclaration, "component", owner, false); ok {
-			id = c.bs.componentMirror[d.File][name].ID
+			id = c.bs.ComponentMirror[d.File][name].ID
 		} else if e != nil {
 			if _, ok := r.external(t.file, editorDeclaration, "component", owner, false); ok {
 				id = e.components[name]
@@ -105,7 +106,7 @@ type builtinReturnKey struct {
 
 // Use stock function declaration sites and paired builtin declarations as
 // independent witnesses. A conflicting raw ID leaves the corpus gate red.
-func bindStockReturnTypes(graphs map[string]*wire.Msg, idx *ProjectIndex, bs *builtinSymbol, e *editorSnapshot, ids bindings) error {
+func bindStockReturnTypes(graphs map[string]*wire.Msg, idx *ProjectIndex, bs *loader.BuiltinSymbol, e *editorSnapshot, ids bindings) error {
 	ctx := graphCtx{idx: idx, bs: bs}
 	classOf := func(typ sourceType) string {
 		if key := ctx.entityReturnClass(typ, e); key != "" {
@@ -115,10 +116,10 @@ func bindStockReturnTypes(graphs map[string]*wire.Msg, idx *ProjectIndex, bs *bu
 	}
 	callTypes := map[builtinReturnKey]string{}
 	conflicts := map[builtinReturnKey]bool{}
-	for _, group := range bs.callables {
+	for _, group := range bs.Callables {
 		for _, f := range group {
-			key := builtinReturnKey{f.apiID, "Invoke " + f.name}
-			class := classOf(sourceType{f.result, f.file, f.resultType})
+			key := builtinReturnKey{f.APIID, "Invoke " + f.Name}
+			class := classOf(sourceType{f.Result, f.File, f.ResultType})
 			if old, seen := callTypes[key]; seen && old != class {
 				conflicts[key] = true
 			}

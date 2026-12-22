@@ -4,11 +4,12 @@ import (
 	"testing"
 
 	wire "craftland/compiler/internal/compwire"
+	"craftland/compiler/internal/loader"
 )
 
 func TestBindAssemblyGenericsBindsErasedFamilies(t *testing.T) {
 	ids := bindings{}
-	if err := bindAssemblyGenerics(map[string]*wire.Msg{}, ids, &builtinSymbol{}); err != nil {
+	if err := bindAssemblyGenerics(map[string]*wire.Msg{}, ids, &loader.BuiltinSymbol{}); err != nil {
 		t.Fatal(err)
 	}
 	const listKey = `struct:List["object"]`

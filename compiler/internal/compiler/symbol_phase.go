@@ -3,6 +3,7 @@ package compiler
 import (
 	"craftland/compiler/internal/alloc"
 	wire "craftland/compiler/internal/compwire"
+	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/syntax"
 )
 
@@ -53,7 +54,7 @@ type boundGraph struct {
 // emitgraph.go, body_ir.go and control.go; keeping it adjacent to those
 // files makes drift visible in review. Missing entries are caught by the
 // frozen internType fail-closed path.
-func resolveBoundGraphTypes(bg *boundGraph, al *alloc.Allocator, editor *editorSnapshot, bs *builtinSymbol, idx *ProjectIndex) {
+func resolveBoundGraphTypes(bg *boundGraph, al *alloc.Allocator, editor *editorSnapshot, bs *loader.BuiltinSymbol, idx *ProjectIndex) {
 	if bg == nil || bg.invalid {
 		return
 	}
@@ -82,7 +83,7 @@ func resolveBoundGraphTypes(bg *boundGraph, al *alloc.Allocator, editor *editorS
 // preInternAssemblyFieldTypes interns derived func classes used by
 // tuple/component field types before the type table is frozen, so
 // assembly emission can reference the same derived IDs stock uses.
-func preInternAssemblyFieldTypes(idx *ProjectIndex, al *alloc.Allocator, editor *editorSnapshot, bs *builtinSymbol) {
+func preInternAssemblyFieldTypes(idx *ProjectIndex, al *alloc.Allocator, editor *editorSnapshot, bs *loader.BuiltinSymbol) {
 	ctx := &graphCtx{alloc: al, editor: editor, bs: bs, idx: idx}
 	for _, file := range idx.Order {
 		fi := idx.Files[file]
@@ -251,7 +252,7 @@ func (c *graphCtx) resolveOperand(op typedOperand) {
 func (c *graphCtx) resolveCall(ir *callIR) {
 	if ir.indirect != nil {
 		c.resolveOperand(*ir.indirect)
-	} else if ir.target.graphID != "" {
+	} else if ir.target.GraphID != "" {
 		if ir.receiver != nil {
 			c.resolveOperand(*ir.receiver)
 		} else {
