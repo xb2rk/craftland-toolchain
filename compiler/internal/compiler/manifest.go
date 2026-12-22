@@ -18,12 +18,13 @@ import (
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/generation"
 	"craftland/compiler/internal/parallel"
+	"craftland/compiler/internal/syntax"
 )
 
 type graphBindJob struct {
 	file string
 	fi   *FileIndex
-	tree *gnode
+	tree *syntax.Node
 }
 
 type graphLowerResult struct {

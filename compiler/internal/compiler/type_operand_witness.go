@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	wire "craftland/compiler/internal/compwire"
+	"craftland/compiler/internal/syntax"
 )
 
 type typeOperandPlan struct {
@@ -132,12 +133,12 @@ const (
 	structuralTypeLiteral
 )
 
-func localTypeLiteralKind(c *graphCtx, n *gnode) typeLiteralKind {
+func localTypeLiteralKind(c *graphCtx, n *syntax.Node) typeLiteralKind {
 	if n == nil {
 		return noLocalTypeLiteral
 	}
-	if n.Rule == "typeofExpr" {
-		x := c.resolveTypeLiteral(typeAt(findChild(n, "domainType"), c.file))
+	if n.Kind == syntax.KindTypeofExpr {
+		x := c.resolveTypeLiteral(typeAt(findChild(n, syntax.KindDomainType), c.file))
 		if x.kind != "" {
 			return structuralTypeLiteral
 		}

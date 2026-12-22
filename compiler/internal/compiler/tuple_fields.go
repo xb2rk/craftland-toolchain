@@ -1,5 +1,7 @@
 package compiler
 
+import "craftland/compiler/internal/syntax"
+
 import "strconv"
 
 func (c *graphCtx) tupleDeclaration(typ string) (*Decl, bool) {
@@ -18,7 +20,7 @@ func (c *graphCtx) tupleDeclarationAt(file, typ string) (*Decl, bool) {
 
 // Tuple fields use their ordered declaration slot in the List ABI. The
 // tuple shape still supplies the source type for chaining and assignment.
-func (c *graphCtx) bindTupleField(n *gnode) (collectionReadIR, bool) {
+func (c *graphCtx) bindTupleField(n *syntax.Node) (collectionReadIR, bool) {
 	base, ok := c.bindOperand(n.Children[0])
 	if !ok {
 		return collectionReadIR{}, false
@@ -51,12 +53,12 @@ func (c *graphCtx) bindTupleField(n *gnode) (collectionReadIR, bool) {
 	return ir, ir.typ != ""
 }
 
-func (c *graphCtx) bindTupleLiteral(expr *gnode, expected string) (typedOperand, bool) {
-	n := unwrapTo(expr, "tupleV")
+func (c *graphCtx) bindTupleLiteral(expr *syntax.Node, expected string) (typedOperand, bool) {
+	n := unwrapTo(expr, syntax.KindTupleV)
 	if n == nil {
 		return typedOperand{}, false
 	}
-	typ := tokTextJoined(findChild(n, "tupleLiteralType"))
+	typ := tokTextJoined(findChild(n, syntax.KindTupleLiteralType))
 	if typ == "" {
 		typ = expected
 	}
@@ -64,10 +66,10 @@ func (c *graphCtx) bindTupleLiteral(expr *gnode, expected string) (typedOperand,
 	if !ok {
 		return typedOperand{}, false
 	}
-	overrides := map[string]*gnode{}
-	for _, field := range findChildren(findChild(n, "tupleNamedFieldList"), "tupleNamedField") {
-		name := identOf(findChild(field, "qualifiedIdent"))
-		value := findChild(field, "expression")
+	overrides := map[string]*syntax.Node{}
+	for _, field := range findChildren(findChild(n, syntax.KindTupleNamedFieldList), syntax.KindTupleNamedField) {
+		name := identOf(findChild(field, syntax.KindQualifiedIdent))
+		value := findChild(field, syntax.KindExpression)
 		if name == "" || value == nil || overrides[name] != nil {
 			return typedOperand{}, false
 		}
@@ -100,7 +102,7 @@ func (c *graphCtx) bindTupleLiteral(expr *gnode, expected string) (typedOperand,
 	return out, len(overrides) == 0
 }
 
-func (c *graphCtx) bindTupleDefault(d *Decl, expr *gnode, expected sourceType) (typedOperand, bool) {
+func (c *graphCtx) bindTupleDefault(d *Decl, expr *syntax.Node, expected sourceType) (typedOperand, bool) {
 	if c.tupleDefaults[d] {
 		return typedOperand{}, false
 	}

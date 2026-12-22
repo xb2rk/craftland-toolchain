@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"craftland/compiler/contract"
+	"craftland/compiler/internal/syntax"
 )
 
 func TestParseCacheOnlyReparsesChangedFile(t *testing.T) {
@@ -141,7 +142,7 @@ func TestParseCacheSkipsParseErrorsAndBadEntries(t *testing.T) {
 	}
 
 	// Truncated and trailing-data entries are rejected and removed.
-	tree := &gnode{Rule: "sourceFile", Children: []*gnode{{Tok: "x", TokType: 1, Channel: 0, Line: 1, Col: 0}}}
+	tree := &syntax.Node{Kind: syntax.KindSourceFile, Children: []*syntax.Node{{Kind: syntax.KindNone, Tok: "x", TokType: syntax.TokKind(1), Channel: 0, Line: 1, Col: 0}}}
 	fi := &FileIndex{
 		Path:         "Test.fcg",
 		RefNames:     []string{"x"},

@@ -25,6 +25,7 @@ import (
 	"strings"
 
 	wire "craftland/compiler/internal/compwire"
+	"craftland/compiler/internal/syntax"
 )
 
 type builtinSymbol struct {
@@ -370,11 +371,11 @@ func (c *emitCtx) typeIDOfSource(t sourceType) uint64 {
 }
 
 func entityInnerSource(t sourceType) sourceType {
-	et := unwrapTo(t.node, "entityT")
+	et := unwrapTo(t.node, syntax.KindEntityT)
 	if et == nil {
 		return sourceType{}
 	}
-	if dt := findChild(et, "domainType"); dt != nil {
+	if dt := findChild(et, syntax.KindDomainType); dt != nil {
 		return typeAt(dt, t.file)
 	}
 	return sourceType{}

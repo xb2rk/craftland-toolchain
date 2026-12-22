@@ -1,6 +1,9 @@
 package compiler
 
-import wire "craftland/compiler/internal/compwire"
+import (
+	wire "craftland/compiler/internal/compwire"
+	"craftland/compiler/internal/syntax"
+)
 
 type binaryOperator struct {
 	op       uint64
@@ -35,8 +38,8 @@ var binaryOperators = map[string]binaryOperator{
 	">>": {opBitwiseCommon, 10},
 }
 
-func (c *graphCtx) bindOperator(n *gnode) (typedOperand, bool) {
-	if n == nil || n.Rule != "expression" {
+func (c *graphCtx) bindOperator(n *syntax.Node) (typedOperand, bool) {
+	if n == nil || n.Kind != syntax.KindExpression {
 		return typedOperand{}, false
 	}
 	k := n.Children
@@ -62,7 +65,7 @@ func (c *graphCtx) bindOperator(n *gnode) (typedOperand, bool) {
 	}
 	token := tokTextJoined(k[1])
 	_, known := binaryOperators[token]
-	if !known || k[0].Rule != "expression" || k[2].Rule != "expression" {
+	if !known || k[0].Kind != syntax.KindExpression || k[2].Kind != syntax.KindExpression {
 		return typedOperand{}, false
 	}
 	l, lOK := c.bindOperand(k[0])

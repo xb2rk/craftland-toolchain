@@ -1,5 +1,7 @@
 package compiler
 
+import "craftland/compiler/internal/syntax"
+
 import "strings"
 
 type vectorABI struct {
@@ -64,7 +66,7 @@ func (c *graphCtx) vectorIntrinsic(name, typ, pos string, args ...typedOperand) 
 	return typedOperand{typ: typ, call: &callIR{target: t, result: sourceType{text: typ, file: t.file}, position: pos, operands: args}}, true
 }
 
-func (c *graphCtx) bindVectorLiteral(n *gnode) (typedOperand, bool) {
+func (c *graphCtx) bindVectorLiteral(n *syntax.Node) (typedOperand, bool) {
 	tok := tokAt(n)
 	typ := tok.Tok
 	arity := vectorArity(typ)
@@ -73,7 +75,7 @@ func (c *graphCtx) bindVectorLiteral(n *gnode) (typedOperand, bool) {
 		return typedOperand{typ: typ, literal: raw}, true
 	}
 	spec, supported := c.vectorABIFor(typ, sourceType{text: typ, file: c.file})
-	items := findChildren(findChild(n, "literalList"), "expression")
+	items := findChildren(findChild(n, syntax.KindLiteralList), syntax.KindExpression)
 	if !supported || len(items) != arity {
 		return typedOperand{}, false
 	}
@@ -88,7 +90,7 @@ func (c *graphCtx) bindVectorLiteral(n *gnode) (typedOperand, bool) {
 	return c.vectorIntrinsic(spec.constructor, typ, c.pos(tok), args...)
 }
 
-func (c *graphCtx) bindVectorAxis(n *gnode) (typedOperand, bool) {
+func (c *graphCtx) bindVectorAxis(n *syntax.Node) (typedOperand, bool) {
 	axis, ok := c.bindVectorAddress(n)
 	if !ok {
 		return typedOperand{}, false
@@ -96,8 +98,8 @@ func (c *graphCtx) bindVectorAxis(n *gnode) (typedOperand, bool) {
 	return c.vectorIntrinsic(axis.abi.read, "float", axis.pos, axis.base)
 }
 
-func (c *graphCtx) bindVectorAddress(n *gnode) (vectorAxisIR, bool) {
-	if n == nil || n.Rule != "expression" || len(n.Children) != 3 || n.Children[1].Tok != "." {
+func (c *graphCtx) bindVectorAddress(n *syntax.Node) (vectorAxisIR, bool) {
+	if n == nil || n.Kind != syntax.KindExpression || len(n.Children) != 3 || n.Children[1].Tok != "." {
 		return vectorAxisIR{}, false
 	}
 	axis := identOf(n.Children[2])

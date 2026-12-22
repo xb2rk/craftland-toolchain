@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	wire "craftland/compiler/internal/compwire"
+	"craftland/compiler/internal/syntax"
 )
 
 // A bound block carries resolved operands and lexical slot identities.
@@ -35,7 +36,7 @@ type anonymousTable struct {
 	funcs []*functionIR
 }
 
-func (c *graphCtx) bindAnonymous(header, body *gnode) functionValue {
+func (c *graphCtx) bindAnonymous(header, body *syntax.Node) functionValue {
 	table := c.anonymous
 	slot := table.base + len(table.funcs)
 	index := len(table.funcs)
@@ -77,14 +78,14 @@ func (c *graphCtx) commitOutputs(operands ...typedOperand) {
 	}
 }
 
-func (c *graphCtx) bindBlock(cb *gnode) blockIR {
+func (c *graphCtx) bindBlock(cb *syntax.Node) blockIR {
 	return c.bindBlockFrom(cb, c.nextSlot)
 }
 
 // Native debug temporaries count declarations made by the frame prefix,
 // including function parameters and iterator slots installed before a body.
-func (c *graphCtx) bindBlockFrom(cb *gnode, frameBase int) blockIR {
-	sl := findChild(cb, "statementList")
+func (c *graphCtx) bindBlockFrom(cb *syntax.Node, frameBase int) blockIR {
+	sl := findChild(cb, syntax.KindStatementList)
 	if sl == nil {
 		return nil
 	}
@@ -93,7 +94,7 @@ func (c *graphCtx) bindBlockFrom(cb *gnode, frameBase int) blockIR {
 	c.scope.baseSlot = frameBase
 	defer func() { c.scope, c.nextSlot = parent, slot }()
 	var block blockIR
-	for _, st := range findChildren(sl, "statement") {
+	for _, st := range findChildren(sl, syntax.KindStatement) {
 		block = append(block, c.bindStatement(st))
 	}
 	return block
@@ -116,40 +117,40 @@ func (c *graphCtx) lowerBlock(block blockIR) []*wire.Msg {
 	return out
 }
 
-func (c *graphCtx) bindStatement(st *gnode) statementIR {
+func (c *graphCtx) bindStatement(st *syntax.Node) statementIR {
 	for _, ch := range st.Children {
-		switch ch.Rule {
-		case "localVarDecl":
+		switch ch.Kind {
+		case syntax.KindLocalVarDecl:
 			return statementIR{local: c.bindLocal(ch)}
-		case "varModify":
+		case syntax.KindVarModify:
 			return statementIR{assignment: c.bindAssignmentStatement(ch)}
-		case "varSelfModify":
+		case syntax.KindVarSelfModify:
 			return statementIR{assignment: c.bindSelfModify(ch)}
-		case "returnStmt":
+		case syntax.KindReturnStmt:
 			return statementIR{result: c.bindReturn(ch), pos: c.pos(tokAt(ch))}
-		case "funcCallStatement":
+		case syntax.KindFuncCallStatement:
 			call := c.bindStatementCall(ch)
 			if call != nil {
 				c.commitOutputs(typedOperand{call: call})
 			}
 			return statementIR{call: call}
-		case "ifStmt", "forStmt", "whileStmt":
+		case syntax.KindIfStmt, syntax.KindForStmt, syntax.KindWhileStmt:
 			control, ok := c.controlAST(ch)
 			if ok {
 				return statementIR{control: c.bindControlStatement(control)}
 			}
-			c.unres("control-syntax:" + ch.Rule)
-		case "breakStmt", "continueStmt":
+			c.unres("control-syntax:" + ch.Kind.String())
+		case syntax.KindBreakStmt, syntax.KindContinueStmt:
 			if c.loopDepth != 0 {
-				return statementIR{jump: ch.Rule, pos: c.pos(tokAt(ch))}
+				return statementIR{jump: ch.Kind.String(), pos: c.pos(tokAt(ch))}
 			}
-			c.unres("jump-outside-loop:" + ch.Rule)
-		case "funcPointModify":
+			c.unres("jump-outside-loop:" + ch.Kind.String())
+		case syntax.KindFuncPointModify:
 			c.bindAnonymousModification(ch)
-		case "eos", "terminator", "":
+		case syntax.KindEos, syntax.KindNone:
 			continue
 		default:
-			c.unres("unsupported-statement:" + ch.Rule + ":" + c.pos(tokAt(ch)))
+			c.unres("unsupported-statement:" + ch.Kind.String() + ":" + c.pos(tokAt(ch)))
 		}
 		return statementIR{}
 	}
@@ -157,10 +158,10 @@ func (c *graphCtx) bindStatement(st *gnode) statementIR {
 }
 
 // Stock registers the literal body at this site without an assignment caller.
-func (c *graphCtx) bindAnonymousModification(n *gnode) {
-	target := findChild(n, "expression")
-	anon := findChild(n, "anonFuncDecl")
-	header, body := findChild(anon, "anonFuncHeaderDecl"), findChild(anon, "codeBlock")
+func (c *graphCtx) bindAnonymousModification(n *syntax.Node) {
+	target := findChild(n, syntax.KindExpression)
+	anon := findChild(n, syntax.KindAnonFuncDecl)
+	header, body := findChild(anon, syntax.KindAnonFuncHeaderDecl), findChild(anon, syntax.KindCodeBlock)
 	value, ok := c.bindOperand(target)
 	_, isFunc := c.functionSignature(value.source)
 	if c.anonymous == nil || header == nil || body == nil || !ok || !isFunc {

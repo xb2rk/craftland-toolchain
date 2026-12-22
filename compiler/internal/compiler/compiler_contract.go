@@ -1,5 +1,7 @@
 package compiler
 
+import "craftland/compiler/internal/syntax"
+
 import "strings"
 
 type emitterContract struct {
@@ -8,11 +10,11 @@ type emitterContract struct {
 	IndexedUpdate   bool
 }
 
-func declarationPlatform(decl *gnode) string {
+func declarationPlatform(decl *syntax.Node) string {
 	var client, server bool
 	if decl != nil {
 		for _, child := range decl.Children {
-			if !strings.HasPrefix(child.Rule, "decorator") {
+			if !strings.HasPrefix(child.Kind.String(), "decorator") {
 				continue
 			}
 			switch tokTextJoined(child) {

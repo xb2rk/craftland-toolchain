@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"craftland/compiler/contract"
+	"craftland/compiler/internal/syntax"
 )
 
 func TestProjectFullAndIncrementalAcrossWorkers(t *testing.T) {
@@ -115,11 +116,11 @@ func insertProjectLogicProbe(t *testing.T, assets string) string {
 		if errs != 0 {
 			return nil
 		}
-		graph := findChild(findChild(tree, "graphFile"), "graphDecl")
-		elements := findChild(findChild(graph, "graphBlock"), "graphElementList")
+		graph := findChild(findChild(tree, syntax.KindGraphFile), syntax.KindGraphDecl)
+		elements := findChild(findChild(graph, syntax.KindGraphBlock), syntax.KindGraphElementList)
 		lines := strings.Split(string(data), "\n")
-		for _, fn := range findChildren(elements, "funcDecl") {
-			open := firstTok(findChild(fn, "codeBlock"))
+		for _, fn := range findChildren(elements, syntax.KindFuncDecl) {
+			open := firstTok(findChild(fn, syntax.KindCodeBlock))
 			if open == nil || open.Tok != "{" {
 				continue
 			}

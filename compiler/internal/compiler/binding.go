@@ -3,6 +3,7 @@ package compiler
 // Value scopes, operand binding and symbolic output declarations.
 
 import (
+	"craftland/compiler/internal/syntax"
 	"maps"
 )
 
@@ -72,7 +73,7 @@ func (c *graphCtx) graphMemberType(file, owner string, m *Member) sourceType {
 	}
 	// Implicitly typed fields can contain any of the explicitly typed
 	// initializer forms. Use declaration syntax, including nested type arguments.
-	for _, shape := range []struct{ value, typ string }{{"listV", "listT"}, {"mapV", "mapT"}, {"tupleV", "domainType"}} {
+	for _, shape := range []struct{ value, typ syntax.Kind }{{syntax.KindListV, syntax.KindListT}, {syntax.KindMapV, syntax.KindMapT}, {syntax.KindTupleV, syntax.KindDomainType}} {
 		if typ := findChild(unwrapTo(m.initNode, shape.value), shape.typ); typ != nil {
 			return typeAt(typ, file)
 		}
@@ -106,7 +107,7 @@ func (c *graphCtx) graphMemberType(file, owner string, m *Member) sourceType {
 type callSyntax struct {
 	name, qualifier, position string
 	builtinPosition           string
-	args                      []*gnode
+	args                      []*syntax.Node
 	mode                      callMode
 	receiver                  *typedOperand
 	indirect                  *typedOperand
@@ -128,7 +129,7 @@ type callable struct {
 	apiID                               uint64
 	builtin                             bool
 	async                               bool
-	resultType                          *gnode
+	resultType                          *syntax.Node
 	platform                            string
 }
 
@@ -173,23 +174,23 @@ type typedOperand struct {
 	entity         string
 }
 
-func (c *graphCtx) operandType(expr *gnode) string {
+func (c *graphCtx) operandType(expr *syntax.Node) string {
 	op, _ := c.bindOperand(expr)
 	return op.typ
 }
 
-func (c *graphCtx) bindOperand(expr *gnode) (typedOperand, bool) {
+func (c *graphCtx) bindOperand(expr *syntax.Node) (typedOperand, bool) {
 	return c.bindExpectedOperand(expr, "")
 }
 
 // Bind a later expression against the declarations produced by earlier
 // operands. The overlay is private to this binding attempt. The enclosing
 // statement commits effects only after binding has selected the call.
-func (c *graphCtx) bindAfter(prefix []typedOperand, expr *gnode, expected string) (typedOperand, bool) {
+func (c *graphCtx) bindAfter(prefix []typedOperand, expr *syntax.Node, expected string) (typedOperand, bool) {
 	return c.bindAfterType(prefix, expr, sourceType{text: expected, file: c.file})
 }
 
-func (c *graphCtx) bindAfterType(prefix []typedOperand, expr *gnode, expected sourceType) (typedOperand, bool) {
+func (c *graphCtx) bindAfterType(prefix []typedOperand, expr *syntax.Node, expected sourceType) (typedOperand, bool) {
 	scope, next := c.scope, c.nextSlot
 	for _, op := range prefix {
 		for out := range op.outputDeclarations() {
@@ -262,30 +263,30 @@ func (op typedOperand) walkOutputDeclarations(yield func(typedOperand) bool) boo
 	return true
 }
 
-func (c *graphCtx) bindExpectedOperand(expr *gnode, expected string) (typedOperand, bool) {
+func (c *graphCtx) bindExpectedOperand(expr *syntax.Node, expected string) (typedOperand, bool) {
 	return c.bindExpectedType(expr, sourceType{text: expected, file: c.file})
 }
 
-func (c *graphCtx) bindExpectedType(expr *gnode, expected sourceType) (typedOperand, bool) {
+func (c *graphCtx) bindExpectedType(expr *syntax.Node, expected sourceType) (typedOperand, bool) {
 	if expr == nil {
 		return typedOperand{}, false
 	}
-	if expr.Rule == "expression" && len(expr.Children) == 3 &&
+	if expr.Kind == syntax.KindExpression && len(expr.Children) == 3 &&
 		expr.Children[0].Tok == "(" && expr.Children[2].Tok == ")" {
 		return c.bindExpectedType(expr.Children[1], expected)
 	}
-	if loc := unwrapTo(expr, "locStrV"); loc != nil {
-		text, ok := c.bindOperand(findChild(loc, "expression"))
-		args, valid := c.bindExpectedOperand(findChild(loc, "listV"), "List<object>")
+	if loc := unwrapTo(expr, syntax.KindLocStrV); loc != nil {
+		text, ok := c.bindOperand(findChild(loc, syntax.KindExpression))
+		args, valid := c.bindExpectedOperand(findChild(loc, syntax.KindListV), "List<object>")
 		if ok && text.typ == "string" && valid && args.list != nil {
 			return typedOperand{typ: "LocString", locString: &locStringIR{text, args}}, true
 		}
 		return typedOperand{}, false
 	}
-	if v := unwrapTo(expr, "vectorV"); v != nil {
+	if v := unwrapTo(expr, syntax.KindVectorV); v != nil {
 		return c.bindVectorLiteral(v)
 	}
-	if literal := unwrapTo(expr, "basicLit"); literal != nil {
+	if literal := unwrapTo(expr, syntax.KindBasicLit); literal != nil {
 		raw := tokTextJoined(literal)
 		if typ := primitiveLiteralType(raw); typ != "" {
 			if (typ == "int" || typ == "float") && expected.text != "" && c.isBigFloatType(expected.file, expected.text) {
@@ -330,8 +331,8 @@ func (c *graphCtx) bindExpectedType(expr *gnode, expected sourceType) (typedOper
 	if ir, ok := c.bindCollectionRead(expr); ok {
 		return typedOperand{typ: ir.typ, source: ir.source, collectionRead: &ir}, true
 	}
-	if expr.Rule == "expression" && len(expr.Children) == 3 && expr.Children[1].Tok == "." &&
-		expr.Children[2].Rule == "qualifiedIdent" {
+	if expr.Kind == syntax.KindExpression && len(expr.Children) == 3 && expr.Children[1].Tok == "." &&
+		expr.Children[2].Kind == syntax.KindQualifiedIdent {
 		if qualifier, receiver, ok := c.projectSelector(expr.Children[0]); ok {
 			if value, ok := c.bindFunctionValue(qualifier, identOf(expr.Children[2]), receiver, expected); ok {
 				return value, true
@@ -350,7 +351,7 @@ func (c *graphCtx) bindExpectedType(expr *gnode, expected sourceType) (typedOper
 	if v, ok := c.bindTypeValue(expr); ok {
 		return v, true
 	}
-	if expr.Rule == "expression" && len(expr.Children) == 3 && expr.Children[1].Tok == "as" {
+	if expr.Kind == syntax.KindExpression && len(expr.Children) == 3 && expr.Children[1].Tok == "as" {
 		value, ok := c.bindOperand(expr.Children[0])
 		if !ok {
 			return typedOperand{}, false
@@ -385,7 +386,7 @@ func (c *graphCtx) bindExpectedType(expr *gnode, expected sourceType) (typedOper
 	if op, ok := c.bindOperator(expr); ok {
 		return op, true
 	}
-	if expr.Rule == "expression" && len(expr.Children) >= 3 && expr.Children[1].Tok == "(" {
+	if expr.Kind == syntax.KindExpression && len(expr.Children) >= 3 && expr.Children[1].Tok == "(" {
 		if s, ok := c.callTarget(expr.Children[0]); ok {
 			collectCallArgs(&s, expr.Children[1:])
 			if ir, ok := c.bindCall(s); ok {
@@ -393,8 +394,8 @@ func (c *graphCtx) bindExpectedType(expr *gnode, expected sourceType) (typedOper
 			}
 		}
 	}
-	if expr.Rule == "expression" && len(expr.Children) >= 4 &&
-		expr.Children[1].Tok == "." && expr.Children[2].Rule == "qualifiedIdent" && expr.Children[3].Tok == "(" {
+	if expr.Kind == syntax.KindExpression && len(expr.Children) >= 4 &&
+		expr.Children[1].Tok == "." && expr.Children[2].Kind == syntax.KindQualifiedIdent && expr.Children[3].Tok == "(" {
 		left, name := expr.Children[0], expr.Children[2]
 		if qualifier, receiver, ok := c.projectSelector(left); ok {
 			s := callSyntax{name: identOf(name), qualifier: qualifier, receiver: receiver,

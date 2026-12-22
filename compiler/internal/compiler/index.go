@@ -18,6 +18,7 @@ import (
 	"craftland/compiler/contract"
 	"craftland/compiler/internal/parallel"
 	"craftland/compiler/internal/parser"
+	"craftland/compiler/internal/syntax"
 )
 
 func indexFile(rel string, src string) *FileIndex {
@@ -25,7 +26,7 @@ func indexFile(rel string, src string) *FileIndex {
 	return indexParsedFile(rel, digestHex([]byte(src)), root, errs)
 }
 
-func parseSourceTree(src string) (*gnode, int) {
+func parseSourceTree(src string) (*syntax.Node, int) {
 	var parser sourceParser
 	return parser.parse(src)
 }
@@ -36,52 +37,52 @@ type sourceParser struct {
 	source parser.Source
 }
 
-func (s *sourceParser) parse(src string) (*gnode, int) {
+func (s *sourceParser) parse(src string) (*syntax.Node, int) {
 	tree, errors := s.source.Parse(src)
-	return dumpTree(tree, s.source.RuleNames()), errors
+	return syntax.Build(tree, s.source.RuleNames()), errors
 }
 
-func indexParsedFile(rel, digest string, root *gnode, errs int) *FileIndex {
+func indexParsedFile(rel, digest string, root *syntax.Node, errs int) *FileIndex {
 	fi := &FileIndex{Path: rel, ParseErrs: errs, sourceDigest: digest}
 
-	var visit func(n *gnode)
-	visit = func(n *gnode) {
+	var visit func(n *syntax.Node)
+	visit = func(n *syntax.Node) {
 		if n == nil {
 			return
 		}
-		switch n.Rule {
-		case "importFile":
-			imp := Import{Target: unquoteStringTok(findChild(n, "string_"))}
-			if q := findChild(n, "qualifiedIdent"); q != nil {
+		switch n.Kind {
+		case syntax.KindImportFile:
+			imp := Import{Target: unquoteStringTok(findChild(n, syntax.KindString))}
+			if q := findChild(n, syntax.KindQualifiedIdent); q != nil {
 				imp.Alias = identOf(q)
 			}
 			fi.Imports = append(fi.Imports, imp)
 			return
-		case "importPartFile":
-			imp := Import{Target: unquoteStringTok(findChild(n, "string_"))}
-			if q := findChild(n, "qualifiedIdent"); q != nil {
+		case syntax.KindImportPartFile:
+			imp := Import{Target: unquoteStringTok(findChild(n, syntax.KindString))}
+			if q := findChild(n, syntax.KindQualifiedIdent); q != nil {
 				imp.Alias = identOf(q)
 			}
 			for _, t := range allChan0(n) {
-				if t.TokType == 60 { // IDENTIFIER right after import
+				if t.TokType == syntax.TokIdentifier { // IDENTIFIER right after import
 					imp.Ident = t.Tok
 					break
 				}
 			}
 			fi.Imports = append(fi.Imports, imp)
 			return
-		case "defineType":
+		case syntax.KindDefineType:
 			fi.Decls = append(fi.Decls, nominalTypeDecl(n))
 			return
-		case "defineEnum":
+		case syntax.KindDefineEnum:
 			fi.Decls = append(fi.Decls, enumDecl(n))
 			return
-		case "defineTuple":
+		case syntax.KindDefineTuple:
 			d := Decl{Kind: "tuple"}
-			if dt := findChild(n, "domainType"); dt != nil {
+			if dt := findChild(n, syntax.KindDomainType); dt != nil {
 				d.Name = domainTypeName(dt)
 			}
-			if blk := findChild(n, "tupleBlock"); blk != nil {
+			if blk := findChild(n, syntax.KindTupleBlock); blk != nil {
 				d.Members = collectMembers(blk)
 				for i := range d.Members {
 					d.Members[i].Kind = "tuple-field"
@@ -89,12 +90,12 @@ func indexParsedFile(rel, digest string, root *gnode, errs int) *FileIndex {
 			}
 			fi.Decls = append(fi.Decls, d)
 			return
-		case "defineAlias":
-			h := findChild(n, "defineAliasHeader")
+		case syntax.KindDefineAlias:
+			h := findChild(n, syntax.KindDefineAliasHeader)
 			d := Decl{Kind: "alias"}
 			if h != nil {
-				d.Name = identOf(findChild(h, "qualifiedIdent"))
-				if a := findChild(h, "aliasStmt"); a != nil {
+				d.Name = identOf(findChild(h, syntax.KindQualifiedIdent))
+				if a := findChild(h, syntax.KindAliasStmt); a != nil {
 					d.TargetText = tokTextJoined(a)
 					d.SigHash = hashNode(a)
 					d.aliasExpr = a
@@ -102,63 +103,63 @@ func indexParsedFile(rel, digest string, root *gnode, errs int) *FileIndex {
 			}
 			fi.Decls = append(fi.Decls, d)
 			return
-		case "defineFuncPointType":
+		case syntax.KindDefineFuncPointType:
 			d := Decl{Kind: "funcpoint"}
-			if tn := findChild(n, "type_"); tn != nil {
+			if tn := findChild(n, syntax.KindType); tn != nil {
 				d.Name = typeNameOf(tn)
 			}
-			if a := findChild(n, "anonFuncHeaderDecl"); a != nil {
+			if a := findChild(n, syntax.KindAnonFuncHeaderDecl); a != nil {
 				d.SigHash = hashNode(a)
 				d.functionHeader = a
 			}
 			fi.Decls = append(fi.Decls, d)
 			return
-		case "defineComponent":
-			h := findChild(n, "defineComponentHeader")
+		case syntax.KindDefineComponent:
+			h := findChild(n, syntax.KindDefineComponentHeader)
 			d := Decl{Kind: "component", componentBases: componentBases(n)}
 			if h != nil {
 				// partial flag = ABSTRACT/PARTIAL tokens before COMPONENT
 				var pre []string
 				for _, c := range h.Children {
-					if c.Rule == "componentDecl" {
+					if c.Kind == syntax.KindComponentDecl {
 						break
 					}
-					if c.Rule == "" {
+					if c.Kind == syntax.KindNone {
 						pre = append(pre, c.Tok)
 					}
 				}
 				d.SigHash = hashStrings(pre)
-				if cd := findChild(h, "componentDecl"); cd != nil {
-					d.Name = domainTypeName(findChild(cd, "domainType"))
-					if blk := findChild(cd, "componentBlockDecl"); blk != nil {
+				if cd := findChild(h, syntax.KindComponentDecl); cd != nil {
+					d.Name = domainTypeName(findChild(cd, syntax.KindDomainType))
+					if blk := findChild(cd, syntax.KindComponentBlockDecl); blk != nil {
 						d.Members = collectMembers(blk)
 					}
 				}
 			}
 			fi.Decls = append(fi.Decls, d)
 			return
-		case "defineGraph":
+		case syntax.KindDefineGraph:
 			d := Decl{Kind: "graph"}
-			if dg := findChild(n, "declareGraph"); dg != nil {
+			if dg := findChild(n, syntax.KindDeclareGraph); dg != nil {
 				for _, c := range dg.Children {
 					if c.Tok == "static" {
 						d.IsStatic = true
 					}
-					if c.Rule == "" && c.TokType == 60 {
+					if c.Kind == syntax.KindNone && c.TokType == syntax.TokIdentifier {
 						d.Name = c.Tok
 						break
 					}
 				}
-				if blk := findChild(dg, "declareGraphBlock"); blk != nil {
+				if blk := findChild(dg, syntax.KindDeclareGraphBlock); blk != nil {
 					d.Members = graphBlockMembers(blk)
 				}
 			}
 			fi.Decls = append(fi.Decls, d)
 			return
-		case "graphDecl":
+		case syntax.KindGraphDecl:
 			d := Decl{Kind: "graph"}
 			for _, c := range n.Children {
-				if c.Rule == "decoratorForGraph" {
+				if c.Kind == syntax.KindDecoratorForGraph {
 					platform := strings.ToLower(tokTextJoined(c))
 					if platform == "[platform_server]" {
 						d.Platform = "server"
@@ -166,32 +167,32 @@ func indexParsedFile(rel, digest string, root *gnode, errs int) *FileIndex {
 						d.Platform = "client"
 					}
 				}
-				if c.Rule == "" && c.Tok == "static" {
+				if c.Kind == syntax.KindNone && c.Tok == "static" {
 					d.IsStatic = true
 				}
-				if c.Rule == "" && c.TokType == 60 {
+				if c.Kind == syntax.KindNone && c.TokType == syntax.TokIdentifier {
 					d.Name = c.Tok
 					break
 				}
 			}
-			if blk := findChild(n, "graphBlock"); blk != nil {
+			if blk := findChild(n, syntax.KindGraphBlock); blk != nil {
 				d.Members = collectMembers(blk)
 			}
 			fi.Decls = append(fi.Decls, d)
 			return
-		case "defineFunc":
-			if h := findChild(n, "funcHeaderDecl"); h != nil {
+		case syntax.KindDefineFunc:
+			if h := findChild(n, syntax.KindFuncHeaderDecl); h != nil {
 				m := memberFromFunc(n)
 				fi.Decls = append(fi.Decls, Decl{Kind: "func", Name: m.Name, SigHash: m.SigHash,
 					Platform: declarationPlatform(n), Members: []Member{m}})
 			}
 			return
-		case "defineEvent":
-			hdr := findChild(n, "eventHeaderDecl")
+		case syntax.KindDefineEvent:
+			hdr := findChild(n, syntax.KindEventHeaderDecl)
 			d := Decl{Kind: "event", Platform: declarationPlatform(n)}
 			if hdr != nil {
-				d.Name = identOf(findChild(hdr, "qualifiedIdent"))
-				if p := findChild(hdr, "parameters"); p != nil {
+				d.Name = identOf(findChild(hdr, syntax.KindQualifiedIdent))
+				if p := findChild(hdr, syntax.KindParameters); p != nil {
 					d.SigHash = hashNode(p)
 					d.Params = memberFromEvent(n).Params
 				}
@@ -224,12 +225,12 @@ func indexParsedFile(rel, digest string, root *gnode, errs int) *FileIndex {
 	// References: identifier tokens under general_identifier_token,
 	// plus dotted chains over the channel-0 token stream.
 	nameSet := map[string]bool{}
-	var refWalk func(n *gnode)
-	refWalk = func(n *gnode) {
+	var refWalk func(n *syntax.Node)
+	refWalk = func(n *syntax.Node) {
 		if n == nil {
 			return
 		}
-		if n.Rule == "general_identifier_token" {
+		if n.Kind == syntax.KindGeneralIdentifierToken {
 			if s := identOf(n); s != "" {
 				nameSet[s] = true
 			}
@@ -245,7 +246,12 @@ func indexParsedFile(rel, digest string, root *gnode, errs int) *FileIndex {
 	}
 	sort.Strings(fi.RefNames)
 
-	identTypes := map[int]bool{60: true, 53: true, 54: true, 49: true, 56: true, 43: true, 15: true, 17: true}
+	// Soft keywords that can also act as identifiers in dotted chains.
+	identTypes := map[syntax.TokKind]bool{
+		syntax.TokIdentifier: true, syntax.TokList: true, syntax.TokMap: true,
+		syntax.TokColor: true, syntax.TokEntity: true, syntax.TokType: true,
+		syntax.TokElement: true, syntax.TokFrom: true,
+	}
 	toks := allChan0(root)
 	chainSet := map[string]bool{}
 	for i := 0; i < len(toks); i++ {
@@ -254,7 +260,7 @@ func indexParsedFile(rel, digest string, root *gnode, errs int) *FileIndex {
 		}
 		parts := []string{toks[i].Tok}
 		j := i
-		for j+2 < len(toks) && toks[j+1].TokType == 70 && identTypes[toks[j+2].TokType] {
+		for j+2 < len(toks) && toks[j+1].TokType == syntax.TokDot && identTypes[toks[j+2].TokType] {
 			parts = append(parts, toks[j+2].Tok)
 			j += 2
 		}
@@ -278,25 +284,25 @@ func indexParsedFile(rel, digest string, root *gnode, errs int) *FileIndex {
 	return fi
 }
 
-func graphBlockMembers(blk *gnode) []Member {
+func graphBlockMembers(blk *syntax.Node) []Member {
 	var out []Member
-	var walk func(n *gnode)
-	walk = func(n *gnode) {
+	var walk func(n *syntax.Node)
+	walk = func(n *syntax.Node) {
 		if n == nil {
 			return
 		}
-		switch n.Rule {
-		case "declareGraphDefProp":
-			m := Member{Name: identOf(findChild(n, "qualifiedIdent")), Kind: "field"}
-			if dt := findChild(n, "domainType"); dt != nil {
+		switch n.Kind {
+		case syntax.KindDeclareGraphDefProp:
+			m := Member{Name: identOf(findChild(n, syntax.KindQualifiedIdent)), Kind: "field"}
+			if dt := findChild(n, syntax.KindDomainType); dt != nil {
 				m.TypeText = tokTextJoined(dt)
 				m.SigHash = hashNode(dt)
 			}
 			out = append(out, m)
 			return
-		case "declareGraphDefFunc":
-			m := Member{Name: identOf(findChild(n, "qualifiedIdent")), Kind: "func"}
-			if sig := findChild(n, "signature"); sig != nil {
+		case syntax.KindDeclareGraphDefFunc:
+			m := Member{Name: identOf(findChild(n, syntax.KindQualifiedIdent)), Kind: "func"}
+			if sig := findChild(n, syntax.KindSignature); sig != nil {
 				m.SigHash = hashNode(sig)
 			}
 			out = append(out, m)
@@ -464,7 +470,7 @@ func indexSourceFile(root string, source contract.SourceFile, keepGraphs bool, p
 		}
 	}
 	if !loaded {
-		var tree *gnode
+		var tree *syntax.Node
 		var errs int
 		start = profile.start()
 		tree, errs = parser.parse(string(data))
@@ -479,7 +485,7 @@ func indexSourceFile(root string, source contract.SourceFile, keepGraphs bool, p
 			if key == "" {
 				key = parseCacheKey(cacheScope, digest)
 			}
-			var storeTree *gnode
+			var storeTree *syntax.Node
 			if graphFile {
 				storeTree = tree
 			}

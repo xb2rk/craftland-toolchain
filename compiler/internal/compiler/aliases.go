@@ -4,6 +4,7 @@ import (
 	"strconv"
 
 	wire "craftland/compiler/internal/compwire"
+	"craftland/compiler/internal/syntax"
 )
 
 func (c *graphCtx) aliasDeclaration(file, typ string) *Decl {
@@ -25,12 +26,12 @@ func (c *graphCtx) aliasDeclaration(file, typ string) *Decl {
 
 // Preserve parentheses in the parsed declaration, but erase them when they
 // do not change the operation. A change of operator remains a nested type.
-func aliasNode(node *gnode) (op, leaf string, children []*gnode) {
+func aliasNode(node *syntax.Node) (op, leaf string, children []*syntax.Node) {
 	if node == nil {
 		return "", "", nil
 	}
 	k := node.Children
-	if len(k) == 1 && k[0].Rule == "domainType" {
+	if len(k) == 1 && k[0].Kind == syntax.KindDomainType {
 		return "", tokTextJoined(k[0]), nil
 	}
 	if len(k) == 3 {
@@ -38,8 +39,8 @@ func aliasNode(node *gnode) (op, leaf string, children []*gnode) {
 			return aliasNode(k[1])
 		}
 		if op = k[1].Tok; op == "|" || op == "&" {
-			var parts []*gnode
-			for _, child := range []*gnode{k[0], k[2]} {
+			var parts []*syntax.Node
+			for _, child := range []*syntax.Node{k[0], k[2]} {
 				if next, _, nested := aliasNode(child); next == op {
 					parts = append(parts, nested...)
 				} else {
@@ -54,8 +55,8 @@ func aliasNode(node *gnode) (op, leaf string, children []*gnode) {
 
 func (c *graphCtx) aliasAccepts(file, typ string, v typedOperand) bool {
 	seen := map[*Decl]bool{}
-	var accepts func(string, *gnode) bool
-	accepts = func(at string, node *gnode) bool {
+	var accepts func(string, *syntax.Node) bool
+	accepts = func(at string, node *syntax.Node) bool {
 		op, leaf, children := aliasNode(node)
 		if op == "" {
 			if leaf == "" {
@@ -89,8 +90,8 @@ func (c *graphCtx) aliasAccepts(file, typ string, v typedOperand) bool {
 
 func (c *emitCtx) emitAlias(d Decl) []*wire.Msg {
 	var entries []*wire.Msg
-	var emit func(*gnode, uint64, string, string)
-	emit = func(node *gnode, id uint64, name, site string) {
+	var emit func(*syntax.Node, uint64, string, string)
+	emit = func(node *syntax.Node, id uint64, name, site string) {
 		op, leaf, children := aliasNode(node)
 		field := wire.UgcTypeFieldAcceptTypeIDs
 		var refs []uint64

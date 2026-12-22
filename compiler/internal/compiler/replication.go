@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	wire "craftland/compiler/internal/compwire"
+	"craftland/compiler/internal/syntax"
 )
 
 // A source property reference names a component and a member. Its numeric
@@ -59,12 +60,12 @@ func (c *graphCtx) visibleDeclAt(file, kind, qualified string) (*Decl, bool) {
 	return matched, declarations == 1
 }
 
-func (c *graphCtx) bindProperty(expr *gnode) (propertyIR, bool) {
-	if expr == nil || expr.Rule != "expression" || len(expr.Children) != 3 || expr.Children[1].Tok != "." {
+func (c *graphCtx) bindProperty(expr *syntax.Node) (propertyIR, bool) {
+	if expr == nil || expr.Kind != syntax.KindExpression || len(expr.Children) != 3 || expr.Children[1].Tok != "." {
 		return propertyIR{}, false
 	}
 	sel, member := expr.Children[0], expr.Children[2]
-	if len(sel.Children) != 4 || sel.Children[1].Tok != "<" || sel.Children[2].Rule != "domainType" || sel.Children[3].Tok != ">" || member.Rule != "qualifiedIdent" {
+	if len(sel.Children) != 4 || sel.Children[1].Tok != "<" || sel.Children[2].Kind != syntax.KindDomainType || sel.Children[3].Tok != ">" || member.Kind != syntax.KindQualifiedIdent {
 		return propertyIR{}, false
 	}
 	owner := tokTextJoined(sel.Children[2])
@@ -156,12 +157,12 @@ func isEntity(typ string) bool {
 	return typ == "entity" || (strings.HasPrefix(typ, "entity<") && strings.HasSuffix(typ, ">"))
 }
 
-func componentBases(n *gnode) []string {
+func componentBases(n *syntax.Node) []string {
 	var bases []string
-	for _, decorator := range findChildren(n, "decoratorForComponentDecl") {
-		if combine := findChild(decorator, "decoratorCombineDecl"); combine != nil {
+	for _, decorator := range findChildren(n, syntax.KindDecoratorForComponentDecl) {
+		if combine := findChild(decorator, syntax.KindDecoratorCombineDecl); combine != nil {
 			for _, child := range combine.Children {
-				if child.Rule == "domainType" || child.Rule == "qualifiedIdent" {
+				if child.Kind == syntax.KindDomainType || child.Kind == syntax.KindQualifiedIdent {
 					bases = append(bases, tokTextJoined(child))
 				}
 			}

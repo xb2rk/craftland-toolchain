@@ -1,6 +1,7 @@
 package compiler
 
 import (
+	"craftland/compiler/internal/syntax"
 	"encoding/json"
 	"strings"
 )
@@ -9,25 +10,25 @@ import (
 // alone loses parameter boundaries in inline function types.
 type sourceType struct {
 	text, file string
-	node       *gnode
+	node       *syntax.Node
 }
 
-func typeAt(n *gnode, file string) sourceType {
+func typeAt(n *syntax.Node, file string) sourceType {
 	return sourceType{text: tokTextJoined(n), file: file, node: n}
 }
 
 func (t sourceType) collection() (string, sourceType, sourceType, bool) {
-	if fields := findChildren(unwrapTo(t.node, "mapT"), "domainType"); len(fields) == 2 {
+	if fields := findChildren(unwrapTo(t.node, syntax.KindMapT), syntax.KindDomainType); len(fields) == 2 {
 		return "Map", typeAt(fields[0], t.file), typeAt(fields[1], t.file), true
 	}
-	if item := findChild(unwrapTo(t.node, "listT"), "domainType"); item != nil {
+	if item := findChild(unwrapTo(t.node, syntax.KindListT), syntax.KindDomainType); item != nil {
 		return "List", sourceType{text: "int", file: t.file}, typeAt(item, t.file), true
 	}
 	family, key, value, ok := collectionTypes(t.text)
 	return family, sourceType{text: key, file: t.file}, sourceType{text: value, file: t.file}, ok
 }
 
-func (c *graphCtx) bindTypedValue(expr *gnode, expected sourceType) (typedOperand, bool) {
+func (c *graphCtx) bindTypedValue(expr *syntax.Node, expected sourceType) (typedOperand, bool) {
 	value, ok := c.bindExpectedType(expr, expected)
 	return value, ok && c.assignmentCompatibleAt(expected.file, expected.text, value)
 }
@@ -263,8 +264,8 @@ type functionValue struct {
 }
 
 func (c *graphCtx) functionSignature(typ sourceType) (callable, bool) {
-	header := unwrapTo(typ.node, "anonFuncHeaderDecl")
-	if header == nil && typ.node != nil && typ.node.Rule == "funcHeaderDecl" {
+	header := unwrapTo(typ.node, syntax.KindAnonFuncHeaderDecl)
+	if header == nil && typ.node != nil && typ.node.Kind == syntax.KindFuncHeaderDecl {
 		header = typ.node
 	}
 	if header == nil && typ.text != "" {
@@ -275,10 +276,10 @@ func (c *graphCtx) functionSignature(typ sourceType) (callable, bool) {
 	if header == nil {
 		return callable{}, false
 	}
-	signature := findChild(header, "signature")
+	signature := findChild(header, syntax.KindSignature)
 	f := callable{
 		file: typ.file, params: paramsOf(signature), async: tokAt(header).Tok == "async",
-		resultType: findChild(findChild(signature, "result"), "domainType"),
+		resultType: findChild(findChild(signature, syntax.KindResult), syntax.KindDomainType),
 	}
 	f.result = tokTextJoined(f.resultType)
 	names := make([]string, 0, len(f.params))

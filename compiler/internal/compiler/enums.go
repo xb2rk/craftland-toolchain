@@ -1,6 +1,7 @@
 package compiler
 
 import (
+	"craftland/compiler/internal/syntax"
 	"strconv"
 	"strings"
 )
@@ -15,31 +16,31 @@ type enumValue struct {
 	carrier   string
 }
 
-func enumDecl(n *gnode) Decl {
-	h := findChild(n, "defineEnumHeader")
-	d := Decl{Kind: "enum", Name: domainTypeName(findChild(h, "domainType"))}
-	for _, decorator := range findChildren(n, "decoratorForEnumDecl") {
-		if element := findChild(decorator, "decoratorElementDecl"); element != nil {
-			d.ElementType = tokTextJoined(findChild(element, "domainType"))
+func enumDecl(n *syntax.Node) Decl {
+	h := findChild(n, syntax.KindDefineEnumHeader)
+	d := Decl{Kind: "enum", Name: domainTypeName(findChild(h, syntax.KindDomainType))}
+	for _, decorator := range findChildren(n, syntax.KindDecoratorForEnumDecl) {
+		if element := findChild(decorator, syntax.KindDecoratorElementDecl); element != nil {
+			d.ElementType = tokTextJoined(findChild(element, syntax.KindDomainType))
 		}
-		if accept := findChild(decorator, "decoratorAcceptDecl"); accept != nil {
-			for _, typ := range findChildren(accept, "domainType") {
+		if accept := findChild(decorator, syntax.KindDecoratorAcceptDecl); accept != nil {
+			for _, typ := range findChildren(accept, syntax.KindDomainType) {
 				d.acceptedTypes = append(d.acceptedTypes, tokTextJoined(typ))
 			}
 		}
 	}
-	blk := findChild(h, "enumBlock")
+	blk := findChild(h, syntax.KindEnumBlock)
 	if blk == nil {
-		blk = findChild(n, "enumBlock")
+		blk = findChild(n, syntax.KindEnumBlock)
 	}
-	var visit func(*gnode)
-	visit = func(x *gnode) {
+	var visit func(*syntax.Node)
+	visit = func(x *syntax.Node) {
 		if x == nil {
 			return
 		}
-		if x.Rule == "enumStmt" {
-			m := Member{Kind: "enum-member", Name: identOf(findChild(x, "qualifiedIdent"))}
-			if lit := findChild(x, "basicLit"); lit != nil {
+		if x.Kind == syntax.KindEnumStmt {
+			m := Member{Kind: "enum-member", Name: identOf(findChild(x, syntax.KindQualifiedIdent))}
+			if lit := findChild(x, syntax.KindBasicLit); lit != nil {
 				m.SigHash = hashNode(lit)
 				m.InitHash = m.SigHash
 				m.InitText = tokTextJoined(lit)
@@ -177,8 +178,8 @@ func enumValues(d Decl) ([]enumValue, uint64, bool) {
 
 // A scalar default looks up an enum value directly. An executable bare
 // identifier also resolves its enum as a type in the current file.
-func recordsBareEnumType(expr *gnode, qualifier string) bool {
-	return qualifier == "" && expr.Rule != "identLiteralValue"
+func recordsBareEnumType(expr *syntax.Node, qualifier string) bool {
+	return qualifier == "" && expr.Kind != syntax.KindIdentLiteralValue
 }
 
 func (c *graphCtx) projectEnumType(file, typ string) (storage, declared uint64) {
@@ -272,7 +273,7 @@ func (c *graphCtx) enumScalar(file, typ string) string {
 	return ""
 }
 
-func (c *graphCtx) bindEnum(expr *gnode, qualifier, typeName, item string) (typedOperand, bool) {
+func (c *graphCtx) bindEnum(expr *syntax.Node, qualifier, typeName, item string) (typedOperand, bool) {
 	if qualifier != "" {
 		typeName = qualifier + "." + typeName
 	}

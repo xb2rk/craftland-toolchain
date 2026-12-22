@@ -29,7 +29,7 @@ compiler/
    ├─ syntax/                # typed AST (Node/Kind/TokKind, D-049): lõi V2-1; index/bind chuyển dần ở V2-1b/V2-3
    ├─ parser/                # grammar + antlr runtime (vendored) + lexer/gen (generated; chỉ đổi import path khi regen)
    ├─ parallel/              # worker pool tất định không mang type compiler (D-047)
-   ├─ compiler/              # index, L1 parse cache, bind/HIR, alloc, emit, manifest, api (đang tách theo stage, D-047)
+   ├─ compiler/              # index + bind/HIR + alloc + emit trên syntax.Node (V2-1b xong), L1/L2 cache, manifest, api; zone move theo D-048
    └─ validate/              # validator độc lập (không import compiler/emit)
 ```
 

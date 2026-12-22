@@ -1,12 +1,14 @@
 // Package syntax owns the typed FCG AST built from the generated ANTLR
 // parse tree (D-049, wave V2-1).
 //
-// This package is the additive first sub-slice of the V2 syntax slice: it
-// builds a typed tree next to the legacy gnode tree in
-// craftland/compiler/internal/compiler, which production code still reads
-// until the index/bind transition slices (V2-1b below, then V2-3) move the
-// consumers over. Nothing in production imports this package yet; its
-// contract is pinned by the equivalence tests in syntax_test.go.
+// Status after V2-1b: this package started as an additive dual-run
+// (V2-1a); the compiler index builders and every bind/emit signature
+// that consumed the legacy gnode tree have since migrated onto Node in
+// V2-1b - the FileIndex graph tree, the Decl/Member/Param node fields
+// and sourceType's node are all *Node, and the parse/L2 cache codecs
+// serialize Node directly (formats bumped with no migration: FCL2IDX,
+// fcg-l2-graph-v2). The contract remains pinned by the equivalence
+// tests in syntax_test.go, which walk the ANTLR tree independently.
 //
 // Equivalence guarantee (the reason the dual-run is safe):
 //
@@ -28,10 +30,11 @@
 // grammar regeneration that reorders rules or renumbers tokens fails
 // here first, loudly, instead of corrupting trees downstream.
 //
-// Migration roadmap (D-048/D-049): V2-1b moves the index builders
-// (parseSourceTree, indexParsedFile, ast.go header builders) and the
-// Decl/Member/Param node pointer fields onto Node; V2-3 moves bind;
-// V2-5 moves the parse-cache codec. Statement/header wrapper views are
-// added with those consumers; wrapper.go currently covers the expression
-// family, QualifiedIdent and DomainType.
+// Migration roadmap (D-048/D-049): V2-3 moves bind into its own package
+// and deletes the thin helper wrappers in internal/compiler/ast.go
+// (findChild, tokTextJoined, hashNode, ...) in favour of the Node
+// methods; V2-5 relocates the cache codec into the incremental zone.
+// Statement/header wrapper views are added with those consumers;
+// wrapper.go currently covers the expression family, QualifiedIdent
+// and DomainType.
 package syntax
