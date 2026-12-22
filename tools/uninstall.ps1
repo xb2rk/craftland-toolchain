@@ -135,7 +135,7 @@ if (-not $SkipCompiler) {
     Restore-Compiler $repoRoot $slot
   } catch {
     Write-Err $_.Exception.Message
-    Write-Err "If Studio is installed under Program Files, run PowerShell as Administrator."
+    Write-Err "If this is a file-permission error and Studio is under Program Files, rerun PowerShell as Administrator."
     exit $Exit.General
   }
 }
@@ -145,7 +145,7 @@ if (-not $SkipAsar) {
     Restore-Asar $studio
   } catch {
     Write-Err $_.Exception.Message
-    Write-Err "If Studio is installed under Program Files, run PowerShell as Administrator."
+    Write-Err "If this is a file-permission error and Studio is under Program Files, rerun PowerShell as Administrator."
     exit $Exit.General
   }
 }
