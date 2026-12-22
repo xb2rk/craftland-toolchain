@@ -26,7 +26,9 @@ compiler/
    ├─ snapshot/              # đọc/chuẩn hóa input, hash, verify drift
    ├─ generation/            # toolchain/registry/EditorGen bindings + hash helpers
    ├─ pathutil/              # path/hash tiện ích nội bộ
-   ├─ compiler/              # parser/{grammar,antlr,lexer,gen}, index, L1 parse cache, bind/HIR, alloc, emit, manifest, api
+   ├─ parser/                # grammar + antlr runtime (vendored) + lexer/gen (generated; chỉ đổi import path khi regen)
+   ├─ parallel/              # worker pool tất định không mang type compiler (D-047)
+   ├─ compiler/              # index, L1 parse cache, bind/HIR, alloc, emit, manifest, api (đang tách theo stage, D-047)
    └─ validate/              # validator độc lập (không import compiler/emit)
 ```
 

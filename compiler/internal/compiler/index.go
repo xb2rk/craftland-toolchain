@@ -16,7 +16,8 @@ import (
 	"strings"
 
 	"craftland/compiler/contract"
-	"craftland/compiler/internal/compiler/parser"
+	"craftland/compiler/internal/parallel"
+	"craftland/compiler/internal/parser"
 )
 
 func indexFile(rel string, src string) *FileIndex {
@@ -392,7 +393,7 @@ func buildSourceIndex(ctx context.Context, root string, sources []contract.Sourc
 		}
 	}
 	start := profile.start()
-	parallelForContext(ctx, workers, len(jobs), func(worker, j int) {
+	parallel.ForContext(ctx, workers, len(jobs), func(worker, j int) {
 		i := jobs[j]
 		entries[i], failures[i] = indexSourceFile(root, sources[i], keepGraphs, &parsers[worker], workerProfiles[worker], cache, cacheScope)
 	})

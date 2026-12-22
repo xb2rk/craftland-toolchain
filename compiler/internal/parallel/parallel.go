@@ -1,4 +1,7 @@
-package compiler
+// Package parallel provides the deterministic worker pool shared by the
+// compiler pipeline stages. It carries no compiler types: callers own the
+// per-index result slots and merge them in canonical order.
+package parallel
 
 import (
 	"context"
@@ -6,11 +9,11 @@ import (
 	"sync/atomic"
 )
 
-// parallelForContext runs fn(worker, index) for every index in [0, jobs).
+// ForContext runs fn(worker, index) for every index in [0, jobs).
 // Work is claimed atomically so uneven graph sizes self-balance; results are
 // written into caller-owned per-index slots and merged by the caller in
 // canonical order. Cancellation stops new claims after the current item.
-func parallelForContext(ctx context.Context, workers, jobs int, fn func(worker, index int)) {
+func ForContext(ctx context.Context, workers, jobs int, fn func(worker, index int)) {
 	if jobs <= 0 {
 		return
 	}

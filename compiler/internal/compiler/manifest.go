@@ -17,6 +17,7 @@ import (
 	wire "craftland/compiler/internal/compwire"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/generation"
+	"craftland/compiler/internal/parallel"
 )
 
 type graphBindJob struct {
@@ -186,7 +187,7 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 	}
 	if graphCache != nil && len(items) > 0 {
 		lookupWorkers := min(max(1, workers), len(items))
-		parallelForContext(ctx, lookupWorkers, len(items), func(_, i int) {
+		parallel.ForContext(ctx, lookupWorkers, len(items), func(_, i int) {
 			item := &items[i]
 			entry, ok := graphCache.load(item.key, item.file, item.fi.sourceDigest, cacheDigest)
 			if !ok {
@@ -274,7 +275,7 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 		jobs = append(jobs, graphBindJob{file: file, fi: fi, tree: tree})
 	}
 	bindResults := make([]*boundGraph, len(jobs))
-	parallelForContext(ctx, workers, len(jobs), func(_, i int) {
+	parallel.ForContext(ctx, workers, len(jobs), func(_, i int) {
 		j := jobs[i]
 		bindResults[i] = bindGraphFile(j.fi, j.tree, b.alloc, bs, idx)
 	})
@@ -333,7 +334,7 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 	}
 	lowerResults := make([]graphLowerResult, len(items))
 	phaseStart = profile.start()
-	parallelForContext(ctx, lowerWorkers, len(lowerIndices), func(worker, j int) {
+	parallel.ForContext(ctx, lowerWorkers, len(lowerIndices), func(worker, j int) {
 		i := lowerIndices[j]
 		bg := items[i].bg
 		stats := workerProfiles[worker]
@@ -482,7 +483,7 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 	if graphCache != nil && len(pendingStores) > 0 && len(b.diagnostics) == 0 {
 		storeStart := profile.start()
 		storeWorkers := min(max(1, workers), len(pendingStores))
-		parallelForContext(ctx, storeWorkers, len(pendingStores), func(_, i int) {
+		parallel.ForContext(ctx, storeWorkers, len(pendingStores), func(_, i int) {
 			p := pendingStores[i]
 			graphCache.store(p.key, p.entry)
 		})

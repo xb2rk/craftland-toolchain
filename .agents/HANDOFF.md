@@ -46,7 +46,7 @@ Chi tiết đầy đủ ở `.agents/memory/EVIDENCE.md` `E-015`, quyết địn
 - **Multi-line string literal** (`parser/grammar/FCGLexer.g4`, `parser/lexer/fcg_lexer.go`):
   - `INTERPRETED_STRING_LIT: '"' ( '\\' . | ~["\\] )* '"'` (bỏ loại trừ `\r\n`), regenerate bằng ANTLR 4.9.3.
   - Lưu ý: `fcg_lexer.go` header đổi thành `// Code generated from FCGLexer.g4 by ANTLR 4.9.3. DO NOT EDIT.`; serialized ATN thay đổi lớn là bình thường.
-  - Lệnh regen tham khảo: jar ở `C:\Users\N0BODY\AppData\Local\Temp\opencode\cc12-antlr-spike\antlr-4.9.3-complete.jar`, java JDK 21, output tạm; thay import `github.com/antlr/antlr4/runtime/Go/antlr` → `craftland/compiler/internal/compiler/parser/antlr`.
+  - Lệnh regen tham khảo: jar ở `C:\Users\N0BODY\AppData\Local\Temp\opencode\cc12-antlr-spike\antlr-4.9.3-complete.jar`, java JDK 21, output tạm; thay import `github.com/antlr/antlr4/runtime/Go/antlr` → `craftland/compiler/internal/parser/antlr`.
 - **Fixture corpus mới (8):** `colorenum`, `controlconditions`, `dualevents`, `eventvisibility`, `localdefaults`, `multilinestring`, `nilcast`, `qualifiedevent` → tổng **28 fixture**.
 - **Unit tests mới:** `type_model_test.go` (`TestEnumCarrierInference`, `TestEnumCarrierRejectsMixedKinds`, `TestCoercibleControlTypes`), `generation/registry_test.go` (`TestInferOperandRoleFromSignatures`), `tuple_assembly_test.go` (`TestBindAssemblyGenericsBindsErasedFamilies`).
 - **Golden:** `compiler/testdata/golden/mini-synthetic.json` cập nhật `identity.registryHash` (`bb8ee063...`) và `identity.key` (`9d3f639c...`) do `Registry.Roles` có thêm role suy luận; proof files/manifest giữ nguyên.

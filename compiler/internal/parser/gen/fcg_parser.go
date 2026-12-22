@@ -7,7 +7,7 @@ import (
 	"reflect"
 	"strconv"
 
-	"craftland/compiler/internal/compiler/parser/antlr"
+	"craftland/compiler/internal/parser/antlr"
 )
 
 // Suppress unused import errors

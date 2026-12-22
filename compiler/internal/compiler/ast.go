@@ -9,7 +9,7 @@ import (
 	"reflect"
 	"strings"
 
-	"craftland/compiler/internal/compiler/parser/antlr"
+	"craftland/compiler/internal/parser/antlr"
 )
 
 type gnode struct {

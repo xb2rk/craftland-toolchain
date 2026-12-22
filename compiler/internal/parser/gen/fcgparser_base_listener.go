@@ -2,7 +2,7 @@
 
 package gen // FCGParser
 
-import "craftland/compiler/internal/compiler/parser/antlr"
+import "craftland/compiler/internal/parser/antlr"
 
 // BaseFCGParserListener is a complete listener for a parse tree produced by FCGParser.
 type BaseFCGParserListener struct{}

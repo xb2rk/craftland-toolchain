@@ -1,8 +1,8 @@
 package generation
 
 import (
-	"craftland/compiler/internal/compiler/parser"
-	gen "craftland/compiler/internal/compiler/parser/gen"
+	"craftland/compiler/internal/parser"
+	gen "craftland/compiler/internal/parser/gen"
 )
 
 // Declaration is the signature information needed for a wire operand role.
