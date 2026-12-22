@@ -7,13 +7,12 @@ package compiler
 
 import (
 	"bytes"
+	"craftland/compiler/internal/blobcodec"
 	"craftland/compiler/internal/syntax"
 	"crypto/sha256"
-	"encoding/binary"
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -25,8 +24,6 @@ const (
 	parseCacheFormat       = uint8(5)
 	parseCacheParserVer    = "fcg-antlr4.9.3-index-v6"
 	parseCacheHeaderBytes  = len(parseCacheMagic) + 1 + sha256.Size
-	maxParseCacheNodes     = 5_000_000
-	maxParseCacheDepth     = 4096
 	maxParseCacheFileBytes = 256 << 20
 )
 
@@ -161,29 +158,29 @@ func (c *l1ParseCache) store(key, contentDigest, scope string, fi *syntax.FileIn
 }
 
 func encodeParseCacheEntry(contentDigest, scope string, fi *syntax.FileIndex, tree *syntax.Node) ([]byte, error) {
-	var body treeWriter
-	body.putString(contentDigest)
-	body.putString(scope)
-	body.putString(parseCacheParserVer)
-	body.putBool(tree != nil)
+	var body blobcodec.Writer
+	body.PutString(contentDigest)
+	body.PutString(scope)
+	body.PutString(parseCacheParserVer)
+	body.PutBool(tree != nil)
 	nodes := 0
-	if err := body.putFileIndex(fi, &nodes); err != nil {
+	if err := body.PutFileIndex(fi, &nodes); err != nil {
 		return nil, err
 	}
 	if tree != nil {
-		body.putUvarint(1)
-		if err := body.putNode(tree, 0, &nodes); err != nil {
+		body.PutUvarint(1)
+		if err := body.PutNode(tree, 0, &nodes); err != nil {
 			return nil, err
 		}
 	} else {
-		body.putUvarint(0)
+		body.PutUvarint(0)
 	}
-	sum := sha256.Sum256(body.buf)
-	out := make([]byte, 0, parseCacheHeaderBytes+len(body.buf))
+	sum := sha256.Sum256(body.Buf)
+	out := make([]byte, 0, parseCacheHeaderBytes+len(body.Buf))
 	out = append(out, parseCacheMagic...)
 	out = append(out, parseCacheFormat)
 	out = append(out, sum[:]...)
-	out = append(out, body.buf...)
+	out = append(out, body.Buf...)
 	return out, nil
 }
 
@@ -203,34 +200,34 @@ func decodeParseCacheEntry(data []byte, contentDigest, scope string) (*syntax.Fi
 	if !bytes.Equal(wantSum, gotSum[:]) {
 		return nil, errors.New("parse cache digest mismatch")
 	}
-	r := treeReader{data: body}
-	gotDigest, err := r.readString()
+	r := blobcodec.Reader{Data: body}
+	gotDigest, err := r.ReadString()
 	if err != nil {
 		return nil, err
 	}
 	if gotDigest != contentDigest {
 		return nil, errors.New("parse cache source digest mismatch")
 	}
-	gotScope, err := r.readString()
+	gotScope, err := r.ReadString()
 	if err != nil {
 		return nil, err
 	}
 	if gotScope != scope {
 		return nil, errors.New("parse cache dialect scope mismatch")
 	}
-	gotParser, err := r.readString()
+	gotParser, err := r.ReadString()
 	if err != nil {
 		return nil, err
 	}
 	if gotParser != parseCacheParserVer {
 		return nil, errors.New("parse cache parser version mismatch")
 	}
-	hasTree, err := r.readBool()
+	hasTree, err := r.ReadBool()
 	if err != nil {
 		return nil, err
 	}
 	nodes := 0
-	fi, err := r.readFileIndex(&nodes)
+	fi, err := r.ReadFileIndex(&nodes)
 	if err != nil {
 		return nil, err
 	}
@@ -240,7 +237,7 @@ func decodeParseCacheEntry(data []byte, contentDigest, scope string) (*syntax.Fi
 	if fi.ParseErrs != 0 {
 		return nil, errors.New("parse cache entry with parse errors")
 	}
-	treeFlag, err := r.readUvarint()
+	treeFlag, err := r.ReadUvarint()
 	if err != nil {
 		return nil, err
 	}
@@ -248,163 +245,14 @@ func decodeParseCacheEntry(data []byte, contentDigest, scope string) (*syntax.Fi
 		return nil, errors.New("parse cache tree flag mismatch")
 	}
 	if hasTree {
-		tree, err := r.readNode(0, &nodes)
+		tree, err := r.ReadNode(0, &nodes)
 		if err != nil {
 			return nil, err
 		}
 		fi.GraphTree = tree
 	}
-	if r.pos != len(r.data) {
+	if r.Pos != len(r.Data) {
 		return nil, errors.New("parse cache trailing data")
 	}
 	return fi, nil
-}
-
-type treeWriter struct {
-	buf []byte
-}
-
-func (w *treeWriter) putUvarint(v uint64) {
-	var scratch [binary.MaxVarintLen64]byte
-	n := binary.PutUvarint(scratch[:], v)
-	w.buf = append(w.buf, scratch[:n]...)
-}
-
-func (w *treeWriter) putInt(v int) {
-	if v < 0 {
-		// Parser-produced fields are non-negative; clamp to keep the format
-		// simple while never emitting invalid negative varints.
-		v = 0
-	}
-	w.putUvarint(uint64(v))
-}
-
-func (w *treeWriter) putString(s string) {
-	w.putUvarint(uint64(len(s)))
-	w.buf = append(w.buf, s...)
-}
-
-func (w *treeWriter) putNode(n *syntax.Node, depth int, nodes *int) error {
-	if n == nil {
-		return errors.New("nil parse tree node")
-	}
-	if depth > maxParseCacheDepth {
-		return errors.New("parse tree too deep")
-	}
-	*nodes++
-	if *nodes > maxParseCacheNodes {
-		return errors.New("parse tree too large")
-	}
-	// Kind is biased by +2 (KindError=-2, KindNone=-1, rules >= 0) and
-	// TokType by +1 (EOF=-1) because putInt only emits unsigned varints.
-	w.putInt(int(n.Kind) + 2)
-	w.putString(n.RawRule)
-	w.putString(n.Tok)
-	w.putInt(int(n.TokType) + 1)
-	w.putInt(n.Channel)
-	w.putInt(n.Line)
-	w.putInt(n.Col)
-	w.putUvarint(uint64(len(n.Children)))
-	for _, child := range n.Children {
-		if err := w.putNode(child, depth+1, nodes); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-type treeReader struct {
-	data []byte
-	pos  int
-}
-
-func (r *treeReader) readUvarint() (uint64, error) {
-	v, n := binary.Uvarint(r.data[r.pos:])
-	if n <= 0 {
-		return 0, errors.New("parse cache varint invalid")
-	}
-	r.pos += n
-	return v, nil
-}
-
-func (r *treeReader) readInt() (int, error) {
-	v, err := r.readUvarint()
-	if err != nil {
-		return 0, err
-	}
-	if v > uint64(math.MaxInt) {
-		return 0, errors.New("parse cache int overflow")
-	}
-	return int(v), nil
-}
-
-func (r *treeReader) readString() (string, error) {
-	n, err := r.readUvarint()
-	if err != nil {
-		return "", err
-	}
-	if n > uint64(len(r.data)-r.pos) {
-		return "", errors.New("parse cache string truncated")
-	}
-	s := string(r.data[r.pos : r.pos+int(n)])
-	r.pos += int(n)
-	return s, nil
-}
-
-func (r *treeReader) readNode(depth int, nodes *int) (*syntax.Node, error) {
-	if depth > maxParseCacheDepth {
-		return nil, errors.New("parse tree too deep")
-	}
-	*nodes++
-	if *nodes > maxParseCacheNodes {
-		return nil, errors.New("parse tree too large")
-	}
-	n := &syntax.Node{}
-	var err error
-	var kindInt int
-	if kindInt, err = r.readInt(); err != nil {
-		return nil, err
-	}
-	n.Kind = syntax.Kind(kindInt - 2)
-	if n.Kind < syntax.KindError || n.Kind >= syntax.KindCount {
-		return nil, errors.New("parse cache kind invalid")
-	}
-	if n.RawRule, err = r.readString(); err != nil {
-		return nil, err
-	}
-	if n.Tok, err = r.readString(); err != nil {
-		return nil, err
-	}
-	var tokTypeInt int
-	if tokTypeInt, err = r.readInt(); err != nil {
-		return nil, err
-	}
-	n.TokType = syntax.TokKind(tokTypeInt - 1)
-	if n.Channel, err = r.readInt(); err != nil {
-		return nil, err
-	}
-	if n.Line, err = r.readInt(); err != nil {
-		return nil, err
-	}
-	if n.Col, err = r.readInt(); err != nil {
-		return nil, err
-	}
-	count, err := r.readUvarint()
-	if err != nil {
-		return nil, err
-	}
-	if count > uint64(maxParseCacheNodes) || count > uint64(len(r.data)-r.pos) {
-		return nil, errors.New("parse cache child count invalid")
-	}
-	if count > 0 {
-		n.Children = make([]*syntax.Node, 0, int(count))
-		for i := uint64(0); i < count; i++ {
-			child, err := r.readNode(depth+1, nodes)
-			if err != nil {
-				return nil, err
-			}
-			n.Children = append(n.Children, child)
-		}
-	}
-	return n, nil
 }

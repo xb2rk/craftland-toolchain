@@ -28,6 +28,7 @@ compiler/
    ├─ pathutil/              # path/hash tiện ích nội bộ
    ├─ syntax/                # typed AST + index model (Node/Kind/TokKind/Decl/FileIndex, D-049, V2-3a)
    ├─ alloc/                 # cấp ID tất định + derived table + facts/witness (V2-3b)
+   ├─ blobcodec/             # framing/codec nhị phân dùng chung cho mọi disk cache (V2-3c-0)
    ├─ parser/                # grammar + antlr runtime (vendored) + lexer/gen (generated; chỉ đổi import path khi regen)
    ├─ parallel/              # worker pool tất định không mang type compiler (D-047)
    ├─ compiler/              # index + bind/HIR + alloc + emit trên syntax.Node (V2-1b xong), L1/L2 cache, manifest, api; zone move theo D-048

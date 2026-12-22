@@ -148,9 +148,13 @@ func TestRepoGuardsImportDAG(t *testing.T) {
 		modulePath + "/internal/alloc": {
 			modulePath + "/internal/syntax",
 		},
+		modulePath + "/internal/blobcodec": {
+			modulePath + "/internal/syntax",
+		},
 		modulePath + "/internal/compiler": {
 			modulePath + "/contract",
 			modulePath + "/internal/alloc",
+			modulePath + "/internal/blobcodec",
 			modulePath + "/internal/compwire",
 			modulePath + "/internal/dialect",
 			modulePath + "/internal/generation",
