@@ -30,6 +30,16 @@
           "find": "finally{Ni.B.OnProgress(t,tO,1)}}onDialogShow",
           "replace": "finally{_cxl.onCancel=null,Ni.B.OnProgress(t,tO,1)}}onDialogShow",
           "count": 1
+        },
+        {
+          "find": "globalThis.__fcCancelCompile=()=>{try{this.CancelCompile()}catch(e){}};this.refreshFcProjFile();",
+          "replace": "globalThis.__fcCancelCompile=()=>{try{this.CancelCompile()}catch(e){}};this.refreshFcProjFile();const _sig=(()=>{try{const roots=[this.projectModule.GetAssetPath()];for(let f2 of this.projectModule.RootPackageGFile){const t2=\"Temp/UGCLanguage/packages/\"+f2.fileId;const a2=this.projectModule.GetFullPath(t2);const r2=f2.content;rV.existsSync(a2)&&r2.ContentVersion[\"FC\"]>=yV&&roots.push(a2)}let parts=[];const walk=(d)=>{let ents=[];try{ents=rV.readdirSync(d,{withFileTypes:!0})}catch(e){return}for(const en of ents){const p2=Pi.join(d,en.name);if(en.isDirectory())walk(p2);else if(en.isFile()&&p2.endsWith(\".fcg\")){try{const st=rV.statSync(p2);parts.push(p2+\"|\"+st.size+\"|\"+Math.round(st.mtimeMs))}catch(e){}}}};roots.forEach(walk);parts.sort();return [this.GetCompilerPath(),e?1:0,t?1:0,parts.join(\";\")].join(\"~\")}catch(err){return null}})();if(_sig&&this._fcSig===_sig&&rV.existsSync(Pi.join(this.compiledOutputPath,Oo.jG.ManifestName))){try{await this.RefreshManifest(this.compiledOutputPath);this.cachedFccDataAssembly=null;const _e2=this.CheckModuleDepend();if(_e2)return _e2;return Ha.rW}catch(err){}}",
+          "count": 1
+        },
+        {
+          "find": "if(m===Ha.rW){await this.compileHelper.HandleAfterCompileSuccess(),",
+          "replace": "if(m===Ha.rW){this._fcSig=_sig;await this.compileHelper.HandleAfterCompileSuccess(),",
+          "count": 1
         }
       ]
     },
