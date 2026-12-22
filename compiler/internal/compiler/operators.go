@@ -2,63 +2,52 @@ package compiler
 
 import (
 	wire "craftland/compiler/internal/compwire"
+	irpkg "craftland/compiler/internal/ir"
 	"craftland/compiler/internal/syntax"
 )
 
-type binaryOperator struct {
-	op       uint64
-	selector int64
+var binaryOperators = map[string]irpkg.BinaryOperator{
+	"<":  {Op: opCompare, Selector: 1},
+	"<=": {Op: opCompare, Selector: 2},
+	">=": {Op: opCompare, Selector: 3},
+	">":  {Op: opCompare, Selector: 4},
+	"==": {Op: opCompare, Selector: 5},
+	"!=": {Op: opCompare, Selector: 6},
+	"&&": {Op: opCompare, Selector: 7},
+	"||": {Op: opCompare, Selector: 8},
+	"+":  {Op: opArithmetic, Selector: 1},
+	"-":  {Op: opArithmetic, Selector: 2},
+	"*":  {Op: opArithmetic, Selector: 3},
+	"/":  {Op: opArithmetic, Selector: 4},
+	"%":  {Op: opArithmetic, Selector: 5},
+	"&":  {Op: opBitwiseCommon, Selector: 6},
+	"|":  {Op: opBitwiseCommon, Selector: 7},
+	"^":  {Op: opBitwiseCommon, Selector: 8},
+	"<<": {Op: opBitwiseCommon, Selector: 9},
+	">>": {Op: opBitwiseCommon, Selector: 10},
 }
 
-type operatorIR struct {
-	binary      binaryOperator
-	pos         string
-	left, right typedOperand
-	not, concat bool
-}
-
-var binaryOperators = map[string]binaryOperator{
-	"<":  {opCompare, 1},
-	"<=": {opCompare, 2},
-	">=": {opCompare, 3},
-	">":  {opCompare, 4},
-	"==": {opCompare, 5},
-	"!=": {opCompare, 6},
-	"&&": {opCompare, 7},
-	"||": {opCompare, 8},
-	"+":  {opArithmetic, 1},
-	"-":  {opArithmetic, 2},
-	"*":  {opArithmetic, 3},
-	"/":  {opArithmetic, 4},
-	"%":  {opArithmetic, 5},
-	"&":  {opBitwiseCommon, 6},
-	"|":  {opBitwiseCommon, 7},
-	"^":  {opBitwiseCommon, 8},
-	"<<": {opBitwiseCommon, 9},
-	">>": {opBitwiseCommon, 10},
-}
-
-func (c *graphCtx) bindOperator(n *syntax.Node) (typedOperand, bool) {
+func (c *graphCtx) bindOperator(n *syntax.Node) (irpkg.TypedOperand, bool) {
 	if n == nil || n.Kind != syntax.KindExpression {
-		return typedOperand{}, false
+		return irpkg.TypedOperand{}, false
 	}
 	k := n.Children
 	if len(k) == 2 && k[0].Tok == "!" {
 		v, ok := c.bindOperand(k[1])
-		return typedOperand{typ: "bool", operator: &operatorIR{pos: c.pos(k[0]), left: v, not: true}}, ok
+		return irpkg.TypedOperand{Typ: "bool", Operator: &irpkg.OperatorIR{Pos: c.pos(k[0]), Left: v, Not: true}}, ok
 	}
 	if len(k) == 2 && k[0].Tok == "-" {
 		v, ok := c.bindOperand(k[1])
-		if !ok || !(numberType(v.typ) || v.typ == "BigFloat") {
-			return typedOperand{}, false
+		if !ok || !(numberType(v.Typ) || v.Typ == "BigFloat") {
+			return irpkg.TypedOperand{}, false
 		}
-		minusOne := typedOperand{typ: "int", literal: "-1"}
-		return typedOperand{typ: v.typ, operator: &operatorIR{
-			binary: binaryOperators["*"], pos: c.pos(k[0]), left: minusOne, right: v,
+		minusOne := irpkg.TypedOperand{Typ: "int", Literal: "-1"}
+		return irpkg.TypedOperand{Typ: v.Typ, Operator: &irpkg.OperatorIR{
+			Binary: binaryOperators["*"], Pos: c.pos(k[0]), Left: minusOne, Right: v,
 		}}, true
 	}
 	if len(k) != 3 {
-		return typedOperand{}, false
+		return irpkg.TypedOperand{}, false
 	}
 	if k[0].Tok == "(" && k[2].Tok == ")" {
 		return c.bindOperand(k[1])
@@ -66,12 +55,12 @@ func (c *graphCtx) bindOperator(n *syntax.Node) (typedOperand, bool) {
 	token := tokTextJoined(k[1])
 	_, known := binaryOperators[token]
 	if !known || k[0].Kind != syntax.KindExpression || k[2].Kind != syntax.KindExpression {
-		return typedOperand{}, false
+		return irpkg.TypedOperand{}, false
 	}
 	l, lOK := c.bindOperand(k[0])
-	r, rOK := c.bindAfter([]typedOperand{l}, k[2], "")
+	r, rOK := c.bindAfter([]irpkg.TypedOperand{l}, k[2], "")
 	if !lOK || !rOK {
-		return typedOperand{}, false
+		return irpkg.TypedOperand{}, false
 	}
 	if value, ok := c.bindVectorOperator(token, c.pos(tokAt(k[1])), l, r); ok {
 		return value, true
@@ -81,47 +70,47 @@ func (c *graphCtx) bindOperator(n *syntax.Node) (typedOperand, bool) {
 
 // A compound write uses the same scalar operator as its read/compute/write
 // expression, with the write site as the position of the generated operation.
-func (c *graphCtx) bindBinaryOperator(token, pos, leftPos string, l, r typedOperand) (typedOperand, bool) {
+func (c *graphCtx) bindBinaryOperator(token, pos, leftPos string, l, r irpkg.TypedOperand) (irpkg.TypedOperand, bool) {
 	return c.bindBinaryOperatorMode(token, pos, leftPos, l, r, false)
 }
 
 // bindCompoundOperator serves indexed compound updates, whose
 // read-compute-write lowering accepts int64 arithmetic even though
 // stock rejects int64 in arithmetic expressions.
-func (c *graphCtx) bindCompoundOperator(token, pos, leftPos string, l, r typedOperand) (typedOperand, bool) {
+func (c *graphCtx) bindCompoundOperator(token, pos, leftPos string, l, r irpkg.TypedOperand) (irpkg.TypedOperand, bool) {
 	return c.bindBinaryOperatorMode(token, pos, leftPos, l, r, true)
 }
 
-func (c *graphCtx) bindBinaryOperatorMode(token, pos, leftPos string, l, r typedOperand, allowInt64 bool) (typedOperand, bool) {
+func (c *graphCtx) bindBinaryOperatorMode(token, pos, leftPos string, l, r irpkg.TypedOperand, allowInt64 bool) (irpkg.TypedOperand, bool) {
 	op, known := binaryOperators[token]
 	if !known {
-		return typedOperand{}, false
+		return irpkg.TypedOperand{}, false
 	}
-	if token == "+" && (l.typ == "string" || r.typ == "string") {
-		return typedOperand{typ: "string", operator: &operatorIR{pos: pos, left: l, right: r, concat: true}}, true
+	if token == "+" && (l.Typ == "string" || r.Typ == "string") {
+		return irpkg.TypedOperand{Typ: "string", Operator: &irpkg.OperatorIR{Pos: pos, Left: l, Right: r, Concat: true}}, true
 	}
-	typ := l.typ
-	switch op.op {
+	typ := l.Typ
+	switch op.Op {
 	case opBitwiseCommon:
-		if l.typ != "int" || r.typ != "int" {
-			return typedOperand{}, false
+		if l.Typ != "int" || r.Typ != "int" {
+			return irpkg.TypedOperand{}, false
 		}
 		pos = leftPos
 	case opArithmetic:
 		numeric := func(typ string) bool {
 			return numericForArithmetic(typ) || allowInt64 && typ == "int64"
 		}
-		if !numeric(l.typ) || !numeric(r.typ) ||
-			token == "%" && (l.typ == "BigFloat" || r.typ == "BigFloat") {
-			return typedOperand{}, false
+		if !numeric(l.Typ) || !numeric(r.Typ) ||
+			token == "%" && (l.Typ == "BigFloat" || r.Typ == "BigFloat") {
+			return irpkg.TypedOperand{}, false
 		}
-		if l.typ == "BigFloat" || r.typ == "BigFloat" {
+		if l.Typ == "BigFloat" || r.Typ == "BigFloat" {
 			typ = "BigFloat"
-		} else if l.typ == "float" || r.typ == "float" {
+		} else if l.Typ == "float" || r.Typ == "float" {
 			typ = "float"
-		} else if l.typ == "Number" || r.typ == "Number" {
+		} else if l.Typ == "Number" || r.Typ == "Number" {
 			typ = "Number"
-		} else if allowInt64 && (l.typ == "int64" || r.typ == "int64") {
+		} else if allowInt64 && (l.Typ == "int64" || r.Typ == "int64") {
 			typ = "int64"
 		}
 	case opCompare:
@@ -129,17 +118,17 @@ func (c *graphCtx) bindBinaryOperatorMode(token, pos, leftPos string, l, r typed
 		case "==", "!=":
 			// OB56 accepts equality between unrelated types with a warning.
 		case "&&", "||":
-			if l.typ != "bool" || r.typ != "bool" {
-				return typedOperand{}, false
+			if l.Typ != "bool" || r.Typ != "bool" {
+				return irpkg.TypedOperand{}, false
 			}
 		default:
 			if !c.canOrder(l) || !c.canOrder(r) {
-				return typedOperand{}, false
+				return irpkg.TypedOperand{}, false
 			}
 		}
 		typ = "bool"
 	}
-	return typedOperand{typ: typ, operator: &operatorIR{binary: op, pos: pos, left: l, right: r}}, true
+	return irpkg.TypedOperand{Typ: typ, Operator: &irpkg.OperatorIR{Binary: op, Pos: pos, Left: l, Right: r}}, true
 }
 
 // Stock arithmetic expressions accept int, float, Number and BigFloat
@@ -149,62 +138,62 @@ func numericForArithmetic(typ string) bool {
 	return numberType(typ) || typ == "BigFloat"
 }
 
-func (c *graphCtx) canOrder(value typedOperand) bool {
-	if value.isNil || numberType(value.typ) || carriers.isNumeric(value.typ) {
+func (c *graphCtx) canOrder(value irpkg.TypedOperand) bool {
+	if value.IsNil || numberType(value.Typ) || carriers.isNumeric(value.Typ) {
 		return true
 	}
-	file := value.source.File
+	file := value.Source.File
 	if file == "" {
 		file = c.file
 	}
-	carrier := c.scalarCarrier(file, value.typ)
+	carrier := c.scalarCarrier(file, value.Typ)
 	return numberType(carrier) || carriers.isNumeric(carrier)
 }
 
-func (c *graphCtx) lowerOperator(op operatorIR) *wire.Msg {
-	l := c.lowerOperand(op.left)
-	if op.not {
+func (c *graphCtx) lowerOperator(op irpkg.OperatorIR) *wire.Msg {
+	l := c.lowerOperand(op.Left)
+	if op.Not {
 		if l == nil {
 			return nil
 		}
-		f := caller(op.pos, "Invoke Not", opNot, []*wire.Msg{l}, nil)
+		f := caller(op.Pos, "Invoke Not", opNot, []*wire.Msg{l}, nil)
 		f.V[wire.FuncCallerFieldReturnType] = v64(scalarBool)
 		return f
 	}
-	r := c.lowerOperand(op.right)
-	if op.concat {
+	r := c.lowerOperand(op.Right)
+	if op.Concat {
 		id, ok := c.bs.UniqueAPI("Connect")
 		if !ok || l == nil || r == nil {
-			c.unres("string-connect:" + op.pos)
+			c.unres("string-connect:" + op.Pos)
 			return nil
 		}
-		f := caller(op.pos, "Invoke Connect", id, []*wire.Msg{l, r}, nil)
+		f := caller(op.Pos, "Invoke Connect", id, []*wire.Msg{l, r}, nil)
 		f.V[wire.FuncCallerFieldReturnType] = v64(scalarString)
 		return f
 	}
-	return c.lowerBinary(op.binary, op.pos, l, r)
+	return c.lowerBinary(op.Binary, op.Pos, l, r)
 }
 
-func (c *graphCtx) lowerBinary(op binaryOperator, pos string, left, right *wire.Msg) *wire.Msg {
+func (c *graphCtx) lowerBinary(op irpkg.BinaryOperator, pos string, left, right *wire.Msg) *wire.Msg {
 	if left == nil || right == nil {
 		c.unres("binary-operand:" + pos)
 		return nil
 	}
 	var name string
 	var ret uint64
-	params := []*wire.Msg{left, intVal(op.selector), right}
-	switch op.op {
+	params := []*wire.Msg{left, intVal(op.Selector), right}
+	switch op.Op {
 	case opCompare:
 		name, ret = "Invoke Compare", scalarBool
 	case opArithmetic:
 		name, ret = "Invoke Arithmetic", c.numberTypeID()
 	case opBitwiseCommon:
 		name, ret = "Invoke BitwiseCommon", scalarInt
-		params = []*wire.Msg{left, right, intVal(op.selector)}
+		params = []*wire.Msg{left, right, intVal(op.Selector)}
 	default:
 		return nil
 	}
-	f := caller(pos, name, op.op, params, nil)
+	f := caller(pos, name, op.Op, params, nil)
 	f.V[wire.FuncCallerFieldReturnType] = v64(ret)
 	return f
 }

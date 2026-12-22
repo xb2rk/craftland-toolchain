@@ -11,6 +11,7 @@ import (
 
 	"craftland/compiler/internal/alloc"
 	wire "craftland/compiler/internal/compwire"
+	irpkg "craftland/compiler/internal/ir"
 )
 
 type dependencyRow struct {
@@ -55,28 +56,28 @@ type dependencyIndex struct {
 // recordGraphEnum folds one bound operand's enum usage into the facts
 // table. It is a free function because Facts lives in the alloc package
 // (V2-3b) while the operand vocabulary stays with bind.
-func recordGraphEnum(f *alloc.Facts, op typedOperand, unqualified bool) {
-	if f == nil || (op.enumLocal == 0 && op.elementEnum == 0) {
+func recordGraphEnum(f *alloc.Facts, op irpkg.TypedOperand, unqualified bool) {
+	if f == nil || (op.EnumLocal == 0 && op.ElementEnum == 0) {
 		return
 	}
-	if op.enumLocal != 0 {
-		f.Enums[op.enumLocal] = true
+	if op.EnumLocal != 0 {
+		f.Enums[op.EnumLocal] = true
 		// Resolving a bare type name in an expression also records the
 		// type load. A declaration annotation or a qualified enum lookup
 		// does not go through that stock identifier path.
 		if unqualified {
-			f.Components[op.enumLocal] = true
+			f.Components[op.EnumLocal] = true
 		}
 	}
-	if op.elementEnum != 0 && int64(op.elementEnum) > 0 {
-		var value any = op.enum.Integer
-		if op.enum.IsString {
-			value = op.enum.Str
+	if op.ElementEnum != 0 && int64(op.ElementEnum) > 0 {
+		var value any = op.Enum.Integer
+		if op.Enum.IsString {
+			value = op.Enum.Str
 		}
-		if f.Elements[op.elementEnum] == nil {
-			f.Elements[op.elementEnum] = map[any]bool{}
+		if f.Elements[op.ElementEnum] == nil {
+			f.Elements[op.ElementEnum] = map[any]bool{}
 		}
-		f.Elements[op.elementEnum][value] = true
+		f.Elements[op.ElementEnum][value] = true
 	}
 }
 func buildDependencyIndex(asms map[string]*wire.Msg, e *editorSnapshot, ids bindings) (dependencyIndex, error) {

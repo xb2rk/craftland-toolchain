@@ -5,10 +5,6 @@ import (
 	"strings"
 )
 
-type locStringIR struct {
-	text, arguments typedOperand
-}
-
 var fCGStringEscapes = strings.NewReplacer("\\n", "\n", "\\t", "\t", "\\\"", "\"")
 
 func stringLiteralValue(text string) (string, bool) {

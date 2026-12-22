@@ -1,6 +1,7 @@
 package compiler
 
 import (
+	irpkg "craftland/compiler/internal/ir"
 	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/syntax"
 )
@@ -16,13 +17,13 @@ func bindBuiltinPropertyNames(bs *loader.BuiltinSymbol, ids bindings) error {
 	return nil
 }
 
-func (c *graphCtx) bindBuiltinProperty(text, member, pos string, host typedOperand) (propertyIR, bool) {
+func (c *graphCtx) bindBuiltinProperty(text, member, pos string, host irpkg.TypedOperand) (irpkg.PropertyIR, bool) {
 	qualifier, owner := qualifiedDeclaration(text)
 	if c.alloc.Types[owner] != 0 {
-		return propertyIR{}, false
+		return irpkg.PropertyIR{}, false
 	}
 	if c.idx.Files[c.file] == nil {
-		return propertyIR{}, false
+		return irpkg.PropertyIR{}, false
 	}
 	var visible, prelude []loader.BuiltinProperty
 	registry := c.declarations()
@@ -47,13 +48,13 @@ func (c *graphCtx) bindBuiltinProperty(text, member, pos string, host typedOpera
 	var selected loader.BuiltinProperty
 	for _, p := range visible {
 		if selected.ID != 0 && (selected.ID != p.ID || selected.Type != p.Type || selected.ReadOnly != p.ReadOnly || selected.Platform != p.Platform) {
-			return propertyIR{}, false
+			return irpkg.PropertyIR{}, false
 		}
 		selected = p
 	}
 	if selected.ID != 0 {
 		c.checkPlatform(selected.Platform, owner+"."+member, pos)
 	}
-	return propertyIR{component: owner, member: member, source: syntax.SourceType{Text: selected.Type, File: selected.Library}, position: pos,
-		id: selected.ID, receiver: host, readOnly: selected.ReadOnly}, selected.ID != 0
+	return irpkg.PropertyIR{Component: owner, Member: member, Source: syntax.SourceType{Text: selected.Type, File: selected.Library}, Position: pos,
+		ID: selected.ID, Receiver: host, ReadOnly: selected.ReadOnly}, selected.ID != 0
 }

@@ -4,6 +4,7 @@ import (
 	"strconv"
 
 	wire "craftland/compiler/internal/compwire"
+	irpkg "craftland/compiler/internal/ir"
 	"craftland/compiler/internal/syntax"
 )
 
@@ -53,7 +54,7 @@ func aliasNode(node *syntax.Node) (op, leaf string, children []*syntax.Node) {
 	return "", "", nil
 }
 
-func (c *graphCtx) aliasAccepts(file, typ string, v typedOperand) bool {
+func (c *graphCtx) aliasAccepts(file, typ string, v irpkg.TypedOperand) bool {
 	seen := map[*syntax.Decl]bool{}
 	var accepts func(string, *syntax.Node) bool
 	accepts = func(at string, node *syntax.Node) bool {
@@ -64,7 +65,7 @@ func (c *graphCtx) aliasAccepts(file, typ string, v typedOperand) bool {
 			}
 			if operandAssignable(leaf, v) ||
 				c.declarationValueAssignable(syntax.SourceType{Text: leaf, File: at}, v) ||
-				c.componentTypeAssignable(v.source.File, leaf, v.typ) {
+				c.componentTypeAssignable(v.Source.File, leaf, v.Typ) {
 				return true
 			}
 			if d := c.aliasDeclaration(at, leaf); d != nil && !seen[d] {

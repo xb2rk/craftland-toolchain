@@ -2,6 +2,7 @@ package compiler
 
 import (
 	"craftland/compiler/internal/alloc"
+	irpkg "craftland/compiler/internal/ir"
 	"craftland/compiler/internal/syntax"
 	"strings"
 )
@@ -137,18 +138,18 @@ func (c *graphCtx) enumElementType(file, typ string) syntax.SourceType {
 	return syntax.SourceType{}
 }
 
-func (c *graphCtx) enumAcceptsValue(file, typ string, value typedOperand) bool {
+func (c *graphCtx) enumAcceptsValue(file, typ string, value irpkg.TypedOperand) bool {
 	d, ok := c.declarations().external(file, builtinDeclaration, "enum", typ, true)
 	if !ok {
 		return false
 	}
-	file = value.source.File
+	file = value.Source.File
 	if file == "" {
 		file = c.file
 	}
-	actual := c.enumElementType(file, value.typ)
+	actual := c.enumElementType(file, value.Typ)
 	if actual.Text == "" {
-		actual = syntax.SourceType{Text: value.typ, File: file}
+		actual = syntax.SourceType{Text: value.Typ, File: file}
 	}
 	for _, accepted := range d.AcceptedTypes {
 		if c.declarationAssignable(syntax.SourceType{Text: accepted, File: d.File}, actual) {
@@ -175,54 +176,54 @@ func (c *graphCtx) enumScalar(file, typ string) string {
 	return ""
 }
 
-func (c *graphCtx) bindEnum(expr *syntax.Node, qualifier, typeName, item string) (typedOperand, bool) {
+func (c *graphCtx) bindEnum(expr *syntax.Node, qualifier, typeName, item string) (irpkg.TypedOperand, bool) {
 	if qualifier != "" {
 		typeName = qualifier + "." + typeName
 	}
 	head, _, _ := strings.Cut(typeName, ".")
 	if _, shadowed := c.value(head); shadowed {
-		return typedOperand{}, false
+		return irpkg.TypedOperand{}, false
 	}
 	d, ok := c.visibleDecl("enum", typeName)
 	if !ok {
 		match, visible := c.declarations().external(c.file, builtinDeclaration, "enum", typeName, false)
 		if !visible {
-			return typedOperand{}, false
+			return irpkg.TypedOperand{}, false
 		}
 		d = match
 	}
 	items, _, valid := enumValues(*d)
 	if !valid {
-		return typedOperand{}, false
+		return irpkg.TypedOperand{}, false
 	}
 	var value *alloc.EnumValue
 	for i, v := range items {
 		if v.Name == item {
 			if value != nil {
-				return typedOperand{}, false
+				return irpkg.TypedOperand{}, false
 			}
 			value = &items[i]
 		}
 	}
 	if value == nil {
-		return typedOperand{}, false
+		return irpkg.TypedOperand{}, false
 	}
 	srcFile := d.File
 	if srcFile == "" {
 		srcFile = c.file
 	}
-	out := typedOperand{
-		typ: d.Name, enum: value, enumBase: enumBaseName(*d),
-		enumLocal: c.alloc.Types[d.Name], source: syntax.SourceType{Text: d.Name, File: srcFile},
+	out := irpkg.TypedOperand{
+		Typ: d.Name, Enum: value, EnumBase: enumBaseName(*d),
+		EnumLocal: c.alloc.Types[d.Name], Source: syntax.SourceType{Text: d.Name, File: srcFile},
 	}
-	if d.ElementType != "" && out.enumLocal == 0 {
-		out.elementEnum = c.bs.EnumsByFile[d.File][d.Name]
-		if c.editor != nil && out.elementEnum != 0 {
+	if d.ElementType != "" && out.EnumLocal == 0 {
+		out.ElementEnum = c.bs.EnumsByFile[d.File][d.Name]
+		if c.editor != nil && out.ElementEnum != 0 {
 			witness, ok := c.alloc.ElementWitness(d.Name + "." + item)
 			if !ok {
-				return typedOperand{}, false
+				return irpkg.TypedOperand{}, false
 			}
-			out.enum = &witness
+			out.Enum = &witness
 		}
 	}
 	c.recordEnum(out, recordsBareEnumType(expr, qualifier))

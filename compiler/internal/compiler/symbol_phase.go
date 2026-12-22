@@ -3,6 +3,7 @@ package compiler
 import (
 	"craftland/compiler/internal/alloc"
 	wire "craftland/compiler/internal/compwire"
+	irpkg "craftland/compiler/internal/ir"
 	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/syntax"
 )
@@ -23,12 +24,12 @@ type boundGraphField struct {
 	hasInit        bool
 	bound          bool
 	compatible     bool
-	value          typedOperand
+	value          irpkg.TypedOperand
 	storageID      uint64
 }
 
-func (f *boundGraphField) initialOperand() *typedOperand {
-	if f.hasInit && f.bound && f.compatible && !f.value.isNil {
+func (f *boundGraphField) initialOperand() *irpkg.TypedOperand {
+	if f.hasInit && f.bound && f.compatible && !f.value.IsNil {
 		return &f.value
 	}
 	return nil
@@ -41,8 +42,8 @@ type boundGraph struct {
 	platform     string
 	invalid      bool
 	fields       []boundGraphField
-	functions    []*functionIR
-	listeners    []*functionIR
+	functions    []*irpkg.FunctionIR
+	listeners    []*irpkg.FunctionIR
 	facts        *alloc.Facts
 	unresolved   map[string]bool
 	derived      map[string]alloc.DerivedType
@@ -111,170 +112,170 @@ func preInternAssemblyFieldTypes(idx *ProjectIndex, al *alloc.Allocator, editor 
 	}
 }
 
-func (c *graphCtx) resolveFunctionTypes(f *functionIR) {
+func (c *graphCtx) resolveFunctionTypes(f *irpkg.FunctionIR) {
 	if f == nil {
 		return
 	}
-	c.resolveBlock(f.body)
-	f.paramIDs = make([]uint64, len(f.params))
-	for i, p := range f.params {
-		f.paramIDs[i] = c.storageTypeIDFor(c.file, syntax.SourceType{Text: p.Type, File: c.file, Node: p.TypeNode})
+	c.resolveBlock(f.Body)
+	f.ParamIDs = make([]uint64, len(f.Params))
+	for i, p := range f.Params {
+		f.ParamIDs[i] = c.storageTypeIDFor(c.file, syntax.SourceType{Text: p.Type, File: c.file, Node: p.TypeNode})
 	}
-	if f.eventID == nil {
-		f.resultID = c.callableReturnID(f.result, retVoid)
+	if f.EventID == nil {
+		f.ResultID = c.callableReturnID(f.Result, retVoid)
 	}
 }
 
-func (c *graphCtx) resolveBlock(block blockIR) {
+func (c *graphCtx) resolveBlock(block irpkg.Block) {
 	for _, stmt := range block {
-		if stmt.assignment != nil {
-			for i := range stmt.assignment.locals {
-				c.resolveLocal(&stmt.assignment.locals[i])
+		if stmt.Assignment != nil {
+			for i := range stmt.Assignment.Locals {
+				c.resolveLocal(&stmt.Assignment.Locals[i])
 			}
 		}
 		c.resolveStatement(stmt)
 	}
 }
 
-func (c *graphCtx) resolveStatement(stmt statementIR) {
+func (c *graphCtx) resolveStatement(stmt irpkg.StatementIR) {
 	switch {
-	case stmt.local != nil:
-		c.resolveLocal(stmt.local)
-	case stmt.assignment != nil:
-		c.resolveAssignment(*stmt.assignment)
-	case stmt.call != nil:
-		if !c.omitReleaseCall(stmt.call.target) {
-			c.resolveCall(stmt.call)
+	case stmt.Local != nil:
+		c.resolveLocal(stmt.Local)
+	case stmt.Assignment != nil:
+		c.resolveAssignment(*stmt.Assignment)
+	case stmt.Call != nil:
+		if !c.omitReleaseCall(stmt.Call.Target) {
+			c.resolveCall(stmt.Call)
 		}
-	case stmt.result != nil:
-		c.resolveOperand(*stmt.result)
-	case stmt.control != nil:
-		c.resolveControl(*stmt.control)
+	case stmt.Result != nil:
+		c.resolveOperand(*stmt.Result)
+	case stmt.Control != nil:
+		c.resolveControl(*stmt.Control)
 	}
 }
 
-func (c *graphCtx) resolveLocal(ir *localIR) {
-	c.resolveOperand(ir.value)
-	file := ir.typ.File
+func (c *graphCtx) resolveLocal(ir *irpkg.LocalIR) {
+	c.resolveOperand(ir.Value)
+	file := ir.Type.File
 	if file == "" {
 		file = c.file
 	}
-	ir.storageID = c.storageTypeIDFor(file, ir.typ)
+	ir.StorageID = c.storageTypeIDFor(file, ir.Type)
 }
 
-func (c *graphCtx) resolveAssignment(ir assignmentIR) {
+func (c *graphCtx) resolveAssignment(ir irpkg.AssignmentIR) {
 	switch {
-	case ir.call != nil:
-		c.resolveCall(ir.call)
-	case ir.index != nil:
-		c.resolveOperand(ir.index.base)
-		c.resolveOperand(ir.index.key)
-		c.resolveOperand(ir.value)
-	case ir.field != nil:
-		c.resolveGraphFieldWrite(*ir.field, ir.value)
-	case ir.property != nil:
-		c.resolveOperand(ir.property.receiver)
-		c.resolveOperand(ir.value)
-	case ir.symbol != nil:
-		c.resolveOperand(ir.value)
+	case ir.Call != nil:
+		c.resolveCall(ir.Call)
+	case ir.Index != nil:
+		c.resolveOperand(ir.Index.Base)
+		c.resolveOperand(ir.Index.Key)
+		c.resolveOperand(ir.Value)
+	case ir.Field != nil:
+		c.resolveGraphFieldWrite(*ir.Field, ir.Value)
+	case ir.Property != nil:
+		c.resolveOperand(ir.Property.Receiver)
+		c.resolveOperand(ir.Value)
+	case ir.Symbol != nil:
+		c.resolveOperand(ir.Value)
 	}
 }
 
-func (c *graphCtx) resolveGraphFieldWrite(field graphFieldIR, value typedOperand) {
+func (c *graphCtx) resolveGraphFieldWrite(field irpkg.GraphFieldIR, value irpkg.TypedOperand) {
 	c.resolveOperand(value)
-	if field.self {
+	if field.Self {
 		return
 	}
 	c.resolveGraphFieldAddress(field)
 }
 
-func (c *graphCtx) resolveGraphFieldAddress(field graphFieldIR) {
-	if field.receiver != nil {
-		c.resolveOperand(*field.receiver)
+func (c *graphCtx) resolveGraphFieldAddress(field irpkg.GraphFieldIR) {
+	if field.Receiver != nil {
+		c.resolveOperand(*field.Receiver)
 		return
 	}
 	c.resolveRuntimeEntity("globalEntity")
 }
 
-func (c *graphCtx) resolveControl(ir controlIR) {
-	if ir.kind == branchControl {
-		for _, arm := range ir.arms {
-			c.resolveBlock(arm.body)
-			if !arm.valid {
+func (c *graphCtx) resolveControl(ir irpkg.ControlIR) {
+	if ir.Kind == irpkg.BranchControl {
+		for _, arm := range ir.Arms {
+			c.resolveBlock(arm.Body)
+			if !arm.Valid {
 				continue
 			}
-			c.resolveOperand(arm.condition)
+			c.resolveOperand(arm.Condition)
 		}
 		return
 	}
-	c.resolveBlock(ir.body)
-	for _, op := range ir.values {
+	c.resolveBlock(ir.Body)
+	for _, op := range ir.Values {
 		c.resolveOperand(op)
 	}
 }
 
-func (c *graphCtx) resolveOperand(op typedOperand) {
+func (c *graphCtx) resolveOperand(op irpkg.TypedOperand) {
 	switch {
-	case op.typeValue != nil:
-		c.typeLiteralID(*op.typeValue)
-	case op.property != nil:
-		c.resolveOperand(op.property.receiver)
-	case op.graphField != nil:
-		c.resolveGraphFieldAddress(*op.graphField)
-	case op.collectionRead != nil:
-		c.resolveOperand(op.collectionRead.base)
-		c.resolveOperand(op.collectionRead.key)
-	case op.call != nil:
-		c.resolveCall(op.call)
-	case op.list != nil:
-		for _, item := range op.list {
+	case op.TypeValue != nil:
+		c.typeLiteralID(*op.TypeValue)
+	case op.Property != nil:
+		c.resolveOperand(op.Property.Receiver)
+	case op.GraphField != nil:
+		c.resolveGraphFieldAddress(*op.GraphField)
+	case op.CollectionRead != nil:
+		c.resolveOperand(op.CollectionRead.Base)
+		c.resolveOperand(op.CollectionRead.Key)
+	case op.Call != nil:
+		c.resolveCall(op.Call)
+	case op.List != nil:
+		for _, item := range op.List {
 			c.resolveOperand(item)
 		}
-	case op.entries != nil:
-		for _, pair := range op.entries {
-			c.resolveOperand(pair.key)
-			c.resolveOperand(pair.value)
+	case op.Entries != nil:
+		for _, pair := range op.Entries {
+			c.resolveOperand(pair.Key)
+			c.resolveOperand(pair.Value)
 		}
-	case op.locString != nil:
-		c.resolveOperand(op.locString.text)
-		c.resolveOperand(op.locString.arguments)
-	case op.functionValue != nil:
-		if op.functionValue.receiver != nil {
-			c.resolveOperand(*op.functionValue.receiver)
+	case op.LocString != nil:
+		c.resolveOperand(op.LocString.Text)
+		c.resolveOperand(op.LocString.Arguments)
+	case op.FunctionValue != nil:
+		if op.FunctionValue.Receiver != nil {
+			c.resolveOperand(*op.FunctionValue.Receiver)
 		}
-	case op.entity != "":
-		c.resolveRuntimeEntity(op.entity)
-	case op.operator != nil:
-		c.resolveOperator(*op.operator)
+	case op.Entity != "":
+		c.resolveRuntimeEntity(op.Entity)
+	case op.Operator != nil:
+		c.resolveOperator(*op.Operator)
 	}
 }
 
-func (c *graphCtx) resolveCall(ir *callIR) {
-	if ir.indirect != nil {
-		c.resolveOperand(*ir.indirect)
-	} else if ir.target.GraphID != "" {
-		if ir.receiver != nil {
-			c.resolveOperand(*ir.receiver)
+func (c *graphCtx) resolveCall(ir *irpkg.CallIR) {
+	if ir.Indirect != nil {
+		c.resolveOperand(*ir.Indirect)
+	} else if ir.Target.GraphID != "" {
+		if ir.Receiver != nil {
+			c.resolveOperand(*ir.Receiver)
 		} else {
 			c.resolveRuntimeEntity("globalEntity")
 		}
 	}
-	for _, op := range ir.operands {
+	for _, op := range ir.Operands {
 		c.resolveOperand(op)
 	}
-	ir.resultID = c.callableReturnID(ir.result, retSub)
+	ir.ResultID = c.callableReturnID(ir.Result, retSub)
 }
 
-func (c *graphCtx) resolveOperator(op operatorIR) {
-	c.resolveOperand(op.left)
-	if op.not {
+func (c *graphCtx) resolveOperator(op irpkg.OperatorIR) {
+	c.resolveOperand(op.Left)
+	if op.Not {
 		return
 	}
-	c.resolveOperand(op.right)
-	if op.concat {
+	c.resolveOperand(op.Right)
+	if op.Concat {
 		return
 	}
-	if op.binary.op == opArithmetic {
+	if op.Binary.Op == opArithmetic {
 		// lowerBinary resolves the Number carrier after both operands.
 		c.numberTypeID()
 	}
