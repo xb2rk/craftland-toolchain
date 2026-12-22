@@ -71,6 +71,51 @@ function freezeGuard(api: PatchmodApi): void {
       return orig.call(this, p);
     }
   };
+  const invalidateNegative = (p0: any): void => {
+    try {
+      const key = String(p0);
+      negative.delete(key);
+      const locked = key.endsWith("/") || key.endsWith("\\");
+      if (!locked) {
+        for (const k of Array.from(negative.keys())) {
+          if (k.startsWith(key + "/") || k.startsWith(key + "\\")) negative.delete(k);
+        }
+      }
+    } catch (_) {}
+  };
+  const mutators = [
+    "writeFileSync",
+    "writeFile",
+    "appendFileSync",
+    "mkdirSync",
+    "renameSync",
+    "unlinkSync",
+    "rmSync",
+    "copyFileSync",
+  ] as const;
+  for (const name of mutators) {
+    const origFn: any = (fs as any)[name];
+    if (typeof origFn !== "function" || origFn.__patchmodFreezeGuardWrite) continue;
+    const wrappedFn: any = function (this: any, ...args: any[]): any {
+      const result = origFn.apply(this, args);
+      try {
+        if (name === "renameSync") {
+          invalidateNegative(args[0]);
+          invalidateNegative(args[1]);
+        } else if (name === "copyFileSync") {
+          invalidateNegative(args[1]);
+        } else {
+          invalidateNegative(args[0]);
+        }
+      } catch (_) {}
+      return result;
+    };
+    wrappedFn.__patchmodFreezeGuardWrite = true;
+    wrappedFn.__patchmodOrig = origFn;
+    try {
+      (fs as any)[name] = wrappedFn;
+    } catch (_) {}
+  }
   wrapped.__patchmodFreezeGuard = stats;
   wrapped.__patchmodOrig = orig;
   try {

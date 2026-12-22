@@ -21,6 +21,7 @@
 // stock behavior in place. Idempotent via api.has/mark and a branded
 // wrapper on the prototype.
 import protoScan = require("./_proto-scan");
+import fcOpt = require("./_fc-opt");
 
 function cacheUpToDate(api: PatchmodApi): void {
   if (!api || api.ctx !== "renderer") return;
@@ -77,10 +78,14 @@ function cacheUpToDate(api: PatchmodApi): void {
     const r = self.GetFullPath(e);
     const i = self.projectFolder + "Cache\\" + t.fileId;
     const o = i + ".info";
-    const si = fs.statSync(r);
-    const so = fs.statSync(o);
+    const si: any = fcOpt.statNums(fs, r);
+    const so: any = fcOpt.statNums(fs, o);
     if (!si || !so) return fail("stat-missing");
-    if (!(si.mtimeMs <= so.mtimeMs)) return fail("source-newer");
+    const siNewer =
+      si.mtimeNs !== undefined && so.mtimeNs !== undefined
+        ? si.mtimeNs > so.mtimeNs || si.ctimeNs > so.ctimeNs
+        : si.mtimeMs > so.mtimeMs;
+    if (siNewer) return fail("source-newer");
     const snap = JSON.parse(fs.readFileSync(o, "utf8"));
     if (!snap || !snap.files) return fail("snap-unparseable");
     if (!snap.files.every((f: any) => fs.existsSync(i + f.path)))

@@ -1,6 +1,6 @@
 {
   "id": "atlas-skip",
-  "title": "Skip redundant GIF atlas rebuild: do not repack merged_image.png when image_info.json unchanged; do not re-crunch WebGL PVR when PVR is at least as new as the png. OB56 mapping: editorview O/M copies moved - O callsite now common~E module 2581 (chunk:6867), PVR helper M now gameview, dc (77677) definition now common~E (chunk:6867, was chunk:4311 GD); 1370 callsite guard unchanged in role. v3 GIF frame guards remain removed pending bisect (NOTE-bisect).",
+  "title": "Atlas fingerprint v2: callsite content-compare guard kept; dc() merge skipped only when .fc-atlas.json sidecar (source stamps + image_info hash + PNG hash) matches; WebGL PVR skipped only with matching .fc-atlas-pvr.json and never when forced. OB56 copies: ED/common~E dc + gameview dc/H0.",
   "risk": "medium",
   "files": [
     {
@@ -13,7 +13,12 @@
         },
         {
           "find": "if(o<=0||c<=0)return console.error(`image merge: invalid canvas size ${o}x${c}: `+i),!1;const d=new h.O({width:o,height:c});",
-          "replace": "if(o<=0||c<=0)return console.error(`image merge: invalid canvas size ${o}x${c}: `+i),!1;try{const __png=n.JoinPath(e,\"merged_image.png\"),__aj=n.JoinPath(e,\"atlas.json\");if(n.ExistsSync(__png)&&n.ExistsSync(__aj)){const __ps=n.StatSync(__png);const __ao=JSON.parse(n.ReadFileSync(__aj,\"utf8\"));const __map={};for(const __si of __ao.spriteInfos||[])__map[__si.fileId]=__si;let __ok=((__ao.spriteInfos||[]).length===(r.imageInfos||[]).length);if(__ok)for(const __s of r.imageInfos||[]){const __ss=n.StatSync(__s.path),__os=__map[__s.fileId];if(!__ss||__ss.mtimeMs>__ps.mtimeMs||!__os||__os.x!==__s.x||__os.y!==__s.y||__os.width!==__s.width||__os.height!==__s.height){__ok=false;break}}if(__ok)return n.ExistsSync(__png)}}catch(_){}const d=new h.O({width:o,height:c});",
+          "replace": "if(o<=0||c<=0)return console.error(`image merge: invalid canvas size ${o}x${c}: `+i),!1;try{const __sc=n.JoinPath(e,\".fc-atlas.json\"),__png=n.JoinPath(e,\"merged_image.png\");if(n.ExistsSync(__png)&&n.ExistsSync(__sc)){const __sj=JSON.parse(n.ReadFileSync(__sc,\"utf8\"));const __cr=require(\"crypto\");const __h=__cr.createHash(\"sha256\");__h.update(s);const __st=(p)=>{try{const x=n.statSync(p,{bigint:true});return x&&x.isFile()?String(x.dev)+\"/\"+String(x.ino)+\"/\"+String(x.size)+\"/\"+String(x.mtimeNs)+\"/\"+String(x.ctimeNs):null}catch(_){return null}};let __ok=!!__sj&&2===__sj.v&&__sj.infoHash===__h.digest(\"hex\")&&Array.isArray(__sj.sources)&&__sj.sources.length===(r.imageInfos||[]).length;if(__ok){const __by={};for(const __x of __sj.sources)__by[__x.path]=__x.stamp;for(const __s2 of r.imageInfos||[]){if(__by[__s2.path]!==__st(__s2.path)){__ok=false;break}}}if(__ok){const __pb=n.ReadFileSync(__png);__ok=__pb.length===__sj.pngSize&&__cr.createHash(\"sha256\").update(__pb).digest(\"hex\")===__sj.pngSha256}if(__ok)return!0}}catch(_){}const d=new h.O({width:o,height:c});",
+          "count": 1
+        },
+        {
+          "find": "const p=n.JoinPath(e,\"merged_image.png\"),g=n.WriteFileSync(p,h.O.sync.write(d));if(g)throw g;return n.ExistsSync(p)",
+          "replace": "const p=n.JoinPath(e,\"merged_image.png\"),g=n.WriteFileSync(p,h.O.sync.write(d));if(g)throw g;try{const __sc=n.JoinPath(e,\".fc-atlas.json\"),__pb=n.ReadFileSync(p),__cr=require(\"crypto\"),__h=__cr.createHash(\"sha256\");__h.update(s);const __st=(x)=>{try{const y=n.statSync(x,{bigint:true});return y&&y.isFile()?String(y.dev)+\"/\"+String(y.ino)+\"/\"+String(y.size)+\"/\"+String(y.mtimeNs)+\"/\"+String(y.ctimeNs):null}catch(_){return null}};n.WriteFileSync(__sc,JSON.stringify({v:2,infoHash:__h.digest(\"hex\"),sources:(r.imageInfos||[]).map((a)=>({path:a.path,stamp:__st(a.path)})),pngSize:__pb.length,pngSha256:__cr.createHash(\"sha256\").update(__pb).digest(\"hex\")}),\"utf8\")}catch(_){}return n.ExistsSync(p)",
           "count": 1
         }
       ]
@@ -32,8 +37,23 @@
       "path": "name:gameview",
       "replacements": [
         {
+          "find": "if(r<=0||h<=0)return console.error(`image merge: invalid canvas size ${r}x${h}: `+n),!1;const d=new c.O({width:r,height:h});",
+          "replace": "if(r<=0||h<=0)return console.error(`image merge: invalid canvas size ${r}x${h}: `+n),!1;try{const __sc=i.JoinPath(e,\".fc-atlas.json\"),__png=i.JoinPath(e,\"merged_image.png\");if(i.ExistsSync(__png)&&i.ExistsSync(__sc)){const __sj=JSON.parse(i.ReadFileSync(__sc,\"utf8\"));const __cr=require(\"crypto\");const __h=__cr.createHash(\"sha256\");__h.update(s);const __st=(p)=>{try{const x=i.statSync(p,{bigint:true});return x&&x.isFile()?String(x.dev)+\"/\"+String(x.ino)+\"/\"+String(x.size)+\"/\"+String(x.mtimeNs)+\"/\"+String(x.ctimeNs):null}catch(_){return null}};let __ok=!!__sj&&2===__sj.v&&__sj.infoHash===__h.digest(\"hex\")&&Array.isArray(__sj.sources)&&__sj.sources.length===(o.imageInfos||[]).length;if(__ok){const __by={};for(const __x of __sj.sources)__by[__x.path]=__x.stamp;for(const __s2 of o.imageInfos||[]){if(__by[__s2.path]!==__st(__s2.path)){__ok=false;break}}}if(__ok){const __pb=i.ReadFileSync(__png);__ok=__pb.length===__sj.pngSize&&__cr.createHash(\"sha256\").update(__pb).digest(\"hex\")===__sj.pngSha256}if(__ok)return!0}}catch(_){}const d=new c.O({width:r,height:h});",
+          "count": 1
+        },
+        {
+          "find": "const p=i.JoinPath(e,\"merged_image.png\"),g=i.WriteFileSync(p,c.O.sync.write(d));if(g)throw g;return i.ExistsSync(p)",
+          "replace": "const p=i.JoinPath(e,\"merged_image.png\"),g=i.WriteFileSync(p,c.O.sync.write(d));if(g)throw g;try{const __sc=i.JoinPath(e,\".fc-atlas.json\"),__pb=i.ReadFileSync(p),__cr=require(\"crypto\"),__h=__cr.createHash(\"sha256\");__h.update(s);const __st=(x)=>{try{const y=i.statSync(x,{bigint:true});return y&&y.isFile()?String(y.dev)+\"/\"+String(y.ino)+\"/\"+String(y.size)+\"/\"+String(y.mtimeNs)+\"/\"+String(y.ctimeNs):null}catch(_){return null}};i.WriteFileSync(__sc,JSON.stringify({v:2,infoHash:__h.digest(\"hex\"),sources:(o.imageInfos||[]).map((a)=>({path:a.path,stamp:__st(a.path)})),pngSize:__pb.length,pngSha256:__cr.createHash(\"sha256\").update(__pb).digest(\"hex\")}),\"utf8\")}catch(_){}return i.ExistsSync(p)",
+          "count": 1
+        },
+        {
           "find": "async function M(e,t=!1){const i=n.V.Get(a.Ol),s=i.JoinPath(e,\"WebGL\",\"merged_image.pvr\");if(!t&&i.ExistsSync(s))return s;",
-          "replace": "async function M(e,t=!1){const i=n.V.Get(a.Ol),s=i.JoinPath(e,\"WebGL\",\"merged_image.pvr\");try{const __sp=i.ExistsSync(s)?i.StatSync(s):null,__sn=__sp?x(e):null;if(__sp&&__sn){const __sa=i.StatSync(__sn);if(__sa&&__sp.mtimeMs>=__sa.mtimeMs)return s}}catch(_){}if(!t&&i.ExistsSync(s))return s;",
+          "replace": "async function M(e,t=!1){const i=n.V.Get(a.Ol),s=i.JoinPath(e,\"WebGL\",\"merged_image.pvr\");const __st=(p)=>{try{const x=i.statSync(p,{bigint:!0});return x&&x.isFile()?String(x.dev)+\"/\"+String(x.ino)+\"/\"+String(x.size)+\"/\"+String(x.mtimeNs)+\"/\"+String(x.ctimeNs):null}catch(_){return null}};const __sc=i.JoinPath(e,\".fc-atlas-pvr.json\"),__pngF=x(e);if(!t&&__pngF&&i.ExistsSync(s)&&i.ExistsSync(__sc)){try{const __sj=JSON.parse(i.ReadFileSync(__sc,\"utf8\"));if(__sj&&2===__sj.v&&__sj.pngStamp===__st(__pngF)&&__sj.params===\"false,false,true\"){const __pb=i.ReadFileSync(s);if(__pb.length===__sj.pvrSize&&require(\"crypto\").createHash(\"sha256\").update(__pb).digest(\"hex\")===__sj.pvrSha256)return s}}catch(_){}}if(!t&&i.ExistsSync(s)&&!__pngF)return s;",
+          "count": 1
+        },
+        {
+          "find": "const o=x(e);return o?(await(0,A.H0)(e,\"WebGL\",\"merged_image.pvr\",o,!1,!1,!0),i.ExistsSync(s)?s:null):null}",
+          "replace": "const o=x(e);if(!o)return null;await(0,A.H0)(e,\"WebGL\",\"merged_image.pvr\",o,!1,!1,!0);if(!i.ExistsSync(s))return null;try{const __pb=i.ReadFileSync(s);i.WriteFileSync(i.JoinPath(e,\".fc-atlas-pvr.json\"),JSON.stringify({v:2,pngStamp:__st(o),params:\"false,false,true\",pvrSize:__pb.length,pvrSha256:require(\"crypto\").createHash(\"sha256\").update(__pb).digest(\"hex\")}),\"utf8\")}catch(_){}return s}",
           "count": 1
         }
       ]

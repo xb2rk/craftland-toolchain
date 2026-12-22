@@ -36,42 +36,42 @@
       "reason": "ED atlas/PVR code shares the merged_image.pvr literal in a different module (90389 gif/atlas copy); perf-only difference, deliberately not ported"
     },
     {
-      "specId": "atlas-tier3-egd",
+      "specId": "atlas-tier3-await",
       "path": "chunk:2650",
       "findSha256": "1a02649d3fbff54e649535016ea86b9f420e9207ef6e0190b5f9025aba2ffa72",
       "candidateChunk": "chunk:1370",
       "reason": "D8: saveResoucePackage await-propagation is common~-only by the same accepted-miss (signatures.json package-saveordelete, chunk:1370)"
     },
     {
-      "specId": "atlas-tier3-egd",
+      "specId": "atlas-tier3-await",
       "path": "chunk:2650",
       "findSha256": "1a6a0422cd7170e8bc32edb7290c3f760698beaae7cc9fae7af2deb82d0b0ef0",
       "candidateChunk": "chunk:1370",
       "reason": "D8: tier3 await-propagation over the SaveOrDelete(package) calls is intentionally common~-only; the 1370 (21370) packaging copy keeps its stock synchronous contract (signatures.json package-saveordelete accepted-miss)"
     },
     {
-      "specId": "atlas-tier3-egd",
+      "specId": "atlas-tier3-await",
       "path": "chunk:2650",
       "findSha256": "f87ac7dbdb6c25f1855b8267e4185561306ead36646858cc6977e2cba1e928b5",
       "candidateChunk": "background.js",
       "reason": "the 'Package ' hit sits inside background.js help/documentation text, not executable packaging code"
     },
     {
-      "specId": "atlas-tier3-egd",
+      "specId": "atlas-tier3-await",
       "path": "chunk:2650",
       "findSha256": "f87ac7dbdb6c25f1855b8267e4185561306ead36646858cc6977e2cba1e928b5",
       "candidateChunk": "chunk:1370",
       "reason": "D8: the 1370 (21370) packagePckLet loop is the same packaging copy tier3 deliberately does not async-propagate (signatures.json package-saveordelete accepted-miss)"
     },
     {
-      "specId": "atlas-tier3-egd",
+      "specId": "atlas-tier3-await",
       "path": "chunk:2650",
       "findSha256": "f87ac7dbdb6c25f1855b8267e4185561306ead36646858cc6977e2cba1e928b5",
       "candidateChunk": "chunk:6867",
       "reason": "'Package ' here is the ImportPackage failure log string in common~E, unrelated to tier3's packagePckLet loop"
     },
     {
-      "specId": "atlas-tier3-egd",
+      "specId": "atlas-tier3-await",
       "path": "chunk:2650",
       "findSha256": "f87ac7dbdb6c25f1855b8267e4185561306ead36646858cc6977e2cba1e928b5",
       "candidateChunk": "name:editorview",
@@ -447,6 +447,97 @@
       "findSha256": "0eea2a5b5f777c0236e73593ab37f0c3d44144b8b4504d0420dfd0ab34ec49f3",
       "candidateChunk": "chunk:6867",
       "reason": "common~E occurrence is the timeline exporter resourceExports field, not the _OnBuild resourceExport phase; yield targets the 070 build pipeline only"
+    },
+    {
+      "specId": "atlas-skip",
+      "path": "chunk:6867",
+      "findSha256": "4c57421600cb2851d9a9ba22d2369c65ca791716445e647fa69703d1a920097b",
+      "candidateChunk": "chunk:1370",
+      "reason": "literal-only hit (exact=false): the 1370 (21370) packaging copy references merged_image.png output paths in packageAtlas; it does not contain the dc merge tail patched here (the merge definition is signatures dc-77677)"
+    },
+    {
+      "specId": "atlas-skip",
+      "path": "name:gameview",
+      "findSha256": "cf890af9a88db742322f9bcb05424ae4473158c9d8317ebbd0b2855bde15e08f",
+      "candidateChunk": "chunk:1370",
+      "reason": "literal-only hit (exact=false): the 1370 (21370) packaging copy references merged_image.png output paths in packageAtlas; it does not contain the dc merge tail patched here (the merge definition is signatures dc-77677)"
+    },
+    {
+      "specId": "atlas-skip",
+      "path": "chunk:6867",
+      "findSha256": "4c57421600cb2851d9a9ba22d2369c65ca791716445e647fa69703d1a920097b",
+      "candidateChunk": "chunk:2650",
+      "reason": "literal-only hit (exact=false): the common~ packaging copy references merged_image.png paths (packageAtlas/RegisterBuiltAtlas), not a dc merge implementation tail"
+    },
+    {
+      "specId": "atlas-skip",
+      "path": "name:gameview",
+      "findSha256": "cf890af9a88db742322f9bcb05424ae4473158c9d8317ebbd0b2855bde15e08f",
+      "candidateChunk": "chunk:2650",
+      "reason": "literal-only hit (exact=false): the common~ packaging copy references merged_image.png paths (packageAtlas/RegisterBuiltAtlas), not a dc merge implementation tail"
+    },
+    {
+      "specId": "atlas-skip",
+      "path": "chunk:6867",
+      "findSha256": "4c57421600cb2851d9a9ba22d2369c65ca791716445e647fa69703d1a920097b",
+      "candidateChunk": "chunk:8349",
+      "reason": "literal-only hit (exact=false): common~ED atlas build writes image_info.json and delegates the merge to the imported dc (chunk:6867, patched); its merged_image.png references are path/existence checks, not a second merge tail"
+    },
+    {
+      "specId": "atlas-skip",
+      "path": "name:gameview",
+      "findSha256": "cf890af9a88db742322f9bcb05424ae4473158c9d8317ebbd0b2855bde15e08f",
+      "candidateChunk": "chunk:8349",
+      "reason": "literal-only hit (exact=false): common~ED atlas build writes image_info.json and delegates the merge to the imported dc (chunk:6867, patched); its merged_image.png references are path/existence checks, not a second merge tail"
+    },
+    {
+      "specId": "atlas-skip",
+      "path": "chunk:6867",
+      "findSha256": "4c57421600cb2851d9a9ba22d2369c65ca791716445e647fa69703d1a920097b",
+      "candidateChunk": "name:debugView",
+      "reason": "dc-77677 debugView copy: accepted-miss per signatures.json dc-77677; the debug window keeps stock merge behavior (perf-only, output correctness unaffected)"
+    },
+    {
+      "specId": "atlas-skip",
+      "path": "name:gameview",
+      "findSha256": "cf890af9a88db742322f9bcb05424ae4473158c9d8317ebbd0b2855bde15e08f",
+      "candidateChunk": "name:debugView",
+      "reason": "dc-77677 debugView copy: accepted-miss per signatures.json dc-77677; the debug window keeps stock merge behavior (perf-only, output correctness unaffected)"
+    },
+    {
+      "specId": "atlas-skip",
+      "path": "name:gameview",
+      "findSha256": "eb86f2bb07120a9a40dce2c7307659f1cc2213758e8f88a255b11a6beec9e2a4",
+      "candidateChunk": "name:debugView",
+      "reason": "dc-77677 debugView copy: accepted-miss per signatures.json dc-77677; the debug window keeps stock merge behavior (perf-only, output correctness unaffected)"
+    },
+    {
+      "specId": "atlas-tier3-package-fp",
+      "path": "chunk:2650",
+      "findSha256": "1a6a0422cd7170e8bc32edb7290c3f760698beaae7cc9fae7af2deb82d0b0ef0",
+      "candidateChunk": "chunk:1370",
+      "reason": "D8: the 1370 (21370) packagePckLet/SaveOrDelete copy deliberately keeps its stock synchronous contract; only the common~ (2650) copy gets the async fingerprint path (signatures.json package-saveordelete accepted-miss)"
+    },
+    {
+      "specId": "atlas-skip",
+      "path": "name:gameview",
+      "findSha256": "3405172816876f496c2af6b7f87295f7ade548071913fd38ab9235caa4f3b6cc",
+      "candidateChunk": "chunk:1370",
+      "reason": "literal-only hit (exact=false): the 1370 (21370) packaging copy references merged_image.pvr output paths in packageAtlas; it does not contain the gameview PVR helper tail patched here"
+    },
+    {
+      "specId": "atlas-skip",
+      "path": "name:gameview",
+      "findSha256": "3405172816876f496c2af6b7f87295f7ade548071913fd38ab9235caa4f3b6cc",
+      "candidateChunk": "chunk:2650",
+      "reason": "literal-only hit (exact=false): the common~ packaging copy references merged_image.pvr output paths (packageAtlas), not the gameview PVR helper tail"
+    },
+    {
+      "specId": "atlas-skip",
+      "path": "name:gameview",
+      "findSha256": "3405172816876f496c2af6b7f87295f7ade548071913fd38ab9235caa4f3b6cc",
+      "candidateChunk": "chunk:8349",
+      "reason": "editor-side PVR helper copy in common~ED keeps its stock exists-check (accepted-miss): atlas-skip v2 sidecar guards the gameview preview helper only; the editor path still produces correct PVR output via the patched dc/H0 copies"
     }
   ]
 }

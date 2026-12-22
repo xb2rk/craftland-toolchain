@@ -1,0 +1,19 @@
+{
+  "id": "atlas-tier3-dogzip",
+  "title": "Tier3: async Ge.Export with 4-worker dogzip (zlib threadpool) preserving output order/size/flags.",
+  "risk": "high",
+  "status": "trial",
+  "kind": "static-text",
+  "files": [
+    {
+      "path": "chunk:2650",
+      "replacements": [
+        {
+          "find": "let Ge=new class{Export(e){let t=new Ee,i=new De;i.Write(t);const n=t.Position;let r=0,a=0,o=[];for(let c of e.ResourceList){let e=new Pe;e.UUID=c.UUID,e.Path=c.Path,e.Type=c.Type,e.UnZipLength=c.Data.length,e.Data=this.dogzip(c.Data),e.Flags=e.Data==c.Data?ge.None:ge.Compressed,e.Length=e.Data.length,o.push(e),r+=e.NeedSpace,a+=e.Length}const s=n+Te.HeaderSize+a;let l=new Te;l.DataChunkSize=a,l.IndexChunkPosition=s,l.IndexChunkSize=r+4,l.Serialize(t);for(let c of o)c.Position=t.Position,t.WriteBytesNoLengthHead(c.Data);t.WriteInt32(o.length);for(let c of o)c.Serialize(t);return t.WriteBytesNoLengthHead(De.VFS_MAGIC_END),t.GetUint8Array()}dogzip(e){let t=Q.gzipSync(e);return t.length<e.length?t:e}",
+          "replace": "let Ge=new class{async Export(e){let t=new Ee,i=new De;i.Write(t);const n=t.Position;let r=0,a=0,o=[];const _l=e.ResourceList,_d=new Array(_l.length);let _nx=0;const _w=async()=>{while(_nx<_l.length){const _i=_nx++;_d[_i]=await this.dogzip(_l[_i].Data)}};await Promise.all([_w(),_w(),_w(),_w()]);for(let c=0;c<_l.length;c++){const src=_l[c];let e=new Pe;e.UUID=src.UUID,e.Path=src.Path,e.Type=src.Type,e.UnZipLength=src.Data.length,e.Data=_d[c],e.Flags=e.Data==src.Data?ge.None:ge.Compressed,e.Length=e.Data.length,o.push(e),r+=e.NeedSpace,a+=e.Length}const s=n+Te.HeaderSize+a;let l=new Te;l.DataChunkSize=a,l.IndexChunkPosition=s,l.IndexChunkSize=r+4,l.Serialize(t);for(let c of o)c.Position=t.Position,t.WriteBytesNoLengthHead(c.Data);t.WriteInt32(o.length);for(let c of o)c.Serialize(t);return t.WriteBytesNoLengthHead(De.VFS_MAGIC_END),t.GetUint8Array()}dogzip(e){return new Promise((res,rej)=>{Q.gzip(e,(err,t)=>err?rej(err):res(t.length<e.length?t:e))})}",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

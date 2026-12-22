@@ -1,0 +1,47 @@
+{
+  "id": "atlas-tier3-await",
+  "title": "Tier3: await propagation for async package saving (packagePckLet/saveResoucePackage/rewriteServerPackage/followOldPck).",
+  "risk": "high",
+  "status": "trial",
+  "kind": "static-text",
+  "dependsOn": [
+    "atlas-tier3-package-fp"
+  ],
+  "files": [
+    {
+      "path": "chunk:2650",
+      "replacements": [
+        {
+          "find": "for(let s in this.m_pckLets)console.log(\"Package \"+s),this.packagePckLet(s,this.m_pckLets[s],i,n);this.rewriteServerPackage();",
+          "replace": "for(let s in this.m_pckLets)console.log(\"Package \"+s),await this.packagePckLet(s,this.m_pckLets[s],i,n);await this.rewriteServerPackage();",
+          "count": 1
+        },
+        {
+          "find": "u.ik.EnsureDir(n),this.SaveOrDelete(e.JoinPath(n,\"Server\"),t,!0)",
+          "replace": "u.ik.EnsureDir(n),await this.SaveOrDelete(e.JoinPath(n,\"Server\"),t,!0)",
+          "count": 1
+        },
+        {
+          "find": "saveResoucePackage(e,t){let i=e.uuid,a=He.JoinPath(Ke.CurrentProjectFolder,\"Cache\",\"packages\",i);u.ik.EnsureDir(a),Be(e),this.SaveOrDelete(He.JoinPath(a,\"Server\"),e.datas.Server),this.SaveOrDelete(He.JoinPath(a,\"Client\"),e.datas.Client),this.SaveOrDelete(He.JoinPath(a,\"Android\"),e.datas.Android),this.SaveOrDelete(He.JoinPath(a,\"Ios\"),e.datas.IOS),this.SaveOrDelete(He.JoinPath(a,\"WebGL\"),e.datas.WebGL),this.SaveOrDelete(He.JoinPath(a,\"NotWebGL\"),e.datas.NotWebGL)",
+          "replace": "async saveResoucePackage(e,t){let i=e.uuid,a=He.JoinPath(Ke.CurrentProjectFolder,\"Cache\",\"packages\",i);u.ik.EnsureDir(a),Be(e),await this.SaveOrDelete(He.JoinPath(a,\"Server\"),e.datas.Server),await this.SaveOrDelete(He.JoinPath(a,\"Client\"),e.datas.Client),await this.SaveOrDelete(He.JoinPath(a,\"Android\"),e.datas.Android),await this.SaveOrDelete(He.JoinPath(a,\"Ios\"),e.datas.IOS),await this.SaveOrDelete(He.JoinPath(a,\"WebGL\"),e.datas.WebGL),await this.SaveOrDelete(He.JoinPath(a,\"NotWebGL\"),e.datas.NotWebGL)",
+          "count": 1
+        },
+        {
+          "find": "packagePckLet(e,{cfg:t,pcks:i},n,r){",
+          "replace": "async packagePckLet(e,{cfg:t,pcks:i},n,r){",
+          "count": 1
+        },
+        {
+          "find": "for(let o of a)this.saveResoucePackage(o,r)}async followOldPck",
+          "replace": "for(let o of a)await this.saveResoucePackage(o,r)}async followOldPck",
+          "count": 1
+        },
+        {
+          "find": "t&&this.saveResoucePackage(e[1],i)}}}addCustomRsource",
+          "replace": "t&&await this.saveResoucePackage(e[1],i)}}}addCustomRsource",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

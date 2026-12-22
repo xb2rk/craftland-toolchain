@@ -1,7 +1,7 @@
 {
   "entries": [
     {
-      "specId": "atlas-tier3-egd",
+      "specId": "atlas-tier3-await",
       "path": "chunk:2650",
       "findSha256": "4188552ef671f1b40b662dc164f6d7b59a2611658ce0ac95013b95294c15f8ec",
       "reason": "grandfathered short anchor at B7 introduction: Apply enforces the exact occurrence count in the resolved target chunk and the duplicate scan guards cross-chunk copies; broaden this anchor on its next spec edit"

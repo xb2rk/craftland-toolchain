@@ -1,6 +1,6 @@
 {
   "id": "atlas-parallel",
-  "title": "Parallelize packageAtlas across atlases with bounded concurrency 3 in EGD buildAtlas and 1370 buildAtlas; PVR crunch per platform already parallel via pvr-parallel",
+  "title": "Parallelize packageAtlas across atlases with bounded worker pool 2 in buildAtlas (common~ + 1370); stop launching after first error; preview icons flush in atlas order. PVR platform parallelism is capped separately by pvr-parallel semaphore.",
   "risk": "medium",
   "files": [
     {
@@ -8,7 +8,7 @@
       "replacements": [
         {
           "find": "for(let n of t){await this.packageAtlas(n);for(let e of n.spriteInfos){const t=i.FindGFile(e.fileId);t&&this.addCustomResourcePreview(l.yO.UI,t.treeViewData.GetIcon())}}",
-          "replace": "{const __pend=new Set;let __err=null;for(let n of t){const __task=(async()=>{try{await this.packageAtlas(n);for(let e of n.spriteInfos){const t2=i.FindGFile(e.fileId);t2&&this.addCustomResourcePreview(l.yO.UI,t2.treeViewData.GetIcon())}}catch(__e){__err=__err||__e}})();__pend.add(__task);__task.finally(()=>__pend.delete(__task));if(__pend.size>=3)await Promise.race(__pend)}await Promise.all(__pend);if(__err)throw __err}",
+          "replace": "{const __items=t,__done=new Array(__items.length).fill(false),__errs=new Array(__items.length);let __nx=0,__stop=false;const __w=async()=>{while(!__stop&&__nx<__items.length){const __i=__nx++,__n=__items[__i];try{await this.packageAtlas(__n);__done[__i]=true}catch(__e){__errs[__i]=__e;__stop=true}}};await Promise.all([__w(),__w()]);for(let __i=0;__i<__items.length;__i++){if(__done[__i])for(const e of __items[__i].spriteInfos){const t=i.FindGFile(e.fileId);t&&this.addCustomResourcePreview(l.yO.UI,t.treeViewData.GetIcon())}if(__errs[__i])throw __errs[__i]}}",
           "count": 1
         }
       ]
@@ -18,7 +18,7 @@
       "replacements": [
         {
           "find": "for(let r of i)s++,await this.buildAtlasEntity(r),await this.packageAtlas(r),a(s/t)",
-          "replace": "{const __pend=new Set;let __err=null;for(let r of i){s++;const __task=(async()=>{try{await this.buildAtlasEntity(r);await this.packageAtlas(r)}catch(__e){__err=__err||__e}})();__pend.add(__task);__task.finally(()=>__pend.delete(__task));a(s/t);if(__pend.size>=3)await Promise.race(__pend)}await Promise.all(__pend);if(__err)throw __err}",
+          "replace": "{const __items=i,__total=t;let __nx=0,__prog=s,__stop=false,__err=null;const __w=async()=>{while(!__stop&&__nx<__items.length){const __r=__items[__nx++];try{await this.buildAtlasEntity(__r);await this.packageAtlas(__r);a(++__prog/__total)}catch(__e){__stop=true;__err=__err||__e}}};await Promise.all([__w(),__w()]);if(__err)throw __err}",
           "count": 1
         }
       ]

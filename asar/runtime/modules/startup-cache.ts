@@ -91,8 +91,21 @@ function startupCache(api: PatchmodApi): void {
     if (!fs || typeof fs.statSync !== "function") return "";
     for (const cand of candidatePaths(pathname)) {
       try {
-        const st = fs.statSync(cand);
-        if (st) return cand + "|" + st.size + "|" + st.mtimeMs;
+        const st: any = fs.statSync(cand, { bigint: true });
+        if (st)
+          return (
+            cand +
+            "|" +
+            String(st.dev) +
+            "|" +
+            String(st.ino) +
+            "|" +
+            String(st.size) +
+            "|" +
+            String(st.mtimeNs !== undefined ? st.mtimeNs : st.mtimeMs) +
+            "|" +
+            String(st.ctimeNs !== undefined ? st.ctimeNs : 0)
+          );
       } catch (_) {}
     }
     return "";
