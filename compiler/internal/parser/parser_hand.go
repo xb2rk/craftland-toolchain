@@ -1088,42 +1088,49 @@ func (p *handParser) fieldValue() *syntax.Node {
 	return p.operand()
 }
 
-func (p *handParser) tryIdentLiteralValue() (*syntax.Node, bool) {
-	isTerm := func(t int) bool {
-		switch t {
-		case TokSEMI, TokEOS, TokEOF, TokRCURLY, TokCOMMA:
-			return true
-		}
-		return false
+// followFieldValue is the grammar follow set of a fieldDecl value:
+// the eos that terminates the field, or the enclosing block close.
+var followFieldValue = map[int]bool{TokSEMI: true, TokEOS: true, TokEOF: true, TokRCURLY: true, TokCOMMA: true}
+
+// specNodeFollow runs fn speculatively and accepts only a clean parse
+// landing on a follow token.
+func (p *handParser) specNodeFollow(fn func() *syntax.Node, follow map[int]bool) (*syntax.Node, bool) {
+	savePos, saveErrs := p.pos, p.errs
+	n := fn()
+	if n != nil && p.errs == saveErrs && follow[p.cur().Type] {
+		return n, true
 	}
-	// Form: generalIdent DOT generalIdent TERM
-	if p.atGeneralIdent() && p.peek(1).Type == TokDOT && generalIdentTypes[p.peek(2).Type] && isTerm(p.peek(3).Type) {
-		dt := ruleNode(syntax.KindDomainType,
-			ruleNode(syntax.KindType,
-				ruleNode(syntax.KindTypeNotReservedWord, p.generalIdent())))
-		dot := termOf(p.advance())
-		q := p.qualifiedIdent()
-		return ruleNode(syntax.KindIdentLiteralValue, dt, dot, q), true
-	}
-	// Form: generalIdent DOT generalIdent DOT generalIdent TERM
-	if p.atGeneralIdent() && p.peek(1).Type == TokDOT && generalIdentTypes[p.peek(2).Type] &&
-		p.peek(3).Type == TokDOT && generalIdentTypes[p.peek(4).Type] && isTerm(p.peek(5).Type) {
-		dt := ruleNode(syntax.KindDomainType, p.qualifiedIdent(), termOf(p.advance()),
-			ruleNode(syntax.KindType, ruleNode(syntax.KindTypeNotReservedWord, p.generalIdent())))
-		dot := termOf(p.advance())
-		q := p.qualifiedIdent()
-		return ruleNode(syntax.KindIdentLiteralValue, dt, dot, q), true
-	}
-	// Form: reservedTypeWord DOT generalIdent TERM
-	if isReservedTypeWord(p.cur().Type) && p.peek(1).Type == TokDOT &&
-		generalIdentTypes[p.peek(2).Type] && isTerm(p.peek(3).Type) {
-		dt := ruleNode(syntax.KindDomainType,
-			ruleNode(syntax.KindType, ruleNode(syntax.KindTypeReservedWord, termOf(p.advance()))))
-		dot := termOf(p.advance())
-		q := p.qualifiedIdent()
-		return ruleNode(syntax.KindIdentLiteralValue, dt, dot, q), true
-	}
+	p.pos, p.errs = savePos, saveErrs
 	return nil, false
+}
+
+func (p *handParser) tryIdentLiteralValue() (*syntax.Node, bool) {
+	// Full domainType DOT qid first (covers generic/reserved bases),
+	// then the type_-only base (Color.Red shapes where the greedy
+	// domainType DOT-branch would swallow the separator). Acceptance
+	// requires a clean parse landing on a field-value follow token.
+	if n, ok := p.specNodeFollow(func() *syntax.Node {
+		dt := p.domainType()
+		if !p.at(TokDOT) {
+			p.errorf()
+			return nil
+		}
+		dot := termOf(p.advance())
+		q := p.qualifiedIdent()
+		return ruleNode(syntax.KindIdentLiteralValue, dt, dot, q)
+	}, followFieldValue); ok {
+		return n, true
+	}
+	return p.specNodeFollow(func() *syntax.Node {
+		dt := ruleNode(syntax.KindDomainType, p.typeRule())
+		if !p.at(TokDOT) {
+			p.errorf()
+			return nil
+		}
+		dot := termOf(p.advance())
+		q := p.qualifiedIdent()
+		return ruleNode(syntax.KindIdentLiteralValue, dt, dot, q)
+	}, followFieldValue)
 }
 
 // --- decorators ---
