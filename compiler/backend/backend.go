@@ -103,5 +103,13 @@ func (b *Backend) CompileForParity(ctx context.Context, in contract.PreparedInpu
 	if data == nil || err != nil {
 		return bundle, nil, err
 	}
-	return bundle, &ParitySourceIndex{index: data.Index, identity: data.Identity, assetsDir: data.AssetsDir}, nil
+	idx := &ParitySourceIndex{index: data.Index, identity: data.Identity, assetsDir: data.AssetsDir,
+		snapTypes: data.AllocTypes, snapProps: data.AllocProps, snapDerived: data.AllocDerived}
+	if len(data.Plans) > 0 {
+		idx.plans = make(map[string]typeOperandPlan, len(data.Plans))
+		for f, p := range data.Plans {
+			idx.plans[f] = typeOperandPlan{root: p.Root, schema: p.Schema, marks: p.Marks}
+		}
+	}
+	return bundle, idx, nil
 }

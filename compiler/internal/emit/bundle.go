@@ -155,6 +155,7 @@ func GenerateBundle(in BundleInput) (*Builder, error) {
 		fi := idx.Files[file]
 		b.sourceDigests[file] = fi.SourceDigest
 		emit.File = file
+		emit.TypeOperands = map[*wire.Msg]uint64{}
 		if fi.ParseErrs != 0 {
 			b.Diagnostics[file+":parse"] = true
 			continue
@@ -183,6 +184,12 @@ func GenerateBundle(in BundleInput) (*Builder, error) {
 			}
 			b.assemblies[file] = asm
 			b.assemblyBytes[file] = bytes
+			if len(emit.TypeOperands) > 0 {
+				if b.TypeOperandPlans == nil {
+					b.TypeOperandPlans = map[string]TypeOperandPlan{}
+				}
+				b.TypeOperandPlans[file] = TypeOperandPlan{Root: asm, Schema: "Assembly", Marks: emit.TypeOperands}
+			}
 		}
 	}
 	ids, err := bind.AssemblyBindings(b.assemblies)
@@ -363,6 +370,7 @@ func GenerateBundle(in BundleInput) (*Builder, error) {
 			b.Diagnostics[item.file+":missing Graph message"] = true
 			continue
 		}
+		bg.TypeOperands = map[*wire.Msg]uint64{}
 		item.bg = bg
 		if b.Alloc.FactsTable() != nil {
 			b.Alloc.FactsTable()[item.file] = bg.Facts
@@ -467,6 +475,12 @@ func GenerateBundle(in BundleInput) (*Builder, error) {
 			g = res.g
 			graphBytes = res.graphBytes
 			row = res.row
+			if len(bg.TypeOperands) > 0 {
+				if b.TypeOperandPlans == nil {
+					b.TypeOperandPlans = map[string]TypeOperandPlan{}
+				}
+				b.TypeOperandPlans[file] = TypeOperandPlan{Root: g, Schema: "Graph", Marks: bg.TypeOperands}
+			}
 		}
 		id, err := e.BlobID(file)
 		if err != nil || wire.MsgStr(g, wire.GraphFieldID) != id {

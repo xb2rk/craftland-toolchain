@@ -40,8 +40,12 @@ type Builder struct {
 	manifest                  ScriptManifest
 	bindings                  bind.Bindings
 	Diagnostics               map[string]bool
-	root                      string
-	sourceDigests             map[string]string
+	// TypeOperandPlans captures typeof witness marks recorded during
+	// this build, keyed by source-relative file (parity use only;
+	// does not affect emitted bytes).
+	TypeOperandPlans map[string]TypeOperandPlan
+	root             string
+	sourceDigests    map[string]string
 }
 
 type propertyEdge struct {

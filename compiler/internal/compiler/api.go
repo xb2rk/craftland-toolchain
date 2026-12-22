@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"craftland/compiler/contract"
+	"craftland/compiler/internal/alloc"
 	"craftland/compiler/internal/bind"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/emit"
@@ -80,6 +81,15 @@ type ParitySourceData struct {
 	Index     *syntax.ProjectIndex
 	Identity  contract.BundleIdentity
 	AssetsDir string
+
+	// Plans and the allocator snapshot let the parity comparator bind
+	// typeof witnesses from this compile instead of replaying emission.
+	// Plans is nil when no typeof marks were recorded (or on cache-hit
+	// compiles whose graphs were reused rather than lowered).
+	Plans        map[string]emit.TypeOperandPlan
+	AllocTypes   map[string]uint64
+	AllocProps   map[string]uint64
+	AllocDerived map[string]alloc.DerivedType
 }
 
 // CompileForParity also returns the raw source index. Comparison still builds
@@ -295,7 +305,23 @@ func (b *Backend) compile(ctx context.Context, in contract.PreparedInputs, opts 
 	if paritySource != nil {
 		source := *idx
 		source.profile = nil
-		*paritySource = &ParitySourceData{Index: &source.ProjectIndex, Identity: identity, AssetsDir: in.AssetsDir}
+		data := &ParitySourceData{Index: &source.ProjectIndex, Identity: identity, AssetsDir: in.AssetsDir}
+		if bundle != nil && bundle.Alloc != nil {
+			data.Plans = bundle.TypeOperandPlans
+			data.AllocTypes = make(map[string]uint64, len(bundle.Alloc.Types))
+			for k, v := range bundle.Alloc.Types {
+				data.AllocTypes[k] = v
+			}
+			data.AllocProps = make(map[string]uint64, len(bundle.Alloc.Props))
+			for k, v := range bundle.Alloc.Props {
+				data.AllocProps[k] = v
+			}
+			data.AllocDerived = make(map[string]alloc.DerivedType, len(bundle.Alloc.DerivedTable()))
+			for k, v := range bundle.Alloc.DerivedTable() {
+				data.AllocDerived[k] = v
+			}
+		}
+		*paritySource = data
 	}
 	return out, nil
 }

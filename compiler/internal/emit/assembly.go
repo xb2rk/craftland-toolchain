@@ -28,6 +28,16 @@ import (
 	"craftland/compiler/internal/syntax"
 )
 
+// TypeOperandPlan is one captured typeof witness from emission: the
+// emitted wire root and the operand marks recorded while emitting it
+// (see EmitCtx.TypeOperands). The parity comparator binds these
+// structural anchors instead of replaying emission.
+type TypeOperandPlan struct {
+	Root   *wire.Msg
+	Schema string
+	Marks  map[*wire.Msg]uint64
+}
+
 type EmitCtx struct {
 	Alloc         *alloc.Allocator
 	Editor        *loader.EditorSnapshot
