@@ -1,4 +1,4 @@
-package fcwrap
+package studiowrap
 
 // Shadow mode support: a bounded canonical parity sample written to
 // shadow.jsonl for every shadow build. Stock allocates IDs independently on
