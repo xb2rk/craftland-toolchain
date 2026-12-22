@@ -126,26 +126,20 @@ function Install-Asar([string]$RepoRoot, [string]$Studio, [bool]$Apply) {
   $target = Join-Path $resources "app.asar"
   $backup = Join-Path $resources "app.real.asar"
 
-  # Use app.real.asar as the clean stock backup. If missing, back up app.asar first.
+  # Require clean stock backup. Do not guess or auto-create from app.asar.
   if (-not (Test-Path -LiteralPath $backup)) {
-    if (-not (Test-Path -LiteralPath $target)) {
-      Fail $Exit.NotFound "app.asar not found: $target (cannot create stock backup $backup)"
-    }
-    Copy-Item -LiteralPath $target -Destination $backup -Force
-    Write-Info "Stock backup created: $backup (from app.asar)"
+    Fail $Exit.NotFound "Stock backup not found: $backup. Place the clean 50f8678c stock app.asar as app.real.asar, then retry."
   }
-
-  $stock = $backup
   if (-not (Test-Path -LiteralPath $target)) {
     Fail $Exit.NotFound "Target app.asar not found: $target"
   }
 
+  $stock = $backup
   Write-Info "Stock source: $stock"
   $stockHash = (Get-FileHash -LiteralPath $stock -Algorithm SHA256).Hash.ToLower()
   Write-Info "Stock SHA256: $stockHash"
   if (-not $stockHash.StartsWith("50f8678c")) {
-    Write-Warn "Stock hash does not start with 50f8678c (the baseline this spec set was verified against)."
-    Write-Warn "If build fails with signature mismatches, the stock backup does not match the supported Studio build."
+    Fail $Exit.InvalidArgs "Stock hash mismatch: expected SHA256 starting with 50f8678c, got $stockHash. Refusing to patch a non-matching stock."
   }
 
   New-Item -ItemType Directory -Force -Path $distDir | Out-Null
