@@ -6,11 +6,12 @@ import (
 	"strings"
 
 	wire "craftland/compiler/internal/compwire"
+	"craftland/compiler/internal/syntax"
 )
 
 // EditorGen binds a declared enum to either its mirrored values or its
 // declaration values according to the paired symbol's ID space.
-func (c *graphCtx) bindEditorEnum(expr *gnode) (typedOperand, bool) {
+func (c *graphCtx) bindEditorEnum(expr *syntax.Node) (typedOperand, bool) {
 	e := c.alloc.editor
 	if e == nil {
 		return typedOperand{}, false
@@ -102,12 +103,12 @@ func (c *graphCtx) editorEnumCast(value typedOperand, target string) (string, bo
 	return name, allowed
 }
 
-func (c *graphCtx) bindComponentView(n *gnode) (typedOperand, bool) {
-	if n == nil || n.Rule != "expression" || len(n.Children) != 4 {
+func (c *graphCtx) bindComponentView(n *syntax.Node) (typedOperand, bool) {
+	if n == nil || n.Kind != syntax.KindExpression || len(n.Children) != 4 {
 		return typedOperand{}, false
 	}
 	k := n.Children
-	if k[1].Tok != "<" || k[2].Rule != "domainType" || k[3].Tok != ">" {
+	if k[1].Tok != "<" || k[2].Kind != syntax.KindDomainType || k[3].Tok != ">" {
 		return typedOperand{}, false
 	}
 	text := tokTextJoined(k[2])
@@ -152,9 +153,9 @@ func (c *graphCtx) componentType(text string) uint64 {
 	return id
 }
 
-func (c *graphCtx) bindTypeValue(n *gnode) (typedOperand, bool) {
-	if expr := unwrapTo(n, "typeofExpr"); expr != nil {
-		typ := typeAt(findChild(expr, "domainType"), c.file)
+func (c *graphCtx) bindTypeValue(n *syntax.Node) (typedOperand, bool) {
+	if expr := unwrapTo(n, syntax.KindTypeofExpr); expr != nil {
+		typ := typeAt(findChild(expr, syntax.KindDomainType), c.file)
 		value := c.resolveTypeLiteral(typ)
 		return typedOperand{typ: "Type", typeValue: &value}, true
 	}

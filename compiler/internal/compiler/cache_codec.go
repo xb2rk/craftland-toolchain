@@ -6,6 +6,7 @@ package compiler
 // removed and rebuilt fail-closed).
 
 import (
+	"craftland/compiler/internal/syntax"
 	"errors"
 	"slices"
 )
@@ -199,7 +200,7 @@ func (r *treeReader) readBytes() ([]byte, error) {
 	return out, nil
 }
 
-func (w *treeWriter) putMaybeNode(n *gnode, nodes *int) error {
+func (w *treeWriter) putMaybeNode(n *syntax.Node, nodes *int) error {
 	if n == nil {
 		w.putUvarint(0)
 		return nil
@@ -292,7 +293,7 @@ func (r *treeReader) readStringMap() (map[string]uint64, error) {
 	return out, nil
 }
 
-func (r *treeReader) readMaybeNode(nodes *int) (*gnode, error) {
+func (r *treeReader) readMaybeNode(nodes *int) (*syntax.Node, error) {
 	flag, err := r.readUvarint()
 	if err != nil {
 		return nil, err

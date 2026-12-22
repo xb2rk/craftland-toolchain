@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	wire "craftland/compiler/internal/compwire"
+	"craftland/compiler/internal/syntax"
 )
 
 // Opcode constants live in opcodes.go.
@@ -84,15 +85,15 @@ func (c *graphCtx) graphProjection(qualifier string, receiver *typedOperand) (*F
 	}
 	return file, graph, id, ok
 }
-func (c *graphCtx) projectSelector(left *gnode) (string, *typedOperand, bool) {
+func (c *graphCtx) projectSelector(left *syntax.Node) (string, *typedOperand, bool) {
 	if alias := bareValueName(left); alias != "" {
 		return alias, nil, true
 	}
-	if left == nil || left.Rule != "expression" || len(left.Children) != 4 {
+	if left == nil || left.Kind != syntax.KindExpression || len(left.Children) != 4 {
 		return "", nil, false
 	}
 	k := left.Children
-	if k[1].Tok != "<" || k[2].Rule != "domainType" || k[3].Tok != ">" {
+	if k[1].Tok != "<" || k[2].Kind != syntax.KindDomainType || k[3].Tok != ">" {
 		return "", nil, false
 	}
 	receiver, ok := c.bindOperand(k[0])
@@ -102,12 +103,12 @@ func (c *graphCtx) projectSelector(left *gnode) (string, *typedOperand, bool) {
 	return tokTextJoined(k[2]), &receiver, true
 }
 
-func (c *graphCtx) bindGraphField(n *gnode) (graphFieldIR, bool) {
-	if n == nil || n.Rule != "expression" || len(n.Children) != 3 || n.Children[1].Tok != "." {
+func (c *graphCtx) bindGraphField(n *syntax.Node) (graphFieldIR, bool) {
+	if n == nil || n.Kind != syntax.KindExpression || len(n.Children) != 3 || n.Children[1].Tok != "." {
 		return graphFieldIR{}, false
 	}
 	left, dot, right := n.Children[0], n.Children[1], n.Children[2]
-	if right.Rule != "qualifiedIdent" {
+	if right.Kind != syntax.KindQualifiedIdent {
 		return graphFieldIR{}, false
 	}
 	qualifier, receiver, linked := c.projectSelector(left)

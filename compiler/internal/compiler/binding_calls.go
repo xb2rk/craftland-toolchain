@@ -3,6 +3,7 @@ package compiler
 // Callable lookup and call-candidate binding.
 
 import (
+	"craftland/compiler/internal/syntax"
 	"fmt"
 )
 
@@ -106,12 +107,12 @@ func (c *graphCtx) bindCall(s callSyntax) (callIR, bool) {
 	outNames := map[string]bool{}
 	type argumentGap struct {
 		index int
-		node  *gnode
+		node  *syntax.Node
 	}
 	var unbound []argumentGap
 	for _, arg := range s.args {
-		if arg.Rule == "outVarArgExpr" {
-			q := findChild(arg, "qualifiedIdent")
+		if arg.Kind == syntax.KindOutVarArgExpr {
+			q := findChild(arg, syntax.KindQualifiedIdent)
 			name := identOf(q)
 			if name == "" || outNames[name] || c.scope == nil {
 				return callIR{}, false

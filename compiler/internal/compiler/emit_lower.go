@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	wire "craftland/compiler/internal/compwire"
+	"craftland/compiler/internal/syntax"
 )
 
 func (c *graphCtx) lowerFunction(f *functionIR) *wire.Msg {
@@ -254,9 +255,9 @@ func (c *graphCtx) lowerCall(ir callIR) *wire.Msg {
 
 // Opcode constants live in opcodes.go.
 
-func (c *graphCtx) bindStatementCall(cs *gnode) *callIR {
+func (c *graphCtx) bindStatementCall(cs *syntax.Node) *callIR {
 	mode := callStatement
-	var prefix *gnode
+	var prefix *syntax.Node
 	for i, ch := range cs.Children {
 		switch ch.Tok {
 		case "start":
@@ -265,7 +266,7 @@ func (c *graphCtx) bindStatementCall(cs *gnode) *callIR {
 		case "wait":
 			mode, prefix = callWait, ch
 		}
-		if ch.Rule == "expression" && i+1 < len(cs.Children) && cs.Children[i+1].Tok == "(" {
+		if ch.Kind == syntax.KindExpression && i+1 < len(cs.Children) && cs.Children[i+1].Tok == "(" {
 			s, ok := c.callTarget(ch)
 			if !ok {
 				break

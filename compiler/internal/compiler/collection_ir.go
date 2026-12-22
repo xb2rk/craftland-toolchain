@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	wire "craftland/compiler/internal/compwire"
+	"craftland/compiler/internal/syntax"
 )
 
 type collectionReadIR struct {
@@ -53,14 +54,14 @@ func collectionConstructorFits(typ string, target callable) bool {
 	return ok && (family == "List" || family == "Map") && target.builtin && target.file == collectionAPIs[family].library && target.name == "New"
 }
 
-func (c *graphCtx) bindCollectionRead(n *gnode) (collectionReadIR, bool) {
-	if n == nil || n.Rule != "expression" {
+func (c *graphCtx) bindCollectionRead(n *syntax.Node) (collectionReadIR, bool) {
+	if n == nil || n.Kind != syntax.KindExpression {
 		return collectionReadIR{}, false
 	}
-	if len(n.Children) == 3 && n.Children[1].Tok == "." && n.Children[2].Rule == "qualifiedIdent" {
+	if len(n.Children) == 3 && n.Children[1].Tok == "." && n.Children[2].Kind == syntax.KindQualifiedIdent {
 		return c.bindTupleField(n)
 	}
-	if len(n.Children) != 2 || n.Children[1].Rule != "index" {
+	if len(n.Children) != 2 || n.Children[1].Kind != syntax.KindIndex {
 		return collectionReadIR{}, false
 	}
 	index := n.Children[1]
@@ -76,7 +77,7 @@ func (c *graphCtx) bindCollectionRead(n *gnode) (collectionReadIR, bool) {
 	if !ok {
 		return collectionReadIR{}, false
 	}
-	key, ok := c.bindAfterType([]typedOperand{base}, findChild(index, "expression"), keyType)
+	key, ok := c.bindAfterType([]typedOperand{base}, findChild(index, syntax.KindExpression), keyType)
 	if !ok || !c.assignmentCompatibleAt(keyType.file, keyType.text, key) {
 		return collectionReadIR{}, false
 	}
@@ -176,9 +177,9 @@ type mapEntry struct {
 	key, value typedOperand
 }
 
-func (c *graphCtx) bindCollectionLiteral(expr *gnode, expected sourceType) (typedOperand, bool) {
-	if n := unwrapTo(expr, "mapV"); n != nil {
-		typ := typeAt(findChild(n, "mapT"), c.file)
+func (c *graphCtx) bindCollectionLiteral(expr *syntax.Node, expected sourceType) (typedOperand, bool) {
+	if n := unwrapTo(expr, syntax.KindMapV); n != nil {
+		typ := typeAt(findChild(n, syntax.KindMapT), c.file)
 		if typ.text == "" {
 			typ = expected
 		}
@@ -187,8 +188,8 @@ func (c *graphCtx) bindCollectionLiteral(expr *gnode, expected sourceType) (type
 			return typedOperand{}, false
 		}
 		out := typedOperand{typ: typ.text, source: typ, entries: []mapEntry{}}
-		for _, entry := range findChildren(findChild(n, "mapLiteralList"), "mapLiteralListItem") {
-			operands := findChildren(entry, "expression")
+		for _, entry := range findChildren(findChild(n, syntax.KindMapLiteralList), syntax.KindMapLiteralListItem) {
+			operands := findChildren(entry, syntax.KindExpression)
 			if len(operands) != 2 {
 				return typedOperand{}, false
 			}
@@ -201,12 +202,12 @@ func (c *graphCtx) bindCollectionLiteral(expr *gnode, expected sourceType) (type
 		}
 		return out, true
 	}
-	n := unwrapTo(expr, "listV")
+	n := unwrapTo(expr, syntax.KindListV)
 	if n == nil {
 		return typedOperand{}, false
 	}
-	typ := typeAt(findChild(n, "listT"), c.file)
-	items := findChildren(findChild(n, "literalList"), "expression")
+	typ := typeAt(findChild(n, syntax.KindListT), c.file)
+	items := findChildren(findChild(n, syntax.KindLiteralList), syntax.KindExpression)
 	if typ.text == "" {
 		typ = expected
 		// Empty braces use the list grammar alternative even in Map context.

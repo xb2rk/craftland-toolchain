@@ -48,6 +48,7 @@ import (
 	"fmt"
 
 	wire "craftland/compiler/internal/compwire"
+	"craftland/compiler/internal/syntax"
 )
 
 type graphCtx struct {
@@ -98,18 +99,18 @@ func (c *graphCtx) recordEnum(op typedOperand, unqualified bool) {
 	}
 }
 
-func (c *graphCtx) pos(t *gnode) string {
+func (c *graphCtx) pos(t *syntax.Node) string {
 	if t == nil {
 		return c.display + ":1:1"
 	}
 	return fmt.Sprintf("%s:%d:%d", c.display, t.Line, t.Col)
 }
 
-func tokAt(n *gnode) *gnode {
+func tokAt(n *syntax.Node) *syntax.Node {
 	if n == nil {
 		return nil
 	}
-	if n.Rule == "" {
+	if n.Kind == syntax.KindNone {
 		return n
 	}
 	for _, ch := range n.Children {
@@ -288,7 +289,7 @@ func (c *graphCtx) storageTypeIDFor(file string, t sourceType) uint64 {
 // bindGraphFile resolves names, scopes and declaration facts for one .fcg
 // file. It never lowers wire messages and never allocates derived type IDs,
 // so the symbol phase can run every binding before IDs are frozen.
-func bindGraphFile(fi *FileIndex, root *gnode, alloc *allocResult, bs *builtinSymbol, idx *ProjectIndex) *boundGraph {
+func bindGraphFile(fi *FileIndex, root *syntax.Node, alloc *allocResult, bs *builtinSymbol, idx *ProjectIndex) *boundGraph {
 	var gd *Decl
 	for i := range fi.Decls {
 		if fi.Decls[i].Kind == "graph" {
@@ -324,27 +325,27 @@ func bindGraphFile(fi *FileIndex, root *gnode, alloc *allocResult, bs *builtinSy
 			}
 		}
 	}
-	decl := findChild(findChild(root, "graphFile"), "graphDecl")
+	decl := findChild(findChild(root, syntax.KindGraphFile), syntax.KindGraphDecl)
 	bg.fields = c.bindGraphFields(decl)
 	// Functions and rules: walk the tree to find funcDecl/eventDecl nodes
 	// in source order (index Members loses body subtrees, so re-walk root).
-	var walk func(n *gnode)
-	walk = func(n *gnode) {
+	var walk func(n *syntax.Node)
+	walk = func(n *syntax.Node) {
 		if n == nil {
 			return
 		}
-		switch n.Rule {
-		case "funcDecl":
+		switch n.Kind {
+		case syntax.KindFuncDecl:
 			if fc := c.bindNamedFunction(n); fc != nil {
 				bg.functions = append(bg.functions, fc)
 			}
 			return
-		case "eventDecl":
+		case syntax.KindEventDecl:
 			if r := c.bindEventRule(n); r != nil {
 				bg.listeners = append(bg.listeners, r)
 			}
 			return
-		case "codeBlock":
+		case syntax.KindCodeBlock:
 			return
 		}
 		for _, ch := range n.Children {
@@ -396,16 +397,16 @@ func lowerGraphFile(bg *boundGraph, alloc *allocResult, bs *builtinSymbol, idx *
 	return g
 }
 
-func (c *graphCtx) bindGraphFields(decl *gnode) []boundGraphField {
-	elements := findChild(findChild(decl, "graphBlock"), "graphElementList")
+func (c *graphCtx) bindGraphFields(decl *syntax.Node) []boundGraphField {
+	elements := findChild(findChild(decl, syntax.KindGraphBlock), syntax.KindGraphElementList)
 	var fields []boundGraphField
 	seenFields := map[string]bool{}
-	for _, prop := range findChildren(elements, "propertyDecl") {
-		field := findChild(prop, "fieldDecl")
+	for _, prop := range findChildren(elements, syntax.KindPropertyDecl) {
+		field := findChild(prop, syntax.KindFieldDecl)
 		m := memberFromField(field)
-		init := findChild(field, "operand")
+		init := findChild(field, syntax.KindOperand)
 		if init == nil {
-			init = findChild(field, "identLiteralValue")
+			init = findChild(field, syntax.KindIdentLiteralValue)
 		}
 		f := boundGraphField{name: m.Name, typ: m.TypeText, typSource: typeAt(m.typeNode, c.file),
 			pos: fmt.Sprintf("%s:%d:%d", c.display, m.Line, m.Col)}
@@ -483,20 +484,20 @@ func graphDeclareValue(gd *Decl) uint64 {
 	return v
 }
 
-func (c *graphCtx) bindNamedFunction(fd *gnode) *functionIR {
-	h := findChild(fd, "funcHeaderDecl")
+func (c *graphCtx) bindNamedFunction(fd *syntax.Node) *functionIR {
+	h := findChild(fd, syntax.KindFuncHeaderDecl)
 	if h == nil {
 		return nil
 	}
-	name := identOf(findChild(h, "qualifiedIdent"))
-	nameTok := tokAt(findChild(h, "qualifiedIdent"))
-	return c.bindFunction(h, name, c.pos(nameTok), findChild(fd, "codeBlock"), 0)
+	name := identOf(findChild(h, syntax.KindQualifiedIdent))
+	nameTok := tokAt(findChild(h, syntax.KindQualifiedIdent))
+	return c.bindFunction(h, name, c.pos(nameTok), findChild(fd, syntax.KindCodeBlock), 0)
 }
 
-func (c *graphCtx) bindFunction(h *gnode, name, pos string, body *gnode, firstSlot int) *functionIR {
-	sig := findChild(h, "signature")
+func (c *graphCtx) bindFunction(h *syntax.Node, name, pos string, body *syntax.Node, firstSlot int) *functionIR {
+	sig := findChild(h, syntax.KindSignature)
 	params := paramsOf(sig)
-	result := typeAt(findChild(findChild(sig, "result"), "domainType"), c.file)
+	result := typeAt(findChild(findChild(sig, syntax.KindResult), syntax.KindDomainType), c.file)
 	f := &functionIR{name: name, pos: pos, result: result, params: params}
 	f.body = c.bindFunctionBody(f, body, firstSlot, firstTok(h) != nil && firstTok(h).Tok == "async")
 	if result.text != "" && !blockHasReturn(f.body) {
@@ -524,15 +525,15 @@ func blockHasReturn(block blockIR) bool {
 	return false
 }
 
-func (c *graphCtx) bindEventRule(ed *gnode) *functionIR {
-	hdr := findChild(ed, "eventListenHeaderDecl")
+func (c *graphCtx) bindEventRule(ed *syntax.Node) *functionIR {
+	hdr := findChild(ed, syntax.KindEventListenHeaderDecl)
 	if hdr == nil {
-		hdr = findChild(ed, "eventHeaderDecl")
+		hdr = findChild(ed, syntax.KindEventHeaderDecl)
 	}
 	if hdr == nil {
 		return nil
 	}
-	qs := findChildren(hdr, "qualifiedIdent")
+	qs := findChildren(hdr, syntax.KindQualifiedIdent)
 	if len(qs) == 0 {
 		return nil
 	}
@@ -549,11 +550,11 @@ func (c *graphCtx) bindEventRule(ed *gnode) *functionIR {
 		return nil
 	}
 	f := &functionIR{name: name, pos: c.pos(nameTok), result: sourceType{file: c.file}, params: params, eventID: &evType}
-	f.body = c.bindFunctionBody(f, findChild(ed, "codeBlock"), 0, true)
+	f.body = c.bindFunctionBody(f, findChild(ed, syntax.KindCodeBlock), 0, true)
 	return f
 }
 
-func (c *graphCtx) bindFunctionBody(f *functionIR, body *gnode, firstSlot int, async bool) blockIR {
+func (c *graphCtx) bindFunctionBody(f *functionIR, body *syntax.Node, firstSlot int, async bool) blockIR {
 	binder := *c
 	binder.scope, binder.nextSlot = newValueScope(nil), firstSlot
 	// loopDepth is inherited from the definition site: stock accepts
@@ -566,15 +567,15 @@ func (c *graphCtx) bindFunctionBody(f *functionIR, body *gnode, firstSlot int, a
 	return binder.bindBlockFrom(body, firstSlot)
 }
 
-func (c *graphCtx) bindLocal(lv *gnode) *localIR {
-	name := identOf(findChild(lv, "qualifiedIdent"))
-	nameTok := tokAt(findChild(lv, "qualifiedIdent"))
+func (c *graphCtx) bindLocal(lv *syntax.Node) *localIR {
+	name := identOf(findChild(lv, syntax.KindQualifiedIdent))
+	nameTok := tokAt(findChild(lv, syntax.KindQualifiedIdent))
 	pos := c.pos(nameTok)
-	expected := typeAt(findChild(lv, "domainType"), c.file)
+	expected := typeAt(findChild(lv, syntax.KindDomainType), c.file)
 	ir := &localIR{pos: pos, typ: expected}
 	valid := true
-	var anonymousHeader, anonymousBody *gnode
-	if ex := findChild(lv, "expression"); ex != nil {
+	var anonymousHeader, anonymousBody *syntax.Node
+	if ex := findChild(lv, syntax.KindExpression); ex != nil {
 		if op, ok := c.bindExpectedType(ex, expected); ok &&
 			(expected.text == "" || c.assignmentCompatibleAt(expected.file, expected.text, op)) {
 			if ir.typ.text == "" {
@@ -587,9 +588,9 @@ func (c *graphCtx) bindLocal(lv *gnode) *localIR {
 			c.unres("local-value:" + pos)
 			valid = false
 		}
-	} else if anon := findChild(lv, "anonFuncDecl"); anon != nil {
-		header := findChild(anon, "anonFuncHeaderDecl")
-		body := findChild(anon, "codeBlock")
+	} else if anon := findChild(lv, syntax.KindAnonFuncDecl); anon != nil {
+		header := findChild(anon, syntax.KindAnonFuncHeaderDecl)
+		body := findChild(anon, syntax.KindCodeBlock)
 		actual := typeAt(header, c.file)
 		if ir.typ.text == "" {
 			ir.typ = actual
@@ -666,7 +667,7 @@ func (c *graphCtx) localDefault(file, typ string) *wire.Msg {
 	return msg(map[int][]any{})
 }
 
-func (c *graphCtx) bindAssignmentStatement(vm *gnode) *assignmentIR {
+func (c *graphCtx) bindAssignmentStatement(vm *syntax.Node) *assignmentIR {
 	kids := vm.Children
 	if len(kids) < 3 {
 		c.unres("assignment-syntax")
@@ -675,7 +676,7 @@ func (c *graphCtx) bindAssignmentStatement(vm *gnode) *assignmentIR {
 	return c.bindAssignment(kids[0], kids[len(kids)-1], kids[1].Tok, false)
 }
 
-func (c *graphCtx) bindAssignment(lhs, rhs *gnode, assignment string, unitStep bool) *assignmentIR {
+func (c *graphCtx) bindAssignment(lhs, rhs *syntax.Node, assignment string, unitStep bool) *assignmentIR {
 	ir := &assignmentIR{pos: c.pos(tokAt(lhs)), assignment: assignment}
 	typ := sourceType{file: c.file}
 	var address []typedOperand
@@ -771,36 +772,36 @@ func (c *graphCtx) bindAssignment(lhs, rhs *gnode, assignment string, unitStep b
 
 // literalOnly returns the literal text when rhs is exactly a
 // primaryExpr/basicLit (possibly parenthesised), else "".
-func literalOnly(rhs *gnode) string {
+func literalOnly(rhs *syntax.Node) string {
 	if rhs == nil {
 		return ""
 	}
-	if rhs.Rule == "expression" {
+	if rhs.Kind == syntax.KindExpression {
 		kids := rhs.Children
 		if len(kids) == 1 {
 			return literalOnly(kids[0])
 		}
 		if len(kids) >= 3 && kids[0].Tok == "(" && kids[len(kids)-1].Tok == ")" {
 			for _, k := range kids {
-				if k.Rule == "expression" {
+				if k.Kind == syntax.KindExpression {
 					return literalOnly(k)
 				}
 			}
 		}
 		return ""
 	}
-	if rhs.Rule == "primaryExpr" {
-		return literalOnly(findChild(rhs, "operand"))
+	if rhs.Kind == syntax.KindPrimaryExpr {
+		return literalOnly(findChild(rhs, syntax.KindOperand))
 	}
-	if rhs.Rule == "operand" {
-		if bl := findChild(rhs, "basicLit"); bl != nil {
+	if rhs.Kind == syntax.KindOperand {
+		if bl := findChild(rhs, syntax.KindBasicLit); bl != nil {
 			return tokTextJoined(bl)
 		}
 	}
 	return ""
 }
 
-func (c *graphCtx) bindSelfModify(n *gnode) *assignmentIR {
+func (c *graphCtx) bindSelfModify(n *syntax.Node) *assignmentIR {
 	if len(n.Children) != 2 {
 		c.unres("unit-assignment-syntax")
 		return nil
@@ -815,8 +816,8 @@ func (c *graphCtx) bindSelfModify(n *gnode) *assignmentIR {
 	return nil
 }
 
-func (c *graphCtx) bindReturn(n *gnode) *typedOperand {
-	expr := findChild(n, "expression")
+func (c *graphCtx) bindReturn(n *syntax.Node) *typedOperand {
+	expr := findChild(n, syntax.KindExpression)
 	if (expr != nil) != (c.returnSource.text != "") {
 		c.unres("return-value:" + c.pos(tokAt(n)))
 		return nil
@@ -840,7 +841,7 @@ func lowerRead(pos string, value valueSymbol) *wire.Msg {
 	return caller(pos, "Invoke GetSelfGraphProperty", opGetSelfGraphProperty, []*wire.Msg{strVal(value.position)}, nil)
 }
 
-func (c *graphCtx) callTarget(lhs *gnode) (callSyntax, bool) {
+func (c *graphCtx) callTarget(lhs *syntax.Node) (callSyntax, bool) {
 	if name := bareValueName(lhs); name != "" {
 		if sym, found := c.value(name); found {
 			point := typedOperand{typ: sym.typ, source: sym.source, symbol: sym, position: c.pos(tokAt(lhs))}
@@ -848,7 +849,7 @@ func (c *graphCtx) callTarget(lhs *gnode) (callSyntax, bool) {
 		}
 		return callSyntax{name: name, position: c.pos(tokAt(lhs))}, true
 	}
-	if lhs != nil && lhs.Rule == "expression" && len(lhs.Children) == 3 && lhs.Children[1].Tok == "." && lhs.Children[2].Rule == "qualifiedIdent" {
+	if lhs != nil && lhs.Kind == syntax.KindExpression && len(lhs.Children) == 3 && lhs.Children[1].Tok == "." && lhs.Children[2].Kind == syntax.KindQualifiedIdent {
 		if qualifier, receiver, ok := c.projectSelector(lhs.Children[0]); ok {
 			return callSyntax{name: identOf(lhs.Children[2]), qualifier: qualifier, position: c.pos(tokAt(lhs.Children[2])), builtinPosition: c.pos(tokAt(lhs.Children[0])), receiver: receiver}, true
 		}
@@ -863,25 +864,25 @@ func (c *graphCtx) callTarget(lhs *gnode) (callSyntax, bool) {
 	return callSyntax{}, false
 }
 
-func (c *graphCtx) indirectCallTarget(point typedOperand, lhs *gnode) (callSyntax, bool) {
+func (c *graphCtx) indirectCallTarget(point typedOperand, lhs *syntax.Node) (callSyntax, bool) {
 	if _, ok := c.functionSignature(point.source); !ok {
 		return callSyntax{}, false
 	}
 	return callSyntax{position: c.pos(tokAt(lhs)), indirect: &point}, true
 }
 
-func bareValueName(n *gnode) string {
+func bareValueName(n *syntax.Node) string {
 	if q := tailIdent(n); q != nil && len(allChan0(n)) == 1 {
 		return identOf(q)
 	}
 	return ""
 }
 
-func tailIdent(e *gnode) *gnode {
+func tailIdent(e *syntax.Node) *syntax.Node {
 	if e == nil {
 		return nil
 	}
-	if e.Rule == "qualifiedIdent" {
+	if e.Kind == syntax.KindQualifiedIdent {
 		return e
 	}
 	for i := len(e.Children) - 1; i >= 0; i-- {
@@ -892,10 +893,10 @@ func tailIdent(e *gnode) *gnode {
 	return nil
 }
 
-func collectCallArgs(s *callSyntax, rest []*gnode) {
+func collectCallArgs(s *callSyntax, rest []*syntax.Node) {
 	for _, n := range rest {
-		switch n.Rule {
-		case "expression", "outVarArgExpr":
+		switch n.Kind {
+		case syntax.KindExpression, syntax.KindOutVarArgExpr:
 			s.args = append(s.args, n)
 		}
 	}

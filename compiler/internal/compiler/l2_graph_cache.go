@@ -29,8 +29,8 @@ import (
 
 const (
 	l2GraphMagic        = "FCL2GRF"
-	l2GraphFormat       = uint8(1)
-	l2GraphCacheVersion = "fcg-l2-graph-v1"
+	l2GraphFormat       = uint8(2)
+	l2GraphCacheVersion = "fcg-l2-graph-v2"
 	l2AllocatorVersion  = "stable-id-v1"
 	maxL2GraphBytes     = 256 << 20
 )

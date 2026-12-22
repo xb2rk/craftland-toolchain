@@ -4,6 +4,7 @@ import (
 	"strconv"
 
 	wire "craftland/compiler/internal/compwire"
+	"craftland/compiler/internal/syntax"
 )
 
 type controlKind uint8
@@ -16,7 +17,7 @@ const (
 )
 
 type branchSyntax struct {
-	condition, block *gnode
+	condition, block *syntax.Node
 	pos              string
 }
 
@@ -25,9 +26,9 @@ type controlSyntax struct {
 	rule  string
 	pos   string
 	arms  []branchSyntax
-	args  []*gnode
-	names []*gnode
-	body  *gnode
+	args  []*syntax.Node
+	names []*syntax.Node
+	body  *syntax.Node
 }
 
 type controlIR struct {
@@ -47,40 +48,40 @@ type branchIR struct {
 	valid     bool
 }
 
-func (c *graphCtx) controlAST(n *gnode) (controlSyntax, bool) {
-	s := controlSyntax{pos: c.pos(tokAt(n)), rule: n.Rule}
-	switch n.Rule {
-	case "ifStmt":
+func (c *graphCtx) controlAST(n *syntax.Node) (controlSyntax, bool) {
+	s := controlSyntax{pos: c.pos(tokAt(n)), rule: n.Kind.String()}
+	switch n.Kind {
+	case syntax.KindIfStmt:
 		s.kind = branchControl
 		for _, branch := range n.Children {
-			switch branch.Rule {
-			case "elseIfBranchStmt":
-				branch = findChild(branch, "ifBranchStmt")
+			switch branch.Kind {
+			case syntax.KindElseIfBranchStmt:
+				branch = findChild(branch, syntax.KindIfBranchStmt)
 				fallthrough
-			case "ifBranchStmt":
-				p := findChild(findChild(branch, "expressionStmt"), "expression")
-				s.arms = append(s.arms, branchSyntax{p, findChild(branch, "codeBlock"), c.pos(tokAt(p))})
-			case "elseBranchStmt":
-				s.arms = append(s.arms, branchSyntax{nil, findChild(branch, "codeBlock"), c.pos(tokAt(branch))})
+			case syntax.KindIfBranchStmt:
+				p := findChild(findChild(branch, syntax.KindExpressionStmt), syntax.KindExpression)
+				s.arms = append(s.arms, branchSyntax{p, findChild(branch, syntax.KindCodeBlock), c.pos(tokAt(p))})
+			case syntax.KindElseBranchStmt:
+				s.arms = append(s.arms, branchSyntax{nil, findChild(branch, syntax.KindCodeBlock), c.pos(tokAt(branch))})
 			}
 		}
 		return s, len(s.arms) != 0 && s.arms[0].condition != nil
-	case "whileStmt":
+	case syntax.KindWhileStmt:
 		s.kind = whileControl
-		s.args = findChildren(findChild(n, "expressionStmt"), "expression")
-	case "forStmt":
-		f := findChild(findChild(n, "forExpressionStmt"), "forExpression")
-		clause := findChild(f, "forClause")
+		s.args = findChildren(findChild(n, syntax.KindExpressionStmt), syntax.KindExpression)
+	case syntax.KindForStmt:
+		f := findChild(findChild(n, syntax.KindForExpressionStmt), syntax.KindForExpression)
+		clause := findChild(f, syntax.KindForClause)
 		if clause != nil {
 			s.kind = indexControl
 		} else {
 			s.kind = rangeControl
-			clause = findChild(f, "rangeClause")
+			clause = findChild(f, syntax.KindRangeClause)
 		}
-		s.args = findChildren(clause, "expression")
-		s.names = findChildren(clause, "qualifiedIdent")
+		s.args = findChildren(clause, syntax.KindExpression)
+		s.names = findChildren(clause, syntax.KindQualifiedIdent)
 	}
-	s.body = findChild(n, "codeBlock")
+	s.body = findChild(n, syntax.KindCodeBlock)
 	return s, s.body != nil && len(s.args) > 0
 }
 
@@ -101,7 +102,7 @@ func (c *graphCtx) bindControlStatement(s controlSyntax) *controlIR {
 
 func (c *graphCtx) bindControl(s controlSyntax) (controlIR, bool) {
 	ir := controlIR{kind: s.kind, pos: s.pos}
-	read := func(n *gnode, index bool) bool {
+	read := func(n *syntax.Node, index bool) bool {
 		v, ok := c.bindAfter(ir.values, n, "")
 		if !ok || (index && !loopIndexType(v.typ)) {
 			return false
@@ -109,7 +110,7 @@ func (c *graphCtx) bindControl(s controlSyntax) (controlIR, bool) {
 		ir.values = append(ir.values, v)
 		return true
 	}
-	addVar := func(q *gnode, typ sourceType) {
+	addVar := func(q *syntax.Node, typ sourceType) {
 		ir.vars = append(ir.vars, valueSymbol{kind: localSlot, name: identOf(q), source: typ, position: c.pos(tokAt(q))})
 	}
 	switch s.kind {
@@ -240,7 +241,7 @@ func (c *graphCtx) lowerControl(ir controlIR) *wire.Msg {
 	return nil
 }
 
-func (c *graphCtx) bindLoopBody(vars []valueSymbol, body *gnode) blockIR {
+func (c *graphCtx) bindLoopBody(vars []valueSymbol, body *syntax.Node) blockIR {
 	parent, slot := c.scope, c.nextSlot
 	c.scope = newValueScope(parent)
 	c.loopDepth++

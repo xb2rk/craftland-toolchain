@@ -3,6 +3,7 @@ package compiler
 // Casts, assignability and collection type helpers.
 
 import (
+	"craftland/compiler/internal/syntax"
 	"strconv"
 	"strings"
 )
@@ -131,9 +132,9 @@ func (v typedOperand) isEntity() bool {
 	return isEntity(v.typ) || v.enum != nil && isEntity(v.enumBase)
 }
 
-func unwrapTo(n *gnode, rule string) *gnode {
+func unwrapTo(n *syntax.Node, rule syntax.Kind) *syntax.Node {
 	for n != nil {
-		if n.Rule == rule {
+		if n.Kind == rule {
 			return n
 		}
 		if len(n.Children) != 1 {
@@ -243,7 +244,7 @@ func collectionTypes(typ string) (family, key, value string, ok bool) {
 	return "", "", "", false
 }
 
-func (c *graphCtx) resultType(expr *gnode) string {
+func (c *graphCtx) resultType(expr *syntax.Node) string {
 	if v, ok := c.bindOperand(expr); ok {
 		return v.typ
 	}
