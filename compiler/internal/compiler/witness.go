@@ -4,27 +4,28 @@ import (
 	"fmt"
 
 	wire "craftland/compiler/internal/compwire"
+	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/syntax"
 )
 
-func bindEditorIDs(ids bindings, e *editorSnapshot) error {
-	for name, id := range e.components {
+func bindEditorIDs(ids bindings, e *loader.EditorSnapshot) error {
+	for name, id := range e.Components {
 		if err := ids.bind(typeSpace, id, name); err != nil {
 			return err
 		}
 	}
-	for site, signature := range e.events {
-		if err := ids.bind(eventSpace, signature.ID, editorSymbolName(site)); err != nil {
+	for site, signature := range e.Events {
+		if err := ids.bind(eventSpace, signature.ID, loader.SymbolName(site)); err != nil {
 			return err
 		}
 	}
-	for id, name := range e.enumTypes {
+	for id, name := range e.EnumTypes {
 		if err := ids.bind(typeSpace, id, name); err != nil {
 			return err
 		}
 	}
-	for id, p := range e.props {
-		if err := ids.bind(propSpace, id, p.component+"."+p.name); err != nil {
+	for id, p := range e.Props {
+		if err := ids.bind(propSpace, id, p.Component+"."+p.Name); err != nil {
 			return err
 		}
 	}

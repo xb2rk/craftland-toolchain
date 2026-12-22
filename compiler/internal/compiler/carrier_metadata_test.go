@@ -124,7 +124,7 @@ func TestParityCarrierMetadataWithStock(t *testing.T) {
 	symbols, err := json.Marshal(map[string]any{
 		"NameSpace": map[string]any{"Name": "AAAA", "ID": 0, "UIDSeed": 100017},
 		"FileSpaces": []any{map[string]any{
-			"Path": editorGenLibrary, "Symbol": map[string]any{"Enums": enums},
+			"Path": loader.EditorGenLibrary, "Symbol": map[string]any{"Enums": enums},
 		}},
 	})
 	if err != nil {

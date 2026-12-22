@@ -13,12 +13,12 @@ import (
 // Stock uses the plain component ID for slots and parameter metadata.
 // A function returning a component-qualified entity carries the ID of
 // the corresponding entity type allocated within this generation.
-func (c *graphCtx) entityReturnClass(t syntax.SourceType, e *editorSnapshot) string {
+func (c *graphCtx) entityReturnClass(t syntax.SourceType, e *loader.EditorSnapshot) string {
 	class, _ := c.entityReturnBinding(t, e)
 	return class
 }
 
-func (c *graphCtx) entityReturnBinding(t syntax.SourceType, e *editorSnapshot) (string, uint64) {
+func (c *graphCtx) entityReturnBinding(t syntax.SourceType, e *loader.EditorSnapshot) (string, uint64) {
 	owner, open := strings.CutPrefix(t.Text, "entity<")
 	owner, close := strings.CutSuffix(owner, ">")
 	if !open || !close {
@@ -37,7 +37,7 @@ func (c *graphCtx) entityReturnBinding(t syntax.SourceType, e *editorSnapshot) (
 		if c.bs.Components[name] {
 			id = c.bs.TypesByName[name]
 		} else if e != nil {
-			id = e.components[name]
+			id = e.Components[name]
 		}
 	} else {
 		r := c.declarations()
@@ -45,7 +45,7 @@ func (c *graphCtx) entityReturnBinding(t syntax.SourceType, e *editorSnapshot) (
 			id = c.bs.ComponentMirror[d.File][name].ID
 		} else if e != nil {
 			if _, ok := r.external(t.File, editorDeclaration, "component", owner, false); ok {
-				id = e.components[name]
+				id = e.Components[name]
 			}
 		}
 	}
@@ -79,7 +79,7 @@ func (c *graphCtx) returnTypeID(t syntax.SourceType) uint64 {
 		return id
 	}
 	if c.editor != nil {
-		if id := c.editor.types[typ]; c.editor.enumTypes[id] == typ && id != 0 {
+		if id := c.editor.Types[typ]; c.editor.EnumTypes[id] == typ && id != 0 {
 			return id
 		}
 		if key := c.entityReturnClass(t, c.editor); key != "" {
@@ -107,7 +107,7 @@ type builtinReturnKey struct {
 
 // Use stock function declaration sites and paired builtin declarations as
 // independent witnesses. A conflicting raw ID leaves the corpus gate red.
-func bindStockReturnTypes(graphs map[string]*wire.Msg, idx *ProjectIndex, bs *loader.BuiltinSymbol, e *editorSnapshot, ids bindings) error {
+func bindStockReturnTypes(graphs map[string]*wire.Msg, idx *ProjectIndex, bs *loader.BuiltinSymbol, e *loader.EditorSnapshot, ids bindings) error {
 	ctx := graphCtx{idx: idx, bs: bs}
 	classOf := func(typ syntax.SourceType) string {
 		if key := ctx.entityReturnClass(typ, e); key != "" {
@@ -136,7 +136,7 @@ func bindStockReturnTypes(graphs map[string]*wire.Msg, idx *ProjectIndex, bs *lo
 		if !ok || id == retVoid || id == retSub {
 			return nil
 		}
-		if id <= e.profile.Symbol.Seed || (seen[class] != 0 && seen[class] != id) {
+		if id <= e.Profile.Symbol.Seed || (seen[class] != 0 && seen[class] != id) {
 			return fmt.Errorf("conflicting return-type witness %s=%d", class, id)
 		}
 		seen[class] = id

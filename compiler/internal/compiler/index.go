@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"craftland/compiler/contract"
+	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/parallel"
 	"craftland/compiler/internal/parser"
 	"craftland/compiler/internal/syntax"
@@ -21,7 +22,7 @@ import (
 
 func indexFile(rel string, src string) *syntax.FileIndex {
 	root, errs := parseSourceTree(src)
-	return syntax.IndexParsedFile(rel, digestHex([]byte(src)), root, errs)
+	return syntax.IndexParsedFile(rel, loader.DigestHex([]byte(src)), root, errs)
 }
 
 func parseSourceTree(src string) (*syntax.Node, int) {
@@ -152,7 +153,7 @@ func indexSourceFile(root string, source contract.SourceFile, keepGraphs bool, p
 	if err != nil {
 		return nil, err
 	}
-	digest := digestHex(data)
+	digest := loader.DigestHex(data)
 	if source.SHA256 != "" && (source.SHA256 != digest || source.Size != int64(len(data))) {
 		return nil, fmt.Errorf("snapshot: project source changed while indexing: %s", path)
 	}

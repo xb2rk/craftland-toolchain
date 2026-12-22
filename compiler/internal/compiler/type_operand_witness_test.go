@@ -6,6 +6,7 @@ import (
 
 	wire "craftland/compiler/internal/compwire"
 	"craftland/compiler/internal/generation"
+	"craftland/compiler/internal/loader"
 )
 
 func TestTypeOperandWitnessKeepsOrdinaryBoxedIntegers(t *testing.T) {
@@ -24,7 +25,7 @@ func TestTypeOperandWitnessKeepsOrdinaryBoxedIntegers(t *testing.T) {
 	}
 	mark := wire.MsgFirst(list(template), wire.VarValueFieldListValue)
 	plan := typeOperandPlan{template, "Graph", map[*wire.Msg]uint64{mark: emitterID}}
-	editor := &editorSnapshot{profile: &generation.Context{Symbol: generation.SymbolIdentity{Seed: 100000}}}
+	editor := &loader.EditorSnapshot{Profile: &generation.Context{Symbol: generation.SymbolIdentity{Seed: 100000}}}
 	ref := bindings{typeSpace: {emitterID: "struct:List[\"int\"]"}}
 	stockTypes, emitterTypes := newTypeOperandBindings(bindings{}), newTypeOperandBindings(bindings{})
 	if err := stockTypes.bind(stock, plan, ref, editor, false); err != nil {

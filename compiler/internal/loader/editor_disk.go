@@ -1,10 +1,4 @@
-package compiler
-
-// Machine-local disk cache for the parsed EditorGen snapshot. The key pins
-// the reviewed generation context, emitter contract and the exact EditorGen
-// directory content digests; every cached file digest is re-verified against
-// the directory before use, and corrupt/stale entries are removed and rebuilt
-// fail-closed from the EditorGen declaration files.
+package loader
 
 import (
 	"errors"
@@ -17,7 +11,6 @@ import (
 	"craftland/compiler/internal/alloc"
 	"craftland/compiler/internal/blobcodec"
 	"craftland/compiler/internal/generation"
-	"craftland/compiler/internal/loader"
 )
 
 const (
@@ -26,7 +19,7 @@ const (
 	editorDiskVersion = "editorgen-snapshot-v4"
 )
 
-func editorGenKeySalt(files []contract.SourceFile) string {
+func EditorGenKeySalt(files []contract.SourceFile) string {
 	parts := []string{editorDiskVersion}
 	for _, f := range files {
 		parts = append(parts, f.Path, f.SHA256, strconv.FormatInt(f.Size, 10))
@@ -34,11 +27,11 @@ func editorGenKeySalt(files []contract.SourceFile) string {
 	return blobcodec.DiskCacheKey(parts...)
 }
 
-func loadEditorSnapshot(ctx *generation.Context, contract emitterContract, dir string, disk *blobcodec.DiskCache, keySalt string) (*editorSnapshot, error) {
+func LoadEditorSnapshot(ctx *generation.Context, contract EmitterContract, dir string, disk *blobcodec.DiskCache, keySalt string) (*EditorSnapshot, error) {
 	file := filepath.Join(dir, generation.EditorGenSymbolName)
 	key := ""
 	if disk != nil {
-		key = editorDiskKey(ctx, contract, keySalt)
+		key = EditorDiskKey(ctx, contract, keySalt)
 		if data, err := disk.Get(key); err == nil {
 			if payload, err := blobcodec.DecodeDiskEntry(editorDiskMagic, editorDiskFormat, data, key); err == nil {
 				if e, err := decodeEditorSnapshot(payload, ctx, contract, dir, keySalt); err == nil {
@@ -60,17 +53,17 @@ func loadEditorSnapshot(ctx *generation.Context, contract emitterContract, dir s
 	if s != ctx.Symbol.Stable || v != ctx.Symbol.Volatile {
 		return nil, fmt.Errorf("EditorGen symbol changed while pairing")
 	}
-	library, err := os.ReadFile(filepath.Join(dir, editorGenLibrary))
+	library, err := os.ReadFile(filepath.Join(dir, EditorGenLibrary))
 	if err != nil {
 		return nil, err
 	}
-	e, err := parseEditorSnapshot(ctx, data, library, dir)
+	e, err := ParseEditorSnapshot(ctx, data, library, dir)
 	if err != nil {
 		return nil, err
 	}
-	e.directory = dir
-	e.contract = contract
-	for name, digest := range e.files {
+	e.Directory = dir
+	e.Contract = contract
+	for name, digest := range e.Files {
 		verified, err := generation.HashFileHex(filepath.Join(dir, name))
 		if err != nil || verified != digest {
 			return nil, fmt.Errorf("EditorGen input changed while pairing: %s", name)
@@ -84,11 +77,11 @@ func loadEditorSnapshot(ctx *generation.Context, contract emitterContract, dir s
 	return e, nil
 }
 
-func verifyEditorFiles(e *editorSnapshot, dir string) bool {
-	if len(e.files) == 0 || e.files[generation.EditorGenSymbolName] == "" || e.files[editorGenLibrary] == "" {
+func verifyEditorFiles(e *EditorSnapshot, dir string) bool {
+	if len(e.Files) == 0 || e.Files[generation.EditorGenSymbolName] == "" || e.Files[EditorGenLibrary] == "" {
 		return false
 	}
-	for name, digest := range e.files {
+	for name, digest := range e.Files {
 		if !filepath.IsLocal(name) || filepath.Base(name) != name || name == "." {
 			return false
 		}
@@ -100,7 +93,7 @@ func verifyEditorFiles(e *editorSnapshot, dir string) bool {
 	return true
 }
 
-func editorDiskKey(ctx *generation.Context, contract emitterContract, keySalt string) string {
+func EditorDiskKey(ctx *generation.Context, contract EmitterContract, keySalt string) string {
 	return blobcodec.DiskCacheKey(
 		editorDiskVersion,
 		ctx.ProfileHash,
@@ -115,42 +108,42 @@ func editorDiskKey(ctx *generation.Context, contract emitterContract, keySalt st
 	)
 }
 
-func encodeEditorSnapshot(e *editorSnapshot, keySalt string) ([]byte, error) {
+func encodeEditorSnapshot(e *EditorSnapshot, keySalt string) ([]byte, error) {
 	if e == nil {
 		return nil, errors.New("nil editor snapshot")
 	}
 	var w blobcodec.Writer
 	w.PutString(keySalt)
-	w.PutString(e.profile.ProfileHash)
-	w.PutString(e.profile.RegistryHash)
-	w.PutString(e.profile.Symbol.Stable)
-	w.PutString(e.profile.Symbol.Volatile)
-	w.PutUvarint(e.profile.Symbol.Seed)
-	w.PutBytes(e.prefix)
-	if err := w.PutStringStringMap(e.files); err != nil {
+	w.PutString(e.Profile.ProfileHash)
+	w.PutString(e.Profile.RegistryHash)
+	w.PutString(e.Profile.Symbol.Stable)
+	w.PutString(e.Profile.Symbol.Volatile)
+	w.PutUvarint(e.Profile.Symbol.Seed)
+	w.PutBytes(e.Prefix)
+	if err := w.PutStringStringMap(e.Files); err != nil {
 		return nil, err
 	}
-	if err := w.PutStringMap(e.types); err != nil {
+	if err := w.PutStringMap(e.Types); err != nil {
 		return nil, err
 	}
-	if err := blobcodec.PutUint64Values(&w, e.reserved, func(_ uint64, v bool) error {
+	if err := blobcodec.PutUint64Values(&w, e.Reserved, func(_ uint64, v bool) error {
 		w.PutBool(v)
 		return nil
 	}); err != nil {
 		return nil, err
 	}
-	if err := blobcodec.PutUint64Values(&w, e.props, func(_ uint64, p editorProperty) error {
-		w.PutUvarint(p.owner)
-		w.PutUvarint(p.id)
-		w.PutString(p.component)
-		w.PutString(p.name)
-		w.PutString(p.typ)
-		w.PutString(p.library)
+	if err := blobcodec.PutUint64Values(&w, e.Props, func(_ uint64, p EditorProperty) error {
+		w.PutUvarint(p.Owner)
+		w.PutUvarint(p.ID)
+		w.PutString(p.Component)
+		w.PutString(p.Name)
+		w.PutString(p.Typ)
+		w.PutString(p.Library)
 		return nil
 	}); err != nil {
 		return nil, err
 	}
-	if err := blobcodec.PutStringValues(&w, e.enums, func(items map[string]alloc.EnumValue) error {
+	if err := blobcodec.PutStringValues(&w, e.Enums, func(items map[string]alloc.EnumValue) error {
 		return blobcodec.PutStringValues(&w, items, func(v alloc.EnumValue) error {
 			w.PutString(v.Name)
 			w.PutInt64(v.Integer)
@@ -164,37 +157,37 @@ func encodeEditorSnapshot(e *editorSnapshot, keySalt string) ([]byte, error) {
 	}); err != nil {
 		return nil, err
 	}
-	if err := w.PutStringStringMap(e.enumBases); err != nil {
+	if err := w.PutStringStringMap(e.EnumBases); err != nil {
 		return nil, err
 	}
-	if err := w.PutStringMap(e.enumStorage); err != nil {
+	if err := w.PutStringMap(e.EnumStorage); err != nil {
 		return nil, err
 	}
-	if err := loader.PutUint64StringMap(&w, e.enumTypes); err != nil {
+	if err := PutUint64StringMap(&w, e.EnumTypes); err != nil {
 		return nil, err
 	}
-	if err := w.PutStringMap(e.components); err != nil {
+	if err := w.PutStringMap(e.Components); err != nil {
 		return nil, err
 	}
-	if err := putEditorEventMap(&w, e.events); err != nil {
+	if err := putEditorEventMap(&w, e.Events); err != nil {
 		return nil, err
 	}
-	if err := putEditorGraphMap(&w, e.graphs); err != nil {
+	if err := putEditorGraphMap(&w, e.Graphs); err != nil {
 		return nil, err
 	}
-	if err := putEditorGraphMap(&w, e.graphIDs); err != nil {
+	if err := putEditorGraphMap(&w, e.GraphIDs); err != nil {
 		return nil, err
 	}
 	nodes := 0
-	if err := w.PutDeclarationFiles(e.declarationFiles, &nodes); err != nil {
+	if err := w.PutDeclarationFiles(e.DeclarationFiles, &nodes); err != nil {
 		return nil, err
 	}
 	return w.Buf, nil
 }
 
-func decodeEditorSnapshot(data []byte, ctx *generation.Context, contract emitterContract, dir, keySalt string) (*editorSnapshot, error) {
+func decodeEditorSnapshot(data []byte, ctx *generation.Context, contract EmitterContract, dir, keySalt string) (*EditorSnapshot, error) {
 	r := blobcodec.Reader{Data: data}
-	e := &editorSnapshot{profile: ctx, contract: contract, directory: dir}
+	e := &EditorSnapshot{Profile: ctx, Contract: contract, Directory: dir}
 	var err error
 	var gotSalt, profileHash, registryHash, stable, volatile string
 	if gotSalt, err = r.ReadString(); err != nil {
@@ -220,43 +213,43 @@ func decodeEditorSnapshot(data []byte, ctx *generation.Context, contract emitter
 		stable != ctx.Symbol.Stable || volatile != ctx.Symbol.Volatile || seed != ctx.Symbol.Seed {
 		return nil, errors.New("editor cache context mismatch")
 	}
-	if e.prefix, err = r.ReadBytes(); err != nil {
+	if e.Prefix, err = r.ReadBytes(); err != nil {
 		return nil, err
 	}
-	if e.files, err = r.ReadStringStringMap(); err != nil {
+	if e.Files, err = r.ReadStringStringMap(); err != nil {
 		return nil, err
 	}
-	if e.types, err = r.ReadStringMap(); err != nil {
+	if e.Types, err = r.ReadStringMap(); err != nil {
 		return nil, err
 	}
-	if e.reserved, err = blobcodec.ReadUint64Values(&r, r.ReadBool); err != nil {
+	if e.Reserved, err = blobcodec.ReadUint64Values(&r, r.ReadBool); err != nil {
 		return nil, err
 	}
-	if e.props, err = blobcodec.ReadUint64Values(&r, func() (editorProperty, error) {
-		var p editorProperty
-		if p.owner, err = r.ReadUvarint(); err != nil {
+	if e.Props, err = blobcodec.ReadUint64Values(&r, func() (EditorProperty, error) {
+		var p EditorProperty
+		if p.Owner, err = r.ReadUvarint(); err != nil {
 			return p, err
 		}
-		if p.id, err = r.ReadUvarint(); err != nil {
+		if p.ID, err = r.ReadUvarint(); err != nil {
 			return p, err
 		}
-		if p.component, err = r.ReadString(); err != nil {
+		if p.Component, err = r.ReadString(); err != nil {
 			return p, err
 		}
-		if p.name, err = r.ReadString(); err != nil {
+		if p.Name, err = r.ReadString(); err != nil {
 			return p, err
 		}
-		if p.typ, err = r.ReadString(); err != nil {
+		if p.Typ, err = r.ReadString(); err != nil {
 			return p, err
 		}
-		if p.library, err = r.ReadString(); err != nil {
+		if p.Library, err = r.ReadString(); err != nil {
 			return p, err
 		}
 		return p, nil
 	}); err != nil {
 		return nil, err
 	}
-	if e.enums, err = blobcodec.ReadStringValues(&r, func() (map[string]alloc.EnumValue, error) {
+	if e.Enums, err = blobcodec.ReadStringValues(&r, func() (map[string]alloc.EnumValue, error) {
 		return blobcodec.ReadStringValues(&r, func() (alloc.EnumValue, error) {
 			var v alloc.EnumValue
 			if v.Name, err = r.ReadString(); err != nil {
@@ -285,44 +278,44 @@ func decodeEditorSnapshot(data []byte, ctx *generation.Context, contract emitter
 	}); err != nil {
 		return nil, err
 	}
-	if e.enumBases, err = r.ReadStringStringMap(); err != nil {
+	if e.EnumBases, err = r.ReadStringStringMap(); err != nil {
 		return nil, err
 	}
-	if e.enumStorage, err = r.ReadStringMap(); err != nil {
+	if e.EnumStorage, err = r.ReadStringMap(); err != nil {
 		return nil, err
 	}
-	if e.enumTypes, err = loader.ReadUint64StringMap(&r); err != nil {
+	if e.EnumTypes, err = ReadUint64StringMap(&r); err != nil {
 		return nil, err
 	}
-	if e.components, err = r.ReadStringMap(); err != nil {
+	if e.Components, err = r.ReadStringMap(); err != nil {
 		return nil, err
 	}
-	if e.events, err = readEditorEventMap(&r); err != nil {
+	if e.Events, err = readEditorEventMap(&r); err != nil {
 		return nil, err
 	}
-	if e.graphs, err = readEditorGraphMap(&r); err != nil {
+	if e.Graphs, err = readEditorGraphMap(&r); err != nil {
 		return nil, err
 	}
-	if e.graphIDs, err = readEditorGraphMap(&r); err != nil {
+	if e.GraphIDs, err = readEditorGraphMap(&r); err != nil {
 		return nil, err
 	}
 	nodes := 0
-	if e.declarationFiles, err = r.ReadDeclarationFiles(&nodes); err != nil {
+	if e.DeclarationFiles, err = r.ReadDeclarationFiles(&nodes); err != nil {
 		return nil, err
 	}
 	if r.Pos != len(r.Data) {
 		return nil, errors.New("editor cache trailing data")
 	}
-	if e.prefix == nil || e.files == nil || e.types == nil || e.reserved == nil || e.props == nil ||
-		e.enums == nil || e.enumBases == nil || e.enumStorage == nil || e.enumTypes == nil ||
-		e.components == nil || e.events == nil || e.graphs == nil || e.graphIDs == nil {
+	if e.Prefix == nil || e.Files == nil || e.Types == nil || e.Reserved == nil || e.Props == nil ||
+		e.Enums == nil || e.EnumBases == nil || e.EnumStorage == nil || e.EnumTypes == nil ||
+		e.Components == nil || e.Events == nil || e.Graphs == nil || e.GraphIDs == nil {
 		return nil, errors.New("editor cache incomplete")
 	}
 	return e, nil
 }
 
-func putEditorEventMap(w *blobcodec.Writer, m map[string]loader.ListenerSignature) error {
-	return blobcodec.PutStringValues(w, m, func(l loader.ListenerSignature) error {
+func putEditorEventMap(w *blobcodec.Writer, m map[string]ListenerSignature) error {
+	return blobcodec.PutStringValues(w, m, func(l ListenerSignature) error {
 		w.PutString(l.Module)
 		w.PutUvarint(l.ID)
 		nodes := 0
@@ -334,9 +327,9 @@ func putEditorEventMap(w *blobcodec.Writer, m map[string]loader.ListenerSignatur
 	})
 }
 
-func readEditorEventMap(r *blobcodec.Reader) (map[string]loader.ListenerSignature, error) {
-	return blobcodec.ReadStringValues(r, func() (loader.ListenerSignature, error) {
-		var l loader.ListenerSignature
+func readEditorEventMap(r *blobcodec.Reader) (map[string]ListenerSignature, error) {
+	return blobcodec.ReadStringValues(r, func() (ListenerSignature, error) {
+		var l ListenerSignature
 		var err error
 		if l.Module, err = r.ReadString(); err != nil {
 			return l, err
@@ -355,44 +348,44 @@ func readEditorEventMap(r *blobcodec.Reader) (map[string]loader.ListenerSignatur
 	})
 }
 
-func putEditorGraphMap(w *blobcodec.Writer, m map[string]editorGraph) error {
-	return blobcodec.PutStringValues(w, m, func(g editorGraph) error {
-		w.PutString(g.id)
-		w.PutString(g.library)
-		if err := blobcodec.PutStringValues(w, g.fields, func(f editorGraphField) error {
-			w.PutString(f.id)
-			w.PutString(f.typ)
+func putEditorGraphMap(w *blobcodec.Writer, m map[string]EditorGraph) error {
+	return blobcodec.PutStringValues(w, m, func(g EditorGraph) error {
+		w.PutString(g.ID)
+		w.PutString(g.Library)
+		if err := blobcodec.PutStringValues(w, g.Fields, func(f EditorGraphField) error {
+			w.PutString(f.ID)
+			w.PutString(f.Typ)
 			return nil
 		}); err != nil {
 			return err
 		}
-		return w.PutBoolMap(g.fieldIDs)
+		return w.PutBoolMap(g.FieldIDs)
 	})
 }
 
-func readEditorGraphMap(r *blobcodec.Reader) (map[string]editorGraph, error) {
-	return blobcodec.ReadStringValues(r, func() (editorGraph, error) {
-		var g editorGraph
+func readEditorGraphMap(r *blobcodec.Reader) (map[string]EditorGraph, error) {
+	return blobcodec.ReadStringValues(r, func() (EditorGraph, error) {
+		var g EditorGraph
 		var err error
-		if g.id, err = r.ReadString(); err != nil {
+		if g.ID, err = r.ReadString(); err != nil {
 			return g, err
 		}
-		if g.library, err = r.ReadString(); err != nil {
+		if g.Library, err = r.ReadString(); err != nil {
 			return g, err
 		}
-		if g.fields, err = blobcodec.ReadStringValues(r, func() (editorGraphField, error) {
-			var f editorGraphField
-			if f.id, err = r.ReadString(); err != nil {
+		if g.Fields, err = blobcodec.ReadStringValues(r, func() (EditorGraphField, error) {
+			var f EditorGraphField
+			if f.ID, err = r.ReadString(); err != nil {
 				return f, err
 			}
-			if f.typ, err = r.ReadString(); err != nil {
+			if f.Typ, err = r.ReadString(); err != nil {
 				return f, err
 			}
 			return f, nil
 		}); err != nil {
 			return g, err
 		}
-		if g.fieldIDs, err = r.ReadBoolMap(); err != nil {
+		if g.FieldIDs, err = r.ReadBoolMap(); err != nil {
 			return g, err
 		}
 		return g, nil

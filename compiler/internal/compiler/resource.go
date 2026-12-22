@@ -8,6 +8,7 @@ import (
 	"craftland/compiler/internal/alloc"
 	wire "craftland/compiler/internal/compwire"
 	irpkg "craftland/compiler/internal/ir"
+	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/syntax"
 )
 
@@ -51,11 +52,11 @@ func (c *graphCtx) bindEditorEnum(expr *syntax.Node) (irpkg.TypedOperand, bool) 
 		return irpkg.TypedOperand{}, false
 	}
 	out := irpkg.TypedOperand{
-		Typ: owner, Enum: &v, EnumBase: e.enumBases[owner],
+		Typ: owner, Enum: &v, EnumBase: e.EnumBases[owner],
 		Source: syntax.SourceType{Text: owner, File: module},
 	}
-	id := e.types[owner]
-	if e.enumTypes[id] == owner {
+	id := e.Types[owner]
+	if e.EnumTypes[id] == owner {
 		out.EnumLocal = id
 		c.recordEnum(out, recordsBareEnumType(expr, qualifier))
 	}
@@ -71,7 +72,7 @@ func (c *graphCtx) editorEnumValues(qualifier, name string) (string, map[string]
 		if entry.module.origin != editorDeclaration || !r.visible(from, entry.module, qualifier, name) {
 			continue
 		}
-		items := c.editor.enums[editorSymbolSite(entry.module.path, name)]
+		items := c.editor.Enums[loader.SymbolSite(entry.module.path, name)]
 		if items == nil {
 			continue
 		}
@@ -94,7 +95,7 @@ func (c *graphCtx) editorEnumCast(value irpkg.TypedOperand, target string) (stri
 	if !qualified {
 		name, qualifier = qualifier, ""
 	}
-	store := e.enumStorage[name]
+	store := e.EnumStorage[name]
 	if store == 0 || c.alloc.Types[name] != 0 {
 		return "", false
 	}
@@ -139,8 +140,8 @@ func (c *graphCtx) componentType(text string) uint64 {
 	if c.alloc.Types[name] == 0 {
 		if c.editor != nil {
 			r := c.declarations()
-			if qualifier == "" || r.visible(r.sourceModule(c.file), declarationModule{editorDeclaration, editorGenLibrary}, qualifier, name) {
-				id = c.editor.components[name]
+			if qualifier == "" || r.visible(r.sourceModule(c.file), declarationModule{editorDeclaration, loader.EditorGenLibrary}, qualifier, name) {
+				id = c.editor.Components[name]
 			}
 		}
 		if id == 0 {
@@ -260,7 +261,7 @@ func (c *graphCtx) namedTypeID(file, typ string) (uint64, bool) {
 		r := c.declarations()
 		for _, kind := range [...]string{"type", "enum", "tuple", "alias", "component"} {
 			if d, ok := r.external(file, editorDeclaration, kind, typ, qualifier == "" && kind == "component"); ok {
-				if id := e.types[d.Name]; id != 0 {
+				if id := e.Types[d.Name]; id != 0 {
 					return id, true
 				}
 			}

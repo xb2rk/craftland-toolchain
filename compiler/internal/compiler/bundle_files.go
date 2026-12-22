@@ -36,7 +36,7 @@ func (b *bundleBuilder) materializeFiles() (map[string][]byte, error) {
 		{"Assembly", ".fccb", b.assemblies, b.assemblyBytes}, {"Graph", "", b.graphs, b.graphBytes},
 	} {
 		for file, m := range group.blobs {
-			id, err := b.editor.blobID(file)
+			id, err := b.editor.BlobID(file)
 			if err != nil {
 				return nil, err
 			}

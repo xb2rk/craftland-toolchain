@@ -176,6 +176,9 @@ type Pin struct {
 }
 
 // Pins returns every descriptor pin in declaration order.
+// PinString is the pinned mirror ID of the string carrier.
+const PinString = pinString
+
 func (r *Registry) Pins() []Pin {
 	var out []Pin
 	for _, d := range r.all {

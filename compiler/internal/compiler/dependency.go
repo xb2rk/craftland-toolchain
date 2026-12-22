@@ -12,6 +12,7 @@ import (
 	"craftland/compiler/internal/alloc"
 	wire "craftland/compiler/internal/compwire"
 	irpkg "craftland/compiler/internal/ir"
+	"craftland/compiler/internal/loader"
 )
 
 type dependencyRow struct {
@@ -31,7 +32,7 @@ type scriptManifest struct {
 }
 
 type bundleBuilder struct {
-	editor                    *editorSnapshot
+	editor                    *loader.EditorSnapshot
 	alloc                     *alloc.Allocator
 	graphs, assemblies        map[string]*wire.Msg // source-relative keys
 	graphBytes, assemblyBytes map[string][]byte
@@ -80,23 +81,23 @@ func recordGraphEnum(f *alloc.Facts, op irpkg.TypedOperand, unqualified bool) {
 		f.Elements[op.ElementEnum][value] = true
 	}
 }
-func buildDependencyIndex(asms map[string]*wire.Msg, e *editorSnapshot, ids bindings) (dependencyIndex, error) {
+func buildDependencyIndex(asms map[string]*wire.Msg, e *loader.EditorSnapshot, ids bindings) (dependencyIndex, error) {
 	d := dependencyIndex{
 		props: map[uint64]propertyEdge{}, compPaths: map[uint64]string{},
 		enumPaths: map[uint64]string{}, eventPaths: map[uint64]string{},
 		propertyNames: ids[propSpace],
 	}
-	for _, id := range e.components {
+	for _, id := range e.Components {
 		d.compPaths[id] = ""
 	}
-	for _, signature := range e.events {
+	for _, signature := range e.Events {
 		d.eventPaths[signature.ID] = ""
 	}
-	for id, p := range e.props {
-		d.props[id] = propertyEdge{p.owner, p.name, p.component}
-		d.compPaths[p.owner] = ""
+	for id, p := range e.Props {
+		d.props[id] = propertyEdge{p.Owner, p.Name, p.Component}
+		d.compPaths[p.Owner] = ""
 	}
-	for id := range e.enumTypes {
+	for id := range e.EnumTypes {
 		d.enumPaths[id] = ""
 	}
 	for file, asm := range asms {
@@ -128,7 +129,7 @@ func buildDependencyIndex(asms map[string]*wire.Msg, e *editorSnapshot, ids bind
 	return d, nil
 }
 
-func (d dependencyIndex) graphRow(g *wire.Msg, roles map[uint64]operandRole, e *editorSnapshot, facts *alloc.Facts) (dependencyRow, error) {
+func (d dependencyIndex) graphRow(g *wire.Msg, roles map[uint64]operandRole, e *loader.EditorSnapshot, facts *alloc.Facts) (dependencyRow, error) {
 	row := dependencyRow{}
 	comps, enums, events := map[uint64]bool{}, map[uint64]bool{}, map[uint64]bool{}
 	props := map[uint64]map[uint64]bool{}
@@ -142,7 +143,7 @@ func (d dependencyIndex) graphRow(g *wire.Msg, roles map[uint64]operandRole, e *
 		if !ok || owner != 0 && owner != p.owner {
 			return fmt.Errorf("property operand %d does not bind to owner %d", id, owner)
 		}
-		if p.owner >= e.profile.Profile.Floor {
+		if p.owner >= e.Profile.Profile.Floor {
 			comps[p.owner] = true
 		}
 		if props[p.owner] == nil {
@@ -168,12 +169,12 @@ func (d dependencyIndex) graphRow(g *wire.Msg, roles map[uint64]operandRole, e *
 			}
 		}
 		for id := range facts.Enums {
-			if id >= e.profile.Profile.Floor {
+			if id >= e.Profile.Profile.Floor {
 				enums[id] = true
 			}
 		}
 		for id := range facts.Components {
-			if id >= e.profile.Profile.Floor {
+			if id >= e.Profile.Profile.Floor {
 				_, component := d.compPaths[id]
 				_, enum := d.enumPaths[id]
 				if component || enum {
@@ -216,7 +217,7 @@ func (d dependencyIndex) graphRow(g *wire.Msg, roles map[uint64]operandRole, e *
 				}
 				for _, id := range numbers {
 					if idFields[k] == typeSpace {
-						if _, known := d.compPaths[id]; known && id >= e.profile.Profile.Floor {
+						if _, known := d.compPaths[id]; known && id >= e.Profile.Profile.Floor {
 							comps[id] = true
 						}
 					}
@@ -259,7 +260,7 @@ func (d dependencyIndex) graphRow(g *wire.Msg, roles map[uint64]operandRole, e *
 	} {
 		for _, id := range group.ids {
 			if path := group.paths[id]; path != "" {
-				gid, err := e.blobID(path)
+				gid, err := e.BlobID(path)
 				if err != nil {
 					return row, err
 				}

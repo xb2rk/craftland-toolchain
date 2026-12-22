@@ -51,11 +51,11 @@ type l2PendingStore struct {
 	entry *l2GraphEntry
 }
 
-func generateBundleMode(idx *ProjectIndex, root string, bs *loader.BuiltinSymbol, e *editorSnapshot, roles map[uint64]operandRole, registry *dialect.Registry, debug bool, workers int) (*bundleBuilder, error) {
+func generateBundleMode(idx *ProjectIndex, root string, bs *loader.BuiltinSymbol, e *loader.EditorSnapshot, roles map[uint64]operandRole, registry *dialect.Registry, debug bool, workers int) (*bundleBuilder, error) {
 	return generateBundleModeContext(context.Background(), idx, root, bs, e, roles, registry, debug, workers, contract.BundleIdentity{}, nil)
 }
 
-func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root string, bs *loader.BuiltinSymbol, e *editorSnapshot, roles map[uint64]operandRole, registry *dialect.Registry, debug bool, workers int, identity contract.BundleIdentity, graphCache *l2GraphCache) (*bundleBuilder, error) {
+func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root string, bs *loader.BuiltinSymbol, e *loader.EditorSnapshot, roles map[uint64]operandRole, registry *dialect.Registry, debug bool, workers int, identity contract.BundleIdentity, graphCache *l2GraphCache) (*bundleBuilder, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -65,7 +65,7 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 	profile := idx.profile
 	start := profile.start()
 	b := &bundleBuilder{
-		editor: e, alloc: alloc.AllocateWithEditor(allocIndexOf(idx), e.profile.Symbol.Seed, allocEditorOf(e)),
+		editor: e, alloc: alloc.AllocateWithEditor(allocIndexOf(idx), e.Profile.Symbol.Seed, allocEditorOf(e)),
 		graphs: map[string]*wire.Msg{}, assemblies: map[string]*wire.Msg{},
 		graphBytes: map[string][]byte{}, assemblyBytes: map[string][]byte{},
 		manifest: newManifest(), diagnostics: map[string]bool{},
@@ -100,7 +100,7 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 		for _, im := range idx.declarations.imports[declarationModule{projectDeclaration, file}] {
 			switch {
 			case im.module.path != "" && im.module.origin == projectDeclaration:
-				gid, err := e.blobID(im.module.path)
+				gid, err := e.BlobID(im.module.path)
 				if err != nil {
 					return b, err
 				}
@@ -150,7 +150,7 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 		if len(imports[file]) == 0 {
 			continue
 		}
-		id, err := e.blobID(file)
+		id, err := e.BlobID(file)
 		if err != nil {
 			return b, err
 		}
@@ -261,7 +261,7 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 			if err != nil {
 				return b, err
 			}
-			if digestHex(data) != b.sourceDigests[file] {
+			if loader.DigestHex(data) != b.sourceDigests[file] {
 				return b, fmt.Errorf("source changed while generating: %s", file)
 			}
 			profile.record("sourceRead", start)
@@ -406,7 +406,7 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 			graphBytes = res.graphBytes
 			row = res.row
 		}
-		id, err := e.blobID(file)
+		id, err := e.BlobID(file)
 		if err != nil || wire.MsgStr(g, wire.GraphFieldID) != id {
 			return b, fmt.Errorf("graph identity does not bind to path: %s", file)
 		}

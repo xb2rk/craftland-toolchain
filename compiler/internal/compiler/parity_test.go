@@ -334,7 +334,7 @@ func TestParityImplicitEnumsWithStock(t *testing.T) {
 	if err != nil {
 		t.Fatalf("editor snapshot: %v", err)
 	}
-	stockGID, err := editor.blobID("Enums.fcg")
+	stockGID, err := editor.BlobID("Enums.fcg")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -357,7 +357,7 @@ func TestParityImplicitEnumsWithStock(t *testing.T) {
 	if err := loader.LoadCallables(toolchainDir, bs); err != nil {
 		t.Fatal(err)
 	}
-	roles, err := builtinOperandRoles(bs, profileOperandRoles(editor.profile))
+	roles, err := builtinOperandRoles(bs, profileOperandRoles(editor.Profile))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -385,7 +385,7 @@ func TestParityImplicitEnumsWithStock(t *testing.T) {
 		if err := bindBuiltinPropertyNames(bs, ids); err != nil {
 			t.Fatalf("property bindings: %v", err)
 		}
-		if err := bindStockReceiverTypes(graphs, ids, editor.profile.Symbol.Seed); err != nil {
+		if err := bindStockReceiverTypes(graphs, ids, editor.Profile.Symbol.Seed); err != nil {
 			t.Fatalf("receiver witness: %v", err)
 		}
 		if err := bindStockReturnTypes(graphs, idx, bs, editor, ids); err != nil {

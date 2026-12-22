@@ -27,6 +27,7 @@ import (
 	"craftland/compiler/internal/alloc"
 	"craftland/compiler/internal/blobcodec"
 	wire "craftland/compiler/internal/compwire"
+	"craftland/compiler/internal/loader"
 )
 
 const (
@@ -154,7 +155,7 @@ func (c *l2GraphCache) store(key string, entry *l2GraphEntry) bool {
 
 // decodeL2GraphMessage decodes a cached canonical graph blob and verifies
 // that it still carries the expected graph registration identity.
-func decodeL2GraphMessage(entry *l2GraphEntry, file string, e *editorSnapshot) (*wire.Msg, error) {
+func decodeL2GraphMessage(entry *l2GraphEntry, file string, e *loader.EditorSnapshot) (*wire.Msg, error) {
 	if entry == nil || len(entry.graphBytes) == 0 {
 		return nil, errors.New("empty cached graph")
 	}
@@ -162,7 +163,7 @@ func decodeL2GraphMessage(entry *l2GraphEntry, file string, e *editorSnapshot) (
 	if g == nil || len(g.U) != 0 {
 		return nil, errors.New("invalid cached graph message")
 	}
-	want, err := e.blobID(file)
+	want, err := e.BlobID(file)
 	if err != nil {
 		return nil, err
 	}
@@ -178,7 +179,7 @@ func decodeL2GraphMessage(entry *l2GraphEntry, file string, e *editorSnapshot) (
 // hashes, dialect features, operand roles, element witnesses and generated
 // assembly interface bytes. Graph function/event BodyHash values are the
 // only excluded declaration field, which is exactly the logic-only boundary.
-func l2InterfaceDigest(identity contract.BundleIdentity, e *editorSnapshot, roles map[uint64]operandRole,
+func l2InterfaceDigest(identity contract.BundleIdentity, e *loader.EditorSnapshot, roles map[uint64]operandRole,
 	idx *ProjectIndex, alloc *alloc.Allocator, assemblyBytes map[string][]byte) string {
 	var w blobcodec.Writer
 	w.PutString(l2GraphCacheVersion)
@@ -197,12 +198,12 @@ func l2InterfaceDigest(identity contract.BundleIdentity, e *editorSnapshot, role
 	w.PutString(identity.EditorGenDigest)
 	w.PutInt(identity.EditorGenFileCount)
 	if e != nil {
-		w.PutBool(e.contract.TupleAssembly)
-		w.PutBool(e.contract.EnforcePlatform)
-		w.PutBool(e.contract.IndexedUpdate)
-		for _, name := range blobcodec.SortedKeys(e.files) {
+		w.PutBool(e.Contract.TupleAssembly)
+		w.PutBool(e.Contract.EnforcePlatform)
+		w.PutBool(e.Contract.IndexedUpdate)
+		for _, name := range blobcodec.SortedKeys(e.Files) {
 			w.PutString(name)
-			w.PutString(e.files[name])
+			w.PutString(e.Files[name])
 		}
 	}
 	if alloc != nil {

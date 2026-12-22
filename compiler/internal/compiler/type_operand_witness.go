@@ -21,8 +21,8 @@ type typeOperandPlan struct {
 // Replay the bound source through the same wire projection. Only files with
 // generation-local typeof expressions need a witness. Stable builtin values
 // and the unresolved sentinel compare directly as wire integers.
-func typeOperandPlans(idx *ProjectIndex, bs *loader.BuiltinSymbol, editor *editorSnapshot, debug bool) (map[string]typeOperandPlan, bindings, error) {
-	alloc := alloc.AllocateWithEditor(allocIndexOf(idx), editor.profile.Symbol.Seed, allocEditorOf(editor))
+func typeOperandPlans(idx *ProjectIndex, bs *loader.BuiltinSymbol, editor *loader.EditorSnapshot, debug bool) (map[string]typeOperandPlan, bindings, error) {
+	alloc := alloc.AllocateWithEditor(allocIndexOf(idx), editor.Profile.Symbol.Seed, allocEditorOf(editor))
 	alloc.Debug = debug
 	graphWitnesses := map[string]bool{}
 	assemblyWitnesses := map[string]bool{}
@@ -268,7 +268,7 @@ func newTypeOperandBindings(ids bindings) typeOperandBindings {
 	return typeOperandBindings{ids: ids, marks: map[*wire.Msg]bool{}, shapes: shapes}
 }
 
-func (b typeOperandBindings) bind(root *wire.Msg, plan typeOperandPlan, refs bindings, editor *editorSnapshot, candidate bool) error {
+func (b typeOperandBindings) bind(root *wire.Msg, plan typeOperandPlan, refs bindings, editor *loader.EditorSnapshot, candidate bool) error {
 	return walkTypeOperandPaths(plan, func(path []typeOperandStep, expected uint64) error {
 		m, err := findTypeOperandAt(root, path, refs, b.ids)
 		if err != nil {
@@ -292,8 +292,8 @@ func (b typeOperandBindings) bind(root *wire.Msg, plan typeOperandPlan, refs bin
 				return fmt.Errorf("typeof operand %d names %q, want %q", id, prior, name)
 			}
 		} else {
-			if id <= max(editor.profile.Symbol.Seed, editor.profile.Profile.Floor) || id > alloc.StableMaxID ||
-				editor.reserved[id] || b.ids[propSpace][id] != "" || b.ids[eventSpace][id] != "" || b.ids[apiSpace][id] != "" ||
+			if id <= max(editor.Profile.Symbol.Seed, editor.Profile.Profile.Floor) || id > alloc.StableMaxID ||
+				editor.Reserved[id] || b.ids[propSpace][id] != "" || b.ids[eventSpace][id] != "" || b.ids[apiSpace][id] != "" ||
 				!strings.HasPrefix(name, "struct:") {
 				return fmt.Errorf("typeof operand %d has no matching declaration for %q", id, name)
 			}

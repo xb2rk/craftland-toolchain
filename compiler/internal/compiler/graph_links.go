@@ -44,7 +44,7 @@ func (b *bundleBuilder) validateGraphLinks() error {
 			}
 			to := wire.MsgStr(p[1], wire.VarValueFieldStringValue)
 			at := wire.MsgStr(p[2], wire.VarValueFieldStringValue)
-			if ext, external := b.editor.graphIDs[to]; external {
+			if ext, external := b.editor.GraphIDs[to]; external {
 				if b.manifest.GraphID2Path[to] != "" || slices.Contains(row.Scripts, to) {
 					return fmt.Errorf("external graph registration appears in project inventory")
 				}

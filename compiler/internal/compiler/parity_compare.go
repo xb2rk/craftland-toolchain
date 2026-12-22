@@ -269,7 +269,7 @@ func CompareOutputs(req ParityRequest) (ParityReport, error) {
 	if err := loader.LoadCallables(req.ToolchainDir, bs); err != nil {
 		return rep, fmt.Errorf("callables: %w", err)
 	}
-	roles, err := builtinOperandRoles(bs, profileOperandRoles(editor.profile))
+	roles, err := builtinOperandRoles(bs, profileOperandRoles(editor.Profile))
 	if err != nil {
 		return rep, fmt.Errorf("operand roles: %w", err)
 	}
@@ -295,13 +295,13 @@ func CompareOutputs(req ParityRequest) (ParityReport, error) {
 		if err := bindAssemblyGenerics(asms, ids, bs); err != nil {
 			return fmt.Errorf("%s generic bindings: %w", side, err)
 		}
-		if err := bindEventTypes(idx, asms, ids, editor.profile.Symbol.Seed); err != nil {
+		if err := bindEventTypes(idx, asms, ids, editor.Profile.Symbol.Seed); err != nil {
 			return fmt.Errorf("%s event type bindings: %w", side, err)
 		}
 		if err := bindBuiltinPropertyNames(bs, ids); err != nil {
 			return fmt.Errorf("%s property bindings: %w", side, err)
 		}
-		if err := bindStockReceiverTypes(graphs, ids, editor.profile.Symbol.Seed); err != nil {
+		if err := bindStockReceiverTypes(graphs, ids, editor.Profile.Symbol.Seed); err != nil {
 			return fmt.Errorf("%s receiver witness: %w", side, err)
 		}
 		if err := bindStockReturnTypes(graphs, idx, bs, editor, ids); err != nil {
@@ -560,7 +560,7 @@ func decodeGraph(data []byte) (*wire.Msg, error) {
 
 // readEditorSnapshot pins the reviewed stock dialect snapshot for the
 // canonical parity comparator.
-func readEditorSnapshot(exe, dir string) (*editorSnapshot, error) {
+func readEditorSnapshot(exe, dir string) (*loader.EditorSnapshot, error) {
 	profiles, err := dialect.Profiles()
 	if err != nil {
 		return nil, err
@@ -573,7 +573,7 @@ func readEditorSnapshot(exe, dir string) (*editorSnapshot, error) {
 	if err != nil {
 		return nil, err
 	}
-	return loadEditorSnapshot(ctx, emitterContract{
+	return loader.LoadEditorSnapshot(ctx, loader.EmitterContract{
 		TupleAssembly:   d.Features.TupleAssembly,
 		EnforcePlatform: d.Features.EnforcePlatform,
 		IndexedUpdate:   d.Features.IndexedUpdate,

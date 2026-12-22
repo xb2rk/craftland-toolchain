@@ -29,7 +29,7 @@ compiler/
    ├─ syntax/                # typed AST + index model/builders (Node/Kind/TokKind/Decl/FileIndex/IndexParsedFile, D-049, V2-3a/3c-1b)
    ├─ alloc/                 # cấp ID tất định + derived table + facts/witness (V2-3b)
    ├─ blobcodec/             # framing/codec nhị phân dùng chung cho mọi disk cache (V2-3c-0)
-   ├─ loader/                # builtin toolchain index (mirror + callables + disk codec, V2-3c-1c); editor snapshot còn ở compiler tới sau 3e
+   ├─ loader/                # builtin + EditorGen toolchain indexes (mirror/callables/editor snapshot + disk codecs, V2-3c-1c/3e-2)
    ├─ ir/                    # vocabulary IR đã bind (statement/call/operand/control..., V2-3d)
    ├─ carrier/               # descriptor registry cho carrier OB56 (pin/zero/literal/enum decode/encode, V2-3e-1)
    ├─ parser/                # grammar + antlr runtime (vendored) + lexer/gen (generated; chỉ đổi import path khi regen)
