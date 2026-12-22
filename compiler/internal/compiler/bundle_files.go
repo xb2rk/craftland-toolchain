@@ -42,7 +42,7 @@ func (b *bundleBuilder) materializeFiles() (map[string][]byte, error) {
 			}
 			bytes := group.encoded[file]
 			if bytes == nil {
-				bytes, err = encodeCandidate(m, group.schema)
+				bytes, err = wire.EncodeCandidate(m, group.schema)
 				if err != nil {
 					return nil, err
 				}

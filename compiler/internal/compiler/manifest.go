@@ -115,7 +115,7 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 			}
 		}
 		if asm := emitAssemblyForFile(fi, emit); asm != nil {
-			bytes, err := encodeCandidate(asm, "Assembly")
+			bytes, err := wire.EncodeCandidate(asm, "Assembly")
 			if err != nil {
 				b.diagnostics[file+":"+err.Error()] = true
 				continue
@@ -124,11 +124,11 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 			b.assemblyBytes[file] = bytes
 		}
 	}
-	ids, err := assemblyBindings(b.assemblies)
+	ids, err := bind.AssemblyBindings(b.assemblies)
 	if err != nil {
 		return b, err
 	}
-	if err := bindEditorIDs(ids, e); err != nil {
+	if err := bind.BindEditorIDs(ids, e); err != nil {
 		return b, err
 	}
 	if err := bindAssemblyGenerics(b.assemblies, ids, bs); err != nil {
@@ -349,7 +349,7 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 			return
 		}
 		t = stats.start()
-		graphBytes, err := encodeCandidate(g, "Graph")
+		graphBytes, err := wire.EncodeCandidate(g, "Graph")
 		stats.record("preencode", t)
 		if err != nil {
 			lowerResults[i].diag = bg.File + ":" + err.Error()
@@ -619,10 +619,6 @@ func elementValueKeys(raw json.RawMessage) []string {
 	return result
 }
 
-func profileOperandRoles(p *generation.Context) map[string]operandRole {
-	out := map[string]operandRole{}
-	for name, role := range p.Roles() {
-		out[name] = operandRole{Space: role.Space, Position: role.Position}
-	}
-	return out
+func profileOperandRoles(p *generation.Context) map[string]generation.OperandRole {
+	return p.Roles()
 }

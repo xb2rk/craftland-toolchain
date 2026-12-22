@@ -5,65 +5,8 @@ import (
 
 	"craftland/compiler/internal/bind"
 	wire "craftland/compiler/internal/compwire"
-	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/syntax"
 )
-
-func bindEditorIDs(ids bindings, e *loader.EditorSnapshot) error {
-	for name, id := range e.Components {
-		if err := ids.Bind(typeSpace, id, name); err != nil {
-			return err
-		}
-	}
-	for site, signature := range e.Events {
-		if err := ids.Bind(eventSpace, signature.ID, loader.SymbolName(site)); err != nil {
-			return err
-		}
-	}
-	for id, name := range e.EnumTypes {
-		if err := ids.Bind(typeSpace, id, name); err != nil {
-			return err
-		}
-	}
-	for id, p := range e.Props {
-		if err := ids.Bind(propSpace, id, p.Component+"."+p.Name); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// The stock binary uses one return type per receiver kind in a generation.
-// Bind it only at the no-argument intrinsic with the matching opcode and
-// name. An inconsistent or colliding witness cannot authorize comparison.
-func bindStockReceiverTypes(graphs map[string]*wire.Msg, ids bindings, seed uint64) error {
-	seen := map[string]uint64{}
-	for _, g := range graphs {
-		err := bind.WalkCallers(g, "Graph", func(f *wire.Msg) error {
-			op, _ := wire.MsgVar(f, wire.FuncCallerFieldType)
-			if op != opGlobalEntity && op != opThisEntity {
-				return nil
-			}
-			label, key := "Invoke ThisEntity", "struct:runtime:thisEntity"
-			if op == opGlobalEntity {
-				label, key = "Invoke GetGlobalEntity", "struct:runtime:globalEntity"
-			}
-			if wire.MsgStr(f, wire.FuncCallerFieldName) != label || len(f.V[wire.FuncCallerFieldParams]) != 0 {
-				return fmt.Errorf("unproved receiver shape for %s", label)
-			}
-			id, ok := wire.MsgVar(f, wire.FuncCallerFieldReturnType)
-			if !ok || id <= seed || (seen[key] != 0 && seen[key] != id) {
-				return fmt.Errorf("unproved receiver type %d for %s", id, label)
-			}
-			seen[key] = id
-			return ids.Bind(typeSpace, id, key)
-		})
-		if err != nil {
-			return err
-		}
-	}
-	return nil
-}
 
 // bindEventTypeWitness resolves one opaque event parameter type ID. Tuple
 // witnesses are named by source declaration; generic/structural witnesses

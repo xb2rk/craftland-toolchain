@@ -281,16 +281,16 @@ func CompareOutputs(req ParityRequest) (ParityReport, error) {
 	project := *source
 	idx := &project
 	idx.declarations = bind.NewDeclarationRegistry(&idx.ProjectIndex, bs, editor)
-	stockIDs, err := assemblyBindings(stockAsms)
+	stockIDs, err := bind.AssemblyBindings(stockAsms)
 	if err != nil {
 		return rep, fmt.Errorf("stock bindings: %w", err)
 	}
-	candIDs, err := assemblyBindings(candAsms)
+	candIDs, err := bind.AssemblyBindings(candAsms)
 	if err != nil {
 		return rep, fmt.Errorf("emitter bindings: %w", err)
 	}
 	bindSide := func(side string, ids bindings, asms, graphs map[string]*wire.Msg) error {
-		if err := bindEditorIDs(ids, editor); err != nil {
+		if err := bind.BindEditorIDs(ids, editor); err != nil {
 			return fmt.Errorf("%s editor bindings: %w", side, err)
 		}
 		if err := bindAssemblyGenerics(asms, ids, bs); err != nil {
@@ -302,7 +302,7 @@ func CompareOutputs(req ParityRequest) (ParityReport, error) {
 		if err := bind.BindBuiltinPropertyNames(bs, ids); err != nil {
 			return fmt.Errorf("%s property bindings: %w", side, err)
 		}
-		if err := bindStockReceiverTypes(graphs, ids, editor.Profile.Symbol.Seed); err != nil {
+		if err := bind.BindStockReceiverTypes(graphs, ids, editor.Profile.Symbol.Seed); err != nil {
 			return fmt.Errorf("%s receiver witness: %w", side, err)
 		}
 		if err := bind.BindStockReturnTypes(graphs, bindIndexOf(idx), bs, editor, ids); err != nil {

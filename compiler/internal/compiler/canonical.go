@@ -9,6 +9,7 @@ import (
 
 	"craftland/compiler/internal/bind"
 	wire "craftland/compiler/internal/compwire"
+	"craftland/compiler/internal/generation"
 	"craftland/compiler/internal/loader"
 )
 
@@ -25,130 +26,31 @@ const (
 	tupleSpace = bind.TupleSpace
 )
 
-// Read the emitted ownership edges independently of the allocator. Build the
-// maps over all assemblies before canonicalizing any cross-file references.
-func assemblyBindings(assemblies map[string]*wire.Msg) (bindings, error) {
-	b := bindings{}
-	props := map[uint64]string{}
-	for _, asm := range assemblies {
-		tree := wire.MsgFirst(asm, wire.AssemblyFieldCustomTypeMap)
-		for _, ty := range wire.MsgList(tree, wire.TypeTreeFieldTypeMap) {
-			id, _ := wire.MsgVar(ty, wire.UgcTypeFieldID)
-			name := wire.MsgStr(ty, wire.UgcTypeFieldName)
-			if name != "" {
-				if err := b.Bind(typeSpace, id, name); err != nil {
-					return nil, err
-				}
-				if declare, _ := wire.MsgVar(ty, 1); declare == assemblyTupleDeclare {
-					if err := b.Bind(tupleSpace, id, name); err != nil {
-						return nil, err
-					}
-				}
-			}
-		}
-		for _, p := range wire.MsgList(tree, wire.TypeTreeFieldCmpProps) {
-			id, _ := wire.MsgVar(p, wire.TypePropFieldID)
-			name := wire.MsgStr(p, wire.TypePropFieldName)
-			if old, ok := props[id]; id == 0 || name == "" || (ok && old != name) {
-				return nil, fmt.Errorf("invalid property definition %d=%q", id, name)
-			}
-			props[id] = name
-		}
-		for _, m := range wire.MsgList(asm, wire.AssemblyFieldCustomEventData) {
-			id, _ := wire.MsgVar(m, wire.CustomEventFieldID)
-			if err := b.Bind(eventSpace, id, wire.MsgStr(m, wire.CustomEventFieldName)); err != nil {
-				return nil, err
-			}
-		}
-		for _, m := range wire.MsgList(asm, 4) {
-			id, _ := wire.MsgVar(m, 2)
-			if err := b.Bind(apiSpace, id, wire.MsgStr(m, 3)); err != nil {
-				return nil, err
-			}
-		}
-	}
-	for path, asm := range assemblies {
-		tree := wire.MsgFirst(asm, wire.AssemblyFieldCustomTypeMap)
-		if err := bindAssemblyAliasNodes(b, tree); err != nil {
-			return nil, fmt.Errorf("%s: %w", path, err)
-		}
-		for _, c := range wire.MsgList(tree, wire.TypeTreeFieldComponents) {
-			ownerID, _ := wire.MsgVar(c, wire.TypeCompFieldID)
-			owner := b[typeSpace][ownerID]
-			for _, propID := range wire.MsgPacked(c, wire.TypeCompFieldProps) {
-				if owner == "" || props[propID] == "" {
-					return nil, fmt.Errorf("%s: unresolved owner/property edge %d/%d", path, ownerID, propID)
-				}
-				if err := b.Bind(propSpace, propID, owner+"."+props[propID]); err != nil {
-					return nil, err
-				}
-			}
-		}
-	}
-	for id := range props {
-		if b[propSpace][id] == "" {
-			return nil, fmt.Errorf("property %d has no owner", id)
-		}
-	}
-	for space, ids := range b {
-		if space == eventSpace {
-			// Identical header event declarations in separate files get
-			// distinct stock IDs; canonical identity is the event name.
-			continue
-		}
-		seen := map[string]uint64{}
-		for id, name := range ids {
-			if old, ok := seen[name]; ok && old != id {
-				return nil, fmt.Errorf("ambiguous declaration %q: %d and %d", name, old, id)
-			}
-			seen[name] = id
-		}
-	}
-	return b, nil
-}
+type operandRole = generation.OperandRole
 
-func bindAssemblyAliasNodes(ids bindings, tree *wire.Msg) error {
-	types := wire.MsgList(tree, wire.TypeTreeFieldTypeMap)
-	unnamed := map[uint64]*wire.Msg{}
-	var roots []*wire.Msg
-	for _, typ := range types {
-		if declare, _ := wire.MsgVar(typ, wire.UgcTypeFieldDeclare); declare != 4 {
-			continue
-		}
-		if wire.MsgStr(typ, wire.UgcTypeFieldName) != "" {
-			roots = append(roots, typ)
-		} else if id, _ := wire.MsgVar(typ, wire.UgcTypeFieldID); id != 0 {
-			unnamed[id] = typ
-		}
-	}
-	slices.SortFunc(roots, func(a, b *wire.Msg) int {
-		return strings.Compare(wire.MsgStr(a, wire.UgcTypeFieldName), wire.MsgStr(b, wire.UgcTypeFieldName))
-	})
-	var visit func(*wire.Msg, string) error
-	visit = func(typ *wire.Msg, name string) error {
-		for _, field := range []int{wire.UgcTypeFieldBaseTypeIDs, wire.UgcTypeFieldAcceptTypeIDs} {
-			for i, id := range wire.MsgPacked(typ, field) {
-				child := unnamed[id]
-				if child == nil || ids[typeSpace][id] != "" {
-					continue
+func builtinOperandRoles(bs *loader.BuiltinSymbol, roles map[string]operandRole) (map[uint64]operandRole, error) {
+	res := map[uint64]operandRole{}
+	found := map[string]bool{}
+	for _, apis := range bs.APIsByFile {
+		for name, id := range apis {
+			if role, ok := roles[name]; ok {
+				if (role.Space != "prop" && role.Space != "event") || role.Position < 0 {
+					return nil, fmt.Errorf("unsupported operand role for %s", name)
 				}
-				childName := fmt.Sprintf("alias:%s/%d/%d", name, field, i)
-				if err := ids.Bind(typeSpace, id, childName); err != nil {
-					return err
+				if old, found := res[id]; found && old != role {
+					return nil, fmt.Errorf("conflicting operand roles for API %d", id)
 				}
-				if err := visit(child, childName); err != nil {
-					return err
-				}
+				res[id] = role
+				found[name] = true
 			}
 		}
-		return nil
 	}
-	for _, root := range roots {
-		if err := visit(root, wire.MsgStr(root, wire.UgcTypeFieldName)); err != nil {
-			return err
+	for name := range roles {
+		if !found[name] {
+			return nil, fmt.Errorf("builtin mirror missing API role %q", name)
 		}
 	}
-	return nil
+	return res, nil
 }
 
 type fieldKey struct {
@@ -194,36 +96,6 @@ func distinctEventRules(values []any) bool {
 		seen[event] = true
 	}
 	return true
-}
-
-type operandRole struct {
-	Space    string
-	Position int
-}
-
-func builtinOperandRoles(bs *loader.BuiltinSymbol, roles map[string]operandRole) (map[uint64]operandRole, error) {
-	res := map[uint64]operandRole{}
-	found := map[string]bool{}
-	for _, apis := range bs.APIsByFile {
-		for name, id := range apis {
-			if role, ok := roles[name]; ok {
-				if (role.Space != "prop" && role.Space != "event") || role.Position < 0 {
-					return nil, fmt.Errorf("unsupported operand role for %s", name)
-				}
-				if old, found := res[id]; found && old != role {
-					return nil, fmt.Errorf("conflicting operand roles for API %d", id)
-				}
-				res[id] = role
-				found[name] = true
-			}
-		}
-	}
-	for name := range roles {
-		if !found[name] {
-			return nil, fmt.Errorf("builtin mirror missing API role %q", name)
-		}
-	}
-	return res, nil
 }
 
 type canonicalizer struct {
@@ -325,48 +197,3 @@ func sourcePath(path string) string {
 // The research encoder is intentionally permissive. Check the IR lowering
 // output before handing it bytes so a typed nil or wrong field type cannot
 // become a zero-valued operand or crash the entire corpus.
-func encodeCandidate(m *wire.Msg, schema string) ([]byte, error) {
-	if err := validateCandidate(m, schema); err != nil {
-		return nil, err
-	}
-	return wire.EncodeMsg(m, schema), nil
-}
-
-func validateCandidate(m *wire.Msg, schema string) error {
-	if m == nil {
-		return fmt.Errorf("missing %s message", schema)
-	}
-	for field, values := range m.V {
-		spec, known := wire.Schemas[schema][field]
-		if !known {
-			return fmt.Errorf("unknown %s field %d", schema, field)
-		}
-		for _, v := range values {
-			var valid bool
-			switch spec.Kind {
-			case wire.KVar:
-				_, valid = v.(uint64)
-			case wire.KStr:
-				_, valid = v.(string)
-			case wire.KPacked:
-				_, valid = v.([]uint64)
-			case wire.KOpaque:
-				_, valid = v.([]byte)
-			case wire.KFixed:
-				b, ok := v.([]byte)
-				valid = ok && len(b) == 4
-			case wire.KMsg:
-				if child, ok := v.(*wire.Msg); ok {
-					if err := validateCandidate(child, spec.Sub); err != nil {
-						return fmt.Errorf("%s.%s: %w", schema, spec.Name, err)
-					}
-					valid = true
-				}
-			}
-			if !valid {
-				return fmt.Errorf("invalid %s.%s value (%T)", schema, spec.Name, v)
-			}
-		}
-	}
-	return nil
-}
