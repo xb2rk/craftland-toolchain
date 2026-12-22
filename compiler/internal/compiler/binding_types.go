@@ -175,12 +175,12 @@ func enumAssignableTo(value typedOperand, target string) bool {
 	return value.enum.isString && target == "string" || !value.enum.isString && target == "int"
 }
 
-func (c *graphCtx) callArgumentAssignable(f callable, p Param, value typedOperand) bool {
+func (c *graphCtx) callArgumentAssignable(f callable, p syntax.Param, value typedOperand) bool {
 	want := p.Type
 	if c.assignmentCompatibleAt(f.file, want, value) {
 		return true
 	}
-	expected := sourceType{text: want, file: f.file, node: p.typeNode}
+	expected := sourceType{text: want, file: f.file, node: p.TypeNode}
 	if _, ok := c.functionSignature(expected); ok {
 		return value.isNil && !value.nilCast || c.sameFunctionType(expected, value.source)
 	}

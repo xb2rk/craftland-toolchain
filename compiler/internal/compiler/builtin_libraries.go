@@ -1,6 +1,7 @@
 package compiler
 
 import (
+	"craftland/compiler/internal/syntax"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -20,7 +21,7 @@ func loadCallables(dir string, bs *builtinSymbol) error {
 	bs.components = map[string]bool{}
 	bs.componentBases = map[string][]string{}
 	bs.listeners = map[string][]listenerSignature{}
-	bs.declarationFiles = map[string]*FileIndex{}
+	bs.declarationFiles = map[string]*syntax.FileIndex{}
 	var parser sourceParser
 	err := filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
@@ -50,13 +51,13 @@ func loadCallables(dir string, bs *builtinSymbol) error {
 		for _, d := range fi.Decls {
 			switch d.Kind {
 			case "type":
-				if d.Name != "" && d.nominalBase != "" && bs.TypesByName[d.Name] != 0 {
-					bs.nominalBases[d.Name] = d.nominalBase
+				if d.Name != "" && d.NominalBase != "" && bs.TypesByName[d.Name] != 0 {
+					bs.nominalBases[d.Name] = d.NominalBase
 				}
 			case "component":
 				if d.Name != "" {
 					bs.components[d.Name] = true
-					bs.componentBases[d.Name] = append(bs.componentBases[d.Name], d.componentBases...)
+					bs.componentBases[d.Name] = append(bs.componentBases[d.Name], d.ComponentBases...)
 					bs.readBuiltinProperties(file, d)
 				}
 			case "event":
@@ -69,7 +70,7 @@ func loadCallables(dir string, bs *builtinSymbol) error {
 				if id, ok := bs.APIsByFile[file][d.Name]; ok {
 					m := d.Members[0]
 					bs.callables[m.Name] = append(bs.callables[m.Name], callable{
-						file: file, owner: file, name: m.Name, params: m.Params, result: m.Result, apiID: id, builtin: true, async: m.IsAsync, resultType: m.resultNode,
+						file: file, owner: file, name: m.Name, params: m.Params, result: m.Result, apiID: id, builtin: true, async: m.IsAsync, resultType: m.ResultNode,
 						platform: d.Platform,
 					})
 				}

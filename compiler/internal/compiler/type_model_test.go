@@ -1,18 +1,20 @@
 package compiler
 
+import "craftland/compiler/internal/syntax"
+
 import "testing"
 
 func TestEnumCarrierInference(t *testing.T) {
 	cases := []struct {
 		name      string
-		decl      Decl
+		decl      syntax.Decl
 		itemType  uint64
 		base      string
 		wantNames []string
 	}{
 		{
 			name: "int",
-			decl: Decl{Members: []Member{
+			decl: syntax.Decl{Members: []syntax.Member{
 				{Kind: "enum-member", Name: "Zero", InitText: "0"},
 				{Kind: "enum-member", Name: "One"},
 			}},
@@ -21,7 +23,7 @@ func TestEnumCarrierInference(t *testing.T) {
 		},
 		{
 			name: "string",
-			decl: Decl{Members: []Member{
+			decl: syntax.Decl{Members: []syntax.Member{
 				{Kind: "enum-member", Name: "A", InitText: `"alpha"`},
 				{Kind: "enum-member", Name: "B", InitText: "`" + "beta" + "`"},
 			}},
@@ -30,7 +32,7 @@ func TestEnumCarrierInference(t *testing.T) {
 		},
 		{
 			name: "color",
-			decl: Decl{Members: []Member{
+			decl: syntax.Decl{Members: []syntax.Member{
 				{Kind: "enum-member", Name: "Red", InitText: "#FF0000"},
 				{Kind: "enum-member", Name: "Blue", InitText: "#0000FFFF"},
 			}},
@@ -61,7 +63,7 @@ func TestEnumCarrierInference(t *testing.T) {
 }
 
 func TestEnumCarrierRejectsMixedKinds(t *testing.T) {
-	decl := Decl{Members: []Member{
+	decl := syntax.Decl{Members: []syntax.Member{
 		{Kind: "enum-member", Name: "A", InitText: `"alpha"`},
 		{Kind: "enum-member", Name: "B", InitText: "1"},
 	}}

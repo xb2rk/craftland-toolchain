@@ -23,7 +23,7 @@ import (
 
 type graphBindJob struct {
 	file string
-	fi   *FileIndex
+	fi   *syntax.FileIndex
 	tree *syntax.Node
 }
 
@@ -36,7 +36,7 @@ type graphLowerResult struct {
 
 type graphPlanItem struct {
 	file     string
-	fi       *FileIndex
+	fi       *syntax.FileIndex
 	key      string
 	hit      *l2GraphEntry
 	hitGraph *wire.Msg
@@ -89,7 +89,7 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 			return b, err
 		}
 		fi := idx.Files[file]
-		b.sourceDigests[file] = fi.sourceDigest
+		b.sourceDigests[file] = fi.SourceDigest
 		emit.file = file
 		if fi.ParseErrs != 0 {
 			b.diagnostics[file+":parse"] = true
@@ -182,7 +182,7 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 		}
 		item := graphPlanItem{file: file, fi: fi, job: -1}
 		if graphCache != nil {
-			item.key = l2GraphCacheKey(cacheDigest, file, fi.sourceDigest)
+			item.key = l2GraphCacheKey(cacheDigest, file, fi.SourceDigest)
 		}
 		items = append(items, item)
 	}
@@ -190,7 +190,7 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 		lookupWorkers := min(max(1, workers), len(items))
 		parallel.ForContext(ctx, lookupWorkers, len(items), func(_, i int) {
 			item := &items[i]
-			entry, ok := graphCache.load(item.key, item.file, item.fi.sourceDigest, cacheDigest)
+			entry, ok := graphCache.load(item.key, item.file, item.fi.SourceDigest, cacheDigest)
 			if !ok {
 				return
 			}
@@ -252,7 +252,7 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 			continue
 		}
 		file, fi := item.file, item.fi
-		tree := fi.graphTree
+		tree := fi.GraphTree
 		if tree == nil {
 			start = profile.start()
 			data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(file)))
@@ -443,7 +443,7 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 				key: item.key,
 				entry: &l2GraphEntry{
 					file:            file,
-					sourceDigest:    item.fi.sourceDigest,
+					sourceDigest:    item.fi.SourceDigest,
 					interfaceDigest: cacheDigest,
 					graphBytes:      graphBytes,
 					row:             row,
@@ -532,7 +532,7 @@ func localImportPath(file, target string) string {
 // Across both stock corpora every static graph with a listener has a
 // self export entry, including graphs that listen only to custom events.
 // Instance graphs and static graphs without a listener have no self entry.
-func needsForceExport(fi *FileIndex) bool {
+func needsForceExport(fi *syntax.FileIndex) bool {
 	for _, d := range fi.Decls {
 		if d.Kind != "graph" || !d.IsStatic {
 			continue

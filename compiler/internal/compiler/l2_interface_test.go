@@ -4,26 +4,27 @@ import (
 	"testing"
 
 	"craftland/compiler/contract"
+	"craftland/compiler/internal/syntax"
 )
 
 func TestL2InterfaceDigestLogicBoundaryAndIdentitySensitivity(t *testing.T) {
 	mkIndex := func(body, sig string, line int, extraImport bool) *ProjectIndex {
-		fi := &FileIndex{
+		fi := &syntax.FileIndex{
 			Path: "G.fcg",
 			// A graph declaration whose function BodyHash is logic-only but
 			// whose signature and member position are part of the interface.
-			Decls: []Decl{{
+			Decls: []syntax.Decl{{
 				Kind: "graph", Name: "G", IsStatic: true,
-				Members: []Member{{
+				Members: []syntax.Member{{
 					Kind: "func", Name: "Run", SigHash: sig, BodyHash: body,
-					Line: line, Col: 3, Params: []Param{{Name: "v", Type: "int", Line: 2, Col: 7}},
+					Line: line, Col: 3, Params: []syntax.Param{{Name: "v", Type: "int", Line: 2, Col: 7}},
 				}},
 			}},
 		}
 		if extraImport {
-			fi.Imports = []Import{{Alias: "Lib", Target: "./Lib.fcg"}}
+			fi.Imports = []syntax.Import{{Alias: "Lib", Target: "./Lib.fcg"}}
 		}
-		return &ProjectIndex{Files: map[string]*FileIndex{"G.fcg": fi}, Order: []string{"G.fcg"}}
+		return &ProjectIndex{Files: map[string]*syntax.FileIndex{"G.fcg": fi}, Order: []string{"G.fcg"}}
 	}
 	baseID := contract.BundleIdentity{
 		Producer: contract.GeneratorName, ProducerVersion: contract.GeneratorVersion,

@@ -21,7 +21,7 @@ import (
 	"craftland/compiler/internal/syntax"
 )
 
-func indexFile(rel string, src string) *FileIndex {
+func indexFile(rel string, src string) *syntax.FileIndex {
 	root, errs := parseSourceTree(src)
 	return indexParsedFile(rel, digestHex([]byte(src)), root, errs)
 }
@@ -42,8 +42,8 @@ func (s *sourceParser) parse(src string) (*syntax.Node, int) {
 	return syntax.Build(tree, s.source.RuleNames()), errors
 }
 
-func indexParsedFile(rel, digest string, root *syntax.Node, errs int) *FileIndex {
-	fi := &FileIndex{Path: rel, ParseErrs: errs, sourceDigest: digest}
+func indexParsedFile(rel, digest string, root *syntax.Node, errs int) *syntax.FileIndex {
+	fi := &syntax.FileIndex{Path: rel, ParseErrs: errs, SourceDigest: digest}
 
 	var visit func(n *syntax.Node)
 	visit = func(n *syntax.Node) {
@@ -52,14 +52,14 @@ func indexParsedFile(rel, digest string, root *syntax.Node, errs int) *FileIndex
 		}
 		switch n.Kind {
 		case syntax.KindImportFile:
-			imp := Import{Target: unquoteStringTok(findChild(n, syntax.KindString))}
+			imp := syntax.Import{Target: unquoteStringTok(findChild(n, syntax.KindString))}
 			if q := findChild(n, syntax.KindQualifiedIdent); q != nil {
 				imp.Alias = identOf(q)
 			}
 			fi.Imports = append(fi.Imports, imp)
 			return
 		case syntax.KindImportPartFile:
-			imp := Import{Target: unquoteStringTok(findChild(n, syntax.KindString))}
+			imp := syntax.Import{Target: unquoteStringTok(findChild(n, syntax.KindString))}
 			if q := findChild(n, syntax.KindQualifiedIdent); q != nil {
 				imp.Alias = identOf(q)
 			}
@@ -78,7 +78,7 @@ func indexParsedFile(rel, digest string, root *syntax.Node, errs int) *FileIndex
 			fi.Decls = append(fi.Decls, enumDecl(n))
 			return
 		case syntax.KindDefineTuple:
-			d := Decl{Kind: "tuple"}
+			d := syntax.Decl{Kind: "tuple"}
 			if dt := findChild(n, syntax.KindDomainType); dt != nil {
 				d.Name = domainTypeName(dt)
 			}
@@ -92,31 +92,31 @@ func indexParsedFile(rel, digest string, root *syntax.Node, errs int) *FileIndex
 			return
 		case syntax.KindDefineAlias:
 			h := findChild(n, syntax.KindDefineAliasHeader)
-			d := Decl{Kind: "alias"}
+			d := syntax.Decl{Kind: "alias"}
 			if h != nil {
 				d.Name = identOf(findChild(h, syntax.KindQualifiedIdent))
 				if a := findChild(h, syntax.KindAliasStmt); a != nil {
 					d.TargetText = tokTextJoined(a)
 					d.SigHash = hashNode(a)
-					d.aliasExpr = a
+					d.AliasExpr = a
 				}
 			}
 			fi.Decls = append(fi.Decls, d)
 			return
 		case syntax.KindDefineFuncPointType:
-			d := Decl{Kind: "funcpoint"}
+			d := syntax.Decl{Kind: "funcpoint"}
 			if tn := findChild(n, syntax.KindType); tn != nil {
 				d.Name = typeNameOf(tn)
 			}
 			if a := findChild(n, syntax.KindAnonFuncHeaderDecl); a != nil {
 				d.SigHash = hashNode(a)
-				d.functionHeader = a
+				d.FunctionHeader = a
 			}
 			fi.Decls = append(fi.Decls, d)
 			return
 		case syntax.KindDefineComponent:
 			h := findChild(n, syntax.KindDefineComponentHeader)
-			d := Decl{Kind: "component", componentBases: componentBases(n)}
+			d := syntax.Decl{Kind: "component", ComponentBases: componentBases(n)}
 			if h != nil {
 				// partial flag = ABSTRACT/PARTIAL tokens before COMPONENT
 				var pre []string
@@ -139,7 +139,7 @@ func indexParsedFile(rel, digest string, root *syntax.Node, errs int) *FileIndex
 			fi.Decls = append(fi.Decls, d)
 			return
 		case syntax.KindDefineGraph:
-			d := Decl{Kind: "graph"}
+			d := syntax.Decl{Kind: "graph"}
 			if dg := findChild(n, syntax.KindDeclareGraph); dg != nil {
 				for _, c := range dg.Children {
 					if c.Tok == "static" {
@@ -157,7 +157,7 @@ func indexParsedFile(rel, digest string, root *syntax.Node, errs int) *FileIndex
 			fi.Decls = append(fi.Decls, d)
 			return
 		case syntax.KindGraphDecl:
-			d := Decl{Kind: "graph"}
+			d := syntax.Decl{Kind: "graph"}
 			for _, c := range n.Children {
 				if c.Kind == syntax.KindDecoratorForGraph {
 					platform := strings.ToLower(tokTextJoined(c))
@@ -183,13 +183,13 @@ func indexParsedFile(rel, digest string, root *syntax.Node, errs int) *FileIndex
 		case syntax.KindDefineFunc:
 			if h := findChild(n, syntax.KindFuncHeaderDecl); h != nil {
 				m := memberFromFunc(n)
-				fi.Decls = append(fi.Decls, Decl{Kind: "func", Name: m.Name, SigHash: m.SigHash,
-					Platform: declarationPlatform(n), Members: []Member{m}})
+				fi.Decls = append(fi.Decls, syntax.Decl{Kind: "func", Name: m.Name, SigHash: m.SigHash,
+					Platform: declarationPlatform(n), Members: []syntax.Member{m}})
 			}
 			return
 		case syntax.KindDefineEvent:
 			hdr := findChild(n, syntax.KindEventHeaderDecl)
-			d := Decl{Kind: "event", Platform: declarationPlatform(n)}
+			d := syntax.Decl{Kind: "event", Platform: declarationPlatform(n)}
 			if hdr != nil {
 				d.Name = identOf(findChild(hdr, syntax.KindQualifiedIdent))
 				if p := findChild(hdr, syntax.KindParameters); p != nil {
@@ -273,7 +273,7 @@ func indexParsedFile(rel, digest string, root *syntax.Node, errs int) *FileIndex
 	}
 	sort.Strings(fi.RefChains)
 	for i := range fi.Decls {
-		fi.Decls[i].file = rel
+		fi.Decls[i].File = rel
 	}
 	sort.Slice(fi.Decls, func(a, b int) bool {
 		if fi.Decls[a].Name != fi.Decls[b].Name {
@@ -284,8 +284,8 @@ func indexParsedFile(rel, digest string, root *syntax.Node, errs int) *FileIndex
 	return fi
 }
 
-func graphBlockMembers(blk *syntax.Node) []Member {
-	var out []Member
+func graphBlockMembers(blk *syntax.Node) []syntax.Member {
+	var out []syntax.Member
 	var walk func(n *syntax.Node)
 	walk = func(n *syntax.Node) {
 		if n == nil {
@@ -293,7 +293,7 @@ func graphBlockMembers(blk *syntax.Node) []Member {
 		}
 		switch n.Kind {
 		case syntax.KindDeclareGraphDefProp:
-			m := Member{Name: identOf(findChild(n, syntax.KindQualifiedIdent)), Kind: "field"}
+			m := syntax.Member{Name: identOf(findChild(n, syntax.KindQualifiedIdent)), Kind: "field"}
 			if dt := findChild(n, syntax.KindDomainType); dt != nil {
 				m.TypeText = tokTextJoined(dt)
 				m.SigHash = hashNode(dt)
@@ -301,7 +301,7 @@ func graphBlockMembers(blk *syntax.Node) []Member {
 			out = append(out, m)
 			return
 		case syntax.KindDeclareGraphDefFunc:
-			m := Member{Name: identOf(findChild(n, syntax.KindQualifiedIdent)), Kind: "func"}
+			m := syntax.Member{Name: identOf(findChild(n, syntax.KindQualifiedIdent)), Kind: "func"}
 			if sig := findChild(n, syntax.KindSignature); sig != nil {
 				m.SigHash = hashNode(sig)
 			}
@@ -380,7 +380,7 @@ func indexPreparedSources(ctx context.Context, in contract.PreparedInputs, profi
 
 func buildSourceIndex(ctx context.Context, root string, sources []contract.SourceFile, keepGraphs bool, profile *bundleProfile, workers int, cache *l1ParseCache, cacheScope string) (*ProjectIndex, error) {
 	workers = min(max(1, workers), max(1, len(sources)))
-	entries := make([]*FileIndex, len(sources))
+	entries := make([]*syntax.FileIndex, len(sources))
 	failures := make([]error, len(sources))
 	jobs := make([]int, len(sources))
 	for i := range jobs {
@@ -416,7 +416,7 @@ func buildSourceIndex(ctx context.Context, root string, sources []contract.Sourc
 
 	// Workers produce file-local trees only. Identity allocation still consumes
 	// the same ordered index, independent of when any worker finishes.
-	idx := &ProjectIndex{Files: make(map[string]*FileIndex, len(sources)), Order: make([]string, 0, len(sources)), profile: profile}
+	idx := &ProjectIndex{Files: make(map[string]*syntax.FileIndex, len(sources)), Order: make([]string, 0, len(sources)), profile: profile}
 	for i, source := range sources {
 		if failures[i] != nil {
 			return nil, failures[i]
@@ -429,7 +429,7 @@ func buildSourceIndex(ctx context.Context, root string, sources []contract.Sourc
 	return idx, nil
 }
 
-func indexSourceFile(root string, source contract.SourceFile, keepGraphs bool, parser *sourceParser, profile *bundleProfile, cache *l1ParseCache, cacheScope string) (*FileIndex, error) {
+func indexSourceFile(root string, source contract.SourceFile, keepGraphs bool, parser *sourceParser, profile *bundleProfile, cache *l1ParseCache, cacheScope string) (*syntax.FileIndex, error) {
 	path := source.Path
 	start := profile.start()
 	data, err := os.ReadFile(filepath.Join(root, path))
@@ -443,24 +443,24 @@ func indexSourceFile(root string, source contract.SourceFile, keepGraphs bool, p
 	}
 	graphFile := filepath.Ext(path) == ".fcg"
 	key := ""
-	var fi *FileIndex
+	var fi *syntax.FileIndex
 	loaded := false
 	if cache != nil {
 		key = parseCacheKey(cacheScope, digest)
 		start = profile.start()
 		if cached, ok := cache.load(key, digest, cacheScope); ok {
 			profile.record("parseCacheHit", start)
-			if graphFile && keepGraphs && cached.graphTree == nil {
+			if graphFile && keepGraphs && cached.GraphTree == nil {
 				// A graph entry without its lowering tree is unusable; rebuild
 				// fail-closed instead of lowering from a partial cache entry.
 				cache.remove(key)
 			} else {
 				cached.Path = path
 				for i := range cached.Decls {
-					cached.Decls[i].file = path
+					cached.Decls[i].File = path
 				}
 				if !keepGraphs {
-					cached.graphTree = nil
+					cached.GraphTree = nil
 				}
 				fi = cached
 				loaded = true
@@ -479,7 +479,7 @@ func indexSourceFile(root string, source contract.SourceFile, keepGraphs bool, p
 		fi = indexParsedFile(path, digest, tree, errs)
 		profile.record("index", start)
 		if keepGraphs && graphFile {
-			fi.graphTree = tree
+			fi.GraphTree = tree
 		}
 		if cache != nil && errs == 0 {
 			if key == "" {

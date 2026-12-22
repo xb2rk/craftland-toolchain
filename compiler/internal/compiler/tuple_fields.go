@@ -4,11 +4,11 @@ import "craftland/compiler/internal/syntax"
 
 import "strconv"
 
-func (c *graphCtx) tupleDeclaration(typ string) (*Decl, bool) {
+func (c *graphCtx) tupleDeclaration(typ string) (*syntax.Decl, bool) {
 	return c.tupleDeclarationAt(c.file, typ)
 }
 
-func (c *graphCtx) tupleDeclarationAt(file, typ string) (*Decl, bool) {
+func (c *graphCtx) tupleDeclarationAt(file, typ string) (*syntax.Decl, bool) {
 	if typ == "" || typ == "object" || isEntity(typ) || c.bs.TypesByName[typ] != 0 || c.bs.EnumsByName[typ] != 0 {
 		return nil, false
 	}
@@ -45,7 +45,7 @@ func (c *graphCtx) bindTupleField(n *syntax.Node) (collectionReadIR, bool) {
 				return collectionReadIR{}, false
 			}
 			ir.typ = m.TypeText
-			ir.source = typeAt(m.typeNode, d.file)
+			ir.source = typeAt(m.TypeNode, d.File)
 			ir.key = typedOperand{typ: "int", literal: strconv.Itoa(slot)}
 		}
 		slot++
@@ -80,8 +80,8 @@ func (c *graphCtx) bindTupleLiteral(expr *syntax.Node, expected string) (typedOp
 		if field.Kind != "tuple-field" {
 			continue
 		}
-		value := typedOperand{typ: field.TypeText, source: sourceType{text: field.TypeText, file: d.file}, defaultValue: true}
-		fieldType := typeAt(field.typeNode, d.file)
+		value := typedOperand{typ: field.TypeText, source: sourceType{text: field.TypeText, file: d.File}, defaultValue: true}
+		fieldType := typeAt(field.TypeNode, d.File)
 		if fieldType.text == "" {
 			fieldType.text = field.TypeText
 		}
@@ -91,8 +91,8 @@ func (c *graphCtx) bindTupleLiteral(expr *syntax.Node, expected string) (typedOp
 				return typedOperand{}, false
 			}
 			delete(overrides, field.Name)
-		} else if field.initNode != nil {
-			value, ok = c.bindTupleDefault(d, field.initNode, fieldType)
+		} else if field.InitNode != nil {
+			value, ok = c.bindTupleDefault(d, field.InitNode, fieldType)
 			if !ok {
 				return typedOperand{}, false
 			}
@@ -102,17 +102,17 @@ func (c *graphCtx) bindTupleLiteral(expr *syntax.Node, expected string) (typedOp
 	return out, len(overrides) == 0
 }
 
-func (c *graphCtx) bindTupleDefault(d *Decl, expr *syntax.Node, expected sourceType) (typedOperand, bool) {
+func (c *graphCtx) bindTupleDefault(d *syntax.Decl, expr *syntax.Node, expected sourceType) (typedOperand, bool) {
 	if c.tupleDefaults[d] {
 		return typedOperand{}, false
 	}
 	if c.tupleDefaults == nil {
-		c.tupleDefaults = map[*Decl]bool{}
+		c.tupleDefaults = map[*syntax.Decl]bool{}
 	}
 	c.tupleDefaults[d] = true
 	defer delete(c.tupleDefaults, d)
 	declaration := *c
-	declaration.file, declaration.display = d.file, displayPath(d.file)
+	declaration.file, declaration.display = d.File, displayPath(d.File)
 	declaration.scope, declaration.owner = nil, ""
 	return declaration.bindTypedValue(expr, expected)
 }

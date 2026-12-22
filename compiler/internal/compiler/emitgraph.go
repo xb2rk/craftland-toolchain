@@ -35,7 +35,7 @@ package compiler
 //     expressions: binary op -> Invoke <OpName> caller wrapping operand
 //       callers (Compare=1060, Arithmetic=1061, Not=1065, Minus via Sub
 //       wrapping for the unary-minus literal case handled in literals).
-//   - Param/local reads -> Invoke GetLocalVarByIndex (95):
+//   - syntax.Param/local reads -> Invoke GetLocalVarByIndex (95):
 //       params [IntValue(index), StringValue(paramPos)]
 //   - Field reads -> Invoke GetSelfGraphProperty (2014):
 //       params [fieldPosString] tutor verified from census name;
@@ -67,7 +67,7 @@ type graphCtx struct {
 	asyncContext  bool
 	returnSource  sourceType
 	anonymous     *anonymousTable
-	tupleDefaults map[*Decl]bool
+	tupleDefaults map[*syntax.Decl]bool
 	fieldTypes    map[fieldTypeKey]sourceType
 	usedDerived   map[string]derivedType
 	typeOperands  map[*wire.Msg]uint64
@@ -170,8 +170,8 @@ func caller(idPos string, name string, typ uint64, params []*wire.Msg, subs []*w
 
 // Opcode and sentinel constants live in opcodes.go.
 
-// fieldByName returns the graph field Member with that name (for position).
-func (c *graphCtx) fieldPos(name string) (string, *Member) {
+// fieldByName returns the graph field syntax.Member with that name (for position).
+func (c *graphCtx) fieldPos(name string) (string, *syntax.Member) {
 	fi := c.idx.Files[c.file]
 	if fi == nil {
 		return "", nil
@@ -289,8 +289,8 @@ func (c *graphCtx) storageTypeIDFor(file string, t sourceType) uint64 {
 // bindGraphFile resolves names, scopes and declaration facts for one .fcg
 // file. It never lowers wire messages and never allocates derived type IDs,
 // so the symbol phase can run every binding before IDs are frozen.
-func bindGraphFile(fi *FileIndex, root *syntax.Node, alloc *allocResult, bs *builtinSymbol, idx *ProjectIndex) *boundGraph {
-	var gd *Decl
+func bindGraphFile(fi *syntax.FileIndex, root *syntax.Node, alloc *allocResult, bs *builtinSymbol, idx *ProjectIndex) *boundGraph {
+	var gd *syntax.Decl
 	for i := range fi.Decls {
 		if fi.Decls[i].Kind == "graph" {
 			gd = &fi.Decls[i]
@@ -408,7 +408,7 @@ func (c *graphCtx) bindGraphFields(decl *syntax.Node) []boundGraphField {
 		if init == nil {
 			init = findChild(field, syntax.KindIdentLiteralValue)
 		}
-		f := boundGraphField{name: m.Name, typ: m.TypeText, typSource: typeAt(m.typeNode, c.file),
+		f := boundGraphField{name: m.Name, typ: m.TypeText, typSource: typeAt(m.TypeNode, c.file),
 			pos: fmt.Sprintf("%s:%d:%d", c.display, m.Line, m.Col)}
 		if seenFields[m.Name] {
 			c.unres("duplicate graph field:" + m.Name + ":" + f.pos)
@@ -416,7 +416,7 @@ func (c *graphCtx) bindGraphFields(decl *syntax.Node) []boundGraphField {
 		seenFields[m.Name] = true
 		if init != nil {
 			f.hasInit = true
-			op, ok := c.bindExpectedType(init, typeAt(m.typeNode, c.file))
+			op, ok := c.bindExpectedType(init, typeAt(m.TypeNode, c.file))
 			f.bound, f.value = ok, op
 			if ok && f.typ == "" {
 				f.typ = op.typ
@@ -472,7 +472,7 @@ func candidateGraphID(file string, editor *editorSnapshot) (string, error) {
 	return graphRegistrationID(file), nil
 }
 
-func graphDeclareValue(gd *Decl) uint64 {
+func graphDeclareValue(gd *syntax.Decl) uint64 {
 	// Stock uses the server flags when the platform decorator is omitted.
 	v := uint64(12)
 	if gd.IsStatic {
@@ -562,7 +562,7 @@ func (c *graphCtx) bindFunctionBody(f *functionIR, body *syntax.Node, firstSlot 
 	binder.asyncContext, binder.returnSource = async, f.result
 	for _, p := range f.params {
 		pos := fmt.Sprintf("%s:%d:%d", binder.display, p.Line, p.Col)
-		binder.declareTypedSlot(p.Name, sourceType{p.Type, binder.file, p.typeNode}, pos)
+		binder.declareTypedSlot(p.Name, sourceType{p.Type, binder.file, p.TypeNode}, pos)
 	}
 	return binder.bindBlockFrom(body, firstSlot)
 }

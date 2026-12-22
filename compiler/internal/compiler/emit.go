@@ -43,7 +43,7 @@ type builtinSymbol struct {
 	componentMirror  map[string]map[string]builtinComponent
 	properties       map[string][]builtinProperty
 	propertyNames    map[uint64]string
-	declarationFiles map[string]*FileIndex
+	declarationFiles map[string]*syntax.FileIndex
 }
 
 type builtinComponent struct {
@@ -402,7 +402,7 @@ func (c *emitCtx) baseTypeIDOf(text string) uint64 {
 
 // emitAssemblyForFile builds the Assembly Msg for one indexed file, or
 // nil when the file declares nothing assembly-shaped.
-func emitAssemblyForFile(fi *FileIndex, ctx *emitCtx) *wire.Msg {
+func emitAssemblyForFile(fi *syntax.FileIndex, ctx *emitCtx) *wire.Msg {
 	var typeMap, cmpProps, compList, enums, events []*wire.Msg
 	ctx.assemblyTypes = nil
 	if ctx.alloc.editor != nil && ctx.alloc.editor.contract.TupleAssembly {
@@ -441,7 +441,7 @@ func emitAssemblyForFile(fi *FileIndex, ctx *emitCtx) *wire.Msg {
 			cid := ctx.alloc.Types[d.Name]
 			bases := []uint64{componentBase}
 			g := graphCtx{idx: ctx.idx, alloc: ctx.alloc, bs: ctx.bs, file: fi.Path}
-			for _, base := range d.componentBases {
+			for _, base := range d.ComponentBases {
 				id := g.componentType(base)
 				if id == 0 || id == cid {
 					ctx.unres("unresolved component relation:" + d.Name + ":" + base)
@@ -458,12 +458,12 @@ func emitAssemblyForFile(fi *FileIndex, ctx *emitCtx) *wire.Msg {
 				pid := ctx.alloc.Props[d.Name+"."+m.Name]
 				propIDs = append(propIDs, pid)
 				attributes := uint64(4)
-				if m.readOnly {
+				if m.ReadOnly {
 					attributes |= 32
 				}
 				pm := &wire.Msg{V: map[int][]any{
 					wire.TypePropFieldID:   {pid},
-					wire.TypePropFieldType: {ctx.assemblyPropertyTypeFor(sourceType{text: m.TypeText, file: fi.Path, node: m.typeNode})},
+					wire.TypePropFieldType: {ctx.assemblyPropertyTypeFor(sourceType{text: m.TypeText, file: fi.Path, node: m.TypeNode})},
 					4:                      {attributes},
 					wire.TypePropFieldName: {m.Name},
 				}}
@@ -477,7 +477,7 @@ func emitAssemblyForFile(fi *FileIndex, ctx *emitCtx) *wire.Msg {
 				wire.TypeCompFieldProps: {propIDs},
 			}})
 		case "event":
-			file := d.file
+			file := d.File
 			if file == "" {
 				file = fi.Path
 			}
@@ -488,7 +488,7 @@ func emitAssemblyForFile(fi *FileIndex, ctx *emitCtx) *wire.Msg {
 			var types []uint64
 			var names []any
 			for _, p := range d.Params {
-				types = append(types, ctx.typeIDOfSource(sourceType{text: p.Type, file: file, node: p.typeNode}))
+				types = append(types, ctx.typeIDOfSource(sourceType{text: p.Type, file: file, node: p.TypeNode}))
 				names = append(names, p.Name)
 			}
 			if len(types) != 0 {
@@ -548,7 +548,7 @@ func ugcTypeMsg(declare uint64, base []uint64, id uint64, name string) *wire.Msg
 // Missing values auto-increment from the previous explicit value
 // (stock behaviour verified on ResultCode: UnknownError=-1 explicit,
 // following items continue from it).
-func enumItems(d Decl) ([]*wire.Msg, uint64, bool) {
+func enumItems(d syntax.Decl) ([]*wire.Msg, uint64, bool) {
 	values, kind, valid := enumValues(d)
 	var items []*wire.Msg
 	for _, item := range values {
@@ -564,7 +564,7 @@ func enumItems(d Decl) ([]*wire.Msg, uint64, bool) {
 
 // Assembly int64 field defaults use an unboxed integer. Graph code boxes
 // explicit int64 casts.
-func defaultValueMsg(m Member, ctx *emitCtx) *wire.Msg {
+func defaultValueMsg(m syntax.Member, ctx *emitCtx) *wire.Msg {
 	t := strings.TrimSpace(m.InitText)
 	if t == "" {
 		return nil
@@ -576,7 +576,7 @@ func defaultValueMsg(m Member, ctx *emitCtx) *wire.Msg {
 	if tt == "Type" {
 		g := graphCtx{alloc: ctx.alloc, idx: ctx.idx, bs: ctx.bs, file: ctx.file,
 			unresolved: ctx.unresolved, typeOperands: ctx.typeOperands}
-		if value, ok := g.bindTypeValue(m.initNode); ok {
+		if value, ok := g.bindTypeValue(m.InitNode); ok {
 			return g.lowerOperand(value)
 		}
 	}

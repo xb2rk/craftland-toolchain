@@ -1,15 +1,17 @@
 package compiler
 
+import "craftland/compiler/internal/syntax"
+
 type listenerSignature struct {
 	module   string
 	id       uint64
-	params   []Param
+	params   []syntax.Param
 	platform string
 }
 
 // Pin a listener to either a source event declaration or an unambiguous
 // official declaration paired with the builtin numeric symbol mirror.
-func (c *graphCtx) listenerID(qualifier, name string, params []Param) (uint64, bool) {
+func (c *graphCtx) listenerID(qualifier, name string, params []syntax.Param) (uint64, bool) {
 	if sig, ok := c.bindEvent(qualifier, name); ok {
 		c.checkPlatform(sig.platform, name, "")
 		return sig.id, c.sameParamTypes(sig.params, sig.module, params, c.file)

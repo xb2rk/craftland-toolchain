@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	wire "craftland/compiler/internal/compwire"
+	"craftland/compiler/internal/syntax"
 )
 
 func bindEditorIDs(ids bindings, e *editorSnapshot) error {
@@ -129,7 +130,7 @@ func bindEventTypes(idx *ProjectIndex, assemblies map[string]*wire.Msg, ids bind
 		if fi == nil {
 			continue
 		}
-		decls := map[string]Decl{}
+		decls := map[string]syntax.Decl{}
 		for _, d := range fi.Decls {
 			if d.Kind != "event" {
 				continue

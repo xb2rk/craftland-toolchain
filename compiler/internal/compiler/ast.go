@@ -1,83 +1,15 @@
 package compiler
 
-// Source-tree helpers and declaration model for the FCG front end.
+// Source-tree helpers and declaration builders for the FCG front end.
+// The index model types themselves live in internal/syntax (V2-3a).
 
 import (
 	"craftland/compiler/internal/syntax"
 )
 
-type Member struct {
-	Name     string `json:"name"`
-	Kind     string `json:"kind"` // func|field|event|enum-member|tuple-field
-	SigHash  string `json:"sigHash,omitempty"`
-	BodyHash string `json:"bodyHash,omitempty"`
-	InitHash string `json:"initHash,omitempty"`
-	InitText string `json:"initText,omitempty"`
-	TypeText string `json:"typeText,omitempty"`
-	typeNode *syntax.Node
-	initNode *syntax.Node
-	// func/event members only:
-	Params     []Param `json:"params,omitempty"`
-	Result     string  `json:"result,omitempty"`
-	resultNode *syntax.Node
-	funcHeader *syntax.Node
-	Line       int    `json:"line,omitempty"`
-	Col        int    `json:"col,omitempty"`
-	Owner      string `json:"owner,omitempty"`
-	IsAsync    bool   `json:"isAsync,omitempty"`
-	platform   string
-	readOnly   bool
-}
-
-type Param struct {
-	Name        string `json:"name"`
-	Type        string `json:"type"`
-	IsOut       bool   `json:"isOut,omitempty"`
-	Line        int    `json:"line,omitempty"`
-	Col         int    `json:"col,omitempty"`
-	defaultExpr *syntax.Node
-	typeNode    *syntax.Node
-}
-
-type Decl struct {
-	Name           string `json:"name"`
-	Kind           string `json:"kind"` // type|enum|tuple|alias|funcpoint|component|graph|func|event
-	SigHash        string `json:"sigHash,omitempty"`
-	TargetText     string `json:"targetText,omitempty"`
-	aliasExpr      *syntax.Node
-	functionHeader *syntax.Node
-	file           string
-	nominalBase    string
-	componentBases []string
-	acceptedTypes  []string
-	notNull        bool
-	IsStatic       bool     `json:"isStatic,omitempty"`
-	Platform       string   `json:"platform,omitempty"` // client|server from [platform_*] decorator
-	Members        []Member `json:"members,omitempty"`
-	Params         []Param  `json:"params,omitempty"`
-	ElementType    string   `json:"elementType,omitempty"`
-}
-
-type Import struct {
-	Alias  string `json:"alias"`
-	Target string `json:"target"`
-	Ident  string `json:"ident,omitempty"`
-}
-
-type FileIndex struct {
-	Path         string   `json:"path"`
-	Imports      []Import `json:"imports,omitempty"`
-	Decls        []Decl   `json:"decls,omitempty"`
-	RefNames     []string `json:"refNames,omitempty"`
-	RefChains    []string `json:"refChains,omitempty"`
-	ParseErrs    int      `json:"parseErrs"`
-	sourceDigest string
-	graphTree    *syntax.Node
-}
-
 type ProjectIndex struct {
-	Files        map[string]*FileIndex `json:"files"`
-	Order        []string              `json:"order"`
+	Files        map[string]*syntax.FileIndex `json:"files"`
+	Order        []string                     `json:"order"`
 	profile      *bundleProfile
 	declarations *declarationRegistry
 }
@@ -116,12 +48,12 @@ func unquoteStringTok(n *syntax.Node) string {
 	return ""
 }
 
-// memberFromField builds a Member from a fieldDecl node.
-func nominalTypeDecl(n *syntax.Node) Decl {
-	d := Decl{Kind: "type"}
+// memberFromField builds a syntax.Member from a fieldDecl node.
+func nominalTypeDecl(n *syntax.Node) syntax.Decl {
+	d := syntax.Decl{Kind: "type"}
 	for _, decorator := range findChildren(n, syntax.KindDecoratorForTypeDecl) {
 		if tokTextJoined(decorator) == "[notnull]" {
-			d.notNull = true
+			d.NotNull = true
 		}
 	}
 	h := findChild(n, syntax.KindDefineTypeHeader)
@@ -135,28 +67,28 @@ func nominalTypeDecl(n *syntax.Node) Decl {
 		}
 		if ch.Tok == ":" && i+1 < len(h.Children) {
 			base := h.Children[i+1]
-			d.nominalBase, d.SigHash = tokTextJoined(base), hashNode(base)
+			d.NominalBase, d.SigHash = tokTextJoined(base), hashNode(base)
 			break
 		}
 	}
 	return d
 }
 
-func memberFromField(fd *syntax.Node) Member {
-	m := Member{Name: identOf(findChild(fd, syntax.KindQualifiedIdent)), Kind: "field"}
+func memberFromField(fd *syntax.Node) syntax.Member {
+	m := syntax.Member{Name: identOf(findChild(fd, syntax.KindQualifiedIdent)), Kind: "field"}
 	if q := findChild(fd, syntax.KindQualifiedIdent); q != nil {
 		if t := firstTok(q); t != nil {
 			m.Line, m.Col = t.Line, t.Col
 		}
 	}
 	if dt := findChild(fd, syntax.KindDomainType); dt != nil {
-		m.typeNode = dt
+		m.TypeNode = dt
 		m.TypeText = tokTextJoined(dt)
 		m.SigHash = hashNode(dt)
 	}
 	for _, c := range fd.Children {
 		if c.Kind == syntax.KindOperand || c.Kind == syntax.KindIdentLiteralValue {
-			m.initNode = c
+			m.InitNode = c
 			m.InitHash = hashNode(c)
 			m.InitText = tokTextJoined(c)
 		}
@@ -164,14 +96,14 @@ func memberFromField(fd *syntax.Node) Member {
 	return m
 }
 
-func paramsOf(sig *syntax.Node) []Param {
-	var out []Param
+func paramsOf(sig *syntax.Node) []syntax.Param {
+	var out []syntax.Param
 	if sig == nil {
 		return out
 	}
 	for _, pw := range findChildren(sig, syntax.KindParametersWithOut) {
 		for _, pd := range findChildren(pw, syntax.KindParameterWithOutDecl) {
-			p := Param{}
+			p := syntax.Param{}
 			if q := findChild(pd, syntax.KindQualifiedIdent); q != nil {
 				p.Name = identOf(q)
 				if t := firstTok(q); t != nil {
@@ -180,7 +112,7 @@ func paramsOf(sig *syntax.Node) []Param {
 			}
 			if dt := findChild(pd, syntax.KindDomainType); dt != nil {
 				p.Type = tokTextJoined(dt)
-				p.typeNode = dt
+				p.TypeNode = dt
 			}
 			if out := findChild(pd, syntax.KindOutVar); out != nil {
 				p.IsOut = true
@@ -188,17 +120,17 @@ func paramsOf(sig *syntax.Node) []Param {
 					p.Line, p.Col = t.Line, t.Col
 				}
 			}
-			p.defaultExpr = findChild(pd, syntax.KindBasicLit)
+			p.DefaultExpr = findChild(pd, syntax.KindBasicLit)
 			out = append(out, p)
 		}
 	}
 	return out
 }
 
-func memberFromFunc(fd *syntax.Node) Member {
-	m := Member{Name: "", Kind: "func"}
+func memberFromFunc(fd *syntax.Node) syntax.Member {
+	m := syntax.Member{Name: "", Kind: "func"}
 	if h := findChild(fd, syntax.KindFuncHeaderDecl); h != nil {
-		m.funcHeader = h
+		m.FuncHeader = h
 		if t := firstTok(h); t != nil {
 			m.IsAsync = t.Tok == "async"
 		}
@@ -214,7 +146,7 @@ func memberFromFunc(fd *syntax.Node) Member {
 			if r := findChild(sig, syntax.KindResult); r != nil {
 				if dt := findChild(r, syntax.KindDomainType); dt != nil {
 					m.Result = tokTextJoined(dt)
-					m.resultNode = dt
+					m.ResultNode = dt
 				}
 			}
 		}
@@ -225,8 +157,8 @@ func memberFromFunc(fd *syntax.Node) Member {
 	return m
 }
 
-func memberFromEvent(ed *syntax.Node) Member {
-	m := Member{Name: "", Kind: "event"}
+func memberFromEvent(ed *syntax.Node) syntax.Member {
+	m := syntax.Member{Name: "", Kind: "event"}
 	hdr := findChild(ed, syntax.KindEventListenHeaderDecl)
 	if hdr == nil {
 		hdr = findChild(ed, syntax.KindEventHeaderDecl)
@@ -245,7 +177,7 @@ func memberFromEvent(ed *syntax.Node) Member {
 		if p := findChild(hdr, syntax.KindParameters); p != nil {
 			m.SigHash = hashNode(p)
 			for _, pd := range findChildren(p, syntax.KindParameterDecl) {
-				par := Param{}
+				par := syntax.Param{}
 				if q := findChild(pd, syntax.KindQualifiedIdent); q != nil {
 					par.Name = identOf(q)
 					if t := firstTok(q); t != nil {
@@ -254,7 +186,7 @@ func memberFromEvent(ed *syntax.Node) Member {
 				}
 				if dt := findChild(pd, syntax.KindDomainType); dt != nil {
 					par.Type = tokTextJoined(dt)
-					par.typeNode = dt
+					par.TypeNode = dt
 				}
 				m.Params = append(m.Params, par)
 			}
@@ -268,8 +200,8 @@ func memberFromEvent(ed *syntax.Node) Member {
 
 // collectMembers walks a block subtree collecting member declarations
 // without descending into their bodies.
-func collectMembers(block *syntax.Node) []Member {
-	var out []Member
+func collectMembers(block *syntax.Node) []syntax.Member {
+	var out []syntax.Member
 	var walk func(n *syntax.Node)
 	walk = func(n *syntax.Node) {
 		if n == nil {
@@ -278,9 +210,9 @@ func collectMembers(block *syntax.Node) []Member {
 		switch n.Kind {
 		case syntax.KindComponentFieldDecl, syntax.KindPropertyDecl:
 			m := memberFromField(findChild(n, syntax.KindFieldDecl))
-			m.platform = declarationPlatform(n)
+			m.Platform = declarationPlatform(n)
 			for _, decorator := range findChildren(n, syntax.KindDecoratorForFieldDecl) {
-				m.readOnly = m.readOnly || findChild(decorator, syntax.KindDecoratorReadOnlyDecl) != nil
+				m.ReadOnly = m.ReadOnly || findChild(decorator, syntax.KindDecoratorReadOnlyDecl) != nil
 			}
 			out = append(out, m)
 			return

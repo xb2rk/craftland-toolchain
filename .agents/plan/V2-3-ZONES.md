@@ -1,7 +1,7 @@
 # V2-3 ZONES — kế hoạch bóc tách ir/bind/alloc khỏi god package
 
 - **Ngày:** 2026-12-22
-- **Trạng thái:** inventory + thiết kế cho đợt V2-3 (D-047/D-048); sub-slice 3a thi công cùng đợt ghi nhận này
+- **Trạng thái:** inventory + thiết kế cho đợt V2-3 (D-047/D-048); 3a xong — index model (`Decl/Member/Param/Import/FileIndex`) đã xuống `internal/syntax/index.go`, `ProjectIndex` giữ ở pipeline
 - **Cơ sở:** sau V2-1b (`37931ad`, cây là `syntax.Node`) và V2-2 (`c708456`, carrier registry). `internal/compiler` còn 58 file production dùng chung một namespace.
 
 ## 1. Vì sao không băm thẳng theo file

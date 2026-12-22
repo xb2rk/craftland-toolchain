@@ -15,16 +15,16 @@ type enumValue struct {
 	carrier   string
 }
 
-func enumDecl(n *syntax.Node) Decl {
+func enumDecl(n *syntax.Node) syntax.Decl {
 	h := findChild(n, syntax.KindDefineEnumHeader)
-	d := Decl{Kind: "enum", Name: domainTypeName(findChild(h, syntax.KindDomainType))}
+	d := syntax.Decl{Kind: "enum", Name: domainTypeName(findChild(h, syntax.KindDomainType))}
 	for _, decorator := range findChildren(n, syntax.KindDecoratorForEnumDecl) {
 		if element := findChild(decorator, syntax.KindDecoratorElementDecl); element != nil {
 			d.ElementType = tokTextJoined(findChild(element, syntax.KindDomainType))
 		}
 		if accept := findChild(decorator, syntax.KindDecoratorAcceptDecl); accept != nil {
 			for _, typ := range findChildren(accept, syntax.KindDomainType) {
-				d.acceptedTypes = append(d.acceptedTypes, tokTextJoined(typ))
+				d.AcceptedTypes = append(d.AcceptedTypes, tokTextJoined(typ))
 			}
 		}
 	}
@@ -38,7 +38,7 @@ func enumDecl(n *syntax.Node) Decl {
 			return
 		}
 		if x.Kind == syntax.KindEnumStmt {
-			m := Member{Kind: "enum-member", Name: identOf(findChild(x, syntax.KindQualifiedIdent))}
+			m := syntax.Member{Kind: "enum-member", Name: identOf(findChild(x, syntax.KindQualifiedIdent))}
 			if lit := findChild(x, syntax.KindBasicLit); lit != nil {
 				m.SigHash = hashNode(lit)
 				m.InitHash = m.SigHash
@@ -65,7 +65,7 @@ func enumLiteralCarrier(lit string) (string, bool) {
 
 // enumCarrierKind infers the common literal carrier. Empty integer members
 // follow the stock auto-increment path.
-func enumCarrierKind(d Decl) (string, bool) {
+func enumCarrierKind(d syntax.Decl) (string, bool) {
 	kind := ""
 	for _, m := range d.Members {
 		t := strings.TrimSpace(m.InitText)
@@ -88,7 +88,7 @@ func enumCarrierKind(d Decl) (string, bool) {
 	return kind, true
 }
 
-func enumBaseName(d Decl) string {
+func enumBaseName(d syntax.Decl) string {
 	if d.ElementType != "" {
 		return d.ElementType
 	}
@@ -100,7 +100,7 @@ func enumBaseName(d Decl) string {
 	return ""
 }
 
-func enumValues(d Decl) ([]enumValue, uint64, bool) {
+func enumValues(d syntax.Decl) ([]enumValue, uint64, bool) {
 	kind, valid := enumCarrierKind(d)
 	itemType := uint64(enumBaseInt)
 	dc, hasDC := carriers.lookup(kind)
@@ -171,17 +171,17 @@ func (c *graphCtx) enumElement(file, typ string) string {
 
 func (c *graphCtx) enumElementType(file, typ string) sourceType {
 	if d, ok := c.visibleDeclAt(file, "enum", typ); ok {
-		return sourceType{text: enumBaseName(*d), file: d.file}
+		return sourceType{text: enumBaseName(*d), file: d.File}
 	}
 	if e := c.alloc.editor; e != nil {
 		if d, ok := c.declarations().external(file, editorDeclaration, "enum", typ, true); ok {
 			if base := e.enumBases[d.Name]; base != "" {
-				return sourceType{text: base, file: d.file}
+				return sourceType{text: base, file: d.File}
 			}
 		}
 	}
 	if d, ok := c.declarations().external(file, builtinDeclaration, "enum", typ, true); ok {
-		return sourceType{text: enumBaseName(*d), file: d.file}
+		return sourceType{text: enumBaseName(*d), file: d.File}
 	}
 	return sourceType{}
 }
@@ -199,8 +199,8 @@ func (c *graphCtx) enumAcceptsValue(file, typ string, value typedOperand) bool {
 	if actual.text == "" {
 		actual = sourceType{text: value.typ, file: file}
 	}
-	for _, accepted := range d.acceptedTypes {
-		if c.declarationAssignable(sourceType{text: accepted, file: d.file}, actual) {
+	for _, accepted := range d.AcceptedTypes {
+		if c.declarationAssignable(sourceType{text: accepted, file: d.File}, actual) {
 			return true
 		}
 	}
@@ -256,7 +256,7 @@ func (c *graphCtx) bindEnum(expr *syntax.Node, qualifier, typeName, item string)
 	if value == nil {
 		return typedOperand{}, false
 	}
-	srcFile := d.file
+	srcFile := d.File
 	if srcFile == "" {
 		srcFile = c.file
 	}
@@ -265,7 +265,7 @@ func (c *graphCtx) bindEnum(expr *syntax.Node, qualifier, typeName, item string)
 		enumLocal: c.alloc.Types[d.Name], source: sourceType{text: d.Name, file: srcFile},
 	}
 	if d.ElementType != "" && out.enumLocal == 0 {
-		out.elementEnum = c.bs.EnumsByFile[d.file][d.Name]
+		out.elementEnum = c.bs.EnumsByFile[d.File][d.Name]
 		if c.alloc.editor != nil && out.elementEnum != 0 {
 			witness, ok := c.alloc.elements[d.Name+"."+item]
 			if !ok {

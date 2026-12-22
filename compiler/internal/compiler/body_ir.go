@@ -51,7 +51,7 @@ func (c *graphCtx) bindAnonymous(header, body *syntax.Node) functionValue {
 type functionIR struct {
 	name, pos string
 	result    sourceType
-	params    []Param
+	params    []syntax.Param
 	body      blockIR
 	eventID   *uint64
 	paramIDs  []uint64

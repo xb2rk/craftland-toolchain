@@ -1,6 +1,9 @@
 package compiler
 
-import wire "craftland/compiler/internal/compwire"
+import (
+	wire "craftland/compiler/internal/compwire"
+	"craftland/compiler/internal/syntax"
+)
 
 // Deterministic symbol phase for graph files.
 //
@@ -31,7 +34,7 @@ func (f *boundGraphField) initialOperand() *typedOperand {
 
 type boundGraph struct {
 	file         string
-	decl         *Decl
+	decl         *syntax.Decl
 	gid          string
 	platform     string
 	invalid      bool
@@ -92,10 +95,10 @@ func preInternAssemblyFieldTypes(idx *ProjectIndex, alloc *allocResult, bs *buil
 				continue
 			}
 			for _, m := range d.Members {
-				if (m.Kind != "tuple-field" && m.Kind != "field") || m.typeNode == nil {
+				if (m.Kind != "tuple-field" && m.Kind != "field") || m.TypeNode == nil {
 					continue
 				}
-				t := typeAt(m.typeNode, file)
+				t := typeAt(m.TypeNode, file)
 				if _, isFunc := ctx.functionSignature(t); isFunc {
 					if class := ctx.functionResultClass(t); class != "" {
 						ctx.internType(class, "func", nil)
@@ -113,7 +116,7 @@ func (c *graphCtx) resolveFunctionTypes(f *functionIR) {
 	c.resolveBlock(f.body)
 	f.paramIDs = make([]uint64, len(f.params))
 	for i, p := range f.params {
-		f.paramIDs[i] = c.storageTypeIDFor(c.file, sourceType{text: p.Type, file: c.file, node: p.typeNode})
+		f.paramIDs[i] = c.storageTypeIDFor(c.file, sourceType{text: p.Type, file: c.file, node: p.TypeNode})
 	}
 	if f.eventID == nil {
 		f.resultID = c.callableReturnID(f.result, retVoid)

@@ -73,7 +73,7 @@ func (c *l1ParseCache) path(key string) string {
 	return filepath.Join(c.root, key[:2], key+".bin")
 }
 
-func (c *l1ParseCache) load(key, contentDigest, scope string) (*FileIndex, bool) {
+func (c *l1ParseCache) load(key, contentDigest, scope string) (*syntax.FileIndex, bool) {
 	if c == nil {
 		return nil, false
 	}
@@ -109,7 +109,7 @@ func (c *l1ParseCache) remove(key string) {
 	_ = os.Remove(c.path(key))
 }
 
-func (c *l1ParseCache) store(key, contentDigest, scope string, fi *FileIndex, tree *syntax.Node) {
+func (c *l1ParseCache) store(key, contentDigest, scope string, fi *syntax.FileIndex, tree *syntax.Node) {
 	if c == nil || fi == nil {
 		return
 	}
@@ -160,7 +160,7 @@ func (c *l1ParseCache) store(key, contentDigest, scope string, fi *FileIndex, tr
 	c.stores.Add(1)
 }
 
-func encodeParseCacheEntry(contentDigest, scope string, fi *FileIndex, tree *syntax.Node) ([]byte, error) {
+func encodeParseCacheEntry(contentDigest, scope string, fi *syntax.FileIndex, tree *syntax.Node) ([]byte, error) {
 	var body treeWriter
 	body.putString(contentDigest)
 	body.putString(scope)
@@ -187,7 +187,7 @@ func encodeParseCacheEntry(contentDigest, scope string, fi *FileIndex, tree *syn
 	return out, nil
 }
 
-func decodeParseCacheEntry(data []byte, contentDigest, scope string) (*FileIndex, error) {
+func decodeParseCacheEntry(data []byte, contentDigest, scope string) (*syntax.FileIndex, error) {
 	if len(data) <= parseCacheHeaderBytes {
 		return nil, errors.New("parse cache entry truncated")
 	}
@@ -234,7 +234,7 @@ func decodeParseCacheEntry(data []byte, contentDigest, scope string) (*FileIndex
 	if err != nil {
 		return nil, err
 	}
-	if fi.sourceDigest != contentDigest {
+	if fi.SourceDigest != contentDigest {
 		return nil, errors.New("parse cache index source digest mismatch")
 	}
 	if fi.ParseErrs != 0 {
@@ -252,7 +252,7 @@ func decodeParseCacheEntry(data []byte, contentDigest, scope string) (*FileIndex
 		if err != nil {
 			return nil, err
 		}
-		fi.graphTree = tree
+		fi.GraphTree = tree
 	}
 	if r.pos != len(r.data) {
 		return nil, errors.New("parse cache trailing data")

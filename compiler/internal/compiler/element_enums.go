@@ -50,10 +50,10 @@ func requiredElementEnums(idx *ProjectIndex, bs *builtinSymbol) []elementEnumReq
 				continue
 			}
 			def, ok := r.external(fi.Path, builtinDeclaration, "enum", chain[:dot], true)
-			if !ok || !validEnumIdent.MatchString(def.Name) || def.ElementType == "" || bs.EnumsByFile[def.file][def.Name] == 0 {
+			if !ok || !validEnumIdent.MatchString(def.Name) || def.ElementType == "" || bs.EnumsByFile[def.File][def.Name] == 0 {
 				continue
 			}
-			typ, member, lib := def.Name, chain[dot+1:], def.file
+			typ, member, lib := def.Name, chain[dot+1:], def.File
 			if !filepath.IsLocal(lib) || filepath.Base(lib) != lib || !validEnumIdent.MatchString(strings.TrimSuffix(lib, ".fcc")) {
 				continue
 			}

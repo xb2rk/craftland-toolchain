@@ -24,7 +24,7 @@ func (c *graphCtx) lowerFunction(f *functionIR) *wire.Msg {
 	return fc
 }
 
-func (c *graphCtx) lowerParams(fc *wire.Msg, params []Param, ids []uint64) {
+func (c *graphCtx) lowerParams(fc *wire.Msg, params []syntax.Param, ids []uint64) {
 	var keys, defs []*wire.Msg
 	for i, p := range params {
 		pos := fmt.Sprintf("%s:%d:%d", c.display, p.Line, p.Col)
@@ -48,7 +48,7 @@ func (c *graphCtx) lowerParams(fc *wire.Msg, params []Param, ids []uint64) {
 	}
 }
 
-func sameParams(a, b []Param) bool {
+func sameParams(a, b []syntax.Param) bool {
 	if len(a) != len(b) {
 		return false
 	}

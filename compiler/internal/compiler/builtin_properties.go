@@ -1,5 +1,7 @@
 package compiler
 
+import "craftland/compiler/internal/syntax"
+
 type builtinProperty struct {
 	library, component, member, typ string
 	owner, id                       uint64
@@ -10,7 +12,7 @@ type builtinProperty struct {
 // Pair the native property identity with the declaration and the source
 // type from the reviewed library. An ID in the mirror alone cannot type an
 // expression. Partial/editor declarations use their own generation registry.
-func (bs *builtinSymbol) readBuiltinProperties(file string, component Decl) {
+func (bs *builtinSymbol) readBuiltinProperties(file string, component syntax.Decl) {
 	symbol := bs.componentMirror[file][component.Name]
 	if symbol.ID == 0 {
 		return
@@ -29,7 +31,7 @@ func (bs *builtinSymbol) readBuiltinProperties(file string, component Decl) {
 			continue
 		}
 		p := builtinProperty{library: file, component: component.Name, member: decl.Name,
-			typ: decl.TypeText, owner: symbol.ID, id: uint64(id), platform: decl.platform, readOnly: decl.readOnly}
+			typ: decl.TypeText, owner: symbol.ID, id: uint64(id), platform: decl.Platform, readOnly: decl.ReadOnly}
 		key := component.Name + "." + decl.Name
 		bs.properties[key] = append(bs.properties[key], p)
 	}

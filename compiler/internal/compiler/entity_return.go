@@ -27,7 +27,7 @@ func (c *graphCtx) entityReturnBinding(t sourceType, e *editorSnapshot) (string,
 		if c.alloc != nil {
 			id = c.alloc.Types[decl.Name]
 		}
-		return "runtime:entity:" + decl.file + "#" + decl.Name, id
+		return "runtime:entity:" + decl.File + "#" + decl.Name, id
 	}
 	qualifier, name := qualifiedDeclaration(owner)
 	var id uint64
@@ -40,7 +40,7 @@ func (c *graphCtx) entityReturnBinding(t sourceType, e *editorSnapshot) (string,
 	} else {
 		r := c.declarations()
 		if d, ok := r.external(t.file, builtinDeclaration, "component", owner, false); ok {
-			id = c.bs.componentMirror[d.file][name].ID
+			id = c.bs.componentMirror[d.File][name].ID
 		} else if e != nil {
 			if _, ok := r.external(t.file, editorDeclaration, "component", owner, false); ok {
 				id = e.components[name]
@@ -89,7 +89,7 @@ func (c *graphCtx) returnTypeID(t sourceType) uint64 {
 	}
 	if c.builtinEnumStorage(file, typ) != 0 {
 		if d, ok := c.declarations().external(file, builtinDeclaration, "enum", typ, true); ok {
-			id := c.bs.EnumsByFile[d.file][d.Name]
+			id := c.bs.EnumsByFile[d.File][d.Name]
 			if id != 0 {
 				return id
 			}
@@ -157,7 +157,7 @@ func bindStockReturnTypes(graphs map[string]*wire.Msg, idx *ProjectIndex, bs *bu
 				pos := fmt.Sprintf("%s:%d:%d", displayPath(fi.Path), m.Line, m.Col)
 				f := functions[pos]
 				if wire.MsgStr(f, wire.FuncCallerFieldName) == m.Name {
-					if err := record(classOf(sourceType{m.Result, fi.Path, m.resultNode}), f); err != nil {
+					if err := record(classOf(sourceType{m.Result, fi.Path, m.ResultNode}), f); err != nil {
 						return err
 					}
 				}
