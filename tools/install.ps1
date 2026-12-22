@@ -67,10 +67,11 @@ function Resolve-StudioDir([string]$Requested) {
   }
 
   $candidates = @(
-    (Join-Path $env:LOCALAPPDATA "Programs\Craftland Studio"),
+    (Join-Path $env:LOCALAPPDATA "Programs\\Craftland Studio"),
     (Join-Path ${env:ProgramFiles} "Craftland Studio"),
     (Join-Path ${env:ProgramFiles(x86)} "Craftland Studio")
   ) | Where-Object { $_ -and (Test-Path -LiteralPath $_) }
+  $candidates = @($candidates)
 
   if ($candidates.Count -gt 0) {
     Write-Info "Detected Craftland Studio: $($candidates[0])"
