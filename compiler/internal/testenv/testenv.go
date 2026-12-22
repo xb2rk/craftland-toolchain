@@ -5,7 +5,9 @@ package testenv
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"testing"
 
 	"craftland/compiler/contract"
 	"craftland/compiler/internal/dialect"
@@ -89,4 +91,165 @@ func LoadProject(root, editorGen string, tc Toolchain) (contract.PreparedInputs,
 		return contract.PreparedInputs{}, nil, err
 	}
 	return in, ctx, nil
+}
+
+// Test helpers shared by the compiler and backend test suites. They
+// live here (not in package compiler tests) so the parity tests can
+// move to compiler/backend without an import cycle.
+
+// RepoRoot finds the repository root by walking up to go.work.
+func RepoRoot(t *testing.T) string {
+	t.Helper()
+	abs, err := filepath.Abs(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for {
+		if _, err := os.Stat(filepath.Join(abs, "go.work")); err == nil {
+			return abs
+		}
+		parent := filepath.Dir(abs)
+		if parent == abs {
+			t.Fatal("go.work not found walking up from test dir")
+		}
+		abs = parent
+	}
+}
+
+// FixtureRoot returns the testdata/fixtures/<name> directory.
+func FixtureRoot(t *testing.T, name string) string {
+	t.Helper()
+	root := filepath.Join(RepoRoot(t), "compiler", "testdata", "fixtures", name)
+	if _, err := os.Stat(root); err != nil {
+		t.Fatal(err)
+	}
+	return root
+}
+
+// TestToolchain resolves the stock compiler path for parity tests
+// (FC_TEST_COMPILER override, else the installed Studio OB56 binary;
+// skipped unless FC_REQUIRE_STOCK_PARITY=1).
+func TestToolchain(t *testing.T) (compilerPath, toolchainDir string) {
+	t.Helper()
+	if env := os.Getenv("FC_TEST_COMPILER"); env != "" {
+		if _, err := os.Stat(env); err != nil {
+			t.Fatalf("FC_TEST_COMPILER=%q: %v", env, err)
+		}
+		return env, filepath.Dir(env)
+	}
+	candidate := filepath.Join(os.Getenv("LOCALAPPDATA"), "Programs", "Craftland Studio",
+		"resources", "LocalData", "Utilities", "UGCLanguage", "release", "fccompile_external_OB56.exe")
+	if _, err := os.Stat(candidate); err != nil {
+		if os.Getenv("FC_REQUIRE_STOCK_PARITY") == "1" {
+			t.Fatalf("stock toolchain unavailable: set FC_TEST_COMPILER or pass crafttool parity --compiler: %v", err)
+		}
+		t.Skip("stock toolchain not available; set FC_TEST_COMPILER")
+	}
+	return candidate, filepath.Dir(candidate)
+}
+
+// RealEditorGen resolves a real EditorGen snapshot (FC_TEST_EDITORGEN
+// override, else the local PlantsVsZombiesFCC project), skipping when
+// unavailable.
+func RealEditorGen(t *testing.T) string {
+	t.Helper()
+	if env := os.Getenv("FC_TEST_EDITORGEN"); env != "" {
+		if _, err := os.Stat(filepath.Join(env, "EditorGenSymbol.json")); err != nil {
+			t.Fatalf("FC_TEST_EDITORGEN=%q: %v", env, err)
+		}
+		return env
+	}
+	candidates := []string{
+		filepath.Join(os.Getenv("USERPROFILE"), "Documents", "Craftland Studio", "Projects",
+			"PlantsVsZombiesFCC", "Temp", "UGCLanguage", "editorGen"),
+	}
+	for _, candidate := range candidates {
+		if _, err := os.Stat(filepath.Join(candidate, "EditorGenSymbol.json")); err == nil {
+			return candidate
+		}
+	}
+	t.Skip("real EditorGen snapshot not available; set FC_TEST_EDITORGEN")
+	return ""
+}
+
+// LoadInputsAt loads prepared inputs for a fixture root via snapshot.
+func LoadInputsAt(t *testing.T, root, editorGen, compilerPath, toolchainDir string) contract.PreparedInputs {
+	t.Helper()
+	in, err := snapshot.Load(snapshot.LoadOptions{
+		ProjectID:    filepath.Base(root),
+		Kind:         contract.InvocationPreview,
+		Root:         root,
+		AssetsDir:    filepath.Join(root, "Assets"),
+		EditorGenDir: editorGen,
+		CompilerPath: compilerPath,
+		ToolchainDir: toolchainDir,
+	})
+	if err != nil {
+		t.Fatalf("snapshot.Load: %v", err)
+	}
+	return in
+}
+
+// CopyDir recursively copies src to dst.
+func CopyDir(src, dst string) error {
+	return filepath.WalkDir(src, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(src, path)
+		if err != nil {
+			return err
+		}
+		target := filepath.Join(dst, rel)
+		if d.IsDir() {
+			return os.MkdirAll(target, 0o755)
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		return os.WriteFile(target, data, 0o644)
+	})
+}
+
+// RunStockCompiler runs the stock compiler over a parity workspace.
+func RunStockCompiler(t *testing.T, work, compilerPath string) ([]byte, error) {
+	t.Helper()
+	return RunStockCompilerMode(work, compilerPath, "compiled", false)
+}
+
+// RunStockCompilerMode runs the stock compiler with an output mode.
+func RunStockCompilerMode(work, compilerPath, output string, debug bool) ([]byte, error) {
+	args := []string{
+		"-i", "Assets", "-o", output,
+		"-e", "EditorGen", "-s", filepath.Join("EditorGen", "EditorGenSymbol.json"),
+		"-g", "-bnd", "-----------boundary-----------",
+	}
+	if debug {
+		args = append(args, "-d")
+	}
+	cmd := exec.Command(compilerPath, args...)
+	cmd.Dir = work
+	return cmd.CombinedOutput()
+}
+
+// AssembleParityWorkspace copies a fixture Assets tree plus the given
+// EditorGen dir into a fresh parity workspace.
+func AssembleParityWorkspace(t *testing.T, fixture, editorGen string) string {
+	t.Helper()
+	return AssembleParityWorkspaceRoot(t, FixtureRoot(t, fixture), editorGen)
+}
+
+// AssembleParityWorkspaceRoot is AssembleParityWorkspace from an
+// explicit fixture root.
+func AssembleParityWorkspaceRoot(t *testing.T, root, editorGen string) string {
+	t.Helper()
+	work := t.TempDir()
+	if err := CopyDir(filepath.Join(root, "Assets"), filepath.Join(work, "Assets")); err != nil {
+		t.Fatal(err)
+	}
+	if err := CopyDir(editorGen, filepath.Join(work, "EditorGen")); err != nil {
+		t.Fatal(err)
+	}
+	return work
 }
