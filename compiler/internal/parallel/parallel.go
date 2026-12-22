@@ -5,9 +5,25 @@ package parallel
 
 import (
 	"context"
+	"runtime"
 	"sync"
 	"sync/atomic"
 )
+
+// DefaultWorkers is the default parallelism cap for compile work.
+// Measured on PVZ cold compile: 4 workers beat 8/16 (contention in
+// preencode/bindLower grows CPU totals without reducing wall time),
+// so defaults stay modest; callers may still pass explicit counts.
+func DefaultWorkers() int {
+	n := runtime.NumCPU()
+	if n > 4 {
+		n = 4
+	}
+	if n < 1 {
+		n = 1
+	}
+	return n
+}
 
 // ForContext runs fn(worker, index) for every index in [0, jobs).
 // Work is claimed atomically so uneven graph sizes self-balance; results are

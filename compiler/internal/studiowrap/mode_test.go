@@ -2,8 +2,9 @@ package studiowrap
 
 import (
 	"path/filepath"
-	"runtime"
 	"testing"
+
+	"craftland/compiler/internal/parallel"
 )
 
 func TestResolveMode(t *testing.T) {
@@ -61,7 +62,8 @@ func TestResolveWorkersPrecedence(t *testing.T) {
 		t.Fatalf("env workers = %d, want 9", got)
 	}
 	cfg.Getenv = func(string) string { return "bad" }
-	if got := resolveWorkers(cfg, 0); got != runtime.NumCPU() {
-		t.Fatalf("default workers = %d, want NumCPU %d", got, runtime.NumCPU())
+	wantDefault := parallel.DefaultWorkers()
+	if got := resolveWorkers(cfg, 0); got != wantDefault {
+		t.Fatalf("default workers = %d, want %d", got, wantDefault)
 	}
 }

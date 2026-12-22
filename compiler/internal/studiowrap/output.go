@@ -9,7 +9,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"runtime"
 	"sort"
 	"strings"
 	"sync"
@@ -68,7 +67,7 @@ func writeBundleAtomic(outDir string, files map[string][]byte) error {
 	// back to writing the bytes.
 	var stageMu sync.Mutex
 	var stageErr error
-	parallel.ForContext(context.Background(), runtime.NumCPU(), len(names), func(_, j int) {
+	parallel.ForContext(context.Background(), parallel.DefaultWorkers(), len(names), func(_, j int) {
 		name := names[j]
 		path := filepath.Join(stage, name)
 		fail := func(err error) {

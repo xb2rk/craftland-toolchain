@@ -13,7 +13,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"runtime"
 	"slices"
 	"sort"
 	"strconv"
@@ -603,12 +602,12 @@ func decodeGraph(data []byte) (*wire.Msg, error) {
 }
 
 // parityWorkers resolves the worker count for comparator passes: the
-// request's configured workers, else all logical CPUs.
+// request's configured workers, else the capped default (min(NumCPU,4)).
 func parityWorkers(req ParityRequest) int {
 	if req.SourceOptions.Workers > 0 {
 		return req.SourceOptions.Workers
 	}
-	return runtime.NumCPU()
+	return parallel.DefaultWorkers()
 }
 
 // canonicalCompareMaps canonicalizes paired stock/candidate messages in

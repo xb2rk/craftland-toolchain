@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"sort"
 	"strings"
 	"sync"
@@ -315,7 +314,7 @@ func scanFiles(ctx context.Context, root string, include func(rel string) bool) 
 	out := make([]contract.SourceFile, len(cands))
 	var mu sync.Mutex
 	var firstErr error
-	workers := runtime.NumCPU()
+	workers := parallel.DefaultWorkers()
 	parallel.ForContext(ctx, workers, len(cands), func(_, j int) {
 		data, err := os.ReadFile(cands[j].full)
 		if err != nil {
