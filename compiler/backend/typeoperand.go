@@ -138,7 +138,7 @@ func typeOperandPlans(idx *syntax.ProjectIndex, bs *loader.BuiltinSymbol, editor
 		if family := bind.AssemblyGenericFamily[typ.Kind]; family != 0 {
 			structuralTypes = append(structuralTypes, emit.AssemblyGeneric(typ.ID, family, typ.Parts))
 		} else {
-			refs[bind.TypeSpace][typ.ID] = "struct:" + typ.Key
+			refs[bind.TypeSpace][typ.ID] = bind.FuncDerivedBindingKey(typ.Key).Name
 		}
 	}
 	// Use the assembly shape reader to name resolved child IDs.

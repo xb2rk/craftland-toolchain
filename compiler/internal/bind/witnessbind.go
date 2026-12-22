@@ -11,22 +11,22 @@ import (
 // the canonical ID tables.
 func BindEditorIDs(ids Bindings, e *loader.EditorSnapshot) error {
 	for name, id := range e.Components {
-		if err := ids.Bind(TypeSpace, id, name); err != nil {
+		if err := BindKey(ids, NamedBindingKey(TypeSpace, "editor-type", name), id); err != nil {
 			return err
 		}
 	}
 	for site, signature := range e.Events {
-		if err := ids.Bind(EventSpace, signature.ID, loader.SymbolName(site)); err != nil {
+		if err := BindKey(ids, NamedBindingKey(EventSpace, "editor-event", loader.SymbolName(site)), signature.ID); err != nil {
 			return err
 		}
 	}
 	for id, name := range e.EnumTypes {
-		if err := ids.Bind(TypeSpace, id, name); err != nil {
+		if err := BindKey(ids, NamedBindingKey(TypeSpace, "editor-enum", name), id); err != nil {
 			return err
 		}
 	}
 	for id, p := range e.Props {
-		if err := ids.Bind(PropSpace, id, p.Component+"."+p.Name); err != nil {
+		if err := BindKey(ids, NamedBindingKey(PropSpace, "editor-prop", p.Component+"."+p.Name), id); err != nil {
 			return err
 		}
 	}
@@ -46,9 +46,11 @@ func BindStockReceiverTypes(graphs map[string]*wire.Msg, ids Bindings, seed uint
 			if op != OpGlobalEntity && op != OpThisEntity {
 				return nil
 			}
-			label, key := "Invoke ThisEntity", "struct:runtime:thisEntity"
+			bk := ReceiverBindingKey(false)
+			label, key := "Invoke ThisEntity", bk.Name
 			if op == OpGlobalEntity {
-				label, key = "Invoke GetGlobalEntity", "struct:runtime:globalEntity"
+				bk = ReceiverBindingKey(true)
+				label, key = "Invoke GetGlobalEntity", bk.Name
 			}
 			if wire.MsgStr(f, wire.FuncCallerFieldName) != label || len(f.V[wire.FuncCallerFieldParams]) != 0 {
 				return fmt.Errorf("unproved receiver shape for %s", label)
@@ -58,7 +60,7 @@ func BindStockReceiverTypes(graphs map[string]*wire.Msg, ids Bindings, seed uint
 				return fmt.Errorf("unproved receiver type %d for %s", id, label)
 			}
 			seen[key] = id
-			return ids.Bind(TypeSpace, id, key)
+			return BindKey(ids, bk, id)
 		})
 		if err != nil {
 			return err

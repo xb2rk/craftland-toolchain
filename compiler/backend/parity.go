@@ -474,8 +474,8 @@ func bindAssemblyFieldTypes(asms map[string]*wire.Msg, idx *syntax.ProjectIndex,
 		nw = len(files)
 	}
 	type fieldBind struct {
-		tid  uint64
-		name string
+		tid uint64
+		key bind.BindingKey
 	}
 	type fileResult struct{ adds []fieldBind }
 	results := make([]fileResult, len(files))
@@ -552,13 +552,13 @@ func bindAssemblyFieldTypes(asms map[string]*wire.Msg, idx *syntax.ProjectIndex,
 				if !ok || tid == 0 {
 					continue
 				}
-				results[j].adds = append(results[j].adds, fieldBind{tid, "struct:" + class})
+				results[j].adds = append(results[j].adds, fieldBind{tid, bind.FuncDerivedBindingKey(class)})
 			}
 		}
 	})
 	for _, r := range results {
 		for _, add := range r.adds {
-			if err := ids.Bind(bind.TypeSpace, add.tid, add.name); err != nil {
+			if err := bind.BindKey(ids, add.key, add.tid); err != nil {
 				return err
 			}
 		}
@@ -836,14 +836,14 @@ func bindReturnTypesByCallOp(stock, cand *wire.Msg, stockIDs, candIDs bind.Bindi
 		if candIDs[bind.TypeSpace][p.cand] != "" {
 			continue
 		}
-		if stockIDs[bind.TypeSpace][p.stock] != "" {
+		if existing := stockIDs[bind.TypeSpace][p.stock]; existing != "" {
 			// stock already named: bind cand to same name
-			_ = candIDs.Bind(bind.TypeSpace, p.cand, stockIDs[bind.TypeSpace][p.stock])
+			_ = bind.BindKey(candIDs, bind.NamedBindingKey(bind.TypeSpace, "func-return", existing), p.cand)
 			continue
 		}
-		name := fmt.Sprintf("struct:ret:%d:%s:%d", k.op, k.name, p.stock)
-		_ = stockIDs.Bind(bind.TypeSpace, p.stock, name)
-		_ = candIDs.Bind(bind.TypeSpace, p.cand, name)
+		key := bind.FuncReturnBindingKey(k.op, k.name, p.stock)
+		_ = bind.BindKey(stockIDs, key, p.stock)
+		_ = bind.BindKey(candIDs, key, p.cand)
 	}
 }
 
@@ -878,10 +878,11 @@ func bindLocalVarTypeIDs(stock, cand *wire.Msg, stockIDs, candIDs bind.Bindings)
 		}
 		sname := stockIDs[bind.TypeSpace][sid]
 		if sname == "" {
-			sname = "struct:localtype:" + key
-			_ = stockIDs.Bind(bind.TypeSpace, sid, sname)
+			lk := bind.LocalTypeBindingKey(key)
+			sname = lk.Name
+			_ = bind.BindKey(stockIDs, lk, sid)
 		}
-		_ = candIDs.Bind(bind.TypeSpace, cid, sname)
+		_ = bind.BindKey(candIDs, bind.NamedBindingKey(bind.TypeSpace, "local-type", sname), cid)
 	}
 }
 
