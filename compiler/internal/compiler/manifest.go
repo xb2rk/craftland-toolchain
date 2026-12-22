@@ -18,6 +18,7 @@ import (
 	wire "craftland/compiler/internal/compwire"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/generation"
+	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/parallel"
 	"craftland/compiler/internal/syntax"
 )
@@ -50,11 +51,11 @@ type l2PendingStore struct {
 	entry *l2GraphEntry
 }
 
-func generateBundleMode(idx *ProjectIndex, root string, bs *builtinSymbol, e *editorSnapshot, roles map[uint64]operandRole, registry *dialect.Registry, debug bool, workers int) (*bundleBuilder, error) {
+func generateBundleMode(idx *ProjectIndex, root string, bs *loader.BuiltinSymbol, e *editorSnapshot, roles map[uint64]operandRole, registry *dialect.Registry, debug bool, workers int) (*bundleBuilder, error) {
 	return generateBundleModeContext(context.Background(), idx, root, bs, e, roles, registry, debug, workers, contract.BundleIdentity{}, nil)
 }
 
-func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root string, bs *builtinSymbol, e *editorSnapshot, roles map[uint64]operandRole, registry *dialect.Registry, debug bool, workers int, identity contract.BundleIdentity, graphCache *l2GraphCache) (*bundleBuilder, error) {
+func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root string, bs *loader.BuiltinSymbol, e *editorSnapshot, roles map[uint64]operandRole, registry *dialect.Registry, debug bool, workers int, identity contract.BundleIdentity, graphCache *l2GraphCache) (*bundleBuilder, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -132,7 +133,7 @@ func generateBundleModeContext(ctx context.Context, idx *ProjectIndex, root stri
 	if err := bindAssemblyGenerics(b.assemblies, ids, bs); err != nil {
 		return b, err
 	}
-	if err := bs.bindPropertyNames(ids); err != nil {
+	if err := bindBuiltinPropertyNames(bs, ids); err != nil {
 		return b, err
 	}
 	d, err := buildDependencyIndex(b.assemblies, e, ids)

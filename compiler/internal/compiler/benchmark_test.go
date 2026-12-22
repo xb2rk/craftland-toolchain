@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"craftland/compiler/contract"
+	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/snapshot"
 	"craftland/compiler/internal/testenv"
 )
@@ -57,7 +58,7 @@ func BenchmarkLoadBuiltinIndexHermeticCold(b *testing.B) {
 		if err != nil {
 			b.Fatal(err)
 		}
-		if err := loadCallables(tc.Dir, bs); err != nil {
+		if err := loader.LoadCallables(tc.Dir, bs); err != nil {
 			b.Fatal(err)
 		}
 	}
@@ -210,7 +211,7 @@ func BenchmarkLoadBuiltinIndexPinnedCold(b *testing.B) {
 		if err != nil {
 			b.Fatal(err)
 		}
-		if err := loadCallables(toolchainDir, bs); err != nil {
+		if err := loader.LoadCallables(toolchainDir, bs); err != nil {
 			b.Fatal(err)
 		}
 	}

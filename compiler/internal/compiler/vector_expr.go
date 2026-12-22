@@ -1,5 +1,6 @@
 package compiler
 
+import "craftland/compiler/internal/loader"
 import "craftland/compiler/internal/syntax"
 
 import "strings"
@@ -62,8 +63,8 @@ func (c *graphCtx) vectorIntrinsic(name, typ, pos string, args ...typedOperand) 
 	if name == "" || id == 0 || (typ != "" && c.bs.TypesByName[typ] == 0) {
 		return typedOperand{}, false
 	}
-	t := callable{file: "Math.fcc", name: name, apiID: id, builtin: true}
-	return typedOperand{typ: typ, call: &callIR{target: t, result: sourceType{text: typ, file: t.file}, position: pos, operands: args}}, true
+	t := loader.Callable{File: "Math.fcc", Name: name, APIID: id, Builtin: true}
+	return typedOperand{typ: typ, call: &callIR{target: t, result: sourceType{text: typ, file: t.File}, position: pos, operands: args}}, true
 }
 
 func (c *graphCtx) bindVectorLiteral(n *syntax.Node) (typedOperand, bool) {

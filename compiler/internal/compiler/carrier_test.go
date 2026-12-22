@@ -5,11 +5,12 @@ import (
 	"testing"
 
 	wire "craftland/compiler/internal/compwire"
+	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/syntax"
 )
 
-func carrierMirrorFixture() *builtinSymbol {
-	return &builtinSymbol{TypesByName: map[string]uint64{
+func carrierMirrorFixture() *loader.BuiltinSymbol {
+	return &loader.BuiltinSymbol{TypesByName: map[string]uint64{
 		"object": scalarObject, "bool": scalarBool, "int": scalarInt,
 		"float": scalarFloat, "string": scalarString, "Vector3": scalarVector3,
 		"int64": scalarInt64, "Vector2": scalarVector2, "Color": scalarColor,

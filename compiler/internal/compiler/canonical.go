@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	wire "craftland/compiler/internal/compwire"
+	"craftland/compiler/internal/loader"
 )
 
 type idSpace string
@@ -212,7 +213,7 @@ type operandRole struct {
 	Position int
 }
 
-func (bs *builtinSymbol) operandRoles(roles map[string]operandRole) (map[uint64]operandRole, error) {
+func builtinOperandRoles(bs *loader.BuiltinSymbol, roles map[string]operandRole) (map[uint64]operandRole, error) {
 	res := map[uint64]operandRole{}
 	found := map[string]bool{}
 	for _, apis := range bs.APIsByFile {

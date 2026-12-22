@@ -1,6 +1,7 @@
 package compiler
 
 import (
+	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/syntax"
 	"encoding/json"
 	"strings"
@@ -188,7 +189,7 @@ func (c *graphCtx) nominalParents(file, typ string) []string {
 	var parents []string
 	for !seen[typ] {
 		seen[typ] = true
-		if base := c.bs.nominalBases[typ]; base != "" {
+		if base := c.bs.NominalBases[typ]; base != "" {
 			typ = base
 		} else if d, ok := c.visibleDeclAt(file, "type", typ); ok && d.NominalBase != "" {
 			file, typ = d.File, d.NominalBase
@@ -263,7 +264,7 @@ type functionValue struct {
 	receiver *typedOperand
 }
 
-func (c *graphCtx) functionSignature(typ sourceType) (callable, bool) {
+func (c *graphCtx) functionSignature(typ sourceType) (loader.Callable, bool) {
 	header := unwrapTo(typ.node, syntax.KindAnonFuncHeaderDecl)
 	if header == nil && typ.node != nil && typ.node.Kind == syntax.KindFuncHeaderDecl {
 		header = typ.node
@@ -274,21 +275,21 @@ func (c *graphCtx) functionSignature(typ sourceType) (callable, bool) {
 		}
 	}
 	if header == nil {
-		return callable{}, false
+		return loader.Callable{}, false
 	}
 	signature := findChild(header, syntax.KindSignature)
-	f := callable{
-		file: typ.file, params: syntax.ParamsOf(signature), async: tokAt(header).Tok == "async",
-		resultType: findChild(findChild(signature, syntax.KindResult), syntax.KindDomainType),
+	f := loader.Callable{
+		File: typ.file, Params: syntax.ParamsOf(signature), Async: tokAt(header).Tok == "async",
+		ResultType: findChild(findChild(signature, syntax.KindResult), syntax.KindDomainType),
 	}
-	f.result = tokTextJoined(f.resultType)
-	names := make([]string, 0, len(f.params))
-	for _, p := range f.params {
+	f.Result = tokTextJoined(f.ResultType)
+	names := make([]string, 0, len(f.Params))
+	for _, p := range f.Params {
 		names = append(names, p.Type)
 	}
-	f.name = "Func(" + strings.Join(names, ",") + ")" + f.result
-	if f.async {
-		f.name = "async " + f.name
+	f.Name = "Func(" + strings.Join(names, ",") + ")" + f.Result
+	if f.Async {
+		f.Name = "async " + f.Name
 	}
 	return f, true
 }
@@ -296,9 +297,9 @@ func (c *graphCtx) functionSignature(typ sourceType) (callable, bool) {
 func (c *graphCtx) sameFunctionType(expected, actual sourceType) bool {
 	a, aOK := c.functionSignature(expected)
 	b, bOK := c.functionSignature(actual)
-	return aOK && bOK && a.async == b.async &&
-		c.sameSourceType(typeAt(a.resultType, a.file), typeAt(b.resultType, b.file)) &&
-		c.sameFunctionParameters(b.params, a.params, b.file, a.file)
+	return aOK && bOK && a.Async == b.Async &&
+		c.sameSourceType(typeAt(a.ResultType, a.File), typeAt(b.ResultType, b.File)) &&
+		c.sameFunctionParameters(b.Params, a.Params, b.File, a.File)
 }
 
 // Named function types use their declaration ID. Inline return signatures
@@ -314,14 +315,14 @@ func (c *graphCtx) functionResultClass(typ sourceType) string {
 	return "runtime:func:" + c.signatureIdentity(f)
 }
 
-func (c *graphCtx) signatureIdentity(f callable) string {
+func (c *graphCtx) signatureIdentity(f loader.Callable) string {
 	sig := struct {
 		Async  bool
 		Params []string
 		Result string
-	}{Async: f.async, Result: c.sourceTypeIdentity(typeAt(f.resultType, f.file))}
-	for _, p := range f.params {
-		sig.Params = append(sig.Params, c.sourceTypeIdentity(sourceType{p.Type, f.file, p.TypeNode}))
+	}{Async: f.Async, Result: c.sourceTypeIdentity(typeAt(f.ResultType, f.File))}
+	for _, p := range f.Params {
+		sig.Params = append(sig.Params, c.sourceTypeIdentity(sourceType{p.Type, f.File, p.TypeNode}))
 	}
 	key, _ := json.Marshal(sig)
 	return string(key)

@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"craftland/compiler/contract"
+	"craftland/compiler/internal/loader"
 )
 
 type nominalCarrierProbe struct {
@@ -29,25 +30,25 @@ func TestParityCarrierMetadataWithStock(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := loadCallables(libraries, bs); err != nil {
+	if err := loader.LoadCallables(libraries, bs); err != nil {
 		t.Fatal(err)
 	}
 
 	var carriers []nominalCarrierProbe
 	modules := map[string]bool{}
-	for _, module := range slices.Sorted(maps.Keys(bs.declarationFiles)) {
-		for _, decl := range bs.declarationFiles[module].Decls {
+	for _, module := range slices.Sorted(maps.Keys(bs.DeclarationFiles)) {
+		for _, decl := range bs.DeclarationFiles[module].Decls {
 			if decl.Kind != "type" || decl.NominalBase == "" {
 				continue
 			}
-			id := bs.componentMirror[module][decl.Name].ID
+			id := bs.ComponentMirror[module][decl.Name].ID
 			if id == 0 {
 				continue
 			}
 			root, seen := decl.NominalBase, map[string]bool{decl.Name: true}
-			for bs.nominalBases[root] != "" && !seen[root] {
+			for bs.NominalBases[root] != "" && !seen[root] {
 				seen[root] = true
-				root = bs.nominalBases[root]
+				root = bs.NominalBases[root]
 			}
 			if root == "int" || root == "string" {
 				carriers = append(carriers, nominalCarrierProbe{decl.Name, module, decl.NominalBase, root, id})

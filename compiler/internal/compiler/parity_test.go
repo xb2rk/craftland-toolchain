@@ -17,6 +17,7 @@ import (
 
 	"craftland/compiler/contract"
 	wire "craftland/compiler/internal/compwire"
+	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/snapshot"
 )
 
@@ -353,10 +354,10 @@ func TestParityImplicitEnumsWithStock(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := loadCallables(toolchainDir, bs); err != nil {
+	if err := loader.LoadCallables(toolchainDir, bs); err != nil {
 		t.Fatal(err)
 	}
-	roles, err := bs.operandRoles(profileOperandRoles(editor.profile))
+	roles, err := builtinOperandRoles(bs, profileOperandRoles(editor.profile))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -381,7 +382,7 @@ func TestParityImplicitEnumsWithStock(t *testing.T) {
 		if err := bindAssemblyGenerics(map[string]*wire.Msg{}, ids, bs); err != nil {
 			t.Fatalf("generic bindings: %v", err)
 		}
-		if err := bs.bindPropertyNames(ids); err != nil {
+		if err := bindBuiltinPropertyNames(bs, ids); err != nil {
 			t.Fatalf("property bindings: %v", err)
 		}
 		if err := bindStockReceiverTypes(graphs, ids, editor.profile.Symbol.Seed); err != nil {

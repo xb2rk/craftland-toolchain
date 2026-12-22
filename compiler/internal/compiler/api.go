@@ -166,7 +166,7 @@ func (b *Backend) compile(ctx context.Context, in contract.PreparedInputs, opts 
 	if err != nil {
 		return fail(err, nil)
 	}
-	roles, err := bs.operandRoles(profileOperandRoles(editor.profile))
+	roles, err := builtinOperandRoles(bs, profileOperandRoles(editor.profile))
 	if err != nil {
 		return fail(err, nil)
 	}
@@ -207,7 +207,7 @@ func (b *Backend) compile(ctx context.Context, in contract.PreparedInputs, opts 
 		editorDecl.Components[id] = name
 	}
 	for site, ev := range editor.events {
-		editorDecl.Events[ev.id] = editorSymbolName(site)
+		editorDecl.Events[ev.ID] = editorSymbolName(site)
 	}
 	for id, prop := range editor.props {
 		editorDecl.Properties[id] = generation.PartialField{Owner: prop.owner, Component: prop.component, Name: prop.name}

@@ -5,6 +5,7 @@ import (
 
 	"craftland/compiler/internal/alloc"
 	wire "craftland/compiler/internal/compwire"
+	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/syntax"
 )
 
@@ -183,7 +184,7 @@ func (c *graphCtx) entityComponentAssignable(file, want, actual string) bool {
 		if name == want {
 			return true
 		}
-		bases := c.bs.componentBases[name]
+		bases := c.bs.ComponentBases[name]
 		if d, ok := c.visibleDeclAt(at, "component", name); ok {
 			at, bases = d.File, d.ComponentBases
 		}
@@ -211,7 +212,7 @@ func boxedTypeOrInt64(id uint64) *wire.Msg {
 
 func (c *graphCtx) lowerPropertyRead(p propertyIR) *wire.Msg {
 	host := c.lowerOperand(p.receiver)
-	id, ok := c.bs.uniqueAPI("GetReplicationData")
+	id, ok := c.bs.UniqueAPI("GetReplicationData")
 	if host == nil || !ok {
 		c.unres("replication-read:" + p.component + "." + p.member)
 		return nil
@@ -221,7 +222,7 @@ func (c *graphCtx) lowerPropertyRead(p propertyIR) *wire.Msg {
 
 func (c *graphCtx) lowerPropertyWrite(p propertyIR, read typedOperand, mode int64, pos string) *wire.Msg {
 	host, value := c.lowerOperand(p.receiver), c.lowerOperand(read)
-	id, ok := c.bs.uniqueAPI("SetReplicationData")
+	id, ok := c.bs.UniqueAPI("SetReplicationData")
 	if host == nil || value == nil || !ok {
 		c.unres("replication-write:" + p.component + "." + p.member)
 		return nil
@@ -229,28 +230,15 @@ func (c *graphCtx) lowerPropertyWrite(p propertyIR, read typedOperand, mode int6
 	return statementCaller(pos, "Invoke SetReplicationData", id, []*wire.Msg{host, int64Val(p.id), value, intVal(mode)}, nil)
 }
 
-func (bs *builtinSymbol) uniqueAPI(name string) (uint64, bool) {
-	var seen uint64
-	for _, list := range bs.APIsByFile {
-		if id := list[name]; id != 0 {
-			if seen != 0 && seen != id {
-				return 0, false
-			}
-			seen = id
-		}
-	}
-	return seen, seen != 0
-}
-
-func (c *graphCtx) bindEvent(qualifier, name string) (listenerSignature, bool) {
+func (c *graphCtx) bindEvent(qualifier, name string) (loader.ListenerSignature, bool) {
 	qualified := name
 	if qualifier == "" {
 		if _, shadowed := c.value(name); shadowed {
-			return listenerSignature{}, false
+			return loader.ListenerSignature{}, false
 		}
 	} else {
 		if _, shadowed := c.value(qualifier); shadowed {
-			return listenerSignature{}, false
+			return loader.ListenerSignature{}, false
 		}
 		qualified = qualifier + "." + name
 	}
@@ -260,16 +248,16 @@ func (c *graphCtx) bindEvent(qualifier, name string) (listenerSignature, bool) {
 		if file == "" {
 			file = c.file
 		}
-		return listenerSignature{module: file, id: id, params: d.Params, platform: d.Platform}, id != 0
+		return loader.ListenerSignature{Module: file, ID: id, Params: d.Params, Platform: d.Platform}, id != 0
 	}
 	e := c.editor
 	if e == nil || c.idx.Files[c.file] == nil || qualifier == "" && c.alloc.Events[name] != 0 {
-		return listenerSignature{}, false
+		return loader.ListenerSignature{}, false
 	}
 	registry := c.declarations()
 	d, found := registry.external(c.file, editorDeclaration, "event", qualified, false)
 	if !found {
-		return listenerSignature{}, false
+		return loader.ListenerSignature{}, false
 	}
 	sig, found := e.events[editorSymbolSite(d.File, name)]
 	return sig, found

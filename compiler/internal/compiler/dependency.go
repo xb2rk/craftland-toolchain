@@ -89,7 +89,7 @@ func buildDependencyIndex(asms map[string]*wire.Msg, e *editorSnapshot, ids bind
 		d.compPaths[id] = ""
 	}
 	for _, signature := range e.events {
-		d.eventPaths[signature.id] = ""
+		d.eventPaths[signature.ID] = ""
 	}
 	for id, p := range e.props {
 		d.props[id] = propertyEdge{p.owner, p.name, p.component}

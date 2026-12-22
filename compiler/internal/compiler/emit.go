@@ -16,140 +16,24 @@ package compiler
 // byte level: numeric IDs come from the deterministic allocator.
 
 import (
-	"encoding/json"
 	"fmt"
 	"maps"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 
 	"craftland/compiler/internal/alloc"
 	wire "craftland/compiler/internal/compwire"
+	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/syntax"
 )
 
-type builtinSymbol struct {
-	TypesByName      map[string]uint64
-	EnumsByName      map[string]uint64
-	EnumsByFile      map[string]map[string]uint64
-	APIsByFile       map[string]map[string]uint64 // basename(.fcc) -> api name -> ID
-	EventsByFile     map[string]map[string]uint64
-	callables        map[string][]callable
-	libraries        map[string]bool
-	components       map[string]bool
-	componentBases   map[string][]string
-	listeners        map[string][]listenerSignature
-	nominalBases     map[string]string
-	componentMirror  map[string]map[string]builtinComponent
-	properties       map[string][]builtinProperty
-	propertyNames    map[uint64]string
-	declarationFiles map[string]*syntax.FileIndex
-}
-
-type builtinComponent struct {
-	Name  string
-	ID    uint64
-	Props []struct {
-		Name string
-		ID   int64
-	}
-}
-
-type builtinFile struct {
-	Path   string `json:"Path"`
-	Symbol struct {
-		Components []builtinComponent `json:"Components"`
-		Enums      []struct {
-			Name string `json:"Name"`
-			ID   uint64 `json:"ID"`
-		} `json:"Enums"`
-		APIs []struct {
-			Name string `json:"Name"`
-			ID   uint64 `json:"ID"`
-		} `json:"APIs"`
-		Events []struct {
-			Name string `json:"Name"`
-			ID   uint64 `json:"ID"`
-		} `json:"Events"`
-	} `json:"Symbol"`
-}
-
-func loadBuiltinSymbol(path string) (*builtinSymbol, error) {
-	data, err := os.ReadFile(path)
+// loadBuiltinSymbol loads the builtin mirror through the loader and
+// applies the pipeline-owned pin validations (carrier scalars and
+// intrinsics) fail-closed. The loader itself performs no validation.
+func loadBuiltinSymbol(path string) (*loader.BuiltinSymbol, error) {
+	bs, err := loader.LoadBuiltinSymbol(path)
 	if err != nil {
 		return nil, err
-	}
-	var doc struct {
-		FileSpaces []builtinFile `json:"FileSpaces"`
-	}
-	if err := json.Unmarshal(data, &doc); err != nil {
-		return nil, err
-	}
-	bs := &builtinSymbol{
-		TypesByName:     map[string]uint64{},
-		EnumsByName:     map[string]uint64{},
-		EnumsByFile:     map[string]map[string]uint64{},
-		APIsByFile:      map[string]map[string]uint64{},
-		EventsByFile:    map[string]map[string]uint64{},
-		componentMirror: map[string]map[string]builtinComponent{},
-	}
-	for _, fs := range doc.FileSpaces {
-		base := filepath.Base(fs.Path)
-		components := bs.componentMirror[base]
-		if components == nil {
-			components = map[string]builtinComponent{}
-			bs.componentMirror[base] = components
-		}
-		for _, c := range fs.Symbol.Components {
-			if _, dup := bs.TypesByName[c.Name]; !dup {
-				bs.TypesByName[c.Name] = c.ID
-			}
-			if _, duplicate := components[c.Name]; duplicate {
-				return nil, fmt.Errorf("duplicate component %q in builtin library %s", c.Name, base)
-			}
-			components[c.Name] = c
-		}
-		for _, e := range fs.Symbol.Enums {
-			if bs.EnumsByFile[base] == nil {
-				bs.EnumsByFile[base] = map[string]uint64{}
-			}
-			if old, dup := bs.EnumsByFile[base][e.Name]; dup && old != e.ID {
-				return nil, fmt.Errorf("ambiguous enum %q in builtin library %s", e.Name, base)
-			}
-			bs.EnumsByFile[base][e.Name] = e.ID
-			if old, dup := bs.EnumsByName[e.Name]; !dup {
-				bs.EnumsByName[e.Name] = e.ID
-			} else if old != e.ID {
-				bs.EnumsByName[e.Name] = 0
-			}
-		}
-		if len(fs.Symbol.APIs) > 0 {
-			m, exists := bs.APIsByFile[base]
-			if exists {
-				return nil, fmt.Errorf("duplicate builtin API library basename %q", base)
-			}
-			m = map[string]uint64{}
-			ambiguous := map[string]bool{}
-			for _, a := range fs.Symbol.APIs {
-				if old, dup := m[a.Name]; dup && old != a.ID {
-					ambiguous[a.Name] = true
-				}
-				if !ambiguous[a.Name] {
-					m[a.Name] = a.ID
-				} else {
-					delete(m, a.Name)
-				}
-			}
-			bs.APIsByFile[base] = m
-		}
-		if len(fs.Symbol.Events) > 0 {
-			m := map[string]uint64{}
-			for _, e := range fs.Symbol.Events {
-				m[e.Name] = e.ID
-			}
-			bs.EventsByFile[base] = m
-		}
 	}
 	if err := validateBuiltinScalars(bs); err != nil {
 		return nil, err
@@ -199,7 +83,7 @@ var pinnedScalars = []struct {
 	{"Property", scalarProperty, false},
 }
 
-func validateIntrinsics(bs *builtinSymbol) error {
+func validateIntrinsics(bs *loader.BuiltinSymbol) error {
 	for family, spec := range collectionAPIs {
 		lib, present := bs.APIsByFile[spec.library]
 		if !present {
@@ -210,13 +94,13 @@ func validateIntrinsics(bs *builtinSymbol) error {
 				return fmt.Errorf("builtin intrinsic %s.%s missing from pinned mirror (family %s)", spec.library, name, family)
 			}
 		}
-		for _, cand := range bs.callables[spec.read] {
-			if cand.file == spec.library && !callableMatchesSignature(cand, spec.readParams, spec.readReturn) {
+		for _, cand := range bs.Callables[spec.read] {
+			if cand.File == spec.library && !callableMatchesSignature(cand, spec.readParams, spec.readReturn) {
 				return fmt.Errorf("builtin intrinsic %s.%s signature drifted from stock native signature (family %s)", spec.library, spec.read, family)
 			}
 		}
-		for _, cand := range bs.callables[spec.write] {
-			if cand.file == spec.library && !callableMatchesSignature(cand, spec.writeParams, spec.writeReturn) {
+		for _, cand := range bs.Callables[spec.write] {
+			if cand.File == spec.library && !callableMatchesSignature(cand, spec.writeParams, spec.writeReturn) {
 				return fmt.Errorf("builtin intrinsic %s.%s signature drifted from stock native signature (family %s)", spec.library, spec.write, family)
 			}
 		}
@@ -240,7 +124,7 @@ func validateIntrinsics(bs *builtinSymbol) error {
 	return nil
 }
 
-func validateBuiltinScalars(bs *builtinSymbol) error {
+func validateBuiltinScalars(bs *loader.BuiltinSymbol) error {
 	if bs == nil {
 		return fmt.Errorf("builtin symbol is nil")
 	}
@@ -266,7 +150,7 @@ type emitCtx struct {
 	alloc         *alloc.Allocator
 	editor        *editorSnapshot
 	idx           *ProjectIndex
-	bs            *builtinSymbol
+	bs            *loader.BuiltinSymbol
 	unresolved    map[string]bool
 	file          string
 	assemblyTypes map[uint64]*wire.Msg

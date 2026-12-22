@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	wire "craftland/compiler/internal/compwire"
+	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/syntax"
 )
 
@@ -35,11 +36,11 @@ var collectionAPIs = map[string]collectionABI{
 		writeParams: []string{"Map<object, object>", "object", "object"}},
 }
 
-func callableMatchesSignature(cand callable, wantTypes []string, wantReturn string) bool {
-	if len(cand.params) != len(wantTypes) || cand.result != wantReturn {
+func callableMatchesSignature(cand loader.Callable, wantTypes []string, wantReturn string) bool {
+	if len(cand.Params) != len(wantTypes) || cand.Result != wantReturn {
 		return false
 	}
-	for i, p := range cand.params {
+	for i, p := range cand.Params {
 		if p.Type != wantTypes[i] || p.IsOut {
 			return false
 		}
@@ -47,11 +48,11 @@ func callableMatchesSignature(cand callable, wantTypes []string, wantReturn stri
 	return true
 }
 
-func collectionConstructorFits(typ string, target callable) bool {
+func collectionConstructorFits(typ string, target loader.Callable) bool {
 	family, _, _, ok := collectionTypes(typ)
 	// List.New supplies an untyped container. A read or clone of an
 	// existing List<object> keeps its object element type.
-	return ok && (family == "List" || family == "Map") && target.builtin && target.file == collectionAPIs[family].library && target.name == "New"
+	return ok && (family == "List" || family == "Map") && target.Builtin && target.File == collectionAPIs[family].library && target.Name == "New"
 }
 
 func (c *graphCtx) bindCollectionRead(n *syntax.Node) (collectionReadIR, bool) {
@@ -98,14 +99,14 @@ func (c *graphCtx) collectionAPIID(spec collectionABI, write bool) uint64 {
 	}
 	mirrorID := c.bs.APIsByFile[spec.library][name]
 	var sigID uint64
-	for _, cand := range c.bs.callables[name] {
-		if cand.file != spec.library {
+	for _, cand := range c.bs.Callables[name] {
+		if cand.File != spec.library {
 			continue
 		}
-		if !callableMatchesSignature(cand, wantTypes, wantReturn) || cand.apiID != mirrorID {
+		if !callableMatchesSignature(cand, wantTypes, wantReturn) || cand.APIID != mirrorID {
 			return 0
 		}
-		sigID = cand.apiID
+		sigID = cand.APIID
 	}
 	if sigID != 0 {
 		return sigID

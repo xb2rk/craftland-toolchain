@@ -46,6 +46,7 @@ import (
 
 	"craftland/compiler/internal/alloc"
 	wire "craftland/compiler/internal/compwire"
+	"craftland/compiler/internal/loader"
 )
 
 type carrierDescriptor struct {
@@ -155,7 +156,7 @@ func (r *carrierRegistry) enumLiteralKind(lit string) (string, bool) {
 // validatePins checks every pinned descriptor against the builtin
 // mirror, with the same fail-closed errors validateBuiltinScalars has
 // always produced.
-func (r *carrierRegistry) validatePins(bs *builtinSymbol) error {
+func (r *carrierRegistry) validatePins(bs *loader.BuiltinSymbol) error {
 	for _, d := range r.all {
 		if !d.hasPin {
 			continue

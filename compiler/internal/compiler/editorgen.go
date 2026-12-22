@@ -11,6 +11,7 @@ import (
 
 	"craftland/compiler/internal/alloc"
 	"craftland/compiler/internal/generation"
+	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/syntax"
 )
 
@@ -35,7 +36,7 @@ type editorSnapshot struct {
 	enumStorage      map[string]uint64
 	enumTypes        map[uint64]string
 	components       map[string]uint64
-	events           map[string]listenerSignature
+	events           map[string]loader.ListenerSignature
 	graphs           map[string]editorGraph
 	graphIDs         map[string]editorGraph
 	directory        string
@@ -89,7 +90,7 @@ func parseEditorSnapshot(ctx *generation.Context, data, library []byte, dir stri
 		types: map[string]uint64{}, reserved: map[uint64]bool{}, props: map[uint64]editorProperty{},
 		enums: map[string]map[string]alloc.EnumValue{}, enumBases: map[string]string{},
 		enumStorage: map[string]uint64{}, enumTypes: map[uint64]string{},
-		components: map[string]uint64{}, events: map[string]listenerSignature{},
+		components: map[string]uint64{}, events: map[string]loader.ListenerSignature{},
 		graphs: map[string]editorGraph{}, graphIDs: map[string]editorGraph{},
 	}
 	fi := indexFile(editorGenLibrary, string(library))
@@ -215,7 +216,7 @@ func parseEditorSnapshot(ctx *generation.Context, data, library []byte, dir stri
 			id := uint64(n.ID)
 			e.reserved[id] = true
 			d, found := declarations.events[n.Name]
-			if n.ID <= 0 || !found || e.events[editorSymbolSite(f.Path, n.Name)].id != 0 || eventNames[id] != "" {
+			if n.ID <= 0 || !found || e.events[editorSymbolSite(f.Path, n.Name)].ID != 0 || eventNames[id] != "" {
 				return nil, fmt.Errorf("unpaired EditorGen event %s (%d)", n.Name, n.ID)
 			}
 			for _, p := range d.Params {
@@ -223,7 +224,7 @@ func parseEditorSnapshot(ctx *generation.Context, data, library []byte, dir stri
 					return nil, fmt.Errorf("unpaired EditorGen parameter for %s", n.Name)
 				}
 			}
-			e.events[editorSymbolSite(f.Path, n.Name)] = listenerSignature{module: f.Path, id: id, params: d.Params, platform: d.Platform}
+			e.events[editorSymbolSite(f.Path, n.Name)] = loader.ListenerSignature{Module: f.Path, ID: id, Params: d.Params, Platform: d.Platform}
 			eventNames[id] = n.Name
 		}
 		for _, n := range f.Symbol.APIs {

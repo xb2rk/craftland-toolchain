@@ -10,6 +10,7 @@ import (
 
 	"craftland/compiler/contract"
 	"craftland/compiler/internal/blobcodec"
+	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/testenv"
 )
 
@@ -45,11 +46,11 @@ func TestBuiltinDiskCacheRoundTripCorruptAndKeyInvalidation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	payload, err := encodeBuiltinSymbol(fresh)
+	payload, err := loader.EncodeBuiltinSymbol(fresh)
 	if err != nil {
 		t.Fatal(err)
 	}
-	decoded, err := decodeBuiltinSymbol(payload)
+	decoded, err := loader.DecodeBuiltinSymbol(payload)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +99,7 @@ func TestBuiltinDiskCacheRoundTripCorruptAndKeyInvalidation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("rebuilt cache entry invalid: %v", err)
 	}
-	roundTrip, err := decodeBuiltinSymbol(gotPayload)
+	roundTrip, err := loader.DecodeBuiltinSymbol(gotPayload)
 	if err != nil || !reflect.DeepEqual(roundTrip, fresh) {
 		t.Fatalf("rebuilt cache decode differs: %v", err)
 	}
