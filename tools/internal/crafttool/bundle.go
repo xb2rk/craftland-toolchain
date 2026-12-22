@@ -1,0 +1,474 @@
+package crafttool
+
+import (
+	"archive/zip"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"flag"
+	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"io"
+	"io/fs"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"sort"
+	"strconv"
+	"strings"
+)
+
+// generatorVersion reads contract.GeneratorVersion from
+// compiler/contract/contract.go without importing the compiler
+// module (crafttool stays stdlib-only).
+func generatorVersion(root string) (string, error) {
+	fset := token.NewFileSet()
+	f, err := parser.ParseFile(fset, filepath.Join(root, "compiler", "contract", "contract.go"), nil, 0)
+	if err != nil {
+		return "", err
+	}
+	for _, decl := range f.Decls {
+		gd, ok := decl.(*ast.GenDecl)
+		if !ok || gd.Tok != token.CONST {
+			continue
+		}
+		for _, spec := range gd.Specs {
+			vs, ok := spec.(*ast.ValueSpec)
+			if !ok {
+				continue
+			}
+			for i, name := range vs.Names {
+				if name.Name != "GeneratorVersion" || i >= len(vs.Values) {
+					continue
+				}
+				lit, ok := vs.Values[i].(*ast.BasicLit)
+				if !ok {
+					continue
+				}
+				v, err := strconv.Unquote(lit.Value)
+				if err == nil && v != "" {
+					return v, nil
+				}
+			}
+		}
+	}
+	return "", errors.New("GeneratorVersion not found in compiler/contract/contract.go")
+}
+
+type bundleBinary struct {
+	stageName string // file name inside the bundle (without suffix)
+	pkg       string
+	ldflags   string
+}
+
+func cmdBundle(root string, args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("bundle", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	outDir := fs.String("out", "dist", "output directory (relative to repo root unless absolute)")
+	targetOS := fs.String("os", runtime.GOOS, "target GOOS")
+	targetArch := fs.String("arch", runtime.GOARCH, "target GOARCH")
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
+	if fs.NArg() != 0 {
+		fmt.Fprintf(stderr, "bundle: unexpected arguments: %s\n", strings.Join(fs.Args(), " "))
+		return 2
+	}
+	version, err := generatorVersion(root)
+	if err != nil {
+		fmt.Fprintf(stderr, "bundle: %v\n", err)
+		return 1
+	}
+	distRoot := *outDir
+	if !filepath.IsAbs(distRoot) {
+		distRoot = filepath.Join(root, distRoot)
+	}
+	bundleName := fmt.Sprintf("craftland-fccompiler-%s-%s-%s", version, *targetOS, *targetArch)
+	stageDir := filepath.Join(distRoot, bundleName)
+	if err := os.MkdirAll(stageDir, 0o755); err != nil {
+		fmt.Fprintf(stderr, "bundle: %v\n", err)
+		return 1
+	}
+	suffix := ""
+	if *targetOS == "windows" {
+		suffix = ".exe"
+	}
+	binaries := []bundleBinary{
+		{"fccompile_external", "./compiler/cmd/fccompiler", "-X craftland/compiler/internal/studiowrap.Version=" + version},
+		{"fccache", "./compiler/cmd/fccache", "-X main.version=" + version},
+	}
+	var sumLines []string
+	for _, b := range binaries {
+		stagePath := filepath.Join(stageDir, b.stageName+suffix)
+		fmt.Fprintf(stdout, "[bundle] build %s (%s)\n", b.stageName, b.pkg)
+		cmd := exec.Command("go", "build", "-trimpath", "-ldflags", b.ldflags, "-o", stagePath, b.pkg)
+		cmd.Dir = root
+		cmd.Stdout = stdout
+		cmd.Stderr = stderr
+		cmd.Env = append(os.Environ(), "GOOS="+*targetOS, "GOARCH="+*targetArch)
+		if err := cmd.Run(); err != nil {
+			fmt.Fprintf(stderr, "bundle: build %s: %v\n", b.stageName, err)
+			return 1
+		}
+		sum, err := fileSHA256(stagePath)
+		if err != nil {
+			fmt.Fprintf(stderr, "bundle: %v\n", err)
+			return 1
+		}
+		sumLines = append(sumLines, fmt.Sprintf("%s  %s%s", sum, b.stageName, suffix))
+	}
+	sort.Strings(sumLines)
+	checksums := strings.Join(sumLines, "\n") + "\n"
+	if err := os.WriteFile(filepath.Join(stageDir, "checksums.sha256"), []byte(checksums), 0o644); err != nil {
+		fmt.Fprintf(stderr, "bundle: %v\n", err)
+		return 1
+	}
+	if err := os.WriteFile(filepath.Join(stageDir, "VERSION.txt"), []byte(version+"\n"), 0o644); err != nil {
+		fmt.Fprintf(stderr, "bundle: %v\n", err)
+		return 1
+	}
+	if err := os.WriteFile(filepath.Join(stageDir, "install-slot.ps1"), []byte(installSlotPS1), 0o644); err != nil {
+		fmt.Fprintf(stderr, "bundle: %v\n", err)
+		return 1
+	}
+	if err := os.WriteFile(filepath.Join(stageDir, "uninstall-slot.ps1"), []byte(uninstallSlotPS1), 0o644); err != nil {
+		fmt.Fprintf(stderr, "bundle: %v\n", err)
+		return 1
+	}
+	zipPath := filepath.Join(distRoot, bundleName+".zip")
+	if err := zipDir(stageDir, zipPath); err != nil {
+		fmt.Fprintf(stderr, "bundle: %v\n", err)
+		return 1
+	}
+	sum, err := fileSHA256(zipPath)
+	if err != nil {
+		fmt.Fprintf(stderr, "bundle: %v\n", err)
+		return 1
+	}
+	fmt.Fprintf(stdout, "[bundle] %s\n[bundle] sha256 %s\n", zipPath, sum)
+	fmt.Fprintln(stdout, "[bundle] install with: crafttool install --from "+zipPath)
+	return 0
+}
+
+func fileSHA256(path string) (string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+func zipDir(dir, zipPath string) error {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return err
+	}
+	out, err := os.Create(zipPath)
+	if err != nil {
+		return err
+	}
+	defer out.Close()
+	zw := zip.NewWriter(out)
+	defer zw.Close()
+	for _, e := range entries {
+		if e.IsDir() {
+			continue
+		}
+		if err := addZipFile(zw, dir, e.Name()); err != nil {
+			return err
+		}
+	}
+	return zw.Close()
+}
+
+func addZipFile(zw *zip.Writer, dir, name string) error {
+	f, err := os.Open(filepath.Join(dir, name))
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	w, err := zw.Create(name)
+	if err != nil {
+		return err
+	}
+	_, err = io.Copy(w, f)
+	return err
+}
+
+// verifyChecksumsInDir verifies every file listed in
+// dir/checksums.sha256 (sha256sum format). A missing checksums file
+// is not an error.
+func verifyChecksumsInDir(dir string) error {
+	data, err := os.ReadFile(filepath.Join(dir, "checksums.sha256"))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	for _, line := range strings.Split(strings.TrimSpace(string(data)), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) != 2 {
+			continue
+		}
+		got, err := fileSHA256(filepath.Join(dir, fields[1]))
+		if err != nil {
+			return fmt.Errorf("checksum %s: %w", fields[1], err)
+		}
+		if got != fields[0] {
+			return fmt.Errorf("checksum mismatch for %s: got %s want %s", fields[1], got, fields[0])
+		}
+	}
+	return nil
+}
+
+func defaultSlotDir() string {
+	local := os.Getenv("LOCALAPPDATA")
+	if local == "" {
+		return ""
+	}
+	return filepath.Join(local, "Programs", "Craftland Studio", "resources", "LocalData", "Utilities", "UGCLanguage", "release")
+}
+
+func cmdInstall(root string, args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("install", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	from := fs.String("from", "", "bundle zip, bundle directory, or fccompiler binary to install")
+	slot := fs.String("slot", defaultSlotDir(), "Studio compiler slot directory")
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
+	if fs.NArg() != 0 || *from == "" {
+		fmt.Fprintln(stderr, "install: usage: crafttool install --from <zip|dir|binary> [--slot <dir>]")
+		return 2
+	}
+	if *slot == "" {
+		fmt.Fprintln(stderr, "install: cannot determine Studio slot dir (LOCALAPPDATA unset); pass --slot")
+		return 1
+	}
+	candidate, cleanup, err := resolveCandidate(*from)
+	if err != nil {
+		fmt.Fprintf(stderr, "install: %v\n", err)
+		return 1
+	}
+	defer cleanup()
+	if err := swapInstall(*slot, candidate); err != nil {
+		fmt.Fprintf(stderr, "install: %v\n", err)
+		return 1
+	}
+	fmt.Fprintf(stdout, "[install] fccompiler installed into %s\n", filepath.Join(*slot, "fccompile_external.exe"))
+	fmt.Fprintln(stdout, "[install] rollback: crafttool uninstall (restores fccompile_external.real.exe)")
+	return 0
+}
+
+// resolveCandidate locates the fccompiler binary inside a bundle zip,
+// a bundle directory, or a direct binary path, verifying checksums
+// when a checksums.sha256 manifest is present.
+func resolveCandidate(from string) (string, func(), error) {
+	st, err := os.Stat(from)
+	if err != nil {
+		return "", nil, err
+	}
+	noop := func() {}
+	if !st.IsDir() && strings.HasSuffix(strings.ToLower(from), ".zip") {
+		dir, err := os.MkdirTemp("", "fcbundle-*")
+		if err != nil {
+			return "", nil, err
+		}
+		cleanup := func() { os.RemoveAll(dir) }
+		r, err := zip.OpenReader(from)
+		if err != nil {
+			cleanup()
+			return "", nil, err
+		}
+		defer r.Close()
+		for _, f := range r.File {
+			if f.FileInfo().IsDir() {
+				continue
+			}
+			if err := extractZipEntry(f, filepath.Join(dir, filepath.Base(f.Name))); err != nil {
+				cleanup()
+				return "", nil, err
+			}
+		}
+		bin, err := candidateInDir(dir)
+		if err != nil {
+			cleanup()
+			return "", nil, err
+		}
+		return bin, cleanup, nil
+	}
+	if st.IsDir() {
+		bin, err := candidateInDir(from)
+		if err != nil {
+			return "", nil, err
+		}
+		return bin, noop, nil
+	}
+	return from, noop, nil
+}
+
+func candidateInDir(dir string) (string, error) {
+	if err := verifyChecksumsInDir(dir); err != nil {
+		return "", err
+	}
+	for _, name := range []string{"fccompile_external.exe", "fccompile_external", "fccompiler.exe", "fccompiler"} {
+		p := filepath.Join(dir, name)
+		if st, err := os.Stat(p); err == nil && !st.IsDir() {
+			return p, nil
+		}
+	}
+	return "", fmt.Errorf("no fccompiler binary found in %s", dir)
+}
+
+func extractZipEntry(f *zip.File, dst string) error {
+	rc, err := f.Open()
+	if err != nil {
+		return err
+	}
+	defer rc.Close()
+	out, err := os.Create(dst)
+	if err != nil {
+		return err
+	}
+	defer out.Close()
+	_, err = io.Copy(out, rc)
+	return err
+}
+
+// swapInstall backs up the stock slot binary once (to
+// fccompile_external.real.exe) and copies candidate into the slot.
+func swapInstall(slotDir, candidate string) error {
+	if st, err := os.Stat(slotDir); err != nil || !st.IsDir() {
+		return fmt.Errorf("slot dir %s not found (pass --slot)", slotDir)
+	}
+	slot := filepath.Join(slotDir, "fccompile_external.exe")
+	backup := filepath.Join(slotDir, "fccompile_external.real.exe")
+	if _, err := os.Stat(backup); errors.Is(err, fs.ErrNotExist) {
+		if _, err := os.Stat(slot); err == nil {
+			if err := os.Rename(slot, backup); err != nil {
+				return fmt.Errorf("backup stock: %w", err)
+			}
+		}
+	}
+	tmp := slot + ".tmp-install"
+	if err := copyFile(candidate, tmp, 0o755); err != nil {
+		return fmt.Errorf("stage candidate: %w", err)
+	}
+	if err := os.Rename(tmp, slot); err != nil {
+		os.Remove(tmp)
+		return fmt.Errorf("install candidate: %w", err)
+	}
+	return nil
+}
+
+func restoreUninstall(slotDir string) error {
+	slot := filepath.Join(slotDir, "fccompile_external.exe")
+	backup := filepath.Join(slotDir, "fccompile_external.real.exe")
+	if _, err := os.Stat(backup); err != nil {
+		return fmt.Errorf("no stock backup at %s; nothing to restore", backup)
+	}
+	if err := os.Remove(slot); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return os.Rename(backup, slot)
+}
+
+func copyFile(src, dst string, perm os.FileMode) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	out, err := os.OpenFile(dst, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, perm)
+	if err != nil {
+		return err
+	}
+	defer out.Close()
+	_, err = io.Copy(out, in)
+	return err
+}
+
+func cmdUninstall(root string, args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("uninstall", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	slot := fs.String("slot", defaultSlotDir(), "Studio compiler slot directory")
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
+	if fs.NArg() != 0 {
+		fmt.Fprintf(stderr, "uninstall: unexpected arguments: %s\n", strings.Join(fs.Args(), " "))
+		return 2
+	}
+	if *slot == "" {
+		fmt.Fprintln(stderr, "uninstall: cannot determine Studio slot dir (LOCALAPPDATA unset); pass --slot")
+		return 1
+	}
+	if err := restoreUninstall(*slot); err != nil {
+		fmt.Fprintf(stderr, "uninstall: %v\n", err)
+		return 1
+	}
+	fmt.Fprintf(stdout, "[uninstall] stock compiler restored in %s\n", *slot)
+	return 0
+}
+
+const installSlotPS1 = `# Installs the bundled fccompiler into the Craftland Studio compiler slot.
+# Verifies SHA-256 checksums, backs up the stock binary once, then swaps.
+param(
+  [string]$BundleDir = $PSScriptRoot,
+  [string]$SlotDir = (Join-Path $env:LOCALAPPDATA "Programs\Craftland Studio\resources\LocalData\Utilities\UGCLanguage\release")
+)
+$ErrorActionPreference = "Stop"
+$slot = Join-Path $SlotDir "fccompile_external.exe"
+$backup = Join-Path $SlotDir "fccompile_external.real.exe"
+$sumFile = Join-Path $BundleDir "checksums.sha256"
+if (Test-Path $sumFile) {
+  foreach ($line in Get-Content $sumFile) {
+    if ($line -match '^([0-9a-f]{64})\s+(.+)$') {
+      $want = $Matches[1]; $name = $Matches[2].Trim()
+      $path = Join-Path $BundleDir $name
+      $got = (Get-FileHash -Algorithm SHA256 -Path $path).Hash.ToLower()
+      if ($got -ne $want) { throw "checksum mismatch for $name" }
+    }
+  }
+}
+$candidate = Join-Path $BundleDir "fccompile_external.exe"
+if (-not (Test-Path $candidate)) { throw "bundle binary not found: $candidate" }
+if (-not (Test-Path $backup) -and (Test-Path $slot)) {
+  Move-Item $slot $backup
+  Write-Host "stock backed up to $backup"
+}
+Copy-Item $candidate $slot -Force
+Write-Host "installed fccompiler into $slot"
+Write-Host "rollback: run uninstall-slot.ps1"
+`
+
+const uninstallSlotPS1 = `# Restores the backed-up stock compiler into the Studio slot.
+param(
+  [string]$SlotDir = (Join-Path $env:LOCALAPPDATA "Programs\Craftland Studio\resources\LocalData\Utilities\UGCLanguage\release")
+)
+$ErrorActionPreference = "Stop"
+$slot = Join-Path $SlotDir "fccompile_external.exe"
+$backup = Join-Path $SlotDir "fccompile_external.real.exe"
+if (-not (Test-Path $backup)) { throw "no stock backup at $backup; nothing to restore" }
+Remove-Item $slot -Force -ErrorAction SilentlyContinue
+Move-Item $backup $slot
+Write-Host "restored stock compiler at $slot"
+`
