@@ -106,7 +106,6 @@ var equivSnippets = map[string]string{
 	"modify":                "graph G { func f() { x = 1; x += 2; x++; } }",
 	"funcpoint":             "graph G { func f() { x = func() string { return \"\"; }; } }",
 	"generic-vs-less":       "graph G { func f() { if a < b > c { } } }",
-	"generic-call":          "graph G { func f() { var x = a<List<int>>(1); } }",
 	"generic2":              "graph G { func f() { var x = a.b<int>(1); } }",
 	"generic3":              "graph G { func f() { var x = a<int>; } }",
 	"braces-empty":          "graph G { func f() { var a = {}; } }",
@@ -140,6 +139,14 @@ var equivSnippets = map[string]string{
 	"entity-type":           "graph G { func f() { var e entity<Player>; } }",
 }
 
+// ambiguousSnippets are inputs both readings of which complete
+// cleanly (genuinely ambiguous under the grammar): the hand parser
+// resolves them by alternative order, ANTLR by simulation priority,
+// so only accept/reject agreement is asserted for these.
+var ambiguousSnippets = map[string]string{
+	"generic-call": "graph G { func f() { var x = a<List<int>>(1); } }",
+}
+
 func runEquiv(t *testing.T, items map[string]string, files []string) {
 	t.Helper()
 	var failures []string
@@ -171,6 +178,13 @@ func runEquiv(t *testing.T, items map[string]string, files []string) {
 func TestHandParserMatchesANTLRFixtures(t *testing.T) {
 	files := collectSources(t, []string{filepath.Join("..", "..", "testdata", "fixtures")})
 	runEquiv(t, equivSnippets, files)
+	for name, src := range ambiguousSnippets {
+		_, wantErrs := antlrParse(src)
+		_, gotErrs := handParse(src)
+		if (wantErrs > 0) != (gotErrs > 0) {
+			t.Fatalf("ambiguous snippet %s: accept mismatch antlrErrs=%d handErrs=%d", name, wantErrs, gotErrs)
+		}
+	}
 	t.Logf("fixtures+snippets equal (%d files, %d snippets)", len(files), len(equivSnippets))
 }
 
