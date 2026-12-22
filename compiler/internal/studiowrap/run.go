@@ -2,6 +2,8 @@ package studiowrap
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"io"
 	"os"
@@ -556,10 +558,38 @@ func sameLocalPath(a, b string) bool {
 	return strings.EqualFold(filepath.Clean(a), filepath.Clean(b))
 }
 
+func fileSHA256Hex(path string) (string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
 func findStockCompiler(exeDir string) string {
+	// Never delegate to ourselves: after a multi-name install the
+	// sibling slot files (fccompile.exe, fccompile_external_OB56.exe)
+	// may be this same binary, so candidates matching the running
+	// executable's hash are skipped.
+	ownHash := ""
+	if own, err := os.Executable(); err == nil {
+		ownHash, _ = fileSHA256Hex(own)
+	}
+	isSelf := func(path string) bool {
+		if ownHash == "" {
+			return false
+		}
+		h, err := fileSHA256Hex(path)
+		return err == nil && h == ownHash
+	}
 	for _, name := range []string{"fccompile_external.real.exe", "fccompile_external_OB56.exe", "fccompile.exe"} {
 		path := filepath.Join(exeDir, name)
-		if info, err := os.Stat(path); err == nil && !info.IsDir() {
+		if info, err := os.Stat(path); err == nil && !info.IsDir() && !isSelf(path) {
 			return path
 		}
 	}
@@ -574,8 +604,9 @@ func findStockCompiler(exeDir string) string {
 			continue
 		}
 		hashPart := name[len("fccompile_external_") : len("fccompile_external_")+8]
-		if isLowerHex8(hashPart) {
-			return filepath.Join(exeDir, name)
+		candidate := filepath.Join(exeDir, name)
+		if isLowerHex8(hashPart) && !isSelf(candidate) {
+			return candidate
 		}
 	}
 	return ""

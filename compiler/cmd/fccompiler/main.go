@@ -7,9 +7,11 @@
 // output tree plus a proof report.
 //
 // Slot mode is selected when argv carries any Studio flag
-// (-i/-o/-e/-s/-g/-bnd) or when the binary itself is named like the
-// slot file (fccompile_external*): an installed slot binary must be
-// indistinguishable from stock, including -ver/-h delegation.
+// (-i/-o/-e/-s/-g/-bnd) or when the binary itself carries a slot
+// file name (fccompile.exe / fccompile_external*): an installed
+// slot binary must be indistinguishable from stock, including
+// -ver/-h delegation. The dev binary is named fccompiler (no
+// underscore), which never matches the slot rule.
 package main
 
 import (
@@ -36,7 +38,8 @@ func run(argv0 string, args []string, stdout, stderr io.Writer) int {
 // slot: the executable carries the slot file name, or argv contains
 // any Studio compiler flag (as a bare token or -flag=value form).
 func isSlotInvocation(argv0 string, args []string) bool {
-	if strings.HasPrefix(filepath.Base(argv0), "fccompile_external") {
+	base := filepath.Base(argv0)
+	if base == "fccompile.exe" || strings.HasPrefix(base, "fccompile_") {
 		return true
 	}
 	for _, a := range args {

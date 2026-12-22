@@ -350,42 +350,64 @@ func extractZipEntry(f *zip.File, dst string) error {
 	return err
 }
 
-// swapInstall backs up the stock slot binary once (to
-// fccompile_external.real.exe) and copies candidate into the slot.
+// slotNames are the file names Studio may invoke the compiler by:
+// the generic slot, the plain name, and the OB56 dialect name. The
+// unified binary is installed under all of them (each backed up once
+// to its .real.exe sibling) so every invocation path lands on it.
+var slotNames = []string{"fccompile_external.exe", "fccompile.exe", "fccompile_external_OB56.exe"}
+
+func slotBackupName(name string) string {
+	return strings.TrimSuffix(name, ".exe") + ".real.exe"
+}
+
+// swapInstall backs up each stock slot binary once (to its .real.exe
+// sibling) and copies candidate into every slot name.
 func swapInstall(slotDir, candidate string) error {
 	if st, err := os.Stat(slotDir); err != nil || !st.IsDir() {
 		return fmt.Errorf("slot dir %s not found (pass --slot)", slotDir)
 	}
-	slot := filepath.Join(slotDir, "fccompile_external.exe")
-	backup := filepath.Join(slotDir, "fccompile_external.real.exe")
-	if _, err := os.Stat(backup); errors.Is(err, fs.ErrNotExist) {
-		if _, err := os.Stat(slot); err == nil {
-			if err := os.Rename(slot, backup); err != nil {
-				return fmt.Errorf("backup stock: %w", err)
+	for _, name := range slotNames {
+		slot := filepath.Join(slotDir, name)
+		backup := filepath.Join(slotDir, slotBackupName(name))
+		if _, err := os.Stat(backup); errors.Is(err, fs.ErrNotExist) {
+			if _, err := os.Stat(slot); err == nil {
+				if err := os.Rename(slot, backup); err != nil {
+					return fmt.Errorf("backup %s: %w", name, err)
+				}
 			}
 		}
-	}
-	tmp := slot + ".tmp-install"
-	if err := copyFile(candidate, tmp, 0o755); err != nil {
-		return fmt.Errorf("stage candidate: %w", err)
-	}
-	if err := os.Rename(tmp, slot); err != nil {
-		os.Remove(tmp)
-		return fmt.Errorf("install candidate: %w", err)
+		tmp := slot + ".tmp-install"
+		if err := copyFile(candidate, tmp, 0o755); err != nil {
+			return fmt.Errorf("stage %s: %w", name, err)
+		}
+		if err := os.Rename(tmp, slot); err != nil {
+			os.Remove(tmp)
+			return fmt.Errorf("install %s: %w", name, err)
+		}
 	}
 	return nil
 }
 
 func restoreUninstall(slotDir string) error {
-	slot := filepath.Join(slotDir, "fccompile_external.exe")
-	backup := filepath.Join(slotDir, "fccompile_external.real.exe")
-	if _, err := os.Stat(backup); err != nil {
-		return fmt.Errorf("no stock backup at %s; nothing to restore", backup)
+	restored := 0
+	for _, name := range slotNames {
+		slot := filepath.Join(slotDir, name)
+		backup := filepath.Join(slotDir, slotBackupName(name))
+		if _, err := os.Stat(backup); err != nil {
+			continue
+		}
+		if err := os.Remove(slot); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		if err := os.Rename(backup, slot); err != nil {
+			return err
+		}
+		restored++
 	}
-	if err := os.Remove(slot); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
+	if restored == 0 {
+		return fmt.Errorf("no stock backup in %s; nothing to restore", slotDir)
 	}
-	return os.Rename(backup, slot)
+	return nil
 }
 
 func copyFile(src, dst string, perm os.FileMode) error {
@@ -436,8 +458,7 @@ param(
   [string]$SlotDir = (Join-Path $env:LOCALAPPDATA "Programs\Craftland Studio\resources\LocalData\Utilities\UGCLanguage\release")
 )
 $ErrorActionPreference = "Stop"
-$slot = Join-Path $SlotDir "fccompile_external.exe"
-$backup = Join-Path $SlotDir "fccompile_external.real.exe"
+$names = @("fccompile_external.exe", "fccompile.exe", "fccompile_external_OB56.exe")
 $sumFile = Join-Path $BundleDir "checksums.sha256"
 if (Test-Path $sumFile) {
   foreach ($line in Get-Content $sumFile) {
@@ -451,12 +472,16 @@ if (Test-Path $sumFile) {
 }
 $candidate = Join-Path $BundleDir "fccompile_external.exe"
 if (-not (Test-Path $candidate)) { throw "bundle binary not found: $candidate" }
-if (-not (Test-Path $backup) -and (Test-Path $slot)) {
-  Move-Item $slot $backup
-  Write-Host "stock backed up to $backup"
+foreach ($n in $names) {
+  $slot = Join-Path $SlotDir $n
+  $backup = Join-Path $SlotDir ($n -replace '\.exe$', '.real.exe')
+  if (-not (Test-Path $backup) -and (Test-Path $slot)) {
+    Move-Item $slot $backup
+    Write-Host "stock backed up: $backup"
+  }
+  Copy-Item $candidate $slot -Force
 }
-Copy-Item $candidate $slot -Force
-Write-Host "installed fccompiler into $slot"
+Write-Host "installed fccompiler into $SlotDir (all slot names)"
 Write-Host "rollback: run uninstall-slot.ps1"
 `
 
@@ -465,10 +490,17 @@ param(
   [string]$SlotDir = (Join-Path $env:LOCALAPPDATA "Programs\Craftland Studio\resources\LocalData\Utilities\UGCLanguage\release")
 )
 $ErrorActionPreference = "Stop"
-$slot = Join-Path $SlotDir "fccompile_external.exe"
-$backup = Join-Path $SlotDir "fccompile_external.real.exe"
-if (-not (Test-Path $backup)) { throw "no stock backup at $backup; nothing to restore" }
-Remove-Item $slot -Force -ErrorAction SilentlyContinue
-Move-Item $backup $slot
-Write-Host "restored stock compiler at $slot"
+$names = @("fccompile_external.exe", "fccompile.exe", "fccompile_external_OB56.exe")
+$restored = 0
+foreach ($n in $names) {
+  $slot = Join-Path $SlotDir $n
+  $backup = Join-Path $SlotDir ($n -replace '\.exe$', '.real.exe')
+  if (Test-Path $backup) {
+    Remove-Item $slot -Force -ErrorAction SilentlyContinue
+    Move-Item $backup $slot
+    $restored++
+  }
+}
+if ($restored -eq 0) { throw "no stock backup found in $SlotDir; nothing to restore" }
+Write-Host "restored stock compiler in $SlotDir"
 `
