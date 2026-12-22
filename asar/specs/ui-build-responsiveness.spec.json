@@ -1,0 +1,52 @@
+{
+  "id": "ui-build-responsiveness",
+  "title": "Build responsiveness: yield to the UI thread between _OnBuild export phases and chunk the SaveProject file loop (await every 50 files) so the editor stays clickable and cancel is honored between phases instead of freezing for whole synchronous exports.",
+  "risk": "low",
+  "files": [
+    {
+      "path": "js/common~ED.c1b881f8.js",
+      "replacements": [
+        {
+          "find": "if(this.promiseWaitSave.length=0,this.onEvtProjectBeforeSave.Fire(e),await Promise.all(this.promiseWaitSave),this.projectFiles={},this.fileDictByID.forEach(((e,t)=>{this.projectFiles[t]=e.path,e.IsDirty()?e.getSystemRStat()||(this.SaveGFile(e),p.Z.DirtyGFiles.delete(e)):this.SaveGFile(e)})),this.saveProjectInfo(),p.Z.DirtyGFiles.size>0)for(const r of[...p.Z.DirtyGFiles]){",
+          "replace": "this.promiseWaitSave.length=0;try{this.onEvtProjectBeforeSave.Fire(e)}catch(i){}await Promise.all(this.promiseWaitSave);this.projectFiles={};{let _i=0;for(const [t,e] of this.fileDictByID){this.projectFiles[t]=e.path;try{e.IsDirty()?e.getSystemRStat()||(this.SaveGFile(e),p.Z.DirtyGFiles.delete(e)):this.SaveGFile(e)}catch(i){}if(++_i%50===0)await new Promise((e=>setTimeout(e,0)));}}this.saveProjectInfo();if(p.Z.DirtyGFiles.size>0)for(const r of[...p.Z.DirtyGFiles]){",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "js/common~.070a6b7d.js",
+      "replacements": [
+        {
+          "find": ",X)try{if(this.isCanceled)return c.C2;const e=f&&!Ce,",
+          "replace": ",X)try{await new Promise((e=>setTimeout(e,0)));if(this.isCanceled)return c.C2;const e=f&&!Ce,",
+          "count": 1
+        },
+        {
+          "find": "if(z||v){const e=f&&!Ce;if(se=await i.WrapSpan(t,\"exportMainScene\"",
+          "replace": "if(z||v){const e=f&&!Ce;await new Promise((e=>setTimeout(e,0)));if(se=await i.WrapSpan(t,\"exportMainScene\"",
+          "count": 1
+        },
+        {
+          "find": "if($||v){if(se=await i.WrapSpan(t,\"modExport\"",
+          "replace": "if($||v){await new Promise((e=>setTimeout(e,0)));if(se=await i.WrapSpan(t,\"modExport\"",
+          "count": 1
+        },
+        {
+          "find": "if(J){if(se=await i.WrapSpan(t,\"exportUI\"",
+          "replace": "if(J){await new Promise((e=>setTimeout(e,0)));if(se=await i.WrapSpan(t,\"exportUI\"",
+          "count": 1
+        },
+        {
+          "find": "if(Z&&(se=await i.WrapSpan(t,\"locExport\",(()=>ue.Export())),se!=c.rW))return se;",
+          "replace": "if(Z){await new Promise((e=>setTimeout(e,0)));if(se=await i.WrapSpan(t,\"locExport\",(()=>ue.Export())),se!=c.rW)return se}",
+          "count": 1
+        },
+        {
+          "find": "{let e=(0,j.Q)(r,.9-De,De);if(se=await i.WrapSpan(t,\"resourceExport\"",
+          "replace": "{let e=(0,j.Q)(r,.9-De,De);await new Promise((e=>setTimeout(e,0)));if(se=await i.WrapSpan(t,\"resourceExport\"",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

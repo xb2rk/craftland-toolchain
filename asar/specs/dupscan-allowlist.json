@@ -426,6 +426,27 @@
       "findSha256": "49e8dd5b9be742e773b105b4e0b771dc0a13a2dbb99b4e4fdb06446ccbc4582a",
       "candidateChunk": "name:editorview",
       "reason": "candidate shares only the title-close literal (generic Dialog close button); ProjectLoading header copies exist only in common~ED/common~LG and are both patched"
+    },
+    {
+      "specId": "ui-layout-autosave",
+      "path": "name:gameview",
+      "findSha256": "733ba2e0ce2c0f4462e5ff973f3af35fb6c7889c400e3e8abca3bfc59952e441",
+      "candidateChunk": "name:debugView",
+      "reason": "debugView occurrence is the debug-window layout/view code sharing only the GamePerformance literal; fc-gameview-layout persistence targets the GameView root only"
+    },
+    {
+      "specId": "ui-build-responsiveness",
+      "path": "js/common~.070a6b7d.js",
+      "findSha256": "0eea2a5b5f777c0236e73593ab37f0c3d44144b8b4504d0420dfd0ab34ec49f3",
+      "candidateChunk": "chunk:8734",
+      "reason": "8734 occurrence is the item-bytes resource exporter, not the _OnBuild resourceExport phase; yield targets the 070 build pipeline only"
+    },
+    {
+      "specId": "ui-build-responsiveness",
+      "path": "js/common~.070a6b7d.js",
+      "findSha256": "0eea2a5b5f777c0236e73593ab37f0c3d44144b8b4504d0420dfd0ab34ec49f3",
+      "candidateChunk": "chunk:6867",
+      "reason": "common~E occurrence is the timeline exporter resourceExports field, not the _OnBuild resourceExport phase; yield targets the 070 build pipeline only"
     }
   ]
 }
