@@ -12,6 +12,7 @@ import (
 
 	"craftland/compiler/contract"
 	"craftland/compiler/internal/emit"
+	"craftland/compiler/internal/incremental"
 	"craftland/compiler/internal/syntax"
 	"craftland/compiler/internal/testenv"
 )
@@ -32,18 +33,18 @@ func TestProjectFullAndIncrementalAcrossWorkers(t *testing.T) {
 	assets = filepath.Join(work, "Assets")
 	before := loadInputsAt(t, work, editorGen, compilerPath, toolchainDir)
 	baseCache := t.TempDir()
-	compile := func(t *testing.T, in contract.PreparedInputs, workers int, cacheDir, label string) (contract.VerifiedBundle, l2GraphCacheStats) {
+	compile := func(t *testing.T, in contract.PreparedInputs, workers int, cacheDir, label string) (contract.VerifiedBundle, incremental.GraphStats) {
 		t.Helper()
 		b := NewBackend()
 		if cacheDir != "" {
-			b.graphCache = openL2GraphCache(openParseCache(cacheDir))
+			b.graphCache = incremental.OpenGraphCache(incremental.OpenParseCache(cacheDir))
 		}
 		start := time.Now()
 		bundle, err := b.Compile(context.Background(), in, contract.CompileOptions{Workers: workers, ParseCacheDir: cacheDir})
 		if err != nil {
 			t.Fatalf("%s workers=%d: %v (%+v)", label, workers, err, bundle.Diagnostics)
 		}
-		stats := b.graphCache.stats()
+		stats := b.graphCache.Stats()
 		t.Logf("%s workers=%d files=%d elapsed=%s L2=%+v", label, workers, len(bundle.Files), time.Since(start).Round(time.Millisecond), stats)
 		return bundle, stats
 	}

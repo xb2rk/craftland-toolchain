@@ -8,6 +8,7 @@ import (
 
 	"craftland/compiler/contract"
 	"craftland/compiler/internal/emit"
+	"craftland/compiler/internal/incremental"
 	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/snapshot"
 	"craftland/compiler/internal/testenv"
@@ -86,7 +87,7 @@ func BenchmarkIndexHermeticMiniParseCacheWarm(b *testing.B) {
 		b.Fatal(err)
 	}
 	assets := filepath.Join(root, "compiler", "testdata", "fixtures", "mini", "Assets")
-	cache := openParseCache(b.TempDir())
+	cache := incremental.OpenParseCache(b.TempDir())
 	scope := "hermetic-test-1.0"
 	if _, err := buildProjectIndexCached(context.Background(), assets, true, nil, 4, cache, scope); err != nil {
 		b.Fatal(err)

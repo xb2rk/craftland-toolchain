@@ -36,6 +36,7 @@ compiler/
    ├─ parallel/              # worker pool tất định không mang type compiler (D-047)
    ├─ bind/                  # graph bind + lowering + symbol phase (GraphCtx/BoundGraph, V2-3e-3b)
    ├─ emit/                  # assembly + bundle emission (EmitCtx/Builder/GenerateBundle/Profile, V2-4b)
+   ├─ incremental/           # L1 parse cache + L2 per-graph cache (V2-5); implements emit.GraphCache directly
    ├─ compiler/              # pipeline: index, L1/L2 cache, emit/bundle assembly, manifest, api (emit zone move ở V2-4)
    └─ validate/              # validator độc lập (không import compiler/emit)
 ```

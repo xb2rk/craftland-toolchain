@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"craftland/compiler/contract"
+	"craftland/compiler/internal/incremental"
 	"craftland/compiler/internal/syntax"
 )
 
@@ -20,14 +21,14 @@ func TestParseCacheOnlyReparsesChangedFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	cacheDir := t.TempDir()
-	cache := openParseCache(cacheDir)
+	cache := incremental.OpenParseCache(cacheDir)
 	scope := "hermetic-test-1.0"
 	ctx := context.Background()
 
 	if _, err := buildProjectIndexCached(ctx, assets, true, nil, 2, cache, scope); err != nil {
 		t.Fatal(err)
 	}
-	first := cache.stats()
+	first := cache.Stats()
 	if first.Misses != 5 || first.Hits != 0 || first.Stores != 5 {
 		t.Fatalf("first build stats = %+v, want 5 misses/stores", first)
 	}
@@ -36,7 +37,7 @@ func TestParseCacheOnlyReparsesChangedFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	second := cache.stats()
+	second := cache.Stats()
 	if second.Hits-first.Hits != 5 || second.Misses-first.Misses != 0 {
 		t.Fatalf("warm build delta = hits %d misses %d, want 5/0", second.Hits-first.Hits, second.Misses-first.Misses)
 	}
@@ -54,7 +55,7 @@ func TestParseCacheOnlyReparsesChangedFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	third := cache.stats()
+	third := cache.Stats()
 	if third.Hits-second.Hits != 4 || third.Misses-second.Misses != 1 {
 		t.Fatalf("warm-edit delta = hits %d misses %d, want 4/1", third.Hits-second.Hits, third.Misses-second.Misses)
 	}
@@ -71,11 +72,11 @@ func TestParseCacheOnlyReparsesChangedFile(t *testing.T) {
 	}
 
 	// A different dialect/scope must never serve entries from another dialect.
-	missesBefore := cache.stats().Misses
+	missesBefore := cache.Stats().Misses
 	if _, err := buildProjectIndexCached(ctx, assets, true, nil, 1, cache, "other-dialect"); err != nil {
 		t.Fatal(err)
 	}
-	if got := cache.stats().Misses - missesBefore; got != 5 {
+	if got := cache.Stats().Misses - missesBefore; got != 5 {
 		t.Fatalf("cross-dialect misses = %d, want 5", got)
 	}
 }
@@ -84,7 +85,7 @@ func TestParseCacheCorruptEntryRemovedAndRebuilt(t *testing.T) {
 	root := hermeticRepoRoot(t)
 	assets := filepath.Join(root, "compiler", "testdata", "fixtures", "mini", "Assets")
 	cacheDir := t.TempDir()
-	cache := openParseCache(cacheDir)
+	cache := incremental.OpenParseCache(cacheDir)
 	scope := "hermetic-test-1.0"
 	ctx := context.Background()
 	if _, err := buildProjectIndexCached(ctx, assets, true, nil, 2, cache, scope); err != nil {
@@ -97,19 +98,19 @@ func TestParseCacheCorruptEntryRemovedAndRebuilt(t *testing.T) {
 	if err := os.WriteFile(entries[0], []byte("corrupt"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	before := cache.stats()
+	before := cache.Stats()
 	if _, err := buildProjectIndexCached(ctx, assets, true, nil, 2, cache, scope); err != nil {
 		t.Fatal(err)
 	}
-	after := cache.stats()
+	after := cache.Stats()
 	if after.Hits-before.Hits != 4 || after.Misses-before.Misses != 1 {
 		t.Fatalf("corrupt rebuild delta = hits %d misses %d, want 4/1", after.Hits-before.Hits, after.Misses-before.Misses)
 	}
-	before = cache.stats()
+	before = cache.Stats()
 	if _, err := buildProjectIndexCached(ctx, assets, true, nil, 2, cache, scope); err != nil {
 		t.Fatal(err)
 	}
-	final := cache.stats()
+	final := cache.Stats()
 	if final.Hits-before.Hits != 5 || final.Misses-before.Misses != 0 {
 		t.Fatalf("post-rebuild delta = hits %d misses %d, want 5/0", final.Hits-before.Hits, final.Misses-before.Misses)
 	}
@@ -125,7 +126,7 @@ func TestParseCacheSkipsParseErrorsAndBadEntries(t *testing.T) {
 		t.Fatal(err)
 	}
 	cacheDir := t.TempDir()
-	cache := openParseCache(cacheDir)
+	cache := incremental.OpenParseCache(cacheDir)
 	ctx := context.Background()
 	for i := 0; i < 2; i++ {
 		idx, err := buildProjectIndexCached(ctx, assets, true, nil, 1, cache, "scope")
@@ -136,7 +137,7 @@ func TestParseCacheSkipsParseErrorsAndBadEntries(t *testing.T) {
 			t.Fatal("expected parse error to be recorded")
 		}
 	}
-	stats := cache.stats()
+	stats := cache.Stats()
 	if stats.Hits != 0 || stats.Misses != 2 || stats.Stores != 0 {
 		t.Fatalf("parse-error cache stats = %+v, want no hits/stores", stats)
 	}
@@ -149,30 +150,30 @@ func TestParseCacheSkipsParseErrorsAndBadEntries(t *testing.T) {
 		SourceDigest: "digest",
 		GraphTree:    tree,
 	}
-	entry, err := encodeParseCacheEntry("digest", "scope", fi, tree)
+	entry, err := incremental.EncodeParseEntry("digest", "scope", fi, tree)
 	if err != nil {
 		t.Fatal(err)
 	}
-	key := parseCacheKey("scope", "digest")
-	cache = openParseCache(cacheDir)
-	if err := os.MkdirAll(filepath.Dir(cache.path(key)), 0o755); err != nil {
+	key := incremental.ParseCacheKey("scope", "digest")
+	cache = incremental.OpenParseCache(cacheDir)
+	if err := os.MkdirAll(filepath.Dir(cache.Path(key)), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(cache.path(key), append(entry, 0), 0o644); err != nil {
+	if err := os.WriteFile(cache.Path(key), append(entry, 0), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := cache.load(key, "digest", "scope"); ok {
+	if _, ok := cache.Load(key, "digest", "scope"); ok {
 		t.Fatal("entry with trailing data accepted")
 	}
-	if _, err := os.Stat(cache.path(key)); !os.IsNotExist(err) {
+	if _, err := os.Stat(cache.Path(key)); !os.IsNotExist(err) {
 		t.Fatalf("corrupt trailing entry not removed: %v", err)
 	}
-	cache.store(key, "digest", "scope", fi, tree)
-	got, ok := cache.load(key, "digest", "scope")
+	cache.Store(key, "digest", "scope", fi, tree)
+	got, ok := cache.Load(key, "digest", "scope")
 	if !ok || !reflect.DeepEqual(got, fi) {
 		t.Fatalf("round-trip index = %+v (ok=%v), want %+v", got, ok, fi)
 	}
-	if _, ok := cache.load(key, "other", "scope"); ok {
+	if _, ok := cache.Load(key, "other", "scope"); ok {
 		t.Fatal("entry served for wrong content digest")
 	}
 }

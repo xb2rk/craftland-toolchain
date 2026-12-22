@@ -10,6 +10,7 @@ import (
 
 	"craftland/compiler/contract"
 	"craftland/compiler/internal/blobcodec"
+	"craftland/compiler/internal/incremental"
 	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/testenv"
 )
@@ -60,7 +61,7 @@ func TestBuiltinDiskCacheRoundTripCorruptAndKeyInvalidation(t *testing.T) {
 
 	key := builtinCacheKey{compilerHash: "c1", librariesHash: "l1", mirrorHash: "m1"}
 	cacheRoot := t.TempDir()
-	disk := openParseCache(cacheRoot).sub("_builtin")
+	disk := incremental.OpenParseCache(cacheRoot).Sub("_builtin")
 	first, err := loadBuiltinIndexFromDisk(tc.Dir, key, disk)
 	if err != nil {
 		t.Fatal(err)
@@ -126,7 +127,7 @@ func TestEditorGenDiskCacheRoundTripCorruptAndTamper(t *testing.T) {
 	}
 	contract := loader.EmitterContract{TupleAssembly: true, EnforcePlatform: true, IndexedUpdate: true}
 	salt := loader.EditorGenKeySalt(in.EditorGenFiles)
-	disk := openParseCache(t.TempDir()).sub("_editorgen")
+	disk := incremental.OpenParseCache(t.TempDir()).Sub("_editorgen")
 	cold, err := loader.LoadEditorSnapshot(genCtx, contract, editorGen, disk, salt)
 	if err != nil {
 		t.Fatal(err)

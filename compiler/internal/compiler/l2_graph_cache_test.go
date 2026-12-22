@@ -14,6 +14,7 @@ import (
 	"craftland/compiler/internal/alloc"
 	"craftland/compiler/internal/blobcodec"
 	wire "craftland/compiler/internal/compwire"
+	"craftland/compiler/internal/incremental"
 	"craftland/compiler/internal/testenv"
 )
 
@@ -43,9 +44,9 @@ func l2LoadInputs(t *testing.T, work, editorGen string, tc testenv.Toolchain) co
 	return in
 }
 
-func l2CachedBackend(t *testing.T, tc testenv.Toolchain, cacheDir string) (*Backend, *l2GraphCache) {
+func l2CachedBackend(t *testing.T, tc testenv.Toolchain, cacheDir string) (*Backend, *incremental.GraphCache) {
 	t.Helper()
-	cache := openL2GraphCache(openParseCache(cacheDir))
+	cache := incremental.OpenGraphCache(incremental.OpenParseCache(cacheDir))
 	backend := NewBackendWithRegistry(tc.Registry)
 	backend.graphCache = cache
 	return backend, cache
@@ -129,7 +130,7 @@ func TestL2GraphCacheLogicEditReuseAndParity(t *testing.T) {
 	if !baseline.Validation.Valid {
 		t.Fatalf("cold validation: %+v", baseline.Validation)
 	}
-	stats := cache.stats()
+	stats := cache.Stats()
 	if stats.Hits != 0 || stats.Misses != 3 || stats.Stores != 3 {
 		t.Fatalf("cold L2 stats = %+v, want 0 hits / 3 misses / 3 stores", stats)
 	}
@@ -139,7 +140,7 @@ func TestL2GraphCacheLogicEditReuseAndParity(t *testing.T) {
 		t.Fatalf("warm compile: %v", err)
 	}
 	l2AssertBundlesEqual(t, hit, baseline)
-	stats = cache.stats()
+	stats = cache.Stats()
 	if stats.Hits != 3 || stats.Misses != 3 || stats.Stores != 3 {
 		t.Fatalf("warm L2 stats = %+v, want 3 hits / 3 misses / 3 stores", stats)
 	}
@@ -160,7 +161,7 @@ func TestL2GraphCacheLogicEditReuseAndParity(t *testing.T) {
 		t.Fatalf("warm-edit compile: %v", err)
 	}
 	l2CompareWithFull(t, tc, work, editorGen, edited, nil, 4)
-	stats = cache.stats()
+	stats = cache.Stats()
 	if stats.Hits != 5 || stats.Misses != 4 || stats.Stores != 4 {
 		t.Fatalf("logic edit L2 stats = %+v, want +2 hits/+1 miss/+1 store", stats)
 	}
@@ -178,7 +179,7 @@ func TestL2GraphCacheLogicEditReuseAndParity(t *testing.T) {
 		t.Fatalf("comment-edit compile: %v", err)
 	}
 	l2CompareWithFull(t, tc, work, editorGen, commented, nil, 2)
-	stats = cache.stats()
+	stats = cache.Stats()
 	if stats.Hits != 7 || stats.Misses != 5 || stats.Stores != 5 {
 		t.Fatalf("comment edit L2 stats = %+v, want +2 hits/+1 miss/+1 store", stats)
 	}
@@ -187,7 +188,7 @@ func TestL2GraphCacheLogicEditReuseAndParity(t *testing.T) {
 		t.Fatalf("repeat compile: %v", err)
 	}
 	l2AssertBundlesEqual(t, repeat, commented)
-	stats = cache.stats()
+	stats = cache.Stats()
 	if stats.Hits != 10 || stats.Misses != 5 || stats.Stores != 5 {
 		t.Fatalf("repeat L2 stats = %+v, want all hits and no stores", stats)
 	}
@@ -208,15 +209,15 @@ func TestL2GraphCacheDerivedMetadataSymbols(t *testing.T) {
 	}
 	data := testenv.MustReadFile(t, entries[0])
 	key := strings.TrimSuffix(filepath.Base(entries[0]), ".bin")
-	payload, err := blobcodec.DecodeDiskEntry(l2GraphMagic, l2GraphFormat, data, key)
+	payload, err := blobcodec.DecodeDiskEntry(incremental.GraphMagic, incremental.GraphFormat, data, key)
 	if err != nil {
 		t.Fatalf("decode symbols entry: %v", err)
 	}
-	entry, err := decodeL2GraphEntry(payload)
+	entry, err := incremental.DecodeGraphEntry(payload)
 	if err != nil {
 		t.Fatalf("decode symbols payload: %v", err)
 	}
-	if len(entry.derived) == 0 {
+	if len(entry.Derived) == 0 {
 		t.Fatal("symbols cache entry has no derived/runtime type metadata")
 	}
 	hit, err := l2Compile(t, backend, in, 4, cacheDir)
@@ -224,7 +225,7 @@ func TestL2GraphCacheDerivedMetadataSymbols(t *testing.T) {
 		t.Fatalf("warm symbols compile: %v", err)
 	}
 	l2AssertBundlesEqual(t, hit, base)
-	if stats := cache.stats(); stats.Hits != 1 || stats.Misses != 1 {
+	if stats := cache.Stats(); stats.Hits != 1 || stats.Misses != 1 {
 		t.Fatalf("warm symbols stats = %+v", stats)
 	}
 	l2CompareWithFull(t, tc, work, editorGen, hit, nil, 4)
@@ -232,26 +233,26 @@ func TestL2GraphCacheDerivedMetadataSymbols(t *testing.T) {
 	// Corrupt derived metadata while keeping a valid disk checksum: the
 	// semantic validator must reject it and re-lower fail-closed.
 	bad := *entry
-	bad.derived = append([]alloc.DerivedType(nil), entry.derived...)
-	bad.derived[0].ID++
-	badPayload, err := encodeL2GraphEntry(&bad)
+	bad.Derived = append([]alloc.DerivedType(nil), entry.Derived...)
+	bad.Derived[0].ID++
+	badPayload, err := incremental.EncodeGraphEntry(&bad)
 	if err != nil {
 		t.Fatal(err)
 	}
-	l2WriteFile(t, entries[0], string(blobcodec.EncodeDiskEntry(l2GraphMagic, l2GraphFormat, key, badPayload)))
+	l2WriteFile(t, entries[0], string(blobcodec.EncodeDiskEntry(incremental.GraphMagic, incremental.GraphFormat, key, badPayload)))
 	in = l2LoadInputs(t, work, editorGen, tc)
 	rebuilt, err := l2Compile(t, backend, in, 2, cacheDir)
 	if err != nil {
 		t.Fatalf("tampered symbols compile: %v", err)
 	}
 	l2AssertBundlesEqual(t, rebuilt, base)
-	if stats := cache.stats(); stats.Corrupt != 1 || stats.Hits != 1 || stats.Misses != 2 || stats.Stores != 2 {
+	if stats := cache.Stats(); stats.Corrupt != 1 || stats.Hits != 1 || stats.Misses != 2 || stats.Stores != 2 {
 		t.Fatalf("tampered symbols stats = %+v", stats)
 	}
 	if _, err := l2Compile(t, backend, in, 1, cacheDir); err != nil {
 		t.Fatal(err)
 	}
-	if stats := cache.stats(); stats.Hits != 2 || stats.Misses != 2 {
+	if stats := cache.Stats(); stats.Hits != 2 || stats.Misses != 2 {
 		t.Fatalf("repaired symbols stats = %+v", stats)
 	}
 }
@@ -276,22 +277,22 @@ func TestL2GraphCacheCorruptionFallback(t *testing.T) {
 		t.Fatalf("compile after corruption: %v", err)
 	}
 	l2AssertBundlesEqual(t, rebuilt, base)
-	if stats := cache.stats(); stats.Corrupt != 1 || stats.Hits != 2 || stats.Misses != 4 || stats.Stores != 4 {
+	if stats := cache.Stats(); stats.Corrupt != 1 || stats.Hits != 2 || stats.Misses != 4 || stats.Stores != 4 {
 		t.Fatalf("corrupt stats = %+v", stats)
 	}
 	// Tamper graph bytes but keep the disk checksum valid: graph identity
 	// validation must reject and re-lower.
 	data := testenv.MustReadFile(t, entries[1])
 	key := strings.TrimSuffix(filepath.Base(entries[1]), ".bin")
-	payload, err := blobcodec.DecodeDiskEntry(l2GraphMagic, l2GraphFormat, data, key)
+	payload, err := blobcodec.DecodeDiskEntry(incremental.GraphMagic, incremental.GraphFormat, data, key)
 	if err != nil {
 		t.Fatal(err)
 	}
-	entry, err := decodeL2GraphEntry(payload)
+	entry, err := incremental.DecodeGraphEntry(payload)
 	if err != nil {
 		t.Fatal(err)
 	}
-	g := wire.DecodeMsg(entry.graphBytes, "Graph")
+	g := wire.DecodeMsg(entry.GraphBytes, "Graph")
 	if g == nil {
 		t.Fatal("tamper target graph did not decode")
 	}
@@ -300,18 +301,18 @@ func TestL2GraphCacheCorruptionFallback(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	entry.graphBytes = encodeTampered
-	tampered, err := encodeL2GraphEntry(entry)
+	entry.GraphBytes = encodeTampered
+	tampered, err := incremental.EncodeGraphEntry(entry)
 	if err != nil {
 		t.Fatal(err)
 	}
-	l2WriteFile(t, entries[1], string(blobcodec.EncodeDiskEntry(l2GraphMagic, l2GraphFormat, key, tampered)))
+	l2WriteFile(t, entries[1], string(blobcodec.EncodeDiskEntry(incremental.GraphMagic, incremental.GraphFormat, key, tampered)))
 	rebuilt2, err := l2Compile(t, backend, in, 2, cacheDir)
 	if err != nil {
 		t.Fatalf("compile after semantic tamper: %v", err)
 	}
 	l2AssertBundlesEqual(t, rebuilt2, base)
-	if stats := cache.stats(); stats.Corrupt != 2 || stats.Hits != 4 || stats.Misses != 5 || stats.Stores != 5 {
+	if stats := cache.Stats(); stats.Corrupt != 2 || stats.Hits != 4 || stats.Misses != 5 || stats.Stores != 5 {
 		t.Fatalf("tamper stats = %+v", stats)
 	}
 	l2CompareWithFull(t, tc, work, editorGen, rebuilt2, nil, 2)
@@ -319,7 +320,7 @@ func TestL2GraphCacheCorruptionFallback(t *testing.T) {
 	if _, err := l2Compile(t, backend, in, 4, cacheDir); err != nil {
 		t.Fatal(err)
 	}
-	if stats := cache.stats(); stats.Hits != 7 || stats.Misses != 5 {
+	if stats := cache.Stats(); stats.Hits != 7 || stats.Misses != 5 {
 		t.Fatalf("post-repair stats = %+v", stats)
 	}
 }
@@ -388,11 +389,11 @@ func TestL2GraphCacheInterfaceMutationsFallBackAndMatchFull(t *testing.T) {
 			if _, err := l2Compile(t, backend, in, 2, cacheDir); err != nil {
 				t.Fatalf("baseline compile: %v", err)
 			}
-			before := cache.stats()
+			before := cache.Stats()
 			tc.apply(t, work, editorGen)
 			in = l2LoadInputs(t, work, editorGen, toolchain)
 			got, gotErr := l2Compile(t, backend, in, 4, cacheDir)
-			after := cache.stats()
+			after := cache.Stats()
 			if after.Hits-before.Hits != 0 {
 				t.Fatalf("interface mutation reused %d graph entries, want fail-closed full miss", after.Hits-before.Hits)
 			}
@@ -418,7 +419,7 @@ func TestL2GraphCacheElementFactsRoundTrip(t *testing.T) {
 		t.Fatalf("warm enums compile: %v", err)
 	}
 	l2AssertBundlesEqual(t, hit, base)
-	if stats := cache.stats(); stats.Hits != 1 || stats.Misses != 1 || stats.Stores != 1 {
+	if stats := cache.Stats(); stats.Hits != 1 || stats.Misses != 1 || stats.Stores != 1 {
 		t.Fatalf("enums warm stats = %+v", stats)
 	}
 	l2CompareWithFull(t, tc, work, editorGen, hit, nil, 4)
@@ -440,7 +441,7 @@ func TestL2GraphCacheDeterministicAcrossWorkers(t *testing.T) {
 		}
 		l2AssertBundlesEqual(t, got, base)
 	}
-	if stats := cache.stats(); stats.Hits != 15 || stats.Misses != 3 || stats.Stores != 3 {
+	if stats := cache.Stats(); stats.Hits != 15 || stats.Misses != 3 || stats.Stores != 3 {
 		t.Fatalf("deterministic warm stats = %+v", stats)
 	}
 	l2CompareWithFull(t, tc, work, editorGen, base, nil, 8)
