@@ -114,13 +114,13 @@ func LoadWithContextContext(reqCtx context.Context, opts LoadOptions) (contract.
 			return true
 		}
 		return false
-	})
+	}, nil)
 	if err != nil {
 		return in, nil, fmt.Errorf("snapshot: assets: %w", err)
 	}
 	editorFiles, err := scanFiles(reqCtx, in.EditorGenDir, func(rel string) bool {
 		return true
-	})
+	}, normalizeEditorGenSymbol)
 	if err != nil {
 		return in, nil, fmt.Errorf("snapshot: editorGen: %w", err)
 	}
@@ -280,7 +280,17 @@ func equalFiles(a, b []contract.SourceFile) bool {
 	return true
 }
 
-func scanFiles(ctx context.Context, root string, include func(rel string) bool) ([]contract.SourceFile, error) {
+func normalizeEditorGenSymbol(rel string, data []byte) []byte {
+	// Registration suffix is editor-session noise; the codebase already
+	// normalizes it for symbol fingerprinting. Canonicalize here so
+	// EditorGenDigest (and thus L3 identity) is stable across no-op rebuilds.
+	if rel == generation.EditorGenSymbolName {
+		return generation.NormalizeSymbolBytes(data)
+	}
+	return data
+}
+
+func scanFiles(ctx context.Context, root string, include func(rel string) bool, normalize func(rel string, data []byte) []byte) ([]contract.SourceFile, error) {
 	// Collect candidate paths first (walk order is deterministic),
 	// then read+hash them in parallel into indexed slots. Output is
 	// sorted by path exactly as the sequential version produced, so
@@ -324,6 +334,9 @@ func scanFiles(ctx context.Context, root string, include func(rel string) bool) 
 			}
 			mu.Unlock()
 			return
+		}
+		if normalize != nil {
+			data = normalize(cands[j].rel, data)
 		}
 		sum := sha256.Sum256(data)
 		out[j] = contract.SourceFile{
