@@ -134,6 +134,7 @@ var equivSnippets = map[string]string{
 	"hdr-tuple":             "tuple Pair {\n A int\n B string\n}\n",
 	"graph-import-part":     "import Foo as Bar from \"./foo.fcc\"\ngraph G {}",
 	"hdr-identlit":          "component C {\n X int = Color.Red\n}\n",
+	"hdr-identlit-complex":  "component C {\n X int = entity<Player>.Foo\n Y int = List<int>.Bar\n}\n",
 	"color-lit":             "graph G { func f() { var c = #FF0000; } }",
 	"vector-lit":            "graph G { func f() { var v = Vector3{1, 2, 3}; } }",
 	"entity-type":           "graph G { func f() { var e entity<Player>; } }",
