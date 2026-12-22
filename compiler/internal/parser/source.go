@@ -2,9 +2,9 @@
 package parser
 
 import (
-	"craftland/compiler/internal/compiler/parser/antlr"
-	gen "craftland/compiler/internal/compiler/parser/gen"
-	lex "craftland/compiler/internal/compiler/parser/lexer"
+	"craftland/compiler/internal/parser/antlr"
+	gen "craftland/compiler/internal/parser/gen"
+	lex "craftland/compiler/internal/parser/lexer"
 )
 
 // Source reuses the lexer and parser prediction tables across a sequence of

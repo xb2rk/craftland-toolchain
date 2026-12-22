@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"strings"
 
-	"craftland/compiler/internal/compiler/parser"
 	"craftland/compiler/internal/compwire"
+	"craftland/compiler/internal/parser"
 )
 
 type APIEntry struct {

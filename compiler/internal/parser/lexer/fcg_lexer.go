@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"unicode"
 
-	"craftland/compiler/internal/compiler/parser/antlr"
+	"craftland/compiler/internal/parser/antlr"
 )
 
 // Suppress unused import error
