@@ -191,7 +191,7 @@ func BenchmarkCompileProject(b *testing.B) {
 	}
 	backend := NewBackend()
 	cacheDir := b.TempDir()
-	opts := contract.CompileOptions{Workers: 4, ParseCacheDir: cacheDir}
+	opts := contract.CompileOptions{Workers: 4, CacheDir: cacheDir}
 	if _, err := backend.Compile(context.Background(), in, opts); err != nil {
 		b.Fatal(err)
 	}

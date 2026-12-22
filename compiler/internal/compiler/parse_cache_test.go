@@ -181,7 +181,7 @@ func TestParseCacheSkipsParseErrorsAndBadEntries(t *testing.T) {
 func TestHermeticCompileWithParseCache(t *testing.T) {
 	in, tc := hermeticFixture(t, "mini")
 	cacheDir := filepath.Join(t.TempDir(), "l1")
-	opts := contract.CompileOptions{Workers: 2, ParseCacheDir: cacheDir}
+	opts := contract.CompileOptions{Workers: 2, CacheDir: cacheDir}
 	backend := NewBackendWithRegistry(tc.Registry)
 	first, err := backend.Compile(context.Background(), in, opts)
 	if err != nil {

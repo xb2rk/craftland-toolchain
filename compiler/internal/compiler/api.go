@@ -114,9 +114,9 @@ func BuildProjectIndex(root string) (*syntax.ProjectIndex, error) {
 }
 
 // IndexPreparedSources indexes prepared inputs (optionally through the
-// machine-local parse cache at parseCacheDir) for parity comparison.
-func IndexPreparedSources(ctx context.Context, in contract.PreparedInputs, workers int, parseCacheDir string) (*syntax.ProjectIndex, error) {
-	idx, err := indexPreparedSources(ctx, in, nil, workers, incremental.OpenParseCache(parseCacheDir))
+// machine-local parse cache at cacheDir) for parity comparison.
+func IndexPreparedSources(ctx context.Context, in contract.PreparedInputs, workers int, cacheDir string) (*syntax.ProjectIndex, error) {
+	idx, err := indexPreparedSources(ctx, in, nil, workers, incremental.OpenParseCache(cacheDir))
 	if err != nil {
 		return nil, err
 	}
@@ -179,8 +179,8 @@ func (b *Backend) compile(ctx context.Context, in contract.PreparedInputs, opts 
 		workers = 1
 	}
 	var parseCache *incremental.ParseCache
-	if opts.ParseCacheDir != "" {
-		parseCache = incremental.OpenParseCache(opts.ParseCacheDir)
+	if opts.CacheDir != "" {
+		parseCache = incremental.OpenParseCache(opts.CacheDir)
 	}
 	var graphCache *incremental.GraphCache
 	if b != nil && b.graphCache != nil {

@@ -332,7 +332,7 @@ func TestPreviewCompileCacheHitAndAtomicSwap(t *testing.T) {
 		t.Fatalf("compiler counts = loads %d compiles %d, want 1/1", loads, compiles)
 	}
 	opts := comp.lastCompileOptions()
-	if opts.Workers != 2 || opts.ParseCacheDir != filepath.Join(h.cacheRoot, "l1") {
+	if opts.Workers != 2 || opts.CacheDir != filepath.Join(h.cacheRoot, "l1") {
 		t.Fatalf("compile options = %+v", opts)
 	}
 	for name, want := range comp.files {

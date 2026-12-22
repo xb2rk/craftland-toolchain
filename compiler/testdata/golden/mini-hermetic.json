@@ -1,8 +1,8 @@
 {
   "identity": {
-    "key": "8b62a119a2a685d45dcee6fa097ab16f71f86d8d787a96c7e033e033c6ba3c66",
+    "key": "21fb087324390a27760d66d62d844029a50d3fcf2ab6540a63861c2eaad2a29d",
     "producer": "craftland-emitter",
-    "producerVersion": "0.1.0-r7",
+    "producerVersion": "0.2.0-v2",
     "schemaVersion": "ob56-wire-1",
     "validatorVersion": "r1",
     "dialectId": "hermetic-test-1.0",
@@ -25,9 +25,9 @@
   "proof": {
     "version": "r1",
     "identity": {
-      "key": "8b62a119a2a685d45dcee6fa097ab16f71f86d8d787a96c7e033e033c6ba3c66",
+      "key": "21fb087324390a27760d66d62d844029a50d3fcf2ab6540a63861c2eaad2a29d",
       "producer": "craftland-emitter",
-      "producerVersion": "0.1.0-r7",
+      "producerVersion": "0.2.0-v2",
       "schemaVersion": "ob56-wire-1",
       "validatorVersion": "r1",
       "dialectId": "hermetic-test-1.0",

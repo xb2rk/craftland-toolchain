@@ -14,7 +14,7 @@ import (
 // Generator identity for bundles produced by this repository.
 const (
 	GeneratorName    = "craftland-emitter"
-	GeneratorVersion = "0.1.0-r7"
+	GeneratorVersion = "0.2.0-v2"
 	SchemaVersion    = "ob56-wire-1"
 	ValidatorVersion = "r1"
 )
@@ -141,12 +141,12 @@ type VerifiedBundle struct {
 	Validation      ValidationResult  `json:"validation"`
 }
 
-// CompileOptions carries non-identity build controls. ParseCacheDir is a
-// machine-local L1 parse/declaration cache directory; it never affects
-// BundleIdentity or output bytes.
+// CompileOptions carries non-identity build controls. CacheDir is a
+// machine-local L1/L2 cache directory (parse/declaration and per-graph
+// caches); it never affects BundleIdentity or output bytes.
 type CompileOptions struct {
-	Workers       int    `json:"-"`
-	ParseCacheDir string `json:"-"`
+	Workers  int    `json:"-"`
+	CacheDir string `json:"-"`
 }
 
 // CompilerBackend is implemented by the stock adapter and the emitter

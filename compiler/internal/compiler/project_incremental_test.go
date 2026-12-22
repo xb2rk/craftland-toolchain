@@ -40,7 +40,7 @@ func TestProjectFullAndIncrementalAcrossWorkers(t *testing.T) {
 			b.graphCache = incremental.OpenGraphCache(incremental.OpenParseCache(cacheDir))
 		}
 		start := time.Now()
-		bundle, err := b.Compile(context.Background(), in, contract.CompileOptions{Workers: workers, ParseCacheDir: cacheDir})
+		bundle, err := b.Compile(context.Background(), in, contract.CompileOptions{Workers: workers, CacheDir: cacheDir})
 		if err != nil {
 			t.Fatalf("%s workers=%d: %v (%+v)", label, workers, err, bundle.Diagnostics)
 		}

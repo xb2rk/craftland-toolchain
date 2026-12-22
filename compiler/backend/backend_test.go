@@ -53,7 +53,7 @@ func TestLoadInputsWithAlternateReviewedProfiles(t *testing.T) {
 	if in.DialectID != "hermetic-alt-1.0" || in.DialectProfilesPath != profilesPath {
 		t.Fatalf("prepared inputs = dialect %q path %q", in.DialectID, in.DialectProfilesPath)
 	}
-	bundle, err := New().Compile(context.Background(), in, contract.CompileOptions{Workers: 2, ParseCacheDir: t.TempDir()})
+	bundle, err := New().Compile(context.Background(), in, contract.CompileOptions{Workers: 2, CacheDir: t.TempDir()})
 	if err != nil {
 		t.Fatalf("Compile alternate profiles: %v", err)
 	}
