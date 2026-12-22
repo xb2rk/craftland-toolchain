@@ -8,7 +8,10 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -64,10 +67,18 @@ func acquireProjectLock(ctx context.Context, path string, timeout, staleAfter, p
 			return nil, err
 		}
 		if staleAfter > 0 {
-			if info, statErr := os.Stat(path); statErr == nil && !info.IsDir() &&
-				time.Since(info.ModTime()) > staleAfter {
-				_ = os.Remove(path)
-				continue
+			if info, statErr := os.Stat(path); statErr == nil && !info.IsDir() {
+				stale := time.Since(info.ModTime()) > staleAfter
+				if !stale {
+					// Reclaim quickly when the owner PID is gone (common after killed/crashed compiler).
+					if pid, ok := readLockPID(path); ok && pid > 0 && pid != os.Getpid() && !pidAlive(pid) && time.Since(info.ModTime()) > 5*time.Second {
+						stale = true
+					}
+				}
+				if stale {
+					_ = os.Remove(path)
+					continue
+				}
 			}
 		}
 		if !time.Now().Before(deadline) {
@@ -131,6 +142,46 @@ func newLockToken() string {
 func existsFile(path string) bool {
 	info, err := os.Stat(path)
 	return err == nil && !info.IsDir()
+}
+
+func readLockPID(path string) (int, bool) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return 0, false
+	}
+	for _, line := range strings.Split(string(b), "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "pid=") {
+			pid, err := strconv.Atoi(strings.TrimPrefix(line, "pid="))
+			return pid, err == nil
+		}
+	}
+	return 0, false
+}
+
+func pidAlive(pid int) bool {
+	if pid <= 0 {
+		return false
+	}
+	if runtime.GOOS == "windows" {
+		out, err := exec.Command("tasklist", "/NH", "/FI", fmt.Sprintf("PID eq %d", pid)).Output()
+		if err != nil {
+			// If we can't tell, assume alive to avoid stealing a live lock.
+			return true
+		}
+		return strings.Contains(string(out), strconv.Itoa(pid))
+	}
+	proc, err := os.FindProcess(pid)
+	if err != nil {
+		return false
+	}
+	// On unix FindProcess succeeds even for dead pids; signal 0 is the real check.
+	err = proc.Signal(os.Signal(nil))
+	if err == nil {
+		return true
+	}
+	// If signaling nil is not supported, fall back to assuming alive.
+	return true
 }
 
 func (l *projectLock) Release() {

@@ -332,7 +332,7 @@ func Run(ctx context.Context, cfg Config) int {
 	}
 	staleAfter := cfg.LockStaleAfter
 	if staleAfter == 0 {
-		staleAfter = 30 * time.Minute
+		staleAfter = 2 * time.Minute
 	}
 	profileOn := cfg.Getenv("FC_WRAPPER_PROFILE") != ""
 	profileStart := time.Now()
