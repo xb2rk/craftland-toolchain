@@ -126,11 +126,16 @@ function Install-Asar([string]$RepoRoot, [string]$Studio, [bool]$Apply) {
   $target = Join-Path $resources "app.asar"
   $backup = Join-Path $resources "app.real.asar"
 
-  # Build from the clean backup (app.real.asar). Apply to app.asar.
-  $stock = $backup
-  if (-not (Test-Path -LiteralPath $stock)) {
-    Fail $Exit.NotFound "Clean stock backup not found: $backup"
+  # Use app.real.asar as the clean stock backup. If missing, back up app.asar first.
+  if (-not (Test-Path -LiteralPath $backup)) {
+    if (-not (Test-Path -LiteralPath $target)) {
+      Fail $Exit.NotFound "app.asar not found: $target (cannot create stock backup $backup)"
+    }
+    Copy-Item -LiteralPath $target -Destination $backup -Force
+    Write-Info "Stock backup created: $backup (from app.asar)"
   }
+
+  $stock = $backup
   if (-not (Test-Path -LiteralPath $target)) {
     Fail $Exit.NotFound "Target app.asar not found: $target"
   }
