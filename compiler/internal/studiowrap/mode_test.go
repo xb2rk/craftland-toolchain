@@ -1,4 +1,4 @@
-package fcwrap
+package studiowrap
 
 import (
 	"path/filepath"

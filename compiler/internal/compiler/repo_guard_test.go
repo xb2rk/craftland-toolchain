@@ -85,7 +85,7 @@ func TestRepoGuardsStdlibAndSingleCodec(t *testing.T) {
 	if len(profileFiles) != 1 || profileFiles[0] != "compiler/internal/dialect/profiles.json" {
 		t.Fatalf("dialect profiles = %v, want only compiler/internal/dialect/profiles.json", profileFiles)
 	}
-	for _, mod := range []string{"compiler", "tools", "wrapper"} {
+	for _, mod := range []string{"compiler", "tools"} {
 		data, err := os.ReadFile(filepath.Join(root, mod, "go.mod"))
 		if err != nil {
 			t.Fatal(err)
@@ -125,6 +125,12 @@ func TestRepoGuardsImportDAG(t *testing.T) {
 			modulePath + "/internal/syntax",
 		},
 		modulePath + "/cmd/fcbackend":     {modulePath + "/backend", modulePath + "/contract"},
+		modulePath + "/cmd/fccompiler":    {modulePath + "/internal/studiowrap"},
+		modulePath + "/internal/studiowrap": {
+			modulePath + "/backend",
+			modulePath + "/cache",
+			modulePath + "/contract",
+		},
 		modulePath + "/cmd/fccache":       {modulePath + "/cache"},
 		modulePath + "/internal/compwire": {},
 		modulePath + "/internal/pathutil": {},

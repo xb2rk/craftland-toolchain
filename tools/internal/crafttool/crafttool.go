@@ -84,7 +84,7 @@ Commands:
                      Run gofmt, go vet, go test and prettier check
   version            Print the repository version from VERSION
 
-The CLI only orchestrates units. Domain logic belongs in compiler/, wrapper/,
+The CLI only orchestrates units. Domain logic belongs in compiler/,
 asar/ or their own modules, never in crafttool.
 `)
 }
