@@ -21,6 +21,7 @@
     "ui-layout-autosave-editor",
     "ui-layout-autosave-gameview",
     "ui-saveproject-chunking",
-    "ui-build-phase-yields"
+    "ui-build-phase-yields",
+    "editorgen-trace"
   ]
 }

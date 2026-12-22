@@ -1,6 +1,6 @@
 {
   "id": "editorgen-trace",
-  "title": "Pair EditorGen completion and stabilize Preview resource enum identities at their producers",
+  "title": "Stabilize EditorGen resource IDs across regenerations (deterministic)",
   "risk": "medium",
   "files": [
     {
@@ -28,7 +28,7 @@
         },
         {
           "find": "const n=this.editorLibGenerator.GenerateSymbolFile(),o=t.JoinPath(this.editorGenPath,Oo.jG.EditorGenSymbolName);",
-          "replace": "const fcStable=fcMode===\"preview\"&&typeof process!==\"undefined\"&&process.env?.FCC_PHASE310_ONLY===\"1\"&&/(?:^|[\\\\/])(?:PlantsVsZombiesFCC|DigAPet)[\\\\/]?$/i.test(this.projectModule.CurrentProjectFolder||\"\");const n=this.editorLibGenerator.GenerateSymbolFile(fcStable),o=t.JoinPath(this.editorGenPath,Oo.jG.EditorGenSymbolName);",
+          "replace": "const fcStable=true;const n=this.editorLibGenerator.GenerateSymbolFile(fcStable),o=t.JoinPath(this.editorGenPath,Oo.jG.EditorGenSymbolName);",
           "count": 1
         },
         {
