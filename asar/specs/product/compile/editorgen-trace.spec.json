@@ -18,7 +18,7 @@
       "replacements": [
         {
           "find": "_={cwd:this.projectModule.CurrentProjectFolder},m=await this.CallCompiler(s,h,_,this.compiledOutputPath",
-          "replace": "_={cwd:this.projectModule.CurrentProjectFolder,...(typeof process!=='undefined'&&process.env?{env:{...process.env,FCC_EDITORGEN_READY:'1',FCC_BUILD_KIND:fcMode,...(typeof fcTrace==='string'&&!h.includes('-c')?{FCC_TRACE_ID:fcTrace}:{})}}:{})},m=await this.CallCompiler(s,h,_,this.compiledOutputPath",
+          "replace": "_={cwd:this.projectModule.CurrentProjectFolder,...(typeof process!=='undefined'&&process.env?{env:{...process.env,FCC_EDITORGEN_READY:'1',FCC_BUILD_KIND:(typeof fcMode!=='undefined'?fcMode:void 0),...(typeof fcTrace==='string'&&!h.includes('-c')?{FCC_TRACE_ID:fcTrace}:{})}}:{})},m=await this.CallCompiler(s,h,_,this.compiledOutputPath",
           "count": 1
         },
         {
