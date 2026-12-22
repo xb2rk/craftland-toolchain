@@ -369,6 +369,13 @@
 - **Lệch phát hiện khi cài:** `-ver` đứng một mình trước đây bị dev-mode bắt (in version của ta) thay vì delegate cho stock như wrapper cũ — trên slot thật Studio có thể hỏi version đúng cách này. Đã sửa: slot mode còn được chọn khi tên binary bắt đầu `fccompile_external` (argv0), nên binary đã cài delegate `-ver`/`-h` cho stock đúng nguyên văn (kiểm chứng: `-ver` in `1.14.0` từ stock, exit 0). Test `TestIsSlotInvocation` khoá hành vi này.
 - **Rollback:** `crafttool uninstall` khôi phục `fccompile_external.real.exe` về slot (đã kiểm chứng ở trial E-048 trên slot tạm; trên slot thật chỉ cần chạy lệnh khi muốn gỡ).
 
+## E-050 - Cài cả ba tên slot Studio (fccompile_external.exe / fccompile.exe / fccompile_external_OB56.exe)
+
+- **Ngày:** 2026-12-22
+- **Phát hiện:** Studio lúc thì gọi `fccompile_external.exe`, lúc lại gọi `fccompile.exe` (cả hai cùng tồn tại trong thư mục release, cùng nội dung stock) — và còn tên theo dialect `fccompile_external_OB56.exe`. Cài một tên là chưa đủ.
+- **Thay đổi:** `crafttool install/uninstall` (và PS scripts trong bundle) nay cài/gỡ cho cả ba tên slot, mỗi tên backup một lần vào `<tên>.real.exe` tương ứng (không ghi đè backup đã có). Nhận diện slot-mode của binary mở rộng theo argv0: `fccompile.exe` hoặc prefix `fccompile_` đều là slot (binary dev mang tên `fccompiler` không khớp). `findStockCompiler` bỏ qua candidate trùng hash với exe đang chạy để delegation không bao giờ lặp về chính mình khi các tên slot đều là bản của ta.
+- **Kết quả cài thật vào thư mục release:** cả ba tên slot đều là binary fccompiler 0.2.0-v2 (hash `9D40EB72...`); cả ba backup (`.real.exe` cho từng tên) đều là stock gốc hash `3349E38D...`. Kiểm chứng trực tiếp: `fccompile.exe -ver` delegate cho stock in `1.14.0` exit 0; serve-mode mini qua đường `fccompile.exe` exit 0 (6 files, telemetry emitter-compile). Unit test mở rộng cho swap đa tên, self-skip của findStockCompiler và argv0 detection; toàn bộ test liên quan xanh.
+
 ## E-047 - Typed event resolution + captured type-operand plans (đóng nợ S6 còn lại)
 
 - **Ngày:** 2026-12-22

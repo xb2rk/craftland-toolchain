@@ -36,6 +36,11 @@ func TestInstallSwapAndUninstall(t *testing.T) {
 	if err := os.WriteFile(stock, []byte("stock"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	for name, content := range map[string]string{"fccompile.exe": "stock2", "fccompile_external_OB56.exe": "stock3"} {
+		if err := os.WriteFile(filepath.Join(slot, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
 	cand := filepath.Join(t.TempDir(), "fccompile_external.exe")
 	if err := os.WriteFile(cand, []byte("ours-v1"), 0o755); err != nil {
 		t.Fatal(err)
@@ -48,6 +53,14 @@ func TestInstallSwapAndUninstall(t *testing.T) {
 	}
 	if got := readMust(t, stock); got != "ours-v1" {
 		t.Fatalf("slot = %q, want ours-v1", got)
+	}
+	for name, wantBackup := range map[string]string{"fccompile.exe": "stock2", "fccompile_external_OB56.exe": "stock3"} {
+		if got := readMust(t, filepath.Join(slot, name)); got != "ours-v1" {
+			t.Fatalf("%s after install = %q, want ours-v1", name, got)
+		}
+		if got := readMust(t, filepath.Join(slot, slotBackupName(name))); got != wantBackup {
+			t.Fatalf("backup of %s = %q, want %q", name, got, wantBackup)
+		}
 	}
 	// Second install must not overwrite the stock backup.
 	if err := os.WriteFile(cand, []byte("ours-v2"), 0o755); err != nil {
@@ -67,6 +80,12 @@ func TestInstallSwapAndUninstall(t *testing.T) {
 	}
 	if got := readMust(t, stock); got != "stock" {
 		t.Fatalf("slot after uninstall = %q, want stock", got)
+	}
+	if got := readMust(t, filepath.Join(slot, "fccompile.exe")); got != "stock2" {
+		t.Fatalf("fccompile.exe after uninstall = %q, want stock2", got)
+	}
+	if got := readMust(t, filepath.Join(slot, "fccompile_external_OB56.exe")); got != "stock3" {
+		t.Fatalf("OB56 after uninstall = %q, want stock3", got)
 	}
 	if _, err := os.Stat(backup); !os.IsNotExist(err) {
 		t.Fatalf("backup should be gone after uninstall, stat err = %v", err)

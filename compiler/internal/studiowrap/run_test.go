@@ -768,6 +768,28 @@ func TestFindStockCompiler(t *testing.T) {
 	if got := findStockCompiler(dir); got != primary {
 		t.Fatalf("primary = %q, want %q", got, primary)
 	}
+	// A sibling whose bytes equal this test binary (our installed
+	// slot copies under other names) must be skipped: delegation
+	// must never loop back to ourselves.
+	dir2 := t.TempDir()
+	own, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ownBytes, err := os.ReadFile(own)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir2, "fccompile_external_OB56.exe"), ownBytes, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	realStock := filepath.Join(dir2, "fccompile.exe")
+	if err := os.WriteFile(realStock, []byte("stock"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := findStockCompiler(dir2); got != realStock {
+		t.Fatalf("self-skip = %q, want %q", got, realStock)
+	}
 }
 
 func TestOutputErrorAndEmptyArgs(t *testing.T) {

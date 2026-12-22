@@ -11,6 +11,7 @@ func TestIsSlotInvocation(t *testing.T) {
 		{"fccompile_external.exe", nil, true},
 		{"fccompile_external_OB56.exe", []string{"-ver"}, true},
 		{`C:\Studio\fccompile_external.exe`, []string{"--workers", "2"}, true},
+		{"fccompile.exe", nil, true},
 		{"fccompiler.exe", nil, false},
 		{"fccompiler", []string{"--version"}, false},
 		{"fccompiler.exe", []string{"-i", "Assets", "-o", "out"}, true},
