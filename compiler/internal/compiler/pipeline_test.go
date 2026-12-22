@@ -1,7 +1,6 @@
 package compiler
 
 import (
-	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -12,6 +11,7 @@ import (
 	wire "craftland/compiler/internal/compwire"
 	"craftland/compiler/internal/emit"
 	"craftland/compiler/internal/loader"
+	"craftland/compiler/internal/testenv"
 )
 
 func TestParserAndIndexSynthetic(t *testing.T) {
@@ -48,7 +48,7 @@ func TestParserAndIndexSynthetic(t *testing.T) {
 		t.Fatalf("Main ref chains = %v", mainFile.RefChains)
 	}
 	// Parser helpers expose token positions without package-global state.
-	data := mustReadFile(t, filepath.Join(assets, "Lib.fcg"))
+	data := testenv.MustReadFile(t, filepath.Join(assets, "Lib.fcg"))
 	root, toks, errs := parsePositioned(string(data))
 	if errs != 0 || root == nil || len(toks) == 0 {
 		t.Fatalf("parsePositioned = root=%v toks=%d errs=%d", root != nil, len(toks), errs)
@@ -139,7 +139,7 @@ func TestEmitAssemblySynthetic(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := map[string]bool{}
-	for _, name := range ids[propSpace] {
+	for _, name := range ids[bind.PropSpace] {
 		got[name] = true
 	}
 	want := map[string]bool{"Widget.Value": true, "Widget.Label": true}
@@ -154,7 +154,7 @@ func TestEmitAssemblySynthetic(t *testing.T) {
 	if len(roundTrip.U) != 0 {
 		t.Fatalf("round-trip assembly has unknown fields")
 	}
-	if names := propertyBindingNames(ids[propSpace]); len(names) != 2 {
+	if names := propertyBindingNames(ids[bind.PropSpace]); len(names) != 2 {
 		t.Fatalf("property binding names = %v", names)
 	}
 }
@@ -165,13 +165,4 @@ func propertyBindingNames(m map[uint64]string) []string {
 		out = append(out, v)
 	}
 	return out
-}
-
-func mustReadFile(t *testing.T, path string) []byte {
-	t.Helper()
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return data
 }

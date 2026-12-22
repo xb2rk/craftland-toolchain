@@ -65,6 +65,12 @@ func New() *Backend {
 	return &Backend{inner: engine.NewBackend()}
 }
 
+// NewWithGraphCacheDir returns a backend with its L2 graph cache
+// pre-opened at dir (test hook for cache-statistics assertions).
+func NewWithGraphCacheDir(dir string) *Backend {
+	return &Backend{inner: engine.NewBackendWithGraphCacheDir(dir)}
+}
+
 // Name implements contract.CompilerBackend.
 func (b *Backend) Name() string { return b.inner.Name() }
 
@@ -74,21 +80,16 @@ func (b *Backend) Version() string { return b.inner.Version() }
 // Dialect implements contract.CompilerBackend.
 func (b *Backend) Dialect() string { return b.inner.Dialect() }
 
-// ParityRequest identifies one stock output directory and one emitter bundle
-// file map for canonical (ID-independent) output comparison.
-type ParityRequest = engine.ParityRequest
+// GraphCacheStats returns the L2 cache counters for tests.
+func (b *Backend) GraphCacheStats() *engine.L2GraphCacheStats {
+	h, m, c, s := b.inner.GraphCacheStats()
+	return &engine.L2GraphCacheStats{Hits: h, Misses: m, Corrupt: c, Stores: s}
+}
 
-// ParityReport is the canonical stock-vs-emitter parity verdict.
-type ParityReport = engine.ParityReport
-
-// ParitySourceIndex is an opaque source index for one prepared generation.
-type ParitySourceIndex = engine.ParitySourceIndex
-
-// CompareOutputs compares a stock output directory with emitter bundle files
-// at the canonical name/owner level. Stock allocates symbol IDs independently
-// per run, so byte equality is not a parity signal.
-func CompareOutputs(req ParityRequest) (ParityReport, error) {
-	return engine.CompareOutputs(req)
+// GraphCacheHits returns the L2 cache hit counter for tests.
+func (b *Backend) GraphCacheHits() int64 {
+	hits, _, _, _ := b.inner.GraphCacheStats()
+	return hits
 }
 
 // Compile implements contract.CompilerBackend.
@@ -98,5 +99,9 @@ func (b *Backend) Compile(ctx context.Context, in contract.PreparedInputs, opts 
 
 // CompileForParity returns a source index alongside the verified bundle.
 func (b *Backend) CompileForParity(ctx context.Context, in contract.PreparedInputs, opts contract.CompileOptions) (contract.VerifiedBundle, *ParitySourceIndex, error) {
-	return b.inner.CompileForParity(ctx, in, opts)
+	bundle, data, err := b.inner.CompileForParity(ctx, in, opts)
+	if data == nil || err != nil {
+		return bundle, nil, err
+	}
+	return bundle, &ParitySourceIndex{index: data.Index, identity: data.Identity, assetsDir: data.AssetsDir}, nil
 }

@@ -1,4 +1,4 @@
-package compiler
+package backend
 
 import (
 	"bytes"
@@ -10,48 +10,10 @@ import (
 	"craftland/compiler/internal/bind"
 	wire "craftland/compiler/internal/compwire"
 	"craftland/compiler/internal/generation"
-	"craftland/compiler/internal/loader"
 )
 
-// Binding vocabulary lives in internal/bind (V2-3e-3b); aliases keep
-// the established names in canonical/parity code.
-type idSpace = bind.IDSpace
-type bindings = bind.Bindings
-
-const (
-	typeSpace  = bind.TypeSpace
-	propSpace  = bind.PropSpace
-	eventSpace = bind.EventSpace
-	apiSpace   = bind.ApiSpace
-	tupleSpace = bind.TupleSpace
-)
-
-type operandRole = generation.OperandRole
-
-func builtinOperandRoles(bs *loader.BuiltinSymbol, roles map[string]operandRole) (map[uint64]operandRole, error) {
-	res := map[uint64]operandRole{}
-	found := map[string]bool{}
-	for _, apis := range bs.APIsByFile {
-		for name, id := range apis {
-			if role, ok := roles[name]; ok {
-				if (role.Space != "prop" && role.Space != "event") || role.Position < 0 {
-					return nil, fmt.Errorf("unsupported operand role for %s", name)
-				}
-				if old, found := res[id]; found && old != role {
-					return nil, fmt.Errorf("conflicting operand roles for API %d", id)
-				}
-				res[id] = role
-				found[name] = true
-			}
-		}
-	}
-	for name := range roles {
-		if !found[name] {
-			return nil, fmt.Errorf("builtin mirror missing API role %q", name)
-		}
-	}
-	return res, nil
-}
+// Binding vocabulary lives in internal/bind (V2-3e-3b); fieldKey and
+// the ID-field tables alias the compwire originals (single source).
 
 type fieldKey = wire.FieldKey
 
@@ -76,15 +38,15 @@ func distinctEventRules(values []any) bool {
 }
 
 type canonicalizer struct {
-	ids          bindings
-	roles        map[uint64]operandRole
+	ids          bind.Bindings
+	roles        map[uint64]generation.OperandRole
 	typeOperands map[*wire.Msg]bool
 	// Nil for pure structural unit checks. The corpus uses this to require
 	// explicit evidence for every generation-sensitive operand encountered.
 	unproven map[string]bool
 }
 
-func (c canonicalizer) ref(space idSpace, id uint64) any {
+func (c canonicalizer) ref(space bind.IDSpace, id uint64) any {
 	if name, ok := c.ids[space][id]; ok {
 		return []string{string(space), name}
 	}
@@ -92,7 +54,7 @@ func (c canonicalizer) ref(space idSpace, id uint64) any {
 	return id
 }
 
-func (c canonicalizer) key(m *wire.Msg, schema string, inherited idSpace) (json.RawMessage, error) {
+func (c canonicalizer) key(m *wire.Msg, schema string, inherited bind.IDSpace) (json.RawMessage, error) {
 	if m == nil {
 		return json.RawMessage("null"), nil
 	}
@@ -104,11 +66,11 @@ func (c canonicalizer) key(m *wire.Msg, schema string, inherited idSpace) (json.
 			// The caller validates graph identity against the manifest/path.
 			continue
 		}
-		space := idSpace(idFields[k])
+		space := bind.IDSpace(idFields[k])
 		if schema == "VarValue" && field == wire.VarValueFieldInt64Value {
 			space = inherited
 			if c.typeOperands[m] {
-				space = typeSpace
+				space = bind.TypeSpace
 			}
 		}
 		for slot, value := range values {
@@ -119,19 +81,19 @@ func (c canonicalizer) key(m *wire.Msg, schema string, inherited idSpace) (json.
 				next := inherited
 				if schema == "FuncCaller" {
 					next = ""
-					if op == opDefLocalVar && field == wire.FuncCallerFieldParams && slot == 2 {
+					if op == bind.OpDefLocalVar && field == wire.FuncCallerFieldParams && slot == 2 {
 						// Third DefLocalVar parameter is the local's storage type ID.
-						next = typeSpace
+						next = bind.TypeSpace
 					} else if role, ok := c.roles[op]; ok && field == wire.FuncCallerFieldParams && role.Position == slot {
-						next = eventSpace
+						next = bind.EventSpace
 						if role.Space == "prop" {
-							next = propSpace
+							next = bind.PropSpace
 						}
 					}
 				}
 				encoded, err = c.key(v, wire.Schemas[schema][field].Sub, next)
 			case uint64:
-				if schema == "VarValue" && field == wire.VarValueFieldInt64Value && (inherited == eventSpace || inherited == propSpace) && v != 0 && c.ids[inherited][v] == "" && c.unproven != nil {
+				if schema == "VarValue" && field == wire.VarValueFieldInt64Value && (inherited == bind.EventSpace || inherited == bind.PropSpace) && v != 0 && c.ids[inherited][v] == "" && c.unproven != nil {
 					c.unproven[fmt.Sprintf("%s:%d", inherited, v)] = true
 				}
 				encoded, err = json.Marshal(c.ref(space, v))
@@ -155,7 +117,7 @@ func (c canonicalizer) key(m *wire.Msg, schema string, inherited idSpace) (json.
 		unorderedField := unordered[k]
 		if schema == "TypeComp" && field == wire.TypeCompFieldProps {
 			owner, _ := wire.MsgVar(m, wire.TypeCompFieldID)
-			unorderedField = c.ids[tupleSpace][owner] == ""
+			unorderedField = c.ids[bind.TupleSpace][owner] == ""
 		}
 		if unorderedField || (schema == "Graph" && field == wire.GraphFieldRules && distinctEventRules(values)) {
 			slices.SortFunc(fields[field], func(a, b json.RawMessage) int { return bytes.Compare(a, b) })

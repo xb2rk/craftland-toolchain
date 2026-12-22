@@ -13,6 +13,7 @@ import (
 	"craftland/compiler/internal/generation"
 	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/snapshot"
+	"craftland/compiler/internal/syntax"
 	"craftland/compiler/internal/validate"
 )
 
@@ -27,6 +28,12 @@ type Backend struct {
 // NewBackend returns a reusable emitter backend using the embedded dialect
 // registry.
 func NewBackend() *Backend { return &Backend{} }
+
+// NewBackendWithGraphCacheDir returns a backend whose L2 graph cache is
+// pre-opened at dir (test hook for cache-statistics assertions).
+func NewBackendWithGraphCacheDir(dir string) *Backend {
+	return &Backend{graphCache: openL2GraphCache(openParseCache(dir))}
+}
 
 // NewBackendWithRegistry returns a backend pinned to an explicit dialect
 // registry. Hermetic tests and alternate reviewed toolchains use it; normal
@@ -65,15 +72,57 @@ func (b *Backend) Compile(ctx context.Context, in contract.PreparedInputs, opts 
 	return b.compile(ctx, in, opts, nil)
 }
 
+// ParitySourceData is the raw source snapshot CompileForParity hands
+// to the backend parity comparator (V2-4c): plain syntax index plus
+// the generation identity it was built for.
+type ParitySourceData struct {
+	Index     *syntax.ProjectIndex
+	Identity  contract.BundleIdentity
+	AssetsDir string
+}
+
 // CompileForParity also returns the raw source index. Comparison still builds
 // its own declaration registry, bindings and witnesses from that syntax.
-func (b *Backend) CompileForParity(ctx context.Context, in contract.PreparedInputs, opts contract.CompileOptions) (contract.VerifiedBundle, *ParitySourceIndex, error) {
-	var source *ParitySourceIndex
+func (b *Backend) CompileForParity(ctx context.Context, in contract.PreparedInputs, opts contract.CompileOptions) (contract.VerifiedBundle, *ParitySourceData, error) {
+	var source *ParitySourceData
 	bundle, err := b.compile(ctx, in, opts, &source)
 	return bundle, source, err
 }
 
-func (b *Backend) compile(ctx context.Context, in contract.PreparedInputs, opts contract.CompileOptions, paritySource **ParitySourceIndex) (contract.VerifiedBundle, error) {
+// L2GraphCacheStats is the exported counter snapshot for tests.
+type L2GraphCacheStats = l2GraphCacheStats
+
+// GraphCacheStats returns the L2 cache counters for the test-hook
+// cache installed on this backend (zero when none is installed).
+func (b *Backend) GraphCacheStats() (hits, misses, corrupt, stores int64) {
+	if b == nil || b.graphCache == nil {
+		return 0, 0, 0, 0
+	}
+	s := b.graphCache.stats()
+	return s.Hits, s.Misses, s.Corrupt, s.Stores
+}
+
+// BuildProjectIndex indexes a project directory for parity comparison
+// when no prepared inputs are pinned (backend use).
+func BuildProjectIndex(root string) (*syntax.ProjectIndex, error) {
+	idx, err := buildProjectIndex(root, true, nil, 1)
+	if err != nil {
+		return nil, err
+	}
+	return &idx.ProjectIndex, nil
+}
+
+// IndexPreparedSources indexes prepared inputs (optionally through the
+// machine-local parse cache at parseCacheDir) for parity comparison.
+func IndexPreparedSources(ctx context.Context, in contract.PreparedInputs, workers int, parseCacheDir string) (*syntax.ProjectIndex, error) {
+	idx, err := indexPreparedSources(ctx, in, nil, workers, openParseCache(parseCacheDir))
+	if err != nil {
+		return nil, err
+	}
+	return &idx.ProjectIndex, nil
+}
+
+func (b *Backend) compile(ctx context.Context, in contract.PreparedInputs, opts contract.CompileOptions, paritySource **ParitySourceData) (contract.VerifiedBundle, error) {
 	profile := emit.StartProfile()
 	defer profile.Report()
 	start := profile.Start()
@@ -169,7 +218,7 @@ func (b *Backend) compile(ctx context.Context, in contract.PreparedInputs, opts 
 	if err != nil {
 		return fail(err, nil)
 	}
-	roles, err := builtinOperandRoles(bs, editor.Profile.Roles())
+	roles, err := emit.OperandRolesFor(bs, editor.Profile.Roles())
 	if err != nil {
 		return fail(err, nil)
 	}
@@ -245,7 +294,7 @@ func (b *Backend) compile(ctx context.Context, in contract.PreparedInputs, opts 
 	if paritySource != nil {
 		source := *idx
 		source.profile = nil
-		*paritySource = &ParitySourceIndex{index: &source, identity: identity, assetsDir: in.AssetsDir}
+		*paritySource = &ParitySourceData{Index: &source.ProjectIndex, Identity: identity, AssetsDir: in.AssetsDir}
 	}
 	return out, nil
 }

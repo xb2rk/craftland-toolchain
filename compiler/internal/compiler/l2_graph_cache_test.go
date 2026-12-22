@@ -148,7 +148,7 @@ func TestL2GraphCacheLogicEditReuseAndParity(t *testing.T) {
 	// Logic-only literal edit in Main.fcg must re-lower only Main; the other
 	// two graph files reuse their cached blobs/rows/facts.
 	mainPath := filepath.Join(work, "Assets", "Main.fcg")
-	mainSrc := string(mustReadFile(t, mainPath))
+	mainSrc := string(testenv.MustReadFile(t, mainPath))
 	editedMain := strings.Replace(mainSrc, "c + 1", "c + 2", 1)
 	if editedMain == mainSrc {
 		t.Fatal("literal edit did not change Main.fcg")
@@ -170,7 +170,7 @@ func TestL2GraphCacheLogicEditReuseAndParity(t *testing.T) {
 
 	// Comment-only edit in Lib.fcg also keeps the interface digest unchanged.
 	libPath := filepath.Join(work, "Assets", "Lib.fcg")
-	libSrc := string(mustReadFile(t, libPath))
+	libSrc := string(testenv.MustReadFile(t, libPath))
 	l2WriteFile(t, libPath, libSrc+"\n// logic-only comment appended\n")
 	in = l2LoadInputs(t, work, editorGen, tc)
 	commented, err := l2Compile(t, backend, in, 2, cacheDir)
@@ -206,7 +206,7 @@ func TestL2GraphCacheDerivedMetadataSymbols(t *testing.T) {
 	if len(entries) != 1 {
 		t.Fatalf("symbols L2 entries = %v, want 1", entries)
 	}
-	data := mustReadFile(t, entries[0])
+	data := testenv.MustReadFile(t, entries[0])
 	key := strings.TrimSuffix(filepath.Base(entries[0]), ".bin")
 	payload, err := blobcodec.DecodeDiskEntry(l2GraphMagic, l2GraphFormat, data, key)
 	if err != nil {
@@ -281,7 +281,7 @@ func TestL2GraphCacheCorruptionFallback(t *testing.T) {
 	}
 	// Tamper graph bytes but keep the disk checksum valid: graph identity
 	// validation must reject and re-lower.
-	data := mustReadFile(t, entries[1])
+	data := testenv.MustReadFile(t, entries[1])
 	key := strings.TrimSuffix(filepath.Base(entries[1]), ".bin")
 	payload, err := blobcodec.DecodeDiskEntry(l2GraphMagic, l2GraphFormat, data, key)
 	if err != nil {
@@ -340,42 +340,42 @@ func TestL2GraphCacheInterfaceMutationsFallBackAndMatchFull(t *testing.T) {
 		}},
 		{"change import", func(t *testing.T, work, _ string) {
 			p := filepath.Join(work, "Assets", "Main.fcg")
-			s := strings.Replace(string(mustReadFile(t, p)), "./Lib.fcg", "./Uses.fcg", 1)
+			s := strings.Replace(string(testenv.MustReadFile(t, p)), "./Lib.fcg", "./Uses.fcg", 1)
 			l2WriteFile(t, p, s)
 		}},
 		{"add component member", func(t *testing.T, work, _ string) {
 			p := filepath.Join(work, "Assets", "Comp.fcc")
-			s := strings.Replace(string(mustReadFile(t, p)), "  Label string = \"\"\n", "  Label string = \"\"\n  Size int = 1\n", 1)
+			s := strings.Replace(string(testenv.MustReadFile(t, p)), "  Label string = \"\"\n", "  Label string = \"\"\n  Size int = 1\n", 1)
 			l2WriteFile(t, p, s)
 		}},
 		{"rename component member", func(t *testing.T, work, _ string) {
 			p := filepath.Join(work, "Assets", "Comp.fcc")
-			s := strings.Replace(string(mustReadFile(t, p)), "Value", "Amount", 1)
+			s := strings.Replace(string(testenv.MustReadFile(t, p)), "Value", "Amount", 1)
 			l2WriteFile(t, p, s)
 		}},
 		{"retype component member", func(t *testing.T, work, _ string) {
 			p := filepath.Join(work, "Assets", "Comp.fcc")
-			s := strings.Replace(string(mustReadFile(t, p)), "Value int = 0", "Value string = \"x\"", 1)
+			s := strings.Replace(string(testenv.MustReadFile(t, p)), "Value int = 0", "Value string = \"x\"", 1)
 			l2WriteFile(t, p, s)
 		}},
 		{"change enum member", func(t *testing.T, work, _ string) {
 			p := filepath.Join(work, "Assets", "Timing.fcc")
-			s := strings.Replace(string(mustReadFile(t, p)), "Ready", "Done", 1)
+			s := strings.Replace(string(testenv.MustReadFile(t, p)), "Ready", "Done", 1)
 			l2WriteFile(t, p, s)
 		}},
 		{"change event signature", func(t *testing.T, work, _ string) {
 			p := filepath.Join(work, "Assets", "Timing.fcc")
-			s := strings.Replace(string(mustReadFile(t, p)), "event Ping(value int)", "event Ping(value string)", 1)
+			s := strings.Replace(string(testenv.MustReadFile(t, p)), "event Ping(value int)", "event Ping(value string)", 1)
 			l2WriteFile(t, p, s)
 		}},
 		{"change graph function signature", func(t *testing.T, work, _ string) {
 			p := filepath.Join(work, "Assets", "Main.fcg")
-			s := strings.Replace(string(mustReadFile(t, p)), "func Run()", "func Run(extra int)", 1)
+			s := strings.Replace(string(testenv.MustReadFile(t, p)), "func Run()", "func Run(extra int)", 1)
 			l2WriteFile(t, p, s)
 		}},
 		{"change EditorGen", func(t *testing.T, _, editorGen string) {
 			p := filepath.Join(editorGen, "EditorGenLib.fcc")
-			l2WriteFile(t, p, string(mustReadFile(t, p))+"\n// editor generation change\n")
+			l2WriteFile(t, p, string(testenv.MustReadFile(t, p))+"\n// editor generation change\n")
 		}},
 	}
 	for _, tc := range mutations {

@@ -1,4 +1,4 @@
-package compiler
+package backend
 
 import (
 	"bytes"
@@ -15,6 +15,7 @@ import (
 	"craftland/compiler/contract"
 	"craftland/compiler/internal/emit"
 	"craftland/compiler/internal/loader"
+	"craftland/compiler/internal/testenv"
 )
 
 type nominalCarrierProbe struct {
@@ -26,7 +27,7 @@ type nominalCarrierProbe struct {
 // pinned mirror for identity. The oracle still decides whether each compiled
 // probe accepts and how it encodes the operand.
 func TestParityCarrierMetadataWithStock(t *testing.T) {
-	stock, libraries := testToolchain(t)
+	stock, libraries := testenv.TestToolchain(t)
 	bs, err := emit.LoadBuiltinSymbol(filepath.Join(libraries, "BuiltinSymbol.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -159,13 +160,13 @@ func TestParityCarrierMetadataWithStock(t *testing.T) {
 			source := imports.String() + fmt.Sprintf("import \"EditorGenLib.fcc\" as Editor\n[platform_client]\nstatic graph Probe {\n  func Run() {\n    var values = List<%s>{%s.First}\n  }\n}\n", p.to.name, enumNames[p.from])
 			work := stage(t, source)
 			line := strings.Count(imports.String(), "\n") + 5
-			out, err := runStockCompiler(t, work, stock)
+			out, err := testenv.RunStockCompiler(t, work, stock)
 			if err == nil || !bytes.Contains(out, []byte("Error_GenericMissmatch")) ||
 				!bytes.Contains(out, []byte(fmt.Sprintf("Probe.fcg:%d:", line))) {
 				t.Fatalf("expected stock generic rejection at Probe.fcg:%d: %v\n%s", line, err, out)
 			}
-			in := loadInputsAt(t, work, filepath.Join(work, "EditorGen"), stock, libraries)
-			bundle, err := NewBackend().Compile(context.Background(), in, contract.CompileOptions{Workers: 1})
+			in := testenv.LoadInputsAt(t, work, filepath.Join(work, "EditorGen"), stock, libraries)
+			bundle, err := New().Compile(context.Background(), in, contract.CompileOptions{Workers: 1})
 			if err != nil && !bundle.Validation.Valid {
 				for _, d := range bundle.Diagnostics {
 					if d.File == "Probe.fcg" && d.Line == line && d.Code == "local-value" {

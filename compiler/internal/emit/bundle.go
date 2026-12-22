@@ -127,7 +127,7 @@ func GenerateBundle(in BundleInput) (*Builder, error) {
 	profile := in.Profile
 	start := profile.Start()
 	b := &Builder{
-		Editor: e, Alloc: alloc.AllocateWithEditor(alloc.Index{Files: idx.Files, Order: idx.Order}, e.Profile.Symbol.Seed, editorAllocInput(e)),
+		Editor: e, Alloc: alloc.AllocateWithEditor(alloc.Index{Files: idx.Files, Order: idx.Order}, e.Profile.Symbol.Seed, EditorAllocInput(e)),
 		graphs: map[string]*wire.Msg{}, assemblies: map[string]*wire.Msg{},
 		graphBytes: map[string][]byte{}, assemblyBytes: map[string][]byte{},
 		manifest: newManifest(), Diagnostics: map[string]bool{},
@@ -659,7 +659,7 @@ func profileOperandRoles(p *generation.Context) map[string]generation.OperandRol
 }
 
 // editorAllocInput extracts the editor-derived allocation inputs.
-func editorAllocInput(e *loader.EditorSnapshot) *alloc.Editor {
+func EditorAllocInput(e *loader.EditorSnapshot) *alloc.Editor {
 	if e == nil {
 		return nil
 	}

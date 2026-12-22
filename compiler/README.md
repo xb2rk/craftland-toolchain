@@ -11,7 +11,7 @@ Go module `craftland/compiler` — trái tim của toolchain: compiler FCG tất
 ```text
 compiler/
 ├─ contract/                  # public leaf: PreparedInputs, BundleIdentity, VerifiedBundle, Proof, CompilerBackend
-├─ backend/                   # public API cho wrapper: LoadInputs + Backend adapter + CompareOutputs (canonical parity)
+├─ backend/                   # public API cho wrapper: LoadInputs + Backend adapter + CompareOutputs/canonical parity implementation (V2-4c)
 ├─ cache/                     # L3 exact-bundle store: Open/Get/Put/Stats/Prune/Clean, verify/proof/namespace
 ├─ cmd/fcbackend/             # CLI backend: snapshot → compile → validate → output/proof (flag > FC_BACKEND_* > default)
 ├─ cmd/fccache/               # CLI quản lý L3 cache: stats/clean/prune

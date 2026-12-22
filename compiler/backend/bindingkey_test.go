@@ -1,12 +1,16 @@
-package compiler
+package backend
 
-import "testing"
+import (
+	"testing"
+
+	"craftland/compiler/internal/bind"
+)
 
 func TestBindingKeyFuncDerivedFormatStable(t *testing.T) {
 	class := "runtime:func:{\"Async\":false,\"Params\":[\"int\"],\"Result\":\"int\"}"
 	k := FuncDerivedBindingKey(class)
 	wantName := "struct:" + class
-	if k.Space != typeSpace || k.Kind != "func" || k.Name != wantName {
+	if k.Space != bind.TypeSpace || k.Kind != "func" || k.Name != wantName {
 		t.Fatalf("unexpected key: %+v", k)
 	}
 	if got := FuncDerivedAllocatorKey(class); got != class {
@@ -15,7 +19,7 @@ func TestBindingKeyFuncDerivedFormatStable(t *testing.T) {
 	if got := FuncDerivedBindingName(class); got != wantName {
 		t.Fatalf("binding name drift: %q", got)
 	}
-	if got := k.String(); got != string(typeSpace)+"\x00func\x00"+wantName {
+	if got := k.String(); got != string(bind.TypeSpace)+"\x00func\x00"+wantName {
 		t.Fatalf("unexpected string key: %q", got)
 	}
 }

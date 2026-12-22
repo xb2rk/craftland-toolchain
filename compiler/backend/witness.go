@@ -1,4 +1,4 @@
-package compiler
+package backend
 
 import (
 	"fmt"
@@ -12,7 +12,7 @@ import (
 // witnesses are named by source declaration; generic/structural witnesses
 // must agree with any pre-bound assembly generic name and share one ID per
 // canonical shape.
-func bindEventTypeWitness(prefix string, ids bindings, id uint64, shape bind.TypeShape, seen map[string]uint64, seed uint64) error {
+func bindEventTypeWitness(prefix string, ids bind.Bindings, id uint64, shape bind.TypeShape, seen map[string]uint64, seed uint64) error {
 	label := func(kind string) string {
 		if prefix == "" {
 			return kind
@@ -21,13 +21,13 @@ func bindEventTypeWitness(prefix string, ids bindings, id uint64, shape bind.Typ
 	}
 	key := "struct:" + shape.Key
 	if shape.Kind == "tuple" {
-		if name := ids[tupleSpace][id]; name != "" {
+		if name := ids[bind.TupleSpace][id]; name != "" {
 			if shape.Name != name {
 				return fmt.Errorf("%s %d has incompatible witness %s", label("tuple"), id, shape.Key)
 			}
 			return nil
 		}
-	} else if name := ids[typeSpace][id]; name != "" {
+	} else if name := ids[bind.TypeSpace][id]; name != "" {
 		if name != key {
 			return fmt.Errorf("%s %d has incompatible witness %s", label("type"), id, key)
 		}
@@ -36,7 +36,7 @@ func bindEventTypeWitness(prefix string, ids bindings, id uint64, shape bind.Typ
 	if id <= seed || (seen[key] != 0 && seen[key] != id) {
 		return fmt.Errorf("%s %d has incompatible witness %s", label("type"), id, key)
 	}
-	if err := ids.Bind(typeSpace, id, key); err != nil {
+	if err := ids.Bind(bind.TypeSpace, id, key); err != nil {
 		return err
 	}
 	seen[key] = id
@@ -46,7 +46,7 @@ func bindEventTypeWitness(prefix string, ids bindings, id uint64, shape bind.Typ
 // bindEventTypes names anonymous derived event parameter types by matching
 // event declarations in source order. Stock and candidate assign different
 // numeric IDs to the same structural type, so parity compares their names.
-func bindEventTypes(idx *syntax.ProjectIndex, assemblies map[string]*wire.Msg, ids bindings, seed uint64) error {
+func bindEventTypes(idx *syntax.ProjectIndex, assemblies map[string]*wire.Msg, ids bind.Bindings, seed uint64) error {
 	seen := map[string]uint64{}
 	for file, asm := range assemblies {
 		fi := idx.Files[file]

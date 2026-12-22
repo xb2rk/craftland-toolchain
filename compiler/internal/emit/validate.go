@@ -5,6 +5,7 @@ import (
 
 	"craftland/compiler/internal/bind"
 	"craftland/compiler/internal/carrier"
+	"craftland/compiler/internal/generation"
 	"craftland/compiler/internal/loader"
 )
 
@@ -125,4 +126,29 @@ func ValidateBuiltinScalars(bs *loader.BuiltinSymbol) error {
 		}
 	}
 	return nil
+}
+
+func OperandRolesFor(bs *loader.BuiltinSymbol, roles map[string]generation.OperandRole) (map[uint64]generation.OperandRole, error) {
+	res := map[uint64]generation.OperandRole{}
+	found := map[string]bool{}
+	for _, apis := range bs.APIsByFile {
+		for name, id := range apis {
+			if role, ok := roles[name]; ok {
+				if (role.Space != "prop" && role.Space != "event") || role.Position < 0 {
+					return nil, fmt.Errorf("unsupported operand role for %s", name)
+				}
+				if old, found := res[id]; found && old != role {
+					return nil, fmt.Errorf("conflicting operand roles for API %d", id)
+				}
+				res[id] = role
+				found[name] = true
+			}
+		}
+	}
+	for name := range roles {
+		if !found[name] {
+			return nil, fmt.Errorf("builtin mirror missing API role %q", name)
+		}
+	}
+	return res, nil
 }

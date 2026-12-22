@@ -10,16 +10,16 @@ import (
 )
 
 func TestBindAssemblyGenericsBindsErasedFamilies(t *testing.T) {
-	ids := bindings{}
+	ids := bind.Bindings{}
 	if err := emit.BindAssemblyGenerics(map[string]*wire.Msg{}, ids, &loader.BuiltinSymbol{}); err != nil {
 		t.Fatal(err)
 	}
 	const listKey = `struct:List["object"]`
 	const mapKey = `struct:Map["object","object"]`
-	if got := ids[typeSpace][bind.AssemblyGenericFamily["List"]]; got != listKey {
+	if got := ids[bind.TypeSpace][bind.AssemblyGenericFamily["List"]]; got != listKey {
 		t.Fatalf("List family binding = %q, want %q", got, listKey)
 	}
-	if got := ids[typeSpace][bind.AssemblyGenericFamily["Map"]]; got != mapKey {
+	if got := ids[bind.TypeSpace][bind.AssemblyGenericFamily["Map"]]; got != mapKey {
 		t.Fatalf("Map family binding = %q, want %q", got, mapKey)
 	}
 }
