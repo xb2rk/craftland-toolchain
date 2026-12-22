@@ -149,6 +149,8 @@ func GenerateBundle(in BundleInput) (*Builder, error) {
 	var elements = map[uint64]map[any]bool{}
 	imports := map[string][]string{}
 	moduleImports := map[string][]string{}
+	projectImports := map[string][]string{}
+	l2Unsafe := map[string]bool{}
 	for _, file := range idx.Order {
 		if err := ctx.Err(); err != nil {
 			return b, err
@@ -169,13 +171,16 @@ func GenerateBundle(in BundleInput) (*Builder, error) {
 					return b, err
 				}
 				imports[file] = append(imports[file], gid)
+				projectImports[file] = append(projectImports[file], im.Module.Path)
 			case im.Module.Path != "":
 				modules[strings.TrimSuffix(im.Module.Path, ".fcc")] = true
 				moduleImports[file] = append(moduleImports[file], im.Module.Path)
 			case im.Import.Target == pathBase(im.Import.Target):
 				b.Diagnostics[file+":unproved import:"+im.Import.Target] = true
+				l2Unsafe[file] = true
 			default:
 				b.Diagnostics[file+":unproved relative import:"+im.Import.Target] = true
+				l2Unsafe[file] = true
 			}
 		}
 		if asm := EmitAssemblyForFile(fi, emit); asm != nil {
@@ -231,9 +236,10 @@ func GenerateBundle(in BundleInput) (*Builder, error) {
 	}
 	// Build stable digests once. Logic-only graph body edits keep this
 	// unchanged while changing only the edited graph's source digest.
-	// The global digest captures environment/decl semantics; per-graph dep
-	// digest captures only imported assembly bytes so unrelated assembly edits
-	// do not invalidate unrelated graphs (fail-closed: any global change still misses).
+	// globalDigest captures env/identity (no decls). Per-graph dep digest
+	// captures only imported assembly bytes + declaration signatures of the
+	// graph's own file and transitively imported project files. Any global env
+	// change misses (fail-closed); unrelated decl/assembly changes do not.
 	globalDigest := ""
 	if graphCache != nil {
 		globalDigest = L2GlobalDigest(identity, e, roles, idx, b.Alloc)
@@ -256,9 +262,10 @@ func GenerateBundle(in BundleInput) (*Builder, error) {
 			continue
 		}
 		item := graphPlanItem{file: file, fi: fi, job: -1}
-		if graphCache != nil {
-			depDigest := L2AssemblyDepDigest(b.assemblyBytes, moduleImports[file])
-			cacheDigest := globalDigest + "\x00" + depDigest
+		if graphCache != nil && !l2Unsafe[file] {
+			asmDep := L2AssemblyDepDigest(b.assemblyBytes, moduleImports[file])
+			declDep := L2DeclDepDigest(idx, file, l2ProjectImportClosure(file, projectImports))
+			cacheDigest := globalDigest + "\x00" + asmDep + "\x00" + declDep
 			item.key = graphCacheKey(cacheDigest, file, fi.SourceDigest)
 		}
 		items = append(items, item)
@@ -267,8 +274,9 @@ func GenerateBundle(in BundleInput) (*Builder, error) {
 		lookupWorkers := min(max(1, workers), len(items))
 		parallel.ForContext(ctx, lookupWorkers, len(items), func(_, i int) {
 			item := &items[i]
-			depDigest := L2AssemblyDepDigest(b.assemblyBytes, moduleImports[item.file])
-			cacheDigest := globalDigest + "\x00" + depDigest
+			asmDep := L2AssemblyDepDigest(b.assemblyBytes, moduleImports[item.file])
+			declDep := L2DeclDepDigest(idx, item.file, l2ProjectImportClosure(item.file, projectImports))
+			cacheDigest := globalDigest + "\x00" + asmDep + "\x00" + declDep
 			entry, ok := graphCache.LoadGraph(item.key, item.file, item.fi.SourceDigest, cacheDigest)
 			if !ok {
 				return
@@ -525,8 +533,9 @@ func GenerateBundle(in BundleInput) (*Builder, error) {
 			for _, t := range item.bg.Derived {
 				derived = append(derived, t)
 			}
-			depDigest := L2AssemblyDepDigest(b.assemblyBytes, moduleImports[file])
-			cacheDigest := globalDigest + "\x00" + depDigest
+			asmDep := L2AssemblyDepDigest(b.assemblyBytes, moduleImports[file])
+			declDep := L2DeclDepDigest(idx, file, l2ProjectImportClosure(file, projectImports))
+			cacheDigest := globalDigest + "\x00" + asmDep + "\x00" + declDep
 			pendingStores = append(pendingStores, l2PendingStore{
 				key: item.key,
 				entry: &GraphCacheEntry{
@@ -694,11 +703,12 @@ func EditorAllocInput(e *loader.EditorSnapshot) *alloc.Editor {
 	return out
 }
 
-// L2GlobalDigest hashes environment/decl inputs that can affect any graph:
+// L2GlobalDigest hashes environment inputs that can affect any graph:
 // build identity, EditorGen/toolchain/profile, dialect features, operand roles,
-// element witnesses and declarations (function bodies excluded). It does NOT
-// include assembly bytes; those are mixed per-graph via L2AssemblyDepDigest so
-// unrelated assembly edits do not invalidate unrelated graphs.
+// element witnesses, and ALL non-graph (.fcc/.fcgt) declaration signatures.
+// Non-graph decls are treated as global (fail-closed) because graphs may
+// reference them without explicit project-graph imports. Graph (.fcg) decls are
+// handled per-graph via L2DeclDepDigest for dependency-precise invalidation.
 func L2GlobalDigest(identity contract.BundleIdentity, e *loader.EditorSnapshot, roles map[uint64]generation.OperandRole,
 	idx *bind.Index, alloc *alloc.Allocator) string {
 	var w blobcodec.Writer
@@ -753,69 +763,35 @@ func L2GlobalDigest(identity contract.BundleIdentity, e *loader.EditorSnapshot, 
 		w.PutString(role.Space)
 		w.PutInt(role.Position)
 	}
+	// Include non-graph declarations globally (fail-closed).
 	if idx != nil {
 		for _, file := range idx.Order {
-			fi := idx.Files[file]
-			w.PutString(file)
-			if fi == nil {
-				w.PutBool(false)
+			if filepath.Ext(file) == ".fcg" {
 				continue
 			}
+			fi := idx.Files[file]
+			w.PutString(file)
+			if fi == nil { w.PutBool(false); continue }
 			w.PutBool(true)
 			w.PutString(fi.Path)
 			w.PutInt(fi.ParseErrs)
 			w.PutCount(len(fi.Imports), fi.Imports == nil)
-			for _, im := range fi.Imports {
-				w.PutString(im.Alias)
-				w.PutString(im.Target)
-				w.PutString(im.Ident)
-			}
+			for _, im := range fi.Imports { w.PutString(im.Alias); w.PutString(im.Target); w.PutString(im.Ident) }
 			w.PutCount(len(fi.Decls), fi.Decls == nil)
 			for _, d := range fi.Decls {
-				w.PutString(d.Name)
-				w.PutString(d.Kind)
-				w.PutString(d.SigHash)
-				w.PutString(d.TargetText)
-				w.PutString(d.NominalBase)
-				w.PutStringSlice(d.ComponentBases)
-				w.PutStringSlice(d.AcceptedTypes)
-				w.PutBool(d.NotNull)
-				w.PutBool(d.IsStatic)
-				w.PutString(d.Platform)
-				w.PutString(d.ElementType)
+				w.PutString(d.Name); w.PutString(d.Kind); w.PutString(d.SigHash); w.PutString(d.TargetText)
+				w.PutString(d.NominalBase); w.PutStringSlice(d.ComponentBases); w.PutStringSlice(d.AcceptedTypes)
+				w.PutBool(d.NotNull); w.PutBool(d.IsStatic); w.PutString(d.Platform); w.PutString(d.ElementType)
 				w.PutCount(len(d.Params), d.Params == nil)
-				for _, p := range d.Params {
-					w.PutString(p.Name)
-					w.PutString(p.Type)
-					w.PutBool(p.IsOut)
-					w.PutInt(p.Line)
-					w.PutInt(p.Col)
-				}
+				for _, p := range d.Params { w.PutString(p.Name); w.PutString(p.Type); w.PutBool(p.IsOut); w.PutInt(p.Line); w.PutInt(p.Col) }
 				w.PutCount(len(d.Members), d.Members == nil)
 				for _, m := range d.Members {
-					w.PutString(m.Name)
-					w.PutString(m.Kind)
-					w.PutString(m.SigHash)
-					// m.BodyHash is deliberately excluded: function bodies
-					// are the logic-only mutable region.
-					w.PutString(m.InitHash)
-					w.PutString(m.InitText)
-					w.PutString(m.TypeText)
-					w.PutString(m.Result)
-					w.PutString(m.Owner)
-					w.PutBool(m.IsAsync)
-					w.PutBool(m.ReadOnly)
-					w.PutString(m.Platform)
-					w.PutInt(m.Line)
-					w.PutInt(m.Col)
+					w.PutString(m.Name); w.PutString(m.Kind); w.PutString(m.SigHash)
+					w.PutString(m.InitHash); w.PutString(m.InitText); w.PutString(m.TypeText); w.PutString(m.Result)
+					w.PutString(m.Owner); w.PutBool(m.IsAsync); w.PutBool(m.ReadOnly); w.PutString(m.Platform)
+					w.PutInt(m.Line); w.PutInt(m.Col)
 					w.PutCount(len(m.Params), m.Params == nil)
-					for _, p := range m.Params {
-						w.PutString(p.Name)
-						w.PutString(p.Type)
-						w.PutBool(p.IsOut)
-						w.PutInt(p.Line)
-						w.PutInt(p.Col)
-					}
+					for _, p := range m.Params { w.PutString(p.Name); w.PutString(p.Type); w.PutBool(p.IsOut); w.PutInt(p.Line); w.PutInt(p.Col) }
 				}
 			}
 		}
@@ -852,14 +828,148 @@ func L2AssemblyDepDigest(assemblyBytes map[string][]byte, names []string) string
 	return hex.EncodeToString(h[:])
 }
 
+func l2ProjectImportClosure(file string, projectImports map[string][]string) []string {
+	seen := map[string]bool{}
+	var walk func(string)
+	walk = func(cur string) {
+		for _, dep := range projectImports[cur] {
+			if dep == "" || seen[dep] {
+				continue
+			}
+			seen[dep] = true
+			walk(dep)
+		}
+	}
+	walk(file)
+	return blobcodec.SortedKeys(seen)
+}
+
+// L2DeclDepDigest hashes declaration signatures for a graph's own file and its
+// transitively imported project files. This is dependency-precise at file-import
+// granularity (fail-closed on env/unknown-global changes by L2GlobalDigest).
+func L2DeclDepDigest(idx *bind.Index, file string, projectImports []string) string {
+	if idx == nil {
+		return ""
+	}
+	uniq := map[string]bool{file: true}
+	for _, p := range projectImports {
+		if p != "" {
+			uniq[p] = true
+		}
+	}
+	keys := blobcodec.SortedKeys(uniq)
+	var w blobcodec.Writer
+	for _, name := range keys {
+		fi := idx.Files[name]
+		w.PutString(name)
+		if fi == nil {
+			w.PutBool(false)
+			continue
+		}
+		w.PutBool(true)
+		w.PutInt(fi.ParseErrs)
+		w.PutCount(len(fi.Imports), fi.Imports == nil)
+		for _, im := range fi.Imports {
+			w.PutString(im.Alias)
+			w.PutString(im.Target)
+			w.PutString(im.Ident)
+		}
+		w.PutCount(len(fi.Decls), fi.Decls == nil)
+		for _, d := range fi.Decls {
+			w.PutString(d.Name)
+			w.PutString(d.Kind)
+			w.PutString(d.SigHash)
+			w.PutString(d.TargetText)
+			w.PutString(d.NominalBase)
+			w.PutStringSlice(d.ComponentBases)
+			w.PutStringSlice(d.AcceptedTypes)
+			w.PutBool(d.NotNull)
+			w.PutBool(d.IsStatic)
+			w.PutString(d.Platform)
+			w.PutString(d.ElementType)
+			w.PutCount(len(d.Params), d.Params == nil)
+			for _, p := range d.Params {
+				w.PutString(p.Name)
+				w.PutString(p.Type)
+				w.PutBool(p.IsOut)
+				w.PutInt(p.Line)
+				w.PutInt(p.Col)
+			}
+			w.PutCount(len(d.Members), d.Members == nil)
+			for _, m := range d.Members {
+				w.PutString(m.Name)
+				w.PutString(m.Kind)
+				w.PutString(m.SigHash)
+				// BodyHash excluded (logic-only).
+				w.PutString(m.InitHash)
+				w.PutString(m.InitText)
+				w.PutString(m.TypeText)
+				w.PutString(m.Result)
+				w.PutString(m.Owner)
+				w.PutBool(m.IsAsync)
+				w.PutBool(m.ReadOnly)
+				w.PutString(m.Platform)
+				w.PutInt(m.Line)
+				w.PutInt(m.Col)
+				w.PutCount(len(m.Params), m.Params == nil)
+				for _, p := range m.Params {
+					w.PutString(p.Name)
+					w.PutString(p.Type)
+					w.PutBool(p.IsOut)
+					w.PutInt(p.Line)
+					w.PutInt(p.Col)
+				}
+			}
+		}
+	}
+	sum := sha256.Sum256(w.Buf)
+	return hex.EncodeToString(sum[:])
+}
+
+// L2AllDeclDigest hashes all declaration signatures/imports in deterministic order.
+// Used by conservative full-project digest.
+func L2AllDeclDigest(idx *bind.Index) string {
+	if idx == nil { return "" }
+	var w blobcodec.Writer
+	for _, file := range idx.Order {
+		fi := idx.Files[file]
+		w.PutString(file)
+		if fi == nil { w.PutBool(false); continue }
+		w.PutBool(true)
+		w.PutString(fi.Path)
+		w.PutInt(fi.ParseErrs)
+		w.PutCount(len(fi.Imports), fi.Imports == nil)
+		for _, im := range fi.Imports { w.PutString(im.Alias); w.PutString(im.Target); w.PutString(im.Ident) }
+		w.PutCount(len(fi.Decls), fi.Decls == nil)
+		for _, d := range fi.Decls {
+			w.PutString(d.Name); w.PutString(d.Kind); w.PutString(d.SigHash); w.PutString(d.TargetText)
+			w.PutString(d.NominalBase); w.PutStringSlice(d.ComponentBases); w.PutStringSlice(d.AcceptedTypes)
+			w.PutBool(d.NotNull); w.PutBool(d.IsStatic); w.PutString(d.Platform); w.PutString(d.ElementType)
+			w.PutCount(len(d.Params), d.Params == nil)
+			for _, p := range d.Params { w.PutString(p.Name); w.PutString(p.Type); w.PutBool(p.IsOut); w.PutInt(p.Line); w.PutInt(p.Col) }
+			w.PutCount(len(d.Members), d.Members == nil)
+			for _, m := range d.Members {
+				w.PutString(m.Name); w.PutString(m.Kind); w.PutString(m.SigHash)
+				w.PutString(m.InitHash); w.PutString(m.InitText); w.PutString(m.TypeText); w.PutString(m.Result)
+				w.PutString(m.Owner); w.PutBool(m.IsAsync); w.PutBool(m.ReadOnly); w.PutString(m.Platform)
+				w.PutInt(m.Line); w.PutInt(m.Col)
+				w.PutCount(len(m.Params), m.Params == nil)
+				for _, p := range m.Params { w.PutString(p.Name); w.PutString(p.Type); w.PutBool(p.IsOut); w.PutInt(p.Line); w.PutInt(p.Col) }
+			}
+		}
+	}
+	sum := sha256.Sum256(w.Buf)
+	return hex.EncodeToString(sum[:])
+}
+
 // L2InterfaceDigest hashes every input other than graph bodies that can
 // affect lowering of an unchanged graph. It is the conservative full-project
-// digest (global env/decls + all assembly bytes) used by tests and diagnostics.
+// digest (global env + all decls + all assembly bytes) used by tests/diagnostics.
 func L2InterfaceDigest(identity contract.BundleIdentity, e *loader.EditorSnapshot, roles map[uint64]generation.OperandRole,
 	idx *bind.Index, alloc *alloc.Allocator, assemblyBytes map[string][]byte) string {
 	global := L2GlobalDigest(identity, e, roles, idx, alloc)
 	names := blobcodec.SortedKeys(assemblyBytes)
-	return global + "\x00" + L2AssemblyDepDigest(assemblyBytes, names)
+	return global + "\x00" + L2AllDeclDigest(idx) + "\x00" + L2AssemblyDepDigest(assemblyBytes, names)
 }
 
 // decodeL2GraphMessage decodes a cached canonical graph blob and verifies
