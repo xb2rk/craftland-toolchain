@@ -829,9 +829,8 @@ func decodeL2GraphMessage(entry *GraphCacheEntry, file string, e *loader.EditorS
 // parseSourceTree parses one source with a throwaway recognizer
 // (bundle assembly re-reads graph sources for binding).
 func parseSourceTree(src string) (*syntax.Node, int) {
-	var sp parser.Source
-	tree, errs := sp.Parse(src)
-	return syntax.Build(tree, sp.RuleNames()), errs
+	var sp parser.HandSource
+	return sp.Parse(src)
 }
 
 func pathBase(p string) string {

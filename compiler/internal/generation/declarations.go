@@ -2,7 +2,7 @@ package generation
 
 import (
 	"craftland/compiler/internal/parser"
-	gen "craftland/compiler/internal/parser/gen"
+	"craftland/compiler/internal/syntax"
 )
 
 // Declaration is the signature information needed for a wire operand role.
@@ -14,24 +14,72 @@ type Declaration struct {
 	Return      string
 }
 
-func declarations(source *parser.Source, owner string, data []byte) map[string][]Declaration {
+func declarations(source parser.HandSource, owner string, data []byte) map[string][]Declaration {
 	result := map[string][]Declaration{}
-	tree, errors := source.Parse(string(data))
-	header, ok := tree.HeaderFile().(*gen.HeaderFileContext)
-	if errors != 0 || !ok {
+	root, errors := source.Parse(string(data))
+	if errors != 0 || root == nil || root.Kind != syntax.KindSourceFile {
 		return result
 	}
-	for _, node := range header.HeaderDecl().(*gen.HeaderDeclContext).AllDefineFunc() {
-		f := node.(*gen.DefineFuncContext).FuncHeaderDecl().(*gen.FuncHeaderDeclContext)
-		d := Declaration{Owner: owner, Name: f.QualifiedIdent().GetText()}
-		sig := f.Signature().(*gen.SignatureContext)
-		for _, p := range sig.ParametersWithOut().(*gen.ParametersWithOutContext).AllParameterWithOutDecl() {
-			d.Params = append(d.Params, p.(*gen.ParameterWithOutDeclContext).DomainType().GetText())
+	var header *syntax.Node
+	for _, c := range root.Children {
+		if c.Kind == syntax.KindHeaderFile {
+			header = c
+			break
 		}
-		if r, ok := sig.Result().(*gen.ResultContext); ok {
-			d.Return = r.DomainType().GetText()
+	}
+	if header == nil {
+		return result
+	}
+	for _, hd := range header.Children {
+		if hd.Kind != syntax.KindHeaderDecl {
+			continue
 		}
-		result[d.Name] = append(result[d.Name], d)
+		for _, node := range hd.Children {
+			if node.Kind != syntax.KindDefineFunc {
+				continue
+			}
+			f := childOfKind(node, syntax.KindFuncHeaderDecl)
+			if f == nil {
+				continue
+			}
+			d := Declaration{Owner: owner, Name: tokenTextOfKind(f, syntax.KindQualifiedIdent)}
+			sig := childOfKind(f, syntax.KindSignature)
+			if sig == nil {
+				continue
+			}
+			for _, pw := range sig.Children {
+				if pw.Kind != syntax.KindParametersWithOut {
+					continue
+				}
+				for _, p := range pw.Children {
+					if p.Kind != syntax.KindParameterWithOutDecl {
+						continue
+					}
+					d.Params = append(d.Params, tokenTextOfKind(p, syntax.KindDomainType))
+				}
+			}
+			if r := childOfKind(sig, syntax.KindResult); r != nil {
+				d.Return = tokenTextOfKind(r, syntax.KindDomainType)
+			}
+			result[d.Name] = append(result[d.Name], d)
+		}
 	}
 	return result
+}
+
+func childOfKind(n *syntax.Node, kind syntax.Kind) *syntax.Node {
+	for _, c := range n.Children {
+		if c.Kind == kind {
+			return c
+		}
+	}
+	return nil
+}
+
+func tokenTextOfKind(n *syntax.Node, kind syntax.Kind) string {
+	c := childOfKind(n, kind)
+	if c == nil {
+		return ""
+	}
+	return c.TokenText()
 }

@@ -24,7 +24,7 @@ func LoadCallables(dir string, bs *BuiltinSymbol) error {
 	bs.ComponentBases = map[string][]string{}
 	bs.Listeners = map[string][]ListenerSignature{}
 	bs.DeclarationFiles = map[string]*syntax.FileIndex{}
-	var src parser.Source
+	var src parser.HandSource
 	err := filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -44,11 +44,10 @@ func LoadCallables(dir string, bs *BuiltinSymbol) error {
 		if err != nil {
 			return err
 		}
-		tree, errs := src.Parse(string(data))
+		root, errs := src.Parse(string(data))
 		if errs != 0 {
 			return nil
 		} // no signature witness from recovered trees
-		root := syntax.Build(tree, src.RuleNames())
 		fi := syntax.IndexParsedFile(file, fmt.Sprintf("%x", sha256.Sum256(data)), root, errs)
 		bs.DeclarationFiles[file] = fi
 		for _, d := range fi.Decls {

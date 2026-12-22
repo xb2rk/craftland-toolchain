@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"craftland/compiler/contract"
@@ -73,7 +74,7 @@ func TestParseConfigFlagPrecedenceOverEnvAndDefaults(t *testing.T) {
 		t.Fatalf("defaults parse: %v", err)
 	}
 	if defaults.root != projectRoot || defaults.toolchain != filepath.Dir(compilerPath) ||
-		defaults.workers != 1 || defaults.kind != contract.InvocationPreview ||
+		defaults.workers != runtime.NumCPU() || defaults.kind != contract.InvocationPreview ||
 		defaults.cache != "" || defaults.debug || defaults.optimize {
 		t.Fatalf("defaults = %+v", defaults)
 	}

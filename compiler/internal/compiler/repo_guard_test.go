@@ -134,6 +134,9 @@ func TestRepoGuardsImportDAG(t *testing.T) {
 			modulePath + "/internal/parser/gen",
 		},
 		modulePath + "/internal/parser": {
+			modulePath + "/internal/syntax",
+		},
+		modulePath + "/internal/parser/antlroracle": {
 			modulePath + "/internal/parser/antlr",
 			modulePath + "/internal/parser/gen",
 			modulePath + "/internal/parser/lexer",
@@ -144,8 +147,8 @@ func TestRepoGuardsImportDAG(t *testing.T) {
 		modulePath + "/internal/generation": {
 			modulePath + "/internal/compwire",
 			modulePath + "/internal/parser",
-			modulePath + "/internal/parser/gen",
 			modulePath + "/internal/pathutil",
+			modulePath + "/internal/syntax",
 		},
 		modulePath + "/internal/dialect":  {modulePath + "/internal/generation"},
 		modulePath + "/internal/snapshot": {modulePath + "/contract", modulePath + "/internal/dialect", modulePath + "/internal/generation"},

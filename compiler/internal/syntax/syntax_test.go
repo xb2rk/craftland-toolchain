@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"craftland/compiler/internal/parser"
 	"craftland/compiler/internal/parser/antlr"
+	"craftland/compiler/internal/parser/antlroracle"
 	"craftland/compiler/internal/syntax"
 )
 
@@ -19,7 +19,7 @@ import (
 // rule-name order (D-049): a grammar regeneration that reorders rules
 // must fail here first.
 func TestKindMatchesRuleNames(t *testing.T) {
-	src := &parser.Source{}
+	src := &antlroracle.Source{}
 	src.Parse("")
 	names := src.RuleNames()
 	if len(names) != syntax.KindCount {
@@ -130,7 +130,7 @@ func compareNode(t *testing.T, file string, at antlr.Tree, n *syntax.Node, toks 
 // the legacy hashNode digest computed by an independent walk.
 func TestBuildMatchesANTLRTreeOnCorpus(t *testing.T) {
 	root := filepath.Join("..", "..", "testdata", "fixtures")
-	src := &parser.Source{}
+	src := &antlroracle.Source{}
 	files := 0
 	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
