@@ -10,7 +10,7 @@
 
 1. Tạo nhánh ngắn gọn (`feat/...`, `fix/...`, `docs/...`).
 2. Viết/cập nhật test trước hoặc cùng lúc với code.
-3. Chạy `crafttool verify` (T1) trước khi commit; với thay đổi compiler/cache/wrapper phải chạy T2/T3 tương ứng và ghi evidence.
+3. Chạy `crafttool verify` (T1) trước khi commit; với thay đổi compiler/cache/studiowrap phải chạy T2/T3 tương ứng và ghi evidence.
 4. Cập nhật `CHANGELOG.md`, plan/traceability nếu có thay đổi phạm vi/gate.
 5. Commit message rõ loại (`feat`, `fix`, `test`, `docs`, `refactor`, `chore`), mô tả hành vi thay đổi và gate đã chạy.
 
@@ -25,7 +25,7 @@
 ## Review checklist
 
 - [ ] Đúng phase/scope, không kéo trách nhiệm unit khác vào.
-- [ ] Boundary import đúng (compiler ↔ wrapper ↔ tools ↔ asar).
+- [ ] Boundary import đúng (compiler + tools + asar; Studio adapter nằm trong `compiler/internal/studiowrap`).
 - [ ] Test T1 xanh; T2/T3 nếu cần có evidence.
 - [ ] Không đổi output ngoài dự kiến; nếu đổi, có lý do + golden/oracle cập nhật.
 - [ ] Docs/plan/traceability/CHANGELOG cập nhật.

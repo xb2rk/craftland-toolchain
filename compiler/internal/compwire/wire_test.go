@@ -345,7 +345,7 @@ func TestMalformedKeepsValidPrefix(t *testing.T) {
 // at the first malformed field, so the property is over the accepted
 // prefix). Seed corpus runs as unit tests under `go test`; fuzzing with
 // -fuzz for a bounded duration is a manual audit step. (Moved from
-// internal/wrapper/wire_test.go in refactor P2; the round-trip and
+// internal/compwire/wire_test.go (historical name: internal/wrapper/wire_test.go) in refactor P2; the round-trip and
 // unknown-field cases above already cover the deterministic subset.)
 func FuzzWireRoundTrip(f *testing.F) {
 	f.Add([]byte{})

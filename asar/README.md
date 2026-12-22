@@ -4,14 +4,14 @@ Unit TypeScript cho `app.asar` của Craftland Studio: đọc/ghép archive, pat
 
 - **Trạng thái:** catalog đã restructure theo domain (`specs/product|loader|trials|retired|registry|generated`). `active.json` hiện chọn tập UI đã băm nhỏ + `loader` + `loader-protocol-hook` (23 spec); Nhóm B perf/trial vẫn nằm trong catalog để bật theo đợt có gate riêng. Candidate UI+loader build strict anchors/dupes xanh trên stock `50f8678c…`, loader audit 24/24, `specs/generated/loader.spec.json` khóa bằng `gen-spec --check`.
 - **Stack:** Node >= 24, TypeScript 5.9, `node --test`; không dùng Go/Python/`@electron/asar` trong production.
-- **Boundary:** không import compiler/wrapper/tools; stock `app.asar`/`gameview`/`editorview` chỉ đọc và patch, không rewrite.
+- **Boundary:** không import compiler/tools; stock `app.asar`/`gameview`/`editorview` chỉ đọc và patch, không rewrite.
 
 ## Layout
 
 ```text
 asar/
 ├─ src/           # toolchain: asar codec, specs engine, loader, release, accept, cli
-├─ runtime/       # mã chạy trong Studio qua _patchmods: snippets/, modules/, manifest.json
+├─ runtime/       # mã chạy trong Studio qua _patchmods runtime: snippets/, modules/, manifest.json
 ├─ specs/         # catalog đệ quy: product/{ui,perf,editor,compile}, loader/, generated/, registry/, trials/{perf,probes}/, retired/
 ├─ docs/          # ARCHITECTURE.md, RUNBOOK.md, LIVE-TRIAL.md, SPEC-INVENTORY.md (generated)
 ├─ test/          # unit/, loader/, integration/, support/, harnesses oracle khi có sẵn
@@ -85,7 +85,7 @@ node dist/src/cli.js accept cow-test --chunk <extracted\js\common~.*.js> --out <
 
 ### Release manifest / runtime inventory helper
 
-`src/release/manifest.ts` là helper thuần TS cho schema `releases/<version>.json` (không sửa `release/` của repo; manifest thật do `crafttool`/R3-R4 sinh):
+`src/release/manifest.ts` là helper thuần TS cho schema manifest release (manifest thật do `crafttool`/R3-R4 sinh):
 
 ```ts
 import {
@@ -145,7 +145,7 @@ Tất cả output build/sync phải trỏ ra ngoài live Studio (staging/`eviden
 
   Trên CI không có stock/oracle ngoài Git, kỳ vọng `asar` **90 pass / 12 skip / 0 fail** và `lab/wasm` **10/10 pass**; không trỏ test vào live Studio.
 
-- Release manifest/runtime-inventory helper đã có TS + test trong `src/release/manifest.ts`; chưa có manifest thật trong repo vì `release/` (R3/R4) do `crafttool` sinh và không thuộc ownership Track B.
+- Release manifest/runtime-inventory helper đã có TS + test trong `src/release/manifest.ts`; manifest thật do `crafttool` (R3/R4) sinh khi release.
 - Deterministic mutation test cho ASAR codec nằm ở `test/archiveMutation.test.ts` (seeded mutation + mọi truncation; không cần coverage-guided fuzzer). Chưa port Go benchmark (`BenchmarkParseFakeAsar`/`BenchmarkBuildFakeAsar`, `dupscan_bench_test.go`) trừ khi cần số liệu hiệu năng.
 - B4 đã port sang `lab/wasm/`; blocker còn lại là WABT cho decompile/audit WASM bằng REA (binary instrumentation không cần WABT).
 - B5 (`fc-format`/`fclint`/extension) deferred theo D-011 tới khi compiler có parser/CST ổn định.

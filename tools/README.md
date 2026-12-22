@@ -32,7 +32,7 @@ go run ./tools/cmd/crafttool version
 ## Kế hoạch bổ sung
 
 - `oracle`: chạy T2 differential với stock binary + corpus manifest ngoài Git (R1/R2).
-- `pin`/`release`: sinh/verify `release/manifest.json` hash chéo unit (R3/R4).
+- `pin`/`release`: sinh/verify manifest hash chéo unit (R3/R4).
 - `evidence`: tạo entry/log ngoài Git đúng mẫu.
 
 `bench`/`parity` nhận `--project`/`--editorgen`/`--compiler` và export env `FC_TEST_PROJECT`/`FC_TEST_EDITORGEN`/`FC_TEST_COMPILER`; `cache` delegate cho `compiler/cmd/fccache` để logic cache nằm trong package `compiler/cache`.

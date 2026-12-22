@@ -3,7 +3,7 @@
 // real compiler's protobuf field layout, plus the Msg codec over it.
 // This is the single most protocol-sensitive table in the codebase: if
 // the compiler renumbers a field, Schemas here and the field-number
-// constants in internal/wrapper/message.go must change together, and
+// constants in internal/compwire (historical name: internal/wrapper/message.go) must change together, and
 // TestReplayCompilerSchema guards the pairing against the pinned
 // compiler binary's embedded descriptors.
 package compwire
