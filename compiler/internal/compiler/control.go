@@ -110,7 +110,7 @@ func (c *graphCtx) bindControl(s controlSyntax) (controlIR, bool) {
 		ir.values = append(ir.values, v)
 		return true
 	}
-	addVar := func(q *syntax.Node, typ sourceType) {
+	addVar := func(q *syntax.Node, typ syntax.SourceType) {
 		ir.vars = append(ir.vars, valueSymbol{kind: localSlot, name: identOf(q), source: typ, position: c.pos(tokAt(q))})
 	}
 	switch s.kind {
@@ -122,7 +122,7 @@ func (c *graphCtx) bindControl(s controlSyntax) (controlIR, bool) {
 		if len(s.names) != 1 || (len(s.args) != 2 && len(s.args) != 3) {
 			return ir, false
 		}
-		addVar(s.names[0], sourceType{text: "int", file: c.file})
+		addVar(s.names[0], syntax.SourceType{Text: "int", File: c.file})
 		for _, arg := range s.args {
 			if !read(arg, true) {
 				return ir, false
@@ -145,14 +145,14 @@ func (c *graphCtx) bindControl(s controlSyntax) (controlIR, bool) {
 			return ir, false
 		}
 		bound := read(s.args[0], false)
-		var typ sourceType
+		var typ syntax.SourceType
 		if bound {
 			typ = ir.values[0].source
-			if typ.text == "" {
-				typ = sourceType{text: ir.values[0].typ, file: c.file}
+			if typ.Text == "" {
+				typ = syntax.SourceType{Text: ir.values[0].typ, File: c.file}
 			}
 		}
-		_, key, element, iterable := typ.collection()
+		_, key, element, iterable := typ.Collection()
 		addVar(s.names[0], key)
 		addVar(s.names[1], element)
 		return ir, iterable

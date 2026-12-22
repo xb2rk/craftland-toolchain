@@ -21,7 +21,7 @@ type valueSymbol struct {
 	kind                       storableKind
 	owner, name, typ, position string
 	slot                       int
-	source                     sourceType
+	source                     syntax.SourceType
 }
 
 type valueScope struct {
@@ -44,15 +44,15 @@ func (s *valueScope) find(name string) (valueSymbol, bool) {
 }
 
 func (c *graphCtx) declareSlot(name, typ, pos string) {
-	c.declareTypedSlot(name, sourceType{text: typ, file: c.file}, pos)
+	c.declareTypedSlot(name, syntax.SourceType{Text: typ, File: c.file}, pos)
 }
 
-func (c *graphCtx) declareTypedSlot(name string, typ sourceType, pos string) {
+func (c *graphCtx) declareTypedSlot(name string, typ syntax.SourceType, pos string) {
 	if _, exists := c.scope.values[name]; exists || name == "" {
 		c.unres("duplicate local:" + name)
 		return
 	}
-	c.scope.values[name] = valueSymbol{kind: localSlot, owner: c.owner, name: name, typ: typ.text, position: pos, slot: c.nextSlot, source: typ}
+	c.scope.values[name] = valueSymbol{kind: localSlot, owner: c.owner, name: name, typ: typ.Text, position: pos, slot: c.nextSlot, source: typ}
 	c.nextSlot++
 }
 
@@ -62,26 +62,26 @@ func (c *graphCtx) value(name string) (valueSymbol, bool) {
 	}
 	if pos, m := c.fieldPos(name); m != nil {
 		typ := c.graphMemberType(c.file, c.owner, m)
-		return valueSymbol{kind: graphField, owner: c.owner, name: m.Name, typ: typ.text, position: pos, source: typ}, true
+		return valueSymbol{kind: graphField, owner: c.owner, name: m.Name, typ: typ.Text, position: pos, source: typ}, true
 	}
 	return valueSymbol{}, false
 }
 
 type fieldTypeKey struct{ file, name string }
 
-func (c *graphCtx) graphMemberType(file, owner string, m *syntax.Member) sourceType {
+func (c *graphCtx) graphMemberType(file, owner string, m *syntax.Member) syntax.SourceType {
 	if m.TypeNode != nil {
-		return typeAt(m.TypeNode, file)
+		return syntax.TypeAt(m.TypeNode, file)
 	}
 	// Implicitly typed fields can contain any of the explicitly typed
 	// initializer forms. Use declaration syntax, including nested type arguments.
 	for _, shape := range []struct{ value, typ syntax.Kind }{{syntax.KindListV, syntax.KindListT}, {syntax.KindMapV, syntax.KindMapT}, {syntax.KindTupleV, syntax.KindDomainType}} {
 		if typ := findChild(unwrapTo(m.InitNode, shape.value), shape.typ); typ != nil {
-			return typeAt(typ, file)
+			return syntax.TypeAt(typ, file)
 		}
 	}
-	typ := sourceType{text: primitiveLiteralType(m.InitText), file: file}
-	if typ.text != "" || m.InitNode == nil || c.fieldTypes == nil {
+	typ := syntax.SourceType{Text: primitiveLiteralType(m.InitText), File: file}
+	if typ.Text != "" || m.InitNode == nil || c.fieldTypes == nil {
 		return typ
 	}
 	key := fieldTypeKey{file, m.Name}
@@ -95,9 +95,9 @@ func (c *graphCtx) graphMemberType(file, owner string, m *syntax.Member) sourceT
 	binder.file, binder.display, binder.owner, binder.scope = file, displayPath(file), owner, nil
 	if op, ok := binder.bindExpectedType(m.InitNode, typ); ok {
 		typ = op.source
-		typ.text = op.typ
-		if typ.file == "" {
-			typ.file = file
+		typ.Text = op.typ
+		if typ.File == "" {
+			typ.File = file
 		}
 		c.fieldTypes[key] = typ
 	}
@@ -126,7 +126,7 @@ const (
 
 type callIR struct {
 	target   loader.Callable
-	result   sourceType // effective result of the operation, independent of mode
+	result   syntax.SourceType // effective result of the operation, independent of mode
 	resultID uint64
 	position string
 	operands []typedOperand
@@ -137,7 +137,7 @@ type callIR struct {
 
 type typedOperand struct {
 	typ, position  string
-	source         sourceType
+	source         syntax.SourceType
 	symbol         valueSymbol
 	literal        string
 	list           []typedOperand
@@ -178,10 +178,10 @@ func (c *graphCtx) bindOperand(expr *syntax.Node) (typedOperand, bool) {
 // operands. The overlay is private to this binding attempt. The enclosing
 // statement commits effects only after binding has selected the call.
 func (c *graphCtx) bindAfter(prefix []typedOperand, expr *syntax.Node, expected string) (typedOperand, bool) {
-	return c.bindAfterType(prefix, expr, sourceType{text: expected, file: c.file})
+	return c.bindAfterType(prefix, expr, syntax.SourceType{Text: expected, File: c.file})
 }
 
-func (c *graphCtx) bindAfterType(prefix []typedOperand, expr *syntax.Node, expected sourceType) (typedOperand, bool) {
+func (c *graphCtx) bindAfterType(prefix []typedOperand, expr *syntax.Node, expected syntax.SourceType) (typedOperand, bool) {
 	scope, next := c.scope, c.nextSlot
 	for _, op := range prefix {
 		for out := range op.outputDeclarations() {
@@ -255,10 +255,10 @@ func (op typedOperand) walkOutputDeclarations(yield func(typedOperand) bool) boo
 }
 
 func (c *graphCtx) bindExpectedOperand(expr *syntax.Node, expected string) (typedOperand, bool) {
-	return c.bindExpectedType(expr, sourceType{text: expected, file: c.file})
+	return c.bindExpectedType(expr, syntax.SourceType{Text: expected, File: c.file})
 }
 
-func (c *graphCtx) bindExpectedType(expr *syntax.Node, expected sourceType) (typedOperand, bool) {
+func (c *graphCtx) bindExpectedType(expr *syntax.Node, expected syntax.SourceType) (typedOperand, bool) {
 	if expr == nil {
 		return typedOperand{}, false
 	}
@@ -280,7 +280,7 @@ func (c *graphCtx) bindExpectedType(expr *syntax.Node, expected sourceType) (typ
 	if literal := unwrapTo(expr, syntax.KindBasicLit); literal != nil {
 		raw := tokTextJoined(literal)
 		if typ := primitiveLiteralType(raw); typ != "" {
-			if (typ == "int" || typ == "float") && expected.text != "" && c.isBigFloatType(expected.file, expected.text) {
+			if (typ == "int" || typ == "float") && expected.Text != "" && c.isBigFloatType(expected.File, expected.Text) {
 				typ = "BigFloat"
 			}
 			return typedOperand{typ: typ, position: c.pos(tokAt(literal)), literal: raw}, true
@@ -314,7 +314,7 @@ func (c *graphCtx) bindExpectedType(expr *syntax.Node, expected sourceType) (typ
 		return c.bindFunctionValue("", raw, nil, expected)
 	}
 	if p, ok := c.bindProperty(expr); ok {
-		return typedOperand{typ: p.source.text, source: p.source, property: &p}, true
+		return typedOperand{typ: p.source.Text, source: p.source, property: &p}, true
 	}
 	if p, ok := c.bindGraphField(expr); ok {
 		return typedOperand{typ: p.typ, source: p.source, graphField: &p}, true
@@ -347,7 +347,7 @@ func (c *graphCtx) bindExpectedType(expr *syntax.Node, expected sourceType) (typ
 		if !ok {
 			return typedOperand{}, false
 		}
-		return c.bindCast(value, typeAt(expr.Children[2], c.file))
+		return c.bindCast(value, syntax.TypeAt(expr.Children[2], c.file))
 	}
 	if len(tokens) == 3 && tokens[1].Tok == "." {
 		if sig, ok := c.bindEvent(tokens[0].Tok, tokens[2].Tok); ok {
@@ -371,7 +371,7 @@ func (c *graphCtx) bindExpectedType(expr *syntax.Node, expected sourceType) (typ
 	if op, ok := c.bindCollectionLiteral(expr, expected); ok {
 		return op, true
 	}
-	if op, ok := c.bindTupleLiteral(expr, expected.text); ok {
+	if op, ok := c.bindTupleLiteral(expr, expected.Text); ok {
 		return op, true
 	}
 	if op, ok := c.bindOperator(expr); ok {
@@ -381,7 +381,7 @@ func (c *graphCtx) bindExpectedType(expr *syntax.Node, expected sourceType) (typ
 		if s, ok := c.callTarget(expr.Children[0]); ok {
 			collectCallArgs(&s, expr.Children[1:])
 			if ir, ok := c.bindCall(s); ok {
-				return typedOperand{typ: ir.result.text, source: ir.result, call: &ir}, true
+				return typedOperand{typ: ir.result.Text, source: ir.result, call: &ir}, true
 			}
 		}
 	}
@@ -393,7 +393,7 @@ func (c *graphCtx) bindExpectedType(expr *syntax.Node, expected sourceType) (typ
 				position: c.pos(tokAt(name)), builtinPosition: c.pos(tokAt(left))}
 			collectCallArgs(&s, expr.Children[3:])
 			if ir, ok := c.bindCall(s); ok {
-				return typedOperand{typ: ir.result.text, source: ir.result, call: &ir}, true
+				return typedOperand{typ: ir.result.Text, source: ir.result, call: &ir}, true
 			}
 		}
 	}

@@ -183,15 +183,15 @@ func (c *emitCtx) unres(what string) {
 //   - project type names         -> allocator ID
 //   - anything else              -> 0 + unresolved recorded (never guessed)
 func (c *emitCtx) typeIDOf(text string) uint64 {
-	return c.typeIDOfSource(sourceType{text: strings.TrimSpace(text), file: c.file})
+	return c.typeIDOfSource(syntax.SourceType{Text: strings.TrimSpace(text), File: c.file})
 }
 
-// typeIDOfSource resolves a carried sourceType on the assembly path:
+// typeIDOfSource resolves a carried syntax.SourceType on the assembly path:
 // derived shapes key by spelling, collections and entity<...> are
 // recognized from the parsed node when present, and everything else
 // goes through the scoped namedTypeID lookup in baseTypeIDOf.
-func (c *emitCtx) typeIDOfSource(t sourceType) uint64 {
-	text := strings.TrimSpace(t.text)
+func (c *emitCtx) typeIDOfSource(t syntax.SourceType) uint64 {
+	text := strings.TrimSpace(t.Text)
 	if text == "" {
 		c.unres("<empty-type>")
 		return 0
@@ -199,8 +199,8 @@ func (c *emitCtx) typeIDOfSource(t sourceType) uint64 {
 	if id, ok := c.derivedTypeOf(text, map[string]bool{}); ok {
 		return id
 	}
-	if t.node != nil {
-		g := graphCtx{editor: c.editor, alloc: c.alloc, idx: c.idx, bs: c.bs, file: t.file}
+	if t.Node != nil {
+		g := graphCtx{editor: c.editor, alloc: c.alloc, idx: c.idx, bs: c.bs, file: t.File}
 		if _, isFunc := g.functionSignature(t); isFunc {
 			// Stock interns a derived func shape ID for every
 			// func-typed position (fields, params, locals); intern
@@ -216,16 +216,16 @@ func (c *emitCtx) typeIDOfSource(t sourceType) uint64 {
 			}
 			return c.bs.TypesByName["FuncPoint"]
 		}
-		if family, _, _, isCollection := t.collection(); isCollection {
+		if family, _, _, isCollection := t.Collection(); isCollection {
 			if id, ok := c.bs.TypesByName[text]; ok {
 				return id
 			}
 			return c.bs.TypesByName[family]
 		}
-		if inner := entityInnerSource(t); inner.text != "" {
-			g := graphCtx{editor: c.editor, alloc: c.alloc, idx: c.idx, bs: c.bs, file: t.file}
+		if inner := entityInnerSource(t); inner.Text != "" {
+			g := graphCtx{editor: c.editor, alloc: c.alloc, idx: c.idx, bs: c.bs, file: t.File}
 			for _, instance := range []bool{true, false} {
-				if fi, decl, _, ok := g.graphImport(inner.text, instance); ok && decl != nil {
+				if fi, decl, _, ok := g.graphImport(inner.Text, instance); ok && decl != nil {
 					return c.alloc.InternType("runtime:entity:"+fi.Path+"#"+decl.Name, "entity", nil)
 				}
 			}
@@ -236,10 +236,10 @@ func (c *emitCtx) typeIDOfSource(t sourceType) uint64 {
 	// forms, EditorGen carrier names) are data-derived, not source
 	// text: handle their shape here so baseTypeIDOf stays scoped-only.
 	if strings.HasPrefix(text, "entity<") && strings.HasSuffix(text, ">") {
-		inner := sourceType{text: strings.TrimSpace(text[len("entity<") : len(text)-1]), file: t.file}
-		g := graphCtx{editor: c.editor, alloc: c.alloc, idx: c.idx, bs: c.bs, file: t.file}
+		inner := syntax.SourceType{Text: strings.TrimSpace(text[len("entity<") : len(text)-1]), File: t.File}
+		g := graphCtx{editor: c.editor, alloc: c.alloc, idx: c.idx, bs: c.bs, file: t.File}
 		for _, instance := range []bool{true, false} {
-			if fi, decl, _, ok := g.graphImport(inner.text, instance); ok && decl != nil {
+			if fi, decl, _, ok := g.graphImport(inner.Text, instance); ok && decl != nil {
 				return c.alloc.InternType("runtime:entity:"+fi.Path+"#"+decl.Name, "entity", nil)
 			}
 		}
@@ -249,21 +249,21 @@ func (c *emitCtx) typeIDOfSource(t sourceType) uint64 {
 		if id, ok := c.bs.TypesByName[text]; ok {
 			return id
 		}
-		family, _, _, _ := collectionTypes(text)
+		family, _, _, _ := syntax.CollectionTypes(text)
 		return c.bs.TypesByName[family]
 	}
 	return c.baseTypeIDOf(text)
 }
 
-func entityInnerSource(t sourceType) sourceType {
-	et := unwrapTo(t.node, syntax.KindEntityT)
+func entityInnerSource(t syntax.SourceType) syntax.SourceType {
+	et := unwrapTo(t.Node, syntax.KindEntityT)
 	if et == nil {
-		return sourceType{}
+		return syntax.SourceType{}
 	}
 	if dt := findChild(et, syntax.KindDomainType); dt != nil {
-		return typeAt(dt, t.file)
+		return syntax.TypeAt(dt, t.File)
 	}
-	return sourceType{}
+	return syntax.SourceType{}
 }
 
 func (c *emitCtx) baseTypeIDOf(text string) uint64 {
@@ -349,7 +349,7 @@ func emitAssemblyForFile(fi *syntax.FileIndex, ctx *emitCtx) *wire.Msg {
 				}
 				pm := &wire.Msg{V: map[int][]any{
 					wire.TypePropFieldID:   {pid},
-					wire.TypePropFieldType: {ctx.assemblyPropertyTypeFor(sourceType{text: m.TypeText, file: fi.Path, node: m.TypeNode})},
+					wire.TypePropFieldType: {ctx.assemblyPropertyTypeFor(syntax.SourceType{Text: m.TypeText, File: fi.Path, Node: m.TypeNode})},
 					4:                      {attributes},
 					wire.TypePropFieldName: {m.Name},
 				}}
@@ -374,7 +374,7 @@ func emitAssemblyForFile(fi *syntax.FileIndex, ctx *emitCtx) *wire.Msg {
 			var types []uint64
 			var names []any
 			for _, p := range d.Params {
-				types = append(types, ctx.typeIDOfSource(sourceType{text: p.Type, file: file, node: p.TypeNode}))
+				types = append(types, ctx.typeIDOfSource(syntax.SourceType{Text: p.Type, File: file, Node: p.TypeNode}))
 				names = append(names, p.Name)
 			}
 			if len(types) != 0 {

@@ -31,8 +31,8 @@ var vectorExpressions = map[string]vectorABI{
 // vectorABIFor resolves the intrinsic table by the operand type's
 // identity in the pinned mirror when available, falling back to the
 // grammar keyword text for minimal hermetic mirrors.
-func (c *graphCtx) vectorABIFor(typ string, src sourceType) (vectorABI, bool) {
-	file := src.file
+func (c *graphCtx) vectorABIFor(typ string, src syntax.SourceType) (vectorABI, bool) {
+	file := src.File
 	if file == "" {
 		file = c.file
 	}
@@ -64,7 +64,7 @@ func (c *graphCtx) vectorIntrinsic(name, typ, pos string, args ...typedOperand) 
 		return typedOperand{}, false
 	}
 	t := loader.Callable{File: "Math.fcc", Name: name, APIID: id, Builtin: true}
-	return typedOperand{typ: typ, call: &callIR{target: t, result: sourceType{text: typ, file: t.File}, position: pos, operands: args}}, true
+	return typedOperand{typ: typ, call: &callIR{target: t, result: syntax.SourceType{Text: typ, File: t.File}, position: pos, operands: args}}, true
 }
 
 func (c *graphCtx) bindVectorLiteral(n *syntax.Node) (typedOperand, bool) {
@@ -75,7 +75,7 @@ func (c *graphCtx) bindVectorLiteral(n *syntax.Node) (typedOperand, bool) {
 	if values, parsed := parseFloatList(raw); arity != 0 && parsed && len(values) == arity {
 		return typedOperand{typ: typ, literal: raw}, true
 	}
-	spec, supported := c.vectorABIFor(typ, sourceType{text: typ, file: c.file})
+	spec, supported := c.vectorABIFor(typ, syntax.SourceType{Text: typ, File: c.file})
 	items := findChildren(findChild(n, syntax.KindLiteralList), syntax.KindExpression)
 	if !supported || len(items) != arity {
 		return typedOperand{}, false

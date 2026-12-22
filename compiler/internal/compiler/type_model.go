@@ -2,7 +2,10 @@ package compiler
 
 // Type semantics shared by lowering, casts and control flow.
 
-import wire "craftland/compiler/internal/compwire"
+import (
+	wire "craftland/compiler/internal/compwire"
+	"craftland/compiler/internal/syntax"
+)
 
 // isKnownType reports whether typ names a language value type that can carry
 // a default value. Scalar carriers have populated zeros; every other known
@@ -15,7 +18,7 @@ func (c *graphCtx) isKnownType(file, typ string) bool {
 	if typ == "object" || isEntity(typ) {
 		return true
 	}
-	if _, _, _, ok := collectionTypes(typ); ok {
+	if _, _, _, ok := syntax.CollectionTypes(typ); ok {
 		return true
 	}
 	if _, ok := c.tupleDeclarationAt(file, typ); ok {

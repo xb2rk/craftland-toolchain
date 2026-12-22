@@ -1,6 +1,9 @@
 package compiler
 
-import "craftland/compiler/internal/loader"
+import (
+	"craftland/compiler/internal/loader"
+	"craftland/compiler/internal/syntax"
+)
 
 // bindBuiltinPropertyNames binds every indexed builtin property ID to
 // its display name for the canonical comparator.
@@ -51,6 +54,6 @@ func (c *graphCtx) bindBuiltinProperty(text, member, pos string, host typedOpera
 	if selected.ID != 0 {
 		c.checkPlatform(selected.Platform, owner+"."+member, pos)
 	}
-	return propertyIR{component: owner, member: member, source: sourceType{text: selected.Type, file: selected.Library}, position: pos,
+	return propertyIR{component: owner, member: member, source: syntax.SourceType{Text: selected.Type, File: selected.Library}, position: pos,
 		id: selected.ID, receiver: host, readOnly: selected.ReadOnly}, selected.ID != 0
 }

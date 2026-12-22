@@ -19,7 +19,7 @@ import (
 
 type boundGraphField struct {
 	name, typ, pos string
-	typSource      sourceType
+	typSource      syntax.SourceType
 	hasInit        bool
 	bound          bool
 	compatible     bool
@@ -67,8 +67,8 @@ func resolveBoundGraphTypes(bg *boundGraph, al *alloc.Allocator, editor *editorS
 			c.resolveOperand(*operand)
 		}
 		effective := f.typSource
-		if effective.text == "" {
-			effective.text = f.typ
+		if effective.Text == "" {
+			effective.Text = f.typ
 		}
 		f.storageID = c.storageTypeIDFor(c.file, effective)
 	}
@@ -100,7 +100,7 @@ func preInternAssemblyFieldTypes(idx *ProjectIndex, al *alloc.Allocator, editor 
 				if (m.Kind != "tuple-field" && m.Kind != "field") || m.TypeNode == nil {
 					continue
 				}
-				t := typeAt(m.TypeNode, file)
+				t := syntax.TypeAt(m.TypeNode, file)
 				if _, isFunc := ctx.functionSignature(t); isFunc {
 					if class := ctx.functionResultClass(t); class != "" {
 						ctx.internType(class, "func", nil)
@@ -118,7 +118,7 @@ func (c *graphCtx) resolveFunctionTypes(f *functionIR) {
 	c.resolveBlock(f.body)
 	f.paramIDs = make([]uint64, len(f.params))
 	for i, p := range f.params {
-		f.paramIDs[i] = c.storageTypeIDFor(c.file, sourceType{text: p.Type, file: c.file, node: p.TypeNode})
+		f.paramIDs[i] = c.storageTypeIDFor(c.file, syntax.SourceType{Text: p.Type, File: c.file, Node: p.TypeNode})
 	}
 	if f.eventID == nil {
 		f.resultID = c.callableReturnID(f.result, retVoid)
@@ -155,7 +155,7 @@ func (c *graphCtx) resolveStatement(stmt statementIR) {
 
 func (c *graphCtx) resolveLocal(ir *localIR) {
 	c.resolveOperand(ir.value)
-	file := ir.typ.file
+	file := ir.typ.File
 	if file == "" {
 		file = c.file
 	}

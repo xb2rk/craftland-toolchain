@@ -68,10 +68,10 @@ type graphCtx struct {
 	nextSlot      int
 	loopDepth     int
 	asyncContext  bool
-	returnSource  sourceType
+	returnSource  syntax.SourceType
 	anonymous     *anonymousTable
 	tupleDefaults map[*syntax.Decl]bool
-	fieldTypes    map[fieldTypeKey]sourceType
+	fieldTypes    map[fieldTypeKey]syntax.SourceType
 	usedDerived   map[string]alloc.DerivedType
 	typeOperands  map[*wire.Msg]uint64
 }
@@ -208,10 +208,10 @@ func (c *graphCtx) numberTypeID() uint64 {
 	return c.typeID("Number")
 }
 
-func (c *graphCtx) typeIDFor(file string, t sourceType) uint64 {
+func (c *graphCtx) typeIDFor(file string, t syntax.SourceType) uint64 {
 	e := &emitCtx{editor: c.editor, alloc: c.alloc, idx: c.idx, bs: c.bs, unresolved: c.unresolved, file: file, usedDerived: c.usedDerived}
-	if t.file == "" {
-		t.file = file
+	if t.File == "" {
+		t.File = file
 	}
 	id := e.typeIDOfSource(t)
 	c.unresolved = e.unresolved
@@ -227,14 +227,14 @@ func (c *graphCtx) typeIDAt(file, text string) uint64 {
 
 // Graph variables, function signatures and local slots erase the collection
 // shape on the wire while the source binder retains the key/element types.
-// storageTypeIDFor is the sourceType-carrying storage projection:
+// storageTypeIDFor is the syntax.SourceType-carrying storage projection:
 // inline function types and collections are recognized from the
 // parsed node when present, with text only as fallback.
-func (c *graphCtx) storageTypeIDFor(file string, t sourceType) uint64 {
-	if t.file == "" {
-		t.file = file
+func (c *graphCtx) storageTypeIDFor(file string, t syntax.SourceType) uint64 {
+	if t.File == "" {
+		t.File = file
 	}
-	file, typ := t.file, t.text
+	file, typ := t.File, t.Text
 	if typ == "nil" {
 		// An inferred nil local keeps the nil type node's ID (-2) as its
 		// storage type in stock (audit E-021).
@@ -268,7 +268,7 @@ func (c *graphCtx) storageTypeIDFor(file string, t sourceType) uint64 {
 	if e := c.editor; e != nil {
 		if base := e.enumBases[typ]; base != "" {
 			resolver := emitCtx{editor: c.editor, alloc: c.alloc, idx: c.idx, bs: c.bs, unresolved: c.unresolved, file: file}
-			if id := resolver.typeIDOfSource(sourceType{text: base, file: file}); id != 0 {
+			if id := resolver.typeIDOfSource(syntax.SourceType{Text: base, File: file}); id != 0 {
 				return id
 			}
 		}
@@ -276,7 +276,7 @@ func (c *graphCtx) storageTypeIDFor(file string, t sourceType) uint64 {
 			return id
 		}
 	}
-	family, _, _, collection := t.collection()
+	family, _, _, collection := t.Collection()
 	if !collection {
 		if _, tuple := c.tupleDeclarationAt(file, typ); tuple {
 			family = "List"
@@ -284,7 +284,7 @@ func (c *graphCtx) storageTypeIDFor(file string, t sourceType) uint64 {
 	}
 	if abi, ok := collectionAPIs[family]; ok {
 		resolver := emitCtx{editor: c.editor, alloc: c.alloc, idx: c.idx, bs: c.bs, unresolved: c.unresolved, file: file}
-		return resolver.typeIDOfSource(sourceType{text: abi.erased, file: file})
+		return resolver.typeIDOfSource(syntax.SourceType{Text: abi.erased, File: file})
 	}
 	return c.typeIDFor(file, t)
 }
@@ -310,7 +310,7 @@ func bindGraphFile(fi *syntax.FileIndex, root *syntax.Node, al *alloc.Allocator,
 	c := &graphCtx{alloc: al, editor: editor, bs: bs, idx: idx, unresolved: map[string]bool{}, facts: alloc.NewFacts(),
 		usedDerived: map[string]alloc.DerivedType{},
 		file:        fi.Path, display: displayPath(fi.Path), owner: gd.Name, platform: platform,
-		fieldTypes: make(map[fieldTypeKey]sourceType)}
+		fieldTypes: make(map[fieldTypeKey]syntax.SourceType)}
 	bg := &boundGraph{file: fi.Path, decl: gd, platform: platform, facts: c.facts, unresolved: c.unresolved,
 		derived: c.usedDerived}
 	gid, err := candidateGraphID(fi.Path, editor)
@@ -411,7 +411,7 @@ func (c *graphCtx) bindGraphFields(decl *syntax.Node) []boundGraphField {
 		if init == nil {
 			init = findChild(field, syntax.KindIdentLiteralValue)
 		}
-		f := boundGraphField{name: m.Name, typ: m.TypeText, typSource: typeAt(m.TypeNode, c.file),
+		f := boundGraphField{name: m.Name, typ: m.TypeText, typSource: syntax.TypeAt(m.TypeNode, c.file),
 			pos: fmt.Sprintf("%s:%d:%d", c.display, m.Line, m.Col)}
 		if seenFields[m.Name] {
 			c.unres("duplicate graph field:" + m.Name + ":" + f.pos)
@@ -419,7 +419,7 @@ func (c *graphCtx) bindGraphFields(decl *syntax.Node) []boundGraphField {
 		seenFields[m.Name] = true
 		if init != nil {
 			f.hasInit = true
-			op, ok := c.bindExpectedType(init, typeAt(m.TypeNode, c.file))
+			op, ok := c.bindExpectedType(init, syntax.TypeAt(m.TypeNode, c.file))
 			f.bound, f.value = ok, op
 			if ok && f.typ == "" {
 				f.typ = op.typ
@@ -500,10 +500,10 @@ func (c *graphCtx) bindNamedFunction(fd *syntax.Node) *functionIR {
 func (c *graphCtx) bindFunction(h *syntax.Node, name, pos string, body *syntax.Node, firstSlot int) *functionIR {
 	sig := findChild(h, syntax.KindSignature)
 	params := syntax.ParamsOf(sig)
-	result := typeAt(findChild(findChild(sig, syntax.KindResult), syntax.KindDomainType), c.file)
+	result := syntax.TypeAt(findChild(findChild(sig, syntax.KindResult), syntax.KindDomainType), c.file)
 	f := &functionIR{name: name, pos: pos, result: result, params: params}
 	f.body = c.bindFunctionBody(f, body, firstSlot, firstTok(h) != nil && firstTok(h).Tok == "async")
-	if result.text != "" && !blockHasReturn(f.body) {
+	if result.Text != "" && !blockHasReturn(f.body) {
 		c.unres("missing-return:" + pos)
 	}
 	return f
@@ -552,7 +552,7 @@ func (c *graphCtx) bindEventRule(ed *syntax.Node) *functionIR {
 		c.unres("event-type:" + name)
 		return nil
 	}
-	f := &functionIR{name: name, pos: c.pos(nameTok), result: sourceType{file: c.file}, params: params, eventID: &evType}
+	f := &functionIR{name: name, pos: c.pos(nameTok), result: syntax.SourceType{File: c.file}, params: params, eventID: &evType}
 	f.body = c.bindFunctionBody(f, findChild(ed, syntax.KindCodeBlock), 0, true)
 	return f
 }
@@ -565,7 +565,7 @@ func (c *graphCtx) bindFunctionBody(f *functionIR, body *syntax.Node, firstSlot 
 	binder.asyncContext, binder.returnSource = async, f.result
 	for _, p := range f.params {
 		pos := fmt.Sprintf("%s:%d:%d", binder.display, p.Line, p.Col)
-		binder.declareTypedSlot(p.Name, sourceType{p.Type, binder.file, p.TypeNode}, pos)
+		binder.declareTypedSlot(p.Name, syntax.SourceType{Text: p.Type, File: binder.file, Node: p.TypeNode}, pos)
 	}
 	return binder.bindBlockFrom(body, firstSlot)
 }
@@ -574,16 +574,16 @@ func (c *graphCtx) bindLocal(lv *syntax.Node) *localIR {
 	name := identOf(findChild(lv, syntax.KindQualifiedIdent))
 	nameTok := tokAt(findChild(lv, syntax.KindQualifiedIdent))
 	pos := c.pos(nameTok)
-	expected := typeAt(findChild(lv, syntax.KindDomainType), c.file)
+	expected := syntax.TypeAt(findChild(lv, syntax.KindDomainType), c.file)
 	ir := &localIR{pos: pos, typ: expected}
 	valid := true
 	var anonymousHeader, anonymousBody *syntax.Node
 	if ex := findChild(lv, syntax.KindExpression); ex != nil {
 		if op, ok := c.bindExpectedType(ex, expected); ok &&
-			(expected.text == "" || c.assignmentCompatibleAt(expected.file, expected.text, op)) {
-			if ir.typ.text == "" {
+			(expected.Text == "" || c.assignmentCompatibleAt(expected.File, expected.Text, op)) {
+			if ir.typ.Text == "" {
 				ir.typ = op.source
-				ir.typ.text = op.typ
+				ir.typ.Text = op.typ
 			}
 			ir.value = op
 			c.commitOutputs(op)
@@ -594,8 +594,8 @@ func (c *graphCtx) bindLocal(lv *syntax.Node) *localIR {
 	} else if anon := findChild(lv, syntax.KindAnonFuncDecl); anon != nil {
 		header := findChild(anon, syntax.KindAnonFuncHeaderDecl)
 		body := findChild(anon, syntax.KindCodeBlock)
-		actual := typeAt(header, c.file)
-		if ir.typ.text == "" {
+		actual := syntax.TypeAt(header, c.file)
+		if ir.typ.Text == "" {
 			ir.typ = actual
 		}
 		if c.anonymous == nil || header == nil || body == nil || !c.sameFunctionType(ir.typ, actual) {
@@ -605,14 +605,14 @@ func (c *graphCtx) bindLocal(lv *syntax.Node) *localIR {
 			anonymousHeader, anonymousBody = header, body
 		}
 	} else {
-		ir.value = typedOperand{typ: expected.text, source: expected, defaultValue: true}
+		ir.value = typedOperand{typ: expected.Text, source: expected, defaultValue: true}
 	}
 	c.declareTypedSlot(name, ir.typ, pos)
 	if anonymousHeader != nil {
 		fn := c.bindAnonymous(anonymousHeader, anonymousBody)
-		ir.value = typedOperand{typ: ir.typ.text, source: ir.typ, functionValue: &fn}
+		ir.value = typedOperand{typ: ir.typ.Text, source: ir.typ, functionValue: &fn}
 	}
-	if ir.typ.text == "" {
+	if ir.typ.Text == "" {
 		c.unres("local-type:" + pos)
 		valid = false
 	}
@@ -660,12 +660,12 @@ func (c *graphCtx) bindAssignmentStatement(vm *syntax.Node) *assignmentIR {
 
 func (c *graphCtx) bindAssignment(lhs, rhs *syntax.Node, assignment string, unitStep bool) *assignmentIR {
 	ir := &assignmentIR{pos: c.pos(tokAt(lhs)), assignment: assignment}
-	typ := sourceType{file: c.file}
+	typ := syntax.SourceType{File: c.file}
 	var address []typedOperand
 	var vector *vectorAxisIR
 	if index, ok := c.bindCollectionRead(lhs); ok {
 		typ, ir.index = index.source, &index
-		typ.text = index.typ
+		typ.Text = index.typ
 		address = []typedOperand{index.base, index.key}
 	} else if field, ok := c.bindGraphField(lhs); ok {
 		typ, ir.field = field.source, &field
@@ -677,8 +677,8 @@ func (c *graphCtx) bindAssignment(lhs, rhs *syntax.Node, assignment string, unit
 			c.unres("Error_Readonly:" + property.component + "." + property.member + ":" + ir.pos)
 			return nil
 		}
-		mode, allowed := propertyAssignmentMode(property.source.text, assignment)
-		if property.source.text == "string" && assignment == "+=" && !unitStep {
+		mode, allowed := propertyAssignmentMode(property.source.Text, assignment)
+		if property.source.Text == "string" && assignment == "+=" && !unitStep {
 			// Rewritten to an explicit StrConcat below (stock
 			// StrConcatHeaderDecl), so no setter mode is needed.
 			allowed, mode = true, 0
@@ -690,11 +690,11 @@ func (c *graphCtx) bindAssignment(lhs, rhs *syntax.Node, assignment string, unit
 		typ, ir.property, ir.propertyMode = property.source, &property, mode
 		address = []typedOperand{property.receiver}
 	} else if axis, ok := c.bindVectorAddress(lhs); ok {
-		typ.text, vector = "float", &axis
+		typ.Text, vector = "float", &axis
 		address = []typedOperand{axis.base}
 	} else if target, ok := c.value(bareValueName(lhs)); ok {
 		typ, ir.symbol = target.source, &target
-		typ.text = target.typ
+		typ.Text = target.typ
 	}
 	value := typedOperand{typ: "int", literal: "1"}
 	if !unitStep {
@@ -705,7 +705,7 @@ func (c *graphCtx) bindAssignment(lhs, rhs *syntax.Node, assignment string, unit
 			return nil
 		}
 	}
-	if ir.property != nil && !c.assignmentCompatibleAt(typ.file, typ.text, value) {
+	if ir.property != nil && !c.assignmentCompatibleAt(typ.File, typ.Text, value) {
 		c.unres("replication-value:" + ir.property.component + "." + ir.property.member)
 		return nil
 	}
@@ -726,7 +726,7 @@ func (c *graphCtx) bindAssignment(lhs, rhs *syntax.Node, assignment string, unit
 		case ir.symbol != nil:
 			current = &typedOperand{typ: ir.symbol.typ, source: ir.symbol.source, symbol: *ir.symbol, position: ir.pos}
 		case ir.property != nil:
-			current = &typedOperand{typ: ir.property.source.text, source: ir.property.source, property: ir.property, position: ir.pos}
+			current = &typedOperand{typ: ir.property.source.Text, source: ir.property.source, property: ir.property, position: ir.pos}
 		case ir.field != nil:
 			current = &typedOperand{typ: ir.field.typ, source: ir.field.source, graphField: ir.field, position: ir.pos}
 		}
@@ -743,8 +743,8 @@ func (c *graphCtx) bindAssignment(lhs, rhs *syntax.Node, assignment string, unit
 			if !c.bindIndexedUpdate(ir) {
 				return nil
 			}
-		} else if assignment != "=" || !c.assignmentCompatibleAt(typ.file, typ.text, value) {
-			c.unres("collection-write:" + ir.pos + ":" + ir.index.family + ":" + typ.text + assignment + value.typ)
+		} else if assignment != "=" || !c.assignmentCompatibleAt(typ.File, typ.Text, value) {
+			c.unres("collection-write:" + ir.pos + ":" + ir.index.family + ":" + typ.Text + assignment + value.typ)
 			return nil
 		}
 	}
@@ -800,7 +800,7 @@ func (c *graphCtx) bindSelfModify(n *syntax.Node) *assignmentIR {
 
 func (c *graphCtx) bindReturn(n *syntax.Node) *typedOperand {
 	expr := findChild(n, syntax.KindExpression)
-	if (expr != nil) != (c.returnSource.text != "") {
+	if (expr != nil) != (c.returnSource.Text != "") {
 		c.unres("return-value:" + c.pos(tokAt(n)))
 		return nil
 	}

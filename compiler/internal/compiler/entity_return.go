@@ -7,23 +7,24 @@ import (
 
 	wire "craftland/compiler/internal/compwire"
 	"craftland/compiler/internal/loader"
+	"craftland/compiler/internal/syntax"
 )
 
 // Stock uses the plain component ID for slots and parameter metadata.
 // A function returning a component-qualified entity carries the ID of
 // the corresponding entity type allocated within this generation.
-func (c *graphCtx) entityReturnClass(t sourceType, e *editorSnapshot) string {
+func (c *graphCtx) entityReturnClass(t syntax.SourceType, e *editorSnapshot) string {
 	class, _ := c.entityReturnBinding(t, e)
 	return class
 }
 
-func (c *graphCtx) entityReturnBinding(t sourceType, e *editorSnapshot) (string, uint64) {
-	owner, open := strings.CutPrefix(t.text, "entity<")
+func (c *graphCtx) entityReturnBinding(t syntax.SourceType, e *editorSnapshot) (string, uint64) {
+	owner, open := strings.CutPrefix(t.Text, "entity<")
 	owner, close := strings.CutSuffix(owner, ">")
 	if !open || !close {
 		return "", 0
 	}
-	if decl, ok := c.visibleDeclAt(t.file, "component", owner); ok {
+	if decl, ok := c.visibleDeclAt(t.File, "component", owner); ok {
 		var id uint64
 		if c.alloc != nil {
 			id = c.alloc.Types[decl.Name]
@@ -40,10 +41,10 @@ func (c *graphCtx) entityReturnBinding(t sourceType, e *editorSnapshot) (string,
 		}
 	} else {
 		r := c.declarations()
-		if d, ok := r.external(t.file, builtinDeclaration, "component", owner, false); ok {
+		if d, ok := r.external(t.File, builtinDeclaration, "component", owner, false); ok {
 			id = c.bs.ComponentMirror[d.File][name].ID
 		} else if e != nil {
-			if _, ok := r.external(t.file, editorDeclaration, "component", owner, false); ok {
+			if _, ok := r.external(t.File, editorDeclaration, "component", owner, false); ok {
 				id = e.components[name]
 			}
 		}
@@ -62,15 +63,15 @@ func (c *graphCtx) entityReturnBinding(t sourceType, e *editorSnapshot) (string,
 
 // A declared return and a caller share the type projection. Their respective
 // no-result markers differ, and discarding a result preserves its type.
-func (c *graphCtx) callableReturnID(result sourceType, noResult uint64) uint64 {
-	if result.text == "" {
+func (c *graphCtx) callableReturnID(result syntax.SourceType, noResult uint64) uint64 {
+	if result.Text == "" {
 		return noResult
 	}
 	return c.returnTypeID(result)
 }
 
-func (c *graphCtx) returnTypeID(t sourceType) uint64 {
-	file, typ := t.file, t.text
+func (c *graphCtx) returnTypeID(t syntax.SourceType) uint64 {
+	file, typ := t.File, t.Text
 	if typ == "Property" {
 		return c.bs.TypesByName[typ]
 	}
@@ -108,7 +109,7 @@ type builtinReturnKey struct {
 // independent witnesses. A conflicting raw ID leaves the corpus gate red.
 func bindStockReturnTypes(graphs map[string]*wire.Msg, idx *ProjectIndex, bs *loader.BuiltinSymbol, e *editorSnapshot, ids bindings) error {
 	ctx := graphCtx{idx: idx, bs: bs}
-	classOf := func(typ sourceType) string {
+	classOf := func(typ syntax.SourceType) string {
 		if key := ctx.entityReturnClass(typ, e); key != "" {
 			return key
 		}
@@ -119,7 +120,7 @@ func bindStockReturnTypes(graphs map[string]*wire.Msg, idx *ProjectIndex, bs *lo
 	for _, group := range bs.Callables {
 		for _, f := range group {
 			key := builtinReturnKey{f.APIID, "Invoke " + f.Name}
-			class := classOf(sourceType{f.Result, f.File, f.ResultType})
+			class := classOf(syntax.SourceType{Text: f.Result, File: f.File, Node: f.ResultType})
 			if old, seen := callTypes[key]; seen && old != class {
 				conflicts[key] = true
 			}
@@ -158,7 +159,7 @@ func bindStockReturnTypes(graphs map[string]*wire.Msg, idx *ProjectIndex, bs *lo
 				pos := fmt.Sprintf("%s:%d:%d", displayPath(fi.Path), m.Line, m.Col)
 				f := functions[pos]
 				if wire.MsgStr(f, wire.FuncCallerFieldName) == m.Name {
-					if err := record(classOf(sourceType{m.Result, fi.Path, m.ResultNode}), f); err != nil {
+					if err := record(classOf(syntax.SourceType{Text: m.Result, File: fi.Path, Node: m.ResultNode}), f); err != nil {
 						return err
 					}
 				}

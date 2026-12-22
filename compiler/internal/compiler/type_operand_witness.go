@@ -140,7 +140,7 @@ func localTypeLiteralKind(c *graphCtx, n *syntax.Node) typeLiteralKind {
 		return noLocalTypeLiteral
 	}
 	if n.Kind == syntax.KindTypeofExpr {
-		x := c.resolveTypeLiteral(typeAt(findChild(n, syntax.KindDomainType), c.file))
+		x := c.resolveTypeLiteral(syntax.TypeAt(findChild(n, syntax.KindDomainType), c.file))
 		if x.kind != "" {
 			return structuralTypeLiteral
 		}

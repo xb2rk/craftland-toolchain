@@ -153,7 +153,7 @@ func (c *graphCtx) canOrder(value typedOperand) bool {
 	if value.isNil || numberType(value.typ) || carriers.isNumeric(value.typ) {
 		return true
 	}
-	file := value.source.file
+	file := value.source.File
 	if file == "" {
 		file = c.file
 	}

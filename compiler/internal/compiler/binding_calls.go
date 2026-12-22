@@ -143,7 +143,7 @@ func (c *graphCtx) bindCall(s callSyntax) (callIR, bool) {
 			candidate = append([]typedOperand(nil), args...)
 			for _, gap := range unbound {
 				p := f.Params[gap.index]
-				if value, ok := c.bindAfterType(ir.inputPrefix(candidate[:gap.index]), gap.node, sourceType{p.Type, f.File, p.TypeNode}); ok {
+				if value, ok := c.bindAfterType(ir.inputPrefix(candidate[:gap.index]), gap.node, syntax.SourceType{Text: p.Type, File: f.File, Node: p.TypeNode}); ok {
 					candidate[gap.index] = value
 				}
 			}
@@ -179,14 +179,14 @@ func (c *graphCtx) bindCall(s callSyntax) (callIR, bool) {
 		matched = candidate
 	}
 	if found {
-		ir.result = sourceType{ir.target.Result, ir.target.File, ir.target.ResultType}
+		ir.result = syntax.SourceType{Text: ir.target.Result, File: ir.target.File, Node: ir.target.ResultType}
 		c.checkPlatform(ir.target.Platform, ir.target.Name, s.position)
 		ir.operands = matched
 		for i := range ir.operands {
 			if ir.operands[i].outName != "" {
 				p := ir.target.Params[i]
 				ir.operands[i].typ = p.Type
-				ir.operands[i].source = sourceType{p.Type, ir.target.File, p.TypeNode}
+				ir.operands[i].source = syntax.SourceType{Text: p.Type, File: ir.target.File, Node: p.TypeNode}
 			}
 		}
 		if !c.validCallOutputs(ir) {

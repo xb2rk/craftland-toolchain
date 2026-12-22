@@ -12,7 +12,7 @@ import (
 type collectionReadIR struct {
 	family, typ, position string
 	base, key             typedOperand
-	source                sourceType
+	source                syntax.SourceType
 }
 
 type collectionABI struct {
@@ -49,7 +49,7 @@ func callableMatchesSignature(cand loader.Callable, wantTypes []string, wantRetu
 }
 
 func collectionConstructorFits(typ string, target loader.Callable) bool {
-	family, _, _, ok := collectionTypes(typ)
+	family, _, _, ok := syntax.CollectionTypes(typ)
 	// List.New supplies an untyped container. A read or clone of an
 	// existing List<object> keeps its object element type.
 	return ok && (family == "List" || family == "Map") && target.Builtin && target.File == collectionAPIs[family].library && target.Name == "New"
@@ -71,18 +71,18 @@ func (c *graphCtx) bindCollectionRead(n *syntax.Node) (collectionReadIR, bool) {
 		return collectionReadIR{}, false
 	}
 	typ := base.source
-	if typ.text == "" {
-		typ = sourceType{text: base.typ, file: c.file}
+	if typ.Text == "" {
+		typ = syntax.SourceType{Text: base.typ, File: c.file}
 	}
-	family, keyType, valueType, ok := typ.collection()
+	family, keyType, valueType, ok := typ.Collection()
 	if !ok {
 		return collectionReadIR{}, false
 	}
 	key, ok := c.bindAfterType([]typedOperand{base}, findChild(index, syntax.KindExpression), keyType)
-	if !ok || !c.assignmentCompatibleAt(keyType.file, keyType.text, key) {
+	if !ok || !c.assignmentCompatibleAt(keyType.File, keyType.Text, key) {
 		return collectionReadIR{}, false
 	}
-	return collectionReadIR{family: family, typ: valueType.text, position: c.pos(tokAt(index)), base: base, key: key, source: valueType}, true
+	return collectionReadIR{family: family, typ: valueType.Text, position: c.pos(tokAt(index)), base: base, key: key, source: valueType}, true
 }
 
 // collectionAPIID resolves a collection intrinsic by signature when a
@@ -129,7 +129,7 @@ func (c *graphCtx) lowerCollectionRead(n collectionReadIR) *wire.Msg {
 // for reading and writing the element. Native temp slots live to block exit.
 func (c *graphCtx) bindIndexedUpdate(ir *assignmentIR) bool {
 	n := ir.index
-	if !c.assignmentCompatibleAt(n.source.file, n.typ, ir.value) {
+	if !c.assignmentCompatibleAt(n.source.File, n.typ, ir.value) {
 		c.unres("indexed update:" + ir.pos)
 		return false
 	}
@@ -138,23 +138,23 @@ func (c *graphCtx) bindIndexedUpdate(ir *assignmentIR) bool {
 			return value
 		}
 		typ := value.source
-		if typ.text == "" {
-			typ = sourceType{text: value.typ, file: c.file}
+		if typ.Text == "" {
+			typ = syntax.SourceType{Text: value.typ, File: c.file}
 		}
 		slot := c.nextSlot
 		c.nextSlot++
 		id := fmt.Sprintf("%s:$modify:%d", ir.pos, slot-c.scope.baseSlot)
 		ir.locals = append(ir.locals, localIR{pos: ir.pos, typ: typ, declaration: id, value: value})
 		return typedOperand{
-			typ: typ.text, source: typ, position: ir.pos,
-			symbol: valueSymbol{kind: localSlot, typ: typ.text, source: typ, position: id, slot: slot},
+			typ: typ.Text, source: typ, position: ir.pos,
+			symbol: valueSymbol{kind: localSlot, typ: typ.Text, source: typ, position: id, slot: slot},
 		}
 	}
 	n.base, n.key = capture(n.base), capture(n.key)
 	current := typedOperand{typ: n.typ, source: n.source, collectionRead: n}
 	operator, _ := strings.CutSuffix(ir.assignment, "=")
 	value, ok := c.bindCompoundOperator(operator, ir.pos, ir.pos, current, ir.value)
-	if !ok || !c.assignmentCompatibleAt(n.source.file, n.typ, value) {
+	if !ok || !c.assignmentCompatibleAt(n.source.File, n.typ, value) {
 		c.unres("indexed update:" + ir.pos)
 		return false
 	}
@@ -178,17 +178,17 @@ type mapEntry struct {
 	key, value typedOperand
 }
 
-func (c *graphCtx) bindCollectionLiteral(expr *syntax.Node, expected sourceType) (typedOperand, bool) {
+func (c *graphCtx) bindCollectionLiteral(expr *syntax.Node, expected syntax.SourceType) (typedOperand, bool) {
 	if n := unwrapTo(expr, syntax.KindMapV); n != nil {
-		typ := typeAt(findChild(n, syntax.KindMapT), c.file)
-		if typ.text == "" {
+		typ := syntax.TypeAt(findChild(n, syntax.KindMapT), c.file)
+		if typ.Text == "" {
 			typ = expected
 		}
-		family, keyType, valueType, ok := typ.collection()
+		family, keyType, valueType, ok := typ.Collection()
 		if !ok || family != "Map" {
 			return typedOperand{}, false
 		}
-		out := typedOperand{typ: typ.text, source: typ, entries: []mapEntry{}}
+		out := typedOperand{typ: typ.Text, source: typ, entries: []mapEntry{}}
 		for _, entry := range findChildren(findChild(n, syntax.KindMapLiteralList), syntax.KindMapLiteralListItem) {
 			operands := findChildren(entry, syntax.KindExpression)
 			if len(operands) != 2 {
@@ -207,26 +207,26 @@ func (c *graphCtx) bindCollectionLiteral(expr *syntax.Node, expected sourceType)
 	if n == nil {
 		return typedOperand{}, false
 	}
-	typ := typeAt(findChild(n, syntax.KindListT), c.file)
+	typ := syntax.TypeAt(findChild(n, syntax.KindListT), c.file)
 	items := findChildren(findChild(n, syntax.KindLiteralList), syntax.KindExpression)
-	if typ.text == "" {
+	if typ.Text == "" {
 		typ = expected
 		// Empty braces use the list grammar alternative even in Map context.
-		if family, _, _, ok := typ.collection(); ok && family == "Map" && len(items) == 0 {
-			return typedOperand{typ: typ.text, source: typ, entries: []mapEntry{}}, true
+		if family, _, _, ok := typ.Collection(); ok && family == "Map" && len(items) == 0 {
+			return typedOperand{typ: typ.Text, source: typ, entries: []mapEntry{}}, true
 		}
-		if len(items) == 0 && typ.text == "" {
+		if len(items) == 0 && typ.Text == "" {
 			return typedOperand{}, false
 		}
-		if typ.text == "object" {
-			typ = sourceType{text: "List<object>", file: c.file}
+		if typ.Text == "object" {
+			typ = syntax.SourceType{Text: "List<object>", File: c.file}
 		}
 	}
-	family, _, element, ok := typ.collection()
+	family, _, element, ok := typ.Collection()
 	if !ok || family != "List" {
 		return typedOperand{}, false
 	}
-	out := typedOperand{typ: typ.text, source: typ, list: []typedOperand{}}
+	out := typedOperand{typ: typ.Text, source: typ, list: []typedOperand{}}
 	for _, item := range items {
 		v, ok := c.bindTypedValue(item, element)
 		if !ok {
@@ -259,7 +259,7 @@ func (c *graphCtx) lowerMap(entries []mapEntry) *wire.Msg {
 // debug identity. Modes are the same as project-property setters.
 func (c *graphCtx) lowerValueWrite(target valueSymbol, pos string, v typedOperand, assignment string) *wire.Msg {
 	mode, ok := propertyAssignmentMode(target.typ, assignment)
-	if !ok || !c.assignmentCompatibleAt(target.source.file, target.typ, v) {
+	if !ok || !c.assignmentCompatibleAt(target.source.File, target.typ, v) {
 		c.unres("value-write:" + pos + ":" + target.name + ":" + target.typ + assignment + v.typ)
 		return nil
 	}

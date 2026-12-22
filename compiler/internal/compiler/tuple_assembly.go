@@ -50,11 +50,11 @@ func (c *emitCtx) emitTupleDeclaration(decl syntax.Decl) (*wire.Msg, []*wire.Msg
 			wire.TypePropFieldName: s1(member.Name),
 			4:                      v64(4),
 		})
-		if fieldType := c.assemblyPropertyTypeFor(typeAt(member.TypeNode, decl.File)); fieldType != 0 {
+		if fieldType := c.assemblyPropertyTypeFor(syntax.TypeAt(member.TypeNode, decl.File)); fieldType != 0 {
 			p.V[wire.TypePropFieldType] = v64(fieldType)
 		}
 		if member.InitNode != nil {
-			expected := typeAt(member.TypeNode, decl.File)
+			expected := syntax.TypeAt(member.TypeNode, decl.File)
 			if value, ok := binder.bindTupleDefault(&decl, member.InitNode, expected); !ok {
 				c.unres("tuple default " + decl.Name + "." + member.Name)
 			} else if v := binder.lowerOperand(value); v != nil && !value.isNil {
@@ -69,7 +69,7 @@ func (c *emitCtx) emitTupleDeclaration(decl syntax.Decl) (*wire.Msg, []*wire.Msg
 	})
 }
 
-func (c *emitCtx) assemblyPropertyTypeFor(t sourceType) uint64 {
+func (c *emitCtx) assemblyPropertyTypeFor(t syntax.SourceType) uint64 {
 	id := c.typeIDOfSource(t)
 	if c.assemblyTypes == nil {
 		return id
