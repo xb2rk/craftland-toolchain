@@ -25,6 +25,7 @@ import (
 
 	"craftland/compiler/contract"
 	"craftland/compiler/internal/alloc"
+	"craftland/compiler/internal/blobcodec"
 	wire "craftland/compiler/internal/compwire"
 )
 
@@ -179,45 +180,45 @@ func decodeL2GraphMessage(entry *l2GraphEntry, file string, e *editorSnapshot) (
 // only excluded declaration field, which is exactly the logic-only boundary.
 func l2InterfaceDigest(identity contract.BundleIdentity, e *editorSnapshot, roles map[uint64]operandRole,
 	idx *ProjectIndex, alloc *alloc.Allocator, assemblyBytes map[string][]byte) string {
-	var w treeWriter
-	w.putString(l2GraphCacheVersion)
-	w.putString(l2AllocatorVersion)
+	var w blobcodec.Writer
+	w.PutString(l2GraphCacheVersion)
+	w.PutString(l2AllocatorVersion)
 	for _, s := range []string{
 		identity.Producer, identity.ProducerVersion, identity.SchemaVersion, identity.ValidatorVersion,
 		identity.DialectID, identity.CompilerHash, identity.LibrariesHash, identity.MirrorHash,
 		identity.ProfileHash, identity.RegistryHash, identity.EditorStable, identity.EditorVolatile,
 	} {
-		w.putString(s)
+		w.PutString(s)
 	}
-	w.putUvarint(identity.Seed)
-	w.putUvarint(identity.EffectiveSeed)
-	w.putBool(identity.Debug)
-	w.putBool(identity.Optimize)
-	w.putString(identity.EditorGenDigest)
-	w.putInt(identity.EditorGenFileCount)
+	w.PutUvarint(identity.Seed)
+	w.PutUvarint(identity.EffectiveSeed)
+	w.PutBool(identity.Debug)
+	w.PutBool(identity.Optimize)
+	w.PutString(identity.EditorGenDigest)
+	w.PutInt(identity.EditorGenFileCount)
 	if e != nil {
-		w.putBool(e.contract.TupleAssembly)
-		w.putBool(e.contract.EnforcePlatform)
-		w.putBool(e.contract.IndexedUpdate)
-		for _, name := range sortedKeys(e.files) {
-			w.putString(name)
-			w.putString(e.files[name])
+		w.PutBool(e.contract.TupleAssembly)
+		w.PutBool(e.contract.EnforcePlatform)
+		w.PutBool(e.contract.IndexedUpdate)
+		for _, name := range blobcodec.SortedKeys(e.files) {
+			w.PutString(name)
+			w.PutString(e.files[name])
 		}
 	}
 	if alloc != nil {
-		w.putUvarint(alloc.SeedEff)
-		for _, key := range sortedKeys(alloc.ElementsTable()) {
+		w.PutUvarint(alloc.SeedEff)
+		for _, key := range blobcodec.SortedKeys(alloc.ElementsTable()) {
 			v := alloc.ElementsTable()[key]
-			w.putString(key)
-			w.putString(v.Name)
-			w.putUvarint(uint64(v.Integer))
-			w.putString(v.Str)
-			w.putBool(v.IsString)
-			w.putUvarint(v.LocalType)
+			w.PutString(key)
+			w.PutString(v.Name)
+			w.PutUvarint(uint64(v.Integer))
+			w.PutString(v.Str)
+			w.PutBool(v.IsString)
+			w.PutUvarint(v.LocalType)
 		}
-		for _, key := range sortedKeys(alloc.ElementStorageTable()) {
-			w.putString(key)
-			w.putUvarint(alloc.ElementStorageTable()[key])
+		for _, key := range blobcodec.SortedKeys(alloc.ElementStorageTable()) {
+			w.PutString(key)
+			w.PutUvarint(alloc.ElementStorageTable()[key])
 		}
 	}
 	roleIDs := make([]uint64, 0, len(roles))
@@ -227,83 +228,83 @@ func l2InterfaceDigest(identity contract.BundleIdentity, e *editorSnapshot, role
 	sort.Slice(roleIDs, func(i, j int) bool { return roleIDs[i] < roleIDs[j] })
 	for _, id := range roleIDs {
 		role := roles[id]
-		w.putUvarint(id)
-		w.putString(role.Space)
-		w.putInt(role.Position)
+		w.PutUvarint(id)
+		w.PutString(role.Space)
+		w.PutInt(role.Position)
 	}
-	for _, file := range sortedKeys(assemblyBytes) {
-		w.putString(file)
+	for _, file := range blobcodec.SortedKeys(assemblyBytes) {
+		w.PutString(file)
 		sum := sha256.Sum256(assemblyBytes[file])
-		w.putString(hex.EncodeToString(sum[:]))
+		w.PutString(hex.EncodeToString(sum[:]))
 	}
 	if idx != nil {
 		for _, file := range idx.Order {
 			fi := idx.Files[file]
-			w.putString(file)
+			w.PutString(file)
 			if fi == nil {
-				w.putBool(false)
+				w.PutBool(false)
 				continue
 			}
-			w.putBool(true)
-			w.putString(fi.Path)
-			w.putInt(fi.ParseErrs)
-			w.putCount(len(fi.Imports), fi.Imports == nil)
+			w.PutBool(true)
+			w.PutString(fi.Path)
+			w.PutInt(fi.ParseErrs)
+			w.PutCount(len(fi.Imports), fi.Imports == nil)
 			for _, im := range fi.Imports {
-				w.putString(im.Alias)
-				w.putString(im.Target)
-				w.putString(im.Ident)
+				w.PutString(im.Alias)
+				w.PutString(im.Target)
+				w.PutString(im.Ident)
 			}
-			w.putCount(len(fi.Decls), fi.Decls == nil)
+			w.PutCount(len(fi.Decls), fi.Decls == nil)
 			for _, d := range fi.Decls {
-				w.putString(d.Name)
-				w.putString(d.Kind)
-				w.putString(d.SigHash)
-				w.putString(d.TargetText)
-				w.putString(d.NominalBase)
-				w.putStringSlice(d.ComponentBases)
-				w.putStringSlice(d.AcceptedTypes)
-				w.putBool(d.NotNull)
-				w.putBool(d.IsStatic)
-				w.putString(d.Platform)
-				w.putString(d.ElementType)
-				w.putCount(len(d.Params), d.Params == nil)
+				w.PutString(d.Name)
+				w.PutString(d.Kind)
+				w.PutString(d.SigHash)
+				w.PutString(d.TargetText)
+				w.PutString(d.NominalBase)
+				w.PutStringSlice(d.ComponentBases)
+				w.PutStringSlice(d.AcceptedTypes)
+				w.PutBool(d.NotNull)
+				w.PutBool(d.IsStatic)
+				w.PutString(d.Platform)
+				w.PutString(d.ElementType)
+				w.PutCount(len(d.Params), d.Params == nil)
 				for _, p := range d.Params {
-					w.putString(p.Name)
-					w.putString(p.Type)
-					w.putBool(p.IsOut)
-					w.putInt(p.Line)
-					w.putInt(p.Col)
+					w.PutString(p.Name)
+					w.PutString(p.Type)
+					w.PutBool(p.IsOut)
+					w.PutInt(p.Line)
+					w.PutInt(p.Col)
 				}
-				w.putCount(len(d.Members), d.Members == nil)
+				w.PutCount(len(d.Members), d.Members == nil)
 				for _, m := range d.Members {
-					w.putString(m.Name)
-					w.putString(m.Kind)
-					w.putString(m.SigHash)
+					w.PutString(m.Name)
+					w.PutString(m.Kind)
+					w.PutString(m.SigHash)
 					// m.BodyHash is deliberately excluded: function bodies
 					// are the logic-only mutable region.
-					w.putString(m.InitHash)
-					w.putString(m.InitText)
-					w.putString(m.TypeText)
-					w.putString(m.Result)
-					w.putString(m.Owner)
-					w.putBool(m.IsAsync)
-					w.putBool(m.ReadOnly)
-					w.putString(m.Platform)
-					w.putInt(m.Line)
-					w.putInt(m.Col)
-					w.putCount(len(m.Params), m.Params == nil)
+					w.PutString(m.InitHash)
+					w.PutString(m.InitText)
+					w.PutString(m.TypeText)
+					w.PutString(m.Result)
+					w.PutString(m.Owner)
+					w.PutBool(m.IsAsync)
+					w.PutBool(m.ReadOnly)
+					w.PutString(m.Platform)
+					w.PutInt(m.Line)
+					w.PutInt(m.Col)
+					w.PutCount(len(m.Params), m.Params == nil)
 					for _, p := range m.Params {
-						w.putString(p.Name)
-						w.putString(p.Type)
-						w.putBool(p.IsOut)
-						w.putInt(p.Line)
-						w.putInt(p.Col)
+						w.PutString(p.Name)
+						w.PutString(p.Type)
+						w.PutBool(p.IsOut)
+						w.PutInt(p.Line)
+						w.PutInt(p.Col)
 					}
 				}
 			}
 		}
 	}
-	sum := sha256.Sum256(w.buf)
+	sum := sha256.Sum256(w.Buf)
 	return hex.EncodeToString(sum[:])
 }
 
@@ -311,11 +312,11 @@ func encodeL2GraphEntry(e *l2GraphEntry) ([]byte, error) {
 	if e == nil || e.file == "" || e.sourceDigest == "" || e.graphBytes == nil || e.facts == nil {
 		return nil, errors.New("incomplete L2 graph entry")
 	}
-	var w treeWriter
-	w.putString(e.file)
-	w.putString(e.sourceDigest)
-	w.putString(e.interfaceDigest)
-	w.putBytes(e.graphBytes)
+	var w blobcodec.Writer
+	w.PutString(e.file)
+	w.PutString(e.sourceDigest)
+	w.PutString(e.interfaceDigest)
+	w.PutBytes(e.graphBytes)
 	putDependencyRow(&w, e.row)
 	if err := putGraphFacts(&w, e.facts); err != nil {
 		return nil, err
@@ -327,30 +328,30 @@ func encodeL2GraphEntry(e *l2GraphEntry) ([]byte, error) {
 		}
 		return derived[i].ID < derived[j].ID
 	})
-	w.putCount(len(derived), derived == nil)
+	w.PutCount(len(derived), derived == nil)
 	for _, t := range derived {
-		w.putString(t.Key)
-		w.putString(t.Kind)
-		w.putUvarint(t.ID)
+		w.PutString(t.Key)
+		w.PutString(t.Kind)
+		w.PutUvarint(t.ID)
 		putUint64Slice(&w, t.Parts)
 	}
-	return w.buf, nil
+	return w.Buf, nil
 }
 
 func decodeL2GraphEntry(data []byte) (*l2GraphEntry, error) {
-	r := &treeReader{data: data}
+	r := &blobcodec.Reader{Data: data}
 	entry := &l2GraphEntry{}
 	var err error
-	if entry.file, err = r.readString(); err != nil {
+	if entry.file, err = r.ReadString(); err != nil {
 		return nil, err
 	}
-	if entry.sourceDigest, err = r.readString(); err != nil {
+	if entry.sourceDigest, err = r.ReadString(); err != nil {
 		return nil, err
 	}
-	if entry.interfaceDigest, err = r.readString(); err != nil {
+	if entry.interfaceDigest, err = r.ReadString(); err != nil {
 		return nil, err
 	}
-	if entry.graphBytes, err = r.readBytes(); err != nil {
+	if entry.graphBytes, err = r.ReadBytes(); err != nil {
 		return nil, err
 	}
 	if entry.row, err = readDependencyRow(r); err != nil {
@@ -359,26 +360,26 @@ func decodeL2GraphEntry(data []byte) (*l2GraphEntry, error) {
 	if entry.facts, err = readGraphFacts(r); err != nil {
 		return nil, err
 	}
-	n, isNil, err := r.readCount()
+	n, isNil, err := r.ReadCount()
 	if err != nil {
 		return nil, err
 	}
 	if isNil {
 		entry.derived = nil
 	} else {
-		if n > len(r.data)-r.pos {
+		if n > len(r.Data)-r.Pos {
 			return nil, errors.New("L2 graph derived list invalid")
 		}
 		entry.derived = make([]alloc.DerivedType, n)
 		for i := range entry.derived {
 			t := &entry.derived[i]
-			if t.Key, err = r.readString(); err != nil {
+			if t.Key, err = r.ReadString(); err != nil {
 				return nil, err
 			}
-			if t.Kind, err = r.readString(); err != nil {
+			if t.Kind, err = r.ReadString(); err != nil {
 				return nil, err
 			}
-			if t.ID, err = r.readUvarint(); err != nil {
+			if t.ID, err = r.ReadUvarint(); err != nil {
 				return nil, err
 			}
 			if t.Parts, err = readUint64Slice(r); err != nil {
@@ -386,55 +387,55 @@ func decodeL2GraphEntry(data []byte) (*l2GraphEntry, error) {
 			}
 		}
 	}
-	if r.pos != len(r.data) {
+	if r.Pos != len(r.Data) {
 		return nil, errors.New("L2 graph cache trailing data")
 	}
 	return entry, nil
 }
 
-func putUint64Slice(w *treeWriter, values []uint64) {
-	w.putCount(len(values), values == nil)
+func putUint64Slice(w *blobcodec.Writer, values []uint64) {
+	w.PutCount(len(values), values == nil)
 	for _, v := range values {
-		w.putUvarint(v)
+		w.PutUvarint(v)
 	}
 }
 
-func readUint64Slice(r *treeReader) ([]uint64, error) {
-	n, isNil, err := r.readCount()
+func readUint64Slice(r *blobcodec.Reader) ([]uint64, error) {
+	n, isNil, err := r.ReadCount()
 	if err != nil {
 		return nil, err
 	}
 	if isNil {
 		return nil, nil
 	}
-	if n > len(r.data)-r.pos {
+	if n > len(r.Data)-r.Pos {
 		return nil, errors.New("cache uint64 slice invalid")
 	}
 	out := make([]uint64, n)
 	for i := range out {
-		if out[i], err = r.readUvarint(); err != nil {
+		if out[i], err = r.ReadUvarint(); err != nil {
 			return nil, err
 		}
 	}
 	return out, nil
 }
 
-func putDependencyRow(w *treeWriter, row dependencyRow) {
-	w.putStringSlice(row.Scripts)
+func putDependencyRow(w *blobcodec.Writer, row dependencyRow) {
+	w.PutStringSlice(row.Scripts)
 	putUint64Slice(w, row.ComponentItems)
 	putUint64Slice(w, row.EnumItems)
 	putUint64Slice(w, row.EventItems)
-	w.putCount(len(row.PartialPropItems), row.PartialPropItems == nil)
-	for _, key := range sortedKeys(row.PartialPropItems) {
-		w.putString(key)
+	w.PutCount(len(row.PartialPropItems), row.PartialPropItems == nil)
+	for _, key := range blobcodec.SortedKeys(row.PartialPropItems) {
+		w.PutString(key)
 		putUint64Slice(w, row.PartialPropItems[key])
 	}
 }
 
-func readDependencyRow(r *treeReader) (dependencyRow, error) {
+func readDependencyRow(r *blobcodec.Reader) (dependencyRow, error) {
 	var row dependencyRow
 	var err error
-	if row.Scripts, err = r.readStringSlice(); err != nil {
+	if row.Scripts, err = r.ReadStringSlice(); err != nil {
 		return row, err
 	}
 	if row.ComponentItems, err = readUint64Slice(r); err != nil {
@@ -446,7 +447,7 @@ func readDependencyRow(r *treeReader) (dependencyRow, error) {
 	if row.EventItems, err = readUint64Slice(r); err != nil {
 		return row, err
 	}
-	n, isNil, err := r.readCount()
+	n, isNil, err := r.ReadCount()
 	if err != nil {
 		return row, err
 	}
@@ -454,12 +455,12 @@ func readDependencyRow(r *treeReader) (dependencyRow, error) {
 		row.PartialPropItems = nil
 		return row, nil
 	}
-	if n > len(r.data)-r.pos {
+	if n > len(r.Data)-r.Pos {
 		return row, errors.New("cache partial property map invalid")
 	}
 	row.PartialPropItems = make(map[string][]uint64, n)
 	for range n {
-		key, err := r.readString()
+		key, err := r.ReadString()
 		if err != nil {
 			return row, err
 		}
@@ -472,37 +473,37 @@ func readDependencyRow(r *treeReader) (dependencyRow, error) {
 	return row, nil
 }
 
-func putUint64BoolMap(w *treeWriter, values map[uint64]bool) {
-	w.putCount(len(values), values == nil)
+func putUint64BoolMap(w *blobcodec.Writer, values map[uint64]bool) {
+	w.PutCount(len(values), values == nil)
 	keys := make([]uint64, 0, len(values))
 	for key := range values {
 		keys = append(keys, key)
 	}
 	sort.Slice(keys, func(i, j int) bool { return keys[i] < keys[j] })
 	for _, key := range keys {
-		w.putUvarint(key)
-		w.putBool(values[key])
+		w.PutUvarint(key)
+		w.PutBool(values[key])
 	}
 }
 
-func readUint64BoolMap(r *treeReader) (map[uint64]bool, error) {
-	n, isNil, err := r.readCount()
+func readUint64BoolMap(r *blobcodec.Reader) (map[uint64]bool, error) {
+	n, isNil, err := r.ReadCount()
 	if err != nil {
 		return nil, err
 	}
 	if isNil {
 		return nil, nil
 	}
-	if n > len(r.data)-r.pos {
+	if n > len(r.Data)-r.Pos {
 		return nil, errors.New("cache uint64 bool map invalid")
 	}
 	out := make(map[uint64]bool, n)
 	for range n {
-		key, err := r.readUvarint()
+		key, err := r.ReadUvarint()
 		if err != nil {
 			return nil, err
 		}
-		value, err := r.readBool()
+		value, err := r.ReadBool()
 		if err != nil {
 			return nil, err
 		}
@@ -511,7 +512,7 @@ func readUint64BoolMap(r *treeReader) (map[uint64]bool, error) {
 	return out, nil
 }
 
-func putGraphFacts(w *treeWriter, f *alloc.Facts) error {
+func putGraphFacts(w *blobcodec.Writer, f *alloc.Facts) error {
 	if f == nil {
 		return errors.New("nil graph facts")
 	}
@@ -520,7 +521,7 @@ func putGraphFacts(w *treeWriter, f *alloc.Facts) error {
 	putUint64BoolMap(w, f.Components)
 	// Elements map enum storage ID -> set of int64/string values. Values are
 	// encoded independently so sorting is total and independent of Go types.
-	w.putCount(len(f.Elements), f.Elements == nil)
+	w.PutCount(len(f.Elements), f.Elements == nil)
 	elementIDs := make([]uint64, 0, len(f.Elements))
 	for id := range f.Elements {
 		elementIDs = append(elementIDs, id)
@@ -532,27 +533,27 @@ func putGraphFacts(w *treeWriter, f *alloc.Facts) error {
 			if !present {
 				continue
 			}
-			var vw treeWriter
+			var vw blobcodec.Writer
 			switch typed := value.(type) {
 			case int64:
-				vw.putUvarint(0)
-				vw.putUvarint(uint64(typed))
+				vw.PutUvarint(0)
+				vw.PutUvarint(uint64(typed))
 			case string:
-				vw.putUvarint(1)
-				vw.putString(typed)
+				vw.PutUvarint(1)
+				vw.PutString(typed)
 			case bool:
-				vw.putUvarint(2)
-				vw.putBool(typed)
+				vw.PutUvarint(2)
+				vw.PutBool(typed)
 			default:
 				return fmt.Errorf("unsupported element value type %T", value)
 			}
-			values = append(values, vw.buf)
+			values = append(values, vw.Buf)
 		}
 		sort.Slice(values, func(i, j int) bool { return bytes.Compare(values[i], values[j]) < 0 })
-		w.putUvarint(id)
-		w.putCount(len(values), values == nil)
+		w.PutUvarint(id)
+		w.PutCount(len(values), values == nil)
 		for _, value := range values {
-			w.putBytes(value)
+			w.PutBytes(value)
 		}
 	}
 	props := make([]alloc.BoundProperty, 0, len(f.Properties))
@@ -567,15 +568,15 @@ func putGraphFacts(w *treeWriter, f *alloc.Facts) error {
 		}
 		return props[i].ID < props[j].ID
 	})
-	w.putCount(len(props), f.Properties == nil)
+	w.PutCount(len(props), f.Properties == nil)
 	for _, p := range props {
-		w.putUvarint(p.Owner)
-		w.putUvarint(p.ID)
+		w.PutUvarint(p.Owner)
+		w.PutUvarint(p.ID)
 	}
 	return nil
 }
 
-func readGraphFacts(r *treeReader) (*alloc.Facts, error) {
+func readGraphFacts(r *blobcodec.Reader) (*alloc.Facts, error) {
 	f := alloc.NewFacts()
 	var err error
 	if f.Enums, err = readUint64BoolMap(r); err != nil {
@@ -587,57 +588,57 @@ func readGraphFacts(r *treeReader) (*alloc.Facts, error) {
 	if f.Components, err = readUint64BoolMap(r); err != nil {
 		return nil, err
 	}
-	n, isNil, err := r.readCount()
+	n, isNil, err := r.ReadCount()
 	if err != nil {
 		return nil, err
 	}
 	if isNil {
 		f.Elements = nil
 	} else {
-		if n > len(r.data)-r.pos {
+		if n > len(r.Data)-r.Pos {
 			return nil, errors.New("cache element map invalid")
 		}
 		f.Elements = make(map[uint64]map[any]bool, n)
 		for range n {
-			id, err := r.readUvarint()
+			id, err := r.ReadUvarint()
 			if err != nil {
 				return nil, err
 			}
-			count, isNil, err := r.readCount()
+			count, isNil, err := r.ReadCount()
 			if err != nil {
 				return nil, err
 			}
 			values := map[any]bool{}
 			if !isNil {
-				if count > len(r.data)-r.pos {
+				if count > len(r.Data)-r.Pos {
 					return nil, errors.New("cache element values invalid")
 				}
 				for range count {
-					raw, err := r.readBytes()
+					raw, err := r.ReadBytes()
 					if err != nil {
 						return nil, err
 					}
-					vr := &treeReader{data: raw}
-					tag, err := vr.readUvarint()
+					vr := &blobcodec.Reader{Data: raw}
+					tag, err := vr.ReadUvarint()
 					if err != nil {
 						return nil, err
 					}
 					var value any
 					switch tag {
 					case 0:
-						rawInt, err := vr.readUvarint()
+						rawInt, err := vr.ReadUvarint()
 						if err != nil {
 							return nil, err
 						}
 						value = int64(rawInt)
 					case 1:
-						str, err := vr.readString()
+						str, err := vr.ReadString()
 						if err != nil {
 							return nil, err
 						}
 						value = str
 					case 2:
-						b, err := vr.readBool()
+						b, err := vr.ReadBool()
 						if err != nil {
 							return nil, err
 						}
@@ -645,7 +646,7 @@ func readGraphFacts(r *treeReader) (*alloc.Facts, error) {
 					default:
 						return nil, errors.New("cache element value tag invalid")
 					}
-					if vr.pos != len(vr.data) {
+					if vr.Pos != len(vr.Data) {
 						return nil, errors.New("cache element value trailing data")
 					}
 					values[value] = true
@@ -654,7 +655,7 @@ func readGraphFacts(r *treeReader) (*alloc.Facts, error) {
 			f.Elements[id] = values
 		}
 	}
-	props, isNil, err := r.readCount()
+	props, isNil, err := r.ReadCount()
 	if err != nil {
 		return nil, err
 	}
@@ -662,16 +663,16 @@ func readGraphFacts(r *treeReader) (*alloc.Facts, error) {
 		f.Properties = nil
 		return f, nil
 	}
-	if props > len(r.data)-r.pos {
+	if props > len(r.Data)-r.Pos {
 		return nil, errors.New("cache property fact list invalid")
 	}
 	f.Properties = make(map[alloc.BoundProperty]bool, props)
 	for range props {
-		owner, err := r.readUvarint()
+		owner, err := r.ReadUvarint()
 		if err != nil {
 			return nil, err
 		}
-		id, err := r.readUvarint()
+		id, err := r.ReadUvarint()
 		if err != nil {
 			return nil, err
 		}

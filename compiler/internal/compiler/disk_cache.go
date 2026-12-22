@@ -8,6 +8,7 @@ package compiler
 
 import (
 	"bytes"
+	"craftland/compiler/internal/blobcodec"
 	"crypto/sha256"
 	"errors"
 	"fmt"
@@ -108,15 +109,15 @@ func (c *l1DiskCache) put(key string, data []byte) bool {
 }
 
 func encodeDiskEntry(magic string, format uint8, key string, payload []byte) []byte {
-	var body treeWriter
-	body.putString(key)
-	body.buf = append(body.buf, payload...)
-	sum := sha256.Sum256(body.buf)
-	out := make([]byte, 0, len(magic)+1+sha256.Size+len(body.buf))
+	var body blobcodec.Writer
+	body.PutString(key)
+	body.Buf = append(body.Buf, payload...)
+	sum := sha256.Sum256(body.Buf)
+	out := make([]byte, 0, len(magic)+1+sha256.Size+len(body.Buf))
 	out = append(out, magic...)
 	out = append(out, format)
 	out = append(out, sum[:]...)
-	out = append(out, body.buf...)
+	out = append(out, body.Buf...)
 	return out
 }
 
@@ -131,15 +132,15 @@ func decodeDiskEntry(magic string, format uint8, data []byte, key string) ([]byt
 	if !bytes.Equal(wantSum, gotSum[:]) {
 		return nil, errors.New("disk cache digest mismatch")
 	}
-	r := treeReader{data: body}
-	gotKey, err := r.readString()
+	r := blobcodec.Reader{Data: body}
+	gotKey, err := r.ReadString()
 	if err != nil {
 		return nil, err
 	}
 	if gotKey != key {
 		return nil, errors.New("disk cache key mismatch")
 	}
-	return r.data[r.pos:], nil
+	return r.Data[r.Pos:], nil
 }
 
 // diskCacheKey derives a stable hex key from the version tag and the exact
