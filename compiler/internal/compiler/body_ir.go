@@ -24,7 +24,7 @@ type statementIR struct {
 
 type localIR struct {
 	pos         string
-	typ         sourceType
+	typ         syntax.SourceType
 	value       typedOperand
 	declaration string
 	storageID   uint64
@@ -51,7 +51,7 @@ func (c *graphCtx) bindAnonymous(header, body *syntax.Node) functionValue {
 
 type functionIR struct {
 	name, pos string
-	result    sourceType
+	result    syntax.SourceType
 	params    []syntax.Param
 	body      blockIR
 	eventID   *uint64

@@ -24,6 +24,7 @@ import (
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/generation"
 	"craftland/compiler/internal/loader"
+	"craftland/compiler/internal/syntax"
 )
 
 // ParityRequest identifies one stock output directory and one emitter bundle
@@ -504,7 +505,7 @@ func bindAssemblyFieldTypes(asms map[string]*wire.Msg, idx *ProjectIndex, bs *lo
 				if !eligible || m.TypeNode == nil {
 					continue
 				}
-				class := ctx.functionResultClass(typeAt(m.TypeNode, file))
+				class := ctx.functionResultClass(syntax.TypeAt(m.TypeNode, file))
 				if class == "" {
 					continue
 				}

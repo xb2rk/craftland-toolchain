@@ -12,7 +12,7 @@ func (c *graphCtx) tupleDeclarationAt(file, typ string) (*syntax.Decl, bool) {
 	if typ == "" || typ == "object" || isEntity(typ) || c.bs.TypesByName[typ] != 0 || c.bs.EnumsByName[typ] != 0 {
 		return nil, false
 	}
-	if _, _, _, collection := collectionTypes(typ); collection {
+	if _, _, _, collection := syntax.CollectionTypes(typ); collection {
 		return nil, false
 	}
 	return c.visibleDeclAt(file, "tuple", typ)
@@ -25,7 +25,7 @@ func (c *graphCtx) bindTupleField(n *syntax.Node) (collectionReadIR, bool) {
 	if !ok {
 		return collectionReadIR{}, false
 	}
-	file := base.source.file
+	file := base.source.File
 	if file == "" {
 		file = c.file
 	}
@@ -45,7 +45,7 @@ func (c *graphCtx) bindTupleField(n *syntax.Node) (collectionReadIR, bool) {
 				return collectionReadIR{}, false
 			}
 			ir.typ = m.TypeText
-			ir.source = typeAt(m.TypeNode, d.File)
+			ir.source = syntax.TypeAt(m.TypeNode, d.File)
 			ir.key = typedOperand{typ: "int", literal: strconv.Itoa(slot)}
 		}
 		slot++
@@ -75,15 +75,15 @@ func (c *graphCtx) bindTupleLiteral(expr *syntax.Node, expected string) (typedOp
 		}
 		overrides[name] = value
 	}
-	out := typedOperand{typ: typ, source: sourceType{text: typ, file: c.file}, list: []typedOperand{}}
+	out := typedOperand{typ: typ, source: syntax.SourceType{Text: typ, File: c.file}, list: []typedOperand{}}
 	for _, field := range d.Members {
 		if field.Kind != "tuple-field" {
 			continue
 		}
-		value := typedOperand{typ: field.TypeText, source: sourceType{text: field.TypeText, file: d.File}, defaultValue: true}
-		fieldType := typeAt(field.TypeNode, d.File)
-		if fieldType.text == "" {
-			fieldType.text = field.TypeText
+		value := typedOperand{typ: field.TypeText, source: syntax.SourceType{Text: field.TypeText, File: d.File}, defaultValue: true}
+		fieldType := syntax.TypeAt(field.TypeNode, d.File)
+		if fieldType.Text == "" {
+			fieldType.Text = field.TypeText
 		}
 		if source := overrides[field.Name]; source != nil {
 			value, ok = c.bindTypedValue(source, fieldType)
@@ -102,7 +102,7 @@ func (c *graphCtx) bindTupleLiteral(expr *syntax.Node, expected string) (typedOp
 	return out, len(overrides) == 0
 }
 
-func (c *graphCtx) bindTupleDefault(d *syntax.Decl, expr *syntax.Node, expected sourceType) (typedOperand, bool) {
+func (c *graphCtx) bindTupleDefault(d *syntax.Decl, expr *syntax.Node, expected syntax.SourceType) (typedOperand, bool) {
 	if c.tupleDefaults[d] {
 		return typedOperand{}, false
 	}

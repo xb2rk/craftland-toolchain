@@ -117,24 +117,24 @@ func (c *graphCtx) builtinEnumStorage(file, typ string) uint64 {
 }
 
 func (c *graphCtx) enumElement(file, typ string) string {
-	return c.enumElementType(file, typ).text
+	return c.enumElementType(file, typ).Text
 }
 
-func (c *graphCtx) enumElementType(file, typ string) sourceType {
+func (c *graphCtx) enumElementType(file, typ string) syntax.SourceType {
 	if d, ok := c.visibleDeclAt(file, "enum", typ); ok {
-		return sourceType{text: enumBaseName(*d), file: d.File}
+		return syntax.SourceType{Text: enumBaseName(*d), File: d.File}
 	}
 	if e := c.editor; e != nil {
 		if d, ok := c.declarations().external(file, editorDeclaration, "enum", typ, true); ok {
 			if base := e.enumBases[d.Name]; base != "" {
-				return sourceType{text: base, file: d.File}
+				return syntax.SourceType{Text: base, File: d.File}
 			}
 		}
 	}
 	if d, ok := c.declarations().external(file, builtinDeclaration, "enum", typ, true); ok {
-		return sourceType{text: enumBaseName(*d), file: d.File}
+		return syntax.SourceType{Text: enumBaseName(*d), File: d.File}
 	}
-	return sourceType{}
+	return syntax.SourceType{}
 }
 
 func (c *graphCtx) enumAcceptsValue(file, typ string, value typedOperand) bool {
@@ -142,16 +142,16 @@ func (c *graphCtx) enumAcceptsValue(file, typ string, value typedOperand) bool {
 	if !ok {
 		return false
 	}
-	file = value.source.file
+	file = value.source.File
 	if file == "" {
 		file = c.file
 	}
 	actual := c.enumElementType(file, value.typ)
-	if actual.text == "" {
-		actual = sourceType{text: value.typ, file: file}
+	if actual.Text == "" {
+		actual = syntax.SourceType{Text: value.typ, File: file}
 	}
 	for _, accepted := range d.AcceptedTypes {
-		if c.declarationAssignable(sourceType{text: accepted, file: d.File}, actual) {
+		if c.declarationAssignable(syntax.SourceType{Text: accepted, File: d.File}, actual) {
 			return true
 		}
 	}
@@ -213,7 +213,7 @@ func (c *graphCtx) bindEnum(expr *syntax.Node, qualifier, typeName, item string)
 	}
 	out := typedOperand{
 		typ: d.Name, enum: value, enumBase: enumBaseName(*d),
-		enumLocal: c.alloc.Types[d.Name], source: sourceType{text: d.Name, file: srcFile},
+		enumLocal: c.alloc.Types[d.Name], source: syntax.SourceType{Text: d.Name, File: srcFile},
 	}
 	if d.ElementType != "" && out.enumLocal == 0 {
 		out.elementEnum = c.bs.EnumsByFile[d.File][d.Name]

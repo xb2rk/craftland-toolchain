@@ -51,7 +51,7 @@ func (c *graphCtx) bindEditorEnum(expr *syntax.Node) (typedOperand, bool) {
 	}
 	out := typedOperand{
 		typ: owner, enum: &v, enumBase: e.enumBases[owner],
-		source: sourceType{text: owner, file: module},
+		source: syntax.SourceType{Text: owner, File: module},
 	}
 	id := e.types[owner]
 	if e.enumTypes[id] == owner {
@@ -124,7 +124,7 @@ func (c *graphCtx) bindComponentView(n *syntax.Node) (typedOperand, bool) {
 		}
 	}
 	host.typ = "entity<" + text + ">"
-	host.source = sourceType{text: host.typ, file: c.file}
+	host.source = syntax.SourceType{Text: host.typ, File: c.file}
 	host.componentView = id
 	return host, true
 }
@@ -156,7 +156,7 @@ func (c *graphCtx) componentType(text string) uint64 {
 
 func (c *graphCtx) bindTypeValue(n *syntax.Node) (typedOperand, bool) {
 	if expr := unwrapTo(n, syntax.KindTypeofExpr); expr != nil {
-		typ := typeAt(findChild(expr, syntax.KindDomainType), c.file)
+		typ := syntax.TypeAt(findChild(expr, syntax.KindDomainType), c.file)
 		value := c.resolveTypeLiteral(typ)
 		return typedOperand{typ: "Type", typeValue: &value}, true
 	}
@@ -173,8 +173,8 @@ type typeLiteral struct {
 	component uint64
 }
 
-func (c *graphCtx) resolveTypeLiteral(typ sourceType) typeLiteral {
-	if family, key, value, ok := typ.collection(); ok {
+func (c *graphCtx) resolveTypeLiteral(typ syntax.SourceType) typeLiteral {
+	if family, key, value, ok := typ.Collection(); ok {
 		parts := []typeLiteral{c.boundTypeArgument(value)}
 		if family == "Map" {
 			parts = append([]typeLiteral{c.boundTypeArgument(key)}, parts...)
@@ -192,20 +192,20 @@ func (c *graphCtx) resolveTypeLiteral(typ sourceType) typeLiteral {
 		sig, _ := json.Marshal(names)
 		return typeLiteral{kind: family, key: family + string(sig), spelling: spelling, parts: parts}
 	}
-	if owner := componentName(typ.text); owner != "" {
+	if owner := componentName(typ.Text); owner != "" {
 		class, component := c.entityReturnBinding(typ, c.editor)
 		if class == "" {
 			class = "runtime:entity:unresolved:" + owner
 		}
-		return typeLiteral{kind: "entity", key: class, component: component, spelling: "entity<" + c.typeLiteralSpelling(typ.file, owner) + ">"}
+		return typeLiteral{kind: "entity", key: class, component: component, spelling: "entity<" + c.typeLiteralSpelling(typ.File, owner) + ">"}
 	}
-	if id, ok := c.namedTypeID(typ.file, typ.text); ok {
-		return typeLiteral{id: id, spelling: c.typeLiteralSpelling(typ.file, typ.text)}
+	if id, ok := c.namedTypeID(typ.File, typ.Text); ok {
+		return typeLiteral{id: id, spelling: c.typeLiteralSpelling(typ.File, typ.Text)}
 	}
-	return typeLiteral{id: retVoid, spelling: typ.text}
+	return typeLiteral{id: retVoid, spelling: typ.Text}
 }
 
-func (c *graphCtx) boundTypeArgument(typ sourceType) typeLiteral {
+func (c *graphCtx) boundTypeArgument(typ syntax.SourceType) typeLiteral {
 	value := c.resolveTypeLiteral(typ)
 	if value.id == retVoid {
 		// Stock interns distinct unresolved arguments inside a structural

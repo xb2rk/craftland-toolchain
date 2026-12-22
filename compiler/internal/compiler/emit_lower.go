@@ -57,7 +57,7 @@ func (c *graphCtx) lowerOperand(op typedOperand) *wire.Msg {
 	}
 	switch {
 	case op.defaultValue:
-		file := op.source.file
+		file := op.source.File
 		if file == "" {
 			file = c.file
 		}
@@ -80,7 +80,7 @@ func (c *graphCtx) lowerOperand(op typedOperand) *wire.Msg {
 		}
 	case op.isNil:
 		if op.nilCast {
-			file := op.source.file
+			file := op.source.File
 			if file == "" {
 				file = c.file
 			}
@@ -144,13 +144,13 @@ func (c *graphCtx) lowerOperand(op typedOperand) *wire.Msg {
 // the builtin int64-backed identity types Type/EventID/Property
 // (resolved from the pinned mirror, not from the element name).
 func (c *graphCtx) enumBoxed(op typedOperand) bool {
-	if carriers.isBoxedInt64(c.scalarCarrier(op.source.file, op.enumBase)) {
+	if carriers.isBoxedInt64(c.scalarCarrier(op.source.File, op.enumBase)) {
 		return true
 	}
 	if c.bs == nil {
 		return false
 	}
-	id, ok := c.namedTypeID(op.source.file, op.enumBase)
+	id, ok := c.namedTypeID(op.source.File, op.enumBase)
 	if !ok {
 		return false
 	}

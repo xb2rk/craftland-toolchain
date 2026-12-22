@@ -13,7 +13,7 @@ import (
 // operand comes only from this candidate's assembly allocation.
 type propertyIR struct {
 	component, member, position string
-	source                      sourceType
+	source                      syntax.SourceType
 	id                          uint64
 	receiver                    typedOperand
 	readOnly                    bool
@@ -93,7 +93,7 @@ func (c *graphCtx) bindProperty(expr *syntax.Node) (propertyIR, bool) {
 	pos := c.pos(expr.Children[1])
 	c.checkPlatform(field.Platform, d.Name+"."+name, pos)
 	c.recordBoundProperty(c.alloc.Types[d.Name], id)
-	return propertyIR{component: d.Name, member: name, source: sourceType{field.TypeText, d.File, field.TypeNode}, position: pos, id: id,
+	return propertyIR{component: d.Name, member: name, source: syntax.SourceType{Text: field.TypeText, File: d.File, Node: field.TypeNode}, position: pos, id: id,
 		receiver: host, readOnly: field.ReadOnly}, true
 }
 
@@ -129,7 +129,7 @@ func (c *graphCtx) bindEditorProperty(owner, name, pos string, host typedOperand
 		}
 	}
 	c.recordBoundProperty(p.owner, p.id)
-	return propertyIR{component: p.component, member: p.name, source: sourceType{text: p.typ, file: p.library},
+	return propertyIR{component: p.component, member: p.name, source: syntax.SourceType{Text: p.typ, File: p.library},
 		position: pos, id: p.id, receiver: host, readOnly: readOnly}, true
 }
 

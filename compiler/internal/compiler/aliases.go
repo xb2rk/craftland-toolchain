@@ -63,8 +63,8 @@ func (c *graphCtx) aliasAccepts(file, typ string, v typedOperand) bool {
 				return false
 			}
 			if operandAssignable(leaf, v) ||
-				c.declarationValueAssignable(sourceType{text: leaf, file: at}, v) ||
-				c.componentTypeAssignable(v.source.file, leaf, v.typ) {
+				c.declarationValueAssignable(syntax.SourceType{Text: leaf, File: at}, v) ||
+				c.componentTypeAssignable(v.source.File, leaf, v.typ) {
 				return true
 			}
 			if d := c.aliasDeclaration(at, leaf); d != nil && !seen[d] {
@@ -96,14 +96,14 @@ func (c *emitCtx) emitAlias(d syntax.Decl) []*wire.Msg {
 		field := wire.UgcTypeFieldAcceptTypeIDs
 		var refs []uint64
 		if op == "" {
-			refs = append(refs, c.typeIDOfSource(sourceType{text: leaf, file: c.file, node: node}))
+			refs = append(refs, c.typeIDOfSource(syntax.SourceType{Text: leaf, File: c.file, Node: node}))
 		} else {
 			if op == "&" {
 				field = wire.UgcTypeFieldBaseTypeIDs
 			}
 			for i, child := range children {
 				if _, childType, _ := aliasNode(child); childType != "" {
-					refs = append(refs, c.typeIDOfSource(sourceType{text: childType, file: c.file, node: child}))
+					refs = append(refs, c.typeIDOfSource(syntax.SourceType{Text: childType, File: c.file, Node: child}))
 				} else {
 					childSite := site + "/" + strconv.Itoa(i)
 					childID := c.alloc.StableID("alias", childSite)

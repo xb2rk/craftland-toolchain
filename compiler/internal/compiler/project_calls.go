@@ -15,7 +15,7 @@ type graphFieldIR struct {
 	gid, member, typ, position                          string
 	qualifierPosition, selectorPosition, memberPosition string
 	receiver                                            *typedOperand
-	source                                              sourceType
+	source                                              syntax.SourceType
 	external                                            bool
 	self                                                bool
 }
@@ -125,7 +125,7 @@ func (c *graphCtx) bindGraphField(n *syntax.Node) (graphFieldIR, bool) {
 		}
 		g, member, known := c.bindEditorGraphField(qualifier, name)
 		field.gid, field.typ, field.position, field.external = g.id, member.typ, member.id, known
-		field.source = sourceType{text: member.typ, file: c.file}
+		field.source = syntax.SourceType{Text: member.typ, File: c.file}
 		return field, known
 	}
 	field.gid = gid
@@ -135,10 +135,10 @@ func (c *graphCtx) bindGraphField(n *syntax.Node) (graphFieldIR, bool) {
 			continue
 		}
 		typ := c.graphMemberType(fi.Path, d.Name, &m)
-		if field.typ != "" || typ.text == "" {
+		if field.typ != "" || typ.Text == "" {
 			return graphFieldIR{}, false
 		}
-		field.typ, field.source = typ.text, typ
+		field.typ, field.source = typ.Text, typ
 		field.position = fmt.Sprintf("%s:%d:%d", displayPath(fi.Path), m.Line, m.Col)
 	}
 	return field, field.typ != ""
@@ -177,7 +177,7 @@ func (c *graphCtx) lowerGraphFieldWrite(field graphFieldIR, v typedOperand, assi
 			position: field.position, source: field.source}, field.qualifierPosition, v, assignment)
 	}
 	mode, ok := propertyAssignmentMode(field.typ, assignment)
-	if field.external || !ok || !c.assignmentCompatibleAt(field.source.file, field.typ, v) {
+	if field.external || !ok || !c.assignmentCompatibleAt(field.source.File, field.typ, v) {
 		c.unres("graph-field-write:" + field.member)
 		return nil
 	}

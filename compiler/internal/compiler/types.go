@@ -12,7 +12,7 @@ type typeShape struct {
 }
 
 func findTypeShape(idx *ProjectIndex, typ string) (typeShape, bool) {
-	if family, key, elem, ok := collectionTypes(typ); ok {
+	if family, key, elem, ok := syntax.CollectionTypes(typ); ok {
 		parts := []string{cleanType(elem)}
 		if family == "Map" {
 			parts = append([]string{cleanType(key)}, parts...)
@@ -78,7 +78,7 @@ func (c *emitCtx) derivedTypeOf(text string, path map[string]bool) (uint64, bool
 	for _, part := range shape.parts {
 		id, ok := c.derivedTypeOf(part, path)
 		if !ok {
-			id = c.typeIDOfSource(sourceType{text: part, file: c.file})
+			id = c.typeIDOfSource(syntax.SourceType{Text: part, File: c.file})
 		}
 		if id == 0 && part != "object" {
 			c.unres("unresolved type member " + part)
