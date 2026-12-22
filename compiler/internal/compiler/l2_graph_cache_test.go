@@ -12,6 +12,7 @@ import (
 
 	"craftland/compiler/contract"
 	"craftland/compiler/internal/alloc"
+	"craftland/compiler/internal/blobcodec"
 	wire "craftland/compiler/internal/compwire"
 	"craftland/compiler/internal/testenv"
 )
@@ -207,7 +208,7 @@ func TestL2GraphCacheDerivedMetadataSymbols(t *testing.T) {
 	}
 	data := mustReadFile(t, entries[0])
 	key := strings.TrimSuffix(filepath.Base(entries[0]), ".bin")
-	payload, err := decodeDiskEntry(l2GraphMagic, l2GraphFormat, data, key)
+	payload, err := blobcodec.DecodeDiskEntry(l2GraphMagic, l2GraphFormat, data, key)
 	if err != nil {
 		t.Fatalf("decode symbols entry: %v", err)
 	}
@@ -237,7 +238,7 @@ func TestL2GraphCacheDerivedMetadataSymbols(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	l2WriteFile(t, entries[0], string(encodeDiskEntry(l2GraphMagic, l2GraphFormat, key, badPayload)))
+	l2WriteFile(t, entries[0], string(blobcodec.EncodeDiskEntry(l2GraphMagic, l2GraphFormat, key, badPayload)))
 	in = l2LoadInputs(t, work, editorGen, tc)
 	rebuilt, err := l2Compile(t, backend, in, 2, cacheDir)
 	if err != nil {
@@ -282,7 +283,7 @@ func TestL2GraphCacheCorruptionFallback(t *testing.T) {
 	// validation must reject and re-lower.
 	data := mustReadFile(t, entries[1])
 	key := strings.TrimSuffix(filepath.Base(entries[1]), ".bin")
-	payload, err := decodeDiskEntry(l2GraphMagic, l2GraphFormat, data, key)
+	payload, err := blobcodec.DecodeDiskEntry(l2GraphMagic, l2GraphFormat, data, key)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -304,7 +305,7 @@ func TestL2GraphCacheCorruptionFallback(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	l2WriteFile(t, entries[1], string(encodeDiskEntry(l2GraphMagic, l2GraphFormat, key, tampered)))
+	l2WriteFile(t, entries[1], string(blobcodec.EncodeDiskEntry(l2GraphMagic, l2GraphFormat, key, tampered)))
 	rebuilt2, err := l2Compile(t, backend, in, 2, cacheDir)
 	if err != nil {
 		t.Fatalf("compile after semantic tamper: %v", err)

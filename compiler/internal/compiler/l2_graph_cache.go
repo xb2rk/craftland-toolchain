@@ -55,7 +55,7 @@ type l2GraphCacheStats struct {
 }
 
 type l2GraphCache struct {
-	disk    *l1DiskCache
+	disk    *blobcodec.DiskCache
 	hits    atomic.Int64
 	misses  atomic.Int64
 	corrupt atomic.Int64
@@ -83,14 +83,14 @@ func (c *l2GraphCache) stats() l2GraphCacheStats {
 }
 
 func l2GraphCacheKey(interfaceDigest, file, sourceDigest string) string {
-	return diskCacheKey(l2GraphCacheVersion, l2AllocatorVersion, interfaceDigest, file, sourceDigest)
+	return blobcodec.DiskCacheKey(l2GraphCacheVersion, l2AllocatorVersion, interfaceDigest, file, sourceDigest)
 }
 
 func (c *l2GraphCache) load(key, file, sourceDigest, interfaceDigest string) (*l2GraphEntry, bool) {
 	if c == nil {
 		return nil, false
 	}
-	data, err := c.disk.get(key)
+	data, err := c.disk.Get(key)
 	if err != nil {
 		if !os.IsNotExist(err) {
 			c.corrupt.Add(1)
@@ -98,9 +98,9 @@ func (c *l2GraphCache) load(key, file, sourceDigest, interfaceDigest string) (*l
 		c.misses.Add(1)
 		return nil, false
 	}
-	payload, err := decodeDiskEntry(l2GraphMagic, l2GraphFormat, data, key)
+	payload, err := blobcodec.DecodeDiskEntry(l2GraphMagic, l2GraphFormat, data, key)
 	if err != nil {
-		c.disk.remove(key)
+		c.disk.Remove(key)
 		c.corrupt.Add(1)
 		c.misses.Add(1)
 		return nil, false
@@ -108,7 +108,7 @@ func (c *l2GraphCache) load(key, file, sourceDigest, interfaceDigest string) (*l
 	entry, err := decodeL2GraphEntry(payload)
 	if err != nil || entry.file != file || entry.sourceDigest != sourceDigest ||
 		entry.interfaceDigest != interfaceDigest || len(entry.graphBytes) == 0 || len(entry.graphBytes) > maxL2GraphBytes {
-		c.disk.remove(key)
+		c.disk.Remove(key)
 		c.corrupt.Add(1)
 		c.misses.Add(1)
 		return nil, false
@@ -121,7 +121,7 @@ func (c *l2GraphCache) invalidate(key string) {
 	if c == nil {
 		return
 	}
-	c.disk.remove(key)
+	c.disk.Remove(key)
 	c.corrupt.Add(1)
 }
 
@@ -144,8 +144,8 @@ func (c *l2GraphCache) store(key string, entry *l2GraphEntry) bool {
 	if err != nil || len(payload) > maxL2GraphBytes {
 		return false
 	}
-	data := encodeDiskEntry(l2GraphMagic, l2GraphFormat, key, payload)
-	if !c.disk.put(key, data) {
+	data := blobcodec.EncodeDiskEntry(l2GraphMagic, l2GraphFormat, key, payload)
+	if !c.disk.Put(key, data) {
 		return false
 	}
 	c.stores.Add(1)

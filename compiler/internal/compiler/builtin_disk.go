@@ -19,7 +19,7 @@ const (
 )
 
 func builtinDiskKey(key builtinCacheKey) string {
-	return diskCacheKey(builtinDiskVersion, key.compilerHash, key.librariesHash, key.mirrorHash)
+	return blobcodec.DiskCacheKey(builtinDiskVersion, key.compilerHash, key.librariesHash, key.mirrorHash)
 }
 
 func parseBuiltinIndex(toolchainDir string) (*builtinSymbol, error) {
@@ -33,18 +33,18 @@ func parseBuiltinIndex(toolchainDir string) (*builtinSymbol, error) {
 	return bs, nil
 }
 
-func loadBuiltinIndexFromDisk(toolchainDir string, key builtinCacheKey, disk *l1DiskCache) (*builtinSymbol, error) {
+func loadBuiltinIndexFromDisk(toolchainDir string, key builtinCacheKey, disk *blobcodec.DiskCache) (*builtinSymbol, error) {
 	dk := builtinDiskKey(key)
 	if disk != nil {
-		if data, err := disk.get(dk); err == nil {
-			if payload, err := decodeDiskEntry(builtinDiskMagic, builtinDiskFormat, data, dk); err == nil {
+		if data, err := disk.Get(dk); err == nil {
+			if payload, err := blobcodec.DecodeDiskEntry(builtinDiskMagic, builtinDiskFormat, data, dk); err == nil {
 				if bs, err := decodeBuiltinSymbol(payload); err == nil {
 					return bs, nil
 				}
 			}
-			disk.remove(dk)
+			disk.Remove(dk)
 		} else if !os.IsNotExist(err) {
-			disk.remove(dk)
+			disk.Remove(dk)
 		}
 	}
 	bs, err := parseBuiltinIndex(toolchainDir)
@@ -53,7 +53,7 @@ func loadBuiltinIndexFromDisk(toolchainDir string, key builtinCacheKey, disk *l1
 	}
 	if disk != nil {
 		if payload, err := encodeBuiltinSymbol(bs); err == nil {
-			disk.put(dk, encodeDiskEntry(builtinDiskMagic, builtinDiskFormat, dk, payload))
+			disk.Put(dk, blobcodec.EncodeDiskEntry(builtinDiskMagic, builtinDiskFormat, dk, payload))
 		}
 	}
 	return bs, nil

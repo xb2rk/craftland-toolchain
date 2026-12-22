@@ -30,25 +30,25 @@ func editorGenKeySalt(files []contract.SourceFile) string {
 	for _, f := range files {
 		parts = append(parts, f.Path, f.SHA256, strconv.FormatInt(f.Size, 10))
 	}
-	return diskCacheKey(parts...)
+	return blobcodec.DiskCacheKey(parts...)
 }
 
-func loadEditorSnapshot(ctx *generation.Context, contract emitterContract, dir string, disk *l1DiskCache, keySalt string) (*editorSnapshot, error) {
+func loadEditorSnapshot(ctx *generation.Context, contract emitterContract, dir string, disk *blobcodec.DiskCache, keySalt string) (*editorSnapshot, error) {
 	file := filepath.Join(dir, generation.EditorGenSymbolName)
 	key := ""
 	if disk != nil {
 		key = editorDiskKey(ctx, contract, keySalt)
-		if data, err := disk.get(key); err == nil {
-			if payload, err := decodeDiskEntry(editorDiskMagic, editorDiskFormat, data, key); err == nil {
+		if data, err := disk.Get(key); err == nil {
+			if payload, err := blobcodec.DecodeDiskEntry(editorDiskMagic, editorDiskFormat, data, key); err == nil {
 				if e, err := decodeEditorSnapshot(payload, ctx, contract, dir, keySalt); err == nil {
 					if verifyEditorFiles(e, dir) {
 						return e, nil
 					}
 				}
 			}
-			disk.remove(key)
+			disk.Remove(key)
 		} else if !os.IsNotExist(err) {
-			disk.remove(key)
+			disk.Remove(key)
 		}
 	}
 	data, err := os.ReadFile(file)
@@ -77,7 +77,7 @@ func loadEditorSnapshot(ctx *generation.Context, contract emitterContract, dir s
 	}
 	if disk != nil {
 		if payload, err := encodeEditorSnapshot(e, keySalt); err == nil {
-			disk.put(key, encodeDiskEntry(editorDiskMagic, editorDiskFormat, key, payload))
+			disk.Put(key, blobcodec.EncodeDiskEntry(editorDiskMagic, editorDiskFormat, key, payload))
 		}
 	}
 	return e, nil
@@ -100,7 +100,7 @@ func verifyEditorFiles(e *editorSnapshot, dir string) bool {
 }
 
 func editorDiskKey(ctx *generation.Context, contract emitterContract, keySalt string) string {
-	return diskCacheKey(
+	return blobcodec.DiskCacheKey(
 		editorDiskVersion,
 		ctx.ProfileHash,
 		ctx.RegistryHash,
