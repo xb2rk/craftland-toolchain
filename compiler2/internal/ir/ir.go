@@ -93,6 +93,16 @@ type TypeRef struct {
 	EditorID int64  // EditorGen type ID (may be negative for enums), 0 if none
 	AllocID  uint64 // allocator ID for project/derived types, 0 if none
 
+	// StorageID is the wire storage projection of this type
+	// (collections erase to their family carrier, aliases to
+	// object, function types to FuncPoint, Property to int64).
+	// HasStorage distinguishes "projection computed, value 0"
+	// (the object pin is 0) from "no projection: use ID()".
+	// Computed by bind, which owns the projection rules; emit
+	// only reads it.
+	StorageID  uint64
+	HasStorage bool
+
 	// DeclSite is "file\x00name" for project declarations, used for
 	// identity keys and diagnostics. Empty for builtin/editor types.
 	DeclSite string
@@ -207,6 +217,11 @@ type CallTarget struct {
 	APIID  uint64 // mirror API ID when CallAPI
 	Site   string // "file\x00name" for project/library funcs
 	Method string // method name when CallMethod
+	// DeclPos is the formatted declaration position
+	// ("<display>:line:col" of the func name token) for
+	// project-function calls, whose wire operands carry it.
+	// Empty for API/method calls.
+	DeclPos string
 }
 
 // PropTarget is a resolved property access identity. ID is the
@@ -249,11 +264,20 @@ type Operand struct {
 	IsLocal bool
 	IsField bool
 	Slot    int
+	// DeclSpan is the declaration-site span of a local/parameter/
+	// field read: emit formats it into the position strings stock
+	// embeds in GetLocalVarByIndex/GetSelfGraphProperty params.
+	DeclSpan contract.Span
 
 	// Member access / generic access.
 	Target  *Operand
 	GenArgs []TypeRef
 	Prop    *PropTarget
+
+	// TokSpan is the operator/bracket/dot/callee-name token span
+	// stock uses as the FuncCaller ID for this operand (zero:
+	// fall back to Span).
+	TokSpan contract.Span
 
 	// EventID is set when this operand denotes an event reference
 	// (dispatch first argument, listener binding).
@@ -365,6 +389,9 @@ type ParamIR struct {
 	Type TypeRef
 	Out  bool
 	Slot int
+	// Span is the parameter name token span (position strings in
+	// DefParamInfos keys come from it).
+	Span contract.Span
 	// Default is the bound default operand, nil when absent.
 	Default *Operand
 }

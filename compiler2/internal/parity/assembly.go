@@ -54,12 +54,37 @@ func truncateList(ss []string, n int) []string {
 	return ss
 }
 
+type ugcEntry struct {
+	id      uint64
+	declare uint64
+	family  uint64
+	t0, t1  uint64
+	bases   []uint64
+	accept  []uint64
+	name    string
+}
+
 func collectIDNames(msgs map[string]*compwire.Message) idNames {
 	out := idNames{}
+	var entries []ugcEntry
+	collectEntry := func(ut *compwire.Message) {
+		id, _ := ut.Var(compwire.UgcTypeFieldID)
+		declare, _ := ut.Var(compwire.UgcTypeFieldDeclare)
+		fam, _ := ut.Var(compwire.UgcTypeFieldGenericsID)
+		t0, _ := ut.Var(compwire.UgcTypeFieldT0ID)
+		t1, _ := ut.Var(compwire.UgcTypeFieldT1ID)
+		entries = append(entries, ugcEntry{
+			id: id, declare: declare, family: fam, t0: t0, t1: t1,
+			bases:  ut.Packed(compwire.UgcTypeFieldBaseTypeIDs),
+			accept: ut.Packed(compwire.UgcTypeFieldAcceptIDs),
+			name:   ut.Str(compwire.UgcTypeFieldName),
+		})
+	}
 	for _, m := range msgs {
 		if tree := m.Msg(compwire.AssemblyFieldCustomTypeMap); tree != nil {
 			for _, ut := range tree.Msgs(compwire.TypeTreeFieldTypeMap) {
-				if id, ok := ut.Var(compwire.UgcTypeFieldID); ok {
+				collectEntry(ut)
+				if id, ok := ut.Var(compwire.UgcTypeFieldID); ok && ut.Str(compwire.UgcTypeFieldName) != "" {
 					out[id] = ut.Str(compwire.UgcTypeFieldName)
 				}
 				for _, tp := range tree.Msgs(compwire.TypeTreeFieldCmpProps) {
@@ -84,6 +109,49 @@ func collectIDNames(msgs map[string]*compwire.Message) idNames {
 				out[id] = "api:" + api.Str(compwire.CustomAPIFieldName)
 			}
 		}
+	}
+	// Unnamed entries (generic instantiations, alias subtrees)
+	// carry no name of their own: name them structurally so
+	// per-side allocator IDs compare by meaning, not by number.
+	byID := map[uint64]ugcEntry{}
+	for _, en := range entries {
+		byID[en.id] = en
+	}
+	var nameOf func(id uint64, active map[uint64]bool) string
+	nameOf = func(id uint64, active map[uint64]bool) string {
+		if id == 0 {
+			return "#0"
+		}
+		if n, ok := out[id]; ok {
+			return n
+		}
+		en, known := byID[id]
+		if !known || active[id] {
+			return "#" + strconv.FormatUint(id, 10)
+		}
+		active[id] = true
+		defer delete(active, id)
+		ordered := func(ids []uint64) string {
+			parts := make([]string, len(ids))
+			for i, ref := range ids {
+				parts[i] = nameOf(ref, active)
+			}
+			return "[" + strings.Join(parts, ",") + "]"
+		}
+		var name string
+		switch {
+		case en.declare == 16 && en.t0 == 0 && en.t1 == 0:
+			name = fmt.Sprintf("family%d", en.family)
+		case en.declare == 16:
+			name = fmt.Sprintf("gen%d(%s,%s)", en.family, nameOf(en.t0, active), nameOf(en.t1, active))
+		default:
+			name = fmt.Sprintf("u%d(b=%s,a=%s)", en.declare, ordered(en.bases), ordered(en.accept))
+		}
+		out[id] = name
+		return name
+	}
+	for _, en := range entries {
+		nameOf(en.id, map[uint64]bool{})
 	}
 	return out
 }
@@ -174,36 +242,118 @@ func assemblyModel(m *compwire.Message, names idNames) []string {
 }
 
 func compareGraphs(rep *Report, common []string, stock, cand map[string][]byte, codec *compwire.Codec) {
+	stockNames := collectIDNames(decodeAssemblies(stock, codec))
+	candNames := collectIDNames(decodeAssemblies(cand, codec))
 	for _, name := range common {
 		if name == "ScriptManifest.json" || strings.HasSuffix(name, ".fccb") {
 			continue
 		}
 		sm := codec.Decode(codec.UnwrapBlob(stock[name]), "Graph")
 		cm := codec.Decode(codec.UnwrapBlob(cand[name]), "Graph")
-		sl := graphModel(sm)
-		cl := graphModel(cm)
+		sl := graphModel(sm, stockNames)
+		cl := graphModel(cm, candNames)
 		if d := setDiff(sl, cl); len(d) > 0 {
 			rep.addDiff("graph %s (%s) differs: %v", name, sm.Str(compwire.GraphFieldName), truncateList(d, 6))
 		}
 	}
 }
 
-func graphModel(g *compwire.Message) []string {
+func decodeAssemblies(files map[string][]byte, codec *compwire.Codec) map[string]*compwire.Message {
+	out := map[string]*compwire.Message{}
+	for name, data := range files {
+		if strings.HasSuffix(name, ".fccb") {
+			out[name] = codec.Decode(codec.UnwrapBlob(data), "Assembly")
+		}
+	}
+	return out
+}
+
+func graphModel(g *compwire.Message, names idNames) []string {
 	if g == nil {
 		return nil
 	}
+	declare, _ := g.Var(compwire.GraphFieldDeclare)
 	lines := []string{
-		"graph " + g.Str(compwire.GraphFieldName),
-		fmt.Sprintf("rules=%d", len(g.Msgs(compwire.GraphFieldRules))),
+		fmt.Sprintf("graph %s id=%s declare=%d", g.Str(compwire.GraphFieldName), g.Str(compwire.GraphFieldID), declare),
 	}
 	for _, v := range g.Msgs(compwire.GraphFieldVariables) {
-		lines = append(lines, "var "+v.Str(compwire.VarDefFieldName))
+		typeID, _ := v.Var(compwire.VarDefFieldTypeID)
+		line := fmt.Sprintf("var %s type=%s", v.Str(compwire.VarDefFieldName), names.resolve(typeID))
+		if dv := v.Msg(compwire.VarDefFieldValue); dv != nil {
+			line += " def=" + renderVarValue(dv, names)
+		}
+		lines = append(lines, line)
+	}
+	for _, r := range g.Msgs(compwire.GraphFieldRules) {
+		ev, _ := r.Var(compwire.RuleFieldEventType)
+		line := fmt.Sprintf("rule event=%s", names.resolve(ev))
+		if cd := r.Msg(compwire.RuleFieldCallerData); cd != nil {
+			line += " " + callerModel(cd, names)
+		}
+		lines = append(lines, line)
 	}
 	for _, fn := range g.Msgs(compwire.GraphFieldFunctions) {
-		lines = append(lines, "func "+fn.Str(compwire.FuncCallerFieldName))
+		lines = append(lines, "func "+callerModel(fn, names))
 	}
 	sort.Strings(lines)
 	return lines
+}
+
+// callerModel renders a FuncCaller tree canonically: identity by
+// position string and name, numeric Type verbatim (opcodes and
+// mirror API IDs are pinned identically on both sides), every
+// type-bearing field resolved through the side's name table.
+func callerModel(fc *compwire.Message, names idNames) string {
+	if fc == nil {
+		return "nil"
+	}
+	typ, _ := fc.Var(compwire.FuncCallerFieldType)
+	ret := "-"
+	if v, ok := fc.Var(compwire.FuncCallerFieldReturnType); ok {
+		ret = names.resolve(v)
+	}
+	// Runtime-entity callers carry an emitter-interned type ID from
+	// no shared space (stock's allocation scheme is its own);
+	// compare them by presence only.
+	if fc.Str(compwire.FuncCallerFieldName) == "Invoke ThisEntity" ||
+		fc.Str(compwire.FuncCallerFieldName) == "Invoke GetGlobalEntity" {
+		ret = "runtime"
+	}
+	pt := "-"
+	if hasField(fc, compwire.FuncCallerFieldParamTypes) {
+		pt = names.resolveList(fc.Packed(compwire.FuncCallerFieldParamTypes))
+	}
+	upv := "0"
+	if v, ok := fc.Var(compwire.FuncCallerFieldUseUpvalue); ok {
+		upv = strconv.FormatUint(v, 10)
+	}
+	var params []string
+	for _, p := range fc.Msgs(compwire.FuncCallerFieldParams) {
+		params = append(params, renderVarValue(p, names))
+	}
+	var defs []string
+	for _, d := range fc.Msgs(compwire.FuncCallerFieldDefParamInfos) {
+		tid, _ := d.Var(compwire.FuncDefParamFieldType)
+		oid, _ := d.Var(compwire.FuncDefParamFieldOutType)
+		du, _ := d.Var(compwire.FuncDefParamFieldIsUpvalue)
+		defs = append(defs, fmt.Sprintf("def(upv=%d,type=%s,out=%s)", du, names.resolve(tid), names.resolve(oid)))
+	}
+	var subs []string
+	for _, s := range fc.Msgs(compwire.FuncCallerFieldSubCallerData) {
+		subs = append(subs, callerModel(s, names))
+	}
+	return fmt.Sprintf("call(id=%s|%s|type=%d|ret=%s|pt=%s|upv=%s|params=[%s]|defs=[%s]|subs=[%s])",
+		fc.Str(compwire.FuncCallerFieldID), fc.Str(compwire.FuncCallerFieldName), typ, ret, pt, upv,
+		strings.Join(params, ";"), strings.Join(defs, ";"), strings.Join(subs, ";"))
+}
+
+func hasField(m *compwire.Message, num int) bool {
+	for _, f := range m.Fields {
+		if f.Num == num {
+			return true
+		}
+	}
+	return false
 }
 
 // renderVarValue renders a constant VarValue canonically for
@@ -275,7 +425,7 @@ func renderVarValue(v *compwire.Message, names idNames) string {
 		return "l" + s
 	}
 	if fv := v.Msg(compwire.VarValueFieldFuncValue); fv != nil {
-		return "func(" + fv.Str(compwire.FuncCallerFieldName) + ")"
+		return "funcv(" + callerModel(fv, names) + ")"
 	}
 	return "empty"
 }

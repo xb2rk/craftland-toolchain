@@ -52,7 +52,8 @@ func (r *Registry) lookupQualifiedFunc(dotted, fromFile string) *declInfo {
 
 // callTargetForFunc builds the call identity for a resolved func decl.
 func (r *Registry) callTargetForFunc(info *declInfo) *ir.CallTarget {
-	t := &ir.CallTarget{Kind: ir.CallFunc, Name: info.decl.Name, Site: info.file + "\x00" + info.decl.Name}
+	t := &ir.CallTarget{Kind: ir.CallFunc, Name: info.decl.Name, Site: info.file + "\x00" + info.decl.Name,
+		DeclPos: formatPos(displayPath(info.file), info.decl.Span)}
 	if info.origin == OriginLibrary {
 		base := toolchainLibraryBase(info.file)
 		if fileAPIs, ok := r.gen.Mirror.APIsByFile[base]; ok {

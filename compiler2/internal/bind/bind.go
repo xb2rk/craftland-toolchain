@@ -264,9 +264,14 @@ func (r *Registry) registerDerivedTypes(a *alloc.Allocator, workers int, coll *d
 	// sig is a derived key, not just the constituent types).
 	for _, path := range r.idxOrder() {
 		f := r.fileOf(path)
-		ast.WalkFile(f, ast.Visitor{Type: func(t *ast.TypeExpr) {
-			r.resolveType(t, path, a, true, coll)
-		}})
+		ast.WalkFile(f, ast.Visitor{
+			Type: func(t *ast.TypeExpr) {
+				r.resolveType(t, path, a, true, coll)
+			},
+			Expr: func(e *ast.Expr) {
+				registerRuntimeEntities(e, a)
+			},
+		})
 		for _, d := range f.Decls {
 			if d.Kind == ast.DeclFunc {
 				r.internFuncSig(d.Params, d.Result, path, a, coll)
@@ -276,6 +281,28 @@ func (r *Registry) registerDerivedTypes(a *alloc.Allocator, workers int, coll *d
 					r.internFuncSig(m.Params, m.Result, path, a, coll)
 				}
 			}
+		}
+	}
+}
+
+// registerRuntimeEntities interns the runtime entity types stock
+// allocates for thisEntity/globalEntity operands and for
+// cross-graph call receivers (which are globalEntity values). The
+// keys mirror the proven allocator vocabulary ("runtime:<name>",
+// kind "entity"); emit reads the IDs back after freeze.
+func registerRuntimeEntities(e *ast.Expr, a *alloc.Allocator) {
+	if e == nil {
+		return
+	}
+	switch e.Kind {
+	case ast.ExprIdent:
+		name := lastSegment(e.Name)
+		if name == "thisEntity" || name == "globalEntity" {
+			a.InternDerived("runtime:"+name, "entity", nil)
+		}
+	case ast.ExprCall:
+		if e.Func != nil && e.Func.Kind == ast.ExprIdent && strings.Contains(e.Func.Name, ".") {
+			a.InternDerived("runtime:globalEntity", "entity", nil)
 		}
 	}
 }

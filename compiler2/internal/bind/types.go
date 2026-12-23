@@ -80,7 +80,11 @@ func (r *Registry) resolveTypeUncached(t *ast.TypeExpr, fromFile string, a *allo
 func (r *Registry) resolveNamed(t *ast.TypeExpr, fromFile string, a *alloc.Allocator, register bool, coll *diag.Collector, seen map[string]bool) ir.TypeRef {
 	name := t.Name
 	if name == "entity" {
-		return ir.TypeRef{Kind: ir.TypeEntity, Head: "entity", Text: "entity"}
+		ref := ir.TypeRef{Kind: ir.TypeEntity, Head: "entity", Text: "entity"}
+		if comp, ok := r.gen.Mirror.Components["entity"]; ok {
+			ref.MirrorID = comp.ID
+		}
+		return ref
 	}
 	if strings.Contains(name, ".") {
 		alias, rest, _ := strings.Cut(name, ".")
@@ -140,6 +144,11 @@ func (r *Registry) refForDecl(info *declInfo, written *ast.TypeExpr, a *alloc.Al
 		ref.DeclSite = siteKey
 		if info.origin == OriginProject && a != nil {
 			ref.AllocID = a.StableID(alloc.SpaceType, siteKey)
+			// Project aliases/defines store values erased to
+			// object on the wire (stock storage projection);
+			// the object pin itself is 0.
+			ref.StorageID = r.gen.Descriptor.CarrierPins["object"]
+			ref.HasStorage = true
 		}
 		return ref
 	case ast.DeclEnum:
@@ -154,6 +163,9 @@ func (r *Registry) refForDecl(info *declInfo, written *ast.TypeExpr, a *alloc.Al
 	case ast.DeclTuple:
 		ref := ir.TypeRef{Kind: ir.TypeTuple, Head: d.Name, Text: d.Name, DeclSite: siteKey}
 		r.fillDeclIDs(&ref, info, a)
+		// Tuple values store erased as the List family carrier.
+		ref.StorageID = r.gen.Descriptor.GenericsTags["List"]
+		ref.HasStorage = true
 		return ref
 	case ast.DeclGraph:
 		// A graph used as a component type (entity<Peer>): identity
@@ -257,10 +269,16 @@ func (r *Registry) mirrorRef(comp toolchain.Component) ir.TypeRef {
 			carrier = ""
 		}
 	}
-	return ir.TypeRef{
+	ref := ir.TypeRef{
 		Kind: kind, Head: comp.Name, Text: comp.Name,
 		MirrorID: comp.ID, Carrier: carrier,
 	}
+	if comp.Name == "Property" {
+		// Property values store as int64 on the wire.
+		ref.StorageID = r.gen.Descriptor.CarrierPins["int64"]
+		ref.HasStorage = true
+	}
+	return ref
 }
 
 func (r *Registry) isScalarName(name string) bool {
@@ -373,6 +391,11 @@ func (r *Registry) resolveGeneric(t *ast.TypeExpr, fromFile string, a *alloc.All
 		}
 		ref.Text = renderGeneric(last, args)
 		r.registerDerived(&ref, a, register, coll, fromFile, t.Span)
+		// Graph storage erases collections to their family carrier
+		// (the generics-tagged builtin ID), unlike assembly prop
+		// types which keep the instantiation's derived ID.
+		ref.StorageID = r.gen.Descriptor.GenericsTags[last]
+		ref.HasStorage = true
 		return ref
 	}
 
@@ -391,6 +414,8 @@ func (r *Registry) resolveGeneric(t *ast.TypeExpr, fromFile string, a *alloc.All
 	ref.Args = args
 	ref.Text = renderGeneric(base.Head, args)
 	r.registerDerived(&ref, a, register, coll, fromFile, t.Span)
+	ref.StorageID = ref.AllocID
+	ref.HasStorage = true
 	return ref
 }
 
@@ -408,6 +433,11 @@ func (r *Registry) resolveFuncType(t *ast.TypeExpr, fromFile string, a *alloc.Al
 	}
 	ref := ir.TypeRef{Kind: ir.TypeFunc, Text: t.String(), Func: sig}
 	r.registerDerived(&ref, a, register, coll, fromFile, t.Span)
+	// Function values store through the FuncPoint carrier.
+	ref.HasStorage = true
+	if comp, ok := r.gen.Mirror.Components["FuncPoint"]; ok {
+		ref.StorageID = comp.ID
+	}
 	return ref
 }
 

@@ -86,27 +86,32 @@ func (p *parser) parseExpression(minPrec int) *ast.Expr {
 		// stock alternatives): `x as T` attaches to the immediate
 		// operand, including inside a larger binary expression.
 		if minPrec <= precCast && p.cur().Kind == lexer.Ident && p.cur().Text == "as" {
+			asSpan := p.cur().Span
 			p.advance()
 			typ := p.parseType()
-			left = &ast.Expr{Kind: ast.ExprBinary, Op: "as", Left: left, Type: typ, Span: left.Span}
+			left = &ast.Expr{Kind: ast.ExprBinary, Op: "as", Left: left, Type: typ, Span: left.Span, OpSpan: asSpan}
 			continue
 		}
 		if minPrec <= precPostfix {
 			if p.isText(".") {
+				dotSpan := p.cur().Span
 				p.advance()
+				nameSpan := p.cur().Span
 				name, _, _ := p.expectIdentOrLiteral("member name")
 				if left.Kind == ast.ExprIdent && left != nil {
 					left.Name += "." + name
+					left.TailSpan = nameSpan
 				} else {
-					left = &ast.Expr{Kind: ast.ExprMember, Target: left, Name: name, Span: left.Span}
+					left = &ast.Expr{Kind: ast.ExprMember, Target: left, Name: name, Span: left.Span, OpSpan: dotSpan, NameSpan: nameSpan}
 				}
 				continue
 			}
 			if p.isText("[") {
+				bracketSpan := p.cur().Span
 				p.advance()
 				idx := p.parseNestedExpr()
 				p.expect("]")
-				left = &ast.Expr{Kind: ast.ExprIndex, Target: left, Index: idx, Span: left.Span}
+				left = &ast.Expr{Kind: ast.ExprIndex, Target: left, Index: idx, Span: left.Span, OpSpan: bracketSpan}
 				continue
 			}
 			if p.isText("<") && (left.Kind == ast.ExprIdent || left.Kind == ast.ExprCall || left.Kind == ast.ExprMember || left.Kind == ast.ExprIndex || left.Kind == ast.ExprGeneric || left.Kind == ast.ExprBinary) {
@@ -140,8 +145,8 @@ func (p *parser) parseExpression(minPrec int) *ast.Expr {
 				}
 			}
 			if p.isText("++") || p.isText("--") {
-				op := p.advance().Text
-				left = &ast.Expr{Kind: ast.ExprUnary, Op: op, Operand: left, Postfix: true, Span: left.Span}
+				tok := p.advance()
+				left = &ast.Expr{Kind: ast.ExprUnary, Op: tok.Text, Operand: left, Postfix: true, Span: left.Span, OpSpan: tok.Span}
 				continue
 			}
 		}
@@ -154,9 +159,9 @@ func (p *parser) parseExpression(minPrec int) *ast.Expr {
 		if prec == 0 || prec < minPrec {
 			break
 		}
-		op := p.advance().Text
+		opTok := p.advance()
 		rhs := p.parseExpression(prec + 1)
-		left = &ast.Expr{Kind: ast.ExprBinary, Op: op, Left: left, Right: rhs, Span: left.Span}
+		left = &ast.Expr{Kind: ast.ExprBinary, Op: opTok.Text, Left: left, Right: rhs, Span: left.Span, OpSpan: opTok.Span}
 	}
 	return left
 }
@@ -182,7 +187,7 @@ func (p *parser) parsePrefix() *ast.Expr {
 		if t.Kind == lexer.Symbol {
 			p.advance()
 			operand := p.parseExpression(precUnary)
-			return &ast.Expr{Kind: ast.ExprUnary, Op: t.Text, Operand: operand, Span: t.Span}
+			return &ast.Expr{Kind: ast.ExprUnary, Op: t.Text, Operand: operand, Span: t.Span, OpSpan: t.Span}
 		}
 	}
 	return p.parsePrimary()

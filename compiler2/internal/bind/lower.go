@@ -31,6 +31,7 @@ type graphBinder struct {
 	returnType ir.TypeRef
 
 	fieldTypes     map[string]ir.TypeRef
+	fieldSpans     map[string]contract.Span
 	readonlyFields map[string]bool
 	funcDecls      map[string]*ast.Member
 	eventDecls     map[string]*ast.Member
@@ -39,6 +40,7 @@ type graphBinder struct {
 type localVar struct {
 	typ  ir.TypeRef
 	slot int
+	span contract.Span // declaration name token span
 }
 
 func newGraphBinder(reg *Registry, file *ast.File, decl *ast.Decl) *graphBinder {
@@ -49,6 +51,7 @@ func newGraphBinder(reg *Registry, file *ast.File, decl *ast.Decl) *graphBinder 
 		decl:           decl,
 		facts:          ir.NewFacts(),
 		fieldTypes:     map[string]ir.TypeRef{},
+		fieldSpans:     map[string]contract.Span{},
 		readonlyFields: map[string]bool{},
 		funcDecls:      map[string]*ast.Member{},
 		eventDecls:     map[string]*ast.Member{},
@@ -104,6 +107,7 @@ func (b *graphBinder) bind() *ir.GraphFile {
 			typ = b.reg.resolveType(m.Type, b.file.Path, b.reg.alloc, false, b.coll)
 		}
 		b.fieldTypes[m.Name] = typ
+		b.fieldSpans[m.Name] = m.Span
 		if memberReadonly(m) {
 			b.readonlyFields[m.Name] = true
 		}
@@ -149,6 +153,17 @@ func displayPath(p string) string {
 	return "./Assets/" + p
 }
 
+// formatPos renders a token span the way stock embeds positions in
+// wire string operands: "<display>:<line>:<col>", with the column
+// 0-based as in stock's token stream (our lexer spans are 1-based).
+func formatPos(display string, span contract.Span) string {
+	col := span.Col - 1
+	if col < 0 {
+		col = 0
+	}
+	return display + ":" + uitoa(uint64(span.Line)) + ":" + uitoa(uint64(col))
+}
+
 func lastSegment(name string) string {
 	if i := strings.LastIndex(name, "."); i >= 0 {
 		return name[i+1:]
@@ -168,13 +183,13 @@ func (b *graphBinder) popScope() {
 	}
 }
 
-func (b *graphBinder) declare(name string, typ ir.TypeRef) int {
+func (b *graphBinder) declare(name string, typ ir.TypeRef, span contract.Span) int {
 	slot := b.nextSlot
 	b.nextSlot++
 	if len(b.scopes) == 0 {
 		b.pushScope()
 	}
-	b.scopes[len(b.scopes)-1][name] = localVar{typ: typ, slot: slot}
+	b.scopes[len(b.scopes)-1][name] = localVar{typ: typ, slot: slot, span: span}
 	return slot
 }
 
@@ -206,8 +221,8 @@ func (b *graphBinder) bindFunc(m *ast.Member, listener bool) *ir.FuncIR {
 	b.nextSlot = 0
 	for _, p := range m.Params {
 		typ := b.reg.resolveType(p.Type, b.file.Path, b.reg.alloc, false, b.coll)
-		slot := b.declare(p.Name, typ)
-		pir := ir.ParamIR{Name: p.Name, Type: typ, Out: p.Out, Slot: slot}
+		slot := b.declare(p.Name, typ, p.Span)
+		pir := ir.ParamIR{Name: p.Name, Type: typ, Out: p.Out, Slot: slot, Span: p.Span}
 		if p.Default != nil {
 			pir.Default = b.bindExpr(p.Default)
 		}
@@ -283,7 +298,7 @@ func (b *graphBinder) bindStmt(s *ast.Stmt) *ir.Stmt {
 			b.coll.Errorf("local-value", b.file.Path, span, "local %s has neither type nor initializer", s.Name)
 			out.Type = ir.UnknownType()
 		}
-		out.Slot = b.declare(s.Name, out.Type)
+		out.Slot = b.declare(s.Name, out.Type, s.Span)
 		return out
 	case ast.StmtAssign:
 		out := &ir.Stmt{Kind: ir.StmtAssign, Span: span, Op: s.Op}
@@ -367,9 +382,9 @@ func (b *graphBinder) bindFor(s *ast.Stmt, span contract.Span) *ir.Stmt {
 		out.Coll = b.bindExpr(s.Coll)
 		elemT, indexT := indexElemTypes(out.Coll.Type)
 		if s.IndexName != "" {
-			b.declare(s.IndexName, indexT)
+			b.declare(s.IndexName, indexT, s.Span)
 		}
-		b.declare(s.ItemName, elemT)
+		b.declare(s.ItemName, elemT, s.Span)
 		out.IndexName, out.ItemName = s.IndexName, s.ItemName
 	} else {
 		out.Start = b.bindExpr(s.Start)
@@ -378,7 +393,7 @@ func (b *graphBinder) bindFor(s *ast.Stmt, span contract.Span) *ir.Stmt {
 			out.Step = b.bindExpr(s.Step)
 		}
 		if s.IndexName != "" {
-			b.declare(s.IndexName, b.scalarRef("int"))
+			b.declare(s.IndexName, b.scalarRef("int"), s.Span)
 		}
 		out.IndexName = s.IndexName
 	}
@@ -459,7 +474,7 @@ func (b *graphBinder) bindExprMode(e *ast.Expr, stmtCall bool) *ir.Operand {
 				typ = target.Type.Args[1]
 			}
 		}
-		return &ir.Operand{Kind: ir.OpIndex, Span: e.Span, Target: target, Index: index, Type: typ}
+		return &ir.Operand{Kind: ir.OpIndex, Span: e.Span, TokSpan: e.OpSpan, Target: target, Index: index, Type: typ}
 	case ast.ExprComposite:
 		return b.bindComposite(e)
 	case ast.ExprUnary:
@@ -470,16 +485,16 @@ func (b *graphBinder) bindExprMode(e *ast.Expr, stmtCall bool) *ir.Operand {
 		} else if operand != nil {
 			typ = operand.Type
 		}
-		return &ir.Operand{Kind: ir.OpUnary, Span: e.Span, Op: e.Op, Operand: operand, Postfix: e.Postfix, Type: typ}
+		return &ir.Operand{Kind: ir.OpUnary, Span: e.Span, TokSpan: e.OpSpan, Op: e.Op, Operand: operand, Postfix: e.Postfix, Type: typ}
 	case ast.ExprBinary:
 		if e.Op == "as" {
 			operand := b.bindExpr(e.Left)
 			typ := b.reg.resolveType(e.Type, b.file.Path, b.reg.alloc, false, b.coll)
-			return &ir.Operand{Kind: ir.OpCast, Span: e.Span, Operand: operand, RefType: &typ, Type: typ}
+			return &ir.Operand{Kind: ir.OpCast, Span: e.Span, TokSpan: e.OpSpan, Operand: operand, RefType: &typ, Type: typ}
 		}
 		left := b.bindExpr(e.Left)
 		right := b.bindExpr(e.Right)
-		return &ir.Operand{Kind: ir.OpBinary, Span: e.Span, Op: e.Op, Left: left, Right: right, Type: binaryResultType(e.Op, left, right, b)}
+		return &ir.Operand{Kind: ir.OpBinary, Span: e.Span, TokSpan: e.OpSpan, Op: e.Op, Left: left, Right: right, Type: binaryResultType(e.Op, left, right, b)}
 	case ast.ExprTypeOf:
 		typ := b.reg.resolveType(e.Type, b.file.Path, b.reg.alloc, false, b.coll)
 		b.recordTypeOf(typ)
@@ -574,10 +589,10 @@ func (b *graphBinder) bindIdent(e *ast.Expr, stmtCall bool) *ir.Operand {
 		return b.bindQualifiedIdent(e, name)
 	}
 	if lv, ok := b.lookupLocal(name); ok {
-		return &ir.Operand{Kind: ir.OpName, Span: e.Span, Name: name, IsLocal: true, Slot: lv.slot, Type: lv.typ}
+		return &ir.Operand{Kind: ir.OpName, Span: e.Span, DeclSpan: lv.span, Name: name, IsLocal: true, Slot: lv.slot, Type: lv.typ}
 	}
 	if typ, ok := b.fieldTypes[name]; ok {
-		return &ir.Operand{Kind: ir.OpName, Span: e.Span, Name: name, IsField: true, Type: typ}
+		return &ir.Operand{Kind: ir.OpName, Span: e.Span, DeclSpan: b.fieldSpans[name], Name: name, IsField: true, Type: typ}
 	}
 	if _, ok := b.funcDecls[name]; ok {
 		m := b.funcDecls[name]
@@ -938,7 +953,9 @@ func (b *graphBinder) bindMember(e *ast.Expr) *ir.Operand {
 	// Alias-rooted member: `AssetGraph.Prefab` (parser collapses
 	// dotted idents, so this is for parenthesized/call targets).
 	target := b.bindExpr(e.Target)
-	return b.memberOn(target, e.Name, e.Span)
+	op := b.memberOn(target, e.Name, e.Span)
+	op.TokSpan = e.OpSpan // dot token: stock's property caller position
+	return op
 }
 
 func (b *graphBinder) memberOn(target *ir.Operand, name string, span contract.Span) *ir.Operand {
@@ -1014,8 +1031,8 @@ func (b *graphBinder) bindFuncLit(e *ast.Expr) *ir.Operand {
 	lit := &ir.FuncLitIR{}
 	for _, p := range e.Params {
 		typ := b.reg.resolveType(p.Type, b.file.Path, b.reg.alloc, false, b.coll)
-		slot := b.declare(p.Name, typ)
-		lit.Params = append(lit.Params, ir.ParamIR{Name: p.Name, Type: typ, Out: p.Out, Slot: slot})
+		slot := b.declare(p.Name, typ, p.Span)
+		lit.Params = append(lit.Params, ir.ParamIR{Name: p.Name, Type: typ, Out: p.Out, Slot: slot, Span: p.Span})
 	}
 	if e.Result != nil {
 		lit.Result = b.reg.resolveType(e.Result, b.file.Path, b.reg.alloc, false, b.coll)
@@ -1032,9 +1049,29 @@ func (b *graphBinder) bindFuncLit(e *ast.Expr) *ir.Operand {
 
 // --- calls ---
 
+// calleeNameSpan returns the callee name token span stock uses as
+// the call caller ID.
+func calleeNameSpan(e *ast.Expr) contract.Span {
+	if e == nil {
+		return contract.Span{}
+	}
+	switch e.Kind {
+	case ast.ExprIdent:
+		if e.TailSpan.Line != 0 {
+			return e.TailSpan
+		}
+		return e.Span
+	case ast.ExprMember:
+		if e.NameSpan.Line != 0 {
+			return e.NameSpan
+		}
+	}
+	return e.Span
+}
+
 func (b *graphBinder) bindCall(e *ast.Expr, stmtCall bool) *ir.Operand {
 	callee := e.Func
-	out := &ir.Operand{Kind: ir.OpCall, Span: e.Span}
+	out := &ir.Operand{Kind: ir.OpCall, Span: e.Span, TokSpan: calleeNameSpan(callee)}
 
 	// Resolve the callee shape first (without generic bindExpr
 	// diagnostics for the callee root where a dedicated lookup
@@ -1048,14 +1085,15 @@ func (b *graphBinder) bindCall(e *ast.Expr, stmtCall bool) *ir.Operand {
 	case callee.Kind == ast.ExprIdent && !strings.Contains(callee.Name, "."):
 		name := callee.Name
 		if lv, ok := b.lookupLocal(name); ok {
-			funcOp = &ir.Operand{Kind: ir.OpName, Span: callee.Span, Name: name, IsLocal: true, Slot: lv.slot, Type: lv.typ}
+			funcOp = &ir.Operand{Kind: ir.OpName, Span: callee.Span, DeclSpan: lv.span, Name: name, IsLocal: true, Slot: lv.slot, Type: lv.typ}
 			target = &ir.CallTarget{Kind: ir.CallVariable, Name: name}
 		} else if ft, ok := b.fieldTypes[name]; ok && ft.Kind == ir.TypeFunc {
-			funcOp = &ir.Operand{Kind: ir.OpName, Span: callee.Span, Name: name, IsField: true, Type: ft}
+			funcOp = &ir.Operand{Kind: ir.OpName, Span: callee.Span, DeclSpan: b.fieldSpans[name], Name: name, IsField: true, Type: ft}
 			target = &ir.CallTarget{Kind: ir.CallVariable, Name: name}
 		} else if m, ok := b.funcDecls[name]; ok {
 			funcOp = &ir.Operand{Kind: ir.OpName, Span: callee.Span, Name: name, Type: b.sigTypeRef(m.Params, m.Result, m.Async)}
-			target = &ir.CallTarget{Kind: ir.CallFunc, Name: name, Site: b.file.Path + "\x00" + name}
+			target = &ir.CallTarget{Kind: ir.CallFunc, Name: name, Site: b.file.Path + "\x00" + name,
+				DeclPos: formatPos(displayPath(b.file.Path), m.Span)}
 			decl, declFile = memberAsDecl(m), b.file.Path
 		} else if info := b.reg.lookupFuncDecl(name, b.file.Path); info != nil {
 			decl, declFile = info.decl, info.file
@@ -1079,7 +1117,8 @@ func (b *graphBinder) bindCall(e *ast.Expr, stmtCall bool) *ir.Operand {
 					}
 					target = &ir.CallTarget{
 						Kind: ir.CallFunc, Name: m.Name, Method: m.Name,
-						Site: ginfo.file + "\x00" + ginfo.decl.Name + "\x00" + m.Name,
+						Site:    ginfo.file + "\x00" + ginfo.decl.Name + "\x00" + m.Name,
+						DeclPos: formatPos(displayPath(ginfo.file), m.Span),
 					}
 					decl, declFile = memberAsDecl(m), ginfo.file
 					handled = true
@@ -1221,8 +1260,8 @@ func (b *graphBinder) bindCallArg(e *ast.Expr, expected ir.TypeRef, hasExpected 
 		if !hasExpected {
 			typ = ir.UnknownType()
 		}
-		slot := b.declare(e.Name, typ)
-		return &ir.Operand{Kind: ir.OpOutVar, Span: e.Span, Name: e.Name, Slot: slot, Type: typ}
+		slot := b.declare(e.Name, typ, e.Span)
+		return &ir.Operand{Kind: ir.OpOutVar, Span: e.Span, DeclSpan: e.Span, Name: e.Name, Slot: slot, Type: typ}
 	}
 	return b.bindExpr(e)
 }
