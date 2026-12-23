@@ -108,7 +108,18 @@ function Invoke-Native([string]$File, [string[]]$Arguments, [string]$WorkDir) {
 }
 
 function Get-FileSha256Lower([string]$Path) {
-  return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
+  try {
+    return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
+  } catch {
+    # Fallback for shells where Get-FileHash is unavailable/broken.
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try {
+      $stream = [System.IO.File]::OpenRead($Path)
+      try { $bytes = $sha.ComputeHash($stream) }
+      finally { $stream.Dispose() }
+      return ([System.BitConverter]::ToString($bytes) -replace '-', '').ToLowerInvariant()
+    } finally { $sha.Dispose() }
+  }
 }
 
 function Get-StockHashesPath([string]$RepoRoot) {

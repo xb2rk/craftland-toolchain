@@ -1,7 +1,14 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join, relative, sep } from "node:path";
 
-import { activeSelection, idsOf, loadSpecs, selectActive, selectSpecs } from "./load";
+import {
+  activeSelection,
+  idsOf,
+  loadSpecs,
+  selectActive,
+  selectSpecs,
+  validateActiveSelection,
+} from "./load";
 import { SpecError } from "./types";
 
 interface JsonFileRef {
@@ -96,6 +103,10 @@ export function validateCatalog(staging: string): void {
     return;
   }
   selectActive(all, active.ids);
+  const activeErrors = validateActiveSelection(staging, all);
+  if (activeErrors.length > 0) {
+    throw new SpecError(`catalog validation: ${activeErrors.join("\n")}`);
+  }
 }
 
 export function selectedIds(dir: string): string[] {

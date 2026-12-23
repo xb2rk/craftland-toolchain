@@ -358,6 +358,10 @@ func checkAsarGates(root string, stdout, stderr io.Writer) error {
 	if normalizeInventory(string(generated)) != normalizeInventory(string(committed)) {
 		return fmt.Errorf("asar/docs/SPEC-INVENTORY.md is stale; regenerate with `node dist/src/cli.js specs inventory specs --out docs/SPEC-INVENTORY.md` from asar/ and run prettier")
 	}
+	fmt.Fprintln(stdout, "[verify] loader spec freshness (gen-spec --check)")
+	if err := run("node", asarDir, stdout, stderr, "dist/src/cli.js", "loader", "gen-spec", "--runtime", "dist/runtime", "--out", "specs/generated/loader.spec.json", "--check"); err != nil {
+		return fmt.Errorf("loader gen-spec --check failed (regenerate with `loader gen-spec --runtime dist/runtime --out specs/generated/loader.spec.json` from asar/): %w", err)
+	}
 	return nil
 }
 

@@ -292,6 +292,8 @@ func Run(ctx context.Context, cfg Config) int {
 	case "publish":
 		event.Kind = string(contract.InvocationPublish)
 		return runStock("stock-direct", "publish-direct")
+	case "build":
+		return runStock("stock-direct", "build-direct")
 	case "", "preview", "editor":
 		kind = contract.InvocationPreview
 		event.Kind = string(kind)

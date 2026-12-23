@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"craftland/compiler/contract"
@@ -116,6 +117,21 @@ func TestParseConfigRejectsInvalidValues(t *testing.T) {
 				t.Fatal("expected parse error")
 			}
 		})
+	}
+}
+
+func TestRunDevWarnsOnPublishKind(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	args := []string{
+		"-assets", "assets", "-editorGen", "egen", "-compiler", "compiler.exe",
+		"-out", "out", "-kind", "publish",
+	}
+	code := RunDev(args, mapEnv(nil), &stdout, &stderr)
+	if code == 0 {
+		t.Fatalf("RunDev with publish kind on nonexistent inputs = %d, want failure after warning", code)
+	}
+	if !strings.Contains(stderr.String(), "kind=publish") {
+		t.Fatalf("stderr must warn that dev kind=publish still uses the toolchain emitter, got: %s", stderr.String())
 	}
 }
 

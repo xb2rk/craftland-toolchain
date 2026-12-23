@@ -42,6 +42,9 @@ func RunDev(args []string, getenv func(string) string, stdout, stderr io.Writer)
 		fmt.Fprintf(stderr, "fccompiler: %v\n", err)
 		return 2
 	}
+	if cfg.kind == contract.InvocationPublish {
+		fmt.Fprintln(stderr, "fccompiler: warning: kind=publish on the dev path still emits with the toolchain backend (kind only enters bundle identity); for stock-direct publish use the Studio slot wrapper")
+	}
 	in, err := backend.LoadInputs(context.Background(), backend.LoadOptions{
 		ProjectID:           filepath.Base(cfg.root),
 		Kind:                cfg.kind,

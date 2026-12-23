@@ -189,7 +189,7 @@ test("recursive catalog loads nested specs, metadata and registry allowlists", (
       files: [{ path: "js/c.js", replacements: [{ find: "gamma", replace: "C", count: 1 }] }],
     }),
     "registry/anchor-allowlist.json": JSON.stringify({ entries: [] }),
-    "active.json": JSON.stringify({ selected: ["a"] }),
+    "active.json": JSON.stringify({ selected: ["a", "b"] }),
   });
   const specs = loadSpecs(dir);
   assert.deepEqual(
@@ -206,7 +206,7 @@ test("recursive catalog loads nested specs, metadata and registry allowlists", (
   );
   assert.match(
     inventory,
-    /\| b \| probe \| no \| medium \| 1 \| trials\/probes\/b\.spec\.json \| B \|/,
+    /\| b \| probe \| yes \| medium \| 1 \| trials\/probes\/b\.spec\.json \| B \|/,
   );
   assert.match(inventory, /\| c \| retired \| no \| low \| 1 \| retired\/c\.spec\.json \| C \|/);
 });
@@ -329,4 +329,80 @@ test("schema: description parses and retired specs must carry retiredReason/reti
 test("real catalog validates clean against the spec schema", () => {
   const specsDir = resolve(__dirname, "..", "..", "..", "specs");
   assert.deepEqual(validateSpecs(specsDir), []);
+});
+
+test("schema strictness: unknown keys, risk enum, filename must match id", () => {
+  const dir = tempDir();
+  const base = {
+    id: "x",
+    title: "X",
+    risk: "low",
+    files: [{ path: "js/a.js", replacements: [{ find: "A", replace: "B", count: 1 }] }],
+  };
+  writeTree(dir, { "x.spec.json": JSON.stringify({ ...base, dependOn: ["y"] }) });
+  let errors = validateSpecs(dir);
+  assert.ok(
+    errors.some((error) => error.includes("unknown field 'dependOn'")),
+    `unknown top-level key must be rejected, got: ${errors.join("\n")}`,
+  );
+  writeTree(dir, { "x.spec.json": JSON.stringify({ ...base, risk: "urgent" }) });
+  errors = validateSpecs(dir);
+  assert.ok(
+    errors.some((error) => error.includes("'risk' must be one of low|medium|high")),
+    `bad risk enum must be rejected, got: ${errors.join("\n")}`,
+  );
+  writeTree(dir, { "wrong-name.spec.json": JSON.stringify(base) });
+  errors = validateSpecs(dir);
+  assert.ok(
+    errors.some((error) => error.includes("file name must be 'x.spec.json'")),
+    `filename/id mismatch must be rejected, got: ${errors.join("\n")}`,
+  );
+});
+
+test("active selection integrity: unknown/dup ids, dependsOn closure, publish-route", () => {
+  const dir = tempDir();
+  const mk = (id: string, extra: Record<string, unknown> = {}) =>
+    JSON.stringify({
+      id,
+      title: id,
+      risk: "low",
+      ...extra,
+      files: [{ path: "js/a.js", replacements: [{ find: "A", replace: "B", count: 1 }] }],
+    });
+  writeTree(dir, {
+    "publish-route.spec.json": mk("publish-route"),
+    "consumer.spec.json": mk("consumer", { dependsOn: ["publish-route"] }),
+    "active.json": JSON.stringify({ selected: ["consumer"] }),
+  });
+  let errors = validateSpecs(dir);
+  assert.ok(
+    errors.some((error) =>
+      error.includes("dependsOn 'publish-route' is not in the active selection"),
+    ),
+    `broken closure must be rejected, got: ${errors.join("\n")}`,
+  );
+  assert.ok(
+    errors.some((error) => error.includes("publish-route")),
+    `missing publish-route must be named, got: ${errors.join("\n")}`,
+  );
+  writeTree(dir, {
+    "publish-route.spec.json": mk("publish-route"),
+    "consumer.spec.json": mk("consumer", { dependsOn: ["publish-route"] }),
+    "active.json": JSON.stringify({ selected: ["publish-route", "consumer", "ghost", "consumer"] }),
+  });
+  errors = validateSpecs(dir);
+  assert.ok(
+    errors.some((error) => error.includes("unknown spec id 'ghost'")),
+    `unknown active id: ${errors.join("\n")}`,
+  );
+  assert.ok(
+    errors.some((error) => error.includes("duplicate selected id 'consumer'")),
+    `dup active id: ${errors.join("\n")}`,
+  );
+  writeTree(dir, {
+    "publish-route.spec.json": mk("publish-route"),
+    "consumer.spec.json": mk("consumer", { dependsOn: ["publish-route"] }),
+    "active.json": JSON.stringify({ selected: ["publish-route", "consumer"] }),
+  });
+  assert.deepEqual(validateSpecs(dir), []);
 });
