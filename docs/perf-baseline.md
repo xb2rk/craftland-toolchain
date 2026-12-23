@@ -15,6 +15,14 @@ chỉ kèm lý do thay đổi baseline (đổi máy/đổi phương pháp).
 | `BenchmarkCompilePinnedToolchainMini` (đường cũ `Backend.Compile`) | ~31 ms/op | ~5.5 MB, ~19.4k allocs |
 | `BenchmarkLoadBuiltinIndexPinnedCold` | ~84 ms/op | **~62 MB, ~456k allocs** |
 
+## Compiler V2 (branch `feat/compiler-v2`)
+
+| Đo | Thời gian | Alloc | Ghi chú |
+|---|---|---|---|
+| `BenchmarkLoadSyntheticToolchain` (compiler2) | ~1.03 ms/op | ~270 KB, ~530 allocs | Harvest tổng hợp hoàn chỉnh (exe+libs+mirror+editor) |
+| `BenchmarkLoadPinnedToolchainCold` (compiler2, fish-it EditorGen, stock thật) | ~38.7 ms/op | ~12.2 MB, ~77k allocs | So baseline v1 `BenchmarkLoadBuiltinIndexPinnedCold` 84ms/62MB/456k allocs: **giảm ~54% thời gian, ~80% allocs** — đạt gate V1 (≥50%). V2 harvest còn thêm parse EditorGen mà baseline v1 không tính. |
+| Libraries hash | — | — | V2 dùng canonical encoding (path+digest+size) thay JSON-map của v1; pin trong `compiler2/internal/dialect/data/profiles.json` đã cập nhật theo định nghĩa mới (`7f8bfa1b…2849d`). Compiler/mirror/meta pins giữ nguyên giá trị sha256 của file. |
+
 ## Project thật (stock `.real.exe` khớp pin `3349e38d…108c`)
 
 Đo bằng `BenchmarkCompileProject` (`-benchtime=3x`, in-process, lặp `Backend.Compile`

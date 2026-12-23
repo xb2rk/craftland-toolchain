@@ -114,9 +114,14 @@ type BundleIdentity struct {
 	Debug         bool
 	Optimize      bool
 
-	SourcesDigest      string
+	SourcesDigest string
+	// EditorGenDigest keys identity by *semantic* EditorGen content.
+	// The raw file-list digest is deliberately not part of identity:
+	// Studio regenerates EditorGen files on every compile, and raw
+	// byte churn there (volatile registration IDs) must not bust
+	// caches when the parsed meaning is unchanged. The raw list is
+	// still carried in PreparedInputs for audit/count purposes.
 	EditorGenDigest    string
-	EditorGenRawDigest string
 	SourceCount        int
 	EditorGenFileCount int
 }
@@ -191,7 +196,6 @@ func (p PreparedInputs) Identity() BundleIdentity {
 		Optimize:           p.Optimize,
 		SourcesDigest:      digestFileList(p.Sources),
 		EditorGenDigest:    editorDigest,
-		EditorGenRawDigest: rawEditor,
 		SourceCount:        len(p.Sources),
 		EditorGenFileCount: len(p.EditorGenFiles),
 	}
@@ -221,7 +225,6 @@ func identityKey(id BundleIdentity) string {
 	w.boolean(id.Optimize)
 	w.str(id.SourcesDigest)
 	w.str(id.EditorGenDigest)
-	w.str(id.EditorGenRawDigest)
 	w.num(uint64(id.SourceCount))
 	w.num(uint64(id.EditorGenFileCount))
 	sum := sha256.Sum256(w.buf)
