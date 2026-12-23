@@ -1,8 +1,9 @@
 {
-  "id": "editorgen-trace",
-  "title": "Stabilize EditorGen resource IDs across regenerations (deterministic)",
+  "id": "editorgen-stable-ids",
+  "title": "Stabilize EditorGen resource IDs across regenerations (preview/editor only)",
+  "description": "Rewrites the random stock EditorGen resource-enum IDs into deterministic hash-derived IDs so repeated Studio regenerations produce a stable EditorGen identity (required for L3 cache hits to survive a regen). Collects static/key resource registrations at their producers and rewrites only the generated ID values; any inconsistency bails out to stock generation. Mode-gated: stabilization is OFF for publish/build compiles (fcMode publish/build keeps stock random generation so published builds stay stock-most) and ON for preview/editor/contextless compiles. Depends on publish-route for the fcMode parameter threaded into GenerateEditorLib. Set FCC_TRACE_EDITORGEN=true for HUD enum diagnostics in the editor console.",
   "risk": "medium",
-  "dependsOn": ["zz-release-route"],
+  "dependsOn": ["publish-route"],
   "files": [
     {
       "path": "chunk:8734",
@@ -18,18 +19,8 @@
       "path": "name:editorview",
       "replacements": [
         {
-          "find": "_={cwd:this.projectModule.CurrentProjectFolder},m=await this.CallCompiler(s,h,_,this.compiledOutputPath",
-          "replace": "_={cwd:this.projectModule.CurrentProjectFolder,...(typeof process!=='undefined'&&process.env?{env:{...process.env,FCC_EDITORGEN_READY:'1',FCC_BUILD_KIND:(typeof fcMode!=='undefined'?fcMode:void 0),...(typeof fcTrace==='string'&&!h.includes('-c')?{FCC_TRACE_ID:fcTrace}:{})}}:{})},m=await this.CallCompiler(s,h,_,this.compiledOutputPath",
-          "count": 1
-        },
-        {
-          "find": "async GenerateEditorLib(){const e=f.V.Get(V.B)",
-          "replace": "async GenerateEditorLib(fcMode){const e=f.V.Get(V.B)",
-          "count": 1
-        },
-        {
           "find": "const n=this.editorLibGenerator.GenerateSymbolFile(),o=t.JoinPath(this.editorGenPath,Oo.jG.EditorGenSymbolName);",
-          "replace": "const fcStable=true;const n=this.editorLibGenerator.GenerateSymbolFile(fcStable),o=t.JoinPath(this.editorGenPath,Oo.jG.EditorGenSymbolName);",
+          "replace": "const fcStable=fcMode!==\"publish\"&&fcMode!==\"build\";const n=this.editorLibGenerator.GenerateSymbolFile(fcStable),o=t.JoinPath(this.editorGenPath,Oo.jG.EditorGenSymbolName);",
           "count": 1
         },
         {

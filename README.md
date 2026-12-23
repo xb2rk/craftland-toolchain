@@ -73,7 +73,7 @@ go build -o out/crafttool.exe ./tools/cmd/crafttool
 - Tất định: mọi thứ sort trước khi hash/ghi; worker count không đổi output.
 - ID/slot chỉ sinh ở allocator; cache trước ID là dữ liệu biểu tượng.
 - Cache exact bundle phải key đầy đủ + verify + producer namespace; sai => fail-closed.
-- Publish luôn stock direct cho tới khi package runtime gate xanh. Việc route này phụ thuộc nhãn `FCC_BUILD_KIND=publish/build` do spec `zz-release-route` gắn trong app.asar đã patch (thread `fcMode` → `editorgen-trace` forward vào env spawn); selection mặc định (`asar/specs/active.json`) chứa spec này, `editorgen-trace` khai `dependsOn` nó, và `crafttool install`/`verify` fail-closed khi selection thiếu — không có nhãn thì wrapper không phân biệt được Publish với Preview và sẽ dùng emitter mới.
+- Publish luôn stock direct cho tới khi package runtime gate xanh. Việc route này phụ thuộc nhãn `FCC_BUILD_KIND=publish/build` do spec `publish-route` gắn trong app.asar đã patch (thread `fcMode` và forward vào env spawn); selection mặc định (`asar/specs/active.json`) chứa spec này, `crafttool install`/`verify` fail-closed khi selection thiếu — không có nhãn thì wrapper không phân biệt được Publish với Preview và sẽ dùng emitter mới.
 - Không có test/oracle = chưa xong.
 
 ## Đóng góp

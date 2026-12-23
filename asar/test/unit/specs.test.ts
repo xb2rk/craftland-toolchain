@@ -252,26 +252,48 @@ test("applySpecs honors dependsOn order and rejects missing dependencies", () =>
   );
 });
 
-test("real catalog: active selection labels Publish (editorgen-trace requires zz-release-route)", () => {
+test("real catalog: publish-route labels Build/Publish; stable IDs are mode-gated", () => {
   const specsDir = resolve(__dirname, "..", "..", "..", "specs");
   const specs = loadSpecs(specsDir);
   const byId = new Map(specs.map((spec) => [spec.id, spec]));
+  const route = byId.get("publish-route");
+  assert.ok(route, "publish-route spec must exist (it owns the whole fcMode label chain)");
   assert.ok(
-    byId.get("editorgen-trace")?.dependsOn?.includes("zz-release-route"),
-    "editorgen-trace must declare dependsOn zz-release-route: it is the only source of the fcMode value editorgen-trace forwards as FCC_BUILD_KIND",
+    (byId.get("editorgen-stable-ids")?.dependsOn ?? []).includes("publish-route"),
+    "editorgen-stable-ids must depend on publish-route (the fcMode parameter source)",
   );
   const active = activeSelection(specsDir);
   assert.ok(active.present, "specs/active.json must exist");
   const { selected } = selectActive(specs, active.ids);
   const ids = selected.map((spec) => spec.id);
   assert.ok(
-    ids.includes("zz-release-route"),
-    "active selection must include zz-release-route so Studio Build/Publish reach the wrapper labeled publish/build and stay stock-direct",
+    ids.includes("publish-route"),
+    "active selection must include publish-route so Studio Build/Publish reach the wrapper labeled publish/build and stay stock-direct",
+  );
+  assert.ok(
+    ids.includes("editorgen-stable-ids"),
+    "active selection must include editorgen-stable-ids",
   );
   const ordered = orderSpecsByDependencies(selected).map((spec) => spec.id);
   assert.ok(
-    ordered.indexOf("zz-release-route") < ordered.indexOf("editorgen-trace"),
-    "zz-release-route must order before editorgen-trace",
+    ordered.indexOf("publish-route") < ordered.indexOf("editorgen-stable-ids"),
+    "publish-route must order before editorgen-stable-ids",
+  );
+  const routeText = JSON.stringify(route?.files ?? []);
+  assert.ok(
+    routeText.includes("FCC_BUILD_KIND"),
+    "publish-route must forward fcMode as FCC_BUILD_KIND",
+  );
+  assert.ok(
+    routeText.includes("GenerateEditorLib(fcMode)"),
+    "publish-route must thread fcMode into GenerateEditorLib",
+  );
+  const stableReplacements = (byId.get("editorgen-stable-ids")?.files ?? []).flatMap((file) =>
+    (file.replacements ?? []).map((replacement) => replacement.replace),
+  );
+  assert.ok(
+    stableReplacements.some((text) => text.includes('fcMode!=="publish"')),
+    "ID stabilization must be gated off for publish/build (stock-most publish behavior)",
   );
 });
 

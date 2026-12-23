@@ -144,14 +144,14 @@ func TestCheckPublishLabelSelection(t *testing.T) {
 		}
 	}
 	root := t.TempDir()
-	writeActive(t, root, `{"selected":["editorgen-trace"]}`)
+	writeActive(t, root, `{"selected":["editorgen-stable-ids"]}`)
 	err := checkPublishLabelSelection(root)
-	if err == nil || !strings.Contains(err.Error(), "zz-release-route") {
-		t.Fatalf("selection without zz-release-route must fail closed naming the spec, got %v", err)
+	if err == nil || !strings.Contains(err.Error(), "publish-route") {
+		t.Fatalf("selection without publish-route must fail closed naming the spec, got %v", err)
 	}
-	writeActive(t, root, `{"selected":["editorgen-trace","zz-release-route"]}`)
+	writeActive(t, root, `{"selected":["editorgen-stable-ids","publish-route"]}`)
 	if err := checkPublishLabelSelection(root); err != nil {
-		t.Fatalf("selection with zz-release-route should pass, got %v", err)
+		t.Fatalf("selection with publish-route should pass, got %v", err)
 	}
 	if err := checkPublishLabelSelection(t.TempDir()); err == nil {
 		t.Fatal("missing active.json must fail closed")

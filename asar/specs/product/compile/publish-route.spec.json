@@ -1,0 +1,89 @@
+{
+  "id": "publish-route",
+  "title": "Thread Studio build kind (fcMode) through to the compiler wrapper env",
+  "description": "Owns the whole publish-label chain. Computes fcBuildMode in chunk:2650 (publish when k||f, build for prebuild, else preview) and threads it as a trailing fcMode parameter through Export -> CompileForBuild -> runCompile -> runCompileInternal -> CompileInternal (OB56 already threads a second argument; Compile's third argument forwards as fcMode when it is a string; a string t no longer skips the dirty-words restore and becomes fcMode when fcMode is still 'editor'). Labels the ExportPackage progress compile as build, threads fcMode into GenerateEditorLib(fcMode) at the CompileInternal call site, and forwards it as FCC_BUILD_KIND (plus FCC_EDITORGEN_READY and optional FCC_TRACE_ID) in the compiler spawn env. The slot wrapper routes publish/build to stock-direct ONLY when this label arrives; without this spec every Studio compile looks like preview to the wrapper and Publish is served by the new emitter.",
+  "risk": "medium",
+  "dependsOn": ["ui-fc-killswitch"],
+  "files": [
+    {
+      "path": "chunk:2650",
+      "replacements": [
+        {
+          "find": "];if(f&&!Ce&&le.SetIgnoreActions([L.to.EUGCFunctionType_PrintString,",
+          "replace": "];const fcBuildMode=k||f?\"publish\":\"prebuild\"===K?\"build\":\"preview\";if(f&&!Ce&&le.SetIgnoreActions([L.to.EUGCFunctionType_PrintString,",
+          "count": 1
+        },
+        {
+          "find": "(()=>_e.Export(e,n))",
+          "replace": "(()=>_e.Export(e,n,fcBuildMode))",
+          "count": 1
+        },
+        {
+          "find": "(t=>de.Export(ee,K,e,t,be))),se!=c.rW)return se;",
+          "replace": "(t=>de.Export(ee,K,e,t,be,fcBuildMode===\"preview\"&&!be))),se!=c.rW)return se;",
+          "count": 1
+        },
+        {
+          "find": "async Export(e,t){const i=r.V.Get(a.j_),n=await i.CompileForBuild(e,t);",
+          "replace": "async Export(e,t,fcMode=\"build\"){const i=r.V.Get(a.j_),n=await i.CompileForBuild(e,t,fcMode);",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "chunk:6867",
+      "replacements": [
+        {
+          "find": "try{await i.Compile()}catch(o){}h.B.OnProgress(n,\"ExportPackage\"",
+          "replace": "try{await i.Compile(!1,!0,\"build\")}catch(o){}h.B.OnProgress(n,\"ExportPackage\"",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "name:editorview",
+      "replacements": [
+        {
+          "find": "this.runCompile(e,a)}async CompileForBuild(e,t){while(this.compilingPromise)await this.compilingPromise;return this.runCompile(e,t)}",
+          "replace": "this.runCompile(e,a,typeof a==\"string\"?a:void 0)}async CompileForBuild(e,t,fcMode){while(this.compilingPromise)await this.compilingPromise;return this.runCompile(e,t,fcMode)}",
+          "count": 1
+        },
+        {
+          "find": "async runCompile(e,t){const a=this.runCompileInternal(e,t);",
+          "replace": "async runCompile(e,t,fcMode){const a=this.runCompileInternal(e,t,fcMode);",
+          "count": 1
+        },
+        {
+          "find": "async runCompileInternal(e,t){let a;this.isCompiling=!0;try{this.currentCompileStatus=Oo.P2.compiling,a=await this.CompileInternal(e,t)}",
+          "replace": "async runCompileInternal(e,t,fcMode){let a;this.isCompiling=!0;try{this.currentCompileStatus=Oo.P2.compiling,a=await this.CompileInternal(e,t,fcMode)}",
+          "count": 1
+        },
+        {
+          "find": "async CompileInternal(e=!1,t=!1){if(this._fcChild)return Promise.resolve(Ha.C2);",
+          "replace": "async CompileInternal(e=!1,t=!1,fcMode='editor'){if(this._fcChild)return Promise.resolve(Ha.C2);",
+          "count": 1
+        },
+        {
+          "find": "const a=t?null:this.readDirtyWords();try{Oi.ik.DeleteDirectory(this.compiledOutputPath)",
+          "replace": "const a=t&&\"string\"!=typeof t?null:this.readDirtyWords();if(\"string\"==typeof t&&\"editor\"==fcMode)fcMode=t;try{Oi.ik.DeleteDirectory(this.compiledOutputPath)",
+          "count": 1
+        },
+        {
+          "find": "try{await this.GenerateEditorLib()}catch(b){return console.error(b),Promise.resolve(b)}",
+          "replace": "try{await this.GenerateEditorLib(fcMode)}catch(b){return console.error(b),Promise.resolve(b)}",
+          "count": 1
+        },
+        {
+          "find": "async GenerateEditorLib(){const e=f.V.Get(V.B)",
+          "replace": "async GenerateEditorLib(fcMode){const e=f.V.Get(V.B)",
+          "count": 1
+        },
+        {
+          "find": "_={cwd:this.projectModule.CurrentProjectFolder},m=await this.CallCompiler(s,h,_,this.compiledOutputPath",
+          "replace": "_={cwd:this.projectModule.CurrentProjectFolder,...(typeof process!=='undefined'&&process.env?{env:{...process.env,FCC_EDITORGEN_READY:'1',FCC_BUILD_KIND:(typeof fcMode!=='undefined'?fcMode:void 0),...(typeof fcTrace==='string'&&!h.includes('-c')?{FCC_TRACE_ID:fcTrace}:{})}}:{})},m=await this.CallCompiler(s,h,_,this.compiledOutputPath",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

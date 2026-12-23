@@ -281,11 +281,11 @@
       "reason": "debugView carries the same G-function PVR metadata read (exact copy); the trial-warm metadata-cache hook is applied to the common~E copy only (instrumentation-only)"
     },
     {
-      "specId": "zz-release-route",
+      "specId": "publish-route",
       "path": "chunk:6867",
       "findSha256": "ead15d36484ce76dedd7954bf075d6255f65234873b3eabd317940cf0b147025",
       "candidateChunk": "name:editorview",
-      "reason": "'ExportPackage' here is the editorview Init deps-collector call (ExportPackage(this.gfiles)); a different feature from the common~E release-route progress callsite zz-release-route anchors"
+      "reason": "'ExportPackage' here is the editorview Init deps-collector call (ExportPackage(this.gfiles)); a different feature from the common~E release-route progress callsite publish-route anchors"
     },
     {
       "specId": "trial-atlas-sub",

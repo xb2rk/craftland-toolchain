@@ -248,7 +248,7 @@ func defaultSlotDir() string {
 // every Studio compile — including Build/Publish — and serves them from
 // the new emitter instead of stock-direct. The coupling is fail-closed:
 // install and verify refuse an active selection that lacks the spec.
-const publishLabelSpec = "zz-release-route"
+const publishLabelSpec = "publish-route"
 
 func checkPublishLabelSelection(root string) error {
 	path := filepath.Join(root, "asar", "specs", "active.json")
@@ -275,7 +275,7 @@ func cmdInstall(root string, args []string, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	from := fs.String("from", "", "bundle zip, bundle directory, or fccompiler binary to install")
 	slot := fs.String("slot", defaultSlotDir(), "Studio compiler slot directory")
-	allowUnlabeled := fs.Bool("allow-unlabeled-publish", false, "install even when the asar active selection lacks zz-release-route (Studio Build/Publish will not be labeled and will route to the new emitter)")
+	allowUnlabeled := fs.Bool("allow-unlabeled-publish", false, "install even when the asar active selection lacks publish-route (Studio Build/Publish will not be labeled and will route to the new emitter)")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
