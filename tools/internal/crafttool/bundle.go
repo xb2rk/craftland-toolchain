@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -241,11 +242,40 @@ func defaultSlotDir() string {
 	return filepath.Join(local, "Programs", "Craftland Studio", "resources", "LocalData", "Utilities", "UGCLanguage", "release")
 }
 
+// publishLabelSpec is the asar spec that threads Studio's build mode
+// (fcMode: preview/build/publish) into the FCC_BUILD_KIND env the slot
+// wrapper routes on. Without it the wrapper receives an empty kind for
+// every Studio compile — including Build/Publish — and serves them from
+// the new emitter instead of stock-direct. The coupling is fail-closed:
+// install and verify refuse an active selection that lacks the spec.
+const publishLabelSpec = "zz-release-route"
+
+func checkPublishLabelSelection(root string) error {
+	path := filepath.Join(root, "asar", "specs", "active.json")
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return fmt.Errorf("publish label guard: cannot read %s: %w", path, err)
+	}
+	var selection struct {
+		Selected []string `json:"selected"`
+	}
+	if err := json.Unmarshal(raw, &selection); err != nil {
+		return fmt.Errorf("publish label guard: cannot parse %s: %w", path, err)
+	}
+	for _, id := range selection.Selected {
+		if id == publishLabelSpec {
+			return nil
+		}
+	}
+	return fmt.Errorf("publish label guard: %s does not select %q; Studio Build/Publish would reach fccompiler unlabeled and route to the new emitter instead of stock-direct. Add %q to the active selection (install has --allow-unlabeled-publish to override)", path, publishLabelSpec, publishLabelSpec)
+}
+
 func cmdInstall(root string, args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("install", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	from := fs.String("from", "", "bundle zip, bundle directory, or fccompiler binary to install")
 	slot := fs.String("slot", defaultSlotDir(), "Studio compiler slot directory")
+	allowUnlabeled := fs.Bool("allow-unlabeled-publish", false, "install even when the asar active selection lacks zz-release-route (Studio Build/Publish will not be labeled and will route to the new emitter)")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
@@ -253,12 +283,18 @@ func cmdInstall(root string, args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	if fs.NArg() != 0 || *from == "" {
-		fmt.Fprintln(stderr, "install: usage: crafttool install --from <zip|dir|binary> [--slot <dir>]")
+		fmt.Fprintln(stderr, "install: usage: crafttool install --from <zip|dir|binary> [--slot <dir>] [--allow-unlabeled-publish]")
 		return 2
 	}
 	if *slot == "" {
 		fmt.Fprintln(stderr, "install: cannot determine Studio slot dir (LOCALAPPDATA unset); pass --slot")
 		return 1
+	}
+	if !*allowUnlabeled {
+		if err := checkPublishLabelSelection(root); err != nil {
+			fmt.Fprintf(stderr, "install: %v\n", err)
+			return 1
+		}
 	}
 	candidate, cleanup, err := resolveCandidate(*from)
 	if err != nil {

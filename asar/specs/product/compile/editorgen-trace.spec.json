@@ -2,6 +2,7 @@
   "id": "editorgen-trace",
   "title": "Stabilize EditorGen resource IDs across regenerations (deterministic)",
   "risk": "medium",
+  "dependsOn": ["zz-release-route"],
   "files": [
     {
       "path": "chunk:8734",
