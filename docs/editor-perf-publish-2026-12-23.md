@@ -141,6 +141,15 @@ AutoCommon 3.70MB, AutoWebglsp 2.69MB, AutoClient 2.47MB) — per-
 platform download is the mask-filtered FileList sum from the hook,
 not this CSV total and not a cross-platform average.
 
+**P7** fixes the remaining prebuild-hook shadowing: inside
+`packagePrebuild`'s block, inner `let l` (the FEUserLevelData path)
+also shadows the module import `l`, so `(a.V.Get(l.B))` still threw
+and the fail-safe swallowed the report (live: Pre-release Package at
+18:44 wrote `Temp/Prebuild/package.zip` 53,68MiB but no `[pkg-size]`
+line). The hook now captures the project module into `__fcPM` at
+function entry, before either shadow. SHA-256
+`5d9baec812a4030a10c5a3f982b8ca0b62e57c3295c7ab313c7635bc9ccbe52a`.
+
 ## Package-size report (implemented, P2)
 
 Audit finding: stock already computes the exact source of truth.
