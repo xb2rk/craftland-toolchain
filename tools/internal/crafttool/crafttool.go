@@ -258,6 +258,11 @@ func cmdVerify(root string, args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 
+	if err := checkAsarGates(root, stdout, stderr); err != nil {
+		fmt.Fprintf(stderr, "verify: %v\n", err)
+		return 1
+	}
+
 	fmt.Fprintln(stdout, "[verify] gofmt")
 	if err := checkGofmt(root, modules, stdout, stderr); err != nil {
 		fmt.Fprintf(stderr, "verify: gofmt warning: %v\n", err)
@@ -294,6 +299,66 @@ func cmdVerify(root string, args []string, stdout, stderr io.Writer) int {
 
 	fmt.Fprintln(stdout, "[verify] OK")
 	return 0
+}
+
+// normalizeInventory collapses table padding and blank lines so the
+// committed (prettier-formatted) spec inventory can be compared with
+// raw generator output.
+func normalizeInventory(text string) string {
+	lines := strings.Split(text, "\n")
+	out := make([]string, 0, len(lines))
+	for _, line := range lines {
+		fields := strings.Fields(line)
+		if len(fields) == 0 {
+			continue
+		}
+		// Skip markdown table separator rows (|---|---|), whose padding
+		// differs structurally between raw and prettier-formatted output.
+		if strings.Trim(line, "-| :") == "" {
+			continue
+		}
+		out = append(out, strings.Join(fields, " "))
+	}
+	return strings.Join(out, "\n")
+}
+
+// checkAsarGates runs the asar-side catalog gates that the Go gates
+// cannot see: spec-schema validation (including retired-reason
+// enforcement) and spec-inventory freshness against the committed
+// markdown. Requires a built asar dist; fails closed with a hint.
+func checkAsarGates(root string, stdout, stderr io.Writer) error {
+	asarDir := filepath.Join(root, "asar")
+	cliJS := filepath.Join(asarDir, "dist", "src", "cli.js")
+	if _, err := os.Stat(cliJS); err != nil {
+		return fmt.Errorf("asar dist not built (%s); run `npm --prefix asar run build` first", cliJS)
+	}
+	fmt.Fprintln(stdout, "[verify] asar specs validate")
+	if err := run("node", asarDir, stdout, stderr, "dist/src/cli.js", "specs", "validate", "specs"); err != nil {
+		return fmt.Errorf("asar specs validate failed: %w", err)
+	}
+	fmt.Fprintln(stdout, "[verify] spec inventory freshness")
+	tmp, err := os.CreateTemp("", "spec-inventory-*.md")
+	if err != nil {
+		return err
+	}
+	tmpPath := tmp.Name()
+	_ = tmp.Close()
+	defer os.Remove(tmpPath)
+	if err := run("node", asarDir, stdout, stderr, "dist/src/cli.js", "specs", "inventory", "specs", "--out", tmpPath); err != nil {
+		return fmt.Errorf("spec inventory generation failed: %w", err)
+	}
+	generated, err := os.ReadFile(tmpPath)
+	if err != nil {
+		return err
+	}
+	committed, err := os.ReadFile(filepath.Join(asarDir, "docs", "SPEC-INVENTORY.md"))
+	if err != nil {
+		return err
+	}
+	if normalizeInventory(string(generated)) != normalizeInventory(string(committed)) {
+		return fmt.Errorf("asar/docs/SPEC-INVENTORY.md is stale; regenerate with `node dist/src/cli.js specs inventory specs --out docs/SPEC-INVENTORY.md` from asar/ and run prettier")
+	}
+	return nil
 }
 
 func cmdBench(root string, args []string, stdout, stderr io.Writer) int {

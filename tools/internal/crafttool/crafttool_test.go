@@ -121,3 +121,14 @@ func TestMergeEnvReplacesKeys(t *testing.T) {
 		t.Fatalf("absFrom absolute = %q", got)
 	}
 }
+
+func TestNormalizeInventoryIgnoresPadding(t *testing.T) {
+	padded := "| ID | Status |\n| --- | --- |\n| a | production |\n"
+	raw := "| ID | Status |\n|---|---|\n| a | production |\n\n"
+	if normalizeInventory(padded) != normalizeInventory(raw) {
+		t.Fatal("padding-only difference must normalize away")
+	}
+	if normalizeInventory(raw) == normalizeInventory("| ID | Status |\n| a | trial |\n") {
+		t.Fatal("content difference must not normalize away")
+	}
+}
