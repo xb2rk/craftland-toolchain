@@ -107,6 +107,17 @@ that scope (it is a module import), so `r.GetTempPath()` threw and
 the fail-safe swallowed the whole report. The hook now resolves the
 project module via `a.V.Get(l.B)`. SHA-256
 `728d2d2d0029b42805ed9c487c0f79ec5576933aad5b69d8a0b5b467fc07b603`.
+
+**P5** adds the reconciliation fields: per-package × per-platform
+gross bytes, mask histogram, shared-library (`fab_*`) unique bytes
+per platform, `adjustedBytes` (unique minus shared) and
+`downloadBytes` (adjusted plus the matching game-data length).
+First live PVZ numbers (P4, Build mode): Android 17.47MiB /
+iOS 18.59MiB unique FileList bytes vs Craftland-side sizes around
+14–15MB (Android emulator 14.76MB) — the gap is the shared-library
+slice plus store-side counting differences, which P5 makes directly
+visible. SHA-256
+`75ef789a4f77f3c17fb5506043b5b8677ffcb036d0574cd5279573b4225a6f20`.
 Stock's own `Temp/PackageHistory/*.prl.csv` (per-resource
 `Package,UUID,Type,SHA1,Size`) cross-checks the payload level:
 PVZ release `sumSize` 33.57MB across all platform variants
