@@ -88,12 +88,12 @@
 **Interfaces:**
 - Produces: lowering cho `StmtIf/While/For/Wait/Start/Return/Break/Continue` thành cây FuncCaller lồng nhau đúng shape stock (SubCallerData), listeners thành `Rule` với EventType đã resolve.
 
-- [ ] **Step 1: Test đỏ** — parity control/outargs.
-- [ ] **Step 2: If/else-if chain, while, for-range (2 và 3 phần), for-each** với slot/index đúng như bind đã cấp.
-- [ ] **Step 3: start/wait + async funcs**, out-param storage types (`OutType` trong FuncDefParam) theo ABI đã probe ở v1 spec.
-- [ ] **Step 4: Events/listeners** — Rule EventType từ `FuncIR.EventID`; qualified graph events map đúng declaration gốc.
-- [ ] **Step 5: Gate** — parity các fixture trên xanh; mutation reject chạy được (accept/reject khớp stock).
-- [ ] **Step 6: Commit.**
+- [x] **Step 1: Test đỏ** — parity control/outargs. (bodyir bị loại khỏi cổng này: diffs của nó — anonymous functions, function values, generic access toàn diện — thuộc V4.4; mutation harness cũng ở V4.4 như đã ghi.)
+- [x] **Step 2: If/else-if chain, while, for-range (2 và 3 phần), for-each** với slot/index đúng như bind đã cấp. (Bind nay scope-aware slot allocation như stock — sibling scopes tái sử dụng slot; parser ghi else/loop-var token spans; range 2-bound tổng hợp step literal.)
+- [x] **Step 3: start/wait + async funcs**, out-param storage types (`OutType` trong FuncDefParam) theo ABI đã probe ở v1 spec. Call mode nằm trên operand; start đổi opcode async cho local/graph/variable, wait giữ opcode thường; caller ID của builtin/variable dùng keyword span.
+- [x] **Step 4: Events/listeners** — Rule EventType từ `FuncIR.EventID`; listener chỉ cấp ID mới khi không resolve tới header/mirror/EditorGen (sửa regression: event của library như OnPlayerJoin dùng mirror ID, không phải allocator hash).
+- [x] **Step 5: Gate** — parity control + outargs xanh cùng mini/collections; unit tests cho control shapes (flatten arms, synthesized step, break marker) và bind enrichments (loop-var spans/slots, else span, call modes); enum-member operands được bind materialize thành literal (kể cả Color, boxing theo carrier).
+- [x] **Step 6: Commit.**
 
 ### Task V4.4: Types nâng cao, typeof, cross-graph, manifest đầy đủ
 
