@@ -10,6 +10,32 @@ Luật làm việc cho mọi agent/worker trong repo này. File này thắng m�
 - Chỉ giữ lại đúng hai thứ khi rewrite: (1) external contracts (argv slot Studio, output bundle/manifest canonical-parity với stock, tính deterministic) và (2) bằng chứng hành vi đã pin (corpus/golden/probe/test). Mọi thứ khác — tên package, API nội bộ, đường chuyển tiếp — được phá tự do.
 - Thứ tự ưu tiên khi xét một thay đổi: **bảo trì > đúng đắn có bằng chứng > dễ mở rộng > tối ưu có đo lường > tốc độ viết code**. Tối ưu không đo bằng benchmark thì không tính là tối ưu.
 
+## Bản đồ monorepo & ranh giới (đọc trước khi đụng bất kỳ unit nào)
+
+| Unit | Vai trò | Ranh giới cứng |
+|---|---|---|
+| `compiler/` | Lõi compiler FCG tất định (Go stdlib-only) + binary `fccompiler` gộp slot/dev + `fccache` | Chỉ import stdlib + package nội bộ `craftland/compiler/...`; không biết JS; không spawn stock lúc runtime (trừ slot fallback có chủ đích) |
+| `asar/` | Patch `app.asar` của Studio: spec catalog (product/loader/trials/retired), loader runtime, CLI build/verify | Không import Go/compiler; stock `app.asar` chỉ đọc+patch, không bao giờ ghi đè ngoài quy trình release có gate |
+| `tools/` | `crafttool`: bootstrap/verify/parity/bench/cache/install/release orchestration bằng subprocess | Không import domain compiler/ASAR; đi qua CLI/artifact JSON |
+| `lab/` | Thí nghiệm, oracle, benchmark ngoài production (VD `lab/antlr-oracle`, `lab/wasm`) | Không được production binary import; khi một thứ tốt nghiệp vào production thì chuyển nhà tử tế, không tham chiếu ngược |
+| `docs/`, `.agents/` | Tài liệu kiến trúc/quyết định (`.agents/memory/DECISIONS.md`, evidence) và lịch sử plan; `docs/compiler-audit-a0.md` là báo cáo audit nền | Lịch sử để ở đây/git log, không nhét vào comment code |
+
+- Giao tiếp liên ngôn ngữ duy nhất: artifact JSON/CLI ở `tools/`, và **env contract** `FCC_*` giữa `asar` ↔ slot wrapper (chi tiết ở R7 + `asar/docs/COMPILER-ENV-CONTRACT.md` khi hoàn thành). Không đường tắt nào khác.
+- Nguồn sự thật cho đường dẫn máy thật: Studio ở `%LOCALAPPDATA%\Programs\Craftland Studio\...`, project thật ở `%USERPROFILE%\Documents\Craftland Studio\Projects\`. Kiểm tra bằng mắt/hash trước khi khẳng định thiếu môi trường.
+- Lệnh chuẩn: `go run ./tools/cmd/crafttool verify` (gate tổng: Go test/vet + asar specs + prettier), `go test ./compiler/...`, `npm --prefix asar run check`. Đọc README của từng unit trước khi sửa unit đó.
+
+### Luật riêng cho `asar/`
+
+- Spec là unit thay thế có anchor được pin: sửa spec phải kèm test catalog; `active.json` là nguồn chọn tập production — thiếu `publish-route` trong selection là lỗi fail-closed ở cả `specs load` lẫn `crafttool install/verify`, không bao giờ tự ý gỡ.
+- Mọi thay đổi spec chạm Publish/Build routing phải chứng minh được bằng test: publish/build → stock-direct khi có nhãn `FCC_BUILD_KIND`.
+- Build/test mặc định dùng **bản copy stock ngoài Git** (`evidence/` hoặc env `FC_TRACK_B_STOCK`); tuyệt đối không trỏ test hay build output vào live Studio nếu chưa có duyệt riêng cho phiên trial đó.
+- Runtime modules trong `asar/runtime/` chạy *bên trong* Studio: mọi snippet/module phải fail-open về phía stock (lỗi hook không được làm hỏng Studio), và tôn trọng bypass publish/build/`-c` như luật hiện có.
+
+### Luật riêng cho `tools/`
+
+- `crafttool` là orchestrator: gọi subprocess và kiểm artifact, không chứa logic domain compiler/ASAR. Logic mới thuộc về unit sở hữu domain đó; `tools/` chỉ wiring + gate.
+- Verify/install fail-closed: thiếu file bắt buộc, thiếu spec guard, hash artifact lệch → lỗi rõ ràng, không "cố chạy tiếp".
+
 ## Kiến trúc đích (bất biến, không tự ý đổi)
 
 Sơ đồ đầy đủ và lý do nằm trong plan hiện hành (`C:\Users\N0BODY\.opencode\plan\2026-12-23-stocklike-compiler-refactor-plan.md`). Tóm tắt bất biến:
