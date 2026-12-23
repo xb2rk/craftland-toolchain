@@ -1,0 +1,44 @@
+# AGENTS.md — craftland-toolchain
+
+Luật làm việc cho mọi agent/worker trong repo này. File này thắng mọi thói quen mặc định của model. Khi xung đột với cách làm "nhanh nhất để test xanh", luật dưới đây thắng.
+
+## Ưu tiên số một: đập đi xây lại, không vá
+
+- **Cấm vá chồng lên representation sai.** Khi chạm vào một package mà representation của nó sai (CST hình ANTLR trong binder, diagnostics dạng chuỗi, nhiều disk-format tự chế, tri thức stock nằm trong Go code), thay cả package trong một increment — không sửa từng hàm.
+- Mỗi increment rewrite = **thay thế + xoá đường cũ trong cùng thay đổi**. Không để hai implementation song song sống quá một increment. "Tạm thời" không có hạn là nợ bị cấm.
+- Đơn vị công việc chuẩn: *"thay package X, xoá Y/Z, gate là parity corpus + benchmark"*. Không dùng đơn vị *"sửa hàm A"* cho code thuộc diện rewrite.
+- Chỉ giữ lại đúng hai thứ khi rewrite: (1) external contracts (argv slot Studio, output bundle/manifest canonical-parity với stock, tính deterministic) và (2) bằng chứng hành vi đã pin (corpus/golden/probe/test). Mọi thứ khác — tên package, API nội bộ, đường chuyển tiếp — được phá tự do.
+- Thứ tự ưu tiên khi xét một thay đổi: **bảo trì > đúng đắn có bằng chứng > dễ mở rộng > tối ưu có đo lường > tốc độ viết code**. Tối ưu không đo bằng benchmark thì không tính là tối ưu.
+
+## Kiến trúc đích (bất biến, không tự ý đổi)
+
+Sơ đồ đầy đủ và lý do nằm trong plan hiện hành (`C:\Users\N0BODY\.opencode\plan\2026-12-23-stocklike-compiler-refactor-plan.md`). Tóm tắt bất biến:
+
+- Lõi là pipeline thuần theo phase: `source → lexer/parser → AST → resolve → bind → IR → alloc(freeze) → emit → validate`. Không phase nào tự đọc đĩa trừ `source`/`toolchain` ở đầu vào; không phase nào quay lại phase trước.
+- Tri thức của một đời compiler là **data đã pin hash** trong dialect descriptor (profile, opcode, carrier pins, wire schema, roles, features). Go code chứa thuật toán + encoder theo tên khái niệm. Thêm đời compiler = thêm data + fixtures, sửa 0 dòng thuật toán.
+- Parser thuần (source → AST, không IO/cache/thread). Cache là storage theo content-hash nằm *dưới* parser, trong suốt với lõi. Parallelism chỉ ở driver, per-file; core logic không biết tới worker.
+- `backend` public API chỉ có Session (`LoadSession/Compile`). Parity/comparator là công cụ test/lab, không ship.
+- Binary production không chứa ANTLR. Oracle ANTLR sống ở `lab/antlr-oracle`, có điều kiện hết hạn.
+- Publish/Build luôn stock-direct. Mọi lỗi ở slot wrapper → fallback stock với argv gốc (fail-closed).
+
+## Test là một phần của sản phẩm, không phải việc phụ
+
+- Mọi package có test in-package cạnh code; helper dùng chung chỉ ở `compiler/internal/testenv` (không tạo `shared/`/`util/`).
+- Tên test phát biểu hành vi/intent. Đường dẫn fixture luôn qua `testenv` (`RepoRoot/CorpusRoot/FixtureRoot`), cấm relative path giòn (`../../testdata`).
+- Test cần stock thật: máy này có sẵn Studio + `fccompile_external.real.exe` khớp pin — dùng nó làm gate thật, đừng viện lý do "không có môi trường". Thiếu stock/editorGen thì skip có lý do rõ ràng.
+- Parity (corpus + mutation full + golden) và benchmark (hermetic + pinned + project thật qua `FC_TEST_PROJECT`) là gate của mọi increment rewrite. Regression >5% phải có lý do ghi trong commit.
+- Thêm test khi cần là khuyến khích mạnh: phủ quyết định thiết kế (vì sao chọn cách này) bằng test tên-hành-vi sẽ rẻ hơn gỡ rối sau này.
+
+## Comment & tính đọc được (code chủ yếu do LLM viết/sửa)
+
+- Comment viết *tại sao* và *invariant*, không mô tả lại *cái gì*. Package doc + doc comment cho exported symbol là bắt buộc ở code mới/sửa lớn.
+- Cấm comment khảo cổ: không "Port of the legacy…", "former fcwrap", "V2-3e-3b", "until Lane 5…". Lịch sử nằm ở git log/ADR. Cấm tiền tố lỗi cũ (`fcwrap:`).
+- Hàm dài: chia phase bằng blank line và tách hàm có tên theo phase; tên hàm tốt là mục lục. Banner `// ---` chỉ cho bảng dữ liệu lớn.
+- File production quá ~600 dòng là dấu hiệu phải tách theo trách nhiệm khi chạm vào.
+
+## Kỷ luật thực thi
+
+- Plan hiện hành là nguồn sự thật về thứ tự và gate. Làm đúng thứ tự; nếu thực tế buộc lệch, sửa plan trước (ghi lý do), không lệch lặng lẽ.
+- Mỗi increment: test đỏ trước → implement thay thế → xoá đường cũ → parity + benchmark gate → một commit revert độc lập được. Số đo perf ghi vào commit.
+- Không "để dành xoá sau": đường cũ còn tồn tại sau khi gate xanh là chưa xong task.
+- Trước khi tuyên bố xong: chạy toàn bộ suite liên quan (không chỉ file vừa sửa), `go vet`, grep các dấu hiệu nợ đã cấm (dual-path, `map[string]bool` diagnostics, opcode const trùng, `os.ReadFile` trong core stages).
