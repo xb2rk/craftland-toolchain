@@ -23,6 +23,15 @@ chỉ kèm lý do thay đổi baseline (đổi máy/đổi phương pháp).
 | `BenchmarkLoadPinnedToolchainCold` (compiler2, fish-it EditorGen, stock thật) | ~38.7 ms/op | ~12.2 MB, ~77k allocs | So baseline v1 `BenchmarkLoadBuiltinIndexPinnedCold` 84ms/62MB/456k allocs: **giảm ~54% thời gian, ~80% allocs** — đạt gate V1 (≥50%). V2 harvest còn thêm parse EditorGen mà baseline v1 không tính. |
 | Libraries hash | — | — | V2 dùng canonical encoding (path+digest+size) thay JSON-map của v1; pin trong `compiler2/internal/dialect/data/profiles.json` đã cập nhật theo định nghĩa mới (`7f8bfa1b…2849d`). Compiler/mirror/meta pins giữ nguyên giá trị sha256 của file. |
 
+| `BenchmarkParseRealProject` fish-it (502 file, Manager preload, gồm chi phí `string(bytes)` của harness) | ~227 ms/op | ~215 MB/op, ~783k allocs/op | Frontend V2 (lexer+parser→AST) |
+| `BenchmarkParseRealProject` PVZ (315 file) | ~206 ms/op | ~204 MB/op, ~697k allocs/op | Frontend V2 |
+
+Ghi chú V2 frontend: parse sạch 0 diagnostics trên corpus 28 fixture, toàn bộ
+48 toolchain `.fcc` thật, và assets của 7 project thật (fish-it, Bee-Swarm,
+DigAPet, stealapet, PlantsVsZombiesFCC, MazeTerror, LethalRun). Số allocs/op
+cao chủ yếu do AST nodes cho hàng trăm file — tối ưu sau bằng interning/pooling
+khi bind/emit tiêu thụ AST (đo lại ở V3/V4).
+
 ## Project thật (stock `.real.exe` khớp pin `3349e38d…108c`)
 
 Đo bằng `BenchmarkCompileProject` (`-benchtime=3x`, in-process, lặp `Backend.Compile`
