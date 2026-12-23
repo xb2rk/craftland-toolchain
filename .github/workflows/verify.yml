@@ -29,11 +29,16 @@ jobs:
       - name: Install root JS tooling
         run: npm ci
 
+      - name: Install and build asar tooling
+        run: |
+          npm --prefix asar ci
+          npm --prefix asar run build
+
       - name: Check go.work formatting
         shell: pwsh
         run: |
           go work edit -fmt
           git diff --exit-code -- go.work
 
-      - name: Run T1 verification (gofmt, go vet, go test, prettier)
+      - name: Run T1 verification (publish label, asar specs, gofmt, go vet, go test, prettier)
         run: go run ./tools/cmd/crafttool verify

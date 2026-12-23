@@ -51,7 +51,7 @@ go build -o out/crafttool.exe ./tools/cmd/crafttool
 | ---------------------------------------------------- | --------------------------------------------------------------------------------- |
 | `crafttool doctor`                                   | In version Go/Node/npm/git và kiểm file bắt buộc                                  |
 | `crafttool bootstrap`                                | Kiểm toolchain + `npm ci`                                                         |
-| `crafttool verify`                                   | `gofmt` + `go vet` + `go test` + prettier (formatter warn, lint/test fail)        |
+| `crafttool verify`                                   | publish-label + asar specs validate/inventory freshness (cần `npm --prefix asar run build`) + `gofmt` (warn) + `go vet` + `go test` + prettier |
 | `crafttool verify --skip-format`                     | Bỏ prettier khi chỉ cần test Go                                                   |
 | `crafttool bench [--project DIR] [--bench NAME]`     | Chạy benchmark Go trong `compiler` (`BenchmarkCompileProject` khi có `--project`) |
 | `crafttool parity [--project DIR] [--editorgen DIR]` | Chạy corpus/project parity tests với stock                                        |
