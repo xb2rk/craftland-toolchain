@@ -27,15 +27,32 @@ func (e *emitter) operandFor(op *ir.Operand, expected ir.TypeRef) (*compwire.Mes
 	}
 	switch op.Kind {
 	case ir.OpLit:
+		// Enum-typed int literals box when the enum's carrier is
+		// int64 or its type is an int64-backed identity (Type /
+		// EventID / Property pins); assembly enum items never box.
+		if op.Lit == ir.LitInt && expected.IsZero() &&
+			(op.Type.Carrier == "int64" || e.boxedIdentity(op.Type)) {
+			n, err := parseIntLiteral(op.Text)
+			if err != nil {
+				return nil, fmt.Errorf("emit: bad int literal %q: %v", op.Text, err)
+			}
+			return int64Value(uint64(n)), nil
+		}
 		return e.litForExpected(op, expected)
 	case ir.OpName:
 		return e.nameOperand(op)
 	case ir.OpMember:
 		return e.memberOperand(op)
 	case ir.OpGenericAccess:
-		return nil, fmt.Errorf("emit: generic-access operand at %s (bind resolves props in V4.3)", e.pos(op.Span))
+		// `entity<T>` is a typed view of the same value: the wire
+		// encoding is the target's (prop resolution happened in
+		// bind and travels on the enclosing member operand).
+		if op.Target == nil {
+			return nil, fmt.Errorf("emit: generic-access operand without target at %s", e.pos(op.Span))
+		}
+		return e.operand(op.Target)
 	case ir.OpCall:
-		c, err := e.lowerCall(op, false)
+		c, err := e.lowerCall(op)
 		if err != nil {
 			return nil, err
 		}
@@ -366,7 +383,13 @@ func (e *emitter) binaryOperand(op *ir.Operand) (*compwire.Message, error) {
 		name, ret = "Invoke BitwiseCommon", e.pin("int")
 		params = []*compwire.Message{left, right, intValue(spec.selector)}
 	}
-	c := e.caller(e.opPos(op), name, typ, params, nil)
+	idPos := e.opPos(op)
+	if spec.opcode == "BitwiseCommon" {
+		// Stock keys bitwise callers by the left operand's first
+		// token, not the operator (proven by control parity).
+		idPos = e.pos(op.Left.Span)
+	}
+	c := e.caller(idPos, name, typ, params, nil)
 	c.SetVar(compwire.FuncCallerFieldReturnType, ret)
 	return c, nil
 }
@@ -425,6 +448,16 @@ func (e *emitter) castOperand(op *ir.Operand) (*compwire.Message, error) {
 	// Runtime casts are erased: the value representation does not
 	// change, only its bound type (already carried by the IR).
 	return e.operand(op.Operand)
+}
+
+// boxedIdentity reports whether t is one of the int64-backed
+// identity types whose values box on the wire.
+func (e *emitter) boxedIdentity(t ir.TypeRef) bool {
+	id := t.ID()
+	if id == 0 {
+		return false
+	}
+	return id == e.pin("Type") || id == e.pin("EventID") || id == e.pin("Property")
 }
 
 // litCarrier maps a literal kind to its carrier name.

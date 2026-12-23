@@ -22,10 +22,12 @@ type graphBinder struct {
 	decl  *ast.Decl
 	facts *ir.Facts
 
-	scopes []map[string]localVar
-	// nextSlot is monotonic within the current function (locals and
-	// params; nested literals save/restore it). Fields are not
-	// slots — they address through self-graph property access.
+	scopes []scopeFrame
+	// nextSlot allocates local slots within the current scope
+	// chain; popping a scope restores the slot counter saved on
+	// entry, so sibling blocks and loops reuse slots exactly like
+	// stock. Fields are not slots — they address through
+	// self-graph property access.
 	nextSlot   int
 	loopDepth  int
 	returnType ir.TypeRef
@@ -173,13 +175,23 @@ func lastSegment(name string) string {
 
 // --- scopes ---
 
+// scopeFrame is one lexical scope plus the slot counter to
+// restore when it closes (sibling scopes reuse slots, matching
+// stock's frame allocation).
+type scopeFrame struct {
+	vars      map[string]localVar
+	savedNext int
+}
+
 func (b *graphBinder) pushScope() {
-	b.scopes = append(b.scopes, map[string]localVar{})
+	b.scopes = append(b.scopes, scopeFrame{vars: map[string]localVar{}, savedNext: b.nextSlot})
 }
 
 func (b *graphBinder) popScope() {
 	if len(b.scopes) > 0 {
+		top := b.scopes[len(b.scopes)-1]
 		b.scopes = b.scopes[:len(b.scopes)-1]
+		b.nextSlot = top.savedNext
 	}
 }
 
@@ -189,13 +201,13 @@ func (b *graphBinder) declare(name string, typ ir.TypeRef, span contract.Span) i
 	if len(b.scopes) == 0 {
 		b.pushScope()
 	}
-	b.scopes[len(b.scopes)-1][name] = localVar{typ: typ, slot: slot, span: span}
+	b.scopes[len(b.scopes)-1].vars[name] = localVar{typ: typ, slot: slot, span: span}
 	return slot
 }
 
 func (b *graphBinder) lookupLocal(name string) (localVar, bool) {
 	for i := len(b.scopes) - 1; i >= 0; i-- {
-		if v, ok := b.scopes[i][name]; ok {
+		if v, ok := b.scopes[i].vars[name]; ok {
 			return v, true
 		}
 	}
@@ -325,10 +337,14 @@ func (b *graphBinder) bindStmt(s *ast.Stmt) *ir.Stmt {
 		return &ir.Stmt{Kind: ir.StmtExpr, Span: span, Expr: op}
 	case ast.StmtWait, ast.StmtStart:
 		kind := ir.StmtWait
+		mode := ir.CallWait
 		if s.Kind == ast.StmtStart {
-			kind = ir.StmtStart
+			kind, mode = ir.StmtStart, ir.CallStart
 		}
 		op := b.bindCallContext(s.Expr, true)
+		if op != nil {
+			op.Mode = mode
+		}
 		return &ir.Stmt{Kind: kind, Span: span, Expr: op}
 	case ast.StmtReturn:
 		out := &ir.Stmt{Kind: ir.StmtReturn, Span: span}
@@ -347,7 +363,7 @@ func (b *graphBinder) bindStmt(s *ast.Stmt) *ir.Stmt {
 		}
 		return &ir.Stmt{Kind: ir.StmtContinue, Span: span}
 	case ast.StmtIf:
-		out := &ir.Stmt{Kind: ir.StmtIf, Span: span, Expr: b.bindExpr(s.Expr)}
+		out := &ir.Stmt{Kind: ir.StmtIf, Span: span, Expr: b.bindExpr(s.Expr), ElseSpan: s.ElseSpan}
 		out.Body = b.bindBlock(s.Body)
 		if s.ElseBody != nil {
 			// else-if chains arrive as a single nested if statement.
@@ -382,9 +398,11 @@ func (b *graphBinder) bindFor(s *ast.Stmt, span contract.Span) *ir.Stmt {
 		out.Coll = b.bindExpr(s.Coll)
 		elemT, indexT := indexElemTypes(out.Coll.Type)
 		if s.IndexName != "" {
-			b.declare(s.IndexName, indexT, s.Span)
+			slot := b.declare(s.IndexName, indexT, s.IndexSpan)
+			out.Vars = append(out.Vars, ir.LoopVarIR{Name: s.IndexName, Slot: slot, Span: s.IndexSpan})
 		}
-		b.declare(s.ItemName, elemT, s.Span)
+		slot := b.declare(s.ItemName, elemT, s.ItemSpan)
+		out.Vars = append(out.Vars, ir.LoopVarIR{Name: s.ItemName, Slot: slot, Span: s.ItemSpan})
 		out.IndexName, out.ItemName = s.IndexName, s.ItemName
 	} else {
 		out.Start = b.bindExpr(s.Start)
@@ -393,7 +411,8 @@ func (b *graphBinder) bindFor(s *ast.Stmt, span contract.Span) *ir.Stmt {
 			out.Step = b.bindExpr(s.Step)
 		}
 		if s.IndexName != "" {
-			b.declare(s.IndexName, b.scalarRef("int"), s.Span)
+			slot := b.declare(s.IndexName, b.scalarRef("int"), s.IndexSpan)
+			out.Vars = append(out.Vars, ir.LoopVarIR{Name: s.IndexName, Slot: slot, Span: s.IndexSpan})
 		}
 		out.IndexName = s.IndexName
 	}
@@ -852,7 +871,6 @@ func (b *graphBinder) editorEnumMemberOperand(enumName, memberName string, span 
 			EditorID: en.ID, Carrier: carrierFromEnumItems(en.Items),
 			DeclSite: en.Site.File + "\x00" + en.Site.Name,
 		}
-		op := &ir.Operand{Kind: ir.OpName, Span: span, Name: enumName + "." + memberName, Text: memberName, Type: ref}
 		if b.facts != nil && ref.ID() != 0 {
 			b.facts.Enums[ref.ID()] = true
 			if key, ok := elemKeyFromJSONToken(it.Value); ok {
@@ -862,7 +880,13 @@ func (b *graphBinder) editorEnumMemberOperand(enumName, memberName string, span 
 				b.facts.Elements[ref.ID()][key] = true
 			}
 		}
-		return op, true
+		// Materialize the member value as a literal operand typed
+		// by the enum: emit encodes values, never names.
+		lit, ok := enumItemLitOperand(span, ref, it.Value)
+		if !ok {
+			return nil, false
+		}
+		return lit, true
 	}
 	return nil, false
 }
@@ -881,11 +905,79 @@ func elemKeyFromJSONToken(v string) (ir.EnumElemKey, bool) {
 	return ir.EnumElemKey{}, false
 }
 
+// enumItemLitOperand materializes one enum member's value (a JSON
+// token from a mirror/editor enum item) as a literal operand
+// typed by the enum.
+func enumItemLitOperand(span contract.Span, enumRef ir.TypeRef, token string) (*ir.Operand, bool) {
+	key, ok := elemKeyFromJSONToken(token)
+	if !ok {
+		return nil, false
+	}
+	op := &ir.Operand{Kind: ir.OpLit, Span: span, Type: enumRef}
+	if key.IsString {
+		op.Lit = ir.LitString
+		op.Text = strconv.Quote(key.Str)
+	} else {
+		op.Lit = ir.LitInt
+		op.Text = strconv.FormatInt(key.Int, 10)
+	}
+	return op, true
+}
+
+// enumDeclMemberValue computes one AST enum member's literal
+// value, applying stock auto-increment from the previous explicit
+// value. key is the element fact key; isString selects encoding.
+func enumDeclMemberValue(d *ast.Decl, memberName string) (key ir.EnumElemKey, isString bool, ok bool) {
+	var next int64
+	for _, m := range d.Members {
+		if m.Kind != ast.MemberEnumValue {
+			continue
+		}
+		var cur ir.EnumElemKey
+		curIsStr := false
+		if m.Init != nil {
+			k, kok := literalElemKey(m.Init)
+			if !kok {
+				return ir.EnumElemKey{}, false, false
+			}
+			cur, curIsStr = k, k.IsString
+			if !curIsStr {
+				next = cur.Int + 1
+			}
+		} else {
+			if m.Name != memberName {
+				next++
+				continue
+			}
+			return ir.EnumElemKey{Int: next}, false, true
+		}
+		if m.Name == memberName {
+			return cur, curIsStr, true
+		}
+	}
+	return ir.EnumElemKey{}, false, false
+}
+
 func (b *graphBinder) enumMemberOperand(e *ast.Expr, info *declInfo, memberName, fullName string) *ir.Operand {
 	enumRef := b.reg.refForDecl(info, &ast.TypeExpr{Kind: ast.TypeNamed, Name: info.decl.Name, Span: e.Span}, b.reg.alloc, false, b.coll, map[string]bool{})
-	op := &ir.Operand{Kind: ir.OpName, Span: e.Span, Name: fullName, Text: memberName, Type: enumRef}
 	if b.facts != nil && enumRef.ID() != 0 {
 		b.facts.Enums[enumRef.ID()] = true
+	}
+	// Materialize the member value as a literal operand typed by
+	// the enum (auto-increment resolved here, in bind).
+	var op *ir.Operand
+	if key, isStr, ok := enumDeclMemberValue(info.decl, memberName); ok {
+		op = &ir.Operand{Kind: ir.OpLit, Span: e.Span, Type: enumRef}
+		if isStr {
+			op.Lit = ir.LitString
+			op.Text = strconv.Quote(key.Str)
+		} else {
+			op.Lit = ir.LitInt
+			op.Text = strconv.FormatInt(key.Int, 10)
+		}
+	} else {
+		op = &ir.Operand{Kind: ir.OpName, Span: e.Span, Name: fullName, Text: memberName, Type: enumRef}
+		b.coll.Errorf("unresolved-name", b.file.Path, e.Span, "enum member %s.%s has no literal value", info.decl.Name, memberName)
 	}
 	// Element fact: find the member's literal init in the enum decl.
 	for _, m := range info.decl.Members {
@@ -901,6 +993,28 @@ func (b *graphBinder) enumMemberOperand(e *ast.Expr, info *declInfo, memberName,
 		}
 	}
 	return op
+}
+
+// parseColorLiteral parses #RGB/#RGBA/#RRGGBB/#RRGGBBAA into the
+// signed int32 stock color carrier (RGB forms get opaque alpha).
+func parseColorLiteral(text string) (int64, bool) {
+	hexStr, ok := strings.CutPrefix(text, "#")
+	if !ok {
+		return 0, false
+	}
+	switch len(hexStr) {
+	case 3:
+		hexStr = string([]byte{hexStr[0], hexStr[0], hexStr[1], hexStr[1], hexStr[2], hexStr[2]}) + "ff"
+	case 4:
+		hexStr = string([]byte{hexStr[0], hexStr[0], hexStr[1], hexStr[1], hexStr[2], hexStr[2], hexStr[3], hexStr[3]})
+	case 6:
+		hexStr += "ff"
+	case 8:
+	default:
+		return 0, false
+	}
+	v, err := strconv.ParseUint(hexStr, 16, 32)
+	return int64(int32(v)), err == nil
 }
 
 func parseIntLiteral(text string) (int64, error) {
@@ -932,6 +1046,10 @@ func literalElemKey(e *ast.Expr) (ir.EnumElemKey, bool) {
 		switch e.Lit {
 		case ast.LitInt:
 			if v, err := parseIntLiteral(e.Text); err == nil {
+				return ir.EnumElemKey{Int: v}, true
+			}
+		case ast.LitColor:
+			if v, ok := parseColorLiteral(e.Text); ok {
 				return ir.EnumElemKey{Int: v}, true
 			}
 		case ast.LitString, ast.LitRawString:
@@ -1025,7 +1143,7 @@ func (b *graphBinder) bindFuncLit(e *ast.Expr) *ir.Operand {
 	// at emit); save/restore the enclosing function's slot counter
 	// and scopes so numbering stays independent.
 	savedScopes, savedSlot := b.scopes, b.nextSlot
-	b.scopes = []map[string]localVar{}
+	b.scopes = []scopeFrame{}
 	b.nextSlot = 0
 	b.pushScope()
 	lit := &ir.FuncLitIR{}
@@ -1166,6 +1284,12 @@ func (b *graphBinder) bindCall(e *ast.Expr, stmtCall bool) *ir.Operand {
 	}
 	out.Call = target
 	out.Func = funcOp
+	// Module-qualified builtin calls key their caller ID by the
+	// qualifier token (stock's builtinPosition rule); cross-graph
+	// and local calls keep the callee name token.
+	if target.Kind == ir.CallAPI && callee.Kind == ast.ExprIdent && strings.Contains(callee.Name, ".") {
+		out.TokSpan = callee.Span
+	}
 	if funcOp != nil {
 		out.Type = callResultType(funcOp.Type, decl, b)
 	}

@@ -906,6 +906,7 @@ func (p *parser) parseParams() []ast.Param {
 func (p *parser) parseParam() ast.Param {
 	prm := ast.Param{Span: p.cur().Span}
 	if p.isText("out") && p.peek().Text == "var" {
+		outSpan := p.cur().Span
 		p.advance()
 		p.advance()
 		prm.Out = true
@@ -913,7 +914,9 @@ func (p *parser) parseParam() ast.Param {
 		if !ok {
 			return prm
 		}
-		prm.Name, prm.Span = name, span
+		// Out parameters key their wire position strings by the
+		// `out` keyword token, not the name token.
+		prm.Name, prm.NameSpan, prm.Span = name, span, outSpan
 		prm.Type = p.parseType()
 	} else {
 		// Named parameters are `name Type`; type-only parameters
@@ -923,7 +926,7 @@ func (p *parser) parseParam() ast.Param {
 		save := p.snapshot()
 		if name, span, ok := p.tryIdentName(); ok {
 			if typ := p.tryParseType(); typ != nil {
-				prm.Name, prm.Span, prm.Type = name, span, typ
+				prm.Name, prm.Span, prm.NameSpan, prm.Type = name, span, span, typ
 			} else {
 				p.restore(save)
 				prm.Type = p.parseType()

@@ -206,7 +206,11 @@ type Param struct {
 	Type    *TypeExpr
 	Out     bool
 	Default *Expr
-	Span    Span
+	// Span is the position token stock embeds for this parameter:
+	// the name token, except for out parameters where it is the
+	// `out` keyword token. NameSpan always holds the name token.
+	Span     Span
+	NameSpan Span
 }
 
 // TypeKind classifies a type expression.
@@ -381,8 +385,13 @@ type Stmt struct {
 
 	// For range form: Start, End, Step (Step may be nil).
 	// For each form: IndexName ("" for single-var), ItemName, Coll.
+	// IndexSpan/ItemSpan are the loop-variable name tokens (wire
+	// position strings); ElseSpan is the `else` token.
 	IndexName string
 	ItemName  string
+	IndexSpan Span
+	ItemSpan  Span
+	ElseSpan  Span
 	Coll      *Expr
 	Start     *Expr
 	End       *Expr

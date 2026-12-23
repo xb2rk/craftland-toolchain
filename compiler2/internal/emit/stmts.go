@@ -8,9 +8,9 @@ import (
 	"craftland/compiler2/internal/ir"
 )
 
-// Statement lowering for the V4.2 core: locals, assignments,
-// expression statements (calls, postfix ++/--), return. Control
-// flow (if/while/for/start/wait) is V4.3 and fails closed here.
+// Statement lowering: locals, assignments, expression statements
+// (calls, postfix ++/--), return — and, via control.go, if/while/
+// for/start/wait/break/continue.
 
 func (e *emitter) lowerStmt(st *ir.Stmt) ([]*compwire.Message, error) {
 	switch st.Kind {
@@ -28,8 +28,42 @@ func (e *emitter) lowerStmt(st *ir.Stmt) ([]*compwire.Message, error) {
 		return e.lowerExprStmt(st)
 	case ir.StmtReturn:
 		return e.lowerReturn(st)
+	case ir.StmtIf:
+		c, err := e.lowerIf(st)
+		if err != nil {
+			return nil, err
+		}
+		return []*compwire.Message{c}, nil
+	case ir.StmtWhile:
+		c, err := e.lowerWhile(st)
+		if err != nil {
+			return nil, err
+		}
+		return []*compwire.Message{c}, nil
+	case ir.StmtFor:
+		c, err := e.lowerFor(st)
+		if err != nil {
+			return nil, err
+		}
+		return []*compwire.Message{c}, nil
+	case ir.StmtBreak:
+		return e.lowerJump(st, "ProcessCtlBreak", "Invoke ProcessCtlBreak")
+	case ir.StmtContinue:
+		return e.lowerJump(st, "ProcessCtlContinue", "Invoke ProcessCtlContinue")
+	case ir.StmtWait:
+		c, err := e.lowerFlowCall(st, ir.CallWait)
+		if err != nil {
+			return nil, err
+		}
+		return []*compwire.Message{c}, nil
+	case ir.StmtStart:
+		c, err := e.lowerFlowCall(st, ir.CallStart)
+		if err != nil {
+			return nil, err
+		}
+		return []*compwire.Message{c}, nil
 	}
-	return nil, fmt.Errorf("emit: statement kind %s at %s (V4.3)", st.Kind, e.pos(st.Span))
+	return nil, fmt.Errorf("emit: statement kind %s at %s", st.Kind, e.pos(st.Span))
 }
 
 func (e *emitter) lowerLocal(st *ir.Stmt) ([]*compwire.Message, error) {
@@ -106,11 +140,19 @@ func (e *emitter) lowerExprStmt(st *ir.Stmt) ([]*compwire.Message, error) {
 	if e.omitReleaseCall(st.Expr) {
 		return nil, nil
 	}
-	c, err := e.lowerCall(st.Expr, true)
+	c, err := e.lowerCall(st.Expr)
 	if err != nil {
 		return nil, err
 	}
 	return []*compwire.Message{c}, nil
+}
+
+func (e *emitter) lowerJump(st *ir.Stmt, opcodeName, label string) ([]*compwire.Message, error) {
+	op, err := e.opcode(opcodeName)
+	if err != nil {
+		return nil, err
+	}
+	return []*compwire.Message{e.statementCaller(e.pos(st.Span), label, op, nil, nil)}, nil
 }
 
 func scalarRefInt(e *emitter) ir.TypeRef {

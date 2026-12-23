@@ -294,16 +294,112 @@ func TestGraphEncodesFieldsAndFunction(t *testing.T) {
 	}
 }
 
+func TestControlShapes(t *testing.T) {
+	gen := manualGenerationT(t)
+	in := testInputFromGen(gen)
+	intT := scalarType("int", 3)
+
+	gf := &ir.GraphFile{
+		Path: "Probe.fcg",
+		Graph: &ir.GraphIR{
+			Name: "Probe", ID: "blob", File: "Probe.fcg", Static: true, Platform: "server",
+			Functions: []*ir.FuncIR{
+				{
+					Name: "Run", Span: contract.Span{Line: 2, Col: 7},
+					Body: []ir.Stmt{
+						{Kind: ir.StmtIf, Span: contract.Span{Line: 3, Col: 5},
+							Expr:     &ir.Operand{Kind: ir.OpLit, Lit: ir.LitBool, Text: "true", Span: contract.Span{Line: 3, Col: 8}},
+							Body:     []ir.Stmt{{Kind: ir.StmtBreak, Span: contract.Span{Line: 4, Col: 7}}},
+							ElseBody: []ir.Stmt{{Kind: ir.StmtReturn, Span: contract.Span{Line: 6, Col: 7}}},
+							ElseSpan: contract.Span{Line: 5, Col: 7}},
+						{Kind: ir.StmtFor, Span: contract.Span{Line: 8, Col: 5},
+							Vars:  []ir.LoopVarIR{{Name: "i", Slot: 0, Span: contract.Span{Line: 8, Col: 9}}},
+							Start: &ir.Operand{Kind: ir.OpLit, Lit: ir.LitInt, Text: "10", Span: contract.Span{Line: 8, Col: 13}, Type: intT},
+							End:   &ir.Operand{Kind: ir.OpLit, Lit: ir.LitInt, Text: "1", Span: contract.Span{Line: 8, Col: 17}, Type: intT}},
+					},
+				},
+			},
+		},
+		Facts: ir.NewFacts(),
+	}
+	msg, err := emit.Graph(in, gf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := gen.Codec.Encode(msg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := gen.Codec.Decode(data, "Graph")
+	fn := got.Msgs(compwire.GraphFieldFunctions)[0]
+	body := fn.Msgs(compwire.FuncCallerFieldSubCallerData)
+	if len(body) != 2 {
+		t.Fatalf("body = %d, want 2", len(body))
+	}
+	ifOp := in.Opcodes["ProcessCtlIf"]
+	ifc := body[0]
+	if typ, _ := ifc.Var(compwire.FuncCallerFieldType); typ != ifOp {
+		t.Fatalf("if type = %d, want ProcessCtlIf %d", typ, ifOp)
+	}
+	if ifc.Str(compwire.FuncCallerFieldID) != "./Assets/Probe.fcg:3:4" {
+		t.Fatalf("if id = %q, want stmt span (0-based col)", ifc.Str(compwire.FuncCallerFieldID))
+	}
+	conds := ifc.Msgs(compwire.FuncCallerFieldParams)
+	if len(conds) != 2 {
+		t.Fatalf("if params = %d, want 2 conditions (cond + synthesized true)", len(conds))
+	}
+	if v, _ := conds[1].Var(compwire.VarValueFieldBoolValue); v != 1 {
+		t.Fatalf("else condition = %d, want true literal", v)
+	}
+	blocks := ifc.Msgs(compwire.FuncCallerFieldSubCallerData)
+	if len(blocks) != 2 {
+		t.Fatalf("if subs = %d, want 2 CodeBlocks", len(blocks))
+	}
+	if blocks[0].Str(compwire.FuncCallerFieldID) != "./Assets/Probe.fcg:3:7" {
+		t.Fatalf("then CodeBlock id = %q, want condition token pos", blocks[0].Str(compwire.FuncCallerFieldID))
+	}
+	if blocks[1].Str(compwire.FuncCallerFieldID) != "./Assets/Probe.fcg:5:6" {
+		t.Fatalf("else CodeBlock id = %q, want else token pos", blocks[1].Str(compwire.FuncCallerFieldID))
+	}
+	brk := blocks[0].Msgs(compwire.FuncCallerFieldSubCallerData)
+	if len(brk) != 1 || brk[0].Str(compwire.FuncCallerFieldName) != "Invoke ProcessCtlBreak" {
+		t.Fatalf("break = %+v", brk)
+	}
+	if rt, _ := brk[0].Var(compwire.FuncCallerFieldReturnType); rt != retSubForTest {
+		t.Fatalf("break ReturnType = %d, want RetSub", rt)
+	}
+
+	forc := body[1]
+	idxOp := in.Opcodes["ProcessCtlForIndex"]
+	if typ, _ := forc.Var(compwire.FuncCallerFieldType); typ != idxOp {
+		t.Fatalf("for type = %d, want ProcessCtlForIndex %d", typ, idxOp)
+	}
+	params := forc.Msgs(compwire.FuncCallerFieldParams)
+	if len(params) != 4 {
+		t.Fatalf("for params = %d, want var pos + start + end + synthesized step", len(params))
+	}
+	if params[0].Str(compwire.VarValueFieldStringValue) != "./Assets/Probe.fcg:8:8" {
+		t.Fatalf("for var pos = %q", params[0].Str(compwire.VarValueFieldStringValue))
+	}
+	if got, _ := params[3].Var(compwire.VarValueFieldIntValue); got != ^uint64(0) {
+		t.Fatalf("synthesized step = %d, want -1 (descending range)", got)
+	}
+}
+
+const retSubForTest = ^uint64(0) - 1
+
 func TestGraphRejectsUnknownShapes(t *testing.T) {
 	gen := manualGenerationT(t)
 	in := testInputFromGen(gen)
 	gf := sampleGraphFile()
 	gf.Graph.Functions[0].Body = []ir.Stmt{
-		{Kind: ir.StmtIf, Span: contract.Span{Line: 9, Col: 5},
-			Expr: &ir.Operand{Kind: ir.OpLit, Lit: ir.LitBool, Text: "true"}},
+		{Kind: ir.StmtFor, Span: contract.Span{Line: 9, Col: 5},
+			Vars:  []ir.LoopVarIR{{Name: "i", Slot: 1, Span: contract.Span{Line: 9, Col: 9}}},
+			Start: &ir.Operand{Kind: ir.OpName, Name: "n", IsLocal: true, Slot: 0},
+			End:   &ir.Operand{Kind: ir.OpLit, Lit: ir.LitInt, Text: "3"}},
 	}
 	if _, err := emit.Graph(in, gf); err == nil {
-		t.Fatal("control statements must fail closed in V4.2 (V4.3 owns them)")
+		t.Fatal("two-bound range with non-literal bounds must fail closed (stock rejects it)")
 	}
 	gf2 := sampleGraphFile()
 	gf2.Graph.Functions[0].Body[2].Expr.Args[0].Kind = ir.OpFuncLit

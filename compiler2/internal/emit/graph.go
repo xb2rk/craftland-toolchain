@@ -80,10 +80,9 @@ func storageID(t ir.TypeRef) uint64 {
 }
 
 // Graph encodes one bound graph file to its Graph wire message.
-// Control-flow statements, anonymous functions, methods and
-// generic-access operands have no encoding yet (V4.3/V4.4 own
-// them, each with its parity fixture): they fail closed with an
-// error instead of guessing a shape.
+// Anonymous functions, methods and generic-access operands have
+// no encoding yet (V4.4 owns them, with its parity fixtures):
+// they fail closed with an error instead of guessing a shape.
 func Graph(in Input, gf *ir.GraphFile) (*compwire.Message, error) {
 	if gf == nil || gf.Graph == nil {
 		return nil, fmt.Errorf("emit: nil graph file")

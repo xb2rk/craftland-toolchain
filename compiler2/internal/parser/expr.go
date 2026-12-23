@@ -474,14 +474,15 @@ func (p *parser) parseCallArgs() []*ast.Expr {
 	var args []*ast.Expr
 	for !p.eof() && !p.isText(")") {
 		if p.isText("out") && p.peek().Text == "var" {
-			span := p.cur().Span
 			p.advance()
 			p.advance()
-			name, _, ok := p.expectIdent("out variable name")
+			name, nameSpan, ok := p.expectIdent("out variable name")
 			if !ok {
 				break
 			}
-			args = append(args, &ast.Expr{Kind: ast.ExprOutVar, Name: name, Span: span})
+			// The recorded span is the variable name token: stock
+			// embeds it in the out-var position string.
+			args = append(args, &ast.Expr{Kind: ast.ExprOutVar, Name: name, Span: nameSpan})
 		} else {
 			args = append(args, p.parseNestedExpr())
 		}

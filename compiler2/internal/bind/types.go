@@ -184,7 +184,11 @@ func (r *Registry) fillDeclIDs(ref *ir.TypeRef, info *declInfo, a *alloc.Allocat
 	d := info.decl
 	switch info.origin {
 	case OriginLibrary:
-		if comp, ok := r.gen.Mirror.Components[d.Name]; ok && comp.Library == toolchainLibraryBase(info.file) {
+		// Mirror IDs are a single global space: the same component
+		// name carries the same ID in every library file that
+		// re-exports it, so the by-name entry is authoritative
+		// even when the surviving map entry came from another file.
+		if comp, ok := r.gen.Mirror.Components[d.Name]; ok && comp.ID != 0 {
 			ref.MirrorID = comp.ID
 			return
 		}
@@ -376,7 +380,17 @@ func (r *Registry) resolveGeneric(t *ast.TypeExpr, fromFile string, a *alloc.All
 		if len(t.Args) > 0 {
 			text = "entity<" + arg.Text + ">"
 		}
-		return ir.TypeRef{Kind: ir.TypeEntity, Head: "entity", Text: text, Args: []ir.TypeRef{arg}}
+		ref := ir.TypeRef{Kind: ir.TypeEntity, Head: "entity", Text: text, Args: []ir.TypeRef{arg}}
+		if comp, ok := r.gen.Mirror.Components["entity"]; ok {
+			ref.MirrorID = comp.ID
+		}
+		if len(t.Args) > 0 {
+			// entity<T> stores as the component type T (stock
+			// storage projection, proven by listener parity).
+			ref.StorageID = arg.ID()
+			ref.HasStorage = true
+		}
+		return ref
 	}
 
 	// Builtin generic families.

@@ -104,6 +104,7 @@ func (p *parser) parseStatement() *ast.Stmt {
 		s.Expr = p.parseHeadExpr(braceHeadNone)
 		s.Body = p.parseBlock()
 		if p.isText("else") {
+			s.ElseSpan = p.cur().Span
 			p.advance()
 			if p.isText("if") {
 				if inner := p.parseStatement(); inner != nil {
@@ -161,7 +162,7 @@ func (p *parser) parseFor(span contract.Span) *ast.Stmt {
 		paren = true
 		p.advance()
 	}
-	first, _, ok := p.expectIdent("loop variable name")
+	first, firstSpan, ok := p.expectIdent("loop variable name")
 	if !ok {
 		p.syncStatement()
 		return s
@@ -169,7 +170,7 @@ func (p *parser) parseFor(span contract.Span) *ast.Stmt {
 	switch {
 	case p.isText(","):
 		p.advance()
-		second, _, ok2 := p.expectIdent("loop item name")
+		second, secondSpan, ok2 := p.expectIdent("loop item name")
 		if !ok2 {
 			p.syncStatement()
 			return s
@@ -178,21 +179,21 @@ func (p *parser) parseFor(span contract.Span) *ast.Stmt {
 			p.syncStatement()
 			return s
 		}
-		s.IndexName = first
-		s.ItemName = second
+		s.IndexName, s.IndexSpan = first, firstSpan
+		s.ItemName, s.ItemSpan = second, secondSpan
 		s.Coll = p.parseHeadExpr(braceHeadGeneric)
 	case p.isText("in"):
 		// Single-variable form detected by the keyword itself.
 		p.advance()
-		s.ItemName = first
+		s.ItemName, s.ItemSpan = first, firstSpan
 		s.Coll = p.parseHeadExpr(braceHeadGeneric)
 	case p.cur().Kind == lexer.Ident && p.cur().Text == "in":
 		p.advance()
-		s.ItemName = first
+		s.ItemName, s.ItemSpan = first, firstSpan
 		s.Coll = p.parseHeadExpr(braceHeadGeneric)
 	case p.isText("="):
 		p.advance()
-		s.IndexName = first
+		s.IndexName, s.IndexSpan = first, firstSpan
 		s.Start = p.parseExpression(0)
 		if p.isText(",") {
 			p.advance()

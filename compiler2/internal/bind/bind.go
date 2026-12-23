@@ -139,15 +139,20 @@ func (r *Registry) registerProjectSymbols(a *alloc.Allocator, coll *diag.Collect
 		sig  string
 	}
 	var eventDecls []eventDeclRef
+	// Graph listener members are collected separately: most of
+	// them implement events declared elsewhere (headers, mirror
+	// libraries, EditorGen) and must NOT receive a fresh project
+	// identity — only genuinely undeclared listener events do.
+	var listenerDecls []eventDeclRef
 	nameCount := map[string]int{}
-	addEvent := func(file string, d *ast.Decl, memberName string) {
+	addEvent := func(dst *[]eventDeclRef, file string, d *ast.Decl, memberName string) {
 		bare := memberName
 		if i := strings.LastIndex(bare, "."); i >= 0 {
 			return // qualified graph events implement imported events; no fresh identity
 		}
 		site := file + "\x00" + bare
 		sig := bare + "(" + paramSigKey(d.Params) + ")" + typeTextOf(d.Result)
-		eventDecls = append(eventDecls, eventDeclRef{site: site, name: bare, file: file, sig: sig})
+		*dst = append(*dst, eventDeclRef{site: site, name: bare, file: file, sig: sig})
 	}
 	for _, path := range r.idxOrder() {
 		if !r.projectPaths[path] {
@@ -156,27 +161,33 @@ func (r *Registry) registerProjectSymbols(a *alloc.Allocator, coll *diag.Collect
 		f := r.fileOf(path)
 		for _, d := range f.Decls {
 			if d.Kind == ast.DeclEvent {
-				addEvent(path, d, d.Name)
+				addEvent(&eventDecls, path, d, d.Name)
 			}
 			if d.Kind == ast.DeclGraph {
 				for _, m := range d.Members {
 					if m.Kind == ast.MemberEvent {
-						addEvent(path, &ast.Decl{Name: m.Name, Params: m.Params, Result: m.Result}, m.Name)
+						addEvent(&listenerDecls, path, &ast.Decl{Name: m.Name, Params: m.Params, Result: m.Result}, m.Name)
 					}
 				}
 			}
 		}
 	}
 	// Collapse identical duplicates within the same file first.
-	seenSig := map[string]bool{}
-	uniqueEvents := eventDecls[:0]
-	for _, ev := range eventDecls {
-		key := ev.site + "\x00" + ev.sig
-		if seenSig[key] {
-			continue
+	collapse := func(decls []eventDeclRef) []eventDeclRef {
+		seen := map[string]bool{}
+		out := decls[:0]
+		for _, ev := range decls {
+			key := ev.site + "\x00" + ev.sig
+			if seen[key] {
+				continue
+			}
+			seen[key] = true
+			out = append(out, ev)
 		}
-		seenSig[key] = true
-		uniqueEvents = append(uniqueEvents, ev)
+		return out
+	}
+	uniqueEvents := collapse(eventDecls)
+	for _, ev := range uniqueEvents {
 		nameCount[ev.name]++
 	}
 	for _, ev := range uniqueEvents {
@@ -191,6 +202,38 @@ func (r *Registry) registerProjectSymbols(a *alloc.Allocator, coll *diag.Collect
 			r.eventByName[ev.name] = id
 		}
 		r.eventBySite[ev.site] = id
+	}
+	// Listener events: allocate only when the event does not
+	// resolve to a header declaration, a mirror library event or
+	// an EditorGen event (listenerEventID applies the same order
+	// at lowering time).
+	headerNames := map[string]bool{}
+	for _, ev := range uniqueEvents {
+		headerNames[ev.name] = true
+	}
+	freshCount := map[string]int{}
+	for _, ev := range collapse(listenerDecls) {
+		if headerNames[ev.name] || r.listenerResolvesElsewhere(ev.file, ev.name) {
+			continue
+		}
+		freshCount[ev.name]++
+	}
+	freshSeen := map[string]bool{}
+	for _, ev := range collapse(listenerDecls) {
+		if headerNames[ev.name] || r.listenerResolvesElsewhere(ev.file, ev.name) {
+			continue
+		}
+		var id uint64
+		if freshCount[ev.name] > 1 {
+			id = a.StableID(alloc.SpaceEvent, ev.name+"\x00"+ev.file)
+		} else {
+			id = a.StableID(alloc.SpaceEvent, ev.name)
+		}
+		r.eventBySite[ev.site] = id
+		if !freshSeen[ev.name] {
+			r.eventByName[ev.name] = id
+			freshSeen[ev.name] = true
+		}
 	}
 
 	// Named types and props.
@@ -232,6 +275,28 @@ func (r *Registry) registerProjectSymbols(a *alloc.Allocator, coll *diag.Collect
 			}
 		}
 	}
+}
+
+// listenerResolvesElsewhere reports whether an event name used by
+// a listener in file resolves to a mirror library event (via the
+// file's imports or StdLibrary) or an EditorGen event, in which
+// case bind must not allocate a fresh project event identity.
+func (r *Registry) listenerResolvesElsewhere(file, name string) bool {
+	if r.editorEventByName != nil {
+		if _, ok := r.editorEventByName[name]; ok {
+			return true
+		}
+	}
+	for _, imp := range r.importsOf(file) {
+		if imp.Resolved == "" {
+			continue
+		}
+		base := toolchainLibraryBase(imp.Resolved)
+		if r.gen.Mirror.EventsByFile[base][name] != 0 {
+			return true
+		}
+	}
+	return r.gen.Mirror.EventsByFile[r.stdLibBasename][name] != 0
 }
 
 func paramSigKey(params []ast.Param) string {

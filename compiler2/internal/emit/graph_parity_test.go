@@ -15,18 +15,22 @@ import (
 	"craftland/compiler2/internal/toolchain"
 )
 
-// V4.2 gate: canonical parity against the stock compiler on the
-// core-lowering fixtures (mini = cross-graph calls and fields;
-// collections = index reads/writes, compound assigns, postfix).
-// The manifest is V4.4's scope (dependency rows from Facts), so
-// the comparison excludes ScriptManifest.json here; control-flow
-// fixtures are V4.3's gate.
+// Graph parity gate against the stock compiler. V4.2: mini
+// (cross-graph calls/fields) + collections (index, compound,
+// postfix). V4.3 adds control (if/while/for/start/wait, property
+// writes, events) + outargs. bodyir is deliberately excluded:
+// its diffs (anonymous functions, function values, generic
+// access) belong to V4.4. The manifest is V4.4's scope
+// (dependency rows from Facts), so the comparison excludes
+// ScriptManifest.json here.
 var graphParityFixtures = []struct {
 	name string
 	root func(t *testing.T) string
 }{
 	{"mini", func(t *testing.T) string { return testenv.FixtureRoot(t, "mini") }},
 	{"collections", func(t *testing.T) string { return filepath.Join(testenv.CorpusRoot(t), "collections") }},
+	{"control", func(t *testing.T) string { return filepath.Join(testenv.CorpusRoot(t), "control") }},
+	{"outargs", func(t *testing.T) string { return filepath.Join(testenv.CorpusRoot(t), "outargs") }},
 }
 
 func TestParityGraphsWithStock(t *testing.T) {

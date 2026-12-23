@@ -292,6 +292,7 @@ type Operand struct {
 	Func *Operand
 	Args []*Operand
 	Call *CallTarget
+	Mode CallMode
 
 	// Index / unary / binary / cast.
 	Index   *Operand
@@ -359,6 +360,34 @@ func (k StmtKind) String() string {
 	return "unknown"
 }
 
+// CallMode classifies how a call was invoked (start/wait prefix
+// statements versus plain calls).
+type CallMode int
+
+const (
+	CallNormal CallMode = iota
+	CallStart
+	CallWait
+)
+
+func (m CallMode) String() string {
+	switch m {
+	case CallStart:
+		return "start"
+	case CallWait:
+		return "wait"
+	}
+	return "call"
+}
+
+// LoopVarIR is one for-loop variable with its slot and name-token
+// span (control operands embed the formatted span).
+type LoopVarIR struct {
+	Name string
+	Slot int
+	Span contract.Span
+}
+
 // Stmt is one bound statement.
 type Stmt struct {
 	Kind StmtKind
@@ -374,9 +403,12 @@ type Stmt struct {
 
 	Body     []Stmt
 	ElseBody []Stmt
+	// ElseSpan is the `else` token span (final arm position).
+	ElseSpan contract.Span
 
 	IndexName string
 	ItemName  string
+	Vars      []LoopVarIR // for-loop variables in declaration order
 	Coll      *Operand
 	Start     *Operand
 	End       *Operand
