@@ -41,6 +41,8 @@ pre-scan (token-level, chặn speculative parse trên phép so sánh) đo đư�
 ~0% trên corpus này (231ms vs 227ms, trong biên nhiễu) — giữ vì chặn đường
 lãng phí trên code nhiều phép so sánh, không tuyên bố tăng tốc.
 
+| `BenchmarkEncodeDecodeGraph` (compiler2 compwire) | ~0.006 ms/op | ~4.2 KB, 63 allocs | Encode+decode một Graph mẫu (rules/functions/params lồng nhau) |
+
 ## Project thật (stock `.real.exe` khớp pin `3349e38d…108c`)
 
 Đo bằng `BenchmarkCompileProject` (`-benchtime=3x`, in-process, lặp `Backend.Compile`
