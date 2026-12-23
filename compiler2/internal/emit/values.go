@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"craftland/compiler2/internal/cliteral"
 	"craftland/compiler2/internal/compwire"
 	"craftland/compiler2/internal/ir"
 )
@@ -44,7 +45,7 @@ func litValue(op *ir.Operand) (*compwire.Message, error) {
 	m := compwire.NewMessage("VarValue")
 	switch op.Lit {
 	case ir.LitInt:
-		n, err := parseIntLiteral(op.Text)
+		n, err := cliteral.Int(op.Text)
 		if err != nil {
 			return nil, fmt.Errorf("emit: bad int literal %q: %v", op.Text, err)
 		}
@@ -56,7 +57,7 @@ func litValue(op *ir.Operand) (*compwire.Message, error) {
 		}
 		m.SetBytes(compwire.VarValueFieldFloatValue, compwire.KFixed, float32LE(float32(f)))
 	case ir.LitString, ir.LitRawString:
-		m.SetStr(compwire.VarValueFieldStringValue, decodeFCString(op.Text))
+		m.SetStr(compwire.VarValueFieldStringValue, cliteral.String(op.Text))
 	case ir.LitBool:
 		v := uint64(0)
 		if op.Text == "true" {
@@ -68,7 +69,7 @@ func litValue(op *ir.Operand) (*compwire.Message, error) {
 	case ir.LitNil:
 		// Empty VarValue: the wire shape of nil.
 	case ir.LitColor:
-		n, ok := parseColorLiteral(op.Text)
+		n, ok := cliteral.Color(op.Text)
 		if !ok {
 			return nil, fmt.Errorf("emit: bad color literal %q", op.Text)
 		}
@@ -80,6 +81,15 @@ func litValue(op *ir.Operand) (*compwire.Message, error) {
 }
 
 func compositeValue(op *ir.Operand) (*compwire.Message, error) {
+	return compositeWith(op, varValue)
+}
+
+// compositeWith is the single composite encoder shared by the
+// constant path (assembly defaults, recursing through varValue)
+// and the operand path (graph values, recursing through emitter
+// operand lowering). Vector heads bypass the callback: components
+// must be numeric literals either way.
+func compositeWith(op *ir.Operand, encode func(*ir.Operand) (*compwire.Message, error)) (*compwire.Message, error) {
 	head := op.Type.Head
 	switch head {
 	case "Vector2", "Vector3", "Quaternion":
@@ -99,11 +109,11 @@ func compositeValue(op *ir.Operand) (*compwire.Message, error) {
 			if el.Key == nil {
 				return nil, fmt.Errorf("emit: map composite entry without key")
 			}
-			k, err := varValue(el.Key)
+			k, err := encode(el.Key)
 			if err != nil {
 				return nil, err
 			}
-			v, err := varValue(el.Value)
+			v, err := encode(el.Value)
 			if err != nil {
 				return nil, err
 			}
@@ -116,7 +126,7 @@ func compositeValue(op *ir.Operand) (*compwire.Message, error) {
 	}
 	m.SetVar(compwire.VarValueFieldIsList, 1)
 	for _, el := range op.Elems {
-		v, err := varValue(el.Value)
+		v, err := encode(el.Value)
 		if err != nil {
 			return nil, err
 		}
@@ -168,65 +178,4 @@ func vectorValue(op *ir.Operand, head string) (*compwire.Message, error) {
 func float32LE(f float32) []byte {
 	bits := math.Float32bits(f)
 	return []byte{byte(bits), byte(bits >> 8), byte(bits >> 16), byte(bits >> 24)}
-}
-
-// parseIntLiteral parses decimal/hex integer literals with
-// underscores and an optional sign.
-func parseIntLiteral(text string) (int64, error) {
-	clean := strings.ReplaceAll(strings.TrimSpace(text), "_", "")
-	neg := false
-	if strings.HasPrefix(clean, "-") {
-		neg = true
-		clean = clean[1:]
-	} else if strings.HasPrefix(clean, "+") {
-		clean = clean[1:]
-	}
-	var n int64
-	var err error
-	if strings.HasPrefix(clean, "0x") || strings.HasPrefix(clean, "0X") {
-		n, err = strconv.ParseInt(clean[2:], 16, 64)
-	} else {
-		n, err = strconv.ParseInt(clean, 10, 64)
-	}
-	if err != nil {
-		return 0, err
-	}
-	if neg {
-		n = -n
-	}
-	return n, nil
-}
-
-// decodeFCString resolves a quoted/raw source string token to its
-// value. Interpreted strings follow Go syntax; anything else falls
-// back to trimming the quotes and resolving the common escapes.
-func decodeFCString(raw string) string {
-	if s, err := strconv.Unquote(raw); err == nil {
-		return s
-	}
-	s := strings.Trim(raw, `"`)
-	repl := strings.NewReplacer(`\n`, "\n", `\t`, "\t", `\r`, "\r", `\"`, `"`, `\\`, `\`)
-	return repl.Replace(s)
-}
-
-// parseColorLiteral parses #RGB/#RGBA/#RRGGBB/#RRGGBBAA into the
-// signed int32 stock color carrier (RGB forms get opaque alpha).
-func parseColorLiteral(text string) (int64, bool) {
-	hexStr, ok := strings.CutPrefix(text, "#")
-	if !ok {
-		return 0, false
-	}
-	switch len(hexStr) {
-	case 3:
-		hexStr = string([]byte{hexStr[0], hexStr[0], hexStr[1], hexStr[1], hexStr[2], hexStr[2]}) + "ff"
-	case 4:
-		hexStr = string([]byte{hexStr[0], hexStr[0], hexStr[1], hexStr[1], hexStr[2], hexStr[2], hexStr[3], hexStr[3]})
-	case 6:
-		hexStr += "ff"
-	case 8:
-	default:
-		return 0, false
-	}
-	v, err := strconv.ParseUint(hexStr, 16, 32)
-	return int64(int32(v)), err == nil
 }

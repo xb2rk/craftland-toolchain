@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"craftland/compiler2/internal/cliteral"
 	"craftland/compiler2/internal/compwire"
 	"craftland/compiler2/internal/contract"
 	"craftland/compiler2/internal/ir"
@@ -32,7 +33,7 @@ func (e *emitter) operandFor(op *ir.Operand, expected ir.TypeRef) (*compwire.Mes
 		// EventID / Property pins); assembly enum items never box.
 		if op.Lit == ir.LitInt && expected.IsZero() &&
 			(op.Type.Carrier == "int64" || e.boxedIdentity(op.Type)) {
-			n, err := parseIntLiteral(op.Text)
+			n, err := cliteral.Int(op.Text)
 			if err != nil {
 				return nil, fmt.Errorf("emit: bad int literal %q: %v", op.Text, err)
 			}
@@ -219,84 +220,12 @@ func (e *emitter) uniqueAPI(name string) (uint64, bool) {
 }
 
 func (e *emitter) compositeOperand(op *ir.Operand) (*compwire.Message, error) {
-	head := op.Type.Head
-	switch head {
-	case "Vector2", "Vector3", "Quaternion":
-		return e.vectorOperand(op, head)
-	}
-	isMap := false
 	for _, el := range op.Elems {
-		if el.Key != nil {
-			if el.Key.Kind == ir.OpName && el.Key.Type.IsZero() {
-				return nil, fmt.Errorf("emit: named composite entries are V4.4 at %s", e.pos(op.Span))
-			}
-			isMap = true
+		if el.Key != nil && el.Key.Kind == ir.OpName && el.Key.Type.IsZero() {
+			return nil, fmt.Errorf("emit: named composite entries are V4.4 at %s", e.pos(op.Span))
 		}
 	}
-	if isMap {
-		mv := compwire.NewMessage("MapValue")
-		for _, el := range op.Elems {
-			if el.Key == nil {
-				return nil, fmt.Errorf("emit: map composite entry without key at %s", e.pos(op.Span))
-			}
-			k, err := e.operand(el.Key)
-			if err != nil {
-				return nil, err
-			}
-			v, err := e.operand(el.Value)
-			if err != nil {
-				return nil, err
-			}
-			mv.AddMsg(compwire.MapValueFieldKeys, k)
-			mv.AddMsg(compwire.MapValueFieldValues, v)
-		}
-		m := compwire.NewMessage("VarValue")
-		m.SetVar(compwire.VarValueFieldIsMap, 1)
-		m.SetMsg(compwire.VarValueFieldMapValue, mv)
-		return m, nil
-	}
-	items := make([]*compwire.Message, 0, len(op.Elems))
-	for _, el := range op.Elems {
-		v, err := e.operand(el.Value)
-		if err != nil {
-			return nil, err
-		}
-		items = append(items, v)
-	}
-	return listValue(items), nil
-}
-
-func (e *emitter) vectorOperand(op *ir.Operand, head string) (*compwire.Message, error) {
-	var field, arity int
-	switch head {
-	case "Vector2":
-		field, arity = compwire.VarValueFieldVector2Value, 2
-	case "Vector3":
-		field, arity = compwire.VarValueFieldVector3Value, 3
-	case "Quaternion":
-		field, arity = compwire.VarValueFieldQuaternion, 4
-	}
-	if len(op.Elems) != arity {
-		return nil, fmt.Errorf("emit: %s composite has %d components at %s", head, len(op.Elems), e.pos(op.Span))
-	}
-	var payload []byte
-	for i, el := range op.Elems {
-		if el.Value == nil || el.Value.Kind != ir.OpLit {
-			return nil, fmt.Errorf("emit: %s component %d is not a numeric literal at %s", head, i, e.pos(op.Span))
-		}
-		f, err := strconv.ParseFloat(strings.TrimSpace(el.Value.Text), 64)
-		if err != nil {
-			return nil, fmt.Errorf("emit: %s component %q: %v", head, el.Value.Text, err)
-		}
-		if f == 0 {
-			continue
-		}
-		payload = append(payload, byte((i+1)<<3|5))
-		payload = append(payload, float32LE(float32(f))...)
-	}
-	m := compwire.NewMessage("VarValue")
-	m.SetBytes(field, compwire.KOpaque, payload)
-	return m, nil
+	return compositeWith(op, e.operand)
 }
 
 type binarySpec struct {
@@ -492,7 +421,7 @@ func (e *emitter) litForExpected(op *ir.Operand, expected ir.TypeRef) (*compwire
 	case target == "BigFloat" && (lit == "int" || lit == "float"):
 		return bigFloatValue(op.Text)
 	case target == "int64" && lit == "int":
-		n, err := parseIntLiteral(op.Text)
+		n, err := cliteral.Int(op.Text)
 		if err != nil {
 			return nil, fmt.Errorf("emit: bad int64 literal %q: %v", op.Text, err)
 		}
@@ -500,15 +429,16 @@ func (e *emitter) litForExpected(op *ir.Operand, expected ir.TypeRef) (*compwire
 	case target == lit:
 		return litValue(op)
 	case (target == "int" || target == "float") && (lit == "int" || lit == "float"):
-		return zeroWireValue(target)
+		return zeroWireValue(target), nil
 	case target != "":
-		return zeroWireValue(target)
+		return zeroWireValue(target), nil
 	}
 	return litValue(op)
 }
 
-// zeroWireValue is the wire zero for a value carrier.
-func zeroWireValue(carrier string) (*compwire.Message, error) {
+// zeroWireValue is the wire zero for a value carrier (empty
+// VarValue for carriers without a zero form).
+func zeroWireValue(carrier string) *compwire.Message {
 	m := compwire.NewMessage("VarValue")
 	switch carrier {
 	case "bool":
@@ -530,21 +460,18 @@ func zeroWireValue(carrier string) (*compwire.Message, error) {
 	default:
 		// No zero wire for this carrier: empty VarValue.
 	}
-	return m, nil
+	return m
 }
 
 // zeroForType is the no-initializer default for a typed slot:
 // scalar carriers get their wire zero; locals of reference types
 // get an empty VarValue; graph fields omit the Value field.
 func (e *emitter) zeroWire(t ir.TypeRef) *compwire.Message {
-	if t.Carrier == "" {
-		return nil
-	}
-	m, _ := zeroWireValue(t.Carrier)
-	// Types without a real zero (Type, EventID, ...) store empty.
+	// Only true value carriers have a wire zero; identity and
+	// reference types (Type, EventID, ...) store empty/none.
 	switch t.Carrier {
 	case "int", "float", "string", "bool", "int64", "Color", "Vector2", "Vector3", "Quaternion":
-		return m
+		return zeroWireValue(t.Carrier)
 	}
 	return nil
 }

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strconv"
 
+	"craftland/compiler2/internal/cliteral"
 	"craftland/compiler2/internal/compwire"
 	"craftland/compiler2/internal/contract"
 	"craftland/compiler2/internal/ir"
@@ -152,7 +153,7 @@ func synthesizedStep(start, end *ir.Operand) (*ir.Operand, error) {
 		if op == nil || op.Kind != ir.OpLit || op.Lit != ir.LitInt {
 			return 0, fmt.Errorf("two-bound range needs integer literal bounds")
 		}
-		return parseIntLiteral(op.Text)
+		return cliteral.Int(op.Text)
 	}
 	a, err := lit(start)
 	if err != nil {

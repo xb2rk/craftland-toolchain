@@ -32,16 +32,17 @@ var allowedEdges = map[string]map[string]bool{
 	"internal/diag":     {"internal/contract": true},
 	"internal/ir":       {"internal/contract": true},
 	"internal/bind": {
-		"internal/alloc": true, "internal/ast": true, "internal/contract": true,
+		"internal/alloc": true, "internal/ast": true, "internal/cliteral": true, "internal/contract": true,
 		"internal/diag": true, "internal/ir": true, "internal/parser": true,
 		"internal/resolve": true, "internal/toolchain": true,
 	},
+	"internal/cliteral":  {},
 	"internal/compwire":  {},
 	"internal/parity":    {"internal/compwire": true},
 	"internal/toolchain": {"internal/ast": true, "internal/compwire": true, "internal/config": true, "internal/contract": true, "internal/dialect": true, "internal/parser": true, "internal/source": true},
 	// emit is a pure encoder over bound IR: it may depend on the
 	// wire codec, the span vocabulary and the IR, nothing else.
-	"internal/emit": {"internal/compwire": true, "internal/contract": true, "internal/ir": true},
+	"internal/emit": {"internal/cliteral": true, "internal/compwire": true, "internal/contract": true, "internal/ir": true},
 	// testenv is shared test infrastructure, never imported by
 	// production code; it may assemble real generations (source →
 	// toolchain → parser) and locate the host stock toolchain.

@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"craftland/compiler2/internal/ast"
+	"craftland/compiler2/internal/cliteral"
 	"craftland/compiler2/internal/contract"
 	"craftland/compiler2/internal/diag"
 	"craftland/compiler2/internal/ir"
@@ -899,7 +900,7 @@ func elemKeyFromJSONToken(v string) (ir.EnumElemKey, bool) {
 		}
 		return ir.EnumElemKey{IsString: true, Str: s}, true
 	}
-	if n, err := parseIntLiteral(v); err == nil {
+	if n, err := cliteral.Int(v); err == nil {
 		return ir.EnumElemKey{Int: n}, true
 	}
 	return ir.EnumElemKey{}, false
@@ -995,48 +996,6 @@ func (b *graphBinder) enumMemberOperand(e *ast.Expr, info *declInfo, memberName,
 	return op
 }
 
-// parseColorLiteral parses #RGB/#RGBA/#RRGGBB/#RRGGBBAA into the
-// signed int32 stock color carrier (RGB forms get opaque alpha).
-func parseColorLiteral(text string) (int64, bool) {
-	hexStr, ok := strings.CutPrefix(text, "#")
-	if !ok {
-		return 0, false
-	}
-	switch len(hexStr) {
-	case 3:
-		hexStr = string([]byte{hexStr[0], hexStr[0], hexStr[1], hexStr[1], hexStr[2], hexStr[2]}) + "ff"
-	case 4:
-		hexStr = string([]byte{hexStr[0], hexStr[0], hexStr[1], hexStr[1], hexStr[2], hexStr[2], hexStr[3], hexStr[3]})
-	case 6:
-		hexStr += "ff"
-	case 8:
-	default:
-		return 0, false
-	}
-	v, err := strconv.ParseUint(hexStr, 16, 32)
-	return int64(int32(v)), err == nil
-}
-
-func parseIntLiteral(text string) (int64, error) {
-	clean := strings.ReplaceAll(text, "_", "")
-	if strings.HasPrefix(clean, "0x") || strings.HasPrefix(clean, "0X") {
-		return strconv.ParseInt(clean[2:], 16, 64)
-	}
-	return strconv.ParseInt(clean, 10, 64)
-}
-
-func decodeFCString(raw string) string {
-	if len(raw) >= 2 && raw[0] == '`' && raw[len(raw)-1] == '`' {
-		return raw[1 : len(raw)-1]
-	}
-	if unq, err := strconv.Unquote(raw); err == nil {
-		return unq
-	}
-	s := strings.Trim(raw, `"`)
-	repl := strings.NewReplacer(`\n`, "\n", `\t`, "\t", `\r`, "\r", `\"`, `"`, `\\`, `\`)
-	return repl.Replace(s)
-}
-
 func literalElemKey(e *ast.Expr) (ir.EnumElemKey, bool) {
 	if e == nil {
 		return ir.EnumElemKey{}, false
@@ -1045,20 +1004,20 @@ func literalElemKey(e *ast.Expr) (ir.EnumElemKey, bool) {
 	case ast.ExprLit:
 		switch e.Lit {
 		case ast.LitInt:
-			if v, err := parseIntLiteral(e.Text); err == nil {
+			if v, err := cliteral.Int(e.Text); err == nil {
 				return ir.EnumElemKey{Int: v}, true
 			}
 		case ast.LitColor:
-			if v, ok := parseColorLiteral(e.Text); ok {
+			if v, ok := cliteral.Color(e.Text); ok {
 				return ir.EnumElemKey{Int: v}, true
 			}
 		case ast.LitString, ast.LitRawString:
-			return ir.EnumElemKey{IsString: true, Str: decodeFCString(e.Text)}, true
+			return ir.EnumElemKey{IsString: true, Str: cliteral.String(e.Text)}, true
 		}
 	case ast.ExprUnary:
 		if e.Op == "-" {
 			if e.Operand != nil && e.Operand.Kind == ast.ExprLit && e.Operand.Lit == ast.LitInt {
-				if v, err := parseIntLiteral(e.Operand.Text); err == nil {
+				if v, err := cliteral.Int(e.Operand.Text); err == nil {
 					return ir.EnumElemKey{Int: -v}, true
 				}
 			}

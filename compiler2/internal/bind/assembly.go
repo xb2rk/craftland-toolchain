@@ -7,6 +7,7 @@ import (
 
 	"craftland/compiler2/internal/alloc"
 	"craftland/compiler2/internal/ast"
+	"craftland/compiler2/internal/cliteral"
 	"craftland/compiler2/internal/diag"
 	"craftland/compiler2/internal/ir"
 )
@@ -136,7 +137,7 @@ func (la *assemblyLowerer) lowerEnum(d *ast.Decl, file string) {
 		if m.Init != nil {
 			val = la.bindConst(m.Init, file, enumRef)
 			if val != nil && val.Lit == ir.LitInt {
-				if n, err := parseIntLiteral(val.Text); err == nil {
+				if n, err := cliteral.Int(val.Text); err == nil {
 					next = n + 1
 				}
 			}
