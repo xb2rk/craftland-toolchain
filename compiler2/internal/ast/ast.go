@@ -125,6 +125,11 @@ type Decl struct {
 	Abstract bool // abstract component
 	Partial  bool // partial component
 	Async    bool // async func (top-level func declarations)
+	// Declare marks `declare [static] graph` declarations: EditorGen
+	// emits these for externally registered graphs (Res and package
+	// graphs). They are declarations to bind against, never graphs
+	// this compile emits.
+	Declare bool
 
 	// Target is the defined/aliased type for define and alias.
 	Target *TypeExpr
@@ -419,10 +424,12 @@ const (
 // of these shapes holds:
 //   - positional: Key == nil, Value set
 //   - map entry:  Key and Value set (colon in source)
-//   - named entry: Key is an Ident, Value set (equals in source)
+//   - named entry: Key is an Ident, Value set (equals in source),
+//     Named=true — the key is a field name, never a value expression.
 type BraceEntry struct {
 	Key   *Expr
 	Value *Expr
+	Named bool
 }
 
 // Expr is one expression node.

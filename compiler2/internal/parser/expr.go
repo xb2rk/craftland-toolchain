@@ -366,7 +366,8 @@ func (p *parser) tryGenericArgs() ([]*ast.TypeExpr, bool) {
 		// token pattern is the only boundary signal available).
 		commit = next.Text == "as" || isStmtStarter(next.Text) ||
 			assignOps[p.peek().Text] || p.peek().Text == "<" ||
-			p.peek().Text == "." || p.peek().Text == "["
+			p.peek().Text == "." || p.peek().Text == "[" ||
+			p.peek().Text == "(" || p.peek().Text == "++" || p.peek().Text == "--"
 	case lexer.IntLit, lexer.FloatLit, lexer.StringLit, lexer.RawStringLit, lexer.ColorLit:
 		commit = false
 	case lexer.Symbol:
@@ -461,6 +462,7 @@ func (p *parser) parseBraceEntries() []ast.BraceEntry {
 		} else if p.isText("=") {
 			p.advance()
 			entry.Key = first
+			entry.Named = true
 			entry.Value = p.parseNestedExpr()
 		} else {
 			entry.Value = first

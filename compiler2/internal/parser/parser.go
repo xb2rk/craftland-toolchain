@@ -301,7 +301,7 @@ var declStarters = map[string]bool{
 	"import": true, "define": true, "alias": true, "enum": true,
 	"component": true, "tuple": true, "event": true, "func": true,
 	"graph": true, "static": true, "abstract": true, "partial": true,
-	"async": true, "[": true,
+	"async": true, "declare": true, "[": true,
 }
 
 func (p *parser) syncToDeclStart() {
@@ -336,6 +336,8 @@ func (p *parser) isDeclStart() bool {
 		return next.Text == "func"
 	case "import":
 		return next.Kind == lexer.StringLit || next.Kind == lexer.Ident
+	case "declare":
+		return next.Text == "graph" || next.Text == "static"
 	case "static", "abstract", "partial":
 		return next.Kind == lexer.Ident || next.Text == "["
 	}
@@ -378,6 +380,22 @@ func (p *parser) parseDecl(decs []ast.Decorator) *ast.Decl {
 		}
 	}
 kindSwitch:
+	if p.isText("declare") {
+		// `declare [static] graph Name { ... }` — EditorGen's
+		// external graph declarations (Res, package graphs).
+		p.advance()
+		d.Declare = true
+		if p.isText("static") {
+			d.Static = true
+			p.advance()
+		}
+		if !p.isText("graph") {
+			p.errorf(p.cur().Span, "expected \"graph\" after declare, got %q", p.cur().Text)
+			p.syncToDeclStart()
+			return nil
+		}
+		return p.parseGraphDecl(d)
+	}
 	switch {
 	case p.cur().Kind == lexer.Ident && p.cur().Text == "define":
 		p.advance()

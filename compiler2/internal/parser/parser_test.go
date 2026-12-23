@@ -604,6 +604,60 @@ func TestParseNewlineBoundaries(t *testing.T) {
 	}
 }
 
+// EditorGen emits external graphs as `declare [static] graph`
+// (Res and package graphs). These are declarations, not emittable
+// graph bodies, but they must parse with members intact.
+func TestParseDeclareGraph(t *testing.T) {
+	src := `
+[platform_server]
+declare static graph Res {
+  UI Map<EResKeyUI, CustomUIAssetID>
+  Prefab Map<EResKeyPrefab, PrefabID>
+}
+
+[platform_server]
+declare graph __PkgFoo {
+}
+`
+	f := mustParse(t, "EditorGenLib.fcc", src)
+	res := findDecl(t, f, "Res")
+	if res.Kind != ast.DeclGraph || !res.Declare || !res.Static {
+		t.Fatalf("Res decl = %+v", res)
+	}
+	if len(res.Members) != 2 || res.Members[0].Name != "UI" || res.Members[0].Type.String() != "Map<EResKeyUI,CustomUIAssetID>" {
+		t.Fatalf("Res members = %+v", res.Members)
+	}
+	pkg := findDecl(t, f, "__PkgFoo")
+	if !pkg.Declare || pkg.Static || len(pkg.Members) != 0 {
+		t.Fatalf("package declare graph = %+v", pkg)
+	}
+}
+
+// Regression: a generic-access RHS at end of line, followed by a
+// statement starting with `ident++` or a call, must commit as
+// generic access — not degrade into a comparison chain that eats
+// the next statement (found on PVZ/LethalRun project code).
+func TestParseGenericAccessBeforeNextStatement(t *testing.T) {
+	src := "static graph G {\n" +
+		"  func F() {\n" +
+		"    _UI = thisEntity<CustomUI>\n" +
+		"    _Hit++\n" +
+		"    _Owner = thisEntity<Player>\n" +
+		"    RefreshHand()\n" +
+		"  }\n" +
+		"}\n"
+	f := mustParse(t, "G.fcg", src)
+	fn := findMember(t, findDecl(t, f, "G"), "F")
+	if len(fn.Body) != 4 {
+		t.Fatalf("stmts = %+v, want assign, expr(++), assign, expr(call)", fn.Body)
+	}
+	for i, s := range fn.Body {
+		if s.Kind == ast.StmtExpr && s.Expr != nil && s.Expr.Kind == ast.ExprBinary {
+			t.Fatalf("stmt %d degraded into comparison: %+v", i, s.Expr)
+		}
+	}
+}
+
 func FuzzParseNoPanic(f *testing.F) {
 	f.Add("static graph G { func F(x int) int { return x < 2 ? 1 : 0 } }")
 	f.Add("import \"./Peer.fcg\" as Peer\nstatic graph P { var v = Peer<Comp>.X }")

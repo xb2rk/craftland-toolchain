@@ -205,6 +205,28 @@ type Generation struct {
 	EffectiveSeed uint64 // max(Seed, profile floor)
 }
 
+// LibrarySourceView is a text view of one library source for the
+// frontend. Text copies the bytes (libraries are small); callers
+// that parse frequently should parse once per compile and keep the
+// resulting ASTs, which the bind orchestration does.
+type LibrarySourceView struct {
+	Path string
+	Text string
+}
+
+// LibrarySourceViews returns all library sources as text views in
+// sorted-path order.
+func (g *Generation) LibrarySourceViews() []LibrarySourceView {
+	if g == nil {
+		return nil
+	}
+	out := make([]LibrarySourceView, len(g.Libraries))
+	for i, lib := range g.Libraries {
+		out[i] = LibrarySourceView{Path: lib.Path, Text: string(lib.Bytes)}
+	}
+	return out
+}
+
 // Library returns one raw library source by slash-relative path.
 func (g *Generation) Library(path string) (*LibrarySource, bool) {
 	if g == nil {
