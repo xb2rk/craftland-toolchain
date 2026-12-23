@@ -117,6 +117,16 @@ func RepoRoot(t *testing.T) string {
 	}
 }
 
+// CorpusRoot returns the testdata/corpus directory.
+func CorpusRoot(t *testing.T) string {
+	t.Helper()
+	root := filepath.Join(RepoRoot(t), "compiler", "testdata", "corpus")
+	if _, err := os.Stat(root); err != nil {
+		t.Fatal(err)
+	}
+	return root
+}
+
 // FixtureRoot returns the testdata/fixtures/<name> directory.
 func FixtureRoot(t *testing.T, name string) string {
 	t.Helper()

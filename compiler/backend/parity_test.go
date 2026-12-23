@@ -210,10 +210,7 @@ func TestParityProjectModeMatrix(t *testing.T) {
 func TestParityCorpusWithStock(t *testing.T) {
 	compilerPath, toolchainDir := testenv.TestToolchain(t)
 	editorGen := testenv.RealEditorGen(t)
-	corpusRoot, err := filepath.Abs(filepath.Join("..", "..", "testdata", "corpus"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	corpusRoot := testenv.CorpusRoot(t)
 	entries, err := os.ReadDir(corpusRoot)
 	if err != nil {
 		t.Fatal(err)
@@ -544,7 +541,7 @@ func TestCompareOutputsDetectsTamper(t *testing.T) {
 
 func TestParityDetectsWrongDeclaredPropertyOwner(t *testing.T) {
 	compilerPath, toolchainDir := testenv.TestToolchain(t)
-	fixture := filepath.Join("..", "..", "testdata", "corpus", "declarationregistry")
+	fixture := filepath.Join(testenv.CorpusRoot(t), "declarationregistry")
 	work := testenv.AssembleParityWorkspaceRoot(t, fixture, testenv.RealEditorGen(t))
 	if out, err := testenv.RunStockCompiler(t, work, compilerPath); err != nil {
 		t.Fatalf("stock rejected registry fixture: %v\n%s", err, out)

@@ -69,10 +69,7 @@ func parityFixtureRoot(t *testing.T, name string) string {
 	if name == "mini" {
 		return testenv.FixtureRoot(t, name)
 	}
-	root, err := filepath.Abs(filepath.Join("..", "..", "testdata", "corpus", name))
-	if err != nil {
-		t.Fatal(err)
-	}
+	root := filepath.Join(testenv.CorpusRoot(t), name)
 	if _, err := os.Stat(filepath.Join(root, "Assets")); err != nil {
 		t.Fatalf("corpus fixture %s: %v", name, err)
 	}

@@ -124,11 +124,21 @@ func BenchmarkSnapshotLoadHermetic(b *testing.B) {
 	}
 }
 
+func fileExistsForBenchmark(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
+}
+
 func realToolchainForBenchmark(b *testing.B) (compilerPath, toolchainDir string) {
 	compilerPath = os.Getenv("FC_TEST_COMPILER")
 	if compilerPath == "" {
 		compilerPath = filepath.Join(os.Getenv("LOCALAPPDATA"), "Programs", "Craftland Studio",
 			"resources", "LocalData", "Utilities", "UGCLanguage", "release", "fccompile_external_OB56.exe")
+		// After crafttool install the slot name carries our fccompiler; the
+		// pinned stock binary is the .real.exe backup (same rule as testenv).
+		if real := filepath.Join(filepath.Dir(compilerPath), "fccompile_external.real.exe"); fileExistsForBenchmark(real) {
+			compilerPath = real
+		}
 	}
 	if _, err := os.Stat(compilerPath); err != nil {
 		b.Skip("stock toolchain not available; set FC_TEST_COMPILER")
