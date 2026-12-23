@@ -7,25 +7,67 @@ import (
 	"craftland/compiler/internal/syntax"
 )
 
-var binaryOperators = map[string]irpkg.BinaryOperator{
-	"<":  {Op: OpCompare, Selector: 1},
-	"<=": {Op: OpCompare, Selector: 2},
-	">=": {Op: OpCompare, Selector: 3},
-	">":  {Op: OpCompare, Selector: 4},
-	"==": {Op: OpCompare, Selector: 5},
-	"!=": {Op: OpCompare, Selector: 6},
-	"&&": {Op: OpCompare, Selector: 7},
-	"||": {Op: OpCompare, Selector: 8},
-	"+":  {Op: OpArithmetic, Selector: 1},
-	"-":  {Op: OpArithmetic, Selector: 2},
-	"*":  {Op: OpArithmetic, Selector: 3},
-	"/":  {Op: OpArithmetic, Selector: 4},
-	"%":  {Op: OpArithmetic, Selector: 5},
-	"&":  {Op: OpBitwiseCommon, Selector: 6},
-	"|":  {Op: OpBitwiseCommon, Selector: 7},
-	"^":  {Op: OpBitwiseCommon, Selector: 8},
-	"<<": {Op: OpBitwiseCommon, Selector: 9},
-	">>": {Op: OpBitwiseCommon, Selector: 10},
+// binaryOpSpec identifies an operator by opcode *name* plus its
+// selector within that opcode. The numeric opcode is resolved from
+// the active generation's OpcodeTable at bind time — baking numbers
+// into a package-level map would pin every generation to OB56.
+type binaryOpSpec struct {
+	opcode   string
+	selector int64
+}
+
+var binaryOperators = map[string]binaryOpSpec{
+	"<":  {opcode: "Compare", selector: 1},
+	"<=": {opcode: "Compare", selector: 2},
+	">=": {opcode: "Compare", selector: 3},
+	">":  {opcode: "Compare", selector: 4},
+	"==": {opcode: "Compare", selector: 5},
+	"!=": {opcode: "Compare", selector: 6},
+	"&&": {opcode: "Compare", selector: 7},
+	"||": {opcode: "Compare", selector: 8},
+	"+":  {opcode: "Arithmetic", selector: 1},
+	"-":  {opcode: "Arithmetic", selector: 2},
+	"*":  {opcode: "Arithmetic", selector: 3},
+	"/":  {opcode: "Arithmetic", selector: 4},
+	"%":  {opcode: "Arithmetic", selector: 5},
+	"&":  {opcode: "BitwiseCommon", selector: 6},
+	"|":  {opcode: "BitwiseCommon", selector: 7},
+	"^":  {opcode: "BitwiseCommon", selector: 8},
+	"<<": {opcode: "BitwiseCommon", selector: 9},
+	">>": {opcode: "BitwiseCommon", selector: 10},
+}
+
+// binaryOp resolves one operator token against this graph's opcode
+// table. Unknown tokens return the zero BinaryOperator (map-miss
+// semantics preserved from the previous package-level table).
+func (c *GraphCtx) binaryOp(token string) irpkg.BinaryOperator {
+	op, _ := c.binaryOpSpec(token)
+	return op
+}
+
+// binaryOpWithTable resolves an operator against an explicit table
+// for free functions that have no GraphCtx (property assignment mode).
+func binaryOpWithTable(t OpcodeTable, token string) irpkg.BinaryOperator {
+	spec, ok := binaryOperators[token]
+	if !ok {
+		return irpkg.BinaryOperator{}
+	}
+	return irpkg.BinaryOperator{Op: t.ByName(spec.opcode), Selector: spec.selector}
+}
+
+func carriersOrDefault(reg *carrier.Registry) *carrier.Registry {
+	if reg != nil {
+		return reg
+	}
+	return carrier.Table
+}
+
+func (c *GraphCtx) binaryOpSpec(token string) (irpkg.BinaryOperator, bool) {
+	spec, ok := binaryOperators[token]
+	if !ok {
+		return irpkg.BinaryOperator{}, false
+	}
+	return irpkg.BinaryOperator{Op: c.Opcodes.ByName(spec.opcode), Selector: spec.selector}, true
 }
 
 func (c *GraphCtx) bindOperator(n *syntax.Node) (irpkg.TypedOperand, bool) {
@@ -44,7 +86,7 @@ func (c *GraphCtx) bindOperator(n *syntax.Node) (irpkg.TypedOperand, bool) {
 		}
 		minusOne := irpkg.TypedOperand{Typ: "int", Literal: "-1"}
 		return irpkg.TypedOperand{Typ: v.Typ, Operator: &irpkg.OperatorIR{
-			Binary: binaryOperators["*"], Pos: c.pos(k[0]), Left: minusOne, Right: v,
+			Binary: c.binaryOp("*"), Pos: c.pos(k[0]), Left: minusOne, Right: v,
 		}}, true
 	}
 	if len(k) != 3 {
@@ -83,7 +125,7 @@ func (c *GraphCtx) bindCompoundOperator(token, pos, leftPos string, l, r irpkg.T
 }
 
 func (c *GraphCtx) bindBinaryOperatorMode(token, pos, leftPos string, l, r irpkg.TypedOperand, allowInt64 bool) (irpkg.TypedOperand, bool) {
-	op, known := binaryOperators[token]
+	op, known := c.binaryOpSpec(token)
 	if !known {
 		return irpkg.TypedOperand{}, false
 	}
@@ -92,12 +134,12 @@ func (c *GraphCtx) bindBinaryOperatorMode(token, pos, leftPos string, l, r irpkg
 	}
 	typ := l.Typ
 	switch op.Op {
-	case OpBitwiseCommon:
+	case c.Opcodes.BitwiseCommon:
 		if l.Typ != "int" || r.Typ != "int" {
 			return irpkg.TypedOperand{}, false
 		}
 		pos = leftPos
-	case OpArithmetic:
+	case c.Opcodes.Arithmetic:
 		numeric := func(typ string) bool {
 			return numericForArithmetic(typ) || allowInt64 && typ == "int64"
 		}
@@ -114,7 +156,7 @@ func (c *GraphCtx) bindBinaryOperatorMode(token, pos, leftPos string, l, r irpkg
 		} else if allowInt64 && (l.Typ == "int64" || r.Typ == "int64") {
 			typ = "int64"
 		}
-	case OpCompare:
+	case c.Opcodes.Compare:
 		switch token {
 		case "==", "!=":
 			// OB56 accepts equality between unrelated types with a warning.
@@ -140,7 +182,7 @@ func numericForArithmetic(typ string) bool {
 }
 
 func (c *GraphCtx) canOrder(value irpkg.TypedOperand) bool {
-	if value.IsNil || numberType(value.Typ) || carrier.Table.IsNumeric(value.Typ) {
+	if value.IsNil || numberType(value.Typ) || c.carriers().IsNumeric(value.Typ) {
 		return true
 	}
 	file := value.Source.File
@@ -148,7 +190,7 @@ func (c *GraphCtx) canOrder(value irpkg.TypedOperand) bool {
 		file = c.File
 	}
 	carrierName := c.scalarCarrier(file, value.Typ)
-	return numberType(carrierName) || carrier.Table.IsNumeric(carrierName)
+	return numberType(carrierName) || c.carriers().IsNumeric(carrierName)
 }
 
 func (c *GraphCtx) lowerOperator(op irpkg.OperatorIR) *wire.Msg {
@@ -157,7 +199,7 @@ func (c *GraphCtx) lowerOperator(op irpkg.OperatorIR) *wire.Msg {
 		if l == nil {
 			return nil
 		}
-		f := wire.Caller(op.Pos, "Invoke Not", OpNot, []*wire.Msg{l}, nil)
+		f := wire.Caller(op.Pos, "Invoke Not", c.Opcodes.Not, []*wire.Msg{l}, nil)
 		f.V[wire.FuncCallerFieldReturnType] = wire.V64(carrier.PinBool)
 		return f
 	}
@@ -184,11 +226,11 @@ func (c *GraphCtx) lowerBinary(op irpkg.BinaryOperator, pos string, left, right 
 	var ret uint64
 	params := []*wire.Msg{left, wire.VarValueInt(op.Selector), right}
 	switch op.Op {
-	case OpCompare:
+	case c.Opcodes.Compare:
 		name, ret = "Invoke Compare", carrier.PinBool
-	case OpArithmetic:
+	case c.Opcodes.Arithmetic:
 		name, ret = "Invoke Arithmetic", c.numberTypeID()
-	case OpBitwiseCommon:
+	case c.Opcodes.BitwiseCommon:
 		name, ret = "Invoke BitwiseCommon", carrier.PinInt
 		params = []*wire.Msg{left, right, wire.VarValueInt(op.Selector)}
 	default:

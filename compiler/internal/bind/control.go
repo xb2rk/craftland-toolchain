@@ -175,12 +175,12 @@ func (c *GraphCtx) lowerBranches(ir irpkg.ControlIR) *wire.Msg {
 			continue
 		}
 		values = append(values, condition)
-		bodies = append(bodies, wire.Caller(arm.Pos, "CodeBlock", OpCodeBlock, []*wire.Msg{wire.ListVal(nil)}, body))
+		bodies = append(bodies, wire.Caller(arm.Pos, "CodeBlock", c.Opcodes.CodeBlock, []*wire.Msg{wire.ListVal(nil)}, body))
 	}
 	if !valid {
 		return nil
 	}
-	return statementCaller(ir.Pos, "Invoke ProcessCtlIf", OpProcessCtlIf, values, bodies)
+	return statementCaller(ir.Pos, "Invoke ProcessCtlIf", c.Opcodes.ProcessCtlIf, values, bodies)
 }
 
 func (c *GraphCtx) lowerControl(ir irpkg.ControlIR) *wire.Msg {
@@ -207,11 +207,11 @@ func (c *GraphCtx) lowerControl(ir irpkg.ControlIR) *wire.Msg {
 	operands = append(operands, values...)
 	switch ir.Kind {
 	case irpkg.WhileControl:
-		return statementCaller(ir.Pos, "Invoke ProcessCtlWhile", OpProcessCtlWhile, operands, body)
+		return statementCaller(ir.Pos, "Invoke ProcessCtlWhile", c.Opcodes.ProcessCtlWhile, operands, body)
 	case irpkg.IndexControl:
-		return statementCaller(ir.Pos, "Invoke ProcessCtlForIndex", OpProcessCtlForIndex, operands, body)
+		return statementCaller(ir.Pos, "Invoke ProcessCtlForIndex", c.Opcodes.ProcessCtlForIndex, operands, body)
 	case irpkg.RangeControl:
-		return statementCaller(ir.Pos, "Invoke ProcessCtlForLoopRange", OpProcessCtlForRange, operands, body)
+		return statementCaller(ir.Pos, "Invoke ProcessCtlForLoopRange", c.Opcodes.ProcessCtlForRange, operands, body)
 	}
 	return nil
 }

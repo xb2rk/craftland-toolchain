@@ -29,6 +29,50 @@ type Options struct {
 	// sequential. Worker count never changes the reported result: errors
 	// are collected in sorted graph-ID order.
 	Workers int
+	// Opcodes is the generation opcode table from the dialect
+	// descriptor (names as keys). Required: validator stays an
+	// independent checker, but its opcode constants come from the
+	// same reviewed data as the emitter's, never a second copy.
+	Opcodes map[string]uint64
+}
+
+// opcodeSet is the resolved subset of the descriptor opcode table
+// this validator needs. Missing keys fail validation setup instead
+// of silently comparing against zero.
+type opcodeSet struct {
+	invokeGraphFunc uint64
+	startGraphFunc  uint64
+	setGraphField   uint64
+	getGraphField   uint64
+	globalEntity    uint64
+}
+
+func resolveOpcodes(m map[string]uint64) (opcodeSet, error) {
+	get := func(name string) (uint64, error) {
+		v, ok := m[name]
+		if !ok {
+			return 0, fmt.Errorf("validate: opcode table missing %q", name)
+		}
+		return v, nil
+	}
+	var s opcodeSet
+	var err error
+	if s.invokeGraphFunc, err = get("InvokeGraphFunc"); err != nil {
+		return s, err
+	}
+	if s.startGraphFunc, err = get("StartGraphFunc"); err != nil {
+		return s, err
+	}
+	if s.setGraphField, err = get("SetGraphField"); err != nil {
+		return s, err
+	}
+	if s.getGraphField, err = get("GetGraphField"); err != nil {
+		return s, err
+	}
+	if s.globalEntity, err = get("GlobalEntity"); err != nil {
+		return s, err
+	}
+	return s, nil
 }
 
 type manifestDoc struct {
@@ -47,15 +91,7 @@ type manifestRow struct {
 	EventItems       []uint64            `json:"EventItems"`
 }
 
-const (
-	manifestFile = "ScriptManifest.json"
-
-	opInvokeGraphFunc = 1012
-	opStartGraphFunc  = 1013
-	opSetGraphField   = 2002
-	opGetGraphField   = 2003
-	opGlobalEntity    = 10002
-)
+const manifestFile = "ScriptManifest.json"
 
 func genericDeclarationName(m *compwire.Msg) string {
 	tag, _ := compwire.MsgVar(m, compwire.UgcTypeFieldGenericsID)
@@ -71,9 +107,9 @@ func genericDeclarationName(m *compwire.Msg) string {
 	}
 }
 
-func validateExternalGraphLink(f *compwire.Msg, fields map[string]bool, fieldID string) error {
+func validateExternalGraphLink(f *compwire.Msg, fields map[string]bool, fieldID string, ops opcodeSet) error {
 	op, _ := compwire.MsgVar(f, compwire.FuncCallerFieldType)
-	if op != opGetGraphField || !fields[fieldID] {
+	if op != ops.getGraphField || !fields[fieldID] {
 		return fmt.Errorf("invalid external graph field reference")
 	}
 	params := compwire.MsgList(f, compwire.FuncCallerFieldParams)
@@ -82,14 +118,12 @@ func validateExternalGraphLink(f *compwire.Msg, fields map[string]bool, fieldID 
 	}
 	host := compwire.MsgFirst(params[0], compwire.VarValueFieldFuncValue)
 	hostOp, _ := compwire.MsgVar(host, compwire.FuncCallerFieldType)
-	if hostOp != opGlobalEntity || compwire.MsgStr(host, compwire.FuncCallerFieldName) != "Invoke GetGlobalEntity" ||
+	if hostOp != ops.globalEntity || compwire.MsgStr(host, compwire.FuncCallerFieldName) != "Invoke GetGlobalEntity" ||
 		len(compwire.MsgList(host, compwire.FuncCallerFieldParams)) != 0 {
 		return fmt.Errorf("invalid external graph receiver")
 	}
 	return nil
 }
-
-var callerKindTags = map[uint64]bool{55: true, 56: true, 1012: true, 1013: true, 1014: true, 1015: true}
 
 // Validate returns a structured result; Result.Valid is true only when
 // every check passes.
@@ -105,6 +139,10 @@ func ValidateErr(opts Options) error {
 	files := opts.Files
 	if len(files) == 0 {
 		return fmt.Errorf("validate: empty bundle")
+	}
+	ops, err := resolveOpcodes(opts.Opcodes)
+	if err != nil {
+		return err
 	}
 	if err := contract.VerifyIdentity(opts.Identity); err != nil {
 		return fmt.Errorf("validate: identity: %w", err)
@@ -482,8 +520,8 @@ func ValidateErr(opts Options) error {
 		row := manifest.ScriptDepend[gid]
 		if err := walkCallers(g, "Graph", func(f *compwire.Msg) error {
 			op, _ := compwire.MsgVar(f, compwire.FuncCallerFieldType)
-			fn := op == opInvokeGraphFunc || op == opStartGraphFunc
-			if !fn && op != opGetGraphField && op != opSetGraphField {
+			fn := op == ops.invokeGraphFunc || op == ops.startGraphFunc
+			if !fn && op != ops.getGraphField && op != ops.setGraphField {
 				return nil
 			}
 			p := compwire.MsgList(f, compwire.FuncCallerFieldParams)
@@ -496,7 +534,7 @@ func ValidateErr(opts Options) error {
 				if manifest.GraphID2Path[to] != "" || containsString(row.Scripts, to) {
 					return fmt.Errorf("%s: external graph registration appears in project inventory", rel)
 				}
-				if err := validateExternalGraphLink(f, fields, at); err != nil {
+				if err := validateExternalGraphLink(f, fields, at, ops); err != nil {
 					return fmt.Errorf("%s: %w", rel, err)
 				}
 				return nil

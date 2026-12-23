@@ -21,6 +21,27 @@ type Index struct {
 	Files        map[string]*syntax.FileIndex
 	Order        []string
 	Declarations *DeclarationRegistry
+	// Opcodes is the generation's opcode table (from the dialect
+	// descriptor). Zero means unset: opcodes() falls back to the
+	// embedded OB56 table for descriptor-less probing paths.
+	Opcodes OpcodeTable
+	// Carriers is the descriptor-fed carrier registry, or nil for
+	// the legacy default table.
+	Carriers *carrier.Registry
+}
+
+func (i *Index) opcodes() OpcodeTable {
+	if i != nil && i.Opcodes.InvokeGraphFunc != 0 {
+		return i.Opcodes
+	}
+	return DefaultOpcodeTable()
+}
+
+func (i *Index) carriers() *carrier.Registry {
+	if i != nil && i.Carriers != nil {
+		return i.Carriers
+	}
+	return carrier.Table
 }
 
 // SyntaxIndex returns the plain syntax project index view.
@@ -55,6 +76,21 @@ type GraphCtx struct {
 	FieldTypes    map[fieldTypeKey]syntax.SourceType
 	UsedDerived   map[string]alloc.DerivedType
 	TypeOperands  map[*wire.Msg]uint64
+	// Opcodes and Carriers are the generation tables this graph
+	// binds against. Set from the Index at construction; the
+	// carriers() helper falls back to carrier.Table when unset.
+	Opcodes  OpcodeTable
+	Carriers *carrier.Registry
+}
+
+func (c *GraphCtx) carriers() *carrier.Registry {
+	if c.Carriers != nil {
+		return c.Carriers
+	}
+	if c.Idx != nil {
+		return c.Idx.carriers()
+	}
+	return carrier.Table
 }
 
 type fieldTypeKey struct{ File, Name string }
@@ -142,7 +178,7 @@ func RecordGraphEnum(f *alloc.Facts, op ir.TypedOperand, unqualified bool) {
 }
 
 func (c *GraphCtx) scalarDefault(typ string) *wire.Msg {
-	return carrier.Table.ZeroWire(typ)
+	return c.carriers().ZeroWire(typ)
 }
 
 func (c *GraphCtx) checkPlatform(platform, name, pos string) {

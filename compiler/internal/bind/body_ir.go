@@ -138,13 +138,13 @@ func (c *GraphCtx) lowerStatement(stmt irpkg.StatementIR) *wire.Msg {
 			c.unres("return-value")
 			return nil
 		}
-		return wire.Caller(stmt.Pos, "Invoke ProcessCtlReturn", OpProcessCtlReturn, []*wire.Msg{value}, nil)
+		return wire.Caller(stmt.Pos, "Invoke ProcessCtlReturn", c.Opcodes.ProcessCtlReturn, []*wire.Msg{value}, nil)
 	case stmt.Control != nil:
 		return c.lowerControl(*stmt.Control)
 	case stmt.Jump == "breakStmt":
-		return statementCaller(stmt.Pos, "Invoke ProcessCtlBreak", OpProcessCtlBreak, nil, nil)
+		return statementCaller(stmt.Pos, "Invoke ProcessCtlBreak", c.Opcodes.ProcessCtlBreak, nil, nil)
 	case stmt.Jump == "continueStmt":
-		return statementCaller(stmt.Pos, "Invoke ProcessCtlContinue", OpProcessCtlContinue, nil, nil)
+		return statementCaller(stmt.Pos, "Invoke ProcessCtlContinue", c.Opcodes.ProcessCtlContinue, nil, nil)
 	}
 	return nil
 }

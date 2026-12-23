@@ -3,7 +3,6 @@ package bind
 // Value scopes, operand binding and symbolic output declarations.
 
 import (
-	"craftland/compiler/internal/carrier"
 	irpkg "craftland/compiler/internal/ir"
 	"craftland/compiler/internal/syntax"
 	"maps"
@@ -47,7 +46,7 @@ func (c *GraphCtx) graphMemberType(file, owner string, m *syntax.Member) syntax.
 			return syntax.TypeAt(typ, file)
 		}
 	}
-	typ := syntax.SourceType{Text: carrier.Table.LiteralKind(m.InitText), File: file}
+	typ := syntax.SourceType{Text: c.carriers().LiteralKind(m.InitText), File: file}
 	if typ.Text != "" || m.InitNode == nil || c.FieldTypes == nil {
 		return typ
 	}
@@ -146,7 +145,7 @@ func (c *GraphCtx) bindExpectedType(expr *syntax.Node, expected syntax.SourceTyp
 	}
 	if literal := unwrapTo(expr, syntax.KindBasicLit); literal != nil {
 		raw := tokTextJoined(literal)
-		if typ := carrier.Table.LiteralKind(raw); typ != "" {
+		if typ := c.carriers().LiteralKind(raw); typ != "" {
 			if (typ == "int" || typ == "float") && expected.Text != "" && c.isBigFloatType(expected.File, expected.Text) {
 				typ = "BigFloat"
 			}
@@ -169,7 +168,7 @@ func (c *GraphCtx) bindExpectedType(expr *syntax.Node, expected syntax.SourceTyp
 		if raw == "nil" {
 			return irpkg.TypedOperand{Typ: "nil", IsNil: true, Position: pos}, true
 		}
-		if typ := carrier.Table.LiteralKind(raw); typ != "" {
+		if typ := c.carriers().LiteralKind(raw); typ != "" {
 			return irpkg.TypedOperand{Typ: typ, Position: pos, Literal: raw}, true
 		}
 		if sig, ok := c.bindEvent("", raw); ok {

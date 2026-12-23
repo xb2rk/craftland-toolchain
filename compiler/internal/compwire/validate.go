@@ -18,7 +18,7 @@ func ValidateCandidate(m *Msg, schema string) error {
 		return fmt.Errorf("missing %s message", schema)
 	}
 	for field, values := range m.V {
-		spec, known := Schemas[schema][field]
+		spec, known := schemaTable(schema)[field]
 		if !known {
 			return fmt.Errorf("unknown %s field %d", schema, field)
 		}

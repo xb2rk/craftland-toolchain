@@ -77,14 +77,22 @@ func ParsePartialFields(data []byte) PartialFields {
 	return fields
 }
 
-// callerKindTag reports the fixed FuncCaller.Type values the compiler
-// stamps on project calls: 55/56 = func-point variable call, 1012/1013 =
-// global/entity, 1014/1015 = local. They are binary constants of the
-// pinned profile, never generation-allocated.
-func callerKindTag(id uint64) bool {
-	switch id {
-	case 55, 56, 1012, 1013, 1014, 1015:
-		return true
+// callerKindTag reports whether id is a fixed FuncCaller.Type the
+// compiler stamps on project calls (func-point variable, global/
+// entity and local invoke forms). Values come from the pinned
+// profile's opcode table (descriptor-fed at load), never literals.
+func (ctx *Context) callerKindTag(id uint64) bool {
+	if ctx == nil {
+		return false
+	}
+	for _, name := range []string{
+		"InvokeFunctionValue", "StartFunctionValue",
+		"InvokeGraphFunc", "StartGraphFunc",
+		"InvokeLocalFunc", "InvokeLocalFuncAsync",
+	} {
+		if v, ok := ctx.Profile.Opcodes[name]; ok && v == id {
+			return true
+		}
 	}
 	return false
 }
@@ -132,7 +140,7 @@ func validateGraphSignatures(g *compwire.Msg, types GenMaps, ctx *Context) error
 	}
 	check := func(f *compwire.Msg, declared bool) error {
 		if !declared {
-			if id, ok := compwire.MsgVar(f, funcCallerFieldType); ok && !ctx.Registry.APIIDs[id] && !callerKindTag(id) && types.TypeByID[id] == "" {
+			if id, ok := compwire.MsgVar(f, funcCallerFieldType); ok && !ctx.Registry.APIIDs[id] && !ctx.callerKindTag(id) && types.TypeByID[id] == "" {
 				return fmt.Errorf("unresolved caller type %d (%s)", id, compwire.MsgStr(f, funcCallerFieldName))
 			}
 		}

@@ -46,6 +46,16 @@ type Builder struct {
 	TypeOperandPlans map[string]TypeOperandPlan
 	root             string
 	sourceDigests    map[string]string
+	// Opcodes is the generation opcode table for link validation;
+	// zero means unset and opcodes() falls back to the OB56 default.
+	Opcodes bind.OpcodeTable
+}
+
+func (b *Builder) opcodes() bind.OpcodeTable {
+	if b.Opcodes.InvokeGraphFunc != 0 {
+		return b.Opcodes
+	}
+	return bind.DefaultOpcodeTable()
 }
 
 type propertyEdge struct {

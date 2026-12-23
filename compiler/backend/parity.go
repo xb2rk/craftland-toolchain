@@ -915,7 +915,7 @@ func collectDefLocalVars(m *wire.Msg, schema string) map[string]uint64 {
 		}
 		if schema == "FuncCaller" {
 			op, _ := wire.MsgVar(m, wire.FuncCallerFieldType)
-			if op == bind.OpDefLocalVar {
+			if op == bind.DefaultOpcodeTable().DefLocalVar {
 				params := wire.MsgList(m, wire.FuncCallerFieldParams)
 				if len(params) >= 3 {
 					// param 0 carries the source declaration position string (field 7).

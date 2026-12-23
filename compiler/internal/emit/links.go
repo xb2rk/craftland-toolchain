@@ -35,8 +35,8 @@ func (b *Builder) validateGraphLinks() error {
 		row := b.manifest.ScriptDepend[from]
 		err := bind.WalkCallers(g, "Graph", func(f *wire.Msg) error {
 			op, _ := wire.MsgVar(f, wire.FuncCallerFieldType)
-			fn := op == bind.OpInvokeGraphFunc || op == bind.OpStartGraphFunc
-			if !fn && op != bind.OpGetGraphField && op != bind.OpSetGraphField {
+			fn := op == b.opcodes().InvokeGraphFunc || op == b.opcodes().StartGraphFunc
+			if !fn && op != b.opcodes().GetGraphField && op != b.opcodes().SetGraphField {
 				return nil
 			}
 			p := wire.MsgList(f, wire.FuncCallerFieldParams)

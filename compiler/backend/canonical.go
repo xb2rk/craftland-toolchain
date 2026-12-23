@@ -81,7 +81,7 @@ func (c canonicalizer) key(m *wire.Msg, schema string, inherited bind.IDSpace) (
 				next := inherited
 				if schema == "FuncCaller" {
 					next = ""
-					if op == bind.OpDefLocalVar && field == wire.FuncCallerFieldParams && slot == 2 {
+					if op == bind.DefaultOpcodeTable().DefLocalVar && field == wire.FuncCallerFieldParams && slot == 2 {
 						// Third DefLocalVar parameter is the local's storage type ID.
 						next = bind.TypeSpace
 					} else if role, ok := c.roles[op]; ok && field == wire.FuncCallerFieldParams && role.Position == slot {

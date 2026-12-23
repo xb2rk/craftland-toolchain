@@ -107,7 +107,7 @@ func (c *GraphCtx) bindVectorAddress(n *syntax.Node) (irpkg.VectorAxisIR, bool) 
 }
 
 func (c *GraphCtx) bindVectorWrite(axis irpkg.VectorAxisIR, value irpkg.TypedOperand, pos, assignment string) *irpkg.CallIR {
-	if _, allowed := propertyAssignmentMode("float", assignment); !allowed || !numberType(value.Typ) {
+	if _, allowed := propertyAssignmentMode("float", assignment, c.Opcodes); !allowed || !numberType(value.Typ) {
 		c.unres("vector-assignment:" + pos)
 		return nil
 	}
@@ -119,7 +119,7 @@ func (c *GraphCtx) bindVectorWrite(axis irpkg.VectorAxisIR, value irpkg.TypedOpe
 		}
 		value = irpkg.TypedOperand{
 			Typ: "float", Operator: &irpkg.OperatorIR{
-				Binary: binaryOperators[strings.TrimSuffix(assignment, "=")],
+				Binary: c.binaryOp(strings.TrimSuffix(assignment, "=")),
 				Pos:    pos, Left: current, Right: value,
 			},
 		}

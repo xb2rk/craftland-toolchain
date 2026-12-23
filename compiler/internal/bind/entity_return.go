@@ -108,7 +108,7 @@ type builtinReturnKey struct {
 // Use stock function declaration sites and paired builtin declarations as
 // independent witnesses. A conflicting raw ID leaves the corpus gate red.
 func BindStockReturnTypes(graphs map[string]*wire.Msg, idx *Index, bs *loader.BuiltinSymbol, e *loader.EditorSnapshot, ids Bindings) error {
-	ctx := GraphCtx{Idx: idx, BS: bs}
+	ctx := GraphCtx{Idx: idx, Opcodes: idx.opcodes(), Carriers: idx.Carriers, BS: bs}
 	classOf := func(typ syntax.SourceType) string {
 		if key := ctx.entityReturnClass(typ, e); key != "" {
 			return key

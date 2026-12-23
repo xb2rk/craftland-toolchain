@@ -3,7 +3,6 @@ package bind
 // Type semantics shared by lowering, casts and control flow.
 
 import (
-	"craftland/compiler/internal/carrier"
 	wire "craftland/compiler/internal/compwire"
 	"craftland/compiler/internal/syntax"
 )
@@ -13,7 +12,7 @@ import (
 // type (enum, nominal, alias, tuple, collection, entity, object) uses an
 // empty VarValue as its zero.
 func (c *GraphCtx) isKnownType(file, typ string) bool {
-	if carrier.Table.IsValueCarrier(typ) {
+	if c.carriers().IsValueCarrier(typ) {
 		return true
 	}
 	if typ == "object" || isEntity(typ) {
@@ -48,7 +47,7 @@ func (c *GraphCtx) scalarCarrier(file, typ string) string {
 	seen := map[string]bool{}
 	for typ != "" && !seen[typ] {
 		seen[typ] = true
-		if carrier.Table.IsValueCarrier(typ) {
+		if c.carriers().IsValueCarrier(typ) {
 			return typ
 		}
 		if base := c.enumElement(file, typ); base != "" {

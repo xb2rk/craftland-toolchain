@@ -43,12 +43,12 @@ func BindStockReceiverTypes(graphs map[string]*wire.Msg, ids Bindings, seed uint
 	for _, g := range graphs {
 		err := WalkCallers(g, "Graph", func(f *wire.Msg) error {
 			op, _ := wire.MsgVar(f, wire.FuncCallerFieldType)
-			if op != OpGlobalEntity && op != OpThisEntity {
+			if op != DefaultOpcodeTable().GlobalEntity && op != DefaultOpcodeTable().ThisEntity {
 				return nil
 			}
 			bk := ReceiverBindingKey(false)
 			label, key := "Invoke ThisEntity", bk.Name
-			if op == OpGlobalEntity {
+			if op == DefaultOpcodeTable().GlobalEntity {
 				bk = ReceiverBindingKey(true)
 				label, key = "Invoke GetGlobalEntity", bk.Name
 			}

@@ -9,6 +9,8 @@ import (
 	"craftland/compiler/contract"
 	"craftland/compiler/internal/alloc"
 	"craftland/compiler/internal/bind"
+	"craftland/compiler/internal/carrier"
+	wire "craftland/compiler/internal/compwire"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/emit"
 	"craftland/compiler/internal/generation"
@@ -120,6 +122,9 @@ type PinnedInputs struct {
 	// Indexing and emit consume its bytes; nil means the compile path
 	// loads a Manager itself (unpinned legacy flow).
 	Source *source.Manager
+	// Opcodes/Carriers are the descriptor-fed generation tables.
+	Opcodes  bind.OpcodeTable
+	Carriers *carrier.Registry
 }
 
 // PinInputs harvests editor/builtin/roles for already-verified inputs
@@ -181,7 +186,20 @@ func (b *Backend) pinFromContext(ctx context.Context, in contract.PreparedInputs
 	if err != nil {
 		return nil, err
 	}
-	return &PinnedInputs{GenCtx: genCtx, Descriptor: d, Registry: registry, Editor: editor, Builtin: bs, Roles: roles, Source: mgr}, nil
+	opcodes, err := bind.OpcodesForDescriptor(d)
+	if err != nil {
+		return nil, err
+	}
+	carriers, err := carrier.ForDescriptor(d)
+	if err != nil {
+		return nil, err
+	}
+	if d.WireSchema != "" {
+		if err := wire.UseWireSchema(d.WireSchema); err != nil {
+			return nil, err
+		}
+	}
+	return &PinnedInputs{GenCtx: genCtx, Descriptor: d, Registry: registry, Editor: editor, Builtin: bs, Roles: roles, Source: mgr, Opcodes: opcodes, Carriers: carriers}, nil
 }
 
 // L2GraphCacheStats is the exported counter snapshot for tests.
@@ -272,8 +290,11 @@ func (b *Backend) compile(ctx context.Context, in contract.PreparedInputs, opts 
 	var editor *loader.EditorSnapshot
 	var bs *loader.BuiltinSymbol
 	var roles map[uint64]generation.OperandRole
+	var opcodes bind.OpcodeTable
+	var carriers *carrier.Registry
 	if pinned != nil {
 		genCtx, d, editor, bs, roles = pinned.GenCtx, pinned.Descriptor, pinned.Editor, pinned.Builtin, pinned.Roles
+		opcodes, carriers = pinned.Opcodes, pinned.Carriers
 		if pinned.Registry != nil {
 			registry = pinned.Registry
 		}
@@ -311,6 +332,7 @@ func (b *Backend) compile(ctx context.Context, in contract.PreparedInputs, opts 
 			return fail(perr, nil)
 		}
 		editor, bs, roles = loaded.Editor, loaded.Builtin, loaded.Roles
+		opcodes, carriers = loaded.Opcodes, loaded.Carriers
 	}
 	var mgr *source.Manager
 	if pinned != nil {
@@ -322,6 +344,8 @@ func (b *Backend) compile(ctx context.Context, in contract.PreparedInputs, opts 
 	}
 	start = profile.Start()
 	bi := bindIndexOf(idx)
+	bi.Opcodes = opcodes
+	bi.Carriers = carriers
 	bi.Declarations = bind.NewDeclarationRegistry(&idx.ProjectIndex, bs, editor)
 	var readSource func(rel string) ([]byte, string, bool)
 	if mgr != nil {
@@ -333,7 +357,7 @@ func (b *Backend) compile(ctx context.Context, in contract.PreparedInputs, opts 
 			return f.Bytes, f.Digest, true
 		}
 	}
-	bundle, err := emit.GenerateBundle(emit.BundleInput{Ctx: ctx, Index: bi, Profile: profile, Root: in.AssetsDir, BS: bs, Editor: editor, Roles: roles, Registry: registry, Debug: in.Debug, Workers: workers, Identity: identity, GraphCache: graphCacheInterface(graphCache), ReadSource: readSource})
+	bundle, err := emit.GenerateBundle(emit.BundleInput{Ctx: ctx, Index: bi, Profile: profile, Root: in.AssetsDir, BS: bs, Editor: editor, Roles: roles, Registry: registry, Debug: in.Debug, Workers: workers, Identity: identity, GraphCache: graphCacheInterface(graphCache), ReadSource: readSource, Opcodes: opcodes, Carriers: carriers})
 	profile.Record("generateBundle", start)
 	if err != nil {
 		return fail(err, nil)
@@ -382,6 +406,7 @@ func (b *Backend) compile(ctx context.Context, in contract.PreparedInputs, opts 
 		Files: files, Identity: identity, Proof: proof,
 		Context: editor.Profile, EditorGenDir: in.EditorGenDir, Editor: editorDecl,
 		Workers: workers,
+		Opcodes: d.Opcodes,
 	})
 	profile.Record("validate", start)
 	out := contract.VerifiedBundle{

@@ -3,7 +3,6 @@ package bind
 // Casts, assignability and collection type helpers.
 
 import (
-	"craftland/compiler/internal/carrier"
 	irpkg "craftland/compiler/internal/ir"
 	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/syntax"
@@ -54,7 +53,7 @@ func (c *GraphCtx) bindLiteralCast(value irpkg.TypedOperand, target syntax.Sourc
 		// A constant in a different carrier reads the target carrier
 		// slot, which holds its zero value (verified in stock dumps
 		// for string/bool/int targets, audit E-021).
-		value.Literal = carrier.Table.ZeroLiteral(c.scalarCarrier(target.File, target.Text))
+		value.Literal = c.carriers().ZeroLiteral(c.scalarCarrier(target.File, target.Text))
 	default:
 		return irpkg.TypedOperand{}, false
 	}
@@ -71,7 +70,7 @@ func (c *GraphCtx) isBigFloatType(file, typ string) bool {
 }
 
 func (c *GraphCtx) runtimeCastTarget(target syntax.SourceType) bool {
-	if carrier.Table.IsRuntimeCast(target.Text) {
+	if c.carriers().IsRuntimeCast(target.Text) {
 		return true
 	}
 	if _, _, _, ok := target.Collection(); ok {

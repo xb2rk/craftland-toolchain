@@ -14,7 +14,7 @@ import (
 )
 
 func (c *GraphCtx) lowerFunction(f *irpkg.FunctionIR) *wire.Msg {
-	fc := wire.Caller(f.Pos, f.Name, OpCodeBlock, nil, c.lowerBlock(f.Body))
+	fc := wire.Caller(f.Pos, f.Name, c.Opcodes.CodeBlock, nil, c.lowerBlock(f.Body))
 	c.lowerParams(fc, f.Params, f.ParamIDs)
 	if f.EventID != nil {
 		return wire.NewMsg(map[int][]any{1: wire.V64(*f.EventID), 2: wire.Sub(fc)})
@@ -65,7 +65,7 @@ func (c *GraphCtx) LowerOperand(op irpkg.TypedOperand) *wire.Msg {
 	case op.OutName != "":
 		return wire.VarValueString(op.Position)
 	case op.Symbol.Kind != 0:
-		return wire.FuncVal(lowerRead(op.Position, op.Symbol))
+		return wire.FuncVal(lowerRead(op.Position, op.Symbol, c.Opcodes))
 	case op.Property != nil:
 		if lowered := c.lowerPropertyRead(*op.Property); lowered != nil {
 			return wire.FuncVal(lowered)
@@ -124,7 +124,7 @@ func (c *GraphCtx) LowerOperand(op irpkg.TypedOperand) *wire.Msg {
 	case op.GraphRef != "":
 		return wire.VarValueString(op.GraphRef)
 	case op.Enum != nil:
-		return EnumWireValue(*op.Enum, op.EnumBase, c.enumBoxed(op))
+		return EnumWireValue(*op.Enum, op.EnumBase, c.enumBoxed(op), c.carriers())
 	case op.Entity != "":
 		return wire.FuncVal(c.runtimeEntity(op.Entity, op.Position))
 	case op.Operator != nil:
@@ -144,7 +144,7 @@ func (c *GraphCtx) LowerOperand(op irpkg.TypedOperand) *wire.Msg {
 // the builtin int64-backed identity types Type/EventID/Property
 // (resolved from the pinned mirror, not from the element name).
 func (c *GraphCtx) enumBoxed(op irpkg.TypedOperand) bool {
-	if carrier.Table.IsBoxedInt64(c.scalarCarrier(op.Source.File, op.EnumBase)) {
+	if c.carriers().IsBoxedInt64(c.scalarCarrier(op.Source.File, op.EnumBase)) {
 		return true
 	}
 	if c.BS == nil {
@@ -158,9 +158,9 @@ func (c *GraphCtx) enumBoxed(op irpkg.TypedOperand) bool {
 		id == c.BS.TypesByName["Property"]
 }
 
-func EnumWireValue(v alloc.EnumValue, element string, boxed bool) *wire.Msg {
+func EnumWireValue(v alloc.EnumValue, element string, boxed bool, carriers *carrier.Registry) *wire.Msg {
 	if v.Literal != "" {
-		return carrier.Table.EncodeLiteral(v.Literal, v.Carrier)
+		return carriersOrDefault(carriers).EncodeLiteral(v.Literal, v.Carrier)
 	}
 	if v.IsString {
 		if isEntity(element) {
@@ -217,21 +217,21 @@ func (c *GraphCtx) lowerCall(ir irpkg.CallIR) *wire.Msg {
 	switch {
 	case f.Builtin:
 	case ir.Indirect != nil:
-		op = OpInvokeFunctionValue
+		op = c.Opcodes.InvokeFunctionValue
 		if ir.Mode == irpkg.CallStart {
-			op = OpStartFunctionValue
+			op = c.Opcodes.StartFunctionValue
 		}
 		operands = []*wire.Msg{receiver, wire.ListVal(args)}
 	case f.GraphID != "":
-		op = OpInvokeGraphFunc
+		op = c.Opcodes.InvokeGraphFunc
 		if ir.Mode == irpkg.CallStart {
-			op = OpStartGraphFunc
+			op = c.Opcodes.StartGraphFunc
 		}
 		operands = []*wire.Msg{receiver, wire.VarValueString(f.GraphID), wire.VarValueString(f.Position), wire.ListVal(args)}
 	default:
-		op = OpInvokeLocalFunc
+		op = c.Opcodes.InvokeLocalFunc
 		if ir.Mode == irpkg.CallStart {
-			op = OpInvokeLocalFuncAsync
+			op = c.Opcodes.InvokeLocalFuncAsync
 		}
 		operands = []*wire.Msg{wire.VarValueString(f.Position), wire.ListVal(args)}
 	}
@@ -279,7 +279,7 @@ func (c *GraphCtx) bindStatementCall(cs *syntax.Node) *irpkg.CallIR {
 // literalVarValue converts literal text to a VarValue for field defaults
 // (shared with emit.go defaults where shapes overlap).
 func literalVarValue(text, typeText string, c *GraphCtx) *wire.Msg {
-	v := carrier.Table.EncodeLiteral(text, typeText)
+	v := c.carriers().EncodeLiteral(text, typeText)
 	if v == nil && strings.TrimSpace(text) != "" {
 		c.unres("literal:" + strings.TrimSpace(text))
 	}

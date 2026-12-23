@@ -249,7 +249,7 @@ func (c *GraphCtx) lowerMap(entries []irpkg.MapEntry) *wire.Msg {
 // A local setter retains both the numeric slot and the declaration's
 // debug identity. Modes are the same as project-property setters.
 func (c *GraphCtx) lowerValueWrite(target irpkg.ValueSymbol, pos string, v irpkg.TypedOperand, assignment string) *wire.Msg {
-	mode, ok := propertyAssignmentMode(target.Typ, assignment)
+	mode, ok := propertyAssignmentMode(target.Typ, assignment, c.Opcodes)
 	if !ok || !c.assignmentCompatibleAt(target.Source.File, target.Typ, v) {
 		c.unres("value-Write:" + pos + ":" + target.Name + ":" + target.Typ + assignment + v.Typ)
 		return nil
@@ -259,11 +259,11 @@ func (c *GraphCtx) lowerValueWrite(target irpkg.ValueSymbol, pos string, v irpkg
 		return nil
 	}
 	if target.Kind == irpkg.LocalSlot {
-		return statementCaller(pos, "Invoke SetLocalVarByIndex", OpSetLocalVarByIndex, []*wire.Msg{
+		return statementCaller(pos, "Invoke SetLocalVarByIndex", c.Opcodes.SetLocalVarByIndex, []*wire.Msg{
 			wire.VarValueInt(int64(target.Slot)), rhs, wire.VarValueInt(mode), wire.VarValueString(target.Position),
 		}, nil)
 	}
-	return statementCaller(pos, "Invoke SetSelfGraphProperty", OpSetSelfGraphProperty, []*wire.Msg{
+	return statementCaller(pos, "Invoke SetSelfGraphProperty", c.Opcodes.SetSelfGraphProperty, []*wire.Msg{
 		wire.VarValueString(target.Position), rhs, wire.VarValueInt(mode),
 	}, nil)
 }

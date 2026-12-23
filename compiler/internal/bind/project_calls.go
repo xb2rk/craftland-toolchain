@@ -137,9 +137,9 @@ func (c *GraphCtx) bindGraphField(n *syntax.Node) (irpkg.GraphFieldIR, bool) {
 }
 
 func (c *GraphCtx) runtimeEntity(name, pos string) *wire.Msg {
-	op, label := OpThisEntity, "Invoke ThisEntity"
+	op, label := c.Opcodes.ThisEntity, "Invoke ThisEntity"
 	if name == "globalEntity" {
-		op, label = OpGlobalEntity, "Invoke GetGlobalEntity"
+		op, label = c.Opcodes.GlobalEntity, "Invoke GetGlobalEntity"
 	}
 	f := wire.Caller(pos, label, op, nil, nil)
 	if c.Editor != nil {
@@ -158,7 +158,7 @@ func (c *GraphCtx) lowerGraphField(field irpkg.GraphFieldIR) *wire.Msg {
 	if field.Receiver != nil {
 		pos = field.SelectorPosition
 	}
-	return wire.Caller(pos, "Invoke GetGraphProperty", OpGetGraphField, args, nil)
+	return wire.Caller(pos, "Invoke GetGraphProperty", c.Opcodes.GetGraphField, args, nil)
 }
 
 func (c *GraphCtx) lowerGraphFieldWrite(field irpkg.GraphFieldIR, v irpkg.TypedOperand, assignment string) *wire.Msg {
@@ -168,7 +168,7 @@ func (c *GraphCtx) lowerGraphFieldWrite(field irpkg.GraphFieldIR, v irpkg.TypedO
 		return c.lowerValueWrite(irpkg.ValueSymbol{Kind: irpkg.GraphField, Name: field.Member, Typ: field.Typ,
 			Position: field.Position, Source: field.Source}, field.QualifierPosition, v, assignment)
 	}
-	mode, ok := propertyAssignmentMode(field.Typ, assignment)
+	mode, ok := propertyAssignmentMode(field.Typ, assignment, c.Opcodes)
 	if field.External || !ok || !c.assignmentCompatibleAt(field.Source.File, field.Typ, v) {
 		c.unres("graph-field-write:" + field.Member)
 		return nil
@@ -182,7 +182,7 @@ func (c *GraphCtx) lowerGraphFieldWrite(field irpkg.GraphFieldIR, v irpkg.TypedO
 		return nil
 	}
 	args = append(args, rhs, wire.VarValueInt(mode))
-	return statementCaller(field.QualifierPosition, "Invoke SetGraphProperty", OpSetGraphField, args, nil)
+	return statementCaller(field.QualifierPosition, "Invoke SetGraphProperty", c.Opcodes.SetGraphField, args, nil)
 }
 
 func (c *GraphCtx) fieldAddress(field irpkg.GraphFieldIR, pos string) []*wire.Msg {
@@ -200,11 +200,11 @@ func (c *GraphCtx) graphReceiver(receiver *irpkg.TypedOperand, pos string) *wire
 	return wire.FuncVal(c.runtimeEntity("globalEntity", pos))
 }
 
-func propertyAssignmentMode(typ, assignment string) (int64, bool) {
+func propertyAssignmentMode(typ, assignment string, opcodes OpcodeTable) (int64, bool) {
 	if assignment == "=" {
 		return 0, true
 	}
-	op := binaryOperators[strings.TrimSuffix(assignment, "=")]
+	op := binaryOpWithTable(opcodes, strings.TrimSuffix(assignment, "="))
 	return op.Selector, strings.HasSuffix(assignment, "=") &&
-		(op.Op == OpArithmetic && (typ == "int" || typ == "int64" || typ == "float" || typ == "Number" || typ == "BigFloat") || op.Op == OpBitwiseCommon && typ == "int")
+		(op.Op == opcodes.Arithmetic && (typ == "int" || typ == "int64" || typ == "float" || typ == "Number" || typ == "BigFloat") || op.Op == opcodes.BitwiseCommon && typ == "int")
 }

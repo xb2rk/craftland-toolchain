@@ -70,6 +70,10 @@ func optionsFor(s validState, files map[string][]byte) validate.Options {
 	return validate.Options{
 		Files: files, Identity: s.identity, Proof: contract.ProofFor(s.identity, files),
 		Context: s.ctx, EditorGenDir: s.editorGen,
+		Opcodes: map[string]uint64{
+			"InvokeGraphFunc": 1012, "StartGraphFunc": 1013,
+			"SetGraphField": 2002, "GetGraphField": 2003, "GlobalEntity": 10002,
+		},
 	}
 }
 

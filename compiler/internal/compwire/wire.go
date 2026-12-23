@@ -11,7 +11,10 @@ package compwire
 import (
 	"bytes"
 	"encoding/binary"
+	"fmt"
 	"sort"
+	"sync"
+	"sync/atomic"
 )
 
 // ---------- generic protobuf wire layer (order-preserving) ----------
@@ -215,6 +218,62 @@ var Schemas = map[string]map[int]FSpec{
 	},
 }
 
+// Wire-schema registry by descriptor WireSchema ID. The OB56 table
+// above is registered under "ob56-wire-1"; a reviewed descriptor
+// selects its table at session pin time (UseWireSchema). Unknown IDs
+// fail closed so a generation never silently decodes with the wrong
+// field layout. The active selection is process-wide process state:
+// the compiler is one-shot per process, and tests pin it explicitly.
+// (R6 threads the schema through calls properly if daemons ever need
+// two generations in one process.)
+var wireSchemas = map[string]map[string]map[int]FSpec{}
+var wireSchemasMu sync.RWMutex
+var activeWireSchema atomic.Value // string
+
+func init() {
+	wireSchemas["ob56-wire-1"] = Schemas
+	activeWireSchema.Store("ob56-wire-1")
+}
+
+// RegisterWireSchema registers (or replaces) the field table for one
+// wire-schema ID.
+func RegisterWireSchema(id string, table map[string]map[int]FSpec) {
+	wireSchemasMu.Lock()
+	defer wireSchemasMu.Unlock()
+	wireSchemas[id] = table
+}
+
+// UseWireSchema activates a registered schema ID. Unknown IDs are an
+// error: decoding with the wrong layout must never happen silently.
+func UseWireSchema(id string) error {
+	wireSchemasMu.RLock()
+	_, ok := wireSchemas[id]
+	wireSchemasMu.RUnlock()
+	if !ok {
+		return fmt.Errorf("compwire: unknown wire schema %q", id)
+	}
+	activeWireSchema.Store(id)
+	return nil
+}
+
+// ActiveWireSchema returns the currently selected schema ID.
+func ActiveWireSchema() string {
+	if v := activeWireSchema.Load(); v != nil {
+		return v.(string)
+	}
+	return "ob56-wire-1"
+}
+
+func activeSchemaTable() map[string]map[int]FSpec {
+	wireSchemasMu.RLock()
+	defer wireSchemasMu.RUnlock()
+	return wireSchemas[ActiveWireSchema()]
+}
+
+func schemaTable(name string) map[int]FSpec {
+	return activeSchemaTable()[name]
+}
+
 // Msg is a schema-decoded message: field number -> occurrences.
 // Values: uint64 (varint), string, []byte (fixed/opaque wire2), []uint64 (packed), *Msg.
 type Msg struct {
@@ -224,7 +283,7 @@ type Msg struct {
 
 // DecodeMsg decodes bytes into a Msg guided by Schemas for the named message type.
 func DecodeMsg(data []byte, schema string) *Msg {
-	sch := Schemas[schema]
+	sch := schemaTable(schema)
 	m := &Msg{V: map[int][]any{}}
 	for _, f := range ParseFields(data) {
 		spec, known := sch[f.Num]
@@ -248,7 +307,7 @@ func DecodeMsg(data []byte, schema string) *Msg {
 			}
 		case KMsg:
 			if f.Wire == 2 {
-				if _, ok := Schemas[spec.Sub]; ok {
+				if _, ok := activeSchemaTable()[spec.Sub]; ok {
 					v = DecodeMsg(f.Data, spec.Sub)
 				} else {
 					cp := append([]byte{}, f.Data...)
@@ -292,7 +351,7 @@ func unpackVarints(data []byte) []uint64 {
 
 // EncodeMsg serialises a Msg using Schemas; unknown fields are re-emitted verbatim.
 func EncodeMsg(m *Msg, schema string) []byte {
-	sch := Schemas[schema]
+	sch := schemaTable(schema)
 	type item struct {
 		num  int
 		wire int

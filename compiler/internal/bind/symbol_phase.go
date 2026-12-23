@@ -26,7 +26,7 @@ func ResolveBoundGraphTypes(bg *BoundGraph, al *alloc.Allocator, editor *loader.
 	if bg == nil || bg.Invalid {
 		return
 	}
-	c := &GraphCtx{Alloc: al, Editor: editor, BS: bs, Idx: idx, Unresolved: bg.Unresolved,
+	c := &GraphCtx{Alloc: al, Editor: editor, BS: bs, Idx: idx, Opcodes: idx.opcodes(), Carriers: idx.Carriers, Unresolved: bg.Unresolved,
 		UsedDerived: bg.Derived,
 		File:        bg.File, Display: displayPath(bg.File), Owner: bg.Decl.Name, Platform: bg.Platform}
 	for i := range bg.Fields {
@@ -52,7 +52,7 @@ func ResolveBoundGraphTypes(bg *BoundGraph, al *alloc.Allocator, editor *loader.
 // tuple/component field types before the type table is frozen, so
 // assembly emission can reference the same derived IDs stock uses.
 func PreInternAssemblyFieldTypes(idx *Index, al *alloc.Allocator, editor *loader.EditorSnapshot, bs *loader.BuiltinSymbol) {
-	ctx := &GraphCtx{Alloc: al, Editor: editor, BS: bs, Idx: idx}
+	ctx := &GraphCtx{Alloc: al, Editor: editor, BS: bs, Idx: idx, Opcodes: idx.opcodes(), Carriers: idx.Carriers}
 	for _, file := range idx.Order {
 		fi := idx.Files[file]
 		if fi == nil {
@@ -242,7 +242,7 @@ func (c *GraphCtx) resolveOperator(op irpkg.OperatorIR) {
 	if op.Concat {
 		return
 	}
-	if op.Binary.Op == OpArithmetic {
+	if op.Binary.Op == c.Opcodes.Arithmetic {
 		// lowerBinary resolves the Number carrier after both operands.
 		c.numberTypeID()
 	}

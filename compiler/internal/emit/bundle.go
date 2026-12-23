@@ -20,6 +20,7 @@ import (
 	"craftland/compiler/internal/alloc"
 	"craftland/compiler/internal/bind"
 	"craftland/compiler/internal/blobcodec"
+	"craftland/compiler/internal/carrier"
 	wire "craftland/compiler/internal/compwire"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/generation"
@@ -109,6 +110,11 @@ type BundleInput struct {
 	Workers    int
 	Identity   contract.BundleIdentity
 	GraphCache GraphCache
+	// Opcodes/Carriers are the generation tables from the dialect
+	// descriptor. Zero values fall back to embedded defaults so
+	// descriptor-less test harnesses keep compiling.
+	Opcodes  bind.OpcodeTable
+	Carriers *carrier.Registry
 	// ReadSource optionally supplies source bytes (and digest) for a
 	// graph whose parse tree was not retained by the index. The
 	// pipeline passes its single-read source.Manager here; emit never
@@ -142,6 +148,7 @@ func GenerateBundle(in BundleInput) (*Builder, error) {
 		graphBytes: map[string][]byte{}, assemblyBytes: map[string][]byte{},
 		manifest: newManifest(), Diagnostics: map[string]bool{},
 		root: root, sourceDigests: map[string]string{},
+		Opcodes: in.Opcodes,
 	}
 	profile.Record("allocate", start)
 	b.Alloc.Debug = debug
@@ -154,7 +161,7 @@ func GenerateBundle(in BundleInput) (*Builder, error) {
 	if err := b.Alloc.SetElementWitnesses(witnesses); err != nil {
 		return b, err
 	}
-	emit := &EmitCtx{Editor: b.Editor, Alloc: b.Alloc, Idx: idx, BS: bs, Unresolved: b.Diagnostics}
+	emit := &EmitCtx{Editor: b.Editor, Alloc: b.Alloc, Idx: idx, BS: bs, Unresolved: b.Diagnostics, Opcodes: in.Opcodes, Carriers: in.Carriers}
 	modules := map[string]bool{}
 	var elements = map[uint64]map[any]bool{}
 	imports := map[string][]string{}

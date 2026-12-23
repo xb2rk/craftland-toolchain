@@ -4,7 +4,10 @@ package compiler
 // Bind code calls the compwire forms directly after its move; emit
 // code keeps these established shapes.
 
-import wire "craftland/compiler/internal/compwire"
+import (
+	"craftland/compiler/internal/bind"
+	wire "craftland/compiler/internal/compwire"
+)
 
 func msg(fields map[int][]any) *wire.Msg { return wire.NewMsg(fields) }
 func strVal(s string) *wire.Msg          { return wire.VarValueString(s) }
@@ -26,6 +29,6 @@ func caller(idPos string, name string, typ uint64, params []*wire.Msg, subs []*w
 
 func statementCaller(pos, name string, op uint64, ops, body []*wire.Msg) *wire.Msg {
 	m := caller(pos, name, op, ops, body)
-	m.V[wire.FuncCallerFieldReturnType] = v64(retSub)
+	m.V[wire.FuncCallerFieldReturnType] = v64(bind.RetSub)
 	return m
 }

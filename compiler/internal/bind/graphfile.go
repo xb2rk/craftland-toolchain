@@ -180,7 +180,7 @@ func BindGraphFile(fi *syntax.FileIndex, root *syntax.Node, al *alloc.Allocator,
 	if platform == "" {
 		platform = "server"
 	}
-	c := &GraphCtx{Alloc: al, Editor: editor, BS: bs, Idx: idx, Unresolved: map[string]bool{}, Facts: alloc.NewFacts(),
+	c := &GraphCtx{Alloc: al, Editor: editor, BS: bs, Idx: idx, Opcodes: idx.opcodes(), Carriers: idx.Carriers, Unresolved: map[string]bool{}, Facts: alloc.NewFacts(),
 		UsedDerived: map[string]alloc.DerivedType{},
 		File:        fi.Path, Display: displayPath(fi.Path), Owner: gd.Name, Platform: platform,
 		FieldTypes: make(map[fieldTypeKey]syntax.SourceType)}
@@ -243,7 +243,7 @@ func LowerGraphFile(bg *BoundGraph, al *alloc.Allocator, editor *loader.EditorSn
 	if bg == nil || bg.Invalid {
 		return nil
 	}
-	c := &GraphCtx{Alloc: al, Editor: editor, BS: bs, Idx: idx, Unresolved: bg.Unresolved, Facts: bg.Facts,
+	c := &GraphCtx{Alloc: al, Editor: editor, BS: bs, Idx: idx, Opcodes: idx.opcodes(), Carriers: idx.Carriers, Unresolved: bg.Unresolved, Facts: bg.Facts,
 		UsedDerived:  bg.Derived,
 		TypeOperands: bg.TypeOperands,
 		File:         bg.File, Display: displayPath(bg.File), Owner: bg.Decl.Name, Platform: bg.Platform}
@@ -479,7 +479,7 @@ func (c *GraphCtx) lowerLocal(ir irpkg.LocalIR) *wire.Msg {
 	if declaration == "" {
 		declaration = ir.Pos
 	}
-	return statementCaller(ir.Pos, "Invoke DefLocalVar", OpDefLocalVar, []*wire.Msg{wire.VarValueString(declaration), value, typeOperand}, nil)
+	return statementCaller(ir.Pos, "Invoke DefLocalVar", c.Opcodes.DefLocalVar, []*wire.Msg{wire.VarValueString(declaration), value, typeOperand}, nil)
 }
 
 // Scalar defaults use the same carrier in named fields and local slots
@@ -523,7 +523,7 @@ func (c *GraphCtx) bindAssignment(lhs, rhs *syntax.Node, assignment string, unit
 			c.unres("Error_Readonly:" + property.Component + "." + property.Member + ":" + ir.Pos)
 			return nil
 		}
-		mode, allowed := propertyAssignmentMode(property.Source.Text, assignment)
+		mode, allowed := propertyAssignmentMode(property.Source.Text, assignment, c.Opcodes)
 		if property.Source.Text == "string" && assignment == "+=" && !unitStep {
 			// Rewritten to an explicit StrConcat below (stock
 			// StrConcatHeaderDecl), so no setter mode is needed.
@@ -661,12 +661,12 @@ func (c *GraphCtx) bindReturn(n *syntax.Node) *irpkg.TypedOperand {
 	return &irpkg.TypedOperand{IsNil: true}
 }
 
-func lowerRead(pos string, value irpkg.ValueSymbol) *wire.Msg {
+func lowerRead(pos string, value irpkg.ValueSymbol, opcodes OpcodeTable) *wire.Msg {
 	if value.Kind == irpkg.LocalSlot {
 		params := []*wire.Msg{wire.VarValueInt(int64(value.Slot)), wire.VarValueString(value.Position)}
-		return wire.Caller(pos, "Invoke GetLocalVarByIndex", OpGetLocalVarByIndex, params, nil)
+		return wire.Caller(pos, "Invoke GetLocalVarByIndex", opcodes.GetLocalVarByIndex, params, nil)
 	}
-	return wire.Caller(pos, "Invoke GetSelfGraphProperty", OpGetSelfGraphProperty, []*wire.Msg{wire.VarValueString(value.Position)}, nil)
+	return wire.Caller(pos, "Invoke GetSelfGraphProperty", opcodes.GetSelfGraphProperty, []*wire.Msg{wire.VarValueString(value.Position)}, nil)
 }
 
 func (c *GraphCtx) callTarget(lhs *syntax.Node) (callSyntax, bool) {
