@@ -14,6 +14,15 @@
 //
 // readFileSync is deliberately NOT wrapped: content caching would
 // serve stale bytes.
+//
+// RETIRED 2026-12-23 (removed from manifest; file kept dormant):
+// only NEGATIVE results are cached, and live measurement showed
+// 592 cache hits out of 128,903 existsSync calls (0.5%) while still
+// wrapping every fs mutator. The sync existsSync storm is dominated
+// by positive results and deliberately-excluded live paths
+// (assets/cache/temp/.meta), which this design may never cache — so
+// it cannot materially reduce renderer blocking. Re-enable only
+// with call-site tracing that identifies a hot negative-polling path.
 
 function freezeGuard(api: PatchmodApi): void {
   if (!api || api.ctx !== "renderer") return;
