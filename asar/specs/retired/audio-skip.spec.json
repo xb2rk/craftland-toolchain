@@ -1,7 +1,10 @@
 {
   "id": "audio-skip",
-  "title": "Skip audio reimport when source is older than cache snapshot and converted files exist (stock CheckCacheUpToDate hash mismatch otherwise deletes cache and reimports every open). Forced reimport path (a=true) unchanged.",
+  "title": "Skip audio reimport when source older than snapshot and outputs exist",
+  "description": "Caller-side skip in the EGD audio importer: when the source stamp was not newer than the .info cache snapshot and both converted files existed, skip reimport without calling destructive CheckCacheUpToDate. Forced reimport and source-newer cases unchanged.",
   "risk": "medium",
+  "retiredReason": "Converted to loader patchmod (cache-uptodate module wraps CheckCacheUpToDate at its sole definition); the caller-side static skip was a redundant duplicate once the definition-level fast-path was parity-proven (craftland-patcher APP-ASAR-REFACTOR-PLAN ASAR-P4, 2026-12-15).",
+  "retiredDate": "2026-12-15",
   "files": [
     {
       "path": "name:common~EGD",

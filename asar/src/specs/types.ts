@@ -19,7 +19,10 @@ export interface FileEntry {
 export interface Spec {
   format?: number;
   id: string;
+  /** Short name of the patch (one line). Long explanations go in `description`. */
   title: string;
+  /** What the patch does and why, plus what breaks or degrades when it is off. */
+  description?: string;
   risk: string;
   /** Lifecycle bucket, e.g. production | trial | probe | retired | generated. */
   status?: string;
@@ -31,6 +34,10 @@ export interface Spec {
   conflictsWith?: string[];
   /** Free-form evidence/doc pointers (paths or notes). */
   evidence?: string[];
+  /** Required for retired specs: why the patch was turned off, with evidence. */
+  retiredReason?: string;
+  /** Required for retired specs: retirement date (YYYY-MM-DD). */
+  retiredDate?: string;
   files: FileEntry[];
   /** Absolute source path, populated by the loader. */
   source?: string;
@@ -45,7 +52,12 @@ export interface PerSpec {
 
 export const MAX_SPEC_FORMAT = 1;
 
-/** ADR-004 rejected variants must never re-enter a production build. */
+/**
+ * ADR-004 rejected variants must never re-enter a production build:
+ * the cache-server family (permanently excluded), plus specs retired
+ * after live breakage (atlas-parallel sprite breakage, gif-png-material
+ * refuted premise, ui-compile-signature-skip HUD breakage).
+ */
 export const DENY_LIST: ReadonlySet<string> = new Set([
   "cache-server-v2",
   "cache-server",
@@ -53,6 +65,9 @@ export const DENY_LIST: ReadonlySet<string> = new Set([
   "cache-headers",
   "cache-diagnostic",
   "server-tuning",
+  "gif-png-material",
+  "atlas-parallel",
+  "ui-compile-signature-skip",
 ]);
 
 export function isAuxSpecFile(name: string): boolean {

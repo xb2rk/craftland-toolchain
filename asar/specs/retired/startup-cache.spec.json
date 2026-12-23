@@ -1,7 +1,10 @@
 {
   "id": "startup-cache",
-  "title": "Stat-validated RAM cache for app:// install files only (background.js protocol handler). Fixed v2: declare __sc in createScheme body (v1 assigned undeclared var and broke startup).",
+  "title": "Stat-validated RAM cache for app:// install files (static spec version)",
+  "description": "Static background.js protocol-handler patch: stat-validated RAM cache for app:// install files only. The v1 revision broke startup by assigning an undeclared variable; v2 declared it in the createScheme body.",
   "risk": "medium",
+  "retiredReason": "Converted to loader patchmod module startup-cache (bounded LRU in the main context, stat-validated). Static spec retired to avoid double-apply drift (craftland-patcher ASAR-P3, 2026-12-15).",
+  "retiredDate": "2026-12-15",
   "files": [
     {
       "path": "background.js",

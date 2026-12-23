@@ -1,7 +1,10 @@
 {
   "id": "server-tuning",
-  "title": "Cache-server keep-alive timeouts (avoid connection churn between bursts)",
+  "title": "Cache-server keep-alive timeout tuning",
+  "description": "Cache-server keep-alive timeouts (avoid connection churn between bursts).",
   "risk": "low",
+  "retiredReason": "ADR-004 rejected variant (cache-server keep-alive tuning); deny-listed with the cache-server family. Never revive without a new ADR.",
+  "retiredDate": "2026-12-15",
   "files": [
     {
       "path": "background.js",

@@ -1,7 +1,10 @@
 {
   "id": "cache-ram",
-  "title": "Cache-server RAM cache (TTL 60s, Cache-only)",
+  "title": "RAM cache (TTL 60s) for cache-server file responses",
+  "description": "Cache-server RAM cache (TTL 60s, cache-only file responses).",
   "risk": "medium",
+  "retiredReason": "Cache-server family permanently excluded for project files by ADR-004 (deny-listed in the builder); replaced by bounded runtime modules (startup-cache, cache-uptodate). Never revive without a new ADR.",
+  "retiredDate": "2026-12-15",
   "files": [
     {
       "path": "background.js",

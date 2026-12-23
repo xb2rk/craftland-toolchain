@@ -1,7 +1,10 @@
 {
   "id": "cache-server",
-  "title": "background.js: RAM cache __cc TTL 60s + immutable header; exclude /ld/ /cache/ /temp/ /packages/ from RAM, /atlas/ from immutable",
+  "title": "Cache-server v1: RAM cache + immutable headers in background.js",
+  "description": "background.js RAM cache (__cc, TTL 60s) + immutable header for cache-server responses; excludes /ld/ /cache/ /temp/ /packages/ from RAM and /atlas/ from immutable.",
   "risk": "medium",
+  "retiredReason": "Cache-server family permanently excluded for project files by ADR-004 (deny-listed in the builder); replaced by bounded runtime modules (startup-cache, cache-uptodate). Never revive without a new ADR.",
+  "retiredDate": "2026-12-15",
   "files": [
     {
       "path": "background.js",

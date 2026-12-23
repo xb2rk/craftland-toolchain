@@ -1,7 +1,10 @@
 {
   "id": "cache-server-v2",
-  "title": "Cache-server v2: stat-validated RAM cache + conditional GET (ETag/304, no immutable)",
+  "title": "Cache-server v2: stat-validated RAM cache + conditional GET",
+  "description": "Cache-server v2: stat-validated RAM cache + conditional GET (ETag/304, no immutable) for cache-served files.",
   "risk": "medium",
+  "retiredReason": "Cache-server family permanently excluded for project files by ADR-004 (deny-listed in the builder); replaced by bounded runtime modules (startup-cache, cache-uptodate). Never revive without a new ADR.",
+  "retiredDate": "2026-12-15",
   "files": [
     {
       "path": "background.js",

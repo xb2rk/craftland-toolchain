@@ -1,9 +1,12 @@
 {
   "id": "sig-probe",
-  "title": "Trial probe: log signature-skip hit/miss with segment lengths to TEMP/fc-sig-probe.log. Trial only, never production.",
+  "title": "Probe logging signature-skip hit/miss segment lengths (diagnostic only)",
+  "description": "Logged ui-compile-signature-skip hit/miss decisions with segment lengths to TEMP/fc-sig-probe.log. Trial probe, never production.",
   "risk": "low",
   "status": "trial",
   "kind": "static-text",
+  "retiredReason": "Probe for ui-compile-signature-skip; retired the same day after that spec caused live HUD breakage on PlantsVsZombiesFCC. Its anchors target the retired spec's output text and can no longer apply.",
+  "retiredDate": "2026-12-23",
   "dependsOn": ["ui-compile-signature-skip", "trial-timing"],
   "files": [
     {
