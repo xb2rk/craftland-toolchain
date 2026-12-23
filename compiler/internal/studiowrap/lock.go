@@ -2,30 +2,32 @@ package studiowrap
 
 import (
 	"context"
-	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"craftland/compiler/internal/filelock"
 )
 
-// projectLock is a heartbeat-refreshed file lock. The holder touches the file
-// mtime periodically so a live long compile is never mistaken for an orphan;
-// stale locks are reclaimed only after staleAfter without a heartbeat.
+// projectLock serializes builds for one project root. It is an OS advisory
+// lock on a handle held for the whole compile: the kernel releases it the
+// moment the process dies, so a killed compiler can never leave stale lock
+// state that later runs must wait out or reclaim by guessing from mtimes
+// and pids. The lock file is persistent (never deleted) and its pid line is
+// diagnostic only — it names the holder in timeout errors, never decides
+// correctness.
 type projectLock struct {
-	path  string
-	token string
-	stop  chan struct{}
-	done  chan struct{}
-	once  sync.Once
+	path string
+	lock *filelock.Lock
+	once sync.Once
 }
 
 func lockNameForPath(path string) string {
@@ -33,7 +35,7 @@ func lockNameForPath(path string) string {
 	return hex.EncodeToString(sum[:8]) + ".lock"
 }
 
-func acquireProjectLock(ctx context.Context, path string, timeout, staleAfter, poll time.Duration) (*projectLock, error) {
+func acquireProjectLock(ctx context.Context, path string, timeout, poll time.Duration) (*projectLock, error) {
 	if timeout <= 0 {
 		timeout = 10 * time.Minute
 	}
@@ -48,45 +50,19 @@ func acquireProjectLock(ctx context.Context, path string, timeout, staleAfter, p
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+		lk, err := filelock.Acquire(path)
 		if err == nil {
-			token := newLockToken()
-			_, writeErr := fmt.Fprintf(f, "token=%s\npid=%d\nstarted=%s\n",
-				token, os.Getpid(), time.Now().UTC().Format(time.RFC3339Nano))
-			closeErr := f.Close()
-			if writeErr != nil || closeErr != nil {
-				_ = os.Remove(path)
-				if writeErr != nil {
-					return nil, writeErr
-				}
-				return nil, closeErr
-			}
-			return startHeartbeat(path, token, staleAfter), nil
+			writeLockDiagnostic(lk)
+			return &projectLock{path: path, lock: lk}, nil
 		}
-		if !os.IsExist(err) && !existsFile(path) {
+		if !errors.Is(err, filelock.ErrBusy) {
 			return nil, err
 		}
-		if staleAfter > 0 {
-			if info, statErr := os.Stat(path); statErr == nil && !info.IsDir() {
-				stale := time.Since(info.ModTime()) > staleAfter
-				if !stale {
-					// Reclaim quickly when the owner PID is gone (common after killed/crashed compiler).
-					if pid, ok := readLockPID(path); ok && pid > 0 && pid != os.Getpid() && !pidAlive(pid) && time.Since(info.ModTime()) > 5*time.Second {
-						stale = true
-					}
-				}
-				if stale {
-					_ = os.Remove(path)
-					continue
-				}
-			}
-		}
 		if !time.Now().Before(deadline) {
-			return nil, fmt.Errorf("project lock busy: %s", filepath.Base(path))
+			return nil, lockBusyError(path, timeout)
 		}
-		remaining := time.Until(deadline)
 		wait := poll
-		if remaining < wait {
+		if remaining := time.Until(deadline); remaining < wait {
 			wait = remaining
 		}
 		timer := time.NewTimer(wait)
@@ -99,53 +75,33 @@ func acquireProjectLock(ctx context.Context, path string, timeout, staleAfter, p
 	}
 }
 
-func startHeartbeat(path, token string, staleAfter time.Duration) *projectLock {
-	interval := 10 * time.Second
-	if staleAfter > 0 {
-		if candidate := staleAfter / 3; candidate < interval {
-			interval = candidate
-		}
+func lockBusyError(path string, timeout time.Duration) error {
+	base := filepath.Base(path)
+	if pid, ok := readLockPID(path); ok && pid > 0 {
+		return fmt.Errorf("project lock busy: %s (held by pid %d, waited %s)", base, pid, timeout)
 	}
-	if interval < 10*time.Millisecond {
-		interval = 10 * time.Millisecond
-	}
-	lk := &projectLock{
-		path:  path,
-		token: token,
-		stop:  make(chan struct{}),
-		done:  make(chan struct{}),
-	}
-	go func() {
-		defer close(lk.done)
-		ticker := time.NewTicker(interval)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-lk.stop:
-				return
-			case now := <-ticker.C:
-				_ = os.Chtimes(path, now, now)
-			}
-		}
-	}()
-	return lk
+	return fmt.Errorf("project lock busy: %s (waited %s)", base, timeout)
 }
 
-func newLockToken() string {
-	var b [16]byte
-	if _, err := rand.Read(b[:]); err == nil {
-		return hex.EncodeToString(b[:])
-	}
-	return fmt.Sprintf("%d-%d", os.Getpid(), time.Now().UnixNano())
-}
-
-func existsFile(path string) bool {
-	info, err := os.Stat(path)
-	return err == nil && !info.IsDir()
+// writeLockDiagnostic records the holder pid for timeout messages. It is
+// best-effort and purely informational. The text starts at offset 1: on
+// Windows the locked first byte cannot be read through another handle, so
+// both the write (through the lock handle itself) and the read skip it.
+func writeLockDiagnostic(lk *filelock.Lock) {
+	diag := fmt.Sprintf("pid=%d\nstarted=%s\n", os.Getpid(), time.Now().UTC().Format(time.RFC3339Nano))
+	_, _ = lk.File().WriteAt([]byte(diag), 1)
 }
 
 func readLockPID(path string) (int, bool) {
-	b, err := os.ReadFile(path)
+	f, err := os.Open(path)
+	if err != nil {
+		return 0, false
+	}
+	defer f.Close()
+	if _, err := f.Seek(1, 0); err != nil {
+		return 0, false
+	}
+	b, err := io.ReadAll(f)
 	if err != nil {
 		return 0, false
 	}
@@ -159,48 +115,14 @@ func readLockPID(path string) (int, bool) {
 	return 0, false
 }
 
-func pidAlive(pid int) bool {
-	if pid <= 0 {
-		return false
-	}
-	if runtime.GOOS == "windows" {
-		out, err := exec.Command("tasklist", "/NH", "/FI", fmt.Sprintf("PID eq %d", pid)).Output()
-		if err != nil {
-			// If we can't tell, assume alive to avoid stealing a live lock.
-			return true
-		}
-		return strings.Contains(string(out), strconv.Itoa(pid))
-	}
-	proc, err := os.FindProcess(pid)
-	if err != nil {
-		return false
-	}
-	// On unix FindProcess succeeds even for dead pids; signal 0 is the real check.
-	err = proc.Signal(os.Signal(nil))
-	if err == nil {
-		return true
-	}
-	// If signaling nil is not supported, fall back to assuming alive.
-	return true
-}
-
 func (l *projectLock) Release() {
 	if l == nil {
 		return
 	}
 	l.once.Do(func() {
-		if l.stop != nil {
-			close(l.stop)
-			<-l.done
+		if l.lock != nil {
+			_ = l.lock.Release()
 		}
-		if l.token != "" {
-			if raw, err := os.ReadFile(l.path); err == nil {
-				if !strings.Contains(string(raw), "token="+l.token+"\n") {
-					return // lock was reclaimed and replaced; do not delete it
-				}
-			}
-		}
-		_ = os.Remove(l.path)
 	})
 }
 

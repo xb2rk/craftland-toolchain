@@ -26,18 +26,21 @@ import (
 )
 
 const (
-	entryFormat     = "craftland-cache-l3-v1"
-	metadataName    = "entry.json"
-	filesDirName    = "files"
-	stringCollName  = "StringCollection.json"
+	entryFormat    = "craftland-cache-l3-v1"
+	metadataName   = "entry.json"
+	filesDirName   = "files"
+	stringCollName = "StringCollection.json"
 	// Layout: <root>/v2/l3/<key[:2]>/<key>/...
-	l3DirName       = "v2/l3"
-	manifestName    = "ScriptManifest.json"
-	maxMetaSize     = 4 << 20
-	maxFileSize     = 512 << 20
+	l3DirName    = "v2/l3"
+	manifestName = "ScriptManifest.json"
+	maxMetaSize  = 4 << 20
+	maxFileSize  = 512 << 20
 	// Entries accessed recently are protected from prune so an in-flight
 	// restore or a just-written entry is never deleted underneath its user.
 	recentUseGrace = 5 * time.Minute
+	// Orphan staging dirs/temp files from killed writers are swept by
+	// Clean only once they are far older than any live write can be.
+	orphanMaxAge = time.Hour
 )
 
 // Store is an L3 bundle cache rooted at a directory.
@@ -79,46 +82,72 @@ var errCorruptEntry = errors.New("cache: corrupt entry")
 
 // Get looks up want in the producer namespace. A missing entry returns
 // (zero, false, nil). A corrupt or mismatched entry is removed and reported
-// as an error with hit=false.
+// as an error with hit=false. Reads are lock-free: published entries are
+// immutable (writers only ever rename a complete staging dir into place),
+// so a reader can never block behind — or be blocked by — a writer.
 func (s *Store) Get(want contract.BundleIdentity) (contract.VerifiedBundle, bool, error) {
 	dir, err := s.entryDir(want)
 	if err != nil {
 		return contract.VerifiedBundle{}, false, err
 	}
-	if _, err := os.Stat(dir); os.IsNotExist(err) {
-		return contract.VerifiedBundle{}, false, nil
-	}
-	release, err := s.lockEntry(dir)
-	if err != nil {
-		return contract.VerifiedBundle{}, false, err
-	}
-	defer release()
 	return restoreEntry(dir, want)
 }
 
-// restoreEntry runs under the entry lock. Only proof/format failures or a
-// missing part of an existing entry justify removing the published directory.
+// restoreEntry verifies and returns the published entry at dir, if any.
+// Only proof/format failures or a missing part of an existing entry justify
+// removing the published directory, and the removal is guarded by the
+// directory mtime captured before the read: if a writer replaced the entry
+// mid-read, the fresh entry is retried instead of being deleted.
 func restoreEntry(dir string, want contract.BundleIdentity) (contract.VerifiedBundle, bool, error) {
-	if _, err := os.Stat(dir); err != nil {
-		if os.IsNotExist(err) {
-			return contract.VerifiedBundle{}, false, nil
+	for attempt := 0; attempt < 2; attempt++ {
+		before, err := os.Stat(dir)
+		if err != nil {
+			if os.IsNotExist(err) {
+				return contract.VerifiedBundle{}, false, nil
+			}
+			return contract.VerifiedBundle{}, false, err
 		}
-		return contract.VerifiedBundle{}, false, err
-	}
-	bundle, err := loadEntry(dir, want)
-	if err != nil {
+		if !before.IsDir() {
+			_ = os.RemoveAll(dir)
+			return contract.VerifiedBundle{}, false, fmt.Errorf("%w %s: entry path is not a directory", errCorruptEntry, want.Key)
+		}
+		bundle, err := loadEntry(dir, want)
+		if err == nil {
+			now := time.Now()
+			_ = os.Chtimes(dir, now, now)
+			return bundle, true, nil
+		}
 		var ioErr *os.PathError
 		if errors.As(err, &ioErr) && !os.IsNotExist(err) {
 			return contract.VerifiedBundle{}, false, fmt.Errorf("cache: read entry %s: %w", want.Key, err)
 		}
-		if removeErr := os.RemoveAll(dir); removeErr != nil {
-			return contract.VerifiedBundle{}, false, fmt.Errorf("cache: remove corrupt entry %s (%v): %w", want.Key, err, removeErr)
+		if os.IsNotExist(err) {
+			// A part vanished mid-read: maintenance may be removing this
+			// entry right now (a clean miss), or a writer is replacing it.
+			if _, serr := os.Stat(dir); serr != nil {
+				if os.IsNotExist(serr) {
+					return contract.VerifiedBundle{}, false, nil
+				}
+				return contract.VerifiedBundle{}, false, fmt.Errorf("cache: read entry %s: %w", want.Key, err)
+			}
 		}
+		cur, serr := os.Stat(dir)
+		if serr != nil {
+			if os.IsNotExist(serr) {
+				return contract.VerifiedBundle{}, false, nil
+			}
+			return contract.VerifiedBundle{}, false, fmt.Errorf("cache: remove corrupt entry %s (%v): %w", want.Key, err, serr)
+		}
+		if !cur.ModTime().Equal(before.ModTime()) && attempt == 0 {
+			continue // replaced mid-read; retry against the fresh entry
+		}
+		// Best-effort: a concurrent reader/writer may hold handles under the
+		// dir (Windows denies the unlink then). The corrupt verdict stands
+		// either way; the next writer's commit loop clears any remainder.
+		_ = os.RemoveAll(dir)
 		return contract.VerifiedBundle{}, false, fmt.Errorf("%w %s: %w", errCorruptEntry, want.Key, err)
 	}
-	now := time.Now()
-	_ = os.Chtimes(dir, now, now)
-	return bundle, true, nil
+	return contract.VerifiedBundle{}, false, fmt.Errorf("%w %s: entry kept changing", errCorruptEntry, want.Key)
 }
 
 // Put stores a verified bundle atomically. Only bundles with a valid
@@ -135,11 +164,6 @@ func (s *Store) Put(bundle contract.VerifiedBundle) error {
 	if err != nil {
 		return err
 	}
-	release, err := s.lockEntry(dir)
-	if err != nil {
-		return err
-	}
-	defer release()
 	if _, hit, err := restoreEntry(dir, bundle.Identity); hit {
 		return nil
 	} else if err != nil && !errors.Is(err, errCorruptEntry) {
@@ -207,12 +231,37 @@ func (s *Store) Put(bundle contract.VerifiedBundle) error {
 		return err
 	}
 
-	if err := os.Rename(stage, dir); err != nil {
-		return err
+	// Publish lock-free: entries are immutable once renamed into place, so
+	// writers recheck at the commit point instead of holding a lock across
+	// the whole stage write. Concurrent publishers of the same identity
+	// race here; exactly one rename lands and the rest observe a valid hit
+	// on retry. Losing the race is success — the deferred cleanup discards
+	// the losing staging dir.
+	var renameErr error
+	for attempt := 0; attempt < 5; attempt++ {
+		_, hit, rerr := restoreEntry(dir, bundle.Identity)
+		if hit {
+			return nil
+		}
+		if rerr != nil && !errors.Is(rerr, errCorruptEntry) {
+			return rerr
+		}
+		if rerr != nil {
+			// Corrupt remainder (best-effort; a racing reader may deny the
+			// unlink on Windows, the next retry rechecks anyway).
+			_ = os.RemoveAll(dir)
+		}
+		if renameErr = os.Rename(stage, dir); renameErr == nil {
+			keepStage = true
+			_ = syncDir(parent)
+			return nil
+		}
+		time.Sleep(time.Duration(attempt+1) * 10 * time.Millisecond)
 	}
-	keepStage = true
-	_ = syncDir(parent)
-	return nil
+	if _, hit, _ := restoreEntry(dir, bundle.Identity); hit {
+		return nil
+	}
+	return fmt.Errorf("cache: publish entry %s: %w", bundle.Identity.Key, renameErr)
 }
 
 // Stats summarizes the L3 bundle store. Corrupt entries are counted by
@@ -301,8 +350,12 @@ func (s *Store) Stats() (Stats, error) {
 }
 
 // Clean removes every L3 bundle entry and returns how many entries and bytes
-// were removed. Locks, telemetry and unrelated cache layers are preserved.
+// were removed. Lock files, telemetry and unrelated cache layers are
+// preserved. It also sweeps orphaned staging dirs/temp files left by killed
+// writers once they are older than orphanMaxAge; the sweep is not counted in
+// the returned entry totals.
 func (s *Store) Clean() (removed int, freed int64, err error) {
+	s.sweepOrphans()
 	entries, err := s.entries()
 	if err != nil {
 		return 0, 0, err
@@ -318,6 +371,38 @@ func (s *Store) Clean() (removed int, freed int64, err error) {
 		}
 	}
 	return removed, freed, nil
+}
+
+// sweepOrphans deletes staging dirs and temp files matching the writer
+// naming schemes once they are older than orphanMaxAge. It is best-effort:
+// every error is ignored so maintenance can never fail on debris cleanup.
+func (s *Store) sweepOrphans() {
+	cutoff := time.Now().Add(-orphanMaxAge)
+	_ = filepath.WalkDir(s.root, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			if d != nil && d.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if path == s.root {
+			return nil
+		}
+		info, ierr := d.Info()
+		if ierr != nil || info.ModTime().After(cutoff) {
+			return nil
+		}
+		name := d.Name()
+		if d.IsDir() && strings.HasPrefix(name, ".stage-") {
+			_ = os.RemoveAll(path)
+			return filepath.SkipDir
+		}
+		if !d.IsDir() && strings.HasSuffix(name, ".tmp") &&
+			(strings.HasPrefix(name, ".cache-") || strings.HasPrefix(name, ".parse-")) {
+			_ = os.Remove(path)
+		}
+		return nil
+	})
 }
 
 // Prune removes oldest entries, skipping entries accessed within
@@ -362,14 +447,19 @@ func (s *Store) Prune(maxBytes int64) (removed int, freed int64, err error) {
 	return removed, freed, nil
 }
 
-// Maintenance shares the entry lock with readers and rechecks last use before
-// pruning an entry found by an earlier directory walk.
+// Maintenance try-locks the entry stripe and rechecks last use before
+// pruning an entry found by an earlier directory walk. A busy stripe means
+// a writer may be publishing that entry right now, so the entry is skipped
+// instead of blocking: maintenance must never hang behind a live compile.
 func (s *Store) removeEntry(entry cacheEntry, protectRecent bool) (reclaimed int64, deleted bool, err error) {
-	release, err := s.lockEntry(entry.dir)
+	lk, busy, err := s.tryLockEntry(entry.dir)
 	if err != nil {
 		return 0, false, err
 	}
-	defer release()
+	if busy {
+		return 0, false, nil
+	}
+	defer func() { _ = lk.Release() }()
 	info, err := os.Stat(entry.dir)
 	if os.IsNotExist(err) {
 		return entry.bytes, false, nil
@@ -436,8 +526,6 @@ func (s *Store) entryDir(id contract.BundleIdentity) (string, error) {
 	}
 	return filepath.Join(s.root, l3DirName, id.Key[:2], id.Key), nil
 }
-
-
 
 func safeSegment(s string) bool {
 	if s == "" || s == "." || s == ".." {

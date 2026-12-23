@@ -107,7 +107,7 @@ func TestRepoGuardsImportDAG(t *testing.T) {
 	const modulePath = "craftland/compiler"
 	allowed := map[string][]string{
 		modulePath + "/contract": {},
-		modulePath + "/cache":    {modulePath + "/contract", modulePath + "/internal/parallel"},
+		modulePath + "/cache":    {modulePath + "/contract", modulePath + "/internal/filelock", modulePath + "/internal/parallel"},
 		modulePath + "/backend": {
 			modulePath + "/contract",
 			modulePath + "/internal/alloc",
@@ -129,12 +129,14 @@ func TestRepoGuardsImportDAG(t *testing.T) {
 			modulePath + "/backend",
 			modulePath + "/cache",
 			modulePath + "/contract",
+			modulePath + "/internal/filelock",
 			modulePath + "/internal/parallel",
 		},
 		modulePath + "/cmd/fccache":       {modulePath + "/cache"},
 		modulePath + "/internal/compwire": {},
 		modulePath + "/internal/pathutil": {},
 		modulePath + "/internal/parallel": {},
+		modulePath + "/internal/filelock": {},
 		modulePath + "/internal/syntax": {
 			modulePath + "/internal/parser/antlr",
 			modulePath + "/internal/parser/gen",

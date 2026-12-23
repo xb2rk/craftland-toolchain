@@ -38,22 +38,21 @@ type StockRunner interface {
 
 // Config overrides runtime dependencies. Zero fields use production defaults.
 type Config struct {
-	Args           []string
-	Cwd            string
-	ExeDir         string
-	Getenv         func(string) string
-	Stdout         io.Writer
-	Stderr         io.Writer
-	StockPath      string
-	CacheRoot      string
-	TelemetryPath  string
-	Workers        int
-	LockTimeout    time.Duration
-	LockStaleAfter time.Duration
-	LockPoll       time.Duration
-	Compiler       Compiler
-	Runner         StockRunner
-	Now            func() time.Time
+	Args          []string
+	Cwd           string
+	ExeDir        string
+	Getenv        func(string) string
+	Stdout        io.Writer
+	Stderr        io.Writer
+	StockPath     string
+	CacheRoot     string
+	TelemetryPath string
+	Workers       int
+	LockTimeout   time.Duration
+	LockPoll      time.Duration
+	Compiler      Compiler
+	Runner        StockRunner
+	Now           func() time.Time
 	// Compare compares a stock output directory with emitter bundle files at
 	// the canonical level. Zero uses the compiler's canonical comparator.
 	Compare func(backend.ParityRequest) (backend.ParityReport, error)
@@ -330,10 +329,6 @@ func Run(ctx context.Context, cfg Config) int {
 	if lockTimeout == 0 {
 		lockTimeout = 10 * time.Minute
 	}
-	staleAfter := cfg.LockStaleAfter
-	if staleAfter == 0 {
-		staleAfter = 2 * time.Minute
-	}
 	profileOn := cfg.Getenv("FC_WRAPPER_PROFILE") != ""
 	profileStart := time.Now()
 	profileLast := profileStart
@@ -346,7 +341,7 @@ func Run(ctx context.Context, cfg Config) int {
 		profileLast = now
 	}
 
-	lock, err := acquireProjectLock(ctx, lockPath, lockTimeout, staleAfter, cfg.LockPoll)
+	lock, err := acquireProjectLock(ctx, lockPath, lockTimeout, cfg.LockPoll)
 	if err != nil {
 		fmt.Fprintf(cfg.Stderr, "fcwrap: project lock: %v\n", err)
 		return finish("error", "lock:"+err.Error(), 1)
