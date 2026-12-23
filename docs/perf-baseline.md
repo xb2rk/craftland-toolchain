@@ -1,0 +1,40 @@
+# Perf Baseline — Core Rewrite (R0, 2026-12-23)
+
+Máy đo: AMD Ryzen 7 8745H, Windows. Mọi task R1–R7 so số của mình với file này;
+regression >5% không có lý do ghi trong commit là chặn merge. Cập nhật file này
+chỉ kèm lý do thay đổi baseline (đổi máy/đổi phương pháp).
+
+## Hermetic / pinned (benchtime=20x)
+
+| Benchmark | Thời gian | Alloc |
+|---|---|---|
+| `BenchmarkCompileHermeticMini` | ~4.8 ms/op | ~573 KB, ~5.6k allocs |
+| `BenchmarkSnapshotLoadHermetic` | ~1.74 ms/op | ~71 KB, ~340 allocs |
+| `BenchmarkIndexHermeticMiniNoCache` | ~0.67 ms/op | ~114 KB |
+| `BenchmarkIndexHermeticMiniParseCacheWarm` | ~0.98 ms/op | ~84 KB (warm chậm hơn parse lại ở file nhỏ) |
+| `BenchmarkCompilePinnedToolchainMini` (đường cũ `Backend.Compile`) | ~31 ms/op | ~5.5 MB, ~19.4k allocs |
+| `BenchmarkLoadBuiltinIndexPinnedCold` | ~84 ms/op | **~62 MB, ~456k allocs** |
+
+## Project thật (stock `.real.exe` khớp pin `3349e38d…108c`)
+
+Đo bằng `BenchmarkCompileProject` (`-benchtime=3x`, in-process, lặp `Backend.Compile`
+đường cũ với `CacheDir` dùng chung nên các vòng sau ấm L1/L2) và bằng binary dev
+`fccompiler` (`-workers 4`, đường Session) chạy process thật:
+
+| Project | Files `.fcg` | Bench in-process | Dev binary lạnh (cache mới) | Dev binary ấm L1/L2 |
+|---|---|---|---|---|
+| fish-it | 502 | 3.68 s/op (~2.93 GB allocs/op, ~24.2M allocs/op) | 7.38 s | 3.68 s |
+| PlantsVsZombiesFCC (PVZ) | 315 | **FAIL: 29 diagnostics `local-value`** | — | — |
+
+Ghi chú:
+
+- PVZ hiện không compile sạch trên EditorGen snapshot đang có trên đĩa (29 lỗi
+  `local-value`). Đây là parity gap có sẵn trước Core Rewrite; đích xử lý là R4
+  (bind viết lại). Không dùng PVZ làm project đo cho tới khi nó xanh trở lại —
+  khi đó bổ sung số PVZ vào bảng này trong cùng commit làm nó xanh.
+- Các project còn lại (Bee-Swarm, DigAPet, LethalRun, MazeTerror, stealapet…)
+  hiện thiếu `Temp/UGCLanguage/editorGen` trên đĩa (Studio sinh khi mở project),
+  nên chưa đo được bằng `BenchmarkCompileProject` cho tới khi được mở qua Studio
+  (bản copy) một lần.
+- Chênh lạnh/ấm ở fish-it ~3.7s là phần harvest toolchain + parse/index + ghi
+  cache lần đầu — đúng chi phí các task R2/R3/R6 nhắm tới.
