@@ -1,7 +1,10 @@
 {
   "id": "warn-off",
   "title": "Remove console.warn Send UpdateResourceByData in common~E and gameview",
+  "description": "Remove the console.warn(\"Send UpdateResourceByData to Unity\", ...) call in the common~E and gameview copies by replacing it with void 0 at the source.",
   "risk": "low",
+  "retiredReason": "Canonical implementation is the loader runtime module warn-off (manifest, renderer context), which wraps console.warn with the identical predicate and also covers the FE-rewrapped WARNING: form across every copy. Static spec retired to avoid double-apply drift between patch copies.",
+  "retiredDate": "2026-12-23",
   "files": [
     {
       "path": "chunk:6867",

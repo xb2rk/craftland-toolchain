@@ -1,6 +1,7 @@
 {
   "id": "trial-resource",
-  "title": "Profile prefab traversal, batch independent texture platforms and static collider conversion (OB56: EGD anchors in common~ chunk:2650; editorview/GD PVR-probe entries dropped - OB56 G writes a unique tmp suffix per call and already Ensures the cache dir, so the fcProbe path-suffix mechanism is unnecessary)",
+  "title": "Profile prefab traversal; batch texture platforms and static colliders",
+  "description": "Profile prefab traversal, batch independent texture platforms and static collider conversion (OB56: EGD anchors in common~ chunk:2650; editorview/GD PVR-probe entries dropped - OB56 G writes a unique tmp suffix per call and already Ensures the cache dir, so the fcProbe path-suffix mechanism is unnecessary)",
   "risk": "medium",
   "files": [
     {

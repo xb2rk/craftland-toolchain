@@ -1,6 +1,7 @@
 {
   "id": "log-noise",
   "title": "Filter log noise at source (MapLoadingProgress, Invalid gfile desc, Unity print); HandleLogMsg moved to loader log-method-filters",
+  "description": "Static at-source log filters (MapLoadingProgressNowait suppression, invalid-gfile description, Unity print). The HandleLogMsg repetition part moved to the loader runtime module log-method-filters (prototype wrap with the identical predicate, see asar/runtime/modules/log-method-filters.ts); this spec keeps the remaining source-level filters. Opt-in: not in the default active selection.",
   "risk": "low",
   "files": [
     {
