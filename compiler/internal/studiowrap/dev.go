@@ -45,7 +45,7 @@ func RunDev(args []string, getenv func(string) string, stdout, stderr io.Writer)
 	if cfg.kind == contract.InvocationPublish {
 		fmt.Fprintln(stderr, "fccompiler: warning: kind=publish on the dev path still emits with the toolchain backend (kind only enters bundle identity); for stock-direct publish use the Studio slot wrapper")
 	}
-	in, err := backend.LoadInputs(context.Background(), backend.LoadOptions{
+	session, err := backend.LoadSession(context.Background(), backend.LoadOptions{
 		ProjectID:           filepath.Base(cfg.root),
 		Kind:                cfg.kind,
 		Root:                cfg.root,
@@ -57,12 +57,13 @@ func RunDev(args []string, getenv func(string) string, stdout, stderr io.Writer)
 		Optimize:            cfg.optimize,
 		DialectID:           cfg.dialect,
 		DialectProfilesPath: cfg.profiles,
+		CacheDir:            cfg.cache,
 	})
 	if err != nil {
 		fmt.Fprintf(stderr, "fccompiler: %v\n", err)
 		return 1
 	}
-	bundle, err := backend.New().Compile(context.Background(), in, contract.CompileOptions{
+	bundle, err := session.Compile(context.Background(), contract.CompileOptions{
 		Workers:  cfg.workers,
 		CacheDir: cfg.cache,
 	})

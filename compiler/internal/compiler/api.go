@@ -71,7 +71,7 @@ func (e *CompileError) Error() string {
 
 // Compile implements contract.CompilerBackend.
 func (b *Backend) Compile(ctx context.Context, in contract.PreparedInputs, opts contract.CompileOptions) (contract.VerifiedBundle, error) {
-	return b.compile(ctx, in, opts, nil)
+	return b.compile(ctx, in, opts, nil, nil)
 }
 
 // ParitySourceData is the raw source snapshot CompileForParity hands
@@ -96,8 +96,87 @@ type ParitySourceData struct {
 // its own declaration registry, bindings and witnesses from that syntax.
 func (b *Backend) CompileForParity(ctx context.Context, in contract.PreparedInputs, opts contract.CompileOptions) (contract.VerifiedBundle, *ParitySourceData, error) {
 	var source *ParitySourceData
-	bundle, err := b.compile(ctx, in, opts, &source)
+	bundle, err := b.compile(ctx, in, opts, &source, nil)
 	return bundle, source, err
+}
+
+// PinnedInputs is a fully-harvested compile context: generation
+// context, descriptor, editor snapshot, builtin index and operand
+// roles, all loaded once at session creation. Compiling with pinned
+// inputs skips the snapshot re-verification reload — safety against
+// drift comes from the source Manager's immutable bytes plus the
+// wrapper's per-project lock, not from re-reading the toolchain.
+// The unpinned Compile path remains for callers that only hold
+// PreparedInputs (tests, dev CLI) and behaves exactly as before.
+type PinnedInputs struct {
+	GenCtx     *generation.Context
+	Descriptor *dialect.Descriptor
+	Registry   *dialect.Registry
+	Editor     *loader.EditorSnapshot
+	Builtin    *loader.BuiltinSymbol
+	Roles      map[uint64]generation.OperandRole
+}
+
+// PinInputs harvests editor/builtin/roles for already-verified inputs
+// and genCtx. Callers (backend.Session) verify the snapshot once at
+// load time, then pin everything here so Compile never re-reads the
+// toolchain or EditorGen.
+func (b *Backend) PinInputs(ctx context.Context, in contract.PreparedInputs, genCtx *generation.Context, d *dialect.Descriptor, registry *dialect.Registry, cacheDir string) (*PinnedInputs, error) {
+	var parseCache *incremental.ParseCache
+	if cacheDir != "" {
+		parseCache = incremental.OpenParseCache(cacheDir)
+	}
+	return b.pinFromContext(ctx, in, genCtx, d, registry, parseCache, nil)
+}
+
+// CompilePinned compiles with previously pinned inputs (see PinInputs).
+func (b *Backend) CompilePinned(ctx context.Context, in contract.PreparedInputs, opts contract.CompileOptions, pinned *PinnedInputs) (contract.VerifiedBundle, error) {
+	return b.compile(ctx, in, opts, nil, pinned)
+}
+
+// CompileForParityPinned is CompilePinned plus the parity source data.
+func (b *Backend) CompileForParityPinned(ctx context.Context, in contract.PreparedInputs, opts contract.CompileOptions, pinned *PinnedInputs) (contract.VerifiedBundle, *ParitySourceData, error) {
+	var source *ParitySourceData
+	bundle, err := b.compile(ctx, in, opts, &source, pinned)
+	return bundle, source, err
+}
+
+func (b *Backend) pinFromContext(ctx context.Context, in contract.PreparedInputs, genCtx *generation.Context, d *dialect.Descriptor, registry *dialect.Registry, parseCache *incremental.ParseCache, profile *emit.Profile) (*PinnedInputs, error) {
+	start := profile.Start()
+	editor, err := loader.LoadEditorSnapshot(genCtx, loader.EmitterContract{
+		TupleAssembly:   d.Features.TupleAssembly,
+		EnforcePlatform: d.Features.EnforcePlatform,
+		IndexedUpdate:   d.Features.IndexedUpdate,
+	}, in.EditorGenDir, parseCache.Sub("_editorgen"), loader.EditorGenKeySalt(in.EditorGenFiles))
+	profile.Record("loadEditor", start)
+	if err != nil {
+		return nil, err
+	}
+	if editor.Profile.ProfileHash != in.ProfileHash || editor.Profile.RegistryHash != in.RegistryHash {
+		return nil, fmt.Errorf("EditorGen pairing drifted from PreparedInputs")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	toolchainDir := in.ToolchainDir
+	if toolchainDir == "" {
+		toolchainDir = filepath.Dir(in.CompilerPath)
+	}
+	start = profile.Start()
+	bs, err := loadBuiltinIndexContext(ctx, toolchainDir, builtinCacheKey{
+		compilerHash:  in.CompilerHash,
+		librariesHash: in.LibrariesHash,
+		mirrorHash:    in.MirrorHash,
+	}, parseCache.Sub("_builtin"))
+	profile.Record("loadBuiltin", start)
+	if err != nil {
+		return nil, err
+	}
+	roles, err := emit.OperandRolesFor(bs, editor.Profile.Roles())
+	if err != nil {
+		return nil, err
+	}
+	return &PinnedInputs{GenCtx: genCtx, Descriptor: d, Registry: registry, Editor: editor, Builtin: bs, Roles: roles}, nil
 }
 
 // L2GraphCacheStats is the exported counter snapshot for tests.
@@ -133,7 +212,7 @@ func IndexPreparedSources(ctx context.Context, in contract.PreparedInputs, worke
 	return &idx.ProjectIndex, nil
 }
 
-func (b *Backend) compile(ctx context.Context, in contract.PreparedInputs, opts contract.CompileOptions, paritySource **ParitySourceData) (contract.VerifiedBundle, error) {
+func (b *Backend) compile(ctx context.Context, in contract.PreparedInputs, opts contract.CompileOptions, paritySource **ParitySourceData, pinned *PinnedInputs) (contract.VerifiedBundle, error) {
 	profile := emit.StartProfile()
 	defer profile.Report()
 	start := profile.Start()
@@ -164,26 +243,6 @@ func (b *Backend) compile(ctx context.Context, in contract.PreparedInputs, opts 
 			return fail(err, nil)
 		}
 	}
-	genCtx, err := snapshot.VerifyWithContextRegistryContext(ctx, in, registry)
-	profile.Record("verifySnapshot", start)
-	if err != nil {
-		return fail(err, nil)
-	}
-	var d *dialect.Descriptor
-	if registry != nil {
-		d, err = registry.DescriptorFor(genCtx.Profile)
-	} else {
-		d, err = dialect.DescriptorFor(genCtx.Profile)
-	}
-	if err != nil {
-		return fail(err, nil)
-	}
-	if d.ID != in.DialectID {
-		return fail(fmt.Errorf("dialect mismatch: inputs %q, toolchain %q", in.DialectID, d.ID), nil)
-	}
-	if genCtx.ProfileHash != in.ProfileHash || genCtx.RegistryHash != in.RegistryHash {
-		return fail(fmt.Errorf("toolchain registry/profile hash drifted from PreparedInputs"), nil)
-	}
 	workers := opts.Workers
 	if workers <= 0 {
 		workers = 1
@@ -199,39 +258,54 @@ func (b *Backend) compile(ctx context.Context, in contract.PreparedInputs, opts 
 		graphCache = incremental.OpenGraphCache(parseCache)
 	}
 
-	start = profile.Start()
-	editor, err := loader.LoadEditorSnapshot(genCtx, loader.EmitterContract{
-		TupleAssembly:   d.Features.TupleAssembly,
-		EnforcePlatform: d.Features.EnforcePlatform,
-		IndexedUpdate:   d.Features.IndexedUpdate,
-	}, in.EditorGenDir, parseCache.Sub("_editorgen"), loader.EditorGenKeySalt(in.EditorGenFiles))
-	profile.Record("loadEditor", start)
-	if err != nil {
-		return fail(err, nil)
-	}
-	if editor.Profile.ProfileHash != in.ProfileHash || editor.Profile.RegistryHash != in.RegistryHash {
-		return fail(fmt.Errorf("EditorGen pairing drifted from PreparedInputs"), nil)
-	}
-	if err := ctx.Err(); err != nil {
-		return fail(err, nil)
-	}
-	toolchainDir := in.ToolchainDir
-	if toolchainDir == "" {
-		toolchainDir = filepath.Dir(in.CompilerPath)
-	}
-	start = profile.Start()
-	bs, err := loadBuiltinIndexContext(ctx, toolchainDir, builtinCacheKey{
-		compilerHash:  in.CompilerHash,
-		librariesHash: in.LibrariesHash,
-		mirrorHash:    in.MirrorHash,
-	}, parseCache.Sub("_builtin"))
-	profile.Record("loadBuiltin", start)
-	if err != nil {
-		return fail(err, nil)
-	}
-	roles, err := emit.OperandRolesFor(bs, editor.Profile.Roles())
-	if err != nil {
-		return fail(err, nil)
+	// Pinned path: everything was harvested once at session load; the
+	// checks below are in-memory hash comparisons only, no disk reads.
+	// Unpinned path: verify the snapshot from disk, then pin the same
+	// structures for the remainder of this compile.
+	var genCtx *generation.Context
+	var d *dialect.Descriptor
+	var editor *loader.EditorSnapshot
+	var bs *loader.BuiltinSymbol
+	var roles map[uint64]generation.OperandRole
+	if pinned != nil {
+		genCtx, d, editor, bs, roles = pinned.GenCtx, pinned.Descriptor, pinned.Editor, pinned.Builtin, pinned.Roles
+		if pinned.Registry != nil {
+			registry = pinned.Registry
+		}
+		if d == nil || genCtx == nil || editor == nil || bs == nil {
+			return fail(fmt.Errorf("pinned inputs incomplete"), nil)
+		}
+		if in.DialectID != "" && d.ID != in.DialectID {
+			return fail(fmt.Errorf("dialect mismatch: inputs %q, toolchain %q", in.DialectID, d.ID), nil)
+		}
+		if genCtx.ProfileHash != in.ProfileHash || genCtx.RegistryHash != in.RegistryHash {
+			return fail(fmt.Errorf("toolchain registry/profile hash drifted from PreparedInputs"), nil)
+		}
+	} else {
+		genCtx, err = snapshot.VerifyWithContextRegistryContext(ctx, in, registry)
+		profile.Record("verifySnapshot", start)
+		if err != nil {
+			return fail(err, nil)
+		}
+		if registry != nil {
+			d, err = registry.DescriptorFor(genCtx.Profile)
+		} else {
+			d, err = dialect.DescriptorFor(genCtx.Profile)
+		}
+		if err != nil {
+			return fail(err, nil)
+		}
+		if d.ID != in.DialectID {
+			return fail(fmt.Errorf("dialect mismatch: inputs %q, toolchain %q", in.DialectID, d.ID), nil)
+		}
+		if genCtx.ProfileHash != in.ProfileHash || genCtx.RegistryHash != in.RegistryHash {
+			return fail(fmt.Errorf("toolchain registry/profile hash drifted from PreparedInputs"), nil)
+		}
+		loaded, perr := b.pinFromContext(ctx, in, genCtx, d, registry, parseCache, profile)
+		if perr != nil {
+			return fail(perr, nil)
+		}
+		editor, bs, roles = loaded.Editor, loaded.Builtin, loaded.Roles
 	}
 	idx, err := indexPreparedSources(ctx, in, profile, workers, parseCache)
 	if err != nil {
@@ -240,7 +314,7 @@ func (b *Backend) compile(ctx context.Context, in contract.PreparedInputs, opts 
 	start = profile.Start()
 	bi := bindIndexOf(idx)
 	bi.Declarations = bind.NewDeclarationRegistry(&idx.ProjectIndex, bs, editor)
-	bundle, err := emit.GenerateBundle(emit.BundleInput{Ctx: ctx, Index: bi, Profile: profile, Root: in.AssetsDir, BS: bs, Editor: editor, Roles: roles, Registry: b.registry, Debug: in.Debug, Workers: workers, Identity: identity, GraphCache: graphCacheInterface(graphCache)})
+	bundle, err := emit.GenerateBundle(emit.BundleInput{Ctx: ctx, Index: bi, Profile: profile, Root: in.AssetsDir, BS: bs, Editor: editor, Roles: roles, Registry: registry, Debug: in.Debug, Workers: workers, Identity: identity, GraphCache: graphCacheInterface(graphCache)})
 	profile.Record("generateBundle", start)
 	if err != nil {
 		return fail(err, nil)

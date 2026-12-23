@@ -9,6 +9,7 @@ import (
 
 	"craftland/compiler/contract"
 	engine "craftland/compiler/internal/compiler"
+	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/snapshot"
 )
 
@@ -35,6 +36,14 @@ type LoadOptions struct {
 	// DialectProfilesPath optionally points at an alternate reviewed dialect
 	// descriptor JSON file; empty uses the embedded production registry.
 	DialectProfilesPath string
+	// Registry optionally replaces the embedded production registry
+	// (hermetic tests / alternate reviewed toolchains). Mutually exclusive
+	// with DialectProfilesPath, enforced by the snapshot loader.
+	Registry *dialect.Registry
+	// CacheDir is a machine-local disk-cache root used at session load
+	// time for the EditorGen/builtin indexes. Runtime-only: it never
+	// affects bundle identity. Empty disables those disk caches.
+	CacheDir string
 }
 
 // LoadInputs scans a project/toolchain and returns immutable prepared inputs.
@@ -51,6 +60,7 @@ func LoadInputs(ctx context.Context, opts LoadOptions) (contract.PreparedInputs,
 		Optimize:            opts.Optimize,
 		DialectID:           opts.DialectID,
 		DialectProfilesPath: opts.DialectProfilesPath,
+		Registry:            opts.Registry,
 	})
 	return in, err
 }

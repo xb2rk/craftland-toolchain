@@ -226,6 +226,27 @@ func (f *fakeCompiler) LoadInputs(ctx context.Context, opts backend.LoadOptions)
 	return fakeInputs(opts), nil
 }
 
+// fakeSession adapts the fake compiler's LoadInputs/Compile pair to
+// the Session surface the wrapper now consumes.
+type fakeSession struct {
+	fake *fakeCompiler
+	in   contract.PreparedInputs
+}
+
+func (s *fakeSession) Inputs() contract.PreparedInputs { return s.in }
+
+func (s *fakeSession) Compile(ctx context.Context, opts contract.CompileOptions) (contract.VerifiedBundle, error) {
+	return s.fake.Compile(ctx, s.in, opts)
+}
+
+func (f *fakeCompiler) LoadSession(ctx context.Context, opts backend.LoadOptions) (Session, error) {
+	in, err := f.LoadInputs(ctx, opts)
+	if err != nil {
+		return nil, err
+	}
+	return &fakeSession{fake: f, in: in}, nil
+}
+
 func (f *fakeCompiler) Compile(ctx context.Context, in contract.PreparedInputs, opts contract.CompileOptions) (contract.VerifiedBundle, error) {
 	f.mu.Lock()
 	f.compileCalls++

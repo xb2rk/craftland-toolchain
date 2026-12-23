@@ -134,6 +134,7 @@ func TestRepoGuardsImportDAG(t *testing.T) {
 		},
 		modulePath + "/cmd/fccache":       {modulePath + "/cache"},
 		modulePath + "/internal/compwire": {},
+		modulePath + "/internal/source":   {},
 		modulePath + "/internal/pathutil": {},
 		modulePath + "/internal/parallel": {},
 		modulePath + "/internal/filelock": {},

@@ -20,15 +20,23 @@ import (
 // Compiler is the narrow backend surface the wrapper needs. Tests inject a
 // fake implementation; production uses the public compiler backend.
 type Compiler interface {
-	LoadInputs(ctx context.Context, opts backend.LoadOptions) (contract.PreparedInputs, error)
+	LoadSession(ctx context.Context, opts backend.LoadOptions) (Session, error)
 	Name() string
 	Version() string
 	Dialect() string
-	Compile(ctx context.Context, in contract.PreparedInputs, opts contract.CompileOptions) (contract.VerifiedBundle, error)
 }
 
-type parityCompiler interface {
-	CompileForParity(context.Context, contract.PreparedInputs, contract.CompileOptions) (contract.VerifiedBundle, *backend.ParitySourceIndex, error)
+// Session is a pinned compile context loaded once per invocation. The
+// concrete backend.Session harvests the toolchain/EditorGen at load
+// time so Compile never re-reads them (see backend.Session godoc for
+// why skipping re-verification is safe under the project lock).
+type Session interface {
+	Inputs() contract.PreparedInputs
+	Compile(ctx context.Context, opts contract.CompileOptions) (contract.VerifiedBundle, error)
+}
+
+type paritySession interface {
+	CompileForParity(ctx context.Context, opts contract.CompileOptions) (contract.VerifiedBundle, *backend.ParitySourceIndex, error)
 }
 
 // StockRunner executes the real stock compiler for direct and fallback paths.
@@ -66,19 +74,12 @@ func newDefaultCompiler() *defaultCompiler {
 	return &defaultCompiler{backend: backend.New()}
 }
 
-func (d *defaultCompiler) LoadInputs(ctx context.Context, opts backend.LoadOptions) (contract.PreparedInputs, error) {
-	return backend.LoadInputs(ctx, opts)
+func (d *defaultCompiler) LoadSession(ctx context.Context, opts backend.LoadOptions) (Session, error) {
+	return backend.LoadSession(ctx, opts)
 }
 func (d *defaultCompiler) Name() string    { return d.backend.Name() }
 func (d *defaultCompiler) Version() string { return d.backend.Version() }
 func (d *defaultCompiler) Dialect() string { return d.backend.Dialect() }
-func (d *defaultCompiler) Compile(ctx context.Context, in contract.PreparedInputs, opts contract.CompileOptions) (contract.VerifiedBundle, error) {
-	return d.backend.Compile(ctx, in, opts)
-}
-
-func (d *defaultCompiler) CompileForParity(ctx context.Context, in contract.PreparedInputs, opts contract.CompileOptions) (contract.VerifiedBundle, *backend.ParitySourceIndex, error) {
-	return d.backend.CompileForParity(ctx, in, opts)
-}
 
 type execRunner struct{}
 
@@ -117,9 +118,10 @@ type emitterRun struct {
 
 // runEmitterBundle returns a verified cache/compile result for the prepared
 // generation. The caller decides whether to publish or compare its files.
-func runEmitterBundle(ctx context.Context, cfg Config, in contract.PreparedInputs, opts contract.CompileOptions, store *cache.Store, shadow bool,
+func runEmitterBundle(ctx context.Context, cfg Config, session Session, opts contract.CompileOptions, store *cache.Store, shadow bool,
 	profileMark func(string), addWarning func(string)) (emitterRun, error) {
 	var res emitterRun
+	in := session.Inputs()
 	res.identity = in.Identity(cfg.Compiler.Name(), cfg.Compiler.Version(), contract.ValidatorVersion)
 	if store != nil {
 		bundle, hit, cacheErr := store.Get(res.identity)
@@ -135,10 +137,10 @@ func runEmitterBundle(ctx context.Context, cfg Config, in contract.PreparedInput
 	}
 	var bundle contract.VerifiedBundle
 	var err error
-	if compiler, ok := cfg.Compiler.(parityCompiler); shadow && ok {
-		bundle, res.parityIndex, err = compiler.CompileForParity(ctx, in, opts)
+	if ps, ok := session.(paritySession); shadow && ok {
+		bundle, res.parityIndex, err = ps.CompileForParity(ctx, opts)
 	} else {
-		bundle, err = cfg.Compiler.Compile(ctx, in, opts)
+		bundle, err = session.Compile(ctx, opts)
 	}
 	profileMark("compile")
 	if err != nil {
@@ -362,6 +364,7 @@ func Run(ctx context.Context, cfg Config) int {
 		CompilerPath: stock, ToolchainDir: filepath.Dir(stock), Debug: parsed.has["-d"],
 		DialectProfilesPath: resolveOptionalPath(cwd, cfg.Getenv("FC_WRAPPER_DIALECT_PROFILES")),
 		DialectID:           strings.TrimSpace(cfg.Getenv("FC_WRAPPER_DIALECT_ID")),
+		CacheDir:            filepath.Join(cacheRoot, "v2", "inc"),
 	}
 	compileOptions := contract.CompileOptions{Workers: resolveWorkers(cfg, parsed.devWorkers), CacheDir: filepath.Join(cacheRoot, "v2", "inc")}
 	if mode == "shadow" {
@@ -371,7 +374,11 @@ func Run(ctx context.Context, cfg Config) int {
 		}
 		shadow := newShadowEvent(cfg, mode, rootAbs, 0)
 		shadowLog := shadowLogPath(cfg, cwd, cacheRoot)
-		in, loadErr := cfg.Compiler.LoadInputs(ctx, loadOptions)
+		session, loadErr := cfg.Compiler.LoadSession(ctx, loadOptions)
+		var in contract.PreparedInputs
+		if session != nil {
+			in = session.Inputs()
+		}
 		profileMark("loadInputs")
 		stockStart := time.Now()
 		stockCode := cfg.Runner.Run(ctx, stock, append([]string(nil), parsed.args...), cwd, cfg.Stdout, cfg.Stderr)
@@ -392,7 +399,7 @@ func Run(ctx context.Context, cfg Config) int {
 		if loadErr != nil {
 			emitterErr = &emitterError{stage: "snapshot", err: loadErr}
 		} else {
-			res, emitterErr = runEmitterBundle(ctx, cfg, in, compileOptions, store, true, profileMark, addWarning)
+			res, emitterErr = runEmitterBundle(ctx, cfg, session, compileOptions, store, true, profileMark, addWarning)
 		}
 		shadow.EmitterMS = time.Since(emitterStart).Milliseconds()
 		if res.identity.Key != "" {
@@ -450,11 +457,11 @@ func Run(ctx context.Context, cfg Config) int {
 		shadow.CompareMS = time.Since(compareStart).Milliseconds()
 		profileMark("compare")
 		if compareErr == nil {
-			after, err := cfg.Compiler.LoadInputs(ctx, loadOptions)
+			after, err := cfg.Compiler.LoadSession(ctx, loadOptions)
 			profileMark("verifyShadowInputs")
 			if err != nil {
 				compareErr = fmt.Errorf("recheck shadow generation: %w", err)
-			} else if after.Identity(cfg.Compiler.Name(), cfg.Compiler.Version(), contract.ValidatorVersion) != res.identity {
+			} else if after.Inputs().Identity(cfg.Compiler.Name(), cfg.Compiler.Version(), contract.ValidatorVersion) != res.identity {
 				compareErr = fmt.Errorf("shadow generation changed while stock and candidate were running")
 			}
 		}
@@ -480,7 +487,7 @@ func Run(ctx context.Context, cfg Config) int {
 		return finish("shadow-stock", "shadow-"+shadow.Status, stockCode)
 	}
 
-	in, err := cfg.Compiler.LoadInputs(ctx, loadOptions)
+	session, err := cfg.Compiler.LoadSession(ctx, loadOptions)
 	profileMark("loadInputs")
 	if err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
@@ -489,7 +496,7 @@ func Run(ctx context.Context, cfg Config) int {
 		}
 		return runStock("stock-fallback", "snapshot:"+err.Error())
 	}
-	res, err := runEmitterBundle(ctx, cfg, in, compileOptions, store, false, profileMark, addWarning)
+	res, err := runEmitterBundle(ctx, cfg, session, compileOptions, store, false, profileMark, addWarning)
 	if res.identity.Key != "" {
 		event.IdentityKey = res.identity.Key
 		event.Producer = res.identity.Producer
