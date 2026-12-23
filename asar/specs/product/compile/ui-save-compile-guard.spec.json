@@ -1,6 +1,7 @@
 {
   "id": "ui-save-compile-guard",
-  "title": "Save-guard: skip the save-triggered auto-compile when no dirty file can affect EditorGen/scripts (.fcg/.fcc/.ecad, .gproj, settings); falls back to stock Compile when dirty state is unreadable or empty.",
+  "title": "Save-guard: skip save-triggered auto-compile when no compile-affecting file is dirty",
+  "description": "Save-guard: skip the save-triggered auto-compile when no dirty file can affect EditorGen/scripts (.fcg/.fcc/.ecad, .gproj, settings); falls back to stock Compile when dirty state is unreadable or empty. Hazard class: skipping compiles belongs to the same family as the retired ui-compile-signature-skip (EditorGen-consistency). Opt-in only; needs EditorGen-consistency evidence plus a Studio T3 pass before any default enable.",
   "risk": "medium",
   "status": "production",
   "kind": "static-text",

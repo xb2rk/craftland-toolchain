@@ -1,6 +1,7 @@
 {
   "id": "trial-warm",
-  "title": "Profile Unity merge and fuse model list traversal, validate PVR metadata cache (OB56: MergeModel is now a pure local traversal - no Unity RequestMergeModel/loadScene switch; loadScene fcMerge hooks and Y/Q/J/K collider-exec wrappings dropped because OB56 exec helpers use (0,G.f) execFile with structured results; metadata cache hooks retargeted to the G function in common~E)",
+  "title": "Profile Unity merge/fuse traversal; validate PVR metadata cache probe",
+  "description": "Profile Unity merge and fuse model list traversal, validate PVR metadata cache (OB56: MergeModel is now a pure local traversal - no Unity RequestMergeModel/loadScene switch; loadScene fcMerge hooks and Y/Q/J/K collider-exec wrappings dropped because OB56 exec helpers use (0,G.f) execFile with structured results; metadata cache hooks retargeted to the G function in common~E)",
   "risk": "medium",
   "files": [
     {

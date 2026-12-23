@@ -1,6 +1,7 @@
 {
   "id": "ui-window-console-overview-toggle",
-  "title": "Window menu Console/Overview toggles called toggleTab(name, item) without descriptor or sibling, so showTab(name, undefined) warned 'Sibling tab undefined not found' and never created the tab when it was absent from both the layout and HiddenTabs. Pass tab descriptors + 'Assets' sibling (same pattern as the VueTimeline menu item), and use a descriptor in consoleClick's showTab fallback.",
+  "title": "Fix Window Console/Overview menu toggles (missing tab descriptor)",
+  "description": "Window menu Console/Overview toggles called toggleTab(name, item) without descriptor or sibling, so showTab(name, undefined) warned 'Sibling tab undefined not found' and never created the tab when it was absent from both the layout and HiddenTabs. Pass tab descriptors + 'Assets' sibling (same pattern as the VueTimeline menu item), and use a descriptor in consoleClick's showTab fallback.",
   "risk": "low",
   "files": [
     {

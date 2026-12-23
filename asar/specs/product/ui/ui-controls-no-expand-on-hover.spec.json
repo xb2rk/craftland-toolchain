@@ -1,6 +1,7 @@
 {
   "id": "ui-controls-no-expand-on-hover",
-  "title": "UI/Scene editor: hovering the Controls widget palette or ObjectSelect model list must not expand-on-hover (activateFloat position:fixed pulls the docker out of flow and stretches the neighboring column). Guard Tab.expandOnHover getter for component Controls/ObjectSelect, drop expandOnHover:!0 from the ui/scene layout defaults in every copy (common~ED, gameview getters, common~LGP, urlview), and remove the ObjectSelect registerExpandOnHover call.",
+  "title": "Disable Controls/ObjectSelect expand-on-hover in editor layouts",
+  "description": "UI/Scene editor: hovering the Controls widget palette or ObjectSelect model list must not expand-on-hover (activateFloat position:fixed pulls the docker out of flow and stretches the neighboring column). Guard Tab.expandOnHover getter for component Controls/ObjectSelect, drop expandOnHover:!0 from the ui/scene layout defaults in every copy (common~ED, gameview getters, common~LGP, urlview), and remove the ObjectSelect registerExpandOnHover call.",
   "risk": "low",
   "files": [
     {

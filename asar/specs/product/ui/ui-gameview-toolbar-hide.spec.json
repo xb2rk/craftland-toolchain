@@ -1,7 +1,10 @@
 {
   "id": "ui-gameview-toolbar-hide",
-  "title": "GameView window: hide the top toolbar (Keyboard + GM commands + layout buttons) via a chevron in the commands row; a small edge tab under the TopBar restores it, and the layout reclaims the freed height while hidden.",
+  "title": "GameView window: hide the top toolbar behind a chevron in the commands row",
+  "description": "GameView window: hide the top toolbar (Keyboard + GM commands + layout buttons) via a chevron in the commands row; a small edge tab under the TopBar restores it, and the layout reclaims the freed height while hidden.",
   "risk": "low",
+  "status": "production",
+  "kind": "static-text",
   "files": [
     {
       "path": "name:gameview",
@@ -28,7 +31,5 @@
         }
       ]
     }
-  ],
-  "status": "production",
-  "kind": "static-text"
+  ]
 }

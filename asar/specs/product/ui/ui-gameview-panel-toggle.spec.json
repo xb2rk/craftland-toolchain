@@ -1,6 +1,7 @@
 {
   "id": "ui-gameview-panel-toggle",
-  "title": "GameView Console/Profiler toolbar buttons toggle: clicking the currently visible panel now closes it via toggleTabOpen instead of switching to itself; clicking a hidden panel opens it, clicking an open-but-inactive panel switches to it.",
+  "title": "GameView Console/Profiler panel buttons toggle the panels beside them",
+  "description": "GameView Console/Profiler toolbar buttons toggle: clicking the currently visible panel now closes it via toggleTabOpen instead of switching to itself; clicking a hidden panel opens it, clicking an open-but-inactive panel switches to it.",
   "risk": "low",
   "files": [
     {

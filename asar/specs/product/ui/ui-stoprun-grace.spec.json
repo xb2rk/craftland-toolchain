@@ -1,6 +1,7 @@
 {
   "id": "ui-stoprun-grace",
-  "title": "Shutdown grace: delay game-window Dispose 3s after closeGameWindow (StopRunGame/RemoveClient) so Unity can flush LocalDB, and delay gameserver kill() 3s so the server can persist DataStorageFile_Server before TerminateProcess.",
+  "title": "Delay game-window Dispose 3s after closeGameWindow in StopRunGame",
+  "description": "Shutdown grace: delay game-window Dispose 3s after closeGameWindow (StopRunGame/RemoveClient) so Unity can flush LocalDB, and delay gameserver kill() 3s so the server can persist DataStorageFile_Server before TerminateProcess.",
   "risk": "medium",
   "status": "trial",
   "kind": "static-text",

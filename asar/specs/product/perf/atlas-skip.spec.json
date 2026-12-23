@@ -1,6 +1,7 @@
 {
   "id": "atlas-skip",
-  "title": "Atlas fingerprint v2: callsite guard includes per-source SHA-256 content hashes (_fcSrc in image_info.json) so pixel-only sprite changes re-merge; dc() merge skipped only when .fc-atlas.json sidecar (fs bigint stamps + image_info hash + PNG hash) matches; WebGL PVR skipped only with matching .fc-atlas-pvr.json and never when forced. OB56 copies: ED/common~E dc + gameview dc/H0.",
+  "title": "Atlas fingerprint v2 with per-source content hashes",
+  "description": "Atlas fingerprint v2: callsite guard includes per-source SHA-256 content hashes (_fcSrc in image_info.json) so pixel-only sprite changes re-merge; dc() merge skipped only when .fc-atlas.json sidecar (fs bigint stamps + image_info hash + PNG hash) matches; WebGL PVR skipped only with matching .fc-atlas-pvr.json and never when forced. OB56 copies: ED/common~E dc + gameview dc/H0.",
   "risk": "medium",
   "files": [
     {

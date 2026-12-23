@@ -1,6 +1,7 @@
 {
   "id": "ui-tab-drag-wiring",
-  "title": "Restore tab drag-to-dock: TabView.onTitleMouseDown never called setMoveEvent and the titles container template never bound mousemove:onTitleContainerMouseMove, so tabs could not be reordered, floated, or dropped onto docker edge zones. Wire both (common~ED + gameview copies).",
+  "title": "Restore tab drag-to-dock in the editorview copy",
+  "description": "Restore tab drag-to-dock: TabView.onTitleMouseDown never called setMoveEvent and the titles container template never bound mousemove:onTitleContainerMouseMove, so tabs could not be reordered, floated, or dropped onto docker edge zones. Wire both (common~ED + gameview copies).",
   "risk": "low",
   "files": [
     {
