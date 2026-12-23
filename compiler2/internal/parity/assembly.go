@@ -124,8 +124,12 @@ func assemblyModel(m *compwire.Message, names idNames) []string {
 		for _, tp := range tree.Msgs(compwire.TypeTreeFieldCmpProps) {
 			typeID, _ := tp.Var(compwire.TypePropFieldType)
 			attrs, _ := tp.Var(compwire.TypePropFieldAttributes)
-			lines = append(lines, fmt.Sprintf("prop %s type=%s attrs=%d",
-				tp.Str(compwire.TypePropFieldName), names.resolve(typeID), attrs))
+			line := fmt.Sprintf("prop %s type=%s attrs=%d",
+				tp.Str(compwire.TypePropFieldName), names.resolve(typeID), attrs)
+			if dv := tp.Msg(compwire.TypePropFieldDefaultValue); dv != nil {
+				line += " def=" + renderVarValue(dv, names)
+			}
+			lines = append(lines, line)
 		}
 		for _, tc := range tree.Msgs(compwire.TypeTreeFieldComponents) {
 			id, _ := tc.Var(compwire.TypeCompFieldID)
@@ -139,7 +143,11 @@ func assemblyModel(m *compwire.Message, names idNames) []string {
 	for _, en := range m.Msgs(compwire.AssemblyFieldCustomEnumData) {
 		var itemNames []string
 		for _, it := range en.Msgs(compwire.EnumTypeFieldItemData) {
-			itemNames = append(itemNames, it.Str(compwire.EnumItemFieldName))
+			line := it.Str(compwire.EnumItemFieldName)
+			if v := it.Msg(compwire.EnumItemFieldValue); v != nil {
+				line += "=" + renderVarValue(v, names)
+			}
+			itemNames = append(itemNames, line)
 		}
 		sort.Strings(itemNames)
 		itemTypeID, _ := en.Var(compwire.EnumTypeFieldItemTypeID)
@@ -196,4 +204,78 @@ func graphModel(g *compwire.Message) []string {
 	}
 	sort.Strings(lines)
 	return lines
+}
+
+// renderVarValue renders a constant VarValue canonically for
+// comparison: scalar carriers by value, lists/maps structurally,
+// numeric IDs through the side's own name table. Two emitters agree
+// on a default exactly when these renderings agree.
+func renderVarValue(v *compwire.Message, names idNames) string {
+	if v == nil {
+		return "absent"
+	}
+	if isList, _ := v.Var(compwire.VarValueFieldIsList); isList != 0 {
+		parts := make([]string, 0)
+		for _, el := range v.Msgs(compwire.VarValueFieldListValue) {
+			parts = append(parts, renderVarValue(el, names))
+		}
+		return "list[" + strings.Join(parts, ",") + "]"
+	}
+	if isMap, _ := v.Var(compwire.VarValueFieldIsMap); isMap != 0 {
+		mv := v.Msg(compwire.VarValueFieldMapValue)
+		if mv == nil {
+			return "map[?]"
+		}
+		keys := mv.Msgs(compwire.MapValueFieldKeys)
+		vals := mv.Msgs(compwire.MapValueFieldValues)
+		parts := make([]string, 0, len(keys))
+		for i, k := range keys {
+			val := "?"
+			if i < len(vals) {
+				val = renderVarValue(vals[i], names)
+			}
+			parts = append(parts, renderVarValue(k, names)+"="+val)
+		}
+		return "map[" + strings.Join(parts, ",") + "]"
+	}
+	if bf := v.Msg(compwire.VarValueFieldBigFloatValue); bf != nil {
+		mant, _ := bf.Var(compwire.BigFloatFieldMantissa)
+		exp, _ := bf.Var(compwire.BigFloatFieldExponent)
+		return fmt.Sprintf("bf(%d,%d)", mant, exp)
+	}
+	if fv, ok := v.Var(compwire.VarValueFieldIntValue); ok {
+		return "i" + strconv.FormatInt(int64(fv), 10)
+	}
+	if _, is64 := v.Var(compwire.VarValueFieldIsInt64); is64 {
+		id, _ := v.Var(compwire.VarValueFieldInt64Value)
+		return "i64(" + names.resolve(id) + ")"
+	}
+	if b, ok := v.Var(compwire.VarValueFieldBoolValue); ok {
+		return "b" + strconv.FormatUint(b, 10)
+	}
+	if fb := v.Bytes(compwire.VarValueFieldFloatValue); fb != nil {
+		return fmt.Sprintf("f%x", fb)
+	}
+	if s := v.Str(compwire.VarValueFieldStringValue); s != "" {
+		return "s" + strconv.Quote(s)
+	}
+	if b := v.Bytes(compwire.VarValueFieldVector3Value); b != nil {
+		return fmt.Sprintf("v3(%x)", b)
+	}
+	if b := v.Bytes(compwire.VarValueFieldQuaternion); b != nil {
+		return fmt.Sprintf("q(%x)", b)
+	}
+	if b := v.Bytes(compwire.VarValueFieldVector2Value); b != nil {
+		return fmt.Sprintf("v2(%x)", b)
+	}
+	if s := v.Str(compwire.VarValueFieldEntityRefValue); s != "" {
+		return "e" + s
+	}
+	if s := v.Str(compwire.VarValueFieldLocString); s != "" {
+		return "l" + s
+	}
+	if fv := v.Msg(compwire.VarValueFieldFuncValue); fv != nil {
+		return "func(" + fv.Str(compwire.FuncCallerFieldName) + ")"
+	}
+	return "empty"
 }

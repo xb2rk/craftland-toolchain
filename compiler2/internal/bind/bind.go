@@ -34,6 +34,7 @@ import (
 // Result is the bind output for a whole project.
 type Result struct {
 	Graphs      []*ir.GraphFile // sorted by (path, graph name)
+	Assemblies  []*ir.AssemblyFile
 	Alloc       *alloc.Allocator
 	Diagnostics []contract.Diagnostic
 	Registry    *Registry
@@ -62,6 +63,10 @@ func BindProject(gen *toolchain.Generation, projectFiles []*ast.File, workers in
 	reg.registerDerivedTypes(allocator, workers, coll)
 
 	allocator.Freeze()
+
+	// Assembly declarations lower from the frozen tables (sequential;
+	// header-sized work, deterministic by construction).
+	assemblies := reg.lowerAssemblies(allocator, coll)
 
 	// Phase B: lower graph bodies in parallel into indexed slots.
 	type job struct {
@@ -106,6 +111,7 @@ func BindProject(gen *toolchain.Generation, projectFiles []*ast.File, workers in
 	})
 	return &Result{
 		Graphs:      out,
+		Assemblies:  assemblies,
 		Alloc:       allocator,
 		Diagnostics: coll.Diagnostics(),
 		Registry:    reg,
@@ -201,7 +207,21 @@ func (r *Registry) registerProjectSymbols(a *alloc.Allocator, coll *diag.Collect
 			case ast.DeclTuple:
 				if r.gen.Descriptor.Features.TupleAssembly {
 					a.StableID(alloc.SpaceType, siteKey)
+					// Tuple layouts reference field prop IDs in the
+					// assembly exactly like components do, so tuple
+					// fields need prop identities too.
+					for _, m := range d.Members {
+						if m.Kind == ast.MemberField {
+							a.StableID(alloc.SpaceProp, siteKey+"\x00"+m.Name)
+						}
+					}
 				}
+			}
+			if d.Kind == ast.DeclAlias && d.Target != nil {
+				// Nested union/intersection subtrees of an alias get
+				// their own unnamed UgcType entries at emit time;
+				// their identities must exist before freeze.
+				r.registerAliasSubtreeIDs(a, siteKey, d.Target, "")
 			}
 			if d.Kind == ast.DeclComponent {
 				for _, m := range d.Members {

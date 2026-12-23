@@ -1,4 +1,4 @@
-package config
+package config_test
 
 import (
 	"os"
@@ -39,8 +39,18 @@ var allowedEdges = map[string]map[string]bool{
 	"internal/compwire":  {},
 	"internal/parity":    {"internal/compwire": true},
 	"internal/toolchain": {"internal/ast": true, "internal/compwire": true, "internal/config": true, "internal/contract": true, "internal/dialect": true, "internal/parser": true, "internal/source": true},
-	"internal/testenv":   {},
-	"cmd/fccompiler":     {},
+	// emit is a pure encoder over bound IR: it may depend on the
+	// wire codec and the IR vocabulary, nothing else.
+	"internal/emit": {"internal/compwire": true, "internal/ir": true},
+	// testenv is shared test infrastructure, never imported by
+	// production code; it may assemble real generations (source →
+	// toolchain → parser) and locate the host stock toolchain.
+	"internal/testenv": {
+		"internal/ast": true, "internal/compwire": true, "internal/config": true,
+		"internal/dialect": true, "internal/parser": true, "internal/source": true,
+		"internal/toolchain": true,
+	},
+	"cmd/fccompiler": {},
 }
 
 func compiler2Root(t *testing.T) string {
@@ -112,6 +122,11 @@ func TestArchGuardNoAmbientEnvInCore(t *testing.T) {
 		if pkg == "cmd/fccompiler" || strings.HasPrefix(pkg, "cmd/") {
 			continue
 		}
+		// testenv resolves host test inputs (env-selected stock
+		// toolchain paths) by design; it is not production code.
+		if pkg == "internal/testenv" {
+			continue
+		}
 		raw, err := os.ReadFile(f)
 		if err != nil {
 			t.Fatal(err)
@@ -135,8 +150,8 @@ func TestArchGuardDiskReadsOnlyAtEdges(t *testing.T) {
 		"internal/testenv":   true,
 		// parity reads stock output directories by design (it is a
 		// test/tooling package, never on the compile hot path).
-		"internal/parity":    true,
-		"cmd/fccompiler":     true,
+		"internal/parity": true,
+		"cmd/fccompiler":  true,
 	}
 	for _, f := range walkGoFiles(t, root, false) {
 		pkg := relPkg(root, f)

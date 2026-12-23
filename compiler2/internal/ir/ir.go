@@ -99,7 +99,16 @@ type TypeRef struct {
 }
 
 // ID returns the authoritative numeric type ID for wire emission.
+//
+// Derived kinds (generic instantiations, function types) are the
+// exception to the mirror-first order: their wire identity is the
+// allocator's derived ID, while the mirror ID they also carry is
+// only the erased family carrier (bare `List`), proven by stock
+// assembly parity on nested generics (modern_assembly/tuplefields).
 func (t TypeRef) ID() uint64 {
+	if (t.Kind == TypeGeneric || t.Kind == TypeFunc) && t.AllocID != 0 {
+		return t.AllocID
+	}
 	if t.MirrorID != 0 {
 		return t.MirrorID
 	}

@@ -1,4 +1,4 @@
-package parser
+package parser_test
 
 import (
 	"os"
@@ -8,12 +8,13 @@ import (
 
 	"craftland/compiler2/internal/ast"
 	"craftland/compiler2/internal/lexer"
+	"craftland/compiler2/internal/parser"
 	"craftland/compiler2/internal/testenv"
 )
 
 func mustParse(t *testing.T, path, src string) *ast.File {
 	t.Helper()
-	f, diags := Parse(path, src)
+	f, diags := parser.Parse(path, src)
 	if len(diags) != 0 {
 		t.Fatalf("parse %s diagnostics: %v", path, diags)
 	}
@@ -322,7 +323,7 @@ func TestParseCorpusNoDiagnostics(t *testing.T) {
 			t.Fatal(err)
 		}
 		rel, _ := filepath.Rel(corpus, path)
-		_, diags := Parse(filepath.ToSlash(rel), string(raw))
+		_, diags := parser.Parse(filepath.ToSlash(rel), string(raw))
 		if len(diags) != 0 {
 			t.Errorf("%s: %v", filepath.ToSlash(rel), diags[:min(3, len(diags))])
 		}
@@ -354,7 +355,7 @@ func TestParseInvalidFixturesDiagnose(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, diags := Parse(e.Name(), string(raw)); len(diags) > 0 {
+			if _, diags := parser.Parse(e.Name(), string(raw)); len(diags) > 0 {
 				diagnosed = true
 			}
 		}
@@ -365,7 +366,7 @@ func TestParseInvalidFixturesDiagnose(t *testing.T) {
 		_ = diagnosed
 	}
 	// Garbage input: diagnostics, a partial File, and termination.
-	f, diags := Parse("Bad.fcg", "static graph {\n func (((\n")
+	f, diags := parser.Parse("Bad.fcg", "static graph {\n func (((\n")
 	if len(diags) == 0 {
 		t.Fatal("garbage must diagnose")
 	}
@@ -389,7 +390,7 @@ func TestParseRealToolchainLibraries(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, diags := Parse(d.Name(), string(raw))
+		_, diags := parser.Parse(d.Name(), string(raw))
 		if len(diags) != 0 {
 			t.Errorf("%s: %v", d.Name(), diags[:min(3, len(diags))])
 		}
@@ -424,7 +425,7 @@ func TestParseRealProjectAssets(t *testing.T) {
 			t.Fatal(err)
 		}
 		rel, _ := filepath.Rel(assets, path)
-		_, diags := Parse(filepath.ToSlash(rel), string(raw))
+		_, diags := parser.Parse(filepath.ToSlash(rel), string(raw))
 		if len(diags) != 0 {
 			t.Errorf("%s: %v", filepath.ToSlash(rel), diags[:min(2, len(diags))])
 		}
@@ -540,7 +541,7 @@ static graph G {
   func After() int { return 2 }
 }
 `
-	f, diags := Parse("G.fcg", src)
+	f, diags := parser.Parse("G.fcg", src)
 	if len(diags) == 0 {
 		t.Fatal("broken statement must diagnose")
 	}
@@ -568,7 +569,7 @@ component Before { X int }
 this is not valid fc code at all {{{
 component After { Y int }
 `
-	f, diags := Parse("Types.fcc", src)
+	f, diags := parser.Parse("Types.fcc", src)
 	if len(diags) == 0 {
 		t.Fatal("garbage must diagnose")
 	}
@@ -663,7 +664,7 @@ func FuzzParseNoPanic(f *testing.F) {
 	f.Add("import \"./Peer.fcg\" as Peer\nstatic graph P { var v = Peer<Comp>.X }")
 	f.Add("List<Map<string,List<int>>> { \"a\": {1,2} }")
 	f.Fuzz(func(t *testing.T, src string) {
-		file, _ := Parse("Fuzz.fcg", src)
+		file, _ := parser.Parse("Fuzz.fcg", src)
 		if file == nil {
 			t.Fatal("nil file")
 		}

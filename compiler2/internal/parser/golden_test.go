@@ -1,4 +1,4 @@
-package parser
+package parser_test
 
 import (
 	"encoding/json"
@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"craftland/compiler2/internal/ast"
+	"craftland/compiler2/internal/parser"
 	"craftland/compiler2/internal/testenv"
 )
 
@@ -184,7 +185,7 @@ func TestCorpusASTGolden(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		f, diags := Parse(rel, string(raw))
+		f, diags := parser.Parse(rel, string(raw))
 		if len(diags) != 0 {
 			t.Fatalf("%s: unexpected diagnostics %v", rel, diags[:min(2, len(diags))])
 		}
