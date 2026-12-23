@@ -42,6 +42,7 @@ pre-scan (token-level, chặn speculative parse trên phép so sánh) đo đư�
 lãng phí trên code nhiều phép so sánh, không tuyên bố tăng tốc.
 
 | `BenchmarkEncodeDecodeGraph` (compiler2 compwire) | ~0.006 ms/op | ~4.2 KB, 63 allocs | Encode+decode một Graph mẫu (rules/functions/params lồng nhau) |
+| `BenchmarkAssemblyEncode` (compiler2 emit) | ~0.017 ms/op | ~9.0 KB, 234 allocs | Encode một Assembly header mẫu (5 types/4 props/2 comps/enum/event) |
 
 ## Project thật (stock `.real.exe` khớp pin `3349e38d…108c`)
 

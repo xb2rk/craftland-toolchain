@@ -56,12 +56,12 @@
 - Consumes: `ir` chưa cần cho assembly — assembly suy từ `ast.Decl` + `Generation` trực tiếp qua một lowering khai báo tối thiểu trong emit (types/enums/components/tuples/events/APIs của project + library decls cần thiết, theo đúng tập mà stock emit vào `.fccb`).
 - Produces: `emit.Assembly(gen, file) (*compwire.Message, error)` và model assembly cho comparator.
 
-- [ ] **Step 1: Test đỏ** — parity headers: dựng candidate assembly cho fixture `.fcc`, so với stock bằng comparator; kỳ vọng FAIL trước khi emit.
-- [ ] **Step 2: Emit TypeTree** (UgcType declare/base/accept/generics, TypeProp, TypeComp) với ID theo allocator/mirror/editor như bind đã resolve.
-- [ ] **Step 3: Emit EnumType/CustomEvent/CustomAPI** từ decls đã bind; item values qua carrier registry của `Generation`.
-- [ ] **Step 4: Manifest khung** — `GraphID2Path` từ blob IDs; các bảng còn lại để trống cho tới V4.4.
-- [ ] **Step 5: Gate** — header parity trên corpus `.fcc` xanh; benchmark assembly không regression so mốc V4.0.
-- [ ] **Step 6: Commit.**
+- [x] **Step 1: Test đỏ** — parity headers: dựng candidate assembly cho fixture `.fcc`, so với stock bằng comparator; kỳ vọng FAIL trước khi emit. (Thiết kế sửa theo hướng B thuần: bind hạ khai báo xuống `ir.AssemblyFile`, emit chỉ encode — không đọc AST.)
+- [x] **Step 2: Emit TypeTree** (UgcType declare/base/accept/generics, TypeProp, TypeComp) với ID theo allocator/mirror/editor như bind đã resolve.
+- [x] **Step 3: Emit EnumType/CustomEvent** từ IR đã bind; CustomAPI chưa có fixture — để V4.4 theo bằng chứng. Item values là literal operand do bind materialize (kể cả auto-increment và Color).
+- [x] **Step 4: Manifest khung** — `GraphID2Path` nhận từ caller (blob ID thuộc V4.5); các bảng còn lại để trống cho tới V4.4.
+- [x] **Step 5: Gate** — header parity trên 6 fixture corpus xanh (modern_assembly, declarationtypes, declarationaliases, tuplefields, colorenum, dualevents); `BenchmarkAssemblyEncode` ~17µs/op ghi vào baseline.
+- [x] **Step 6: Commit.**
 
 ### Task V4.2: Graph lowering lõi
 
