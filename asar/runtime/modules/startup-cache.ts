@@ -19,6 +19,20 @@
 //
 // Fail-safe: any error delegates to the stock handler. Idempotent via
 // api.has/mark.
+//
+// RETIRED 2026-12-23 (removed from manifest; file kept dormant):
+// measured 0 hits in two independent live sessions — session 1:
+// 468 misses / 0 hits / 267MB read; session 2 per-request sample log:
+// 287 requests = 284 miss-store (120MB) + 3 miss-oversize (45MB), all
+// 36 repeated paths missed every time, 154 evictions against the
+// 64MiB cap. The working set (~120MB) exceeds the cap, the 8MiB
+// per-file cap excludes Unity WebGL payloads, and a RAM-only cache
+// cannot survive relaunch — meanwhile the OS page cache already
+// serves app.asar reads, so the clone+stat overhead bought nothing.
+// Re-enable only with a persistent disk-cache design and a proven
+// hit rate. Static-spec predecessor: specs/retired/startup-cache.spec.json.
+// Note: audio/project reimport slowness was never this module — that
+// path is cache-uptodate (CheckCacheUpToDate), which measures 0 misses warm.
 
 function startupCache(api: PatchmodApi): void {
   if (!api || api.ctx !== "main") return;

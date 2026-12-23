@@ -21,15 +21,16 @@ test("shipped runtime manifest parses and selects modules by context", () => {
   );
   assert.equal(manifest.version, 1);
   assert.equal(manifest.stockPackage, "1.20.4813431");
+  // startup-cache and freeze-guard retired 2026-12-23 (measured 0 hits
+  // and 0.5% hits respectively); see module headers + docs.
   assert.deepEqual(selectModules(manifest, "renderer").map(moduleId), [
     "warn-off",
     "compile-dedupe",
-    "freeze-guard",
     "read-probe",
     "cache-uptodate",
     "log-method-filters",
   ]);
-  assert.deepEqual(selectModules(manifest, "main").map(moduleId), ["startup-cache"]);
+  assert.deepEqual(selectModules(manifest, "main").map(moduleId), []);
 });
 
 test("manifest file paths normalize to posix modules/<name>.js", () => {

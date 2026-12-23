@@ -1,0 +1,18 @@
+{
+  "id": "io-purge-fast",
+  "title": "purgeDeletedFiles via one Dirent existence walk",
+  "description": "purgeDeletedFiles (common~ED) recursed the whole GFile tree calling ExistsSync+StatSync per node on every project load (top sampled IO caller, 2026-12-23: ~12.7k sampled existsSync). This replaces the per-node probes with one Dirent walk of projectFolder building a path->isDirectory map (one syscall per directory), reused across the recursion via a depth counter and rebuilt when older than 5s; per-node decisions become map lookups. Any failure (including an empty walk) falls back to the verbatim stock logic via a sticky flag. Measured live: purge signatures disappeared from top IO stacks and load-phase lag dropped roughly 3x on PlantsVsZombiesFCC.",
+  "risk": "medium",
+  "files": [
+    {
+      "path": "js/common~ED.c1b881f8.js",
+      "replacements": [
+        {
+          "find": "purgeDeletedFiles(e){let t=n.V.Get(o.Ol),i=this.FindGFileByPath(e);if(i)if(t.ExistsSync(e)){let r=t.StatSync(e);if(r){let e=i.IsNormalFolder()&&!r.isDirectory()||!i.IsNormalFolder()&&r.isDirectory();if(e)this.removeGFileAndChildren(i);else if(r.isDirectory())for(let t=i.children.length-1;t>=0;--t){let e=i.children[t],r=e.gfile;this.purgeDeletedFiles(this.GetFullPath(r.path))}}else this.removeGFileAndChildren(i)}else this.removeGFileAndChildren(i)}",
+          "replace": "purgeDeletedFiles(e){if(this.__fcPurgeFb){let t=n.V.Get(o.Ol),i=this.FindGFileByPath(e);if(i)if(t.ExistsSync(e)){let r=t.StatSync(e);if(r){let e2=i.IsNormalFolder()&&!r.isDirectory()||!i.IsNormalFolder()&&r.isDirectory();if(e2)this.removeGFileAndChildren(i);else if(r.isDirectory())for(let t2=i.children.length-1;t2>=0;--t2){let e3=i.children[t2],r3=e3.gfile;this.purgeDeletedFiles(this.GetFullPath(r3.path))}}else this.removeGFileAndChildren(i)}else this.removeGFileAndChildren(i);return}const __fcTop=!this.__fcPurgeDepth;this.__fcPurgeDepth=(this.__fcPurgeDepth||0)+1;try{if(__fcTop&&(!this.__fcPurgeSet||Date.now()-(this.__fcPurgeSetAt||0)>5000)){if(!this.projectFolder)throw new Error(\"fc-purge-noroot\");const __m=new Map,__st=[this.projectFolder];while(__st.length){const __d=__st.pop();let __ents=null;try{__ents=require(\"fs\").readdirSync(__d,{withFileTypes:true})}catch(_){}if(__ents)for(const __en of __ents){try{const __p=s().join(__d,__en.name);let __isd=false;try{__isd=__en.isDirectory()}catch(_){}__m.set(__p,__isd);__isd&&__st.push(__p)}catch(_){}}}if(!__m.size)throw new Error(\"fc-purge-empty\");this.__fcPurgeSet=__m;this.__fcPurgeSetAt=Date.now()}let i=this.FindGFileByPath(e);if(i){const __ex=this.__fcPurgeSet?this.__fcPurgeSet.get(e):undefined;if(__ex!==undefined){let __mis=i.IsNormalFolder()&&!__ex||!i.IsNormalFolder()&&__ex;if(__mis)this.removeGFileAndChildren(i);else if(__ex)for(let t2=i.children.length-1;t2>=0;--t2){let e2=i.children[t2],r2=e2.gfile;this.purgeDeletedFiles(this.GetFullPath(r2.path))}}else this.removeGFileAndChildren(i)}}catch(_){this.__fcPurgeFb=!0;try{let t=n.V.Get(o.Ol),i=this.FindGFileByPath(e);if(i)if(t.ExistsSync(e)){let r=t.StatSync(e);if(r){let e2=i.IsNormalFolder()&&!r.isDirectory()||!i.IsNormalFolder()&&r.isDirectory();if(e2)this.removeGFileAndChildren(i);else if(r.isDirectory())for(let t2=i.children.length-1;t2>=0;--t2){let e3=i.children[t2],r3=e3.gfile;this.purgeDeletedFiles(this.GetFullPath(r3.path))}}else this.removeGFileAndChildren(i)}else this.removeGFileAndChildren(i)}catch(__){}}finally{this.__fcPurgeDepth--;if(this.__fcPurgeDepth<=0)this.__fcPurgeDepth=0}}",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

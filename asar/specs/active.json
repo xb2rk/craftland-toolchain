@@ -23,6 +23,8 @@
     "ui-saveproject-chunking",
     "ui-build-phase-yields",
     "editorgen-stable-ids",
-    "publish-route"
+    "publish-route",
+    "io-load-yields",
+    "io-purge-fast"
   ]
 }
