@@ -1,8 +1,15 @@
 // compile-dedupe (v3 scheduler): serialize, coalesce and memoize editor
 // compile calls. B3 redesign: default key is a SHA-256 over compiler
-// stamp + normalized argv/cwd/kind + EditorGen content + fcconfig.json
-// content + .fcg/.fcc stamps. Distinct keys run sequentially through a
-// tail chain (never two spawns at once); memoize hits additionally
+// CONTENT hash (recopies keep identical bytes) + normalized
+// argv/cwd/kind + registration-normalized EditorGenSymbol.json (the
+// compiler's own L3 canonicalization; raw EditorGen bytes churn every
+// regen and are deliberately not hashed) + fcconfig.json content +
+// .fcg/.fcc stamps + .ecad content hashes — one key aligned with the
+// signature-skip spec instead of a second, divergent one. Distinct
+// keys run sequentially through a
+// tail chain (never two spawns at once); any GenerateEditorLib regen
+// invalidates the memoize (fresh registration IDs must not pair with
+// stale compiled outputs); memoize hits additionally
 // require compiled outputs (ScriptManifest.json + EditorGen files) to
 // still exist on disk, so a CompileInternal output wipe cannot turn a
 // hit into a silent no-op. Queued calls are dropped (Error result) when
@@ -72,23 +79,48 @@ function defaultKey(self: any, api: any, args?: any[]): string | null {
     const cwd = args && args[2] && args[2].cwd ? String(args[2].cwd) : "";
     const env = (args && args[2] && args[2].env) || {};
     part("exe", exe);
-    part("exeStamp", exe ? fcOpt.stampOf(fs, exe) || "" : "");
+    // Compiler identity by CONTENT, not stamp: Studio recopies the
+    // binary between slots/sessions, which busts mtime-based stamps
+    // even when the bytes are identical (measured 2026-12-23: stamp
+    // segment flipped 8.6MB->12MB mid-session). Hashing the ~12MB exe
+    // costs ~10ms against a multi-second compile. Oversize/unreadable
+    // exe -> null key (no memoize, stock behavior).
+    if (exe) {
+      try {
+        const st: any = fs.statSync(exe);
+        if (!st || typeof st.size !== "number" || st.size > 64 * 1024 * 1024) return null;
+        part("exeContent", crypto.createHash("sha256").update(fs.readFileSync(exe)).digest("hex"));
+      } catch (_) {
+        return null;
+      }
+    }
     part("argv", argv);
     part("cwd", cwd);
     part("kind", env.FCC_BUILD_KIND || "");
     part("phase310", env.FCC_PHASE310_ONLY || "");
-    for (const name of ["EditorGenLib.fcc", "EditorGenSymbol.json"]) {
-      try {
-        part(
-          "gen:" + name,
-          crypto
-            .createHash("sha256")
-            .update(fs.readFileSync(path.join(self.editorGenPath, name)))
-            .digest("hex"),
-        );
-      } catch (_) {
-        return null;
-      }
+    // EditorGen identity mirrors the compiler's L3 semantic key, NOT
+    // raw bytes: GenerateEditorLib rewrites EditorGenLib.fcc and the
+    // per-registration ID suffixes in EditorGenSymbol.json on every
+    // regen (Math.random resource IDs), which made the old raw-hash
+    // key miss 4/4 in measurement. The compiler canonicalizes symbol
+    // bytes by rewriting every EDITOR_GEN_RESOURCE_REGISTERATION_ID
+    // suffix to a constant (generation.NormalizeSymbolBytes); do the
+    // same here and hash only the normalized symbol file. The raw
+    // EditorGenLib.fcc is deliberately not hashed (signature-skip
+    // dropped its equivalent segment for the same reason; semantic
+    // EditorGen changes still surface via .fcg/.fcc/.ecad stamps and
+    // the fcconfig content below).
+    try {
+      const symRaw = String(
+        fs.readFileSync(path.join(self.editorGenPath, "EditorGenSymbol.json"), "utf8"),
+      );
+      const symNorm = symRaw.replace(
+        /EDITOR_GEN_RESOURCE_REGISTERATION_ID[0-9A-Za-z]*/g,
+        "EDITOR_GEN_RESOURCE_REGISTERATION_IDX",
+      );
+      part("genSymbolNorm", crypto.createHash("sha256").update(symNorm).digest("hex"));
+    } catch (_) {
+      return null;
     }
     if (cwd) {
       try {
@@ -125,13 +157,30 @@ function defaultKey(self: any, api: any, args?: any[]): string | null {
         const isFile = typeof en.isFile === "function" ? en.isFile() : false;
         if (isDir) {
           walk(p);
-        } else if (isFile && (en.name.endsWith(".fcg") || en.name.endsWith(".fcc"))) {
+        } else if (
+          isFile &&
+          (en.name.endsWith(".fcg") || en.name.endsWith(".fcc") || en.name.endsWith(".ecad"))
+        ) {
           if (stamps.length > 20000) {
             overflow = true;
             return;
           }
           const rel = cwd && p.startsWith(cwd) ? p.slice(cwd.length) : p;
-          stamps.push(rel + "=" + (fcOpt.stampOf(fs, p) || "nostamp"));
+          if (en.name.endsWith(".ecad")) {
+            // Content hash (mirrors signature-skip): .ecad stamps are
+            // rewritten during play/save cycles and proved volatile.
+            try {
+              stamps.push(
+                rel +
+                  "=ecad:" +
+                  crypto.createHash("sha256").update(fs.readFileSync(p)).digest("hex"),
+              );
+            } catch (_) {
+              stamps.push(rel + "=ecad:nostamp");
+            }
+          } else {
+            stamps.push(rel + "=" + (fcOpt.stampOf(fs, p) || "nostamp"));
+          }
         }
       }
     };
@@ -230,6 +279,15 @@ function compileDedupe(api: PatchmodApi): void {
       let regenP: Promise<any> | null = null;
       if (origGen) {
         proto.GenerateEditorLib = function (this: any, ...args: any[]): any {
+          // Regen epoch guard (signature-skip hazard, retired
+          // 2026-12-23): a fresh EditorGen rewrites registration IDs,
+          // so compiled outputs memoized before the regen may no
+          // longer be pairable with the EditorGen now on disk (live
+          // symptom: HudAssetID empty / Failed to create CustomUI).
+          // Any regen therefore invalidates the memoize; concurrent
+          // coalescing and the tail-chain serialization are unaffected.
+          epoch++;
+          lastGood = null;
           const t0 = Date.now();
           const p = origGen.apply(this, args);
           if (p && typeof p.then === "function") {
