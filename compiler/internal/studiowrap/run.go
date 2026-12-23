@@ -487,6 +487,47 @@ func Run(ctx context.Context, cfg Config) int {
 		return finish("shadow-stock", "shadow-"+shadow.Status, stockCode)
 	}
 
+	// Fast identity: stat fingerprint match + stored identity means
+	// the last full load's L3 entry is still valid — serve it without
+	// loading the snapshot at all. Any doubt (no manifest, fingerprint
+	// mismatch, producer drift, cache miss) falls through to the
+	// full load below.
+	fastEnabled := cfg.Getenv("FC_FAST_IDENTITY") != "off"
+	fastFP := ""
+	manifestFile := ""
+	if fastEnabled && store != nil {
+		if fp, ferr := fastFingerprint(ctx, assetsAbs, egenAbs, stock, filepath.Dir(stock)); ferr == nil {
+			fastFP = fp
+			manifestFile = fastManifestPath(cacheRoot, fastProjectKey(rootAbs, assetsAbs, egenAbs, stock))
+			if m, ok := readFastManifest(manifestFile); ok && m.Fingerprint == fp &&
+				m.Identity.Producer == cfg.Compiler.Name() && m.Identity.ProducerVersion == cfg.Compiler.Version() {
+				if bundle, hit, gerr := store.Get(m.Identity); gerr == nil && hit {
+					srcDir, _ := store.EntryFilesDir(m.Identity)
+					allowLink := !envTruthy(cfg.Getenv("FC_NO_HARDLINK"))
+					if werr := writeBundleAtomicFromCache(outAbs, bundle.Files, srcDir, allowLink); werr == nil {
+						profileMark("fastIdentityHit")
+						event.IdentityKey = m.Identity.Key
+						event.Producer = m.Identity.Producer
+						event.ProducerVersion = m.Identity.ProducerVersion
+						event.SourcesDigest = m.Identity.SourcesDigest
+						event.EditorGenDigest = m.Identity.EditorGenDigest
+						event.EditorGenRawDigest = m.Identity.EditorGenRawDigest
+						event.EditorStable = m.Identity.EditorStable
+						event.EditorVolatile = m.Identity.EditorVolatile
+						event.SourceCount = m.Identity.SourceCount
+						event.EditorGenCount = m.Identity.EditorGenFileCount
+						event.Debug = m.Identity.Debug
+						event.Optimize = m.Identity.Optimize
+						event.CacheHit = true
+						event.Files = len(bundle.Files)
+						event.Bytes = bundleByteSize(bundle.Files)
+						return finish("emitter-cache-hit", "fast-identity", 0)
+					}
+				}
+			}
+		}
+	}
+
 	session, err := cfg.Compiler.LoadSession(ctx, loadOptions)
 	profileMark("loadInputs")
 	if err != nil {
@@ -529,6 +570,13 @@ func Run(ctx context.Context, cfg Config) int {
 			v := res.bundle.Validation
 			event.Validation = &v
 			return runStock("stock-fallback", "compile:"+err.Error())
+		}
+	}
+	// Refresh the fast-identity manifest from this verified full load
+	// so the next unchanged Preview can skip loading entirely.
+	if fastFP != "" && manifestFile != "" && res.identity.Key != "" {
+		if werr := writeFastManifest(manifestFile, fastManifest{Fingerprint: fastFP, Identity: res.identity}); werr != nil {
+			addWarning("fastid-write:" + werr.Error())
 		}
 	}
 	if res.cacheHit {

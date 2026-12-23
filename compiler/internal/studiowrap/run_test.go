@@ -39,7 +39,10 @@ func newHarness(t *testing.T) *harness {
 		stock:     filepath.Join(root, "bin", "fccompile_external_OB56.exe"),
 		cacheRoot: filepath.Join(root, "cache"),
 		telemetry: filepath.Join(root, "telemetry.jsonl"),
-		env:       map[string]string{},
+		// Existing serve tests assert full-load behavior (load/compile
+		// counts). Opt out of the fast-identity shortcut here; the
+		// dedicated fastid tests re-enable it explicitly.
+		env: map[string]string{"FC_FAST_IDENTITY": "off"},
 	}
 	if err := os.MkdirAll(h.assets, 0o755); err != nil {
 		t.Fatal(err)
