@@ -118,6 +118,21 @@ iOS 18.59MiB unique FileList bytes vs Craftland-side sizes around
 slice plus store-side counting differences, which P5 makes directly
 visible. SHA-256
 `75ef789a4f77f3c17fb5506043b5b8677ffcb036d0574cd5279573b4225a6f20`.
+
+**P6** fixes the prebuild hook scope bug: inside
+`packagePrebuild`, an inner `let r = new L.ju(...)` shadows the
+project module, so the hook's `r.GetTempPath()` threw and the
+fail-safe swallowed the report (live: Pre-release Package produced
+`Temp/Prebuild/package.zip` but no `[pkg-size]` line). The hook now
+resolves the project module via `a.V.Get(l.B)`, same as the
+FERuntime hook. SHA-256
+`fabc92fcd4d747254e3e5e9ad0fe6b2efd6c12265a262b70e84ad78d2ac789b1`.
+First P5 live numbers (PVZ Publish): Android unique 17.92MiB,
+shared `fab_*` slice 6.40MiB, adjusted 11.52MiB; iOS unique
+19.05MiB, shared 7.98MiB, adjusted 11.06MiB — store/emulator sizes
+(14.76MB Android, ~14-15MB iOS) sit between adjusted and gross, so
+the shared-library inclusion rule still needs the client-side
+`GetNeedDownloadSize` audit to pin down exactly.
 Stock's own `Temp/PackageHistory/*.prl.csv` (per-resource
 `Package,UUID,Type,SHA1,Size`) cross-checks the payload level:
 PVZ release `sumSize` 33.57MB across all platform variants
