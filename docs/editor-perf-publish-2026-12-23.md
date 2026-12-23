@@ -102,6 +102,19 @@ FERuntime/Build/release modes — using the same `downloadDesc`
 object. SHA-256
 `3e160723c74692bbebfa09bccf59d0f85445aa0097a4b007f2d8267b53d5e6bf`.
 
+**P4** fixes the FERuntime hook: `r` is not the project module in
+that scope (it is a module import), so `r.GetTempPath()` threw and
+the fail-safe swallowed the whole report. The hook now resolves the
+project module via `a.V.Get(l.B)`. SHA-256
+`728d2d2d0029b42805ed9c487c0f79ec5576933aad5b69d8a0b5b467fc07b603`.
+Stock's own `Temp/PackageHistory/*.prl.csv` (per-resource
+`Package,UUID,Type,SHA1,Size`) cross-checks the payload level:
+PVZ release `sumSize` 33.57MB across all platform variants
+(AutoPlatformed textures 24.42MB summed over 3 platforms,
+AutoCommon 3.70MB, AutoWebglsp 2.69MB, AutoClient 2.47MB) — per-
+platform download is the mask-filtered FileList sum from the hook,
+not this CSV total and not a cross-platform average.
+
 ## Package-size report (implemented, P2)
 
 Audit finding: stock already computes the exact source of truth.
