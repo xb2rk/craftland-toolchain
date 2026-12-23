@@ -72,12 +72,12 @@
 **Interfaces:**
 - Produces: `emit.Graph(gen, alloc, *ir.GraphIR, *ir.Facts) (*compwire.Message, error)` — VarDef cho fields/locals, FuncCaller trees cho biểu thức/calls, `ParamTypes`/`DefParamInfos`/`ReturnType` theo signature đã bind.
 
-- [ ] **Step 1: Test đỏ** — parity mini: candidate graph so stock, hiện FAIL ở mọi node chưa emit.
-- [ ] **Step 2: Literals + VarValue encoding** (mọi LitKind, BigFloat mantissa/exponent, Color, vector/quaternion opaque, LocString dạng cặp).
-- [ ] **Step 3: Biểu thức lõi** — name/field/local slot, binary/unary (selector theo opcode table), cast `as`, index, member/prop access, composite literals + generic instantiation type operands ở mức tối thiểu.
-- [ ] **Step 4: Calls** — API (mirror ID), project func (site), biến func, method: theo `ir.CallTarget`; truyền default đã bind; out-var tạo local mới tại chỗ gọi.
-- [ ] **Step 5: Gate** — parity mini/control/collections xanh; golden hermetic byte-compare xanh; benchmark bind+emit synthetic ghi số.
-- [ ] **Step 6: Commit.**
+- [x] **Step 1: Test đỏ** — parity mini: candidate graph so stock, hiện FAIL ở mọi node chưa emit. (Comparator được nâng xuống mức operand: caller tree đệ quy, position strings verbatim, ID resolve qua bảng tên từng phía kể cả generic entries.)
+- [x] **Step 2: Literals + VarValue encoding** (mọi LitKind, BigFloat mantissa/exponent, Color, vector/quaternion opaque, LocString dạng cặp).
+- [x] **Step 3: Biểu thức lõi** — name/field/local slot, binary/unary (selector theo opcode table), cast `as` (xóa ở runtime, literal re-carry theo carrier đích), index, member/prop access, composite literals + generic instantiation type operands ở mức tối thiểu.
+- [x] **Step 4: Calls** — API (mirror ID), project func (site), biến func: theo `ir.CallTarget`; defaults truyền từ bind; out-var là position string của slot đã khai báo. Method calls để V4.4 (fail-closed).
+- [x] **Step 5: Gate** — parity mini + collections xanh (control chuyển hẳn sang V4.3 như task đã ghi — bằng chứng: convention cột 0-based, void marker -1/-2, storage projection qua `TypeRef.HasStorage` đều được cổng này ép ra); golden hermetic byte-compare xanh; `BenchmarkGraphEncode` ~21µs/op ghi baseline.
+- [x] **Step 6: Commit.**
 
 ### Task V4.3: Control flow, async, events
 
