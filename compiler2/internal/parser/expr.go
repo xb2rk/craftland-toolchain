@@ -321,65 +321,58 @@ func (p *parser) looksLikeTypeArgs() bool {
 // tryGenericArgs speculatively parses `<Type,...>` after an ident.
 // It commits only when a postfix continuation follows the closing
 // '>'; otherwise the '<' is a comparison and state is restored.
+// The commit predicate is the follow-set of a generic-access
+// expression: postfix continuations (. ( { [ ++ --), binary and
+// assignment operators, the `as` cast keyword, terminators, and
+// identifiers that can only open the *next* statement. A bare
+// operand-start token (literal or plain identifier) instead reads
+// as the comparison's right operand: `a < b > c` stays a comparison
+// chain, while `target<Collider> == nil` is component access
+// compared against nil.
 func (p *parser) tryGenericArgs() ([]*ast.TypeExpr, bool) {
 	if !p.looksLikeTypeArgs() {
 		return nil, false
 	}
-	savePos, saveExtra, saveSteps := p.pos, p.extra, p.steps
-	saveDiags := len(p.diags)
 	if p.cur().Text == ">=" {
 		return nil, false
 	}
-	if !p.splitConsume("<") {
-		return nil, false
-	}
 	var args []*ast.TypeExpr
-	for {
-		args = append(args, p.parseType())
-		if p.isText(",") {
-			p.advance()
-			continue
+	closed := false
+	ok := p.speculate(func() {
+		if !p.splitConsume("<") {
+			return
 		}
-		break
-	}
-	if !p.splitConsume(">") {
-		p.pos, p.extra, p.steps = savePos, saveExtra, saveSteps
-		p.diags = p.diags[:saveDiags]
+		for {
+			args = append(args, p.parseType())
+			if p.isText(",") {
+				p.advance()
+				continue
+			}
+			break
+		}
+		closed = p.splitConsume(">")
+	}, func() bool {
+		if !closed {
+			return false
+		}
+		next := p.cur()
+		switch next.Kind {
+		case lexer.Ident:
+			return next.Text == "as" || isStmtStarter(next.Text) ||
+				assignOps[p.peek().Text] || p.peek().Text == "<" ||
+				p.peek().Text == "." || p.peek().Text == "[" ||
+				p.peek().Text == "(" || p.peek().Text == "++" || p.peek().Text == "--"
+		case lexer.IntLit, lexer.FloatLit, lexer.StringLit, lexer.RawStringLit, lexer.ColorLit:
+			return false
+		case lexer.Symbol:
+			return next.Text != "-" && next.Text != "!"
+		}
+		return true
+	})
+	if !ok {
 		return nil, false
 	}
-	// Commit rule: a successfully closed <...> is a generic
-	// instantiation unless what follows could only be the right
-	// operand of a comparison (an operand-start token). Postfix
-	// continuations (. ( { [ ++ --), binary/assignment operators,
-	// the `as` cast keyword and terminators all commit generic —
-	// e.g. `target<Collider> == nil` is component access compared
-	// against nil, while `a < b > c` stays a comparison chain
-	// because `c` can only be a comparison operand.
-	next := p.cur()
-	commit := true
-	switch next.Kind {
-	case lexer.Ident:
-		// `as` casts commit. An ident that opens the next statement
-		// also commits: `x = hud<T>\ny = 1` / `y<T>.Field = 1` are
-		// complete generic-access expressions followed by a new
-		// statement (the lexer discards newlines, so the following
-		// token pattern is the only boundary signal available).
-		commit = next.Text == "as" || isStmtStarter(next.Text) ||
-			assignOps[p.peek().Text] || p.peek().Text == "<" ||
-			p.peek().Text == "." || p.peek().Text == "[" ||
-			p.peek().Text == "(" || p.peek().Text == "++" || p.peek().Text == "--"
-	case lexer.IntLit, lexer.FloatLit, lexer.StringLit, lexer.RawStringLit, lexer.ColorLit:
-		commit = false
-	case lexer.Symbol:
-		commit = next.Text != "-" && next.Text != "!"
-	}
-	if commit {
-		p.diags = p.diags[:saveDiags]
-		return args, true
-	}
-	p.pos, p.extra, p.steps = savePos, saveExtra, saveSteps
-	p.diags = p.diags[:saveDiags]
-	return nil, false
+	return args, true
 }
 
 // compositeTypeFor converts a postfix head expression into the type
@@ -404,31 +397,24 @@ func (p *parser) headCompositeCandidate(left *ast.Expr) (*ast.TypeExpr, bool) {
 
 // tryBraceEntries speculatively parses `{ entries }` in a head
 // context. It commits only on a clean parse followed by an
-// expression-continuation token (see the call site for rationale).
+// expression-continuation token (another '{' for the real block, a
+// member/index/postfix, a binary or assignment operator, or `as`).
+// Deliberately excluded: '(' and ',' — inside calls and brackets
+// the parser runs in nested mode where this speculative path never
+// runs, and at head level a following '(' is the next statement's
+// parenthesized expression, not a call on the composite.
 func (p *parser) tryBraceEntries() ([]ast.BraceEntry, bool) {
-	savePos, saveExtra, saveSteps := p.pos, p.extra, p.steps
-	saveDiags := len(p.diags)
-	elems := p.parseBraceEntries()
-	if len(p.diags) != saveDiags {
-		p.pos, p.extra, p.steps = savePos, saveExtra, saveSteps
-		p.diags = p.diags[:saveDiags]
-		return nil, false
-	}
-	next := p.cur()
-	// Commit tokens are expression continuations that can follow a
-	// composite in head position: another '{' (the real block), a
-	// member/index/postfix, a binary operator, an assignment, or
-	// `as`. Deliberately excluded: '(' and ',' — inside calls and
-	// brackets the parser is in nested mode where this speculative
-	// path never runs, and at head level a following '(' is the
-	// next statement's parenthesized expression, not a call.
-	commit := next.Text == "{" || next.Text == "." || next.Text == "[" ||
-		next.Text == "++" || next.Text == "--" ||
-		assignOps[next.Text] || binaryPrecedence(next.Text) > 0 ||
-		(next.Kind == lexer.Ident && next.Text == "as")
-	if !commit {
-		p.pos, p.extra, p.steps = savePos, saveExtra, saveSteps
-		p.diags = p.diags[:saveDiags]
+	var elems []ast.BraceEntry
+	ok := p.speculate(func() {
+		elems = p.parseBraceEntries()
+	}, func() bool {
+		next := p.cur()
+		return next.Text == "{" || next.Text == "." || next.Text == "[" ||
+			next.Text == "++" || next.Text == "--" ||
+			assignOps[next.Text] || binaryPrecedence(next.Text) > 0 ||
+			(next.Kind == lexer.Ident && next.Text == "as")
+	})
+	if !ok {
 		return nil, false
 	}
 	return elems, true

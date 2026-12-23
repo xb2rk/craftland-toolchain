@@ -104,6 +104,42 @@ func (p *parser) advance() lexer.Token {
 
 func (p *parser) eof() bool { return p.cur().Kind == lexer.EOF }
 
+// parserState is the full rewindable parser state for speculative
+// parses. Every ambiguity in this grammar (generic vs comparison,
+// composite vs block in heads, func-type result vs next field) uses
+// the same speculate/commit mechanism below instead of bespoke
+// save/restore code per call site.
+type parserState struct {
+	pos   int
+	extra *lexer.Token
+	steps int
+	diags int
+}
+
+func (p *parser) snapshot() parserState {
+	return parserState{pos: p.pos, extra: p.extra, steps: p.steps, diags: len(p.diags)}
+}
+
+func (p *parser) restore(s parserState) {
+	p.pos, p.extra, p.steps = s.pos, s.extra, s.steps
+	p.diags = p.diags[:s.diags]
+}
+
+// speculate runs parse and commits only when parse produced no new
+// diagnostics and commit (evaluated in the post-parse state)
+// returns true. On failure the parser state is fully restored and
+// speculative diagnostics are discarded.
+func (p *parser) speculate(parse func(), commit func() bool) bool {
+	s := p.snapshot()
+	parse()
+	if len(p.diags) != s.diags || !commit() {
+		p.restore(s)
+		return false
+	}
+	p.diags = p.diags[:s.diags]
+	return true
+}
+
 func (p *parser) isText(s string) bool { return p.cur().Text == s }
 
 // splitConsume consumes `want` from the front of the current token,
@@ -716,30 +752,21 @@ func (p *parser) startsResultType() bool {
 // funcTypeResult parses an optional func-type result speculatively.
 // The ambiguity: in a field like `_Tick func(ms int)` followed by a
 // field `_Brief func() string`, the token after the parameter list
-// is the *next field's name*, not a result type. Committing it as
-// the result strands `func() string` with no field name. Rule: parse
-// a candidate result, then commit unless the following token is the
-// `func` keyword — a following func-type can only be the next
-// field's type, which means the candidate was that field's name.
+// is the *next field's name*, not a result type. Commit rule: the
+// candidate stands unless the following token opens a func-type
+// (`func(`), which can only be the next field's type — meaning the
+// candidate just consumed that field's name.
 func (p *parser) funcTypeResult() *ast.TypeExpr {
 	if !p.startsResultType() {
 		return nil
 	}
-	savePos, saveExtra, saveSteps := p.pos, p.extra, p.steps
-	saveDiags := len(p.diags)
-	result := p.parseTypePrimary()
-	if len(p.diags) != saveDiags {
-		p.pos, p.extra, p.steps = savePos, saveExtra, saveSteps
-		p.diags = p.diags[:saveDiags]
-		return nil
-	}
-	if p.cur().Kind == lexer.Ident && p.cur().Text == "func" && p.peek().Text == "(" {
-		// The following `func(` can only be the *next* field's type,
-		// whose name the candidate just consumed: reject so the
-		// field boundary lands correctly. A following `func Name`
-		// is a declaration and the candidate result stands.
-		p.pos, p.extra, p.steps = savePos, saveExtra, saveSteps
-		p.diags = p.diags[:saveDiags]
+	var result *ast.TypeExpr
+	ok := p.speculate(func() {
+		result = p.parseTypePrimary()
+	}, func() bool {
+		return !(p.cur().Kind == lexer.Ident && p.cur().Text == "func" && p.peek().Text == "(")
+	})
+	if !ok {
 		return nil
 	}
 	return result
@@ -823,8 +850,8 @@ func (p *parser) parseTypePrimary() *ast.TypeExpr {
 // tryTypeArgs speculatively parses `<Type,...>` in type position.
 // It commits only on a clean close; otherwise the '<' belongs to an
 // outer comparison (e.g. the cast in `x as int < 0`, where `int` is
-// the whole type and `< 0` is a comparison). State is restored and
-// speculative diagnostics discarded on failure.
+// the whole type and `< 0` is a comparison), and the speculative
+// attempt is discarded wholesale by speculate().
 func (p *parser) tryTypeArgs() ([]*ast.TypeExpr, bool) {
 	if p.cur().Text == ">=" {
 		return nil, false
@@ -832,35 +859,30 @@ func (p *parser) tryTypeArgs() ([]*ast.TypeExpr, bool) {
 	if !p.looksLikeTypeArgs() {
 		return nil, false
 	}
-	savePos, saveExtra, saveSteps := p.pos, p.extra, p.steps
-	saveDiags := len(p.diags)
-	if !p.splitConsume("<") {
-		return nil, false
-	}
-	restore := func() ([]*ast.TypeExpr, bool) {
-		p.pos, p.extra, p.steps = savePos, saveExtra, saveSteps
-		p.diags = p.diags[:saveDiags]
-		return nil, false
-	}
-	if p.eof() {
-		return restore()
-	}
 	var args []*ast.TypeExpr
-	for {
-		args = append(args, p.parseType())
-		if len(p.diags) != saveDiags {
-			return restore()
+	closed := false
+	ok := p.speculate(func() {
+		if !p.splitConsume("<") || p.eof() {
+			return
 		}
-		if p.isText(",") {
-			p.advance()
-			continue
+		for {
+			args = append(args, p.parseType())
+			if p.isText(",") {
+				p.advance()
+				continue
+			}
+			break
 		}
-		break
+		if p.cur().Text == ">=" {
+			return
+		}
+		closed = p.splitConsume(">")
+	}, func() bool {
+		return closed
+	})
+	if !ok {
+		return nil, false
 	}
-	if p.cur().Text == ">=" || !p.splitConsume(">") {
-		return restore()
-	}
-	p.diags = p.diags[:saveDiags]
 	return args, true
 }
 
@@ -898,13 +920,12 @@ func (p *parser) parseParam() ast.Param {
 		// (func types) are just `Type`. Speculatively read a name
 		// then a type; on failure rewind and read a bare type. The
 		// rewound attempt suppresses its diagnostics.
-		savePos, saveExtra, saveSteps, saveDiags := p.pos, p.extra, p.steps, len(p.diags)
+		save := p.snapshot()
 		if name, span, ok := p.tryIdentName(); ok {
 			if typ := p.tryParseType(); typ != nil {
 				prm.Name, prm.Span, prm.Type = name, span, typ
 			} else {
-				p.pos, p.extra, p.steps = savePos, saveExtra, saveSteps
-				p.diags = p.diags[:saveDiags]
+				p.restore(save)
 				prm.Type = p.parseType()
 			}
 		} else {
