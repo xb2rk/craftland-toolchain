@@ -16,11 +16,6 @@
       }
     },
     {
-      "id": "freeze-guard",
-      "file": "modules/freeze-guard.js",
-      "contexts": ["renderer"]
-    },
-    {
       "id": "read-probe",
       "file": "modules/read-probe.js",
       "contexts": ["renderer"]
@@ -40,11 +35,6 @@
       "options": {
         "moduleId": 93161
       }
-    },
-    {
-      "id": "startup-cache",
-      "file": "modules/startup-cache.js",
-      "contexts": ["main"]
     }
   ]
 }

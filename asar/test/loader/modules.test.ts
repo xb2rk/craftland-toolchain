@@ -547,6 +547,121 @@ test("read-probe is dormant without sentinel and counts pass-through when enable
   }
 });
 
+test("compile-dedupe default key ignores EditorGen raw drift and compiler recopy, sees content changes", async () => {
+  const compileDedupe = loadModule("compile-dedupe");
+  const fs = require("node:fs") as typeof import("node:fs");
+  const pathMod = require("node:path") as typeof import("node:path");
+  const tmp = mkdtempSync(join(tmpdir(), "craftland-dedupe-key-"));
+  try {
+    const exe = join(tmp, "fccompile_external.exe");
+    fs.writeFileSync(exe, "EXE-CONTENT-1");
+    const genDir = join(tmp, "editorGen");
+    const outDir = join(tmp, "compiled");
+    const proj = join(tmp, "proj");
+    for (const d of [genDir, outDir, join(proj, "Assets")]) fs.mkdirSync(d, { recursive: true });
+    fs.writeFileSync(join(genDir, "EditorGenLib.fcc"), "LIB-1");
+    fs.writeFileSync(
+      join(genDir, "EditorGenSymbol.json"),
+      '{"s":"EDITOR_GEN_RESOURCE_REGISTERATION_IDabc123"}',
+    );
+    fs.writeFileSync(join(proj, "Assets", "a.fcg"), "graph a {}");
+    fs.writeFileSync(join(proj, "fcconfig.json"), "{}");
+    fs.writeFileSync(join(outDir, "ScriptManifest.json"), "{}");
+    class Host {
+      calls = 0;
+      editorGenPath = genDir;
+      compiledOutputPath = outDir;
+      async CallCompiler(): Promise<any> {
+        this.calls++;
+        return null;
+      }
+    }
+    const api: any = {
+      ctx: "renderer",
+      has: () => false,
+      mark: () => {},
+      log: () => {},
+      fs,
+      path: pathMod,
+      manifest: { modules: [{ id: "compile-dedupe", options: { hostModuleId: 26194 } }] },
+      requireModule: (id: number) => {
+        if (id !== 26194) throw new Error("bad id");
+        return { Host };
+      },
+      whenModule: () => false,
+    };
+    compileDedupe(api);
+    const h = new Host();
+    const args: any[] = [exe, ["-i", "Assets"], { cwd: proj, env: {} }];
+    await (h as any).CallCompiler(...args);
+    assert.equal(h.calls, 1);
+    await (h as any).CallCompiler(...args);
+    assert.equal(h.calls, 1, "unchanged inputs must memoize");
+    // Volatile EditorGen drift: raw lib bytes + registration suffix churn.
+    fs.writeFileSync(join(genDir, "EditorGenLib.fcc"), "LIB-2-CHANGED");
+    fs.writeFileSync(
+      join(genDir, "EditorGenSymbol.json"),
+      '{"s":"EDITOR_GEN_RESOURCE_REGISTERATION_IDzzz999"}',
+    );
+    await (h as any).CallCompiler(...args);
+    assert.equal(h.calls, 1, "EditorGen raw drift must not bust the key");
+    // Compiler recopied with identical bytes but a fresh mtime.
+    const later = new Date(Date.now() + 60000);
+    fs.utimesSync(exe, later, later);
+    await (h as any).CallCompiler(...args);
+    assert.equal(h.calls, 1, "compiler recopy with identical content must not bust the key");
+    // Real compiler content change must bust.
+    fs.writeFileSync(exe, "EXE-CONTENT-2-LONGER");
+    await (h as any).CallCompiler(...args);
+    assert.equal(h.calls, 2, "compiler content change must bust the key");
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("compile-dedupe regen invalidates memoize so stale outputs cannot pair with fresh EditorGen", async () => {
+  const compileDedupe = loadModule("compile-dedupe");
+  class Host {
+    calls = 0;
+    async GenerateEditorLib(): Promise<string> {
+      return "regen-ok";
+    }
+    async CallCompiler(): Promise<any> {
+      this.calls++;
+      return null;
+    }
+  }
+  const marked = makeMarked();
+  compileDedupe({
+    ctx: "renderer",
+    has: marked.has,
+    mark: marked.mark,
+    log: () => {},
+    fs: require("fs"),
+    path: require("path"),
+    manifest: {
+      modules: [
+        { id: "compile-dedupe", options: { hostModuleId: 26194, keyFn: () => "epoch-key" } },
+      ],
+    },
+    requireModule: (id: number) => {
+      if (id !== 26194) throw new Error("bad id");
+      return { Host };
+    },
+    whenModule: () => false,
+  } as any);
+  const h = new Host();
+  await h.CallCompiler();
+  assert.equal(h.calls, 1);
+  await h.CallCompiler();
+  assert.equal(h.calls, 1, "same key without regen must memoize");
+  await h.GenerateEditorLib();
+  await h.CallCompiler();
+  assert.equal(h.calls, 2, "regen must invalidate the memoized compile");
+  await h.CallCompiler();
+  assert.equal(h.calls, 2, "memoize re-arms after the post-regen compile");
+});
+
 test("compile-dedupe scheduler serializes distinct keys, verifies outputs, drops queued on cancel", async () => {
   const compileDedupe = loadModule("compile-dedupe");
   function makeApi(keyFn: any, HostClass: any): any {
