@@ -193,7 +193,7 @@
       "reason": "grandfathered short anchor at B7 introduction: Apply enforces the exact occurrence count in the resolved target chunk and the duplicate scan guards cross-chunk copies; broaden this anchor on its next spec edit"
     },
     {
-      "specId": "zz-release-route",
+      "specId": "publish-route",
       "path": "chunk:2650",
       "findSha256": "30dc7ee901adedcfced6ba5c959e9fea77b1724f1bb6d349ad80048dbb03bfba",
       "reason": "OB56 anchor migration (chunk reshuffle): Apply enforces the exact occurrence count in the resolved target chunk and the duplicate scan guards cross-chunk copies"

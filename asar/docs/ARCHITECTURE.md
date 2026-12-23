@@ -22,16 +22,17 @@ stock app.asar (outside Git)
   copies of EditorApp/GameApp WASM. Installing a profile is a separate,
   explicitly pinned step; nothing in `asar/` imports it.
 - The compiler/wrapper boundary is files + env/argv only. The publish
-  label chain — `zz-release-route` (threads `fcMode` through
-  Export/CompileForBuild/runCompile/CompileInternal) feeding
-  `editorgen-trace` (forwards `fcMode` as `FCC_BUILD_KIND` in the spawn
-  env) — is part of the default active selection, not opt-in:
-  `editorgen-trace` declares `dependsOn: zz-release-route` so the spec
-  engine fails closed when the selection drops it, and
-  `crafttool install`/`verify` refuse a selection without it. Without
-  the label the wrapper cannot tell Studio Build/Publish from Preview
-  and would serve Publish from the new emitter. Phase310 routing stays
-  an opt-in catalog entry.
+  label chain is owned by a single spec, `publish-route`: it threads
+  `fcMode` through Export/CompileForBuild/runCompile/CompileInternal,
+  hands it to `GenerateEditorLib(fcMode)`, and forwards it as
+  `FCC_BUILD_KIND` in the compiler spawn env. It is part of the default
+  active selection, not opt-in, and `crafttool install`/`verify` refuse
+  a selection without it. Without the label the wrapper cannot tell
+  Studio Build/Publish from Preview and would serve Publish from the
+  new emitter. `editorgen-stable-ids` (deterministic EditorGen IDs,
+  mode-gated off for publish/build) declares
+  `dependsOn: publish-route`. Phase310 routing stays an opt-in catalog
+  entry.
 
 ## Catalog layout
 
@@ -75,8 +76,8 @@ catalogs behave identically.
 ## Candidate profiles
 
 - **Default active** (`active.json`): UI split specs + `loader` +
-  `loader-protocol-hook` + `editorgen-trace` + `zz-release-route`
-  (publish label chain). This is the current production candidate.
+  `loader-protocol-hook` + `publish-route` + `editorgen-stable-ids`.
+  This is the current production candidate.
 - **UI-only**: build with `--exclude loader,loader-protocol-hook`.
 - **Track B perf**: select ids under `product/perf` explicitly
   (`--only ...`); scene/tier3 changes need their own Publish gate.

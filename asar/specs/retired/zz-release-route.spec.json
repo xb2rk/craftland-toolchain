@@ -1,7 +1,11 @@
 {
   "id": "zz-release-route",
-  "title": "zz-release-route (OB56: Export/CompileForBuild already thread a second argument; fcMode is threaded as a trailing parameter common~ Export -> CompileForBuild -> runCompile -> runCompileInternal -> CompileInternal, and Compile's third argument is forwarded as fcMode when it is a string. CompileInternal keeps its boolean second parameter semantics: a string t no longer skips the dirty-words restore, and a string t becomes fcMode when fcMode is still the default 'editor')",
+  "title": "Thread fcMode as trailing parameter for release routing (merged into publish-route)",
+  "description": "Original release-route threading: fcMode as trailing parameter common~ Export -> CompileForBuild -> runCompile -> runCompileInternal -> CompileInternal, with Compile's third argument forwarded as fcMode when it is a string and a string t becoming fcMode when still 'editor'.",
   "risk": "medium",
+  "retiredReason": "Merged into publish-route (2026-12-23 refactor): the label-forwarding replacements formerly owned by editorgen-trace moved here so one spec owns the whole fcMode chain and the install/verify guard checks a single spec id. All replacements are preserved verbatim in publish-route; do not select this spec separately.",
+  "retiredDate": "2026-12-23",
+  "dependsOn": ["ui-fc-killswitch"],
   "files": [
     {
       "path": "chunk:2650",
@@ -68,6 +72,5 @@
         }
       ]
     }
-  ],
-  "dependsOn": ["ui-fc-killswitch"]
+  ]
 }
