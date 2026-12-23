@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import test from "node:test";
 
 import { applySpecs, orderSpecsByDependencies } from "../../src/specs/apply";
@@ -249,5 +249,28 @@ test("applySpecs honors dependsOn order and rejects missing dependencies", () =>
   assert.throws(
     () => applySpecs([dependent], blobs, { repoRoot: tempDir() }),
     /dependsOn 'base' is not in the selected set/,
+  );
+});
+
+test("real catalog: active selection labels Publish (editorgen-trace requires zz-release-route)", () => {
+  const specsDir = resolve(__dirname, "..", "..", "..", "specs");
+  const specs = loadSpecs(specsDir);
+  const byId = new Map(specs.map((spec) => [spec.id, spec]));
+  assert.ok(
+    byId.get("editorgen-trace")?.dependsOn?.includes("zz-release-route"),
+    "editorgen-trace must declare dependsOn zz-release-route: it is the only source of the fcMode value editorgen-trace forwards as FCC_BUILD_KIND",
+  );
+  const active = activeSelection(specsDir);
+  assert.ok(active.present, "specs/active.json must exist");
+  const { selected } = selectActive(specs, active.ids);
+  const ids = selected.map((spec) => spec.id);
+  assert.ok(
+    ids.includes("zz-release-route"),
+    "active selection must include zz-release-route so Studio Build/Publish reach the wrapper labeled publish/build and stay stock-direct",
+  );
+  const ordered = orderSpecsByDependencies(selected).map((spec) => spec.id);
+  assert.ok(
+    ordered.indexOf("zz-release-route") < ordered.indexOf("editorgen-trace"),
+    "zz-release-route must order before editorgen-trace",
   );
 });

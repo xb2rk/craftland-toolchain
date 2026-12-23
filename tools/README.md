@@ -57,7 +57,7 @@ Flags: `-StudioDir`, `-SlotDir` (advanced compiler slot override), `-SkipCompile
 ### Behavior
 
 - **Compiler**: delegated to `crafttool install/uninstall`.
-  - `install` backs up stock slot binaries once as `*.real.exe` (`fccompile_external.exe`, `fccompile.exe`, `fccompile_external_OB56.exe`) then swaps in the built compiler. Existing backup means "already installed" (no re-backup of wrapper).
+  - `install` backs up stock slot binaries once as `*.real.exe` (`fccompile_external.exe`, `fccompile.exe`, `fccompile_external_OB56.exe`) then swaps in the built compiler. Existing backup means "already installed" (no re-backup of wrapper). Guard fail-closed: install (và `verify`) từ chối khi `asar/specs/active.json` thiếu spec `zz-release-route` — spec gắn nhãn `FCC_BUILD_KIND` để wrapper route Build/Publish về stock-direct; truyền `--allow-unlabeled-publish` để bỏ qua có chủ đích.
   - `uninstall` restores `*.real.exe` backups.
 - **app.asar**: hash-guarded, stock source of truth is `tools/stock-hashes.json` (`appAsar.sha256`).
   - `install` requires a trusted stock backup (`resources\app.real.asar`) with matching SHA256.

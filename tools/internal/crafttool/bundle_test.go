@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -128,6 +129,32 @@ func TestVerifyChecksumsInDir(t *testing.T) {
 	}
 	if err := verifyChecksumsInDir(t.TempDir()); err != nil {
 		t.Fatalf("missing checksums file should be a no-op, got %v", err)
+	}
+}
+
+func TestCheckPublishLabelSelection(t *testing.T) {
+	writeActive := func(t *testing.T, root, body string) {
+		t.Helper()
+		dir := filepath.Join(root, "asar", "specs")
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "active.json"), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	root := t.TempDir()
+	writeActive(t, root, `{"selected":["editorgen-trace"]}`)
+	err := checkPublishLabelSelection(root)
+	if err == nil || !strings.Contains(err.Error(), "zz-release-route") {
+		t.Fatalf("selection without zz-release-route must fail closed naming the spec, got %v", err)
+	}
+	writeActive(t, root, `{"selected":["editorgen-trace","zz-release-route"]}`)
+	if err := checkPublishLabelSelection(root); err != nil {
+		t.Fatalf("selection with zz-release-route should pass, got %v", err)
+	}
+	if err := checkPublishLabelSelection(t.TempDir()); err == nil {
+		t.Fatal("missing active.json must fail closed")
 	}
 }
 

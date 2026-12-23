@@ -22,6 +22,7 @@
     "ui-layout-autosave-gameview",
     "ui-saveproject-chunking",
     "ui-build-phase-yields",
-    "editorgen-trace"
+    "editorgen-trace",
+    "zz-release-route"
   ]
 }

@@ -252,6 +252,12 @@ func cmdVerify(root string, args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 
+	fmt.Fprintln(stdout, "[verify] publish label selection")
+	if err := checkPublishLabelSelection(root); err != nil {
+		fmt.Fprintf(stderr, "verify: %v\n", err)
+		return 1
+	}
+
 	fmt.Fprintln(stdout, "[verify] gofmt")
 	if err := checkGofmt(root, modules, stdout, stderr); err != nil {
 		fmt.Fprintf(stderr, "verify: gofmt warning: %v\n", err)
