@@ -412,6 +412,7 @@ func TestPublishAndDelegatedFlagsGoStockDirect(t *testing.T) {
 		code       int
 	}{
 		{"publish", nil, map[string]string{"FCC_BUILD_KIND": "publish"}, "publish-direct", "publish", 7},
+		{"build", nil, map[string]string{"FCC_BUILD_KIND": "build"}, "build-direct", "build", 0},
 		{"release", append(canonicalArgs("-d"), "-c"), nil, "delegate-token:-c", "", 0},
 		{"help", []string{"-h"}, nil, "delegate-token:-h", "", 0},
 		{"unknown", append(canonicalArgs("-d"), "-x"), nil, "unknown-flag:-x", "", 0},

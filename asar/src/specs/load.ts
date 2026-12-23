@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative, sep } from "node:path";
+import { basename, join, relative, sep } from "node:path";
 
 import {
   FileEntry,
@@ -72,11 +72,46 @@ function parseOptionalStringList(
   return raw as string[];
 }
 
+const SPEC_KEYS = [
+  "format",
+  "id",
+  "title",
+  "description",
+  "risk",
+  "status",
+  "kind",
+  "retiredReason",
+  "retiredDate",
+  "dependsOn",
+  "conflictsWith",
+  "evidence",
+  "files",
+] as const;
+const FILE_ENTRY_KEYS = ["path", "kind", "replacements", "replace_file"] as const;
+const REPLACEMENT_KEYS = ["find", "replace", "count"] as const;
+const REPLACE_FILE_KEYS = ["source", "sha256"] as const;
+const RISK_LEVELS = ["low", "medium", "high"] as const;
+
+/** Reject keys outside the schema so typos (e.g. `dependOn`) cannot drift silently. */
+function rejectUnknownKeys(
+  raw: Record<string, unknown>,
+  allowed: readonly string[],
+  where: string,
+  errors: string[],
+): void {
+  for (const key of Object.keys(raw)) {
+    if (!allowed.includes(key)) {
+      errors.push(`${where}: unknown field '${key}' (allowed: ${allowed.join(", ")})`);
+    }
+  }
+}
+
 function parseReplacement(raw: unknown, where: string, errors: string[]): Replacement | undefined {
   if (!isRecord(raw)) {
     errors.push(`${where}: replacement must be an object`);
     return undefined;
   }
+  rejectUnknownKeys(raw, REPLACEMENT_KEYS, where, errors);
   const find = raw.find;
   const replace = raw.replace;
   if (!nonEmptyString(find)) {
@@ -105,6 +140,7 @@ function parseReplaceFile(raw: unknown, where: string, errors: string[]): Replac
     errors.push(`${where}: 'replace_file' must be an object`);
     return undefined;
   }
+  rejectUnknownKeys(raw, REPLACE_FILE_KEYS, where, errors);
   if (!nonEmptyString(raw.source)) {
     errors.push(`${where}: 'replace_file.source' must be a non-empty string`);
   }
@@ -122,6 +158,7 @@ function parseFileEntry(raw: unknown, where: string, errors: string[]): FileEntr
     errors.push(`${where}: file entry must be an object`);
     return undefined;
   }
+  rejectUnknownKeys(raw, FILE_ENTRY_KEYS, where, errors);
   const path = raw.path;
   if (!nonEmptyString(path)) {
     errors.push(`${where}: missing or empty 'path'`);
@@ -185,8 +222,13 @@ function parseSpec(raw: unknown, path: string, errors: string[]): Spec | undefin
   if (!nonEmptyString(raw.title)) {
     errors.push(`${path}: missing or empty 'title'`);
   }
+  rejectUnknownKeys(raw, SPEC_KEYS, path, errors);
   if (!nonEmptyString(raw.risk)) {
     errors.push(`${path}: missing or empty 'risk'`);
+  } else if (!(RISK_LEVELS as readonly string[]).includes(raw.risk as string)) {
+    errors.push(
+      `${path}: 'risk' must be one of ${RISK_LEVELS.join("|")}, got ${JSON.stringify(raw.risk)}`,
+    );
   }
   const status = parseOptionalString(raw.status);
   const kind = parseOptionalString(raw.kind);
@@ -290,6 +332,7 @@ export function validateSpecs(dir: string): string[] {
   }
   const errors: string[] = [];
   const seen = new Map<string, string>();
+  const byId = new Map<string, Spec>();
   for (const path of paths) {
     let raw: unknown;
     try {
@@ -309,6 +352,11 @@ export function validateSpecs(dir: string): string[] {
       errors.push(`duplicate spec id '${spec.id}' in ${previous} and ${path}`);
     } else {
       seen.set(spec.id, path);
+      byId.set(spec.id, spec);
+    }
+    const expectedName = `${spec.id}.spec.json`;
+    if (basename(path) !== expectedName) {
+      errors.push(`${path}: file name must be '${expectedName}' to match spec id '${spec.id}'`);
     }
     const rel = relative(dir, path).split(sep).join("/");
     const retired = spec.status === "retired" || rel.startsWith("retired/");
@@ -326,6 +374,57 @@ export function validateSpecs(dir: string): string[] {
         );
       }
     }
+  }
+  try {
+    errors.push(...validateActiveSelection(dir, [...byId.values()]));
+  } catch (err) {
+    errors.push((err as Error).message);
+  }
+  return errors;
+}
+
+/**
+ * Active-selection integrity for a loaded catalog: ids must exist and be
+ * unique, every `dependsOn` of a selected spec must itself be selected
+ * (closure), and a catalog that ships `publish-route` must select it —
+ * without the label, Studio Build/Publish reach the compiler wrapper
+ * unlabeled and route to the new emitter instead of stock-direct.
+ * Catalogs without a `publish-route` spec (synthetic fixtures) skip the
+ * last check. Returns [] when no active.json is present.
+ */
+export function validateActiveSelection(dir: string, specs: readonly Spec[]): string[] {
+  const active = activeSelection(dir);
+  if (!active.present) {
+    return [];
+  }
+  const errors: string[] = [];
+  const byId = new Map(specs.map((spec) => [spec.id, spec]));
+  const selected = new Set<string>();
+  for (const id of active.ids) {
+    if (selected.has(id)) {
+      errors.push(`active.json: duplicate selected id '${id}'`);
+    }
+    selected.add(id);
+    if (!byId.has(id)) {
+      errors.push(`active.json: unknown spec id '${id}'`);
+    }
+  }
+  for (const id of selected) {
+    const spec = byId.get(id);
+    if (!spec) {
+      continue;
+    }
+    for (const dep of spec.dependsOn ?? []) {
+      if (!selected.has(dep)) {
+        errors.push(`active.json: spec '${id}' dependsOn '${dep}' is not in the active selection`);
+      }
+    }
+  }
+  if (byId.has("publish-route") && !selected.has("publish-route")) {
+    errors.push(
+      "active.json: catalog contains 'publish-route' but the active selection does not select it; " +
+        "Studio Build/Publish would reach the compiler wrapper unlabeled and route to the new emitter instead of stock-direct",
+    );
   }
   return errors;
 }

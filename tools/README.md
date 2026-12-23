@@ -26,7 +26,7 @@ go run ./tools/cmd/crafttool version
 ### verify làm gì
 
 1. Kiểm publish-label selection (`asar/specs/active.json` phải chứa `publish-route`).
-2. ASAR gates (cần `asar/dist` đã build — `npm --prefix asar run build`): `specs validate` toàn catalog (gồm enforce retiredReason/retiredDate) và đối chiếu freshness của `SPEC-INVENTORY.md` đã commit.
+2. ASAR gates (cần `asar/dist` đã build — `npm --prefix asar run build`): `specs validate` toàn catalog (schema strict: unknown keys, risk enum, tên file khớp id, enforce retiredReason/retiredDate, toàn vẹn selection gồm đóng kín `dependsOn` và bắt buộc `publish-route`), đối chiếu freshness của `SPEC-INVENTORY.md` đã commit, và `loader gen-spec --check`. CI còn chạy thêm toàn bộ test suite asar (`npm --prefix asar test`).
 3. `gofmt -l` trên các module trong `go.work` → warning nếu có file chưa format.
 4. Với mỗi module: `go vet ./...` rồi `go test ./...`.
 5. Kiểm prettier đã cài rồi `npm run format:check` (trừ `--skip-format`).
