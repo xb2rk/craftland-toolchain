@@ -532,7 +532,16 @@ func Run(ctx context.Context, cfg Config) int {
 		}
 	}
 	if res.cacheHit {
-		if err := writeBundleAtomic(outAbs, res.bundle.Files); err != nil {
+		// Hardlink from the L3 entry instead of copying bytes: the
+		// entry stays verify-on-read, so even a later in-place
+		// truncate of the output is detected as corruption, not
+		// silently served (pinned by cache hardlink test).
+		srcDir := ""
+		if store != nil {
+			srcDir, _ = store.EntryFilesDir(res.bundle.Identity)
+		}
+		allowLink := !envTruthy(cfg.Getenv("FC_NO_HARDLINK"))
+		if err := writeBundleAtomicFromCache(outAbs, res.bundle.Files, srcDir, allowLink); err != nil {
 			if ctxErr := ctx.Err(); ctxErr != nil {
 				fmt.Fprintf(cfg.Stderr, "fcwrap: %v\n", err)
 				return finish("error", "canceled:"+ctxErr.Error(), 1)

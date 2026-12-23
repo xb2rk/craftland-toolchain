@@ -20,6 +20,16 @@ import (
 // writeBundleAtomic writes the output tree into a sibling staging directory
 // and swaps it into place, preserving the previous output if any step fails.
 func writeBundleAtomic(outDir string, files map[string][]byte) error {
+	return writeBundleAtomicFromCache(outDir, files, "", false)
+}
+
+// writeBundleAtomicFromCache is writeBundleAtomic with an optional
+// hardlink source: when cacheFilesDir is the published L3 entry's
+// files/ directory and allowHardlink is set, unchanged files are
+// linked from the cache entry (same volume — the stage dir is a
+// sibling of the output) instead of copying bytes. Any link failure
+// falls back to writing the bytes.
+func writeBundleAtomicFromCache(outDir string, files map[string][]byte, cacheFilesDir string, allowHardlink bool) error {
 	if strings.TrimSpace(outDir) == "" {
 		return errEmptyOutput
 	}
@@ -52,15 +62,9 @@ func writeBundleAtomic(outDir string, files map[string][]byte) error {
 		names = append(names, name)
 	}
 	sort.Strings(names)
-	// Fast path: the destination already holds exactly this bundle
-	// (same file set, same bytes). Repeated Preview builds with an
-	// unchanged identity hit this and skip staging entirely; any
-	// mismatch (including extra entries) falls through to the full
-	// atomic stage+swap below.
-	if dirMatchesBundle(outDir, files, names) {
-		os.RemoveAll(stage)
-		return nil
-	}
+	// No whole-directory hash fast path: Studio deletes the compiled
+	// output before every compile, so it almost never hits, and it
+	// costs a full read+hash of the output tree when it misses.
 	// Stage writes are independent per file; run them in parallel.
 	// Unchanged files are reused via hardlink where possible (same
 	// volume: stage is a sibling of outDir); any link failure falls
@@ -80,6 +84,11 @@ func writeBundleAtomic(outDir string, files map[string][]byte) error {
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			fail(err)
 			return
+		}
+		if allowHardlink && cacheFilesDir != "" {
+			if err := os.Link(filepath.Join(cacheFilesDir, name), path); err == nil {
+				return
+			}
 		}
 		if existing := filepath.Join(outDir, name); fileContentHashEqual(existing, files[name]) {
 			if err := os.Link(existing, path); err == nil {
@@ -114,48 +123,6 @@ func writeBundleAtomic(outDir string, files map[string][]byte) error {
 		_ = os.RemoveAll(backup)
 	}
 	return nil
-}
-
-// dirMatchesBundle reports whether outDir already contains exactly
-// the bundle file set with identical bytes (and nothing else).
-func dirMatchesBundle(outDir string, files map[string][]byte, names []string) bool {
-	info, err := os.Stat(outDir)
-	if err != nil || !info.IsDir() {
-		return false
-	}
-	expected := map[string]bool{}
-	for _, name := range names {
-		expected[name] = true
-		for d := filepath.Dir(name); d != "." && d != ""; d = filepath.Dir(d) {
-			expected[filepath.ToSlash(d)] = true
-		}
-	}
-	seen := map[string]bool{}
-	err = filepath.WalkDir(outDir, func(p string, d os.DirEntry, err error) error {
-		if err != nil || p == outDir {
-			return err
-		}
-		rel, err := filepath.Rel(outDir, p)
-		if err != nil {
-			return err
-		}
-		seen[filepath.ToSlash(rel)] = true
-		return nil
-	})
-	if err != nil || len(seen) != len(expected) {
-		return false
-	}
-	for rel := range seen {
-		if !expected[rel] {
-			return false
-		}
-	}
-	for _, name := range names {
-		if !fileContentHashEqual(filepath.Join(outDir, name), files[name]) {
-			return false
-		}
-	}
-	return true
 }
 
 func fileContentHashEqual(path string, content []byte) bool {

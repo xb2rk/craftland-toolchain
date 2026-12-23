@@ -50,6 +50,11 @@ type graphPlanItem struct {
 	hitGraph *wire.Msg
 	job      int
 	bg       *bind.BoundGraph
+	// L2 digests computed once during planning and reused by the
+	// parallel lookup and the store pass. Previously the same
+	// asmDep+declDep hashes (including a recursive import-closure
+	// walk) were recomputed three times per graph.
+	cacheDigest string
 }
 
 type l2PendingStore struct {
@@ -270,8 +275,8 @@ func GenerateBundle(in BundleInput) (*Builder, error) {
 		if graphCache != nil && !l2Unsafe[file] {
 			asmDep := L2AssemblyDepDigest(b.assemblyBytes, moduleImports[file])
 			declDep := L2DeclDepDigest(idx, file, l2ProjectImportClosure(file, projectImports))
-			cacheDigest := globalDigest + "\x00" + asmDep + "\x00" + declDep
-			item.key = graphCacheKey(cacheDigest, file, fi.SourceDigest)
+			item.cacheDigest = globalDigest + "\x00" + asmDep + "\x00" + declDep
+			item.key = graphCacheKey(item.cacheDigest, file, fi.SourceDigest)
 		}
 		items = append(items, item)
 	}
@@ -279,10 +284,7 @@ func GenerateBundle(in BundleInput) (*Builder, error) {
 		lookupWorkers := min(max(1, workers), len(items))
 		parallel.ForContext(ctx, lookupWorkers, len(items), func(_, i int) {
 			item := &items[i]
-			asmDep := L2AssemblyDepDigest(b.assemblyBytes, moduleImports[item.file])
-			declDep := L2DeclDepDigest(idx, item.file, l2ProjectImportClosure(item.file, projectImports))
-			cacheDigest := globalDigest + "\x00" + asmDep + "\x00" + declDep
-			entry, ok := graphCache.LoadGraph(item.key, item.file, item.fi.SourceDigest, cacheDigest)
+			entry, ok := graphCache.LoadGraph(item.key, item.file, item.fi.SourceDigest, item.cacheDigest)
 			if !ok {
 				return
 			}
@@ -547,15 +549,12 @@ func GenerateBundle(in BundleInput) (*Builder, error) {
 			for _, t := range item.bg.Derived {
 				derived = append(derived, t)
 			}
-			asmDep := L2AssemblyDepDigest(b.assemblyBytes, moduleImports[file])
-			declDep := L2DeclDepDigest(idx, file, l2ProjectImportClosure(file, projectImports))
-			cacheDigest := globalDigest + "\x00" + asmDep + "\x00" + declDep
 			pendingStores = append(pendingStores, l2PendingStore{
 				key: item.key,
 				entry: &GraphCacheEntry{
 					File:            file,
 					SourceDigest:    item.fi.SourceDigest,
-					InterfaceDigest: cacheDigest,
+					InterfaceDigest: item.cacheDigest,
 					GraphBytes:      graphBytes,
 					Row:             row,
 					Facts:           item.bg.Facts,
