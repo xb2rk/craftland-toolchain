@@ -27,10 +27,17 @@ chỉ kèm lý do thay đổi baseline (đổi máy/đổi phương pháp).
 | `BenchmarkParseRealProject` PVZ (315 file) | ~206 ms/op | ~204 MB/op, ~697k allocs/op | Frontend V2 |
 
 Ghi chú V2 frontend: parse sạch 0 diagnostics trên corpus 28 fixture, toàn bộ
-48 toolchain `.fcc` thật, và assets của 7 project thật (fish-it, Bee-Swarm,
-DigAPet, stealapet, PlantsVsZombiesFCC, MazeTerror, LethalRun). Số allocs/op
-cao chủ yếu do AST nodes cho hàng trăm file — tối ưu sau bằng interning/pooling
-khi bind/emit tiêu thụ AST (đo lại ở V3/V4).
+48 toolchain `.fcc` thật, và assets của 11 project thật (fish-it, Bee-Swarm,
+DigAPet, stealapet, PlantsVsZombiesFCC, MazeTerror, LethalRun, plantsvspet,
+pvc, souldungeon, SpeedyRace). Differential decl-inventory so v1 index: khớp
+48/48 toolchain và 525/525 fish-it; corpus chỉ còn khác biệt có chủ đích
+(qualified event name giữ nguyên, duplicate event giữ ở tầng AST) — xem
+`internal/parser/golden_test.go` (AST golden 61 file) để khoá hồi quy cấu trúc.
+Số allocs/op cao chủ yếu do AST nodes cho hàng trăm file — tối ưu sau bằng
+interning/pooling khi bind/emit tiêu thụ AST (đo lại ở V3/V4). Type-arg
+pre-scan (token-level, chặn speculative parse trên phép so sánh) đo được
+~0% trên corpus này (231ms vs 227ms, trong biên nhiễu) — giữ vì chặn đường
+lãng phí trên code nhiều phép so sánh, không tuyên bố tăng tốc.
 
 ## Project thật (stock `.real.exe` khớp pin `3349e38d…108c`)
 

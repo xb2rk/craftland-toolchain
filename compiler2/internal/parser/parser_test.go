@@ -526,6 +526,84 @@ static graph G {
 	}
 }
 
+// Recovery: a broken statement must not swallow following valid
+// statements, and a broken member must not lose the rest of the
+// graph. The first diagnostic must point at the offending token.
+func TestParseRecoversAfterBrokenStatement(t *testing.T) {
+	src := `
+static graph G {
+  func F() int {
+    var ok int = 1
+    broken = = 5
+    return ok
+  }
+  func After() int { return 2 }
+}
+`
+	f, diags := Parse("G.fcg", src)
+	if len(diags) == 0 {
+		t.Fatal("broken statement must diagnose")
+	}
+	g := findDecl(t, f, "G")
+	fn := findMember(t, g, "F")
+	hasReturn := false
+	for _, s := range fn.Body {
+		if s.Kind == ast.StmtReturn {
+			hasReturn = true
+		}
+	}
+	if !hasReturn {
+		t.Fatalf("return after broken statement lost: %+v", fn.Body)
+	}
+	if after := findMember(t, g, "After"); after == nil {
+		t.Fatal("func after broken body lost")
+	}
+}
+
+// Recovery: garbage between declarations resynchronizes at the next
+// declaration instead of consuming the rest of the file.
+func TestParseRecoversAfterGarbageBetweenDecls(t *testing.T) {
+	src := `
+component Before { X int }
+this is not valid fc code at all {{{
+component After { Y int }
+`
+	f, diags := Parse("Types.fcc", src)
+	if len(diags) == 0 {
+		t.Fatal("garbage must diagnose")
+	}
+	findDecl(t, f, "Before")
+	findDecl(t, f, "After")
+}
+
+// Newline semantics (stock EOS approximation): postfix
+// continuations do not cross newlines at statement level, binary
+// operators do, and a bare return does not swallow the next line.
+func TestParseNewlineBoundaries(t *testing.T) {
+	src := "static graph G {\n" +
+		"  func F() int {\n" +
+		"    var a int = 1 +\n" +
+		"      2\n" +
+		"    return\n" +
+		"    a\n" +
+		"  }\n" +
+		"}\n"
+	f := mustParse(t, "G.fcg", src)
+	fn := findMember(t, findDecl(t, f, "G"), "F")
+	if len(fn.Body) != 3 {
+		t.Fatalf("stmts = %+v, want local, return, expr", fn.Body)
+	}
+	if fn.Body[0].Init == nil || fn.Body[0].Init.Op != "+" {
+		t.Fatalf("multiline binary = %+v", fn.Body[0].Init)
+	}
+	if fn.Body[1].Kind != ast.StmtReturn || fn.Body[1].Expr != nil {
+		t.Fatalf("bare return must not swallow next line: %+v", fn.Body[1])
+	}
+	if fn.Body[2].Kind != ast.StmtExpr {
+		t.Fatalf("next-line expr stmt = %+v", fn.Body[2])
+	}
+}
+
 func FuzzParseNoPanic(f *testing.F) {
 	f.Add("static graph G { func F(x int) int { return x < 2 ? 1 : 0 } }")
 	f.Add("import \"./Peer.fcg\" as Peer\nstatic graph P { var v = Peer<Comp>.X }")

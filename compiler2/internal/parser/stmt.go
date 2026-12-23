@@ -18,8 +18,17 @@ func (p *parser) parseBlock() []ast.Stmt {
 			break
 		}
 		before := p.steps
+		beforeDiags := len(p.diags)
 		if s := p.parseStatement(); s != nil {
 			stmts = append(stmts, *s)
+		}
+		if len(p.diags) > beforeDiags {
+			// Recovery contract: after an error, skip to the next
+			// statement boundary instead of grinding token by token
+			// through the same broken construct. This bounds
+			// diagnostic cascades to roughly one per broken
+			// statement and keeps following statements intact.
+			p.syncToStatementBoundary()
 		}
 		if p.steps == before {
 			p.advance() // guarantee progress on garbage
@@ -207,6 +216,39 @@ func (p *parser) parseFor(span contract.Span) *ast.Stmt {
 	}
 	s.Body = p.parseBlock()
 	return s
+}
+
+// syncToStatementBoundary advances to the next statement starter,
+// a ';' (consumed), or the closing '}' of the enclosing block
+// (not consumed), tracking bracket depth so nested constructs are
+// skipped whole.
+func (p *parser) syncToStatementBoundary() {
+	depth := 0
+	for !p.eof() {
+		t := p.cur().Text
+		if depth == 0 {
+			if t == "}" {
+				return
+			}
+			if t == ";" {
+				p.advance()
+				return
+			}
+			if p.cur().Kind == lexer.Ident && isStmtStarter(t) {
+				return
+			}
+		}
+		switch t {
+		case "{", "(", "[":
+			depth++
+		case "}", ")", "]":
+			if depth == 0 {
+				return
+			}
+			depth--
+		}
+		p.advance()
+	}
 }
 
 func (p *parser) syncStatement() {

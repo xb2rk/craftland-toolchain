@@ -305,22 +305,41 @@ var declStarters = map[string]bool{
 }
 
 func (p *parser) syncToDeclStart() {
-	depth := 0
+	// Recovery at file level intentionally ignores brace depth:
+	// garbage between declarations may contain unbalanced '{'
+	// (e.g. `{{{`) that would otherwise swallow every following
+	// declaration. We stop at the first token that plausibly starts
+	// a declaration (keyword + the token shape that must follow).
 	for !p.eof() {
-		t := p.cur().Text
-		if depth == 0 && declStarters[t] {
+		if p.isDeclStart() {
 			return
-		}
-		if t == "{" {
-			depth++
-		} else if t == "}" {
-			if depth == 0 {
-				return
-			}
-			depth--
 		}
 		p.advance()
 	}
+}
+
+func (p *parser) isDeclStart() bool {
+	t := p.cur()
+	if t.Text == "[" {
+		return true
+	}
+	if !declStarters[t.Text] {
+		return false
+	}
+	next := p.peek()
+	switch t.Text {
+	case "component", "tuple", "enum", "graph", "define", "alias", "event":
+		return next.Kind == lexer.Ident
+	case "func":
+		return next.Kind == lexer.Ident
+	case "async":
+		return next.Text == "func"
+	case "import":
+		return next.Kind == lexer.StringLit || next.Kind == lexer.Ident
+	case "static", "abstract", "partial":
+		return next.Kind == lexer.Ident || next.Text == "["
+	}
+	return true
 }
 
 // expectQualifiedName consumes Ident ('.' Ident)* — used for event
@@ -477,8 +496,12 @@ func (p *parser) parseComponentLike(d *ast.Decl, kind ast.DeclKind) *ast.Decl {
 			break
 		}
 		before := p.steps
+		beforeDiags := len(p.diags)
 		if m := p.parseFieldOrFuncMember(); m != nil {
 			d.Members = append(d.Members, m)
+		}
+		if len(p.diags) > beforeDiags {
+			p.syncInBody()
 		}
 		if p.steps == before {
 			p.advance()
@@ -510,8 +533,12 @@ func (p *parser) parseGraphDecl(d *ast.Decl) *ast.Decl {
 			break
 		}
 		before := p.steps
+		beforeDiags := len(p.diags)
 		if m := p.parseFieldOrFuncMember(); m != nil {
 			d.Members = append(d.Members, m)
+		}
+		if len(p.diags) > beforeDiags {
+			p.syncInBody()
 		}
 		if p.steps == before {
 			p.advance()
@@ -611,15 +638,24 @@ func (p *parser) parseTopFunc(d *ast.Decl) *ast.Decl {
 }
 
 func (p *parser) syncInBody() {
+	// Skip to the next plausible member boundary: block end, a
+	// decorator, a func/event/async keyword, or an identifier that
+	// looks like `Name Type`, `Name =` or `Name<` (field starts).
+	// Stopping at *any* identifier (the previous behaviour) made
+	// recovery land mid-declaration and cascade.
 	depth := 0
 	for !p.eof() {
-		t := p.cur().Text
-		if depth == 0 && (t == "}" || p.isMemberStart()) {
+		t := p.cur()
+		if depth == 0 && (t.Text == "}" || p.isMemberStart()) {
 			return
 		}
-		if t == "{" {
+		switch t.Text {
+		case "{", "(", "[":
 			depth++
-		} else if t == "}" && depth > 0 {
+		case "}", ")", "]":
+			if depth == 0 {
+				return
+			}
 			depth--
 		}
 		p.advance()
@@ -628,7 +664,18 @@ func (p *parser) syncInBody() {
 
 func (p *parser) isMemberStart() bool {
 	t := p.cur()
-	return t.Kind == lexer.Ident || t.Text == "["
+	if t.Text == "[" {
+		return true
+	}
+	if t.Kind != lexer.Ident {
+		return false
+	}
+	switch t.Text {
+	case "func", "async", "event":
+		return true
+	}
+	next := p.peek()
+	return next.Kind == lexer.Ident || next.Text == "=" || next.Text == "<" || next.Text == "func"
 }
 
 // startsResultType reports whether the current token can begin a
@@ -762,6 +809,9 @@ func (p *parser) parseTypePrimary() *ast.TypeExpr {
 // speculative diagnostics discarded on failure.
 func (p *parser) tryTypeArgs() ([]*ast.TypeExpr, bool) {
 	if p.cur().Text == ">=" {
+		return nil, false
+	}
+	if !p.looksLikeTypeArgs() {
 		return nil, false
 	}
 	savePos, saveExtra, saveSteps := p.pos, p.extra, p.steps

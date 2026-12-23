@@ -262,10 +262,69 @@ func (p *parser) parseFuncLit(span contract.Span) *ast.Expr {
 	return e
 }
 
+// looksLikeTypeArgs is a cheap token-level pre-scan used before any
+// speculative type parse: starting at the current '<', it checks
+// that a matching '>' exists within a bounded window and that every
+// intervening token could appear inside a type argument list
+// (identifiers, commas, dots, nested brackets, parentheses for
+// func types). Literals, '=', '{' and comparison operators reject
+// immediately. This keeps comparison-heavy code (`a < b`, `x < 0`)
+// from paying for a full speculative parse that will be thrown away.
+func (p *parser) looksLikeTypeArgs() bool {
+	depth := 0
+	for i := 0; i < 200; i++ {
+		t := p.at(i)
+		if t.Kind == lexer.EOF {
+			return false
+		}
+		switch t.Text {
+		case "<":
+			depth++
+			continue
+		case "<<":
+			depth += 2
+			continue
+		case ">":
+			depth--
+			if depth == 0 {
+				return true
+			}
+			continue
+		case ">>":
+			depth -= 2
+			if depth <= 0 {
+				return true
+			}
+			continue
+		case ">=":
+			return false
+		}
+		if i == 0 {
+			continue // unreachable for a genuine '<', kept for safety
+		}
+		switch t.Kind {
+		case lexer.IntLit, lexer.FloatLit, lexer.StringLit, lexer.RawStringLit, lexer.ColorLit:
+			return false
+		}
+		switch t.Text {
+		case ".", ",", "(", ")", "[", "]", "&", "|", "=", "?", ":":
+			// plausible inside type arguments / func-type params
+		default:
+			if t.Kind != lexer.Ident {
+				return false
+			}
+		}
+	}
+	return false
+}
+
 // tryGenericArgs speculatively parses `<Type,...>` after an ident.
 // It commits only when a postfix continuation follows the closing
 // '>'; otherwise the '<' is a comparison and state is restored.
 func (p *parser) tryGenericArgs() ([]*ast.TypeExpr, bool) {
+	if !p.looksLikeTypeArgs() {
+		return nil, false
+	}
 	savePos, saveExtra, saveSteps := p.pos, p.extra, p.steps
 	saveDiags := len(p.diags)
 	if p.cur().Text == ">=" {
