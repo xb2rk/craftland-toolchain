@@ -1,7 +1,10 @@
 {
   "id": "cache-diagnostic",
-  "title": "DIAGNOSTIC ONLY: log [CACHEDIAG] lines for atlas/pck cache-server requests (stat before/after, sampled checksum, range/if-none-match headers). Serve semantics unchanged.",
+  "title": "Diagnostic [CACHEDIAG] logging for cache-server atlas/pck requests",
+  "description": "Diagnostic only: log [CACHEDIAG] lines for atlas/pck cache-server requests (stat before/after, sampled checksum, range/if-none-match headers). Serve semantics unchanged.",
   "risk": "medium",
+  "retiredReason": "Cache-server family permanently excluded for project files by ADR-004 (deny-listed in the builder); replaced by bounded runtime modules (startup-cache, cache-uptodate). Never revive without a new ADR.",
+  "retiredDate": "2026-12-15",
   "files": [
     {
       "path": "background.js",

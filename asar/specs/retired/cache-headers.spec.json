@@ -1,7 +1,10 @@
 {
   "id": "cache-headers",
-  "title": "Cache-server immutable headers + ETag for Cache-served files",
+  "title": "Immutable cache headers + ETag for cache-served files",
+  "description": "Cache-server immutable headers + ETag for cache-served files.",
   "risk": "medium",
+  "retiredReason": "Cache-server family permanently excluded for project files by ADR-004 (deny-listed in the builder); replaced by bounded runtime modules (startup-cache, cache-uptodate). Never revive without a new ADR.",
+  "retiredDate": "2026-12-15",
   "files": [
     {
       "path": "background.js",

@@ -1,9 +1,12 @@
 {
   "id": "ui-compile-signature-skip",
-  "title": "Skip fccompile when script signature (compiler path+stamp, e/t flags, .fcg/.fcc bigint stamps, .ecad content hashes, fcconfig content) is unchanged and compiled outputs still exist. EditorGen fresh-hash segment dropped (measured nondeterministic between calls); main.gproj/.gproj stamps dropped (rewritten during play/save cycles, measured volatile).",
+  "title": "Skip fccompile when script signature unchanged and compiled outputs exist",
+  "description": "Skipped the fccompile spawn when the script signature (compiler path+stamp, e/t flags, .fcg/.fcc bigint stamps, .ecad content hashes, fcconfig content) was unchanged and compiled outputs still existed. The EditorGen fresh-hash segment was deliberately dropped because raw EditorGen churns every regen, and main.gproj/.gproj stamps were dropped as volatile.",
   "risk": "medium",
   "status": "production",
   "kind": "compile-cache",
+  "retiredReason": "Live HUD breakage on PlantsVsZombiesFCC (2026-12-23): signature-hit compiles skipped the spawn and paired a fresh EditorGen registration epoch with stale compiled outputs (CustomUI creation failures, HudAssetID empty). Existence of outputs is not consistency with current EditorGen. Do not re-enable without an EditorGen-consistency guard (skip only when the raw EditorGenLib hash equals the hash at the last successful compile, or the regen epoch has not advanced). The runtime compile-dedupe memoize carries the same hazard class and is mitigated there by regen-epoch invalidation plus outputs-exist checks.",
+  "retiredDate": "2026-12-23",
   "dependsOn": ["ui-fc-killswitch"],
   "files": [
     {

@@ -1,7 +1,10 @@
 {
   "id": "gif-png-material",
-  "title": "GIF atlas editor material: load merged_image.png instead of WebGL PVR (Unity LoadImage cannot decode PVR containers; importer preview works but UI-apply path rendered white). Game builds keep using pck-embedded PVR.",
+  "title": "Load merged_image.png instead of PVR for editor GIF atlas material",
+  "description": "Editor GIF atlas material: load merged_image.png instead of WebGL PVR (Unity LoadImage cannot decode PVR containers; importer preview works but UI-apply path rendered white). Game builds keep using pck-embedded PVR.",
   "risk": "medium",
+  "retiredReason": "Premise refuted by live evidence (2026-12-11): the stock editor Texture2D pipeline decodes PVR correctly (user-verified), while feeding PNG into the PVR-expecting decoder plausibly yielded alpha-0 (transparent, stalled GIF); the white-box root cause was atlas-skip frame guards, not PVR decoding. Spec superseded and deny-listed per ADR-004 review; see craftland-patcher measurement section 61.",
+  "retiredDate": "2026-12-11",
   "files": [
     {
       "path": "js/editorview.fb057455.js",

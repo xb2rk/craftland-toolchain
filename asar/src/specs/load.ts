@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative, sep } from "node:path";
 
 import {
   FileEntry,
@@ -190,6 +190,9 @@ function parseSpec(raw: unknown, path: string, errors: string[]): Spec | undefin
   }
   const status = parseOptionalString(raw.status);
   const kind = parseOptionalString(raw.kind);
+  const description = parseOptionalString(raw.description);
+  const retiredReason = parseOptionalString(raw.retiredReason);
+  const retiredDate = parseOptionalString(raw.retiredDate);
   const dependsOn = parseOptionalStringList(raw.dependsOn, "dependsOn", path, errors);
   const conflictsWith = parseOptionalStringList(raw.conflictsWith, "conflictsWith", path, errors);
   const evidence = parseOptionalStringList(raw.evidence, "evidence", path, errors);
@@ -217,6 +220,9 @@ function parseSpec(raw: unknown, path: string, errors: string[]): Spec | undefin
     risk: raw.risk as string,
     ...(status !== undefined ? { status } : {}),
     ...(kind !== undefined ? { kind } : {}),
+    ...(description !== undefined ? { description } : {}),
+    ...(retiredReason !== undefined ? { retiredReason } : {}),
+    ...(retiredDate !== undefined ? { retiredDate } : {}),
     ...(dependsOn !== undefined ? { dependsOn } : {}),
     ...(conflictsWith !== undefined ? { conflictsWith } : {}),
     ...(evidence !== undefined ? { evidence } : {}),
@@ -303,6 +309,22 @@ export function validateSpecs(dir: string): string[] {
       errors.push(`duplicate spec id '${spec.id}' in ${previous} and ${path}`);
     } else {
       seen.set(spec.id, path);
+    }
+    const rel = relative(dir, path).split(sep).join("/");
+    const retired = spec.status === "retired" || rel.startsWith("retired/");
+    if (retired) {
+      if (!spec.retiredReason) {
+        errors.push(
+          `${path}: retired spec must carry 'retiredReason' (why it was turned off, with evidence)`,
+        );
+      }
+      if (!spec.retiredDate) {
+        errors.push(`${path}: retired spec must carry 'retiredDate' (YYYY-MM-DD)`);
+      } else if (!/^\d{4}-\d{2}-\d{2}$/.test(spec.retiredDate)) {
+        errors.push(
+          `${path}: 'retiredDate' must be YYYY-MM-DD, got ${JSON.stringify(spec.retiredDate)}`,
+        );
+      }
     }
   }
   return errors;

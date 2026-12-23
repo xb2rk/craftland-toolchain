@@ -1,7 +1,10 @@
 {
   "id": "merge-wait",
-  "title": "Keep MergeModel serialized without a post-call cooldown",
+  "title": "Remove MergeModel post-call cooldown",
+  "description": "Keep MergeModel serialized without a post-call cooldown.",
   "risk": "medium",
+  "retiredReason": "Obsolete on OB56: MergeModel is now a pure local traversal with no Unity RequestMergeModel/loadScene switch or post-call cooldown on this path (see trials/perf/trial-warm spec notes), so there is no wait left to remove. Retired during the v2 catalog restructure.",
+  "retiredDate": "2026-12-17",
   "files": [
     {
       "path": "name:editorview",

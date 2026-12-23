@@ -1,7 +1,10 @@
 {
   "id": "cache-uptodate-fix",
-  "title": "CheckCacheUpToDate: mtime fast-path - if source is no newer than snapshot and all snapshot outputs exist, report up-to-date instead of hash-mismatch delete+reimport on every open (fixes audio/GIF/terrain/FBX reimport loops).",
+  "title": "CheckCacheUpToDate mtime fast-path (static spec version)",
+  "description": "Static patch on CheckCacheUpToDate: mtime fast-path - if the source is no newer than the snapshot and all snapshot outputs exist, report up-to-date instead of the stock hash-mismatch delete+reimport on every open (fixes audio/GIF/terrain/FBX reimport loops).",
   "risk": "medium",
+  "retiredReason": "Converted to loader patchmod module cache-uptodate (prototype wrap on CheckCacheUpToDate with the identical mtime fast-path, fail-through when __infoMd5 is absent). Static spec retired to avoid double-apply drift between patch copies (craftland-patcher ASAR-P4, 2026-12-15).",
+  "retiredDate": "2026-12-15",
   "files": [
     {
       "path": "chunk:8349",

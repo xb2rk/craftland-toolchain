@@ -274,3 +274,37 @@ test("real catalog: active selection labels Publish (editorgen-trace requires zz
     "zz-release-route must order before editorgen-trace",
   );
 });
+
+test("schema: description parses and retired specs must carry retiredReason/retiredDate", () => {
+  const dir = tempDir();
+  const base = {
+    id: "old",
+    title: "Old thing",
+    risk: "low",
+    files: [{ path: "js/a.js", replacements: [{ find: "A", replace: "B", count: 1 }] }],
+  };
+  writeTree(dir, { "retired/old.spec.json": JSON.stringify(base) });
+  const errors = validateSpecs(dir);
+  assert.ok(
+    errors.some((error) => error.includes("retiredReason")),
+    `retired spec without reason must fail validation, got: ${errors.join("\n")}`,
+  );
+  writeTree(dir, {
+    "retired/old.spec.json": JSON.stringify({
+      ...base,
+      description: "Longer explanation of what the retired patch did.",
+      retiredReason: "broke in live test (evidence: docs/example.md)",
+      retiredDate: "2026-12-23",
+    }),
+  });
+  assert.deepEqual(validateSpecs(dir), []);
+  const specs = loadSpecs(dir);
+  assert.equal(specs[0]?.description, "Longer explanation of what the retired patch did.");
+  assert.equal(specs[0]?.retiredReason, "broke in live test (evidence: docs/example.md)");
+  assert.equal(specs[0]?.retiredDate, "2026-12-23");
+});
+
+test("real catalog validates clean against the spec schema", () => {
+  const specsDir = resolve(__dirname, "..", "..", "..", "specs");
+  assert.deepEqual(validateSpecs(specsDir), []);
+});
