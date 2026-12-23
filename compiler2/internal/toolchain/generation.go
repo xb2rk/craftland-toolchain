@@ -25,6 +25,7 @@ import (
 	"sync"
 
 	"craftland/compiler2/internal/ast"
+	"craftland/compiler2/internal/compwire"
 	"craftland/compiler2/internal/contract"
 	"craftland/compiler2/internal/dialect"
 )
@@ -193,7 +194,10 @@ type Generation struct {
 	RegistryHash string // canonical hash of the mirror identity tables
 
 	Opcodes OpcodeTable
-	Mirror  *MirrorIndex
+	// Codec is the wire codec for this generation's WireSchema,
+	// constructed once at Load. Emit/validate/parity share it.
+	Codec  *compwire.Codec
+	Mirror *MirrorIndex
 	// Libraries are the raw toolchain .fcc sources, sorted by path.
 	Libraries []*LibrarySource
 	libraries map[string]*LibrarySource

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync/atomic"
 
+	"craftland/compiler2/internal/compwire"
 	"craftland/compiler2/internal/config"
 	"craftland/compiler2/internal/dialect"
 	"craftland/compiler2/internal/source"
@@ -119,6 +120,10 @@ func load(ctx context.Context, opts Options, open fileOpener) (*Generation, erro
 	if err != nil {
 		return nil, err
 	}
+	codec, err := compwire.New(descriptor.WireSchema)
+	if err != nil {
+		return nil, err
+	}
 
 	// 5. Mirror identity tables + pin validation against the descriptor.
 	mirror, err := ParseMirror(mirrorBytes)
@@ -145,6 +150,7 @@ func load(ctx context.Context, opts Options, open fileOpener) (*Generation, erro
 		ProfileHash:  profileHash(descriptor.Profile),
 		RegistryHash: mirror.RegistryDigest(),
 		Opcodes:      opcodes,
+		Codec:        codec,
 		Mirror:       mirror,
 		Libraries:    libraries,
 		libraries:    make(map[string]*LibrarySource, len(libraries)),

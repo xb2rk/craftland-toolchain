@@ -36,7 +36,9 @@ var allowedEdges = map[string]map[string]bool{
 		"internal/diag": true, "internal/ir": true, "internal/parser": true,
 		"internal/resolve": true, "internal/toolchain": true,
 	},
-	"internal/toolchain": {"internal/ast": true, "internal/config": true, "internal/contract": true, "internal/dialect": true, "internal/parser": true, "internal/source": true},
+	"internal/compwire":  {},
+	"internal/parity":    {"internal/compwire": true},
+	"internal/toolchain": {"internal/ast": true, "internal/compwire": true, "internal/config": true, "internal/contract": true, "internal/dialect": true, "internal/parser": true, "internal/source": true},
 	"internal/testenv":   {},
 	"cmd/fccompiler":     {},
 }
@@ -131,6 +133,9 @@ func TestArchGuardDiskReadsOnlyAtEdges(t *testing.T) {
 		"internal/toolchain": true,
 		"internal/dialect":   true,
 		"internal/testenv":   true,
+		// parity reads stock output directories by design (it is a
+		// test/tooling package, never on the compile hot path).
+		"internal/parity":    true,
 		"cmd/fccompiler":     true,
 	}
 	for _, f := range walkGoFiles(t, root, false) {
