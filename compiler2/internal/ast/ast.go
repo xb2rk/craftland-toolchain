@@ -289,7 +289,14 @@ func (t *TypeExpr) String() string {
 	case TypeIntersect:
 		parts := make([]string, len(t.Parts))
 		for i, p := range t.Parts {
-			parts[i] = p.String()
+			s := p.String()
+			if p.Kind == TypeUnion {
+				// Parenthesize so the rendering stays unambiguous:
+				// `(int|float)&object` must not flatten into
+				// `int|float&object` (different AST, same text).
+				s = "(" + s + ")"
+			}
+			parts[i] = s
 		}
 		return strings.Join(parts, " & ")
 	}

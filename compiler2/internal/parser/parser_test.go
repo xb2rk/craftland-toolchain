@@ -262,6 +262,9 @@ event RegistryPing(count int)
 	if d := findDecl(t, f, "Whole"); d.Target.Kind != ast.TypeIntersect {
 		t.Fatalf("alias intersect wrong: %+v", d.Target)
 	}
+	if d := findDecl(t, f, "Whole"); d.Target.String() != "(int | float) & object" {
+		t.Fatalf("grouped union rendering = %q, want parenthesized (ambiguity guard)", d.Target.String())
+	}
 	if d := findDecl(t, f, "Weight"); len(d.Decorators) != 1 || d.Decorators[0].Name != "element" || len(d.Decorators[0].Types) != 1 || d.Decorators[0].Types[0].String() != "float" {
 		t.Fatalf("element decorator wrong: %+v", d.Decorators)
 	}
