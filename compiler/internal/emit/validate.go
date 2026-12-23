@@ -26,44 +26,12 @@ func LoadBuiltinSymbol(path string) (*loader.BuiltinSymbol, error) {
 	return bs, nil
 }
 
-// Pinned builtin scalar IDs for OB56 1.14.0 (BuiltinSymbol Components
-// in StdLibrary.fcc). These constants are the expected ABI values;
-// validateBuiltinScalars derives the actual IDs from the pinned
-// mirror on every load/decode and fails closed on drift instead of
-// silently renumbering the wire format (audit B-01). Vector2, Color
-// and Component are optional because the minimal hermetic fixture
-// omits them; when present their IDs must still match.
-const (
-	scalarObject   = 0
-	scalarBool     = 2
-	scalarInt      = 3
-	scalarFloat    = 4
-	scalarString   = 5
-	scalarVector3  = 6
-	scalarVector2  = 159
-	scalarColor    = 87 // StdLibrary component Color
-	scalarInt64    = 108
-	componentBase  = 164
-	scalarTypeID   = 1027 // StdLibrary Type (identity type)
-	scalarEventID  = 358  // StdLibrary EventID (identity type)
-	scalarProperty = 180  // StdLibrary Property (identity type)
-	enumBaseInt    = scalarInt
-)
-
-// pinnedScalars holds the mirror pins that are not carrier descriptors
-// (carrier pins live on the descriptors, D-050, and are validated by
-// carriers.validatePins). Component is optional for the minimal hermetic
-// fixture; EventID/Property are identity types whose mirror IDs drive
-// enum boxing, also optional there, pinned when present.
-var pinnedScalars = []struct {
-	name     string
-	id       uint64
-	required bool
-}{
-	{"Component", componentBase, false},
-	{"EventID", scalarEventID, false},
-	{"Property", scalarProperty, false},
-}
+// Scalar mirror pins (including the Component/EventID/Property
+// identity types) live in exactly one place: the carrier registry,
+// whose pin IDs come from the dialect descriptor (carrier.ForDescriptor
+// in the pinned compile path; the legacy OB56 table otherwise). This
+// file previously carried a second copy of the pin table — deleted
+// in R1 so descriptor data is the single source of truth.
 
 func ValidateIntrinsics(bs *loader.BuiltinSymbol) error {
 	for family, spec := range bind.CollectionAPIs {
@@ -110,22 +78,7 @@ func ValidateBuiltinScalars(bs *loader.BuiltinSymbol) error {
 	if bs == nil {
 		return fmt.Errorf("builtin symbol is nil")
 	}
-	if err := carrier.Table.ValidatePins(bs.TypesByName); err != nil {
-		return err
-	}
-	for _, s := range pinnedScalars {
-		id, ok := bs.TypesByName[s.name]
-		if !ok {
-			if s.required {
-				return fmt.Errorf("builtin scalar %q missing from pinned mirror", s.name)
-			}
-			continue
-		}
-		if id != s.id {
-			return fmt.Errorf("builtin scalar %q id=%d, want pinned OB56 id=%d", s.name, id, s.id)
-		}
-	}
-	return nil
+	return carrier.Table.ValidatePins(bs.TypesByName)
 }
 
 func OperandRolesFor(bs *loader.BuiltinSymbol, roles map[string]generation.OperandRole) (map[uint64]generation.OperandRole, error) {

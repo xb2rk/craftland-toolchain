@@ -48,6 +48,24 @@ type EmitCtx struct {
 	assemblyTypes map[uint64]*wire.Msg
 	usedDerived   map[string]alloc.DerivedType
 	TypeOperands  map[*wire.Msg]uint64
+	// Opcodes/Carriers are the generation tables (descriptor-fed);
+	// zero/nil falls back to the embedded defaults via helpers.
+	Opcodes  bind.OpcodeTable
+	Carriers *carrier.Registry
+}
+
+func (c *EmitCtx) carriers() *carrier.Registry {
+	if c.Carriers != nil {
+		return c.Carriers
+	}
+	return carrier.Table
+}
+
+func (c *EmitCtx) opcodes() bind.OpcodeTable {
+	if c.Opcodes.InvokeGraphFunc != 0 {
+		return c.Opcodes
+	}
+	return bind.DefaultOpcodeTable()
 }
 
 func (c *EmitCtx) recordDerived(key string) {
@@ -121,8 +139,11 @@ func EmitAssemblyForFile(fi *syntax.FileIndex, ctx *EmitCtx) *wire.Msg {
 			}
 		case "component":
 			cid := ctx.Alloc.Types[d.Name]
-			bases := []uint64{componentBase}
-			g := bind.GraphCtx{Editor: ctx.Editor, Idx: ctx.Idx, Alloc: ctx.Alloc, BS: ctx.BS, File: fi.Path}
+			// Component base ID is a pinned mirror ID from the carrier
+			// registry (descriptor-fed), not a literal here.
+			componentPin, _ := ctx.carriers().PinID("Component")
+			bases := []uint64{componentPin}
+			g := bind.GraphCtx{Editor: ctx.Editor, Idx: ctx.Idx, Alloc: ctx.Alloc, BS: ctx.BS, File: fi.Path, Opcodes: ctx.opcodes(), Carriers: ctx.carriers()}
 			for _, base := range d.ComponentBases {
 				id := g.ComponentType(base)
 				if id == 0 || id == cid {
@@ -234,7 +255,7 @@ func enumItems(d syntax.Decl) ([]*wire.Msg, uint64, bool) {
 	values, kind, valid := carrier.DecodeEnumValues(d)
 	var items []*wire.Msg
 	for _, item := range values {
-		val := bind.EnumWireValue(item, "", false)
+		val := bind.EnumWireValue(item, "", false, carrier.Table)
 		if val == nil {
 			valid = false
 			continue
@@ -264,7 +285,7 @@ func defaultValueMsg(m syntax.Member, ctx *EmitCtx) *wire.Msg {
 	}
 	switch tt {
 	case "bool", "float", "string":
-		if value := carrier.Table.EncodeLiteral(t, tt); value != nil {
+		if value := ctx.carriers().EncodeLiteral(t, tt); value != nil {
 			return value
 		}
 	default:

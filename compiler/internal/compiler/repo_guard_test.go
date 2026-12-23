@@ -214,6 +214,7 @@ func TestRepoGuardsImportDAG(t *testing.T) {
 		modulePath + "/internal/carrier": {
 			modulePath + "/internal/alloc",
 			modulePath + "/internal/compwire",
+			modulePath + "/internal/dialect",
 			modulePath + "/internal/syntax",
 		},
 		modulePath + "/internal/ir": {
@@ -229,6 +230,7 @@ func TestRepoGuardsImportDAG(t *testing.T) {
 			modulePath + "/internal/alloc",
 			modulePath + "/internal/bind",
 			modulePath + "/internal/blobcodec",
+			modulePath + "/internal/carrier",
 			modulePath + "/internal/compwire",
 			modulePath + "/internal/incremental",
 			modulePath + "/internal/dialect",

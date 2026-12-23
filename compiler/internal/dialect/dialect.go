@@ -45,14 +45,45 @@ type EnumValue struct {
 	LocalType uint64 `json:"localType,omitempty"`
 }
 
-// Descriptor describes one reviewed compiler dialect.
+// Descriptor describes one reviewed compiler dialect. Everything that
+// varies per compiler generation lives here as data — opcode values,
+// carrier mirror pins, wire schema ID, operand roles (in Profile) —
+// so adding a generation means adding a descriptor plus fixtures,
+// never editing emitter code. Go code owns behaviour by concept name;
+// the descriptor owns the numeric values.
 type Descriptor struct {
 	ID                 string                   `json:"ID"`
 	CompilerVersion    string                   `json:"CompilerVersion"`
 	GrammarVersion     string                   `json:"GrammarVersion"`
 	Profile            generation.Compatibility `json:"Profile"`
 	Features           Features                 `json:"Features"`
+	WireSchema         string                   `json:"WireSchema,omitempty"`
+	Opcodes            map[string]uint64        `json:"Opcodes,omitempty"`
+	CarrierPins        map[string]uint64        `json:"CarrierPins,omitempty"`
 	ImplicitEnumValues map[string]EnumValue     `json:"ImplicitEnumValues,omitempty"`
+}
+
+// RequiredOpcodeNames are the FuncCaller opcode keys every reviewed
+// descriptor must define. The bind package maps these names onto its
+// OpcodeTable; a missing key is a descriptor bug caught at load time,
+// never a silent zero on the wire.
+var RequiredOpcodeNames = []string{
+	"SetLocalVarByIndex", "GetLocalVarByIndex", "BitwiseCommon",
+	"ProcessCtlIf", "ProcessCtlReturn", "CodeBlock", "InvokeLocalFunc",
+	"Compare", "Arithmetic", "Not", "DefLocalVar",
+	"SetSelfGraphProperty", "GetSelfGraphProperty",
+	"InvokeFunctionValue", "StartFunctionValue",
+	"ProcessCtlForIndex", "ProcessCtlBreak", "ProcessCtlContinue", "ProcessCtlWhile",
+	"InvokeGraphFunc", "StartGraphFunc", "InvokeLocalFuncAsync", "ProcessCtlForRange",
+	"SetGraphField", "GetGraphField", "ThisEntity", "GlobalEntity",
+}
+
+// RequiredCarrierPinNames are mirror-pin keys every reviewed
+// descriptor must define (the scalar carriers whose IDs the wire
+// format depends on). Optional pins (present in some mirrors) are
+// validated by the carrier registry when present.
+var RequiredCarrierPinNames = []string{
+	"object", "bool", "int", "float", "string", "Vector3", "int64", "Type",
 }
 
 var (
@@ -165,6 +196,7 @@ func (r *Registry) Profiles() []generation.Compatibility {
 	out := make([]generation.Compatibility, len(r.descriptors))
 	for i, d := range r.descriptors {
 		out[i] = d.Profile
+		out[i].Opcodes = maps.Clone(d.Opcodes)
 	}
 	return out
 }
@@ -214,6 +246,16 @@ func Validate(d Descriptor) error {
 	}
 	if h := p.Toolchain.MetaTypeMap; h != "" && (len(h) != 64 || strings.ToLower(h) != h || strings.Trim(h, "0123456789abcdef") != "") {
 		return fmt.Errorf("%s: invalid metaTypeMap hash", d.ID)
+	}
+	for _, name := range RequiredOpcodeNames {
+		if _, ok := d.Opcodes[name]; !ok {
+			return fmt.Errorf("%s: missing opcode %q", d.ID, name)
+		}
+	}
+	for _, name := range RequiredCarrierPinNames {
+		if _, ok := d.CarrierPins[name]; !ok {
+			return fmt.Errorf("%s: missing carrier pin %q", d.ID, name)
+		}
 	}
 	for name, role := range p.Roles {
 		if name == "" || role.Position < 0 {
@@ -278,6 +320,8 @@ func sameProfile(a, b generation.Compatibility) bool {
 func cloneDescriptor(d Descriptor) Descriptor {
 	out := d
 	out.Profile.Roles = maps.Clone(d.Profile.Roles)
+	out.Opcodes = maps.Clone(d.Opcodes)
+	out.CarrierPins = maps.Clone(d.CarrierPins)
 	out.ImplicitEnumValues = maps.Clone(d.ImplicitEnumValues)
 	return out
 }

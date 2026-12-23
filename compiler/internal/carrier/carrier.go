@@ -46,6 +46,7 @@ import (
 
 	"craftland/compiler/internal/alloc"
 	wire "craftland/compiler/internal/compwire"
+	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/syntax"
 )
 
@@ -207,6 +208,15 @@ const PinVector3 = pinVector3
 // PinString is the pinned mirror ID of the string carrier.
 const PinString = pinString
 
+// PinID returns the pinned mirror ID for a carrier/type name.
+func (r *Registry) PinID(name string) (uint64, bool) {
+	d, ok := r.byName[name]
+	if !ok || !d.hasPin {
+		return 0, false
+	}
+	return d.pinID, true
+}
+
 func (r *Registry) Pins() []Pin {
 	var out []Pin
 	for _, d := range r.all {
@@ -296,14 +306,57 @@ func encodeUntypedLiteral(t string) *wire.Msg {
 // initializer would be an initialization cycle.
 var Table *Registry
 
-func init() { Table = newOB56CarrierRegistry() }
+func init() { Table = newOB56CarrierRegistry(nil) }
 
-func newOB56CarrierRegistry() *Registry {
+// ForDescriptor builds a carrier registry whose mirror pins come from
+// the descriptor's CarrierPins table — the single source of truth for
+// pin IDs. A nil descriptor returns the legacy OB56 Table. Missing
+// required pins are an error, never a silent zero.
+func ForDescriptor(d *dialect.Descriptor) (*Registry, error) {
+	if d == nil {
+		return Table, nil
+	}
+	if d.CarrierPins == nil {
+		return nil, fmt.Errorf("carrier: descriptor %q has no carrier pins", d.ID)
+	}
+	for _, name := range dialect.RequiredCarrierPinNames {
+		if _, ok := d.CarrierPins[name]; !ok {
+			return nil, fmt.Errorf("carrier: descriptor %q missing pin %q", d.ID, name)
+		}
+	}
+	return newOB56CarrierRegistry(d.CarrierPins), nil
+}
+
+func newOB56CarrierRegistry(pins map[string]uint64) *Registry {
 	r := &Registry{byName: map[string]*carrierDescriptor{}}
 	add := func(d *carrierDescriptor) { r.all = append(r.all, d); r.byName[d.name] = d }
+	// pinOf resolves one pin ID: from the descriptor table when pins
+	// are supplied (missing optional pin => no pin), else the legacy
+	// OB56 default. This keeps Table's behaviour byte-identical for
+	// callers that have not threaded a descriptor yet.
+	pinOf := func(name string, legacy uint64) (uint64, bool) {
+		if pins == nil {
+			return legacy, true
+		}
+		v, ok := pins[name]
+		return v, ok
+	}
+	boolID, boolHas := pinOf("bool", pinBool)
+	stringID, stringHas := pinOf("string", pinString)
+	intID, intHas := pinOf("int", pinInt)
+	int64ID, int64Has := pinOf("int64", pinInt64)
+	colorID, colorHas := pinOf("Color", pinColor)
+	floatID, floatHas := pinOf("float", pinFloat)
+	vector3ID, vector3Has := pinOf("Vector3", pinVector3)
+	vector2ID, vector2Has := pinOf("Vector2", pinVector2)
+	objectID, objectHas := pinOf("object", pinObject)
+	typeID, typeHas := pinOf("Type", pinType)
+	componentID, componentHas := pinOf("Component", 164)
+	eventIDPin, eventIDHas := pinOf("EventID", 358)
+	propertyID, propertyHas := pinOf("Property", 180)
 
 	add(&carrierDescriptor{
-		name: "bool", pinID: pinBool, hasPin: true, pinRequired: true,
+		name: "bool", pinID: boolID, hasPin: boolHas, pinRequired: true,
 		zeroLiteral:    "false",
 		zero:           func() *wire.Msg { return wire.VarValueBool(false) },
 		matchPrimitive: matchBoolLiteral, matchEnum: matchBoolLiteral,
@@ -312,7 +365,7 @@ func newOB56CarrierRegistry() *Registry {
 		runtimeCast: true, namedBase: true,
 	})
 	add(&carrierDescriptor{
-		name: "string", pinID: pinString, hasPin: true, pinRequired: true,
+		name: "string", pinID: stringID, hasPin: stringHas, pinRequired: true,
 		zeroLiteral:    "\"\"",
 		zero:           func() *wire.Msg { return wire.VarValueString("") },
 		matchPrimitive: matchStringLiteral, matchEnum: matchStringLiteral,
@@ -326,7 +379,7 @@ func newOB56CarrierRegistry() *Registry {
 		runtimeCast: true,
 	})
 	add(&carrierDescriptor{
-		name: "int", pinID: pinInt, hasPin: true, pinRequired: true,
+		name: "int", pinID: intID, hasPin: intHas, pinRequired: true,
 		zeroLiteral:    "0",
 		zero:           func() *wire.Msg { return wire.VarValueInt(0) },
 		matchPrimitive: matchIntLiteral, matchEnum: matchIntLiteral,
@@ -340,7 +393,7 @@ func newOB56CarrierRegistry() *Registry {
 		numeric:    true, runtimeCast: true,
 	})
 	add(&carrierDescriptor{
-		name: "int64", pinID: pinInt64, hasPin: true, pinRequired: true,
+		name: "int64", pinID: int64ID, hasPin: int64Has, pinRequired: true,
 		zeroLiteral: "0",
 		zero:        func() *wire.Msg { return wire.BoxedInt64Value(0) },
 		encode: func(t string) *wire.Msg {
@@ -353,7 +406,7 @@ func newOB56CarrierRegistry() *Registry {
 		numeric:    true, boxedInt64: true, runtimeCast: true, namedBase: true,
 	})
 	add(&carrierDescriptor{
-		name: "Color", pinID: pinColor, hasPin: true,
+		name: "Color", pinID: colorID, hasPin: colorHas,
 		zeroLiteral:    "#00000000",
 		zero:           func() *wire.Msg { return wire.VarValueInt(0) },
 		matchPrimitive: matchColorLiteral, matchEnum: matchColorLiteral,
@@ -367,7 +420,7 @@ func newOB56CarrierRegistry() *Registry {
 		literalPrefix: "#", runtimeCast: true, namedBase: true,
 	})
 	add(&carrierDescriptor{
-		name: "float", pinID: pinFloat, hasPin: true, pinRequired: true,
+		name: "float", pinID: floatID, hasPin: floatHas, pinRequired: true,
 		zeroLiteral:    "0",
 		zero:           func() *wire.Msg { return Table.EncodeLiteral("0", "float") },
 		matchPrimitive: matchFloatLiteral, matchEnum: matchFloatLiteral,
@@ -381,7 +434,7 @@ func newOB56CarrierRegistry() *Registry {
 		numeric:    true, runtimeCast: true, namedBase: true,
 	})
 	add(&carrierDescriptor{
-		name: "Vector3", pinID: pinVector3, hasPin: true, pinRequired: true,
+		name: "Vector3", pinID: vector3ID, hasPin: vector3Has, pinRequired: true,
 		zeroLiteral: "Vector3{0,0,0}",
 		zero:        func() *wire.Msg { return wire.VarValueVector3(0, 0, 0) },
 		matchEnum:   matchVectorEnum("Vector3{", 3),
@@ -395,7 +448,7 @@ func newOB56CarrierRegistry() *Registry {
 		literalPrefix: "Vector3{", runtimeCast: true, namedBase: true,
 	})
 	add(&carrierDescriptor{
-		name: "Vector2", pinID: pinVector2, hasPin: true,
+		name: "Vector2", pinID: vector2ID, hasPin: vector2Has,
 		zeroLiteral: "Vector2{0,0}",
 		zero:        func() *wire.Msg { return wire.VarValueVector2(0, 0) },
 		matchEnum:   matchVectorEnum("Vector2{", 2),
@@ -435,8 +488,14 @@ func newOB56CarrierRegistry() *Registry {
 	})
 	// Registered names without a value carrier: pinned or runtime-cast
 	// targets whose zero is the empty VarValue handled by localDefault.
-	add(&carrierDescriptor{name: "object", pinID: pinObject, hasPin: true, pinRequired: true, runtimeCast: true})
-	add(&carrierDescriptor{name: "Type", pinID: pinType, hasPin: true, runtimeCast: true})
+	add(&carrierDescriptor{name: "object", pinID: objectID, hasPin: objectHas, pinRequired: true, runtimeCast: true})
+	add(&carrierDescriptor{name: "Type", pinID: typeID, hasPin: typeHas, runtimeCast: true})
+	// Identity types pinned in the mirror but not value carriers:
+	// registered so ValidatePins covers their IDs from the same
+	// descriptor table (previously a second pin list in emit).
+	add(&carrierDescriptor{name: "Component", pinID: componentID, hasPin: componentHas, runtimeCast: true})
+	add(&carrierDescriptor{name: "EventID", pinID: eventIDPin, hasPin: eventIDHas, runtimeCast: true})
+	add(&carrierDescriptor{name: "Property", pinID: propertyID, hasPin: propertyHas, runtimeCast: true})
 	add(&carrierDescriptor{name: "LocString", runtimeCast: true})
 	return r
 }

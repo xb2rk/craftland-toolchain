@@ -41,6 +41,7 @@ func NewToolchain(repoRoot string) (Toolchain, error) {
 		Roles: map[string]generation.OperandRole{
 			"DispatchEvent": {Space: "event", Position: 0},
 		},
+		Opcodes: hermeticOpcodes(),
 	}
 	descriptor := dialect.Descriptor{
 		ID:              "hermetic-test-1.0",
@@ -48,6 +49,9 @@ func NewToolchain(repoRoot string) (Toolchain, error) {
 		GrammarVersion:  "cc12-antlr4.9.3",
 		Profile:         profile,
 		Features:        dialect.Features{TupleAssembly: true, EnforcePlatform: true, IndexedUpdate: true},
+		WireSchema:      "ob56-wire-1",
+		Opcodes:         hermeticOpcodes(),
+		CarrierPins:     hermeticCarrierPins(),
 		ImplicitEnumValues: map[string]dialect.EnumValue{
 			"VFXType.FrozenGrenade": {Name: "FrozenGrenade", String: "UGC_T_37_WZY_WS_VFX4", IsString: true, LocalType: 380},
 			"VFXType.Thunder":       {Name: "Thunder", String: "WS_VFX_THUNDER", IsString: true, LocalType: 380},
@@ -58,6 +62,31 @@ func NewToolchain(repoRoot string) (Toolchain, error) {
 		return Toolchain{}, fmt.Errorf("build hermetic dialect registry: %w", err)
 	}
 	return Toolchain{CompilerPath: compilerPath, Dir: dir, Registry: registry}, nil
+}
+
+// hermeticOpcodes returns the opcode table for the hermetic fixture
+// (identical numbers to the reviewed OB56 table; the fixture mirror
+// and wire shape mirror OB56 by construction).
+func hermeticOpcodes() map[string]uint64 {
+	return map[string]uint64{
+		"SetLocalVarByIndex": 94, "GetLocalVarByIndex": 95, "BitwiseCommon": 117,
+		"ProcessCtlIf": 1001, "ProcessCtlReturn": 1006, "CodeBlock": 1011,
+		"InvokeLocalFunc": 1014, "Compare": 1060, "Arithmetic": 1061, "Not": 1065,
+		"DefLocalVar": 2004, "SetSelfGraphProperty": 2013, "GetSelfGraphProperty": 2014,
+		"InvokeFunctionValue": 55, "StartFunctionValue": 56,
+		"ProcessCtlForIndex": 1002, "ProcessCtlBreak": 1004, "ProcessCtlContinue": 1005,
+		"ProcessCtlWhile": 1007, "InvokeGraphFunc": 1012, "StartGraphFunc": 1013,
+		"InvokeLocalFuncAsync": 1015, "ProcessCtlForRange": 1020,
+		"SetGraphField": 2002, "GetGraphField": 2003, "ThisEntity": 10000, "GlobalEntity": 10002,
+	}
+}
+
+func hermeticCarrierPins() map[string]uint64 {
+	return map[string]uint64{
+		"object": 0, "bool": 2, "int": 3, "float": 4, "string": 5, "Vector3": 6,
+		"Color": 87, "Vector2": 159, "int64": 108, "Type": 1027,
+		"Component": 164, "EventID": 358, "Property": 180,
+	}
 }
 
 // WriteEditorGen writes a minimal deterministic EditorGen snapshot.

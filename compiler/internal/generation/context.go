@@ -21,6 +21,11 @@ type Compatibility struct {
 	Version, Schema, Adapter string
 	Floor                    uint64
 	Roles                    map[string]OperandRole
+	// Opcodes carries the descriptor's opcode table at runtime. It is
+	// excluded from JSON hashing: profile identity is defined by the
+	// toolchain/schema fields above, and opcode values are pinned by
+	// the dialect descriptor's own validation instead.
+	Opcodes map[string]uint64 `json:"-"`
 }
 type OperandRole struct {
 	Space    string
