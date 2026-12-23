@@ -1,14 +1,14 @@
 //go:build !windows && !darwin && !dragonfly && !freebsd && !illumos && !linux && !netbsd && !openbsd
 
-package cache
+package filelock
 
 import (
 	"errors"
 	"os"
 )
 
-func lockFile(*os.File) error {
+func tryLock(*os.File) error {
 	return errors.New("file locks unavailable on this platform")
 }
 
-func unlockFile(*os.File) {}
+func unlock(*os.File) {}

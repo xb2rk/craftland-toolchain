@@ -5,53 +5,43 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
 
 func TestProjectLockMutualExclusionAndRelease(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "locks", "project.lock")
-	first, err := acquireProjectLock(context.Background(), path, time.Second, time.Minute, 5*time.Millisecond)
+	first, err := acquireProjectLock(context.Background(), path, time.Second, 5*time.Millisecond)
 	if err != nil {
 		t.Fatal(err)
 	}
-	acquired := make(chan struct{})
-	var second *projectLock
-	var secondErr error
-	go func() {
-		second, secondErr = acquireProjectLock(context.Background(), path, time.Second, time.Minute, 5*time.Millisecond)
-		close(acquired)
-	}()
-	select {
-	case <-acquired:
+	if _, err := acquireProjectLock(context.Background(), path, 30*time.Millisecond, 5*time.Millisecond); err == nil {
 		t.Fatal("second lock acquired while first held")
-	case <-time.After(50 * time.Millisecond):
 	}
 	first.Release()
 	first.Release() // idempotent
-	select {
-	case <-acquired:
-		if secondErr != nil {
-			t.Fatalf("second acquire: %v", secondErr)
-		}
-		second.Release()
-	case <-time.After(2 * time.Second):
-		t.Fatal("second lock did not acquire after release")
+	second, err := acquireProjectLock(context.Background(), path, time.Second, 5*time.Millisecond)
+	if err != nil {
+		t.Fatalf("second acquire after release: %v", err)
 	}
-	if _, err := os.Stat(path); !os.IsNotExist(err) {
-		t.Fatalf("lock file remains after release: %v", err)
+	second.Release()
+	// The lock file is persistent by design (deleting it would split the
+	// lock across inodes); release only frees the OS byte-range lock.
+	if _, err := os.Stat(path); err != nil {
+		t.Fatalf("lock file removed on release: %v", err)
 	}
 }
 
 func TestProjectLockTimeoutAndCancel(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "project.lock")
-	held, err := acquireProjectLock(context.Background(), path, time.Second, time.Minute, 5*time.Millisecond)
+	held, err := acquireProjectLock(context.Background(), path, time.Second, 5*time.Millisecond)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer held.Release()
-	_, err = acquireProjectLock(context.Background(), path, 30*time.Millisecond, time.Minute, 5*time.Millisecond)
-	if err == nil {
+	if _, err := acquireProjectLock(context.Background(), path, 30*time.Millisecond, 5*time.Millisecond); err == nil {
 		t.Fatal("contended lock did not time out")
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -59,61 +49,45 @@ func TestProjectLockTimeoutAndCancel(t *testing.T) {
 		time.Sleep(15 * time.Millisecond)
 		cancel()
 	}()
-	_, err = acquireProjectLock(ctx, path, time.Second, time.Minute, 5*time.Millisecond)
-	if !errors.Is(err, context.Canceled) {
+	if _, err := acquireProjectLock(ctx, path, time.Second, 5*time.Millisecond); !errors.Is(err, context.Canceled) {
 		t.Fatalf("canceled acquire error = %v, want context.Canceled", err)
 	}
 }
 
-func TestProjectLockStaleReclaimAndHeartbeat(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "project.lock")
+func TestProjectLockLeftoverFromDeadHolderIsFree(t *testing.T) {
+	// A previous holder killed mid-compile leaves the lock file behind with
+	// a dead pid and a fresh mtime. The old heartbeat scheme made the next
+	// run wait out the stale window; with an OS advisory lock nobody holds
+	// the byte range, so acquisition succeeds immediately.
+	path := filepath.Join(t.TempDir(), "locks", "project.lock")
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(path, []byte("token=stale\n"), 0o644); err != nil {
+	dead := "pid=4194303\nstarted=2026-01-01T00:00:00Z\n"
+	if err := os.WriteFile(path, []byte(dead), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	old := time.Now().Add(-time.Hour)
-	if err := os.Chtimes(path, old, old); err != nil {
-		t.Fatal(err)
-	}
-	lk, err := acquireProjectLock(context.Background(), path, time.Second, 100*time.Millisecond, 5*time.Millisecond)
+	lk, err := acquireProjectLock(context.Background(), path, 200*time.Millisecond, 5*time.Millisecond)
 	if err != nil {
-		t.Fatalf("reclaim stale lock: %v", err)
+		t.Fatalf("acquire over dead holder's leftover lock: %v", err)
 	}
 	defer lk.Release()
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(raw) == "token=stale\n" {
-		t.Fatal("stale lock was not replaced")
-	}
-
-	// A live holder is kept fresh by the heartbeat and must not be stolen
-	// even after staleAfter has elapsed.
-	time.Sleep(250 * time.Millisecond)
-	shortCtx, cancel := context.WithTimeout(context.Background(), 60*time.Millisecond)
-	defer cancel()
-	other, err := acquireProjectLock(shortCtx, path, time.Second, 80*time.Millisecond, 5*time.Millisecond)
-	if err == nil {
-		other.Release()
-		t.Fatal("live lock was stolen despite heartbeat")
-	}
 }
 
-func TestProjectLockReleaseKeepsReclaimedLock(t *testing.T) {
+func TestProjectLockTimeoutNamesHolderPID(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "project.lock")
-	lk, err := acquireProjectLock(context.Background(), path, time.Second, time.Minute, 5*time.Millisecond)
+	held, err := acquireProjectLock(context.Background(), path, time.Second, 5*time.Millisecond)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(path, []byte("token=someone-else\n"), 0o644); err != nil {
-		t.Fatal(err)
+	defer held.Release()
+	_, err = acquireProjectLock(context.Background(), path, 40*time.Millisecond, 5*time.Millisecond)
+	if err == nil {
+		t.Fatal("contended lock did not time out")
 	}
-	lk.Release()
-	if _, err := os.Stat(path); err != nil {
-		t.Fatalf("release removed a lock it no longer owned: %v", err)
+	want := "pid " + strconv.Itoa(os.Getpid())
+	if !strings.Contains(err.Error(), want) {
+		t.Fatalf("timeout error %q does not name holder %s", err, want)
 	}
 }
 

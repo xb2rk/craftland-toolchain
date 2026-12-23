@@ -81,22 +81,21 @@ func (h *harness) args() []string {
 
 func (h *harness) config(comp Compiler, runner StockRunner) Config {
 	return Config{
-		Args:           h.args(),
-		Cwd:            h.root,
-		ExeDir:         filepath.Dir(h.stock),
-		Getenv:         func(key string) string { return h.env[key] },
-		Stdout:         &bytes.Buffer{},
-		Stderr:         &bytes.Buffer{},
-		StockPath:      h.stock,
-		CacheRoot:      h.cacheRoot,
-		TelemetryPath:  h.telemetry,
-		Workers:        2,
-		LockTimeout:    time.Second,
-		LockStaleAfter: time.Minute,
-		LockPoll:       2 * time.Millisecond,
-		Compiler:       comp,
-		Runner:         runner,
-		Now:            func() time.Time { return time.Date(2026, 12, 18, 1, 2, 3, 0, time.UTC) },
+		Args:          h.args(),
+		Cwd:           h.root,
+		ExeDir:        filepath.Dir(h.stock),
+		Getenv:        func(key string) string { return h.env[key] },
+		Stdout:        &bytes.Buffer{},
+		Stderr:        &bytes.Buffer{},
+		StockPath:     h.stock,
+		CacheRoot:     h.cacheRoot,
+		TelemetryPath: h.telemetry,
+		Workers:       2,
+		LockTimeout:   time.Second,
+		LockPoll:      2 * time.Millisecond,
+		Compiler:      comp,
+		Runner:        runner,
+		Now:           func() time.Time { return time.Date(2026, 12, 18, 1, 2, 3, 0, time.UTC) },
 	}
 }
 
@@ -709,16 +708,20 @@ func TestProjectLockSerializesConcurrentBuilds(t *testing.T) {
 	if !reflect.DeepEqual(routes, want) {
 		t.Fatalf("routes = %v, want %v", routes, want)
 	}
+	// The lock file itself is persistent by design; both finished runs must
+	// have released the OS lock so a new build can acquire it immediately.
 	lockPath := filepath.Join(h.cacheRoot, "locks", lockNameForPath(h.root))
-	if _, err := os.Stat(lockPath); !os.IsNotExist(err) {
-		t.Fatalf("project lock left behind: %v", err)
+	lk, err := acquireProjectLock(context.Background(), lockPath, 100*time.Millisecond, 5*time.Millisecond)
+	if err != nil {
+		t.Fatalf("project lock still held after runs: %v", err)
 	}
+	lk.Release()
 }
 
 func TestProjectLockBusyIsError(t *testing.T) {
 	h := newHarness(t)
 	lockPath := filepath.Join(h.cacheRoot, "locks", lockNameForPath(h.root))
-	held, err := acquireProjectLock(context.Background(), lockPath, time.Second, 0, 5*time.Millisecond)
+	held, err := acquireProjectLock(context.Background(), lockPath, time.Second, 5*time.Millisecond)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -727,7 +730,6 @@ func TestProjectLockBusyIsError(t *testing.T) {
 	runner := &fakeRunner{}
 	cfg := h.config(comp, runner)
 	cfg.LockTimeout = 40 * time.Millisecond
-	cfg.LockStaleAfter = time.Hour
 	if exit := Run(context.Background(), cfg); exit != 1 {
 		t.Fatalf("exit = %d, want 1", exit)
 	}
