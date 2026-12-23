@@ -94,6 +94,14 @@ the cleaned runtime manifest (no `dlog`/`stack`, no read-probe
 sentinel). Do not use `npm run install:asar` to apply trial
 candidates — it rebuilds the default active set.
 
+**P3** (adds the FERuntime hook): the first hook lived only in
+`packagePrebuild`, which Publish/Build does not call (mode
+`prebuild` only). Live Publish on PVZ therefore produced no report.
+P3 also hooks `packageFERuntimeGameData` — the shared tail for
+FERuntime/Build/release modes — using the same `downloadDesc`
+object. SHA-256
+`3e160723c74692bbebfa09bccf59d0f85445aa0097a4b007f2d8267b53d5e6bf`.
+
 ## Package-size report (implemented, P2)
 
 Audit finding: stock already computes the exact source of truth.
