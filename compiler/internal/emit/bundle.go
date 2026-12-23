@@ -10,7 +10,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -105,6 +104,12 @@ type BundleInput struct {
 	Workers    int
 	Identity   contract.BundleIdentity
 	GraphCache GraphCache
+	// ReadSource optionally supplies source bytes (and digest) for a
+	// graph whose parse tree was not retained by the index. The
+	// pipeline passes its single-read source.Manager here; emit never
+	// reads project files from disk itself. Nil is fail-closed: a
+	// graph without a tree becomes a diagnostic, not a silent re-read.
+	ReadSource func(rel string) (data []byte, digest string, ok bool)
 }
 
 // GenerateBundle assembles the full emitter bundle (assemblies,
@@ -341,12 +346,21 @@ func GenerateBundle(in BundleInput) (*Builder, error) {
 		file, fi := item.file, item.fi
 		tree := fi.GraphTree
 		if tree == nil {
-			start = profile.Start()
-			data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(file)))
-			if err != nil {
-				return b, err
+			// The index normally retains graph trees (keepGraphs). If
+			// it did not, fall back to the caller's single-read source
+			// provider — never to a fresh disk read here, which would
+			// silently re-read (and possibly disagree with) the bytes
+			// the snapshot verified.
+			if in.ReadSource == nil {
+				b.Diagnostics[file+":missing-tree"] = true
+				continue
 			}
-			if loader.DigestHex(data) != b.sourceDigests[file] {
+			start = profile.Start()
+			data, digest, ok := in.ReadSource(file)
+			if !ok {
+				return b, fmt.Errorf("source missing from manager while generating: %s", file)
+			}
+			if digest != b.sourceDigests[file] {
 				return b, fmt.Errorf("source changed while generating: %s", file)
 			}
 			profile.Record("sourceRead", start)
@@ -771,27 +785,63 @@ func L2GlobalDigest(identity contract.BundleIdentity, e *loader.EditorSnapshot, 
 			}
 			fi := idx.Files[file]
 			w.PutString(file)
-			if fi == nil { w.PutBool(false); continue }
+			if fi == nil {
+				w.PutBool(false)
+				continue
+			}
 			w.PutBool(true)
 			w.PutString(fi.Path)
 			w.PutInt(fi.ParseErrs)
 			w.PutCount(len(fi.Imports), fi.Imports == nil)
-			for _, im := range fi.Imports { w.PutString(im.Alias); w.PutString(im.Target); w.PutString(im.Ident) }
+			for _, im := range fi.Imports {
+				w.PutString(im.Alias)
+				w.PutString(im.Target)
+				w.PutString(im.Ident)
+			}
 			w.PutCount(len(fi.Decls), fi.Decls == nil)
 			for _, d := range fi.Decls {
-				w.PutString(d.Name); w.PutString(d.Kind); w.PutString(d.SigHash); w.PutString(d.TargetText)
-				w.PutString(d.NominalBase); w.PutStringSlice(d.ComponentBases); w.PutStringSlice(d.AcceptedTypes)
-				w.PutBool(d.NotNull); w.PutBool(d.IsStatic); w.PutString(d.Platform); w.PutString(d.ElementType)
+				w.PutString(d.Name)
+				w.PutString(d.Kind)
+				w.PutString(d.SigHash)
+				w.PutString(d.TargetText)
+				w.PutString(d.NominalBase)
+				w.PutStringSlice(d.ComponentBases)
+				w.PutStringSlice(d.AcceptedTypes)
+				w.PutBool(d.NotNull)
+				w.PutBool(d.IsStatic)
+				w.PutString(d.Platform)
+				w.PutString(d.ElementType)
 				w.PutCount(len(d.Params), d.Params == nil)
-				for _, p := range d.Params { w.PutString(p.Name); w.PutString(p.Type); w.PutBool(p.IsOut); w.PutInt(p.Line); w.PutInt(p.Col) }
+				for _, p := range d.Params {
+					w.PutString(p.Name)
+					w.PutString(p.Type)
+					w.PutBool(p.IsOut)
+					w.PutInt(p.Line)
+					w.PutInt(p.Col)
+				}
 				w.PutCount(len(d.Members), d.Members == nil)
 				for _, m := range d.Members {
-					w.PutString(m.Name); w.PutString(m.Kind); w.PutString(m.SigHash)
-					w.PutString(m.InitHash); w.PutString(m.InitText); w.PutString(m.TypeText); w.PutString(m.Result)
-					w.PutString(m.Owner); w.PutBool(m.IsAsync); w.PutBool(m.ReadOnly); w.PutString(m.Platform)
-					w.PutInt(m.Line); w.PutInt(m.Col)
+					w.PutString(m.Name)
+					w.PutString(m.Kind)
+					w.PutString(m.SigHash)
+					w.PutString(m.InitHash)
+					w.PutString(m.InitText)
+					w.PutString(m.TypeText)
+					w.PutString(m.Result)
+					w.PutString(m.Owner)
+					w.PutBool(m.IsAsync)
+					w.PutBool(m.ReadOnly)
+					w.PutString(m.Platform)
+					w.PutInt(m.Line)
+					w.PutInt(m.Col)
 					w.PutCount(len(m.Params), m.Params == nil)
-					for _, p := range m.Params { w.PutString(p.Name); w.PutString(p.Type); w.PutBool(p.IsOut); w.PutInt(p.Line); w.PutInt(p.Col) }
+					for _, p := range m.Params {
+						w.PutString(p.Name)
+						w.PutString(p.Type)
+						w.PutBool(p.IsOut)
+						w.PutInt(p.Line)
+						w.PutInt(p.Col)
+					}
 				}
 			}
 		}
@@ -929,32 +979,70 @@ func L2DeclDepDigest(idx *bind.Index, file string, projectImports []string) stri
 // L2AllDeclDigest hashes all declaration signatures/imports in deterministic order.
 // Used by conservative full-project digest.
 func L2AllDeclDigest(idx *bind.Index) string {
-	if idx == nil { return "" }
+	if idx == nil {
+		return ""
+	}
 	var w blobcodec.Writer
 	for _, file := range idx.Order {
 		fi := idx.Files[file]
 		w.PutString(file)
-		if fi == nil { w.PutBool(false); continue }
+		if fi == nil {
+			w.PutBool(false)
+			continue
+		}
 		w.PutBool(true)
 		w.PutString(fi.Path)
 		w.PutInt(fi.ParseErrs)
 		w.PutCount(len(fi.Imports), fi.Imports == nil)
-		for _, im := range fi.Imports { w.PutString(im.Alias); w.PutString(im.Target); w.PutString(im.Ident) }
+		for _, im := range fi.Imports {
+			w.PutString(im.Alias)
+			w.PutString(im.Target)
+			w.PutString(im.Ident)
+		}
 		w.PutCount(len(fi.Decls), fi.Decls == nil)
 		for _, d := range fi.Decls {
-			w.PutString(d.Name); w.PutString(d.Kind); w.PutString(d.SigHash); w.PutString(d.TargetText)
-			w.PutString(d.NominalBase); w.PutStringSlice(d.ComponentBases); w.PutStringSlice(d.AcceptedTypes)
-			w.PutBool(d.NotNull); w.PutBool(d.IsStatic); w.PutString(d.Platform); w.PutString(d.ElementType)
+			w.PutString(d.Name)
+			w.PutString(d.Kind)
+			w.PutString(d.SigHash)
+			w.PutString(d.TargetText)
+			w.PutString(d.NominalBase)
+			w.PutStringSlice(d.ComponentBases)
+			w.PutStringSlice(d.AcceptedTypes)
+			w.PutBool(d.NotNull)
+			w.PutBool(d.IsStatic)
+			w.PutString(d.Platform)
+			w.PutString(d.ElementType)
 			w.PutCount(len(d.Params), d.Params == nil)
-			for _, p := range d.Params { w.PutString(p.Name); w.PutString(p.Type); w.PutBool(p.IsOut); w.PutInt(p.Line); w.PutInt(p.Col) }
+			for _, p := range d.Params {
+				w.PutString(p.Name)
+				w.PutString(p.Type)
+				w.PutBool(p.IsOut)
+				w.PutInt(p.Line)
+				w.PutInt(p.Col)
+			}
 			w.PutCount(len(d.Members), d.Members == nil)
 			for _, m := range d.Members {
-				w.PutString(m.Name); w.PutString(m.Kind); w.PutString(m.SigHash)
-				w.PutString(m.InitHash); w.PutString(m.InitText); w.PutString(m.TypeText); w.PutString(m.Result)
-				w.PutString(m.Owner); w.PutBool(m.IsAsync); w.PutBool(m.ReadOnly); w.PutString(m.Platform)
-				w.PutInt(m.Line); w.PutInt(m.Col)
+				w.PutString(m.Name)
+				w.PutString(m.Kind)
+				w.PutString(m.SigHash)
+				w.PutString(m.InitHash)
+				w.PutString(m.InitText)
+				w.PutString(m.TypeText)
+				w.PutString(m.Result)
+				w.PutString(m.Owner)
+				w.PutBool(m.IsAsync)
+				w.PutBool(m.ReadOnly)
+				w.PutString(m.Platform)
+				w.PutInt(m.Line)
+				w.PutInt(m.Col)
 				w.PutCount(len(m.Params), m.Params == nil)
-				for _, p := range m.Params { w.PutString(p.Name); w.PutString(p.Type); w.PutBool(p.IsOut); w.PutInt(p.Line); w.PutInt(p.Col) }
+				for _, p := range m.Params {
+					w.PutString(p.Name)
+					w.PutString(p.Type)
+					w.PutBool(p.IsOut)
+					w.PutInt(p.Line)
+					w.PutInt(p.Col)
+				}
 			}
 		}
 	}

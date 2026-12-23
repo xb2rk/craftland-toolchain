@@ -83,7 +83,20 @@ type editorSymbols struct {
 	}
 }
 
+// ParseEditorSnapshot parses an EditorGen snapshot reading any
+// additional library files from dir on disk. Prefer
+// ParseEditorSnapshotFromFiles on the single-read compile path, where
+// every EditorGen file's bytes already live in source.Manager.
 func ParseEditorSnapshot(ctx *generation.Context, data, library []byte, dir string) (*EditorSnapshot, error) {
+	return ParseEditorSnapshotFromFiles(ctx, data, library, func(name string) ([]byte, error) {
+		return os.ReadFile(filepath.Join(dir, name))
+	})
+}
+
+// ParseEditorSnapshotFromFiles is ParseEditorSnapshot with the file
+// reader injected, so the compile pipeline can feed it bytes it has
+// already read exactly once instead of re-reading EditorGen libraries.
+func ParseEditorSnapshotFromFiles(ctx *generation.Context, data, library []byte, readFile func(name string) ([]byte, error)) (*EditorSnapshot, error) {
 	var doc editorSymbols
 	if err := json.Unmarshal(data, &doc); err != nil {
 		return nil, err
@@ -115,7 +128,7 @@ func ParseEditorSnapshot(ctx *generation.Context, data, library []byte, dir stri
 		files[f.Path] = true
 		module := fi
 		if f.Path != EditorGenLibrary {
-			raw, err := os.ReadFile(filepath.Join(dir, f.Path))
+			raw, err := readFile(f.Path)
 			if err != nil {
 				return nil, fmt.Errorf("pair EditorGen library %s: %w", f.Path, err)
 			}

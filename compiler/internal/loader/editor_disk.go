@@ -13,6 +13,7 @@ import (
 	"craftland/compiler/internal/alloc"
 	"craftland/compiler/internal/blobcodec"
 	"craftland/compiler/internal/generation"
+	"craftland/compiler/internal/source"
 )
 
 const (
@@ -30,6 +31,19 @@ func EditorGenKeySalt(files []contract.SourceFile) string {
 }
 
 func LoadEditorSnapshot(ctx *generation.Context, contract EmitterContract, dir string, disk *blobcodec.DiskCache, keySalt string) (*EditorSnapshot, error) {
+	return loadEditorSnapshot(ctx, contract, dir, disk, keySalt, nil)
+}
+
+// LoadEditorSnapshotFromManager is LoadEditorSnapshot on the
+// single-read path: symbol/library bytes and per-file digests come
+// from mgr (already read exactly once by this compile), so neither
+// the parse nor the pairing verification touches EditorGen files on
+// disk again. A nil mgr behaves exactly like LoadEditorSnapshot.
+func LoadEditorSnapshotFromManager(ctx *generation.Context, contract EmitterContract, dir string, disk *blobcodec.DiskCache, keySalt string, mgr *source.Manager) (*EditorSnapshot, error) {
+	return loadEditorSnapshot(ctx, contract, dir, disk, keySalt, mgr)
+}
+
+func loadEditorSnapshot(ctx *generation.Context, contract EmitterContract, dir string, disk *blobcodec.DiskCache, keySalt string, mgr *source.Manager) (*EditorSnapshot, error) {
 	file := filepath.Join(dir, generation.EditorGenSymbolName)
 	key := ""
 	if disk != nil {
@@ -37,7 +51,7 @@ func LoadEditorSnapshot(ctx *generation.Context, contract EmitterContract, dir s
 		if data, err := disk.Get(key); err == nil {
 			if payload, err := blobcodec.DecodeDiskEntry(editorDiskMagic, editorDiskFormat, data, key); err == nil {
 				if e, err := decodeEditorSnapshot(payload, ctx, contract, dir, keySalt); err == nil {
-					if verifyEditorFiles(e, dir) {
+					if verifyEditorFilesMgr(e, dir, mgr) {
 						return e, nil
 					}
 				}
@@ -47,27 +61,66 @@ func LoadEditorSnapshot(ctx *generation.Context, contract EmitterContract, dir s
 			disk.Remove(key)
 		}
 	}
-	data, err := os.ReadFile(file)
-	if err != nil {
-		return nil, err
+
+	// Miss path: obtain symbol + library bytes from the Manager when
+	// present (single-read compile), else read them from disk.
+	var data, library []byte
+	if mgr != nil {
+		sym, ok := mgr.GetEditorGen(generation.EditorGenSymbolName)
+		if !ok {
+			return nil, fmt.Errorf("EditorGen symbol missing from source manager")
+		}
+		lib, ok := mgr.GetEditorGen(EditorGenLibrary)
+		if !ok {
+			return nil, fmt.Errorf("EditorGen library missing from source manager")
+		}
+		data, library = sym.Bytes, lib.Bytes
+	} else {
+		var err error
+		data, err = os.ReadFile(file)
+		if err != nil {
+			return nil, err
+		}
+		library, err = os.ReadFile(filepath.Join(dir, EditorGenLibrary))
+		if err != nil {
+			return nil, err
+		}
 	}
 	s, v := generation.SymbolFingerprintParts(data)
 	if s != ctx.Symbol.Stable || v != ctx.Symbol.Volatile {
 		return nil, fmt.Errorf("EditorGen symbol changed while pairing")
 	}
-	library, err := os.ReadFile(filepath.Join(dir, EditorGenLibrary))
-	if err != nil {
-		return nil, err
+	var e *EditorSnapshot
+	var err error
+	if mgr != nil {
+		e, err = ParseEditorSnapshotFromFiles(ctx, data, library, func(name string) ([]byte, error) {
+			f, ok := mgr.GetEditorGen(name)
+			if !ok {
+				return nil, os.ErrNotExist
+			}
+			return f.Bytes, nil
+		})
+	} else {
+		e, err = ParseEditorSnapshot(ctx, data, library, dir)
 	}
-	e, err := ParseEditorSnapshot(ctx, data, library, dir)
 	if err != nil {
 		return nil, err
 	}
 	e.Directory = dir
 	e.Contract = contract
+	// Pairing verification: every file the snapshot consumed must still
+	// match the bytes we parsed. With a Manager those bytes are the
+	// parse input itself, so this is a digest comparison in memory.
 	for name, digest := range e.Files {
-		verified, err := generation.HashFileHex(filepath.Join(dir, name))
-		if err != nil || verified != digest {
+		if mgr != nil {
+			f, ok := mgr.GetEditorGen(name)
+			if !ok || f.Digest != digest {
+				return nil, fmt.Errorf("EditorGen input changed while pairing: %s", name)
+			}
+			continue
+		}
+		verified, herr := generation.HashFileHex(filepath.Join(dir, name))
+		if herr != nil || verified != digest {
 			return nil, fmt.Errorf("EditorGen input changed while pairing: %s", name)
 		}
 	}
@@ -77,6 +130,22 @@ func LoadEditorSnapshot(ctx *generation.Context, contract EmitterContract, dir s
 		}
 	}
 	return e, nil
+}
+
+func verifyEditorFilesMgr(e *EditorSnapshot, dir string, mgr *source.Manager) bool {
+	if mgr != nil {
+		if len(e.Files) == 0 || e.Files[generation.EditorGenSymbolName] == "" || e.Files[EditorGenLibrary] == "" {
+			return false
+		}
+		for name, digest := range e.Files {
+			f, ok := mgr.GetEditorGen(name)
+			if !ok || f.Digest != digest {
+				return false
+			}
+		}
+		return true
+	}
+	return verifyEditorFiles(e, dir)
 }
 
 func verifyEditorFiles(e *EditorSnapshot, dir string) bool {
@@ -131,26 +200,62 @@ func (e *EditorSnapshot) SemanticDigest() (string, error) {
 	w.PutBool(e.Contract.IndexedUpdate)
 	w.PutBytes(e.Prefix)
 	// NOTE: deliberately NOT including e.Files (raw editorGen file hashes).
-	if err := w.PutStringMap(e.Types); err != nil { return "", err }
-	if err := blobcodec.PutUint64Values(&w, e.Reserved, func(_ uint64, v bool) error { w.PutBool(v); return nil }); err != nil { return "", err }
+	if err := w.PutStringMap(e.Types); err != nil {
+		return "", err
+	}
+	if err := blobcodec.PutUint64Values(&w, e.Reserved, func(_ uint64, v bool) error { w.PutBool(v); return nil }); err != nil {
+		return "", err
+	}
 	if err := blobcodec.PutUint64Values(&w, e.Props, func(_ uint64, p EditorProperty) error {
-		w.PutUvarint(p.Owner); w.PutUvarint(p.ID); w.PutString(p.Component); w.PutString(p.Name); w.PutString(p.Typ); w.PutString(p.Library); return nil
-	}); err != nil { return "", err }
+		w.PutUvarint(p.Owner)
+		w.PutUvarint(p.ID)
+		w.PutString(p.Component)
+		w.PutString(p.Name)
+		w.PutString(p.Typ)
+		w.PutString(p.Library)
+		return nil
+	}); err != nil {
+		return "", err
+	}
 	if err := blobcodec.PutStringValues(&w, e.Enums, func(items map[string]alloc.EnumValue) error {
 		return blobcodec.PutStringValues(&w, items, func(v alloc.EnumValue) error {
-			w.PutString(v.Name); w.PutInt64(v.Integer); w.PutString(v.Str); w.PutBool(v.IsString)
-			w.PutUvarint(v.LocalType); w.PutString(v.Literal); w.PutString(v.Carrier); return nil
+			w.PutString(v.Name)
+			w.PutInt64(v.Integer)
+			w.PutString(v.Str)
+			w.PutBool(v.IsString)
+			w.PutUvarint(v.LocalType)
+			w.PutString(v.Literal)
+			w.PutString(v.Carrier)
+			return nil
 		})
-	}); err != nil { return "", err }
-	if err := w.PutStringStringMap(e.EnumBases); err != nil { return "", err }
-	if err := w.PutStringMap(e.EnumStorage); err != nil { return "", err }
-	if err := PutUint64StringMap(&w, e.EnumTypes); err != nil { return "", err }
-	if err := w.PutStringMap(e.Components); err != nil { return "", err }
-	if err := putEditorEventMap(&w, e.Events); err != nil { return "", err }
-	if err := putEditorGraphMap(&w, e.Graphs); err != nil { return "", err }
-	if err := putEditorGraphMap(&w, e.GraphIDs); err != nil { return "", err }
+	}); err != nil {
+		return "", err
+	}
+	if err := w.PutStringStringMap(e.EnumBases); err != nil {
+		return "", err
+	}
+	if err := w.PutStringMap(e.EnumStorage); err != nil {
+		return "", err
+	}
+	if err := PutUint64StringMap(&w, e.EnumTypes); err != nil {
+		return "", err
+	}
+	if err := w.PutStringMap(e.Components); err != nil {
+		return "", err
+	}
+	if err := putEditorEventMap(&w, e.Events); err != nil {
+		return "", err
+	}
+	if err := putEditorGraphMap(&w, e.Graphs); err != nil {
+		return "", err
+	}
+	if err := putEditorGraphMap(&w, e.GraphIDs); err != nil {
+		return "", err
+	}
 	nodes := 0
-	if err := w.PutDeclarationFiles(e.DeclarationFiles, &nodes); err != nil { return "", err }
+	if err := w.PutDeclarationFiles(e.DeclarationFiles, &nodes); err != nil {
+		return "", err
+	}
 	sum := sha256.Sum256(w.Buf)
 	return hex.EncodeToString(sum[:]), nil
 }

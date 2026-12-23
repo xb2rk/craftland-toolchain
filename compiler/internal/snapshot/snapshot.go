@@ -19,6 +19,7 @@ import (
 	"craftland/compiler/internal/generation"
 	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/parallel"
+	"craftland/compiler/internal/source"
 )
 
 // LoadOptions locates the inputs of one compile and selects the build
@@ -62,8 +63,19 @@ func LoadWithContext(opts LoadOptions) (contract.PreparedInputs, *generation.Con
 // LoadWithContextContext is LoadWithContext with cooperative cancellation
 // while scanning snapshot files.
 func LoadWithContextContext(reqCtx context.Context, opts LoadOptions) (contract.PreparedInputs, *generation.Context, error) {
+	in, genCtx, _, err := LoadWithManager(reqCtx, opts)
+	return in, genCtx, err
+}
+
+// LoadWithManager is LoadWithContextContext plus the source.Manager it
+// read every project/EditorGen file through exactly once. The compile
+// pipeline consumes the Manager's bytes directly (indexing, EditorGen
+// pairing) instead of re-reading files; identity fields in the
+// returned PreparedInputs are derived from those same bytes, so the
+// two views cannot disagree.
+func LoadWithManager(reqCtx context.Context, opts LoadOptions) (contract.PreparedInputs, *generation.Context, *source.Manager, error) {
 	if err := reqCtx.Err(); err != nil {
-		return contract.PreparedInputs{}, nil, err
+		return contract.PreparedInputs{}, nil, nil, err
 	}
 	in := contract.PreparedInputs{
 		ProjectID:           opts.ProjectID,
@@ -81,75 +93,84 @@ func LoadWithContextContext(reqCtx context.Context, opts LoadOptions) (contract.
 		in.Kind = contract.InvocationPreview
 	}
 	if in.Root == "" {
-		return in, nil, fmt.Errorf("snapshot: missing project root")
+		return in, nil, nil, fmt.Errorf("snapshot: missing project root")
 	}
 	if in.AssetsDir == "" {
 		in.AssetsDir = filepath.Join(in.Root, "Assets")
 	}
 	if in.CompilerPath == "" {
-		return in, nil, fmt.Errorf("snapshot: missing compiler path")
+		return in, nil, nil, fmt.Errorf("snapshot: missing compiler path")
 	}
 	if in.EditorGenDir == "" {
-		return in, nil, fmt.Errorf("snapshot: missing EditorGen directory")
+		return in, nil, nil, fmt.Errorf("snapshot: missing EditorGen directory")
 	}
 	compilerDir := filepath.Dir(in.CompilerPath)
 	if in.ToolchainDir == "" {
 		in.ToolchainDir = compilerDir
 	} else if !sameLocalPath(in.ToolchainDir, compilerDir) {
-		return in, nil, fmt.Errorf("snapshot: toolchain directory must be the compiler directory")
+		return in, nil, nil, fmt.Errorf("snapshot: toolchain directory must be the compiler directory")
 	}
 	for name, dir := range map[string]string{
 		"root": in.Root, "assets": in.AssetsDir, "editorGen": in.EditorGenDir, "toolchain": in.ToolchainDir,
 	} {
 		if _, err := os.Stat(dir); err != nil {
-			return in, nil, fmt.Errorf("snapshot: %s directory: %w", name, err)
+			return in, nil, nil, fmt.Errorf("snapshot: %s directory: %w", name, err)
 		}
 	}
 	if _, err := os.Stat(in.CompilerPath); err != nil {
-		return in, nil, fmt.Errorf("snapshot: compiler binary: %w", err)
+		return in, nil, nil, fmt.Errorf("snapshot: compiler binary: %w", err)
 	}
 
-	sources, err := scanFiles(reqCtx, in.AssetsDir, func(rel string) bool {
-		switch strings.ToLower(filepath.Ext(rel)) {
-		case ".fcg", ".fcc", ".fcgt":
-			return true
-		}
-		return false
-	}, nil)
+	// Single read of every project/EditorGen file for this compile.
+	// Everything below (identity lists, semantic digest) is derived
+	// from these bytes; later pipeline stages reuse the same Manager.
+	mgr, err := source.Load(reqCtx, in.AssetsDir, in.EditorGenDir)
 	if err != nil {
-		return in, nil, fmt.Errorf("snapshot: assets: %w", err)
+		return in, nil, nil, fmt.Errorf("snapshot: %w", err)
 	}
-	editorFiles, err := scanFiles(reqCtx, in.EditorGenDir, func(rel string) bool {
-		return true
-	}, normalizeEditorGenSymbol)
-	if err != nil {
-		return in, nil, fmt.Errorf("snapshot: editorGen: %w", err)
+	var sources []contract.SourceFile
+	for _, f := range mgr.AssetsFiles() {
+		sources = append(sources, contract.SourceFile{Path: f.Path, SHA256: f.Digest, Size: f.Size})
+	}
+	var editorFiles []contract.SourceFile
+	for _, f := range mgr.EditorGenFiles() {
+		sf := contract.SourceFile{Path: f.Path, SHA256: f.Digest, Size: f.Size}
+		if f.Path == generation.EditorGenSymbolName {
+			// Registration suffix is editor-session noise; canonicalize
+			// exactly as the old scanFiles normalize step did so
+			// EditorGenDigest stays stable across no-op rebuilds.
+			nb := generation.NormalizeSymbolBytes(f.Bytes)
+			sum := sha256.Sum256(nb)
+			sf.SHA256 = hex.EncodeToString(sum[:])
+			sf.Size = int64(len(nb))
+		}
+		editorFiles = append(editorFiles, sf)
 	}
 
 	profiles, err := dialect.Profiles()
 	if err != nil {
-		return in, nil, err
+		return in, nil, nil, err
 	}
 	registry := opts.Registry
 	if opts.DialectProfilesPath != "" {
 		if registry != nil {
-			return in, nil, fmt.Errorf("snapshot: dialect profiles path and registry are mutually exclusive")
+			return in, nil, nil, fmt.Errorf("snapshot: dialect profiles path and registry are mutually exclusive")
 		}
 		registry, err = dialect.LoadFile(opts.DialectProfilesPath)
 		if err != nil {
-			return in, nil, fmt.Errorf("snapshot: dialect profiles: %w", err)
+			return in, nil, nil, fmt.Errorf("snapshot: dialect profiles: %w", err)
 		}
 	}
 	if opts.DialectID != "" {
 		if registry == nil {
 			registry, err = dialect.DefaultRegistry()
 			if err != nil {
-				return in, nil, err
+				return in, nil, nil, err
 			}
 		}
 		registry, err = registry.Select(opts.DialectID)
 		if err != nil {
-			return in, nil, fmt.Errorf("snapshot: %w", err)
+			return in, nil, nil, fmt.Errorf("snapshot: %w", err)
 		}
 	}
 	if registry != nil {
@@ -157,7 +178,7 @@ func LoadWithContextContext(reqCtx context.Context, opts LoadOptions) (contract.
 	}
 	ctx, err := generation.NewGenerationFromProfiles(in.CompilerPath, in.EditorGenDir, profiles)
 	if err != nil {
-		return in, nil, fmt.Errorf("snapshot: generation: %w", err)
+		return in, nil, nil, fmt.Errorf("snapshot: generation: %w", err)
 	}
 	var d *dialect.Descriptor
 	if registry != nil {
@@ -166,10 +187,10 @@ func LoadWithContextContext(reqCtx context.Context, opts LoadOptions) (contract.
 		d, err = dialect.DescriptorFor(ctx.Profile)
 	}
 	if err != nil {
-		return in, nil, err
+		return in, nil, nil, err
 	}
 	if opts.DialectID != "" && d.ID != opts.DialectID {
-		return in, nil, fmt.Errorf("snapshot: dialect %q does not match toolchain %q", opts.DialectID, d.ID)
+		return in, nil, nil, fmt.Errorf("snapshot: dialect %q does not match toolchain %q", opts.DialectID, d.ID)
 	}
 	in.DialectID = d.ID
 	in.CompilerHash = ctx.Profile.Toolchain.Compiler
@@ -187,24 +208,30 @@ func LoadWithContextContext(reqCtx context.Context, opts LoadOptions) (contract.
 	}
 	in.Sources = sources
 	in.EditorGenFiles = editorFiles
-	sem, err := editorSemanticDigest(ctx, in.EditorGenDir)
+	sem, err := editorSemanticDigest(ctx, mgr)
 	if err != nil {
-		return in, nil, fmt.Errorf("snapshot: editorGen semantic: %w", err)
+		return in, nil, nil, fmt.Errorf("snapshot: editorGen semantic: %w", err)
 	}
 	in.EditorGenSemanticDigest = sem
-	return in, ctx, nil
+	return in, ctx, mgr, nil
 }
 
-func editorSemanticDigest(ctx *generation.Context, dir string) (string, error) {
-	data, err := os.ReadFile(filepath.Join(dir, generation.EditorGenSymbolName))
-	if err != nil {
-		return "", err
+func editorSemanticDigest(ctx *generation.Context, mgr *source.Manager) (string, error) {
+	sym, ok := mgr.GetEditorGen(generation.EditorGenSymbolName)
+	if !ok {
+		return "", fmt.Errorf("missing %s", generation.EditorGenSymbolName)
 	}
-	library, err := os.ReadFile(filepath.Join(dir, "EditorGenLib.fcc"))
-	if err != nil {
-		return "", err
+	library, ok := mgr.GetEditorGen("EditorGenLib.fcc")
+	if !ok {
+		return "", fmt.Errorf("missing EditorGenLib.fcc")
 	}
-	snap, err := loader.ParseEditorSnapshot(ctx, data, library, dir)
+	snap, err := loader.ParseEditorSnapshotFromFiles(ctx, sym.Bytes, library.Bytes, func(name string) ([]byte, error) {
+		f, ok := mgr.GetEditorGen(name)
+		if !ok {
+			return nil, os.ErrNotExist
+		}
+		return f.Bytes, nil
+	})
 	if err != nil {
 		return "", err
 	}

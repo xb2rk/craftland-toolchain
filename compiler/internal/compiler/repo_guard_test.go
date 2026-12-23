@@ -160,7 +160,7 @@ func TestRepoGuardsImportDAG(t *testing.T) {
 			modulePath + "/internal/syntax",
 		},
 		modulePath + "/internal/dialect":  {modulePath + "/internal/generation"},
-		modulePath + "/internal/snapshot": {modulePath + "/contract", modulePath + "/internal/dialect", modulePath + "/internal/generation", modulePath + "/internal/loader", modulePath + "/internal/parallel"},
+		modulePath + "/internal/snapshot": {modulePath + "/contract", modulePath + "/internal/dialect", modulePath + "/internal/generation", modulePath + "/internal/loader", modulePath + "/internal/parallel", modulePath + "/internal/source"},
 		modulePath + "/internal/validate": {modulePath + "/contract", modulePath + "/internal/compwire", modulePath + "/internal/generation"},
 		modulePath + "/internal/testenv": {
 			modulePath + "/contract",
@@ -175,6 +175,7 @@ func TestRepoGuardsImportDAG(t *testing.T) {
 			modulePath + "/internal/carrier",
 			modulePath + "/internal/generation",
 			modulePath + "/internal/parser",
+			modulePath + "/internal/source",
 			modulePath + "/internal/syntax",
 		},
 		modulePath + "/internal/alloc": {
@@ -236,6 +237,7 @@ func TestRepoGuardsImportDAG(t *testing.T) {
 			modulePath + "/internal/parallel",
 			modulePath + "/internal/parser",
 			modulePath + "/internal/snapshot",
+			modulePath + "/internal/source",
 			modulePath + "/internal/syntax",
 			modulePath + "/internal/validate",
 		},

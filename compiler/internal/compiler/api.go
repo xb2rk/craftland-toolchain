@@ -15,6 +15,7 @@ import (
 	"craftland/compiler/internal/incremental"
 	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/snapshot"
+	"craftland/compiler/internal/source"
 	"craftland/compiler/internal/syntax"
 	"craftland/compiler/internal/validate"
 )
@@ -115,18 +116,22 @@ type PinnedInputs struct {
 	Editor     *loader.EditorSnapshot
 	Builtin    *loader.BuiltinSymbol
 	Roles      map[uint64]generation.OperandRole
+	// Source is the single-read Manager for project+EditorGen files.
+	// Indexing and emit consume its bytes; nil means the compile path
+	// loads a Manager itself (unpinned legacy flow).
+	Source *source.Manager
 }
 
 // PinInputs harvests editor/builtin/roles for already-verified inputs
 // and genCtx. Callers (backend.Session) verify the snapshot once at
 // load time, then pin everything here so Compile never re-reads the
 // toolchain or EditorGen.
-func (b *Backend) PinInputs(ctx context.Context, in contract.PreparedInputs, genCtx *generation.Context, d *dialect.Descriptor, registry *dialect.Registry, cacheDir string) (*PinnedInputs, error) {
+func (b *Backend) PinInputs(ctx context.Context, in contract.PreparedInputs, genCtx *generation.Context, d *dialect.Descriptor, registry *dialect.Registry, cacheDir string, mgr *source.Manager) (*PinnedInputs, error) {
 	var parseCache *incremental.ParseCache
 	if cacheDir != "" {
 		parseCache = incremental.OpenParseCache(cacheDir)
 	}
-	return b.pinFromContext(ctx, in, genCtx, d, registry, parseCache, nil)
+	return b.pinFromContext(ctx, in, genCtx, d, registry, parseCache, nil, mgr)
 }
 
 // CompilePinned compiles with previously pinned inputs (see PinInputs).
@@ -141,13 +146,13 @@ func (b *Backend) CompileForParityPinned(ctx context.Context, in contract.Prepar
 	return bundle, source, err
 }
 
-func (b *Backend) pinFromContext(ctx context.Context, in contract.PreparedInputs, genCtx *generation.Context, d *dialect.Descriptor, registry *dialect.Registry, parseCache *incremental.ParseCache, profile *emit.Profile) (*PinnedInputs, error) {
+func (b *Backend) pinFromContext(ctx context.Context, in contract.PreparedInputs, genCtx *generation.Context, d *dialect.Descriptor, registry *dialect.Registry, parseCache *incremental.ParseCache, profile *emit.Profile, mgr *source.Manager) (*PinnedInputs, error) {
 	start := profile.Start()
-	editor, err := loader.LoadEditorSnapshot(genCtx, loader.EmitterContract{
+	editor, err := loader.LoadEditorSnapshotFromManager(genCtx, loader.EmitterContract{
 		TupleAssembly:   d.Features.TupleAssembly,
 		EnforcePlatform: d.Features.EnforcePlatform,
 		IndexedUpdate:   d.Features.IndexedUpdate,
-	}, in.EditorGenDir, parseCache.Sub("_editorgen"), loader.EditorGenKeySalt(in.EditorGenFiles))
+	}, in.EditorGenDir, parseCache.Sub("_editorgen"), loader.EditorGenKeySalt(in.EditorGenFiles), mgr)
 	profile.Record("loadEditor", start)
 	if err != nil {
 		return nil, err
@@ -176,7 +181,7 @@ func (b *Backend) pinFromContext(ctx context.Context, in contract.PreparedInputs
 	if err != nil {
 		return nil, err
 	}
-	return &PinnedInputs{GenCtx: genCtx, Descriptor: d, Registry: registry, Editor: editor, Builtin: bs, Roles: roles}, nil
+	return &PinnedInputs{GenCtx: genCtx, Descriptor: d, Registry: registry, Editor: editor, Builtin: bs, Roles: roles, Source: mgr}, nil
 }
 
 // L2GraphCacheStats is the exported counter snapshot for tests.
@@ -205,7 +210,7 @@ func BuildProjectIndex(root string) (*syntax.ProjectIndex, error) {
 // IndexPreparedSources indexes prepared inputs (optionally through the
 // machine-local parse cache at cacheDir) for parity comparison.
 func IndexPreparedSources(ctx context.Context, in contract.PreparedInputs, workers int, cacheDir string) (*syntax.ProjectIndex, error) {
-	idx, err := indexPreparedSources(ctx, in, nil, workers, incremental.OpenParseCache(cacheDir))
+	idx, err := indexPreparedSources(ctx, in, nil, workers, incremental.OpenParseCache(cacheDir), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -301,20 +306,34 @@ func (b *Backend) compile(ctx context.Context, in contract.PreparedInputs, opts 
 		if genCtx.ProfileHash != in.ProfileHash || genCtx.RegistryHash != in.RegistryHash {
 			return fail(fmt.Errorf("toolchain registry/profile hash drifted from PreparedInputs"), nil)
 		}
-		loaded, perr := b.pinFromContext(ctx, in, genCtx, d, registry, parseCache, profile)
+		loaded, perr := b.pinFromContext(ctx, in, genCtx, d, registry, parseCache, profile, nil)
 		if perr != nil {
 			return fail(perr, nil)
 		}
 		editor, bs, roles = loaded.Editor, loaded.Builtin, loaded.Roles
 	}
-	idx, err := indexPreparedSources(ctx, in, profile, workers, parseCache)
+	var mgr *source.Manager
+	if pinned != nil {
+		mgr = pinned.Source
+	}
+	idx, err := indexPreparedSources(ctx, in, profile, workers, parseCache, mgr)
 	if err != nil {
 		return fail(err, nil)
 	}
 	start = profile.Start()
 	bi := bindIndexOf(idx)
 	bi.Declarations = bind.NewDeclarationRegistry(&idx.ProjectIndex, bs, editor)
-	bundle, err := emit.GenerateBundle(emit.BundleInput{Ctx: ctx, Index: bi, Profile: profile, Root: in.AssetsDir, BS: bs, Editor: editor, Roles: roles, Registry: registry, Debug: in.Debug, Workers: workers, Identity: identity, GraphCache: graphCacheInterface(graphCache)})
+	var readSource func(rel string) ([]byte, string, bool)
+	if mgr != nil {
+		readSource = func(rel string) ([]byte, string, bool) {
+			f, ok := mgr.Get(rel)
+			if !ok {
+				return nil, "", false
+			}
+			return f.Bytes, f.Digest, true
+		}
+	}
+	bundle, err := emit.GenerateBundle(emit.BundleInput{Ctx: ctx, Index: bi, Profile: profile, Root: in.AssetsDir, BS: bs, Editor: editor, Roles: roles, Registry: registry, Debug: in.Debug, Workers: workers, Identity: identity, GraphCache: graphCacheInterface(graphCache), ReadSource: readSource})
 	profile.Record("generateBundle", start)
 	if err != nil {
 		return fail(err, nil)

@@ -32,7 +32,7 @@ type Session struct {
 
 // LoadSession verifies one project snapshot and pins all compile inputs.
 func LoadSession(ctx context.Context, opts LoadOptions) (*Session, error) {
-	in, genCtx, err := snapshot.LoadWithContextContext(ctx, snapshot.LoadOptions{
+	in, genCtx, mgr, err := snapshot.LoadWithManager(ctx, snapshot.LoadOptions{
 		ProjectID:           opts.ProjectID,
 		Kind:                opts.Kind,
 		Root:                opts.Root,
@@ -86,7 +86,7 @@ func LoadSession(ctx context.Context, opts LoadOptions) (*Session, error) {
 	}
 
 	be := New()
-	pinned, err := be.inner.PinInputs(ctx, in, genCtx, d, registry, opts.CacheDir)
+	pinned, err := be.inner.PinInputs(ctx, in, genCtx, d, registry, opts.CacheDir, mgr)
 	if err != nil {
 		return nil, err
 	}

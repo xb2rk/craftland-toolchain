@@ -19,6 +19,7 @@ import (
 	"craftland/compiler/internal/loader"
 	"craftland/compiler/internal/parallel"
 	"craftland/compiler/internal/parser"
+	"craftland/compiler/internal/source"
 	"craftland/compiler/internal/syntax"
 )
 
@@ -78,24 +79,34 @@ func buildProjectIndexCached(ctx context.Context, root string, keepGraphs bool, 
 	if err != nil {
 		return nil, err
 	}
-	return buildSourceIndex(ctx, root, sources, keepGraphs, profile, workers, cache, cacheScope)
+	return buildSourceIndex(ctx, root, sources, keepGraphs, profile, workers, cache, cacheScope, nil)
 }
 
 func indexedSourceExtension(ext string) bool {
 	return ext == ".fcg" || ext == ".fcc" || ext == ".fcgt"
 }
 
-func indexPreparedSources(ctx context.Context, in contract.PreparedInputs, profile *emit.Profile, workers int, cache *incremental.ParseCache) (*ProjectIndex, error) {
+func indexPreparedSources(ctx context.Context, in contract.PreparedInputs, profile *emit.Profile, workers int, cache *incremental.ParseCache, mgr *source.Manager) (*ProjectIndex, error) {
 	sources := make([]contract.SourceFile, 0, len(in.Sources))
-	for _, source := range in.Sources {
-		if indexedSourceExtension(filepath.Ext(source.Path)) {
-			sources = append(sources, source)
+	for _, sf := range in.Sources {
+		if indexedSourceExtension(filepath.Ext(sf.Path)) {
+			sources = append(sources, sf)
 		}
 	}
-	return buildSourceIndex(ctx, in.AssetsDir, sources, true, profile, workers, cache, in.DialectID)
+	// Single-read path: the Session's Manager already holds every
+	// source's bytes. Only the unpinned legacy flow (direct Compile
+	// callers) loads a Manager here, still exactly once per compile.
+	if mgr == nil {
+		loaded, err := source.Load(ctx, in.AssetsDir, in.EditorGenDir)
+		if err != nil {
+			return nil, err
+		}
+		mgr = loaded
+	}
+	return buildSourceIndex(ctx, in.AssetsDir, sources, true, profile, workers, cache, in.DialectID, mgr)
 }
 
-func buildSourceIndex(ctx context.Context, root string, sources []contract.SourceFile, keepGraphs bool, profile *emit.Profile, workers int, cache *incremental.ParseCache, cacheScope string) (*ProjectIndex, error) {
+func buildSourceIndex(ctx context.Context, root string, sources []contract.SourceFile, keepGraphs bool, profile *emit.Profile, workers int, cache *incremental.ParseCache, cacheScope string, mgr *source.Manager) (*ProjectIndex, error) {
 	workers = min(max(1, workers), max(1, len(sources)))
 	entries := make([]*syntax.FileIndex, len(sources))
 	failures := make([]error, len(sources))
@@ -118,7 +129,7 @@ func buildSourceIndex(ctx context.Context, root string, sources []contract.Sourc
 	start := profile.Start()
 	parallel.ForContext(ctx, workers, len(jobs), func(worker, j int) {
 		i := jobs[j]
-		entries[i], failures[i] = indexSourceFile(root, sources[i], keepGraphs, &parsers[worker], workerProfiles[worker], cache, cacheScope)
+		entries[i], failures[i] = indexSourceFile(root, sources[i], keepGraphs, &parsers[worker], workerProfiles[worker], cache, cacheScope, mgr)
 	})
 	profile.Record("indexWall", start)
 	if profile != nil {
@@ -146,15 +157,28 @@ func buildSourceIndex(ctx context.Context, root string, sources []contract.Sourc
 	return idx, nil
 }
 
-func indexSourceFile(root string, source contract.SourceFile, keepGraphs bool, parser *sourceParser, profile *emit.Profile, cache *incremental.ParseCache, cacheScope string) (*syntax.FileIndex, error) {
+func indexSourceFile(root string, source contract.SourceFile, keepGraphs bool, parser *sourceParser, profile *emit.Profile, cache *incremental.ParseCache, cacheScope string, mgr *source.Manager) (*syntax.FileIndex, error) {
 	path := source.Path
 	start := profile.Start()
-	data, err := os.ReadFile(filepath.Join(root, path))
-	profile.Record("sourceRead", start)
-	if err != nil {
-		return nil, err
+	var data []byte
+	var digest string
+	if mgr != nil {
+		// Single-read path: bytes and digest come from the Manager
+		// that already read this file for the snapshot. No disk read.
+		f, ok := mgr.Get(path)
+		if !ok {
+			return nil, fmt.Errorf("snapshot: source missing from manager: %s", path)
+		}
+		data, digest = f.Bytes, f.Digest
+	} else {
+		var err error
+		data, err = os.ReadFile(filepath.Join(root, path))
+		if err != nil {
+			return nil, err
+		}
+		digest = loader.DigestHex(data)
 	}
-	digest := loader.DigestHex(data)
+	profile.Record("sourceRead", start)
 	if source.SHA256 != "" && (source.SHA256 != digest || source.Size != int64(len(data))) {
 		return nil, fmt.Errorf("snapshot: project source changed while indexing: %s", path)
 	}
