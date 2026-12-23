@@ -36,9 +36,18 @@ Luật làm việc cho mọi agent/worker trong repo này. File này thắng m�
 - `crafttool` là orchestrator: gọi subprocess và kiểm artifact, không chứa logic domain compiler/ASAR. Logic mới thuộc về unit sở hữu domain đó; `tools/` chỉ wiring + gate.
 - Verify/install fail-closed: thiếu file bắt buộc, thiếu spec guard, hash artifact lệch → lỗi rõ ràng, không "cố chạy tiếp".
 
+## Đợt Compiler V2 (branch `feat/compiler-v2`) — trạng thái & luật riêng
+
+- **V1 (`compiler/`) đóng băng** kể từ đợt này: không tính năng mới, không refactor thêm; chỉ bugfix chặn đường nếu thật sự cần cho slot đang chạy. Mọi phát triển compiler diễn ra trong **`compiler2/`** (module `craftland/compiler2`).
+- Plan hiện hành của đợt V2 nằm ở `.agents/plan/COMPILER-V2-REWRITE-PLAN.md` — đọc nó trước khi làm bất kỳ task compiler nào. Các plan V2 cũ (`PHASE-4-COMPILER-V2-*`, `ROADMAP-COMPILER-V2.md`) là đợt trước, chỉ còn giá trị lịch sử/bằng chứng.
+- **Không compatibility shim/facade**: repo chỉ có một người dùng/phát triển/test. Thứ duy nhất phải giữ tương thích là định dạng Studio nhìn thấy (wire + `ScriptManifest.json` chuẩn stock) và env contract với `asar/`. JSON nội bộ, identity, cache format được thiết kế lại tự do.
+- Cấu trúc code bắt buộc trong `compiler2/`: một struct `config.Config` bất biến sau `Validate()`; **env chỉ được đọc ở adapter** (`cmd/`, `studiowrap/`), lõi cấm `os.Getenv`; một object `Generation` duy nhất mang descriptor/opcode/carriers/toolchain snapshot xuyên pipeline — cấm nhồi thêm field rời vào nhiều struct; interface ít, đặt ở phía tiêu thụ (seam thật: blob store + biên filesystem đầu vào).
+- Goroutine/song song hoá **được phép và khuyến khích khi có đo lường**: chỉ ở driver theo file/stage độc lập, worker có chặn, merge canonical để output không phụ thuộc worker count, kèm test determinism + race ở gate. Tối ưu không có số trước/sau không tính.
+- Quyết định kiến trúc mới thuộc đợt V2 ghi vào `.agents/memory/DECISIONS.md` theo format D-xxx hiện có (append, không sửa quyết định cũ).
+
 ## Kiến trúc đích (bất biến, không tự ý đổi)
 
-Sơ đồ đầy đủ và lý do nằm trong plan hiện hành (`C:\Users\N0BODY\.opencode\plan\2026-12-23-stocklike-compiler-refactor-plan.md`). Tóm tắt bất biến:
+Sơ đồ đầy đủ và lý do nằm trong plan hiện hành (`.agents/plan/COMPILER-V2-REWRITE-PLAN.md`). Tóm tắt bất biến:
 
 - Lõi là pipeline thuần theo phase: `source → lexer/parser → AST → resolve → bind → IR → alloc(freeze) → emit → validate`. Không phase nào tự đọc đĩa trừ `source`/`toolchain` ở đầu vào; không phase nào quay lại phase trước.
 - Tri thức của một đời compiler là **data đã pin hash** trong dialect descriptor (profile, opcode, carrier pins, wire schema, roles, features). Go code chứa thuật toán + encoder theo tên khái niệm. Thêm đời compiler = thêm data + fixtures, sửa 0 dòng thuật toán.

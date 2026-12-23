@@ -1,0 +1,7131 @@
+{
+  "AIType.DrillZombie": {
+    "integer": 12,
+    "localType": 282,
+    "name": "DrillZombie"
+  },
+  "AIType.ExplosiveZombie": {
+    "integer": 6,
+    "localType": 282,
+    "name": "ExplosiveZombie"
+  },
+  "AIType.FlyBombBee": {
+    "integer": 21,
+    "localType": 282,
+    "name": "FlyBombBee"
+  },
+  "AIType.MrV": {
+    "integer": 10,
+    "localType": 282,
+    "name": "MrV"
+  },
+  "AIType.Regular": {
+    "integer": 18,
+    "localType": 282,
+    "name": "Regular"
+  },
+  "AIType.Samurai": {
+    "integer": 13,
+    "localType": 282,
+    "name": "Samurai"
+  },
+  "AIType.TankZombie": {
+    "integer": 11,
+    "localType": 282,
+    "name": "TankZombie"
+  },
+  "AIType.ThrowRedZombie": {
+    "integer": 9,
+    "localType": 282,
+    "name": "ThrowRedZombie"
+  },
+  "AIType.ThrowZombie": {
+    "integer": 5,
+    "localType": 282,
+    "name": "ThrowZombie"
+  },
+  "AIType.TyrantZombie": {
+    "integer": 8,
+    "localType": 282,
+    "name": "TyrantZombie"
+  },
+  "AIType.UGCAI": {
+    "integer": 18,
+    "localType": 282,
+    "name": "UGCAI"
+  },
+  "AIType.WoodCutZombie": {
+    "integer": 4,
+    "localType": 282,
+    "name": "WoodCutZombie"
+  },
+  "AIType.ZombieDragon": {
+    "integer": 23,
+    "localType": 282,
+    "name": "ZombieDragon"
+  },
+  "BuiltInUIType.ActionHud": {
+    "integer": 83,
+    "localType": 1027,
+    "name": "ActionHud"
+  },
+  "BuiltInUIType.AddScoreVFXHud": {
+    "integer": 1037,
+    "localType": 1027,
+    "name": "AddScoreVFXHud"
+  },
+  "BuiltInUIType.CSRoundResultHud": {
+    "integer": 371,
+    "localType": 1027,
+    "name": "CSRoundResultHud"
+  },
+  "BuiltInUIType.CameraRayCastHud": {
+    "integer": 277,
+    "localType": 1027,
+    "name": "CameraRayCastHud"
+  },
+  "BuiltInUIType.CheckPointMgrHud": {
+    "integer": 1015,
+    "localType": 1027,
+    "name": "CheckPointMgrHud"
+  },
+  "BuiltInUIType.ChooseCardHud": {
+    "integer": 1040,
+    "localType": 1027,
+    "name": "ChooseCardHud"
+  },
+  "BuiltInUIType.CommonHudSwitchHud": {
+    "integer": 1044,
+    "localType": 1027,
+    "name": "CommonHudSwitchHud"
+  },
+  "BuiltInUIType.CountdownHud": {
+    "integer": 1010,
+    "localType": 1027,
+    "name": "CountdownHud"
+  },
+  "BuiltInUIType.CountdownReminderHud": {
+    "integer": 1031,
+    "localType": 1027,
+    "name": "CountdownReminderHud"
+  },
+  "BuiltInUIType.DirectionRulerHud": {
+    "integer": 367,
+    "localType": 1027,
+    "name": "DirectionRulerHud"
+  },
+  "BuiltInUIType.FactionInfoHud": {
+    "integer": 1028,
+    "localType": 1027,
+    "name": "FactionInfoHud"
+  },
+  "BuiltInUIType.FiveSecondCountDownHud": {
+    "integer": 1042,
+    "localType": 1027,
+    "name": "FiveSecondCountDownHud"
+  },
+  "BuiltInUIType.HPbarHud": {
+    "integer": 126,
+    "localType": 1027,
+    "name": "HPbarHud"
+  },
+  "BuiltInUIType.HeartbeatEffectHud": {
+    "integer": 254,
+    "localType": 1027,
+    "name": "HeartbeatEffectHud"
+  },
+  "BuiltInUIType.HeartbeatHud": {
+    "integer": 82,
+    "localType": 1027,
+    "name": "HeartbeatHud"
+  },
+  "BuiltInUIType.HintButtonHud": {
+    "integer": 253,
+    "localType": 1027,
+    "name": "HintButtonHud"
+  },
+  "BuiltInUIType.IconNotificationHud": {
+    "integer": 1029,
+    "localType": 1027,
+    "name": "IconNotificationHud"
+  },
+  "BuiltInUIType.IdentityNotifyHud": {
+    "integer": 1041,
+    "localType": 1027,
+    "name": "IdentityNotifyHud"
+  },
+  "BuiltInUIType.LLMChatHud": {
+    "integer": 416,
+    "localType": 1027,
+    "name": "LLMChatHud"
+  },
+  "BuiltInUIType.LeaderboardButtonHud": {
+    "integer": 1035,
+    "localType": 1027,
+    "name": "LeaderboardButtonHud"
+  },
+  "BuiltInUIType.MatchInfoSubTitleHud": {
+    "integer": 1022,
+    "localType": 1027,
+    "name": "MatchInfoSubTitleHud"
+  },
+  "BuiltInUIType.MoreTeamLeaderboardHud": {
+    "integer": 1026,
+    "localType": 1027,
+    "name": "MoreTeamLeaderboardHud"
+  },
+  "BuiltInUIType.MoreTeamLeaderboardHudV2": {
+    "integer": 438,
+    "localType": 1027,
+    "name": "MoreTeamLeaderboardHudV2"
+  },
+  "BuiltInUIType.MultiTeamMatchResultHud": {
+    "integer": 193,
+    "localType": 1027,
+    "name": "MultiTeamMatchResultHud"
+  },
+  "BuiltInUIType.NormalRoundStartBannerHud": {
+    "integer": 1013,
+    "localType": 1027,
+    "name": "NormalRoundStartBannerHud"
+  },
+  "BuiltInUIType.OpeningBannerHud": {
+    "integer": 1011,
+    "localType": 1027,
+    "name": "OpeningBannerHud"
+  },
+  "BuiltInUIType.PhaseCountDownHud": {
+    "integer": 1021,
+    "localType": 1027,
+    "name": "PhaseCountDownHud"
+  },
+  "BuiltInUIType.PlayerHeadHud": {
+    "integer": 374,
+    "localType": 1027,
+    "name": "PlayerHeadHud"
+  },
+  "BuiltInUIType.ProgressCircleHud": {
+    "integer": 233,
+    "localType": 1027,
+    "name": "ProgressCircleHud"
+  },
+  "BuiltInUIType.ProgressSkillButtonHud": {
+    "integer": 260,
+    "localType": 1027,
+    "name": "ProgressSkillButtonHud"
+  },
+  "BuiltInUIType.ProgressbarHud": {
+    "integer": 120,
+    "localType": 1027,
+    "name": "ProgressbarHud"
+  },
+  "BuiltInUIType.ResultBannerHud": {
+    "integer": 1019,
+    "localType": 1027,
+    "name": "ResultBannerHud"
+  },
+  "BuiltInUIType.RoundInfoHud": {
+    "integer": 370,
+    "localType": 1027,
+    "name": "RoundInfoHud"
+  },
+  "BuiltInUIType.RoundNumHud": {
+    "integer": 1020,
+    "localType": 1027,
+    "name": "RoundNumHud"
+  },
+  "BuiltInUIType.RoundResultShowTimeHud": {
+    "integer": 1016,
+    "localType": 1027,
+    "name": "RoundResultShowTimeHud"
+  },
+  "BuiltInUIType.RoundTransitionHud": {
+    "integer": 1033,
+    "localType": 1027,
+    "name": "RoundTransitionHud"
+  },
+  "BuiltInUIType.ScoreBarHud": {
+    "integer": 242,
+    "localType": 1027,
+    "name": "ScoreBarHud"
+  },
+  "BuiltInUIType.SingleLeaderboardHud": {
+    "integer": 1034,
+    "localType": 1027,
+    "name": "SingleLeaderboardHud"
+  },
+  "BuiltInUIType.SkillButtonHud": {
+    "integer": 1045,
+    "localType": 1027,
+    "name": "SkillButtonHud"
+  },
+  "BuiltInUIType.SprayResultHud": {
+    "integer": 252,
+    "localType": 1027,
+    "name": "SprayResultHud"
+  },
+  "BuiltInUIType.TeamMatchInfoHud": {
+    "integer": 1024,
+    "localType": 1027,
+    "name": "TeamMatchInfoHud"
+  },
+  "BuiltInUIType.TeamRoundScoreBannerHud": {
+    "integer": 1014,
+    "localType": 1027,
+    "name": "TeamRoundScoreBannerHud"
+  },
+  "BuiltInUIType.TextTipsHud": {
+    "integer": 158,
+    "localType": 1027,
+    "name": "TextTipsHud"
+  },
+  "BuiltInUIType.TimeTweenTipsHud": {
+    "integer": 1039,
+    "localType": 1027,
+    "name": "TimeTweenTipsHud"
+  },
+  "BuiltInUIType.TipHud": {
+    "integer": 259,
+    "localType": 1027,
+    "name": "TipHud"
+  },
+  "BuiltInUIType.TitleBannerHud": {
+    "integer": 1043,
+    "localType": 1027,
+    "name": "TitleBannerHud"
+  },
+  "BuiltInUIType.TweenTipsHud": {
+    "integer": 1032,
+    "localType": 1027,
+    "name": "TweenTipsHud"
+  },
+  "BuiltInUIType.TwoTeamFactionHud": {
+    "integer": 1017,
+    "localType": 1027,
+    "name": "TwoTeamFactionHud"
+  },
+  "BuiltInUIType.TwoTeamLeaderboardHud": {
+    "integer": 1025,
+    "localType": 1027,
+    "name": "TwoTeamLeaderboardHud"
+  },
+  "BuiltInUIType.TwoTeamLeaderboardHudV2": {
+    "integer": 437,
+    "localType": 1027,
+    "name": "TwoTeamLeaderboardHudV2"
+  },
+  "BuiltInUIType.TwoTeamMatchInfoHud": {
+    "integer": 1023,
+    "localType": 1027,
+    "name": "TwoTeamMatchInfoHud"
+  },
+  "BuiltInUIType.TwoTeamMatchInfoSimpleHud": {
+    "integer": 1030,
+    "localType": 1027,
+    "name": "TwoTeamMatchInfoSimpleHud"
+  },
+  "BuiltInUIType.TwoTeamMatchInfoSimpleHudV2": {
+    "integer": 442,
+    "localType": 1027,
+    "name": "TwoTeamMatchInfoSimpleHudV2"
+  },
+  "BuiltInUIType.TwoTeamMatchResultHud": {
+    "integer": 190,
+    "localType": 1027,
+    "name": "TwoTeamMatchResultHud"
+  },
+  "BuiltInUIType.TwoTeamRoundScoreBannerHud": {
+    "integer": 1018,
+    "localType": 1027,
+    "name": "TwoTeamRoundScoreBannerHud"
+  },
+  "BuiltInUIType.TwoTeamRoundStartBannerHud": {
+    "integer": 1012,
+    "localType": 1027,
+    "name": "TwoTeamRoundStartBannerHud"
+  },
+  "BuiltInUIType.UGCAniTriggerHud": {
+    "integer": 365,
+    "localType": 1027,
+    "name": "UGCAniTriggerHud"
+  },
+  "BuiltInUIType.UGCShopHud": {
+    "integer": 80,
+    "localType": 1027,
+    "name": "UGCShopHud"
+  },
+  "BuiltInUIType.UIInternalPurchaseHud": {
+    "integer": 469,
+    "localType": 1027,
+    "name": "UIInternalPurchaseHud"
+  },
+  "BuiltInUIType.WalletHud": {
+    "integer": 96,
+    "localType": 1027,
+    "name": "WalletHud"
+  },
+  "BuiltInUIType.ZombieLevelHud": {
+    "integer": 1036,
+    "localType": 1027,
+    "name": "ZombieLevelHud"
+  },
+  "BuiltInUIType.ZombieVFXHud": {
+    "integer": 1038,
+    "localType": 1027,
+    "name": "ZombieVFXHud"
+  },
+  "CameraType.Classic": {
+    "integer": 1,
+    "localType": 282,
+    "name": "Classic"
+  },
+  "CameraType.Custom": {
+    "integer": 6,
+    "localType": 282,
+    "name": "Custom"
+  },
+  "CameraType.Customized": {
+    "integer": 6,
+    "localType": 282,
+    "name": "Customized"
+  },
+  "CameraType.FirstPerson": {
+    "integer": 3,
+    "localType": 282,
+    "name": "FirstPerson"
+  },
+  "CameraType.FirstPersonAdvanced": {
+    "integer": 9,
+    "localType": 282,
+    "name": "FirstPersonAdvanced"
+  },
+  "CameraType.FirstPersonClassic": {
+    "integer": 3,
+    "localType": 282,
+    "name": "FirstPersonClassic"
+  },
+  "CameraType.FirstPersonModel": {
+    "integer": 9,
+    "localType": 282,
+    "name": "FirstPersonModel"
+  },
+  "CameraType.Free": {
+    "integer": 8,
+    "localType": 282,
+    "name": "Free"
+  },
+  "CameraType.SideScrolling": {
+    "integer": 5,
+    "localType": 282,
+    "name": "SideScrolling"
+  },
+  "CameraType.ThirdPerson": {
+    "integer": 2,
+    "localType": 282,
+    "name": "ThirdPerson"
+  },
+  "CameraType.ThirdPersonClassic": {
+    "integer": 1,
+    "localType": 282,
+    "name": "ThirdPersonClassic"
+  },
+  "CameraType.ThirdPersonLock": {
+    "integer": 7,
+    "localType": 282,
+    "name": "ThirdPersonLock"
+  },
+  "CameraType.TopDown": {
+    "integer": 4,
+    "localType": 282,
+    "name": "TopDown"
+  },
+  "CameraType.TopView": {
+    "integer": 4,
+    "localType": 282,
+    "name": "TopView"
+  },
+  "DynamicCreateItemID.AbnormalGravZone": {
+    "integer": 188,
+    "localType": 351,
+    "name": "AbnormalGravZone"
+  },
+  "DynamicCreateItemID.AdBoard": {
+    "integer": 103,
+    "localType": 351,
+    "name": "AdBoard"
+  },
+  "DynamicCreateItemID.AirConditionerA": {
+    "integer": 90,
+    "localType": 351,
+    "name": "AirConditionerA"
+  },
+  "DynamicCreateItemID.AmphibianCar": {
+    "integer": 33,
+    "localType": 351,
+    "name": "AmphibianCar"
+  },
+  "DynamicCreateItemID.Arrow": {
+    "integer": 218,
+    "localType": 351,
+    "name": "Arrow"
+  },
+  "DynamicCreateItemID.BISGraffitiWall": {
+    "integer": 124,
+    "localType": 351,
+    "name": "BISGraffitiWall"
+  },
+  "DynamicCreateItemID.BananaTree": {
+    "integer": 21,
+    "localType": 351,
+    "name": "BananaTree"
+  },
+  "DynamicCreateItemID.BasicCone": {
+    "integer": 211,
+    "localType": 351,
+    "name": "BasicCone"
+  },
+  "DynamicCreateItemID.BasicCylinder": {
+    "integer": 212,
+    "localType": 351,
+    "name": "BasicCylinder"
+  },
+  "DynamicCreateItemID.BasicSphere": {
+    "integer": 209,
+    "localType": 351,
+    "name": "BasicSphere"
+  },
+  "DynamicCreateItemID.Bench": {
+    "integer": 100,
+    "localType": 351,
+    "name": "Bench"
+  },
+  "DynamicCreateItemID.Billboard": {
+    "integer": 253,
+    "localType": 351,
+    "name": "Billboard"
+  },
+  "DynamicCreateItemID.Block": {
+    "integer": 91,
+    "localType": 351,
+    "name": "Block"
+  },
+  "DynamicCreateItemID.BlueDoll": {
+    "integer": 225,
+    "localType": 351,
+    "name": "BlueDoll"
+  },
+  "DynamicCreateItemID.Board": {
+    "integer": 67,
+    "localType": 351,
+    "name": "Board"
+  },
+  "DynamicCreateItemID.BounceTire": {
+    "integer": 28,
+    "localType": 351,
+    "name": "BounceTire"
+  },
+  "DynamicCreateItemID.BreakableBox": {
+    "integer": 131,
+    "localType": 351,
+    "name": "BreakableBox"
+  },
+  "DynamicCreateItemID.BreakableContainer": {
+    "integer": 24,
+    "localType": 351,
+    "name": "BreakableContainer"
+  },
+  "DynamicCreateItemID.BreakableFence": {
+    "integer": 25,
+    "localType": 351,
+    "name": "BreakableFence"
+  },
+  "DynamicCreateItemID.BrickHouseA": {
+    "integer": 192,
+    "localType": 351,
+    "name": "BrickHouseA"
+  },
+  "DynamicCreateItemID.BuffGenerator": {
+    "integer": 61,
+    "localType": 351,
+    "name": "BuffGenerator"
+  },
+  "DynamicCreateItemID.BumperCarFactory": {
+    "integer": 240,
+    "localType": 351,
+    "name": "BumperCarFactory"
+  },
+  "DynamicCreateItemID.Bumpercar": {
+    "integer": 32,
+    "localType": 351,
+    "name": "Bumpercar"
+  },
+  "DynamicCreateItemID.Bus": {
+    "integer": 6,
+    "localType": 351,
+    "name": "Bus"
+  },
+  "DynamicCreateItemID.BusStop": {
+    "integer": 101,
+    "localType": 351,
+    "name": "BusStop"
+  },
+  "DynamicCreateItemID.Cactus": {
+    "integer": 85,
+    "localType": 351,
+    "name": "Cactus"
+  },
+  "DynamicCreateItemID.CapsuleTrigger": {
+    "integer": 237,
+    "localType": 351,
+    "name": "CapsuleTrigger"
+  },
+  "DynamicCreateItemID.Car": {
+    "integer": 5,
+    "localType": 351,
+    "name": "Car"
+  },
+  "DynamicCreateItemID.CheckPoint": {
+    "integer": 97,
+    "localType": 351,
+    "name": "CheckPoint"
+  },
+  "DynamicCreateItemID.CherryBlossom": {
+    "integer": 18,
+    "localType": 351,
+    "name": "CherryBlossom"
+  },
+  "DynamicCreateItemID.CoinGenerator": {
+    "integer": 135,
+    "localType": 351,
+    "name": "CoinGenerator"
+  },
+  "DynamicCreateItemID.ColorBlock": {
+    "integer": 220,
+    "localType": 351,
+    "name": "ColorBlock"
+  },
+  "DynamicCreateItemID.ColorOilBarrel": {
+    "integer": 221,
+    "localType": 351,
+    "name": "ColorOilBarrel"
+  },
+  "DynamicCreateItemID.ComboKeyA1": {
+    "integer": 55,
+    "localType": 351,
+    "name": "ComboKeyA1"
+  },
+  "DynamicCreateItemID.ComboKeyA2": {
+    "integer": 56,
+    "localType": 351,
+    "name": "ComboKeyA2"
+  },
+  "DynamicCreateItemID.ComboKeyB1": {
+    "integer": 57,
+    "localType": 351,
+    "name": "ComboKeyB1"
+  },
+  "DynamicCreateItemID.ComboKeyB2": {
+    "integer": 58,
+    "localType": 351,
+    "name": "ComboKeyB2"
+  },
+  "DynamicCreateItemID.ComboKeyC1": {
+    "integer": 59,
+    "localType": 351,
+    "name": "ComboKeyC1"
+  },
+  "DynamicCreateItemID.ComboKeyC2": {
+    "integer": 60,
+    "localType": 351,
+    "name": "ComboKeyC2"
+  },
+  "DynamicCreateItemID.ConcretePillar": {
+    "integer": 141,
+    "localType": 351,
+    "name": "ConcretePillar"
+  },
+  "DynamicCreateItemID.ContainerA": {
+    "integer": 7,
+    "localType": 351,
+    "name": "ContainerA"
+  },
+  "DynamicCreateItemID.ContainerB": {
+    "integer": 8,
+    "localType": 351,
+    "name": "ContainerB"
+  },
+  "DynamicCreateItemID.ContainerC": {
+    "integer": 9,
+    "localType": 351,
+    "name": "ContainerC"
+  },
+  "DynamicCreateItemID.Cube": {
+    "integer": 64,
+    "localType": 351,
+    "name": "Cube"
+  },
+  "DynamicCreateItemID.CustomTrigger": {
+    "integer": 117,
+    "localType": 351,
+    "name": "CustomTrigger"
+  },
+  "DynamicCreateItemID.CustomWaterZone": {
+    "integer": 215,
+    "localType": 351,
+    "name": "CustomWaterZone"
+  },
+  "DynamicCreateItemID.DamagedTruck": {
+    "integer": 193,
+    "localType": 351,
+    "name": "DamagedTruck"
+  },
+  "DynamicCreateItemID.DirectionSign": {
+    "integer": 137,
+    "localType": 351,
+    "name": "DirectionSign"
+  },
+  "DynamicCreateItemID.DogHouse": {
+    "integer": 102,
+    "localType": 351,
+    "name": "DogHouse"
+  },
+  "DynamicCreateItemID.DoubleDoor": {
+    "integer": 118,
+    "localType": 351,
+    "name": "DoubleDoor"
+  },
+  "DynamicCreateItemID.DrumKey1": {
+    "integer": 53,
+    "localType": 351,
+    "name": "DrumKey1"
+  },
+  "DynamicCreateItemID.DrumKey2": {
+    "integer": 54,
+    "localType": 351,
+    "name": "DrumKey2"
+  },
+  "DynamicCreateItemID.Fan": {
+    "integer": 62,
+    "localType": 351,
+    "name": "Fan"
+  },
+  "DynamicCreateItemID.Fence": {
+    "integer": 23,
+    "localType": 351,
+    "name": "Fence"
+  },
+  "DynamicCreateItemID.FinishLineArch": {
+    "integer": 109,
+    "localType": 351,
+    "name": "FinishLineArch"
+  },
+  "DynamicCreateItemID.FinishingPoint": {
+    "integer": 98,
+    "localType": 351,
+    "name": "FinishingPoint"
+  },
+  "DynamicCreateItemID.FlexWall": {
+    "integer": 69,
+    "localType": 351,
+    "name": "FlexWall"
+  },
+  "DynamicCreateItemID.FlyPan": {
+    "integer": 63,
+    "localType": 351,
+    "name": "FlyPan"
+  },
+  "DynamicCreateItemID.FoodTruck": {
+    "integer": 95,
+    "localType": 351,
+    "name": "FoodTruck"
+  },
+  "DynamicCreateItemID.FoodTruckB": {
+    "integer": 256,
+    "localType": 351,
+    "name": "FoodTruckB"
+  },
+  "DynamicCreateItemID.Football": {
+    "integer": 140,
+    "localType": 351,
+    "name": "Football"
+  },
+  "DynamicCreateItemID.Fortress": {
+    "integer": 114,
+    "localType": 351,
+    "name": "Fortress"
+  },
+  "DynamicCreateItemID.Fountain": {
+    "integer": 17,
+    "localType": 351,
+    "name": "Fountain"
+  },
+  "DynamicCreateItemID.Garage": {
+    "integer": 38,
+    "localType": 351,
+    "name": "Garage"
+  },
+  "DynamicCreateItemID.Gate": {
+    "integer": 118,
+    "localType": 351,
+    "name": "Gate"
+  },
+  "DynamicCreateItemID.GiantDice": {
+    "integer": 99,
+    "localType": 351,
+    "name": "GiantDice"
+  },
+  "DynamicCreateItemID.GiantLollipop": {
+    "integer": 255,
+    "localType": 351,
+    "name": "GiantLollipop"
+  },
+  "DynamicCreateItemID.GraffitiFlowerbed": {
+    "integer": 125,
+    "localType": 351,
+    "name": "GraffitiFlowerbed"
+  },
+  "DynamicCreateItemID.GraffitiWall": {
+    "integer": 105,
+    "localType": 351,
+    "name": "GraffitiWall"
+  },
+  "DynamicCreateItemID.GuardTower": {
+    "integer": 11,
+    "localType": 351,
+    "name": "GuardTower"
+  },
+  "DynamicCreateItemID.Hammer": {
+    "integer": 66,
+    "localType": 351,
+    "name": "Hammer"
+  },
+  "DynamicCreateItemID.Hanger": {
+    "integer": 81,
+    "localType": 351,
+    "name": "Hanger"
+  },
+  "DynamicCreateItemID.Haystack": {
+    "integer": 4,
+    "localType": 351,
+    "name": "Haystack"
+  },
+  "DynamicCreateItemID.HouseA": {
+    "integer": 19,
+    "localType": 351,
+    "name": "HouseA"
+  },
+  "DynamicCreateItemID.HouseB": {
+    "integer": 14,
+    "localType": 351,
+    "name": "HouseB"
+  },
+  "DynamicCreateItemID.HouseC": {
+    "integer": 20,
+    "localType": 351,
+    "name": "HouseC"
+  },
+  "DynamicCreateItemID.Hut": {
+    "integer": 10,
+    "localType": 351,
+    "name": "Hut"
+  },
+  "DynamicCreateItemID.IPipe": {
+    "integer": 76,
+    "localType": 351,
+    "name": "IPipe"
+  },
+  "DynamicCreateItemID.IconObject": {
+    "integer": 223,
+    "localType": 351,
+    "name": "IconObject"
+  },
+  "DynamicCreateItemID.IronFence": {
+    "integer": 138,
+    "localType": 351,
+    "name": "IronFence"
+  },
+  "DynamicCreateItemID.IronFenceB": {
+    "integer": 191,
+    "localType": 351,
+    "name": "IronFenceB"
+  },
+  "DynamicCreateItemID.IronPlatform": {
+    "integer": 41,
+    "localType": 351,
+    "name": "IronPlatform"
+  },
+  "DynamicCreateItemID.Itementity": {
+    "integer": 213,
+    "localType": 351,
+    "name": "Itementity"
+  },
+  "DynamicCreateItemID.Jeep": {
+    "integer": 34,
+    "localType": 351,
+    "name": "Jeep"
+  },
+  "DynamicCreateItemID.JerryCan": {
+    "integer": 187,
+    "localType": 351,
+    "name": "JerryCan"
+  },
+  "DynamicCreateItemID.JerseyMachine": {
+    "integer": 139,
+    "localType": 351,
+    "name": "JerseyMachine"
+  },
+  "DynamicCreateItemID.LandingA": {
+    "integer": 122,
+    "localType": 351,
+    "name": "LandingA"
+  },
+  "DynamicCreateItemID.LandingB": {
+    "integer": 121,
+    "localType": 351,
+    "name": "LandingB"
+  },
+  "DynamicCreateItemID.LandingC": {
+    "integer": 136,
+    "localType": 351,
+    "name": "LandingC"
+  },
+  "DynamicCreateItemID.LatticeScreen": {
+    "integer": 83,
+    "localType": 351,
+    "name": "LatticeScreen"
+  },
+  "DynamicCreateItemID.LeaflessTree": {
+    "integer": 86,
+    "localType": 351,
+    "name": "LeaflessTree"
+  },
+  "DynamicCreateItemID.LongBox": {
+    "integer": 2,
+    "localType": 351,
+    "name": "LongBox"
+  },
+  "DynamicCreateItemID.LootItemBox": {
+    "integer": 70,
+    "localType": 351,
+    "name": "LootItemBox"
+  },
+  "DynamicCreateItemID.LootItemBoxAmmo": {
+    "integer": 71,
+    "localType": 351,
+    "name": "LootItemBoxAmmo"
+  },
+  "DynamicCreateItemID.LootItemBoxArmor": {
+    "integer": 75,
+    "localType": 351,
+    "name": "LootItemBoxArmor"
+  },
+  "DynamicCreateItemID.LootItemBoxConsumableItem": {
+    "integer": 72,
+    "localType": 351,
+    "name": "LootItemBoxConsumableItem"
+  },
+  "DynamicCreateItemID.LootItemBoxProjectile": {
+    "integer": 73,
+    "localType": 351,
+    "name": "LootItemBoxProjectile"
+  },
+  "DynamicCreateItemID.LootItemBoxSight": {
+    "integer": 74,
+    "localType": 351,
+    "name": "LootItemBoxSight"
+  },
+  "DynamicCreateItemID.LootItemBoxSoccer": {
+    "integer": 184,
+    "localType": 351,
+    "name": "LootItemBoxSoccer"
+  },
+  "DynamicCreateItemID.Marker": {
+    "integer": 113,
+    "localType": 351,
+    "name": "Marker"
+  },
+  "DynamicCreateItemID.MedicalTent": {
+    "integer": 37,
+    "localType": 351,
+    "name": "MedicalTent"
+  },
+  "DynamicCreateItemID.MiniSentry": {
+    "integer": 114,
+    "localType": 351,
+    "name": "MiniSentry"
+  },
+  "DynamicCreateItemID.Monster": {
+    "integer": 127,
+    "localType": 351,
+    "name": "Monster"
+  },
+  "DynamicCreateItemID.MonsterSpawn": {
+    "integer": 111,
+    "localType": 351,
+    "name": "MonsterSpawn"
+  },
+  "DynamicCreateItemID.MonsterTruck": {
+    "integer": 134,
+    "localType": 351,
+    "name": "MonsterTruck"
+  },
+  "DynamicCreateItemID.Motobike": {
+    "integer": 133,
+    "localType": 351,
+    "name": "Motobike"
+  },
+  "DynamicCreateItemID.MushShade": {
+    "integer": 80,
+    "localType": 351,
+    "name": "MushShade"
+  },
+  "DynamicCreateItemID.Outpost": {
+    "integer": 12,
+    "localType": 351,
+    "name": "Outpost"
+  },
+  "DynamicCreateItemID.PaintedWalls": {
+    "integer": 39,
+    "localType": 351,
+    "name": "PaintedWalls"
+  },
+  "DynamicCreateItemID.PhoneBooth": {
+    "integer": 123,
+    "localType": 351,
+    "name": "PhoneBooth"
+  },
+  "DynamicCreateItemID.PianoKey1": {
+    "integer": 51,
+    "localType": 351,
+    "name": "PianoKey1"
+  },
+  "DynamicCreateItemID.PianoKey2": {
+    "integer": 52,
+    "localType": 351,
+    "name": "PianoKey2"
+  },
+  "DynamicCreateItemID.PickUpTruck": {
+    "integer": 132,
+    "localType": 351,
+    "name": "PickUpTruck"
+  },
+  "DynamicCreateItemID.Pillar": {
+    "integer": 84,
+    "localType": 351,
+    "name": "Pillar"
+  },
+  "DynamicCreateItemID.PipeCorner": {
+    "integer": 79,
+    "localType": 351,
+    "name": "PipeCorner"
+  },
+  "DynamicCreateItemID.PipeIntersection": {
+    "integer": 78,
+    "localType": 351,
+    "name": "PipeIntersection"
+  },
+  "DynamicCreateItemID.PlaidAmusementParkCube": {
+    "integer": 241,
+    "localType": 351,
+    "name": "PlaidAmusementParkCube"
+  },
+  "DynamicCreateItemID.Podium": {
+    "integer": 254,
+    "localType": 351,
+    "name": "Podium"
+  },
+  "DynamicCreateItemID.RefineryTank": {
+    "integer": 104,
+    "localType": 351,
+    "name": "RefineryTank"
+  },
+  "DynamicCreateItemID.ReflectiveCube": {
+    "integer": 239,
+    "localType": 351,
+    "name": "ReflectiveCube"
+  },
+  "DynamicCreateItemID.Ring": {
+    "integer": 65,
+    "localType": 351,
+    "name": "Ring"
+  },
+  "DynamicCreateItemID.Roadblock": {
+    "integer": 119,
+    "localType": 351,
+    "name": "Roadblock"
+  },
+  "DynamicCreateItemID.SandStructure": {
+    "integer": 16,
+    "localType": 351,
+    "name": "SandStructure"
+  },
+  "DynamicCreateItemID.ShootingTarget": {
+    "integer": 68,
+    "localType": 351,
+    "name": "ShootingTarget"
+  },
+  "DynamicCreateItemID.Shrub": {
+    "integer": 3,
+    "localType": 351,
+    "name": "Shrub"
+  },
+  "DynamicCreateItemID.SiteHut": {
+    "integer": 42,
+    "localType": 351,
+    "name": "SiteHut"
+  },
+  "DynamicCreateItemID.Slope": {
+    "integer": 92,
+    "localType": 351,
+    "name": "Slope"
+  },
+  "DynamicCreateItemID.SolarPanel": {
+    "integer": 89,
+    "localType": 351,
+    "name": "SolarPanel"
+  },
+  "DynamicCreateItemID.SphereTrigger": {
+    "integer": 238,
+    "localType": 351,
+    "name": "SphereTrigger"
+  },
+  "DynamicCreateItemID.SquareBox": {
+    "integer": 1,
+    "localType": 351,
+    "name": "SquareBox"
+  },
+  "DynamicCreateItemID.Stable": {
+    "integer": 106,
+    "localType": 351,
+    "name": "Stable"
+  },
+  "DynamicCreateItemID.Stairs": {
+    "integer": 120,
+    "localType": 351,
+    "name": "Stairs"
+  },
+  "DynamicCreateItemID.StatusTrigger": {
+    "integer": 96,
+    "localType": 351,
+    "name": "StatusTrigger"
+  },
+  "DynamicCreateItemID.StoneBridge": {
+    "integer": 107,
+    "localType": 351,
+    "name": "StoneBridge"
+  },
+  "DynamicCreateItemID.StoneLantern": {
+    "integer": 87,
+    "localType": 351,
+    "name": "StoneLantern"
+  },
+  "DynamicCreateItemID.Streetlamp": {
+    "integer": 88,
+    "localType": 351,
+    "name": "Streetlamp"
+  },
+  "DynamicCreateItemID.SunShade": {
+    "integer": 108,
+    "localType": 351,
+    "name": "SunShade"
+  },
+  "DynamicCreateItemID.SuperCar": {
+    "integer": 129,
+    "localType": 351,
+    "name": "SuperCar"
+  },
+  "DynamicCreateItemID.TPipe": {
+    "integer": 77,
+    "localType": 351,
+    "name": "TPipe"
+  },
+  "DynamicCreateItemID.TextObject": {
+    "integer": 222,
+    "localType": 351,
+    "name": "TextObject"
+  },
+  "DynamicCreateItemID.ToiletBowl": {
+    "integer": 22,
+    "localType": 351,
+    "name": "ToiletBowl"
+  },
+  "DynamicCreateItemID.Torii": {
+    "integer": 40,
+    "localType": 351,
+    "name": "Torii"
+  },
+  "DynamicCreateItemID.Tower": {
+    "integer": 110,
+    "localType": 351,
+    "name": "Tower"
+  },
+  "DynamicCreateItemID.Trailer": {
+    "integer": 43,
+    "localType": 351,
+    "name": "Trailer"
+  },
+  "DynamicCreateItemID.Trashcan": {
+    "integer": 35,
+    "localType": 351,
+    "name": "Trashcan"
+  },
+  "DynamicCreateItemID.TuTuCar": {
+    "integer": 130,
+    "localType": 351,
+    "name": "TuTuCar"
+  },
+  "DynamicCreateItemID.UnitGenerator": {
+    "integer": 128,
+    "localType": 351,
+    "name": "UnitGenerator"
+  },
+  "DynamicCreateItemID.VendingMachine": {
+    "integer": 126,
+    "localType": 351,
+    "name": "VendingMachine"
+  },
+  "DynamicCreateItemID.WallA": {
+    "integer": 44,
+    "localType": 351,
+    "name": "WallA"
+  },
+  "DynamicCreateItemID.WeaponGenerator": {
+    "integer": 189,
+    "localType": 351,
+    "name": "WeaponGenerator"
+  },
+  "DynamicCreateItemID.WoodenPlank": {
+    "integer": 82,
+    "localType": 351,
+    "name": "WoodenPlank"
+  },
+  "DynamicCreateItemID.WreckedBus": {
+    "integer": 6,
+    "localType": 351,
+    "name": "WreckedBus"
+  },
+  "DynamicCreateItemID.WreckedCar": {
+    "integer": 5,
+    "localType": 351,
+    "name": "WreckedCar"
+  },
+  "DynamicCreateItemID.Zombie": {
+    "integer": 127,
+    "localType": 351,
+    "name": "Zombie"
+  },
+  "DynamicCreateItemID.ZombieSpawn": {
+    "integer": 111,
+    "localType": 351,
+    "name": "ZombieSpawn"
+  },
+  "DynamicCreateLevelObjectType.AbnormalGravZone": {
+    "integer": 188,
+    "localType": 351,
+    "name": "AbnormalGravZone"
+  },
+  "DynamicCreateLevelObjectType.AdBoard": {
+    "integer": 103,
+    "localType": 351,
+    "name": "AdBoard"
+  },
+  "DynamicCreateLevelObjectType.AirConditionerA": {
+    "integer": 90,
+    "localType": 351,
+    "name": "AirConditionerA"
+  },
+  "DynamicCreateLevelObjectType.AmphibianCar": {
+    "integer": 33,
+    "localType": 351,
+    "name": "AmphibianCar"
+  },
+  "DynamicCreateLevelObjectType.Arrow": {
+    "integer": 218,
+    "localType": 351,
+    "name": "Arrow"
+  },
+  "DynamicCreateLevelObjectType.BISGraffitiWall": {
+    "integer": 124,
+    "localType": 351,
+    "name": "BISGraffitiWall"
+  },
+  "DynamicCreateLevelObjectType.BananaTree": {
+    "integer": 21,
+    "localType": 351,
+    "name": "BananaTree"
+  },
+  "DynamicCreateLevelObjectType.BasicCone": {
+    "integer": 211,
+    "localType": 351,
+    "name": "BasicCone"
+  },
+  "DynamicCreateLevelObjectType.BasicCylinder": {
+    "integer": 212,
+    "localType": 351,
+    "name": "BasicCylinder"
+  },
+  "DynamicCreateLevelObjectType.BasicSphere": {
+    "integer": 209,
+    "localType": 351,
+    "name": "BasicSphere"
+  },
+  "DynamicCreateLevelObjectType.Bench": {
+    "integer": 100,
+    "localType": 351,
+    "name": "Bench"
+  },
+  "DynamicCreateLevelObjectType.Billboard": {
+    "integer": 253,
+    "localType": 351,
+    "name": "Billboard"
+  },
+  "DynamicCreateLevelObjectType.Block": {
+    "integer": 91,
+    "localType": 351,
+    "name": "Block"
+  },
+  "DynamicCreateLevelObjectType.BlueDoll": {
+    "integer": 225,
+    "localType": 351,
+    "name": "BlueDoll"
+  },
+  "DynamicCreateLevelObjectType.Board": {
+    "integer": 67,
+    "localType": 351,
+    "name": "Board"
+  },
+  "DynamicCreateLevelObjectType.BounceTire": {
+    "integer": 28,
+    "localType": 351,
+    "name": "BounceTire"
+  },
+  "DynamicCreateLevelObjectType.BreakableBox": {
+    "integer": 131,
+    "localType": 351,
+    "name": "BreakableBox"
+  },
+  "DynamicCreateLevelObjectType.BreakableContainer": {
+    "integer": 24,
+    "localType": 351,
+    "name": "BreakableContainer"
+  },
+  "DynamicCreateLevelObjectType.BreakableFence": {
+    "integer": 25,
+    "localType": 351,
+    "name": "BreakableFence"
+  },
+  "DynamicCreateLevelObjectType.BrickHouseA": {
+    "integer": 192,
+    "localType": 351,
+    "name": "BrickHouseA"
+  },
+  "DynamicCreateLevelObjectType.BuffGenerator": {
+    "integer": 61,
+    "localType": 351,
+    "name": "BuffGenerator"
+  },
+  "DynamicCreateLevelObjectType.BumperCarFactory": {
+    "integer": 240,
+    "localType": 351,
+    "name": "BumperCarFactory"
+  },
+  "DynamicCreateLevelObjectType.Bumpercar": {
+    "integer": 32,
+    "localType": 351,
+    "name": "Bumpercar"
+  },
+  "DynamicCreateLevelObjectType.Bus": {
+    "integer": 6,
+    "localType": 351,
+    "name": "Bus"
+  },
+  "DynamicCreateLevelObjectType.BusStop": {
+    "integer": 101,
+    "localType": 351,
+    "name": "BusStop"
+  },
+  "DynamicCreateLevelObjectType.Cactus": {
+    "integer": 85,
+    "localType": 351,
+    "name": "Cactus"
+  },
+  "DynamicCreateLevelObjectType.CapsuleTrigger": {
+    "integer": 237,
+    "localType": 351,
+    "name": "CapsuleTrigger"
+  },
+  "DynamicCreateLevelObjectType.Car": {
+    "integer": 5,
+    "localType": 351,
+    "name": "Car"
+  },
+  "DynamicCreateLevelObjectType.CheckPoint": {
+    "integer": 97,
+    "localType": 351,
+    "name": "CheckPoint"
+  },
+  "DynamicCreateLevelObjectType.CherryBlossom": {
+    "integer": 18,
+    "localType": 351,
+    "name": "CherryBlossom"
+  },
+  "DynamicCreateLevelObjectType.CoinGenerator": {
+    "integer": 135,
+    "localType": 351,
+    "name": "CoinGenerator"
+  },
+  "DynamicCreateLevelObjectType.ColorBlock": {
+    "integer": 220,
+    "localType": 351,
+    "name": "ColorBlock"
+  },
+  "DynamicCreateLevelObjectType.ColorOilBarrel": {
+    "integer": 221,
+    "localType": 351,
+    "name": "ColorOilBarrel"
+  },
+  "DynamicCreateLevelObjectType.ComboKeyA1": {
+    "integer": 55,
+    "localType": 351,
+    "name": "ComboKeyA1"
+  },
+  "DynamicCreateLevelObjectType.ComboKeyA2": {
+    "integer": 56,
+    "localType": 351,
+    "name": "ComboKeyA2"
+  },
+  "DynamicCreateLevelObjectType.ComboKeyB1": {
+    "integer": 57,
+    "localType": 351,
+    "name": "ComboKeyB1"
+  },
+  "DynamicCreateLevelObjectType.ComboKeyB2": {
+    "integer": 58,
+    "localType": 351,
+    "name": "ComboKeyB2"
+  },
+  "DynamicCreateLevelObjectType.ComboKeyC1": {
+    "integer": 59,
+    "localType": 351,
+    "name": "ComboKeyC1"
+  },
+  "DynamicCreateLevelObjectType.ComboKeyC2": {
+    "integer": 60,
+    "localType": 351,
+    "name": "ComboKeyC2"
+  },
+  "DynamicCreateLevelObjectType.ConcretePillar": {
+    "integer": 141,
+    "localType": 351,
+    "name": "ConcretePillar"
+  },
+  "DynamicCreateLevelObjectType.ContainerA": {
+    "integer": 7,
+    "localType": 351,
+    "name": "ContainerA"
+  },
+  "DynamicCreateLevelObjectType.ContainerB": {
+    "integer": 8,
+    "localType": 351,
+    "name": "ContainerB"
+  },
+  "DynamicCreateLevelObjectType.ContainerC": {
+    "integer": 9,
+    "localType": 351,
+    "name": "ContainerC"
+  },
+  "DynamicCreateLevelObjectType.Cube": {
+    "integer": 64,
+    "localType": 351,
+    "name": "Cube"
+  },
+  "DynamicCreateLevelObjectType.CustomTrigger": {
+    "integer": 117,
+    "localType": 351,
+    "name": "CustomTrigger"
+  },
+  "DynamicCreateLevelObjectType.CustomWaterZone": {
+    "integer": 215,
+    "localType": 351,
+    "name": "CustomWaterZone"
+  },
+  "DynamicCreateLevelObjectType.DamagedTruck": {
+    "integer": 193,
+    "localType": 351,
+    "name": "DamagedTruck"
+  },
+  "DynamicCreateLevelObjectType.DirectionSign": {
+    "integer": 137,
+    "localType": 351,
+    "name": "DirectionSign"
+  },
+  "DynamicCreateLevelObjectType.DogHouse": {
+    "integer": 102,
+    "localType": 351,
+    "name": "DogHouse"
+  },
+  "DynamicCreateLevelObjectType.DoubleDoor": {
+    "integer": 118,
+    "localType": 351,
+    "name": "DoubleDoor"
+  },
+  "DynamicCreateLevelObjectType.DrumKey1": {
+    "integer": 53,
+    "localType": 351,
+    "name": "DrumKey1"
+  },
+  "DynamicCreateLevelObjectType.DrumKey2": {
+    "integer": 54,
+    "localType": 351,
+    "name": "DrumKey2"
+  },
+  "DynamicCreateLevelObjectType.Fan": {
+    "integer": 62,
+    "localType": 351,
+    "name": "Fan"
+  },
+  "DynamicCreateLevelObjectType.Fence": {
+    "integer": 23,
+    "localType": 351,
+    "name": "Fence"
+  },
+  "DynamicCreateLevelObjectType.FinishLineArch": {
+    "integer": 109,
+    "localType": 351,
+    "name": "FinishLineArch"
+  },
+  "DynamicCreateLevelObjectType.FinishingPoint": {
+    "integer": 98,
+    "localType": 351,
+    "name": "FinishingPoint"
+  },
+  "DynamicCreateLevelObjectType.FlexWall": {
+    "integer": 69,
+    "localType": 351,
+    "name": "FlexWall"
+  },
+  "DynamicCreateLevelObjectType.FlyPan": {
+    "integer": 63,
+    "localType": 351,
+    "name": "FlyPan"
+  },
+  "DynamicCreateLevelObjectType.FoodTruck": {
+    "integer": 95,
+    "localType": 351,
+    "name": "FoodTruck"
+  },
+  "DynamicCreateLevelObjectType.FoodTruckB": {
+    "integer": 256,
+    "localType": 351,
+    "name": "FoodTruckB"
+  },
+  "DynamicCreateLevelObjectType.Football": {
+    "integer": 140,
+    "localType": 351,
+    "name": "Football"
+  },
+  "DynamicCreateLevelObjectType.Fortress": {
+    "integer": 114,
+    "localType": 351,
+    "name": "Fortress"
+  },
+  "DynamicCreateLevelObjectType.Fountain": {
+    "integer": 17,
+    "localType": 351,
+    "name": "Fountain"
+  },
+  "DynamicCreateLevelObjectType.Garage": {
+    "integer": 38,
+    "localType": 351,
+    "name": "Garage"
+  },
+  "DynamicCreateLevelObjectType.Gate": {
+    "integer": 118,
+    "localType": 351,
+    "name": "Gate"
+  },
+  "DynamicCreateLevelObjectType.GiantDice": {
+    "integer": 99,
+    "localType": 351,
+    "name": "GiantDice"
+  },
+  "DynamicCreateLevelObjectType.GiantLollipop": {
+    "integer": 255,
+    "localType": 351,
+    "name": "GiantLollipop"
+  },
+  "DynamicCreateLevelObjectType.GraffitiFlowerbed": {
+    "integer": 125,
+    "localType": 351,
+    "name": "GraffitiFlowerbed"
+  },
+  "DynamicCreateLevelObjectType.GraffitiWall": {
+    "integer": 105,
+    "localType": 351,
+    "name": "GraffitiWall"
+  },
+  "DynamicCreateLevelObjectType.GuardTower": {
+    "integer": 11,
+    "localType": 351,
+    "name": "GuardTower"
+  },
+  "DynamicCreateLevelObjectType.Hammer": {
+    "integer": 66,
+    "localType": 351,
+    "name": "Hammer"
+  },
+  "DynamicCreateLevelObjectType.Hanger": {
+    "integer": 81,
+    "localType": 351,
+    "name": "Hanger"
+  },
+  "DynamicCreateLevelObjectType.Haystack": {
+    "integer": 4,
+    "localType": 351,
+    "name": "Haystack"
+  },
+  "DynamicCreateLevelObjectType.HouseA": {
+    "integer": 19,
+    "localType": 351,
+    "name": "HouseA"
+  },
+  "DynamicCreateLevelObjectType.HouseB": {
+    "integer": 14,
+    "localType": 351,
+    "name": "HouseB"
+  },
+  "DynamicCreateLevelObjectType.HouseC": {
+    "integer": 20,
+    "localType": 351,
+    "name": "HouseC"
+  },
+  "DynamicCreateLevelObjectType.Hut": {
+    "integer": 10,
+    "localType": 351,
+    "name": "Hut"
+  },
+  "DynamicCreateLevelObjectType.IPipe": {
+    "integer": 76,
+    "localType": 351,
+    "name": "IPipe"
+  },
+  "DynamicCreateLevelObjectType.IconObject": {
+    "integer": 223,
+    "localType": 351,
+    "name": "IconObject"
+  },
+  "DynamicCreateLevelObjectType.IronFence": {
+    "integer": 138,
+    "localType": 351,
+    "name": "IronFence"
+  },
+  "DynamicCreateLevelObjectType.IronFenceB": {
+    "integer": 191,
+    "localType": 351,
+    "name": "IronFenceB"
+  },
+  "DynamicCreateLevelObjectType.IronPlatform": {
+    "integer": 41,
+    "localType": 351,
+    "name": "IronPlatform"
+  },
+  "DynamicCreateLevelObjectType.Itementity": {
+    "integer": 213,
+    "localType": 351,
+    "name": "Itementity"
+  },
+  "DynamicCreateLevelObjectType.Jeep": {
+    "integer": 34,
+    "localType": 351,
+    "name": "Jeep"
+  },
+  "DynamicCreateLevelObjectType.JerryCan": {
+    "integer": 187,
+    "localType": 351,
+    "name": "JerryCan"
+  },
+  "DynamicCreateLevelObjectType.JerseyMachine": {
+    "integer": 139,
+    "localType": 351,
+    "name": "JerseyMachine"
+  },
+  "DynamicCreateLevelObjectType.LandingA": {
+    "integer": 122,
+    "localType": 351,
+    "name": "LandingA"
+  },
+  "DynamicCreateLevelObjectType.LandingB": {
+    "integer": 121,
+    "localType": 351,
+    "name": "LandingB"
+  },
+  "DynamicCreateLevelObjectType.LandingC": {
+    "integer": 136,
+    "localType": 351,
+    "name": "LandingC"
+  },
+  "DynamicCreateLevelObjectType.LatticeScreen": {
+    "integer": 83,
+    "localType": 351,
+    "name": "LatticeScreen"
+  },
+  "DynamicCreateLevelObjectType.LeaflessTree": {
+    "integer": 86,
+    "localType": 351,
+    "name": "LeaflessTree"
+  },
+  "DynamicCreateLevelObjectType.LongBox": {
+    "integer": 2,
+    "localType": 351,
+    "name": "LongBox"
+  },
+  "DynamicCreateLevelObjectType.LootItemBox": {
+    "integer": 70,
+    "localType": 351,
+    "name": "LootItemBox"
+  },
+  "DynamicCreateLevelObjectType.LootItemBoxAmmo": {
+    "integer": 71,
+    "localType": 351,
+    "name": "LootItemBoxAmmo"
+  },
+  "DynamicCreateLevelObjectType.LootItemBoxArmor": {
+    "integer": 75,
+    "localType": 351,
+    "name": "LootItemBoxArmor"
+  },
+  "DynamicCreateLevelObjectType.LootItemBoxConsumableItem": {
+    "integer": 72,
+    "localType": 351,
+    "name": "LootItemBoxConsumableItem"
+  },
+  "DynamicCreateLevelObjectType.LootItemBoxProjectile": {
+    "integer": 73,
+    "localType": 351,
+    "name": "LootItemBoxProjectile"
+  },
+  "DynamicCreateLevelObjectType.LootItemBoxSight": {
+    "integer": 74,
+    "localType": 351,
+    "name": "LootItemBoxSight"
+  },
+  "DynamicCreateLevelObjectType.LootItemBoxSoccer": {
+    "integer": 184,
+    "localType": 351,
+    "name": "LootItemBoxSoccer"
+  },
+  "DynamicCreateLevelObjectType.Marker": {
+    "integer": 113,
+    "localType": 351,
+    "name": "Marker"
+  },
+  "DynamicCreateLevelObjectType.MedicalTent": {
+    "integer": 37,
+    "localType": 351,
+    "name": "MedicalTent"
+  },
+  "DynamicCreateLevelObjectType.MiniSentry": {
+    "integer": 114,
+    "localType": 351,
+    "name": "MiniSentry"
+  },
+  "DynamicCreateLevelObjectType.Monster": {
+    "integer": 127,
+    "localType": 351,
+    "name": "Monster"
+  },
+  "DynamicCreateLevelObjectType.MonsterSpawn": {
+    "integer": 111,
+    "localType": 351,
+    "name": "MonsterSpawn"
+  },
+  "DynamicCreateLevelObjectType.MonsterTruck": {
+    "integer": 134,
+    "localType": 351,
+    "name": "MonsterTruck"
+  },
+  "DynamicCreateLevelObjectType.Motobike": {
+    "integer": 133,
+    "localType": 351,
+    "name": "Motobike"
+  },
+  "DynamicCreateLevelObjectType.MushShade": {
+    "integer": 80,
+    "localType": 351,
+    "name": "MushShade"
+  },
+  "DynamicCreateLevelObjectType.Outpost": {
+    "integer": 12,
+    "localType": 351,
+    "name": "Outpost"
+  },
+  "DynamicCreateLevelObjectType.PaintedWalls": {
+    "integer": 39,
+    "localType": 351,
+    "name": "PaintedWalls"
+  },
+  "DynamicCreateLevelObjectType.PhoneBooth": {
+    "integer": 123,
+    "localType": 351,
+    "name": "PhoneBooth"
+  },
+  "DynamicCreateLevelObjectType.PianoKey1": {
+    "integer": 51,
+    "localType": 351,
+    "name": "PianoKey1"
+  },
+  "DynamicCreateLevelObjectType.PianoKey2": {
+    "integer": 52,
+    "localType": 351,
+    "name": "PianoKey2"
+  },
+  "DynamicCreateLevelObjectType.PickUpTruck": {
+    "integer": 132,
+    "localType": 351,
+    "name": "PickUpTruck"
+  },
+  "DynamicCreateLevelObjectType.Pillar": {
+    "integer": 84,
+    "localType": 351,
+    "name": "Pillar"
+  },
+  "DynamicCreateLevelObjectType.PipeCorner": {
+    "integer": 79,
+    "localType": 351,
+    "name": "PipeCorner"
+  },
+  "DynamicCreateLevelObjectType.PipeIntersection": {
+    "integer": 78,
+    "localType": 351,
+    "name": "PipeIntersection"
+  },
+  "DynamicCreateLevelObjectType.PlaidAmusementParkCube": {
+    "integer": 241,
+    "localType": 351,
+    "name": "PlaidAmusementParkCube"
+  },
+  "DynamicCreateLevelObjectType.Podium": {
+    "integer": 254,
+    "localType": 351,
+    "name": "Podium"
+  },
+  "DynamicCreateLevelObjectType.RefineryTank": {
+    "integer": 104,
+    "localType": 351,
+    "name": "RefineryTank"
+  },
+  "DynamicCreateLevelObjectType.ReflectiveCube": {
+    "integer": 239,
+    "localType": 351,
+    "name": "ReflectiveCube"
+  },
+  "DynamicCreateLevelObjectType.Ring": {
+    "integer": 65,
+    "localType": 351,
+    "name": "Ring"
+  },
+  "DynamicCreateLevelObjectType.Roadblock": {
+    "integer": 119,
+    "localType": 351,
+    "name": "Roadblock"
+  },
+  "DynamicCreateLevelObjectType.SandStructure": {
+    "integer": 16,
+    "localType": 351,
+    "name": "SandStructure"
+  },
+  "DynamicCreateLevelObjectType.ShootingTarget": {
+    "integer": 68,
+    "localType": 351,
+    "name": "ShootingTarget"
+  },
+  "DynamicCreateLevelObjectType.Shrub": {
+    "integer": 3,
+    "localType": 351,
+    "name": "Shrub"
+  },
+  "DynamicCreateLevelObjectType.SiteHut": {
+    "integer": 42,
+    "localType": 351,
+    "name": "SiteHut"
+  },
+  "DynamicCreateLevelObjectType.Slope": {
+    "integer": 92,
+    "localType": 351,
+    "name": "Slope"
+  },
+  "DynamicCreateLevelObjectType.SolarPanel": {
+    "integer": 89,
+    "localType": 351,
+    "name": "SolarPanel"
+  },
+  "DynamicCreateLevelObjectType.SphereTrigger": {
+    "integer": 238,
+    "localType": 351,
+    "name": "SphereTrigger"
+  },
+  "DynamicCreateLevelObjectType.SquareBox": {
+    "integer": 1,
+    "localType": 351,
+    "name": "SquareBox"
+  },
+  "DynamicCreateLevelObjectType.Stable": {
+    "integer": 106,
+    "localType": 351,
+    "name": "Stable"
+  },
+  "DynamicCreateLevelObjectType.Stairs": {
+    "integer": 120,
+    "localType": 351,
+    "name": "Stairs"
+  },
+  "DynamicCreateLevelObjectType.StatusTrigger": {
+    "integer": 96,
+    "localType": 351,
+    "name": "StatusTrigger"
+  },
+  "DynamicCreateLevelObjectType.StoneBridge": {
+    "integer": 107,
+    "localType": 351,
+    "name": "StoneBridge"
+  },
+  "DynamicCreateLevelObjectType.StoneLantern": {
+    "integer": 87,
+    "localType": 351,
+    "name": "StoneLantern"
+  },
+  "DynamicCreateLevelObjectType.Streetlamp": {
+    "integer": 88,
+    "localType": 351,
+    "name": "Streetlamp"
+  },
+  "DynamicCreateLevelObjectType.SunShade": {
+    "integer": 108,
+    "localType": 351,
+    "name": "SunShade"
+  },
+  "DynamicCreateLevelObjectType.SuperCar": {
+    "integer": 129,
+    "localType": 351,
+    "name": "SuperCar"
+  },
+  "DynamicCreateLevelObjectType.TPipe": {
+    "integer": 77,
+    "localType": 351,
+    "name": "TPipe"
+  },
+  "DynamicCreateLevelObjectType.TextObject": {
+    "integer": 222,
+    "localType": 351,
+    "name": "TextObject"
+  },
+  "DynamicCreateLevelObjectType.ToiletBowl": {
+    "integer": 22,
+    "localType": 351,
+    "name": "ToiletBowl"
+  },
+  "DynamicCreateLevelObjectType.Torii": {
+    "integer": 40,
+    "localType": 351,
+    "name": "Torii"
+  },
+  "DynamicCreateLevelObjectType.Tower": {
+    "integer": 110,
+    "localType": 351,
+    "name": "Tower"
+  },
+  "DynamicCreateLevelObjectType.Trailer": {
+    "integer": 43,
+    "localType": 351,
+    "name": "Trailer"
+  },
+  "DynamicCreateLevelObjectType.Trashcan": {
+    "integer": 35,
+    "localType": 351,
+    "name": "Trashcan"
+  },
+  "DynamicCreateLevelObjectType.TuTuCar": {
+    "integer": 130,
+    "localType": 351,
+    "name": "TuTuCar"
+  },
+  "DynamicCreateLevelObjectType.UnitGenerator": {
+    "integer": 128,
+    "localType": 351,
+    "name": "UnitGenerator"
+  },
+  "DynamicCreateLevelObjectType.VendingMachine": {
+    "integer": 126,
+    "localType": 351,
+    "name": "VendingMachine"
+  },
+  "DynamicCreateLevelObjectType.WallA": {
+    "integer": 44,
+    "localType": 351,
+    "name": "WallA"
+  },
+  "DynamicCreateLevelObjectType.WeaponGenerator": {
+    "integer": 189,
+    "localType": 351,
+    "name": "WeaponGenerator"
+  },
+  "DynamicCreateLevelObjectType.WoodenPlank": {
+    "integer": 82,
+    "localType": 351,
+    "name": "WoodenPlank"
+  },
+  "DynamicCreateLevelObjectType.WreckedBus": {
+    "integer": 6,
+    "localType": 351,
+    "name": "WreckedBus"
+  },
+  "DynamicCreateLevelObjectType.WreckedCar": {
+    "integer": 5,
+    "localType": 351,
+    "name": "WreckedCar"
+  },
+  "DynamicCreateLevelObjectType.Zombie": {
+    "integer": 127,
+    "localType": 351,
+    "name": "Zombie"
+  },
+  "DynamicCreateLevelObjectType.ZombieSpawn": {
+    "integer": 111,
+    "localType": 351,
+    "name": "ZombieSpawn"
+  },
+  "EffectType.Ammo": {
+    "isString": true,
+    "localType": 380,
+    "name": "Ammo",
+    "string": "VFX_INGAME_WS_WATER_BULLET"
+  },
+  "EffectType.AtmosphereExplosion": {
+    "isString": true,
+    "localType": 380,
+    "name": "AtmosphereExplosion",
+    "string": "UGC_T_37_WZY_WS_VFX8"
+  },
+  "EffectType.BlackHole": {
+    "isString": true,
+    "localType": 380,
+    "name": "BlackHole",
+    "string": "WS_VFX_BLACKHOLE"
+  },
+  "EffectType.BlackHoleBoom": {
+    "isString": true,
+    "localType": 380,
+    "name": "BlackHoleBoom",
+    "string": "WS_VFX_BLACKHOLE_BOOM"
+  },
+  "EffectType.BloodBall": {
+    "isString": true,
+    "localType": 380,
+    "name": "BloodBall",
+    "string": "WS_VFX_BLOODBALL"
+  },
+  "EffectType.Bonfire": {
+    "isString": true,
+    "localType": 380,
+    "name": "Bonfire",
+    "string": "WS_VFX_FIRE"
+  },
+  "EffectType.BonfireEffect": {
+    "isString": true,
+    "localType": 380,
+    "name": "BonfireEffect",
+    "string": "WS_VFX_BONFIRE"
+  },
+  "EffectType.Boom": {
+    "isString": true,
+    "localType": 380,
+    "name": "Boom",
+    "string": "UGC_T_34_LY_WS_VFX4"
+  },
+  "EffectType.Bubble": {
+    "isString": true,
+    "localType": 380,
+    "name": "Bubble",
+    "string": "UGC_T_36_M_WS_VFX6_02"
+  },
+  "EffectType.CircleofHeat": {
+    "isString": true,
+    "localType": 380,
+    "name": "CircleofHeat",
+    "string": "UGC_T_36_M_WS_VFX6"
+  },
+  "EffectType.Clone": {
+    "isString": true,
+    "localType": 380,
+    "name": "Clone",
+    "string": "UGC_T_38_WZY_WS_VFX5"
+  },
+  "EffectType.CloneKill": {
+    "isString": true,
+    "localType": 380,
+    "name": "CloneKill",
+    "string": "UGC_T_38_WZY_WS_VFX3"
+  },
+  "EffectType.ColdAir": {
+    "isString": true,
+    "localType": 380,
+    "name": "ColdAir",
+    "string": "WS_FF_VFX_Default_Grenade_Attri_Debuff_02"
+  },
+  "EffectType.Curse": {
+    "isString": true,
+    "localType": 380,
+    "name": "Curse",
+    "string": "WS_FF_VFX_Cobra_grenade_Explode_02"
+  },
+  "EffectType.CurseExplosion": {
+    "isString": true,
+    "localType": 380,
+    "name": "CurseExplosion",
+    "string": "UGC_T_37_WZY_WS_VFX3"
+  },
+  "EffectType.CyclicCombustion": {
+    "isString": true,
+    "localType": 380,
+    "name": "CyclicCombustion",
+    "string": "UGC_T_38_WZY_WS_VFX10"
+  },
+  "EffectType.Disguise": {
+    "isString": true,
+    "localType": 380,
+    "name": "Disguise",
+    "string": "UGC_T_38_WZY_WS_VFX6"
+  },
+  "EffectType.Door": {
+    "isString": true,
+    "localType": 380,
+    "name": "Door",
+    "string": "UGC_T_38_WZY_WS_VFX15"
+  },
+  "EffectType.Dust": {
+    "isString": true,
+    "localType": 380,
+    "name": "Dust",
+    "string": "VFX_UGC_BOOM_01"
+  },
+  "EffectType.Explosion": {
+    "isString": true,
+    "localType": 380,
+    "name": "Explosion",
+    "string": "VFX_INGAME_WS_WATER_BOOM"
+  },
+  "EffectType.ExplosiveBlaze": {
+    "isString": true,
+    "localType": 380,
+    "name": "ExplosiveBlaze",
+    "string": "WS_FF_VFX_Griza_Grenade_Explode_02"
+  },
+  "EffectType.FireCharge": {
+    "isString": true,
+    "localType": 380,
+    "name": "FireCharge",
+    "string": "UGC_T_38_WZY_WS_VFX9"
+  },
+  "EffectType.FireWork": {
+    "isString": true,
+    "localType": 380,
+    "name": "FireWork",
+    "string": "UGC_T_38_WZY_WS_VFX16"
+  },
+  "EffectType.FiringEffect": {
+    "isString": true,
+    "localType": 380,
+    "name": "FiringEffect",
+    "string": "VFX_INGAME_WS_WATER_SHOT"
+  },
+  "EffectType.Flame": {
+    "isString": true,
+    "localType": 380,
+    "name": "Flame",
+    "string": "WS_FF_VFX_Emote_Female_Cos_Booyahday21_Gun_01"
+  },
+  "EffectType.FlashbangSparks": {
+    "isString": true,
+    "localType": 380,
+    "name": "FlashbangSparks",
+    "string": "UGC_T_38_WZY_WS_VFX8"
+  },
+  "EffectType.Flicker": {
+    "isString": true,
+    "localType": 380,
+    "name": "Flicker",
+    "string": "VFX_UGC_RECOVER_02"
+  },
+  "EffectType.Fog": {
+    "isString": true,
+    "localType": 380,
+    "name": "Fog",
+    "string": "WS_VFX_FLOG"
+  },
+  "EffectType.FootBall": {
+    "isString": true,
+    "localType": 380,
+    "name": "FootBall",
+    "string": "UGC_T_38_WZY_WS_VFX13"
+  },
+  "EffectType.FreezeZone": {
+    "isString": true,
+    "localType": 380,
+    "name": "FreezeZone",
+    "string": "WS_FF_VFX_Default_Grenade_Attri_Debuff_01"
+  },
+  "EffectType.Frozen": {
+    "isString": true,
+    "localType": 380,
+    "name": "Frozen",
+    "string": "UGC_T_37_WZY_WS_VFX5"
+  },
+  "EffectType.FrozenGrenade": {
+    "isString": true,
+    "localType": 380,
+    "name": "FrozenGrenade",
+    "string": "UGC_T_37_WZY_WS_VFX4"
+  },
+  "EffectType.Halo": {
+    "isString": true,
+    "localType": 380,
+    "name": "Halo",
+    "string": "UGC_T_36_M_WS_VFX6_01"
+  },
+  "EffectType.HaloEffect": {
+    "isString": true,
+    "localType": 380,
+    "name": "HaloEffect",
+    "string": "WS_VFX_HALO"
+  },
+  "EffectType.Heart": {
+    "isString": true,
+    "localType": 380,
+    "name": "Heart",
+    "string": "UGC_T_38_WZY_WS_VFX12"
+  },
+  "EffectType.HiderKill": {
+    "isString": true,
+    "localType": 380,
+    "name": "HiderKill",
+    "string": "UGC_T_38_WZY_WS_VFX1"
+  },
+  "EffectType.HitEffect": {
+    "isString": true,
+    "localType": 380,
+    "name": "HitEffect",
+    "string": "VFX_INGAME_WS_WATER_HIT"
+  },
+  "EffectType.HitFeedback": {
+    "isString": true,
+    "localType": 380,
+    "name": "HitFeedback",
+    "string": "UGC_T_38_WZY_WS_VFX4"
+  },
+  "EffectType.Ink": {
+    "isString": true,
+    "localType": 380,
+    "name": "Ink",
+    "string": "WS_VFX_INK"
+  },
+  "EffectType.Laser": {
+    "isString": true,
+    "localType": 380,
+    "name": "Laser",
+    "string": "WS_FF_VFX_LASER"
+  },
+  "EffectType.LaserEffect": {
+    "isString": true,
+    "localType": 380,
+    "name": "LaserEffect",
+    "string": "WS_VFX_LASER"
+  },
+  "EffectType.LightBeam": {
+    "isString": true,
+    "localType": 380,
+    "name": "LightBeam",
+    "string": "WS_FF_VFX_Emote_Female_Cos_Cup_01"
+  },
+  "EffectType.LightBeamPreDiscarded": {
+    "isString": true,
+    "localType": 380,
+    "name": "LightBeamPreDiscarded",
+    "string": "UGC_T_34_LY_WS_VFX2"
+  },
+  "EffectType.LightEffect": {
+    "isString": true,
+    "localType": 380,
+    "name": "LightEffect",
+    "string": "WS_FF_VFX_Griza_Grenade_Explode_03"
+  },
+  "EffectType.Line": {
+    "isString": true,
+    "localType": 380,
+    "name": "Line",
+    "string": "VFX_UGC_RECOVER_01"
+  },
+  "EffectType.MotionTrail": {
+    "isString": true,
+    "localType": 380,
+    "name": "MotionTrail",
+    "string": "UGC_T_38_WZY_WS_VFX14"
+  },
+  "EffectType.PoisonGas": {
+    "isString": true,
+    "localType": 380,
+    "name": "PoisonGas",
+    "string": "WS_FF_VFX_Griza_Grenade_Explode_01"
+  },
+  "EffectType.PoisonGasPreDiscarded": {
+    "isString": true,
+    "localType": 380,
+    "name": "PoisonGasPreDiscarded",
+    "string": "UGC_T_38_WZY_WS_VFX11"
+  },
+  "EffectType.Portal": {
+    "isString": true,
+    "localType": 380,
+    "name": "Portal",
+    "string": "UGC_T_38_WZY_WS_VFX7"
+  },
+  "EffectType.Ques": {
+    "isString": true,
+    "localType": 380,
+    "name": "Ques",
+    "string": "WS_VFX_QUESTION_MARK"
+  },
+  "EffectType.Rampage": {
+    "isString": true,
+    "localType": 380,
+    "name": "Rampage",
+    "string": "UGC_T_38_WZY_WS_VFX2"
+  },
+  "EffectType.Recover": {
+    "isString": true,
+    "localType": 380,
+    "name": "Recover",
+    "string": "UGC_T_34_LY_WS_VFX6"
+  },
+  "EffectType.ReleasingSkill": {
+    "isString": true,
+    "localType": 380,
+    "name": "ReleasingSkill",
+    "string": "VFX_INGAME_WS_WATER_RECHARGEMAX"
+  },
+  "EffectType.Ring": {
+    "isString": true,
+    "localType": 380,
+    "name": "Ring",
+    "string": "VFX_UGC_TELEPORT_01"
+  },
+  "EffectType.RingPreDiscarded": {
+    "isString": true,
+    "localType": 380,
+    "name": "RingPreDiscarded",
+    "string": "UGC_T_34_LY_WS_VFX3"
+  },
+  "EffectType.RisingParticle": {
+    "isString": true,
+    "localType": 380,
+    "name": "RisingParticle",
+    "string": "VFX_UGC_TELEPORT_02"
+  },
+  "EffectType.Smoke": {
+    "isString": true,
+    "localType": 380,
+    "name": "Smoke",
+    "string": "WS_FF_VFX_Cobra_grenade_Explode_01"
+  },
+  "EffectType.Smokey": {
+    "isString": true,
+    "localType": 380,
+    "name": "Smokey",
+    "string": "UGC_T_37_WZY_WS_VFX2"
+  },
+  "EffectType.Sneakers": {
+    "isString": true,
+    "localType": 380,
+    "name": "Sneakers",
+    "string": "VFX_INGAME_WS_WATER_ROPSBUFF"
+  },
+  "EffectType.Snowflake": {
+    "isString": true,
+    "localType": 380,
+    "name": "Snowflake",
+    "string": "WS_FF_VFX_Default_Grenade_Attri_Dot_01"
+  },
+  "EffectType.Soccer": {
+    "isString": true,
+    "localType": 380,
+    "name": "Soccer",
+    "string": "UGC_T_38_WZY_WS_VFX13"
+  },
+  "EffectType.Spawnpoint": {
+    "isString": true,
+    "localType": 380,
+    "name": "Spawnpoint",
+    "string": "WS_FF_VFX_SPAWNAREA"
+  },
+  "EffectType.Sphere": {
+    "isString": true,
+    "localType": 380,
+    "name": "Sphere",
+    "string": "UGC_T_34_LY_WS_VFX1"
+  },
+  "EffectType.SpiderWeb": {
+    "isString": true,
+    "localType": 380,
+    "name": "SpiderWeb",
+    "string": "WS_IPBAR_SPIDERWEB"
+  },
+  "EffectType.Spotlight": {
+    "isString": true,
+    "localType": 380,
+    "name": "Spotlight",
+    "string": "UGC_T_37_WZY_WS_VFX6"
+  },
+  "EffectType.SpreadofPoisonGas": {
+    "isString": true,
+    "localType": 380,
+    "name": "SpreadofPoisonGas",
+    "string": "WS_FF_VFX_Emote_Female_Cos_Dragon_01"
+  },
+  "EffectType.Star": {
+    "isString": true,
+    "localType": 380,
+    "name": "Star",
+    "string": "WS_FF_VFX_Griza_Grenade_Explode_04"
+  },
+  "EffectType.StoneSplash": {
+    "isString": true,
+    "localType": 380,
+    "name": "StoneSplash",
+    "string": "VFX_UGC_BOOM_02"
+  },
+  "EffectType.Symbolic": {
+    "isString": true,
+    "localType": 380,
+    "name": "Symbolic",
+    "string": "UGC_T_37_WZY_WS_VFX1"
+  },
+  "EffectType.TelePort": {
+    "isString": true,
+    "localType": 380,
+    "name": "TelePort",
+    "string": "UGC_T_34_LY_WS_VFX5"
+  },
+  "EffectType.Thunder": {
+    "isString": true,
+    "localType": 380,
+    "name": "Thunder",
+    "string": "WS_VFX_THUNDER"
+  },
+  "EffectType.Tracerlight": {
+    "isString": true,
+    "localType": 380,
+    "name": "Tracerlight",
+    "string": "WS_VFX_LIGHTING"
+  },
+  "EffectType.Trailing": {
+    "isString": true,
+    "localType": 380,
+    "name": "Trailing",
+    "string": "WS_VFX_TRAILING"
+  },
+  "EffectType.UpwardTurbulence": {
+    "isString": true,
+    "localType": 380,
+    "name": "UpwardTurbulence",
+    "string": "UGC_T_37_WZY_WS_VFX7"
+  },
+  "EffectType.WaterRing": {
+    "isString": true,
+    "localType": 380,
+    "name": "WaterRing",
+    "string": "WS_VFX_WATER"
+  },
+  "EmoteType.BattleInStyle": {
+    "isString": true,
+    "localType": 369,
+    "name": "BattleInStyle",
+    "string": "909000099"
+  },
+  "EmoteType.Energetic": {
+    "isString": true,
+    "localType": 369,
+    "name": "Energetic",
+    "string": "909000127"
+  },
+  "EmoteType.GreatConductor": {
+    "isString": true,
+    "localType": 369,
+    "name": "GreatConductor",
+    "string": "909034004"
+  },
+  "EmoteType.Ridicule": {
+    "isString": true,
+    "localType": 369,
+    "name": "Ridicule",
+    "string": "909034005"
+  },
+  "EmoteType.RidiculeFunny": {
+    "isString": true,
+    "localType": 369,
+    "name": "RidiculeFunny",
+    "string": "909034007"
+  },
+  "IconType.Aim": {
+    "isString": true,
+    "localType": 214,
+    "name": "Aim",
+    "string": "T_34_M_WS_ICON_AIM"
+  },
+  "IconType.ArmorPiercing": {
+    "isString": true,
+    "localType": 214,
+    "name": "ArmorPiercing",
+    "string": "FF_UI_FirstBlood_icon_kill01"
+  },
+  "IconType.ArmorSpecialist": {
+    "isString": true,
+    "localType": 214,
+    "name": "ArmorSpecialist",
+    "string": "ui_icon_skill_Andrew_Awakening"
+  },
+  "IconType.Arrow": {
+    "isString": true,
+    "localType": 214,
+    "name": "Arrow",
+    "string": "T_34_M_WS_ICON_ARROW"
+  },
+  "IconType.Back": {
+    "isString": true,
+    "localType": 214,
+    "name": "Back",
+    "string": "T_34_M_WS_ICON_RETURN"
+  },
+  "IconType.Bell": {
+    "isString": true,
+    "localType": 214,
+    "name": "Bell",
+    "string": "FF_icon_Pet"
+  },
+  "IconType.Blast": {
+    "isString": true,
+    "localType": 214,
+    "name": "Blast",
+    "string": "T_34_M_WS_ICON_BLAST"
+  },
+  "IconType.Boom": {
+    "isString": true,
+    "localType": 214,
+    "name": "Boom",
+    "string": "FF_UI_Bomb_BD"
+  },
+  "IconType.Camouflage": {
+    "isString": true,
+    "localType": 214,
+    "name": "Camouflage",
+    "string": "ui_icon_skill_monkeygod"
+  },
+  "IconType.Circle": {
+    "isString": true,
+    "localType": 214,
+    "name": "Circle",
+    "string": "T_34_M_WS_ICON_CIRCULAR"
+  },
+  "IconType.CircleBack": {
+    "isString": true,
+    "localType": 214,
+    "name": "CircleBack",
+    "string": "Icon_PlayCard_unlimited"
+  },
+  "IconType.Clothes": {
+    "isString": true,
+    "localType": 214,
+    "name": "Clothes",
+    "string": "FF_WS_Clothes"
+  },
+  "IconType.CountDown": {
+    "isString": true,
+    "localType": 214,
+    "name": "CountDown",
+    "string": "FF_WS_timelimite"
+  },
+  "IconType.Cross": {
+    "isString": true,
+    "localType": 214,
+    "name": "Cross",
+    "string": "T_34_M_WS_ICON_CROSS"
+  },
+  "IconType.Crosshair": {
+    "isString": true,
+    "localType": 214,
+    "name": "Crosshair",
+    "string": "T_34_M_WS_ICON_COLLIMATION"
+  },
+  "IconType.Crown": {
+    "isString": true,
+    "localType": 214,
+    "name": "Crown",
+    "string": "UI_Customize_official_icon"
+  },
+  "IconType.Dialogue": {
+    "isString": true,
+    "localType": 214,
+    "name": "Dialogue",
+    "string": "T_34_M_WS_ICON_DIALOGUE"
+  },
+  "IconType.Diamond": {
+    "isString": true,
+    "localType": 214,
+    "name": "Diamond",
+    "string": "T_34_M_WS_ICON_DIAMONDS"
+  },
+  "IconType.DropBeat": {
+    "isString": true,
+    "localType": 214,
+    "name": "DropBeat",
+    "string": "ui_icon_skill_Djmale"
+  },
+  "IconType.Duel": {
+    "isString": true,
+    "localType": 214,
+    "name": "Duel",
+    "string": "UI_Icon_battle"
+  },
+  "IconType.ExclamationMark": {
+    "isString": true,
+    "localType": 214,
+    "name": "ExclamationMark",
+    "string": "T_34_M_WS_ICON_EXCLAMATIONMARK"
+  },
+  "IconType.Exit": {
+    "isString": true,
+    "localType": 214,
+    "name": "Exit",
+    "string": "FF_WS_Quit"
+  },
+  "IconType.Eye": {
+    "isString": true,
+    "localType": 214,
+    "name": "Eye",
+    "string": "T_34_M_WS_ICON_GLASSES"
+  },
+  "IconType.Flag": {
+    "isString": true,
+    "localType": 214,
+    "name": "Flag",
+    "string": "T_34_M_WS_ICON_FLAG"
+  },
+  "IconType.Folder": {
+    "isString": true,
+    "localType": 214,
+    "name": "Folder",
+    "string": "T_34_M_WS_ICON_FOLDER"
+  },
+  "IconType.Game": {
+    "isString": true,
+    "localType": 214,
+    "name": "Game",
+    "string": "FF_WS_Debug_01"
+  },
+  "IconType.Gift": {
+    "isString": true,
+    "localType": 214,
+    "name": "Gift",
+    "string": "FF_WS_7Days"
+  },
+  "IconType.Guild": {
+    "isString": true,
+    "localType": 214,
+    "name": "Guild",
+    "string": "UI_icon_Guild"
+  },
+  "IconType.Gun": {
+    "isString": true,
+    "localType": 214,
+    "name": "Gun",
+    "string": "T_34_M_WS_ICON_GUN"
+  },
+  "IconType.HatTrick": {
+    "isString": true,
+    "localType": 214,
+    "name": "HatTrick",
+    "string": "ui_icon_skill_SoccerStar"
+  },
+  "IconType.Headshoot": {
+    "isString": true,
+    "localType": 214,
+    "name": "Headshoot",
+    "string": "FF_UI_FirstBlood_icon_kill02"
+  },
+  "IconType.HealPistol": {
+    "isString": true,
+    "localType": 214,
+    "name": "HealPistol",
+    "string": "Icon_HUD_TREATMENTGUN"
+  },
+  "IconType.Heart": {
+    "isString": true,
+    "localType": 214,
+    "name": "Heart",
+    "string": "T_34_M_WS_ICON_HEART"
+  },
+  "IconType.HeartBeat": {
+    "isString": true,
+    "localType": 214,
+    "name": "HeartBeat",
+    "string": "UI_icon_HP"
+  },
+  "IconType.Hexagon": {
+    "isString": true,
+    "localType": 214,
+    "name": "Hexagon",
+    "string": "T_34_M_WS_ICON_HEXAGON"
+  },
+  "IconType.Hourglass": {
+    "isString": true,
+    "localType": 214,
+    "name": "Hourglass",
+    "string": "T_34_M_WS_ICON_HOURGLASS"
+  },
+  "IconType.House": {
+    "isString": true,
+    "localType": 214,
+    "name": "House",
+    "string": "T_34_M_WS_ICON_HOUSE"
+  },
+  "IconType.Key": {
+    "isString": true,
+    "localType": 214,
+    "name": "Key",
+    "string": "T_34_M_WS_ICON_KEY"
+  },
+  "IconType.Lightning": {
+    "isString": true,
+    "localType": 214,
+    "name": "Lightning",
+    "string": "T_34_M_WS_ICON_LIGHTNING"
+  },
+  "IconType.Lock": {
+    "isString": true,
+    "localType": 214,
+    "name": "Lock",
+    "string": "T_34_M_WS_ICON_LOCK"
+  },
+  "IconType.Loop": {
+    "isString": true,
+    "localType": 214,
+    "name": "Loop",
+    "string": "T_34_M_WS_ICON_LOOP"
+  },
+  "IconType.LoudSpeaker": {
+    "isString": true,
+    "localType": 214,
+    "name": "LoudSpeaker",
+    "string": "Icon_Chat_Speaker"
+  },
+  "IconType.MachineGun": {
+    "isString": true,
+    "localType": 214,
+    "name": "MachineGun",
+    "string": "Icon_HUD_MP5"
+  },
+  "IconType.MagnifyingGlass": {
+    "isString": true,
+    "localType": 214,
+    "name": "MagnifyingGlass",
+    "string": "T_34_M_WS_ICON_MAGNIFIER"
+  },
+  "IconType.Mark": {
+    "isString": true,
+    "localType": 214,
+    "name": "Mark",
+    "string": "T_34_M_WS_ICON_SIGN"
+  },
+  "IconType.MeleeWeapons": {
+    "isString": true,
+    "localType": 214,
+    "name": "MeleeWeapons",
+    "string": "Icon_HUD_Changuo"
+  },
+  "IconType.Money": {
+    "isString": true,
+    "localType": 214,
+    "name": "Money",
+    "string": "T_34_M_WS_ICON_MONEY"
+  },
+  "IconType.Monster": {
+    "isString": true,
+    "localType": 214,
+    "name": "Monster",
+    "string": "T_34_M_WS_ICON_CORPSE"
+  },
+  "IconType.Moon": {
+    "isString": true,
+    "localType": 214,
+    "name": "Moon",
+    "string": "T_34_M_WS_ICON_MONTH"
+  },
+  "IconType.Music": {
+    "isString": true,
+    "localType": 214,
+    "name": "Music",
+    "string": "UI_Icon_Music"
+  },
+  "IconType.NuttyMovement": {
+    "isString": true,
+    "localType": 214,
+    "name": "NuttyMovement",
+    "string": "ui_icon_skill_Singersb_link"
+  },
+  "IconType.OpenFolder": {
+    "isString": true,
+    "localType": 214,
+    "name": "OpenFolder",
+    "string": "T_34_M_WS_ICON_OPENFOLDER"
+  },
+  "IconType.Palm": {
+    "isString": true,
+    "localType": 214,
+    "name": "Palm",
+    "string": "T_34_M_WS_ICON_CLOTH"
+  },
+  "IconType.PetTabBG": {
+    "isString": true,
+    "localType": 214,
+    "name": "PetTabBG",
+    "string": "T_12_O_PET_TITLE"
+  },
+  "IconType.Pin": {
+    "isString": true,
+    "localType": 214,
+    "name": "Pin",
+    "string": "T_34_M_WS_ICON_TAGGING"
+  },
+  "IconType.Pistol": {
+    "isString": true,
+    "localType": 214,
+    "name": "Pistol",
+    "string": "Icon_HUD_DE"
+  },
+  "IconType.Player": {
+    "isString": true,
+    "localType": 214,
+    "name": "Player",
+    "string": "FF_WS_guest"
+  },
+  "IconType.Plus": {
+    "isString": true,
+    "localType": 214,
+    "name": "Plus",
+    "string": "T_34_M_WS_ICON_PLUS"
+  },
+  "IconType.Quadrilateral": {
+    "isString": true,
+    "localType": 214,
+    "name": "Quadrilateral",
+    "string": "T_34_M_WS_ICON_QUADRI"
+  },
+  "IconType.QuestionMark": {
+    "isString": true,
+    "localType": 214,
+    "name": "QuestionMark",
+    "string": "T_34_M_WS_ICON_QUESTIONMARK"
+  },
+  "IconType.Recycle": {
+    "isString": true,
+    "localType": 214,
+    "name": "Recycle",
+    "string": "T_34_M_WS_ICON_RECYCLING"
+  },
+  "IconType.Refresh": {
+    "isString": true,
+    "localType": 214,
+    "name": "Refresh",
+    "string": "T_34_M_WS_ICON_REFRESH"
+  },
+  "IconType.Repair": {
+    "isString": true,
+    "localType": 214,
+    "name": "Repair",
+    "string": "FF_UI_Common_Debug"
+  },
+  "IconType.Rest": {
+    "isString": true,
+    "localType": 214,
+    "name": "Rest",
+    "string": "T_34_M_WS_ICON_REST"
+  },
+  "IconType.Rifle": {
+    "isString": true,
+    "localType": 214,
+    "name": "Rifle",
+    "string": "Icon_HUD_M4A1"
+  },
+  "IconType.Right": {
+    "isString": true,
+    "localType": 214,
+    "name": "Right",
+    "string": "T_34_M_WS_ICON_YES"
+  },
+  "IconType.RightTrapezoid": {
+    "isString": true,
+    "localType": 214,
+    "name": "RightTrapezoid",
+    "string": "T_34_M_WS_ICON_RIGHTTRAPEZOID"
+  },
+  "IconType.RiptideRhythm": {
+    "isString": true,
+    "localType": 214,
+    "name": "RiptideRhythm",
+    "string": "ui_icon_skill_Superstar"
+  },
+  "IconType.Scissors": {
+    "isString": true,
+    "localType": 214,
+    "name": "Scissors",
+    "string": "T_34_M_WS_ICON_SCISSORS"
+  },
+  "IconType.SensesShockwave": {
+    "isString": true,
+    "localType": 214,
+    "name": "SensesShockwave",
+    "string": "ui_icon_skill_"
+  },
+  "IconType.Setting": {
+    "isString": true,
+    "localType": 214,
+    "name": "Setting",
+    "string": "T_34_M_WS_ICON_SETUP"
+  },
+  "IconType.Shield": {
+    "isString": true,
+    "localType": 214,
+    "name": "Shield",
+    "string": "T_34_M_WS_ICON_DEFENSE"
+  },
+  "IconType.Shotgun": {
+    "isString": true,
+    "localType": 214,
+    "name": "Shotgun",
+    "string": "Icon_HUD_M1887"
+  },
+  "IconType.SignOut": {
+    "isString": true,
+    "localType": 214,
+    "name": "SignOut",
+    "string": "T_34_M_WS_ICON_SIGNOUT"
+  },
+  "IconType.Smiley": {
+    "isString": true,
+    "localType": 214,
+    "name": "Smiley",
+    "string": "Icon_Chat_Emoji"
+  },
+  "IconType.Sniper": {
+    "isString": true,
+    "localType": 214,
+    "name": "Sniper",
+    "string": "Icon_HUD_M24"
+  },
+  "IconType.Square": {
+    "isString": true,
+    "localType": 214,
+    "name": "Square",
+    "string": "T_34_M_WS_ICON_SQUARE"
+  },
+  "IconType.Star": {
+    "isString": true,
+    "localType": 214,
+    "name": "Star",
+    "string": "T_34_M_WS_ICON_STAR"
+  },
+  "IconType.Stone": {
+    "isString": true,
+    "localType": 214,
+    "name": "Stone",
+    "string": "T_34_M_WS_ICON_STONE"
+  },
+  "IconType.Store": {
+    "isString": true,
+    "localType": 214,
+    "name": "Store",
+    "string": "FF_WS_MinShop"
+  },
+  "IconType.Sun": {
+    "isString": true,
+    "localType": 214,
+    "name": "Sun",
+    "string": "T_34_M_WS_ICON_DAY"
+  },
+  "IconType.SwimRing": {
+    "isString": true,
+    "localType": 214,
+    "name": "SwimRing",
+    "string": "T_34_M_WS_ICON_SWIMMINGCIRCLE"
+  },
+  "IconType.Sword": {
+    "isString": true,
+    "localType": 214,
+    "name": "Sword",
+    "string": "T_34_M_WS_ICON_THESWORD"
+  },
+  "IconType.Text": {
+    "isString": true,
+    "localType": 214,
+    "name": "Text",
+    "string": "FF_WS_Reservation"
+  },
+  "IconType.ThrillBattle": {
+    "isString": true,
+    "localType": 214,
+    "name": "ThrillBattle",
+    "string": "ui_icon_skill_MadeManA"
+  },
+  "IconType.ThumbsUp": {
+    "isString": true,
+    "localType": 214,
+    "name": "ThumbsUp",
+    "string": "T_34_M_WS_ICON_UP"
+  },
+  "IconType.TracingSteps": {
+    "isString": true,
+    "localType": 214,
+    "name": "TracingSteps",
+    "string": "ui_icon_skill_Detective"
+  },
+  "IconType.Trapezoid": {
+    "isString": true,
+    "localType": 214,
+    "name": "Trapezoid",
+    "string": "T_34_M_WS_ICON_TRAPEZOID"
+  },
+  "IconType.TrashCan": {
+    "isString": true,
+    "localType": 214,
+    "name": "TrashCan",
+    "string": "T_34_M_WS_ICON_TRASHCAN"
+  },
+  "IconType.Triangle": {
+    "isString": true,
+    "localType": 214,
+    "name": "Triangle",
+    "string": "T_34_M_WS_ICON_TRIANGLE"
+  },
+  "IconType.Trophy": {
+    "isString": true,
+    "localType": 214,
+    "name": "Trophy",
+    "string": "T_34_M_WS_ICON_TROPHY"
+  },
+  "IconType.Vehicle": {
+    "isString": true,
+    "localType": 214,
+    "name": "Vehicle",
+    "string": "UI_Icon_Vehicle"
+  },
+  "IconType.WallBrawl": {
+    "isString": true,
+    "localType": 214,
+    "name": "WallBrawl",
+    "string": "ui_icon_skill_Crazygirl"
+  },
+  "IconType.Warning": {
+    "isString": true,
+    "localType": 214,
+    "name": "Warning",
+    "string": "FF_WS_Report_Room_icon"
+  },
+  "IconType.Wrong": {
+    "isString": true,
+    "localType": 214,
+    "name": "Wrong",
+    "string": "T_34_M_WS_ICON_WRONG"
+  },
+  "IconType.Zombie": {
+    "isString": true,
+    "localType": 214,
+    "name": "Zombie",
+    "string": "T_34_M_WS_ICON_CORPSE"
+  },
+  "InternalHudType.ActionHud": {
+    "integer": 83,
+    "localType": 1027,
+    "name": "ActionHud"
+  },
+  "InternalHudType.AddScoreVFXHud": {
+    "integer": 1037,
+    "localType": 1027,
+    "name": "AddScoreVFXHud"
+  },
+  "InternalHudType.CSRoundResultHud": {
+    "integer": 371,
+    "localType": 1027,
+    "name": "CSRoundResultHud"
+  },
+  "InternalHudType.CameraRayCastHud": {
+    "integer": 277,
+    "localType": 1027,
+    "name": "CameraRayCastHud"
+  },
+  "InternalHudType.CheckPointMgrHud": {
+    "integer": 1015,
+    "localType": 1027,
+    "name": "CheckPointMgrHud"
+  },
+  "InternalHudType.ChooseCardHud": {
+    "integer": 1040,
+    "localType": 1027,
+    "name": "ChooseCardHud"
+  },
+  "InternalHudType.CommonHudSwitchHud": {
+    "integer": 1044,
+    "localType": 1027,
+    "name": "CommonHudSwitchHud"
+  },
+  "InternalHudType.CountdownHud": {
+    "integer": 1010,
+    "localType": 1027,
+    "name": "CountdownHud"
+  },
+  "InternalHudType.CountdownReminderHud": {
+    "integer": 1031,
+    "localType": 1027,
+    "name": "CountdownReminderHud"
+  },
+  "InternalHudType.DirectionRulerHud": {
+    "integer": 367,
+    "localType": 1027,
+    "name": "DirectionRulerHud"
+  },
+  "InternalHudType.FactionInfoHud": {
+    "integer": 1028,
+    "localType": 1027,
+    "name": "FactionInfoHud"
+  },
+  "InternalHudType.FiveSecondCountDownHud": {
+    "integer": 1042,
+    "localType": 1027,
+    "name": "FiveSecondCountDownHud"
+  },
+  "InternalHudType.HPbarHud": {
+    "integer": 126,
+    "localType": 1027,
+    "name": "HPbarHud"
+  },
+  "InternalHudType.HeartbeatEffectHud": {
+    "integer": 254,
+    "localType": 1027,
+    "name": "HeartbeatEffectHud"
+  },
+  "InternalHudType.HeartbeatHud": {
+    "integer": 82,
+    "localType": 1027,
+    "name": "HeartbeatHud"
+  },
+  "InternalHudType.HintButtonHud": {
+    "integer": 253,
+    "localType": 1027,
+    "name": "HintButtonHud"
+  },
+  "InternalHudType.IconNotificationHud": {
+    "integer": 1029,
+    "localType": 1027,
+    "name": "IconNotificationHud"
+  },
+  "InternalHudType.IdentityNotifyHud": {
+    "integer": 1041,
+    "localType": 1027,
+    "name": "IdentityNotifyHud"
+  },
+  "InternalHudType.LLMChatHud": {
+    "integer": 416,
+    "localType": 1027,
+    "name": "LLMChatHud"
+  },
+  "InternalHudType.LeaderboardButtonHud": {
+    "integer": 1035,
+    "localType": 1027,
+    "name": "LeaderboardButtonHud"
+  },
+  "InternalHudType.MatchInfoSubTitleHud": {
+    "integer": 1022,
+    "localType": 1027,
+    "name": "MatchInfoSubTitleHud"
+  },
+  "InternalHudType.MoreTeamLeaderboardHud": {
+    "integer": 1026,
+    "localType": 1027,
+    "name": "MoreTeamLeaderboardHud"
+  },
+  "InternalHudType.MoreTeamLeaderboardHudV2": {
+    "integer": 438,
+    "localType": 1027,
+    "name": "MoreTeamLeaderboardHudV2"
+  },
+  "InternalHudType.MultiTeamMatchResultHud": {
+    "integer": 193,
+    "localType": 1027,
+    "name": "MultiTeamMatchResultHud"
+  },
+  "InternalHudType.NormalRoundStartBannerHud": {
+    "integer": 1013,
+    "localType": 1027,
+    "name": "NormalRoundStartBannerHud"
+  },
+  "InternalHudType.OpeningBannerHud": {
+    "integer": 1011,
+    "localType": 1027,
+    "name": "OpeningBannerHud"
+  },
+  "InternalHudType.PhaseCountDownHud": {
+    "integer": 1021,
+    "localType": 1027,
+    "name": "PhaseCountDownHud"
+  },
+  "InternalHudType.PlayerHeadHud": {
+    "integer": 374,
+    "localType": 1027,
+    "name": "PlayerHeadHud"
+  },
+  "InternalHudType.ProgressCircleHud": {
+    "integer": 233,
+    "localType": 1027,
+    "name": "ProgressCircleHud"
+  },
+  "InternalHudType.ProgressSkillButtonHud": {
+    "integer": 260,
+    "localType": 1027,
+    "name": "ProgressSkillButtonHud"
+  },
+  "InternalHudType.ProgressbarHud": {
+    "integer": 120,
+    "localType": 1027,
+    "name": "ProgressbarHud"
+  },
+  "InternalHudType.ResultBannerHud": {
+    "integer": 1019,
+    "localType": 1027,
+    "name": "ResultBannerHud"
+  },
+  "InternalHudType.RoundInfoHud": {
+    "integer": 370,
+    "localType": 1027,
+    "name": "RoundInfoHud"
+  },
+  "InternalHudType.RoundNumHud": {
+    "integer": 1020,
+    "localType": 1027,
+    "name": "RoundNumHud"
+  },
+  "InternalHudType.RoundResultShowTimeHud": {
+    "integer": 1016,
+    "localType": 1027,
+    "name": "RoundResultShowTimeHud"
+  },
+  "InternalHudType.RoundTransitionHud": {
+    "integer": 1033,
+    "localType": 1027,
+    "name": "RoundTransitionHud"
+  },
+  "InternalHudType.ScoreBarHud": {
+    "integer": 242,
+    "localType": 1027,
+    "name": "ScoreBarHud"
+  },
+  "InternalHudType.SingleLeaderboardHud": {
+    "integer": 1034,
+    "localType": 1027,
+    "name": "SingleLeaderboardHud"
+  },
+  "InternalHudType.SkillButtonHud": {
+    "integer": 1045,
+    "localType": 1027,
+    "name": "SkillButtonHud"
+  },
+  "InternalHudType.SprayResultHud": {
+    "integer": 252,
+    "localType": 1027,
+    "name": "SprayResultHud"
+  },
+  "InternalHudType.TeamMatchInfoHud": {
+    "integer": 1024,
+    "localType": 1027,
+    "name": "TeamMatchInfoHud"
+  },
+  "InternalHudType.TeamRoundScoreBannerHud": {
+    "integer": 1014,
+    "localType": 1027,
+    "name": "TeamRoundScoreBannerHud"
+  },
+  "InternalHudType.TextTipsHud": {
+    "integer": 158,
+    "localType": 1027,
+    "name": "TextTipsHud"
+  },
+  "InternalHudType.TimeTweenTipsHud": {
+    "integer": 1039,
+    "localType": 1027,
+    "name": "TimeTweenTipsHud"
+  },
+  "InternalHudType.TipHud": {
+    "integer": 259,
+    "localType": 1027,
+    "name": "TipHud"
+  },
+  "InternalHudType.TitleBannerHud": {
+    "integer": 1043,
+    "localType": 1027,
+    "name": "TitleBannerHud"
+  },
+  "InternalHudType.TweenTipsHud": {
+    "integer": 1032,
+    "localType": 1027,
+    "name": "TweenTipsHud"
+  },
+  "InternalHudType.TwoTeamFactionHud": {
+    "integer": 1017,
+    "localType": 1027,
+    "name": "TwoTeamFactionHud"
+  },
+  "InternalHudType.TwoTeamLeaderboardHud": {
+    "integer": 1025,
+    "localType": 1027,
+    "name": "TwoTeamLeaderboardHud"
+  },
+  "InternalHudType.TwoTeamLeaderboardHudV2": {
+    "integer": 437,
+    "localType": 1027,
+    "name": "TwoTeamLeaderboardHudV2"
+  },
+  "InternalHudType.TwoTeamMatchInfoHud": {
+    "integer": 1023,
+    "localType": 1027,
+    "name": "TwoTeamMatchInfoHud"
+  },
+  "InternalHudType.TwoTeamMatchInfoSimpleHud": {
+    "integer": 1030,
+    "localType": 1027,
+    "name": "TwoTeamMatchInfoSimpleHud"
+  },
+  "InternalHudType.TwoTeamMatchInfoSimpleHudV2": {
+    "integer": 442,
+    "localType": 1027,
+    "name": "TwoTeamMatchInfoSimpleHudV2"
+  },
+  "InternalHudType.TwoTeamMatchResultHud": {
+    "integer": 190,
+    "localType": 1027,
+    "name": "TwoTeamMatchResultHud"
+  },
+  "InternalHudType.TwoTeamRoundScoreBannerHud": {
+    "integer": 1018,
+    "localType": 1027,
+    "name": "TwoTeamRoundScoreBannerHud"
+  },
+  "InternalHudType.TwoTeamRoundStartBannerHud": {
+    "integer": 1012,
+    "localType": 1027,
+    "name": "TwoTeamRoundStartBannerHud"
+  },
+  "InternalHudType.UGCAniTriggerHud": {
+    "integer": 365,
+    "localType": 1027,
+    "name": "UGCAniTriggerHud"
+  },
+  "InternalHudType.UGCShopHud": {
+    "integer": 80,
+    "localType": 1027,
+    "name": "UGCShopHud"
+  },
+  "InternalHudType.UIInternalPurchaseHud": {
+    "integer": 469,
+    "localType": 1027,
+    "name": "UIInternalPurchaseHud"
+  },
+  "InternalHudType.WalletHud": {
+    "integer": 96,
+    "localType": 1027,
+    "name": "WalletHud"
+  },
+  "InternalHudType.ZombieLevelHud": {
+    "integer": 1036,
+    "localType": 1027,
+    "name": "ZombieLevelHud"
+  },
+  "InternalHudType.ZombieVFXHud": {
+    "integer": 1038,
+    "localType": 1027,
+    "name": "ZombieVFXHud"
+  },
+  "ItemIDType.AC80": {
+    "integer": 89,
+    "localType": 264,
+    "name": "AC80"
+  },
+  "ItemIDType.AK": {
+    "integer": 6,
+    "localType": 264,
+    "name": "AK"
+  },
+  "ItemIDType.AK2": {
+    "integer": 154,
+    "localType": 264,
+    "name": "AK2"
+  },
+  "ItemIDType.AN94": {
+    "integer": 33,
+    "localType": 264,
+    "name": "AN94"
+  },
+  "ItemIDType.AR15": {
+    "integer": 57,
+    "localType": 264,
+    "name": "AR15"
+  },
+  "ItemIDType.ARAmmo": {
+    "integer": 201,
+    "localType": 264,
+    "name": "ARAmmo"
+  },
+  "ItemIDType.ARMagazine": {
+    "integer": 517,
+    "localType": 264,
+    "name": "ARMagazine"
+  },
+  "ItemIDType.AUG": {
+    "integer": 46,
+    "localType": 264,
+    "name": "AUG"
+  },
+  "ItemIDType.AWM": {
+    "integer": 4,
+    "localType": 264,
+    "name": "AWM"
+  },
+  "ItemIDType.AWM2": {
+    "integer": 172,
+    "localType": 264,
+    "name": "AWM2"
+  },
+  "ItemIDType.Attachment1ForCompatibility": {
+    "integer": 5601,
+    "localType": 264,
+    "name": "Attachment1ForCompatibility"
+  },
+  "ItemIDType.Attachment4ForCompatibility": {
+    "integer": 5604,
+    "localType": 264,
+    "name": "Attachment4ForCompatibility"
+  },
+  "ItemIDType.Attachment5ForCompatibility": {
+    "integer": 5605,
+    "localType": 264,
+    "name": "Attachment5ForCompatibility"
+  },
+  "ItemIDType.Attachment6ForCompatibility": {
+    "integer": 5606,
+    "localType": 264,
+    "name": "Attachment6ForCompatibility"
+  },
+  "ItemIDType.Attachment8ForCompatibility": {
+    "integer": 5607,
+    "localType": 264,
+    "name": "Attachment8ForCompatibility"
+  },
+  "ItemIDType.BLT": {
+    "integer": 45,
+    "localType": 264,
+    "name": "BLT"
+  },
+  "ItemIDType.BLT2": {
+    "integer": 173,
+    "localType": 264,
+    "name": "BLT2"
+  },
+  "ItemIDType.BOWAmmo": {
+    "integer": 206,
+    "localType": 264,
+    "name": "BOWAmmo"
+  },
+  "ItemIDType.Bag1": {
+    "integer": 401,
+    "localType": 264,
+    "name": "Bag1"
+  },
+  "ItemIDType.Bag2": {
+    "integer": 402,
+    "localType": 264,
+    "name": "Bag2"
+  },
+  "ItemIDType.Bag3": {
+    "integer": 403,
+    "localType": 264,
+    "name": "Bag3"
+  },
+  "ItemIDType.BaseballPole": {
+    "integer": 27,
+    "localType": 264,
+    "name": "BaseballPole"
+  },
+  "ItemIDType.BigHeadHammer": {
+    "integer": 52,
+    "localType": 264,
+    "name": "BigHeadHammer"
+  },
+  "ItemIDType.Bipod": {
+    "integer": 524,
+    "localType": 264,
+    "name": "Bipod"
+  },
+  "ItemIDType.Bizon": {
+    "integer": 150,
+    "localType": 264,
+    "name": "Bizon"
+  },
+  "ItemIDType.BombPliers": {
+    "integer": 2801,
+    "localType": 264,
+    "name": "BombPliers"
+  },
+  "ItemIDType.BountyHunterCard": {
+    "integer": 5617,
+    "localType": 264,
+    "name": "BountyHunterCard"
+  },
+  "ItemIDType.CG15": {
+    "integer": 35,
+    "localType": 264,
+    "name": "CG15"
+  },
+  "ItemIDType.Cardiotonic": {
+    "integer": 108,
+    "localType": 264,
+    "name": "Cardiotonic"
+  },
+  "ItemIDType.ChargeBuster": {
+    "integer": 86,
+    "localType": 264,
+    "name": "ChargeBuster"
+  },
+  "ItemIDType.CrazygirlCard": {
+    "integer": 5623,
+    "localType": 264,
+    "name": "CrazygirlCard"
+  },
+  "ItemIDType.CrossBow": {
+    "integer": 22,
+    "localType": 264,
+    "name": "CrossBow"
+  },
+  "ItemIDType.DefaultFist": {
+    "integer": 1,
+    "localType": 264,
+    "name": "DefaultFist"
+  },
+  "ItemIDType.DetectiveCard": {
+    "integer": 5615,
+    "localType": 264,
+    "name": "DetectiveCard"
+  },
+  "ItemIDType.DjmaleCard": {
+    "integer": 5613,
+    "localType": 264,
+    "name": "DjmaleCard"
+  },
+  "ItemIDType.DoubleJumpShoe": {
+    "integer": 1602,
+    "localType": 264,
+    "name": "DoubleJumpShoe"
+  },
+  "ItemIDType.DoubleMagazine": {
+    "integer": 516,
+    "localType": 264,
+    "name": "DoubleMagazine"
+  },
+  "ItemIDType.DoubleMagezine": {
+    "integer": 516,
+    "localType": 264,
+    "name": "DoubleMagezine"
+  },
+  "ItemIDType.Dummy": {
+    "integer": 2401,
+    "localType": 264,
+    "name": "Dummy"
+  },
+  "ItemIDType.EAGLE": {
+    "integer": 9,
+    "localType": 264,
+    "name": "EAGLE"
+  },
+  "ItemIDType.ElectricSurfboard": {
+    "integer": 2501,
+    "localType": 264,
+    "name": "ElectricSurfboard"
+  },
+  "ItemIDType.FAMAS": {
+    "integer": 24,
+    "localType": 264,
+    "name": "FAMAS"
+  },
+  "ItemIDType.FGL24": {
+    "integer": 196,
+    "localType": 264,
+    "name": "FGL24"
+  },
+  "ItemIDType.FOREGRIP_MR": {
+    "integer": 525,
+    "localType": 264,
+    "name": "FOREGRIP_MR"
+  },
+  "ItemIDType.Fist": {
+    "integer": 17001,
+    "localType": 264,
+    "name": "Fist"
+  },
+  "ItemIDType.FlameGun": {
+    "integer": 214,
+    "localType": 264,
+    "name": "FlameGun"
+  },
+  "ItemIDType.FlameGunForPeekaboo": {
+    "integer": 17002,
+    "localType": 264,
+    "name": "FlameGunForPeekaboo"
+  },
+  "ItemIDType.FlashFreeze": {
+    "integer": 608,
+    "localType": 264,
+    "name": "FlashFreeze"
+  },
+  "ItemIDType.FlashGrenade": {
+    "integer": 602,
+    "localType": 264,
+    "name": "FlashGrenade"
+  },
+  "ItemIDType.Flashbang": {
+    "integer": 602,
+    "localType": 264,
+    "name": "Flashbang"
+  },
+  "ItemIDType.Flyshoe": {
+    "integer": 1601,
+    "localType": 264,
+    "name": "Flyshoe"
+  },
+  "ItemIDType.Foldwings": {
+    "integer": 2003,
+    "localType": 264,
+    "name": "Foldwings"
+  },
+  "ItemIDType.FootballGun": {
+    "integer": 177,
+    "localType": 264,
+    "name": "FootballGun"
+  },
+  "ItemIDType.FootballIce": {
+    "integer": 6403,
+    "localType": 264,
+    "name": "FootballIce"
+  },
+  "ItemIDType.FootballShield": {
+    "integer": 6402,
+    "localType": 264,
+    "name": "FootballShield"
+  },
+  "ItemIDType.Foregrip1": {
+    "integer": 521,
+    "localType": 264,
+    "name": "Foregrip1"
+  },
+  "ItemIDType.Foregrip2": {
+    "integer": 522,
+    "localType": 264,
+    "name": "Foregrip2"
+  },
+  "ItemIDType.Foregrip3": {
+    "integer": 523,
+    "localType": 264,
+    "name": "Foregrip3"
+  },
+  "ItemIDType.FreezeGrenade": {
+    "integer": 608,
+    "localType": 264,
+    "name": "FreezeGrenade"
+  },
+  "ItemIDType.G18": {
+    "integer": 10,
+    "localType": 264,
+    "name": "G18"
+  },
+  "ItemIDType.G36": {
+    "integer": 73,
+    "localType": 264,
+    "name": "G36"
+  },
+  "ItemIDType.GOLD_HEATGUN_I": {
+    "integer": 66,
+    "localType": 264,
+    "name": "GOLD_HEATGUN_I"
+  },
+  "ItemIDType.GOLD_HEATGUN_II": {
+    "integer": 132,
+    "localType": 264,
+    "name": "GOLD_HEATGUN_II"
+  },
+  "ItemIDType.GOLD_HEATGUN_III": {
+    "integer": 133,
+    "localType": 264,
+    "name": "GOLD_HEATGUN_III"
+  },
+  "ItemIDType.GOLD_M1014_I": {
+    "integer": 184,
+    "localType": 264,
+    "name": "GOLD_M1014_I"
+  },
+  "ItemIDType.GOLD_M1014_II": {
+    "integer": 185,
+    "localType": 264,
+    "name": "GOLD_M1014_II"
+  },
+  "ItemIDType.GOLD_M1014_III": {
+    "integer": 186,
+    "localType": 264,
+    "name": "GOLD_M1014_III"
+  },
+  "ItemIDType.GOLD_SCAR_I": {
+    "integer": 178,
+    "localType": 264,
+    "name": "GOLD_SCAR_I"
+  },
+  "ItemIDType.GOLD_SCAR_II": {
+    "integer": 179,
+    "localType": 264,
+    "name": "GOLD_SCAR_II"
+  },
+  "ItemIDType.GOLD_SCAR_III": {
+    "integer": 180,
+    "localType": 264,
+    "name": "GOLD_SCAR_III"
+  },
+  "ItemIDType.GROZA": {
+    "integer": 14,
+    "localType": 264,
+    "name": "GROZA"
+  },
+  "ItemIDType.GROZA2": {
+    "integer": 153,
+    "localType": 264,
+    "name": "GROZA2"
+  },
+  "ItemIDType.Gatling": {
+    "integer": 37,
+    "localType": 264,
+    "name": "Gatling"
+  },
+  "ItemIDType.GlooWall": {
+    "integer": 1201,
+    "localType": 264,
+    "name": "GlooWall"
+  },
+  "ItemIDType.GoldAWM": {
+    "integer": 65,
+    "localType": 264,
+    "name": "GoldAWM"
+  },
+  "ItemIDType.GoldFamas_I": {
+    "integer": 67,
+    "localType": 264,
+    "name": "GoldFamas_I"
+  },
+  "ItemIDType.GoldFamas_II": {
+    "integer": 130,
+    "localType": 264,
+    "name": "GoldFamas_II"
+  },
+  "ItemIDType.GoldFamas_III": {
+    "integer": 131,
+    "localType": 264,
+    "name": "GoldFamas_III"
+  },
+  "ItemIDType.GoldGroza": {
+    "integer": 70,
+    "localType": 264,
+    "name": "GoldGroza"
+  },
+  "ItemIDType.GoldKar98K_I": {
+    "integer": 64,
+    "localType": 264,
+    "name": "GoldKar98K_I"
+  },
+  "ItemIDType.GoldKar98K_II": {
+    "integer": 128,
+    "localType": 264,
+    "name": "GoldKar98K_II"
+  },
+  "ItemIDType.GoldKar98K_III": {
+    "integer": 129,
+    "localType": 264,
+    "name": "GoldKar98K_III"
+  },
+  "ItemIDType.GoldKar98K_III_ForInfection": {
+    "integer": 175,
+    "localType": 264,
+    "name": "GoldKar98K_III_ForInfection"
+  },
+  "ItemIDType.GoldM14_I": {
+    "integer": 63,
+    "localType": 264,
+    "name": "GoldM14_I"
+  },
+  "ItemIDType.GoldM14_II": {
+    "integer": 126,
+    "localType": 264,
+    "name": "GoldM14_II"
+  },
+  "ItemIDType.GoldM14_III": {
+    "integer": 127,
+    "localType": 264,
+    "name": "GoldM14_III"
+  },
+  "ItemIDType.GoldM14_III_ForInfection": {
+    "integer": 157,
+    "localType": 264,
+    "name": "GoldM14_III_ForInfection"
+  },
+  "ItemIDType.GoldM4A1_I": {
+    "integer": 80,
+    "localType": 264,
+    "name": "GoldM4A1_I"
+  },
+  "ItemIDType.GoldM4A1_II": {
+    "integer": 81,
+    "localType": 264,
+    "name": "GoldM4A1_II"
+  },
+  "ItemIDType.GoldM4A1_III": {
+    "integer": 82,
+    "localType": 264,
+    "name": "GoldM4A1_III"
+  },
+  "ItemIDType.GoldM4A1_III_ForInfection": {
+    "integer": 155,
+    "localType": 264,
+    "name": "GoldM4A1_III_ForInfection"
+  },
+  "ItemIDType.GoldM60_I": {
+    "integer": 61,
+    "localType": 264,
+    "name": "GoldM60_I"
+  },
+  "ItemIDType.GoldM60_II": {
+    "integer": 122,
+    "localType": 264,
+    "name": "GoldM60_II"
+  },
+  "ItemIDType.GoldM60_III": {
+    "integer": 123,
+    "localType": 264,
+    "name": "GoldM60_III"
+  },
+  "ItemIDType.GoldM60_III_ForInfection": {
+    "integer": 167,
+    "localType": 264,
+    "name": "GoldM60_III_ForInfection"
+  },
+  "ItemIDType.GoldMP5_I": {
+    "integer": 60,
+    "localType": 264,
+    "name": "GoldMP5_I"
+  },
+  "ItemIDType.GoldMP5_II": {
+    "integer": 120,
+    "localType": 264,
+    "name": "GoldMP5_II"
+  },
+  "ItemIDType.GoldMP5_III": {
+    "integer": 121,
+    "localType": 264,
+    "name": "GoldMP5_III"
+  },
+  "ItemIDType.GoldMP5_III_ForInfection": {
+    "integer": 165,
+    "localType": 264,
+    "name": "GoldMP5_III_ForInfection"
+  },
+  "ItemIDType.GoldSVD": {
+    "integer": 72,
+    "localType": 264,
+    "name": "GoldSVD"
+  },
+  "ItemIDType.GoldVSS_I": {
+    "integer": 62,
+    "localType": 264,
+    "name": "GoldVSS_I"
+  },
+  "ItemIDType.GoldVSS_II": {
+    "integer": 124,
+    "localType": 264,
+    "name": "GoldVSS_II"
+  },
+  "ItemIDType.GoldVSS_III": {
+    "integer": 125,
+    "localType": 264,
+    "name": "GoldVSS_III"
+  },
+  "ItemIDType.GraffitistCard": {
+    "integer": 5614,
+    "localType": 264,
+    "name": "GraffitistCard"
+  },
+  "ItemIDType.Grenade": {
+    "integer": 601,
+    "localType": 264,
+    "name": "Grenade"
+  },
+  "ItemIDType.GrenadeDragon": {
+    "integer": 624,
+    "localType": 264,
+    "name": "GrenadeDragon"
+  },
+  "ItemIDType.GrenadeJumpPad": {
+    "integer": 622,
+    "localType": 264,
+    "name": "GrenadeJumpPad"
+  },
+  "ItemIDType.GrenadeMinisentry": {
+    "integer": 93003,
+    "localType": 264,
+    "name": "GrenadeMinisentry"
+  },
+  "ItemIDType.HGAmmo": {
+    "integer": 202,
+    "localType": 264,
+    "name": "HGAmmo"
+  },
+  "ItemIDType.HandCannon": {
+    "integer": 95,
+    "localType": 264,
+    "name": "HandCannon"
+  },
+  "ItemIDType.HealPistol": {
+    "integer": 93,
+    "localType": 264,
+    "name": "HealPistol"
+  },
+  "ItemIDType.HealUAV": {
+    "integer": 92103,
+    "localType": 264,
+    "name": "HealUAV"
+  },
+  "ItemIDType.HealingPistol_X": {
+    "integer": 21001,
+    "localType": 264,
+    "name": "HealingPistol_X"
+  },
+  "ItemIDType.Healinggun_Sniper": {
+    "integer": 78,
+    "localType": 264,
+    "name": "Healinggun_Sniper"
+  },
+  "ItemIDType.HeatGun": {
+    "integer": 39,
+    "localType": 264,
+    "name": "HeatGun"
+  },
+  "ItemIDType.Helmet1": {
+    "integer": 304,
+    "localType": 264,
+    "name": "Helmet1"
+  },
+  "ItemIDType.Helmet2": {
+    "integer": 305,
+    "localType": 264,
+    "name": "Helmet2"
+  },
+  "ItemIDType.Helmet3": {
+    "integer": 306,
+    "localType": 264,
+    "name": "Helmet3"
+  },
+  "ItemIDType.HideAndSeekFlamethrower": {
+    "integer": 17002,
+    "localType": 264,
+    "name": "HideAndSeekFlamethrower"
+  },
+  "ItemIDType.HookGun": {
+    "integer": 38,
+    "localType": 264,
+    "name": "HookGun"
+  },
+  "ItemIDType.HookGunAMMO": {
+    "integer": 209,
+    "localType": 264,
+    "name": "HookGunAMMO"
+  },
+  "ItemIDType.IceGun": {
+    "integer": 97,
+    "localType": 264,
+    "name": "IceGun"
+  },
+  "ItemIDType.Inhaler": {
+    "integer": 213,
+    "localType": 264,
+    "name": "Inhaler"
+  },
+  "ItemIDType.JumpShoesX": {
+    "integer": 1605,
+    "localType": 264,
+    "name": "JumpShoesX"
+  },
+  "ItemIDType.Kar98K": {
+    "integer": 21,
+    "localType": 264,
+    "name": "Kar98K"
+  },
+  "ItemIDType.Katana": {
+    "integer": 34,
+    "localType": 264,
+    "name": "Katana"
+  },
+  "ItemIDType.KentaCard": {
+    "integer": 5621,
+    "localType": 264,
+    "name": "KentaCard"
+  },
+  "ItemIDType.Knife": {
+    "integer": 53,
+    "localType": 264,
+    "name": "Knife"
+  },
+  "ItemIDType.Kord": {
+    "integer": 54,
+    "localType": 264,
+    "name": "Kord"
+  },
+  "ItemIDType.Kunai_Explode": {
+    "integer": 10050,
+    "localType": 264,
+    "name": "Kunai_Explode"
+  },
+  "ItemIDType.Kunai_Thunder": {
+    "integer": 10051,
+    "localType": 264,
+    "name": "Kunai_Thunder"
+  },
+  "ItemIDType.Kunai_Wind": {
+    "integer": 10052,
+    "localType": 264,
+    "name": "Kunai_Wind"
+  },
+  "ItemIDType.Landmine": {
+    "integer": 1401,
+    "localType": 264,
+    "name": "Landmine"
+  },
+  "ItemIDType.LanuncherAMMO": {
+    "integer": 207,
+    "localType": 264,
+    "name": "LanuncherAMMO"
+  },
+  "ItemIDType.LauncherAMMO": {
+    "integer": 207,
+    "localType": 264,
+    "name": "LauncherAMMO"
+  },
+  "ItemIDType.M1014": {
+    "integer": 5,
+    "localType": 264,
+    "name": "M1014"
+  },
+  "ItemIDType.M10142": {
+    "integer": 163,
+    "localType": 264,
+    "name": "M10142"
+  },
+  "ItemIDType.M14": {
+    "integer": 11,
+    "localType": 264,
+    "name": "M14"
+  },
+  "ItemIDType.M1873": {
+    "integer": 20,
+    "localType": 264,
+    "name": "M1873"
+  },
+  "ItemIDType.M1887": {
+    "integer": 41,
+    "localType": 264,
+    "name": "M1887"
+  },
+  "ItemIDType.M18872": {
+    "integer": 161,
+    "localType": 264,
+    "name": "M18872"
+  },
+  "ItemIDType.M1887X": {
+    "integer": 119,
+    "localType": 264,
+    "name": "M1887X"
+  },
+  "ItemIDType.M1917": {
+    "integer": 55,
+    "localType": 264,
+    "name": "M1917"
+  },
+  "ItemIDType.M21A5": {
+    "integer": 48,
+    "localType": 264,
+    "name": "M21A5"
+  },
+  "ItemIDType.M24": {
+    "integer": 75,
+    "localType": 264,
+    "name": "M24"
+  },
+  "ItemIDType.M249": {
+    "integer": 19,
+    "localType": 264,
+    "name": "M249"
+  },
+  "ItemIDType.M2492": {
+    "integer": 71,
+    "localType": 264,
+    "name": "M2492"
+  },
+  "ItemIDType.M4A1": {
+    "integer": 2,
+    "localType": 264,
+    "name": "M4A1"
+  },
+  "ItemIDType.M500": {
+    "integer": 25,
+    "localType": 264,
+    "name": "M500"
+  },
+  "ItemIDType.M60": {
+    "integer": 30,
+    "localType": 264,
+    "name": "M60"
+  },
+  "ItemIDType.M79": {
+    "integer": 23,
+    "localType": 264,
+    "name": "M79"
+  },
+  "ItemIDType.MAC10": {
+    "integer": 88,
+    "localType": 264,
+    "name": "MAC10"
+  },
+  "ItemIDType.MAG7": {
+    "integer": 50,
+    "localType": 264,
+    "name": "MAG7"
+  },
+  "ItemIDType.MAG72": {
+    "integer": 160,
+    "localType": 264,
+    "name": "MAG72"
+  },
+  "ItemIDType.MGL140": {
+    "integer": 31,
+    "localType": 264,
+    "name": "MGL140"
+  },
+  "ItemIDType.MP40": {
+    "integer": 15,
+    "localType": 264,
+    "name": "MP40"
+  },
+  "ItemIDType.MP402": {
+    "integer": 164,
+    "localType": 264,
+    "name": "MP402"
+  },
+  "ItemIDType.MP5": {
+    "integer": 8,
+    "localType": 264,
+    "name": "MP5"
+  },
+  "ItemIDType.Machete": {
+    "integer": 17,
+    "localType": 264,
+    "name": "Machete"
+  },
+  "ItemIDType.MadeManACard": {
+    "integer": 5612,
+    "localType": 264,
+    "name": "MadeManACard"
+  },
+  "ItemIDType.Magazine1": {
+    "integer": 511,
+    "localType": 264,
+    "name": "Magazine1"
+  },
+  "ItemIDType.Magazine2": {
+    "integer": 512,
+    "localType": 264,
+    "name": "Magazine2"
+  },
+  "ItemIDType.Magazine3": {
+    "integer": 513,
+    "localType": 264,
+    "name": "Magazine3"
+  },
+  "ItemIDType.Magezine1": {
+    "integer": 511,
+    "localType": 264,
+    "name": "Magezine1"
+  },
+  "ItemIDType.Magezine2": {
+    "integer": 512,
+    "localType": 264,
+    "name": "Magezine2"
+  },
+  "ItemIDType.Magezine3": {
+    "integer": 513,
+    "localType": 264,
+    "name": "Magezine3"
+  },
+  "ItemIDType.MedKit": {
+    "integer": 102,
+    "localType": 264,
+    "name": "MedKit"
+  },
+  "ItemIDType.MiniHandle": {
+    "integer": 2102,
+    "localType": 264,
+    "name": "MiniHandle"
+  },
+  "ItemIDType.MonkeygodCard": {
+    "integer": 5611,
+    "localType": 264,
+    "name": "MonkeygodCard"
+  },
+  "ItemIDType.Mushroom1": {
+    "integer": 701,
+    "localType": 264,
+    "name": "Mushroom1"
+  },
+  "ItemIDType.Mushroom2": {
+    "integer": 702,
+    "localType": 264,
+    "name": "Mushroom2"
+  },
+  "ItemIDType.Mushroom3": {
+    "integer": 703,
+    "localType": 264,
+    "name": "Mushroom3"
+  },
+  "ItemIDType.Mushroom4": {
+    "integer": 707,
+    "localType": 264,
+    "name": "Mushroom4"
+  },
+  "ItemIDType.MusicBroCard": {
+    "integer": 5620,
+    "localType": 264,
+    "name": "MusicBroCard"
+  },
+  "ItemIDType.Muzzle1": {
+    "integer": 501,
+    "localType": 264,
+    "name": "Muzzle1"
+  },
+  "ItemIDType.Muzzle2": {
+    "integer": 502,
+    "localType": 264,
+    "name": "Muzzle2"
+  },
+  "ItemIDType.Muzzle3": {
+    "integer": 503,
+    "localType": 264,
+    "name": "Muzzle3"
+  },
+  "ItemIDType.NewHookGun": {
+    "integer": 19001,
+    "localType": 264,
+    "name": "NewHookGun"
+  },
+  "ItemIDType.NewLoadoutTBonfire": {
+    "integer": 1001,
+    "localType": 264,
+    "name": "NewLoadoutTBonfire"
+  },
+  "ItemIDType.P90": {
+    "integer": 32,
+    "localType": 264,
+    "name": "P90"
+  },
+  "ItemIDType.P902": {
+    "integer": 166,
+    "localType": 264,
+    "name": "P902"
+  },
+  "ItemIDType.PARAFAL": {
+    "integer": 47,
+    "localType": 264,
+    "name": "PARAFAL"
+  },
+  "ItemIDType.PARAFAL2": {
+    "integer": 158,
+    "localType": 264,
+    "name": "PARAFAL2"
+  },
+  "ItemIDType.PLASMA_X": {
+    "integer": 199,
+    "localType": 264,
+    "name": "PLASMA_X"
+  },
+  "ItemIDType.Pot": {
+    "integer": 16,
+    "localType": 264,
+    "name": "Pot"
+  },
+  "ItemIDType.ProfessorCard": {
+    "integer": 5616,
+    "localType": 264,
+    "name": "ProfessorCard"
+  },
+  "ItemIDType.RG550": {
+    "integer": 36,
+    "localType": 264,
+    "name": "RG550"
+  },
+  "ItemIDType.RepairKit": {
+    "integer": 106,
+    "localType": 264,
+    "name": "RepairKit"
+  },
+  "ItemIDType.Replacer": {
+    "integer": 3008,
+    "localType": 264,
+    "name": "Replacer"
+  },
+  "ItemIDType.RunSpeedUpCard": {
+    "integer": 5624,
+    "localType": 264,
+    "name": "RunSpeedUpCard"
+  },
+  "ItemIDType.SCAR": {
+    "integer": 12,
+    "localType": 264,
+    "name": "SCAR"
+  },
+  "ItemIDType.SCAR2": {
+    "integer": 156,
+    "localType": 264,
+    "name": "SCAR2"
+  },
+  "ItemIDType.SGAmmo": {
+    "integer": 204,
+    "localType": 264,
+    "name": "SGAmmo"
+  },
+  "ItemIDType.SKS": {
+    "integer": 18,
+    "localType": 264,
+    "name": "SKS"
+  },
+  "ItemIDType.SMGAmmo": {
+    "integer": 205,
+    "localType": 264,
+    "name": "SMGAmmo"
+  },
+  "ItemIDType.SMGMuzzle": {
+    "integer": 505,
+    "localType": 264,
+    "name": "SMGMuzzle"
+  },
+  "ItemIDType.SNAmmo": {
+    "integer": 203,
+    "localType": 264,
+    "name": "SNAmmo"
+  },
+  "ItemIDType.SPAS12": {
+    "integer": 29,
+    "localType": 264,
+    "name": "SPAS12"
+  },
+  "ItemIDType.SPAS122": {
+    "integer": 162,
+    "localType": 264,
+    "name": "SPAS122"
+  },
+  "ItemIDType.STOCK_S": {
+    "integer": 544,
+    "localType": 264,
+    "name": "STOCK_S"
+  },
+  "ItemIDType.STOCK_SR": {
+    "integer": 545,
+    "localType": 264,
+    "name": "STOCK_SR"
+  },
+  "ItemIDType.SVD": {
+    "integer": 26,
+    "localType": 264,
+    "name": "SVD"
+  },
+  "ItemIDType.SVD2": {
+    "integer": 170,
+    "localType": 264,
+    "name": "SVD2"
+  },
+  "ItemIDType.SantinoCard": {
+    "integer": 5625,
+    "localType": 264,
+    "name": "SantinoCard"
+  },
+  "ItemIDType.ShieldGun": {
+    "integer": 99,
+    "localType": 264,
+    "name": "ShieldGun"
+  },
+  "ItemIDType.ShotgunMuzzle": {
+    "integer": 506,
+    "localType": 264,
+    "name": "ShotgunMuzzle"
+  },
+  "ItemIDType.Shuriken_Heavy": {
+    "integer": 21003,
+    "localType": 264,
+    "name": "Shuriken_Heavy"
+  },
+  "ItemIDType.Shuriken_Light": {
+    "integer": 21004,
+    "localType": 264,
+    "name": "Shuriken_Light"
+  },
+  "ItemIDType.Sickle": {
+    "integer": 51,
+    "localType": 264,
+    "name": "Sickle"
+  },
+  "ItemIDType.Silencer": {
+    "integer": 504,
+    "localType": 264,
+    "name": "Silencer"
+  },
+  "ItemIDType.SkillCradAuroraVision": {
+    "integer": 91057,
+    "localType": 264,
+    "name": "SkillCradAuroraVision"
+  },
+  "ItemIDType.SkillCradCamouflage": {
+    "integer": 91037,
+    "localType": 264,
+    "name": "SkillCradCamouflage"
+  },
+  "ItemIDType.SkillCradCrimsonCrush": {
+    "integer": 91052,
+    "localType": 264,
+    "name": "SkillCradCrimsonCrush"
+  },
+  "ItemIDType.SkillCradCryoMind": {
+    "integer": 91066,
+    "localType": 264,
+    "name": "SkillCradCryoMind"
+  },
+  "ItemIDType.SkillCradDreamlandBoy": {
+    "integer": 91066,
+    "localType": 264,
+    "name": "SkillCradDreamlandBoy"
+  },
+  "ItemIDType.SkillCradDropTheBeat": {
+    "integer": 91039,
+    "localType": 264,
+    "name": "SkillCradDropTheBeat"
+  },
+  "ItemIDType.SkillCradElectroTherapy": {
+    "integer": 91060,
+    "localType": 264,
+    "name": "SkillCradElectroTherapy"
+  },
+  "ItemIDType.SkillCradFlameMirage": {
+    "integer": 91053,
+    "localType": 264,
+    "name": "SkillCradFlameMirage"
+  },
+  "ItemIDType.SkillCradHealingHeartbeat": {
+    "integer": 91046,
+    "localType": 264,
+    "name": "SkillCradHealingHeartbeat"
+  },
+  "ItemIDType.SkillCradIgnis": {
+    "integer": 91017,
+    "localType": 264,
+    "name": "SkillCradIgnis"
+  },
+  "ItemIDType.SkillCradKoda": {
+    "integer": 91055,
+    "localType": 264,
+    "name": "SkillCradKoda"
+  },
+  "ItemIDType.SkillCradMasterOfAll": {
+    "integer": 91042,
+    "localType": 264,
+    "name": "SkillCradMasterOfAll"
+  },
+  "ItemIDType.SkillCradMysteryman": {
+    "integer": 91069,
+    "localType": 264,
+    "name": "SkillCradMysteryman"
+  },
+  "ItemIDType.SkillCradPaintedRefuge": {
+    "integer": 91040,
+    "localType": 264,
+    "name": "SkillCradPaintedRefuge"
+  },
+  "ItemIDType.SkillCradRebelRush": {
+    "integer": 91050,
+    "localType": 264,
+    "name": "SkillCradRebelRush"
+  },
+  "ItemIDType.SkillCradRiptideRhythm": {
+    "integer": 91044,
+    "localType": 264,
+    "name": "SkillCradRiptideRhythm"
+  },
+  "ItemIDType.SkillCradSensesShockwave": {
+    "integer": 91048,
+    "localType": 264,
+    "name": "SkillCradSensesShockwave"
+  },
+  "ItemIDType.SkillCradSpiderTrap": {
+    "integer": 91054,
+    "localType": 264,
+    "name": "SkillCradSpiderTrap"
+  },
+  "ItemIDType.SkillCradStealthBytes": {
+    "integer": 91069,
+    "localType": 264,
+    "name": "SkillCradStealthBytes"
+  },
+  "ItemIDType.SkillCradStuntDouble": {
+    "integer": 91051,
+    "localType": 264,
+    "name": "SkillCradStuntDouble"
+  },
+  "ItemIDType.SkillCradSwordsmansWrath": {
+    "integer": 91047,
+    "localType": 264,
+    "name": "SkillCradSwordsmansWrath"
+  },
+  "ItemIDType.SkillCradThrillOfBattle": {
+    "integer": 91038,
+    "localType": 264,
+    "name": "SkillCradThrillOfBattle"
+  },
+  "ItemIDType.SkillCradTimeTurner": {
+    "integer": 91043,
+    "localType": 264,
+    "name": "SkillCradTimeTurner"
+  },
+  "ItemIDType.SkillCradTracingSteps": {
+    "integer": 91041,
+    "localType": 264,
+    "name": "SkillCradTracingSteps"
+  },
+  "ItemIDType.SkillCradValiantDash": {
+    "integer": 91063,
+    "localType": 264,
+    "name": "SkillCradValiantDash"
+  },
+  "ItemIDType.SkillCradWallBrawl": {
+    "integer": 91049,
+    "localType": 264,
+    "name": "SkillCradWallBrawl"
+  },
+  "ItemIDType.SkillCradXtremeEncounter": {
+    "integer": 91045,
+    "localType": 264,
+    "name": "SkillCradXtremeEncounter"
+  },
+  "ItemIDType.SmokeGrenade": {
+    "integer": 603,
+    "localType": 264,
+    "name": "SmokeGrenade"
+  },
+  "ItemIDType.Stock1": {
+    "integer": 541,
+    "localType": 264,
+    "name": "Stock1"
+  },
+  "ItemIDType.Stock2": {
+    "integer": 542,
+    "localType": 264,
+    "name": "Stock2"
+  },
+  "ItemIDType.Stock3": {
+    "integer": 543,
+    "localType": 264,
+    "name": "Stock3"
+  },
+  "ItemIDType.SuperstarCard": {
+    "integer": 5618,
+    "localType": 264,
+    "name": "SuperstarCard"
+  },
+  "ItemIDType.SupplkyBox": {
+    "integer": 1015,
+    "localType": 264,
+    "name": "SupplkyBox"
+  },
+  "ItemIDType.THOMPSON": {
+    "integer": 43,
+    "localType": 264,
+    "name": "THOMPSON"
+  },
+  "ItemIDType.THOMPSON2": {
+    "integer": 168,
+    "localType": 264,
+    "name": "THOMPSON2"
+  },
+  "ItemIDType.TRACKERCard": {
+    "integer": 5622,
+    "localType": 264,
+    "name": "TRACKERCard"
+  },
+  "ItemIDType.ThermalScope": {
+    "integer": 537,
+    "localType": 264,
+    "name": "ThermalScope"
+  },
+  "ItemIDType.ThowingKnife2ForCompatibility": {
+    "integer": 152,
+    "localType": 264,
+    "name": "ThowingKnife2ForCompatibility"
+  },
+  "ItemIDType.ThrowingKnife": {
+    "integer": 40,
+    "localType": 264,
+    "name": "ThrowingKnife"
+  },
+  "ItemIDType.UAVLite": {
+    "integer": 1006,
+    "localType": 264,
+    "name": "UAVLite"
+  },
+  "ItemIDType.UMP": {
+    "integer": 7,
+    "localType": 264,
+    "name": "UMP"
+  },
+  "ItemIDType.UMP2": {
+    "integer": 169,
+    "localType": 264,
+    "name": "UMP2"
+  },
+  "ItemIDType.USP": {
+    "integer": 3,
+    "localType": 264,
+    "name": "USP"
+  },
+  "ItemIDType.USP_2": {
+    "integer": 56,
+    "localType": 264,
+    "name": "USP_2"
+  },
+  "ItemIDType.UZI": {
+    "integer": 58,
+    "localType": 264,
+    "name": "UZI"
+  },
+  "ItemIDType.VECTOR": {
+    "integer": 49,
+    "localType": 264,
+    "name": "VECTOR"
+  },
+  "ItemIDType.VSK94": {
+    "integer": 197,
+    "localType": 264,
+    "name": "VSK94"
+  },
+  "ItemIDType.VSS": {
+    "integer": 13,
+    "localType": 264,
+    "name": "VSS"
+  },
+  "ItemIDType.VehicledropRandom": {
+    "integer": 92200,
+    "localType": 264,
+    "name": "VehicledropRandom"
+  },
+  "ItemIDType.VehicledropRandomPORTALSPERSONAL": {
+    "integer": 91200,
+    "localType": 264,
+    "name": "VehicledropRandomPORTALSPERSONAL"
+  },
+  "ItemIDType.Vest1": {
+    "integer": 301,
+    "localType": 264,
+    "name": "Vest1"
+  },
+  "ItemIDType.Vest2": {
+    "integer": 302,
+    "localType": 264,
+    "name": "Vest2"
+  },
+  "ItemIDType.Vest3": {
+    "integer": 303,
+    "localType": 264,
+    "name": "Vest3"
+  },
+  "ItemIDType.Vest4": {
+    "integer": 309,
+    "localType": 264,
+    "name": "Vest4"
+  },
+  "ItemIDType.VillainCard": {
+    "integer": 5626,
+    "localType": 264,
+    "name": "VillainCard"
+  },
+  "ItemIDType.XM8": {
+    "integer": 28,
+    "localType": 264,
+    "name": "XM8"
+  },
+  "ItemIDType.XM82": {
+    "integer": 159,
+    "localType": 264,
+    "name": "XM82"
+  },
+  "ItemIDType.XtremeCard": {
+    "integer": 5619,
+    "localType": 264,
+    "name": "XtremeCard"
+  },
+  "LevelObjectType.AnimationTrigger": {
+    "integer": 364,
+    "localType": 1027,
+    "name": "AnimationTrigger"
+  },
+  "LevelObjectType.BasicCylinderItem": {
+    "integer": 188,
+    "localType": 1027,
+    "name": "BasicCylinderItem"
+  },
+  "LevelObjectType.BasicScalableItem": {
+    "integer": 65,
+    "localType": 1027,
+    "name": "BasicScalableItem"
+  },
+  "LevelObjectType.BasicSphereItem": {
+    "integer": 179,
+    "localType": 1027,
+    "name": "BasicSphereItem"
+  },
+  "LevelObjectType.BigToyBall": {
+    "integer": 62,
+    "localType": 1027,
+    "name": "BigToyBall"
+  },
+  "LevelObjectType.BotGenerator": {
+    "integer": 2508,
+    "localType": 1027,
+    "name": "BotGenerator"
+  },
+  "LevelObjectType.BounceTire": {
+    "integer": 63,
+    "localType": 1027,
+    "name": "BounceTire"
+  },
+  "LevelObjectType.BuffGen": {
+    "integer": 58,
+    "localType": 1027,
+    "name": "BuffGen"
+  },
+  "LevelObjectType.BumperVehicle": {
+    "integer": 221,
+    "localType": 1027,
+    "name": "BumperVehicle"
+  },
+  "LevelObjectType.CapsuleTrigger": {
+    "integer": 281,
+    "localType": 1027,
+    "name": "CapsuleTrigger"
+  },
+  "LevelObjectType.Car": {
+    "integer": 412,
+    "localType": 1027,
+    "name": "Car"
+  },
+  "LevelObjectType.CarVehicle": {
+    "integer": 222,
+    "localType": 1027,
+    "name": "CarVehicle"
+  },
+  "LevelObjectType.CheckPointTrigger": {
+    "integer": 2503,
+    "localType": 1027,
+    "name": "CheckPointTrigger"
+  },
+  "LevelObjectType.Clock": {
+    "integer": 342,
+    "localType": 1027,
+    "name": "Clock"
+  },
+  "LevelObjectType.CoinGenerator": {
+    "integer": 95,
+    "localType": 1027,
+    "name": "CoinGenerator"
+  },
+  "LevelObjectType.ColorDrum": {
+    "integer": 279,
+    "localType": 1027,
+    "name": "ColorDrum"
+  },
+  "LevelObjectType.CombineMesh": {
+    "integer": 465,
+    "localType": 1027,
+    "name": "CombineMesh"
+  },
+  "LevelObjectType.ComplexNPC": {
+    "integer": 427,
+    "localType": 1027,
+    "name": "ComplexNPC"
+  },
+  "LevelObjectType.ComplexRigidbody": {
+    "integer": 456,
+    "localType": 1027,
+    "name": "ComplexRigidbody"
+  },
+  "LevelObjectType.CustomCurvePath": {
+    "integer": 434,
+    "localType": 1027,
+    "name": "CustomCurvePath"
+  },
+  "LevelObjectType.CustomCurvePathWayPoint": {
+    "integer": 432,
+    "localType": 1027,
+    "name": "CustomCurvePathWayPoint"
+  },
+  "LevelObjectType.CustomLevelObject": {
+    "integer": 186,
+    "localType": 1027,
+    "name": "CustomLevelObject"
+  },
+  "LevelObjectType.CustomPath": {
+    "integer": 66,
+    "localType": 1027,
+    "name": "CustomPath"
+  },
+  "LevelObjectType.CustomPathPoint": {
+    "integer": 67,
+    "localType": 1027,
+    "name": "CustomPathPoint"
+  },
+  "LevelObjectType.CustomizeTrigger": {
+    "integer": 2501,
+    "localType": 1027,
+    "name": "CustomizeTrigger"
+  },
+  "LevelObjectType.DestructibleLevelObject": {
+    "integer": 54,
+    "localType": 1027,
+    "name": "DestructibleLevelObject"
+  },
+  "LevelObjectType.DrumMusicElement": {
+    "integer": 113,
+    "localType": 1027,
+    "name": "DrumMusicElement"
+  },
+  "LevelObjectType.DummyLevelObject": {
+    "integer": 53,
+    "localType": 1027,
+    "name": "DummyLevelObject"
+  },
+  "LevelObjectType.DynamicCollider": {
+    "integer": 2505,
+    "localType": 1027,
+    "name": "DynamicCollider"
+  },
+  "LevelObjectType.EffectEntity": {
+    "integer": 250,
+    "localType": 1027,
+    "name": "EffectEntity"
+  },
+  "LevelObjectType.EndPointTrigger": {
+    "integer": 2504,
+    "localType": 1027,
+    "name": "EndPointTrigger"
+  },
+  "LevelObjectType.EntityGenerator": {
+    "integer": 2509,
+    "localType": 1027,
+    "name": "EntityGenerator"
+  },
+  "LevelObjectType.EradicateZone": {
+    "integer": 392,
+    "localType": 1027,
+    "name": "EradicateZone"
+  },
+  "LevelObjectType.Football": {
+    "integer": 99,
+    "localType": 1027,
+    "name": "Football"
+  },
+  "LevelObjectType.FootballGoal": {
+    "integer": 105,
+    "localType": 1027,
+    "name": "FootballGoal"
+  },
+  "LevelObjectType.Group": {
+    "integer": 439,
+    "localType": 1027,
+    "name": "Group"
+  },
+  "LevelObjectType.Helicopter": {
+    "integer": 411,
+    "localType": 1027,
+    "name": "Helicopter"
+  },
+  "LevelObjectType.Horse": {
+    "integer": 471,
+    "localType": 1027,
+    "name": "Horse"
+  },
+  "LevelObjectType.IconEntity": {
+    "integer": 245,
+    "localType": 1027,
+    "name": "IconEntity"
+  },
+  "LevelObjectType.JailBreakArea": {
+    "integer": 200,
+    "localType": 1027,
+    "name": "JailBreakArea"
+  },
+  "LevelObjectType.KillOrGodZoneTrigger": {
+    "integer": 2502,
+    "localType": 1027,
+    "name": "KillOrGodZoneTrigger"
+  },
+  "LevelObjectType.Lead1MusicElement": {
+    "integer": 114,
+    "localType": 1027,
+    "name": "Lead1MusicElement"
+  },
+  "LevelObjectType.Lead2MusicElement": {
+    "integer": 115,
+    "localType": 1027,
+    "name": "Lead2MusicElement"
+  },
+  "LevelObjectType.Lead3MusicElement": {
+    "integer": 116,
+    "localType": 1027,
+    "name": "Lead3MusicElement"
+  },
+  "LevelObjectType.LootItemBox": {
+    "integer": 60,
+    "localType": 1027,
+    "name": "LootItemBox"
+  },
+  "LevelObjectType.LootItemBoxAmmo": {
+    "integer": 135,
+    "localType": 1027,
+    "name": "LootItemBoxAmmo"
+  },
+  "LevelObjectType.LootItemBoxArmor": {
+    "integer": 139,
+    "localType": 1027,
+    "name": "LootItemBoxArmor"
+  },
+  "LevelObjectType.LootItemBoxConsumableItem": {
+    "integer": 136,
+    "localType": 1027,
+    "name": "LootItemBoxConsumableItem"
+  },
+  "LevelObjectType.LootItemBoxProjectile": {
+    "integer": 137,
+    "localType": 1027,
+    "name": "LootItemBoxProjectile"
+  },
+  "LevelObjectType.LootItemBoxSight": {
+    "integer": 138,
+    "localType": 1027,
+    "name": "LootItemBoxSight"
+  },
+  "LevelObjectType.LootItemBoxSoccer": {
+    "integer": 142,
+    "localType": 1027,
+    "name": "LootItemBoxSoccer"
+  },
+  "LevelObjectType.LowGravity": {
+    "integer": 152,
+    "localType": 1027,
+    "name": "LowGravity"
+  },
+  "LevelObjectType.MiniSentryObj": {
+    "integer": 226,
+    "localType": 1027,
+    "name": "MiniSentryObj"
+  },
+  "LevelObjectType.MorphObject": {
+    "integer": 101,
+    "localType": 1027,
+    "name": "MorphObject"
+  },
+  "LevelObjectType.MotobikeVehicle": {
+    "integer": 219,
+    "localType": 1027,
+    "name": "MotobikeVehicle"
+  },
+  "LevelObjectType.MoveObject": {
+    "integer": 59,
+    "localType": 1027,
+    "name": "MoveObject"
+  },
+  "LevelObjectType.MusicElement": {
+    "integer": 64,
+    "localType": 1027,
+    "name": "MusicElement"
+  },
+  "LevelObjectType.NPC": {
+    "integer": 413,
+    "localType": 1027,
+    "name": "NPC"
+  },
+  "LevelObjectType.NoTeamIndexSpawnPoint": {
+    "integer": 55,
+    "localType": 1027,
+    "name": "NoTeamIndexSpawnPoint"
+  },
+  "LevelObjectType.Oildrum": {
+    "integer": 150,
+    "localType": 1027,
+    "name": "Oildrum"
+  },
+  "LevelObjectType.PointLight": {
+    "integer": 218,
+    "localType": 1027,
+    "name": "PointLight"
+  },
+  "LevelObjectType.PresentEffectGenerator": {
+    "integer": 169,
+    "localType": 1027,
+    "name": "PresentEffectGenerator"
+  },
+  "LevelObjectType.SpawnBox": {
+    "integer": 2510,
+    "localType": 1027,
+    "name": "SpawnBox"
+  },
+  "LevelObjectType.SpawnPos": {
+    "integer": 2500,
+    "localType": 1027,
+    "name": "SpawnPos"
+  },
+  "LevelObjectType.SphereTrigger": {
+    "integer": 280,
+    "localType": 1027,
+    "name": "SphereTrigger"
+  },
+  "LevelObjectType.SpotLight": {
+    "integer": 426,
+    "localType": 1027,
+    "name": "SpotLight"
+  },
+  "LevelObjectType.StropShelf": {
+    "integer": 207,
+    "localType": 1027,
+    "name": "StropShelf"
+  },
+  "LevelObjectType.SupplyBoxTrigger": {
+    "integer": 2506,
+    "localType": 1027,
+    "name": "SupplyBoxTrigger"
+  },
+  "LevelObjectType.TeleportDoor": {
+    "integer": 57,
+    "localType": 1027,
+    "name": "TeleportDoor"
+  },
+  "LevelObjectType.TextEntity": {
+    "integer": 244,
+    "localType": 1027,
+    "name": "TextEntity"
+  },
+  "LevelObjectType.TutuVehicle": {
+    "integer": 220,
+    "localType": 1027,
+    "name": "TutuVehicle"
+  },
+  "LevelObjectType.UGCMinisentry": {
+    "integer": 2507,
+    "localType": 1027,
+    "name": "UGCMinisentry"
+  },
+  "LevelObjectType.UnReplaceableTexVFX": {
+    "integer": 161,
+    "localType": 1027,
+    "name": "UnReplaceableTexVFX"
+  },
+  "LevelObjectType.VaultTrigger": {
+    "integer": 406,
+    "localType": 1027,
+    "name": "VaultTrigger"
+  },
+  "LevelObjectType.Vehicle": {
+    "integer": 56,
+    "localType": 1027,
+    "name": "Vehicle"
+  },
+  "LevelObjectType.VendingMachine": {
+    "integer": 61,
+    "localType": 1027,
+    "name": "VendingMachine"
+  },
+  "LevelObjectType.Wardrobe": {
+    "integer": 100,
+    "localType": 1027,
+    "name": "Wardrobe"
+  },
+  "LevelObjectType.WaterZone": {
+    "integer": 201,
+    "localType": 1027,
+    "name": "WaterZone"
+  },
+  "MonsterType.DrillZombie": {
+    "integer": 12,
+    "localType": 282,
+    "name": "DrillZombie"
+  },
+  "MonsterType.ExplosiveZombie": {
+    "integer": 6,
+    "localType": 282,
+    "name": "ExplosiveZombie"
+  },
+  "MonsterType.FlyBombBee": {
+    "integer": 21,
+    "localType": 282,
+    "name": "FlyBombBee"
+  },
+  "MonsterType.MrV": {
+    "integer": 10,
+    "localType": 282,
+    "name": "MrV"
+  },
+  "MonsterType.Regular": {
+    "integer": 18,
+    "localType": 282,
+    "name": "Regular"
+  },
+  "MonsterType.Samurai": {
+    "integer": 13,
+    "localType": 282,
+    "name": "Samurai"
+  },
+  "MonsterType.TankZombie": {
+    "integer": 11,
+    "localType": 282,
+    "name": "TankZombie"
+  },
+  "MonsterType.ThrowRedZombie": {
+    "integer": 9,
+    "localType": 282,
+    "name": "ThrowRedZombie"
+  },
+  "MonsterType.ThrowZombie": {
+    "integer": 5,
+    "localType": 282,
+    "name": "ThrowZombie"
+  },
+  "MonsterType.TyrantZombie": {
+    "integer": 8,
+    "localType": 282,
+    "name": "TyrantZombie"
+  },
+  "MonsterType.UGCAI": {
+    "integer": 18,
+    "localType": 282,
+    "name": "UGCAI"
+  },
+  "MonsterType.WoodCutZombie": {
+    "integer": 4,
+    "localType": 282,
+    "name": "WoodCutZombie"
+  },
+  "MonsterType.ZombieDragon": {
+    "integer": 23,
+    "localType": 282,
+    "name": "ZombieDragon"
+  },
+  "PresentEffectTextureType_Deprecated.Air": {
+    "isString": true,
+    "localType": 183,
+    "name": "Air",
+    "string": "VFX_Air_A"
+  },
+  "PresentEffectTextureType_Deprecated.Bubble": {
+    "isString": true,
+    "localType": 183,
+    "name": "Bubble",
+    "string": "VFX_Bubble001"
+  },
+  "PresentEffectTextureType_Deprecated.Circle": {
+    "isString": true,
+    "localType": 183,
+    "name": "Circle",
+    "string": "WS_VFX_Circle002_A"
+  },
+  "PresentEffectTextureType_Deprecated.Darkness": {
+    "isString": true,
+    "localType": 183,
+    "name": "Darkness",
+    "string": "VFX_Darkness_Trail001_BJ"
+  },
+  "PresentEffectTextureType_Deprecated.Feather": {
+    "isString": true,
+    "localType": 183,
+    "name": "Feather",
+    "string": "WS_VFX_Feather006_A"
+  },
+  "PresentEffectTextureType_Deprecated.Fire": {
+    "isString": true,
+    "localType": 183,
+    "name": "Fire",
+    "string": "WS_VFX_Fire001_A"
+  },
+  "PresentEffectTextureType_Deprecated.Flower": {
+    "isString": true,
+    "localType": 183,
+    "name": "Flower",
+    "string": "WS_VFX_Flower001_A"
+  },
+  "PresentEffectTextureType_Deprecated.Ghost": {
+    "isString": true,
+    "localType": 183,
+    "name": "Ghost",
+    "string": "VFX_Ghost001"
+  },
+  "PresentEffectTextureType_Deprecated.Gunfire": {
+    "isString": true,
+    "localType": 183,
+    "name": "Gunfire",
+    "string": "VFX_Gunfire001"
+  },
+  "PresentEffectTextureType_Deprecated.Lightning": {
+    "isString": true,
+    "localType": 183,
+    "name": "Lightning",
+    "string": "VFX_2X2_Lightning003_BJ"
+  },
+  "PresentEffectTextureType_Deprecated.Line": {
+    "isString": true,
+    "localType": 183,
+    "name": "Line",
+    "string": "VFX_Line001"
+  },
+  "PresentEffectTextureType_Deprecated.Liquid": {
+    "isString": true,
+    "localType": 183,
+    "name": "Liquid",
+    "string": "WS_VFX_Liquid011"
+  },
+  "SoundEffectType.Acceleration": {
+    "isString": true,
+    "localType": 378,
+    "name": "Acceleration",
+    "string": "SOUND_TELEPORTDOOR_EVENTSTART"
+  },
+  "SoundEffectType.Apparition": {
+    "isString": true,
+    "localType": 378,
+    "name": "Apparition",
+    "string": "SOUND_HYPE_MAX_LEVEL"
+  },
+  "SoundEffectType.BombIndication": {
+    "isString": true,
+    "localType": 378,
+    "name": "BombIndication",
+    "string": "SOUND_BOMB_TIME_start"
+  },
+  "SoundEffectType.Boom": {
+    "isString": true,
+    "localType": 378,
+    "name": "Boom",
+    "string": "SOUND_WS_KILL_ENEMY"
+  },
+  "SoundEffectType.Booyah": {
+    "isString": true,
+    "localType": 378,
+    "name": "Booyah",
+    "string": "SOUND_SFX_Rushingpets_UI_Victory"
+  },
+  "SoundEffectType.BulletHitting": {
+    "isString": true,
+    "localType": 378,
+    "name": "BulletHitting",
+    "string": "SOUND_WEAPON_WS_HIT"
+  },
+  "SoundEffectType.CasualGameBGM": {
+    "isString": true,
+    "localType": 378,
+    "name": "CasualGameBGM",
+    "string": "SOUND_GAMEOVER"
+  },
+  "SoundEffectType.CharacterAppears": {
+    "isString": true,
+    "localType": 378,
+    "name": "CharacterAppears",
+    "string": "SOUND_INFECTION_HUNTERROAR"
+  },
+  "SoundEffectType.Charge": {
+    "isString": true,
+    "localType": 378,
+    "name": "Charge",
+    "string": "SOUND_CATAPULT_CHARGE"
+  },
+  "SoundEffectType.Checkpoint": {
+    "isString": true,
+    "localType": 378,
+    "name": "Checkpoint",
+    "string": "SOUND_TRAINING_RACER_CHECKPOINT"
+  },
+  "SoundEffectType.Cheer": {
+    "isString": true,
+    "localType": 378,
+    "name": "Cheer",
+    "string": "SFX_TORTOISE_CHEER"
+  },
+  "SoundEffectType.Click": {
+    "isString": true,
+    "localType": 378,
+    "name": "Click",
+    "string": "SOUND_UI_CLICK_COMMON_TINY"
+  },
+  "SoundEffectType.Clicking": {
+    "isString": true,
+    "localType": 378,
+    "name": "Clicking",
+    "string": "SOUND_UI_CLICK_COMMON_DEFAULT"
+  },
+  "SoundEffectType.CoinGenerator": {
+    "isString": true,
+    "localType": 378,
+    "name": "CoinGenerator",
+    "string": "SOUND_UI_TOKENPICKUP"
+  },
+  "SoundEffectType.CountDownDiDi": {
+    "isString": true,
+    "localType": 378,
+    "name": "CountDownDiDi",
+    "string": "SOUND_INGAME_WAITINGCOUNTDOWN"
+  },
+  "SoundEffectType.Countdown": {
+    "isString": true,
+    "localType": 378,
+    "name": "Countdown",
+    "string": "SOUND_WS_COUNTDOWN"
+  },
+  "SoundEffectType.CountdownDengDeng": {
+    "isString": true,
+    "localType": 378,
+    "name": "CountdownDengDeng",
+    "string": "SOUND_SFX_Rushingpets_UI_Countdown"
+  },
+  "SoundEffectType.CountdownMechanical": {
+    "isString": true,
+    "localType": 378,
+    "name": "CountdownMechanical",
+    "string": "SOUND_UI_TRAINING_COUNTDOWN"
+  },
+  "SoundEffectType.CountdownWithinGame": {
+    "isString": true,
+    "localType": 378,
+    "name": "CountdownWithinGame",
+    "string": "SOUND_UI_WAITING_COUNT_DOWN"
+  },
+  "SoundEffectType.CrowCaw": {
+    "isString": true,
+    "localType": 378,
+    "name": "CrowCaw",
+    "string": "SOUND_AMBIENCE_BIRD"
+  },
+  "SoundEffectType.DangerAlarm": {
+    "isString": true,
+    "localType": 378,
+    "name": "DangerAlarm",
+    "string": "SOUND_ALARM_SHRINK_NORMAL"
+  },
+  "SoundEffectType.DangerVibrating": {
+    "isString": true,
+    "localType": 378,
+    "name": "DangerVibrating",
+    "string": "SOUND_SFX_UI_EnterFail"
+  },
+  "SoundEffectType.DisappearNotification": {
+    "isString": true,
+    "localType": 378,
+    "name": "DisappearNotification",
+    "string": "SOUND_TELEPORTDOOR_DISABLE"
+  },
+  "SoundEffectType.ElectricShock": {
+    "isString": true,
+    "localType": 378,
+    "name": "ElectricShock",
+    "string": "SOUND_FIST_RAMPAGE4_WHOOSH"
+  },
+  "SoundEffectType.ElectronicBGM": {
+    "isString": true,
+    "localType": 378,
+    "name": "ElectronicBGM",
+    "string": "SOUND_BGM_PET"
+  },
+  "SoundEffectType.EliminatedBoss": {
+    "isString": true,
+    "localType": 378,
+    "name": "EliminatedBoss",
+    "string": "SOUND_UI_KILLLEADER"
+  },
+  "SoundEffectType.EliminationNotification": {
+    "isString": true,
+    "localType": 378,
+    "name": "EliminationNotification",
+    "string": "SOUND_WS_KILL"
+  },
+  "SoundEffectType.EndBGM": {
+    "isString": true,
+    "localType": 378,
+    "name": "EndBGM",
+    "string": "SOUND_BGM_MODE_INFECTION_FINALPHASE"
+  },
+  "SoundEffectType.Explosion": {
+    "isString": true,
+    "localType": 378,
+    "name": "Explosion",
+    "string": "SOUND_UAV_EXPLODE"
+  },
+  "SoundEffectType.ExplosivePaintSkill": {
+    "isString": true,
+    "localType": 378,
+    "name": "ExplosivePaintSkill",
+    "string": "SOUND_WS_SKILL_BOMB"
+  },
+  "SoundEffectType.FallingStar": {
+    "isString": true,
+    "localType": 378,
+    "name": "FallingStar",
+    "string": "SOUND_METEOR"
+  },
+  "SoundEffectType.FinishingPoint": {
+    "isString": true,
+    "localType": 378,
+    "name": "FinishingPoint",
+    "string": "SOUND_SFX_Rushingpets_UI_Checkpoint"
+  },
+  "SoundEffectType.Football": {
+    "isString": true,
+    "localType": 378,
+    "name": "Football",
+    "string": "SOUND_FOOTBALL_BOUNCE"
+  },
+  "SoundEffectType.Forward": {
+    "isString": true,
+    "localType": 378,
+    "name": "Forward",
+    "string": "SOUND_SFX_Rushingpets_UI_Go"
+  },
+  "SoundEffectType.GameOver": {
+    "isString": true,
+    "localType": 378,
+    "name": "GameOver",
+    "string": "SOUND_WS_RESULTBANNER"
+  },
+  "SoundEffectType.GameStart": {
+    "isString": true,
+    "localType": 378,
+    "name": "GameStart",
+    "string": "SOUND_UI_SHOOTINGGAME_START"
+  },
+  "SoundEffectType.GearSwitchedOn": {
+    "isString": true,
+    "localType": 378,
+    "name": "GearSwitchedOn",
+    "string": "SOUND_CANNON_TURN"
+  },
+  "SoundEffectType.GentleClick": {
+    "isString": true,
+    "localType": 378,
+    "name": "GentleClick",
+    "string": "SOUND_USE_MESSAGEBOX"
+  },
+  "SoundEffectType.GentleTap": {
+    "isString": true,
+    "localType": 378,
+    "name": "GentleTap",
+    "string": "SOUND_USE_MESSAGEBOX"
+  },
+  "SoundEffectType.GetItem": {
+    "isString": true,
+    "localType": 378,
+    "name": "GetItem",
+    "string": "SOUND_WS_ITEM_GET"
+  },
+  "SoundEffectType.Gunfire": {
+    "isString": true,
+    "localType": 378,
+    "name": "Gunfire",
+    "string": "SOUND_MP5_FIRE"
+  },
+  "SoundEffectType.HeartBeat": {
+    "isString": true,
+    "localType": 378,
+    "name": "HeartBeat",
+    "string": "SOUND_PACEMAKER_HEARTBEAT"
+  },
+  "SoundEffectType.HitBlunt": {
+    "isString": true,
+    "localType": 378,
+    "name": "HitBlunt",
+    "string": "SOUND_ICEWALL_HIT"
+  },
+  "SoundEffectType.Horn": {
+    "isString": true,
+    "localType": 378,
+    "name": "Horn",
+    "string": "SOUND_UI_HORN"
+  },
+  "SoundEffectType.Horror": {
+    "isString": true,
+    "localType": 378,
+    "name": "Horror",
+    "string": "SOUND_EMOTE_GHOST_MOVE"
+  },
+  "SoundEffectType.InjuredFemale": {
+    "isString": true,
+    "localType": 378,
+    "name": "InjuredFemale",
+    "string": "SOUND_FEMALE_INJURED_SERIOUS01"
+  },
+  "SoundEffectType.InjuredMale": {
+    "isString": true,
+    "localType": 378,
+    "name": "InjuredMale",
+    "string": "SOUND_MALE_INJURED_SERIOUS01"
+  },
+  "SoundEffectType.InsectChirping": {
+    "isString": true,
+    "localType": 378,
+    "name": "InsectChirping",
+    "string": "SOUND_AMBIENCE_INSECTCRY"
+  },
+  "SoundEffectType.JoinGame": {
+    "isString": true,
+    "localType": 378,
+    "name": "JoinGame",
+    "string": "SOUND_PVE_JOIN"
+  },
+  "SoundEffectType.JoinedGameDull": {
+    "isString": true,
+    "localType": 378,
+    "name": "JoinedGameDull",
+    "string": "SOUND_SFX_GUILDWAR_JOIN"
+  },
+  "SoundEffectType.LaserSkill": {
+    "isString": true,
+    "localType": 378,
+    "name": "LaserSkill",
+    "string": "SOUND_WS_SKILL_METEORITE"
+  },
+  "SoundEffectType.LevelMaxed": {
+    "isString": true,
+    "localType": 378,
+    "name": "LevelMaxed",
+    "string": "SOUND_UI_FS_LEVELUP_FULL"
+  },
+  "SoundEffectType.LevelUp": {
+    "isString": true,
+    "localType": 378,
+    "name": "LevelUp",
+    "string": "SOUND_UI_FS_LEVELUP_DEFAULT"
+  },
+  "SoundEffectType.LevelUpDiscarded": {
+    "isString": true,
+    "localType": 378,
+    "name": "LevelUpDiscarded",
+    "string": "SOUND_PUMPKINSNATCH_RANKUP"
+  },
+  "SoundEffectType.Mechanical": {
+    "isString": true,
+    "localType": 378,
+    "name": "Mechanical",
+    "string": "SOUND_UI_MOTION_COMMON_PROGRESSLONG"
+  },
+  "SoundEffectType.MechanicalDeviceEcho": {
+    "isString": true,
+    "localType": 378,
+    "name": "MechanicalDeviceEcho",
+    "string": "SOUND_UI_Generator"
+  },
+  "SoundEffectType.MediumHeartbeat": {
+    "isString": true,
+    "localType": 378,
+    "name": "MediumHeartbeat",
+    "string": "SOUND_UI_NOTICE_PEEKABOO_HEARTBEAT_MEDIUM"
+  },
+  "SoundEffectType.MissionComplete": {
+    "isString": true,
+    "localType": 378,
+    "name": "MissionComplete",
+    "string": "SOUND_BOMB_SUCCESS"
+  },
+  "SoundEffectType.Mistake": {
+    "isString": true,
+    "localType": 378,
+    "name": "Mistake",
+    "string": "SOUND_SFX_Rushingpets_Pets_Drop"
+  },
+  "SoundEffectType.Monsters": {
+    "isString": true,
+    "localType": 378,
+    "name": "Monsters",
+    "string": "SOUND_ZOMBIE_FURY"
+  },
+  "SoundEffectType.Mosquito": {
+    "isString": true,
+    "localType": 378,
+    "name": "Mosquito",
+    "string": "SOUND_BUSH_CAMOUFLAGE_MOSQUITO"
+  },
+  "SoundEffectType.Movement": {
+    "isString": true,
+    "localType": 378,
+    "name": "Movement",
+    "string": "SOUND_WS_FOOTSTEP"
+  },
+  "SoundEffectType.NightChirps": {
+    "isString": true,
+    "localType": 378,
+    "name": "NightChirps",
+    "string": "SOUND_AMBIENCE_INSECTCRY"
+  },
+  "SoundEffectType.ObtainedCoins": {
+    "isString": true,
+    "localType": 378,
+    "name": "ObtainedCoins",
+    "string": "SOUND_UI_NOTICE_COMMON_COINS_ADD_02"
+  },
+  "SoundEffectType.ObtainedManyCoins": {
+    "isString": true,
+    "localType": 378,
+    "name": "ObtainedManyCoins",
+    "string": "SOUND_UI_NOTICE_COMMON_COINS_ADD_03"
+  },
+  "SoundEffectType.ObtainedSomeCoins": {
+    "isString": true,
+    "localType": 378,
+    "name": "ObtainedSomeCoins",
+    "string": "SOUND_UI_NOTICE_COMMON_COINS_ADD_01"
+  },
+  "SoundEffectType.OpeningBox": {
+    "isString": true,
+    "localType": 378,
+    "name": "OpeningBox",
+    "string": "SOUND_MYSTERY_BOX_PURCHASE"
+  },
+  "SoundEffectType.OpeningGuildSupply": {
+    "isString": true,
+    "localType": 378,
+    "name": "OpeningGuildSupply",
+    "string": "SOUND_SFX_UI_GUILDWELFARE_REDPOCKET"
+  },
+  "SoundEffectType.OpeningWarChest": {
+    "isString": true,
+    "localType": 378,
+    "name": "OpeningWarChest",
+    "string": "SOUND_UI_Warehouse_SAVE"
+  },
+  "SoundEffectType.PaintShieldSkill": {
+    "isString": true,
+    "localType": 378,
+    "name": "PaintShieldSkill",
+    "string": "SOUND_WS_SKILL_BLOODPOOL"
+  },
+  "SoundEffectType.PhaseStart": {
+    "isString": true,
+    "localType": 378,
+    "name": "PhaseStart",
+    "string": "SOUND_UI_SHOOTINGGAME_END"
+  },
+  "SoundEffectType.PoundingHeart": {
+    "isString": true,
+    "localType": 378,
+    "name": "PoundingHeart",
+    "string": "SOUND_UI_NOTICE_PEEKABOO_HEARTBEAT_FAST"
+  },
+  "SoundEffectType.PriorExplosion": {
+    "isString": true,
+    "localType": 378,
+    "name": "PriorExplosion",
+    "string": "SOUND_BOMB_TIME_END"
+  },
+  "SoundEffectType.RankDown": {
+    "isString": true,
+    "localType": 378,
+    "name": "RankDown",
+    "string": "SOUND_PUMPKINSNATCH_RANKDOWN"
+  },
+  "SoundEffectType.Reaction": {
+    "isString": true,
+    "localType": 378,
+    "name": "Reaction",
+    "string": "SOUND_ING_CHAT_TACTICS"
+  },
+  "SoundEffectType.Reminder": {
+    "isString": true,
+    "localType": 378,
+    "name": "Reminder",
+    "string": "SOUND_SHRINK_MESSAGEBOX"
+  },
+  "SoundEffectType.RepairEquip": {
+    "isString": true,
+    "localType": 378,
+    "name": "RepairEquip",
+    "string": "SOUND_USE_ARMORTOOL"
+  },
+  "SoundEffectType.RushTime": {
+    "isString": true,
+    "localType": 378,
+    "name": "RushTime",
+    "string": "SOUND_UI_NOTICE_PEEKABOO_FEVERTIME"
+  },
+  "SoundEffectType.SharpMechanical": {
+    "isString": true,
+    "localType": 378,
+    "name": "SharpMechanical",
+    "string": "SOUND_GAMEOPENING_TYPEWRITER"
+  },
+  "SoundEffectType.SkillChargingComplete": {
+    "isString": true,
+    "localType": 378,
+    "name": "SkillChargingComplete",
+    "string": "SOUND_ACTIVESKILLREADY"
+  },
+  "SoundEffectType.SkillRecover": {
+    "isString": true,
+    "localType": 378,
+    "name": "SkillRecover",
+    "string": "SOUND_ACTIVESKILLREADY"
+  },
+  "SoundEffectType.SlowHeartbeat": {
+    "isString": true,
+    "localType": 378,
+    "name": "SlowHeartbeat",
+    "string": "SOUND_UI_NOTICE_PEEKABOO_HEARTBEAT_SLOW"
+  },
+  "SoundEffectType.SpecialFiringSound": {
+    "isString": true,
+    "localType": 378,
+    "name": "SpecialFiringSound",
+    "string": "SOUND_WEAPON_WS_FIRE"
+  },
+  "SoundEffectType.Step": {
+    "isString": true,
+    "localType": 378,
+    "name": "Step",
+    "string": "SOUND_ZombieTank_Walk01"
+  },
+  "SoundEffectType.StepTrigger": {
+    "isString": true,
+    "localType": 378,
+    "name": "StepTrigger",
+    "string": "SOUND_VEHICLE_AIRSHIP_BOX_OPEN"
+  },
+  "SoundEffectType.SuccessfulHit": {
+    "isString": true,
+    "localType": 378,
+    "name": "SuccessfulHit",
+    "string": "SFX_REAPER_LIGHTATTACK"
+  },
+  "SoundEffectType.SupplyBox": {
+    "isString": true,
+    "localType": 378,
+    "name": "SupplyBox",
+    "string": "SOUND_AIR_DROP_PLANE_NORMAL "
+  },
+  "SoundEffectType.SurpriseFind": {
+    "isString": true,
+    "localType": 378,
+    "name": "SurpriseFind",
+    "string": "SOUND_GUNSHOW_AWM_Butterfly"
+  },
+  "SoundEffectType.TUNG": {
+    "isString": true,
+    "localType": 378,
+    "name": "TUNG",
+    "string": "SOUND_TUNG_VOICE_ITEM_01_EN"
+  },
+  "SoundEffectType.Tap": {
+    "isString": true,
+    "localType": 378,
+    "name": "Tap",
+    "string": "SOUND_UI_CLICK_COMMON_TINY"
+  },
+  "SoundEffectType.TappingButton": {
+    "isString": true,
+    "localType": 378,
+    "name": "TappingButton",
+    "string": "SOUND_PETSTAR_SKILL_BUTTONUI_01"
+  },
+  "SoundEffectType.TappingDisabledButton": {
+    "isString": true,
+    "localType": 378,
+    "name": "TappingDisabledButton",
+    "string": "SOUND_UI_SKILL_UNAVAILABLE"
+  },
+  "SoundEffectType.Teleport": {
+    "isString": true,
+    "localType": 378,
+    "name": "Teleport",
+    "string": "SOUND_FIST_METEORITE_WHOOSH"
+  },
+  "SoundEffectType.TeleportCorrect": {
+    "isString": true,
+    "localType": 378,
+    "name": "TeleportCorrect",
+    "string": "SOUND_PREVIEW_M60_FOXMIKO"
+  },
+  "SoundEffectType.TeleportWrong": {
+    "isString": true,
+    "localType": 378,
+    "name": "TeleportWrong",
+    "string": "SOUND_ITEM_BEACONING_DISAPPER"
+  },
+  "SoundEffectType.TipsSound": {
+    "isString": true,
+    "localType": 378,
+    "name": "TipsSound",
+    "string": "SOUND_TIPS_ANNOUNCE"
+  },
+  "SoundEffectType.Transformation": {
+    "isString": true,
+    "localType": 378,
+    "name": "Transformation",
+    "string": "SOUND_UI_NOTICE_PEEKABOO_TRANSFORM"
+  },
+  "SoundEffectType.Triggers": {
+    "isString": true,
+    "localType": 378,
+    "name": "Triggers",
+    "string": "SOUND_TELEPORTDOOR_STARTUSE"
+  },
+  "SoundEffectType.UIFinish": {
+    "isString": true,
+    "localType": 378,
+    "name": "UIFinish",
+    "string": "SOUND_SFX_Rushingpets_UI_Finish"
+  },
+  "SoundEffectType.UITap": {
+    "isString": true,
+    "localType": 378,
+    "name": "UITap",
+    "string": "SOUND_UI_CLICK_COMMON_DEFAULT"
+  },
+  "SoundEffectType.VisualEffects": {
+    "isString": true,
+    "localType": 378,
+    "name": "VisualEffects",
+    "string": "SOUND_TELEPORTDOOR_LOOP"
+  },
+  "SoundEffectType.Whistle": {
+    "isString": true,
+    "localType": 378,
+    "name": "Whistle",
+    "string": "SOUND_SFX_Rushingpets_UI_Defeat"
+  },
+  "SoundEffectType.Zombies": {
+    "isString": true,
+    "localType": 378,
+    "name": "Zombies",
+    "string": "SOUND_ZOMBIE_FURY"
+  },
+  "SoundEffects.Acceleration": {
+    "isString": true,
+    "localType": 378,
+    "name": "Acceleration",
+    "string": "SOUND_TELEPORTDOOR_EVENTSTART"
+  },
+  "SoundEffects.Apparition": {
+    "isString": true,
+    "localType": 378,
+    "name": "Apparition",
+    "string": "SOUND_HYPE_MAX_LEVEL"
+  },
+  "SoundEffects.BombIndication": {
+    "isString": true,
+    "localType": 378,
+    "name": "BombIndication",
+    "string": "SOUND_BOMB_TIME_start"
+  },
+  "SoundEffects.Boom": {
+    "isString": true,
+    "localType": 378,
+    "name": "Boom",
+    "string": "SOUND_WS_KILL_ENEMY"
+  },
+  "SoundEffects.Booyah": {
+    "isString": true,
+    "localType": 378,
+    "name": "Booyah",
+    "string": "SOUND_SFX_Rushingpets_UI_Victory"
+  },
+  "SoundEffects.BulletHitting": {
+    "isString": true,
+    "localType": 378,
+    "name": "BulletHitting",
+    "string": "SOUND_WEAPON_WS_HIT"
+  },
+  "SoundEffects.CasualGameBGM": {
+    "isString": true,
+    "localType": 378,
+    "name": "CasualGameBGM",
+    "string": "SOUND_GAMEOVER"
+  },
+  "SoundEffects.CharacterAppears": {
+    "isString": true,
+    "localType": 378,
+    "name": "CharacterAppears",
+    "string": "SOUND_INFECTION_HUNTERROAR"
+  },
+  "SoundEffects.Charge": {
+    "isString": true,
+    "localType": 378,
+    "name": "Charge",
+    "string": "SOUND_CATAPULT_CHARGE"
+  },
+  "SoundEffects.Checkpoint": {
+    "isString": true,
+    "localType": 378,
+    "name": "Checkpoint",
+    "string": "SOUND_TRAINING_RACER_CHECKPOINT"
+  },
+  "SoundEffects.Cheer": {
+    "isString": true,
+    "localType": 378,
+    "name": "Cheer",
+    "string": "SFX_TORTOISE_CHEER"
+  },
+  "SoundEffects.Click": {
+    "isString": true,
+    "localType": 378,
+    "name": "Click",
+    "string": "SOUND_UI_CLICK_COMMON_TINY"
+  },
+  "SoundEffects.Clicking": {
+    "isString": true,
+    "localType": 378,
+    "name": "Clicking",
+    "string": "SOUND_UI_CLICK_COMMON_DEFAULT"
+  },
+  "SoundEffects.CoinGenerator": {
+    "isString": true,
+    "localType": 378,
+    "name": "CoinGenerator",
+    "string": "SOUND_UI_TOKENPICKUP"
+  },
+  "SoundEffects.CountDownDiDi": {
+    "isString": true,
+    "localType": 378,
+    "name": "CountDownDiDi",
+    "string": "SOUND_INGAME_WAITINGCOUNTDOWN"
+  },
+  "SoundEffects.Countdown": {
+    "isString": true,
+    "localType": 378,
+    "name": "Countdown",
+    "string": "SOUND_WS_COUNTDOWN"
+  },
+  "SoundEffects.CountdownDengDeng": {
+    "isString": true,
+    "localType": 378,
+    "name": "CountdownDengDeng",
+    "string": "SOUND_SFX_Rushingpets_UI_Countdown"
+  },
+  "SoundEffects.CountdownMechanical": {
+    "isString": true,
+    "localType": 378,
+    "name": "CountdownMechanical",
+    "string": "SOUND_UI_TRAINING_COUNTDOWN"
+  },
+  "SoundEffects.CountdownWithinGame": {
+    "isString": true,
+    "localType": 378,
+    "name": "CountdownWithinGame",
+    "string": "SOUND_UI_WAITING_COUNT_DOWN"
+  },
+  "SoundEffects.CrowCaw": {
+    "isString": true,
+    "localType": 378,
+    "name": "CrowCaw",
+    "string": "SOUND_AMBIENCE_BIRD"
+  },
+  "SoundEffects.DangerAlarm": {
+    "isString": true,
+    "localType": 378,
+    "name": "DangerAlarm",
+    "string": "SOUND_ALARM_SHRINK_NORMAL"
+  },
+  "SoundEffects.DangerVibrating": {
+    "isString": true,
+    "localType": 378,
+    "name": "DangerVibrating",
+    "string": "SOUND_SFX_UI_EnterFail"
+  },
+  "SoundEffects.DisappearNotification": {
+    "isString": true,
+    "localType": 378,
+    "name": "DisappearNotification",
+    "string": "SOUND_TELEPORTDOOR_DISABLE"
+  },
+  "SoundEffects.ElectricShock": {
+    "isString": true,
+    "localType": 378,
+    "name": "ElectricShock",
+    "string": "SOUND_FIST_RAMPAGE4_WHOOSH"
+  },
+  "SoundEffects.ElectronicBGM": {
+    "isString": true,
+    "localType": 378,
+    "name": "ElectronicBGM",
+    "string": "SOUND_BGM_PET"
+  },
+  "SoundEffects.EliminatedBoss": {
+    "isString": true,
+    "localType": 378,
+    "name": "EliminatedBoss",
+    "string": "SOUND_UI_KILLLEADER"
+  },
+  "SoundEffects.EliminationNotification": {
+    "isString": true,
+    "localType": 378,
+    "name": "EliminationNotification",
+    "string": "SOUND_WS_KILL"
+  },
+  "SoundEffects.EndBGM": {
+    "isString": true,
+    "localType": 378,
+    "name": "EndBGM",
+    "string": "SOUND_BGM_MODE_INFECTION_FINALPHASE"
+  },
+  "SoundEffects.Explosion": {
+    "isString": true,
+    "localType": 378,
+    "name": "Explosion",
+    "string": "SOUND_UAV_EXPLODE"
+  },
+  "SoundEffects.ExplosivePaintSkill": {
+    "isString": true,
+    "localType": 378,
+    "name": "ExplosivePaintSkill",
+    "string": "SOUND_WS_SKILL_BOMB"
+  },
+  "SoundEffects.FallingStar": {
+    "isString": true,
+    "localType": 378,
+    "name": "FallingStar",
+    "string": "SOUND_METEOR"
+  },
+  "SoundEffects.FinishingPoint": {
+    "isString": true,
+    "localType": 378,
+    "name": "FinishingPoint",
+    "string": "SOUND_SFX_Rushingpets_UI_Checkpoint"
+  },
+  "SoundEffects.Football": {
+    "isString": true,
+    "localType": 378,
+    "name": "Football",
+    "string": "SOUND_FOOTBALL_BOUNCE"
+  },
+  "SoundEffects.Forward": {
+    "isString": true,
+    "localType": 378,
+    "name": "Forward",
+    "string": "SOUND_SFX_Rushingpets_UI_Go"
+  },
+  "SoundEffects.GameOver": {
+    "isString": true,
+    "localType": 378,
+    "name": "GameOver",
+    "string": "SOUND_WS_RESULTBANNER"
+  },
+  "SoundEffects.GameStart": {
+    "isString": true,
+    "localType": 378,
+    "name": "GameStart",
+    "string": "SOUND_UI_SHOOTINGGAME_START"
+  },
+  "SoundEffects.GearSwitchedOn": {
+    "isString": true,
+    "localType": 378,
+    "name": "GearSwitchedOn",
+    "string": "SOUND_CANNON_TURN"
+  },
+  "SoundEffects.GentleClick": {
+    "isString": true,
+    "localType": 378,
+    "name": "GentleClick",
+    "string": "SOUND_USE_MESSAGEBOX"
+  },
+  "SoundEffects.GentleTap": {
+    "isString": true,
+    "localType": 378,
+    "name": "GentleTap",
+    "string": "SOUND_USE_MESSAGEBOX"
+  },
+  "SoundEffects.GetItem": {
+    "isString": true,
+    "localType": 378,
+    "name": "GetItem",
+    "string": "SOUND_WS_ITEM_GET"
+  },
+  "SoundEffects.Gunfire": {
+    "isString": true,
+    "localType": 378,
+    "name": "Gunfire",
+    "string": "SOUND_MP5_FIRE"
+  },
+  "SoundEffects.HeartBeat": {
+    "isString": true,
+    "localType": 378,
+    "name": "HeartBeat",
+    "string": "SOUND_PACEMAKER_HEARTBEAT"
+  },
+  "SoundEffects.HitBlunt": {
+    "isString": true,
+    "localType": 378,
+    "name": "HitBlunt",
+    "string": "SOUND_ICEWALL_HIT"
+  },
+  "SoundEffects.Horn": {
+    "isString": true,
+    "localType": 378,
+    "name": "Horn",
+    "string": "SOUND_UI_HORN"
+  },
+  "SoundEffects.Horror": {
+    "isString": true,
+    "localType": 378,
+    "name": "Horror",
+    "string": "SOUND_EMOTE_GHOST_MOVE"
+  },
+  "SoundEffects.InjuredFemale": {
+    "isString": true,
+    "localType": 378,
+    "name": "InjuredFemale",
+    "string": "SOUND_FEMALE_INJURED_SERIOUS01"
+  },
+  "SoundEffects.InjuredMale": {
+    "isString": true,
+    "localType": 378,
+    "name": "InjuredMale",
+    "string": "SOUND_MALE_INJURED_SERIOUS01"
+  },
+  "SoundEffects.InsectChirping": {
+    "isString": true,
+    "localType": 378,
+    "name": "InsectChirping",
+    "string": "SOUND_AMBIENCE_INSECTCRY"
+  },
+  "SoundEffects.JoinGame": {
+    "isString": true,
+    "localType": 378,
+    "name": "JoinGame",
+    "string": "SOUND_PVE_JOIN"
+  },
+  "SoundEffects.JoinedGameDull": {
+    "isString": true,
+    "localType": 378,
+    "name": "JoinedGameDull",
+    "string": "SOUND_SFX_GUILDWAR_JOIN"
+  },
+  "SoundEffects.LaserSkill": {
+    "isString": true,
+    "localType": 378,
+    "name": "LaserSkill",
+    "string": "SOUND_WS_SKILL_METEORITE"
+  },
+  "SoundEffects.LevelMaxed": {
+    "isString": true,
+    "localType": 378,
+    "name": "LevelMaxed",
+    "string": "SOUND_UI_FS_LEVELUP_FULL"
+  },
+  "SoundEffects.LevelUp": {
+    "isString": true,
+    "localType": 378,
+    "name": "LevelUp",
+    "string": "SOUND_UI_FS_LEVELUP_DEFAULT"
+  },
+  "SoundEffects.LevelUpDiscarded": {
+    "isString": true,
+    "localType": 378,
+    "name": "LevelUpDiscarded",
+    "string": "SOUND_PUMPKINSNATCH_RANKUP"
+  },
+  "SoundEffects.Mechanical": {
+    "isString": true,
+    "localType": 378,
+    "name": "Mechanical",
+    "string": "SOUND_UI_MOTION_COMMON_PROGRESSLONG"
+  },
+  "SoundEffects.MechanicalDeviceEcho": {
+    "isString": true,
+    "localType": 378,
+    "name": "MechanicalDeviceEcho",
+    "string": "SOUND_UI_Generator"
+  },
+  "SoundEffects.MediumHeartbeat": {
+    "isString": true,
+    "localType": 378,
+    "name": "MediumHeartbeat",
+    "string": "SOUND_UI_NOTICE_PEEKABOO_HEARTBEAT_MEDIUM"
+  },
+  "SoundEffects.MissionComplete": {
+    "isString": true,
+    "localType": 378,
+    "name": "MissionComplete",
+    "string": "SOUND_BOMB_SUCCESS"
+  },
+  "SoundEffects.Mistake": {
+    "isString": true,
+    "localType": 378,
+    "name": "Mistake",
+    "string": "SOUND_SFX_Rushingpets_Pets_Drop"
+  },
+  "SoundEffects.Monsters": {
+    "isString": true,
+    "localType": 378,
+    "name": "Monsters",
+    "string": "SOUND_ZOMBIE_FURY"
+  },
+  "SoundEffects.Mosquito": {
+    "isString": true,
+    "localType": 378,
+    "name": "Mosquito",
+    "string": "SOUND_BUSH_CAMOUFLAGE_MOSQUITO"
+  },
+  "SoundEffects.Movement": {
+    "isString": true,
+    "localType": 378,
+    "name": "Movement",
+    "string": "SOUND_WS_FOOTSTEP"
+  },
+  "SoundEffects.NightChirps": {
+    "isString": true,
+    "localType": 378,
+    "name": "NightChirps",
+    "string": "SOUND_AMBIENCE_INSECTCRY"
+  },
+  "SoundEffects.ObtainedCoins": {
+    "isString": true,
+    "localType": 378,
+    "name": "ObtainedCoins",
+    "string": "SOUND_UI_NOTICE_COMMON_COINS_ADD_02"
+  },
+  "SoundEffects.ObtainedManyCoins": {
+    "isString": true,
+    "localType": 378,
+    "name": "ObtainedManyCoins",
+    "string": "SOUND_UI_NOTICE_COMMON_COINS_ADD_03"
+  },
+  "SoundEffects.ObtainedSomeCoins": {
+    "isString": true,
+    "localType": 378,
+    "name": "ObtainedSomeCoins",
+    "string": "SOUND_UI_NOTICE_COMMON_COINS_ADD_01"
+  },
+  "SoundEffects.OpeningBox": {
+    "isString": true,
+    "localType": 378,
+    "name": "OpeningBox",
+    "string": "SOUND_MYSTERY_BOX_PURCHASE"
+  },
+  "SoundEffects.OpeningGuildSupply": {
+    "isString": true,
+    "localType": 378,
+    "name": "OpeningGuildSupply",
+    "string": "SOUND_SFX_UI_GUILDWELFARE_REDPOCKET"
+  },
+  "SoundEffects.OpeningWarChest": {
+    "isString": true,
+    "localType": 378,
+    "name": "OpeningWarChest",
+    "string": "SOUND_UI_Warehouse_SAVE"
+  },
+  "SoundEffects.PaintShieldSkill": {
+    "isString": true,
+    "localType": 378,
+    "name": "PaintShieldSkill",
+    "string": "SOUND_WS_SKILL_BLOODPOOL"
+  },
+  "SoundEffects.PhaseStart": {
+    "isString": true,
+    "localType": 378,
+    "name": "PhaseStart",
+    "string": "SOUND_UI_SHOOTINGGAME_END"
+  },
+  "SoundEffects.PoundingHeart": {
+    "isString": true,
+    "localType": 378,
+    "name": "PoundingHeart",
+    "string": "SOUND_UI_NOTICE_PEEKABOO_HEARTBEAT_FAST"
+  },
+  "SoundEffects.PriorExplosion": {
+    "isString": true,
+    "localType": 378,
+    "name": "PriorExplosion",
+    "string": "SOUND_BOMB_TIME_END"
+  },
+  "SoundEffects.RankDown": {
+    "isString": true,
+    "localType": 378,
+    "name": "RankDown",
+    "string": "SOUND_PUMPKINSNATCH_RANKDOWN"
+  },
+  "SoundEffects.Reaction": {
+    "isString": true,
+    "localType": 378,
+    "name": "Reaction",
+    "string": "SOUND_ING_CHAT_TACTICS"
+  },
+  "SoundEffects.Reminder": {
+    "isString": true,
+    "localType": 378,
+    "name": "Reminder",
+    "string": "SOUND_SHRINK_MESSAGEBOX"
+  },
+  "SoundEffects.RepairEquip": {
+    "isString": true,
+    "localType": 378,
+    "name": "RepairEquip",
+    "string": "SOUND_USE_ARMORTOOL"
+  },
+  "SoundEffects.RushTime": {
+    "isString": true,
+    "localType": 378,
+    "name": "RushTime",
+    "string": "SOUND_UI_NOTICE_PEEKABOO_FEVERTIME"
+  },
+  "SoundEffects.SharpMechanical": {
+    "isString": true,
+    "localType": 378,
+    "name": "SharpMechanical",
+    "string": "SOUND_GAMEOPENING_TYPEWRITER"
+  },
+  "SoundEffects.SkillChargingComplete": {
+    "isString": true,
+    "localType": 378,
+    "name": "SkillChargingComplete",
+    "string": "SOUND_ACTIVESKILLREADY"
+  },
+  "SoundEffects.SkillRecover": {
+    "isString": true,
+    "localType": 378,
+    "name": "SkillRecover",
+    "string": "SOUND_ACTIVESKILLREADY"
+  },
+  "SoundEffects.SlowHeartbeat": {
+    "isString": true,
+    "localType": 378,
+    "name": "SlowHeartbeat",
+    "string": "SOUND_UI_NOTICE_PEEKABOO_HEARTBEAT_SLOW"
+  },
+  "SoundEffects.SpecialFiringSound": {
+    "isString": true,
+    "localType": 378,
+    "name": "SpecialFiringSound",
+    "string": "SOUND_WEAPON_WS_FIRE"
+  },
+  "SoundEffects.Step": {
+    "isString": true,
+    "localType": 378,
+    "name": "Step",
+    "string": "SOUND_ZombieTank_Walk01"
+  },
+  "SoundEffects.StepTrigger": {
+    "isString": true,
+    "localType": 378,
+    "name": "StepTrigger",
+    "string": "SOUND_VEHICLE_AIRSHIP_BOX_OPEN"
+  },
+  "SoundEffects.SuccessfulHit": {
+    "isString": true,
+    "localType": 378,
+    "name": "SuccessfulHit",
+    "string": "SFX_REAPER_LIGHTATTACK"
+  },
+  "SoundEffects.SupplyBox": {
+    "isString": true,
+    "localType": 378,
+    "name": "SupplyBox",
+    "string": "SOUND_AIR_DROP_PLANE_NORMAL "
+  },
+  "SoundEffects.SurpriseFind": {
+    "isString": true,
+    "localType": 378,
+    "name": "SurpriseFind",
+    "string": "SOUND_GUNSHOW_AWM_Butterfly"
+  },
+  "SoundEffects.TUNG": {
+    "isString": true,
+    "localType": 378,
+    "name": "TUNG",
+    "string": "SOUND_TUNG_VOICE_ITEM_01_EN"
+  },
+  "SoundEffects.Tap": {
+    "isString": true,
+    "localType": 378,
+    "name": "Tap",
+    "string": "SOUND_UI_CLICK_COMMON_TINY"
+  },
+  "SoundEffects.TappingButton": {
+    "isString": true,
+    "localType": 378,
+    "name": "TappingButton",
+    "string": "SOUND_PETSTAR_SKILL_BUTTONUI_01"
+  },
+  "SoundEffects.TappingDisabledButton": {
+    "isString": true,
+    "localType": 378,
+    "name": "TappingDisabledButton",
+    "string": "SOUND_UI_SKILL_UNAVAILABLE"
+  },
+  "SoundEffects.Teleport": {
+    "isString": true,
+    "localType": 378,
+    "name": "Teleport",
+    "string": "SOUND_FIST_METEORITE_WHOOSH"
+  },
+  "SoundEffects.TeleportCorrect": {
+    "isString": true,
+    "localType": 378,
+    "name": "TeleportCorrect",
+    "string": "SOUND_PREVIEW_M60_FOXMIKO"
+  },
+  "SoundEffects.TeleportWrong": {
+    "isString": true,
+    "localType": 378,
+    "name": "TeleportWrong",
+    "string": "SOUND_ITEM_BEACONING_DISAPPER"
+  },
+  "SoundEffects.TipsSound": {
+    "isString": true,
+    "localType": 378,
+    "name": "TipsSound",
+    "string": "SOUND_TIPS_ANNOUNCE"
+  },
+  "SoundEffects.Transformation": {
+    "isString": true,
+    "localType": 378,
+    "name": "Transformation",
+    "string": "SOUND_UI_NOTICE_PEEKABOO_TRANSFORM"
+  },
+  "SoundEffects.Triggers": {
+    "isString": true,
+    "localType": 378,
+    "name": "Triggers",
+    "string": "SOUND_TELEPORTDOOR_STARTUSE"
+  },
+  "SoundEffects.UIFinish": {
+    "isString": true,
+    "localType": 378,
+    "name": "UIFinish",
+    "string": "SOUND_SFX_Rushingpets_UI_Finish"
+  },
+  "SoundEffects.UITap": {
+    "isString": true,
+    "localType": 378,
+    "name": "UITap",
+    "string": "SOUND_UI_CLICK_COMMON_DEFAULT"
+  },
+  "SoundEffects.VisualEffects": {
+    "isString": true,
+    "localType": 378,
+    "name": "VisualEffects",
+    "string": "SOUND_TELEPORTDOOR_LOOP"
+  },
+  "SoundEffects.Whistle": {
+    "isString": true,
+    "localType": 378,
+    "name": "Whistle",
+    "string": "SOUND_SFX_Rushingpets_UI_Defeat"
+  },
+  "SoundEffects.Zombies": {
+    "isString": true,
+    "localType": 378,
+    "name": "Zombies",
+    "string": "SOUND_ZOMBIE_FURY"
+  },
+  "SpecialItemIDType.IceWallMaker": {
+    "integer": 1299,
+    "localType": 264,
+    "name": "IceWallMaker"
+  },
+  "TextureType.Bamboo": {
+    "isString": true,
+    "localType": 183,
+    "name": "Bamboo",
+    "string": "SceneEdit_Cube_Texture_Bamboo_01"
+  },
+  "TextureType.BambooA": {
+    "isString": true,
+    "localType": 183,
+    "name": "BambooA",
+    "string": "SceneEdit_Cube_Texture_Bamboo_01"
+  },
+  "TextureType.Block": {
+    "isString": true,
+    "localType": 183,
+    "name": "Block",
+    "string": "SceneEdit_Cube_frame_Texture_01"
+  },
+  "TextureType.Brick": {
+    "isString": true,
+    "localType": 183,
+    "name": "Brick",
+    "string": "SceneEdit_Cube_Texture_Bricks"
+  },
+  "TextureType.BrickA": {
+    "isString": true,
+    "localType": 183,
+    "name": "BrickA",
+    "string": "SceneEdit_Cube_Texture_Bricks"
+  },
+  "TextureType.BrickB": {
+    "isString": true,
+    "localType": 183,
+    "name": "BrickB",
+    "string": "SceneEdit_Cube_Texture_Wall_01"
+  },
+  "TextureType.BrickC": {
+    "isString": true,
+    "localType": 183,
+    "name": "BrickC",
+    "string": "SceneEdit_Cube_Texture_Wall_02"
+  },
+  "TextureType.BrickWall": {
+    "isString": true,
+    "localType": 183,
+    "name": "BrickWall",
+    "string": "SceneEdit_Cube_Texture_Wall_02"
+  },
+  "TextureType.Cement": {
+    "isString": true,
+    "localType": 183,
+    "name": "Cement",
+    "string": "SceneEdit_Cube_Texture_Cement_01"
+  },
+  "TextureType.CementA": {
+    "isString": true,
+    "localType": 183,
+    "name": "CementA",
+    "string": "SceneEdit_Cube_Texture_Cement_01"
+  },
+  "TextureType.Clear": {
+    "isString": true,
+    "localType": 183,
+    "name": "Clear",
+    "string": "SceneEdit_Cube_Clear"
+  },
+  "TextureType.Container": {
+    "isString": true,
+    "localType": 183,
+    "name": "Container",
+    "string": "SceneEdit_Cube_Texture_Container_01"
+  },
+  "TextureType.ContainerA": {
+    "isString": true,
+    "localType": 183,
+    "name": "ContainerA",
+    "string": "SceneEdit_Cube_Texture_Container_01"
+  },
+  "TextureType.Grassland": {
+    "isString": true,
+    "localType": 183,
+    "name": "Grassland",
+    "string": "SceneEdit_Cube_Texture_Grassland_01"
+  },
+  "TextureType.Ice": {
+    "isString": true,
+    "localType": 183,
+    "name": "Ice",
+    "string": "SceneEdit_Cube_Texture_Ice_01"
+  },
+  "TextureType.IceA": {
+    "isString": true,
+    "localType": 183,
+    "name": "IceA",
+    "string": "SceneEdit_Cube_Texture_Ice_01"
+  },
+  "TextureType.LawnA": {
+    "isString": true,
+    "localType": 183,
+    "name": "LawnA",
+    "string": "SceneEdit_Cube_Texture_Grassland_01"
+  },
+  "TextureType.LawnB": {
+    "isString": true,
+    "localType": 183,
+    "name": "LawnB",
+    "string": "SceneEdit_Cube_Texture_Grassland_02"
+  },
+  "TextureType.Magma": {
+    "isString": true,
+    "localType": 183,
+    "name": "Magma",
+    "string": "SceneEdit_Cube_Texture_Magma_01"
+  },
+  "TextureType.MagmaA": {
+    "isString": true,
+    "localType": 183,
+    "name": "MagmaA",
+    "string": "SceneEdit_Cube_Texture_Magma_01"
+  },
+  "TextureType.PlayGround": {
+    "isString": true,
+    "localType": 183,
+    "name": "PlayGround",
+    "string": "SceneEdit_Cube_Texture_Grassland_02"
+  },
+  "TextureType.Sand": {
+    "isString": true,
+    "localType": 183,
+    "name": "Sand",
+    "string": "SceneEdit_Cube_Texture_Sand_01"
+  },
+  "TextureType.SandA": {
+    "isString": true,
+    "localType": 183,
+    "name": "SandA",
+    "string": "SceneEdit_Cube_Texture_Sand_01"
+  },
+  "TextureType.Snow": {
+    "isString": true,
+    "localType": 183,
+    "name": "Snow",
+    "string": "SceneEdit_Cube_Texture_Snow_01"
+  },
+  "TextureType.SnowA": {
+    "isString": true,
+    "localType": 183,
+    "name": "SnowA",
+    "string": "SceneEdit_Cube_Texture_Snow_01"
+  },
+  "TextureType.Stone": {
+    "isString": true,
+    "localType": 183,
+    "name": "Stone",
+    "string": "SceneEdit_Cube_Texture_Stone_01"
+  },
+  "TextureType.StoneA": {
+    "isString": true,
+    "localType": 183,
+    "name": "StoneA",
+    "string": "SceneEdit_Cube_Texture_Stone_01"
+  },
+  "TextureType.TableCloth": {
+    "isString": true,
+    "localType": 183,
+    "name": "TableCloth",
+    "string": "SceneEdit_Cube_frame_Texture_02"
+  },
+  "TextureType.TableCover": {
+    "isString": true,
+    "localType": 183,
+    "name": "TableCover",
+    "string": "SceneEdit_Cube_frame_Texture_03"
+  },
+  "TextureType.TileA": {
+    "isString": true,
+    "localType": 183,
+    "name": "TileA",
+    "string": "SceneEdit_Cube_frame_Texture_01"
+  },
+  "TextureType.TileB": {
+    "isString": true,
+    "localType": 183,
+    "name": "TileB",
+    "string": "SceneEdit_Cube_frame_Texture_02"
+  },
+  "TextureType.TileC": {
+    "isString": true,
+    "localType": 183,
+    "name": "TileC",
+    "string": "SceneEdit_Cube_frame_Texture_03"
+  },
+  "TextureType.Wall": {
+    "isString": true,
+    "localType": 183,
+    "name": "Wall",
+    "string": "SceneEdit_Cube_Texture_Wall_01"
+  },
+  "TextureType.Wood": {
+    "isString": true,
+    "localType": 183,
+    "name": "Wood",
+    "string": "SceneEdit_Cube_Texture_Wood_01"
+  },
+  "TextureType.WoodA": {
+    "isString": true,
+    "localType": 183,
+    "name": "WoodA",
+    "string": "SceneEdit_Cube_Texture_Wood_01"
+  },
+  "VFXType.Ammo": {
+    "isString": true,
+    "localType": 380,
+    "name": "Ammo",
+    "string": "VFX_INGAME_WS_WATER_BULLET"
+  },
+  "VFXType.AtmosphereExplosion": {
+    "isString": true,
+    "localType": 380,
+    "name": "AtmosphereExplosion",
+    "string": "UGC_T_37_WZY_WS_VFX8"
+  },
+  "VFXType.BlackHole": {
+    "isString": true,
+    "localType": 380,
+    "name": "BlackHole",
+    "string": "WS_VFX_BLACKHOLE"
+  },
+  "VFXType.BlackHoleBoom": {
+    "isString": true,
+    "localType": 380,
+    "name": "BlackHoleBoom",
+    "string": "WS_VFX_BLACKHOLE_BOOM"
+  },
+  "VFXType.BloodBall": {
+    "isString": true,
+    "localType": 380,
+    "name": "BloodBall",
+    "string": "WS_VFX_BLOODBALL"
+  },
+  "VFXType.Bonfire": {
+    "isString": true,
+    "localType": 380,
+    "name": "Bonfire",
+    "string": "WS_VFX_FIRE"
+  },
+  "VFXType.BonfireEffect": {
+    "isString": true,
+    "localType": 380,
+    "name": "BonfireEffect",
+    "string": "WS_VFX_BONFIRE"
+  },
+  "VFXType.Boom": {
+    "isString": true,
+    "localType": 380,
+    "name": "Boom",
+    "string": "UGC_T_34_LY_WS_VFX4"
+  },
+  "VFXType.Bubble": {
+    "isString": true,
+    "localType": 380,
+    "name": "Bubble",
+    "string": "UGC_T_36_M_WS_VFX6_02"
+  },
+  "VFXType.CircleofHeat": {
+    "isString": true,
+    "localType": 380,
+    "name": "CircleofHeat",
+    "string": "UGC_T_36_M_WS_VFX6"
+  },
+  "VFXType.Clone": {
+    "isString": true,
+    "localType": 380,
+    "name": "Clone",
+    "string": "UGC_T_38_WZY_WS_VFX5"
+  },
+  "VFXType.CloneKill": {
+    "isString": true,
+    "localType": 380,
+    "name": "CloneKill",
+    "string": "UGC_T_38_WZY_WS_VFX3"
+  },
+  "VFXType.ColdAir": {
+    "isString": true,
+    "localType": 380,
+    "name": "ColdAir",
+    "string": "WS_FF_VFX_Default_Grenade_Attri_Debuff_02"
+  },
+  "VFXType.Curse": {
+    "isString": true,
+    "localType": 380,
+    "name": "Curse",
+    "string": "WS_FF_VFX_Cobra_grenade_Explode_02"
+  },
+  "VFXType.CurseExplosion": {
+    "isString": true,
+    "localType": 380,
+    "name": "CurseExplosion",
+    "string": "UGC_T_37_WZY_WS_VFX3"
+  },
+  "VFXType.CyclicCombustion": {
+    "isString": true,
+    "localType": 380,
+    "name": "CyclicCombustion",
+    "string": "UGC_T_38_WZY_WS_VFX10"
+  },
+  "VFXType.Disguise": {
+    "isString": true,
+    "localType": 380,
+    "name": "Disguise",
+    "string": "UGC_T_38_WZY_WS_VFX6"
+  },
+  "VFXType.Door": {
+    "isString": true,
+    "localType": 380,
+    "name": "Door",
+    "string": "UGC_T_38_WZY_WS_VFX15"
+  },
+  "VFXType.Dust": {
+    "isString": true,
+    "localType": 380,
+    "name": "Dust",
+    "string": "VFX_UGC_BOOM_01"
+  },
+  "VFXType.Explosion": {
+    "isString": true,
+    "localType": 380,
+    "name": "Explosion",
+    "string": "VFX_INGAME_WS_WATER_BOOM"
+  },
+  "VFXType.ExplosiveBlaze": {
+    "isString": true,
+    "localType": 380,
+    "name": "ExplosiveBlaze",
+    "string": "WS_FF_VFX_Griza_Grenade_Explode_02"
+  },
+  "VFXType.FireCharge": {
+    "isString": true,
+    "localType": 380,
+    "name": "FireCharge",
+    "string": "UGC_T_38_WZY_WS_VFX9"
+  },
+  "VFXType.FireWork": {
+    "isString": true,
+    "localType": 380,
+    "name": "FireWork",
+    "string": "UGC_T_38_WZY_WS_VFX16"
+  },
+  "VFXType.FiringEffect": {
+    "isString": true,
+    "localType": 380,
+    "name": "FiringEffect",
+    "string": "VFX_INGAME_WS_WATER_SHOT"
+  },
+  "VFXType.Flame": {
+    "isString": true,
+    "localType": 380,
+    "name": "Flame",
+    "string": "WS_FF_VFX_Emote_Female_Cos_Booyahday21_Gun_01"
+  },
+  "VFXType.FlashbangSparks": {
+    "isString": true,
+    "localType": 380,
+    "name": "FlashbangSparks",
+    "string": "UGC_T_38_WZY_WS_VFX8"
+  },
+  "VFXType.Flicker": {
+    "isString": true,
+    "localType": 380,
+    "name": "Flicker",
+    "string": "VFX_UGC_RECOVER_02"
+  },
+  "VFXType.Fog": {
+    "isString": true,
+    "localType": 380,
+    "name": "Fog",
+    "string": "WS_VFX_FLOG"
+  },
+  "VFXType.FootBall": {
+    "isString": true,
+    "localType": 380,
+    "name": "FootBall",
+    "string": "UGC_T_38_WZY_WS_VFX13"
+  },
+  "VFXType.FreezeZone": {
+    "isString": true,
+    "localType": 380,
+    "name": "FreezeZone",
+    "string": "WS_FF_VFX_Default_Grenade_Attri_Debuff_01"
+  },
+  "VFXType.Frozen": {
+    "isString": true,
+    "localType": 380,
+    "name": "Frozen",
+    "string": "UGC_T_37_WZY_WS_VFX5"
+  },
+  "VFXType.FrozenGrenade": {
+    "isString": true,
+    "localType": 380,
+    "name": "FrozenGrenade",
+    "string": "UGC_T_37_WZY_WS_VFX4"
+  },
+  "VFXType.Halo": {
+    "isString": true,
+    "localType": 380,
+    "name": "Halo",
+    "string": "UGC_T_36_M_WS_VFX6_01"
+  },
+  "VFXType.HaloEffect": {
+    "isString": true,
+    "localType": 380,
+    "name": "HaloEffect",
+    "string": "WS_VFX_HALO"
+  },
+  "VFXType.Heart": {
+    "isString": true,
+    "localType": 380,
+    "name": "Heart",
+    "string": "UGC_T_38_WZY_WS_VFX12"
+  },
+  "VFXType.HiderKill": {
+    "isString": true,
+    "localType": 380,
+    "name": "HiderKill",
+    "string": "UGC_T_38_WZY_WS_VFX1"
+  },
+  "VFXType.HitEffect": {
+    "isString": true,
+    "localType": 380,
+    "name": "HitEffect",
+    "string": "VFX_INGAME_WS_WATER_HIT"
+  },
+  "VFXType.HitFeedback": {
+    "isString": true,
+    "localType": 380,
+    "name": "HitFeedback",
+    "string": "UGC_T_38_WZY_WS_VFX4"
+  },
+  "VFXType.Ink": {
+    "isString": true,
+    "localType": 380,
+    "name": "Ink",
+    "string": "WS_VFX_INK"
+  },
+  "VFXType.Laser": {
+    "isString": true,
+    "localType": 380,
+    "name": "Laser",
+    "string": "WS_FF_VFX_LASER"
+  },
+  "VFXType.LaserEffect": {
+    "isString": true,
+    "localType": 380,
+    "name": "LaserEffect",
+    "string": "WS_VFX_LASER"
+  },
+  "VFXType.LightBeam": {
+    "isString": true,
+    "localType": 380,
+    "name": "LightBeam",
+    "string": "WS_FF_VFX_Emote_Female_Cos_Cup_01"
+  },
+  "VFXType.LightBeamPreDiscarded": {
+    "isString": true,
+    "localType": 380,
+    "name": "LightBeamPreDiscarded",
+    "string": "UGC_T_34_LY_WS_VFX2"
+  },
+  "VFXType.LightEffect": {
+    "isString": true,
+    "localType": 380,
+    "name": "LightEffect",
+    "string": "WS_FF_VFX_Griza_Grenade_Explode_03"
+  },
+  "VFXType.Line": {
+    "isString": true,
+    "localType": 380,
+    "name": "Line",
+    "string": "VFX_UGC_RECOVER_01"
+  },
+  "VFXType.MotionTrail": {
+    "isString": true,
+    "localType": 380,
+    "name": "MotionTrail",
+    "string": "UGC_T_38_WZY_WS_VFX14"
+  },
+  "VFXType.PoisonGas": {
+    "isString": true,
+    "localType": 380,
+    "name": "PoisonGas",
+    "string": "WS_FF_VFX_Griza_Grenade_Explode_01"
+  },
+  "VFXType.PoisonGasPreDiscarded": {
+    "isString": true,
+    "localType": 380,
+    "name": "PoisonGasPreDiscarded",
+    "string": "UGC_T_38_WZY_WS_VFX11"
+  },
+  "VFXType.Portal": {
+    "isString": true,
+    "localType": 380,
+    "name": "Portal",
+    "string": "UGC_T_38_WZY_WS_VFX7"
+  },
+  "VFXType.Ques": {
+    "isString": true,
+    "localType": 380,
+    "name": "Ques",
+    "string": "WS_VFX_QUESTION_MARK"
+  },
+  "VFXType.Rampage": {
+    "isString": true,
+    "localType": 380,
+    "name": "Rampage",
+    "string": "UGC_T_38_WZY_WS_VFX2"
+  },
+  "VFXType.Recover": {
+    "isString": true,
+    "localType": 380,
+    "name": "Recover",
+    "string": "UGC_T_34_LY_WS_VFX6"
+  },
+  "VFXType.ReleasingSkill": {
+    "isString": true,
+    "localType": 380,
+    "name": "ReleasingSkill",
+    "string": "VFX_INGAME_WS_WATER_RECHARGEMAX"
+  },
+  "VFXType.Ring": {
+    "isString": true,
+    "localType": 380,
+    "name": "Ring",
+    "string": "VFX_UGC_TELEPORT_01"
+  },
+  "VFXType.RingPreDiscarded": {
+    "isString": true,
+    "localType": 380,
+    "name": "RingPreDiscarded",
+    "string": "UGC_T_34_LY_WS_VFX3"
+  },
+  "VFXType.RisingParticle": {
+    "isString": true,
+    "localType": 380,
+    "name": "RisingParticle",
+    "string": "VFX_UGC_TELEPORT_02"
+  },
+  "VFXType.Smoke": {
+    "isString": true,
+    "localType": 380,
+    "name": "Smoke",
+    "string": "WS_FF_VFX_Cobra_grenade_Explode_01"
+  },
+  "VFXType.Smokey": {
+    "isString": true,
+    "localType": 380,
+    "name": "Smokey",
+    "string": "UGC_T_37_WZY_WS_VFX2"
+  },
+  "VFXType.Sneakers": {
+    "isString": true,
+    "localType": 380,
+    "name": "Sneakers",
+    "string": "VFX_INGAME_WS_WATER_ROPSBUFF"
+  },
+  "VFXType.Snowflake": {
+    "isString": true,
+    "localType": 380,
+    "name": "Snowflake",
+    "string": "WS_FF_VFX_Default_Grenade_Attri_Dot_01"
+  },
+  "VFXType.Soccer": {
+    "isString": true,
+    "localType": 380,
+    "name": "Soccer",
+    "string": "UGC_T_38_WZY_WS_VFX13"
+  },
+  "VFXType.Spawnpoint": {
+    "isString": true,
+    "localType": 380,
+    "name": "Spawnpoint",
+    "string": "WS_FF_VFX_SPAWNAREA"
+  },
+  "VFXType.Sphere": {
+    "isString": true,
+    "localType": 380,
+    "name": "Sphere",
+    "string": "UGC_T_34_LY_WS_VFX1"
+  },
+  "VFXType.SpiderWeb": {
+    "isString": true,
+    "localType": 380,
+    "name": "SpiderWeb",
+    "string": "WS_IPBAR_SPIDERWEB"
+  },
+  "VFXType.Spotlight": {
+    "isString": true,
+    "localType": 380,
+    "name": "Spotlight",
+    "string": "UGC_T_37_WZY_WS_VFX6"
+  },
+  "VFXType.SpreadofPoisonGas": {
+    "isString": true,
+    "localType": 380,
+    "name": "SpreadofPoisonGas",
+    "string": "WS_FF_VFX_Emote_Female_Cos_Dragon_01"
+  },
+  "VFXType.Star": {
+    "isString": true,
+    "localType": 380,
+    "name": "Star",
+    "string": "WS_FF_VFX_Griza_Grenade_Explode_04"
+  },
+  "VFXType.StoneSplash": {
+    "isString": true,
+    "localType": 380,
+    "name": "StoneSplash",
+    "string": "VFX_UGC_BOOM_02"
+  },
+  "VFXType.Symbolic": {
+    "isString": true,
+    "localType": 380,
+    "name": "Symbolic",
+    "string": "UGC_T_37_WZY_WS_VFX1"
+  },
+  "VFXType.TelePort": {
+    "isString": true,
+    "localType": 380,
+    "name": "TelePort",
+    "string": "UGC_T_34_LY_WS_VFX5"
+  },
+  "VFXType.Thunder": {
+    "isString": true,
+    "localType": 380,
+    "name": "Thunder",
+    "string": "WS_VFX_THUNDER"
+  },
+  "VFXType.Tracerlight": {
+    "isString": true,
+    "localType": 380,
+    "name": "Tracerlight",
+    "string": "WS_VFX_LIGHTING"
+  },
+  "VFXType.Trailing": {
+    "isString": true,
+    "localType": 380,
+    "name": "Trailing",
+    "string": "WS_VFX_TRAILING"
+  },
+  "VFXType.UpwardTurbulence": {
+    "isString": true,
+    "localType": 380,
+    "name": "UpwardTurbulence",
+    "string": "UGC_T_37_WZY_WS_VFX7"
+  },
+  "VFXType.WaterRing": {
+    "isString": true,
+    "localType": 380,
+    "name": "WaterRing",
+    "string": "WS_VFX_WATER"
+  }
+}
