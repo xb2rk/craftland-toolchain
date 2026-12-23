@@ -36,7 +36,7 @@ var allowedEdges = map[string]map[string]bool{
 		"internal/diag": true, "internal/ir": true, "internal/parser": true,
 		"internal/resolve": true, "internal/toolchain": true,
 	},
-	"internal/toolchain": {"internal/config": true, "internal/contract": true, "internal/dialect": true, "internal/source": true},
+	"internal/toolchain": {"internal/ast": true, "internal/config": true, "internal/contract": true, "internal/dialect": true, "internal/parser": true, "internal/source": true},
 	"internal/testenv":   {},
 	"cmd/fccompiler":     {},
 }

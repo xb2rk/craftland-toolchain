@@ -30,9 +30,10 @@ type graphBinder struct {
 	loopDepth  int
 	returnType ir.TypeRef
 
-	fieldTypes map[string]ir.TypeRef
-	funcDecls  map[string]*ast.Member
-	eventDecls map[string]*ast.Member
+	fieldTypes     map[string]ir.TypeRef
+	readonlyFields map[string]bool
+	funcDecls      map[string]*ast.Member
+	eventDecls     map[string]*ast.Member
 }
 
 type localVar struct {
@@ -42,14 +43,15 @@ type localVar struct {
 
 func newGraphBinder(reg *Registry, file *ast.File, decl *ast.Decl) *graphBinder {
 	return &graphBinder{
-		reg:        reg,
-		coll:       diag.New(),
-		file:       file,
-		decl:       decl,
-		facts:      ir.NewFacts(),
-		fieldTypes: map[string]ir.TypeRef{},
-		funcDecls:  map[string]*ast.Member{},
-		eventDecls: map[string]*ast.Member{},
+		reg:            reg,
+		coll:           diag.New(),
+		file:           file,
+		decl:           decl,
+		facts:          ir.NewFacts(),
+		fieldTypes:     map[string]ir.TypeRef{},
+		readonlyFields: map[string]bool{},
+		funcDecls:      map[string]*ast.Member{},
+		eventDecls:     map[string]*ast.Member{},
 	}
 }
 
@@ -63,8 +65,21 @@ func (b *graphBinder) bind() *ir.GraphFile {
 		ID:       blobID(gen, b.file.Path),
 	}
 	// Index members first so bodies can reference functions and
-	// fields declared later in the same graph.
+	// fields declared later in the same graph. Duplicate member
+	// names are diagnoses (identical duplicate events collapse,
+	// mirroring the top-level rule).
+	seenMembers := map[string]*ast.Member{}
 	for _, m := range b.decl.Members {
+		key := m.Name
+		if prev, dup := seenMembers[key]; dup {
+			identicalEvent := prev.Kind == ast.MemberEvent && m.Kind == ast.MemberEvent &&
+				paramSigKey(prev.Params) == paramSigKey(m.Params)
+			if !identicalEvent {
+				b.coll.Errorf("duplicate-declaration", b.file.Path, m.Span, "%s %s redeclared in graph %s", m.Kind, m.Name, b.decl.Name)
+			}
+			continue
+		}
+		seenMembers[key] = m
 		switch m.Kind {
 		case ast.MemberFunc:
 			b.funcDecls[m.Name] = m
@@ -89,6 +104,9 @@ func (b *graphBinder) bind() *ir.GraphFile {
 			typ = b.reg.resolveType(m.Type, b.file.Path, b.reg.alloc, false, b.coll)
 		}
 		b.fieldTypes[m.Name] = typ
+		if memberReadonly(m) {
+			b.readonlyFields[m.Name] = true
+		}
 		pending = append(pending, pendingField{member: m, typ: typ})
 	}
 	b.pushScope()
@@ -273,6 +291,18 @@ func (b *graphBinder) bindStmt(s *ast.Stmt) *ir.Stmt {
 		out.Expr = b.bindExpr(s.Expr)
 		if out.Expr == nil {
 			b.coll.Errorf("assignment-value", b.file.Path, span, "cannot bind assignment value")
+		}
+		if out.Target != nil {
+			isReadonly := false
+			if out.Target.Prop != nil && out.Target.Prop.ReadOnly {
+				isReadonly = true
+			}
+			if out.Target.Kind == ir.OpName && out.Target.IsField && b.readonlyFields[out.Target.Name] {
+				isReadonly = true
+			}
+			if isReadonly {
+				b.coll.Errorf("readonly-assignment", b.file.Path, span, "cannot assign to read-only property %s", out.Target.Name)
+			}
 		}
 		return out
 	case ast.StmtExpr:
@@ -1100,6 +1130,27 @@ func (b *graphBinder) bindCall(e *ast.Expr, stmtCall bool) *ir.Operand {
 	if funcOp != nil {
 		out.Type = callResultType(funcOp.Type, decl, b)
 	}
+	// Arity and platform checks when the callee declaration is known.
+	// Mirror-only APIs (no AST decl) skip both: their signatures live
+	// in the mirror, not in a form this binder should guess at.
+	if decl != nil {
+		required := 0
+		for _, prm := range decl.Params {
+			if prm.Default == nil {
+				required++
+			}
+		}
+		if len(e.Args) < required || len(e.Args) > len(decl.Params) {
+			b.coll.Errorf("call-arity", b.file.Path, e.Span,
+				"call to %s expects %d..%d arguments, got %d", decl.Name, required, len(decl.Params), len(e.Args))
+		}
+		if b.reg.gen.Descriptor.Features.EnforcePlatform {
+			if dp, gp := decl.Platform(), b.decl.Platform(); dp != "" && gp != "" && dp != gp {
+				b.coll.Errorf("platform-mismatch", b.file.Path, e.Span,
+					"call to %s-only %s from %s graph", dp, decl.Name, gp)
+			}
+		}
+	}
 	// Arguments with out-var declarations and default filling.
 	out.Args = b.bindCallArgs(e.Args, decl, declFile)
 	return out
@@ -1129,7 +1180,7 @@ func calleeName(e *ast.Expr) string {
 }
 
 func memberAsDecl(m *ast.Member) *ast.Decl {
-	return &ast.Decl{Kind: ast.DeclFunc, Name: m.Name, Params: m.Params, Result: m.Result}
+	return &ast.Decl{Kind: ast.DeclFunc, Name: m.Name, Params: m.Params, Result: m.Result, Decorators: m.Decorators}
 }
 
 func (b *graphBinder) bindCallArgs(argExprs []*ast.Expr, decl *ast.Decl, declFile string) []*ir.Operand {

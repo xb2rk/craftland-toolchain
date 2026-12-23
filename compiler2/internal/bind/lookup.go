@@ -175,6 +175,15 @@ func (r *Registry) componentDeclForType(t ir.TypeRef, fromFile string) *declInfo
 	return nil
 }
 
+func memberReadonly(m *ast.Member) bool {
+	for _, d := range m.Decorators {
+		if d.Name == "readonly" {
+			return true
+		}
+	}
+	return false
+}
+
 // resolveProp resolves a property access on a typed receiver.
 func (r *Registry) resolveProp(target *ir.Operand, name, fromFile string) (*ir.PropTarget, ir.TypeRef, bool) {
 	if target == nil {
@@ -195,7 +204,7 @@ func (r *Registry) resolveProp(target *ir.Operand, name, fromFile string) (*ir.P
 					}
 					propID, _ := r.alloc.Lookup("prop", decl.file+"\x00"+decl.decl.Name+"\x00"+name)
 					ownerID, _ := r.alloc.Lookup("type", decl.file+"\x00"+decl.decl.Name)
-					return &ir.PropTarget{Name: name, ID: int64(propID), Owner: decl.decl.Name, OwnerID: ownerID}, typ, true
+					return &ir.PropTarget{Name: name, ID: int64(propID), Owner: decl.decl.Name, OwnerID: ownerID, ReadOnly: memberReadonly(m)}, typ, true
 				}
 			}
 			if decl.decl.Kind == ast.DeclGraph {
@@ -207,7 +216,7 @@ func (r *Registry) resolveProp(target *ir.Operand, name, fromFile string) (*ir.P
 						if m.Type != nil {
 							typ = r.resolveType(m.Type, decl.file, r.alloc, false, nil)
 						}
-						return &ir.PropTarget{Name: name, Owner: decl.decl.Name}, typ, true
+						return &ir.PropTarget{Name: name, Owner: decl.decl.Name, ReadOnly: memberReadonly(m)}, typ, true
 					}
 				}
 			}
@@ -219,26 +228,34 @@ func (r *Registry) resolveProp(target *ir.Operand, name, fromFile string) (*ir.P
 						typ := ir.UnknownType()
 						// Prefer the AST field type when the library
 						// declaration is available.
+						readonly := false
 						for _, m := range decl.decl.Members {
-							if m.Kind == ast.MemberField && m.Name == name && m.Type != nil {
-								typ = r.resolveType(m.Type, decl.file, r.alloc, false, nil)
+							if m.Kind == ast.MemberField && m.Name == name {
+								readonly = memberReadonly(m)
+								if m.Type != nil {
+									typ = r.resolveType(m.Type, decl.file, r.alloc, false, nil)
+								}
 								break
 							}
 						}
-						return &ir.PropTarget{Name: name, ID: p.ID, Owner: comp.Name, OwnerID: comp.ID}, typ, true
+						return &ir.PropTarget{Name: name, ID: p.ID, Owner: comp.Name, OwnerID: comp.ID, ReadOnly: readonly}, typ, true
 					}
 				}
 			}
 		case OriginEditor:
 			if prop, ok := r.gen.Editor.FindProp(decl.file, decl.decl.Name, name); ok {
 				typ := ir.UnknownType()
+				readonly := false
 				for _, m := range decl.decl.Members {
-					if m.Kind == ast.MemberField && m.Name == name && m.Type != nil {
-						typ = r.resolveType(m.Type, decl.file, r.alloc, false, nil)
+					if m.Kind == ast.MemberField && m.Name == name {
+						readonly = memberReadonly(m)
+						if m.Type != nil {
+							typ = r.resolveType(m.Type, decl.file, r.alloc, false, nil)
+						}
 						break
 					}
 				}
-				return &ir.PropTarget{Name: name, ID: int64(prop.ID), Owner: prop.Component, OwnerID: prop.OwnerID}, typ, true
+				return &ir.PropTarget{Name: name, ID: int64(prop.ID), Owner: prop.Component, OwnerID: prop.OwnerID, ReadOnly: readonly}, typ, true
 			}
 		}
 	}

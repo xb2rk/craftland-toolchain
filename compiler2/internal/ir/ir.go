@@ -207,6 +207,9 @@ type PropTarget struct {
 	ID      int64
 	Owner   string // component name
 	OwnerID uint64
+	// ReadOnly mirrors [readonly] on the declaration; assignment
+	// to a read-only prop is a bind diagnostic.
+	ReadOnly bool
 }
 
 // Elem is one composite-literal entry. Key is nil for positional.

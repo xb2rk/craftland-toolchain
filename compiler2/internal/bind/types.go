@@ -22,11 +22,37 @@ func (r *Registry) unresolvedType(coll *diag.Collector, file string, span ast.Sp
 	return ir.TypeRef{Kind: ir.TypeUnknown, Head: name, Text: name}
 }
 
-// resolveType resolves one type expression. register=true is the
-// symbol phase: derived types are interned in the allocator.
+// resolveType is the memoized entry point. The symbol phase walks
+// every TypeExpr and resolution recurses into children, so without
+// memoization nested generics resolve repeatedly. A memo hit also
+// suppresses duplicate diagnostics (the first resolution already
+// reported).
+func (r *Registry) resolveType(t *ast.TypeExpr, fromFile string, a *alloc.Allocator, register bool, coll *diag.Collector) ir.TypeRef {
+	if t == nil {
+		return ir.UnknownType()
+	}
+	if r.typeMemo == nil {
+		return r.resolveTypeUncached(t, fromFile, a, register, coll)
+	}
+	key := typeMemoKey{t: t, from: fromFile}
+	r.typeMemoMu.RLock()
+	cached, ok := r.typeMemo[key]
+	r.typeMemoMu.RUnlock()
+	if ok {
+		return cached
+	}
+	ref := r.resolveTypeUncached(t, fromFile, a, register, coll)
+	r.typeMemoMu.Lock()
+	r.typeMemo[key] = ref
+	r.typeMemoMu.Unlock()
+	return ref
+}
+
+// resolveTypeUncached resolves one type expression. register=true
+// is the symbol phase: derived types are interned in the allocator.
 // register=false is lowering: lookups only, misses stay zero
 // (diagnosed by the caller when the zero matters).
-func (r *Registry) resolveType(t *ast.TypeExpr, fromFile string, a *alloc.Allocator, register bool, coll *diag.Collector) ir.TypeRef {
+func (r *Registry) resolveTypeUncached(t *ast.TypeExpr, fromFile string, a *alloc.Allocator, register bool, coll *diag.Collector) ir.TypeRef {
 	if t == nil {
 		return ir.UnknownType()
 	}

@@ -9,7 +9,7 @@ import (
 	"craftland/compiler2/internal/alloc"
 	"craftland/compiler2/internal/ast"
 	"craftland/compiler2/internal/diag"
-	"craftland/compiler2/internal/parser"
+	"craftland/compiler2/internal/ir"
 	"craftland/compiler2/internal/resolve"
 	"craftland/compiler2/internal/toolchain"
 )
@@ -39,6 +39,11 @@ func (o Origin) String() string {
 	return "unknown"
 }
 
+type typeMemoKey struct {
+	t    *ast.TypeExpr
+	from string
+}
+
 // declInfo is one declaration with its provenance.
 type declInfo struct {
 	decl   *ast.Decl
@@ -65,6 +70,14 @@ type Registry struct {
 	eventBySite map[string]uint64 // "file\x00name" -> event ID
 	eventByName map[string]uint64 // bare name -> first event ID
 
+	// typeMemo caches resolveType results per syntax node. The
+	// symbol phase walks every TypeExpr and resolveType recurses
+	// into children, so without memoization nested generics are
+	// resolved repeatedly (walk visits children again). Safe under
+	// the parallel lowering phase via typeMemoMu.
+	typeMemoMu sync.RWMutex
+	typeMemo   map[typeMemoKey]ir.TypeRef
+
 	// Precomputed lookup caches (built once in buildRegistry).
 	// Without these, scope fallbacks degenerate into per-name scans
 	// over every file/enum, which measured ~20x slower on fish-it.
@@ -88,25 +101,23 @@ func buildRegistry(gen *toolchain.Generation, projectFiles []*ast.File, workers 
 		libraryFiles:   map[string]*ast.File{},
 		editorFiles:    map[string]*ast.File{},
 		stdLibBasename: "StdLibrary.fcc",
+		typeMemo:       map[typeMemoKey]ir.TypeRef{},
 	}
 	if workers <= 0 {
 		workers = 4
 	}
 
-	// Parse toolchain libraries from Generation raw bytes.
-	libFiles := parseParallel(gen.LibrarySourceViews(), workers, coll)
-
-	// Parse EditorGen .fcc sources from the Manager-backed snapshot.
-	var editorItems []srcItemView
-	if gen.Editor != nil {
-		for path, f := range gen.Editor.Sources {
-			if strings.EqualFold(pathExt(path), ".fcc") {
-				editorItems = append(editorItems, srcItemView{path: path, text: string(f.Bytes)})
-			}
-		}
+	// Library and EditorGen ASTs come from the Generation cache:
+	// parsed exactly once per compile, shared by every bind. This
+	// replaced per-BindProject re-parsing of 48 library files.
+	libFiles, libDiags := gen.LibraryASTs(workers)
+	for _, d := range libDiags {
+		coll.Add(d)
 	}
-	sort.Slice(editorItems, func(i, j int) bool { return editorItems[i].path < editorItems[j].path })
-	editorFiles := parseParallelItems(editorItems, workers, coll)
+	editorFiles, editorDiags := gen.EditorASTs(workers)
+	for _, d := range editorDiags {
+		coll.Add(d)
+	}
 
 	all := make([]*ast.File, 0, len(projectFiles)+len(libFiles)+len(editorFiles))
 	for _, f := range projectFiles {
@@ -125,7 +136,37 @@ func buildRegistry(gen *toolchain.Generation, projectFiles []*ast.File, workers 
 	}
 	reg.idx = resolve.Build(all)
 	reg.buildCaches()
+	reg.checkDuplicateDeclarations(coll)
 	return reg
+}
+
+// checkDuplicateDeclarations diagnoses redeclarations that stock
+// rejects: two top-level declarations with the same name in one
+// file. The one tolerated shape is an identical event declaration
+// repeated verbatim (stock's index merges those; see registerProjectSymbols).
+func (r *Registry) checkDuplicateDeclarations(coll *diag.Collector) {
+	if coll == nil {
+		return
+	}
+	for _, path := range r.order {
+		f := r.fileOf(path)
+		if f == nil {
+			continue
+		}
+		seen := map[string]*ast.Decl{}
+		for _, d := range f.Decls {
+			if prev, dup := seen[d.Name]; dup {
+				if d.Kind == ast.DeclEvent && prev.Kind == ast.DeclEvent &&
+					paramSigKey(prev.Params) == paramSigKey(d.Params) &&
+					typeTextOf(prev.Result) == typeTextOf(d.Result) {
+					continue
+				}
+				coll.Errorf("duplicate-declaration", path, d.Span, "%s %s redeclared", d.Kind, d.Name)
+				continue
+			}
+			seen[d.Name] = d
+		}
+	}
 }
 
 // buildCaches precomputes every scan-heavy lookup registry-side so
@@ -188,40 +229,6 @@ func pathExt(p string) string {
 		return p[i:]
 	}
 	return ""
-}
-
-// parseParallel parses raw library sources with a worker pool into
-// indexed slots, then returns files in sorted-path order. Parse
-// diagnostics are merged into coll (order irrelevant — the
-// collector sorts).
-func parseParallel(items []toolchain.LibrarySourceView, workers int, coll *diag.Collector) []*ast.File {
-	files := make([]*ast.File, len(items))
-	run := func(i int) {
-		f, ds := parser.Parse(items[i].Path, items[i].Text)
-		files[i] = f
-		for _, d := range ds {
-			coll.Add(d)
-		}
-	}
-	parallelIndexed(workers, len(items), run)
-	// Drop nils (cannot happen: Parse always returns a File).
-	out := files[:0]
-	for _, f := range files {
-		if f != nil {
-			out = append(out, f)
-		}
-	}
-	return out
-}
-
-type srcItemView struct{ path, text string }
-
-func parseParallelItems(items []srcItemView, workers int, coll *diag.Collector) []*ast.File {
-	views := make([]toolchain.LibrarySourceView, len(items))
-	for i, it := range items {
-		views[i] = toolchain.LibrarySourceView{Path: it.path, Text: it.text}
-	}
-	return parseParallel(views, workers, coll)
 }
 
 func parallelIndexed(workers, n int, fn func(i int)) {

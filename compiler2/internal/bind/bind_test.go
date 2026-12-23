@@ -39,6 +39,12 @@ func manualGeneration(t testing.TB) *toolchain.Generation {
 			map[string]any{"ID": -97001, "Name": "Rotation"},
 		},
 	})
+	components = append(components, map[string]any{
+		"ID": 500, "Name": "Locked",
+		"Props": []any{
+			map[string]any{"ID": -500000, "Name": "Code"},
+		},
+	})
 	mirrorDoc := map[string]any{
 		"FileSpaces": []any{
 			map[string]any{
@@ -111,6 +117,12 @@ func manualGeneration(t testing.TB) *toolchain.Generation {
 				Bytes: []byte(`define EventID : object
 func DispatchEvent(evt EventID, target entity, payload List<object>)
 func WaitForMillisecond(ms int)
+[platform_client]
+func ClientOnly()
+component Locked {
+  [readonly]
+  Code int
+}
 `),
 			},
 		},
@@ -392,6 +404,65 @@ tuple Row {
 	for _, e := range init.Elems {
 		if e.Key == nil || e.Key.Name == "" {
 			t.Fatalf("named entry key not preserved as field name: %+v", e.Key)
+		}
+	}
+}
+
+func TestBindProjectDuplicateDeclarationsDiagnose(t *testing.T) {
+	gen := manualGeneration(t)
+	files := parseFiles(t, map[string]string{
+		"Dup.fcc": `
+component Dup { X int }
+component Dup { X int }
+event Ev(a int)
+event Ev(a int, b bool)
+`,
+	})
+	res, err := bind.BindProject(gen, files, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if codes := diagCodes(res); codes["duplicate-declaration"] != 2 {
+		t.Fatalf("duplicate diagnostics = %v (%+v)", codes, res.Diagnostics)
+	}
+}
+
+func TestBindProjectArityReadonlyPlatformDiagnose(t *testing.T) {
+	gen := manualGeneration(t)
+	files := parseFiles(t, map[string]string{
+		"Main.fcg": `
+import "StdLibrary.fcc" as StdLibrary
+[platform_server]
+static graph Main {
+  [readonly]
+  LockedField int
+  func Run(target entity<Locked>) {
+    WaitForMillisecond()
+    LockedField = 1
+    target.Code = 2
+    ClientOnly()
+  }
+}
+`,
+	})
+	res, err := bind.BindProject(gen, files, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	codes := diagCodes(res)
+	if codes["call-arity"] == 0 {
+		t.Errorf("missing call-arity diagnostic: %+v", res.Diagnostics)
+	}
+	if codes["readonly-assignment"] != 2 {
+		t.Errorf("readonly diagnostics = %d, want 2 (self field + library prop): %+v", codes["readonly-assignment"], res.Diagnostics)
+	}
+	if codes["platform-mismatch"] == 0 {
+		t.Errorf("missing platform-mismatch diagnostic: %+v", res.Diagnostics)
+	}
+	// No other diagnostics: everything else resolved.
+	for code := range codes {
+		if code != "call-arity" && code != "readonly-assignment" && code != "platform-mismatch" {
+			t.Errorf("unexpected diagnostic code %s: %+v", code, res.Diagnostics)
 		}
 	}
 }

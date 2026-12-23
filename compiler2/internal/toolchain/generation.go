@@ -4,12 +4,13 @@
 // EditorGen symbol file (from bytes the source.Manager already read),
 // and bundles everything into a single immutable Generation value.
 //
-// Design boundary: toolchain owns *identities*, not syntax. Library
-// .fcc sources are kept as raw bytes here; parsing them into
-// declarations belongs to the frontend (lexer/parser/resolve), which
-// runs once for project and library sources alike. The v1 design
-// parsed libraries inside the loader with a second parser path —
-// that coupling is deliberately not recreated.
+// Design boundary: toolchain owns *identities and raw sources*, not
+// binding semantics. Library and EditorGen .fcc sources are parsed
+// through the one frontend parser (never a second path) and cached
+// on the Generation (see astcache.go), so repeated binds neither
+// re-read nor re-parse them. The v1 design parsed libraries inside
+// the loader with parser choices baked into the loader — that
+// coupling is deliberately not recreated.
 //
 // A Generation is immutable after Load. Every later stage receives
 // the one Generation value instead of scattering generation-specific
@@ -21,7 +22,10 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 
+	"craftland/compiler2/internal/ast"
+	"craftland/compiler2/internal/contract"
 	"craftland/compiler2/internal/dialect"
 )
 
@@ -203,6 +207,17 @@ type Generation struct {
 
 	Seed          uint64 // EditorGen UIDSeed
 	EffectiveSeed uint64 // max(Seed, profile floor)
+
+	// Parsed-AST caches, filled lazily on first use. Library and
+	// EditorGen sources are parsed once per Generation and shared
+	// by every bind; parsing them per BindProject call was the
+	// dominant repeat cost on large projects.
+	libASTOnce  sync.Once
+	libAST      []*ast.File
+	libASTDiags []contract.Diagnostic
+	editorOnce  sync.Once
+	editorAST   []*ast.File
+	editorDiags []contract.Diagnostic
 }
 
 // LibrarySourceView is a text view of one library source for the
