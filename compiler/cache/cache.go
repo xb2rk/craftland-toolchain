@@ -60,6 +60,23 @@ func Open(root string) (*Store, error) {
 	return &Store{root: filepath.Clean(abs)}, nil
 }
 
+// EntryFilesDir returns the published files/ directory for identity,
+// for callers that hardlink cache entries straight into an output
+// tree instead of copying bytes. Hardlinking is safe for readers:
+// the next Get re-verifies proof digests, so an output-side truncate
+// through a shared inode is detected as corruption, never served.
+func (s *Store) EntryFilesDir(id contract.BundleIdentity) (string, bool) {
+	dir, err := s.entryDir(id)
+	if err != nil {
+		return "", false
+	}
+	filesDir := filepath.Join(dir, filesDirName)
+	if info, err := os.Stat(filesDir); err != nil || !info.IsDir() {
+		return "", false
+	}
+	return filesDir, true
+}
+
 // Root returns the absolute cache root.
 func (s *Store) Root() string {
 	if s == nil {
@@ -197,7 +214,7 @@ func (s *Store) Put(bundle contract.VerifiedBundle) error {
 		return err
 	}
 	metaBytes = append(metaBytes, '\n')
-	if err := writeSyncedFile(filepath.Join(stage, metadataName), metaBytes); err != nil {
+	if err := writeCacheFile(filepath.Join(stage, metadataName), metaBytes); err != nil {
 		return err
 	}
 	filesDir := filepath.Join(stage, filesDirName)
@@ -205,15 +222,16 @@ func (s *Store) Put(bundle contract.VerifiedBundle) error {
 		return err
 	}
 	names := sortedFileNames(bundle.Files)
-	// File writes (each fsynced) are independent: run them in
-	// parallel so per-file sync latency overlaps. Durability
-	// semantics are unchanged — every file is still synced before
-	// the stage rename publishes the entry.
+	// File writes are independent: run them in parallel. There is no
+	// fsync — entries are rebuildable cache, integrity comes from the
+	// atomic rename publish plus proof verification on restore, and
+	// per-file sync on Windows/NTFS dominated Put latency for no
+	// durability benefit a cache needs.
 	var putMu sync.Mutex
 	var putErr error
 	parallel.ForContext(context.Background(), parallel.DefaultWorkers(), len(names), func(_, j int) {
 		name := names[j]
-		if err := writeSyncedFile(filepath.Join(filesDir, name), bundle.Files[name]); err != nil {
+		if err := writeCacheFile(filepath.Join(filesDir, name), bundle.Files[name]); err != nil {
 			putMu.Lock()
 			if putErr == nil {
 				putErr = fmt.Errorf("cache: write %s: %w", name, err)
@@ -223,12 +241,6 @@ func (s *Store) Put(bundle contract.VerifiedBundle) error {
 	})
 	if putErr != nil {
 		return putErr
-	}
-	if err := syncDir(filesDir); err != nil {
-		return err
-	}
-	if err := syncDir(stage); err != nil {
-		return err
 	}
 
 	// Publish lock-free: entries are immutable once renamed into place, so
@@ -253,7 +265,6 @@ func (s *Store) Put(bundle contract.VerifiedBundle) error {
 		}
 		if renameErr = os.Rename(stage, dir); renameErr == nil {
 			keepStage = true
-			_ = syncDir(parent)
 			return nil
 		}
 		time.Sleep(time.Duration(attempt+1) * 10 * time.Millisecond)
@@ -680,7 +691,11 @@ func sortedFileNames(files map[string][]byte) []string {
 	return names
 }
 
-func writeSyncedFile(path string, data []byte) error {
+// writeCacheFile writes one staging file without fsync. Safe here
+// because cache entries are rebuildable: the staging dir is published
+// by atomic rename only when complete, and every restore re-verifies
+// proof digests, so a torn write can only ever become a detected miss.
+func writeCacheFile(path string, data []byte) error {
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
 	if err != nil {
 		return err
@@ -689,21 +704,6 @@ func writeSyncedFile(path string, data []byte) error {
 		_ = f.Close()
 		return err
 	}
-	if err := f.Sync(); err != nil {
-		_ = f.Close()
-		return err
-	}
-	return f.Close()
-}
-
-func syncDir(dir string) error {
-	// Directory fsync is best-effort on Windows; errors other than
-	// unsupported operations should not fail an otherwise valid write.
-	f, err := os.Open(dir)
-	if err != nil {
-		return nil
-	}
-	_ = f.Sync()
 	return f.Close()
 }
 

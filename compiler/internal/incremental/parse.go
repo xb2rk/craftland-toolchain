@@ -147,10 +147,8 @@ func (c *ParseCache) Store(key, contentDigest, scope string, fi *syntax.FileInde
 		_ = tmp.Close()
 		return
 	}
-	if err := tmp.Sync(); err != nil {
-		_ = tmp.Close()
-		return
-	}
+	// No fsync: L1 entries are rebuildable and digest-verified on
+	// restore; a torn write degrades to a reparse, never to bad data.
 	if err := tmp.Close(); err != nil {
 		return
 	}

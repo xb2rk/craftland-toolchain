@@ -92,10 +92,8 @@ func (c *DiskCache) Put(key string, data []byte) bool {
 		_ = tmp.Close()
 		return false
 	}
-	if err := tmp.Sync(); err != nil {
-		_ = tmp.Close()
-		return false
-	}
+	// No fsync: disk-cache entries are rebuildable and checksummed on
+	// restore; a torn write degrades to a miss, never to wrong data.
 	if err := tmp.Close(); err != nil {
 		return false
 	}
