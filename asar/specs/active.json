@@ -25,6 +25,7 @@
     "editorgen-stable-ids",
     "publish-route",
     "io-load-yields",
-    "io-purge-fast"
+    "io-purge-fast",
+    "pkg-size-report"
   ]
 }

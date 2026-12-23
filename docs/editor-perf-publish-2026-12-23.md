@@ -94,17 +94,41 @@ the cleaned runtime manifest (no `dlog`/`stack`, no read-probe
 sentinel). Do not use `npm run install:asar` to apply trial
 candidates — it rebuilds the default active set.
 
-## Next: package-size / publish cost audit
+## Package-size report (implemented, P2)
 
-Open question: after Build/Publish, nobody can see how large the
-published package is, what players download per platform, or which
-atlases/assets dominate. Audit targets in stock code:
-`packageAtlas`/`buildAtlasEntity` (chunk:2650 + 1370 copy),
-`SaveOrDelete`, template registration (`Ze`), `downloadTemplate.
-PackageList`, `ResourcePackageInfo.RefPackages`,
-`UGCGameDataDownloadDesc` (`DownloadDesc`, `IsGzip`, `ContentData`).
-The report must dedupe by SHA1 across shared packages and separate:
-upload size, client download per platform (Android/iOS/WebGL), and
-expanded size after gunzip. UX/QoL endpoint: post-publish panel with
-totals per platform, breakdown by atlas/mesh/audio/UI/scene/library,
-top contributors, and delta vs the previous publish.
+Audit finding: stock already computes the exact source of truth.
+`Ze()` registers every published file into
+`downloadTemplate.PackageList[].FileList[]` as
+`{SubFileID, URL, PlatformRequireMask, FileSize, SHA1}` (masks:
+Android=1, IOS=2, WebGL/Desktop=4, Server=8), and `packagePrebuild`
+already zips those files into `package.zip` with a manifest.
+Disk folders such as `Cache/packages` sum multiple platform variants
+and `Cache/Atlas` holds working intermediates, so neither is a
+published-size number.
+
+Method (no cross-platform averaging): a client downloads exactly one
+platform subset, so the report is per platform. For platform P,
+include entries whose mask intersects P (mask 7 = all clients counts
+into each client platform), report gross `FileSize` sum and
+unique-by-SHA1 bytes, plus file counts, category breakdown by URL
+(atlas/packages/other), top packages, `FEUserLevelData.bytes`
+lengths and `package.zip` size. Spec `pkg-size-report` hooks
+`packagePrebuild` after the zip is written, writes
+`Temp/ProjectCache/package-size-last.json`, appends one line to
+`%TEMP%/fc-package-size.jsonl`, and emits a `[pkg-size]` summary via
+`console.userLog`. Fail-safe: any error is swallowed.
+
+Candidate **P2** = P1 active set + `pkg-size-report`, SHA-256
+`db872267f6a176ecc332306ef8a9017e0714481600b776fc28b6d209f7262085`,
+built strict on stock; asar suite green (100 pass / 12 skip on main).
+Disk cross-check at audit time: PVZ atlas `.pck` 6.9MB total
+(2.2–2.5MB per platform), Dig 18.6MB (6.0–6.8MB per platform);
+`Cache/packages` ~49–51MB across all variants (not a download size);
+`FEUserLevelData.bytes` ~2.3MB per build variant.
+
+Build/Publish progress already goes through the shared
+ProjectLoading surface (`Ni.B.Show` in Build and store-build flows),
+which `ui-projectloading-minimize` turns into the corner pill — so
+minimizing Build/Publish progress to a pill is already covered by the
+active set; the pre-build options dialog is a settings dialog, not
+progress, and is a separate UX item if wanted later.
