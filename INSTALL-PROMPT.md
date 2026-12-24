@@ -14,6 +14,7 @@ Agent đọc toàn bộ file này rồi thực hiện tuần tự. Mục tiêu l
 - Được phép: cài tool thiếu bằng `winget`, `git clone` / `git pull --ff-only`, `npm ci`, chạy `crafttool bootstrap|verify`, chạy `tools/install.ps1`.
 - Cấm: `git reset`/`clean`/`stash`, xóa thư mục, sửa `tools/stock-hashes.json`, copy đè để né lỗi hash, tải Craftland Studio từ nguồn lạ, commit/push code, xin hoặc in token trong chat.
 - Cần quyền Admin (UAC): không tự nâng quyền hay né quyền; dừng lại, hướng dẫn người dùng mở PowerShell "Run as Administrator" rồi chạy lại đúng lệnh của bước đó. Các bước đều chạy lại an toàn.
+- Cấm tự đóng Craftland Studio ở mọi bước: không dùng `taskkill` / `Stop-Process` / `CloseMainWindow` hay lệnh tương đương, kể cả khi file đang bị khóa. Đóng Studio luôn do người dùng chủ động làm sau khi tự lưu tiến trình — force-close lúc đang sửa UI chưa lưu là mất việc. Agent chỉ nhắc và hỏi xác nhận theo Bước 5; chưa được xác nhận thì dừng, không đi tiếp.
 
 ## Tham số
 
@@ -75,7 +76,7 @@ Tiêu chí đạt: exit `0` và in `[verify] OK` (gofmt/prettier có thể chỉ
 
 ## Bước 5 — Tiền kiểm Studio
 
-- Nhắc người dùng đóng Craftland Studio hoàn toàn trước khi cài; không tự kill process.
+- Trước khi cài, agent phải tạo một option hỏi trong chat (dùng cơ chế lựa chọn của harness nếu có, kiểu Claude/Codex hỏi lựa chọn; chat thuần thì liệt kê thành text và chờ người dùng trả lời) với đúng câu hỏi: "Bạn đã lưu hết tiến trình để đóng Craftland Studio?" Kèm hai lựa chọn: (1) "Đã lưu hết tiến trình, tôi tự đóng Craftland Studio" — chỉ khi người dùng chọn mục này mới được sang Bước 6; (2) "Chưa lưu xong" — dừng ngay tại bước này, không chạy lệnh cài và không tự đóng Studio; chờ người dùng báo đã lưu/đã đóng xong thì hỏi lại. Nếu sau khi cài xong cần đóng/mở lại Studio để áp dụng bản patch, hỏi lại đúng câu này trước khi nhắc người dùng đóng/mở; agent không tự đóng hay tự mở Studio hộ.
 - `StudioDir` tự dò theo thứ tự: `%LOCALAPPDATA%\Programs\Craftland Studio`, `%ProgramFiles%\Craftland Studio`, `%ProgramFiles(x86)%\Craftland Studio`. Không tìm thấy: dừng, hỏi người dùng đường dẫn. Không tự tải Studio.
 - Studio trong `Program Files`: cài cần PowerShell Admin theo luật ở trên.
 - Hash-guard: install chỉ chạy khi hash của `resources\app.asar` hoặc `resources\app.real.asar` khớp `tools/stock-hashes.json`. Lệch hash là dừng có chủ đích — không sửa file hash, không copy đè.
@@ -97,7 +98,7 @@ go run ./tools/cmd/crafttool doctor
 go run ./tools/cmd/crafttool version
 ```
 
-Xác nhận trong thư mục Studio: có các file `*.real.exe` trong slot (bằng chứng đã backup stock), có `resources\app.real.asar`, hash của `app.real.asar` khớp `tools/stock-hashes.json` còn `app.asar` hiện tại khác hash stock (đã được patch). Mời người dùng mở Craftland Studio chạy thử 1 project nhỏ.
+Xác nhận trong thư mục Studio: có các file `*.real.exe` trong slot (bằng chứng đã backup stock), có `resources\app.real.asar`, hash của `app.real.asar` khớp `tools/stock-hashes.json` còn `app.asar` hiện tại khác hash stock (đã được patch). Mời người dùng tự mở Craftland Studio chạy thử 1 project nhỏ (agent không tự mở Studio hộ); UI lỗi ngay sau cài thì gỡ bằng lệnh dưới đây để khôi phục stock rồi báo lại nguyên nhân quan sát được.
 
 Lệnh gỡ cài khi cần (khôi phục `*.real.exe` và `app.real.asar`, có thể cần Admin):
 
@@ -112,3 +113,4 @@ pwsh -ExecutionPolicy Bypass -File .\tools\uninstall.ps1
 - Kết quả `doctor` / `bootstrap` / `verify`.
 - `StudioDir` đã dò được, dòng Summary của `install.ps1`.
 - Đã thấy backup `*.real.exe` + `app.real.asar` chưa; lỗi/thiếu sót còn tồn (ghi "không có" nếu sạch).
+- Trạng thái xác nhận ở Bước 5: người dùng đã chọn "Đã lưu hết tiến trình" chưa (đã xác nhận / chưa xác nhận nên dừng cài đặt).
