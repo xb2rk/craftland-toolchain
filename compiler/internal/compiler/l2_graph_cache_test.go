@@ -327,9 +327,9 @@ func TestL2GraphCacheCorruptionFallback(t *testing.T) {
 
 func TestL2GraphCacheInterfaceMutationsFallBackAndMatchFull(t *testing.T) {
 	type mutation struct {
-		name      string
-		fullMiss  bool // true when env/global changed (no graph can be proven unaffected)
-		apply     func(t *testing.T, work, editorGen string)
+		name     string
+		fullMiss bool // true when env/global changed (no graph can be proven unaffected)
+		apply    func(t *testing.T, work, editorGen string)
 	}
 	mutations := []mutation{
 		{"add graph file", false, func(t *testing.T, work, _ string) {

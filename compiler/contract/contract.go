@@ -98,11 +98,11 @@ type BundleIdentity struct {
 	Debug          bool   `json:"debug"`
 	Optimize       bool   `json:"optimize"`
 
-	SourcesDigest         string `json:"sourcesDigest"`
-	EditorGenDigest       string `json:"editorGenDigest"`
-	EditorGenRawDigest    string `json:"editorGenRawDigest,omitempty"`
-	SourceCount           int    `json:"sourceCount"`
-	EditorGenFileCount    int    `json:"editorGenFileCount"`
+	SourcesDigest      string `json:"sourcesDigest"`
+	EditorGenDigest    string `json:"editorGenDigest"`
+	EditorGenRawDigest string `json:"editorGenRawDigest,omitempty"`
+	SourceCount        int    `json:"sourceCount"`
+	EditorGenFileCount int    `json:"editorGenFileCount"`
 }
 
 // Diagnostic is one structured compiler diagnostic. Diagnostic classes are

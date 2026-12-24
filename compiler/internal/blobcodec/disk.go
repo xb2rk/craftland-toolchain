@@ -31,8 +31,10 @@ func (c *DiskCache) Path(key string) string {
 
 // Get reads the blob for key. A missing entry returns os.ErrNotExist;
 // oversized or unreadable entries are removed and reported as errors.
+// A key too short to shard is a miss, never a panic: callers may probe
+// with an unkeyed entry (e.g. a file excluded from the graph cache).
 func (c *DiskCache) Get(key string) ([]byte, error) {
-	if c == nil {
+	if c == nil || len(key) < 2 {
 		return nil, os.ErrNotExist
 	}
 	entry := c.Path(key)
