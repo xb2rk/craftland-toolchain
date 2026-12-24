@@ -5,11 +5,11 @@ import "testing"
 func TestIdentityUsesSemanticEditorDigest(t *testing.T) {
 	p := PreparedInputs{
 		ProjectID: "p", DialectID: "d",
-		EditorGenFiles: []SourceFile{{Path:"EditorGenSymbol.json", SHA256:"raw1", Size:1}},
+		EditorGenFiles: []SourceFile{{Path: "EditorGenSymbol.json", SHA256: "raw1", Size: 1}},
 	}
-	idRaw := p.Identity("x","1","r1")
+	idRaw := p.Identity("x", "1", "r1")
 	p.EditorGenSemanticDigest = "semantic-xyz"
-	idSem := p.Identity("x","1","r1")
+	idSem := p.Identity("x", "1", "r1")
 	if idSem.EditorGenDigest != "semantic-xyz" {
 		t.Fatalf("expected semantic digest, got %s", idSem.EditorGenDigest)
 	}

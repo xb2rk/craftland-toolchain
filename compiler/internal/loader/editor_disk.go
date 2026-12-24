@@ -131,26 +131,62 @@ func (e *EditorSnapshot) SemanticDigest() (string, error) {
 	w.PutBool(e.Contract.IndexedUpdate)
 	w.PutBytes(e.Prefix)
 	// NOTE: deliberately NOT including e.Files (raw editorGen file hashes).
-	if err := w.PutStringMap(e.Types); err != nil { return "", err }
-	if err := blobcodec.PutUint64Values(&w, e.Reserved, func(_ uint64, v bool) error { w.PutBool(v); return nil }); err != nil { return "", err }
+	if err := w.PutStringMap(e.Types); err != nil {
+		return "", err
+	}
+	if err := blobcodec.PutUint64Values(&w, e.Reserved, func(_ uint64, v bool) error { w.PutBool(v); return nil }); err != nil {
+		return "", err
+	}
 	if err := blobcodec.PutUint64Values(&w, e.Props, func(_ uint64, p EditorProperty) error {
-		w.PutUvarint(p.Owner); w.PutUvarint(p.ID); w.PutString(p.Component); w.PutString(p.Name); w.PutString(p.Typ); w.PutString(p.Library); return nil
-	}); err != nil { return "", err }
+		w.PutUvarint(p.Owner)
+		w.PutUvarint(p.ID)
+		w.PutString(p.Component)
+		w.PutString(p.Name)
+		w.PutString(p.Typ)
+		w.PutString(p.Library)
+		return nil
+	}); err != nil {
+		return "", err
+	}
 	if err := blobcodec.PutStringValues(&w, e.Enums, func(items map[string]alloc.EnumValue) error {
 		return blobcodec.PutStringValues(&w, items, func(v alloc.EnumValue) error {
-			w.PutString(v.Name); w.PutInt64(v.Integer); w.PutString(v.Str); w.PutBool(v.IsString)
-			w.PutUvarint(v.LocalType); w.PutString(v.Literal); w.PutString(v.Carrier); return nil
+			w.PutString(v.Name)
+			w.PutInt64(v.Integer)
+			w.PutString(v.Str)
+			w.PutBool(v.IsString)
+			w.PutUvarint(v.LocalType)
+			w.PutString(v.Literal)
+			w.PutString(v.Carrier)
+			return nil
 		})
-	}); err != nil { return "", err }
-	if err := w.PutStringStringMap(e.EnumBases); err != nil { return "", err }
-	if err := w.PutStringMap(e.EnumStorage); err != nil { return "", err }
-	if err := PutUint64StringMap(&w, e.EnumTypes); err != nil { return "", err }
-	if err := w.PutStringMap(e.Components); err != nil { return "", err }
-	if err := putEditorEventMap(&w, e.Events); err != nil { return "", err }
-	if err := putEditorGraphMap(&w, e.Graphs); err != nil { return "", err }
-	if err := putEditorGraphMap(&w, e.GraphIDs); err != nil { return "", err }
+	}); err != nil {
+		return "", err
+	}
+	if err := w.PutStringStringMap(e.EnumBases); err != nil {
+		return "", err
+	}
+	if err := w.PutStringMap(e.EnumStorage); err != nil {
+		return "", err
+	}
+	if err := PutUint64StringMap(&w, e.EnumTypes); err != nil {
+		return "", err
+	}
+	if err := w.PutStringMap(e.Components); err != nil {
+		return "", err
+	}
+	if err := putEditorEventMap(&w, e.Events); err != nil {
+		return "", err
+	}
+	if err := putEditorGraphMap(&w, e.Graphs); err != nil {
+		return "", err
+	}
+	if err := putEditorGraphMap(&w, e.GraphIDs); err != nil {
+		return "", err
+	}
 	nodes := 0
-	if err := w.PutDeclarationFiles(e.DeclarationFiles, &nodes); err != nil { return "", err }
+	if err := w.PutDeclarationFiles(e.DeclarationFiles, &nodes); err != nil {
+		return "", err
+	}
 	sum := sha256.Sum256(w.Buf)
 	return hex.EncodeToString(sum[:]), nil
 }

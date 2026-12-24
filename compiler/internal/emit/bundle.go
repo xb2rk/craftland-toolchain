@@ -274,6 +274,9 @@ func GenerateBundle(in BundleInput) (*Builder, error) {
 		lookupWorkers := min(max(1, workers), len(items))
 		parallel.ForContext(ctx, lookupWorkers, len(items), func(_, i int) {
 			item := &items[i]
+			if !graphCacheKeyReady(item.key) {
+				return
+			}
 			asmDep := L2AssemblyDepDigest(b.assemblyBytes, moduleImports[item.file])
 			declDep := L2DeclDepDigest(idx, item.file, l2ProjectImportClosure(item.file, projectImports))
 			cacheDigest := globalDigest + "\x00" + asmDep + "\x00" + declDep
@@ -771,27 +774,63 @@ func L2GlobalDigest(identity contract.BundleIdentity, e *loader.EditorSnapshot, 
 			}
 			fi := idx.Files[file]
 			w.PutString(file)
-			if fi == nil { w.PutBool(false); continue }
+			if fi == nil {
+				w.PutBool(false)
+				continue
+			}
 			w.PutBool(true)
 			w.PutString(fi.Path)
 			w.PutInt(fi.ParseErrs)
 			w.PutCount(len(fi.Imports), fi.Imports == nil)
-			for _, im := range fi.Imports { w.PutString(im.Alias); w.PutString(im.Target); w.PutString(im.Ident) }
+			for _, im := range fi.Imports {
+				w.PutString(im.Alias)
+				w.PutString(im.Target)
+				w.PutString(im.Ident)
+			}
 			w.PutCount(len(fi.Decls), fi.Decls == nil)
 			for _, d := range fi.Decls {
-				w.PutString(d.Name); w.PutString(d.Kind); w.PutString(d.SigHash); w.PutString(d.TargetText)
-				w.PutString(d.NominalBase); w.PutStringSlice(d.ComponentBases); w.PutStringSlice(d.AcceptedTypes)
-				w.PutBool(d.NotNull); w.PutBool(d.IsStatic); w.PutString(d.Platform); w.PutString(d.ElementType)
+				w.PutString(d.Name)
+				w.PutString(d.Kind)
+				w.PutString(d.SigHash)
+				w.PutString(d.TargetText)
+				w.PutString(d.NominalBase)
+				w.PutStringSlice(d.ComponentBases)
+				w.PutStringSlice(d.AcceptedTypes)
+				w.PutBool(d.NotNull)
+				w.PutBool(d.IsStatic)
+				w.PutString(d.Platform)
+				w.PutString(d.ElementType)
 				w.PutCount(len(d.Params), d.Params == nil)
-				for _, p := range d.Params { w.PutString(p.Name); w.PutString(p.Type); w.PutBool(p.IsOut); w.PutInt(p.Line); w.PutInt(p.Col) }
+				for _, p := range d.Params {
+					w.PutString(p.Name)
+					w.PutString(p.Type)
+					w.PutBool(p.IsOut)
+					w.PutInt(p.Line)
+					w.PutInt(p.Col)
+				}
 				w.PutCount(len(d.Members), d.Members == nil)
 				for _, m := range d.Members {
-					w.PutString(m.Name); w.PutString(m.Kind); w.PutString(m.SigHash)
-					w.PutString(m.InitHash); w.PutString(m.InitText); w.PutString(m.TypeText); w.PutString(m.Result)
-					w.PutString(m.Owner); w.PutBool(m.IsAsync); w.PutBool(m.ReadOnly); w.PutString(m.Platform)
-					w.PutInt(m.Line); w.PutInt(m.Col)
+					w.PutString(m.Name)
+					w.PutString(m.Kind)
+					w.PutString(m.SigHash)
+					w.PutString(m.InitHash)
+					w.PutString(m.InitText)
+					w.PutString(m.TypeText)
+					w.PutString(m.Result)
+					w.PutString(m.Owner)
+					w.PutBool(m.IsAsync)
+					w.PutBool(m.ReadOnly)
+					w.PutString(m.Platform)
+					w.PutInt(m.Line)
+					w.PutInt(m.Col)
 					w.PutCount(len(m.Params), m.Params == nil)
-					for _, p := range m.Params { w.PutString(p.Name); w.PutString(p.Type); w.PutBool(p.IsOut); w.PutInt(p.Line); w.PutInt(p.Col) }
+					for _, p := range m.Params {
+						w.PutString(p.Name)
+						w.PutString(p.Type)
+						w.PutBool(p.IsOut)
+						w.PutInt(p.Line)
+						w.PutInt(p.Col)
+					}
 				}
 			}
 		}
@@ -929,32 +968,70 @@ func L2DeclDepDigest(idx *bind.Index, file string, projectImports []string) stri
 // L2AllDeclDigest hashes all declaration signatures/imports in deterministic order.
 // Used by conservative full-project digest.
 func L2AllDeclDigest(idx *bind.Index) string {
-	if idx == nil { return "" }
+	if idx == nil {
+		return ""
+	}
 	var w blobcodec.Writer
 	for _, file := range idx.Order {
 		fi := idx.Files[file]
 		w.PutString(file)
-		if fi == nil { w.PutBool(false); continue }
+		if fi == nil {
+			w.PutBool(false)
+			continue
+		}
 		w.PutBool(true)
 		w.PutString(fi.Path)
 		w.PutInt(fi.ParseErrs)
 		w.PutCount(len(fi.Imports), fi.Imports == nil)
-		for _, im := range fi.Imports { w.PutString(im.Alias); w.PutString(im.Target); w.PutString(im.Ident) }
+		for _, im := range fi.Imports {
+			w.PutString(im.Alias)
+			w.PutString(im.Target)
+			w.PutString(im.Ident)
+		}
 		w.PutCount(len(fi.Decls), fi.Decls == nil)
 		for _, d := range fi.Decls {
-			w.PutString(d.Name); w.PutString(d.Kind); w.PutString(d.SigHash); w.PutString(d.TargetText)
-			w.PutString(d.NominalBase); w.PutStringSlice(d.ComponentBases); w.PutStringSlice(d.AcceptedTypes)
-			w.PutBool(d.NotNull); w.PutBool(d.IsStatic); w.PutString(d.Platform); w.PutString(d.ElementType)
+			w.PutString(d.Name)
+			w.PutString(d.Kind)
+			w.PutString(d.SigHash)
+			w.PutString(d.TargetText)
+			w.PutString(d.NominalBase)
+			w.PutStringSlice(d.ComponentBases)
+			w.PutStringSlice(d.AcceptedTypes)
+			w.PutBool(d.NotNull)
+			w.PutBool(d.IsStatic)
+			w.PutString(d.Platform)
+			w.PutString(d.ElementType)
 			w.PutCount(len(d.Params), d.Params == nil)
-			for _, p := range d.Params { w.PutString(p.Name); w.PutString(p.Type); w.PutBool(p.IsOut); w.PutInt(p.Line); w.PutInt(p.Col) }
+			for _, p := range d.Params {
+				w.PutString(p.Name)
+				w.PutString(p.Type)
+				w.PutBool(p.IsOut)
+				w.PutInt(p.Line)
+				w.PutInt(p.Col)
+			}
 			w.PutCount(len(d.Members), d.Members == nil)
 			for _, m := range d.Members {
-				w.PutString(m.Name); w.PutString(m.Kind); w.PutString(m.SigHash)
-				w.PutString(m.InitHash); w.PutString(m.InitText); w.PutString(m.TypeText); w.PutString(m.Result)
-				w.PutString(m.Owner); w.PutBool(m.IsAsync); w.PutBool(m.ReadOnly); w.PutString(m.Platform)
-				w.PutInt(m.Line); w.PutInt(m.Col)
+				w.PutString(m.Name)
+				w.PutString(m.Kind)
+				w.PutString(m.SigHash)
+				w.PutString(m.InitHash)
+				w.PutString(m.InitText)
+				w.PutString(m.TypeText)
+				w.PutString(m.Result)
+				w.PutString(m.Owner)
+				w.PutBool(m.IsAsync)
+				w.PutBool(m.ReadOnly)
+				w.PutString(m.Platform)
+				w.PutInt(m.Line)
+				w.PutInt(m.Col)
 				w.PutCount(len(m.Params), m.Params == nil)
-				for _, p := range m.Params { w.PutString(p.Name); w.PutString(p.Type); w.PutBool(p.IsOut); w.PutInt(p.Line); w.PutInt(p.Col) }
+				for _, p := range m.Params {
+					w.PutString(p.Name)
+					w.PutString(p.Type)
+					w.PutBool(p.IsOut)
+					w.PutInt(p.Line)
+					w.PutInt(p.Col)
+				}
 			}
 		}
 	}

@@ -10,35 +10,35 @@ import (
 )
 
 type telemetryEvent struct {
-	Time            string                     `json:"ts"`
-	Route           string                     `json:"route"`
-	Reason          string                     `json:"reason,omitempty"`
-	Mode            string                     `json:"mode,omitempty"`
-	Kind            string                     `json:"kind,omitempty"`
-	CacheHit        bool                       `json:"cacheHit"`
-	IdentityKey     string                     `json:"identityKey,omitempty"`
-	Producer        string                     `json:"producer,omitempty"`
-	ProducerVersion string                     `json:"producerVersion,omitempty"`
+	Time               string                     `json:"ts"`
+	Route              string                     `json:"route"`
+	Reason             string                     `json:"reason,omitempty"`
+	Mode               string                     `json:"mode,omitempty"`
+	Kind               string                     `json:"kind,omitempty"`
+	CacheHit           bool                       `json:"cacheHit"`
+	IdentityKey        string                     `json:"identityKey,omitempty"`
+	Producer           string                     `json:"producer,omitempty"`
+	ProducerVersion    string                     `json:"producerVersion,omitempty"`
 	SourcesDigest      string                     `json:"sourcesDigest,omitempty"`
 	EditorGenDigest    string                     `json:"editorGenDigest,omitempty"`
 	EditorGenRawDigest string                     `json:"editorGenRawDigest,omitempty"`
 	EditorStable       string                     `json:"editorStable,omitempty"`
-	EditorVolatile  string                     `json:"editorVolatile,omitempty"`
-	SourceCount     int                        `json:"sourceCount,omitempty"`
-	EditorGenCount  int                        `json:"editorGenFileCount,omitempty"`
-	Debug           bool                       `json:"debug,omitempty"`
-	Optimize        bool                       `json:"optimize,omitempty"`
-	Files           int                        `json:"files"`
-	Bytes           int64                      `json:"bytes"`
-	ShadowStatus    string                     `json:"shadowStatus,omitempty"`
-	ShadowEqual     bool                       `json:"shadowEqual,omitempty"`
-	ShadowDiff      int                        `json:"shadowDiff,omitempty"`
-	Exit            int                        `json:"exit"`
-	ElapsedMS       int64                      `json:"elapsedMs"`
-	Warning         string                     `json:"warning,omitempty"`
-	Diagnostics     int                        `json:"diagnostics,omitempty"`
-	Validation      *contract.ValidationResult `json:"validation,omitempty"`
-	IdentityChanged []string                   `json:"identityChanged,omitempty"`
+	EditorVolatile     string                     `json:"editorVolatile,omitempty"`
+	SourceCount        int                        `json:"sourceCount,omitempty"`
+	EditorGenCount     int                        `json:"editorGenFileCount,omitempty"`
+	Debug              bool                       `json:"debug,omitempty"`
+	Optimize           bool                       `json:"optimize,omitempty"`
+	Files              int                        `json:"files"`
+	Bytes              int64                      `json:"bytes"`
+	ShadowStatus       string                     `json:"shadowStatus,omitempty"`
+	ShadowEqual        bool                       `json:"shadowEqual,omitempty"`
+	ShadowDiff         int                        `json:"shadowDiff,omitempty"`
+	Exit               int                        `json:"exit"`
+	ElapsedMS          int64                      `json:"elapsedMs"`
+	Warning            string                     `json:"warning,omitempty"`
+	Diagnostics        int                        `json:"diagnostics,omitempty"`
+	Validation         *contract.ValidationResult `json:"validation,omitempty"`
+	IdentityChanged    []string                   `json:"identityChanged,omitempty"`
 }
 
 func appendTelemetry(path string, event telemetryEvent) error {
@@ -108,17 +108,39 @@ func identityDiff(cacheRoot string, id contract.BundleIdentity) []string {
 	if prev.Key == "" {
 		changed = append(changed, "first_seen")
 	} else {
-		if prev.SourcesDigest != cur.SourcesDigest { changed = append(changed, "sources") }
-		if prev.EditorGenDigest != cur.EditorGenDigest { changed = append(changed, "editorGen") }
-		if prev.EditorGenRawDigest != cur.EditorGenRawDigest { changed = append(changed, "editorGenRaw") }
-		if prev.EditorStable != cur.EditorStable { changed = append(changed, "editorStable") }
-		if prev.EditorVolatile != cur.EditorVolatile { changed = append(changed, "editorVolatile") }
-		if prev.CompilerHash != cur.CompilerHash { changed = append(changed, "compiler") }
-		if prev.LibrariesHash != cur.LibrariesHash { changed = append(changed, "libraries") }
-		if prev.ProfileHash != cur.ProfileHash { changed = append(changed, "profile") }
-		if prev.Debug != cur.Debug { changed = append(changed, "debug") }
-		if prev.Optimize != cur.Optimize { changed = append(changed, "optimize") }
-		if len(changed) == 0 && prev.Key != cur.Key { changed = append(changed, "other") }
+		if prev.SourcesDigest != cur.SourcesDigest {
+			changed = append(changed, "sources")
+		}
+		if prev.EditorGenDigest != cur.EditorGenDigest {
+			changed = append(changed, "editorGen")
+		}
+		if prev.EditorGenRawDigest != cur.EditorGenRawDigest {
+			changed = append(changed, "editorGenRaw")
+		}
+		if prev.EditorStable != cur.EditorStable {
+			changed = append(changed, "editorStable")
+		}
+		if prev.EditorVolatile != cur.EditorVolatile {
+			changed = append(changed, "editorVolatile")
+		}
+		if prev.CompilerHash != cur.CompilerHash {
+			changed = append(changed, "compiler")
+		}
+		if prev.LibrariesHash != cur.LibrariesHash {
+			changed = append(changed, "libraries")
+		}
+		if prev.ProfileHash != cur.ProfileHash {
+			changed = append(changed, "profile")
+		}
+		if prev.Debug != cur.Debug {
+			changed = append(changed, "debug")
+		}
+		if prev.Optimize != cur.Optimize {
+			changed = append(changed, "optimize")
+		}
+		if len(changed) == 0 && prev.Key != cur.Key {
+			changed = append(changed, "other")
+		}
 	}
 	if b, err := json.Marshal(cur); err == nil {
 		_ = os.MkdirAll(filepath.Dir(path), 0o755)

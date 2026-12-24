@@ -1,6 +1,8 @@
 package blobcodec_test
 
 import (
+	"errors"
+	"os"
 	"reflect"
 	"testing"
 
@@ -98,6 +100,15 @@ func TestPrimitiveRoundTrip(t *testing.T) {
 	}
 	if r.Pos != len(r.Data) {
 		t.Fatalf("trailing bytes: pos=%d len=%d", r.Pos, len(r.Data))
+	}
+}
+
+func TestDiskCacheGetTooShortKeyIsMissNotPanic(t *testing.T) {
+	c := &blobcodec.DiskCache{Root: t.TempDir()}
+	for _, key := range []string{"", "a"} {
+		if _, err := c.Get(key); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("Get(%q) error = %v, want os.ErrNotExist", key, err)
+		}
 	}
 }
 
