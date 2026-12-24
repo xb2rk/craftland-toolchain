@@ -2,6 +2,7 @@ package emit
 
 import (
 	"fmt"
+	"strings"
 
 	"craftland/compiler2/internal/compwire"
 	"craftland/compiler2/internal/contract"
@@ -166,7 +167,7 @@ func (e *emitter) lowerAssign(target *ir.Operand, op string, value *ir.Operand, 
 	if target == nil || value == nil {
 		return nil, fmt.Errorf("emit: assignment without target/value at %s", e.pos(span))
 	}
-	mode, ok := assignmentMode(op)
+	mode, ok := e.assignmentMode(op)
 	if !ok {
 		return nil, fmt.Errorf("emit: assignment operator %q at %s", op, e.pos(span))
 	}
@@ -174,17 +175,21 @@ func (e *emitter) lowerAssign(target *ir.Operand, op string, value *ir.Operand, 
 	if err != nil {
 		return nil, err
 	}
-	// String += recomputes through Connect with mode reset to 0.
+	// String += recomputes through the concat intrinsic with mode reset to 0.
 	if op == "+=" && target.Type.Carrier == "string" {
 		current, err := e.operand(target)
 		if err != nil {
 			return nil, err
 		}
-		id, ok := e.uniqueAPI("Connect")
-		if !ok {
-			return nil, fmt.Errorf("emit: Connect API not in mirror at %s", e.pos(span))
+		apiName, err := e.intrinsic("string.concat")
+		if err != nil {
+			return nil, err
 		}
-		conn := e.caller(e.pos(span), "Invoke Connect", id,
+		id, ok := e.uniqueAPI(apiName)
+		if !ok {
+			return nil, fmt.Errorf("emit: %s API not in mirror at %s", apiName, e.pos(span))
+		}
+		conn := e.caller(e.pos(span), "Invoke "+apiName, id,
 			[]*compwire.Message{current, rhs}, nil)
 		conn.SetVar(compwire.FuncCallerFieldReturnType, e.pin("string"))
 		rhs, mode = funcValue(conn), 0
@@ -210,11 +215,15 @@ func (e *emitter) lowerAssign(target *ir.Operand, op string, value *ir.Operand, 
 		if err != nil {
 			return nil, err
 		}
-		id, ok := e.uniqueAPI("SetReplicationData")
-		if !ok {
-			return nil, fmt.Errorf("emit: SetReplicationData API not in mirror")
+		apiName, err := e.intrinsic("replication.set")
+		if err != nil {
+			return nil, err
 		}
-		return e.statementCaller(e.pos(span), "Invoke SetReplicationData", id,
+		id, ok := e.uniqueAPI(apiName)
+		if !ok {
+			return nil, fmt.Errorf("emit: %s API not in mirror", apiName)
+		}
+		return e.statementCaller(e.pos(span), "Invoke "+apiName, id,
 			[]*compwire.Message{host, int64Value(uint64(target.Prop.ID)), rhs, intValue(mode)}, nil), nil
 	case target.Kind == ir.OpIndex:
 		if op != "=" {
@@ -230,9 +239,9 @@ func (e *emitter) lowerCollectionWrite(target *ir.Operand, rhs *compwire.Message
 	if err != nil {
 		return nil, err
 	}
-	writeName := "ListSetElement"
-	if family == "Map" {
-		writeName = "SetElement"
+	writeName, err := e.intrinsic("collection." + strings.ToLower(family) + ".write")
+	if err != nil {
+		return nil, err
 	}
 	id := e.collectionAPIID(family, writeName)
 	if id == 0 {

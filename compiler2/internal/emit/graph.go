@@ -9,6 +9,14 @@ import (
 	"craftland/compiler2/internal/ir"
 )
 
+// BinaryOpSpec is one binary operator's wire encoding (mirrors the
+// descriptor's per-generation data).
+type BinaryOpSpec struct {
+	Opcode       string
+	Selector     int64
+	SelectorLast bool
+}
+
 // Input is everything graph/assembly encoding needs from the
 // Generation, as plain data: emit stays a pure encoder with no
 // toolchain dependency. A Session adapter builds it once from the
@@ -16,6 +24,11 @@ import (
 type Input struct {
 	// Opcodes maps descriptor opcode names to wire Type values.
 	Opcodes map[string]uint64
+	// BinaryOps maps operator tokens to their wire specs.
+	BinaryOps map[string]BinaryOpSpec
+	// Intrinsics maps purpose keys ("collection.list.read",
+	// "replication.get", "string.concat", ...) to mirror API names.
+	Intrinsics map[string]string
 	// CarrierPins maps carrier names to pinned mirror IDs.
 	CarrierPins map[string]uint64
 	// GenericsTags maps generic family names to UgcType tags.

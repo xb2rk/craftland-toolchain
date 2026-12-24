@@ -33,7 +33,7 @@ var allowedEdges = map[string]map[string]bool{
 	"internal/ir":       {"internal/contract": true},
 	"internal/bind": {
 		"internal/alloc": true, "internal/ast": true, "internal/cliteral": true, "internal/contract": true,
-		"internal/diag": true, "internal/ir": true, "internal/parser": true,
+		"internal/dialect": true, "internal/diag": true, "internal/ir": true, "internal/parser": true,
 		"internal/resolve": true, "internal/toolchain": true,
 	},
 	"internal/cliteral":  {},
@@ -201,6 +201,32 @@ func TestArchGuardNoArchaeology(t *testing.T) {
 		}
 		if m := archaeologyRe.FindString(string(raw)); m != "" {
 			t.Errorf("%s: archaeology/provenance reference %q (see debt register)", f, m)
+		}
+	}
+}
+
+// TestArchGuardNoHardcodedIntrinsicNames: wire intrinsic API
+// names are descriptor data (dialect.Intrinsics), resolved to IDs
+// through the mirror at Session build. Bind/emit production code
+// must not spell them as literals.
+func TestArchGuardNoHardcodedIntrinsicNames(t *testing.T) {
+	root := compiler2Root(t)
+	banned := []string{
+		`"ListGetElement"`, `"ListSetElement"`, `"MapGetValue"`, `"SetElement"`,
+		`"GetReplicationData"`, `"SetReplicationData"`, `"Connect"`,
+	}
+	for _, pkg := range []string{"internal/bind", "internal/emit"} {
+		for _, f := range walkGoFiles(t, filepath.Join(root, filepath.FromSlash(pkg)), false) {
+			raw, err := os.ReadFile(f)
+			if err != nil {
+				t.Fatal(err)
+			}
+			src := string(raw)
+			for _, b := range banned {
+				if strings.Contains(src, b) {
+					t.Errorf("%s: hardcoded intrinsic name %s (use descriptor Intrinsics)", f, b)
+				}
+			}
 		}
 	}
 }

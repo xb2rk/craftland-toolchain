@@ -56,14 +56,59 @@ type Profile struct {
 	Roles     map[string]OperandRole
 }
 
-// Features are reviewed emitter capabilities. All three are required
-// to be explicitly true for a descriptor to be usable by the current
-// emitter; a future feature being absent must fail closed, not
-// silently degrade.
-type Features struct {
-	TupleAssembly   bool
-	EnforcePlatform bool
-	IndexedUpdate   bool
+// Feature names are the reviewed emitter capabilities. A
+// descriptor must explicitly enable every required feature and
+// must not name capabilities this emitter does not know; unknown
+// or missing features fail closed instead of silently degrading.
+const (
+	FeatureTupleAssembly   = "tuple-assembly"
+	FeatureEnforcePlatform = "enforce-platform"
+)
+
+// KnownFeatures is the capability registry this emitter
+// understands. RequiredFeatures are mandatory for usability.
+var (
+	KnownFeatures = map[string]bool{
+		FeatureTupleAssembly:   true,
+		FeatureEnforcePlatform: true,
+	}
+	RequiredFeatures = []string{FeatureTupleAssembly, FeatureEnforcePlatform}
+)
+
+// Features is a descriptor's capability set (name -> enabled).
+type Features map[string]bool
+
+// Has reports whether the capability is enabled.
+func (f Features) Has(name string) bool { return f[name] }
+
+// BinaryOpSpec is one binary operator's wire encoding: the opcode
+// family name (resolved through Descriptor.Opcodes), the selector
+// operand value, and whether the selector rides as the last
+// parameter (bitwise family) instead of the middle one
+// (compare/arithmetic). Per-generation data, pinned with the
+// descriptor like opcodes and carrier pins.
+type BinaryOpSpec struct {
+	Opcode       string
+	Selector     int64
+	SelectorLast bool `json:",omitempty"`
+}
+
+// RequiredBinaryOpTokens lists every binary operator token a
+// usable descriptor must define.
+var RequiredBinaryOpTokens = []string{
+	"<", "<=", ">=", ">", "==", "!=", "&&", "||",
+	"+", "-", "*", "/", "%",
+	"&", "|", "^", "<<", ">>",
+}
+
+// RequiredIntrinsicKeys lists every intrinsic purpose a usable
+// descriptor must name (values are mirror API names, resolved to
+// IDs through the mirror at Session build).
+var RequiredIntrinsicKeys = []string{
+	"collection.list.read", "collection.list.write",
+	"collection.map.read", "collection.map.write",
+	"replication.get", "replication.set",
+	"string.concat",
 }
 
 // EnumValue is one implicit element-enum member captured offline
@@ -87,6 +132,8 @@ type Descriptor struct {
 	Opcodes         map[string]uint64
 	CarrierPins     map[string]uint64
 	GenericsTags    map[string]uint64
+	BinaryOps       map[string]BinaryOpSpec
+	Intrinsics      map[string]string
 	// ImplicitEnumValues is filled from data/implicit_enums.json at
 	// load time so the (large, machine-generated) table stays out of
 	// the hand-reviewed profiles file.
@@ -94,7 +141,7 @@ type Descriptor struct {
 }
 
 // RequiredOpcodeNames lists every opcode key a usable descriptor
-// must define. The bind package maps these onto its OpcodeTable.
+// must define. Consumers resolve opcodes through Descriptor.Opcodes.
 var RequiredOpcodeNames = []string{
 	"SetLocalVarByIndex", "GetLocalVarByIndex", "BitwiseCommon",
 	"ProcessCtlIf", "ProcessCtlReturn", "CodeBlock", "InvokeLocalFunc",
@@ -113,6 +160,7 @@ var RequiredOpcodeNames = []string{
 var RequiredCarrierPinNames = []string{
 	"object", "bool", "int", "float", "string", "Vector3", "int64", "Type",
 	"BigFloat", "Number", "Quaternion", "LocString",
+	"Component", "Property", "EventID", "FuncPoint", "Color", "Vector2",
 }
 
 // RequiredGenericsTags lists UgcType generics-family tags every
@@ -302,6 +350,30 @@ func Validate(d Descriptor) error {
 			return fmt.Errorf("dialect: %s: missing generics tag %q", d.ID, name)
 		}
 	}
+	for _, token := range RequiredBinaryOpTokens {
+		spec, ok := d.BinaryOps[token]
+		if !ok {
+			return fmt.Errorf("dialect: %s: missing binary operator %q", d.ID, token)
+		}
+		if _, known := d.Opcodes[spec.Opcode]; !known || spec.Selector == 0 {
+			return fmt.Errorf("dialect: %s: binary operator %q has unknown opcode %q or zero selector", d.ID, token, spec.Opcode)
+		}
+	}
+	for _, key := range RequiredIntrinsicKeys {
+		if strings.TrimSpace(d.Intrinsics[key]) == "" {
+			return fmt.Errorf("dialect: %s: missing intrinsic %q", d.ID, key)
+		}
+	}
+	for name := range d.Features {
+		if !KnownFeatures[name] {
+			return fmt.Errorf("dialect: %s: unknown feature %q", d.ID, name)
+		}
+	}
+	for _, name := range RequiredFeatures {
+		if !d.Features.Has(name) {
+			return fmt.Errorf("dialect: %s: missing required feature %q", d.ID, name)
+		}
+	}
 	for name, role := range p.Roles {
 		if name == "" || role.Position < 0 {
 			return fmt.Errorf("dialect: %s: invalid operand role %q", d.ID, name)
@@ -328,6 +400,9 @@ func clone(d Descriptor) Descriptor {
 	out.Opcodes = maps.Clone(d.Opcodes)
 	out.CarrierPins = maps.Clone(d.CarrierPins)
 	out.GenericsTags = maps.Clone(d.GenericsTags)
+	out.BinaryOps = maps.Clone(d.BinaryOps)
+	out.Intrinsics = maps.Clone(d.Intrinsics)
+	out.Features = maps.Clone(d.Features)
 	out.ImplicitEnumValues = maps.Clone(d.ImplicitEnumValues)
 	return out
 }

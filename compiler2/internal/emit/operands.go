@@ -149,11 +149,15 @@ func (e *emitter) memberOperand(op *ir.Operand) (*compwire.Message, error) {
 	if err != nil {
 		return nil, err
 	}
-	id, ok := e.uniqueAPI("GetReplicationData")
-	if !ok {
-		return nil, fmt.Errorf("emit: GetReplicationData API not in mirror")
+	apiName, err := e.intrinsic("replication.get")
+	if err != nil {
+		return nil, err
 	}
-	c := e.caller(e.opPos(op), "Invoke GetReplicationData", id,
+	id, ok := e.uniqueAPI(apiName)
+	if !ok {
+		return nil, fmt.Errorf("emit: %s API not in mirror", apiName)
+	}
+	c := e.caller(e.opPos(op), "Invoke "+apiName, id,
 		[]*compwire.Message{host, int64Value(uint64(op.Prop.ID))}, nil)
 	return funcValue(c), nil
 }
@@ -179,18 +183,29 @@ func (e *emitter) indexOperand(op *ir.Operand) (*compwire.Message, error) {
 	return funcValue(c), nil
 }
 
+// intrinsic resolves a purpose key to its mirror API name.
+func (e *emitter) intrinsic(key string) (string, error) {
+	name, ok := e.in.Intrinsics[key]
+	if !ok || name == "" {
+		return "", fmt.Errorf("emit: descriptor has no intrinsic %q", key)
+	}
+	return name, nil
+}
+
 // collectionReadSpec maps an index operand's target type to its
-// collection family and intrinsic API name.
+// collection family and intrinsic API name from descriptor data.
 func (e *emitter) collectionReadSpec(op *ir.Operand) (family, apiName string, err error) {
 	if op.Target == nil {
 		return "", "", fmt.Errorf("emit: index operand without target at %s", e.pos(op.Span))
 	}
 	head := op.Target.Type.Head
 	switch head {
-	case "List":
-		return "List", "ListGetElement", nil
-	case "Map":
-		return "Map", "MapGetValue", nil
+	case "List", "Map":
+		name, err := e.intrinsic("collection." + strings.ToLower(head) + ".read")
+		if err != nil {
+			return "", "", err
+		}
+		return head, name, nil
 	}
 	return "", "", fmt.Errorf("emit: index into non-collection type %s at %s (V4.4)", op.Target.Type.Text, e.pos(op.Span))
 }
@@ -228,50 +243,24 @@ func (e *emitter) compositeOperand(op *ir.Operand) (*compwire.Message, error) {
 	return compositeWith(op, e.operand)
 }
 
-type binarySpec struct {
-	opcode   string
-	selector int64
-}
-
-var binaryOperators = map[string]binarySpec{
-	"<":  {"Compare", 1},
-	"<=": {"Compare", 2},
-	">=": {"Compare", 3},
-	">":  {"Compare", 4},
-	"==": {"Compare", 5},
-	"!=": {"Compare", 6},
-	"&&": {"Compare", 7},
-	"||": {"Compare", 8},
-	"+":  {"Arithmetic", 1},
-	"-":  {"Arithmetic", 2},
-	"*":  {"Arithmetic", 3},
-	"/":  {"Arithmetic", 4},
-	"%":  {"Arithmetic", 5},
-	"&":  {"BitwiseCommon", 6},
-	"|":  {"BitwiseCommon", 7},
-	"^":  {"BitwiseCommon", 8},
-	"<<": {"BitwiseCommon", 9},
-	">>": {"BitwiseCommon", 10},
-}
-
 // assignmentMode returns the wire mode for a compound assignment
-// operator (0 for plain "=").
-func assignmentMode(assignment string) (int64, bool) {
+// operator (0 for plain "="), from descriptor data.
+func (e *emitter) assignmentMode(assignment string) (int64, bool) {
 	if assignment == "=" {
 		return 0, true
 	}
 	if !strings.HasSuffix(assignment, "=") {
 		return 0, false
 	}
-	spec, ok := binaryOperators[strings.TrimSuffix(assignment, "=")]
+	spec, ok := e.in.BinaryOps[strings.TrimSuffix(assignment, "=")]
 	if !ok {
 		return 0, false
 	}
-	return spec.selector, true
+	return spec.Selector, true
 }
 
 func (e *emitter) binaryOperand(op *ir.Operand) (*compwire.Message, error) {
-	spec, ok := binaryOperators[op.Op]
+	spec, ok := e.in.BinaryOps[op.Op]
 	if !ok {
 		return nil, fmt.Errorf("emit: unknown binary operator %q at %s", op.Op, e.pos(op.Span))
 	}
@@ -285,35 +274,41 @@ func (e *emitter) binaryOperand(op *ir.Operand) (*compwire.Message, error) {
 	}
 	// String concatenation has its own intrinsic.
 	if op.Op == "+" && (op.Left.Type.Carrier == "string" || op.Right.Type.Carrier == "string") {
-		id, ok := e.uniqueAPI("Connect")
-		if !ok {
-			return nil, fmt.Errorf("emit: Connect API not in mirror at %s", e.pos(op.Span))
+		apiName, err := e.intrinsic("string.concat")
+		if err != nil {
+			return nil, err
 		}
-		c := e.caller(e.opPos(op), "Invoke Connect", id,
+		id, ok := e.uniqueAPI(apiName)
+		if !ok {
+			return nil, fmt.Errorf("emit: %s API not in mirror at %s", apiName, e.pos(op.Span))
+		}
+		c := e.caller(e.opPos(op), "Invoke "+apiName, id,
 			[]*compwire.Message{left, right}, nil)
 		c.SetVar(compwire.FuncCallerFieldReturnType, e.pin("string"))
 		return c, nil
 	}
-	typ, err := e.opcode(spec.opcode)
+	typ, err := e.opcode(spec.Opcode)
 	if err != nil {
 		return nil, err
 	}
 	var name string
 	var ret uint64
-	var params []*compwire.Message
-	switch spec.opcode {
+	switch spec.Opcode {
 	case "Compare":
 		name, ret = "Invoke Compare", e.pin("bool")
-		params = []*compwire.Message{left, intValue(spec.selector), right}
 	case "Arithmetic":
 		name, ret = "Invoke Arithmetic", e.pin("Number")
-		params = []*compwire.Message{left, intValue(spec.selector), right}
 	case "BitwiseCommon":
 		name, ret = "Invoke BitwiseCommon", e.pin("int")
-		params = []*compwire.Message{left, right, intValue(spec.selector)}
+	}
+	var params []*compwire.Message
+	if spec.SelectorLast {
+		params = []*compwire.Message{left, right, intValue(spec.Selector)}
+	} else {
+		params = []*compwire.Message{left, intValue(spec.Selector), right}
 	}
 	idPos := e.opPos(op)
-	if spec.opcode == "BitwiseCommon" {
+	if spec.SelectorLast {
 		// Stock keys bitwise callers by the left operand's first
 		// token, not the operator (proven by control parity).
 		idPos = e.pos(op.Left.Span)

@@ -9,6 +9,7 @@ import (
 	"craftland/compiler2/internal/ast"
 	"craftland/compiler2/internal/cliteral"
 	"craftland/compiler2/internal/diag"
+	"craftland/compiler2/internal/dialect"
 	"craftland/compiler2/internal/ir"
 )
 
@@ -86,7 +87,7 @@ func (r *Registry) lowerAssemblyFile(path string, f *ast.File, a *alloc.Allocato
 		case ast.DeclComponent:
 			la.lowerComponent(d, path)
 		case ast.DeclTuple:
-			if r.gen.Descriptor.Features.TupleAssembly {
+			if r.gen.Descriptor.Features.Has(dialect.FeatureTupleAssembly) {
 				la.lowerTuple(d, path)
 			}
 		case ast.DeclEvent:

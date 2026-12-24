@@ -27,6 +27,7 @@ import (
 	"craftland/compiler2/internal/ast"
 	"craftland/compiler2/internal/contract"
 	"craftland/compiler2/internal/diag"
+	"craftland/compiler2/internal/dialect"
 	"craftland/compiler2/internal/ir"
 	"craftland/compiler2/internal/toolchain"
 )
@@ -248,7 +249,7 @@ func (r *Registry) registerProjectSymbols(a *alloc.Allocator, coll *diag.Collect
 			case ast.DeclEnum, ast.DeclAlias, ast.DeclDefine, ast.DeclComponent:
 				a.StableID(alloc.SpaceType, siteKey)
 			case ast.DeclTuple:
-				if r.gen.Descriptor.Features.TupleAssembly {
+				if r.gen.Descriptor.Features.Has(dialect.FeatureTupleAssembly) {
 					a.StableID(alloc.SpaceType, siteKey)
 					// Tuple layouts reference field prop IDs in the
 					// assembly exactly like components do, so tuple

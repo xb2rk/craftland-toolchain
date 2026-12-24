@@ -50,9 +50,8 @@
       }
     },
     "Features": {
-      "TupleAssembly": true,
-      "EnforcePlatform": true,
-      "IndexedUpdate": true
+      "tuple-assembly": true,
+      "enforce-platform": true
     },
     "WireSchema": "ob56-wire-1",
     "Opcodes": {
@@ -101,11 +100,41 @@
       "BigFloat": 69,
       "Number": 7,
       "Quaternion": 151,
-      "LocString": 149
+      "LocString": 149,
+      "FuncPoint": 348
     },
     "GenericsTags": {
       "List": 1,
       "Map": 216
+    },
+    "BinaryOps": {
+      "<":  {"Opcode": "Compare", "Selector": 1},
+      "<=": {"Opcode": "Compare", "Selector": 2},
+      ">=": {"Opcode": "Compare", "Selector": 3},
+      ">":  {"Opcode": "Compare", "Selector": 4},
+      "==": {"Opcode": "Compare", "Selector": 5},
+      "!=": {"Opcode": "Compare", "Selector": 6},
+      "&&": {"Opcode": "Compare", "Selector": 7},
+      "||": {"Opcode": "Compare", "Selector": 8},
+      "+":  {"Opcode": "Arithmetic", "Selector": 1},
+      "-":  {"Opcode": "Arithmetic", "Selector": 2},
+      "*":  {"Opcode": "Arithmetic", "Selector": 3},
+      "/":  {"Opcode": "Arithmetic", "Selector": 4},
+      "%":  {"Opcode": "Arithmetic", "Selector": 5},
+      "&":  {"Opcode": "BitwiseCommon", "Selector": 6, "SelectorLast": true},
+      "|":  {"Opcode": "BitwiseCommon", "Selector": 7, "SelectorLast": true},
+      "^":  {"Opcode": "BitwiseCommon", "Selector": 8, "SelectorLast": true},
+      "<<": {"Opcode": "BitwiseCommon", "Selector": 9, "SelectorLast": true},
+      ">>": {"Opcode": "BitwiseCommon", "Selector": 10, "SelectorLast": true}
+    },
+    "Intrinsics": {
+      "collection.list.read": "ListGetElement",
+      "collection.list.write": "ListSetElement",
+      "collection.map.read": "MapGetValue",
+      "collection.map.write": "SetElement",
+      "replication.get": "GetReplicationData",
+      "replication.set": "SetReplicationData",
+      "string.concat": "Connect"
     }
   }
 ]

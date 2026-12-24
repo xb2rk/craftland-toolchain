@@ -116,10 +116,6 @@ func load(ctx context.Context, opts Options, open fileOpener) (*Generation, erro
 	if err != nil {
 		return nil, err
 	}
-	opcodes, err := OpcodesForDescriptor(descriptor)
-	if err != nil {
-		return nil, err
-	}
 	codec, err := compwire.New(descriptor.WireSchema)
 	if err != nil {
 		return nil, err
@@ -149,7 +145,6 @@ func load(ctx context.Context, opts Options, open fileOpener) (*Generation, erro
 		Hashes:       hashes,
 		ProfileHash:  profileHash(descriptor.Profile),
 		RegistryHash: mirror.RegistryDigest(),
-		Opcodes:      opcodes,
 		Codec:        codec,
 		Mirror:       mirror,
 		Libraries:    libraries,
@@ -360,20 +355,14 @@ func shortHash(h string) string {
 }
 
 // validatePins checks every descriptor carrier pin against the
-// mirror. Required pins must be present with the pinned ID; optional
-// pins are checked when the mirror carries the type at all.
+// mirror. Every pinned name must exist in the mirror with the
+// pinned ID: a descriptor pin absent from the mirror is mirror
+// drift, never an optional extra to skip silently.
 func validatePins(d dialect.Descriptor, mirror *MirrorIndex) error {
-	required := map[string]bool{}
-	for _, name := range dialect.RequiredCarrierPinNames {
-		required[name] = true
-	}
 	for name, want := range d.CarrierPins {
 		got, ok := mirror.Types[name]
 		if !ok {
-			if required[name] {
-				return fmt.Errorf("toolchain: carrier pin %q missing from mirror", name)
-			}
-			continue
+			return fmt.Errorf("toolchain: carrier pin %q missing from mirror", name)
 		}
 		if got != want {
 			return fmt.Errorf("toolchain: carrier pin %q id=%d, want %d (descriptor %s)", name, got, want, d.ID)

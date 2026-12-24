@@ -68,10 +68,6 @@ func ManualGeneration(t testing.TB) *toolchain.Generation {
 	if err != nil {
 		t.Fatal(err)
 	}
-	opcodes, err := toolchain.OpcodesForDescriptor(d)
-	if err != nil {
-		t.Fatal(err)
-	}
 	codec, err := compwire.New(d.WireSchema)
 	if err != nil {
 		t.Fatal(err)
@@ -113,7 +109,6 @@ func ManualGeneration(t testing.TB) *toolchain.Generation {
 		Hashes:       d.Profile.Toolchain,
 		ProfileHash:  "profile",
 		RegistryHash: mirror.RegistryDigest(),
-		Opcodes:      opcodes,
 		Codec:        codec,
 		Mirror:       mirror,
 		Libraries: []*toolchain.LibrarySource{

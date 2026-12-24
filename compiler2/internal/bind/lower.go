@@ -9,6 +9,7 @@ import (
 	"craftland/compiler2/internal/cliteral"
 	"craftland/compiler2/internal/contract"
 	"craftland/compiler2/internal/diag"
+	"craftland/compiler2/internal/dialect"
 	"craftland/compiler2/internal/ir"
 	"craftland/compiler2/internal/toolchain"
 )
@@ -1266,7 +1267,7 @@ func (b *graphBinder) bindCall(e *ast.Expr, stmtCall bool) *ir.Operand {
 			b.coll.Errorf("call-arity", b.file.Path, e.Span,
 				"call to %s expects %d..%d arguments, got %d", decl.Name, required, len(decl.Params), len(e.Args))
 		}
-		if b.reg.gen.Descriptor.Features.EnforcePlatform {
+		if b.reg.gen.Descriptor.Features.Has(dialect.FeatureEnforcePlatform) {
 			if dp, gp := decl.Platform(), b.decl.Platform(); dp != "" && gp != "" && dp != gp {
 				b.coll.Errorf("platform-mismatch", b.file.Path, e.Span,
 					"call to %s-only %s from %s graph", dp, decl.Name, gp)

@@ -75,11 +75,21 @@ func scalarType(name string, id uint64) ir.TypeRef {
 func testInputFromGen(gen *toolchain.Generation) emit.Input {
 	return emit.Input{
 		Opcodes:      gen.Descriptor.Opcodes,
+		BinaryOps:    binaryOpsFrom(gen),
+		Intrinsics:   gen.Descriptor.Intrinsics,
 		CarrierPins:  gen.Descriptor.CarrierPins,
 		GenericsTags: gen.Descriptor.GenericsTags,
 		LibraryAPIs:  gen.Mirror.APIsByFile,
 		DerivedIDs:   map[string]uint64{},
 	}
+}
+
+func binaryOpsFrom(gen *toolchain.Generation) map[string]emit.BinaryOpSpec {
+	out := make(map[string]emit.BinaryOpSpec, len(gen.Descriptor.BinaryOps))
+	for token, spec := range gen.Descriptor.BinaryOps {
+		out[token] = emit.BinaryOpSpec{Opcode: spec.Opcode, Selector: spec.Selector, SelectorLast: spec.SelectorLast}
+	}
+	return out
 }
 
 func sampleGraphFile() *ir.GraphFile {

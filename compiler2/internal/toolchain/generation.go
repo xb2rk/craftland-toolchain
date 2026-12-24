@@ -8,9 +8,7 @@
 // binding semantics. Library and EditorGen .fcc sources are parsed
 // through the one frontend parser (never a second path) and cached
 // on the Generation (see astcache.go), so repeated binds neither
-// re-read nor re-parse them. The v1 design parsed libraries inside
-// the loader with parser choices baked into the loader — that
-// coupling is deliberately not recreated.
+// re-read nor re-parse them.
 //
 // A Generation is immutable after Load. Every later stage receives
 // the one Generation value instead of scattering generation-specific
@@ -18,7 +16,6 @@
 package toolchain
 
 import (
-	"fmt"
 	"sort"
 	"strconv"
 	"strings"
@@ -40,151 +37,6 @@ type LibrarySource struct {
 	Size   int64
 }
 
-// OpcodeTable holds the FuncCaller opcode values for one generation.
-// Fields mirror the descriptor keys; values always come from the
-// dialect descriptor, never from constants in this package.
-type OpcodeTable struct {
-	SetLocalVarByIndex   uint64
-	GetLocalVarByIndex   uint64
-	BitwiseCommon        uint64
-	ProcessCtlIf         uint64
-	ProcessCtlReturn     uint64
-	CodeBlock            uint64
-	InvokeLocalFunc      uint64
-	Compare              uint64
-	Arithmetic           uint64
-	Not                  uint64
-	DefLocalVar          uint64
-	SetSelfGraphProperty uint64
-	GetSelfGraphProperty uint64
-
-	InvokeFunctionValue  uint64
-	StartFunctionValue   uint64
-	ProcessCtlForIndex   uint64
-	ProcessCtlBreak      uint64
-	ProcessCtlContinue   uint64
-	ProcessCtlWhile      uint64
-	InvokeGraphFunc      uint64
-	StartGraphFunc       uint64
-	InvokeLocalFuncAsync uint64
-	ProcessCtlForRange   uint64
-	SetGraphField        uint64
-	GetGraphField        uint64
-	ThisEntity           uint64
-	GlobalEntity         uint64
-}
-
-// ByName resolves an opcode by descriptor key. Unknown names return
-// 0; descriptor validation guarantees completeness for reviewed
-// generations, and OpcodesForDescriptor errors on any gap.
-func (t OpcodeTable) ByName(name string) uint64 {
-	switch name {
-	case "SetLocalVarByIndex":
-		return t.SetLocalVarByIndex
-	case "GetLocalVarByIndex":
-		return t.GetLocalVarByIndex
-	case "BitwiseCommon":
-		return t.BitwiseCommon
-	case "ProcessCtlIf":
-		return t.ProcessCtlIf
-	case "ProcessCtlReturn":
-		return t.ProcessCtlReturn
-	case "CodeBlock":
-		return t.CodeBlock
-	case "InvokeLocalFunc":
-		return t.InvokeLocalFunc
-	case "Compare":
-		return t.Compare
-	case "Arithmetic":
-		return t.Arithmetic
-	case "Not":
-		return t.Not
-	case "DefLocalVar":
-		return t.DefLocalVar
-	case "SetSelfGraphProperty":
-		return t.SetSelfGraphProperty
-	case "GetSelfGraphProperty":
-		return t.GetSelfGraphProperty
-	case "InvokeFunctionValue":
-		return t.InvokeFunctionValue
-	case "StartFunctionValue":
-		return t.StartFunctionValue
-	case "ProcessCtlForIndex":
-		return t.ProcessCtlForIndex
-	case "ProcessCtlBreak":
-		return t.ProcessCtlBreak
-	case "ProcessCtlContinue":
-		return t.ProcessCtlContinue
-	case "ProcessCtlWhile":
-		return t.ProcessCtlWhile
-	case "InvokeGraphFunc":
-		return t.InvokeGraphFunc
-	case "StartGraphFunc":
-		return t.StartGraphFunc
-	case "InvokeLocalFuncAsync":
-		return t.InvokeLocalFuncAsync
-	case "ProcessCtlForRange":
-		return t.ProcessCtlForRange
-	case "SetGraphField":
-		return t.SetGraphField
-	case "GetGraphField":
-		return t.GetGraphField
-	case "ThisEntity":
-		return t.ThisEntity
-	case "GlobalEntity":
-		return t.GlobalEntity
-	}
-	return 0
-}
-
-// OpcodesForDescriptor builds the typed table from descriptor data.
-func OpcodesForDescriptor(d dialect.Descriptor) (OpcodeTable, error) {
-	if d.Opcodes == nil {
-		return OpcodeTable{}, fmt.Errorf("toolchain: descriptor %q has no opcode table", d.ID)
-	}
-	var t OpcodeTable
-	fields := []struct {
-		dst  *uint64
-		name string
-	}{
-		{&t.SetLocalVarByIndex, "SetLocalVarByIndex"},
-		{&t.GetLocalVarByIndex, "GetLocalVarByIndex"},
-		{&t.BitwiseCommon, "BitwiseCommon"},
-		{&t.ProcessCtlIf, "ProcessCtlIf"},
-		{&t.ProcessCtlReturn, "ProcessCtlReturn"},
-		{&t.CodeBlock, "CodeBlock"},
-		{&t.InvokeLocalFunc, "InvokeLocalFunc"},
-		{&t.Compare, "Compare"},
-		{&t.Arithmetic, "Arithmetic"},
-		{&t.Not, "Not"},
-		{&t.DefLocalVar, "DefLocalVar"},
-		{&t.SetSelfGraphProperty, "SetSelfGraphProperty"},
-		{&t.GetSelfGraphProperty, "GetSelfGraphProperty"},
-		{&t.InvokeFunctionValue, "InvokeFunctionValue"},
-		{&t.StartFunctionValue, "StartFunctionValue"},
-		{&t.ProcessCtlForIndex, "ProcessCtlForIndex"},
-		{&t.ProcessCtlBreak, "ProcessCtlBreak"},
-		{&t.ProcessCtlContinue, "ProcessCtlContinue"},
-		{&t.ProcessCtlWhile, "ProcessCtlWhile"},
-		{&t.InvokeGraphFunc, "InvokeGraphFunc"},
-		{&t.StartGraphFunc, "StartGraphFunc"},
-		{&t.InvokeLocalFuncAsync, "InvokeLocalFuncAsync"},
-		{&t.ProcessCtlForRange, "ProcessCtlForRange"},
-		{&t.SetGraphField, "SetGraphField"},
-		{&t.GetGraphField, "GetGraphField"},
-		{&t.ThisEntity, "ThisEntity"},
-		{&t.GlobalEntity, "GlobalEntity"},
-	}
-	for _, f := range fields {
-		v, ok := d.Opcodes[f.name]
-		if !ok {
-			return OpcodeTable{}, fmt.Errorf("toolchain: descriptor %q missing opcode %q", d.ID, f.name)
-		}
-		*f.dst = v
-	}
-	return t, nil
-}
-
 // Generation is the complete, immutable pinned generation for one
 // compile. It is built once by Load and then only read.
 type Generation struct {
@@ -193,7 +45,6 @@ type Generation struct {
 	ProfileHash  string // canonical hash of Descriptor.Profile
 	RegistryHash string // canonical hash of the mirror identity tables
 
-	Opcodes OpcodeTable
 	// Codec is the wire codec for this generation's WireSchema,
 	// constructed once at Load. Emit/validate/parity share it.
 	Codec  *compwire.Codec

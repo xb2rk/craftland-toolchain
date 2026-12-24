@@ -52,6 +52,8 @@ func emitInput(gen *toolchain.Generation, a *alloc.Allocator) emit.Input {
 	}
 	return emit.Input{
 		Opcodes:      gen.Descriptor.Opcodes,
+		BinaryOps:    binaryOpsFrom(gen),
+		Intrinsics:   gen.Descriptor.Intrinsics,
 		CarrierPins:  gen.Descriptor.CarrierPins,
 		GenericsTags: gen.Descriptor.GenericsTags,
 		LibraryAPIs:  gen.Mirror.APIsByFile,

@@ -325,8 +325,8 @@ func TestLoadSyntheticGeneration(t *testing.T) {
 	if gen.Descriptor.ID != "ob56-1.14.0" {
 		t.Fatalf("descriptor = %q", gen.Descriptor.ID)
 	}
-	if gen.Opcodes.InvokeGraphFunc != 1012 || gen.Opcodes.GlobalEntity != 10002 || gen.Opcodes.ByName("Compare") != 1060 {
-		t.Fatalf("opcode table wrong: %+v", gen.Opcodes)
+	if gen.Descriptor.Opcodes["InvokeGraphFunc"] != 1012 || gen.Descriptor.Opcodes["GlobalEntity"] != 10002 || gen.Descriptor.Opcodes["Compare"] != 1060 {
+		t.Fatalf("opcode table wrong: %+v", gen.Descriptor.Opcodes)
 	}
 	if id, ok := gen.Mirror.TypeID("int"); !ok || id != 3 {
 		t.Fatalf("mirror int = %d,%v", id, ok)

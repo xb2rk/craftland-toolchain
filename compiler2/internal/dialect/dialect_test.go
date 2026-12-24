@@ -24,6 +24,24 @@ func TestEmbeddedOB56DescriptorComplete(t *testing.T) {
 	if d.GenericsTags["List"] != 1 || d.GenericsTags["Map"] != 216 {
 		t.Fatalf("generics tags wrong: %v", d.GenericsTags)
 	}
+	if d.CarrierPins["FuncPoint"] != 348 {
+		t.Fatalf("FuncPoint pin wrong: %v", d.CarrierPins["FuncPoint"])
+	}
+	if spec := d.BinaryOps["<"]; spec.Opcode != "Compare" || spec.Selector != 1 || spec.SelectorLast {
+		t.Fatalf("binary op < = %+v", spec)
+	}
+	if spec := d.BinaryOps["<<"]; spec.Opcode != "BitwiseCommon" || spec.Selector != 9 || !spec.SelectorLast {
+		t.Fatalf("binary op << = %+v", spec)
+	}
+	if !d.Features.Has(FeatureTupleAssembly) || !d.Features.Has(FeatureEnforcePlatform) {
+		t.Fatalf("features = %v, want tuple-assembly + enforce-platform", d.Features)
+	}
+	if got := d.Intrinsics["collection.list.read"]; got != "ListGetElement" {
+		t.Fatalf("intrinsic collection.list.read = %q", got)
+	}
+	if got := d.Intrinsics["replication.get"]; got != "GetReplicationData" {
+		t.Fatalf("intrinsic replication.get = %q", got)
+	}
 	if d.Profile.Toolchain.Compiler == "" || d.Profile.Floor == 0 {
 		t.Fatalf("profile incomplete: %+v", d.Profile)
 	}
@@ -62,6 +80,68 @@ func TestValidateRejectsIncompleteDescriptor(t *testing.T) {
 	if err := Validate(bad); err == nil {
 		t.Fatal("malformed toolchain hash must fail validation")
 	}
+	bad = base
+	bad.BinaryOps = cloneBinaryOps(base.BinaryOps)
+	delete(bad.BinaryOps, "+")
+	if err := Validate(bad); err == nil {
+		t.Fatal("missing binary operator must fail validation")
+	}
+	bad = base
+	bad.BinaryOps = cloneBinaryOps(base.BinaryOps)
+	spec := bad.BinaryOps["<"]
+	spec.Opcode = "NoSuchOpcode"
+	bad.BinaryOps["<"] = spec
+	if err := Validate(bad); err == nil {
+		t.Fatal("binary operator with unknown opcode must fail validation")
+	}
+	bad = base
+	bad.Features = cloneFeatures(base.Features)
+	delete(bad.Features, FeatureTupleAssembly)
+	if err := Validate(bad); err == nil {
+		t.Fatal("missing required feature must fail validation")
+	}
+	bad = base
+	bad.Features = cloneFeatures(base.Features)
+	bad.Features["made-up-feature"] = true
+	if err := Validate(bad); err == nil {
+		t.Fatal("unknown feature must fail validation")
+	}
+	bad = base
+	bad.Intrinsics = cloneStrings(base.Intrinsics)
+	delete(bad.Intrinsics, "string.concat")
+	if err := Validate(bad); err == nil {
+		t.Fatal("missing intrinsic must fail validation")
+	}
+	bad = base
+	bad.CarrierPins = cloneMap(base.CarrierPins)
+	delete(bad.CarrierPins, "FuncPoint")
+	if err := Validate(bad); err == nil {
+		t.Fatal("missing FuncPoint pin must fail validation")
+	}
+}
+
+func cloneBinaryOps(m map[string]BinaryOpSpec) map[string]BinaryOpSpec {
+	out := make(map[string]BinaryOpSpec, len(m))
+	for k, v := range m {
+		out[k] = v
+	}
+	return out
+}
+
+func cloneFeatures(m Features) Features {
+	out := make(Features, len(m))
+	for k, v := range m {
+		out[k] = v
+	}
+	return out
+}
+
+func cloneStrings(m map[string]string) map[string]string {
+	out := make(map[string]string, len(m))
+	for k, v := range m {
+		out[k] = v
+	}
+	return out
 }
 
 func cloneMap(m map[string]uint64) map[string]uint64 {
