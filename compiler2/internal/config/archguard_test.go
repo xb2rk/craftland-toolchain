@@ -185,6 +185,26 @@ func TestArchGuardNoANTLR(t *testing.T) {
 	}
 }
 
+// TestArchGuardNoArchaeology: production code must not carry
+// provenance/history commentary (the debt register in
+// .agents/plan/COMPILER-V2-DEBT-REGISTER.md is the single home for
+// such notes). Word-boundary patterns avoid matching ordinary words
+// like "imported" or "reported".
+var archaeologyRe = regexp.MustCompile(`(?i)\blegacy\b|\bported\b|\bcopied from\b|\bformer fcwrap\b|\btranscribed from\b`)
+
+func TestArchGuardNoArchaeology(t *testing.T) {
+	root := compiler2Root(t)
+	for _, f := range walkGoFiles(t, root, false) {
+		raw, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if m := archaeologyRe.FindString(string(raw)); m != "" {
+			t.Errorf("%s: archaeology/provenance reference %q (see debt register)", f, m)
+		}
+	}
+}
+
 func TestArchGuardNoSharedUtilDirs(t *testing.T) {
 	root := compiler2Root(t)
 	for _, p := range []string{"shared", "util", "internal/shared", "internal/util"} {
