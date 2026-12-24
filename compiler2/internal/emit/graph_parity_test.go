@@ -18,11 +18,9 @@ import (
 // Graph parity gate against the stock compiler. V4.2: mini
 // (cross-graph calls/fields) + collections (index, compound,
 // postfix). V4.3 adds control (if/while/for/start/wait, property
-// writes, events) + outargs. bodyir is deliberately excluded:
-// its diffs (anonymous functions, function values, generic
-// access) belong to V4.4. The manifest is V4.4's scope
-// (dependency rows from Facts), so the comparison excludes
-// ScriptManifest.json here.
+// writes, events) + outargs. Redo-R2 adds links/instances/
+// editorresources (graph-field addressing; manifest still
+// excluded until R3). bodyir remains excluded until R4.
 var graphParityFixtures = []struct {
 	name string
 	root func(t *testing.T) string
@@ -31,6 +29,9 @@ var graphParityFixtures = []struct {
 	{"collections", func(t *testing.T) string { return filepath.Join(testenv.CorpusRoot(t), "collections") }},
 	{"control", func(t *testing.T) string { return filepath.Join(testenv.CorpusRoot(t), "control") }},
 	{"outargs", func(t *testing.T) string { return filepath.Join(testenv.CorpusRoot(t), "outargs") }},
+	{"links", func(t *testing.T) string { return filepath.Join(testenv.CorpusRoot(t), "links") }},
+	{"instances", func(t *testing.T) string { return filepath.Join(testenv.CorpusRoot(t), "instances") }},
+	{"editorresources", func(t *testing.T) string { return filepath.Join(testenv.CorpusRoot(t), "editorresources") }},
 }
 
 func TestParityGraphsWithStock(t *testing.T) {

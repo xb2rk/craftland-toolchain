@@ -78,10 +78,16 @@ func (e *emitter) pos(span contract.Span) string {
 // opPos is the FuncCaller ID position for an operand: its wire
 // token span (operator/bracket/dot/callee name) when recorded.
 func (e *emitter) opPos(op *ir.Operand) string {
+	return e.pos(e.tokSpan(op))
+}
+
+// tokSpan returns the operand's wire token span, falling back to
+// its overall span.
+func (e *emitter) tokSpan(op *ir.Operand) contract.Span {
 	if op.TokSpan.Line != 0 {
-		return e.pos(op.TokSpan)
+		return op.TokSpan
 	}
-	return e.pos(op.Span)
+	return op.Span
 }
 
 // storageID returns the wire storage ID for a type.

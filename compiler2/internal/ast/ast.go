@@ -481,8 +481,10 @@ type Expr struct {
 	// Token spans stock uses for wire position strings:
 	// OpSpan is the operator/bracket/dot token; NameSpan is a
 	// member name token; TailSpan is the last dotted segment's
-	// token (for collapsed qualified idents).
+	// token (for collapsed qualified idents); DotSpan is the last
+	// dot token of a collapsed qualified ident.
 	OpSpan   Span
 	NameSpan Span
 	TailSpan Span
+	DotSpan  Span
 }

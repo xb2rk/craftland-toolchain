@@ -63,7 +63,9 @@ func (e *emitter) lowerCallMode(op *ir.Operand, mode ir.CallMode, stmtSpan contr
 				[]*compwire.Message{strValue(t.DeclPos), listValue(args)}, nil)
 		} else {
 			// Cross-graph function: receiver + graph registration
-			// ID + declaration position + argument list.
+			// ID + declaration position + argument list. Instance
+			// calls carry their entity receiver; static calls ride
+			// the global entity keyed by the callee name token.
 			opName := "InvokeGraphFunc"
 			if mode == ir.CallStart {
 				opName = "StartGraphFunc"
@@ -72,19 +74,32 @@ func (e *emitter) lowerCallMode(op *ir.Operand, mode ir.CallMode, stmtSpan contr
 			if err != nil {
 				return nil, err
 			}
-			if op.Func == nil || op.Func.Text == "" {
+			graphID := t.GraphID
+			if graphID == "" && op.Func != nil {
+				graphID = op.Func.Text
+			}
+			if graphID == "" {
 				return nil, fmt.Errorf("emit: cross-graph call %s without graph ID at %s", t.Name, e.pos(op.Span))
 			}
-			recvSpan := op.Span
-			if op.TokSpan.Line != 0 {
-				recvSpan = op.TokSpan
-			}
-			recv, err := e.runtimeEntity("globalEntity", recvSpan)
-			if err != nil {
-				return nil, err
+			var recv *compwire.Message
+			if t.Receiver != nil {
+				recv, err = e.operand(t.Receiver)
+				if err != nil {
+					return nil, err
+				}
+			} else {
+				recvSpan := op.Span
+				if op.TokSpan.Line != 0 {
+					recvSpan = op.TokSpan
+				}
+				recvCaller, err := e.runtimeEntity("globalEntity", recvSpan)
+				if err != nil {
+					return nil, err
+				}
+				recv = funcValue(recvCaller)
 			}
 			c = e.caller(idPos, "Invoke "+t.Name, typ,
-				[]*compwire.Message{funcValue(recv), strValue(op.Func.Text), strValue(t.DeclPos), listValue(args)}, nil)
+				[]*compwire.Message{recv, strValue(graphID), strValue(t.DeclPos), listValue(args)}, nil)
 		}
 	case ir.CallVariable:
 		opName := "InvokeFunctionValue"

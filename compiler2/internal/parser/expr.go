@@ -101,6 +101,7 @@ func (p *parser) parseExpression(minPrec int) *ast.Expr {
 				if left.Kind == ast.ExprIdent && left != nil {
 					left.Name += "." + name
 					left.TailSpan = nameSpan
+					left.DotSpan = dotSpan
 				} else {
 					left = &ast.Expr{Kind: ast.ExprMember, Target: left, Name: name, Span: left.Span, OpSpan: dotSpan, NameSpan: nameSpan}
 				}

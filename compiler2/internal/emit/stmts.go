@@ -196,6 +196,28 @@ func (e *emitter) lowerAssign(target *ir.Operand, op string, value *ir.Operand, 
 	}
 
 	switch {
+	case target.Kind == ir.OpMember && target.GraphField != nil:
+		gf := target.GraphField
+		if gf.Self {
+			typ, err := e.opcode("SetSelfGraphProperty")
+			if err != nil {
+				return nil, err
+			}
+			return e.statementCaller(e.pos(span), "Invoke SetSelfGraphProperty", typ,
+				[]*compwire.Message{strValue(gf.FieldPos), rhs, intValue(mode)}, nil), nil
+		}
+		// Writes key the synthesized receiver by the qualifier
+		// start (stock's QualifierPosition), unlike reads.
+		addr, err := e.graphFieldAddress(gf, target.Span)
+		if err != nil {
+			return nil, err
+		}
+		typ, err := e.opcode("SetGraphField")
+		if err != nil {
+			return nil, err
+		}
+		addr = append(addr, rhs, intValue(mode))
+		return e.statementCaller(e.pos(span), "Invoke SetGraphProperty", typ, addr, nil), nil
 	case target.Kind == ir.OpName && target.IsLocal:
 		typ, err := e.opcode("SetLocalVarByIndex")
 		if err != nil {

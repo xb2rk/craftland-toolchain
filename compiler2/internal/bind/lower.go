@@ -519,6 +519,31 @@ func (b *graphBinder) bindExprMode(e *ast.Expr, stmtCall bool) *ir.Operand {
 	case ast.ExprTypeOf:
 		typ := b.reg.resolveType(e.Type, b.file.Path, b.reg.alloc, false, b.coll)
 		b.recordTypeOf(typ)
+		if typ.Kind == ir.TypeUnknown && e.Type != nil && e.Type.Kind == ast.TypeNamed {
+			// Bare unresolved typeof witnesses the RetVoid
+			// sentinel; unresolved names inside structural types
+			// intern distinct derived IDs via resolveType instead.
+			typ.AllocID = ^uint64(0)
+		}
+		if typ.Kind == ir.TypeComponent && typ.DeclSite != "" {
+			// typeof(Graph) witnesses the RetVoid sentinel: graph
+			// declarations are not named types in stock's type
+			// literal resolution.
+			if file, name, ok := strings.Cut(typ.DeclSite, "\x00"); ok {
+				if info := b.reg.declAt(file, name); info != nil && info.decl.Kind == ast.DeclGraph {
+					typ.AllocID = ^uint64(0)
+				}
+			}
+		}
+		if typ.Kind == ir.TypeEntity && len(typ.Args) > 0 {
+			if arg := typ.Args[len(typ.Args)-1]; arg.DeclSite != "" {
+				if file, name, ok := strings.Cut(arg.DeclSite, "\x00"); ok {
+					if info := b.reg.declAt(file, name); info != nil && info.decl.Kind == ast.DeclGraph {
+						typ.AllocID = ^uint64(0)
+					}
+				}
+			}
+		}
 		return &ir.Operand{Kind: ir.OpTypeOf, Span: e.Span, RefType: &typ, Type: b.scalarRef("Type")}
 	case ast.ExprFuncLit:
 		return b.bindFuncLit(e)
@@ -690,7 +715,7 @@ func (b *graphBinder) bindQualifiedIdent(e *ast.Expr, name string) *ir.Operand {
 	// alias for the Res graph) and `Res.UI` (bare graph name). The
 	// member's registration ID is a string in the snapshot; emit
 	// resolves the graph by ID.
-	if op, ok := b.editorGraphMemberOperand(parts, e.Span); ok {
+	if op, ok := b.editorGraphMemberOperand(parts, e.Span, e.TailSpan, e.DotSpan); ok {
 		return op
 	}
 	// Graph-import member: Alias.Field / Alias.Func used as a value.
@@ -702,8 +727,15 @@ func (b *graphBinder) bindQualifiedIdent(e *ast.Expr, name string) *ir.Operand {
 					typ = b.reg.resolveType(m.Type, ginfo.file, b.reg.alloc, false, b.coll)
 				}
 				return &ir.Operand{
-					Kind: ir.OpMember, Span: e.Span, Name: m.Name,
+					Kind: ir.OpMember, Span: e.Span, Name: m.Name, TokSpan: e.DotSpan,
 					Target: b.graphRefOperand(ginfo), Type: typ,
+					GraphField: &ir.GraphFieldTarget{
+						GraphID:  blobID(b.reg.gen, ginfo.file),
+						FieldPos: formatPos(displayPath(ginfo.file), m.Span),
+						Self:     ginfo.file == b.file.Path,
+						NameSpan: e.TailSpan,
+						DotSpan:  e.DotSpan,
+					},
 				}
 			}
 			if ginfo, m := b.reg.lookupGraphMemberFunc(parts[0], parts[1], b.file.Path); ginfo != nil {
@@ -745,8 +777,15 @@ func (b *graphBinder) bindQualifiedIdent(e *ast.Expr, name string) *ir.Operand {
 	// Member chain on a value: bind the root, wrap the rest.
 	root := &ast.Expr{Kind: ast.ExprIdent, Name: parts[0], Span: e.Span}
 	op := b.bindIdent(root, false)
-	for _, seg := range parts[1:] {
+	for i, seg := range parts[1:] {
 		op = b.memberOn(op, seg, e.Span)
+		if i == len(parts)-2 && e.DotSpan.Line != 0 {
+			op.TokSpan = e.DotSpan
+			if op.GraphField != nil {
+				op.GraphField.DotSpan = e.DotSpan
+				op.GraphField.NameSpan = e.TailSpan
+			}
+		}
 	}
 	return op
 }
@@ -756,7 +795,7 @@ func (b *graphBinder) bindQualifiedIdent(e *ast.Expr, name string) *ir.Operand {
 // carries the graph ID in Text and the member registration ID in
 // MemberID; field types are paired from .fcc graph declarations by
 // later stages (the snapshot alone has no types).
-func (b *graphBinder) editorGraphMemberOperand(parts []string, span contract.Span) (*ir.Operand, bool) {
+func (b *graphBinder) editorGraphMemberOperand(parts []string, span, nameSpan, dotSpan contract.Span) (*ir.Operand, bool) {
 	if len(parts) < 2 {
 		return nil, false
 	}
@@ -804,7 +843,19 @@ func (b *graphBinder) editorGraphMemberOperand(parts []string, span contract.Spa
 	if !found {
 		return nil, false
 	}
-	op := &ir.Operand{Kind: ir.OpMember, Span: span, Name: name, Text: graph.ID, MemberID: memberID, Type: ir.UnknownType()}
+	op := &ir.Operand{Kind: ir.OpMember, Span: span, Name: name, Text: graph.ID, MemberID: memberID, Type: ir.UnknownType(),
+		GraphField: &ir.GraphFieldTarget{GraphID: graph.ID, MemberID: memberID, NameSpan: nameSpan, DotSpan: dotSpan}}
+	// Pair the field type from the EditorGen graph declaration
+	// (Res.Prefab is Map<EResKeyPrefab, PrefabID> there): index and
+	// assignment lowering need the collection shape.
+	if info := b.reg.declAt(graph.Site.File, graph.Site.Name); info != nil {
+		for _, m := range info.decl.Members {
+			if m.Kind == ast.MemberField && m.Name == name && m.Type != nil {
+				op.Type = b.reg.resolveType(m.Type, graph.Site.File, b.reg.alloc, false, b.coll)
+				break
+			}
+		}
+	}
 	// Longer chains (Graph.Member.Sub) wrap as ordinary members.
 	for _, seg := range parts[2:] {
 		op = b.memberOn(op, seg, span)
@@ -962,6 +1013,24 @@ func enumDeclMemberValue(d *ast.Decl, memberName string) (key ir.EnumElemKey, is
 
 func (b *graphBinder) enumMemberOperand(e *ast.Expr, info *declInfo, memberName, fullName string) *ir.Operand {
 	enumRef := b.reg.refForDecl(info, &ast.TypeExpr{Kind: ast.TypeNamed, Name: info.decl.Name, Span: e.Span}, b.reg.alloc, false, b.coll, map[string]bool{})
+	// EditorGen enums carry member values only in the snapshot
+	// (the paired .fcc lists bare names); materialize from the
+	// snapshot item rather than auto-increment arithmetic.
+	if info.origin == OriginEditor {
+		if en, ok := b.reg.gen.Editor.Enums[toolchain.Site{File: info.file, Name: info.decl.Name}]; ok {
+			for _, it := range en.Items {
+				if it.Name == memberName {
+					if lit, ok := enumItemLitOperand(e.Span, enumRef, it.Value); ok {
+						if b.facts != nil && enumRef.ID() != 0 {
+							b.facts.Enums[enumRef.ID()] = true
+						}
+						return lit
+					}
+					break
+				}
+			}
+		}
+	}
 	if b.facts != nil && enumRef.ID() != 0 {
 		b.facts.Enums[enumRef.ID()] = true
 	}
@@ -1033,14 +1102,120 @@ func (b *graphBinder) bindMember(e *ast.Expr) *ir.Operand {
 	target := b.bindExpr(e.Target)
 	op := b.memberOn(target, e.Name, e.Span)
 	op.TokSpan = e.OpSpan // dot token: stock's property caller position
+	if op.GraphField != nil {
+		op.GraphField.DotSpan = e.OpSpan
+		op.GraphField.NameSpan = e.NameSpan
+	}
 	return op
+}
+
+// graphFieldTarget resolves a member access on a graph-typed
+// receiver (entity<Graph>.Field or a bare graph reference) to its
+// wire addressing. Component props are handled by resolveProp and
+// never reach here.
+func (b *graphBinder) graphFieldTarget(target *ir.Operand, name string) (*ir.GraphFieldTarget, ir.TypeRef, bool) {
+	if target == nil {
+		return nil, ir.TypeRef{}, false
+	}
+	if target.Kind == ir.OpGenericAccess && len(target.GenArgs) > 0 {
+		arg := target.GenArgs[len(target.GenArgs)-1]
+		if gf, typ, ok := b.graphFieldForType(arg, name); ok {
+			gf.Receiver = target.Target
+			if arg.DeclSite != "" {
+				if file, _, cut := strings.Cut(arg.DeclSite, "\x00"); cut && file == b.file.Path {
+					gf.Self = true
+				}
+			}
+			return gf, typ, true
+		}
+		return nil, ir.TypeRef{}, false
+	}
+	if target.Kind == ir.OpName && target.Text != "" && target.Type.DeclSite != "" {
+		if gf, typ, ok := b.graphFieldForType(target.Type, name); ok {
+			if file, _, cut := strings.Cut(target.Type.DeclSite, "\x00"); cut && file == b.file.Path {
+				gf.Self = true
+			}
+			return gf, typ, true
+		}
+	}
+	return nil, ir.TypeRef{}, false
+}
+
+// graphFieldForType finds the graph behind a component-position
+// type ref and one of its fields.
+func (b *graphBinder) graphFieldForType(ref ir.TypeRef, name string) (*ir.GraphFieldTarget, ir.TypeRef, bool) {
+	if ref.DeclSite == "" {
+		return nil, ir.TypeRef{}, false
+	}
+	file, gname, _ := strings.Cut(ref.DeclSite, "\x00")
+	info := b.reg.declAt(file, gname)
+	if info == nil || info.decl.Kind != ast.DeclGraph {
+		return nil, ir.TypeRef{}, false
+	}
+	for _, m := range info.decl.Members {
+		if m.Kind == ast.MemberField && m.Name == name {
+			typ := ir.UnknownType()
+			if m.Type != nil {
+				typ = b.reg.resolveType(m.Type, file, b.reg.alloc, false, b.coll)
+			}
+			return &ir.GraphFieldTarget{
+				GraphID:  blobID(b.reg.gen, file),
+				FieldPos: formatPos(displayPath(file), m.Span),
+			}, typ, true
+		}
+	}
+	return nil, ir.TypeRef{}, false
+}
+
+// tupleFieldIndex materializes `tupleValue.Field` as a list
+// index read with the field's declaration slot.
+func (b *graphBinder) tupleFieldIndex(target *ir.Operand, name string, span contract.Span) (*ir.Operand, ir.TypeRef, bool) {
+	ref := target.Type
+	if ref.DeclSite == "" {
+		return nil, ir.TypeRef{}, false
+	}
+	file, tname, _ := strings.Cut(ref.DeclSite, "\x00")
+	info := b.reg.declAt(file, tname)
+	if info == nil || info.decl.Kind != ast.DeclTuple {
+		return nil, ir.TypeRef{}, false
+	}
+	slot := 0
+	for _, m := range info.decl.Members {
+		if m.Kind != ast.MemberField {
+			continue
+		}
+		if m.Name == name {
+			typ := ir.UnknownType()
+			if m.Type != nil {
+				typ = b.reg.resolveType(m.Type, file, b.reg.alloc, false, b.coll)
+			}
+			idx := &ir.Operand{Kind: ir.OpLit, Lit: ir.LitInt, Text: strconv.Itoa(slot), Span: span,
+				Type: b.scalarRef("int")}
+			return &ir.Operand{Kind: ir.OpIndex, Span: span, Target: target, Index: idx, Type: typ}, typ, true
+		}
+		slot++
+	}
+	return nil, ir.TypeRef{}, false
 }
 
 func (b *graphBinder) memberOn(target *ir.Operand, name string, span contract.Span) *ir.Operand {
 	if target == nil {
 		return &ir.Operand{Kind: ir.OpMember, Span: span, Name: name, Type: ir.UnknownType()}
 	}
+	// Tuple fields address by declaration slot through the List
+	// ABI (stock shape: ListGetElement(base, slot)), never as
+	// component props.
+	if target.Type.Kind == ir.TypeTuple {
+		if idx, _, ok := b.tupleFieldIndex(target, name, span); ok {
+			return idx
+		}
+	}
 	op := &ir.Operand{Kind: ir.OpMember, Span: span, Target: target, Name: name, Type: ir.UnknownType()}
+	if gf, typ, ok := b.graphFieldTarget(target, name); ok {
+		op.GraphField = gf
+		op.Type = typ
+		return op
+	}
 	if prop, ptyp, ok := b.reg.resolveProp(target, name, b.file.Path); ok {
 		op.Prop = prop
 		op.Type = ptyp
@@ -1079,11 +1254,14 @@ func (b *graphBinder) bindComposite(e *ast.Expr) *ir.Operand {
 		typ = b.reg.resolveType(e.Type, b.file.Path, b.reg.alloc, false, b.coll)
 	}
 	out := &ir.Operand{Kind: ir.OpComposite, Span: e.Span, Type: typ}
+	if typ.Kind == ir.TypeTuple {
+		return b.bindTupleComposite(e, typ, out)
+	}
 	for _, el := range e.Elems {
 		entry := ir.Elem{}
 		if el.Named && el.Key != nil && el.Key.Kind == ast.ExprIdent {
 			// Named tuple field: the key is a field name, not a
-			// value — binding it as an expression would invent
+			// value - binding it as an expression would invent
 			// unresolved-name diagnostics for every named field.
 			entry.Key = &ir.Operand{Kind: ir.OpName, Span: el.Key.Span, Name: el.Key.Name, Type: ir.UnknownType()}
 		} else if el.Key != nil {
@@ -1094,6 +1272,71 @@ func (b *graphBinder) bindComposite(e *ast.Expr) *ir.Operand {
 	}
 	if typ.IsZero() && len(out.Elems) > 0 && out.Elems[0].Value != nil {
 		out.Type = out.Elems[0].Value.Type
+	}
+	return out
+}
+
+// bindTupleComposite materializes a tuple literal in declaration
+// order (stock wire shape): named entries bind by field name,
+// positional entries by index, omitted fields take their declared
+// default or a typed nil placeholder (emit renders the carrier
+// zero for the slot).
+func (b *graphBinder) bindTupleComposite(e *ast.Expr, typ ir.TypeRef, out *ir.Operand) *ir.Operand {
+	var decl *ast.Decl
+	declFile := b.file.Path
+	if typ.DeclSite != "" {
+		file, name, _ := strings.Cut(typ.DeclSite, "\x00")
+		declFile = file
+		if info := b.reg.declAt(file, name); info != nil {
+			decl = info.decl
+		}
+	}
+	if decl == nil {
+		b.coll.Errorf("unresolved-type", b.file.Path, e.Span, "tuple type %s has no declaration", typ.Text)
+		return out
+	}
+	type fieldInfo struct {
+		member *ast.Member
+		typ    ir.TypeRef
+	}
+	var fields []fieldInfo
+	for _, m := range decl.Members {
+		if m.Kind != ast.MemberField {
+			continue
+		}
+		ft := ir.UnknownType()
+		if m.Type != nil {
+			ft = b.reg.resolveType(m.Type, declFile, b.reg.alloc, false, nil)
+		}
+		fields = append(fields, fieldInfo{member: m, typ: ft})
+	}
+	byName := map[string]*ast.Expr{}
+	var positional []*ast.Expr
+	for _, el := range e.Elems {
+		if el.Named && el.Key != nil && el.Key.Kind == ast.ExprIdent {
+			byName[el.Key.Name] = el.Value
+		} else {
+			positional = append(positional, el.Value)
+		}
+	}
+	for i, f := range fields {
+		var value *ir.Operand
+		switch {
+		case byName[f.member.Name] != nil:
+			value = b.bindExpr(byName[f.member.Name])
+			delete(byName, f.member.Name)
+		case i < len(positional):
+			value = b.bindExpr(positional[i])
+		case f.member.Init != nil:
+			value = b.bindExpr(f.member.Init)
+		default:
+			value = &ir.Operand{Kind: ir.OpLit, Lit: ir.LitNil, Span: f.member.Span, Type: f.typ}
+		}
+		key := &ir.Operand{Kind: ir.OpName, Span: f.member.Span, Name: f.member.Name, Type: f.typ}
+		out.Elems = append(out.Elems, ir.Elem{Key: key, Value: value})
+	}
+	for name := range byName {
+		b.coll.Errorf("unresolved-name", b.file.Path, e.Span, "tuple %s has no field %s", typ.Text, name)
 	}
 	return out
 }
@@ -1145,6 +1388,39 @@ func calleeNameSpan(e *ast.Expr) contract.Span {
 		}
 	}
 	return e.Span
+}
+
+// graphFuncTarget resolves `entity<Graph>.Func(...)` (including
+// globalEntity<Graph>.Func) to a cross-graph call identity with
+// the entity receiver preserved.
+func (b *graphBinder) graphFuncTarget(funcOp *ir.Operand, name string) (*ir.CallTarget, *ast.Decl, string, bool) {
+	if funcOp == nil || funcOp.Target == nil || funcOp.Target.Kind != ir.OpGenericAccess ||
+		len(funcOp.Target.GenArgs) == 0 {
+		return nil, nil, "", false
+	}
+	arg := funcOp.Target.GenArgs[len(funcOp.Target.GenArgs)-1]
+	if arg.DeclSite == "" {
+		return nil, nil, "", false
+	}
+	file, gname, _ := strings.Cut(arg.DeclSite, "\x00")
+	info := b.reg.declAt(file, gname)
+	if info == nil || info.decl.Kind != ast.DeclGraph {
+		return nil, nil, "", false
+	}
+	for _, m := range info.decl.Members {
+		if m.Kind == ast.MemberFunc && m.Name == name {
+			return &ir.CallTarget{
+				Kind:     ir.CallFunc,
+				Name:     m.Name,
+				Method:   m.Name,
+				Site:     file + "\x00" + info.decl.Name + "\x00" + m.Name,
+				DeclPos:  formatPos(displayPath(file), m.Span),
+				GraphID:  blobID(b.reg.gen, file),
+				Receiver: funcOp.Target.Target,
+			}, memberAsDecl(m), file, true
+		}
+	}
+	return nil, nil, "", false
 }
 
 func (b *graphBinder) bindCall(e *ast.Expr, stmtCall bool) *ir.Operand {
@@ -1219,6 +1495,9 @@ func (b *graphBinder) bindCall(e *ast.Expr, stmtCall bool) *ir.Operand {
 		funcOp = b.bindMember(callee)
 		if funcOp.Call != nil {
 			target = funcOp.Call
+		} else if gt, gdecl, gfile, ok := b.graphFuncTarget(funcOp, callee.Name); ok {
+			target = gt
+			decl, declFile = gdecl, gfile
 		} else if funcOp.Target != nil {
 			if mt, sigAst := b.reg.resolveMethod(funcOp.Target.Type, callee.Name, b.file.Path); mt != nil {
 				target = mt

@@ -94,6 +94,44 @@ func compositeWith(op *ir.Operand, encode func(*ir.Operand) (*compwire.Message, 
 	switch head {
 	case "Vector2", "Vector3", "Quaternion":
 		return vectorValue(op, head)
+	case "LocString":
+		if len(op.Elems) != 2 {
+			return nil, fmt.Errorf("emit: LocString composite has %d parts, want 2", len(op.Elems))
+		}
+		text, err := encode(op.Elems[0].Value)
+		if err != nil {
+			return nil, err
+		}
+		args, err := encode(op.Elems[1].Value)
+		if err != nil {
+			return nil, err
+		}
+		mm := compwire.NewMessage("VarValue")
+		mm.AddMsg(compwire.VarValueFieldListValue, text)
+		mm.AddMsg(compwire.VarValueFieldListValue, args)
+		mm.SetStr(compwire.VarValueFieldLocString, "@LOC_STRING_V2")
+		return mm, nil
+	}
+	if op.Type.Kind == ir.TypeTuple {
+		// Tuple layouts encode positionally: bind already ordered
+		// entries by declaration and filled defaults.
+		mm := compwire.NewMessage("VarValue")
+		mm.SetVar(compwire.VarValueFieldIsList, 1)
+		for _, el := range op.Elems {
+			v, err := encode(el.Value)
+			if err != nil {
+				return nil, err
+			}
+			mm.AddMsg(compwire.VarValueFieldListValue, v)
+		}
+		return mm, nil
+	}
+	if len(op.Elems) == 0 && head == "Map" {
+		mv := compwire.NewMessage("MapValue")
+		mm := compwire.NewMessage("VarValue")
+		mm.SetVar(compwire.VarValueFieldIsMap, 1)
+		mm.SetMsg(compwire.VarValueFieldMapValue, mv)
+		return mm, nil
 	}
 	isMap := false
 	for _, el := range op.Elems {

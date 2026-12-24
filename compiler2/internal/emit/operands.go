@@ -141,7 +141,60 @@ func (e *emitter) runtimeEntity(name string, span contract.Span) (*compwire.Mess
 	return c, nil
 }
 
+// graphFieldAddress builds the shared Get/SetGraphProperty
+// operand prefix: [receiver, graphID, fieldAddress]. EditorGen
+// graphs address by registration ID + member registration ID;
+// project graphs by blob ID + declaration position. A nil
+// receiver rides the global entity keyed by recvSpan.
+func (e *emitter) graphFieldAddress(gf *ir.GraphFieldTarget, recvSpan contract.Span) ([]*compwire.Message, error) {
+	var receiver *compwire.Message
+	var err error
+	if gf.Receiver != nil {
+		receiver, err = e.operand(gf.Receiver)
+		if err != nil {
+			return nil, err
+		}
+	} else {
+		recv, err := e.runtimeEntity("globalEntity", recvSpan)
+		if err != nil {
+			return nil, err
+		}
+		receiver = funcValue(recv)
+	}
+	fieldParam := gf.FieldPos
+	if gf.MemberID != "" {
+		fieldParam = gf.MemberID
+	}
+	return []*compwire.Message{receiver, strValue(gf.GraphID), strValue(fieldParam)}, nil
+}
+
 func (e *emitter) memberOperand(op *ir.Operand) (*compwire.Message, error) {
+	if op.GraphField != nil {
+		gf := op.GraphField
+		recvSpan := gf.DotSpan
+		if recvSpan.Line == 0 {
+			recvSpan = e.tokSpan(op)
+		}
+		addr, err := e.graphFieldAddress(gf, recvSpan)
+		if err != nil {
+			return nil, err
+		}
+		typ, err := e.opcode("GetGraphField")
+		if err != nil {
+			return nil, err
+		}
+		// Caller ID: name token for static/editor access (no
+		// receiver operand), dot token for instance access.
+		callerSpan := gf.NameSpan
+		if gf.Receiver != nil {
+			callerSpan = gf.DotSpan
+		}
+		if callerSpan.Line == 0 {
+			callerSpan = e.tokSpan(op)
+		}
+		c := e.caller(e.pos(callerSpan), "Invoke GetGraphProperty", typ, addr, nil)
+		return funcValue(c), nil
+	}
 	if op.Prop == nil {
 		return nil, fmt.Errorf("emit: member access %s at %s has no resolved property (V4.4)", op.Name, e.pos(op.Span))
 	}
@@ -198,6 +251,14 @@ func (e *emitter) collectionReadSpec(op *ir.Operand) (family, apiName string, er
 	if op.Target == nil {
 		return "", "", fmt.Errorf("emit: index operand without target at %s", e.pos(op.Span))
 	}
+	if op.Target.Type.Kind == ir.TypeTuple {
+		// Tuple fields address through the List ABI by slot.
+		name, err := e.intrinsic("collection.list.read")
+		if err != nil {
+			return "", "", err
+		}
+		return "List", name, nil
+	}
 	head := op.Target.Type.Head
 	switch head {
 	case "List", "Map":
@@ -235,9 +296,11 @@ func (e *emitter) uniqueAPI(name string) (uint64, bool) {
 }
 
 func (e *emitter) compositeOperand(op *ir.Operand) (*compwire.Message, error) {
-	for _, el := range op.Elems {
-		if el.Key != nil && el.Key.Kind == ir.OpName && el.Key.Type.IsZero() {
-			return nil, fmt.Errorf("emit: named composite entries are V4.4 at %s", e.pos(op.Span))
+	if op.Type.Kind != ir.TypeTuple {
+		for _, el := range op.Elems {
+			if el.Key != nil && el.Key.Kind == ir.OpName && el.Key.Type.IsZero() && el.Key.Type.Head == "" {
+				return nil, fmt.Errorf("emit: named composite entries without tuple type at %s", e.pos(op.Span))
+			}
 		}
 	}
 	return compositeWith(op, e.operand)

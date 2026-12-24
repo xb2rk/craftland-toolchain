@@ -222,6 +222,30 @@ type CallTarget struct {
 	// project-function calls, whose wire operands carry it.
 	// Empty for API/method calls.
 	DeclPos string
+	// GraphID is the owning graph's registration/blob ID for
+	// cross-graph and instance method calls; Receiver is the
+	// entity operand for instance calls (nil = static call
+	// through the global entity).
+	GraphID  string
+	Receiver *Operand
+}
+
+// GraphFieldTarget is a resolved graph-field access: the owning
+// graph plus wire addressing (declaration position for project
+// graphs, registration ID for EditorGen graphs). Receiver is the
+// entity operand for instance-graph fields (nil for static/alias
+// access through the global entity); Self marks fields of the
+// enclosing graph reached by qualified name, which write through
+// SetSelfGraphProperty. NameSpan/DotSpan are the member and dot
+// tokens stock uses for caller/receiver position strings.
+type GraphFieldTarget struct {
+	GraphID  string
+	FieldPos string
+	MemberID string
+	Receiver *Operand
+	Self     bool
+	NameSpan contract.Span
+	DotSpan  contract.Span
 }
 
 // PropTarget is a resolved property access identity. ID is the
@@ -270,9 +294,10 @@ type Operand struct {
 	DeclSpan contract.Span
 
 	// Member access / generic access.
-	Target  *Operand
-	GenArgs []TypeRef
-	Prop    *PropTarget
+	Target     *Operand
+	GenArgs    []TypeRef
+	Prop       *PropTarget
+	GraphField *GraphFieldTarget
 
 	// TokSpan is the operator/bracket/dot/callee-name token span
 	// stock uses as the FuncCaller ID for this operand (zero:

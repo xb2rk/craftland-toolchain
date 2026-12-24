@@ -260,6 +260,32 @@ func (r *Registry) resolveProp(target *ir.Operand, name, fromFile string) (*ir.P
 			}
 		}
 	}
+	// EditorGen fallback: for non-project components, editor
+	// registered props (e.g. Collider.Arg0, proven by stock dump)
+	// win over mirror props. Project components never rescue
+	// through the editor tables.
+	if decl == nil || decl.origin != OriginProject {
+		ownerName := target.Type.Head
+		if target.Type.Kind == ir.TypeEntity && len(target.Type.Args) > 0 {
+			ownerName = target.Type.Args[0].Head
+		}
+		if prop, ok := r.gen.Editor.FindProp("", ownerName, name); ok {
+			typ := ir.UnknownType()
+			readonly := false
+			if decl != nil {
+				for _, m := range decl.decl.Members {
+					if m.Kind == ast.MemberField && m.Name == name {
+						readonly = memberReadonly(m)
+						if m.Type != nil {
+							typ = r.resolveType(m.Type, decl.file, r.alloc, false, nil)
+						}
+						break
+					}
+				}
+			}
+			return &ir.PropTarget{Name: name, ID: int64(prop.ID), Owner: prop.Component, OwnerID: prop.OwnerID, ReadOnly: readonly}, typ, true
+		}
+	}
 	// Mirror-only fallback by head name (StdLibrary-scoped types
 	// whose AST declaration was not found, e.g. entity<Transform>).
 	head := target.Type.Head
