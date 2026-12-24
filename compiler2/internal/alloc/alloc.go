@@ -1,14 +1,13 @@
 // Package alloc owns deterministic, key-addressed ID allocation.
 //
-// The algorithm is the one proven in v1 (kept byte-for-byte so ID
-// behaviour under collision is a known quantity): for a
-// (namespace, key) pair, candidate IDs are derived from salted
-// SHA-256 hashes mapped into [seedEff+1, 2^53-1]; collisions with
-// already-taken IDs or editor-reserved IDs probe with the next salt.
-// Because IDs are pure functions of (seedEff, namespace, key,
-// reserved set, insertion order for collisions), reordering graph
-// bodies never renumbers unrelated symbols — the prerequisite for
-// per-graph caching later.
+// For a (namespace, key) pair, candidate IDs are derived from
+// salted SHA-256 hashes mapped into [seedEff+1, 2^53-1]; a
+// candidate colliding with an already-taken or editor-reserved ID
+// retries with the next salt, bounded so exhaustion fails closed
+// instead of looping. Because IDs are pure functions of (seedEff,
+// namespace, key, reserved set, insertion order only for
+// collisions), reordering graph bodies never renumbers unrelated
+// symbols — the prerequisite for per-graph caching later.
 //
 // Lifecycle: symbols are allocated during the sequential symbol
 // phase, then Freeze() makes the table immutable. Lowering workers
@@ -20,7 +19,6 @@ package alloc
 import (
 	"crypto/sha256"
 	"encoding/binary"
-	"fmt"
 	"sort"
 	"strings"
 	"sync"
@@ -29,6 +27,12 @@ import (
 // StableMaxID bounds allocated IDs (JS-safe integer range; stock IDs
 // must survive JSON round-trips).
 const StableMaxID = (uint64(1) << 53) - 1
+
+// maxProbes bounds collision retries per key. With a 2^53-wide
+// range and realistic symbol counts, a free candidate is found
+// within a handful of salts; hitting the bound means the range is
+// effectively exhausted and allocation must fail closed.
+const maxProbes = 4096
 
 // Namespace names for the named spaces. Derived types use
 // "derived:<kind>" namespaces.
@@ -44,7 +48,7 @@ const (
 type DerivedType struct {
 	ID    uint64
 	Key   string
-	Kind  string // "struct" | "func" | ...
+	Kind  string // "struct" | "func" | "entity" | ...
 	Parts []uint64
 }
 
@@ -88,10 +92,8 @@ func New(seedEff uint64, reserved map[uint64]bool) *Allocator {
 func (a *Allocator) StableID(namespace, key string) uint64 {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if space := a.named[namespace]; space != nil {
-		if id, ok := space[key]; ok {
-			return id
-		}
+	if id, ok := a.named[namespace][key]; ok {
+		return id
 	}
 	if a.frozen {
 		a.missing[namespace+"\x00"+key] = true
@@ -108,7 +110,8 @@ func (a *Allocator) StableID(namespace, key string) uint64 {
 	return id
 }
 
-// probeLocked implements the salted probing loop. Caller holds mu.
+// probeLocked implements the bounded salted probing loop. Caller
+// holds mu.
 func (a *Allocator) probeLocked(namespace, key string) uint64 {
 	minID := a.SeedEff + 1
 	if minID > StableMaxID {
@@ -116,10 +119,9 @@ func (a *Allocator) probeLocked(namespace, key string) uint64 {
 		return 0
 	}
 	span := StableMaxID - minID + 1
-	for salt := uint64(0); salt < span; salt++ {
-		h := stableHash(namespace, key, salt)
-		id := minID + h%span
-		if id == 0 || a.reserved[id] {
+	for salt := uint64(0); salt < maxProbes; salt++ {
+		id := minID + stableHash(namespace, key, salt)%span
+		if a.reserved[id] {
 			continue
 		}
 		if _, used := a.taken[id]; used {
@@ -132,11 +134,19 @@ func (a *Allocator) probeLocked(namespace, key string) uint64 {
 	return 0
 }
 
+// stableHash derives a full-width hash of (namespace, key, salt)
+// from streamed binary fields (no text formatting on the hot path).
 func stableHash(namespace, key string, salt uint64) uint64 {
 	h := sha256.New()
-	fmt.Fprintf(h, "%s\x00%s\x00%d", namespace, key, salt)
+	h.Write([]byte(namespace))
+	h.Write([]byte{0})
+	h.Write([]byte(key))
+	h.Write([]byte{0})
+	var buf [8]byte
+	binary.BigEndian.PutUint64(buf[:], salt)
+	h.Write(buf[:])
 	sum := h.Sum(nil)
-	return binary.BigEndian.Uint64(sum[:8]) & StableMaxID
+	return binary.BigEndian.Uint64(sum[:8])
 }
 
 // StableHash is exported for diagnostics/tests that must reproduce
@@ -157,16 +167,13 @@ func (a *Allocator) Named(space, key string) uint64 {
 func (a *Allocator) Lookup(space, key string) (uint64, bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if m := a.named[space]; m != nil {
-		id, ok := m[key]
-		return id, ok
-	}
-	return 0, false
+	id, ok := a.named[space][key]
+	return id, ok
 }
 
 // InternDerived allocates/returns a derived (structural) type ID.
-// Kinds mirror the v1 vocabulary ("struct", "func"); the namespace
-// is "derived:<kind>" so collision probing never crosses kinds.
+// The namespace is "derived:<kind>" so collision probing never
+// crosses kinds.
 func (a *Allocator) InternDerived(key, kind string, parts []uint64) uint64 {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -224,7 +231,7 @@ func (a *Allocator) Frozen() bool {
 	return a.frozen
 }
 
-// Missing returns sorted "namespace\x00key" entries requested after
+// Missing returns sorted "namespace:key" entries requested after
 // freeze. A non-empty result means the symbol phase failed to
 // pre-register something lowering needs — a bug the pipeline
 // surfaces as diagnostics.
@@ -233,13 +240,9 @@ func (a *Allocator) Missing() []string {
 	defer a.mu.Unlock()
 	out := make([]string, 0, len(a.missing))
 	for k := range a.missing {
-		out = append(out, k)
+		out = append(out, strings.ReplaceAll(k, "\x00", ":"))
 	}
 	sort.Strings(out)
-	// Present keys readably for diagnostics (replace the separator).
-	for i, s := range out {
-		out[i] = strings.ReplaceAll(s, "\x00", ":")
-	}
 	return out
 }
 
