@@ -375,8 +375,10 @@ func (p *Parser) parseIfStmt() *ir.IfStmt {
 	n := &ir.IfStmt{Cond: cond, Then: thenBlk}
 	n.Kind = ir.KindIfStmt
 	n.Span = start
-	if p.match(TokElse) {
-		if p.is(TokIf) {
+	if p.current().Kind == TokElse {
+		n.ElseSpan = p.current().Pos
+		p.expect(TokElse, "else")
+		if p.current().Kind == TokIf {
 			// else if -> nest
 			b := &ir.Block{}; b.Kind = ir.KindBlock; b.Span = p.current().Pos
 			b.Stmts = append(b.Stmts, p.parseIfStmt())

@@ -624,12 +624,19 @@ func (e *Emitter) buildIf(graphName, fnName string, n *ir.IfInstr, fieldSpan map
 	m.SetVar(3, OpProcessCtlIf)
 	cond := e.buildOperand(n.Cond, graphName, fnName, fieldSpan, localSpan)
 	m.Fields[4] = append(m.Fields[4], compwire.M(cond))
+	if len(n.Else) > 0 {
+		// Stock: extra f4{f4:1} param when else branch exists (v1 graphfile.go comment + live oracle).
+		marker := compwire.NewMsg("VarValue")
+		marker.SetVar(4, 1)
+		m.Fields[4] = append(m.Fields[4], compwire.M(marker))
+	}
 	blockSpan := exprLeftSpan(n.Cond, localSpan)
 	if blockSpan == "" { blockSpan = n.Span }
 	thenB := e.buildCodeBlock(graphName, fnName, n.Then, fieldSpan, localSpan, blockSpan)
 	m.Fields[5] = append(m.Fields[5], compwire.M(thenB))
 	if len(n.Else) > 0 {
-		elseSpan := exprLeftSpan(n.Cond, localSpan)
+		elseSpan := n.ElseSpan
+		if elseSpan == "" { elseSpan = exprLeftSpan(n.Cond, localSpan) }
 		if elseSpan == "" { elseSpan = n.Span }
 		elseB := e.buildCodeBlock(graphName, fnName, n.Else, fieldSpan, localSpan, elseSpan)
 		m.Fields[5] = append(m.Fields[5], compwire.M(elseB))

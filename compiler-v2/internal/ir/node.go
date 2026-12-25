@@ -359,9 +359,10 @@ func (*CastExpr) exprNode() {}
 // IfStmt represents: if (cond) { ... } else { ... }
 type IfStmt struct {
 	base
-	Cond Expr
-	Then *Block
-	Else *Block
+	Cond     Expr
+	Then     *Block
+	Else     *Block
+	ElseSpan diag.Pos
 }
 func (*IfStmt) stmtNode() {}
 

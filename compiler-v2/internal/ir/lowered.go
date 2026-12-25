@@ -233,10 +233,11 @@ type LocalDeclInstr struct {
 
 type IfInstr struct {
 	instrBase
-	Cond Value
-	Then []Instr
-	Else []Instr
-	Span string
+	Cond     Value
+	Then     []Instr
+	Else     []Instr
+	Span     string
+	ElseSpan string
 }
 
 type WhileInstr struct {

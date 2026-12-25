@@ -1,0 +1,12 @@
+import "StdLibrary.fcc" as StdLibrary
+
+[platform_server]
+static graph IfElse {
+    func Run(x int) int {
+        if x > 0 {
+            return 1
+        } else {
+            return 0
+        }
+    }
+}

@@ -1,0 +1,14 @@
+import "StdLibrary.fcc" as StdLibrary
+
+[platform_server]
+static graph NestedIf {
+    func Run(x int) int {
+        if x > 0 {
+            if x > 1 {
+                return 2
+            }
+            return 1
+        }
+        return 0
+    }
+}

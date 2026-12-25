@@ -270,6 +270,9 @@ func (l *lowerer) lowerStmt(s ir.Stmt) []ir.Instr {
 			for _, st := range n.Else.Stmts { elseInstrs = append(elseInstrs, l.lowerStmt(st)...) }
 		}
 		ii := &ir.IfInstr{Cond: cond, Then: thenInstrs, Else: elseInstrs, Span: l.span(n.Span)}
+		if n.ElseSpan.Line != 0 || n.ElseSpan.Col != 0 {
+			ii.ElseSpan = l.span(n.ElseSpan)
+		}
 		ii.K = ir.InstrIf
 		return []ir.Instr{ii}
 
