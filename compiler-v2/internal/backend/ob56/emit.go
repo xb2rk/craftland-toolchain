@@ -194,8 +194,18 @@ func (e *Emitter) buildFunc(graphName string, fn *ir.Func, fieldSpan map[ir.Slot
 
 	for _, p := range fn.Params {
 		dpi := compwire.NewMsg("FuncDefParam")
-		dpi.SetVar(2, mapType(p.Type))
-		dpi.SetVar(3, mapType(p.Type))
+		pt := uint64(0)
+		switch p.TypeName {
+		case "int": pt = TypeInt
+		case "bool": pt = 2
+		case "string": pt = 5
+		case "float": pt = 6
+		case "object": pt = 1
+		default:
+			pt = mapType(p.Type)
+		}
+		dpi.SetVar(2, pt)
+		dpi.SetVar(3, pt)
 		m.Fields[8] = append(m.Fields[8], compwire.M(dpi))
 	}
 
@@ -664,6 +674,7 @@ func (e *Emitter) buildUnary(graphName, fnName string, u *ir.UnaryValue, fieldSp
 	case ir.OpNot:
 		m.SetStr(2, "Invoke Not")
 		m.SetVar(3, OpNot)
+		m.SetVar(9, 2) // bool result (stock-proven)
 	default:
 		// Unary minus etc: fallback to arithmetic-like shape not yet confirmed.
 		m.SetStr(2, "Invoke Arithmetic")

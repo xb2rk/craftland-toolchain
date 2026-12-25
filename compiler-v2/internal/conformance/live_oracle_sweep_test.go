@@ -49,6 +49,7 @@ var liveSweepCases = []sweepCase{
 	{name: "nestedif", assetsRel: filepath.Join("nestedif", "Assets"), sourceExts: []string{".fcg", ".fcc"}},
 	{name: "whilecmp", assetsRel: filepath.Join("whilecmp", "Assets"), sourceExts: []string{".fcg", ".fcc"}},
 	{name: "ifelse", assetsRel: filepath.Join("ifelse", "Assets"), sourceExts: []string{".fcg", ".fcc"}},
+	{name: "boolnot", assetsRel: filepath.Join("boolnot", "Assets"), sourceExts: []string{".fcg", ".fcc"}},
 }
 
 func TestLiveStockOracle_SupportedFixtures(t *testing.T) {
