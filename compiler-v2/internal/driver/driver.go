@@ -20,7 +20,8 @@ import (
 	"craftland/compiler-v2/internal/source"
 	"craftland/compiler-v2/internal/syntax"
 	"craftland/compiler-v2/internal/validate"
-)
+
+	"craftland/compiler-v2/internal/symalloc")
 
 // Options configures one compilation session.
 // It is a data value (not flags/env) so the driver stays deterministic and
@@ -363,6 +364,12 @@ func (s *Session) buildOneResolved(file *ir.File, sourceName string, src source.
 
 	em := ob56.NewEmitter(s.Options.Schema)
 	em.IDAlloc = s.idAlloc
+	sa := symalloc.New(0)
+	if s.idAlloc != nil && s.idAlloc.Mode == ob56.IDModeStockSeq {
+		sa.Mode = symalloc.ModeStockSeq
+		sa.Counter = s.idAlloc.Counter
+	}
+	em.SymAlloc = sa
 	em.BuiltinResultTypeID = s.Options.BuiltinResultTypeID
 	userResolve := s.Options.ResolveStorageType
 	em.ResolveStorageType = func(name string) (uint64, bool) {

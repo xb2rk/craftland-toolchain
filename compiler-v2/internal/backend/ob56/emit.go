@@ -41,6 +41,10 @@ const (
 	TypeArithmetic uint64 = 7
 )
 
+type RuntimeTypeInterner interface {
+	InternRuntimeEntity(name string) uint64
+}
+
 type Emitter struct {
 	schema            compwire.Schema
 	ResolveStorageType func(typeName string) (uint64, bool)
@@ -49,6 +53,8 @@ type Emitter struct {
 	// IDAlloc is the deterministic allocator (stock-seq/hash). Used to compute type IDs
 	// when no explicit override exists (F-M4B-003 root debt pay-down).
 	IDAlloc *IDAlloc
+	// SymAlloc is v1-ported symbol/type allocator core (F-M4B-003 root).
+	SymAlloc RuntimeTypeInterner
 }
 
 func NewEmitter(schema compwire.Schema) *Emitter {
@@ -343,6 +349,16 @@ func (e *Emitter) buildOperand(v ir.Value, graphName, fnName string, fieldSpan m
 	}
 }
 
+func (e *Emitter) builtinResultTypeID(name, runtimeName string) (uint64, bool) {
+	if e.BuiltinResultTypeID != nil {
+		if id, ok := e.BuiltinResultTypeID(name); ok { return id, true }
+	}
+	if e.SymAlloc != nil {
+		return e.SymAlloc.InternRuntimeEntity(runtimeName), true
+	}
+	return 0, false
+}
+
 func (e *Emitter) buildValueExpr(graphName, fnName string, v ir.Value, fieldSpan map[ir.SlotID]string, localSpan map[ir.SlotID]string) *compwire.Msg {
 	switch v.Kind {
 	case ir.ValueNameRef:
@@ -415,18 +431,14 @@ func (e *Emitter) buildValueExpr(graphName, fnName string, v ir.Value, fieldSpan
 		if v.Span != "" { m.SetStr(1, v.Span) }
 		m.SetStr(2, "Invoke GetGlobalEntity")
 		m.SetVar(3, OpGlobalEntity)
-		if e.BuiltinResultTypeID != nil {
-			if id, ok := e.BuiltinResultTypeID("GetGlobalEntity"); ok { m.SetVar(9, id) }
-		}
+		if id, ok := e.builtinResultTypeID("GetGlobalEntity", "globalEntity"); ok { m.SetVar(9, id) }
 		return m
 	case ir.ValueThisEntity:
 		m := compwire.NewMsg("FuncCaller")
 		if v.Span != "" { m.SetStr(1, v.Span) }
 		m.SetStr(2, "Invoke ThisEntity")
 		m.SetVar(3, OpThisEntity)
-		if e.BuiltinResultTypeID != nil {
-			if id, ok := e.BuiltinResultTypeID("ThisEntity"); ok { m.SetVar(9, id) }
-		}
+		if id, ok := e.builtinResultTypeID("ThisEntity", "thisEntity"); ok { m.SetVar(9, id) }
 		return m
 	case ir.ValueNil, ir.ValueNone:
 		return unknownExpr()

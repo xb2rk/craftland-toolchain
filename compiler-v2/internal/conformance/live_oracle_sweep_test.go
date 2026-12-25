@@ -37,6 +37,7 @@ var liveSweepCases = []sweepCase{
 	{name: "symbols", assetsRel: filepath.Join("symbols", "Assets"), sourceExts: []string{".fcg", ".fcc"},
 		extractStockIDs: extractStockSeqTypeIDs,
 	},
+
 }
 
 func TestLiveStockOracle_SupportedFixtures(t *testing.T) {
