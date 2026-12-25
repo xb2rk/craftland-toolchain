@@ -46,6 +46,9 @@ type Emitter struct {
 	ResolveStorageType func(typeName string) (uint64, bool)
 	// BuiltinResultTypeID returns stock type ID for builtin call/result names (debt bridge).
 	BuiltinResultTypeID func(name string) (uint64, bool)
+	// IDAlloc is the deterministic allocator (stock-seq/hash). Used to compute type IDs
+	// when no explicit override exists (F-M4B-003 root debt pay-down).
+	IDAlloc *IDAlloc
 }
 
 func NewEmitter(schema compwire.Schema) *Emitter {
@@ -196,6 +199,7 @@ func (e *Emitter) buildFunc(graphName string, fn *ir.Func, fieldSpan map[ir.Slot
 		default:
 			if e.ResolveStorageType != nil { if id, ok := e.ResolveStorageType(fn.ReturnTypeName); ok { rt = id } }
 			if rt == 0 && e.ResolveStorageType != nil { if id, ok := e.ResolveStorageType(fn.Name+":return"); ok { rt = id } }
+			if rt == 0 && e.IDAlloc != nil && fn.ReturnTypeName != "" { rt = e.IDAlloc.ID("funcsig", fn.ReturnTypeName) } // debt: order-sensitive
 			if rt == 0 { rt = 0 } // debt
 		}
 		if rt != 0 { m.SetVar(9, rt) } else { m.SetVar(9, RetVoid) }

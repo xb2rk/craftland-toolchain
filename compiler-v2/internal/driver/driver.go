@@ -362,6 +362,7 @@ func (s *Session) buildOneResolved(file *ir.File, sourceName string, src source.
 	}
 
 	em := ob56.NewEmitter(s.Options.Schema)
+	em.IDAlloc = s.idAlloc
 	em.BuiltinResultTypeID = s.Options.BuiltinResultTypeID
 	userResolve := s.Options.ResolveStorageType
 	em.ResolveStorageType = func(name string) (uint64, bool) {
