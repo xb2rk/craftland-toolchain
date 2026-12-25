@@ -75,6 +75,7 @@
 - **Nhánh park:** `feat/compiler-v2` đã đổi tên local thành `archive/compiler-v1.5-stock-parity` (giữ `compiler2/` + V4 parity evidence). Không phát triển tiếp.
 - **Hướng đã chốt:** B+ architecture-first, parity-isolated (xem `D-054`, `.agents/plan/COMPILER-V2-REBOOT-PLAN.md`).
 - **M0 (đã scaffold):** layout + typed primitives (`diag/source/ir/model/alloc`) + boundary stubs + DAG guard test + `fccompiler-v2` CLI stub + AGENTS.md rule (REA+Ghidra 25m/fact record).
-- **M1 (đã xong):** `syntax` lexer/parser + typed AST/sealed nodes + dump; `sema` symbol/type resolve + HIR annotation; synthetic fixtures + golden parse/resolve + diag tests (fail-closed). `go test ./... -count=1`, `go vet ./...`, `go build ./...` xanh.
-- **Chưa làm (next):** M2 lowering + alloc (emit-target IDs/slots) + backend/ob56 encoder/emitter + validator độc lập + byte-stable golden. M4/M5 conformance/parity deferred.
+- **M1 (đã xong):** `syntax` lexer/parser + typed AST/sealed nodes + dump; `sema` symbol/type resolve + HIR annotation; synthetic fixtures + golden parse/resolve + diag tests (fail-closed).
+- **M2 (đã xong):** `lowering.Lower` (deterministic IDs/slots, single-owner alloc) -> `ir.Program`; synthetic model-driven schema (`model.SyntheticOB56Registry`) + typed `wire` codec; `backend/ob56` emitter (field numbers/kinds từ model); `validate` độc lập (decode+invariants). Golden byte-stable `mini_graph.ob56.bin` (101B) + determinism/corrupt/truncated/unknown-schema tests. `go test ./... -count=1`, `go vet ./...`, `go build ./...` xanh; no `map[string]any`.
+- **Chưa làm (next):** M3 driver/session e2e + deterministic parallel + L1/L2 cache + fccompiler-v2 flags + perf baseline. M4/M5 conformance/parity deferred (REA+Ghidra fact records).
 - **Rule vận hành:** không suy luận cơ chế từ parity-diff; fact stock chỉ xác nhận qua REA+Ghidra (25 phút/lần) rồi ghi fact record + test.

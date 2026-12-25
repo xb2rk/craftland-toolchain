@@ -1,0 +1,121 @@
+package ir
+
+// Lowered (target-shaped) IR.
+//
+// Why a separate shape from the AST: the emitter/validator should not walk
+// syntax trees or re-derive meaning. Lowering normalizes resolved AST into a
+// compact, explicit form with deterministic IDs/slots so encoding is mechanical.
+
+
+// Program is the lowered, emit-ready unit.
+type Program struct {
+	Graphs []Graph
+}
+
+// Graph is one lowered graph/module.
+type Graph struct {
+	ID     GraphID
+	Name   string
+	Fields []Field
+	Funcs  []Func
+}
+
+// Field is a lowered graph field.
+type Field struct {
+	Slot   SlotID
+	Name   string
+	Type   TypeID
+	Init   *Value // nil when no initializer
+}
+
+// Func is a lowered function.
+type Func struct {
+	Slot       SlotID
+	Name       string
+	Params     []ParamSlot
+	ReturnType TypeID
+	Body       []Instr
+}
+
+// ParamSlot is a lowered function parameter.
+type ParamSlot struct {
+	Slot SlotID
+	Name string
+	Type TypeID
+}
+
+// Value is a typed constant/value used in lowered IR.
+// Kind tells the encoder which field to emit; the payload fields are used
+// according to Kind.
+type ValueKind uint8
+
+const (
+	ValueNone ValueKind = iota
+	ValueInt
+	ValueBool
+	ValueString
+	ValueNameRef // reference to a slot/symbol by name+slot (resolved)
+)
+
+type Value struct {
+	Kind   ValueKind
+	Int    int64
+	Bool   bool
+	String string
+
+	// RefSlot is set when Kind == ValueNameRef.
+	RefSlot SlotID
+	RefName string
+}
+
+// Instr is a sealed lowered instruction.
+type Instr interface {
+	instrKind() InstrKind
+	sealInstr()
+}
+
+type InstrKind uint8
+
+const (
+	InstrInvalid InstrKind = iota
+	InstrReturn
+	InstrAssign
+	InstrExpr
+)
+
+func (k InstrKind) String() string {
+	switch k {
+	case InstrReturn:
+		return "Return"
+	case InstrAssign:
+		return "Assign"
+	case InstrExpr:
+		return "Expr"
+	default:
+		return "Instr(?)"
+	}
+}
+
+type instrBase struct{ K InstrKind }
+
+func (b instrBase) instrKind() InstrKind { return b.K }
+func (b instrBase) sealInstr()           {}
+
+// ReturnInstr returns an optional value.
+type ReturnInstr struct {
+	instrBase
+	Value *Value
+}
+
+// AssignInstr assigns a value to a target slot.
+type AssignInstr struct {
+	instrBase
+	Target SlotID
+	Value  Value
+}
+
+// ExprInstr evaluates/stores an expression value (e.g. call result placeholder).
+type ExprInstr struct {
+	instrBase
+	Value Value
+}

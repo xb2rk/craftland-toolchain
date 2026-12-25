@@ -59,17 +59,17 @@
 - Unknown/unsupported constructs fail closed with diagnostics (no panic, no guess) (`CodeUnsupported`/`CodeParseError`/`CodeTypeError`/`CodeNameError`).
 - No stock/oracle dependency. `go test ./... -count=1` + `go vet ./...` + `go build ./...` green.
 
-### M2 — Lowering + Alloc + OB56 backend (synthetic)
+### M2 — Lowering + Alloc + OB56 backend (synthetic) (DONE)
 **Deliverables**
-- Lowering (HIR -> target-shaped IR) driven by `model` descriptors.
-- Deterministic ID/slot allocation (single owner) with explicit ordering rules.
-- OB56 encoder/emitter (`backend/ob56`) consuming typed IR + model only.
-- Independent validator (`validate`) reading bytes + model.
+- Lowering (`lowering.Lower`) HIR/AST -> target-shaped `ir.Program` with deterministic ID/slot allocation (single owner `alloc.Allocator`, encounter order).
+- Model-driven synthetic OB56 schema registry (`model.SyntheticOB56Registry`, versioned data) + typed wire codec (`internal/wire`, no `any`).
+- OB56 emitter (`backend/ob56`) consumes typed IR + model descriptors (field numbers/kinds from model), emits deterministic bytes.
+- Independent validator (`internal/validate`) decodes bytes via schema + checks structural invariants (no emit/bind import).
 
-**Gate**
-- Same input => byte-identical output across runs and worker counts.
-- Golden byte-stable fixtures; validator accepts valid output and rejects corrupted/unknown-shape cases.
-- No `map[string]any` across package boundaries (guard/grep check).
+**Gate (green)**
+- Same input => byte-identical output across repeated runs (`emit_test` determinism + golden). (Parallel worker-count determinism is M3; M2 path is pure/deterministic.)
+- Golden byte-stable fixture: `testdata/golden/mini_graph.ob56.bin` (101 bytes, synthetic schema). Validator accepts valid output and rejects corrupted/unknown-schema/truncated bytes.
+- No `map[string]any` across package boundaries (grep clean; only comments mention it). Guard test green.
 
 ### M3 — Driver / Cache / CLI end-to-end
 **Deliverables**
