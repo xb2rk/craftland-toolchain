@@ -166,6 +166,10 @@ func (e *Emitter) buildFunc(graphName string, fn *ir.Func, fieldSpan map[ir.Slot
 			m.Fields[5] = append(m.Fields[5], compwire.M(e.buildSimpleStmt(n.Span, "Invoke ProcessCtlBreak", OpProcessCtlBreak)))
 		case *ir.ContinueInstr:
 			m.Fields[5] = append(m.Fields[5], compwire.M(e.buildSimpleStmt(n.Span, "Invoke ProcessCtlContinue", OpProcessCtlContinue)))
+		case *ir.FieldAssignInstr:
+			if fa := e.buildFieldAssign(graphName, fn.Name, n, fieldSpan, localSpan); fa != nil {
+				m.Fields[5] = append(m.Fields[5], compwire.M(fa))
+			}
 		}
 	}
 
@@ -443,6 +447,31 @@ func binarySpec(op ir.BinaryOp) (uint64, string, uint64, uint64) {
 }
 
 
+
+func (e *Emitter) buildFieldAssign(graphName, fnName string, n *ir.FieldAssignInstr, fieldSpan map[ir.SlotID]string, localSpan map[ir.SlotID]string) *compwire.Msg {
+	// DEBT: full v1 field-assign shape (self vs object, property ids) not fully ported.
+	// Generic best-effort: SetSelfGraphProperty when field span known on this graph.
+	m := compwire.NewMsg("FuncCaller")
+	if n.Span != "" { m.SetStr(1, n.Span) }
+	// Try resolve as self graph property by matching field name span
+	for _, span := range fieldSpan {
+		// fieldSpan keyed by slot; we don't have name->span map here, so fall back below.
+		_ = span
+		break
+	}
+	// Fallback: emit SetGraphField-style call with object + field name + value.
+	m.SetStr(2, "Invoke SetGraphField")
+	m.SetVar(3, 2002) // OpSetGraphField
+	obj := e.buildOperand(n.Object, graphName, fnName, fieldSpan, localSpan)
+	m.Fields[4] = append(m.Fields[4], compwire.M(obj))
+	name := compwire.NewMsg("VarValue")
+	name.SetStr(7, n.Field)
+	m.Fields[4] = append(m.Fields[4], compwire.M(name))
+	val := e.buildOperand(n.Value, graphName, fnName, fieldSpan, localSpan)
+	m.Fields[4] = append(m.Fields[4], compwire.M(val))
+	m.SetVar(9, RetSub)
+	return m
+}
 func (e *Emitter) buildSimpleStmt(span, name string, op uint64) *compwire.Msg {
 	m := compwire.NewMsg("FuncCaller")
 	if span != "" { m.SetStr(1, span) }
@@ -479,6 +508,10 @@ func (e *Emitter) buildCodeBlock(graphName, fnName string, body []ir.Instr, fiel
 			b.Fields[5] = append(b.Fields[5], compwire.M(e.buildSimpleStmt(n.Span, "Invoke ProcessCtlBreak", OpProcessCtlBreak)))
 		case *ir.ContinueInstr:
 			b.Fields[5] = append(b.Fields[5], compwire.M(e.buildSimpleStmt(n.Span, "Invoke ProcessCtlContinue", OpProcessCtlContinue)))
+		case *ir.FieldAssignInstr:
+			if fa := e.buildFieldAssign(graphName, fnName, n, fieldSpan, localSpan); fa != nil {
+				b.Fields[5] = append(b.Fields[5], compwire.M(fa))
+			}
 		}
 	}
 	return b

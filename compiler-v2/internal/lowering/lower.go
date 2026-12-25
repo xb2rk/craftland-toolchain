@@ -235,6 +235,14 @@ func (l *lowerer) lowerStmt(s ir.Stmt) []ir.Instr {
 		return []ir.Instr{ri}
 
 	case *ir.AssignStmt:
+		// Member target: obj.field = v
+		if mem, ok := n.Target.(*ir.MemberExpr); ok {
+			obj := l.lowerExpr(mem.Object)
+			v := l.lowerExpr(n.Value)
+			fa := &ir.FieldAssignInstr{Object: obj, Field: mem.Name, Value: v, Span: l.span(n.Span)}
+			fa.K = ir.InstrFieldAssign
+			return []ir.Instr{fa}
+		}
 		targetSlot, ok := l.lowerTarget(n.Target)
 		if !ok {
 			l.errorf(n.Target.NodeSpan(), diag.CodeUnsupported, "lowering: unsupported assignment target %s", n.Target.NodeKind())

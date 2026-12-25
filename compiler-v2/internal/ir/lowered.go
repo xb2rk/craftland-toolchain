@@ -154,6 +154,7 @@ const (
 	InstrWhile
 	InstrBreak
 	InstrContinue
+	InstrFieldAssign
 )
 
 func (k InstrKind) String() string {
@@ -174,6 +175,8 @@ func (k InstrKind) String() string {
 		return "Break"
 	case InstrContinue:
 		return "Continue"
+	case InstrFieldAssign:
+		return "FieldAssign"
 	default:
 		return "Instr(?)"
 	}
@@ -234,3 +237,11 @@ type WhileInstr struct {
 
 type BreakInstr struct { instrBase; Span string }
 type ContinueInstr struct { instrBase; Span string }
+
+type FieldAssignInstr struct {
+	instrBase
+	Object Value
+	Field  string
+	Value  Value
+	Span   string
+}
