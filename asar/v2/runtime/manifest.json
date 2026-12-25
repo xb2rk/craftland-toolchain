@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "stockPackage": "1.20.4825069",
+  "modules": [
+    {
+      "id": "warn-off",
+      "file": "modules/warn-off.js",
+      "contexts": ["renderer"]
+    },
+    {
+      "id": "compile-dedupe",
+      "file": "modules/compile-dedupe.js",
+      "contexts": ["renderer"],
+      "options": {
+        "hostModuleId": 87188
+      }
+    },
+    {
+      "id": "read-probe",
+      "file": "modules/read-probe.js",
+      "contexts": ["renderer"]
+    },
+    {
+      "id": "cache-uptodate",
+      "file": "modules/cache-uptodate.js",
+      "contexts": ["renderer"],
+      "options": {
+        "moduleId": 80115
+      }
+    },
+    {
+      "id": "log-method-filters",
+      "file": "modules/log-method-filters.js",
+      "contexts": ["renderer"],
+      "options": {
+        "moduleId": 93161
+      }
+    }
+  ]
+}
