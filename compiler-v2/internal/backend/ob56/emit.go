@@ -133,18 +133,18 @@ func (e *Emitter) buildFunc(graphName string, fn *ir.Func, fieldSpan map[ir.Slot
 		marker.SetVar(1, 1)
 		m.Fields[4] = append(m.Fields[4], compwire.M(marker))
 	} else {
+		pm := compwire.NewMsg("VarValue")
 		for _, p := range fn.Params {
-			pm := compwire.NewMsg("VarValue")
 			inner := compwire.NewMsg("VarValue")
 			ps := p.Span
 			if ps == "" { ps = paramSpan(graphName, fn.Name, p.Name) }
 			inner.SetStr(7, ps)
-			pm.SetMsg(2, inner)
-			pm.SetVar(1, 1) // stock marker co-located with param descriptor
-			pm.SetOrder(2, 1) // stock emits param descriptor (f2) before marker (f1)
-			m.Fields[4] = append(m.Fields[4], compwire.M(pm))
+			pm.Fields[2] = append(pm.Fields[2], compwire.M(inner))
 			localSpan[p.Slot] = ps
 		}
+		pm.SetVar(1, 1) // stock marker once per func
+		pm.SetOrder(2, 1) // stock emits param descriptor(s) before marker
+		m.Fields[4] = append(m.Fields[4], compwire.M(pm))
 	}
 	for _, ins := range fn.Body {
 		if ld, ok := ins.(*ir.LocalDeclInstr); ok {
