@@ -21,9 +21,13 @@ type Index struct {
 	Enums      map[string]map[string]bool // enum name -> member name -> true
 	EnumValues map[string]EnumMemberValue // "Enum.Member" -> value
 	TypeNames  map[string]bool            // declared type names (enum/component/struct/alias)
+	// EnumManifestKind maps enum type name -> ElementEnumValueIDs manifest key.
+	// DEBT: v1-proven OB56 mapping (hermetic_test expects VFXType->"29").
+	// Full type-id binding should derive this generically.
+	EnumManifestKind map[string]string
 }
 
-func New() *Index { return &Index{Enums: map[string]map[string]bool{}, EnumValues: map[string]EnumMemberValue{}, TypeNames: map[string]bool{}} }
+func New() *Index { return &Index{Enums: map[string]map[string]bool{}, EnumValues: map[string]EnumMemberValue{}, TypeNames: map[string]bool{}, EnumManifestKind: map[string]string{}} }
 
 func (ix *Index) LoadFile(path string) error {
 	f, err := os.Open(path)
@@ -94,6 +98,13 @@ func (ix *Index) LookupEnumMember(enumName, member string) (str string, isString
 
 // LoadProfilesJSON loads implicit element-enum values from a v1 dialect profiles.json.
 // Generic: reads ImplicitEnumValues; ignores unknown fields.
+// ApplyOB56EnumManifestKinds applies v1-proven OB56 manifest kind keys (debt).
+func (ix *Index) ApplyOB56EnumManifestKinds() {
+	// v1 provenance: compiler/internal/compiler/hermetic_test.go expects
+	// ElementEnumValueIDs["29"] for VFXType string values.
+	ix.EnumManifestKind["VFXType"] = "29"
+}
+
 func (ix *Index) LoadProfilesJSON(path string) error {
 	b, err := os.ReadFile(path)
 	if err != nil { return err }

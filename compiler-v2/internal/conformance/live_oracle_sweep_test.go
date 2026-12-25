@@ -24,6 +24,7 @@ type sweepCase struct {
 // Fixed-ID bridge is debt (by direction): IDs are extracted from stock .fccb.
 var liveSweepCases = []sweepCase{
 	{name: "mini", assetsRel: filepath.Join("mini", "Assets"), sourceExts: []string{".fcg", ".fcc"}},
+	{name: "enums", assetsRel: filepath.Join("enums", "Assets"), sourceExts: []string{".fcg", ".fcc"}},
 }
 
 func TestLiveStockOracle_SupportedFixtures(t *testing.T) {
@@ -88,6 +89,7 @@ func runLiveParityCase(t *testing.T, stock, editorGen string, tc sweepCase) {
 
 	ix := moduleindex.New()
 	_ = ix.LoadProfilesJSON(filepath.Join("..", "..", "..", "compiler", "internal", "dialect", "profiles.json"))
+	ix.ApplyOB56EnumManifestKinds()
 	s := driver.New(driver.Options{Schema: compwire.StockOB56Schema(), IDAlloc: &ob56.IDAlloc{Mode: ob56.IDModeStockSeq, Fixed: fixed}, ModuleIndex: ix})
 	for _, n := range names {
 		b, err := os.ReadFile(filepath.Join(assets, n))

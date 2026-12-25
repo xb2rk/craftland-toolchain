@@ -35,7 +35,7 @@ func defaultManifestPolicy() ManifestPolicy { return ManifestPolicy{ScriptRefPas
 func stockManifestPolicy() ManifestPolicy   { return ManifestPolicy{ScriptRefPasses: 3} }
 
 // buildManifest builds the manifest from built graph results.
-func buildManifest(built []buildResult, policy ManifestPolicy) *Artifact {
+func buildManifest(built []buildResult, policy ManifestPolicy, elementEnumValueIDs map[string][]string) *Artifact {
 	if policy.ScriptRefPasses <= 0 {
 		policy.ScriptRefPasses = 1
 	}
@@ -45,6 +45,9 @@ func buildManifest(built []buildResult, policy ManifestPolicy) *Artifact {
 		ForceExportScripts:  map[string]any{},
 		GraphID2Path:        map[string]string{},
 		ElementEnumValueIDs: map[string]any{},
+	}
+	for k, vals := range elementEnumValueIDs {
+		m.ElementEnumValueIDs[k] = vals
 	}
 	has := false
 	modSet := map[string]bool{}

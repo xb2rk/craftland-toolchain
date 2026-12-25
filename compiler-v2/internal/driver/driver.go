@@ -98,6 +98,67 @@ func (s *Session) AddSource(name string, content []byte) source.ID {
 // Run executes the pipeline. Files are parsed in parallel, but results are
 // merged in the original (stable) file order so output is deterministic
 // regardless of worker scheduling.
+func collectElementEnumValues(file *ir.File, ix *moduleindex.Index, out map[string]map[string]bool) {
+	if ix == nil { return }
+	var walkExpr func(ir.Expr)
+	walkExpr = func(e ir.Expr) {
+		if e == nil { return }
+		switch n := e.(type) {
+		case *ir.MemberExpr:
+			if n.EnumValue != nil && n.EnumValue.IsString {
+				if ne, ok := n.Object.(*ir.NameExpr); ok {
+					kind, kok := ix.EnumManifestKind[ne.Name]
+					if !kok { kind = "" }
+					if kind != "" {
+						if out[kind] == nil { out[kind] = map[string]bool{} }
+						out[kind][n.EnumValue.String] = true
+					}
+				}
+			}
+			walkExpr(n.Object)
+		case *ir.CallExpr:
+			walkExpr(n.Callee)
+			for _, a := range n.Args { walkExpr(a) }
+		case *ir.BinaryExpr:
+			walkExpr(n.Left); walkExpr(n.Right)
+		case *ir.UnaryExpr:
+			walkExpr(n.X)
+		case *ir.CastExpr:
+			walkExpr(n.X)
+		}
+	}
+	var walkBlock func(*ir.Block)
+	walkBlock = func(b *ir.Block) {
+		if b == nil { return }
+		for _, st := range b.Stmts {
+			switch n := st.(type) {
+			case *ir.ExprStmt:
+				walkExpr(n.Expr)
+			case *ir.VarDecl:
+				walkExpr(n.Init)
+			case *ir.AssignStmt:
+				walkExpr(n.Target); walkExpr(n.Value)
+			case *ir.ReturnStmt:
+				walkExpr(n.Value)
+			case *ir.IfStmt:
+				walkExpr(n.Cond); walkBlock(n.Then); walkBlock(n.Else)
+			case *ir.WhileStmt:
+				walkExpr(n.Cond); walkBlock(n.Body)
+			}
+		}
+	}
+	for _, d := range file.Decls {
+		if g, ok := d.(*ir.GraphDecl); ok {
+			for _, gd := range g.Members {
+				if fn, ok := gd.(*ir.FuncDecl); ok {
+					walkBlock(fn.Body)
+				}
+				if fd, ok := gd.(*ir.FieldDecl); ok { walkExpr(fd.Init) }
+			}
+		}
+	}
+}
+
 func (s *Session) Run() Result {
 	files := s.Files.Files()
 	if len(files) == 0 {
@@ -147,6 +208,12 @@ func (s *Session) Run() Result {
 		return Result{Diagnostics: allDiags}
 	}
 
+	// Collect v1-proven element-enum manifest values (debt: key mapping).
+	elemEnums := map[string]map[string]bool{}
+	for i := range resolved {
+		if resolved[i] == nil { continue }
+		collectElementEnumValues(resolved[i], s.Options.ModuleIndex, elemEnums)
+	}
 	// Build cross-file index (names/IDs/func spans/types) for lowering/emission.
 	index := lowering.NewGraphIndex()
 	for i := range resolved {
@@ -211,7 +278,14 @@ func (s *Session) Run() Result {
 	sort.Slice(artifacts, func(i, j int) bool { return artifacts[i].Name < artifacts[j].Name })
 
 	// Emit a minimal ScriptManifest.json for graph artifacts (stock-shaped).
-	manifest := buildManifest(built, stockManifestPolicy())
+	elemEnumIDs := map[string][]string{}
+	for k, set := range elemEnums {
+		vals := make([]string, 0, len(set))
+		for v := range set { vals = append(vals, v) }
+		sort.Strings(vals)
+		elemEnumIDs[k] = vals
+	}
+	manifest := buildManifest(built, stockManifestPolicy(), elemEnumIDs)
 	if manifest != nil {
 		artifacts = append(artifacts, *manifest)
 		sort.Slice(artifacts, func(i, j int) bool { return artifacts[i].Name < artifacts[j].Name })
