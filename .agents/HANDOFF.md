@@ -18,12 +18,15 @@
    - Stock 1.14.1 (`DAC143C3…`) bị `unreviewed_toolchain` fail-closed trên `profiles.json` pin 1.14.0.
    - Cache máy: **1.8 GB / 23.774 file** (~448 MB rác layout cũ, ~1.27 GB L2+L3 không eviction).
 
+## Phase 0.5 DONE (2026-12-26, E-053)
+
+Cache containment trên V1: `CachePolicy` + `Maintainer` gộp L1/L2/L3/logs/legacy, auto-prune async, rotate log, bỏ `Chtimes` trên hit và `fsync` rebuildable, `fccache maintain` / `crafttool cache maintain`. Chạy thật: **1.8 GB / 23.774 file → 1.1 GB / 14.166 file** (freed 714 MB, legacy `l1/` + `bundles/` xóa sạch, managed ≤ 1 GiB). Bench hermetic/pinned không regress >5% so E-052.
+
 ## Việc tiếp theo (theo [`plan/MASTER-PLAN-V2.md`](plan/MASTER-PLAN-V2.md))
 
 1. **Phase 0** — chốt oracle pin 1.14.0 vs 1.14.1 bằng đối chứng corpus/PVZ, `doctor` kiểm reference registry.
-2. **Phase 0.5** — cache containment trên V1 (quota gộp + auto-prune + rotation + xóa layout cũ + bỏ fsync/touch-on-read) → cầm máu 1.8 GB.
-3. **Phase 1** — `compiler-v2/` nền typed (`contract`, `diag`, `config`, `dialect`) + archguard; `go.work` thêm module.
-4. Tiếp tục Phase 2→8 (xem master plan); mỗi phase có plan riêng trong `.agents/plan/PHASE-*.md`.
+2. **Phase 1** — `compiler-v2/` nền typed (`contract`, `diag`, `config`, `dialect`) + archguard; `go.work` thêm module.
+3. Tiếp tục Phase 2→8 (xem master plan); mỗi phase có plan riêng trong `.agents/plan/PHASE-*.md`.
 
 ## Lệnh tái lập nhanh
 

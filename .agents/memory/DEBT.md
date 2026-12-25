@@ -24,7 +24,7 @@ Cấm hardcode ID/project/graph name để "cho qua parity".
 - **Trigger mở lại:** Phase 0 đối chứng; tự động mở nếu Studio update compiler.
 - **Đóng dự kiến:** Phase 0.
 
-### DEBT-003 — Cache phình tới 1.8 GB, không quota/auto-prune
+### DEBT-003 — [CLOSED E-053] Cache phình tới 1.8 GB, không quota/auto-prune
 
 - **Hiện tại:** `cache.root` 1.8 GB / 23.774 file (E-052); L3 có `Prune()` nhưng 0 call site tự động; L1/L2 không eviction; logs append-only; `Chtimes` trên mỗi hit; fsync trên rebuildable; ~448 MB rác layout cũ `bundles/`+`l1/`.
 - **Lý do hoãn:** phát hiện trong đợt audit sau khi thiết kế V2; cần xử lý cầm máu trước khi xây `compiler-v2`.

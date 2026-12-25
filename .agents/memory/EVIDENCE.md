@@ -419,3 +419,18 @@
   - legacy `l1` 236 MB (`_graphs` 209 MB) · legacy `bundles/craftland-emitter` 212 MB
   - `telemetry.jsonl` 40 KB · `last_identity.json` 4 KB · `locks` 9 KB
 - **Kết luận:** mọi phase rewrite so số với bảng này; regression >5% không lý do = chặn merge.
+
+## E-053 - Phase 0.5 cache containment: 1.8 GB → 1.1 GB, auto-prune + rotation
+
+- **Ngày:** 2026-12-26
+- **Thay đổi:** `compiler/cache/policy.go`, `maintain.go`, `cache.go`, `compiler/internal/incremental/parse.go`, `compiler/internal/blobcodec/disk.go`, `compiler/cmd/fccache/main.go`, `tools/internal/crafttool/crafttool.go`.
+- **Cơ chế:** một `CachePolicy` + `Store.Maintain` gộp L1/L2/L3/logs/legacy (age expiry rồi quota LRU, try-lock + `RecentUseGrace`, single-flight `MaintainAsync` có coalesce và delay 400 ms); bỏ `os.Chtimes` trên L3 hit; bỏ `fsync` trên dữ liệu rebuildable; rotate `telemetry.jsonl`/`shadow.jsonl`; `fccache maintain` + `crafttool cache maintain` dùng chung chính sách.
+- **Gate test:** `go test ./compiler/cache -count=1 -race` PASS; `go test ./compiler/... -count=1` PASS; `go test ./tools/internal/crafttool -count=1` PASS; `crafttool verify` OK.
+- **Bench sau (cùng máy/cùng lệnh với E-052):**
+  - `BenchmarkCompileHermeticMini` (20x): **4,128,990 ns/op · 603,288 B/op · 5,523 allocs** (baseline 4,231,155 — nhanh hơn ~2.4%).
+  - `BenchmarkLoadBuiltinIndexPinnedCold` (3x, 1.14.0): **78,573,900 ns/op · 61,950,197 B/op · 456,216 allocs** (baseline 81,396,600 — nhanh hơn ~3.5%, allocs gần như không đổi).
+  - `BenchmarkCompilePinnedToolchainMini` (3x): **30,062,100 ns/op · 5,525,005 B/op · 19,342 allocs** (baseline 28,801,400 — +4.4%, trong ngưỡng 5%).
+- **Chạy maintenance trên máy thật (`go run ./compiler/cmd/fccache maintain`):**
+  - Trước: **1.8 GB / 23.774 file** (`v2/l3` 641,116,943 B / 8,777 file; `v2/inc` 675,548,554 B / 8,879 file; legacy `l1` 236 MB + `bundles` 212 MB).
+  - Sau: `removed=1906 freed=714397708` (714 MB), **1.1 GB / 14.166 file**; `v2/l3` 522,632,559 B / 7,152 file, `v2/inc` 531,858,920 B / 6,980 file → tổng managed **1,054,491,479 B ≤ 1 GiB**; thư mục legacy `l1/` và `bundles/` đã biến mất.
+- **Kết luận:** DEBT-003 đóng cho V1; thiết kế `CachePolicy` được kế thừa ngay vào `compiler-v2` Phase 6.

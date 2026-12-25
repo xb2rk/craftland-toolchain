@@ -1,5 +1,6 @@
 # Phase 0.5 — Cache Containment (V1)
 
+> **Trạng thái: DONE (2026-12-26).** Bằng chứng: `.agents/memory/EVIDENCE.md` E-053 (1.8 GB → 1.1 GB, freed 714 MB, bench không regress).
 > **For agentic workers:** REQUIRED SUB-SKILL: `core-rewrite-guard`. Đây là thay đổi có kiểm soát trên V1 để cầm máu đĩa, **không** mở rộng tính năng V1.
 
 **Goal:** Biến cache 1.8 GB / 23.774 file không giới hạn thành cache có quota gộp, tự dọn, không rác layout cũ, không block compile.
