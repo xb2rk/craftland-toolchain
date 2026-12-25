@@ -1,0 +1,435 @@
+package sema
+
+import (
+	"fmt"
+
+	"craftland/compiler-v2/internal/alloc"
+	"craftland/compiler-v2/internal/diag"
+	"craftland/compiler-v2/internal/ir"
+)
+
+// SymKind classifies a symbol.
+// The kind matters for diagnostics and for later stages (e.g. a call target vs a
+// value name).
+type SymKind uint8
+
+const (
+	SymInvalid SymKind = iota
+	SymImport
+	SymGraph
+	SymField
+	SymFunc
+	SymParam
+	SymVar
+)
+
+func (k SymKind) String() string {
+	switch k {
+	case SymImport:
+		return "import"
+	case SymGraph:
+		return "graph"
+	case SymField:
+		return "field"
+	case SymFunc:
+		return "func"
+	case SymParam:
+		return "param"
+	case SymVar:
+		return "var"
+	default:
+		return "symbol(?)"
+	}
+}
+
+// Symbol is a resolved name binding.
+type Symbol struct {
+	ID   ir.SymbolID
+	Kind SymKind
+	Name string
+	Type ir.TypeID
+	Span diag.Pos
+}
+
+// TypeKind classifies a resolved type.
+type TypeKind uint8
+
+const (
+	TypeInvalid TypeKind = iota
+	TypeBuiltin
+	TypeGraph
+)
+
+// Type is a resolved type entry.
+type Type struct {
+	ID   ir.TypeID
+	Kind TypeKind
+	Name string
+}
+
+// Result is the semantic analysis output.
+// The AST nodes are annotated in place (Symbol/Type IDs). The symbol/type tables
+// are returned so later stages (lowering/emit) can read resolved meaning without
+// re-walking scopes.
+type Result struct {
+	File    *ir.File
+	Symbols []Symbol
+	Types   []Type
+}
+
+// Resolver performs name/type resolution over a parsed file.
+//
+// Why a dedicated pass (not "just do it in parser"): syntax should stay dumb
+// about meaning. Sema owns the rules that bind names and types so those rules
+// are testable in isolation and fail with stable diagnostics.
+type Resolver struct {
+	alloc  *alloc.Allocator
+	diags  diag.Diagnostics
+	types  []Type
+	syms   []Symbol
+	scopes []scope
+
+	// Builtin type IDs cached for quick assignment.
+	typeInt    ir.TypeID
+	typeBool   ir.TypeID
+	typeString ir.TypeID
+	typeVoid   ir.TypeID
+}
+
+type scope struct {
+	names map[string]ir.SymbolID
+}
+
+func newScope() scope { return scope{names: map[string]ir.SymbolID{}} }
+
+// Resolve runs semantic analysis and returns a result plus diagnostics.
+// The input file is mutated in place with resolved IDs.
+func Resolve(file *ir.File) (Result, diag.Diagnostics) {
+	r := &Resolver{alloc: alloc.New()}
+	r.initBuiltins()
+	r.resolveFile(file)
+	return Result{File: file, Symbols: r.syms, Types: r.types}, r.diags
+}
+
+func (r *Resolver) initBuiltins() {
+	// Builtins are installed first so their IDs are stable and easy to recognize.
+	r.typeInt = r.declareBuiltinType("int")
+	r.typeBool = r.declareBuiltinType("bool")
+	r.typeString = r.declareBuiltinType("string")
+	r.typeVoid = r.declareBuiltinType("void")
+}
+
+func (r *Resolver) declareBuiltinType(name string) ir.TypeID {
+	id := r.alloc.Type()
+	r.types = append(r.types, Type{ID: id, Kind: TypeBuiltin, Name: name})
+	return id
+}
+
+func (r *Resolver) resolveFile(file *ir.File) {
+	r.pushScope() // file scope
+	defer r.popScope()
+
+	// 1) Declare imports and graphs first so names are visible in a stable order.
+	for _, imp := range file.Imports {
+		r.declare(imp.Alias, SymImport, 0, imp.Span)
+	}
+
+	for _, d := range file.Decls {
+		switch g := d.(type) {
+		case *ir.GraphDecl:
+			tid := r.alloc.Type()
+			r.types = append(r.types, Type{ID: tid, Kind: TypeGraph, Name: g.Name})
+			sid := r.declare(g.Name, SymGraph, tid, g.Span)
+			g.Symbol = sid
+		}
+	}
+
+	// 2) Resolve bodies.
+	for _, d := range file.Decls {
+		switch g := d.(type) {
+		case *ir.GraphDecl:
+			r.resolveGraph(g)
+		}
+	}
+}
+
+func (r *Resolver) resolveGraph(g *ir.GraphDecl) {
+	r.pushScope() // graph scope
+	defer r.popScope()
+
+	// Declare members first (fields + funcs) so they can be referenced within the graph.
+	for _, m := range g.Members {
+		switch n := m.(type) {
+		case *ir.FieldDecl:
+			n.Symbol = r.declare(n.Name, SymField, 0, n.Span)
+		case *ir.FuncDecl:
+			n.Symbol = r.declare(n.Name, SymFunc, 0, n.Span)
+		}
+	}
+
+	// Then resolve member signatures/bodies.
+	for _, m := range g.Members {
+		switch n := m.(type) {
+		case *ir.FieldDecl:
+			r.resolveField(n)
+		case *ir.FuncDecl:
+			r.resolveFunc(n)
+		}
+	}
+}
+
+func (r *Resolver) resolveField(f *ir.FieldDecl) {
+	f.TypeID = r.resolveTypeName(f.Type)
+	if f.Symbol.IsValid() {
+		r.setSymbolType(f.Symbol, f.TypeID)
+	}
+	if f.Init != nil {
+		initType := r.resolveExpr(f.Init)
+		r.checkAssignable(f.TypeID, initType, f.Span, "field initializer")
+	}
+}
+
+func (r *Resolver) resolveFunc(fn *ir.FuncDecl) {
+	r.pushScope() // function scope
+	defer r.popScope()
+
+	// Resolve return type first so it is known while checking return statements.
+	var retType ir.TypeID
+	if fn.Return != nil {
+		retType = r.resolveTypeName(fn.Return)
+	} else {
+		retType = r.typeVoid
+	}
+	if fn.Symbol.IsValid() {
+		r.setSymbolType(fn.Symbol, retType)
+	}
+
+	for _, p := range fn.Params {
+		p.TypeID = r.resolveTypeName(p.Type)
+		p.Symbol = r.declare(p.Name, SymParam, p.TypeID, p.Span)
+	}
+
+	if fn.Body != nil {
+		r.resolveBlock(fn.Body, retType)
+	}
+}
+
+func (r *Resolver) resolveBlock(b *ir.Block, retType ir.TypeID) {
+	r.pushScope()
+	defer r.popScope()
+	for _, s := range b.Stmts {
+		r.resolveStmt(s, retType)
+	}
+}
+
+func (r *Resolver) resolveStmt(s ir.Stmt, retType ir.TypeID) {
+	switch n := s.(type) {
+	case *ir.VarDecl:
+		n.TypeID = r.resolveTypeName(n.Type)
+		n.Symbol = r.declare(n.Name, SymVar, n.TypeID, n.Span)
+		if n.Init != nil {
+			initType := r.resolveExpr(n.Init)
+			r.checkAssignable(n.TypeID, initType, n.Span, "variable initializer")
+		}
+	case *ir.ReturnStmt:
+		if n.Value == nil {
+			if retType != 0 && retType != r.typeVoid {
+				r.errorf(n.Span, diag.CodeTypeError, "missing return value for function returning %s", r.typeName(retType))
+			}
+			return
+		}
+		valType := r.resolveExpr(n.Value)
+		r.checkAssignable(retType, valType, n.Span, "return value")
+	case *ir.AssignStmt:
+		targetType := r.resolveExpr(n.Target)
+		valueType := r.resolveExpr(n.Value)
+		// Only simple targets are supported in M1.
+		switch n.Target.(type) {
+		case *ir.NameExpr, *ir.MemberExpr:
+			// ok
+		default:
+			r.errorf(n.Target.NodeSpan(), diag.CodeUnsupported, "unsupported assignment target")
+		}
+		r.checkAssignable(targetType, valueType, n.Span, "assignment")
+	case *ir.ExprStmt:
+		r.resolveExpr(n.Expr)
+	}
+}
+
+func (r *Resolver) resolveExpr(e ir.Expr) ir.TypeID {
+	switch n := e.(type) {
+	case *ir.NameExpr:
+		sid, ok := r.lookup(n.Name)
+		if !ok {
+			r.errorf(n.Span, diag.CodeNameError, "unresolved name %q", n.Name)
+			return 0
+		}
+		n.Symbol = sid
+		n.TypeID = r.symbolType(sid)
+		return n.TypeID
+
+	case *ir.IntLit:
+		n.TypeID = r.typeInt
+		return n.TypeID
+	case *ir.StringLit:
+		n.TypeID = r.typeString
+		return n.TypeID
+	case *ir.BoolLit:
+		n.TypeID = r.typeBool
+		return n.TypeID
+
+	case *ir.BinaryExpr:
+		left := r.resolveExpr(n.Left)
+		right := r.resolveExpr(n.Right)
+		switch n.Op {
+		case "+", "-", "*":
+			// Minimal numeric rule for M1.
+			if left != 0 && left != r.typeInt {
+				r.errorf(n.Span, diag.CodeTypeError, "operator %q expects int, got %s", n.Op, r.typeName(left))
+			}
+			if right != 0 && right != r.typeInt {
+				r.errorf(n.Span, diag.CodeTypeError, "operator %q expects int, got %s", n.Op, r.typeName(right))
+			}
+			n.TypeID = r.typeInt
+			return n.TypeID
+		case "==", "!=":
+			if left != 0 && right != 0 && left != right {
+				r.errorf(n.Span, diag.CodeTypeError, "cannot compare %s and %s", r.typeName(left), r.typeName(right))
+			}
+			n.TypeID = r.typeBool
+			return n.TypeID
+		default:
+			r.errorf(n.Span, diag.CodeUnsupported, "unsupported operator %q", n.Op)
+			return 0
+		}
+
+	case *ir.MemberExpr:
+		// M1: resolve the object name (import/graph) and treat member as a name
+		// reference that we cannot fully bind without import tables yet. We still
+		// record the object resolution when possible and fail closed on unknown
+		// object roots.
+		objType := r.resolveExpr(n.Object)
+		_ = objType
+		// We can't resolve imported member symbols in M1 (no loaded module table).
+		// Leave Symbol/Type unresolved rather than guessing.
+		return 0
+
+	case *ir.CallExpr:
+		// Resolve callee expression for name/member diagnostics.
+		r.resolveExpr(n.Callee)
+		for _, arg := range n.Args {
+			r.resolveExpr(arg)
+		}
+		// Without function signatures across imports, we don't guess return type.
+		n.TypeID = 0
+		return 0
+
+	default:
+		if e != nil {
+			r.errorf(e.NodeSpan(), diag.CodeUnsupported, "unsupported expression %s", e.NodeKind())
+		}
+		return 0
+	}
+}
+
+func (r *Resolver) resolveTypeName(t *ir.TypeName) ir.TypeID {
+	if t == nil {
+		return 0
+	}
+	id, ok := r.lookupType(t.Name)
+	if !ok {
+		r.errorf(t.Span, diag.CodeTypeError, "unknown type %q", t.Name)
+		return 0
+	}
+	t.TypeID = id
+	return id
+}
+
+func (r *Resolver) lookupType(name string) (ir.TypeID, bool) {
+	for i := range r.types {
+		if r.types[i].Name == name {
+			return r.types[i].ID, true
+		}
+	}
+	return 0, false
+}
+
+func (r *Resolver) declare(name string, kind SymKind, typ ir.TypeID, pos diag.Pos) ir.SymbolID {
+	cur := &r.scopes[len(r.scopes)-1]
+	if existing, ok := cur.names[name]; ok {
+		r.errorf(pos, diag.CodeNameError, "duplicate %s %q (already declared as %s)", kind, name, r.symbolKind(existing))
+		return existing
+	}
+	id := r.alloc.Symbol()
+	r.syms = append(r.syms, Symbol{ID: id, Kind: kind, Name: name, Type: typ, Span: pos})
+	cur.names[name] = id
+	return id
+}
+
+func (r *Resolver) lookup(name string) (ir.SymbolID, bool) {
+	for i := len(r.scopes) - 1; i >= 0; i-- {
+		if id, ok := r.scopes[i].names[name]; ok {
+			return id, true
+		}
+	}
+	return 0, false
+}
+
+func (r *Resolver) pushScope() { r.scopes = append(r.scopes, newScope()) }
+func (r *Resolver) popScope()  { r.scopes = r.scopes[:len(r.scopes)-1] }
+
+func (r *Resolver) symbolType(id ir.SymbolID) ir.TypeID {
+	for i := range r.syms {
+		if r.syms[i].ID == id {
+			return r.syms[i].Type
+		}
+	}
+	return 0
+}
+
+func (r *Resolver) symbolKind(id ir.SymbolID) SymKind {
+	for i := range r.syms {
+		if r.syms[i].ID == id {
+			return r.syms[i].Kind
+		}
+	}
+	return SymInvalid
+}
+
+func (r *Resolver) setSymbolType(id ir.SymbolID, typ ir.TypeID) {
+	for i := range r.syms {
+		if r.syms[i].ID == id {
+			r.syms[i].Type = typ
+			return
+		}
+	}
+}
+
+func (r *Resolver) typeName(id ir.TypeID) string {
+	for i := range r.types {
+		if r.types[i].ID == id {
+			return r.types[i].Name
+		}
+	}
+	return fmt.Sprintf("type#%d", id)
+}
+
+func (r *Resolver) checkAssignable(dst, src ir.TypeID, pos diag.Pos, what string) {
+	if dst == 0 || src == 0 {
+		// Unknown type already reported elsewhere; don't cascade noise.
+		return
+	}
+	if dst == src {
+		return
+	}
+	r.errorf(pos, diag.CodeTypeError, "%s: expected %s, got %s", what, r.typeName(dst), r.typeName(src))
+}
+
+func (r *Resolver) errorf(pos diag.Pos, code diag.Code, format string, args ...any) {
+	r.diags = append(r.diags, diag.Diagnostic{
+		Severity: diag.SeverityError,
+		Code:     code,
+		Pos:      pos,
+		Message:  fmt.Sprintf(format, args...),
+	})
+}

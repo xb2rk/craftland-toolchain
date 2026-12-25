@@ -12,5 +12,5 @@ import (
 // typed IR + model descriptors; it must not reach back into syntax/sema or read
 // source files. One owner, one place for encoding decisions.
 type Emitter interface {
-	Emit(mod *ir.Module, schema model.SchemaRegistry) ([]byte, diag.Diagnostics)
+	Emit(mod *ir.File, schema model.SchemaRegistry) ([]byte, diag.Diagnostics)
 }

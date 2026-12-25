@@ -12,5 +12,5 @@ import (
 // belongs to the backend. Keeping this pure makes it deterministic and easy to
 // golden-test.
 type Lowerer interface {
-	Lower(mod *ir.Module) (*ir.Module, diag.Diagnostics)
+	Lower(mod *ir.File) (*ir.File, diag.Diagnostics)
 }

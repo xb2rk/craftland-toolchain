@@ -1,0 +1,511 @@
+package syntax
+
+import (
+	"fmt"
+
+	"craftland/compiler-v2/internal/diag"
+	"craftland/compiler-v2/internal/ir"
+	"craftland/compiler-v2/internal/source"
+)
+
+// Parser parses a source snapshot into a typed AST.
+//
+// Scope (M1): a small, explicit FCG-shaped subset:
+//   - import "path" as Alias
+//   - [static] graph Name { field/func members }
+//   - func Name(params) [ReturnType] { stmts }
+//   - var Name Type [= expr]
+//   - return / assignment / expr statements
+//   - expressions: name, int/string/bool literal, call, member, binary (+ - * == !=), parens
+//
+// Anything outside this subset fails closed with a diagnostic (never a guess).
+type Parser struct {
+	file  source.File
+	toks  []Token
+	cur   int
+	diags diag.Diagnostics
+}
+
+// Parse is the package entry point used by the driver and tests.
+func Parse(file source.File) (*ir.File, diag.Diagnostics) {
+	p := &Parser{file: file}
+	p.toks = p.lexAll()
+	return p.parseFile(), p.diags
+}
+
+func (p *Parser) lexAll() []Token {
+	lx := NewLexer(p.file)
+	var out []Token
+	for {
+		tok := lx.Next()
+		out = append(out, tok)
+		if tok.Kind == TokEOF {
+			break
+		}
+		// A lexical error is surfaced as a diagnostic now; we also keep the token
+		// so the parser can recover deterministically.
+		if tok.Kind == TokError {
+			p.errorAt(tok.Pos, diag.CodeParseError, fmt.Sprintf("invalid token: %s", tok.Text))
+		}
+	}
+	return out
+}
+
+func (p *Parser) parseFile() *ir.File {
+	f := &ir.File{}
+	f.Kind = ir.KindFile
+	f.Span = p.current().Pos
+
+	for !p.is(TokEOF) {
+		if p.is(TokImport) {
+			imp := p.parseImportDecl()
+			if imp != nil {
+				f.Imports = append(f.Imports, imp)
+			}
+			continue
+		}
+
+		if p.is(TokStatic) || p.is(TokGraph) {
+			decl := p.parseGraphDecl()
+			if decl != nil {
+				f.Decls = append(f.Decls, decl)
+			}
+			continue
+		}
+
+		// Unknown top-level construct: fail closed.
+		tok := p.current()
+		p.errorAt(tok.Pos, diag.CodeUnsupported, fmt.Sprintf("unsupported top-level construct %q", tok.Text))
+		p.syncTopLevel()
+	}
+
+	return f
+}
+
+func (p *Parser) parseImportDecl() *ir.ImportDecl {
+	start := p.current().Pos
+	p.expect(TokImport, "import")
+	pathTok := p.expect(TokString, "import path string")
+	p.expect(TokAs, "as")
+	aliasTok := p.expect(TokIdent, "import alias")
+
+	n := &ir.ImportDecl{Path: pathTok.Text, Alias: aliasTok.Text}
+	n.Kind = ir.KindImport
+	n.Span = start
+	return n
+}
+
+func (p *Parser) parseGraphDecl() *ir.GraphDecl {
+	start := p.current().Pos
+	static := false
+	if p.match(TokStatic) {
+		static = true
+	}
+	p.expect(TokGraph, "graph")
+	name := p.expect(TokIdent, "graph name")
+	p.expect(TokLBrace, "{")
+
+	g := &ir.GraphDecl{Static: static, Name: name.Text}
+	g.Kind = ir.KindGraphDecl
+	g.Span = start
+
+	for !p.is(TokRBrace) && !p.is(TokEOF) {
+		member := p.parseMember()
+		if member != nil {
+			g.Members = append(g.Members, member)
+			continue
+		}
+		p.syncMember()
+	}
+
+	p.expect(TokRBrace, "}")
+	return g
+}
+
+func (p *Parser) parseMember() ir.Decl {
+	if p.is(TokFunc) {
+		return p.parseFuncDecl()
+	}
+	if p.is(TokIdent) {
+		// Field: Name Type [= expr]
+		return p.parseFieldDecl()
+	}
+
+	tok := p.current()
+	p.errorAt(tok.Pos, diag.CodeUnsupported, fmt.Sprintf("unsupported graph member %q", tok.Text))
+	return nil
+}
+
+func (p *Parser) parseFuncDecl() *ir.FuncDecl {
+	start := p.current().Pos
+	p.expect(TokFunc, "func")
+	name := p.expect(TokIdent, "function name")
+	p.expect(TokLParen, "(")
+
+	fn := &ir.FuncDecl{Name: name.Text}
+	fn.Kind = ir.KindFuncDecl
+	fn.Span = start
+
+	if !p.is(TokRParen) {
+		for {
+			param := p.parseParam()
+			fn.Params = append(fn.Params, param)
+			if !p.match(TokComma) {
+				break
+			}
+		}
+	}
+	p.expect(TokRParen, ")")
+
+	// Optional return type: present when next token is an identifier and the
+	// token after that opens the body. This matches `func GetCount() int {`.
+	if p.is(TokIdent) && p.peekIs(1, TokLBrace) {
+		fn.Return = p.parseTypeName()
+	}
+
+	fn.Body = p.parseBlock()
+	return fn
+}
+
+func (p *Parser) parseParam() *ir.Param {
+	start := p.current().Pos
+	name := p.expect(TokIdent, "parameter name")
+	typ := p.parseTypeName()
+	param := &ir.Param{Name: name.Text, Type: typ}
+	param.Kind = ir.KindParam
+	param.Span = start
+	return param
+}
+
+func (p *Parser) parseFieldDecl() *ir.FieldDecl {
+	start := p.current().Pos
+	name := p.expect(TokIdent, "field name")
+	typ := p.parseTypeName()
+
+	f := &ir.FieldDecl{Name: name.Text, Type: typ}
+	f.Kind = ir.KindFieldDecl
+	f.Span = start
+
+	if p.match(TokEq) {
+		f.Init = p.parseExpr()
+	}
+	return f
+}
+
+func (p *Parser) parseBlock() *ir.Block {
+	start := p.current().Pos
+	p.expect(TokLBrace, "{")
+	b := &ir.Block{}
+	b.Kind = ir.KindBlock
+	b.Span = start
+
+	for !p.is(TokRBrace) && !p.is(TokEOF) {
+		stmt := p.parseStmt()
+		if stmt != nil {
+			b.Stmts = append(b.Stmts, stmt)
+			continue
+		}
+		p.syncStmt()
+	}
+	p.expect(TokRBrace, "}")
+	return b
+}
+
+func (p *Parser) parseStmt() ir.Stmt {
+	switch {
+	case p.is(TokVar):
+		return p.parseVarDecl()
+	case p.is(TokReturn):
+		return p.parseReturnStmt()
+	default:
+		return p.parseAssignOrExprStmt()
+	}
+}
+
+func (p *Parser) parseVarDecl() *ir.VarDecl {
+	start := p.current().Pos
+	p.expect(TokVar, "var")
+	name := p.expect(TokIdent, "variable name")
+	typ := p.parseTypeName()
+
+	v := &ir.VarDecl{Name: name.Text, Type: typ}
+	v.Kind = ir.KindVarDecl
+	v.Span = start
+
+	if p.match(TokEq) {
+		v.Init = p.parseExpr()
+	}
+	return v
+}
+
+func (p *Parser) parseReturnStmt() *ir.ReturnStmt {
+	start := p.current().Pos
+	p.expect(TokReturn, "return")
+	r := &ir.ReturnStmt{}
+	r.Kind = ir.KindReturnStmt
+	r.Span = start
+
+	// Return value is optional. Only parse an expression when the next token can
+	// start one and is not a statement keyword / block end.
+	if p.canStartExpr() && !p.isStmtKeyword() {
+		r.Value = p.parseExpr()
+	}
+	return r
+}
+
+func (p *Parser) parseAssignOrExprStmt() ir.Stmt {
+	start := p.current().Pos
+	expr := p.parseExpr()
+	if expr == nil {
+		return nil
+	}
+
+	if p.match(TokEq) {
+		value := p.parseExpr()
+		s := &ir.AssignStmt{Target: expr, Value: value}
+		s.Kind = ir.KindAssignStmt
+		s.Span = start
+		return s
+	}
+
+	s := &ir.ExprStmt{Expr: expr}
+	s.Kind = ir.KindExprStmt
+	s.Span = start
+	return s
+}
+
+func (p *Parser) parseExpr() ir.Expr { return p.parseEquality() }
+
+func (p *Parser) parseEquality() ir.Expr {
+	expr := p.parseAdditive()
+	for p.is(TokEqEq) || p.is(TokBangEq) {
+		op := p.advance()
+		right := p.parseAdditive()
+		e := &ir.BinaryExpr{Op: op.Text, Left: expr, Right: right}
+		e.Kind = ir.KindBinaryExpr
+		e.Span = op.Pos
+		expr = e
+	}
+	return expr
+}
+
+func (p *Parser) parseAdditive() ir.Expr {
+	expr := p.parseMultiplicative()
+	for p.is(TokPlus) || p.is(TokMinus) {
+		op := p.advance()
+		right := p.parseMultiplicative()
+		e := &ir.BinaryExpr{Op: op.Text, Left: expr, Right: right}
+		e.Kind = ir.KindBinaryExpr
+		e.Span = op.Pos
+		expr = e
+	}
+	return expr
+}
+
+func (p *Parser) parseMultiplicative() ir.Expr {
+	expr := p.parsePostfix()
+	for p.is(TokStar) {
+		op := p.advance()
+		right := p.parsePostfix()
+		e := &ir.BinaryExpr{Op: op.Text, Left: expr, Right: right}
+		e.Kind = ir.KindBinaryExpr
+		e.Span = op.Pos
+		expr = e
+	}
+	return expr
+}
+
+func (p *Parser) parsePostfix() ir.Expr {
+	expr := p.parsePrimary()
+	if expr == nil {
+		return nil
+	}
+
+	for {
+		switch {
+		case p.match(TokDot):
+			name := p.expect(TokIdent, "member name")
+			m := &ir.MemberExpr{Object: expr, Name: name.Text}
+			m.Kind = ir.KindMemberExpr
+			m.Span = name.Pos
+			expr = m
+		case p.is(TokLParen):
+			expr = p.parseCall(expr)
+		default:
+			return expr
+		}
+	}
+}
+
+func (p *Parser) parseCall(callee ir.Expr) ir.Expr {
+	start := p.current().Pos
+	p.expect(TokLParen, "(")
+	call := &ir.CallExpr{Callee: callee}
+	call.Kind = ir.KindCallExpr
+	call.Span = start
+
+	if !p.is(TokRParen) {
+		for {
+			arg := p.parseExpr()
+			if arg != nil {
+				call.Args = append(call.Args, arg)
+			}
+			if !p.match(TokComma) {
+				break
+			}
+		}
+	}
+	p.expect(TokRParen, ")")
+	return call
+}
+
+func (p *Parser) parsePrimary() ir.Expr {
+	tok := p.current()
+	switch tok.Kind {
+	case TokIdent:
+		p.advance()
+		n := &ir.NameExpr{Name: tok.Text}
+		n.Kind = ir.KindNameExpr
+		n.Span = tok.Pos
+		return n
+	case TokInt:
+		p.advance()
+		n := &ir.IntLit{Value: tok.Text}
+		n.Kind = ir.KindIntLit
+		n.Span = tok.Pos
+		return n
+	case TokString:
+		p.advance()
+		n := &ir.StringLit{Value: tok.Text}
+		n.Kind = ir.KindStringLit
+		n.Span = tok.Pos
+		return n
+	case TokTrue, TokFalse:
+		p.advance()
+		n := &ir.BoolLit{Value: tok.Kind == TokTrue}
+		n.Kind = ir.KindBoolLit
+		n.Span = tok.Pos
+		return n
+	case TokLParen:
+		p.advance()
+		expr := p.parseExpr()
+		p.expect(TokRParen, ")")
+		return expr
+	default:
+		p.errorAt(tok.Pos, diag.CodeParseError, fmt.Sprintf("expected expression, got %q", tok.Text))
+		return nil
+	}
+}
+
+func (p *Parser) parseTypeName() *ir.TypeName {
+	tok := p.expect(TokIdent, "type name")
+	t := &ir.TypeName{Name: tok.Text}
+	t.Kind = ir.KindTypeName
+	t.Span = tok.Pos
+	return t
+}
+
+// --- helpers ---
+
+func (p *Parser) current() Token { return p.toks[p.cur] }
+
+func (p *Parser) advance() Token {
+	tok := p.toks[p.cur]
+	if tok.Kind != TokEOF {
+		p.cur++
+	}
+	return tok
+}
+
+func (p *Parser) is(kind TokenKind) bool { return p.current().Kind == kind }
+
+func (p *Parser) peekIs(offset int, kind TokenKind) bool {
+	i := p.cur + offset
+	if i >= len(p.toks) {
+		return kind == TokEOF
+	}
+	return p.toks[i].Kind == kind
+}
+
+func (p *Parser) match(kind TokenKind) bool {
+	if !p.is(kind) {
+		return false
+	}
+	p.advance()
+	return true
+}
+
+func (p *Parser) expect(kind TokenKind, want string) Token {
+	if p.is(kind) {
+		return p.advance()
+	}
+	tok := p.current()
+	p.errorAt(tok.Pos, diag.CodeParseError, fmt.Sprintf("expected %s, got %q", want, tok.Text))
+	// Return a synthetic token at the current position so callers can keep going
+	// with a stable, non-nil shape.
+	return Token{Kind: kind, Text: "", Pos: tok.Pos}
+}
+
+func (p *Parser) errorAt(pos diag.Pos, code diag.Code, msg string) {
+	p.diags = append(p.diags, diag.Diagnostic{
+		Severity: diag.SeverityError,
+		Code:     code,
+		Pos:      pos,
+		Message:  msg,
+	})
+}
+
+func (p *Parser) canStartExpr() bool {
+	switch p.current().Kind {
+	case TokIdent, TokInt, TokString, TokTrue, TokFalse, TokLParen:
+		return true
+	default:
+		return false
+	}
+}
+
+func (p *Parser) isStmtKeyword() bool {
+	switch p.current().Kind {
+	case TokVar, TokReturn, TokFunc, TokGraph, TokStatic, TokImport:
+		return true
+	default:
+		return false
+	}
+}
+
+// Recovery helpers: skip tokens until we reach a likely boundary. We keep this
+// small and predictable; recovery is best-effort, diagnostics are the contract.
+
+func (p *Parser) syncTopLevel() {
+	for !p.is(TokEOF) {
+		if p.is(TokImport) || p.is(TokStatic) || p.is(TokGraph) {
+			return
+		}
+		p.advance()
+	}
+}
+
+func (p *Parser) syncMember() {
+	for !p.is(TokEOF) {
+		if p.is(TokFunc) || p.is(TokRBrace) {
+			return
+		}
+		// A new identifier at member position might be a field.
+		if p.is(TokIdent) {
+			return
+		}
+		p.advance()
+	}
+}
+
+func (p *Parser) syncStmt() {
+	for !p.is(TokEOF) {
+		if p.is(TokRBrace) || p.is(TokVar) || p.is(TokReturn) {
+			return
+		}
+		_ = p.advance()
+		if p.canStartExpr() || p.is(TokVar) || p.is(TokReturn) || p.is(TokRBrace) {
+			return
+		}
+	}
+}

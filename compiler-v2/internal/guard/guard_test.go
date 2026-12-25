@@ -83,6 +83,12 @@ func TestImportBoundaries(t *testing.T) {
 		if !strings.HasSuffix(path, ".go") {
 			return nil
 		}
+		// Enforce production boundaries only. Tests are harnesses that may compose
+		// layers (e.g. sema tests parse fixtures via syntax) without making prod code
+		// depend across forbidden edges.
+		if strings.HasSuffix(path, "_test.go") {
+			return nil
+		}
 
 		rel, err := filepath.Rel(root, path)
 		if err != nil {

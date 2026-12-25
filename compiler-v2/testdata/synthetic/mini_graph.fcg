@@ -1,0 +1,13 @@
+import "StdLibrary.fcc" as StdLibrary
+
+static graph Lib {
+  Count int = 0
+
+  func GetCount() int {
+    return Count
+  }
+
+  func SetCount(v int) {
+    Count = v
+  }
+}

@@ -3,54 +3,298 @@ package ir
 import "craftland/compiler-v2/internal/diag"
 
 // Kind tags a node's concrete shape.
-// It exists for diagnostics/switching; the type system still prefers sealed
-// node structs over "kind + map[string]any" bags.
+// The type system prefers sealed node structs over "kind + map[string]any" bags;
+// Kind exists for diagnostics, pretty dumps, and exhaustive switches.
 type Kind uint8
 
 const (
 	KindInvalid Kind = iota
-	KindModule
+	KindFile
+	KindImport
+	KindGraphDecl
 	KindFuncDecl
-	KindName
+	KindFieldDecl
+	KindParam
+	KindBlock
+	KindVarDecl
+	KindReturnStmt
+	KindAssignStmt
+	KindExprStmt
+	KindCallExpr
+	KindMemberExpr
+	KindNameExpr
+	KindIntLit
+	KindStringLit
+	KindBoolLit
+	KindBinaryExpr
+	KindTypeName
 )
 
-// Node is a sealed IR node.
+func (k Kind) String() string {
+	switch k {
+	case KindInvalid:
+		return "Invalid"
+	case KindFile:
+		return "File"
+	case KindImport:
+		return "Import"
+	case KindGraphDecl:
+		return "GraphDecl"
+	case KindFuncDecl:
+		return "FuncDecl"
+	case KindFieldDecl:
+		return "FieldDecl"
+	case KindParam:
+		return "Param"
+	case KindBlock:
+		return "Block"
+	case KindVarDecl:
+		return "VarDecl"
+	case KindReturnStmt:
+		return "ReturnStmt"
+	case KindAssignStmt:
+		return "AssignStmt"
+	case KindExprStmt:
+		return "ExprStmt"
+	case KindCallExpr:
+		return "CallExpr"
+	case KindMemberExpr:
+		return "MemberExpr"
+	case KindNameExpr:
+		return "NameExpr"
+	case KindIntLit:
+		return "IntLit"
+	case KindStringLit:
+		return "StringLit"
+	case KindBoolLit:
+		return "BoolLit"
+	case KindBinaryExpr:
+		return "BinaryExpr"
+	case KindTypeName:
+		return "TypeName"
+	default:
+		return "Kind(?)"
+	}
+}
+
+// Node is a sealed IR/AST node.
 //
 // The unexported marker method means only types in this package can implement
 // Node. That gives us a closed set we can switch over safely, without falling
 // back to stringly-typed maps.
 type Node interface {
-	nodeKind() Kind
-	nodeSpan() diag.Pos
+	NodeKind() Kind
+	NodeSpan() diag.Pos
+
+	// seal is unexported so only this package can satisfy Node.
+	seal()
 }
 
-// Module is the root node for one compiled unit.
-type Module struct {
-	Span  diag.Pos
-	Name  string
-	Decls []NodeID // indices into a owning arena; IDs, not pointers, keep the structure copy-friendly
+// base is embedded by every node to satisfy the common Node methods.
+// It keeps span/kind boilerplate out of each concrete node.
+type base struct {
+	Kind Kind
+	Span diag.Pos
 }
 
-func (n *Module) nodeKind() Kind    { return KindModule }
-func (n *Module) nodeSpan() diag.Pos { return n.Span }
+func (b base) NodeKind() Kind    { return b.Kind }
+func (b base) NodeSpan() diag.Pos { return b.Span }
+func (b base) seal()              {}
 
-// FuncDecl is a named function declaration.
-// It is intentionally small for M0; fields will grow as sema/lowering land.
-type FuncDecl struct {
-	Span   diag.Pos
+// File is the root node for one parsed source file.
+type File struct {
+	base
+	Imports []*ImportDecl
+	Decls   []Decl // top-level declarations (e.g. GraphDecl)
+}
+
+// ImportDecl represents: import "path" as Alias
+type ImportDecl struct {
+	base
+	Path  string // raw string content (without quotes)
+	Alias string
+}
+
+// Decl is a sealed top-level/member declaration node.
+type Decl interface {
+	Node
+	declNode()
+}
+
+// GraphDecl represents: [static] graph Name { ... }
+type GraphDecl struct {
+	base
+	Static  bool
+	Name    string
+	Members []Decl // FieldDecl / FuncDecl
+	Symbol  SymbolID
+}
+
+func (*GraphDecl) declNode() {}
+
+// FieldDecl represents: Name Type [= Init]
+// Used for graph fields in the M1 subset.
+type FieldDecl struct {
+	base
 	Name   string
-	Symbol SymbolID // filled by sema; zero until resolved
+	Type   *TypeName
+	Init   Expr // may be nil
+	Symbol SymbolID
+	TypeID TypeID
 }
 
-func (n *FuncDecl) nodeKind() Kind    { return KindFuncDecl }
-func (n *FuncDecl) nodeSpan() diag.Pos { return n.Span }
+func (*FieldDecl) declNode() {}
 
-// Name is a reference to a name before/after resolution.
-type Name struct {
-	Span   diag.Pos
-	Value  string
+// FuncDecl represents: func Name(params) [ReturnType] { Body }
+type FuncDecl struct {
+	base
+	Name   string
+	Params []*Param
+	Return *TypeName // nil means no explicit return type (void)
+	Body   *Block
+	Symbol SymbolID
+}
+
+func (*FuncDecl) declNode() {}
+
+// Param represents a function parameter: Name Type
+type Param struct {
+	base
+	Name   string
+	Type   *TypeName
+	Symbol SymbolID
+	TypeID TypeID
+}
+
+// Stmt is a sealed statement node.
+type Stmt interface {
+	Node
+	stmtNode()
+}
+
+// Block is a brace-delimited statement list.
+type Block struct {
+	base
+	Stmts []Stmt
+}
+
+func (*Block) stmtNode() {}
+
+// VarDecl represents: var Name Type [= Init]
+type VarDecl struct {
+	base
+	Name   string
+	Type   *TypeName
+	Init   Expr // may be nil
+	Symbol SymbolID
+	TypeID TypeID
+}
+
+func (*VarDecl) stmtNode() {}
+
+// ReturnStmt represents: return [Value]
+type ReturnStmt struct {
+	base
+	Value Expr // may be nil
+}
+
+func (*ReturnStmt) stmtNode() {}
+
+// AssignStmt represents: Target = Value
+type AssignStmt struct {
+	base
+	Target Expr
+	Value  Expr
+}
+
+func (*AssignStmt) stmtNode() {}
+
+// ExprStmt wraps an expression used as a statement.
+type ExprStmt struct {
+	base
+	Expr Expr
+}
+
+func (*ExprStmt) stmtNode() {}
+
+// Expr is a sealed expression node.
+type Expr interface {
+	Node
+	exprNode()
+}
+
+// NameExpr is a reference to a name (identifier).
+type NameExpr struct {
+	base
+	Name   string
 	Symbol SymbolID // resolved by sema; zero means unresolved
+	TypeID TypeID
 }
 
-func (n *Name) nodeKind() Kind    { return KindName }
-func (n *Name) nodeSpan() diag.Pos { return n.Span }
+func (*NameExpr) exprNode() {}
+
+// IntLit is an integer literal.
+type IntLit struct {
+	base
+	Value  string // keep original lexeme for deterministic round-trip/dump
+	TypeID TypeID
+}
+
+func (*IntLit) exprNode() {}
+
+// StringLit is a string literal.
+type StringLit struct {
+	base
+	Value  string // unquoted content
+	TypeID TypeID
+}
+
+func (*StringLit) exprNode() {}
+
+// BoolLit is a boolean literal.
+type BoolLit struct {
+	base
+	Value  bool
+	TypeID TypeID
+}
+
+func (*BoolLit) exprNode() {}
+
+// BinaryExpr represents: Left Op Right
+type BinaryExpr struct {
+	base
+	Op     string
+	Left   Expr
+	Right  Expr
+	TypeID TypeID
+}
+
+func (*BinaryExpr) exprNode() {}
+
+// MemberExpr represents: Object.Name
+type MemberExpr struct {
+	base
+	Object Expr
+	Name   string
+	Symbol SymbolID // resolved member symbol when known
+	TypeID TypeID
+}
+
+func (*MemberExpr) exprNode() {}
+
+// CallExpr represents: Callee(Args...)
+type CallExpr struct {
+	base
+	Callee Expr
+	Args   []Expr
+	TypeID TypeID
+}
+
+func (*CallExpr) exprNode() {}
+
+// TypeName is a named type reference.
+type TypeName struct {
+	base
+	Name   string
+	TypeID TypeID // resolved by sema
+}

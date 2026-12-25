@@ -47,17 +47,17 @@
 - `go test ./...` in `compiler-v2/` green.
 - Guard test fails on any v1/compiler2 import or forbidden edge.
 
-### M1 — Frontend + Sema (synthetic)
+### M1 — Frontend + Sema (synthetic) (DONE)
 **Deliverables**
-- Lexer/parser producing typed AST (`syntax`), no wire knowledge.
-- Symbol table + type resolve + HIR (`sema`) for a small, explicit subset.
-- Golden AST/HIR tests; diagnostics with stable codes/positions.
-- Synthetic fixtures under `testdata/synthetic/`.
+- Lexer/parser producing typed AST (`syntax`), no wire knowledge. Subset: `import ... as`, `[static] graph`, `func`, field/param/var, `return`/assign/expr stmts, exprs (name/int/string/bool, call, member, binary `+ - * == !=`, parens).
+- Symbol table + type resolve + HIR (`sema`) for the same subset; typed scopes/symbols/types, stable diag codes/positions.
+- Golden AST/HIR tests; diagnostics tests (parse error position, unsupported top-level, type error, unresolved name).
+- Synthetic fixtures under `compiler-v2/testdata/synthetic/` (+ goldens in `testdata/golden/`).
 
-**Gate**
-- Deterministic parse+resolve over synthetic fixtures.
-- Unknown/unsupported constructs fail closed with diagnostics (no panic, no guess).
-- No stock/oracle dependency.
+**Gate (green)**
+- Deterministic parse+resolve over synthetic fixtures (`parser_test.go`, `resolver_test.go`).
+- Unknown/unsupported constructs fail closed with diagnostics (no panic, no guess) (`CodeUnsupported`/`CodeParseError`/`CodeTypeError`/`CodeNameError`).
+- No stock/oracle dependency. `go test ./... -count=1` + `go vet ./...` + `go build ./...` green.
 
 ### M2 — Lowering + Alloc + OB56 backend (synthetic)
 **Deliverables**
