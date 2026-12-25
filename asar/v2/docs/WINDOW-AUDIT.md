@@ -17,7 +17,7 @@ grows without bound while scrolling.
 ## ResourceRegisteration (registration dialog)
 
 Status: **patched this round** (`ui-asset-search-perf` trial): debounced
-applied search term, lowercase-name cache, 200-row render window growing on
+applied search term, lowercase-name cache, 80-row render window (reset on search change) growing on
 scroll, item-identity handlers (stock bug: filtered index used on the
 unfiltered array), drag reorder. Follow-ups: the aside tree itself is
 unwindowed (category count is small, acceptable); `checkAllScriptName`

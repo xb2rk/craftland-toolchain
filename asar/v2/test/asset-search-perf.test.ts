@@ -27,7 +27,7 @@ function makeResourceContent() {
        constructor() {
          this.childrenSearchValue = "";
          this.fcSearchApplied = "";
-         this.fcVisibleLimit = 200;
+         this.fcVisibleLimit = 80;
          this.currentItem = { children: [] };
          this._dirty = false;
          this.emitted = [];
@@ -92,7 +92,7 @@ test("registration search debounces only on large lists", async () => {
   c.handleSearchChildren("item1499");
   assert.equal(
     c.filteredChildren.length,
-    200,
+    80,
     "applied term unchanged until debounce fires (windowed)",
   );
   await delay(220);
@@ -102,21 +102,51 @@ test("registration search debounces only on large lists", async () => {
   );
 });
 
-test("registration list windows rendering and grows on scroll to bottom", () => {
+test("registration list windows rendering, grows on scroll, and resets when the term changes", () => {
   const Cls = makeResourceContent();
   const c = new Cls();
   c.currentItem.children = Array.from({ length: 250 }, (_, i) => ({ scriptName: `item${i}` }));
-  assert.equal(c.filteredChildren.length, 200);
+  assert.equal(c.filteredChildren.length, 80);
 
   c.handleListScroll({
     currentTarget: { scrollHeight: 100000, scrollTop: 500, clientHeight: 100 },
   });
-  assert.equal(c.filteredChildren.length, 200, "no growth away from bottom");
+  assert.equal(c.filteredChildren.length, 80, "no growth away from bottom");
 
-  c.handleListScroll({
-    currentTarget: { scrollHeight: 100000, scrollTop: 99950, clientHeight: 100 },
-  });
+  const atBottom = { currentTarget: { scrollHeight: 100000, scrollTop: 99950, clientHeight: 100 } };
+  c.handleListScroll(atBottom);
+  assert.equal(c.filteredChildren.length, 160);
+  c.handleListScroll(atBottom);
+  c.handleListScroll(atBottom);
   assert.equal(c.filteredChildren.length, 250);
+
+  // Changing the applied term resets the window, so clearing a search never
+  // re-renders a grown window all at once (the delete-keystroke lag spike).
+  c.handleSearchChildren("item1");
+  assert.equal(c.filteredChildren.length, 80, "window resets on term change (111 matches capped)");
+  c.handleListScroll(atBottom);
+  assert.equal(c.filteredChildren.length, 111);
+});
+
+test("assets next-page jumps four pages per probe tick instead of one", () => {
+  const factory = new Function(
+    `"use strict"; return class AssetsViewer {
+       constructor() { this.pageNumber = 1; this.pageSize = 50; this.sortedData = new Array(1500); }
+       ${bySuffix("assets-nextpage").replace}
+     }`,
+  );
+  const Cls = factory() as new () => {
+    pageNumber: number;
+    pageSize: number;
+    sortedData: unknown[];
+    handleNextPage(): void;
+  };
+  const c = new Cls();
+  c.handleNextPage();
+  assert.equal(c.pageNumber, 5);
+  c.pageNumber = 30;
+  c.handleNextPage();
+  assert.equal(c.pageNumber, 30, "no growth past the end");
 });
 
 test("drag reorder moves the entry (lenient whole-row drop with insertion line), marks dirty, disabled while searching", () => {
