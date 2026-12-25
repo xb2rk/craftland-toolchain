@@ -47,7 +47,25 @@ const (
 // Store is an L3 bundle cache rooted at a directory.
 type Store struct {
 	root   string
-	active atomic.Bool // single-flight flag for MaintainAsync
+	active  atomic.Bool // single-flight flag for MaintainAsync
+	pending atomic.Bool // coalesces requests arriving during a maintenance pass
+	policy  CachePolicy // runtime budget; zero value falls back to DefaultPolicy
+}
+
+// SetPolicy configures the combined maintenance budget for this store.
+// Adapters may override defaults before serving compiles; a zero policy
+// selects DefaultPolicy.
+func (s *Store) SetPolicy(p CachePolicy) {
+	if s != nil {
+		s.policy = p
+	}
+}
+
+func (s *Store) effectivePolicy() CachePolicy {
+	if s == nil || (s.policy.MaxBytes == 0 && s.policy.LogMaxBytes == 0) {
+		return DefaultPolicy()
+	}
+	return s.policy
 }
 
 // Open returns a cache store at root. The directory is created lazily on Put.
@@ -115,8 +133,6 @@ func restoreEntry(dir string, want contract.BundleIdentity) (contract.VerifiedBu
 		}
 		bundle, err := loadEntry(dir, want)
 		if err == nil {
-			now := time.Now()
-			_ = os.Chtimes(dir, now, now)
 			return bundle, true, nil
 		}
 		var ioErr *os.PathError
@@ -199,7 +215,7 @@ func (s *Store) Put(bundle contract.VerifiedBundle) error {
 		return err
 	}
 	metaBytes = append(metaBytes, '\n')
-	if err := writeSyncedFile(filepath.Join(stage, metadataName), metaBytes); err != nil {
+	if err := writeCacheFile(filepath.Join(stage, metadataName), metaBytes); err != nil {
 		return err
 	}
 	filesDir := filepath.Join(stage, filesDirName)
@@ -207,15 +223,13 @@ func (s *Store) Put(bundle contract.VerifiedBundle) error {
 		return err
 	}
 	names := sortedFileNames(bundle.Files)
-	// File writes (each fsynced) are independent: run them in
-	// parallel so per-file sync latency overlaps. Durability
-	// semantics are unchanged — every file is still synced before
-	// the stage rename publishes the entry.
+	// Stage files are rebuildable cache data: write them concurrently without
+	// fsync, and publish the completed stage by atomic rename.
 	var putMu sync.Mutex
 	var putErr error
 	parallel.ForContext(context.Background(), parallel.DefaultWorkers(), len(names), func(_, j int) {
 		name := names[j]
-		if err := writeSyncedFile(filepath.Join(filesDir, name), bundle.Files[name]); err != nil {
+		if err := writeCacheFile(filepath.Join(filesDir, name), bundle.Files[name]); err != nil {
 			putMu.Lock()
 			if putErr == nil {
 				putErr = fmt.Errorf("cache: write %s: %w", name, err)
@@ -225,12 +239,6 @@ func (s *Store) Put(bundle contract.VerifiedBundle) error {
 	})
 	if putErr != nil {
 		return putErr
-	}
-	if err := syncDir(filesDir); err != nil {
-		return err
-	}
-	if err := syncDir(stage); err != nil {
-		return err
 	}
 
 	// Publish lock-free: entries are immutable once renamed into place, so
@@ -255,12 +263,13 @@ func (s *Store) Put(bundle contract.VerifiedBundle) error {
 		}
 		if renameErr = os.Rename(stage, dir); renameErr == nil {
 			keepStage = true
-			_ = syncDir(parent)
+			s.MaintainAsync(s.effectivePolicy())
 			return nil
 		}
 		time.Sleep(time.Duration(attempt+1) * 10 * time.Millisecond)
 	}
 	if _, hit, _ := restoreEntry(dir, bundle.Identity); hit {
+		s.MaintainAsync(s.effectivePolicy())
 		return nil
 	}
 	return fmt.Errorf("cache: publish entry %s: %w", bundle.Identity.Key, renameErr)
@@ -682,7 +691,7 @@ func sortedFileNames(files map[string][]byte) []string {
 	return names
 }
 
-func writeSyncedFile(path string, data []byte) error {
+func writeCacheFile(path string, data []byte) error {
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
 	if err != nil {
 		return err
@@ -691,21 +700,6 @@ func writeSyncedFile(path string, data []byte) error {
 		_ = f.Close()
 		return err
 	}
-	if err := f.Sync(); err != nil {
-		_ = f.Close()
-		return err
-	}
-	return f.Close()
-}
-
-func syncDir(dir string) error {
-	// Directory fsync is best-effort on Windows; errors other than
-	// unsupported operations should not fail an otherwise valid write.
-	f, err := os.Open(dir)
-	if err != nil {
-		return nil
-	}
-	_ = f.Sync()
 	return f.Close()
 }
 

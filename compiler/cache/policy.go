@@ -26,6 +26,10 @@ type CachePolicy struct {
 	// PruneAsync lets Put trigger bounded single-flight maintenance without
 	// adding to the caller's critical path.
 	PruneAsync bool
+	// RemoveLegacy deletes pre-v2 cache roots (l1/, bundles/) once v2 is active.
+	// Only explicit maintenance enables this; a running compile must never
+	// delete directories that another process might still inspect.
+	RemoveLegacy bool
 }
 
 // DefaultPolicy returns the production cache budget. Values are deliberately

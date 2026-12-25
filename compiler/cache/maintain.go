@@ -10,6 +10,8 @@ import (
 	"time"
 )
 
+const maintenanceDelay = 400 * time.Millisecond
+
 type maintenanceCandidate struct {
 	path  string
 	isDir bool
@@ -30,9 +32,11 @@ func (s *Store) Maintain(p CachePolicy) (removed int, freed int64, err error) {
 		return 0, 0, fmt.Errorf("cache: negative byte budget")
 	}
 	s.sweepOrphans()
-	removed, freed, err = s.removeLegacyLayouts()
-	if err != nil {
-		return removed, freed, err
+	if p.RemoveLegacy {
+		removed, freed, err = s.removeLegacyLayouts()
+		if err != nil {
+			return removed, freed, err
+		}
 	}
 
 	logRemoved, logFreed, err := s.rotateLogs(p)
@@ -91,17 +95,26 @@ func (s *Store) Maintain(p CachePolicy) (removed int, freed int64, err error) {
 }
 
 // MaintainAsync schedules bounded single-flight maintenance without blocking
-// the caller. A concurrent call while maintenance is running is a no-op.
+// the caller. Requests arriving while a pass is running are coalesced into one
+// follow-up pass so the last Put is never left unpruned.
 func (s *Store) MaintainAsync(p CachePolicy) {
 	if s == nil || !p.PruneAsync {
 		return
 	}
+	p.RemoveLegacy = false
+	s.pending.Store(true)
 	if !s.active.CompareAndSwap(false, true) {
 		return
 	}
 	go func() {
 		defer s.active.Store(false)
-		_, _, _ = s.Maintain(p)
+		for {
+			time.Sleep(maintenanceDelay)
+			if !s.pending.Swap(false) {
+				return
+			}
+			_, _, _ = s.Maintain(p)
+		}
 	}()
 }
 

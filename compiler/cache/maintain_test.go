@@ -17,9 +17,15 @@ func totalManagedBytes(t *testing.T, root string) int64 {
 	var total int64
 	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
+			if os.IsNotExist(err) {
+				return nil // concurrent maintenance removed it mid-walk
+			}
 			return err
 		}
 		if d.IsDir() {
+			if d.Name() == "locks" {
+				return filepath.SkipDir // persistent advisory lock files, not cache data
+			}
 			return nil
 		}
 		info, err := d.Info()
@@ -50,6 +56,7 @@ func policyForTest(maxBytes int64) CachePolicy {
 		RecentUseGrace: 0,
 		LogMaxBytes:    64,
 		LogMaxFiles:    2,
+		RemoveLegacy:   true,
 	}
 }
 
@@ -212,6 +219,54 @@ func TestLogRotation(t *testing.T) {
 	if info, err := os.Stat(telemetry); err == nil && info.Size() > p.LogMaxBytes {
 		t.Fatalf("active log still oversized: %d", info.Size())
 	}
+}
+
+func TestHitDoesNotRewriteDirMtime(t *testing.T) {
+	s, _ := newStore(t)
+	b := sampleBundle(t, "mtime")
+	if err := s.Put(b); err != nil {
+		t.Fatal(err)
+	}
+	dir, err := s.entryDir(b.Identity)
+	if err != nil {
+		t.Fatal(err)
+	}
+	agePath(t, dir, time.Hour)
+	before, err := os.Stat(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, hit, err := s.Get(b.Identity); err != nil || !hit {
+		t.Fatalf("Get = hit %v err %v", hit, err)
+	}
+	after, err := os.Stat(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !after.ModTime().Equal(before.ModTime()) {
+		t.Fatalf("L3 hit rewrote dir mtime: %v -> %v", before.ModTime(), after.ModTime())
+	}
+}
+
+func TestPutTriggersBoundedMaintenance(t *testing.T) {
+	s, root := newStore(t)
+	p := policyForTest(1200)
+	p.PruneAsync = true
+	s.SetPolicy(p)
+	for i := range 8 {
+		b := sampleBundle(t, "async-"+string(rune('a'+i)))
+		if err := s.Put(b); err != nil {
+			t.Fatal(err)
+		}
+	}
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		if totalManagedBytes(t, root) <= p.MaxBytes {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatalf("async maintenance did not bound cache: %d > %d", totalManagedBytes(t, root), p.MaxBytes)
 }
 
 func TestDefaultPolicyRequiresPositiveBudget(t *testing.T) {

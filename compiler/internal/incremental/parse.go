@@ -147,10 +147,6 @@ func (c *ParseCache) Store(key, contentDigest, scope string, fi *syntax.FileInde
 		_ = tmp.Close()
 		return
 	}
-	if err := tmp.Sync(); err != nil {
-		_ = tmp.Close()
-		return
-	}
 	if err := tmp.Close(); err != nil {
 		return
 	}

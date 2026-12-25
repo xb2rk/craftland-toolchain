@@ -94,10 +94,6 @@ func (c *DiskCache) Put(key string, data []byte) bool {
 		_ = tmp.Close()
 		return false
 	}
-	if err := tmp.Sync(); err != nil {
-		_ = tmp.Close()
-		return false
-	}
 	if err := tmp.Close(); err != nil {
 		return false
 	}
