@@ -239,6 +239,8 @@ func (e *Emitter) storageTypeID(name string, fallback ir.TypeID) uint64 {
 		return 5
 	case "float":
 		return 6
+	case "object":
+		return 1 // stock evidence: Symbols.fcg object local uses f16=1
 	case "":
 		return mapType(fallback)
 	default:
@@ -391,7 +393,7 @@ func (e *Emitter) buildValueExpr(graphName, fnName string, v ir.Value, fieldSpan
 		return m
 	case ir.ValueGlobalEntity:
 		m := compwire.NewMsg("FuncCaller")
-		m.SetStr(2, "Invoke GlobalEntity")
+		m.SetStr(2, "Invoke GetGlobalEntity")
 		m.SetVar(3, OpGlobalEntity)
 		return m
 	case ir.ValueThisEntity:
