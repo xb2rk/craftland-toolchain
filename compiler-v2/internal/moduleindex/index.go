@@ -20,9 +20,10 @@ type EnumMemberValue struct {
 type Index struct {
 	Enums      map[string]map[string]bool // enum name -> member name -> true
 	EnumValues map[string]EnumMemberValue // "Enum.Member" -> value
+	TypeNames  map[string]bool            // declared type names (enum/component/struct/alias)
 }
 
-func New() *Index { return &Index{Enums: map[string]map[string]bool{}, EnumValues: map[string]EnumMemberValue{}} }
+func New() *Index { return &Index{Enums: map[string]map[string]bool{}, EnumValues: map[string]EnumMemberValue{}, TypeNames: map[string]bool{}} }
 
 func (ix *Index) LoadFile(path string) error {
 	f, err := os.Open(path)
@@ -43,6 +44,7 @@ func (ix *Index) LoadFile(path string) error {
 				if i := strings.IndexAny(name, " \t{"); i >= 0 { name = name[:i] }
 				if name != "" {
 					inEnum = name
+					ix.TypeNames[name] = true
 					if ix.Enums[inEnum] == nil { ix.Enums[inEnum] = map[string]bool{} }
 					brace = strings.Count(line, "{") - strings.Count(line, "}")
 					if brace <= 0 { inEnum = "" }
