@@ -32,7 +32,9 @@ const patchSchema = z
     template: z.string().min(1).optional(),
     replace: z.string().optional(),
     count: z.number().int().min(1).optional(),
-    expect: z.union([z.literal("exactly-one"), z.object({ all: z.number().int().min(1) }).strict()]).optional(),
+    expect: z
+      .union([z.literal("exactly-one"), z.object({ all: z.number().int().min(1) }).strict()])
+      .optional(),
     scope: scopeSchema.optional(),
     variants: z.array(variantSchema).optional(),
     prependSnippet: z.string().min(1).optional(),
@@ -47,8 +49,8 @@ const patchSchema = z
     (p) =>
       Boolean(p.prependSnippet) ||
       Boolean(p.replaceFile) ||
-      (Boolean(p.find) || Boolean(p.template)) &&
-        (p.replace !== undefined || (p.variants ?? []).some((v) => v.replace !== undefined)),
+      ((Boolean(p.find) || Boolean(p.template)) &&
+        (p.replace !== undefined || (p.variants ?? []).some((v) => v.replace !== undefined))),
     { message: "patch needs one of prependSnippet / replaceFile / (find|template)+replace" },
   );
 
@@ -76,7 +78,10 @@ const specSchema = z
     dependsOn: z.array(z.string().min(1)).optional(),
     conflictsWith: z.array(z.string().min(1)).optional(),
     retiredReason: z.string().min(1).optional(),
-    retiredDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    retiredDate: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional(),
     targets: z.array(targetSchema).min(1),
     invariants: z.array(z.string().min(1)).optional(),
   })

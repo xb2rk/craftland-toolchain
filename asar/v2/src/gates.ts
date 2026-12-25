@@ -61,7 +61,12 @@ export function evaluateGates(
       });
       continue;
     }
-    problems.push({ code: err.code, specId: err.specId, patchId: err.patchId, message: err.message });
+    problems.push({
+      code: err.code,
+      specId: err.specId,
+      patchId: err.patchId,
+      message: err.message,
+    });
   }
 
   const patchedTextByLeaf = new Map<string, string>();
@@ -74,7 +79,10 @@ export function evaluateGates(
     for (const [leaf, text] of patchedTextByLeaf) {
       if (!leaf.endsWith(".js")) continue;
       if (!syntaxValid(leaf, text)) {
-        problems.push({ code: "SYNTAX", message: `syntax:valid failed for patched leaf ${leaf} (node --check)` });
+        problems.push({
+          code: "SYNTAX",
+          message: `syntax:valid failed for patched leaf ${leaf} (node --check)`,
+        });
       }
     }
   }
@@ -96,25 +104,41 @@ export function evaluateGates(
       if (invariant.startsWith("assertContains:")) {
         const lit = invariant.slice("assertContains:".length);
         if (!combinedPatched.includes(lit)) {
-          problems.push({ code: "INVARIANT", specId: spec.id, message: `assertContains failed for ${spec.id}: ${lit}` });
+          problems.push({
+            code: "INVARIANT",
+            specId: spec.id,
+            message: `assertContains failed for ${spec.id}: ${lit}`,
+          });
         }
         continue;
       }
       if (invariant.startsWith("assertNotContains:")) {
         const lit = invariant.slice("assertNotContains:".length);
         if (combinedPatched.includes(lit)) {
-          problems.push({ code: "INVARIANT", specId: spec.id, message: `assertNotContains failed for ${spec.id}: ${lit}` });
+          problems.push({
+            code: "INVARIANT",
+            specId: spec.id,
+            message: `assertNotContains failed for ${spec.id}: ${lit}`,
+          });
         }
         continue;
       }
       if (invariant.startsWith("loaderDi:")) {
         const id = invariant.slice("loaderDi:".length);
         if (!combinedPatched.includes(id)) {
-          problems.push({ code: "INVARIANT", specId: spec.id, message: `loaderDi invariant failed for ${spec.id}: ${id}` });
+          problems.push({
+            code: "INVARIANT",
+            specId: spec.id,
+            message: `loaderDi invariant failed for ${spec.id}: ${id}`,
+          });
         }
         continue;
       }
-      problems.push({ code: "INVARIANT", specId: spec.id, message: `unknown invariant '${invariant}' on ${spec.id}` });
+      problems.push({
+        code: "INVARIANT",
+        specId: spec.id,
+        message: `unknown invariant '${invariant}' on ${spec.id}`,
+      });
     }
   }
   return problems;
@@ -138,7 +162,11 @@ export function buildReport(
       patchId: e.patchId,
       code: e.code,
       message: e.message,
-      matches: (e.matches ?? []).map((m) => ({ leaf: m.leaf, offset: m.offset, context: m.context })),
+      matches: (e.matches ?? []).map((m) => ({
+        leaf: m.leaf,
+        offset: m.offset,
+        context: m.context,
+      })),
     })),
     problems,
     matches: applyResult.matches.map((r) => ({

@@ -3,7 +3,11 @@ import type { TargetV2 } from "./types";
 
 export class ResolveError extends Error {}
 
-export function resolveTarget(index: StockIndex, specId: string, target: TargetV2["selector"]): string {
+export function resolveTarget(
+  index: StockIndex,
+  specId: string,
+  target: TargetV2["selector"],
+): string {
   const { kind, value } = target;
   const fail = (candidates: string[]): never => {
     const list = candidates.length > 0 ? candidates.join(", ") : "(none)";
@@ -21,7 +25,9 @@ export function resolveTarget(index: StockIndex, specId: string, target: TargetV
       const leaf = index.entryMap.get(value);
       if (!leaf) {
         const prefix = `js/${value}.`;
-        fail([...index.blobs.keys()].filter((k) => k.startsWith(prefix) && k.endsWith(".js")).sort());
+        fail(
+          [...index.blobs.keys()].filter((k) => k.startsWith(prefix) && k.endsWith(".js")).sort(),
+        );
       }
       return leaf!;
     }
@@ -39,7 +45,9 @@ export function resolveTarget(index: StockIndex, specId: string, target: TargetV
     }
     case "symbol": {
       const matches = [...index.blobs.keys()]
-        .filter((k) => k.endsWith(".js") && (index.blobs.get(k)?.toString("utf8") ?? "").includes(value))
+        .filter(
+          (k) => k.endsWith(".js") && (index.blobs.get(k)?.toString("utf8") ?? "").includes(value),
+        )
         .sort();
       if (matches.length !== 1) fail(matches);
       return matches[0]!;

@@ -17,8 +17,7 @@ function openWith(extra: Record<string, string>) {
 
 test("template captures renamed minified identifiers", () => {
   const idx = openWith({
-    "js/editorview.abcd1234.js":
-      'const b=X.B.Show((0,u.$t)("FE_40A_B_SETTING_BUILD"));',
+    "js/editorview.abcd1234.js": 'const b=X.B.Show((0,u.$t)("FE_40A_B_SETTING_BUILD"));',
   });
   const matches = findAnchors(idx, "js/editorview.abcd1234.js", {
     id: "t",
@@ -33,8 +32,7 @@ test("template captures renamed minified identifiers", () => {
 test("scope.method limits matches to that AST method", () => {
   const snippet = "const n=this.editorLibGenerator.GenerateSymbolFile();";
   const idx = openWith({
-    "js/editorview.abcd1234.js":
-      `class A{GenerateSymbolFile(){${snippet}}Other(){${snippet}}}`,
+    "js/editorview.abcd1234.js": `class A{GenerateSymbolFile(){${snippet}}Other(){${snippet}}}`,
   });
   const all = findAnchors(idx, "js/editorview.abcd1234.js", {
     id: "t",

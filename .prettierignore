@@ -16,3 +16,7 @@ VERSION
 # Frozen records - evidence, corpus manifests and archived material
 # are never reformatted.
 .agents/archived/
+
+# Generated runtime JS copied from the v1 build (byte-parity with the
+# frozen v1 snippets/modules is load-bearing; do not reformat).
+asar/v2/runtime/

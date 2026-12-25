@@ -12,7 +12,12 @@ import type { PatchV2, SpecV2 } from "./types";
 export interface ApplyError {
   specId: string;
   patchId: string;
-  code: "ANCHOR_MISS" | "DUPLICATE_ANCHOR" | "RESOLVE_ERROR" | "REPLACE_FILE_SHA_MISMATCH" | "EXPECT_MISMATCH";
+  code:
+    | "ANCHOR_MISS"
+    | "DUPLICATE_ANCHOR"
+    | "RESOLVE_ERROR"
+    | "REPLACE_FILE_SHA_MISMATCH"
+    | "EXPECT_MISMATCH";
   message: string;
   matches?: AnchorMatch[];
 }
@@ -165,7 +170,10 @@ export function applyCatalog(
           const runtimeDir = options.runtimeDir ?? join(repoRoot, "runtime");
           let snippet: string;
           try {
-            snippet = readFileSync(join(runtimeDir, ...patch.prependSnippet.split("/")), "utf8").trim();
+            snippet = readFileSync(
+              join(runtimeDir, ...patch.prependSnippet.split("/")),
+              "utf8",
+            ).trim();
           } catch (err) {
             errors.push({
               specId: spec.id,

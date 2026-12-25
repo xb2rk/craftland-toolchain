@@ -15,8 +15,7 @@ test("catalog applies after leaf rehash, identifier rename and module renumber",
   delete files["js/editorview.abcd1234.js"];
   files["js/editorview.9999aaaa.js"] =
     '(()=>{var e={777:(e,t,a)=>{const zz=QQ.B.Show((0,WW.$t)("FE_40A_B_SETTING_BUILD"));}});';
-  files["editorview.html"] =
-    '<script defer src="app://./js/editorview.9999aaaa.js"></script>';
+  files["editorview.html"] = '<script defer src="app://./js/editorview.9999aaaa.js"></script>';
 
   const dir = mkdtempSync(join(tmpdir(), "v2syn-"));
   const stockPath = join(dir, "stock.asar");
@@ -36,7 +35,8 @@ test("catalog applies after leaf rehash, identifier rename and module renumber",
           {
             id: "p",
             template: 'const $v1=$v2.B.Show((0,$v3.$t)("FE_40A_B_SETTING_BUILD"))',
-            replace: "const $v1=$v2.B.Show((0,$v3.$t)(\"FE_40A_B_SETTING_BUILD\"),{cancelObject:_cxl})",
+            replace:
+              'const $v1=$v2.B.Show((0,$v3.$t)("FE_40A_B_SETTING_BUILD"),{cancelObject:_cxl})',
           },
         ],
       },
