@@ -8,7 +8,6 @@
     "ui-loading-cancel-wiring",
     "ui-build-run-busy-guard",
     "ui-projectloading-minimize",
-    "ui-controls-no-expand-on-hover",
     "ui-window-console-overview-toggle",
     "ui-tab-drag-wiring",
     "ui-tab-close-buttons",
@@ -532,7 +531,7 @@
       "title": "Disable Controls/ObjectSelect expand-on-hover in editor layouts",
       "description": "UI/Scene editor: hovering the Controls widget palette or ObjectSelect model list must not expand-on-hover (activateFloat position:fixed pulls the docker out of flow and stretches the neighboring column). Guard Tab.expandOnHover getter for component Controls/ObjectSelect, drop expandOnHover:!0 from the ui/scene layout defaults in every copy (common~ED, gameview getters, common~LGP, urlview), and remove the ObjectSelect registerExpandOnHover call.",
       "risk": "low",
-      "status": "production",
+      "status": "retired",
       "targets": [
         {
           "selector": {
@@ -691,7 +690,9 @@
             }
           ]
         }
-      ]
+      ],
+      "retiredReason": "Upstream 1.20.4825069 redesigned expand-on-hover: Controls layout default expandOnHover removed, ObjectSelect changed !0 -> 1e3 (1s delay), registerExpandOnHover call removed, getter became numeric delay (g?_expandOnHover:0). 4 of 9 patches became identity no-ops on the new baseline; remaining effect (suppress the 1s ObjectSelect hover) accepted as stock behavior. Retired in 2026-12-25 audit.",
+      "retiredDate": "2026-12-25"
     },
     {
       "id": "ui-window-console-overview-toggle",
