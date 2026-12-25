@@ -1,0 +1,5 @@
+{
+  "provenance": "Separated from reviewed compiler/internal/dialect/profiles.json (stock OB56 1.14.0). Full 1325-member table is regenerated from the reviewed profile in Phase 4 with bind fixtures; never hand-edited.",
+  "source": "compiler.release.1140/BuiltinSymbol.json + reviewed profiles.json",
+  "members": {}
+}

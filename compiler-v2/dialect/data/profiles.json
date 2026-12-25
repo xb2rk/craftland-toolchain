@@ -1,0 +1,35 @@
+{
+  "ID": "ob56-1.14.0",
+  "CompilerVersion": "1.14.0",
+  "GrammarVersion": "cc12-antlr4.9.3",
+  "Provenance": "Pins from reviewed compiler/internal/dialect/profiles.json; wire/carrier starter values from docs/OB56-COMPILER-REWRITE-SPEC.md. Full tables expand from compiler.release.1140 mirror under parity gates.",
+  "Pins": {
+    "Compiler": "3349e38d80fb38ed15418eaa0f4301e2ccd7f912197b767beca06762e1d1108c",
+    "Libraries": "d2074b18045071e9351b67b92c21eb2bf6c32c2cd9f8f520d8db0d2886bbd0c2",
+    "Mirror": "655e0099ad23ad1131ec72f846e4d4797bc2848196a2f93fb40a0acd8e1898ba",
+    "MetaTypeMap": "1c053523155f87a694b3653264444dea51e28a9b3a39228f5b787fde6d4d9233"
+  },
+  "Roles": [
+    { "Name": "DispatchEvent", "Space": 1, "Position": 0 },
+    { "Name": "DispatchEventWithPlatform", "Space": 1, "Position": 0 },
+    { "Name": "DispatchCustomEvent", "Space": 1, "Position": 0 },
+    { "Name": "DispatchEventToEntity", "Space": 1, "Position": 0 },
+    { "Name": "BroadcastCustomEvent", "Space": 1, "Position": 0 },
+    { "Name": "GetReplicationData", "Space": 2, "Position": 1 },
+    { "Name": "SetReplicationData", "Space": 2, "Position": 1 }
+  ],
+  "Opcodes": [
+    { "Name": "ScalarInt", "Code": 1, "Carrier": 3 }
+  ],
+  "Carriers": [
+    { "ID": 3, "Name": "int", "ZeroLiteral": "0", "Kind": 1 }
+  ],
+  "WireSchemas": [
+    { "ID": 7, "Name": "Graph", "FieldCount": 20 }
+  ],
+  "Features": {
+    "TupleAssembly": true,
+    "EnforcePlatform": true
+  },
+  "ImplicitEnumsSha": "fa4a25dfeae4ddc48174dca4d04c9d4dde896f4fdd395f74e20cf216b6ee4ba8"
+}
