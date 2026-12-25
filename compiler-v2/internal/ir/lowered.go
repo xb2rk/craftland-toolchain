@@ -21,11 +21,12 @@ type Graph struct {
 
 // Field is a lowered graph field.
 type Field struct {
-	Slot SlotID
-	Name string
-	Type TypeID
-	Init *Value // nil when no initializer
-	Span string
+	Slot     SlotID
+	Name     string
+	Type     TypeID
+	TypeName string
+	Init     *Value // nil when no initializer
+	Span     string
 }
 
 // Func is a lowered function.
@@ -40,10 +41,11 @@ type Func struct {
 
 // ParamSlot is a lowered function parameter.
 type ParamSlot struct {
-	Slot SlotID
-	Name string
-	Type TypeID
-	Span string
+	Slot     SlotID
+	Name     string
+	Type     TypeID
+	TypeName string
+	Span     string
 }
 
 type ValueKind uint8
@@ -75,12 +77,13 @@ const (
 )
 
 type CallTarget struct {
-	Kind      CallTargetKind
-	Name      string
-	Slot      SlotID
-	GraphName string
-	GraphID   string
-	FuncSpan  string
+	Kind       CallTargetKind
+	Name       string
+	Slot       SlotID
+	GraphName  string
+	GraphID    string
+	FuncSpan   string
+	ReturnType TypeID
 }
 
 type Value struct {
@@ -169,9 +172,10 @@ type ExprInstr struct {
 // LocalDeclInstr declares a local variable (DefLocalVar).
 type LocalDeclInstr struct {
 	instrBase
-	Slot SlotID
-	Name string
-	Type TypeID
-	Init *Value
-	Span string
+	Slot     SlotID
+	Name     string
+	Type     TypeID
+	TypeName string
+	Init     *Value
+	Span     string
 }

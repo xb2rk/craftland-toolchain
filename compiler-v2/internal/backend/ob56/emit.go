@@ -34,7 +34,8 @@ const (
 )
 
 type Emitter struct {
-	schema compwire.Schema
+	schema            compwire.Schema
+	ResolveStorageType func(typeName string) (uint64, bool)
 }
 
 func NewEmitter(schema compwire.Schema) *Emitter {
@@ -176,9 +177,7 @@ func (e *Emitter) buildReturn(graphName, fnName string, r *ir.ReturnInstr, field
 	m.SetStr(2, "Invoke ProcessCtlReturn")
 	m.SetVar(3, OpProcessCtlReturn)
 	if r.Value != nil {
-		arg := e.buildValueExpr(graphName, fnName, *r.Value, fieldSpan, localSpan)
-		pm := compwire.NewMsg("VarValue")
-		pm.SetMsg(3, arg)
+		pm := e.buildOperand(*r.Value, graphName, fnName, fieldSpan, localSpan)
 		m.Fields[4] = append(m.Fields[4], compwire.M(pm))
 	}
 	return m
@@ -198,15 +197,34 @@ func (e *Emitter) buildAssign(graphName string, fn *ir.Func, a *ir.AssignInstr, 
 	ref := compwire.NewMsg("VarValue")
 	ref.SetStr(7, fspan)
 	m.Fields[4] = append(m.Fields[4], compwire.M(ref))
-	val := e.buildValueExpr(graphName, fn.Name, a.Value, fieldSpan, localSpan)
-	pm := compwire.NewMsg("VarValue")
-	pm.SetMsg(3, val)
-	m.Fields[4] = append(m.Fields[4], compwire.M(pm))
+	val := e.buildOperand(a.Value, graphName, fn.Name, fieldSpan, localSpan)
+	m.Fields[4] = append(m.Fields[4], compwire.M(val))
 	fl := compwire.NewMsg("VarValue")
 	fl.SetVar(5, 0)
 	m.Fields[4] = append(m.Fields[4], compwire.M(fl))
 	m.SetVar(9, RetSub)
 	return m
+}
+
+func (e *Emitter) storageTypeID(name string, fallback ir.TypeID) uint64 {
+	if name != "" && e.ResolveStorageType != nil {
+		if id, ok := e.ResolveStorageType(name); ok { return id }
+	}
+	switch name {
+	case "int":
+		return TypeInt
+	case "bool":
+		return 4
+	case "string":
+		return 5
+	case "float":
+		return 6
+	case "":
+		return mapType(fallback)
+	default:
+		// unknown/custom: deterministic stable ID (consistent with fccb emitter)
+		return stableID("type", name)
+	}
 }
 
 func (e *Emitter) buildLocalDecl(graphName, fnName string, n *ir.LocalDeclInstr, fieldSpan map[ir.SlotID]string, localSpan map[ir.SlotID]string) *compwire.Msg {
@@ -222,18 +240,24 @@ func (e *Emitter) buildLocalDecl(graphName, fnName string, n *ir.LocalDeclInstr,
 	m.Fields[4] = append(m.Fields[4], compwire.M(a0))
 	// arg1: value
 	if n.Init != nil {
-		v := e.buildValueExpr(graphName, fnName, *n.Init, fieldSpan, localSpan)
-		pm := compwire.NewMsg("VarValue")
-		pm.SetMsg(3, v)
+		pm := e.buildOperand(*n.Init, graphName, fnName, fieldSpan, localSpan)
 		m.Fields[4] = append(m.Fields[4], compwire.M(pm))
 	} else {
 		pm := compwire.NewMsg("VarValue")
 		m.Fields[4] = append(m.Fields[4], compwire.M(pm))
 	}
-	// arg2: type operand (boxed type)
+	// arg2: type operand (boxed type / StorageID).
+	// Stock/provenance (v1 bind): storageTypeIDFor(alias)=PinObject(0, f16 only),
+	// plain int => type id (e.g. 3) encoded as f17 then f16.
 	to := compwire.NewMsg("VarValue")
-	to.SetVar(17, mapType(n.Type)) // Int64Value
-	to.SetVar(16, 1)               // IsInt64
+	typeID := e.storageTypeID(n.TypeName, n.Type)
+	if typeID != 0 {
+		to.SetVar(17, typeID)
+		to.SetVar(16, 1) // IsInt64
+		to.SetOrder(17, 16)
+	} else {
+		to.SetVar(16, 1) // IsInt64; zero value omitted (PinObject/zero)
+	}
 	m.Fields[4] = append(m.Fields[4], compwire.M(to))
 	m.SetVar(9, RetSub)
 	return m
@@ -246,6 +270,30 @@ func (e *Emitter) buildExprStmt(graphName, fnName string, n *ir.ExprInstr, field
 		return m
 	}
 	return nil
+}
+
+// buildOperand returns an arg-ready VarValue (stock-shaped).
+// Scalars encode as plain VarValue fields; complex exprs wrap a FuncCaller in f3.
+func (e *Emitter) buildOperand(v ir.Value, graphName, fnName string, fieldSpan map[ir.SlotID]string, localSpan map[ir.SlotID]string) *compwire.Msg {
+	switch v.Kind {
+	case ir.ValueInt:
+		pm := compwire.NewMsg("VarValue")
+		pm.SetVar(5, uint64(v.Int))
+		return pm
+	case ir.ValueBool:
+		pm := compwire.NewMsg("VarValue")
+		if v.Bool { pm.SetVar(4, 1) } else { pm.SetVar(4, 0) }
+		return pm
+	case ir.ValueString:
+		pm := compwire.NewMsg("VarValue")
+		pm.SetStr(7, v.String)
+		return pm
+	default:
+		inner := e.buildValueExpr(graphName, fnName, v, fieldSpan, localSpan)
+		pm := compwire.NewMsg("VarValue")
+		pm.SetMsg(3, inner)
+		return pm
+	}
 }
 
 func (e *Emitter) buildValueExpr(graphName, fnName string, v ir.Value, fieldSpan map[ir.SlotID]string, localSpan map[ir.SlotID]string) *compwire.Msg {
@@ -308,10 +356,10 @@ func (e *Emitter) buildBinary(graphName, fnName string, b *ir.BinaryValue, field
 	m.SetStr(1, fmt.Sprintf("./Assets/%s.fcg:func:%s:bin", graphName, fnName))
 	m.SetStr(2, "Invoke Arithmetic")
 	m.SetVar(3, OpArithmetic)
-	left := e.buildValueExpr(graphName, fnName, b.Left, fieldSpan, localSpan)
-	m.Fields[4] = append(m.Fields[4], compwire.M(wrapArg(left)))
-	right := e.buildValueExpr(graphName, fnName, b.Right, fieldSpan, localSpan)
-	m.Fields[4] = append(m.Fields[4], compwire.M(wrapArg(right)))
+	left := e.buildOperand(b.Left, graphName, fnName, fieldSpan, localSpan)
+	m.Fields[4] = append(m.Fields[4], compwire.M(left))
+	right := e.buildOperand(b.Right, graphName, fnName, fieldSpan, localSpan)
+	m.Fields[4] = append(m.Fields[4], compwire.M(right))
 	sel := compwire.NewMsg("VarValue")
 	sel.SetVar(5, selectorForOp(b.Op))
 	m.Fields[4] = append(m.Fields[4], compwire.M(sel))
@@ -358,8 +406,8 @@ func (e *Emitter) buildCall(graphName, fnName string, c *ir.CallValue, fieldSpan
 	m.Fields[4] = append(m.Fields[4], compwire.M(fs))
 	// args
 	for _, a := range c.Args {
-		arg := e.buildValueExpr(graphName, fnName, a, fieldSpan, localSpan)
-		m.Fields[4] = append(m.Fields[4], compwire.M(wrapArg(arg)))
+		arg := e.buildOperand(a, graphName, fnName, fieldSpan, localSpan)
+		m.Fields[4] = append(m.Fields[4], compwire.M(arg))
 	}
 	// end marker (observed)
 	marker := compwire.NewMsg("VarValue")
@@ -367,9 +415,10 @@ func (e *Emitter) buildCall(graphName, fnName string, c *ir.CallValue, fieldSpan
 	m.Fields[4] = append(m.Fields[4], compwire.M(marker))
 	if c.ResultType != 0 {
 		m.SetVar(9, mapType(c.ResultType))
-	} else {
-		m.SetVar(9, RetSub)
+	} else if c.Target.ReturnType != 0 {
+		m.SetVar(9, mapType(c.Target.ReturnType))
 	}
+	// void calls: no f9 (matches stock; statement nodes use RetSub separately)
 	return m
 }
 

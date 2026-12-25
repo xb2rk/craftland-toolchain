@@ -151,20 +151,26 @@ func (s *Session) Run() Result {
 			return fmt.Sprintf("./Assets/%s:%d:%d", srcName, line, col)
 		}
 		for _, d := range file.Decls {
-			g, ok := d.(*ir.GraphDecl)
-			if !ok { continue }
-			gi := &lowering.GraphInfo{Name: g.Name, GraphID: ob56.StockGraphID(g.Name), Funcs: map[string]lowering.FuncInfo{}, Fields: map[string]lowering.FieldInfo{}}
-			for _, m := range g.Members {
-				switch n := m.(type) {
-				case *ir.FuncDecl:
-					rt := ir.TypeID(0)
-					if n.Return != nil { rt = n.Return.TypeID }
-					gi.Funcs[n.Name] = lowering.FuncInfo{Name: n.Name, ReturnType: rt, Span: mkSpan(n.Span)}
-				case *ir.FieldDecl:
-					gi.Fields[n.Name] = lowering.FieldInfo{Name: n.Name, Type: n.TypeID, Span: mkSpan(n.Span)}
+			switch n := d.(type) {
+			case *ir.AliasDecl:
+				index.AddType(n.Name, lowering.TypeKindAlias)
+			case *ir.ComponentDecl:
+				index.AddType(n.Name, lowering.TypeKindComponent)
+			case *ir.GraphDecl:
+				g := n
+				gi := &lowering.GraphInfo{Name: g.Name, GraphID: ob56.StockGraphID(g.Name), Funcs: map[string]lowering.FuncInfo{}, Fields: map[string]lowering.FieldInfo{}}
+				for _, m := range g.Members {
+					switch n := m.(type) {
+					case *ir.FuncDecl:
+						rt := ir.TypeID(0)
+						if n.Return != nil { rt = n.Return.TypeID }
+						gi.Funcs[n.Name] = lowering.FuncInfo{Name: n.Name, ReturnType: rt, Span: mkSpan(n.Span)}
+					case *ir.FieldDecl:
+						gi.Fields[n.Name] = lowering.FieldInfo{Name: n.Name, Type: n.TypeID, Span: mkSpan(n.Span)}
+					}
 				}
+				index.Add(gi)
 			}
-			index.Add(gi)
 		}
 	}
 
@@ -263,6 +269,18 @@ func (s *Session) buildOneResolved(file *ir.File, sourceName string, src source.
 	}
 
 	em := ob56.NewEmitter(s.Options.Schema)
+	em.ResolveStorageType = func(name string) (uint64, bool) {
+		switch index.TypeKindOf(name) {
+		case lowering.TypeKindAlias:
+			return 0, true // PinObject (v1 carrier, proven by stock mini Uses)
+		case lowering.TypeKindComponent:
+			return ob56.StableTypeID("component", name), true
+		case lowering.TypeKindEnum:
+			return ob56.StableTypeID("enum", name), true
+		default:
+			return 0, false
+		}
+	}
 	bytesOut, ediags := em.Emit(lp)
 	diags = append(diags, ediags...)
 	if diags.HasError() {

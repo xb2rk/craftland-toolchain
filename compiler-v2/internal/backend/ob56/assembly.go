@@ -196,6 +196,10 @@ func mapTypeNameField(t *ir.TypeName) uint64 {
 	return mapTypeName(t.Name)
 }
 
+// StableTypeID returns the deterministic v2 type ID for a named custom type.
+// Provenance: v2 deterministic (DEBT-M4B-010) — stock uses editor-runtime IDs.
+func StableTypeID(kind, name string) uint64 { return stableID(kind, name) }
+
 func stableID(kind, name string) uint64 {
 	h := fnv.New64a()
 	h.Write([]byte(kind))

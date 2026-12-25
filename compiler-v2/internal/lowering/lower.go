@@ -10,10 +10,30 @@ import (
 	"craftland/compiler-v2/internal/ir"
 )
 
+type TypeKind uint8
+
+const (
+	TypeKindUnknown TypeKind = iota
+	TypeKindAlias
+	TypeKindComponent
+	TypeKindEnum
+)
+
 // GraphIndex provides cross-file symbol info needed for lowering/emission.
 // Built by driver from all parsed+resolved files (deterministic order).
 type GraphIndex struct {
 	Graphs map[string]*GraphInfo
+	Types  map[string]TypeKind
+}
+
+func (idx *GraphIndex) TypeKindOf(name string) TypeKind {
+	if idx == nil || idx.Types == nil { return TypeKindUnknown }
+	return idx.Types[name]
+}
+
+func (idx *GraphIndex) AddType(name string, k TypeKind) {
+	if idx.Types == nil { idx.Types = map[string]TypeKind{} }
+	idx.Types[name] = k
 }
 
 type GraphInfo struct {
@@ -144,7 +164,7 @@ func (l *lowerer) lowerGraph(file *ir.File, g *ir.GraphDecl) ir.Graph {
 func (l *lowerer) lowerField(f *ir.FieldDecl) ir.Field {
 	slot := l.slots[f.Symbol]
 	l.fieldSlots[slot] = true
-	out := ir.Field{Name: f.Name, Type: f.TypeID, Slot: slot, Span: l.span(f.Span)}
+	out := ir.Field{Name: f.Name, Type: f.TypeID, TypeName: typeNameOf(f), Slot: slot, Span: l.span(f.Span)}
 	if f.Init != nil {
 		v := l.lowerExpr(f.Init)
 		out.Init = &v
@@ -168,7 +188,7 @@ func (l *lowerer) lowerFunc(fn *ir.FuncDecl) ir.Func {
 		if p.Symbol.IsValid() {
 			l.slots[p.Symbol] = slot
 		}
-		out.Params = append(out.Params, ir.ParamSlot{Slot: slot, Name: p.Name, Type: p.TypeID, Span: l.span(p.Span)})
+		out.Params = append(out.Params, ir.ParamSlot{Slot: slot, Name: p.Name, Type: p.TypeID, TypeName: typeNameOfParam(p), Span: l.span(p.Span)})
 		l.localTypes[slot] = p.TypeID
 	}
 
@@ -197,7 +217,7 @@ func (l *lowerer) lowerStmt(s ir.Stmt) []ir.Instr {
 			l.slots[n.Symbol] = slot
 		}
 		l.localTypes[slot] = n.TypeID
-		li := &ir.LocalDeclInstr{Slot: slot, Name: n.Name, Type: n.TypeID, Span: l.span(n.Span)}
+		li := &ir.LocalDeclInstr{Slot: slot, Name: n.Name, Type: n.TypeID, TypeName: typeNameOfLocal(n), Span: l.span(n.Span)}
 		li.K = ir.InstrLocalDecl
 		if n.Init != nil {
 			v := l.lowerExpr(n.Init)
@@ -308,6 +328,7 @@ func (l *lowerer) lowerCall(n *ir.CallExpr) ir.Value {
 						target.Slot = fi.Slot
 						target.FuncSpan = fi.Span
 						target.Name = fi.Name
+						target.ReturnType = fi.ReturnType
 					}
 				}
 				args := make([]ir.Value, 0, len(n.Args))
@@ -335,6 +356,19 @@ func (l *lowerer) lowerCall(n *ir.CallExpr) ir.Value {
 
 	l.errorf(n.Span, diag.CodeUnsupported, "lowering: unsupported callee %s", n.Callee.NodeKind())
 	return ir.Value{Kind: ir.ValueNone}
+}
+
+func typeNameOf(f *ir.FieldDecl) string {
+	if f.Type != nil { return f.Type.Name }
+	return ""
+}
+func typeNameOfParam(p *ir.Param) string {
+	if p.Type != nil { return p.Type.Name }
+	return ""
+}
+func typeNameOfLocal(n *ir.VarDecl) string {
+	if n.Type != nil { return n.Type.Name }
+	return ""
 }
 
 func (l *lowerer) span(pos diag.Pos) string {
