@@ -223,7 +223,7 @@ func (e *Emitter) storageTypeID(name string, fallback ir.TypeID) uint64 {
 		return mapType(fallback)
 	default:
 		// unknown/custom: deterministic stable ID (consistent with fccb emitter)
-		return stableID("type", name)
+		return hashID("type", name)
 	}
 }
 

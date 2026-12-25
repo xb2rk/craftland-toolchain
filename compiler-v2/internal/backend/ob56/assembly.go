@@ -21,7 +21,60 @@ type AssemblyResult struct {
 	Bytes []byte
 }
 
+// IDAlloc provides type/prop IDs.
+// ModeHash (default): deterministic FNV hash (DEBT-M4B-010).
+// ModeStockSeq: sequential counter (confirmed REA/Ghidra stock mechanism).
+//   GenCustomUID (fcg_parser/src FCBaseCompiler.go:72, fccompile_external.exe
+//   sha256 3349e38d...): DAT_00f384c8 = DAT_00f384c8 + 1; return DAT_00f384c8.
+//   LoadSymbolFile clamps UIDSeed to floor then stores as counter start.
+//   Observed mini (UIDSeed=100017): MyInt=100484 Widget=100531 Value=100532 Label=100533.
+type IDMode uint8
+
+const (
+	IDModeHash IDMode = iota
+	IDModeStockSeq
+)
+
+type IDAlloc struct {
+	Mode    IDMode
+	Counter uint64            // pre-allocation counter; seq returns ++Counter
+	cache   map[string]uint64 // kind<0>name -> id
+}
+
+func (a *IDAlloc) ID(kind, name string) uint64 {
+	if a == nil {
+		return hashID(kind, name)
+	}
+	if a.cache == nil {
+		a.cache = map[string]uint64{}
+	}
+	k := kind + "\x00" + name
+	if id, ok := a.cache[k]; ok {
+		return id
+	}
+	var id uint64
+	if a.Mode == IDModeStockSeq {
+		a.Counter++
+		id = a.Counter
+	} else {
+		id = hashID(kind, name)
+	}
+	a.cache[k] = id
+	return id
+}
+
+func allocID(a *IDAlloc, kind, name string) uint64 {
+	if a == nil {
+		return hashID(kind, name)
+	}
+	return a.ID(kind, name)
+}
+
 func EmitAssembly(file *ir.File, sourceName string, schema compwire.Schema) (*AssemblyResult, diag.Diagnostics) {
+	return EmitAssemblyWithAlloc(file, sourceName, schema, nil)
+}
+
+func EmitAssemblyWithAlloc(file *ir.File, sourceName string, schema compwire.Schema, alloc *IDAlloc) (*AssemblyResult, diag.Diagnostics) {
 	if schema == nil {
 		schema = compwire.StockOB56Schema()
 	}
@@ -33,11 +86,11 @@ func EmitAssembly(file *ir.File, sourceName string, schema compwire.Schema) (*As
 		switch n := d.(type) {
 		case *ir.AliasDecl:
 			hasDecl = true
-			tm := emitAlias(n)
+			tm := emitAlias(n, alloc)
 			typeMap = append(typeMap, tm...)
 		case *ir.ComponentDecl:
 			hasDecl = true
-			tm, props, comp := emitComponent(n)
+			tm, props, comp := emitComponent(n, alloc)
 			typeMap = append(typeMap, tm)
 			cmpProps = append(cmpProps, props...)
 			compList = append(compList, comp)
@@ -94,13 +147,13 @@ func trimExt(name string) string {
 	return name
 }
 
-func emitAlias(n *ir.AliasDecl) []*compwire.Msg {
+func emitAlias(n *ir.AliasDecl, alloc *IDAlloc) []*compwire.Msg {
 	// Stock shape (Alias.fcc): UgcType{Declare:4, AcceptTypeIDs:[target], ID, Name}
 	target := uint64(TypeInt)
 	if n.Target != nil {
 		target = mapTypeName(n.Target.Name)
 	}
-	id := stableID("alias", n.Name)
+	id := allocID(alloc, "alias", n.Name)
 	m := compwire.NewMsg("UgcType")
 	m.SetVar(1, 4)
 	m.SetPacked(3, []uint64{target}) // AcceptTypeIDs
@@ -109,8 +162,8 @@ func emitAlias(n *ir.AliasDecl) []*compwire.Msg {
 	return []*compwire.Msg{m}
 }
 
-func emitComponent(n *ir.ComponentDecl) (*compwire.Msg, []*compwire.Msg, *compwire.Msg) {
-	cid := stableID("component", n.Name)
+func emitComponent(n *ir.ComponentDecl, alloc *IDAlloc) (*compwire.Msg, []*compwire.Msg, *compwire.Msg) {
+	cid := allocID(alloc, "component", n.Name)
 	// UgcType
 	ut := compwire.NewMsg("UgcType")
 	ut.SetVar(1, 2)
@@ -121,7 +174,7 @@ func emitComponent(n *ir.ComponentDecl) (*compwire.Msg, []*compwire.Msg, *compwi
 	var props []*compwire.Msg
 	var propIDs []uint64
 	for _, f := range n.Fields {
-		pid := stableID("prop", n.Name+"."+f.Name)
+		pid := allocID(alloc, "prop", n.Name+"."+f.Name)
 		propIDs = append(propIDs, pid)
 		p := compwire.NewMsg("TypeProp")
 		p.SetVar(1, pid)
@@ -187,7 +240,7 @@ func mapTypeName(name string) uint64 {
 		return 5
 	default:
 		// alias/component reference - deterministic ID
-		return stableID("type", name)
+		return hashID("type", name)
 	}
 }
 
@@ -196,17 +249,15 @@ func mapTypeNameField(t *ir.TypeName) uint64 {
 	return mapTypeName(t.Name)
 }
 
-// StableTypeID returns the deterministic v2 type ID for a named custom type.
-// Provenance: v2 deterministic (DEBT-M4B-010) — stock uses editor-runtime IDs.
-func StableTypeID(kind, name string) uint64 { return stableID(kind, name) }
+// StableTypeID returns deterministic hash type ID (legacy/default).
+func StableTypeID(kind, name string) uint64 { return hashID(kind, name) }
 
-func stableID(kind, name string) uint64 {
+func hashID(kind, name string) uint64 {
 	h := fnv.New64a()
 	h.Write([]byte(kind))
 	h.Write([]byte{0})
 	h.Write([]byte(name))
 	v := h.Sum64()
-	// keep in a safe non-zero range
 	if v == 0 { v = 1 }
 	return v
 }

@@ -35,6 +35,9 @@ type Options struct {
 
 	// Cache enables content-addressed L1/L2 caching when non-nil.
 	Cache *cache.Memory
+
+	// ID allocation (stock-compat). Nil = deterministic hash (DEBT-M4B-010).
+	IDAlloc *ob56.IDAlloc
 }
 
 // Artifact is one emitted output.
@@ -60,6 +63,7 @@ type Result struct {
 type Session struct {
 	Files   *source.FileSet
 	Options Options
+	idAlloc *ob56.IDAlloc
 }
 
 // New builds a session with an empty source set.
@@ -76,6 +80,7 @@ func New(opts Options) *Session {
 	return &Session{
 		Files:   &source.FileSet{},
 		Options: opts,
+		idAlloc: opts.IDAlloc,
 	}
 }
 
@@ -260,7 +265,7 @@ func (s *Session) buildOneResolved(file *ir.File, sourceName string, src source.
 	}
 	// Non-graph files (e.g. .fcc alias/component): emit assembly (.fccb).
 	if len(lp.Graphs) == 0 {
-		asm, adiags := ob56.EmitAssembly(file, sourceName, s.Options.Schema)
+		asm, adiags := ob56.EmitAssemblyWithAlloc(file, sourceName, s.Options.Schema, s.idAlloc)
 		diags = append(diags, adiags...)
 		if diags.HasError() || asm == nil {
 			return buildResult{ok: false, diags: diags}
