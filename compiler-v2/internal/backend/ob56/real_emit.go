@@ -126,3 +126,55 @@ func DecodeRealNodeHeader(data []byte) (RealNode, error) {
 	}
 	return n, nil
 }
+
+// RealFCCBEnvelope is a partial, fact-backed view of a stock .fccb output.
+// Confirmed (F-M4B-004): top-level f2 envelope contains f5 display path.
+// Inner f1 content exists but full schema is not confirmed (fail-closed).
+type RealFCCBEnvelope struct {
+	Path    string
+	RawF1   []byte // opaque inner payload; preserved but not semantically decoded
+}
+
+// DecodeRealFCCBEnvelope decodes confirmed fields from a stock .fccb file.
+func DecodeRealFCCBEnvelope(data []byte) (RealFCCBEnvelope, error) {
+	top, err := wire.DecodeRaw(data)
+	if err != nil {
+		return RealFCCBEnvelope{}, fmt.Errorf("fccb: top-level: %w", err)
+	}
+	if len(top) != 1 || top[0].Number != 2 || top[0].Wire != 2 {
+		return RealFCCBEnvelope{}, fmt.Errorf("fccb: expected single top-level f2 envelope")
+	}
+	inner, err := wire.DecodeRaw(top[0].Bytes)
+	if err != nil {
+		return RealFCCBEnvelope{}, fmt.Errorf("fccb: envelope: %w", err)
+	}
+	var out RealFCCBEnvelope
+	for _, f := range inner {
+		switch {
+		case f.Number == 5 && f.Wire == 2:
+			out.Path = string(f.Bytes)
+		case f.Number == 1 && f.Wire == 2:
+			out.RawF1 = append([]byte{}, f.Bytes...)
+		default:
+			// unknown: ignore
+		}
+	}
+	return out, nil
+}
+
+// EncodeRealFCCBEnvelope encodes the confirmed envelope fields.
+// It preserves RawF1 opaquely when provided (no semantic fabrication).
+func EncodeRealFCCBEnvelope(e RealFCCBEnvelope) ([]byte, error) {
+	var inner []wire.RawField
+	if len(e.RawF1) > 0 {
+		inner = append(inner, wire.RawField{Number: 1, Wire: 2, Bytes: e.RawF1})
+	}
+	if e.Path != "" {
+		inner = append(inner, wire.RawField{Number: 5, Wire: 2, Bytes: []byte(e.Path)})
+	}
+	innerBytes, err := wire.EncodeRaw(inner)
+	if err != nil {
+		return nil, err
+	}
+	return wire.EncodeRaw([]wire.RawField{{Number: 2, Wire: 2, Bytes: innerBytes}})
+}

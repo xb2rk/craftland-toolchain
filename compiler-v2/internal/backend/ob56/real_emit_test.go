@@ -69,3 +69,41 @@ func TestEncodeDecodeRealGraphEnvelope_ConfirmedStructureRoundtrip(t *testing.T)
 		t.Fatalf("non-deterministic encoding")
 	}
 }
+
+func TestDecodeRealFCCBEnvelope_Stock(t *testing.T) {
+	cases := []struct {
+		file string
+		path string
+	}{
+		{"mini.stock.Comp.fcc.fccb.bin", "./Assets/Comp.fcc"},
+		{"mini.stock.Alias.fcc.fccb.bin", "./Assets/Alias.fcc"},
+	}
+	for _, tc := range cases {
+		b, err := os.ReadFile(filepath.Join("..", "..", "conformance", "testdata", tc.file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		e, err := DecodeRealFCCBEnvelope(b)
+		if err != nil {
+			t.Fatalf("%s: %v", tc.file, err)
+		}
+		if e.Path != tc.path {
+			t.Fatalf("path=%q want %q", e.Path, tc.path)
+		}
+		if len(e.RawF1) == 0 {
+			t.Fatalf("expected raw f1 payload")
+		}
+		// Roundtrip of confirmed structure preserves path and opaque payload bytes.
+		out, err := EncodeRealFCCBEnvelope(e)
+		if err != nil {
+			t.Fatal(err)
+		}
+		e2, err := DecodeRealFCCBEnvelope(out)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if e2.Path != e.Path || string(e2.RawF1) != string(e.RawF1) {
+			t.Fatalf("roundtrip mismatch: %+v vs %+v", e2, e)
+		}
+	}
+}

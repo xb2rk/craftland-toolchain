@@ -144,3 +144,21 @@ func TestFactRecord_F_M4B_003_StockGraphNodeHeaderObserved(t *testing.T) {
 		t.Fatalf("incomplete fact: %+v", rec)
 	}
 }
+
+func TestFactRecord_F_M4B_004_StockFCCBObserved(t *testing.T) {
+	rec, err := LoadJSON(filepath.Join("records", "F-M4B-004-stock-fccb-observed.json"))
+	if err != nil {
+		t.Fatalf("load fact: %v", err)
+	}
+	if rec.ID != "F-M4B-004-stock-fccb-observed" {
+		t.Fatalf("id=%q", rec.ID)
+	}
+	for _, needle := range []string{".fccb", "./Assets/Comp.fcc", "./Assets/Alias.fcc", "0x9f8a57"} {
+		if !strings.Contains(rec.Evidence, needle) {
+			t.Fatalf("evidence missing %q: %q", needle, rec.Evidence)
+		}
+	}
+	if rec.Method != "rea+ghidra+stock-run-bytes+protobuf-decode" {
+		t.Fatalf("method=%q", rec.Method)
+	}
+}

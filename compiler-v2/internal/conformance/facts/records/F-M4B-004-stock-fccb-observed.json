@@ -1,0 +1,12 @@
+{
+  "id": "F-M4B-004-stock-fccb-observed",
+  "question": "What is the observable container structure of stock-compiled .fcc outputs (.fccb)?",
+  "method": "rea+ghidra+stock-run-bytes+protobuf-decode",
+  "tool": "REA search_strings + stock oracle capture + protobuf wire decode",
+  "budget": "25m (narrow: string search + decode 2 captured files; completed under budget)",
+  "input": "fccompile_external.exe (3349e38d...); mini.stock.Comp.fcc.fccb.bin (99B), mini.stock.Alias.fcc.fccb.bin (42B) from mini fixture stock run (exit 0)",
+  "evidence": "REA search_strings(pattern='.fccb') found '.fccb' string at 0x9f8a57 in fccompile_external.exe. Captured .fccb files decode as top-level protobuf TLV with f2(len) envelope: f5(str) is display path ('./Assets/Comp.fcc', './Assets/Alias.fcc'); f1 contains nested protobuf-like messages with readable strings ('Widget','Value','Label','MyInt'). Some nested byte sequences do not decode cleanly as standard protobuf with a simple decoder (possible non-standard/patched encoding or groups) - not fully confirmed.",
+  "conclusion": "Stock .fccb outputs are top-level protobuf-envelope containers (f2) carrying a display-path string (f5) and nested structured content. Full inner schema/encoding is NOT confirmed; only envelope+path are confirmed by observation.",
+  "schemaImpact": "No .fccb emitter yet. Any future .fccb schema must be fact-backed; unconfirmed inner encoding must remain fail-closed.",
+  "recordedAt": "2026-12-25T00:00:00Z"
+}
