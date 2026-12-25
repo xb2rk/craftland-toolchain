@@ -1,0 +1,8 @@
+import "StdLibrary.fcc" as StdLibrary
+
+[platform_server]
+static graph Hello {
+    func Greet() string {
+        return "hi"
+    }
+}

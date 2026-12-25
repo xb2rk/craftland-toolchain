@@ -192,13 +192,13 @@ func TestFactRecord_F_M4B_003_SymbolsFixedIDDebt(t *testing.T) {
 	if rec.Method != "live-stock-oracle+binary-diff" {
 		t.Fatalf("method=%q", rec.Method)
 	}
-	for _, needle := range []string{"215/215", "522/522", "GenCustomUID", "Fixed-ID debt", "100753", "100484", "NON-STABLE"} {
+	for _, needle := range []string{"215/215", "522/522", "GenCustomUID", "got=520 want=522", "100753", "100484", "NON-STABLE"} {
 		if !strings.Contains(rec.Evidence, needle) {
 			t.Fatalf("evidence missing %q: %q", needle, rec.Evidence)
 		}
 	}
-	if !strings.Contains(strings.ToLower(rec.Conclusion), "debt") {
-		t.Fatalf("conclusion should record debt: %q", rec.Conclusion)
+	if !strings.Contains(strings.ToLower(rec.Conclusion), "bridge") {
+		t.Fatalf("conclusion should record bridge/debt resolution: %q", rec.Conclusion)
 	}
 }
 
