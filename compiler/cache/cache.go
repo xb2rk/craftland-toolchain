@@ -46,7 +46,7 @@ const (
 
 // Store is an L3 bundle cache rooted at a directory.
 type Store struct {
-	root   string
+	root    string
 	active  atomic.Bool // single-flight flag for MaintainAsync
 	pending atomic.Bool // coalesces requests arriving during a maintenance pass
 	policy  CachePolicy // runtime budget; zero value falls back to DefaultPolicy
