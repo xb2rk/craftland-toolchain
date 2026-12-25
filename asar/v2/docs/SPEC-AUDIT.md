@@ -58,9 +58,9 @@ Notes:
 
 | Spec                                                                                                    | Why it exists                                                     | New-baseline state                                          | Verdict                                                                     |
 | ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `log-noise`                                                                                             | Filters MapLoadingProgress/Invalid-gfile/Unity log spam at source | 8/8 anchors present                                         | PORT-CANDIDATE (low risk)                                                   |
-| `no-throttle`                                                                                           | Disables Electron background throttling (minimize freeze)         | 1/1 present                                                 | PORT-CANDIDATE (trivial)                                                    |
-| `project-create-refresh`                                                                                | Refreshes file list after CREATE import                           | 1/1 present                                                 | PORT-CANDIDATE (correctness)                                                |
+| `log-noise`                                                                                             | Filters MapLoadingProgress/Invalid-gfile/Unity log spam at source | 8/8 anchors present                                         | PORTED as trial (dupscan dispositions for gameview copy)                    |
+| `no-throttle`                                                                                           | Disables Electron background throttling (minimize freeze)         | 1/1 present                                                 | PORTED as trial                                                             |
+| `project-create-refresh`                                                                                | Refreshes file list after CREATE import                           | 1/1 present                                                 | PORTED as trial                                                             |
 | `ui-stoprun-grace` (trial)                                                                              | 3s grace before Dispose/kill so LocalDB/DataStorage flush         | 3/3 present                                                 | PORT-CANDIDATE (needs gameview behavior test)                               |
 | `gv-localdb-harden` (trial)                                                                             | Atomic tmp+rename LocalDB writes, guarded parse/quarantine        | 0/3 anchors present — gameview LocalDB surface restructured | REWRITE-CANDIDATE (re-investigate surface first)                            |
 | `ui-save-compile-guard`                                                                                 | Compile-on-save guard in editorview                               | 0/1 present — the listened anchor is gone                   | DROP-CANDIDATE pending trace (likely superseded by killswitch + busy-guard) |
@@ -75,12 +75,12 @@ Each spec parallelizes or skips redundant work while preserving output order.
 
 ### P1 — low risk, port first (order-preserving parallelism)
 
-| Spec                     | New-baseline anchors           | Notes                                                                                                                                                                                                                                                        |
-| ------------------------ | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `bus-else-parallel`      | 1/1 in chunk:6907              | Read Material+PVR concurrently, flush in order. Port as-is.                                                                                                                                                                                                  |
-| `mesh-parallel`          | 1/1 in chunk:6907              | Bounded-4 mesh reads. Port as-is.                                                                                                                                                                                                                            |
-| `pvr-parallel`           | chunk:1370 1/1; chunk:2650 0/1 | **Investigate first**: the 2650 sequential callsite is gone and the new stock already has an `allSettled` platform helper (`tt`) in that area — the 2650 half may already be parallel upstream. Port the 1370 copy only after confirming which path is live. |
-| `mesh2collider-parallel` | ED/E copies 2/2; gameview 0/1  | Gameview loop was rewritten (inline path join, different locals). Rewrite that one target; keep ED/E semantics (ED stays log-only).                                                                                                                          |
+| Spec                     | New-baseline anchors           | Notes                                                                                                                                                                                           |
+| ------------------------ | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bus-else-parallel`      | 1/1 in chunk:6907              | Read Material+PVR concurrently, flush in order. PORTED as trial.                                                                                                                                |
+| `mesh-parallel`          | 1/1 in chunk:6907              | Bounded-4 mesh reads. PORTED as trial.                                                                                                                                                          |
+| `pvr-parallel`           | chunk:1370 1/1; chunk:2650 0/1 | **Investigated**: upstream already parallelizes platform texture conversion in chunk:2650 via `tt()` allSettled helper — 2650 target dropped as obsolete. PORTED as trial with chunk:1370 only. |
+| `mesh2collider-parallel` | ED/E copies 2/2; gameview 0/1  | Gameview target rewritten for the new loop shape (index-ordered Meshes push; non-mesh cases stay sequential). PORTED as trial; ED stays log-only.                                               |
 
 Porting rule for P1: one spec at a time, `status: trial` in the catalog,
 build a sample project with stock vs patched and require byte-identical
@@ -111,7 +111,24 @@ output, record wall-time before/after. Only then add to `selection`.
    template renders identically on both baselines (parity test is the gate).
 2. **Slim `ui-build-run-busy-guard`** if the caller trace shows upstream
    `compilingPromise` serialization fully covers the Build `_building` part.
-3. **Port the three editor PORT-CANDIDATEs** (`log-noise`, `no-throttle`,
-   `project-create-refresh`) — anchors verified present, low risk.
+3. ~~**Port the three editor PORT-CANDIDATEs**~~ Done 2026-12-25 (see below).
 4. **Keep the audit current**: when a future stock lands, re-run the anchor
    presence count per spec and update verdicts here before re-anchoring.
+
+## Ported 2026-12-25 (trial, not in default selection)
+
+Added to the v2 catalog as `status: trial`, strict-building individually on
+both frozen baselines (`ported-specs.test.ts`):
+
+- Editor: `log-noise` (dupscan dispositions for its intentional gameview
+  copy), `no-throttle`, `project-create-refresh`.
+- Perf P1: `bus-else-parallel`, `mesh-parallel`,
+  `mesh2collider-parallel` (gameview target rewritten for the new loop;
+  ED copy stays log-only semantics).
+- `pvr-parallel`: chunk:2650 target **dropped as obsolete** — upstream
+  1.20.4825069 already parallelizes platform texture conversion there via
+  its `tt()` allSettled helper. Only the chunk:1370 target is ported.
+
+Promotion to the default selection still requires the live equivalence run
+(sample project built in Studio with stock vs patched candidate: identical
+output, wall-time recorded). The `trial` specs are inert until selected.

@@ -1529,6 +1529,257 @@
           ]
         }
       ]
+    },
+    {
+      "id": "log-noise",
+      "title": "Filter log noise at source (MapLoadingProgress, Invalid gfile desc, Unity print); HandleLogMsg moved to loader log-method-filters",
+      "description": "Static at-source log filters (MapLoadingProgressNowait suppression, invalid-gfile description, Unity print). The HandleLogMsg repetition part moved to the loader runtime module log-method-filters (prototype wrap with the identical predicate, see asar/runtime/modules/log-method-filters.ts); this spec keeps the remaining source-level filters. Opt-in: not in the default active selection.",
+      "risk": "low",
+      "status": "trial",
+      "targets": [
+        {
+          "selector": {
+            "kind": "chunk",
+            "value": "6867"
+          },
+          "patches": [
+            {
+              "id": "t0p0",
+              "find": "console.warn(\"Debug: MapLoadingProgress \"+e.progress+\" \"+e.name)",
+              "replace": "void 0",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "selector": {
+            "kind": "entry",
+            "value": "gameview"
+          },
+          "patches": [
+            {
+              "id": "t1p0",
+              "find": "console.warn(\"Debug: MapLoadingProgress \"+e.progress+\" \"+e.name)",
+              "replace": "void 0",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "selector": {
+            "kind": "chunk",
+            "value": "8349"
+          },
+          "patches": [
+            {
+              "id": "t2p0",
+              "find": "console.warn(\"Invalid gfile desc from \"+this.fileType),o=_.q",
+              "replace": "o=_.q",
+              "count": 1
+            },
+            {
+              "id": "t2p1",
+              "find": "!!e.includes(\"Filename: currently not available on il2cpp Line\")",
+              "replace": "(!!e.includes(\"Filename: currently not available on il2cpp Line\")||!!e.includes(\"is missing!\"))",
+              "count": 1
+            },
+            {
+              "id": "t2p2",
+              "find": "e?console.error(\"Unity stderr: \"+i):console.log(\"Unity stdout: \"+i)",
+              "replace": "i.includes(\"is missing!\")?null:e?console.error(\"Unity stderr: \"+i):console.log(\"Unity stdout: \"+i)",
+              "count": 2
+            },
+            {
+              "id": "t2p3",
+              "find": "console.userLogWarning=function(...e){t.enquePending(e,i,\"warn\",u.FY.WARNING,!0),t.triggerPendingLog()}",
+              "replace": "console.userLogWarning=function(...e){const __a=e[0];if(\"string\"==typeof __a&&__a.includes(\"is missing!\"))return;t.enquePending(e,i,\"warn\",u.FY.WARNING,!0),t.triggerPendingLog()}",
+              "count": 1
+            },
+            {
+              "id": "t2p4",
+              "find": "console.warn=function(...e){0!=t.enableDevWarning&&(t.enquePending(e,n,\"warn\",u.FY.WARNING,!1,!1,u.nh.SYSTEM),t.triggerPendingLog())}",
+              "replace": "console.warn=function(...e){if(e.some(_a=>\"string\"==typeof _a&&_a.includes(\"is missing!\")))return;0!=t.enableDevWarning&&(t.enquePending(e,n,\"warn\",u.FY.WARNING,!1,!1,u.nh.SYSTEM),t.triggerPendingLog())}",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "selector": {
+            "kind": "entry",
+            "value": "common~LGP"
+          },
+          "patches": [
+            {
+              "id": "t3p0",
+              "find": "console.warn(\"Invalid gfile desc from \"+this.fileType),i=g.q",
+              "replace": "i=g.q",
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "no-throttle",
+      "title": "Disable Electron background throttling for editor windows (minimize freeze)",
+      "risk": "low",
+      "status": "trial",
+      "targets": [
+        {
+          "selector": {
+            "kind": "literal",
+            "value": "background.js"
+          },
+          "patches": [
+            {
+              "id": "t0p0",
+              "find": "a.contextIsolation=!1;",
+              "replace": "a.contextIsolation=!1,a.backgroundThrottling=!1;",
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "project-create-refresh",
+      "title": "Refresh Project file list on CREATE after ImportSourceFile attaches children",
+      "risk": "low",
+      "status": "trial",
+      "targets": [
+        {
+          "selector": {
+            "kind": "entry",
+            "value": "editorview"
+          },
+          "patches": [
+            {
+              "id": "t0p0",
+              "find": "t==Ui.Dq.CREATE?e.fileType&&(0,Du.er)(e.fileType):t==Ui.Dq.REIMPORT?this.setSelectedNodes([e.treeViewData])",
+              "replace": "t==Ui.Dq.CREATE?(()=>{\n if(!this.__fcFileRefresh){\n  this.__fcFileRefresh=true;\n  this.$nextTick(()=>{\n   this.__fcFileRefresh=false;\n   if(this._isDestroyed||this._isBeingDestroyed)return;\n   this.updateFileNodes();\n   this.fileNodes=this.fileNodes.slice();\n  })\n }\n if(e.fileType)(0,Du.er)(e.fileType)\n})():t==Ui.Dq.REIMPORT?this.setSelectedNodes([e.treeViewData])",
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bus-else-parallel",
+      "title": "6907 loadData else-branch: read Material+PVR concurrently with allSettled; send successes in original order, then surface Material error / log PVR error",
+      "risk": "low",
+      "status": "trial",
+      "targets": [
+        {
+          "selector": {
+            "kind": "chunk",
+            "value": "6907"
+          },
+          "patches": [
+            {
+              "id": "t0p0",
+              "find": "else{{const e=await a.ReadFile(a.JoinPath(n,\"Material\",t));if(e){let a={uuid:t,name:t,type:p.R.Material,data:\"bytes\"};s.Message(\"UpdateResourceByData\",[JSON.stringify(a),e]),i.push(a)}}{const e=await a.ReadFile(a.JoinPath(n,\"WebGL\",t+\".pvr\"));if(e){let a={uuid:o+\".\"+t,name:t,type:p.R.Texture2D,data:\"bytes\"};s.Message(\"UpdateResourceByData\",[JSON.stringify(a),e]),i.push(a)}}}",
+              "replace": "else{{const[_mr,_pr]=await Promise.allSettled([a.ReadFile(a.JoinPath(n,\"Material\",t)),a.ReadFile(a.JoinPath(n,\"WebGL\",t+\".pvr\"))]);const e=_mr.status===\"fulfilled\"?_mr.value:void 0;if(e){let a={uuid:t,name:t,type:p.R.Material,data:\"bytes\"};s.Message(\"UpdateResourceByData\",[JSON.stringify(a),e]),i.push(a)}const _e2=_pr.status===\"fulfilled\"?_pr.value:void 0;if(_e2){let a={uuid:o+\".\"+t,name:t,type:p.R.Texture2D,data:\"bytes\"};s.Message(\"UpdateResourceByData\",[JSON.stringify(a),_e2]),i.push(a)}if(_mr.status===\"rejected\")throw _mr.reason;_pr.status===\"rejected\"&&console.warn(\"[bus-else-parallel] PVR read failed\",t,_pr.reason)}}",
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mesh-parallel",
+      "title": "6907 loadData: bounded-4 parallel mesh reads, flush Message/push in original order, throw first error by index after flushing prior successes",
+      "risk": "medium",
+      "status": "trial",
+      "targets": [
+        {
+          "selector": {
+            "kind": "chunk",
+            "value": "6907"
+          },
+          "patches": [
+            {
+              "id": "t0p0",
+              "find": "for(let d of c)if(d.endsWith(\".~@FFFUB\")||d.endsWith(\".~@FFSKIN\")){const e=`${t}-${d}`;let o={uuid:e,name:d,type:p.R.Mesh,data:\"bytes\"};const n=await a.ReadFile(a.JoinPath(r,d));s.Message(\"UpdateResourceByData\",[JSON.stringify(o),n]),i.push(o)}",
+              "replace": "{const __items=c.filter(d=>d.endsWith(\".~@FFFUB\")||d.endsWith(\".~@FFSKIN\"));const __res=new Array(__items.length);let __nx=0;await Promise.all([0,1,2,3].map(async()=>{while(__nx<__items.length){const __i=__nx++;const d=__items[__i];const e=`${t}-${d}`;let o={uuid:e,name:d,type:p.R.Mesh,data:\"bytes\"};try{const n=await a.ReadFile(a.JoinPath(r,d));__res[__i]={o,n}}catch(__e){__res[__i]={o,e:__e}}}}));for(let __i=0;__i<__items.length;__i++){const __r=__res[__i];if(__r.e)throw __r.e;s.Message(\"UpdateResourceByData\",[JSON.stringify(__r.o),__r.n]),i.push(__r.o)}}",
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pvr-parallel",
+      "title": "Run PVR encodes for Android/WebGL/Ios concurrently under a process-wide semaphore (cap = clamp(cores-1,1,3)); allSettled then rethrow first rejection by platform order",
+      "risk": "low",
+      "status": "trial",
+      "targets": [
+        {
+          "selector": {
+            "kind": "chunk",
+            "value": "1370"
+          },
+          "patches": [
+            {
+              "id": "t1p0",
+              "find": "await p(o,\"Android\"),await p(o,\"WebGL\"),await p(o,\"Ios\");",
+              "replace": "await (async()=>{const __G=globalThis;let __sem=__G.__fcPvrSem;if(!__sem){let __act=0;const __lim=Math.max(1,Math.min(3,((typeof navigator!==\"undefined\"&&navigator.hardwareConcurrency)||4)-1));const __q=[];__sem={acquire:()=>__act<__lim?(__act++,Promise.resolve()):new Promise((__r)=>__q.push(__r)),release:()=>{const __r=__q.shift();if(__r)__r();else __act--}};__G.__fcPvrSem=__sem}const __run=async(__p)=>{await __sem.acquire();try{return await p(o,__p)}finally{__sem.release()}};const __rs=await Promise.allSettled([\"Android\",\"WebGL\",\"Ios\"].map(__run));for(const __x of __rs)if(__x.status===\"rejected\")throw __x.reason})();",
+              "count": 1
+            }
+          ]
+        }
+      ],
+      "description": "Run PVR encodes for Android/WebGL/Ios concurrently under a process-wide semaphore (cap = clamp(cores-1,1,3)); allSettled then rethrow first rejection by platform order. NOTE: the chunk:2650 target was dropped in v2 — upstream 1.20.4825069 already parallelizes platform texture conversion there via its tt() allSettled helper. Only the chunk:1370 copy remains sequential."
+    },
+    {
+      "id": "mesh2collider-parallel",
+      "title": "Bounded-4 parallel Mesh2ColliderMesh submesh processing; E/gameview copies stop launching after first failure and return false, ED copy keeps stock log-only semantics",
+      "risk": "low",
+      "status": "trial",
+      "targets": [
+        {
+          "selector": {
+            "kind": "chunk",
+            "value": "8349"
+          },
+          "patches": [
+            {
+              "id": "t0p0",
+              "find": "for(let t of e)if(t.endsWith(\".~@FFFUB\")||t.endsWith(\".~@FFSKIN\")){let e=t.replace(\".~@FFFUB\",\".~@FFMC\");e=e.replace(\".~@FFSKIN\",\".~@FFMC\");const i=`\"${r}\" \"${n}\\\\${t}\" \"${n}\\\\${e}\" `;let o=await L(i);o.stderr&&console.error(\"[ExportMeshCollider]:\"+o.stderr),o.stdout&&console.log(\"[ExportMeshCollider]:\"+o.stdout)}",
+              "replace": "{const _f=e.filter((t=>t.endsWith(\".~@FFFUB\")||t.endsWith(\".~@FFSKIN\")));let _nx=0;await Promise.all([0,1,2,3].map(async()=>{while(_nx<_f.length){const t=_f[_nx++];let e=t.replace(\".~@FFFUB\",\".~@FFMC\");e=e.replace(\".~@FFSKIN\",\".~@FFMC\");const i=`\"${r}\" \"${n}\\\\${t}\" \"${n}\\\\${e}\" `;let o=await L(i);o.stderr&&console.error(\"[ExportMeshCollider]:\"+o.stderr),o.stdout&&console.log(\"[ExportMeshCollider]:\"+o.stdout)}}))}",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "selector": {
+            "kind": "chunk",
+            "value": "6867"
+          },
+          "patches": [
+            {
+              "id": "t1p0",
+              "find": "for(let n of t){const t=O().extname(n);switch(t){case\".~@FFFUB\":case\".~@FFSKIN\":let t=n.replace(\".~@FFFUB\",\".~@FFMC\");t=t.replace(\".~@FFSKIN\",\".~@FFMC\");const i=O().join(y,t),s=await(0,G.f)(e,[O().join(y,n),i]);if(console.log(s.stderr),console.log(s.stdout),!s.succeeded||!o.StatSync(i)?.size)return!1;break;default:break}}",
+              "replace": "{const _f=t.filter((n=>{const x=O().extname(n);return\".~@FFFUB\"===x||\".~@FFSKIN\"===x}));let _nx=0,__fail=!1;await Promise.all([0,1,2,3].map(async()=>{while(!__fail&&_nx<_f.length){const n=_f[_nx++];let t=n.replace(\".~@FFFUB\",\".~@FFMC\");t=t.replace(\".~@FFSKIN\",\".~@FFMC\");const i=O().join(y,t),s=await(0,G.f)(e,[O().join(y,n),i]);console.log(s.stderr),console.log(s.stdout);if(!s.succeeded||!o.StatSync(i)?.size)__fail=!0}}))}if(__fail)return!1",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "selector": {
+            "kind": "entry",
+            "value": "gameview"
+          },
+          "patches": [
+            {
+              "id": "t2p0",
+              "find": "for(let t of e){const e=L().extname(t);let i=`${d}\\\\${t}`;switch(e){case\".~@FFFUB\":case\".~@FFSKIN\":let n=t.replace(\".~@FFFUB\",\".~@FFMC\");n=n.replace(\".~@FFSKIN\",\".~@FFMC\"),l.Meshes.push({Name:t,MeshName:t.replace(e,\"\"),Type:\".~@FFSKIN\"===e?\"skin\":\"common\",OrgExtName:e});const s=L().join(d,n),r=await(0,F.f)(a,[i,s]);if(console.log(r.stderr),console.log(r.stdout),!r.succeeded||!o.StatSync(s)?.size)return!1;break;",
+              "replace": "{const _items=[];for(let t of e){const e=L().extname(t);if(\".~@FFFUB\"===e||\".~@FFSKIN\"===e)_items.push({t,e,i:`${d}\\\\${t}`})}const _entries=new Array(_items.length);let _nx=0,__fail=!1;await Promise.all([0,1,2,3].map(async()=>{while(!__fail&&_nx<_items.length){const _idx=_nx++;const {t,e,i}=_items[_idx];let n=t.replace(\".~@FFFUB\",\".~@FFMC\");n=n.replace(\".~@FFSKIN\",\".~@FFMC\");_entries[_idx]={Name:t,MeshName:t.replace(e,\"\"),Type:\".~@FFSKIN\"===e?\"skin\":\"common\",OrgExtName:e};const s=L().join(d,n),r=await(0,F.f)(a,[i,s]);console.log(r.stderr),console.log(r.stdout);if(!r.succeeded||!o.StatSync(s)?.size)__fail=!0}}))}if(__fail)return!1;for(const _en of _entries)l.Meshes.push(_en);for(let t of e){const e=L().extname(t);let i=`${d}\\\\${t}`;switch(e){case\".~@FFFUB\":case\".~@FFSKIN\":break;",
+              "count": 1
+            }
+          ]
+        }
+      ],
+      "description": " NOTE(v2): gameview target rewritten for the 1.20.4825069 loop shape (inline path join + Meshes.push inside switch, .sk/.Anim cases in same loop); the v1 gameview site shape no longer exists on the new baseline, so no variant is kept. Parallel converts collect Meshes entries by index and push after completion to preserve order; non-mesh cases run in a second sequential loop."
     }
   ],
   "dispositions": [
@@ -1547,6 +1798,38 @@
       "patchId": "t0p1",
       "leaf": "js/dynamicProfilerView.59318d5e.js",
       "reason": "exact find duplicated in this leaf; copy intentionally unpatched (accepted candidate, cf. v1 dupscan allowlist)"
+    },
+    {
+      "baselineId": "0b971aca7302a801",
+      "kind": "dupscan",
+      "specId": "log-noise",
+      "patchId": "t2p1",
+      "leaf": "js/gameview.728cafe0.js",
+      "reason": "Unity-print filter intentionally scoped to the editor (chunk:8349) copy; gameview copy left stock (repetition handling lives in loader log-method-filters)"
+    },
+    {
+      "baselineId": "0b971aca7302a801",
+      "kind": "dupscan",
+      "specId": "log-noise",
+      "patchId": "t2p2",
+      "leaf": "js/gameview.728cafe0.js",
+      "reason": "Unity-print filter intentionally scoped to the editor (chunk:8349) copy; gameview copy left stock (repetition handling lives in loader log-method-filters)"
+    },
+    {
+      "baselineId": "9683f6dd99744961",
+      "kind": "dupscan",
+      "specId": "log-noise",
+      "patchId": "t2p1",
+      "leaf": "js/gameview.a35efc85.js",
+      "reason": "Unity-print filter intentionally scoped to the editor (chunk:8349) copy; gameview copy left stock (repetition handling lives in loader log-method-filters)"
+    },
+    {
+      "baselineId": "9683f6dd99744961",
+      "kind": "dupscan",
+      "specId": "log-noise",
+      "patchId": "t2p2",
+      "leaf": "js/gameview.a35efc85.js",
+      "reason": "Unity-print filter intentionally scoped to the editor (chunk:8349) copy; gameview copy left stock (repetition handling lives in loader log-method-filters)"
     }
   ]
 }
