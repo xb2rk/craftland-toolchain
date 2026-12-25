@@ -285,10 +285,16 @@ func (s *Session) buildOneResolved(file *ir.File, sourceName string, src source.
 		case lowering.TypeKindAlias:
 			return 0, true // PinObject (v1 carrier, proven by stock mini Uses)
 		case lowering.TypeKindComponent:
+			if s.idAlloc != nil { return s.idAlloc.ID("component", name), true }
 			return ob56.StableTypeID("component", name), true
 		case lowering.TypeKindEnum:
+			if s.idAlloc != nil { return s.idAlloc.ID("enum", name), true }
 			return ob56.StableTypeID("enum", name), true
 		default:
+			if s.idAlloc != nil {
+				if id, ok := s.idAlloc.FixedID("component", name); ok { return id, true }
+				if id, ok := s.idAlloc.FixedID("type", name); ok { return id, true }
+			}
 			return 0, false
 		}
 	}

@@ -38,7 +38,14 @@ const (
 type IDAlloc struct {
 	Mode    IDMode
 	Counter uint64            // pre-allocation counter; seq returns ++Counter
+	Fixed   map[string]uint64 // optional evidence-backed overrides: "kind\x00name" -> id
 	cache   map[string]uint64 // kind<0>name -> id
+}
+
+func (a *IDAlloc) FixedID(kind, name string) (uint64, bool) {
+	if a == nil || a.Fixed == nil { return 0, false }
+	id, ok := a.Fixed[kind+"\x00"+name]
+	return id, ok
 }
 
 func (a *IDAlloc) ID(kind, name string) uint64 {
@@ -51,6 +58,12 @@ func (a *IDAlloc) ID(kind, name string) uint64 {
 	k := kind + "\x00" + name
 	if id, ok := a.cache[k]; ok {
 		return id
+	}
+	if a.Fixed != nil {
+		if id, ok := a.Fixed[k]; ok {
+			a.cache[k] = id
+			return id
+		}
 	}
 	var id uint64
 	if a.Mode == IDModeStockSeq {
