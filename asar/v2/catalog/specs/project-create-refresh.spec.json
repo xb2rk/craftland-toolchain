@@ -1,0 +1,22 @@
+{
+  "id": "project-create-refresh",
+  "title": "Refresh Project file list on CREATE after ImportSourceFile attaches children",
+  "risk": "low",
+  "status": "trial",
+  "targets": [
+    {
+      "selector": {
+        "kind": "entry",
+        "value": "editorview"
+      },
+      "patches": [
+        {
+          "id": "t0p0",
+          "find": "t==Ui.Dq.CREATE?e.fileType&&(0,Du.er)(e.fileType):t==Ui.Dq.REIMPORT?this.setSelectedNodes([e.treeViewData])",
+          "replace": "t==Ui.Dq.CREATE?(()=>{\n if(!this.__fcFileRefresh){\n  this.__fcFileRefresh=true;\n  this.$nextTick(()=>{\n   this.__fcFileRefresh=false;\n   if(this._isDestroyed||this._isBeingDestroyed)return;\n   this.updateFileNodes();\n   this.fileNodes=this.fileNodes.slice();\n  })\n }\n if(e.fileType)(0,Du.er)(e.fileType)\n})():t==Ui.Dq.REIMPORT?this.setSelectedNodes([e.treeViewData])",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

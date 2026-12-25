@@ -1,0 +1,36 @@
+{
+  "id": "ui-compact-tabbar",
+  "title": "Tab title bar height 31px -> 26px (common~ED + gameview TabView CSS).",
+  "risk": "low",
+  "status": "production",
+  "targets": [
+    {
+      "selector": {
+        "kind": "leafPrefix",
+        "value": "common~ED"
+      },
+      "patches": [
+        {
+          "id": "t0p0",
+          "replace": "div[tab] .title-bar .titles[data-v-$x1]{display:flex;flex:1;height:26px;position:relative}",
+          "count": 1,
+          "template": "div[tab] .title-bar .titles[data-v-$x1]{display:flex;flex:1;height:31px;position:relative}"
+        }
+      ]
+    },
+    {
+      "selector": {
+        "kind": "entry",
+        "value": "gameview"
+      },
+      "patches": [
+        {
+          "id": "t1p0",
+          "replace": "div[tab] .title-bar .titles[data-v-$x1]{display:flex;flex:1;height:26px;position:relative}",
+          "count": 1,
+          "template": "div[tab] .title-bar .titles[data-v-$x1]{display:flex;flex:1;height:31px;position:relative}"
+        }
+      ]
+    }
+  ]
+}

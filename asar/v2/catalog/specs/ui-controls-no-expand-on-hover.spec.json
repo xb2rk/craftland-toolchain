@@ -1,0 +1,168 @@
+{
+  "id": "ui-controls-no-expand-on-hover",
+  "title": "Disable Controls/ObjectSelect expand-on-hover in editor layouts",
+  "description": "UI/Scene editor: hovering the Controls widget palette or ObjectSelect model list must not expand-on-hover (activateFloat position:fixed pulls the docker out of flow and stretches the neighboring column). Guard Tab.expandOnHover getter for component Controls/ObjectSelect, drop expandOnHover:!0 from the ui/scene layout defaults in every copy (common~ED, gameview getters, common~LGP, urlview), and remove the ObjectSelect registerExpandOnHover call.",
+  "risk": "low",
+  "status": "retired",
+  "targets": [
+    {
+      "selector": {
+        "kind": "leafPrefix",
+        "value": "common~ED"
+      },
+      "patches": [
+        {
+          "id": "t0p0",
+          "find": "get expandOnHover(){return g?this._expandOnHover:0}",
+          "replace": "get expandOnHover(){return\"Controls\"!==this.componentName&&\"ObjectSelect\"!==this.componentName?(g?this._expandOnHover:0):0}",
+          "count": 1,
+          "variants": [
+            {
+              "when": "get expandOnHover(){return this._expandOnHover||g.isExpandOnHoverForced(this.componentName)}",
+              "find": "get expandOnHover(){return this._expandOnHover||g.isExpandOnHoverForced(this.componentName)}",
+              "replace": "get expandOnHover(){return\"Controls\"!==this.componentName&&\"ObjectSelect\"!==this.componentName&&(this._expandOnHover||g.isExpandOnHoverForced(this.componentName))}"
+            }
+          ]
+        },
+        {
+          "id": "t0p1",
+          "find": "{type:n.zH.Tab,title:\"FE_0_HW_LAYOUT_CONTROL\",componentName:\"Controls\"}",
+          "replace": "{type:n.zH.Tab,title:\"FE_0_HW_LAYOUT_CONTROL\",componentName:\"Controls\"}",
+          "count": 1,
+          "variants": [
+            {
+              "when": "{type:n.zH.Tab,title:\"FE_0_HW_LAYOUT_CONTROL\",componentName:\"Controls\",expandOnHover:!0}",
+              "find": "{type:n.zH.Tab,title:\"FE_0_HW_LAYOUT_CONTROL\",componentName:\"Controls\",expandOnHover:!0}",
+              "replace": "{type:n.zH.Tab,title:\"FE_0_HW_LAYOUT_CONTROL\",componentName:\"Controls\"}"
+            }
+          ]
+        },
+        {
+          "id": "t0p2",
+          "find": "{type:n.zH.Tab,title:\"FE_0_HW_LAYOUT_MODEL\",componentName:\"ObjectSelect\",expandOnHover:1e3}",
+          "replace": "{type:n.zH.Tab,title:\"FE_0_HW_LAYOUT_MODEL\",componentName:\"ObjectSelect\"}",
+          "count": 1,
+          "variants": [
+            {
+              "when": "{type:n.zH.Tab,title:\"FE_0_HW_LAYOUT_MODEL\",componentName:\"ObjectSelect\",expandOnHover:!0}",
+              "find": "{type:n.zH.Tab,title:\"FE_0_HW_LAYOUT_MODEL\",componentName:\"ObjectSelect\",expandOnHover:!0}",
+              "replace": "{type:n.zH.Tab,title:\"FE_0_HW_LAYOUT_MODEL\",componentName:\"ObjectSelect\"}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "selector": {
+        "kind": "entry",
+        "value": "gameview"
+      },
+      "patches": [
+        {
+          "id": "t1p0",
+          "find": "get expandOnHover(){return g?this._expandOnHover:0}",
+          "replace": "get expandOnHover(){return\"Controls\"!==this.componentName&&\"ObjectSelect\"!==this.componentName?(g?this._expandOnHover:0):0}",
+          "count": 1,
+          "variants": [
+            {
+              "when": "get expandOnHover(){return this._expandOnHover||g.isExpandOnHoverForced(this.componentName)}",
+              "find": "get expandOnHover(){return this._expandOnHover||g.isExpandOnHoverForced(this.componentName)}",
+              "replace": "get expandOnHover(){return\"Controls\"!==this.componentName&&\"ObjectSelect\"!==this.componentName&&(this._expandOnHover||g.isExpandOnHoverForced(this.componentName))}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "selector": {
+        "kind": "leafPrefix",
+        "value": "common~LGP"
+      },
+      "patches": [
+        {
+          "id": "t2p0",
+          "find": "{type:o.zH.Tab,title:\"FE_0_HW_LAYOUT_CONTROL\",componentName:\"Controls\"}",
+          "replace": "{type:o.zH.Tab,title:\"FE_0_HW_LAYOUT_CONTROL\",componentName:\"Controls\"}",
+          "count": 1,
+          "variants": [
+            {
+              "when": "{type:o.zH.Tab,title:\"FE_0_HW_LAYOUT_CONTROL\",componentName:\"Controls\",expandOnHover:!0}",
+              "find": "{type:o.zH.Tab,title:\"FE_0_HW_LAYOUT_CONTROL\",componentName:\"Controls\",expandOnHover:!0}",
+              "replace": "{type:o.zH.Tab,title:\"FE_0_HW_LAYOUT_CONTROL\",componentName:\"Controls\"}"
+            }
+          ]
+        },
+        {
+          "id": "t2p1",
+          "find": "{type:o.zH.Tab,title:\"FE_0_HW_LAYOUT_MODEL\",componentName:\"ObjectSelect\",expandOnHover:1e3}",
+          "replace": "{type:o.zH.Tab,title:\"FE_0_HW_LAYOUT_MODEL\",componentName:\"ObjectSelect\"}",
+          "count": 1,
+          "variants": [
+            {
+              "when": "{type:o.zH.Tab,title:\"FE_0_HW_LAYOUT_MODEL\",componentName:\"ObjectSelect\",expandOnHover:!0}",
+              "find": "{type:o.zH.Tab,title:\"FE_0_HW_LAYOUT_MODEL\",componentName:\"ObjectSelect\",expandOnHover:!0}",
+              "replace": "{type:o.zH.Tab,title:\"FE_0_HW_LAYOUT_MODEL\",componentName:\"ObjectSelect\"}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "selector": {
+        "kind": "leafPrefix",
+        "value": "urlview"
+      },
+      "patches": [
+        {
+          "id": "t3p0",
+          "find": "{type:i.zH.Tab,title:\"FE_0_HW_LAYOUT_CONTROL\",componentName:\"Controls\"}",
+          "replace": "{type:i.zH.Tab,title:\"FE_0_HW_LAYOUT_CONTROL\",componentName:\"Controls\"}",
+          "count": 1,
+          "variants": [
+            {
+              "when": "{type:i.zH.Tab,title:\"FE_0_HW_LAYOUT_CONTROL\",componentName:\"Controls\",expandOnHover:!0}",
+              "find": "{type:i.zH.Tab,title:\"FE_0_HW_LAYOUT_CONTROL\",componentName:\"Controls\",expandOnHover:!0}",
+              "replace": "{type:i.zH.Tab,title:\"FE_0_HW_LAYOUT_CONTROL\",componentName:\"Controls\"}"
+            }
+          ]
+        },
+        {
+          "id": "t3p1",
+          "find": "{type:i.zH.Tab,title:\"FE_0_HW_LAYOUT_MODEL\",componentName:\"ObjectSelect\",expandOnHover:1e3}",
+          "replace": "{type:i.zH.Tab,title:\"FE_0_HW_LAYOUT_MODEL\",componentName:\"ObjectSelect\"}",
+          "count": 1,
+          "variants": [
+            {
+              "when": "{type:i.zH.Tab,title:\"FE_0_HW_LAYOUT_MODEL\",componentName:\"ObjectSelect\",expandOnHover:!0}",
+              "find": "{type:i.zH.Tab,title:\"FE_0_HW_LAYOUT_MODEL\",componentName:\"ObjectSelect\",expandOnHover:!0}",
+              "replace": "{type:i.zH.Tab,title:\"FE_0_HW_LAYOUT_MODEL\",componentName:\"ObjectSelect\"}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "selector": {
+        "kind": "entry",
+        "value": "editorview"
+      },
+      "patches": [
+        {
+          "id": "t4p0",
+          "find": "Ni.B.OnProgress(t,rA,1)",
+          "replace": "Ni.B.OnProgress(t,rA,1)",
+          "count": 1,
+          "variants": [
+            {
+              "when": "h.iT.registerExpandOnHover(Pa,{holdOnDragLeave:!0})",
+              "find": "h.iT.registerExpandOnHover(Pa,{holdOnDragLeave:!0})",
+              "replace": "void 0"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "retiredReason": "Upstream 1.20.4825069 redesigned expand-on-hover: Controls layout default expandOnHover removed, ObjectSelect changed !0 -> 1e3 (1s delay), registerExpandOnHover call removed, getter became numeric delay (g?_expandOnHover:0). 4 of 9 patches became identity no-ops on the new baseline; remaining effect (suppress the 1s ObjectSelect hover) accepted as stock behavior. Retired in 2026-12-25 audit.",
+  "retiredDate": "2026-12-25"
+}

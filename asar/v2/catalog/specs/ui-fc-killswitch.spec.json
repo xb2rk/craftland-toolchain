@@ -1,0 +1,48 @@
+{
+  "id": "ui-fc-killswitch",
+  "title": "fccompile kill-switch: capture spawned child in CompileInternal, CancelCompile() kills it, bridge into Build.CancelBuild.",
+  "risk": "medium",
+  "status": "production",
+  "targets": [
+    {
+      "selector": {
+        "kind": "entry",
+        "value": "editorview"
+      },
+      "patches": [
+        {
+          "id": "t0p0",
+          "find": "async CompileInternal(e=!1,t=!1){this.refreshFcProjFile();",
+          "replace": "CancelCompile(){this._fcCanceled=!0;try{this._fcChild&&this._fcChild.kill()}catch(e){}}async CompileInternal(e=!1,t=!1){if(this._fcChild)return Promise.resolve(Ha.C2);this._fcCanceled=!1,globalThis.__fcCancelCompile=()=>{try{this.CancelCompile()}catch(e){}};this.refreshFcProjFile();",
+          "count": 1
+        },
+        {
+          "id": "t0p1",
+          "find": "if(!o)return Promise.resolve(Ha.zj);o.stdout.setEncoding(\"utf8\")",
+          "replace": "if(!o)return Promise.resolve(Ha.zj);this._fcChild=o,o.stdout.setEncoding(\"utf8\")",
+          "count": 1
+        },
+        {
+          "id": "t0p2",
+          "find": "o.on(\"exit\",(async t=>{console.userLog(`fccompile exited with code ${t}`),i(),0===t?",
+          "replace": "o.on(\"exit\",(async t=>{this._fcChild===o&&(this._fcChild=null),console.userLog(`fccompile exited with code ${t}`),i(),this._fcCanceled?e(Ha.C2):0===t?",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "selector": {
+        "kind": "leafPrefix",
+        "value": "common~"
+      },
+      "patches": [
+        {
+          "id": "t1p0",
+          "find": "CancelBuild(){this.isCanceled=!0}async _OnBuild(e,t){this.isCanceled=!1;",
+          "replace": "CancelBuild(){this.isCanceled=!0;try{globalThis.__fcCancelCompile&&globalThis.__fcCancelCompile()}catch(e){}}async _OnBuild(e,t){this.isCanceled=!1;",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

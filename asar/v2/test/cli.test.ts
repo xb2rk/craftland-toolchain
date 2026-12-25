@@ -6,6 +6,8 @@ import { test } from "node:test";
 
 import { run } from "../src/cli";
 import type { CliIO } from "../src/cli";
+import type { CatalogV2 } from "../src/types";
+import { writeSplitCatalog } from "./support/catalog";
 import { buildSyntheticAsar, syntheticFiles } from "./support/synthetic";
 
 function captureIo(): CliIO & { out: string[]; err: string[] } {
@@ -45,7 +47,7 @@ function setup() {
     ],
     dispositions: [],
   };
-  writeFileSync(join(catDir, "catalog.json"), JSON.stringify(catalog));
+  writeSplitCatalog(catDir, catalog as unknown as CatalogV2);
   return { dir, stock, catDir };
 }
 
@@ -104,4 +106,31 @@ test("cli validate accepts catalog dir", () => {
   const io = captureIo();
   assert.equal(run(["validate", "--catalog", catDir], io), 0, io.err.join("\n"));
   assert.equal(run(["catalog", "validate", catDir], io), 0, io.err.join("\n"));
+});
+
+test("cli catalog list and show work on the split layout", () => {
+  const { catDir } = setup();
+  const io = captureIo();
+  assert.equal(run(["catalog", "list", "--catalog", catDir], io), 0, io.err.join("\n"));
+  assert.ok(io.out.some((l) => l.startsWith("publish-route\tproduction\tactive")));
+  assert.ok(io.out.some((l) => l.startsWith("total=1")));
+
+  const io2 = captureIo();
+  assert.equal(
+    run(["catalog", "list", "--catalog", catDir, "--status", "trial"], io2),
+    0,
+    io2.err.join("\n"),
+  );
+  assert.ok(io2.out.some((l) => l.startsWith("total=0")));
+
+  const io3 = captureIo();
+  assert.equal(
+    run(["catalog", "show", "publish-route", "--catalog", catDir], io3),
+    0,
+    io3.err.join("\n"),
+  );
+  assert.ok(io3.out.join("\n").includes('"id": "publish-route"'));
+
+  const io4 = captureIo();
+  assert.equal(run(["catalog", "show", "no-such-spec", "--catalog", catDir], io4), 1);
 });

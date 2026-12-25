@@ -1,0 +1,23 @@
+{
+  "id": "ui-gameview-panel-toggle",
+  "title": "GameView Console/Profiler panel buttons toggle the panels beside them",
+  "description": "GameView Console/Profiler toolbar buttons toggle: clicking the currently visible panel now closes it via toggleTabOpen instead of switching to itself; clicking a hidden panel opens it, clicking an open-but-inactive panel switches to it.",
+  "risk": "low",
+  "status": "production",
+  "targets": [
+    {
+      "selector": {
+        "kind": "entry",
+        "value": "gameview"
+      },
+      "patches": [
+        {
+          "id": "t0p0",
+          "find": "openLayoutTab(e){const t=this.layoutVue.layoutMgr.getTabByName(e);t&&(!1===t?.open?(this.layoutVue.layoutMgr.toggleTabOpen(e,e),this.$nextTick().then((()=>{this.onResize()}))):(t.parent.switchTab(t.index),this.$nextTick().then((()=>{this.onResize()}))))}",
+          "replace": "openLayoutTab(e){const t=this.layoutVue.layoutMgr.getTabByName(e);t&&(t.visible||!1===t?.open?(this.layoutVue.layoutMgr.toggleTabOpen(e,e),this.$nextTick().then((()=>{this.onResize()}))):(t.parent.switchTab(t.index),this.$nextTick().then((()=>{this.onResize()}))))}",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

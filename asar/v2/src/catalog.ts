@@ -1,5 +1,5 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { basename, join } from "node:path";
 
 import { z } from "zod";
 
@@ -68,7 +68,7 @@ const targetSchema = z
   })
   .strict();
 
-const specSchema = z
+export const specSchema = z
   .object({
     id: z.string().min(1),
     title: z.string().min(1),
@@ -105,7 +105,7 @@ const specSchema = z
     }
   });
 
-const dispositionSchema = z
+export const dispositionSchema = z
   .object({
     baselineId: z.string().min(1),
     kind: z.string().min(1),
@@ -114,6 +114,20 @@ const dispositionSchema = z
     leaf: z.string().min(1).optional(),
     reason: z.string().optional(),
   })
+  .strict();
+
+/** On-disk index (`catalog/catalog.json`): identity + selection only. */
+export const catalogIndexSchema = z
+  .object({
+    schemaVersion: z.literal(2),
+    baselineId: z.string().min(1),
+    selection: z.array(z.string().min(1)),
+    denyList: z.array(z.string().min(1)),
+  })
+  .strict();
+
+export const dispositionsFileSchema = z
+  .object({ dispositions: z.array(dispositionSchema).default([]) })
   .strict();
 
 export const catalogSchema = z
@@ -172,15 +186,120 @@ export function parseCatalog(raw: unknown): CatalogV2 {
   return result.data as CatalogV2;
 }
 
-export function loadCatalog(dir: string): CatalogV2 {
-  const path = join(dir, "catalog.json");
-  let raw: unknown;
+function readJsonFile(path: string): { value?: unknown; error?: string } {
   try {
-    raw = JSON.parse(readFileSync(path, "utf8"));
+    return { value: JSON.parse(readFileSync(path, "utf8")) as unknown };
   } catch (err) {
-    throw new Error(`cannot read catalog ${path}: ${(err as Error).message}`);
+    return { error: `${path}: ${(err as Error).message}` };
   }
-  return parseCatalog(raw);
+}
+
+function formatIssues(
+  prefix: string,
+  issues: Array<{ path: readonly PropertyKey[]; message: string }>,
+): string[] {
+  return issues.map((i) => {
+    const p = i.path.map((seg) => String(seg)).join(".");
+    return `${prefix}${p ? `${p}: ` : ""}${i.message}`;
+  });
+}
+
+/**
+ * Assemble a catalog directory into one CatalogV2:
+ *   catalog.json        index (schemaVersion, baselineId, selection, denyList)
+ *   dispositions.json   optional { dispositions: [...] }
+ *   specs/<id>.spec.json one file per spec; filename must equal `<id>.spec.json`
+ * File-level errors are collected with filenames; cross-field rules run
+ * through the full catalog schema once every file is individually valid.
+ */
+export function assembleCatalog(dir: string): { catalog?: CatalogV2; errors: string[] } {
+  const errors: string[] = [];
+  const indexPath = join(dir, "catalog.json");
+  const indexRead = readJsonFile(indexPath);
+  if (indexRead.error) return { errors: [indexRead.error] };
+  const indexResult = catalogIndexSchema.safeParse(indexRead.value);
+  if (!indexResult.success) {
+    return { errors: formatIssues(`${indexPath}: `, indexResult.error.issues) };
+  }
+  const index = indexResult.data;
+
+  let dispositions: CatalogV2["dispositions"] = [];
+  const dispPath = join(dir, "dispositions.json");
+  if (existsSync(dispPath)) {
+    const read = readJsonFile(dispPath);
+    if (read.error) errors.push(read.error);
+    else {
+      const parsed = dispositionsFileSchema.safeParse(read.value);
+      if (!parsed.success) errors.push(...formatIssues(`${dispPath}: `, parsed.error.issues));
+      else dispositions = parsed.data.dispositions as CatalogV2["dispositions"];
+    }
+  }
+
+  const specsDir = join(dir, "specs");
+  const specs: CatalogV2["specs"] = [];
+  const seenIds = new Map<string, string>();
+  let entries: string[] = [];
+  try {
+    entries = readdirSync(specsDir)
+      .filter((name) => name.endsWith(".spec.json"))
+      .sort();
+  } catch (err) {
+    errors.push(`${specsDir}: ${(err as Error).message}`);
+  }
+  if (entries.length === 0 && errors.length === 0) {
+    errors.push(`${specsDir}: no *.spec.json spec files found`);
+  }
+  for (const name of entries) {
+    const path = join(specsDir, name);
+    const read = readJsonFile(path);
+    if (read.error) {
+      errors.push(read.error);
+      continue;
+    }
+    const parsed = specSchema.safeParse(read.value);
+    if (!parsed.success) {
+      errors.push(...formatIssues(`${path}: `, parsed.error.issues));
+      continue;
+    }
+    const spec = parsed.data as CatalogV2["specs"][number];
+    const expectedName = `${spec.id}.spec.json`;
+    if (basename(path) !== expectedName) {
+      errors.push(`${path}: file name must be '${expectedName}' to match spec id '${spec.id}'`);
+      continue;
+    }
+    const previous = seenIds.get(spec.id);
+    if (previous) {
+      errors.push(`duplicate spec id '${spec.id}' in ${previous} and ${path}`);
+      continue;
+    }
+    seenIds.set(spec.id, path);
+    specs.push(spec);
+  }
+  if (errors.length > 0) return { errors };
+
+  const assembled: CatalogV2 = {
+    schemaVersion: 2,
+    baselineId: index.baselineId,
+    selection: index.selection,
+    denyList: index.denyList,
+    specs,
+    dispositions,
+  };
+  const crossErrors = validateCatalog(assembled);
+  if (crossErrors.length > 0) return { errors: crossErrors };
+  return { catalog: assembled, errors: [] };
+}
+
+export function validateCatalogDir(dir: string): string[] {
+  return assembleCatalog(dir).errors;
+}
+
+export function loadCatalog(dir: string): CatalogV2 {
+  const { catalog, errors } = assembleCatalog(dir);
+  if (!catalog) {
+    throw new Error(`invalid catalog in ${dir}:\n${errors.join("\n")}`);
+  }
+  return catalog;
 }
 
 export function selectActive(

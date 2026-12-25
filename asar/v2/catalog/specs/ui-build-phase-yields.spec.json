@@ -1,0 +1,66 @@
+{
+  "id": "ui-build-phase-yields",
+  "title": "Yield between _OnBuild export phases so cancel is honored between phases.",
+  "risk": "low",
+  "status": "production",
+  "targets": [
+    {
+      "selector": {
+        "kind": "leafPrefix",
+        "value": "common~"
+      },
+      "patches": [
+        {
+          "id": "t0p0",
+          "find": ",X)try{if(this.isCanceled)return c.C2;const e=f&&!Ce,",
+          "replace": ",X)try{await new Promise((e=>setTimeout(e,0)));if(this.isCanceled)return c.C2;const e=f&&!Ce,",
+          "count": 1
+        },
+        {
+          "id": "t0p1",
+          "find": "if(z||v){const e=f&&!Ce;if(se=await i.WrapSpan(t,\"exportMainScene\"",
+          "replace": "if(z||v){const e=f&&!Ce;await new Promise((e=>setTimeout(e,0)));if(se=await i.WrapSpan(t,\"exportMainScene\"",
+          "count": 1
+        },
+        {
+          "id": "t0p2",
+          "find": "if($||v){if(se=await i.WrapSpan(t,\"modExport\"",
+          "replace": "if($||v){await new Promise((e=>setTimeout(e,0)));if(se=await i.WrapSpan(t,\"modExport\"",
+          "count": 1
+        },
+        {
+          "id": "t0p3",
+          "find": "if(J){if(se=await i.WrapSpan(t,\"exportUI\"",
+          "replace": "if(J){await new Promise((e=>setTimeout(e,0)));if(se=await i.WrapSpan(t,\"exportUI\"",
+          "count": 1
+        },
+        {
+          "id": "t0p4",
+          "find": "if(Y&&(se=await i.WrapSpan(t,\"locExport\",(()=>ue.Export())),se!=c.rW))return se;",
+          "replace": "if(Y){await new Promise((e=>setTimeout(e,0)));if(se=await i.WrapSpan(t,\"locExport\",(()=>ue.Export())),se!=c.rW)return se}",
+          "count": 1,
+          "variants": [
+            {
+              "when": "if(Z&&(se=await i.WrapSpan(t,\"locExport\",(()=>ue.Export())),se!=c.rW))return se;",
+              "find": "if(Z&&(se=await i.WrapSpan(t,\"locExport\",(()=>ue.Export())),se!=c.rW))return se;",
+              "replace": "if(Z){await new Promise((e=>setTimeout(e,0)));if(se=await i.WrapSpan(t,\"locExport\",(()=>ue.Export())),se!=c.rW)return se}"
+            }
+          ]
+        },
+        {
+          "id": "t0p5",
+          "find": "{let e=(0,Z.Q)(r,.9-De,De);if(se=await i.WrapSpan(t,\"resourceExport\"",
+          "replace": "{let e=(0,Z.Q)(r,.9-De,De);await new Promise((e=>setTimeout(e,0)));if(se=await i.WrapSpan(t,\"resourceExport\"",
+          "count": 1,
+          "variants": [
+            {
+              "when": "{let e=(0,j.Q)(r,.9-De,De);if(se=await i.WrapSpan(t,\"resourceExport\"",
+              "find": "{let e=(0,j.Q)(r,.9-De,De);if(se=await i.WrapSpan(t,\"resourceExport\"",
+              "replace": "{let e=(0,j.Q)(r,.9-De,De);await new Promise((e=>setTimeout(e,0)));if(se=await i.WrapSpan(t,\"resourceExport\""
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

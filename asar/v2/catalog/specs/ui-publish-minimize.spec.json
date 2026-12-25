@@ -1,0 +1,35 @@
+{
+  "id": "ui-publish-minimize",
+  "title": "Publish progress panel: minimize button + corner pill (separate panel from ProjectLoading)",
+  "description": "The publish/build progress panel (editorview wm render, class xm; titles FE_40A_B_SETTING_BUILD / FE_0_HW_TIP_WAIT_PUBLISH) is a separate component from ProjectLoading, so ui-projectloading-minimize never applied to it: publishing shows a blocking full-window panel with only Cancel. Adds a minus button beside Cancel and a fixed corner pill (step text + percent) that restores on click, mirroring the ProjectLoading minimize UX. Trial spec from the 2026-12-25 UX review; not in the default selection.",
+  "risk": "low",
+  "status": "trial",
+  "targets": [
+    {
+      "selector": {
+        "kind": "entry",
+        "value": "editorview"
+      },
+      "patches": [
+        {
+          "id": "t0p0",
+          "find": "this.stepText=\"\",this.percentage=0,",
+          "replace": "this.stepText=\"\",this.percentage=0,this.minimizedPublish=!1,",
+          "count": 1
+        },
+        {
+          "id": "t0p1",
+          "find": "t(\"div\",{staticClass:\"loading\"},[t(\"div\",{staticClass:\"loading-content\"},",
+          "replace": "t(\"div\",{staticClass:\"loading\",style:e.minimizedPublish?{background:\"transparent\",pointerEvents:\"none\"}:{}},[e.minimizedPublish?t(\"div\",{staticClass:\"publish-minimized-pill\",style:{visibility:\"visible\",pointerEvents:\"auto\",position:\"fixed\",right:\"16px\",bottom:\"16px\",zIndex:10001,cursor:\"pointer\",display:\"flex\",alignItems:\"center\",gap:\"10px\",background:\"var(--bg3)\",color:\"var(--t13)\",border:\"1px solid var(--bg4)\",borderRadius:\"6px\",padding:\"8px 12px\",fontSize:\"13px\",boxShadow:\"0 6px 16px #00000059\",minWidth:\"210px\"},on:{click:function(t){return e.minimizedPublish=!1}}},[t(\"span\",[e._v(e._s(e.stepText))]),t(\"span\",[e._v(e._s((100*e.percentage).toFixed(2)+\"%\"))]),t(\"svg-icon\",{attrs:{width:\"16\",height:\"16\",iconClass:\"General_ArrowUp_16\"}})]):e._e(),t(\"div\",{staticClass:\"loading-content\",style:e.minimizedPublish?{visibility:\"hidden\"}:{}},",
+          "count": 1
+        },
+        {
+          "id": "t0p2",
+          "find": "t(\"div\",{staticClass:\"loading-btn-cancel\"},[t(\"Button\",{attrs:{type:\"secondary\"},on:{click:e.handleCancel}}",
+          "replace": "t(\"div\",{staticClass:\"loading-btn-cancel\",style:e.minimizedPublish?{visibility:\"hidden\"}:{}},[t(\"div\",{staticClass:\"minimize-btn\",style:{cursor:\"pointer\",display:\"flex\",alignItems:\"center\",padding:\"0 8px\",color:\"var(--t11)\"},on:{click:function(t){return e.minimizedPublish=!0}}},[t(\"svg-icon\",{attrs:{width:\"16\",height:\"16\",iconClass:\"General_Minus_16\"}})]),t(\"Button\",{attrs:{type:\"secondary\"},on:{click:e.handleCancel}}",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

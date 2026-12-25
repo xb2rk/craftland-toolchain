@@ -1,0 +1,22 @@
+{
+  "id": "bus-else-parallel",
+  "title": "6907 loadData else-branch: read Material+PVR concurrently with allSettled; send successes in original order, then surface Material error / log PVR error",
+  "risk": "low",
+  "status": "trial",
+  "targets": [
+    {
+      "selector": {
+        "kind": "chunk",
+        "value": "6907"
+      },
+      "patches": [
+        {
+          "id": "t0p0",
+          "find": "else{{const e=await a.ReadFile(a.JoinPath(n,\"Material\",t));if(e){let a={uuid:t,name:t,type:p.R.Material,data:\"bytes\"};s.Message(\"UpdateResourceByData\",[JSON.stringify(a),e]),i.push(a)}}{const e=await a.ReadFile(a.JoinPath(n,\"WebGL\",t+\".pvr\"));if(e){let a={uuid:o+\".\"+t,name:t,type:p.R.Texture2D,data:\"bytes\"};s.Message(\"UpdateResourceByData\",[JSON.stringify(a),e]),i.push(a)}}}",
+          "replace": "else{{const[_mr,_pr]=await Promise.allSettled([a.ReadFile(a.JoinPath(n,\"Material\",t)),a.ReadFile(a.JoinPath(n,\"WebGL\",t+\".pvr\"))]);const e=_mr.status===\"fulfilled\"?_mr.value:void 0;if(e){let a={uuid:t,name:t,type:p.R.Material,data:\"bytes\"};s.Message(\"UpdateResourceByData\",[JSON.stringify(a),e]),i.push(a)}const _e2=_pr.status===\"fulfilled\"?_pr.value:void 0;if(_e2){let a={uuid:o+\".\"+t,name:t,type:p.R.Texture2D,data:\"bytes\"};s.Message(\"UpdateResourceByData\",[JSON.stringify(a),_e2]),i.push(a)}if(_mr.status===\"rejected\")throw _mr.reason;_pr.status===\"rejected\"&&console.warn(\"[bus-else-parallel] PVR read failed\",t,_pr.reason)}}",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

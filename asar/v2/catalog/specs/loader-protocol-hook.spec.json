@@ -1,0 +1,28 @@
+{
+  "id": "loader-protocol-hook",
+  "title": "Route app:// protocol handler registration through the loader main wrapProtocol hook (identity when loader absent/disabled); cache logic lives in patchmod startup-cache",
+  "risk": "medium",
+  "status": "production",
+  "targets": [
+    {
+      "selector": {
+        "kind": "literal",
+        "value": "background.js"
+      },
+      "patches": [
+        {
+          "id": "t0p0",
+          "find": "d.protocol.handle(e,(async n=>{",
+          "replace": "d.protocol.handle(e,((globalThis.__patchLoaderMainV2||{}).wrapProtocol||((h)=>h))((async n=>{",
+          "count": 1
+        },
+        {
+          "id": "t0p1",
+          "find": "new Response(Buffer.from(l),{status:200,headers:{\"Content-Type\":u}})}))}initModule(){",
+          "replace": "new Response(Buffer.from(l),{status:200,headers:{\"Content-Type\":u}})})))}initModule(){",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

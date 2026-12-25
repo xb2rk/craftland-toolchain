@@ -1,0 +1,52 @@
+{
+  "dispositions": [
+    {
+      "baselineId": "0b971aca7302a801",
+      "kind": "dupscan",
+      "specId": "ui-layout-reset-per-type",
+      "patchId": "t0p1",
+      "leaf": "js/debugView.30ce9023.js",
+      "reason": "exact find duplicated in this leaf; copy intentionally unpatched (accepted candidate, cf. v1 dupscan allowlist)"
+    },
+    {
+      "baselineId": "0b971aca7302a801",
+      "kind": "dupscan",
+      "specId": "ui-layout-reset-per-type",
+      "patchId": "t0p1",
+      "leaf": "js/dynamicProfilerView.59318d5e.js",
+      "reason": "exact find duplicated in this leaf; copy intentionally unpatched (accepted candidate, cf. v1 dupscan allowlist)"
+    },
+    {
+      "baselineId": "0b971aca7302a801",
+      "kind": "dupscan",
+      "specId": "log-noise",
+      "patchId": "t2p1",
+      "leaf": "js/gameview.728cafe0.js",
+      "reason": "Unity-print filter intentionally scoped to the editor (chunk:8349) copy; gameview copy left stock (repetition handling lives in loader log-method-filters)"
+    },
+    {
+      "baselineId": "0b971aca7302a801",
+      "kind": "dupscan",
+      "specId": "log-noise",
+      "patchId": "t2p2",
+      "leaf": "js/gameview.728cafe0.js",
+      "reason": "Unity-print filter intentionally scoped to the editor (chunk:8349) copy; gameview copy left stock (repetition handling lives in loader log-method-filters)"
+    },
+    {
+      "baselineId": "9683f6dd99744961",
+      "kind": "dupscan",
+      "specId": "log-noise",
+      "patchId": "t2p1",
+      "leaf": "js/gameview.a35efc85.js",
+      "reason": "Unity-print filter intentionally scoped to the editor (chunk:8349) copy; gameview copy left stock (repetition handling lives in loader log-method-filters)"
+    },
+    {
+      "baselineId": "9683f6dd99744961",
+      "kind": "dupscan",
+      "specId": "log-noise",
+      "patchId": "t2p2",
+      "leaf": "js/gameview.a35efc85.js",
+      "reason": "Unity-print filter intentionally scoped to the editor (chunk:8349) copy; gameview copy left stock (repetition handling lives in loader log-method-filters)"
+    }
+  ]
+}

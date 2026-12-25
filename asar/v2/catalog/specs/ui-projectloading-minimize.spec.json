@@ -1,0 +1,120 @@
+{
+  "id": "ui-projectloading-minimize",
+  "title": "ProjectLoading: dedicated minimize button (minus icon) always rendered; minimized pill is a fixed corner progress chip that restores on click. X cancels when cancelable, otherwise minimizes.",
+  "risk": "low",
+  "status": "production",
+  "targets": [
+    {
+      "selector": {
+        "kind": "leafPrefix",
+        "value": "common~ED"
+      },
+      "patches": [
+        {
+          "id": "t0p0",
+          "find": "this.cancelObject=null,this.themeModule=",
+          "replace": "this.cancelObject=null,this.minimized=!1,this.themeModule=",
+          "count": 1
+        },
+        {
+          "id": "t0p1",
+          "find": "watchShow(e){e||(this.loadingTitle=\"\",this.showNewStyle=!1,",
+          "replace": "watchShow(e){e||(this.minimized=!1,this.loadingTitle=\"\",this.showNewStyle=!1,",
+          "count": 1
+        },
+        {
+          "id": "t0p2",
+          "find": "close(){this.isCanceling=!0,this.isClosing||(",
+          "replace": "close(){if(!this.cancelObject){this.minimized=!0;return}this.isCanceling=!0,this.isClosing||(",
+          "count": 1
+        },
+        {
+          "id": "t0p3",
+          "find": "t(\"div\",{attrs:{loading:\"\"}},[t(\"div\",{staticClass:\"content\"},[",
+          "replace": "t(\"div\",{attrs:{loading:\"\"},style:e.minimized?{background:\"transparent\",pointerEvents:\"none\"}:{}},[t(\"div\",{staticClass:\"content\",style:e.minimized?{visibility:\"hidden\",position:\"relative\"}:{position:\"relative\"}},[",
+          "count": 1
+        },
+        {
+          "id": "t0p4",
+          "find": "e.showNewStyle?t(\"div\",{staticClass:\"new-header\"}",
+          "replace": "e.minimized?t(\"div\",{staticClass:\"minimized-pill\",style:{visibility:\"visible\",pointerEvents:\"auto\",position:\"fixed\",right:\"16px\",bottom:\"16px\",zIndex:10001,cursor:\"pointer\",display:\"flex\",alignItems:\"center\",gap:\"10px\",background:\"var(--bg3)\",color:\"var(--t13)\",border:\"1px solid var(--bg4)\",borderRadius:\"6px\",padding:\"8px 12px\",fontSize:\"13px\",boxShadow:\"0 6px 16px #00000059\",minWidth:\"210px\"},on:{click:function(t){return e.minimized=!1}}},[t(\"span\",[e._v(e._s(e.title))]),t(\"div\",{style:{flex:\"1\",height:\"4px\",background:\"var(--bg4)\",borderRadius:\"2px\",overflow:\"hidden\"}},[t(\"div\",{style:{height:\"100%\",width:(e.progress*100)+\"%\",background:\"#FFBA00\"}})]),t(\"span\",[e._v(e._s(e.displayProgress)+\"%\")]),t(\"svg-icon\",{attrs:{width:\"16\",height:\"16\",iconClass:\"General_ArrowUp_16\"}})]):e.showNewStyle?t(\"div\",{staticClass:\"new-header\"}",
+          "count": 1
+        },
+        {
+          "id": "t0p5",
+          "find": "t(\"div\",{staticClass:\"logo\"},[t(\"img\",{attrs:{src:e.logo}})])",
+          "replace": "t(\"div\",{staticClass:\"logo\"},[t(\"img\",{attrs:{src:e.logo}}),t(\"div\",{staticClass:\"title-close\",style:{position:\"absolute\",top:\"8px\",right:\"8px\",cursor:\"pointer\"},on:{click:function(t){return e.close()}}},[t(\"svg-icon\",{attrs:{width:\"24\",height:\"24\",iconClass:\"General_Close_32\"}})])])",
+          "count": 1
+        },
+        {
+          "id": "t0p6",
+          "find": "t(\"div\",{staticClass:\"title-close\"},[e.isCanceling?e._e():t(\"svg-icon\",{attrs:{width:\"24\",height:\"24\",iconClass:\"General_Close_32\"},on:{click:e.close}})],1)",
+          "replace": "t(\"div\",{staticClass:\"title-close\"},[t(\"div\",{staticClass:\"minimize-btn\",style:{cursor:\"pointer\",display:\"flex\",alignItems:\"center\",padding:\"0 4px\",color:\"var(--t11)\"},on:{click:function(t){return e.minimized=!0}}},[t(\"svg-icon\",{attrs:{width:\"16\",height:\"16\",iconClass:\"General_Minus_16\"}})]),e.isCanceling?e._e():t(\"svg-icon\",{attrs:{width:\"24\",height:\"24\",iconClass:\"General_Close_32\"},on:{click:e.close}})],1)",
+          "count": 1
+        },
+        {
+          "id": "t0p7",
+          "find": "t(\"div\",{staticClass:\"logo\"},[t(\"img\",{attrs:{src:e.logo}}),t(\"div\",{staticClass:\"title-close\",style:{position:\"absolute\",top:\"8px\",right:\"8px\",cursor:\"pointer\"},on:{click:function(t){return e.close()}}},[t(\"svg-icon\",{attrs:{width:\"24\",height:\"24\",iconClass:\"General_Close_32\"}})])])",
+          "replace": "t(\"div\",{staticClass:\"logo\"},[t(\"img\",{attrs:{src:e.logo}}),t(\"div\",{staticClass:\"loading-window-btns\",style:{position:\"absolute\",top:\"8px\",right:\"8px\",display:\"flex\",gap:\"4px\",alignItems:\"center\"}},[t(\"div\",{staticClass:\"minimize-btn\",style:{cursor:\"pointer\",display:\"flex\",alignItems:\"center\",padding:\"0 4px\",color:\"var(--t11)\"},on:{click:function(t){return e.minimized=!0}}},[t(\"svg-icon\",{attrs:{width:\"16\",height:\"16\",iconClass:\"General_Minus_16\"}})]),t(\"div\",{staticClass:\"title-close\",style:{cursor:\"pointer\"},on:{click:function(t){return e.close()}}},[t(\"svg-icon\",{attrs:{width:\"24\",height:\"24\",iconClass:\"General_Close_32\"}})])])])",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "selector": {
+        "kind": "leafPrefix",
+        "value": "common~LG"
+      },
+      "patches": [
+        {
+          "id": "t1p0",
+          "find": "this.cancelObject=null,this.themeModule=",
+          "replace": "this.cancelObject=null,this.minimized=!1,this.themeModule=",
+          "count": 1
+        },
+        {
+          "id": "t1p1",
+          "find": "watchShow(e){e||(this.loadingTitle=\"\",this.showNewStyle=!1,",
+          "replace": "watchShow(e){e||(this.minimized=!1,this.loadingTitle=\"\",this.showNewStyle=!1,",
+          "count": 1
+        },
+        {
+          "id": "t1p2",
+          "find": "close(){this.isCanceling=!0,this.isClosing||(",
+          "replace": "close(){if(!this.cancelObject){this.minimized=!0;return}this.isCanceling=!0,this.isClosing||(",
+          "count": 1
+        },
+        {
+          "id": "t1p3",
+          "find": "t(\"div\",{attrs:{loading:\"\"}},[t(\"div\",{staticClass:\"content\"},[",
+          "replace": "t(\"div\",{attrs:{loading:\"\"},style:e.minimized?{background:\"transparent\",pointerEvents:\"none\"}:{}},[t(\"div\",{staticClass:\"content\",style:e.minimized?{visibility:\"hidden\",position:\"relative\"}:{position:\"relative\"}},[",
+          "count": 1
+        },
+        {
+          "id": "t1p4",
+          "find": "e.showNewStyle?t(\"div\",{staticClass:\"new-header\"}",
+          "replace": "e.minimized?t(\"div\",{staticClass:\"minimized-pill\",style:{visibility:\"visible\",pointerEvents:\"auto\",position:\"fixed\",right:\"16px\",bottom:\"16px\",zIndex:10001,cursor:\"pointer\",display:\"flex\",alignItems:\"center\",gap:\"10px\",background:\"var(--bg3)\",color:\"var(--t13)\",border:\"1px solid var(--bg4)\",borderRadius:\"6px\",padding:\"8px 12px\",fontSize:\"13px\",boxShadow:\"0 6px 16px #00000059\",minWidth:\"210px\"},on:{click:function(t){return e.minimized=!1}}},[t(\"span\",[e._v(e._s(e.title))]),t(\"div\",{style:{flex:\"1\",height:\"4px\",background:\"var(--bg4)\",borderRadius:\"2px\",overflow:\"hidden\"}},[t(\"div\",{style:{height:\"100%\",width:(e.progress*100)+\"%\",background:\"#FFBA00\"}})]),t(\"span\",[e._v(e._s(e.displayProgress)+\"%\")]),t(\"svg-icon\",{attrs:{width:\"16\",height:\"16\",iconClass:\"General_ArrowUp_16\"}})]):e.showNewStyle?t(\"div\",{staticClass:\"new-header\"}",
+          "count": 1
+        },
+        {
+          "id": "t1p5",
+          "find": "t(\"div\",{staticClass:\"logo\"},[t(\"img\",{attrs:{src:e.logo}})])",
+          "replace": "t(\"div\",{staticClass:\"logo\"},[t(\"img\",{attrs:{src:e.logo}}),t(\"div\",{staticClass:\"title-close\",style:{position:\"absolute\",top:\"8px\",right:\"8px\",cursor:\"pointer\"},on:{click:function(t){return e.close()}}},[t(\"svg-icon\",{attrs:{width:\"24\",height:\"24\",iconClass:\"General_Close_32\"}})])])",
+          "count": 1
+        },
+        {
+          "id": "t1p6",
+          "find": "t(\"div\",{staticClass:\"title-close\"},[e.isCanceling?e._e():t(\"svg-icon\",{attrs:{width:\"24\",height:\"24\",iconClass:\"General_Close_32\"},on:{click:e.close}})],1)",
+          "replace": "t(\"div\",{staticClass:\"title-close\"},[t(\"div\",{staticClass:\"minimize-btn\",style:{cursor:\"pointer\",display:\"flex\",alignItems:\"center\",padding:\"0 4px\",color:\"var(--t11)\"},on:{click:function(t){return e.minimized=!0}}},[t(\"svg-icon\",{attrs:{width:\"16\",height:\"16\",iconClass:\"General_Minus_16\"}})]),e.isCanceling?e._e():t(\"svg-icon\",{attrs:{width:\"24\",height:\"24\",iconClass:\"General_Close_32\"},on:{click:e.close}})],1)",
+          "count": 1
+        },
+        {
+          "id": "t1p7",
+          "find": "t(\"div\",{staticClass:\"logo\"},[t(\"img\",{attrs:{src:e.logo}}),t(\"div\",{staticClass:\"title-close\",style:{position:\"absolute\",top:\"8px\",right:\"8px\",cursor:\"pointer\"},on:{click:function(t){return e.close()}}},[t(\"svg-icon\",{attrs:{width:\"24\",height:\"24\",iconClass:\"General_Close_32\"}})])])",
+          "replace": "t(\"div\",{staticClass:\"logo\"},[t(\"img\",{attrs:{src:e.logo}}),t(\"div\",{staticClass:\"loading-window-btns\",style:{position:\"absolute\",top:\"8px\",right:\"8px\",display:\"flex\",gap:\"4px\",alignItems:\"center\"}},[t(\"div\",{staticClass:\"minimize-btn\",style:{cursor:\"pointer\",display:\"flex\",alignItems:\"center\",padding:\"0 4px\",color:\"var(--t11)\"},on:{click:function(t){return e.minimized=!0}}},[t(\"svg-icon\",{attrs:{width:\"16\",height:\"16\",iconClass:\"General_Minus_16\"}})]),t(\"div\",{staticClass:\"title-close\",style:{cursor:\"pointer\"},on:{click:function(t){return e.close()}}},[t(\"svg-icon\",{attrs:{width:\"24\",height:\"24\",iconClass:\"General_Close_32\"}})])])])",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "id": "loader",
+  "title": "v2 asar-loader bootstrap (M1 background head + R1 entry heads, fail-safe)",
+  "risk": "medium",
+  "status": "production",
+  "targets": [
+    {
+      "selector": {
+        "kind": "literal",
+        "value": "background.js"
+      },
+      "patches": [
+        {
+          "id": "main-head",
+          "prependSnippet": "snippets/main-loader.js",
+          "anchor": "(()=>{"
+        }
+      ]
+    },
+    {
+      "selector": {
+        "kind": "entry",
+        "value": "editorview"
+      },
+      "patches": [
+        {
+          "id": "editor-head",
+          "prependSnippet": "snippets/renderer-loader.js",
+          "anchor": "(()=>{"
+        }
+      ]
+    },
+    {
+      "selector": {
+        "kind": "entry",
+        "value": "gameview"
+      },
+      "patches": [
+        {
+          "id": "game-head",
+          "prependSnippet": "snippets/renderer-loader.js",
+          "anchor": "(()=>{"
+        }
+      ]
+    },
+    {
+      "selector": {
+        "kind": "entry",
+        "value": "index"
+      },
+      "patches": [
+        {
+          "id": "index-head",
+          "prependSnippet": "snippets/renderer-loader.js",
+          "anchor": "(()=>{"
+        }
+      ]
+    }
+  ],
+  "invariants": ["syntax:valid"]
+}

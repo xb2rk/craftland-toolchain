@@ -1,0 +1,22 @@
+{
+  "id": "ui-compact-topbar",
+  "title": "Editor TopBar height 48px -> 40px.",
+  "risk": "low",
+  "status": "production",
+  "targets": [
+    {
+      "selector": {
+        "kind": "entry",
+        "value": "editorview"
+      },
+      "patches": [
+        {
+          "id": "t0p0",
+          "find": "t(\"TopBar\",{staticStyle:{height:\"48px\"},attrs:{beforeWindowClose:e.beforeWindowClose,bgType:\"navbar\"}",
+          "replace": "t(\"TopBar\",{staticStyle:{height:\"40px\"},attrs:{beforeWindowClose:e.beforeWindowClose,bgType:\"navbar\"}",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}
