@@ -553,6 +553,38 @@ func exprLeftSpan(v ir.Value, localSpan map[ir.SlotID]string) string {
 	return v.Span
 }
 
+func (e *Emitter) emitBodyInstrs(dst *compwire.Msg, graphName, fnName string, body []ir.Instr, fieldSpan map[ir.SlotID]string, localSpan map[ir.SlotID]string) {
+	for _, ins := range body {
+		switch n := ins.(type) {
+		case *ir.ReturnInstr:
+			dst.Fields[5] = append(dst.Fields[5], compwire.M(e.buildReturn(graphName, fnName, n, fieldSpan, localSpan)))
+		case *ir.AssignInstr:
+			if as := e.buildAssign(graphName, &ir.Func{Name: fnName}, n, fieldSpan, localSpan); as != nil {
+				dst.Fields[5] = append(dst.Fields[5], compwire.M(as))
+			}
+		case *ir.LocalDeclInstr:
+			if n.Span != "" { localSpan[n.Slot] = n.Span }
+			dst.Fields[5] = append(dst.Fields[5], compwire.M(e.buildLocalDecl(graphName, fnName, n, fieldSpan, localSpan)))
+		case *ir.ExprInstr:
+			if ex := e.buildExprStmt(graphName, fnName, n, fieldSpan, localSpan); ex != nil {
+				dst.Fields[5] = append(dst.Fields[5], compwire.M(ex))
+			}
+		case *ir.IfInstr:
+			dst.Fields[5] = append(dst.Fields[5], compwire.M(e.buildIf(graphName, fnName, n, fieldSpan, localSpan)))
+		case *ir.WhileInstr:
+			dst.Fields[5] = append(dst.Fields[5], compwire.M(e.buildWhile(graphName, fnName, n, fieldSpan, localSpan)))
+		case *ir.BreakInstr:
+			dst.Fields[5] = append(dst.Fields[5], compwire.M(e.buildSimpleStmt(n.Span, "Invoke ProcessCtlBreak", OpProcessCtlBreak)))
+		case *ir.ContinueInstr:
+			dst.Fields[5] = append(dst.Fields[5], compwire.M(e.buildSimpleStmt(n.Span, "Invoke ProcessCtlContinue", OpProcessCtlContinue)))
+		case *ir.FieldAssignInstr:
+			if fa := e.buildFieldAssign(graphName, fnName, n, fieldSpan, localSpan); fa != nil {
+				dst.Fields[5] = append(dst.Fields[5], compwire.M(fa))
+			}
+		}
+	}
+}
+
 func (e *Emitter) buildCodeBlock(graphName, fnName string, body []ir.Instr, fieldSpan map[ir.SlotID]string, localSpan map[ir.SlotID]string, span string) *compwire.Msg {
 	b := compwire.NewMsg("FuncCaller")
 	if span != "" { b.SetStr(1, span) }
@@ -561,35 +593,7 @@ func (e *Emitter) buildCodeBlock(graphName, fnName string, body []ir.Instr, fiel
 	marker := compwire.NewMsg("VarValue")
 	marker.SetVar(1, 1)
 	b.Fields[4] = append(b.Fields[4], compwire.M(marker))
-	for _, ins := range body {
-		switch n := ins.(type) {
-		case *ir.ReturnInstr:
-			b.Fields[5] = append(b.Fields[5], compwire.M(e.buildReturn(graphName, fnName, n, fieldSpan, localSpan)))
-		case *ir.AssignInstr:
-			if as := e.buildAssign(graphName, &ir.Func{Name: fnName}, n, fieldSpan, localSpan); as != nil {
-				b.Fields[5] = append(b.Fields[5], compwire.M(as))
-			}
-		case *ir.LocalDeclInstr:
-			if n.Span != "" { localSpan[n.Slot] = n.Span }
-			b.Fields[5] = append(b.Fields[5], compwire.M(e.buildLocalDecl(graphName, fnName, n, fieldSpan, localSpan)))
-		case *ir.ExprInstr:
-			if ex := e.buildExprStmt(graphName, fnName, n, fieldSpan, localSpan); ex != nil {
-				b.Fields[5] = append(b.Fields[5], compwire.M(ex))
-			}
-		case *ir.IfInstr:
-			b.Fields[5] = append(b.Fields[5], compwire.M(e.buildIf(graphName, fnName, n, fieldSpan, localSpan)))
-		case *ir.WhileInstr:
-			b.Fields[5] = append(b.Fields[5], compwire.M(e.buildWhile(graphName, fnName, n, fieldSpan, localSpan)))
-		case *ir.BreakInstr:
-			b.Fields[5] = append(b.Fields[5], compwire.M(e.buildSimpleStmt(n.Span, "Invoke ProcessCtlBreak", OpProcessCtlBreak)))
-		case *ir.ContinueInstr:
-			b.Fields[5] = append(b.Fields[5], compwire.M(e.buildSimpleStmt(n.Span, "Invoke ProcessCtlContinue", OpProcessCtlContinue)))
-		case *ir.FieldAssignInstr:
-			if fa := e.buildFieldAssign(graphName, fnName, n, fieldSpan, localSpan); fa != nil {
-				b.Fields[5] = append(b.Fields[5], compwire.M(fa))
-			}
-		}
-	}
+	e.emitBodyInstrs(b, graphName, fnName, body, fieldSpan, localSpan)
 	return b
 }
 
@@ -621,10 +625,8 @@ func (e *Emitter) buildWhile(graphName, fnName string, n *ir.WhileInstr, fieldSp
 	m.SetVar(3, OpProcessCtlWhile)
 	cond := e.buildOperand(n.Cond, graphName, fnName, fieldSpan, localSpan)
 	m.Fields[4] = append(m.Fields[4], compwire.M(cond))
-	blockSpan := exprLeftSpan(n.Cond, localSpan)
-	if blockSpan == "" { blockSpan = n.Span }
-	body := e.buildCodeBlock(graphName, fnName, n.Body, fieldSpan, localSpan, blockSpan)
-	m.Fields[5] = append(m.Fields[5], compwire.M(body))
+	// Stock: while body statements are direct f5 children (no CodeBlock wrapper). Proven by live oracle.
+	e.emitBodyInstrs(m, graphName, fnName, n.Body, fieldSpan, localSpan)
 	m.SetVar(9, RetSub)
 	return m
 }

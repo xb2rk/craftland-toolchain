@@ -56,7 +56,9 @@ func buildManifest(built []buildResult, policy ManifestPolicy, elementEnumValueI
 			continue
 		}
 		has = true
-		m.GraphID2Path[b.graphID] = "./Assets/" + b.graphName + ".fcg"
+		src := b.source
+		if src == "" { src = "./Assets/" + b.graphName + ".fcg" }
+		m.GraphID2Path[b.graphID] = src
 		for _, mod := range b.modules {
 			if modSet[mod] {
 				continue

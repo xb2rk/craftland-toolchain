@@ -1,0 +1,10 @@
+import "StdLibrary.fcc" as StdLibrary
+
+[platform_server]
+static graph While {
+    func Run() {
+        while true {
+            break
+        }
+    }
+}
