@@ -418,9 +418,15 @@ func (l *lowerer) lowerCall(n *ir.CallExpr) ir.Value {
 	}
 
 	if name, ok := n.Callee.(*ir.NameExpr); ok {
-		target := ir.CallTarget{Kind: ir.CallTargetLocal, Name: name.Name}
+		target := ir.CallTarget{Kind: ir.CallTargetLocal, Name: name.Name, GraphName: l.graphName}
 		if name.Symbol.IsValid() {
 			target.Slot = l.slots[name.Symbol]
+		}
+		if l.index != nil {
+			if fi, ok := l.index.LookupFunc(l.graphName, name.Name); ok {
+				target.ReturnType = fi.ReturnType
+				target.FuncSpan = fi.Span
+			}
 		}
 		args := make([]ir.Value, 0, len(n.Args))
 		for _, a := range n.Args {

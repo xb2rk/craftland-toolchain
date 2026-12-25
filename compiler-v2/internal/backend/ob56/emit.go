@@ -25,6 +25,7 @@ const (
 	OpProcessCtlReturn     uint64 = 1006
 	OpCodeBlock            uint64 = 1011
 	OpInvokeGraphFunc      uint64 = 1012
+	OpInvokeFunc           uint64 = 1014
 	OpDefLocalVar          uint64 = 2004
 	OpSetSelfGraphProperty uint64 = 2013
 	OpGetSelfGraphProperty uint64 = 2014
@@ -653,6 +654,37 @@ func (e *Emitter) buildCall(graphName, fnName string, c *ir.CallValue, fieldSpan
 	if span == "" { span = fmt.Sprintf("./Assets/%s.fcg:func:%s:call:%s", graphName, fnName, c.Target.Name) }
 	m.SetStr(1, span)
 	m.SetStr(2, "Invoke "+c.Target.Name)
+	if c.Target.Kind == ir.CallTargetLocal {
+		// Stock self/local call: OpInvokeFunc (1014), target func span + args + marker. Proven by live oracle.
+		m.SetVar(3, OpInvokeFunc)
+		fs := compwire.NewMsg("VarValue")
+		fs.SetStr(7, c.Target.FuncSpan)
+		m.Fields[4] = append(m.Fields[4], compwire.M(fs))
+		for _, a := range c.Args {
+			arg := e.buildOperand(a, graphName, fnName, fieldSpan, localSpan)
+			if _, ok := arg.First(3); ok {
+				wrapped := compwire.NewMsg("VarValue")
+				wrapped.SetMsg(2, arg)
+				wrapped.SetVar(1, 1)
+				wrapped.SetOrder(2, 1)
+				arg = wrapped
+			}
+			m.Fields[4] = append(m.Fields[4], compwire.M(arg))
+		}
+		if c.ResultType != 0 || c.Target.ReturnType != 0 {
+			marker := compwire.NewMsg("VarValue")
+			marker.SetVar(1, 1)
+			m.Fields[4] = append(m.Fields[4], compwire.M(marker))
+			if c.ResultType != 0 {
+				m.SetVar(9, mapType(c.ResultType))
+			} else {
+				m.SetVar(9, mapType(c.Target.ReturnType))
+			}
+		} else {
+			m.SetVar(9, RetSub)
+		}
+		return m
+	}
 	m.SetVar(3, OpInvokeGraphFunc)
 	// receiver: global entity (stock span = call-site span)
 	recv := compwire.NewMsg("FuncCaller")
