@@ -320,6 +320,14 @@ func Encode(m *Msg, s Schema) ([]byte, error) {
 
 func encodeValue(num uint32, fs FieldSpec, v Value, s Schema) ([]byte, error) {
 	tag := uint64(num) << 3
+	// Trust explicit value kind for simple scalars (allows mixed-kind repeated
+	// fields like FuncCaller.f1 which can be string span or varint flag in stock).
+	if v.Kind == KindVarint && fs.Kind != KindVarint && fs.Kind != KindPackedVarint && fs.Kind != KindMessage {
+		var out []byte
+		out = appendUvarint(out, tag|uint64(WireVarint))
+		out = appendUvarint(out, v.Var)
+		return out, nil
+	}
 	switch fs.Kind {
 	case KindVarint:
 		var out []byte
