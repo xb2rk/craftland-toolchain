@@ -357,6 +357,15 @@ func (l *lowerer) lowerExpr(e ir.Expr) ir.Value {
 
 	case *ir.UnaryExpr:
 		x := l.lowerExpr(n.X)
+		// Stock folds unary minus on numeric literals into a literal (proven: Neg fixture).
+		if n.Op == "-" {
+			if x.Kind == ir.ValueInt {
+				return ir.Value{Kind: ir.ValueInt, Int: -x.Int, Span: l.span(n.Span)}
+			}
+			if x.Kind == ir.ValueFloat {
+				return ir.Value{Kind: ir.ValueFloat, Float: -x.Float, Span: l.span(n.Span)}
+			}
+		}
 		return ir.Value{Kind: ir.ValueUnary, Unary: &ir.UnaryValue{Op: ir.UnaryOp(n.Op), X: x}, Span: l.span(n.Span)}
 
 	case *ir.CastExpr:

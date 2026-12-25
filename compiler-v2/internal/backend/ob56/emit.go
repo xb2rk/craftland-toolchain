@@ -199,7 +199,7 @@ func (e *Emitter) buildFunc(graphName string, fn *ir.Func, fieldSpan map[ir.Slot
 		case "int": pt = TypeInt
 		case "bool": pt = 2
 		case "string": pt = 5
-		case "float": pt = 6
+		case "float": pt = 4 // stock-proven (FloatLit fixture)
 		case "object": pt = 1
 		default:
 			pt = mapType(p.Type)
@@ -215,7 +215,7 @@ func (e *Emitter) buildFunc(graphName string, fn *ir.Func, fieldSpan map[ir.Slot
 		case "int": rt = TypeInt
 		case "bool": rt = 2
 		case "string": rt = 5
-		case "float": rt = 6
+		case "float": rt = 4 // stock-proven (FloatLit fixture)
 		case "object": rt = 1
 		case "":
 			rt = mapType(fn.ReturnType)
@@ -341,7 +341,7 @@ func inferValueTypeID(v ir.Value) uint64 {
 	case ir.ValueBool:
 		return 2
 	case ir.ValueFloat:
-		return 5
+		return 4 // stock-proven
 	case ir.ValueString:
 		return 6
 	default:

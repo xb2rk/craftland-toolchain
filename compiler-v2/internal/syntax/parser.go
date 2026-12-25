@@ -772,7 +772,7 @@ func (p *Parser) errorAt(pos diag.Pos, code diag.Code, msg string) {
 
 func (p *Parser) canStartExpr() bool {
 	switch p.current().Kind {
-	case TokIdent, TokInt, TokString, TokTrue, TokFalse, TokNil, TokLParen, TokBang, TokMinus:
+	case TokIdent, TokInt, TokFloat, TokString, TokTrue, TokFalse, TokNil, TokLParen, TokBang, TokMinus:
 		return true
 	default:
 		return false
