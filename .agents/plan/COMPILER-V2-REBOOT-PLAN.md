@@ -84,15 +84,19 @@
 - Deterministic across worker counts 1/2/4 (`TestSessionDeterministicAcrossWorkerCounts`).
 - Benchmarks recorded (see perf baseline); no optimization without profile pointer.
 
-### M4 — Conformance harness (DEFERRED, activate on demand)
-**Deliverables**
+### M4 — Conformance harness (M4a DONE, M4b/M5 DEFERRED)
+**M4a deliverables (done)**
 - `internal/conformance/{oracle,compare,corpus,facts}`.
-- Stock oracle runner (pinned toolchain identity).
-- Canonical comparator (semantic equivalence where stock IDs are non-deterministic).
-- Fact-record format + first facts recorded via REA+Ghidra.
+- Stock oracle runner (pinned toolchain identity, stock args, staged workspace, structured `StockRun`).
+- Basic canonical/structural comparator (dir/file inventory+hash diff; semantic equivalence hooks later).
+- Fact-record format + first REA/Ghidra-backed fact (`F-M4A-001-stock-identity`) with repro test.
 
-**Gate**
-- Harness runs on a small fixture; each fact cites REA/Ghidra evidence + has a repro test.
+**M4b (deferred)**
+- Apply confirmed facts to real OB56 `model/backend` (replace synthetic schema) and expand canonical compare.
+
+**Gate (M4a green)**
+- Harness runs on a small fixture with real stock + captured output (`TestM4A_StockOracleRunsMiniFixture`, mini, exit 0, 6 output files captured). 
+- Fact cites REA/Ghidra evidence and has repro test (`facts.TestFactRecord_F_M4A_001_StockIdentity`).
 
 ### M5 — Stock-parity matrix (DEFERRED)
 **Deliverables**

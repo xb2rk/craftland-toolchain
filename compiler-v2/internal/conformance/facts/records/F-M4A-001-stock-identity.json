@@ -1,0 +1,12 @@
+{
+  "id": "F-M4A-001-stock-identity",
+  "question": "What is the pinned stock OB56 compiler binary identity and high-level shape (format/arch/scale)?",
+  "method": "rea+ghidra",
+  "tool": "REA rea-workflow (Ghidra 12.2 upstream, REA 7.2.0) binary_overview + open_binary",
+  "budget": "25m (single narrow overview query; completed well under budget)",
+  "input": "C:/Users/hoangtuan.ngo_ctv/AppData/Local/Programs/Craftland Studio/resources/LocalData/Utilities/UGCLanguage/release/fccompile_external.exe",
+  "evidence": "REA open_binary: sha256=3349e38d80fb38ed15418eaa0f4301e2ccd7f912197b767beca06762e1d1108c format=pe arch=x86_64. REA/Ghidra binary_overview (evidence_id=ev_533ee4e817b955d5b164533b3a2be147a0d7b6fc3b86e87ebeb422f0fc03fa64, provider=ghidra 12.2): image_base=0x400000, 10 segments including .text/.rdata/.pdata and ARTIFICAL_GOLANG_CONTEXT, procedure_count=24801, string_count=31063. Confirmed by local sha256+size (12196352 bytes) matching .agents/memory/CONTEXT.md pinned stock.",
+  "conclusion": "The pinned stock OB56 oracle is a Go PE x86_64 binary (fccompile_external.exe, sha256 3349e38d..., 12,196,352 bytes) with ~24,801 procedures / ~31,063 strings; this is the stable identity to use for conformance oracle runs.",
+  "schemaImpact": "none (identity/fact-record baseline; no wire/model encoding change)",
+  "recordedAt": "2026-12-25T00:00:00Z"
+}
