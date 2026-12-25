@@ -180,3 +180,24 @@ func TestFactRecord_F_M4B_005_FCCBSuffixXref(t *testing.T) {
 		}
 	}
 }
+
+func TestFactRecord_F_M4B_003_SymbolsFixedIDDebt(t *testing.T) {
+	rec, err := LoadJSON(filepath.Join("records", "F-M4B-003-symbols-fixedid-debt.json"))
+	if err != nil {
+		t.Fatalf("load fact: %v", err)
+	}
+	if rec.ID != "F-M4B-003-symbols-fixedid-debt" {
+		t.Fatalf("id=%q", rec.ID)
+	}
+	if rec.Method != "live-stock-oracle+binary-diff" {
+		t.Fatalf("method=%q", rec.Method)
+	}
+	for _, needle := range []string{"215/215", "522/522", "GenCustomUID", "Fixed-ID debt", "100753", "100484", "NON-STABLE"} {
+		if !strings.Contains(rec.Evidence, needle) {
+			t.Fatalf("evidence missing %q: %q", needle, rec.Evidence)
+		}
+	}
+	if !strings.Contains(strings.ToLower(rec.Conclusion), "debt") {
+		t.Fatalf("conclusion should record debt: %q", rec.Conclusion)
+	}
+}

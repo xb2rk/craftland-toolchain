@@ -29,7 +29,10 @@ type sweepCase struct {
 var liveSweepCases = []sweepCase{
 	{name: "mini", assetsRel: filepath.Join("mini", "Assets"), sourceExts: []string{".fcg", ".fcc"}},
 	{name: "enums", assetsRel: filepath.Join("enums", "Assets"), sourceExts: []string{".fcg", ".fcc"}},
-	// symbols: blocked (type-binding/ID debt). Not included until byte-identical.
+	// DEBT (F-M4B-003-symbols-fixedid-debt, pay later): symbols blocked from live sweep.
+	// Manifest matches (215/215). Graph 522/522 but func GetOp f9 is GenCustomUID seq-allocated
+	// (non-stable across stock runs: observed 100753/100484). Not a bind/emit logic gap.
+	// Lift by porting v1 allocator/type-table/module-binding order, then add to sweep as byte-identical.
 }
 
 func TestLiveStockOracle_SupportedFixtures(t *testing.T) {
