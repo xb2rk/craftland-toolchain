@@ -17,7 +17,8 @@ export interface ApplyError {
     | "DUPLICATE_ANCHOR"
     | "RESOLVE_ERROR"
     | "REPLACE_FILE_SHA_MISMATCH"
-    | "EXPECT_MISMATCH";
+    | "EXPECT_MISMATCH"
+    | "AMBIGUOUS_VARIANT";
   message: string;
   matches?: AnchorMatch[];
 }
@@ -199,6 +200,26 @@ export function applyCatalog(
           continue;
         }
         const text = currentText(leaf);
+        // Fail closed when both a variant signature and the base signature are
+        // present: first-substring-wins must never silently pick a site.
+        const chosenVariant = (patch.variants ?? []).find((v) => text.includes(v.when));
+        if (
+          chosenVariant &&
+          patch.find &&
+          chosenVariant.find &&
+          chosenVariant.find !== patch.find &&
+          text.includes(patch.find) &&
+          text.includes(chosenVariant.find)
+        ) {
+          errors.push({
+            specId: spec.id,
+            patchId: patch.id,
+            code: "AMBIGUOUS_VARIANT",
+            message: `[${spec.id}] ${leaf}: both base and variant signatures present for patch ${patch.id}; refusing to guess which site to patch`,
+          });
+          matches.push({ specId: spec.id, patchId: patch.id, leaf, matches: [] });
+          continue;
+        }
         const eff = effectivePatch(patch, text);
         const found = findAnchorsInText(text, leaf, eff);
         matches.push({ specId: spec.id, patchId: patch.id, leaf, matches: found });

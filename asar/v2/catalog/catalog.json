@@ -193,29 +193,15 @@
           "patches": [
             {
               "id": "t0p0",
-              "find": "async Build(e){const t=Ni.B.Show((0,Z.$t)(\"FE_40A_B_SETTING_BUILD\"),[rA],{progressKey:aA});",
-              "replace": "async Build(e){const _cxl={canceled:!1,cancelTitle:\"FE_40A_B_SETTING_BUILD\",onCancel:null};const t=Ni.B.Show((0,Z.$t)(\"FE_40A_B_SETTING_BUILD\"),[rA],{progressKey:aA,cancelObject:_cxl});_cxl.onCancel=()=>{try{f.V.Get(Ge.g).CancelBuild()}catch(e){}};",
+              "replace": "async Build(e){const _cxl={canceled:!1,cancelTitle:\"FE_40A_B_SETTING_BUILD\",onCancel:null};const t=Ni.B.Show((0,Z.$t)(\"FE_40A_B_SETTING_BUILD\"),[$v1],{progressKey:$v2,cancelObject:_cxl});_cxl.onCancel=()=>{try{f.V.Get(Ge.g).CancelBuild()}catch(e){}};",
               "count": 1,
-              "variants": [
-                {
-                  "when": "async Build(e){const t=Ni.B.Show((0,Z.$t)(\"FE_40A_B_SETTING_BUILD\"),[tO],{progressKey:eO});",
-                  "find": "async Build(e){const t=Ni.B.Show((0,Z.$t)(\"FE_40A_B_SETTING_BUILD\"),[tO],{progressKey:eO});",
-                  "replace": "async Build(e){const _cxl={canceled:!1,cancelTitle:\"FE_40A_B_SETTING_BUILD\",onCancel:null};const t=Ni.B.Show((0,Z.$t)(\"FE_40A_B_SETTING_BUILD\"),[tO],{progressKey:eO,cancelObject:_cxl});_cxl.onCancel=()=>{try{f.V.Get(Ge.g).CancelBuild()}catch(e){}};"
-                }
-              ]
+              "template": "async Build(e){const t=Ni.B.Show((0,Z.$t)(\"FE_40A_B_SETTING_BUILD\"),[$v1],{progressKey:$v2});"
             },
             {
               "id": "t0p1",
-              "find": "finally{Ni.B.OnProgress(t,rA,1)}}onDialogShow",
-              "replace": "finally{_cxl.onCancel=null,Ni.B.OnProgress(t,rA,1)}}onDialogShow",
+              "replace": "finally{_cxl.onCancel=null,Ni.B.OnProgress(t,$v1,1)}}onDialogShow",
               "count": 1,
-              "variants": [
-                {
-                  "when": "finally{Ni.B.OnProgress(t,tO,1)}}onDialogShow",
-                  "find": "finally{Ni.B.OnProgress(t,tO,1)}}onDialogShow",
-                  "replace": "finally{_cxl.onCancel=null,Ni.B.OnProgress(t,tO,1)}}onDialogShow"
-                }
-              ]
+              "template": "finally{Ni.B.OnProgress(t,$v1,1)}}onDialogShow"
             }
           ]
         },
@@ -354,16 +340,9 @@
             },
             {
               "id": "t0p1",
-              "find": "async RunGame(e,t){const i=r.V.Get(V.$u);if(this.IsGameRunning()){if(!this.fastrunningInfo)return;",
-              "replace": "async RunGame(e,t){if(globalThis.__fcRunActive){try{r.V.Get(C.L).GetStore(E.KM).Fire(D.Fh,\"error\",\"Build/Run already in progress; cancel it before starting another.\")}catch(e){}return l.C2}const i=r.V.Get(V.$u);if(this.IsGameRunning()){if(!this.fastrunningInfo)return;",
+              "replace": "async RunGame(e,t){if(globalThis.__fcRunActive){try{r.V.Get(C.L).GetStore(E.KM).Fire(D.Fh,\"error\",\"Build/Run already in progress; cancel it before starting another.\")}catch(e){}return l.C2}const i=r.V.Get($v1.$u);if(this.IsGameRunning()){if(!this.fastrunningInfo)return;",
               "count": 1,
-              "variants": [
-                {
-                  "when": "async RunGame(e,t){const i=r.V.Get(k.$u);if(this.IsGameRunning()){if(!this.fastrunningInfo)return;",
-                  "find": "async RunGame(e,t){const i=r.V.Get(k.$u);if(this.IsGameRunning()){if(!this.fastrunningInfo)return;",
-                  "replace": "async RunGame(e,t){if(globalThis.__fcRunActive){try{r.V.Get(C.L).GetStore(E.KM).Fire(D.Fh,\"error\",\"Build/Run already in progress; cancel it before starting another.\")}catch(e){}return l.C2}const i=r.V.Get(k.$u);if(this.IsGameRunning()){if(!this.fastrunningInfo)return;"
-                }
-              ]
+              "template": "async RunGame(e,t){const i=r.V.Get($v1.$u);if(this.IsGameRunning()){if(!this.fastrunningInfo)return;"
             },
             {
               "id": "t0p2",
@@ -871,16 +850,9 @@
           "patches": [
             {
               "id": "t0p0",
-              "find": "div[tab] .title-bar .titles[data-v-508eb1c4]{display:flex;flex:1;height:31px;position:relative}",
-              "replace": "div[tab] .title-bar .titles[data-v-508eb1c4]{display:flex;flex:1;height:26px;position:relative}",
+              "replace": "div[tab] .title-bar .titles[data-v-$x1]{display:flex;flex:1;height:26px;position:relative}",
               "count": 1,
-              "variants": [
-                {
-                  "when": "div[tab] .title-bar .titles[data-v-c2d1ddae]{display:flex;flex:1;height:31px;position:relative}",
-                  "find": "div[tab] .title-bar .titles[data-v-c2d1ddae]{display:flex;flex:1;height:31px;position:relative}",
-                  "replace": "div[tab] .title-bar .titles[data-v-c2d1ddae]{display:flex;flex:1;height:26px;position:relative}"
-                }
-              ]
+              "template": "div[tab] .title-bar .titles[data-v-$x1]{display:flex;flex:1;height:31px;position:relative}"
             }
           ]
         },
@@ -892,16 +864,9 @@
           "patches": [
             {
               "id": "t1p0",
-              "find": "div[tab] .title-bar .titles[data-v-508eb1c4]{display:flex;flex:1;height:31px;position:relative}",
-              "replace": "div[tab] .title-bar .titles[data-v-508eb1c4]{display:flex;flex:1;height:26px;position:relative}",
+              "replace": "div[tab] .title-bar .titles[data-v-$x1]{display:flex;flex:1;height:26px;position:relative}",
               "count": 1,
-              "variants": [
-                {
-                  "when": "div[tab] .title-bar .titles[data-v-c2d1ddae]{display:flex;flex:1;height:31px;position:relative}",
-                  "find": "div[tab] .title-bar .titles[data-v-c2d1ddae]{display:flex;flex:1;height:31px;position:relative}",
-                  "replace": "div[tab] .title-bar .titles[data-v-c2d1ddae]{display:flex;flex:1;height:26px;position:relative}"
-                }
-              ]
+              "template": "div[tab] .title-bar .titles[data-v-$x1]{display:flex;flex:1;height:31px;position:relative}"
             }
           ]
         }
@@ -940,16 +905,9 @@
             },
             {
               "id": "t0p3",
-              "find": "div[main][data-v-5769540f]{height:100vh;position:relative;overflow:hidden}div[main] .layout[data-v-5769540f]{height:calc(100% - 116px)}",
-              "replace": "div[main][data-v-5769540f]{height:100vh;position:relative;overflow:hidden;display:flex;flex-direction:column}div[main] .layout[data-v-5769540f]{flex:1;height:auto;min-height:0;width:100%}",
+              "replace": "div[main][data-v-$x1]{height:100vh;position:relative;overflow:hidden;display:flex;flex-direction:column}div[main] .layout[data-v-$x1]{flex:1;height:auto;min-height:0;width:100%}",
               "count": 1,
-              "variants": [
-                {
-                  "when": "div[main][data-v-293307a8]{height:100vh;position:relative;overflow:hidden}div[main] .layout[data-v-293307a8]{height:calc(100% - 116px)}",
-                  "find": "div[main][data-v-293307a8]{height:100vh;position:relative;overflow:hidden}div[main] .layout[data-v-293307a8]{height:calc(100% - 116px)}",
-                  "replace": "div[main][data-v-293307a8]{height:100vh;position:relative;overflow:hidden;display:flex;flex-direction:column}div[main] .layout[data-v-293307a8]{flex:1;height:auto;min-height:0;width:100%}"
-                }
-              ]
+              "template": "div[main][data-v-$x1]{height:100vh;position:relative;overflow:hidden}div[main] .layout[data-v-$x1]{height:calc(100% - 116px)}"
             }
           ]
         }
@@ -1310,16 +1268,9 @@
           "patches": [
             {
               "id": "t1p0",
-              "find": "const n=this.editorLibGenerator.GenerateSymbolFile(),o=t.JoinPath(this.editorGenPath,Ao.jG.EditorGenSymbolName);",
-              "replace": "const fcStable=fcMode!==\"publish\"&&fcMode!==\"build\";const n=this.editorLibGenerator.GenerateSymbolFile(fcStable),o=t.JoinPath(this.editorGenPath,Ao.jG.EditorGenSymbolName);",
+              "replace": "const fcStable=fcMode!==\"publish\"&&fcMode!==\"build\";const n=this.editorLibGenerator.GenerateSymbolFile(fcStable),o=t.JoinPath(this.editorGenPath,$v1.jG.EditorGenSymbolName);",
               "count": 1,
-              "variants": [
-                {
-                  "when": "const n=this.editorLibGenerator.GenerateSymbolFile(),o=t.JoinPath(this.editorGenPath,Oo.jG.EditorGenSymbolName);",
-                  "find": "const n=this.editorLibGenerator.GenerateSymbolFile(),o=t.JoinPath(this.editorGenPath,Oo.jG.EditorGenSymbolName);",
-                  "replace": "const fcStable=fcMode!==\"publish\"&&fcMode!==\"build\";const n=this.editorLibGenerator.GenerateSymbolFile(fcStable),o=t.JoinPath(this.editorGenPath,Oo.jG.EditorGenSymbolName);"
-                }
-              ]
+              "template": "const n=this.editorLibGenerator.GenerateSymbolFile(),o=t.JoinPath(this.editorGenPath,$v1.jG.EditorGenSymbolName);"
             },
             {
               "id": "t1p1",
@@ -1409,16 +1360,9 @@
             },
             {
               "id": "t0p2",
-              "find": "(t=>de.Export(ee,K,e,t,Pe))),se!=c.rW)return se;",
-              "replace": "(t=>de.Export(ee,K,e,t,Pe,fcBuildMode===\"preview\"&&!Pe))),se!=c.rW)return se;",
+              "replace": "(t=>de.Export(ee,K,e,t,$v1,fcBuildMode===\"preview\"&&!$v1))),se!=c.rW)return se;",
               "count": 1,
-              "variants": [
-                {
-                  "when": "(t=>de.Export(ee,K,e,t,be))),se!=c.rW)return se;",
-                  "find": "(t=>de.Export(ee,K,e,t,be))),se!=c.rW)return se;",
-                  "replace": "(t=>de.Export(ee,K,e,t,be,fcBuildMode===\"preview\"&&!be))),se!=c.rW)return se;"
-                }
-              ]
+              "template": "(t=>de.Export(ee,K,e,t,$v1))),se!=c.rW)return se;"
             },
             {
               "id": "t0p3",
@@ -1462,35 +1406,21 @@
             },
             {
               "id": "t2p2",
-              "find": "async runCompileInternal(e,t){let a;this.isCompiling=!0;try{this.currentCompileStatus=Ao.P2.compiling,a=await this.CompileInternal(e,t)}",
-              "replace": "async runCompileInternal(e,t,fcMode){let a;this.isCompiling=!0;try{this.currentCompileStatus=Ao.P2.compiling,a=await this.CompileInternal(e,t,fcMode)}",
+              "replace": "async runCompileInternal(e,t,fcMode){let a;this.isCompiling=!0;try{this.currentCompileStatus=$v1.P2.compiling,a=await this.CompileInternal(e,t,fcMode)}",
               "count": 1,
-              "variants": [
-                {
-                  "when": "async runCompileInternal(e,t){let a;this.isCompiling=!0;try{this.currentCompileStatus=Oo.P2.compiling,a=await this.CompileInternal(e,t)}",
-                  "find": "async runCompileInternal(e,t){let a;this.isCompiling=!0;try{this.currentCompileStatus=Oo.P2.compiling,a=await this.CompileInternal(e,t)}",
-                  "replace": "async runCompileInternal(e,t,fcMode){let a;this.isCompiling=!0;try{this.currentCompileStatus=Oo.P2.compiling,a=await this.CompileInternal(e,t,fcMode)}"
-                }
-              ]
+              "template": "async runCompileInternal(e,t){let a;this.isCompiling=!0;try{this.currentCompileStatus=$v1.P2.compiling,a=await this.CompileInternal(e,t)}"
             },
             {
               "id": "t2p3",
-              "find": "async CompileInternal(e=!1,t=!1){if(this._fcChild)return Promise.resolve(Ha.C2);",
-              "replace": "async CompileInternal(e=!1,t=!1,fcMode='editor'){if(this._fcChild)return Promise.resolve(Ha.C2);",
-              "count": 1
+              "replace": "async CompileInternal(e=!1,t=!1,fcMode='editor'){if(this._fcChild)return Promise.resolve($v1.C2);",
+              "count": 1,
+              "template": "async CompileInternal(e=!1,t=!1){if(this._fcChild)return Promise.resolve($v1.C2);"
             },
             {
               "id": "t2p4",
-              "find": "const a=t?null:this.readDirtyWords();try{Ai.ik.DeleteDirectory(this.compiledOutputPath)",
-              "replace": "const a=t&&\"string\"!=typeof t?null:this.readDirtyWords();if(\"string\"==typeof t&&\"editor\"==fcMode)fcMode=t;try{Ai.ik.DeleteDirectory(this.compiledOutputPath)",
+              "replace": "const a=t&&\"string\"!=typeof t?null:this.readDirtyWords();if(\"string\"==typeof t&&\"editor\"==fcMode)fcMode=t;try{$v1.ik.DeleteDirectory(this.compiledOutputPath)",
               "count": 1,
-              "variants": [
-                {
-                  "when": "const a=t?null:this.readDirtyWords();try{Oi.ik.DeleteDirectory(this.compiledOutputPath)",
-                  "find": "const a=t?null:this.readDirtyWords();try{Oi.ik.DeleteDirectory(this.compiledOutputPath)",
-                  "replace": "const a=t&&\"string\"!=typeof t?null:this.readDirtyWords();if(\"string\"==typeof t&&\"editor\"==fcMode)fcMode=t;try{Oi.ik.DeleteDirectory(this.compiledOutputPath)"
-                }
-              ]
+              "template": "const a=t?null:this.readDirtyWords();try{$v1.ik.DeleteDirectory(this.compiledOutputPath)"
             },
             {
               "id": "t2p5",
@@ -1600,5 +1530,22 @@
       ]
     }
   ],
-  "dispositions": []
+  "dispositions": [
+    {
+      "baselineId": "0b971aca7302a801",
+      "kind": "dupscan",
+      "specId": "ui-layout-reset-per-type",
+      "patchId": "t0p1",
+      "leaf": "js/debugView.30ce9023.js",
+      "reason": "exact find duplicated in this leaf; copy intentionally unpatched (accepted candidate, cf. v1 dupscan allowlist)"
+    },
+    {
+      "baselineId": "0b971aca7302a801",
+      "kind": "dupscan",
+      "specId": "ui-layout-reset-per-type",
+      "patchId": "t0p1",
+      "leaf": "js/dynamicProfilerView.59318d5e.js",
+      "reason": "exact find duplicated in this leaf; copy intentionally unpatched (accepted candidate, cf. v1 dupscan allowlist)"
+    }
+  ]
 }

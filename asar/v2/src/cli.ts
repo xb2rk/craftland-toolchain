@@ -3,7 +3,7 @@ import { dirname, join, resolve } from "node:path";
 
 import { applyCatalog } from "./apply";
 import { loadCatalog, selectActive, validateCatalog } from "./catalog";
-import { diagnose } from "./diagnose";
+import { diagnose, rebaseDiff } from "./diagnose";
 import { buildReport, evaluateGates } from "./gates";
 import { openStock, buildCandidate } from "./stock";
 
@@ -152,7 +152,10 @@ export function run(argv: readonly string[], io: CliIO = DEFAULT_IO): number {
       if (!stock || !catalogDir) throw new Error(`${command} requires --stock and --catalog`);
       const catalog = loadCatalog(catalogDir);
       const index = openStock(stock);
-      const results = diagnose(catalog, index);
+      const results = diagnose(catalog, index, {
+        repoRoot: process.cwd(),
+        runtimeDir: runtimeDir(),
+      });
       for (const d of results) {
         io.stdout(
           `${d.status} ${d.specId}#${d.patchId} leaf=${d.leaf ?? "-"} matches=${d.matches} offsets=[${d.offsets.join(",")}] ${d.message}`,
@@ -164,14 +167,26 @@ export function run(argv: readonly string[], io: CliIO = DEFAULT_IO): number {
       }, {});
       io.stdout(`diagnose: ${JSON.stringify(counts)} baseline=${index.baselineId}`);
       const out = flagStr(flags, "out");
+      if (command === "rebase") {
+        const diff = {
+          baselineId: index.baselineId,
+          stockSha256: index.stockSha256,
+          counts,
+          ...rebaseDiff(catalog, results),
+        };
+        if (out && !flagBool(flags, "dry-run")) {
+          writeAtomic(out, `${JSON.stringify(diff, null, 2)}\n`);
+        }
+        io.stdout(`rebase: ${diff.changes.length} change(s) proposed (catalog not modified)`);
+        return 0;
+      }
       if (out) {
         writeAtomic(
           out,
           `${JSON.stringify({ baselineId: index.baselineId, stockSha256: index.stockSha256, counts, results }, null, 2)}\n`,
         );
       }
-      const broken = results.filter((d) => d.status === "BROKEN").length;
-      return broken > 0 && flagBool(flags, "strict") ? 1 : 0;
+      return results.some((d) => d.status !== "MATCH") ? 1 : 0;
     }
 
     if (command === "build" || command === "verify") {
@@ -192,6 +207,15 @@ export function run(argv: readonly string[], io: CliIO = DEFAULT_IO): number {
       const exclude = new Set(flags.multi.get("exclude") ?? []);
       const ids = only.length > 0 ? only.filter((id) => !exclude.has(id)) : undefined;
       const { selected } = selectActive(catalog, ids);
+      if (
+        catalog.specs.some((s) => s.id === "publish-route") &&
+        !selected.some((s) => s.id === "publish-route") &&
+        !flagBool(flags, "allow-unlabeled-publish")
+      ) {
+        throw new Error(
+          "selection does not include 'publish-route'; Studio Build/Publish would reach the compiler wrapper unlabeled (pass --allow-unlabeled-publish to override deliberately)",
+        );
+      }
       const index = openStock(stock);
       const result = applyCatalog(index, selected, {
         repoRoot: process.cwd(),
@@ -213,8 +237,11 @@ export function run(argv: readonly string[], io: CliIO = DEFAULT_IO): number {
       io.stdout(`problems: ${problems.length}`);
       const reportPath = flagStr(flags, "report");
       if (reportPath) writeAtomic(reportPath, `${JSON.stringify(report, null, 2)}\n`);
-      const strict = flagBool(flags, "strict");
-      if (result.errors.length > 0 || (strict && problems.length > 0)) {
+      // Problems already include apply errors (post-disposition), so a
+      // disposition-covered duplicate does not block, but any unsuppressed
+      // problem refuses the candidate with or without --strict.
+      void flagBool(flags, "strict");
+      if (problems.length > 0) {
         io.stderr(
           `asar-v2: refusing to build (${result.errors.length} apply error(s), ${problems.length} problem(s))`,
         );

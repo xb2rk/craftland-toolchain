@@ -15,18 +15,58 @@ function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+const CAPTURE_KEYWORDS = new Set([
+  "this",
+  "return",
+  "const",
+  "let",
+  "var",
+  "new",
+  "typeof",
+  "void",
+  "if",
+  "else",
+  "for",
+  "while",
+  "function",
+  "class",
+  "await",
+  "async",
+  "yield",
+  "delete",
+  "in",
+  "of",
+  "instanceof",
+  "switch",
+  "case",
+  "break",
+  "continue",
+  "try",
+  "catch",
+  "finally",
+  "throw",
+  "null",
+  "true",
+  "false",
+  "undefined",
+]);
+
 export function templateToRegex(template: string): { regex: RegExp; names: string[] } {
   const names: string[] = [];
   let pattern = "";
   let last = 0;
-  const re = /\$v(\d+)/g;
+  const re = /\$([vx])(\d+)/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(template)) !== null) {
     pattern += escapeRegExp(template.slice(last, m.index));
-    const name = `v${m[1]}`;
+    const name = `${m[1]}${m[2]}`;
     if (!names.includes(name)) {
       names.push(name);
-      pattern += `(?<${name}>[A-Za-z_$][A-Za-z0-9_$]*)`;
+      // $v = identifier capture; $x = word-token capture (e.g. CSS data-v hash).
+      pattern +=
+        m[1] === "v"
+          ? `(?<${name}>[A-Za-z_$][A-Za-z0-9_$]*)`
+          : `(?<${name}>[A-Za-z0-9_$][A-Za-z0-9_$-]*)`;
     } else {
       pattern += `\\k<${name}>`;
     }
@@ -37,7 +77,10 @@ export function templateToRegex(template: string): { regex: RegExp; names: strin
 }
 
 export function renderTemplate(replace: string, captures: Record<string, string>): string {
-  return replace.replace(/\$v(\d+)/g, (tok, n: string) => captures[`v${n}`] ?? tok);
+  return replace.replace(
+    /\$([vx])(\d+)/g,
+    (tok, kind: string, n: string) => captures[`${kind}${n}`] ?? tok,
+  );
 }
 
 function findMethodSpan(text: string, leaf: string, name: string): [number, number] | undefined {
@@ -81,14 +124,17 @@ export function scopeWindow(text: string, leaf: string, scope?: ScopeV2): [numbe
   let end = text.length;
   if (!scope) return [start, end];
   const methodSpan = scope.method ? findMethodSpan(text, leaf, scope.method) : undefined;
+  if (scope.method && !methodSpan) return [0, 0]; // fail closed: renamed method must not widen scope
   if (methodSpan) {
     [start, end] = methodSpan;
   } else if (scope.property) {
     const span = findMethodSpan(text, leaf, scope.property);
-    if (span) [start, end] = span;
+    if (!span) return [0, 0];
+    [start, end] = span;
   }
   if (scope.moduleId !== undefined) {
     const idx = text.search(new RegExp(`(?<![0-9])${scope.moduleId}:(?=[(])`));
+    if (idx < 0) return [0, 0]; // fail closed on missing module id
     if (idx >= 0) {
       start = Math.max(start, idx);
       const rest = text.slice(idx + 1);
@@ -119,11 +165,14 @@ export function findAnchorsInText(
   const [wStart, wEnd] = scopeWindow(text, leaf, patch.scope);
   const window = text.slice(wStart, wEnd);
   const matches: AnchorMatch[] = [];
-  if (template.includes("$v")) {
+  if (/\$[vx]\d+/.test(template)) {
     const { regex, names } = templateToRegex(template);
     for (const m of window.matchAll(regex)) {
       const captures: Record<string, string> = {};
       for (const name of names) captures[name] = m.groups?.[name] ?? "";
+      if (Object.entries(captures).some(([k, v]) => k.startsWith("v") && CAPTURE_KEYWORDS.has(v))) {
+        continue; // identifier capture landed on a keyword: not a real site
+      }
       const offset = wStart + (m.index ?? 0);
       matches.push({
         leaf,
