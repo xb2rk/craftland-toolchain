@@ -14,6 +14,12 @@ import (
 const (
 	OpGetLocalVarByIndex   uint64 = 95
 	OpArithmetic           uint64 = 1061
+	OpCompare              uint64 = 1060
+	OpNot                  uint64 = 1065
+	OpProcessCtlIf         uint64 = 1001
+	OpProcessCtlWhile      uint64 = 1007
+	OpProcessCtlBreak      uint64 = 1004
+	OpProcessCtlContinue   uint64 = 1005
 	OpProcessCtlReturn     uint64 = 1006
 	OpCodeBlock            uint64 = 1011
 	OpInvokeGraphFunc      uint64 = 1012
@@ -150,6 +156,14 @@ func (e *Emitter) buildFunc(graphName string, fn *ir.Func, fieldSpan map[ir.Slot
 			if ex != nil {
 				m.Fields[5] = append(m.Fields[5], compwire.M(ex))
 			}
+		case *ir.IfInstr:
+			m.Fields[5] = append(m.Fields[5], compwire.M(e.buildIf(graphName, fn.Name, n, fieldSpan, localSpan)))
+		case *ir.WhileInstr:
+			m.Fields[5] = append(m.Fields[5], compwire.M(e.buildWhile(graphName, fn.Name, n, fieldSpan, localSpan)))
+		case *ir.BreakInstr:
+			m.Fields[5] = append(m.Fields[5], compwire.M(e.buildSimpleStmt(n.Span, "Invoke ProcessCtlBreak", OpProcessCtlBreak)))
+		case *ir.ContinueInstr:
+			m.Fields[5] = append(m.Fields[5], compwire.M(e.buildSimpleStmt(n.Span, "Invoke ProcessCtlContinue", OpProcessCtlContinue)))
 		}
 	}
 
@@ -348,40 +362,160 @@ func (e *Emitter) buildValueExpr(graphName, fnName string, v ir.Value, fieldSpan
 		m := e.buildBinary(graphName, fnName, v.Binary, fieldSpan, localSpan)
 		if v.Span != "" { m.SetStr(1, v.Span) }
 		return m
+	case ir.ValueUnary:
+		m := e.buildUnary(graphName, fnName, v.Unary, fieldSpan, localSpan)
+		if v.Span != "" { m.SetStr(1, v.Span) }
+		return m
+	case ir.ValueBool:
+		m := compwire.NewMsg("FuncCaller")
+		m.SetStr(2, "Literal")
+		pm := compwire.NewMsg("VarValue")
+		if v.Bool { pm.SetVar(4, 1) } else { pm.SetVar(4, 0) }
+		m.Fields[4] = append(m.Fields[4], compwire.M(pm))
+		return m
+	case ir.ValueNil, ir.ValueNone:
+		return unknownExpr()
 	default:
 		return unknownExpr()
 	}
 }
 
 func (e *Emitter) buildBinary(graphName, fnName string, b *ir.BinaryValue, fieldSpan map[ir.SlotID]string, localSpan map[ir.SlotID]string) *compwire.Msg {
+	opcode, name, sel, retType := binarySpec(b.Op)
 	m := compwire.NewMsg("FuncCaller")
 	m.SetStr(1, fmt.Sprintf("./Assets/%s.fcg:func:%s:bin", graphName, fnName))
-	m.SetStr(2, "Invoke Arithmetic")
-	m.SetVar(3, OpArithmetic)
+	m.SetStr(2, name)
+	m.SetVar(3, opcode)
 	left := e.buildOperand(b.Left, graphName, fnName, fieldSpan, localSpan)
 	m.Fields[4] = append(m.Fields[4], compwire.M(left))
 	right := e.buildOperand(b.Right, graphName, fnName, fieldSpan, localSpan)
 	m.Fields[4] = append(m.Fields[4], compwire.M(right))
-	sel := compwire.NewMsg("VarValue")
-	sel.SetVar(5, selectorForOp(b.Op))
-	m.Fields[4] = append(m.Fields[4], compwire.M(sel))
-	m.SetVar(9, TypeArithmetic)
+	selMsg := compwire.NewMsg("VarValue")
+	selMsg.SetVar(5, sel)
+	m.Fields[4] = append(m.Fields[4], compwire.M(selMsg))
+	m.SetVar(9, retType)
 	return m
 }
 
-func selectorForOp(op ir.BinaryOp) uint64 {
+// binarySpec maps a lowered binary op to (opcode, name, selector, retType).
+// Provenance: v1 bind/operators.go + opcodes.go (OpCompare=1060, OpArithmetic=1061).
+func binarySpec(op ir.BinaryOp) (uint64, string, uint64, uint64) {
 	switch op {
 	case ir.OpAdd:
-		return 1
+		return OpArithmetic, "Invoke Arithmetic", 1, TypeArithmetic
 	case ir.OpSub:
-		return 2
+		return OpArithmetic, "Invoke Arithmetic", 2, TypeArithmetic
 	case ir.OpMul:
-		return 3
+		return OpArithmetic, "Invoke Arithmetic", 3, TypeArithmetic
 	case ir.OpDiv:
-		return 4
+		return OpArithmetic, "Invoke Arithmetic", 4, TypeArithmetic
+	case ir.OpLt:
+		return OpCompare, "Invoke Compare", 1, 4
+	case ir.OpLe:
+		return OpCompare, "Invoke Compare", 2, 4
+	case ir.OpGe:
+		return OpCompare, "Invoke Compare", 3, 4
+	case ir.OpGt:
+		return OpCompare, "Invoke Compare", 4, 4
+	case ir.OpEq:
+		return OpCompare, "Invoke Compare", 5, 4
+	case ir.OpNe:
+		return OpCompare, "Invoke Compare", 6, 4
+	case ir.OpAnd:
+		return OpCompare, "Invoke Compare", 7, 4
+	case ir.OpOr:
+		return OpCompare, "Invoke Compare", 8, 4
 	default:
-		return 1
+		return OpArithmetic, "Invoke Arithmetic", 1, TypeArithmetic
 	}
+}
+
+
+func (e *Emitter) buildSimpleStmt(span, name string, op uint64) *compwire.Msg {
+	m := compwire.NewMsg("FuncCaller")
+	if span != "" { m.SetStr(1, span) }
+	m.SetStr(2, name)
+	m.SetVar(3, op)
+	m.SetVar(9, RetSub)
+	return m
+}
+
+func (e *Emitter) buildCodeBlock(graphName, fnName string, body []ir.Instr, fieldSpan map[ir.SlotID]string, localSpan map[ir.SlotID]string) *compwire.Msg {
+	b := compwire.NewMsg("FuncCaller")
+	b.SetStr(2, "CodeBlock")
+	b.SetVar(3, OpCodeBlock)
+	for _, ins := range body {
+		switch n := ins.(type) {
+		case *ir.ReturnInstr:
+			b.Fields[5] = append(b.Fields[5], compwire.M(e.buildReturn(graphName, fnName, n, fieldSpan, localSpan)))
+		case *ir.AssignInstr:
+			if as := e.buildAssign(graphName, &ir.Func{Name: fnName}, n, fieldSpan, localSpan); as != nil {
+				b.Fields[5] = append(b.Fields[5], compwire.M(as))
+			}
+		case *ir.LocalDeclInstr:
+			if n.Span != "" { localSpan[n.Slot] = n.Span }
+			b.Fields[5] = append(b.Fields[5], compwire.M(e.buildLocalDecl(graphName, fnName, n, fieldSpan, localSpan)))
+		case *ir.ExprInstr:
+			if ex := e.buildExprStmt(graphName, fnName, n, fieldSpan, localSpan); ex != nil {
+				b.Fields[5] = append(b.Fields[5], compwire.M(ex))
+			}
+		case *ir.IfInstr:
+			b.Fields[5] = append(b.Fields[5], compwire.M(e.buildIf(graphName, fnName, n, fieldSpan, localSpan)))
+		case *ir.WhileInstr:
+			b.Fields[5] = append(b.Fields[5], compwire.M(e.buildWhile(graphName, fnName, n, fieldSpan, localSpan)))
+		case *ir.BreakInstr:
+			b.Fields[5] = append(b.Fields[5], compwire.M(e.buildSimpleStmt(n.Span, "Invoke ProcessCtlBreak", OpProcessCtlBreak)))
+		case *ir.ContinueInstr:
+			b.Fields[5] = append(b.Fields[5], compwire.M(e.buildSimpleStmt(n.Span, "Invoke ProcessCtlContinue", OpProcessCtlContinue)))
+		}
+	}
+	return b
+}
+
+func (e *Emitter) buildIf(graphName, fnName string, n *ir.IfInstr, fieldSpan map[ir.SlotID]string, localSpan map[ir.SlotID]string) *compwire.Msg {
+	m := compwire.NewMsg("FuncCaller")
+	if n.Span != "" { m.SetStr(1, n.Span) }
+	m.SetStr(2, "Invoke ProcessCtlIf")
+	m.SetVar(3, OpProcessCtlIf)
+	cond := e.buildOperand(n.Cond, graphName, fnName, fieldSpan, localSpan)
+	m.Fields[4] = append(m.Fields[4], compwire.M(cond))
+	thenB := e.buildCodeBlock(graphName, fnName, n.Then, fieldSpan, localSpan)
+	m.Fields[5] = append(m.Fields[5], compwire.M(thenB))
+	if len(n.Else) > 0 {
+		elseB := e.buildCodeBlock(graphName, fnName, n.Else, fieldSpan, localSpan)
+		m.Fields[5] = append(m.Fields[5], compwire.M(elseB))
+	}
+	m.SetVar(9, RetSub)
+	return m
+}
+
+func (e *Emitter) buildWhile(graphName, fnName string, n *ir.WhileInstr, fieldSpan map[ir.SlotID]string, localSpan map[ir.SlotID]string) *compwire.Msg {
+	m := compwire.NewMsg("FuncCaller")
+	if n.Span != "" { m.SetStr(1, n.Span) }
+	m.SetStr(2, "Invoke ProcessCtlWhile")
+	m.SetVar(3, OpProcessCtlWhile)
+	cond := e.buildOperand(n.Cond, graphName, fnName, fieldSpan, localSpan)
+	m.Fields[4] = append(m.Fields[4], compwire.M(cond))
+	body := e.buildCodeBlock(graphName, fnName, n.Body, fieldSpan, localSpan)
+	m.Fields[5] = append(m.Fields[5], compwire.M(body))
+	m.SetVar(9, RetSub)
+	return m
+}
+func (e *Emitter) buildUnary(graphName, fnName string, u *ir.UnaryValue, fieldSpan map[ir.SlotID]string, localSpan map[ir.SlotID]string) *compwire.Msg {
+	m := compwire.NewMsg("FuncCaller")
+	m.SetStr(1, fmt.Sprintf("./Assets/%s.fcg:func:%s:unary", graphName, fnName))
+	switch u.Op {
+	case ir.OpNot:
+		m.SetStr(2, "Invoke Not")
+		m.SetVar(3, OpNot)
+	default:
+		// Unary minus etc: fallback to arithmetic-like shape not yet confirmed.
+		m.SetStr(2, "Invoke Arithmetic")
+		m.SetVar(3, OpArithmetic)
+	}
+	x := e.buildOperand(u.X, graphName, fnName, fieldSpan, localSpan)
+	m.Fields[4] = append(m.Fields[4], compwire.M(x))
+	return m
 }
 
 func (e *Emitter) buildCall(graphName, fnName string, c *ir.CallValue, fieldSpan map[ir.SlotID]string, localSpan map[ir.SlotID]string, callSpan string) *compwire.Msg {

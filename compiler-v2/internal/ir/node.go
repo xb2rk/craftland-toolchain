@@ -28,7 +28,13 @@ const (
 	KindIntLit
 	KindStringLit
 	KindBoolLit
+	KindNilLit
 	KindBinaryExpr
+	KindUnaryExpr
+	KindIfStmt
+	KindWhileStmt
+	KindBreakStmt
+	KindContinueStmt
 	KindTypeName
 )
 
@@ -74,8 +80,20 @@ func (k Kind) String() string {
 		return "StringLit"
 	case KindBoolLit:
 		return "BoolLit"
+	case KindNilLit:
+		return "NilLit"
 	case KindBinaryExpr:
 		return "BinaryExpr"
+	case KindUnaryExpr:
+		return "UnaryExpr"
+	case KindIfStmt:
+		return "IfStmt"
+	case KindWhileStmt:
+		return "WhileStmt"
+	case KindBreakStmt:
+		return "BreakStmt"
+	case KindContinueStmt:
+		return "ContinueStmt"
 	case KindTypeName:
 		return "TypeName"
 	default:
@@ -285,6 +303,42 @@ type BoolLit struct {
 }
 
 func (*BoolLit) exprNode() {}
+
+// NilLit is nil.
+type NilLit struct { base; TypeID TypeID }
+func (*NilLit) exprNode() {}
+
+// UnaryExpr represents: Op X
+type UnaryExpr struct {
+	base
+	Op     string
+	X      Expr
+	TypeID TypeID
+}
+func (*UnaryExpr) exprNode() {}
+
+// IfStmt represents: if (cond) { ... } else { ... }
+type IfStmt struct {
+	base
+	Cond Expr
+	Then *Block
+	Else *Block
+}
+func (*IfStmt) stmtNode() {}
+
+// WhileStmt represents: while (cond) { ... }
+type WhileStmt struct {
+	base
+	Cond Expr
+	Body *Block
+}
+func (*WhileStmt) stmtNode() {}
+
+type BreakStmt struct { base }
+func (*BreakStmt) stmtNode() {}
+
+type ContinueStmt struct { base }
+func (*ContinueStmt) stmtNode() {}
 
 // BinaryExpr represents: Left Op Right
 type BinaryExpr struct {

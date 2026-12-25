@@ -58,6 +58,7 @@ const (
 	ValueNameRef // reference to a slot/symbol by name+slot (resolved)
 	ValueCall
 	ValueBinary
+	ValueUnary
 	ValueNil
 )
 
@@ -68,6 +69,14 @@ const (
 	OpSub BinaryOp = "-"
 	OpMul BinaryOp = "*"
 	OpDiv BinaryOp = "/"
+	OpEq  BinaryOp = "=="
+	OpNe  BinaryOp = "!="
+	OpLt  BinaryOp = "<"
+	OpLe  BinaryOp = "<="
+	OpGt  BinaryOp = ">"
+	OpGe  BinaryOp = ">="
+	OpAnd BinaryOp = "&&"
+	OpOr  BinaryOp = "||"
 )
 
 type CallTargetKind uint8
@@ -96,6 +105,7 @@ type Value struct {
 	RefName string
 	Call    *CallValue
 	Binary  *BinaryValue
+	Unary   *UnaryValue
 	Span    string
 }
 
@@ -112,6 +122,18 @@ type BinaryValue struct {
 	Type  TypeID
 }
 
+type UnaryOp string
+
+const (
+	OpNot UnaryOp = "!"
+	OpNeg UnaryOp = "-"
+)
+
+type UnaryValue struct {
+	Op UnaryOp
+	X  Value
+}
+
 // Instr is a sealed lowered instruction.
 type Instr interface {
 	instrKind() InstrKind
@@ -126,6 +148,10 @@ const (
 	InstrAssign
 	InstrExpr
 	InstrLocalDecl
+	InstrIf
+	InstrWhile
+	InstrBreak
+	InstrContinue
 )
 
 func (k InstrKind) String() string {
@@ -138,6 +164,14 @@ func (k InstrKind) String() string {
 		return "Expr"
 	case InstrLocalDecl:
 		return "LocalDecl"
+	case InstrIf:
+		return "If"
+	case InstrWhile:
+		return "While"
+	case InstrBreak:
+		return "Break"
+	case InstrContinue:
+		return "Continue"
 	default:
 		return "Instr(?)"
 	}
@@ -180,3 +214,21 @@ type LocalDeclInstr struct {
 	Init     *Value
 	Span     string
 }
+
+type IfInstr struct {
+	instrBase
+	Cond Value
+	Then []Instr
+	Else []Instr
+	Span string
+}
+
+type WhileInstr struct {
+	instrBase
+	Cond Value
+	Body []Instr
+	Span string
+}
+
+type BreakInstr struct { instrBase; Span string }
+type ContinueInstr struct { instrBase; Span string }

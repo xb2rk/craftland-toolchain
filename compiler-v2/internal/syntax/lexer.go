@@ -84,7 +84,17 @@ func (l *Lexer) Next() Token {
 		if l.match('=') {
 			return Token{Kind: TokBangEq, Text: "!=", Pos: startPos}
 		}
-		return Token{Kind: TokError, Text: "!", Pos: startPos}
+		return Token{Kind: TokBang, Text: "!", Pos: startPos}
+	case '<':
+		if l.match('=') {
+			return Token{Kind: TokLe, Text: "<=", Pos: startPos}
+		}
+		return Token{Kind: TokLt, Text: "<", Pos: startPos}
+	case '>':
+		if l.match('=') {
+			return Token{Kind: TokGe, Text: ">=", Pos: startPos}
+		}
+		return Token{Kind: TokGt, Text: ">", Pos: startPos}
 	default:
 		return Token{Kind: TokError, Text: string(ch), Pos: startPos}
 	}

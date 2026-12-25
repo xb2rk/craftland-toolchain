@@ -25,6 +25,11 @@ const (
 	TokEq     // =
 	TokEqEq   // ==
 	TokBangEq // !=
+	TokBang   // !
+	TokLt     // <
+	TokLe     // <=
+	TokGt     // >
+	TokGe     // >=
 	TokPlus   // +
 	TokMinus  // -
 	TokStar   // *
@@ -42,6 +47,12 @@ const (
 	TokReturn
 	TokTrue
 	TokFalse
+	TokNil
+	TokIf
+	TokElse
+	TokWhile
+	TokBreak
+	TokContinue
 )
 
 func (k TokenKind) String() string {
@@ -76,6 +87,16 @@ func (k TokenKind) String() string {
 		return "=="
 	case TokBangEq:
 		return "!="
+	case TokBang:
+		return "!"
+	case TokLt:
+		return "<"
+	case TokLe:
+		return "<="
+	case TokGt:
+		return ">"
+	case TokGe:
+		return ">="
 	case TokPlus:
 		return "+"
 	case TokMinus:
@@ -104,6 +125,18 @@ func (k TokenKind) String() string {
 		return "true"
 	case TokFalse:
 		return "false"
+	case TokNil:
+		return "nil"
+	case TokIf:
+		return "if"
+	case TokElse:
+		return "else"
+	case TokWhile:
+		return "while"
+	case TokBreak:
+		return "break"
+	case TokContinue:
+		return "continue"
 	default:
 		return "token(?)"
 	}
@@ -132,4 +165,10 @@ var keywords = map[string]TokenKind{
 	"return": TokReturn,
 	"true":   TokTrue,
 	"false":  TokFalse,
+	"nil":      TokNil,
+	"if":       TokIf,
+	"else":     TokElse,
+	"while":    TokWhile,
+	"break":    TokBreak,
+	"continue": TokContinue,
 }

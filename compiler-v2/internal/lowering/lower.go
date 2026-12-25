@@ -251,6 +251,34 @@ func (l *lowerer) lowerStmt(s ir.Stmt) []ir.Instr {
 		ei.K = ir.InstrExpr
 		return []ir.Instr{ei}
 
+	case *ir.IfStmt:
+		cond := l.lowerExpr(n.Cond)
+		var thenInstrs, elseInstrs []ir.Instr
+		if n.Then != nil {
+			for _, st := range n.Then.Stmts { thenInstrs = append(thenInstrs, l.lowerStmt(st)...) }
+		}
+		if n.Else != nil {
+			for _, st := range n.Else.Stmts { elseInstrs = append(elseInstrs, l.lowerStmt(st)...) }
+		}
+		ii := &ir.IfInstr{Cond: cond, Then: thenInstrs, Else: elseInstrs, Span: l.span(n.Span)}
+		ii.K = ir.InstrIf
+		return []ir.Instr{ii}
+
+	case *ir.WhileStmt:
+		cond := l.lowerExpr(n.Cond)
+		var body []ir.Instr
+		if n.Body != nil {
+			for _, st := range n.Body.Stmts { body = append(body, l.lowerStmt(st)...) }
+		}
+		wi := &ir.WhileInstr{Cond: cond, Body: body, Span: l.span(n.Span)}
+		wi.K = ir.InstrWhile
+		return []ir.Instr{wi}
+
+	case *ir.BreakStmt:
+		bi := &ir.BreakInstr{Span: l.span(n.Span)}; bi.K = ir.InstrBreak; return []ir.Instr{bi}
+	case *ir.ContinueStmt:
+		ci := &ir.ContinueInstr{Span: l.span(n.Span)}; ci.K = ir.InstrContinue; return []ir.Instr{ci}
+
 	default:
 		l.errorf(s.NodeSpan(), diag.CodeUnsupported, "lowering: unsupported statement %s", s.NodeKind())
 		return nil
@@ -283,6 +311,9 @@ func (l *lowerer) lowerExpr(e ir.Expr) ir.Value {
 	case *ir.BoolLit:
 		return ir.Value{Kind: ir.ValueBool, Bool: n.Value}
 
+	case *ir.NilLit:
+		return ir.Value{Kind: ir.ValueNil, Span: l.span(n.Span)}
+
 	case *ir.StringLit:
 		return ir.Value{Kind: ir.ValueString, String: n.Value}
 
@@ -297,6 +328,10 @@ func (l *lowerer) lowerExpr(e ir.Expr) ir.Value {
 		left := l.lowerExpr(n.Left)
 		right := l.lowerExpr(n.Right)
 		return ir.Value{Kind: ir.ValueBinary, Binary: &ir.BinaryValue{Op: ir.BinaryOp(n.Op), Left: left, Right: right}, Span: l.span(n.Span)}
+
+	case *ir.UnaryExpr:
+		x := l.lowerExpr(n.X)
+		return ir.Value{Kind: ir.ValueUnary, Unary: &ir.UnaryValue{Op: ir.UnaryOp(n.Op), X: x}, Span: l.span(n.Span)}
 
 	case *ir.CallExpr:
 		return l.lowerCall(n)

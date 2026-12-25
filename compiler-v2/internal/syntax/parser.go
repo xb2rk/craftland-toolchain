@@ -266,9 +266,49 @@ func (p *Parser) parseStmt() ir.Stmt {
 		return p.parseVarDecl()
 	case p.is(TokReturn):
 		return p.parseReturnStmt()
+	case p.is(TokIf):
+		return p.parseIfStmt()
+	case p.is(TokWhile):
+		return p.parseWhileStmt()
+	case p.is(TokBreak):
+		tok := p.advance()
+		n := &ir.BreakStmt{}; n.Kind = ir.KindBreakStmt; n.Span = tok.Pos; return n
+	case p.is(TokContinue):
+		tok := p.advance()
+		n := &ir.ContinueStmt{}; n.Kind = ir.KindContinueStmt; n.Span = tok.Pos; return n
 	default:
 		return p.parseAssignOrExprStmt()
 	}
+}
+
+func (p *Parser) parseIfStmt() *ir.IfStmt {
+	start := p.expect(TokIf, "if").Pos
+	cond := p.parseExpr()
+	thenBlk := p.parseBlock()
+	n := &ir.IfStmt{Cond: cond, Then: thenBlk}
+	n.Kind = ir.KindIfStmt
+	n.Span = start
+	if p.match(TokElse) {
+		if p.is(TokIf) {
+			// else if -> nest
+			b := &ir.Block{}; b.Kind = ir.KindBlock; b.Span = p.current().Pos
+			b.Stmts = append(b.Stmts, p.parseIfStmt())
+			n.Else = b
+		} else {
+			n.Else = p.parseBlock()
+		}
+	}
+	return n
+}
+
+func (p *Parser) parseWhileStmt() *ir.WhileStmt {
+	start := p.expect(TokWhile, "while").Pos
+	cond := p.parseExpr()
+	body := p.parseBlock()
+	n := &ir.WhileStmt{Cond: cond, Body: body}
+	n.Kind = ir.KindWhileStmt
+	n.Span = start
+	return n
 }
 
 func (p *Parser) parseVarDecl() *ir.VarDecl {
@@ -325,8 +365,21 @@ func (p *Parser) parseAssignOrExprStmt() ir.Stmt {
 func (p *Parser) parseExpr() ir.Expr { return p.parseEquality() }
 
 func (p *Parser) parseEquality() ir.Expr {
-	expr := p.parseAdditive()
+	expr := p.parseRelational()
 	for p.is(TokEqEq) || p.is(TokBangEq) {
+		op := p.advance()
+		right := p.parseRelational()
+		e := &ir.BinaryExpr{Op: op.Text, Left: expr, Right: right}
+		e.Kind = ir.KindBinaryExpr
+		e.Span = op.Pos
+		expr = e
+	}
+	return expr
+}
+
+func (p *Parser) parseRelational() ir.Expr {
+	expr := p.parseAdditive()
+	for p.is(TokLt) || p.is(TokLe) || p.is(TokGt) || p.is(TokGe) {
 		op := p.advance()
 		right := p.parseAdditive()
 		e := &ir.BinaryExpr{Op: op.Text, Left: expr, Right: right}
@@ -351,16 +404,28 @@ func (p *Parser) parseAdditive() ir.Expr {
 }
 
 func (p *Parser) parseMultiplicative() ir.Expr {
-	expr := p.parsePostfix()
+	expr := p.parseUnary()
 	for p.is(TokStar) {
 		op := p.advance()
-		right := p.parsePostfix()
+		right := p.parseUnary()
 		e := &ir.BinaryExpr{Op: op.Text, Left: expr, Right: right}
 		e.Kind = ir.KindBinaryExpr
 		e.Span = op.Pos
 		expr = e
 	}
 	return expr
+}
+
+func (p *Parser) parseUnary() ir.Expr {
+	if p.is(TokBang) || p.is(TokMinus) {
+		op := p.advance()
+		x := p.parseUnary()
+		e := &ir.UnaryExpr{Op: op.Text, X: x}
+		e.Kind = ir.KindUnaryExpr
+		e.Span = op.Pos
+		return e
+	}
+	return p.parsePostfix()
 }
 
 func (p *Parser) parsePostfix() ir.Expr {
@@ -438,6 +503,12 @@ func (p *Parser) parsePrimary() ir.Expr {
 		n.Kind = ir.KindBoolLit
 		n.Span = tok.Pos
 		return n
+	case TokNil:
+		p.advance()
+		n := &ir.NilLit{}
+		n.Kind = ir.KindNilLit
+		n.Span = tok.Pos
+		return n
 	case TokLParen:
 		p.advance()
 		expr := p.parseExpr()
@@ -509,7 +580,7 @@ func (p *Parser) errorAt(pos diag.Pos, code diag.Code, msg string) {
 
 func (p *Parser) canStartExpr() bool {
 	switch p.current().Kind {
-	case TokIdent, TokInt, TokString, TokTrue, TokFalse, TokLParen:
+	case TokIdent, TokInt, TokString, TokTrue, TokFalse, TokNil, TokLParen, TokBang, TokMinus:
 		return true
 	default:
 		return false
@@ -518,7 +589,7 @@ func (p *Parser) canStartExpr() bool {
 
 func (p *Parser) isStmtKeyword() bool {
 	switch p.current().Kind {
-	case TokVar, TokReturn, TokFunc, TokGraph, TokStatic, TokImport:
+	case TokVar, TokReturn, TokFunc, TokGraph, TokStatic, TokImport, TokIf, TokElse, TokWhile, TokBreak, TokContinue:
 		return true
 	default:
 		return false
