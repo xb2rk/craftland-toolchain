@@ -53,7 +53,10 @@ export function computeChunkMap(blobs: ReadonlyMap<string, Buffer>): Map<string,
 }
 
 export function computeEntryMap(blobs: ReadonlyMap<string, Buffer>): Map<string, string> {
-  const out = new Map<string, string>();
+  // Collect every (stem -> leaf) candidate with provenance. A stem resolves
+  // fail-closed: the candidate from its own HTML file wins; otherwise all
+  // HTML files must agree on one leaf. Ambiguity is an error, never a guess.
+  const candidates = new Map<string, Array<{ leaf: string; fromOwnHtml: boolean; html: string }>>();
   for (const key of [...blobs.keys()].filter((k) => k.endsWith(".html")).sort()) {
     const text = blobs.get(key)?.toString("utf8") ?? "";
     const stemFromFile = key
@@ -64,12 +67,31 @@ export function computeEntryMap(blobs: ReadonlyMap<string, Buffer>): Map<string,
       const stem = match[1]!;
       const leaf = `js/${stem}.${match[2]!}.js`;
       if (!blobs.has(leaf)) continue;
-      // The HTML file stem is the canonical entry name; its own entry script
-      // wins over shared chunk scripts that appear in many HTML files.
-      if (stem === stemFromFile || !out.has(stem)) {
-        out.set(stem, leaf);
-      }
+      const list = candidates.get(stem) ?? [];
+      list.push({ leaf, fromOwnHtml: stem === stemFromFile, html: key });
+      candidates.set(stem, list);
     }
+  }
+  const out = new Map<string, string>();
+  for (const [stem, list] of [...candidates.entries()].sort()) {
+    const own = list.filter((c) => c.fromOwnHtml);
+    const distinct = new Set(list.map((c) => c.leaf));
+    if (own.length > 0) {
+      const ownLeaves = new Set(own.map((c) => c.leaf));
+      if (ownLeaves.size !== 1) {
+        throw new Error(
+          `ambiguous entry "${stem}": own HTML references ${[...ownLeaves].join(", ")}`,
+        );
+      }
+      out.set(stem, [...ownLeaves][0]!);
+      continue;
+    }
+    if (distinct.size !== 1) {
+      throw new Error(
+        `ambiguous entry "${stem}": referenced as ${[...distinct].join(", ")} by ${list.map((c) => c.html).join(", ")}`,
+      );
+    }
+    out.set(stem, [...distinct][0]!);
   }
   return out;
 }

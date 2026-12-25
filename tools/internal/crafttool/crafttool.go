@@ -336,7 +336,39 @@ func checkAsarGates(root string, stdout, stderr io.Writer) error {
 	if err := run("node", asarDir, stdout, stderr, "dist/src/cli.js", "catalog", "validate", "catalog"); err != nil {
 		return fmt.Errorf("asar-v2 catalog validate failed: %w", err)
 	}
+	// Stock gate: when a frozen/live stock is discoverable, the whole
+	// catalog must apply cleanly under --strict. Without any stock (CI),
+	// this degrades to a loud skip rather than a silent pass.
+	stock := findAsarStock(root)
+	if stock == "" {
+		fmt.Fprintln(stdout, "[verify] asar-v2 stock gate skipped: no stock found (set CRAFTLAND_STOCK_ASAR or restore evidence/v2/stock/app-32d0f0d4.asar)")
+		return nil
+	}
+	fmt.Fprintln(stdout, "[verify] asar-v2 stock strict verify")
+	if err := run("node", asarDir, stdout, stderr, "dist/src/cli.js", "verify", "--stock", stock, "--catalog", "catalog", "--strict"); err != nil {
+		return fmt.Errorf("asar-v2 stock strict verify failed (%s): %w", stock, err)
+	}
 	return nil
+}
+
+func findAsarStock(root string) string {
+	candidates := []string{}
+	if env := os.Getenv("CRAFTLAND_STOCK_ASAR"); env != "" {
+		candidates = append(candidates, env)
+	}
+	candidates = append(candidates, filepath.Join(root, "evidence", "v2", "stock", "app-32d0f0d4.asar"))
+	if local := os.Getenv("LOCALAPPDATA"); local != "" {
+		candidates = append(candidates, filepath.Join(local, "Programs", "Craftland Studio", "resources", "app.real.asar"))
+	}
+	if studio := os.Getenv("CRAFTLAND_STUDIO_DIR"); studio != "" {
+		candidates = append(candidates, filepath.Join(studio, "resources", "app.real.asar"))
+	}
+	for _, c := range candidates {
+		if st, err := os.Stat(c); err == nil && !st.IsDir() {
+			return c
+		}
+	}
+	return ""
 }
 
 func cmdBench(root string, args []string, stdout, stderr io.Writer) int {

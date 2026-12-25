@@ -4,7 +4,12 @@ Semantic, AST-anchored ASAR patch toolchain for Craftland Studio.
 
 - One Zod-validated catalog in `catalog/catalog.json` with baseline pins.
 - Semantic targets (`entry:`, `chunk:`, `symbol:`, `literal`, `leafPrefix`).
-- `oxc-parser` + `magic-string` anchor templates, fail-closed duplicates.
+- `oxc-parser` scope + `magic-string` application; `$v`/`$x` capture templates
+  on the high-risk anchors (publish chain, CSS hashes, renamed identifiers),
+  remaining literal finds proven identical across both frozen baselines.
+  Duplicates fail closed; a dupscan-lite gate covers exact-find copies in
+  other leaves via baseline-scoped dispositions. The v1 signature-span gate
+  is not ported (post-patch invariants cover the publish chain instead).
 - Frozen baseline stock `1.20.4825069` (evidence outside Git).
 
 See `docs/superpowers/specs/2026-12-25-asar-v2-design.md`.

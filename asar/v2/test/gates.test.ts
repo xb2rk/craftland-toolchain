@@ -86,13 +86,13 @@ test("assertContains invariant passes and fails appropriately", () => {
   );
 });
 
-test("publishLabelChain invariant requires FCC_BUILD_KIND chain literals", () => {
+test("publishLabelChain invariant requires AST call-chain proof", () => {
   const idx = setup("compile();");
-  const good = specWith(
-    "compile();",
-    "compile(fcBuildMode);GenerateEditorLib(fcMode);env={FCC_BUILD_KIND:fcMode};",
-    ["publishLabelChain"],
-  );
+  const goodCode =
+    "class X{async Export(e,t,fcMode='build'){await i.CompileForBuild(e,t,fcMode)}}" +
+    "class E{async CompileInternal(e=!1,t=!1,fcMode='editor'){try{await this.GenerateEditorLib(fcMode)}catch(b){}" +
+    "_={cwd:x,...(c?{env:{...process.env,FCC_BUILD_KIND:fcMode}}:{})};m=await this.CallCompiler(s,h,_,out)}}";
+  const good = specWith("compile();", goodCode, ["publishLabelChain"]);
   const goodRes = applyCatalog(idx, [good]);
   assert.equal(
     evaluateGates(catalogWith(good), idx, goodRes, [good]).filter((p) => p.code === "INVARIANT")
