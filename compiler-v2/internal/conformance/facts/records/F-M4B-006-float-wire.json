@@ -1,0 +1,9 @@
+{
+  "id": "F-M4B-006-float-wire",
+  "question": "Is stock float VarValue encoded as f32 or f64 on the wire?",
+  "method": "v1-proven-code+stock-oracle-compat",
+  "input": "v1 compiler wire encoder and v2 stock-oracle-passing fixtures (mini/enums/symbols).",
+  "tool": "source inspection: compiler/internal/compwire/value.go VarValueFloat (v1); v2 emit.go SetF32 field 6",
+  "evidence": "v1 compwire/value.go: \"VarValueFloat builds a float VarValue (field 6, little-endian float32)\". v2 emitter uses SetF32(6, float32(v.Float)) for VarValue and float literal paths; full supported live sweep (mini/enums/symbols) passes byte-identical.",
+  "conclusion": "RESOLVED: float VarValue wire is field 6 little-endian float32. v2 matches. Prior DEBT comment removed."
+}

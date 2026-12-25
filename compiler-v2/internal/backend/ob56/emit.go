@@ -696,14 +696,15 @@ func mapType(t ir.TypeID) uint64 {
 	return 0
 }
 
+// stockGraphIDPrefix observed constant across stock fixtures (F-M4A-003/F-M4B-002).
+// DEBT-M4B-003: semantic meaning not REA-confirmed; value is stock-observed.
+var stockGraphIDPrefix = []byte{0xBB, 0xAD, 0x73, 0xE0, 0x5C, 0x3D}
+
 func graphID(name string) string {
 	// Stock graph ID observed as base64url(prefix + "./Assets/<Name>.fcg").
-	// Prefix bytes observed constant across mini fixture (F-M4A-003 / F-M4B-002).
-	// DEBT-M4B-003: prefix meaning not REA-confirmed; confirm via REA+Ghidra.
-	prefix := []byte{0xBB, 0xAD, 0x73, 0xE0, 0x5C, 0x3D}
 	path := []byte("./Assets/" + name + ".fcg")
-	b := make([]byte, 0, len(prefix)+len(path))
-	b = append(b, prefix...)
+	b := make([]byte, 0, len(stockGraphIDPrefix)+len(path))
+	b = append(b, stockGraphIDPrefix...)
 	b = append(b, path...)
 	return base64URLEncode(b)
 }
@@ -742,9 +743,8 @@ func StockGraphID(name string) string { return graphID(name) }
 
 // StockGraphIDFromPath returns stock-observed ID for an explicit asset path.
 func StockGraphIDFromPath(path string) string {
-	prefix := []byte{0xBB, 0xAD, 0x73, 0xE0, 0x5C, 0x3D}
-	b := make([]byte, 0, len(prefix)+len(path))
-	b = append(b, prefix...)
+	b := make([]byte, 0, len(stockGraphIDPrefix)+len(path))
+	b = append(b, stockGraphIDPrefix...)
 	b = append(b, []byte(path)...)
 	return base64URLEncode(b)
 }

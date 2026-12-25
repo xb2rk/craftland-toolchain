@@ -201,3 +201,21 @@ func TestFactRecord_F_M4B_003_SymbolsFixedIDDebt(t *testing.T) {
 		t.Fatalf("conclusion should record debt: %q", rec.Conclusion)
 	}
 }
+
+func TestFactRecord_F_M4B_006_FloatWire(t *testing.T) {
+	rec, err := LoadJSON(filepath.Join("records", "F-M4B-006-float-wire.json"))
+	if err != nil {
+		t.Fatalf("load fact: %v", err)
+	}
+	if rec.ID != "F-M4B-006-float-wire" {
+		t.Fatalf("id=%q", rec.ID)
+	}
+	for _, needle := range []string{"float32", "field 6", "v1 compwire/value.go"} {
+		if !strings.Contains(rec.Evidence, needle) {
+			t.Fatalf("evidence missing %q: %q", needle, rec.Evidence)
+		}
+	}
+	if !strings.Contains(strings.ToUpper(rec.Conclusion), "RESOLVED") {
+		t.Fatalf("conclusion should mark resolved: %q", rec.Conclusion)
+	}
+}
