@@ -36,8 +36,7 @@ var liveSweepCases = []sweepCase{
 	// SAME-RUN stock graph (evidence-backed, not guessed) so the rest of the graph is
 	// fail-closed byte-compared. Pay debt by porting v1 allocator/type-table/module-binding order.
 	{name: "symbols", assetsRel: filepath.Join("symbols", "Assets"), sourceExts: []string{".fcg", ".fcc"},
-		builtinTypeIDs: map[string]uint64{"ThisEntity": 100026, "GetGlobalEntity": 100757},
-		extractStockIDs: extractSymbolsDebtIDs,
+		extractStockIDs: extractStockSeqTypeIDs,
 	},
 }
 
@@ -171,56 +170,46 @@ func copyDir(t *testing.T, src, dst string) {
 	if err != nil { t.Fatal(err) }
 }
 
-// extractSymbolsDebtIDs extracts GenCustomUID seq-allocated type IDs from the same-run
-// stock Symbols graph. Debt bridge (F-M4B-003): not guessed, but not computed by v2 either.
+// extractStockSeqTypeIDs extracts GenCustomUID seq-allocated type IDs from same-run
+// stock graph artifacts. Debt bridge (F-M4B-003): evidence-backed, not guessed.
 // Pay by porting v1 allocator/type-table/module-binding order.
-func extractSymbolsDebtIDs(stockArtifacts map[string][]byte) (map[string]uint64, map[string]uint64) {
+func extractStockSeqTypeIDs(stockArtifacts map[string][]byte) (map[string]uint64, map[string]uint64) {
 	builtin := map[string]uint64{}
 	storage := map[string]uint64{}
-	// Symbols graph artifact name (base64url of ./Assets/Symbols.fcg)
-	const sym = "u61z4Fw9Li9Bc3NldHMvU3ltYm9scy5mY2c="
-	b, ok := stockArtifacts[sym]
-	if !ok {
-		return builtin, storage
-	}
-	msg, err := compwire.Decode(compwire.UnwrapBlob(b), "Graph", compwire.StockOB56Schema())
-	if err != nil || msg == nil {
-		return builtin, storage
-	}
-	// Find GetOp func def and read its return/type f9.
-	for _, v := range msg.Fields[4] { // FuncDef list
-		if v.Kind != compwire.KindMessage || v.Msg == nil {
-			continue
-		}
-		name := ""
-		if vs := v.Msg.Fields[2]; len(vs) > 0 && vs[0].Kind == compwire.KindString {
-			name = vs[0].Str
-		}
-		if name == "GetOp" {
+	for name, b := range stockArtifacts {
+		// Only decode graph-like artifacts (not manifest).
+		if filepath.Ext(name) == ".json" { continue }
+		msg, err := compwire.Decode(compwire.UnwrapBlob(b), "Graph", compwire.StockOB56Schema())
+		if err != nil || msg == nil { continue }
+		// Func defs: capture return/type f9 by func name.
+		for _, v := range msg.Fields[4] {
+			if v.Kind != compwire.KindMessage || v.Msg == nil { continue }
+			fn := ""
+			if vs := v.Msg.Fields[2]; len(vs) > 0 && vs[0].Kind == compwire.KindString { fn = vs[0].Str }
+			if fn == "" { continue }
 			if vs := v.Msg.Fields[9]; len(vs) > 0 && vs[0].Kind == compwire.KindVarint {
-				storage["GetOp:return"] = vs[0].Var
-				storage["func(value int) int"] = vs[0].Var
+				storage[fn+":return"] = vs[0].Var
 			}
 		}
+		// Builtin call return type IDs.
+		var walk func(*compwire.Msg)
+		walk = func(m *compwire.Msg) {
+			if m == nil { return }
+			if vs := m.Fields[2]; len(vs) > 0 && vs[0].Kind == compwire.KindString {
+				switch vs[0].Str {
+				case "Invoke ThisEntity":
+					if v9 := m.Fields[9]; len(v9) > 0 && v9[0].Kind == compwire.KindVarint { builtin["ThisEntity"] = v9[0].Var }
+				case "Invoke GetGlobalEntity":
+					if v9 := m.Fields[9]; len(v9) > 0 && v9[0].Kind == compwire.KindVarint { builtin["GetGlobalEntity"] = v9[0].Var }
+				}
+			}
+			for _, vals := range m.Fields {
+				for _, vv := range vals {
+					if vv.Kind == compwire.KindMessage { walk(vv.Msg) }
+				}
+			}
+		}
+		walk(msg)
 	}
-	// Extract builtin call return type IDs by scanning FuncCaller messages.
-	var walk func(*compwire.Msg)
-	walk = func(m *compwire.Msg) {
-		if m == nil { return }
-		if vs := m.Fields[2]; len(vs) > 0 && vs[0].Kind == compwire.KindString {
-			switch vs[0].Str {
-			case "Invoke ThisEntity":
-				if v9 := m.Fields[9]; len(v9) > 0 && v9[0].Kind == compwire.KindVarint { builtin["ThisEntity"] = v9[0].Var }
-			case "Invoke GetGlobalEntity":
-				if v9 := m.Fields[9]; len(v9) > 0 && v9[0].Kind == compwire.KindVarint { builtin["GetGlobalEntity"] = v9[0].Var }
-			}
-		}
-		for _, vals := range m.Fields {
-			for _, vv := range vals {
-				if vv.Kind == compwire.KindMessage { walk(vv.Msg) }
-			}
-		}
-	}
-	walk(msg)
 	return builtin, storage
 }
