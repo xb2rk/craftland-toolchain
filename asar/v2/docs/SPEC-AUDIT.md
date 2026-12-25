@@ -1,0 +1,117 @@
+# Spec Audit (2026-12-25)
+
+Per-spec inventory of the v2 catalog against frozen baselines
+`1.20.4813431` (`50f8678c…`, old) and `1.20.4825069` (`32d0f0d4…`, new).
+Verdicts: **KEEP** (still needed), **RETIRE** (upstream made it moot),
+**SLIM-CANDIDATE** (partly overlapped upstream, needs a trace test),
+**TEMPLATE-CANDIDATE** (works today, literal identifiers are rename-fragile),
+**UX-DECISION** (preference, not correctness), **PORT-CANDIDATE** (outside the
+current selection, anchors still present on the new baseline).
+
+Method: for every v1 spec, count replacement anchors present per stock
+(resolved through `chunk:`/`name:`/leaf-prefix on each baseline), inspect the
+surrounding new-stock code for behavior changes, and check the v2 catalog for
+identity patches (`find === replace`).
+
+## Active catalog (25 selected + 1 retired)
+
+| Spec                                | Why it exists                                                                                   | Upstream delta in 1.20.4825069                                                                                                                                                                                                    | Verdict                                                                            |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `loader`                            | Injects `_patchmods` runtime into main + renderer entries                                       | Entry module IDs renumbered (gameview `363:`→`1605:`); v2 resolves entries from HTML instead                                                                                                                                      | KEEP                                                                               |
+| `loader-protocol-hook`              | Routes `app://` handler through loader `wrapProtocol` (kill-switchable)                         | Handler text unchanged                                                                                                                                                                                                            | KEEP                                                                               |
+| `ui-fc-killswitch`                  | Bridges Build cancel to compile cancel + kills child compiler; stock cancel is flag-only        | `CompileInternal` gained `refreshFcProjFile()` head; killswitch patches it first, publish-route chains after it                                                                                                                   | KEEP · TEMPLATE-CANDIDATE (literal `Ha`/`Ge` in replaced text)                     |
+| `ui-loading-cancel-wiring`          | Wires `cancelObject` into Build/Run/AddClients progress so Cancel actually stops the flow       | Build dialogs restructured (progress keys/events renamed); Show receivers changed (`P`→`b`, etc.) — re-anchored, 2 patches templated                                                                                              | KEEP · TEMPLATE-CANDIDATE (8 remaining literals in common/debugView copies)        |
+| `ui-build-run-busy-guard`           | Blocks overlapping Build/Run (`_building`, `__fcRunActive`)                                     | Editorview added `compilingPromise`/`WaitCompileIdle()` serialization, which overlaps the Build-service `_building` part; RunGame guard has no upstream equivalent                                                                | KEEP · SLIM-CANDIDATE (trace Build callers before dropping `_building`)            |
+| `ui-projectloading-minimize`        | Minimize button + corner progress pill for ProjectLoading                                       | Component text largely unchanged; patches 5→7 are chained (patch 7 rewrites patch 5's output)                                                                                                                                     | KEEP (UX + cancel semantics when no `cancelObject`)                                |
+| `ui-controls-no-expand-on-hover`    | Stopped Controls/ObjectSelect hover-expand stretching the layout                                | Upstream redesigned hover: Controls default `expandOnHover:!0` removed, ObjectSelect `!0`→`1e3` delay, `registerExpandOnHover` call removed, getter became numeric delay. 4 of 9 patches were identity no-ops on the new baseline | **RETIRED 2026-12-25** (remaining 1s-delay suppression accepted as stock behavior) |
+| `ui-window-console-overview-toggle` | Toggle Console/Overview panels from Window menu                                                 | Menu/title literals unchanged                                                                                                                                                                                                     | KEEP (UX)                                                                          |
+| `ui-tab-drag-wiring`                | Panel tab drag between dockers                                                                  | Tab component text unchanged                                                                                                                                                                                                      | KEEP (UX)                                                                          |
+| `ui-tab-close-buttons`              | Close buttons on panel tabs                                                                     | Unchanged                                                                                                                                                                                                                         | KEEP (UX)                                                                          |
+| `ui-compact-topbar`                 | Compact top bar                                                                                 | Unchanged                                                                                                                                                                                                                         | KEEP (UX)                                                                          |
+| `ui-compact-tabbar`                 | Tab bar height 31px→26px                                                                        | Scoped CSS hash changed (`c2d1ddae`→`508eb1c4`); now a `$x` token template                                                                                                                                                        | KEEP (UX)                                                                          |
+| `ui-gameview-toolbar-hide`          | Hide GameView toolbar behind a chevron                                                          | Gameview entry restructured (new first module); toolbar markup/CSS hash changed — CSS patch templated                                                                                                                             | KEEP (UX)                                                                          |
+| `ui-gameview-panel-toggle`          | Panel toggle affordance in GameView                                                             | Unchanged                                                                                                                                                                                                                         | KEEP (UX)                                                                          |
+| `ui-debug-menu`                     | Developer submenu in Debug menu                                                                 | Menu literal unchanged                                                                                                                                                                                                            | KEEP (dev aid)                                                                     |
+| `ui-window-panel-toggles`           | Window-menu panel toggles (Timeline/Performance)                                                | Literals unchanged                                                                                                                                                                                                                | KEEP (UX)                                                                          |
+| `ui-layout-reset-per-type`          | Reset layout per window type instead of global                                                  | Layout reset code unchanged; exact-find copies in debug/dyn-profiler views covered by dupscan dispositions                                                                                                                        | KEEP                                                                               |
+| `ui-build-success-toast`            | Success toast instead of confirm box                                                            | Build-success path literals unchanged                                                                                                                                                                                             | KEEP (UX)                                                                          |
+| `ui-layout-autosave-editor`         | Persist editor layout automatically                                                             | Layout save calls unchanged                                                                                                                                                                                                       | KEEP                                                                               |
+| `ui-layout-autosave-gameview`       | Persist gameview layout automatically                                                           | Unchanged                                                                                                                                                                                                                         | KEEP                                                                               |
+| `ui-saveproject-chunking`           | Chunk long saves so the UI yields                                                               | Save path unchanged                                                                                                                                                                                                               | KEEP                                                                               |
+| `ui-build-phase-yields`             | Yield between export phases so cancel lands between phases                                      | Phase calls renamed locals (`Z`→`Y`, `j.Q`→`Z.Q`, `be`→`Pe`); 2 patches got variants, rest literal-stable                                                                                                                         | KEEP · TEMPLATE-CANDIDATE                                                          |
+| `editorgen-stable-ids`              | Deterministic EditorGen IDs so L3 cache survives regeneration; mode-gated off for publish/build | Stock still generates random IDs; `Oo`→`Ao` namespace rename on the symbol-file patch (templated)                                                                                                                                 | KEEP (critical for cache)                                                          |
+| `publish-route`                     | Threads `fcMode` → `FCC_BUILD_KIND` so Publish/Build route stock-direct                         | Stock still emits no label. Compile chain restructured (`compilingPromise`, `refreshFcProjFile` head, `Ai` ns); 4 patches templated, AST invariant guards the chain                                                               | KEEP (critical)                                                                    |
+| `io-load-yields`                    | Memoize stat/md5 + throttled progress on project load (sampled IO hot spot)                     | Load path code unchanged                                                                                                                                                                                                          | KEEP                                                                               |
+| `io-purge-fast`                     | One Dirent walk instead of per-node ExistsSync+StatSync in `purgeDeletedFiles`                  | Unchanged                                                                                                                                                                                                                         | KEEP                                                                               |
+
+Notes:
+
+- The only identity (`find === replace`) patches in the catalog were the four
+  Controls-layout/editorview patches of the now-retired
+  `ui-controls-no-expand-on-hover`.
+- UX-only specs (compact bars, tab wiring, toolbar hide, window toggles,
+  debug menu, success toast, projectloading minimize) have no upstream
+  equivalent and no correctness risk; dropping any of them is a product
+  preference, not a technical necessity.
+
+## Outside the selection (v1 catalog, candidates)
+
+| Spec                                                                                                    | Why it exists                                                     | New-baseline state                                          | Verdict                                                                     |
+| ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `log-noise`                                                                                             | Filters MapLoadingProgress/Invalid-gfile/Unity log spam at source | 8/8 anchors present                                         | PORT-CANDIDATE (low risk)                                                   |
+| `no-throttle`                                                                                           | Disables Electron background throttling (minimize freeze)         | 1/1 present                                                 | PORT-CANDIDATE (trivial)                                                    |
+| `project-create-refresh`                                                                                | Refreshes file list after CREATE import                           | 1/1 present                                                 | PORT-CANDIDATE (correctness)                                                |
+| `ui-stoprun-grace` (trial)                                                                              | 3s grace before Dispose/kill so LocalDB/DataStorage flush         | 3/3 present                                                 | PORT-CANDIDATE (needs gameview behavior test)                               |
+| `gv-localdb-harden` (trial)                                                                             | Atomic tmp+rename LocalDB writes, guarded parse/quarantine        | 0/3 anchors present — gameview LocalDB surface restructured | REWRITE-CANDIDATE (re-investigate surface first)                            |
+| `ui-save-compile-guard`                                                                                 | Compile-on-save guard in editorview                               | 0/1 present — the listened anchor is gone                   | DROP-CANDIDATE pending trace (likely superseded by killswitch + busy-guard) |
+| cache-server family, `atlas-parallel`, `gif-png-material`, `ui-compile-signature-skip`, `server-tuning` | Various retired experiments                                       | Anchors mostly still present                                | Stay retired/deny-listed (ADR-004); presence is not a reason to revive      |
+
+## Perf group (not in v2 selection yet)
+
+Why the group exists: Studio's build/package pipeline is sequential and
+synchronous — PVR encodes per platform, mesh reads one by one, atlas
+re-merged every build, package saving synchronous, texture sources re-hashed.
+Each spec parallelizes or skips redundant work while preserving output order.
+
+### P1 — low risk, port first (order-preserving parallelism)
+
+| Spec                     | New-baseline anchors           | Notes                                                                                                                                                                                                                                                        |
+| ------------------------ | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `bus-else-parallel`      | 1/1 in chunk:6907              | Read Material+PVR concurrently, flush in order. Port as-is.                                                                                                                                                                                                  |
+| `mesh-parallel`          | 1/1 in chunk:6907              | Bounded-4 mesh reads. Port as-is.                                                                                                                                                                                                                            |
+| `pvr-parallel`           | chunk:1370 1/1; chunk:2650 0/1 | **Investigate first**: the 2650 sequential callsite is gone and the new stock already has an `allSettled` platform helper (`tt`) in that area — the 2650 half may already be parallel upstream. Port the 1370 copy only after confirming which path is live. |
+| `mesh2collider-parallel` | ED/E copies 2/2; gameview 0/1  | Gameview loop was rewritten (inline path join, different locals). Rewrite that one target; keep ED/E semantics (ED stays log-only).                                                                                                                          |
+
+Porting rule for P1: one spec at a time, `status: trial` in the catalog,
+build a sample project with stock vs patched and require byte-identical
+output, record wall-time before/after. Only then add to `selection`.
+
+### P2 — medium risk, after P1
+
+- `atlas-skip` (7/8 anchors; gameview callsite drifted): fingerprint-gated
+  atlas/PVR skip. Needs invalidation tests (change a sprite pixel → must
+  re-merge) and the known GIF frame-extraction caveat from v1 dispositions.
+- `texture-pack-stat-skip` (0/1 literal path): re-resolve via `chunk:` and
+  re-anchor; avoids source md5 on warm visits.
+- `sprite-import` (9/9 anchors): verify metadata/registration before CREATE.
+
+### P3 — high risk, only with an equivalence harness
+
+- Tier3 async package family (`atlas-tier3-await`, `-package-fp`,
+  `-prepare`, `-sweep` anchors present; `-dogzip` 0/1 after a class rename):
+  changes package-save semantics (async, fingerprints, sidecars). Requires
+  byte-identical package output on a sample project across repeated builds.
+- `scene-cow-p1` / `scene-gzip-stash-p2` (anchors present): copy-on-write
+  and gzip-stash memory optimizations; require memory + output checks.
+
+## Improvements still available in asar/v2
+
+1. **Template-upgrade the remaining fragile literals** (loading-cancel
+   common/debug copies, killswitch, phase-yields, io-load): only where the
+   template renders identically on both baselines (parity test is the gate).
+2. **Slim `ui-build-run-busy-guard`** if the caller trace shows upstream
+   `compilingPromise` serialization fully covers the Build `_building` part.
+3. **Port the three editor PORT-CANDIDATEs** (`log-noise`, `no-throttle`,
+   `project-create-refresh`) — anchors verified present, low risk.
+4. **Keep the audit current**: when a future stock lands, re-run the anchor
+   presence count per spec and update verdicts here before re-anchoring.
