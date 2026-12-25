@@ -60,6 +60,7 @@ func TestImportBoundaries(t *testing.T) {
 		"conformance/facts":  {allowed: internal()},
 		"conformance/compare":{allowed: internal("model", "wire")},
 		"conformance/corpus": {allowed: internal()},
+		"compwire":    {allowed: internal()},
 		"syntax":      {allowed: internal("source", "ir", "diag")},
 		"sema":        {allowed: internal("source", "ir", "diag", "alloc")},
 		"lowering":    {allowed: internal("ir", "diag", "model", "alloc")},
