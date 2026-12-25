@@ -23,6 +23,7 @@ const PORTED = [
   "mesh-parallel",
   "pvr-parallel",
   "mesh2collider-parallel",
+  "ui-gameview-fullscreen-btn",
 ];
 
 function captureIo(): CliIO & { out: string[]; err: string[] } {
