@@ -22,11 +22,16 @@
 
 Cache containment trên V1: `CachePolicy` + `Maintainer` gộp L1/L2/L3/logs/legacy, auto-prune async, rotate log, bỏ `Chtimes` trên hit và `fsync` rebuildable, `fccache maintain` / `crafttool cache maintain`. Chạy thật: **1.8 GB / 23.774 file → 1.1 GB / 14.166 file** (freed 714 MB, legacy `l1/` + `bundles/` xóa sạch, managed ≤ 1 GiB). Bench hermetic/pinned không regress >5% so E-052.
 
+## Phase 1 DONE (2026-12-26, E-054)
+
+`compiler-v2/` module `craftland/compiler-v2` đã vào `go.work`; landing `config`, `contract`, `diag`, `dialect` + `archguard`; `crafttool doctor` kiểm 7 reference + 5 hash pin (`doctor: OK`). `go test ./compiler-v2/... -race` PASS; `crafttool verify` OK.
+
 ## Việc tiếp theo (theo [`plan/MASTER-PLAN-V2.md`](plan/MASTER-PLAN-V2.md))
 
-1. **Phase 0** — chốt oracle pin 1.14.0 vs 1.14.1 bằng đối chứng corpus/PVZ, `doctor` kiểm reference registry.
-2. **Phase 1** — `compiler-v2/` nền typed (`contract`, `diag`, `config`, `dialect`) + archguard; `go.work` thêm module.
-3. Tiếp tục Phase 2→8 (xem master plan); mỗi phase có plan riêng trong `.agents/plan/PHASE-*.md`.
+1. **Phase 2** — `source.Manager` + `toolchain.Load` → `Generation` (single-read, đếm lần đọc = 1/file, bench ≥50% better so 81.4 ms / 61.9 MB / 456k allocs).
+2. **Phase 3** — frontend thuần `lexer`/`parser`/`ast`/`resolve` + test-data tự viết + fuzz.
+3. Tiếp tục Phase 4→7 (xem master plan); viết `PHASE-*.md` task-level ngay trước khi bắt đầu từng phase.
+4. Chờ auth GitHub để đẩy `archived/compiler2-2026-12` và nhả tên `origin/feat/compiler-v2` (DEBT-006).
 
 ## Lệnh tái lập nhanh
 

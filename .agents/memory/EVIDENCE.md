@@ -434,3 +434,11 @@
   - Trước: **1.8 GB / 23.774 file** (`v2/l3` 641,116,943 B / 8,777 file; `v2/inc` 675,548,554 B / 8,879 file; legacy `l1` 236 MB + `bundles` 212 MB).
   - Sau: `removed=1906 freed=714397708` (714 MB), **1.1 GB / 14.166 file**; `v2/l3` 522,632,559 B / 7,152 file, `v2/inc` 531,858,920 B / 6,980 file → tổng managed **1,054,491,479 B ≤ 1 GiB**; thư mục legacy `l1/` và `bundles/` đã biến mất.
 - **Kết luận:** DEBT-003 đóng cho V1; thiết kế `CachePolicy` được kế thừa ngay vào `compiler-v2` Phase 6.
+
+## E-054 - Phase 1: nền typed `compiler-v2/` và doctor kiểm reference
+
+- **Ngày:** 2026-12-26
+- **Module:** `compiler-v2/go.mod` (`craftland/compiler-v2`), `go.work` += `./compiler-v2`; `crafttool verify` tự chạy vet/test cả 3 module.
+- **Landing:** `config` (Config bất biến sau Validate, DefaultWorkers ≤ 4, không env/IO đoán path), `contract` (named IDs, Diagnostic/Span/DiagCode, sealed FieldValue + WireMessage canonical sort + unknown passthrough, identity length-prefixed domain-separated, ProofFor/VerifyProof), `diag` (Collector dedup + canonical order), `dialect` (Descriptor v2 data + hash-pinned `implicit_enums.json`, fail-closed validate), `archguard_test.go` (DAG allowlist + cấm `map[string][]any`, `os.Getenv`, `os.ReadFile` trong core).
+- **Doctor:** `crafttool doctor` đọc `docs/REFERENCE-INDEX.json`, kiểm tồn tại 7 entry và khớp 5 sha256 được pin; báo drift thay vì đoán. Chạy thật: `doctor: OK`.
+- **Gate:** `go test ./compiler-v2/... -count=1 -race` PASS; `go vet ./compiler-v2/...` sạch; `crafttool verify` OK.
