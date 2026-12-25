@@ -1,0 +1,119 @@
+{
+  "id": "ui-asset-search-perf",
+  "title": "ResourceRegisteration + Assets panel: debounced/cached search, windowed rendering, drag reorder (registration list)",
+  "description": "ResourceRegisteration dialog (ResourceContent): filteredChildren re-lowercases every scriptName per keystroke and renders ALL filtered rows (each mounting a GFileSelector); row handlers took the filtered index but indexed the unfiltered children array (wrong item while searching). This spec debounces the applied search term (150ms, immediate on clear), caches lowercase script names in a Map, caps rendered rows (200, grows on scroll to bottom), fixes handlers to take the item object, and adds drag-to-reorder on the registration list (grip handle, disabled while searching; splice move + dirty + onDataChange, same persistence path as add/delete). Assets panel: debounces searchKeyword commits (200ms), caches lowercase names and uses an index-pointer BFS in updateFileNodes instead of shift(), memoizes sortedData decoration+sort in a WeakMap keyed by fileNodes identity + sort settings, and paginates the table view like the grid. Trial spec; not in the default selection.",
+  "risk": "medium",
+  "status": "trial",
+  "targets": [
+    {
+      "selector": {
+        "kind": "entry",
+        "value": "editorview"
+      },
+      "patches": [
+        {
+          "id": "p0-rg-constructor",
+          "find": "this.childrenSearchValue=\"\",this.sceneSelectorData=[]",
+          "replace": "this.childrenSearchValue=\"\",this._fcSearchApplied=\"\",this._fcVisibleLimit=200,this.sceneSelectorData=[]",
+          "count": 1
+        },
+        {
+          "id": "p1-rg-watch-reset",
+          "find": "this.$nextTick().then((()=>{this.checkAllScriptName()})),this.childrenSearchValue=\"\"",
+          "replace": "this.$nextTick().then((()=>{this.checkAllScriptName()})),this.childrenSearchValue=\"\",this._fcSearchApplied=\"\",this._fcVisibleLimit=200",
+          "count": 1
+        },
+        {
+          "id": "p2-rg-after-select-reset",
+          "find": "handleAfterSelectResource(e,t,a=\"\"){this.childrenSearchValue=\"\",this.setCurrentItemDirty();",
+          "replace": "handleAfterSelectResource(e,t,a=\"\"){this.childrenSearchValue=\"\",this._fcSearchApplied=\"\",this._fcVisibleLimit=200,this.setCurrentItemDirty();",
+          "count": 1
+        },
+        {
+          "id": "p3-rg-set-scriptname",
+          "find": "handleSetScriptName(e,t){this.currentItem.children[t].scriptName=e}",
+          "replace": "handleSetScriptName(e,t){\"number\"==typeof t?this.currentItem.children[t].scriptName=e:t.scriptName=e}",
+          "count": 1
+        },
+        {
+          "id": "p4-rg-select-resource",
+          "find": "handleSelectResource(e,t){const a=this.currentItem.children[t];",
+          "replace": "handleSelectResource(e,t){const a=\"number\"==typeof t?this.currentItem.children[t]:t;",
+          "count": 1
+        },
+        {
+          "id": "p5-rg-select-entity",
+          "find": "handleSelectEntity(e,t){const a=this.currentItem.children[t];",
+          "replace": "handleSelectEntity(e,t){const a=\"number\"==typeof t?this.currentItem.children[t]:t;",
+          "count": 1
+        },
+        {
+          "id": "p6-rg-render-row",
+          "find": "t(\"div\",{key:r,staticClass:\"list-item\"},[",
+          "replace": "t(\"div\",{key:r,staticClass:\"list-item\",on:{dragover:function(t){return e.handleDragOver(t)},drop:function(t){return e.handleDropReorder(t,r)}}},[t(\"span\",{staticClass:\"fc-drag-grip\",attrs:{draggable:!e.childrenSearchValue,title:\"Drag to reorder\"},style:{cursor:\"grab\",display:\"flex\",alignItems:\"center\",padding:\"0 4px\",color:\"var(--t11)\"},on:{dragstart:function(t){return e.handleDragStart(t,r)},dragend:function(t){return e.handleDragEnd()}}},[t(\"svg-icon\",{attrs:{width:\"16\",height:\"16\",iconClass:\"General_DragArrows_16\"}})]),",
+          "count": 1
+        },
+        {
+          "id": "p7-rg-render-listwrap",
+          "find": "t(\"div\",{staticClass:\"list-wrap\"},e._l(e.filteredChildren,",
+          "replace": "t(\"div\",{staticClass:\"list-wrap\",on:{scroll:e.handleListScroll}},e._l(e.filteredChildren,",
+          "count": 1
+        },
+        {
+          "id": "p8-rg-render-sel-resource",
+          "find": "notify:function(t){return e.handleSelectResource(t,r)}}",
+          "replace": "notify:function(t){return e.handleSelectResource(t,a)}}",
+          "count": 1
+        },
+        {
+          "id": "p9-rg-render-sel-entity",
+          "find": "select:function(t){return e.handleSelectEntity(t,r)}}",
+          "replace": "select:function(t){return e.handleSelectEntity(t,a)}}",
+          "count": 2
+        },
+        {
+          "id": "p10-rg-render-scriptname",
+          "find": "onInput:function(t){return e.handleSetScriptName(t,r)},onCheck:",
+          "replace": "onInput:function(t){return e.handleSetScriptName(t,a)},onCheck:",
+          "count": 1
+        },
+        {
+          "id": "p11-assets-debounce",
+          "find": "onKeyWordChange(e){this.assetsStore.CommitProps(\"searchKeyword\",e)}",
+          "replace": "onKeyWordChange(e){if(!e){this._fcKwTimer&&clearTimeout(this._fcKwTimer);this._fcKwTimer=null;this.assetsStore.CommitProps(\"searchKeyword\",e);return}this._fcKwTimer&&clearTimeout(this._fcKwTimer);this._fcKwTimer=setTimeout(()=>{this._fcKwTimer=null;this.assetsStore.CommitProps(\"searchKeyword\",e)},200)}",
+          "count": 1
+        },
+        {
+          "id": "p12-assets-table-page",
+          "find": "e._l(e.data,(function(a,r){return t(\"tr\"",
+          "replace": "e._l(e.paginatedList,(function(a,r){return t(\"tr\"",
+          "count": 1
+        },
+        {
+          "id": "p13-rg-filtered",
+          "find": "get filteredChildren(){return this.currentItem.children.filter((e=>!e.scriptName||e.scriptName.toLowerCase().includes(this.childrenSearchValue.toLowerCase())))}",
+          "replace": "get filteredChildren(){const __q=(this._fcSearchApplied||\"\").toLowerCase();const __all=this.currentItem?.children||[];if(!__q)return __all.slice(0,this._fcVisibleLimit||200);const __m=globalThis.__fcScriptLowerCache||(globalThis.__fcScriptLowerCache=new Map);const __f=__all.filter((e=>{if(!e.scriptName)return!0;let __s=__m.get(e.scriptName);if(null==__s){__s=e.scriptName.toLowerCase();__m.size>10000&&__m.clear();__m.set(e.scriptName,__s)}return __s.includes(__q)}));return __f.slice(0,this._fcVisibleLimit||200)}",
+          "count": 1
+        },
+        {
+          "id": "p14-rg-search-drag",
+          "find": "handleSearchChildren(e){this.childrenSearchValue=e}",
+          "replace": "handleSearchChildren(e){this.childrenSearchValue=e;if(!e){this._fcSearchTimer&&clearTimeout(this._fcSearchTimer);this._fcSearchTimer=null;this._fcSearchApplied=\"\";return}this._fcSearchTimer&&clearTimeout(this._fcSearchTimer);this._fcSearchTimer=setTimeout(()=>{this._fcSearchTimer=null;this._fcSearchApplied=e},150)}handleListScroll(e){const t=e.currentTarget;if(t&&t.scrollHeight-t.scrollTop-t.clientHeight<300)this._fcVisibleLimit=(this._fcVisibleLimit||200)+200}handleDragStart(e,t){if(this.childrenSearchValue)return;this._fcDragFrom=t;try{e&&e.dataTransfer&&e.dataTransfer.setData(\"text/plain\",String(t))}catch(_){}}handleDragOver(e){if(this.childrenSearchValue)return;e.preventDefault();try{e.dataTransfer.dropEffect=\"move\"}catch(_){}}handleDropReorder(e,t){e.preventDefault();if(this.childrenSearchValue)return;const __from=this._fcDragFrom;this._fcDragFrom=null;if(null==__from||__from===t)return;const __ch=this.currentItem.children;const __m=__ch.splice(__from,1)[0];__ch.splice(t,0,__m);this.setCurrentItemDirty();this.$emit(\"onDataChange\")}handleDragEnd(){this._fcDragFrom=null}",
+          "count": 1
+        },
+        {
+          "id": "p15-assets-update",
+          "find": "updateFileNodes(){const e=e=>{let t=[];if(!e||!e._children)return t;const a=this.searchKeyword.toLowerCase(),r=this.fileTypeFilter;let i=[];i.push(...e._children);while(i.length){const e=i.shift(),n=e.name.toLowerCase(),o=!a.length||n.includes(a)||e.gfile?.fileId===this.searchKeyword||this.searchKeyword.includes(e.gfile?.resourceId),s=!r.length||r.includes(e.gfile?.fileType);o&&s&&t.push(e),e._children?.length&&i.push(...e._children)}return t};let t=[];t=this.inSearching?e(this.activeFolder):this.activeFolder?.children||[],this.fileNodes=t}",
+          "replace": "updateFileNodes(){const e=e=>{let t=[];if(!e||!e._children)return t;const a=this.searchKeyword.toLowerCase(),r=this.fileTypeFilter;const __lm=globalThis.__fcAssetNameCache||(globalThis.__fcAssetNameCache=new Map);const __fcLower=(__n)=>{let __s=__lm.get(__n);if(null==__s){__s=__n.toLowerCase();__lm.size>20000&&__lm.clear();__lm.set(__n,__s)}return __s};let i=[];i.push(...e._children);for(let __qi=0;__qi<i.length;__qi++){const e=i[__qi],n=__fcLower(e.name),o=!a.length||n.includes(a)||e.gfile?.fileId===this.searchKeyword||this.searchKeyword.includes(e.gfile?.resourceId),s=!r.length||r.includes(e.gfile?.fileType);o&&s&&t.push(e),e._children?.length&&i.push(...e._children)}return t};let t=[];t=this.inSearching?e(this.activeFolder):this.activeFolder?.children||[],this.fileNodes=t}",
+          "count": 1
+        },
+        {
+          "id": "p16-assets-sorted",
+          "find": "get sortedData(){this.pageNumber=1;let e=this.fileNodes.map((e=>{const t=e;return t.size=e.gfile?.GetSize(),t.ctime=e.gfile?.GetLastModifiedTime(),t.typeName=(0,Z.$t)(e.typeNameLoc)||e.type,t}));return e.sort(((e,t)=>{const a=this.settings.sortKey,r=-1*this.settings.sortOrder;if(a===dd.rm.TYPE){const a=e.type,i=t.type;if(a===Y.yO.FOLDER||i===Y.yO.FOLDER)return a===i?e[dd.rm.NAME].localeCompare(t[dd.rm.NAME])*r:a===Y.yO.FOLDER?-1:1;if(a===i)return e[dd.rm.NAME].localeCompare(t[dd.rm.NAME])*r}return a===dd.rm.SIZE?(e[a]-t[a])*r:e[a].localeCompare(t[a])*r}))}",
+          "replace": "get sortedData(){const __src=this.fileNodes;const __k=this.settings?.sortKey+\"|\"+this.settings?.sortOrder+\"|\"+(__src?.length||0)+\"|\"+(__src?.[0]?.name||\"\")+\"|\"+(__src?.[__src.length-1]?.name||\"\");const __store=globalThis.__fcSortedCache||(globalThis.__fcSortedCache=new WeakMap);const __c=__store.get(this);if(__c&&__c.src===__src&&__c.k===__k)return __c.v;this.pageNumber=1;let e=this.fileNodes.map((e=>{const t=e;return t.size=e.gfile?.GetSize(),t.ctime=e.gfile?.GetLastModifiedTime(),t.typeName=(0,Z.$t)(e.typeNameLoc)||e.type,t}));const __v=e.sort(((e,t)=>{const a=this.settings.sortKey,r=-1*this.settings.sortOrder;if(a===dd.rm.TYPE){const a=e.type,i=t.type;if(a===Y.yO.FOLDER||i===Y.yO.FOLDER)return a===i?e[dd.rm.NAME].localeCompare(t[dd.rm.NAME])*r:a===Y.yO.FOLDER?-1:1;if(a===i)return e[dd.rm.NAME].localeCompare(t[dd.rm.NAME])*r}return a===dd.rm.SIZE?(e[a]-t[a])*r:e[a].localeCompare(t[a])*r}));__store.set(this,{src:__src,k:__k,v:__v});return __v}",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

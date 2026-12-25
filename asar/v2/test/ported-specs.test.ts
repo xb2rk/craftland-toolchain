@@ -27,6 +27,7 @@ const PORTED = [
   "ui-publish-minimize",
   "ui-autosave-no-compile",
   "ui-log-panel-perf",
+  "ui-asset-search-perf",
 ];
 
 function captureIo(): CliIO & { out: string[]; err: string[] } {
