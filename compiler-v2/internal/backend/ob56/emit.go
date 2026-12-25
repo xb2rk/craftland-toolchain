@@ -194,16 +194,8 @@ func (e *Emitter) buildFunc(graphName string, fn *ir.Func, fieldSpan map[ir.Slot
 
 	for _, p := range fn.Params {
 		dpi := compwire.NewMsg("FuncDefParam")
-		pt := uint64(0)
-		switch p.TypeName {
-		case "int": pt = TypeInt
-		case "bool": pt = 2
-		case "string": pt = 5
-		case "float": pt = 4 // stock-proven (FloatLit fixture)
-		case "object": pt = 1
-		default:
-			pt = mapType(p.Type)
-		}
+		pt, ok := builtinTypeID(p.TypeName)
+		if !ok { pt = mapType(p.Type) }
 		dpi.SetVar(2, pt)
 		dpi.SetVar(3, pt)
 		m.Fields[8] = append(m.Fields[8], compwire.M(dpi))
@@ -211,21 +203,16 @@ func (e *Emitter) buildFunc(graphName string, fn *ir.Func, fieldSpan map[ir.Slot
 
 	{
 		rt := uint64(0)
-		switch fn.ReturnTypeName {
-		case "int": rt = TypeInt
-		case "bool": rt = 2
-		case "string": rt = 5
-		case "float": rt = 4 // stock-proven (FloatLit fixture)
-		case "object": rt = 1
-		case "":
+		if id, ok := builtinTypeID(fn.ReturnTypeName); ok {
+			rt = id
+		} else if fn.ReturnTypeName == "" {
 			rt = mapType(fn.ReturnType)
 			if rt == 0 && e.ResolveStorageType != nil { if id, ok := e.ResolveStorageType(fn.Name+":return"); ok { rt = id } }
-		default:
+		} else {
 			if e.ResolveStorageType != nil { if id, ok := e.ResolveStorageType(fn.ReturnTypeName); ok { rt = id } }
 			if rt == 0 && e.ResolveStorageType != nil { if id, ok := e.ResolveStorageType(fn.Name+":return"); ok { rt = id } }
 			if rt == 0 && e.SymAlloc != nil && fn.ReturnTypeName != "" { rt = e.SymAlloc.InternFuncSig(fn.ReturnTypeName) } // debt: order-sensitive
 			if rt == 0 && e.IDAlloc != nil && fn.ReturnTypeName != "" { rt = e.IDAlloc.ID("funcsig", fn.ReturnTypeName) } // debt: order-sensitive
-			if rt == 0 { rt = 0 } // debt
 		}
 		if rt != 0 { m.SetVar(9, rt) } else { m.SetVar(9, RetVoid) }
 	}
@@ -274,15 +261,17 @@ func (e *Emitter) storageTypeID(name string, fallback ir.TypeID) uint64 {
 	if name != "" && e.ResolveStorageType != nil {
 		if id, ok := e.ResolveStorageType(name); ok { return id }
 	}
+	// Provenance: compiler/testdata/toolchain/BuiltinSymbol.json (bool=2,int=3,float=4,string=5).
+	// object storage: PinObject/zero (stock evidence: Symbols.fcg).
 	switch name {
 	case "int":
 		return TypeInt
 	case "bool":
-		return 4
+		return 2
 	case "string":
 		return 5
 	case "float":
-		return 6
+		return 4
 	case "object":
 		return 0 // stock evidence: Symbols.fcg object local encodes as PinObject (f16=1 only, no f17)
 	case "":
@@ -343,7 +332,7 @@ func inferValueTypeID(v ir.Value) uint64 {
 	case ir.ValueFloat:
 		return 4 // stock-proven
 	case ir.ValueString:
-		return 6
+		return 5 // BuiltinSymbol.json
 	default:
 		return 0
 	}
@@ -805,6 +794,25 @@ func buildVarValue(v ir.Value, typeID uint64) *compwire.Msg {
 
 func paramSpan(graphName, fnName, pName string) string {
 	return fmt.Sprintf("./Assets/%s.fcg:func:%s:param:%s", graphName, fnName, pName)
+}
+
+func builtinTypeID(name string) (uint64, bool) {
+	// Provenance: compiler/testdata/toolchain/BuiltinSymbol.json (object=0,bool=2,int=3,float=4,string=5).
+	// NOTE: "object" kept as 1 in graph param/return type encoding (existing behavior; differs from symbol-table 0) — DEBT.
+	switch name {
+	case "int":
+		return TypeInt, true
+	case "bool":
+		return 2, true
+	case "float":
+		return 4, true
+	case "string":
+		return 5, true
+	case "object":
+		return 1, true
+	default:
+		return 0, false
+	}
 }
 
 func mapType(t ir.TypeID) uint64 {

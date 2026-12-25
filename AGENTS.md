@@ -37,3 +37,12 @@ This file is the repo-scoped rule set. Keep it short, load-bearing, and about *h
 - Current state / next step: `.agents/memory/CONTEXT.md`.
 - Evidence (benchmarks, RE facts): `.agents/memory/EVIDENCE.md`.
 - Pause handoff: `.agents/HANDOFF.md`.
+
+## References (authoritative — read before guessing/patching)
+
+- **Compiler / stock toolchain (this repo):** `compiler/` (v1 reference), `compiler-v2/` (v2). Stock symbols/types (ground truth for IDs): `compiler/testdata/toolchain/BuiltinSymbol.json` (builtin types: `object=0,bool=2,int=3,float=4,string=5`). Stock UID seed: `compiler/testdata/fixtures/*/EditorGen/EditorGenSymbol.json`. Stock oracle binary: `dist/fccompile_external.exe` (also `dist/craftland-fccompiler-0.2.0-v2-windows-amd64/fccompile_external.exe`). Dialect/enum manifest: `compiler/internal/dialect/profiles.json`. v1 emit/bind provenance: `compiler/internal/bind/`, `compiler/internal/compwire/`, `compiler/internal/symalloc/`.
+- **fc-format / decompile-format reference:** `PlantsVsZombiesFCC/tools` (fc-format tools). Locate this workspace on the machine before reverse/format work; not vendored in this repo.
+- **Craftland Studio VSCode extension (grammar/language ref):** `~/.vscode/extensions/craftlandstudio.ffugclanguage-1.12.0`.
+- **craftland-patcher docs & our findings:** `docs/OB56-COMPILER-REWRITE-SPEC.md`, `docs/cache-handoff-2026-12-23.md`, `docs/editor-perf-publish-2026-12-23.md`, `docs/superpowers/specs/2026-12-25-compiler-v2-bplus-design.md`; decisions/evidence/context: `.agents/memory/DECISIONS.md`, `.agents/memory/EVIDENCE.md`, `.agents/memory/CONTEXT.md`, `.agents/plan/COMPILER-V2-REBOOT-PLAN.md`; v2 fact records: `compiler-v2/internal/conformance/facts/records/`.
+
+**Rule:** use these as source of truth for type IDs/opcodes/shapes; do not hardcode guessed numbers. Confirm unknowns via REA+Ghidra and record as fact+test.

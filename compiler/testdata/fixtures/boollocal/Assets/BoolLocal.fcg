@@ -1,0 +1,9 @@
+import "StdLibrary.fcc" as StdLibrary
+
+[platform_server]
+static graph BoolLocal {
+    func Run() bool {
+        var x bool = true
+        return x
+    }
+}
