@@ -915,6 +915,29 @@
       ]
     },
     {
+      "id": "ui-gameview-fullscreen-btn",
+      "title": "GameView toolbar: fullscreen toggle button (wires the existing toggleFullScreen command into the commands row)",
+      "description": "Unity-like QOL: GameView already implements toggleFullScreen() (registered as the unity_full_screen command, Esc exits) but exposes no toolbar button; fullscreen is only reachable via the command/keybinding or eyedropper mode. Adds a Max-icon button as the first item of the commands row. Trial spec from the 2026-12-25 UX review; not in the default selection.",
+      "risk": "low",
+      "status": "trial",
+      "targets": [
+        {
+          "selector": {
+            "kind": "entry",
+            "value": "gameview"
+          },
+          "patches": [
+            {
+              "id": "t0p0",
+              "find": "t(\"div\",{staticClass:\"commands\"},[",
+              "replace": "t(\"div\",{staticClass:\"commands\"},[t(\"div\",{directives:[{name:\"tooltips\",rawName:\"v-tooltips\",value:{content:\"unity_full_screen\"},expression:\"{content:'unity_full_screen'}\"}],staticClass:\"tool-item fullscreen-btn\",style:{cursor:\"pointer\",display:\"flex\",alignItems:\"center\",padding:\"2px 8px\"},on:{click:function(t){return e.toggleFullScreen()}}},[t(\"svg-icon\",{attrs:{width:\"16\",height:\"16\",iconClass:\"General_Max_32\"}})]),",
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "ui-gameview-panel-toggle",
       "title": "GameView Console/Profiler panel buttons toggle the panels beside them",
       "description": "GameView Console/Profiler toolbar buttons toggle: clicking the currently visible panel now closes it via toggleTabOpen instead of switching to itself; clicking a hidden panel opens it, clicking an open-but-inactive panel switches to it.",
