@@ -285,6 +285,8 @@ func (p *Parser) parseStmt() ir.Stmt {
 		return p.parseIfStmt()
 	case p.is(TokWhile):
 		return p.parseWhileStmt()
+	case p.is(TokFor):
+		return p.parseForStmt()
 	case p.is(TokBreak):
 		tok := p.advance()
 		n := &ir.BreakStmt{}; n.Kind = ir.KindBreakStmt; n.Span = tok.Pos; return n
@@ -294,6 +296,36 @@ func (p *Parser) parseStmt() ir.Stmt {
 	default:
 		return p.parseAssignOrExprStmt()
 	}
+}
+
+
+func (p *Parser) parseForStmt() ir.Stmt {
+	start := p.expect(TokFor, "for").Pos
+	// Minimal generic support: `for <cond> { ... }` treated as while.
+	// DEBT: C-style for and range-for (`for x in y`) need full v1 port.
+	// If we see an identifier followed by ',' or ident named "in", treat as range-for (debt).
+	if p.is(TokIdent) {
+		k := p.cur
+		isRange := false
+		k++ // ident
+		if k < len(p.toks) && p.toks[k].Kind == TokComma {
+			k++
+			if k < len(p.toks) && p.toks[k].Kind == TokIdent { k++ }
+		}
+		if k < len(p.toks) && p.toks[k].Kind == TokIdent && p.toks[k].Text == "in" { isRange = true }
+		if isRange {
+			p.errorAt(start, diag.CodeUnsupported, "range-for not yet supported (debt)")
+			for !p.is(TokLBrace) && !p.is(TokEOF) { p.advance() }
+			if p.is(TokLBrace) { _ = p.parseBlock() }
+			n := &ir.WhileStmt{Body: &ir.Block{}}; n.Kind = ir.KindWhileStmt; n.Span = start; return n
+		}
+	}
+	cond := p.parseExpr()
+	body := p.parseBlock()
+	w := &ir.WhileStmt{Cond: cond, Body: body}
+	w.Kind = ir.KindWhileStmt
+	w.Span = start
+	return w
 }
 
 func (p *Parser) parseIfStmt() *ir.IfStmt {

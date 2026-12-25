@@ -54,6 +54,7 @@ const (
 	TokIf
 	TokElse
 	TokWhile
+	TokFor
 	TokBreak
 	TokContinue
 )
@@ -142,6 +143,8 @@ func (k TokenKind) String() string {
 		return "else"
 	case TokWhile:
 		return "while"
+	case TokFor:
+		return "for"
 	case TokBreak:
 		return "break"
 	case TokContinue:
@@ -178,6 +181,7 @@ var keywords = map[string]TokenKind{
 	"if":       TokIf,
 	"else":     TokElse,
 	"while":    TokWhile,
+	"for":      TokFor,
 	"break":    TokBreak,
 	"continue": TokContinue,
 }
