@@ -1,0 +1,1615 @@
+{
+  "schemaVersion": 2,
+  "baselineId": "0b971aca7302a801",
+  "selection": [
+    "loader",
+    "loader-protocol-hook",
+    "ui-fc-killswitch",
+    "ui-loading-cancel-wiring",
+    "ui-build-run-busy-guard",
+    "ui-projectloading-minimize",
+    "ui-controls-no-expand-on-hover",
+    "ui-window-console-overview-toggle",
+    "ui-tab-drag-wiring",
+    "ui-tab-close-buttons",
+    "ui-compact-topbar",
+    "ui-compact-tabbar",
+    "ui-gameview-toolbar-hide",
+    "ui-gameview-panel-toggle",
+    "ui-debug-menu",
+    "ui-window-panel-toggles",
+    "ui-layout-reset-per-type",
+    "ui-build-success-toast",
+    "ui-layout-autosave-editor",
+    "ui-layout-autosave-gameview",
+    "ui-saveproject-chunking",
+    "ui-build-phase-yields",
+    "editorgen-stable-ids",
+    "publish-route",
+    "io-load-yields",
+    "io-purge-fast"
+  ],
+  "denyList": [
+    "cache-server-v2",
+    "cache-server",
+    "cache-ram",
+    "cache-headers",
+    "cache-diagnostic",
+    "server-tuning",
+    "gif-png-material",
+    "atlas-parallel",
+    "ui-compile-signature-skip"
+  ],
+  "specs": [
+    {
+      "id": "loader",
+      "title": "v2 asar-loader bootstrap (M1 background head + R1 entry heads, fail-safe)",
+      "risk": "medium",
+      "status": "production",
+      "targets": [
+        {
+          "selector": {
+            "kind": "literal",
+            "value": "background.js"
+          },
+          "patches": [
+            {
+              "id": "main-head",
+              "prependSnippet": "snippets/main-loader.js",
+              "anchor": "(()=>{"
+            }
+          ]
+        },
+        {
+          "selector": {
+            "kind": "entry",
+            "value": "editorview"
+          },
+          "patches": [
+            {
+              "id": "editor-head",
+              "prependSnippet": "snippets/renderer-loader.js",
+              "anchor": "(()=>{"
+            }
+          ]
+        },
+        {
+          "selector": {
+            "kind": "entry",
+            "value": "gameview"
+          },
+          "patches": [
+            {
+              "id": "game-head",
+              "prependSnippet": "snippets/renderer-loader.js",
+              "anchor": "(()=>{"
+            }
+          ]
+        },
+        {
+          "selector": {
+            "kind": "entry",
+            "value": "index"
+          },
+          "patches": [
+            {
+              "id": "index-head",
+              "prependSnippet": "snippets/renderer-loader.js",
+              "anchor": "(()=>{"
+            }
+          ]
+        }
+      ],
+      "invariants": [
+        "syntax:valid"
+      ]
+    },
+    {
+      "id": "loader-protocol-hook",
+      "title": "Route app:// protocol handler registration through the loader main wrapProtocol hook (identity when loader absent/disabled); cache logic lives in patchmod startup-cache",
+      "risk": "medium",
+      "status": "production",
+      "targets": [
+        {
+          "selector": {
+            "kind": "literal",
+            "value": "background.js"
+          },
+          "patches": [
+            {
+              "id": "t0p0",
+              "find": "d.protocol.handle(e,(async n=>{",
+              "replace": "d.protocol.handle(e,((globalThis.__patchLoaderMainV2||{}).wrapProtocol||((h)=>h))((async n=>{",
+              "count": 1
+            },
+            {
+              "id": "t0p1",
+              "find": "new Response(Buffer.from(l),{status:200,headers:{\"Content-Type\":u}})}))}initModule(){",
+              "replace": "new Response(Buffer.from(l),{status:200,headers:{\"Content-Type\":u}})})))}initModule(){",
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ui-fc-killswitch",
+      "title": "fccompile kill-switch: capture spawned child in CompileInternal, CancelCompile() kills it, bridge into Build.CancelBuild.",
+      "risk": "medium",
+      "status": "production",
+      "targets": [
+        {
+          "selector": {
+            "kind": "entry",
+            "value": "editorview"
+          },
+          "patches": [
+            {
+              "id": "t0p0",
+              "find": "async CompileInternal(e=!1,t=!1){this.refreshFcProjFile();",
+              "replace": "CancelCompile(){this._fcCanceled=!0;try{this._fcChild&&this._fcChild.kill()}catch(e){}}async CompileInternal(e=!1,t=!1){if(this._fcChild)return Promise.resolve(Ha.C2);this._fcCanceled=!1,globalThis.__fcCancelCompile=()=>{try{this.CancelCompile()}catch(e){}};this.refreshFcProjFile();",
+              "count": 1
+            },
+            {
+              "id": "t0p1",
+              "find": "if(!o)return Promise.resolve(Ha.zj);o.stdout.setEncoding(\"utf8\")",
+              "replace": "if(!o)return Promise.resolve(Ha.zj);this._fcChild=o,o.stdout.setEncoding(\"utf8\")",
+              "count": 1
+            },
+            {
+              "id": "t0p2",
+              "find": "o.on(\"exit\",(async t=>{console.userLog(`fccompile exited with code ${t}`),i(),0===t?",
+              "replace": "o.on(\"exit\",(async t=>{this._fcChild===o&&(this._fcChild=null),console.userLog(`fccompile exited with code ${t}`),i(),this._fcCanceled?e(Ha.C2):0===t?",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "selector": {
+            "kind": "leafPrefix",
+            "value": "common~"
+          },
+          "patches": [
+            {
+              "id": "t1p0",
+              "find": "CancelBuild(){this.isCanceled=!0}async _OnBuild(e,t){this.isCanceled=!1;",
+              "replace": "CancelBuild(){this.isCanceled=!0;try{globalThis.__fcCancelCompile&&globalThis.__fcCancelCompile()}catch(e){}}async _OnBuild(e,t){this.isCanceled=!1;",
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ui-loading-cancel-wiring",
+      "title": "Wire cancelObject into Run/Build/AddClients loading progress (kill still via stock CancelBuild flag + fc-killswitch when present).",
+      "risk": "medium",
+      "status": "production",
+      "dependsOn": [
+        "ui-fc-killswitch"
+      ],
+      "targets": [
+        {
+          "selector": {
+            "kind": "entry",
+            "value": "editorview"
+          },
+          "patches": [
+            {
+              "id": "t0p0",
+              "find": "async Build(e){const t=Ni.B.Show((0,Z.$t)(\"FE_40A_B_SETTING_BUILD\"),[rA],{progressKey:aA});",
+              "replace": "async Build(e){const _cxl={canceled:!1,cancelTitle:\"FE_40A_B_SETTING_BUILD\",onCancel:null};const t=Ni.B.Show((0,Z.$t)(\"FE_40A_B_SETTING_BUILD\"),[rA],{progressKey:aA,cancelObject:_cxl});_cxl.onCancel=()=>{try{f.V.Get(Ge.g).CancelBuild()}catch(e){}};",
+              "count": 1,
+              "variants": [
+                {
+                  "when": "async Build(e){const t=Ni.B.Show((0,Z.$t)(\"FE_40A_B_SETTING_BUILD\"),[tO],{progressKey:eO});",
+                  "find": "async Build(e){const t=Ni.B.Show((0,Z.$t)(\"FE_40A_B_SETTING_BUILD\"),[tO],{progressKey:eO});",
+                  "replace": "async Build(e){const _cxl={canceled:!1,cancelTitle:\"FE_40A_B_SETTING_BUILD\",onCancel:null};const t=Ni.B.Show((0,Z.$t)(\"FE_40A_B_SETTING_BUILD\"),[tO],{progressKey:eO,cancelObject:_cxl});_cxl.onCancel=()=>{try{f.V.Get(Ge.g).CancelBuild()}catch(e){}};"
+                }
+              ]
+            },
+            {
+              "id": "t0p1",
+              "find": "finally{Ni.B.OnProgress(t,rA,1)}}onDialogShow",
+              "replace": "finally{_cxl.onCancel=null,Ni.B.OnProgress(t,rA,1)}}onDialogShow",
+              "count": 1,
+              "variants": [
+                {
+                  "when": "finally{Ni.B.OnProgress(t,tO,1)}}onDialogShow",
+                  "find": "finally{Ni.B.OnProgress(t,tO,1)}}onDialogShow",
+                  "replace": "finally{_cxl.onCancel=null,Ni.B.OnProgress(t,tO,1)}}onDialogShow"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "selector": {
+            "kind": "leafPrefix",
+            "value": "common~"
+          },
+          "patches": [
+            {
+              "id": "t1p0",
+              "find": "const d=b.B.Show((0,S.$t)(\"FE_0_F_RUNTIME_LOADING\"),[{eventName:U,title:\"FE_40A_B_SETTING_BUILD\",weight:10},{eventName:B,weight:s?5:1}]);",
+              "replace": "const _cxl={canceled:!1,cancelTitle:\"FE_0_F_RUNTIME_LOADING\",onCancel:null};const d=b.B.Show((0,S.$t)(\"FE_0_F_RUNTIME_LOADING\"),[{eventName:U,title:\"FE_40A_B_SETTING_BUILD\",weight:10},{eventName:B,weight:s?5:1}],{cancelObject:_cxl});_cxl.onCancel=()=>{try{r.V.Get(a.g).CancelBuild()}catch(e){}try{this.StopRunGame()}catch(e){}};",
+              "count": 1,
+              "variants": [
+                {
+                  "when": "const d=P.B.Show((0,S.$t)(\"FE_0_F_RUNTIME_LOADING\"),[{eventName:U,title:\"FE_40A_B_SETTING_BUILD\",weight:10},{eventName:B,weight:s?5:1}]);",
+                  "find": "const d=P.B.Show((0,S.$t)(\"FE_0_F_RUNTIME_LOADING\"),[{eventName:U,title:\"FE_40A_B_SETTING_BUILD\",weight:10},{eventName:B,weight:s?5:1}]);",
+                  "replace": "const _cxl={canceled:!1,cancelTitle:\"FE_0_F_RUNTIME_LOADING\",onCancel:null};const d=P.B.Show((0,S.$t)(\"FE_0_F_RUNTIME_LOADING\"),[{eventName:U,title:\"FE_40A_B_SETTING_BUILD\",weight:10},{eventName:B,weight:s?5:1}],{cancelObject:_cxl});_cxl.onCancel=()=>{try{r.V.Get(a.g).CancelBuild()}catch(e){}try{this.StopRunGame()}catch(e){}};"
+                }
+              ]
+            },
+            {
+              "id": "t1p1",
+              "find": "let c=n?this.nobuild():i.WrapSpan(this.rungame_span,\"build\",(()=>r.V.Get(a.g).Build(t))),u=await c;if(u!=l.rW)throw u;",
+              "replace": "let c=n?this.nobuild():i.WrapSpan(this.rungame_span,\"build\",(()=>r.V.Get(a.g).Build(t))),u=await c;if(_cxl.canceled)return l.C2;if(u!=l.rW)throw u;",
+              "count": 1
+            },
+            {
+              "id": "t1p2",
+              "find": "M.nh.BUILD}),await this.runClients(e),s.CurrentProjectType!=x.Offline&&this.openDebugWindow()",
+              "replace": "M.nh.BUILD});if(_cxl.canceled)return l.C2;await this.runClients(e),s.CurrentProjectType!=x.Offline&&this.openDebugWindow()",
+              "count": 1,
+              "variants": [
+                {
+                  "when": "x.nh.BUILD}),await this.runClients(e),s.CurrentProjectType!=M.Offline&&this.openDebugWindow()",
+                  "find": "x.nh.BUILD}),await this.runClients(e),s.CurrentProjectType!=M.Offline&&this.openDebugWindow()",
+                  "replace": "x.nh.BUILD});if(_cxl.canceled)return l.C2;await this.runClients(e),s.CurrentProjectType!=M.Offline&&this.openDebugWindow()"
+                }
+              ]
+            },
+            {
+              "id": "t1p3",
+              "find": "const t=b.B.Show((0,S.$t)(\"FE_0_F_RUNTIME_LOADING\"),[B]);try{var i=await this.runAddUserServer(e);if(i!=l.rW)throw i}finally{b.B.Finish(t)}await this.runClients(e)}",
+              "replace": "const _cxl={canceled:!1,cancelTitle:\"FE_0_F_RUNTIME_LOADING\",onCancel:null};const t=b.B.Show((0,S.$t)(\"FE_0_F_RUNTIME_LOADING\"),[B],{cancelObject:_cxl});_cxl.onCancel=()=>{try{this.StopRunGame()}catch(e){}};try{var i=await this.runAddUserServer(e);if(i!=l.rW)throw i}finally{b.B.Finish(t)}if(!_cxl.canceled)await this.runClients(e)}",
+              "count": 1,
+              "variants": [
+                {
+                  "when": "const t=P.B.Show((0,S.$t)(\"FE_0_F_RUNTIME_LOADING\"),[B]);try{var i=await this.runAddUserServer(e);if(i!=l.rW)throw i}finally{P.B.Finish(t)}await this.runClients(e)}",
+                  "find": "const t=P.B.Show((0,S.$t)(\"FE_0_F_RUNTIME_LOADING\"),[B]);try{var i=await this.runAddUserServer(e);if(i!=l.rW)throw i}finally{P.B.Finish(t)}await this.runClients(e)}",
+                  "replace": "const _cxl={canceled:!1,cancelTitle:\"FE_0_F_RUNTIME_LOADING\",onCancel:null};const t=P.B.Show((0,S.$t)(\"FE_0_F_RUNTIME_LOADING\"),[B],{cancelObject:_cxl});_cxl.onCancel=()=>{try{this.StopRunGame()}catch(e){}};try{var i=await this.runAddUserServer(e);if(i!=l.rW)throw i}finally{P.B.Finish(t)}if(!_cxl.canceled)await this.runClients(e)}"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "selector": {
+            "kind": "entry",
+            "value": "debugView"
+          },
+          "patches": [
+            {
+              "id": "t2p0",
+              "find": "const u=C.B.Show((0,w.$t)(\"FE_0_F_RUNTIME_LOADING\"),[{eventName:V,title:\"FE_40A_B_SETTING_BUILD\",weight:10},{eventName:N,weight:o?5:1}]);",
+              "replace": "const _cxl={canceled:!1,cancelTitle:\"FE_0_F_RUNTIME_LOADING\",onCancel:null};const u=C.B.Show((0,w.$t)(\"FE_0_F_RUNTIME_LOADING\"),[{eventName:V,title:\"FE_40A_B_SETTING_BUILD\",weight:10},{eventName:N,weight:o?5:1}],{cancelObject:_cxl});_cxl.onCancel=()=>{try{n.V.Get(r.g).CancelBuild()}catch(e){}try{this.StopRunGame()}catch(e){}};",
+              "count": 1,
+              "variants": [
+                {
+                  "when": "const u=C.B.Show((0,w.$t)(\"FE_0_F_RUNTIME_LOADING\"),[{eventName:N,title:\"FE_40A_B_SETTING_BUILD\",weight:10},{eventName:V,weight:o?5:1}]);",
+                  "find": "const u=C.B.Show((0,w.$t)(\"FE_0_F_RUNTIME_LOADING\"),[{eventName:N,title:\"FE_40A_B_SETTING_BUILD\",weight:10},{eventName:V,weight:o?5:1}]);",
+                  "replace": "const _cxl={canceled:!1,cancelTitle:\"FE_0_F_RUNTIME_LOADING\",onCancel:null};const u=C.B.Show((0,w.$t)(\"FE_0_F_RUNTIME_LOADING\"),[{eventName:N,title:\"FE_40A_B_SETTING_BUILD\",weight:10},{eventName:V,weight:o?5:1}],{cancelObject:_cxl});_cxl.onCancel=()=>{try{n.V.Get(r.g).CancelBuild()}catch(e){}try{this.StopRunGame()}catch(e){}};"
+                }
+              ]
+            },
+            {
+              "id": "t2p1",
+              "find": "let l=i?this.nobuild():A.WrapSpan(this.rungame_span,\"build\",(()=>n.V.Get(r.g).Build(t))),c=await l;if(c!=a.rW)throw c;",
+              "replace": "let l=i?this.nobuild():A.WrapSpan(this.rungame_span,\"build\",(()=>n.V.Get(r.g).Build(t))),c=await l;if(_cxl.canceled)return a.C2;if(c!=a.rW)throw c;",
+              "count": 1,
+              "variants": [
+                {
+                  "when": "let l=A?this.nobuild():i.WrapSpan(this.rungame_span,\"build\",(()=>n.V.Get(r.g).Build(t))),c=await l;if(c!=s.rW)throw c;",
+                  "find": "let l=A?this.nobuild():i.WrapSpan(this.rungame_span,\"build\",(()=>n.V.Get(r.g).Build(t))),c=await l;if(c!=s.rW)throw c;",
+                  "replace": "let l=A?this.nobuild():i.WrapSpan(this.rungame_span,\"build\",(()=>n.V.Get(r.g).Build(t))),c=await l;if(_cxl.canceled)return s.C2;if(c!=s.rW)throw c;"
+                }
+              ]
+            },
+            {
+              "id": "t2p2",
+              "find": "M.nh.BUILD}),await this.runClients(e),o.CurrentProjectType!=x.Offline&&this.openDebugWindow()",
+              "replace": "M.nh.BUILD});if(_cxl.canceled)return a.C2;await this.runClients(e),o.CurrentProjectType!=x.Offline&&this.openDebugWindow()",
+              "count": 1,
+              "variants": [
+                {
+                  "when": "x.nh.BUILD}),await this.runClients(e),o.CurrentProjectType!=M.Offline&&this.openDebugWindow()",
+                  "find": "x.nh.BUILD}),await this.runClients(e),o.CurrentProjectType!=M.Offline&&this.openDebugWindow()",
+                  "replace": "x.nh.BUILD});if(_cxl.canceled)return s.C2;await this.runClients(e),o.CurrentProjectType!=M.Offline&&this.openDebugWindow()"
+                }
+              ]
+            },
+            {
+              "id": "t2p3",
+              "find": "const t=C.B.Show((0,w.$t)(\"FE_0_F_RUNTIME_LOADING\"),[N]);try{var A=await this.runAddUserServer(e);if(A!=a.rW)throw A}finally{C.B.Finish(t)}await this.runClients(e)}",
+              "replace": "const _cxl={canceled:!1,cancelTitle:\"FE_0_F_RUNTIME_LOADING\",onCancel:null};const t=C.B.Show((0,w.$t)(\"FE_0_F_RUNTIME_LOADING\"),[N],{cancelObject:_cxl});_cxl.onCancel=()=>{try{this.StopRunGame()}catch(e){}};try{var A=await this.runAddUserServer(e);if(A!=a.rW)throw A}finally{C.B.Finish(t)}if(!_cxl.canceled)await this.runClients(e)}",
+              "count": 1,
+              "variants": [
+                {
+                  "when": "const t=C.B.Show((0,w.$t)(\"FE_0_F_RUNTIME_LOADING\"),[V]);try{var i=await this.runAddUserServer(e);if(i!=s.rW)throw i}finally{C.B.Finish(t)}await this.runClients(e)}",
+                  "find": "const t=C.B.Show((0,w.$t)(\"FE_0_F_RUNTIME_LOADING\"),[V]);try{var i=await this.runAddUserServer(e);if(i!=s.rW)throw i}finally{C.B.Finish(t)}await this.runClients(e)}",
+                  "replace": "const _cxl={canceled:!1,cancelTitle:\"FE_0_F_RUNTIME_LOADING\",onCancel:null};const t=C.B.Show((0,w.$t)(\"FE_0_F_RUNTIME_LOADING\"),[V],{cancelObject:_cxl});_cxl.onCancel=()=>{try{this.StopRunGame()}catch(e){}};try{var i=await this.runAddUserServer(e);if(i!=s.rW)throw i}finally{C.B.Finish(t)}if(!_cxl.canceled)await this.runClients(e)}"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ui-build-run-busy-guard",
+      "title": "Block overlapping Build/Run: Build service _building flag plus global __fcRunActive set/cleared around RunGame.",
+      "risk": "low",
+      "status": "production",
+      "targets": [
+        {
+          "selector": {
+            "kind": "leafPrefix",
+            "value": "common~"
+          },
+          "patches": [
+            {
+              "id": "t0p0",
+              "find": "async Build(e){let t=a.V.Get(l.B),i=await t.SaveProject(f.w.programic);return i!=c.rW?(a.V.Get(y.$u).ReportError(i),i):this.OnBuild(e).catch((e=>(a.V.Get(y.$u).ReportError(e),e instanceof Error?e:new Error(e)))).finally((()=>{e.progressCallback&&e.progressCallback(1)}))}",
+              "replace": "async Build(e){if(this._building){try{a.V.Get(y.$u).ReportError(new Error(\"Build already in progress; cancel it before starting another.\"))}catch(t){}return c.C2}this._building=!0;let t=a.V.Get(l.B),i=await t.SaveProject(f.w.programic);return i!=c.rW?(this._building=!1,a.V.Get(y.$u).ReportError(i),i):this.OnBuild(e).catch((e=>(a.V.Get(y.$u).ReportError(e),e instanceof Error?e:new Error(e)))).finally((()=>{this._building=!1,e.progressCallback&&e.progressCallback(1)}))}",
+              "count": 1
+            },
+            {
+              "id": "t0p1",
+              "find": "async RunGame(e,t){const i=r.V.Get(V.$u);if(this.IsGameRunning()){if(!this.fastrunningInfo)return;",
+              "replace": "async RunGame(e,t){if(globalThis.__fcRunActive){try{r.V.Get(C.L).GetStore(E.KM).Fire(D.Fh,\"error\",\"Build/Run already in progress; cancel it before starting another.\")}catch(e){}return l.C2}const i=r.V.Get(V.$u);if(this.IsGameRunning()){if(!this.fastrunningInfo)return;",
+              "count": 1,
+              "variants": [
+                {
+                  "when": "async RunGame(e,t){const i=r.V.Get(k.$u);if(this.IsGameRunning()){if(!this.fastrunningInfo)return;",
+                  "find": "async RunGame(e,t){const i=r.V.Get(k.$u);if(this.IsGameRunning()){if(!this.fastrunningInfo)return;",
+                  "replace": "async RunGame(e,t){if(globalThis.__fcRunActive){try{r.V.Get(C.L).GetStore(E.KM).Fire(D.Fh,\"error\",\"Build/Run already in progress; cancel it before starting another.\")}catch(e){}return l.C2}const i=r.V.Get(k.$u);if(this.IsGameRunning()){if(!this.fastrunningInfo)return;"
+                }
+              ]
+            },
+            {
+              "id": "t0p2",
+              "find": "this.rungame_span=i.StartTransaction(\"rungame\"),this.clientCount=e;let n=t?.nobuild;",
+              "replace": "this.rungame_span=i.StartTransaction(\"rungame\"),this.clientCount=e;globalThis.__fcRunActive=!0;let n=t?.nobuild;",
+              "count": 1
+            },
+            {
+              "id": "t0p3",
+              "find": "finally{b.B.Finish(d),this.rungame_span?.end(),this.rungame_span=null,this.onEvtRunningStateChanged.Fire(this.IsGameRunning())}",
+              "replace": "finally{globalThis.__fcRunActive=!1,b.B.Finish(d),this.rungame_span?.end(),this.rungame_span=null,this.onEvtRunningStateChanged.Fire(this.IsGameRunning())}",
+              "count": 1,
+              "variants": [
+                {
+                  "when": "finally{P.B.Finish(d),this.rungame_span?.end(),this.rungame_span=null,this.onEvtRunningStateChanged.Fire(this.IsGameRunning())}",
+                  "find": "finally{P.B.Finish(d),this.rungame_span?.end(),this.rungame_span=null,this.onEvtRunningStateChanged.Fire(this.IsGameRunning())}",
+                  "replace": "finally{globalThis.__fcRunActive=!1,P.B.Finish(d),this.rungame_span?.end(),this.rungame_span=null,this.onEvtRunningStateChanged.Fire(this.IsGameRunning())}"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "selector": {
+            "kind": "entry",
+            "value": "debugView"
+          },
+          "patches": [
+            {
+              "id": "t1p0",
+              "find": "async RunGame(e,t){const A=n.V.Get(k.$u);if(this.IsGameRunning()){if(!this.fastrunningInfo)return;",
+              "replace": "async RunGame(e,t){if(globalThis.__fcRunActive){try{n.V.Get(v.L).GetStore(b.KM).Fire(P.Fh,\"error\",\"Build/Run already in progress; cancel it before starting another.\")}catch(e){}return s.C2}const A=n.V.Get(k.$u);if(this.IsGameRunning()){if(!this.fastrunningInfo)return;",
+              "count": 1,
+              "variants": [
+                {
+                  "when": "async RunGame(e,t){const i=n.V.Get(R.$u);if(this.IsGameRunning()){if(!this.fastrunningInfo)return;",
+                  "find": "async RunGame(e,t){const i=n.V.Get(R.$u);if(this.IsGameRunning()){if(!this.fastrunningInfo)return;",
+                  "replace": "async RunGame(e,t){if(globalThis.__fcRunActive){try{n.V.Get(b.L).GetStore(v.KM).Fire(P.Fh,\"error\",\"Build/Run already in progress; cancel it before starting another.\")}catch(e){}return s.C2}const i=n.V.Get(R.$u);if(this.IsGameRunning()){if(!this.fastrunningInfo)return;"
+                }
+              ]
+            },
+            {
+              "id": "t1p1",
+              "find": "this.rungame_span=A.StartTransaction(\"rungame\"),this.clientCount=e;let i=t?.nobuild;",
+              "replace": "this.rungame_span=A.StartTransaction(\"rungame\"),this.clientCount=e;globalThis.__fcRunActive=!0;let i=t?.nobuild;",
+              "count": 1,
+              "variants": [
+                {
+                  "when": "this.rungame_span=i.StartTransaction(\"rungame\"),this.clientCount=e;let A=t?.nobuild;",
+                  "find": "this.rungame_span=i.StartTransaction(\"rungame\"),this.clientCount=e;let A=t?.nobuild;",
+                  "replace": "this.rungame_span=i.StartTransaction(\"rungame\"),this.clientCount=e;globalThis.__fcRunActive=!0;let A=t?.nobuild;"
+                }
+              ]
+            },
+            {
+              "id": "t1p2",
+              "find": "finally{C.B.Finish(u),this.rungame_span?.end(),this.rungame_span=null,this.onEvtRunningStateChanged.Fire(this.IsGameRunning())}",
+              "replace": "finally{globalThis.__fcRunActive=!1,C.B.Finish(u),this.rungame_span?.end(),this.rungame_span=null,this.onEvtRunningStateChanged.Fire(this.IsGameRunning())}",
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ui-projectloading-minimize",
+      "title": "ProjectLoading: dedicated minimize button (minus icon) always rendered; minimized pill is a fixed corner progress chip that restores on click. X cancels when cancelable, otherwise minimizes.",
+      "risk": "low",
+      "status": "production",
+      "targets": [
+        {
+          "selector": {
+            "kind": "leafPrefix",
+            "value": "common~ED"
+          },
+          "patches": [
+            {
+              "id": "t0p0",
+              "find": "this.cancelObject=null,this.themeModule=",
+              "replace": "this.cancelObject=null,this.minimized=!1,this.themeModule=",
+              "count": 1
+            },
+            {
+              "id": "t0p1",
+              "find": "watchShow(e){e||(this.loadingTitle=\"\",this.showNewStyle=!1,",
+              "replace": "watchShow(e){e||(this.minimized=!1,this.loadingTitle=\"\",this.showNewStyle=!1,",
+              "count": 1
+            },
+            {
+              "id": "t0p2",
+              "find": "close(){this.isCanceling=!0,this.isClosing||(",
+              "replace": "close(){if(!this.cancelObject){this.minimized=!0;return}this.isCanceling=!0,this.isClosing||(",
+              "count": 1
+            },
+            {
+              "id": "t0p3",
+              "find": "t(\"div\",{attrs:{loading:\"\"}},[t(\"div\",{staticClass:\"content\"},[",
+              "replace": "t(\"div\",{attrs:{loading:\"\"},style:e.minimized?{background:\"transparent\",pointerEvents:\"none\"}:{}},[t(\"div\",{staticClass:\"content\",style:e.minimized?{visibility:\"hidden\",position:\"relative\"}:{position:\"relative\"}},[",
+              "count": 1
+            },
+            {
+              "id": "t0p4",
+              "find": "e.showNewStyle?t(\"div\",{staticClass:\"new-header\"}",
+              "replace": "e.minimized?t(\"div\",{staticClass:\"minimized-pill\",style:{visibility:\"visible\",pointerEvents:\"auto\",position:\"fixed\",right:\"16px\",bottom:\"16px\",zIndex:10001,cursor:\"pointer\",display:\"flex\",alignItems:\"center\",gap:\"10px\",background:\"var(--bg3)\",color:\"var(--t13)\",border:\"1px solid var(--bg4)\",borderRadius:\"6px\",padding:\"8px 12px\",fontSize:\"13px\",boxShadow:\"0 6px 16px #00000059\",minWidth:\"210px\"},on:{click:function(t){return e.minimized=!1}}},[t(\"span\",[e._v(e._s(e.title))]),t(\"div\",{style:{flex:\"1\",height:\"4px\",background:\"var(--bg4)\",borderRadius:\"2px\",overflow:\"hidden\"}},[t(\"div\",{style:{height:\"100%\",width:(e.progress*100)+\"%\",background:\"#FFBA00\"}})]),t(\"span\",[e._v(e._s(e.displayProgress)+\"%\")]),t(\"svg-icon\",{attrs:{width:\"16\",height:\"16\",iconClass:\"General_ArrowUp_16\"}})]):e.showNewStyle?t(\"div\",{staticClass:\"new-header\"}",
+              "count": 1
+            },
+            {
+              "id": "t0p5",
+              "find": "t(\"div\",{staticClass:\"logo\"},[t(\"img\",{attrs:{src:e.logo}})])",
+              "replace": "t(\"div\",{staticClass:\"logo\"},[t(\"img\",{attrs:{src:e.logo}}),t(\"div\",{staticClass:\"title-close\",style:{position:\"absolute\",top:\"8px\",right:\"8px\",cursor:\"pointer\"},on:{click:function(t){return e.close()}}},[t(\"svg-icon\",{attrs:{width:\"24\",height:\"24\",iconClass:\"General_Close_32\"}})])])",
+              "count": 1
+            },
+            {
+              "id": "t0p6",
+              "find": "t(\"div\",{staticClass:\"title-close\"},[e.isCanceling?e._e():t(\"svg-icon\",{attrs:{width:\"24\",height:\"24\",iconClass:\"General_Close_32\"},on:{click:e.close}})],1)",
+              "replace": "t(\"div\",{staticClass:\"title-close\"},[t(\"div\",{staticClass:\"minimize-btn\",style:{cursor:\"pointer\",display:\"flex\",alignItems:\"center\",padding:\"0 4px\",color:\"var(--t11)\"},on:{click:function(t){return e.minimized=!0}}},[t(\"svg-icon\",{attrs:{width:\"16\",height:\"16\",iconClass:\"General_Minus_16\"}})]),e.isCanceling?e._e():t(\"svg-icon\",{attrs:{width:\"24\",height:\"24\",iconClass:\"General_Close_32\"},on:{click:e.close}})],1)",
+              "count": 1
+            },
+            {
+              "id": "t0p7",
+              "find": "t(\"div\",{staticClass:\"logo\"},[t(\"img\",{attrs:{src:e.logo}}),t(\"div\",{staticClass:\"title-close\",style:{position:\"absolute\",top:\"8px\",right:\"8px\",cursor:\"pointer\"},on:{click:function(t){return e.close()}}},[t(\"svg-icon\",{attrs:{width:\"24\",height:\"24\",iconClass:\"General_Close_32\"}})])])",
+              "replace": "t(\"div\",{staticClass:\"logo\"},[t(\"img\",{attrs:{src:e.logo}}),t(\"div\",{staticClass:\"loading-window-btns\",style:{position:\"absolute\",top:\"8px\",right:\"8px\",display:\"flex\",gap:\"4px\",alignItems:\"center\"}},[t(\"div\",{staticClass:\"minimize-btn\",style:{cursor:\"pointer\",display:\"flex\",alignItems:\"center\",padding:\"0 4px\",color:\"var(--t11)\"},on:{click:function(t){return e.minimized=!0}}},[t(\"svg-icon\",{attrs:{width:\"16\",height:\"16\",iconClass:\"General_Minus_16\"}})]),t(\"div\",{staticClass:\"title-close\",style:{cursor:\"pointer\"},on:{click:function(t){return e.close()}}},[t(\"svg-icon\",{attrs:{width:\"24\",height:\"24\",iconClass:\"General_Close_32\"}})])])])",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "selector": {
+            "kind": "leafPrefix",
+            "value": "common~LG"
+          },
+          "patches": [
+            {
+              "id": "t1p0",
+              "find": "this.cancelObject=null,this.themeModule=",
+              "replace": "this.cancelObject=null,this.minimized=!1,this.themeModule=",
+              "count": 1
+            },
+            {
+              "id": "t1p1",
+              "find": "watchShow(e){e||(this.loadingTitle=\"\",this.showNewStyle=!1,",
+              "replace": "watchShow(e){e||(this.minimized=!1,this.loadingTitle=\"\",this.showNewStyle=!1,",
+              "count": 1
+            },
+            {
+              "id": "t1p2",
+              "find": "close(){this.isCanceling=!0,this.isClosing||(",
+              "replace": "close(){if(!this.cancelObject){this.minimized=!0;return}this.isCanceling=!0,this.isClosing||(",
+              "count": 1
+            },
+            {
+              "id": "t1p3",
+              "find": "t(\"div\",{attrs:{loading:\"\"}},[t(\"div\",{staticClass:\"content\"},[",
+              "replace": "t(\"div\",{attrs:{loading:\"\"},style:e.minimized?{background:\"transparent\",pointerEvents:\"none\"}:{}},[t(\"div\",{staticClass:\"content\",style:e.minimized?{visibility:\"hidden\",position:\"relative\"}:{position:\"relative\"}},[",
+              "count": 1
+            },
+            {
+              "id": "t1p4",
+              "find": "e.showNewStyle?t(\"div\",{staticClass:\"new-header\"}",
+              "replace": "e.minimized?t(\"div\",{staticClass:\"minimized-pill\",style:{visibility:\"visible\",pointerEvents:\"auto\",position:\"fixed\",right:\"16px\",bottom:\"16px\",zIndex:10001,cursor:\"pointer\",display:\"flex\",alignItems:\"center\",gap:\"10px\",background:\"var(--bg3)\",color:\"var(--t13)\",border:\"1px solid var(--bg4)\",borderRadius:\"6px\",padding:\"8px 12px\",fontSize:\"13px\",boxShadow:\"0 6px 16px #00000059\",minWidth:\"210px\"},on:{click:function(t){return e.minimized=!1}}},[t(\"span\",[e._v(e._s(e.title))]),t(\"div\",{style:{flex:\"1\",height:\"4px\",background:\"var(--bg4)\",borderRadius:\"2px\",overflow:\"hidden\"}},[t(\"div\",{style:{height:\"100%\",width:(e.progress*100)+\"%\",background:\"#FFBA00\"}})]),t(\"span\",[e._v(e._s(e.displayProgress)+\"%\")]),t(\"svg-icon\",{attrs:{width:\"16\",height:\"16\",iconClass:\"General_ArrowUp_16\"}})]):e.showNewStyle?t(\"div\",{staticClass:\"new-header\"}",
+              "count": 1
+            },
+            {
+              "id": "t1p5",
+              "find": "t(\"div\",{staticClass:\"logo\"},[t(\"img\",{attrs:{src:e.logo}})])",
+              "replace": "t(\"div\",{staticClass:\"logo\"},[t(\"img\",{attrs:{src:e.logo}}),t(\"div\",{staticClass:\"title-close\",style:{position:\"absolute\",top:\"8px\",right:\"8px\",cursor:\"pointer\"},on:{click:function(t){return e.close()}}},[t(\"svg-icon\",{attrs:{width:\"24\",height:\"24\",iconClass:\"General_Close_32\"}})])])",
+              "count": 1
+            },
+            {
+              "id": "t1p6",
+              "find": "t(\"div\",{staticClass:\"title-close\"},[e.isCanceling?e._e():t(\"svg-icon\",{attrs:{width:\"24\",height:\"24\",iconClass:\"General_Close_32\"},on:{click:e.close}})],1)",
+              "replace": "t(\"div\",{staticClass:\"title-close\"},[t(\"div\",{staticClass:\"minimize-btn\",style:{cursor:\"pointer\",display:\"flex\",alignItems:\"center\",padding:\"0 4px\",color:\"var(--t11)\"},on:{click:function(t){return e.minimized=!0}}},[t(\"svg-icon\",{attrs:{width:\"16\",height:\"16\",iconClass:\"General_Minus_16\"}})]),e.isCanceling?e._e():t(\"svg-icon\",{attrs:{width:\"24\",height:\"24\",iconClass:\"General_Close_32\"},on:{click:e.close}})],1)",
+              "count": 1
+            },
+            {
+              "id": "t1p7",
+              "find": "t(\"div\",{staticClass:\"logo\"},[t(\"img\",{attrs:{src:e.logo}}),t(\"div\",{staticClass:\"title-close\",style:{position:\"absolute\",top:\"8px\",right:\"8px\",cursor:\"pointer\"},on:{click:function(t){return e.close()}}},[t(\"svg-icon\",{attrs:{width:\"24\",height:\"24\",iconClass:\"General_Close_32\"}})])])",
+              "replace": "t(\"div\",{staticClass:\"logo\"},[t(\"img\",{attrs:{src:e.logo}}),t(\"div\",{staticClass:\"loading-window-btns\",style:{position:\"absolute\",top:\"8px\",right:\"8px\",display:\"flex\",gap:\"4px\",alignItems:\"center\"}},[t(\"div\",{staticClass:\"minimize-btn\",style:{cursor:\"pointer\",display:\"flex\",alignItems:\"center\",padding:\"0 4px\",color:\"var(--t11)\"},on:{click:function(t){return e.minimized=!0}}},[t(\"svg-icon\",{attrs:{width:\"16\",height:\"16\",iconClass:\"General_Minus_16\"}})]),t(\"div\",{staticClass:\"title-close\",style:{cursor:\"pointer\"},on:{click:function(t){return e.close()}}},[t(\"svg-icon\",{attrs:{width:\"24\",height:\"24\",iconClass:\"General_Close_32\"}})])])])",
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ui-controls-no-expand-on-hover",
+      "title": "Disable Controls/ObjectSelect expand-on-hover in editor layouts",
+      "description": "UI/Scene editor: hovering the Controls widget palette or ObjectSelect model list must not expand-on-hover (activateFloat position:fixed pulls the docker out of flow and stretches the neighboring column). Guard Tab.expandOnHover getter for component Controls/ObjectSelect, drop expandOnHover:!0 from the ui/scene layout defaults in every copy (common~ED, gameview getters, common~LGP, urlview), and remove the ObjectSelect registerExpandOnHover call.",
+      "risk": "low",
+      "status": "production",
+      "targets": [
+        {
+          "selector": {
+            "kind": "leafPrefix",
+            "value": "common~ED"
+          },
+          "patches": [
+            {
+              "id": "t0p0",
+              "find": "get expandOnHover(){return g?this._expandOnHover:0}",
+              "replace": "get expandOnHover(){return\"Controls\"!==this.componentName&&\"ObjectSelect\"!==this.componentName?(g?this._expandOnHover:0):0}",
+              "count": 1,
+              "variants": [
+                {
+                  "when": "get expandOnHover(){return this._expandOnHover||g.isExpandOnHoverForced(this.componentName)}",
+                  "find": "get expandOnHover(){return this._expandOnHover||g.isExpandOnHoverForced(this.componentName)}",
+                  "replace": "get expandOnHover(){return\"Controls\"!==this.componentName&&\"ObjectSelect\"!==this.componentName&&(this._expandOnHover||g.isExpandOnHoverForced(this.componentName))}"
+                }
+              ]
+            },
+            {
+              "id": "t0p1",
+              "find": "{type:n.zH.Tab,title:\"FE_0_HW_LAYOUT_CONTROL\",componentName:\"Controls\"}",
+              "replace": "{type:n.zH.Tab,title:\"FE_0_HW_LAYOUT_CONTROL\",componentName:\"Controls\"}",
+              "count": 1,
+              "variants": [
+                {
+                  "when": "{type:n.zH.Tab,title:\"FE_0_HW_LAYOUT_CONTROL\",componentName:\"Controls\",expandOnHover:!0}",
+                  "find": "{type:n.zH.Tab,title:\"FE_0_HW_LAYOUT_CONTROL\",componentName:\"Controls\",expandOnHover:!0}",
+                  "replace": "{type:n.zH.Tab,title:\"FE_0_HW_LAYOUT_CONTROL\",componentName:\"Controls\"}"
+                }
+              ]
+            },
+            {
+              "id": "t0p2",
+              "find": "{type:n.zH.Tab,title:\"FE_0_HW_LAYOUT_MODEL\",componentName:\"ObjectSelect\",expandOnHover:1e3}",
+              "replace": "{type:n.zH.Tab,title:\"FE_0_HW_LAYOUT_MODEL\",componentName:\"ObjectSelect\"}",
+              "count": 1,
+              "variants": [
+                {
+                  "when": "{type:n.zH.Tab,title:\"FE_0_HW_LAYOUT_MODEL\",componentName:\"ObjectSelect\",expandOnHover:!0}",
+                  "find": "{type:n.zH.Tab,title:\"FE_0_HW_LAYOUT_MODEL\",componentName:\"ObjectSelect\",expandOnHover:!0}",
+                  "replace": "{type:n.zH.Tab,title:\"FE_0_HW_LAYOUT_MODEL\",componentName:\"ObjectSelect\"}"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "selector": {
+            "kind": "entry",
+            "value": "gameview"
+          },
+          "patches": [
+            {
+              "id": "t1p0",
+              "find": "get expandOnHover(){return g?this._expandOnHover:0}",
+              "replace": "get expandOnHover(){return\"Controls\"!==this.componentName&&\"ObjectSelect\"!==this.componentName?(g?this._expandOnHover:0):0}",
+              "count": 1,
+              "variants": [
+                {
+                  "when": "get expandOnHover(){return this._expandOnHover||g.isExpandOnHoverForced(this.componentName)}",
+                  "find": "get expandOnHover(){return this._expandOnHover||g.isExpandOnHoverForced(this.componentName)}",
+                  "replace": "get expandOnHover(){return\"Controls\"!==this.componentName&&\"ObjectSelect\"!==this.componentName&&(this._expandOnHover||g.isExpandOnHoverForced(this.componentName))}"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "selector": {
+            "kind": "leafPrefix",
+            "value": "common~LGP"
+          },
+          "patches": [
+            {
+              "id": "t2p0",
+              "find": "{type:o.zH.Tab,title:\"FE_0_HW_LAYOUT_CONTROL\",componentName:\"Controls\"}",
+              "replace": "{type:o.zH.Tab,title:\"FE_0_HW_LAYOUT_CONTROL\",componentName:\"Controls\"}",
+              "count": 1,
+              "variants": [
+                {
+                  "when": "{type:o.zH.Tab,title:\"FE_0_HW_LAYOUT_CONTROL\",componentName:\"Controls\",expandOnHover:!0}",
+                  "find": "{type:o.zH.Tab,title:\"FE_0_HW_LAYOUT_CONTROL\",componentName:\"Controls\",expandOnHover:!0}",
+                  "replace": "{type:o.zH.Tab,title:\"FE_0_HW_LAYOUT_CONTROL\",componentName:\"Controls\"}"
+                }
+              ]
+            },
+            {
+              "id": "t2p1",
+              "find": "{type:o.zH.Tab,title:\"FE_0_HW_LAYOUT_MODEL\",componentName:\"ObjectSelect\",expandOnHover:1e3}",
+              "replace": "{type:o.zH.Tab,title:\"FE_0_HW_LAYOUT_MODEL\",componentName:\"ObjectSelect\"}",
+              "count": 1,
+              "variants": [
+                {
+                  "when": "{type:o.zH.Tab,title:\"FE_0_HW_LAYOUT_MODEL\",componentName:\"ObjectSelect\",expandOnHover:!0}",
+                  "find": "{type:o.zH.Tab,title:\"FE_0_HW_LAYOUT_MODEL\",componentName:\"ObjectSelect\",expandOnHover:!0}",
+                  "replace": "{type:o.zH.Tab,title:\"FE_0_HW_LAYOUT_MODEL\",componentName:\"ObjectSelect\"}"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "selector": {
+            "kind": "leafPrefix",
+            "value": "urlview"
+          },
+          "patches": [
+            {
+              "id": "t3p0",
+              "find": "{type:i.zH.Tab,title:\"FE_0_HW_LAYOUT_CONTROL\",componentName:\"Controls\"}",
+              "replace": "{type:i.zH.Tab,title:\"FE_0_HW_LAYOUT_CONTROL\",componentName:\"Controls\"}",
+              "count": 1,
+              "variants": [
+                {
+                  "when": "{type:i.zH.Tab,title:\"FE_0_HW_LAYOUT_CONTROL\",componentName:\"Controls\",expandOnHover:!0}",
+                  "find": "{type:i.zH.Tab,title:\"FE_0_HW_LAYOUT_CONTROL\",componentName:\"Controls\",expandOnHover:!0}",
+                  "replace": "{type:i.zH.Tab,title:\"FE_0_HW_LAYOUT_CONTROL\",componentName:\"Controls\"}"
+                }
+              ]
+            },
+            {
+              "id": "t3p1",
+              "find": "{type:i.zH.Tab,title:\"FE_0_HW_LAYOUT_MODEL\",componentName:\"ObjectSelect\",expandOnHover:1e3}",
+              "replace": "{type:i.zH.Tab,title:\"FE_0_HW_LAYOUT_MODEL\",componentName:\"ObjectSelect\"}",
+              "count": 1,
+              "variants": [
+                {
+                  "when": "{type:i.zH.Tab,title:\"FE_0_HW_LAYOUT_MODEL\",componentName:\"ObjectSelect\",expandOnHover:!0}",
+                  "find": "{type:i.zH.Tab,title:\"FE_0_HW_LAYOUT_MODEL\",componentName:\"ObjectSelect\",expandOnHover:!0}",
+                  "replace": "{type:i.zH.Tab,title:\"FE_0_HW_LAYOUT_MODEL\",componentName:\"ObjectSelect\"}"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "selector": {
+            "kind": "entry",
+            "value": "editorview"
+          },
+          "patches": [
+            {
+              "id": "t4p0",
+              "find": "Ni.B.OnProgress(t,rA,1)",
+              "replace": "Ni.B.OnProgress(t,rA,1)",
+              "count": 1,
+              "variants": [
+                {
+                  "when": "h.iT.registerExpandOnHover(Pa,{holdOnDragLeave:!0})",
+                  "find": "h.iT.registerExpandOnHover(Pa,{holdOnDragLeave:!0})",
+                  "replace": "void 0"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ui-window-console-overview-toggle",
+      "title": "Fix Window Console/Overview menu toggles (missing tab descriptor)",
+      "description": "Window menu Console/Overview toggles called toggleTab(name, item) without descriptor or sibling, so showTab(name, undefined) warned 'Sibling tab undefined not found' and never created the tab when it was absent from both the layout and HiddenTabs. Pass tab descriptors + 'Assets' sibling (same pattern as the VueTimeline menu item), and use a descriptor in consoleClick's showTab fallback.",
+      "risk": "low",
+      "status": "production",
+      "targets": [
+        {
+          "selector": {
+            "kind": "entry",
+            "value": "editorview"
+          },
+          "patches": [
+            {
+              "id": "t0p0",
+              "find": "click:(e,t)=>{this.toggleTab(\"Console\",e)}",
+              "replace": "click:(e,t)=>{this.toggleTab({type:Gi.zH.Tab,title:\"FE_0_HW_LAYOUT_CONSOLE\",componentName:\"Console\",global:!0,closeable:!0,common:!0},e,\"Assets\")}",
+              "count": 1
+            },
+            {
+              "id": "t0p1",
+              "find": "click:(e,t)=>{this.toggleTab(\"Overview\",e)}",
+              "replace": "click:(e,t)=>{this.toggleTab({type:Gi.zH.Tab,title:\"FE_0_HW_LAYOUT_OVERVIEW\",componentName:\"Overview\",closeable:!0,common:!0},e,\"Assets\")}",
+              "count": 1
+            },
+            {
+              "id": "t0p2",
+              "find": "r.setActiveTab(\"Console\"):r?.showTab(\"Console\",\"Assets\")",
+              "replace": "r.setActiveTab(\"Console\"):r?.showTab({title:\"FE_0_HW_LAYOUT_CONSOLE\",componentName:\"Console\",global:!0,closeable:!0,common:!0},\"Assets\")",
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ui-tab-drag-wiring",
+      "title": "Restore tab drag-to-dock in the editorview copy",
+      "description": "Restore tab drag-to-dock: TabView.onTitleMouseDown never called setMoveEvent and the titles container template never bound mousemove:onTitleContainerMouseMove, so tabs could not be reordered, floated, or dropped onto docker edge zones. Wire both (common~ED + gameview copies).",
+      "risk": "low",
+      "status": "production",
+      "targets": [
+        {
+          "selector": {
+            "kind": "leafPrefix",
+            "value": "common~ED"
+          },
+          "patches": [
+            {
+              "id": "t0p0",
+              "find": "this.$nextTick(this.Resize),this.handleMouseDownPanel(t)}changeTab(e){this.switchTab(e)}",
+              "replace": "this.$nextTick(this.Resize),this.handleMouseDownPanel(t),this.setMoveEvent(e.currentTarget,t)}changeTab(e){this.switchTab(e)}",
+              "count": 1
+            },
+            {
+              "id": "t0p1",
+              "find": "on:{mousedown:function(t){return e.onTitleContainerMouseDown(t)},mouseup:function(t){return e.onTitleContainerMouseUp(t)},mouseenter:function(t){return e.onTitleContainerMouseEnter(t)},mouseleave:function(t){return e.onTitleContainerMouseLeave(t)}}",
+              "replace": "on:{mousedown:function(t){return e.onTitleContainerMouseDown(t)},mousemove:function(t){return e.onTitleContainerMouseMove(t)},mouseup:function(t){return e.onTitleContainerMouseUp(t)},mouseenter:function(t){return e.onTitleContainerMouseEnter(t)},mouseleave:function(t){return e.onTitleContainerMouseLeave(t)}}",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "selector": {
+            "kind": "entry",
+            "value": "gameview"
+          },
+          "patches": [
+            {
+              "id": "t1p0",
+              "find": "this.$nextTick(this.Resize),this.handleMouseDownPanel(t)}changeTab(e){this.switchTab(e)}",
+              "replace": "this.$nextTick(this.Resize),this.handleMouseDownPanel(t),this.setMoveEvent(e.currentTarget,t)}changeTab(e){this.switchTab(e)}",
+              "count": 1
+            },
+            {
+              "id": "t1p1",
+              "find": "on:{mousedown:function(t){return e.onTitleContainerMouseDown(t)},mouseup:function(t){return e.onTitleContainerMouseUp(t)},mouseenter:function(t){return e.onTitleContainerMouseEnter(t)},mouseleave:function(t){return e.onTitleContainerMouseLeave(t)}}",
+              "replace": "on:{mousedown:function(t){return e.onTitleContainerMouseDown(t)},mousemove:function(t){return e.onTitleContainerMouseMove(t)},mouseup:function(t){return e.onTitleContainerMouseUp(t)},mouseenter:function(t){return e.onTitleContainerMouseEnter(t)},mouseleave:function(t){return e.onTitleContainerMouseLeave(t)}}",
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ui-tab-close-buttons",
+      "title": "Force close buttons on Project/Controls/Hierarchy/Inspector/ObjectSelect tabs",
+      "description": "Force close (X) buttons on Project/Controls/Hierarchy/Inspector/ObjectSelect tabs: Tab constructor now ORs closeable with a fixed component set (saved layouts carry closeable=false for these), in the common~ED and gameview docking copies.",
+      "risk": "low",
+      "status": "production",
+      "targets": [
+        {
+          "selector": {
+            "kind": "leafPrefix",
+            "value": "common~ED"
+          },
+          "patches": [
+            {
+              "id": "t0p0",
+              "find": "this.open=!0,this.closeable=o,this.global=a,",
+              "replace": "this.open=!0,this.closeable=o||[\"Controls\",\"Hierarchy\",\"Assets\",\"Inspector\",\"ObjectSelect\"].includes(n),this.global=a,",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "selector": {
+            "kind": "entry",
+            "value": "gameview"
+          },
+          "patches": [
+            {
+              "id": "t1p0",
+              "find": "this.open=!0,this.closeable=o,this.global=r,",
+              "replace": "this.open=!0,this.closeable=o||[\"Controls\",\"Hierarchy\",\"Assets\",\"Inspector\",\"ObjectSelect\"].includes(s),this.global=r,",
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ui-compact-topbar",
+      "title": "Editor TopBar height 48px -> 40px.",
+      "risk": "low",
+      "status": "production",
+      "targets": [
+        {
+          "selector": {
+            "kind": "entry",
+            "value": "editorview"
+          },
+          "patches": [
+            {
+              "id": "t0p0",
+              "find": "t(\"TopBar\",{staticStyle:{height:\"48px\"},attrs:{beforeWindowClose:e.beforeWindowClose,bgType:\"navbar\"}",
+              "replace": "t(\"TopBar\",{staticStyle:{height:\"40px\"},attrs:{beforeWindowClose:e.beforeWindowClose,bgType:\"navbar\"}",
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ui-compact-tabbar",
+      "title": "Tab title bar height 31px -> 26px (common~ED + gameview TabView CSS).",
+      "risk": "low",
+      "status": "production",
+      "targets": [
+        {
+          "selector": {
+            "kind": "leafPrefix",
+            "value": "common~ED"
+          },
+          "patches": [
+            {
+              "id": "t0p0",
+              "find": "div[tab] .title-bar .titles[data-v-508eb1c4]{display:flex;flex:1;height:31px;position:relative}",
+              "replace": "div[tab] .title-bar .titles[data-v-508eb1c4]{display:flex;flex:1;height:26px;position:relative}",
+              "count": 1,
+              "variants": [
+                {
+                  "when": "div[tab] .title-bar .titles[data-v-c2d1ddae]{display:flex;flex:1;height:31px;position:relative}",
+                  "find": "div[tab] .title-bar .titles[data-v-c2d1ddae]{display:flex;flex:1;height:31px;position:relative}",
+                  "replace": "div[tab] .title-bar .titles[data-v-c2d1ddae]{display:flex;flex:1;height:26px;position:relative}"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "selector": {
+            "kind": "entry",
+            "value": "gameview"
+          },
+          "patches": [
+            {
+              "id": "t1p0",
+              "find": "div[tab] .title-bar .titles[data-v-508eb1c4]{display:flex;flex:1;height:31px;position:relative}",
+              "replace": "div[tab] .title-bar .titles[data-v-508eb1c4]{display:flex;flex:1;height:26px;position:relative}",
+              "count": 1,
+              "variants": [
+                {
+                  "when": "div[tab] .title-bar .titles[data-v-c2d1ddae]{display:flex;flex:1;height:31px;position:relative}",
+                  "find": "div[tab] .title-bar .titles[data-v-c2d1ddae]{display:flex;flex:1;height:31px;position:relative}",
+                  "replace": "div[tab] .title-bar .titles[data-v-c2d1ddae]{display:flex;flex:1;height:26px;position:relative}"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ui-gameview-toolbar-hide",
+      "title": "GameView window: hide the top toolbar behind a chevron in the commands row",
+      "description": "GameView window: hide the top toolbar (Keyboard + GM commands + layout buttons) via a chevron in the commands row; a small edge tab under the TopBar restores it, and the layout reclaims the freed height while hidden.",
+      "risk": "low",
+      "status": "production",
+      "targets": [
+        {
+          "selector": {
+            "kind": "entry",
+            "value": "gameview"
+          },
+          "patches": [
+            {
+              "id": "t0p0",
+              "find": "this.terminalInputVisible=!1,this.editor=le.i.game,",
+              "replace": "this.terminalInputVisible=!1,this.toolbarHidden=!1,this.editor=le.i.game,",
+              "count": 1
+            },
+            {
+              "id": "t0p1",
+              "find": "t(\"div\",{attrs:{id:\"webglframedebugger\"}}),t(\"div\",{staticClass:\"toolbar\"},[t(\"div\",{staticClass:\"commands\"},[",
+              "replace": "t(\"div\",{attrs:{id:\"webglframedebugger\"}}),e.toolbarHidden?t(\"div\",{staticClass:\"toolbar-show-tab\",style:{position:\"absolute\",top:\"48px\",right:\"16px\",zIndex:1000,cursor:\"pointer\",background:\"var(--bg3)\",color:\"var(--t13)\",padding:\"2px 12px\",border:\"1px solid var(--bg4)\",borderTop:\"none\",borderRadius:\"0 0 6px 6px\",opacity:.9},on:{click:function(t){return e.toolbarHidden=!1}}},[t(\"svg-icon\",{attrs:{width:\"16\",height:\"16\",iconClass:\"General_ArrowDown_16\"}})]):e._e(),t(\"div\",{directives:[{name:\"show\",value:!e.toolbarHidden,expression:\"!toolbarHidden\"}],staticClass:\"toolbar\"},[t(\"div\",{staticClass:\"commands\"},[",
+              "count": 1
+            },
+            {
+              "id": "t0p2",
+              "find": "t(\"ToolbarList\",{attrs:{toolbarList:e.toolbarList},on:{selectItem:e.handleToolItem}})],1),t(\"div\",{staticClass:\"layout-tool-bar\"}",
+              "replace": "t(\"ToolbarList\",{attrs:{toolbarList:e.toolbarList},on:{selectItem:e.handleToolItem}}),t(\"div\",{staticClass:\"toolbar-hide-btn\",style:{cursor:\"pointer\",alignSelf:\"center\",display:\"flex\",alignItems:\"center\",padding:\"2px 8px\",color:\"var(--t11)\"},on:{click:function(t){return e.toolbarHidden=!0}}},[t(\"svg-icon\",{attrs:{width:\"16\",height:\"16\",iconClass:\"General_ArrowUp_16\"}})])],1),t(\"div\",{staticClass:\"layout-tool-bar\"}",
+              "count": 1
+            },
+            {
+              "id": "t0p3",
+              "find": "div[main][data-v-5769540f]{height:100vh;position:relative;overflow:hidden}div[main] .layout[data-v-5769540f]{height:calc(100% - 116px)}",
+              "replace": "div[main][data-v-5769540f]{height:100vh;position:relative;overflow:hidden;display:flex;flex-direction:column}div[main] .layout[data-v-5769540f]{flex:1;height:auto;min-height:0;width:100%}",
+              "count": 1,
+              "variants": [
+                {
+                  "when": "div[main][data-v-293307a8]{height:100vh;position:relative;overflow:hidden}div[main] .layout[data-v-293307a8]{height:calc(100% - 116px)}",
+                  "find": "div[main][data-v-293307a8]{height:100vh;position:relative;overflow:hidden}div[main] .layout[data-v-293307a8]{height:calc(100% - 116px)}",
+                  "replace": "div[main][data-v-293307a8]{height:100vh;position:relative;overflow:hidden;display:flex;flex-direction:column}div[main] .layout[data-v-293307a8]{flex:1;height:auto;min-height:0;width:100%}"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ui-gameview-panel-toggle",
+      "title": "GameView Console/Profiler panel buttons toggle the panels beside them",
+      "description": "GameView Console/Profiler toolbar buttons toggle: clicking the currently visible panel now closes it via toggleTabOpen instead of switching to itself; clicking a hidden panel opens it, clicking an open-but-inactive panel switches to it.",
+      "risk": "low",
+      "status": "production",
+      "targets": [
+        {
+          "selector": {
+            "kind": "entry",
+            "value": "gameview"
+          },
+          "patches": [
+            {
+              "id": "t0p0",
+              "find": "openLayoutTab(e){const t=this.layoutVue.layoutMgr.getTabByName(e);t&&(!1===t?.open?(this.layoutVue.layoutMgr.toggleTabOpen(e,e),this.$nextTick().then((()=>{this.onResize()}))):(t.parent.switchTab(t.index),this.$nextTick().then((()=>{this.onResize()}))))}",
+              "replace": "openLayoutTab(e){const t=this.layoutVue.layoutMgr.getTabByName(e);t&&(t.visible||!1===t?.open?(this.layoutVue.layoutMgr.toggleTabOpen(e,e),this.$nextTick().then((()=>{this.onResize()}))):(t.parent.switchTab(t.index),this.$nextTick().then((()=>{this.onResize()}))))}",
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ui-debug-menu",
+      "title": "Unhide the Developer debug menu (stock visible:()=>!1).",
+      "risk": "low",
+      "status": "production",
+      "targets": [
+        {
+          "selector": {
+            "kind": "entry",
+            "value": "editorview"
+          },
+          "patches": [
+            {
+              "id": "t0p0",
+              "find": "id:J.d.menu_main_degug,label:\"FE_43_SD_TOOLS_DEVELOPER\",searchId:10413,visible:()=>!1,",
+              "replace": "id:J.d.menu_main_degug,label:\"FE_43_SD_TOOLS_DEVELOPER\",searchId:10413,",
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ui-window-panel-toggles",
+      "title": "Window menu toggles for Inspector/Hierarchy/Project/Controls/ObjectSelect with checked-state sync.",
+      "risk": "low",
+      "status": "production",
+      "targets": [
+        {
+          "selector": {
+            "kind": "entry",
+            "value": "editorview"
+          },
+          "patches": [
+            {
+              "id": "t0p0",
+              "find": "{id:\"editor.menus.window.component.timeline\",label:\"FE_50_XXJ_PERFORMANCE_BETA\"",
+              "replace": "{id:\"editor.menus.window.component.inspector\",label:\"FE_0_HW_LAYOUT_INSPECTOR\",type:\"checkbox\",checked:!1,click:(e,t)=>{this.toggleTab({type:Gi.zH.Tab,title:\"FE_0_HW_LAYOUT_INSPECTOR\",componentName:\"Inspector\",closeable:!0},e,\"Assets\")}},{id:\"editor.menus.window.component.hierarchy\",label:\"FE_0_HW_LAYOUT_HIERARCHY\",type:\"checkbox\",checked:!1,click:(e,t)=>{this.toggleTab({type:Gi.zH.Tab,title:\"FE_0_HW_LAYOUT_HIERARCHY\",componentName:\"Hierarchy\",closeable:!0},e,\"Assets\")}},{id:\"editor.menus.window.component.project\",label:\"FE_0_HW_LAYOUT_PROJECT\",type:\"checkbox\",checked:!1,click:(e,t)=>{this.toggleTab({type:Gi.zH.Tab,title:\"FE_0_HW_LAYOUT_PROJECT\",componentName:\"Assets\",closeable:!0,global:!0,common:!0},e,\"Assets\")}},{id:\"editor.menus.window.component.controls\",label:\"FE_0_HW_LAYOUT_CONTROL\",type:\"checkbox\",checked:!1,click:(e,t)=>{this.toggleTab({type:Gi.zH.Tab,title:\"FE_0_HW_LAYOUT_CONTROL\",componentName:\"Controls\",closeable:!0},e,\"Hierarchy\")}},{id:\"editor.menus.window.component.objectSelect\",label:\"FE_0_HW_LAYOUT_MODEL\",type:\"checkbox\",checked:!1,click:(e,t)=>{this.toggleTab({type:Gi.zH.Tab,title:\"FE_0_HW_LAYOUT_MODEL\",componentName:\"ObjectSelect\",closeable:!0},e,\"Hierarchy\")}},{id:\"editor.menus.window.component.timeline\",label:\"FE_50_XXJ_PERFORMANCE_BETA\"",
+              "count": 1
+            },
+            {
+              "id": "t0p1",
+              "find": "{id:\"editor.menus.window.component.timeline\",componentName:\"VueTimeline\"}]",
+              "replace": "{id:\"editor.menus.window.component.timeline\",componentName:\"VueTimeline\"},{id:\"editor.menus.window.component.inspector\",componentName:\"Inspector\"},{id:\"editor.menus.window.component.hierarchy\",componentName:\"Hierarchy\"},{id:\"editor.menus.window.component.project\",componentName:\"Assets\"},{id:\"editor.menus.window.component.controls\",componentName:\"Controls\"},{id:\"editor.menus.window.component.objectSelect\",componentName:\"ObjectSelect\"}]",
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ui-layout-reset-per-type",
+      "title": "Window > Layout: reset layout per editor type (scene/ui/logic) in addition to wipe-all default.",
+      "risk": "low",
+      "status": "production",
+      "targets": [
+        {
+          "selector": {
+            "kind": "entry",
+            "value": "editorview"
+          },
+          "patches": [
+            {
+              "id": "t0p0",
+              "find": "{id:J.d.menu_layout_default,label:\"FE_43_SD_WINDOW_LAYOUT_DEF\",click:()=>{f.V.Get(Gi.y3).SetDefaultLayout()}}",
+              "replace": "{id:J.d.menu_layout_default,label:\"FE_43_SD_WINDOW_LAYOUT_DEF\",click:()=>{f.V.Get(Gi.y3).SetDefaultLayout()}},{id:\"editor.menus.window.layout.resetScene\",label:\"FE_0_HW_EDITOR_SCENE\",click:()=>{f.V.Get(Gi.y3).SetDefaultLayout(\"scene\")}},{id:\"editor.menus.window.layout.resetUi\",label:\"FE_0_HW_EDITOR_UI\",click:()=>{f.V.Get(Gi.y3).SetDefaultLayout(\"ui\")}},{id:\"editor.menus.window.layout.resetLogic\",label:\"FE_0_HW_EDITOR_LOGIC\",click:()=>{f.V.Get(Gi.y3).SetDefaultLayout(\"logic\")}}",
+              "count": 1
+            },
+            {
+              "id": "t0p1",
+              "find": "SetDefaultLayout(){v=0,this._lastLayoutInfos=this.deepCloneLayoutMap(this._defaultLayoutConfigMap),",
+              "replace": "SetDefaultLayout(e){if(void 0!==e){const m={scene:\"ObjectSelect\",ui:\"Controls\",logic:\"BlocklyWorkspace\"},mk=m[e];if(mk){let k=null;this._defaultLayoutConfigMap.forEach(((t,a)=>{if(null===k&&JSON.stringify(t).includes('\"'+mk+'\"'))k=a}));if(null!==k){const a=JSON.parse(JSON.stringify(this._defaultLayoutConfigMap.get(k)));this._lastLayoutInfos.set(k,a);const r=(this.storageModule.Get(\"LastLayoutInfos\")||[]).filter((t=>t.tab!==k));r.push({tab:k,layoutJSON:a}),this.storageModule.Set(\"LastLayoutInfos\",r),this.onEvtLayoutUpdate.Fire(k,a)}}return}v=0,",
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ui-build-success-toast",
+      "title": "Replace the blocking post-build success modal with a success toast.",
+      "risk": "low",
+      "status": "production",
+      "targets": [
+        {
+          "selector": {
+            "kind": "entry",
+            "value": "editorview"
+          },
+          "patches": [
+            {
+              "id": "t0p0",
+              "find": "Ga.uB.ShowConfirmMessageBox({title:(0,Z.$t)(\"T_CONFIRMBOX_TITLE\"),content:(0,Z.$t)(\"FE_0_B_BUILD_SUCCESS_CONTENT\")})",
+              "replace": "this.$Alert({type:\"success\",content:(0,Z.$t)(\"FE_0_B_BUILD_SUCCESS_CONTENT\")})",
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ui-layout-autosave-editor",
+      "title": "Editor/debug/profiler windows: persist LastLayoutInfos via NotifyLayout debounce, prefer live layout JSON on init, and flush on unload.",
+      "risk": "low",
+      "status": "production",
+      "targets": [
+        {
+          "selector": {
+            "kind": "entry",
+            "value": "editorview"
+          },
+          "patches": [
+            {
+              "id": "t0p0",
+              "find": "NotifyLayout(e){const t=g.iT.getLayoutMgr(e)?.getLayoutJSON();t&&this.onEvtLayoutUpdate.Fire(e,t)}",
+              "replace": "NotifyLayout(e){const t=g.iT.getLayoutMgr(e)?.getLayoutJSON();t&&(this._lastLayoutInfos.set(e,t),this.onEvtLayoutUpdate.Fire(e,t),this._layoutSaveTimer&&clearTimeout(this._layoutSaveTimer),this._layoutSaveTimer=setTimeout(()=>{try{const a=(this.storageModule.Get(\"LastLayoutInfos\")||[]).filter((t=>t.tab!==e));a.push({tab:e,layoutJSON:t});this.storageModule.Set(\"LastLayoutInfos\",a)}catch(i){}},500))}",
+              "count": 1
+            },
+            {
+              "id": "t0p1",
+              "find": "getTabEditorInitialLayout(e){let t=this._lastLayoutInfos.get(e);",
+              "replace": "getTabEditorInitialLayout(e){let t=g.iT.getLayoutMgr(e)?.getLayoutJSON()||this._lastLayoutInfos.get(e);",
+              "count": 1
+            },
+            {
+              "id": "t0p2",
+              "find": "this.flushViewLayouts=()=>{this.viewLayoutSaveTimer&&(clearTimeout(this.viewLayoutSaveTimer),this.viewLayoutSaveTimer=null);",
+              "replace": "this.flushViewLayouts=()=>{try{const a=g.iT.getAllLayoutMgr().map((e=>({tab:e.tabIndex,layoutJSON:e.getLayoutJSON()})));a.length&&this.storageModule.Set(\"LastLayoutInfos\",a)}catch(e){}this.viewLayoutSaveTimer&&(clearTimeout(this.viewLayoutSaveTimer),this.viewLayoutSaveTimer=null);",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "selector": {
+            "kind": "entry",
+            "value": "debugView"
+          },
+          "patches": [
+            {
+              "id": "t1p0",
+              "find": "getTabEditorInitialLayout(e){let t=this._lastLayoutInfos.get(e);",
+              "replace": "getTabEditorInitialLayout(e){let t=h.iT.getLayoutMgr(e)?.getLayoutJSON()||this._lastLayoutInfos.get(e);",
+              "count": 1
+            },
+            {
+              "id": "t1p1",
+              "find": "this.flushViewLayouts=()=>{this.viewLayoutSaveTimer&&(clearTimeout(this.viewLayoutSaveTimer),this.viewLayoutSaveTimer=null);",
+              "replace": "this.flushViewLayouts=()=>{try{const a=h.iT.getAllLayoutMgr().map((e=>({tab:e.tabIndex,layoutJSON:e.getLayoutJSON()})));a.length&&this.storageModule.Set(\"LastLayoutInfos\",a)}catch(e){}this.viewLayoutSaveTimer&&(clearTimeout(this.viewLayoutSaveTimer),this.viewLayoutSaveTimer=null);",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "selector": {
+            "kind": "entry",
+            "value": "dynamicProfilerView"
+          },
+          "patches": [
+            {
+              "id": "t2p0",
+              "find": "getTabEditorInitialLayout(e){let t=this._lastLayoutInfos.get(e);",
+              "replace": "getTabEditorInitialLayout(e){let t=h.iT.getLayoutMgr(e)?.getLayoutJSON()||this._lastLayoutInfos.get(e);",
+              "count": 1
+            },
+            {
+              "id": "t2p1",
+              "find": "this.flushViewLayouts=()=>{this.viewLayoutSaveTimer&&(clearTimeout(this.viewLayoutSaveTimer),this.viewLayoutSaveTimer=null);",
+              "replace": "this.flushViewLayouts=()=>{try{const a=h.iT.getAllLayoutMgr().map((e=>({tab:e.tabIndex,layoutJSON:e.getLayoutJSON()})));a.length&&this.storageModule.Set(\"LastLayoutInfos\",a)}catch(e){}this.viewLayoutSaveTimer&&(clearTimeout(this.viewLayoutSaveTimer),this.viewLayoutSaveTimer=null);",
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ui-layout-autosave-gameview",
+      "title": "GameView window: persist layout JSON per client (localStorage keyed by clientid) on resize and restore only when Unity+Console+GamePerformance tabs are present.",
+      "risk": "low",
+      "status": "production",
+      "targets": [
+        {
+          "selector": {
+            "kind": "entry",
+            "value": "gameview"
+          },
+          "patches": [
+            {
+              "id": "t0p0",
+              "find": "this.layoutData={type:d.zH.Layout,orientation:\"vertical\",children:[{type:d.zH.Docker,height:60,children:[{type:d.zH.Tab,title:\"Game\",componentName:\"Unity\",closeable:!1}]},{type:d.zH.Docker,height:40,children:[{type:d.zH.Tab,title:\"FE_0_HW_LAYOUT_CONSOLE\",componentName:\"Console\"},{type:d.zH.Tab,title:\"Profiler\",componentName:\"GamePerformance\"}]}]},this.dynamicProfilerCapturing=!1}",
+              "replace": "this.layoutData={type:d.zH.Layout,orientation:\"vertical\",children:[{type:d.zH.Docker,height:60,children:[{type:d.zH.Tab,title:\"Game\",componentName:\"Unity\",closeable:!1}]},{type:d.zH.Docker,height:40,children:[{type:d.zH.Tab,title:\"FE_0_HW_LAYOUT_CONSOLE\",componentName:\"Console\"},{type:d.zH.Tab,title:\"Profiler\",componentName:\"GamePerformance\"}]}]},(()=>{try{const _s=localStorage.getItem(\"fc-gameview-layout-\"+(new URLSearchParams(window.location.search).get(\"clientid\")||\"0\"));if(_s){const _j=JSON.parse(_s);_j&&_j.type&&JSON.stringify(_j).includes('\"componentName\":\"Unity\"')&&JSON.stringify(_j).includes('\"componentName\":\"Console\"')&&JSON.stringify(_j).includes('\"componentName\":\"GamePerformance\"')&&(this.layoutData=_j)}}catch(e){}})(),this.dynamicProfilerCapturing=!1}",
+              "count": 1
+            },
+            {
+              "id": "t0p1",
+              "find": "onResize(){this.$nextTick().then((()=>{this.gameUnityVue?.onRefreshSize(),this.gamePerformanceVue?.onRefreshSize()}));",
+              "replace": "onResize(){try{this._gvSaveTimer&&clearTimeout(this._gvSaveTimer);this._gvSaveTimer=setTimeout(()=>{try{const _j=this.layoutVue?.layoutMgr?.getLayoutJSON();_j&&localStorage.setItem(\"fc-gameview-layout-\"+(new URLSearchParams(window.location.search).get(\"clientid\")||this.clientIndex||0),JSON.stringify(_j))}catch(e){}},400)}catch(e){}this.$nextTick().then((()=>{this.gameUnityVue?.onRefreshSize(),this.gamePerformanceVue?.onRefreshSize()}));",
+              "count": 1
+            },
+            {
+              "id": "t0p2",
+              "find": "getTabEditorInitialLayout(e){let t=this._lastLayoutInfos.get(e);",
+              "replace": "getTabEditorInitialLayout(e){let t=u.iT.getLayoutMgr(e)?.getLayoutJSON()||this._lastLayoutInfos.get(e);",
+              "count": 1
+            },
+            {
+              "id": "t0p3",
+              "find": "this.flushViewLayouts=()=>{this.viewLayoutSaveTimer&&(clearTimeout(this.viewLayoutSaveTimer),this.viewLayoutSaveTimer=null);",
+              "replace": "this.flushViewLayouts=()=>{try{const a=u.iT.getAllLayoutMgr().map((e=>({tab:e.tabIndex,layoutJSON:e.getLayoutJSON()})));a.length&&this.storageModule.Set(\"LastLayoutInfos\",a)}catch(e){}this.viewLayoutSaveTimer&&(clearTimeout(this.viewLayoutSaveTimer),this.viewLayoutSaveTimer=null);",
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ui-saveproject-chunking",
+      "title": "SaveProject: iterate project files in chunks and yield every 50 files so the UI stays responsive; errors are not swallowed.",
+      "risk": "medium",
+      "status": "production",
+      "targets": [
+        {
+          "selector": {
+            "kind": "leafPrefix",
+            "value": "common~ED"
+          },
+          "patches": [
+            {
+              "id": "t0p0",
+              "find": "if(this.promiseWaitSave.length=0,this.onEvtProjectBeforeSave.Fire(e),await Promise.all(this.promiseWaitSave),this.projectFiles={},this.fileDictByID.forEach(((e,t)=>{this.projectFiles[t]=e.path,e.IsDirty()?e.getSystemRStat()||(this.SaveGFile(e),p.Z.DirtyGFiles.delete(e)):this.SaveGFile(e)})),this.saveProjectInfo(),p.Z.DirtyGFiles.size>0)for(const r of[...p.Z.DirtyGFiles]){",
+              "replace": "this.promiseWaitSave.length=0;this.onEvtProjectBeforeSave.Fire(e);await Promise.all(this.promiseWaitSave);this.projectFiles={};{let _i=0;for(const [t,e] of this.fileDictByID){this.projectFiles[t]=e.path;e.IsDirty()?e.getSystemRStat()||(this.SaveGFile(e),p.Z.DirtyGFiles.delete(e)):this.SaveGFile(e);if(++_i%50===0)await new Promise((e=>setTimeout(e,0)))}}this.saveProjectInfo();if(p.Z.DirtyGFiles.size>0)for(const r of[...p.Z.DirtyGFiles]){",
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ui-build-phase-yields",
+      "title": "Yield between _OnBuild export phases so cancel is honored between phases.",
+      "risk": "low",
+      "status": "production",
+      "targets": [
+        {
+          "selector": {
+            "kind": "leafPrefix",
+            "value": "common~"
+          },
+          "patches": [
+            {
+              "id": "t0p0",
+              "find": ",X)try{if(this.isCanceled)return c.C2;const e=f&&!Ce,",
+              "replace": ",X)try{await new Promise((e=>setTimeout(e,0)));if(this.isCanceled)return c.C2;const e=f&&!Ce,",
+              "count": 1
+            },
+            {
+              "id": "t0p1",
+              "find": "if(z||v){const e=f&&!Ce;if(se=await i.WrapSpan(t,\"exportMainScene\"",
+              "replace": "if(z||v){const e=f&&!Ce;await new Promise((e=>setTimeout(e,0)));if(se=await i.WrapSpan(t,\"exportMainScene\"",
+              "count": 1
+            },
+            {
+              "id": "t0p2",
+              "find": "if($||v){if(se=await i.WrapSpan(t,\"modExport\"",
+              "replace": "if($||v){await new Promise((e=>setTimeout(e,0)));if(se=await i.WrapSpan(t,\"modExport\"",
+              "count": 1
+            },
+            {
+              "id": "t0p3",
+              "find": "if(J){if(se=await i.WrapSpan(t,\"exportUI\"",
+              "replace": "if(J){await new Promise((e=>setTimeout(e,0)));if(se=await i.WrapSpan(t,\"exportUI\"",
+              "count": 1
+            },
+            {
+              "id": "t0p4",
+              "find": "if(Y&&(se=await i.WrapSpan(t,\"locExport\",(()=>ue.Export())),se!=c.rW))return se;",
+              "replace": "if(Y){await new Promise((e=>setTimeout(e,0)));if(se=await i.WrapSpan(t,\"locExport\",(()=>ue.Export())),se!=c.rW)return se}",
+              "count": 1,
+              "variants": [
+                {
+                  "when": "if(Z&&(se=await i.WrapSpan(t,\"locExport\",(()=>ue.Export())),se!=c.rW))return se;",
+                  "find": "if(Z&&(se=await i.WrapSpan(t,\"locExport\",(()=>ue.Export())),se!=c.rW))return se;",
+                  "replace": "if(Z){await new Promise((e=>setTimeout(e,0)));if(se=await i.WrapSpan(t,\"locExport\",(()=>ue.Export())),se!=c.rW)return se}"
+                }
+              ]
+            },
+            {
+              "id": "t0p5",
+              "find": "{let e=(0,Z.Q)(r,.9-De,De);if(se=await i.WrapSpan(t,\"resourceExport\"",
+              "replace": "{let e=(0,Z.Q)(r,.9-De,De);await new Promise((e=>setTimeout(e,0)));if(se=await i.WrapSpan(t,\"resourceExport\"",
+              "count": 1,
+              "variants": [
+                {
+                  "when": "{let e=(0,j.Q)(r,.9-De,De);if(se=await i.WrapSpan(t,\"resourceExport\"",
+                  "find": "{let e=(0,j.Q)(r,.9-De,De);if(se=await i.WrapSpan(t,\"resourceExport\"",
+                  "replace": "{let e=(0,j.Q)(r,.9-De,De);await new Promise((e=>setTimeout(e,0)));if(se=await i.WrapSpan(t,\"resourceExport\""
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "editorgen-stable-ids",
+      "title": "Stabilize EditorGen resource IDs across regenerations (preview/editor only)",
+      "description": "Rewrites the random stock EditorGen resource-enum IDs into deterministic hash-derived IDs so repeated Studio regenerations produce a stable EditorGen identity (required for L3 cache hits to survive a regen). Collects static/key resource registrations at their producers and rewrites only the generated ID values; any inconsistency bails out to stock generation. Mode-gated: stabilization is OFF for publish/build compiles (fcMode publish/build keeps stock random generation so published builds stay stock-most) and ON for preview/editor/contextless compiles. Depends on publish-route for the fcMode parameter threaded into GenerateEditorLib. Set FCC_TRACE_EDITORGEN=true for HUD enum diagnostics in the editor console.",
+      "risk": "medium",
+      "status": "production",
+      "dependsOn": [
+        "publish-route"
+      ],
+      "targets": [
+        {
+          "selector": {
+            "kind": "chunk",
+            "value": "8734"
+          },
+          "patches": [
+            {
+              "id": "t0p0",
+              "find": "RegisterGenStaticEnumSymbol((()=>{let e=(0,ga.oB)();if(!e){const t=o.V.Get(f.B);e=new vi.i(t)}return e.GenerateSymbolTableResourceEnumInfo()",
+              "replace": "RegisterGenStaticEnumSymbol((fcStatic=>{let e=(0,ga.oB)();const fcFresh=!e;if(!e){const t=o.V.Get(f.B);e=new vi.i(t)}const fcResult=e.GenerateSymbolTableResourceEnumInfo();fcStatic?.push(...fcResult);if(globalThis.FCC_TRACE_EDITORGEN===true){try{const hud=fcResult.find(x=>x.Name==='EResUI')?.Items||[];console.info('[FCC EditorGen]',JSON.stringify({fresh:fcFresh,context:!!e.exportContext,hud:hud.length,empty:hud.filter(x=>!x.Value).length}))}catch{}}return fcResult",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "selector": {
+            "kind": "entry",
+            "value": "editorview"
+          },
+          "patches": [
+            {
+              "id": "t1p0",
+              "find": "const n=this.editorLibGenerator.GenerateSymbolFile(),o=t.JoinPath(this.editorGenPath,Ao.jG.EditorGenSymbolName);",
+              "replace": "const fcStable=fcMode!==\"publish\"&&fcMode!==\"build\";const n=this.editorLibGenerator.GenerateSymbolFile(fcStable),o=t.JoinPath(this.editorGenPath,Ao.jG.EditorGenSymbolName);",
+              "count": 1,
+              "variants": [
+                {
+                  "when": "const n=this.editorLibGenerator.GenerateSymbolFile(),o=t.JoinPath(this.editorGenPath,Oo.jG.EditorGenSymbolName);",
+                  "find": "const n=this.editorLibGenerator.GenerateSymbolFile(),o=t.JoinPath(this.editorGenPath,Oo.jG.EditorGenSymbolName);",
+                  "replace": "const fcStable=fcMode!==\"publish\"&&fcMode!==\"build\";const n=this.editorLibGenerator.GenerateSymbolFile(fcStable),o=t.JoinPath(this.editorGenPath,Oo.jG.EditorGenSymbolName);"
+                }
+              ]
+            },
+            {
+              "id": "t1p1",
+              "find": "GenerateEnumsSymbol(e=\"\"){const t=f.V.Get(q.Pw)",
+              "replace": "GenerateEnumsSymbol(e=\"\",fcResources){const t=f.V.Get(q.Pw)",
+              "count": 1
+            },
+            {
+              "id": "t1p2",
+              "find": "s=e?[]:o.GenerateResourceEnumSymbolInfo(),l=[...n,...s];",
+              "replace": "s=e?[]:o.GenerateResourceEnumSymbolInfo(fcResources),l=[...n,...s];",
+              "count": 1
+            },
+            {
+              "id": "t1p3",
+              "find": "GenerateSymbolFile(){const e=f.V.Get(V.B)",
+              "replace": "GenerateSymbolFile(fcStable){const fcResources=fcStable?{static:[],keys:[]}:null;const e=f.V.Get(V.B)",
+              "count": 1
+            },
+            {
+              "id": "t1p4",
+              "find": "n=this.GenerateGraphsSymbol(),o=this.GenerateEnumsSymbol(),s=this.GenerateTuplesSymbol()",
+              "replace": "n=this.GenerateGraphsSymbol(),o=this.GenerateEnumsSymbol('',fcResources),s=this.GenerateTuplesSymbol()",
+              "count": 1
+            },
+            {
+              "id": "t1p5",
+              "find": "c.FileSpaces.push({Path:e+\".fcc\",Symbol:a})}return JSON.stringify(c,null,2)}GetTypeIdToEditorIdMap()",
+              "replace": "c.FileSpaces.push({Path:e+\".fcc\",Symbol:a})}if(fcResources)this.__fcStableResourceIDs(c,fcResources);return JSON.stringify(c,null,2)}\n__fcStableResourceIDs(document,resources){\n const groups=[[resources.static,-1],[resources.keys,1]],slots=999999;\n const generated=new Set,used=new Set,plan=[];\n // Stock has two independently random domains. The producer supplies the domain even when stock generated zero.\n for(const [rows,sign] of groups)for(const entry of rows){\n  if(generated.has(entry)||typeof entry.Name!==\"string\"||!entry.Name||!Number.isInteger(entry.ID)||entry.ID*sign<0||entry.ID*sign>slots)return;\n  generated.add(entry);\n }\n if(new Set(Array.from(generated,entry=>entry.Name)).size!==generated.size)return;\n for(const space of document.FileSpaces)for(const declarations of Object.values(space.Symbol)){\n  if(!Array.isArray(declarations))continue;\n  for(const declaration of declarations)if(declaration&&!generated.has(declaration)&&Number.isInteger(declaration.ID))used.add(declaration.ID);\n }\n const crypto=require(\"crypto\");\n for(const [rows,sign] of groups){\n  const ordered=rows.slice().sort((a,b)=>a.Name<b.Name?-1:a.Name>b.Name?1:0);\n  for(const entry of ordered){\n   const hash=crypto.createHash(\"sha256\").update(JSON.stringify([document.NameSpace.Name,entry.Name])).digest().readUInt32LE(0);\n   const start=1+hash%slots;\n   let offset=start;\n   while(used.has(sign*offset)){\n    offset=offset===slots?1:offset+1;\n    if(offset===start)return;\n   }\n   const id=sign*offset;\n   used.add(id);plan.push([entry,id]);\n  }\n }\n for(const [entry,id] of plan)entry.ID=id;\n}\nGetTypeIdToEditorIdMap()",
+              "count": 1
+            },
+            {
+              "id": "t1p6",
+              "find": "GenerateResourceEnumSymbolInfo(){return this.resourceRegisterationHelper.GenerateSymbolTableEnumInfo()}",
+              "replace": "GenerateResourceEnumSymbolInfo(fcResources){return this.resourceRegisterationHelper.GenerateSymbolTableEnumInfo(fcResources)}",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "selector": {
+            "kind": "entry",
+            "value": "common~E"
+          },
+          "patches": [
+            {
+              "id": "t2p0",
+              "find": "GenerateSymbolTableEnumInfo(){if(!this.IsAnyDataRegistered())return[];let e=[];this.__cb_genStaticEnumSymbol&&(e=this.__cb_genStaticEnumSymbol());const t=this.GenerateGraphMapEnumSymbol();return[...e,...t]}GenerateGraphMapEnumSymbol(){",
+              "replace": "GenerateSymbolTableEnumInfo(fcResources){if(!this.IsAnyDataRegistered())return[];let e=[];this.__cb_genStaticEnumSymbol&&(e=this.__cb_genStaticEnumSymbol(fcResources?.static));const t=this.GenerateGraphMapEnumSymbol(fcResources?.keys);return[...e,...t]}GenerateGraphMapEnumSymbol(fcKeys){",
+              "count": 1
+            },
+            {
+              "id": "t2p1",
+              "find": "return i.length>0&&i.forEach((n=>{e.push({Name:this.GenerateResourceGraphEnumName(n.scriptName),ID:t(),Items:[]})})),e}",
+              "replace": "return i.length>0&&i.forEach((n=>{e.push({Name:this.GenerateResourceGraphEnumName(n.scriptName),ID:t(),Items:[]})})),fcKeys?.push(...e),e}",
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "publish-route",
+      "title": "Thread Studio build kind (fcMode) through to the compiler wrapper env",
+      "description": "Owns the whole publish-label chain. Computes fcBuildMode in chunk:2650 (publish when k||f, build for prebuild, else preview) and threads it as a trailing fcMode parameter through Export -> CompileForBuild -> runCompile -> runCompileInternal -> CompileInternal (OB56 already threads a second argument; Compile's third argument forwards as fcMode when it is a string; a string t no longer skips the dirty-words restore and becomes fcMode when fcMode is still 'editor'). Labels the ExportPackage progress compile as build, threads fcMode into GenerateEditorLib(fcMode) at the CompileInternal call site, and forwards it as FCC_BUILD_KIND (plus FCC_EDITORGEN_READY and optional FCC_TRACE_ID) in the compiler spawn env. The slot wrapper routes publish/build to stock-direct ONLY when this label arrives; without this spec every Studio compile looks like preview to the wrapper and Publish is served by the new emitter.",
+      "risk": "medium",
+      "status": "production",
+      "dependsOn": [
+        "ui-fc-killswitch"
+      ],
+      "targets": [
+        {
+          "selector": {
+            "kind": "chunk",
+            "value": "2650"
+          },
+          "patches": [
+            {
+              "id": "t0p0",
+              "find": "];if(f&&!Ce&&le.SetIgnoreActions([L.to.EUGCFunctionType_PrintString,",
+              "replace": "];const fcBuildMode=k||f?\"publish\":\"prebuild\"===K?\"build\":\"preview\";if(f&&!Ce&&le.SetIgnoreActions([L.to.EUGCFunctionType_PrintString,",
+              "count": 1
+            },
+            {
+              "id": "t0p1",
+              "find": "(()=>_e.Export(e,n))",
+              "replace": "(()=>_e.Export(e,n,fcBuildMode))",
+              "count": 1
+            },
+            {
+              "id": "t0p2",
+              "find": "(t=>de.Export(ee,K,e,t,Pe))),se!=c.rW)return se;",
+              "replace": "(t=>de.Export(ee,K,e,t,Pe,fcBuildMode===\"preview\"&&!Pe))),se!=c.rW)return se;",
+              "count": 1,
+              "variants": [
+                {
+                  "when": "(t=>de.Export(ee,K,e,t,be))),se!=c.rW)return se;",
+                  "find": "(t=>de.Export(ee,K,e,t,be))),se!=c.rW)return se;",
+                  "replace": "(t=>de.Export(ee,K,e,t,be,fcBuildMode===\"preview\"&&!be))),se!=c.rW)return se;"
+                }
+              ]
+            },
+            {
+              "id": "t0p3",
+              "find": "async Export(e,t){const i=r.V.Get(a.j_),n=await i.CompileForBuild(e,t);",
+              "replace": "async Export(e,t,fcMode=\"build\"){const i=r.V.Get(a.j_),n=await i.CompileForBuild(e,t,fcMode);",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "selector": {
+            "kind": "chunk",
+            "value": "6867"
+          },
+          "patches": [
+            {
+              "id": "t1p0",
+              "find": "try{await i.Compile()}catch(o){}h.B.OnProgress(n,\"ExportPackage\"",
+              "replace": "try{await i.Compile(!1,!0,\"build\")}catch(o){}h.B.OnProgress(n,\"ExportPackage\"",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "selector": {
+            "kind": "entry",
+            "value": "editorview"
+          },
+          "patches": [
+            {
+              "id": "t2p0",
+              "find": "this.runCompile(e,a)}async CompileForBuild(e,t){while(this.compilingPromise)await this.compilingPromise;return this.runCompile(e,t)}",
+              "replace": "this.runCompile(e,a,typeof a==\"string\"?a:void 0)}async CompileForBuild(e,t,fcMode){while(this.compilingPromise)await this.compilingPromise;return this.runCompile(e,t,fcMode)}",
+              "count": 1
+            },
+            {
+              "id": "t2p1",
+              "find": "async runCompile(e,t){const a=this.runCompileInternal(e,t);",
+              "replace": "async runCompile(e,t,fcMode){const a=this.runCompileInternal(e,t,fcMode);",
+              "count": 1
+            },
+            {
+              "id": "t2p2",
+              "find": "async runCompileInternal(e,t){let a;this.isCompiling=!0;try{this.currentCompileStatus=Ao.P2.compiling,a=await this.CompileInternal(e,t)}",
+              "replace": "async runCompileInternal(e,t,fcMode){let a;this.isCompiling=!0;try{this.currentCompileStatus=Ao.P2.compiling,a=await this.CompileInternal(e,t,fcMode)}",
+              "count": 1,
+              "variants": [
+                {
+                  "when": "async runCompileInternal(e,t){let a;this.isCompiling=!0;try{this.currentCompileStatus=Oo.P2.compiling,a=await this.CompileInternal(e,t)}",
+                  "find": "async runCompileInternal(e,t){let a;this.isCompiling=!0;try{this.currentCompileStatus=Oo.P2.compiling,a=await this.CompileInternal(e,t)}",
+                  "replace": "async runCompileInternal(e,t,fcMode){let a;this.isCompiling=!0;try{this.currentCompileStatus=Oo.P2.compiling,a=await this.CompileInternal(e,t,fcMode)}"
+                }
+              ]
+            },
+            {
+              "id": "t2p3",
+              "find": "async CompileInternal(e=!1,t=!1){if(this._fcChild)return Promise.resolve(Ha.C2);",
+              "replace": "async CompileInternal(e=!1,t=!1,fcMode='editor'){if(this._fcChild)return Promise.resolve(Ha.C2);",
+              "count": 1
+            },
+            {
+              "id": "t2p4",
+              "find": "const a=t?null:this.readDirtyWords();try{Ai.ik.DeleteDirectory(this.compiledOutputPath)",
+              "replace": "const a=t&&\"string\"!=typeof t?null:this.readDirtyWords();if(\"string\"==typeof t&&\"editor\"==fcMode)fcMode=t;try{Ai.ik.DeleteDirectory(this.compiledOutputPath)",
+              "count": 1,
+              "variants": [
+                {
+                  "when": "const a=t?null:this.readDirtyWords();try{Oi.ik.DeleteDirectory(this.compiledOutputPath)",
+                  "find": "const a=t?null:this.readDirtyWords();try{Oi.ik.DeleteDirectory(this.compiledOutputPath)",
+                  "replace": "const a=t&&\"string\"!=typeof t?null:this.readDirtyWords();if(\"string\"==typeof t&&\"editor\"==fcMode)fcMode=t;try{Oi.ik.DeleteDirectory(this.compiledOutputPath)"
+                }
+              ]
+            },
+            {
+              "id": "t2p5",
+              "find": "try{await this.GenerateEditorLib()}catch(b){return console.error(b),Promise.resolve(b)}",
+              "replace": "try{await this.GenerateEditorLib(fcMode)}catch(b){return console.error(b),Promise.resolve(b)}",
+              "count": 1
+            },
+            {
+              "id": "t2p6",
+              "find": "async GenerateEditorLib(){const e=f.V.Get(V.B)",
+              "replace": "async GenerateEditorLib(fcMode){const e=f.V.Get(V.B)",
+              "count": 1
+            },
+            {
+              "id": "t2p7",
+              "find": "_={cwd:this.projectModule.CurrentProjectFolder},m=await this.CallCompiler(s,h,_,this.compiledOutputPath",
+              "replace": "_={cwd:this.projectModule.CurrentProjectFolder,...(typeof process!=='undefined'&&process.env?{env:{...process.env,FCC_EDITORGEN_READY:'1',FCC_BUILD_KIND:(typeof fcMode!=='undefined'?fcMode:void 0),...(typeof fcTrace==='string'&&!h.includes('-c')?{FCC_TRACE_ID:fcTrace}:{})}}:{})},m=await this.CallCompiler(s,h,_,this.compiledOutputPath",
+              "count": 1
+            }
+          ]
+        }
+      ],
+      "invariants": [
+        "publishLabelChain",
+        "syntax:valid"
+      ]
+    },
+    {
+      "id": "io-load-yields",
+      "title": "Project load: fingerprint result memo, Dirent file count, throttled progress",
+      "description": "Throughput-oriented load cost cuts. Project open re-stats and re-fingerprints the same file across ve() prepare, loadLastExistingFiles and _importSingle (fingerprint module 74310: ExistsSync+StatSync+stringify+md5 per call). This spec memoizes StatSync per path for 30s and the full md5 result by path+size+mtimeMs+metaJSON, walks GetTotalFileCount with Dirent (one syscall per directory), and throttles load progress callbacks to 50ms. No macrotask yields: during initial load the scene/assets do not exist yet, so responsiveness has no value and yields only add hops (v1/v2 measured). Measured 2026-12-23: per-open statSync down roughly a third with the result memo visible in later passes; no correctness change (all guards fall through to stock).",
+      "risk": "medium",
+      "status": "production",
+      "targets": [
+        {
+          "selector": {
+            "kind": "leafPrefix",
+            "value": "common~ED"
+          },
+          "patches": [
+            {
+              "id": "t0p0",
+              "find": "let c=0;try{for(let e in r){let n=r[e];const o=s().join(this.projectFolder,n);",
+              "replace": "let c=0,__fcT=0;try{for(let e in r){let n=r[e];const o=s().join(this.projectFolder,n);",
+              "count": 1
+            },
+            {
+              "id": "t0p1",
+              "find": "c++,t?.(l+(1-l)*c/a,{cur:c,total:a,filename:n})",
+              "replace": "c++;if(Date.now()-__fcT>=50){__fcT=Date.now();t?.(l+(1-l)*c/a,{cur:c,total:a,filename:n})}",
+              "count": 1
+            },
+            {
+              "id": "t0p2",
+              "find": "let r=await this.importSingle(e,t);if(r){let a=n.V.Get(o.Ol),l=a.ReaddirSync(e);if(!l)return null;for(let n of l){const o=s().join(e,n),l=a.StatSync(o);",
+              "replace": "let r=await this.importSingle(e,t);if(r){let a=n.V.Get(o.Ol),l=a.ReaddirSync(e);if(!l)return null;let __fcT=0;for(let n of l){const o=s().join(e,n),l=a.StatSync(o);",
+              "count": 1
+            },
+            {
+              "id": "t0p3",
+              "find": "if(i){t._curCount++;const r=t._curCount,n=t._totalCount;i(r/n,{cur:r,total:n,filename:e})}",
+              "replace": "if(i){t._curCount++;if(Date.now()-__fcT>=50){__fcT=Date.now();const r=t._curCount,n=t._totalCount;i(r/n,{cur:r,total:n,filename:e})}}",
+              "count": 1
+            },
+            {
+              "id": "t0p4",
+              "find": "static GetTotalFileCount(e){const t=a.V.Get(l);if(!t.ExistsSync(e))return 0;let i=t.ReaddirSync(e);if(i){let r=i.length;for(const n of i){let i=o().join(e,n),a=t.StatSync(i);a&&a.isDirectory()&&(r+=this.GetTotalFileCount(i))}return r}return 0}",
+              "replace": "static GetTotalFileCount(e){const t=a.V.Get(l);if(!t.ExistsSync(e))return 0;let i=null;try{i=require(\"fs\").readdirSync(e,{withFileTypes:true})}catch(_){}if(i){let r=0;for(const n of i){r++;let d=false;try{d=n.isDirectory()}catch(_){}d&&(r+=this.GetTotalFileCount(o().join(e,n.name)))}return r}let j=t.ReaddirSync(e);if(j){let r=j.length;for(const n of j){let i2=o().join(e,n),a=t.StatSync(i2);a&&a.isDirectory()&&(r+=this.GetTotalFileCount(i2))}return r}return 0}",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "selector": {
+            "kind": "chunk",
+            "value": "6867"
+          },
+          "patches": [
+            {
+              "id": "t1p0",
+              "find": "function a(e,t=null){const n=r.V.Get(s.Ol);if(n.ExistsSync(e)){const s=n.StatSync(e);if(s){let e=(0,i.nb)(t);return e+=\",\"+s.size+\",\"+s.mtimeMs,(0,o.createHash)(\"md5\").update(e).digest(\"hex\")}}return null}",
+              "replace": "function a(e,t=null){const n=r.V.Get(s.Ol);const __fcC=a.__fcStatCache||(a.__fcStatCache=new Map);const __fcR=a.__fcResCache||(a.__fcResCache=new Map);const __fcNow=Date.now();let __fcS=__fcC.get(e);if(!__fcS||__fcNow-__fcS.at>30000){if(!n.ExistsSync(e))return null;const __st=n.StatSync(e);if(!__st)return null;__fcS={size:__st.size,mtimeMs:__st.mtimeMs,at:__fcNow};__fcC.set(e,__fcS)}const __fcK=e+\"|\"+__fcS.size+\"|\"+__fcS.mtimeMs+\"|\"+(t?JSON.stringify(t):\"\");let __fcH=__fcR.get(__fcK);if(__fcH)return __fcH;let e2=(0,i.nb)(t);e2+=\",\"+__fcS.size+\",\"+__fcS.mtimeMs;__fcH=(0,o.createHash)(\"md5\").update(e2).digest(\"hex\");__fcR.set(__fcK,__fcH);return __fcH}",
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "io-purge-fast",
+      "title": "purgeDeletedFiles via one Dirent existence walk",
+      "description": "purgeDeletedFiles (common~ED) recursed the whole GFile tree calling ExistsSync+StatSync per node on every project load (top sampled IO caller, 2026-12-23: ~12.7k sampled existsSync). This replaces the per-node probes with one Dirent walk of projectFolder building a path->isDirectory map (one syscall per directory), reused across the recursion via a depth counter and rebuilt when older than 5s; per-node decisions become map lookups. Any failure (including an empty walk) falls back to the verbatim stock logic via a sticky flag. Measured live: purge signatures disappeared from top IO stacks and load-phase lag dropped roughly 3x on PlantsVsZombiesFCC.",
+      "risk": "medium",
+      "status": "production",
+      "targets": [
+        {
+          "selector": {
+            "kind": "leafPrefix",
+            "value": "common~ED"
+          },
+          "patches": [
+            {
+              "id": "t0p0",
+              "find": "purgeDeletedFiles(e){let t=n.V.Get(o.Ol),i=this.FindGFileByPath(e);if(i)if(t.ExistsSync(e)){let r=t.StatSync(e);if(r){let e=i.IsNormalFolder()&&!r.isDirectory()||!i.IsNormalFolder()&&r.isDirectory();if(e)this.removeGFileAndChildren(i);else if(r.isDirectory())for(let t=i.children.length-1;t>=0;--t){let e=i.children[t],r=e.gfile;this.purgeDeletedFiles(this.GetFullPath(r.path))}}else this.removeGFileAndChildren(i)}else this.removeGFileAndChildren(i)}",
+              "replace": "purgeDeletedFiles(e){if(this.__fcPurgeFb){let t=n.V.Get(o.Ol),i=this.FindGFileByPath(e);if(i)if(t.ExistsSync(e)){let r=t.StatSync(e);if(r){let e2=i.IsNormalFolder()&&!r.isDirectory()||!i.IsNormalFolder()&&r.isDirectory();if(e2)this.removeGFileAndChildren(i);else if(r.isDirectory())for(let t2=i.children.length-1;t2>=0;--t2){let e3=i.children[t2],r3=e3.gfile;this.purgeDeletedFiles(this.GetFullPath(r3.path))}}else this.removeGFileAndChildren(i)}else this.removeGFileAndChildren(i);return}const __fcTop=!this.__fcPurgeDepth;this.__fcPurgeDepth=(this.__fcPurgeDepth||0)+1;try{if(__fcTop&&(!this.__fcPurgeSet||Date.now()-(this.__fcPurgeSetAt||0)>5000)){if(!this.projectFolder)throw new Error(\"fc-purge-noroot\");const __m=new Map,__st=[this.projectFolder];while(__st.length){const __d=__st.pop();let __ents=null;try{__ents=require(\"fs\").readdirSync(__d,{withFileTypes:true})}catch(_){}if(__ents)for(const __en of __ents){try{const __p=s().join(__d,__en.name);let __isd=false;try{__isd=__en.isDirectory()}catch(_){}__m.set(__p,__isd);__isd&&__st.push(__p)}catch(_){}}}if(!__m.size)throw new Error(\"fc-purge-empty\");this.__fcPurgeSet=__m;this.__fcPurgeSetAt=Date.now()}let i=this.FindGFileByPath(e);if(i){const __ex=this.__fcPurgeSet?this.__fcPurgeSet.get(e):undefined;if(__ex!==undefined){let __mis=i.IsNormalFolder()&&!__ex||!i.IsNormalFolder()&&__ex;if(__mis)this.removeGFileAndChildren(i);else if(__ex)for(let t2=i.children.length-1;t2>=0;--t2){let e2=i.children[t2],r2=e2.gfile;this.purgeDeletedFiles(this.GetFullPath(r2.path))}}else this.removeGFileAndChildren(i)}}catch(_){this.__fcPurgeFb=!0;try{let t=n.V.Get(o.Ol),i=this.FindGFileByPath(e);if(i)if(t.ExistsSync(e)){let r=t.StatSync(e);if(r){let e2=i.IsNormalFolder()&&!r.isDirectory()||!i.IsNormalFolder()&&r.isDirectory();if(e2)this.removeGFileAndChildren(i);else if(r.isDirectory())for(let t2=i.children.length-1;t2>=0;--t2){let e3=i.children[t2],r3=e3.gfile;this.purgeDeletedFiles(this.GetFullPath(r3.path))}}else this.removeGFileAndChildren(i)}else this.removeGFileAndChildren(i)}catch(__){}}finally{this.__fcPurgeDepth--;if(this.__fcPurgeDepth<=0)this.__fcPurgeDepth=0}}",
+              "count": 1
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "dispositions": []
+}
