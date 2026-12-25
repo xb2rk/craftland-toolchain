@@ -288,6 +288,8 @@ func (e *Emitter) buildOperand(v ir.Value, graphName, fnName string, fieldSpan m
 		pm := compwire.NewMsg("VarValue")
 		pm.SetStr(7, v.String)
 		return pm
+	case ir.ValueNil, ir.ValueNone:
+		return compwire.NewMsg("VarValue")
 	default:
 		inner := e.buildValueExpr(graphName, fnName, v, fieldSpan, localSpan)
 		pm := compwire.NewMsg("VarValue")
@@ -407,18 +409,29 @@ func (e *Emitter) buildCall(graphName, fnName string, c *ir.CallValue, fieldSpan
 	// args
 	for _, a := range c.Args {
 		arg := e.buildOperand(a, graphName, fnName, fieldSpan, localSpan)
+		// Stock: complex (f3) call-arg values are wrapped as f2{f3{...}}.
+		if _, ok := arg.First(3); ok {
+			wrapped := compwire.NewMsg("VarValue")
+			wrapped.SetMsg(2, arg)
+			arg = wrapped
+		}
 		m.Fields[4] = append(m.Fields[4], compwire.M(arg))
 	}
-	// end marker (observed)
-	marker := compwire.NewMsg("VarValue")
-	marker.SetVar(1, 1)
-	m.Fields[4] = append(m.Fields[4], compwire.M(marker))
-	if c.ResultType != 0 {
-		m.SetVar(9, mapType(c.ResultType))
-	} else if c.Target.ReturnType != 0 {
-		m.SetVar(9, mapType(c.Target.ReturnType))
+	if c.ResultType != 0 || c.Target.ReturnType != 0 {
+		// Value-returning call: end marker param + return type.
+		marker := compwire.NewMsg("VarValue")
+		marker.SetVar(1, 1)
+		m.Fields[4] = append(m.Fields[4], compwire.M(marker))
+		if c.ResultType != 0 {
+			m.SetVar(9, mapType(c.ResultType))
+		} else {
+			m.SetVar(9, mapType(c.Target.ReturnType))
+		}
+	} else {
+		// Void statement call: stock shows f1(varint 1) + f9(RetSub).
+		m.AddVar(1, 1)
+		m.SetVar(9, RetSub)
 	}
-	// void calls: no f9 (matches stock; statement nodes use RetSub separately)
 	return m
 }
 

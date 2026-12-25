@@ -287,6 +287,9 @@ func (l *lowerer) lowerExpr(e ir.Expr) ir.Value {
 		return ir.Value{Kind: ir.ValueString, String: n.Value}
 
 	case *ir.NameExpr:
+		if n.Name == "nil" && !n.Symbol.IsValid() {
+			return ir.Value{Kind: ir.ValueNil, Span: l.span(n.Span)}
+		}
 		slot := l.slots[n.Symbol]
 		return ir.Value{Kind: ir.ValueNameRef, RefSlot: slot, RefName: n.Name, Span: l.span(n.Span)}
 

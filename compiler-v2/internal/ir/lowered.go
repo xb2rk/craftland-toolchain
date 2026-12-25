@@ -58,6 +58,7 @@ const (
 	ValueNameRef // reference to a slot/symbol by name+slot (resolved)
 	ValueCall
 	ValueBinary
+	ValueNil
 )
 
 type BinaryOp string
