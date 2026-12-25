@@ -6,10 +6,12 @@ import { test } from "node:test";
 
 import { findAnchors } from "../src/anchors";
 import { applyCatalog } from "../src/apply";
+import { loadCatalog } from "../src/catalog";
 import { run, type CliIO } from "../src/cli";
 import { evaluateGates } from "../src/gates";
 import { openStock } from "../src/stock";
 import type { CatalogV2, SpecV2 } from "../src/types";
+import { writeSplitCatalog } from "./support/catalog";
 import { buildSyntheticAsar, syntheticFiles } from "./support/synthetic";
 
 function openWith(extra: Record<string, string>) {
@@ -196,7 +198,7 @@ function cliSetup(spec: SpecV2, extraFiles: Record<string, string> = {}) {
     ],
     dispositions: [],
   };
-  writeFileSync(join(catDir, "catalog.json"), JSON.stringify(catalog));
+  writeSplitCatalog(catDir, catalog);
   return { dir, stock, catDir, catalog };
 }
 
@@ -239,9 +241,9 @@ test("cli diagnose uses cumulative text: chained patches all MATCH, exit 0", () 
 test("cli rebase writes a diff with changes for drifted patches", () => {
   const { dir, stock, catDir } = cliSetup(helloSpec);
   // Break the anchor by using a catalog whose find does not exist.
-  const catalog = JSON.parse(readFileSync(join(catDir, "catalog.json"), "utf8")) as CatalogV2;
+  const catalog = loadCatalog(catDir);
   catalog.specs[0]!.targets[0]!.patches[0]!.find = "gone();";
-  writeFileSync(join(catDir, "catalog.json"), JSON.stringify(catalog));
+  writeSplitCatalog(catDir, catalog);
   const out = join(dir, "diff.json");
   const io = captureIo();
   run(["rebase", "--stock", stock, "--catalog", catDir, "--out", out], io);

@@ -1,0 +1,22 @@
+{
+  "id": "ui-debug-menu",
+  "title": "Unhide the Developer debug menu (stock visible:()=>!1).",
+  "risk": "low",
+  "status": "production",
+  "targets": [
+    {
+      "selector": {
+        "kind": "entry",
+        "value": "editorview"
+      },
+      "patches": [
+        {
+          "id": "t0p0",
+          "find": "id:J.d.menu_main_degug,label:\"FE_43_SD_TOOLS_DEVELOPER\",searchId:10413,visible:()=>!1,",
+          "replace": "id:J.d.menu_main_degug,label:\"FE_43_SD_TOOLS_DEVELOPER\",searchId:10413,",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

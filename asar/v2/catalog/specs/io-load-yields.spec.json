@@ -1,0 +1,61 @@
+{
+  "id": "io-load-yields",
+  "title": "Project load: fingerprint result memo, Dirent file count, throttled progress",
+  "description": "Throughput-oriented load cost cuts. Project open re-stats and re-fingerprints the same file across ve() prepare, loadLastExistingFiles and _importSingle (fingerprint module 74310: ExistsSync+StatSync+stringify+md5 per call). This spec memoizes StatSync per path for 30s and the full md5 result by path+size+mtimeMs+metaJSON, walks GetTotalFileCount with Dirent (one syscall per directory), and throttles load progress callbacks to 50ms. No macrotask yields: during initial load the scene/assets do not exist yet, so responsiveness has no value and yields only add hops (v1/v2 measured). Measured 2026-12-23: per-open statSync down roughly a third with the result memo visible in later passes; no correctness change (all guards fall through to stock).",
+  "risk": "medium",
+  "status": "production",
+  "targets": [
+    {
+      "selector": {
+        "kind": "leafPrefix",
+        "value": "common~ED"
+      },
+      "patches": [
+        {
+          "id": "t0p0",
+          "find": "let c=0;try{for(let e in r){let n=r[e];const o=s().join(this.projectFolder,n);",
+          "replace": "let c=0,__fcT=0;try{for(let e in r){let n=r[e];const o=s().join(this.projectFolder,n);",
+          "count": 1
+        },
+        {
+          "id": "t0p1",
+          "find": "c++,t?.(l+(1-l)*c/a,{cur:c,total:a,filename:n})",
+          "replace": "c++;if(Date.now()-__fcT>=50){__fcT=Date.now();t?.(l+(1-l)*c/a,{cur:c,total:a,filename:n})}",
+          "count": 1
+        },
+        {
+          "id": "t0p2",
+          "find": "let r=await this.importSingle(e,t);if(r){let a=n.V.Get(o.Ol),l=a.ReaddirSync(e);if(!l)return null;for(let n of l){const o=s().join(e,n),l=a.StatSync(o);",
+          "replace": "let r=await this.importSingle(e,t);if(r){let a=n.V.Get(o.Ol),l=a.ReaddirSync(e);if(!l)return null;let __fcT=0;for(let n of l){const o=s().join(e,n),l=a.StatSync(o);",
+          "count": 1
+        },
+        {
+          "id": "t0p3",
+          "find": "if(i){t._curCount++;const r=t._curCount,n=t._totalCount;i(r/n,{cur:r,total:n,filename:e})}",
+          "replace": "if(i){t._curCount++;if(Date.now()-__fcT>=50){__fcT=Date.now();const r=t._curCount,n=t._totalCount;i(r/n,{cur:r,total:n,filename:e})}}",
+          "count": 1
+        },
+        {
+          "id": "t0p4",
+          "find": "static GetTotalFileCount(e){const t=a.V.Get(l);if(!t.ExistsSync(e))return 0;let i=t.ReaddirSync(e);if(i){let r=i.length;for(const n of i){let i=o().join(e,n),a=t.StatSync(i);a&&a.isDirectory()&&(r+=this.GetTotalFileCount(i))}return r}return 0}",
+          "replace": "static GetTotalFileCount(e){const t=a.V.Get(l);if(!t.ExistsSync(e))return 0;let i=null;try{i=require(\"fs\").readdirSync(e,{withFileTypes:true})}catch(_){}if(i){let r=0;for(const n of i){r++;let d=false;try{d=n.isDirectory()}catch(_){}d&&(r+=this.GetTotalFileCount(o().join(e,n.name)))}return r}let j=t.ReaddirSync(e);if(j){let r=j.length;for(const n of j){let i2=o().join(e,n),a=t.StatSync(i2);a&&a.isDirectory()&&(r+=this.GetTotalFileCount(i2))}return r}return 0}",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "selector": {
+        "kind": "chunk",
+        "value": "6867"
+      },
+      "patches": [
+        {
+          "id": "t1p0",
+          "find": "function a(e,t=null){const n=r.V.Get(s.Ol);if(n.ExistsSync(e)){const s=n.StatSync(e);if(s){let e=(0,i.nb)(t);return e+=\",\"+s.size+\",\"+s.mtimeMs,(0,o.createHash)(\"md5\").update(e).digest(\"hex\")}}return null}",
+          "replace": "function a(e,t=null){const n=r.V.Get(s.Ol);const __fcC=a.__fcStatCache||(a.__fcStatCache=new Map);const __fcR=a.__fcResCache||(a.__fcResCache=new Map);const __fcNow=Date.now();let __fcS=__fcC.get(e);if(!__fcS||__fcNow-__fcS.at>30000){if(!n.ExistsSync(e))return null;const __st=n.StatSync(e);if(!__st)return null;__fcS={size:__st.size,mtimeMs:__st.mtimeMs,at:__fcNow};__fcC.set(e,__fcS)}const __fcK=e+\"|\"+__fcS.size+\"|\"+__fcS.mtimeMs+\"|\"+(t?JSON.stringify(t):\"\");let __fcH=__fcR.get(__fcK);if(__fcH)return __fcH;let e2=(0,i.nb)(t);e2+=\",\"+__fcS.size+\",\"+__fcS.mtimeMs;__fcH=(0,o.createHash)(\"md5\").update(e2).digest(\"hex\");__fcR.set(__fcK,__fcH);return __fcH}",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "id": "ui-gameview-toolbar-hide",
+  "title": "GameView window: hide the top toolbar behind a chevron in the commands row",
+  "description": "GameView window: hide the top toolbar (Keyboard + GM commands + layout buttons) via a chevron in the commands row; a small edge tab under the TopBar restores it, and the layout reclaims the freed height while hidden.",
+  "risk": "low",
+  "status": "production",
+  "targets": [
+    {
+      "selector": {
+        "kind": "entry",
+        "value": "gameview"
+      },
+      "patches": [
+        {
+          "id": "t0p0",
+          "find": "this.terminalInputVisible=!1,this.editor=le.i.game,",
+          "replace": "this.terminalInputVisible=!1,this.toolbarHidden=!1,this.editor=le.i.game,",
+          "count": 1
+        },
+        {
+          "id": "t0p1",
+          "find": "t(\"div\",{attrs:{id:\"webglframedebugger\"}}),t(\"div\",{staticClass:\"toolbar\"},[t(\"div\",{staticClass:\"commands\"},[",
+          "replace": "t(\"div\",{attrs:{id:\"webglframedebugger\"}}),e.toolbarHidden?t(\"div\",{staticClass:\"toolbar-show-tab\",style:{position:\"absolute\",top:\"48px\",right:\"16px\",zIndex:1000,cursor:\"pointer\",background:\"var(--bg3)\",color:\"var(--t13)\",padding:\"2px 12px\",border:\"1px solid var(--bg4)\",borderTop:\"none\",borderRadius:\"0 0 6px 6px\",opacity:.9},on:{click:function(t){return e.toolbarHidden=!1}}},[t(\"svg-icon\",{attrs:{width:\"16\",height:\"16\",iconClass:\"General_ArrowDown_16\"}})]):e._e(),t(\"div\",{directives:[{name:\"show\",value:!e.toolbarHidden,expression:\"!toolbarHidden\"}],staticClass:\"toolbar\"},[t(\"div\",{staticClass:\"commands\"},[",
+          "count": 1
+        },
+        {
+          "id": "t0p2",
+          "find": "t(\"ToolbarList\",{attrs:{toolbarList:e.toolbarList},on:{selectItem:e.handleToolItem}})],1),t(\"div\",{staticClass:\"layout-tool-bar\"}",
+          "replace": "t(\"ToolbarList\",{attrs:{toolbarList:e.toolbarList},on:{selectItem:e.handleToolItem}}),t(\"div\",{staticClass:\"toolbar-hide-btn\",style:{cursor:\"pointer\",alignSelf:\"center\",display:\"flex\",alignItems:\"center\",padding:\"2px 8px\",color:\"var(--t11)\"},on:{click:function(t){return e.toolbarHidden=!0}}},[t(\"svg-icon\",{attrs:{width:\"16\",height:\"16\",iconClass:\"General_ArrowUp_16\"}})])],1),t(\"div\",{staticClass:\"layout-tool-bar\"}",
+          "count": 1
+        },
+        {
+          "id": "t0p3",
+          "replace": "div[main][data-v-$x1]{height:100vh;position:relative;overflow:hidden;display:flex;flex-direction:column}div[main] .layout[data-v-$x1]{flex:1;height:auto;min-height:0;width:100%}",
+          "count": 1,
+          "template": "div[main][data-v-$x1]{height:100vh;position:relative;overflow:hidden}div[main] .layout[data-v-$x1]{height:calc(100% - 116px)}"
+        }
+      ]
+    }
+  ]
+}

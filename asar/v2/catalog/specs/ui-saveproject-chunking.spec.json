@@ -1,0 +1,22 @@
+{
+  "id": "ui-saveproject-chunking",
+  "title": "SaveProject: iterate project files in chunks and yield every 50 files so the UI stays responsive; errors are not swallowed.",
+  "risk": "medium",
+  "status": "production",
+  "targets": [
+    {
+      "selector": {
+        "kind": "leafPrefix",
+        "value": "common~ED"
+      },
+      "patches": [
+        {
+          "id": "t0p0",
+          "find": "if(this.promiseWaitSave.length=0,this.onEvtProjectBeforeSave.Fire(e),await Promise.all(this.promiseWaitSave),this.projectFiles={},this.fileDictByID.forEach(((e,t)=>{this.projectFiles[t]=e.path,e.IsDirty()?e.getSystemRStat()||(this.SaveGFile(e),p.Z.DirtyGFiles.delete(e)):this.SaveGFile(e)})),this.saveProjectInfo(),p.Z.DirtyGFiles.size>0)for(const r of[...p.Z.DirtyGFiles]){",
+          "replace": "this.promiseWaitSave.length=0;this.onEvtProjectBeforeSave.Fire(e);await Promise.all(this.promiseWaitSave);this.projectFiles={};{let _i=0;for(const [t,e] of this.fileDictByID){this.projectFiles[t]=e.path;e.IsDirty()?e.getSystemRStat()||(this.SaveGFile(e),p.Z.DirtyGFiles.delete(e)):this.SaveGFile(e);if(++_i%50===0)await new Promise((e=>setTimeout(e,0)))}}this.saveProjectInfo();if(p.Z.DirtyGFiles.size>0)for(const r of[...p.Z.DirtyGFiles]){",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

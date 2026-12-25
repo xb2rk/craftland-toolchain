@@ -1,0 +1,40 @@
+{
+  "id": "ui-layout-autosave-gameview",
+  "title": "GameView window: persist layout JSON per client (localStorage keyed by clientid) on resize and restore only when Unity+Console+GamePerformance tabs are present.",
+  "risk": "low",
+  "status": "production",
+  "targets": [
+    {
+      "selector": {
+        "kind": "entry",
+        "value": "gameview"
+      },
+      "patches": [
+        {
+          "id": "t0p0",
+          "find": "this.layoutData={type:d.zH.Layout,orientation:\"vertical\",children:[{type:d.zH.Docker,height:60,children:[{type:d.zH.Tab,title:\"Game\",componentName:\"Unity\",closeable:!1}]},{type:d.zH.Docker,height:40,children:[{type:d.zH.Tab,title:\"FE_0_HW_LAYOUT_CONSOLE\",componentName:\"Console\"},{type:d.zH.Tab,title:\"Profiler\",componentName:\"GamePerformance\"}]}]},this.dynamicProfilerCapturing=!1}",
+          "replace": "this.layoutData={type:d.zH.Layout,orientation:\"vertical\",children:[{type:d.zH.Docker,height:60,children:[{type:d.zH.Tab,title:\"Game\",componentName:\"Unity\",closeable:!1}]},{type:d.zH.Docker,height:40,children:[{type:d.zH.Tab,title:\"FE_0_HW_LAYOUT_CONSOLE\",componentName:\"Console\"},{type:d.zH.Tab,title:\"Profiler\",componentName:\"GamePerformance\"}]}]},(()=>{try{const _s=localStorage.getItem(\"fc-gameview-layout-\"+(new URLSearchParams(window.location.search).get(\"clientid\")||\"0\"));if(_s){const _j=JSON.parse(_s);_j&&_j.type&&JSON.stringify(_j).includes('\"componentName\":\"Unity\"')&&JSON.stringify(_j).includes('\"componentName\":\"Console\"')&&JSON.stringify(_j).includes('\"componentName\":\"GamePerformance\"')&&(this.layoutData=_j)}}catch(e){}})(),this.dynamicProfilerCapturing=!1}",
+          "count": 1
+        },
+        {
+          "id": "t0p1",
+          "find": "onResize(){this.$nextTick().then((()=>{this.gameUnityVue?.onRefreshSize(),this.gamePerformanceVue?.onRefreshSize()}));",
+          "replace": "onResize(){try{this._gvSaveTimer&&clearTimeout(this._gvSaveTimer);this._gvSaveTimer=setTimeout(()=>{try{const _j=this.layoutVue?.layoutMgr?.getLayoutJSON();_j&&localStorage.setItem(\"fc-gameview-layout-\"+(new URLSearchParams(window.location.search).get(\"clientid\")||this.clientIndex||0),JSON.stringify(_j))}catch(e){}},400)}catch(e){}this.$nextTick().then((()=>{this.gameUnityVue?.onRefreshSize(),this.gamePerformanceVue?.onRefreshSize()}));",
+          "count": 1
+        },
+        {
+          "id": "t0p2",
+          "find": "getTabEditorInitialLayout(e){let t=this._lastLayoutInfos.get(e);",
+          "replace": "getTabEditorInitialLayout(e){let t=u.iT.getLayoutMgr(e)?.getLayoutJSON()||this._lastLayoutInfos.get(e);",
+          "count": 1
+        },
+        {
+          "id": "t0p3",
+          "find": "this.flushViewLayouts=()=>{this.viewLayoutSaveTimer&&(clearTimeout(this.viewLayoutSaveTimer),this.viewLayoutSaveTimer=null);",
+          "replace": "this.flushViewLayouts=()=>{try{const a=u.iT.getAllLayoutMgr().map((e=>({tab:e.tabIndex,layoutJSON:e.getLayoutJSON()})));a.length&&this.storageModule.Set(\"LastLayoutInfos\",a)}catch(e){}this.viewLayoutSaveTimer&&(clearTimeout(this.viewLayoutSaveTimer),this.viewLayoutSaveTimer=null);",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

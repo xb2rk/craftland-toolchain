@@ -1,0 +1,23 @@
+{
+  "id": "pvr-parallel",
+  "title": "Run PVR encodes for Android/WebGL/Ios concurrently under a process-wide semaphore (cap = clamp(cores-1,1,3)); allSettled then rethrow first rejection by platform order",
+  "risk": "low",
+  "status": "trial",
+  "targets": [
+    {
+      "selector": {
+        "kind": "chunk",
+        "value": "1370"
+      },
+      "patches": [
+        {
+          "id": "t1p0",
+          "find": "await p(o,\"Android\"),await p(o,\"WebGL\"),await p(o,\"Ios\");",
+          "replace": "await (async()=>{const __G=globalThis;let __sem=__G.__fcPvrSem;if(!__sem){let __act=0;const __lim=Math.max(1,Math.min(3,((typeof navigator!==\"undefined\"&&navigator.hardwareConcurrency)||4)-1));const __q=[];__sem={acquire:()=>__act<__lim?(__act++,Promise.resolve()):new Promise((__r)=>__q.push(__r)),release:()=>{const __r=__q.shift();if(__r)__r();else __act--}};__G.__fcPvrSem=__sem}const __run=async(__p)=>{await __sem.acquire();try{return await p(o,__p)}finally{__sem.release()}};const __rs=await Promise.allSettled([\"Android\",\"WebGL\",\"Ios\"].map(__run));for(const __x of __rs)if(__x.status===\"rejected\")throw __x.reason})();",
+          "count": 1
+        }
+      ]
+    }
+  ],
+  "description": "Run PVR encodes for Android/WebGL/Ios concurrently under a process-wide semaphore (cap = clamp(cores-1,1,3)); allSettled then rethrow first rejection by platform order. NOTE: the chunk:2650 target was dropped in v2 — upstream 1.20.4825069 already parallelizes platform texture conversion there via its tt() allSettled helper. Only the chunk:1370 copy remains sequential."
+}

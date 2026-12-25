@@ -1,0 +1,37 @@
+{
+  "id": "ui-tab-close-buttons",
+  "title": "Force close buttons on Project/Controls/Hierarchy/Inspector/ObjectSelect tabs",
+  "description": "Force close (X) buttons on Project/Controls/Hierarchy/Inspector/ObjectSelect tabs: Tab constructor now ORs closeable with a fixed component set (saved layouts carry closeable=false for these), in the common~ED and gameview docking copies.",
+  "risk": "low",
+  "status": "production",
+  "targets": [
+    {
+      "selector": {
+        "kind": "leafPrefix",
+        "value": "common~ED"
+      },
+      "patches": [
+        {
+          "id": "t0p0",
+          "find": "this.open=!0,this.closeable=o,this.global=a,",
+          "replace": "this.open=!0,this.closeable=o||[\"Controls\",\"Hierarchy\",\"Assets\",\"Inspector\",\"ObjectSelect\"].includes(n),this.global=a,",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "selector": {
+        "kind": "entry",
+        "value": "gameview"
+      },
+      "patches": [
+        {
+          "id": "t1p0",
+          "find": "this.open=!0,this.closeable=o,this.global=r,",
+          "replace": "this.open=!0,this.closeable=o||[\"Controls\",\"Hierarchy\",\"Assets\",\"Inspector\",\"ObjectSelect\"].includes(s),this.global=r,",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

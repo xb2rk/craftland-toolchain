@@ -1,0 +1,35 @@
+{
+  "id": "ui-window-console-overview-toggle",
+  "title": "Fix Window Console/Overview menu toggles (missing tab descriptor)",
+  "description": "Window menu Console/Overview toggles called toggleTab(name, item) without descriptor or sibling, so showTab(name, undefined) warned 'Sibling tab undefined not found' and never created the tab when it was absent from both the layout and HiddenTabs. Pass tab descriptors + 'Assets' sibling (same pattern as the VueTimeline menu item), and use a descriptor in consoleClick's showTab fallback.",
+  "risk": "low",
+  "status": "production",
+  "targets": [
+    {
+      "selector": {
+        "kind": "entry",
+        "value": "editorview"
+      },
+      "patches": [
+        {
+          "id": "t0p0",
+          "find": "click:(e,t)=>{this.toggleTab(\"Console\",e)}",
+          "replace": "click:(e,t)=>{this.toggleTab({type:Gi.zH.Tab,title:\"FE_0_HW_LAYOUT_CONSOLE\",componentName:\"Console\",global:!0,closeable:!0,common:!0},e,\"Assets\")}",
+          "count": 1
+        },
+        {
+          "id": "t0p1",
+          "find": "click:(e,t)=>{this.toggleTab(\"Overview\",e)}",
+          "replace": "click:(e,t)=>{this.toggleTab({type:Gi.zH.Tab,title:\"FE_0_HW_LAYOUT_OVERVIEW\",componentName:\"Overview\",closeable:!0,common:!0},e,\"Assets\")}",
+          "count": 1
+        },
+        {
+          "id": "t0p2",
+          "find": "r.setActiveTab(\"Console\"):r?.showTab(\"Console\",\"Assets\")",
+          "replace": "r.setActiveTab(\"Console\"):r?.showTab({title:\"FE_0_HW_LAYOUT_CONSOLE\",componentName:\"Console\",global:!0,closeable:!0,common:!0},\"Assets\")",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
 import { applyCatalog } from "./apply";
-import { loadCatalog, selectActive, validateCatalog } from "./catalog";
+import { loadCatalog, selectActive, validateCatalogDir } from "./catalog";
 import { diagnose, rebaseDiff } from "./diagnose";
 import { buildReport, evaluateGates } from "./gates";
 import { openStock, buildCandidate } from "./stock";
@@ -90,6 +90,8 @@ function usage(io: CliIO): void {
     "  snapshot --stock <asar> --out <json|->",
     "  validate [--catalog <dir>] [dir]",
     "  catalog validate <dir>",
+    "  catalog list [--catalog <dir>] [--status production|trial|probe|retired]",
+    "  catalog show <id> [--catalog <dir>]",
     "  diagnose --stock <asar> --catalog <dir> [--out <json>]",
     "  rebase --stock <asar> --catalog <dir> --out <diff.json> [--dry-run]",
     "  build --stock <asar> --catalog <dir> --out <candidate.asar> [--strict] [--dry-run] [--report <json>] [--only id...] [--exclude id...]",
@@ -114,9 +116,7 @@ export function run(argv: readonly string[], io: CliIO = DEFAULT_IO): number {
         (command === "catalog" ? flags.positional[1] : flags.positional[0]) ??
         "catalog";
       if (!dir) throw new Error("validate requires a catalog dir");
-      const { readFileSync } = require("node:fs") as typeof import("node:fs");
-      const raw = JSON.parse(readFileSync(join(dir, "catalog.json"), "utf8")) as unknown;
-      const errors = validateCatalog(raw);
+      const errors = validateCatalogDir(dir);
       if (errors.length > 0) {
         for (const e of errors) io.stderr(e);
         return 1;
@@ -125,6 +125,36 @@ export function run(argv: readonly string[], io: CliIO = DEFAULT_IO): number {
       io.stdout(
         `catalog validate: OK (${catalog.specs.length} spec(s), selection=${catalog.selection.length})`,
       );
+      return 0;
+    }
+
+    if (command === "catalog" && flags.positional[0] === "list") {
+      const dir = flagStr(flags, "catalog") ?? flags.positional[1] ?? "catalog";
+      const status = flagStr(flags, "status");
+      const catalog = loadCatalog(dir);
+      const specs = catalog.specs
+        .filter((s) => !status || s.status === status)
+        .sort((a, b) => a.id.localeCompare(b.id));
+      for (const spec of specs) {
+        const patches = spec.targets.reduce((acc, t) => acc + t.patches.length, 0);
+        const active = catalog.selection.includes(spec.id) ? "active" : "-";
+        io.stdout(`${spec.id}\t${spec.status}\t${active}\tpatches=${patches}\t${spec.title}`);
+      }
+      io.stdout(`total=${specs.length}`);
+      return 0;
+    }
+
+    if (command === "catalog" && flags.positional[0] === "show") {
+      const dir = flagStr(flags, "catalog") ?? "catalog";
+      const id = flags.positional[1] ?? flagStr(flags, "id");
+      if (!id) throw new Error("catalog show requires a spec id");
+      const catalog = loadCatalog(dir);
+      const spec = catalog.specs.find((s) => s.id === id);
+      if (!spec) {
+        io.stderr(`catalog show: unknown spec id '${id}'`);
+        return 1;
+      }
+      for (const line of JSON.stringify(spec, null, 2).split("\n")) io.stdout(line);
       return 0;
     }
 
