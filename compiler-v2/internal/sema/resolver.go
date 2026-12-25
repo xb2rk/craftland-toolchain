@@ -100,6 +100,7 @@ type Resolver struct {
 	typeBool   ir.TypeID
 	typeString ir.TypeID
 	typeVoid   ir.TypeID
+	typeObject ir.TypeID
 }
 
 type scope struct {
@@ -156,6 +157,7 @@ func (r *Resolver) initBuiltins() {
 	r.typeBool = r.declareBuiltinType("bool")
 	r.typeString = r.declareBuiltinType("string")
 	r.typeVoid = r.declareBuiltinType("void")
+	r.typeObject = r.declareBuiltinType("object")
 }
 
 func (r *Resolver) declareBuiltinType(name string) ir.TypeID {
@@ -342,7 +344,10 @@ func (r *Resolver) resolveExpr(e ir.Expr) ir.TypeID {
 	switch n := e.(type) {
 	case *ir.NameExpr:
 		if n.Name == "nil" {
-			// nil literal (null reference) - no symbol binding.
+			return 0
+		}
+		if n.Name == "globalEntity" || n.Name == "thisEntity" {
+			// Builtin entity refs (v1 provenance: OpGlobalEntity/OpThisEntity).
 			return 0
 		}
 		sid, ok := r.lookup(n.Name)

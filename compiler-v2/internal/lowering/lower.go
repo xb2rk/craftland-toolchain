@@ -321,6 +321,12 @@ func (l *lowerer) lowerExpr(e ir.Expr) ir.Value {
 		if n.Name == "nil" && !n.Symbol.IsValid() {
 			return ir.Value{Kind: ir.ValueNil, Span: l.span(n.Span)}
 		}
+		if n.Name == "globalEntity" && !n.Symbol.IsValid() {
+			return ir.Value{Kind: ir.ValueGlobalEntity, RefName: n.Name, Span: l.span(n.Span)}
+		}
+		if n.Name == "thisEntity" && !n.Symbol.IsValid() {
+			return ir.Value{Kind: ir.ValueThisEntity, RefName: n.Name, Span: l.span(n.Span)}
+		}
 		slot := l.slots[n.Symbol]
 		return ir.Value{Kind: ir.ValueNameRef, RefSlot: slot, RefName: n.Name, Span: l.span(n.Span)}
 

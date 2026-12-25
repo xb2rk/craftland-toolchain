@@ -26,6 +26,8 @@ const (
 	OpDefLocalVar          uint64 = 2004
 	OpSetSelfGraphProperty uint64 = 2013
 	OpGetSelfGraphProperty uint64 = 2014
+	OpThisEntity           uint64 = 10000
+	OpGlobalEntity         uint64 = 10002
 	OpGetGlobalEntity      uint64 = 10002
 
 	RetVoid uint64 = 18446744073709551615 // -1
@@ -372,6 +374,16 @@ func (e *Emitter) buildValueExpr(graphName, fnName string, v ir.Value, fieldSpan
 		pm := compwire.NewMsg("VarValue")
 		if v.Bool { pm.SetVar(4, 1) } else { pm.SetVar(4, 0) }
 		m.Fields[4] = append(m.Fields[4], compwire.M(pm))
+		return m
+	case ir.ValueGlobalEntity:
+		m := compwire.NewMsg("FuncCaller")
+		m.SetStr(2, "Invoke GlobalEntity")
+		m.SetVar(3, OpGlobalEntity)
+		return m
+	case ir.ValueThisEntity:
+		m := compwire.NewMsg("FuncCaller")
+		m.SetStr(2, "Invoke ThisEntity")
+		m.SetVar(3, OpThisEntity)
 		return m
 	case ir.ValueNil, ir.ValueNone:
 		return unknownExpr()

@@ -60,6 +60,8 @@ const (
 	ValueBinary
 	ValueUnary
 	ValueNil
+	ValueGlobalEntity
+	ValueThisEntity
 )
 
 type BinaryOp string
