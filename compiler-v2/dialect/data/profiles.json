@@ -18,15 +18,9 @@
     { "Name": "GetReplicationData", "Space": 2, "Position": 1 },
     { "Name": "SetReplicationData", "Space": 2, "Position": 1 }
   ],
-  "Opcodes": [
-    { "Name": "ScalarInt", "Code": 1, "Carrier": 3 }
-  ],
-  "Carriers": [
-    { "ID": 3, "Name": "int", "ZeroLiteral": "0", "Kind": 1 }
-  ],
-  "WireSchemas": [
-    { "ID": 7, "Name": "Graph", "FieldCount": 20 }
-  ],
+  "Opcodes": [{ "Name": "ScalarInt", "Code": 1, "Carrier": 3 }],
+  "Carriers": [{ "ID": 3, "Name": "int", "ZeroLiteral": "0", "Kind": 1 }],
+  "WireSchemas": [{ "ID": 7, "Name": "Graph", "FieldCount": 20 }],
   "Features": {
     "TupleAssembly": true,
     "EnforcePlatform": true
