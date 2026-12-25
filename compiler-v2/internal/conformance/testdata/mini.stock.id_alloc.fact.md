@@ -5,3 +5,18 @@
 - REA/Ghidra: `fcg_parser/src.(*FCBaseCompiler).GenCustomUID()` (FCBaseCompiler.go:72, @0x869c00) decompiles to: `DAT_00f384c8 = DAT_00f384c8 + 1; return DAT_00f384c8;` (global monotonic sequential counter). `FCPrecompiler.GenCustomUID` references same global.
 - Observed mini oracle (EditorGenSymbol.json UIDSeed=100017): stock allocated MyInt(alias)=100484, Widget(component)=100531, Value(prop)=100532, Label(prop)=100533. Sequential +1 per allocated ID, but starting point is post-symbol-load counter (not UIDSeed directly) because LoadSymbolFile/symbol processing advances counter.
 - Implication for v2: hash IDs (DEBT-M4B-010) are deterministic but not stock-runtime-identical. Stock-compat requires sequential GenCustomUID-style allocator initialized from post-load counter; base-counter derivation from EditorGenSymbol.json load must be confirmed/implemented.
+
+## GenCustomUID call sites (REA xrefs to DAT_00f384c8 / function names)
+- AliasCompilerHelper.GetAlias / _MergeAlias (alias type IDs)
+- GlobalEntityHeaderDeclHeaderDecl
+- FCCompiler.EnterDefineFuncPointType
+- FCCompiler.EnterDefineEnumHeader
+- FCCompiler.EnterDefineTuple
+- FCCompiler.EnterComponentDecl
+- FCCompiler.EnterFieldDecl
+- FCCompiler.EnterEventHeaderDecl
+- FCCompiler.GenCustomUID / FCPrecompiler.GenCustomUID
+- main.GenPreCompileAssembly
+- LoadSymbolFile (init seed from UIDSeed; clamp to floor)
+
+Observation: only type/prop/decl sites visible by name; no graph-func/local name found, but 46-ID gap between MyInt(100484) and Widget(100531) in mini oracle indicates additional GenCustomUID allocations occur during graph compilation (order/file-discovery dependent). Full port requires mapping all DAT_00f384c8 increment sites.
