@@ -230,6 +230,9 @@ func (e *Emitter) buildReturn(graphName, fnName string, r *ir.ReturnInstr, field
 	if r.Value != nil {
 		pm := e.buildOperand(*r.Value, graphName, fnName, fieldSpan, localSpan)
 		m.Fields[4] = append(m.Fields[4], compwire.M(pm))
+	} else {
+		// Stock emits an empty f4 marker for void return (proven: Void fixture).
+		m.Fields[4] = append(m.Fields[4], compwire.M(compwire.NewMsg("VarValue")))
 	}
 	return m
 }

@@ -1,0 +1,9 @@
+import "StdLibrary.fcc" as StdLibrary
+
+[platform_server]
+static graph FloatLocal {
+    func Run() float {
+        var x float = 1.5
+        return x
+    }
+}
