@@ -1,0 +1,207 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+
+import type { SpecV2 } from "../src/types";
+
+const repoRoot = join(__dirname, "..", "..", "..", "..");
+const spec = JSON.parse(
+  readFileSync(
+    join(repoRoot, "asar", "v2", "catalog", "specs", "ui-asset-search-perf.spec.json"),
+    "utf8",
+  ),
+) as SpecV2;
+const patches = spec.targets[0]!.patches;
+const bySuffix = (suffix: string) => patches.find((p) => p.id.endsWith(suffix))!;
+const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+interface RegItem {
+  scriptName?: string;
+  id?: string;
+}
+
+function makeResourceContent() {
+  const factory = new Function(
+    `"use strict"; return class ResourceContent {
+       constructor() {
+         this.childrenSearchValue = "";
+         this._fcSearchApplied = "";
+         this._fcVisibleLimit = 200;
+         this.currentItem = { children: [] };
+         this._dirty = false;
+         this.emitted = [];
+       }
+       setCurrentItemDirty() { this._dirty = true; }
+       $emit(...args) { this.emitted.push(args); }
+       ${bySuffix("rg-filtered").replace}
+       ${bySuffix("rg-search-drag").replace}
+       ${bySuffix("rg-set-scriptname").replace}
+     }`,
+  );
+  return factory() as new () => Record<string, unknown> & {
+    currentItem: { children: RegItem[] };
+    _dirty: boolean;
+    emitted: unknown[];
+    filteredChildren: RegItem[];
+    handleSearchChildren(e: string): void;
+    handleListScroll(e: {
+      currentTarget: { scrollHeight: number; scrollTop: number; clientHeight: number };
+    }): void;
+    handleDragStart(e: unknown, idx: number): void;
+    handleDropReorder(e: { preventDefault(): void }, idx: number): void;
+    handleSetScriptName(e: string, t: unknown): void;
+  };
+}
+
+test("registration search applies debounced (150ms) and clears immediately", async () => {
+  const Cls = makeResourceContent();
+  const c = new Cls();
+  c.currentItem.children = [
+    { scriptName: "Alpha" },
+    { scriptName: "beta" },
+    { scriptName: "Alphabet" },
+  ];
+
+  c.handleSearchChildren("alp");
+  assert.equal(c.filteredChildren.length, 3, "applied term must not change synchronously");
+  await delay(220);
+  assert.deepEqual(
+    c.filteredChildren.map((i) => i.scriptName),
+    ["Alpha", "Alphabet"],
+  );
+
+  c.handleSearchChildren("");
+  assert.equal(c.filteredChildren.length, 3, "empty search applies immediately");
+});
+
+test("registration list windows rendering and grows on scroll to bottom", () => {
+  const Cls = makeResourceContent();
+  const c = new Cls();
+  c.currentItem.children = Array.from({ length: 250 }, (_, i) => ({ scriptName: `item${i}` }));
+  assert.equal(c.filteredChildren.length, 200);
+
+  c.handleListScroll({
+    currentTarget: { scrollHeight: 100000, scrollTop: 500, clientHeight: 100 },
+  });
+  assert.equal(c.filteredChildren.length, 200, "no growth away from bottom");
+
+  c.handleListScroll({
+    currentTarget: { scrollHeight: 100000, scrollTop: 99950, clientHeight: 100 },
+  });
+  assert.equal(c.filteredChildren.length, 250);
+});
+
+test("drag reorder moves the entry, marks dirty, and is disabled while searching", () => {
+  const Cls = makeResourceContent();
+  const c = new Cls();
+  c.currentItem.children = [{ scriptName: "a" }, { scriptName: "b" }, { scriptName: "c" }];
+  const evt = { preventDefault: () => undefined, dataTransfer: { setData: () => undefined } };
+
+  c.handleDragStart(evt, 0);
+  c.handleDropReorder(evt, 2);
+  assert.deepEqual(
+    c.currentItem.children.map((i) => i.scriptName),
+    ["b", "c", "a"],
+  );
+  assert.equal(c._dirty, true);
+  assert.equal(c.emitted?.length, 1);
+
+  c._dirty = false;
+  (c as unknown as { childrenSearchValue: string }).childrenSearchValue = "b";
+  c.handleDragStart(evt, 0);
+  c.handleDropReorder(evt, 1);
+  assert.deepEqual(
+    c.currentItem.children.map((i) => i.scriptName),
+    ["b", "c", "a"],
+    "reorder must be a no-op while a search term is active",
+  );
+});
+
+test("script-name handler writes the item object, not the filtered index", () => {
+  const Cls = makeResourceContent();
+  const c = new Cls();
+  const first = { scriptName: "first" };
+  const second = { scriptName: "second" };
+  const third = { scriptName: "third" };
+  c.currentItem.children = [first, second, third];
+  // Render now passes the item; even if a stale numeric index arrived, the
+  // object path must win and touch only that entry.
+  c.handleSetScriptName("renamed", second);
+  assert.equal(first.scriptName, "first");
+  assert.equal(second.scriptName, "renamed");
+  assert.equal(third.scriptName, "third");
+});
+
+test("assets search keyword commits debounced (200ms), empty commits immediately", async () => {
+  const commits: Array<[string, string]> = [];
+  const factory = new Function(
+    `"use strict"; return class AssetsBar {
+       constructor() { this.assetsStore = { CommitProps: (k, v) => this._c.push([k, v]) }; this._c = []; }
+       ${bySuffix("assets-debounce").replace}
+     }`,
+  );
+  const Cls = factory() as new () => {
+    _c: Array<[string, string]>;
+    onKeyWordChange(e: string): void;
+  };
+  const c = new Cls();
+  c.onKeyWordChange("a");
+  c.onKeyWordChange("ab");
+  assert.deepEqual(c._c, []);
+  await delay(280);
+  assert.deepEqual(c._c, [["searchKeyword", "ab"]]);
+  c.onKeyWordChange("");
+  assert.deepEqual(c._c[c._c.length - 1], ["searchKeyword", ""]);
+  void commits;
+});
+
+test("assets sortedData memoizes decoration+sort until inputs change", () => {
+  const dd = { rm: { NAME: "name", TYPE: "type", CTIME: "ctime", SIZE: "size" } };
+  const Z = { $t: (s: string) => s };
+  const Y = { yO: { FOLDER: "folder" } };
+  const factory = new Function(
+    "dd",
+    "Z",
+    "Y",
+    `"use strict"; return class AssetsPanel {
+       constructor() {
+         this.pageNumber = 9;
+         this.pageSize = 50;
+         this.settings = { sortKey: "name", sortOrder: 1 };
+         this.fileNodes = [
+           { name: "b", type: "x", typeNameLoc: "B", gfile: { GetSize: () => 2, GetLastModifiedTime: () => 2 } },
+           { name: "a", type: "x", typeNameLoc: "A", gfile: { GetSize: () => 1, GetLastModifiedTime: () => 1 } },
+         ];
+       }
+       ${bySuffix("assets-sorted").replace}
+     }`,
+  );
+  const Cls = factory(dd, Z, Y) as new () => {
+    pageNumber: number;
+    settings: { sortKey: string; sortOrder: number };
+    fileNodes: Array<{ name: string }>;
+    sortedData: Array<{ name: string }>;
+  };
+  const c = new Cls();
+  const first = c.sortedData;
+  // Stock convention: sortOrder=1 multiplies the comparator by -1 (descending).
+  assert.deepEqual(
+    first.map((n) => n.name),
+    ["b", "a"],
+  );
+  assert.equal(c.pageNumber, 1, "page reset happens on cache miss");
+
+  c.pageNumber = 7;
+  const second = c.sortedData;
+  assert.equal(second, first, "second access must return the cached array");
+  assert.equal(c.pageNumber, 7, "cache hit must not reset the page again");
+
+  c.settings.sortOrder = -1;
+  const third = c.sortedData;
+  assert.notEqual(third, first);
+  assert.deepEqual(
+    third.map((n) => n.name),
+    ["a", "b"],
+  );
+});

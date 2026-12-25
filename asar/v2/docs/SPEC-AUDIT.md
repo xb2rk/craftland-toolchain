@@ -300,3 +300,43 @@ Not done here (follow-ups if still laggy): tail-anchored rendering
 (latest window first, prepend on scroll-up) and true virtualisation.
 Behavioral tests instantiate the transformed methods from the spec
 (`log-panel-perf.test.ts`).
+
+## RegisterAsset dialog + Assets panel performance (2026-12-25)
+
+Traced surfaces (new baseline): the Resource Registration dialog is the
+`ResourceRegisteration` component (editorview) — aside tree of registration
+categories, and `ResourceContent` listing the selected category's entries
+(`currentItem.children`). The Assets panel (`vd`/`op`) is the file browser.
+
+Findings:
+
+- `ResourceContent` rendered **all** filtered children, each mounting a
+  `GFileSelector` + `ScriptNameInput`; search lowered every `scriptName`
+  per keystroke with no debounce. Worse, row handlers received the
+  **filtered** index but indexed the **unfiltered** children array —
+  selecting/renaming while searching edited the wrong entry.
+- Assets panel: `updateFileNodes` BFS used `Array.shift()` (quadratic) and
+  re-lowercased every name per keystroke with no debounce on the keyword
+  commit; `sortedData` re-decorated (`GetSize`/`GetLastModifiedTime`/`$t`)
+  and re-sorted the whole list on every access and reset `pageNumber`
+  inside the getter; the table view rendered all rows.
+
+New trial spec `ui-asset-search-perf` (editorview only):
+
+- Registration list: debounced applied search term (150ms, immediate on
+  clear), lowercase script-name cache (Map), render window capped at 200
+  rows growing on scroll-to-bottom, handlers now receive the item object
+  (wrong-entry bug fixed), and drag-to-reorder via a grip handle
+  (splice move + dirty + `onDataChange`, same persistence path as
+  add/delete; disabled while searching). Children order is persisted
+  registration data, so reorder is meaningful there.
+- Assets panel: keyword commits debounced 200ms (empty immediate),
+  index-pointer BFS with lowercase name cache, `sortedData` memoized in a
+  WeakMap keyed by `fileNodes` identity + sort settings (page reset only
+  on cache miss), table view paginated like the grid.
+
+Not done: true virtual scrolling (window grows on scroll instead), and
+reorder in the Assets panel (order there is derived from sort settings,
+so reorder would need a persisted manual-sort mode — deferred).
+Behavioral tests instantiate the transformed methods from the spec
+(`asset-search-perf.test.ts`).
