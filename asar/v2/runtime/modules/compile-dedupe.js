@@ -12,9 +12,13 @@
 // stale compiled outputs); memoize hits additionally
 // require compiled outputs (ScriptManifest.json + EditorGen files) to
 // still exist on disk, so a CompileInternal output wipe cannot turn a
-// hit into a silent no-op. Queued calls are dropped (Error result) when
-// CancelCompile fires while they wait. publish/build/-c/strict preview
-// always bypass.
+// hit into a silent no-op. A queued call whose epoch moved only because
+// of a regen RESCHEDULES (recompute key, spawn fresh) instead of failing:
+// the epoch is split by cause — regen bumps `epoch`, an explicit
+// CancelCompile bumps `cancelGen`. Only a genuine cancel while queued
+// drops the call with an Error; a regen while queued (the common
+// UI-save-then-Run race) must never surface as a spurious Run failure.
+// publish/build/-c/strict preview always bypass.
 //
 // Problem (live evidence): one UI save + Run triggers compiler spawns A
 // (save-triggered), B (build-game), C (start-clients). This module wraps
@@ -288,6 +292,7 @@ function compileDedupe(api) {
             const inflightByKey = new Map();
             let tail = Promise.resolve();
             let epoch = 0;
+            let cancelGen = 0;
             let regenP = null;
             if (origGen) {
                 proto.GenerateEditorLib = function (...args) {
@@ -321,6 +326,7 @@ function compileDedupe(api) {
             if (origCancel && !origCancel.__patchmodDedupeCancel) {
                 const wrappedCancel = function (...cargs) {
                     epoch++;
+                    cancelGen++;
                     lastGood = null;
                     return origCancel.apply(this, cargs);
                 };
@@ -425,7 +431,7 @@ function compileDedupe(api) {
                     if (lastGood && lastGood.key === enqueueKey && outputsExistFor(self))
                         return lastGood.result;
                 }
-                const runEpoch = epoch;
+                const runCancelGen = cancelGen;
                 const task = tail.then(async () => {
                     if (regenP) {
                         try {
@@ -433,13 +439,19 @@ function compileDedupe(api) {
                         }
                         catch (_) { }
                     }
-                    if (epoch !== runEpoch)
+                    // Genuine user cancel while queued: drop the call.
+                    if (cancelGen !== runCancelGen)
                         return new Error("compile-dedupe: cancelled while queued");
+                    // A regen moved the epoch while queued: reschedule —
+                    // recompute the key against current inputs and spawn
+                    // fresh (or take a memo hit). Never fail the caller
+                    // for a background regen (UI-save-then-Run race).
+                    const spawnEpoch = epoch;
                     const freshKey = computeKey();
                     if (freshKey !== null && lastGood && lastGood.key === freshKey && outputsExistFor(self)) {
                         return lastGood.result;
                     }
-                    return spawnTracked(self, args, freshKey, runEpoch);
+                    return spawnTracked(self, args, freshKey, spawnEpoch);
                 });
                 const settled = task.then((v) => v, (e) => {
                     throw e;

@@ -1,0 +1,121 @@
+import assert from "node:assert/strict";
+import { join } from "node:path";
+import { test } from "node:test";
+
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const compileDedupe = require("../runtime/modules/compile-dedupe.js") as (
+  api: Record<string, unknown>,
+) => void;
+
+const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+function makeHost(delayMs = 30) {
+  const state = { calls: 0, genCalls: 0, failNext: false };
+  class Host {
+    editorGenPath = "/nonexistent-editor-gen";
+    compiledOutputPath = "/nonexistent-out";
+    async GenerateEditorLib(): Promise<string> {
+      state.genCalls++;
+      return "regen-ok";
+    }
+    async CallCompiler(..._args: unknown[]): Promise<unknown> {
+      state.calls++;
+      await delay(delayMs);
+      if (state.failNext) {
+        state.failNext = false;
+        return new Error("spawn failed");
+      }
+      return null;
+    }
+  }
+  return { Host, state };
+}
+
+async function install(
+  Host: new () => { CallCompiler: (...a: unknown[]) => Promise<unknown> },
+  keyFn: () => string,
+): Promise<void> {
+  const marked = new Set<string>();
+  compileDedupe({
+    ctx: "renderer",
+    fs: { appendFileSync: () => undefined, readFileSync: () => "", statSync: () => null },
+    path: require("node:path") as typeof import("node:path"),
+    has: (id: string) => marked.has(id),
+    mark: (id: string) => marked.add(id),
+    log: () => undefined,
+    manifest: {
+      modules: [
+        {
+          id: "compile-dedupe",
+          options: { hostModuleId: 87188, keyFn, heartbeatMs: 0, whenTimeoutMs: 5 },
+        },
+      ],
+    },
+    requireModule: (id: number) => {
+      if (id !== 87188) throw new Error("bad id");
+      return { Host };
+    },
+    whenModule: () => false,
+  });
+  // The module installs via its 500ms retry loop (exports scan); wait until
+  // the prototype wrapper is actually in place before exercising it.
+  const deadline = Date.now() + 5000;
+  while (Date.now() < deadline) {
+    if ((Host.prototype.CallCompiler as { __patchmodDedupe?: boolean }).__patchmodDedupe) return;
+    await delay(25);
+  }
+  throw new Error("compile-dedupe did not install in time");
+}
+
+test("queued compile cancelled by regen epoch reschedules instead of returning Error", async () => {
+  let currentKey = "k1";
+  const { Host, state } = makeHost(40);
+  await install(Host, () => currentKey);
+  const h = new Host();
+
+  // First compile occupies the tail chain.
+  const first = h.CallCompiler();
+  // Second compile (e.g. Run pressed right after a UI save) queues behind it
+  // with a new content key.
+  currentKey = "k2";
+  const second = h.CallCompiler();
+  // A regen lands while the second is queued: epoch bumps.
+  await delay(5);
+  await h.GenerateEditorLib();
+
+  const [r1, r2] = await Promise.all([first, second]);
+  assert.equal(r1, null);
+  assert.equal(r2, null, "queued Run compile must not fail with cancelled-while-queued");
+  assert.ok(state.calls >= 2, `expected a real spawn for the queued call, calls=${state.calls}`);
+});
+
+test("queued compile dropped only on genuine CancelCompile while queued", async () => {
+  let currentKey = "k1";
+  const { Host, state } = makeHost(40);
+  // Host needs a CancelCompile for the dedupe wrapper to observe cancels.
+  (Host.prototype as { CancelCompile?: unknown }).CancelCompile = function (this: unknown) {
+    return undefined;
+  };
+  await install(Host, () => currentKey);
+  const h = new Host() as InstanceType<typeof Host> & { CancelCompile: () => void };
+
+  const first = h.CallCompiler();
+  currentKey = "k2";
+  const second = h.CallCompiler();
+  await delay(5);
+  h.CancelCompile();
+
+  assert.equal(await first, null);
+  const r2 = await second;
+  assert.ok(r2 instanceof Error, `expected cancellation Error, got ${String(r2)}`);
+  assert.equal(state.calls, 1);
+});
+
+test("concurrent identical compiles still coalesce to one spawn", async () => {
+  const { Host, state } = makeHost(20);
+  await install(Host, () => "same");
+  const h = new Host();
+  const rs = await Promise.all([h.CallCompiler(), h.CallCompiler(), h.CallCompiler()]);
+  assert.deepEqual(rs, [null, null, null]);
+  assert.equal(state.calls, 1);
+});
