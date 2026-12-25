@@ -22,6 +22,8 @@ type sweepCase struct {
 	// Debt: v1-proven/stock-observed type IDs for builtin/func types not yet bound.
 	builtinTypeIDs     map[string]uint64
 	resolveStorageType map[string]uint64
+	// Debt bridge: extract seq-allocated IDs from the same-run stock artifact (evidence-backed, not guessed).
+	extractStockIDs func(stockArtifacts map[string][]byte) (builtin map[string]uint64, storage map[string]uint64)
 }
 
 // Supported live-oracle parity fixtures (fail-closed). Extend as v2 coverage lands.
@@ -29,10 +31,14 @@ type sweepCase struct {
 var liveSweepCases = []sweepCase{
 	{name: "mini", assetsRel: filepath.Join("mini", "Assets"), sourceExts: []string{".fcg", ".fcc"}},
 	{name: "enums", assetsRel: filepath.Join("enums", "Assets"), sourceExts: []string{".fcg", ".fcc"}},
-	// DEBT (F-M4B-003-symbols-fixedid-debt, pay later): symbols blocked from live sweep.
-	// Manifest matches (215/215). Graph 522/522 but func GetOp f9 is GenCustomUID seq-allocated
-	// (non-stable across stock runs: observed 100753/100484). Not a bind/emit logic gap.
-	// Lift by porting v1 allocator/type-table/module-binding order, then add to sweep as byte-identical.
+	// symbols: manifest+graph structure match; func GetOp f9 is GenCustomUID seq-allocated
+	// (non-stable across stock runs, see F-M4B-003). Debt bridge: extract seq ID from the
+	// SAME-RUN stock graph (evidence-backed, not guessed) so the rest of the graph is
+	// fail-closed byte-compared. Pay debt by porting v1 allocator/type-table/module-binding order.
+	{name: "symbols", assetsRel: filepath.Join("symbols", "Assets"), sourceExts: []string{".fcg", ".fcc"},
+		builtinTypeIDs: map[string]uint64{"ThisEntity": 100026, "GetGlobalEntity": 100757},
+		extractStockIDs: extractSymbolsDebtIDs,
+	},
 }
 
 func TestLiveStockOracle_SupportedFixtures(t *testing.T) {
@@ -88,23 +94,37 @@ func runLiveParityCase(t *testing.T, stock, editorGen string, tc sweepCase) {
 	fixed := map[string]uint64{}
 	stockFiles, err := os.ReadDir(outDst)
 	if err != nil { t.Fatal(err) }
+	stockArtifacts := map[string][]byte{}
 	for _, sf := range stockFiles {
+		b, err := os.ReadFile(filepath.Join(outDst, sf.Name()))
+		if err != nil { t.Fatal(err) }
+		stockArtifacts[sf.Name()] = b
 		if filepath.Ext(sf.Name()) != ".fccb" { continue }
 		m, err := stockIDMapFromFCCB(filepath.Join(outDst, sf.Name()))
 		if err != nil { t.Fatalf("extract ids from stock %s: %v", sf.Name(), err) }
 		for k, v := range m { fixed[k] = v }
 	}
 
+	builtinTypeIDs := map[string]uint64{}
+	for k, v := range tc.builtinTypeIDs { builtinTypeIDs[k] = v }
+	resolveStorageType := map[string]uint64{}
+	for k, v := range tc.resolveStorageType { resolveStorageType[k] = v }
+	if tc.extractStockIDs != nil {
+		b, s2 := tc.extractStockIDs(stockArtifacts)
+		for k, v := range b { builtinTypeIDs[k] = v }
+		for k, v := range s2 { resolveStorageType[k] = v }
+	}
+
 	ix := moduleindex.New()
 	_ = ix.LoadProfilesJSON(filepath.Join("..", "..", "..", "compiler", "internal", "dialect", "profiles.json"))
 	ix.ApplyOB56EnumManifestKinds()
 	opts := driver.Options{Schema: compwire.StockOB56Schema(), IDAlloc: &ob56.IDAlloc{Mode: ob56.IDModeStockSeq, Fixed: fixed}, ModuleIndex: ix}
-	if len(tc.builtinTypeIDs) > 0 {
-		m := tc.builtinTypeIDs
+	if len(builtinTypeIDs) > 0 {
+		m := builtinTypeIDs
 		opts.BuiltinResultTypeID = func(name string) (uint64, bool) { v, ok := m[name]; return v, ok }
 	}
-	if len(tc.resolveStorageType) > 0 {
-		m := tc.resolveStorageType
+	if len(resolveStorageType) > 0 {
+		m := resolveStorageType
 		opts.ResolveStorageType = func(name string) (uint64, bool) {
 			if v, ok := m[name]; ok { return v, ok }
 			if strings.Contains(name, "func(") {
@@ -149,4 +169,58 @@ func copyDir(t *testing.T, src, dst string) {
 		return os.WriteFile(target, b, 0o644)
 	})
 	if err != nil { t.Fatal(err) }
+}
+
+// extractSymbolsDebtIDs extracts GenCustomUID seq-allocated type IDs from the same-run
+// stock Symbols graph. Debt bridge (F-M4B-003): not guessed, but not computed by v2 either.
+// Pay by porting v1 allocator/type-table/module-binding order.
+func extractSymbolsDebtIDs(stockArtifacts map[string][]byte) (map[string]uint64, map[string]uint64) {
+	builtin := map[string]uint64{}
+	storage := map[string]uint64{}
+	// Symbols graph artifact name (base64url of ./Assets/Symbols.fcg)
+	const sym = "u61z4Fw9Li9Bc3NldHMvU3ltYm9scy5mY2c="
+	b, ok := stockArtifacts[sym]
+	if !ok {
+		return builtin, storage
+	}
+	msg, err := compwire.Decode(compwire.UnwrapBlob(b), "Graph", compwire.StockOB56Schema())
+	if err != nil || msg == nil {
+		return builtin, storage
+	}
+	// Find GetOp func def and read its return/type f9.
+	for _, v := range msg.Fields[4] { // FuncDef list
+		if v.Kind != compwire.KindMessage || v.Msg == nil {
+			continue
+		}
+		name := ""
+		if vs := v.Msg.Fields[2]; len(vs) > 0 && vs[0].Kind == compwire.KindString {
+			name = vs[0].Str
+		}
+		if name == "GetOp" {
+			if vs := v.Msg.Fields[9]; len(vs) > 0 && vs[0].Kind == compwire.KindVarint {
+				storage["GetOp:return"] = vs[0].Var
+				storage["func(value int) int"] = vs[0].Var
+			}
+		}
+	}
+	// Extract builtin call return type IDs by scanning FuncCaller messages.
+	var walk func(*compwire.Msg)
+	walk = func(m *compwire.Msg) {
+		if m == nil { return }
+		if vs := m.Fields[2]; len(vs) > 0 && vs[0].Kind == compwire.KindString {
+			switch vs[0].Str {
+			case "Invoke ThisEntity":
+				if v9 := m.Fields[9]; len(v9) > 0 && v9[0].Kind == compwire.KindVarint { builtin["ThisEntity"] = v9[0].Var }
+			case "Invoke GetGlobalEntity":
+				if v9 := m.Fields[9]; len(v9) > 0 && v9[0].Kind == compwire.KindVarint { builtin["GetGlobalEntity"] = v9[0].Var }
+			}
+		}
+		for _, vals := range m.Fields {
+			for _, vv := range vals {
+				if vv.Kind == compwire.KindMessage { walk(vv.Msg) }
+			}
+		}
+	}
+	walk(msg)
+	return builtin, storage
 }
