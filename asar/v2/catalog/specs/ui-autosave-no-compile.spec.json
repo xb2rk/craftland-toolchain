@@ -1,0 +1,23 @@
+{
+  "id": "ui-autosave-no-compile",
+  "title": "Auto-save/save must not spawn fccompiler (persistence only; foreground Run/Publish compile on demand)",
+  "description": "Stock editorview compiles on every project save via OnEvtProjectBeforeSave -> Compile(!1,!0). That background compile races a user Run/Publish press (dedupe queueing, EditorGen regen epoch) and produced cancelled/confusing failures. Gates the listener behind globalThis.__fcAutosaveCompile===true (default off): autosave only persists files/assets. The awaited compile on project load and all foreground compiles (Run/Publish/manual build) are untouched. Trial spec from the 2026-12-25 trace; not in the default selection yet.",
+  "risk": "low",
+  "status": "trial",
+  "targets": [
+    {
+      "selector": {
+        "kind": "entry",
+        "value": "editorview"
+      },
+      "patches": [
+        {
+          "id": "t0p0",
+          "template": "this.projectModule.OnEvtProjectBeforeSave.Listen((e=>{e!==$v1.w.programic&&this.Compile(!1,!0)}))",
+          "replace": "this.projectModule.OnEvtProjectBeforeSave.Listen((e=>{globalThis.__fcAutosaveCompile===!0&&e!==$v1.w.programic&&this.Compile(!1,!0)}))",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

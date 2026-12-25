@@ -15,6 +15,7 @@ type telemetryEvent struct {
 	Reason             string                     `json:"reason,omitempty"`
 	Mode               string                     `json:"mode,omitempty"`
 	Kind               string                     `json:"kind,omitempty"`
+	Purpose            string                     `json:"purpose,omitempty"`
 	CacheHit           bool                       `json:"cacheHit"`
 	IdentityKey        string                     `json:"identityKey,omitempty"`
 	Producer           string                     `json:"producer,omitempty"`

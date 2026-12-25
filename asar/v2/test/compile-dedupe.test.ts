@@ -10,7 +10,12 @@ const compileDedupe = require("../runtime/modules/compile-dedupe.js") as (
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function makeHost(delayMs = 30) {
-  const state = { calls: 0, genCalls: 0, failNext: false };
+  const state = {
+    calls: 0,
+    genCalls: 0,
+    failNext: false,
+    lastArgs: null as unknown[] | null,
+  };
   class Host {
     editorGenPath = "/nonexistent-editor-gen";
     compiledOutputPath = "/nonexistent-out";
@@ -18,8 +23,9 @@ function makeHost(delayMs = 30) {
       state.genCalls++;
       return "regen-ok";
     }
-    async CallCompiler(..._args: unknown[]): Promise<unknown> {
+    async CallCompiler(...args: unknown[]): Promise<unknown> {
       state.calls++;
+      state.lastArgs = args;
       await delay(delayMs);
       if (state.failNext) {
         state.failNext = false;
@@ -109,6 +115,33 @@ test("queued compile dropped only on genuine CancelCompile while queued", async 
   const r2 = await second;
   assert.ok(r2 instanceof Error, `expected cancellation Error, got ${String(r2)}`);
   assert.equal(state.calls, 1);
+});
+
+test("spawn env carries derived FCC_COMPILE_PURPOSE and preserves caller env", async () => {
+  const { Host, state } = makeHost(1);
+  await install(Host, () => "purpose-key");
+  const h = new Host();
+
+  await h.CallCompiler("exe", ["-g"], {
+    cwd: "/proj",
+    env: { FCC_BUILD_KIND: "editor", CUSTOM: "x" },
+  });
+  let env = (state.lastArgs![2] as { env: Record<string, string> }).env;
+  assert.equal(env.FCC_COMPILE_PURPOSE, "editor");
+  assert.equal(env.CUSTOM, "x");
+  assert.equal(env.FCC_BUILD_KIND, "editor");
+
+  await h.CallCompiler("exe", ["-g"], { cwd: "/proj", env: { FCC_BUILD_KIND: "preview" } });
+  env = (state.lastArgs![2] as { env: Record<string, string> }).env;
+  assert.equal(env.FCC_COMPILE_PURPOSE, "preview");
+
+  // An explicit purpose from the caller wins over derivation.
+  await h.CallCompiler("exe", ["-g"], {
+    cwd: "/proj",
+    env: { FCC_BUILD_KIND: "preview", FCC_COMPILE_PURPOSE: "run" },
+  });
+  env = (state.lastArgs![2] as { env: Record<string, string> }).env;
+  assert.equal(env.FCC_COMPILE_PURPOSE, "run");
 });
 
 test("concurrent identical compiles still coalesce to one spawn", async () => {
