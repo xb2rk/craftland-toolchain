@@ -1,6 +1,7 @@
 package sema
 
 import (
+	"strings"
 	"fmt"
 
 	"craftland/compiler-v2/internal/alloc"
@@ -455,6 +456,12 @@ func (r *Resolver) resolveTypeName(t *ir.TypeName) ir.TypeID {
 	}
 	id, ok := r.lookupType(t.Name)
 	if !ok {
+		// Generic debt: accept func/generic/opaque type expressions as unresolved-but-carried.
+		// Full type graph binding is not ported yet.
+		if strings.HasPrefix(t.Name, "func(") || strings.Contains(t.Name, "<") || strings.Contains(t.Name, ".") {
+			t.TypeID = 0
+			return 0
+		}
 		r.errorf(t.Span, diag.CodeTypeError, "unknown type %q", t.Name)
 		return 0
 	}

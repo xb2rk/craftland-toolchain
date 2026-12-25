@@ -227,9 +227,8 @@ func (p *Parser) parseFuncDecl() *ir.FuncDecl {
 	}
 	p.expect(TokRParen, ")")
 
-	// Optional return type: present when next token is an identifier and the
-	// token after that opens the body. This matches `func GetCount() int {`.
-	if p.is(TokIdent) && p.peekIs(1, TokLBrace) {
+	// Optional return type. Generic: any type expression before '{'.
+	if !p.is(TokLBrace) && !p.is(TokEOF) && p.canStartType() {
 		fn.Return = p.parseTypeName()
 	}
 
@@ -585,12 +584,98 @@ func (p *Parser) parsePrimary() ir.Expr {
 }
 
 func (p *Parser) parseTypeName() *ir.TypeName {
-	tok := p.expect(TokIdent, "type name")
-	t := &ir.TypeName{Name: tok.Text}
+	start := p.current().Pos
+	name, ok := p.parseTypeExprText()
+	if !ok {
+		tok := p.current()
+		p.errorAt(tok.Pos, diag.CodeParseError, fmt.Sprintf("expected type, got %q", tok.Text))
+		return &ir.TypeName{Name: "?"}
+	}
+	t := &ir.TypeName{Name: name}
 	t.Kind = ir.KindTypeName
-	t.Span = tok.Pos
+	t.Span = start
 	return t
 }
+
+// parseTypeExprText parses a v1-like type expression into a normalized text form.
+// Generic/debt-friendly: preserves shape without guessing semantics.
+func (p *Parser) parseTypeExprText() (string, bool) {
+	tok := p.current()
+	switch tok.Kind {
+	case TokFunc:
+		p.advance()
+		out := "func("
+		p.expect(TokLParen, "(")
+		first := true
+		for !p.is(TokRParen) && !p.is(TokEOF) {
+			if !first { out += "," }
+			first = false
+			// optional param name: ident followed by type
+			if p.is(TokIdent) && (p.peekKind(1) == TokIdent || p.peekKind(1) == TokFunc || p.peekKind(1) == TokLBracket) {
+				// name + type
+				pname := p.advance().Text
+				pt, ok := p.parseTypeExprText()
+				if !ok { return "", false }
+				out += pname + " " + pt
+			} else {
+				pt, ok := p.parseTypeExprText()
+				if !ok { return "", false }
+				out += pt
+			}
+			if !p.match(TokComma) { break }
+		}
+		p.expect(TokRParen, ")")
+		out += ")"
+		// optional return type
+		if p.canStartType() {
+			rt, ok := p.parseTypeExprText()
+			if ok { out += " " + rt }
+		}
+		return out, true
+	case TokIdent:
+		name := p.advance().Text
+		// qualified name: A.B
+		for p.is(TokDot) && p.peekKind(1) == TokIdent {
+			p.advance()
+			name += "." + p.advance().Text
+		}
+		// generic: Name<...>
+		if p.is(TokLt) {
+			name += "<"
+			p.advance()
+			first := true
+			for !p.is(TokGt) && !p.is(TokEOF) {
+				if !first { name += "," }
+				first = false
+				arg, ok := p.parseTypeExprText()
+				if !ok { return "", false }
+				name += arg
+				if !p.match(TokComma) { break }
+			}
+			if p.is(TokGt) { p.advance(); name += ">" }
+			return name, true
+		}
+		return name, true
+	default:
+		return "", false
+	}
+}
+
+func (p *Parser) canStartType() bool {
+	switch p.current().Kind {
+	case TokIdent, TokFunc:
+		return true
+	default:
+		return false
+	}
+}
+
+func (p *Parser) peekKind(off int) TokenKind {
+	i := p.cur + off
+	if i < 0 || i >= len(p.toks) { return TokEOF }
+	return p.toks[i].Kind
+}
+
 
 // --- helpers ---
 
