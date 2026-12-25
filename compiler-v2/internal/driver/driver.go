@@ -42,6 +42,10 @@ type Options struct {
 
 	// ModuleIndex provides v1-proven module/enum metadata (optional).
 	ModuleIndex *moduleindex.Index
+
+	// Debt hooks (v1-proven type/builtin ids) until full type binding is ported.
+	ResolveStorageType  func(string) (uint64, bool)
+	BuiltinResultTypeID func(string) (uint64, bool)
 }
 
 // Artifact is one emitted output.
@@ -358,6 +362,8 @@ func (s *Session) buildOneResolved(file *ir.File, sourceName string, src source.
 	}
 
 	em := ob56.NewEmitter(s.Options.Schema)
+	em.ResolveStorageType = s.Options.ResolveStorageType
+	em.BuiltinResultTypeID = s.Options.BuiltinResultTypeID
 	em.ResolveStorageType = func(name string) (uint64, bool) {
 		switch index.TypeKindOf(name) {
 		case lowering.TypeKindAlias:

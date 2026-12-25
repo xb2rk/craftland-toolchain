@@ -44,6 +44,8 @@ const (
 type Emitter struct {
 	schema            compwire.Schema
 	ResolveStorageType func(typeName string) (uint64, bool)
+	// BuiltinResultTypeID returns stock type ID for builtin call/result names (debt bridge).
+	BuiltinResultTypeID func(name string) (uint64, bool)
 }
 
 func NewEmitter(schema compwire.Schema) *Emitter {
@@ -188,8 +190,13 @@ func (e *Emitter) buildFunc(graphName string, fn *ir.Func, fieldSpan map[ir.Slot
 		case "string": rt = 5
 		case "float": rt = 6
 		case "object": rt = 1
-		case "": rt = mapType(fn.ReturnType)
-		default: rt = 0 // named/unknown type: debt
+		case "":
+			rt = mapType(fn.ReturnType)
+			if rt == 0 && e.ResolveStorageType != nil { if id, ok := e.ResolveStorageType(fn.Name+":return"); ok { rt = id } }
+		default:
+			if e.ResolveStorageType != nil { if id, ok := e.ResolveStorageType(fn.ReturnTypeName); ok { rt = id } }
+			if rt == 0 && e.ResolveStorageType != nil { if id, ok := e.ResolveStorageType(fn.Name+":return"); ok { rt = id } }
+			if rt == 0 { rt = 0 } // debt
 		}
 		if rt != 0 { m.SetVar(9, rt) } else { m.SetVar(9, RetVoid) }
 	} else {
@@ -405,11 +412,17 @@ func (e *Emitter) buildValueExpr(graphName, fnName string, v ir.Value, fieldSpan
 		m := compwire.NewMsg("FuncCaller")
 		m.SetStr(2, "Invoke GetGlobalEntity")
 		m.SetVar(3, OpGlobalEntity)
+		if e.BuiltinResultTypeID != nil {
+			if id, ok := e.BuiltinResultTypeID("GetGlobalEntity"); ok { m.SetVar(9, id) }
+		}
 		return m
 	case ir.ValueThisEntity:
 		m := compwire.NewMsg("FuncCaller")
 		m.SetStr(2, "Invoke ThisEntity")
 		m.SetVar(3, OpThisEntity)
+		if e.BuiltinResultTypeID != nil {
+			if id, ok := e.BuiltinResultTypeID("ThisEntity"); ok { m.SetVar(9, id) }
+		}
 		return m
 	case ir.ValueNil, ir.ValueNone:
 		return unknownExpr()

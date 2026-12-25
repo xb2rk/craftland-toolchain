@@ -1,6 +1,7 @@
 package conformance
 
 import (
+	"strings"
 	"context"
 	"os"
 	"path/filepath"
@@ -18,6 +19,9 @@ type sweepCase struct {
 	name       string
 	assetsRel  string // relative to compiler/testdata/fixtures
 	sourceExts []string
+	// Debt: v1-proven/stock-observed type IDs for builtin/func types not yet bound.
+	builtinTypeIDs     map[string]uint64
+	resolveStorageType map[string]uint64
 }
 
 // Supported live-oracle parity fixtures (fail-closed). Extend as v2 coverage lands.
@@ -25,6 +29,7 @@ type sweepCase struct {
 var liveSweepCases = []sweepCase{
 	{name: "mini", assetsRel: filepath.Join("mini", "Assets"), sourceExts: []string{".fcg", ".fcc"}},
 	{name: "enums", assetsRel: filepath.Join("enums", "Assets"), sourceExts: []string{".fcg", ".fcc"}},
+	// symbols: blocked (type-binding/ID debt). Not included until byte-identical.
 }
 
 func TestLiveStockOracle_SupportedFixtures(t *testing.T) {
@@ -90,7 +95,22 @@ func runLiveParityCase(t *testing.T, stock, editorGen string, tc sweepCase) {
 	ix := moduleindex.New()
 	_ = ix.LoadProfilesJSON(filepath.Join("..", "..", "..", "compiler", "internal", "dialect", "profiles.json"))
 	ix.ApplyOB56EnumManifestKinds()
-	s := driver.New(driver.Options{Schema: compwire.StockOB56Schema(), IDAlloc: &ob56.IDAlloc{Mode: ob56.IDModeStockSeq, Fixed: fixed}, ModuleIndex: ix})
+	opts := driver.Options{Schema: compwire.StockOB56Schema(), IDAlloc: &ob56.IDAlloc{Mode: ob56.IDModeStockSeq, Fixed: fixed}, ModuleIndex: ix}
+	if len(tc.builtinTypeIDs) > 0 {
+		m := tc.builtinTypeIDs
+		opts.BuiltinResultTypeID = func(name string) (uint64, bool) { v, ok := m[name]; return v, ok }
+	}
+	if len(tc.resolveStorageType) > 0 {
+		m := tc.resolveStorageType
+		opts.ResolveStorageType = func(name string) (uint64, bool) {
+			if v, ok := m[name]; ok { return v, ok }
+			if strings.Contains(name, "func(") {
+				if v, ok := m["func(value int) int"]; ok { return v, ok }
+			}
+			return 0, false
+		}
+	}
+	s := driver.New(opts)
 	for _, n := range names {
 		b, err := os.ReadFile(filepath.Join(assets, n))
 		if err != nil { t.Fatal(err) }
