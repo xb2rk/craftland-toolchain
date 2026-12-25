@@ -1,7 +1,6 @@
 package conformance
 
 import (
-	"strings"
 	"context"
 	"os"
 	"path/filepath"
@@ -125,11 +124,8 @@ func runLiveParityCase(t *testing.T, stock, editorGen string, tc sweepCase) {
 	if len(resolveStorageType) > 0 {
 		m := resolveStorageType
 		opts.ResolveStorageType = func(name string) (uint64, bool) {
-			if v, ok := m[name]; ok { return v, ok }
-			if strings.Contains(name, "func(") {
-				if v, ok := m["func(value int) int"]; ok { return v, ok }
-			}
-			return 0, false
+			v, ok := m[name]
+			return v, ok
 		}
 	}
 	s := driver.New(opts)
