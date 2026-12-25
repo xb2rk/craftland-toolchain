@@ -24,6 +24,7 @@ const PORTED = [
   "pvr-parallel",
   "mesh2collider-parallel",
   "ui-gameview-fullscreen-btn",
+  "ui-publish-minimize",
 ];
 
 function captureIo(): CliIO & { out: string[]; err: string[] } {

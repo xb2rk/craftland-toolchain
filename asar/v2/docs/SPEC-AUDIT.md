@@ -180,3 +180,38 @@ Kept as-is after review: all other UX specs (compact bars, tab wiring/close,
 toolbar hide, panel toggles, debug menu, success toast,
 projectloading-minimize, layout autosave/reset). None were absorbed
 upstream; none are cut without a product decision.
+
+## Cache-related inventory (compile/build, 2026-12-25)
+
+Still missing from upstream, already covered by the toolchain:
+
+| Mechanism                       | Where                 | Covers                                                                                               |
+| ------------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------- |
+| `compile-dedupe` runtime module | `_patchmods` manifest | Serializes/coalesces/memoizes preview compiler spawns by content key; publish/build bypass by design |
+| `cache-uptodate` runtime module | `_patchmods` manifest | mtime fast-path for `CheckCacheUpToDate` (audio/texture/terrain reimports)                           |
+| `editorgen-stable-ids`          | catalog (active)      | Deterministic EditorGen IDs so compiler L3 hits survive regeneration                                 |
+| `io-load-yields`                | catalog (active)      | 30s memo of stat/md5 fingerprints + throttled progress on project load                               |
+
+Candidates not yet ported (the remaining cache wins):
+
+- `texture-pack-stat-skip` (P2): skip PVR repack when stat+format unchanged.
+- `atlas-skip` (P2): fingerprint-gated skip of atlas merge / WebGL PVR.
+- Tier3 package fingerprint family (P3): reuse packaged output across builds.
+
+Retired with measurements (do not revive without new evidence):
+`startup-cache` module (0 hits in two live sessions), `freeze-guard`
+module (0.5% hit rate), cache-server family (ADR-004 deny-list).
+Compiler-side L1/L2/L3 caches live in the repo compiler, not app.asar;
+Publish routes stock-direct, so app-side atlas/package caches above are the
+only Publish-path cache wins available.
+
+## Publish panel minimize (2026-12-25)
+
+The publish/build progress panel is a separate component from ProjectLoading
+(editorview `wm` render, class `xm`; titles FE_40A_B_SETTING_BUILD /
+FE_0_HW_TIP_WAIT_PUBLISH), so `ui-projectloading-minimize` never applied to
+it and publishing showed a blocking panel with only Cancel. Added trial spec
+`ui-publish-minimize`: minus button beside Cancel, panel hides behind a
+fixed corner pill (step text + percent) that restores on click. Anchors are
+identical on both frozen baselines; strict-builds solo and chained after the
+active selection.
