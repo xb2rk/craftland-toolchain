@@ -361,66 +361,6 @@ func graphNameOf(file *ir.File) string {
 	return ""
 }
 
-func buildManifest(built []buildResult) *Artifact {
-	type scriptDep struct {
-		Scripts          []string       `json:"Scripts"`
-		ComponentItems   []any          `json:"ComponentItems"`
-		PartialPropItems map[string]any `json:"PartialPropItems"`
-		EnumItems        []any          `json:"EnumItems"`
-		EventItems       []any          `json:"EventItems"`
-	}
-	type manifest struct {
-		ScriptDepend        map[string]scriptDep `json:"ScriptDepend"`
-		ModuleDepend        []string             `json:"ModuleDepend"`
-		ForceExportScripts  map[string]any       `json:"ForceExportScripts"`
-		GraphID2Path        map[string]string    `json:"GraphID2Path"`
-		ElementEnumValueIDs map[string]any       `json:"ElementEnumValueIDs"`
-	}
-	m := manifest{
-		ScriptDepend:        map[string]scriptDep{},
-		ModuleDepend:        []string{},
-		ForceExportScripts:  map[string]any{},
-		GraphID2Path:        map[string]string{},
-		ElementEnumValueIDs: map[string]any{},
-	}
-	has := false
-	modSet := map[string]bool{}
-	for _, b := range built {
-		if !b.ok || b.graphID == "" || b.graphName == "" {
-			continue
-		}
-		has = true
-		m.GraphID2Path[b.graphID] = "./Assets/" + b.graphName + ".fcg"
-		for _, mod := range b.modules {
-			if modSet[mod] { continue }
-			modSet[mod] = true
-			m.ModuleDepend = append(m.ModuleDepend, mod)
-		}
-		if len(b.depends) > 0 {
-			m.ScriptDepend[b.graphID] = scriptDep{
-				Scripts:          append([]string{}, b.depends...),
-				ComponentItems:   nil,
-				PartialPropItems: map[string]any{},
-				EnumItems:        nil,
-				EventItems:       nil,
-			}
-		}
-	}
-	if !has {
-		return nil
-	}
-	sort.Strings(m.ModuleDepend)
-	bs, err := jsonMarshal(m)
-	if err != nil {
-		return nil
-	}
-	return &Artifact{Name: "ScriptManifest.json", Bytes: bs}
-}
-
-func jsonMarshal(v any) ([]byte, error) {
-	// local tiny wrapper to avoid adding encoding/json in many places
-	return _jsonMarshal(v)
-}
 
 // workParallel runs fn(i) for i in [0,n) with up to workers goroutines.
 // Each i is executed exactly once; completion is awaited before return.
