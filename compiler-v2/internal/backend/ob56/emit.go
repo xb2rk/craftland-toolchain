@@ -84,7 +84,41 @@ func (e *Emitter) buildFunc(fn *ir.Func) *compwire.Msg {
 }
 
 func graphID(name string) string {
-	// Placeholder deterministic ID. Real stock uses base64url(path) (F-M4A-003).
-	// Replaced when full manifest/path allocator is ported.
-	return "g:" + name
+	// Stock graph ID observed as base64url(prefix + "./Assets/<Name>.fcg").
+	// Prefix bytes observed constant across mini fixture (F-M4A-003 / F-M4B-002).
+	// DEBT-M4B-003: prefix meaning not REA-confirmed; confirm via REA+Ghidra.
+	prefix := []byte{0xBB, 0xAD, 0x73, 0xE0, 0x5C, 0x3D}
+	path := []byte("./Assets/" + name + ".fcg")
+	b := make([]byte, 0, len(prefix)+len(path))
+	b = append(b, prefix...)
+	b = append(b, path...)
+	return base64URLEncode(b)
+}
+
+func base64URLEncode(b []byte) string {
+	const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+	out := make([]byte, 0, (len(b)*4/3)+4)
+	for i := 0; i < len(b); i += 3 {
+		var n uint32
+		remain := len(b) - i
+		n |= uint32(b[i]) << 16
+		if remain > 1 {
+			n |= uint32(b[i+1]) << 8
+		}
+		if remain > 2 {
+			n |= uint32(b[i+2])
+		}
+		out = append(out, alphabet[(n>>18)&63], alphabet[(n>>12)&63])
+		if remain > 1 {
+			out = append(out, alphabet[(n>>6)&63])
+		} else {
+			out = append(out, '=')
+		}
+		if remain > 2 {
+			out = append(out, alphabet[n&63])
+		} else {
+			out = append(out, '=')
+		}
+	}
+	return string(out)
 }
