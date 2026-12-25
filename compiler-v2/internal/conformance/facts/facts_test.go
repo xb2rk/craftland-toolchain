@@ -47,3 +47,43 @@ func TestFactRecord_F_M4A_001_StockIdentity(t *testing.T) {
 		t.Fatalf("saved json missing id: %s", string(b))
 	}
 }
+
+func TestFactRecord_F_M4A_002_StockManifestContract(t *testing.T) {
+	rec, err := LoadJSON(filepath.Join("records", "F-M4A-002-stock-manifest-contract.json"))
+	if err != nil {
+		t.Fatalf("load fact: %v", err)
+	}
+	if rec.ID != "F-M4A-002-stock-manifest-contract" {
+		t.Fatalf("id=%q", rec.ID)
+	}
+	if rec.Method != "rea+ghidra+stock-run" {
+		t.Fatalf("method=%q", rec.Method)
+	}
+	for _, needle := range []string{"ScriptManifest.json", "GraphID2Path", "GenManifestFile", "ModuleDepend"} {
+		if !strings.Contains(rec.Evidence, needle) {
+			t.Fatalf("evidence missing %q: %q", needle, rec.Evidence)
+		}
+	}
+	if rec.Conclusion == "" || rec.SchemaImpact == "" {
+		t.Fatalf("incomplete fact: %+v", rec)
+	}
+}
+
+func TestFactRecord_F_M4A_003_StockOutputNaming(t *testing.T) {
+	rec, err := LoadJSON(filepath.Join("records", "F-M4A-003-stock-output-naming.json"))
+	if err != nil {
+		t.Fatalf("load fact: %v", err)
+	}
+	if rec.ID != "F-M4A-003-stock-output-naming" {
+		t.Fatalf("id=%q", rec.ID)
+	}
+	if !strings.Contains(rec.Evidence, "ScriptManifest.json") {
+		t.Fatalf("evidence missing manifest: %q", rec.Evidence)
+	}
+	if !strings.Contains(rec.Evidence, "./Assets/Lib.fcg") {
+		t.Fatalf("evidence missing path: %q", rec.Evidence)
+	}
+	if rec.Conclusion == "" {
+		t.Fatalf("incomplete fact: %+v", rec)
+	}
+}

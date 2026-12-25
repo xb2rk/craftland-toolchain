@@ -1,0 +1,12 @@
+{
+  "id": "F-M4A-002-stock-manifest-contract",
+  "question": "What is the stock OB56 compile output manifest contract (file name, key fields, graph path mapping)?",
+  "method": "rea+ghidra+stock-run",
+  "tool": "REA rea-workflow (Ghidra 12.2 upstream, REA 7.2.0) search_strings + stock oracle run (fccompile_external.exe 3349e38d...)",
+  "budget": "25m (narrow: string search + one stock run; completed under budget)",
+  "input": "fccompile_external.exe; stock run on compiler/testdata/fixtures/mini with real EditorGen (PVZ)",
+  "evidence": "REA search_strings(pattern=ScriptManifest) found: 'ScriptManifest.json' (0x9fe2c6), and symbols fcg_parser/src.(*GenScriptManifest).GenManifestFile/AddGraphID2PathInfo/AddModuleRef/AddScriptRef/... in fcg_parser/src/GenScriptManifest.go. Stock oracle run (exit 0, 6 files) produced ScriptManifest.json containing keys ScriptDepend, ModuleDepend, ForceExportScripts, GraphID2Path, ElementEnumValueIDs; GraphID2Path values = ./Assets/Lib.fcg, ./Assets/Main.fcg, ./Assets/Uses.fcg; ModuleDepend=[StdLibrary]. Output files also include base64url-named .fccb payloads for .fcc inputs.",
+  "conclusion": "Stock emits ScriptManifest.json (GenScriptManifest.GenManifestFile) with GraphID2Path mapping graph IDs to display paths, ModuleDepend, ScriptDepend, ForceExportScripts, ElementEnumValueIDs. Manifest is the stable semantic index; graph IDs/filenames are not assumed stable.",
+  "schemaImpact": "model.Manifest typed to this shape (unknown inner fields kept as json.RawMessage); compare compares GraphID2Path values (display paths) + ModuleDepend, not IDs.",
+  "recordedAt": "2026-12-25T00:00:00Z"
+}

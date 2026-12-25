@@ -116,6 +116,24 @@ func TestM4A_StockOracleRunsMiniFixture(t *testing.T) {
 		for _, f := range rep.Files {
 			t.Logf("  %s size=%d sha256=%s", f.Rel, f.Size, f.SHA256)
 		}
+
+		// M4b: parse manifest with typed model and compare stable semantic fields.
+		manifestPath := filepath.Join(run.OutputDir, "ScriptManifest.json")
+		m, err := compare.LoadManifest(manifestPath)
+		if err != nil {
+			t.Fatalf("load manifest: %v", err)
+		}
+		md := compare.CompareManifest(m, m) // sanity: stable self-compare
+		if !md.Equal {
+			t.Fatalf("manifest self-compare not equal: %+v", md)
+		}
+		if len(m.GraphID2Path) != 3 {
+			t.Fatalf("GraphID2Path count=%d want 3", len(m.GraphID2Path))
+		}
+		if len(m.ModuleDepend) != 1 || m.ModuleDepend[0] != "StdLibrary" {
+			t.Fatalf("ModuleDepend=%v want [StdLibrary]", m.ModuleDepend)
+		}
+		t.Logf("manifest: graphs=%d moduleDepend=%v", len(m.GraphID2Path), m.ModuleDepend)
 	} else {
 		t.Logf("stock rejected fixture (exit=%d) — captured as evidence", run.ExitCode)
 	}

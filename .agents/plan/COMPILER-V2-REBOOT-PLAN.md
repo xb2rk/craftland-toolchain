@@ -84,19 +84,26 @@
 - Deterministic across worker counts 1/2/4 (`TestSessionDeterministicAcrossWorkerCounts`).
 - Benchmarks recorded (see perf baseline); no optimization without profile pointer.
 
-### M4 — Conformance harness (M4a DONE, M4b/M5 DEFERRED)
+### M4 — Conformance harness (M4a/M4b-partial DONE, M4b-realwire/M5 DEFERRED)
 **M4a deliverables (done)**
 - `internal/conformance/{oracle,compare,corpus,facts}`.
 - Stock oracle runner (pinned toolchain identity, stock args, staged workspace, structured `StockRun`).
 - Basic canonical/structural comparator (dir/file inventory+hash diff; semantic equivalence hooks later).
 - Fact-record format + first REA/Ghidra-backed fact (`F-M4A-001-stock-identity`) with repro test.
 
-**M4b (deferred)**
-- Apply confirmed facts to real OB56 `model/backend` (replace synthetic schema) and expand canonical compare.
+**M4b deliverables (partial, done)**
+- Typed manifest model (`model.Manifest`) + semantic manifest compare (`compare.CompareManifest` compares GraphID2Path display paths + ModuleDepend; ignores non-stable IDs) with tests.
+- Smoke harness parses stock `ScriptManifest.json` and asserts semantic fields (mini: 3 graph paths, ModuleDepend=[StdLibrary]).
+- Fact `F-M4A-002-stock-manifest-contract` (REA/Ghidra search_strings: ScriptManifest.json/GenScriptManifest.* symbols + stock-run evidence) with repro test.
+- Fact `F-M4A-003-stock-output-naming` (stock-run+decode observation; prefix semantics marked unconfirmed) with repro test.
 
-**Gate (M4a green)**
-- Harness runs on a small fixture with real stock + captured output (`TestM4A_StockOracleRunsMiniFixture`, mini, exit 0, 6 output files captured). 
-- Fact cites REA/Ghidra evidence and has repro test (`facts.TestFactRecord_F_M4A_001_StockIdentity`).
+**M4b remaining (deferred, needs REA facts)**
+- Apply confirmed facts to real OB56 binary wire `model/backend` (replace synthetic schema) — requires narrow REA+Ghidra facts on .fcg/.fccb encoding/field layout (25m/question).
+- Semantic compare for compiled binary contents (canonical equiv where IDs nondeterministic).
+
+**Gate (M4a/M4b-partial green)**
+- Harness runs on small fixture with real stock + captured output (`TestM4A_StockOracleRunsMiniFixture`, mini, exit 0, 6 output files captured; manifest parsed+semantically checked).
+- Facts cite REA/Ghidra or observed evidence and have repro tests (`facts` package: 3 fact tests pass).
 
 ### M5 — Stock-parity matrix (DEFERRED)
 **Deliverables**

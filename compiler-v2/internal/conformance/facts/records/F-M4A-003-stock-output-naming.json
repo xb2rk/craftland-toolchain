@@ -1,0 +1,12 @@
+{
+  "id": "F-M4A-003-stock-output-naming",
+  "question": "How does stock name compiled output files for the mini fixture?",
+  "method": "stock-run+decode-observation",
+  "tool": "stock oracle run (fccompile_external.exe 3349e38d...) + base64url decode",
+  "budget": "5m",
+  "input": "stock compile output for compiler/testdata/fixtures/mini (real EditorGen PVZ)",
+  "evidence": "Output files (exit 0): ScriptManifest.json (plain name). Others are base64url-encoded names (some with .fccb suffix) whose decoded bytes contain prefix 0xBBAD73E05C3D followed by display path, e.g. '...TGliLmZjZw==' decodes to bytes prefix+ './Assets/Lib.fcg'. Observed mapping: Lib.fcg->531B, Main.fcg->691B, Uses.fcg->281B, Comp.fcc->Comp.fccb 99B, Alias.fcc->Alias.fccb 42B.",
+  "conclusion": "Stock output uses ScriptManifest.json as plain index plus base64url-encoded filenames carrying a binary prefix and the source display path; .fcc sources emit .fccb outputs. Exact prefix semantics not yet confirmed by REA (deferred).",
+  "schemaImpact": "compare/harness should identify outputs via manifest GraphID2Path/display paths, not by assuming filename encoding stability.",
+  "recordedAt": "2026-12-25T00:00:00Z"
+}

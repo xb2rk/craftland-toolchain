@@ -1,0 +1,39 @@
+{
+  "ScriptDepend": {
+    "u61z4Fw9Li9Bc3NldHMvTWFpbi5mY2c=": {
+      "Scripts": [
+        "u61z4Fw9Li9Bc3NldHMvTGliLmZjZw==",
+        "u61z4Fw9Li9Bc3NldHMvTGliLmZjZw==",
+        "u61z4Fw9Li9Bc3NldHMvTGliLmZjZw=="
+      ],
+      "ComponentItems": null,
+      "PartialPropItems": {},
+      "EnumItems": null,
+      "EventItems": null
+    },
+    "u61z4Fw9Li9Bc3NldHMvVXNlcy5mY2c=": {
+      "Scripts": [
+        "u61z4Fw9Li9Bc3NldHMvQ29tcC5mY2M=",
+        "u61z4Fw9Li9Bc3NldHMvQWxpYXMuZmNj",
+        "u61z4Fw9Li9Bc3NldHMvQ29tcC5mY2M=",
+        "u61z4Fw9Li9Bc3NldHMvQWxpYXMuZmNj",
+        "u61z4Fw9Li9Bc3NldHMvQ29tcC5mY2M=",
+        "u61z4Fw9Li9Bc3NldHMvQWxpYXMuZmNj"
+      ],
+      "ComponentItems": null,
+      "PartialPropItems": {},
+      "EnumItems": null,
+      "EventItems": null
+    }
+  },
+  "ModuleDepend": [
+    "StdLibrary"
+  ],
+  "ForceExportScripts": {},
+  "GraphID2Path": {
+    "u61z4Fw9Li9Bc3NldHMvTGliLmZjZw==": "./Assets/Lib.fcg",
+    "u61z4Fw9Li9Bc3NldHMvTWFpbi5mY2c=": "./Assets/Main.fcg",
+    "u61z4Fw9Li9Bc3NldHMvVXNlcy5mY2c=": "./Assets/Uses.fcg"
+  },
+  "ElementEnumValueIDs": {}
+}
