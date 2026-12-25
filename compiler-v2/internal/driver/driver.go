@@ -362,9 +362,12 @@ func (s *Session) buildOneResolved(file *ir.File, sourceName string, src source.
 	}
 
 	em := ob56.NewEmitter(s.Options.Schema)
-	em.ResolveStorageType = s.Options.ResolveStorageType
 	em.BuiltinResultTypeID = s.Options.BuiltinResultTypeID
+	userResolve := s.Options.ResolveStorageType
 	em.ResolveStorageType = func(name string) (uint64, bool) {
+		if userResolve != nil {
+			if id, ok := userResolve(name); ok { return id, true }
+		}
 		switch index.TypeKindOf(name) {
 		case lowering.TypeKindAlias:
 			return 0, true // PinObject (v1 carrier, proven by stock mini Uses)

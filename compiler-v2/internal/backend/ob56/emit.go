@@ -182,7 +182,7 @@ func (e *Emitter) buildFunc(graphName string, fn *ir.Func, fieldSpan map[ir.Slot
 		m.Fields[8] = append(m.Fields[8], compwire.M(dpi))
 	}
 
-	if fn.ReturnType != 0 || fn.ReturnTypeName != "" {
+	{
 		rt := uint64(0)
 		switch fn.ReturnTypeName {
 		case "int": rt = TypeInt
@@ -199,8 +199,6 @@ func (e *Emitter) buildFunc(graphName string, fn *ir.Func, fieldSpan map[ir.Slot
 			if rt == 0 { rt = 0 } // debt
 		}
 		if rt != 0 { m.SetVar(9, rt) } else { m.SetVar(9, RetVoid) }
-	} else {
-		m.SetVar(9, RetVoid)
 	}
 	_ = fieldType
 	return m
