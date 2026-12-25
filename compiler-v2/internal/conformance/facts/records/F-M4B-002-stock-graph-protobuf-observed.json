@@ -1,0 +1,12 @@
+{
+  "id": "F-M4B-002-stock-graph-protobuf-observed",
+  "question": "Can compiler-v2 decode a real stock compiled graph (.fcg) as protobuf wire, and what top-level fields are observed?",
+  "method": "rea+ghidra+stock-run-bytes+protobuf-decode",
+  "tool": "REA search_strings (protobuf/goog protobuf) + stock oracle capture + protobuf wire decode",
+  "budget": "25m (narrow: decode one captured output; completed under budget)",
+  "input": "compiler-v2/internal/conformance/testdata/mini.stock.Lib.fcg.bin (stock-compiled Lib.fcg, 531 bytes, sha256 1d80a788a2f580329d0260fb8227bb77b5cc6f9d8eebbddda971028157fb257e, from mini fixture real EditorGen PVZ, stock fccompile_external.exe 3349e38d...)",
+  "evidence": "Decoding as standard protobuf wire: top-level field 2 (len-delim) contains message: f1(str)='u61z4Fw9Li9Bc3NldHMvTGliLmZjZw==' (graph id), f3(msg) contains f1 './Assets/Lib.fcg:4:2' and f2 'Count', f4(msg) repeated graph nodes containing source spans/names like 'GetCount'/'SetCount' and 'Invoke GetSelfGraphProperty'/'Invoke SetSelfGraphProperty', f5(str)='Lib', f6(varint)=21. All field tags decode as valid protobuf TLV.",
+  "conclusion": "Real stock compiled graph is a protobuf message envelope (field 2) containing graph-id/path/name/nodes as protobuf fields. The encoding is standard protobuf wire (confirmed by F-M4B-001) and is decodable by compiler-v2 wire decoder. Full field schema semantics require further REA facts; only observed field presence/types are claimed here.",
+  "schemaImpact": "compiler-v2 wire decoder must support standard protobuf TLV (already does). Model needs a fact-backed OB56 graph envelope descriptor (partial) and must not claim full schema parity yet.",
+  "recordedAt": "2026-12-25T00:00:00Z"
+}

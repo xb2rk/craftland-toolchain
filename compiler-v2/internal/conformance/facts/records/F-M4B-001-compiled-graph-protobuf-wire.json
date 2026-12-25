@@ -1,0 +1,12 @@
+{
+  "id": "F-M4B-001-compiled-graph-protobuf-wire",
+  "question": "What wire encoding does stock use for compiled graph outputs (.fcg in compiled/)?",
+  "method": "rea+ghidra+stock-run-bytes",
+  "tool": "REA rea-workflow (Ghidra 12.2 upstream, REA 7.2.0) search_strings + stock oracle captured output bytes",
+  "budget": "25m (narrow: string searches + byte inspection of one captured output; completed under budget)",
+  "input": "fccompile_external.exe (sha256 3349e38d...); captured stock output u61z4Fw9Li9Bc3NldHMvTGliLmZjZw== (Lib.fcg, 531 bytes, sha256 1d80a788...) from mini fixture run (exit 0)",
+  "evidence": "REA search_strings: pattern 'protobuf' matched 2663 strings (exhausted), pattern 'google.golang.org/protobuf' matched 2529 strings (exhausted) in fccompile_external.exe - confirming Go protobuf runtime is embedded. Captured Lib.fcg bytes begin with protobuf-like TLV (0x12 0x90 0x04 ... length-delimited fields) and contain embedded ASCII strings for graph id ('u61z4Fw9Li9Bc3NldHMvTGliLmZjZw=='), display path+spans ('./Assets/Lib.fcg:4:2' etc), symbol names ('Count','GetCount','SetCount','Lib0') and call names ('Invoke GetSelfGraphProperty', ...).",
+  "conclusion": "Stock compiled graph outputs use protobuf wire encoding (standard TLV/varint/length-delimited) carrying graph metadata and strings. Exact message schema/field numbers for Craftland graph messages are NOT yet confirmed and remain a pending REA fact before byte-level parity.",
+  "schemaImpact": "Backend wire layer must target standard protobuf wire encoding (not the synthetic custom wire). Message field schema must be supplied as confirmed model descriptors; until then, byte-level stock parity is not claimed.",
+  "recordedAt": "2026-12-25T00:00:00Z"
+}

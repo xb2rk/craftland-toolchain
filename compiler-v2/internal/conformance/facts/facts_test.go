@@ -87,3 +87,42 @@ func TestFactRecord_F_M4A_003_StockOutputNaming(t *testing.T) {
 		t.Fatalf("incomplete fact: %+v", rec)
 	}
 }
+
+func TestFactRecord_F_M4B_001_CompiledGraphProtobufWire(t *testing.T) {
+	rec, err := LoadJSON(filepath.Join("records", "F-M4B-001-compiled-graph-protobuf-wire.json"))
+	if err != nil {
+		t.Fatalf("load fact: %v", err)
+	}
+	if rec.ID != "F-M4B-001-compiled-graph-protobuf-wire" {
+		t.Fatalf("id=%q", rec.ID)
+	}
+	if rec.Method != "rea+ghidra+stock-run-bytes" {
+		t.Fatalf("method=%q", rec.Method)
+	}
+	for _, needle := range []string{"protobuf", "google.golang.org/protobuf", "2529", "2663", "TLV"} {
+		if !strings.Contains(rec.Evidence, needle) {
+			t.Fatalf("evidence missing %q: %q", needle, rec.Evidence)
+		}
+	}
+	if rec.Conclusion == "" || rec.SchemaImpact == "" {
+		t.Fatalf("incomplete fact: %+v", rec)
+	}
+}
+
+func TestFactRecord_F_M4B_002_StockGraphProtobufObserved(t *testing.T) {
+	rec, err := LoadJSON(filepath.Join("records", "F-M4B-002-stock-graph-protobuf-observed.json"))
+	if err != nil {
+		t.Fatalf("load fact: %v", err)
+	}
+	if rec.ID != "F-M4B-002-stock-graph-protobuf-observed" {
+		t.Fatalf("id=%q", rec.ID)
+	}
+	for _, needle := range []string{"u61z4Fw9Li9Bc3NldHMvTGliLmZjZw==", "Lib", "protobuf"} {
+		if !strings.Contains(rec.Evidence, needle) {
+			t.Fatalf("evidence missing %q: %q", needle, rec.Evidence)
+		}
+	}
+	if rec.Conclusion == "" {
+		t.Fatalf("incomplete fact: %+v", rec)
+	}
+}

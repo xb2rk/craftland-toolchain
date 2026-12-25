@@ -97,9 +97,14 @@
 - Fact `F-M4A-002-stock-manifest-contract` (REA/Ghidra search_strings: ScriptManifest.json/GenScriptManifest.* symbols + stock-run evidence) with repro test.
 - Fact `F-M4A-003-stock-output-naming` (stock-run+decode observation; prefix semantics marked unconfirmed) with repro test.
 
+**M4b wire-fact step (done)**
+- F-M4B-001 (REA/Ghidra): stock uses Go protobuf wire (protobuf/goog protobuf string evidence) + captured .fcg is protobuf TLV.
+- F-M4B-002 (REA+stock-run+decode): real stock Lib.fcg decoded by `wire.DecodeRaw`; observed envelope fields recorded; test `TestM4B_DecodeRealStockGraphProtobuf`.
+- `wire.DecodeRaw` (schema-less protobuf TLV decode) + `model.OB56RealGraphEnvelopeRegistry` (partial fact-backed descriptor) + captured testdata (`mini.stock.*.fcg.bin`).
+
 **M4b remaining (deferred, needs REA facts)**
-- Apply confirmed facts to real OB56 binary wire `model/backend` (replace synthetic schema) — requires narrow REA+Ghidra facts on .fcg/.fccb encoding/field layout (25m/question).
-- Semantic compare for compiled binary contents (canonical equiv where IDs nondeterministic).
+- Confirm graph node/field semantics and .fccb format via narrow REA+Ghidra questions (25m/question); extend real schema descriptors.
+- Replace synthetic backend emit with fact-backed real OB56 graph emitter (only after schema facts); semantic compare for binary contents (canonical equiv where IDs nondeterministic).
 
 **Gate (M4a/M4b-partial green)**
 - Harness runs on small fixture with real stock + captured output (`TestM4A_StockOracleRunsMiniFixture`, mini, exit 0, 6 output files captured; manifest parsed+semantically checked).
