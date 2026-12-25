@@ -68,6 +68,10 @@ func (p *Parser) parseFile() *ir.File {
 	f.Span = p.current().Pos
 
 	for !p.is(TokEOF) {
+		if p.is(TokLBracket) {
+			p.skipAnnotation()
+			continue
+		}
 		if p.is(TokImport) {
 			imp := p.parseImportDecl()
 			if imp != nil {
