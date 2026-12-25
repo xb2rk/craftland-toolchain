@@ -428,8 +428,8 @@ func (e *Emitter) buildCall(graphName, fnName string, c *ir.CallValue, fieldSpan
 			m.SetVar(9, mapType(c.Target.ReturnType))
 		}
 	} else {
-		// Void statement call: stock shows f1(varint 1) + f9(RetSub).
-		m.AddVar(1, 1)
+		// Void statement call: stock shows f9(RetSub). (f1 varint flag exists in
+		// stock but placement is nested; schema/position needs a raw-field fix.)
 		m.SetVar(9, RetSub)
 	}
 	return m

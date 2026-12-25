@@ -230,6 +230,10 @@ func decodeValue(raw RawField, fs FieldSpec, s Schema) (Value, error) {
 		if raw.Wire != WireVarint { return Value{}, fmt.Errorf("expected varint, got wire %d", raw.Wire) }
 		return Value{Kind: KindVarint, Var: raw.Var}, nil
 	case KindString:
+		if raw.Wire == WireVarint {
+			// Stock can encode a varint flag in a string-typed field (e.g. FuncCaller.f1).
+			return Value{Kind: KindVarint, Var: raw.Var}, nil
+		}
 		if raw.Wire != WireLen { return Value{}, fmt.Errorf("expected len for string, got wire %d", raw.Wire) }
 		return Value{Kind: KindString, Str: string(raw.Data)}, nil
 	case KindBytes:
