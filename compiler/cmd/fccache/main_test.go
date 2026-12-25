@@ -35,6 +35,7 @@ func TestRunStatsCleanPruneEmptyRoot(t *testing.T) {
 		{"stats", "-root", root},
 		{"clean", "-root", root},
 		{"prune", "-root", root, "-max-bytes", "0"},
+		{"maintain", "-root", root, "-max-bytes", "0"},
 	} {
 		var out, errOut bytes.Buffer
 		if code := run(args, mapEnv(nil), &out, &errOut); code != 0 {

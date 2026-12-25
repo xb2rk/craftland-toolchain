@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"time"
 
 	"craftland/compiler/cache"
 )
@@ -37,10 +38,20 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 	fs.SetOutput(stderr)
 	root := fs.String("root", defaultRoot(getenv), "cache root (default FC_CACHE_DIR or user cache)")
 	var maxBytes int64
+	var maxAge time.Duration
+	policy := cache.DefaultPolicy()
+	policy.RemoveLegacy = true
+	policy.PruneAsync = false
 	switch command {
 	case "stats", "clean":
 	case "prune":
 		fs.Int64Var(&maxBytes, "max-bytes", -1, "maximum retained bytes")
+	case "maintain":
+		fs.Int64Var(&policy.MaxBytes, "max-bytes", policy.MaxBytes, "combined retained byte budget (0 = unbounded)")
+		fs.DurationVar(&maxAge, "max-age", policy.MaxAge, "evict entries older than this duration")
+		fs.Int64Var(&policy.LogMaxBytes, "log-max-bytes", policy.LogMaxBytes, "rotate active JSONL logs above this size")
+		fs.IntVar(&policy.LogMaxFiles, "log-max-files", policy.LogMaxFiles, "maximum retained files per log")
+		fs.BoolVar(&policy.RemoveLegacy, "remove-legacy", true, "delete pre-v2 l1/ and bundles/ layouts once v2 is active")
 	default:
 		fmt.Fprintf(stderr, "fccache: unknown command %q\n\n", command)
 		printUsage(stderr)
@@ -59,6 +70,13 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 	if command == "prune" && maxBytes < 0 {
 		fmt.Fprintln(stderr, "fccache: prune requires -max-bytes")
 		return 2
+	}
+	if command == "maintain" {
+		if policy.MaxBytes < 0 || maxAge < 0 {
+			fmt.Fprintln(stderr, "fccache: negative budget or age")
+			return 2
+		}
+		policy.MaxAge = maxAge
 	}
 	store, err := cache.Open(*root)
 	if err != nil {
@@ -96,6 +114,13 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 			return 1
 		}
 		fmt.Fprintf(stdout, "root=%s\nremoved=%d\nfreed=%d\n", store.Root(), removed, freed)
+	case "maintain":
+		removed, freed, err := store.Maintain(policy)
+		if err != nil {
+			fmt.Fprintf(stderr, "fccache: %v\n", err)
+			return 1
+		}
+		fmt.Fprintf(stdout, "root=%s\nremoved=%d\nfreed=%d\nmax_bytes=%d\n", store.Root(), removed, freed, policy.MaxBytes)
 	}
 	return 0
 }
@@ -139,8 +164,10 @@ Usage:
   fccache stats [-root DIR]
   fccache clean [-root DIR]
   fccache prune -max-bytes N [-root DIR]
+  fccache maintain [-root DIR] [-max-bytes N] [-max-age D] [-log-max-bytes N] [-log-max-files N] [-remove-legacy]
 
 -root defaults to FC_CACHE_DIR or the per-user cache directory.
 Stats reports L3 entries and, when present, on-disk sizes for v2/inc, l1 (legacy), bundles (legacy), and v2/l3.
+Maintain enforces one combined budget over L1/L2/L3/logs and removes pre-v2 layouts.
 `)
 }

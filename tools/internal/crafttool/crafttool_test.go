@@ -95,6 +95,14 @@ func TestRunBenchParityCacheHelpAndUsage(t *testing.T) {
 	}
 	out.Reset()
 	errOut.Reset()
+	if code := Run([]string{"cache", "maintain", "--root", t.TempDir(), "--max-bytes", "0"}, &out, &errOut); code != 0 {
+		t.Fatalf("Run(cache maintain) = %d, stderr: %s", code, errOut.String())
+	}
+	if !strings.Contains(out.String(), "max_bytes=") {
+		t.Fatalf("Run(cache maintain) output = %q", out.String())
+	}
+	out.Reset()
+	errOut.Reset()
 	if code := Run([]string{"cache", "--help"}, &out, &errOut); code != 0 {
 		t.Fatalf("Run(cache --help) = %d, want 0", code)
 	}

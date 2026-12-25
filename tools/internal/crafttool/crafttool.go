@@ -18,6 +18,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 )
 
 const versionLine = "crafttool dev"
@@ -453,7 +454,7 @@ func cmdParity(root string, args []string, stdout, stderr io.Writer) int {
 
 func cmdCache(root string, args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" {
-		fmt.Fprint(stdout, `usage: crafttool cache <stats|clean|prune> [--root DIR] [--max-bytes N]
+		fmt.Fprint(stdout, `usage: crafttool cache <stats|clean|prune|maintain> [--root DIR] [--max-bytes N]
 
 The command delegates to compiler/cmd/fccache so cache layout and safety
 checks stay in the compiler cache package.
@@ -465,7 +466,7 @@ checks stay in the compiler cache package.
 	}
 	command := args[0]
 	switch command {
-	case "stats", "clean", "prune":
+	case "stats", "clean", "prune", "maintain":
 	default:
 		fmt.Fprintf(stderr, "cache: unknown command %q\n", command)
 		return 2
@@ -474,6 +475,10 @@ checks stay in the compiler cache package.
 	fs.SetOutput(stderr)
 	cacheRoot := fs.String("root", "", "cache root (default FC_CACHE_DIR or user cache)")
 	maxBytes := fs.Int64("max-bytes", -1, "maximum retained bytes (prune)")
+	maxAge := fs.Duration("max-age", 14*24*time.Hour, "evict entries older than this duration (maintain)")
+	logMaxBytes := fs.Int64("log-max-bytes", 8<<20, "rotate active JSONL logs above this size (maintain)")
+	logMaxFiles := fs.Int("log-max-files", 3, "maximum retained files per log (maintain)")
+	removeLegacy := fs.Bool("remove-legacy", true, "delete pre-v2 l1/ and bundles/ layouts (maintain)")
 	if err := fs.Parse(args[1:]); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
@@ -492,8 +497,23 @@ checks stay in the compiler cache package.
 	if *cacheRoot != "" {
 		cacheArgs = append(cacheArgs, "-root", *cacheRoot)
 	}
-	if command == "prune" {
+	switch command {
+	case "prune":
 		cacheArgs = append(cacheArgs, "-max-bytes", fmt.Sprintf("%d", *maxBytes))
+	case "maintain":
+		budget := *maxBytes
+		if budget < 0 {
+			budget = 1 << 30
+		}
+		cacheArgs = append(cacheArgs,
+			"-max-bytes", fmt.Sprintf("%d", budget),
+			"-max-age", maxAge.String(),
+			"-log-max-bytes", fmt.Sprintf("%d", *logMaxBytes),
+			"-log-max-files", fmt.Sprintf("%d", *logMaxFiles),
+		)
+		if !*removeLegacy {
+			cacheArgs = append(cacheArgs, "-remove-legacy=false")
+		}
 	}
 	if err := run("go", root, stdout, stderr, cacheArgs...); err != nil {
 		fmt.Fprintf(stderr, "cache: %v\n", err)
