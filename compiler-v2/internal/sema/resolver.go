@@ -1,8 +1,8 @@
 package sema
 
 import (
-	"strings"
 	"fmt"
+	"strings"
 
 	"craftland/compiler-v2/internal/alloc"
 	"craftland/compiler-v2/internal/diag"
