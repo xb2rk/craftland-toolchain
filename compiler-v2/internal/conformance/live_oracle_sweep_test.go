@@ -13,11 +13,19 @@ import (
 	"craftland/compiler-v2/internal/driver"
 )
 
-// TestLiveStockOracle_Mini is a fail-closed live parity gate.
-// It compiles the mini fixture with both the stock compiler and v2, then
-// requires byte-identical outputs for all stock artifacts.
+type sweepCase struct {
+	name       string
+	assetsRel  string // relative to compiler/testdata/fixtures
+	sourceExts []string
+}
+
+// Supported live-oracle parity fixtures (fail-closed). Extend as v2 coverage lands.
 // Fixed-ID bridge is debt (by direction): IDs are extracted from stock .fccb.
-func TestLiveStockOracle_Mini(t *testing.T) {
+var liveSweepCases = []sweepCase{
+	{name: "mini", assetsRel: filepath.Join("mini", "Assets"), sourceExts: []string{".fcg", ".fcc"}},
+}
+
+func TestLiveStockOracle_SupportedFixtures(t *testing.T) {
 	stock, err := oracle.FindStockCompiler()
 	if err != nil || stock == "" {
 		t.Skipf("stock compiler unavailable: %v", err)
@@ -26,8 +34,27 @@ func TestLiveStockOracle_Mini(t *testing.T) {
 	if err != nil || editorGen == "" {
 		t.Skipf("EditorGen unavailable: %v", err)
 	}
-	assets := filepath.Join("..", "..", "..", "compiler", "testdata", "fixtures", "mini", "Assets")
-	names := []string{"Lib.fcg", "Main.fcg", "Uses.fcg", "Alias.fcc", "Comp.fcc"}
+	for _, tc := range liveSweepCases {
+		tc := tc
+		t.Run(tc.name, func(t *testing.T) {
+			runLiveParityCase(t, stock, editorGen, tc)
+		})
+	}
+}
+
+func runLiveParityCase(t *testing.T, stock, editorGen string, tc sweepCase) {
+	t.Helper()
+	assets := filepath.Join("..", "..", "..", "compiler", "testdata", "fixtures", tc.assetsRel)
+	entries, err := os.ReadDir(assets)
+	if err != nil { t.Fatal(err) }
+	var names []string
+	for _, e := range entries {
+		if e.IsDir() { continue }
+		for _, ext := range tc.sourceExts {
+			if filepath.Ext(e.Name()) == ext { names = append(names, e.Name()); break }
+		}
+	}
+	if len(names) == 0 { t.Fatalf("no sources in %s", assets) }
 
 	ws := t.TempDir()
 	assetsDst := filepath.Join(ws, "Assets")
@@ -49,9 +76,12 @@ func TestLiveStockOracle_Mini(t *testing.T) {
 
 	// Extract IDs from stock-produced fccb outputs (generic bridge / debt).
 	fixed := map[string]uint64{}
-	for _, idName := range []string{stockPathID("./Assets/Alias.fcc") + ".fccb", stockPathID("./Assets/Comp.fcc") + ".fccb"} {
-		m, err := stockIDMapFromFCCB(filepath.Join(outDst, idName))
-		if err != nil { t.Fatalf("extract ids from stock %s: %v", idName, err) }
+	stockFiles, err := os.ReadDir(outDst)
+	if err != nil { t.Fatal(err) }
+	for _, sf := range stockFiles {
+		if filepath.Ext(sf.Name()) != ".fccb" { continue }
+		m, err := stockIDMapFromFCCB(filepath.Join(outDst, sf.Name()))
+		if err != nil { t.Fatalf("extract ids from stock %s: %v", sf.Name(), err) }
 		for k, v := range m { fixed[k] = v }
 	}
 
@@ -66,8 +96,6 @@ func TestLiveStockOracle_Mini(t *testing.T) {
 	v2 := map[string][]byte{}
 	for _, a := range res.Artifacts { v2[a.Name] = a.Bytes }
 
-	stockFiles, err := os.ReadDir(outDst)
-	if err != nil { t.Fatal(err) }
 	if len(stockFiles) == 0 { t.Fatalf("stock produced no outputs") }
 	for _, sf := range stockFiles {
 		want, err := os.ReadFile(filepath.Join(outDst, sf.Name()))
