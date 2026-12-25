@@ -1,6 +1,7 @@
 package driver
 
 import (
+	"os"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -47,6 +48,10 @@ type Options struct {
 	// Debt hooks (v1-proven type/builtin ids) until full type binding is ported.
 	ResolveStorageType  func(string) (uint64, bool)
 	BuiltinResultTypeID func(string) (uint64, bool)
+
+	// EditorGenDir is the editorGen directory (contains EditorGenSymbol.json).
+	// Used to seed stock-seq allocator from UIDSeed (F-M4B-003 root).
+	EditorGenDir string
 }
 
 // Artifact is one emitted output.
@@ -368,6 +373,11 @@ func (s *Session) buildOneResolved(file *ir.File, sourceName string, src source.
 	if s.idAlloc != nil && s.idAlloc.Mode == ob56.IDModeStockSeq {
 		sa.Mode = symalloc.ModeStockSeq
 		sa.Counter = s.idAlloc.Counter
+		if sa.Counter == 0 && s.Options.EditorGenDir != "" {
+			if seed, ok := readUIDSeed(filepath.Join(s.Options.EditorGenDir, "EditorGenSymbol.json")); ok {
+				sa.Counter = seed
+			}
+		}
 	}
 	em.SymAlloc = sa
 	em.BuiltinResultTypeID = s.Options.BuiltinResultTypeID
@@ -509,4 +519,23 @@ func sourceNameOf(file *ir.File) string {
 		}
 	}
 	return "unknown.fcc"
+}
+
+func readUIDSeed(path string) (uint64, bool) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return 0, false
+	}
+	var doc struct {
+		NameSpace struct {
+			UIDSeed uint64 `json:"UIDSeed"`
+		} `json:"NameSpace"`
+	}
+	if err := json.Unmarshal(b, &doc); err != nil {
+		return 0, false
+	}
+	if doc.NameSpace.UIDSeed == 0 {
+		return 0, false
+	}
+	return doc.NameSpace.UIDSeed, true
 }

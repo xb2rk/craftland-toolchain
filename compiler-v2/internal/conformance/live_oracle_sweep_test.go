@@ -117,7 +117,7 @@ func runLiveParityCase(t *testing.T, stock, editorGen string, tc sweepCase) {
 	ix := moduleindex.New()
 	_ = ix.LoadProfilesJSON(filepath.Join("..", "..", "..", "compiler", "internal", "dialect", "profiles.json"))
 	ix.ApplyOB56EnumManifestKinds()
-	opts := driver.Options{Schema: compwire.StockOB56Schema(), IDAlloc: &ob56.IDAlloc{Mode: ob56.IDModeStockSeq, Fixed: fixed}, ModuleIndex: ix}
+	opts := driver.Options{Schema: compwire.StockOB56Schema(), IDAlloc: &ob56.IDAlloc{Mode: ob56.IDModeStockSeq, Fixed: fixed}, ModuleIndex: ix, EditorGenDir: editorGen}
 	if len(builtinTypeIDs) > 0 {
 		m := builtinTypeIDs
 		opts.BuiltinResultTypeID = func(name string) (uint64, bool) { v, ok := m[name]; return v, ok }
