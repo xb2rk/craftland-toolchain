@@ -322,45 +322,19 @@ func normalizeInventory(text string) string {
 	return strings.Join(out, "\n")
 }
 
-// checkAsarGates runs the asar-side catalog gates that the Go gates
-// cannot see: spec-schema validation (including retired-reason
-// enforcement) and spec-inventory freshness against the committed
-// markdown. Requires a built asar dist; fails closed with a hint.
+// checkAsarGates runs the asar-v2 catalog gate that Go cannot see:
+// Zod schema validation of the unified catalog (including selection
+// closure and the mandatory publish-route label). Requires a built
+// asar/v2 dist; fails closed with a hint.
 func checkAsarGates(root string, stdout, stderr io.Writer) error {
-	asarDir := filepath.Join(root, "asar")
+	asarDir := filepath.Join(root, "asar", "v2")
 	cliJS := filepath.Join(asarDir, "dist", "src", "cli.js")
 	if _, err := os.Stat(cliJS); err != nil {
-		return fmt.Errorf("asar dist not built (%s); run `npm --prefix asar run build` first", cliJS)
+		return fmt.Errorf("asar-v2 dist not built (%s); run `npm --prefix asar/v2 run build` first", cliJS)
 	}
-	fmt.Fprintln(stdout, "[verify] asar specs validate")
-	if err := run("node", asarDir, stdout, stderr, "dist/src/cli.js", "specs", "validate", "specs"); err != nil {
-		return fmt.Errorf("asar specs validate failed: %w", err)
-	}
-	fmt.Fprintln(stdout, "[verify] spec inventory freshness")
-	tmp, err := os.CreateTemp("", "spec-inventory-*.md")
-	if err != nil {
-		return err
-	}
-	tmpPath := tmp.Name()
-	_ = tmp.Close()
-	defer os.Remove(tmpPath)
-	if err := run("node", asarDir, stdout, stderr, "dist/src/cli.js", "specs", "inventory", "specs", "--out", tmpPath); err != nil {
-		return fmt.Errorf("spec inventory generation failed: %w", err)
-	}
-	generated, err := os.ReadFile(tmpPath)
-	if err != nil {
-		return err
-	}
-	committed, err := os.ReadFile(filepath.Join(asarDir, "docs", "SPEC-INVENTORY.md"))
-	if err != nil {
-		return err
-	}
-	if normalizeInventory(string(generated)) != normalizeInventory(string(committed)) {
-		return fmt.Errorf("asar/docs/SPEC-INVENTORY.md is stale; regenerate with `node dist/src/cli.js specs inventory specs --out docs/SPEC-INVENTORY.md` from asar/ and run prettier")
-	}
-	fmt.Fprintln(stdout, "[verify] loader spec freshness (gen-spec --check)")
-	if err := run("node", asarDir, stdout, stderr, "dist/src/cli.js", "loader", "gen-spec", "--runtime", "dist/runtime", "--out", "specs/generated/loader.spec.json", "--check"); err != nil {
-		return fmt.Errorf("loader gen-spec --check failed (regenerate with `loader gen-spec --runtime dist/runtime --out specs/generated/loader.spec.json` from asar/): %w", err)
+	fmt.Fprintln(stdout, "[verify] asar-v2 catalog validate")
+	if err := run("node", asarDir, stdout, stderr, "dist/src/cli.js", "catalog", "validate", "catalog"); err != nil {
+		return fmt.Errorf("asar-v2 catalog validate failed: %w", err)
 	}
 	return nil
 }

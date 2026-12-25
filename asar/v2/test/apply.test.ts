@@ -12,10 +12,7 @@ import { buildSyntheticAsar, syntheticFiles } from "./support/synthetic";
 function openWith(content: string) {
   const dir = mkdtempSync(join(tmpdir(), "v2app-"));
   const path = join(dir, "stock.asar");
-  writeFileSync(
-    path,
-    buildSyntheticAsar(syntheticFiles({ "js/editorview.abcd1234.js": content })),
-  );
+  writeFileSync(path, buildSyntheticAsar(syntheticFiles({ "js/editorview.abcd1234.js": content })));
   return openStock(path);
 }
 
@@ -43,18 +40,12 @@ test("applyCatalog collects all failing rules instead of stopping at first", () 
     mkSpec("c-spec", "missing3", "z"),
   ]);
   assert.equal(res.errors.length, 3);
-  assert.deepEqual(
-    res.errors.map((e) => e.specId).sort(),
-    ["a-spec", "b-spec", "c-spec"],
-  );
+  assert.deepEqual(res.errors.map((e) => e.specId).sort(), ["a-spec", "b-spec", "c-spec"]);
 });
 
 test("applyCatalog applies chained patches cumulatively in dependency order", () => {
   const idx = openWith("a;");
-  const res = applyCatalog(idx, [
-    mkSpec("second", "b", "c", ["first"]),
-    mkSpec("first", "a", "b"),
-  ]);
+  const res = applyCatalog(idx, [mkSpec("second", "b", "c", ["first"]), mkSpec("first", "a", "b")]);
   assert.equal(res.errors.length, 0);
   assert.equal(res.replacements.get("js/editorview.abcd1234.js")!.toString("utf8"), "c;");
 });
@@ -73,7 +64,7 @@ test("applyCatalog renders template captures into replacement", () => {
           {
             id: "p",
             template: 'const $v1=$v2.B.Show((0,$v3.$t)("FE_X"))',
-            replace: 'const $v1=wrap($v2,$v3)',
+            replace: "const $v1=wrap($v2,$v3)",
           },
         ],
       },

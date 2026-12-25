@@ -3,7 +3,8 @@ import { resolveTarget } from "./resolve";
 import type { StockIndex } from "./stock";
 import type { CatalogV2, PatchV2 } from "./types";
 
-export type DiagnosisStatus = "MATCH" | "PATH_MOVED" | "ANCHOR_DRIFT" | "CAPABILITY_CHANGED" | "BROKEN";
+export type DiagnosisStatus =
+  "MATCH" | "PATH_MOVED" | "ANCHOR_DRIFT" | "CAPABILITY_CHANGED" | "BROKEN";
 
 export interface Diagnosis {
   specId: string;
@@ -21,7 +22,12 @@ function expectedCount(patch: PatchV2): number {
   return patch.count ?? 1;
 }
 
-export function diagnosePatch(index: StockIndex, specId: string, target: CatalogV2["specs"][number]["targets"][number], patch: PatchV2): Diagnosis {
+export function diagnosePatch(
+  index: StockIndex,
+  specId: string,
+  target: CatalogV2["specs"][number]["targets"][number],
+  patch: PatchV2,
+): Diagnosis {
   let leaf: string;
   try {
     leaf = resolveTarget(index, specId, target.selector);
@@ -54,18 +60,43 @@ export function diagnosePatch(index: StockIndex, specId: string, target: Catalog
     };
   }
   if (patch.replaceFile) {
-    return { specId, patchId: patch.id, status: "MATCH", leaf, matches: 1, offsets: [0], message: "replace_file pin checked at apply time" };
+    return {
+      specId,
+      patchId: patch.id,
+      status: "MATCH",
+      leaf,
+      matches: 1,
+      offsets: [0],
+      message: "replace_file pin checked at apply time",
+    };
   }
   const text = index.blobs.get(leaf)!.toString("utf8");
   const eff: PatchV2 = { ...patch, scope: patch.scope ?? target.scope };
   const found = findAnchorsInText(text, leaf, eff);
   const expected = expectedCount(patch);
   if (found.length === expected) {
-    return { specId, patchId: patch.id, status: "MATCH", leaf, matches: found.length, offsets: found.map((f) => f.offset), message: "ok" };
+    return {
+      specId,
+      patchId: patch.id,
+      status: "MATCH",
+      leaf,
+      matches: found.length,
+      offsets: found.map((f) => f.offset),
+      message: "ok",
+    };
   }
   if (found.length === 0) {
-    const status: DiagnosisStatus = (patch.variants ?? []).length > 0 ? "CAPABILITY_CHANGED" : "ANCHOR_DRIFT";
-    return { specId, patchId: patch.id, status, leaf, matches: 0, offsets: [], message: `expected ${expected}, got 0` };
+    const status: DiagnosisStatus =
+      (patch.variants ?? []).length > 0 ? "CAPABILITY_CHANGED" : "ANCHOR_DRIFT";
+    return {
+      specId,
+      patchId: patch.id,
+      status,
+      leaf,
+      matches: 0,
+      offsets: [],
+      message: `expected ${expected}, got 0`,
+    };
   }
   return {
     specId,

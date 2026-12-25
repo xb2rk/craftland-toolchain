@@ -47,16 +47,16 @@ go build -o out/crafttool.exe ./tools/cmd/crafttool
 
 ## Lệnh thường dùng
 
-| Lệnh                                                 | Việc                                                                              |
-| ---------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `crafttool doctor`                                   | In version Go/Node/npm/git và kiểm file bắt buộc                                  |
-| `crafttool bootstrap`                                | Kiểm toolchain + `npm ci`                                                         |
-| `crafttool verify`                                   | publish-label + asar specs validate/inventory freshness (cần `npm --prefix asar run build`) + `gofmt` (warn) + `go vet` + `go test` + prettier |
-| `crafttool verify --skip-format`                     | Bỏ prettier khi chỉ cần test Go                                                   |
-| `crafttool bench [--project DIR] [--bench NAME]`     | Chạy benchmark Go trong `compiler` (`BenchmarkCompileProject` khi có `--project`) |
-| `crafttool parity [--project DIR] [--editorgen DIR]` | Chạy corpus/project parity tests với stock                                        |
-| `crafttool cache <stats\|clean\|prune> [--root DIR]` | Quản lý L3 bundle cache qua `compiler/cmd/fccache`                                |
-| `crafttool version`                                  | In version repo (`VERSION`)                                                       |
+| Lệnh                                                 | Việc                                                                                                                               |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `crafttool doctor`                                   | In version Go/Node/npm/git và kiểm file bắt buộc                                                                                   |
+| `crafttool bootstrap`                                | Kiểm toolchain + `npm ci`                                                                                                          |
+| `crafttool verify`                                   | publish-label + asar-v2 catalog validate (cần `npm --prefix asar/v2 run build`) + `gofmt` (warn) + `go vet` + `go test` + prettier |
+| `crafttool verify --skip-format`                     | Bỏ prettier khi chỉ cần test Go                                                                                                    |
+| `crafttool bench [--project DIR] [--bench NAME]`     | Chạy benchmark Go trong `compiler` (`BenchmarkCompileProject` khi có `--project`)                                                  |
+| `crafttool parity [--project DIR] [--editorgen DIR]` | Chạy corpus/project parity tests với stock                                                                                         |
+| `crafttool cache <stats\|clean\|prune> [--root DIR]` | Quản lý L3 bundle cache qua `compiler/cmd/fccache`                                                                                 |
+| `crafttool version`                                  | In version repo (`VERSION`)                                                                                                        |
 
 `compiler/cmd/fccompiler` là binary hợp nhất: slot Studio (argv `-i/-o/-e/-s/-g/-bnd`) + dev CLI (flag > `FC_BACKEND_*` > default). `<cache>/l1` là L1/L2; cache đĩa L3 dùng `fccache`/`crafttool cache`. Slot adapter Studio nằm trong `compiler/internal/studiowrap`.
 
@@ -73,7 +73,7 @@ go build -o out/crafttool.exe ./tools/cmd/crafttool
 - Tất định: mọi thứ sort trước khi hash/ghi; worker count không đổi output.
 - ID/slot chỉ sinh ở allocator; cache trước ID là dữ liệu biểu tượng.
 - Cache exact bundle phải key đầy đủ + verify + producer namespace; sai => fail-closed.
-- Publish luôn stock direct cho tới khi package runtime gate xanh. Việc route này phụ thuộc nhãn `FCC_BUILD_KIND=publish/build` do spec `publish-route` gắn trong app.asar đã patch (thread `fcMode` và forward vào env spawn); selection mặc định (`asar/specs/active.json`) chứa spec này, `crafttool install`/`verify` fail-closed khi selection thiếu — không có nhãn thì wrapper không phân biệt được Publish với Preview và sẽ dùng emitter mới.
+- Publish luôn stock direct cho tới khi package runtime gate xanh. Việc route này phụ thuộc nhãn `FCC_BUILD_KIND=publish/build` do spec `publish-route` gắn trong app.asar đã patch (thread `fcMode` và forward vào env spawn); selection mặc định (`asar/v2/catalog/catalog.json`, field `selection`) chứa spec này, `crafttool install`/`verify` fail-closed khi selection thiếu — không có nhãn thì wrapper không phân biệt được Publish với Preview và sẽ dùng emitter mới.
 - Không có test/oracle = chưa xong.
 
 ## Đóng góp

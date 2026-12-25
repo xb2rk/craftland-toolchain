@@ -17,7 +17,10 @@ function captureIo(): CliIO & { out: string[]; err: string[] } {
 function setup() {
   const dir = mkdtempSync(join(tmpdir(), "v2cli-"));
   const stock = join(dir, "stock.asar");
-  writeFileSync(stock, buildSyntheticAsar(syntheticFiles({ "js/editorview.abcd1234.js": "hello();" })));
+  writeFileSync(
+    stock,
+    buildSyntheticAsar(syntheticFiles({ "js/editorview.abcd1234.js": "hello();" })),
+  );
   const catDir = join(dir, "catalog");
   const { mkdirSync } = require("node:fs") as typeof import("node:fs");
   mkdirSync(catDir, { recursive: true });
@@ -52,12 +55,27 @@ test("cli build --dry-run --strict writes report and no asar", () => {
   const report = join(dir, "report.json");
   const io = captureIo();
   const code = run(
-    ["build", "--stock", stock, "--catalog", catDir, "--out", out, "--dry-run", "--strict", "--report", report],
+    [
+      "build",
+      "--stock",
+      stock,
+      "--catalog",
+      catDir,
+      "--out",
+      out,
+      "--dry-run",
+      "--strict",
+      "--report",
+      report,
+    ],
     io,
   );
   assert.equal(code, 0, io.err.join("\n"));
   assert.equal(existsSync(out), false);
-  const rep = JSON.parse(readFileSync(report, "utf8")) as { baselineId: string; problems: unknown[] };
+  const rep = JSON.parse(readFileSync(report, "utf8")) as {
+    baselineId: string;
+    problems: unknown[];
+  };
   assert.match(rep.baselineId, /^[0-9a-f]{16}$/);
   assert.deepEqual(rep.problems, []);
 });

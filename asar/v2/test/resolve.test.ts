@@ -30,8 +30,14 @@ test("resolveTarget resolves entry, chunk, literal and leafPrefix", () => {
     resolveTarget(idx, "s", { kind: "entry", value: "gameview" }),
     "js/gameview.728cafe0.js",
   );
-  assert.equal(resolveTarget(idx, "s", { kind: "chunk", value: "6867" }), "js/common~E.0649a947.js");
-  assert.equal(resolveTarget(idx, "s", { kind: "literal", value: "background.js" }), "background.js");
+  assert.equal(
+    resolveTarget(idx, "s", { kind: "chunk", value: "6867" }),
+    "js/common~E.0649a947.js",
+  );
+  assert.equal(
+    resolveTarget(idx, "s", { kind: "literal", value: "background.js" }),
+    "background.js",
+  );
   assert.equal(
     resolveTarget(idx, "s", { kind: "leafPrefix", value: "common~ED" }),
     "js/common~ED.fd620d38.js",
@@ -43,7 +49,10 @@ test("resolveTarget throws with candidates on unknown or ambiguous", () => {
   assert.throws(() => resolveTarget(idx, "s", { kind: "chunk", value: "9999" }), /9999/);
   assert.throws(() => resolveTarget(idx, "s", { kind: "entry", value: "nope" }), /nope/);
   const idx2 = openSynthetic({ "js/common~ED.aaaaaaaa.js": "dup" });
-  assert.throws(() => resolveTarget(idx2, "s", { kind: "leafPrefix", value: "common~ED" }), /common~ED/);
+  assert.throws(
+    () => resolveTarget(idx2, "s", { kind: "leafPrefix", value: "common~ED" }),
+    /common~ED/,
+  );
 });
 
 test("openStock works on frozen new stock when present", () => {

@@ -67,7 +67,10 @@ function isInside(child: string, parent: string): boolean {
 }
 
 function runtimeDir(): string {
-  const candidates = [join(__dirname, "..", "runtime"), join(__dirname, "..", "..", "..", "runtime")];
+  const candidates = [
+    join(__dirname, "..", "runtime"),
+    join(__dirname, "..", "..", "..", "runtime"),
+  ];
   for (const c of candidates) {
     if (existsSync(join(c, "snippets"))) return c;
   }
@@ -119,7 +122,9 @@ export function run(argv: readonly string[], io: CliIO = DEFAULT_IO): number {
         return 1;
       }
       const catalog = loadCatalog(dir);
-      io.stdout(`catalog validate: OK (${catalog.specs.length} spec(s), selection=${catalog.selection.length})`);
+      io.stdout(
+        `catalog validate: OK (${catalog.specs.length} spec(s), selection=${catalog.selection.length})`,
+      );
       return 0;
     }
 
@@ -149,7 +154,9 @@ export function run(argv: readonly string[], io: CliIO = DEFAULT_IO): number {
       const index = openStock(stock);
       const results = diagnose(catalog, index);
       for (const d of results) {
-        io.stdout(`${d.status} ${d.specId}#${d.patchId} leaf=${d.leaf ?? "-"} matches=${d.matches} offsets=[${d.offsets.join(",")}] ${d.message}`);
+        io.stdout(
+          `${d.status} ${d.specId}#${d.patchId} leaf=${d.leaf ?? "-"} matches=${d.matches} offsets=[${d.offsets.join(",")}] ${d.message}`,
+        );
       }
       const counts = results.reduce<Record<string, number>>((acc, d) => {
         acc[d.status] = (acc[d.status] ?? 0) + 1;
@@ -174,7 +181,8 @@ export function run(argv: readonly string[], io: CliIO = DEFAULT_IO): number {
       if (!stock || !catalogDir) throw new Error(`${command} requires --stock and --catalog`);
       if (command === "build" && !out) throw new Error("build requires --out");
       const stockAbs = resolve(stock);
-      if (out && resolve(out) === stockAbs) throw new Error("refusing to overwrite stock archive with --out");
+      if (out && resolve(out) === stockAbs)
+        throw new Error("refusing to overwrite stock archive with --out");
       const studio = studioDir();
       if (out && studio && isInside(resolve(out), studio)) {
         throw new Error(`refusing to write candidate into the live install dir: ${out}`);
@@ -198,7 +206,8 @@ export function run(argv: readonly string[], io: CliIO = DEFAULT_IO): number {
       io.stdout(`baseline: ${index.baselineId} version=${index.version} leaves=${index.leaves}`);
       io.stdout(`active spec set: ${selected.length} spec(s) selected`);
       for (const spec of selected) io.stdout(`  ACTIVE ${spec.id}`);
-      for (const p of problems) io.stderr(`PROBLEM ${p.code} ${p.specId ?? ""}#${p.patchId ?? ""}: ${p.message}`);
+      for (const p of problems)
+        io.stderr(`PROBLEM ${p.code} ${p.specId ?? ""}#${p.patchId ?? ""}: ${p.message}`);
       io.stdout(`patched leaves (${result.patchedPaths.length}):`);
       for (const p of result.patchedPaths) io.stdout(`  ${p}`);
       io.stdout(`problems: ${problems.length}`);
@@ -206,15 +215,20 @@ export function run(argv: readonly string[], io: CliIO = DEFAULT_IO): number {
       if (reportPath) writeAtomic(reportPath, `${JSON.stringify(report, null, 2)}\n`);
       const strict = flagBool(flags, "strict");
       if (result.errors.length > 0 || (strict && problems.length > 0)) {
-        io.stderr(`asar-v2: refusing to build (${result.errors.length} apply error(s), ${problems.length} problem(s))`);
+        io.stderr(
+          `asar-v2: refusing to build (${result.errors.length} apply error(s), ${problems.length} problem(s))`,
+        );
         return 1;
       }
       if (command === "build" && !flagBool(flags, "dry-run")) {
         const candidate = buildCandidate(index, result.replacements);
         writeAtomic(out!, candidate);
-        io.stdout(`out sha256: ${require("node:crypto").createHash("sha256").update(candidate).digest("hex")}`);
+        io.stdout(
+          `out sha256: ${require("node:crypto").createHash("sha256").update(candidate).digest("hex")}`,
+        );
       }
-      if (flagBool(flags, "dry-run")) io.stdout(`DRY-RUN OK: no output written (--out ${out ?? "-"} untouched)`);
+      if (flagBool(flags, "dry-run"))
+        io.stdout(`DRY-RUN OK: no output written (--out ${out ?? "-"} untouched)`);
       return 0;
     }
 
