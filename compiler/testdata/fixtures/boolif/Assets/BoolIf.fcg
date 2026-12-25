@@ -1,0 +1,11 @@
+import "StdLibrary.fcc" as StdLibrary
+
+[platform_server]
+static graph BoolIf {
+    func Check(x int) bool {
+        if x > 0 {
+            return true
+        }
+        return false
+    }
+}
