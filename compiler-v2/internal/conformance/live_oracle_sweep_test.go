@@ -11,6 +11,7 @@ import (
 	"craftland/compiler-v2/internal/compwire"
 	"craftland/compiler-v2/internal/conformance/oracle"
 	"craftland/compiler-v2/internal/driver"
+	"craftland/compiler-v2/internal/moduleindex"
 )
 
 type sweepCase struct {
@@ -85,7 +86,9 @@ func runLiveParityCase(t *testing.T, stock, editorGen string, tc sweepCase) {
 		for k, v := range m { fixed[k] = v }
 	}
 
-	s := driver.New(driver.Options{Schema: compwire.StockOB56Schema(), IDAlloc: &ob56.IDAlloc{Mode: ob56.IDModeStockSeq, Fixed: fixed}})
+	ix := moduleindex.New()
+	_ = ix.LoadProfilesJSON(filepath.Join("..", "..", "..", "compiler", "internal", "dialect", "profiles.json"))
+	s := driver.New(driver.Options{Schema: compwire.StockOB56Schema(), IDAlloc: &ob56.IDAlloc{Mode: ob56.IDModeStockSeq, Fixed: fixed}, ModuleIndex: ix})
 	for _, n := range names {
 		b, err := os.ReadFile(filepath.Join(assets, n))
 		if err != nil { t.Fatal(err) }

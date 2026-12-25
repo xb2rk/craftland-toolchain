@@ -2,18 +2,27 @@ package moduleindex
 
 import (
 	"bufio"
+	"encoding/json"
 	"os"
 	"strings"
 )
 
-// Index holds module-exported symbol names extracted from .fcc/.fcg sources.
+// EnumMemberValue is a v1-proven element-enum member value (from dialect/profile).
+type EnumMemberValue struct {
+	String    string
+	IsString  bool
+	LocalType uint64
+}
+
+// Index holds module-exported symbol names and v1-proven enum member values.
 // Generic, best-effort (not full bind). Used as fallback when full module
 // metadata is unavailable.
 type Index struct {
-	Enums map[string]map[string]bool // enum name -> member name -> true
+	Enums      map[string]map[string]bool // enum name -> member name -> true
+	EnumValues map[string]EnumMemberValue // "Enum.Member" -> value
 }
 
-func New() *Index { return &Index{Enums: map[string]map[string]bool{}} }
+func New() *Index { return &Index{Enums: map[string]map[string]bool{}, EnumValues: map[string]EnumMemberValue{}} }
 
 func (ix *Index) LoadFile(path string) error {
 	f, err := os.Open(path)
@@ -67,3 +76,51 @@ func (ix *Index) HasEnumMember(enumName, member string) bool {
 	if !ok { return false }
 	return m[member]
 }
+
+func (ix *Index) EnumMember(enumName, member string) (EnumMemberValue, bool) {
+	if ix == nil { return EnumMemberValue{}, false }
+	v, ok := ix.EnumValues[enumName+"."+member]
+	return v, ok
+}
+
+// LookupEnumMember satisfies sema.EnumValueLookup.
+func (ix *Index) LookupEnumMember(enumName, member string) (str string, isString bool, localType uint64, ok bool) {
+	v, ok := ix.EnumMember(enumName, member)
+	if !ok { return "", false, 0, false }
+	return v.String, v.IsString, v.LocalType, true
+}
+
+// LoadProfilesJSON loads elementEnums from a v1 dialect profiles.json.
+// Generic: reads the "elementEnums" map; ignores unknown fields.
+func (ix *Index) LoadProfilesJSON(path string) error {
+	b, err := os.ReadFile(path)
+	if err != nil { return err }
+	var root struct {
+		Profiles []struct {
+			ElementEnums map[string]struct {
+				Name      string `json:"name"`
+				String    string `json:"string"`
+				IsString  bool   `json:"isString"`
+				LocalType uint64 `json:"localType"`
+			} `json:"elementEnums"`
+		} `json:"profiles"`
+	}
+	if err := jsonUnmarshal(b, &root); err != nil { return err }
+	for _, p := range root.Profiles {
+		for k, v := range p.ElementEnums {
+			ix.EnumValues[k] = EnumMemberValue{String: v.String, IsString: v.IsString, LocalType: v.LocalType}
+			// also register enum name/member presence
+			if dot := strings.LastIndexByte(k, '.'); dot > 0 {
+				en := k[:dot]; mem := k[dot+1:]
+				if ix.Enums[en] == nil { ix.Enums[en] = map[string]bool{} }
+				ix.Enums[en][mem] = true
+			}
+		}
+	}
+	return nil
+}
+
+func jsonUnmarshal(b []byte, v any) error {
+	return json.Unmarshal(b, v)
+}
+

@@ -15,6 +15,7 @@ import (
 	"craftland/compiler-v2/internal/diag"
 	"craftland/compiler-v2/internal/ir"
 	"craftland/compiler-v2/internal/lowering"
+	"craftland/compiler-v2/internal/moduleindex"
 	"craftland/compiler-v2/internal/sema"
 	"craftland/compiler-v2/internal/source"
 	"craftland/compiler-v2/internal/syntax"
@@ -38,6 +39,9 @@ type Options struct {
 
 	// ID allocation (stock-compat). Nil = deterministic hash (DEBT-M4B-010).
 	IDAlloc *ob56.IDAlloc
+
+	// ModuleIndex provides v1-proven module/enum metadata (optional).
+	ModuleIndex *moduleindex.Index
 }
 
 // Artifact is one emitted output.
@@ -132,7 +136,7 @@ func (s *Session) Run() Result {
 	// --- sema pass (all files) to resolve symbols/types before building index ---
 	resolved := make([]*ir.File, len(parsed))
 	for i := range parsed {
-		r, rdiags := sema.ResolveWithExtraTypes(parsed[i].file, extras)
+		r, rdiags := sema.ResolveWithExtraTypesAndIndex(parsed[i].file, extras, s.Options.ModuleIndex)
 		allDiags = append(allDiags, rdiags...)
 		if rdiags.HasError() {
 			continue

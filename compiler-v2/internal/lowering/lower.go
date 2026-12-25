@@ -369,6 +369,10 @@ func (l *lowerer) lowerExpr(e ir.Expr) ir.Value {
 			slot := l.slots[n.Symbol]
 			return ir.Value{Kind: ir.ValueNameRef, RefSlot: slot, RefName: n.Name}
 		}
+		// v1-proven dialect element-enum literal.
+		if n.EnumValue != nil && n.EnumValue.IsString {
+			return ir.Value{Kind: ir.ValueString, String: n.EnumValue.String, Span: l.span(n.Span)}
+		}
 		// DEBT: full module/member binding not ported. Carry external member ref.
 		if name, ok := n.Object.(*ir.NameExpr); ok {
 			return ir.Value{Kind: ir.ValueExternalMember, External: &ir.ExternalMember{Object: name.Name, Member: n.Name}, Span: l.span(n.Span)}

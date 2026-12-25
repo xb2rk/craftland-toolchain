@@ -390,12 +390,19 @@ type BinaryExpr struct {
 func (*BinaryExpr) exprNode() {}
 
 // MemberExpr represents: Object.Name
+type EnumLiteralValue struct {
+	String    string
+	IsString  bool
+	LocalType uint64
+}
+
 type MemberExpr struct {
 	base
-	Object Expr
-	Name   string
-	Symbol SymbolID // resolved member symbol when known
-	TypeID TypeID
+	Object    Expr
+	Name      string
+	Symbol    SymbolID // resolved member symbol when known
+	TypeID    TypeID
+	EnumValue *EnumLiteralValue // v1-proven dialect element-enum literal
 }
 
 func (*MemberExpr) exprNode() {}

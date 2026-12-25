@@ -90,8 +90,15 @@ type Result struct {
 // Why a dedicated pass (not "just do it in parser"): syntax should stay dumb
 // about meaning. Sema owns the rules that bind names and types so those rules
 // are testable in isolation and fail with stable diagnostics.
+// EnumValueLookup provides v1-proven element-enum member values (optional).
+type EnumValueLookup interface {
+	LookupEnumMember(enumName, member string) (str string, isString bool, localType uint64, ok bool)
+	HasEnum(name string) bool
+}
+
 type Resolver struct {
-	hasImports bool
+	hasImports  bool
+	moduleIndex EnumValueLookup
 	alloc  *alloc.Allocator
 	diags  diag.Diagnostics
 	types  []Type
@@ -128,7 +135,12 @@ type ExtraType struct {
 
 // ResolveWithExtraTypes resolves with additional predeclared types.
 func ResolveWithExtraTypes(file *ir.File, extras []ExtraType) (Result, diag.Diagnostics) {
-	r := &Resolver{alloc: alloc.New()}
+	return ResolveWithExtraTypesAndIndex(file, extras, nil)
+}
+
+// ResolveWithExtraTypesAndIndex resolves with predeclared types and optional module index.
+func ResolveWithExtraTypesAndIndex(file *ir.File, extras []ExtraType, ix EnumValueLookup) (Result, diag.Diagnostics) {
+	r := &Resolver{alloc: alloc.New(), moduleIndex: ix}
 	r.initBuiltins()
 	for _, ex := range extras {
 		if _, ok := r.lookupType(ex.Name); ok {
@@ -366,7 +378,7 @@ func (r *Resolver) resolveExpr(e ir.Expr) ir.TypeID {
 			// DEBT: full module/StdLibrary symbol binding not ported.
 			// Carry unresolved names as external placeholders so imported/type symbols
 			// can flow to lowering/emit; real binding comes from v1 module tables.
-			if r.hasImports {
+			if r.hasImports || (r.moduleIndex != nil && r.moduleIndex.HasEnum(n.Name)) {
 				n.Symbol = 0
 				n.TypeID = 0
 				return 0
@@ -426,6 +438,16 @@ func (r *Resolver) resolveExpr(e ir.Expr) ir.TypeID {
 		// object roots.
 		objType := r.resolveExpr(n.Object)
 		_ = objType
+		// v1-proven dialect element-enum literal (generic table lookup).
+		if ne, ok := n.Object.(*ir.NameExpr); ok && r.moduleIndex != nil {
+			if str, isString, localType, ok2 := r.moduleIndex.LookupEnumMember(ne.Name, n.Name); ok2 {
+				n.EnumValue = &ir.EnumLiteralValue{String: str, IsString: isString, LocalType: localType}
+				if isString {
+					n.TypeID = r.typeString
+				}
+				return n.TypeID
+			}
+		}
 		// We can't resolve imported member symbols in M1 (no loaded module table).
 		// Leave Symbol/Type unresolved rather than guessing.
 		return 0
