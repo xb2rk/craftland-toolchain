@@ -96,8 +96,20 @@ func (p *Parser) parseFile() *ir.File {
 			continue
 		}
 
+		if p.is(TokAbstract) {
+			p.advance()
+			// fallthrough to component/other
+		}
 		if p.is(TokComponent) {
 			decl := p.parseComponentDecl()
+			if decl != nil {
+				f.Decls = append(f.Decls, decl)
+			}
+			continue
+		}
+
+		if p.is(TokEnum) {
+			decl := p.parseEnumDecl()
 			if decl != nil {
 				f.Decls = append(f.Decls, decl)
 			}
@@ -126,6 +138,31 @@ func (p *Parser) parseImportDecl() *ir.ImportDecl {
 	return n
 }
 
+
+func (p *Parser) parseEnumDecl() *ir.EnumDecl {
+	start := p.expect(TokEnum, "enum").Pos
+	name := p.expect(TokIdent, "enum name")
+	p.expect(TokLBrace, "{")
+	ed := &ir.EnumDecl{Name: name.Text}
+	ed.Kind = ir.KindEnumDecl
+	ed.Span = start
+	for !p.is(TokRBrace) && !p.is(TokEOF) {
+		if p.is(TokLBracket) { p.skipAnnotation(); continue }
+		if p.is(TokIdent) {
+			m := p.advance()
+			ed.Members = append(ed.Members, ir.EnumMember{Name: m.Text, Span: m.Pos})
+			// optional = value
+			if p.is(TokEq) { p.advance(); _ = p.parseExpr() }
+			// optional comma
+			_ = p.match(TokComma)
+			continue
+		}
+		// skip unknown tokens/comments-like leftovers
+		p.advance()
+	}
+	p.expect(TokRBrace, "}")
+	return ed
+}
 func (p *Parser) parseAliasDecl() *ir.AliasDecl {
 	start := p.current().Pos
 	p.expect(TokAlias, "alias")

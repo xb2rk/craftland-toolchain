@@ -64,6 +64,7 @@ const (
 	TypeGraph
 	TypeAlias
 	TypeComponent
+	TypeEnum
 )
 
 // Type is a resolved type entry.
@@ -195,6 +196,11 @@ func (r *Resolver) resolveFile(file *ir.File) {
 		case *ir.ComponentDecl:
 			tid := r.alloc.Type()
 			r.types = append(r.types, Type{ID: tid, Kind: TypeComponent, Name: g.Name})
+			sid := r.declare(g.Name, SymType, tid, g.Span)
+			g.Symbol = sid
+		case *ir.EnumDecl:
+			tid := r.alloc.Type()
+			r.types = append(r.types, Type{ID: tid, Kind: TypeEnum, Name: g.Name})
 			sid := r.declare(g.Name, SymType, tid, g.Span)
 			g.Symbol = sid
 		}

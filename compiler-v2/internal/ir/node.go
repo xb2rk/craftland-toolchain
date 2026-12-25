@@ -14,6 +14,7 @@ const (
 	KindGraphDecl
 	KindAliasDecl
 	KindComponentDecl
+	KindEnumDecl
 	KindFuncDecl
 	KindFieldDecl
 	KindParam
@@ -54,6 +55,8 @@ func (k Kind) String() string {
 		return "AliasDecl"
 	case KindComponentDecl:
 		return "ComponentDecl"
+	case KindEnumDecl:
+		return "EnumDecl"
 	case KindFuncDecl:
 		return "FuncDecl"
 	case KindFieldDecl:
@@ -181,6 +184,19 @@ type ComponentDecl struct {
 }
 
 func (*ComponentDecl) declNode() {}
+
+type EnumDecl struct {
+	base
+	Name    string
+	Members []EnumMember
+	Symbol  SymbolID
+}
+func (*EnumDecl) declNode() {}
+
+type EnumMember struct {
+	Name string
+	Span diag.Pos
+}
 
 // FieldDecl represents: Name Type [= Init]
 // Used for graph fields in the M1 subset.

@@ -45,6 +45,8 @@ const (
 	TokGraph
 	TokAlias
 	TokComponent
+	TokEnum
+	TokAbstract
 	TokFunc
 	TokVar
 	TokReturn
@@ -125,6 +127,10 @@ func (k TokenKind) String() string {
 		return "alias"
 	case TokComponent:
 		return "component"
+	case TokEnum:
+		return "enum"
+	case TokAbstract:
+		return "abstract"
 	case TokFunc:
 		return "func"
 	case TokVar:
@@ -172,6 +178,8 @@ var keywords = map[string]TokenKind{
 	"graph":     TokGraph,
 	"alias":     TokAlias,
 	"component": TokComponent,
+	"enum":      TokEnum,
+	"abstract":  TokAbstract,
 	"func":   TokFunc,
 	"var":    TokVar,
 	"return": TokReturn,
