@@ -1,0 +1,8 @@
+import "StdLibrary.fcc" as StdLibrary
+
+[platform_server]
+static graph Arith {
+    func Add(a int, b int) int {
+        return a + b
+    }
+}
