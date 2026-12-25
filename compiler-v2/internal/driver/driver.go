@@ -163,7 +163,7 @@ func (s *Session) Run() Result {
 	// --- lower + emit (parallel per file, stable merge) ---
 	built := make([]buildResult, len(files))
 	workParallel(s.Options.Workers, len(files), func(i int) {
-		built[i] = s.buildOneResolved(resolved[i], files[i].Hash, index)
+		built[i] = s.buildOneResolved(resolved[i], files[i].Name, files[i].Hash, index)
 	})
 
 	var artifacts []Artifact
@@ -226,7 +226,7 @@ func (s *Session) parseOne(f source.File) parseResult {
 	return parseResult{file: parsed, diags: diags}
 }
 
-func (s *Session) buildOneResolved(file *ir.File, srcHash string, index *lowering.GraphIndex) buildResult {
+func (s *Session) buildOneResolved(file *ir.File, sourceName string, srcHash string, index *lowering.GraphIndex) buildResult {
 	_ = srcHash
 	var diags diag.Diagnostics
 	if file == nil {
@@ -238,9 +238,14 @@ func (s *Session) buildOneResolved(file *ir.File, srcHash string, index *lowerin
 	if diags.HasError() {
 		return buildResult{diags: diags}
 	}
-	// Non-graph files (e.g. .fcc alias/component) have no graph IR.
+	// Non-graph files (e.g. .fcc alias/component): emit assembly (.fccb).
 	if len(lp.Graphs) == 0 {
-		return buildResult{ok: false, diags: diags}
+		asm, adiags := ob56.EmitAssembly(file, sourceName, s.Options.Schema)
+		diags = append(diags, adiags...)
+		if diags.HasError() || asm == nil {
+			return buildResult{ok: false, diags: diags}
+		}
+		return buildResult{artifact: Artifact{Name: asm.Name, Bytes: asm.Bytes}, ok: true}
 	}
 
 	em := ob56.NewEmitter(s.Options.Schema)
@@ -406,4 +411,17 @@ func _jsonMarshal(v any) ([]byte, error) {
 	if err != nil { return nil, err }
 	b = append(b, 10) // newline
 	return b, nil
+}
+
+
+func sourceNameOf(file *ir.File) string {
+	for _, d := range file.Decls {
+		switch n := d.(type) {
+		case *ir.AliasDecl:
+			return n.Name + ".fcc"
+		case *ir.ComponentDecl:
+			return n.Name + ".fcc"
+		}
+	}
+	return "unknown.fcc"
 }
