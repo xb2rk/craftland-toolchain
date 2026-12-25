@@ -168,9 +168,12 @@ func cmdDoctor(root string, stdout, stderr io.Writer) int {
 
 	requiredFiles := []string{
 		"go.work",
+		"AGENTS.md",
 		"package.json",
 		"package-lock.json",
 		"VERSION",
+		filepath.Join("docs", "REFERENCE-INDEX.json"),
+		filepath.Join(".agents", "plan", "MASTER-PLAN-V2.md"),
 		filepath.Join(".agents", "plan", "MASTER-PLAN.md"),
 	}
 	for _, rel := range requiredFiles {
@@ -180,6 +183,11 @@ func cmdDoctor(root string, stdout, stderr io.Writer) int {
 		} else {
 			fmt.Fprintf(stdout, "[ok]      %s\n", rel)
 		}
+	}
+
+	if err := checkReferences(root, stdout, stderr); err != nil {
+		fmt.Fprintf(stdout, "[drift]   %v\n", err)
+		failed = true
 	}
 
 	if !prettierInstalled(root) {
