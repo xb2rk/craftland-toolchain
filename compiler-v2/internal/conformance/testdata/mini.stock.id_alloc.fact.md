@@ -1,0 +1,7 @@
+# Fact: stock type/prop ID allocator (mini)
+
+- Stock: `fccompile_external.exe` (PE x86_64 Go, sha256 `3349e38d80fb38ed15418eaa0f4301e2ccd7f912197b767beca06762e1d1108c`).
+- REA/Ghidra (2026-06): `fcg_parser/src.LoadSymbolFile` (CompileHelper.go:16, @0x843720) reads `UIDSeed` -> `DAT_00f384c8`; clamps to floor `DAT_00f384c0` (`if seed < floor: seed=floor`); stores `DAT_00f384d0=DAT_00f384c8`.
+- REA/Ghidra: `fcg_parser/src.(*FCBaseCompiler).GenCustomUID()` (FCBaseCompiler.go:72, @0x869c00) decompiles to: `DAT_00f384c8 = DAT_00f384c8 + 1; return DAT_00f384c8;` (global monotonic sequential counter). `FCPrecompiler.GenCustomUID` references same global.
+- Observed mini oracle (EditorGenSymbol.json UIDSeed=100017): stock allocated MyInt(alias)=100484, Widget(component)=100531, Value(prop)=100532, Label(prop)=100533. Sequential +1 per allocated ID, but starting point is post-symbol-load counter (not UIDSeed directly) because LoadSymbolFile/symbol processing advances counter.
+- Implication for v2: hash IDs (DEBT-M4B-010) are deterministic but not stock-runtime-identical. Stock-compat requires sequential GenCustomUID-style allocator initialized from post-load counter; base-counter derivation from EditorGenSymbol.json load must be confirmed/implemented.
