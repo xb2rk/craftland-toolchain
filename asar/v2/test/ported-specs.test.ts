@@ -25,6 +25,8 @@ const PORTED = [
   "mesh2collider-parallel",
   "ui-gameview-fullscreen-btn",
   "ui-publish-minimize",
+  "ui-autosave-no-compile",
+  "ui-log-panel-perf",
 ];
 
 function captureIo(): CliIO & { out: string[]; err: string[] } {

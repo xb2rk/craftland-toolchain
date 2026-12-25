@@ -210,11 +210,16 @@ func Run(ctx context.Context, cfg Config) int {
 	cwd := cfg.Cwd
 	parsed := parseInvocation(cfg.Args)
 	rawKind := cfg.Getenv("FCC_BUILD_KIND")
+	rawPurpose := strings.TrimSpace(cfg.Getenv("FCC_COMPILE_PURPOSE"))
+	if len(rawPurpose) > 32 {
+		rawPurpose = rawPurpose[:32]
+	}
 	event := telemetryEvent{
-		Time:   nowString(cfg.Now),
-		Kind:   rawKind,
-		Exit:   1,
-		Reason: "",
+		Time:    nowString(cfg.Now),
+		Kind:    rawKind,
+		Purpose: rawPurpose,
+		Exit:    1,
+		Reason:  "",
 	}
 
 	cacheRoot := cfg.CacheRoot

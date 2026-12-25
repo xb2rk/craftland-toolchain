@@ -20,6 +20,14 @@
 // UI-save-then-Run race) must never surface as a spurious Run failure.
 // publish/build/-c/strict preview always bypass.
 //
+// Purpose tagging: every spawn gets FCC_COMPILE_PURPOSE derived from the
+// publish-route kind label (editor = direct/background compile, preview/
+// build/publish = foreground Build-service compile; an existing purpose
+// env wins). It is recorded by the slot wrapper telemetry only — routing
+// is unchanged — and lets dedupe logs distinguish a user Run from a
+// background editor compile. Note the save-time editor compile itself is
+// suppressed at the source by the ui-autosave-no-compile catalog spec.
+//
 // Problem (live evidence): one UI save + Run triggers compiler spawns A
 // (save-triggered), B (build-game), C (start-clients). This module wraps
 // the host class prototype:
@@ -107,7 +115,12 @@ function defaultKey(self, api, args) {
         }
         part("argv", argv);
         part("cwd", cwd);
-        part("kind", env.FCC_BUILD_KIND || "");
+        // editor/direct compiles and preview (Build-service) compiles run the
+        // same emitter with the same argv/content identity; normalising the
+        // kind label lets a foreground preview reuse an editor result (and
+        // vice versa) instead of paying a second full compile. publish/build
+        // never reach the key (they bypass), and strict preview bypasses too.
+        part("kind", env.FCC_BUILD_KIND === "editor" || !env.FCC_BUILD_KIND ? "preview" : env.FCC_BUILD_KIND);
         part("phase310", env.FCC_PHASE310_ONLY || "");
         // EditorGen identity mirrors the compiler's L3 semantic key, NOT
         // raw bytes: GenerateEditorLib rewrites EditorGenLib.fcc and the
@@ -406,18 +419,35 @@ function compileDedupe(api) {
                 const strictPreview = kind === "preview" &&
                     ((_d = childOptions === null || childOptions === void 0 ? void 0 : childOptions.env) === null || _d === void 0 ? void 0 : _d.FCC_PHASE310_ONLY) === "1" &&
                     (project === "plantsvszombiesfcc" || project === "digapet");
+                const existingPurpose = childOptions === null || childOptions === void 0 ? void 0 : (childOptions.env && childOptions.env.FCC_COMPILE_PURPOSE);
+                const purpose = existingPurpose || (kind === "editor" || !kind ? "editor" : kind);
+                let argsWithPurpose = args;
+                try {
+                    const procEnv = typeof process !== "undefined" && process.env ? process.env : null;
+                    const childEnv = (childOptions && childOptions.env) || null;
+                    if (procEnv || childEnv) {
+                        const baseEnv = Object.assign({}, procEnv || {}, childEnv || {});
+                        if (!baseEnv.FCC_COMPILE_PURPOSE)
+                            baseEnv.FCC_COMPILE_PURPOSE = purpose;
+                        const cloned = args.slice();
+                        cloned[2] = Object.assign({}, childOptions || {}, { env: baseEnv });
+                        argsWithPurpose = cloned;
+                    }
+                }
+                catch (_) { }
                 if (kind === "publish" ||
                     kind === "build" ||
                     strictPreview ||
                     (Array.isArray(args[1]) && args[1].includes("-c"))) {
                     lastGood = null;
-                    return origCall.apply(self, args);
+                    dlog("bypass purpose=" + purpose + " kind=" + (kind || ""));
+                    return origCall.apply(self, argsWithPurpose);
                 }
                 const computeKey = () => {
                     try {
                         return typeof opts.keyFn === "function"
-                            ? opts.keyFn(self, api, args)
-                            : defaultKey(self, api, args);
+                            ? opts.keyFn(self, api, argsWithPurpose)
+                            : defaultKey(self, api, argsWithPurpose);
                     }
                     catch (_) {
                         return null;
@@ -451,7 +481,8 @@ function compileDedupe(api) {
                     if (freshKey !== null && lastGood && lastGood.key === freshKey && outputsExistFor(self)) {
                         return lastGood.result;
                     }
-                    return spawnTracked(self, args, freshKey, spawnEpoch);
+                    dlog("spawn purpose=" + purpose + " kind=" + (kind || "") + " key=" + (freshKey ? freshKey.slice(0, 12) : "null"));
+                    return spawnTracked(self, argsWithPurpose, freshKey, spawnEpoch);
                 });
                 const settled = task.then((v) => v, (e) => {
                     throw e;

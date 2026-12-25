@@ -1,0 +1,131 @@
+{
+  "id": "ui-log-panel-perf",
+  "title": "Console log panel: cache filtered logs, coalesce publishes, jump to latest instead of staircase paging",
+  "description": "Stock LogViewer re-filters all 1000 queued logs (with per-line $t translation) on every publish, and InfiniteList paging (+50 per ~300ms probe tick) staircases the view whenever viewCount resets to 20 while the user sits at the bottom — the visible lag/stagger on filter/search toggles. This spec: (1) caches the filtered list+counts in getLogs keyed by queue head/tail ids + search + category filters (viewCount slices per call); (2) caches translated lowercase log text per log object (WeakMap) for search matching; (3) coalesces watchLogInfo publishes into one getViewLog per 50ms; (4) on filter/search change while at the bottom, jumps viewCount straight to the queue end in one render instead of staircase paging; handleNextPage likewise jumps to the end. Applied to all LogInfo copies (common~ED, common~LP, gameview) and both LogViewer components (ED, gameview). Trial spec; not in the default selection.",
+  "risk": "medium",
+  "status": "trial",
+  "targets": [
+    {
+      "selector": {
+        "kind": "leafPrefix",
+        "value": "common~ED"
+      },
+      "patches": [
+        {
+          "id": "p0-getlogs",
+          "find": "getLogs(){let e=Array.from(this.logsQueue);const t={[a.INFO]:0,[a.WARNING]:0,[a.ERROR]:0};return e=e.reduce(((e,i)=>(0==this.filterCategory(i)||(this.searchKeyword?this.isMatchLog(i)&&(t[i.type]++,e.push(i)):(t[i.type]++,e.push(i))),e)),[]),{logs:e.slice(0,this.viewCount),logSize:t}}",
+          "replace": "getLogs(){const __k=this.logsQueue.length+\"|\"+(this.logsQueue.length?this.logsQueue[0].id+\":\"+this.logsQueue[this.logsQueue.length-1].id:0)+\"|\"+this.searchKeyword+\"|\"+this.selectedCategoryFilters.join(\",\")+\"|\"+this.categoryVersion;const __store=globalThis.__fcLogCacheStore||(globalThis.__fcLogCacheStore=new WeakMap);const __c=__store.get(this);if(__c&&__c.k===__k)return{logs:__c.full.slice(0,this.viewCount),logSize:__c.logSize};let e=Array.from(this.logsQueue);const t={[a.INFO]:0,[a.WARNING]:0,[a.ERROR]:0};e=e.reduce(((e,i)=>(0==this.filterCategory(i)||(this.searchKeyword?this.isMatchLog(i)&&(t[i.type]++,e.push(i)):(t[i.type]++,e.push(i))),e)),[]);return __store.set(this,{k:__k,full:e,logSize:t}),{logs:e.slice(0,this.viewCount),logSize:t}}",
+          "count": 1
+        },
+        {
+          "id": "p1-ismatch",
+          "find": "isMatchLog(e){return(0,r.$t)(e.content,e.locTextParams).toLowerCase().includes(this.searchKeyword)}",
+          "replace": "isMatchLog(e){const __store=globalThis.__fcMatchCacheStore||(globalThis.__fcMatchCacheStore=new WeakMap);let __t=__store.get(e);if(null==__t){__t=(0,r.$t)(e.content,e.locTextParams).toLowerCase();__store.set(e,__t)}return __t.includes(this.searchKeyword)}",
+          "count": 1
+        },
+        {
+          "id": "p2-watch",
+          "find": "watchLogInfo(e){this.getViewLog(e)}",
+          "replace": "watchLogInfo(e){this._fcPendingInfo=e;if(this._fcLogFlushTimer)return;this._fcLogFlushTimer=setTimeout(()=>{this._fcLogFlushTimer=null;const __e=this._fcPendingInfo;this._fcPendingInfo=null;if(__e)this.getViewLog(__e)},50)}",
+          "count": 1
+        },
+        {
+          "id": "p3-debounce",
+          "find": "this.debounceSearch=(0,g.A)((e=>{this.logInfo.handleSearch(e),this.logInfo.resetPage(),this.clearSelection()}),300)",
+          "replace": "this.debounceSearch=(0,g.A)((e=>{const __b=this.isAtBottom;this.logInfo.handleSearch(e);this.logInfo.resetPage();__b&&(this.logInfo.viewCount=Math.max(this.logInfo.viewCount,this.logInfo.logsQueue.length));this.clearSelection()}),300)",
+          "count": 1
+        },
+        {
+          "id": "p4-setfilter",
+          "find": "setFilter(e){switch(e){case l.FY.INFO:this.$set(this.infoFilter,\"checked\",!this.infoFilter.checked);break;case l.FY.ERROR:this.$set(this.errorFilter,\"checked\",!this.errorFilter.checked);break;case l.FY.WARNING:this.$set(this.warningFilter,\"checked\",!this.warningFilter.checked);break}this.logInfo.resetPage(),this.clearSelection()}",
+          "replace": "setFilter(e){switch(e){case l.FY.INFO:this.$set(this.infoFilter,\"checked\",!this.infoFilter.checked);break;case l.FY.ERROR:this.$set(this.errorFilter,\"checked\",!this.errorFilter.checked);break;case l.FY.WARNING:this.$set(this.warningFilter,\"checked\",!this.warningFilter.checked);break}this.logInfo.resetPage();const __b2=this.isAtBottom;__b2&&(this.logInfo.viewCount=Math.max(this.logInfo.viewCount,this.logInfo.logsQueue.length));this.clearSelection()}",
+          "count": 1
+        },
+        {
+          "id": "p5-nextpage",
+          "find": "handleNextPage(){this.logInfo.nextPage()}",
+          "replace": "handleNextPage(){this.logInfo.viewCount=Math.max(this.logInfo.viewCount+this.logInfo.pageSize,this.logInfo.logsQueue.length)}",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "selector": {
+        "kind": "leafPrefix",
+        "value": "common~LP"
+      },
+      "patches": [
+        {
+          "id": "p0-getlogs",
+          "find": "getLogs(){let e=Array.from(this.logsQueue);const t={[o.INFO]:0,[o.WARNING]:0,[o.ERROR]:0};return e=e.reduce(((e,a)=>(0==this.filterCategory(a)||(this.searchKeyword?this.isMatchLog(a)&&(t[a.type]++,e.push(a)):(t[a.type]++,e.push(a))),e)),[]),{logs:e.slice(0,this.viewCount),logSize:t}}",
+          "replace": "getLogs(){const __k=this.logsQueue.length+\"|\"+(this.logsQueue.length?this.logsQueue[0].id+\":\"+this.logsQueue[this.logsQueue.length-1].id:0)+\"|\"+this.searchKeyword+\"|\"+this.selectedCategoryFilters.join(\",\")+\"|\"+this.categoryVersion;const __store=globalThis.__fcLogCacheStore||(globalThis.__fcLogCacheStore=new WeakMap);const __c=__store.get(this);if(__c&&__c.k===__k)return{logs:__c.full.slice(0,this.viewCount),logSize:__c.logSize};let e=Array.from(this.logsQueue);const t={[o.INFO]:0,[o.WARNING]:0,[o.ERROR]:0};e=e.reduce(((e,a)=>(0==this.filterCategory(a)||(this.searchKeyword?this.isMatchLog(a)&&(t[a.type]++,e.push(a)):(t[a.type]++,e.push(a))),e)),[]);return __store.set(this,{k:__k,full:e,logSize:t}),{logs:e.slice(0,this.viewCount),logSize:t}}",
+          "count": 1,
+          "variants": [
+            {
+              "when": "getLogs(){let e=Array.from(this.logsQueue);const t={[r.INFO]:0,[r.WARNING]:0,[r.ERROR]:0};return e=e.reduce(((e,i)=>(0==this.filterCategory(i)||(this.searchKeyword?this.isMatchLog(i)&&(t[i.type]++,e.push(i)):(t[i.type]++,e.push(i))),e)),[]),{logs:e.slice(0,this.viewCount),logSize:t}}",
+              "find": "getLogs(){let e=Array.from(this.logsQueue);const t={[r.INFO]:0,[r.WARNING]:0,[r.ERROR]:0};return e=e.reduce(((e,i)=>(0==this.filterCategory(i)||(this.searchKeyword?this.isMatchLog(i)&&(t[i.type]++,e.push(i)):(t[i.type]++,e.push(i))),e)),[]),{logs:e.slice(0,this.viewCount),logSize:t}}",
+              "replace": "getLogs(){const __k=this.logsQueue.length+\"|\"+(this.logsQueue.length?this.logsQueue[0].id+\":\"+this.logsQueue[this.logsQueue.length-1].id:0)+\"|\"+this.searchKeyword+\"|\"+this.selectedCategoryFilters.join(\",\")+\"|\"+this.categoryVersion;const __store=globalThis.__fcLogCacheStore||(globalThis.__fcLogCacheStore=new WeakMap);const __c=__store.get(this);if(__c&&__c.k===__k)return{logs:__c.full.slice(0,this.viewCount),logSize:__c.logSize};let e=Array.from(this.logsQueue);const t={[r.INFO]:0,[r.WARNING]:0,[r.ERROR]:0};e=e.reduce(((e,i)=>(0==this.filterCategory(i)||(this.searchKeyword?this.isMatchLog(i)&&(t[i.type]++,e.push(i)):(t[i.type]++,e.push(i))),e)),[]);return __store.set(this,{k:__k,full:e,logSize:t}),{logs:e.slice(0,this.viewCount),logSize:t}}"
+            }
+          ]
+        },
+        {
+          "id": "p1-ismatch",
+          "find": "isMatchLog(e){return(0,n.$t)(e.content,e.locTextParams).toLowerCase().includes(this.searchKeyword)}",
+          "replace": "isMatchLog(e){const __store=globalThis.__fcMatchCacheStore||(globalThis.__fcMatchCacheStore=new WeakMap);let __t=__store.get(e);if(null==__t){__t=(0,n.$t)(e.content,e.locTextParams).toLowerCase();__store.set(e,__t)}return __t.includes(this.searchKeyword)}",
+          "count": 1,
+          "variants": [
+            {
+              "when": "isMatchLog(e){return(0,s.$t)(e.content,e.locTextParams).toLowerCase().includes(this.searchKeyword)}",
+              "find": "isMatchLog(e){return(0,s.$t)(e.content,e.locTextParams).toLowerCase().includes(this.searchKeyword)}",
+              "replace": "isMatchLog(e){const __store=globalThis.__fcMatchCacheStore||(globalThis.__fcMatchCacheStore=new WeakMap);let __t=__store.get(e);if(null==__t){__t=(0,s.$t)(e.content,e.locTextParams).toLowerCase();__store.set(e,__t)}return __t.includes(this.searchKeyword)}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "selector": {
+        "kind": "entry",
+        "value": "gameview"
+      },
+      "patches": [
+        {
+          "id": "p0-getlogs",
+          "find": "getLogs(){let e=Array.from(this.logsQueue);const t={[r.INFO]:0,[r.WARNING]:0,[r.ERROR]:0};return e=e.reduce(((e,i)=>(0==this.filterCategory(i)||(this.searchKeyword?this.isMatchLog(i)&&(t[i.type]++,e.push(i)):(t[i.type]++,e.push(i))),e)),[]),{logs:e.slice(0,this.viewCount),logSize:t}}",
+          "replace": "getLogs(){const __k=this.logsQueue.length+\"|\"+(this.logsQueue.length?this.logsQueue[0].id+\":\"+this.logsQueue[this.logsQueue.length-1].id:0)+\"|\"+this.searchKeyword+\"|\"+this.selectedCategoryFilters.join(\",\")+\"|\"+this.categoryVersion;const __store=globalThis.__fcLogCacheStore||(globalThis.__fcLogCacheStore=new WeakMap);const __c=__store.get(this);if(__c&&__c.k===__k)return{logs:__c.full.slice(0,this.viewCount),logSize:__c.logSize};let e=Array.from(this.logsQueue);const t={[r.INFO]:0,[r.WARNING]:0,[r.ERROR]:0};e=e.reduce(((e,i)=>(0==this.filterCategory(i)||(this.searchKeyword?this.isMatchLog(i)&&(t[i.type]++,e.push(i)):(t[i.type]++,e.push(i))),e)),[]);return __store.set(this,{k:__k,full:e,logSize:t}),{logs:e.slice(0,this.viewCount),logSize:t}}",
+          "count": 1
+        },
+        {
+          "id": "p1-ismatch",
+          "find": "isMatchLog(e){return(0,n.$t)(e.content,e.locTextParams).toLowerCase().includes(this.searchKeyword)}",
+          "replace": "isMatchLog(e){const __store=globalThis.__fcMatchCacheStore||(globalThis.__fcMatchCacheStore=new WeakMap);let __t=__store.get(e);if(null==__t){__t=(0,n.$t)(e.content,e.locTextParams).toLowerCase();__store.set(e,__t)}return __t.includes(this.searchKeyword)}",
+          "count": 1
+        },
+        {
+          "id": "p2-watch",
+          "find": "watchLogInfo(e){this.getViewLog(e)}",
+          "replace": "watchLogInfo(e){this._fcPendingInfo=e;if(this._fcLogFlushTimer)return;this._fcLogFlushTimer=setTimeout(()=>{this._fcLogFlushTimer=null;const __e=this._fcPendingInfo;this._fcPendingInfo=null;if(__e)this.getViewLog(__e)},50)}",
+          "count": 1
+        },
+        {
+          "id": "p3-debounce",
+          "find": "this.debounceSearch=(0,g.A)((e=>{this.logInfo.handleSearch(e),this.logInfo.resetPage(),this.clearSelection()}),300)",
+          "replace": "this.debounceSearch=(0,g.A)((e=>{const __b=this.isAtBottom;this.logInfo.handleSearch(e);this.logInfo.resetPage();__b&&(this.logInfo.viewCount=Math.max(this.logInfo.viewCount,this.logInfo.logsQueue.length));this.clearSelection()}),300)",
+          "count": 1
+        },
+        {
+          "id": "p4-setfilter",
+          "find": "setFilter(e){switch(e){case l.FY.INFO:this.$set(this.infoFilter,\"checked\",!this.infoFilter.checked);break;case l.FY.ERROR:this.$set(this.errorFilter,\"checked\",!this.errorFilter.checked);break;case l.FY.WARNING:this.$set(this.warningFilter,\"checked\",!this.warningFilter.checked);break}this.logInfo.resetPage(),this.clearSelection()}",
+          "replace": "setFilter(e){switch(e){case l.FY.INFO:this.$set(this.infoFilter,\"checked\",!this.infoFilter.checked);break;case l.FY.ERROR:this.$set(this.errorFilter,\"checked\",!this.errorFilter.checked);break;case l.FY.WARNING:this.$set(this.warningFilter,\"checked\",!this.warningFilter.checked);break}this.logInfo.resetPage();const __b2=this.isAtBottom;__b2&&(this.logInfo.viewCount=Math.max(this.logInfo.viewCount,this.logInfo.logsQueue.length));this.clearSelection()}",
+          "count": 1
+        },
+        {
+          "id": "p5-nextpage",
+          "find": "handleNextPage(){this.logInfo.nextPage()}",
+          "replace": "handleNextPage(){this.logInfo.viewCount=Math.max(this.logInfo.viewCount+this.logInfo.pageSize,this.logInfo.logsQueue.length)}",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

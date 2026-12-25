@@ -459,6 +459,26 @@ func TestPublishAndDelegatedFlagsGoStockDirect(t *testing.T) {
 	}
 }
 
+func TestCompilePurposeRecordedInTelemetry(t *testing.T) {
+	h := newHarness(t)
+	h.env = map[string]string{
+		"FCC_BUILD_KIND":      "publish",
+		"FCC_COMPILE_PURPOSE": "publish",
+	}
+	comp := newFakeCompiler()
+	runner := &fakeRunner{code: 0}
+	if exit := Run(context.Background(), h.config(comp, runner)); exit != 0 {
+		t.Fatalf("exit = %d, want 0", exit)
+	}
+	events := h.events(t)
+	if len(events) != 1 {
+		t.Fatalf("telemetry events = %d, want 1", len(events))
+	}
+	if events[0].Purpose != "publish" {
+		t.Fatalf("telemetry purpose = %q, want %q", events[0].Purpose, "publish")
+	}
+}
+
 func TestPreviewFallbacksToStock(t *testing.T) {
 	t.Run("snapshot canceled", func(t *testing.T) {
 		h := newHarness(t)

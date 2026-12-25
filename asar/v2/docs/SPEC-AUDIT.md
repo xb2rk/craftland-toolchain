@@ -253,3 +253,50 @@ it and publishing showed a blocking panel with only Cancel. Added trial spec
 fixed corner pill (step text + percent) that restores on click. Anchors are
 identical on both frozen baselines; strict-builds solo and chained after the
 active selection.
+
+## Autosave compile suppression + compile purpose (2026-12-25)
+
+Trace (new baseline, editorview): the only `.Compile(` callsites are the
+awaited compile on project load and the fire-and-forget
+`OnEvtProjectBeforeSave` listener (`e !== programic && this.Compile(!1,!0)`).
+All other before-save listeners only persist their own state.
+
+- New trial spec `ui-autosave-no-compile`: gates that listener behind
+  `globalThis.__fcAutosaveCompile === true` (default off), so auto-save /
+  UI-save persists files and assets without spawning fccompiler. The
+  project-loaded compile and every foreground compile (Run/Publish/manual
+  build) are untouched; set `globalThis.__fcAutosaveCompile = true` in a
+  renderer console to restore stock behavior.
+- `compile-dedupe` now derives `FCC_COMPILE_PURPOSE` from the publish-route
+  kind label (`editor` for direct/background compiles, otherwise the kind:
+  `preview`/`build`/`publish`; an existing env value wins) and stamps it
+  into the spawn env. The slot wrapper records it as telemetry `purpose`
+  only — routing is unchanged. The dedupe key normalises
+  `editor`/empty kind to `preview`, so a foreground Run can reuse an
+  identical editor compile result instead of recompiling.
+- Foreground semantics from the previous fix stand: regen-queued compiles
+  reschedule instead of failing; only a genuine `CancelCompile` drops a
+  queued call; busy-guard Build waits then re-runs.
+
+## Log panel performance (2026-12-25)
+
+New trial spec `ui-log-panel-perf` (all LogInfo copies: common~ED,
+common~LP, gameview; both LogViewers: ED, gameview):
+
+- `getLogs()` caches the filtered list + per-type counts in a WeakMap keyed
+  by queue length/head/tail ids + search keyword + category filters +
+  categoryVersion; `viewCount` slices per call, so repeated publishes and
+  page jumps no longer refilter 1000 lines each time.
+- `isMatchLog` caches the translated lowercase text per log object
+  (WeakMap), removing per-filter `$t` + `toLowerCase()` over the queue.
+- `watchLogInfo` coalesces publishes: at most one `getViewLog` per 50ms
+  trailing window instead of one full refilter+render per log line.
+- Filter/search changes while parked at the bottom jump `viewCount`
+  straight to the queue end in one render; `handleNextPage` likewise jumps
+  to the end instead of staircase-paging +50 every ~300ms probe tick.
+  This removes the visible stagger-to-latest on filter toggles.
+
+Not done here (follow-ups if still laggy): tail-anchored rendering
+(latest window first, prepend on scroll-up) and true virtualisation.
+Behavioral tests instantiate the transformed methods from the spec
+(`log-panel-perf.test.ts`).
