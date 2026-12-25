@@ -250,7 +250,7 @@ func (e *Emitter) storageTypeID(name string, fallback ir.TypeID) uint64 {
 	case "float":
 		return 6
 	case "object":
-		return 1 // stock evidence: Symbols.fcg object local uses f16=1
+		return 0 // stock evidence: Symbols.fcg object local encodes as PinObject (f16=1 only, no f17)
 	case "":
 		return mapType(fallback)
 	default:
