@@ -323,9 +323,11 @@ Findings:
 
 New trial spec `ui-asset-search-perf` (editorview only):
 
-- Registration list: debounced applied search term (150ms, immediate on
-  clear), lowercase script-name cache (Map), render window capped at 200
-  rows growing on scroll-to-bottom, handlers now receive the item object
+- Registration list: debounced applied search term (150ms on large lists,
+  immediate on small lists/clear), lowercase search caches for scriptName
+  and file path, render window capped at 80 rows (reset on every applied
+  search change, growing by 80 on scroll-to-bottom), handlers now receive
+  the item object
   (wrong-entry bug fixed), and drag-to-reorder via a grip handle
   (splice move + dirty + `onDataChange`, same persistence path as
   add/delete; disabled while searching). Children order is persisted
