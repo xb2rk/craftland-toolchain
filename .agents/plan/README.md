@@ -1,7 +1,7 @@
 # Plan của `craftland-toolchain`
 
 - **Ngày lập:** 2026-12-17
-- **Trạng thái** — R2/R2.5, P2, P3 code và P4 increment 2 đã có kết quả trong [handoff](../HANDOFF.md). Compiler đang ở giai đoạn V2: ưu tiên correctness/backend semantic (REA+Ghidra) rồi mới tái cấu trúc/IR/cache/parallelism. Xem [ROADMAP-COMPILER-V2.md](ROADMAP-COMPILER-V2.md). T3 Studio và việc tự sinh EditorGen được theo dõi riêng.
+- **Trạng thái** — R2/R2.5, P2, P3 code và P4 increment 2 đã có kết quả trong [handoff](../HANDOFF.md). Compiler v1 ổn định ở `compiler/`. `feat/compiler-v2` đã park thành `archive/compiler-v1.5-stock-parity`; reboot B+ chạy trên `feat/compiler-v2-reboot` (`compiler-v2/`) theo [COMPILER-V2-REBOOT-PLAN.md](COMPILER-V2-REBOOT-PLAN.md). Conformance/parity (REA+Ghidra fact records) là M4/M5 (deferred).
 - **Repo:** `craftland-toolchain` (repo mới), thay thế `craftland-patcher` đã đóng băng.
 - **Nguyên tắc:** tài liệu là hợp đồng; gate phải xanh mới sang phase sau; mọi thay đổi hành vi phải có oracle/test.
 
@@ -20,6 +20,7 @@
 | [`PHASE-4-COMPILER-AUDIT.md`](PHASE-4-COMPILER-AUDIT.md)                   | Audit phần chưa generic của compiler OB56 (P0/P1/P2) và spec tái cấu trúc           | Active      |
 | [`PHASE-4-COMPILER-V2-PLAN.md`](PHASE-4-COMPILER-V2-PLAN.md)               | Kế hoạch strangler V2: vì sao parser đúng vẫn lệch, nợ cấu trúc, lát cắt S1-S5      | Đề xuất     |
 | [`ROADMAP-COMPILER-V2.md`](ROADMAP-COMPILER-V2.md)                         | Roadmap tổng quan chi tiết (REA/Ghidra evidence, Track A-F, bước đầu tiên)          | Active      |
+| [`COMPILER-V2-REBOOT-PLAN.md`](COMPILER-V2-REBOOT-PLAN.md)                 | Reboot B+: core sạch `compiler-v2/`, parity-isolated, milestones M0-M5              | Active      |
 
 ## Cách dùng
 

@@ -1,0 +1,117 @@
+# Compiler V2 Reboot — Implementation Plan (B+)
+
+> **For agentic workers:** This is the living roadmap for the `compiler-v2/` reboot. Execute milestone-by-milestone; do not start a milestone until the previous gate is green. Keep changes big-bang by layer, not scattered patches.
+
+**Goal:** Rebuild the compiler as a clean, deterministic, maintainable core (`compiler-v2/`) whose stock/OB56 parity is an isolated conformance layer, not the driver of core design.
+
+**Architecture:** A one-way DAG (`syntax -> sema -> lowering -> backend -> validate`) over typed IR and typed IDs. `model/` holds versioned ABI/schema descriptors as data. `driver/` owns read-once snapshots and orchestration. `conformance/` (deferred) holds stock oracle/comparator/fact records and depends on backend — never the reverse.
+
+**Tech Stack:** Go 1.27.5, stdlib-only, module `craftland/compiler-v2`.
+
+**Status:** M0 scaffold landed on `feat/compiler-v2-reboot` (this document is the contract for M1+).
+
+## Why reboot (context)
+
+`compiler/` (v1) is the production baseline and stays untouched. `compiler2` on `archive/compiler-v1.5-stock-parity` reached 0-diff PVZ+fish-it but was driven by parity/fact-finding (probe, diff, per-mechanism fixes) — high cost, high coupling to stock quirks. The reboot keeps the *goal* (stock parity eventually) but changes the *method*: build a typed, deterministic core first; attach parity as conformance with recorded facts.
+
+## Global Constraints (apply to every task)
+
+- **DAG one-way:** `syntax -> sema -> lowering -> backend/ob56 -> validate`. `model` is pure data. `conformance` may depend on backend; backend must not depend on conformance.
+- **No stringly-typed boundaries:** typed IDs/newtypes (`SourceID/NodeID/SymbolID/TypeID/GraphID/SlotID`), closed enums/sealed node types, `[]T`+index or typed-key maps. `map[string]any` only at a decode edge, converted immediately to typed structs.
+- **Deterministic:** same input + model + options => same bytes/output, independent of worker count. ID allocation and encoding each have a single owner.
+- **Generic-first:** a new case = descriptor/data + a general rule + a test. No special-casing by project/file name (`PVZ`, `fish-it`, ...).
+- **Fail closed:** unknown/unsupported shape => explicit diagnostic/unsupported error, never a guessed encoding.
+- **Big-bang by layer:** replace a whole layer behind an interface + tests; no piecemeal cross-layer patches.
+- **Measure before optimizing:** benchmark/pprof points at a real cost before changing representation. Record numbers in `docs/perf-baseline-v2.md` (method + machine + command).
+- **Read once, share:** sources/toolchain/model read once into immutable snapshots (content-hashed). No re-decode/re-marshal in hot paths.
+
+## Stock fact-finding rule (deferred, but binding when activated)
+
+- A parity diff **detects** a mismatch; it does **not** explain the mechanism.
+- Confirm mechanisms with **REA + Ghidra** (budget **25 minutes per analysis**). Narrow the question and re-run rather than exceeding budget blindly.
+- Record every fact as a fact record: `{input, tool/version, evidence, conclusion}` before encoding into `model/` or a test.
+- Each fact => one typed descriptor/data entry + one minimal reproducing test. No ad-hoc `if`.
+
+## Milestones & Gates
+
+### M0 — Skeleton & guardrails (DONE in scaffold)
+**Deliverables**
+- `compiler-v2/` module (`craftland/compiler-v2`, go 1.27.5), directory layout per architecture.
+- Typed primitives: `diag` (Code/Severity/Pos/Diagnostic), `source` (ID/File/FileSet, read-once, SHA-256), `ir` (typed IDs + sealed node pattern), `model` (versioned typed descriptors), `alloc` (single-owner deterministic allocator).
+- Boundary package stubs: `syntax`, `sema`, `lowering`, `backend/ob56`, `validate`, `cache`, `driver`, `conformance` (deferred).
+- DAG/import-boundary guard test (`internal/guard/guard_test.go`).
+- CLI stub `cmd/fccompiler-v2`.
+- Repo `AGENTS.md` + global REA rule recorded.
+
+**Gate**
+- `go test ./...` in `compiler-v2/` green.
+- Guard test fails on any v1/compiler2 import or forbidden edge.
+
+### M1 — Frontend + Sema (synthetic)
+**Deliverables**
+- Lexer/parser producing typed AST (`syntax`), no wire knowledge.
+- Symbol table + type resolve + HIR (`sema`) for a small, explicit subset.
+- Golden AST/HIR tests; diagnostics with stable codes/positions.
+- Synthetic fixtures under `testdata/synthetic/`.
+
+**Gate**
+- Deterministic parse+resolve over synthetic fixtures.
+- Unknown/unsupported constructs fail closed with diagnostics (no panic, no guess).
+- No stock/oracle dependency.
+
+### M2 — Lowering + Alloc + OB56 backend (synthetic)
+**Deliverables**
+- Lowering (HIR -> target-shaped IR) driven by `model` descriptors.
+- Deterministic ID/slot allocation (single owner) with explicit ordering rules.
+- OB56 encoder/emitter (`backend/ob56`) consuming typed IR + model only.
+- Independent validator (`validate`) reading bytes + model.
+
+**Gate**
+- Same input => byte-identical output across runs and worker counts.
+- Golden byte-stable fixtures; validator accepts valid output and rejects corrupted/unknown-shape cases.
+- No `map[string]any` across package boundaries (guard/grep check).
+
+### M3 — Driver / Cache / CLI end-to-end
+**Deliverables**
+- `driver.Session`: load -> parse -> sema -> lower -> emit -> verify, with read-once snapshots.
+- Deterministic parallelism (parse/lower/emit where safe) with stable merge order.
+- L1 (parse/index) + L2 (graph/lower, pre-ID-stable data) content-addressed cache.
+- `fccompiler-v2` CLI flags/config (explicit, typed).
+- `docs/perf-baseline-v2.md` (numbers + method + machine).
+
+**Gate**
+- End-to-end synthetic compile green; cache hit preserves byte-identical output.
+- Benchmarks recorded; no optimization without a profile pointer.
+
+### M4 — Conformance harness (DEFERRED, activate on demand)
+**Deliverables**
+- `internal/conformance/{oracle,compare,corpus,facts}`.
+- Stock oracle runner (pinned toolchain identity).
+- Canonical comparator (semantic equivalence where stock IDs are non-deterministic).
+- Fact-record format + first facts recorded via REA+Ghidra.
+
+**Gate**
+- Harness runs on a small fixture; each fact cites REA/Ghidra evidence + has a repro test.
+
+### M5 — Stock-parity matrix (DEFERRED)
+**Deliverables**
+- Corpus/matrix expansion (PVZ, fish-it, ...), fact backfill per mismatch.
+- Ship/slot decision (wrapper integration) only after parity + perf gates.
+
+**Gate**
+- Canonical parity at defined scope; no per-project patches; perf baseline not regressed beyond agreed threshold.
+
+## Out of scope (for now)
+
+- Stock parity work inside core (deferred to M4/M5).
+- Editing `compiler/` (v1) or reviving `compiler2`.
+- Wrapper/Studio slot cutover, T3 manual Studio verification.
+- Fact-finding by parity-diff guessing.
+
+## Recording (where truth lives)
+
+- Plan/roadmap (this file): `.agents/plan/COMPILER-V2-REBOOT-PLAN.md`.
+- Decisions (append-only): `.agents/memory/DECISIONS.md` (`D-xxx`).
+- Current state / next step: `.agents/memory/CONTEXT.md`.
+- Evidence (bench/RE/facts): `.agents/memory/EVIDENCE.md`.
+- Pause handoff: `.agents/HANDOFF.md`.

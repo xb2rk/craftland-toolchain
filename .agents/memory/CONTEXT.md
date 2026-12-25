@@ -67,3 +67,13 @@
 - `StringCollection.json` thuộc live editor, không bao giờ đưa vào cache/archive.
 - Stock ID không tất định giữa các lần chạy → chỉ so canonical.
 - Cache epoch mới tách hẳn cache root/version cũ.
+
+
+## Compiler-v2 reboot (2026-12-25)
+
+- **Nhánh làm việc:** `feat/compiler-v2-reboot` (tạo từ `main`); `compiler-v2/` là module mới (`craftland/compiler-v2`). `compiler/` (v1) giữ nguyên làm baseline production.
+- **Nhánh park:** `feat/compiler-v2` đã đổi tên local thành `archive/compiler-v1.5-stock-parity` (giữ `compiler2/` + V4 parity evidence). Không phát triển tiếp.
+- **Hướng đã chốt:** B+ architecture-first, parity-isolated (xem `D-054`, `.agents/plan/COMPILER-V2-REBOOT-PLAN.md`).
+- **M0 (đã scaffold):** layout + typed primitives (`diag/source/ir/model/alloc`) + boundary stubs + DAG guard test + `fccompiler-v2` CLI stub + AGENTS.md rule (REA+Ghidra 25m/fact record).
+- **Chưa làm (next):** M1 frontend+sema synthetic (parser/AST/symbol/type/HIR + golden tests). M4/M5 conformance/parity deferred.
+- **Rule vận hành:** không suy luận cơ chế từ parity-diff; fact stock chỉ xác nhận qua REA+Ghidra (25 phút/lần) rồi ghi fact record + test.
