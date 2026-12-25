@@ -1,26 +1,16 @@
-# Docs
+# Docs — spec WHY/HOW ổn định
 
-Tài liệu sống của repo nằm trong [`.agents/`](../.agents/README.md):
+Trạng thái sống, quyết định, nợ và bằng chứng nằm ở [`.agents/`](../.agents/README.md); luật và đọc-first nằm ở [`AGENTS.md`](../AGENTS.md).
 
-- [`.agents/plan/MASTER-PLAN.md`](../.agents/plan/MASTER-PLAN.md) — kiến trúc + roadmap.
-- [`.agents/plan/TEST-PLAN.md`](../.agents/plan/TEST-PLAN.md) — chiến lược test/oracle.
-- [`.agents/plan/TRACEABILITY.md`](../.agents/plan/TRACEABILITY.md) — yêu cầu ↔ unit ↔ test.
-- [`.agents/memory/`](../.agents/memory/) — quyết định, ngữ cảnh, glossary, evidence.
-- [`.agents/archived/`](../.agents/archived/) — tài liệu đóng băng.
-- [Spec triển khai đồng bộ compiler OB56](OB56-COMPILER-REWRITE-SPEC.md) — bằng chứng đã chốt, probe còn mở và gate tích hợp.
+| File                                                               | Nội dung                                                                                                                   |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| [`REFERENCE-INDEX.json`](REFERENCE-INDEX.json)                     | Nguồn sự thật machine-readable cho mọi path/hash máy thật (bản prose: [`.agents/REFERENCES.md`](../.agents/REFERENCES.md)) |
+| [`ARCHITECTURE.md`](ARCHITECTURE.md)                               | WHY/HOW của `compiler-v2`: DAG, phase pipeline, single-read, Generation, cache bounded                                     |
+| [`CONTRACTS.md`](CONTRACTS.md)                                     | WHY/HOW của hợp đồng typed, identity/proof, wire, external contract với Studio                                             |
+| [`OB56-COMPILER-REWRITE-SPEC.md`](OB56-COMPILER-REWRITE-SPEC.md)   | Luật wire/ABI OB56 đã probe (evidence cho cả V1 và v2)                                                                     |
+| [`compiler-audit-a0.md`](compiler-audit-a0.md)                     | Audit nền V1: số đo, hotspot đọc lặp, decision matrix                                                                      |
+| [`perf-baseline.md`](perf-baseline.md)                             | Baseline hiệu năng lịch sử; baseline hiện hành: [`.agents/memory/EVIDENCE.md` E-052](../.agents/memory/EVIDENCE.md)        |
+| `cache-handoff-2026-12-23.md`, `editor-perf-publish-2026-12-23.md` | Handoff lịch sử (chỉ đọc)                                                                                                  |
+| `superpowers/`                                                     | Spec/plan Track B `asar/v2` (độc lập với compiler)                                                                         |
 
-Khi một chủ đề ổn định, tài liệu chính thức sẽ được đưa vào `docs/`:
-
-| File dự kiến             | Nội dung                                                                                                        | Khi nào |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------- | ------- |
-| `ARCHITECTURE.md`        | Sơ đồ package, luật phụ thuộc, ownership, invariant                                                             | Sau R1  |
-| `CONTRACTS.md`           | Định nghĩa chính xác `PreparedInputs`, `BundleIdentity`, `VerifiedBundle`, `CompilerBackend`, cache/proof/route | R1      |
-| `PIPELINE.md`            | Lexer/parser/index/bind/IR/alloc/emit/validate                                                                  | R1      |
-| `DIALECT-AND-GRAMMAR.md` | Descriptor, schema, grammar pipeline từ `server_syntax.js`                                                      | R1      |
-| `CACHE-INCREMENTAL.md`   | L1/L2/L3, key/invalidation, atomicity/verify/prune                                                              | R2      |
-| `WRAPPER.md`             | Argv/env/lock/route/fallback/cutover/rollback                                                                   | R2      |
-| `TESTING.md`             | Bản ổn định của test plan + lệnh chạy/CI                                                                        | R2      |
-| `OPERATIONS.md`          | Build/pin/release/install/rollback, quan hệ ASAR                                                                | R3      |
-| `RISKS.md` + ADR         | Rủi ro, quyết định thay thế                                                                                     | Khi cần |
-
-Nguyên tắc: plan quyết định trước, docs chính thức hóa sau khi phase tương ứng ổn định; không để docs lệch code.
+Nguyên tắc: `README` = usage/index; `docs/` = kiến trúc và hợp đồng ổn định; `.agents/` = trạng thái/quyết định/nợ/bằng chứng; lịch sử để git log. Không để docs lệch code — mỗi phase cập nhật docs trong cùng increment.

@@ -394,3 +394,28 @@
 - **Audit wrapper/export (không đổi code lượt này):** `wrapper/` hiện có đầy đủ phạm vi MASTER-PLAN R2/P3 (lock, route off/shadow/serve, rollback pin, allowlist pilot, staging atomic, telemetry + shadow JSONL, fallback stock, Publish luôn stock-direct) kèm test race; repo không có install/export script nào (cũng không có trong lịch sử git của repo) — việc đặt `fcwrap.exe` vào slot `fccompile_external.exe` của Studio là thao tác tay thuộc gate T3. Thiếu theo Track C: lệnh `crafttool probe-oracle`/`snapshot-inspect`/`editorgen-generate`; mặc định `FC_WRAPPER_WORKERS` min(GOMAXPROCS,4) chưa đồng bộ với mặc định NumCPU mới của fcbackend.
 - **Còn lại sau đợt này:** `derivedTypeOf` ở bind zone vẫn là đường chuỗi (production bind, không thuộc comparator); các mục Track C/T3/Track D như E-046 đã ghi.
 - **Follow-up còn lại của lane:** micro-benchmark tách thời gian `CompareOutputs`; hứng plan lúc compile để bỏ emit lại; disk cache cho builtin trong compare; tinh chỉnh workers/GOGC dựa trên số đo tách phase.
+
+## E-052 - Bootstrap, branch hygiene và baseline đo trước compiler-v2
+
+- **Ngày:** 2026-12-26
+- **Máy:** AMD Ryzen 7 8745H with Radeon 780M Graphics, Windows, Go 1.27.5, Node 24.
+- **Branch:** `feat/compiler-v2` mới từ `main` @ `8a79152`; cây `compiler2` cũ ở `archived/compiler2-2026-12` @ `e677ea5`. Remote push chưa xong (thiếu GitHub credentials).
+- **Bootstrap/verify:** `npm --prefix asar/v2 ci && npm --prefix asar/v2 run build`; `crafttool bootstrap` OK; `crafttool verify` OK (catalog 38 spec / selection 25; prettier warns 4 file cũ, verify vẫn OK). `go test ./compiler/... -count=1` PASS.
+- **Benchmark hermetic** (`go test ./compiler/internal/compiler -run "^$" -bench ... -benchmem -benchtime=20x -count=1`):
+  - `BenchmarkCompileHermeticMini`: **4,231,155 ns/op · 599,631 B/op · 5,519 allocs/op**
+  - `BenchmarkSnapshotLoadHermetic`: **1,834,300 ns/op · 82,353 B/op · 359 allocs/op**
+  - `BenchmarkIndexHermeticMiniNoCache`: **689,155 ns/op · 114,213 B/op · 1,206 allocs/op**
+  - `BenchmarkIndexHermeticMiniParseCacheWarm`: **834,600 ns/op · 82,872 B/op · 1,033 allocs/op** (warm chậm hơn no-cache → không port L1 máy móc)
+- **Benchmark pinned** (`FC_TEST_COMPILER=<extension 1.14.0>`, `-benchtime=3x`):
+  - `BenchmarkLoadBuiltinIndexPinnedCold`: **102,350,700 ns/op · 62,017,896 B/op · 456,340 allocs/op** (lần chạy đầu với 1.14.1) / **81,396,600 ns/op · 61,936,277 B/op · 456,226 allocs/op** (1.14.0, lần lặp ấm hơn) — dùng mốc **81.4 ms / 61.9 MB / 456k allocs** làm baseline so sánh (khớp `docs/perf-baseline.md` 84 ms / 62 MB).
+  - `BenchmarkCompilePinnedToolchainMini`: **28,801,400 ns/op · 5,602,482 B/op · 19,313 allocs/op**.
+- **Parity với stock 1.14.0** (`3349e38d…108c` tại `compiler.release.1140`):
+  - `TestParityMiniWithStock`: **PASS 6/6** (2.34 s).
+  - `TestParityProjectWithStock` PVZ (`FC_TEST_PROJECT=...\PlantsVsZombiesFCC`): **PASS 325/325** (90.36 s).
+  - `TestParityCorpusWithStock`: **FAIL** `open ...\testdata\corpus` (`parity_test.go:219` dùng `../../testdata/corpus`; 33 fixture thật ở `compiler/testdata/corpus`) — lỗi có từ trước A0 (DEBT-004).
+  - Với stock 1.14.1 (`DAC143C3…0261E` tại `compiler.release`): `BenchmarkCompilePinnedToolchainMini` fail `snapshot: generation: unreviewed_toolchain` do `profiles.json` pin 1.14.0 (DEBT-002).
+- **Cache disk baseline** (`%LOCALAPPDATA%\craftland-toolchain\cache`, `FC_CACHE_DIR` rỗng): **1.8 GB / 23,774 file**
+  - `v2/l3` 636 MB · `v2/inc/_graphs` 629 MB · `v2/inc/_builtin` 2.3 MB · `v2/inc/_editorgen` 8.0 MB
+  - legacy `l1` 236 MB (`_graphs` 209 MB) · legacy `bundles/craftland-emitter` 212 MB
+  - `telemetry.jsonl` 40 KB · `last_identity.json` 4 KB · `locks` 9 KB
+- **Kết luận:** mọi phase rewrite so số với bảng này; regression >5% không lý do = chặn merge.

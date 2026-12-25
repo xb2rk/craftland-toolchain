@@ -1,5 +1,17 @@
 # Context — môi trường và tài nguyên tham chiếu
 
+- **Cập nhật:** 2026-12-26 (xem mục cuối cho trạng thái mới nhất; các mục trước là lịch sử V1)
+
+## Trạng thái hiện tại (2026-12-26)
+
+- **Branch:** `feat/compiler-v2` mới từ `main` @ `8a79152` — **clean-room `compiler-v2/`**, không dùng cây `compiler2/`; cây cũ archive tại `archived/compiler2-2026-12` @ `e677ea5` (remote chưa đẩy do thiếu GitHub auth, DEBT-006). V1 `compiler/` đóng băng tính năng, chạy song song làm baseline/fallback.
+- **Entry point bắt buộc:** `AGENTS.md` gốc + `.agents/REFERENCES.md` + `docs/REFERENCE-INDEX.json` (6 reference path tuyệt đối + hash, đã verify). Không mò/đoán path.
+- **Oracle pin:** `profiles.json`/golden/`testenv` pin 1.14.0 `3349e38d…108c` tại `...\.vscode\extensions\craftlandstudio.ffugclanguage-1.12.0\library\release`; Studio release giờ là 1.14.1 `DAC143C3…0261E`. Chạy parity luôn set `FC_TEST_COMPILER` + `FC_REQUIRE_STOCK_PARITY=1` (DEBT-002). Cả `BuiltinSymbol.json` (`655E0099…`) trùng hai nơi.
+- **Baseline đo 2026-12-26 (E-052):** hermetic mini 4.23 ms/599.6 KB; pinned cold 1.14.0 81.4 ms/61.9 MB/456k allocs; PVZ parity 325/325; corpus parity test lỗi path (DEBT-004); cache **1.8 GB / 23.774 file** (DEBT-003).
+- **Kế hoạch sống:** `.agents/plan/MASTER-PLAN-V2.md`; phase tiếp theo `.agents/plan/PHASE-0.5-CACHE-CONTAINMENT.md` rồi `PHASE-1-TYPED-FOUNDATION.md`. Nợ: `.agents/memory/DEBT.md`; quyết định mới: D-055..D-058.
+
+---
+
 - **Cập nhật:** 2026-12-18
 
 ## Trạng thái repo mới

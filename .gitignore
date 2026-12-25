@@ -14,6 +14,8 @@ cover.out
 *.prof
 
 # --- Tool caches and dependencies ---
+asar/dist/
+.cgcignore
 node_modules/
 npm-debug.log*
 __pycache__/

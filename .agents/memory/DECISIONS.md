@@ -414,3 +414,35 @@
 - **Bối cảnh:** kill compiler giữa compile để lại project lock file (file-existence + heartbeat) mà run sau phải chờ reclaim theo mtime/PID — cảm giác kẹt vĩnh viễn, chỉ xoá cả thư mục cache mới chạy lại; đồng thời L3 entry lock (`LockFileEx` không timeout) là đường treo vô hạn thật sự khi holder còn sống.
 - **Quyết định:** (1) Thêm leaf `internal/filelock`: OS advisory lock non-blocking (`LockFileEx` FAIL_IMMEDIATELY trên Windows, `flock LOCK_NB` trên Unix), lock file persistent không bao giờ xoá, kernel tự release khi holder chết. (2) Project lock dùng filelock giữ handle suốt compile; xoá heartbeat/token/pidAlive/stale-reclaim và `Config.LockStaleAfter`; pid trong lock file chỉ để chẩn đoán timeout (ghi từ offset 1 vì Windows không đọc được byte đang khoá). Deadline chờ 10 phút giữ nguyên như tripwire. (3) L3 Get/Put bỏ entry lock: entry đã publish bất biến nên reader lock-free; Put publish bằng rename + recheck tại commit (retry vài lần, thua race với entry hợp lệ cùng identity coi như thành công); xoá entry corrupt có guard mtime để reader chậm không xoá nhầm entry vừa được thay. (4) Maintenance (Clean/Prune) giữ stripe lock nhưng dạng try-lock: bận thì skip entry, không block behind compile. (5) `Clean` sweep staging/temp mồ côi của writer bị kill khi cũ hơn 1 giờ.
 - **Hệ quả:** đúng đắn của cache đến từ atomic publish + verify thay vì lock; mọi đường cache đều bounded và degrade thành miss/rebuild thay vì treo. Đánh đổi: hai writer cùng identity đua nhau có thể lãng phí một lần stage thừa; reader đua với maintenance có thể nhận miss giả và tính lại. Chưa xử lý holder sống-mà-treo (heartbeat theo tiến độ + fencing trước commit) — để dành khi có bằng chứng orphan process thật.
+
+## D-055 - Clean-room compiler-v2 trên branch feat/compiler-v2; archive cây compiler2
+
+- **Ngày:** 2026-12-26
+- **Trạng thái:** Accepted
+- **Bối cảnh:** `main` có V1 `compiler/` chạy đúng (corpus 28, PVZ 325/325, fish-it 524/526); nhánh `feat/compiler-v2` cũ chứa `compiler2/` (31k LOC) nhưng thiếu vỏ production (cmd inert, không L1/L2/L3, studiowrap, Session, validator) và có nhiều pocked chưa có evidence. Chủ repo muốn xây lại từ đầu, tự viết test/core/test-data, không kế thừa representation của `compiler2`.
+- **Quyết định:** (1) Đổi tên nhánh cũ thành `archived/compiler2-2026-12` (chỉ lưu trữ); `feat/compiler-v2` tạo mới từ `main` cho đợt clean-room. (2) Xây `compiler-v2/` (module `craftland/compiler-v2`) từ nền trắng, **không copy code từ `compiler2/` archived**; V1 `compiler/` đóng băng tính năng, chạy song song làm baseline/fallback tới cutover. (3) Hợp đồng typed, cấm `map[string][]any`, CST/diag chuỗi, env/IO trong core; single-read + Generation bất biến + cache có quota ngay từ thiết kế. (4) Nợ hoãn (fixed ID...) nằm trong policy tập trung + `.agents/memory/DEBT.md` kèm test khóa. (5) REA/Ghidra 60 phút là leo thang bắt buộc khi probe bế tắc, không ép mọi lúc.
+- **Hệ quả:** một cây code mới sạch, V1 luôn có sẵn để đối chứng; không dual-path bên trong `compiler-v2`; cutover xoá V1 chỉ sau parity + perf + slot trial (MASTER-PLAN-V2.md). Lưu ý: nhánh archived từng có D-054 riêng với nghĩa khác — không nhầm khi merge lịch sử.
+
+## D-056 - `AGENTS.md` gốc + reference index machine-readable
+
+- **Ngày:** 2026-12-26
+- **Trạng thái:** Accepted
+- **Bối cảnh:** `main` không có `AGENTS.md` root; `.agents/` có 26 file plan chồng chéo 3 hướng; AI phải mò đường dẫn máy thật (Studio, compiler, BuiltinSymbol, project, fc-format, extension) và nhiều pin đã lệch.
+- **Quyết định:** (1) Tạo `AGENTS.md` root là entry point duy nhất: luật + thứ tự đọc + bảng reference tuyệt đối. (2) `docs/REFERENCE-INDEX.json` là nguồn sự thật machine-readable, `.agents/REFERENCES.md` là bản prose; mọi path read-only trừ `cache.root`; drift phải báo + cập nhật có bằng chứng. (3) `.agents/` chỉ giữ trạng thái sống/quyết định/nợ/bằng chứng; `docs/` giữ spec WHY/HOW ổn định; plan cũ dọn vào `archived/`.
+- **Hệ quả:** không còn đoán path/hash; `crafttool doctor` (Phase 1) kiểm registry ngay khi bootstrap.
+
+## D-057 - Cache có quota gộp, tự prune, không touch-on-hit, không fsync rebuildable
+
+- **Ngày:** 2026-12-26
+- **Trạng thái:** Accepted
+- **Bối cảnh:** Đo thực tế `cache.root` = 1.8 GB / 23.774 file; `v2/l3` 636 MB + `v2/inc/_graphs` 629 MB không eviction, cộng 448 MB rác layout cũ; `Store.Prune` 0 call site tự động; `restoreEntry` gọi `os.Chtimes` mỗi hit; `Put` fsync mọi file rebuildable; logs append-only.
+- **Quyết định:** (1) `CachePolicy` typed duy nhất (quota gộp L1+L2+L3+logs, MaxAge, RecentUseGrace, MinFreeDisk, LogMaxBytes/Files, PruneAsync) + một `Maintainer` quét mọi lớp. (2) Auto-prune bất đồng bộ sau `Put`, try-lock như D-053, không block compile. (3) Bỏ `Chtimes` trên hit, bỏ `fsync` trên cache rebuildable (giữ fsync output Studio), rotate log, xoá sạch namespace đời cũ khi bump version. (4) Dọn một lần legacy `bundles/` + `l1/` sau guard xác nhận layout `v2` active. (5) Áp dụng Phase 0.5 cho V1 để cầm máu và thiết kế sẵn cho `compiler-v2` Phase 6.
+- **Hệ quả:** cache bounded có số đo trước/sau; không còn phụ thuộc người nhớ chạy `crafttool cache prune`.
+
+## D-058 - Chốt baseline trước khi viết code v2
+
+- **Ngày:** 2026-12-26
+- **Trạng thái:** Accepted
+- **Bối cảnh:** Cần số thật làm ngưỡng chặn regression >5% cho mọi phase rewrite.
+- **Quyết định:** Ghi baseline E-052 (hermetic, pinned 1.14.0, parity mini/PVZ, cache 1.8 GB, lỗi path corpus, drift 1.14.1) vào `.agents/memory/EVIDENCE.md` trước khi tạo `compiler-v2/`; mọi benchmark sau so với bảng này trên cùng máy (AMD Ryzen 7 8745H, Go 1.27.5).
+- **Hệ quả:** tối ưu nào không có số trước/sau không được tính là tối ưu.

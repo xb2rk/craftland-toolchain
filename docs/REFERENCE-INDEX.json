@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "verified": "2026-12-25",
+  "policy": "Read-only unless noted. Verify hashes before relying on a path; never guess or substitute a missing reference.",
+  "references": [
+    {
+      "id": "studio.resources",
+      "path": "C:\\Users\\N0BODY\\AppData\\Local\\Programs\\Craftland Studio\\resources",
+      "purpose": "Installed Craftland Studio resources: patched app.asar and trusted stock backup app.real.asar.",
+      "readOnly": true,
+      "files": [
+        {
+          "name": "app.asar",
+          "note": "patched; stock-hashes.json pins app.real.asar SHA 32d0f0d4…4ab"
+        },
+        { "name": "app.real.asar", "note": "trusted stock backup" }
+      ]
+    },
+    {
+      "id": "compiler.release",
+      "path": "C:\\Users\\N0BODY\\AppData\\Local\\Programs\\Craftland Studio\\resources\\LocalData\\Utilities\\UGCLanguage\\release",
+      "purpose": "Installed OB56 toolchain: stock oracle + 48 library .fcc + mirror + meta type map.",
+      "readOnly": true,
+      "files": [
+        {
+          "name": "fccompile.exe",
+          "sha256": "DAC143C39CBB1AD7B17AAE0D07B9ED64BF1A66A53ECC79668D2A9BAEF9A0261E",
+          "version": "OB56 1.14.1",
+          "note": "current installed stock; differs from profiles.json pin"
+        },
+        {
+          "name": "fccompile.real.exe",
+          "sha256": "DAC143C39CBB1AD7B17AAE0D07B9ED64BF1A66A53ECC79668D2A9BAEF9A0261E"
+        },
+        {
+          "name": "BuiltinSymbol.json",
+          "sha256": "655E0099AD23AD1131EC72F846E4D4797BC2848196A2F93FB40A0ACD8E1898BA"
+        },
+        {
+          "name": "UGCMetaTypeMap.bytes",
+          "note": "110660 bytes; dependency vs unused-by-design still open"
+        }
+      ]
+    },
+    {
+      "id": "compiler.release.1140",
+      "path": "C:\\Users\\N0BODY\\.vscode\\extensions\\craftlandstudio.ffugclanguage-1.12.0\\library\\release",
+      "purpose": "Currently pinned OB56 1.14.0 oracle used by profiles.json, golden and testenv.",
+      "readOnly": true,
+      "files": [
+        {
+          "name": "fccompile.exe",
+          "sha256": "3349E38D80FB38ED15418EAA0F4301E2CCD7F912197B767BECA06762E1D1108C",
+          "version": "OB56 1.14.0"
+        },
+        {
+          "name": "BuiltinSymbol.json",
+          "sha256": "655E0099AD23AD1131EC72F846E4D4797BC2848196A2F93FB40A0ACD8E1898BA"
+        }
+      ]
+    },
+    {
+      "id": "project.pvz",
+      "path": "C:\\Users\\N0BODY\\Documents\\Craftland Studio\\Projects\\PlantsVsZombiesFCC",
+      "purpose": "Real project for parity/benchmark: Assets (315 .fcg) + Temp\\UGCLanguage\\editorGen.",
+      "readOnly": true
+    },
+    {
+      "id": "project.fc-format",
+      "path": "C:\\Users\\N0BODY\\Documents\\Craftland Studio\\Projects\\PlantsVsZombiesFCC\\tools\\fc-format",
+      "purpose": "Formatter/linter and grammar/syntax evidence (124 parser rules, NLSEMI, compiler probes).",
+      "readOnly": true,
+      "keyDocs": [
+        "docs/GRAMMAR_AND_SYNTAX.md",
+        "docs/ARCHITECTURE.md",
+        "docs/history/GRAMMAR_EVIDENCE.md",
+        "docs/history/FC_COMPILER_EXTERNAL_EVIDENCE_2026-10-26.md",
+        "baselines/plantsvszombies.json"
+      ]
+    },
+    {
+      "id": "ext.ffugclanguage",
+      "path": "C:\\Users\\N0BODY\\.vscode\\extensions\\craftlandstudio.ffugclanguage-1.12.0",
+      "purpose": "Craftland Studio VSCode extension: syntax/semantic language server bundle and release library.",
+      "readOnly": true,
+      "keyDocs": [
+        "dist/server_syntax.js",
+        "dist/server_semantic.js",
+        "github/copilot-instructions.md",
+        "README.md"
+      ]
+    },
+    {
+      "id": "cache.root",
+      "path": "C:\\Users\\N0BODY\\AppData\\Local\\craftland-toolchain\\cache",
+      "purpose": "Machine-local cache (FC_CACHE_DIR default). Baseline 2026-12-25: 1.8 GB / 23774 files.",
+      "readOnly": false
+    }
+  ]
+}
