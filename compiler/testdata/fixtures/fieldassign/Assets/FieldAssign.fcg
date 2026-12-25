@@ -1,0 +1,9 @@
+import "StdLibrary.fcc" as StdLibrary
+
+[platform_server]
+static graph FieldAssign {
+    Count int = 0
+    func Inc() {
+        Count = 1
+    }
+}

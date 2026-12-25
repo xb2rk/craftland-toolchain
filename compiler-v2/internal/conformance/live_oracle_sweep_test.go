@@ -40,6 +40,8 @@ var liveSweepCases = []sweepCase{
 	{name: "stringlit", assetsRel: filepath.Join("stringlit", "Assets"), sourceExts: []string{".fcg", ".fcc"}},
 	{name: "arith", assetsRel: filepath.Join("arith", "Assets"), sourceExts: []string{".fcg", ".fcc"}},
 	{name: "boolif", assetsRel: filepath.Join("boolif", "Assets"), sourceExts: []string{".fcg", ".fcc"}},
+	{name: "localtyped", assetsRel: filepath.Join("localtyped", "Assets"), sourceExts: []string{".fcg", ".fcc"}},
+	{name: "fieldassign", assetsRel: filepath.Join("fieldassign", "Assets"), sourceExts: []string{".fcg", ".fcc"}},
 }
 
 func TestLiveStockOracle_SupportedFixtures(t *testing.T) {

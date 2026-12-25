@@ -137,8 +137,9 @@ func (b base) seal()              {}
 // File is the root node for one parsed source file.
 type File struct {
 	base
-	Imports []*ImportDecl
-	Decls   []Decl // top-level declarations (e.g. GraphDecl)
+	SourceName string // original source filename (e.g. "Arith.fcg")
+	Imports    []*ImportDecl
+	Decls      []Decl // top-level declarations (e.g. GraphDecl)
 }
 
 // ImportDecl represents: import "path" as Alias

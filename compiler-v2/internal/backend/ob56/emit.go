@@ -2,6 +2,8 @@ package ob56
 
 import (
 	"fmt"
+	"path/filepath"
+	"strings"
 
 	"craftland/compiler-v2/internal/compwire"
 	"craftland/compiler-v2/internal/diag"
@@ -83,7 +85,11 @@ func (e *Emitter) Emit(prog *ir.Program) ([]byte, diag.Diagnostics) {
 
 func (e *Emitter) buildGraph(g *ir.Graph) *compwire.Msg {
 	msg := compwire.NewMsg("Graph")
-	msg.SetStr(1, graphID(g.Name))
+	asset := g.SourceName
+	if asset == "" { asset = g.Name + ".fcg" }
+	asset = filepath.Base(asset)
+	if !strings.Contains(asset, ".") { asset = asset + ".fcg" }
+	msg.SetStr(1, StockGraphIDFromPath("./Assets/" + asset))
 	msg.SetStr(5, g.Name)
 	msg.SetVar(6, 21) // observed static graph declare (F-M4B-002/stock decode)
 

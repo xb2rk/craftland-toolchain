@@ -326,6 +326,7 @@ func (s *Session) parseOne(f source.File) parseResult {
 	if s.Options.Cache != nil {
 		if v, ok := s.Options.Cache.Get(key); ok {
 			if pf, ok2 := v.(*ir.File); ok2 && pf != nil {
+				if pf.SourceName == "" { pf.SourceName = f.Name }
 				return parseResult{file: pf}
 			}
 			// Bad cache entry shape: fall through to recompute.
@@ -333,6 +334,7 @@ func (s *Session) parseOne(f source.File) parseResult {
 	}
 
 	parsed, diags := syntax.Parse(f)
+	if parsed != nil && parsed.SourceName == "" { parsed.SourceName = f.Name }
 	if !diags.HasError() && s.Options.Cache != nil && parsed != nil {
 		s.Options.Cache.Put(key, parsed)
 	}
@@ -356,6 +358,9 @@ func (s *Session) buildOneResolved(file *ir.File, sourceName string, src source.
 	diags = append(diags, ldiags...)
 	if diags.HasError() {
 		return buildResult{diags: diags}
+	}
+	for i := range lp.Graphs {
+		if lp.Graphs[i].SourceName == "" { lp.Graphs[i].SourceName = sourceName }
 	}
 	// Non-graph files (e.g. .fcc alias/component): emit assembly (.fccb).
 	if len(lp.Graphs) == 0 {
@@ -416,17 +421,26 @@ func (s *Session) buildOneResolved(file *ir.File, sourceName string, src source.
 	}
 
 	name := graphNameOf(file)
+	assetBase := name
+	assetExt := ".fcg"
+	if sourceName != "" {
+		b := filepath.Base(sourceName)
+		assetExt = filepath.Ext(b)
+		if assetExt == "" { assetExt = ".fcg" }
+		assetBase = strings.TrimSuffix(b, assetExt)
+		if assetBase == "" { assetBase = name }
+	}
 	gid := ""
-	if name != "" {
-		gid = ob56.StockGraphID(name)
+	if assetBase != "" {
+		gid = ob56.StockGraphIDFromPath("./Assets/" + assetBase + assetExt)
 	}
 	outName := artifactName(file)
 	if gid != "" {
 		outName = gid
 	}
 	outSource := ""
-	if name != "" {
-		outSource = "./Assets/" + name + ".fcg"
+	if assetBase != "" {
+		outSource = "./Assets/" + assetBase + assetExt
 	}
 	// collect deps from imports (graph refs and stdlib module names)
 	var depends []string

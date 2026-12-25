@@ -13,10 +13,11 @@ type Program struct {
 
 // Graph is one lowered graph/module.
 type Graph struct {
-	ID     GraphID
-	Name   string
-	Fields []Field
-	Funcs  []Func
+	ID         GraphID
+	Name       string
+	SourceName string // source file base name (e.g. "Arith.fcg"); used for stock artifact naming
+	Fields     []Field
+	Funcs      []Func
 }
 
 // Field is a lowered graph field.
