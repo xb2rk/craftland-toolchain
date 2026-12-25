@@ -457,11 +457,11 @@ func (e *Emitter) buildBinary(graphName, fnName string, b *ir.BinaryValue, field
 	m.SetVar(3, opcode)
 	left := e.buildOperand(b.Left, graphName, fnName, fieldSpan, localSpan)
 	m.Fields[4] = append(m.Fields[4], compwire.M(left))
-	right := e.buildOperand(b.Right, graphName, fnName, fieldSpan, localSpan)
-	m.Fields[4] = append(m.Fields[4], compwire.M(right))
 	selMsg := compwire.NewMsg("VarValue")
 	selMsg.SetVar(5, sel)
 	m.Fields[4] = append(m.Fields[4], compwire.M(selMsg))
+	right := e.buildOperand(b.Right, graphName, fnName, fieldSpan, localSpan)
+	m.Fields[4] = append(m.Fields[4], compwire.M(right))
 	m.SetVar(9, retType)
 	return m
 }
