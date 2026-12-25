@@ -409,10 +409,12 @@ func (e *Emitter) buildCall(graphName, fnName string, c *ir.CallValue, fieldSpan
 	// args
 	for _, a := range c.Args {
 		arg := e.buildOperand(a, graphName, fnName, fieldSpan, localSpan)
-		// Stock: complex (f3) call-arg values are wrapped as f2{f3{...}}.
+		// Stock: complex (f3) call-arg values are wrapped as f2{f3{...}} with f1=1 marker.
 		if _, ok := arg.First(3); ok {
 			wrapped := compwire.NewMsg("VarValue")
 			wrapped.SetMsg(2, arg)
+			wrapped.SetVar(1, 1)
+			wrapped.SetOrder(2, 1)
 			arg = wrapped
 		}
 		m.Fields[4] = append(m.Fields[4], compwire.M(arg))
