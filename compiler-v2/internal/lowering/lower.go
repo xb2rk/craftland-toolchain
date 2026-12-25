@@ -268,12 +268,12 @@ func (l *lowerer) lowerExpr(e ir.Expr) ir.Value {
 
 	case *ir.NameExpr:
 		slot := l.slots[n.Symbol]
-		return ir.Value{Kind: ir.ValueNameRef, RefSlot: slot, RefName: n.Name}
+		return ir.Value{Kind: ir.ValueNameRef, RefSlot: slot, RefName: n.Name, Span: l.span(n.Span)}
 
 	case *ir.BinaryExpr:
 		left := l.lowerExpr(n.Left)
 		right := l.lowerExpr(n.Right)
-		return ir.Value{Kind: ir.ValueBinary, Binary: &ir.BinaryValue{Op: ir.BinaryOp(n.Op), Left: left, Right: right}}
+		return ir.Value{Kind: ir.ValueBinary, Binary: &ir.BinaryValue{Op: ir.BinaryOp(n.Op), Left: left, Right: right}, Span: l.span(n.Span)}
 
 	case *ir.CallExpr:
 		return l.lowerCall(n)
@@ -314,7 +314,7 @@ func (l *lowerer) lowerCall(n *ir.CallExpr) ir.Value {
 				for _, a := range n.Args {
 					args = append(args, l.lowerExpr(a))
 				}
-				return ir.Value{Kind: ir.ValueCall, Call: &ir.CallValue{Target: target, Args: args}}
+				return ir.Value{Kind: ir.ValueCall, Call: &ir.CallValue{Target: target, Args: args}, Span: l.span(n.Span)}
 			}
 		}
 		l.errorf(n.Span, diag.CodeUnsupported, "lowering: unsupported member call")
@@ -330,7 +330,7 @@ func (l *lowerer) lowerCall(n *ir.CallExpr) ir.Value {
 		for _, a := range n.Args {
 			args = append(args, l.lowerExpr(a))
 		}
-		return ir.Value{Kind: ir.ValueCall, Call: &ir.CallValue{Target: target, Args: args}}
+		return ir.Value{Kind: ir.ValueCall, Call: &ir.CallValue{Target: target, Args: args}, Span: l.span(n.Span)}
 	}
 
 	l.errorf(n.Span, diag.CodeUnsupported, "lowering: unsupported callee %s", n.Callee.NodeKind())

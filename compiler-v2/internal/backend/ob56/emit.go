@@ -105,35 +105,47 @@ func (e *Emitter) buildFunc(graphName string, fn *ir.Func, fieldSpan map[ir.Slot
 	m.SetStr(2, fn.Name)
 	m.SetVar(3, OpCodeBlock)
 
-	for _, p := range fn.Params {
-		pm := compwire.NewMsg("VarValue")
-		inner := compwire.NewMsg("VarValue")
-		ps := p.Span
-		if ps == "" { ps = paramSpan(graphName, fn.Name, p.Name) }
-		inner.SetStr(7, ps)
-		pm.SetMsg(2, inner)
-		m.Fields[4] = append(m.Fields[4], compwire.M(pm))
+	localSpan := map[ir.SlotID]string{}
+	if len(fn.Params) == 0 {
+		// stock marker for no-param func
+		marker := compwire.NewMsg("VarValue")
+		marker.SetVar(1, 1)
+		m.Fields[4] = append(m.Fields[4], compwire.M(marker))
+	} else {
+		for _, p := range fn.Params {
+			pm := compwire.NewMsg("VarValue")
+			inner := compwire.NewMsg("VarValue")
+			ps := p.Span
+			if ps == "" { ps = paramSpan(graphName, fn.Name, p.Name) }
+			inner.SetStr(7, ps)
+			pm.SetMsg(2, inner)
+			pm.SetVar(1, 1) // stock marker co-located with param descriptor
+			pm.SetOrder(2, 1) // stock emits param descriptor (f2) before marker (f1)
+			m.Fields[4] = append(m.Fields[4], compwire.M(pm))
+			localSpan[p.Slot] = ps
+		}
 	}
-	// stock marker
-	marker := compwire.NewMsg("VarValue")
-	marker.SetVar(1, 1)
-	m.Fields[4] = append(m.Fields[4], compwire.M(marker))
+	for _, ins := range fn.Body {
+		if ld, ok := ins.(*ir.LocalDeclInstr); ok {
+			if ld.Span != "" { localSpan[ld.Slot] = ld.Span }
+		}
+	}
 
 	for _, ins := range fn.Body {
 		switch n := ins.(type) {
 		case *ir.ReturnInstr:
-			ret := e.buildReturn(graphName, fn.Name, n, fieldSpan)
+			ret := e.buildReturn(graphName, fn.Name, n, fieldSpan, localSpan)
 			m.Fields[5] = append(m.Fields[5], compwire.M(ret))
 		case *ir.AssignInstr:
-			as := e.buildAssign(graphName, fn, n, fieldSpan)
+			as := e.buildAssign(graphName, fn, n, fieldSpan, localSpan)
 			if as != nil {
 				m.Fields[5] = append(m.Fields[5], compwire.M(as))
 			}
 		case *ir.LocalDeclInstr:
-			ld := e.buildLocalDecl(graphName, fn.Name, n, fieldSpan)
+			ld := e.buildLocalDecl(graphName, fn.Name, n, fieldSpan, localSpan)
 			m.Fields[5] = append(m.Fields[5], compwire.M(ld))
 		case *ir.ExprInstr:
-			ex := e.buildExprStmt(graphName, fn.Name, n, fieldSpan)
+			ex := e.buildExprStmt(graphName, fn.Name, n, fieldSpan, localSpan)
 			if ex != nil {
 				m.Fields[5] = append(m.Fields[5], compwire.M(ex))
 			}
@@ -156,7 +168,7 @@ func (e *Emitter) buildFunc(graphName string, fn *ir.Func, fieldSpan map[ir.Slot
 	return m
 }
 
-func (e *Emitter) buildReturn(graphName, fnName string, r *ir.ReturnInstr, fieldSpan map[ir.SlotID]string) *compwire.Msg {
+func (e *Emitter) buildReturn(graphName, fnName string, r *ir.ReturnInstr, fieldSpan map[ir.SlotID]string, localSpan map[ir.SlotID]string) *compwire.Msg {
 	m := compwire.NewMsg("FuncCaller")
 	span := r.Span
 	if span == "" { span = fmt.Sprintf("./Assets/%s.fcg:func:%s:return", graphName, fnName) }
@@ -164,7 +176,7 @@ func (e *Emitter) buildReturn(graphName, fnName string, r *ir.ReturnInstr, field
 	m.SetStr(2, "Invoke ProcessCtlReturn")
 	m.SetVar(3, OpProcessCtlReturn)
 	if r.Value != nil {
-		arg := e.buildValueExpr(graphName, fnName, *r.Value, fieldSpan)
+		arg := e.buildValueExpr(graphName, fnName, *r.Value, fieldSpan, localSpan)
 		pm := compwire.NewMsg("VarValue")
 		pm.SetMsg(3, arg)
 		m.Fields[4] = append(m.Fields[4], compwire.M(pm))
@@ -172,7 +184,7 @@ func (e *Emitter) buildReturn(graphName, fnName string, r *ir.ReturnInstr, field
 	return m
 }
 
-func (e *Emitter) buildAssign(graphName string, fn *ir.Func, a *ir.AssignInstr, fieldSpan map[ir.SlotID]string) *compwire.Msg {
+func (e *Emitter) buildAssign(graphName string, fn *ir.Func, a *ir.AssignInstr, fieldSpan map[ir.SlotID]string, localSpan map[ir.SlotID]string) *compwire.Msg {
 	fspan, isField := fieldSpan[a.Target]
 	if !isField {
 		return nil
@@ -186,7 +198,7 @@ func (e *Emitter) buildAssign(graphName string, fn *ir.Func, a *ir.AssignInstr, 
 	ref := compwire.NewMsg("VarValue")
 	ref.SetStr(7, fspan)
 	m.Fields[4] = append(m.Fields[4], compwire.M(ref))
-	val := e.buildValueExpr(graphName, fn.Name, a.Value, fieldSpan)
+	val := e.buildValueExpr(graphName, fn.Name, a.Value, fieldSpan, localSpan)
 	pm := compwire.NewMsg("VarValue")
 	pm.SetMsg(3, val)
 	m.Fields[4] = append(m.Fields[4], compwire.M(pm))
@@ -197,7 +209,7 @@ func (e *Emitter) buildAssign(graphName string, fn *ir.Func, a *ir.AssignInstr, 
 	return m
 }
 
-func (e *Emitter) buildLocalDecl(graphName, fnName string, n *ir.LocalDeclInstr, fieldSpan map[ir.SlotID]string) *compwire.Msg {
+func (e *Emitter) buildLocalDecl(graphName, fnName string, n *ir.LocalDeclInstr, fieldSpan map[ir.SlotID]string, localSpan map[ir.SlotID]string) *compwire.Msg {
 	m := compwire.NewMsg("FuncCaller")
 	declSpan := n.Span
 	if declSpan == "" { declSpan = fmt.Sprintf("./Assets/%s.fcg:func:%s:local:%s", graphName, fnName, n.Name) }
@@ -210,7 +222,7 @@ func (e *Emitter) buildLocalDecl(graphName, fnName string, n *ir.LocalDeclInstr,
 	m.Fields[4] = append(m.Fields[4], compwire.M(a0))
 	// arg1: value
 	if n.Init != nil {
-		v := e.buildValueExpr(graphName, fnName, *n.Init, fieldSpan)
+		v := e.buildValueExpr(graphName, fnName, *n.Init, fieldSpan, localSpan)
 		pm := compwire.NewMsg("VarValue")
 		pm.SetMsg(3, v)
 		m.Fields[4] = append(m.Fields[4], compwire.M(pm))
@@ -227,19 +239,23 @@ func (e *Emitter) buildLocalDecl(graphName, fnName string, n *ir.LocalDeclInstr,
 	return m
 }
 
-func (e *Emitter) buildExprStmt(graphName, fnName string, n *ir.ExprInstr, fieldSpan map[ir.SlotID]string) *compwire.Msg {
+func (e *Emitter) buildExprStmt(graphName, fnName string, n *ir.ExprInstr, fieldSpan map[ir.SlotID]string, localSpan map[ir.SlotID]string) *compwire.Msg {
 	if n.Value.Kind == ir.ValueCall && n.Value.Call != nil {
-		return e.buildCall(graphName, fnName, n.Value.Call, fieldSpan)
+		m := e.buildCall(graphName, fnName, n.Value.Call, fieldSpan, localSpan, n.Value.Span)
+		if n.Value.Span != "" { m.SetStr(1, n.Value.Span) } else if n.Span != "" { m.SetStr(1, n.Span) }
+		return m
 	}
 	return nil
 }
 
-func (e *Emitter) buildValueExpr(graphName, fnName string, v ir.Value, fieldSpan map[ir.SlotID]string) *compwire.Msg {
+func (e *Emitter) buildValueExpr(graphName, fnName string, v ir.Value, fieldSpan map[ir.SlotID]string, localSpan map[ir.SlotID]string) *compwire.Msg {
 	switch v.Kind {
 	case ir.ValueNameRef:
 		if fspan, ok := fieldSpan[v.RefSlot]; ok {
 			m := compwire.NewMsg("FuncCaller")
-			m.SetStr(1, fmt.Sprintf("./Assets/%s.fcg:func:%s:get:%s", graphName, fnName, v.RefName))
+			span := v.Span
+			if span == "" { span = fmt.Sprintf("./Assets/%s.fcg:func:%s:get:%s", graphName, fnName, v.RefName) }
+			m.SetStr(1, span)
 			m.SetStr(2, "Invoke GetSelfGraphProperty")
 			m.SetVar(3, OpGetSelfGraphProperty)
 			ref := compwire.NewMsg("VarValue")
@@ -248,14 +264,19 @@ func (e *Emitter) buildValueExpr(graphName, fnName string, v ir.Value, fieldSpan
 			return m
 		}
 		m := compwire.NewMsg("FuncCaller")
-		m.SetStr(1, fmt.Sprintf("./Assets/%s.fcg:func:%s:local:%s", graphName, fnName, v.RefName))
+		span := v.Span
+		if span == "" { span = fmt.Sprintf("./Assets/%s.fcg:func:%s:local:%s", graphName, fnName, v.RefName) }
+		m.SetStr(1, span)
 		m.SetStr(2, "Invoke GetLocalVarByIndex")
 		m.SetVar(3, OpGetLocalVarByIndex)
 		idx := compwire.NewMsg("VarValue")
 		idx.SetVar(5, uint64(v.RefSlot))
 		m.Fields[4] = append(m.Fields[4], compwire.M(idx))
+		// second arg: reference to the local/param declaration span (stock shape)
+		declSpan := localSpan[v.RefSlot]
+		if declSpan == "" { declSpan = span }
 		ps := compwire.NewMsg("VarValue")
-		ps.SetStr(7, fmt.Sprintf("./Assets/%s.fcg:func:%s:localref:%s", graphName, fnName, v.RefName))
+		ps.SetStr(7, declSpan)
 		m.Fields[4] = append(m.Fields[4], compwire.M(ps))
 		return m
 	case ir.ValueInt:
@@ -270,22 +291,26 @@ func (e *Emitter) buildValueExpr(graphName, fnName string, v ir.Value, fieldSpan
 		if v.Call == nil {
 			return unknownExpr()
 		}
-		return e.buildCall(graphName, fnName, v.Call, fieldSpan)
+		m := e.buildCall(graphName, fnName, v.Call, fieldSpan, localSpan, v.Span)
+		if v.Span != "" { m.SetStr(1, v.Span) }
+		return m
 	case ir.ValueBinary:
-		return e.buildBinary(graphName, fnName, v.Binary, fieldSpan)
+		m := e.buildBinary(graphName, fnName, v.Binary, fieldSpan, localSpan)
+		if v.Span != "" { m.SetStr(1, v.Span) }
+		return m
 	default:
 		return unknownExpr()
 	}
 }
 
-func (e *Emitter) buildBinary(graphName, fnName string, b *ir.BinaryValue, fieldSpan map[ir.SlotID]string) *compwire.Msg {
+func (e *Emitter) buildBinary(graphName, fnName string, b *ir.BinaryValue, fieldSpan map[ir.SlotID]string, localSpan map[ir.SlotID]string) *compwire.Msg {
 	m := compwire.NewMsg("FuncCaller")
 	m.SetStr(1, fmt.Sprintf("./Assets/%s.fcg:func:%s:bin", graphName, fnName))
 	m.SetStr(2, "Invoke Arithmetic")
 	m.SetVar(3, OpArithmetic)
-	left := e.buildValueExpr(graphName, fnName, b.Left, fieldSpan)
+	left := e.buildValueExpr(graphName, fnName, b.Left, fieldSpan, localSpan)
 	m.Fields[4] = append(m.Fields[4], compwire.M(wrapArg(left)))
-	right := e.buildValueExpr(graphName, fnName, b.Right, fieldSpan)
+	right := e.buildValueExpr(graphName, fnName, b.Right, fieldSpan, localSpan)
 	m.Fields[4] = append(m.Fields[4], compwire.M(wrapArg(right)))
 	sel := compwire.NewMsg("VarValue")
 	sel.SetVar(5, selectorForOp(b.Op))
@@ -309,14 +334,16 @@ func selectorForOp(op ir.BinaryOp) uint64 {
 	}
 }
 
-func (e *Emitter) buildCall(graphName, fnName string, c *ir.CallValue, fieldSpan map[ir.SlotID]string) *compwire.Msg {
+func (e *Emitter) buildCall(graphName, fnName string, c *ir.CallValue, fieldSpan map[ir.SlotID]string, localSpan map[ir.SlotID]string, callSpan string) *compwire.Msg {
 	m := compwire.NewMsg("FuncCaller")
-	m.SetStr(1, fmt.Sprintf("./Assets/%s.fcg:func:%s:call:%s", graphName, fnName, c.Target.Name))
+	span := callSpan
+	if span == "" { span = fmt.Sprintf("./Assets/%s.fcg:func:%s:call:%s", graphName, fnName, c.Target.Name) }
+	m.SetStr(1, span)
 	m.SetStr(2, "Invoke "+c.Target.Name)
 	m.SetVar(3, OpInvokeGraphFunc)
-	// receiver: global entity
+	// receiver: global entity (stock span = call-site span)
 	recv := compwire.NewMsg("FuncCaller")
-	recv.SetStr(1, fmt.Sprintf("./Assets/%s.fcg:func:%s:recv", graphName, fnName))
+	recv.SetStr(1, span)
 	recv.SetStr(2, "Invoke GetGlobalEntity")
 	recv.SetVar(3, OpGetGlobalEntity)
 	recv.SetVar(9, TypeEntity)
@@ -331,7 +358,7 @@ func (e *Emitter) buildCall(graphName, fnName string, c *ir.CallValue, fieldSpan
 	m.Fields[4] = append(m.Fields[4], compwire.M(fs))
 	// args
 	for _, a := range c.Args {
-		arg := e.buildValueExpr(graphName, fnName, a, fieldSpan)
+		arg := e.buildValueExpr(graphName, fnName, a, fieldSpan, localSpan)
 		m.Fields[4] = append(m.Fields[4], compwire.M(wrapArg(arg)))
 	}
 	// end marker (observed)

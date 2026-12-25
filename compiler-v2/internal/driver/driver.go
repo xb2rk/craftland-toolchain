@@ -143,6 +143,13 @@ func (s *Session) Run() Result {
 	for i := range resolved {
 		file := resolved[i]
 		if file == nil { continue }
+		src := files[i]
+		srcName := src.Name
+		mkSpan := func(pos diag.Pos) string {
+			line, col := source.LineCol(src, pos)
+			if col > 0 { col = col - 1 }
+			return fmt.Sprintf("./Assets/%s:%d:%d", srcName, line, col)
+		}
 		for _, d := range file.Decls {
 			g, ok := d.(*ir.GraphDecl)
 			if !ok { continue }
@@ -152,9 +159,9 @@ func (s *Session) Run() Result {
 				case *ir.FuncDecl:
 					rt := ir.TypeID(0)
 					if n.Return != nil { rt = n.Return.TypeID }
-					gi.Funcs[n.Name] = lowering.FuncInfo{Name: n.Name, ReturnType: rt, Span: "./Assets/" + g.Name + ".fcg:func:" + n.Name}
+					gi.Funcs[n.Name] = lowering.FuncInfo{Name: n.Name, ReturnType: rt, Span: mkSpan(n.Span)}
 				case *ir.FieldDecl:
-					gi.Fields[n.Name] = lowering.FieldInfo{Name: n.Name, Type: n.TypeID, Span: "./Assets/" + g.Name + ".fcg:field:" + n.Name}
+					gi.Fields[n.Name] = lowering.FieldInfo{Name: n.Name, Type: n.TypeID, Span: mkSpan(n.Span)}
 				}
 			}
 			index.Add(gi)
@@ -236,6 +243,8 @@ func (s *Session) buildOneResolved(file *ir.File, sourceName string, src source.
 
 	spanFn := func(pos diag.Pos) string {
 		line, col := source.LineCol(src, pos)
+		// Stock spans use 0-based columns (observed from live oracle mini diff).
+		if col > 0 { col = col - 1 }
 		return fmt.Sprintf("./Assets/%s:%d:%d", sourceName, line, col)
 	}
 	lp, ldiags := lowering.LowerWithIndex(file, index, spanFn)

@@ -103,7 +103,11 @@ type Msg struct {
 	Name    string
 	Fields  map[uint32][]Value
 	Unknown []RawField
+	order   []uint32 // optional explicit field emission order (stock parity)
 }
+
+// SetOrder sets explicit field emission order. When empty, Encode uses numeric order.
+func (m *Msg) SetOrder(nums ...uint32) { m.order = append([]uint32(nil), nums...) }
 
 func NewMsg(name string) *Msg {
 	return &Msg{Name: name, Fields: map[uint32][]Value{}}
@@ -281,8 +285,20 @@ func Encode(m *Msg, s Schema) ([]byte, error) {
 	index := indexSpec(spec)
 
 	nums := make([]uint32, 0, len(m.Fields))
-	for n := range m.Fields { nums = append(nums, n) }
-	sort.Slice(nums, func(i, j int) bool { return nums[i] < nums[j] })
+	if len(m.order) > 0 {
+		seen := map[uint32]bool{}
+		for _, n := range m.order {
+			if seen[n] { continue }
+			if _, ok := m.Fields[n]; ok { nums = append(nums, n); seen[n] = true }
+		}
+		var extra []uint32
+		for n := range m.Fields { if !seen[n] { extra = append(extra, n) } }
+		sort.Slice(extra, func(i, j int) bool { return extra[i] < extra[j] })
+		nums = append(nums, extra...)
+	} else {
+		for n := range m.Fields { nums = append(nums, n) }
+		sort.Slice(nums, func(i, j int) bool { return nums[i] < nums[j] })
+	}
 
 	var out []byte
 	for _, num := range nums {

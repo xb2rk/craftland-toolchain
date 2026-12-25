@@ -92,6 +92,7 @@ type Value struct {
 	RefName string
 	Call    *CallValue
 	Binary  *BinaryValue
+	Span    string
 }
 
 type CallValue struct {

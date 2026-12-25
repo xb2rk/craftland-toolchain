@@ -4,13 +4,13 @@ File @1:1
     FieldDecl @4:3 name=Count sym=3 type=1
       TypeName @4:9 name=int type=1
       IntLit @4:15 value=0 type=1
-    FuncDecl @6:3 name=GetCount sym=4
+    FuncDecl @6:8 name=GetCount sym=4
       Return
         TypeName @6:19 name=int type=1
       Block @6:23
         ReturnStmt @7:5
           NameExpr @7:12 name=Count sym=3 type=1
-    FuncDecl @10:3 name=SetCount sym=5
+    FuncDecl @10:8 name=SetCount sym=5
       Param @10:17 name=v sym=6 type=1
         TypeName @10:19 name=int type=1
       Block @10:24

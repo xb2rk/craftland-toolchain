@@ -189,14 +189,13 @@ func (p *Parser) parseMember() ir.Decl {
 }
 
 func (p *Parser) parseFuncDecl() *ir.FuncDecl {
-	start := p.current().Pos
 	p.expect(TokFunc, "func")
 	name := p.expect(TokIdent, "function name")
 	p.expect(TokLParen, "(")
 
 	fn := &ir.FuncDecl{Name: name.Text}
 	fn.Kind = ir.KindFuncDecl
-	fn.Span = start
+	fn.Span = name.Pos
 
 	if !p.is(TokRParen) {
 		for {
@@ -220,23 +219,21 @@ func (p *Parser) parseFuncDecl() *ir.FuncDecl {
 }
 
 func (p *Parser) parseParam() *ir.Param {
-	start := p.current().Pos
 	name := p.expect(TokIdent, "parameter name")
 	typ := p.parseTypeName()
 	param := &ir.Param{Name: name.Text, Type: typ}
 	param.Kind = ir.KindParam
-	param.Span = start
+	param.Span = name.Pos
 	return param
 }
 
 func (p *Parser) parseFieldDecl() *ir.FieldDecl {
-	start := p.current().Pos
 	name := p.expect(TokIdent, "field name")
 	typ := p.parseTypeName()
 
 	f := &ir.FieldDecl{Name: name.Text, Type: typ}
 	f.Kind = ir.KindFieldDecl
-	f.Span = start
+	f.Span = name.Pos
 
 	if p.match(TokEq) {
 		f.Init = p.parseExpr()
@@ -275,14 +272,13 @@ func (p *Parser) parseStmt() ir.Stmt {
 }
 
 func (p *Parser) parseVarDecl() *ir.VarDecl {
-	start := p.current().Pos
 	p.expect(TokVar, "var")
 	name := p.expect(TokIdent, "variable name")
 	typ := p.parseTypeName()
 
 	v := &ir.VarDecl{Name: name.Text, Type: typ}
 	v.Kind = ir.KindVarDecl
-	v.Span = start
+	v.Span = name.Pos
 
 	if p.match(TokEq) {
 		v.Init = p.parseExpr()
@@ -390,11 +386,15 @@ func (p *Parser) parsePostfix() ir.Expr {
 }
 
 func (p *Parser) parseCall(callee ir.Expr) ir.Expr {
-	start := p.current().Pos
 	p.expect(TokLParen, "(")
 	call := &ir.CallExpr{Callee: callee}
 	call.Kind = ir.KindCallExpr
-	call.Span = start
+	// Stock anchors call nodes at the callee/name position, not '('.
+	if callee != nil {
+		call.Span = callee.NodeSpan()
+	} else {
+		call.Span = p.current().Pos
+	}
 
 	if !p.is(TokRParen) {
 		for {
