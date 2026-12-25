@@ -1,7 +1,6 @@
-import { findAnchorsInText } from "./anchors";
-import { resolveTarget } from "./resolve";
+import { applyCatalog, type ApplyOptions } from "./apply";
 import type { StockIndex } from "./stock";
-import type { CatalogV2, PatchV2 } from "./types";
+import type { CatalogV2 } from "./types";
 
 export type DiagnosisStatus =
   "MATCH" | "PATH_MOVED" | "ANCHOR_DRIFT" | "CAPABILITY_CHANGED" | "BROKEN";
@@ -16,107 +15,100 @@ export interface Diagnosis {
   message: string;
 }
 
-function expectedCount(patch: PatchV2): number {
-  if (typeof patch.expect === "object" && patch.expect !== null) return patch.expect.all;
-  if (patch.expect === "exactly-one") return 1;
-  return patch.count ?? 1;
-}
-
-export function diagnosePatch(
+/**
+ * Diagnose by actually applying the catalog cumulatively to the stock:
+ * variant selection, chained patches and dependency order all behave
+ * exactly as in a real build, so a patch is MATCH only if the build
+ * would apply it.
+ */
+export function diagnose(
+  catalog: CatalogV2,
   index: StockIndex,
-  specId: string,
-  target: CatalogV2["specs"][number]["targets"][number],
-  patch: PatchV2,
-): Diagnosis {
-  let leaf: string;
-  try {
-    leaf = resolveTarget(index, specId, target.selector);
-  } catch (err) {
-    const value = target.selector.value;
-    const stem = value.includes(".js") ? value.replace(/\.[0-9a-f]{8}\.js$/, "") : value;
-    const candidates = [...index.blobs.keys()].filter((k) => k.includes(stem.replace(/^js\//, "")));
-    const status: DiagnosisStatus = candidates.length > 0 ? "PATH_MOVED" : "BROKEN";
-    return {
-      specId,
-      patchId: patch.id,
-      status,
-      matches: 0,
-      offsets: [],
-      message: `${(err as Error).message} candidates=[${candidates.join(", ")}]`,
-    };
-  }
-  if (patch.prependSnippet) {
-    const text = index.blobs.get(leaf)!.toString("utf8");
-    const anchor = patch.anchor ?? "(()=>{";
-    const at = text.indexOf(anchor);
-    return {
-      specId,
-      patchId: patch.id,
-      status: at >= 0 ? "MATCH" : "ANCHOR_DRIFT",
-      leaf,
-      matches: at >= 0 ? 1 : 0,
-      offsets: at >= 0 ? [at] : [],
-      message: at >= 0 ? "prepend anchor present" : `prepend anchor missing: ${anchor}`,
-    };
-  }
-  if (patch.replaceFile) {
-    return {
-      specId,
-      patchId: patch.id,
-      status: "MATCH",
-      leaf,
-      matches: 1,
-      offsets: [0],
-      message: "replace_file pin checked at apply time",
-    };
-  }
-  const text = index.blobs.get(leaf)!.toString("utf8");
-  const eff: PatchV2 = { ...patch, scope: patch.scope ?? target.scope };
-  const found = findAnchorsInText(text, leaf, eff);
-  const expected = expectedCount(patch);
-  if (found.length === expected) {
-    return {
-      specId,
-      patchId: patch.id,
-      status: "MATCH",
-      leaf,
-      matches: found.length,
-      offsets: found.map((f) => f.offset),
-      message: "ok",
-    };
-  }
-  if (found.length === 0) {
-    const status: DiagnosisStatus =
-      (patch.variants ?? []).length > 0 ? "CAPABILITY_CHANGED" : "ANCHOR_DRIFT";
-    return {
-      specId,
-      patchId: patch.id,
-      status,
-      leaf,
-      matches: 0,
-      offsets: [],
-      message: `expected ${expected}, got 0`,
-    };
-  }
-  return {
-    specId,
-    patchId: patch.id,
-    status: "BROKEN",
-    leaf,
-    matches: found.length,
-    offsets: found.map((f) => f.offset),
-    message: `expected ${expected}, got ${found.length} (duplicate/ambiguous)`,
-  };
-}
+  options: ApplyOptions = {},
+): Diagnosis[] {
+  const byId = new Map(catalog.specs.map((s) => [s.id, s]));
+  const selected = catalog.selection
+    .map((id) => byId.get(id))
+    .filter((s): s is NonNullable<typeof s> => Boolean(s));
+  const result = applyCatalog(index, selected, options);
+  const matchByKey = new Map(result.matches.map((m) => [`${m.specId}#${m.patchId}`, m]));
+  const errorByKey = new Map(result.errors.map((e) => [`${e.specId}#${e.patchId}`, e]));
 
-export function diagnose(catalog: CatalogV2, index: StockIndex): Diagnosis[] {
   const out: Diagnosis[] = [];
-  for (const spec of catalog.specs) {
+  for (const spec of selected) {
     for (const target of spec.targets) {
       for (const patch of target.patches) {
-        out.push(diagnosePatch(index, spec.id, target, patch));
+        const key = `${spec.id}#${patch.id}`;
+        const record = matchByKey.get(key);
+        const err = errorByKey.get(key);
+        if (!err) {
+          out.push({
+            specId: spec.id,
+            patchId: patch.id,
+            status: "MATCH",
+            leaf: record?.leaf,
+            matches: record?.matches.length ?? 0,
+            offsets: (record?.matches ?? []).map((m) => m.offset),
+            message: "ok",
+          });
+          continue;
+        }
+        let status: DiagnosisStatus;
+        if (err.code === "RESOLVE_ERROR") {
+          status = err.message.includes("(none)") ? "BROKEN" : "PATH_MOVED";
+        } else if (err.code === "ANCHOR_MISS") {
+          // Neither base nor any variant matched on the cumulative text:
+          // that is drift, not a silent capability change.
+          status = "ANCHOR_DRIFT";
+        } else {
+          status = "BROKEN";
+        }
+        out.push({
+          specId: spec.id,
+          patchId: patch.id,
+          status,
+          leaf: record?.leaf,
+          matches: record?.matches.length ?? err.matches?.length ?? 0,
+          offsets: (err.matches ?? record?.matches ?? []).map((m) => m.offset),
+          message: err.message,
+        });
       }
     }
   }
   return out;
+}
+
+export interface RebaseChange {
+  specId: string;
+  patchId: string;
+  status: DiagnosisStatus;
+  leaf?: string;
+  selector?: { kind: string; value: string };
+  message: string;
+}
+
+export function rebaseDiff(
+  catalog: CatalogV2,
+  results: readonly Diagnosis[],
+): { changes: RebaseChange[] } {
+  const selectorByKey = new Map<string, { kind: string; value: string }>();
+  for (const spec of catalog.specs) {
+    for (const target of spec.targets) {
+      for (const patch of target.patches) {
+        selectorByKey.set(`${spec.id}#${patch.id}`, target.selector);
+      }
+    }
+  }
+  return {
+    changes: results
+      .filter((d) => d.status !== "MATCH")
+      .map((d) => ({
+        specId: d.specId,
+        patchId: d.patchId,
+        status: d.status,
+        leaf: d.leaf,
+        selector: selectorByKey.get(`${d.specId}#${d.patchId}`),
+        message: d.message,
+      })),
+  };
 }
