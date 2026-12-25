@@ -26,6 +26,7 @@ const (
 	KindMemberExpr
 	KindNameExpr
 	KindIntLit
+	KindFloatLit
 	KindStringLit
 	KindBoolLit
 	KindNilLit
@@ -77,6 +78,8 @@ func (k Kind) String() string {
 		return "NameExpr"
 	case KindIntLit:
 		return "IntLit"
+	case KindFloatLit:
+		return "FloatLit"
 	case KindStringLit:
 		return "StringLit"
 	case KindBoolLit:
@@ -288,6 +291,13 @@ type IntLit struct {
 }
 
 func (*IntLit) exprNode() {}
+
+type FloatLit struct {
+	base
+	Value string
+	TypeID TypeID
+}
+func (*FloatLit) exprNode() {}
 
 // StringLit is a string literal.
 type StringLit struct {

@@ -153,7 +153,28 @@ func (l *Lexer) scanInt() Token {
 		}
 		l.advance(ch, size)
 	}
-	return Token{Kind: TokInt, Text: l.input[start:l.pos], Pos: startPos}
+	kind := TokInt
+	// float: digits '.' digits
+	if l.pos < len(l.input) {
+		ch, size := l.peek()
+		if ch == '.' {
+			// lookahead: only consume if next is digit (avoid member access cases)
+			nextPos := l.pos + size
+			if nextPos < len(l.input) {
+				nr, _ := utf8.DecodeRuneInString(l.input[nextPos:])
+				if unicode.IsDigit(nr) {
+					l.advance(ch, size)
+					kind = TokFloat
+					for l.pos < len(l.input) {
+						c2, s2 := l.peek()
+						if !unicode.IsDigit(c2) { break }
+						l.advance(c2, s2)
+					}
+				}
+			}
+		}
+	}
+	return Token{Kind: kind, Text: l.input[start:l.pos], Pos: startPos}
 }
 
 func (l *Lexer) scanString() Token {

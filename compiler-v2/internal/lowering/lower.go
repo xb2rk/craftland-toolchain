@@ -316,6 +316,14 @@ func (l *lowerer) lowerExpr(e ir.Expr) ir.Value {
 		}
 		return ir.Value{Kind: ir.ValueInt, Int: v}
 
+	case *ir.FloatLit:
+		var v float64
+		_, err := fmt.Sscanf(n.Value, "%f", &v)
+		if err != nil {
+			l.errorf(n.Span, diag.CodeParseError, "invalid float literal %q", n.Value)
+		}
+		return ir.Value{Kind: ir.ValueFloat, Float: v}
+
 	case *ir.BoolLit:
 		return ir.Value{Kind: ir.ValueBool, Bool: n.Value}
 

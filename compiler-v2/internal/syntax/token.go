@@ -13,6 +13,7 @@ const (
 
 	TokIdent
 	TokInt
+	TokFloat
 	TokString
 
 	TokLBrace // {
@@ -67,6 +68,8 @@ func (k TokenKind) String() string {
 		return "ident"
 	case TokInt:
 		return "int"
+	case TokFloat:
+		return "float"
 	case TokString:
 		return "string"
 	case TokLBrace:

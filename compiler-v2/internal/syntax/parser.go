@@ -513,6 +513,12 @@ func (p *Parser) parsePrimary() ir.Expr {
 		n.Kind = ir.KindIntLit
 		n.Span = tok.Pos
 		return n
+	case TokFloat:
+		p.advance()
+		n := &ir.FloatLit{Value: tok.Text}
+		n.Kind = ir.KindFloatLit
+		n.Span = tok.Pos
+		return n
 	case TokString:
 		p.advance()
 		n := &ir.StringLit{Value: tok.Text}

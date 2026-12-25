@@ -101,6 +101,7 @@ type Resolver struct {
 	typeString ir.TypeID
 	typeVoid   ir.TypeID
 	typeObject ir.TypeID
+	typeFloat  ir.TypeID
 }
 
 type scope struct {
@@ -158,6 +159,7 @@ func (r *Resolver) initBuiltins() {
 	r.typeString = r.declareBuiltinType("string")
 	r.typeVoid = r.declareBuiltinType("void")
 	r.typeObject = r.declareBuiltinType("object")
+	r.typeFloat = r.declareBuiltinType("float")
 }
 
 func (r *Resolver) declareBuiltinType(name string) ir.TypeID {
@@ -361,6 +363,9 @@ func (r *Resolver) resolveExpr(e ir.Expr) ir.TypeID {
 
 	case *ir.IntLit:
 		n.TypeID = r.typeInt
+		return n.TypeID
+	case *ir.FloatLit:
+		n.TypeID = r.typeFloat
 		return n.TypeID
 	case *ir.StringLit:
 		n.TypeID = r.typeString

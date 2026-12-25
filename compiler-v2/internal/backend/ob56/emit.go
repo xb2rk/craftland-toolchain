@@ -300,6 +300,10 @@ func (e *Emitter) buildOperand(v ir.Value, graphName, fnName string, fieldSpan m
 		pm := compwire.NewMsg("VarValue")
 		pm.SetVar(5, uint64(v.Int))
 		return pm
+	case ir.ValueFloat:
+		pm := compwire.NewMsg("VarValue")
+		pm.SetF32(6, float32(v.Float)) // DEBT: confirm stock float wire (f32 vs f64) via REA
+		return pm
 	case ir.ValueBool:
 		pm := compwire.NewMsg("VarValue")
 		if v.Bool { pm.SetVar(4, 1) } else { pm.SetVar(4, 0) }
@@ -350,11 +354,17 @@ func (e *Emitter) buildValueExpr(graphName, fnName string, v ir.Value, fieldSpan
 		m.Fields[4] = append(m.Fields[4], compwire.M(ps))
 		return m
 	case ir.ValueInt:
-		// literal encoded as a plain VarValue int carrier (used in some contexts)
 		m := compwire.NewMsg("FuncCaller")
 		m.SetStr(2, "Literal")
 		pm := compwire.NewMsg("VarValue")
 		pm.SetVar(5, uint64(v.Int))
+		m.Fields[4] = append(m.Fields[4], compwire.M(pm))
+		return m
+	case ir.ValueFloat:
+		m := compwire.NewMsg("FuncCaller")
+		m.SetStr(2, "Literal")
+		pm := compwire.NewMsg("VarValue")
+		pm.SetF32(6, float32(v.Float)) // DEBT
 		m.Fields[4] = append(m.Fields[4], compwire.M(pm))
 		return m
 	case ir.ValueCall:
@@ -633,6 +643,8 @@ func buildVarValue(v ir.Value, typeID uint64) *compwire.Msg {
 	switch v.Kind {
 	case ir.ValueInt:
 		m.SetVar(5, uint64(v.Int))
+	case ir.ValueFloat:
+		m.SetF32(6, float32(v.Float)) // DEBT
 	case ir.ValueBool:
 		if v.Bool {
 			m.SetVar(4, 1)

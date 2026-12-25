@@ -53,6 +53,7 @@ type ValueKind uint8
 const (
 	ValueNone ValueKind = iota
 	ValueInt
+	ValueFloat
 	ValueBool
 	ValueString
 	ValueNameRef // reference to a slot/symbol by name+slot (resolved)
@@ -101,6 +102,7 @@ type CallTarget struct {
 type Value struct {
 	Kind    ValueKind
 	Int     int64
+	Float   float64
 	Bool    bool
 	String  string
 	RefSlot SlotID
