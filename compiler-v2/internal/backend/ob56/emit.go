@@ -534,10 +534,27 @@ func (e *Emitter) buildSimpleStmt(span, name string, op uint64) *compwire.Msg {
 	return m
 }
 
-func (e *Emitter) buildCodeBlock(graphName, fnName string, body []ir.Instr, fieldSpan map[ir.SlotID]string, localSpan map[ir.SlotID]string) *compwire.Msg {
+func exprLeftSpan(v ir.Value, localSpan map[ir.SlotID]string) string {
+	switch v.Kind {
+	case ir.ValueNameRef:
+		// stock uses the use-site span (e.g. condition left operand) for CodeBlock f1.
+		return v.Span
+	case ir.ValueBinary:
+		if v.Binary != nil { return exprLeftSpan(v.Binary.Left, localSpan) }
+	case ir.ValueUnary:
+		if v.Unary != nil { return exprLeftSpan(v.Unary.X, localSpan) }
+	}
+	return v.Span
+}
+
+func (e *Emitter) buildCodeBlock(graphName, fnName string, body []ir.Instr, fieldSpan map[ir.SlotID]string, localSpan map[ir.SlotID]string, span string) *compwire.Msg {
 	b := compwire.NewMsg("FuncCaller")
+	if span != "" { b.SetStr(1, span) }
 	b.SetStr(2, "CodeBlock")
 	b.SetVar(3, OpCodeBlock)
+	marker := compwire.NewMsg("VarValue")
+	marker.SetVar(1, 1)
+	b.Fields[4] = append(b.Fields[4], compwire.M(marker))
 	for _, ins := range body {
 		switch n := ins.(type) {
 		case *ir.ReturnInstr:
@@ -577,10 +594,14 @@ func (e *Emitter) buildIf(graphName, fnName string, n *ir.IfInstr, fieldSpan map
 	m.SetVar(3, OpProcessCtlIf)
 	cond := e.buildOperand(n.Cond, graphName, fnName, fieldSpan, localSpan)
 	m.Fields[4] = append(m.Fields[4], compwire.M(cond))
-	thenB := e.buildCodeBlock(graphName, fnName, n.Then, fieldSpan, localSpan)
+	blockSpan := exprLeftSpan(n.Cond, localSpan)
+	if blockSpan == "" { blockSpan = n.Span }
+	thenB := e.buildCodeBlock(graphName, fnName, n.Then, fieldSpan, localSpan, blockSpan)
 	m.Fields[5] = append(m.Fields[5], compwire.M(thenB))
 	if len(n.Else) > 0 {
-		elseB := e.buildCodeBlock(graphName, fnName, n.Else, fieldSpan, localSpan)
+		elseSpan := exprLeftSpan(n.Cond, localSpan)
+		if elseSpan == "" { elseSpan = n.Span }
+		elseB := e.buildCodeBlock(graphName, fnName, n.Else, fieldSpan, localSpan, elseSpan)
 		m.Fields[5] = append(m.Fields[5], compwire.M(elseB))
 	}
 	m.SetVar(9, RetSub)
@@ -594,7 +615,9 @@ func (e *Emitter) buildWhile(graphName, fnName string, n *ir.WhileInstr, fieldSp
 	m.SetVar(3, OpProcessCtlWhile)
 	cond := e.buildOperand(n.Cond, graphName, fnName, fieldSpan, localSpan)
 	m.Fields[4] = append(m.Fields[4], compwire.M(cond))
-	body := e.buildCodeBlock(graphName, fnName, n.Body, fieldSpan, localSpan)
+	blockSpan := exprLeftSpan(n.Cond, localSpan)
+	if blockSpan == "" { blockSpan = n.Span }
+	body := e.buildCodeBlock(graphName, fnName, n.Body, fieldSpan, localSpan, blockSpan)
 	m.Fields[5] = append(m.Fields[5], compwire.M(body))
 	m.SetVar(9, RetSub)
 	return m
