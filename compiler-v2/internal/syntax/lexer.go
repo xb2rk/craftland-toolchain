@@ -79,6 +79,10 @@ func (l *Lexer) Next() Token {
 		return Token{Kind: TokMinus, Text: "-", Pos: startPos}
 	case '*':
 		return Token{Kind: TokStar, Text: "*", Pos: startPos}
+	case '|':
+		return Token{Kind: TokPipe, Text: "|", Pos: startPos}
+	case '&':
+		return Token{Kind: TokAmp, Text: "&", Pos: startPos}
 	case '=':
 		if l.match('=') {
 			return Token{Kind: TokEqEq, Text: "==", Pos: startPos}

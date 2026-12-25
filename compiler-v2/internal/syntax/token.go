@@ -36,6 +36,8 @@ const (
 	TokPlus   // +
 	TokMinus  // -
 	TokStar   // *
+	TokPipe   // |
+	TokAmp    // &
 
 	// Keywords. Keeping them as distinct kinds makes the parser readable and
 	// avoids string comparisons in hot paths.
@@ -115,6 +117,10 @@ func (k TokenKind) String() string {
 		return "-"
 	case TokStar:
 		return "*"
+	case TokPipe:
+		return "|"
+	case TokAmp:
+		return "&"
 	case TokImport:
 		return "import"
 	case TokAs:
