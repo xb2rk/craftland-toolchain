@@ -25,8 +25,8 @@ go run ./tools/cmd/crafttool version
 
 ### verify làm gì
 
-1. Kiểm publish-label selection (`asar/specs/active.json` phải chứa `publish-route`).
-2. ASAR gates (cần `asar/dist` đã build — `npm --prefix asar run build`): `specs validate` toàn catalog (schema strict: unknown keys, risk enum, tên file khớp id, enforce retiredReason/retiredDate, toàn vẹn selection gồm đóng kín `dependsOn` và bắt buộc `publish-route`), đối chiếu freshness của `SPEC-INVENTORY.md` đã commit, và `loader gen-spec --check`. CI còn chạy thêm toàn bộ test suite asar (`npm --prefix asar test`).
+1. Kiểm publish-label selection (`asar/v2/catalog/catalog.json` field `selection` phải chứa `publish-route`).
+2. ASAR gates (cần `asar/v2/dist` đã build — `npm --prefix asar/v2 run build`): `catalog validate` toàn catalog (Zod schema strict: unknown keys, risk enum, enforce retiredReason/retiredDate, đóng kín `dependsOn`, bắt buộc `publish-route`). CI còn chạy thêm toàn bộ test suite asar-v2 (`npm --prefix asar/v2 test`).
 3. `gofmt -l` trên các module trong `go.work` → warning nếu có file chưa format.
 4. Với mỗi module: `go vet ./...` rồi `go test ./...`.
 5. Kiểm prettier đã cài rồi `npm run format:check` (trừ `--skip-format`).
@@ -59,7 +59,7 @@ Flags: `-StudioDir`, `-SlotDir` (advanced compiler slot override), `-SkipCompile
 ### Behavior
 
 - **Compiler**: delegated to `crafttool install/uninstall`.
-  - `install` backs up stock slot binaries once as `*.real.exe` (`fccompile_external.exe`, `fccompile.exe`, `fccompile_external_OB56.exe`) then swaps in the built compiler. Existing backup means "already installed" (no re-backup of wrapper). Guard fail-closed: install (và `verify`) từ chối khi `asar/specs/active.json` thiếu spec `publish-route` — spec gắn nhãn `FCC_BUILD_KIND` để wrapper route Build/Publish về stock-direct; truyền `--allow-unlabeled-publish` để bỏ qua có chủ đích.
+  - `install` backs up stock slot binaries once as `*.real.exe` (`fccompile_external.exe`, `fccompile.exe`, `fccompile_external_OB56.exe`) then swaps in the built compiler. Existing backup means "already installed" (no re-backup of wrapper). Guard fail-closed: install (và `verify`) từ chối khi `asar/v2/catalog/catalog.json` (field `selection`) thiếu spec `publish-route` — spec gắn nhãn `FCC_BUILD_KIND` để wrapper route Build/Publish về stock-direct; truyền `--allow-unlabeled-publish` để bỏ qua có chủ đích.
   - `uninstall` restores `*.real.exe` backups.
 - **app.asar**: hash-guarded, stock source of truth is `tools/stock-hashes.json` (`appAsar.sha256`).
   - `install` requires a trusted stock backup (`resources\app.real.asar`) with matching SHA256.

@@ -13,10 +13,7 @@ import { buildSyntheticAsar, syntheticFiles } from "./support/synthetic";
 function setup(content: string) {
   const dir = mkdtempSync(join(tmpdir(), "v2gate-"));
   const path = join(dir, "stock.asar");
-  writeFileSync(
-    path,
-    buildSyntheticAsar(syntheticFiles({ "js/editorview.abcd1234.js": content })),
-  );
+  writeFileSync(path, buildSyntheticAsar(syntheticFiles({ "js/editorview.abcd1234.js": content })));
   return openStock(path);
 }
 
@@ -37,7 +34,10 @@ function catalogWith(spec: SpecV2, dispositions: CatalogV2["dispositions"] = [])
               risk: "medium" as const,
               status: "production" as const,
               targets: [
-                { selector: { kind: "entry" as const, value: "editorview" }, patches: [{ id: "x", find: "zzz", replace: "q" }] },
+                {
+                  selector: { kind: "entry" as const, value: "editorview" },
+                  patches: [{ id: "x", find: "zzz", replace: "q" }],
+                },
               ],
             },
           ]),
@@ -64,7 +64,10 @@ test("syntax:valid invariant fails on broken patched JS", () => {
   const spec = specWith("hello();", "hello(;", ["syntax:valid"]);
   const res = applyCatalog(idx, [spec]);
   const problems = evaluateGates(catalogWith(spec), idx, res, [spec]);
-  assert.ok(problems.some((p) => p.code === "SYNTAX"), JSON.stringify(problems));
+  assert.ok(
+    problems.some((p) => p.code === "SYNTAX"),
+    JSON.stringify(problems),
+  );
 });
 
 test("assertContains invariant passes and fails appropriately", () => {
@@ -72,7 +75,8 @@ test("assertContains invariant passes and fails appropriately", () => {
   const okSpec = specWith("hello();", "hello();__fcMarker=1;", ["assertContains:__fcMarker"]);
   const okRes = applyCatalog(idx, [okSpec]);
   assert.equal(
-    evaluateGates(catalogWith(okSpec), idx, okRes, [okSpec]).filter((p) => p.code === "INVARIANT").length,
+    evaluateGates(catalogWith(okSpec), idx, okRes, [okSpec]).filter((p) => p.code === "INVARIANT")
+      .length,
     0,
   );
   const badSpec = specWith("hello();", "hello();", ["assertContains:__fcMarker"]);
@@ -91,7 +95,8 @@ test("publishLabelChain invariant requires FCC_BUILD_KIND chain literals", () =>
   );
   const goodRes = applyCatalog(idx, [good]);
   assert.equal(
-    evaluateGates(catalogWith(good), idx, goodRes, [good]).filter((p) => p.code === "INVARIANT").length,
+    evaluateGates(catalogWith(good), idx, goodRes, [good]).filter((p) => p.code === "INVARIANT")
+      .length,
     0,
   );
   const bad = specWith("compile();", "compile();", ["publishLabelChain"]);
@@ -109,10 +114,18 @@ test("expired disposition on old baseline does not suppress duplicate on new bas
   const res = applyCatalog(idx, [spec]);
   assert.equal(res.errors[0]!.code, "DUPLICATE_ANCHOR");
   const expired = catalogWith(spec, [
-    { baselineId: "oldbaseline00000", kind: "anchor-duplicate", specId: "publish-route", patchId: "p" },
+    {
+      baselineId: "oldbaseline00000",
+      kind: "anchor-duplicate",
+      specId: "publish-route",
+      patchId: "p",
+    },
   ]);
   const problems = evaluateGates(expired, idx, res, [spec]);
-  assert.ok(problems.some((p) => p.code === "EXPIRED_DISPOSITION"), JSON.stringify(problems));
+  assert.ok(
+    problems.some((p) => p.code === "EXPIRED_DISPOSITION"),
+    JSON.stringify(problems),
+  );
   const current = catalogWith(spec, [
     { baselineId: idx.baselineId, kind: "anchor-duplicate", specId: "publish-route", patchId: "p" },
   ]);

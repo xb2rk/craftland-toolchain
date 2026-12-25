@@ -4,6 +4,10 @@ Mọi thay đổi đáng chú ý được ghi ở đây. Định dạng tham kh�
 
 ## [Unreleased] - 2026-12-18
 
+### Changed
+
+- ASAR toolchain tách `asar/v1` (đóng băng, oracle parity trên stock `1.20.4813431`) và `asar/v2` (engine/catalog mới trên stock đóng băng `1.20.4825069`, SHA256 `32d0f0d4…`): catalog duy nhất Zod-validated (`asar/v2/catalog/catalog.json`) với baseline pin, semantic target (`entry:` qua HTML script src, `chunk:` qua webpack runtime map, `leafPrefix:`), anchor engine `oxc-parser` + `magic-string` (template `$vN` giữ identifier minified, duplicate fail-closed kèm mọi vị trí, scope theo method/marker), variants theo capability cho drift thật (`publish-route` compile chain, `expandOnHover` numeric, gameview entry v2) kèm invariant `publishLabelChain`, một pipeline gate/report thống nhất (`diagnose`/`rebase`/`build --strict`). Loader bootstrap resolve entry từ HTML thay vì hardcode webpack module ID. Parity: v2 build trên stock cũ byte-identical với candidate active của v1 (`7e5dd798…`). `crafttool verify`/CI/`install` chuyển sang `asar/v2`; `tools/stock-hashes.json` pin stock mới.
+
 ### Fixed
 
 - Siết schema + selection integrity cho catalog spec: `parseSpec` từ chối khóa lạ (top-level, file entry, replacement, replace_file) và `risk` ngoài {low, medium, high}; `validateSpecs` kiểm tra tên file khớp `id` cùng tính toàn vẹn của `active.json` (id tồn tại/không trùng, đóng kín `dependsOn`, catalog có `publish-route` thì selection bắt buộc chứa nó); `specs stage` (đường `install:asar`) áp cùng kiểm tra qua `validateCatalog` nên candidate build từ selection thiếu nhãn publish bị chặn từ khâu stage. CI chạy thêm toàn bộ test suite asar; `crafttool verify` thêm gate `loader gen-spec --check`. Wrapper route `FCC_BUILD_KIND=build` thành `stock-direct` với reason `build-direct` (trước đây rơi vào nhánh unsupported); dev CLI cảnh báo khi dùng `-kind publish` (kind chỉ vào identity, vẫn emit bằng backend mới). `Get-FileSha256Lower` trong `studio-common.ps1` có fallback .NET khi `Get-FileHash` lỗi.

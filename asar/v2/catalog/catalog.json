@@ -100,9 +100,7 @@
           ]
         }
       ],
-      "invariants": [
-        "syntax:valid"
-      ]
+      "invariants": ["syntax:valid"]
     },
     {
       "id": "loader-protocol-hook",
@@ -185,9 +183,7 @@
       "title": "Wire cancelObject into Run/Build/AddClients loading progress (kill still via stock CancelBuild flag + fc-killswitch when present).",
       "risk": "medium",
       "status": "production",
-      "dependsOn": [
-        "ui-fc-killswitch"
-      ],
+      "dependsOn": ["ui-fc-killswitch"],
       "targets": [
         {
           "selector": {
@@ -1290,9 +1286,7 @@
       "description": "Rewrites the random stock EditorGen resource-enum IDs into deterministic hash-derived IDs so repeated Studio regenerations produce a stable EditorGen identity (required for L3 cache hits to survive a regen). Collects static/key resource registrations at their producers and rewrites only the generated ID values; any inconsistency bails out to stock generation. Mode-gated: stabilization is OFF for publish/build compiles (fcMode publish/build keeps stock random generation so published builds stay stock-most) and ON for preview/editor/contextless compiles. Depends on publish-route for the fcMode parameter threaded into GenerateEditorLib. Set FCC_TRACE_EDITORGEN=true for HUD enum diagnostics in the editor console.",
       "risk": "medium",
       "status": "production",
-      "dependsOn": [
-        "publish-route"
-      ],
+      "dependsOn": ["publish-route"],
       "targets": [
         {
           "selector": {
@@ -1393,9 +1387,7 @@
       "description": "Owns the whole publish-label chain. Computes fcBuildMode in chunk:2650 (publish when k||f, build for prebuild, else preview) and threads it as a trailing fcMode parameter through Export -> CompileForBuild -> runCompile -> runCompileInternal -> CompileInternal (OB56 already threads a second argument; Compile's third argument forwards as fcMode when it is a string; a string t no longer skips the dirty-words restore and becomes fcMode when fcMode is still 'editor'). Labels the ExportPackage progress compile as build, threads fcMode into GenerateEditorLib(fcMode) at the CompileInternal call site, and forwards it as FCC_BUILD_KIND (plus FCC_EDITORGEN_READY and optional FCC_TRACE_ID) in the compiler spawn env. The slot wrapper routes publish/build to stock-direct ONLY when this label arrives; without this spec every Studio compile looks like preview to the wrapper and Publish is served by the new emitter.",
       "risk": "medium",
       "status": "production",
-      "dependsOn": [
-        "ui-fc-killswitch"
-      ],
+      "dependsOn": ["ui-fc-killswitch"],
       "targets": [
         {
           "selector": {
@@ -1521,10 +1513,7 @@
           ]
         }
       ],
-      "invariants": [
-        "publishLabelChain",
-        "syntax:valid"
-      ]
+      "invariants": ["publishLabelChain", "syntax:valid"]
     },
     {
       "id": "io-load-yields",

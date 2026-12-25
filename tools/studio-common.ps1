@@ -218,9 +218,8 @@ function Invoke-AsarInstall([string]$RepoRoot, [string]$Studio, [bool]$Apply) {
   Assert-Command "node"
   Assert-Command "npm"
 
-  $asarDir = Join-Path $RepoRoot "asar"
+  $asarDir = Join-Path (Join-Path $RepoRoot "asar") "v2"
   $distDir = Join-Path $RepoRoot "dist"
-  $specsOut = Join-Path $distDir "_specs"
   $candidate = Join-Path $distDir "app.patched.asar"
 
   $resolved = Resolve-StockAsarBackup -RepoRoot $RepoRoot -Studio $Studio
@@ -238,7 +237,7 @@ function Invoke-AsarInstall([string]$RepoRoot, [string]$Studio, [bool]$Apply) {
   # before it ever reads package.json#allowScripts. `npm run install:studio`
   # leaks the user config value as npm_config_allow_scripts into this process,
   # so drop it for child npm processes. The project policy itself lives in
-  # asar/package.json#allowScripts (both deps false: no lifecycle scripts).
+  # asar/v2/package.json#allowScripts (all deps false: no lifecycle scripts).
   Remove-Item Env:npm_config_allow_scripts -ErrorAction SilentlyContinue
 
   if (-not (Test-Path -LiteralPath (Join-Path $asarDir "node_modules"))) {
@@ -249,8 +248,7 @@ function Invoke-AsarInstall([string]$RepoRoot, [string]$Studio, [bool]$Apply) {
   }
 
   Invoke-Native "npm" @("run", "build") $asarDir
-  Invoke-Native "node" @("dist/src/cli.js", "specs", "stage", "--specs", "specs", "--out", $specsOut) $asarDir
-  Invoke-Native "node" @("dist/src/cli.js", "build", "--stock", $stock, "--specs", $specsOut, "--out", $candidate, "--strict-anchors", "--strict-dupes", "--strict-signatures") $asarDir
+  Invoke-Native "node" @("dist/src/cli.js", "build", "--stock", $stock, "--catalog", "catalog", "--out", $candidate, "--strict") $asarDir
 
   if (-not (Test-Path -LiteralPath $candidate)) {
     Fail $script:ToolchainExit.General "Expected candidate was not produced: $candidate"

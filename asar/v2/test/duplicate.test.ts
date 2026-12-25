@@ -14,9 +14,7 @@ function openDup() {
   const path = join(dir, "stock.asar");
   writeFileSync(
     path,
-    buildSyntheticAsar(
-      syntheticFiles({ "js/editorview.abcd1234.js": "dup();dup();" }),
-    ),
+    buildSyntheticAsar(syntheticFiles({ "js/editorview.abcd1234.js": "dup();dup();" })),
   );
   return openStock(path);
 }

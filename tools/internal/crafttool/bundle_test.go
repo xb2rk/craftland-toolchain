@@ -135,21 +135,21 @@ func TestVerifyChecksumsInDir(t *testing.T) {
 func TestCheckPublishLabelSelection(t *testing.T) {
 	writeActive := func(t *testing.T, root, body string) {
 		t.Helper()
-		dir := filepath.Join(root, "asar", "specs")
+		dir := filepath.Join(root, "asar", "v2", "catalog")
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(dir, "active.json"), []byte(body), 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, "catalog.json"), []byte(body), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
 	root := t.TempDir()
-	writeActive(t, root, `{"selected":["editorgen-stable-ids"]}`)
+	writeActive(t, root, `{"selection":["editorgen-stable-ids"]}`)
 	err := checkPublishLabelSelection(root)
 	if err == nil || !strings.Contains(err.Error(), "publish-route") {
 		t.Fatalf("selection without publish-route must fail closed naming the spec, got %v", err)
 	}
-	writeActive(t, root, `{"selected":["editorgen-stable-ids","publish-route"]}`)
+	writeActive(t, root, `{"selection":["editorgen-stable-ids","publish-route"]}`)
 	if err := checkPublishLabelSelection(root); err != nil {
 		t.Fatalf("selection with publish-route should pass, got %v", err)
 	}

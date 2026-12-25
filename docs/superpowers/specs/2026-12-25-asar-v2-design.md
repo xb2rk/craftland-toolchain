@@ -77,6 +77,7 @@ asar/
 `catalog.json` top level: `{ schemaVersion: 2, baselines, selection: string[], denyList: string[], specs: SpecV2[], dispositions: Disposition[] }`.
 
 `SpecV2`:
+
 - `id`, `title`, `description?`, `risk: "low"|"medium"|"high"`, `status: "production"|"trial"|"probe"|"retired"`, `dependsOn?`, `conflictsWith?`, `retiredReason?`, `retiredDate?`.
 - `targets: TargetV2[]` — discriminated union on `selector`: `entry:<html stem>`, `chunk:<id>`, `symbol:<marker>`, `literal:<leaf path>`, `module:<logical name>`.
 - `patches: PatchV2[]`:
@@ -114,9 +115,9 @@ Replace `crafttool.go` `checkAsarGates` and `.github/workflows/verify.yml` with 
 
 ## Risks and Mitigations
 
-| Risk | Mitigation |
-|---|---|
-| Template over-match on minified code | Unique target leaf + symbolic/AST scope + exactly-one gate + post-patch invariants; numeric offsets in report only. |
-| `publish-route` upstream compile-chain refactor cannot be auto-migrated | Hand-port with capability variant and AST `publishLabelChain` proof; human review required in `rebase`. |
-| `oxc-parser` native binding on CI | Pinned version `@oxc-parser/binding-win32-x64` / linux via npm optionalDependencies; Node 24 on `windows-latest` CI. |
-| Big-bang migration scope exceeds time | Active 26 specs are the gate; perf/trial group explicitly optional and archived with evidence if deferred. |
+| Risk                                                                    | Mitigation                                                                                                           |
+| ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Template over-match on minified code                                    | Unique target leaf + symbolic/AST scope + exactly-one gate + post-patch invariants; numeric offsets in report only.  |
+| `publish-route` upstream compile-chain refactor cannot be auto-migrated | Hand-port with capability variant and AST `publishLabelChain` proof; human review required in `rebase`.              |
+| `oxc-parser` native binding on CI                                       | Pinned version `@oxc-parser/binding-win32-x64` / linux via npm optionalDependencies; Node 24 on `windows-latest` CI. |
+| Big-bang migration scope exceeds time                                   | Active 26 specs are the gate; perf/trial group explicitly optional and archived with evidence if deferred.           |

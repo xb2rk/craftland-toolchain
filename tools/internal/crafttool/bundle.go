@@ -251,18 +251,18 @@ func defaultSlotDir() string {
 const publishLabelSpec = "publish-route"
 
 func checkPublishLabelSelection(root string) error {
-	path := filepath.Join(root, "asar", "specs", "active.json")
+	path := filepath.Join(root, "asar", "v2", "catalog", "catalog.json")
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return fmt.Errorf("publish label guard: cannot read %s: %w", path, err)
 	}
 	var selection struct {
-		Selected []string `json:"selected"`
+		Selection []string `json:"selection"`
 	}
 	if err := json.Unmarshal(raw, &selection); err != nil {
 		return fmt.Errorf("publish label guard: cannot parse %s: %w", path, err)
 	}
-	for _, id := range selection.Selected {
+	for _, id := range selection.Selection {
 		if id == publishLabelSpec {
 			return nil
 		}
