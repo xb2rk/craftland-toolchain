@@ -20,3 +20,8 @@
 - LoadSymbolFile (init seed from UIDSeed; clamp to floor)
 
 Observation: only type/prop/decl sites visible by name; no graph-func/local name found, but 46-ID gap between MyInt(100484) and Widget(100531) in mini oracle indicates additional GenCustomUID allocations occur during graph compilation (order/file-discovery dependent). Full port requires mapping all DAT_00f384c8 increment sites.
+
+## Live stock cases (same oracle, 2026-06)
+- alias_comp (Alias.fcc+Comp.fcc only): MyInt=100416, Widget=100515, Value=100516, Label=100517.
+- all (Alias.fcc+Comp.fcc+Lib.fcg+Main.fcg+Uses.fcg): MyInt=100484, Widget=100531, Value=100532, Label=100533.
+- Delta shows graph compilation consumes GenCustomUID IDs globally (order-dependent). Full byte parity requires porting all graph/node GenCustomUID sites in stock order.
