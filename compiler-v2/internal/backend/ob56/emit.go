@@ -215,6 +215,9 @@ func (e *Emitter) buildReturn(graphName, fnName string, r *ir.ReturnInstr, field
 		pm := e.buildOperand(*r.Value, graphName, fnName, fieldSpan, localSpan)
 		m.Fields[4] = append(m.Fields[4], compwire.M(pm))
 	}
+	if e.ResolveStorageType != nil {
+		if id, ok := e.ResolveStorageType(fnName+":return_node"); ok { m.SetVar(9, id) }
+	}
 	return m
 }
 
