@@ -1,24 +1,85 @@
 package main
 
 import (
+	"flag"
 	"fmt"
 	"os"
+	"path/filepath"
+	"sort"
 
 	"craftland/compiler-v2/internal/driver"
+	"craftland/compiler-v2/internal/model"
 )
 
 func main() {
-	// M0 stub: the value here is that the command compiles and the driver/session
-	// boundary is wired. Real flag parsing and the compile pipeline land in M1-M3.
-	s := driver.New(driver.Options{})
-	result := s.Run()
+	var (
+		outDir  string
+		workers int
+		schema  string
+	)
+	flag.StringVar(&outDir, "out", "", "output directory for emitted artifacts")
+	flag.IntVar(&workers, "workers", 0, "parallel workers (0 = NumCPU)")
+	flag.StringVar(&schema, "schema", "synthetic-ob56-m2", "schema registry name (M3: synthetic-ob56-m2)")
+	flag.Parse()
 
-	if result.Diagnostics.HasError() {
-		for _, d := range result.Diagnostics {
+	files := flag.Args()
+	if len(files) == 0 {
+		fmt.Fprintln(os.Stderr, "fccompiler-v2: no input .fcg files")
+		os.Exit(2)
+	}
+
+	reg, err := selectSchema(schema)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "fccompiler-v2:", err)
+		os.Exit(2)
+	}
+
+	// Stable input order regardless of shell glob/order.
+	sort.Strings(files)
+
+	s := driver.New(driver.Options{Workers: workers, Schema: reg})
+	for _, name := range files {
+		b, err := os.ReadFile(name)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "fccompiler-v2:", err)
+			os.Exit(1)
+		}
+		s.AddSource(filepath.Base(name), b)
+	}
+
+	res := s.Run()
+	if res.Diagnostics.HasError() {
+		for _, d := range res.Diagnostics {
 			fmt.Fprintln(os.Stderr, d.Error())
 		}
 		os.Exit(1)
 	}
 
-	fmt.Println("fccompiler-v2: M0 scaffold ok (no pipeline stages wired yet)")
+	if outDir == "" {
+		// No -out: just report success (useful for smoke checks).
+		fmt.Printf("fccompiler-v2: ok (%d artifact(s))\n", len(res.Artifacts))
+		return
+	}
+
+	if err := os.MkdirAll(outDir, 0o755); err != nil {
+		fmt.Fprintln(os.Stderr, "fccompiler-v2:", err)
+		os.Exit(1)
+	}
+	for _, a := range res.Artifacts {
+		path := filepath.Join(outDir, a.Name)
+		if err := os.WriteFile(path, a.Bytes, 0o644); err != nil {
+			fmt.Fprintln(os.Stderr, "fccompiler-v2:", err)
+			os.Exit(1)
+		}
+	}
+	fmt.Printf("fccompiler-v2: wrote %d artifact(s) to %s\n", len(res.Artifacts), outDir)
+}
+
+func selectSchema(name string) (model.SchemaRegistry, error) {
+	switch name {
+	case "synthetic-ob56-m2", "":
+		return model.SyntheticOB56Registry{}, nil
+	default:
+		return nil, fmt.Errorf("unknown schema %q (supported: synthetic-ob56-m2)", name)
+	}
 }

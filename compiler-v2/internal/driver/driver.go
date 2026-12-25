@@ -1,26 +1,52 @@
 package driver
 
 import (
+	"runtime"
+	"sort"
+	"sync"
+
+	"craftland/compiler-v2/internal/backend/ob56"
+	"craftland/compiler-v2/internal/cache"
 	"craftland/compiler-v2/internal/diag"
+	"craftland/compiler-v2/internal/ir"
+	"craftland/compiler-v2/internal/lowering"
+	"craftland/compiler-v2/internal/model"
+	"craftland/compiler-v2/internal/sema"
 	"craftland/compiler-v2/internal/source"
+	"craftland/compiler-v2/internal/syntax"
+	"craftland/compiler-v2/internal/validate"
 )
 
 // Options configures one compilation session.
 // It is a data value (not flags/env) so the driver stays deterministic and
 // testable; CLI/env parsing lives at the edge (cmd/).
 type Options struct {
-	// Emit is reserved for M2+; M0 only proves the pipeline wiring compiles.
-	Emit bool
+	// Workers controls parallelism. <=0 means runtime.NumCPU().
+	Workers int
+
+	// Schema selects the emit schema registry. Nil means the synthetic M2 schema.
+	Schema model.SchemaRegistry
+
+	// Cache enables content-addressed L1/L2 caching when non-nil.
+	Cache *cache.Memory
+}
+
+// Artifact is one emitted output.
+type Artifact struct {
+	Name  string
+	Bytes []byte
 }
 
 // Result is the observable outcome of a session.
 // Keeping it structured (not just files on disk) lets tests assert on the
 // result without scraping the filesystem.
 type Result struct {
+	Artifacts   []Artifact
 	Diagnostics diag.Diagnostics
 }
 
-// Session orchestrates a single compilation: load -> parse -> sema -> lower -> emit -> verify.
+// Session orchestrates a single compilation:
+// load(snapshot) -> parse -> sema -> lower -> emit -> verify.
 //
 // Why a session object: it owns the shared immutable snapshots (sources, model,
 // cache handles) so we read once and reuse, and it gives one place to enforce
@@ -32,14 +58,197 @@ type Session struct {
 
 // New builds a session with an empty source set.
 func New(opts Options) *Session {
+	if opts.Workers <= 0 {
+		opts.Workers = runtime.NumCPU()
+	}
+	if opts.Schema == nil {
+		opts.Schema = model.SyntheticOB56Registry{}
+	}
 	return &Session{
 		Files:   &source.FileSet{},
 		Options: opts,
 	}
 }
 
-// Run executes the pipeline. M0 returns an empty result; real stages land in
-// M1-M3 behind the interfaces defined in their packages.
+// AddSource snapshots a source file (read-once) and returns its ID.
+// Callers should add sources in a stable order (e.g. sorted paths) for
+// deterministic output ordering.
+func (s *Session) AddSource(name string, content []byte) source.ID {
+	return s.Files.Add(name, content)
+}
+
+// Run executes the pipeline. Files are parsed in parallel, but results are
+// merged in the original (stable) file order so output is deterministic
+// regardless of worker scheduling.
 func (s *Session) Run() Result {
-	return Result{}
+	files := s.Files.Files()
+	if len(files) == 0 {
+		return Result{}
+	}
+
+	// --- L1: parse (parallel, stable merge) ---
+	parsed := make([]parseResult, len(files))
+	workParallel(s.Options.Workers, len(files), func(i int) {
+		parsed[i] = s.parseOne(files[i])
+	})
+
+	var allDiags diag.Diagnostics
+	for i := range parsed {
+		allDiags = append(allDiags, parsed[i].diags...)
+	}
+	if allDiags.HasError() {
+		return Result{Diagnostics: allDiags}
+	}
+
+	// --- sema + lower + emit (parallel per file, stable merge) ---
+	// We keep sema/lower/emit per file as a unit so each unit is independent and
+	// can be cached (L2) by (source hash + schema version).
+	built := make([]buildResult, len(files))
+	workParallel(s.Options.Workers, len(files), func(i int) {
+		built[i] = s.buildOne(parsed[i].file, files[i].Hash)
+	})
+
+	var artifacts []Artifact
+	for i := range built {
+		allDiags = append(allDiags, built[i].diags...)
+		if built[i].ok {
+			artifacts = append(artifacts, built[i].artifact)
+		}
+	}
+	if allDiags.HasError() {
+		return Result{Diagnostics: allDiags}
+	}
+
+	// Stable ordering by artifact name (files were already in stable order, but
+	// we make the invariant explicit).
+	sort.Slice(artifacts, func(i, j int) bool { return artifacts[i].Name < artifacts[j].Name })
+
+	return Result{Artifacts: artifacts, Diagnostics: allDiags}
+}
+
+type parseResult struct {
+	file  *ir.File
+	diags diag.Diagnostics
+}
+
+type buildResult struct {
+	artifact Artifact
+	diags    diag.Diagnostics
+	ok       bool
+}
+
+func (s *Session) parseOne(f source.File) parseResult {
+	// L1 key: source content hash only (parse does not depend on schema/options).
+	key := cache.Key("l1:parse:" + f.Hash)
+	if s.Options.Cache != nil {
+		if v, ok := s.Options.Cache.Get(key); ok {
+			if pf, ok2 := v.(*ir.File); ok2 && pf != nil {
+				return parseResult{file: pf}
+			}
+			// Bad cache entry shape: fall through to recompute.
+		}
+	}
+
+	parsed, diags := syntax.Parse(f)
+	if !diags.HasError() && s.Options.Cache != nil && parsed != nil {
+		s.Options.Cache.Put(key, parsed)
+	}
+	return parseResult{file: parsed, diags: diags}
+}
+
+func (s *Session) buildOne(file *ir.File, srcHash string) buildResult {
+	// L2 key: source hash + schema version. The lowered/emit result is
+	// deterministic for the same source+schema, so a cache hit preserves
+	// byte-identical output.
+	l2key := cache.Key("l2:lower:" + string(s.Options.Schema.Version()) + ":" + srcHash)
+
+	var prog *ir.Program
+	if s.Options.Cache != nil && srcHash != "" {
+		if v, ok := s.Options.Cache.Get(l2key); ok {
+			if lp, ok2 := v.(*ir.Program); ok2 && lp != nil {
+				prog = lp
+			}
+		}
+	}
+
+	var diags diag.Diagnostics
+	if prog == nil {
+		// Sema (fresh resolver per unit => deterministic IDs for same input).
+		resolved, rdiags := sema.Resolve(file)
+		diags = append(diags, rdiags...)
+		if diags.HasError() {
+			return buildResult{diags: diags}
+		}
+
+		// Lower.
+		lp, ldiags := lowering.Lower(resolved.File)
+		diags = append(diags, ldiags...)
+		if diags.HasError() {
+			return buildResult{diags: diags}
+		}
+		prog = lp
+		if s.Options.Cache != nil && srcHash != "" {
+			s.Options.Cache.Put(l2key, prog)
+		}
+	}
+
+	// Emit.
+	em := ob56.NewEmitter(s.Options.Schema)
+	bytesOut, ediags := em.Emit(prog)
+	diags = append(diags, ediags...)
+	if diags.HasError() {
+		return buildResult{diags: diags}
+	}
+
+	// Validate (independent).
+	v := validate.New(s.Options.Schema)
+	vdiags := v.Validate(bytesOut, model.SchemaProgram)
+	diags = append(diags, vdiags...)
+	if diags.HasError() {
+		return buildResult{diags: diags}
+	}
+
+	return buildResult{artifact: Artifact{Name: artifactName(file), Bytes: bytesOut}, ok: true}
+}
+
+func artifactName(file *ir.File) string {
+	// Stable name derived from first graph name, else "unit".
+	for _, d := range file.Decls {
+		if g, ok := d.(*ir.GraphDecl); ok && g.Name != "" {
+			return g.Name + ".ob56"
+		}
+	}
+	return "unit.ob56"
+}
+
+// workParallel runs fn(i) for i in [0,n) with up to workers goroutines.
+// Each i is executed exactly once; completion is awaited before return.
+// Determinism comes from callers merging by index, not from execution order.
+func workParallel(workers, n int, fn func(i int)) {
+	if workers <= 1 || n <= 1 {
+		for i := 0; i < n; i++ {
+			fn(i)
+		}
+		return
+	}
+	if workers > n {
+		workers = n
+	}
+
+	jobs := make(chan int)
+	var wg sync.WaitGroup
+	wg.Add(workers)
+	for w := 0; w < workers; w++ {
+		go func() {
+			defer wg.Done()
+			for i := range jobs {
+				fn(i)
+			}
+		}()
+	}
+	for i := 0; i < n; i++ {
+		jobs <- i
+	}
+	close(jobs)
+	wg.Wait()
 }

@@ -71,17 +71,18 @@
 - Golden byte-stable fixture: `testdata/golden/mini_graph.ob56.bin` (101 bytes, synthetic schema). Validator accepts valid output and rejects corrupted/unknown-schema/truncated bytes.
 - No `map[string]any` across package boundaries (grep clean; only comments mention it). Guard test green.
 
-### M3 — Driver / Cache / CLI end-to-end
+### M3 — Driver / Cache / CLI end-to-end (DONE)
 **Deliverables**
-- `driver.Session`: load -> parse -> sema -> lower -> emit -> verify, with read-once snapshots.
-- Deterministic parallelism (parse/lower/emit where safe) with stable merge order.
-- L1 (parse/index) + L2 (graph/lower, pre-ID-stable data) content-addressed cache.
-- `fccompiler-v2` CLI flags/config (explicit, typed).
-- `docs/perf-baseline-v2.md` (numbers + method + machine).
+- `driver.Session`: load(snapshot) -> parse -> sema -> lower -> emit -> validate, read-once snapshots (`source.FileSet`).
+- Deterministic parallelism: parse + per-file build run via worker pool; results merged by stable index/order (not completion order).
+- In-memory content-addressed cache (`internal/cache.Memory`): L1 parse (key = source hash), L2 lower (key = schema version + source hash). Cache hit preserves byte-identical output.
+- `fccompiler-v2` CLI flags/config (explicit): `-out`, `-workers`, `-schema`, positional inputs (sorted for stability).
+- `compiler-v2/docs/perf-baseline-v2.md` (numbers + method + machine).
 
-**Gate**
-- End-to-end synthetic compile green; cache hit preserves byte-identical output.
-- Benchmarks recorded; no optimization without a profile pointer.
+**Gate (green)**
+- End-to-end synthetic compile green; cache hit preserves byte-identical output (`TestSessionCacheHitPreservesByteIdenticalOutput`).
+- Deterministic across worker counts 1/2/4 (`TestSessionDeterministicAcrossWorkerCounts`).
+- Benchmarks recorded (see perf baseline); no optimization without profile pointer.
 
 ### M4 — Conformance harness (DEFERRED, activate on demand)
 **Deliverables**
