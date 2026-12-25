@@ -19,6 +19,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"craftland/compiler/contract"
@@ -45,7 +46,8 @@ const (
 
 // Store is an L3 bundle cache rooted at a directory.
 type Store struct {
-	root string
+	root   string
+	active atomic.Bool // single-flight flag for MaintainAsync
 }
 
 // Open returns a cache store at root. The directory is created lazily on Put.
@@ -361,7 +363,7 @@ func (s *Store) Clean() (removed int, freed int64, err error) {
 		return 0, 0, err
 	}
 	for _, entry := range entries {
-		_, deleted, err := s.removeEntry(entry, false)
+		_, deleted, err := s.removeEntry(entry, false, recentUseGrace)
 		if err != nil {
 			return removed, freed, err
 		}
@@ -434,7 +436,7 @@ func (s *Store) Prune(maxBytes int64) (removed int, freed int64, err error) {
 		if total <= maxBytes {
 			break
 		}
-		reclaimed, deleted, err := s.removeEntry(entry, true)
+		reclaimed, deleted, err := s.removeEntry(entry, true, recentUseGrace)
 		if err != nil {
 			return removed, freed, err
 		}
@@ -451,7 +453,7 @@ func (s *Store) Prune(maxBytes int64) (removed int, freed int64, err error) {
 // pruning an entry found by an earlier directory walk. A busy stripe means
 // a writer may be publishing that entry right now, so the entry is skipped
 // instead of blocking: maintenance must never hang behind a live compile.
-func (s *Store) removeEntry(entry cacheEntry, protectRecent bool) (reclaimed int64, deleted bool, err error) {
+func (s *Store) removeEntry(entry cacheEntry, protectRecent bool, grace time.Duration) (reclaimed int64, deleted bool, err error) {
 	lk, busy, err := s.tryLockEntry(entry.dir)
 	if err != nil {
 		return 0, false, err
@@ -467,7 +469,7 @@ func (s *Store) removeEntry(entry cacheEntry, protectRecent bool) (reclaimed int
 	if err != nil {
 		return 0, false, err
 	}
-	if protectRecent && time.Since(info.ModTime()) < recentUseGrace {
+	if protectRecent && time.Since(info.ModTime()) < grace {
 		return 0, false, nil
 	}
 	if err := os.RemoveAll(entry.dir); err != nil {
