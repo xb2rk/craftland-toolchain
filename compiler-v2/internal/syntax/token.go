@@ -19,6 +19,8 @@ const (
 	TokRBrace // }
 	TokLParen // (
 	TokRParen // )
+	TokLBracket // [
+	TokRBracket // ]
 	TokComma  // ,
 	TokDot    // .
 	TokColon  // :
@@ -75,6 +77,10 @@ func (k TokenKind) String() string {
 		return "("
 	case TokRParen:
 		return ")"
+	case TokLBracket:
+		return "["
+	case TokRBracket:
+		return "]"
 	case TokComma:
 		return ","
 	case TokDot:

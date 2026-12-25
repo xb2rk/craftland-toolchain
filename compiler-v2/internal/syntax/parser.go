@@ -51,6 +51,17 @@ func (p *Parser) lexAll() []Token {
 	return out
 }
 
+
+func (p *Parser) skipAnnotation() {
+	// Generic skip for [annotation ...] blocks. (Debt: preserve annotation semantics.)
+	p.advance() // [
+	depth := 1
+	for !p.is(TokEOF) && depth > 0 {
+		if p.is(TokLBracket) { depth++; p.advance(); continue }
+		if p.is(TokRBracket) { depth--; p.advance(); continue }
+		p.advance()
+	}
+}
 func (p *Parser) parseFile() *ir.File {
 	f := &ir.File{}
 	f.Kind = ir.KindFile
@@ -175,6 +186,10 @@ func (p *Parser) parseGraphDecl() *ir.GraphDecl {
 }
 
 func (p *Parser) parseMember() ir.Decl {
+	if p.is(TokLBracket) {
+		p.skipAnnotation()
+		return p.parseMember()
+	}
 	if p.is(TokFunc) {
 		return p.parseFuncDecl()
 	}
@@ -444,6 +459,13 @@ func (p *Parser) parsePostfix() ir.Expr {
 			expr = m
 		case p.is(TokLParen):
 			expr = p.parseCall(expr)
+		case p.is(TokAs):
+			op := p.advance()
+			t := p.parseTypeName()
+			c := &ir.CastExpr{X: expr, Target: t}
+			c.Kind = ir.KindCastExpr
+			c.Span = op.Pos
+			expr = c
 		default:
 			return expr
 		}

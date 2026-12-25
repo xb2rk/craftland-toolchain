@@ -63,6 +63,10 @@ func (l *Lexer) Next() Token {
 		return Token{Kind: TokLParen, Text: "(", Pos: startPos}
 	case ')':
 		return Token{Kind: TokRParen, Text: ")", Pos: startPos}
+	case '[':
+		return Token{Kind: TokLBracket, Text: "[", Pos: startPos}
+	case ']':
+		return Token{Kind: TokRBracket, Text: "]", Pos: startPos}
 	case ',':
 		return Token{Kind: TokComma, Text: ",", Pos: startPos}
 	case '.':

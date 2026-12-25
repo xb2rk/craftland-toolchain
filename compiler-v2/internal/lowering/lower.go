@@ -339,6 +339,12 @@ func (l *lowerer) lowerExpr(e ir.Expr) ir.Value {
 		x := l.lowerExpr(n.X)
 		return ir.Value{Kind: ir.ValueUnary, Unary: &ir.UnaryValue{Op: ir.UnaryOp(n.Op), X: x}, Span: l.span(n.Span)}
 
+	case *ir.CastExpr:
+		// DEBT: proper cast opcode/shape not ported; pass through inner for now.
+		v := l.lowerExpr(n.X)
+		v.Span = l.span(n.Span)
+		return v
+
 	case *ir.CallExpr:
 		return l.lowerCall(n)
 

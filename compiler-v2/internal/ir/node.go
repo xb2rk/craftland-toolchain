@@ -31,6 +31,7 @@ const (
 	KindNilLit
 	KindBinaryExpr
 	KindUnaryExpr
+	KindCastExpr
 	KindIfStmt
 	KindWhileStmt
 	KindBreakStmt
@@ -86,6 +87,8 @@ func (k Kind) String() string {
 		return "BinaryExpr"
 	case KindUnaryExpr:
 		return "UnaryExpr"
+	case KindCastExpr:
+		return "CastExpr"
 	case KindIfStmt:
 		return "IfStmt"
 	case KindWhileStmt:
@@ -316,6 +319,15 @@ type UnaryExpr struct {
 	TypeID TypeID
 }
 func (*UnaryExpr) exprNode() {}
+
+// CastExpr represents: X as Type
+type CastExpr struct {
+	base
+	X      Expr
+	Target *TypeName
+	TypeID TypeID
+}
+func (*CastExpr) exprNode() {}
 
 // IfStmt represents: if (cond) { ... } else { ... }
 type IfStmt struct {

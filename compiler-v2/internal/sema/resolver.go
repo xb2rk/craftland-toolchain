@@ -421,6 +421,11 @@ func (r *Resolver) resolveExpr(e ir.Expr) ir.TypeID {
 		n.TypeID = 0
 		return 0
 
+	case *ir.CastExpr:
+		_ = r.resolveExpr(n.X)
+		n.TypeID = r.resolveTypeName(n.Target)
+		return n.TypeID
+
 	case *ir.CallExpr:
 		// Resolve callee expression for name/member diagnostics.
 		r.resolveExpr(n.Callee)
