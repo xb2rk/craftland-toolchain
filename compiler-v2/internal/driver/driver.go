@@ -207,7 +207,7 @@ func (s *Session) Run() Result {
 	sort.Slice(artifacts, func(i, j int) bool { return artifacts[i].Name < artifacts[j].Name })
 
 	// Emit a minimal ScriptManifest.json for graph artifacts (stock-shaped).
-	manifest := buildManifest(built)
+	manifest := buildManifest(built, stockManifestPolicy())
 	if manifest != nil {
 		artifacts = append(artifacts, *manifest)
 		sort.Slice(artifacts, func(i, j int) bool { return artifacts[i].Name < artifacts[j].Name })
@@ -396,9 +396,10 @@ func workParallel(workers, n int, fn func(i int)) {
 
 
 func _jsonMarshal(v any) ([]byte, error) {
+	// Stock ScriptManifest.json is MarshalIndent-style with no trailing newline
+	// (confirmed by live oracle capture: mini.stock.ScriptManifest.json).
 	b, err := json.MarshalIndent(v, "", "  ")
 	if err != nil { return nil, err }
-	b = append(b, 10) // newline
 	return b, nil
 }
 

@@ -21,9 +21,24 @@ type ScriptDep struct {
 	EventItems       []any          `json:"EventItems"`
 }
 
+// ManifestPolicy controls stock-compatibility details that are not part of the
+// semantic graph model. Isolated so REA-confirmed rules can be updated in one place.
+type ManifestPolicy struct {
+	// ScriptRefPasses is how many times the stock compiler records each import ref.
+	// Evidence (REA, fccompile_external.exe): HandleImportFileToManifest exists on
+	// FCBaseCompiler, FCCompiler, FCPrecompiler and AddScriptRef appends (no dedupe).
+	// Live mini oracle (UIDSeed=100017, -g) shows each import repeated 3x in order.
+	ScriptRefPasses int
+}
+
+func defaultManifestPolicy() ManifestPolicy { return ManifestPolicy{ScriptRefPasses: 1} }
+func stockManifestPolicy() ManifestPolicy   { return ManifestPolicy{ScriptRefPasses: 3} }
+
 // buildManifest builds the manifest from built graph results.
-// Dependency policy is isolated here (stock parity: per-use ref counting TBD by REA).
-func buildManifest(built []buildResult) *Artifact {
+func buildManifest(built []buildResult, policy ManifestPolicy) *Artifact {
+	if policy.ScriptRefPasses <= 0 {
+		policy.ScriptRefPasses = 1
+	}
 	m := Manifest{
 		ScriptDepend:        map[string]ScriptDep{},
 		ModuleDepend:        []string{},
@@ -40,13 +55,19 @@ func buildManifest(built []buildResult) *Artifact {
 		has = true
 		m.GraphID2Path[b.graphID] = "./Assets/" + b.graphName + ".fcg"
 		for _, mod := range b.modules {
-			if modSet[mod] { continue }
+			if modSet[mod] {
+				continue
+			}
 			modSet[mod] = true
 			m.ModuleDepend = append(m.ModuleDepend, mod)
 		}
 		if len(b.depends) > 0 {
+			refs := make([]string, 0, len(b.depends)*policy.ScriptRefPasses)
+			for pass := 0; pass < policy.ScriptRefPasses; pass++ {
+				refs = append(refs, b.depends...)
+			}
 			m.ScriptDepend[b.graphID] = ScriptDep{
-				Scripts:          append([]string{}, b.depends...),
+				Scripts:          refs,
 				ComponentItems:   nil,
 				PartialPropItems: map[string]any{},
 				EnumItems:        nil,
