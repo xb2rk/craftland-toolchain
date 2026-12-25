@@ -1,0 +1,9 @@
+import "StdLibrary.fcc" as StdLibrary
+
+[platform_server]
+static graph LocalVar {
+    func Run() int {
+        var x = 1
+        return x
+    }
+}

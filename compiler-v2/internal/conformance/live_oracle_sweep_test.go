@@ -44,6 +44,7 @@ var liveSweepCases = []sweepCase{
 	{name: "fieldassign", assetsRel: filepath.Join("fieldassign", "Assets"), sourceExts: []string{".fcg", ".fcc"}},
 	{name: "while", assetsRel: filepath.Join("while", "Assets"), sourceExts: []string{".fcg", ".fcc"}},
 	{name: "call", assetsRel: filepath.Join("call", "Assets"), sourceExts: []string{".fcg", ".fcc"}},
+	{name: "localvar", assetsRel: filepath.Join("localvar", "Assets"), sourceExts: []string{".fcg", ".fcc"}},
 }
 
 func TestLiveStockOracle_SupportedFixtures(t *testing.T) {

@@ -401,7 +401,11 @@ func (p *Parser) parseWhileStmt() *ir.WhileStmt {
 func (p *Parser) parseVarDecl() *ir.VarDecl {
 	p.expect(TokVar, "var")
 	name := p.expect(TokIdent, "variable name")
-	typ := p.parseTypeName()
+	var typ *ir.TypeName
+	// Stock allows type-inferred local: `var x = 1` (no explicit type).
+	if p.current().Kind != TokEq {
+		typ = p.parseTypeName()
+	}
 
 	v := &ir.VarDecl{Name: name.Text, Type: typ}
 	v.Kind = ir.KindVarDecl

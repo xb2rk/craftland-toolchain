@@ -307,6 +307,10 @@ func (e *Emitter) buildLocalDecl(graphName, fnName string, n *ir.LocalDeclInstr,
 	// plain int => type id (e.g. 3) encoded as f17 then f16.
 	to := compwire.NewMsg("VarValue")
 	typeID := e.storageTypeID(n.TypeName, n.Type)
+	// Infer only when source omitted type (var x = 1). Do not override explicit typed locals.
+	if typeID == 0 && n.Init != nil && n.TypeName == "" {
+		typeID = inferValueTypeID(*n.Init)
+	}
 	if typeID != 0 {
 		to.SetVar(17, typeID)
 		to.SetVar(16, 1) // IsInt64
@@ -319,6 +323,21 @@ func (e *Emitter) buildLocalDecl(graphName, fnName string, n *ir.LocalDeclInstr,
 	return m
 }
 
+
+func inferValueTypeID(v ir.Value) uint64 {
+	switch v.Kind {
+	case ir.ValueInt:
+		return TypeInt
+	case ir.ValueBool:
+		return 2
+	case ir.ValueFloat:
+		return 5
+	case ir.ValueString:
+		return 6
+	default:
+		return 0
+	}
+}
 func (e *Emitter) buildExprStmt(graphName, fnName string, n *ir.ExprInstr, fieldSpan map[ir.SlotID]string, localSpan map[ir.SlotID]string) *compwire.Msg {
 	if n.Value.Kind == ir.ValueCall && n.Value.Call != nil {
 		m := e.buildCall(graphName, fnName, n.Value.Call, fieldSpan, localSpan, n.Value.Span)
