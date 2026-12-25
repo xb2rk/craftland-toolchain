@@ -70,7 +70,8 @@ func (e *Emitter) buildGraph(g *ir.Graph) *compwire.Msg {
 	fieldType := map[ir.SlotID]ir.TypeID{}
 	for i := range g.Fields {
 		f := &g.Fields[i]
-		span := fmt.Sprintf("./Assets/%s.fcg:field:%s", g.Name, f.Name)
+		span := f.Span
+		if span == "" { span = fmt.Sprintf("./Assets/%s.fcg:field:%s", g.Name, f.Name) }
 		fieldSpan[f.Slot] = span
 		fieldType[f.Slot] = f.Type
 		vd := e.buildVarDef(g.Name, f, span)
@@ -98,7 +99,8 @@ func (e *Emitter) buildVarDef(graphName string, f *ir.Field, span string) *compw
 
 func (e *Emitter) buildFunc(graphName string, fn *ir.Func, fieldSpan map[ir.SlotID]string, fieldType map[ir.SlotID]ir.TypeID) *compwire.Msg {
 	m := compwire.NewMsg("FuncCaller")
-	span := fmt.Sprintf("./Assets/%s.fcg:func:%s", graphName, fn.Name)
+	span := fn.Span
+	if span == "" { span = fmt.Sprintf("./Assets/%s.fcg:func:%s", graphName, fn.Name) }
 	m.SetStr(1, span)
 	m.SetStr(2, fn.Name)
 	m.SetVar(3, OpCodeBlock)
@@ -106,7 +108,9 @@ func (e *Emitter) buildFunc(graphName string, fn *ir.Func, fieldSpan map[ir.Slot
 	for _, p := range fn.Params {
 		pm := compwire.NewMsg("VarValue")
 		inner := compwire.NewMsg("VarValue")
-		inner.SetStr(7, paramSpan(graphName, fn.Name, p.Name))
+		ps := p.Span
+		if ps == "" { ps = paramSpan(graphName, fn.Name, p.Name) }
+		inner.SetStr(7, ps)
 		pm.SetMsg(2, inner)
 		m.Fields[4] = append(m.Fields[4], compwire.M(pm))
 	}
@@ -154,7 +158,9 @@ func (e *Emitter) buildFunc(graphName string, fn *ir.Func, fieldSpan map[ir.Slot
 
 func (e *Emitter) buildReturn(graphName, fnName string, r *ir.ReturnInstr, fieldSpan map[ir.SlotID]string) *compwire.Msg {
 	m := compwire.NewMsg("FuncCaller")
-	m.SetStr(1, fmt.Sprintf("./Assets/%s.fcg:func:%s:return", graphName, fnName))
+	span := r.Span
+	if span == "" { span = fmt.Sprintf("./Assets/%s.fcg:func:%s:return", graphName, fnName) }
+	m.SetStr(1, span)
 	m.SetStr(2, "Invoke ProcessCtlReturn")
 	m.SetVar(3, OpProcessCtlReturn)
 	if r.Value != nil {
@@ -172,7 +178,9 @@ func (e *Emitter) buildAssign(graphName string, fn *ir.Func, a *ir.AssignInstr, 
 		return nil
 	}
 	m := compwire.NewMsg("FuncCaller")
-	m.SetStr(1, fmt.Sprintf("./Assets/%s.fcg:func:%s:assign:%d", graphName, fn.Name, a.Target))
+	span := a.Span
+	if span == "" { span = fmt.Sprintf("./Assets/%s.fcg:func:%s:assign:%d", graphName, fn.Name, a.Target) }
+	m.SetStr(1, span)
 	m.SetStr(2, "Invoke SetSelfGraphProperty")
 	m.SetVar(3, OpSetSelfGraphProperty)
 	ref := compwire.NewMsg("VarValue")
@@ -191,7 +199,8 @@ func (e *Emitter) buildAssign(graphName string, fn *ir.Func, a *ir.AssignInstr, 
 
 func (e *Emitter) buildLocalDecl(graphName, fnName string, n *ir.LocalDeclInstr, fieldSpan map[ir.SlotID]string) *compwire.Msg {
 	m := compwire.NewMsg("FuncCaller")
-	declSpan := fmt.Sprintf("./Assets/%s.fcg:func:%s:local:%s", graphName, fnName, n.Name)
+	declSpan := n.Span
+	if declSpan == "" { declSpan = fmt.Sprintf("./Assets/%s.fcg:func:%s:local:%s", graphName, fnName, n.Name) }
 	m.SetStr(1, declSpan)
 	m.SetStr(2, "Invoke DefLocalVar")
 	m.SetVar(3, OpDefLocalVar)

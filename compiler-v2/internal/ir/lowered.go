@@ -25,6 +25,7 @@ type Field struct {
 	Name string
 	Type TypeID
 	Init *Value // nil when no initializer
+	Span string
 }
 
 // Func is a lowered function.
@@ -34,6 +35,7 @@ type Func struct {
 	Params     []ParamSlot
 	ReturnType TypeID
 	Body       []Instr
+	Span       string
 }
 
 // ParamSlot is a lowered function parameter.
@@ -41,6 +43,7 @@ type ParamSlot struct {
 	Slot SlotID
 	Name string
 	Type TypeID
+	Span string
 }
 
 type ValueKind uint8
@@ -144,6 +147,7 @@ func (b instrBase) sealInstr()           {}
 type ReturnInstr struct {
 	instrBase
 	Value *Value
+	Span  string
 }
 
 // AssignInstr assigns a value to a target slot.
@@ -151,12 +155,14 @@ type AssignInstr struct {
 	instrBase
 	Target SlotID
 	Value  Value
+	Span   string
 }
 
 // ExprInstr evaluates/stores an expression value.
 type ExprInstr struct {
 	instrBase
 	Value Value
+	Span  string
 }
 
 // LocalDeclInstr declares a local variable (DefLocalVar).
@@ -166,4 +172,5 @@ type LocalDeclInstr struct {
 	Name string
 	Type TypeID
 	Init *Value
+	Span string
 }

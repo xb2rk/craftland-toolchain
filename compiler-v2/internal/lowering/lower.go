@@ -56,25 +56,29 @@ func (idx *GraphIndex) LookupFunc(graphName, funcName string) (FuncInfo, bool) {
 	return f, ok
 }
 
+type SpanFunc func(diag.Pos) string
+
 func Lower(file *ir.File) (*ir.Program, diag.Diagnostics) {
-	return LowerWithIndex(file, nil)
+	return LowerWithIndex(file, nil, nil)
 }
 
-func LowerWithIndex(file *ir.File, index *GraphIndex) (*ir.Program, diag.Diagnostics) {
+func LowerWithIndex(file *ir.File, index *GraphIndex, span SpanFunc) (*ir.Program, diag.Diagnostics) {
 	l := &lowerer{
-		alloc: alloc.New(),
-		slots: map[ir.SymbolID]ir.SlotID{},
-		index: index,
+		alloc:  alloc.New(),
+		slots:  map[ir.SymbolID]ir.SlotID{},
+		index:  index,
+		spanFn: span,
 	}
 	prog := l.lowerFile(file)
 	return prog, l.diags
 }
 
 type lowerer struct {
-	alloc *alloc.Allocator
-	diags diag.Diagnostics
-	slots map[ir.SymbolID]ir.SlotID
-	index *GraphIndex
+	alloc  *alloc.Allocator
+	diags  diag.Diagnostics
+	slots  map[ir.SymbolID]ir.SlotID
+	index  *GraphIndex
+	spanFn SpanFunc
 
 	graphName  string
 	imports    map[string]string // alias -> graph name
@@ -140,7 +144,7 @@ func (l *lowerer) lowerGraph(file *ir.File, g *ir.GraphDecl) ir.Graph {
 func (l *lowerer) lowerField(f *ir.FieldDecl) ir.Field {
 	slot := l.slots[f.Symbol]
 	l.fieldSlots[slot] = true
-	out := ir.Field{Name: f.Name, Type: f.TypeID, Slot: slot}
+	out := ir.Field{Name: f.Name, Type: f.TypeID, Slot: slot, Span: l.span(f.Span)}
 	if f.Init != nil {
 		v := l.lowerExpr(f.Init)
 		out.Init = &v
@@ -149,7 +153,7 @@ func (l *lowerer) lowerField(f *ir.FieldDecl) ir.Field {
 }
 
 func (l *lowerer) lowerFunc(fn *ir.FuncDecl) ir.Func {
-	out := ir.Func{Slot: l.slots[fn.Symbol], Name: fn.Name}
+	out := ir.Func{Slot: l.slots[fn.Symbol], Name: fn.Name, Span: l.span(fn.Span)}
 	if fn.Return != nil {
 		out.ReturnType = fn.Return.TypeID
 	}
@@ -164,7 +168,7 @@ func (l *lowerer) lowerFunc(fn *ir.FuncDecl) ir.Func {
 		if p.Symbol.IsValid() {
 			l.slots[p.Symbol] = slot
 		}
-		out.Params = append(out.Params, ir.ParamSlot{Slot: slot, Name: p.Name, Type: p.TypeID})
+		out.Params = append(out.Params, ir.ParamSlot{Slot: slot, Name: p.Name, Type: p.TypeID, Span: l.span(p.Span)})
 		l.localTypes[slot] = p.TypeID
 	}
 
@@ -193,7 +197,7 @@ func (l *lowerer) lowerStmt(s ir.Stmt) []ir.Instr {
 			l.slots[n.Symbol] = slot
 		}
 		l.localTypes[slot] = n.TypeID
-		li := &ir.LocalDeclInstr{Slot: slot, Name: n.Name, Type: n.TypeID}
+		li := &ir.LocalDeclInstr{Slot: slot, Name: n.Name, Type: n.TypeID, Span: l.span(n.Span)}
 		li.K = ir.InstrLocalDecl
 		if n.Init != nil {
 			v := l.lowerExpr(n.Init)
@@ -202,7 +206,7 @@ func (l *lowerer) lowerStmt(s ir.Stmt) []ir.Instr {
 		return []ir.Instr{li}
 
 	case *ir.ReturnStmt:
-		ri := &ir.ReturnInstr{}
+		ri := &ir.ReturnInstr{Span: l.span(n.Span)}
 		ri.K = ir.InstrReturn
 		if n.Value != nil {
 			v := l.lowerExpr(n.Value)
@@ -217,13 +221,13 @@ func (l *lowerer) lowerStmt(s ir.Stmt) []ir.Instr {
 			return nil
 		}
 		v := l.lowerExpr(n.Value)
-		ai := &ir.AssignInstr{Target: targetSlot, Value: v}
+		ai := &ir.AssignInstr{Target: targetSlot, Value: v, Span: l.span(n.Span)}
 		ai.K = ir.InstrAssign
 		return []ir.Instr{ai}
 
 	case *ir.ExprStmt:
 		v := l.lowerExpr(n.Expr)
-		ei := &ir.ExprInstr{Value: v}
+		ei := &ir.ExprInstr{Value: v, Span: l.span(n.Span)}
 		ei.K = ir.InstrExpr
 		return []ir.Instr{ei}
 
@@ -331,6 +335,11 @@ func (l *lowerer) lowerCall(n *ir.CallExpr) ir.Value {
 
 	l.errorf(n.Span, diag.CodeUnsupported, "lowering: unsupported callee %s", n.Callee.NodeKind())
 	return ir.Value{Kind: ir.ValueNone}
+}
+
+func (l *lowerer) span(pos diag.Pos) string {
+	if l.spanFn != nil { return l.spanFn(pos) }
+	return ""
 }
 
 func (l *lowerer) errorf(pos diag.Pos, code diag.Code, format string, args ...any) {

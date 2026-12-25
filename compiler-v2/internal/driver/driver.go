@@ -1,6 +1,7 @@
 package driver
 
 import (
+	"fmt"
 	"path/filepath"
 	"strings"
 	"encoding/json"
@@ -163,7 +164,7 @@ func (s *Session) Run() Result {
 	// --- lower + emit (parallel per file, stable merge) ---
 	built := make([]buildResult, len(files))
 	workParallel(s.Options.Workers, len(files), func(i int) {
-		built[i] = s.buildOneResolved(resolved[i], files[i].Name, files[i].Hash, index)
+		built[i] = s.buildOneResolved(resolved[i], files[i].Name, files[i], files[i].Hash, index)
 	})
 
 	var artifacts []Artifact
@@ -226,14 +227,18 @@ func (s *Session) parseOne(f source.File) parseResult {
 	return parseResult{file: parsed, diags: diags}
 }
 
-func (s *Session) buildOneResolved(file *ir.File, sourceName string, srcHash string, index *lowering.GraphIndex) buildResult {
+func (s *Session) buildOneResolved(file *ir.File, sourceName string, src source.File, srcHash string, index *lowering.GraphIndex) buildResult {
 	_ = srcHash
 	var diags diag.Diagnostics
 	if file == nil {
 		return buildResult{diags: diag.Diagnostics{{Severity: diag.SeverityError, Code: diag.CodeInvariantError, Message: "nil resolved file"}}}
 	}
 
-	lp, ldiags := lowering.LowerWithIndex(file, index)
+	spanFn := func(pos diag.Pos) string {
+		line, col := source.LineCol(src, pos)
+		return fmt.Sprintf("./Assets/%s:%d:%d", sourceName, line, col)
+	}
+	lp, ldiags := lowering.LowerWithIndex(file, index, spanFn)
 	diags = append(diags, ldiags...)
 	if diags.HasError() {
 		return buildResult{diags: diags}
