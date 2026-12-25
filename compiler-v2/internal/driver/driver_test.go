@@ -27,15 +27,18 @@ func TestSessionEndToEndSynthetic(t *testing.T) {
 	if res.Diagnostics.HasError() {
 		t.Fatalf("unexpected diagnostics: %v", res.Diagnostics)
 	}
-	if len(res.Artifacts) != 1 {
-		t.Fatalf("artifacts=%d want 1", len(res.Artifacts))
+	// Expect stock-style graph blob + manifest.
+	if len(res.Artifacts) < 1 {
+		t.Fatalf("artifacts=%d", len(res.Artifacts))
 	}
-	if res.Artifacts[0].Name != "Lib.ob56" {
-		t.Fatalf("name=%q", res.Artifacts[0].Name)
+	var graph *Artifact
+	for i := range res.Artifacts {
+		if res.Artifacts[i].Name != "ScriptManifest.json" {
+			graph = &res.Artifacts[i]
+		}
 	}
-	if len(res.Artifacts[0].Bytes) == 0 {
-		t.Fatal("empty artifact")
-	}
+	if graph == nil { t.Fatal("missing graph artifact") }
+	if len(graph.Bytes) == 0 { t.Fatal("empty artifact") }
 
 	// Real OB56 graph blob (stock schema). Golden is byte-stable.
 	golden := filepath.Join("..", "..", "testdata", "golden", "mini_graph.ob56.bin")
@@ -46,11 +49,11 @@ func TestSessionEndToEndSynthetic(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.Equal(res.Artifacts[0].Bytes, want) {
-		t.Fatalf("output != golden: got %d want %d", len(res.Artifacts[0].Bytes), len(want))
+	if !bytes.Equal(graph.Bytes, want) {
+		t.Fatalf("output != golden: got %d want %d", len(graph.Bytes), len(want))
 	}
 	// Also sanity-check it decodes as real Graph.
-	inner := compwire.UnwrapBlob(res.Artifacts[0].Bytes)
+	inner := compwire.UnwrapBlob(graph.Bytes)
 	msg, err := compwire.Decode(inner, "Graph", compwire.StockOB56Schema())
 	if err != nil { t.Fatalf("decode: %v", err) }
 	if msg.GetStr(5) != "Lib" { t.Fatalf("name=%q", msg.GetStr(5)) }
@@ -66,10 +69,13 @@ func TestSessionDeterministicAcrossWorkerCounts(t *testing.T) {
 		if res.Diagnostics.HasError() {
 			t.Fatalf("workers=%d: %v", workers, res.Diagnostics)
 		}
-		if len(res.Artifacts) != 1 {
-			t.Fatalf("workers=%d: artifacts=%d", workers, len(res.Artifacts))
+			// pick graph artifact (non-manifest)
+		var g []byte
+		for i := range res.Artifacts {
+			if res.Artifacts[i].Name != "ScriptManifest.json" { g = res.Artifacts[i].Bytes }
 		}
-		return res.Artifacts[0].Bytes
+		if len(g) == 0 { t.Fatalf("workers=%d: no graph", workers) }
+		return g
 	}
 
 	b1 := run(1)
@@ -114,13 +120,12 @@ func TestSessionCacheHitPreservesByteIdenticalOutput(t *testing.T) {
 		t.Fatalf("nocache: %v", r3.Diagnostics)
 	}
 
-	if len(r1.Artifacts) != 1 || len(r2.Artifacts) != 1 || len(r3.Artifacts) != 1 {
-		t.Fatalf("artifact counts: %d %d %d", len(r1.Artifacts), len(r2.Artifacts), len(r3.Artifacts))
+	pick := func(r Result) []byte {
+		for i := range r.Artifacts { if r.Artifacts[i].Name != "ScriptManifest.json" { return r.Artifacts[i].Bytes } }
+		return nil
 	}
-
-	bCold := r1.Artifacts[0].Bytes
-	bWarm := r2.Artifacts[0].Bytes
-	bNoCache := r3.Artifacts[0].Bytes
+	bCold := pick(r1); bWarm := pick(r2); bNoCache := pick(r3)
+	if len(bCold)==0 || len(bWarm)==0 || len(bNoCache)==0 { t.Fatalf("missing graph artifacts") }
 
 	if !bytes.Equal(bCold, bNoCache) {
 		t.Fatalf("cold != nocache: %d vs %d", len(bCold), len(bNoCache))

@@ -1,6 +1,7 @@
 package driver
 
 import (
+	"encoding/json"
 	"runtime"
 	"sort"
 	"sync"
@@ -128,6 +129,13 @@ func (s *Session) Run() Result {
 	// we make the invariant explicit).
 	sort.Slice(artifacts, func(i, j int) bool { return artifacts[i].Name < artifacts[j].Name })
 
+	// Emit a minimal ScriptManifest.json for graph artifacts (stock-shaped).
+	manifest := buildManifest(built)
+	if manifest != nil {
+		artifacts = append(artifacts, *manifest)
+		sort.Slice(artifacts, func(i, j int) bool { return artifacts[i].Name < artifacts[j].Name })
+	}
+
 	return Result{Artifacts: artifacts, Diagnostics: allDiags}
 }
 
@@ -137,9 +145,12 @@ type parseResult struct {
 }
 
 type buildResult struct {
-	artifact Artifact
-	diags    diag.Diagnostics
-	ok       bool
+	artifact  Artifact
+	graphID   string
+	graphName string
+	source    string
+	diags     diag.Diagnostics
+	ok        bool
 }
 
 func (s *Session) parseOne(f source.File) parseResult {
@@ -212,17 +223,82 @@ func (s *Session) buildOne(file *ir.File, srcHash string) buildResult {
 		return buildResult{diags: diags}
 	}
 
-	return buildResult{artifact: Artifact{Name: artifactName(file), Bytes: bytesOut}, ok: true}
+	name := graphNameOf(file)
+	gid := ""
+	if name != "" {
+		gid = ob56.StockGraphID(name)
+	}
+	outName := artifactName(file)
+	if gid != "" {
+		outName = gid // stock-style filename for graph blob
+	}
+	outSource := ""
+	if name != "" { outSource = "./Assets/" + name + ".fcg" }
+	return buildResult{artifact: Artifact{Name: outName, Bytes: bytesOut}, graphID: gid, graphName: name, source: outSource, ok: true}
 }
 
 func artifactName(file *ir.File) string {
-	// Stable name derived from first graph name, else "unit".
-	for _, d := range file.Decls {
-		if g, ok := d.(*ir.GraphDecl); ok && g.Name != "" {
-			return g.Name + ".ob56"
-		}
+	name := graphNameOf(file)
+	if name != "" {
+		return name + ".ob56"
 	}
 	return "unit.ob56"
+}
+
+func graphNameOf(file *ir.File) string {
+	for _, d := range file.Decls {
+		if g, ok := d.(*ir.GraphDecl); ok && g.Name != "" {
+			return g.Name
+		}
+	}
+	return ""
+}
+
+func buildManifest(built []buildResult) *Artifact {
+	// Minimal stock-shaped manifest.
+	type scriptDep struct {
+		Scripts          []string       `json:"Scripts"`
+		ComponentItems   []any          `json:"ComponentItems"`
+		PartialPropItems map[string]any `json:"PartialPropItems"`
+		EnumItems        []any          `json:"EnumItems"`
+		EventItems       []any          `json:"EventItems"`
+	}
+	type manifest struct {
+		ScriptDepend        map[string]scriptDep `json:"ScriptDepend"`
+		ModuleDepend        []string             `json:"ModuleDepend"`
+		ForceExportScripts  map[string]any       `json:"ForceExportScripts"`
+		GraphID2Path        map[string]string    `json:"GraphID2Path"`
+		ElementEnumValueIDs map[string]any       `json:"ElementEnumValueIDs"`
+	}
+	m := manifest{
+		ScriptDepend:        map[string]scriptDep{},
+		ModuleDepend:        []string{},
+		ForceExportScripts:  map[string]any{},
+		GraphID2Path:        map[string]string{},
+		ElementEnumValueIDs: map[string]any{},
+	}
+	has := false
+	for _, b := range built {
+		if !b.ok || b.graphID == "" || b.graphName == "" {
+			continue
+		}
+		has = true
+		m.GraphID2Path[b.graphID] = "./Assets/" + b.graphName + ".fcg"
+	}
+	if !has {
+		return nil
+	}
+	// stable
+	b, err := jsonMarshal(m)
+	if err != nil {
+		return nil
+	}
+	return &Artifact{Name: "ScriptManifest.json", Bytes: b}
+}
+
+func jsonMarshal(v any) ([]byte, error) {
+	// local tiny wrapper to avoid adding encoding/json in many places
+	return _jsonMarshal(v)
 }
 
 // workParallel runs fn(i) for i in [0,n) with up to workers goroutines.
@@ -255,4 +331,12 @@ func workParallel(workers, n int, fn func(i int)) {
 	}
 	close(jobs)
 	wg.Wait()
+}
+
+
+func _jsonMarshal(v any) ([]byte, error) {
+	b, err := json.MarshalIndent(v, "", "  ")
+	if err != nil { return nil, err }
+	b = append(b, 10) // newline
+	return b, nil
 }
