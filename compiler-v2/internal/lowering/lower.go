@@ -2,24 +2,69 @@ package lowering
 
 import (
 	"fmt"
+	"path/filepath"
+	"strings"
 
 	"craftland/compiler-v2/internal/alloc"
 	"craftland/compiler-v2/internal/diag"
 	"craftland/compiler-v2/internal/ir"
 )
 
-// Lower transforms a resolved AST file into a lowered, emit-ready program.
-//
-// Why this pass exists: the backend should not walk syntax trees or re-derive
-// meaning. Lowering normalizes the resolved AST into an explicit target-shaped
-// IR and assigns deterministic IDs/slots in one place (single owner).
-//
-// Ordering rule (determinism): we walk declarations/members/statements in source
-// order and allocate IDs/slots in that encounter order. Same input => same IDs.
+// GraphIndex provides cross-file symbol info needed for lowering/emission.
+// Built by driver from all parsed+resolved files (deterministic order).
+type GraphIndex struct {
+	Graphs map[string]*GraphInfo
+}
+
+type GraphInfo struct {
+	Name    string
+	GraphID string
+	Funcs   map[string]FuncInfo
+	Fields  map[string]FieldInfo
+}
+
+type FuncInfo struct {
+	Name       string
+	Slot       ir.SlotID
+	ReturnType ir.TypeID
+	Span       string
+	ParamTypes []ir.TypeID
+}
+
+type FieldInfo struct {
+	Name string
+	Slot ir.SlotID
+	Type ir.TypeID
+	Span string
+}
+
+func NewGraphIndex() *GraphIndex { return &GraphIndex{Graphs: map[string]*GraphInfo{}} }
+
+func (idx *GraphIndex) Add(g *GraphInfo) {
+	if idx.Graphs == nil {
+		idx.Graphs = map[string]*GraphInfo{}
+	}
+	idx.Graphs[g.Name] = g
+}
+
+func (idx *GraphIndex) LookupFunc(graphName, funcName string) (FuncInfo, bool) {
+	g, ok := idx.Graphs[graphName]
+	if !ok {
+		return FuncInfo{}, false
+	}
+	f, ok := g.Funcs[funcName]
+	return f, ok
+}
+
 func Lower(file *ir.File) (*ir.Program, diag.Diagnostics) {
+	return LowerWithIndex(file, nil)
+}
+
+func LowerWithIndex(file *ir.File, index *GraphIndex) (*ir.Program, diag.Diagnostics) {
 	l := &lowerer{
-		alloc:  alloc.New(),
-		slots:  map[ir.SymbolID]ir.SlotID{},
+		alloc: alloc.New(),
+		slots: map[ir.SymbolID]ir.SlotID{},
+		index: index,
 	}
 	prog := l.lowerFile(file)
 	return prog, l.diags
@@ -28,10 +73,14 @@ func Lower(file *ir.File) (*ir.Program, diag.Diagnostics) {
 type lowerer struct {
 	alloc *alloc.Allocator
 	diags diag.Diagnostics
-
-	// slots maps resolved symbols to their allocated slots.
-	// This lets name references lower to explicit slot refs.
 	slots map[ir.SymbolID]ir.SlotID
+	index *GraphIndex
+
+	graphName  string
+	imports    map[string]string // alias -> graph name
+	localTypes map[ir.SlotID]ir.TypeID
+	fieldSlots map[ir.SlotID]bool
+	nextLocal  ir.SlotID
 }
 
 func (l *lowerer) lowerFile(file *ir.File) *ir.Program {
@@ -39,7 +88,9 @@ func (l *lowerer) lowerFile(file *ir.File) *ir.Program {
 	for _, d := range file.Decls {
 		switch g := d.(type) {
 		case *ir.GraphDecl:
-			out.Graphs = append(out.Graphs, l.lowerGraph(g))
+			out.Graphs = append(out.Graphs, l.lowerGraph(file, g))
+		case *ir.AliasDecl, *ir.ComponentDecl:
+			// non-graph top-level decls: no graph IR to emit (handled by assembly path)
 		default:
 			l.errorf(d.NodeSpan(), diag.CodeUnsupported, "lowering: unsupported top-level decl %s", d.NodeKind())
 		}
@@ -47,14 +98,18 @@ func (l *lowerer) lowerFile(file *ir.File) *ir.Program {
 	return out
 }
 
-func (l *lowerer) lowerGraph(g *ir.GraphDecl) ir.Graph {
-	lg := ir.Graph{
-		ID:   l.alloc.Graph(),
-		Name: g.Name,
+func (l *lowerer) lowerGraph(file *ir.File, g *ir.GraphDecl) ir.Graph {
+	l.graphName = g.Name
+	l.imports = map[string]string{}
+	for _, imp := range file.Imports {
+		base := filepath.Base(imp.Path)
+		name := strings.TrimSuffix(base, filepath.Ext(base))
+		l.imports[imp.Alias] = name
 	}
 
-	// Allocate slots for fields and funcs in declaration order for determinism.
-	// We pre-assign so references inside bodies can resolve to slots.
+	lg := ir.Graph{ID: l.alloc.Graph(), Name: g.Name}
+
+	// Pre-assign slots for fields and funcs in declaration order.
 	for _, m := range g.Members {
 		switch n := m.(type) {
 		case *ir.FieldDecl:
@@ -68,6 +123,7 @@ func (l *lowerer) lowerGraph(g *ir.GraphDecl) ir.Graph {
 		}
 	}
 
+	l.fieldSlots = map[ir.SlotID]bool{}
 	for _, m := range g.Members {
 		switch n := m.(type) {
 		case *ir.FieldDecl:
@@ -78,16 +134,13 @@ func (l *lowerer) lowerGraph(g *ir.GraphDecl) ir.Graph {
 			l.errorf(m.NodeSpan(), diag.CodeUnsupported, "lowering: unsupported member %s", m.NodeKind())
 		}
 	}
-
 	return lg
 }
 
 func (l *lowerer) lowerField(f *ir.FieldDecl) ir.Field {
-	out := ir.Field{
-		Name: f.Name,
-		Type: f.TypeID,
-		Slot: l.slots[f.Symbol],
-	}
+	slot := l.slots[f.Symbol]
+	l.fieldSlots[slot] = true
+	out := ir.Field{Name: f.Name, Type: f.TypeID, Slot: slot}
 	if f.Init != nil {
 		v := l.lowerExpr(f.Init)
 		out.Init = &v
@@ -96,23 +149,27 @@ func (l *lowerer) lowerField(f *ir.FieldDecl) ir.Field {
 }
 
 func (l *lowerer) lowerFunc(fn *ir.FuncDecl) ir.Func {
-	out := ir.Func{
-		Slot:       l.slots[fn.Symbol],
-		Name:       fn.Name,
-		ReturnType: 0,
-	}
+	out := ir.Func{Slot: l.slots[fn.Symbol], Name: fn.Name}
 	if fn.Return != nil {
 		out.ReturnType = fn.Return.TypeID
 	}
 
+	// Local index space is per-function (params then locals), 0-based.
+	// This matches stock GetLocalVarByIndex/DefLocalVar slot numbering.
+	nextLocal := ir.SlotID(0)
+	l.localTypes = map[ir.SlotID]ir.TypeID{}
 	for _, p := range fn.Params {
-		slot := l.alloc.Slot()
+		slot := nextLocal
+		nextLocal++
 		if p.Symbol.IsValid() {
 			l.slots[p.Symbol] = slot
 		}
 		out.Params = append(out.Params, ir.ParamSlot{Slot: slot, Name: p.Name, Type: p.TypeID})
+		l.localTypes[slot] = p.TypeID
 	}
 
+	// store counter on lowerer via closure-like field? simplest: use localTypes sentinel
+	l.nextLocal = nextLocal
 	if fn.Body != nil {
 		out.Body = l.lowerBlock(fn.Body)
 	}
@@ -130,22 +187,23 @@ func (l *lowerer) lowerBlock(b *ir.Block) []ir.Instr {
 func (l *lowerer) lowerStmt(s ir.Stmt) []ir.Instr {
 	switch n := s.(type) {
 	case *ir.VarDecl:
-		// Allocate a slot for the local so later references can point at it.
-		slot := l.alloc.Slot()
+		slot := l.nextLocal
+		l.nextLocal++
 		if n.Symbol.IsValid() {
 			l.slots[n.Symbol] = slot
 		}
-		if n.Init == nil {
-			return nil
+		l.localTypes[slot] = n.TypeID
+		li := &ir.LocalDeclInstr{Slot: slot, Name: n.Name, Type: n.TypeID}
+		li.K = ir.InstrLocalDecl
+		if n.Init != nil {
+			v := l.lowerExpr(n.Init)
+			li.Init = &v
 		}
-		v := l.lowerExpr(n.Init)
-		return []ir.Instr{&ir.AssignInstr{
-			Target: slot,
-			Value:  v,
-		}}
+		return []ir.Instr{li}
 
 	case *ir.ReturnStmt:
 		ri := &ir.ReturnInstr{}
+		ri.K = ir.InstrReturn
 		if n.Value != nil {
 			v := l.lowerExpr(n.Value)
 			ri.Value = &v
@@ -159,11 +217,15 @@ func (l *lowerer) lowerStmt(s ir.Stmt) []ir.Instr {
 			return nil
 		}
 		v := l.lowerExpr(n.Value)
-		return []ir.Instr{&ir.AssignInstr{Target: targetSlot, Value: v}}
+		ai := &ir.AssignInstr{Target: targetSlot, Value: v}
+		ai.K = ir.InstrAssign
+		return []ir.Instr{ai}
 
 	case *ir.ExprStmt:
 		v := l.lowerExpr(n.Expr)
-		return []ir.Instr{&ir.ExprInstr{Value: v}}
+		ei := &ir.ExprInstr{Value: v}
+		ei.K = ir.InstrExpr
+		return []ir.Instr{ei}
 
 	default:
 		l.errorf(s.NodeSpan(), diag.CodeUnsupported, "lowering: unsupported statement %s", s.NodeKind())
@@ -187,7 +249,6 @@ func (l *lowerer) lowerTarget(e ir.Expr) (ir.SlotID, bool) {
 func (l *lowerer) lowerExpr(e ir.Expr) ir.Value {
 	switch n := e.(type) {
 	case *ir.IntLit:
-		// Parse is trivial for M1 ints (decimal). Errors fall back to 0 with diag.
 		var v int64
 		_, err := fmt.Sscanf(n.Value, "%d", &v)
 		if err != nil {
@@ -206,17 +267,19 @@ func (l *lowerer) lowerExpr(e ir.Expr) ir.Value {
 		return ir.Value{Kind: ir.ValueNameRef, RefSlot: slot, RefName: n.Name}
 
 	case *ir.BinaryExpr:
-		// M2 minimal: we don't have a binary instr/value shape; represent as
-		// a string-tagged value is wrong. Instead fail closed.
-		l.errorf(n.Span, diag.CodeUnsupported, "lowering: binary expression not supported in M2 emitter yet (%s)", n.Op)
-		return ir.Value{Kind: ir.ValueNone}
+		left := l.lowerExpr(n.Left)
+		right := l.lowerExpr(n.Right)
+		return ir.Value{Kind: ir.ValueBinary, Binary: &ir.BinaryValue{Op: ir.BinaryOp(n.Op), Left: left, Right: right}}
 
 	case *ir.CallExpr:
-		l.errorf(n.Span, diag.CodeUnsupported, "lowering: call expression not supported in M2 emitter yet")
-		return ir.Value{Kind: ir.ValueNone}
+		return l.lowerCall(n)
 
 	case *ir.MemberExpr:
-		l.errorf(n.Span, diag.CodeUnsupported, "lowering: member expression not supported in M2 emitter yet")
+		if n.Symbol.IsValid() {
+			slot := l.slots[n.Symbol]
+			return ir.Value{Kind: ir.ValueNameRef, RefSlot: slot, RefName: n.Name}
+		}
+		l.errorf(n.Span, diag.CodeUnsupported, "lowering: unsupported member expression %s", n.Name)
 		return ir.Value{Kind: ir.ValueNone}
 
 	default:
@@ -225,6 +288,49 @@ func (l *lowerer) lowerExpr(e ir.Expr) ir.Value {
 		}
 		return ir.Value{Kind: ir.ValueNone}
 	}
+}
+
+func (l *lowerer) lowerCall(n *ir.CallExpr) ir.Value {
+	// cross-graph call: Alias.Func(...)
+	if mem, ok := n.Callee.(*ir.MemberExpr); ok {
+		if name, ok2 := mem.Object.(*ir.NameExpr); ok2 {
+			if graphName, isImport := l.imports[name.Name]; isImport {
+				target := ir.CallTarget{Kind: ir.CallTargetGraph, Name: mem.Name, GraphName: graphName}
+				if l.index != nil {
+					if g, ok := l.index.Graphs[graphName]; ok {
+						target.GraphID = g.GraphID
+					}
+					if fi, ok := l.index.LookupFunc(graphName, mem.Name); ok {
+						target.Slot = fi.Slot
+						target.FuncSpan = fi.Span
+						target.Name = fi.Name
+					}
+				}
+				args := make([]ir.Value, 0, len(n.Args))
+				for _, a := range n.Args {
+					args = append(args, l.lowerExpr(a))
+				}
+				return ir.Value{Kind: ir.ValueCall, Call: &ir.CallValue{Target: target, Args: args}}
+			}
+		}
+		l.errorf(n.Span, diag.CodeUnsupported, "lowering: unsupported member call")
+		return ir.Value{Kind: ir.ValueNone}
+	}
+
+	if name, ok := n.Callee.(*ir.NameExpr); ok {
+		target := ir.CallTarget{Kind: ir.CallTargetLocal, Name: name.Name}
+		if name.Symbol.IsValid() {
+			target.Slot = l.slots[name.Symbol]
+		}
+		args := make([]ir.Value, 0, len(n.Args))
+		for _, a := range n.Args {
+			args = append(args, l.lowerExpr(a))
+		}
+		return ir.Value{Kind: ir.ValueCall, Call: &ir.CallValue{Target: target, Args: args}}
+	}
+
+	l.errorf(n.Span, diag.CodeUnsupported, "lowering: unsupported callee %s", n.Callee.NodeKind())
+	return ir.Value{Kind: ir.ValueNone}
 }
 
 func (l *lowerer) errorf(pos diag.Pos, code diag.Code, format string, args ...any) {

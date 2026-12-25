@@ -1,6 +1,8 @@
 package driver
 
 import (
+	"path/filepath"
+	"strings"
 	"encoding/json"
 	"runtime"
 	"sort"
@@ -106,12 +108,62 @@ func (s *Session) Run() Result {
 		return Result{Diagnostics: allDiags}
 	}
 
-	// --- sema + lower + emit (parallel per file, stable merge) ---
-	// We keep sema/lower/emit per file as a unit so each unit is independent and
-	// can be cached (L2) by (source hash + schema version).
+	// Collect cross-file type declarations (alias/component) for seeding.
+	var extras []sema.ExtraType
+	for i := range parsed {
+		for _, d := range parsed[i].file.Decls {
+			switch n := d.(type) {
+			case *ir.AliasDecl:
+				under := ""
+				if n.Target != nil { under = n.Target.Name }
+				extras = append(extras, sema.ExtraType{Name: n.Name, Kind: sema.TypeAlias, Underlying: under})
+			case *ir.ComponentDecl:
+				extras = append(extras, sema.ExtraType{Name: n.Name, Kind: sema.TypeComponent})
+			}
+		}
+	}
+
+	// --- sema pass (all files) to resolve symbols/types before building index ---
+	resolved := make([]*ir.File, len(parsed))
+	for i := range parsed {
+		r, rdiags := sema.ResolveWithExtraTypes(parsed[i].file, extras)
+		allDiags = append(allDiags, rdiags...)
+		if rdiags.HasError() {
+			continue
+		}
+		resolved[i] = r.File
+	}
+	if allDiags.HasError() {
+		return Result{Diagnostics: allDiags}
+	}
+
+	// Build cross-file index (names/IDs/func spans/types) for lowering/emission.
+	index := lowering.NewGraphIndex()
+	for i := range resolved {
+		file := resolved[i]
+		if file == nil { continue }
+		for _, d := range file.Decls {
+			g, ok := d.(*ir.GraphDecl)
+			if !ok { continue }
+			gi := &lowering.GraphInfo{Name: g.Name, GraphID: ob56.StockGraphID(g.Name), Funcs: map[string]lowering.FuncInfo{}, Fields: map[string]lowering.FieldInfo{}}
+			for _, m := range g.Members {
+				switch n := m.(type) {
+				case *ir.FuncDecl:
+					rt := ir.TypeID(0)
+					if n.Return != nil { rt = n.Return.TypeID }
+					gi.Funcs[n.Name] = lowering.FuncInfo{Name: n.Name, ReturnType: rt, Span: "./Assets/" + g.Name + ".fcg:func:" + n.Name}
+				case *ir.FieldDecl:
+					gi.Fields[n.Name] = lowering.FieldInfo{Name: n.Name, Type: n.TypeID, Span: "./Assets/" + g.Name + ".fcg:field:" + n.Name}
+				}
+			}
+			index.Add(gi)
+		}
+	}
+
+	// --- lower + emit (parallel per file, stable merge) ---
 	built := make([]buildResult, len(files))
 	workParallel(s.Options.Workers, len(files), func(i int) {
-		built[i] = s.buildOne(parsed[i].file, files[i].Hash)
+		built[i] = s.buildOneResolved(resolved[i], files[i].Hash, index)
 	})
 
 	var artifacts []Artifact
@@ -149,6 +201,8 @@ type buildResult struct {
 	graphID   string
 	graphName string
 	source    string
+	depends   []string // graph IDs / module names
+	modules   []string
 	diags     diag.Diagnostics
 	ok        bool
 }
@@ -172,51 +226,30 @@ func (s *Session) parseOne(f source.File) parseResult {
 	return parseResult{file: parsed, diags: diags}
 }
 
-func (s *Session) buildOne(file *ir.File, srcHash string) buildResult {
-	// L2 key: source hash + schema version. The lowered/emit result is
-	// deterministic for the same source+schema, so a cache hit preserves
-	// byte-identical output.
-	l2key := cache.Key("l2:lower:" + s.Options.SchemaVersion + ":" + srcHash)
-
-	var prog *ir.Program
-	if s.Options.Cache != nil && srcHash != "" {
-		if v, ok := s.Options.Cache.Get(l2key); ok {
-			if lp, ok2 := v.(*ir.Program); ok2 && lp != nil {
-				prog = lp
-			}
-		}
-	}
-
+func (s *Session) buildOneResolved(file *ir.File, srcHash string, index *lowering.GraphIndex) buildResult {
+	_ = srcHash
 	var diags diag.Diagnostics
-	if prog == nil {
-		// Sema (fresh resolver per unit => deterministic IDs for same input).
-		resolved, rdiags := sema.Resolve(file)
-		diags = append(diags, rdiags...)
-		if diags.HasError() {
-			return buildResult{diags: diags}
-		}
-
-		// Lower.
-		lp, ldiags := lowering.Lower(resolved.File)
-		diags = append(diags, ldiags...)
-		if diags.HasError() {
-			return buildResult{diags: diags}
-		}
-		prog = lp
-		if s.Options.Cache != nil && srcHash != "" {
-			s.Options.Cache.Put(l2key, prog)
-		}
+	if file == nil {
+		return buildResult{diags: diag.Diagnostics{{Severity: diag.SeverityError, Code: diag.CodeInvariantError, Message: "nil resolved file"}}}
 	}
 
-	// Emit.
+	lp, ldiags := lowering.LowerWithIndex(file, index)
+	diags = append(diags, ldiags...)
+	if diags.HasError() {
+		return buildResult{diags: diags}
+	}
+	// Non-graph files (e.g. .fcc alias/component) have no graph IR.
+	if len(lp.Graphs) == 0 {
+		return buildResult{ok: false, diags: diags}
+	}
+
 	em := ob56.NewEmitter(s.Options.Schema)
-	bytesOut, ediags := em.Emit(prog)
+	bytesOut, ediags := em.Emit(lp)
 	diags = append(diags, ediags...)
 	if diags.HasError() {
 		return buildResult{diags: diags}
 	}
 
-	// Validate (independent).
 	vdiags := validate.ValidateGraphBytes(bytesOut, s.Options.Schema)
 	diags = append(diags, vdiags...)
 	if diags.HasError() {
@@ -230,11 +263,31 @@ func (s *Session) buildOne(file *ir.File, srcHash string) buildResult {
 	}
 	outName := artifactName(file)
 	if gid != "" {
-		outName = gid // stock-style filename for graph blob
+		outName = gid
 	}
 	outSource := ""
-	if name != "" { outSource = "./Assets/" + name + ".fcg" }
-	return buildResult{artifact: Artifact{Name: outName, Bytes: bytesOut}, graphID: gid, graphName: name, source: outSource, ok: true}
+	if name != "" {
+		outSource = "./Assets/" + name + ".fcg"
+	}
+	// collect deps from imports (graph refs and stdlib module names)
+	var depends []string
+	var modules []string
+	for _, imp := range file.Imports {
+		base := filepath.Base(imp.Path)
+		n := strings.TrimSuffix(base, filepath.Ext(base))
+		ext := strings.ToLower(filepath.Ext(base))
+		if ext == ".fcg" {
+			depends = append(depends, ob56.StockGraphID(n))
+		} else if ext == ".fcc" {
+			if strings.EqualFold(n, "stdlibibrary") || strings.EqualFold(imp.Alias, "StdLibrary") {
+				modules = append(modules, n)
+			} else {
+				// fcc dependency (component/alias) referenced as graph-like id in stock manifest
+				depends = append(depends, ob56.StockGraphIDFromPath("./Assets/"+n+".fcc"))
+			}
+		}
+	}
+	return buildResult{artifact: Artifact{Name: outName, Bytes: bytesOut}, graphID: gid, graphName: name, source: outSource, depends: depends, modules: modules, ok: true}
 }
 
 func artifactName(file *ir.File) string {
@@ -255,7 +308,6 @@ func graphNameOf(file *ir.File) string {
 }
 
 func buildManifest(built []buildResult) *Artifact {
-	// Minimal stock-shaped manifest.
 	type scriptDep struct {
 		Scripts          []string       `json:"Scripts"`
 		ComponentItems   []any          `json:"ComponentItems"`
@@ -278,22 +330,37 @@ func buildManifest(built []buildResult) *Artifact {
 		ElementEnumValueIDs: map[string]any{},
 	}
 	has := false
+	modSet := map[string]bool{}
 	for _, b := range built {
 		if !b.ok || b.graphID == "" || b.graphName == "" {
 			continue
 		}
 		has = true
 		m.GraphID2Path[b.graphID] = "./Assets/" + b.graphName + ".fcg"
+		for _, mod := range b.modules {
+			if modSet[mod] { continue }
+			modSet[mod] = true
+			m.ModuleDepend = append(m.ModuleDepend, mod)
+		}
+		if len(b.depends) > 0 {
+			m.ScriptDepend[b.graphID] = scriptDep{
+				Scripts:          append([]string{}, b.depends...),
+				ComponentItems:   nil,
+				PartialPropItems: map[string]any{},
+				EnumItems:        nil,
+				EventItems:       nil,
+			}
+		}
 	}
 	if !has {
 		return nil
 	}
-	// stable
-	b, err := jsonMarshal(m)
+	sort.Strings(m.ModuleDepend)
+	bs, err := jsonMarshal(m)
 	if err != nil {
 		return nil
 	}
-	return &Artifact{Name: "ScriptManifest.json", Bytes: b}
+	return &Artifact{Name: "ScriptManifest.json", Bytes: bs}
 }
 
 func jsonMarshal(v any) ([]byte, error) {

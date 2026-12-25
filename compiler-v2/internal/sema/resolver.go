@@ -21,6 +21,7 @@ const (
 	SymFunc
 	SymParam
 	SymVar
+	SymType
 )
 
 func (k SymKind) String() string {
@@ -37,6 +38,8 @@ func (k SymKind) String() string {
 		return "param"
 	case SymVar:
 		return "var"
+	case SymType:
+		return "type"
 	default:
 		return "symbol(?)"
 	}
@@ -58,13 +61,16 @@ const (
 	TypeInvalid TypeKind = iota
 	TypeBuiltin
 	TypeGraph
+	TypeAlias
+	TypeComponent
 )
 
 // Type is a resolved type entry.
 type Type struct {
-	ID   ir.TypeID
-	Kind TypeKind
-	Name string
+	ID         ir.TypeID
+	Kind       TypeKind
+	Name       string
+	Underlying ir.TypeID // for aliases
 }
 
 // Result is the semantic analysis output.
@@ -105,8 +111,41 @@ func newScope() scope { return scope{names: map[string]ir.SymbolID{}} }
 // Resolve runs semantic analysis and returns a result plus diagnostics.
 // The input file is mutated in place with resolved IDs.
 func Resolve(file *ir.File) (Result, diag.Diagnostics) {
+	return ResolveWithExtraTypes(file, nil)
+}
+
+// ExtraType seeds a cross-file type name (e.g. alias/component declared in another file).
+type ExtraType struct {
+	Name       string
+	Kind       TypeKind
+	Underlying string // alias target type name, if known
+}
+
+// ResolveWithExtraTypes resolves with additional predeclared types.
+func ResolveWithExtraTypes(file *ir.File, extras []ExtraType) (Result, diag.Diagnostics) {
 	r := &Resolver{alloc: alloc.New()}
 	r.initBuiltins()
+	for _, ex := range extras {
+		if _, ok := r.lookupType(ex.Name); ok {
+			continue
+		}
+		id := r.alloc.Type()
+		under := ir.TypeID(0)
+		if ex.Underlying != "" {
+			under, _ = r.lookupType(ex.Underlying)
+		}
+		r.types = append(r.types, Type{ID: id, Kind: ex.Kind, Name: ex.Name, Underlying: under})
+	}
+	// second pass to resolve alias underlyings that referenced other extras
+	for i := range r.types {
+		if r.types[i].Kind == TypeAlias && r.types[i].Underlying == 0 {
+			for _, ex := range extras {
+				if ex.Name == r.types[i].Name && ex.Underlying != "" {
+					if id, ok := r.lookupType(ex.Underlying); ok { r.types[i].Underlying = id }
+				}
+			}
+		}
+	}
 	r.resolveFile(file)
 	return Result{File: file, Symbols: r.syms, Types: r.types}, r.diags
 }
@@ -129,7 +168,7 @@ func (r *Resolver) resolveFile(file *ir.File) {
 	r.pushScope() // file scope
 	defer r.popScope()
 
-	// 1) Declare imports and graphs first so names are visible in a stable order.
+	// 1) Declare imports and top-level types first (stable order).
 	for _, imp := range file.Imports {
 		r.declare(imp.Alias, SymImport, 0, imp.Span)
 	}
@@ -141,14 +180,42 @@ func (r *Resolver) resolveFile(file *ir.File) {
 			r.types = append(r.types, Type{ID: tid, Kind: TypeGraph, Name: g.Name})
 			sid := r.declare(g.Name, SymGraph, tid, g.Span)
 			g.Symbol = sid
+		case *ir.AliasDecl:
+			tid := r.alloc.Type()
+			r.types = append(r.types, Type{ID: tid, Kind: TypeAlias, Name: g.Name})
+			sid := r.declare(g.Name, SymType, tid, g.Span)
+			g.Symbol = sid
+		case *ir.ComponentDecl:
+			tid := r.alloc.Type()
+			r.types = append(r.types, Type{ID: tid, Kind: TypeComponent, Name: g.Name})
+			sid := r.declare(g.Name, SymType, tid, g.Span)
+			g.Symbol = sid
 		}
 	}
 
 	// 2) Resolve bodies.
 	for _, d := range file.Decls {
-		switch g := d.(type) {
+		switch n := d.(type) {
 		case *ir.GraphDecl:
-			r.resolveGraph(g)
+			r.resolveGraph(n)
+		case *ir.AliasDecl:
+			if n.Target != nil {
+				under := r.resolveTypeName(n.Target)
+				for i := range r.types {
+					if r.types[i].Name == n.Name && r.types[i].Kind == TypeAlias {
+						r.types[i].Underlying = under
+					}
+				}
+			}
+		case *ir.ComponentDecl:
+			for _, f := range n.Fields {
+				if f.Type != nil {
+					r.resolveTypeName(f.Type)
+				}
+				if f.Init != nil {
+					r.resolveExpr(f.Init)
+				}
+			}
 		}
 	}
 }
@@ -259,6 +326,10 @@ func (r *Resolver) resolveStmt(s ir.Stmt, retType ir.TypeID) {
 func (r *Resolver) resolveExpr(e ir.Expr) ir.TypeID {
 	switch n := e.(type) {
 	case *ir.NameExpr:
+		if n.Name == "nil" {
+			// nil literal (null reference) - no symbol binding.
+			return 0
+		}
 		sid, ok := r.lookup(n.Name)
 		if !ok {
 			r.errorf(n.Span, diag.CodeNameError, "unresolved name %q", n.Name)
@@ -416,13 +487,36 @@ func (r *Resolver) typeName(id ir.TypeID) string {
 
 func (r *Resolver) checkAssignable(dst, src ir.TypeID, pos diag.Pos, what string) {
 	if dst == 0 || src == 0 {
-		// Unknown type already reported elsewhere; don't cascade noise.
 		return
 	}
 	if dst == src {
 		return
 	}
+	// allow alias compatibility (minimal)
+	if r.isAssignableCompatible(dst, src) {
+		return
+	}
 	r.errorf(pos, diag.CodeTypeError, "%s: expected %s, got %s", what, r.typeName(dst), r.typeName(src))
+}
+
+func (r *Resolver) isAssignableCompatible(dst, src ir.TypeID) bool {
+	d := r.typeByID(dst)
+	s := r.typeByID(src)
+	if d == nil || s == nil { return false }
+	// alias -> underlying
+	if d.Kind == TypeAlias && d.Underlying != 0 && r.isAssignableCompatible(d.Underlying, src) { return true }
+	if s.Kind == TypeAlias && s.Underlying != 0 && r.isAssignableCompatible(dst, s.Underlying) { return true }
+	// builtin name match
+	if d.Kind == TypeBuiltin && s.Kind == TypeBuiltin && d.Name == s.Name { return true }
+	// nil (src==0 handled above) ; component ref accepts nil-like (handled by src==0)
+	return false
+}
+
+func (r *Resolver) typeByID(id ir.TypeID) *Type {
+	for i := range r.types {
+		if r.types[i].ID == id { return &r.types[i] }
+	}
+	return nil
 }
 
 func (r *Resolver) errorf(pos diag.Pos, code diag.Code, format string, args ...any) {

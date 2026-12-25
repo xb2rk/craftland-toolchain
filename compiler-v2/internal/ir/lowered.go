@@ -6,7 +6,6 @@ package ir
 // syntax trees or re-derive meaning. Lowering normalizes resolved AST into a
 // compact, explicit form with deterministic IDs/slots so encoding is mechanical.
 
-
 // Program is the lowered, emit-ready unit.
 type Program struct {
 	Graphs []Graph
@@ -22,10 +21,10 @@ type Graph struct {
 
 // Field is a lowered graph field.
 type Field struct {
-	Slot   SlotID
-	Name   string
-	Type   TypeID
-	Init   *Value // nil when no initializer
+	Slot SlotID
+	Name string
+	Type TypeID
+	Init *Value // nil when no initializer
 }
 
 // Func is a lowered function.
@@ -44,9 +43,6 @@ type ParamSlot struct {
 	Type TypeID
 }
 
-// Value is a typed constant/value used in lowered IR.
-// Kind tells the encoder which field to emit; the payload fields are used
-// according to Kind.
 type ValueKind uint8
 
 const (
@@ -55,17 +51,57 @@ const (
 	ValueBool
 	ValueString
 	ValueNameRef // reference to a slot/symbol by name+slot (resolved)
+	ValueCall
+	ValueBinary
 )
 
-type Value struct {
-	Kind   ValueKind
-	Int    int64
-	Bool   bool
-	String string
+type BinaryOp string
 
-	// RefSlot is set when Kind == ValueNameRef.
+const (
+	OpAdd BinaryOp = "+"
+	OpSub BinaryOp = "-"
+	OpMul BinaryOp = "*"
+	OpDiv BinaryOp = "/"
+)
+
+type CallTargetKind uint8
+
+const (
+	CallTargetLocal CallTargetKind = iota
+	CallTargetGraph
+)
+
+type CallTarget struct {
+	Kind      CallTargetKind
+	Name      string
+	Slot      SlotID
+	GraphName string
+	GraphID   string
+	FuncSpan  string
+}
+
+type Value struct {
+	Kind    ValueKind
+	Int     int64
+	Bool    bool
+	String  string
 	RefSlot SlotID
 	RefName string
+	Call    *CallValue
+	Binary  *BinaryValue
+}
+
+type CallValue struct {
+	Target     CallTarget
+	Args       []Value
+	ResultType TypeID
+}
+
+type BinaryValue struct {
+	Op    BinaryOp
+	Left  Value
+	Right Value
+	Type  TypeID
 }
 
 // Instr is a sealed lowered instruction.
@@ -81,6 +117,7 @@ const (
 	InstrReturn
 	InstrAssign
 	InstrExpr
+	InstrLocalDecl
 )
 
 func (k InstrKind) String() string {
@@ -91,6 +128,8 @@ func (k InstrKind) String() string {
 		return "Assign"
 	case InstrExpr:
 		return "Expr"
+	case InstrLocalDecl:
+		return "LocalDecl"
 	default:
 		return "Instr(?)"
 	}
@@ -114,8 +153,17 @@ type AssignInstr struct {
 	Value  Value
 }
 
-// ExprInstr evaluates/stores an expression value (e.g. call result placeholder).
+// ExprInstr evaluates/stores an expression value.
 type ExprInstr struct {
 	instrBase
 	Value Value
+}
+
+// LocalDeclInstr declares a local variable (DefLocalVar).
+type LocalDeclInstr struct {
+	instrBase
+	Slot SlotID
+	Name string
+	Type TypeID
+	Init *Value
 }

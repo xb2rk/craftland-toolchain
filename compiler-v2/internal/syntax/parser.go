@@ -73,6 +73,22 @@ func (p *Parser) parseFile() *ir.File {
 			continue
 		}
 
+		if p.is(TokAlias) {
+			decl := p.parseAliasDecl()
+			if decl != nil {
+				f.Decls = append(f.Decls, decl)
+			}
+			continue
+		}
+
+		if p.is(TokComponent) {
+			decl := p.parseComponentDecl()
+			if decl != nil {
+				f.Decls = append(f.Decls, decl)
+			}
+			continue
+		}
+
 		// Unknown top-level construct: fail closed.
 		tok := p.current()
 		p.errorAt(tok.Pos, diag.CodeUnsupported, fmt.Sprintf("unsupported top-level construct %q", tok.Text))
@@ -92,6 +108,42 @@ func (p *Parser) parseImportDecl() *ir.ImportDecl {
 	n := &ir.ImportDecl{Path: pathTok.Text, Alias: aliasTok.Text}
 	n.Kind = ir.KindImport
 	n.Span = start
+	return n
+}
+
+func (p *Parser) parseAliasDecl() *ir.AliasDecl {
+	start := p.current().Pos
+	p.expect(TokAlias, "alias")
+	name := p.expect(TokIdent, "alias name")
+	p.expect(TokEq, "=")
+	target := p.parseTypeName()
+	n := &ir.AliasDecl{Name: name.Text, Target: target}
+	n.Kind = ir.KindAliasDecl
+	n.Span = start
+	return n
+}
+
+func (p *Parser) parseComponentDecl() *ir.ComponentDecl {
+	start := p.current().Pos
+	p.expect(TokComponent, "component")
+	name := p.expect(TokIdent, "component name")
+	p.expect(TokLBrace, "{")
+	n := &ir.ComponentDecl{Name: name.Text}
+	n.Kind = ir.KindComponentDecl
+	n.Span = start
+	for !p.is(TokRBrace) && !p.is(TokEOF) {
+		if p.is(TokIdent) {
+			f := p.parseFieldDecl()
+			if f != nil {
+				n.Fields = append(n.Fields, f)
+			}
+			continue
+		}
+		tok := p.current()
+		p.errorAt(tok.Pos, diag.CodeUnsupported, fmt.Sprintf("unsupported component member %q", tok.Text))
+		p.advance()
+	}
+	p.expect(TokRBrace, "}")
 	return n
 }
 

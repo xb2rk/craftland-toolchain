@@ -35,6 +35,8 @@ const (
 	TokAs
 	TokStatic
 	TokGraph
+	TokAlias
+	TokComponent
 	TokFunc
 	TokVar
 	TokReturn
@@ -88,6 +90,10 @@ func (k TokenKind) String() string {
 		return "static"
 	case TokGraph:
 		return "graph"
+	case TokAlias:
+		return "alias"
+	case TokComponent:
+		return "component"
 	case TokFunc:
 		return "func"
 	case TokVar:
@@ -118,7 +124,9 @@ var keywords = map[string]TokenKind{
 	"import": TokImport,
 	"as":     TokAs,
 	"static": TokStatic,
-	"graph":  TokGraph,
+	"graph":     TokGraph,
+	"alias":     TokAlias,
+	"component": TokComponent,
 	"func":   TokFunc,
 	"var":    TokVar,
 	"return": TokReturn,

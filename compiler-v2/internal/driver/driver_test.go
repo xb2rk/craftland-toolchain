@@ -43,7 +43,7 @@ func TestSessionEndToEndSynthetic(t *testing.T) {
 	// Real OB56 graph blob (stock schema). Golden is byte-stable.
 	golden := filepath.Join("..", "..", "testdata", "golden", "mini_graph.ob56.bin")
 	if os.Getenv("UPDATE_GOLDEN") == "1" {
-		if err := os.WriteFile(golden, res.Artifacts[0].Bytes, 0o644); err != nil { t.Fatal(err) }
+		if err := os.WriteFile(golden, graph.Bytes, 0o644); err != nil { t.Fatal(err) }
 	}
 	want, err := os.ReadFile(golden)
 	if err != nil {

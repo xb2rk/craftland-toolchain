@@ -12,6 +12,8 @@ const (
 	KindFile
 	KindImport
 	KindGraphDecl
+	KindAliasDecl
+	KindComponentDecl
 	KindFuncDecl
 	KindFieldDecl
 	KindParam
@@ -40,6 +42,10 @@ func (k Kind) String() string {
 		return "Import"
 	case KindGraphDecl:
 		return "GraphDecl"
+	case KindAliasDecl:
+		return "AliasDecl"
+	case KindComponentDecl:
+		return "ComponentDecl"
 	case KindFuncDecl:
 		return "FuncDecl"
 	case KindFieldDecl:
@@ -131,6 +137,26 @@ type GraphDecl struct {
 }
 
 func (*GraphDecl) declNode() {}
+
+// AliasDecl represents: alias Name = Type
+type AliasDecl struct {
+	base
+	Name   string
+	Symbol SymbolID
+	Target *TypeName
+}
+
+func (*AliasDecl) declNode() {}
+
+// ComponentDecl represents: component Name { fields... }
+type ComponentDecl struct {
+	base
+	Name   string
+	Symbol SymbolID
+	Fields []*FieldDecl
+}
+
+func (*ComponentDecl) declNode() {}
 
 // FieldDecl represents: Name Type [= Init]
 // Used for graph fields in the M1 subset.

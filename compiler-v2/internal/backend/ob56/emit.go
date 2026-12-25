@@ -10,21 +10,27 @@ import (
 
 // OB56 stock opcode/type constants (observed in stock mini decode / v1 provenance).
 // Provenance: values match v1 bind/opcodes and stock mini decode (F-M4B-002).
-// DEBT-M4B-004: only values needed for current subset; expand via REA facts.
+// DEBT-M4B-004: subset only; expand via REA facts when mismatch found.
 const (
 	OpGetLocalVarByIndex   uint64 = 95
+	OpArithmetic           uint64 = 1061
 	OpProcessCtlReturn     uint64 = 1006
 	OpCodeBlock            uint64 = 1011
+	OpInvokeGraphFunc      uint64 = 1012
+	OpDefLocalVar          uint64 = 2004
 	OpSetSelfGraphProperty uint64 = 2013
 	OpGetSelfGraphProperty uint64 = 2014
+	OpGetGlobalEntity      uint64 = 10002
 
 	RetVoid uint64 = 18446744073709551615 // -1
 	RetSub  uint64 = 18446744073709551614 // -2
 )
 
-// Stock type IDs (observed). DEBT-M4B-005: only int confirmed from stock decode.
+// Stock type IDs (observed). DEBT-M4B-005: minimal mapping.
 const (
-	TypeInt uint64 = 3
+	TypeInt        uint64 = 3
+	TypeEntity     uint64 = 100760
+	TypeArithmetic uint64 = 7
 )
 
 type Emitter struct {
@@ -61,12 +67,12 @@ func (e *Emitter) buildGraph(g *ir.Graph) *compwire.Msg {
 	msg.SetVar(6, 21) // observed static graph declare (F-M4B-002/stock decode)
 
 	fieldSpan := map[ir.SlotID]string{}
-	fieldType := map[ir.SlotID]uint64{}
+	fieldType := map[ir.SlotID]ir.TypeID{}
 	for i := range g.Fields {
 		f := &g.Fields[i]
 		span := fmt.Sprintf("./Assets/%s.fcg:field:%s", g.Name, f.Name)
 		fieldSpan[f.Slot] = span
-		fieldType[f.Slot] = mapType(f.Type)
+		fieldType[f.Slot] = f.Type
 		vd := e.buildVarDef(g.Name, f, span)
 		msg.Fields[3] = append(msg.Fields[3], compwire.M(vd))
 	}
@@ -84,13 +90,13 @@ func (e *Emitter) buildVarDef(graphName string, f *ir.Field, span string) *compw
 	m.SetStr(2, f.Name)
 	m.SetVar(3, mapType(f.Type))
 	if f.Init != nil {
-		m.SetMsg(4, buildVarValue(*f.Init))
+		m.SetMsg(4, buildVarValue(*f.Init, mapType(f.Type)))
 	}
 	_ = graphName
 	return m
 }
 
-func (e *Emitter) buildFunc(graphName string, fn *ir.Func, fieldSpan map[ir.SlotID]string, fieldType map[ir.SlotID]uint64) *compwire.Msg {
+func (e *Emitter) buildFunc(graphName string, fn *ir.Func, fieldSpan map[ir.SlotID]string, fieldType map[ir.SlotID]ir.TypeID) *compwire.Msg {
 	m := compwire.NewMsg("FuncCaller")
 	span := fmt.Sprintf("./Assets/%s.fcg:func:%s", graphName, fn.Name)
 	m.SetStr(1, span)
@@ -104,7 +110,7 @@ func (e *Emitter) buildFunc(graphName string, fn *ir.Func, fieldSpan map[ir.Slot
 		pm.SetMsg(2, inner)
 		m.Fields[4] = append(m.Fields[4], compwire.M(pm))
 	}
-	// stock shows an extra f4 {f1=1} marker on funcs
+	// stock marker
 	marker := compwire.NewMsg("VarValue")
 	marker.SetVar(1, 1)
 	m.Fields[4] = append(m.Fields[4], compwire.M(marker))
@@ -115,9 +121,17 @@ func (e *Emitter) buildFunc(graphName string, fn *ir.Func, fieldSpan map[ir.Slot
 			ret := e.buildReturn(graphName, fn.Name, n, fieldSpan)
 			m.Fields[5] = append(m.Fields[5], compwire.M(ret))
 		case *ir.AssignInstr:
-			as := e.buildAssign(graphName, fn, n, fieldSpan, fieldType)
+			as := e.buildAssign(graphName, fn, n, fieldSpan)
 			if as != nil {
 				m.Fields[5] = append(m.Fields[5], compwire.M(as))
+			}
+		case *ir.LocalDeclInstr:
+			ld := e.buildLocalDecl(graphName, fn.Name, n, fieldSpan)
+			m.Fields[5] = append(m.Fields[5], compwire.M(ld))
+		case *ir.ExprInstr:
+			ex := e.buildExprStmt(graphName, fn.Name, n, fieldSpan)
+			if ex != nil {
+				m.Fields[5] = append(m.Fields[5], compwire.M(ex))
 			}
 		}
 	}
@@ -152,7 +166,7 @@ func (e *Emitter) buildReturn(graphName, fnName string, r *ir.ReturnInstr, field
 	return m
 }
 
-func (e *Emitter) buildAssign(graphName string, fn *ir.Func, a *ir.AssignInstr, fieldSpan map[ir.SlotID]string, fieldType map[ir.SlotID]uint64) *compwire.Msg {
+func (e *Emitter) buildAssign(graphName string, fn *ir.Func, a *ir.AssignInstr, fieldSpan map[ir.SlotID]string) *compwire.Msg {
 	fspan, isField := fieldSpan[a.Target]
 	if !isField {
 		return nil
@@ -172,8 +186,43 @@ func (e *Emitter) buildAssign(graphName string, fn *ir.Func, a *ir.AssignInstr, 
 	fl.SetVar(5, 0)
 	m.Fields[4] = append(m.Fields[4], compwire.M(fl))
 	m.SetVar(9, RetSub)
-	_ = fieldType
 	return m
+}
+
+func (e *Emitter) buildLocalDecl(graphName, fnName string, n *ir.LocalDeclInstr, fieldSpan map[ir.SlotID]string) *compwire.Msg {
+	m := compwire.NewMsg("FuncCaller")
+	declSpan := fmt.Sprintf("./Assets/%s.fcg:func:%s:local:%s", graphName, fnName, n.Name)
+	m.SetStr(1, declSpan)
+	m.SetStr(2, "Invoke DefLocalVar")
+	m.SetVar(3, OpDefLocalVar)
+	// arg0: declaration span
+	a0 := compwire.NewMsg("VarValue")
+	a0.SetStr(7, declSpan)
+	m.Fields[4] = append(m.Fields[4], compwire.M(a0))
+	// arg1: value
+	if n.Init != nil {
+		v := e.buildValueExpr(graphName, fnName, *n.Init, fieldSpan)
+		pm := compwire.NewMsg("VarValue")
+		pm.SetMsg(3, v)
+		m.Fields[4] = append(m.Fields[4], compwire.M(pm))
+	} else {
+		pm := compwire.NewMsg("VarValue")
+		m.Fields[4] = append(m.Fields[4], compwire.M(pm))
+	}
+	// arg2: type operand (boxed type)
+	to := compwire.NewMsg("VarValue")
+	to.SetVar(17, mapType(n.Type)) // Int64Value
+	to.SetVar(16, 1)               // IsInt64
+	m.Fields[4] = append(m.Fields[4], compwire.M(to))
+	m.SetVar(9, RetSub)
+	return m
+}
+
+func (e *Emitter) buildExprStmt(graphName, fnName string, n *ir.ExprInstr, fieldSpan map[ir.SlotID]string) *compwire.Msg {
+	if n.Value.Kind == ir.ValueCall && n.Value.Call != nil {
+		return e.buildCall(graphName, fnName, n.Value.Call, fieldSpan)
+	}
+	return nil
 }
 
 func (e *Emitter) buildValueExpr(graphName, fnName string, v ir.Value, fieldSpan map[ir.SlotID]string) *compwire.Msg {
@@ -197,24 +246,110 @@ func (e *Emitter) buildValueExpr(graphName, fnName string, v ir.Value, fieldSpan
 		idx.SetVar(5, uint64(v.RefSlot))
 		m.Fields[4] = append(m.Fields[4], compwire.M(idx))
 		ps := compwire.NewMsg("VarValue")
-		ps.SetStr(7, paramSpan(graphName, fnName, v.RefName))
+		ps.SetStr(7, fmt.Sprintf("./Assets/%s.fcg:func:%s:localref:%s", graphName, fnName, v.RefName))
 		m.Fields[4] = append(m.Fields[4], compwire.M(ps))
 		return m
 	case ir.ValueInt:
+		// literal encoded as a plain VarValue int carrier (used in some contexts)
 		m := compwire.NewMsg("FuncCaller")
 		m.SetStr(2, "Literal")
 		pm := compwire.NewMsg("VarValue")
 		pm.SetVar(5, uint64(v.Int))
 		m.Fields[4] = append(m.Fields[4], compwire.M(pm))
 		return m
+	case ir.ValueCall:
+		if v.Call == nil {
+			return unknownExpr()
+		}
+		return e.buildCall(graphName, fnName, v.Call, fieldSpan)
+	case ir.ValueBinary:
+		return e.buildBinary(graphName, fnName, v.Binary, fieldSpan)
 	default:
-		m := compwire.NewMsg("FuncCaller")
-		m.SetStr(2, "Unknown")
-		return m
+		return unknownExpr()
 	}
 }
 
-func buildVarValue(v ir.Value) *compwire.Msg {
+func (e *Emitter) buildBinary(graphName, fnName string, b *ir.BinaryValue, fieldSpan map[ir.SlotID]string) *compwire.Msg {
+	m := compwire.NewMsg("FuncCaller")
+	m.SetStr(1, fmt.Sprintf("./Assets/%s.fcg:func:%s:bin", graphName, fnName))
+	m.SetStr(2, "Invoke Arithmetic")
+	m.SetVar(3, OpArithmetic)
+	left := e.buildValueExpr(graphName, fnName, b.Left, fieldSpan)
+	m.Fields[4] = append(m.Fields[4], compwire.M(wrapArg(left)))
+	right := e.buildValueExpr(graphName, fnName, b.Right, fieldSpan)
+	m.Fields[4] = append(m.Fields[4], compwire.M(wrapArg(right)))
+	sel := compwire.NewMsg("VarValue")
+	sel.SetVar(5, selectorForOp(b.Op))
+	m.Fields[4] = append(m.Fields[4], compwire.M(sel))
+	m.SetVar(9, TypeArithmetic)
+	return m
+}
+
+func selectorForOp(op ir.BinaryOp) uint64 {
+	switch op {
+	case ir.OpAdd:
+		return 1
+	case ir.OpSub:
+		return 2
+	case ir.OpMul:
+		return 3
+	case ir.OpDiv:
+		return 4
+	default:
+		return 1
+	}
+}
+
+func (e *Emitter) buildCall(graphName, fnName string, c *ir.CallValue, fieldSpan map[ir.SlotID]string) *compwire.Msg {
+	m := compwire.NewMsg("FuncCaller")
+	m.SetStr(1, fmt.Sprintf("./Assets/%s.fcg:func:%s:call:%s", graphName, fnName, c.Target.Name))
+	m.SetStr(2, "Invoke "+c.Target.Name)
+	m.SetVar(3, OpInvokeGraphFunc)
+	// receiver: global entity
+	recv := compwire.NewMsg("FuncCaller")
+	recv.SetStr(1, fmt.Sprintf("./Assets/%s.fcg:func:%s:recv", graphName, fnName))
+	recv.SetStr(2, "Invoke GetGlobalEntity")
+	recv.SetVar(3, OpGetGlobalEntity)
+	recv.SetVar(9, TypeEntity)
+	m.Fields[4] = append(m.Fields[4], compwire.M(wrapArg(recv)))
+	// graph id
+	gid := compwire.NewMsg("VarValue")
+	gid.SetStr(7, c.Target.GraphID)
+	m.Fields[4] = append(m.Fields[4], compwire.M(gid))
+	// target func span
+	fs := compwire.NewMsg("VarValue")
+	fs.SetStr(7, c.Target.FuncSpan)
+	m.Fields[4] = append(m.Fields[4], compwire.M(fs))
+	// args
+	for _, a := range c.Args {
+		arg := e.buildValueExpr(graphName, fnName, a, fieldSpan)
+		m.Fields[4] = append(m.Fields[4], compwire.M(wrapArg(arg)))
+	}
+	// end marker (observed)
+	marker := compwire.NewMsg("VarValue")
+	marker.SetVar(1, 1)
+	m.Fields[4] = append(m.Fields[4], compwire.M(marker))
+	if c.ResultType != 0 {
+		m.SetVar(9, mapType(c.ResultType))
+	} else {
+		m.SetVar(9, RetSub)
+	}
+	return m
+}
+
+func wrapArg(inner *compwire.Msg) *compwire.Msg {
+	pm := compwire.NewMsg("VarValue")
+	pm.SetMsg(3, inner)
+	return pm
+}
+
+func unknownExpr() *compwire.Msg {
+	m := compwire.NewMsg("FuncCaller")
+	m.SetStr(2, "Unknown")
+	return m
+}
+
+func buildVarValue(v ir.Value, typeID uint64) *compwire.Msg {
 	m := compwire.NewMsg("VarValue")
 	switch v.Kind {
 	case ir.ValueInt:
@@ -227,6 +362,8 @@ func buildVarValue(v ir.Value) *compwire.Msg {
 		}
 	case ir.ValueString:
 		m.SetStr(7, v.String)
+	default:
+		_ = typeID
 	}
 	return m
 }
@@ -236,9 +373,9 @@ func paramSpan(graphName, fnName, pName string) string {
 }
 
 func mapType(t ir.TypeID) uint64 {
-	// v2 sema assigns dynamic TypeIDs; we need name-based mapping at emit time.
-	// But lowered IR lost the name. For now: nonzero => int(3) for mini subset.
-	// The real fix is to carry type names or a type table; tracked as DEBT-M4B-005.
+	// v2 sema assigns dynamic TypeIDs; lowered IR lost the name.
+	// Minimal heuristic for mini subset: nonzero => int(3).
+	// DEBT-M4B-005: replace with explicit type table/name mapping.
 	if t != 0 {
 		return TypeInt
 	}
@@ -288,3 +425,12 @@ func base64URLEncode(b []byte) string {
 // StockGraphID returns the stock-observed graph ID for a graph name/path basis.
 // DEBT-M4B-003: prefix observed, not REA-confirmed.
 func StockGraphID(name string) string { return graphID(name) }
+
+// StockGraphIDFromPath returns stock-observed ID for an explicit asset path.
+func StockGraphIDFromPath(path string) string {
+	prefix := []byte{0xBB, 0xAD, 0x73, 0xE0, 0x5C, 0x3D}
+	b := make([]byte, 0, len(prefix)+len(path))
+	b = append(b, prefix...)
+	b = append(b, []byte(path)...)
+	return base64URLEncode(b)
+}
