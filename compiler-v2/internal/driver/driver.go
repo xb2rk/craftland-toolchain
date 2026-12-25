@@ -180,8 +180,14 @@ func (s *Session) Run() Result {
 	}
 
 	// --- lower + emit (parallel per file, stable merge) ---
+	// Stock-seq ID mode requires deterministic global allocation order, so run
+	// sequentially in file order (matches stock single-threaded compile behavior).
+	workers := s.Options.Workers
+	if s.idAlloc != nil && s.idAlloc.Mode == ob56.IDModeStockSeq {
+		workers = 1
+	}
 	built := make([]buildResult, len(files))
-	workParallel(s.Options.Workers, len(files), func(i int) {
+	workParallel(workers, len(files), func(i int) {
 		built[i] = s.buildOneResolved(resolved[i], files[i].Name, files[i], files[i].Hash, index)
 	})
 
