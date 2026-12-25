@@ -1,0 +1,12 @@
+{
+  "id": "F-M4B-003-stock-graph-node-header-observed",
+  "question": "What common header fields are observable in stock compiled graph node messages (f3/f4 entries) in mini Lib.fcg?",
+  "method": "stock-run-bytes+protobuf-decode",
+  "tool": "stock oracle capture + wire.DecodeRaw (protobuf TLV) on mini.stock.Lib.fcg.bin",
+  "budget": "25m (narrow: decode captured fixture; completed under budget)",
+  "input": "compiler-v2/internal/conformance/testdata/mini.stock.Lib.fcg.bin (sha256 1d80a788...)",
+  "evidence": "Decoded Lib.fcg: f3 message has f1='./Assets/Lib.fcg:4:2', f2='Count', f3(varint)=3. f4 nodes include: GetCount (f1 span, f2 name, f3=1011, nested f4/f5/f9) and SetCount (f1 span, f2 name, f3=1011, nested f4/f5/f8/f9). Common observed node header: f1=len string (source span), f2=len string (name/symbol), f3=varint (semantic pending). Other fields (f4/f5/f7/f8/f9 nested/varint) observed but semantics not confirmed.",
+  "conclusion": "Stock graph node messages carry observable header fields f1(source span string), f2(name string), f3(varint). These can be extracted for semantic compare. Inner nested field semantics remain unconfirmed and must stay fail-closed for schema-driven full decode.",
+  "schemaImpact": "compare.ExtractGraphSummary/CompareGraphSummary compare confirmed header fields (name,f3,node count) and ignore unconfirmed fields; OB56 real descriptor keeps node internals partial.",
+  "recordedAt": "2026-12-25T00:00:00Z"
+}

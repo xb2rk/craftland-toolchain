@@ -43,9 +43,19 @@ func (OB56RealGraphEnvelopeRegistry) Message(name string) (MessageDesc, bool) {
 			},
 		}, true
 	case "RawNode":
-		// Opaque placeholder: real node schema not yet confirmed.
+		// Opaque placeholder: real node schema not yet fully confirmed.
 		// Kept as a named schema so the descriptor is explicit about the gap.
 		return MessageDesc{Name: name, Fields: []FieldDesc{}}, true
+	case "GraphNodeHeaderObserved":
+		// Partial observed header (F-M4B-003). Inner nested fields intentionally omitted.
+		return MessageDesc{
+			Name: name,
+			Fields: []FieldDesc{
+				{Number: 1, Name: "span", Kind: FieldKindString, Cardinality: CardinalitySingle},
+				{Number: 2, Name: "name", Kind: FieldKindString, Cardinality: CardinalitySingle},
+				{Number: 3, Name: "f3", Kind: FieldKindU32, Cardinality: CardinalitySingle},
+			},
+		}, true
 	default:
 		return MessageDesc{}, false
 	}

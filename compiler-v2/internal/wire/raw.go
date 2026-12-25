@@ -69,3 +69,39 @@ func DecodeRaw(data []byte) ([]RawField, error) {
 	}
 	return out, nil
 }
+
+// EncodeRaw encodes raw protobuf TLV fields.
+// It is the inverse of DecodeRaw and is used for conformance roundtrips on
+// real stock outputs where the full schema is not yet confirmed.
+func EncodeRaw(fields []RawField) ([]byte, error) {
+	var out []byte
+	for _, f := range fields {
+		tag := uint64(f.Number<<3) | uint64(f.Wire)
+		out = appendUvarint(out, tag)
+		switch f.Wire {
+		case 0:
+			out = appendUvarint(out, f.Varint)
+		case 1:
+			if len(f.Bytes) == 8 {
+				out = append(out, f.Bytes...)
+			} else {
+				var b [8]byte
+				binary.LittleEndian.PutUint64(b[:], f.Fixed64)
+				out = append(out, b[:]...)
+			}
+		case 2:
+			out = appendBytes(out, f.Bytes)
+		case 5:
+			if len(f.Bytes) == 4 {
+				out = append(out, f.Bytes...)
+			} else {
+				var b [4]byte
+				binary.LittleEndian.PutUint32(b[:], f.Fixed32)
+				out = append(out, b[:]...)
+			}
+		default:
+			return nil, fmt.Errorf("wire: unsupported wire type %d", f.Wire)
+		}
+	}
+	return out, nil
+}

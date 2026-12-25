@@ -126,3 +126,21 @@ func TestFactRecord_F_M4B_002_StockGraphProtobufObserved(t *testing.T) {
 		t.Fatalf("incomplete fact: %+v", rec)
 	}
 }
+
+func TestFactRecord_F_M4B_003_StockGraphNodeHeaderObserved(t *testing.T) {
+	rec, err := LoadJSON(filepath.Join("records", "F-M4B-003-stock-graph-node-header-observed.json"))
+	if err != nil {
+		t.Fatalf("load fact: %v", err)
+	}
+	if rec.ID != "F-M4B-003-stock-graph-node-header-observed" {
+		t.Fatalf("id=%q", rec.ID)
+	}
+	for _, needle := range []string{"./Assets/Lib.fcg:4:2", "Count", "GetCount", "SetCount"} {
+		if !strings.Contains(rec.Evidence, needle) {
+			t.Fatalf("evidence missing %q: %q", needle, rec.Evidence)
+		}
+	}
+	if rec.Conclusion == "" {
+		t.Fatalf("incomplete fact: %+v", rec)
+	}
+}

@@ -63,3 +63,26 @@ func TestM4B_DecodeRealStockGraphProtobuf(t *testing.T) {
 	}
 	t.Logf("decoded stock graph: id=%s name=%s f6=%d nodes=%d", gotID, gotName, gotF6, nodeCount)
 }
+
+func TestM4B_RawRoundtripRealStockGraphs(t *testing.T) {
+	names := []string{"mini.stock.Lib.fcg.bin", "mini.stock.Main.fcg.bin", "mini.stock.Uses.fcg.bin"}
+	for _, name := range names {
+		t.Run(name, func(t *testing.T) {
+			b, err := os.ReadFile(filepath.Join("testdata", name))
+			if err != nil {
+				t.Fatal(err)
+			}
+			fields, err := wire.DecodeRaw(b)
+			if err != nil {
+				t.Fatalf("decode: %v", err)
+			}
+			out, err := wire.EncodeRaw(fields)
+			if err != nil {
+				t.Fatalf("encode: %v", err)
+			}
+			if string(out) != string(b) {
+				t.Fatalf("roundtrip mismatch: got %d bytes want %d", len(out), len(b))
+			}
+		})
+	}
+}
