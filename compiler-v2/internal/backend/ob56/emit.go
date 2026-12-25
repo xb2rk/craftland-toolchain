@@ -196,7 +196,7 @@ func (e *Emitter) buildFunc(graphName string, fn *ir.Func, fieldSpan map[ir.Slot
 		rt := uint64(0)
 		switch fn.ReturnTypeName {
 		case "int": rt = TypeInt
-		case "bool": rt = 4
+		case "bool": rt = 2
 		case "string": rt = 5
 		case "float": rt = 6
 		case "object": rt = 1
@@ -479,21 +479,21 @@ func binarySpec(op ir.BinaryOp) (uint64, string, uint64, uint64) {
 	case ir.OpDiv:
 		return OpArithmetic, "Invoke Arithmetic", 4, TypeArithmetic
 	case ir.OpLt:
-		return OpCompare, "Invoke Compare", 1, 4
+		return OpCompare, "Invoke Compare", 1, 2
 	case ir.OpLe:
-		return OpCompare, "Invoke Compare", 2, 4
+		return OpCompare, "Invoke Compare", 2, 2
 	case ir.OpGe:
-		return OpCompare, "Invoke Compare", 3, 4
+		return OpCompare, "Invoke Compare", 3, 2
 	case ir.OpGt:
-		return OpCompare, "Invoke Compare", 4, 4
+		return OpCompare, "Invoke Compare", 4, 2
 	case ir.OpEq:
-		return OpCompare, "Invoke Compare", 5, 4
+		return OpCompare, "Invoke Compare", 5, 2
 	case ir.OpNe:
-		return OpCompare, "Invoke Compare", 6, 4
+		return OpCompare, "Invoke Compare", 6, 2
 	case ir.OpAnd:
-		return OpCompare, "Invoke Compare", 7, 4
+		return OpCompare, "Invoke Compare", 7, 2
 	case ir.OpOr:
-		return OpCompare, "Invoke Compare", 8, 4
+		return OpCompare, "Invoke Compare", 8, 2
 	default:
 		return OpArithmetic, "Invoke Arithmetic", 1, TypeArithmetic
 	}
