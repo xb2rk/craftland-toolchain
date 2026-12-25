@@ -26,8 +26,8 @@ function makeResourceContent() {
     `"use strict"; return class ResourceContent {
        constructor() {
          this.childrenSearchValue = "";
-         this._fcSearchApplied = "";
-         this._fcVisibleLimit = 200;
+         this.fcSearchApplied = "";
+         this.fcVisibleLimit = 200;
          this.currentItem = { children: [] };
          this._dirty = false;
          this.emitted = [];
