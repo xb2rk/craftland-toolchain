@@ -1,0 +1,12 @@
+{
+  "id": "F-M4B-005-fccb-suffix-xref",
+  "question": "Does stock compiler code reference the .fccb suffix when emitting outputs?",
+  "method": "rea+ghidra",
+  "tool": "REA xrefs + analyze_function (Ghidra 12.2, REA 7.2.0) on fccompile_external.exe 3349e38d...",
+  "budget": "25m (narrow: string xref + one function pseudocode inspection; completed under budget)",
+  "input": "string \".fccb\" at 0x9f8a57 in fccompile_external.exe; xref 0x8abb56",
+  "evidence": "REA xrefs(0x9f8a57 '.fccb') -> [0x8abb56]. analyze_function(0x8abb56) pseudocode shows: a1.str = \".fccb\"; sVar41 = runtime_concatstring2(...,*psStack...,a1) (pseudocode lines around 805-806).",
+  "conclusion": "Stock compiler constructs .fccb output names by concatenating a base name with the '.fccb' suffix (observed in function referencing 0x9f8a57).",
+  "schemaImpact": "Confirms .fccb is the stock output extension for compiled .fcc assets (naming contract).",
+  "recordedAt": "2026-12-25T00:00:00Z"
+}

@@ -162,3 +162,21 @@ func TestFactRecord_F_M4B_004_StockFCCBObserved(t *testing.T) {
 		t.Fatalf("method=%q", rec.Method)
 	}
 }
+
+func TestFactRecord_F_M4B_005_FCCBSuffixXref(t *testing.T) {
+	rec, err := LoadJSON(filepath.Join("records", "F-M4B-005-fccb-suffix-xref.json"))
+	if err != nil {
+		t.Fatalf("load fact: %v", err)
+	}
+	if rec.ID != "F-M4B-005-fccb-suffix-xref" {
+		t.Fatalf("id=%q", rec.ID)
+	}
+	if rec.Method != "rea+ghidra" {
+		t.Fatalf("method=%q", rec.Method)
+	}
+	for _, needle := range []string{".fccb", "0x9f8a57", "0x8abb56", "concatstring2"} {
+		if !strings.Contains(rec.Evidence, needle) {
+			t.Fatalf("evidence missing %q: %q", needle, rec.Evidence)
+		}
+	}
+}

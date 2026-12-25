@@ -178,3 +178,16 @@ func EncodeRealFCCBEnvelope(e RealFCCBEnvelope) ([]byte, error) {
 	}
 	return wire.EncodeRaw([]wire.RawField{{Number: 2, Wire: 2, Bytes: innerBytes}})
 }
+
+// RealEmitter emits fact-backed real stock container structures.
+// It is partial by design: only confirmed fields are emitted.
+// It does NOT claim full stock parity for .fcg/.fccb.
+type RealEmitter struct{}
+
+func (RealEmitter) EmitGraphEnvelope(g RealGraph) ([]byte, error) {
+	return EncodeRealGraphEnvelope(g)
+}
+
+func (RealEmitter) EmitFCCBEnvelope(e RealFCCBEnvelope) ([]byte, error) {
+	return EncodeRealFCCBEnvelope(e)
+}

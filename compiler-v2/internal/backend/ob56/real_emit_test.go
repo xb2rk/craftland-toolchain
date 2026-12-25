@@ -107,3 +107,31 @@ func TestDecodeRealFCCBEnvelope_Stock(t *testing.T) {
 		}
 	}
 }
+
+func TestRealEmitter_FactBackedPaths(t *testing.T) {
+	var em RealEmitter
+
+	gb, err := em.EmitGraphEnvelope(RealGraph{GraphID: "g", Name: "N", F6: 1, Nodes: []RealNode{{Span: "s:1:1", Name: "X", F3: 7}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	g, err := DecodeRealGraphEnvelope(gb)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g.Name != "N" || len(g.Nodes) != 1 || g.Nodes[0].Name != "X" {
+		t.Fatalf("%+v", g)
+	}
+
+	fb, err := em.EmitFCCBEnvelope(RealFCCBEnvelope{Path: "./Assets/Alias.fcc", RawF1: []byte{0x0a, 0x00}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := DecodeRealFCCBEnvelope(fb)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.Path != "./Assets/Alias.fcc" || len(f.RawF1) != 2 {
+		t.Fatalf("%+v", f)
+	}
+}
