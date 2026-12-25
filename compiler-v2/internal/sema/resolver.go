@@ -90,6 +90,7 @@ type Result struct {
 // about meaning. Sema owns the rules that bind names and types so those rules
 // are testable in isolation and fail with stable diagnostics.
 type Resolver struct {
+	hasImports bool
 	alloc  *alloc.Allocator
 	diags  diag.Diagnostics
 	types  []Type
@@ -174,6 +175,7 @@ func (r *Resolver) resolveFile(file *ir.File) {
 	defer r.popScope()
 
 	// 1) Declare imports and top-level types first (stable order).
+	r.hasImports = len(file.Imports) > 0
 	for _, imp := range file.Imports {
 		r.declare(imp.Alias, SymImport, 0, imp.Span)
 	}
@@ -355,6 +357,14 @@ func (r *Resolver) resolveExpr(e ir.Expr) ir.TypeID {
 		}
 		sid, ok := r.lookup(n.Name)
 		if !ok {
+			// DEBT: full module/StdLibrary symbol binding not ported.
+			// Carry unresolved names as external placeholders so imported/type symbols
+			// can flow to lowering/emit; real binding comes from v1 module tables.
+			if r.hasImports {
+				n.Symbol = 0
+				n.TypeID = 0
+				return 0
+			}
 			r.errorf(n.Span, diag.CodeNameError, "unresolved name %q", n.Name)
 			return 0
 		}

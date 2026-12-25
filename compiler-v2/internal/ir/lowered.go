@@ -63,6 +63,7 @@ const (
 	ValueNil
 	ValueGlobalEntity
 	ValueThisEntity
+	ValueExternalMember
 )
 
 type BinaryOp string
@@ -110,6 +111,7 @@ type Value struct {
 	Call    *CallValue
 	Binary  *BinaryValue
 	Unary   *UnaryValue
+	External *ExternalMember
 	Span    string
 }
 
@@ -136,6 +138,11 @@ const (
 type UnaryValue struct {
 	Op UnaryOp
 	X  Value
+}
+
+type ExternalMember struct {
+	Object string
+	Member string
 }
 
 // Instr is a sealed lowered instruction.
