@@ -49,30 +49,57 @@ function makeResourceContent() {
       currentTarget: { scrollHeight: number; scrollTop: number; clientHeight: number };
     }): void;
     handleDragStart(e: unknown, idx: number): void;
+    handleDragOver(e: unknown): void;
     handleDropReorder(e: { preventDefault(): void }, idx: number): void;
+    handleGripKey(e: unknown, idx: number): void;
     handleSetScriptName(e: string, t: unknown): void;
   };
 }
 
-test("registration search applies debounced (150ms) and clears immediately", async () => {
+test("registration search applies immediately on small lists and matches file paths", async () => {
   const Cls = makeResourceContent();
   const c = new Cls();
   c.currentItem.children = [
     { scriptName: "Alpha" },
     { scriptName: "beta" },
     { scriptName: "Alphabet" },
-  ];
+    { scriptName: "sprite9", refer: { filePath: "Assets/Textures/icon_home.png", fileId: "f1" } },
+  ] as unknown as RegItem[];
 
   c.handleSearchChildren("alp");
-  assert.equal(c.filteredChildren.length, 3, "applied term must not change synchronously");
-  await delay(220);
   assert.deepEqual(
     c.filteredChildren.map((i) => i.scriptName),
     ["Alpha", "Alphabet"],
+    "small lists apply synchronously (no debounce lag)",
+  );
+
+  c.handleSearchChildren("icon_");
+  assert.deepEqual(
+    c.filteredChildren.map((i) => i.scriptName),
+    ["sprite9"],
+    "search must match asset file paths, not only scriptName",
   );
 
   c.handleSearchChildren("");
-  assert.equal(c.filteredChildren.length, 3, "empty search applies immediately");
+  assert.equal(c.filteredChildren.length, 4, "empty search applies immediately");
+});
+
+test("registration search debounces only on large lists", async () => {
+  const Cls = makeResourceContent();
+  const c = new Cls();
+  c.currentItem.children = Array.from({ length: 1500 }, (_, i) => ({ scriptName: `item${i}` }));
+
+  c.handleSearchChildren("item1499");
+  assert.equal(
+    c.filteredChildren.length,
+    200,
+    "applied term unchanged until debounce fires (windowed)",
+  );
+  await delay(220);
+  assert.deepEqual(
+    c.filteredChildren.map((i) => i.scriptName),
+    ["item1499"],
+  );
 });
 
 test("registration list windows rendering and grows on scroll to bottom", () => {
@@ -92,13 +119,21 @@ test("registration list windows rendering and grows on scroll to bottom", () => 
   assert.equal(c.filteredChildren.length, 250);
 });
 
-test("drag reorder moves the entry, marks dirty, and is disabled while searching", () => {
+test("drag reorder moves the entry (lenient whole-row drop with insertion line), marks dirty, disabled while searching", () => {
   const Cls = makeResourceContent();
   const c = new Cls();
   c.currentItem.children = [{ scriptName: "a" }, { scriptName: "b" }, { scriptName: "c" }];
   const evt = { preventDefault: () => undefined, dataTransfer: { setData: () => undefined } };
 
+  // Simulate dragover on the bottom half of row 2 -> insert after it.
+  const rowEl = {
+    style: {} as Record<string, string>,
+    getAttribute: (k: string) => (k === "data-fc-row-index" ? "2" : null),
+    getBoundingClientRect: () => ({ top: 100, height: 40 }),
+  };
   c.handleDragStart(evt, 0);
+  c.handleDragOver({ ...evt, clientY: 135, currentTarget: rowEl });
+  assert.ok(rowEl.style.boxShadow?.includes("inset 0 -2px"), "drop indicator shows at bottom edge");
   c.handleDropReorder(evt, 2);
   assert.deepEqual(
     c.currentItem.children.map((i) => i.scriptName),
@@ -106,6 +141,27 @@ test("drag reorder moves the entry, marks dirty, and is disabled while searching
   );
   assert.equal(c._dirty, true);
   assert.equal(c.emitted?.length, 1);
+
+  // Top-half drop on row 1 inserts before it.
+  c.handleDragStart(evt, 2);
+  c.handleDragOver({
+    ...evt,
+    clientY: 105,
+    currentTarget: { ...rowEl, getAttribute: () => "1", style: {} },
+  });
+  c.handleDropReorder(evt, 1);
+  assert.deepEqual(
+    c.currentItem.children.map((i) => i.scriptName),
+    ["b", "a", "c"],
+  );
+
+  // Keyboard move via the grip (Alt+Arrow) is precise and search-independent.
+  (c as unknown as { _dirty: boolean })._dirty = false;
+  c.handleGripKey({ altKey: true, key: "ArrowUp", preventDefault: () => undefined }, 2);
+  assert.deepEqual(
+    c.currentItem.children.map((i) => i.scriptName),
+    ["b", "c", "a"],
+  );
 
   c._dirty = false;
   (c as unknown as { childrenSearchValue: string }).childrenSearchValue = "b";
