@@ -7,10 +7,10 @@ import (
 
 	"craftland/compiler-v2/internal/backend/ob56"
 	"craftland/compiler-v2/internal/cache"
+	"craftland/compiler-v2/internal/compwire"
 	"craftland/compiler-v2/internal/diag"
 	"craftland/compiler-v2/internal/ir"
 	"craftland/compiler-v2/internal/lowering"
-	"craftland/compiler-v2/internal/model"
 	"craftland/compiler-v2/internal/sema"
 	"craftland/compiler-v2/internal/source"
 	"craftland/compiler-v2/internal/syntax"
@@ -24,8 +24,10 @@ type Options struct {
 	// Workers controls parallelism. <=0 means runtime.NumCPU().
 	Workers int
 
-	// Schema selects the emit schema registry. Nil means the synthetic M2 schema.
-	Schema model.SchemaRegistry
+	// Schema selects the OB56 wire schema. Nil means stock OB56 schema.
+	Schema compwire.Schema
+	// SchemaVersion is part of the cache key. Empty defaults to "stock-ob56-v1".
+	SchemaVersion string
 
 	// Cache enables content-addressed L1/L2 caching when non-nil.
 	Cache *cache.Memory
@@ -62,7 +64,10 @@ func New(opts Options) *Session {
 		opts.Workers = runtime.NumCPU()
 	}
 	if opts.Schema == nil {
-		opts.Schema = model.SyntheticOB56Registry{}
+		opts.Schema = compwire.StockOB56Schema()
+	}
+	if opts.SchemaVersion == "" {
+		opts.SchemaVersion = "stock-ob56-v1"
 	}
 	return &Session{
 		Files:   &source.FileSet{},
@@ -160,7 +165,7 @@ func (s *Session) buildOne(file *ir.File, srcHash string) buildResult {
 	// L2 key: source hash + schema version. The lowered/emit result is
 	// deterministic for the same source+schema, so a cache hit preserves
 	// byte-identical output.
-	l2key := cache.Key("l2:lower:" + string(s.Options.Schema.Version()) + ":" + srcHash)
+	l2key := cache.Key("l2:lower:" + s.Options.SchemaVersion + ":" + srcHash)
 
 	var prog *ir.Program
 	if s.Options.Cache != nil && srcHash != "" {
@@ -201,8 +206,7 @@ func (s *Session) buildOne(file *ir.File, srcHash string) buildResult {
 	}
 
 	// Validate (independent).
-	v := validate.New(s.Options.Schema)
-	vdiags := v.Validate(bytesOut, model.SchemaProgram)
+	vdiags := validate.ValidateGraphBytes(bytesOut, s.Options.Schema)
 	diags = append(diags, vdiags...)
 	if diags.HasError() {
 		return buildResult{diags: diags}

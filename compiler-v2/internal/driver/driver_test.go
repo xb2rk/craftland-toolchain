@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"craftland/compiler-v2/internal/cache"
-	"craftland/compiler-v2/internal/model"
+	"craftland/compiler-v2/internal/compwire"
 )
 
 func fixture(t *testing.T, name string) []byte {
@@ -20,7 +20,7 @@ func fixture(t *testing.T, name string) []byte {
 }
 
 func TestSessionEndToEndSynthetic(t *testing.T) {
-	s := New(Options{Workers: 2, Schema: model.SyntheticOB56Registry{}})
+	s := New(Options{Workers: 2, Schema: compwire.StockOB56Schema()})
 	s.AddSource("mini_graph.fcg", fixture(t, "mini_graph.fcg"))
 
 	res := s.Run()
@@ -37,21 +37,30 @@ func TestSessionEndToEndSynthetic(t *testing.T) {
 		t.Fatal("empty artifact")
 	}
 
-	// Must match the golden byte-stable fixture from M2.
-	want, err := os.ReadFile(filepath.Join("..", "..", "testdata", "golden", "mini_graph.ob56.bin"))
+	// Real OB56 graph blob (stock schema). Golden is byte-stable.
+	golden := filepath.Join("..", "..", "testdata", "golden", "mini_graph.ob56.bin")
+	if os.Getenv("UPDATE_GOLDEN") == "1" {
+		if err := os.WriteFile(golden, res.Artifacts[0].Bytes, 0o644); err != nil { t.Fatal(err) }
+	}
+	want, err := os.ReadFile(golden)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(res.Artifacts[0].Bytes, want) {
 		t.Fatalf("output != golden: got %d want %d", len(res.Artifacts[0].Bytes), len(want))
 	}
+	// Also sanity-check it decodes as real Graph.
+	inner := compwire.UnwrapBlob(res.Artifacts[0].Bytes)
+	msg, err := compwire.Decode(inner, "Graph", compwire.StockOB56Schema())
+	if err != nil { t.Fatalf("decode: %v", err) }
+	if msg.GetStr(5) != "Lib" { t.Fatalf("name=%q", msg.GetStr(5)) }
 }
 
 func TestSessionDeterministicAcrossWorkerCounts(t *testing.T) {
 	src := fixture(t, "mini_graph.fcg")
 
 	run := func(workers int) []byte {
-		s := New(Options{Workers: workers, Schema: model.SyntheticOB56Registry{}})
+		s := New(Options{Workers: workers, Schema: compwire.StockOB56Schema()})
 		s.AddSource("mini_graph.fcg", src)
 		res := s.Run()
 		if res.Diagnostics.HasError() {
@@ -77,7 +86,7 @@ func TestSessionCacheHitPreservesByteIdenticalOutput(t *testing.T) {
 	mem := cache.NewMemory()
 
 	// First run: cold cache.
-	s1 := New(Options{Workers: 2, Schema: model.SyntheticOB56Registry{}, Cache: mem})
+	s1 := New(Options{Workers: 2, Schema: compwire.StockOB56Schema(), Cache: mem})
 	s1.AddSource("mini_graph.fcg", src)
 	r1 := s1.Run()
 	if r1.Diagnostics.HasError() {
@@ -90,7 +99,7 @@ func TestSessionCacheHitPreservesByteIdenticalOutput(t *testing.T) {
 	}
 
 	// Second run: warm cache, same session config.
-	s2 := New(Options{Workers: 2, Schema: model.SyntheticOB56Registry{}, Cache: mem})
+	s2 := New(Options{Workers: 2, Schema: compwire.StockOB56Schema(), Cache: mem})
 	s2.AddSource("mini_graph.fcg", src)
 	r2 := s2.Run()
 	if r2.Diagnostics.HasError() {
@@ -98,7 +107,7 @@ func TestSessionCacheHitPreservesByteIdenticalOutput(t *testing.T) {
 	}
 
 	// Third run: no cache (reference).
-	s3 := New(Options{Workers: 1, Schema: model.SyntheticOB56Registry{}})
+	s3 := New(Options{Workers: 1, Schema: compwire.StockOB56Schema()})
 	s3.AddSource("mini_graph.fcg", src)
 	r3 := s3.Run()
 	if r3.Diagnostics.HasError() {

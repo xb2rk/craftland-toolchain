@@ -64,8 +64,8 @@ func TestImportBoundaries(t *testing.T) {
 		"syntax":      {allowed: internal("source", "ir", "diag")},
 		"sema":        {allowed: internal("source", "ir", "diag", "alloc")},
 		"lowering":    {allowed: internal("ir", "diag", "model", "alloc")},
-		"backend/ob56": {allowed: internal("ir", "diag", "model", "alloc", "wire")},
-		"validate":    {allowed: internal("diag", "model", "wire")},
+		"backend/ob56": {allowed: internal("ir", "diag", "compwire", "wire")},
+		"validate":    {allowed: internal("diag", "model", "wire", "compwire")},
 		// driver is the composition root; it may depend on internal packages.
 		// It still must not import v1/compiler2 (checked separately below).
 		"driver": {allowAnyInternal: true},

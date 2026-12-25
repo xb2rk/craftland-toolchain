@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	"craftland/compiler-v2/internal/backend/ob56"
+	"craftland/compiler-v2/internal/compwire"
 	"craftland/compiler-v2/internal/lowering"
-	"craftland/compiler-v2/internal/model"
 	"craftland/compiler-v2/internal/sema"
 	"craftland/compiler-v2/internal/source"
 	"craftland/compiler-v2/internal/syntax"
@@ -33,7 +33,7 @@ func emitMini(t *testing.T) []byte {
 	if diags.HasError() {
 		t.Fatalf("lower: %v", diags)
 	}
-	out, diags := ob56.NewEmitter(model.SyntheticOB56Registry{}).Emit(prog)
+	out, diags := ob56.NewEmitter(compwire.StockOB56Schema()).Emit(prog)
 	if diags.HasError() {
 		t.Fatalf("emit: %v", diags)
 	}
@@ -42,8 +42,7 @@ func emitMini(t *testing.T) []byte {
 
 func TestValidateAcceptsValidOutput(t *testing.T) {
 	artifact := emitMini(t)
-	v := New(model.SyntheticOB56Registry{})
-	diags := v.Validate(artifact, model.SchemaProgram)
+	diags := ValidateGraphBytes(artifact, compwire.StockOB56Schema())
 	if diags.HasError() {
 		t.Fatalf("expected valid, got: %v", diags)
 	}
@@ -51,23 +50,13 @@ func TestValidateAcceptsValidOutput(t *testing.T) {
 
 func TestValidateRejectsCorruptedBytes(t *testing.T) {
 	artifact := emitMini(t)
-	// Flip bytes to corrupt the payload (keep non-empty).
 	corrupted := append([]byte{}, artifact...)
 	for i := range corrupted {
 		corrupted[i] ^= 0xFF
 	}
-	v := New(model.SyntheticOB56Registry{})
-	diags := v.Validate(corrupted, model.SchemaProgram)
+	diags := ValidateGraphBytes(corrupted, compwire.StockOB56Schema())
 	if !diags.HasError() {
 		t.Fatal("expected error for corrupted bytes")
-	}
-}
-
-func TestValidateRejectsUnknownSchema(t *testing.T) {
-	v := New(model.SyntheticOB56Registry{})
-	diags := v.Validate([]byte{0x00}, "NoSuchSchema")
-	if !diags.HasError() {
-		t.Fatal("expected error for unknown schema")
 	}
 }
 
@@ -76,9 +65,7 @@ func TestValidateRejectsTruncated(t *testing.T) {
 	if len(artifact) < 4 {
 		t.Fatal("artifact too small")
 	}
-	truncated := artifact[:len(artifact)/2]
-	v := New(model.SyntheticOB56Registry{})
-	diags := v.Validate(truncated, model.SchemaProgram)
+	diags := ValidateGraphBytes(artifact[:len(artifact)/2], compwire.StockOB56Schema())
 	if !diags.HasError() {
 		t.Fatal("expected error for truncated bytes")
 	}

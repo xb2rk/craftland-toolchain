@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"sort"
 
+	"craftland/compiler-v2/internal/compwire"
 	"craftland/compiler-v2/internal/driver"
-	"craftland/compiler-v2/internal/model"
 )
 
 func main() {
@@ -19,7 +19,7 @@ func main() {
 	)
 	flag.StringVar(&outDir, "out", "", "output directory for emitted artifacts")
 	flag.IntVar(&workers, "workers", 0, "parallel workers (0 = NumCPU)")
-	flag.StringVar(&schema, "schema", "synthetic-ob56-m2", "schema registry name (M3: synthetic-ob56-m2)")
+	flag.StringVar(&schema, "schema", "stock-ob56", "schema name (stock-ob56)")
 	flag.Parse()
 
 	files := flag.Args()
@@ -75,11 +75,12 @@ func main() {
 	fmt.Printf("fccompiler-v2: wrote %d artifact(s) to %s\n", len(res.Artifacts), outDir)
 }
 
-func selectSchema(name string) (model.SchemaRegistry, error) {
+func selectSchema(name string) (compwire.Schema, error) {
 	switch name {
-	case "synthetic-ob56-m2", "":
-		return model.SyntheticOB56Registry{}, nil
+	case "stock-ob56", "synthetic-ob56-m2", "":
+		// synthetic-ob56-m2 kept as alias for backward compat; emits real stock schema now.
+		return compwire.StockOB56Schema(), nil
 	default:
-		return nil, fmt.Errorf("unknown schema %q (supported: synthetic-ob56-m2)", name)
+		return nil, fmt.Errorf("unknown schema %q (supported: stock-ob56)", name)
 	}
 }
