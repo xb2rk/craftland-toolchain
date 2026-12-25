@@ -43,6 +43,7 @@ const (
 
 type RuntimeTypeInterner interface {
 	InternRuntimeEntity(name string) uint64
+	InternFuncSig(sig string) uint64
 }
 
 type Emitter struct {
@@ -205,6 +206,7 @@ func (e *Emitter) buildFunc(graphName string, fn *ir.Func, fieldSpan map[ir.Slot
 		default:
 			if e.ResolveStorageType != nil { if id, ok := e.ResolveStorageType(fn.ReturnTypeName); ok { rt = id } }
 			if rt == 0 && e.ResolveStorageType != nil { if id, ok := e.ResolveStorageType(fn.Name+":return"); ok { rt = id } }
+			if rt == 0 && e.SymAlloc != nil && fn.ReturnTypeName != "" { rt = e.SymAlloc.InternFuncSig(fn.ReturnTypeName) } // debt: order-sensitive
 			if rt == 0 && e.IDAlloc != nil && fn.ReturnTypeName != "" { rt = e.IDAlloc.ID("funcsig", fn.ReturnTypeName) } // debt: order-sensitive
 			if rt == 0 { rt = 0 } // debt
 		}
