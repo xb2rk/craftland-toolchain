@@ -1,0 +1,11 @@
+import "StdLibrary.fcc" as StdLibrary
+
+[platform_server]
+static graph CallArgs {
+    func Add(a int, b int) int {
+        return a + b
+    }
+    func Run() int {
+        return Add(1, 2)
+    }
+}

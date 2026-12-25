@@ -679,21 +679,22 @@ func (e *Emitter) buildCall(graphName, fnName string, c *ir.CallValue, fieldSpan
 		fs := compwire.NewMsg("VarValue")
 		fs.SetStr(7, c.Target.FuncSpan)
 		m.Fields[4] = append(m.Fields[4], compwire.M(fs))
-		for _, a := range c.Args {
-			arg := e.buildOperand(a, graphName, fnName, fieldSpan, localSpan)
-			if _, ok := arg.First(3); ok {
-				wrapped := compwire.NewMsg("VarValue")
-				wrapped.SetMsg(2, arg)
-				wrapped.SetVar(1, 1)
-				wrapped.SetOrder(2, 1)
-				arg = wrapped
+		if len(c.Args) > 0 {
+			// Stock packs args into one f4 VarValue: {f1=1, f2=arg0, f2=arg1, ...} (f2 before f1).
+			argBox := compwire.NewMsg("VarValue")
+			for _, a := range c.Args {
+				arg := e.buildOperand(a, graphName, fnName, fieldSpan, localSpan)
+				argBox.Fields[2] = append(argBox.Fields[2], compwire.M(arg))
 			}
-			m.Fields[4] = append(m.Fields[4], compwire.M(arg))
-		}
-		if c.ResultType != 0 || c.Target.ReturnType != 0 {
+			argBox.SetVar(1, 1)
+			argBox.SetOrder(2, 1)
+			m.Fields[4] = append(m.Fields[4], compwire.M(argBox))
+		} else if c.ResultType != 0 || c.Target.ReturnType != 0 {
 			marker := compwire.NewMsg("VarValue")
 			marker.SetVar(1, 1)
 			m.Fields[4] = append(m.Fields[4], compwire.M(marker))
+		}
+		if c.ResultType != 0 || c.Target.ReturnType != 0 {
 			if c.ResultType != 0 {
 				m.SetVar(9, mapType(c.ResultType))
 			} else {
