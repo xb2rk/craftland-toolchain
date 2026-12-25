@@ -176,6 +176,7 @@ func (l *lowerer) lowerFunc(fn *ir.FuncDecl) ir.Func {
 	out := ir.Func{Slot: l.slots[fn.Symbol], Name: fn.Name, Span: l.span(fn.Span)}
 	if fn.Return != nil {
 		out.ReturnType = fn.Return.TypeID
+		out.ReturnTypeName = fn.Return.Name
 	}
 
 	// Local index space is per-function (params then locals), 0-based.

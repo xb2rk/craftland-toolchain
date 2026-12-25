@@ -180,8 +180,18 @@ func (e *Emitter) buildFunc(graphName string, fn *ir.Func, fieldSpan map[ir.Slot
 		m.Fields[8] = append(m.Fields[8], compwire.M(dpi))
 	}
 
-	if fn.ReturnType != 0 {
-		m.SetVar(9, mapType(fn.ReturnType))
+	if fn.ReturnType != 0 || fn.ReturnTypeName != "" {
+		rt := uint64(0)
+		switch fn.ReturnTypeName {
+		case "int": rt = TypeInt
+		case "bool": rt = 4
+		case "string": rt = 5
+		case "float": rt = 6
+		case "object": rt = 1
+		case "": rt = mapType(fn.ReturnType)
+		default: rt = 0 // named/unknown type: debt
+		}
+		if rt != 0 { m.SetVar(9, rt) } else { m.SetVar(9, RetVoid) }
 	} else {
 		m.SetVar(9, RetVoid)
 	}
@@ -666,9 +676,7 @@ func paramSpan(graphName, fnName, pName string) string {
 }
 
 func mapType(t ir.TypeID) uint64 {
-	// v2 sema assigns dynamic TypeIDs; lowered IR lost the name.
-	// Minimal heuristic for mini subset: nonzero => int(3).
-	// DEBT-M4B-005: replace with explicit type table/name mapping.
+	// DEBT-M4B-005: dynamic TypeIDs without name mapping.
 	if t != 0 {
 		return TypeInt
 	}

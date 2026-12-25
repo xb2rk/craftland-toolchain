@@ -34,8 +34,9 @@ type Func struct {
 	Slot       SlotID
 	Name       string
 	Params     []ParamSlot
-	ReturnType TypeID
-	Body       []Instr
+	ReturnType     TypeID
+	ReturnTypeName string
+	Body           []Instr
 	Span       string
 }
 

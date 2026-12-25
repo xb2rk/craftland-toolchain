@@ -90,34 +90,54 @@ func (ix *Index) LookupEnumMember(enumName, member string) (str string, isString
 	return v.String, v.IsString, v.LocalType, true
 }
 
-// LoadProfilesJSON loads elementEnums from a v1 dialect profiles.json.
-// Generic: reads the "elementEnums" map; ignores unknown fields.
+// LoadProfilesJSON loads implicit element-enum values from a v1 dialect profiles.json.
+// Generic: reads ImplicitEnumValues; ignores unknown fields.
 func (ix *Index) LoadProfilesJSON(path string) error {
 	b, err := os.ReadFile(path)
 	if err != nil { return err }
+	// shape 1: [{ "ImplicitEnumValues": { "Enum.Member": {...} } }, ...]
+	var list []struct {
+		ImplicitEnumValues map[string]profileEnumValue `json:"ImplicitEnumValues"`
+		ElementEnums       map[string]profileEnumValue `json:"elementEnums"`
+	}
+	if err := jsonUnmarshal(b, &list); err == nil {
+		for _, p := range list {
+			ix.addEnumValues(p.ImplicitEnumValues)
+			ix.addEnumValues(p.ElementEnums)
+		}
+		if len(ix.EnumValues) > 0 { return nil }
+	}
+	// shape 2: { "profiles": [...] }
 	var root struct {
 		Profiles []struct {
-			ElementEnums map[string]struct {
-				Name      string `json:"name"`
-				String    string `json:"string"`
-				IsString  bool   `json:"isString"`
-				LocalType uint64 `json:"localType"`
-			} `json:"elementEnums"`
+			ImplicitEnumValues map[string]profileEnumValue `json:"ImplicitEnumValues"`
+			ElementEnums       map[string]profileEnumValue `json:"elementEnums"`
 		} `json:"profiles"`
 	}
 	if err := jsonUnmarshal(b, &root); err != nil { return err }
 	for _, p := range root.Profiles {
-		for k, v := range p.ElementEnums {
-			ix.EnumValues[k] = EnumMemberValue{String: v.String, IsString: v.IsString, LocalType: v.LocalType}
-			// also register enum name/member presence
-			if dot := strings.LastIndexByte(k, '.'); dot > 0 {
-				en := k[:dot]; mem := k[dot+1:]
-				if ix.Enums[en] == nil { ix.Enums[en] = map[string]bool{} }
-				ix.Enums[en][mem] = true
-			}
-		}
+		ix.addEnumValues(p.ImplicitEnumValues)
+		ix.addEnumValues(p.ElementEnums)
 	}
 	return nil
+}
+
+type profileEnumValue struct {
+	Name      string `json:"name"`
+	String    string `json:"string"`
+	IsString  bool   `json:"isString"`
+	LocalType uint64 `json:"localType"`
+}
+
+func (ix *Index) addEnumValues(m map[string]profileEnumValue) {
+	for k, v := range m {
+		ix.EnumValues[k] = EnumMemberValue{String: v.String, IsString: v.IsString, LocalType: v.LocalType}
+		if dot := strings.LastIndexByte(k, '.'); dot > 0 {
+			en := k[:dot]; mem := k[dot+1:]
+			if ix.Enums[en] == nil { ix.Enums[en] = map[string]bool{} }
+			ix.Enums[en][mem] = true
+		}
+	}
 }
 
 func jsonUnmarshal(b []byte, v any) error {
