@@ -410,6 +410,7 @@ func (e *Emitter) buildValueExpr(graphName, fnName string, v ir.Value, fieldSpan
 		return m
 	case ir.ValueGlobalEntity:
 		m := compwire.NewMsg("FuncCaller")
+		if v.Span != "" { m.SetStr(1, v.Span) }
 		m.SetStr(2, "Invoke GetGlobalEntity")
 		m.SetVar(3, OpGlobalEntity)
 		if e.BuiltinResultTypeID != nil {
@@ -418,6 +419,7 @@ func (e *Emitter) buildValueExpr(graphName, fnName string, v ir.Value, fieldSpan
 		return m
 	case ir.ValueThisEntity:
 		m := compwire.NewMsg("FuncCaller")
+		if v.Span != "" { m.SetStr(1, v.Span) }
 		m.SetStr(2, "Invoke ThisEntity")
 		m.SetVar(3, OpThisEntity)
 		if e.BuiltinResultTypeID != nil {
