@@ -497,3 +497,17 @@
   - 7 fixture tự viết phủ §11 (`amb_nlsemi`, `amb_generic`, `amb_brace`, `amb_composite`, `decl_all`, `stmt_all`, `expr_all`): 7/7, jsonl sha256 `ef628825…462`
 - **Reproduce:** `bash lab/grammar-oracle/run.sh` tái sinh **đúng 3 sha256** ở trên; full JSONL để ngoài Git (`%LOCALAPPDATA%\Temp\opencode\grammar-oracle-out`).
 - **Gate:** `go test ./compiler-v2/...`, `go test ./compiler/internal/parser/antlroracle` PASS; prettier sạch. Chưa có code parser production mới (chờ Phase 3.2).
+
+## E-060 - Phase 3.2 xong: Option A declarative lexer/parser engine, 379/379 khớp oracle
+
+- **Ngày:** 2026-12-26
+- **Thay thế hoàn toàn** parser tay cũ (`lexer.go`, `token.go`, `parser/*.go` cũ) bằng engine chạy theo `compiler-v2/grammar/fc.grammar.json` + bảng `G-001..G-086`:
+  - `grammar`: Spec typed (embed JSON), 124 rule, 43 token MODE1, 11 precedence levels, typeWords/literalPatterns/assignOps từ `FCGLexer.g4`/`FCGParser.g4`.
+  - `lexer`: MODE1/NLSEMI state machine, longest-match unified operator+literal, `TokEOF` synthesized; production không ANTLR.
+  - `ast`: sealed typed hierarchy mở rộng (Alias/Component/Tuple/DeclareGraph/FuncTypeRef/NamedField/Vector/LocString/SelfEntity/GlobalEntity/OutArg).
+  - `parser`: dispatch table theo `TokenKind` cho decl/stmt/graph + Pratt engine theo `precedence` table + follow-set recovery + typed AST builders (không CST).
+- **Gate matrix (đối chiếu oracle ANTLR `//go:build oracle`):** stock 1.14.0 **48/48**, PVZ `Assets` **324/324**, fixture tự viết **7/7** → **379/379 accept khớp, 0 mismatch**.
+- **OB56 delta ghi nhận:** G-086 `for item in items` / `for _, element in elements` (single/blank range), G-052 negative enum literal, G-040 cast postfix, G-076 generic `effect<Effect>.Color = tint` / `List.Contain(...)`, G-078 struct composite `Type{Field = value}`.
+- **Fuzz:** `FuzzLexer` 172k execs, `FuzzParser` 113k execs (30s mỗi cái) không panic.
+- **Bench đầu tiên (baseline để tối ưu sau, chưa tối ưu):** `BenchmarkParseRealProject` 324 file PVZ = **1.83 s / 137 MB / 1,006k allocs**; chậm hơn mốc tham chiếu frontend V2 (~227 ms / 215 MB) do regex literal match từng vị trí — sẽ tối ưu bằng token-class dispatch/profile ở phase sau, **không đổi correctness để đuổi tốc độ**.
+- **Gate:** `go test ./compiler-v2/... -count=1 -race` PASS; `go vet` sạch; `crafttool verify` OK; `doctor` OK.

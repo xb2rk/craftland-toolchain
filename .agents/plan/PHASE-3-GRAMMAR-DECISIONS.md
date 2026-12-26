@@ -122,6 +122,14 @@
 | G-084 | Chưa cài rule     | Phát `DiagUnsupportedFeature` kèm `G-xxx`/số rule `.g4` + entry `DEBT-007`; **không đoán AST**                                                             | `PHASE-3.2-IMPLEMENT.md`                                         | Matrix 3.1 xong, slice tương ứng bắt đầu |
 | G-085 | Switch/Case       | Lexer có `SWITCH`/`CASE` nhưng `FCGParser.ruleNames` **không có** statement rule → reject                                                                  | `GRAMMAR.md` §1.2 V6                                             | Stock OB56 chấp nhận fixture switch      |
 
+## G11. OB56 deltas observed & pinned (E-060)
+
+| ID    | Construct                                          | Evidence                               | Decision                                                                                                                                     | Fixture                                                 |
+| ----- | -------------------------------------------------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| G-086 | `for item in items` / `for _, element in elements` | PVZ 324 file, ANTLR accept             | OB56 mở rộng `rangeClause` với 1 biến hoặc `_` + tên kiểu (`element` là `TokELEMENT`); giữ `qualifiedIdent COMMA qualifiedIdent IN` của OB55 | `Server_RecycleManager.fcg`                             |
+| G-087 | `effect<Effect>.Color = tint`, `List.Contain(...)` | PVZ, ANTLR accept                      | Trong expression position, general type word là tên thường; `<...>` generic args không được nuốt `.Field` phía sau `>` (G-076)               | `Server_ZombieHitTrigger.fcg`, `Client_PlantEntity.fcg` |
+| G-088 | `Type{Field = value}`                              | PVZ `return PlayerSessionSummary{...}` | Struct composite parse `NamedFieldExpr` (G-055/G-078)                                                                                        | `PlayerSessionStats.fcg`                                |
+
 ## Self-check
 
 Mọi token/MODE1/rule/precedence/ambiguity trong `FCGLexer.g4`, `FCGParser.g4` và `GRAMMAR.md` §11 đều có `G-xxx` + invariant + fixture dự kiến; không ô TBD; không quyết định nào lấy từ corpus bằng đoán.

@@ -18,6 +18,10 @@ const (
 	DeclEvent
 	DeclGraph
 	DeclField
+	DeclAlias
+	DeclComponent
+	DeclTuple
+	DeclDeclareGraph
 )
 
 func (k DeclKind) String() string {
@@ -36,6 +40,14 @@ func (k DeclKind) String() string {
 		return "graph"
 	case DeclField:
 		return "field"
+	case DeclAlias:
+		return "alias"
+	case DeclComponent:
+		return "component"
+	case DeclTuple:
+		return "tuple"
+	case DeclDeclareGraph:
+		return "declare-graph"
 	default:
 		return "unknown"
 	}
@@ -47,12 +59,22 @@ type Decl interface {
 	declKind() DeclKind
 }
 
-// TypeRef is a resolved-spelling type with optional generic arguments.
+// FuncTypeRef is a function-point type (anonFuncHeaderDecl).
+type FuncTypeRef struct {
+	Async  bool     `json:"async,omitempty"`
+	Params []Param  `json:"params,omitempty"`
+	Result *TypeRef `json:"result,omitempty"`
+}
+
+// TypeRef is a resolved-spelling type with optional generic arguments,
+// union alternatives (aliasStmt OR) and function-point shape.
 type TypeRef struct {
-	Name     string        `json:"name"`
-	Args     []TypeRef     `json:"args,omitempty"`
-	Nullable bool          `json:"nullable,omitempty"`
-	Span     contract.Span `json:"span"`
+	Name         string        `json:"name"`
+	Args         []TypeRef     `json:"args,omitempty"`
+	Alternatives []TypeRef     `json:"alternatives,omitempty"`
+	Func         *FuncTypeRef  `json:"func,omitempty"`
+	Nullable     bool          `json:"nullable,omitempty"`
+	Span         contract.Span `json:"span"`
 }
 
 func (t TypeRef) NodeSpan() contract.Span { return t.Span }
@@ -80,9 +102,10 @@ type (
 		Span  contract.Span `json:"span"`
 	}
 	EnumMember struct {
-		Name  string        `json:"name"`
-		Value *LitExpr      `json:"value,omitempty"`
-		Span  contract.Span `json:"span"`
+		Name       string        `json:"name"`
+		Value      *LitExpr      `json:"value,omitempty"`
+		Attributes []string      `json:"attributes,omitempty"`
+		Span       contract.Span `json:"span"`
 	}
 	EnumDecl struct {
 		Name       string        `json:"name"`
@@ -97,10 +120,11 @@ type (
 		Span       contract.Span `json:"span"`
 	}
 	Param struct {
-		Name  string        `json:"name"`
-		Type  TypeRef       `json:"type"`
-		IsOut bool          `json:"out,omitempty"`
-		Span  contract.Span `json:"span"`
+		Name    string        `json:"name"`
+		Type    TypeRef       `json:"type"`
+		IsOut   bool          `json:"out,omitempty"`
+		Default *LitExpr      `json:"default,omitempty"`
+		Span    contract.Span `json:"span"`
 	}
 	FuncDecl struct {
 		Name       string        `json:"name"`
@@ -293,6 +317,13 @@ const (
 	ExprCast
 	ExprComposite
 	ExprTypeof
+	ExprFuncLit
+	ExprOutArg
+	ExprVectorLit
+	ExprLocStringLit
+	ExprSelfEntity
+	ExprGlobalEntity
+	ExprNamedField
 )
 
 type LitKind uint8
@@ -411,3 +442,94 @@ func (e *GenericExpr) NodeSpan() contract.Span   { return e.Span }
 func (e *CastExpr) NodeSpan() contract.Span      { return e.Span }
 func (e *CompositeExpr) NodeSpan() contract.Span { return e.Span }
 func (e *TypeofExpr) NodeSpan() contract.Span    { return e.Span }
+
+// Additional typed nodes derived from FCGParser.g4 (Phase 3.0 G-xxx).
+
+type (
+	TupleDecl struct {
+		Name       string        `json:"name"`
+		Fields     []FieldDecl   `json:"fields,omitempty"`
+		Attributes []string      `json:"attributes,omitempty"`
+		Span       contract.Span `json:"span"`
+	}
+	DeclareGraphDecl struct {
+		Name       string        `json:"name"`
+		Static     bool          `json:"static,omitempty"`
+		Fields     []FieldDecl   `json:"fields,omitempty"`
+		Funcs      []FuncDecl    `json:"funcs,omitempty"`
+		Attributes []string      `json:"attributes,omitempty"`
+		Span       contract.Span `json:"span"`
+	}
+	FuncLitExpr struct {
+		Func FuncDecl      `json:"func"`
+		Span contract.Span `json:"span"`
+	}
+	OutArgExpr struct {
+		Name string        `json:"name"`
+		Span contract.Span `json:"span"`
+	}
+	VectorLitExpr struct {
+		Kind  string        `json:"kind"`
+		Items []Expr        `json:"items,omitempty"`
+		Span  contract.Span `json:"span"`
+	}
+	LocStringLitExpr struct {
+		Key  Expr          `json:"key"`
+		Args Expr          `json:"args"`
+		Span contract.Span `json:"span"`
+	}
+	SelfEntityExpr struct {
+		Type TypeRef       `json:"type,omitempty"`
+		Span contract.Span `json:"span"`
+	}
+	GlobalEntityExpr struct {
+		Type TypeRef       `json:"type,omitempty"`
+		Span contract.Span `json:"span"`
+	}
+	NamedFieldExpr struct {
+		Name  string        `json:"name"`
+		Value Expr          `json:"value"`
+		Span  contract.Span `json:"span"`
+	}
+)
+
+func (*TupleDecl) declKind() DeclKind               { return DeclTuple }
+func (*DeclareGraphDecl) declKind() DeclKind        { return DeclDeclareGraph }
+func (d *TupleDecl) NodeSpan() contract.Span        { return d.Span }
+func (d *DeclareGraphDecl) NodeSpan() contract.Span { return d.Span }
+
+func (*FuncLitExpr) exprKind() ExprKind             { return ExprFuncLit }
+func (*OutArgExpr) exprKind() ExprKind              { return ExprOutArg }
+func (*VectorLitExpr) exprKind() ExprKind           { return ExprVectorLit }
+func (*LocStringLitExpr) exprKind() ExprKind        { return ExprLocStringLit }
+func (*SelfEntityExpr) exprKind() ExprKind          { return ExprSelfEntity }
+func (*GlobalEntityExpr) exprKind() ExprKind        { return ExprGlobalEntity }
+func (*NamedFieldExpr) exprKind() ExprKind          { return ExprNamedField }
+func (e *FuncLitExpr) NodeSpan() contract.Span      { return e.Span }
+func (e *OutArgExpr) NodeSpan() contract.Span       { return e.Span }
+func (e *VectorLitExpr) NodeSpan() contract.Span    { return e.Span }
+func (e *LocStringLitExpr) NodeSpan() contract.Span { return e.Span }
+func (e *SelfEntityExpr) NodeSpan() contract.Span   { return e.Span }
+func (e *GlobalEntityExpr) NodeSpan() contract.Span { return e.Span }
+func (e *NamedFieldExpr) NodeSpan() contract.Span   { return e.Span }
+
+// AliasDecl and ComponentDecl (G-017, G-020).
+type (
+	AliasDecl struct {
+		Name       string        `json:"name"`
+		Target     TypeRef       `json:"target"`
+		Attributes []string      `json:"attributes,omitempty"`
+		Span       contract.Span `json:"span"`
+	}
+	ComponentDecl struct {
+		Name       string        `json:"name"`
+		Fields     []FieldDecl   `json:"fields,omitempty"`
+		Attributes []string      `json:"attributes,omitempty"`
+		Span       contract.Span `json:"span"`
+	}
+)
+
+func (*AliasDecl) declKind() DeclKind            { return DeclAlias }
+func (*ComponentDecl) declKind() DeclKind        { return DeclComponent }
+func (d *AliasDecl) NodeSpan() contract.Span     { return d.Span }
+func (d *ComponentDecl) NodeSpan() contract.Span { return d.Span }

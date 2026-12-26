@@ -1,6 +1,6 @@
 # Phase 3.2 — Rule-Family Frontend Implementation (CHƯA THỰC THI)
 
-> **Trạng thái: PLANNED — blocked bởi Phase 3.0 + 3.1 + Phase 1.2.** Không bắt đầu khi matrix chưa đóng băng.
+> **Trạng thái: DONE (2026-12-26, E-060) — 379/379 khớp oracle, 0 mismatch.** Engine Option A thay thế hoàn toàn parser cũ trong cùng increment.
 
 **Goal:** Implement `lexer → ast → parser → resolve` đúng theo `PHASE-3-GRAMMAR-DECISIONS.md`, mỗi slice gate bằng `matrix.json` đã pin.
 

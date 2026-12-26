@@ -1,5 +1,6 @@
-// Package parser is a pure recursive-descent + Pratt parser that turns FC
-// tokens into the typed ast hierarchy. It performs no I/O, caching or
-// concurrency; syntax errors are structured contract.Diagnostic values with
-// source spans, and unsupported constructs fail closed.
+// Package parser is the data-driven FC parser engine. It consumes the
+// declarative grammar Spec and the lexer token stream, dispatches declaration
+// and statement builders by typed TokenKind, and evaluates expression
+// precedence from the spec's precedence table. It emits a typed AST directly
+// (no CST, no ANTLR, no I/O, no goroutines).
 package parser

@@ -30,9 +30,13 @@ Chủ repo duyệt **Option A** (declarative bảng + generic hand engine + type
 
 Oracle test-only `//go:build oracle` tận dụng ANTLR V1 (`lab/grammar-oracle/run.sh`), `matrix-manifest.json` đóng băng **379/379 accept** (48 `.fcc` + 324 PVZ + 7 fixture §11), sha256 tái lập được; `go list -deps ./compiler-v2/...` sạch ANTLR.
 
+## Phase 3.2 DONE (2026-12-26, E-060)
+
+Engine Option A thay thế hoàn toàn parser cũ: `grammar` (Spec embed 124 rule), `lexer` (MODE1/NLSEMI), `ast` sealed, `parser` (dispatch table + Pratt theo precedence table + typed builders). **379/379 khớp oracle ANTLR, 0 mismatch**; fuzz 30s PASS; `go test -race`, `verify`, `doctor` OK. Bench đầu tiên: 1.83 s / 137 MB / 1,006k allocs (chưa tối ưu).
+
 ## Việc tiếp theo (theo [`plan/MASTER-PLAN-V2.md`](plan/MASTER-PLAN-V2.md))
 
-1. **Phase 3.2** ([`PHASE-3.2-IMPLEMENT.md`](plan/PHASE-3.2-IMPLEMENT.md)) — engine lexer/parser theo bảng `fc.grammar.json` + typed AST builders, gate từng slice bằng `matrix-manifest.json` + oracle JSONL.
+1. **Phase 4** — `ir` + `bind` + `alloc` trên typed AST (không CST), `Facts` thuộc bind, nợ fail-closed theo `DEBT-007`.
 2. **Phase 3.2** ([`PHASE-3.2-IMPLEMENT.md`](plan/PHASE-3.2-IMPLEMENT.md)) — implement theo rule family, gate từng slice bằng matrix.
 3. Chờ auth GitHub để đẩy archived branch + nhả `origin/feat/compiler-v2` (DEBT-006).
 

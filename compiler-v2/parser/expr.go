@@ -3,307 +3,521 @@ package parser
 import (
 	"craftland/compiler-v2/ast"
 	"craftland/compiler-v2/contract"
+	"craftland/compiler-v2/grammar"
 	"craftland/compiler-v2/lexer"
 )
 
-var binaryBP = map[lexer.TokenKind]int{
-	lexer.TokOr:  1,
-	lexer.TokAnd: 2,
-	lexer.TokEq:  3, lexer.TokNeq: 3,
-	lexer.TokLt: 4, lexer.TokLe: 4, lexer.TokGt: 4, lexer.TokGe: 4,
-	lexer.TokPlus: 5, lexer.TokMinus: 5,
-	lexer.TokStar: 6, lexer.TokSlash: 6, lexer.TokPercent: 6,
+// isTypeStart reports whether the current token can begin a domainType
+// (G-046..G-050). Reserved and general type words come from the spec.
+func (st *state) isTypeStart() bool {
+	k := st.cur().Kind
+	return st.spec.IsReservedType(k) || st.spec.IsGeneralType(k) || st.spec.IsVectorWord(k) ||
+		k == grammar.TokL_PAREN || k == grammar.TokASYNC || k == grammar.TokFUNC
 }
 
-var binaryOp = map[lexer.TokenKind]ast.BinaryOp{
-	lexer.TokOr: ast.BinOr, lexer.TokAnd: ast.BinAnd,
-	lexer.TokEq: ast.BinEq, lexer.TokNeq: ast.BinNeq,
-	lexer.TokLt: ast.BinLt, lexer.TokLe: ast.BinLe,
-	lexer.TokGt: ast.BinGt, lexer.TokGe: ast.BinGe,
-	lexer.TokPlus: ast.BinAdd, lexer.TokMinus: ast.BinSub,
-	lexer.TokStar: ast.BinMul, lexer.TokSlash: ast.BinDiv, lexer.TokPercent: ast.BinMod,
+func (st *state) expectIdent() (lexer.Token, bool) {
+	return st.expect(grammar.TokIDENTIFIER)
 }
 
-func (p *parser) parseExpr(minBP int) ast.Expr {
-	left := p.parseUnary()
-	for {
-		kind := p.cur().Kind
-		bp, ok := binaryBP[kind]
-		if !ok || bp <= minBP {
-			break
+func (st *state) expectQualifiedIdent() (string, bool) {
+	t := st.cur()
+	if t.Kind != grammar.TokIDENTIFIER && !st.spec.IsGeneralType(t.Kind) {
+		st.errorAt(t, contract.DiagInvalidSyntax, "[G-048] expected qualifiedIdent, got "+t.Kind.String())
+		return "", false
+	}
+	st.advance()
+	return t.Text, true
+}
+
+// parseType implements domainType / type_ from the spec's type-word tables
+// (G-046..G-051). Generic angle brackets are always in type position.
+func (st *state) parseType() ast.TypeRef {
+	t := st.cur()
+	start := t
+	if t.Kind == grammar.TokASYNC || t.Kind == grammar.TokFUNC {
+		sig := st.parseAnonFuncHeader()
+		return ast.TypeRef{Name: "func", Func: &ast.FuncTypeRef{Async: sig.Async, Params: sig.Params, Result: sig.Result}, Span: spanFrom(start, st.prev())}
+	}
+	if !st.isTypeStart() {
+		st.errorAt(t, contract.DiagInvalidSyntax, "[G-047] expected type, got "+t.Kind.String())
+		return ast.TypeRef{Span: t.Span}
+	}
+	prefix := ""
+	if st.spec.IsGeneralType(t.Kind) || t.Kind == grammar.TokIDENTIFIER {
+		name, _ := st.expectQualifiedIdent()
+		next := st.peek(1).Kind
+		nextIsTypeWord := next != grammar.TokIDENTIFIER &&
+			(st.spec.IsGeneralType(next) || st.spec.IsReservedType(next) || st.spec.IsVectorWord(next))
+		if st.cur().Kind == grammar.TokDOT && nextIsTypeWord {
+			st.advance() // dot
+			prefix = name
+			st.advance() // qualified type word
+		} else {
+			return st.parseTypeTail(name, start, start)
 		}
-		p.advance()
-		right := p.parseExpr(bp)
-		if left == nil || right == nil {
-			return left
+		t = st.cur()
+	}
+	if st.match(grammar.TokASYNC) || st.match(grammar.TokFUNC) {
+		sig := st.parseAnonFuncHeader()
+		return ast.TypeRef{Name: "func", Func: &ast.FuncTypeRef{Async: sig.Async, Params: sig.Params, Result: sig.Result}, Span: spanFrom(start, st.prev())}
+	}
+	name := ""
+	if st.spec.IsReservedType(t.Kind) || st.spec.IsVectorWord(t.Kind) {
+		name = st.advance().Text
+	} else {
+		name, _ = st.expectQualifiedIdent()
+	}
+	ref := st.parseTypeTail(name, start, t)
+	if prefix != "" {
+		ref.Name = prefix + "." + ref.Name
+	}
+	return ref
+}
+
+func (st *state) parseGenericArgsAfterLess() ast.TypeRef {
+	st.expect(grammar.TokLESS)
+	ref := st.parseType()
+	st.expect(grammar.TokGREATER)
+	return ref
+}
+
+func (st *state) parseTypeTail(name string, start, first lexer.Token) ast.TypeRef {
+	_ = first
+	ref := ast.TypeRef{Name: name, Span: spanFrom(start, st.prev())}
+	if st.match(grammar.TokLESS) {
+		for {
+			ref.Args = append(ref.Args, st.parseType())
+			if !st.match(grammar.TokCOMMA) {
+				break
+			}
 		}
-		left = &ast.BinaryExpr{
-			Op: binaryOp[kind], Left: left, Right: right,
-			Span: spanSpan(firstSpan(left), right.NodeSpan()),
-		}
+		st.expect(grammar.TokGREATER)
+		ref.Span = spanFrom(start, st.prev())
+	}
+	return ref
+}
+
+// parseQualifiedType is the domainType used by typeof and generic args.
+func (st *state) parseQualifiedType() ast.TypeRef { return st.parseType() }
+
+// parseAliasExpr implements aliasStmt (G-017/G-051): AND binds tighter than OR.
+func (st *state) parseAliasExpr() ast.TypeRef {
+	left := st.parseAliasAnd()
+	for st.cur().Kind == grammar.TokOR {
+		st.advance()
+		right := st.parseAliasAnd()
+		left = ast.TypeRef{Alternatives: append([]ast.TypeRef{left}, right.Alternatives...), Span: spanSpan(left.Span, right.Span)}
 	}
 	return left
 }
 
-func (p *parser) parseUnary() ast.Expr {
-	switch p.cur().Kind {
-	case lexer.TokNot, lexer.TokMinus:
-		opTok := p.advance()
-		operand := p.parseUnary()
-		if operand == nil {
-			return nil
+func (st *state) parseAliasAnd() ast.TypeRef {
+	left := st.parseAliasPrimary()
+	for st.cur().Kind == grammar.TokAND {
+		st.advance()
+		right := st.parseAliasPrimary()
+		left = ast.TypeRef{Alternatives: []ast.TypeRef{left, right}, Span: spanSpan(left.Span, right.Span)}
+	}
+	return left
+}
+
+func (st *state) parseAliasPrimary() ast.TypeRef {
+	if st.match(grammar.TokL_PAREN) {
+		inner := st.parseAliasExpr()
+		st.expect(grammar.TokR_PAREN)
+		return inner
+	}
+	return st.parseType()
+}
+
+// parseExpr is the Pratt engine driven by spec.Precedence() (G-039).
+func (st *state) parseExpr(minPrec int) ast.Expr {
+	left := st.parseUnary()
+	if left == nil {
+		return nil
+	}
+	for {
+		opText, opPrec, ok := st.peekBinaryOp()
+		if !ok || opPrec <= minPrec {
+			break
 		}
-		op := ast.UnNot
-		if opTok.Kind == lexer.TokMinus {
-			op = ast.UnNeg
+		st.advanceBinaryOperator(opText)
+		right := st.parseExpr(opPrec)
+		if right == nil {
+			return left
 		}
-		return &ast.UnaryExpr{Op: op, Operand: operand, Span: spanSpan(opTok.Span, operand.NodeSpan())}
+		op := binaryOpFromText(opText)
+		left = &ast.BinaryExpr{Op: op, Left: left, Right: right, Span: spanSpan(left.NodeSpan(), right.NodeSpan())}
+	}
+	return left
+}
+
+func (st *state) peekBinaryOp() (string, int, bool) {
+	k := st.cur().Kind
+	// G-082: adjacent '<''<' or '>''>' form a synthetic shift operator in
+	// expression position (lexer emits two tokens).
+	if (k == grammar.TokLESS && st.peek(1).Kind == grammar.TokLESS) ||
+		(k == grammar.TokGREATER && st.peek(1).Kind == grammar.TokGREATER) {
+		op := "<<"
+		if k == grammar.TokGREATER {
+			op = ">>"
+		}
+		if prec, ok := st.spec.PrecedenceOf(op); ok {
+			return op, prec, true
+		}
+	}
+	text := st.cur().Text
+	if prec, ok := st.spec.PrecedenceOf(text); ok {
+		return text, prec, true
+	}
+	return "", 0, false
+}
+
+func (st *state) advanceBinaryOperator(op string) {
+	if op == "<<" || op == ">>" {
+		st.advance()
+		st.advance()
+		return
+	}
+	st.advance()
+}
+
+func binaryOpFromText(op string) ast.BinaryOp {
+	switch op {
+	case "||":
+		return ast.BinOr
+	case "&&":
+		return ast.BinAnd
+	case "==":
+		return ast.BinEq
+	case "!=":
+		return ast.BinNeq
+	case "<":
+		return ast.BinLt
+	case "<=":
+		return ast.BinLe
+	case ">":
+		return ast.BinGt
+	case ">=":
+		return ast.BinGe
+	case "+":
+		return ast.BinAdd
+	case "-":
+		return ast.BinSub
+	case "*":
+		return ast.BinMul
+	case "/":
+		return ast.BinDiv
+	case "%":
+		return ast.BinMod
+	case "<<":
+		return ast.BinLt // shift distinguished by token/spec in bind
+	case ">>":
+		return ast.BinGt
 	default:
-		return p.parsePostfix()
+		return ast.BinAdd
 	}
 }
 
-func (p *parser) parsePostfix() ast.Expr {
+func (st *state) parseUnary() ast.Expr {
+	k := st.cur().Kind
+	if k == grammar.TokEXCLAMATION || k == grammar.TokBIT_NOT || k == grammar.TokPLUS || k == grammar.TokMINUS {
+		start := st.advance()
+		operand := st.parseUnary()
+		if operand == nil {
+			return nil
+		}
+		return &ast.UnaryExpr{Operand: operand, Span: spanSpan(start.Span, operand.NodeSpan())}
+	}
+	return st.parsePostfix()
+}
+
+func (st *state) parsePostfix() ast.Expr {
 	var expr ast.Expr
-	if p.isCompositeStart() {
-		expr = p.parseComposite()
-	} else {
-		expr = p.parsePrimary()
+	switch st.cur().Kind {
+	case grammar.TokDECIMAL_LIT, grammar.TokBINARY_LIT, grammar.TokOCTAL_LIT, grammar.TokHEX_LIT,
+		grammar.TokFLOAT_LIT, grammar.TokHEX_FLOAT_LIT, grammar.TokIMAGINARY_LIT,
+		grammar.TokRUNE_LIT, grammar.TokRAW_STRING_LIT, grammar.TokINTERPRETED_STRING_LIT,
+		grammar.TokCOLOR_HEX_LIT, grammar.TokTRUE, grammar.TokFALSE, grammar.TokNIL_LIT:
+		expr = st.parseBasicLit()
+	case grammar.TokTHISENTITY, grammar.TokGLOBALENTITY:
+		start := st.advance()
+		e := &ast.SelfEntityExpr{Span: start.Span}
+		if start.Kind == grammar.TokGLOBALENTITY {
+			e2 := &ast.GlobalEntityExpr{Span: start.Span}
+			if st.cur().Kind == grammar.TokLESS {
+				e2.Type = st.parseGenericArgsAfterLess()
+				e2.Span = spanSpan(start.Span, st.prev().Span)
+			}
+			expr = e2
+		} else {
+			if st.cur().Kind == grammar.TokLESS {
+				e.Type = st.parseGenericArgsAfterLess()
+				e.Span = spanSpan(start.Span, st.prev().Span)
+			}
+			expr = e
+		}
+	case grammar.TokTYPEOF:
+		start := st.advance()
+		st.expect(grammar.TokL_PAREN)
+		typ := st.parseType()
+		end, _ := st.expect(grammar.TokR_PAREN)
+		expr = &ast.TypeofExpr{Type: typ, Span: spanSpan(start.Span, end.Span)}
+	case grammar.TokL_PAREN:
+		start := st.advance()
+		if st.cur().Kind == grammar.TokOUT && st.peek(1).Kind == grammar.TokVAR {
+			// parenthesized outVarArgExpr list (G-041)
+			var args []ast.Expr
+			for st.cur().Kind == grammar.TokOUT {
+				st.advance()
+				st.advance()
+				name, ok := st.expectIdent()
+				if !ok {
+					break
+				}
+				args = append(args, &ast.OutArgExpr{Name: name.Text, Span: name.Span})
+				if !st.match(grammar.TokCOMMA) {
+					break
+				}
+			}
+			end, _ := st.expect(grammar.TokR_PAREN)
+			if len(args) == 1 {
+				expr = args[0]
+			} else {
+				expr = &ast.CompositeExpr{Items: args, Span: spanSpan(start.Span, end.Span)}
+			}
+		} else {
+			inner := st.parseExpr(0)
+			st.expect(grammar.TokR_PAREN)
+			expr = inner
+		}
+	case grammar.TokOUT:
+		start := st.advance()
+		st.expect(grammar.TokVAR)
+		name, ok := st.expectIdent()
+		if !ok {
+			return nil
+		}
+		return &ast.OutArgExpr{Name: name.Text, Span: spanSpan(start.Span, name.Span)}
+	case grammar.TokL_CURLY:
+		start := st.advance()
+		expr = st.parseCompositeBody(start, ast.TypeRef{})
+	case grammar.TokIDENTIFIER, grammar.TokLIST, grammar.TokMAP, grammar.TokVECTOR2,
+		grammar.TokVECTOR3, grammar.TokQUATERNION, grammar.TokLOC_STRING, grammar.TokIMPORT:
+		expr = st.parsePrimaryIdentifierOrComposite()
+	default:
+		if st.spec.IsGeneralType(st.cur().Kind) {
+			expr = st.parsePrimaryIdentifierOrComposite()
+		} else {
+			st.errorAt(st.cur(), contract.DiagInvalidSyntax, "[G-084] expected expression, got "+st.cur().Kind.String())
+			return nil
+		}
 	}
 	if expr == nil {
 		return nil
 	}
 	for {
-		switch p.cur().Kind {
-		case lexer.TokLParen:
-			p.advance()
+		switch st.cur().Kind {
+		case grammar.TokL_PAREN:
+			st.advance()
+			prevComposite := st.allowComposite
+			st.allowComposite = true // G-077: composites inside call arguments are always expressions
 			var args []ast.Expr
-			for p.cur().Kind != lexer.TokRParen && p.cur().Kind != lexer.TokEOF {
-				if arg := p.parseExpr(0); arg != nil {
-					args = append(args, arg)
+			for !st.atEOS() && st.cur().Kind != grammar.TokR_PAREN {
+				if a := st.parseExpr(0); a != nil {
+					args = append(args, a)
 				} else {
 					break
 				}
-				if p.cur().Kind == lexer.TokComma {
-					p.advance()
-					continue
+				if !st.match(grammar.TokCOMMA) {
+					break
 				}
-				break
 			}
-			endTok, _ := p.expect(lexer.TokRParen)
-			expr = &ast.CallExpr{Callee: expr, Args: args, Span: spanSpan(firstSpan(expr), endTok.Span)}
-		case lexer.TokLBracket:
-			p.advance()
-			idx := p.parseExpr(0)
-			endTok, _ := p.expect(lexer.TokRBracket)
-			expr = &ast.IndexExpr{Target: expr, Index: idx, Span: spanSpan(firstSpan(expr), endTok.Span)}
-		case lexer.TokDot:
-			p.advance()
-			name, ok := p.expect(lexer.TokIdent)
+			end, _ := st.expect(grammar.TokR_PAREN)
+			st.allowComposite = prevComposite
+			expr = &ast.CallExpr{Callee: expr, Args: args, Span: spanSpan(expr.NodeSpan(), end.Span)}
+		case grammar.TokL_BRACKET:
+			st.advance()
+			idx := st.parseExpr(0)
+			end, _ := st.expect(grammar.TokR_BRACKET)
+			expr = &ast.IndexExpr{Target: expr, Index: idx, Span: spanSpan(expr.NodeSpan(), end.Span)}
+		case grammar.TokDOT:
+			st.advance()
+			name, ok := st.expectQualifiedIdent()
 			if !ok {
 				return expr
 			}
-			expr = &ast.MemberExpr{Target: expr, Name: name.Text, Span: spanSpan(firstSpan(expr), name.Span)}
-		case lexer.TokLt:
-			if !p.isGenericArgs() {
-				return expr
+			expr = &ast.MemberExpr{Target: expr, Name: name, Span: spanSpan(expr.NodeSpan(), st.prev().Span)}
+		case grammar.TokLESS:
+			if !st.isGenericArgsInExpr() {
+				return expr // G-076: relational '<'
 			}
-			args, endSpan := p.parseTypeArgs()
-			expr = &ast.GenericExpr{Base: expr, Args: args, Span: contract.Span{File: p.file, Start: firstSpan(expr).Start, End: endSpan.End}}
-		case lexer.TokAs:
-			p.advance()
-			typ := p.parseTypeRef()
-			expr = &ast.CastExpr{Value: expr, Type: typ, Span: spanSpan(firstSpan(expr), typ.Span)}
+			st.advance()
+			var args []ast.TypeRef
+			for st.cur().Kind != grammar.TokGREATER && st.cur().Kind != grammar.TokEOF {
+				args = append(args, st.parseType())
+				if !st.match(grammar.TokCOMMA) {
+					break
+				}
+			}
+			st.expect(grammar.TokGREATER)
+			expr = &ast.GenericExpr{Base: expr, Args: args, Span: spanSpan(expr.NodeSpan(), st.prev().Span)}
+		case grammar.TokAS:
+			st.advance() // G-040: cast is a postfix operator
+			typ := st.parseType()
+			expr = &ast.CastExpr{Value: expr, Type: typ, Span: spanSpan(expr.NodeSpan(), typ.Span)}
 		default:
 			return expr
 		}
 	}
 }
 
-func (p *parser) parsePrimary() ast.Expr {
-	t := p.cur()
-	switch t.Kind {
-	case lexer.TokInt, lexer.TokFloat, lexer.TokString, lexer.TokBool, lexer.TokNil, lexer.TokColor:
-		return p.parseLiteral()
-	case lexer.TokIdent:
-		p.advance()
-		return &ast.IdentExpr{Name: t.Text, Span: t.Span}
-	case lexer.TokTypeof:
-		p.advance()
-		p.expect(lexer.TokLParen)
-		typ := p.parseTypeRef()
-		end, _ := p.expect(lexer.TokRParen)
-		return &ast.TypeofExpr{Type: typ, Span: spanSpan(t.Span, end.Span)}
-	case lexer.TokLParen:
-		p.advance()
-		inner := p.parseExpr(0)
-		p.expect(lexer.TokRParen)
-		if inner != nil {
-			return inner
+// parsePrimaryIdentifierOrComposite resolves G-077/G-078 by node kind and
+// first top-level separator, not by text scanning.
+func (st *state) parsePrimaryIdentifierOrComposite() ast.Expr {
+	start := st.cur()
+	// G-076/G-077: general identifier tokens (List/Map/element/Type/...) are
+	// plain names in expression position; only a typed composite head consumes
+	// generic args and '{}' when the braces actually follow.
+	if st.cur().Kind != grammar.TokLIST && st.cur().Kind != grammar.TokMAP &&
+		!st.spec.IsVectorWord(st.cur().Kind) {
+		name, _ := st.expectQualifiedIdent()
+		if st.cur().Kind != grammar.TokL_CURLY || !st.allowComposite {
+			return &ast.IdentExpr{Name: name, Span: spanFrom(start, st.prev())}
 		}
-		return nil
-	default:
-		p.errorAt(t, contract.DiagInvalidSyntax, "expected expression, got "+t.Kind.String())
-		return nil
+		typ := ast.TypeRef{Name: name, Span: spanFrom(start, st.prev())}
+		return st.parseCompositeAfterType(start, typ)
 	}
+	typ := st.parseType()
+	if st.cur().Kind != grammar.TokL_CURLY {
+		return &ast.IdentExpr{Name: typ.Name, Span: start.Span}
+	}
+	return st.parseCompositeAfterType(start, typ)
 }
 
-func (p *parser) parseLiteral() *ast.LitExpr {
-	t := p.cur()
-	kind := ast.LitInt
-	switch t.Kind {
-	case lexer.TokFloat:
-		kind = ast.LitFloat
-	case lexer.TokString:
-		kind = ast.LitString
-	case lexer.TokBool:
-		kind = ast.LitBool
-	case lexer.TokNil:
-		kind = ast.LitNil
-	case lexer.TokColor:
-		kind = ast.LitColor
-	case lexer.TokInt:
-		kind = ast.LitInt
-	default:
-		return nil
-	}
-	p.advance()
-	return &ast.LitExpr{Kind: kind, Text: t.Text, Span: t.Span}
+func (st *state) parseCompositeAfterType(start lexer.Token, typ ast.TypeRef) ast.Expr {
+	st.advance() // L_CURLY
+	return st.parseCompositeBody(start, typ)
 }
 
-// parseTypeRef reads Named<Args>? with lookahead so '<' in comparisons is
-// never mistaken for a generic argument list.
-func (p *parser) parseTypeRef() ast.TypeRef {
-	t := p.cur()
-	if t.Kind != lexer.TokIdent {
-		p.errorAt(t, contract.DiagInvalidSyntax, "expected type name, got "+t.Kind.String())
-		return ast.TypeRef{Span: t.Span}
+// parseCompositeBody resolves G-078 by the first top-level separator.
+func (st *state) parseCompositeBody(start lexer.Token, typ ast.TypeRef) ast.Expr {
+	kind := st.classifyComposite()
+	var items []ast.Expr
+	for st.cur().Kind != grammar.TokR_CURLY && st.cur().Kind != grammar.TokEOF {
+		if kind == "map" {
+			key := st.parseExpr(0)
+			st.expect(grammar.TokCOLON)
+			val := st.parseExpr(0)
+			items = append(items, key, val)
+		} else if kind == "struct" {
+			field, ok := st.expectQualifiedIdent()
+			if !ok {
+				break
+			}
+			st.expect(grammar.TokASSIGN)
+			val := st.parseExpr(0)
+			items = append(items, &ast.NamedFieldExpr{Name: field, Value: val, Span: spanSpan(st.toks[st.pos-2].Span, st.prev().Span)})
+		} else if e := st.parseExpr(0); e != nil {
+			items = append(items, e)
+		} else {
+			break
+		}
+		if !st.match(grammar.TokCOMMA) {
+			break
+		}
+		st.skipEOS() // multiline composites allow EOS after comma
 	}
-	p.advance()
-	ref := ast.TypeRef{Name: t.Text, Span: t.Span}
-	if p.cur().Kind == lexer.TokLt && p.isGenericArgs() {
-		args, endSpan := p.parseTypeArgs()
-		ref.Args = args
-		ref.Span.End = endSpan.End
-	}
-	if p.cur().Kind == lexer.TokQuestion {
-		p.advance()
-		ref.Nullable = true
-		ref.Span.End = p.prev().Span.End
-	}
-	return ref
+	end, _ := st.expect(grammar.TokR_CURLY)
+	return &ast.CompositeExpr{Type: typ, Items: items, Span: spanSpan(start.Span, end.Span)}
 }
 
-func (p *parser) isGenericArgs() bool {
-	if p.cur().Kind != lexer.TokLt {
-		return false
-	}
+func (st *state) classifyComposite() string {
 	depth := 0
-	for i := p.pos; i < len(p.toks); i++ {
-		k := p.toks[i].Kind
+	for i := st.pos; i < len(st.toks); i++ {
+		k := st.toks[i].Kind
 		switch k {
-		case lexer.TokLt:
+		case grammar.TokL_CURLY, grammar.TokL_PAREN, grammar.TokL_BRACKET:
 			depth++
-		case lexer.TokGt:
+		case grammar.TokR_CURLY:
+			if depth == 0 {
+				return "data"
+			}
+			depth--
+		case grammar.TokR_PAREN, grammar.TokR_BRACKET:
+			if depth > 0 {
+				depth--
+			}
+		case grammar.TokCOLON:
+			if depth == 0 {
+				return "map"
+			}
+		case grammar.TokASSIGN:
+			if depth == 0 {
+				return "struct"
+			}
+		case grammar.TokEOS, grammar.TokSEMI, grammar.TokEOF:
+			return "data"
+		}
+	}
+	return "data"
+}
+
+func (st *state) isGenericArgsInExpr() bool {
+	depth := 0
+	for i := st.pos; i < len(st.toks); i++ {
+		k := st.toks[i].Kind
+		switch k {
+		case grammar.TokLESS:
+			depth++
+		case grammar.TokGREATER:
 			depth--
 			if depth == 0 {
-				next := lexer.TokEOF
-				if i+1 < len(p.toks) {
-					next = p.toks[i+1].Kind
+				next := grammar.TokEOF
+				if i+1 < len(st.toks) {
+					next = st.toks[i+1].Kind
 				}
-				return next == lexer.TokLBrace || next == lexer.TokLParen ||
-					next == lexer.TokDot || next == lexer.TokComma ||
-					next == lexer.TokRParen || next == lexer.TokSemi ||
-					next == lexer.TokNLSEMI || next == lexer.TokEOF ||
-					next == lexer.TokQuestion || next == lexer.TokAs ||
-					next == lexer.TokAssign || next == lexer.TokRBracket
+				switch next {
+				case grammar.TokIDENTIFIER, grammar.TokDECIMAL_LIT, grammar.TokHEX_LIT,
+					grammar.TokPLUS, grammar.TokMINUS, grammar.TokSTAR, grammar.TokDIV, grammar.TokMOD,
+					grammar.TokAND, grammar.TokOR, grammar.TokXOR,
+					grammar.TokLOGICAL_AND, grammar.TokLOGICAL_OR, grammar.TokL_PAREN:
+					return false // arithmetic/bitwise continuation after '<' (G-076)
+				default:
+					// '== nil', '>= 0', '.Field' after '>' are generic expressions.
+					return true
+				}
 			}
-		case lexer.TokNLSEMI, lexer.TokSemi, lexer.TokLBrace, lexer.TokRBrace, lexer.TokEOF,
-			lexer.TokPlus, lexer.TokMinus, lexer.TokStar, lexer.TokSlash, lexer.TokAnd, lexer.TokOr:
+		case grammar.TokEOS, grammar.TokSEMI, grammar.TokL_CURLY, grammar.TokEOF,
+			grammar.TokPLUS, grammar.TokMINUS, grammar.TokSTAR, grammar.TokDIV,
+			grammar.TokLOGICAL_AND, grammar.TokLOGICAL_OR:
 			return false
 		}
 	}
 	return false
 }
 
-func (p *parser) parseTypeArgs() ([]ast.TypeRef, contract.Span) {
-	p.expect(lexer.TokLt)
-	var args []ast.TypeRef
-	for p.cur().Kind != lexer.TokGt && p.cur().Kind != lexer.TokEOF {
-		args = append(args, p.parseTypeRef())
-		if p.cur().Kind == lexer.TokComma {
-			p.advance()
-			continue
-		}
-		break
+func (st *state) parseBasicLit() *ast.LitExpr {
+	start := st.cur()
+	neg := st.match(grammar.TokMINUS) // G-052: integer/float may carry '-' prefix
+	t := st.cur()
+	kind := ast.LitInt
+	switch t.Kind {
+	case grammar.TokFLOAT_LIT, grammar.TokHEX_FLOAT_LIT, grammar.TokIMAGINARY_LIT:
+		kind = ast.LitFloat
+	case grammar.TokRAW_STRING_LIT, grammar.TokINTERPRETED_STRING_LIT, grammar.TokRUNE_LIT:
+		kind = ast.LitString
+	case grammar.TokTRUE, grammar.TokFALSE:
+		kind = ast.LitBool
+	case grammar.TokNIL_LIT:
+		kind = ast.LitNil
+	case grammar.TokCOLOR_HEX_LIT:
+		kind = ast.LitColor
 	}
-	end, _ := p.expect(lexer.TokGt)
-	return args, end.Span
-}
-
-func (p *parser) isCompositeStart() bool {
-	if p.cur().Kind != lexer.TokIdent {
-		return false
+	st.advance()
+	text := t.Text
+	if neg {
+		text = "-" + text
 	}
-	prev := lexer.TokEOF
-	if p.pos > 0 {
-		prev = p.toks[p.pos-1].Kind
-	}
-	// A composite literal follows an expression position, never a control
-	// keyword's condition expression (e.g. "for k, v in nums {").
-	allowedPrev := prev == lexer.TokAssign || prev == lexer.TokComma ||
-		prev == lexer.TokLParen || prev == lexer.TokLBracket ||
-		prev == lexer.TokLBrace || prev == lexer.TokReturn ||
-		prev == lexer.TokAs || prev == lexer.TokColon || prev == lexer.TokQuestion
-	if !allowedPrev {
-		return false
-	}
-	// Look for Ident<...>{ or Ident{ without consuming tokens.
-	i := p.pos + 1
-	if i < len(p.toks) && p.toks[i].Kind == lexer.TokLt {
-		depth := 0
-		for ; i < len(p.toks); i++ {
-			switch p.toks[i].Kind {
-			case lexer.TokLt:
-				depth++
-			case lexer.TokGt:
-				depth--
-				if depth == 0 {
-					i++
-					return i < len(p.toks) && p.toks[i].Kind == lexer.TokLBrace
-				}
-			case lexer.TokNLSEMI, lexer.TokSemi, lexer.TokEOF, lexer.TokLBrace:
-				return false
-			}
-		}
-		return false
-	}
-	return i < len(p.toks) && p.toks[i].Kind == lexer.TokLBrace
-}
-
-func (p *parser) parseComposite() ast.Expr {
-	typ := p.parseTypeRef()
-	open, _ := p.expect(lexer.TokLBrace)
-	var items []ast.Expr
-	for p.cur().Kind != lexer.TokRBrace && p.cur().Kind != lexer.TokEOF {
-		if item := p.parseExpr(0); item != nil {
-			items = append(items, item)
-		} else {
-			break
-		}
-		if p.cur().Kind == lexer.TokComma {
-			p.advance()
-			continue
-		}
-		break
-	}
-	end, _ := p.expect(lexer.TokRBrace)
-	return &ast.CompositeExpr{Type: typ, Items: items, Span: spanSpan(open.Span, end.Span)}
-}
-
-func firstSpan(e ast.Expr) contract.Span {
-	if e == nil {
-		return contract.Span{File: contract.FileID(0)}
-	}
-	return e.NodeSpan()
+	return &ast.LitExpr{Kind: kind, Text: text, Span: spanSpan(start.Span, t.Span)}
 }
