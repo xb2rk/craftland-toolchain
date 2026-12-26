@@ -19,6 +19,7 @@ var allowedEdges = map[string]map[string]bool{
 	"diag":      {"contract": true},
 	"dialect":   {"contract": true},
 	"ast":       {"contract": true},
+	"lexer":     {"contract": true, "diag": true},
 	"parser":    {"ast": true, "contract": true, "diag": true, "lexer": true},
 	"resolve":   {"ast": true, "contract": true, "diag": true},
 	"source":    {"contract": true},

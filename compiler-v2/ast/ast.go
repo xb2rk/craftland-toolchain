@@ -49,9 +49,9 @@ type Decl interface {
 
 // TypeRef is a resolved-spelling type with optional generic arguments.
 type TypeRef struct {
-	Name     string    `json:"name"`
-	Args     []TypeRef `json:"args,omitempty"`
-	Nullable bool      `json:"nullable,omitempty"`
+	Name     string        `json:"name"`
+	Args     []TypeRef     `json:"args,omitempty"`
+	Nullable bool          `json:"nullable,omitempty"`
 	Span     contract.Span `json:"span"`
 }
 
@@ -59,10 +59,10 @@ func (t TypeRef) NodeSpan() contract.Span { return t.Span }
 
 // File is one parsed source file.
 type File struct {
-	Path     string                  `json:"path"`
-	Decls    []Decl                  `json:"decls"`
-	Comments []string                `json:"comments,omitempty"`
-	Source   []contract.Diagnostic   `json:"diagnostics,omitempty"`
+	Path     string                `json:"path"`
+	Decls    []Decl                `json:"decls"`
+	Comments []string              `json:"comments,omitempty"`
+	Source   []contract.Diagnostic `json:"diagnostics,omitempty"`
 }
 
 func (f *File) NodeSpan() contract.Span {
@@ -97,10 +97,10 @@ type (
 		Span       contract.Span `json:"span"`
 	}
 	Param struct {
-		Name    string        `json:"name"`
-		Type    TypeRef       `json:"type"`
-		IsOut   bool          `json:"out,omitempty"`
-		Span    contract.Span `json:"span"`
+		Name  string        `json:"name"`
+		Type  TypeRef       `json:"type"`
+		IsOut bool          `json:"out,omitempty"`
+		Span  contract.Span `json:"span"`
 	}
 	FuncDecl struct {
 		Name       string        `json:"name"`
@@ -127,10 +127,10 @@ type (
 		Span       contract.Span `json:"span"`
 	}
 	FieldDecl struct {
-		Name  string        `json:"name"`
-		Type  TypeRef       `json:"type"`
-		Init  Expr          `json:"init,omitempty"`
-		Span  contract.Span `json:"span"`
+		Name string        `json:"name"`
+		Type TypeRef       `json:"type"`
+		Init Expr          `json:"init,omitempty"`
+		Span contract.Span `json:"span"`
 	}
 )
 
@@ -210,11 +210,11 @@ type (
 		Span contract.Span `json:"span"`
 	}
 	ForStmt struct {
-		Bounds []Expr       `json:"bounds,omitempty"`
-		Key    string       `json:"key,omitempty"`
-		Value  string       `json:"value,omitempty"`
-		Iter   Expr         `json:"iter,omitempty"`
-		Body   *Block       `json:"body"`
+		Bounds []Expr        `json:"bounds,omitempty"`
+		Key    string        `json:"key,omitempty"`
+		Value  string        `json:"value,omitempty"`
+		Iter   Expr          `json:"iter,omitempty"`
+		Body   *Block        `json:"body"`
 		Span   contract.Span `json:"span"`
 	}
 	ReturnStmt struct {
@@ -388,17 +388,17 @@ type (
 	}
 )
 
-func (*LitExpr) exprKind()       ExprKind { return ExprLit }
-func (*IdentExpr) exprKind()     ExprKind { return ExprIdent }
-func (*CallExpr) exprKind()      ExprKind { return ExprCall }
-func (*BinaryExpr) exprKind()    ExprKind { return ExprBinary }
-func (*UnaryExpr) exprKind()     ExprKind { return ExprUnary }
-func (*IndexExpr) exprKind()     ExprKind { return ExprIndex }
-func (*MemberExpr) exprKind()    ExprKind { return ExprMember }
-func (*GenericExpr) exprKind()   ExprKind { return ExprGeneric }
-func (*CastExpr) exprKind()      ExprKind { return ExprCast }
+func (*LitExpr) exprKind() ExprKind       { return ExprLit }
+func (*IdentExpr) exprKind() ExprKind     { return ExprIdent }
+func (*CallExpr) exprKind() ExprKind      { return ExprCall }
+func (*BinaryExpr) exprKind() ExprKind    { return ExprBinary }
+func (*UnaryExpr) exprKind() ExprKind     { return ExprUnary }
+func (*IndexExpr) exprKind() ExprKind     { return ExprIndex }
+func (*MemberExpr) exprKind() ExprKind    { return ExprMember }
+func (*GenericExpr) exprKind() ExprKind   { return ExprGeneric }
+func (*CastExpr) exprKind() ExprKind      { return ExprCast }
 func (*CompositeExpr) exprKind() ExprKind { return ExprComposite }
-func (*TypeofExpr) exprKind()    ExprKind { return ExprTypeof }
+func (*TypeofExpr) exprKind() ExprKind    { return ExprTypeof }
 
 func (e *LitExpr) NodeSpan() contract.Span       { return e.Span }
 func (e *IdentExpr) NodeSpan() contract.Span     { return e.Span }
