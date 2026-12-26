@@ -1,0 +1,12 @@
+import "StdLibrary.fcc" as Std
+
+static graph Brace {
+  func Run(flag bool) Vector3 {
+    var v Vector3 = Vector3{1, 2, 3}
+    if flag {
+      return v
+    } else {
+      return Vector3{0, 0, 0}
+    }
+  }
+}

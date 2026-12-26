@@ -486,3 +486,14 @@
   - `compiler-v2/grammar/fc.grammar.json`: 124 rule (**kiểm tra set bằng đúng 124 rule `.g4`**), 43 token MODE1, channel1, eos, 11 precedence levels, assignOps, decorator catalog, ambiguity range; provenance + `G-001..G-085`.
 - **Survey thực tế:** 372 file FC (48 `.fcc` stock 1.14.0 + 324 `.fcg/.fcc/.fcgt` PVZ) → decorator phổ biến `deprecated`, `platform_server`, `platform_client`, `playerUID`, `readonly`, `preview`; operators gồm `>>`, `<<`, `>>=`, `+=`, `*=`, `-=` — đều nằm trong bảng `.g4`/`fc.grammar.json`.
 - **Gate:** `python` kiểm tra 124/124 rule equal, `prettier --check` sạch, `go test ./compiler-v2/...` PASS. Chưa có dòng code lexer/parser production mới.
+
+## E-059 - Phase 3.1 xong: oracle test-only + matrix đóng băng 379/379
+
+- **Ngày:** 2026-12-26
+- **Oracle:** `compiler/internal/parser/antlroracle/oracle_test.go` (`//go:build oracle`, test-only) emit JSONL `path, sha256, accept, errs, rule_hash, rule_count`; driver `lab/grammar-oracle/run.sh`; WHY/HOW `lab/grammar-oracle/README.md`. `go list -deps ./compiler-v2/...` **sạch ANTLR**.
+- **Matrix:** `compiler-v2/parser/testdata/matrix-manifest.json` — 379 file / **379 accept / 0 reject**:
+  - stock 1.14.0 `.fcc`: 48/48, jsonl sha256 `c7e1c8eb…6f8`
+  - PVZ `Assets`: 324/324, jsonl sha256 `830ad6cb…e9f`
+  - 7 fixture tự viết phủ §11 (`amb_nlsemi`, `amb_generic`, `amb_brace`, `amb_composite`, `decl_all`, `stmt_all`, `expr_all`): 7/7, jsonl sha256 `ef628825…462`
+- **Reproduce:** `bash lab/grammar-oracle/run.sh` tái sinh **đúng 3 sha256** ở trên; full JSONL để ngoài Git (`%LOCALAPPDATA%\Temp\opencode\grammar-oracle-out`).
+- **Gate:** `go test ./compiler-v2/...`, `go test ./compiler/internal/parser/antlroracle` PASS; prettier sạch. Chưa có code parser production mới (chờ Phase 3.2).

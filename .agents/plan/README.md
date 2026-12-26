@@ -14,7 +14,7 @@
 | [`PHASE-2-SOURCE-GENERATION.md`](PHASE-2-SOURCE-GENERATION.md)     | Done (E-055: 20.16 ms / 4.19 MB / 1,396 allocs)                                                                  |
 | [`PHASE-1.2-HARDENING.md`](PHASE-1.2-HARDENING.md)                 | **Done** (E-057: Config thuần, Lookup/SchemaSet, source namespace/cap, semantic digest, contract/resolve guards) |
 | [`PHASE-3.0-GRAMMAR-SPEC.md`](PHASE-3.0-GRAMMAR-SPEC.md)           | **Done** (E-058: `G-001..G-085`, 124/124 rule, `fc.grammar.json`, design Option A)                               |
-| [`PHASE-3.1-ORACLE-MATRIX.md`](PHASE-3.1-ORACLE-MATRIX.md)         | **PLANNED** (oracle + `matrix.json`)                                                                             |
+| [`PHASE-3.1-ORACLE-MATRIX.md`](PHASE-3.1-ORACLE-MATRIX.md)         | **Done** (E-059: oracle tag `oracle`, `matrix-manifest.json` 379/379 accept)                                     |
 | [`PHASE-3.2-IMPLEMENT.md`](PHASE-3.2-IMPLEMENT.md)                 | **BLOCKED** bởi 1.2 / 3.0 / 3.1                                                                                  |
 
 ## Lịch sử

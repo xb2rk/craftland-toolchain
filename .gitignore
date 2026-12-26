@@ -31,6 +31,7 @@ graphify-out/
 /evidence/
 /corpus/
 /cache/
+lab/grammar-oracle/out/
 .phase310-cache/
 
 # --- Editor and OS noise ---

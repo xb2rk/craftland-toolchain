@@ -26,12 +26,15 @@ Hardening P0/P1 xong: Config thuần + CachePolicy; dialect O(1) Lookup + Schema
 
 Chủ repo duyệt **Option A** (declarative bảng + generic hand engine + typed AST; ANTLR chỉ ở lab). Đã viết design doc `docs/superpowers/specs/2026-12-26-compiler-v2-grammar-engine-design.md`, bảng `G-001..G-085` (`.agents/plan/PHASE-3-GRAMMAR-DECISIONS.md`) và `compiler-v2/grammar/fc.grammar.json` (**124/124 rule khớp `.g4`**). Chưa có code parser production mới.
 
+## Phase 3.1 DONE (2026-12-26, E-059)
+
+Oracle test-only `//go:build oracle` tận dụng ANTLR V1 (`lab/grammar-oracle/run.sh`), `matrix-manifest.json` đóng băng **379/379 accept** (48 `.fcc` + 324 PVZ + 7 fixture §11), sha256 tái lập được; `go list -deps ./compiler-v2/...` sạch ANTLR.
+
 ## Việc tiếp theo (theo [`plan/MASTER-PLAN-V2.md`](plan/MASTER-PLAN-V2.md))
 
-1. **Phase 3.1** ([`PHASE-3.1-ORACLE-MATRIX.md`](plan/PHASE-3.1-ORACLE-MATRIX.md)) — oracle test-only (tận dụng ANTLR V1) + `matrix.json` expected accept/reject + rule inventory.
-2. **Phase 3.2** ([`PHASE-3.2-IMPLEMENT.md`](plan/PHASE-3.2-IMPLEMENT.md)) — engine lexer/parser theo bảng + typed AST builders, gate từng slice bằng matrix.
-3. **Phase 3.2** ([`PHASE-3.2-IMPLEMENT.md`](plan/PHASE-3.2-IMPLEMENT.md)) — implement theo rule family, gate từng slice bằng matrix.
-4. Chờ auth GitHub để đẩy archived branch + nhả `origin/feat/compiler-v2` (DEBT-006).
+1. **Phase 3.2** ([`PHASE-3.2-IMPLEMENT.md`](plan/PHASE-3.2-IMPLEMENT.md)) — engine lexer/parser theo bảng `fc.grammar.json` + typed AST builders, gate từng slice bằng `matrix-manifest.json` + oracle JSONL.
+2. **Phase 3.2** ([`PHASE-3.2-IMPLEMENT.md`](plan/PHASE-3.2-IMPLEMENT.md)) — implement theo rule family, gate từng slice bằng matrix.
+3. Chờ auth GitHub để đẩy archived branch + nhả `origin/feat/compiler-v2` (DEBT-006).
 
 ## Lệnh tái lập nhanh
 

@@ -1,6 +1,6 @@
 # Phase 3.1 — Oracle & Expected Matrix (CHƯA THỰC THI)
 
-> **Trạng thái: PLANNED — blocked bởi Phase 3.0.** Dựng lưới expected TRƯỚC khi implement parser.
+> **Trạng thái: DONE (2026-12-26, E-059).** Dựng lưới expected TRƯỚC khi implement parser; 379/379 accept, sha256 tái lập được.
 
 **Goal:** Với bất kỳ fixture nào, biết trước **accept/reject + rule inventory** từ oracle độc lập; corpus không còn đóng vai trò "tìm bug rồi vá".
 
