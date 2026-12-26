@@ -29,7 +29,7 @@ func validDescriptor() Descriptor {
 		Roles:            []RoleSpec{{Name: "DispatchEvent", Space: RoleEvent, Position: 0}},
 		Opcodes:          []OpcodeEntry{{Name: "Add", Code: 1, Carrier: 1}},
 		Carriers:         []CarrierSpec{{ID: 1, Name: "int", ZeroLiteral: "0", Kind: CarrierScalar}},
-		WireSchemas:      []WireSchemaDef{{ID: 7, Name: "Graph", FieldCount: 20}},
+		WireSchemas:      []WireSchemaDef{{Kind: SchemaGraph, ID: 7, Name: "Graph", FieldCount: 20}},
 		Features:         FeatureSet{TupleAssembly: true, EnforcePlatform: true},
 		ImplicitEnumsSha: "fa4a25dfeae4ddc48174dca4d04c9d4dde896f4fdd395f74e20cf216b6ee4ba8",
 	}
