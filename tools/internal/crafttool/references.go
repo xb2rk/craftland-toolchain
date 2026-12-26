@@ -14,10 +14,11 @@ import (
 type referenceIndex struct {
 	SchemaVersion int `json:"schemaVersion"`
 	References    []struct {
-		ID      string `json:"id"`
-		Path    string `json:"path"`
-		Purpose string `json:"purpose"`
-		Files   []struct {
+		ID       string `json:"id"`
+		Path     string `json:"path"`
+		Purpose  string `json:"purpose"`
+		Optional bool   `json:"optional"`
+		Files    []struct {
 			Name   string `json:"name"`
 			SHA256 string `json:"sha256"`
 		} `json:"files"`
@@ -44,6 +45,10 @@ func checkReferences(root string, stdout, stderr io.Writer) error {
 			return fmt.Errorf("references: %s has empty path", ref.ID)
 		}
 		if _, err := os.Stat(ref.Path); err != nil {
+			if ref.Optional && os.IsNotExist(err) {
+				fmt.Fprintf(stdout, "[ok]      ref:%s %s (absent, created lazily)\n", ref.ID, ref.Path)
+				continue
+			}
 			return fmt.Errorf("references: %s missing at %s (%w)", ref.ID, ref.Path, err)
 		}
 		fmt.Fprintf(stdout, "[ok]      ref:%s %s\n", ref.ID, ref.Path)

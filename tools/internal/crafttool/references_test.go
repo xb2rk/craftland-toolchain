@@ -42,4 +42,19 @@ func TestCheckReferencesValidatesPathsAndHashes(t *testing.T) {
 	if err := checkReferences(root, &out, &errOut); err == nil {
 		t.Fatal("hash drift not detected")
 	}
+	// Optional lazily-created roots must not cause a false-positive doctor failure.
+	missingJSON, err := json.Marshal(filepath.Join(dir, "missing-lazily"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	opt := `{"schemaVersion":1,"references":[{"id":"cache","path":` + string(missingJSON) + `,"optional":true}]}`
+	if err := os.MkdirAll(filepath.Join(root, "docs"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "docs", "REFERENCE-INDEX.json"), []byte(opt), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkReferences(root, &out, &errOut); err != nil {
+		t.Fatalf("optional missing reference rejected: %v", err)
+	}
 }
