@@ -1,0 +1,1028 @@
+{
+  "path": "",
+  "decls": [
+    {
+      "path": "./Lib.fcc",
+      "alias": "Lib",
+      "span": {
+        "File": 1,
+        "Start": 0,
+        "End": 25
+      }
+    },
+    {
+      "path": "StdLibrary.fcc",
+      "alias": "StdLibrary",
+      "span": {
+        "File": 1,
+        "Start": 26,
+        "End": 63
+      }
+    },
+    {
+      "name": "Main",
+      "decls": [
+        {
+          "name": "Count",
+          "type": {
+            "name": "int",
+            "span": {
+              "File": 1,
+              "Start": 111,
+              "End": 114
+            }
+          },
+          "init": {
+            "kind": 1,
+            "text": "0",
+            "span": {
+              "File": 1,
+              "Start": 117,
+              "End": 118
+            }
+          },
+          "span": {
+            "File": 1,
+            "Start": 105,
+            "End": 118
+          }
+        },
+        {
+          "name": "AddOne",
+          "params": [
+            {
+              "name": "value",
+              "type": {
+                "name": "int",
+                "span": {
+                  "File": 1,
+                  "Start": 140,
+                  "End": 143
+                }
+              },
+              "span": {
+                "File": 1,
+                "Start": 134,
+                "End": 143
+              }
+            }
+          ],
+          "result": {
+            "name": "int",
+            "span": {
+              "File": 1,
+              "Start": 145,
+              "End": 148
+            }
+          },
+          "body": {
+            "stmts": [
+              {
+                "value": {
+                  "op": 9,
+                  "left": {
+                    "name": "value",
+                    "span": {
+                      "File": 1,
+                      "Start": 162,
+                      "End": 167
+                    }
+                  },
+                  "right": {
+                    "kind": 1,
+                    "text": "1",
+                    "span": {
+                      "File": 1,
+                      "Start": 170,
+                      "End": 171
+                    }
+                  },
+                  "span": {
+                    "File": 1,
+                    "Start": 162,
+                    "End": 171
+                  }
+                },
+                "span": {
+                  "File": 1,
+                  "Start": 155,
+                  "End": 171
+                }
+              }
+            ],
+            "span": {
+              "File": 1,
+              "Start": 149,
+              "End": 175
+            }
+          },
+          "span": {
+            "File": 1,
+            "Start": 122,
+            "End": 175
+          }
+        },
+        {
+          "name": "OnTick",
+          "params": [
+            {
+              "name": "amount",
+              "type": {
+                "name": "int",
+                "span": {
+                  "File": 1,
+                  "Start": 199,
+                  "End": 202
+                }
+              },
+              "span": {
+                "File": 1,
+                "Start": 192,
+                "End": 202
+              }
+            }
+          ],
+          "body": {
+            "stmts": [
+              {
+                "cond": {
+                  "op": 2,
+                  "left": {
+                    "op": 7,
+                    "left": {
+                      "name": "amount",
+                      "span": {
+                        "File": 1,
+                        "Start": 213,
+                        "End": 219
+                      }
+                    },
+                    "right": {
+                      "kind": 1,
+                      "text": "0",
+                      "span": {
+                        "File": 1,
+                        "Start": 222,
+                        "End": 223
+                      }
+                    },
+                    "span": {
+                      "File": 1,
+                      "Start": 213,
+                      "End": 223
+                    }
+                  },
+                  "right": {
+                    "op": 5,
+                    "left": {
+                      "name": "Count",
+                      "span": {
+                        "File": 1,
+                        "Start": 227,
+                        "End": 232
+                      }
+                    },
+                    "right": {
+                      "kind": 1,
+                      "text": "10",
+                      "span": {
+                        "File": 1,
+                        "Start": 235,
+                        "End": 237
+                      }
+                    },
+                    "span": {
+                      "File": 1,
+                      "Start": 227,
+                      "End": 237
+                    }
+                  },
+                  "span": {
+                    "File": 1,
+                    "Start": 213,
+                    "End": 237
+                  }
+                },
+                "then": {
+                  "stmts": [
+                    {
+                      "target": {
+                        "name": "Count",
+                        "span": {
+                          "File": 1,
+                          "Start": 246,
+                          "End": 251
+                        }
+                      },
+                      "op": 2,
+                      "value": {
+                        "name": "amount",
+                        "span": {
+                          "File": 1,
+                          "Start": 255,
+                          "End": 261
+                        }
+                      },
+                      "span": {
+                        "File": 1,
+                        "Start": 246,
+                        "End": 261
+                      }
+                    }
+                  ],
+                  "span": {
+                    "File": 1,
+                    "Start": 238,
+                    "End": 267
+                  }
+                },
+                "else": {
+                  "stmts": [
+                    {
+                      "cond": {
+                        "op": 1,
+                        "operand": {
+                          "kind": 4,
+                          "text": "true",
+                          "span": {
+                            "File": 1,
+                            "Start": 277,
+                            "End": 281
+                          }
+                        },
+                        "span": {
+                          "File": 1,
+                          "Start": 276,
+                          "End": 281
+                        }
+                      },
+                      "then": {
+                        "stmts": [
+                          {
+                            "span": {
+                              "File": 1,
+                              "Start": 290,
+                              "End": 296
+                            }
+                          }
+                        ],
+                        "span": {
+                          "File": 1,
+                          "Start": 282,
+                          "End": 302
+                        }
+                      },
+                      "else": {
+                        "stmts": [
+                          {
+                            "target": {
+                              "name": "Count",
+                              "span": {
+                                "File": 1,
+                                "Start": 316,
+                                "End": 321
+                              }
+                            },
+                            "op": 1,
+                            "value": {
+                              "kind": 1,
+                              "text": "0",
+                              "span": {
+                                "File": 1,
+                                "Start": 324,
+                                "End": 325
+                              }
+                            },
+                            "span": {
+                              "File": 1,
+                              "Start": 316,
+                              "End": 325
+                            }
+                          }
+                        ],
+                        "span": {
+                          "File": 1,
+                          "Start": 308,
+                          "End": 331
+                        }
+                      },
+                      "span": {
+                        "File": 1,
+                        "Start": 273,
+                        "End": 331
+                      }
+                    }
+                  ],
+                  "span": {
+                    "File": 1,
+                    "Start": 273,
+                    "End": 331
+                  }
+                },
+                "span": {
+                  "File": 1,
+                  "Start": 210,
+                  "End": 331
+                }
+              }
+            ],
+            "span": {
+              "File": 1,
+              "Start": 204,
+              "End": 335
+            }
+          },
+          "span": {
+            "File": 1,
+            "Start": 179,
+            "End": 335
+          }
+        },
+        {
+          "name": "Run",
+          "params": [
+            {
+              "name": "subject",
+              "type": {
+                "name": "entity",
+                "span": {
+                  "File": 1,
+                  "Start": 362,
+                  "End": 368
+                }
+              },
+              "span": {
+                "File": 1,
+                "Start": 354,
+                "End": 368
+              }
+            },
+            {
+              "name": "nums",
+              "type": {
+                "name": "List",
+                "args": [
+                  {
+                    "name": "int",
+                    "span": {
+                      "File": 1,
+                      "Start": 380,
+                      "End": 383
+                    }
+                  }
+                ],
+                "span": {
+                  "File": 1,
+                  "Start": 375,
+                  "End": 384
+                }
+              },
+              "span": {
+                "File": 1,
+                "Start": 370,
+                "End": 384
+              }
+            }
+          ],
+          "body": {
+            "stmts": [
+              {
+                "name": "c",
+                "type": {
+                  "name": "int",
+                  "span": {
+                    "File": 1,
+                    "Start": 398,
+                    "End": 401
+                  }
+                },
+                "init": {
+                  "callee": {
+                    "target": {
+                      "name": "Lib",
+                      "span": {
+                        "File": 1,
+                        "Start": 404,
+                        "End": 407
+                      }
+                    },
+                    "name": "Add",
+                    "span": {
+                      "File": 1,
+                      "Start": 404,
+                      "End": 411
+                    }
+                  },
+                  "args": [
+                    {
+                      "kind": 1,
+                      "text": "1",
+                      "span": {
+                        "File": 1,
+                        "Start": 412,
+                        "End": 413
+                      }
+                    },
+                    {
+                      "kind": 1,
+                      "text": "2",
+                      "span": {
+                        "File": 1,
+                        "Start": 415,
+                        "End": 416
+                      }
+                    }
+                  ],
+                  "span": {
+                    "File": 1,
+                    "Start": 404,
+                    "End": 417
+                  }
+                },
+                "span": {
+                  "File": 1,
+                  "Start": 392,
+                  "End": 417
+                }
+              },
+              {
+                "name": "label",
+                "type": {
+                  "name": "string",
+                  "span": {
+                    "File": 1,
+                    "Start": 432,
+                    "End": 438
+                  }
+                },
+                "init": {
+                  "kind": 3,
+                  "text": "line1\nline2",
+                  "span": {
+                    "File": 1,
+                    "Start": 441,
+                    "End": 455
+                  }
+                },
+                "span": {
+                  "File": 1,
+                  "Start": 422,
+                  "End": 455
+                }
+              },
+              {
+                "name": "tint",
+                "type": {
+                  "name": "Color",
+                  "span": {
+                    "File": 1,
+                    "Start": 469,
+                    "End": 474
+                  }
+                },
+                "init": {
+                  "kind": 6,
+                  "text": "#AABBCCDD",
+                  "span": {
+                    "File": 1,
+                    "Start": 477,
+                    "End": 486
+                  }
+                },
+                "span": {
+                  "File": 1,
+                  "Start": 460,
+                  "End": 486
+                }
+              },
+              {
+                "name": "typed",
+                "type": {
+                  "name": "int",
+                  "span": {
+                    "File": 1,
+                    "Start": 501,
+                    "End": 504
+                  }
+                },
+                "init": {
+                  "value": {
+                    "name": "c",
+                    "span": {
+                      "File": 1,
+                      "Start": 507,
+                      "End": 508
+                    }
+                  },
+                  "type": {
+                    "name": "int",
+                    "span": {
+                      "File": 1,
+                      "Start": 512,
+                      "End": 515
+                    }
+                  },
+                  "span": {
+                    "File": 1,
+                    "Start": 507,
+                    "End": 515
+                  }
+                },
+                "span": {
+                  "File": 1,
+                  "Start": 491,
+                  "End": 515
+                }
+              },
+              {
+                "name": "t",
+                "init": {
+                  "type": {
+                    "name": "int",
+                    "span": {
+                      "File": 1,
+                      "Start": 535,
+                      "End": 538
+                    }
+                  },
+                  "span": {
+                    "File": 1,
+                    "Start": 528,
+                    "End": 539
+                  }
+                },
+                "span": {
+                  "File": 1,
+                  "Start": 520,
+                  "End": 539
+                }
+              },
+              {
+                "name": "first",
+                "init": {
+                  "target": {
+                    "name": "nums",
+                    "span": {
+                      "File": 1,
+                      "Start": 556,
+                      "End": 560
+                    }
+                  },
+                  "index": {
+                    "kind": 1,
+                    "text": "0",
+                    "span": {
+                      "File": 1,
+                      "Start": 561,
+                      "End": 562
+                    }
+                  },
+                  "span": {
+                    "File": 1,
+                    "Start": 556,
+                    "End": 563
+                  }
+                },
+                "span": {
+                  "File": 1,
+                  "Start": 544,
+                  "End": 563
+                }
+              },
+              {
+                "cond": {
+                  "op": 7,
+                  "left": {
+                    "name": "c",
+                    "span": {
+                      "File": 1,
+                      "Start": 574,
+                      "End": 575
+                    }
+                  },
+                  "right": {
+                    "kind": 1,
+                    "text": "0",
+                    "span": {
+                      "File": 1,
+                      "Start": 578,
+                      "End": 579
+                    }
+                  },
+                  "span": {
+                    "File": 1,
+                    "Start": 574,
+                    "End": 579
+                  }
+                },
+                "body": {
+                  "stmts": [
+                    {
+                      "target": {
+                        "name": "c",
+                        "span": {
+                          "File": 1,
+                          "Start": 588,
+                          "End": 589
+                        }
+                      },
+                      "op": 7,
+                      "span": {
+                        "File": 1,
+                        "Start": 588,
+                        "End": 591
+                      }
+                    },
+                    {
+                      "cond": {
+                        "op": 3,
+                        "left": {
+                          "name": "c",
+                          "span": {
+                            "File": 1,
+                            "Start": 601,
+                            "End": 602
+                          }
+                        },
+                        "right": {
+                          "kind": 1,
+                          "text": "1",
+                          "span": {
+                            "File": 1,
+                            "Start": 606,
+                            "End": 607
+                          }
+                        },
+                        "span": {
+                          "File": 1,
+                          "Start": 601,
+                          "End": 607
+                        }
+                      },
+                      "then": {
+                        "stmts": [
+                          {
+                            "span": {
+                              "File": 1,
+                              "Start": 618,
+                              "End": 626
+                            }
+                          }
+                        ],
+                        "span": {
+                          "File": 1,
+                          "Start": 608,
+                          "End": 634
+                        }
+                      },
+                      "span": {
+                        "File": 1,
+                        "Start": 598,
+                        "End": 634
+                      }
+                    },
+                    {
+                      "span": {
+                        "File": 1,
+                        "Start": 641,
+                        "End": 646
+                      }
+                    }
+                  ],
+                  "span": {
+                    "File": 1,
+                    "Start": 580,
+                    "End": 652
+                  }
+                },
+                "span": {
+                  "File": 1,
+                  "Start": 568,
+                  "End": 652
+                }
+              },
+              {
+                "bounds": [
+                  {
+                    "kind": 1,
+                    "text": "1",
+                    "span": {
+                      "File": 1,
+                      "Start": 665,
+                      "End": 666
+                    }
+                  },
+                  {
+                    "kind": 1,
+                    "text": "10",
+                    "span": {
+                      "File": 1,
+                      "Start": 668,
+                      "End": 670
+                    }
+                  }
+                ],
+                "key": "i",
+                "body": {
+                  "stmts": [
+                    {
+                      "target": {
+                        "name": "Count",
+                        "span": {
+                          "File": 1,
+                          "Start": 679,
+                          "End": 684
+                        }
+                      },
+                      "op": 2,
+                      "value": {
+                        "name": "i",
+                        "span": {
+                          "File": 1,
+                          "Start": 688,
+                          "End": 689
+                        }
+                      },
+                      "span": {
+                        "File": 1,
+                        "Start": 679,
+                        "End": 689
+                      }
+                    }
+                  ],
+                  "span": {
+                    "File": 1,
+                    "Start": 671,
+                    "End": 695
+                  }
+                },
+                "span": {
+                  "File": 1,
+                  "Start": 657,
+                  "End": 695
+                }
+              },
+              {
+                "key": "index",
+                "value": "item",
+                "iter": {
+                  "name": "nums",
+                  "span": {
+                    "File": 1,
+                    "Start": 719,
+                    "End": 723
+                  }
+                },
+                "body": {
+                  "stmts": [
+                    {
+                      "target": {
+                        "name": "Count",
+                        "span": {
+                          "File": 1,
+                          "Start": 732,
+                          "End": 737
+                        }
+                      },
+                      "op": 2,
+                      "value": {
+                        "name": "item",
+                        "span": {
+                          "File": 1,
+                          "Start": 741,
+                          "End": 745
+                        }
+                      },
+                      "span": {
+                        "File": 1,
+                        "Start": 732,
+                        "End": 745
+                      }
+                    }
+                  ],
+                  "span": {
+                    "File": 1,
+                    "Start": 724,
+                    "End": 751
+                  }
+                },
+                "span": {
+                  "File": 1,
+                  "Start": 700,
+                  "End": 751
+                }
+              },
+              {
+                "mode": 2,
+                "call": {
+                  "callee": {
+                    "name": "AddOne",
+                    "span": {
+                      "File": 1,
+                      "Start": 762,
+                      "End": 768
+                    }
+                  },
+                  "args": [
+                    {
+                      "name": "c",
+                      "span": {
+                        "File": 1,
+                        "Start": 769,
+                        "End": 770
+                      }
+                    }
+                  ],
+                  "span": {
+                    "File": 1,
+                    "Start": 762,
+                    "End": 771
+                  }
+                },
+                "span": {
+                  "File": 1,
+                  "Start": 756,
+                  "End": 771
+                }
+              },
+              {
+                "mode": 1,
+                "call": {
+                  "callee": {
+                    "name": "AddOne",
+                    "span": {
+                      "File": 1,
+                      "Start": 781,
+                      "End": 787
+                    }
+                  },
+                  "args": [
+                    {
+                      "name": "c",
+                      "span": {
+                        "File": 1,
+                        "Start": 788,
+                        "End": 789
+                      }
+                    }
+                  ],
+                  "span": {
+                    "File": 1,
+                    "Start": 781,
+                    "End": 790
+                  }
+                },
+                "span": {
+                  "File": 1,
+                  "Start": 776,
+                  "End": 790
+                }
+              },
+              {
+                "expr": {
+                  "callee": {
+                    "name": "DispatchEvent",
+                    "span": {
+                      "File": 1,
+                      "Start": 795,
+                      "End": 808
+                    }
+                  },
+                  "args": [
+                    {
+                      "name": "OnTick",
+                      "span": {
+                        "File": 1,
+                        "Start": 809,
+                        "End": 815
+                      }
+                    },
+                    {
+                      "name": "subject",
+                      "span": {
+                        "File": 1,
+                        "Start": 817,
+                        "End": 824
+                      }
+                    },
+                    {
+                      "type": {
+                        "name": "List",
+                        "args": [
+                          {
+                            "name": "object",
+                            "span": {
+                              "File": 1,
+                              "Start": 831,
+                              "End": 837
+                            }
+                          }
+                        ],
+                        "span": {
+                          "File": 1,
+                          "Start": 826,
+                          "End": 838
+                        }
+                      },
+                      "items": [
+                        {
+                          "name": "first",
+                          "span": {
+                            "File": 1,
+                            "Start": 839,
+                            "End": 844
+                          }
+                        }
+                      ],
+                      "span": {
+                        "File": 1,
+                        "Start": 838,
+                        "End": 845
+                      }
+                    }
+                  ],
+                  "span": {
+                    "File": 1,
+                    "Start": 795,
+                    "End": 846
+                  }
+                },
+                "span": {
+                  "File": 1,
+                  "Start": 795,
+                  "End": 846
+                }
+              },
+              {
+                "target": {
+                  "target": {
+                    "base": {
+                      "name": "subject",
+                      "span": {
+                        "File": 1,
+                        "Start": 851,
+                        "End": 858
+                      }
+                    },
+                    "args": [
+                      {
+                        "name": "Main",
+                        "span": {
+                          "File": 1,
+                          "Start": 859,
+                          "End": 863
+                        }
+                      }
+                    ],
+                    "span": {
+                      "File": 1,
+                      "Start": 851,
+                      "End": 864
+                    }
+                  },
+                  "name": "Count",
+                  "span": {
+                    "File": 1,
+                    "Start": 851,
+                    "End": 870
+                  }
+                },
+                "op": 1,
+                "value": {
+                  "name": "typed",
+                  "span": {
+                    "File": 1,
+                    "Start": 873,
+                    "End": 878
+                  }
+                },
+                "span": {
+                  "File": 1,
+                  "Start": 851,
+                  "End": 878
+                }
+              }
+            ],
+            "span": {
+              "File": 1,
+              "Start": 386,
+              "End": 882
+            }
+          },
+          "async": true,
+          "span": {
+            "File": 1,
+            "Start": 345,
+            "End": 882
+          }
+        }
+      ],
+      "static": true,
+      "span": {
+        "File": 1,
+        "Start": 90,
+        "End": 884
+      }
+    }
+  ]
+}
