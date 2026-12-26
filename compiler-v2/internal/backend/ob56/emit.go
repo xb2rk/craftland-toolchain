@@ -121,6 +121,9 @@ func (e *Emitter) buildVarDef(graphName string, f *ir.Field, span string) *compw
 	m.SetVar(3, ft)
 	if f.Init != nil {
 		m.SetMsg(4, buildVarValue(*f.Init, ft))
+	} else {
+		// Stock emits default init for fields (proven: int field -> f4 msg {f5 var=0}).
+		m.SetMsg(4, buildVarValue(zeroValueForType(f.TypeName, f.Type), ft))
 	}
 	_ = graphName
 	return m
@@ -773,6 +776,29 @@ func unknownExpr() *compwire.Msg {
 	m := compwire.NewMsg("FuncCaller")
 	m.SetStr(2, "Unknown")
 	return m
+}
+
+func zeroValueForType(name string, typeID ir.TypeID) ir.Value {
+	switch name {
+	case "bool":
+		return ir.Value{Kind: ir.ValueBool, Bool: false}
+	case "float":
+		return ir.Value{Kind: ir.ValueFloat, Float: 0}
+	case "string":
+		return ir.Value{Kind: ir.ValueString, String: ""}
+	case "int":
+		return ir.Value{Kind: ir.ValueInt, Int: 0}
+	}
+	switch uint64(typeID) {
+	case 2:
+		return ir.Value{Kind: ir.ValueBool, Bool: false}
+	case 4:
+		return ir.Value{Kind: ir.ValueFloat, Float: 0}
+	case 5:
+		return ir.Value{Kind: ir.ValueString, String: ""}
+	default:
+		return ir.Value{Kind: ir.ValueInt, Int: 0}
+	}
 }
 
 func buildVarValue(v ir.Value, typeID uint64) *compwire.Msg {

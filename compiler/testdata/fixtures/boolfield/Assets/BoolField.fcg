@@ -1,0 +1,9 @@
+import "StdLibrary.fcc" as StdLibrary
+
+[platform_server]
+static graph BoolField {
+    x bool
+    func Run() bool {
+        return x
+    }
+}
