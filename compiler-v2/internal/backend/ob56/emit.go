@@ -117,9 +117,10 @@ func (e *Emitter) buildVarDef(graphName string, f *ir.Field, span string) *compw
 	m := compwire.NewMsg("VarDef")
 	m.SetStr(1, span)
 	m.SetStr(2, f.Name)
-	m.SetVar(3, mapType(f.Type))
+	ft := resolveTypeID(f.TypeName, f.Type)
+	m.SetVar(3, ft)
 	if f.Init != nil {
-		m.SetMsg(4, buildVarValue(*f.Init, mapType(f.Type)))
+		m.SetMsg(4, buildVarValue(*f.Init, ft))
 	}
 	_ = graphName
 	return m
@@ -744,16 +745,16 @@ func (e *Emitter) buildCall(graphName, fnName string, c *ir.CallValue, fieldSpan
 		}
 		m.Fields[4] = append(m.Fields[4], compwire.M(arg))
 	}
-	if c.ResultType != 0 || c.Target.ReturnType != 0 {
+	if c.ResultType != 0 || c.Target.ReturnType != 0 || c.Target.ReturnTypeName != "" {
 		// Value-returning call: end marker param + return type.
 		marker := compwire.NewMsg("VarValue")
 		marker.SetVar(1, 1)
 		m.Fields[4] = append(m.Fields[4], compwire.M(marker))
+		rt := resolveTypeID(c.Target.ReturnTypeName, c.Target.ReturnType)
 		if c.ResultType != 0 {
-			m.SetVar(9, mapType(c.ResultType))
-		} else {
-			m.SetVar(9, mapType(c.Target.ReturnType))
+			rt = resolveTypeID("", c.ResultType)
 		}
+		m.SetVar(9, rt)
 	} else {
 		// Void statement call: stock shows f9(RetSub). (f1 varint flag exists in
 		// stock but placement is nested; schema/position needs a raw-field fix.)
@@ -816,6 +817,37 @@ func builtinTypeID(name string) (uint64, bool) {
 	default:
 		return 0, false
 	}
+}
+
+func builtinTypeIDFromIR(id ir.TypeID) (uint64, bool) {
+	// Reverse of builtinTypeID for the cases where only ir.TypeID is carried.
+	// Grounded in BuiltinSymbol.json: bool=2,int=3,float=4,string=5.
+	switch uint64(id) {
+	case 0:
+		return 0, false
+	case 1:
+		return 1, true // object (graph-encoding convention; see DEBT note above)
+	case 2:
+		return 2, true
+	case TypeInt:
+		return TypeInt, true
+	case 4:
+		return 4, true
+	case 5:
+		return 5, true
+	default:
+		return 0, false
+	}
+}
+
+func resolveTypeID(name string, id ir.TypeID) uint64 {
+	if v, ok := builtinTypeID(name); ok {
+		return v
+	}
+	if v, ok := builtinTypeIDFromIR(id); ok {
+		return v
+	}
+	return mapType(id)
 }
 
 func mapType(t ir.TypeID) uint64 {

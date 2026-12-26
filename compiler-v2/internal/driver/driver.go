@@ -249,8 +249,9 @@ func (s *Session) Run() Result {
 					switch n := m.(type) {
 					case *ir.FuncDecl:
 						rt := ir.TypeID(0)
-						if n.Return != nil { rt = n.Return.TypeID }
-						gi.Funcs[n.Name] = lowering.FuncInfo{Name: n.Name, ReturnType: rt, Span: mkSpan(n.Span)}
+						rtName := ""
+						if n.Return != nil { rt = n.Return.TypeID; rtName = n.Return.Name }
+						gi.Funcs[n.Name] = lowering.FuncInfo{Name: n.Name, ReturnType: rt, ReturnTypeName: rtName, Span: mkSpan(n.Span)}
 					case *ir.FieldDecl:
 						gi.Fields[n.Name] = lowering.FieldInfo{Name: n.Name, Type: n.TypeID, Span: mkSpan(n.Span)}
 					}

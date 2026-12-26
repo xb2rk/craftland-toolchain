@@ -44,11 +44,12 @@ type GraphInfo struct {
 }
 
 type FuncInfo struct {
-	Name       string
-	Slot       ir.SlotID
-	ReturnType ir.TypeID
-	Span       string
-	ParamTypes []ir.TypeID
+	Name           string
+	Slot           ir.SlotID
+	ReturnType     ir.TypeID
+	ReturnTypeName string
+	Span           string
+	ParamTypes     []ir.TypeID
 }
 
 type FieldInfo struct {
@@ -416,6 +417,7 @@ func (l *lowerer) lowerCall(n *ir.CallExpr) ir.Value {
 						target.FuncSpan = fi.Span
 						target.Name = fi.Name
 						target.ReturnType = fi.ReturnType
+						target.ReturnTypeName = fi.ReturnTypeName
 					}
 				}
 				args := make([]ir.Value, 0, len(n.Args))
@@ -437,6 +439,7 @@ func (l *lowerer) lowerCall(n *ir.CallExpr) ir.Value {
 		if l.index != nil {
 			if fi, ok := l.index.LookupFunc(l.graphName, name.Name); ok {
 				target.ReturnType = fi.ReturnType
+				target.ReturnTypeName = fi.ReturnTypeName
 				target.FuncSpan = fi.Span
 			}
 		}

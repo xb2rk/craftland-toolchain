@@ -93,13 +93,14 @@ const (
 )
 
 type CallTarget struct {
-	Kind       CallTargetKind
-	Name       string
-	Slot       SlotID
-	GraphName  string
-	GraphID    string
-	FuncSpan   string
-	ReturnType TypeID
+	Kind           CallTargetKind
+	Name           string
+	Slot           SlotID
+	GraphName      string
+	GraphID        string
+	FuncSpan       string
+	ReturnType     TypeID
+	ReturnTypeName string
 }
 
 type Value struct {
