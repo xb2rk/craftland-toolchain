@@ -14,6 +14,7 @@ import (
 // Provenance: values match v1 bind/opcodes and stock mini decode (F-M4B-002).
 // DEBT-M4B-004: subset only; expand via REA facts when mismatch found.
 const (
+	OpSetLocalVarByIndex   uint64 = 94
 	OpGetLocalVarByIndex   uint64 = 95
 	OpArithmetic           uint64 = 1061
 	OpCompare              uint64 = 1060
@@ -242,26 +243,41 @@ func (e *Emitter) buildReturn(graphName, fnName string, r *ir.ReturnInstr, field
 }
 
 func (e *Emitter) buildAssign(graphName string, fn *ir.Func, a *ir.AssignInstr, fieldSpan map[ir.SlotID]string, localSpan map[ir.SlotID]string) *compwire.Msg {
-	fspan, isField := fieldSpan[a.Target]
-	if !isField {
-		return nil
+	if fspan, isField := fieldSpan[a.Target]; isField {
+		m := compwire.NewMsg("FuncCaller")
+		span := a.Span
+		if span == "" { span = fmt.Sprintf("./Assets/%s.fcg:func:%s:assign:%d", graphName, fn.Name, a.Target) }
+		m.SetStr(1, span)
+		m.SetStr(2, "Invoke SetSelfGraphProperty")
+		m.SetVar(3, OpSetSelfGraphProperty)
+		ref := compwire.NewMsg("VarValue")
+		ref.SetStr(7, fspan)
+		m.Fields[4] = append(m.Fields[4], compwire.M(ref))
+		val := e.buildOperand(a.Value, graphName, fn.Name, fieldSpan, localSpan)
+		m.Fields[4] = append(m.Fields[4], compwire.M(val))
+		fl := compwire.NewMsg("VarValue")
+		fl.SetVar(5, 0)
+		m.Fields[4] = append(m.Fields[4], compwire.M(fl))
+		m.SetVar(9, RetSub)
+		return m
 	}
-	m := compwire.NewMsg("FuncCaller")
-	span := a.Span
-	if span == "" { span = fmt.Sprintf("./Assets/%s.fcg:func:%s:assign:%d", graphName, fn.Name, a.Target) }
-	m.SetStr(1, span)
-	m.SetStr(2, "Invoke SetSelfGraphProperty")
-	m.SetVar(3, OpSetSelfGraphProperty)
-	ref := compwire.NewMsg("VarValue")
-	ref.SetStr(7, fspan)
-	m.Fields[4] = append(m.Fields[4], compwire.M(ref))
-	val := e.buildOperand(a.Value, graphName, fn.Name, fieldSpan, localSpan)
-	m.Fields[4] = append(m.Fields[4], compwire.M(val))
-	fl := compwire.NewMsg("VarValue")
-	fl.SetVar(5, 0)
-	m.Fields[4] = append(m.Fields[4], compwire.M(fl))
-	m.SetVar(9, RetSub)
-	return m
+	if declSpan, isLocal := localSpan[a.Target]; isLocal {
+		// Stock-proven (AssignLocal): SetLocalVarByIndex op 94, args [index, value, 0, declSpan], f9=RetSub.
+		m := compwire.NewMsg("FuncCaller")
+		span := a.Span
+		if span == "" { span = fmt.Sprintf("./Assets/%s.fcg:func:%s:assign_local:%d", graphName, fn.Name, a.Target) }
+		m.SetStr(1, span)
+		m.SetStr(2, "Invoke SetLocalVarByIndex")
+		m.SetVar(3, OpSetLocalVarByIndex)
+		idx := compwire.NewMsg("VarValue"); idx.SetVar(5, uint64(a.Target)); m.Fields[4] = append(m.Fields[4], compwire.M(idx))
+		val := e.buildOperand(a.Value, graphName, fn.Name, fieldSpan, localSpan)
+		m.Fields[4] = append(m.Fields[4], compwire.M(val))
+		fl := compwire.NewMsg("VarValue"); fl.SetVar(5, 0); m.Fields[4] = append(m.Fields[4], compwire.M(fl))
+		ds := compwire.NewMsg("VarValue"); ds.SetStr(7, declSpan); m.Fields[4] = append(m.Fields[4], compwire.M(ds))
+		m.SetVar(9, RetSub)
+		return m
+	}
+	return nil
 }
 
 func (e *Emitter) storageTypeID(name string, fallback ir.TypeID) uint64 {
@@ -305,7 +321,8 @@ func (e *Emitter) buildLocalDecl(graphName, fnName string, n *ir.LocalDeclInstr,
 		pm := e.buildOperand(*n.Init, graphName, fnName, fieldSpan, localSpan)
 		m.Fields[4] = append(m.Fields[4], compwire.M(pm))
 	} else {
-		pm := compwire.NewMsg("VarValue")
+		// Stock emits typed zero default for no-init locals (proven: LocalNoInit int -> f5 var=0).
+		pm := buildVarValue(zeroValueForType(n.TypeName, n.Type), 0)
 		m.Fields[4] = append(m.Fields[4], compwire.M(pm))
 	}
 	// arg2: type operand (boxed type / StorageID).
