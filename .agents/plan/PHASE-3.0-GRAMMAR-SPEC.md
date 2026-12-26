@@ -1,6 +1,6 @@
 # Phase 3.0 — Grammar Spec Extraction (SPEC-FIRST, CHƯA THỰC THI)
 
-> **Trạng thái: PLANNED — chưa đụng code.** Thay thế `PHASE-3-FRONTEND.md` (under-specified, đã archive). Không viết lexer/parser cho tới khi tài liệu này xong.
+> **Trạng thái: DONE (2026-12-26, E-058).** Thay thế `PHASE-3-FRONTEND.md` (under-specified, đã archive). Không viết lexer/parser cho tới khi Phase 3.1 matrix xong.
 
 **Goal:** Có đặc tả implementation-ready cho toàn bộ FC grammar trước khi gõ một dòng parser, để không bao giờ dùng corpus làm debugger test→vá.
 

@@ -475,3 +475,14 @@
   5. `contract`: domain tag `craftland-compiler-v2-identity-v1`; `VerifyProof` canonical-order + reject duplicate; `WireMessage.Canonical() (WireMessage,error)` fail-closed duplicate/nil/depth/list-cap. `resolve`: `DiagImportCycle` + `CheckImportCycles` DFS deterministic, self-import fail-closed, bỏ interner chết.
 - **Test chống false positive tiêu biểu:** permuted proof chấp nhận / duplicate proof từ chối; `a < b` không bị nhầm generic (parser cũ), acyclic import chain không bị báo cycle; comment chứa `os.ReadFile` không bị archguard báo; no-op EditorGen regen không gây miss nhưng semantic edit vẫn đổi key.
 - **Gate:** `go test ./compiler-v2/... -count=1 -race` PASS; `crafttool verify` OK; `doctor` OK.
+
+## E-058 - Phase 3.0 xong: Option A, 85 quyết định G-xxx, 124/124 rule khớp .g4
+
+- **Ngày:** 2026-12-26
+- **Approach đã duyệt:** A — declarative grammar data + generic hand-driven engine + typed AST (design: `docs/superpowers/specs/2026-12-26-compiler-v2-grammar-engine-design.md`). Loại B (rule-per-function dễ trượt vá hàm), C (sinh LALR xung đột MODE1 NLSEMI + 8 ambiguity). ANTLR V1 **chỉ ở lab làm oracle**, không bao giờ vào production binary.
+- **Authority đã trích:** `compiler/internal/parser/grammar/FCGLexer.g4` (136 dòng, MODE1/NLSEMI) + `FCGParser.g4` (144 dòng, 124 rule) + `project.fc-format/docs/GRAMMAR.md` (1066 dòng, §11 ambiguity, §14 concordance 301 file).
+- **Deliverables:**
+  - `.agents/plan/PHASE-3-GRAMMAR-DECISIONS.md`: `G-001..G-085` — mỗi dòng có rule `.g4`, § `GRAMMAR.md`, why/how, invariant, fixture; không ô TBD; G-084 fail-closed `DiagUnsupportedFeature(G-xxx)`, G-085 switch/case reject theo §1.2 V6.
+  - `compiler-v2/grammar/fc.grammar.json`: 124 rule (**kiểm tra set bằng đúng 124 rule `.g4`**), 43 token MODE1, channel1, eos, 11 precedence levels, assignOps, decorator catalog, ambiguity range; provenance + `G-001..G-085`.
+- **Survey thực tế:** 372 file FC (48 `.fcc` stock 1.14.0 + 324 `.fcg/.fcc/.fcgt` PVZ) → decorator phổ biến `deprecated`, `platform_server`, `platform_client`, `playerUID`, `readonly`, `preview`; operators gồm `>>`, `<<`, `>>=`, `+=`, `*=`, `-=` — đều nằm trong bảng `.g4`/`fc.grammar.json`.
+- **Gate:** `python` kiểm tra 124/124 rule equal, `prettier --check` sạch, `go test ./compiler-v2/...` PASS. Chưa có dòng code lexer/parser production mới.
