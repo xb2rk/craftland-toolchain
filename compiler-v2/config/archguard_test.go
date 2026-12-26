@@ -30,7 +30,13 @@ var forbiddenCorePatterns = []string{
 	`map[string][]any`,
 	`map[int][]any`,
 	`os.Getenv(`,
+}
+
+var forbiddenIOCalls = []string{
+	`os.ReadFile(`,
+	`os.Open(`,
 	`os.Stat(`,
+	`os.ReadDir(`,
 }
 
 // Only these IO boundary packages may touch the filesystem.
@@ -75,8 +81,12 @@ func TestArchGuardNoAmbientEnvOrDiskInCore(t *testing.T) {
 				t.Errorf("%s: forbidden core pattern %q", path, pat)
 			}
 		}
-		if !allowedIOPackages[pkg] && (strings.Contains(src, "os.ReadFile(") || strings.Contains(src, "os.Open(")) {
-			t.Errorf("%s: disk IO outside source/toolchain boundary", path)
+		if !allowedIOPackages[pkg] {
+			for _, call := range forbiddenIOCalls {
+				if strings.Contains(src, call) {
+					t.Errorf("%s: %s outside source/toolchain IO boundary", path, call)
+				}
+			}
 		}
 		allowed, known := allowedEdges[pkg]
 		if !known {
