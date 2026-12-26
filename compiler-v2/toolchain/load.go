@@ -131,19 +131,23 @@ producer:
 	if err != nil {
 		return nil, fmt.Errorf("toolchain: descriptor hash: %w", err)
 	}
+	lookup, err := desc.BuildLookup()
+	if err != nil {
+		return nil, fmt.Errorf("toolchain: descriptor lookup: %w", err)
+	}
 	metaHash, err := hex.DecodeString(metaDigest)
 	if err != nil {
 		return nil, fmt.Errorf("toolchain: meta digest: %w", err)
 	}
 	gen := &Generation{
 		Desc:              desc,
+		Lookup:            lookup,
 		Pins:              desc.Pins,
 		Sources:           sources,
 		Libraries:         libs,
 		Mirror:            mirror,
 		MetaTypeMapDigest: toHash256(metaHash),
 		DescriptorHash:    hashBytes(descBytes),
-		Codec:             WireCodec{Schema: firstSchema(desc)},
 	}
 	gen.SemanticDigest = gen.computeSemanticDigest(librariesHash, hashHex(mirror), metaDigest)
 	return gen, nil
@@ -219,13 +223,6 @@ func toHash256(raw []byte) contract.Hash256 {
 	var out contract.Hash256
 	copy(out[:], raw)
 	return out
-}
-
-func firstSchema(d dialect.Descriptor) contract.SchemaID {
-	if len(d.WireSchemas) == 0 {
-		return 0
-	}
-	return d.WireSchemas[0].ID
 }
 
 func writeTagged(h io.Writer, tag uint8, value string) {

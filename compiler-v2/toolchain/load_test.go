@@ -74,9 +74,10 @@ func hermeticSetup(t *testing.T) (config.Config, dialect.Descriptor) {
 			Mirror:      hashHex(mirror),
 			MetaTypeMap: hashHex(meta),
 		},
-		Opcodes:     []dialect.OpcodeEntry{{Name: "Add", Code: 1, Carrier: 1}},
-		Carriers:    []dialect.CarrierSpec{{ID: 1, Name: "int", ZeroLiteral: "0", Kind: 1}},
-		WireSchemas: []dialect.WireSchemaDef{{ID: 7, Name: "Graph", FieldCount: 20}},
+		ImplicitEnumsSha: strings.Repeat("0", 64),
+		Opcodes:          []dialect.OpcodeEntry{{Name: "Add", Code: 1, Carrier: 1}},
+		Carriers:         []dialect.CarrierSpec{{ID: 1, Name: "int", ZeroLiteral: "0", Kind: 1}},
+		WireSchemas:      []dialect.WireSchemaDef{{Kind: dialect.SchemaGraph, ID: 7, Name: "Graph", FieldCount: 20}},
 	}
 	cfg := config.Config{
 		ToolchainDir: dir,

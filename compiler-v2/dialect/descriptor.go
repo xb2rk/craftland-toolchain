@@ -65,8 +65,19 @@ type CarrierSpec struct {
 	Kind        CarrierKind        `json:"Kind"`
 }
 
+// SchemaKind names a distinct wire message family; schemas are looked up by
+// kind, never by slice position.
+type SchemaKind uint8
+
+const (
+	SchemaAssembly SchemaKind = iota + 1
+	SchemaGraph
+	SchemaManifest
+)
+
 // WireSchemaDef pins one message schema and its field inventory size.
 type WireSchemaDef struct {
+	Kind       SchemaKind        `json:"Kind"`
 	ID         contract.SchemaID `json:"ID"`
 	Name       string            `json:"Name"`
 	FieldCount uint32            `json:"FieldCount"`
@@ -110,15 +121,42 @@ func (d Descriptor) Validate() error {
 			return fmt.Errorf("dialect: %s pin not hex: %w", name, err)
 		}
 	}
+	if len(d.ImplicitEnumsSha) != 64 {
+		return fmt.Errorf("dialect: implicit enum data hash is required")
+	}
+	if _, err := hex.DecodeString(d.ImplicitEnumsSha); err != nil {
+		return fmt.Errorf("dialect: implicit enum hash not hex: %w", err)
+	}
 	if len(d.Opcodes) == 0 || len(d.Carriers) == 0 || len(d.WireSchemas) == 0 {
 		return fmt.Errorf("dialect: opcode, carrier and wire schema tables required")
 	}
 	opcodes := map[contract.Opcode]bool{}
+	opcodeNames := map[string]bool{}
 	for _, op := range d.Opcodes {
-		if opcodes[op.Code] || op.Carrier == 0 {
-			return fmt.Errorf("dialect: duplicate or invalid opcode %d", op.Code)
+		if opcodes[op.Code] || opcodeNames[op.Name] || op.Carrier == 0 || op.Name == "" {
+			return fmt.Errorf("dialect: duplicate or invalid opcode %d/%q", op.Code, op.Name)
 		}
 		opcodes[op.Code] = true
+		opcodeNames[op.Name] = true
+	}
+	carrierIDs := map[contract.CarrierID]bool{}
+	carrierNames := map[string]bool{}
+	for _, c := range d.Carriers {
+		if c.ID == 0 || c.Name == "" || carrierIDs[c.ID] || carrierNames[c.Name] {
+			return fmt.Errorf("dialect: duplicate or invalid carrier %d/%q", c.ID, c.Name)
+		}
+		carrierIDs[c.ID] = true
+		carrierNames[c.Name] = true
+	}
+	schemasByKind := map[SchemaKind]bool{}
+	schemasByID := map[contract.SchemaID]bool{}
+	for _, s := range d.WireSchemas {
+		if s.Kind < SchemaAssembly || s.Kind > SchemaManifest || s.ID == 0 ||
+			schemasByKind[s.Kind] || schemasByID[s.ID] {
+			return fmt.Errorf("dialect: duplicate or invalid wire schema %d/%d", s.Kind, s.ID)
+		}
+		schemasByKind[s.Kind] = true
+		schemasByID[s.ID] = true
 	}
 	roleNames := map[string]bool{}
 	for _, r := range d.Roles {

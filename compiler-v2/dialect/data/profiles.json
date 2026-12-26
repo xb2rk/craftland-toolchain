@@ -2,7 +2,7 @@
   "ID": "ob56-1.14.0",
   "CompilerVersion": "1.14.0",
   "GrammarVersion": "cc12-antlr4.9.3",
-  "Provenance": "Pins from reviewed compiler/internal/dialect/profiles.json; wire/carrier starter values from docs/OB56-COMPILER-REWRITE-SPEC.md. Full tables expand from compiler.release.1140 mirror under parity gates.",
+  "Provenance": "Compiler/Mirror/MetaMap pins from reviewed compiler/internal/dialect/profiles.json; Libraries pin uses compiler-v2 canonical (path,digest,size) encoding (ADR D-061, value a9cb8c43...). Wire/carrier starter values from docs/OB56-COMPILER-REWRITE-SPEC.md. Full tables expand from compiler.release.1140 mirror under parity gates.",
   "Pins": {
     "Compiler": "3349e38d80fb38ed15418eaa0f4301e2ccd7f912197b767beca06762e1d1108c",
     "Libraries": "a9cb8c43da710305a161a86eb9ad2c5d8aea91da2ddbf90152a904a48c2fda74",
@@ -20,7 +20,7 @@
   ],
   "Opcodes": [{ "Name": "ScalarInt", "Code": 1, "Carrier": 3 }],
   "Carriers": [{ "ID": 3, "Name": "int", "ZeroLiteral": "0", "Kind": 1 }],
-  "WireSchemas": [{ "ID": 7, "Name": "Graph", "FieldCount": 20 }],
+  "WireSchemas": [{ "Kind": 2, "ID": 7, "Name": "Graph", "FieldCount": 20 }],
   "Features": {
     "TupleAssembly": true,
     "EnforcePlatform": true

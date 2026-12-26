@@ -8,17 +8,17 @@ import (
 )
 
 type lexer struct {
-	src           []byte
-	pos           int
-	line          uint32
-	col           uint32
-	lineStart     int
-	delimDepth    int
-	pendingNL     bool
-	last          TokenKind
-	file          contract.FileID
-	diags         *diag.Collector
-	tokens        []Token
+	src        []byte
+	pos        int
+	line       uint32
+	col        uint32
+	lineStart  int
+	delimDepth int
+	pendingNL  bool
+	last       TokenKind
+	file       contract.FileID
+	diags      *diag.Collector
+	tokens     []Token
 }
 
 // Lex tokenizes src and returns structured diagnostics for lexical errors.
@@ -243,31 +243,57 @@ func (l *lexer) punct(start int) {
 		pair := string([]byte{b, l.src[l.pos]})
 		switch pair {
 		case "++":
-			l.advance(); l.emit(TokPlusPlus, start, pair, false); return
+			l.advance()
+			l.emit(TokPlusPlus, start, pair, false)
+			return
 		case "--":
-			l.advance(); l.emit(TokMinusMinus, start, pair, false); return
+			l.advance()
+			l.emit(TokMinusMinus, start, pair, false)
+			return
 		case "+=":
-			l.advance(); l.emit(TokPlusAssign, start, pair, false); return
+			l.advance()
+			l.emit(TokPlusAssign, start, pair, false)
+			return
 		case "-=":
-			l.advance(); l.emit(TokMinusAssign, start, pair, false); return
+			l.advance()
+			l.emit(TokMinusAssign, start, pair, false)
+			return
 		case "*=":
-			l.advance(); l.emit(TokStarAssign, start, pair, false); return
+			l.advance()
+			l.emit(TokStarAssign, start, pair, false)
+			return
 		case "/=":
-			l.advance(); l.emit(TokSlashAssign, start, pair, false); return
+			l.advance()
+			l.emit(TokSlashAssign, start, pair, false)
+			return
 		case "==":
-			l.advance(); l.emit(TokEq, start, pair, false); return
+			l.advance()
+			l.emit(TokEq, start, pair, false)
+			return
 		case "!=":
-			l.advance(); l.emit(TokNeq, start, pair, false); return
+			l.advance()
+			l.emit(TokNeq, start, pair, false)
+			return
 		case "<=":
-			l.advance(); l.emit(TokLe, start, pair, false); return
+			l.advance()
+			l.emit(TokLe, start, pair, false)
+			return
 		case ">=":
-			l.advance(); l.emit(TokGe, start, pair, false); return
+			l.advance()
+			l.emit(TokGe, start, pair, false)
+			return
 		case "&&":
-			l.advance(); l.emit(TokAnd, start, pair, false); return
+			l.advance()
+			l.emit(TokAnd, start, pair, false)
+			return
 		case "||":
-			l.advance(); l.emit(TokOr, start, pair, false); return
+			l.advance()
+			l.emit(TokOr, start, pair, false)
+			return
 		case ":=":
-			l.advance(); l.emit(TokAssign, start, pair, false); return
+			l.advance()
+			l.emit(TokAssign, start, pair, false)
+			return
 		}
 	}
 	single := map[byte]TokenKind{
