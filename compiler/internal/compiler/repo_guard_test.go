@@ -32,8 +32,8 @@ func TestRepoGuardsStdlibAndSingleCodec(t *testing.T) {
 		}
 		if d.IsDir() {
 			switch d.Name() {
-			case ".git", "node_modules", "evidence", "corpus":
-				return fs.SkipDir
+			case ".git", "node_modules", "evidence", "corpus", "compiler-v2", "lab":
+				return fs.SkipDir // clean-room modules own their own descriptors and guards
 			}
 			return nil
 		}
@@ -85,7 +85,7 @@ func TestRepoGuardsStdlibAndSingleCodec(t *testing.T) {
 	if len(profileFiles) != 1 || profileFiles[0] != "compiler/internal/dialect/profiles.json" {
 		t.Fatalf("dialect profiles = %v, want only compiler/internal/dialect/profiles.json", profileFiles)
 	}
-	for _, mod := range []string{"compiler", "tools"} {
+	for _, mod := range []string{"compiler", "compiler-v2", "tools"} {
 		data, err := os.ReadFile(filepath.Join(root, mod, "go.mod"))
 		if err != nil {
 			t.Fatal(err)
