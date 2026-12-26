@@ -95,8 +95,9 @@
     {
       "id": "cache.root",
       "path": "C:\\Users\\N0BODY\\AppData\\Local\\craftland-toolchain\\cache",
-      "purpose": "Machine-local cache (FC_CACHE_DIR default). Baseline 2026-12-25: 1.8 GB / 23774 files.",
-      "readOnly": false
+      "purpose": "Machine-local cache (FC_CACHE_DIR default). Created lazily; absent is valid. Baseline 2026-12-25: 1.8 GB / 23774 files.",
+      "readOnly": false,
+      "optional": true
     }
   ]
 }

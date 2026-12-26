@@ -18,13 +18,16 @@
 - `compiler/internal/parser/grammar/{FCGParser.g4,FCGLexer.g4}` — đối chiếu OB56.
 - `docs/REFERENCE-INDEX.json` + `.agents/REFERENCES.md` — 7 reference path + hash, `crafttool doctor` kiểm.
 
+## Phase 1.2 DONE (2026-12-26, E-057, D-061, D-062)
+
+Hardening P0/P1 xong: Config thuần + CachePolicy; dialect O(1) Lookup + SchemaSet + fail-closed implicit hash; source namespace/cap/cancel + FC-only filter; **semantic EditorGen digest** (P0, chống cache miss giả); contract domain tag/canonical proof/fail-closed wire; resolve import cycle; archguard AST. Test core+edge+false-positive, `go test -race` xanh. Gate coverage ≥95% đã bỏ theo yêu cầu (D-062).
+
 ## Việc tiếp theo (theo [`plan/MASTER-PLAN-V2.md`](plan/MASTER-PLAN-V2.md))
 
-1. **Phase 1.2 Hardening** ([`PHASE-1.2-HARDENING.md`](plan/PHASE-1.2-HARDENING.md)) — **PLANNED, chưa bắt đầu**: P0 semantic EditorGen digest + P1 Config/dialect/source/contract/resolve + coverage ≥95%. Chặn Phase 3.2 & Phase 4 tới khi xong 1.2.4.
-2. **Phase 3.0** ([`PHASE-3.0-GRAMMAR-SPEC.md`](plan/PHASE-3.0-GRAMMAR-SPEC.md)) — trích `GRAMMAR.md` + `*.g4` + token survey → `PHASE-3-GRAMMAR-DECISIONS.md` (`G-xxx`).
-3. **Phase 3.1** ([`PHASE-3.1-ORACLE-MATRIX.md`](plan/PHASE-3.1-ORACLE-MATRIX.md)) — oracle test-only + `matrix.json` expected accept/reject.
-4. **Phase 3.2** ([`PHASE-3.2-IMPLEMENT.md`](plan/PHASE-3.2-IMPLEMENT.md)) — implement theo rule family, gate từng slice bằng matrix.
-5. Chờ auth GitHub để đẩy archived branch + nhả `origin/feat/compiler-v2` (DEBT-006).
+1. **Phase 3.0** ([`PHASE-3.0-GRAMMAR-SPEC.md`](plan/PHASE-3.0-GRAMMAR-SPEC.md)) — trích `GRAMMAR.md` + `*.g4` + token survey → `PHASE-3-GRAMMAR-DECISIONS.md` (`G-xxx`).
+2. **Phase 3.1** ([`PHASE-3.1-ORACLE-MATRIX.md`](plan/PHASE-3.1-ORACLE-MATRIX.md)) — oracle test-only + `matrix.json` expected accept/reject.
+3. **Phase 3.2** ([`PHASE-3.2-IMPLEMENT.md`](plan/PHASE-3.2-IMPLEMENT.md)) — implement theo rule family, gate từng slice bằng matrix.
+4. Chờ auth GitHub để đẩy archived branch + nhả `origin/feat/compiler-v2` (DEBT-006).
 
 ## Lệnh tái lập nhanh
 

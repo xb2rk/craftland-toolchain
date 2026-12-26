@@ -462,3 +462,16 @@
   - P0: `Generation.SemanticDigest` dùng raw `Sources.Fingerprint()` → hồi quy cache hygiene của V1 (`EditorGenSemanticDigest`, `91e0522`), no-op regen gây miss giả.
   - P1: `Config.Validate` gọi `os.Stat` + mutate; `dialect` slice O(n) + `WireSchemas[0]` placeholder + thiếu kiểm `ImplicitEnumsSha`; `source.byPath` trùng tên Assets/EditorGen + thiếu size cap; `contract` thiếu domain tag/canonical proof/duplicate field reject; `resolve` chưa bắt import cycle + interner chết.
 - **Kết luận:** Không đụng code fix (theo yêu cầu). Thứ tự kế tiếp: `PHASE-1.2-HARDENING.md` → `PHASE-3.0` → `PHASE-3.1` → `PHASE-3.2`.
+
+## E-057 - Phase 1.2 hardening xong (P0/P1 audit E-056)
+
+- **Ngày:** 2026-12-26
+- **Gate thay đổi (D-062):** không ép coverage ≥95%; test core + edge + chống false positive, `go test -race`.
+- **Landing theo task:**
+  1. `config`: `Validate()` thuần/idempotent/không `os.Stat`; `CachePolicy` (MaxBytes/MaxAge/RecentUseGrace/LogMaxBytes/LogMaxFiles/MinFreeDisk) vào `Config` từ ngày 1; archguard AST chặn `os.Getenv/ReadFile/Open/Stat/ReadDir` ngoài `source`/`toolchain`, không bị comment false positive (self-check test).
+  2. `dialect`: `Lookup` O(1) theo opcode/carrier/schema-kind/role; `SchemaKind` + `SchemaGraph` thay `WireSchemas[0]`; `ImplicitEnumsSha` bắt buộc; reject trailing/unknown JSON; ADR D-061 cho Libraries pin.
+  3. `source`: key `SourceKey{Kind, Path}` (Assets/EditorGen không đè nhau), FC-only filter `.fcg/.fcc/.fcgt` + `EditorGenSymbol.json`, cap/file + cap/tổng, cancel sớm khi lỗi/ctx hủy.
+  4. **P0 semantic digest:** `Manager.SemanticFingerprint()` chuẩn hóa hậu tố `EDITOR_GEN_RESOURCE_REGISTERATION_ID<alnum>` (evidence V1 `generation/config.go`), `Generation.SemanticDigest` dùng semantic, `Generation.RawDigest` giữ raw để audit; test no-op regen không đổi semantic nhưng đổi raw, đổi nội dung semantic thì đổi digest, sửa Assets vẫn đổi digest.
+  5. `contract`: domain tag `craftland-compiler-v2-identity-v1`; `VerifyProof` canonical-order + reject duplicate; `WireMessage.Canonical() (WireMessage,error)` fail-closed duplicate/nil/depth/list-cap. `resolve`: `DiagImportCycle` + `CheckImportCycles` DFS deterministic, self-import fail-closed, bỏ interner chết.
+- **Test chống false positive tiêu biểu:** permuted proof chấp nhận / duplicate proof từ chối; `a < b` không bị nhầm generic (parser cũ), acyclic import chain không bị báo cycle; comment chứa `os.ReadFile` không bị archguard báo; no-op EditorGen regen không gây miss nhưng semantic edit vẫn đổi key.
+- **Gate:** `go test ./compiler-v2/... -count=1 -race` PASS; `crafttool verify` OK; `doctor` OK.

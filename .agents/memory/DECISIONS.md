@@ -462,3 +462,19 @@
 - **Bối cảnh:** Deep audit Phase 1–2 (E-056) phát hiện P0 hồi quy semantic EditorGen digest, P1 Config đụng IO/dialect O(n)+placeholder/source namespace/contract/resolve/coverage <95%.
 - **Quyết định:** (1) Không đụng code fix trong bước này; viết `.agents/plan/PHASE-1.2-HARDENING.md` (tasks 1.2.1–1.2.5) + `DEBT-008..011`. (2) Phase 1.2 chạy **trước** Phase 3.2 và Phase 4; riêng 1.2.4 (semantic digest) là điều kiện chặn. (3) Mọi thay đổi pin/encoding phải có ADR mới (DEBT-010).
 - **Hệ quả:** Tree sạch tại `03a7b20`, mọi việc còn lại nằm trong plan/DEBT để thực thi có kiểm soát.
+
+## D-061 - Libraries pin theo canonical encoding của compiler-v2
+
+- **Ngày:** 2026-12-26
+- **Trạng thái:** Accepted
+- **Bối cảnh:** V1 pin `Libraries = d2074b18...` tính từ JSON-map của registry; `compiler-v2` dùng canonical binary encoding length-prefixed `(path, digest, size)` cho 48 `.fcc` stock 1.14.0 → `a9cb8c43da710305a161a86eb9ad2c5d8aea91da2ddbf90152a904a48c2fda74` (E-055). Đây là định nghĩa pin mới, không phải drift.
+- **Quyết định:** Giữ pin `a9cb8c43...` trong `compiler-v2/dialect/data/profiles.json` kèm provenance; **không** so sánh trực tiếp `Generation.LibrariesHash` với `contract.PreparedInputs.LibrariesHash` của V1 hay golden V1. Compiler/Mirror/MetaTypeMap vẫn khớp pin reviewed 1.14.0.
+- **Hệ quả:** mọi đối chiếu giữa V1 và v2 phải đi qua canonical wire/output parity, không qua giá trị hash libraries; đóng DEBT-010.
+
+## D-062 - Gate test Phase 1.2: core + edge + chống false positive, không ép % coverage
+
+- **Ngày:** 2026-12-26
+- **Trạng thái:** Accepted (chủ repo chỉ đạo)
+- **Bối cảnh:** Yêu cầu coverage ≥95%/package dễ đẩy việc viết test "để đạt số" thay vì test có意图; người dùng quan tâm các case dễ phá và dễ false positive hơn.
+- **Quyết định:** Bỏ gate bắt buộc ≥95% trong `PHASE-1.2-HARDENING.md`, `MASTER-PLAN-V2.md` và mọi phase sau. Thay bằng: test core + edge + false-positive có tên hành vi/invariant rõ, `-race`, parity/bench có số trước-sau. Phase 1.2 đã thi công theo gate này.
+- **Hệ quả:** không đo coverage làm điều kiện pass; vẫn có thể chạy `go test -cover` để tham khảo.

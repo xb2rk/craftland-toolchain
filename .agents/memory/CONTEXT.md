@@ -6,7 +6,8 @@
 
 - **Authority grammar:** `project.fc-format/docs/GRAMMAR.md` (1066 dòng) là single source of truth FC grammar, cộng `compiler/internal/parser/grammar/{FCGParser.g4,FCGLexer.g4}` để đối chiếu OB56. **Luật D-059:** trích spec + dựng `matrix.json`/oracle trước khi viết lexer/parser/bind; cấm corpus làm debugger.
 - **Tree sạch:** `feat/compiler-v2` @ `03a7b20` sau khi dọn WIP Phase 3 sang `Temp/opencode/phase3-wip-2026-12-26`; `go test ./compiler-v2/...` PASS. Chưa fix P0/P1 (E-056) theo yêu cầu.
-- **Plan mới:** `PHASE-1.2-HARDENING.md` (P0/P1 audit) → `PHASE-3.0-GRAMMAR-SPEC.md` → `PHASE-3.1-ORACLE-MATRIX.md` → `PHASE-3.2-IMPLEMENT.md`; nợ `DEBT-007..011`, quyết định `D-059/D-060`, bằng chứng `E-056`.
+- **Phase 1.2 DONE (E-057, D-061, D-062):** Config thuần + CachePolicy, dialect O(1) Lookup/SchemaSet + implicit hash fail-closed, source namespace/cap/FC-only/cancel, **semantic EditorGen digest** (tách volatile registration ID), contract domain tag/canonical proof/wire fail-closed, resolve import cycle, archguard AST. Gate coverage ≥95% bỏ theo yêu cầu → core+edge+false-positive.
+- **Plan tiếp:** `PHASE-3.0-GRAMMAR-SPEC.md` → `PHASE-3.1-ORACLE-MATRIX.md` → `PHASE-3.2-IMPLEMENT.md`; nợ còn mở `DEBT-001..007`, quyết định `D-059..D-062`, bằng chứng `E-052..E-057`.
 - **Hướng OB56:** phát triển/cải thiện từ V1 + GRAMMAR.md trước, mới tìm oracle/conference cho delta OB56 sau.
 
 ## Trạng thái hiện tại (2026-12-26)

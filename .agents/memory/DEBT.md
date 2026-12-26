@@ -71,7 +71,7 @@ Cấm hardcode ID/project/graph name để "cho qua parity".
 - **Trigger mở lại:** Phase 3.0 + 3.1 xong; mọi rule OB56 delta so OB55 phải có evidence.
 - **Đóng dự kiến:** Phase 3.2 slices 3.2.1–3.2.5.
 
-### DEBT-008 — [PLANNED] Hardening Phase 1–2 P0/P1 (audit E-056)
+### DEBT-008 — [CLOSED E-057] Hardening Phase 1–2 P0/P1 (audit E-056)
 
 - **Hiện tại:** `Config.Validate` đụng `os.Stat` và mutate; `CachePolicy` chưa có trong `config`; `dialect` lookup O(n) + `WireSchemas[0]` placeholder + thiếu kiểm `ImplicitEnumsSha`; `source.byPath` trùng tên Assets/EditorGen âm thầm + không size cap; `contract` thiếu domain tag/canonical proof/duplicate field reject; `resolve` chưa bắt import cycle + interner chết.
 - **Lý do:** chủ repo yêu cầu "chưa đụng Fix", chỉ dọn WIP + viết plan/context trước.
@@ -79,20 +79,20 @@ Cấm hardcode ID/project/graph name để "cho qua parity".
 - **Test khóa:** `go test -cover -race ./compiler-v2/...` ≥95% mọi package.
 - **Trigger:** bắt đầu Phase 1.2 ngay sau khi duyệt plan; **chặn Phase 3.2 và Phase 4** tới khi xong 1.2.4.
 
-### DEBT-009 — [P0] Semantic EditorGen digest bị hồi quy sang raw fingerprint
+### DEBT-009 — [CLOSED E-057] Semantic EditorGen digest bị hồi quy sang raw fingerprint
 
 - **Hiện tại:** `toolchain/load.go:computeSemanticDigest` hash `Sources.Fingerprint()` (raw mọi file) → no-op Studio regen với ID volatile sẽ đổi `Generation.SemanticDigest`, gây miss giả (V1 đã sửa bằng `EditorGenSemanticDigest` trong `91e0522`, `docs/cache-handoff-2026-12-23.md`).
 - **Policy tập trung:** tách raw vs semantic trong Phase 1.2 task 1.2.4; xem `docs/ARCHITECTURE.md` §4.
 - **Test khóa:** fixture EditorGen no-op regen → digest không đổi; đổi semantic field → digest đổi.
 - **Đóng dự kiến:** Phase 1.2.4.
 
-### DEBT-010 — [P1] Libraries pin đổi encoding chưa có ADR
+### DEBT-010 — [CLOSED D-061] Libraries pin đổi encoding chưa có ADR
 
 - **Hiện tại:** `compiler-v2/dialect/data/profiles.json` pin `a9cb8c43…` (canonical path+digest+size) thay V1 `d2074b18…` (JSON-map); đã ghi E-055 nhưng chưa có entry `DECISIONS.md`.
 - **Policy tập trung:** ADR mới trong Phase 1.2.2 nêu rõ lý do + hệ quả (không so sánh trực tiếp `Generation.LibrariesHash` với golden V1).
 - **Đóng dự kiến:** Phase 1.2.2.
 
-### DEBT-011 — [P1] Coverage Phase 1–2 dưới ngưỡng 95%
+### DEBT-011 — [CLOSED D-062] Coverage Phase 1–2 dưới ngưỡng 95%
 
 - **Đo E-056:** `config` 84.6%, `contract` 78.3%, `diag` 68.0%, `dialect` 85.7%, `source` 79.0%, `toolchain` 81.6%; không có gate `-cover` ở từng phase.
 - **Policy tập trung:** thêm `go test -cover` ≥95% vào gate mọi phase trong `AGENTS.md` + `PHASE-1.2-HARDENING.md`.
