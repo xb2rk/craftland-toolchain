@@ -10,10 +10,11 @@ func TestDescriptorRejectsMissingImplicitHashAndDuplicates(t *testing.T) {
 	// A descriptor with no implicit-enum hash must fail closed so implicit
 	// enum data can never be silently skipped.
 	d := validDescriptor()
-	if err := d.Validate(); err == nil {
+	noHash := d
+	noHash.ImplicitEnumsSha = ""
+	if err := noHash.Validate(); err == nil {
 		t.Fatal("ImplicitEnumsSha is empty but Validate succeeded")
 	}
-	d.ImplicitEnumsSha = "fa4a25dfeae4ddc48174dca4d04c9d4dde896f4fdd395f74e20cf216b6ee4ba8"
 	if err := d.Validate(); err != nil {
 		t.Fatalf("valid descriptor rejected: %v", err)
 	}

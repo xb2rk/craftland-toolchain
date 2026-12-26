@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
 
 	"craftland/compiler-v2/contract"
 )
@@ -179,6 +180,10 @@ func LoadDescriptor(raw, implicit []byte) (Descriptor, error) {
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&d); err != nil {
 		return Descriptor{}, fmt.Errorf("dialect: decode descriptor: %w", err)
+	}
+	var trailing any
+	if err := dec.Decode(&trailing); err != io.EOF {
+		return Descriptor{}, fmt.Errorf("dialect: trailing descriptor data")
 	}
 	if err := d.Validate(); err != nil {
 		return Descriptor{}, err
