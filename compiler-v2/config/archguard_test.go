@@ -30,6 +30,7 @@ var forbiddenCorePatterns = []string{
 	`map[string][]any`,
 	`map[int][]any`,
 	`os.Getenv(`,
+	`os.Stat(`,
 }
 
 // Only these IO boundary packages may touch the filesystem.
