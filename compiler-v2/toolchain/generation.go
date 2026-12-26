@@ -21,7 +21,8 @@ type Generation struct {
 	Mirror            []byte
 	MetaTypeMapDigest contract.Hash256
 	DescriptorHash    contract.Hash256
-	SemanticDigest    contract.Hash256
+	RawDigest         contract.Hash256 // audit only; includes volatile EditorGen bytes
+	SemanticDigest    contract.Hash256 // identity; excludes known volatile registration IDs
 }
 
 func hashBytes(data []byte) contract.Hash256 { return sha256.Sum256(data) }

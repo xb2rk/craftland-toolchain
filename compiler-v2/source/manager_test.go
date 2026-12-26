@@ -205,3 +205,66 @@ func TestManagerCancelledContextFailsFast(t *testing.T) {
 		t.Fatal("cancelled context accepted")
 	}
 }
+
+func TestSemanticFingerprintIgnoresRegistrationIDSuffix(t *testing.T) {
+	root := t.TempDir()
+	editor := filepath.Join(root, "EditorGen")
+	a := writeFixture(t, editor, "EditorGenSymbol.json", `{"id":"EDITOR_GEN_RESOURCE_REGISTERATION_ID12345","type":"Seed"}`)
+	m1, err := Load(context.Background(), Options{EditorGenDir: editor, Workers: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(a, []byte(`{"id":"EDITOR_GEN_RESOURCE_REGISTERATION_ID99999","type":"Seed"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	m2, err := Load(context.Background(), Options{EditorGenDir: editor, Workers: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m1.SemanticFingerprint() != m2.SemanticFingerprint() {
+		t.Fatal("no-op Studio registration ID regen caused semantic fingerprint drift")
+	}
+	if m1.Fingerprint() == m2.Fingerprint() {
+		t.Fatal("raw fingerprint should still distinguish changed bytes (audit)")
+	}
+}
+
+func TestSemanticFingerprintChangesOnRealSemanticEdit(t *testing.T) {
+	root := t.TempDir()
+	editor := filepath.Join(root, "EditorGen")
+	a := writeFixture(t, editor, "EditorGenSymbol.json", `{"id":"EDITOR_GEN_RESOURCE_REGISTERATION_ID1","type":"Seed"}`)
+	m1, err := Load(context.Background(), Options{EditorGenDir: editor, Workers: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(a, []byte(`{"id":"EDITOR_GEN_RESOURCE_REGISTERATION_ID1","type":"OtherType"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	m2, err := Load(context.Background(), Options{EditorGenDir: editor, Workers: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m1.SemanticFingerprint() == m2.SemanticFingerprint() {
+		t.Fatal("over-normalization hid a real semantic EditorGen change")
+	}
+}
+
+func TestSemanticFingerprintStillTracksAssetEdits(t *testing.T) {
+	root := t.TempDir()
+	assets := filepath.Join(root, "Assets")
+	a := writeFixture(t, assets, "Main.fcg", "graph Main {}")
+	m1, err := Load(context.Background(), Options{AssetsDir: assets, Workers: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(a, []byte("graph Main { func F() {} }"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	m2, err := Load(context.Background(), Options{AssetsDir: assets, Workers: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m1.SemanticFingerprint() == m2.SemanticFingerprint() {
+		t.Fatal("asset edit hidden from semantic fingerprint")
+	}
+}

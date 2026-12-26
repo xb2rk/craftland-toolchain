@@ -154,6 +154,47 @@ func TestLoadFailsOnCompilerPinDrift(t *testing.T) {
 	}
 }
 
+func TestGenerationSemanticDigestStableAcrossNoOpEditorRegen(t *testing.T) {
+	cfg, desc := hermeticSetup(t)
+	editor := filepath.Join(cfg.CacheRoot, "editorGen")
+	sym := filepath.Join(editor, "EditorGenSymbol.json")
+	if err := os.MkdirAll(editor, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(sym, []byte(`{"id":"EDITOR_GEN_RESOURCE_REGISTERATION_ID111"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	loadGen := func() *Generation {
+		mgr, err := source.Load(context.Background(), source.Options{EditorGenDir: editor, Workers: 1})
+		if err != nil {
+			t.Fatal(err)
+		}
+		g, err := load(context.Background(), cfg, mgr, openFile, desc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return g
+	}
+	g1 := loadGen()
+	if err := os.WriteFile(sym, []byte(`{"id":"EDITOR_GEN_RESOURCE_REGISTERATION_ID999"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	g2 := loadGen()
+	if g1.SemanticDigest != g2.SemanticDigest {
+		t.Fatal("no-op Studio registration ID regen busted SemanticDigest (cache miss regression)")
+	}
+	if g1.RawDigest == g2.RawDigest {
+		t.Fatal("RawDigest must still record actual byte change for audit")
+	}
+	if err := os.WriteFile(sym, []byte(`{"id":"EDITOR_GEN_RESOURCE_REGISTERATION_ID999","type":"NewType"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	g3 := loadGen()
+	if g2.SemanticDigest == g3.SemanticDigest {
+		t.Fatal("semantic EditorGen change hidden from SemanticDigest (false positive equality)")
+	}
+}
+
 func TestEditorGenComesFromManagerNotDisk(t *testing.T) {
 	cfg, desc := hermeticSetup(t)
 	editor := filepath.Join(cfg.CacheRoot, "editorGen")

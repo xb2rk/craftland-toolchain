@@ -149,7 +149,10 @@ producer:
 		MetaTypeMapDigest: toHash256(metaHash),
 		DescriptorHash:    hashBytes(descBytes),
 	}
-	gen.SemanticDigest = gen.computeSemanticDigest(librariesHash, hashHex(mirror), metaDigest)
+	rawFP := sources.Fingerprint()
+	semFP := sources.SemanticFingerprint()
+	gen.RawDigest = rawFP
+	gen.SemanticDigest = gen.computeSemanticDigest(librariesHash, hashHex(mirror), metaDigest, semFP)
 	return gen, nil
 }
 
@@ -169,13 +172,12 @@ func LibrariesDigest(files []source.File) string {
 	return hex.EncodeToString(h.Sum(nil))
 }
 
-func (g *Generation) computeSemanticDigest(librariesHash, mirrorHash, metaHash string) contract.Hash256 {
+func (g *Generation) computeSemanticDigest(librariesHash, mirrorHash, metaHash string, semFP contract.Hash256) contract.Hash256 {
 	h := sha256.New()
-	srcFP := g.Sources.Fingerprint()
 	descHash := g.DescriptorHash
 	for _, part := range []string{
 		g.Desc.ID, librariesHash, mirrorHash, metaHash,
-		hex.EncodeToString(srcFP[:]),
+		hex.EncodeToString(semFP[:]),
 		hex.EncodeToString(descHash[:]),
 	} {
 		writeTagged(h, 1, part)

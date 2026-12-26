@@ -7,6 +7,7 @@
 package source
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/binary"
@@ -64,12 +65,18 @@ type target struct {
 	kind SourceKind
 }
 
+// registrationIDPrefix is the spelling used by Studio's EditorGenSymbol.json
+// for volatile per-session registration IDs (V1 evidence:
+// compiler/internal/generation/config.go:RegistrationIDPrefix).
+const registrationIDPrefix = "EDITOR_GEN_RESOURCE_REGISTERATION_ID"
+
 // Manager holds the pinned bytes of one project snapshot.
 type Manager struct {
-	files       []File
-	byKey       map[SourceKey]int
-	byPath      map[string]int // Asset wins when the same relative path exists in both roots
-	fingerprint contract.Hash256
+	files               []File
+	byKey               map[SourceKey]int
+	byPath              map[string]int   // Asset wins when the same relative path exists in both roots
+	fingerprint         contract.Hash256 // raw bytes, for audit
+	semanticFingerprint contract.Hash256 // normalized EditorGen noise, for identity
 }
 
 type fileReader func(string) ([]byte, error)
@@ -176,6 +183,7 @@ producer:
 		byPath: make(map[string]int, len(slots)),
 	}
 	h := sha256.New()
+	hs := sha256.New()
 	for i, f := range slots {
 		norm := normalizeKey(f.Path)
 		m.byKey[SourceKey{Kind: f.Kind, Path: norm}] = i
@@ -185,12 +193,46 @@ producer:
 		var prefix [5]byte
 		prefix[0] = byte(f.Kind)
 		binary.BigEndian.PutUint32(prefix[1:], uint32(len(f.Path)))
-		_, _ = h.Write(prefix[:])
-		_, _ = h.Write([]byte(f.Path))
+		for _, w := range []interface{ Write([]byte) (int, error) }{h, hs} {
+			_, _ = w.Write(prefix[:])
+			_, _ = w.Write([]byte(f.Path))
+		}
 		_, _ = h.Write(f.Digest[:])
+		semantic := f.Digest
+		if f.Kind == KindEditorGen && strings.EqualFold(filepath.Base(f.Path), "EditorGenSymbol.json") {
+			semantic = sha256.Sum256(normalizeEditorGenSymbol(f.Bytes))
+		}
+		_, _ = hs.Write(semantic[:])
 	}
 	copy(m.fingerprint[:], h.Sum(nil))
+	copy(m.semanticFingerprint[:], hs.Sum(nil))
 	return m, nil
+}
+
+// normalizeEditorGenSymbol collapses volatile registration ID suffixes to a
+// constant byte so no-op Studio regen does not bust bundle identity. Only
+// EditorGenSymbol.json is normalized; any real semantic content change still
+// alters the digest.
+func normalizeEditorGenSymbol(data []byte) []byte {
+	out := make([]byte, 0, len(data))
+	for i := 0; i < len(data); {
+		if bytes.HasPrefix(data[i:], []byte(registrationIDPrefix)) {
+			out = append(out, registrationIDPrefix...)
+			out = append(out, 'X')
+			i += len(registrationIDPrefix)
+			for i < len(data) && isAlnum(data[i]) {
+				i++
+			}
+			continue
+		}
+		out = append(out, data[i])
+		i++
+	}
+	return out
+}
+
+func isAlnum(b byte) bool {
+	return (b >= '0' && b <= '9') || (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z')
 }
 
 func discover(root string, kind SourceKind, maxFile, remaining int64) ([]target, int64, error) {
@@ -277,12 +319,22 @@ func (m *Manager) Files() []File {
 	return out
 }
 
-// Fingerprint is the canonical digest of all pinned paths and contents.
+// Fingerprint is the canonical digest of all pinned paths and raw contents.
 func (m *Manager) Fingerprint() contract.Hash256 {
 	if m == nil {
 		return contract.Hash256{}
 	}
 	return m.fingerprint
+}
+
+// SemanticFingerprint is the identity-relevant digest: identical to
+// Fingerprint except that volatile registration ID suffixes in
+// EditorGenSymbol.json are normalized away.
+func (m *Manager) SemanticFingerprint() contract.Hash256 {
+	if m == nil {
+		return contract.Hash256{}
+	}
+	return m.semanticFingerprint
 }
 
 func normalizeKey(path string) string {
