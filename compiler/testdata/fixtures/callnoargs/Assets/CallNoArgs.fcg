@@ -1,0 +1,7 @@
+import "StdLibrary.fcc" as StdLibrary
+
+[platform_server]
+static graph CallNoArgs {
+    func A() int { return 1 }
+    func B() int { return A() }
+}
