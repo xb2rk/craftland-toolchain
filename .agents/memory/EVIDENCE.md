@@ -442,3 +442,11 @@
 - **Landing:** `config` (Config bất biến sau Validate, DefaultWorkers ≤ 4, không env/IO đoán path), `contract` (named IDs, Diagnostic/Span/DiagCode, sealed FieldValue + WireMessage canonical sort + unknown passthrough, identity length-prefixed domain-separated, ProofFor/VerifyProof), `diag` (Collector dedup + canonical order), `dialect` (Descriptor v2 data + hash-pinned `implicit_enums.json`, fail-closed validate), `archguard_test.go` (DAG allowlist + cấm `map[string][]any`, `os.Getenv`, `os.ReadFile` trong core).
 - **Doctor:** `crafttool doctor` đọc `docs/REFERENCE-INDEX.json`, kiểm tồn tại 7 entry và khớp 5 sha256 được pin; báo drift thay vì đoán. Chạy thật: `doctor: OK`.
 - **Gate:** `go test ./compiler-v2/... -count=1 -race` PASS; `go vet ./compiler-v2/...` sạch; `crafttool verify` OK.
+
+## E-055 - Phase 2: single-read source + Generation (3→1 lần đọc)
+
+- **Ngày:** 2026-12-26
+- **Landing:** `compiler-v2/source` (Manager đọc mỗi file 1 lần, fan-out bounded, merge sorted, case-fold lookup, fingerprint SHA-256 độc lập size+mtime, bỏ `StringCollection.json`); `compiler-v2/toolchain` (`Load` stream hash exe, mỗi `.fcc` đọc 1 lần vào indexed slots, mirror + meta 1 lần, EditorGen chỉ từ Manager, đối chiếu 4 pin fail-closed → `Generation` bất biến); archguard mở `os.ReadFile`/`os.Open` **chỉ** cho `source` + `toolchain`.
+- **Pin libraries mới:** descriptor dùng canonical encoding `(path, digest, size)` length-prefixed → 48 `.fcc` của stock 1.14.0 cho `a9cb8c43da710305a161a86eb9ad2c5d8aea91da2ddbf90152a904a48c2fda74` (Compiler/Mirror/MetaTypeMap vẫn khớp pin reviewed 1.14.0); đã cập nhật `compiler-v2/dialect/data/profiles.json` kèm provenance.
+- **Gate:** `go test ./compiler-v2/... -count=1 -race` PASS; `TestLoadRealPinnedToolchain` PASS 48 libraries; `crafttool doctor` OK.
+- **Benchmark cold (`BenchmarkLoadPinnedToolchainCold`, 3x, stock 1.14.0 + PVZ EditorGen):** **20,158,767 ns/op · 4,189,269 B/op · 1,396 allocs/op** so với baseline V1 E-052 **81,396,600 ns/op · 61,950,197 B/op · 456,216 allocs** → **giảm ~75% thời gian, ~93% bytes, ~99.7% allocs** (vượt mục tiêu ≥50% của Phase 2).

@@ -19,15 +19,15 @@ type WireCodec struct {
 // phase. It owns the descriptor, the pinned toolchain snapshot and the
 // single-read project source manager. Do not mutate a Generation after Load.
 type Generation struct {
-	Desc               dialect.Descriptor
-	Pins               dialect.ToolchainPins
-	Sources            *source.Manager
-	Libraries          []source.File
-	Mirror             []byte
-	MetaTypeMapDigest  contract.Hash256
-	DescriptorHash     contract.Hash256
-	SemanticDigest     contract.Hash256
-	Codec              WireCodec
+	Desc              dialect.Descriptor
+	Pins              dialect.ToolchainPins
+	Sources           *source.Manager
+	Libraries         []source.File
+	Mirror            []byte
+	MetaTypeMapDigest contract.Hash256
+	DescriptorHash    contract.Hash256
+	SemanticDigest    contract.Hash256
+	Codec             WireCodec
 }
 
 func hashBytes(data []byte) contract.Hash256 { return sha256.Sum256(data) }

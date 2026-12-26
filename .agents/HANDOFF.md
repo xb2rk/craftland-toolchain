@@ -26,12 +26,15 @@ Cache containment trên V1: `CachePolicy` + `Maintainer` gộp L1/L2/L3/logs/leg
 
 `compiler-v2/` module `craftland/compiler-v2` đã vào `go.work`; landing `config`, `contract`, `diag`, `dialect` + `archguard`; `crafttool doctor` kiểm 7 reference + 5 hash pin (`doctor: OK`). `go test ./compiler-v2/... -race` PASS; `crafttool verify` OK.
 
+## Phase 2 DONE (2026-12-26, E-055)
+
+`source.Manager` + `toolchain.Load → Generation`: đọc 1 lần/file, 4 pin đối chiếu fail-closed, archguard khóa IO boundary. Bench cold **20.16 ms / 4.19 MB / 1,396 allocs** so baseline V1 **81.4 ms / 61.9 MB / 456k allocs** (~−75% time, ~−93% bytes, ~−99.7% allocs).
+
 ## Việc tiếp theo (theo [`plan/MASTER-PLAN-V2.md`](plan/MASTER-PLAN-V2.md))
 
-1. **Phase 2** — `source.Manager` + `toolchain.Load` → `Generation` (single-read, đếm lần đọc = 1/file, bench ≥50% better so 81.4 ms / 61.9 MB / 456k allocs).
-2. **Phase 3** — frontend thuần `lexer`/`parser`/`ast`/`resolve` + test-data tự viết + fuzz.
-3. Tiếp tục Phase 4→7 (xem master plan); viết `PHASE-*.md` task-level ngay trước khi bắt đầu từng phase.
-4. Chờ auth GitHub để đẩy `archived/compiler2-2026-12` và nhả tên `origin/feat/compiler-v2` (DEBT-006).
+1. **Phase 3** — frontend thuần `lexer`/`parser`/`ast`/`resolve` + test-data tự viết + fuzz.
+2. Tiếp tục Phase 4→7 (xem master plan); viết `PHASE-*.md` task-level ngay trước khi bắt đầu từng phase.
+3. Chờ auth GitHub để đẩy `archived/compiler2-2026-12` và nhả tên `origin/feat/compiler-v2` (DEBT-006).
 
 ## Lệnh tái lập nhanh
 
