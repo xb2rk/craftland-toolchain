@@ -1,0 +1,9 @@
+import "StdLibrary.fcc" as StdLibrary
+
+[platform_server]
+static graph StringField {
+    s string
+    func Run() string {
+        return s
+    }
+}

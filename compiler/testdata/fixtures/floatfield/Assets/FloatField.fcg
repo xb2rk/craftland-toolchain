@@ -1,0 +1,9 @@
+import "StdLibrary.fcc" as StdLibrary
+
+[platform_server]
+static graph FloatField {
+    x float
+    func Run() float {
+        return x
+    }
+}

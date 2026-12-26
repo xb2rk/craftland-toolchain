@@ -1,0 +1,9 @@
+import "StdLibrary.fcc" as StdLibrary
+
+[platform_server]
+static graph IntFieldInit {
+    x int = 5
+    func Run() int {
+        return x
+    }
+}
