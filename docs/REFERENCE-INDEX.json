@@ -71,12 +71,14 @@
       "purpose": "Formatter/linter and grammar/syntax evidence (124 parser rules, NLSEMI, compiler probes).",
       "readOnly": true,
       "keyDocs": [
+        "docs/GRAMMAR.md",
         "docs/GRAMMAR_AND_SYNTAX.md",
         "docs/ARCHITECTURE.md",
         "docs/history/GRAMMAR_EVIDENCE.md",
         "docs/history/FC_COMPILER_EXTERNAL_EVIDENCE_2026-10-26.md",
         "baselines/plantsvszombies.json"
-      ]
+      ],
+      "authority": "docs/GRAMMAR.md (1066 lines, 2026-12-26) is the single source of truth for FC grammar: full token vocabulary, 124 parser rules, precedence, and §11 ambiguity resolutions. OB56 may extend OB55; start from this spec + V1 evidence, then probe oracle only for deltas."
     },
     {
       "id": "ext.ffugclanguage",

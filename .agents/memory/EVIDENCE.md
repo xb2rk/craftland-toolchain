@@ -450,3 +450,15 @@
 - **Pin libraries mới:** descriptor dùng canonical encoding `(path, digest, size)` length-prefixed → 48 `.fcc` của stock 1.14.0 cho `a9cb8c43da710305a161a86eb9ad2c5d8aea91da2ddbf90152a904a48c2fda74` (Compiler/Mirror/MetaTypeMap vẫn khớp pin reviewed 1.14.0); đã cập nhật `compiler-v2/dialect/data/profiles.json` kèm provenance.
 - **Gate:** `go test ./compiler-v2/... -count=1 -race` PASS; `TestLoadRealPinnedToolchain` PASS 48 libraries; `crafttool doctor` OK.
 - **Benchmark cold (`BenchmarkLoadPinnedToolchainCold`, 3x, stock 1.14.0 + PVZ EditorGen):** **20,158,767 ns/op · 4,189,269 B/op · 1,396 allocs/op** so với baseline V1 E-052 **81,396,600 ns/op · 61,950,197 B/op · 456,216 allocs** → **giảm ~75% thời gian, ~93% bytes, ~99.7% allocs** (vượt mục tiêu ≥50% của Phase 2).
+
+## E-056 - Deep audit Phase 1–2, phát hiện GRAMMAR.md, dọn WIP Phase 3
+
+- **Ngày:** 2026-12-26
+- **Bối cảnh:** Chủ repo yêu cầu audit quy trình Phase 1/2, giải thích vòng test→vá ở Phase 3, và cập nhật `GRAMMAR.md` mới.
+- **Authority mới:** `project.fc-format/docs/GRAMMAR.md` (**1066 dòng, 2026-12-26**) — single source of truth FC grammar: §1.2 compiled-rule vocabulary (124 rule), §2 token categories, §8.1 precedence, §9 types, **§11.1–11.8 ambiguity resolutions**, §13 rule index, §14 concordance (301-file corpus). Đã đưa vào `docs/REFERENCE-INDEX.json`, `.agents/REFERENCES.md`, `AGENTS.md`, `MASTER-PLAN-V2.md`.
+- **WIP cleanup:** Toàn bộ sửa Phase 3 dang dở (`ast`, `config/archguard`, `lexer`, `parser`, `source`, `testdata/edge`, `corpus_test.go`, `testenv`, `PHASE-3-FRONTEND.md`) sao lưu sang `C:\Users\N0BODY\AppData\Local\Temp\opencode\phase3-wip-2026-12-26\`; `git restore --worktree -- compiler-v2` → tree sạch tại `03a7b20`; `go test ./compiler-v2/... -count=1` PASS.
+- **Audit quy trình:** Phase 1/2 có plan task-level + TDD + archguard + bench nên đúng hình thức; **không có gate `-cover`** → đo thật: `config` 84.6%, `contract` 78.3%, `diag` 68.0%, `dialect` 85.7%, `source` 79.0%, `toolchain` 81.6% (đều <95%). Đổi Libraries pin `d2074b18…` → `a9cb8c43…` chỉ ghi E-055, chưa có ADR. `CachePolicy` chưa vào `config` dù D-057 yêu cầu thiết kế từ đầu.
+- **Audit kỹ thuật (chi tiết `PHASE-1.2-HARDENING.md`, DEBT-008..011):**
+  - P0: `Generation.SemanticDigest` dùng raw `Sources.Fingerprint()` → hồi quy cache hygiene của V1 (`EditorGenSemanticDigest`, `91e0522`), no-op regen gây miss giả.
+  - P1: `Config.Validate` gọi `os.Stat` + mutate; `dialect` slice O(n) + `WireSchemas[0]` placeholder + thiếu kiểm `ImplicitEnumsSha`; `source.byPath` trùng tên Assets/EditorGen + thiếu size cap; `contract` thiếu domain tag/canonical proof/duplicate field reject; `resolve` chưa bắt import cycle + interner chết.
+- **Kết luận:** Không đụng code fix (theo yêu cầu). Thứ tự kế tiếp: `PHASE-1.2-HARDENING.md` → `PHASE-3.0` → `PHASE-3.1` → `PHASE-3.2`.

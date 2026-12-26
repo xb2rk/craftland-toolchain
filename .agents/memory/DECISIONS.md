@@ -446,3 +446,19 @@
 - **Bối cảnh:** Cần số thật làm ngưỡng chặn regression >5% cho mọi phase rewrite.
 - **Quyết định:** Ghi baseline E-052 (hermetic, pinned 1.14.0, parity mini/PVZ, cache 1.8 GB, lỗi path corpus, drift 1.14.1) vào `.agents/memory/EVIDENCE.md` trước khi tạo `compiler-v2/`; mọi benchmark sau so với bảng này trên cùng máy (AMD Ryzen 7 8745H, Go 1.27.5).
 - **Hệ quả:** tối ưu nào không có số trước/sau không được tính là tối ưu.
+
+## D-059 - Luật spec-first cho frontend: trích GRAMMAR.md + *.g4 + matrix trước khi code
+
+- **Ngày:** 2026-12-26
+- **Trạng thái:** Accepted (sửa lỗi quy trình Phase 3)
+- **Bối cảnh:** Chủ repo cập nhật `project.fc-format/docs/GRAMMAR.md` (1066 dòng, single source of truth: token vocabulary, 124 rule, precedence, §11 ambiguity resolutions). Trong khi đó mình đã viết plan `PHASE-3-FRONTEND.md` quá sơ, nhảy vào code parser và rơi vào vòng test→vá với 48 `.fcc`/PVZ; một lỗi lookahead sinh hàng trăm diagnostic dây chuyền. Đây là vi phạm tinh thần "plan kĩ càng mọi thứ rồi mới code" của `AGENTS.md`.
+- **Quyết định:** (1) WIP Phase 3 dọn về `03a7b20`, bản sao lưu `Temp/opencode/phase3-wip-2026-12-26`; `PHASE-3-FRONTEND.md` thay bằng bộ `PHASE-3.0-GRAMMAR-SPEC.md` → `PHASE-3.1-ORACLE-MATRIX.md` → `PHASE-3.2-IMPLEMENT.md`. (2) **Luật spec-first:** trước khi viết lexer/parser/bind phải có `G-xxx` decision table trích từ `GRAMMAR.md` + `compiler/internal/parser/grammar/*.g4` + token survey, và `matrix.json` expected accept/reject + rule inventory từ oracle test-only (`lab/`). (3) Cấm dùng corpus làm debugger; rule chưa cài → `DiagUnsupportedFeature` kèm số rule + `DEBT-007`. (4) Mọi phase bắt buộc coverage ≥95% + `-race`. (5) Chiến lược OB56: **phát triển/cải thiện từ V1 + GRAMMAR.md (OB55-based) trước**, mới dùng oracle/REA để tìm delta OB56 sau — không làm ngược lại.
+- **Hệ quả:** `AGENTS.md`, `MASTER-PLAN-V2.md`, `.agents/REFERENCES.md`, `docs/REFERENCE-INDEX.json` được cập nhật để AI luôn thấy authority path; không lặp lại vòng vá grammar.
+
+## D-060 - Tạm dừng fix Phase 1–2, lập backlog hardening có gate trước Phase 4
+
+- **Ngày:** 2026-12-26
+- **Trạng thái:** Accepted (chỉ lập plan, chưa sửa code theo yêu cầu chủ repo)
+- **Bối cảnh:** Deep audit Phase 1–2 (E-056) phát hiện P0 hồi quy semantic EditorGen digest, P1 Config đụng IO/dialect O(n)+placeholder/source namespace/contract/resolve/coverage <95%.
+- **Quyết định:** (1) Không đụng code fix trong bước này; viết `.agents/plan/PHASE-1.2-HARDENING.md` (tasks 1.2.1–1.2.5) + `DEBT-008..011`. (2) Phase 1.2 chạy **trước** Phase 3.2 và Phase 4; riêng 1.2.4 (semantic digest) là điều kiện chặn. (3) Mọi thay đổi pin/encoding phải có ADR mới (DEBT-010).
+- **Hệ quả:** Tree sạch tại `03a7b20`, mọi việc còn lại nằm trong plan/DEBT để thực thi có kiểm soát.

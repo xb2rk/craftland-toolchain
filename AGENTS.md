@@ -7,6 +7,7 @@ Luật làm việc cho mọi agent/worker trong repo. File này thắng mọi th
 1. `AGENTS.md` (file này) — luật + reference index.
 2. `.agents/HANDOFF.md` — trạng thái hiện tại, lệnh tái lập, việc còn lại.
 3. `.agents/plan/README.md` → `.agents/plan/MASTER-PLAN-V2.md` — kế hoạch thực thi duy nhất đang sống.
+   **Luật spec-first:** trước khi viết lexer/parser/bind phải trích đặc tả từ `project.fc-format/docs/GRAMMAR.md`, `compiler/internal/parser/grammar/*.g4` và dựng expected matrix/oracle. **Cấm dùng corpus làm debugger test→vá lặp.**
 4. `.agents/memory/DECISIONS.md` (đọc 5 mục cuối) + `.agents/memory/DEBT.md` — quyết định và nợ được phép hoãn.
 5. `docs/REFERENCE-INDEX.json` (hoặc `.agents/REFERENCES.md`) — đường dẫn/hash máy thật; **không bao giờ mò hoặc đoán path**.
 6. `docs/ARCHITECTURE.md` khi chạm `compiler-v2/`, `compiler/README.md` khi chạm V1.

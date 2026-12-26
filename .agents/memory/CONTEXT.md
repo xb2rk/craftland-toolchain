@@ -2,6 +2,13 @@
 
 - **Cập nhật:** 2026-12-26 (xem mục cuối cho trạng thái mới nhất; các mục trước là lịch sử V1)
 
+## Cập nhật 2026-12-26 (spec-first, chưa đụng fix)
+
+- **Authority grammar:** `project.fc-format/docs/GRAMMAR.md` (1066 dòng) là single source of truth FC grammar, cộng `compiler/internal/parser/grammar/{FCGParser.g4,FCGLexer.g4}` để đối chiếu OB56. **Luật D-059:** trích spec + dựng `matrix.json`/oracle trước khi viết lexer/parser/bind; cấm corpus làm debugger.
+- **Tree sạch:** `feat/compiler-v2` @ `03a7b20` sau khi dọn WIP Phase 3 sang `Temp/opencode/phase3-wip-2026-12-26`; `go test ./compiler-v2/...` PASS. Chưa fix P0/P1 (E-056) theo yêu cầu.
+- **Plan mới:** `PHASE-1.2-HARDENING.md` (P0/P1 audit) → `PHASE-3.0-GRAMMAR-SPEC.md` → `PHASE-3.1-ORACLE-MATRIX.md` → `PHASE-3.2-IMPLEMENT.md`; nợ `DEBT-007..011`, quyết định `D-059/D-060`, bằng chứng `E-056`.
+- **Hướng OB56:** phát triển/cải thiện từ V1 + GRAMMAR.md trước, mới tìm oracle/conference cho delta OB56 sau.
+
 ## Trạng thái hiện tại (2026-12-26)
 
 - **Branch:** `feat/compiler-v2` mới từ `main` @ `8a79152` — **clean-room `compiler-v2/`**, không dùng cây `compiler2/`; cây cũ archive tại `archived/compiler2-2026-12` @ `e677ea5` (remote chưa đẩy do thiếu GitHub auth, DEBT-006). V1 `compiler/` đóng băng tính năng, chạy song song làm baseline/fallback.

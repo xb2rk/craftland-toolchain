@@ -8,13 +8,15 @@
 
 **Tech Stack:** Go 1.27.5 stdlib-only; module `craftland/compiler-v2` thêm vào `go.work` cạnh `craftland/compiler` và `craftland/tools`; Node 24/prettier cho docs; stock `fccompile.exe` làm oracle parity.
 
-**Spec:** `AGENTS.md`, `.agents/REFERENCES.md`, `docs/ARCHITECTURE.md`, `docs/REFERENCE-INDEX.json`, `docs/compiler-audit-a0.md` (audit nền V1), `docs/OB56-COMPILER-REWRITE-SPEC.md` (luật wire/ABI đã probe), `project.fc-format/docs/GRAMMAR_AND_SYNTAX.md` (ngữ pháp 124 rules).
+**Spec:** `AGENTS.md`, `.agents/REFERENCES.md`, `docs/ARCHITECTURE.md`, `docs/REFERENCE-INDEX.json`, **`project.fc-format/docs/GRAMMAR.md` (1066 dòng — single source of truth cho FC grammar)**, `compiler/internal/parser/grammar/{FCGParser.g4,FCGLexer.g4}` (đối chiếu OB56), `docs/compiler-audit-a0.md` (audit nền V1), `docs/OB56-COMPILER-REWRITE-SPEC.md` (luật wire/ABI đã probe).
 
 ## Global Constraints
 
 - Module: `craftland/compiler-v2`, stdlib-only; `go.work` gồm `./compiler`, `./compiler-v2`, `./tools`.
 - Chỉ giữ external contracts: Studio slot argv/env (`FCC_*`), wire + `ScriptManifest.json` canonical-parity với stock, tính tất định theo worker count. Publish/Build luôn stock-direct.
-- Cấm trong core `compiler-v2`: `map[string][]any`, `map[int][]any`, `os.ReadFile`, `os.Getenv`, goroutine nội bộ, `fmt` trong hash, TypeText suy nghĩa, comment khảo cổ, thư mục `shared/`/`util/`.
+- **LUẬT SPEC-FIRST (D-059):** trước khi viết lexer/parser/bind phải trích đặc tả từ `GRAMMAR.md` + `*.g4` và dựng `matrix.json` + oracle. **Cấm dùng corpus làm debugger test→vá lặp**; rule chưa có bằng chứng → `DiagUnsupportedFeature` kèm số rule + `DEBT.md`. "Có file plan" chưa đủ: plan phải có bảng quyết định và expected matrix.
+- Mọi phase phải có **coverage ≥95% changed lines** (`go test -cover`) + `-race` + parity/bench có số trước-sau.
+- Cấm trong core `compiler-v2`: `map[string][]any`, `map[int][]any`, `os.ReadFile`, `os.Getenv`, `os.Stat`, goroutine nội bộ, `fmt` trong hash, TypeText suy nghĩa, comment khảo cổ, thư mục `shared/`/`util/`.
 - Mọi cache đi qua một `BlobStore` duy nhất dưới `CachePolicy` có quota; cấm `O_APPEND` không rotate, cấm `fsync` trên dữ liệu rebuildable.
 - Ưu tiên: `bảo trì > đúng có bằng chứng > mở rộng > tối ưu có đo > tốc độ viết code`. Regression >5% không lý do ghi trong commit = chặn merge.
 - Đơn vị công việc = **thay package + xóa cũ trong cùng increment**; test đỏ ở boundary mới trước; mỗi commit revert độc lập được.
@@ -79,7 +81,10 @@ DAG khóa bằng `archguard`: `contract/config/diag/dialect` leaf; core không I
 | **0.5** | Cache containment trên V1: `CachePolicy` gộp, dọn legacy `bundles/`+`l1/`, auto-prune async, rotate log, bỏ fsync/touch-on-read | 1.8 GB → ≤ quota; bounded/rotation/concurrency tests; bench không regress                               |
 | **1**   | `compiler-v2/` typed foundation: `contract`, `diag`, `config`, `dialect`, archguard, `go.work`                                  | identity determinism, descriptor fail-closed, guard cấm stringly                                        |
 | **2**   | `source.Manager` + `toolchain.Load` → `Generation` (single-read)                                                                | đếm lần đọc = 1/file; cold ≥50% better so 81.4 ms / 61.9 MB / 456k allocs                               |
-| **3**   | Frontend thuần `lexer`/`parser`/`ast`/`resolve` + test-data tự viết                                                             | AST golden + differential 48 `.fcc` & project thật; fuzz 30s; bench ≤5% regress                         |
+| **1.2** | Hardening P0/P1 Phase 1–2 theo audit E-056 (`PHASE-1.2-HARDENING.md`) — **PLANNED, chưa bắt đầu**                               | mọi package ≥95% coverage; semantic EditorGen digest; Config thuần; SchemaSet; ADR pin Libraries        |
+| **3.0** | Trích `GRAMMAR.md` + `*.g4` + token survey → `PHASE-3-GRAMMAR-DECISIONS.md` — **PLANNED**                                       | mọi rule/ambiguity có `G-xxx` + evidence + fixture; không ô TBD                                         |
+| **3.1** | Oracle test-only + `matrix.json` expected accept/reject + rule inventory — **PLANNED**                                          | 301 corpus + 48 `.fcc` + 315 PVZ + core/edge tự viết có expected đã pin                                 |
+| **3.2** | Frontend thuần theo rule family (`PHASE-3.2-IMPLEMENT.md`) — **BLOCKED bởi 1.2/3.0/3.1**                                        | matrix full xanh hoặc DEBT-007 có số rule; fuzz 30s; coverage ≥95%; bench ≤5% regress                   |
 | **4**   | `ir` + `bind` + `alloc` (big-bang chính), `Facts` thuộc bind, nợ fail-closed                                                    | corpus tự viết + parity stock (corpus/PVZ/fish-it), mutation/reject, determinism 1/2/4/8, coverage ≥95% |
 | **5**   | `compwire` + `emit` + `validate` độc lập                                                                                        | canonical parity, byte determinism, compwire fuzz, L2 hit/miss                                          |
 | **6**   | `blobstore`/`cache` quota + L3 lock-free/hardlink + `Session` + `studiowrap`/CLI                                                | cache corrupt/concurrent/lock-reclaim, slot trial bản copy, telemetry route                             |
@@ -94,7 +99,7 @@ DAG khóa bằng `archguard`: `contract/config/diag/dialect` leaf; core không I
 
 ## Quy tắc nợ & escalation
 
-- Xem `.agents/memory/DEBT.md`. Nợ tiêu biểu: DEBT-001 fixed ID, DEBT-002 pin 1.14.1, DEBT-003 cache phình, DEBT-004 corpus parity path, DEBT-005 quy tắc scope fallback/chưa probe.
+- Xem `.agents/memory/DEBT.md`. Nợ tiêu biểu: DEBT-001 fixed ID, DEBT-002 pin 1.14.1, DEBT-003 cache phình (đóng E-053), DEBT-004 corpus parity path, DEBT-005 scope fallback/chưa probe, DEBT-007 grammar rule coverage, DEBT-008..011 hardening Phase 1–2.
 - Mỗi nợ: policy tập trung + test khóa + trigger mở lại; không "tạm thời vô hạn"; ở Phase 7 mọi P0 phải đóng hoặc được chủ repo duyệt chấp nhận.
 - REA/Ghidra: leo bậc fixture → staged dump + REA static → Ghidra 60 phút khi trigger; raw ngoài Git, clean-room.
 
