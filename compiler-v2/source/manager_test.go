@@ -133,3 +133,75 @@ func TestManagerMissingDirFailsClosed(t *testing.T) {
 	}
 	_ = strings.TrimSpace
 }
+
+func TestManagerNamespacesDoNotCollide(t *testing.T) {
+	root := t.TempDir()
+	assets := filepath.Join(root, "Assets")
+	editor := filepath.Join(root, "EditorGen")
+	writeFixture(t, assets, "Shared.fcg", "asset-body")
+	writeFixture(t, editor, "Shared.fcg", "editor-body")
+	m, err := Load(context.Background(), Options{AssetsDir: assets, EditorGenDir: editor, Workers: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, ok := m.GetKind(KindAsset, "Shared.fcg")
+	if !ok || string(a.Bytes) != "asset-body" {
+		t.Fatalf("asset lookup wrong: %+v ok=%v", a, ok)
+	}
+	e, ok := m.GetKind(KindEditorGen, "Shared.fcg")
+	if !ok || string(e.Bytes) != "editor-body" {
+		t.Fatalf("editorGen lookup wrong: %+v ok=%v", e, ok)
+	}
+	if got, ok := m.Get("Shared.fcg"); !ok || string(got.Bytes) != "asset-body" {
+		t.Fatalf("Get precedence wrong: %+v", got)
+	}
+}
+
+func TestManagerIgnoresNonFCSourceAndEditorState(t *testing.T) {
+	root := t.TempDir()
+	assets := filepath.Join(root, "Assets")
+	for name, body := range map[string]string{
+		"Main.fcg": "graph Main {}", "Contract.fcc": "event E()", "Tree.fcgt": "x",
+		"Art.meta": "{binary}", "Model.FBX": "\x00\x01", "StringCollection.json": "{}",
+		".cache-abc.tmp": "temp",
+	} {
+		writeFixture(t, assets, name, body)
+	}
+	m, err := Load(context.Background(), Options{AssetsDir: assets, Workers: 4})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := len(m.Files()); got != 3 {
+		t.Fatalf("file count = %d, want 3 FC sources: %+v", got, m.Files())
+	}
+	if _, ok := m.Get("StringCollection.json"); ok {
+		t.Fatal("editor state leaked into source manager")
+	}
+}
+
+func TestManagerRejectsOversizedFileAndBudget(t *testing.T) {
+	root := t.TempDir()
+	assets := filepath.Join(root, "Assets")
+	writeFixture(t, assets, "Big.fcg", strings.Repeat("a", 40))
+	_, err := Load(context.Background(), Options{AssetsDir: assets, Workers: 1, MaxFileBytes: 10})
+	if err == nil {
+		t.Fatal("oversized source file accepted (OOM risk)")
+	}
+	_, err = Load(context.Background(), Options{AssetsDir: assets, Workers: 1, MaxFileBytes: 100, MaxTotalBytes: 20})
+	if err == nil {
+		t.Fatal("total budget exceeded without error")
+	}
+}
+
+func TestManagerCancelledContextFailsFast(t *testing.T) {
+	root := t.TempDir()
+	assets := filepath.Join(root, "Assets")
+	for i := range 20 {
+		writeFixture(t, assets, "F"+string(rune('a'+i))+".fcg", "graph G {}")
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := Load(ctx, Options{AssetsDir: assets, Workers: 2}); err == nil {
+		t.Fatal("cancelled context accepted")
+	}
+}
