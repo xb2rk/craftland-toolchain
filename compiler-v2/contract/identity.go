@@ -12,6 +12,7 @@ import (
 // equal-shaped digests between fields cannot collide.
 func ComputeIdentity(id Identity) Identity {
 	h := sha256.New()
+	writeTagged(h, 0, "craftland-compiler-v2-identity-v1")
 	writeTagged(h, 1, id.Producer)
 	writeTagged(h, 2, id.ProducerVersion)
 	writeTagged(h, 3, id.SchemaVersion)

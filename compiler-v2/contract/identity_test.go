@@ -1,6 +1,8 @@
 package contract
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"strings"
 	"testing"
 )
@@ -62,6 +64,32 @@ func TestIdentityChangesWhenAnyFieldChanges(t *testing.T) {
 	bad.Key = strings.Repeat("0", 64)
 	if err := VerifyIdentity(bad); err == nil {
 		t.Fatal("VerifyIdentity accepted tampered key")
+	}
+}
+
+func TestVerifyProofCanonicalOrderAndDuplicates(t *testing.T) {
+	artifacts := []Artifact{
+		{Kind: ArtifactManifest, Path: "ScriptManifest.json", Bytes: []byte("{}")},
+		{Kind: ArtifactAssembly, Path: "A.fccb", Bytes: []byte("assembly")},
+		{Kind: ArtifactGraph, Path: "B", Bytes: []byte("graph")},
+	}
+	id := ComputeIdentity(sampleIdentity())
+	proof := ProofFor(id, artifacts)
+	// A wire/decoder may deliver proof files in any order; canonical verification
+	// must accept a permutation but reject duplicate or missing entries.
+	permuted := Proof{Identity: proof.Identity, Files: []FileDigest{proof.Files[2], proof.Files[0], proof.Files[1]}}
+	if err := VerifyProof(permuted, artifacts); err != nil {
+		t.Fatalf("permuted proof rejected: %v", err)
+	}
+	dup := Proof{Identity: proof.Identity, Files: append(append([]FileDigest(nil), proof.Files...), proof.Files[0])}
+	if err := VerifyProof(dup, artifacts); err == nil {
+		t.Fatal("duplicate proof entry accepted")
+	}
+	// Identity domain tag must be present so keys cannot collide with a raw
+	// concatenation of the same fields in another format.
+	raw := sha256.Sum256([]byte(id.Producer + id.ProducerVersion + id.SourcesDigest))
+	if id.Key == hex.EncodeToString(raw[:]) {
+		t.Fatal("identity missing domain separation tag")
 	}
 }
 

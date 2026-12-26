@@ -13,7 +13,10 @@ func TestWireMessageFieldOrderStableAndUnknownPreserved(t *testing.T) {
 			{No: 9, Value: MsgVal{Schema: 2, Fields: []Field{{No: 1, Value: BoolVal(true)}}}},
 		},
 	}
-	canon := msg.Canonical()
+	canon, err := msg.Canonical()
+	if err != nil {
+		t.Fatal(err)
+	}
 	if canon.Fields[0].No != 3 || canon.Fields[1].No != 9 || canon.Fields[2].No != 17 {
 		t.Fatalf("fields not sorted: %v", canon.Fields)
 	}
@@ -23,6 +26,24 @@ func TestWireMessageFieldOrderStableAndUnknownPreserved(t *testing.T) {
 	inner, ok := canon.Fields[1].Value.(MsgVal)
 	if !ok || inner.Fields[0].No != 1 {
 		t.Fatalf("nested message lost: %#v", canon.Fields[1].Value)
+	}
+}
+
+func TestWireCanonicalRejectsDuplicateFieldAndNilValue(t *testing.T) {
+	cases := []struct {
+		name string
+		msg  WireMessage
+	}{
+		{"duplicate field", WireMessage{Fields: []Field{{No: 1, Value: IntVal(1)}, {No: 1, Value: IntVal(2)}}}},
+		{"nil value", WireMessage{Fields: []Field{{No: 1, Value: nil}}}},
+		{"nested duplicate", WireMessage{Fields: []Field{{No: 3, Value: MsgVal{Schema: 2, Fields: []Field{{No: 1, Value: BoolVal(true)}, {No: 1, Value: BoolVal(false)}}}}}}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := tc.msg.Canonical(); err == nil {
+				t.Fatalf("Canonical accepted %s", tc.name)
+			}
+		})
 	}
 }
 

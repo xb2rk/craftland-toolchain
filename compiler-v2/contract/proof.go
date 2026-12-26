@@ -17,7 +17,8 @@ func ProofFor(id Identity, artifacts []Artifact) Proof {
 }
 
 // VerifyProof checks that the proof belongs to id and matches the exact
-// artifact file set and contents, independent of emission order.
+// artifact file set and contents, independent of entry order. Duplicate or
+// missing paths fail closed so tampered proof sets cannot be accepted.
 func VerifyProof(proof Proof, artifacts []Artifact) error {
 	if err := VerifyIdentity(proof.Identity); err != nil {
 		return fmt.Errorf("contract: proof identity: %w", err)
@@ -26,8 +27,10 @@ func VerifyProof(proof Proof, artifacts []Artifact) error {
 	if len(proof.Files) != len(want.Files) {
 		return fmt.Errorf("contract: proof file count %d != %d", len(proof.Files), len(want.Files))
 	}
+	got := append([]FileDigest(nil), proof.Files...)
+	sort.Slice(got, func(i, j int) bool { return got[i].Path < got[j].Path })
 	for i := range want.Files {
-		if proof.Files[i] != want.Files[i] {
+		if got[i] != want.Files[i] {
 			return fmt.Errorf("contract: proof mismatch at %q", want.Files[i].Path)
 		}
 	}
