@@ -196,7 +196,7 @@ func (e *Emitter) buildFunc(graphName string, fn *ir.Func, fieldSpan map[ir.Slot
 	for _, p := range fn.Params {
 		dpi := compwire.NewMsg("FuncDefParam")
 		pt, ok := builtinTypeID(p.TypeName)
-		if !ok { pt = mapType(p.Type) }
+		if !ok { pt = resolveTypeID("", p.Type) }
 		dpi.SetVar(2, pt)
 		dpi.SetVar(3, pt)
 		m.Fields[8] = append(m.Fields[8], compwire.M(dpi))
@@ -207,7 +207,7 @@ func (e *Emitter) buildFunc(graphName string, fn *ir.Func, fieldSpan map[ir.Slot
 		if id, ok := builtinTypeID(fn.ReturnTypeName); ok {
 			rt = id
 		} else if fn.ReturnTypeName == "" {
-			rt = mapType(fn.ReturnType)
+			rt = resolveTypeID("", fn.ReturnType)
 			if rt == 0 && e.ResolveStorageType != nil { if id, ok := e.ResolveStorageType(fn.Name+":return"); ok { rt = id } }
 		} else {
 			if e.ResolveStorageType != nil { if id, ok := e.ResolveStorageType(fn.ReturnTypeName); ok { rt = id } }
@@ -279,7 +279,7 @@ func (e *Emitter) storageTypeID(name string, fallback ir.TypeID) uint64 {
 	case "object":
 		return 0 // stock evidence: Symbols.fcg object local encodes as PinObject (f16=1 only, no f17)
 	case "":
-		return mapType(fallback)
+		return resolveTypeID("", fallback)
 	default:
 		// unknown/custom: deterministic stable ID (consistent with fccb emitter)
 		return hashID("type", name)
@@ -700,17 +700,17 @@ func (e *Emitter) buildCall(graphName, fnName string, c *ir.CallValue, fieldSpan
 			argBox.SetVar(1, 1)
 			argBox.SetOrder(2, 1)
 			m.Fields[4] = append(m.Fields[4], compwire.M(argBox))
-		} else if c.ResultType != 0 || c.Target.ReturnType != 0 {
+		} else if c.ResultType != 0 || c.Target.ReturnType != 0 || c.Target.ReturnTypeName != "" {
 			marker := compwire.NewMsg("VarValue")
 			marker.SetVar(1, 1)
 			m.Fields[4] = append(m.Fields[4], compwire.M(marker))
 		}
-		if c.ResultType != 0 || c.Target.ReturnType != 0 {
+		if c.ResultType != 0 || c.Target.ReturnType != 0 || c.Target.ReturnTypeName != "" {
+			rt := resolveTypeID(c.Target.ReturnTypeName, c.Target.ReturnType)
 			if c.ResultType != 0 {
-				m.SetVar(9, mapType(c.ResultType))
-			} else {
-				m.SetVar(9, mapType(c.Target.ReturnType))
+				rt = resolveTypeID("", c.ResultType)
 			}
+			m.SetVar(9, rt)
 		} else {
 			m.SetVar(9, RetSub)
 		}
