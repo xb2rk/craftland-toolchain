@@ -42,10 +42,11 @@ const (
 	DiagDuplicateDeclaration
 	DiagUnsupportedFeature
 	DiagWireSchema
+	DiagImportCycle
 )
 
 // IsKnown reports whether the code belongs to the registered code table.
-func (c DiagCode) IsKnown() bool { return c > DiagUnknown && c <= DiagWireSchema }
+func (c DiagCode) IsKnown() bool { return c > DiagUnknown && c <= DiagImportCycle }
 
 // String renders a stable symbolic name for diagnostics and tests.
 func (c DiagCode) String() string {
@@ -64,6 +65,8 @@ func (c DiagCode) String() string {
 		return "unsupported-feature"
 	case DiagWireSchema:
 		return "wire-schema"
+	case DiagImportCycle:
+		return "import-cycle"
 	default:
 		return "unknown"
 	}

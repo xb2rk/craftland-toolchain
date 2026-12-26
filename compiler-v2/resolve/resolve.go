@@ -73,7 +73,10 @@ func (idx *Index) resolveImport(spec, fromFile string) (string, Origin, contract
 		}
 	}
 	for _, cand := range candidates {
-		if origin, ok := idx.fileOrigin[cand]; ok && cand != fromFile {
+		if origin, ok := idx.fileOrigin[cand]; ok {
+			if cand == fromFile {
+				return "", 0, contract.DiagImportCycle, "self-import " + spec
+			}
 			return idx.origPath[cand], origin, contract.DiagUnknown, ""
 		}
 	}

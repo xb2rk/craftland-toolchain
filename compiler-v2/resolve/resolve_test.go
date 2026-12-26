@@ -71,3 +71,43 @@ func TestIndexDuplicateEventAcrossFilesAllowed(t *testing.T) {
 	}
 	_ = ast.DeclEvent
 }
+
+func TestCheckImportCyclesDetectsSelfAndMultiNodeCycles(t *testing.T) {
+	resolveSet := func(sources map[string]string) []contract.Diagnostic {
+		var inputs []FileInput
+		for path, src := range sources {
+			inputs = append(inputs, parseInput(t, path, OriginAsset, src))
+		}
+		idx, _ := NewIndex(inputs)
+		var units []ResolvedUnit
+		var all []contract.Diagnostic
+		for _, in := range inputs {
+			u, diags := ResolveUnit(in, idx)
+			units = append(units, u)
+			all = append(all, diags...)
+		}
+		return append(all, CheckImportCycles(units)...)
+	}
+	// Acyclic chain must not be flagged (false-positive guard).
+	if diags := resolveSet(map[string]string{
+		"A.fcg": `import "B.fcc" as B`,
+		"B.fcc": `import "C.fcc" as C`,
+		"C.fcc": "",
+	}); len(diags) != 0 {
+		t.Fatalf("acyclic graph flagged: %+v", diags)
+	}
+	// Two-node cycle and self-import must both be rejected with typed code.
+	diags := resolveSet(map[string]string{
+		"X.fcg":    `import "Y.fcc" as Y`,
+		"Y.fcc":    `import "X.fcg" as X`,
+		"Self.fcg": `import "Self.fcg" as S`,
+	})
+	if len(diags) != 2 {
+		t.Fatalf("expected 2 cycle diagnostics, got %+v", diags)
+	}
+	for _, d := range diags {
+		if d.Code != contract.DiagImportCycle || !d.Code.IsKnown() {
+			t.Fatalf("unexpected cycle diagnostic: %+v", d)
+		}
+	}
+}

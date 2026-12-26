@@ -53,7 +53,6 @@ type Index struct {
 	byFile     map[string][]contract.SymbolID
 	fileOrigin map[string]Origin
 	origPath   map[string]string
-	names      map[string]uint32
 	checksum   [32]byte
 }
 
@@ -73,7 +72,6 @@ func NewIndex(inputs []FileInput) (*Index, []contract.Diagnostic) {
 		byFile:     make(map[string][]contract.SymbolID),
 		fileOrigin: make(map[string]Origin),
 		origPath:   make(map[string]string),
-		names:      make(map[string]uint32),
 	}
 	collector := &diag.Collector{}
 	for _, in := range sorted {
@@ -137,12 +135,8 @@ func registerDecl(idx *Index, c *diag.Collector, in FileInput, owner string, d a
 	idx.symbols = append(idx.symbols, sym)
 	idx.byKey[key] = id
 	idx.byFile[normPath(in.Path)] = append(idx.byFile[normPath(in.Path)], id)
-	nameID, ok := idx.names[name]
-	if !ok {
-		nameID = uint32(len(idx.names) + 1)
-		idx.names[name] = nameID
-	}
-	_ = nameID
+	// Name interning is deliberately deferred until bind consumes numeric
+	// SymbolKey fields; keeping an unused interner here would be dead state.
 }
 
 func (idx *Index) computeChecksum() {
