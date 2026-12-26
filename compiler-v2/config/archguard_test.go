@@ -14,17 +14,24 @@ var importRe = regexp.MustCompile(`"craftland/compiler-v2/([^"]+)"`)
 // allowedEdges locks the package DAG. Only leaf packages have no edges;
 // every new cross-package dependency must amend this table with a reason.
 var allowedEdges = map[string]map[string]bool{
-	"contract": {},
-	"config":   {},
-	"diag":     {"contract": true},
-	"dialect":  {"contract": true},
+	"contract":  {},
+	"config":    {},
+	"diag":      {"contract": true},
+	"dialect":   {"contract": true},
+	"source":    {"contract": true},
+	"toolchain": {"config": true, "contract": true, "dialect": true, "source": true},
 }
 
 var forbiddenCorePatterns = []string{
 	`map[string][]any`,
 	`map[int][]any`,
 	`os.Getenv(`,
-	`os.ReadFile(`,
+}
+
+// Only these IO boundary packages may touch the filesystem.
+var allowedIOPackages = map[string]bool{
+	"source":    true,
+	"toolchain": true,
 }
 
 func compilerV2Root(t *testing.T) string {
@@ -62,6 +69,9 @@ func TestArchGuardNoAmbientEnvOrDiskInCore(t *testing.T) {
 			if strings.Contains(src, pat) {
 				t.Errorf("%s: forbidden core pattern %q", path, pat)
 			}
+		}
+		if !allowedIOPackages[pkg] && (strings.Contains(src, "os.ReadFile(") || strings.Contains(src, "os.Open(")) {
+			t.Errorf("%s: disk IO outside source/toolchain boundary", path)
 		}
 		allowed, known := allowedEdges[pkg]
 		if !known {
