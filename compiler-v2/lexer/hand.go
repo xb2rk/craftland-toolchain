@@ -288,6 +288,8 @@ func (l *handLexer) span(start, end int) contract.Span {
 
 func (l *handLexer) advance(n int) {
 	for _, c := range l.src[l.pos : l.pos+n] {
+		// Line counting is '\n'-only by V1/ANTLR parity: a lone '\r' is
+		// newline-classified whitespace but does not advance the line.
 		if c == '\n' {
 			l.line++
 			l.col = 0
@@ -319,10 +321,10 @@ func (l *handLexer) nextDefault() (Token, int) {
 	s := l.src[start:]
 	c := s[0]
 	switch {
-	case c == ' ' || c == '\t':
+	case isSpaceByte(c):
 		n := spaceRunLen(s)
 		return l.make(grammar.TokWS, s[:n], start, 1), n
-	case c == '\n' || c == '\r':
+	case isNewlineByte(c):
 		n := newlineRunLen(s)
 		return l.make(grammar.TokTERMINATOR, s[:n], start, 1), n
 	case c == '/':
@@ -440,9 +442,16 @@ func hasPrefix(s, prefix string) bool {
 	return len(s) >= len(prefix) && s[:len(prefix)] == prefix
 }
 
+// isSpaceByte reports horizontal whitespace (GRAMMAR §2.1).
+func isSpaceByte(c byte) bool { return c == ' ' || c == '\t' }
+
+// isNewlineByte reports a line-terminator byte (GRAMMAR §2.1/§2.7):
+// '\r' and '\n' any mix forms one TERMINATOR run (FCGLexer.g4:128).
+func isNewlineByte(c byte) bool { return c == '\n' || c == '\r' }
+
 func spaceRunLen(s string) int {
 	n := 0
-	for n < len(s) && (s[n] == ' ' || s[n] == '\t') {
+	for n < len(s) && isSpaceByte(s[n]) {
 		n++
 	}
 	return n
@@ -450,7 +459,7 @@ func spaceRunLen(s string) int {
 
 func newlineRunLen(s string) int {
 	n := 0
-	for n < len(s) && (s[n] == '\n' || s[n] == '\r') {
+	for n < len(s) && isNewlineByte(s[n]) {
 		n++
 	}
 	return n
@@ -471,7 +480,7 @@ func lineCommentLen(s string) int {
 		return -1
 	}
 	n := 2
-	for n < len(s) && s[n] != '\n' && s[n] != '\r' {
+	for n < len(s) && !isNewlineByte(s[n]) {
 		n++
 	}
 	return n
@@ -572,16 +581,16 @@ func rawStringLen(s string) (int, int) {
 func runeLitLen(s string) (int, int) {
 	i := 1
 	for i < len(s) {
-		switch s[i] {
-		case '\'':
+		switch {
+		case s[i] == '\'':
 			return i + 1, 0
-		case '\\':
+		case s[i] == '\\':
 			if i+1 >= len(s) {
 				return -1, len(s)
 			}
 			_, size := runeAt(s, i+1)
 			i += 1 + size
-		case '\n', '\r':
+		case isNewlineByte(s[i]):
 			return -1, i + 1
 		default:
 			_, size := runeAt(s, i)
