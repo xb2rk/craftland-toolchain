@@ -54,15 +54,35 @@ func (e *emitter) funcCaller(fn ir.Func) contract.WireMessage {
 		}
 		m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "SubCallerData"), Value: contract.MsgVal(caller)})
 	}
+	// DefParamInfos mirror V1 lowerParams: Type and OutType carry the
+	// param type ID (omitted when zero); out params additionally set
+	// IsUpvalue=1, Type=PinString, and UseUpvalue=1 on this caller.
+	anyOut := false
 	for _, p := range fn.Params {
 		dpi := contract.WireMessage{Schema: e.schemaID("FuncDefParam")}
-		pid := int64(p.Type)
-		if pid == 0 {
-			pid = int64(e.abi.ObjectSymbolID)
+		typeID, hasType := int64(p.Type), p.Type != 0
+		if p.Type != 0 {
+			e.set(&dpi, "FuncDefParam", "OutType", contract.IntVal(int64(p.Type)))
 		}
-		e.set(&dpi, "FuncDefParam", "Type", contract.IntVal(pid))
-		e.set(&dpi, "FuncDefParam", "OutType", contract.IntVal(pid))
+		if p.IsOut {
+			anyOut = true
+			e.set(&dpi, "FuncDefParam", "IsUpvalue", contract.IntVal(1))
+			if cs, ok := e.lookup.CarrierByName("string"); ok {
+				typeID, hasType = int64(cs.ID), true
+			} else {
+				_ = e.diags.Add(contract.Diagnostic{
+					Rule: contract.RuleInternalWireSchema, Severity: contract.SeverityError,
+					Phase: contract.PhaseEmit, Message: "emit: pinned string carrier missing for out param",
+				})
+			}
+		}
+		if hasType {
+			e.set(&dpi, "FuncDefParam", "Type", contract.IntVal(typeID))
+		}
 		m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "DefParamInfos"), Value: contract.MsgVal(dpi)})
+	}
+	if anyOut {
+		e.set(&m, "FuncCaller", "UseUpvalue", contract.IntVal(1))
 	}
 	ret := int64(e.abi.RetVoid)
 	if e.retType != 0 {

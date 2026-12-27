@@ -46,7 +46,16 @@ func (e *emitter) fillVarValue(m *contract.WireMessage, v ir.Value) {
 	case ir.ValueBinary:
 		caller := contract.WireMessage{Schema: e.schemaID("FuncCaller")}
 		opName, selector := e.binaryWire(v.Binary)
-		e.set(&caller, "FuncCaller", "ID", contract.StrVal(v.Span))
+		// Stock Pos quirk (V1 bind/operators.go:99): only bitwise
+		// operators use the left operand's span; arithmetic, compare
+		// and concat keep the operator token span.
+		span := v.Span
+		if opName == dialect.OpBitwiseCommon && v.Binary != nil {
+			if ls := leftmostSpan(v.Binary.Left); ls != "" {
+				span = ls
+			}
+		}
+		e.set(&caller, "FuncCaller", "ID", contract.StrVal(span))
 		e.set(&caller, "FuncCaller", "Name", contract.StrVal("Invoke "+string(opName)[2:]))
 		e.set(&caller, "FuncCaller", "Type", contract.IntVal(e.opcode(opName)))
 		caller.Fields = append(caller.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.paramValue(v.Binary.Left)})

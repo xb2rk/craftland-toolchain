@@ -81,7 +81,16 @@ func logicalFiles(b Bundle, lookup *dialect.Lookup) (*bundleSide, error) {
 		inner, err := wire.UnwrapBlob(data, envelopeNo)
 		lf := logicalFile{inner: inner, decodeErr: err}
 		key := ""
-		if suffix != "" && strings.HasSuffix(base, suffix) {
+		// Assembly files are recognized by content (OriginalScriptPath
+		// naming a header), not only by the candidate's .fccb suffix:
+		// stock writes assemblies under ID-derived names too.
+		isAssembly := suffix != "" && strings.HasSuffix(base, suffix)
+		if !isAssembly && err == nil {
+			if p := assemblyPath(inner); strings.HasSuffix(p, ".fcc") || strings.HasSuffix(p, ".fcgt") {
+				isAssembly = true
+			}
+		}
+		if isAssembly {
 			lf.schema = "Assembly"
 			if p := assemblyPath(inner); p != "" && err == nil {
 				key = "asm:" + normPath(p)

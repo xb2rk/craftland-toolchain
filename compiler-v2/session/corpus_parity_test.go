@@ -29,6 +29,7 @@ import (
 	"time"
 
 	"craftland/compiler-v2/config"
+	"craftland/compiler-v2/parity"
 	"craftland/compiler-v2/session"
 	"craftland/compiler-v2/source"
 	"craftland/compiler-v2/toolchain"
@@ -374,6 +375,37 @@ func TestCorpusParityFixtures(t *testing.T) {
 								}
 								sort.Strings(candManifestPaths)
 							}
+						}
+					}
+				}
+				if exit == 0 && bundle != nil {
+					candBundle := parity.Bundle{}
+					for _, a := range bundle.Artifacts {
+						candBundle[a.Path] = a.Bytes
+					}
+					stockBundle := parity.Bundle{}
+					if entries, rerr := os.ReadDir(filepath.Join(work, "out")); rerr == nil {
+						for _, e := range entries {
+							if e.IsDir() {
+								continue
+							}
+							if data, rerr := os.ReadFile(filepath.Join(work, "out", e.Name())); rerr == nil {
+								stockBundle[e.Name()] = data
+							}
+						}
+					}
+					if diffs, cerr := parity.CompareBundles(stockBundle, candBundle, gen.Lookup); cerr != nil {
+						problems = append(problems, "parity compare: "+cerr.Error())
+					} else if len(diffs) > 0 {
+						shown := diffs
+						if len(shown) > 3 {
+							shown = shown[:3]
+						}
+						for _, d := range shown {
+							problems = append(problems, fmt.Sprintf("canonical[%s]: %s", d.File, d.Detail))
+						}
+						if len(diffs) > 3 {
+							problems = append(problems, fmt.Sprintf("canonical: +%d more diffs", len(diffs)-3))
 						}
 					}
 				}

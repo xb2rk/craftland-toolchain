@@ -28,8 +28,9 @@ func (e *emitter) instr(ins ir.Instr, fn ir.Func) contract.WireMessage {
 		e.localDecls[v.Slot] = v.Span
 		name, opName, span = "Invoke DefLocalVar", dialect.OpDefLocalVar, v.Span
 		// Stock DefLocalVar param sequence: span VarValue, optional init param
-		// (raw empty string for nil), then the local's type-info VarValue
-		// (f17 type ID when the init is not a scalar literal, f16=1 always).
+		// (raw empty string for nil), then the local's type-info VarValue:
+		// BoxedInt64Value(storageID) — f17 present whenever the storage ID
+		// is nonzero, for scalar-literal inits too (V1 lowerLocal).
 		m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.strVarValue(v.Span)})
 		if v.Init != nil {
 			if v.Init.Kind == ir.ValueNil {
@@ -39,8 +40,8 @@ func (e *emitter) instr(ins ir.Instr, fn ir.Func) contract.WireMessage {
 			}
 		}
 		typeInfo := contract.WireMessage{Schema: e.schemaID("VarValue")}
-		if !isScalarLiteral(v.Init) && v.Type != 0 {
-			e.set(&typeInfo, "VarValue", "Int64Value", contract.IntVal(int64(v.Type)))
+		if v.StorageID != 0 {
+			e.set(&typeInfo, "VarValue", "Int64Value", contract.IntVal(int64(v.StorageID)))
 		}
 		e.set(&typeInfo, "VarValue", "IsInt64", contract.IntVal(1))
 		typeInfo.Order = []contract.FieldNo{e.no("VarValue", "Int64Value"), e.no("VarValue", "IsInt64")}

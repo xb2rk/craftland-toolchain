@@ -299,6 +299,34 @@ func (l *lowerer) lowerEvent(e *ast.EventDecl) ir.Func {
 	return out
 }
 
+// storageTypeIDOf mirrors V1 storageTypeIDFor for the cases the
+// candidate type table can decide: inferred nil locals keep the
+// RetSub sentinel (-2), alias/define-typed locals store as object
+// (0, so emit omits f17), function-point types store as FuncPoint,
+// everything else stores under its declared type ID.
+func (l *lowerer) storageTypeIDOf(typ *ast.TypeRef, init ast.Expr) uint64 {
+	if typ == nil {
+		if lit, ok := init.(*ast.LitExpr); ok && lit.Kind == ast.LitNil {
+			return ^uint64(1) // RetSub sentinel (-2)
+		}
+		return 0
+	}
+	name := typeNameOf(*typ)
+	if name == "nil" {
+		return ^uint64(1)
+	}
+	if ti, ok := l.bf.Types[name]; ok && (ti.Kind == sema.DeclAlias || ti.Kind == sema.DeclDefine) {
+		return 0
+	}
+	if typ.Func != nil {
+		if ti, ok := l.bf.Types["FuncPoint"]; ok {
+			return ti.ID
+		}
+		return 0
+	}
+	return uint64(l.typeID(name))
+}
+
 func (l *lowerer) lowerStmts(stmts []ast.Stmt) []ir.Instr {
 	var out []ir.Instr
 	for _, s := range stmts {
@@ -314,7 +342,8 @@ func (l *lowerer) lowerStmts(stmts []ast.Stmt) []ir.Instr {
 				InstrBase: ir.NewInstr(ir.InstrLocalDecl),
 				Slot:      slot, Name: v.Name,
 				Type: l.typeID(typeNameOf(derefType(v.Type))), TypeName: typeNameOf(derefType(v.Type)),
-				Span: l.spanFn(firstSpan(v.NameSpan, v.Span)),
+				StorageID: l.storageTypeIDOf(v.Type, v.Init),
+				Span:      l.spanFn(firstSpan(v.NameSpan, v.Span)),
 			}
 			if v.Init != nil {
 				val := l.lowerExpr(v.Init)

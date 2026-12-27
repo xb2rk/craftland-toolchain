@@ -323,8 +323,12 @@ type LocalDeclInstr struct {
 	Name     string
 	Type     TypeID
 	TypeName string
-	Init     *Value
-	Span     string
+	// StorageID is the stock storage carrier ID for the boxed type
+	// operand (V1 storageTypeIDFor): alias types map to 0 (object),
+	// inferred nil locals to the RetSub sentinel; zero omits f17.
+	StorageID uint64
+	Init      *Value
+	Span      string
 }
 
 type IfInstr struct {

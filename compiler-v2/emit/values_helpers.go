@@ -5,15 +5,16 @@ import (
 	"craftland/compiler-v2/ir"
 )
 
-func isScalarLiteral(v *ir.Value) bool {
-	if v == nil {
-		return false
+// leftmostSpan returns the span of the leftmost leaf of a binary
+// value tree (stock operand Pos semantics), falling back to the
+// value's own span.
+func leftmostSpan(v ir.Value) string {
+	if v.Kind == ir.ValueBinary && v.Binary != nil {
+		if s := leftmostSpan(v.Binary.Left); s != "" {
+			return s
+		}
 	}
-	switch v.Kind {
-	case ir.ValueInt, ir.ValueFloat, ir.ValueBool, ir.ValueString:
-		return true
-	}
-	return false
+	return v.Span
 }
 
 func (e *emitter) strVarValue(s string) contract.FieldValue {

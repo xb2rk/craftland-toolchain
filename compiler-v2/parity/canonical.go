@@ -254,9 +254,13 @@ func (c *canonicalizer) occurrence(f wire.RawField, schema string, no uint32, de
 		s := string(f.Bytes)
 		// Assembly.OriginalScriptPath is an absolute staged path on
 		// the stock side and a display path on the candidate side;
-		// compare by normalized logical path.
+		// span strings (VarDef/FuncCaller IDs) likewise embed the
+		// -i directory stock was invoked with. Both compare by
+		// normalized logical path.
 		if schema == "Assembly" && no == 5 {
 			s = normPath(s)
+		} else {
+			s = normSpan(s)
 		}
 		return "s" + strconv.Quote(s), nil
 	case "message":
@@ -325,6 +329,31 @@ func distinctEventRules(occs []wire.RawField) bool {
 		seen[event] = true
 	}
 	return true
+}
+
+// normSpan reduces a source-span string ("<dir>/Assets/<file>.fcg:
+// line:col" on the stock side, "./Assets/..." candidate-side) to its
+// logical "./Assets/..." form. Non-span strings are returned intact.
+func normSpan(s string) string {
+	if strings.HasPrefix(s, "Assets/") {
+		if isSpanRest(s[len("Assets/"):]) {
+			return "./" + s
+		}
+		return s
+	}
+	i := strings.LastIndex(s, "/Assets/")
+	if i < 0 {
+		return s
+	}
+	rest := s[i+len("/Assets/"):]
+	if isSpanRest(rest) {
+		return "./Assets/" + rest
+	}
+	return s
+}
+
+func isSpanRest(rest string) bool {
+	return strings.Contains(rest, ".fcg:") || strings.Contains(rest, ".fcc:")
 }
 
 // normPath reduces a manifest/display path to its logical
