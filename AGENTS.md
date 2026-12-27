@@ -1,81 +1,80 @@
-# AGENTS.md — craftland-toolchain
+# AGENTS.md — craftland-toolchain (v2.5 bring-up)
 
-Luật làm việc cho mọi agent/worker trong repo. File này thắng mọi thói quen mặc định của model. Khi xung đột với "cách nhanh nhất để test xanh", luật dưới đây thắng.
+Luật làm việc cho mọi agent/worker trong repo. File này thắng mọi thói quen mặc định của model.
+
+## Trạng thái nhánh
+
+- Branch đang làm: `v2.5` — rewrite compiler từ đầu (compiler-v2.5), port hành vi V1 theo hạng mục, tối ưu kiến trúc ngay từ đầu.
+- `archived/compiler-v1/` = V1 gốc (reference hành vi, đóng băng).
+- `archived/compiler-v2/` = V2 gốc (reference cấu trúc/bài học, đóng băng).
+- `archived/agents/`, `archived/docs/` = tài liệu/plan/audit cũ (giữ để tra cứu bằng chứng).
+- `corpus/`, `lab/oracle/`, `lab/stock-oracle/` = tài sản corpus/oracle giữ nguyên.
 
 ## Đọc theo thứ tự (mỗi lần bắt đầu session)
 
-1. `AGENTS.md` (file này) — luật + reference index.
-2. `.agents/HANDOFF.md` — trạng thái hiện tại, lệnh tái lập, việc còn lại.
-3. `.agents/plan/README.md` → `.agents/plan/PHASE-8-GRAMMAR-FIRST-ROADMAP.md` — kế hoạch thực thi duy nhất đang sống (phase cũ ở `.agents/archived/plan/`, chỉ tra cứu).
-   **Luật GRAMMAR-first:** trước khi viết lexer/parser/bind phải **đọc mục liên quan trong `project.fc-format/docs/GRAMMAR.md` và trích số mục** (124 rule §13, precedence §8.1, ambiguity §11); chỉ khi GRAMMAR im lặng/mâu thuẫn mới đối chiếu `compiler/internal/parser/grammar/*.g4` + bundle `server_syntax.js`. **Expected matrix sinh từ GRAMMAR** (mỗi hàng gắn `GRAMMAR §`); stock run chỉ để pin diag-code/bytes và làm trọng tài. **Cấm dùng corpus làm debugger test→vá lặp**, cấm mò luật bằng cách chạy stock trên fixture tự chế.
-4. `.agents/memory/DECISIONS.md` (đọc 5 mục cuối) + `.agents/memory/DEBT.md` — quyết định và nợ được phép hoãn.
-5. `docs/REFERENCE-INDEX.json` (hoặc `.agents/REFERENCES.md`) — đường dẫn/hash máy thật; **không bao giờ mò hoặc đoán path**.
-6. `docs/ARCHITECTURE.md` khi chạm `compiler-v2/`, `compiler/README.md` khi chạm V1.
+1. `AGENTS.md` (file này).
+2. `docs/REFERENCE-INDEX.json` và `.agents/REFERENCES.md` — đường dẫn/hash máy thật; **không mò/đoán path**.
+3. Evidence liên quan trong `archived/agents/memory/` (`DECISIONS.md`, `DEBT.md`, `FACTS-REBOOT-AUDIT.md`) khi chạm khu vực có lịch sử.
+4. Tài liệu spec authority: `project.fc-format/docs/GRAMMAR.md` (xem bảng References).
 
-## References máy thật (đã verify 2026-12-25, chi tiết: `.agents/REFERENCES.md`)
+## References máy thật (read-only trừ cache.root)
 
-| ID                      | Đường dẫn                                                                                                   | Vai trò                                                                                                                           |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `studio.resources`      | `C:\Users\N0BODY\AppData\Local\Programs\Craftland Studio\resources`                                         | `app.asar` (patch) + `app.real.asar` (stock backup)                                                                               |
-| `compiler.release`      | `C:\Users\N0BODY\AppData\Local\Programs\Craftland Studio\resources\LocalData\Utilities\UGCLanguage\release` | `fccompile.exe`/`fccompile.real.exe` OB56 1.14.1 `DAC143C3…`, 48 `.fcc`, `BuiltinSymbol.json` `655E0099…`, `UGCMetaTypeMap.bytes` |
-| `compiler.release.1140` | `C:\Users\N0BODY\.vscode\extensions\craftlandstudio.ffugclanguage-1.12.0\library\release`                   | bản pin hiện tại `fccompile.exe` 1.14.0 `3349E38D…`                                                                               |
-| `project.pvz`           | `C:\Users\N0BODY\Documents\Craftland Studio\Projects\PlantsVsZombiesFCC`                                    | project thật + `Temp\UGCLanguage\editorGen` + `Assets`                                                                            |
-| `project.fc-format`     | `C:\Users\N0BODY\Documents\Craftland Studio\Projects\PlantsVsZombiesFCC\tools\fc-format`                    | **`docs/GRAMMAR.md` (1080 dòng — authority ngữ pháp/ngữ nghĩa số 1: §2 token, §3–§11, §13 rule index 124, §14 concordance)**; `docs/GRAMMAR_AND_SYNTAX.md`, `docs/ARCHITECTURE.md` phụ |
-| `ext.ffugclanguage`     | `C:\Users\N0BODY\.vscode\extensions\craftlandstudio.ffugclanguage-1.12.0`                                   | `dist/server_syntax.js`, `library/release`, `github/copilot-instructions.md`                                                      |
-| `cache.root`            | `%LOCALAPPDATA%\craftland-toolchain\cache`                                                                  | 1.8 GB / 23.774 file (baseline 2026-12-25), **không có auto-prune**                                                               |
+| ID | Đường dẫn | Vai trò |
+| --- | --- | --- |
+| `studio.resources` | `C:\Users\N0BODY\AppData\Local\Programs\Craftland Studio\resources` | `app.asar` / `app.real.asar` (stock backup) |
+| `compiler.release` | `C:\Users\N0BODY\AppData\Local\Programs\Craftland Studio\resources\LocalData\Utilities\UGCLanguage\release` | stock `fccompile.exe` OB56 1.14.1, 48 `.fcc`, `BuiltinSymbol.json`, `UGCMetaTypeMap.bytes` |
+| `compiler.release.1140` | `C:\Users\N0BODY\.vscode\extensions\craftlandstudio.ffugclanguage-1.12.0\library\release` | pin `fccompile.exe` 1.14.0 |
+| `project.pvz` | `C:\Users\N0BODY\Documents\Craftland Studio\Projects\PlantsVsZombiesFCC` | project thật + `Temp\UGCLanguage\editorGen` + `Assets` |
+| `project.fc-format` | `C:\Users\N0BODY\Documents\Craftland Studio\Projects\PlantsVsZombiesFCC\tools\fc-format` | `docs/GRAMMAR.md` (authority ngữ pháp/ngữ nghĩa số 1); `docs/GRAMMAR_AND_SYNTAX.md`, `docs/ARCHITECTURE.md` phụ |
+| `ext.ffugclanguage` | `C:\Users\N0BODY\.vscode\extensions\craftlandstudio.ffugclanguage-1.12.0` | `dist/server_syntax.js`, `library/release`, copilot instructions |
+| `cache.root` | `%LOCALAPPDATA%\craftland-toolchain\cache` | cache local (bounded policy) |
 
-Mọi đường dẫn trên là **read-only** trừ `cache.root`; kiểm tra drift bằng `go run ./tools/cmd/crafttool doctor` (sau Phase 1) hoặc `docs/REFERENCE-INDEX.json`. Không khẳng định "không có môi trường" khi chưa kiểm tra path/hash.
+Không khẳng định "không có môi trường" khi chưa kiểm tra path/hash.
 
-## Luật test (gỡ 2026-12-27) + luật cấm vá cứng
+## Mục tiêu v2.5
 
-- **ĐƯỢC và BẮT BUỘC chạy test** ở phạm vi unit/package/fixture: `go test ./compiler-v2/<pkg>/...`, test đỏ trước ở boundary mới (red-first), `-race`/fuzz/bench trên fixture được phép. Mọi xác nhận phải có lệnh chạy thật + output; không báo "xanh" bằng đọc code.
-- **VẪN CẤM tuyệt đối test trên Project Full** tới khi code đầy đủ **và** chủ repo cho phép tường minh (gate G8 trong `PHASE-8-GRAMMAR-FIRST-ROADMAP.md`): mọi test/host đọc cả project (`FC_TEST_PROJECT`, PVZ/DigAPet/Bee-Swarm/fish-it/StealAPet/LethalRun…), 48 `.fcc` stock, `corpus/` full, mutation full, hoặc harness chạy `session.Compile` trên project thật. Chạy nhầm = hủy increment. (Harness `corpus_parity_test.go` dựng lại ở G1 **chỉ** chạy fixture trong `testdata/`, không nhận path project.)
-- **CẤM VĨNH VIỄN** vá để hạ diagnostic: thêm nhánh `if/switch/case` khóa theo tên project/enum/graph/ID, hoặc field witness mọc theo diagnostic. `switch` trên kiểu đã đặt tên (carrier/origin/kind) và bảng dữ liệu (catalog/descriptor/mirror) là hợp lệ. Mọi luật semantic mới phải có: trích `GRAMMAR.md §` (hoặc `OB56 §`/mirror/EditorGen khi GRAMMAR im lặng) + fixture + expected (stock pin code/bytes) **trước** khi viết code (D-059, `docs/OB56-COMPILER-REWRITE-SPEC.md §3`).
-- **CẤM** tạo git branch mới khi chưa có lệnh tường minh; khi báo cáo phải phân biệt "code branch" và "git branch".
-- Vi phạm luật Project-Full / vá cứng = hủy increment, revert về gate fixture xanh gần nhất.
+- Rewrite từ đầu trong `compiler-v2.5/` (module mới, song song, an toàn), **port hành vi V1 theo hạng mục**.
+- Tối ưu kiến trúc ngay từ đầu: single-read snapshot, typed contract/IR/diag, boundary sạch.
+- Sau khi hành vi V1 ổn trên v2.5 và corpus/core/edge/false-positive xanh, mới mang mảnh V2 vào dần.
 
-## Luật big-bang (core-rewrite-guard)
+## Cấu trúc đích
 
-- **Đơn vị công việc = thay thế package**, không vá hàm trong representation sai. Thay xong phải xóa đường cũ **trong cùng increment**. Không dual-path, không shim/facade, không "tạm thời" không hạn.
-- Chỉ được giữ khi rewrite: **external contracts** (Studio slot argv/env, wire + `ScriptManifest.json` canonical-parity với stock, tính tất định) và **bằng chứng hành vi** (fixture/golden/probe/bench ở phạm vi `testdata`, không phải Project Full). Go API nội bộ, layout, cache format được phá tự do.
-- Ưu tiên: `bảo trì > đúng có bằng chứng > mở rộng > tối ưu có đo > tốc độ viết code`.
-- **Không `map[string][]any` / `map[int][]any` / diagnostics chuỗi / regex parse ngược / TypeText suy nghĩa** trong `compiler-v2`. Mọi khái niệm là kiểu đã đặt tên; mọi quan hệ là field có nghĩa.
-- Nợ hoãn (VD fixed ID): tập trung trong **một policy duy nhất** + entry `.agents/memory/DEBT.md` kèm **test khóa hành vi hiện tại** + trigger mở lại. Cấm hardcode ID/project/graph name.
-- Comment chỉ viết **why/invariant**; lịch sử để git/ADR, không khảo cổ trong code. Package `doc.go` + doc exported symbol là bắt buộc.
+```text
+compiler-v2.5/
+  cmd/fccompile/
+  internal/
+    contract/ dialect/ source/ toolchain/
+    frontend/{lexer,parser,ast}/
+    sema/ ir/ lower/ emit/ assembly/ validate/
+    session/ oracle/
+  testdata/{core,edge,false_positive,corpus_v1,corpus_v2,corpus_v2_recomp}/
+```
 
-## Bản đồ monorepo & ranh giới
+## Luật kỹ thuật (bắt buộc)
 
-| Unit                | Vai trò                                                                                                             | Ranh giới cứng                                                                        |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `compiler/`         | V1 đang chạy — **đóng băng tính năng**, chỉ giữ làm baseline/fallback tới cutover                                   | Không refactor thêm; không tính năng mới                                              |
-| `compiler-v2/`      | Clean-room rewrite (module `craftland/compiler-v2`), xây từ nền trắng, **không copy code từ `compiler2/` archived** | stdlib-only; core thuần không IO/env/goroutine; mọi cache đi qua `BlobStore` có quota |
-| `asar/`             | Patch `app.asar` (v1 lịch sử, v2 đang hoạt động theo `docs/superpowers/`)                                           | Không import Go/compiler; stock chỉ đọc+patch có hash-guard                           |
-| `tools/`            | `crafttool` orchestrator (bootstrap/verify/parity/bench/cache/doctor/install)                                       | Subprocess + artifact JSON; không import domain compiler/ASAR                         |
-| `lab/`              | Oracle, benchmark, thử nghiệm ngoài production                                                                      | Production không import; ANTLR nếu giữ chỉ ở đây                                      |
-| `docs/`, `.agents/` | `docs/` = spec WHY/HOW ổn định; `.agents/` = trạng thái sống, quyết định, nợ, bằng chứng                            | Không nhét lịch sử vào code comment                                                   |
+- **Single-read**: source/toolchain đọc 1 lần, truyền `Snapshot/Generation` immutable; phase sau không đọc đĩa.
+- **Typed > stringly**: không `map[string][]any`, không diagnostics chuỗi/regex parse ngược, không TypeText suy nghĩa. Wire field dùng handle typed (không `set(schema,field string,...)`).
+- **No hardcode vá lỗi**: cấm thêm `if/switch/case` khóa theo tên project/enum/graph/ID để hạ diagnostic. Mọi rule phải có nguồn (GRAMMAR/OB56/mirror/descriptor/stock pin) + fixture.
+- **No dual-path/shim**: thay package thì xóa đường cũ trong cùng increment; không "tạm thời" không hạn.
+- **Seam từ đầu**: cache/incremental/parallel/hot-reload không nằm trong core packages (`frontend/sema/ir/lower/emit/assembly/validate`). `session` orchestrate; core thuần.
+- **OB56/GRAMMAR-first**: đọc GRAMMAR/authority trước khi code rule; stock/oracle dùng để pin/confirm, không phải debugger mò mù.
 
-Giao tiếp liên ngôn ngữ duy nhất: artifact JSON/CLI ở `tools/` và env contract `FCC_*` giữa `asar` ↔ slot wrapper. Publish/Build **luôn stock-direct**.
+## Luật test / evidence
+
+- **Được phép chạy test** (user đã cho phép cho v2.5 bring-up): unit/package/fixture, core/edge/false-positive, corpus v1/v2/v2-recomp, oracle/stock parity, và project-full thật khi cần xác nhận hành vi.
+- Mọi xác nhận phải có **lệnh chạy thật + output**; không báo "xanh" bằng đọc code.
+- Mỗi thay đổi hành vi: fixture/expected + nguồn trước/sát khi implement; không vá theo output mà không có invariant.
+- Khi bế tắc binary/wire không giải thích được: dùng REA/IDA/Ghidra evidence (raw dump ngoài Git), không copy decompile vào production.
 
 ## Lệnh chuẩn
 
 ```bash
-go run ./tools/cmd/crafttool bootstrap
-go run ./tools/cmd/crafttool verify
-go run ./tools/cmd/crafttool cache stats
-# Được phép: test unit/package/fixture trong compiler-v2 (bắt buộc, red-first)
-go test ./compiler-v2/<pkg>/... -count=1
-go test ./compiler-v2/session/ -run '<FixtureName>' -count=1   # harness G1, chỉ fixture
-# CẤM tới G8 + phép tường minh: mọi lệnh đọc project full, vd
-#   FC_TEST_PROJECT=... go test ./compiler/backend -run TestParityProjectWithStock
-#   go test -tags parity ./compiler-v2/session -run TestCorpusParityFullProject   # (dạng full-project)
+go test ./compiler-v2.5/... -count=1
+go run ./tools/cmd/crafttool doctor
 ```
 
 ## Kỷ luật thực thi
 
-- Mỗi increment: test đỏ ở boundary mới (fixture/unit) → implement → xóa cũ cùng increment → chạy suite liên quan trong phạm vi fixture/package → **parity (fixture) + benchmark gate** → commit revert được. Regression >5% không lý do ghi trong commit = chặn merge.
-- Lệch plan phải sửa plan trước (ghi lý do), không lệch lặng lẽ.
-- Trước khi báo xong: chạy mọi suite liên quan (phạm vi fixture/package), `go vet`, và grep dấu hiệu nợ: dual-path, stringly diagnostics/keys, opcode const trùng, `os.ReadFile` trong pure core, `O_APPEND` không rotate, `fsync` trên cache rebuildable. Không được mở rộng phạm vi sang Project Full để "chắc ăn hơn".
-
-## REA + Ghidra (khi bế tắc)
-
-Thứ bậc authority: `GRAMMAR.md` → `.g4`/`server_syntax.js` (khi GRAMMAR im lặng) → `OB56 §3` + mirror/EditorGen pins → stock catalog (diag code/severity, §package G0) → stock probe (xác nhận/pin, không khám phá luật) → REA/IDA. **Bắt buộc REA/Ghidra (timeout 60 phút)** chỉ khi các tầng trên không giải thích được: diff wire/ID/field-presence, câu hỏi counter/thứ tự cấp ID, stock accept vs candidate reject ở pha semantic, hoặc thêm generation/protocol mới. Clean-room: raw dump để ngoài Git (`evidence/`), không bao giờ copy decompile/pseudocode vào production.
+- Increment nhỏ, revert được. Mỗi increment: test đỏ/expected -> implement -> xóa cũ -> chạy suite liên quan -> ghi evidence.
+- Không tạo git branch mới khi chưa có lệnh tường minh.
+- Trước khi báo xong: chạy suite liên quan, `go vet`, và kiểm tra dấu hiệu nợ (dual-path, stringly keys, đọc file lặp trong core, hardcode project-specific).
