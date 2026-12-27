@@ -16,6 +16,24 @@ func (c *countingFS) Open(name string) (fs.File, error) {
 	return c.fsys.Open(name)
 }
 
+func TestNormalizePath(t *testing.T) {
+	tests := []struct {
+		in   string
+		want string
+	}{
+		{"a.fcg", "a.fcg"},
+		{`dir\file.fcg`, "dir/file.fcg"},
+		{"./a/../b.fcg", "b.fcg"},
+		{"", ""},
+		{".", ""},
+	}
+	for _, tt := range tests {
+		if got := NormalizePath(tt.in); got != tt.want {
+			t.Fatalf("NormalizePath(%q)=%q want %q", tt.in, got, tt.want)
+		}
+	}
+}
+
 func TestReadSnapshot_SingleReadDeterministic(t *testing.T) {
 	base := fstest.MapFS{
 		"b.fcg": &fstest.MapFile{Data: []byte("B")},
@@ -42,6 +60,9 @@ func TestReadSnapshot_SingleReadDeterministic(t *testing.T) {
 	f, ok := s1.ByPath(`a.fcg`)
 	if !ok || string(f.Bytes) != "A" {
 		t.Fatalf("ByPath: %+v %v", f, ok)
+	}
+	if _, ok := s1.ByPath("missing.fcg"); ok {
+		t.Fatalf("missing path should not be found")
 	}
 }
 
