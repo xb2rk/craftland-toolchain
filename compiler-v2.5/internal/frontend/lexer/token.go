@@ -130,6 +130,7 @@ const (
 	ShrEq      // >>=
 )
 
+// Token is one lexical unit with its source span and exact spelling.
 type Token struct {
 	Kind Kind
 	Span contract.Span
@@ -377,6 +378,7 @@ func (k Kind) String() string {
 
 func (k Kind) IsKeyword() bool { return k >= KwDefine && k <= KwNil }
 
+// IsLiteral reports whether k is an atomic literal token kind.
 func (k Kind) IsLiteral() bool {
 	switch k {
 	case IntLit, FloatLit, ImagLit, StringLit, RawStringLit, RuneLit, ColorLit, BoolLit, NilLit:

@@ -30,6 +30,11 @@ const (
 // character per GRAMMAR §2.1 (it is not a line break).
 var nbsp = []byte{0xC2, 0xA0}
 
+// bom is the UTF-8 byte-order mark. It is skipped like whitespace so
+// BOM-prefixed corpus files lex cleanly (GRAMMAR §12.11 output hygiene
+// removes BOMs; inputs may carry one).
+var bom = []byte{0xEF, 0xBB, 0xBF}
+
 type Lexer struct {
 	fileID contract.FileID
 	path   string
@@ -45,6 +50,9 @@ type Lexer struct {
 	diags []contract.Diagnostic
 }
 
+// Lex tokenizes src into a token stream ending with EOF. Diagnostics
+// are returned for recognition errors (unterminated literals/comments,
+// invalid characters); lexing always completes without panicking.
 func Lex(fileID contract.FileID, path string, src []byte) ([]Token, []contract.Diagnostic) {
 	l := &Lexer{fileID: fileID, path: path, src: src, line: 1, col: 1}
 	l.run()
@@ -57,7 +65,7 @@ func (l *Lexer) run() {
 			continue
 		}
 		if l.i >= len(l.src) {
-			l.emit(EOF, l.i, l.i, "")
+			l.emitToken(EOF, l.i, l.i, l.line, l.col, "")
 			return
 		}
 		start := l.i
@@ -175,6 +183,9 @@ func (l *Lexer) skipSpacesAndComments() (emittedEOS bool) {
 			l.col++
 		case ch == nbsp[0] && l.peek(1) == nbsp[1]:
 			l.i += 2
+			l.col++
+		case ch == bom[0] && l.peek(1) == bom[1] && l.peek(2) == bom[2]:
+			l.i += 3
 			l.col++
 		case isLineBreak(ch):
 			start := l.i
@@ -568,12 +579,6 @@ func (l *Lexer) simple(kind Kind, n int) {
 	l.emitToken(kind, start, l.i+n, startLine, startCol, string(l.src[start:l.i+n]))
 	l.i += n
 	l.col += n
-}
-
-func (l *Lexer) emit(kind Kind, start, end int, text string) {
-	// legacy helper; used for EOF
-	l.toks = append(l.toks, Token{Kind: kind, Span: l.span(start, end, l.line, l.col), Text: text})
-	l.nlsemi = kind.EOSCapable()
 }
 
 func (l *Lexer) emitToken(kind Kind, start, end, startLine, startCol int, text string) {

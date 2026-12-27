@@ -1,0 +1,522 @@
+package parser
+
+import (
+	"craftland/compiler-v2.5/internal/contract"
+	"craftland/compiler-v2.5/internal/frontend/ast"
+	"craftland/compiler-v2.5/internal/frontend/lexer"
+)
+
+// --- graph declaration (GRAMMAR §3.1/§5) ---
+
+func (p *parser) graphDecl() *ast.GraphDecl {
+	decs := p.parseDecorators()
+	static := false
+	var decStart contract.Span
+	if len(decs) > 0 {
+		decStart = decs[0].Span_
+	}
+	start := p.cur().Span
+	if len(decs) > 0 {
+		start = decStart
+	}
+	if p.at(lexer.KwStatic) {
+		p.advance()
+		static = true
+	}
+	p.expect(lexer.KwGraph)
+	name := p.plainIdent()
+	p.expect(lexer.LBrace)
+	body := p.graphElementList()
+	rb := p.expect(lexer.RBrace)
+	return &ast.GraphDecl{Static: static, Name: name, Body: body, Decorators: decs,
+		Span_: spanBetween(start, rb.Span)}
+}
+
+func (p *parser) graphElementList() []ast.Decl {
+	var elems []ast.Decl
+	for !p.at(lexer.RBrace) && !p.at(lexer.EOF) {
+		before := p.pos
+		var elem ast.Decl
+		switch p.cur().Kind {
+		case lexer.KwFunc, lexer.KwAsync:
+			elem = p.funcDecl()
+		case lexer.KwEvent:
+			elem = p.eventListenerDecl()
+		default:
+			elem = p.propertyDecl()
+		}
+		elems = append(elems, elem)
+		p.eosSoft()
+		if p.pos == before {
+			p.advance()
+		}
+	}
+	return elems
+}
+
+// --- header declarations (GRAMMAR §3.2/§4) ---
+
+func (p *parser) headerDecls() []ast.Decl {
+	var decls []ast.Decl
+	for {
+		kw, ok := p.scanHeaderKeyword()
+		if !ok {
+			break
+		}
+		before := p.pos
+		var d ast.Decl
+		switch kw {
+		case lexer.KwDefine:
+			d = p.defineTypeOrFuncPoint()
+		case lexer.KwAlias:
+			d = p.defineAlias()
+		case lexer.KwEnum:
+			d = p.defineEnum()
+		case lexer.KwTuple:
+			d = p.defineTuple()
+		case lexer.KwComponent, lexer.KwAbstract, lexer.KwPartial:
+			d = p.defineComponent()
+		case lexer.KwFunc, lexer.KwAsync:
+			d = p.defineFuncHeader()
+		case lexer.KwEvent:
+			d = p.defineEventHeader()
+		case lexer.KwDeclare:
+			d = p.defineDeclareGraph()
+		}
+		if d == nil {
+			break
+		}
+		decls = append(decls, d)
+		if kw == lexer.KwFunc || kw == lexer.KwAsync || kw == lexer.KwEvent {
+			p.eos()
+		}
+		if p.pos == before {
+			p.advance()
+		}
+	}
+	return decls
+}
+
+func (p *parser) scanHeaderKeyword() (lexer.Kind, bool) {
+	save := p.pos
+	defer func() { p.pos = save }()
+	for {
+		if p.at(lexer.LBracket) {
+			p.skipBracketGroup()
+			continue
+		}
+		if p.atAny(lexer.Semi, lexer.EOS) {
+			p.advance()
+			continue
+		}
+		break
+	}
+	switch p.cur().Kind {
+	case lexer.KwDefine, lexer.KwAlias, lexer.KwEnum, lexer.KwTuple,
+		lexer.KwComponent, lexer.KwAbstract, lexer.KwPartial,
+		lexer.KwFunc, lexer.KwAsync, lexer.KwEvent, lexer.KwDeclare:
+		return p.cur().Kind, true
+	}
+	return lexer.Invalid, false
+}
+
+func (p *parser) defineTypeOrFuncPoint() ast.Decl {
+	if p.at(lexer.KwDefine) && p.defineIsFuncPoint() {
+		return p.defineFuncPointType()
+	}
+	return p.defineType()
+}
+
+// defineIsFuncPoint scans for a depth-0 COLON followed by an anonymous
+// func header before the statement end (V1 defineIsFuncPoint).
+func (p *parser) defineIsFuncPoint() bool {
+	depth := 0
+	for i := p.pos + 1; i < len(p.toks); i++ {
+		t := p.toks[i].Kind
+		switch t {
+		case lexer.LParen, lexer.LBracket, lexer.LBrace:
+			depth++
+		case lexer.RParen, lexer.RBracket, lexer.RBrace:
+			depth--
+		case lexer.Colon:
+			if depth == 0 {
+				n := p.toks[i+1].Kind
+				return n == lexer.KwFunc || (n == lexer.KwAsync && i+2 < len(p.toks) && p.toks[i+2].Kind == lexer.KwFunc)
+			}
+		case lexer.Semi, lexer.EOS, lexer.EOF:
+			if depth == 0 {
+				return false
+			}
+		}
+	}
+	return false
+}
+
+func (p *parser) defineType() ast.Decl {
+	decs := p.parseDecorators()
+	start := p.expect(lexer.KwDefine).Span
+	if len(decs) > 0 {
+		start = decs[0].Span_
+	}
+	name := p.typeRule()
+	d := &ast.DefineTypeDecl{Name: name, Decorators: decs}
+	if p.at(lexer.Colon) {
+		p.advance()
+		dt := p.domainType()
+		d.Domain = &dt
+	}
+	p.eos()
+	d.Span_ = spanBetween(start, p.prevSpan())
+	return d
+}
+
+func (p *parser) defineFuncPointType() ast.Decl {
+	start := p.expect(lexer.KwDefine).Span
+	name := p.typeRule()
+	p.expect(lexer.Colon)
+	async, sig := p.anonFuncHeader()
+	p.eos()
+	return &ast.DefineFuncPointDecl{Name: name, Async: async, Sig: sig,
+		Span_: spanBetween(start, p.prevSpan())}
+}
+
+func (p *parser) defineAlias() ast.Decl {
+	decs := p.parseDecorators()
+	start := p.cur().Span
+	if len(decs) > 0 {
+		start = decs[0].Span_
+	}
+	p.expect(lexer.KwAlias)
+	name := p.qualifiedIdent()
+	p.expect(lexer.Assign)
+	typ := p.aliasStmt()
+	p.eos()
+	return &ast.AliasDecl{Name: name, Type: typ, Decorators: decs,
+		Span_: spanBetween(start, p.prevSpan())}
+}
+
+func (p *parser) defineEnum() ast.Decl {
+	decs := p.parseDecorators()
+	start := p.cur().Span
+	if len(decs) > 0 {
+		start = decs[0].Span_
+	}
+	d := &ast.EnumDecl{Decorators: decs}
+	if p.at(lexer.KwPartial) {
+		p.advance()
+		d.Partial = true
+	}
+	p.expect(lexer.KwEnum)
+	d.Name = p.domainType()
+	p.expect(lexer.LBrace)
+	for !p.at(lexer.RBrace) && !p.at(lexer.EOF) {
+		before := p.pos
+		d.Members = append(d.Members, p.enumStmtDecl())
+		if p.pos == before {
+			p.advance()
+		}
+	}
+	end := p.expect(lexer.RBrace).Span
+	p.eos()
+	d.Span_ = spanBetween(start, end)
+	return d
+}
+
+func (p *parser) enumStmtDecl() ast.EnumMember {
+	decs := p.parseDecorators()
+	start := p.cur().Span
+	if len(decs) > 0 {
+		start = decs[0].Span_
+	}
+	m := ast.EnumMember{Name: p.qualifiedIdent(), Decorators: decs}
+	if p.at(lexer.Assign) {
+		p.advance()
+		m.Value = p.basicLit()
+	}
+	p.eosSoft()
+	m.Span_ = spanBetween(start, p.prevSpan())
+	return m
+}
+
+func (p *parser) defineTuple() ast.Decl {
+	decs := p.parseDecorators()
+	start := p.cur().Span
+	if len(decs) > 0 {
+		start = decs[0].Span_
+	}
+	p.expect(lexer.KwTuple)
+	name := p.domainType()
+	p.expect(lexer.LBrace)
+	d := &ast.TupleDecl{Name: name, Decorators: decs}
+	for !p.at(lexer.RBrace) && !p.at(lexer.EOF) {
+		before := p.pos
+		d.Fields = append(d.Fields, *p.fieldDecl())
+		p.eosSoft()
+		if p.pos == before {
+			p.advance()
+		}
+	}
+	end := p.expect(lexer.RBrace).Span
+	p.eos()
+	d.Span_ = spanBetween(start, end)
+	return d
+}
+
+func (p *parser) defineComponent() ast.Decl {
+	decs := p.parseDecorators()
+	start := p.cur().Span
+	if len(decs) > 0 {
+		start = decs[0].Span_
+	}
+	d := &ast.ComponentDecl{Decorators: decs}
+	if p.atAny(lexer.KwAbstract, lexer.KwPartial) {
+		d.Modifier = p.advance().Text
+	}
+	p.expect(lexer.KwComponent)
+	d.Name = p.domainType()
+	p.expect(lexer.LBrace)
+	for !p.at(lexer.RBrace) && !p.at(lexer.EOF) {
+		before := p.pos
+		fdecs := p.parseDecorators()
+		fd := p.fieldDecl()
+		fd.Decorators = fdecs
+		d.Fields = append(d.Fields, *fd)
+		p.eosSoft()
+		if p.pos == before {
+			p.advance()
+		}
+	}
+	end := p.expect(lexer.RBrace).Span
+	p.eos()
+	d.Span_ = spanBetween(start, end)
+	return d
+}
+
+func (p *parser) defineFuncHeader() ast.Decl {
+	decs := p.parseDecorators()
+	async, name, sig, start := p.funcHeader()
+	if len(decs) > 0 {
+		start = decs[0].Span_
+	}
+	return &ast.FuncHeaderDecl{Async: async, Name: name, Sig: sig, Decorators: decs,
+		Span_: spanBetween(start, p.prevSpan())}
+}
+
+func (p *parser) defineEventHeader() ast.Decl {
+	decs := p.parseDecorators()
+	start := p.cur().Span
+	if len(decs) > 0 {
+		start = decs[0].Span_
+	}
+	p.expect(lexer.KwEvent)
+	name := p.qualifiedIdent()
+	params := p.eventParams()
+	return &ast.EventHeaderDecl{Name: name, Params: params, Decorators: decs,
+		Span_: spanBetween(start, p.prevSpan())}
+}
+
+func (p *parser) defineDeclareGraph() ast.Decl {
+	decs := p.parseDecorators()
+	start := p.cur().Span
+	if len(decs) > 0 {
+		start = decs[0].Span_
+	}
+	p.expect(lexer.KwDeclare)
+	d := &ast.DeclareGraphDecl{Decorators: decs}
+	if p.at(lexer.KwStatic) {
+		p.advance()
+		d.Static = true
+	}
+	p.expect(lexer.KwGraph)
+	d.Name = p.plainIdent()
+	p.expect(lexer.LBrace)
+	for !p.at(lexer.RBrace) && !p.at(lexer.EOF) {
+		before := p.pos
+		var m ast.DeclareMember
+		if p.atAnonFuncStart() {
+			m = p.declareFunc()
+		} else {
+			m = p.declareProp()
+		}
+		d.Body = append(d.Body, m)
+		p.eosSoft()
+		if p.pos == before {
+			p.advance()
+		}
+	}
+	end := p.expect(lexer.RBrace).Span
+	p.eos()
+	d.Span_ = spanBetween(start, end)
+	return d
+}
+
+func (p *parser) declareProp() ast.DeclareMember {
+	start := p.cur().Span
+	name := p.qualifiedIdent()
+	dt := p.domainType()
+	return &ast.DeclarePropDecl{Name: name, Type: dt, Span_: spanBetween(start, dt.Span_)}
+}
+
+func (p *parser) declareFunc() *ast.DeclareFuncDecl {
+	start := p.cur().Span
+	async := false
+	if p.at(lexer.KwAsync) {
+		p.advance()
+		async = true
+	}
+	p.expect(lexer.KwFunc)
+	name := p.qualifiedIdent()
+	sig := p.signature()
+	return &ast.DeclareFuncDecl{Async: async, Name: name, Sig: sig,
+		Span_: spanBetween(start, p.prevSpan())}
+}
+
+// --- decorators (GRAMMAR §4.1) ---
+
+func (p *parser) parseDecorators() []ast.Decorator {
+	var decs []ast.Decorator
+	for p.at(lexer.LBracket) {
+		decs = append(decs, p.decoratorBody())
+		p.eosSoft()
+	}
+	return decs
+}
+
+func (p *parser) decoratorBody() ast.Decorator {
+	lb := p.expect(lexer.LBracket)
+	d := ast.Decorator{Kind: ast.DecoratorCustom}
+	switch p.cur().Kind {
+	case lexer.KwAccept:
+		p.advance()
+		d.Kind = ast.DecoratorAccept
+		first := p.domainType()
+		d.Type = &first
+		d.Types = append(d.Types, first)
+		for p.at(lexer.Comma) {
+			p.advance()
+			dt := p.domainType()
+			d.Types = append(d.Types, dt)
+		}
+	case lexer.KwElement:
+		p.advance()
+		d.Kind = ast.DecoratorElement
+		dt := p.domainType()
+		d.Type = &dt
+	case lexer.KwBridging:
+		p.advance()
+		d.Kind = ast.DecoratorBridging
+	case lexer.KwCombine:
+		p.advance()
+		d.Kind = ast.DecoratorCombine
+		first := p.domainType()
+		d.Types = append(d.Types, first)
+		for p.at(lexer.Comma) {
+			p.advance()
+			d.Types = append(d.Types, p.domainType())
+		}
+	case lexer.KwReadonly:
+		p.advance()
+		d.Kind = ast.DecoratorReadOnly
+	default:
+		if p.at(lexer.Ident) {
+			d.Name = p.advance().Text
+		} else {
+			p.errorf("expected decorator name")
+		}
+	}
+	rb := p.expect(lexer.RBracket)
+	d.Span_ = spanBetween(lb.Span, rb.Span)
+	return d
+}
+
+// --- graph members ---
+
+func (p *parser) funcDecl() ast.Decl {
+	async, name, sig, start := p.funcHeader()
+	body := p.codeBlock()
+	return &ast.FuncDecl{Async: async, Name: name, Sig: sig, Body: body,
+		Span_: spanBetween(start, body.Span_)}
+}
+
+func (p *parser) eventListenerDecl() ast.Decl {
+	start := p.expect(lexer.KwEvent).Span
+	var segments []string
+	segments = append(segments, p.qualifiedIdent())
+	for p.at(lexer.Dot) {
+		p.advance()
+		segments = append(segments, p.qualifiedIdent())
+	}
+	params := p.eventParams()
+	body := p.codeBlock()
+	return &ast.EventListenerDecl{Segments: segments, Params: params, Body: body,
+		Span_: spanBetween(start, body.Span_)}
+}
+
+func (p *parser) propertyDecl() ast.Decl {
+	decs := p.parseDecorators()
+	fd := p.fieldDecl()
+	fd.Decorators = decs
+	if len(decs) > 0 {
+		fd.Span_ = spanBetween(decs[0].Span_, fd.Span_)
+	}
+	return fd
+}
+
+func (p *parser) fieldDecl() *ast.FieldDecl {
+	start := p.cur().Span
+	d := &ast.FieldDecl{Name: p.qualifiedIdent()}
+	if p.at(lexer.Assign) {
+		p.advance()
+		d.Init = p.fieldValue()
+	} else {
+		dt := p.domainType()
+		d.Type = &dt
+		if p.at(lexer.Assign) {
+			p.advance()
+			d.Init = p.fieldValue()
+		}
+	}
+	end := start
+	if d.Init != nil {
+		end = d.Init.Span()
+	} else if d.Type != nil {
+		end = d.Type.Span_
+	}
+	d.Span_ = spanBetween(start, end)
+	return d
+}
+
+func (p *parser) fieldValue() ast.Expr {
+	if n, ok := p.tryIdentLiteralValue(); ok {
+		return n
+	}
+	return p.operand()
+}
+
+func (p *parser) tryIdentLiteralValue() (ast.Expr, bool) {
+	if n, ok := p.specFollow(func() ast.Expr {
+		dt := p.domainType()
+		if !p.at(lexer.Dot) {
+			p.errorf("expected '.' in identifier literal")
+			return nil
+		}
+		p.advance()
+		name := p.qualifiedIdent()
+		return &ast.IdentLiteralExpr{Type: dt, Name: name,
+			Span_: spanBetween(dt.Span_, p.prevSpan())}
+	}, followFieldVal); ok {
+		return n, true
+	}
+	return p.specFollow(func() ast.Expr {
+		tr := p.typeRule()
+		dt := ast.DomainType{Type: tr, Span_: tr.Span_}
+		if !p.at(lexer.Dot) {
+			p.errorf("expected '.' in identifier literal")
+			return nil
+		}
+		p.advance()
+		name := p.qualifiedIdent()
+		return &ast.IdentLiteralExpr{Type: dt, Name: name,
+			Span_: spanBetween(dt.Span_, p.prevSpan())}
+	}, followFieldVal)
+}

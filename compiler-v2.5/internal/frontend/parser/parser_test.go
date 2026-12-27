@@ -165,3 +165,25 @@ func TestParse_ForClauseAndRange(t *testing.T) {
 		t.Fatalf("range=%+v", c1.Range)
 	}
 }
+
+func TestParse_UnaryPostfixAndSwitchEmpty(t *testing.T) {
+	f := mustParse(t, "unary_postfix", "graph G {\n  func F() bool {\n    return !a.b().Ready\n  }\n}")
+	fn := graphFunc(t, f, 0, 0)
+	ret := fn.Body.Stmts[0].(*ast.ReturnStmt)
+	un, ok := ret.Value.(*ast.UnaryExpr)
+	if !ok || un.Op != ast.OpNot {
+		t.Fatalf("value=%T %+v", ret.Value, ret.Value)
+	}
+	mustParse(t, "switch_empty", "graph G {\n  func F() {\n    switch x {\n    case 1:\n    default:\n    }\n  }\n}")
+}
+
+func TestParse_EventChainSegments(t *testing.T) {
+	f := mustParse(t, "event_chain", "graph G {\n  event A.B.C(x int) {\n  }\n}")
+	ev, ok := f.Graph.Body[0].(*ast.EventListenerDecl)
+	if !ok {
+		t.Fatalf("body[0]=%T", f.Graph.Body[0])
+	}
+	if len(ev.Segments) != 3 || ev.Segments[0] != "A" || ev.Segments[2] != "C" {
+		t.Fatalf("segments=%v", ev.Segments)
+	}
+}

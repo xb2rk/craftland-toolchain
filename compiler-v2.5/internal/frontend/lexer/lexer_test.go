@@ -175,3 +175,60 @@ func TestLex_LineBreaks_CRLF_CR(t *testing.T) {
 		}
 	}
 }
+
+func TestLex_Errors(t *testing.T) {
+	cases := []struct{ name, src string }{
+		{"unterminated_string", "\"abc\nx"},
+		{"unterminated_raw", "`abc"},
+		{"unterminated_block_comment", "a /* comment"},
+		{"invalid_color", "#G0"},
+		{"invalid_utf8", "a\xff b"},
+		{"unterminated_rune", "'a"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			toks, diags := Lex(1, tc.name+".fcg", []byte(tc.src))
+			if len(diags) == 0 {
+				t.Fatalf("expected diagnostics, toks=%v", kinds(toks))
+			}
+			if len(toks) == 0 || toks[len(toks)-1].Kind != EOF {
+				t.Fatalf("stream must still end with EOF, toks=%v", kinds(toks))
+			}
+		})
+	}
+}
+
+func TestLex_BOMAndEscapes(t *testing.T) {
+	src := "\ufeff\"a\\nb\" 'r' `raw\nline` .5 0x1p2i"
+	toks, diags := Lex(1, "bom.fcg", []byte(src))
+	if len(diags) != 0 {
+		t.Fatalf("diags: %+v", diags)
+	}
+	got := kinds(toks)
+	want := []Kind{StringLit, RuneLit, RawStringLit, FloatLit, ImagLit, EOF}
+	if len(got) != len(want) {
+		t.Fatalf("got=%v want=%v texts=%q", got, want, texts(toks))
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("i=%d got=%v want=%v all=%v", i, got[i], want[i], got)
+		}
+	}
+}
+
+func texts(toks []Token) []string {
+	out := make([]string, len(toks))
+	for i, tok := range toks {
+		out[i] = tok.Text
+	}
+	return out
+}
+
+func TestKindStringExhaustive(t *testing.T) {
+	for k := Invalid; k <= ShrEq; k++ {
+		s := k.String()
+		if s == "" || s == "unknown token" {
+			t.Fatalf("kind %d has no String() name", int(k))
+		}
+	}
+}

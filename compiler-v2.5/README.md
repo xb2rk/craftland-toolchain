@@ -13,7 +13,7 @@ Clean rewrite foundation (P3+) for the Craftland compiler.
 - `internal/source` single-read immutable snapshots.
 - `internal/toolchain` immutable generation loading.
 - `internal/dialect` typed descriptor lookup (schema/field/opcode/carrier vocab).
-- `internal/frontend/*` lexer/parser/AST (next phases).
+- `internal/frontend/*` lexer/parser/AST (GRAMMAR §2–§11; parser split by file/decl/stmt/expr/type, AST split by decl/stmt/expr/type).
 - `internal/{sema,ir,lower,emit,assembly,validate}` pure compile phases.
 - `internal/session` orchestration (cache/parallel/incremental seams).
 - `internal/oracle` stock/corpus comparison helpers.
