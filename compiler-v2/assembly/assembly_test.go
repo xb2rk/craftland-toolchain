@@ -76,14 +76,20 @@ func TestManifestMatchesStockMini(t *testing.T) {
 		t.Fatal(err)
 	}
 	prefix := lk.ABI().GraphIDPrefixHex
-	gotBytes, err := emit.BuildManifest(
-		[]string{"./Assets/Lib.fcg", "./Assets/Main.fcg", "./Assets/Uses.fcg"},
-		map[string][]string{
-			"./Assets/Main.fcg": {"./Assets/Lib.fcg", "./Assets/Lib.fcg", "./Assets/Lib.fcg"},
-			"./Assets/Uses.fcg": {"./Assets/Comp.fcc", "./Assets/Alias.fcc", "./Assets/Comp.fcc", "./Assets/Alias.fcc", "./Assets/Comp.fcc", "./Assets/Alias.fcc"},
+	blobID := func(p string) string { return emit.GraphIDFromPath(p, prefix) }
+	gotBytes, err := emit.BuildManifestFull(emit.ManifestInput{
+		Graphs: []string{"./Assets/Lib.fcg", "./Assets/Main.fcg", "./Assets/Uses.fcg"},
+		Rows: map[string]emit.DepRow{
+			"./Assets/Main.fcg": {Scripts: []string{blobID("./Assets/Lib.fcg"), blobID("./Assets/Lib.fcg"), blobID("./Assets/Lib.fcg")}},
+			"./Assets/Uses.fcg": {Scripts: []string{
+				blobID("./Assets/Comp.fcc"), blobID("./Assets/Alias.fcc"),
+				blobID("./Assets/Comp.fcc"), blobID("./Assets/Alias.fcc"),
+				blobID("./Assets/Comp.fcc"), blobID("./Assets/Alias.fcc"),
+			}},
 		},
-		[]string{"StdLibrary"}, prefix,
-	)
+		Modules:   []string{"StdLibrary"},
+		PrefixHex: prefix,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}

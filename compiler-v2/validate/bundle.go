@@ -89,8 +89,13 @@ func ValidateBundle(artifacts []contract.Artifact, lookup *dialect.Lookup) []con
 		return false
 	}
 	for key, row := range man.ScriptDepend {
+		// Keys are graph IDs (in GraphID2Path) or assembly IDs
+		// (header BlobID with a shipped .fccb artifact, stock
+		// assembly rows carry import edges only).
 		if _, ok := man.GraphID2Path[key]; !ok {
-			fail("validate: ScriptDepend keyed by unknown graph " + key)
+			if _, ok := byPath[key+suffix]; !ok {
+				fail("validate: ScriptDepend keyed by unknown graph or assembly " + key)
+			}
 		}
 		for _, target := range row.Scripts {
 			if !resolves(target) {

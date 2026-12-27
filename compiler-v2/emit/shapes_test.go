@@ -220,6 +220,22 @@ func TestEmitEnumIdentLiteralFieldInit(t *testing.T) {
 	}
 }
 
+// Collection reads use the mirror List/Map API callers
+// (ListGetElement / MapGetValue), not the transitional builtin "Get".
+func TestEmitCollectionReadShape(t *testing.T) {
+	blob := emitOne(t, "graph G {\n  func Run(xs List<int>) int {\n    var s int = xs[0]\n    return s\n  }\n}\n")
+	if !strings.Contains(string(blob), "ListGetElement") {
+		t.Fatal("wire missing ListGetElement caller name")
+	}
+	if strings.Contains(string(blob), "Get\"") && strings.Contains(string(blob), "Invoke Get\n") {
+		t.Fatal("wire still uses transitional Invoke Get")
+	}
+	mapBlob := emitOne(t, "graph G {\n  func Run(m Map<string, int>) int {\n    var s int = m[\"k\"]\n    return s\n  }\n}\n")
+	if !strings.Contains(string(mapBlob), "MapGetValue") {
+		t.Fatal("wire missing MapGetValue caller name")
+	}
+}
+
 func collectMessages(data []byte, fn func(fields []wire.RawField)) {
 	fields, err := wire.Decode(data)
 	if err != nil {

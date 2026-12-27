@@ -4,6 +4,8 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"sort"
+	"strconv"
 )
 
 // Manifest mirrors the stock ScriptManifest.json contract (F-M4A-002, IDA
@@ -38,45 +40,57 @@ func GraphIDFromPath(path, prefixHex string) string {
 	return base64.StdEncoding.EncodeToString(out)
 }
 
-// DepItems carries the optional per-graph dependency rows (V1
-// DependencyRow): nil slices encode as JSON null, matching stock for
-// graphs that use none of the item kinds.
-type DepItems struct {
+// DepRow is one final ScriptDepend row, already in wire order:
+// Scripts are final BlobIDs (graph rows carry stock pass-major
+// triples, assembly rows single sorted edges). Nil slices encode as
+// JSON null, matching stock for graphs that use none of the kinds.
+type DepRow struct {
+	Scripts    []string
 	Components []uint64
 	Enums      []uint64
 	Events     []uint64
-	Partial    map[string][]uint64
+	Partial    map[uint64][]uint64
+}
+
+func (r DepRow) empty() bool {
+	return len(r.Scripts) == 0 && len(r.Components) == 0 && len(r.Enums) == 0 &&
+		len(r.Events) == 0 && len(r.Partial) == 0
 }
 
 // ManifestInput is the full deterministic input to BuildManifestFull.
 type ManifestInput struct {
-	Graphs       []string
-	Deps         map[string][]string // display path -> script refs (display paths, tripled by caller passes)
+	Graphs []string
+	Rows   map[string]DepRow // display path -> final row (graphs and assemblies)
+	// Modules are sorted by the builder; nil stays JSON null when empty.
 	Modules      []string
 	PrefixHex    string
-	Items        map[string]DepItems // display path -> items
 	ElementEnums map[string][]string // localType ID -> member value spellings
-	ForceExports map[string][]string
+	// ForceExports lists display paths of static graphs with event
+	// listeners (V1 needsForceExport); encoded as GraphID -> [GraphID].
+	ForceExports []string
 }
 
-// BuildManifestFull emits ScriptManifest.json from the full input.
+// BuildManifestFull emits ScriptManifest.json from final dependency
+// rows derived by DeriveDependencyRows. Rows whose every field is
+// empty are omitted (nil-based presence, V1 bundle.go:518).
 func BuildManifestFull(in ManifestInput) ([]byte, error) {
-	graphs, deps, modules, prefixHex := in.Graphs, in.Deps, in.Modules, in.PrefixHex
 	m := Manifest{
 		ScriptDepend:        map[string]ScriptDepend{},
-		ModuleDepend:        append([]string(nil), modules...),
 		ForceExportScripts:  map[string]json.RawMessage{},
 		GraphID2Path:        map[string]string{},
 		ElementEnumValueIDs: map[string]json.RawMessage{},
 	}
-	if in.ForceExports != nil {
-		for k, v := range in.ForceExports {
-			b, err := json.Marshal(v)
-			if err != nil {
-				return nil, err
-			}
-			m.ForceExportScripts[k] = b
+	if len(in.Modules) > 0 {
+		m.ModuleDepend = append([]string(nil), in.Modules...)
+		sort.Strings(m.ModuleDepend)
+	}
+	for _, path := range in.ForceExports {
+		gid := GraphIDFromPath(path, in.PrefixHex)
+		b, err := json.Marshal([]string{gid})
+		if err != nil {
+			return nil, err
 		}
+		m.ForceExportScripts[gid] = b
 	}
 	for lang, vals := range in.ElementEnums {
 		b, err := json.Marshal(vals)
@@ -85,83 +99,60 @@ func BuildManifestFull(in ManifestInput) ([]byte, error) {
 		}
 		m.ElementEnumValueIDs[lang] = b
 	}
-	for _, path := range graphs {
-		m.GraphID2Path[GraphIDFromPath(path, prefixHex)] = path
+	for _, path := range in.Graphs {
+		m.GraphID2Path[GraphIDFromPath(path, in.PrefixHex)] = path
 	}
-	for path, refs := range deps {
-		id := GraphIDFromPath(path, prefixHex)
-		targets := make([]string, 0, len(refs))
-		for _, ref := range refs {
-			targets = append(targets, GraphIDFromPath(ref, prefixHex))
+	paths := make([]string, 0, len(in.Rows))
+	for path := range in.Rows {
+		paths = append(paths, path)
+	}
+	sort.Strings(paths)
+	for _, path := range paths {
+		row := in.Rows[path]
+		if row.empty() {
+			continue
 		}
-		row := ScriptDepend{
-			Scripts:          targets,
+		sd := ScriptDepend{
+			Scripts:          row.Scripts,
 			ComponentItems:   json.RawMessage("null"),
 			PartialPropItems: map[string]json.RawMessage{},
 			EnumItems:        json.RawMessage("null"),
 			EventItems:       json.RawMessage("null"),
 		}
-		if items, ok := in.Items[path]; ok {
-			if len(items.Components) > 0 {
-				b, err := json.Marshal(items.Components)
-				if err != nil {
-					return nil, err
-				}
-				row.ComponentItems = b
+		if len(row.Components) > 0 {
+			b, err := json.Marshal(row.Components)
+			if err != nil {
+				return nil, err
 			}
-			if len(items.Enums) > 0 {
-				b, err := json.Marshal(items.Enums)
-				if err != nil {
-					return nil, err
-				}
-				row.EnumItems = b
-			}
-			if len(items.Events) > 0 {
-				b, err := json.Marshal(items.Events)
-				if err != nil {
-					return nil, err
-				}
-				row.EventItems = b
-			}
-			for owner, ids := range items.Partial {
-				b, err := json.Marshal(ids)
-				if err != nil {
-					return nil, err
-				}
-				row.PartialPropItems[owner] = b
-			}
+			sd.ComponentItems = b
 		}
-		m.ScriptDepend[id] = row
-	}
-	return json.MarshalIndent(m, "", "  ")
-}
-
-// BuildManifest emits the deterministic ScriptManifest.json bytes from graph
-// references and dependency edges. Graph IDs are derived from display paths.
-func BuildManifest(graphs []string, deps map[string][]string, modules []string, prefixHex string) ([]byte, error) {
-	m := Manifest{
-		ScriptDepend:        map[string]ScriptDepend{},
-		ModuleDepend:        append([]string(nil), modules...),
-		ForceExportScripts:  map[string]json.RawMessage{},
-		GraphID2Path:        map[string]string{},
-		ElementEnumValueIDs: map[string]json.RawMessage{},
-	}
-	for _, path := range graphs {
-		m.GraphID2Path[GraphIDFromPath(path, prefixHex)] = path
-	}
-	for path, refs := range deps {
-		id := GraphIDFromPath(path, prefixHex)
-		targets := make([]string, 0, len(refs))
-		for _, ref := range refs {
-			targets = append(targets, GraphIDFromPath(ref, prefixHex))
+		if len(row.Enums) > 0 {
+			b, err := json.Marshal(row.Enums)
+			if err != nil {
+				return nil, err
+			}
+			sd.EnumItems = b
 		}
-		m.ScriptDepend[id] = ScriptDepend{
-			Scripts:          targets,
-			ComponentItems:   json.RawMessage("null"),
-			PartialPropItems: map[string]json.RawMessage{},
-			EnumItems:        json.RawMessage("null"),
-			EventItems:       json.RawMessage("null"),
+		if len(row.Events) > 0 {
+			b, err := json.Marshal(row.Events)
+			if err != nil {
+				return nil, err
+			}
+			sd.EventItems = b
 		}
+		owners := make([]uint64, 0, len(row.Partial))
+		for owner := range row.Partial {
+			owners = append(owners, owner)
+		}
+		sort.Slice(owners, func(i, j int) bool { return owners[i] < owners[j] })
+		for _, owner := range owners {
+			b, err := json.Marshal(row.Partial[owner])
+			if err != nil {
+				return nil, err
+			}
+			sd.PartialPropItems[strconv.FormatUint(owner, 10)] = b
+		}
+		m.ScriptDepend[GraphIDFromPath(path, in.PrefixHex)] = sd
 	}
 	return json.MarshalIndent(m, "", "  ")
 }

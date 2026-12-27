@@ -105,7 +105,12 @@ func Compile(ctx context.Context, gen *toolchain.Generation, opts Options) (*con
 
 	var artifacts []contract.Artifact
 	var graphPaths []string
-	deps := map[string][]string{}
+	// Dependency derivation inputs, consumed by emit.DeriveDependencyRows
+	// (wire-walk over the blobs emitted below). Imports are single-pass
+	// project refs; graph rows triple them pass-major inside emit.
+	importsByDisplay := map[string][]string{}
+	graphBlobs := map[string][][]byte{}
+	assemblyBlobs := map[string][]byte{}
 	var modules []string
 	// Project stems distinguish shipped scripts (ScriptDepend) from pinned
 	// library headers (ModuleDepend), matching stock manifest semantics.
@@ -122,6 +127,29 @@ func Compile(ctx context.Context, gen *toolchain.Generation, opts Options) (*con
 		display := "./Assets/" + filepath.Base(f.Path)
 		pf := parsed[i]
 		bf := bound[i]
+		// Project/module imports for every file (graph rows and
+		// assembly rows both derive from this single-pass list).
+		for _, d := range pf.Decls {
+			var target string
+			switch v := d.(type) {
+			case *ast.ImportDecl:
+				target = v.Path
+			case *ast.ImportPartDecl:
+				target = v.Path
+			}
+			if target == "" {
+				continue
+			}
+			base := filepath.Base(target)
+			stem := strings.TrimSuffix(base, filepath.Ext(base))
+			if actual, isProject := projectStems[strings.ToLower(stem)]; isProject {
+				// Shipped file's actual spelling (casefold paths,
+				// GRAMMAR §14/OB56 probe: PEER.fcc vs peer.fcc).
+				importsByDisplay[display] = append(importsByDisplay[display], "./Assets/"+actual)
+			} else {
+				modules = append(modules, stem)
+			}
+		}
 		if filepath.Ext(f.Path) == ".fcc" {
 			if !reachable[i] {
 				continue
@@ -132,6 +160,7 @@ func Compile(ctx context.Context, gen *toolchain.Generation, opts Options) (*con
 			}
 			if len(blob) > 0 {
 				artifacts = append(artifacts, contract.Artifact{Kind: contract.ArtifactAssembly, Path: name, Bytes: blob})
+				assemblyBlobs[display] = blob
 			}
 			continue
 		}
@@ -154,98 +183,28 @@ func Compile(ctx context.Context, gen *toolchain.Generation, opts Options) (*con
 		for _, blob := range blobs {
 			id := emit.GraphIDFromPath(display, abi.GraphIDPrefixHex)
 			artifacts = append(artifacts, contract.Artifact{Kind: contract.ArtifactGraph, Path: id, Bytes: blob})
+			graphBlobs[display] = append(graphBlobs[display], blob)
 		}
 		graphPaths = append(graphPaths, display)
-		var projectRefs []string
-		for _, d := range pf.Decls {
-			var target string
-			switch v := d.(type) {
-			case *ast.ImportDecl:
-				target = v.Path
-			case *ast.ImportPartDecl:
-				target = v.Path
-			}
-			if target == "" {
-				continue
-			}
-			base := filepath.Base(target)
-			stem := strings.TrimSuffix(base, filepath.Ext(base))
-			if actual, isProject := projectStems[strings.ToLower(stem)]; isProject {
-				// Use the shipped file's actual spelling (casefold paths,
-				// GRAMMAR §14/OB56 probe: PEE.fcc vs pee.fcc) so the
-				// manifest target resolves.
-				projectRefs = append(projectRefs, "./Assets/"+actual)
-			} else {
-				modules = append(modules, stem)
-			}
-		}
-		// Stock registers project refs in three passes over the
-		// import list (F-M4A-002, mini stock manifest: Comp, Alias,
-		// Comp, Alias, Comp, Alias), not per-import triples.
-		for pass := 0; pass < 3; pass++ {
-			deps[display] = append(deps[display], projectRefs...)
-		}
 	}
 	sort.Strings(graphPaths)
-	sort.Strings(modules)
-	items := map[string]emit.DepItems{}
+	// ElementEnumValueIDs aggregates witnessed element values per
+	// local type across graphs (V1 bundle.go:523-532). Dependency
+	// rows themselves are derived by emit.DeriveDependencyRows
+	// walking the emitted wire; session only translates name-keyed
+	// sema facts to generation IDs (supplements) and collects seeds.
 	elementEnums := map[string][]string{}
+	supplements := map[string]emit.FactsSupplement{}
+	var forceExports []string
 	for i, f := range files {
 		bf := bound[i]
 		if bf == nil {
 			continue
 		}
 		display := "./Assets/" + filepath.Base(f.Path)
-		var dep emit.DepItems
-		for name := range bf.Facts.Components {
-			if ti, ok := bf.Types[name]; ok && ti.ID != 0 {
-				dep.Components = append(dep.Components, ti.ID)
-			}
+		if filepath.Ext(f.Path) == ".fcc" {
+			continue
 		}
-		for name := range bf.Facts.Enums {
-			if ti, ok := bf.Types[name]; ok && ti.ID != 0 {
-				dep.Enums = append(dep.Enums, ti.ID)
-			}
-		}
-		// Witnessed element enums (editor enums in particular) are
-		// ambient: stock records their local type in both EnumItems
-		// and ComponentItems (V1 dependency.go facts collection).
-		for enumName := range bf.Facts.Elements {
-			id := uint64(0)
-			if ti, ok := bf.Types[enumName]; ok {
-				id = ti.ID
-			}
-			if id == 0 {
-				id = ix.EditorTypes[enumName]
-			}
-			if id != 0 {
-				dep.Enums = append(dep.Enums, id)
-				dep.Components = append(dep.Components, id)
-			}
-		}
-		for key, id := range bf.Symbols {
-			if strings.HasPrefix(key, "event\x00") {
-				name := key[strings.LastIndex(key, "\x00")+1:]
-				if bf.Facts.Events[name] {
-					dep.Events = append(dep.Events, id)
-				}
-			}
-		}
-		sort.Slice(dep.Components, func(a, b int) bool { return dep.Components[a] < dep.Components[b] })
-		dep.Components = dedupeSorted(dep.Components)
-		sort.Slice(dep.Enums, func(a, b int) bool { return dep.Enums[a] < dep.Enums[b] })
-		dep.Enums = dedupeSorted(dep.Enums)
-		sort.Slice(dep.Events, func(a, b int) bool { return dep.Events[a] < dep.Events[b] })
-		dep.Events = dedupeSorted(dep.Events)
-		// Stock writes a ScriptDepend row for every graph carrying
-		// dep items, even with no project imports (editor enums are
-		// ambient). Without a row the items would be dropped.
-		if _, hasRow := deps[display]; !hasRow && filepath.Ext(f.Path) != ".fcc" &&
-			(len(dep.Components) > 0 || len(dep.Enums) > 0 || len(dep.Events) > 0 ||
-				len(dep.Partial) > 0 || len(bf.Facts.Elements) > 0) {
-			deps[display] = []string{}
-		}
-		items[display] = dep
 		for enumName, byKey := range bf.Facts.Elements {
 			lt := uint64(0)
 			vals := map[string]bool{}
@@ -263,9 +222,7 @@ func Compile(ctx context.Context, gen *toolchain.Generation, opts Options) (*con
 				}
 			}
 			if lt == 0 {
-				if ti, ok := bf.Types[enumName]; ok {
-					lt = ti.ID
-				}
+				lt = typeIDOfName(bf, ix, enumName)
 			}
 			if lt != 0 {
 				key := fmt.Sprintf("%d", lt)
@@ -284,10 +241,69 @@ func Compile(ctx context.Context, gen *toolchain.Generation, opts Options) (*con
 				elementEnums[key] = list
 			}
 		}
+		supplements[display] = factsSupplementFor(bf, ix, bound)
+		for _, d := range parsed[i].Decls {
+			gd, ok := d.(*ast.GraphDecl)
+			if !ok || !gd.Static {
+				continue
+			}
+			for _, m := range gd.Decls {
+				if _, isEvent := m.(*ast.EventDecl); isEvent {
+					forceExports = append(forceExports, display)
+					break
+				}
+			}
+		}
+	}
+	var seedComp, seedEnum, seedEvent []uint64
+	seedProps := map[uint64]emit.PropSeed{}
+	for _, refs := range ix.Decls {
+		for _, ref := range refs {
+			if ref.Origin != sema.OriginEditorGen {
+				continue
+			}
+			id := ref.ID
+			if id == 0 {
+				id = ix.EditorTypes[ref.Name]
+			}
+			if id == 0 {
+				continue
+			}
+			switch ref.Kind {
+			case sema.DeclComponent:
+				seedComp = append(seedComp, id)
+			case sema.DeclEnum:
+				seedEnum = append(seedEnum, id)
+			case sema.DeclEvent:
+				seedEvent = append(seedEvent, id)
+			}
+		}
+	}
+	for _, pr := range ix.Properties {
+		if pr.Origin != sema.OriginEditorGen || pr.ID == 0 {
+			continue
+		}
+		ownerID := ix.EditorTypes[pr.Owner]
+		if ownerID == 0 {
+			continue
+		}
+		seedProps[pr.ID] = emit.PropSeed{Owner: ownerID, Name: pr.Name}
+	}
+	rows, depDiags := emit.DeriveDependencyRows(emit.DependencyInput{
+		Lookup: gen.Lookup, PrefixHex: abi.GraphIDPrefixHex,
+		GraphBlobs: graphBlobs, AssemblyBlobs: assemblyBlobs,
+		Imports: importsByDisplay, Supplements: supplements,
+		SeedCompPaths: seedComp, SeedEnumPaths: seedEnum, SeedEventPaths: seedEvent, SeedProps: seedProps,
+	})
+	for _, d := range depDiags {
+		_ = c.Add(d)
+	}
+	if len(c.Sorted()) > 0 {
+		return nil, c.Sorted()
 	}
 	manifestBytes, err := emit.BuildManifestFull(emit.ManifestInput{
-		Graphs: graphPaths, Deps: deps, Modules: uniqueStrings(modules),
-		PrefixHex: abi.GraphIDPrefixHex, Items: items, ElementEnums: elementEnums,
+		Graphs: graphPaths, Rows: rows, Modules: uniqueStrings(modules),
+		PrefixHex: abi.GraphIDPrefixHex, ElementEnums: elementEnums, ForceExports: forceExports,
 	})
 	if err != nil {
 		_ = c.Add(contract.Diagnostic{Rule: contract.RuleInternalWireSchema, Severity: contract.SeverityError, Phase: contract.PhaseEmit, Message: err.Error()})
@@ -372,17 +388,71 @@ func reachableProjectFiles(files []source.File, parsed []*ast.File) map[int]bool
 	return reachable
 }
 
-func dedupeSorted(ids []uint64) []uint64 {
-	if len(ids) < 2 {
-		return ids
+// typeIDOfName resolves a generation type ID by name: per-file bound
+// types first, editor symbol IDs second.
+func typeIDOfName(bf *sema.BoundFile, ix *sema.Registry, name string) uint64 {
+	if ti, ok := bf.Types[name]; ok && ti.ID != 0 {
+		return ti.ID
 	}
-	out := ids[:1]
-	for _, id := range ids[1:] {
-		if id != out[len(out)-1] {
-			out = append(out, id)
+	return ix.EditorTypes[name]
+}
+
+// factsSupplementFor translates the name-keyed sema facts of one
+// graph file into the ID-keyed supplement the wire-walk consumes.
+// Element-enum witnesses are ambient: their local type lands in
+// both Enums and Components (stock S011a manifest shape).
+func factsSupplementFor(bf *sema.BoundFile, ix *sema.Registry, all []*sema.BoundFile) emit.FactsSupplement {
+	var sup emit.FactsSupplement
+	for name := range bf.Facts.Enums {
+		if id := typeIDOfName(bf, ix, name); id != 0 {
+			sup.Enums = append(sup.Enums, id)
 		}
 	}
-	return out
+	for name := range bf.Facts.Components {
+		if id := typeIDOfName(bf, ix, name); id != 0 {
+			sup.Components = append(sup.Components, id)
+		}
+	}
+	for enumName := range bf.Facts.Elements {
+		if id := typeIDOfName(bf, ix, enumName); id != 0 {
+			sup.Enums = append(sup.Enums, id)
+			sup.Components = append(sup.Components, id)
+		}
+	}
+	for name := range bf.Facts.Events {
+		for _, key := range sortedSymbolKeys(bf.Symbols) {
+			if strings.HasPrefix(key, "event\x00") && key[strings.LastIndex(key, "\x00")+1:] == name {
+				sup.Events = append(sup.Events, bf.Symbols[key])
+				break
+			}
+		}
+	}
+	for key := range bf.Facts.Properties {
+		owner, _, _ := strings.Cut(key, ".")
+		propID := uint64(0)
+		for _, other := range all {
+			if other == nil {
+				continue
+			}
+			if id, ok := other.Symbols["prop\x00"+key]; ok {
+				propID = id
+				break
+			}
+		}
+		if propID != 0 {
+			sup.Properties = append(sup.Properties, emit.BoundProperty{Owner: typeIDOfName(bf, ix, owner), ID: propID})
+		}
+	}
+	return sup
+}
+
+func sortedSymbolKeys(m map[string]uint64) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
 }
 
 func sourceAssets(m *source.Manager) []source.File {
