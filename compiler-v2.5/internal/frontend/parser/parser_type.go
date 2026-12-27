@@ -104,10 +104,9 @@ func (p *parser) paramsWithOut() []ast.ParamWithOut {
 			if !p.at(lexer.Comma) {
 				break
 			}
+			// No trailing comma in parameter lists (stock probe
+			// 2026-12-27: `)` after comma is a parse error).
 			p.advance()
-			if p.at(lexer.RParen) {
-				break
-			}
 		}
 	}
 	p.expect(lexer.RParen)
@@ -127,9 +126,6 @@ func (p *parser) eventParams() []ast.Param {
 				break
 			}
 			p.advance()
-			if p.at(lexer.RParen) {
-				break
-			}
 		}
 	}
 	p.expect(lexer.RParen)

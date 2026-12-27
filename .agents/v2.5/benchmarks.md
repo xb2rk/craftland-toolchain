@@ -129,6 +129,13 @@ run: `corpus: 900/900 clean, 0 with diagnostics`.
 Coverage after P0 tests: lexer 90.3%, parser 88.4%, contract 96.6%,
 dialect 85.1%, source 83.3%, toolchain 85.7%, session 77.8%.
 
+Phase A (2026-12-27): lexer equiv vs V1 golden 12/12 PASS
+(`TestLexEquivGolden`); stock probes recorded in
+`.agents/v2.5/probes.md` (8 parser decisions changed/kept:
+event-dot limit, param trailing comma, decorator/field EOS,
+switch tuple subject). Parser corpus after tightening:
+900/900 clean (unchanged).
+
 Sema registry real-index builds (2026-12-27, env-gated
 `TestBuildRealIndex`):
 - PVZ: 13,630 symbols / 379 files / 0 diagnostics.

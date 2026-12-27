@@ -85,6 +85,30 @@ spec source). V2 consulted for structure only.
 Deferred explicitly: V1 lowering/emit halves of bind files
 (emit_lower, body_ir lowering, witness/alloc) belong to P6/P7.
 
+## Phase A — foundation hardening (done 2026-12-27)
+
+- [x] Lexer token-stream equiv vs V1 `LexHand`: golden fixtures in
+      `internal/frontend/lexer/testdata/equiv/golden.json`
+      (12 cases, generated from archived V1 then scaffolding
+      removed), canonical comparison in `TestLexEquivGolden`.
+- [x] Stock probes for parser supersets (`.agents/v2.5/probes.md`):
+      event max one dot, no trailing comma in declaration params,
+      decorators/fields/enum members require EOS, switch tuple
+      subjects accepted. Parser tightened/speculative switch
+      subject implemented from probe evidence; corpus still
+      900/900 clean.
+- [x] `NormalizePath` edge table (abs, `//`, `..` clamping).
+- [x] Archguard: ban `map[string][]any` forms; 800-line cap for
+      frontend/sema with ratchet allowlist for the two pre-existing
+      sema files (split in Phase C below).
+- [x] `dialect.Descriptor.Validate()` pure structural rules + tests.
+      Descriptor *data* loading and pin enforcement remain Phase E.
+
+## Phase C debt
+- Split `sema/check.go` (1229) and `sema/registry.go` (1034) below
+  the 800-line cap and remove their archguard ratchet entries
+  when the checker mechanisms in P5.0.4 are ported.
+
 ## Deferred (later phases)
 - EditorGen snapshot semantics beyond header parse (with registry).
 - Diagnostic severity/phase per code from binary `ErrorCodeData`

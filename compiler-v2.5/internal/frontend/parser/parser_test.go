@@ -64,14 +64,14 @@ func TestParse_GraphMinimal(t *testing.T) {
 
 var validPrograms = []struct{ name, src string }{
 	{"static_graph", "static graph BigNumberLibrary {\n}"},
-	{"decorator_graph", "[platform_client] graph Client {\n}"},
+	{"decorator_graph", "[platform_client]\ngraph Client {\n}"},
 	{"graph_fields", "graph G {\n  _K string = \"v\"\n  _L List<entity<Entity>> = nil\n  _N int = 22\n  c Color = Color.Red\n}"},
 	{"header_define", "define MyType: int\ndefine Plain\n"},
 	{"header_funcpoint", "define Callback: func(player entity<Player>)\ndefine Predicate: func(x int) bool\n"},
 	{"header_alias", "alias NumberLike = int | float\nalias E = entity<Player> & Transform\n"},
-	{"header_enum", "[element int] enum ScoreType {\n  SUCCESS = 0\n  UnknownError = -1\n}\n"},
-	{"header_tuple", "tuple BigNumber {\n  blocks List<int> = List<int>{0}\n  decimalPos int = 0\n  isNegative bool = false\n}\ntuple S { position Vector3  yaw float }\n"},
-	{"header_component", "[bridging] component Bridge {\n  x int\n}\ncomponent Monster {\n  HP int\n  [readonly] HostTeam entity<Team>\n}\n"},
+	{"header_enum", "[element int]\nenum ScoreType {\n  SUCCESS = 0\n  UnknownError = -1\n}\n"},
+	{"header_tuple", "tuple BigNumber {\n  blocks List<int> = List<int>{0}\n  decimalPos int = 0\n  isNegative bool = false\n}\ntuple S {\n  position Vector3\n  yaw float\n}\n"},
+	{"header_component", "[bridging]\ncomponent Bridge {\n  x int\n}\ncomponent Monster {\n  HP int\n  [readonly]\n  HostTeam entity<Team>\n}\n"},
 	{"header_func_event", "func ClampScore(score int) int\nevent NiceReady(count int)\n"},
 	{"header_declare_graph", "declare static graph G {\n  Prop int\n  func DoWork(x int) bool\n}\n"},
 	{"imports_lib", "import \"List.fcc\" as List\ngraph G {\n}"},
@@ -85,6 +85,7 @@ var validPrograms = []struct{ name, src string }{
 	{"control_if", "graph G {\n  func F() int {\n    if a > 0 {\n      return 1\n    } else if a < 0 {\n      return -1\n    } else {\n      return 0\n    }\n  }\n}"},
 	{"control_while_for", "graph G {\n  func F() {\n    var i int = 0\n    while i < 10 {\n      i = i + 1\n      if i == 5 {\n        break\n      }\n      continue\n    }\n    for idx = 0, 10 {\n    }\n    for j = 0, 10, 2 {\n    }\n    for (k2 = 0, 3) {\n    }\n    for key, item in items {\n    }\n    for playerUID, _ in Pending {\n    }\n    for (key2, val2 in items) {\n    }\n  }\n}"},
 	{"control_switch", "graph G {\n  func F() {\n    switch value {\n    case 1:\n      Foo()\n    case 2:\n      Bar()\n    default:\n      Baz()\n    }\n  }\n}"},
+	{"switch_tuple_subject", "graph G {\n  func F() {\n    switch Point{x = 1} {\n    case 1:\n    }\n  }\n}"},
 	{"expr_unary_cast_typeof", "graph G {\n  func F() {\n    var a int = -1\n    var b bool = !flag && ~mask == 0\n    var c int = (x + y) as int\n    var d bool = typeof(int)\n    var e int = +z\n  }\n}"},
 	{"expr_generic_postfix", "graph G {\n  func F() {\n    var p float = thisEntity<Transform>.Position\n    var q int = player<Player>.Score\n  }\n}"},
 	{"composites", "graph G {\n  func F() {\n    var v Vector3 = Vector3{1, 2, 3}\n    var l List<int> = List<int>{1, 2}\n    var m Map<string, int> = Map<string, int>{\"a\": 1}\n    var bare = {1, 2}\n    var bareMap = {\"k\": 9}\n    var st Point = Point{x = 1, y = 2}\n    var st2 Mod.Point = Mod.Point{x = 1}\n    var ls = LocString{\"key\", {a, b}}\n    var ls2 = LocString{\"k2\", List<string>{}}\n    var nested Map<object, object> = Map<object, object>{\"seed\": List<object>{1}}\n    var empty Map<string, int> = {}\n    var col Color = #FF00FF\n  }\n}"},
@@ -109,6 +110,10 @@ var invalidPrograms = []struct{ name, src string }{
 	{"for_c_style_semicolons", "graph G {\n  func F() {\n    for i = 0; i < 3; i++ {\n    }\n  }\n}"},
 	{"bare_expr_stmt", "graph G {\n  func F() {\n    1 + 2\n  }\n}"},
 	{"unterminated_string", "graph G {\n  func F() {\n    var s string = \"abc\n  }\n}"},
+	{"params_trailing_comma", "graph G {\n  func F(a int,) {\n  }\n}\n"},
+	{"anon_params_trailing_comma", "graph G {\n  func F() {\n    var cb = func(x int,) int {\n      return x\n    }\n  }\n}\n"},
+	{"tuple_same_line_fields", "tuple T { x int y int }\n"},
+	{"decorator_same_line_graph", "[platform_client] graph G {\n}\n"},
 }
 
 func TestParse_InvalidPrograms(t *testing.T) {
@@ -203,12 +208,15 @@ func TestParse_DeepNestingGuarded(t *testing.T) {
 }
 
 func TestParse_EventChainSegments(t *testing.T) {
-	f := mustParse(t, "event_chain", "graph G {\n  event A.B.C(x int) {\n  }\n}")
+	// Stock accepts at most one dot in an event listener name
+	// (probe 2026-12-27); three segments are a parse error.
+	f := mustParse(t, "event_two_seg", "graph G {\n  event A.B(x int) {\n  }\n}")
 	ev, ok := f.Graph.Body[0].(*ast.EventListenerDecl)
 	if !ok {
 		t.Fatalf("body[0]=%T", f.Graph.Body[0])
 	}
-	if len(ev.Segments) != 3 || ev.Segments[0] != "A" || ev.Segments[2] != "C" {
+	if len(ev.Segments) != 2 || ev.Segments[0] != "A" || ev.Segments[1] != "B" {
 		t.Fatalf("segments=%v", ev.Segments)
 	}
+	mustFail(t, "event_three_seg", "graph G {\n  event A.B.C(x int) {\n  }\n}")
 }

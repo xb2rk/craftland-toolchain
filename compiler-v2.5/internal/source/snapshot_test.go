@@ -26,6 +26,11 @@ func TestNormalizePath(t *testing.T) {
 		{"./a/../b.fcg", "b.fcg"},
 		{"", ""},
 		{".", ""},
+		{"/abs.fcg", "abs.fcg"},
+		{"a//b.fcg", "a/b.fcg"},
+		{"a/b/../../c.fcg", "c.fcg"},
+		{"../x.fcg", "x.fcg"},
+		{`a\b\c.fcg`, "a/b/c.fcg"},
 	}
 	for _, tt := range tests {
 		if got := NormalizePath(tt.in); got != tt.want {

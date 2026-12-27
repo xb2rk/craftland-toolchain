@@ -352,13 +352,21 @@ func (p *parser) whileStmt() ast.Stmt {
 
 func (p *parser) switchStmt() ast.Stmt {
 	start := p.expect(lexer.KwSwitch).Span
-	// The subject head ends at the block '{' (V1 head-retry rationale):
-	// disallow a tuple-literal prefix so `switch value {` does not eat
-	// the block as `value{...}`. Nested contexts re-enable tuples.
-	p.noTuplePrefix = true
+	// Subject ambiguity (`switch Point{...} {` vs `switch value {`):
+	// try the tuple-literal reading first (stock accepts tuple
+	// subjects, probe 2026-12-27); if it does not parse cleanly to
+	// the block '{', rewind and parse with tuple prefixes disallowed
+	// so the block is not eaten as `value{...}` (V1 head-retry).
+	c := p.save()
 	subject := p.expressionStmt()
-	p.noTuplePrefix = false
 	p.expect(lexer.LBrace)
+	if !p.checkpointClean(c) {
+		p.restore(c)
+		p.noTuplePrefix = true
+		subject = p.expressionStmt()
+		p.noTuplePrefix = false
+		p.expect(lexer.LBrace)
+	}
 	s := &ast.SwitchStmt{Subject: subject}
 	for !p.at(lexer.RBrace) && !p.at(lexer.EOF) {
 		if p.atAny(lexer.Semi, lexer.EOS) {

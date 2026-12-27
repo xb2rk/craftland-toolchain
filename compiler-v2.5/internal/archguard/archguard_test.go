@@ -30,8 +30,10 @@ func TestNoStringAnyMaps(t *testing.T) {
 			return err
 		}
 		s := string(b)
-		if strings.Contains(s, "map[string]any") || strings.Contains(s, "map[string]interface{}") {
-			t.Errorf("%s: forbidden stringly any-map", rel(root, path))
+		for _, banned := range []string{"map[string]any", "map[string]interface{}", "map[string][]any", "map[string][]interface{}"} {
+			if strings.Contains(s, banned) {
+				t.Errorf("%s: forbidden stringly any-map (%s)", rel(root, path), banned)
+			}
 		}
 		return nil
 	})
@@ -74,6 +76,42 @@ func TestCorePackagesNoDirectIO(t *testing.T) {
 					t.Errorf("%s: forbidden call %s in pure core package", rel(root, path), call)
 				}
 			}
+		}
+	}
+}
+
+// TestFrontendSemaFileSizes guards the Phase-A split discipline:
+// no single file in frontend/sema may grow back into a monolith.
+// The two sema files predating this guard are ratcheted at their
+// current sizes (split scheduled in PLAN-P5 Phase C); they must
+// not grow, and the entry is removed when the split lands.
+func TestFrontendSemaFileSizes(t *testing.T) {
+	const maxLines = 800
+	ratchet := map[string]int{
+		"internal/sema/check.go":    1229,
+		"internal/sema/registry.go": 1034,
+	}
+	root := moduleRoot(t)
+	for _, sub := range []string{"internal/frontend", "internal/sema"} {
+		err := filepath.WalkDir(filepath.Join(root, filepath.FromSlash(sub)), func(path string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+				return err
+			}
+			b, err := os.ReadFile(path)
+			if err != nil {
+				return err
+			}
+			limit := maxLines
+			if r, ok := ratchet[rel(root, path)]; ok {
+				limit = r
+			}
+			if lines := strings.Count(string(b), "\n"); lines > limit {
+				t.Errorf("%s: %d lines exceeds %d-line limit; split the file", rel(root, path), lines, limit)
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
 		}
 	}
 }

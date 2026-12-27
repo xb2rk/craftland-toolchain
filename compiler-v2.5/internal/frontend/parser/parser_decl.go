@@ -46,7 +46,7 @@ func (p *parser) graphElementList() []ast.Decl {
 			elem = p.propertyDecl()
 		}
 		elems = append(elems, elem)
-		p.eosSoft()
+		p.eos()
 		if p.pos == before {
 			p.advance()
 		}
@@ -233,7 +233,7 @@ func (p *parser) enumStmtDecl() ast.EnumMember {
 		p.advance()
 		m.Value = p.basicLit()
 	}
-	p.eosSoft()
+	p.eos()
 	m.Span_ = spanBetween(start, p.prevSpan())
 	return m
 }
@@ -251,7 +251,7 @@ func (p *parser) defineTuple() ast.Decl {
 	for !p.at(lexer.RBrace) && !p.at(lexer.EOF) {
 		before := p.pos
 		d.Fields = append(d.Fields, *p.fieldDecl())
-		p.eosSoft()
+		p.eos()
 		if p.pos == before {
 			p.advance()
 		}
@@ -281,7 +281,7 @@ func (p *parser) defineComponent() ast.Decl {
 		fd := p.fieldDecl()
 		fd.Decorators = fdecs
 		d.Fields = append(d.Fields, *fd)
-		p.eosSoft()
+		p.eos()
 		if p.pos == before {
 			p.advance()
 		}
@@ -339,7 +339,7 @@ func (p *parser) defineDeclareGraph() ast.Decl {
 			m = p.declareProp()
 		}
 		d.Body = append(d.Body, m)
-		p.eosSoft()
+		p.eos()
 		if p.pos == before {
 			p.advance()
 		}
@@ -377,7 +377,7 @@ func (p *parser) parseDecorators() []ast.Decorator {
 	var decs []ast.Decorator
 	for p.at(lexer.LBracket) {
 		decs = append(decs, p.decoratorBody())
-		p.eosSoft()
+		p.eos()
 	}
 	return decs
 }
@@ -440,9 +440,11 @@ func (p *parser) funcDecl() ast.Decl {
 
 func (p *parser) eventListenerDecl() ast.Decl {
 	start := p.expect(lexer.KwEvent).Span
+	// At most one dot (V1 eventListenHeaderDecl; stock probe
+	// 2026-12-27 rejects A.B.C with "expecting '('").
 	var segments []string
 	segments = append(segments, p.qualifiedIdent())
-	for p.at(lexer.Dot) {
+	if p.at(lexer.Dot) {
 		p.advance()
 		segments = append(segments, p.qualifiedIdent())
 	}

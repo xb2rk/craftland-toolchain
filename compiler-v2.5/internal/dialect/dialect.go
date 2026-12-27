@@ -1,6 +1,10 @@
 package dialect
 
-import "craftland/compiler-v2.5/internal/contract"
+import (
+	"fmt"
+
+	"craftland/compiler-v2.5/internal/contract"
+)
 
 // ScalarKind is the typed scalar/carrier vocabulary. Names map to language/ABI
 // concepts; actual stock IDs come from descriptor/catalog data.
@@ -96,6 +100,52 @@ type Descriptor struct {
 	Schemas []SchemaSpec
 	Opcodes []OpcodeSpec
 	Pins    ToolchainPins
+}
+
+// Validate checks structural integrity of the descriptor: no
+// empty or duplicate schema/opcode names, and no duplicate field
+// names or numbers within a schema. It performs no IO and does
+// not consult stock data; pin verification lives in toolchain.
+func (d *Descriptor) Validate() error {
+	if d == nil {
+		return fmt.Errorf("dialect: nil descriptor")
+	}
+	schemas := map[SchemaID]bool{}
+	for _, s := range d.Schemas {
+		if s.Name == "" {
+			return fmt.Errorf("dialect: schema with empty name")
+		}
+		if schemas[s.Name] {
+			return fmt.Errorf("dialect: duplicate schema %q", s.Name)
+		}
+		schemas[s.Name] = true
+		fields := map[FieldName]bool{}
+		numbers := map[uint32]bool{}
+		for _, f := range s.Fields {
+			if f.Name == "" {
+				return fmt.Errorf("dialect: schema %q has field with empty name", s.Name)
+			}
+			if fields[f.Name] {
+				return fmt.Errorf("dialect: schema %q duplicate field %q", s.Name, f.Name)
+			}
+			fields[f.Name] = true
+			if numbers[f.Number] {
+				return fmt.Errorf("dialect: schema %q duplicate field number %d", s.Name, f.Number)
+			}
+			numbers[f.Number] = true
+		}
+	}
+	opcodes := map[OpcodeName]bool{}
+	for _, op := range d.Opcodes {
+		if op.Name == "" {
+			return fmt.Errorf("dialect: opcode with empty name")
+		}
+		if opcodes[op.Name] {
+			return fmt.Errorf("dialect: duplicate opcode %q", op.Name)
+		}
+		opcodes[op.Name] = true
+	}
+	return nil
 }
 
 // Lookup provides typed lookups over a descriptor.

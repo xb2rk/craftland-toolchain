@@ -54,6 +54,27 @@ func TestDescriptorDigest_Deterministic(t *testing.T) {
 	}
 }
 
+func TestDescriptorValidate(t *testing.T) {
+	valid := &Descriptor{Name: "ob56", Schemas: []SchemaSpec{{Name: "S", Fields: []FieldSpec{{Name: "A", Number: 1}, {Name: "B", Number: 2}}}}, Opcodes: []OpcodeSpec{{Name: "Op", Code: 7}}}
+	if err := valid.Validate(); err != nil {
+		t.Fatalf("valid descriptor: %v", err)
+	}
+	bad := map[string]*Descriptor{
+		"nil":          nil,
+		"dup schema":   {Schemas: []SchemaSpec{{Name: "S"}, {Name: "S"}}},
+		"empty schema": {Schemas: []SchemaSpec{{Name: ""}}},
+		"dup field":    {Schemas: []SchemaSpec{{Name: "S", Fields: []FieldSpec{{Name: "A", Number: 1}, {Name: "A", Number: 2}}}}},
+		"dup number":   {Schemas: []SchemaSpec{{Name: "S", Fields: []FieldSpec{{Name: "A", Number: 1}, {Name: "B", Number: 1}}}}},
+		"dup opcode":   {Opcodes: []OpcodeSpec{{Name: "Op", Code: 1}, {Name: "Op", Code: 2}}},
+		"empty opcode": {Opcodes: []OpcodeSpec{{Name: "", Code: 1}}},
+	}
+	for name, d := range bad {
+		if err := d.Validate(); err == nil {
+			t.Fatalf("%s: expected validation error", name)
+		}
+	}
+}
+
 func TestScalarKind_String(t *testing.T) {
 	cases := map[ScalarKind]string{
 		ScalarInt: "int", ScalarFloat: "float", ScalarBool: "bool", ScalarString: "string",

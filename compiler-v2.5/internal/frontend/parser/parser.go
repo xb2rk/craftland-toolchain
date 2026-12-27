@@ -152,17 +152,6 @@ func (p *parser) eos() bool {
 	return false
 }
 
-// eosSoft consumes a terminator when present and is otherwise silent.
-// Used after self-delimiting constructs (decorators, same-line fields)
-// where V1's strict eos counted an error but built the same tree; the
-// bracket/field boundary itself is the separator (GRAMMAR §4.5/§5
-// same-line field examples).
-func (p *parser) eosSoft() {
-	if p.atAny(lexer.Semi, lexer.EOS, lexer.EOF) {
-		p.advance()
-	}
-}
-
 // --- follow sets (V1 follow* equivalents, typed) ---
 
 var (
