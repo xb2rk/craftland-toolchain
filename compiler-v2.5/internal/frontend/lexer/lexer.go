@@ -419,6 +419,17 @@ func (l *Lexer) scanDigits() {
 	}
 }
 
+// advanceRune consumes one rune, counting one column (V1 advance
+// semantics: columns count runes, not bytes).
+func (l *Lexer) advanceRune() {
+	_, size := utf8.DecodeRune(l.src[l.i:])
+	if size < 1 {
+		size = 1
+	}
+	l.i += size
+	l.col++
+}
+
 func (l *Lexer) lexString(quote byte, kind Kind) {
 	start := l.i
 	startLine, startCol := l.line, l.col
@@ -427,6 +438,13 @@ func (l *Lexer) lexString(quote byte, kind Kind) {
 	for l.i < len(l.src) {
 		ch := l.src[l.i]
 		if isLineBreak(ch) {
+			// Interpreted strings may span lines (V1 interpretedStringLen
+			// accepts any char except an unescaped quote); rune literals
+			// may not (V1 runeLitLen fails at a newline).
+			if kind == StringLit {
+				l.advanceLineBreak()
+				continue
+			}
 			l.errorSpan(l.span(start, l.i, startLine, startCol), "unterminated string literal")
 			return
 		}
@@ -437,8 +455,7 @@ func (l *Lexer) lexString(quote byte, kind Kind) {
 				if isLineBreak(l.src[l.i]) {
 					l.advanceLineBreak()
 				} else {
-					l.i++
-					l.col++
+					l.advanceRune()
 				}
 			}
 			continue
@@ -449,8 +466,7 @@ func (l *Lexer) lexString(quote byte, kind Kind) {
 			l.emitToken(kind, start, l.i, startLine, startCol, string(l.src[start:l.i]))
 			return
 		}
-		l.i++
-		l.col++
+		l.advanceRune()
 	}
 	l.errorSpan(l.span(start, l.i, startLine, startCol), "unterminated string literal")
 }
@@ -470,8 +486,7 @@ func (l *Lexer) lexRawString() {
 		if isLineBreak(l.src[l.i]) {
 			l.advanceLineBreak()
 		} else {
-			l.i++
-			l.col++
+			l.advanceRune()
 		}
 	}
 	l.errorSpan(l.span(start, l.i, startLine, startCol), "unterminated raw string literal")

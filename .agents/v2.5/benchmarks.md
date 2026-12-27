@@ -118,6 +118,14 @@ Initial run was 367/375; all 8 failures shared one rule gap
 (`LocString{..., List<T>{}}` typed list head in `locStrV`, fixed
 generally in parser_expr.go, pinned by a fixture).
 
+fish-it differential (same harness, `Assets` root): initial run
+524/525 — one file used a line break inside an interpreted string
+(`"..."` spanning lines, accepted by V1 `interpretedStringLen`;
+rune literals still reject breaks). Fixed generally in the lexer
+(kind-dependent line-break rule + rune-counted columns), pinned by
+`TestLex_MultilineInterpretedString`. Combined PVZ+fish-it+release
+run: `corpus: 900/900 clean, 0 with diagnostics`.
+
 Coverage after P0 tests: lexer 90.3%, parser 88.4%, contract 96.6%,
 dialect 85.1%, source 83.3%, toolchain 85.7%, session 77.8%.
 

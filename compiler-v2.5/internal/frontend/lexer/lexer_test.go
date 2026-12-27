@@ -184,6 +184,7 @@ func TestLex_Errors(t *testing.T) {
 		{"invalid_color", "#G0"},
 		{"invalid_utf8", "a\xff b"},
 		{"unterminated_rune", "'a"},
+		{"rune_newline", "'a\nb'"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -222,6 +223,25 @@ func texts(toks []Token) []string {
 		out[i] = tok.Text
 	}
 	return out
+}
+
+func TestLex_MultilineInterpretedString(t *testing.T) {
+	// V1 interpretedStringLen accepts line breaks inside "..." (fish-it
+	// corpus); rune literals still reject them (checked in TestLex_Errors).
+	src := "\"line1\nline2 → end\" x"
+	toks, diags := Lex(1, "multi.fcg", []byte(src))
+	if len(diags) != 0 {
+		t.Fatalf("diags: %+v", diags)
+	}
+	got := kinds(toks)
+	want := []Kind{StringLit, Ident, EOF}
+	if len(got) != len(want) {
+		t.Fatalf("got=%v want=%v", got, want)
+	}
+	// Column after the string counts runes: x sits on line 2.
+	if toks[1].Span.StartLine != 2 {
+		t.Fatalf("x span=%+v", toks[1].Span)
+	}
 }
 
 func TestKindStringExhaustive(t *testing.T) {
