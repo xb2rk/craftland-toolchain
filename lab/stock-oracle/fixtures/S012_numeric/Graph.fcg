@@ -1,0 +1,13 @@
+import "StdLibrary.fcc" as StdLibrary
+
+static graph NumericForms {
+  Big int64 = 0
+  F float = 0.0
+
+  func Run() {
+    var a int64 = 9223372036854775807
+    Big = a
+    var b float = 1.5
+    F = b + 2.0
+  }
+}

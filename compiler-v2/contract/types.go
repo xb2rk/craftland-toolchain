@@ -10,7 +10,6 @@ type (
 	SchemaID     uint32
 	Phase        uint8
 	Severity     uint8
-	DiagCode     uint16
 	ArtifactKind uint8
 	Hash256      [32]byte
 )
@@ -32,45 +31,8 @@ const (
 	SeverityWarning
 )
 
-// Diagnostic codes are a closed registry; unregistered codes fail IsKnown.
-const (
-	DiagUnknown DiagCode = iota
-	DiagUnresolvedSymbol
-	DiagInvalidSyntax
-	DiagTypeMismatch
-	DiagMissingImport
-	DiagDuplicateDeclaration
-	DiagUnsupportedFeature
-	DiagWireSchema
-	DiagImportCycle
-)
-
-// IsKnown reports whether the code belongs to the registered code table.
-func (c DiagCode) IsKnown() bool { return c > DiagUnknown && c <= DiagImportCycle }
-
-// String renders a stable symbolic name for diagnostics and tests.
-func (c DiagCode) String() string {
-	switch c {
-	case DiagUnresolvedSymbol:
-		return "unresolved-symbol"
-	case DiagInvalidSyntax:
-		return "invalid-syntax"
-	case DiagTypeMismatch:
-		return "type-mismatch"
-	case DiagMissingImport:
-		return "missing-import"
-	case DiagDuplicateDeclaration:
-		return "duplicate-declaration"
-	case DiagUnsupportedFeature:
-		return "unsupported-feature"
-	case DiagWireSchema:
-		return "wire-schema"
-	case DiagImportCycle:
-		return "import-cycle"
-	default:
-		return "unknown"
-	}
-}
+// Diagnostic rules are a closed registry (see diag_rules.go): stock rules
+// come from the pinned catalog, internal rules cover wire/proof failures.
 
 const (
 	ArtifactAssembly ArtifactKind = iota + 1
@@ -88,7 +50,7 @@ type Span struct {
 // Diagnostic is a structured, assertable compile message with a typed code,
 // phase and source span. It never encodes file/line as text for later parsing.
 type Diagnostic struct {
-	Code     DiagCode
+	Rule     RuleID
 	Severity Severity
 	Phase    Phase
 	Span     Span

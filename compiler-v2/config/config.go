@@ -37,6 +37,7 @@ type Config struct {
 	Workers      int
 	Debug        bool
 	Optimize     bool
+	BuildKind    string // adapter-supplied FCC_BUILD_KIND (preview/editor/publish/build)
 
 	// Combined cache budget across L1/L2/L3 and logs. Zero means "not set"
 	// and is filled by ApplyDefaults; negative values are rejected.

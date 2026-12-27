@@ -1,0 +1,12 @@
+import "StdLibrary.fcc" as StdLibrary
+import "Math.fcc" as Math
+
+static graph VectorForms {
+  func Run(direction float) {
+    var a Vector3 = Vector3{1.0, 2.0, 3.0}
+    var b Vector3 = a + a
+    var c Vector3 = a * direction
+    var x float = a.X
+    var d Vector3 = Math.LerpVector3(a, b, 0.5)
+  }
+}

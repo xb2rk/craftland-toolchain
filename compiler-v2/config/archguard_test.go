@@ -15,24 +15,37 @@ import (
 // allowedEdges locks the package DAG. Only leaf packages have no edges;
 // every new cross-package dependency must amend this table with a reason.
 var allowedEdges = map[string]map[string]bool{
-	"contract":  {},
-	"config":    {},
-	"diag":      {"contract": true},
-	"dialect":   {"contract": true},
-	"grammar":   {},
-	"ast":       {"contract": true},
-	"lexer":     {"contract": true, "diag": true, "grammar": true},
-	"parser":    {"ast": true, "contract": true, "diag": true, "grammar": true, "lexer": true},
-	"resolve":   {"ast": true, "contract": true, "diag": true},
-	"source":    {"contract": true},
-	"toolchain": {"config": true, "contract": true, "dialect": true, "source": true},
-	"testenv":   {},
+	"contract":   {},
+	"config":     {},
+	"diag":       {"contract": true},
+	"dialect":    {"contract": true},
+	"grammar":    {},
+	"builtin":    {},
+	"sema":       {"ast": true, "builtin": true, "contract": true, "diag": true, "dialect": true, "parser": true, "policy": true},
+	"ir":         {},
+	"policy":     {},
+	"ast":        {"contract": true},
+	"lexer":      {"contract": true, "diag": true, "grammar": true},
+	"wire":       {"contract": true, "dialect": true},
+	"emit":       {"contract": true, "dialect": true, "diag": true, "ir": true, "wire": true},
+	"assembly":   {"ast": true, "sema": true, "contract": true, "dialect": true, "diag": true, "emit": true, "wire": true},
+	"blobstore":  {},
+	"session":    {"ast": true, "assembly": true, "sema": true, "blobstore": true, "contract": true, "diag": true, "emit": true, "ir": true, "lower": true, "parser": true, "source": true, "toolchain": true, "validate": true},
+	"studiowrap": {"blobstore": true, "config": true, "contract": true, "session": true, "source": true, "toolchain": true},
+	"validate":   {"contract": true, "dialect": true, "diag": true, "wire": true},
+	"lower":      {"ast": true, "sema": true, "contract": true, "diag": true, "ir": true},
+	"parser":     {"ast": true, "contract": true, "diag": true, "grammar": true, "lexer": true},
+	"source":     {"contract": true},
+	"toolchain":  {"builtin": true, "config": true, "contract": true, "dialect": true, "source": true},
+	"testenv":    {},
 }
 
 // Only these IO boundary packages may touch the filesystem.
 var allowedIOPackages = map[string]bool{
-	"source":    true,
-	"toolchain": true,
+	"source":     true,
+	"toolchain":  true,
+	"blobstore":  true,
+	"studiowrap": true,
 }
 
 var forbiddenOSCalls = map[string]bool{

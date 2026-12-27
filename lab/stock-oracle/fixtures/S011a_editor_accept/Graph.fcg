@@ -1,0 +1,11 @@
+import "StdLibrary.fcc" as StdLibrary
+import "EditorGenLib.fcc" as EditorGenLib
+import Res from "EditorGenLib.fcc"
+
+static graph EditorAccept {
+  func Run() string {
+    var key string = EResKeyPrefab.FxAbyssFrostBody as string
+    var p string = Res.Prefab[EResKeyPrefab.ZombieInfo] as string
+    return p + key
+  }
+}

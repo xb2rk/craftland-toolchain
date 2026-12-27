@@ -24,7 +24,7 @@ func validDescriptor() Descriptor {
 	return Descriptor{
 		ID:               "ob56-1.14.0",
 		CompilerVersion:  "1.14.0",
-		GrammarVersion:   "cc12-antlr4.9.3",
+		GrammarVersion:   "fc-ob56-124rules-huong2",
 		Pins:             ToolchainPins{Compiler: testCompilerHash, Libraries: testCompilerHash, Mirror: testCompilerHash, MetaTypeMap: testCompilerHash},
 		Roles:            []RoleSpec{{Name: "DispatchEvent", Space: RoleEvent, Position: 0}},
 		Opcodes:          []OpcodeEntry{{Name: "Add", Code: 1, Carrier: 1}},

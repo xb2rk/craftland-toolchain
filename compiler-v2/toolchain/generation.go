@@ -3,6 +3,7 @@ package toolchain
 import (
 	"crypto/sha256"
 
+	"craftland/compiler-v2/builtin"
 	"craftland/compiler-v2/contract"
 	"craftland/compiler-v2/dialect"
 	"craftland/compiler-v2/source"
@@ -19,6 +20,7 @@ type Generation struct {
 	Sources           *source.Manager
 	Libraries         []source.File
 	Mirror            []byte
+	Builtins          *builtin.Index // parsed once from Mirror after checkPin
 	MetaTypeMapDigest contract.Hash256
 	DescriptorHash    contract.Hash256
 	RawDigest         contract.Hash256 // audit only; includes volatile EditorGen bytes

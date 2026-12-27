@@ -45,6 +45,10 @@ type Field struct {
 type WireMessage struct {
 	Schema SchemaID
 	Fields []Field
+	// Order optionally pins stock-compatible emission order for fields whose
+	// numeric order differs from the wire order (e.g. VarValue f2 before f1).
+	// Fields not listed are emitted in numeric order afterwards.
+	Order []FieldNo
 }
 
 // Canonical validates and returns a copy with fields sorted stably by number,

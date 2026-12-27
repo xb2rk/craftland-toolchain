@@ -62,3 +62,11 @@ compiler-v2/resolve/ Index + import cycle + symbol refs (đã có Phase 1.2)
 1. **Phase 3.0:** chốt `G-xxx` + `fc.grammar.json` + token/delta survey (không code parser).
 2. **Phase 3.1:** `lab/grammar-oracle` tận dụng ANTLR V1 + stock → `matrix.json` đóng băng.
 3. **Phase 3.2:** implement lexer engine → ast → parser engine/builders → resolve, mỗi slice gate bằng matrix + `-race` + fuzz 30s + bench so baseline. Chưa cài rule = `DiagUnsupportedFeature` kèm `G-xxx` + `DEBT-007`.
+
+## Amendment 2026-12-26 — D-063 / E-061: Hướng 2 thay Option A
+
+Option A (declarative bảng + generic hand-driven engine) đã được xây ở Phase 3.2 (E-060), nhưng sau deep audit toàn bộ V1 + reboot (`.agents/memory/FACTS-REBOOT-AUDIT.md`) chủ repo chốt **Hướng 2**: **explicit hand-written rule-per-function** kiểu V1 (`compiler/internal/parser/{lexer_hand,parser_hand,parser_hand_file}.go`), **không** CST/ANTLR trong production.
+
+- **Giữ nguyên từ design này:** authority `GRAMMAR.md` + `FCGLexer.g4`/`FCGParser.g4` + `ext.ffugclanguage/dist/server_syntax.js` (124/124 rule), bảng `G-001..G-088`, `compiler-v2/grammar/fc.grammar.json` (archguard), oracle test-only `//go:build oracle`, matrix 379/379 → 382/382, luật fail-closed `DiagUnsupportedFeature(G-xxx)`/`DEBT-007`, và luật spec-first.
+- **Thay:** cơ chế thực thi thay bằng 1 hàm/rule + Pratt expression + MODE1/NLSEMI + speculative retry theo follow-set; xóa package Option A trong cùng increment khi slice thay thế xanh gate.
+- **Lý do:** V1 hand parser đã khớp 124 rule khi có differential gate; reboot diff-driven rơi vào ~30 commit vá cục bộ (`.agents/audit/REBOOT-V2-EVIDENCE.md` §4).

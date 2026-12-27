@@ -62,9 +62,10 @@ Cấm hardcode ID/project/graph name để "cho qua parity".
 
 ---
 
-### DEBT-007 — Frontend grammar coverage chưa đầy đủ (thay bằng quy trình spec-first)
+### DEBT-007 — [CLOSED E-063] Frontend grammar coverage chưa đầy đủ (thay bằng quy trình spec-first)
 
-- **Hiện tại:** `compiler-v2/{lexer,parser}` commit `b5d36ca` chỉ phủ tập luật tự đoán; WIP thử nghiệm với 48 `.fcc`/PVZ bị dừng và lưu tại `Temp/opencode/phase3-wip-2026-12-26`. Không dùng WIP này làm nền tảng.
+- **Hiện tại:** đã đóng E-063 — hand lexer/parser Hướng 2 phủ **124/124 rule**, **382/382 accept / 0 mismatch**, differential V1 506 file/probes, không còn allowlist `[G-084]`. Rule chưa cài vẫn fail-closed `DiagUnsupportedFeature(G-xxx)` cho mọi mở rộng sau này.
+- **Lịch sử:** `compiler-v2/{lexer,parser}` commit `b5d36ca` chỉ phủ tập luật tự đoán; WIP thử nghiệm với 48 `.fcc`/PVZ bị dừng và lưu tại `Temp/opencode/phase3-wip-2026-12-26`. Không dùng WIP này làm nền tảng.
 - **Lý do:** plan `PHASE-3-FRONTEND.md` under-specified (không trích `GRAMMAR.md` 1066 dòng, `*.g4`, §11 ambiguity, expected matrix) → rơi vào vòng test→vá; đã archive, thay bằng `PHASE-3.0/3.1/3.2`.
 - **Policy tập trung:** mọi rule chưa cài phát `DiagUnsupportedFeature` kèm **số rule/§ của GRAMMAR.md**, không đoán AST; quyết định nằm trong `.agents/plan/PHASE-3-GRAMMAR-DECISIONS.md` (`G-xxx`).
 - **Test khóa:** `matrix.json` (301 corpus + 48 `.fcc` + 315 PVZ + core/edge tự viết).
@@ -97,3 +98,44 @@ Cấm hardcode ID/project/graph name để "cho qua parity".
 - **Đo E-056:** `config` 84.6%, `contract` 78.3%, `diag` 68.0%, `dialect` 85.7%, `source` 79.0%, `toolchain` 81.6%; không có gate `-cover` ở từng phase.
 - **Policy tập trung:** thêm `go test -cover` ≥95% vào gate mọi phase trong `AGENTS.md` + `PHASE-1.2-HARDENING.md`.
 - **Đóng dự kiến:** Phase 1.2.
+
+### DEBT-012 — [CLOSED E-062] Nợ mở sau deep audit E-061 (plan contradictions + 3 rule chưa có fixture)
+
+- **Hiện tại:** (1) `F-GATE-002` ghi 4 mâu thuẫn tài liệu: E-058 chọn Option A vs D-063 Hướng 2; `G-033` vỡ bảng markdown do `|=|`; `G-040` cast precedence cần khóa bằng `expr_cast.fcg`; `G-008` caller-extension vs V1 `looksLikeGraphFile()` lookahead. (2) `ORACLE_FULL_RULES=1` mới phủ 121/124 rule (thiếu fixture cho `anonFuncDecl`, `decoratorBridgingDecl`, `funcPointModify`). (3) `F-M4A-003` prefix `0xBBAD73E05C3D` không phải byte literal trong stock binary (Ghidra `search_bytes` complete, 0 match) → semantics chưa confirmed. (4) `ScriptRefPasses=3` chỉ suy gián tiếp từ 3 class `HandleImportFileToManifest` + live capture.
+- **Lý do:** deep audit phải ghi đúng trạng thái đúng/sai/không rõ, không tự vá lặng lẽ.
+- **Policy tập trung:** `.agents/memory/FACTS-REBOOT-AUDIT.md` §2–3 + `.agents/plan/PHASE-3-GRAMMAR-DECISIONS.md` (`G-xxx` là law); mọi sửa plan ghi rõ lý do trước khi code (core-rewrite-guard #9).
+- **Test khóa:** `bash lab/grammar-oracle/run.sh` 379/379 + 3 fixture mới → 382/382; `G-033`/`G-040`/`G-008` khóa bằng fixture tương ứng; `CompareManifest` so display path (không phụ thuộc prefix).
+- **Trigger mở lại:** trước slice Hướng 2 đầu tiên (1–4); mục (3)–(4) chỉ mở lại nếu cần byte-identity tên file/manifest.
+- **Đóng E-062:** 4 mâu thuẫn đã sửa trong plan + `GRAMMAR.md`; 3 fixture đã thêm → matrix 382/382, rule coverage 124/124; Option A fail-closed `[G-084]` được test khóa đến khi Hướng 2 thay package.
+
+---
+
+### DEBT-013 — [MỞ LẠI DEBT-005] V2 bind/sema/emit/validate chỉ là skeleton (13–31% V1), chưa parity toàn project
+
+- **Ngày:** 2026-12-27 · **Evidence:** `.agents/audit/V1-V2-DEEP-AUDIT-2026-12-27.md`, `E-069`/`E-070` trong `EVIDENCE.md`.
+- **Hiện tại (số đo trực tiếp):**
+  - V1 `compiler/`: **257 file / 75.175 dòng** (non-test 193 / 64.918). V2 `compiler-v2/`: **89 file / 12.864 dòng** (non-test 65 / 9.826).
+  - `bind` **6.333 / 35 file → 853 / 5 file (13,5%)**; `carrier` **651 + `vector_expr.go` 140 → 0**; `loader` **1.647 (`EditorSnapshot`) → 0**; `emit` **2.302 → 589+116 (31%)**; `validate` **898+131 → 140 (13,5%)**; `studiowrap` **1.730 → 210 (12%)**; `alloc` **655 (topo-order) → `policy` 204 (per-file)**.
+  - Frontend **đạt** 124/124 rule + 382/382 matrix + differential V1 506 → không có nợ ở parser/grammar tổng thể, **trừ** `parser/hand_stmt.go:243-261` bỏ `forClause.Key` (vi phạm `FCGParser.g4:87`).
+  - `mini.stock.{Lib,Main,Uses}.fcg.bin` **3/3 byte-identical** (531/691/281 B), `Session` worker 2/4 cùng bytes; **nhưng** `Session` trên PVZ 329 file phát **19 false positive** (đã giảm từ 69 sau khi thêm `CallableNames`): `unresolved sample`×2, `applied`×1, `PlantDebuffKind`×4, `EResKeyPrefab`×1, `arithmetic … "Vector3" and …`×15. Stock `fccompile.exe 3349e38d…` chấp nhận `Vector3{1,2,3}` + `a + a` + `for i = 0,3,1` (EXIT=0) và `out var applied` → chứng minh 19 diag là lỗi V2, không phải lỗi stock.
+- **Lý do hoãn:** KHÔNG còn lý do để hoãn — đây là **lỗi/chỗ thiếu chặn cutover**, không phải nợ có kiểm soát. `DEBT-005` trước đó đã liệt kê đúng các mục này nhưng bị xếp "defer" trong khi `E-067`/`E-068` báo "DONE / tất cả gate xanh"; nay **mở lại để chuyển thành chặn Phase 7**.
+- **Policy tập trung:** một `SymbolIndex` 4 tầng bất biến (mirror → EditorGen snapshot → `.fcc` headers → `.fcg` callables), một `CarrierRegistry` + `VectorABIs` data-driven từ `dialect.Carriers` + mirror `Math.fcc`, bind 2-pass **không short-circuit giữa chừng**, spec-first `forClause`/`outVarArgExpr`, full-project parity gate (PVZ + 48 `.fcc`) cho **mọi** phase semantic. Không hardcode tên enum/project/file, không `map[string][]any`, không stock-seq bridge (`F-REA-007`).
+- **Test khóa:** `Session` PVZ **0 diagnostic**, `stock.1140` 48/48, mini **3/3 byte-identical**, matrix 382/382 + 124/124, differential 506, `-race`, archguard, bench trước/sau ≤5% regression.
+- **Trigger mở lại / chặn:** chặn **7.5 cutover** tới khi đóng; mở lại nếu bất kỳ corpus/stock diff nào không giải thích được bằng fact REA có Evidence ID + sha256 + verdict.
+- **Đóng dự kiến:** Phase 7 increments B1–B4 (`.agents/plan/PHASE-7-CUTOVER.md` cập nhật sau audit từng file).
+- **Phát hiện bổ sung từ exhaustive 258-file audit** (`.agents/audit/V1-V2-EXHAUSTIVE-FILE-AUDIT.md`):
+  - **Sai wire chắc chắn (không chỉ 19 diag PVZ):** bitwise `&|^<<>>` → `OpArithmetic` (`emit/emit.go:430-446`, `OpBitwiseCommon=117` không dùng); range loop → `ProcessCtlForIndex` (`emit.go:255`, `1020` không dùng); property write → `SetSelfGraphProperty` (`emit.go:267`, V1 `SetReplicationData`); `a[i]` → `CallBuiltin "Get"` (`lower/lower.go:482`); default mọi type → `IntValue(0)` (`emit.go:497-507`); `CallModeStmt`/`OutArgExpr`/`TupleExpr` bị drop (`bind/types.go:366-449,:619`); `emit` chỉ lấy `Graphs[0]` (`emit.go:35-45`); slot field/local đụng nhau (`lower.go:106-119,:161-172`, `emit.go:282-285`); hex/bin/oct literal → 0 (`lower.go:357-370`); compound member mất `Op` (`lower.go:229-236`).
+  - **Data/P0 khác:** `compiler-v2/dialect/data/implicit_enums.json` `"members": {}` so V1 `compiler/internal/dialect/profiles.json` có **1.325** giá trị; `assembly/assembly.go:84-86` phát `TypeComp.Props` unpacked so V1 `KPacked`; `wire/codec.go:56-65` không check `spec.Kind` cho `IntVal`/`BoolVal`; `policy/id.go:133-140` hash collision trả 0 không `Exceeded`; `blobstore/store.go:69-81` `Get` không verify SHA-256 dù doc cam kết; `validate/validate.go` chỉ 1 tầng; **`backend/` canonical parity layer 1.735 dòng V1 = 0 trong V2**.
+  - **Giải mã chênh 55.092 dòng:** **36.373 dòng (66% delta)** là generated ANTLR (V2 cố ý không copy); hand-parser V1 2.649 < V2 3.678; **18.719 dòng còn lại là khoảng cách semantic/infra thật** (bind, carrier, EditorSnapshot, L2 cache, validator, parity, slot runtime).
+- **Nguyên nhân audit trước báo OK (để không lặp):** `.agents/audit/PHASE-4-5-DEEP-AUDIT.md:3-6` chỉ tự soi package V2, `§4`/`§5` đã ghi gap nhưng xếp roadmap; `E-068` dùng parser matrix + mini byte parity làm gate, **không chạy `Session` PVZ**; `E-067` ghi false fact "2 quirk string-offset của stock" (thực ra lỗi decoder của mình, đã sửa ở E-069).
+
+---
+
+### DEBT-014 — Severity/phase per-code trong catalog còn provisional (chưa trích `ErrorCodeData` từ binary bằng REA)
+
+- **Ngày:** 2026-12-27 · **Evidence:** `lab/oracle/ida-severity.md` (E-075, retry ở G4.0 vẫn `auto_analysis_ready=false`).
+- **Hiện tại:** `lab/oracle/catalog.json` có đủ **94** template `[Error_*]` (đã đối chiếu chéo: bản 1.14.1 cho tập mã + template giống hệt) nhưng `severity` mặc định `Error` cho mọi mã và `phase` là heuristic theo họ mã. Chưa loại trừ mã nào thực chất là Warning (khi đó candidate chặn compile trong khi stock chỉ cảnh báo).
+- **Policy tập trung:** một nguồn duy nhất — bảng `ErrorCodeData` (code → template + severity + phase + priority/lockey) trích từ binary bằng IDA khi worker sẵn sàng; cập nhật qua `extract_catalog.py` → `gen_contract_rules.py` (regen tất định), cấm sửa tay.
+- **Test khóa:** 14 mã đã exercised đều live-verify là reject thật qua harness (`-tags parity`); các mã còn lại mang `status: needs-probe` trong catalog.
+- **Trigger mở lại:** trước khi G5/G6 phát các mã chưa exercised ở quy mô lớn (đặc biệt mọi mã có thể là Warning), hoặc khi IDA database warm. Spike lại đúng phạm vi hẹp đã ghi trong `ida-severity.md` (enum descriptor `qword_F61590`, điểm render `fccSymbolDiagnostic.Message` @`0x86cc00`, mẫu điểm phát).
+- **Đóng dự kiến:** trước G5/G6, hoặc chấp nhận rủi ro có ghi nhận của chủ repo.

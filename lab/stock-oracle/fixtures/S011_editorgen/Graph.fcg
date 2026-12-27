@@ -1,0 +1,11 @@
+import "StdLibrary.fcc" as StdLibrary
+import "EditorGenLib.fcc" as EditorGenLib
+
+static graph EditorForms {
+  func Run() int {
+    var t int = Global.GameTimeCount
+    var key string = EResKeyPrefab.FxAbyssFrostBody as string
+    var p string = Res.Prefab.ZombieInfo
+    return t
+  }
+}

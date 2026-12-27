@@ -1,0 +1,7 @@
+graph G {
+  func F() {
+    var f = func(a int) int {
+      return a
+    }
+  }
+}

@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 
+	"craftland/compiler-v2/builtin"
 	"craftland/compiler-v2/config"
 	"craftland/compiler-v2/contract"
 	"craftland/compiler-v2/dialect"
@@ -119,6 +120,10 @@ producer:
 	if err := checkPin("mirror", hashHex(mirror), desc.Pins.Mirror); err != nil {
 		return nil, err
 	}
+	builtins, err := builtin.Parse(mirror)
+	if err != nil {
+		return nil, fmt.Errorf("toolchain: builtin index: %w", err)
+	}
 	metaDigest, err := hashOpenedFile(open, filepath.Join(cfg.ToolchainDir, "UGCMetaTypeMap.bytes"))
 	if err != nil {
 		return nil, fmt.Errorf("toolchain: meta type map: %w", err)
@@ -146,6 +151,7 @@ producer:
 		Sources:           sources,
 		Libraries:         libs,
 		Mirror:            mirror,
+		Builtins:          builtins,
 		MetaTypeMapDigest: toHash256(metaHash),
 		DescriptorHash:    hashBytes(descBytes),
 	}

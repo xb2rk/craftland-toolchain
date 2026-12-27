@@ -1,0 +1,7 @@
+import "StdLibrary.fcc" as StdLibrary
+
+static graph AsyncResultReject {
+  async func Bad() int {
+    return 1
+  }
+}

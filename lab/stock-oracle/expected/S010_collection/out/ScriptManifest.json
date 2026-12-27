@@ -1,0 +1,13 @@
+{
+  "ScriptDepend": {},
+  "ModuleDepend": [
+    "StdLibrary",
+    "List",
+    "Map"
+  ],
+  "ForceExportScripts": {},
+  "GraphID2Path": {
+    "u61z4Fw9QzovbXN5czY0L3RtcC9waGFzZTctc3RvY2stb3JhY2xlL0Fzc2V0cy9HcmFwaC5mY2c=": "C:/msys64/tmp/phase7-stock-oracle/Assets/Graph.fcg"
+  },
+  "ElementEnumValueIDs": {}
+}

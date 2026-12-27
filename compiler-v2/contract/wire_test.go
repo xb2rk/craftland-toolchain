@@ -49,16 +49,19 @@ func TestWireCanonicalRejectsDuplicateFieldAndNilValue(t *testing.T) {
 
 func TestDiagnosticHasTypedCodeAndSpan(t *testing.T) {
 	d := Diagnostic{
-		Code:     DiagUnresolvedSymbol,
+		Rule:     RuleIdentifierUndefined,
 		Severity: SeverityError,
 		Phase:    PhaseBind,
 		Span:     Span{File: FileID(3), Start: 10, End: 19},
 		Message:  "unresolved symbol",
 	}
-	if !d.Code.IsKnown() || d.Phase != PhaseBind || d.Span.File != 3 {
+	if !d.Rule.IsKnown() || d.Phase != PhaseBind || d.Span.File != 3 {
 		t.Fatalf("invalid typed diagnostic: %+v", d)
 	}
-	if DiagCode(9999).IsKnown() {
-		t.Fatal("unknown diagnostic code considered known")
+	if RuleID(9999).IsKnown() {
+		t.Fatal("unknown diagnostic rule considered known")
+	}
+	if d.Rule.StockCode() != "Error_IdentifierUndefined" {
+		t.Fatalf("stock code = %q", d.Rule.StockCode())
 	}
 }

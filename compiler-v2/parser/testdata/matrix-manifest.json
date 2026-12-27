@@ -6,7 +6,7 @@
     "command": "bash lab/grammar-oracle/run.sh",
     "note": "Expected accept/reject + canonical rule inventory hash. Full per-file JSONL is regenerable outside Git; only this manifest is committed."
   },
-  "summary": { "files": 379, "accept": 379, "reject": 0 },
+  "summary": { "files": 382, "accept": 382, "reject": 0, "ruleCoverage": "124/124" },
   "roots": [
     {
       "id": "stock.1140",
@@ -25,9 +25,9 @@
     {
       "id": "compiler-v2.authored",
       "path": "compiler-v2/parser/testdata/matrix",
-      "files": 7,
-      "accept": 7,
-      "oracle_jsonl_sha256": "ef62882533188a6618c4bab7ee652bd95401de19c19c1201f99ccee8beff6462"
+      "files": 10,
+      "accept": 10,
+      "oracle_jsonl_sha256": "2d23f0ab1c881e050375a54c145518507cfeb5e42f4ac7d27d28c29edf11204f"
     }
   ],
   "authored_decisions": {
@@ -37,6 +37,9 @@
     "amb_composite.fcg": "G-078: Map{'a': 1} vs positional List{1,2,3}",
     "decl_all.fcc": "G-012..G-023, G-049, G-051: decorators, component, enum, alias union, define func-point, declare graph",
     "stmt_all.fcg": "G-024..G-038: out var, local decl, self-modify, assign, if/else-if, for bounds/step/range, while, start/wait",
-    "expr_all.fcg": "G-039..G-045, G-082: precedence incl. shift/bitwise, as cast, typeof, unary, thisEntity/globalEntity, out var arg"
+    "expr_all.fcg": "G-039..G-045, G-082: precedence incl. shift/bitwise, as cast, typeof, unary, thisEntity/globalEntity, out var arg",
+    "amb_anonfunc.fcg": "G-031, G-034: anonFuncDecl as var initializer (completes 124/124 rule coverage)",
+    "decl_bridging.fcc": "G-013, G-020: [bridging] decoratorForBridgingDecl on component (completes 124/124 rule coverage)",
+    "stmt_funcpoint.fcg": "G-034: funcPointModify assigns anonFuncDecl to expression (completes 124/124 rule coverage)"
   }
 }

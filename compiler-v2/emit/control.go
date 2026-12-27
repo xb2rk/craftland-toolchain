@@ -1,0 +1,177 @@
+package emit
+
+import (
+	"craftland/compiler-v2/contract"
+	"craftland/compiler-v2/ir"
+)
+
+func (e *emitter) paramValue(v ir.Value) contract.FieldValue {
+	m := contract.WireMessage{Schema: e.schemaID("VarValue")}
+	e.fillVarValue(&m, v)
+	return contract.MsgVal(m)
+}
+
+func (e *emitter) instr(ins ir.Instr, fn ir.Func) contract.WireMessage {
+	m := contract.WireMessage{Schema: e.schemaID("FuncCaller")}
+	var name, opName, span string
+	switch v := ins.(type) {
+	case *ir.ReturnInstr:
+		name, opName, span = "Invoke ProcessCtlReturn", "OpProcessCtlReturn", v.Span
+		if v.Value != nil {
+			m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.paramValue(*v.Value)})
+		} else {
+			m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: contract.MsgVal(contract.WireMessage{Schema: e.schemaID("VarValue")})})
+		}
+	case *ir.LocalDeclInstr:
+		e.localDecls[v.Slot] = v.Span
+		name, opName, span = "Invoke DefLocalVar", "OpDefLocalVar", v.Span
+		// Stock DefLocalVar param sequence: span VarValue, optional init param
+		// (raw empty string for nil), then the local's type-info VarValue
+		// (f17 type ID when the init is not a scalar literal, f16=1 always).
+		m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.strVarValue(v.Span)})
+		if v.Init != nil {
+			if v.Init.Kind == ir.ValueNil {
+				m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: contract.StrVal("")})
+			} else {
+				m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.paramValue(*v.Init)})
+			}
+		}
+		typeInfo := contract.WireMessage{Schema: e.schemaID("VarValue")}
+		if !isScalarLiteral(v.Init) && v.Type != 0 {
+			e.set(&typeInfo, "VarValue", "Int64Value", contract.IntVal(int64(v.Type)))
+		}
+		e.set(&typeInfo, "VarValue", "IsInt64", contract.IntVal(1))
+		typeInfo.Order = []contract.FieldNo{e.no("VarValue", "Int64Value"), e.no("VarValue", "IsInt64")}
+		m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: contract.MsgVal(typeInfo)})
+		e.set(&m, "FuncCaller", "ReturnType", contract.IntVal(int64(e.abi.RetSub)))
+	case *ir.AssignInstr:
+		if fs, isField := e.localDeclSpan(v.Target); isField {
+			name, opName, span = "Invoke SetSelfGraphProperty", "OpSetSelfGraphProperty", v.Span
+			m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.strVarValue(fs)})
+			m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.paramValue(v.Value)})
+			m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.zeroVarValueMsg()})
+		} else {
+			name, opName, span = "Invoke SetLocalVarByIndex", "OpSetLocalVarByIndex", v.Span
+			m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.intVarValue(int64(v.Target))})
+			m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.paramValue(v.Value)})
+			m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.zeroVarValueMsg()})
+			if ds, ok := e.localDecls[v.Target]; ok {
+				m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.strVarValue(ds)})
+			}
+		}
+		e.set(&m, "FuncCaller", "ReturnType", contract.IntVal(int64(e.abi.RetSub)))
+	case *ir.ExprInstr:
+		return e.valueCaller(v.Value, v.Span)
+	case *ir.IfInstr:
+		// Stock shape (V1 control.go lowerBranches): one condition param per
+		// arm (else arm condition is literal true), one CodeBlock body per arm.
+		name, opName, span = "Invoke ProcessCtlIf", "OpProcessCtlIf", v.Span
+		m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.paramValue(v.Cond)})
+		if len(v.Else) > 0 {
+			m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.paramValue(ir.Value{Kind: ir.ValueBool, Bool: true})})
+		}
+		m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "SubCallerData"), Value: contract.MsgVal(e.codeBlockCaller(v.Then, fn))})
+		if len(v.Else) > 0 {
+			m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "SubCallerData"), Value: contract.MsgVal(e.codeBlockCaller(v.Else, fn))})
+		}
+		e.set(&m, "FuncCaller", "ReturnType", contract.IntVal(int64(e.abi.RetSub)))
+	case *ir.WhileInstr:
+		name, opName, span = "Invoke ProcessCtlWhile", "OpProcessCtlWhile", v.Span
+		m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.paramValue(v.Cond)})
+		for _, s := range v.Body {
+			m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "SubCallerData"), Value: contract.MsgVal(e.instr(s, fn))})
+		}
+		e.set(&m, "FuncCaller", "ReturnType", contract.IntVal(int64(e.abi.RetSub)))
+	case *ir.ForInstr:
+		if v.Iter.Kind != ir.ValueNone {
+			name, opName, span = "Invoke ProcessCtlForLoopRange", "OpProcessCtlForRange", v.Span
+			m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.paramValue(v.Iter)})
+		} else {
+			name, opName, span = "Invoke ProcessCtlForIndex", "OpProcessCtlForIndex", v.Span
+			for _, b := range v.Bounds {
+				m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.paramValue(b)})
+			}
+		}
+		for _, s := range v.Body {
+			m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "SubCallerData"), Value: contract.MsgVal(e.instr(s, fn))})
+		}
+		e.set(&m, "FuncCaller", "ReturnType", contract.IntVal(int64(e.abi.RetSub)))
+	case *ir.BreakInstr:
+		name, opName, span = "Invoke ProcessCtlBreak", "OpProcessCtlBreak", v.Span
+	case *ir.ContinueInstr:
+		name, opName, span = "Invoke ProcessCtlContinue", "OpProcessCtlContinue", v.Span
+	case *ir.FieldAssignInstr:
+		name, opName, span = "Invoke SetSelfGraphProperty", "OpSetSelfGraphProperty", v.Span
+		m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.strVarValue(v.Field)})
+		m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.paramValue(v.Value)})
+		m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.zeroVarValueMsg()})
+		e.set(&m, "FuncCaller", "ReturnType", contract.IntVal(int64(e.abi.RetSub)))
+	case *ir.IndexedAssignInstr:
+		// Transitional: pre-G5 lower fell through to slot 0 assignment.
+		value := v.Value
+		if v.Op != 0 {
+			read := ir.Value{Kind: ir.ValueCollectionRead, CollectionRead: &v.Target, Span: v.Span}
+			value = ir.Value{Kind: ir.ValueBinary, Span: v.Span, Binary: &ir.BinaryValue{Op: v.Op, Left: read, Right: v.Value}}
+		}
+		return e.instr(&ir.AssignInstr{InstrBase: ir.NewInstr(ir.InstrAssign), Target: 0, Value: value, Span: v.Span}, fn)
+	default:
+		return m
+	}
+	e.set(&m, "FuncCaller", "ID", contract.StrVal(span))
+	e.set(&m, "FuncCaller", "Name", contract.StrVal(name))
+	e.set(&m, "FuncCaller", "Type", contract.IntVal(e.opcode(opName)))
+	return m
+}
+
+// codeBlockCaller wraps one branch arm body in a CodeBlock caller
+// (V1 control.go:178): Params = empty list VarValue, body as SubCallerData.
+func (e *emitter) codeBlockCaller(body []ir.Instr, fn ir.Func) contract.WireMessage {
+	m := contract.WireMessage{Schema: e.schemaID("FuncCaller")}
+	span := ""
+	if len(body) > 0 {
+		span = e.instrSpan(body[0])
+	}
+	e.set(&m, "FuncCaller", "ID", contract.StrVal(span))
+	e.set(&m, "FuncCaller", "Name", contract.StrVal("CodeBlock"))
+	e.set(&m, "FuncCaller", "Type", contract.IntVal(e.opcode("OpCodeBlock")))
+	emptyList := contract.WireMessage{Schema: e.schemaID("VarValue")}
+	e.set(&emptyList, "VarValue", "IsList", contract.IntVal(1))
+	m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: contract.MsgVal(emptyList)})
+	for _, s := range body {
+		m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "SubCallerData"), Value: contract.MsgVal(e.instr(s, fn))})
+	}
+	return m
+}
+
+func (e *emitter) instrSpan(ins ir.Instr) string {
+	switch v := ins.(type) {
+	case *ir.ReturnInstr:
+		return v.Span
+	case *ir.AssignInstr:
+		return v.Span
+	case *ir.ExprInstr:
+		return v.Span
+	case *ir.LocalDeclInstr:
+		return v.Span
+	case *ir.IfInstr:
+		return v.Span
+	case *ir.WhileInstr:
+		return v.Span
+	case *ir.ForInstr:
+		return v.Span
+	case *ir.BreakInstr:
+		return v.Span
+	case *ir.ContinueInstr:
+		return v.Span
+	case *ir.FieldAssignInstr:
+		return v.Span
+	case *ir.IndexedAssignInstr:
+		return v.Span
+	}
+	return ""
+}
+
+func (e *emitter) localDeclSpan(slot ir.SlotID) (string, bool) {
+	fs, ok := e.fieldSlots[slot]
+	return fs, ok
+}

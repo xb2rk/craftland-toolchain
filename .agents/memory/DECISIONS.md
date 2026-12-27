@@ -478,3 +478,11 @@
 - **Bối cảnh:** Yêu cầu coverage ≥95%/package dễ đẩy việc viết test "để đạt số" thay vì test có意图; người dùng quan tâm các case dễ phá và dễ false positive hơn.
 - **Quyết định:** Bỏ gate bắt buộc ≥95% trong `PHASE-1.2-HARDENING.md`, `MASTER-PLAN-V2.md` và mọi phase sau. Thay bằng: test core + edge + false-positive có tên hành vi/invariant rõ, `-race`, parity/bench có số trước-sau. Phase 1.2 đã thi công theo gate này.
 - **Hệ quả:** không đo coverage làm điều kiện pass; vẫn có thể chạy `go test -cover` để tham khảo.
+
+## D-063 - Chốt Hướng 2 (explicit hand-written rule-per-function) sau deep audit + ưu tiên IDA 9.5
+
+- **Ngày:** 2026-12-26
+- **Trạng thái:** Accepted (sửa định hướng so với D-058/E-058 Option A)
+- **Bối cảnh:** Deep audit toàn bộ V1 (74.928 dòng / 376 file), nhánh `origin/feat/compiler-v2-reboot` (11.005 dòng / 87 file), authority `GRAMMAR.md` + `.g4` + `G-001..G-088` + matrix 379/379, và 10 reboot facts bằng IDA 9.5 (`idalib`) + 2 truy vấn Ghidra hẹp (`.agents/memory/FACTS-REBOOT-AUDIT.md`). Reboot chứng minh diff-driven hook/bridge dẫn tới ~30 commit vá cục bộ và copy trực tiếp V1 (`symalloc`, `stock_schema`), không clean-room; đồng thời V1 hand parser đã chứng minh rule-per-function khớp 124 rule khi có differential gate.
+- **Quyết định:** (1) Chọn **Hướng 2**: explicit hand-written rule-per-function kiểu V1 (1 hàm/rule, Pratt expression, MODE1/NLSEMI, speculative retry có follow-set), **không** CST/ANTLR/Option A generic engine; giữ `G-001..G-088`, `fc.grammar.json` 124/124, `matrix-manifest.json` 379/379 làm gate cứng, ANTLR chỉ test-only. (2) Không lấy code/harness/hooks/bridge của reboot; chỉ lấy 10 fact đã adjudicate + quy tắc _diff detects, REA explains_. (3) Mọi fact ghi theo trình tự bày đủ thông tin → xét đúng/sai/không rõ → verdict `CONFIRMED/PARTIAL/UNCLEAR/REJECTED-FOR-OUR-ARCH`, kèm Evidence ID + target sha256 + limitations. (4) Ưu tiên **IDA 9.5** qua REA (`provider_id="ida"`) cho mọi phân tích binary; Ghidra chỉ khi cần `search_bytes` hoặc decompile hàm lớn.
+- **Hệ quả:** phải sửa 4 mâu thuẫn tài liệu `F-GATE-002` (E-058 Option A, G-033 markdown, G-040 cast precedence, G-008 extension vs lookahead) trong plan/ADR **trước** slice code đầu tiên; bổ sung 3 fixture còn thiếu (`anonFuncDecl`, `decoratorBridgingDecl`, `funcPointModify`); không dùng stock-seq bridge vào core (giữ DEBT-001).

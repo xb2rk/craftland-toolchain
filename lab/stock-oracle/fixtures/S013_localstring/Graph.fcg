@@ -1,0 +1,8 @@
+import "StdLibrary.fcc" as StdLibrary
+
+static graph LocStringForms {
+  func Run(name string) {
+    var text string = LocString{"Hello {0}", {name}}
+    LogInfo(text)
+  }
+}

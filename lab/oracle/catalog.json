@@ -1,0 +1,1177 @@
+{
+  "schema": "craftland-stock-catalog-v1",
+  "generatedBy": "lab/oracle/extract_catalog.py (deterministic; re-run must be byte-identical)",
+  "pins": {
+    "stockExeSha256": "3349e38d80fb38ed15418eaa0f4301e2ccd7f912197b767beca06762e1d1108c",
+    "builtinSymbolSha256": "655e0099ad23ad1131ec72f846e4d4797bc2848196a2f93fb40a0acd8e1898ba",
+    "editorGenSymbolSha256": "3469c4fbe9034067c0c5ec0dab883b76816152e631c198d8c1bf371ae8e48d52",
+    "editorGenLibSha256": "67f37b79a7309c616f5fcadff7ab60751681281ac2a7f3cd6aedbf4daa5d0832"
+  },
+  "counts": {
+    "errorCodes": 94,
+    "warnings": 6
+  },
+  "codes": [
+    {
+      "code": "Error_AliasFailedSolve",
+      "template": "Alias expression failed to solve",
+      "placeholders": [],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §4.3/§9.4",
+      "note": "alias RHS không giải được",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_AliasInvalidCoexist",
+      "template": "The minimum alias does not allow or and and to exist at the same time",
+      "placeholders": [],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §4.3/§9.4",
+      "note": "alias trộn | và &",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_ArgsCountMissMatch",
+      "template": "The number of actual parameters and formal parameters does not match, expected %v, actual %v",
+      "placeholders": [
+        "%v",
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §6.1/§8.4",
+      "note": "số đối số lệch signature",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_AsTypeToComponent",
+      "template": "The component type cannot be used as the target type. It is recommended to use entity<%v> instead.",
+      "placeholders": [
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §8.6",
+      "note": "cast đích là component type",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_AsTypeToDiffEnum",
+      "template": "Enumerations of different basic types cannot be operated as: %v",
+      "placeholders": [
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §8.6",
+      "note": "cast khác basic-type enum",
+      "status": "fixture-verified"
+    },
+    {
+      "code": "Error_AsTypeUnknownExp",
+      "template": "As expression not yet supported: %v",
+      "placeholders": [
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §8.6",
+      "note": "as-expression chưa hỗ trợ",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_AssignmentTypeNotMatch",
+      "template": "The assignment type does not match, it's expected to be %v, but it's actually %v",
+      "placeholders": [
+        "%v",
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §7.6 + OB56 V-01",
+      "note": "strict/context conversion",
+      "status": "fixture-verified"
+    },
+    {
+      "code": "Error_AsyncCallFuncWithNotAsync",
+      "template": "A non-async function cannot be declared with an async call.",
+      "placeholders": [],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §7.4/§4.7",
+      "note": "wait/start vào func không async",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_BranchStatementAppendToElse",
+      "template": "No other branch statement can be appended to the Else statement",
+      "placeholders": [],
+      "severity": "Error",
+      "phase": "parse",
+      "triggerRule": "GRAMMAR §7.7",
+      "note": "thêm nhánh sau else",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_BranchStatementStartWithElse",
+      "template": "A branch statement cannot begin with an Else branch",
+      "placeholders": [],
+      "severity": "Error",
+      "phase": "parse",
+      "triggerRule": "GRAMMAR §7.7",
+      "note": "khối bắt đầu bằng else",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_CallFuncByInvalidFuncExp",
+      "template": "When calling a function, the function is not a valid function pointer:%v",
+      "placeholders": [
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §8.4/§9.3",
+      "note": "gọi qua biểu thức không phải func-point",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_CallMemberNotStatic",
+      "template": "Direct calls to member of non-static scripts are not allowed: %v:%v",
+      "placeholders": [
+        "%v",
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §5/§8.2",
+      "note": "gọi member của script không static",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_CallNonClientMetaWithClient",
+      "template": "Cannot access a server-only API, event or property from a client script: %v",
+      "placeholders": [
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §4.1",
+      "note": "client script dùng server-only meta",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_CallNonServerMetaWithServer",
+      "template": "Cannot access a client-only API, event or property from a server script: %v",
+      "placeholders": [
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §4.1",
+      "note": "server script dùng client-only meta",
+      "status": "fixture-verified"
+    },
+    {
+      "code": "Error_CallUndefAPI",
+      "template": "Cannot call undefined built-in API:%v, it is speculated that the package that may need to be imported: %v",
+      "placeholders": [
+        "%v",
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §3.3 + OB56 V-04/V-05",
+      "note": "gọi builtin chưa import",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_CallUndefEvent",
+      "template": "Cannot call undefined Event:%v",
+      "placeholders": [
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §4.8 + OB56 §3.1",
+      "note": "gọi event chưa khai báo",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_ClientAndServerScriptRef",
+      "template": "Client scripts and server scripts cannot call each other.",
+      "placeholders": [],
+      "severity": "Error",
+      "phase": "source",
+      "triggerRule": "GRAMMAR §4.1",
+      "note": "client/server script gọi lẫn nhau",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_CompileSyntaxError",
+      "template": "Compile Syntax error!",
+      "placeholders": [],
+      "severity": "Error",
+      "phase": "parse",
+      "triggerRule": "GRAMMAR §13 sourceFile",
+      "note": "lỗi cú pháp",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_DefaultParamValueNotConst",
+      "template": "Default parameter value must be a constant basic literal: %v",
+      "placeholders": [
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §6.2",
+      "note": "default param không phải hằng",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_DefaultValueOnOutParam",
+      "template": "Out parameter '%v' cannot have a default valueMapIter.",
+      "placeholders": [
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §6.2/§6.5",
+      "note": "out param có default",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_DomainPassedAsValue",
+      "template": "Domain cannot be passed as a value: %v",
+      "placeholders": [
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §9.1 domainType",
+      "note": "domain đứng ở vị trí value",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_DotAccessError",
+      "template": "Access error: '.' member accessor cannot access non-instance objects: %v",
+      "placeholders": [
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §8.2",
+      "note": "'.' trên đối tượng không instance",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_DuplicateIdentifier",
+      "template": "There is a duplicate identifier defined: %v",
+      "placeholders": [
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §4/§5",
+      "note": "khai báo trùng trong cùng scope",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_EnumElementTypeMismatch",
+      "template": "The element types in the enumeration(%v) are not uniform, expected to be %v, actually %v",
+      "placeholders": [
+        "%v",
+        "%v",
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §4.4",
+      "note": "element enum không đồng nhất carrier",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_EnumTypeNotDefine",
+      "template": "The target enum type is undefined when trying to access an enum value: (%v)",
+      "placeholders": [
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §4.4",
+      "note": "enum chưa khai báo khi truy cập member",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_FilePathNotExist",
+      "template": "The file path does not exist:%v",
+      "placeholders": [
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "source",
+      "triggerRule": "GRAMMAR §3.3",
+      "note": "đường dẫn import không tồn tại",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_ForLoopStepValueOmitted",
+      "template": "In the for loop, the step value cannot be omitted when the start-stop boundary value is not constant",
+      "placeholders": [],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §7.8",
+      "note": "for-index thiếu step khi biên không hằng",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_FuncDefMissAsync",
+      "template": "A function with an asynchronous process must be declared as async: %v",
+      "placeholders": [
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §4.7",
+      "note": "hàm có tiến trình async nhưng thiếu async",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_GenericMissTypeDecl",
+      "template": "Generics %v are missing forward type constraint declarations",
+      "placeholders": [
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §9.2",
+      "note": "thiếu forward type constraint cho generic",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_GenericMissmatch",
+      "template": "Generic constraint mismatch, expected <%v>, actual <%v>",
+      "placeholders": [
+        "%v",
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §9.2 + OB56 V-01",
+      "note": "strict generic identity",
+      "status": "fixture-verified"
+    },
+    {
+      "code": "Error_IdentifierAmbiguous",
+      "template": "Ambiguous identifier '%v' found in multiple packages:[%v], please use package alias to distinguish it, like '%v'",
+      "placeholders": [
+        "%v",
+        "%v",
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "OB56 V-05",
+      "note": "bare name trùng ở nhiều package",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_IdentifierRedefinition",
+      "template": "Identifier redefinition:%v",
+      "placeholders": [
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §4/§5",
+      "note": "định nghĩa lại identifier",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_IdentifierUndefined",
+      "template": "The identifier is undefined:'%v'",
+      "placeholders": [
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §8.2 + OB56 V-04",
+      "note": "identifier chưa khai báo",
+      "status": "fixture-verified"
+    },
+    {
+      "code": "Error_IdentifierUndefinedInDomain",
+      "template": "The identifier is undefined:'%v' in %v '%v'",
+      "placeholders": [
+        "%v",
+        "%v",
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §9.1 + OB56 V-04",
+      "note": "member chưa khai báo trong domain",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_InvalidIdentifier",
+      "template": "Invalid identifier: %v, cannot contain special characters",
+      "placeholders": [
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "parse",
+      "triggerRule": "GRAMMAR §2.7",
+      "note": "identifier chứa ký tự đặc biệt",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_InvalidSymbolFile",
+      "template": "The symbol file parsing failed: %v",
+      "placeholders": [
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "source",
+      "triggerRule": "OB56 §3.4",
+      "note": "symbol file (EditorGen/Builtin) hỏng",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_MisplacedBreak",
+      "template": "Break should be used in for/while statementsUGCDebugSettingData.",
+      "placeholders": [],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §7.2",
+      "note": "break ngoài vòng lặp",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_MisplacedContinue",
+      "template": "Continue should be used in for/while statementsbytes.",
+      "placeholders": [],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §7.2",
+      "note": "continue ngoài vòng lặp",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_MissingReturn",
+      "template": "Missing return statement in function: %v",
+      "placeholders": [
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §7.1/§6.4",
+      "note": "thiếu return statement",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_ModifyScriptEvent",
+      "template": "Event defined by scripts cannot be modified: %v",
+      "placeholders": [
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §4.8",
+      "note": "sửa event do script định nghĩa",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_ModifyScriptFunc",
+      "template": "Functions defined by scripts cannot be modified: %v",
+      "placeholders": [
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §4.7",
+      "note": "sửa func do script định nghĩa",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_MustReturnValue",
+      "template": "Function with a return type must return a value: %v",
+      "placeholders": [
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §6.4/§7.1",
+      "note": "func có result nhưng không return value",
+      "status": "fixture-verified"
+    },
+    {
+      "code": "Error_NoReturnInAsyncFunc",
+      "template": "Don't use return value in the async function: %v, please use out var instead",
+      "placeholders": [
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §4.7",
+      "note": "async func khai báo result / return value",
+      "status": "fixture-verified"
+    },
+    {
+      "code": "Error_NoReturnTypeDeclared",
+      "template": "Cannot return a value from a function with no return type: %v",
+      "placeholders": [
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §6.4",
+      "note": "return value trong func không result",
+      "status": "fixture-verified"
+    },
+    {
+      "code": "Error_NoReturnValueInEvent",
+      "template": "Event listeners cannot return a value: %v",
+      "placeholders": [
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §4.8",
+      "note": "event listener return value",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_NonBoolForLogic",
+      "template": "Expected boolean values but found non-boolean type in logical expression. Fix: Ensure all operands in logical expressions (&&, ||) are boolean",
+      "placeholders": [],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §8.1",
+      "note": "&&/||/! với toán hạng không bool",
+      "status": "fixture-verified"
+    },
+    {
+      "code": "Error_NonNumericForArithmetic",
+      "template": "Arithmetic expressions do not support computations of non-numeric types",
+      "placeholders": [],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §8.1",
+      "note": "số học trên phi-số",
+      "status": "fixture-verified"
+    },
+    {
+      "code": "Error_NonNumericForComparison",
+      "template": "Comparison expressions do not support computations of non-numeric types: %v, %v",
+      "placeholders": [
+        "%v",
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §8.1",
+      "note": "so sánh trên phi-số không thứ tự được",
+      "status": "fixture-verified"
+    },
+    {
+      "code": "Error_NonNumericForLoop",
+      "template": "Non-numeric for loop expressions are not supported",
+      "placeholders": [],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §7.8",
+      "note": "for-index trên phi-số",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_NotAGraph",
+      "template": "Features not yet supported by the compiler:%v, should be a script",
+      "placeholders": [
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §3.1",
+      "note": "đối tượng không phải graph khi cần graph",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_NotAGraphOrComponent",
+      "template": "Features not yet supported by the compiler:%v, should be a script or component",
+      "placeholders": [
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §3.1/§4.6",
+      "note": "đối tượng không phải graph/component",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_NotSupportFeature",
+      "template": "Features not yet supported by the compiler:%v",
+      "placeholders": [
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §0.4/§13",
+      "note": "construct ngoài §13 chưa hỗ trợ",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_OutParamMissAssignment",
+      "template": "The out parameter '%v' must be assigned a value before function returns. Fix: Add an assignment like '%v = value' somewhere in the function body",
+      "placeholders": [
+        "%v",
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §6.3/§11.8",
+      "note": "out param chưa được gán trước return",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_PackageAliasDuplicate",
+      "template": "The package import has a duplicate name, please modify the import alias: %v",
+      "placeholders": [
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "source",
+      "triggerRule": "GRAMMAR §3.3",
+      "note": "trùng import alias",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_PackageCircularRef",
+      "template": "There is a circular reference between %v and %v in the Import file",
+      "placeholders": [
+        "%v",
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "source",
+      "triggerRule": "GRAMMAR §3.3",
+      "note": "import vòng",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_PackageNotExist",
+      "template": "The referenced package does not exist: %v",
+      "placeholders": [
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "source",
+      "triggerRule": "GRAMMAR §3.3",
+      "note": "package không tồn tại",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_ParamIsNotOut",
+      "template": "Parameter '%v' is not an out parameter in '%v', but an out variable '%v' was provided. Provide a value instead",
+      "placeholders": [
+        "%v",
+        "%v",
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §6.5",
+      "note": "truyền out var vào param thường",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_ParamIsOut",
+      "template": "Out parameter '%v' in '%v' expects a new variable declaration with 'out var', but a value was provided. Use 'out var' to declare a new variable",
+      "placeholders": [
+        "%v",
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §6.5",
+      "note": "truyền value vào out param",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_ParsingTheExpression",
+      "template": "An error occurred while parsing the expression: %v",
+      "placeholders": [
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "parse",
+      "triggerRule": "GRAMMAR §13 expression",
+      "note": "lỗi parse biểu thức",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_PartialDuplicate",
+      "template": "Partial definition for '%v' already exists in this file. Each type can only be partialed once per file",
+      "placeholders": [
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §4.2",
+      "note": "partial trùng trong một file",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_PartialTypeNotMatch",
+      "template": "Partial's target type %v does not match the current typereflect.",
+      "placeholders": [
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §4.2",
+      "note": "partial lệch type đích",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_PrecompileSyntaxError",
+      "template": "Precompile Syntax error!",
+      "placeholders": [],
+      "severity": "Error",
+      "phase": "parse",
+      "triggerRule": "GRAMMAR §13 headerFile",
+      "note": "lỗi cú pháp tiền biên dịch",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_PropInitNotConst",
+      "template": "It is not currently supported to initialize a property as a non-constant: %v %v",
+      "placeholders": [
+        "%v",
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §5",
+      "note": "khởi tạo property bằng giá trị không hằng",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_QuaternionLiteralsWithVariable",
+      "template": "Quaternion literals with variables are not supported, please use a constant value or use math API to calculate",
+      "placeholders": [],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §10.1 vectorV",
+      "note": "Quaternion literal chứa biến",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_Readonly",
+      "template": "Read-only content cannot be modified: %v",
+      "placeholders": [
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §4.1/§4.6",
+      "note": "gán vào khai báo readonly",
+      "status": "fixture-verified"
+    },
+    {
+      "code": "Error_RefFcgInFcc",
+      "template": "Reference to fcg files (%v) in fcc files (%v) is not allowed.json: invalid use of ,string struct tag, trying to unmarshal unquoted value into %v",
+      "placeholders": [
+        "%v",
+        "%v",
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "source",
+      "triggerRule": "GRAMMAR §3.2",
+      "note": "fcc tham chiếu fcg",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_RequiredParamAfterDefault",
+      "template": "Required parameter '%v' cannot follow a parameter with a default value",
+      "placeholders": [
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §6.2",
+      "note": "param bắt buộc sau param có default",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_StartValueFuncInvoke",
+      "template": "You cannot call a function with a return value in start mode: %v",
+      "placeholders": [
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §7.4",
+      "note": "start gọi func có return value",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_SwitchDefault",
+      "template": "default must appear at most once and be the last switch label",
+      "placeholders": [],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §1.3 V6",
+      "note": "switch chỉ có token, không có statement (mã dự phòng)",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_SwitchValueRequired",
+      "template": "switch selector and case labels require a value",
+      "placeholders": [],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §1.3 V6",
+      "note": "switch selector/label thiếu value",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_SymbolIdentifierDuplicate",
+      "template": "Duplicate symbol: %v",
+      "placeholders": [
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §4/§5",
+      "note": "trùng symbol từ mirror/EditorGen/project",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_SymbolIdentifierUndefined",
+      "template": "The identifier is undefined:%v, is the symbol missing?",
+      "placeholders": [
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "OB56 §3.1",
+      "note": "thiếu symbol (mirror/EditorGen)",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_TupleCastSourceInvalid",
+      "template": "Tuple cast source type invalid, target tuple %v only accepts object or List<object>, actual %v",
+      "placeholders": [
+        "%v",
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §4.5/§10.1 + OB56 V-03",
+      "note": "tuple cast từ nguồn không object/List<object>",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_TupleFieldDuplicate",
+      "template": "Tuple field is duplicated:'%v' in tuple '%v'",
+      "placeholders": [
+        "%v",
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §4.5",
+      "note": "tuple field trùng",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_TupleFieldTypeMismatch",
+      "template": "Tuple field type mismatch in tuple '%v', field '%v' expected %v, actual %v",
+      "placeholders": [
+        "%v",
+        "%v",
+        "%v",
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §4.5",
+      "note": "tuple field sai kiểu",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_TupleFieldUndefined",
+      "template": "Tuple field is undefined:'%v' in tuple '%v'",
+      "placeholders": [
+        "%v",
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §4.5",
+      "note": "tuple field chưa khai báo",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_TupleTypeUndefined",
+      "template": "Tuple type is undefined:%v",
+      "placeholders": [
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §4.5",
+      "note": "tuple type chưa khai báo",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_TypeUndefined",
+      "template": "The type cannot be used before the type definition:%v",
+      "placeholders": [
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §9 + OB56 V-04",
+      "note": "type dùng trước khai báo",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_UnableDetermineLocalVarType",
+      "template": "Cannot determine type for variable '%v'. Fix: Either specify the type (e.g., 'var x int') or provide an initial value (e.g., 'var x = 5')",
+      "placeholders": [
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §7.5",
+      "note": "var local không suy được kiểu",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_UnableDeterminePropertyType",
+      "template": "Cannot determine type for variable '%v'. Fix: Either specify the type (e.g., 'x int') or provide an initial value (e.g., 'x = 5')",
+      "placeholders": [
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §5",
+      "note": "property không suy được kiểu",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_UncompilableValue",
+      "template": "Uncompilable %v type, did you use a special format? Value: %v",
+      "placeholders": [
+        "%v",
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §10.2 + OB56 V-02",
+      "note": "literal/value không mã hoá được",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_UnknownArithmeticType",
+      "template": "Unknown arithmetic operation type: %v",
+      "placeholders": [
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §8.1",
+      "note": "số học trên carrier chưa biết",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_UnknownAssignmentOpType",
+      "template": "Unknown assignment operation type: %v",
+      "placeholders": [
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §7.6",
+      "note": "compound-assign trên carrier chưa biết",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_UnknownAssignmentTargetType",
+      "template": "The type of assignment target not yet supported by the assignment expression: %v",
+      "placeholders": [
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §7.6",
+      "note": "đích gán chưa hỗ trợ",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_UnknownComparisonType",
+      "template": "Unknown comparison operator type: %v",
+      "placeholders": [
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §8.1",
+      "note": "so sánh trên carrier chưa biết",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_UnknownCompileFailure",
+      "template": "Unknown compile failure",
+      "placeholders": [],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "fallback",
+      "note": "lỗi tổng hợp không phân loại được",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_UnknownFuncCallerType",
+      "template": "Calling functions like this is not currently supported: %v",
+      "placeholders": [
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §8.4",
+      "note": "kiểu caller chưa hỗ trợ",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_UnknownLogicType",
+      "template": "Unknown logic operator type: %v",
+      "placeholders": [
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §8.1",
+      "note": "logic trên carrier chưa biết",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_UnknownVectorArithmeticType",
+      "template": "Unsupported vector operation type, please check operand types and operators: %v",
+      "placeholders": [
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §10.1/§8.1 + OB56 §3.2",
+      "note": "vector arithmetic không hợp lệ",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_UnsupportedDynamicRef",
+      "template": "Unsupported attribute access method, did you miss the component declaration? eg: entityVarName<ComponentType>.",
+      "placeholders": [],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §8.2",
+      "note": "truy cập động không có khai báo component",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_UnsupportedForRangeType",
+      "template": "Unsupported ForRange target type: %v",
+      "placeholders": [
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §7.8",
+      "note": "range trên kiểu không hỗ trợ",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_UserAPIInFCC",
+      "template": "Defining user APIs in fcc is not currently supported:%v",
+      "placeholders": [
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "source",
+      "triggerRule": "GRAMMAR §3.2",
+      "note": "định nghĩa user API trong fcc",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_ValueFuncNonValue",
+      "template": "Function '%v' is declared to return a value but doesn't have a return statement. Add a return statement with appropriate value type",
+      "placeholders": [
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "bind",
+      "triggerRule": "GRAMMAR §6.4/§7.1",
+      "note": "func khai báo return nhưng không return",
+      "status": "needs-probe"
+    },
+    {
+      "code": "Error_VectorParsingError",
+      "template": "Vector parsing error: %v",
+      "placeholders": [
+        "%v"
+      ],
+      "severity": "Error",
+      "phase": "parse",
+      "triggerRule": "GRAMMAR §10.1",
+      "note": "lỗi parse vector literal",
+      "status": "needs-probe"
+    }
+  ],
+  "warnings": [
+    {
+      "template": "Warning: NameSpaceInvoke %v",
+      "severity": "Warning",
+      "phase": "bind",
+      "triggerRule": "needs-probe",
+      "status": "needs-probe"
+    },
+    {
+      "template": "WARNING: %v",
+      "severity": "Warning",
+      "phase": "bind",
+      "triggerRule": "needs-probe",
+      "status": "needs-probe"
+    },
+    {
+      "template": "The variable has a shadow, please confirm whether it meets expectations: %v",
+      "severity": "Warning",
+      "phase": "bind",
+      "triggerRule": "needs-probe",
+      "status": "needs-probe"
+    },
+    {
+      "template": "Deprecated content is used: %v, it is suggested to recommend the implementation instead",
+      "severity": "Warning",
+      "phase": "bind",
+      "triggerRule": "needs-probe",
+      "status": "needs-probe"
+    },
+    {
+      "template": "The content of the preview state is not stable: %v, please use it with caution",
+      "severity": "Warning",
+      "phase": "bind",
+      "triggerRule": "needs-probe",
+      "status": "needs-probe"
+    },
+    {
+      "template": "Cannot compare %v with %v. Ensure one type can be assigned to the other",
+      "severity": "Warning",
+      "phase": "bind",
+      "triggerRule": "needs-probe",
+      "status": "needs-probe"
+    }
+  ]
+}

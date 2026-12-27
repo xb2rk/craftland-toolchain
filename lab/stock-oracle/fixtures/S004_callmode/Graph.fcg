@@ -1,0 +1,11 @@
+import "StdLibrary.fcc" as StdLibrary
+
+static graph CallModes {
+  async func Work() {
+  }
+
+  async func Run() {
+    wait Work()
+    start Work()
+  }
+}

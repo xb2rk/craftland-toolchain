@@ -87,3 +87,9 @@
 - `StringCollection.json` thuộc live editor, không bao giờ đưa vào cache/archive.
 - Stock ID không tất định giữa các lần chạy → chỉ so canonical.
 - Cache epoch mới tách hẳn cache root/version cũ.
+
+## Plan / archive (cập nhật 2026-12-27)
+
+- Plan sống duy nhất: `.agents/plan/PHASE-8-GRAMMAR-FIRST-ROADMAP.md` (G0–G8, GRAMMAR-first) + `.agents/plan/TEST-PLAN.md`. Track B (`asar`) ở `.agents/plan/PHASE-5-TRACK-B.md`.
+- Toàn bộ phase cũ đã vào `.agents/archived/plan/` (index truy vết: `.agents/archived/plan/INDEX.md`) — chỉ đọc, không dùng làm hướng dẫn.
+- Authority ngữ pháp số 1: `project.fc-format/docs/GRAMMAR.md` (xem `AGENTS.md` bảng References). Test unit/package/fixture được phép và bắt buộc; Project Full cấm tới G8 + phép tường minh.

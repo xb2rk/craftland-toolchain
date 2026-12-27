@@ -1,0 +1,12 @@
+import "StdLibrary.fcc" as StdLibrary
+
+static graph BitwiseForms {
+  func Run(a int, b int) int {
+    var c int = a & b
+    var d int = a | b
+    var e int = a ^ b
+    var f int = a << 2
+    var g int = a >> 1
+    return c + d + e + f + g
+  }
+}

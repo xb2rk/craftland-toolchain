@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"craftland/compiler-v2/ast"
 	"craftland/compiler-v2/contract"
 )
 
@@ -32,10 +33,31 @@ func parseFile(t testing.TB, path string) (int, []contract.Diagnostic) {
 }
 
 func TestMatrixAuthoredParsesClean(t *testing.T) {
-	dir := filepath.Join(repoRoot(t), "compiler-v2", "parser", "testdata", "matrix")
+	root := repoRoot(t)
+	dir := filepath.Join(root, "compiler-v2", "parser", "testdata", "matrix")
+	manifestBytes, err := os.ReadFile(filepath.Join(root, "compiler-v2", "parser", "testdata", "matrix-manifest.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var manifest struct {
+		Roots []struct {
+			ID    string `json:"id"`
+			Files int    `json:"files"`
+		} `json:"roots"`
+	}
+	if err := json.Unmarshal(manifestBytes, &manifest); err != nil {
+		t.Fatal(err)
+	}
+	want := -1
+	for _, r := range manifest.Roots {
+		if r.ID == "compiler-v2.authored" {
+			want = r.Files
+			break
+		}
+	}
 	matches, err := filepath.Glob(filepath.Join(dir, "*"))
-	if err != nil || len(matches) != 7 {
-		t.Fatalf("matrix fixtures = %d err %v, want 7", len(matches), err)
+	if err != nil || want < 0 || len(matches) != want {
+		t.Fatalf("matrix fixtures = %d err %v, want %d (from matrix-manifest.json)", len(matches), err, want)
 	}
 	for _, path := range matches {
 		_, diags := parseFile(t, path)
@@ -90,6 +112,33 @@ func TestMatrixAcceptAgainstOracle(t *testing.T) {
 	}
 }
 
+func TestDecoratorsAndModifiersInTypedAST(t *testing.T) {
+	src := []byte(`[platform_server]
+[accept int, float]
+partial enum E {
+  [deprecated] A = 1
+}
+abstract component C {
+  [readonly] X int = 0
+}
+`)
+	f, diags := Parse(src, 1)
+	if len(diags) != 0 || len(f.Decls) != 2 {
+		t.Fatalf("parse failed: diags=%+v decls=%d", diags, len(f.Decls))
+	}
+	enum, ok := f.Decls[0].(*ast.EnumDecl)
+	if !ok || !enum.Partial || len(enum.Decorators) != 2 || len(enum.Decorators[1].Args) != 2 {
+		t.Fatalf("enum decorators/partial lost: %+v", f.Decls[0])
+	}
+	if len(enum.Members) != 1 || len(enum.Members[0].Decorators) != 1 || enum.Members[0].Decorators[0].Name != "deprecated" {
+		t.Fatalf("enum member decorator lost: %+v", enum.Members)
+	}
+	comp, ok := f.Decls[1].(*ast.ComponentDecl)
+	if !ok || !comp.Abstract || len(comp.Fields) != 1 || len(comp.Fields[0].Decorators) != 1 || comp.Fields[0].Decorators[0].Name != "readonly" {
+		t.Fatalf("component/field decorators or abstract lost: %+v", f.Decls[1])
+	}
+}
+
 func TestParserRejectsMalformedWithStructuredSpan(t *testing.T) {
 	for _, src := range []string{"\xEF\xBB\xBFgraph A {}", `var s = "unterminated`, "graph A { func F( { }"} {
 		_, diags := Parse([]byte(src), 9)
@@ -97,7 +146,7 @@ func TestParserRejectsMalformedWithStructuredSpan(t *testing.T) {
 			t.Fatalf("malformed accepted: %q", src)
 		}
 		for _, d := range diags {
-			if !d.Code.IsKnown() || d.Span.File != 9 || d.Span.Start > d.Span.End {
+			if !d.Rule.IsKnown() || d.Span.File != 9 || d.Span.Start > d.Span.End {
 				t.Fatalf("invalid diag: %+v", d)
 			}
 		}

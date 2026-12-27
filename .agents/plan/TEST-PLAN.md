@@ -1,5 +1,7 @@
 # Test Plan — `craftland-toolchain`
 
+> **Cập nhật 2026-12-27:** `go test` unit/package/fixture chạy bình thường và bắt buộc (red-first). **T2/T3 (Project Full) chưa chạy** tới gate G8 trong `PHASE-8-GRAMMAR-FIRST-ROADMAP.md` + phép tường minh của chủ repo — xem `AGENTS.md §Luật test`. Tầng T2 dưới đây là trạng thái đích, không phải lệnh chạy hiện hành.
+
 - **Ngày lập:** 2026-12-17
 - **Mục tiêu:** mọi thay đổi hành vi có test thật, tái lập được, không "upload suông"; compiler mới được chứng minh tương đương stock ở biên output và fail-closed khi lệch.
 - **Nguyên tắc:** T1 luôn xanh trên CI; T2/T3 là gate release/cutover; fixture nhỏ trong Git, corpus/evidence lớn ngoài Git.

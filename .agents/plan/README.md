@@ -1,26 +1,12 @@
 # Plan của `craftland-toolchain`
 
-- **Ngày cập nhật:** 2026-12-26
-- **Plan active duy nhất:** [`MASTER-PLAN-V2.md`](MASTER-PLAN-V2.md) — clean-room big-bang `compiler-v2/` trên branch `feat/compiler-v2`, V1 chạy song song tới cutover.
-- **LUẬT SPEC-FIRST:** trước khi code lexer/parser/bind → `PHASE-3.0-GRAMMAR-SPEC.md` → `PHASE-3.1-ORACLE-MATRIX.md` → mới `PHASE-3.2-IMPLEMENT.md`. Không dùng corpus làm debugger test→vá.
-
-## Các file phase
-
-| File                                                               | Trạng thái                                                                                                       |
-| ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| [`PHASE-0-BOOTSTRAP-BASELINE.md`](PHASE-0-BOOTSTRAP-BASELINE.md)   | Done (E-052)                                                                                                     |
-| [`PHASE-0.5-CACHE-CONTAINMENT.md`](PHASE-0.5-CACHE-CONTAINMENT.md) | Done (E-053: 1.8 GB → 1.1 GB)                                                                                    |
-| [`PHASE-1-TYPED-FOUNDATION.md`](PHASE-1-TYPED-FOUNDATION.md)       | Done (E-054)                                                                                                     |
-| [`PHASE-2-SOURCE-GENERATION.md`](PHASE-2-SOURCE-GENERATION.md)     | Done (E-055: 20.16 ms / 4.19 MB / 1,396 allocs)                                                                  |
-| [`PHASE-1.2-HARDENING.md`](PHASE-1.2-HARDENING.md)                 | **Done** (E-057: Config thuần, Lookup/SchemaSet, source namespace/cap, semantic digest, contract/resolve guards) |
-| [`PHASE-3.0-GRAMMAR-SPEC.md`](PHASE-3.0-GRAMMAR-SPEC.md)           | **Done** (E-058: `G-001..G-085`, 124/124 rule, `fc.grammar.json`, design Option A)                               |
-| [`PHASE-3.1-ORACLE-MATRIX.md`](PHASE-3.1-ORACLE-MATRIX.md)         | **Done** (E-059: oracle tag `oracle`, `matrix-manifest.json` 379/379 accept)                                     |
-| [`PHASE-3.2-IMPLEMENT.md`](PHASE-3.2-IMPLEMENT.md)                 | **Done** (E-060: engine Option A, 379/379 khớp oracle, fuzz 30s)                                                 |
-
-## Lịch sử
-
-`PHASE-3-FRONTEND.md` (under-specified, dẫn đến vòng test→vá) đã bị thay thế bởi bộ 3.0/3.1/3.2; bản cũ lưu tại `Temp/opencode/phase3-wip-2026-12-26/plan/`. `docs/superpowers/plans/2026-12-25-asar-v2.md` thuộc Track B `asar/v2`, độc lập.
+- **Ngày cập nhật:** 2026-12-27
+- **Plan active duy nhất (compiler-v2):** [`PHASE-8-GRAMMAR-FIRST-ROADMAP.md`](PHASE-8-GRAMMAR-FIRST-ROADMAP.md) — GRAMMAR-first, catalog 94 mã, G0–G8. Đọc kèm [`TEST-PLAN.md`](TEST-PLAN.md) (chính sách test T1/T2/T3).
+- **Track B (`asar`) độc lập:** [`PHASE-5-TRACK-B.md`](PHASE-5-TRACK-B.md).
+- **Phase cũ** (Phase 0–4, 7, `MASTER-PLAN*`, …) đã dọn vào [`../archived/plan/`](../archived/plan/INDEX.md) — chỉ tra cứu, không dùng làm hướng dẫn hiện hành.
+- **LUẬT GRAMMAR-first:** mọi luật mới trích `project.fc-format/docs/GRAMMAR.md §` trước; expected matrix sinh từ GRAMMAR, stock chỉ pin diag/bytes. Test unit/package/fixture **bắt buộc**; **Project Full cấm tuyệt đối** tới G8 + phép tường minh (xem `../AGENTS.md §Luật test`).
+- **CẬP NHẬT D-063 / E-061:** Hướng 2 (hand parser rule-per-function) giữ nguyên; `fc.grammar.json` 124/124 + matrix 382/382 vẫn là gate. Bảng `G-001..G-088` ở `../archived/plan/PHASE-3-GRAMMAR-DECISIONS.md` là lịch sử — authority hiện hành là `GRAMMAR.md`.
 
 ## Cách dùng
 
-Đọc `AGENTS.md` → `.agents/HANDOFF.md` → `MASTER-PLAN-V2.md` → `PHASE-*.md` đang làm → `.agents/memory/DEBT.md`. Không lệch thứ tự phase; nếu thực tế buộc lệch, sửa plan trước kèm lý do.
+Đọc `AGENTS.md` → `.agents/HANDOFF.md` → file này → `PHASE-8-GRAMMAR-FIRST-ROADMAP.md` (increment đang làm) → `.agents/memory/DEBT.md`. Không lệch thứ tự increment; nếu thực tế buộc lệch, sửa plan trước kèm lý do.

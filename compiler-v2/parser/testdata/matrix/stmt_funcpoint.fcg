@@ -1,0 +1,7 @@
+graph G {
+  func F() {
+    g.Handler = func() {
+      return
+    }
+  }
+}

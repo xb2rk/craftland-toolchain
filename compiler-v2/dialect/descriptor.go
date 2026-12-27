@@ -84,25 +84,73 @@ type WireSchemaDef struct {
 	FieldCount uint32            `json:"FieldCount"`
 }
 
+// WireFieldSpec pins one protobuf wire field of a stock message schema.
+type WireFieldSpec struct {
+	Schema string `json:"Schema"`
+	Name   string `json:"Name"`
+	No     uint32 `json:"No"`
+	Kind   string `json:"Kind"` // varint | string | message | fixed32 | packed
+}
+
+// ABIPins pins the fixed numeric tags that are neither mirror symbol IDs nor
+// VM opcodes. Sourced from V1 emit/tuple.go:637 and IDA
+// CompileFunctionReturnTypeID @ 0x84bd60 (see FACTS-REBOOT-AUDIT.md).
+type ABIPins struct {
+	RetVoid            uint64 `json:"RetVoid"`
+	RetSub             uint64 `json:"RetSub"`
+	ObjectSymbolID     uint64 `json:"ObjectSymbolID"`
+	ObjectGraphID      uint64 `json:"ObjectGraphID"`
+	TypeNumber         uint64 `json:"TypeNumber"` // mirror scalar "Number" (7)
+	TypeEntity         uint64 `json:"TypeEntity"` // mirror object entity type (100760)
+	GenericList        uint64 `json:"GenericList"`
+	GenericMap         uint64 `json:"GenericMap"`
+	GraphEnvelopeNo    uint32 `json:"GraphEnvelopeNo"`
+	GraphDeclareVarint uint64 `json:"GraphDeclareVarint"`
+	FloatFieldNo       uint32 `json:"FloatFieldNo"`
+	FCCBSuffix         string `json:"FCCBSuffix"`
+	GraphIDPrefixHex   string `json:"GraphIDPrefixHex"` // observed stock prefix (F-M4A-003); semantics unconfirmed
+}
+
+// VectorABIEntry pins the intrinsic API names for one composite vector
+// carrier, keyed by its pinned mirror carrier ID (V1 bind/vector_expr.go:11-14).
+type VectorABIEntry struct {
+	CarrierID uint64            `json:"CarrierID"`
+	Binary    map[string]string `json:"Binary"`
+}
+
 // FeatureSet names the capabilities reviewed for this generation.
 type FeatureSet struct {
 	TupleAssembly   bool `json:"TupleAssembly"`
 	EnforcePlatform bool `json:"EnforcePlatform"`
 }
 
+// ImplicitEnumValue is one decoded implicit-enum member (mirror element enums).
+type ImplicitEnumValue struct {
+	Integer   int64  `json:"integer"`
+	Str       string `json:"string"`
+	IsString  bool   `json:"isString"`
+	LocalType uint64 `json:"localType"`
+}
+
 // Descriptor is one immutable, hash-checked compiler generation.
 type Descriptor struct {
-	ID               string          `json:"ID"`
-	CompilerVersion  string          `json:"CompilerVersion"`
-	GrammarVersion   string          `json:"GrammarVersion"`
-	Provenance       string          `json:"Provenance"`
-	Pins             ToolchainPins   `json:"Pins"`
-	Roles            []RoleSpec      `json:"Roles"`
-	Opcodes          []OpcodeEntry   `json:"Opcodes"`
-	Carriers         []CarrierSpec   `json:"Carriers"`
-	WireSchemas      []WireSchemaDef `json:"WireSchemas"`
-	Features         FeatureSet      `json:"Features"`
-	ImplicitEnumsSha string          `json:"ImplicitEnumsSha"`
+	ID               string           `json:"ID"`
+	CompilerVersion  string           `json:"CompilerVersion"`
+	GrammarVersion   string           `json:"GrammarVersion"`
+	Provenance       string           `json:"Provenance"`
+	Pins             ToolchainPins    `json:"Pins"`
+	Roles            []RoleSpec       `json:"Roles"`
+	Opcodes          []OpcodeEntry    `json:"Opcodes"`
+	Carriers         []CarrierSpec    `json:"Carriers"`
+	VectorABIs       []VectorABIEntry `json:"VectorABIs,omitempty"`
+	WireSchemas      []WireSchemaDef  `json:"WireSchemas"`
+	WireFields       []WireFieldSpec  `json:"WireFields"`
+	ABI              ABIPins          `json:"ABI"`
+	Features         FeatureSet       `json:"Features"`
+	ImplicitEnumsSha string           `json:"ImplicitEnumsSha"`
+	// ImplicitEnums is decoded from the hash-pinned implicit-enum data file
+	// by LoadDescriptor; it is not part of the descriptor JSON itself.
+	ImplicitEnums map[string]map[string]ImplicitEnumValue `json:"-"`
 }
 
 // Validate enforces that required pin tables are complete and internally
@@ -149,15 +197,26 @@ func (d Descriptor) Validate() error {
 		carrierIDs[c.ID] = true
 		carrierNames[c.Name] = true
 	}
-	schemasByKind := map[SchemaKind]bool{}
-	schemasByID := map[contract.SchemaID]bool{}
+	schemasByKindID := map[SchemaKind]map[contract.SchemaID]bool{}
 	for _, s := range d.WireSchemas {
-		if s.Kind < SchemaAssembly || s.Kind > SchemaManifest || s.ID == 0 ||
-			schemasByKind[s.Kind] || schemasByID[s.ID] {
-			return fmt.Errorf("dialect: duplicate or invalid wire schema %d/%d", s.Kind, s.ID)
+		if s.Kind < SchemaAssembly || s.Kind > SchemaManifest || s.ID == 0 {
+			return fmt.Errorf("dialect: invalid wire schema %d/%d", s.Kind, s.ID)
 		}
-		schemasByKind[s.Kind] = true
-		schemasByID[s.ID] = true
+		if schemasByKindID[s.Kind] == nil {
+			schemasByKindID[s.Kind] = map[contract.SchemaID]bool{}
+		}
+		if schemasByKindID[s.Kind][s.ID] {
+			return fmt.Errorf("dialect: duplicate wire schema %d/%d", s.Kind, s.ID)
+		}
+		schemasByKindID[s.Kind][s.ID] = true
+	}
+	fieldKeys := map[string]bool{}
+	for _, f := range d.WireFields {
+		key := fmt.Sprintf("%s.%d", f.Schema, f.No)
+		if f.Schema == "" || f.No == 0 || fieldKeys[key] {
+			return fmt.Errorf("dialect: duplicate or invalid wire field %s", key)
+		}
+		fieldKeys[key] = true
 	}
 	roleNames := map[string]bool{}
 	for _, r := range d.Roles {
@@ -168,6 +227,13 @@ func (d Descriptor) Validate() error {
 			return fmt.Errorf("dialect: duplicate role %q", r.Name)
 		}
 		roleNames[r.Name] = true
+	}
+	vectorIDs := map[uint64]bool{}
+	for _, v := range d.VectorABIs {
+		if v.CarrierID == 0 || vectorIDs[v.CarrierID] || len(v.Binary) == 0 {
+			return fmt.Errorf("dialect: duplicate or invalid vector ABI for carrier %d", v.CarrierID)
+		}
+		vectorIDs[v.CarrierID] = true
 	}
 	return nil
 }
@@ -193,6 +259,13 @@ func LoadDescriptor(raw, implicit []byte) (Descriptor, error) {
 		if hex.EncodeToString(sum[:]) != d.ImplicitEnumsSha {
 			return Descriptor{}, fmt.Errorf("dialect: implicit enum data drift")
 		}
+		var f struct {
+			Members map[string]map[string]ImplicitEnumValue `json:"members"`
+		}
+		if err := json.Unmarshal(implicit, &f); err != nil {
+			return Descriptor{}, fmt.Errorf("dialect: decode implicit enum data: %w", err)
+		}
+		d.ImplicitEnums = f.Members
 	}
 	return d, nil
 }

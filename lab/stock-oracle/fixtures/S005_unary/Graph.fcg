@@ -1,0 +1,10 @@
+import "StdLibrary.fcc" as StdLibrary
+
+static graph UnaryForms {
+  func Run() {
+    var a int = -5
+    var b int = ~3
+    var c bool = !true
+    var d int = +2
+  }
+}

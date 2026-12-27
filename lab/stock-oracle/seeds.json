@@ -1,0 +1,1027 @@
+{
+  "schema": "craftland-seeds-v1",
+  "generatedBy": "lab/stock-oracle/gen_seeds.py",
+  "counts": {
+    "total": 80,
+    "run": 80
+  },
+  "seeds": [
+    {
+      "case": "S001_scope",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §5/§7.5 (graph field scope)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/S001_scope",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "0af3348d96e05f812ab254f42af5c92ba08445c1fe2d0dcd54fd460c37249d19",
+      "run": true
+    },
+    {
+      "case": "S002_for",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §7.8 (for forms)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/S002_for",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "eb90e0b7ec00fac1787cc2d9c012f7f68168beeb9c5365c4972733fd93713b40",
+      "run": true
+    },
+    {
+      "case": "S003_out",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §6.2/§6.5/§11.8 (out var)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/S003_out",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "0d59f15806c4237c8e7f3aef87a97869778e7844ffe59ac61973afe55285bd37",
+      "run": true
+    },
+    {
+      "case": "S004_callmode",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §7.4 (wait/start)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/S004_callmode",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "bae87f8f7d5271e90b78001171e719d3fa60ce3819a89a1fbf23d4ba7915fea9",
+      "run": true
+    },
+    {
+      "case": "S005_unary",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.1 (unary)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/S005_unary",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "fd74a0a315d652157e474add1df84f6701a72f7ddbac6736ba50511d4d28863b",
+      "run": true
+    },
+    {
+      "case": "S006_alias",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §4.3/§9.4 (alias union/intersection)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/S006_alias",
+      "files": [
+        "Header.fcc"
+      ],
+      "fixtureSha256": "81914b274559ba6f28f4c0f51d732cf811347f0086030b91885b3a7b05110328",
+      "run": true
+    },
+    {
+      "case": "S007_vector",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §9.1/§10.1 (vector)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/S007_vector",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "e269c335de09b99b3dd2eaacd5724225c9cf374aa49c8cdb7f94f66eaed662e3",
+      "run": true
+    },
+    {
+      "case": "S008_bitwise",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.1 levels 4-7 (bitwise)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/S008_bitwise",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "558b8b3f69a05aae7d14fbb4940f06a1941f448f192e773e46135c45bcdf11c8",
+      "run": true
+    },
+    {
+      "case": "S009_cast",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.6 (cast precedence)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/S009_cast",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "fd1a471a489c9b0c95be21dc7ec74bf03ab773fdf3fb88cccc24f11766b522c9",
+      "run": true
+    },
+    {
+      "case": "S010_collection",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §9.2/§8.3 (collections)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/S010_collection",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "8155605b36092d10d88a8a9a7ac66f448b31c5044cdca471551e450c9d9dbad4",
+      "run": true
+    },
+    {
+      "case": "S011_editorgen",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §3.3 + OB56 §3.1 (EditorGen property)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/S011_editorgen",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "84c15d0214a79b4d7b5e72dc91cf55db63b5c3f217aace7adc2ff752a8bacd0b",
+      "run": true
+    },
+    {
+      "case": "S011a_editor_accept",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §3.3 + OB56 §3.1 (EditorGen accept)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/S011a_editor_accept",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "d50b580f83a13c23c74ec557f72e5f0e105fc8656b539e07b578748c3c95028c",
+      "run": true
+    },
+    {
+      "case": "S012_numeric",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §2.8/§2.9 (numeric)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/S012_numeric",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "04729d75ec6ce27eecfda9d3c6aeaf400351907a51e42fa940f88035956ccc8d",
+      "run": true
+    },
+    {
+      "case": "S013_localstring",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §10.1 (LocString)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/S013_localstring",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "4ab5ac033b6d88f4388c95b8c05d4aa1707512c0c470e39c59b0a9fdf5f5406c",
+      "run": true
+    },
+    {
+      "case": "S014_platform_reject",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §4.1 (platform)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/S014_platform_reject",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "9dc791cf67c243bb30b5485faa4c8c75d8b2ee4b77268933ce8b1a5ff459b5ae",
+      "run": true
+    },
+    {
+      "case": "S015_readonly_reject",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §4.1 (readonly)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/S015_readonly_reject",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "eab058407aaad985dc9205c3cd075406d50b999f29ab853ea78ed0befe230a34",
+      "run": true
+    },
+    {
+      "case": "S016_ambiguous_import",
+      "source": "lab",
+      "grammarRef": "OB56 V-05 (ambiguous import)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/S016_ambiguous_import",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "0d2e6d4f0e43773a406168aa84443f2d5f036f576ab04d84c086cb0ccdafaa32",
+      "run": true
+    },
+    {
+      "case": "S017_async_result_reject",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §4.7 (async result)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/S017_async_result_reject",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "b8d337375980448ac35878a03cd24cde043058f4e19f028399e16dbaa24f3256",
+      "run": true
+    },
+    {
+      "case": "v1corpus_bindingeffects",
+      "source": "v1-corpus",
+      "grammarRef": "GRAMMAR §7.6/§8 (assignment/call effects)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "compiler/testdata/corpus/bindingeffects/Assets",
+      "files": [
+        "Probe.fcg",
+        "Types.fcc"
+      ],
+      "fixtureSha256": "61e01dc724db565c7f6f680910a9b592b275d1e05edd30c0577ebcf75a8c065f",
+      "run": true
+    },
+    {
+      "case": "v1corpus_bodyir",
+      "source": "v1-corpus",
+      "grammarRef": "GRAMMAR §6/§7 (body IR)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "compiler/testdata/corpus/bodyir/Assets",
+      "files": [
+        "Probe.fcg",
+        "Signatures.fcc"
+      ],
+      "fixtureSha256": "9fa993e6c023f980180f102c82035b6b7b7c1b1bb71648c71169ce5480288888",
+      "run": true
+    },
+    {
+      "case": "v1corpus_callaliases",
+      "source": "v1-corpus",
+      "grammarRef": "GRAMMAR §4.3/§8.4 (call alias)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "compiler/testdata/corpus/callaliases/Assets",
+      "files": [
+        "Probe.fcg"
+      ],
+      "fixtureSha256": "adb6cb724c6ebbd3f85fa13d344a98f09fa3c759aeafb1a9681c023c798bff2c",
+      "run": true
+    },
+    {
+      "case": "v1corpus_calleroperand",
+      "source": "v1-corpus",
+      "grammarRef": "GRAMMAR §8.4 (caller operand)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "compiler/testdata/corpus/calleroperand/Assets",
+      "files": [
+        "Probe.fcg",
+        "Types.fcc"
+      ],
+      "fixtureSha256": "1e52c33b76cbd2d6b3f1a25f5e1a3afda48afc4fa37d3f7706781e5c4be82499",
+      "run": true
+    },
+    {
+      "case": "v1corpus_callmodes",
+      "source": "v1-corpus",
+      "grammarRef": "GRAMMAR §7.4 (wait/start)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "compiler/testdata/corpus/callmodes/Assets",
+      "files": [
+        "Probe.fcg"
+      ],
+      "fixtureSha256": "95bd2c6a5792de5cb902a4029168bdd85cbc90cab5ee83e0838e42db7e475d03",
+      "run": true
+    },
+    {
+      "case": "v1corpus_casepaths",
+      "source": "v1-corpus",
+      "grammarRef": "GRAMMAR §3.3 (import path case)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "compiler/testdata/corpus/casepaths/Assets",
+      "files": [
+        "Peer.fcg",
+        "Probe.fcg"
+      ],
+      "fixtureSha256": "6466e1b783602f003d2e3dcde5230bf01069303df743ea099be3b2b54de804e8",
+      "run": true
+    },
+    {
+      "case": "v1corpus_collections",
+      "source": "v1-corpus",
+      "grammarRef": "GRAMMAR §9.2/§10.1 (List/Map)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "compiler/testdata/corpus/collections/Assets",
+      "files": [
+        "Probe.fcg"
+      ],
+      "fixtureSha256": "6962c8c1dc87e8963c917093619f43700da2655346236846c91e33372274a3a8",
+      "run": true
+    },
+    {
+      "case": "v1corpus_collectionwrites",
+      "source": "v1-corpus",
+      "grammarRef": "GRAMMAR §7.6/§8.3 (indexed write)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "compiler/testdata/corpus/collectionwrites/Assets",
+      "files": [
+        "Probe.fcg"
+      ],
+      "fixtureSha256": "f062166e7cca48b067907a3c24c526b680c1dba770c136028e2079ea59a4102a",
+      "run": true
+    },
+    {
+      "case": "v1corpus_colorenum",
+      "source": "v1-corpus",
+      "grammarRef": "GRAMMAR §4.4/§10.1 colorV",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "compiler/testdata/corpus/colorenum/Assets",
+      "files": [
+        "Main.fcg",
+        "Palette.fcc"
+      ],
+      "fixtureSha256": "25299f9f08964d58d2b931f186e8cb05a9dcc48775aa550b8f8449c3e74c4485",
+      "run": true
+    },
+    {
+      "case": "v1corpus_control",
+      "source": "v1-corpus",
+      "grammarRef": "GRAMMAR §7.7-§7.9 (if/for/while)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "compiler/testdata/corpus/control/Assets",
+      "files": [
+        "Contract.fcc",
+        "Probe.fcg"
+      ],
+      "fixtureSha256": "e91c8a7f7a81fe8dfdc8fd3b87f842438a2e076516f90f86e00483bd1adee437",
+      "run": true
+    },
+    {
+      "case": "v1corpus_controlconditions",
+      "source": "v1-corpus",
+      "grammarRef": "GRAMMAR §8.1 (conditions)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "compiler/testdata/corpus/controlconditions/Assets",
+      "files": [
+        "Main.fcg"
+      ],
+      "fixtureSha256": "014c5ab379c7760013fdf1ef3367b14325ec7197780c0e0a32f8784e20327a5a",
+      "run": true
+    },
+    {
+      "case": "v1corpus_declarationaliases",
+      "source": "v1-corpus",
+      "grammarRef": "GRAMMAR §4.3 (alias decl)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "compiler/testdata/corpus/declarationaliases/Assets",
+      "files": [
+        "Probe.fcg",
+        "Types.fcc"
+      ],
+      "fixtureSha256": "2fa2f5eb4130c3eaf43a63c2f4ca53897eca527e7e40bb0a4208d507aea9affb",
+      "run": true
+    },
+    {
+      "case": "v1corpus_declarationregistry",
+      "source": "v1-corpus",
+      "grammarRef": "GRAMMAR §4/§3.3 (declaration registry)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "compiler/testdata/corpus/declarationregistry/Assets",
+      "files": [
+        "Contract.fcc",
+        "Probe.fcg"
+      ],
+      "fixtureSha256": "3f403dcfef77f231247d6b2ac8165e885ae8397775f445716eccb4ff52cd19c9",
+      "run": true
+    },
+    {
+      "case": "v1corpus_declarationtypes",
+      "source": "v1-corpus",
+      "grammarRef": "GRAMMAR §9 (declaration types)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "compiler/testdata/corpus/declarationtypes/Assets",
+      "files": [
+        "Probe.fcg",
+        "Types.fcc"
+      ],
+      "fixtureSha256": "f625f5772f468574590e7d8ed09994d0b2941dc3be09c021fedab70572a060bd",
+      "run": true
+    },
+    {
+      "case": "v1corpus_dualevents",
+      "source": "v1-corpus",
+      "grammarRef": "GRAMMAR §4.8 (events)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "compiler/testdata/corpus/dualevents/Assets",
+      "files": [
+        "EventOne.fcc",
+        "EventTwo.fcc",
+        "Main.fcg"
+      ],
+      "fixtureSha256": "2d83bd69d013f8075e06557e41239be5b0480de7f69687c23f17d2916c1c7a62",
+      "run": true
+    },
+    {
+      "case": "v1corpus_duplicateevent",
+      "source": "v1-corpus",
+      "grammarRef": "GRAMMAR §4.8 (duplicate event)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "compiler/testdata/corpus/duplicateevent/Assets",
+      "files": [
+        "Contract.fcc",
+        "Probe.fcg"
+      ],
+      "fixtureSha256": "a31e2db63004b81b3d4a81e6da67c7ca47beb106837f15f83bc4d791ff9ce9b9",
+      "run": true
+    },
+    {
+      "case": "v1corpus_editorresources",
+      "source": "v1-corpus",
+      "grammarRef": "GRAMMAR §3.3 + OB56 §3.1 (EditorGen)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "compiler/testdata/corpus/editorresources/Assets",
+      "files": [
+        "Probe.fcg"
+      ],
+      "fixtureSha256": "13f2980ca11111744a1f3a50177a4c815884999a484a02032d3b916ce4d6194e",
+      "run": true
+    },
+    {
+      "case": "v1corpus_eventvisibility",
+      "source": "v1-corpus",
+      "grammarRef": "GRAMMAR §4.8 (event visibility)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "compiler/testdata/corpus/eventvisibility/Assets",
+      "files": [
+        "EventOne.fcc",
+        "EventTwo.fcc",
+        "Main.fcg"
+      ],
+      "fixtureSha256": "3b4c143aaa0e8c4f4a1f4e31882d6bb17b19d4aed66f899913468c66357d1f78",
+      "run": true
+    },
+    {
+      "case": "v1corpus_generation",
+      "source": "v1-corpus",
+      "grammarRef": "GRAMMAR §13 (generation)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "compiler/testdata/corpus/generation/Assets",
+      "files": [
+        "Contract.fcc",
+        "PartialProbe.fcg"
+      ],
+      "fixtureSha256": "51f5604459f401a89ae83c68af46d2c33c63d78660750e798d8b75e3189fd665",
+      "run": true
+    },
+    {
+      "case": "v1corpus_graphbody",
+      "source": "v1-corpus",
+      "grammarRef": "GRAMMAR §5 (graph body)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "compiler/testdata/corpus/graphbody/Assets",
+      "files": [
+        "Probe.fcg"
+      ],
+      "fixtureSha256": "004cd6315b6018d1bbc1c482b4ce2a9f71fa0d46832934a6153cfd2e28df8d0c",
+      "run": true
+    },
+    {
+      "case": "v1corpus_initializers",
+      "source": "v1-corpus",
+      "grammarRef": "GRAMMAR §10 (initializers)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "compiler/testdata/corpus/initializers/Assets",
+      "files": [
+        "Probe.fcg"
+      ],
+      "fixtureSha256": "49306fdb9925f05c904d0c319b5067cad20af4543c2330ab015416eab640d730",
+      "run": true
+    },
+    {
+      "case": "v1corpus_instances",
+      "source": "v1-corpus",
+      "grammarRef": "GRAMMAR §5/§8.2 (instances)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "compiler/testdata/corpus/instances/Assets",
+      "files": [
+        "Peer.fcg",
+        "Probe.fcg"
+      ],
+      "fixtureSha256": "b3b76f71e1f0da57785d0cbabb467c7c42714704d1e08af880a50fbb919231e5",
+      "run": true
+    },
+    {
+      "case": "v1corpus_links",
+      "source": "v1-corpus",
+      "grammarRef": "GRAMMAR §3.3/§5 (graph links)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "compiler/testdata/corpus/links/Assets",
+      "files": [
+        "Peer.fcg",
+        "Probe.fcg",
+        "Records.fcc"
+      ],
+      "fixtureSha256": "20a1025c4c5bdd8772d39cdcd1ad15ed643bbccc053cf9ed81926bbe17e2fc79",
+      "run": true
+    },
+    {
+      "case": "v1corpus_localdefaults",
+      "source": "v1-corpus",
+      "grammarRef": "GRAMMAR §7.5 (local defaults)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "compiler/testdata/corpus/localdefaults/Assets",
+      "files": [
+        "Main.fcg",
+        "Tone.fcc"
+      ],
+      "fixtureSha256": "10213f35c28167df1505311c7c0cfdcde7933cd315e27ade9dfc19391ba0f7ce",
+      "run": true
+    },
+    {
+      "case": "v1corpus_modern_assembly",
+      "source": "v1-corpus",
+      "grammarRef": "GRAMMAR §4 + OB56 §3.3 (assembly)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "compiler/testdata/corpus/modern_assembly/Assets",
+      "files": [
+        "Probe.fcg",
+        "Records.fcc"
+      ],
+      "fixtureSha256": "5178f82d43d83ffe19650a29d122be81fdff1cfd16109ff170a34f643a2fbb9b",
+      "run": true
+    },
+    {
+      "case": "v1corpus_multilinestring",
+      "source": "v1-corpus",
+      "grammarRef": "GRAMMAR §2.12 (strings)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "compiler/testdata/corpus/multilinestring/Assets",
+      "files": [
+        "Alias.fcc",
+        "Comp.fcc",
+        "Lib.fcg",
+        "Main.fcg",
+        "Uses.fcg"
+      ],
+      "fixtureSha256": "1d0cd7c8742e5dc7584e955d8552f4f9707175566cbf40e5ef48eaff7ff68555",
+      "run": true
+    },
+    {
+      "case": "v1corpus_nilcast",
+      "source": "v1-corpus",
+      "grammarRef": "GRAMMAR §8.6/§10.2 (nil cast)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "compiler/testdata/corpus/nilcast/Assets",
+      "files": [
+        "Main.fcg"
+      ],
+      "fixtureSha256": "8e832c1790040d80d7b95c65e6e55c08b8971dff23197fd815221d39e56d5d6a",
+      "run": true
+    },
+    {
+      "case": "v1corpus_outargs",
+      "source": "v1-corpus",
+      "grammarRef": "GRAMMAR §6.5/§11.8 (out args)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "compiler/testdata/corpus/outargs/Assets",
+      "files": [
+        "Probe.fcg"
+      ],
+      "fixtureSha256": "c299857d5939e6c86395c7a0e35fd4f7568bcb12f448b62b9abace24bf3211c3",
+      "run": true
+    },
+    {
+      "case": "v1corpus_propertyvalues",
+      "source": "v1-corpus",
+      "grammarRef": "GRAMMAR §5/§7.6 (property values)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "compiler/testdata/corpus/propertyvalues/Assets",
+      "files": [
+        "Probe.fcg"
+      ],
+      "fixtureSha256": "ed765b0e806c1f6e777ca9558da7c30346690b3a6062a5afb0dbb17b9964e9e1",
+      "run": true
+    },
+    {
+      "case": "v1corpus_qualifiedevent",
+      "source": "v1-corpus",
+      "grammarRef": "GRAMMAR §4.8 (qualified event)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "compiler/testdata/corpus/qualifiedevent/Assets",
+      "files": [
+        "Main.fcg",
+        "Types.fcc"
+      ],
+      "fixtureSha256": "b1c718bda38aaf1fd97bc6acec002a6a189df38bcb9d1c039d2ae3183447a8d7",
+      "run": true
+    },
+    {
+      "case": "v1corpus_tuplefields",
+      "source": "v1-corpus",
+      "grammarRef": "GRAMMAR §4.5 (tuple fields)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "compiler/testdata/corpus/tuplefields/Assets",
+      "files": [
+        "Probe.fcg",
+        "Tuple.fcc"
+      ],
+      "fixtureSha256": "5b55435190dfcdb16cbb630de4e2d958afd658cfb22b916ea20204b563f2c8cb",
+      "run": true
+    },
+    {
+      "case": "v1corpus_typeofoperands",
+      "source": "v1-corpus",
+      "grammarRef": "GRAMMAR §8.5 (typeof)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "compiler/testdata/corpus/typeofoperands/Assets",
+      "files": [
+        "Probe.fcg",
+        "Reuse.fcg",
+        "Types.fcc"
+      ],
+      "fixtureSha256": "48a071826d0f0cfaf8bd158966f7ef915095c2b89cf1c5728c775fd38053f5de",
+      "run": true
+    },
+    {
+      "case": "v1corpus_vectorexpr",
+      "source": "v1-corpus",
+      "grammarRef": "GRAMMAR §10.1 (vector literals)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "compiler/testdata/corpus/vectorexpr/Assets",
+      "files": [
+        "Probe.fcg"
+      ],
+      "fixtureSha256": "aba4b8918a094f49f42381a45a113a597936d75e04330b906bcfe9a720d7aa6d",
+      "run": true
+    },
+    {
+      "case": "v1invalid_invalid",
+      "source": "v1-invalid",
+      "grammarRef": "GRAMMAR §13 (syntax reject)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "compiler/testdata/fixtures/invalid/Assets",
+      "files": [
+        "Broken.fcg"
+      ],
+      "fixtureSha256": "81f16333a8b5dc1729857e8e8a9d3765fd7e6f060716297537d61b36500578a3",
+      "run": true
+    },
+    {
+      "case": "v1invalid_invalid-component-dup",
+      "source": "v1-invalid",
+      "grammarRef": "GRAMMAR §4.6 (component duplicate)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "compiler/testdata/fixtures/invalid-component-dup/Assets",
+      "files": [
+        "Contract.fcc",
+        "Probe.fcg"
+      ],
+      "fixtureSha256": "49165a5ffa269eca30e572b368a077cf5dac291afc4da3da26d210cdc19e075c",
+      "run": true
+    },
+    {
+      "case": "v1invalid_invalid-declaration-nominal",
+      "source": "v1-invalid",
+      "grammarRef": "GRAMMAR §9 + OB56 V-01 (nominal reject)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "compiler/testdata/fixtures/invalid-declaration-nominal/Assets",
+      "files": [
+        "Probe.fcg",
+        "Types.fcc"
+      ],
+      "fixtureSha256": "8c491472eb6f90bcea7c84a6403c7c23dc250f1f82473fbe063eadba8a106a57",
+      "run": true
+    },
+    {
+      "case": "v1invalid_invalid-declaration-platform",
+      "source": "v1-invalid",
+      "grammarRef": "GRAMMAR §4.1 (platform reject)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "compiler/testdata/fixtures/invalid-declaration-platform/Assets",
+      "files": [
+        "Events.fcc",
+        "Probe.fcg"
+      ],
+      "fixtureSha256": "68796d24139f7dbb8c5b0668383ce8f8c439ca3cf86e0d5e92a59eb42bcb3cfd",
+      "run": true
+    },
+    {
+      "case": "v1invalid_invalid-declaration-readonly",
+      "source": "v1-invalid",
+      "grammarRef": "GRAMMAR §4.1 (readonly reject)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "compiler/testdata/fixtures/invalid-declaration-readonly/Assets",
+      "files": [
+        "Probe.fcg",
+        "Types.fcc"
+      ],
+      "fixtureSha256": "24e1cab5dc4e07622653831540d0e558d3b898460adc3883d2dff60954acfabd",
+      "run": true
+    },
+    {
+      "case": "v1invalid_invalid-enum-assembly",
+      "source": "v1-invalid",
+      "grammarRef": "GRAMMAR §4.4 (enum assembly reject)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "compiler/testdata/fixtures/invalid-enum-assembly/Assets",
+      "files": [
+        "Probe.fcg",
+        "Wide.fcc"
+      ],
+      "fixtureSha256": "e2c154233a1720b1ab1a57e21b9644c86bea8f244908d55cdded012411434f25",
+      "run": true
+    },
+    {
+      "case": "v1invalid_invalid-event-conflict",
+      "source": "v1-invalid",
+      "grammarRef": "GRAMMAR §4.8 (event conflict)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "compiler/testdata/fixtures/invalid-event-conflict/Assets",
+      "files": [
+        "Contract.fcc",
+        "Probe.fcg"
+      ],
+      "fixtureSha256": "ae85a60c656e92417aa0548eb7c99e37af1181bf7f7e227287c5f84d5504b383",
+      "run": true
+    },
+    {
+      "case": "v1invalid_invalid-type-projection",
+      "source": "v1-invalid",
+      "grammarRef": "GRAMMAR §9 + OB56 §3.3 (type projection reject)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "compiler/testdata/fixtures/invalid-type-projection/Assets",
+      "files": [
+        "Probe.fcg"
+      ],
+      "fixtureSha256": "a52958616c3bab27e05a2d2faeb71424ee05cbe88d7cf22916b82ad93e87593c",
+      "run": true
+    },
+    {
+      "case": "v1mini",
+      "source": "v1-fixture",
+      "grammarRef": "GRAMMAR §3/§5 (mini end-to-end)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "compiler/testdata/fixtures/mini/Assets",
+      "files": [
+        "Alias.fcc",
+        "Comp.fcc",
+        "Lib.fcg",
+        "Main.fcg",
+        "Uses.fcg"
+      ],
+      "fixtureSha256": "3d8d83b46cd2b4cf08b77c67011e2e5d7c213ed7c750675b9d9afe7126a04f2a",
+      "run": true
+    },
+    {
+      "case": "v1symbols",
+      "source": "v1-fixture",
+      "grammarRef": "GRAMMAR §4 (symbols)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "compiler/testdata/fixtures/symbols/Assets",
+      "files": [
+        "Symbols.fcg"
+      ],
+      "fixtureSha256": "ec1b26667f396884bffdbe8d2831ac29e360986aa9e36c9b3e71728654e85326",
+      "run": true
+    },
+    {
+      "case": "v1enums",
+      "source": "v1-fixture",
+      "grammarRef": "GRAMMAR §4.4 (enums)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "compiler/testdata/fixtures/enums/Assets",
+      "files": [
+        "Enums.fcg"
+      ],
+      "fixtureSha256": "e2f9f0316a4a702b5e1ccc22a11637c54793ace4479ad99448c9046d112ecac8",
+      "run": true
+    },
+    {
+      "case": "v1carrier_accept",
+      "source": "v1-carrier",
+      "grammarRef": "GRAMMAR §9.2 (carrier accept)",
+      "editorGenKind": "fixture:compiler/testdata/fixtures/carrier-identity/EditorGen",
+      "assetsDir": "compiler/testdata/fixtures/carrier-identity/accept/Assets",
+      "files": [
+        "Operations.fcg",
+        "Probe.fcg",
+        "Types.fcc"
+      ],
+      "fixtureSha256": "ac33045dc4f799e785bd78d3612bc023d97ea3e5e585075b3865fdbb57c72a81",
+      "run": true
+    },
+    {
+      "case": "v1carrier_AliasSibling",
+      "source": "v1-carrier",
+      "grammarRef": "GRAMMAR §4.3/§9.4 (alias sibling)",
+      "editorGenKind": "fixture:compiler/testdata/fixtures/carrier-identity/EditorGen",
+      "assetsDir": "compiler/testdata/fixtures/carrier-identity/reject/Assets",
+      "files": [
+        "AliasSibling.fcg",
+        "Types.fcc"
+      ],
+      "fixtureSha256": "9ca653c9e698dd9dcd2da11e79e08a974e09b5ae0ece29270149f5a7b7680114",
+      "run": true
+    },
+    {
+      "case": "v1carrier_ArithmeticNominal",
+      "source": "v1-carrier",
+      "grammarRef": "GRAMMAR §8.1 (arithmetic nominal)",
+      "editorGenKind": "fixture:compiler/testdata/fixtures/carrier-identity/EditorGen",
+      "assetsDir": "compiler/testdata/fixtures/carrier-identity/reject/Assets",
+      "files": [
+        "ArithmeticNominal.fcg",
+        "Types.fcc"
+      ],
+      "fixtureSha256": "2cabb64dbd8ae7bb9c38483c3709831c09a9c7bebe69d04afad11b70069c7ae3",
+      "run": true
+    },
+    {
+      "case": "v1carrier_CallbackSibling",
+      "source": "v1-carrier",
+      "grammarRef": "GRAMMAR §9.3 (func-point sibling)",
+      "editorGenKind": "fixture:compiler/testdata/fixtures/carrier-identity/EditorGen",
+      "assetsDir": "compiler/testdata/fixtures/carrier-identity/reject/Assets",
+      "files": [
+        "CallbackSibling.fcg",
+        "Types.fcc"
+      ],
+      "fixtureSha256": "b96d0eb90107567ed988ae438d9694abb4d3edc969be3deda0b0ba8a40dcaa8d",
+      "run": true
+    },
+    {
+      "case": "v1carrier_CastWidth",
+      "source": "v1-carrier",
+      "grammarRef": "GRAMMAR §8.6 (cast width)",
+      "editorGenKind": "fixture:compiler/testdata/fixtures/carrier-identity/EditorGen",
+      "assetsDir": "compiler/testdata/fixtures/carrier-identity/reject/Assets",
+      "files": [
+        "CastWidth.fcg",
+        "Types.fcc"
+      ],
+      "fixtureSha256": "330234de4994c6b609f3ec8b1d2c9a113118dafba3f8d3b5777f0bba06696b3c",
+      "run": true
+    },
+    {
+      "case": "v1carrier_DifferentEnum",
+      "source": "v1-carrier",
+      "grammarRef": "GRAMMAR §9.2 (generic identity)",
+      "editorGenKind": "fixture:compiler/testdata/fixtures/carrier-identity/EditorGen",
+      "assetsDir": "compiler/testdata/fixtures/carrier-identity/reject/Assets",
+      "files": [
+        "DifferentEnum.fcg",
+        "Types.fcc"
+      ],
+      "fixtureSha256": "beaae2b9510950549665e64431b633c346ac7742541d46888269fbb3c3ba3aa3",
+      "run": true
+    },
+    {
+      "case": "v1carrier_DifferentResource",
+      "source": "v1-carrier",
+      "grammarRef": "GRAMMAR §9.2 (generic identity)",
+      "editorGenKind": "fixture:compiler/testdata/fixtures/carrier-identity/EditorGen",
+      "assetsDir": "compiler/testdata/fixtures/carrier-identity/reject/Assets",
+      "files": [
+        "DifferentResource.fcg",
+        "Types.fcc"
+      ],
+      "fixtureSha256": "e81fe8a6f786e886ca3eb5402513d83066a6bdb42492ce600c9ac40c467568d5",
+      "run": true
+    },
+    {
+      "case": "v1carrier_LocalCarrier",
+      "source": "v1-carrier",
+      "grammarRef": "GRAMMAR §7.5/§9 (local carrier)",
+      "editorGenKind": "fixture:compiler/testdata/fixtures/carrier-identity/EditorGen",
+      "assetsDir": "compiler/testdata/fixtures/carrier-identity/reject/Assets",
+      "files": [
+        "LocalCarrier.fcg",
+        "Types.fcc"
+      ],
+      "fixtureSha256": "2a6d7e79ca2722848705536abf08eecafc37bd028d64559427a6fc47e140ea4e",
+      "run": true
+    },
+    {
+      "case": "v1carrier_LocalCollection",
+      "source": "v1-carrier",
+      "grammarRef": "GRAMMAR §7.5/§9.2 (local collection)",
+      "editorGenKind": "fixture:compiler/testdata/fixtures/carrier-identity/EditorGen",
+      "assetsDir": "compiler/testdata/fixtures/carrier-identity/reject/Assets",
+      "files": [
+        "LocalCollection.fcg",
+        "Types.fcc"
+      ],
+      "fixtureSha256": "d6cd94ef6cde6455910081049b1a16940b7055e675b0736adfafc44fca04e532",
+      "run": true
+    },
+    {
+      "case": "v1carrier_LogicalBoolCarrier",
+      "source": "v1-carrier",
+      "grammarRef": "GRAMMAR §8.1 (logic carrier)",
+      "editorGenKind": "fixture:compiler/testdata/fixtures/carrier-identity/EditorGen",
+      "assetsDir": "compiler/testdata/fixtures/carrier-identity/reject/Assets",
+      "files": [
+        "LogicalBoolCarrier.fcg",
+        "Types.fcc"
+      ],
+      "fixtureSha256": "13cf11b14151e7c1023390311b08c8a50cf0b426cfce5046cfb1c2fd566516b2",
+      "run": true
+    },
+    {
+      "case": "v1carrier_LogicalNonBool",
+      "source": "v1-carrier",
+      "grammarRef": "GRAMMAR §8.1 (logic non-bool)",
+      "editorGenKind": "fixture:compiler/testdata/fixtures/carrier-identity/EditorGen",
+      "assetsDir": "compiler/testdata/fixtures/carrier-identity/reject/Assets",
+      "files": [
+        "LogicalNonBool.fcg",
+        "Types.fcc"
+      ],
+      "fixtureSha256": "736aac0d04b1e2d4e7c7a414db539bfb7ad02ca16612beda52fe8964bef392f1",
+      "run": true
+    },
+    {
+      "case": "v1carrier_NonNullAlias",
+      "source": "v1-carrier",
+      "grammarRef": "GRAMMAR §9.4 (non-null alias)",
+      "editorGenKind": "fixture:compiler/testdata/fixtures/carrier-identity/EditorGen",
+      "assetsDir": "compiler/testdata/fixtures/carrier-identity/reject/Assets",
+      "files": [
+        "NonNullAlias.fcg",
+        "Types.fcc"
+      ],
+      "fixtureSha256": "9bd127c89c0a47c699efcb58dc447357eb3867037b06fe54653524dee9f83966",
+      "run": true
+    },
+    {
+      "case": "v1carrier_OrderNonNumeric",
+      "source": "v1-carrier",
+      "grammarRef": "GRAMMAR §8.1 (ordering non-numeric)",
+      "editorGenKind": "fixture:compiler/testdata/fixtures/carrier-identity/EditorGen",
+      "assetsDir": "compiler/testdata/fixtures/carrier-identity/reject/Assets",
+      "files": [
+        "OrderNonNumeric.fcg",
+        "Types.fcc"
+      ],
+      "fixtureSha256": "5db5d04f255e7b056458b7a76b141d0556c7ae0daa05cf58db46682c3b6bb048",
+      "run": true
+    },
+    {
+      "case": "v1carrier_ReturnMissing",
+      "source": "v1-carrier",
+      "grammarRef": "GRAMMAR §6.4/§7.1 (missing return)",
+      "editorGenKind": "fixture:compiler/testdata/fixtures/carrier-identity/EditorGen",
+      "assetsDir": "compiler/testdata/fixtures/carrier-identity/reject/Assets",
+      "files": [
+        "ReturnMissing.fcg",
+        "Types.fcc"
+      ],
+      "fixtureSha256": "005aadc9ea96dbeaf377771837876296364109360427e442a029c4ade49e4bbe",
+      "run": true
+    },
+    {
+      "case": "v1carrier_ReturnUndeclared",
+      "source": "v1-carrier",
+      "grammarRef": "GRAMMAR §6.4 (undeclared return)",
+      "editorGenKind": "fixture:compiler/testdata/fixtures/carrier-identity/EditorGen",
+      "assetsDir": "compiler/testdata/fixtures/carrier-identity/reject/Assets",
+      "files": [
+        "ReturnUndeclared.fcg",
+        "Types.fcc"
+      ],
+      "fixtureSha256": "52664cdd19fcebca0b5bae5d69e150cbe8d48592978cd35942aacf6d18f5c3a1",
+      "run": true
+    },
+    {
+      "case": "v1carrier_ScalarNil",
+      "source": "v1-carrier",
+      "grammarRef": "GRAMMAR §10.2 (scalar nil)",
+      "editorGenKind": "fixture:compiler/testdata/fixtures/carrier-identity/EditorGen",
+      "assetsDir": "compiler/testdata/fixtures/carrier-identity/reject/Assets",
+      "files": [
+        "ScalarNil.fcg",
+        "Types.fcc"
+      ],
+      "fixtureSha256": "f7a3d28f67aae8241fc26594b9ce3f7501906c90eba61fbdc18329680e91c55d",
+      "run": true
+    },
+    {
+      "case": "v1carrier_ScalarWidth",
+      "source": "v1-carrier",
+      "grammarRef": "GRAMMAR §9.2 (generic identity)",
+      "editorGenKind": "fixture:compiler/testdata/fixtures/carrier-identity/EditorGen",
+      "assetsDir": "compiler/testdata/fixtures/carrier-identity/reject/Assets",
+      "files": [
+        "ScalarWidth.fcg",
+        "Types.fcc"
+      ],
+      "fixtureSha256": "929adf82f0ebf0be93b4d1b4805f01e361d421620fcfe1df5e7caea5e5080c4a",
+      "run": true
+    },
+    {
+      "case": "v1carrier_Sibling",
+      "source": "v1-carrier",
+      "grammarRef": "GRAMMAR §9.2 (generic identity)",
+      "editorGenKind": "fixture:compiler/testdata/fixtures/carrier-identity/EditorGen",
+      "assetsDir": "compiler/testdata/fixtures/carrier-identity/reject/Assets",
+      "files": [
+        "Sibling.fcg",
+        "Types.fcc"
+      ],
+      "fixtureSha256": "9bc1f970d1de88c73c1860a0d4c21e084bd5651fcd6c8ca17abbd47858c34dd3",
+      "run": true
+    }
+  ]
+}
