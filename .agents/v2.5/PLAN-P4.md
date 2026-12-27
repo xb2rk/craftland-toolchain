@@ -8,9 +8,9 @@
 ## Checklist
 - [x] P4.0 Plan + testdata skeleton
 - [x] P4.1 Lexer (tokens, spans, keywords, literals, comments) + tests/bench/fuzz smoke
-- [ ] P4.2 AST core nodes + parser skeleton
-- [ ] P4.3 Decls/statements parse
-- [ ] P4.4 Expressions/precedence parse
+- [x] P4.2 AST core nodes + parser skeleton (minimal graph/func/var/block/if/return/expr)
+- [ ] P4.3 Decls/statements parse (full GRAMMAR coverage)
+- [ ] P4.4 Expressions/precedence parse (full GRAMMAR §8)
 - [ ] P4.5 Oracle/corpus differential + fuzz
 - [ ] Full `go test ./compiler-v2.5/... -count=1` + `go vet` green
 
