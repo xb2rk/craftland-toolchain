@@ -31,10 +31,20 @@ func ParseFile(file source.File) Result {
 	return Result{File: f, Diagnostics: p.diags}
 }
 
+// maxParseDepth bounds recursive-descent nesting (expressions, types,
+// blocks). Real corpus files nest far shallower; the bound turns
+// adversarial deep input into a diagnostic instead of stack exhaustion.
+const maxParseDepth = 512
+
 type parser struct {
 	toks  []lexer.Token
 	pos   int
 	diags []contract.Diagnostic
+	// depth counts live recursive-descent frames (parseExpression and
+	// domainType entries); depthDiagged keeps the guard diagnostic
+	// to one emission per file.
+	depth        int
+	depthDiagged bool
 	// genericFirst selects the generic-postfix reading of '<' over the
 	// comparison reading during expression retries (V1 parseExprRetry).
 	genericFirst bool
@@ -56,6 +66,23 @@ func (p *parser) restore(c checkpoint) {
 }
 
 func (p *parser) checkpointClean(c checkpoint) bool { return len(p.diags) == c.diags }
+
+// enterDepth records one recursive-descent frame. It reports false
+// (and emits one diagnostic per file) past maxParseDepth so callers
+// can substitute a recovery node instead of recursing further.
+func (p *parser) enterDepth() bool {
+	p.depth++
+	if p.depth > maxParseDepth {
+		if !p.depthDiagged {
+			p.depthDiagged = true
+			p.errorf("maximum nesting depth exceeded")
+		}
+		return false
+	}
+	return true
+}
+
+func (p *parser) exitDepth() { p.depth-- }
 
 func (p *parser) cur() lexer.Token {
 	if p.pos >= len(p.toks) {

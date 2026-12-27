@@ -1,6 +1,7 @@
 package parser
 
 import (
+	"strings"
 	"testing"
 
 	"craftland/compiler-v2.5/internal/frontend/ast"
@@ -175,6 +176,30 @@ func TestParse_UnaryPostfixAndSwitchEmpty(t *testing.T) {
 		t.Fatalf("value=%T %+v", ret.Value, ret.Value)
 	}
 	mustParse(t, "switch_empty", "graph G {\n  func F() {\n    switch x {\n    case 1:\n    default:\n    }\n  }\n}")
+}
+
+func TestParse_DeepNestingGuarded(t *testing.T) {
+	// Adversarial nesting must produce diagnostics, never a panic or
+	// unbounded recursion (maxParseDepth). Shallow nesting still parses.
+	cases := map[string]string{
+		"parens":  "graph G {\n  func F() int {\n    return " + strings.Repeat("(", 5000) + "1" + strings.Repeat(")", 5000) + "\n  }\n}",
+		"unary":   "graph G {\n  func F() bool {\n    return " + strings.Repeat("!", 5000) + "x\n  }\n}",
+		"generic": "graph G {\n  func F(a " + strings.Repeat("List<", 2000) + "int" + strings.Repeat(">", 2000) + ") {\n  }\n}",
+		"blocks":  "graph G {\n  func F() {\n" + strings.Repeat("    {\n", 1000) + strings.Repeat("    }\n", 1000) + "  }\n}",
+	}
+	for name, src := range cases {
+		t.Run(name, func(t *testing.T) {
+			res := ParseFile(source.File{ID: 1, Path: name + ".fcg", Bytes: []byte(src)})
+			if res.File == nil {
+				t.Fatalf("nil file")
+			}
+			if len(res.Diagnostics) == 0 {
+				t.Fatalf("expected depth diagnostics")
+			}
+		})
+	}
+	// Moderately nested but legitimate code still parses clean.
+	mustParse(t, "nested_ok", "graph G {\n  func F() int {\n    return (((1 + 2)))\n  }\n}")
 }
 
 func TestParse_EventChainSegments(t *testing.T) {

@@ -9,6 +9,14 @@ import (
 // --- types (GRAMMAR §9) ---
 
 func (p *parser) domainType() ast.DomainType {
+	if !p.enterDepth() {
+		return ast.DomainType{Span_: p.cur().Span}
+	}
+	defer p.exitDepth()
+	return p.domainTypeInner()
+}
+
+func (p *parser) domainTypeInner() ast.DomainType {
 	start := p.cur().Span
 	dt := ast.DomainType{}
 	if isGeneralIdent(p.cur().Kind) && p.peek(1).Kind == lexer.Dot {

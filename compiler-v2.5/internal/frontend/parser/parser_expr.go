@@ -284,6 +284,14 @@ const (
 )
 
 func (p *parser) parseExpression(minPrec int) ast.Expr {
+	if !p.enterDepth() {
+		return &ast.LiteralExpr{Kind: ast.LitNil, Text: "nil", Span_: p.cur().Span}
+	}
+	defer p.exitDepth()
+	return p.parseExpressionInner(minPrec)
+}
+
+func (p *parser) parseExpressionInner(minPrec int) ast.Expr {
 	left := p.parsePrefix()
 	for {
 		if p.at(lexer.KwAs) && precCast >= minPrec {

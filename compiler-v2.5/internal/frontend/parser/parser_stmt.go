@@ -12,6 +12,14 @@ func (p *parser) expressionStmt() ast.Expr {
 }
 
 func (p *parser) codeBlock() *ast.BlockStmt {
+	if !p.enterDepth() {
+		return &ast.BlockStmt{Span_: p.cur().Span}
+	}
+	defer p.exitDepth()
+	return p.codeBlockInner()
+}
+
+func (p *parser) codeBlockInner() *ast.BlockStmt {
 	start := p.expect(lexer.LBrace).Span
 	b := &ast.BlockStmt{Span_: start}
 	if !p.at(lexer.RBrace) {
