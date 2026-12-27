@@ -13,6 +13,10 @@ import (
 const (
 	AllocFloor  = 100000
 	StableMaxID = (uint64(1) << 53) - 1
+
+	// maxCollisionRounds bounds the keyed-salt probe in StableID;
+	// exhausting it sets Exceeded and fails closed (V1 alloc StableID).
+	maxCollisionRounds = 1024
 )
 
 // IDSpace names the derivation domain of a key-addressed ID.
@@ -130,7 +134,7 @@ func (p *IDPolicy) Allocate(space IDSpace, name string) uint64 {
 	// Keyed-salt derivation: the slot for (space,name) is a pure function of
 	// the key, reserved EditorGen IDs and the seed — never of allocation order.
 	// A collision with an already-taken key fails closed instead of shifting.
-	for salt := uint64(0); salt < 1024; salt++ {
+	for salt := uint64(0); salt < maxCollisionRounds; salt++ {
 		id := minID + (stableHash64(space, name, salt) % span)
 		if p.reserved[id] {
 			continue

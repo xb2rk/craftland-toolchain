@@ -11,16 +11,24 @@ import (
 	"craftland/compiler-v2/sema"
 )
 
+// UgcType.Declare tags (stock assembly type declarations).
 const (
-	declareEnum      = 1
-	DeclareComponent = 2
-	DeclareAlias     = 4
-	DeclareTuple     = 64
-	AssemblyAttr     = 4
-	attrReadOnly     = 32
-	// componentBase is the pinned mirror Component carrier ID (V1 emit/validate.go).
-	componentBase = 164
+	ugcDeclareEnum      = 1
+	ugcDeclareComponent = 2
+	ugcDeclareAlias     = 4
+	ugcDeclareTuple     = 64
 )
+
+// TypeProp attribute bits (stock assembly property flags). asmAttrBase
+// shares the numeric value 4 with ugcDeclareAlias by coincidence; the
+// prefixes keep the two domains distinct at every use site.
+const (
+	asmAttrBase     = 4
+	asmAttrReadOnly = 32
+)
+
+// componentBase is the pinned mirror Component carrier ID (V1 emit/validate.go).
+const componentBase = 164
 
 // typeIDOf resolves a type name through the bound file's type table.
 func typeIDOf(bf *sema.BoundFile, name string) uint64 {
@@ -131,7 +139,7 @@ func emitEnum(l *dialect.Lookup, bf *sema.BoundFile, v *ast.EnumDecl, c *diag.Co
 		return
 	}
 	out.enums = append(out.enums, em)
-	out.typeMap = append(out.typeMap, ugcTypeMsg(l, declareEnum, []uint64{itemTypeID}, tid, v.Name))
+	out.typeMap = append(out.typeMap, ugcTypeMsg(l, ugcDeclareEnum, []uint64{itemTypeID}, tid, v.Name))
 }
 
 // vectorEnumPayload encodes a vector enum member in stock shape
@@ -177,7 +185,7 @@ func emitAlias(l *dialect.Lookup, bf *sema.BoundFile, v *ast.AliasDecl, out *asm
 	var rec func(t ast.TypeRef, id uint64, name string)
 	rec = func(t ast.TypeRef, id uint64, name string) {
 		m := schemaOf(l, "UgcType")
-		setField(&m, l, "UgcType", "Declare", contract.IntVal(DeclareAlias))
+		setField(&m, l, "UgcType", "Declare", contract.IntVal(ugcDeclareAlias))
 		setField(&m, l, "UgcType", "ID", contract.IntVal(int64(id)))
 		if name != "" {
 			setField(&m, l, "UgcType", "Name", contract.StrVal(name))
@@ -270,14 +278,14 @@ func hasDecorator(decs []ast.Decorator, name string) bool {
 func emitTuple(l *dialect.Lookup, bf *sema.BoundFile, v *ast.TupleDecl, c *diag.Collector, out *asmOut) {
 	id := typeIDOf(bf, v.Name)
 	typ := schemaOf(l, "UgcType")
-	setField(&typ, l, "UgcType", "Declare", contract.IntVal(DeclareTuple))
+	setField(&typ, l, "UgcType", "Declare", contract.IntVal(ugcDeclareTuple))
 	setField(&typ, l, "UgcType", "ID", contract.IntVal(int64(id)))
 	setField(&typ, l, "UgcType", "Name", contract.StrVal(v.Name))
 	out.typeMap = append(out.typeMap, typ)
 	var positions []uint64
 	for _, fld := range v.Fields {
 		positions = append(positions, bf.Symbols["prop\x00"+v.Name+"."+fld.Name])
-		out.props = append(out.props, propMsg(l, bf, v.Name, fld, AssemblyAttr, c))
+		out.props = append(out.props, propMsg(l, bf, v.Name, fld, asmAttrBase, c))
 	}
 	comp := schemaOf(l, "TypeComp")
 	setField(&comp, l, "TypeComp", "ID", contract.IntVal(int64(id)))
@@ -297,13 +305,13 @@ func emitComponent(l *dialect.Lookup, bf *sema.BoundFile, v *ast.ComponentDecl, 
 			}
 		}
 	}
-	out.typeMap = append(out.typeMap, ugcTypeMsg(l, DeclareComponent, bases, cid, v.Name))
+	out.typeMap = append(out.typeMap, ugcTypeMsg(l, ugcDeclareComponent, bases, cid, v.Name))
 	var propIDs []uint64
 	for _, fld := range v.Fields {
 		propIDs = append(propIDs, bf.Symbols["prop\x00"+v.Name+"."+fld.Name])
-		attrs := uint64(AssemblyAttr)
+		attrs := uint64(asmAttrBase)
 		if hasDecorator(fld.Decorators, "readonly") {
-			attrs |= attrReadOnly
+			attrs |= asmAttrReadOnly
 		}
 		out.props = append(out.props, propMsg(l, bf, v.Name, fld, attrs, c))
 	}

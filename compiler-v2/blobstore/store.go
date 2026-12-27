@@ -11,6 +11,10 @@ import (
 	"time"
 )
 
+// maxBlobBytes bounds a single cache blob read; larger entries are
+// treated as corrupt and fail closed (see Get).
+const maxBlobBytes int64 = 512 << 20
+
 // Policy bounds every cache and log layer under one combined budget.
 type Policy struct {
 	Root           string
@@ -74,7 +78,7 @@ func (s *Store) Get(key string) ([]byte, bool) {
 		return nil, false
 	}
 	data, err := os.ReadFile(p)
-	if err != nil || int64(len(data)) > 512<<20 {
+	if err != nil || int64(len(data)) > maxBlobBytes {
 		return nil, false
 	}
 	return data, true
