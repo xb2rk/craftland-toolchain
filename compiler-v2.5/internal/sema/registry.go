@@ -117,6 +117,36 @@ type Symbol struct {
 	Sig         *ast.Signature   // KindFunc / KindEvent / func-point
 	Params      []ast.Param      // KindEvent (event parameter list)
 	Async       bool
+	// NotNull records a `[notnull]` decorator on the declaration
+	// (V1 syntax Decl.NotNull); nullableDeclaration reads it.
+	NotNull bool
+	// Bases are component base names from [combine ...] / [bridging]
+	// decorators (V1 ComponentBases), used by entity assignability.
+	Bases []string
+}
+
+func hasNotNull(decs []ast.Decorator) bool {
+	for _, d := range decs {
+		if d.Kind == ast.DecoratorCustom && d.Name == "notnull" {
+			return true
+		}
+	}
+	return false
+}
+
+func componentBasesOf(decs []ast.Decorator) []string {
+	var bases []string
+	for _, d := range decs {
+		switch d.Kind {
+		case ast.DecoratorCombine:
+			for _, t := range d.Types {
+				bases = append(bases, t.Type.Name)
+			}
+		case ast.DecoratorBridging:
+			bases = append(bases, "Component")
+		}
+	}
+	return bases
 }
 
 // ImportRef is one resolved import of a file: Alias (possibly empty)
@@ -145,14 +175,52 @@ type FileInfo struct {
 	diags   []contract.Diagnostic
 }
 
+type modNameKey struct {
+	tier   Tier
+	module string
+	name   string
+}
+
+type ownerKey struct {
+	module string
+	owner  string
+	name   string
+}
+
 // Index is the immutable symbol registry built by Build.
 // Maps are owned by the index; do not mutate after Build returns.
 type Index struct {
-	symbols map[SymbolID]*Symbol
-	files   []*FileInfo
-	byPath  map[string]*FileInfo // project path -> info
-	mirror  *toolchain.Mirror
-	roles   map[OperandRole][]SymbolID
+	symbols      map[SymbolID]*Symbol
+	byModuleName map[modNameKey][]*Symbol
+	byOwnerName  map[ownerKey][]*Symbol
+	byName       map[string][]*Symbol
+	compBases    map[string][]string
+	files        []*FileInfo
+	byID         map[contract.FileID]*FileInfo
+	byPath       map[string]*FileInfo // project path -> info
+	mirror       *toolchain.Mirror
+	roles        map[OperandRole][]SymbolID
+}
+
+// buildIndexes constructs lookup indexes over the finished symbol
+// set. Resolution must stay O(1)-ish per query: scanning all
+// symbols per resolve made whole-corpus checking quadratic.
+func (ix *Index) buildIndexes() {
+	ix.byID = make(map[contract.FileID]*FileInfo, len(ix.files))
+	for _, fi := range ix.files {
+		ix.byID[fi.ID] = fi
+	}
+	ix.byModuleName = map[modNameKey][]*Symbol{}
+	ix.byOwnerName = map[ownerKey][]*Symbol{}
+	ix.byName = map[string][]*Symbol{}
+	for _, id := range ix.sortedIDs() {
+		sym := ix.symbols[id]
+		mk := modNameKey{tier: id.Tier, module: id.Module, name: id.Name}
+		ix.byModuleName[mk] = append(ix.byModuleName[mk], sym)
+		ok := ownerKey{module: id.Module, owner: id.Owner, name: id.Name}
+		ix.byOwnerName[ok] = append(ix.byOwnerName[ok], sym)
+		ix.byName[id.Name] = append(ix.byName[id.Name], sym)
+	}
 }
 
 // OperandRole classifies signature parameters whose values carry
@@ -230,6 +298,9 @@ func Build(gen *toolchain.Generation, project []source.File) (*Index, []contract
 		ix.registerProjectFile(info, &diags)
 		ix.joinWireIDsFor(info)
 	}
+	ix.buildIndexes()
+	ix.buildComponentBases()
+	ix.checkPartialConflicts(&diags)
 	ix.harvestRoles()
 	// Deterministic symbol order is provided by Symbols().
 	return ix, diags
@@ -351,7 +422,7 @@ func (ix *Index) registerHeaderFile(info *FileInfo, diags *[]contract.Diagnostic
 		switch decl := d.(type) {
 		case *ast.DefineTypeDecl:
 			sym := &Symbol{ID: SymbolID{Tier: info.Tier, Module: info.Module, Kind: KindType, Name: decl.Name.Name},
-				FileID: info.ID, Span: decl.Span_, TypeRef: &decl.Name, Domain: decl.Domain}
+				FileID: info.ID, Span: decl.Span_, TypeRef: &decl.Name, Domain: decl.Domain, NotNull: hasNotNull(decl.Decorators)}
 			ix.register(sym, diags)
 		case *ast.DefineFuncPointDecl:
 			sig := decl.Sig
@@ -372,7 +443,7 @@ func (ix *Index) registerHeaderFile(info *FileInfo, diags *[]contract.Diagnostic
 			ix.register(sym, diags)
 		case *ast.ComponentDecl:
 			sym := &Symbol{ID: SymbolID{Tier: info.Tier, Module: info.Module, Kind: KindComponent, Name: decl.Name.Type.Name},
-				FileID: info.ID, Span: decl.Span_, Fields: decl.Fields}
+				FileID: info.ID, Span: decl.Span_, Fields: decl.Fields, NotNull: hasNotNull(decl.Decorators), Bases: componentBasesOf(decl.Decorators)}
 			ix.register(sym, diags)
 		case *ast.FuncHeaderDecl:
 			sig := decl.Sig
@@ -580,6 +651,108 @@ func (ix *Index) Symbols() []*Symbol {
 	return out
 }
 
+// buildComponentBases merges component base lists by component
+// name across modules (V1 loader/libraries.go ComponentBases).
+func (ix *Index) buildComponentBases() {
+	ix.compBases = map[string][]string{}
+	for _, id := range ix.sortedIDs() {
+		sym := ix.symbols[id]
+		if sym.ID.Kind != KindComponent || len(sym.Bases) == 0 {
+			continue
+		}
+		ix.compBases[sym.ID.Name] = append(ix.compBases[sym.ID.Name], sym.Bases...)
+	}
+}
+
+// checkPartialConflicts reports partial-component fragments that
+// declare the same field with different type spellings. V1 fails
+// the property bind on conflicting member ID/type/readonly; at
+// registry level a type-spelling conflict is the checkable part.
+func (ix *Index) checkPartialConflicts(diags *[]contract.Diagnostic) {
+	for _, name := range sortedNamesOf(ix.byName) {
+		seen := map[string]string{}
+		for _, sym := range ix.byName[name] {
+			if sym.ID.Kind != KindComponent {
+				continue
+			}
+			for _, f := range sym.Fields {
+				key := domainTypeKey(f.Type)
+				if prev, dup := seen[f.Name]; dup && prev != key {
+					*diags = append(*diags, ix.diag(contract.RuleSemaDuplicateDecl, sym.Span,
+						fmt.Sprintf("partial component %s field %s has conflicting types %s and %s", name, f.Name, prev, key)))
+				}
+				if _, dup := seen[f.Name]; !dup {
+					seen[f.Name] = key
+				}
+			}
+		}
+	}
+}
+
+func sortedNamesOf(m map[string][]*Symbol) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+func domainTypeKey(dt *ast.DomainType) string {
+	if dt == nil {
+		return "<none>"
+	}
+	s := dt.Qualifier
+	if s != "" {
+		s += "."
+	}
+	return s + typeRefKey(dt.Type)
+}
+
+func typeRefKey(tr ast.TypeRef) string {
+	s := tr.Name
+	if tr.Kind == ast.TypeFunc {
+		s = "func"
+	}
+	if len(tr.Args) > 0 {
+		s += "<"
+		for i, a := range tr.Args {
+			if i > 0 {
+				s += ","
+			}
+			s += domainTypeKey(&a)
+		}
+		s += ">"
+	}
+	return s
+}
+
+// mergedFields returns the deduplicated fields of a component
+// symbol merged across its partial declarations in any module
+// (first declaration in SymbolID order wins per field name).
+func (ix *Index) mergedFields(sym *Symbol) []ast.FieldDecl {
+	if sym == nil || sym.ID.Kind != KindComponent {
+		if sym != nil {
+			return sym.Fields
+		}
+		return nil
+	}
+	seen := map[string]bool{}
+	var out []ast.FieldDecl
+	for _, s := range ix.byName[sym.ID.Name] {
+		if s.ID.Kind != KindComponent {
+			continue
+		}
+		for _, f := range s.Fields {
+			if !seen[f.Name] {
+				seen[f.Name] = true
+				out = append(out, f)
+			}
+		}
+	}
+	return out
+}
+
 // Lookup returns the symbol with the given identity.
 func (ix *Index) Lookup(id SymbolID) (*Symbol, bool) {
 	s, ok := ix.symbols[id]
@@ -588,12 +761,8 @@ func (ix *Index) Lookup(id SymbolID) (*Symbol, bool) {
 
 // File returns registry file info by registry-local ID.
 func (ix *Index) File(id contract.FileID) (*FileInfo, bool) {
-	for _, fi := range ix.files {
-		if fi.ID == id {
-			return fi, true
-		}
-	}
-	return nil, false
+	fi, ok := ix.byID[id]
+	return fi, ok
 }
 
 // Files returns all indexed files in build order.
@@ -631,10 +800,31 @@ type Resolution struct {
 
 func isTypeKind(k Kind) bool {
 	switch k {
-	case KindType, KindEnum, KindAlias, KindTuple, KindComponent:
+	// Graph names are types in FC (entity<GraphName>, typeof(Graph)).
+	case KindType, KindEnum, KindAlias, KindTuple, KindComponent, KindGraph:
 		return true
 	}
 	return false
+}
+
+// importByAlias returns the import of fileID whose effective
+// qualifier (explicit alias, else imported name) matches alias.
+func (ix *Index) importByAlias(fileID contract.FileID, alias string) (*ImportRef, bool) {
+	info, ok := ix.File(fileID)
+	if !ok || info == nil {
+		return nil, false
+	}
+	for i := range info.Imports {
+		imp := &info.Imports[i]
+		effective := imp.Alias
+		if effective == "" {
+			effective = imp.ImportedName
+		}
+		if effective == alias {
+			return imp, true
+		}
+	}
+	return nil, false
 }
 
 // ResolveType resolves a type-family name as seen from fileID.
@@ -660,13 +850,12 @@ func (ix *Index) resolve(fileID contract.FileID, qualifier, name string, kindOK 
 	}
 	collect := func(tier Tier, module string) []*Symbol {
 		var out []*Symbol
-		for _, sym := range ix.symbols {
-			if sym.ID.Tier == tier && sym.ID.Module == module && sym.ID.Name == name && kindOK(sym.ID.Kind) {
+		for _, sym := range ix.byModuleName[modNameKey{tier: tier, module: module, name: name}] {
+			if kindOK(sym.ID.Kind) {
 				out = append(out, sym)
 			}
 		}
-		sort.Slice(out, func(i, j int) bool { return out[i].ID.String() < out[j].ID.String() })
-		return out
+		return out // already in SymbolID order (buildIndexes insertion order)
 	}
 	if qualifier != "" {
 		for _, imp := range info.Imports {
@@ -696,30 +885,77 @@ func (ix *Index) resolve(fileID contract.FileID, qualifier, name string, kindOK 
 		}
 		return Resolution{Symbol: cands[0], Found: true}
 	}
-	// Imported modules in import order; two distinct import modules
-	// declaring the name make it ambiguous.
-	var found []*Symbol
-	foundModules := map[string]bool{}
-	for _, imp := range info.Imports {
-		for _, sym := range collect(imp.Tier, imp.Module) {
-			found = append(found, sym)
-			foundModules[imp.Module] = true
+	// Imported modules by tier precedence (V1 External searches
+	// origins in order Project -> Editor -> Builtin and stops at
+	// the first origin with a unique visible declaration). Within
+	// one tier, two distinct modules declaring the name is
+	// ambiguous - except partial components, which are fragments
+	// of one nominal type across libraries.
+	for _, tier := range []Tier{TierProject, TierEditor, TierLib} {
+		var found []*Symbol
+		foundModules := map[string]bool{}
+		for _, imp := range info.Imports {
+			if imp.Tier != tier {
+				continue
+			}
+			for _, sym := range collect(imp.Tier, imp.Module) {
+				// Owner-qualified members (graph funcs/fields of
+				// other files) are never bare-visible across
+				// modules; they are reached through their
+				// graph/module qualifier.
+				if sym.ID.Owner != "" {
+					continue
+				}
+				found = append(found, sym)
+				foundModules[imp.Module] = true
+			}
 		}
-	}
-	if len(foundModules) > 1 {
-		return Resolution{Candidates: idsOf(found), Ambiguous: true}
-	}
-	if len(found) == 1 {
-		return Resolution{Symbol: found[0], Found: true}
-	}
-	if len(found) > 1 {
+		if len(found) == 0 {
+			continue
+		}
+		if len(foundModules) > 1 {
+			allComponents := true
+			for _, sym := range found {
+				if sym.ID.Kind != KindComponent {
+					allComponents = false
+					break
+				}
+			}
+			if allComponents {
+				sort.Slice(found, func(i, j int) bool { return found[i].ID.String() < found[j].ID.String() })
+				return Resolution{Symbol: found[0], Found: true}
+			}
+			return Resolution{Candidates: idsOf(found), Ambiguous: true}
+		}
+		if len(found) == 1 {
+			return Resolution{Symbol: found[0], Found: true}
+		}
 		return Resolution{Candidates: idsOf(found), Ambiguous: true}
 	}
 	if unqualifiedFallback {
+		// EditorGen ambient tier: editor symbols are visible
+		// unqualified across editor modules (V1 ambient editor
+		// scope; generated editor headers form one namespace).
+		var ecands []*Symbol
+		for _, sym := range ix.byName[name] {
+			if sym.ID.Tier == TierEditor && kindOK(sym.ID.Kind) {
+				ecands = append(ecands, sym)
+			}
+		}
+		if len(ecands) == 1 {
+			return Resolution{Symbol: ecands[0], Found: true}
+		}
+		if len(ecands) > 1 {
+			sort.Slice(ecands, func(i, j int) bool { return ecands[i].ID.String() < ecands[j].ID.String() })
+			// Same-name editor symbols across generated files are
+			// one ambient namespace; prefer the first deterministically
+			// rather than reporting ambiguity on stock-valid code.
+			return Resolution{Symbol: ecands[0], Found: true}
+		}
 		// Mirror prelude (builtin types/apis available unqualified).
 		var mcands []*Symbol
-		for _, sym := range ix.symbols {
-			if sym.ID.Tier == TierMirror && sym.ID.Name == name && kindOK(sym.ID.Kind) {
+		for _, sym := range ix.byName[name] {
+			if sym.ID.Tier == TierMirror && kindOK(sym.ID.Kind) {
 				mcands = append(mcands, sym)
 			}
 		}
@@ -727,12 +963,22 @@ func (ix *Index) resolve(fileID contract.FileID, qualifier, name string, kindOK 
 			return Resolution{Symbol: mcands[0], Found: true}
 		}
 		if len(mcands) > 1 {
-			// Distinct mirror modules with the same name: the
-			// canonical one is the file that also declares it in
-			// TypesByName semantics (first-wins already applied
-			// to IDs); treat multiple as ambiguous.
 			sort.Slice(mcands, func(i, j int) bool { return mcands[i].ID.String() < mcands[j].ID.String() })
-			return Resolution{Candidates: idsOf(mcands), Ambiguous: true}
+			// Canonical mirror entry is the TypesByName winner
+			// when available; callables without signatures are
+			// accepted unchecked by the checker, so picking the
+			// canonical/first candidate avoids false ambiguity
+			// on stock-valid code (e.g. bare ToString()).
+			if ix.mirror != nil {
+				if wantID, ok := ix.mirror.TypesByName[name]; ok {
+					for _, sym := range mcands {
+						if sym.HasWireID && sym.WireID == wantID {
+							return Resolution{Symbol: sym, Found: true}
+						}
+					}
+				}
+			}
+			return Resolution{Symbol: mcands[0], Found: true}
 		}
 	}
 	return Resolution{}

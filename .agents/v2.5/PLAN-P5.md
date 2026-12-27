@@ -65,6 +65,26 @@
 - Every diagnostic family has accept+reject fixtures traced to
   GRAMMAR/V1/D-decision/stock probe evidence.
 
+## V1 bind -> v2.5 map (port pass 2026-12-27)
+
+Forward port from V1 behavior (corpus is confirmation, not the
+spec source). V2 consulted for structure only.
+
+| V1 subsystem (archived/compiler-v1/internal/bind) | v2.5 home | Status |
+|---|---|---|
+| `type_model.go` isKnownType/scalarCarrier/nilCastDefault, LoopIndexType | `sema/typemodel.go` IsKnownType/EnumCarrier/ZeroIsNil | partial: nullable rules pending |
+| `source_types.go` assignmentCompatibleAtMode, strictIDPair:69/4/108/3/286, nullableDeclaration (per-decl `[notnull]`), collectionAssignable inContainer, componentTypeAssignable | `typemodel.go` StrictAssignable(new) | porting in 5.0.4b |
+| `binding.go` bindExpectedType/bindTypedValue; `collection_ir.go` bindCollectionLiteral expected-driven composites (bare `{}` in Map context, object->List<object>) | `check.go` checkExprExpected | porting in 5.0.4b |
+| `operators.go` bindBinaryOperatorMode: bitwise exact-int, arithmetic int/float/Number/BigFloat (% rejects BigFloat, int64 only compound-indexed), string concat, compare rules | `check.go` checkBinary/checkCompound | porting in 5.0.4b |
+| `vector_expr.go` bindVectorOperator ABI matrix | `check.go` vector branch | porting in 5.0.4b (checker-level matrix, no wire ABI yet) |
+| `binding_calls.go` callCandidates/visibleBuiltinCalls (own graph -> imported builtin packages, two-package ambiguity), out-arg identity rules | `registry.go` resolve + `check.go` checkCall | mostly ported; out-arg pre-existence check pending |
+| `declarations.go` Visible/External unique-or-prelude, QualifiedImport; `syntax/indexbuild.go` Decl.NotNull from `[notnull]` | `registry.go` | porting (NotNull capture + partial conflict) |
+| `loader/libraries.go` merge ComponentBases by name across partial files | `registry.go` componentBases + mergedFields | porting |
+| `replication.go` entityComponentAssignable (componentName + extends via bases) | `typemodel.go` entityAssignable | porting |
+
+Deferred explicitly: V1 lowering/emit halves of bind files
+(emit_lower, body_ir lowering, witness/alloc) belong to P6/P7.
+
 ## Deferred (later phases)
 - EditorGen snapshot semantics beyond header parse (with registry).
 - Diagnostic severity/phase per code from binary `ErrorCodeData`

@@ -37,6 +37,10 @@ const (
 	RuleSemaDuplicateDecl        RuleID = "sema.duplicate_decl"
 	RuleSemaUnresolvedImport     RuleID = "sema.unresolved_import"
 	RuleSemaAmbiguousName        RuleID = "sema.ambiguous_name"
+	RuleSemaUnresolvedName       RuleID = "sema.unresolved_name"
+	RuleSemaTypeMismatch         RuleID = "sema.type_mismatch"
+	RuleSemaArityMismatch        RuleID = "sema.arity_mismatch"
+	RuleSemaReturnMismatch       RuleID = "sema.return_mismatch"
 )
 
 // Diagnostic is a typed compile diagnostic. No string parsing is required by callers.

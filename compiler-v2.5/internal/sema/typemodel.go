@@ -166,6 +166,9 @@ func (ix *Index) classify(fileID contract.FileID, dt ast.DomainType, depth int, 
 		if name == "Color" {
 			return TypeInfo{Class: ClassScalar, Name: name, Scalar: dialect.ScalarUnknown, ColorCarrier: true}
 		}
+		if name == "Type" {
+			return TypeInfo{Class: ClassScalar, Name: name, Scalar: dialect.ScalarUnknown}
+		}
 	}
 	res := ix.ResolveType(fileID, dt.Qualifier, name)
 	if !res.Found || res.Symbol == nil {
@@ -240,12 +243,17 @@ func SameType(a, b TypeInfo) bool {
 	case ClassUnknown:
 		return a.Name == b.Name
 	case ClassScalar:
+		if a.Name != "" && b.Name != "" && a.Name != b.Name {
+			return false // int and int64 share a scalar kind but differ
+		}
 		return a.Scalar == b.Scalar && a.ColorCarrier == b.ColorCarrier
 	case ClassNamed:
 		if a.Symbol != nil && b.Symbol != nil {
 			return a.Symbol.ID == b.Symbol.ID
 		}
-		return a.Symbol == nil && b.Symbol == nil && a.Name == b.Name
+		// One side unresolved (e.g. composite head Vector3{...}):
+		// fall back to spelling equality.
+		return a.Name != "" && a.Name == b.Name
 	case ClassGeneric:
 		if a.GenericBase != b.GenericBase || len(a.Args) != len(b.Args) {
 			return false
@@ -272,6 +280,413 @@ func SameType(a, b TypeInfo) bool {
 	return false
 }
 
+// NumericDomain classifies a type for operator checks (D-029:
+// domains are per-operator, not one shared number list).
+type NumericDomain uint8
+
+const (
+	DomainNotNumeric NumericDomain = iota
+	DomainInt
+	DomainInt64
+	DomainFloat
+	DomainString
+	DomainBool
+	DomainBigFloat
+	DomainNumber
+)
+
+// DomainOf classifies t: scalars by spelling (int64 stays distinct
+// from int), enum carriers by inferred carrier, aliases by first
+// numeric alternative. Generic/composite types are not numeric.
+func DomainOf(t TypeInfo) NumericDomain {
+	// BigFloat/Number keep their own domains (V1 arithmetic result
+	// precedence) regardless of how they were reached.
+	if t.Name == "BigFloat" {
+		return DomainBigFloat
+	}
+	if t.Name == "Number" {
+		return DomainNumber
+	}
+	switch t.Class {
+	case ClassScalar:
+		switch t.Name {
+		case "int64":
+			return DomainInt64
+		case "int":
+			return DomainInt
+		case "float":
+			return DomainFloat
+		case "string":
+			return DomainString
+		case "bool":
+			return DomainBool
+		}
+		switch t.Scalar {
+		case dialect.ScalarInt:
+			return DomainInt
+		case dialect.ScalarFloat:
+			return DomainFloat
+		case dialect.ScalarString:
+			return DomainString
+		case dialect.ScalarBool:
+			return DomainBool
+		}
+		return DomainNotNumeric
+	case ClassNamed:
+		if t.Symbol != nil && t.Symbol.ID.Kind == KindEnum {
+			switch t.Scalar {
+			case dialect.ScalarString:
+				return DomainString
+			case dialect.ScalarFloat:
+				return DomainFloat
+			default:
+				return DomainInt
+			}
+		}
+	case ClassAlias:
+		for _, alt := range t.Alternatives {
+			if d := DomainOf(alt); d != DomainNotNumeric {
+				return d
+			}
+		}
+	}
+	return DomainNotNumeric
+}
+
+func isNumericDomain(d NumericDomain) bool {
+	return d == DomainInt || d == DomainInt64 || d == DomainFloat || d == DomainBigFloat || d == DomainNumber
+}
+
+// arithmeticDomain reports whether d is accepted by stock
+// arithmetic expressions (V1 numericForArithmetic: int, float,
+// Number, BigFloat; int64 only in compound-indexed mode).
+func arithmeticDomain(d NumericDomain) bool {
+	return d == DomainInt || d == DomainFloat || d == DomainNumber || d == DomainBigFloat
+}
+
+func isEntityLike(t TypeInfo) bool {
+	if t.Class == ClassGeneric && t.GenericBase == "entity" {
+		return true
+	}
+	if t.Class == ClassNamed {
+		switch t.Name {
+		case "entity", "thisEntity", "globalEntity":
+			return true
+		}
+		if t.Symbol != nil && t.Symbol.ID.Name == "entity" {
+			return true
+		}
+	}
+	return false
+}
+
+// --- assignability (port of V1 assignmentCompatibleAtMode) ---
+
+// StrictAssignable reports strict-context assignability (arguments,
+// local init; D-028). It is the non-container entry point.
+func (ix *Index) StrictAssignable(actual, expected TypeInfo) bool {
+	return ix.strictIn(actual, expected, false)
+}
+
+// strictIn mirrors V1 assignmentCompatibleAtMode order:
+// operandAssignable/same-type, string clause, alias acceptance,
+// strictIDPair by wire ID, component/entity assignability, enum
+// carrier acceptance, collection elementwise (inContainer), and
+// finally nil against nullableDeclaration.
+func (ix *Index) strictIn(actual, expected TypeInfo, inContainer bool) bool {
+	if actual.Class == ClassUnknown || expected.Class == ClassUnknown {
+		return true
+	}
+	if SameType(actual, expected) {
+		return true
+	}
+	// V1: string target accepts any typed actual (Typ != "").
+	if expected.Class == ClassScalar && expected.Name == "string" {
+		return true
+	}
+	// object is the nominal top type.
+	if expected.Class == ClassScalar && expected.Scalar == dialect.ScalarObject {
+		return true
+	}
+	// operandAssignable (V1 binding_types.go:151-160): root entity
+	// targets accept any entity value; Number accepts numberType.
+	if rootEntityType(expected) && isEntityLike(actual) {
+		return true
+	}
+	if expected.Name == "Number" {
+		switch DomainOf(actual) {
+		case DomainInt, DomainFloat, DomainNumber:
+			return true
+		}
+	}
+	// Alias acceptance on either side.
+	if expected.Class == ClassAlias {
+		for _, alt := range expected.Alternatives {
+			if ix.strictIn(actual, alt, inContainer) {
+				return true
+			}
+		}
+		return false
+	}
+	if actual.Class == ClassAlias {
+		for _, alt := range actual.Alternatives {
+			if ix.strictIn(alt, expected, inContainer) {
+				return true
+			}
+		}
+		return false
+	}
+	if ix.nominalAssignable(expected, actual) {
+		return true
+	}
+	// Reverse nominal direction: expected's define-underlying chain
+	// reaching actual (e.g. string into a `define X: string` type
+	// such as LocString-family types).
+	for _, parent := range ix.nominalParents(expected) {
+		if SameType(parent, actual) {
+			return true
+		}
+	}
+	// Enum-to-enum with the same carrier.
+	if actual.Symbol != nil && expected.Symbol != nil &&
+		actual.Symbol.ID.Kind == KindEnum && expected.Symbol.ID.Kind == KindEnum {
+		if da, de := DomainOf(actual), DomainOf(expected); da == de && da != DomainNotNumeric {
+			return true
+		}
+	}
+	if ix.strictIDPair(actual, expected, inContainer) {
+		return true
+	}
+	if ix.entityAssignable(expected, actual) {
+		return true
+	}
+	// Enum carrier acceptance in both directions (V1 enumAcceptsValue
+	// and the scalar==carrier clause).
+	da, de := DomainOf(actual), DomainOf(expected)
+	if expected.Symbol != nil && expected.Symbol.ID.Kind == KindEnum {
+		if da != DomainNotNumeric && da == de {
+			return true
+		}
+	}
+	if actual.Symbol != nil && actual.Symbol.ID.Kind == KindEnum {
+		if de != DomainNotNumeric && da == de {
+			return true
+		}
+	}
+	// Collections: elementwise strict inside the container.
+	if actual.Class == ClassGeneric && expected.Class == ClassGeneric {
+		if len(actual.Args) == 0 {
+			return true // bare empty composite, expected-driven elsewhere
+		}
+		if actual.GenericBase != expected.GenericBase || len(actual.Args) != len(expected.Args) {
+			return false
+		}
+		for i := range actual.Args {
+			if !ix.strictIn(actual.Args[i], expected.Args[i], true) {
+				return false
+			}
+		}
+		return true
+	}
+	// nil: into entity/collection targets always (V1
+	// operandAssignable last clause), else only nullable decls.
+	if actual.Class == ClassScalar && actual.Scalar == dialect.ScalarNil {
+		if isEntityLike(expected) {
+			return true
+		}
+		if expected.Class == ClassGeneric && (expected.GenericBase == "List" || expected.GenericBase == "Map") {
+			return true
+		}
+		return ix.nullableOf(expected)
+	}
+	return false
+}
+
+func rootEntityType(t TypeInfo) bool {
+	if t.Class == ClassNamed && t.Name == "entity" {
+		return true
+	}
+	if t.Class == ClassGeneric && t.GenericBase == "entity" && len(t.Args) == 1 {
+		return t.Args[0].Name == "Entity"
+	}
+	return false
+}
+
+// strictIDPair mirrors V1 strictIDPair wire-ID pairs: BigFloat(69)
+// accepts int/int64/float outside containers; float(4) and
+// int64(108) accept int(3); int(3) accepts Type(1027);
+// ScriptID/GraphID(286) accept Static*(287).
+func (ix *Index) strictIDPair(actual, expected TypeInfo, inContainer bool) bool {
+	eid, ok := ix.wireIDOf(expected)
+	if !ok {
+		return false
+	}
+	aid, aok := ix.wireIDOf(actual)
+	if !aok {
+		return false
+	}
+	switch eid {
+	case 69: // BigFloat
+		return !inContainer && (aid == 3 || aid == 108 || aid == 4)
+	case 4: // float
+		return aid == 3
+	case 108: // int64
+		return aid == 3
+	case 3: // int
+		return aid == 1027
+	case 286: // ScriptID / GraphID
+		return aid == 287
+	}
+	return false
+}
+
+var scalarWireIDs = map[string]uint64{
+	"object": 0, "bool": 2, "int": 3, "float": 4, "string": 5,
+	"int64": 108, "Color": 87, "Type": 1027,
+}
+
+// wireIDOf returns the stock wire ID for a type: the symbol's joined
+// mirror ID when present, else the mirror table by name, else the
+// reserved scalar pin table.
+func (ix *Index) wireIDOf(t TypeInfo) (uint64, bool) {
+	if t.Symbol != nil && t.Symbol.HasWireID {
+		return t.Symbol.WireID, true
+	}
+	name := t.Name
+	if name == "" && t.Symbol != nil {
+		name = t.Symbol.ID.Name
+	}
+	if ix != nil && ix.mirror != nil {
+		if id, ok := ix.mirror.TypesByName[name]; ok {
+			return id, true
+		}
+	}
+	if id, ok := scalarWireIDs[name]; ok {
+		return id, true
+	}
+	return 0, false
+}
+
+// nullableOf mirrors V1 nullableDeclaration: Type/Color, alias,
+// func-point, tuple and component declarations are nullable; a
+// plain type declaration is nullable unless marked [notnull].
+func (ix *Index) nullableOf(t TypeInfo) bool {
+	if t.Name == "Type" || t.Name == "Color" {
+		return true
+	}
+	sym := t.Symbol
+	if sym == nil {
+		return false
+	}
+	switch sym.ID.Kind {
+	case KindAlias, KindTuple, KindComponent:
+		return true
+	case KindType:
+		if sym.Sig != nil {
+			return true // func-point type
+		}
+		return !sym.NotNull
+	}
+	return false
+}
+
+// entityComponentName extracts the component argument of an
+// entity<T> type (V1 componentName); "" for bare entity.
+func entityComponentName(t TypeInfo) string {
+	if t.Class != ClassGeneric || t.GenericBase != "entity" || len(t.Args) != 1 {
+		return ""
+	}
+	arg := t.Args[0]
+	if arg.Symbol != nil {
+		return arg.Symbol.ID.Name
+	}
+	return arg.Name
+}
+
+// entityAssignable mirrors V1 entityComponentAssignable: actual
+// entity<A> fits expected entity<W> when A == W or A extends W
+// through component bases. A bare entity target accepts any
+// entity-like actual; thisEntity/globalEntity classify to
+// entity<Entity>/entity<Global> generics, so they flow through
+// the same rule.
+func (ix *Index) entityAssignable(expected, actual TypeInfo) bool {
+	if !isEntityLike(actual) {
+		return false
+	}
+	want := entityComponentName(expected)
+	if want == "" {
+		// Bare entity or named entity target.
+		return expected.Name == "entity" || isEntityLike(expected)
+	}
+	got := entityComponentName(actual)
+	if got == "" {
+		return false
+	}
+	if got == want {
+		return true
+	}
+	return ix.componentExtends(got, want)
+}
+
+func (ix *Index) componentExtends(actual, want string) bool {
+	seen := map[string]bool{}
+	stack := []string{actual}
+	for len(stack) > 0 {
+		name := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		if name == want {
+			return true
+		}
+		if seen[name] {
+			continue
+		}
+		seen[name] = true
+		stack = append(stack, ix.compBases[name]...)
+	}
+	return false
+}
+
+// nominalParents follows define-underlying chains (V1
+// nominalParents: mirror NominalBases plus visible type decls).
+func (ix *Index) nominalParents(t TypeInfo) []TypeInfo {
+	var out []TypeInfo
+	seen := map[SymbolID]bool{}
+	cur := t
+	for i := 0; i < 16 && cur.Symbol != nil && cur.Symbol.Domain != nil; i++ {
+		if seen[cur.Symbol.ID] {
+			break
+		}
+		seen[cur.Symbol.ID] = true
+		parent := ix.Classify(cur.Symbol.FileID, *cur.Symbol.Domain)
+		out = append(out, parent)
+		cur = parent
+	}
+	return out
+}
+
+func (ix *Index) nominalAssignable(want, actual TypeInfo) bool {
+	for _, parent := range ix.nominalParents(actual) {
+		if SameType(parent, want) {
+			return true
+		}
+	}
+	return false
+}
+
+// PermissiveAssignable reports return/cast conversion (D-028: the
+// permissive direction) - strict rules plus any numeric-to-numeric
+// scalar conversion.
+func (ix *Index) PermissiveAssignable(actual, expected TypeInfo) bool {
+	if ix.strictIn(actual, expected, false) {
+		return true
+	}
+	da, de := DomainOf(actual), DomainOf(expected)
+	if isNumericDomain(da) && isNumericDomain(de) {
+		return true
+	}
+	return false
+}
+
 // HasZeroValue reports whether a value of this type has a zero
 // (D-022 localDefault/nilCastDefault sharing).
 func (t TypeInfo) HasZeroValue() bool { return t.Class != ClassUnknown }
@@ -281,9 +696,9 @@ func (t TypeInfo) HasZeroValue() bool { return t.Class != ClassUnknown }
 func (t TypeInfo) ZeroIsNil() bool {
 	switch t.Class {
 	case ClassScalar:
-		return false
+		return t.Scalar == dialect.ScalarObject || t.Scalar == dialect.ScalarNil
 	case ClassGeneric:
-		return t.GenericBase == "List" || t.GenericBase == "Map"
+		return t.GenericBase == "List" || t.GenericBase == "Map" || t.GenericBase == "entity"
 	case ClassNamed:
 		if t.Symbol != nil && t.Symbol.ID.Kind == KindEnum {
 			return false
