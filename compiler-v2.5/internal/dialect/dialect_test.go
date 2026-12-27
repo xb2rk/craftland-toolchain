@@ -75,6 +75,41 @@ func TestDescriptorValidate(t *testing.T) {
 	}
 }
 
+func TestBuiltinTypeTable(t *testing.T) {
+	seen := map[string]bool{}
+	for _, b := range AllBuiltins() {
+		if b.Name() == "" || seen[b.Name()] {
+			t.Fatalf("builtin %d name %q empty or duplicate", int(b), b.Name())
+		}
+		seen[b.Name()] = true
+		byName, ok := BuiltinByName(b.Name())
+		if !ok || byName != b {
+			t.Fatalf("round trip %q: %v %v", b.Name(), byName, ok)
+		}
+	}
+	// Pinned values are the OB56 ABI pins (validated against the wave).
+	pins := map[BuiltinType]uint64{
+		BuiltinObject: 0, BuiltinBool: 2, BuiltinInt: 3, BuiltinFloat: 4,
+		BuiltinString: 5, BuiltinInt64: 108, BuiltinColor: 87,
+		BuiltinTypeType: 1027, BuiltinBigFloat: 69, BuiltinVector3: 6,
+		BuiltinVector2: 159, BuiltinProperty: 180, BuiltinEventID: 358,
+		BuiltinScriptID: 286, BuiltinStaticScriptID: 287, BuiltinComponent: 164,
+		BuiltinList: 1, BuiltinMap: 216,
+	}
+	for bt, want := range pins {
+		got, ok := bt.WirePin()
+		if !ok || got != want {
+			t.Fatalf("%s pin=%d,%v want %d", bt.Name(), got, ok, want)
+		}
+	}
+	if _, ok := BuiltinNumber.WirePin(); ok {
+		t.Fatalf("Number is an alias, not a pinned wire type")
+	}
+	if !BuiltinInt.Required() || BuiltinColor.Required() {
+		t.Fatalf("required flags wrong")
+	}
+}
+
 func TestScalarKind_String(t *testing.T) {
 	cases := map[ScalarKind]string{
 		ScalarInt: "int", ScalarFloat: "float", ScalarBool: "bool", ScalarString: "string",

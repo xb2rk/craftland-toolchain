@@ -109,6 +109,11 @@ type TypeInfo struct {
 	Name         string // spelling for unresolved/reserved names
 	Scalar       dialect.ScalarKind
 	ColorCarrier bool
+	// Builtin tags the type as a dialect builtin vocabulary entry
+	// (object/int/BigFloat/...) when it resolves to one; zero for
+	// user-declared types. Semantic checks prefer this typed tag
+	// over Name spellings.
+	Builtin      dialect.BuiltinType
 	Symbol       *Symbol // resolved declaration, nil for reserved scalars
 	GenericBase  string  // "List" | "Map" | "entity"
 	Args         []TypeInfo
@@ -117,17 +122,9 @@ type TypeInfo struct {
 	Alternatives []TypeInfo
 }
 
-// reservedScalars maps type-reserved spellings (GRAMMAR §9.1) to
-// dialect scalars. Color/vector spellings have no dialect scalar
-// and report ScalarUnknown with ClassScalar only for Color via
-// ColorCarrier; vectors are named classes.
-var reservedScalars = map[string]dialect.ScalarKind{
-	"object": dialect.ScalarObject,
-	"bool":   dialect.ScalarBool,
-	"int":    dialect.ScalarInt,
-	"int64":  dialect.ScalarInt,
-	"float":  dialect.ScalarFloat,
-	"string": dialect.ScalarString,
+// isObjectTop reports whether t is the object top type.
+func isObjectTop(t TypeInfo) bool {
+	return t.Builtin == dialect.BuiltinObject || t.Scalar == dialect.ScalarObject
 }
 
 const maxClassifyDepth = 32
@@ -158,16 +155,19 @@ func (ix *Index) classify(fileID contract.FileID, dt ast.DomainType, depth int, 
 	if name == "" {
 		return TypeInfo{Class: ClassUnknown}
 	}
-	// Reserved scalars resolve without the registry.
+	// Reserved scalars resolve without the registry, tagged with
+	// their dialect builtin identity (single vocabulary source).
 	if dt.Qualifier == "" {
-		if sc, ok := reservedScalars[name]; ok {
-			return TypeInfo{Class: ClassScalar, Name: name, Scalar: sc}
-		}
-		if name == "Color" {
-			return TypeInfo{Class: ClassScalar, Name: name, Scalar: dialect.ScalarUnknown, ColorCarrier: true}
-		}
-		if name == "Type" {
-			return TypeInfo{Class: ClassScalar, Name: name, Scalar: dialect.ScalarUnknown}
+		if bt, ok := dialect.BuiltinByName(name); ok {
+			switch bt {
+			case dialect.BuiltinObject, dialect.BuiltinBool, dialect.BuiltinInt,
+				dialect.BuiltinInt64, dialect.BuiltinFloat, dialect.BuiltinString:
+				return TypeInfo{Class: ClassScalar, Name: name, Scalar: bt.ScalarKind(), Builtin: bt}
+			case dialect.BuiltinColor:
+				return TypeInfo{Class: ClassScalar, Name: name, Scalar: dialect.ScalarUnknown, ColorCarrier: true, Builtin: bt}
+			case dialect.BuiltinTypeType:
+				return TypeInfo{Class: ClassScalar, Name: name, Scalar: dialect.ScalarUnknown, Builtin: bt}
+			}
 		}
 	}
 	res := ix.ResolveType(fileID, dt.Qualifier, name)
@@ -175,6 +175,7 @@ func (ix *Index) classify(fileID contract.FileID, dt ast.DomainType, depth int, 
 		return TypeInfo{Class: ClassUnknown, Name: name}
 	}
 	sym := res.Symbol
+	bt, _ := dialect.BuiltinByName(name)
 	if sym.TypeRef != nil && sym.TypeRef.Kind == ast.TypeFunc {
 		return TypeInfo{Class: ClassFunc, Name: name, Symbol: sym, Func: sym.TypeRef.Func}
 	}
@@ -187,7 +188,7 @@ func (ix *Index) classify(fileID contract.FileID, dt ast.DomainType, depth int, 
 	case KindEnum:
 		carrier, _ := EnumCarrier(sym.EnumMembers)
 		sc, isColor := carrierScalar(carrier)
-		return TypeInfo{Class: ClassNamed, Name: name, Scalar: sc, ColorCarrier: isColor, Symbol: sym}
+		return TypeInfo{Class: ClassNamed, Name: name, Scalar: sc, ColorCarrier: isColor, Symbol: sym, Builtin: bt}
 	case KindAlias:
 		if visiting[sym.ID] {
 			return TypeInfo{Class: ClassUnknown, Name: name}
@@ -196,7 +197,7 @@ func (ix *Index) classify(fileID contract.FileID, dt ast.DomainType, depth int, 
 		defer delete(visiting, sym.ID)
 		return ix.classifyAlias(fileID, sym.Alias, depth+1, visiting, sym)
 	default:
-		return TypeInfo{Class: ClassNamed, Name: name, Symbol: sym}
+		return TypeInfo{Class: ClassNamed, Name: name, Symbol: sym, Builtin: bt}
 	}
 }
 
@@ -309,8 +310,24 @@ func DomainOf(t TypeInfo) NumericDomain {
 	if t.ColorCarrier {
 		return DomainNotNumeric // Color carrier is not numeric
 	}
-	// BigFloat/Number keep their own domains (V1 arithmetic result
-	// precedence) regardless of how they were reached.
+	// Typed builtin identity wins over spelling (BigFloat/Number
+	// keep their own domains per V1 arithmetic precedence).
+	switch t.Builtin {
+	case dialect.BuiltinBigFloat:
+		return DomainBigFloat
+	case dialect.BuiltinNumber:
+		return DomainNumber
+	case dialect.BuiltinBool:
+		return DomainBool
+	case dialect.BuiltinInt:
+		return DomainInt
+	case dialect.BuiltinInt64:
+		return DomainInt64
+	case dialect.BuiltinFloat:
+		return DomainFloat
+	case dialect.BuiltinString:
+		return DomainString
+	}
 	if t.Name == "BigFloat" {
 		return DomainBigFloat
 	}
@@ -420,7 +437,7 @@ func (ix *Index) strictIn(actual, expected TypeInfo, inContainer bool) bool {
 		return true
 	}
 	// object is the nominal top type.
-	if expected.Class == ClassScalar && expected.Scalar == dialect.ScalarObject {
+	if isObjectTop(expected) {
 		return true
 	}
 	// operandAssignable (V1 binding_types.go:151-160): root entity
@@ -538,10 +555,17 @@ func rootEntityType(t TypeInfo) bool {
 	return false
 }
 
-// strictIDPair mirrors V1 strictIDPair wire-ID pairs: BigFloat(69)
-// accepts int/int64/float outside containers; float(4) and
-// int64(108) accept int(3); int(3) accepts Type(1027);
-// ScriptID/GraphID(286) accept Static*(287).
+// wirePin returns the pinned wire ID for a builtin type from the
+// dialect vocabulary table (single source shared with toolchain
+// mirror validation).
+func wirePin(b dialect.BuiltinType) uint64 {
+	id, _ := b.WirePin()
+	return id
+}
+
+// strictIDPair mirrors V1 strictIDPair wire-ID pairs: BigFloat
+// accepts int/int64/float outside containers; float and int64
+// accept int; int accepts Type; ScriptID/GraphID accept Static*.
 func (ix *Index) strictIDPair(actual, expected TypeInfo, inContainer bool) bool {
 	eid, ok := ix.wireIDOf(expected)
 	if !ok {
@@ -552,23 +576,18 @@ func (ix *Index) strictIDPair(actual, expected TypeInfo, inContainer bool) bool 
 		return false
 	}
 	switch eid {
-	case 69: // BigFloat
-		return !inContainer && (aid == 3 || aid == 108 || aid == 4)
-	case 4: // float
-		return aid == 3
-	case 108: // int64
-		return aid == 3
-	case 3: // int
-		return aid == 1027
-	case 286: // ScriptID / GraphID
-		return aid == 287
+	case wirePin(dialect.BuiltinBigFloat):
+		return !inContainer && (aid == wirePin(dialect.BuiltinInt) || aid == wirePin(dialect.BuiltinInt64) || aid == wirePin(dialect.BuiltinFloat))
+	case wirePin(dialect.BuiltinFloat):
+		return aid == wirePin(dialect.BuiltinInt)
+	case wirePin(dialect.BuiltinInt64):
+		return aid == wirePin(dialect.BuiltinInt)
+	case wirePin(dialect.BuiltinInt):
+		return aid == wirePin(dialect.BuiltinTypeType)
+	case wirePin(dialect.BuiltinScriptID):
+		return aid == wirePin(dialect.BuiltinStaticScriptID)
 	}
 	return false
-}
-
-var scalarWireIDs = map[string]uint64{
-	"object": 0, "bool": 2, "int": 3, "float": 4, "string": 5,
-	"int64": 108, "Color": 87, "Type": 1027,
 }
 
 // wireIDOf returns the stock wire ID for a type: the symbol's joined
@@ -587,8 +606,8 @@ func (ix *Index) wireIDOf(t TypeInfo) (uint64, bool) {
 			return id, true
 		}
 	}
-	if id, ok := scalarWireIDs[name]; ok {
-		return id, true
+	if bt, ok := dialect.BuiltinByName(name); ok {
+		return bt.WirePin()
 	}
 	return 0, false
 }
@@ -597,7 +616,7 @@ func (ix *Index) wireIDOf(t TypeInfo) (uint64, bool) {
 // func-point, tuple and component declarations are nullable; a
 // plain type declaration is nullable unless marked [notnull].
 func (ix *Index) nullableOf(t TypeInfo) bool {
-	if t.Name == "Type" || t.Name == "Color" {
+	if t.Builtin == dialect.BuiltinTypeType || t.Builtin == dialect.BuiltinColor {
 		return true
 	}
 	sym := t.Symbol

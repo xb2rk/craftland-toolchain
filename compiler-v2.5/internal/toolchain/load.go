@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"craftland/compiler-v2.5/internal/contract"
+	"craftland/compiler-v2.5/internal/dialect"
 	"craftland/compiler-v2.5/internal/source"
 )
 
@@ -340,46 +341,27 @@ func LoadMirror(fsys fs.FS, p, expectedSHA256Hex string) (*Mirror, contract.Dige
 	return m, digest, nil
 }
 
-// scalarPins are the expected OB56 ABI IDs used only to validate a
-// mirror on load; runtime IDs always come from the mirror itself.
-// Required entries must be present; optional entries are checked
-// only when present (minimal hermetic fixtures may omit them).
-var scalarPins = []struct {
-	name     string
-	id       uint64
-	required bool
-}{
-	{"object", 0, true},
-	{"bool", 2, true},
-	{"int", 3, true},
-	{"float", 4, true},
-	{"string", 5, true},
-	{"int64", 108, false},
-	{"Color", 87, false},
-	{"Vector2", 159, false},
-	{"Vector3", 6, false},
-	{"Component", 164, false},
-	{"Property", 180, false},
-	{"EventID", 358, false},
-	{"Type", 1027, false},
-}
-
 // ValidateScalars checks pinned scalar ABI IDs against this mirror
-// and fails closed on any drift.
+// and fails closed on any drift. The pin table lives in dialect
+// (BuiltinType.WirePin) as the single source shared with sema.
 func (m *Mirror) ValidateScalars() error {
 	if m == nil {
 		return fmt.Errorf("toolchain: nil mirror")
 	}
-	for _, pin := range scalarPins {
-		id, ok := m.TypesByName[pin.name]
+	for _, bt := range dialect.AllBuiltins() {
+		pin, hasPin := bt.WirePin()
+		if !hasPin {
+			continue
+		}
+		id, ok := m.TypesByName[bt.Name()]
 		if !ok {
-			if pin.required {
-				return fmt.Errorf("toolchain: required scalar %q missing from mirror", pin.name)
+			if bt.Required() {
+				return fmt.Errorf("toolchain: required scalar %q missing from mirror", bt.Name())
 			}
 			continue
 		}
-		if id != pin.id {
-			return fmt.Errorf("toolchain: scalar %q id=%d, want pinned OB56 id=%d", pin.name, id, pin.id)
+		if id != pin {
+			return fmt.Errorf("toolchain: scalar %q id=%d, want pinned OB56 id=%d", bt.Name(), id, pin)
 		}
 	}
 	return nil

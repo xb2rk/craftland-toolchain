@@ -48,6 +48,126 @@ func (k ScalarKind) String() string {
 	}
 }
 
+// BuiltinType is the typed vocabulary of builtin/reserved type
+// names (GRAMMAR §2.4/§9.1). This table is the single source for
+// name -> scalar-kind and name -> pinned wire ID mappings:
+// toolchain mirror validation and sema wire-ID lookups both read
+// it, so the two can never drift apart. Pins are the OB56 values
+// validated against BuiltinSymbol.json on load (V1 scalar pins,
+// V2 builtin scalarPins); runtime IDs always come from the
+// mirror itself, never from this table alone.
+type BuiltinType uint8
+
+const (
+	BuiltinUnknown BuiltinType = iota
+	BuiltinObject
+	BuiltinBool
+	BuiltinInt
+	BuiltinInt64
+	BuiltinFloat
+	BuiltinString
+	BuiltinColor
+	BuiltinTypeType
+	BuiltinLocString
+	BuiltinBigFloat
+	BuiltinNumber
+	BuiltinVector2
+	BuiltinVector3
+	BuiltinQuaternion
+	BuiltinEntity
+	BuiltinList
+	BuiltinMap
+	BuiltinEventID
+	BuiltinPropID
+	BuiltinProperty
+	BuiltinScriptID
+	BuiltinStaticScriptID
+	BuiltinComponent
+)
+
+type builtinInfo struct {
+	name     string
+	scalar   ScalarKind
+	pin      uint64
+	hasPin   bool
+	required bool
+}
+
+// builtinInfos is indexed by BuiltinType; order must match the
+// const block above.
+var builtinInfos = []builtinInfo{
+	BuiltinUnknown:        {"", ScalarUnknown, 0, false, false},
+	BuiltinObject:         {"object", ScalarObject, 0, true, true},
+	BuiltinBool:           {"bool", ScalarBool, 2, true, true},
+	BuiltinInt:            {"int", ScalarInt, 3, true, true},
+	BuiltinInt64:          {"int64", ScalarInt, 108, true, false},
+	BuiltinFloat:          {"float", ScalarFloat, 4, true, true},
+	BuiltinString:         {"string", ScalarString, 5, true, true},
+	BuiltinColor:          {"Color", ScalarUnknown, 87, true, false},
+	BuiltinTypeType:       {"Type", ScalarUnknown, 1027, true, false},
+	BuiltinLocString:      {"LocString", ScalarString, 0, false, false},
+	BuiltinBigFloat:       {"BigFloat", ScalarFloat, 69, true, false},
+	BuiltinNumber:         {"Number", ScalarUnknown, 0, false, false},
+	BuiltinVector2:        {"Vector2", ScalarUnknown, 159, true, false},
+	BuiltinVector3:        {"Vector3", ScalarUnknown, 6, true, false},
+	BuiltinQuaternion:     {"Quaternion", ScalarUnknown, 0, false, false},
+	BuiltinEntity:         {"entity", ScalarEntity, 240, true, false},
+	BuiltinList:           {"List", ScalarList, 1, true, false},
+	BuiltinMap:            {"Map", ScalarMap, 216, true, false},
+	BuiltinEventID:        {"EventID", ScalarUnknown, 358, true, false},
+	BuiltinPropID:         {"PropID", ScalarUnknown, 0, false, false},
+	BuiltinProperty:       {"Property", ScalarUnknown, 180, true, false},
+	BuiltinScriptID:       {"ScriptID", ScalarUnknown, 286, true, false},
+	BuiltinStaticScriptID: {"StaticScriptID", ScalarUnknown, 287, true, false},
+	BuiltinComponent:      {"Component", ScalarUnknown, 164, true, false},
+}
+
+func (b BuiltinType) info() builtinInfo {
+	if int(b) < len(builtinInfos) {
+		return builtinInfos[b]
+	}
+	return builtinInfo{}
+}
+
+// Name returns the canonical spelling of the builtin type.
+func (b BuiltinType) Name() string { return b.info().name }
+
+// ScalarKind returns the dialect scalar category for storage.
+func (b BuiltinType) ScalarKind() ScalarKind { return b.info().scalar }
+
+// WirePin returns the pinned OB56 wire ID, if this profile pins one.
+func (b BuiltinType) WirePin() (uint64, bool) {
+	i := b.info()
+	return i.pin, i.hasPin
+}
+
+// Required reports whether a conforming mirror must declare this
+// builtin (used by toolchain scalar validation).
+func (b BuiltinType) Required() bool { return b.info().required }
+
+// AllBuiltins returns every builtin type in declaration order.
+func AllBuiltins() []BuiltinType {
+	out := make([]BuiltinType, 0, len(builtinInfos)-1)
+	for b := BuiltinUnknown + 1; int(b) < len(builtinInfos); b++ {
+		out = append(out, b)
+	}
+	return out
+}
+
+var builtinByName = func() map[string]BuiltinType {
+	m := map[string]BuiltinType{}
+	for _, b := range AllBuiltins() {
+		m[b.Name()] = b
+	}
+	return m
+}()
+
+// BuiltinByName resolves a canonical builtin spelling to its type.
+func BuiltinByName(name string) (BuiltinType, bool) {
+	b, ok := builtinByName[name]
+	return b, ok
+}
+
 // SchemaID identifies a wire schema.
 type SchemaID string
 
