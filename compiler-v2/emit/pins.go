@@ -17,7 +17,8 @@ var pinnedCarriers = map[string]uint64{
 var requiredOpcodes = []string{
 	"OpArithmetic", "OpCompare", "OpBitwiseCommon", "OpCodeBlock",
 	"OpProcessCtlForIndex", "OpProcessCtlForRange", "OpProcessCtlIf",
-	"OpProcessCtlWhile", "OpProcessCtlReturn", "OpDefLocalVar",
+	"OpProcessCtlWhile", "OpProcessCtlReturn", "OpProcessCtlBreak",
+	"OpProcessCtlContinue", "OpDefLocalVar",
 	"OpSetLocalVarByIndex", "OpGetLocalVarByIndex",
 	"OpSetSelfGraphProperty", "OpGetSelfGraphProperty",
 	"OpInvokeLocalFunc", "OpInvokeGraphFunc", "OpGlobalEntity",

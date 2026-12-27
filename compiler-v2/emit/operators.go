@@ -1,6 +1,8 @@
 package emit
 
 import (
+	"strings"
+
 	"craftland/compiler-v2/contract"
 	"craftland/compiler-v2/ir"
 )
@@ -10,7 +12,9 @@ import (
 // legacy per-operator tables apply (manually built IR in tests). Indirect
 // names (Connect, Math.fcc intrinsics) have no descriptor opcode and fall
 // back to the legacy arithmetic/compare tables until their mirror IDs are
-// wired through session in G6.4.
+// wired through session in G6.4. A descriptor-style name (Op-prefixed)
+// missing from the pinned descriptor is drift, not an intrinsic: it
+// fails closed with a diagnostic instead of silently falling back.
 func (e *emitter) binaryWire(bv *ir.BinaryValue) (string, int64) {
 	if bv == nil {
 		return "OpArithmetic", 1
@@ -18,6 +22,12 @@ func (e *emitter) binaryWire(bv *ir.BinaryValue) (string, int64) {
 	if bv.Opcode != "" {
 		if _, ok := e.lookup.OpcodeByName(bv.Opcode); ok {
 			return bv.Opcode, int64(bv.Selector)
+		}
+		if strings.HasPrefix(bv.Opcode, "Op") {
+			_ = e.diags.Add(contract.Diagnostic{
+				Rule: contract.RuleInternalWireSchema, Severity: contract.SeverityError,
+				Phase: contract.PhaseEmit, Message: "emit: IR opcode " + bv.Opcode + " not in pinned descriptor",
+			})
 		}
 	}
 	if isCompare(bv.Op) {
