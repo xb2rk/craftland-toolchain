@@ -156,6 +156,7 @@ func Compile(ctx context.Context, gen *toolchain.Generation, opts Options) (*con
 			artifacts = append(artifacts, contract.Artifact{Kind: contract.ArtifactGraph, Path: id, Bytes: blob})
 		}
 		graphPaths = append(graphPaths, display)
+		var projectRefs []string
 		for _, d := range pf.Decls {
 			var target string
 			switch v := d.(type) {
@@ -172,13 +173,17 @@ func Compile(ctx context.Context, gen *toolchain.Generation, opts Options) (*con
 			if actual, isProject := projectStems[strings.ToLower(stem)]; isProject {
 				// Use the shipped file's actual spelling (casefold paths,
 				// GRAMMAR §14/OB56 probe: PEE.fcc vs pee.fcc) so the
-				// manifest target resolves. Stock registers project refs
-				// in three passes (F-M4A-002), hence tripled entries.
-				ref := "./Assets/" + actual
-				deps[display] = append(deps[display], ref, ref, ref)
+				// manifest target resolves.
+				projectRefs = append(projectRefs, "./Assets/"+actual)
 			} else {
 				modules = append(modules, stem)
 			}
+		}
+		// Stock registers project refs in three passes over the
+		// import list (F-M4A-002, mini stock manifest: Comp, Alias,
+		// Comp, Alias, Comp, Alias), not per-import triples.
+		for pass := 0; pass < 3; pass++ {
+			deps[display] = append(deps[display], projectRefs...)
 		}
 	}
 	sort.Strings(graphPaths)
@@ -202,6 +207,22 @@ func Compile(ctx context.Context, gen *toolchain.Generation, opts Options) (*con
 				dep.Enums = append(dep.Enums, ti.ID)
 			}
 		}
+		// Witnessed element enums (editor enums in particular) are
+		// ambient: stock records their local type in both EnumItems
+		// and ComponentItems (V1 dependency.go facts collection).
+		for enumName := range bf.Facts.Elements {
+			id := uint64(0)
+			if ti, ok := bf.Types[enumName]; ok {
+				id = ti.ID
+			}
+			if id == 0 {
+				id = ix.EditorTypes[enumName]
+			}
+			if id != 0 {
+				dep.Enums = append(dep.Enums, id)
+				dep.Components = append(dep.Components, id)
+			}
+		}
 		for key, id := range bf.Symbols {
 			if strings.HasPrefix(key, "event\x00") {
 				name := key[strings.LastIndex(key, "\x00")+1:]
@@ -211,8 +232,19 @@ func Compile(ctx context.Context, gen *toolchain.Generation, opts Options) (*con
 			}
 		}
 		sort.Slice(dep.Components, func(a, b int) bool { return dep.Components[a] < dep.Components[b] })
+		dep.Components = dedupeSorted(dep.Components)
 		sort.Slice(dep.Enums, func(a, b int) bool { return dep.Enums[a] < dep.Enums[b] })
+		dep.Enums = dedupeSorted(dep.Enums)
 		sort.Slice(dep.Events, func(a, b int) bool { return dep.Events[a] < dep.Events[b] })
+		dep.Events = dedupeSorted(dep.Events)
+		// Stock writes a ScriptDepend row for every graph carrying
+		// dep items, even with no project imports (editor enums are
+		// ambient). Without a row the items would be dropped.
+		if _, hasRow := deps[display]; !hasRow && filepath.Ext(f.Path) != ".fcc" &&
+			(len(dep.Components) > 0 || len(dep.Enums) > 0 || len(dep.Events) > 0 ||
+				len(dep.Partial) > 0 || len(bf.Facts.Elements) > 0) {
+			deps[display] = []string{}
+		}
 		items[display] = dep
 		for enumName, byKey := range bf.Facts.Elements {
 			lt := uint64(0)
@@ -338,6 +370,19 @@ func reachableProjectFiles(files []source.File, parsed []*ast.File) map[int]bool
 		}
 	}
 	return reachable
+}
+
+func dedupeSorted(ids []uint64) []uint64 {
+	if len(ids) < 2 {
+		return ids
+	}
+	out := ids[:1]
+	for _, id := range ids[1:] {
+		if id != out[len(out)-1] {
+			out = append(out, id)
+		}
+	}
+	return out
 }
 
 func sourceAssets(m *source.Manager) []source.File {
