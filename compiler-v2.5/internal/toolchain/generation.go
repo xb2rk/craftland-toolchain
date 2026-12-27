@@ -7,14 +7,27 @@ import (
 )
 
 // Generation is immutable toolchain data for one compile session.
-// Mirror and Libs are set by NewGenerationFromInputs; they are nil
-// for a descriptor-only generation built by NewGeneration.
+// Mirror and Libs are set by NewGenerationFromInputs; EditorLibs
+// and EditorStable by NewGenerationFull; they are nil for a
+// descriptor-only generation built by NewGeneration.
+//
+// Digest always holds the semantic digest: identity over stable
+// content only. RawDigest additionally covers raw EditorGen lib
+// bytes (audit; changes on every editor regeneration). This split
+// is the V1/V2 lesson of DEBT-009: volatile registration IDs must
+// not bust identity.
 type Generation struct {
 	ID         string
 	Descriptor *dialect.Descriptor
 	Mirror     *Mirror
 	Libs       []source.File
-	Digest     contract.Digest
+	EditorLibs []source.File
+	// EditorStable is the stable EditorGen fingerprint projection
+	// (see EditorFingerprintParts); empty when no editor tier.
+	EditorStable   string
+	Digest         contract.Digest // semantic digest
+	RawDigest      contract.Digest
+	SemanticDigest contract.Digest
 }
 
 // NewGeneration builds a deterministic generation from loaded descriptor data.
@@ -22,6 +35,8 @@ type Generation struct {
 func NewGeneration(id string, desc *dialect.Descriptor) *Generation {
 	g := &Generation{ID: id, Descriptor: desc}
 	g.Digest = contract.SumParts([]byte(id), descDigest(desc))
+	g.RawDigest = g.Digest
+	g.SemanticDigest = g.Digest
 	return g
 }
 
@@ -30,18 +45,36 @@ func NewGeneration(id string, desc *dialect.Descriptor) *Generation {
 // mirror tables, and each lib digest in order, so any input change
 // (including mirror ID drift) produces a different generation.
 func NewGenerationFromInputs(id string, desc *dialect.Descriptor, mirror *Mirror, libs []source.File) *Generation {
-	g := &Generation{ID: id, Descriptor: desc, Mirror: mirror, Libs: libs}
-	parts := [][]byte{[]byte(id), descDigest(desc)}
+	return NewGenerationFull(id, desc, mirror, libs, nil, "")
+}
+
+// NewGenerationFull additionally records EditorGen lib sources and
+// the editor stable fingerprint. RawDigest covers every input byte
+// digest including editor libs; SemanticDigest (also in Digest)
+// covers the same stable inputs but replaces editor lib digests
+// with the stable fingerprint, so a regeneration that only
+// rerandomizes volatile IDs keeps the semantic identity.
+func NewGenerationFull(id string, desc *dialect.Descriptor, mirror *Mirror, libs, editorLibs []source.File, editorStable string) *Generation {
+	g := &Generation{ID: id, Descriptor: desc, Mirror: mirror, Libs: libs, EditorLibs: editorLibs, EditorStable: editorStable}
+	base := [][]byte{[]byte(id), descDigest(desc)}
 	if mirror != nil {
 		d := mirror.Digest()
-		parts = append(parts, []byte("mirror"), d[:])
+		base = append(base, []byte("mirror"), d[:])
 	} else {
-		parts = append(parts, []byte("mirror:none"))
+		base = append(base, []byte("mirror:none"))
 	}
 	for _, f := range libs {
-		parts = append(parts, []byte("lib"), []byte(f.Path), f.Digest[:])
+		base = append(base, []byte("lib"), []byte(f.Path), f.Digest[:])
 	}
-	g.Digest = contract.SumParts(parts...)
+	rawParts := append([][]byte{}, base...)
+	for _, f := range editorLibs {
+		rawParts = append(rawParts, []byte("editorlib"), []byte(f.Path), f.Digest[:])
+	}
+	semParts := append([][]byte{}, base...)
+	semParts = append(semParts, []byte("editor-semantic"), []byte(editorStable))
+	g.RawDigest = contract.SumParts(rawParts...)
+	g.SemanticDigest = contract.SumParts(semParts...)
+	g.Digest = g.SemanticDigest
 	return g
 }
 

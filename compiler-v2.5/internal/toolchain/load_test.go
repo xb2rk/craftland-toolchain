@@ -13,7 +13,7 @@ import (
 const mirrorFixture = `{
   "FileSpaces": [
     {"Path": "StdLibrary.fcc", "Symbol": {
-      "Components": [{"ID": 3, "Name": "int", "Props": null}, {"ID": 87, "Name": "Color", "Props": [{"Name": "R", "ID": 1}]}],
+      "Components": [{"ID": 0, "Name": "object", "Props": null}, {"ID": 2, "Name": "bool", "Props": null}, {"ID": 3, "Name": "int", "Props": null}, {"ID": 4, "Name": "float", "Props": null}, {"ID": 5, "Name": "string", "Props": null}, {"ID": 87, "Name": "Color", "Props": [{"Name": "R", "ID": 1}]}],
       "Enums": [{"Name": "Shared", "ID": 10}],
       "APIs": [{"Name": "Foo", "ID": 100}, {"Name": "Bar", "ID": 101}],
       "Events": [{"Name": "Ready", "ID": 55}]

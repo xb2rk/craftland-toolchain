@@ -80,11 +80,22 @@ type OpcodeSpec struct {
 	Code int64
 }
 
+// ToolchainPins holds expected SHA-256 hex digests for reviewed
+// toolchain artifacts (V2 desc.Pins shape). Empty means not pinned
+// by this profile; the loader fails closed on any present mismatch.
+type ToolchainPins struct {
+	Compiler    string
+	Libraries   string
+	Mirror      string
+	MetaTypeMap string
+}
+
 // Descriptor is immutable dialect data for one compiler generation.
 type Descriptor struct {
 	Name    string
 	Schemas []SchemaSpec
 	Opcodes []OpcodeSpec
+	Pins    ToolchainPins
 }
 
 // Lookup provides typed lookups over a descriptor.
@@ -136,7 +147,13 @@ func (d *Descriptor) Digest() contract.Digest {
 	if d == nil {
 		return contract.Digest{}
 	}
-	parts := [][]byte{[]byte(d.Name)}
+	parts := [][]byte{
+		[]byte(d.Name),
+		[]byte("pin-compiler"), []byte(d.Pins.Compiler),
+		[]byte("pin-libraries"), []byte(d.Pins.Libraries),
+		[]byte("pin-mirror"), []byte(d.Pins.Mirror),
+		[]byte("pin-meta"), []byte(d.Pins.MetaTypeMap),
+	}
 	for _, s := range d.Schemas {
 		parts = append(parts, []byte("schema"), []byte(s.Name))
 		for _, f := range s.Fields {

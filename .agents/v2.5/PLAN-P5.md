@@ -22,6 +22,10 @@
       Generation digest over descriptor+mirror+libs.
       Evidence: `TestLoadRealRelease` on the installed release =
       48 lib files, 599 builtin types, mirror pin verified.
+- [x] P5.0.2a Toolchain hardening (V2 verdict): descriptor Pins,
+      mirror scalar validation on pinned loads, unnamed-name reject,
+      EnumItems, EditorGen libs + stable/volatile fingerprint,
+      Generation Raw/Semantic digest split (DEBT-009 lesson).
 - [ ] P5.0.2 Registry: 4-tier SymbolIndex (mirror -> EditorGen ->
       `.fcc` headers -> `.fcg` callables), import scope first,
       name-first resolution with ambiguity reject (D-028),

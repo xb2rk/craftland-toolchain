@@ -36,8 +36,12 @@ type MirrorProp struct {
 // component name within one file is an error; an API name declared
 // twice with different IDs within one file is dropped.
 type Mirror struct {
-	TypesByName      map[string]uint64
-	EnumsByName      map[string]uint64
+	TypesByName map[string]uint64
+	EnumsByName map[string]uint64
+	// EnumItems maps enum name -> member name -> string value for
+	// string-valued mirror enum items (numeric items are opaque and
+	// skipped, matching V2 builtin.Parse).
+	EnumItems        map[string]map[string]string
 	EnumsByFile      map[string]map[string]uint64
 	APIsByFile       map[string]map[string]uint64
 	EventsByFile     map[string]map[string]uint64
@@ -56,8 +60,9 @@ type mirrorFile struct {
 			} `json:"Props"`
 		} `json:"Components"`
 		Enums []struct {
-			Name string `json:"Name"`
-			ID   uint64 `json:"ID"`
+			Name  string            `json:"Name"`
+			ID    uint64            `json:"ID"`
+			Items []json.RawMessage `json:"Items"`
 		} `json:"Enums"`
 		APIs []struct {
 			Name string `json:"Name"`
@@ -81,6 +86,7 @@ func ParseMirror(data []byte) (*Mirror, error) {
 	m := &Mirror{
 		TypesByName:      map[string]uint64{},
 		EnumsByName:      map[string]uint64{},
+		EnumItems:        map[string]map[string]string{},
 		EnumsByFile:      map[string]map[string]uint64{},
 		APIsByFile:       map[string]map[string]uint64{},
 		EventsByFile:     map[string]map[string]uint64{},
@@ -94,6 +100,9 @@ func ParseMirror(data []byte) (*Mirror, error) {
 			m.ComponentsByFile[base] = components
 		}
 		for _, c := range f.Symbol.Components {
+			if c.Name == "" {
+				return nil, fmt.Errorf("toolchain: unnamed component in %s", base)
+			}
 			if _, dup := m.TypesByName[c.Name]; !dup {
 				m.TypesByName[c.Name] = c.ID
 			}
@@ -107,6 +116,9 @@ func ParseMirror(data []byte) (*Mirror, error) {
 			components[c.Name] = mc
 		}
 		for _, e := range f.Symbol.Enums {
+			if e.Name == "" {
+				return nil, fmt.Errorf("toolchain: unnamed enum in %s", base)
+			}
 			byFile := m.EnumsByFile[base]
 			if byFile == nil {
 				byFile = map[string]uint64{}
@@ -121,6 +133,21 @@ func ParseMirror(data []byte) (*Mirror, error) {
 			} else if old != e.ID {
 				m.EnumsByName[e.Name] = 0
 			}
+			if m.EnumItems[e.Name] == nil {
+				m.EnumItems[e.Name] = map[string]string{}
+			}
+			for _, raw := range e.Items {
+				var it struct {
+					Name  string `json:"Name"`
+					Value string `json:"Value"`
+				}
+				if err := json.Unmarshal(raw, &it); err != nil {
+					continue // numeric/opaque items are not string witnesses
+				}
+				if it.Name != "" {
+					m.EnumItems[e.Name][it.Name] = it.Value
+				}
+			}
 		}
 		if len(f.Symbol.APIs) > 0 {
 			if _, exists := m.APIsByFile[base]; exists {
@@ -129,6 +156,9 @@ func ParseMirror(data []byte) (*Mirror, error) {
 			apis := map[string]uint64{}
 			ambiguous := map[string]bool{}
 			for _, a := range f.Symbol.APIs {
+				if a.Name == "" {
+					return nil, fmt.Errorf("toolchain: unnamed API in %s", base)
+				}
 				if old, dup := apis[a.Name]; dup && old != a.ID {
 					ambiguous[a.Name] = true
 				}
@@ -143,6 +173,9 @@ func ParseMirror(data []byte) (*Mirror, error) {
 		if len(f.Symbol.Events) > 0 {
 			events := map[string]uint64{}
 			for _, e := range f.Symbol.Events {
+				if e.Name == "" {
+					return nil, fmt.Errorf("toolchain: unnamed event in %s", base)
+				}
 				events[e.Name] = e.ID
 			}
 			m.EventsByFile[base] = events
@@ -201,6 +234,22 @@ func (m *Mirror) Digest() contract.Digest {
 	}
 	add("type", m.TypesByName)
 	add("enum", m.EnumsByName)
+	enumNames := make([]string, 0, len(m.EnumItems))
+	for name := range m.EnumItems {
+		enumNames = append(enumNames, name)
+	}
+	sort.Strings(enumNames)
+	for _, name := range enumNames {
+		members := m.EnumItems[name]
+		keys := make([]string, 0, len(members))
+		for k := range members {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			parts = append(parts, []byte("enumitem"), []byte(name), []byte(k), []byte(members[k]))
+		}
+	}
 	for _, f := range sortedFileKeys(m.EnumsByFile) {
 		parts = append(parts, []byte("enumfile"), []byte(f))
 		add("enum", m.EnumsByFile[f])
@@ -279,7 +328,61 @@ func LoadMirror(fsys fs.FS, p, expectedSHA256Hex string) (*Mirror, contract.Dige
 	if err != nil {
 		return nil, contract.Digest{}, err
 	}
+	// A pinned load is a real-toolchain load: scalar ABI pins are
+	// validated fail-closed here so no caller can forget the step
+	// (the V2 Parse/ValidateScalars split was easy to skip). Unpinned
+	// loads serve hermetic fixtures with minimal mirrors.
+	if expectedSHA256Hex != "" {
+		if err := m.ValidateScalars(); err != nil {
+			return nil, contract.Digest{}, err
+		}
+	}
 	return m, digest, nil
+}
+
+// scalarPins are the expected OB56 ABI IDs used only to validate a
+// mirror on load; runtime IDs always come from the mirror itself.
+// Required entries must be present; optional entries are checked
+// only when present (minimal hermetic fixtures may omit them).
+var scalarPins = []struct {
+	name     string
+	id       uint64
+	required bool
+}{
+	{"object", 0, true},
+	{"bool", 2, true},
+	{"int", 3, true},
+	{"float", 4, true},
+	{"string", 5, true},
+	{"int64", 108, false},
+	{"Color", 87, false},
+	{"Vector2", 159, false},
+	{"Vector3", 6, false},
+	{"Component", 164, false},
+	{"Property", 180, false},
+	{"EventID", 358, false},
+	{"Type", 1027, false},
+}
+
+// ValidateScalars checks pinned scalar ABI IDs against this mirror
+// and fails closed on any drift.
+func (m *Mirror) ValidateScalars() error {
+	if m == nil {
+		return fmt.Errorf("toolchain: nil mirror")
+	}
+	for _, pin := range scalarPins {
+		id, ok := m.TypesByName[pin.name]
+		if !ok {
+			if pin.required {
+				return fmt.Errorf("toolchain: required scalar %q missing from mirror", pin.name)
+			}
+			continue
+		}
+		if id != pin.id {
+			return fmt.Errorf("toolchain: scalar %q id=%d, want pinned OB56 id=%d", pin.name, id, pin.id)
+		}
+	}
+	return nil
 }
 
 // LoadLibSources reads every .fcc file directly under dir exactly
@@ -287,6 +390,18 @@ func LoadMirror(fsys fs.FS, p, expectedSHA256Hex string) (*Mirror, contract.Dige
 // basename and verified when present. Returned files carry local
 // IDs 1..n in sorted order and normalized slash paths.
 func LoadLibSources(fsys fs.FS, dir string, expectedSHA256 map[string]string) ([]source.File, error) {
+	return loadDirSources(fsys, dir, expectedSHA256)
+}
+
+// LoadEditorSources reads every generated .fcc header directly under
+// the editorGen dir exactly once, in sorted order (same loading
+// rules as LoadLibSources; the EditorGenSymbol.json fingerprint is
+// loaded separately via LoadEditorFingerprint).
+func LoadEditorSources(fsys fs.FS, dir string, expectedSHA256 map[string]string) ([]source.File, error) {
+	return loadDirSources(fsys, dir, expectedSHA256)
+}
+
+func loadDirSources(fsys fs.FS, dir string, expectedSHA256 map[string]string) ([]source.File, error) {
 	dir = source.NormalizePath(dir)
 	if dir == "" {
 		dir = "."
