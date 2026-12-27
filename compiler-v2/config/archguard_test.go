@@ -38,6 +38,11 @@ var allowedEdges = map[string]map[string]bool{
 	"source":     {"contract": true},
 	"toolchain":  {"builtin": true, "config": true, "contract": true, "dialect": true, "source": true},
 	"testenv":    {},
+	// parity is a test-only comparator (Phase 8 G7): pure bytes-in
+	// canonicalization over contract/dialect/wire, never linked into
+	// production session. The harness lives in session_test, which
+	// archguard does not scan; session itself must not import parity.
+	"parity": {"contract": true, "dialect": true, "wire": true},
 }
 
 // Only these IO boundary packages may touch the filesystem.

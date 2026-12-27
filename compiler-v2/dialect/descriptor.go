@@ -90,6 +90,11 @@ type WireFieldSpec struct {
 	Name   string `json:"Name"`
 	No     uint32 `json:"No"`
 	Kind   string `json:"Kind"` // varint | string | message | fixed32 | packed
+	// Sub names the nested message schema for Kind "message" fields
+	// (V1 compwire Schemas FSpec.Sub). Empty means opaque bytes: the
+	// canonical comparator must not recurse. Vector payload fields
+	// (VarValue 8/10/11) stay opaque by design.
+	Sub string `json:"Sub,omitempty"`
 }
 
 // ABIPins pins the fixed numeric tags that are neither mirror symbol IDs nor
@@ -197,8 +202,10 @@ func (d Descriptor) Validate() error {
 		carrierIDs[c.ID] = true
 		carrierNames[c.Name] = true
 	}
+	schemaNames := map[string]bool{}
 	schemasByKindID := map[SchemaKind]map[contract.SchemaID]bool{}
 	for _, s := range d.WireSchemas {
+		schemaNames[s.Name] = true
 		if s.Kind < SchemaAssembly || s.Kind > SchemaManifest || s.ID == 0 {
 			return fmt.Errorf("dialect: invalid wire schema %d/%d", s.Kind, s.ID)
 		}
@@ -215,6 +222,9 @@ func (d Descriptor) Validate() error {
 		key := fmt.Sprintf("%s.%d", f.Schema, f.No)
 		if f.Schema == "" || f.No == 0 || fieldKeys[key] {
 			return fmt.Errorf("dialect: duplicate or invalid wire field %s", key)
+		}
+		if f.Sub != "" && !schemaNames[f.Sub] {
+			return fmt.Errorf("dialect: wire field %s references unknown sub-schema %q", key, f.Sub)
 		}
 		fieldKeys[key] = true
 	}

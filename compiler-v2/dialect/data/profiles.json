@@ -358,6 +358,12 @@
       "ID": 22,
       "Name": "FuncDefParam",
       "FieldCount": 3
+    },
+    {
+      "Kind": 2,
+      "ID": 23,
+      "Name": "Rule",
+      "FieldCount": 2
     }
   ],
   "WireFields": [
@@ -365,25 +371,29 @@
       "Schema": "Assembly",
       "Name": "CustomTypeMap",
       "No": 1,
-      "Kind": "message"
+      "Kind": "message",
+      "Sub": "TypeTree"
     },
     {
       "Schema": "Assembly",
       "Name": "CustomEnumData",
       "No": 2,
-      "Kind": "message"
+      "Kind": "message",
+      "Sub": "EnumType"
     },
     {
       "Schema": "Assembly",
       "Name": "CustomEventData",
       "No": 3,
-      "Kind": "message"
+      "Kind": "message",
+      "Sub": "CustomEvent"
     },
     {
       "Schema": "Assembly",
       "Name": "CustomAPIData",
       "No": 4,
-      "Kind": "message"
+      "Kind": "message",
+      "Sub": "CustomAPI"
     },
     {
       "Schema": "Assembly",
@@ -413,7 +423,8 @@
       "Schema": "CustomAPI",
       "Name": "Args",
       "No": 4,
-      "Kind": "message"
+      "Kind": "message",
+      "Sub": "CustomParam"
     },
     {
       "Schema": "CustomAPI",
@@ -479,7 +490,8 @@
       "Schema": "EnumItem",
       "Name": "Value",
       "No": 2,
-      "Kind": "message"
+      "Kind": "message",
+      "Sub": "VarValue"
     },
     {
       "Schema": "EnumType",
@@ -497,7 +509,8 @@
       "Schema": "EnumType",
       "Name": "ItemData",
       "No": 3,
-      "Kind": "message"
+      "Kind": "message",
+      "Sub": "EnumItem"
     },
     {
       "Schema": "EnumType",
@@ -527,13 +540,15 @@
       "Schema": "FuncCaller",
       "Name": "Params",
       "No": 4,
-      "Kind": "message"
+      "Kind": "message",
+      "Sub": "VarValue"
     },
     {
       "Schema": "FuncCaller",
       "Name": "SubCallerData",
       "No": 5,
-      "Kind": "message"
+      "Kind": "message",
+      "Sub": "FuncCaller"
     },
     {
       "Schema": "FuncCaller",
@@ -551,7 +566,8 @@
       "Schema": "FuncCaller",
       "Name": "DefParamInfos",
       "No": 8,
-      "Kind": "message"
+      "Kind": "message",
+      "Sub": "FuncDefParam"
     },
     {
       "Schema": "FuncCaller",
@@ -587,19 +603,22 @@
       "Schema": "Graph",
       "Name": "Rules",
       "No": 2,
-      "Kind": "message"
+      "Kind": "message",
+      "Sub": "Rule"
     },
     {
       "Schema": "Graph",
       "Name": "Variables",
       "No": 3,
-      "Kind": "message"
+      "Kind": "message",
+      "Sub": "VarDef"
     },
     {
       "Schema": "Graph",
       "Name": "Functions",
       "No": 4,
-      "Kind": "message"
+      "Kind": "message",
+      "Sub": "FuncCaller"
     },
     {
       "Schema": "Graph",
@@ -617,13 +636,28 @@
       "Schema": "MapValue",
       "Name": "Keys",
       "No": 1,
-      "Kind": "message"
+      "Kind": "message",
+      "Sub": "VarValue"
     },
     {
       "Schema": "MapValue",
       "Name": "Values",
       "No": 2,
-      "Kind": "message"
+      "Kind": "message",
+      "Sub": "VarValue"
+    },
+    {
+      "Schema": "Rule",
+      "Name": "EventType",
+      "No": 1,
+      "Kind": "varint"
+    },
+    {
+      "Schema": "Rule",
+      "Name": "CallerData",
+      "No": 2,
+      "Kind": "message",
+      "Sub": "FuncCaller"
     },
     {
       "Schema": "TypeComp",
@@ -665,7 +699,8 @@
       "Schema": "TypeProp",
       "Name": "DefaultValue",
       "No": 3,
-      "Kind": "message"
+      "Kind": "message",
+      "Sub": "VarValue"
     },
     {
       "Schema": "TypeProp",
@@ -683,19 +718,22 @@
       "Schema": "TypeTree",
       "Name": "TypeMap",
       "No": 1,
-      "Kind": "message"
+      "Kind": "message",
+      "Sub": "UgcType"
     },
     {
       "Schema": "TypeTree",
       "Name": "CmpProps",
       "No": 2,
-      "Kind": "message"
+      "Kind": "message",
+      "Sub": "TypeProp"
     },
     {
       "Schema": "TypeTree",
       "Name": "Components",
       "No": 3,
-      "Kind": "message"
+      "Kind": "message",
+      "Sub": "TypeComp"
     },
     {
       "Schema": "UgcType",
@@ -755,7 +793,8 @@
       "Schema": "VarDef",
       "Name": "Value",
       "No": 4,
-      "Kind": "message"
+      "Kind": "message",
+      "Sub": "VarValue"
     },
     {
       "Schema": "VarValue",
@@ -767,13 +806,15 @@
       "Schema": "VarValue",
       "Name": "ListValue",
       "No": 2,
-      "Kind": "message"
+      "Kind": "message",
+      "Sub": "VarValue"
     },
     {
       "Schema": "VarValue",
       "Name": "FuncValue",
       "No": 3,
-      "Kind": "message"
+      "Kind": "message",
+      "Sub": "FuncCaller"
     },
     {
       "Schema": "VarValue",
@@ -839,7 +880,8 @@
       "Schema": "VarValue",
       "Name": "MapValue",
       "No": 14,
-      "Kind": "message"
+      "Kind": "message",
+      "Sub": "MapValue"
     },
     {
       "Schema": "VarValue",
@@ -863,7 +905,8 @@
       "Schema": "VarValue",
       "Name": "BigFloatValue",
       "No": 18,
-      "Kind": "message"
+      "Kind": "message",
+      "Sub": "BigFloatValue"
     }
   ],
   "VectorABIs": [
