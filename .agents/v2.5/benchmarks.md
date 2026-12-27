@@ -75,7 +75,50 @@ go test ./internal/frontend/parser -run FuzzParse -fuzz FuzzParse -fuzztime=3s
 Result: `PASS`, 150048 execs (3s), no panic.
 
 - Bench input: import + graph with field, func, for-clause, if/return.
-  Includes lexing. No V1 parser baseline recorded on the same input yet;
-  record one before claiming parser optimizations.
+  Includes lexing.
+
+## P0/P1 restructure + corpus (2026-12-27)
+
+Parser bench after the file split (same input as above):
+
+```text
+BenchmarkParseFile-16    	   58624	     21299 ns/op	   16328 B/op	      73 allocs/op
+```
+
+V1 comparison, same snippet, temporary bench in archived V1
+(`HandSource{}.Parse`, file deleted after measuring, `GOWORK=off`):
+
+```text
+BenchmarkHandParseSnippetTmp-16    	   25384	     47524 ns/op	   37192 B/op	     381 allocs/op
+```
+
+Caveat: outputs differ (V1 generic syntax.Node tree vs v2.5 typed AST),
+both include lexing. v2.5 measured ~2.2x faster with ~5x fewer allocs
+on this input; do not generalize beyond it.
+
+Lexer on a real corpus file (92,718-byte `BigDecimal.fcg` from PVZ
+Assets via `FC_BENCH_FILE`):
+
+```text
+BenchmarkLexRealFile-16    	     412	   3209810 ns/op	 4766381 B/op	    6880 allocs/op
+```
+
+Known optimization candidate: `Token.Text` copies token spellings;
+a span-only token design would cut most of these allocations.
+
+Corpus differential (env-gated `TestCorpusDifferential`):
+
+```bash
+FC_CORPUS_ROOTS='.../PlantsVsZombiesFCC/Assets;.../UGCLanguage/release' \
+  go test ./internal/frontend/parser -run TestCorpusDifferential -count=1 -v
+```
+
+Result: `corpus: 375/375 clean, 0 with diagnostics`.
+Initial run was 367/375; all 8 failures shared one rule gap
+(`LocString{..., List<T>{}}` typed list head in `locStrV`, fixed
+generally in parser_expr.go, pinned by a fixture).
+
+Coverage after P0 tests: lexer 90.3%, parser 88.4%, contract 96.6%,
+dialect 85.1%, source 83.3%, toolchain 85.7%, session 77.8%.
 
 - Next comparable baselines: toolchain load, full compile on same corpus.

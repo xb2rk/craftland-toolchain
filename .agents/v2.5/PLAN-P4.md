@@ -33,9 +33,13 @@ frontend rule IDs.
       TypeRef/generic/func-point types, basicLit+composites
       (vector/list/map/tuple/LocString/bare), precedence incl. tight `as`,
       shift reassociation, generic postfix, heads retry, expression retry
-- [~] P4.5 Oracle/corpus differential (follow-up): table-driven GRAMMAR
-      fixtures + lexer/parser fuzz smoke done in this increment;
-      stock/corpus differential still pending
+- [x] P4.5 Corpus differential: `TestCorpusDifferential` over PVZ Assets
+      + release .fcc = 375/375 clean (one general `locStrV` rule fix);
+      table-driven GRAMMAR fixtures + lexer/parser fuzz smoke green.
+      Stock-oracle byte parity remains a later phase (needs sema/emit).
+- [x] P4.6 Restructure (deep-audit P0): parser/ast split by decl/stmt/
+      expr/type, legacy `emit()` deleted, BOM skip, exported docs pass,
+      lexer error-path tests (coverage 90.3%), V1 same-input bench.
 - [x] Full `go test ./compiler-v2.5/... -count=1` + `go vet` green
 
 ## Acceptance

@@ -184,7 +184,15 @@ func (p *parser) locStrV() ast.Expr {
 	p.expect(lexer.LBrace)
 	text := p.parseExprRetry(followComma)
 	p.expect(lexer.Comma)
-	args, _ := p.listV(nil).(*ast.ListLitExpr)
+	// V1 listV(): the list may carry its `List<T>` head (LocString{..,
+	// List<string>{..}}) or be a bare brace form.
+	var args *ast.ListLitExpr
+	if p.at(lexer.KwList) && p.peek(1).Kind == lexer.Lt {
+		dt := p.domainType()
+		args, _ = p.listV(&dt).(*ast.ListLitExpr)
+	} else {
+		args, _ = p.listV(nil).(*ast.ListLitExpr)
+	}
 	end := p.expect(lexer.RBrace).Span
 	return &ast.LocStringLitExpr{Text: text, Args: args, Span_: spanBetween(start, end)}
 }
