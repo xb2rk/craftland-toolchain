@@ -26,14 +26,21 @@
       mirror scalar validation on pinned loads, unnamed-name reject,
       EnumItems, EditorGen libs + stable/volatile fingerprint,
       Generation Raw/Semantic digest split (DEBT-009 lesson).
-- [ ] P5.0.2 Registry: 4-tier SymbolIndex (mirror -> EditorGen ->
+- [x] P5.0.2 Registry: 4-tier SymbolIndex (mirror -> EditorGen ->
       `.fcc` headers -> `.fcg` callables), import scope first,
       name-first resolution with ambiguity reject (D-028),
       operand-role harvest from signatures (D-020).
-- [ ] P5.0.3 Type model: single owner for carrier/known/coercible
-      (D-021/D-022); enum carrier from members; numeric domains per
-      operator (D-029); strict vs permissive conversion contexts
-      (D-028); scalar IDs validated against pinned mirror (D-033).
+      Evidence: real-index builds over PVZ (13,630 symbols, 379
+      files, 0 diags) and fish-it (15,398 symbols, 577 files,
+      0 diags). Two general import-resolution rules were fixed
+      from corpus evidence (lib-form project targets, bare
+      part-form lib/editor basenames) and pinned by fixtures.
+- [x] P5.0.3 Type model (core): single owner for carrier/known/
+      zero-value (D-021/D-022); enum carrier from members; alias
+      expansion with cycle guard; structural SameType. Numeric
+      domains per operator (D-029) and strict/permissive pair
+      matrix (D-028) land with checking in P5.0.4; scalar IDs are
+      validated against the pinned mirror in toolchain (D-033).
 - [ ] P5.0.4 Checking: declarations, signatures, calls (out vars,
       defaults filled from the end with cloned basicLit, D-028.3),
       assignments/casts/returns, control flow, async rules

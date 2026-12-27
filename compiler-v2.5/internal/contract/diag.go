@@ -34,6 +34,9 @@ const (
 	RuleDialectLookup            RuleID = "dialect.lookup"
 	RuleFrontendLexError         RuleID = "frontend.lex.error"
 	RuleFrontendParseError       RuleID = "frontend.parse.error"
+	RuleSemaDuplicateDecl        RuleID = "sema.duplicate_decl"
+	RuleSemaUnresolvedImport     RuleID = "sema.unresolved_import"
+	RuleSemaAmbiguousName        RuleID = "sema.ambiguous_name"
 )
 
 // Diagnostic is a typed compile diagnostic. No string parsing is required by callers.

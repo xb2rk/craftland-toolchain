@@ -129,4 +129,11 @@ run: `corpus: 900/900 clean, 0 with diagnostics`.
 Coverage after P0 tests: lexer 90.3%, parser 88.4%, contract 96.6%,
 dialect 85.1%, source 83.3%, toolchain 85.7%, session 77.8%.
 
+Sema registry real-index builds (2026-12-27, env-gated
+`TestBuildRealIndex`):
+- PVZ: 13,630 symbols / 379 files / 0 diagnostics.
+- fish-it: 15,398 symbols / 577 files / 0 diagnostics.
+- sema package coverage after registry+typemodel: 84.1%
+  (checking slice tests in P5.0.4 should raise it toward 90%).
+
 - Next comparable baselines: toolchain load, full compile on same corpus.
