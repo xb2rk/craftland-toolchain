@@ -124,3 +124,12 @@ Deferred explicitly: V1 lowering/emit halves of bind files
   (DEBT-014; until extracted, frontend/sema rules default to Error
   and are documented provisional).
 - Session/CLI: real argv handling, cache, parallel (P8).
+
+## DEBT (2026-12-27) - thisEntity/globalEntity semantics
+- Trạng thái: ĐÃ SỬA THEO USER (chưa validate oracle/corpus-targeted).
+- Quyết định user: `thisEntity` và `globalEntity` là 2 entity singleton độc lập.
+  - `thisEntity` = entity hiện tại (receiver của graph). Ví dụ server PVZFCC: `thisEntity<Player>` để check owner (`thisEntity == Owner`); client: `thisEntity == GetLocalPlayer()`.
+  - `globalEntity` = entity global tạo từ đầu session, giữ component/static graph gắn Global Module.
+  - Chúng KHÔNG phải `entity<Entity>` / `entity<Global>` và KHÔNG phải "entity có component Entity/Global".
+- V2.5 hiện tại: `EntityRefExpr` typed ở AST; checker trả về builtin `entity` cho bare `thisEntity/globalEntity`; `thisEntity<T>/globalEntity<T>` retarget thành `entity<T>`.
+- Cần validate lại: stock/oracle + corpus evidence (PVZ/Fish-It cases có dùng thisEntity/globalEntity và generic postfix), xác nhận type-display/wire/assignability expectations.

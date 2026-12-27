@@ -33,7 +33,7 @@ type EditorEnum struct {
 type EditorMirror struct {
 	ComponentsByFile map[string]map[string]MirrorComponent
 	EnumsByFile      map[string]map[string]EditorEnum
-	EventsByFile     map[string]map[string]uint64
+	EventsByFile     map[string]map[string]int64
 }
 
 type editorMirrorDoc struct {
@@ -42,7 +42,7 @@ type editorMirrorDoc struct {
 		Symbol struct {
 			Components []struct {
 				Name  string `json:"Name"`
-				ID    uint64 `json:"ID"`
+				ID    int64  `json:"ID"`
 				Props []struct {
 					Name string `json:"Name"`
 					ID   int64  `json:"ID"`
@@ -73,7 +73,7 @@ func ParseEditorMirror(data []byte) (*EditorMirror, error) {
 	m := &EditorMirror{
 		ComponentsByFile: map[string]map[string]MirrorComponent{},
 		EnumsByFile:      map[string]map[string]EditorEnum{},
-		EventsByFile:     map[string]map[string]uint64{},
+		EventsByFile:     map[string]map[string]int64{},
 	}
 	for _, f := range doc.FileSpaces {
 		base := path.Base(f.Path)
@@ -106,12 +106,12 @@ func ParseEditorMirror(data []byte) (*EditorMirror, error) {
 			m.EnumsByFile[base] = enums
 		}
 		if len(f.Symbol.Events) > 0 {
-			events := map[string]uint64{}
+			events := map[string]int64{}
 			for _, e := range f.Symbol.Events {
 				if e.Name == "" {
 					return nil, fmt.Errorf("toolchain: unnamed editor event in %s", base)
 				}
-				events[e.Name] = uint64(e.ID)
+				events[e.Name] = e.ID
 			}
 			m.EventsByFile[base] = events
 		}
@@ -128,16 +128,16 @@ func (m *EditorMirror) Digest() contract.Digest {
 	for _, f := range sortedEditorFiles(m.ComponentsByFile) {
 		for _, name := range sortedEditorCompKeys(m.ComponentsByFile[f]) {
 			c := m.ComponentsByFile[f][name]
-			parts = append(parts, []byte("ecomp"), []byte(f), []byte(name), u64be(c.ID))
+			parts = append(parts, []byte("ecomp"), []byte(f), []byte(name), idBytes(c.ID))
 			for _, pr := range c.Props {
-				parts = append(parts, []byte("eprop"), []byte(pr.Name), u64be(uint64(pr.ID)))
+				parts = append(parts, []byte("eprop"), []byte(pr.Name), idBytes(pr.ID))
 			}
 		}
 	}
 	for _, f := range sortedEditorEnumFiles(m.EnumsByFile) {
 		for _, name := range sortedEditorEnumKeys(m.EnumsByFile[f]) {
 			e := m.EnumsByFile[f][name]
-			parts = append(parts, []byte("eenum"), []byte(f), []byte(name), u64be(uint64(e.ID)))
+			parts = append(parts, []byte("eenum"), []byte(f), []byte(name), idBytes(e.ID))
 			for _, it := range e.Items {
 				parts = append(parts, []byte("eitem"), []byte(it.Name), []byte(it.Value))
 			}
@@ -145,7 +145,7 @@ func (m *EditorMirror) Digest() contract.Digest {
 	}
 	for _, f := range sortedEditorEventFiles(m.EventsByFile) {
 		for _, name := range sortedKeys(m.EventsByFile[f]) {
-			parts = append(parts, []byte("eevent"), []byte(f), []byte(name), u64be(m.EventsByFile[f][name]))
+			parts = append(parts, []byte("eevent"), []byte(f), []byte(name), idBytes(m.EventsByFile[f][name]))
 		}
 	}
 	return contract.SumParts(parts...)
@@ -187,7 +187,7 @@ func sortedEditorEnumKeys(m map[string]EditorEnum) []string {
 	return keys
 }
 
-func sortedEditorEventFiles(m map[string]map[string]uint64) []string {
+func sortedEditorEventFiles(m map[string]map[string]int64) []string {
 	keys := make([]string, 0, len(m))
 	for k := range m {
 		keys = append(keys, k)

@@ -1,0 +1,500 @@
+package sema
+
+import (
+	"craftland/compiler-v2.5/internal/contract"
+	"craftland/compiler-v2.5/internal/dialect"
+	"craftland/compiler-v2.5/internal/frontend/ast"
+)
+
+func (c *checker) checkBinaryMode(op ast.BinaryOp, span contract.Span, left, right ast.Expr, allowInt64 bool) TypeInfo {
+	lt := c.checkExpr(left)
+	rt := c.checkExpr(right)
+	return c.checkBinaryOperands(op, span, lt, rt, allowInt64)
+}
+
+func isArithmeticOp(op ast.BinaryOp) bool {
+	switch op {
+	case ast.OpAdd, ast.OpSub, ast.OpMul, ast.OpDiv, ast.OpMod:
+		return true
+	}
+	return false
+}
+
+func isStringScalar(t TypeInfo) bool {
+	return t.Class == ClassScalar && t.Name == "string"
+}
+
+func isBoolScalar(t TypeInfo) bool {
+	return t.Class == ClassScalar && t.Name == "bool"
+}
+
+func isIntScalar(t TypeInfo) bool {
+	return t.Class == ClassScalar && t.Name == "int"
+}
+
+// numberScalarType mirrors V1 numberType spellings for vector
+// scalar operands: int, float, Number.
+func numberScalarType(t TypeInfo) bool {
+	if t.Class == ClassScalar {
+		return t.Name == "int" || t.Name == "float"
+	}
+	return t.Name == "Number"
+}
+
+func canOrder(t TypeInfo) bool {
+	if t.Class == ClassScalar && t.Scalar == dialect.ScalarNil {
+		return true
+	}
+	switch DomainOf(t) {
+	case DomainInt, DomainInt64, DomainFloat, DomainNumber, DomainBigFloat:
+		return true
+	}
+	return false
+}
+
+func (c *checker) checkCast(v *ast.CastExpr) TypeInfo {
+	src := c.checkExpr(v.Value)
+	target := c.classify(v.Type)
+	if target.Class == ClassUnknown {
+		c.diag(contract.RuleSemaUnresolvedName, v.Type.Span_, "unknown cast target %s", v.Type.Type.Name)
+		return target
+	}
+	// Casting to a tuple type from a non-object scalar is invalid
+	// (V1 V-03 lesson); object/List sources remain allowed.
+	if target.Symbol != nil && target.Symbol.ID.Kind == KindTuple {
+		if src.Class == ClassScalar && !isObjectTop(src) {
+			c.diag(contract.RuleSemaTypeMismatch, v.Span_, "cannot cast %s to tuple type", typeName(src))
+		}
+	}
+	return target
+}
+
+func (c *checker) checkMember(v *ast.MemberExpr) TypeInfo {
+	// Module-qualified type access: Game.E (then .A chains onto it).
+	if id, ok := v.Object.(*ast.IdentExpr); ok {
+		if _, isAlias := c.ix.importByAlias(c.fid(), id.Name); isAlias {
+			if res := c.ix.ResolveType(c.fid(), id.Name, v.Name); res.Found {
+				return c.classify(ast.DomainType{Qualifier: id.Name, Type: ast.TypeRef{Name: v.Name}})
+			}
+			return TypeInfo{Class: ClassUnknown}
+		}
+	}
+	// Enum member: Object is a type name resolving to an enum.
+	if id, ok := v.Object.(*ast.IdentExpr); ok {
+		if res := c.ix.ResolveType(c.fid(), "", id.Name); res.Found && res.Symbol.ID.Kind == KindEnum {
+			for _, m := range res.Symbol.EnumMembers {
+				if m.Name == v.Name {
+					return c.classify(ast.DomainType{Type: ast.TypeRef{Name: id.Name}})
+				}
+			}
+			c.diag(contract.RuleSemaUnresolvedName, v.Span_, "enum %s has no member %s", id.Name, v.Name)
+			return TypeInfo{Class: ClassUnknown}
+		}
+		if t, ok := c.lookupLocal(id.Name); ok && t.Symbol != nil {
+			if ft, found := c.fieldTypeOf(t.Symbol, v.Name); found {
+				return ft
+			}
+		}
+		if c.fields != nil {
+			if t, ok := c.fields[id.Name]; ok && t.Symbol != nil {
+				if ft, found := c.fieldTypeOf(t.Symbol, v.Name); found {
+					return ft
+				}
+			}
+		}
+		// Graph-typed owner: OtherGraph.Field / OtherGraph.Func()
+		if res := c.ix.ResolveType(c.fid(), "", id.Name); res.Found && res.Symbol.ID.Kind == KindGraph {
+			if ft, found := c.graphMemberType(res.Symbol, v.Name); found {
+				return ft
+			}
+		}
+		// Static property access on a component/tuple type name
+		// (Transform.Position, SkyBox.LightColor) yields a Property
+		// handle, not the field value type (V1 bindPropertyValue
+		// static path; V2 expr.go:137-142).
+		if res := c.ix.ResolveType(c.fid(), "", id.Name); res.Found &&
+			res.Symbol.ID.Kind == KindComponent {
+			if _, found := c.fieldTypeOf(res.Symbol, v.Name); found {
+				return c.classify(ast.DomainType{Type: ast.TypeRef{Name: "Property"}})
+			}
+		}
+	}
+	objT := c.checkExpr(v.Object)
+	if objT.Symbol != nil {
+		if ft, found := c.fieldTypeOf(objT.Symbol, v.Name); found {
+			return ft
+		}
+	}
+	// Unknown members on entity/editor values are not modeled in
+	// this slice; accepting them here keeps the corpus gate at
+	// zero false positives while member resolution is completed.
+	return TypeInfo{Class: ClassUnknown}
+}
+
+func (c *checker) fieldTypeOf(sym *Symbol, name string) (TypeInfo, bool) {
+	for _, f := range c.ix.mergedFields(sym) {
+		if f.Name == name {
+			if f.Type != nil {
+				return c.classifyInFile(sym.FileID, *f.Type), true
+			}
+			if f.Init != nil {
+				// Field init was already checked at its declaration;
+				// here we only need its type. Literal inits classify
+				// directly without re-checking (avoids duplicate
+				// diagnostics and init-reference recursion).
+				if lit, ok := f.Init.(*ast.LiteralExpr); ok {
+					return literalType(lit), true
+				}
+				return TypeInfo{Class: ClassUnknown}, true
+			}
+			return TypeInfo{Class: ClassUnknown}, true
+		}
+	}
+	// Graph fields live as KindField symbols owned by the graph.
+	if sym.ID.Kind == KindGraph {
+		return c.graphMemberType(sym, name)
+	}
+	return TypeInfo{}, false
+}
+
+func (c *checker) graphMemberType(graph *Symbol, name string) (TypeInfo, bool) {
+	for _, s := range c.ix.byOwnerName[ownerKey{module: graph.ID.Module, owner: graph.ID.Name, name: name}] {
+		if s.ID.Kind == KindField {
+			if s.Domain != nil {
+				return c.classifyInFile(s.FileID, *s.Domain), true
+			}
+			return TypeInfo{Class: ClassUnknown}, true
+		}
+		if s.ID.Kind == KindFunc {
+			return TypeInfo{Class: ClassFunc, Name: name}, true
+		}
+	}
+	return TypeInfo{}, false
+}
+
+func (c *checker) classifyInFile(fid contract.FileID, dt ast.DomainType) TypeInfo {
+	if _, ok := c.ix.File(fid); ok && fid != 0 {
+		saved := c.file
+		if fi, ok := c.ix.File(fid); ok {
+			c.file = fi
+		}
+		t := c.ix.Classify(fid, dt)
+		c.file = saved
+		return t
+	}
+	return c.classify(dt)
+}
+
+func (c *checker) checkListLit(v *ast.ListLitExpr) TypeInfo {
+	var elemType TypeInfo
+	hasElem := false
+	if v.Type != nil {
+		gt := c.classify(*v.Type)
+		if gt.Class == ClassUnknown {
+			c.diag(contract.RuleSemaUnresolvedName, v.Type.Span_, "unknown list type %s", v.Type.Type.Name)
+		} else if gt.Class == ClassGeneric && len(gt.Args) > 0 {
+			elemType = gt.Args[0]
+			hasElem = true
+		}
+	}
+	for _, el := range v.Elems {
+		var et TypeInfo
+		if hasElem {
+			et = c.checkExprExpected(el, elemType)
+			if !c.ix.strictIn(et, elemType, true) {
+				c.diag(contract.RuleSemaTypeMismatch, el.Span(), "list element type mismatch")
+			}
+		} else {
+			et = c.checkExpr(el)
+			elemType = et
+			hasElem = true
+		}
+	}
+	if v.Type != nil {
+		return c.classify(*v.Type)
+	}
+	return TypeInfo{Class: ClassGeneric, Family: ast.FamilyList, Args: []TypeInfo{elemType}}
+}
+
+func (c *checker) checkMapLit(v *ast.MapLitExpr) TypeInfo {
+	var keyT, valT TypeInfo
+	hasKV := false
+	if v.Type != nil {
+		gt := c.classify(*v.Type)
+		if gt.Class == ClassUnknown {
+			c.diag(contract.RuleSemaUnresolvedName, v.Type.Span_, "unknown map type %s", v.Type.Type.Name)
+		} else if gt.Class == ClassGeneric && len(gt.Args) > 1 {
+			keyT, valT, hasKV = gt.Args[0], gt.Args[1], true
+		}
+	}
+	for _, item := range v.Items {
+		var kt, vt TypeInfo
+		if hasKV {
+			kt = c.checkExprExpected(item.Key, keyT)
+			vt = c.checkExprExpected(item.Value, valT)
+			if !c.ix.strictIn(kt, keyT, true) || !c.ix.strictIn(vt, valT, true) {
+				c.diag(contract.RuleSemaTypeMismatch, item.Span_, "map entry type mismatch")
+			}
+		} else {
+			kt = c.checkExpr(item.Key)
+			vt = c.checkExpr(item.Value)
+			_ = kt
+			_ = vt
+		}
+	}
+	if v.Type != nil {
+		return c.classify(*v.Type)
+	}
+	return TypeInfo{Class: ClassGeneric, Family: ast.FamilyMap}
+}
+
+func (c *checker) checkTupleLit(v *ast.TupleLitExpr) TypeInfo {
+	res := c.ix.ResolveType(c.fid(), v.Qualifier, v.Name)
+	var sym *Symbol
+	if res.Found {
+		sym = res.Symbol
+	}
+	for _, f := range v.Fields {
+		var vt TypeInfo
+		checkedWithExpect := false
+		if sym != nil {
+			found := false
+			for _, decl := range c.ix.mergedFields(sym) {
+				if decl.Name == f.Name {
+					found = true
+					if decl.Type != nil {
+						want := c.classifyInFile(sym.FileID, *decl.Type)
+						vt = c.checkExprExpected(f.Value, want)
+						checkedWithExpect = true
+						if !c.ix.StrictAssignable(vt, want) {
+							c.diag(contract.RuleSemaTypeMismatch, f.Value.Span(), "field %s type mismatch", f.Name)
+						}
+					}
+					break
+				}
+			}
+			if !checkedWithExpect {
+				vt = c.checkExpr(f.Value)
+			}
+			if !found {
+				c.diag(contract.RuleSemaUnresolvedName, f.Span_, "type %s has no field %s", v.Name, f.Name)
+			}
+		}
+	}
+	if sym != nil {
+		return TypeInfo{Class: ClassNamed, Name: v.Name, Symbol: sym}
+	}
+	return TypeInfo{Class: ClassNamed, Name: v.Name}
+}
+
+func (c *checker) checkAnonFunc(fn *ast.AnonFuncExpr) {
+	c.checkSigTypes(fn.Sig, fn.Span_)
+	if fn.Async && fn.Sig.Result != nil {
+		c.diag(contract.RuleSemaReturnMismatch, fn.Span_, "async func must not declare a result")
+	}
+	c.pushScope()
+	for _, p := range fn.Sig.Params {
+		c.define(p.Name, c.classify(p.Type))
+	}
+	savedResult, savedLoop := c.funcResult, c.inLoop
+	c.funcResult = fn.Sig.Result
+	c.inLoop = 0
+	c.checkBlock(fn.Body)
+	c.funcResult, c.inLoop = savedResult, savedLoop
+	c.popScope()
+	if fn.Sig.Result != nil && !blockHasValueReturn(fn.Body) {
+		c.diag(contract.RuleSemaReturnMismatch, fn.Span_, "anonymous function may finish without returning")
+	}
+}
+
+// --- calls ---
+
+func (c *checker) checkCall(callee ast.Expr, args []ast.Expr, span contract.Span) TypeInfo {
+	sig, calleeSym, unchecked := c.callSignature(callee, span)
+	if unchecked || sig == nil {
+		// Still check argument expressions; out args define locals.
+		for _, a := range args {
+			if out, ok := a.(*ast.OutVarArgExpr); ok {
+				c.define(out.Name, TypeInfo{Class: ClassUnknown})
+			} else {
+				c.checkExpr(a)
+			}
+		}
+		return TypeInfo{Class: ClassUnknown}
+	}
+	params := sig.Params
+	if len(args) > len(params) {
+		c.diag(contract.RuleSemaArityMismatch, span, "too many arguments: got %d want at most %d", len(args), len(params))
+	}
+	if len(args) < len(params) {
+		for _, missing := range params[len(args):] {
+			if missing.Default == nil {
+				c.diag(contract.RuleSemaArityMismatch, span, "missing argument for parameter %s", missing.Name)
+				break
+			}
+		}
+	}
+	for i, a := range args {
+		if i >= len(params) {
+			c.checkExpr(a)
+			continue
+		}
+		prm := params[i]
+		want := c.classify(prm.Type)
+		if out, ok := a.(*ast.OutVarArgExpr); ok {
+			if !prm.Out {
+				c.diag(contract.RuleSemaTypeMismatch, a.Span(), "out var argument for non-out parameter %s", prm.Name)
+			}
+			c.define(out.Name, want)
+			continue
+		}
+		if prm.Out {
+			c.diag(contract.RuleSemaTypeMismatch, a.Span(), "parameter %s requires an out var argument", prm.Name)
+			c.checkExpr(a)
+			continue
+		}
+		got := c.checkExprExpected(a, want)
+		if builtinListObjectTuple(calleeSym, want, got) {
+			continue
+		}
+		if !c.ix.StrictAssignable(got, want) {
+			c.diag(contract.RuleSemaTypeMismatch, a.Span(), "argument %s: cannot pass %s as %s", prm.Name, typeName(got), typeName(want))
+		}
+	}
+	if sig.Result != nil {
+		return c.classify(*sig.Result)
+	}
+	return voidInfo
+}
+
+// builtinListObjectTuple mirrors V1 callArgumentAssignable: a
+// builtin (lib/editor/mirror) callable taking List<object>
+// accepts a tuple value (its wire shape is the erased list).
+func builtinListObjectTuple(calleeSym *Symbol, want, got TypeInfo) bool {
+	if calleeSym == nil {
+		return false
+	}
+	switch calleeSym.ID.Tier {
+	case TierLib, TierEditor, TierMirror:
+	default:
+		return false
+	}
+	if want.Class != ClassGeneric || want.Family != ast.FamilyList || len(want.Args) != 1 {
+		return false
+	}
+	if !isObjectTop(want.Args[0]) {
+		return false
+	}
+	return got.Symbol != nil && got.Symbol.ID.Kind == KindTuple
+}
+
+// callSignature resolves the callee to a signature. unchecked=true
+// means the call is accepted without arg-type checking (mirror-only
+// callables, method calls on unmodeled receivers, unknown callees
+// already diagnosed elsewhere).
+func (c *checker) callSignature(callee ast.Expr, span contract.Span) (*ast.Signature, *Symbol, bool) {
+	switch cal := callee.(type) {
+	case *ast.IdentExpr:
+		if t, ok := c.lookupLocal(cal.Name); ok {
+			if t.Class == ClassFunc && t.Func != nil {
+				return &t.Func.Sig, nil, false
+			}
+			return nil, nil, true
+		}
+		if c.fields != nil {
+			if _, ok := c.fields[cal.Name]; ok {
+				return nil, nil, true
+			}
+		}
+		res := c.ix.ResolveCallable(c.fid(), "", cal.Name)
+		if res.Ambiguous {
+			c.diag(contract.RuleSemaAmbiguousName, span, "ambiguous call to %s", cal.Name)
+			return nil, nil, true
+		}
+		if !res.Found {
+			c.diag(contract.RuleSemaUnresolvedName, span, "unresolved call %s", cal.Name)
+			return nil, nil, true
+		}
+		if res.Symbol.Sig == nil {
+			return nil, res.Symbol, true // mirror-only callable: no signature known
+		}
+		return res.Symbol.Sig, res.Symbol, false
+	case *ast.MemberExpr:
+		// Module-qualified call: Game.Func(...)
+		if id, ok := cal.Object.(*ast.IdentExpr); ok {
+			if _, isAlias := c.ix.importByAlias(c.fid(), id.Name); isAlias {
+				res := c.ix.ResolveCallable(c.fid(), id.Name, cal.Name)
+				if res.Ambiguous {
+					c.diag(contract.RuleSemaAmbiguousName, span, "ambiguous call to %s", cal.Name)
+					return nil, nil, true
+				}
+				if res.Found && res.Symbol.Sig != nil {
+					return res.Symbol.Sig, res.Symbol, false
+				}
+				if res.Found {
+					return nil, res.Symbol, true
+				}
+				return nil, nil, true // unresolved module member: args still checked by caller
+			}
+		}
+		if sig, sym, ok := c.methodSignature(cal); ok {
+			return sig, sym, false
+		}
+		c.checkExpr(cal.Object)
+		return nil, nil, true
+	case *ast.GenericPostfixExpr:
+		c.checkExpr(cal.Object)
+		if id, ok := cal.Object.(*ast.IdentExpr); ok {
+			res := c.ix.ResolveCallable(c.fid(), "", id.Name)
+			if res.Found && res.Symbol.Sig != nil {
+				return res.Symbol.Sig, res.Symbol, false
+			}
+			if res.Ambiguous {
+				c.diag(contract.RuleSemaAmbiguousName, span, "ambiguous call to %s", id.Name)
+			}
+		}
+		return nil, nil, true
+	case *ast.ParenExpr:
+		return c.callSignature(cal.Value, span)
+	default:
+		c.checkExpr(callee)
+		return nil, nil, true
+	}
+}
+
+func (c *checker) methodSignature(m *ast.MemberExpr) (*ast.Signature, *Symbol, bool) {
+	id, ok := m.Object.(*ast.IdentExpr)
+	if !ok {
+		return nil, nil, false
+	}
+	// Graph-qualified call: GraphName.Func(...)
+	if res := c.ix.ResolveType(c.fid(), "", id.Name); res.Found && res.Symbol.ID.Kind == KindGraph {
+		for _, s := range c.ix.byOwnerName[ownerKey{module: res.Symbol.ID.Module, owner: res.Symbol.ID.Name, name: m.Name}] {
+			if s.ID.Kind == KindFunc {
+				if s.Sig != nil {
+					return s.Sig, s, true
+				}
+				return nil, s, true
+			}
+		}
+	}
+	// Instance method on a typed local/field.
+	var objT TypeInfo
+	var found bool
+	if t, ok := c.lookupLocal(id.Name); ok {
+		objT, found = t, true
+	} else if c.fields != nil {
+		objT, found = c.fields[id.Name]
+	}
+	if found && objT.Symbol != nil {
+		for _, s := range c.ix.byOwnerName[ownerKey{module: objT.Symbol.ID.Module, owner: objT.Symbol.ID.Name, name: m.Name}] {
+			if s.ID.Kind == KindFunc {
+				if s.Sig != nil {
+					return s.Sig, s, true
+				}
+				return nil, s, true
+			}
+		}
+	}
+	return nil, nil, false
+}

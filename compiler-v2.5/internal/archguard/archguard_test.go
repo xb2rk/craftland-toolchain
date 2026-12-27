@@ -82,20 +82,9 @@ func TestCorePackagesNoDirectIO(t *testing.T) {
 
 // TestFrontendSemaFileSizes guards the Phase-A split discipline:
 // no single file in frontend/sema may grow back into a monolith.
-// The two sema files predating this guard are ratcheted at their
-// current sizes (split scheduled in PLAN-P5 Phase C); they must
-// not grow, and the entry is removed when the split lands.
 func TestFrontendSemaFileSizes(t *testing.T) {
 	const maxLines = 800
-	ratchet := map[string]int{
-		// Bumped once at the P5.0.4 checker-corpus gate (both
-		// projects at 0 diagnostics); the split into
-		// check_stmt/check_expr/check_call and
-		// registry_build/resolve files is a Phase E prerequisite
-		// (PLAN-P5 Phase C debt) and must remove these entries.
-		"internal/sema/check.go":    1362,
-		"internal/sema/registry.go": 1226,
-	}
+	ratchet := map[string]int{}
 	root := moduleRoot(t)
 	for _, sub := range []string{"internal/frontend", "internal/sema"} {
 		err := filepath.WalkDir(filepath.Join(root, filepath.FromSlash(sub)), func(path string, d fs.DirEntry, err error) error {

@@ -88,13 +88,13 @@ func TestBuiltinTypeTable(t *testing.T) {
 		}
 	}
 	// Pinned values are the OB56 ABI pins (validated against the wave).
-	pins := map[BuiltinType]uint64{
+	pins := map[BuiltinType]int64{
 		BuiltinObject: 0, BuiltinBool: 2, BuiltinInt: 3, BuiltinFloat: 4,
 		BuiltinString: 5, BuiltinInt64: 108, BuiltinColor: 87,
 		BuiltinTypeType: 1027, BuiltinBigFloat: 69, BuiltinVector3: 6,
 		BuiltinVector2: 159, BuiltinProperty: 180, BuiltinEventID: 358,
 		BuiltinScriptID: 286, BuiltinStaticScriptID: 287, BuiltinComponent: 164,
-		BuiltinList: 1, BuiltinMap: 216,
+		BuiltinList: 19, BuiltinMap: 217,
 	}
 	for bt, want := range pins {
 		got, ok := bt.WirePin()

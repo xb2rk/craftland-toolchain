@@ -17,7 +17,7 @@ import (
 // property IDs (BuiltinSymbol.json Components, V1 loader shape).
 type MirrorComponent struct {
 	Name  string
-	ID    uint64
+	ID    int64
 	Props []MirrorProp
 }
 
@@ -37,15 +37,15 @@ type MirrorProp struct {
 // component name within one file is an error; an API name declared
 // twice with different IDs within one file is dropped.
 type Mirror struct {
-	TypesByName map[string]uint64
-	EnumsByName map[string]uint64
+	TypesByName map[string]int64
+	EnumsByName map[string]int64
 	// EnumItems maps enum name -> member name -> string value for
 	// string-valued mirror enum items (numeric items are opaque and
 	// skipped, matching V2 builtin.Parse).
 	EnumItems        map[string]map[string]string
-	EnumsByFile      map[string]map[string]uint64
-	APIsByFile       map[string]map[string]uint64
-	EventsByFile     map[string]map[string]uint64
+	EnumsByFile      map[string]map[string]int64
+	APIsByFile       map[string]map[string]int64
+	EventsByFile     map[string]map[string]int64
 	ComponentsByFile map[string]map[string]MirrorComponent
 }
 
@@ -53,7 +53,7 @@ type mirrorFile struct {
 	Path   string `json:"Path"`
 	Symbol struct {
 		Components []struct {
-			ID    uint64 `json:"ID"`
+			ID    int64  `json:"ID"`
 			Name  string `json:"Name"`
 			Props []struct {
 				Name string `json:"Name"`
@@ -62,16 +62,16 @@ type mirrorFile struct {
 		} `json:"Components"`
 		Enums []struct {
 			Name  string            `json:"Name"`
-			ID    uint64            `json:"ID"`
+			ID    int64             `json:"ID"`
 			Items []json.RawMessage `json:"Items"`
 		} `json:"Enums"`
 		APIs []struct {
 			Name string `json:"Name"`
-			ID   uint64 `json:"ID"`
+			ID   int64  `json:"ID"`
 		} `json:"APIs"`
 		Events []struct {
 			Name string `json:"Name"`
-			ID   uint64 `json:"ID"`
+			ID   int64  `json:"ID"`
 		} `json:"Events"`
 	} `json:"Symbol"`
 }
@@ -85,12 +85,12 @@ func ParseMirror(data []byte) (*Mirror, error) {
 		return nil, fmt.Errorf("toolchain: parse builtin mirror: %w", err)
 	}
 	m := &Mirror{
-		TypesByName:      map[string]uint64{},
-		EnumsByName:      map[string]uint64{},
+		TypesByName:      map[string]int64{},
+		EnumsByName:      map[string]int64{},
 		EnumItems:        map[string]map[string]string{},
-		EnumsByFile:      map[string]map[string]uint64{},
-		APIsByFile:       map[string]map[string]uint64{},
-		EventsByFile:     map[string]map[string]uint64{},
+		EnumsByFile:      map[string]map[string]int64{},
+		APIsByFile:       map[string]map[string]int64{},
+		EventsByFile:     map[string]map[string]int64{},
 		ComponentsByFile: map[string]map[string]MirrorComponent{},
 	}
 	for _, f := range doc.FileSpaces {
@@ -122,7 +122,7 @@ func ParseMirror(data []byte) (*Mirror, error) {
 			}
 			byFile := m.EnumsByFile[base]
 			if byFile == nil {
-				byFile = map[string]uint64{}
+				byFile = map[string]int64{}
 				m.EnumsByFile[base] = byFile
 			}
 			if old, dup := byFile[e.Name]; dup && old != e.ID {
@@ -154,7 +154,7 @@ func ParseMirror(data []byte) (*Mirror, error) {
 			if _, exists := m.APIsByFile[base]; exists {
 				return nil, fmt.Errorf("toolchain: duplicate builtin API library basename %q", base)
 			}
-			apis := map[string]uint64{}
+			apis := map[string]int64{}
 			ambiguous := map[string]bool{}
 			for _, a := range f.Symbol.APIs {
 				if a.Name == "" {
@@ -172,7 +172,7 @@ func ParseMirror(data []byte) (*Mirror, error) {
 			m.APIsByFile[base] = apis
 		}
 		if len(f.Symbol.Events) > 0 {
-			events := map[string]uint64{}
+			events := map[string]int64{}
 			for _, e := range f.Symbol.Events {
 				if e.Name == "" {
 					return nil, fmt.Errorf("toolchain: unnamed event in %s", base)
@@ -186,7 +186,7 @@ func ParseMirror(data []byte) (*Mirror, error) {
 }
 
 // TypeID returns the builtin type ID for name, if declared.
-func (m *Mirror) TypeID(name string) (uint64, bool) {
+func (m *Mirror) TypeID(name string) (int64, bool) {
 	if m == nil {
 		return 0, false
 	}
@@ -196,7 +196,7 @@ func (m *Mirror) TypeID(name string) (uint64, bool) {
 
 // EnumID returns the builtin enum ID for name. A present 0 means the
 // name is ambiguous across library files (V1 sentinel), not ID zero.
-func (m *Mirror) EnumID(name string) (uint64, bool) {
+func (m *Mirror) EnumID(name string) (int64, bool) {
 	if m == nil {
 		return 0, false
 	}
@@ -206,11 +206,11 @@ func (m *Mirror) EnumID(name string) (uint64, bool) {
 
 // UniqueAPI returns the API ID for name when every library file
 // agrees on it (or only one file declares it non-zero).
-func (m *Mirror) UniqueAPI(name string) (uint64, bool) {
+func (m *Mirror) UniqueAPI(name string) (int64, bool) {
 	if m == nil {
 		return 0, false
 	}
-	var seen uint64
+	var seen int64
 	for _, list := range m.APIsByFile {
 		if id := list[name]; id != 0 {
 			if seen != 0 && seen != id {
@@ -228,9 +228,9 @@ func (m *Mirror) Digest() contract.Digest {
 		return contract.Digest{}
 	}
 	var parts [][]byte
-	add := func(label string, mm map[string]uint64) {
+	add := func(label string, mm map[string]int64) {
 		for _, k := range sortedKeys(mm) {
-			parts = append(parts, []byte(label), []byte(k), u64be(mm[k]))
+			parts = append(parts, []byte(label), []byte(k), idBytes(mm[k]))
 		}
 	}
 	add("type", m.TypesByName)
@@ -272,16 +272,16 @@ func (m *Mirror) Digest() contract.Digest {
 		parts = append(parts, []byte("compfile"), []byte(f))
 		for _, name := range sortedCompKeys(m.ComponentsByFile[f]) {
 			c := m.ComponentsByFile[f][name]
-			parts = append(parts, []byte("component"), []byte(name), u64be(c.ID))
+			parts = append(parts, []byte("component"), []byte(name), idBytes(c.ID))
 			for _, pr := range c.Props {
-				parts = append(parts, []byte("prop"), []byte(pr.Name), u64be(uint64(pr.ID)))
+				parts = append(parts, []byte("prop"), []byte(pr.Name), idBytes(int64(pr.ID)))
 			}
 		}
 	}
 	return contract.SumParts(parts...)
 }
 
-func sortedKeys(m map[string]uint64) []string {
+func sortedKeys(m map[string]int64) []string {
 	keys := make([]string, 0, len(m))
 	for k := range m {
 		keys = append(keys, k)
@@ -290,7 +290,7 @@ func sortedKeys(m map[string]uint64) []string {
 	return keys
 }
 
-func sortedFileKeys(m map[string]map[string]uint64) []string {
+func sortedFileKeys(m map[string]map[string]int64) []string {
 	keys := make([]string, 0, len(m))
 	for k := range m {
 		keys = append(keys, k)
@@ -308,9 +308,13 @@ func sortedCompKeys(m map[string]MirrorComponent) []string {
 	return keys
 }
 
-func u64be(v uint64) []byte {
-	return []byte{byte(v >> 56), byte(v >> 48), byte(v >> 40), byte(v >> 32),
-		byte(v >> 24), byte(v >> 16), byte(v >> 8), byte(v)}
+// idBytes encodes an ID as deterministic big-endian bytes for
+// digest/fingerprint construction. The bit pattern is preserved
+// (signed values are encoded as their two's-complement uint64).
+func idBytes(v int64) []byte {
+	u := uint64(v)
+	return []byte{byte(u >> 56), byte(u >> 48), byte(u >> 40), byte(u >> 32),
+		byte(u >> 24), byte(u >> 16), byte(u >> 8), byte(u)}
 }
 
 // LoadMirror reads the builtin mirror at p exactly once from fsys,

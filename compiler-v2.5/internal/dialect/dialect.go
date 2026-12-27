@@ -88,7 +88,7 @@ const (
 type builtinInfo struct {
 	name     string
 	scalar   ScalarKind
-	pin      uint64
+	pin      int64
 	hasPin   bool
 	required bool
 }
@@ -112,8 +112,8 @@ var builtinInfos = []builtinInfo{
 	BuiltinVector3:        {"Vector3", ScalarUnknown, 6, true, false},
 	BuiltinQuaternion:     {"Quaternion", ScalarUnknown, 0, false, false},
 	BuiltinEntity:         {"entity", ScalarEntity, 240, true, false},
-	BuiltinList:           {"List", ScalarList, 1, true, false},
-	BuiltinMap:            {"Map", ScalarMap, 216, true, false},
+	BuiltinList:           {"List", ScalarList, 19, true, false},
+	BuiltinMap:            {"Map", ScalarMap, 217, true, false},
 	BuiltinEventID:        {"EventID", ScalarUnknown, 358, true, false},
 	BuiltinPropID:         {"PropID", ScalarUnknown, 0, false, false},
 	BuiltinProperty:       {"Property", ScalarUnknown, 180, true, false},
@@ -136,7 +136,7 @@ func (b BuiltinType) Name() string { return b.info().name }
 func (b BuiltinType) ScalarKind() ScalarKind { return b.info().scalar }
 
 // WirePin returns the pinned OB56 wire ID, if this profile pins one.
-func (b BuiltinType) WirePin() (uint64, bool) {
+func (b BuiltinType) WirePin() (int64, bool) {
 	i := b.info()
 	return i.pin, i.hasPin
 }
