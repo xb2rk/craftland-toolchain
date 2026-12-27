@@ -32,13 +32,10 @@ const componentBase = 164
 
 // typeIDOf resolves a type name through the bound file's type table.
 func typeIDOf(bf *sema.BoundFile, name string) uint64 {
-	if ti, ok := bf.Types[name]; ok {
+	if ti, ok := bf.Types[name]; ok && ti.ID != 0 && ti.Name == name {
 		return ti.ID
 	}
-	if id, ok := bf.Symbols["type\x00"+name]; ok {
-		return id
-	}
-	return 0
+	return bf.TypeIDFor(name)
 }
 
 func ugcTypeMsg(l *dialect.Lookup, declare uint64, bases []uint64, id uint64, name string) contract.WireMessage {

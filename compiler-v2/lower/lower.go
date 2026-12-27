@@ -9,6 +9,7 @@ import (
 	"craftland/compiler-v2/ast"
 	"craftland/compiler-v2/contract"
 	"craftland/compiler-v2/diag"
+	"craftland/compiler-v2/dialect"
 	"craftland/compiler-v2/ir"
 	"craftland/compiler-v2/sema"
 )
@@ -203,7 +204,7 @@ func SpanFunc(name string, src []byte) func(contract.Span) string {
 
 // Lower converts one resolved file into a typed ir.Program.
 func Lower(f *ast.File, bf *sema.BoundFile, sourceName string, src []byte) (*ir.Program, []contract.Diagnostic) {
-	return LowerWithIndex(f, bf, sourceName, src, nil, false)
+	return LowerWithIndex(f, bf, sourceName, src, nil, nil, false)
 }
 
 // LowerWithIndex additionally resolves cross-graph calls via the project's
@@ -211,7 +212,7 @@ func Lower(f *ast.File, bf *sema.BoundFile, sourceName string, src []byte) (*ir.
 // In debug mode release log calls are retained; otherwise statement-
 // position LogInfo/LogWarning/LogError/Assert calls are omitted
 // (V1 omitReleaseCall).
-func LowerWithIndex(f *ast.File, bf *sema.BoundFile, sourceName string, src []byte, imports CallIndex, debug bool) (*ir.Program, []contract.Diagnostic) {
+func LowerWithIndex(f *ast.File, bf *sema.BoundFile, sourceName string, src []byte, imports CallIndex, lookup *dialect.Lookup, debug bool) (*ir.Program, []contract.Diagnostic) {
 	c := &diag.Collector{}
 	prog := &ir.Program{}
 	if f == nil || bf == nil {
@@ -220,7 +221,7 @@ func LowerWithIndex(f *ast.File, bf *sema.BoundFile, sourceName string, src []by
 	}
 	var carriers *sema.CarrierRegistry
 	if bf.Witness.Registry != nil {
-		carriers = sema.NewCarrierRegistry(nil, bf.Witness.Registry.Mirror)
+		carriers = sema.NewCarrierRegistry(lookup, bf.Witness.Registry.Mirror)
 	}
 	l := &lowerer{
 		bf: bf, spanFn: SpanFunc(sourceName, src), diags: c,
@@ -241,10 +242,10 @@ func LowerWithIndex(f *ast.File, bf *sema.BoundFile, sourceName string, src []by
 }
 
 func (l *lowerer) typeID(name string) ir.TypeID {
-	if ti, ok := l.bf.Types[name]; ok {
-		return ir.TypeID(ti.ID)
+	if name == "" {
+		return 0
 	}
-	return 0
+	return ir.TypeID(l.bf.TypeIDFor(name))
 }
 
 var releaseLogNames = map[string]bool{
@@ -512,7 +513,10 @@ func (l *lowerer) storageTypeIDOf(typ *ast.TypeRef, init ast.Expr) uint64 {
 		return ^uint64(1)
 	}
 	if ti, ok := l.bf.Types[name]; ok && (ti.Kind == sema.DeclAlias || ti.Kind == sema.DeclDefine) {
-		return 0
+		// Alias-typed locals box their own allocated alias ID in
+		// stock type-info operands (Uses.fcg MyInt evidence), not
+		// the folded target ID.
+		return l.bf.TypeIDFor(name)
 	}
 	if typ.Func != nil {
 		if ti, ok := l.bf.Types["FuncPoint"]; ok {
@@ -605,10 +609,61 @@ func (l *lowerer) lowerStmts(stmts []ast.Stmt) []ir.Instr {
 				continue
 			}
 			if idx, ok := v.Target.(*ast.IndexExpr); ok {
+				// Indexed assignments lower target/index once, then
+				// either write directly (plain/capture-free compound)
+				// or capture the current element into a temp slot,
+				// fold the compound op over the temp, and write the
+				// temp back (V1 bindIndexedUpdate).
+				isMap, elemType, elemRef, hasElem, readName, readID, writeName, writeID := l.collectionMeta(idx)
+				tv := l.lowerExpr(idx.Target)
+				iv := l.lowerExpr(idx.Index)
+				cr := ir.CollectionReadValue{
+					Target: tv, Index: iv, IsMap: isMap, ElemType: elemType,
+					ReadName: readName, ReadID: readID, WriteName: writeName, WriteID: writeID,
+				}
+				val := l.lowerExpr(v.Value)
+				op := assignBinaryOp(v.Op)
+				astOp, astOpOK := assignASTBinaryOp(v.Op)
+				if v.Op != ast.AssignSet && astOpOK && !(l.isCheapAddressExpr(idx.Target) && l.isCheapAddressExpr(idx.Index)) {
+					base := ir.SlotID(0)
+					if len(l.scopeBases) > 0 {
+						base = l.scopeBases[len(l.scopeBases)-1]
+					}
+					tempSlot := l.nextSlot
+					l.nextSlot++
+					declSpan := l.spanFn(v.Span) + fmt.Sprintf(":$modify:%d", int(tempSlot-base))
+					tempName := fmt.Sprintf("$modify:%d", int(tempSlot-base))
+					l.declareLocal(tempName, tempSlot)
+					if elemType != "" {
+						l.localTypes[tempName] = elemType
+					}
+					if hasElem {
+						l.localRefs[tempName] = elemRef
+					}
+					init := ir.Value{Kind: ir.ValueCollectionRead, CollectionRead: &cr, Span: l.spanFn(v.Span)}
+					storageID := uint64(0)
+					if elemType != "" {
+						storageID = l.storageTypeIDOf(&ast.TypeRef{Name: elemType}, nil)
+					}
+					out = append(out, &ir.LocalDeclInstr{
+						InstrBase: ir.NewInstr(ir.InstrLocalDecl),
+						Slot:      tempSlot, Name: tempName,
+						Type: l.typeID(elemType), TypeName: elemType,
+						StorageID: storageID, Init: &init, Span: declSpan,
+					})
+					readBack := ir.Value{Kind: ir.ValueNameRef, RefSlot: tempSlot, RefName: tempName, Span: l.spanFn(v.Span)}
+					val = l.binaryValue(astOp, readBack, val, l.spanFn(v.Span))
+					out = append(out, &ir.IndexedAssignInstr{
+						InstrBase: ir.NewInstr(ir.InstrIndexedAssign),
+						Target:    cr,
+						Value:     val, Op: 0, Span: l.spanFn(v.Span),
+					})
+					continue
+				}
 				out = append(out, &ir.IndexedAssignInstr{
 					InstrBase: ir.NewInstr(ir.InstrIndexedAssign),
-					Target:    l.collectionReadOf(idx),
-					Value:     l.lowerExpr(v.Value), Op: assignBinaryOp(v.Op), Span: l.spanFn(v.Span),
+					Target:    cr,
+					Value:     val, Op: op, Span: l.spanFn(v.Span),
 				})
 				continue
 			}
@@ -1092,8 +1147,10 @@ func (l *lowerer) declaredTypeRefOf(e ast.Expr) (sema.TypeRef, bool) {
 	return sema.TypeRef{}, false
 }
 
-func (l *lowerer) collectionReadOf(idx *ast.IndexExpr) ir.CollectionReadValue {
-	isMap := false
+// collectionMeta resolves collection ABI facts (family, element
+// type, mirror read/write APIs) from the structured declared type
+// of the index target, without lowering any expression.
+func (l *lowerer) collectionMeta(idx *ast.IndexExpr) (isMap bool, elemType string, elemRef sema.TypeRef, hasElem bool, readName string, readID uint64, writeName string, writeID uint64) {
 	staticName := l.staticTypeName(idx.Target)
 	if ti, ok := l.bf.Types[staticName]; ok && ti.Ref != nil && ti.Ref.Family == "Map" {
 		isMap = true
@@ -1103,27 +1160,63 @@ func (l *lowerer) collectionReadOf(idx *ast.IndexExpr) ir.CollectionReadValue {
 	if staticName == "Map" || strings.HasPrefix(staticName, "Map<") {
 		isMap = true
 	}
-	declaredRef, hasDeclared := l.declaredTypeRefOf(idx.Target)
-	if hasDeclared {
+	if declaredRef, hasDeclared := l.declaredTypeRefOf(idx.Target); hasDeclared {
 		if fam := resolvedRefName(declaredRef); fam == "Map" {
 			isMap = true
 		}
-	}
-	cr := ir.CollectionReadValue{Target: l.lowerExpr(idx.Target), Index: l.lowerExpr(idx.Index), IsMap: isMap}
-	if hasDeclared {
-		cr.ElemType = l.collectionElementTypeName(declaredRef)
+		if name := l.collectionElementTypeName(declaredRef); name != "" {
+			elemType = name
+			_, elem, ok := l.collectionParts(declaredRef)
+			elemRef, hasElem = elem, ok
+		}
 	}
 	if reg := l.registry(); reg != nil && reg.Mirror != nil {
-		file, readName, writeName := "List.fcc", "ListGetElement", "ListSetElement"
+		file := "List.fcc"
+		readName, writeName = "ListGetElement", "ListSetElement"
 		if isMap {
-			file, readName, writeName = "Map.fcc", "MapGetValue", "MapSetElement"
+			file = "Map.fcc"
+			readName, writeName = "MapGetValue", "MapSetElement"
 		}
 		if apis := reg.Mirror.APIsByFile[file]; apis != nil {
-			cr.ReadName, cr.ReadID = readName, apis[readName]
-			cr.WriteName, cr.WriteID = writeName, apis[writeName]
+			readID = apis[readName]
+			writeID = apis[writeName]
 		}
 	}
+	return isMap, elemType, elemRef, hasElem, readName, readID, writeName, writeID
+}
+
+func (l *lowerer) collectionReadOf(idx *ast.IndexExpr) ir.CollectionReadValue {
+	isMap, elemType, _, _, readName, readID, writeName, writeID := l.collectionMeta(idx)
+	cr := ir.CollectionReadValue{
+		Target: l.lowerExpr(idx.Target), Index: l.lowerExpr(idx.Index), IsMap: isMap,
+		ElemType: elemType, ReadName: readName, ReadID: readID, WriteName: writeName, WriteID: writeID,
+	}
 	return cr
+}
+
+// isCheapAddressExpr reports whether an index address expression is
+// a literal/enum/nil form that needs no temp capture for indexed
+// compound updates (V1 bindIndexedUpdate condition).
+func (l *lowerer) isCheapAddressExpr(e ast.Expr) bool {
+	switch t := e.(type) {
+	case *ast.LitExpr:
+		return true
+	case *ast.IdentLiteralValueExpr:
+		return true
+	case *ast.MemberExpr:
+		owner := l.staticTypeName(t.Target)
+		if ti, ok := l.bf.Types[owner]; ok && ti.Kind == sema.DeclEnum {
+			return true
+		}
+		if reg := l.registry(); reg != nil {
+			if _, found := reg.EnumValue(owner, t.Name); found {
+				return true
+			}
+		}
+	case *ast.UnaryExpr:
+		return l.isCheapAddressExpr(t.Operand)
+	}
+	return false
 }
 
 func (l *lowerer) registry() *sema.Registry {

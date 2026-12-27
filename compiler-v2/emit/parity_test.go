@@ -134,7 +134,7 @@ func TestStockParityMiniAll(t *testing.T) {
 			} else {
 				bf = bindForTest(t, bi, name+".fcg", src, f)
 			}
-			prog, diags := lower.LowerWithIndex(f, bf, name+".fcg", src, callIndex, false)
+			prog, diags := lower.LowerWithIndex(f, bf, name+".fcg", src, callIndex, lk, false)
 			if len(diags) != 0 {
 				t.Fatalf("lower: %+v", diags)
 			}

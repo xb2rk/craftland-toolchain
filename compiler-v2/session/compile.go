@@ -167,7 +167,7 @@ func Compile(ctx context.Context, gen *toolchain.Generation, opts Options) (*con
 			}
 			continue
 		}
-		prog, diags := lower.LowerWithIndex(pf, bf, f.Path, f.Bytes, callIndex, opts.Debug)
+		prog, diags := lower.LowerWithIndex(pf, bf, f.Path, f.Bytes, callIndex, gen.Lookup, opts.Debug)
 		for _, d := range diags {
 			_ = c.Add(d)
 		}

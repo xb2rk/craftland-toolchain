@@ -248,6 +248,35 @@ func (b *binder) errorRule(span contract.Span, rule contract.RuleID, args ...any
 	_ = b.diags.AddRule(rule, span, args...)
 }
 
+// TypeIDFor resolves the generation ID of a named type for wire
+// emission: the bound file's own unfolded entry first, then the
+// recording symbol, editor pinned IDs, and finally the shared
+// key-addressed policy allocation (deterministic by name, identical
+// in every file because the policy is project-global and cached).
+func (bf *BoundFile) TypeIDFor(name string) uint64 {
+	if name == "" {
+		return 0
+	}
+	if ti, ok := bf.Types[name]; ok && ti.ID != 0 && ti.Name == name {
+		return ti.ID
+	}
+	if id, ok := bf.Symbols["type\x00"+name]; ok && id != 0 {
+		return id
+	}
+	if reg := bf.Witness.Registry; reg != nil {
+		if id := reg.EditorTypes[name]; id != 0 {
+			return id
+		}
+	}
+	if bf.Policy != nil {
+		return bf.Policy.Allocate(policy.SpaceType, name)
+	}
+	if ti, ok := bf.Types[name]; ok {
+		return ti.ID
+	}
+	return 0
+}
+
 func (b *binder) sym(space policy.IDSpace, key string) uint64 {
 	full := string(space) + "\x00" + key
 	if id, ok := b.bf.Symbols[full]; ok {

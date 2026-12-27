@@ -78,7 +78,18 @@ func (e *emitter) fillVarValue(m *contract.WireMessage, v ir.Value) {
 		if opName == dialect.OpBitwiseCommon {
 			caller.Fields = append(caller.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.intVarValue(selector)})
 		}
-		e.set(&caller, "FuncCaller", "ReturnType", contract.IntVal(int64(e.abi.TypeNumber)))
+		retID := int64(e.abi.TypeNumber)
+		switch opName {
+		case dialect.OpBitwiseCommon:
+			if cs, ok := e.lookup.CarrierByName("int"); ok {
+				retID = int64(cs.ID)
+			}
+		case dialect.OpCompare:
+			if cs, ok := e.lookup.CarrierByName("bool"); ok {
+				retID = int64(cs.ID)
+			}
+		}
+		e.set(&caller, "FuncCaller", "ReturnType", contract.IntVal(retID))
 		m.Fields = append(m.Fields, contract.Field{No: e.no("VarValue", "FuncValue"), Value: contract.MsgVal(caller)})
 	case ir.ValueVectorLit:
 		if v.Vector != nil {
