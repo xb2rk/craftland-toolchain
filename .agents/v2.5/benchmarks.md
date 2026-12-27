@@ -37,4 +37,23 @@ Notes:
 - Workload: 256 small in-memory files via `testing/fstest.MapFS` for snapshot bench.
 - Snapshot bench measures single-read snapshot build (normalize+sort+read+digest). Not comparable to V1/V2 full compile.
 - Dialect lookup bench confirms typed field lookup is zero-alloc on hot path.
+
+## P4.1 lexer baseline (2026-12-27)
+
+Command:
+```bash
+go test ./internal/frontend/lexer -run '^$' -bench BenchmarkLex -benchmem -count=1
+```
+
+Result:
+```text
+BenchmarkLex-16    	  183258	      6047 ns/op	   11952 B/op	      20 allocs/op
+```
+
+Fuzz smoke:
+```bash
+go test ./internal/frontend/lexer -run FuzzLex -fuzz FuzzLex -fuzztime=2s
+```
+Result: `PASS`, 203455 execs (2s), no panic.
+
 - Next comparable baselines: toolchain load, parser, full compile on same corpus.

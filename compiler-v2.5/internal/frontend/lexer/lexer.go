@@ -1,0 +1,630 @@
+package lexer
+
+import (
+	"fmt"
+	"unicode/utf8"
+
+	"craftland/compiler-v2.5/internal/contract"
+)
+
+type Lexer struct {
+	fileID contract.FileID
+	path   string
+	src    []byte
+	i      int
+	line   int
+	col    int
+
+	// nlsemi is true when the previous emitted token is EOS-capable (GRAMMAR §2.7).
+	nlsemi bool
+
+	toks  []Token
+	diags []contract.Diagnostic
+}
+
+func Lex(fileID contract.FileID, path string, src []byte) ([]Token, []contract.Diagnostic) {
+	l := &Lexer{fileID: fileID, path: path, src: src, line: 1, col: 1}
+	l.run()
+	return l.toks, l.diags
+}
+
+func (l *Lexer) run() {
+	for {
+		if l.skipSpacesAndComments() {
+			continue
+		}
+		if l.i >= len(l.src) {
+			l.emit(EOF, l.i, l.i, "")
+			return
+		}
+		start := l.i
+		startLine, startCol := l.line, l.col
+		ch := l.src[l.i]
+
+		// Newline as EOS when in nlsemi state (normally handled in skipSpacesAndComments).
+		if ch == '\n' {
+			startLine, startCol := l.line, l.col
+			l.advanceNewline()
+			if l.nlsemi {
+				l.emitEOS(start, l.i, startLine, startCol)
+			}
+			continue
+		}
+
+		if isIdentStart(ch) {
+			l.lexIdentOrKeyword()
+			continue
+		}
+		if isDigit(ch) || (ch == '.' && l.peekDigit(1)) {
+			l.lexNumberOrDot()
+			continue
+		}
+		switch ch {
+		case '"':
+			l.lexString('"', StringLit)
+		case '`':
+			l.lexRawString()
+		case '\'':
+			l.lexString('\'', RuneLit)
+		case '#':
+			l.lexColor()
+		case '(':
+			l.simple(LParen, 1)
+		case ')':
+			l.simple(RParen, 1)
+		case '{':
+			l.simple(LBrace, 1)
+		case '}':
+			l.simple(RBrace, 1)
+		case '[':
+			l.simple(LBracket, 1)
+		case ']':
+			l.simple(RBracket, 1)
+		case ',':
+			l.simple(Comma, 1)
+		case ';':
+			// Explicit semicolon: emit EOS.
+			l.i++
+			l.col++
+			l.toks = append(l.toks, Token{Kind: EOS, Span: l.span(start, l.i, startLine, startCol), Text: ";"})
+			l.nlsemi = false
+		case ':':
+			if l.match('=') {
+				l.emitToken(Define, start, l.i+2, startLine, startCol, ":=")
+				l.i += 2
+				l.col += 2
+			} else {
+				l.simple(Colon, 1)
+			}
+		case '.':
+			l.simple(Dot, 1)
+		case '+':
+			l.lexPlusMinus(Plus, PlusPlus, PlusEq)
+		case '-':
+			l.lexPlusMinus(Minus, MinusMinus, MinusEq)
+		case '*':
+			l.lexEqOp(Star, StarEq)
+		case '/':
+			// comments handled in skipSpacesAndComments; here it's divide.
+			l.lexEqOp(Slash, SlashEq)
+		case '%':
+			l.lexEqOp(Percent, PercentEq)
+		case '^':
+			l.lexEqOp(Caret, CaretEq)
+		case '!':
+			l.lexEqOp(Bang, Neq)
+		case '~':
+			l.simple(Tilde, 1)
+		case '=':
+			l.lexEqOp(Assign, Eq)
+		case '<':
+			l.lexAngle('<', Lt, Lte, ShlEq)
+		case '>':
+			l.lexAngle('>', Gt, Gte, ShrEq)
+		case '&':
+			l.lexAmpPipe('&', Amp, AndAnd, AmpEq)
+		case '|':
+			l.lexAmpPipe('|', Pipe, OrOr, PipeEq)
+		default:
+			r, size := utf8.DecodeRune(l.src[l.i:])
+			if r == utf8.RuneError && size == 1 {
+				l.errorf(start, startLine, startCol, "invalid utf-8 byte")
+				l.i++
+				l.col++
+				continue
+			}
+			if isIdentStartRune(r) {
+				l.lexIdentOrKeyword()
+				continue
+			}
+			l.errorf(start, startLine, startCol, fmt.Sprintf("unexpected character %q", r))
+			l.i += size
+			l.col++
+		}
+	}
+}
+
+func (l *Lexer) skipSpacesAndComments() (emittedEOS bool) {
+	for l.i < len(l.src) {
+		ch := l.src[l.i]
+		switch ch {
+		case ' ', '\t', '\r':
+			l.i++
+			l.col++
+		case '\n':
+			start := l.i
+			startLine, startCol := l.line, l.col
+			l.advanceNewline()
+			if l.nlsemi {
+				l.emitEOS(start, l.i, startLine, startCol)
+				return true
+			}
+		case '/':
+			if l.peek(1) == '/' {
+				l.skipLineComment()
+			} else if l.peek(1) == '*' {
+				l.skipBlockComment()
+				// skipBlockComment may emit EOS for multiline comment in nlsemi mode.
+				if len(l.toks) > 0 && l.toks[len(l.toks)-1].Kind == EOS && !l.nlsemi {
+					return true
+				}
+			} else {
+				return false
+			}
+		default:
+			return false
+		}
+	}
+	return false
+}
+
+func (l *Lexer) skipLineComment() {
+	for l.i < len(l.src) && l.src[l.i] != '\n' {
+		l.i++
+		l.col++
+	}
+	// Do not consume newline here; outer loop will see it and may emit EOS.
+}
+
+func (l *Lexer) skipBlockComment() {
+	start := l.i
+	startLine, startCol := l.line, l.col
+	l.i += 2
+	l.col += 2
+	multiline := false
+	for l.i < len(l.src) {
+		if l.src[l.i] == '*' && l.peek(1) == '/' {
+			l.i += 2
+			l.col += 2
+			if multiline && l.nlsemi {
+				l.emitEOS(start, l.i, startLine, startCol)
+			}
+			return
+		}
+		if l.src[l.i] == '\n' {
+			multiline = true
+			l.advanceNewline()
+		} else {
+			l.i++
+			l.col++
+		}
+	}
+	l.errorSpan(l.span(start, l.i, startLine, startCol), "unterminated block comment")
+}
+
+func (l *Lexer) lexIdentOrKeyword() {
+	start := l.i
+	startLine, startCol := l.line, l.col
+	for l.i < len(l.src) {
+		ch := l.src[l.i]
+		if isIdentContinue(ch) {
+			l.i++
+			l.col++
+			continue
+		}
+		if ch >= utf8.RuneSelf {
+			r, size := utf8.DecodeRune(l.src[l.i:])
+			if isIdentContinueRune(r) {
+				l.i += size
+				l.col++
+				continue
+			}
+		}
+		break
+	}
+	text := string(l.src[start:l.i])
+	kind := lookupKeyword(text)
+	switch kind {
+	case KwTrue, KwFalse:
+		l.emitToken(BoolLit, start, l.i, startLine, startCol, text)
+	case KwNil:
+		l.emitToken(NilLit, start, l.i, startLine, startCol, text)
+	default:
+		if kind != Invalid {
+			l.emitToken(kind, start, l.i, startLine, startCol, text)
+		} else {
+			l.emitToken(Ident, start, l.i, startLine, startCol, text)
+		}
+	}
+}
+
+func (l *Lexer) lexNumberOrDot() {
+	start := l.i
+	startLine, startCol := l.line, l.col
+	// leading dot float?
+	if l.src[l.i] == '.' {
+		if !l.peekDigit(1) {
+			l.simple(Dot, 1)
+			return
+		}
+		l.lexFloatFromDot(start, startLine, startCol)
+		return
+	}
+	if l.src[l.i] == '0' && (l.peek(1) == 'x' || l.peek(1) == 'X' || l.peek(1) == 'b' || l.peek(1) == 'B' || l.peek(1) == 'o' || l.peek(1) == 'O') {
+		l.lexPrefixedInt(start, startLine, startCol)
+		return
+	}
+	l.scanDigits()
+	isFloat := false
+	if l.peek(0) == '.' && l.peekDigit(1) {
+		isFloat = true
+		l.i++
+		l.col++
+		l.scanDigits()
+	}
+	if e := l.peek(0); e == 'e' || e == 'E' {
+		isFloat = true
+		l.i++
+		l.col++
+		if s := l.peek(0); s == '+' || s == '-' {
+			l.i++
+			l.col++
+		}
+		l.scanDigits()
+	}
+	if l.peek(0) == 'i' {
+		l.i++
+		l.col++
+		l.emitToken(ImagLit, start, l.i, startLine, startCol, string(l.src[start:l.i]))
+		return
+	}
+	if isFloat {
+		l.emitToken(FloatLit, start, l.i, startLine, startCol, string(l.src[start:l.i]))
+		return
+	}
+	l.emitToken(IntLit, start, l.i, startLine, startCol, string(l.src[start:l.i]))
+}
+
+func (l *Lexer) lexPrefixedInt(start, startLine, startCol int) {
+	prefix := l.peek(1)
+	l.i += 2
+	l.col += 2
+	valid := func(b byte) bool {
+		switch prefix {
+		case 'b', 'B':
+			return b == '0' || b == '1' || b == '_'
+		case 'o', 'O':
+			return b >= '0' && b <= '7' || b == '_'
+		case 'x', 'X':
+			return isHex(b) || b == '_'
+		default:
+			return false
+		}
+	}
+	for l.i < len(l.src) && valid(l.src[l.i]) {
+		l.i++
+		l.col++
+	}
+	// hex float? 0x.. . .. p..
+	if (prefix == 'x' || prefix == 'X') && (l.peek(0) == '.' || l.peek(0) == 'p' || l.peek(0) == 'P') {
+		if l.peek(0) == '.' {
+			l.i++
+			l.col++
+			for l.i < len(l.src) && (isHex(l.src[l.i]) || l.src[l.i] == '_') {
+				l.i++
+				l.col++
+			}
+		}
+		if l.peek(0) == 'p' || l.peek(0) == 'P' {
+			l.i++
+			l.col++
+			if s := l.peek(0); s == '+' || s == '-' {
+				l.i++
+				l.col++
+			}
+			l.scanDigits()
+		}
+		if l.peek(0) == 'i' {
+			l.i++
+			l.col++
+			l.emitToken(ImagLit, start, l.i, startLine, startCol, string(l.src[start:l.i]))
+			return
+		}
+		l.emitToken(FloatLit, start, l.i, startLine, startCol, string(l.src[start:l.i]))
+		return
+	}
+	if l.peek(0) == 'i' {
+		l.i++
+		l.col++
+		l.emitToken(ImagLit, start, l.i, startLine, startCol, string(l.src[start:l.i]))
+		return
+	}
+	l.emitToken(IntLit, start, l.i, startLine, startCol, string(l.src[start:l.i]))
+}
+
+func (l *Lexer) lexFloatFromDot(start, startLine, startCol int) {
+	// starts at '.'
+	l.i++
+	l.col++
+	l.scanDigits()
+	if e := l.peek(0); e == 'e' || e == 'E' {
+		l.i++
+		l.col++
+		if s := l.peek(0); s == '+' || s == '-' {
+			l.i++
+			l.col++
+		}
+		l.scanDigits()
+	}
+	if l.peek(0) == 'i' {
+		l.i++
+		l.col++
+		l.emitToken(ImagLit, start, l.i, startLine, startCol, string(l.src[start:l.i]))
+		return
+	}
+	l.emitToken(FloatLit, start, l.i, startLine, startCol, string(l.src[start:l.i]))
+}
+
+func (l *Lexer) scanDigits() {
+	for l.i < len(l.src) {
+		b := l.src[l.i]
+		if (b >= '0' && b <= '9') || b == '_' {
+			l.i++
+			l.col++
+			continue
+		}
+		break
+	}
+}
+
+func (l *Lexer) lexString(quote byte, kind Kind) {
+	start := l.i
+	startLine, startCol := l.line, l.col
+	l.i++
+	l.col++
+	for l.i < len(l.src) {
+		ch := l.src[l.i]
+		if ch == '\n' {
+			l.errorSpan(l.span(start, l.i, startLine, startCol), "unterminated string literal")
+			return
+		}
+		if ch == '\\' {
+			l.i++
+			l.col++
+			if l.i < len(l.src) {
+				if l.src[l.i] == '\n' {
+					l.advanceNewline()
+				} else {
+					l.i++
+					l.col++
+				}
+			}
+			continue
+		}
+		if ch == quote {
+			l.i++
+			l.col++
+			l.emitToken(kind, start, l.i, startLine, startCol, string(l.src[start:l.i]))
+			return
+		}
+		l.i++
+		l.col++
+	}
+	l.errorSpan(l.span(start, l.i, startLine, startCol), "unterminated string literal")
+}
+
+func (l *Lexer) lexRawString() {
+	start := l.i
+	startLine, startCol := l.line, l.col
+	l.i++ // `
+	l.col++
+	for l.i < len(l.src) {
+		if l.src[l.i] == '`' {
+			l.i++
+			l.col++
+			l.emitToken(RawStringLit, start, l.i, startLine, startCol, string(l.src[start:l.i]))
+			return
+		}
+		if l.src[l.i] == '\n' {
+			l.advanceNewline()
+		} else {
+			l.i++
+			l.col++
+		}
+	}
+	l.errorSpan(l.span(start, l.i, startLine, startCol), "unterminated raw string literal")
+}
+
+func (l *Lexer) lexColor() {
+	start := l.i
+	startLine, startCol := l.line, l.col
+	l.i++ // #
+	l.col++
+	n := 0
+	for l.i < len(l.src) && isHex(l.src[l.i]) {
+		l.i++
+		l.col++
+		n++
+	}
+	if n == 0 {
+		l.errorSpan(l.span(start, l.i, startLine, startCol), "invalid color literal")
+		return
+	}
+	l.emitToken(ColorLit, start, l.i, startLine, startCol, string(l.src[start:l.i]))
+}
+
+func (l *Lexer) lexPlusMinus(one, two, eq Kind) {
+	start := l.i
+	startLine, startCol := l.line, l.col
+	ch := l.src[l.i]
+	if l.peek(1) == ch { // ++ or --
+		l.emitToken(two, start, l.i+2, startLine, startCol, string(l.src[start:l.i+2]))
+		l.i += 2
+		l.col += 2
+		return
+	}
+	if l.peek(1) == '=' {
+		l.emitToken(eq, start, l.i+2, startLine, startCol, string(l.src[start:l.i+2]))
+		l.i += 2
+		l.col += 2
+		return
+	}
+	l.emitToken(one, start, l.i+1, startLine, startCol, string(ch))
+	l.i++
+	l.col++
+}
+
+func (l *Lexer) lexEqOp(one, eq Kind) {
+	start := l.i
+	startLine, startCol := l.line, l.col
+	if l.peek(1) == '=' {
+		l.emitToken(eq, start, l.i+2, startLine, startCol, string(l.src[start:l.i+2]))
+		l.i += 2
+		l.col += 2
+		return
+	}
+	l.emitToken(one, start, l.i+1, startLine, startCol, string(l.src[start:l.i+1]))
+	l.i++
+	l.col++
+}
+
+func (l *Lexer) lexAngle(ch byte, one, eq, shiftEq Kind) {
+	start := l.i
+	startLine, startCol := l.line, l.col
+	// <<= or >>=
+	if l.peek(1) == ch && l.peek(2) == '=' {
+		l.emitToken(shiftEq, start, l.i+3, startLine, startCol, string(l.src[start:l.i+3]))
+		l.i += 3
+		l.col += 3
+		return
+	}
+	// <= or >=
+	if l.peek(1) == '=' {
+		l.emitToken(eq, start, l.i+2, startLine, startCol, string(l.src[start:l.i+2]))
+		l.i += 2
+		l.col += 2
+		return
+	}
+	// < or > (<< and >> are NOT single tokens; parser reassociates)
+	l.emitToken(one, start, l.i+1, startLine, startCol, string(l.src[start:l.i+1]))
+	l.i++
+	l.col++
+}
+
+func (l *Lexer) lexAmpPipe(ch byte, one, two, eq Kind) {
+	start := l.i
+	startLine, startCol := l.line, l.col
+	if l.peek(1) == ch {
+		l.emitToken(two, start, l.i+2, startLine, startCol, string(l.src[start:l.i+2]))
+		l.i += 2
+		l.col += 2
+		return
+	}
+	if l.peek(1) == '=' {
+		l.emitToken(eq, start, l.i+2, startLine, startCol, string(l.src[start:l.i+2]))
+		l.i += 2
+		l.col += 2
+		return
+	}
+	l.emitToken(one, start, l.i+1, startLine, startCol, string(l.src[start:l.i+1]))
+	l.i++
+	l.col++
+}
+
+func (l *Lexer) simple(kind Kind, n int) {
+	start := l.i
+	startLine, startCol := l.line, l.col
+	l.emitToken(kind, start, l.i+n, startLine, startCol, string(l.src[start:l.i+n]))
+	l.i += n
+	l.col += n
+}
+
+func (l *Lexer) emit(kind Kind, start, end int, text string) {
+	// legacy helper; not used for most tokens
+	l.toks = append(l.toks, Token{Kind: kind, Span: l.span(start, end, l.line, l.col), Text: text})
+	l.nlsemi = kind.EOSCapable()
+}
+
+func (l *Lexer) emitToken(kind Kind, start, end, startLine, startCol int, text string) {
+	l.toks = append(l.toks, Token{Kind: kind, Span: l.span(start, end, startLine, startCol), Text: text})
+	l.nlsemi = kind.EOSCapable()
+}
+
+func (l *Lexer) emitEOS(start, end, startLine, startCol int) {
+	l.toks = append(l.toks, Token{Kind: EOS, Span: l.span(start, end, startLine, startCol), Text: "\n"})
+	l.nlsemi = false
+}
+
+func (l *Lexer) span(start, end, startLine, startCol int) contract.Span {
+	return contract.Span{File: l.fileID, Path: l.path, StartByte: start, EndByte: end, StartLine: startLine, StartCol: startCol}
+}
+
+func (l *Lexer) advanceNewline() {
+	l.i++
+	l.line++
+	l.col = 1
+}
+
+func (l *Lexer) peek(n int) byte {
+	j := l.i + n
+	if j < 0 || j >= len(l.src) {
+		return 0
+	}
+	return l.src[j]
+}
+
+func (l *Lexer) peekDigit(n int) bool {
+	b := l.peek(n)
+	return b >= '0' && b <= '9'
+}
+
+func (l *Lexer) match(ch byte) bool { return l.peek(1) == ch }
+
+func (l *Lexer) errorf(start, startLine, startCol int, msg string) {
+	l.errorSpan(l.span(start, l.i+1, startLine, startCol), msg)
+}
+
+func (l *Lexer) errorSpan(span contract.Span, msg string) {
+	l.diags = append(l.diags, contract.Diagnostic{Rule: "frontend.lex.error", Severity: contract.SeverityError, Phase: contract.PhaseFrontend, Span: span, Message: msg})
+}
+
+func isDigit(b byte) bool { return b >= '0' && b <= '9' }
+func isHex(b byte) bool   { return isDigit(b) || (b >= 'a' && b <= 'f') || (b >= 'A' && b <= 'F') }
+func isIdentStart(b byte) bool {
+	return b == '_' || (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || b >= utf8.RuneSelf
+}
+func isIdentContinue(b byte) bool { return isIdentStart(b) || isDigit(b) }
+
+func isIdentStartRune(r rune) bool {
+	return r == '_' || (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || r >= utf8.RuneSelf
+}
+func isIdentContinueRune(r rune) bool { return isIdentStartRune(r) || (r >= '0' && r <= '9') }
+
+var keywords = map[string]Kind{
+	"define": KwDefine, "alias": KwAlias, "enum": KwEnum, "tuple": KwTuple, "abstract": KwAbstract, "component": KwComponent,
+	"struct": KwStruct, "export": KwExport, "partial": KwPartial, "readonly": KwReadonly, "accept": KwAccept, "bridging": KwBridging,
+	"combine": KwCombine, "declare": KwDeclare, "element": KwElement, "import": KwImport, "from": KwFrom, "static": KwStatic,
+	"graph": KwGraph, "bind": KwBind, "event": KwEvent, "func": KwFunc, "start": KwStart, "wait": KwWait, "async": KwAsync,
+	"if": KwIf, "else": KwElse, "for": KwFor, "in": KwIn, "while": KwWhile, "break": KwBreak, "continue": KwContinue, "return": KwReturn,
+	"switch": KwSwitch, "case": KwCase, "default": KwDefault, "var": KwVar, "as": KwAs, "thisEntity": KwThisEntity, "globalEntity": KwGlobalEntity,
+	"out": KwOut, "typeof": KwTypeof, "object": KwObject, "Type": KwType, "bool": KwBool, "int": KwInt, "int64": KwInt64,
+	"float": KwFloat, "string": KwString, "Color": KwColor, "Vector2": KwVector2, "Vector3": KwVector3, "Quaternion": KwQuaternion,
+	"List": KwList, "Map": KwMap, "LocString": KwLocString, "entity": KwEntity, "true": KwTrue, "false": KwFalse, "nil": KwNil,
+}
+
+func lookupKeyword(s string) Kind {
+	if k, ok := keywords[s]; ok {
+		return k
+	}
+	return Invalid
+}
