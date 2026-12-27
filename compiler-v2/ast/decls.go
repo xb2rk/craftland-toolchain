@@ -15,11 +15,12 @@ type (
 		Span       contract.Span `json:"span"`
 	}
 	EnumDecl struct {
-		Name       string        `json:"name"`
-		Members    []EnumMember  `json:"members"`
-		Partial    bool          `json:"partial,omitempty"`
-		Decorators []Decorator   `json:"decorators,omitempty"`
-		Span       contract.Span `json:"span"`
+		Name        string        `json:"name"`
+		ElementType *TypeRef      `json:"elementType,omitempty"`
+		Members     []EnumMember  `json:"members"`
+		Partial     bool          `json:"partial,omitempty"`
+		Decorators  []Decorator   `json:"decorators,omitempty"`
+		Span        contract.Span `json:"span"`
 	}
 	DefineDecl struct {
 		Name       string        `json:"name"`
@@ -31,7 +32,7 @@ type (
 		Name    string        `json:"name"`
 		Type    TypeRef       `json:"type"`
 		IsOut   bool          `json:"out,omitempty"`
-		Default *LitExpr      `json:"default,omitempty"`
+		Default Expr          `json:"default,omitempty"`
 		Span    contract.Span `json:"span"`
 	}
 	FuncDecl struct {

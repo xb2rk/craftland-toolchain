@@ -91,7 +91,7 @@ type ParamRef struct {
 	Name    string
 	Type    ast.TypeRef
 	IsOut   bool
-	Default *ast.LitExpr
+	Default ast.Expr
 }
 
 // CallSignature is the resolved signature of one callable (OB56 §3.2).

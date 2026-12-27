@@ -24,10 +24,8 @@ func (ix *Registry) recordFile(decls []ast.Decl, origin Origin, module string) {
 			if holder == "" {
 				holder = "int"
 			}
-			for _, dec := range v.Decorators {
-				if dec.Name == "element" && len(dec.Args) > 0 {
-					ix.EnumElements[v.Name] = typeSpelling(dec.Args[0])
-				}
+			if v.ElementType != nil {
+				ix.EnumElements[v.Name] = typeSpelling(*v.ElementType)
 			}
 			ix.addDecl(DeclRef{Origin: origin, Module: module, Name: v.Name, Kind: DeclEnum, Site: v.Span,
 				Storage: holder, Type: ast.TypeRef{Name: holder},

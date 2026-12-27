@@ -13,7 +13,7 @@ type FuncParam struct {
 	Name    string
 	Type    TypeRef
 	IsOut   bool
-	Default *ast.LitExpr
+	Default ast.Expr
 }
 
 // FuncSig is the resolved signature of a function-point type (GRAMMAR §9.3).

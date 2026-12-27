@@ -361,7 +361,14 @@ func (p *handParser) defineEnum() ast.Decl {
 	}
 	p.expect(grammar.TokR_CURLY, "G-018")
 	p.eos()
-	return &ast.EnumDecl{Name: name, Members: members, Partial: partial, Decorators: attrs, Span: handSpan(start, p.toks[p.pos-1].Span)}
+	var elementType *ast.TypeRef
+	for _, dec := range attrs {
+		if dec.Name == "element" && len(dec.Args) > 0 {
+			et := dec.Args[0]
+			elementType = &et
+		}
+	}
+	return &ast.EnumDecl{Name: name, ElementType: elementType, Members: members, Partial: partial, Decorators: attrs, Span: handSpan(start, p.toks[p.pos-1].Span)}
 }
 
 func (p *handParser) defineTuple() ast.Decl {
@@ -646,12 +653,10 @@ func (p *handParser) parameterWithOutDecl() ast.Param {
 	}
 	name := p.qualifiedIdent()
 	typ := p.domainType()
-	var def *ast.LitExpr
+	var def ast.Expr
 	if p.at(grammar.TokASSIGN) {
 		p.advance()
-		if lit, ok := p.basicLit().(*ast.LitExpr); ok {
-			def = lit
-		}
+		def = p.basicLit()
 	}
 	return ast.Param{Name: name, Type: typ, IsOut: isOut, Default: def, Span: handSpan(start, p.toks[p.pos-1].Span)}
 }
