@@ -15,6 +15,9 @@ func TestSumSHA256_Deterministic(t *testing.T) {
 	if a.IsZero() {
 		t.Fatalf("digest should not be zero")
 	}
+	if a.String() == "" || len(a.String()) != 64 {
+		t.Fatalf("hex digest: %q", a.String())
+	}
 }
 
 func TestSumParts_LengthPrefixed(t *testing.T) {
@@ -23,6 +26,9 @@ func TestSumParts_LengthPrefixed(t *testing.T) {
 	aBC := SumParts([]byte("a"), []byte("bc"))
 	if abC == aBC {
 		t.Fatalf("length-prefixing must prevent ambiguity")
+	}
+	if SumParts() == (Digest{}) {
+		t.Fatalf("empty parts should still produce a digest")
 	}
 }
 
@@ -40,5 +46,10 @@ func TestCollector(t *testing.T) {
 	items[0].Message = "mutated"
 	if c.Items()[0].Message != "boom" {
 		t.Fatalf("Items must return a copy")
+	}
+	var nilC *Collector
+	nilC.Add(Diagnostic{})
+	if nilC.HasErrors() || nilC.Items() != nil {
+		t.Fatalf("nil collector must be safe")
 	}
 }
