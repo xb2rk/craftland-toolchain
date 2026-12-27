@@ -63,6 +63,26 @@ func (e *emitter) fillVarValue(m *contract.WireMessage, v ir.Value) {
 		caller.Fields = append(caller.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.paramValue(v.Binary.Right)})
 		e.set(&caller, "FuncCaller", "ReturnType", contract.IntVal(int64(e.abi.TypeNumber)))
 		m.Fields = append(m.Fields, contract.Field{No: e.no("VarValue", "FuncValue"), Value: contract.MsgVal(caller)})
+	case ir.ValueVectorLit:
+		if v.Vector != nil {
+			if payload, ok := vectorLiteralPayload(v.Vector); ok {
+				field := v.Vector.Kind + "Value"
+				if no := e.no("VarValue", field); no != 0 {
+					m.Fields = append(m.Fields, contract.Field{No: no, Value: contract.BytesVal(payload)})
+				} else {
+					_ = e.diags.Add(contract.Diagnostic{
+						Rule: contract.RuleInternalWireSchema, Severity: contract.SeverityError,
+						Phase: contract.PhaseEmit, Message: "emit: unknown VarValue field " + field,
+					})
+				}
+			} else {
+				// Non-literal components keep the composite shape
+				// (transitional; stock lowers these via callers).
+				for _, ch := range v.Vector.Items {
+					m.Fields = append(m.Fields, contract.Field{No: e.no("VarValue", "ListValue"), Value: e.paramValue(ch)})
+				}
+			}
+		}
 	case ir.ValueComposite:
 		for _, ch := range v.Children {
 			m.Fields = append(m.Fields, contract.Field{No: e.no("VarValue", "ListValue"), Value: e.paramValue(ch)})

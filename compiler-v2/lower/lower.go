@@ -112,6 +112,10 @@ func (l *lowerer) valueTypeName(v ir.Value) string {
 		}
 	case ir.ValueVectorAxis:
 		return "float"
+	case ir.ValueVectorLit:
+		if v.Vector != nil {
+			return v.Vector.Kind
+		}
 	case ir.ValueEnum:
 		if v.Enum != nil {
 			return v.Enum.Enum
@@ -867,11 +871,11 @@ func (l *lowerer) lowerExpr(e ast.Expr) ir.Value {
 		}
 		return val
 	case *ast.VectorLitExpr:
-		val := ir.Value{Kind: ir.ValueComposite, Span: span}
+		items := make([]ir.Value, 0, len(v.Items))
 		for _, it := range v.Items {
-			val.Children = append(val.Children, l.lowerExpr(it))
+			items = append(items, l.lowerExpr(it))
 		}
-		return val
+		return ir.Value{Kind: ir.ValueVectorLit, Vector: &ir.VectorLitValue{Kind: v.Kind, Items: items}, Span: span}
 	case *ast.CastExpr:
 		// E-021: literal cast to a different carrier produces target zero.
 		if lit, ok := v.Value.(*ast.LitExpr); ok && lit.Kind == ast.LitInt {

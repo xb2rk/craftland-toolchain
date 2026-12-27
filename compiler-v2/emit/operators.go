@@ -82,8 +82,10 @@ func isCompare(op ir.BinaryOp) bool {
 
 func (e *emitter) zeroVarValue(m *contract.WireMessage, typeName string) {
 	// Carrier-specific zero via the pinned descriptor (V1 carrier.go):
-	// boxed int64 and vector/BigFloat zeros are empty payloads (all zero
-	// components dropped), not IntValue(0).
+	// boxed int64 zero is IsInt64 alone (f17 omitted at zero), vector
+	// and BigFloat zeros are present-but-empty payload fields (all
+	// zero components dropped), never a bare IntValue(0) and never an
+	// entirely empty VarValue (which the codec would skip).
 	switch typeName {
 	case "bool":
 		e.set(m, "VarValue", "BoolValue", contract.IntVal(0))
@@ -91,8 +93,13 @@ func (e *emitter) zeroVarValue(m *contract.WireMessage, typeName string) {
 		e.set(m, "VarValue", "StringValue", contract.StrVal(""))
 	case "float", "Number":
 		e.set(m, "VarValue", "FloatValue", contract.FloatVal(0))
-	case "int64", "Vector2", "Vector3", "Quaternion", "BigFloat":
-		// Empty payload: no fields set (boxed int64 omits f17 at zero).
+	case "int64":
+		e.set(m, "VarValue", "IsInt64", contract.IntVal(1))
+	case "Vector2", "Vector3", "Quaternion", "BigFloat":
+		field := typeName + "Value"
+		if no := e.no("VarValue", field); no != 0 {
+			m.Fields = append(m.Fields, contract.Field{No: no, Value: contract.BytesVal(nil)})
+		}
 	default:
 		e.set(m, "VarValue", "IntValue", contract.IntVal(0))
 	}

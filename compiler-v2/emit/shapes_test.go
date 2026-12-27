@@ -1,6 +1,9 @@
 package emit_test
 
 import (
+	"bytes"
+	"encoding/binary"
+	"math"
 	"strings"
 	"testing"
 
@@ -214,6 +217,86 @@ func TestEmitEnumIdentLiteralFieldInit(t *testing.T) {
 	ints := fieldsByNo(found, 5)
 	if len(ints) != 1 || ints[0].Var != 2 {
 		t.Fatalf("VarDef.Value IntValue = %v, want 2 (Stage.Ready)", found)
+	}
+}
+
+func collectMessages(data []byte, fn func(fields []wire.RawField)) {
+	fields, err := wire.Decode(data)
+	if err != nil {
+		return
+	}
+	fn(fields)
+	for _, f := range fields {
+		if f.Wire == wire.WireLen {
+			collectMessages(f.Bytes, fn)
+		}
+	}
+}
+
+func vectorPayloadBytes(vals ...float32) []byte {
+	var out []byte
+	for i, v := range vals {
+		if v == 0 {
+			continue
+		}
+		var b [4]byte
+		binary.LittleEndian.PutUint32(b[:], math.Float32bits(v))
+		out = append(out, byte((i+1)<<3|5))
+		out = append(out, b[:]...)
+	}
+	return out
+}
+
+// A literal Vector3 initializer encodes as VarValue field 8 with
+// component-tagged fixed32 payload (V1 VarValueVector3), not as a
+// ListValue of FloatValues.
+func TestEmitVectorLiteralShape(t *testing.T) {
+	blob := emitOne(t, "graph G {\n  func Run() int {\n    var a Vector3 = Vector3{1.0, 2.0, 3.0}\n    return 0\n  }\n}\n")
+	want := vectorPayloadBytes(1, 2, 3)
+	found := false
+	collectMessages(blob, func(fields []wire.RawField) {
+		for _, f := range fields {
+			if f.No == 8 && f.Wire == wire.WireLen && bytes.Equal(f.Bytes, want) {
+				found = true
+			}
+		}
+	})
+	if !found {
+		t.Fatal("no VarValue field 8 with Vector3(1,2,3) payload in blob")
+	}
+}
+
+// Zero shapes: a defaulted Vector3 graph field carries an empty
+// field-8 payload; a defaulted int64 field carries IsInt64 only.
+func TestEmitZeroVectorAndInt64Fields(t *testing.T) {
+	blob := emitOne(t, "graph G {\n  V Vector3\n  N int64\n}\n")
+	var vectorZero, int64Zero bool
+	collectMessages(blob, func(fields []wire.RawField) {
+		name, ok := fieldString(fields, 2)
+		if !ok {
+			return
+		}
+		vals := fieldsByNo(fields, 4)
+		if len(vals) != 1 {
+			return
+		}
+		inner := decodeFields(t, vals[0].Bytes)
+		switch name {
+		case "V":
+			if fs := fieldsByNo(inner, 8); len(fs) == 1 && len(fs[0].Bytes) == 0 {
+				vectorZero = true
+			}
+		case "N":
+			if len(fieldsByNo(inner, 16)) == 1 && len(fieldsByNo(inner, 17)) == 0 {
+				int64Zero = true
+			}
+		}
+	})
+	if !vectorZero {
+		t.Fatal("Vector3 zero field missing empty field-8 payload")
+	}
+	if !int64Zero {
+		t.Fatal("int64 zero field missing IsInt64-only VarValue")
 	}
 }
 

@@ -85,6 +85,7 @@ const (
 	ValueEnum
 	ValueLocString
 	ValueFuncValue
+	ValueVectorLit
 )
 
 // BinaryOp and UnaryOp are closed operator enums.
@@ -137,6 +138,7 @@ type Value struct {
 	CollectionRead *CollectionReadValue
 	GraphField     *GraphFieldRef
 	VectorAxis     *VectorAxisValue
+	Vector         *VectorLitValue
 	Enum           *EnumValueIR
 	LocString      *LocStringValue
 	FuncValue      *FunctionValueIR
@@ -169,6 +171,13 @@ type GraphFieldRef struct {
 type VectorAxisValue struct {
 	Base Value
 	Axis string
+}
+
+// VectorLitValue is a vector literal (Vector2/Vector3/Quaternion)
+// with lowered component values.
+type VectorLitValue struct {
+	Kind  string
+	Items []Value
 }
 
 // EnumValueIR is one enum member value with its element witness.
