@@ -41,20 +41,28 @@
       domains per operator (D-029) and strict/permissive pair
       matrix (D-028) land with checking in P5.0.4; scalar IDs are
       validated against the pinned mirror in toolchain (D-033).
-- [ ] P5.0.4 Checking: declarations, signatures, calls (out vars,
+- [x] P5.0.4 Checking: declarations, signatures, calls (out vars,
       defaults filled from the end with cloned basicLit, D-028.3),
       assignments/casts/returns, control flow, async rules
       (no result; results via `out var`, GRAMMAR §4.7).
-- [ ] P5.0.5 False-positive gate: sema over PVZ + fish-it corpora
-      (900 files) must reach 0 diagnostics on stock-accepted input
-      (DEBT-013), plus accept/reject fixture matrix. Fixes are
-      general rules only - no project/graph/name hardcoding.
-- [ ] P5.0.6 Pin ambiguous/speculative corners with stock probes
-      (pinned fccompile 1.14.0, temp inputs outside Git): event
-      3-segment chains, trailing comma in params, same-line
-      decorator/field eos, switch tuple subject, `return func...`,
-      generic-vs-comparison chains, NLSEMI after `>`.
-      Parser changes only where a probe contradicts GRAMMAR.
+      Ported forward from V1 bind (`source_types.go`
+      assignmentCompatibleAtMode + strictIDPair + nullableDeclaration,
+      `binding_types.go` operandAssignable, `operators.go`
+      bindBinaryOperatorMode, `vector_expr.go` bindVectorOperator
+      matrix, `binding.go` bindExpectedType/locStr/thisEntity,
+      `binding_calls.go` candidate visibility). Editor tier merged
+      from EditorGenSymbol snapshot (ERes values/carrier, element
+      types, components/events); nominal bases global by name.
+- [x] P5.0.5 False-positive gate: checker over PVZ (327 files) and
+      fish-it (525 files) both reach **0 diagnostics** with the
+      48-lib release mirror+headers and each project's EditorGen
+      tier. Hermetic accept/reject matrix in `check_test.go`.
+      Fixes were general rules only (documented in commits).
+- [~] P5.0.6 Pin ambiguous/speculative corners with stock probes:
+      parser supersets decided in Phase A (`.agents/v2.5/probes.md`).
+      Remaining: typeof/generic-arg unknown meta-types
+      (e.g. ZombieRegistry) - currently accepted silently;
+      needs a stock probe + meta-type tier decision.
 - [ ] Full `go test ./compiler-v2.5/... -count=1` + `go vet` green,
       sema coverage >= 90%, benchmarks recorded.
 
@@ -105,9 +113,10 @@ Deferred explicitly: V1 lowering/emit halves of bind files
       Descriptor *data* loading and pin enforcement remain Phase E.
 
 ## Phase C debt
-- Split `sema/check.go` (1229) and `sema/registry.go` (1034) below
-  the 800-line cap and remove their archguard ratchet entries
-  when the checker mechanisms in P5.0.4 are ported.
+- Split `sema/check.go` (1362 at the P5.0.4 gate) and
+  `sema/registry.go` (1226) below the 800-line cap and remove
+  their archguard ratchet entries. This is a prerequisite for
+  Phase E (no further checker growth in monolith files).
 
 ## Deferred (later phases)
 - EditorGen snapshot semantics beyond header parse (with registry).

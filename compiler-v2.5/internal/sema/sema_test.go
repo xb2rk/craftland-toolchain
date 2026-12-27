@@ -175,7 +175,11 @@ func TestBuildRealIndex(t *testing.T) {
 		if err != nil {
 			t.Fatalf("editor fingerprint: %v", err)
 		}
-		gen = toolchain.NewGenerationFull("real", nil, mirror, libs, editorLibs, stable)
+		editorMirror, _, err := toolchain.LoadEditorMirror(efsys, "EditorGenSymbol.json", "")
+		if err != nil {
+			t.Fatalf("editor mirror: %v", err)
+		}
+		gen = toolchain.NewGenerationFull("real", nil, mirror, libs, editorLibs, stable, editorMirror)
 	}
 	var project []source.File
 	if projRoot := os.Getenv("FC_PROJECT_ROOT"); projRoot != "" {
@@ -235,7 +239,7 @@ func TestImportResolutionForms(t *testing.T) {
 	m, _ := toolchain.ParseMirror([]byte(testMirror))
 	editorLib := srcFile(1, "editor/EditorGenLib.fcc", "func GenerateThing(x int)\n")
 	gen := toolchain.NewGenerationFull("test", nil, m, nil,
-		[]source.File{editorLib}, "stable:test")
+		[]source.File{editorLib}, "stable:test", nil)
 	project := []source.File{
 		srcFile(1, "main.fcg", "import \"./Other.fcg\" as Other\nimport EditorGenLib from \"EditorGenLib.fcc\"\ngraph Main {\n}\n"),
 		srcFile(2, "Other.fcg", "graph Other {\n  func Work() {\n  }\n}\n"),
@@ -393,6 +397,71 @@ fieldOK:
 	}
 	if CarrierColor.String() != "color" || CarrierUnknown.String() == "" {
 		t.Fatalf("carrier String() incomplete")
+	}
+}
+
+func TestEditorMirrorMergeAndNominalBase(t *testing.T) {
+	mirrorJSON := `{"FileSpaces":[{"Path":"StdLibrary.fcc","Symbol":{"Components":[
+		{"ID":0,"Name":"object","Props":null},{"ID":2,"Name":"bool","Props":null},
+		{"ID":3,"Name":"int","Props":null},{"ID":4,"Name":"float","Props":null},
+		{"ID":5,"Name":"string","Props":null},{"ID":900,"Name":"Token","Props":null}
+	],"APIs":[]}}]}`
+	m, err := toolchain.ParseMirror([]byte(mirrorJSON))
+	if err != nil {
+		t.Fatalf("mirror: %v", err)
+	}
+	editorMirror, err := toolchain.ParseEditorMirror([]byte(`{"FileSpaces":[{"Path":"EditorGenLib.fcc","Symbol":{
+		"Enums":[{"Name":"EResKeySprite","ID":73732,"Items":[{"Name":"BOX","Value":"BOX"}]}],
+		"Components":[{"Name":"Widget","ID":41,"Props":[{"Name":"Title","ID":100006}]}]
+	}}]}`))
+	if err != nil {
+		t.Fatalf("editor mirror: %v", err)
+	}
+	lib := srcFile(2, "libs/Game.fcc", "define Token: string\n[element Token]\nenum EResUI {\n  OverviewUI\n}\n")
+	editorLib := srcFile(3, "editor/EditorGenLib.fcc", "enum EResKeySprite {\n  BOX\n}\n")
+	gen := toolchain.NewGenerationFull("test", nil, m,
+		[]source.File{lib}, []source.File{editorLib}, "stable:test", editorMirror)
+	project := []source.File{
+		srcFile(1, "main.fcg", "import \"Game.fcc\" as Game\ngraph Main {\n}\n"),
+	}
+	ix, diags := Build(gen, project)
+	if len(diags) != 0 {
+		t.Fatalf("diags: %+v", diags)
+	}
+	fid, _ := ix.ProjectFileID("main.fcg")
+	// Snapshot string value merged into the bare header member:
+	// carrier is string, so the member assigns to string.
+	res := ix.ResolveType(fid, "", "EResKeySprite")
+	if !res.Found || res.Symbol.ID.Kind != KindEnum {
+		t.Fatalf("EResKeySprite resolution=%+v", res)
+	}
+	carrier, ok := EnumCarrier(res.Symbol.EnumMembers)
+	if !ok || carrier != CarrierString {
+		t.Fatalf("carrier=%v ok=%v want string", carrier, ok)
+	}
+	info := ix.Classify(fid, ast.DomainType{Type: ast.TypeRef{Name: "EResKeySprite"}})
+	strInfo := ix.Classify(fid, ast.DomainType{Type: ast.TypeRef{Name: "string"}})
+	if !ix.StrictAssignable(info, strInfo) {
+		t.Fatalf("string-carrier enum must assign to string")
+	}
+	// Enum element type: EResUI value assigns to its element Token
+	// type via the [element Token] clause, and nominal base makes
+	// Token string-compatible through the lib define.
+	elemRes := ix.ResolveType(fid, "Game", "EResUI")
+	if !elemRes.Found || elemRes.Symbol.ElementType == nil {
+		t.Fatalf("EResUI element type resolution=%+v", elemRes)
+	}
+	eresInfo := ix.Classify(fid, ast.DomainType{Qualifier: "Game", Type: ast.TypeRef{Name: "EResUI"}})
+	tokenQualified := ix.Classify(fid, ast.DomainType{Qualifier: "Game", Type: ast.TypeRef{Name: "Token"}})
+	if !ix.StrictAssignable(eresInfo, tokenQualified) {
+		t.Fatalf("[element Token] enum must assign to its element type")
+	}
+	tokenInfo := ix.Classify(fid, ast.DomainType{Type: ast.TypeRef{Name: "Token"}})
+	if !ix.StrictAssignable(strInfo, tokenInfo) {
+		t.Fatalf("string must assign to Token via global nominal base")
+	}
+	if !ix.StrictAssignable(tokenInfo, strInfo) {
+		t.Fatalf("Token must assign to string via nominal parents")
 	}
 }
 

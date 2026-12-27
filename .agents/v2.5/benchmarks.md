@@ -140,7 +140,15 @@ Sema registry real-index builds (2026-12-27, env-gated
 `TestBuildRealIndex`):
 - PVZ: 13,630 symbols / 379 files / 0 diagnostics.
 - fish-it: 15,398 symbols / 577 files / 0 diagnostics.
-- sema package coverage after registry+typemodel: 84.1%
-  (checking slice tests in P5.0.4 should raise it toward 90%).
+- sema package coverage after registry+typemodel: 84.1%.
+
+Sema checker real-corpus gate (2026-12-27, env-gated
+`TestCheckRealCorpus`, release mirror+libs + EditorGen tier):
+- PVZ: 13,676 symbols / 327 files / **0 diagnostics**.
+- fish-it: 15,457 symbols / 525 files / **0 diagnostics**.
+Convergence path on PVZ: 14,410 → 2,468 → 1,178 → 209 → 80 → 25
+→ 1 → 0, each step a general V1 mechanism (indexing, tiered
+resolution, nullable/strictIDPair, operators, expected-type,
+editor snapshot), not per-file patches.
 
 - Next comparable baselines: toolchain load, full compile on same corpus.

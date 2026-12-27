@@ -48,6 +48,43 @@ func TestEditorFingerprintStableVsVolatile(t *testing.T) {
 	}
 }
 
+const editorMirrorFixture = `{
+  "FileSpaces": [
+    {"Path": "EditorGenLib.fcc", "Symbol": {
+      "Components": [{"Name": "Widget", "ID": 41, "Props": [{"Name": "Title", "ID": 100006}]}],
+      "Enums": [{"Name": "EResKeySprite", "ID": 73732, "Items": [{"Name": "BOX", "Value": "BOX"}, {"Name": "CONE", "Value": "CONE"}]}],
+      "Events": [{"Name": "OnTapped", "ID": 100007}]
+    }}
+  ]
+}`
+
+func TestParseEditorMirror(t *testing.T) {
+	m, err := ParseEditorMirror([]byte(editorMirrorFixture))
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	comp := m.ComponentsByFile["EditorGenLib.fcc"]["Widget"]
+	if comp.ID != 41 || len(comp.Props) != 1 || comp.Props[0].Name != "Title" {
+		t.Fatalf("component=%+v", comp)
+	}
+	ee := m.EnumsByFile["EditorGenLib.fcc"]["EResKeySprite"]
+	if ee.ID != 73732 || len(ee.Items) != 2 || string(ee.Items[0].Value) != `"BOX"` {
+		t.Fatalf("enum=%+v items=%v", ee, ee.Items)
+	}
+	if m.EventsByFile["EditorGenLib.fcc"]["OnTapped"] != 100007 {
+		t.Fatalf("events=%v", m.EventsByFile)
+	}
+	d1 := m.Digest()
+	m2, _ := ParseEditorMirror([]byte(editorMirrorFixture))
+	if m2.Digest() != d1 {
+		t.Fatalf("editor mirror digest not deterministic")
+	}
+	bad := `{"FileSpaces":[{"Path":"A.fcc","Symbol":{"Enums":[{"Name":"","ID":1,"Items":[]}]}}]}`
+	if _, err := ParseEditorMirror([]byte(bad)); err == nil {
+		t.Fatalf("unnamed editor enum must be rejected")
+	}
+}
+
 func TestValidateScalars(t *testing.T) {
 	m, err := ParseMirror([]byte(mirrorFixture))
 	if err != nil {
@@ -76,8 +113,8 @@ func TestGenerationSemanticDigestIgnoresEditorVolatility(t *testing.T) {
 	libA := source.File{ID: 1, Path: "libs/A.fcc", Digest: contract.SumSHA256([]byte("a"))}
 	editorV1 := []source.File{{ID: 1, Path: "EditorGenLib.fcc", Digest: contract.SumSHA256([]byte("v1"))}}
 	editorV2 := []source.File{{ID: 1, Path: "EditorGenLib.fcc", Digest: contract.SumSHA256([]byte("v2-rerandomized"))}}
-	g1 := NewGenerationFull("gen", desc, mirror, []source.File{libA}, editorV1, stable)
-	g2 := NewGenerationFull("gen", desc, mirror, []source.File{libA}, editorV2, stable)
+	g1 := NewGenerationFull("gen", desc, mirror, []source.File{libA}, editorV1, stable, nil)
+	g2 := NewGenerationFull("gen", desc, mirror, []source.File{libA}, editorV2, stable, nil)
 	if g1.SemanticDigest != g2.SemanticDigest {
 		t.Fatalf("semantic digest must ignore editor byte volatility")
 	}

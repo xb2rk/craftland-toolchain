@@ -22,6 +22,9 @@ type Generation struct {
 	Mirror     *Mirror
 	Libs       []source.File
 	EditorLibs []source.File
+	// EditorMirror is the parsed EditorGenSymbol.json snapshot
+	// (editor enums/components/events), nil when not loaded.
+	EditorMirror *EditorMirror
 	// EditorStable is the stable EditorGen fingerprint projection
 	// (see EditorFingerprintParts); empty when no editor tier.
 	EditorStable   string
@@ -45,7 +48,7 @@ func NewGeneration(id string, desc *dialect.Descriptor) *Generation {
 // mirror tables, and each lib digest in order, so any input change
 // (including mirror ID drift) produces a different generation.
 func NewGenerationFromInputs(id string, desc *dialect.Descriptor, mirror *Mirror, libs []source.File) *Generation {
-	return NewGenerationFull(id, desc, mirror, libs, nil, "")
+	return NewGenerationFull(id, desc, mirror, libs, nil, "", nil)
 }
 
 // NewGenerationFull additionally records EditorGen lib sources and
@@ -54,14 +57,20 @@ func NewGenerationFromInputs(id string, desc *dialect.Descriptor, mirror *Mirror
 // covers the same stable inputs but replaces editor lib digests
 // with the stable fingerprint, so a regeneration that only
 // rerandomizes volatile IDs keeps the semantic identity.
-func NewGenerationFull(id string, desc *dialect.Descriptor, mirror *Mirror, libs, editorLibs []source.File, editorStable string) *Generation {
-	g := &Generation{ID: id, Descriptor: desc, Mirror: mirror, Libs: libs, EditorLibs: editorLibs, EditorStable: editorStable}
+func NewGenerationFull(id string, desc *dialect.Descriptor, mirror *Mirror, libs, editorLibs []source.File, editorStable string, editorMirror *EditorMirror) *Generation {
+	g := &Generation{ID: id, Descriptor: desc, Mirror: mirror, Libs: libs, EditorLibs: editorLibs, EditorStable: editorStable, EditorMirror: editorMirror}
 	base := [][]byte{[]byte(id), descDigest(desc)}
 	if mirror != nil {
 		d := mirror.Digest()
 		base = append(base, []byte("mirror"), d[:])
 	} else {
 		base = append(base, []byte("mirror:none"))
+	}
+	if editorMirror != nil {
+		d := editorMirror.Digest()
+		base = append(base, []byte("editormirror"), d[:])
+	} else {
+		base = append(base, []byte("editormirror:none"))
 	}
 	for _, f := range libs {
 		base = append(base, []byte("lib"), []byte(f.Path), f.Digest[:])

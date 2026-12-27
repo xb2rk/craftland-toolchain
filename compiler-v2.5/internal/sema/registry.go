@@ -123,6 +123,19 @@ type Symbol struct {
 	// Bases are component base names from [combine ...] / [bridging]
 	// decorators (V1 ComponentBases), used by entity assignability.
 	Bases []string
+	// ElementType is the [element T] decorator type of an enum
+	// (KindEnum): members carry this underlying type (V1
+	// enumElementType, e.g. EResUI's element is CustomUIAssetID).
+	ElementType *ast.DomainType
+}
+
+func elementTypeOf(decs []ast.Decorator) *ast.DomainType {
+	for _, d := range decs {
+		if d.Kind == ast.DecoratorElement && d.Type != nil {
+			return d.Type
+		}
+	}
+	return nil
 }
 
 func hasNotNull(decs []ast.Decorator) bool {
@@ -195,6 +208,8 @@ type Index struct {
 	byOwnerName  map[ownerKey][]*Symbol
 	byName       map[string][]*Symbol
 	compBases    map[string][]string
+	nominalBase  map[string]*Symbol
+	editorMirror *toolchain.EditorMirror
 	files        []*FileInfo
 	byID         map[contract.FileID]*FileInfo
 	byPath       map[string]*FileInfo // project path -> info
@@ -205,7 +220,162 @@ type Index struct {
 // buildIndexes constructs lookup indexes over the finished symbol
 // set. Resolution must stay O(1)-ish per query: scanning all
 // symbols per resolve made whole-corpus checking quadratic.
+// registerEditorMirror merges the EditorGenSymbol snapshot into
+// TierEditor symbols (V1 EditorSnapshot + bindEditorEnum): enum
+// member values come from the snapshot when the header leaves them
+// implicit, conflicting values are a duplicate diagnostic, and
+// snapshot-only components/events are registered fresh.
+func (ix *Index) registerEditorMirror(diags *[]contract.Diagnostic) {
+	m := ix.editorMirror
+	if m == nil {
+		return
+	}
+	for _, file := range sortedEditorCompFiles(m.ComponentsByFile) {
+		for _, name := range sortedCompKeys(m.ComponentsByFile[file]) {
+			c := m.ComponentsByFile[file][name]
+			id := SymbolID{Tier: TierEditor, Module: file, Kind: KindComponent, Name: name}
+			if existing, ok := ix.symbols[id]; ok {
+				if !existing.HasWireID {
+					existing.WireID = c.ID
+					existing.HasWireID = true
+				}
+				continue
+			}
+			sym := &Symbol{ID: id, WireID: c.ID, HasWireID: true}
+			for _, pr := range c.Props {
+				sym.Fields = append(sym.Fields, ast.FieldDecl{Name: pr.Name})
+			}
+			ix.symbols[id] = sym
+		}
+	}
+	for _, file := range sortedEditorEnumFiles(m.EnumsByFile) {
+		for _, name := range sortedEditorEnumKeys(m.EnumsByFile[file]) {
+			ee := m.EnumsByFile[file][name]
+			id := SymbolID{Tier: TierEditor, Module: file, Kind: KindEnum, Name: name}
+			if existing, ok := ix.symbols[id]; ok {
+				ix.mergeEditorEnumValues(existing, ee, diags)
+				if !existing.HasWireID && ee.ID != 0 {
+					existing.WireID = uint64(ee.ID)
+					existing.HasWireID = true
+				}
+				continue
+			}
+			sym := &Symbol{ID: id, WireID: uint64(ee.ID), HasWireID: ee.ID != 0}
+			for _, it := range ee.Items {
+				sym.EnumMembers = append(sym.EnumMembers, ast.EnumMember{Name: it.Name, Value: literalFromRaw(it.Value)})
+			}
+			ix.symbols[id] = sym
+		}
+	}
+	for _, file := range sortedKeys64Files(m.EventsByFile) {
+		for _, name := range sortedKeys64(m.EventsByFile[file]) {
+			id := SymbolID{Tier: TierEditor, Module: file, Kind: KindEvent, Name: name}
+			if _, ok := ix.symbols[id]; !ok {
+				ix.symbols[id] = &Symbol{ID: id, WireID: m.EventsByFile[file][name], HasWireID: true}
+			}
+		}
+	}
+}
+
+func (ix *Index) mergeEditorEnumValues(sym *Symbol, ee toolchain.EditorEnum, diags *[]contract.Diagnostic) {
+	for _, it := range ee.Items {
+		found := false
+		for i := range sym.EnumMembers {
+			if sym.EnumMembers[i].Name != it.Name {
+				continue
+			}
+			found = true
+			member := &sym.EnumMembers[i]
+			if member.Value == nil {
+				member.Value = literalFromRaw(it.Value)
+			} else if literalKey(member.Value) != rawValueKey(it.Value) {
+				*diags = append(*diags, ix.diag(contract.RuleSemaDuplicateDecl, sym.Span,
+					fmt.Sprintf("editor enum %s member %s value conflicts with snapshot", sym.ID.Name, it.Name)))
+			}
+			break
+		}
+		if !found {
+			sym.EnumMembers = append(sym.EnumMembers, ast.EnumMember{Name: it.Name, Value: literalFromRaw(it.Value)})
+		}
+	}
+}
+
+func literalFromRaw(raw []byte) ast.Expr {
+	s := strings.TrimSpace(string(raw))
+	if len(s) >= 2 && s[0] == '"' {
+		return &ast.LiteralExpr{Kind: ast.LitString, Text: s}
+	}
+	if s == "true" || s == "false" {
+		return &ast.LiteralExpr{Kind: ast.LitBool, Text: s}
+	}
+	return &ast.LiteralExpr{Kind: ast.LitInt, Text: s}
+}
+
+func literalKey(e ast.Expr) string {
+	if lit, ok := e.(*ast.LiteralExpr); ok {
+		if lit.Kind == ast.LitString {
+			return "s:" + strings.Trim(lit.Text, "\"`")
+		}
+		return "n:" + lit.Text
+	}
+	return "x:"
+}
+
+func rawValueKey(raw []byte) string {
+	s := strings.TrimSpace(string(raw))
+	if len(s) >= 2 && s[0] == '"' {
+		return "s:" + strings.Trim(s, "\"")
+	}
+	return "n:" + s
+}
+
+func sortedEditorCompFiles(m map[string]map[string]toolchain.MirrorComponent) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+func sortedEditorEnumFiles(m map[string]map[string]toolchain.EditorEnum) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+func sortedEditorEnumKeys(m map[string]toolchain.EditorEnum) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+func sortedKeys64Files(m map[string]map[string]uint64) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
 func (ix *Index) buildIndexes() {
+	ix.nominalBase = map[string]*Symbol{}
+	for _, id := range ix.sortedIDs() {
+		sym := ix.symbols[id]
+		if sym.ID.Kind == KindType && sym.Domain != nil &&
+			(sym.ID.Tier == TierLib || sym.ID.Tier == TierEditor) {
+			if _, exists := ix.nominalBase[sym.ID.Name]; !exists {
+				ix.nominalBase[sym.ID.Name] = sym
+			}
+		}
+	}
 	ix.byID = make(map[contract.FileID]*FileInfo, len(ix.files))
 	for _, fi := range ix.files {
 		ix.byID[fi.ID] = fi
@@ -248,6 +418,7 @@ func Build(gen *toolchain.Generation, project []source.File) (*Index, []contract
 	var diags []contract.Diagnostic
 	if gen != nil {
 		ix.mirror = gen.Mirror
+		ix.editorMirror = gen.EditorMirror
 	}
 	var nextID contract.FileID = 1
 	addFile := func(tier Tier, module string, f source.File) *FileInfo {
@@ -279,6 +450,7 @@ func Build(gen *toolchain.Generation, project []source.File) (*Index, []contract
 			info := addFile(TierEditor, path.Base(f.Path), f)
 			ix.registerHeaderFile(info, &diags)
 		}
+		ix.registerEditorMirror(&diags)
 	}
 	// Tier: project files (parse all first so imports can resolve).
 	var projectInfos []*FileInfo
@@ -435,7 +607,7 @@ func (ix *Index) registerHeaderFile(info *FileInfo, diags *[]contract.Diagnostic
 			ix.register(sym, diags)
 		case *ast.EnumDecl:
 			sym := &Symbol{ID: SymbolID{Tier: info.Tier, Module: info.Module, Kind: KindEnum, Name: decl.Name.Type.Name},
-				FileID: info.ID, Span: decl.Span_, EnumMembers: decl.Members}
+				FileID: info.ID, Span: decl.Span_, EnumMembers: decl.Members, ElementType: elementTypeOf(decl.Decorators)}
 			ix.register(sym, diags)
 		case *ast.TupleDecl:
 			sym := &Symbol{ID: SymbolID{Tier: info.Tier, Module: info.Module, Kind: KindTuple, Name: decl.Name.Type.Name},
@@ -894,11 +1066,18 @@ func (ix *Index) resolve(fileID contract.FileID, qualifier, name string, kindOK 
 	for _, tier := range []Tier{TierProject, TierEditor, TierLib} {
 		var found []*Symbol
 		foundModules := map[string]bool{}
+		seenSym := map[SymbolID]bool{}
 		for _, imp := range info.Imports {
 			if imp.Tier != tier {
 				continue
 			}
 			for _, sym := range collect(imp.Tier, imp.Module) {
+				// The same module imported twice (lib-form plus
+				// part-form) must not double-count its symbols.
+				if seenSym[sym.ID] {
+					continue
+				}
+				seenSym[sym.ID] = true
 				// Owner-qualified members (graph funcs/fields of
 				// other files) are never bare-visible across
 				// modules; they are reached through their
@@ -979,6 +1158,19 @@ func (ix *Index) resolve(fileID contract.FileID, qualifier, name string, kindOK 
 				}
 			}
 			return Resolution{Symbol: mcands[0], Found: true}
+		}
+		// Project graph ambient fallback: graph names are types
+		// (entity<Graph>, typeof(Graph)) visible project-wide in
+		// stock code (e.g. HasScript(e, PlantEntity)).
+		var gcands []*Symbol
+		for _, sym := range ix.byName[name] {
+			if sym.ID.Tier == TierProject && sym.ID.Kind == KindGraph {
+				gcands = append(gcands, sym)
+			}
+		}
+		if len(gcands) > 0 {
+			sort.Slice(gcands, func(i, j int) bool { return gcands[i].ID.String() < gcands[j].ID.String() })
+			return Resolution{Symbol: gcands[0], Found: true}
 		}
 	}
 	return Resolution{}

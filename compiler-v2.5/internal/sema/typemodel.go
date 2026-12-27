@@ -249,7 +249,14 @@ func SameType(a, b TypeInfo) bool {
 		return a.Scalar == b.Scalar && a.ColorCarrier == b.ColorCarrier
 	case ClassNamed:
 		if a.Symbol != nil && b.Symbol != nil {
-			return a.Symbol.ID == b.Symbol.ID
+			if a.Symbol.ID == b.Symbol.ID {
+				return true
+			}
+			// Same stock wire ID means same type across tiers
+			// (mirror entry vs lib define; V1 sameBuiltinType via
+			// namedTypeID equality).
+			return a.Symbol.HasWireID && b.Symbol.HasWireID &&
+				a.Symbol.WireID != 0 && a.Symbol.WireID == b.Symbol.WireID
 		}
 		// One side unresolved (e.g. composite head Vector3{...}):
 		// fall back to spelling equality.
@@ -299,6 +306,9 @@ const (
 // from int), enum carriers by inferred carrier, aliases by first
 // numeric alternative. Generic/composite types are not numeric.
 func DomainOf(t TypeInfo) NumericDomain {
+	if t.ColorCarrier {
+		return DomainNotNumeric // Color carrier is not numeric
+	}
 	// BigFloat/Number keep their own domains (V1 arithmetic result
 	// precedence) regardless of how they were reached.
 	if t.Name == "BigFloat" {
@@ -400,6 +410,11 @@ func (ix *Index) strictIn(actual, expected TypeInfo, inContainer bool) bool {
 	if SameType(actual, expected) {
 		return true
 	}
+	// Color carrier matches Color in both directions (enum values
+	// like QTEColors.Common where expected is Color, and vice versa).
+	if actual.ColorCarrier && expected.ColorCarrier {
+		return true
+	}
 	// V1: string target accepts any typed actual (Typ != "").
 	if expected.Class == ClassScalar && expected.Name == "string" {
 		return true
@@ -452,6 +467,17 @@ func (ix *Index) strictIn(actual, expected TypeInfo, inContainer bool) bool {
 		actual.Symbol.ID.Kind == KindEnum && expected.Symbol.ID.Kind == KindEnum {
 		if da, de := DomainOf(actual), DomainOf(expected); da == de && da != DomainNotNumeric {
 			return true
+		}
+	}
+	// Enum element type: an enum value whose [element T] type is
+	// assignable to expected counts as that T (V1
+	// declarationValueAssignable via enumElementType).
+	if actual.Symbol != nil && actual.Symbol.ID.Kind == KindEnum && actual.Symbol.ElementType != nil {
+		elem := ix.Classify(actual.Symbol.FileID, *actual.Symbol.ElementType)
+		if elem.Symbol == nil || elem.Symbol.ID != actual.Symbol.ID {
+			if ix.strictIn(elem, expected, inContainer) {
+				return true
+			}
 		}
 	}
 	if ix.strictIDPair(actual, expected, inContainer) {
@@ -581,6 +607,10 @@ func (ix *Index) nullableOf(t TypeInfo) bool {
 	switch sym.ID.Kind {
 	case KindAlias, KindTuple, KindComponent:
 		return true
+	case KindEnum:
+		// Editor-generated resource enums (ERes*) are nullable:
+		// nil is the empty resource key (corpus-proven returns).
+		return sym.ID.Tier == TierEditor
 	case KindType:
 		if sym.Sig != nil {
 			return true // func-point type
@@ -648,16 +678,32 @@ func (ix *Index) componentExtends(actual, want string) bool {
 
 // nominalParents follows define-underlying chains (V1
 // nominalParents: mirror NominalBases plus visible type decls).
+// When the current symbol carries no Domain (e.g. a mirror type),
+// the global nominal-base table by name supplies the next link.
 func (ix *Index) nominalParents(t TypeInfo) []TypeInfo {
 	var out []TypeInfo
 	seen := map[SymbolID]bool{}
 	cur := t
-	for i := 0; i < 16 && cur.Symbol != nil && cur.Symbol.Domain != nil; i++ {
+	for i := 0; i < 16; i++ {
+		if cur.Symbol == nil {
+			break
+		}
 		if seen[cur.Symbol.ID] {
 			break
 		}
 		seen[cur.Symbol.ID] = true
-		parent := ix.Classify(cur.Symbol.FileID, *cur.Symbol.Domain)
+		var dom *ast.DomainType
+		var domFile contract.FileID
+		if cur.Symbol.Domain != nil {
+			dom = cur.Symbol.Domain
+			domFile = cur.Symbol.FileID
+		} else if base, ok := ix.nominalBase[cur.Name]; ok && base != cur.Symbol && base.Domain != nil {
+			dom = base.Domain
+			domFile = base.FileID
+		} else {
+			break
+		}
+		parent := ix.Classify(domFile, *dom)
 		out = append(out, parent)
 		cur = parent
 	}
