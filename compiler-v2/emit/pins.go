@@ -14,14 +14,14 @@ var pinnedCarriers = map[string]uint64{
 }
 
 // requiredOpcodes are the wire opcodes emit depends on; absence is drift.
-var requiredOpcodes = []string{
-	"OpArithmetic", "OpCompare", "OpBitwiseCommon", "OpCodeBlock",
-	"OpProcessCtlForIndex", "OpProcessCtlForRange", "OpProcessCtlIf",
-	"OpProcessCtlWhile", "OpProcessCtlReturn", "OpProcessCtlBreak",
-	"OpProcessCtlContinue", "OpDefLocalVar",
-	"OpSetLocalVarByIndex", "OpGetLocalVarByIndex",
-	"OpSetSelfGraphProperty", "OpGetSelfGraphProperty",
-	"OpInvokeLocalFunc", "OpInvokeGraphFunc", "OpGlobalEntity",
+var requiredOpcodes = []dialect.OpcodeName{
+	dialect.OpArithmetic, dialect.OpCompare, dialect.OpBitwiseCommon, dialect.OpCodeBlock,
+	dialect.OpProcessCtlForIndex, dialect.OpProcessCtlForRange, dialect.OpProcessCtlIf,
+	dialect.OpProcessCtlWhile, dialect.OpProcessCtlReturn, dialect.OpProcessCtlBreak,
+	dialect.OpProcessCtlContinue, dialect.OpDefLocalVar,
+	dialect.OpSetLocalVarByIndex, dialect.OpGetLocalVarByIndex,
+	dialect.OpSetSelfGraphProperty, dialect.OpGetSelfGraphProperty,
+	dialect.OpInvokeLocalFunc, dialect.OpInvokeGraphFunc, dialect.OpGlobalEntity,
 }
 
 // ValidatePins fails closed when the pinned descriptor drifts from the
@@ -43,7 +43,7 @@ func ValidatePins(lookup *dialect.Lookup) []contract.Diagnostic {
 	for _, name := range requiredOpcodes {
 		if _, ok := lookup.OpcodeByName(name); !ok {
 			_ = c.Add(contract.Diagnostic{Rule: contract.RuleInternalWireSchema, Severity: contract.SeverityError,
-				Phase: contract.PhaseEmit, Message: "emit: missing pinned opcode " + name})
+				Phase: contract.PhaseEmit, Message: "emit: missing pinned opcode " + string(name)})
 		}
 	}
 	return c.Sorted()

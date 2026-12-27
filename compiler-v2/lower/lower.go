@@ -125,7 +125,9 @@ func (l *lowerer) binaryValue(op ast.BinaryOp, left, right ir.Value, span string
 	bv := &ir.BinaryValue{Op: lowerBinaryOp(op), Left: left, Right: right}
 	if l.carriers != nil {
 		if res, ok := l.carriers.OperatorABI(op, l.valueTypeName(left), l.valueTypeName(right)); ok {
-			bv.Opcode = res.Opcode
+			// IR is a leaf package (no dialect edge by DAG design): the
+			// typed name crosses the boundary as a plain string.
+			bv.Opcode = string(res.Opcode)
 			bv.Selector = res.Selector
 			if res.Carrier != "" {
 				bv.Type = l.typeID(res.Carrier)

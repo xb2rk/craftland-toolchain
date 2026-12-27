@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"craftland/compiler-v2/contract"
+	"craftland/compiler-v2/dialect"
 	"craftland/compiler-v2/ir"
 )
 
@@ -15,13 +16,14 @@ import (
 // wired through session in G6.4. A descriptor-style name (Op-prefixed)
 // missing from the pinned descriptor is drift, not an intrinsic: it
 // fails closed with a diagnostic instead of silently falling back.
-func (e *emitter) binaryWire(bv *ir.BinaryValue) (string, int64) {
+func (e *emitter) binaryWire(bv *ir.BinaryValue) (dialect.OpcodeName, int64) {
 	if bv == nil {
-		return "OpArithmetic", 1
+		return dialect.OpArithmetic, 1
 	}
 	if bv.Opcode != "" {
-		if _, ok := e.lookup.OpcodeByName(bv.Opcode); ok {
-			return bv.Opcode, int64(bv.Selector)
+		name := dialect.OpcodeName(bv.Opcode)
+		if _, ok := e.lookup.OpcodeByName(name); ok {
+			return name, int64(bv.Selector)
 		}
 		if strings.HasPrefix(bv.Opcode, "Op") {
 			_ = e.diags.Add(contract.Diagnostic{
@@ -31,9 +33,9 @@ func (e *emitter) binaryWire(bv *ir.BinaryValue) (string, int64) {
 		}
 	}
 	if isCompare(bv.Op) {
-		return "OpCompare", compareSelector(bv.Op)
+		return dialect.OpCompare, compareSelector(bv.Op)
 	}
-	return "OpArithmetic", arithmeticSelector(bv.Op)
+	return dialect.OpArithmetic, arithmeticSelector(bv.Op)
 }
 
 func arithmeticSelector(op ir.BinaryOp) int64 {

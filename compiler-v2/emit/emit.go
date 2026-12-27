@@ -112,12 +112,12 @@ func (e *emitter) no(schema, field string) contract.FieldNo {
 	return no
 }
 
-func (e *emitter) opcode(name string) int64 {
+func (e *emitter) opcode(name dialect.OpcodeName) int64 {
 	op, ok := e.lookup.OpcodeByName(name)
 	if !ok {
 		_ = e.diags.Add(contract.Diagnostic{
 			Rule: contract.RuleInternalWireSchema, Severity: contract.SeverityError,
-			Phase: contract.PhaseEmit, Message: "emit: unknown opcode " + name,
+			Phase: contract.PhaseEmit, Message: "emit: unknown opcode " + string(name),
 		})
 		return 0
 	}

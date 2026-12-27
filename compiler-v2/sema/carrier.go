@@ -432,10 +432,10 @@ func UnquoteFCString(text string) string {
 
 // OperatorResult is the resolved wire shape of one binary operation.
 type OperatorResult struct {
-	Opcode   string // descriptor opcode name, Math.fcc intrinsic, or "Connect"
-	Selector int    // OpCompare/OpArithmetic/OpBitwiseCommon selector (V1 operators.go:10-28)
-	Carrier  string // result carrier name
-	Indirect bool   // true for Invoke-style calls (Connect, vector intrinsics)
+	Opcode   dialect.OpcodeName // descriptor opcode constant, Math.fcc intrinsic name, or IntrinsicConnect
+	Selector int                // OpCompare/OpArithmetic/OpBitwiseCommon selector (V1 operators.go:10-28)
+	Carrier  string             // result carrier name
+	Indirect bool               // true for Invoke-style calls (Connect, vector intrinsics)
 }
 
 // Wire operator selector tables (V1 bind/operators.go:10-28), centralized
@@ -464,20 +464,20 @@ func (r *CarrierRegistry) OperatorABI(op ast.BinaryOp, left, right string) (Oper
 			lid = r.typeID(right)
 		}
 		if name, _, ok := r.VectorIntrinsic(lid, op); ok {
-			return OperatorResult{Opcode: name, Carrier: carrier, Indirect: true}, true
+			return OperatorResult{Opcode: dialect.OpcodeName(name), Carrier: carrier, Indirect: true}, true
 		}
 	}
 	if sel, ok := bitwiseSelectors[op]; ok {
 		if left != "int" || right != "int" {
 			return OperatorResult{}, false
 		}
-		return OperatorResult{Opcode: "OpBitwiseCommon", Selector: sel, Carrier: "int"}, true
+		return OperatorResult{Opcode: dialect.OpBitwiseCommon, Selector: sel, Carrier: "int"}, true
 	}
 	if sel, ok := compareSelectors[op]; ok {
-		return OperatorResult{Opcode: "OpCompare", Selector: sel, Carrier: "bool"}, true
+		return OperatorResult{Opcode: dialect.OpCompare, Selector: sel, Carrier: "bool"}, true
 	}
 	if op == ast.BinAdd && (left == "string" || right == "string") {
-		return OperatorResult{Opcode: "Connect", Carrier: "string", Indirect: true}, true
+		return OperatorResult{Opcode: dialect.IntrinsicConnect, Carrier: "string", Indirect: true}, true
 	}
 	if left == "int64" || right == "int64" {
 		return OperatorResult{}, false
@@ -489,7 +489,7 @@ func (r *CarrierRegistry) OperatorABI(op ast.BinaryOp, left, right string) (Oper
 	if !ok {
 		return OperatorResult{}, false
 	}
-	return OperatorResult{Opcode: "OpArithmetic", Selector: arithmeticSelectors[op], Carrier: carrier}, true
+	return OperatorResult{Opcode: dialect.OpArithmetic, Selector: arithmeticSelectors[op], Carrier: carrier}, true
 }
 
 func scalarStorageFromEnum(mirror *builtin.Index, enum string) string {

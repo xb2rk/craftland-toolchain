@@ -2,6 +2,7 @@ package emit
 
 import (
 	"craftland/compiler-v2/contract"
+	"craftland/compiler-v2/dialect"
 	"craftland/compiler-v2/ir"
 )
 
@@ -13,10 +14,11 @@ func (e *emitter) paramValue(v ir.Value) contract.FieldValue {
 
 func (e *emitter) instr(ins ir.Instr, fn ir.Func) contract.WireMessage {
 	m := contract.WireMessage{Schema: e.schemaID("FuncCaller")}
-	var name, opName, span string
+	var name, span string
+	var opName dialect.OpcodeName
 	switch v := ins.(type) {
 	case *ir.ReturnInstr:
-		name, opName, span = "Invoke ProcessCtlReturn", "OpProcessCtlReturn", v.Span
+		name, opName, span = "Invoke ProcessCtlReturn", dialect.OpProcessCtlReturn, v.Span
 		if v.Value != nil {
 			m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.paramValue(*v.Value)})
 		} else {
@@ -24,7 +26,7 @@ func (e *emitter) instr(ins ir.Instr, fn ir.Func) contract.WireMessage {
 		}
 	case *ir.LocalDeclInstr:
 		e.localDecls[v.Slot] = v.Span
-		name, opName, span = "Invoke DefLocalVar", "OpDefLocalVar", v.Span
+		name, opName, span = "Invoke DefLocalVar", dialect.OpDefLocalVar, v.Span
 		// Stock DefLocalVar param sequence: span VarValue, optional init param
 		// (raw empty string for nil), then the local's type-info VarValue
 		// (f17 type ID when the init is not a scalar literal, f16=1 always).
@@ -46,12 +48,12 @@ func (e *emitter) instr(ins ir.Instr, fn ir.Func) contract.WireMessage {
 		e.set(&m, "FuncCaller", "ReturnType", contract.IntVal(int64(e.abi.RetSub)))
 	case *ir.AssignInstr:
 		if fs, isField := e.localDeclSpan(v.Target); isField {
-			name, opName, span = "Invoke SetSelfGraphProperty", "OpSetSelfGraphProperty", v.Span
+			name, opName, span = "Invoke SetSelfGraphProperty", dialect.OpSetSelfGraphProperty, v.Span
 			m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.strVarValue(fs)})
 			m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.paramValue(v.Value)})
 			m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.zeroVarValueMsg()})
 		} else {
-			name, opName, span = "Invoke SetLocalVarByIndex", "OpSetLocalVarByIndex", v.Span
+			name, opName, span = "Invoke SetLocalVarByIndex", dialect.OpSetLocalVarByIndex, v.Span
 			m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.intVarValue(int64(v.Target))})
 			m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.paramValue(v.Value)})
 			m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.zeroVarValueMsg()})
@@ -65,7 +67,7 @@ func (e *emitter) instr(ins ir.Instr, fn ir.Func) contract.WireMessage {
 	case *ir.IfInstr:
 		// Stock shape (V1 control.go lowerBranches): one condition param per
 		// arm (else arm condition is literal true), one CodeBlock body per arm.
-		name, opName, span = "Invoke ProcessCtlIf", "OpProcessCtlIf", v.Span
+		name, opName, span = "Invoke ProcessCtlIf", dialect.OpProcessCtlIf, v.Span
 		m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.paramValue(v.Cond)})
 		if len(v.Else) > 0 {
 			m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.paramValue(ir.Value{Kind: ir.ValueBool, Bool: true})})
@@ -76,7 +78,7 @@ func (e *emitter) instr(ins ir.Instr, fn ir.Func) contract.WireMessage {
 		}
 		e.set(&m, "FuncCaller", "ReturnType", contract.IntVal(int64(e.abi.RetSub)))
 	case *ir.WhileInstr:
-		name, opName, span = "Invoke ProcessCtlWhile", "OpProcessCtlWhile", v.Span
+		name, opName, span = "Invoke ProcessCtlWhile", dialect.OpProcessCtlWhile, v.Span
 		m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.paramValue(v.Cond)})
 		for _, s := range v.Body {
 			m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "SubCallerData"), Value: contract.MsgVal(e.instr(s, fn))})
@@ -84,10 +86,10 @@ func (e *emitter) instr(ins ir.Instr, fn ir.Func) contract.WireMessage {
 		e.set(&m, "FuncCaller", "ReturnType", contract.IntVal(int64(e.abi.RetSub)))
 	case *ir.ForInstr:
 		if v.Iter.Kind != ir.ValueNone {
-			name, opName, span = "Invoke ProcessCtlForLoopRange", "OpProcessCtlForRange", v.Span
+			name, opName, span = "Invoke ProcessCtlForLoopRange", dialect.OpProcessCtlForRange, v.Span
 			m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.paramValue(v.Iter)})
 		} else {
-			name, opName, span = "Invoke ProcessCtlForIndex", "OpProcessCtlForIndex", v.Span
+			name, opName, span = "Invoke ProcessCtlForIndex", dialect.OpProcessCtlForIndex, v.Span
 			for _, b := range v.Bounds {
 				m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.paramValue(b)})
 			}
@@ -97,11 +99,11 @@ func (e *emitter) instr(ins ir.Instr, fn ir.Func) contract.WireMessage {
 		}
 		e.set(&m, "FuncCaller", "ReturnType", contract.IntVal(int64(e.abi.RetSub)))
 	case *ir.BreakInstr:
-		name, opName, span = "Invoke ProcessCtlBreak", "OpProcessCtlBreak", v.Span
+		name, opName, span = "Invoke ProcessCtlBreak", dialect.OpProcessCtlBreak, v.Span
 	case *ir.ContinueInstr:
-		name, opName, span = "Invoke ProcessCtlContinue", "OpProcessCtlContinue", v.Span
+		name, opName, span = "Invoke ProcessCtlContinue", dialect.OpProcessCtlContinue, v.Span
 	case *ir.FieldAssignInstr:
-		name, opName, span = "Invoke SetSelfGraphProperty", "OpSetSelfGraphProperty", v.Span
+		name, opName, span = "Invoke SetSelfGraphProperty", dialect.OpSetSelfGraphProperty, v.Span
 		m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.strVarValue(v.Field)})
 		m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.paramValue(v.Value)})
 		m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.zeroVarValueMsg()})
@@ -133,7 +135,7 @@ func (e *emitter) codeBlockCaller(body []ir.Instr, fn ir.Func) contract.WireMess
 	}
 	e.set(&m, "FuncCaller", "ID", contract.StrVal(span))
 	e.set(&m, "FuncCaller", "Name", contract.StrVal("CodeBlock"))
-	e.set(&m, "FuncCaller", "Type", contract.IntVal(e.opcode("OpCodeBlock")))
+	e.set(&m, "FuncCaller", "Type", contract.IntVal(e.opcode(dialect.OpCodeBlock)))
 	emptyList := contract.WireMessage{Schema: e.schemaID("VarValue")}
 	e.set(&emptyList, "VarValue", "IsList", contract.IntVal(1))
 	m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: contract.MsgVal(emptyList)})

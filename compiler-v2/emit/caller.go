@@ -2,6 +2,7 @@ package emit
 
 import (
 	"craftland/compiler-v2/contract"
+	"craftland/compiler-v2/dialect"
 	"craftland/compiler-v2/ir"
 )
 
@@ -21,14 +22,14 @@ func (e *emitter) callerFor(c *ir.CallValue, span string) contract.WireMessage {
 	id := firstNonEmpty(span, c.Target.Span)
 	e.set(&m, "FuncCaller", "ID", contract.StrVal(id))
 	e.set(&m, "FuncCaller", "Name", contract.StrVal("Invoke "+c.Target.Name))
-	var opName string
+	var opName dialect.OpcodeName
 	switch c.Target.Kind {
 	case ir.CallLocal:
-		opName = "OpInvokeLocalFunc"
+		opName = dialect.OpInvokeLocalFunc
 	case ir.CallGraph:
-		opName = "OpInvokeGraphFunc"
+		opName = dialect.OpInvokeGraphFunc
 	default:
-		opName = "OpInvokeLocalFunc"
+		opName = dialect.OpInvokeLocalFunc
 	}
 	e.set(&m, "FuncCaller", "Type", contract.IntVal(e.opcode(opName)))
 	switch c.Target.Kind {
@@ -42,7 +43,7 @@ func (e *emitter) callerFor(c *ir.CallValue, span string) contract.WireMessage {
 		recv := contract.WireMessage{Schema: e.schemaID("FuncCaller")}
 		e.set(&recv, "FuncCaller", "ID", contract.StrVal(id))
 		e.set(&recv, "FuncCaller", "Name", contract.StrVal("Invoke GetGlobalEntity"))
-		e.set(&recv, "FuncCaller", "Type", contract.IntVal(e.opcode("OpGlobalEntity")))
+		e.set(&recv, "FuncCaller", "Type", contract.IntVal(e.opcode(dialect.OpGlobalEntity)))
 		e.set(&recv, "FuncCaller", "ReturnType", contract.IntVal(int64(e.abi.TypeEntity)))
 		recvVal := contract.WireMessage{Schema: e.schemaID("VarValue")}
 		e.set(&recvVal, "VarValue", "FuncValue", contract.MsgVal(recv))

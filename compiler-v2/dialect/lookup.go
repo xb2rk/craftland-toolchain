@@ -128,8 +128,11 @@ func (l *Lookup) OpcodeByCode(code contract.Opcode) (OpcodeEntry, bool) {
 }
 
 // OpcodeByName returns the opcode entry or false if unpinned.
-func (l *Lookup) OpcodeByName(name string) (OpcodeEntry, bool) {
-	e, ok := l.opcodesByName[name]
+// Indirect intrinsic names (Connect, Math.fcc APIs) are legitimately
+// unpinned here; descriptor drift on Op-prefixed names is caught by
+// emit's fail-closed checks and TestDescriptorInventory.
+func (l *Lookup) OpcodeByName(name OpcodeName) (OpcodeEntry, bool) {
+	e, ok := l.opcodesByName[string(name)]
 	return e, ok
 }
 

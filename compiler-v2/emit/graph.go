@@ -2,6 +2,7 @@ package emit
 
 import (
 	"craftland/compiler-v2/contract"
+	"craftland/compiler-v2/dialect"
 	"craftland/compiler-v2/ir"
 )
 
@@ -33,7 +34,7 @@ func (e *emitter) funcCaller(fn ir.Func) contract.WireMessage {
 	m := contract.WireMessage{Schema: e.schemaID("FuncCaller")}
 	e.set(&m, "FuncCaller", "ID", contract.StrVal(span))
 	e.set(&m, "FuncCaller", "Name", contract.StrVal(fn.Name))
-	e.set(&m, "FuncCaller", "Type", contract.IntVal(e.opcode("OpCodeBlock")))
+	e.set(&m, "FuncCaller", "Type", contract.IntVal(e.opcode(dialect.OpCodeBlock)))
 	// G-030: no-param marker {f1:1}; params packed as {f2: [span desc...], f1:1}.
 	params := contract.WireMessage{Schema: e.schemaID("VarValue")}
 	for _, p := range fn.Params {

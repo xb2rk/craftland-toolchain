@@ -2,6 +2,7 @@ package emit
 
 import (
 	"craftland/compiler-v2/contract"
+	"craftland/compiler-v2/dialect"
 	"craftland/compiler-v2/ir"
 )
 
@@ -25,12 +26,12 @@ func (e *emitter) fillVarValue(m *contract.WireMessage, v ir.Value) {
 		if fs, ok := e.fieldSpans[v.RefName]; ok {
 			e.set(&caller, "FuncCaller", "ID", contract.StrVal(firstNonEmpty(v.Span, fs)))
 			e.set(&caller, "FuncCaller", "Name", contract.StrVal("Invoke GetSelfGraphProperty"))
-			e.set(&caller, "FuncCaller", "Type", contract.IntVal(e.opcode("OpGetSelfGraphProperty")))
+			e.set(&caller, "FuncCaller", "Type", contract.IntVal(e.opcode(dialect.OpGetSelfGraphProperty)))
 			e.set(&caller, "FuncCaller", "Params", e.strVarValue(fs))
 		} else {
 			e.set(&caller, "FuncCaller", "ID", contract.StrVal(v.Span))
 			e.set(&caller, "FuncCaller", "Name", contract.StrVal("Invoke GetLocalVarByIndex"))
-			e.set(&caller, "FuncCaller", "Type", contract.IntVal(e.opcode("OpGetLocalVarByIndex")))
+			e.set(&caller, "FuncCaller", "Type", contract.IntVal(e.opcode(dialect.OpGetLocalVarByIndex)))
 			e.set(&caller, "FuncCaller", "Params", e.intVarValue(int64(v.RefSlot)))
 			if ds, ok := e.localDecls[v.RefSlot]; ok {
 				e.set(&caller, "FuncCaller", "Params", e.strVarValue(ds))
@@ -46,7 +47,7 @@ func (e *emitter) fillVarValue(m *contract.WireMessage, v ir.Value) {
 		caller := contract.WireMessage{Schema: e.schemaID("FuncCaller")}
 		opName, selector := e.binaryWire(v.Binary)
 		e.set(&caller, "FuncCaller", "ID", contract.StrVal(v.Span))
-		e.set(&caller, "FuncCaller", "Name", contract.StrVal("Invoke "+opName[2:]))
+		e.set(&caller, "FuncCaller", "Name", contract.StrVal("Invoke "+string(opName)[2:]))
 		e.set(&caller, "FuncCaller", "Type", contract.IntVal(e.opcode(opName)))
 		caller.Fields = append(caller.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.paramValue(v.Binary.Left)})
 		caller.Fields = append(caller.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.intVarValue(selector)})
