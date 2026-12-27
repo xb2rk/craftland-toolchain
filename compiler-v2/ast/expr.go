@@ -72,6 +72,7 @@ const (
 	UnNot UnaryOp = iota + 1
 	UnNeg
 	UnBitNot
+	UnPos
 )
 
 type (

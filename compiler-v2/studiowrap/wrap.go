@@ -153,7 +153,7 @@ func Run(ctx context.Context, cfg config.Config, args []string, cacheRoot string
 			return RouteStockDirect, err
 		}
 	}
-	bundle, diags := session.Compile(ctx, gen, session.Options{Cache: store})
+	bundle, diags := session.Compile(ctx, gen, session.Options{Cache: store, Debug: cfg.Debug || req.Debug})
 	if len(diags) != 0 || bundle == nil {
 		return RouteStockDirect, fmt.Errorf("emitter compile rejected: %v", diags)
 	}

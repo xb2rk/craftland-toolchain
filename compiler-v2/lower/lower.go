@@ -50,6 +50,7 @@ type lowerer struct {
 	imports    CallIndex
 	carriers   *sema.CarrierRegistry
 	scopeStack []map[string]ir.SlotID
+	scopeBases []ir.SlotID
 	scopeRec   []ir.Scope
 	callMode   ir.CallMode
 	callPrefix string
@@ -59,17 +60,23 @@ type lowerer struct {
 	funcReturns map[string]ir.TypeID
 	curGraph    string
 	curResult   string
+	debug       bool
 }
 
 // pushScope opens a lexical block scope and begins recording its locals.
 func (l *lowerer) pushScope() {
 	l.scopeStack = append(l.scopeStack, map[string]ir.SlotID{})
-	l.scopeRec = append(l.scopeRec, ir.Scope{})
+	l.scopeBases = append(l.scopeBases, l.nextSlot)
+	l.scopeRec = append(l.scopeRec, ir.Scope{BaseSlot: l.nextSlot})
 }
 
-// popScope closes the current block scope.
+// popScope closes the current block scope and restores the slot
+// counter to the scope base, so sibling scopes reuse slot numbers.
+// The recorded scope list (scopeRec) is append-only for IR output.
 func (l *lowerer) popScope() {
 	if len(l.scopeStack) > 0 {
+		l.nextSlot = l.scopeBases[len(l.scopeBases)-1]
+		l.scopeBases = l.scopeBases[:len(l.scopeBases)-1]
 		l.scopeStack = l.scopeStack[:len(l.scopeStack)-1]
 	}
 }
@@ -196,12 +203,15 @@ func SpanFunc(name string, src []byte) func(contract.Span) string {
 
 // Lower converts one resolved file into a typed ir.Program.
 func Lower(f *ast.File, bf *sema.BoundFile, sourceName string, src []byte) (*ir.Program, []contract.Diagnostic) {
-	return LowerWithIndex(f, bf, sourceName, src, nil)
+	return LowerWithIndex(f, bf, sourceName, src, nil, false)
 }
 
 // LowerWithIndex additionally resolves cross-graph calls via the project's
 // CallIndex (import alias -> graph ID / target func span / return type).
-func LowerWithIndex(f *ast.File, bf *sema.BoundFile, sourceName string, src []byte, imports CallIndex) (*ir.Program, []contract.Diagnostic) {
+// In debug mode release log calls are retained; otherwise statement-
+// position LogInfo/LogWarning/LogError/Assert calls are omitted
+// (V1 omitReleaseCall).
+func LowerWithIndex(f *ast.File, bf *sema.BoundFile, sourceName string, src []byte, imports CallIndex, debug bool) (*ir.Program, []contract.Diagnostic) {
 	c := &diag.Collector{}
 	prog := &ir.Program{}
 	if f == nil || bf == nil {
@@ -218,7 +228,7 @@ func LowerWithIndex(f *ast.File, bf *sema.BoundFile, sourceName string, src []by
 		localRefs: map[string]sema.TypeRef{}, fieldRefs: map[string]sema.TypeRef{},
 		fields: map[string]ir.SlotID{}, funcs: map[string]ir.SlotID{}, imports: imports,
 		funcSpans: map[string]string{}, funcReturns: map[string]ir.TypeID{},
-		carriers: carriers,
+		carriers: carriers, debug: debug,
 	}
 	for _, d := range f.Decls {
 		g, ok := d.(*ast.GraphDecl)
@@ -235,6 +245,48 @@ func (l *lowerer) typeID(name string) ir.TypeID {
 		return ir.TypeID(ti.ID)
 	}
 	return 0
+}
+
+var releaseLogNames = map[string]bool{
+	"LogInfo": true, "LogWarning": true, "LogError": true, "Assert": true,
+}
+
+// isReleaseLogCall reports whether a statement-position call is a
+// release-stripped StdLibrary log/assert call (V1 omitReleaseCall).
+func (l *lowerer) isReleaseLogCall(e ast.Expr) bool {
+	if l.debug {
+		return false
+	}
+	call, ok := e.(*ast.CallExpr)
+	if !ok {
+		return false
+	}
+	name, qualifier := "", ""
+	switch c := call.Callee.(type) {
+	case *ast.IdentExpr:
+		name = c.Name
+	case *ast.MemberExpr:
+		name = c.Name
+		qualifier = exprName(c.Target)
+	default:
+		return false
+	}
+	if !releaseLogNames[name] {
+		return false
+	}
+	if qualifier == "" {
+		if _, isLocal := l.funcs[name]; isLocal {
+			return false
+		}
+	} else if qualifier != "StdLibrary" {
+		return false
+	}
+	reg := l.registry()
+	if reg == nil || reg.Mirror == nil {
+		return false
+	}
+	_, ok = reg.Mirror.APIsByFile["StdLibrary.fcc"][name]
+	return ok
 }
 
 // signatureOf finds a registry call signature by owner (preferred)
@@ -361,8 +413,10 @@ func (l *lowerer) lowerField(f *ast.FieldDecl) ir.Field {
 		Span: l.spanFn(f.Span),
 	}
 	if f.Init != nil {
+		// Field defaults are unboxed even for int64 (stock VarDef
+		// evidence S012; V1 assembly defaultValueMsg note). Boxing
+		// applies to local operands only.
 		v := l.lowerExpr(f.Init)
-		v = boxInt64(v, out.TypeName)
 		out.Init = &v
 	}
 	return out
@@ -402,6 +456,7 @@ func (l *lowerer) lowerFunc(fn *ast.FuncDecl) ir.Func {
 	l.localTypes = map[string]string{}
 	l.localRefs = map[string]sema.TypeRef{}
 	l.scopeStack = nil
+	l.scopeBases = nil
 	l.scopeRec = nil
 	l.nextSlot = 0
 	l.pushScope()
@@ -421,6 +476,7 @@ func (l *lowerer) lowerFunc(fn *ast.FuncDecl) ir.Func {
 	}
 	out.Scopes = l.scopeRec
 	l.scopeStack = nil
+	l.scopeBases = nil
 	l.scopeRec = nil
 	return out
 }
@@ -587,6 +643,9 @@ func (l *lowerer) lowerStmts(stmts []ast.Stmt) []ir.Instr {
 			}
 			out = append(out, ri)
 		case *ast.CallModeStmt:
+			if v.Call != nil && l.isReleaseLogCall(v.Call) {
+				continue
+			}
 			if v.Call != nil {
 				prev := l.callMode
 				prevPrefix := l.callPrefix
@@ -605,6 +664,9 @@ func (l *lowerer) lowerStmts(stmts []ast.Stmt) []ir.Instr {
 				out = append(out, &ir.ExprInstr{InstrBase: ir.NewInstr(ir.InstrExpr), Value: val, Span: l.spanFn(v.Span)})
 			}
 		case *ast.ExprStmt:
+			if l.isReleaseLogCall(v.Expr) {
+				continue
+			}
 			out = append(out, &ir.ExprInstr{InstrBase: ir.NewInstr(ir.InstrExpr), Value: l.lowerExpr(v.Expr), Span: l.spanFn(v.Span)})
 		case *ast.IfStmt:
 			ii := &ir.IfInstr{
@@ -1212,6 +1274,9 @@ func (l *lowerer) lowerExpr(e ast.Expr) ir.Value {
 	case *ast.BinaryExpr:
 		return l.binaryValue(v.Op, l.lowerExpr(v.Left), l.lowerExpr(v.Right), span)
 	case *ast.UnaryExpr:
+		if v.Op == ast.UnPos {
+			return l.lowerExpr(v.Operand)
+		}
 		op := ir.UnNeg
 		if v.Op == ast.UnNot {
 			op = ir.UnNot
@@ -1317,15 +1382,20 @@ func (l *lowerer) lowerExpr(e ast.Expr) ir.Value {
 	case *ast.IdentLiteralValueExpr:
 		return l.lowerIdentLiteral(v, span)
 	case *ast.CompositeExpr:
+		if v.Kind == ast.CompositeMap || len(v.MapEntries) > 0 {
+			ml := &ir.MapLitValue{}
+			for _, me := range v.MapEntries {
+				ml.Keys = append(ml.Keys, l.lowerExpr(me.Key))
+				ml.Values = append(ml.Values, l.lowerExpr(me.Value))
+			}
+			return ir.Value{Kind: ir.ValueMapLit, MapLit: ml, Span: span}
+		}
 		val := ir.Value{Kind: ir.ValueComposite, Span: span}
 		for _, it := range v.Items {
 			val.Children = append(val.Children, l.lowerExpr(it))
 		}
 		for _, e := range v.Entries {
 			val.Children = append(val.Children, l.lowerExpr(e.Value))
-		}
-		for _, me := range v.MapEntries {
-			val.Children = append(val.Children, l.lowerExpr(me.Key), l.lowerExpr(me.Value))
 		}
 		return val
 	case *ast.VectorLitExpr:

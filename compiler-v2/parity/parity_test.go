@@ -360,6 +360,44 @@ func TestCanonicalPinnedCarrierLabels(t *testing.T) {
 	}
 }
 
+// A UgcType declaration hints its own ID by name, so later graph
+// references render type:<Name> instead of consuming alpha labels.
+func TestCanonicalUgcTypeSelfHint(t *testing.T) {
+	lk := testLookup(t)
+	msg := contract.WireMessage{Schema: schemaID(t, lk, "UgcType"), Fields: []contract.Field{
+		{No: fieldNo(t, lk, "UgcType", "Declare"), Value: contract.IntVal(2)},
+		{No: fieldNo(t, lk, "UgcType", "ID"), Value: contract.IntVal(100200)},
+		{No: fieldNo(t, lk, "UgcType", "Name"), Value: contract.StrVal("Widget")},
+	}}
+	inner, err := wire.Encode(msg, lk)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rendered, err := parity.CanonicalMessage(inner, "UgcType", lk)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(rendered, "type:Widget") {
+		t.Fatalf("UgcType ID not self-hinted: %s", rendered)
+	}
+	// A subsequent VarDef referencing the same raw ID reuses the hint.
+	vars := []varSpec{{"./Assets/G.fcg:1:1", "A", 100200}}
+	got, err := parity.CanonicalMessage(graphInner(t, lk, "g", "G", vars), "Graph", lk)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Fresh canonicalizers (CanonicalMessage) do not share hints, so
+	// the graph alone alpha-labels; the bundle path is covered by
+	// CompareBundles tests. Here just assert no panic and stability.
+	again, err := parity.CanonicalMessage(graphInner(t, lk, "g", "G", vars), "Graph", lk)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != again {
+		t.Fatalf("canonical form unstable:\n%s\n%s", got, again)
+	}
+}
+
 func assemblyBlob(t *testing.T, lk *dialect.Lookup, typeID uint64, path string) []byte {
 	t.Helper()
 	enumType := contract.WireMessage{Schema: schemaID(t, lk, "EnumType"), Fields: []contract.Field{

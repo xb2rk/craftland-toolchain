@@ -29,6 +29,9 @@ type Options struct {
 	Workers    int
 	Cache      *blobstore.Store
 	FixedTypes map[string]uint64
+	// Debug retains release log calls (LogInfo/LogWarning/LogError/
+	// Assert) that stock strips in non-debug builds.
+	Debug bool
 }
 
 // Compile runs the full deterministic pipeline over the pinned Generation.
@@ -164,7 +167,7 @@ func Compile(ctx context.Context, gen *toolchain.Generation, opts Options) (*con
 			}
 			continue
 		}
-		prog, diags := lower.LowerWithIndex(pf, bf, f.Path, f.Bytes, callIndex)
+		prog, diags := lower.LowerWithIndex(pf, bf, f.Path, f.Bytes, callIndex, opts.Debug)
 		for _, d := range diags {
 			_ = c.Add(d)
 		}

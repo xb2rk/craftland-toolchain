@@ -128,6 +128,18 @@ func (e *emitter) fillVarValue(m *contract.WireMessage, v ir.Value) {
 			}
 			m.Fields = append(m.Fields, contract.Field{No: e.no("VarValue", "FuncValue"), Value: contract.MsgVal(caller)})
 		}
+	case ir.ValueMapLit:
+		if v.MapLit != nil {
+			mv := contract.WireMessage{Schema: e.schemaID("MapValue")}
+			for _, k := range v.MapLit.Keys {
+				mv.Fields = append(mv.Fields, contract.Field{No: e.no("MapValue", "Keys"), Value: e.paramValue(k)})
+			}
+			for _, val := range v.MapLit.Values {
+				mv.Fields = append(mv.Fields, contract.Field{No: e.no("MapValue", "Values"), Value: e.paramValue(val)})
+			}
+			e.set(m, "VarValue", "IsMap", contract.IntVal(1))
+			e.set(m, "VarValue", "MapValue", contract.MsgVal(mv))
+		}
 	case ir.ValueComposite:
 		for _, ch := range v.Children {
 			m.Fields = append(m.Fields, contract.Field{No: e.no("VarValue", "ListValue"), Value: e.paramValue(ch)})

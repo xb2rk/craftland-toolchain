@@ -260,6 +260,23 @@ func (b *binder) sym(space policy.IDSpace, key string) uint64 {
 
 func (b *binder) addType(name string, kind DeclKind, storage string) TypeInfo {
 	if ti, ok := b.bf.Types[name]; ok {
+		// Registry entries for project declarations may carry ID 0
+		// (placeholder) or, for aliases, the folded target identity
+		// (ti.Name rewritten by resolveAliases). The declaring file
+		// needs its own key-addressed ID for assembly emission, so
+		// allocate it here (deterministic by name, same in every file).
+		folded := (kind == DeclAlias || kind == DeclDefine) && ti.Name != name
+		if ti.ID == 0 || folded {
+			own := ti
+			own.ID = b.bf.Policy.Allocate(policy.SpaceType, name)
+			own.Name = name
+			own.Kind = kind
+			if storage != "" {
+				own.Storage = storage
+			}
+			b.bf.Types[name] = own
+			return own
+		}
 		return ti
 	}
 	ref := b.index.ParseTypeRef(ast.TypeRef{Name: name}, b.carriers)

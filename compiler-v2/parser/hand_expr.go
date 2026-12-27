@@ -228,6 +228,8 @@ func (p *handParser) parsePrefix() ast.Expr {
 			opKind = ast.UnNot
 		case grammar.TokBIT_NOT:
 			opKind = ast.UnBitNot
+		case grammar.TokPLUS:
+			opKind = ast.UnPos
 		}
 		return &ast.UnaryExpr{Op: opKind, Operand: x, Span: op.Span}
 	}

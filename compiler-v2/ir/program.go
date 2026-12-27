@@ -35,6 +35,10 @@ type ScopeLocal struct {
 // Scope records the locals declared in one block scope, in order.
 type Scope struct {
 	Locals []ScopeLocal `json:"locals,omitempty"`
+	// BaseSlot is the nextSlot value when the scope was pushed;
+	// popping restores it so sibling scopes reuse slot numbers
+	// (V1 bindBlockFrom frameBase semantics).
+	BaseSlot SlotID `json:"baseSlot,omitempty"`
 }
 
 // Func is a lowered function (or event listener) with a 0-based local index
@@ -89,6 +93,7 @@ const (
 	ValueLocString
 	ValueFuncValue
 	ValueVectorLit
+	ValueMapLit
 )
 
 // BinaryOp and UnaryOp are closed operator enums.
@@ -142,6 +147,7 @@ type Value struct {
 	GraphField     *GraphFieldRef
 	VectorAxis     *VectorAxisValue
 	Vector         *VectorLitValue
+	MapLit         *MapLitValue
 	Enum           *EnumValueIR
 	LocString      *LocStringValue
 	FuncValue      *FunctionValueIR
@@ -198,6 +204,12 @@ type VectorAxisValue struct {
 type VectorLitValue struct {
 	Kind  string
 	Items []Value
+}
+
+// MapLitValue is a map literal with lowered key/value operands.
+type MapLitValue struct {
+	Keys   []Value
+	Values []Value
 }
 
 // EnumValueIR is one enum member value with its element witness.

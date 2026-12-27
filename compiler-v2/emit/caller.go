@@ -40,6 +40,14 @@ func (e *emitter) callOperands(c *ir.CallValue) []contract.FieldValue {
 	argi := 0
 	for i := 0; i < total; i++ {
 		if o, ok := byIndex[i]; ok {
+			// Out locals become readable slots; later reads carry
+			// this declaration span (stock GetLocalVarByIndex param 2).
+			if o.Span != "" {
+				if e.localDecls == nil {
+					e.localDecls = map[ir.SlotID]string{}
+				}
+				e.localDecls[o.Slot] = o.Span
+			}
 			out = append(out, e.strVarValue(o.Span))
 			continue
 		}
