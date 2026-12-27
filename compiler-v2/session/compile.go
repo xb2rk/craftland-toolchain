@@ -114,6 +114,7 @@ func Compile(ctx context.Context, gen *toolchain.Generation, opts Options) (*con
 		base := filepath.Base(f.Path)
 		projectStems[strings.ToLower(strings.TrimSuffix(base, filepath.Ext(base)))] = base
 	}
+	reachable := reachableProjectFiles(files, parsed)
 	for i, f := range files {
 		if ctx.Err() != nil {
 			return nil, c.Sorted()
@@ -122,6 +123,9 @@ func Compile(ctx context.Context, gen *toolchain.Generation, opts Options) (*con
 		pf := parsed[i]
 		bf := bound[i]
 		if filepath.Ext(f.Path) == ".fcc" {
+			if !reachable[i] {
+				continue
+			}
 			name, blob, diags := assembly.EmitAssembly(pf, bf, gen.Lookup, display)
 			for _, d := range diags {
 				_ = c.Add(d)
@@ -285,6 +289,55 @@ func Compile(ctx context.Context, gen *toolchain.Generation, opts Options) (*con
 		return nil, c.Sorted()
 	}
 	return &contract.Bundle{Identity: id, Proof: proof, Artifacts: artifacts}, c.Sorted()
+}
+
+// reachableProjectFiles computes the transitive import closure of
+// graph files over project files. Stock writes a .fccb assembly
+// only for headers in this closure (probed on stock 1.14.0: direct
+// import, transitive import, and unimported headers — the last
+// produce no artifact). Graph files (non-.fcc, matching the artifact
+// loop's branch) are roots; import targets resolve by basename in
+// the flat Assets model session already uses for display paths.
+func reachableProjectFiles(files []source.File, parsed []*ast.File) map[int]bool {
+	byBase := make(map[string]int, len(files))
+	for i, f := range files {
+		base := strings.ToLower(filepath.Base(f.Path))
+		if _, exists := byBase[base]; !exists {
+			byBase[base] = i
+		}
+	}
+	reachable := make(map[int]bool, len(files))
+	queue := make([]int, 0, len(files))
+	for i, f := range files {
+		if filepath.Ext(f.Path) != ".fcc" {
+			reachable[i] = true
+			queue = append(queue, i)
+		}
+	}
+	for len(queue) > 0 {
+		cur := queue[0]
+		queue = queue[1:]
+		if cur < 0 || cur >= len(parsed) || parsed[cur] == nil {
+			continue
+		}
+		for _, d := range parsed[cur].Decls {
+			var target string
+			switch v := d.(type) {
+			case *ast.ImportDecl:
+				target = v.Path
+			case *ast.ImportPartDecl:
+				target = v.Path
+			}
+			if target == "" {
+				continue
+			}
+			if idx, ok := byBase[strings.ToLower(filepath.Base(target))]; ok && !reachable[idx] {
+				reachable[idx] = true
+				queue = append(queue, idx)
+			}
+		}
+	}
+	return reachable
 }
 
 func sourceAssets(m *source.Manager) []source.File {
