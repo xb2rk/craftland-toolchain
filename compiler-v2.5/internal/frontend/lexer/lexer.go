@@ -7,6 +7,23 @@ import (
 	"craftland/compiler-v2.5/internal/contract"
 )
 
+const (
+	chNUL        = 0
+	chTab        = '\t'
+	chLF         = '\n'
+	chCR         = '\r'
+	chSpace      = ' '
+	chBang       = '!'
+	chQuote      = '"'
+	chHash       = '#'
+	chSQuote     = '\''
+	chStar       = '*'
+	chSlash      = '/'
+	chBackslash  = '\\'
+	chBacktick   = '`'
+	chUnderscore = '_'
+)
+
 type Lexer struct {
 	fileID contract.FileID
 	path   string
@@ -42,9 +59,8 @@ func (l *Lexer) run() {
 		ch := l.src[l.i]
 
 		// Newline as EOS when in nlsemi state (normally handled in skipSpacesAndComments).
-		if ch == '\n' {
-			startLine, startCol := l.line, l.col
-			l.advanceNewline()
+		if isLineBreak(ch) {
+			l.advanceLineBreak()
 			if l.nlsemi {
 				l.emitEOS(start, l.i, startLine, startCol)
 			}
@@ -60,13 +76,13 @@ func (l *Lexer) run() {
 			continue
 		}
 		switch ch {
-		case '"':
-			l.lexString('"', StringLit)
-		case '`':
+		case chQuote:
+			l.lexString(chQuote, StringLit)
+		case chBacktick:
 			l.lexRawString()
-		case '\'':
-			l.lexString('\'', RuneLit)
-		case '#':
+		case chSQuote:
+			l.lexString(chSQuote, RuneLit)
+		case chHash:
 			l.lexColor()
 		case '(':
 			l.simple(LParen, 1)
@@ -111,7 +127,7 @@ func (l *Lexer) run() {
 			l.lexEqOp(Percent, PercentEq)
 		case '^':
 			l.lexEqOp(Caret, CaretEq)
-		case '!':
+		case chBang:
 			l.lexEqOp(Bang, Neq)
 		case '~':
 			l.simple(Tilde, 1)
@@ -147,29 +163,25 @@ func (l *Lexer) run() {
 func (l *Lexer) skipSpacesAndComments() (emittedEOS bool) {
 	for l.i < len(l.src) {
 		ch := l.src[l.i]
-		switch ch {
-		case ' ', '\t', '\r':
+		switch {
+		case ch == chSpace || ch == chTab:
 			l.i++
 			l.col++
-		case '\n':
+		case isLineBreak(ch):
 			start := l.i
 			startLine, startCol := l.line, l.col
-			l.advanceNewline()
+			l.advanceLineBreak()
 			if l.nlsemi {
 				l.emitEOS(start, l.i, startLine, startCol)
 				return true
 			}
-		case '/':
-			if l.peek(1) == '/' {
-				l.skipLineComment()
-			} else if l.peek(1) == '*' {
-				l.skipBlockComment()
-				// skipBlockComment may emit EOS for multiline comment in nlsemi mode.
-				if len(l.toks) > 0 && l.toks[len(l.toks)-1].Kind == EOS && !l.nlsemi {
-					return true
-				}
-			} else {
-				return false
+		case ch == chSlash && l.peek(1) == chSlash:
+			l.skipLineComment()
+		case ch == chSlash && l.peek(1) == chStar:
+			l.skipBlockComment()
+			// skipBlockComment may emit EOS for multiline comment in nlsemi mode.
+			if len(l.toks) > 0 && l.toks[len(l.toks)-1].Kind == EOS && !l.nlsemi {
+				return true
 			}
 		default:
 			return false
@@ -179,7 +191,7 @@ func (l *Lexer) skipSpacesAndComments() (emittedEOS bool) {
 }
 
 func (l *Lexer) skipLineComment() {
-	for l.i < len(l.src) && l.src[l.i] != '\n' {
+	for l.i < len(l.src) && !isLineBreak(l.src[l.i]) {
 		l.i++
 		l.col++
 	}
@@ -193,7 +205,7 @@ func (l *Lexer) skipBlockComment() {
 	l.col += 2
 	multiline := false
 	for l.i < len(l.src) {
-		if l.src[l.i] == '*' && l.peek(1) == '/' {
+		if l.src[l.i] == chStar && l.peek(1) == chSlash {
 			l.i += 2
 			l.col += 2
 			if multiline && l.nlsemi {
@@ -201,9 +213,9 @@ func (l *Lexer) skipBlockComment() {
 			}
 			return
 		}
-		if l.src[l.i] == '\n' {
+		if isLineBreak(l.src[l.i]) {
 			multiline = true
-			l.advanceNewline()
+			l.advanceLineBreak()
 		} else {
 			l.i++
 			l.col++
@@ -302,11 +314,11 @@ func (l *Lexer) lexPrefixedInt(start, startLine, startCol int) {
 	valid := func(b byte) bool {
 		switch prefix {
 		case 'b', 'B':
-			return b == '0' || b == '1' || b == '_'
+			return b == '0' || b == '1' || b == chUnderscore
 		case 'o', 'O':
-			return b >= '0' && b <= '7' || b == '_'
+			return (b >= '0' && b <= '7') || b == chUnderscore
 		case 'x', 'X':
-			return isHex(b) || b == '_'
+			return isHex(b) || b == chUnderscore
 		default:
 			return false
 		}
@@ -320,7 +332,7 @@ func (l *Lexer) lexPrefixedInt(start, startLine, startCol int) {
 		if l.peek(0) == '.' {
 			l.i++
 			l.col++
-			for l.i < len(l.src) && (isHex(l.src[l.i]) || l.src[l.i] == '_') {
+			for l.i < len(l.src) && (isHex(l.src[l.i]) || l.src[l.i] == chUnderscore) {
 				l.i++
 				l.col++
 			}
@@ -378,7 +390,7 @@ func (l *Lexer) lexFloatFromDot(start, startLine, startCol int) {
 func (l *Lexer) scanDigits() {
 	for l.i < len(l.src) {
 		b := l.src[l.i]
-		if (b >= '0' && b <= '9') || b == '_' {
+		if (b >= '0' && b <= '9') || b == chUnderscore {
 			l.i++
 			l.col++
 			continue
@@ -394,16 +406,16 @@ func (l *Lexer) lexString(quote byte, kind Kind) {
 	l.col++
 	for l.i < len(l.src) {
 		ch := l.src[l.i]
-		if ch == '\n' {
+		if isLineBreak(ch) {
 			l.errorSpan(l.span(start, l.i, startLine, startCol), "unterminated string literal")
 			return
 		}
-		if ch == '\\' {
+		if ch == chBackslash {
 			l.i++
 			l.col++
 			if l.i < len(l.src) {
-				if l.src[l.i] == '\n' {
-					l.advanceNewline()
+				if isLineBreak(l.src[l.i]) {
+					l.advanceLineBreak()
 				} else {
 					l.i++
 					l.col++
@@ -429,14 +441,14 @@ func (l *Lexer) lexRawString() {
 	l.i++ // `
 	l.col++
 	for l.i < len(l.src) {
-		if l.src[l.i] == '`' {
+		if l.src[l.i] == chBacktick {
 			l.i++
 			l.col++
 			l.emitToken(RawStringLit, start, l.i, startLine, startCol, string(l.src[start:l.i]))
 			return
 		}
-		if l.src[l.i] == '\n' {
-			l.advanceNewline()
+		if isLineBreak(l.src[l.i]) {
+			l.advanceLineBreak()
 		} else {
 			l.i++
 			l.col++
@@ -550,7 +562,7 @@ func (l *Lexer) simple(kind Kind, n int) {
 }
 
 func (l *Lexer) emit(kind Kind, start, end int, text string) {
-	// legacy helper; not used for most tokens
+	// legacy helper; used for EOF
 	l.toks = append(l.toks, Token{Kind: kind, Span: l.span(start, end, l.line, l.col), Text: text})
 	l.nlsemi = kind.EOSCapable()
 }
@@ -569,8 +581,14 @@ func (l *Lexer) span(start, end, startLine, startCol int) contract.Span {
 	return contract.Span{File: l.fileID, Path: l.path, StartByte: start, EndByte: end, StartLine: startLine, StartCol: startCol}
 }
 
-func (l *Lexer) advanceNewline() {
-	l.i++
+func (l *Lexer) advanceLineBreak() {
+	// GRAMMAR §2.1/§2.7: line terminators are normalized for NLSEMI/line tracking.
+	// Handles LF, CRLF, and CR.
+	if l.src[l.i] == chCR && l.peek(1) == chLF {
+		l.i += 2
+	} else {
+		l.i++
+	}
 	l.line++
 	l.col = 1
 }
@@ -578,7 +596,7 @@ func (l *Lexer) advanceNewline() {
 func (l *Lexer) peek(n int) byte {
 	j := l.i + n
 	if j < 0 || j >= len(l.src) {
-		return 0
+		return chNUL
 	}
 	return l.src[j]
 }
@@ -601,12 +619,13 @@ func (l *Lexer) errorSpan(span contract.Span, msg string) {
 func isDigit(b byte) bool { return b >= '0' && b <= '9' }
 func isHex(b byte) bool   { return isDigit(b) || (b >= 'a' && b <= 'f') || (b >= 'A' && b <= 'F') }
 func isIdentStart(b byte) bool {
-	return b == '_' || (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || b >= utf8.RuneSelf
+	return b == chUnderscore || (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || b >= utf8.RuneSelf
 }
 func isIdentContinue(b byte) bool { return isIdentStart(b) || isDigit(b) }
+func isLineBreak(b byte) bool     { return b == chLF || b == chCR }
 
 func isIdentStartRune(r rune) bool {
-	return r == '_' || (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || r >= utf8.RuneSelf
+	return r == chUnderscore || (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || r >= utf8.RuneSelf
 }
 func isIdentContinueRune(r rune) bool { return isIdentStartRune(r) || (r >= '0' && r <= '9') }
 

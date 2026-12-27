@@ -56,3 +56,36 @@ func TestParseFile_VarAndIf(t *testing.T) {
 		t.Fatalf("diags: %+v", res.Diagnostics)
 	}
 }
+
+func TestParseFile_MemberIndexUnaryWhile(t *testing.T) {
+	src := []byte(`graph Main {
+  func F() int {
+    var i int = 0
+    while i < 10 {
+      i = i + 1
+      if i == 5 {
+        break
+      }
+      continue
+    }
+    return -i
+  }
+}`)
+	res := ParseFile(source.File{ID: 1, Path: "main.fcg", Bytes: src})
+	if len(res.Diagnostics) != 0 {
+		t.Fatalf("diags: %+v", res.Diagnostics)
+	}
+}
+
+func TestParseFile_CallMemberIndex(t *testing.T) {
+	src := []byte(`graph Main {
+  func F() {
+    foo.bar(1, 2)
+    arr[0] = 3
+  }
+}`)
+	res := ParseFile(source.File{ID: 1, Path: "main.fcg", Bytes: src})
+	if len(res.Diagnostics) != 0 {
+		t.Fatalf("diags: %+v", res.Diagnostics)
+	}
+}

@@ -127,9 +127,11 @@ func (p *parser) parseVarDecl() ast.Decl {
 		init = p.parseExpr()
 	}
 	p.consumeEOS()
-	end := p.prev().Span
+	end := start
 	if init != nil {
 		end = init.Span()
+	} else {
+		end = typ.Span_
 	}
 	return &ast.VarDecl{Name: name, Type: typ, Init: init, Span_: spanBetween(start, end)}
 }
@@ -170,6 +172,18 @@ func (p *parser) parseStmt() ast.Stmt {
 		return p.parseReturnStmt()
 	case lexer.KwIf:
 		return p.parseIfStmt()
+	case lexer.KwWhile:
+		return p.parseWhileStmt()
+	case lexer.KwBreak:
+		start := p.cur().Span
+		p.next()
+		p.consumeEOS()
+		return &ast.BreakStmt{Span_: start}
+	case lexer.KwContinue:
+		start := p.cur().Span
+		p.next()
+		p.consumeEOS()
+		return &ast.ContinueStmt{Span_: start}
 	case lexer.KwVar:
 		d := p.parseVarDecl()
 		if d == nil {
@@ -232,30 +246,115 @@ func (p *parser) parseIfStmt() ast.Stmt {
 	return &ast.IfStmt{Cond: cond, Then: then, Else: els, Span_: spanBetween(start, end)}
 }
 
+func (p *parser) parseWhileStmt() ast.Stmt {
+	start := p.cur().Span
+	p.expect(lexer.KwWhile)
+	cond := p.parseExpr()
+	body := p.parseBlock()
+	return &ast.WhileStmt{Cond: cond, Body: body, Span_: spanBetween(start, body.Span())}
+}
+
 func (p *parser) parseExpr() ast.Expr { return p.parseBinary(1) }
 
 func (p *parser) parseBinary(minPrec int) ast.Expr {
 	left := p.parseUnary()
 	for {
-		op, prec, ok := binaryOp(p.cur().Kind)
+		op, prec, ok := p.binaryOp()
 		if !ok || prec < minPrec {
 			return left
 		}
-		p.next()
+		p.consumeBinaryOp(op)
 		right := p.parseBinary(prec + 1)
 		left = &ast.BinaryExpr{Op: op, Left: left, Right: right, Span_: spanBetween(left.Span(), right.Span())}
 	}
 }
 
+func (p *parser) binaryOp() (ast.BinaryOp, int, bool) {
+	// Handle shift reassociation: < < and > > are two tokens (GRAMMAR §2.5/§8.1).
+	if p.at(lexer.Lt) && p.peekKind(1) == lexer.Lt && p.isAdjacent(0, 1) {
+		return ast.OpShl, 7, true
+	}
+	if p.at(lexer.Gt) && p.peekKind(1) == lexer.Gt && p.isAdjacent(0, 1) {
+		return ast.OpShr, 7, true
+	}
+	switch p.cur().Kind {
+	case lexer.OrOr:
+		return ast.OpOr, 1, true
+	case lexer.AndAnd:
+		return ast.OpAnd, 2, true
+	case lexer.Eq:
+		return ast.OpEq, 3, true
+	case lexer.Neq:
+		return ast.OpNeq, 3, true
+	case lexer.Lt:
+		return ast.OpLt, 3, true
+	case lexer.Lte:
+		return ast.OpLte, 3, true
+	case lexer.Gt:
+		return ast.OpGt, 3, true
+	case lexer.Gte:
+		return ast.OpGte, 3, true
+	case lexer.Pipe:
+		return ast.OpBitOr, 4, true
+	case lexer.Caret:
+		return ast.OpBitXor, 5, true
+	case lexer.Amp:
+		return ast.OpBitAnd, 6, true
+	case lexer.Plus:
+		return ast.OpAdd, 8, true
+	case lexer.Minus:
+		return ast.OpSub, 8, true
+	case lexer.Star:
+		return ast.OpMul, 9, true
+	case lexer.Slash:
+		return ast.OpDiv, 9, true
+	case lexer.Percent:
+		return ast.OpMod, 9, true
+	default:
+		return 0, 0, false
+	}
+}
+
+func (p *parser) consumeBinaryOp(op ast.BinaryOp) {
+	// shift ops consume two adjacent tokens
+	if op == ast.OpShl || op == ast.OpShr {
+		p.next()
+		p.next()
+		return
+	}
+	p.next()
+}
+
 func (p *parser) parseUnary() ast.Expr {
-	// minimal: no unary yet
+	switch p.cur().Kind {
+	case lexer.Minus:
+		start := p.cur().Span
+		p.next()
+		v := p.parseUnary()
+		return &ast.UnaryExpr{Op: ast.OpNeg, Value: v, Span_: spanBetween(start, v.Span())}
+	case lexer.Bang:
+		start := p.cur().Span
+		p.next()
+		v := p.parseUnary()
+		return &ast.UnaryExpr{Op: ast.OpNot, Value: v, Span_: spanBetween(start, v.Span())}
+	case lexer.Tilde:
+		start := p.cur().Span
+		p.next()
+		v := p.parseUnary()
+		return &ast.UnaryExpr{Op: ast.OpBitNot, Value: v, Span_: spanBetween(start, v.Span())}
+	case lexer.Plus:
+		// unary plus: parse and ignore for now
+		p.next()
+		return p.parseUnary()
+	}
 	return p.parsePostfix()
 }
 
 func (p *parser) parsePostfix() ast.Expr {
 	expr := p.parsePrimary()
 	for {
-		if p.at(lexer.LParen) {
+		switch {
+		case p.at(lexer.LParen):
 			p.next()
 			var args []ast.Expr
 			for !p.at(lexer.EOF) && !p.at(lexer.RParen) {
@@ -268,16 +367,25 @@ func (p *parser) parsePostfix() ast.Expr {
 			}
 			end := p.expect(lexer.RParen)
 			expr = &ast.CallExpr{Callee: expr, Args: args, Span_: spanBetween(expr.Span(), end)}
-			continue
+		case p.at(lexer.Dot):
+			p.next()
+			name := p.expectIdent("member name")
+			expr = &ast.MemberExpr{Object: expr, Name: name, Span_: spanBetween(expr.Span(), p.prev().Span)}
+		case p.at(lexer.LBracket):
+			p.next()
+			idx := p.parseExpr()
+			end := p.expect(lexer.RBracket)
+			expr = &ast.IndexExpr{Object: expr, Index: idx, Span_: spanBetween(expr.Span(), end)}
+		default:
+			return expr
 		}
-		return expr
 	}
 }
 
 func (p *parser) parsePrimary() ast.Expr {
 	tok := p.cur()
 	switch tok.Kind {
-	case lexer.Ident:
+	case lexer.Ident, lexer.KwThisEntity, lexer.KwGlobalEntity:
 		p.next()
 		return &ast.IdentExpr{Name: tok.Text, Span_: tok.Span}
 	case lexer.IntLit:
@@ -304,39 +412,6 @@ func (p *parser) parsePrimary() ast.Expr {
 		p.err("frontend.parse.expected_expr", fmt.Sprintf("expected expression, got %v", tok.Kind))
 		p.next()
 		return &ast.LiteralExpr{Kind: ast.LitNil, Text: "nil", Span_: tok.Span}
-	}
-}
-
-func binaryOp(k lexer.Kind) (ast.BinaryOp, int, bool) {
-	switch k {
-	case lexer.OrOr:
-		return ast.OpOr, 1, true
-	case lexer.AndAnd:
-		return ast.OpAnd, 2, true
-	case lexer.Eq:
-		return ast.OpEq, 3, true
-	case lexer.Neq:
-		return ast.OpNeq, 3, true
-	case lexer.Lt:
-		return ast.OpLt, 3, true
-	case lexer.Lte:
-		return ast.OpLte, 3, true
-	case lexer.Gt:
-		return ast.OpGt, 3, true
-	case lexer.Gte:
-		return ast.OpGte, 3, true
-	case lexer.Plus:
-		return ast.OpAdd, 4, true
-	case lexer.Minus:
-		return ast.OpSub, 4, true
-	case lexer.Star:
-		return ast.OpMul, 5, true
-	case lexer.Slash:
-		return ast.OpDiv, 5, true
-	case lexer.Percent:
-		return ast.OpMod, 5, true
-	default:
-		return 0, 0, false
 	}
 }
 
@@ -370,14 +445,22 @@ func (p *parser) expect(k lexer.Kind) contract.Span {
 }
 func (p *parser) expectIdent(what string) string {
 	t := p.cur()
-	if t.Kind == lexer.Ident {
+	if t.Kind == lexer.Ident || isNameKeyword(t.Kind) {
 		p.next()
 		return t.Text
 	}
-	// allow some keyword-as-ident in non-reserved positions later; keep strict for now
 	p.err("frontend.parse.expected_ident", "expected "+what)
 	p.next()
 	return ""
+}
+func isNameKeyword(k lexer.Kind) bool {
+	// Conservative: allow type/value keywords as names in some positions (GRAMMAR §2.4 note).
+	switch k {
+	case lexer.KwType, lexer.KwColor, lexer.KwList, lexer.KwMap, lexer.KwEntity, lexer.KwInt, lexer.KwInt64, lexer.KwFloat, lexer.KwBool, lexer.KwString, lexer.KwObject, lexer.KwVector2, lexer.KwVector3, lexer.KwQuaternion, lexer.KwLocString:
+		return true
+	default:
+		return false
+	}
 }
 func (p *parser) consumeEOS() {
 	if p.at(lexer.EOS) {
@@ -388,6 +471,18 @@ func (p *parser) skipEOS() {
 	for p.at(lexer.EOS) {
 		p.next()
 	}
+}
+func (p *parser) peekKind(n int) lexer.Kind {
+	j := p.i + n
+	if j >= len(p.toks) {
+		return lexer.EOF
+	}
+	return p.toks[j].Kind
+}
+func (p *parser) isAdjacent(a, b int) bool {
+	ta := p.toks[p.i+a]
+	tb := p.toks[p.i+b]
+	return ta.Span.EndByte == tb.Span.StartByte && ta.Span.StartLine == tb.Span.StartLine
 }
 func (p *parser) err(rule contract.RuleID, msg string) {
 	p.local = append(p.local, contract.Diagnostic{Rule: rule, Severity: contract.SeverityError, Phase: contract.PhaseFrontend, Span: p.cur().Span, Message: msg})

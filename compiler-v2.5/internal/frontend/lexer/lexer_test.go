@@ -120,3 +120,27 @@ func TestLex_Span(t *testing.T) {
 		t.Fatalf("cd span=%+v", cd.Span)
 	}
 }
+
+func TestLex_LineBreaks_CRLF_CR(t *testing.T) {
+	cases := []struct{ name, src string }{
+		{"lf", "return\nx\n"},
+		{"crlf", "return\r\nx\r\n"},
+		{"cr", "return\rx\r"},
+	}
+	for _, tc := range cases {
+		toks, diags := Lex(1, tc.name+".fcg", []byte(tc.src))
+		if len(diags) != 0 {
+			t.Fatalf("%s diags: %+v", tc.name, diags)
+		}
+		got := kinds(toks)
+		want := []Kind{KwReturn, EOS, Ident, EOS, EOF}
+		if len(got) != len(want) {
+			t.Fatalf("%s got=%v want=%v", tc.name, got, want)
+		}
+		for i := range want {
+			if got[i] != want[i] {
+				t.Fatalf("%s i=%d got=%v want=%v all=%v", tc.name, i, got[i], want[i], got)
+			}
+		}
+	}
+}

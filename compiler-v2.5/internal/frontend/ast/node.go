@@ -135,6 +135,28 @@ func (s *IfStmt) Span() contract.Span { return s.Span_ }
 func (*IfStmt) node()                 {}
 func (*IfStmt) stmt()                 {}
 
+type WhileStmt struct {
+	Cond  Expr
+	Body  *BlockStmt
+	Span_ contract.Span
+}
+
+func (s *WhileStmt) Span() contract.Span { return s.Span_ }
+func (*WhileStmt) node()                 {}
+func (*WhileStmt) stmt()                 {}
+
+type BreakStmt struct{ Span_ contract.Span }
+
+func (s *BreakStmt) Span() contract.Span { return s.Span_ }
+func (*BreakStmt) node()                 {}
+func (*BreakStmt) stmt()                 {}
+
+type ContinueStmt struct{ Span_ contract.Span }
+
+func (s *ContinueStmt) Span() contract.Span { return s.Span_ }
+func (*ContinueStmt) node()                 {}
+func (*ContinueStmt) stmt()                 {}
+
 type IdentExpr struct {
 	Name  string
 	Span_ contract.Span
@@ -174,6 +196,44 @@ func (e *CallExpr) Span() contract.Span { return e.Span_ }
 func (*CallExpr) node()                 {}
 func (*CallExpr) expr()                 {}
 
+type MemberExpr struct {
+	Object Expr
+	Name   string
+	Span_  contract.Span
+}
+
+func (e *MemberExpr) Span() contract.Span { return e.Span_ }
+func (*MemberExpr) node()                 {}
+func (*MemberExpr) expr()                 {}
+
+type IndexExpr struct {
+	Object Expr
+	Index  Expr
+	Span_  contract.Span
+}
+
+func (e *IndexExpr) Span() contract.Span { return e.Span_ }
+func (*IndexExpr) node()                 {}
+func (*IndexExpr) expr()                 {}
+
+type UnaryOp uint8
+
+const (
+	OpNeg UnaryOp = iota + 1
+	OpNot
+	OpBitNot
+)
+
+type UnaryExpr struct {
+	Op    UnaryOp
+	Value Expr
+	Span_ contract.Span
+}
+
+func (e *UnaryExpr) Span() contract.Span { return e.Span_ }
+func (*UnaryExpr) node()                 {}
+func (*UnaryExpr) expr()                 {}
+
 type BinaryOp uint8
 
 const (
@@ -190,7 +250,11 @@ const (
 	OpGte
 	OpAnd
 	OpOr
-	OpAssign
+	OpBitAnd
+	OpBitOr
+	OpBitXor
+	OpShl
+	OpShr
 )
 
 type BinaryExpr struct {
