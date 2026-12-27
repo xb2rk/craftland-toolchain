@@ -1,6 +1,8 @@
 package parity
 
 import (
+	"bytes"
+	"encoding/base64"
 	"encoding/binary"
 	"encoding/hex"
 	"fmt"
@@ -8,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"craftland/compiler-v2/contract"
 	"craftland/compiler-v2/dialect"
 	"craftland/compiler-v2/wire"
 )
@@ -17,8 +20,9 @@ import (
 // run the identical procedure over identical sorted structure, so
 // equal topologies produce equal label sequences.
 type relabeler struct {
-	next map[dialect.IDSpace]int
-	ids  map[dialect.IDSpace]map[uint64]string
+	lookup *dialect.Lookup
+	next   map[dialect.IDSpace]int
+	ids    map[dialect.IDSpace]map[uint64]string
 	// placeholder renders IDs without recording them; used to sort
 	// unordered occurrences structurally before real label assignment
 	// (raw first-occurrence order would leak side-specific ordering
@@ -26,16 +30,34 @@ type relabeler struct {
 	placeholder bool
 }
 
-func newRelabeler() *relabeler {
+func newRelabeler(lookup *dialect.Lookup) *relabeler {
 	return &relabeler{
-		next: map[dialect.IDSpace]int{},
-		ids:  map[dialect.IDSpace]map[uint64]string{},
+		lookup: lookup,
+		next:   map[dialect.IDSpace]int{},
+		ids:    map[dialect.IDSpace]map[uint64]string{},
 	}
+}
+
+// pinnedCarrierLabel renders a descriptor-pinned carrier ID by its
+// pinned identity. Pinned carriers are generation constants, not
+// allocated symbols: both sides must agree on them by name, and an
+// alias declaration reusing the ID candidate-side must not rename it.
+func (r *relabeler) pinnedCarrierLabel(space dialect.IDSpace, v uint64) (string, bool) {
+	if space != dialect.IDSpaceType || r.lookup == nil {
+		return "", false
+	}
+	if cs, ok := r.lookup.CarrierByID(contract.CarrierID(v)); ok {
+		return "type@" + cs.Name, true
+	}
+	return "", false
 }
 
 func (r *relabeler) id(space dialect.IDSpace, v uint64) string {
 	if r.placeholder {
 		return string(space) + "#?"
+	}
+	if label, pinned := r.pinnedCarrierLabel(space, v); pinned {
+		return label
 	}
 	m := r.ids[space]
 	if m == nil {
@@ -62,6 +84,9 @@ func (r *relabeler) nameHint(space dialect.IDSpace, raw uint64, label string) {
 	if r.placeholder {
 		return
 	}
+	if _, pinned := r.pinnedCarrierLabel(space, raw); pinned {
+		return
+	}
 	m := r.ids[space]
 	if m == nil {
 		m = map[uint64]string{}
@@ -82,7 +107,7 @@ type canonicalizer struct {
 // Bundle comparison shares one relabeler across files; see
 // CompareBundles.
 func CanonicalMessage(data []byte, schema string, lookup *dialect.Lookup) (string, error) {
-	c := &canonicalizer{lookup: lookup, rel: newRelabeler()}
+	c := &canonicalizer{lookup: lookup, rel: newRelabeler(lookup)}
 	return c.message(data, schema, 0)
 }
 
@@ -148,9 +173,9 @@ func (c *canonicalizer) renderOccurrences(occs []wire.RawField, schema string, n
 		}
 		return rendered, nil
 	}
-	ph := &canonicalizer{lookup: c.lookup, rel: &relabeler{
-		next: map[dialect.IDSpace]int{}, ids: map[dialect.IDSpace]map[uint64]string{}, placeholder: true,
-	}}
+	phRel := newRelabeler(c.lookup)
+	phRel.placeholder = true
+	ph := &canonicalizer{lookup: c.lookup, rel: phRel}
 	keys := make([]string, len(occs))
 	for i, f := range occs {
 		r, err := ph.occurrence(f, schema, no, depth)
@@ -260,7 +285,7 @@ func (c *canonicalizer) occurrence(f wire.RawField, schema string, no uint32, de
 		if schema == "Assembly" && no == 5 {
 			s = normPath(s)
 		} else {
-			s = normSpan(s)
+			s = normGraphID(normSpan(s))
 		}
 		return "s" + strconv.Quote(s), nil
 	case "message":
@@ -334,6 +359,28 @@ func distinctEventRules(occs []wire.RawField) bool {
 // normSpan reduces a source-span string ("<dir>/Assets/<file>.fcg:
 // line:col" on the stock side, "./Assets/..." candidate-side) to its
 // logical "./Assets/..." form. Non-span strings are returned intact.
+// normGraphID reduces a stock GraphID string (base64 of
+// prefixBytes || path, optionally behind a ": " param prefix) to
+// "gid:<logical path>". Stock embeds the absolute -i directory;
+// the candidate embeds the display path. Strings that are not
+// clean base64 around an /Assets/ path pass through unchanged.
+func normGraphID(s string) string {
+	prefix, rest := "", s
+	if strings.HasPrefix(rest, ": ") {
+		prefix, rest = ": ", rest[2:]
+	}
+	decoded, err := base64.StdEncoding.DecodeString(rest)
+	if err != nil || base64.StdEncoding.EncodeToString(decoded) != rest {
+		return s
+	}
+	decoded = bytes.ReplaceAll(decoded, []byte("\\"), []byte("/"))
+	i := bytes.Index(decoded, []byte("/Assets/"))
+	if i < 0 {
+		return s
+	}
+	return prefix + "gid:./Assets/" + string(decoded[i+len("/Assets/"):])
+}
+
 func normSpan(s string) string {
 	if strings.HasPrefix(s, "Assets/") {
 		if isSpanRest(s[len("Assets/"):]) {

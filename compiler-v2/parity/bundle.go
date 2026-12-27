@@ -58,7 +58,7 @@ type bundleSide struct {
 func logicalFiles(b Bundle, lookup *dialect.Lookup) (*bundleSide, error) {
 	side := &bundleSide{
 		files: map[string]logicalFile{},
-		canon: &canonicalizer{lookup: lookup, rel: newRelabeler()},
+		canon: &canonicalizer{lookup: lookup, rel: newRelabeler(lookup)},
 	}
 	if data, ok := b["ScriptManifest.json"]; ok {
 		var m manifestMirror
@@ -223,6 +223,11 @@ func normalizeManifest(m *manifestMirror, rel *relabeler) string {
 	graphPath := func(id string) string {
 		if p, ok := m.GraphID2Path[id]; ok {
 			return normPath(p)
+		}
+		// ScriptDepend targets include headers, which are not keys
+		// of GraphID2Path; decode the embedded path from the ID.
+		if n := normGraphID(id); n != id {
+			return strings.TrimPrefix(n, "gid:")
 		}
 		return "raw:" + id
 	}

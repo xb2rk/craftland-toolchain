@@ -1,6 +1,8 @@
 package parity_test
 
 import (
+	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -284,6 +286,77 @@ func TestCompareBundlesAlignsByManifest(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("module difference produced no manifest diff: %+v", diffs)
+	}
+}
+
+// graphIDOf replicates the stock GraphID derivation
+// (base64(prefixBytes || path)) without importing emit.
+func graphIDOf(t *testing.T, lk *dialect.Lookup, path string) string {
+	t.Helper()
+	prefix, err := hex.DecodeString(lk.ABI().GraphIDPrefixHex)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return base64.StdEncoding.EncodeToString(append(prefix, path...))
+}
+
+func strVarValueMsg(t *testing.T, lk *dialect.Lookup, s string) contract.WireMessage {
+	t.Helper()
+	return contract.WireMessage{Schema: schemaID(t, lk, "VarValue"), Fields: []contract.Field{
+		{No: fieldNo(t, lk, "VarValue", "StringValue"), Value: contract.StrVal(s)},
+	}}
+}
+
+// Graph-ID strings embedded in params (": "+graphID) embed the
+// invocation directory on the stock side and the display path on the
+// candidate side; canonical rendering must reduce both to the
+// logical path.
+func TestCanonicalNormalizesEmbeddedGraphIDs(t *testing.T) {
+	lk := testLookup(t)
+	callerWithParam := func(param string) []byte {
+		op, ok := lk.OpcodeByName(dialect.OpInvokeGraphFunc)
+		if !ok {
+			t.Fatal("OpInvokeGraphFunc missing")
+		}
+		msg := contract.WireMessage{Schema: schemaID(t, lk, "FuncCaller"), Fields: []contract.Field{
+			{No: fieldNo(t, lk, "FuncCaller", "ID"), Value: contract.StrVal("./Assets/G.fcg:3:1")},
+			{No: fieldNo(t, lk, "FuncCaller", "Name"), Value: contract.StrVal("Invoke Peer")},
+			{No: fieldNo(t, lk, "FuncCaller", "Type"), Value: contract.IntVal(int64(op.Code))},
+			{No: fieldNo(t, lk, "FuncCaller", "Params"), Value: contract.MsgVal(strVarValueMsg(t, lk, param))},
+		}}
+		inner, err := wire.Encode(msg, lk)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return inner
+	}
+	stockParam := ": " + graphIDOf(t, lk, "C:\\tmp\\stage123\\Assets\\Lib.fcg")
+	candParam := ": " + graphIDOf(t, lk, "./Assets/Lib.fcg")
+	stock, err := parity.CanonicalMessage(callerWithParam(stockParam), "FuncCaller", lk)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cand, err := parity.CanonicalMessage(callerWithParam(candParam), "FuncCaller", lk)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stock != cand {
+		t.Fatalf("embedded graph IDs not normalized:\nstock=%s\ncand=%s", stock, cand)
+	}
+}
+
+// Pinned carrier IDs (descriptor carriers such as int=3) must render
+// by their pinned identity on both sides, never by a name hint from
+// an alias declaration that reuses the carrier ID candidate-side.
+func TestCanonicalPinnedCarrierLabels(t *testing.T) {
+	lk := testLookup(t)
+	vars := []varSpec{{"./Assets/G.fcg:1:1", "A", 3}}
+	rendered, err := parity.CanonicalMessage(graphInner(t, lk, "g", "G", vars), "Graph", lk)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(rendered, "type@int") {
+		t.Fatalf("pinned int ID not rendered by carrier name: %s", rendered)
 	}
 }
 
