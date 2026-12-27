@@ -32,6 +32,8 @@ const (
 	RuleSourcePath               RuleID = "source.path"
 	RuleToolchainLoad            RuleID = "toolchain.load"
 	RuleDialectLookup            RuleID = "dialect.lookup"
+	RuleFrontendLexError         RuleID = "frontend.lex.error"
+	RuleFrontendParseError       RuleID = "frontend.parse.error"
 )
 
 // Diagnostic is a typed compile diagnostic. No string parsing is required by callers.

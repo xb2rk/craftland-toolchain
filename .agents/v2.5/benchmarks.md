@@ -56,4 +56,26 @@ go test ./internal/frontend/lexer -run FuzzLex -fuzz FuzzLex -fuzztime=2s
 ```
 Result: `PASS`, 203455 execs (2s), no panic.
 
-- Next comparable baselines: toolchain load, parser, full compile on same corpus.
+## P4 parser baseline (2026-12-27, rebuild)
+
+Command:
+```bash
+go test ./internal/frontend/parser -run '^$' -bench BenchmarkParseFile -benchmem -count=1
+```
+
+Result:
+```text
+BenchmarkParseFile-16    	   60096	     20478 ns/op	   16328 B/op	      73 allocs/op
+```
+
+Fuzz smoke:
+```bash
+go test ./internal/frontend/parser -run FuzzParse -fuzz FuzzParse -fuzztime=3s
+```
+Result: `PASS`, 150048 execs (3s), no panic.
+
+- Bench input: import + graph with field, func, for-clause, if/return.
+  Includes lexing. No V1 parser baseline recorded on the same input yet;
+  record one before claiming parser optimizations.
+
+- Next comparable baselines: toolchain load, full compile on same corpus.

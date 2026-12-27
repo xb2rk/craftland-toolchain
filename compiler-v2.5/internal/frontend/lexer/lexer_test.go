@@ -121,6 +121,37 @@ func TestLex_Span(t *testing.T) {
 	}
 }
 
+func TestLex_EOSCapableSet(t *testing.T) {
+	// V1 MODE1-after set (GRAMMAR §2.7): newline right after `func`
+	// inserts no EOS; after `>` it does (V1 asymmetry, `<` does not).
+	cases := []struct {
+		name string
+		src  string
+		want []Kind
+	}{
+		{"func_no_eos", "func\nF", []Kind{KwFunc, Ident, EOF}},
+		{"gt_eos", "a >\nb", []Kind{Ident, Gt, EOS, Ident, EOF}},
+		{"lt_no_eos", "a <\nb", []Kind{Ident, Lt, Ident, EOF}},
+		{"int_kw_eos", "x int\ny", []Kind{Ident, KwInt, EOS, Ident, EOF}},
+		{"nbsp_ff_ws", "a b\fc", []Kind{Ident, Ident, Ident, EOF}},
+	}
+	for _, tc := range cases {
+		toks, diags := Lex(1, tc.name+".fcg", []byte(tc.src))
+		if len(diags) != 0 {
+			t.Fatalf("%s diags: %+v", tc.name, diags)
+		}
+		got := kinds(toks)
+		if len(got) != len(tc.want) {
+			t.Fatalf("%s got=%v want=%v", tc.name, got, tc.want)
+		}
+		for i := range tc.want {
+			if got[i] != tc.want[i] {
+				t.Fatalf("%s i=%d got=%v want=%v all=%v", tc.name, i, got[i], tc.want[i], got)
+			}
+		}
+	}
+}
+
 func TestLex_LineBreaks_CRLF_CR(t *testing.T) {
 	cases := []struct{ name, src string }{
 		{"lf", "return\nx\n"},

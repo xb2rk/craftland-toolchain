@@ -136,6 +136,245 @@ type Token struct {
 	Text string
 }
 
+// String returns the canonical spelling of a token kind for diagnostics.
+func (k Kind) String() string {
+	switch k {
+	case Invalid:
+		return "invalid"
+	case EOF:
+		return "EOF"
+	case EOS:
+		return "EOS"
+	case Ident:
+		return "identifier"
+	case IntLit:
+		return "integer"
+	case FloatLit:
+		return "float"
+	case ImagLit:
+		return "imaginary"
+	case StringLit:
+		return "string"
+	case RawStringLit:
+		return "raw string"
+	case RuneLit:
+		return "rune"
+	case ColorLit:
+		return "color"
+	case BoolLit:
+		return "bool"
+	case NilLit:
+		return "nil"
+	case KwDefine:
+		return "define"
+	case KwAlias:
+		return "alias"
+	case KwEnum:
+		return "enum"
+	case KwTuple:
+		return "tuple"
+	case KwAbstract:
+		return "abstract"
+	case KwComponent:
+		return "component"
+	case KwStruct:
+		return "struct"
+	case KwExport:
+		return "export"
+	case KwPartial:
+		return "partial"
+	case KwReadonly:
+		return "readonly"
+	case KwAccept:
+		return "accept"
+	case KwBridging:
+		return "bridging"
+	case KwCombine:
+		return "combine"
+	case KwDeclare:
+		return "declare"
+	case KwElement:
+		return "element"
+	case KwImport:
+		return "import"
+	case KwFrom:
+		return "from"
+	case KwStatic:
+		return "static"
+	case KwGraph:
+		return "graph"
+	case KwBind:
+		return "bind"
+	case KwEvent:
+		return "event"
+	case KwFunc:
+		return "func"
+	case KwStart:
+		return "start"
+	case KwWait:
+		return "wait"
+	case KwAsync:
+		return "async"
+	case KwIf:
+		return "if"
+	case KwElse:
+		return "else"
+	case KwFor:
+		return "for"
+	case KwIn:
+		return "in"
+	case KwWhile:
+		return "while"
+	case KwBreak:
+		return "break"
+	case KwContinue:
+		return "continue"
+	case KwReturn:
+		return "return"
+	case KwSwitch:
+		return "switch"
+	case KwCase:
+		return "case"
+	case KwDefault:
+		return "default"
+	case KwVar:
+		return "var"
+	case KwAs:
+		return "as"
+	case KwThisEntity:
+		return "thisEntity"
+	case KwGlobalEntity:
+		return "globalEntity"
+	case KwOut:
+		return "out"
+	case KwTypeof:
+		return "typeof"
+	case KwObject:
+		return "object"
+	case KwType:
+		return "Type"
+	case KwBool:
+		return "bool"
+	case KwInt:
+		return "int"
+	case KwInt64:
+		return "int64"
+	case KwFloat:
+		return "float"
+	case KwString:
+		return "string"
+	case KwColor:
+		return "Color"
+	case KwVector2:
+		return "Vector2"
+	case KwVector3:
+		return "Vector3"
+	case KwQuaternion:
+		return "Quaternion"
+	case KwList:
+		return "List"
+	case KwMap:
+		return "Map"
+	case KwLocString:
+		return "LocString"
+	case KwEntity:
+		return "entity"
+	case KwTrue:
+		return "true"
+	case KwFalse:
+		return "false"
+	case KwNil:
+		return "nil"
+	case LParen:
+		return "("
+	case RParen:
+		return ")"
+	case LBrace:
+		return "{"
+	case RBrace:
+		return "}"
+	case LBracket:
+		return "["
+	case RBracket:
+		return "]"
+	case Comma:
+		return ","
+	case Semi:
+		return ";"
+	case Colon:
+		return ":"
+	case Dot:
+		return "."
+	case Hash:
+		return "#"
+	case Assign:
+		return "="
+	case Define:
+		return ":="
+	case Eq:
+		return "=="
+	case Neq:
+		return "!="
+	case Lt:
+		return "<"
+	case Lte:
+		return "<="
+	case Gt:
+		return ">"
+	case Gte:
+		return ">="
+	case Plus:
+		return "+"
+	case Minus:
+		return "-"
+	case Star:
+		return "*"
+	case Slash:
+		return "/"
+	case Percent:
+		return "%"
+	case Amp:
+		return "&"
+	case Pipe:
+		return "|"
+	case Caret:
+		return "^"
+	case Bang:
+		return "!"
+	case Tilde:
+		return "~"
+	case AndAnd:
+		return "&&"
+	case OrOr:
+		return "||"
+	case PlusPlus:
+		return "++"
+	case MinusMinus:
+		return "--"
+	case PlusEq:
+		return "+="
+	case MinusEq:
+		return "-="
+	case StarEq:
+		return "*="
+	case SlashEq:
+		return "/="
+	case PercentEq:
+		return "%="
+	case AmpEq:
+		return "&="
+	case CaretEq:
+		return "^="
+	case PipeEq:
+		return "|="
+	case ShlEq:
+		return "<<="
+	case ShrEq:
+		return ">>="
+	}
+	return "unknown token"
+}
+
 func (k Kind) IsKeyword() bool { return k >= KwDefine && k <= KwNil }
 
 func (k Kind) IsLiteral() bool {
@@ -147,18 +386,23 @@ func (k Kind) IsLiteral() bool {
 	}
 }
 
-// EOSCapable reports whether a token can trigger NLSEMI insertion before a newline
-// (GRAMMAR §2.7).
+// EOSCapable reports whether emitting this token arms NLSEMI insertion
+// before a following line terminator (GRAMMAR §2.7). The set mirrors the
+// V1 hand lexer's MODE1-after table (lexer_hand.go mode1After): break,
+// continue, return, thisEntity/globalEntity, the type/value keywords,
+// identifiers, literals, `)`, `]`, `}`, `++`, `--`, and `>` (the V1
+// asymmetry: `<` does not arm, `>` does). Other keywords and operators
+// do not arm, so a newline after them is plain whitespace.
 func (k Kind) EOSCapable() bool {
 	if k == Ident || k.IsLiteral() {
 		return true
 	}
 	switch k {
-	case RParen, RBracket, RBrace, PlusPlus, MinusMinus, KwBreak, KwContinue, KwReturn:
-		return true
-	}
-	// Type/value keywords are EOS-capable per GRAMMAR §2.7 ("or a type/value keyword").
-	if k.IsKeyword() {
+	case RParen, RBracket, RBrace, PlusPlus, MinusMinus, Gt,
+		KwBreak, KwContinue, KwReturn, KwThisEntity, KwGlobalEntity,
+		KwObject, KwType, KwBool, KwInt, KwInt64, KwFloat, KwString,
+		KwColor, KwVector2, KwVector3, KwQuaternion, KwList, KwMap,
+		KwLocString, KwEntity:
 		return true
 	}
 	return false

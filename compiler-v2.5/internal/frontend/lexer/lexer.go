@@ -2,6 +2,7 @@ package lexer
 
 import (
 	"fmt"
+	"unicode"
 	"unicode/utf8"
 
 	"craftland/compiler-v2.5/internal/contract"
@@ -22,7 +23,12 @@ const (
 	chBackslash  = '\\'
 	chBacktick   = '`'
 	chUnderscore = '_'
+	chFormFeed   = '\f'
 )
+
+// nbsp is the UTF-8 encoding of U+00A0 NO-BREAK SPACE, a whitespace
+// character per GRAMMAR §2.1 (it is not a line break).
+var nbsp = []byte{0xC2, 0xA0}
 
 type Lexer struct {
 	fileID contract.FileID
@@ -164,8 +170,11 @@ func (l *Lexer) skipSpacesAndComments() (emittedEOS bool) {
 	for l.i < len(l.src) {
 		ch := l.src[l.i]
 		switch {
-		case ch == chSpace || ch == chTab:
+		case ch == chSpace || ch == chTab || ch == chFormFeed:
 			l.i++
+			l.col++
+		case ch == nbsp[0] && l.peek(1) == nbsp[1]:
+			l.i += 2
 			l.col++
 		case isLineBreak(ch):
 			start := l.i
@@ -613,21 +622,25 @@ func (l *Lexer) errorf(start, startLine, startCol int, msg string) {
 }
 
 func (l *Lexer) errorSpan(span contract.Span, msg string) {
-	l.diags = append(l.diags, contract.Diagnostic{Rule: "frontend.lex.error", Severity: contract.SeverityError, Phase: contract.PhaseFrontend, Span: span, Message: msg})
+	l.diags = append(l.diags, contract.Diagnostic{Rule: contract.RuleFrontendLexError, Severity: contract.SeverityError, Phase: contract.PhaseFrontend, Span: span, Message: msg})
 }
 
 func isDigit(b byte) bool { return b >= '0' && b <= '9' }
 func isHex(b byte) bool   { return isDigit(b) || (b >= 'a' && b <= 'f') || (b >= 'A' && b <= 'F') }
+
+// isIdentStart is the ASCII fast path only; bytes >= utf8.RuneSelf are
+// dispatched through the rune path in run() so NBSP and other symbols
+// are never swallowed as identifier parts (V1 unicode.IsLetter rule).
 func isIdentStart(b byte) bool {
-	return b == chUnderscore || (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || b >= utf8.RuneSelf
+	return b == chUnderscore || (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z')
 }
 func isIdentContinue(b byte) bool { return isIdentStart(b) || isDigit(b) }
 func isLineBreak(b byte) bool     { return b == chLF || b == chCR }
 
-func isIdentStartRune(r rune) bool {
-	return r == chUnderscore || (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || r >= utf8.RuneSelf
+func isIdentStartRune(r rune) bool { return r == chUnderscore || unicode.IsLetter(r) }
+func isIdentContinueRune(r rune) bool {
+	return r == chUnderscore || unicode.IsLetter(r) || unicode.IsDigit(r)
 }
-func isIdentContinueRune(r rune) bool { return isIdentStartRune(r) || (r >= '0' && r <= '9') }
 
 var keywords = map[string]Kind{
 	"define": KwDefine, "alias": KwAlias, "enum": KwEnum, "tuple": KwTuple, "abstract": KwAbstract, "component": KwComponent,

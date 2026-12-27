@@ -7,85 +7,161 @@ import (
 	"craftland/compiler-v2.5/internal/source"
 )
 
-func TestParseFile_MinimalGraph(t *testing.T) {
-	src := []byte(`graph Main {
-  func Add(a int, b int) int {
-    return a + b
-  }
-}`)
-	res := ParseFile(source.File{ID: 1, Path: "main.fcg", Bytes: src})
+// GRAMMAR §14.3: every §13 rule exercised below traces to a GRAMMAR.md
+// section noted in the case name. Valid inputs must parse with zero
+// diagnostics; invalid inputs must produce at least one diagnostic
+// (never a panic, never silent acceptance).
+
+func mustParse(t *testing.T, name, src string) *ast.File {
+	t.Helper()
+	res := ParseFile(source.File{ID: 1, Path: name + ".fcg", Bytes: []byte(src)})
 	if len(res.Diagnostics) != 0 {
-		t.Fatalf("diags: %+v", res.Diagnostics)
+		t.Fatalf("%s: diags: %+v", name, res.Diagnostics)
 	}
-	if len(res.File.Decls) != 1 {
-		t.Fatalf("decls=%d", len(res.File.Decls))
+	if res.File == nil {
+		t.Fatalf("%s: nil file", name)
 	}
-	g, ok := res.File.Decls[0].(*ast.GraphDecl)
-	if !ok || g.Name != "Main" {
-		t.Fatalf("graph=%T %+v", res.File.Decls[0], res.File.Decls[0])
+	return res.File
+}
+
+func mustFail(t *testing.T, name, src string) {
+	t.Helper()
+	res := ParseFile(source.File{ID: 1, Path: name + ".fcg", Bytes: []byte(src)})
+	if len(res.Diagnostics) == 0 {
+		t.Fatalf("%s: expected diagnostics, got none (file=%+v)", name, res.File)
 	}
-	if len(g.Body) != 1 {
-		t.Fatalf("body=%d", len(g.Body))
+}
+
+func graphFunc(t *testing.T, f *ast.File, graphIdx, bodyIdx int) *ast.FuncDecl {
+	t.Helper()
+	if f.Graph == nil {
+		t.Fatalf("expected graph file, kind=%v", f.Kind)
 	}
-	fn, ok := g.Body[0].(*ast.FuncDecl)
-	if !ok || fn.Name != "Add" || len(fn.Params) != 2 {
-		t.Fatalf("fn=%T %+v", g.Body[0], g.Body[0])
+	fn, ok := f.Graph.Body[bodyIdx].(*ast.FuncDecl)
+	if !ok {
+		t.Fatalf("body[%d] is %T, want *ast.FuncDecl", bodyIdx, f.Graph.Body[bodyIdx])
 	}
-	ret, ok := fn.Body.Stmts[0].(*ast.ReturnStmt)
-	if !ok || ret.Value == nil {
-		t.Fatalf("ret=%T %+v", fn.Body.Stmts[0], fn.Body.Stmts[0])
+	_ = graphIdx
+	return fn
+}
+
+func TestParse_GraphMinimal(t *testing.T) {
+	f := mustParse(t, "minimal", "graph Main {\n  func Add(a int, b int) int {\n    return a + b\n  }\n}")
+	if f.Kind != ast.GraphFileKind || f.Graph.Name != "Main" {
+		t.Fatalf("file=%+v", f)
 	}
-	bin, ok := ret.Value.(*ast.BinaryExpr)
-	if !ok || bin.Op != ast.OpAdd {
+	fn := graphFunc(t, f, 0, 0)
+	if fn.Name != "Add" || len(fn.Sig.Params) != 2 || fn.Sig.Result == nil {
+		t.Fatalf("fn=%+v", fn)
+	}
+	ret := fn.Body.Stmts[0].(*ast.ReturnStmt)
+	bin := ret.Value.(*ast.BinaryExpr)
+	if bin.Op != ast.OpAdd {
 		t.Fatalf("expr=%T %+v", ret.Value, ret.Value)
 	}
 }
 
-func TestParseFile_VarAndIf(t *testing.T) {
-	src := []byte(`graph Main {
-  func F() int {
-    var x int = 1
-    if x < 2 {
-      return x
-    }
-    return 0
-  }
-}`)
-	res := ParseFile(source.File{ID: 1, Path: "main.fcg", Bytes: src})
-	if len(res.Diagnostics) != 0 {
-		t.Fatalf("diags: %+v", res.Diagnostics)
+var validPrograms = []struct{ name, src string }{
+	{"static_graph", "static graph BigNumberLibrary {\n}"},
+	{"decorator_graph", "[platform_client] graph Client {\n}"},
+	{"graph_fields", "graph G {\n  _K string = \"v\"\n  _L List<entity<Entity>> = nil\n  _N int = 22\n  c Color = Color.Red\n}"},
+	{"header_define", "define MyType: int\ndefine Plain\n"},
+	{"header_funcpoint", "define Callback: func(player entity<Player>)\ndefine Predicate: func(x int) bool\n"},
+	{"header_alias", "alias NumberLike = int | float\nalias E = entity<Player> & Transform\n"},
+	{"header_enum", "[element int] enum ScoreType {\n  SUCCESS = 0\n  UnknownError = -1\n}\n"},
+	{"header_tuple", "tuple BigNumber {\n  blocks List<int> = List<int>{0}\n  decimalPos int = 0\n  isNegative bool = false\n}\ntuple S { position Vector3  yaw float }\n"},
+	{"header_component", "[bridging] component Bridge {\n  x int\n}\ncomponent Monster {\n  HP int\n  [readonly] HostTeam entity<Team>\n}\n"},
+	{"header_func_event", "func ClampScore(score int) int\nevent NiceReady(count int)\n"},
+	{"header_declare_graph", "declare static graph G {\n  Prop int\n  func DoWork(x int) bool\n}\n"},
+	{"imports_lib", "import \"List.fcc\" as List\ngraph G {\n}"},
+	{"imports_part", "import Foo from \"./Foo.fcg\"\nimport Bar as Baz from \"./Bar.fcg\"\ngraph G {\n}"},
+	{"func_async_out_default", "graph G {\n  async func Read(sheet string, out var value int, out var code int = 0) {\n  }\n  func F(a int = 0, b string = \"x\") int {\n    return a\n  }\n}"},
+	{"anon_func", "graph G {\n  func F() {\n    var cb = func(x int) int {\n      return x\n    }\n    cb = func(y int) int {\n      return y + 1\n    }\n  }\n}"},
+	{"event_listener", "graph G {\n  event Host.Ready(player entity<Player>) {\n  }\n  event Simple() {\n  }\n}"},
+	{"local_vars", "graph G {\n  func F() {\n    var a int\n    var b string = \"abc\"\n    var pos = Vector3{0, 0, 0}\n    var c func(cb int) bool\n  }\n}"},
+	{"assign_forms", "graph G {\n  func F() {\n    x = 1\n    x += 2\n    x <<= 1\n    x >>= 2\n    x++\n    x--\n    arr[0] = 3\n    obj.Field = 4\n  }\n}"},
+	{"call_stmts", "graph G {\n  func F() {\n    Foo(1, 2)\n    wait WaitForMillisecond(100)\n    start ShowTip(\"t\", \"d\",)\n    TryGet(out var score)\n    a.b.c(1)\n  }\n}"},
+	{"control_if", "graph G {\n  func F() int {\n    if a > 0 {\n      return 1\n    } else if a < 0 {\n      return -1\n    } else {\n      return 0\n    }\n  }\n}"},
+	{"control_while_for", "graph G {\n  func F() {\n    var i int = 0\n    while i < 10 {\n      i = i + 1\n      if i == 5 {\n        break\n      }\n      continue\n    }\n    for idx = 0, 10 {\n    }\n    for j = 0, 10, 2 {\n    }\n    for (k2 = 0, 3) {\n    }\n    for key, item in items {\n    }\n    for playerUID, _ in Pending {\n    }\n    for (key2, val2 in items) {\n    }\n  }\n}"},
+	{"control_switch", "graph G {\n  func F() {\n    switch value {\n    case 1:\n      Foo()\n    case 2:\n      Bar()\n    default:\n      Baz()\n    }\n  }\n}"},
+	{"expr_unary_cast_typeof", "graph G {\n  func F() {\n    var a int = -1\n    var b bool = !flag && ~mask == 0\n    var c int = (x + y) as int\n    var d bool = typeof(int)\n    var e int = +z\n  }\n}"},
+	{"expr_generic_postfix", "graph G {\n  func F() {\n    var p float = thisEntity<Transform>.Position\n    var q int = player<Player>.Score\n  }\n}"},
+	{"composites", "graph G {\n  func F() {\n    var v Vector3 = Vector3{1, 2, 3}\n    var l List<int> = List<int>{1, 2}\n    var m Map<string, int> = Map<string, int>{\"a\": 1}\n    var bare = {1, 2}\n    var bareMap = {\"k\": 9}\n    var st Point = Point{x = 1, y = 2}\n    var st2 Mod.Point = Mod.Point{x = 1}\n    var ls = LocString{\"key\", {a, b}}\n    var nested Map<object, object> = Map<object, object>{\"seed\": List<object>{1}}\n    var empty Map<string, int> = {}\n    var col Color = #FF00FF\n  }\n}"},
+	{"types_nested", "graph G {\n  func F(a List<List<int>>, b Map<string, List<int>>, c entity<Player>, d StdLib.Foo) {\n  }\n}"},
+	{"return_forms", "graph G {\n  func F() {\n    return MyType{x = 1}\n  }\n  func G() {\n    return\n  }\n}"},
+	{"paren_call_tuple", "graph G {\n  func F() {\n    Foo((out var x))\n  }\n}"},
+}
+
+func TestParse_ValidPrograms(t *testing.T) {
+	for _, tc := range validPrograms {
+		t.Run(tc.name, func(t *testing.T) {
+			mustParse(t, tc.name, tc.src)
+		})
 	}
 }
 
-func TestParseFile_MemberIndexUnaryWhile(t *testing.T) {
-	src := []byte(`graph Main {
-  func F() int {
-    var i int = 0
-    while i < 10 {
-      i = i + 1
-      if i == 5 {
-        break
-      }
-      continue
-    }
-    return -i
-  }
-}`)
-	res := ParseFile(source.File{ID: 1, Path: "main.fcg", Bytes: src})
-	if len(res.Diagnostics) != 0 {
-		t.Fatalf("diags: %+v", res.Diagnostics)
+var invalidPrograms = []struct{ name, src string }{
+	{"lib_import_missing_alias", "import \"List.fcc\"\ngraph G {\n}"},
+	{"graph_missing_name", "graph {\n}"},
+	{"func_missing_params", "graph G {\n  func F {\n  }\n}"},
+	{"local_colon_type", "graph G {\n  func F() {\n    var x: int = 1\n  }\n}"},
+	{"for_c_style_semicolons", "graph G {\n  func F() {\n    for i = 0; i < 3; i++ {\n    }\n  }\n}"},
+	{"bare_expr_stmt", "graph G {\n  func F() {\n    1 + 2\n  }\n}"},
+	{"unterminated_string", "graph G {\n  func F() {\n    var s string = \"abc\n  }\n}"},
+}
+
+func TestParse_InvalidPrograms(t *testing.T) {
+	for _, tc := range invalidPrograms {
+		t.Run(tc.name, func(t *testing.T) {
+			mustFail(t, tc.name, tc.src)
+		})
 	}
 }
 
-func TestParseFile_CallMemberIndex(t *testing.T) {
-	src := []byte(`graph Main {
-  func F() {
-    foo.bar(1, 2)
-    arr[0] = 3
-  }
-}`)
-	res := ParseFile(source.File{ID: 1, Path: "main.fcg", Bytes: src})
-	if len(res.Diagnostics) != 0 {
-		t.Fatalf("diags: %+v", res.Diagnostics)
+func TestParse_CastBindsTightest(t *testing.T) {
+	// GRAMMAR §8.1: a + b as float == a + (b as float)
+	f := mustParse(t, "cast_tight", "graph G {\n  func F() {\n    var x float = a + b as float\n  }\n}")
+	fn := graphFunc(t, f, 0, 0)
+	decl := fn.Body.Stmts[0].(*ast.VarDeclStmt).Decl
+	bin, ok := decl.Init.(*ast.BinaryExpr)
+	if !ok || bin.Op != ast.OpAdd {
+		t.Fatalf("init=%T %+v", decl.Init, decl.Init)
+	}
+	if _, ok := bin.Right.(*ast.CastExpr); !ok {
+		t.Fatalf("right=%T, want *ast.CastExpr (cast must bind tightest)", bin.Right)
+	}
+}
+
+func TestParse_ShiftBelowAdditive(t *testing.T) {
+	// §8.1 levels: shift(7) below additive(8): a << b + c == a << (b + c)
+	f := mustParse(t, "shift_prec", "graph G {\n  func F() {\n    var x int = a << b + c\n  }\n}")
+	fn := graphFunc(t, f, 0, 0)
+	decl := fn.Body.Stmts[0].(*ast.VarDeclStmt).Decl
+	bin := decl.Init.(*ast.BinaryExpr)
+	if bin.Op != ast.OpShl {
+		t.Fatalf("op=%v want Shl, init=%+v", bin.Op, decl.Init)
+	}
+	if _, ok := bin.Right.(*ast.BinaryExpr); !ok {
+		t.Fatalf("right=%T, want additive BinaryExpr", bin.Right)
+	}
+}
+
+func TestParse_HeaderKind(t *testing.T) {
+	f := mustParse(t, "header_kind", "define MyType: int\nenum E {\n  A\n}\n")
+	if f.Kind != ast.HeaderFileKind || f.Graph != nil || len(f.HeaderDecls) != 2 {
+		t.Fatalf("file kind=%v graph=%v decls=%d", f.Kind, f.Graph, len(f.HeaderDecls))
+	}
+}
+
+func TestParse_ForClauseAndRange(t *testing.T) {
+	f := mustParse(t, "for_forms", "graph G {\n  func F() {\n    for i = 0, count, 1 {\n    }\n    for k, v in items {\n    }\n  }\n}")
+	fn := graphFunc(t, f, 0, 0)
+	c0 := fn.Body.Stmts[0].(*ast.ForStmt)
+	if c0.Clause == nil || c0.Clause.Var != "i" || c0.Clause.Step == nil {
+		t.Fatalf("clause=%+v", c0.Clause)
+	}
+	c1 := fn.Body.Stmts[1].(*ast.ForStmt)
+	if c1.Range == nil || c1.Range.Key != "k" || c1.Range.Value != "v" {
+		t.Fatalf("range=%+v", c1.Range)
 	}
 }
