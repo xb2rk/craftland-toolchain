@@ -36,10 +36,10 @@ func Compile(_ context.Context, gen *toolchain.Generation, snap *source.Snapshot
 	_ = opts
 	var diags []contract.Diagnostic
 	if gen == nil {
-		diags = append(diags, contract.Diagnostic{Rule: "session.missing_generation", Severity: contract.SeverityError, Phase: contract.PhaseSource, Message: "missing generation"})
+		diags = append(diags, contract.Diagnostic{Rule: contract.RuleSessionMissingGeneration, Severity: contract.SeverityError, Phase: contract.PhaseSession, Message: "missing generation"})
 	}
 	if snap == nil {
-		diags = append(diags, contract.Diagnostic{Rule: "session.missing_snapshot", Severity: contract.SeverityError, Phase: contract.PhaseSource, Message: "missing snapshot"})
+		diags = append(diags, contract.Diagnostic{Rule: contract.RuleSessionMissingSnapshot, Severity: contract.SeverityError, Phase: contract.PhaseSession, Message: "missing snapshot"})
 	}
 	return Result{Diagnostics: diags}, nil
 }
