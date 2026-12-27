@@ -18,6 +18,7 @@ const (
 	OpSetLocalVarByIndex   OpcodeName = "OpSetLocalVarByIndex"
 	OpGetLocalVarByIndex   OpcodeName = "OpGetLocalVarByIndex"
 	OpBitwiseCommon        OpcodeName = "OpBitwiseCommon"
+	OpBitwiseNot           OpcodeName = "OpBitwiseNot"
 	OpProcessCtlIf         OpcodeName = "OpProcessCtlIf"
 	OpProcessCtlForIndex   OpcodeName = "OpProcessCtlForIndex"
 	OpProcessCtlBreak      OpcodeName = "OpProcessCtlBreak"
@@ -53,7 +54,7 @@ const IntrinsicConnect OpcodeName = "Connect"
 // AllOpcodeNames returns every pinned descriptor opcode constant.
 func AllOpcodeNames() []OpcodeName {
 	return []OpcodeName{
-		OpSetLocalVarByIndex, OpGetLocalVarByIndex, OpBitwiseCommon,
+		OpSetLocalVarByIndex, OpGetLocalVarByIndex, OpBitwiseCommon, OpBitwiseNot,
 		OpProcessCtlIf, OpProcessCtlForIndex, OpProcessCtlBreak,
 		OpProcessCtlContinue, OpProcessCtlReturn, OpProcessCtlWhile,
 		OpCodeBlock, OpInvokeGraphFunc, OpStartGraphFunc,

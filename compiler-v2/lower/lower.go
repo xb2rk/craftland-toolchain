@@ -3,6 +3,7 @@ package lower
 import (
 	"fmt"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"craftland/compiler-v2/ast"
@@ -38,6 +39,11 @@ type lowerer struct {
 	diags      *diag.Collector
 	local      map[string]ir.SlotID
 	localTypes map[string]string
+	// localRefs/fieldRefs retain full structured declared types
+	// (generic args included) so collection element types survive
+	// lowering; localTypes alone only keeps the bare family name.
+	localRefs  map[string]sema.TypeRef
+	fieldRefs  map[string]sema.TypeRef
 	nextSlot   ir.SlotID
 	fields     map[string]ir.SlotID
 	funcs      map[string]ir.SlotID
@@ -46,6 +52,13 @@ type lowerer struct {
 	scopeStack []map[string]ir.SlotID
 	scopeRec   []ir.Scope
 	callMode   ir.CallMode
+	callPrefix string
+	// funcSpans/funcReturns resolve local call targets within the
+	// current graph file (declaration span + result type ID).
+	funcSpans   map[string]string
+	funcReturns map[string]ir.TypeID
+	curGraph    string
+	curResult   string
 }
 
 // pushScope opens a lexical block scope and begins recording its locals.
@@ -110,6 +123,10 @@ func (l *lowerer) valueTypeName(v ir.Value) string {
 				return res.Carrier
 			}
 		}
+	case ir.ValueCollectionRead:
+		if v.CollectionRead != nil {
+			return v.CollectionRead.ElemType
+		}
 	case ir.ValueVectorAxis:
 		return "float"
 	case ir.ValueVectorLit:
@@ -136,6 +153,20 @@ func (l *lowerer) binaryValue(op ast.BinaryOp, left, right ir.Value, span string
 			if res.Carrier != "" {
 				bv.Type = l.typeID(res.Carrier)
 			}
+		} else if sel, ok := sema.ArithmeticSelector(op); ok &&
+			(l.valueTypeName(left) == "int64" || l.valueTypeName(right) == "int64") {
+			// Compound assignments admit int64 arithmetic through
+			// the setter path (V1 allowInt64); synthesize the same
+			// arithmetic wire shape here.
+			bv.Opcode = "OpArithmetic"
+			bv.Selector = sel
+			bv.Type = l.typeID("int64")
+		} else {
+			// Unresolvable operator: fail closed here instead of
+			// letting emit fall back to a legacy table silently.
+			// Hand-built IR in emit tests (carriers == nil) is the
+			// only remaining legacy-table consumer.
+			_ = l.diags.AddRulePhase(contract.RuleUncompilableValue, contract.PhaseEmit, contract.Span{}, "unresolved binary operator")
 		}
 	}
 	return ir.Value{Kind: ir.ValueBinary, Binary: bv, Span: span}
@@ -184,7 +215,9 @@ func LowerWithIndex(f *ast.File, bf *sema.BoundFile, sourceName string, src []by
 	l := &lowerer{
 		bf: bf, spanFn: SpanFunc(sourceName, src), diags: c,
 		local: map[string]ir.SlotID{}, localTypes: map[string]string{},
+		localRefs: map[string]sema.TypeRef{}, fieldRefs: map[string]sema.TypeRef{},
 		fields: map[string]ir.SlotID{}, funcs: map[string]ir.SlotID{}, imports: imports,
+		funcSpans: map[string]string{}, funcReturns: map[string]ir.TypeID{},
 		carriers: carriers,
 	}
 	for _, d := range f.Decls {
@@ -204,6 +237,75 @@ func (l *lowerer) typeID(name string) ir.TypeID {
 	return 0
 }
 
+// signatureOf finds a registry call signature by owner (preferred)
+// or by unique name across owners (deterministic owner order).
+func (l *lowerer) signatureOf(owner, name string) *sema.CallSignature {
+	reg := l.registry()
+	if reg == nil {
+		return nil
+	}
+	if owner != "" {
+		if byName, ok := reg.Calls[owner]; ok {
+			if sig, ok := byName[name]; ok {
+				s := sig
+				return &s
+			}
+		}
+	}
+	owners := make([]string, 0, len(reg.Calls))
+	for o := range reg.Calls {
+		owners = append(owners, o)
+	}
+	sort.Strings(owners)
+	for _, o := range owners {
+		if sig, ok := reg.Calls[o][name]; ok {
+			s := sig
+			return &s
+		}
+	}
+	return nil
+}
+
+// builtinCall resolves a mirror API ID and signature for a builtin
+// call, qualified (`Math.Log`) or bare (`Log`). The mirror is the
+// authority for IDs; the registry signature supplies the result type.
+func (l *lowerer) builtinCall(name, qualifier string) (uint64, *sema.CallSignature) {
+	reg := l.registry()
+	if reg == nil || reg.Mirror == nil {
+		return 0, nil
+	}
+	var files []string
+	if qualifier != "" {
+		files = append(files, qualifier+".fcc")
+	}
+	for f := range reg.Mirror.APIsByFile {
+		if f != qualifier+".fcc" {
+			files = append(files, f)
+		}
+	}
+	sort.Strings(files)
+	for _, f := range files {
+		if id := reg.Mirror.APIsByFile[f][name]; id != 0 {
+			return id, l.signatureOf(strings.TrimSuffix(f, ".fcc"), name)
+		}
+	}
+	return 0, nil
+}
+
+func (l *lowerer) signatureReturnType(sig *sema.CallSignature) ir.TypeID {
+	if sig == nil || sig.Result == nil {
+		return 0
+	}
+	key := sig.Result.Name
+	if len(sig.Result.Args) > 0 {
+		key = sema.TypeSpellingOf(*sig.Result)
+	}
+	if ti, ok := l.bf.Types[key]; ok {
+		return ir.TypeID(ti.ID)
+	}
+	return l.typeID(sig.Result.Name)
+}
+
 func (l *lowerer) lowerGraph(g *ast.GraphDecl, sourceName string) ir.Graph {
 	base := strings.TrimSuffix(filepath.Base(sourceName), filepath.Ext(sourceName))
 	out := ir.Graph{
@@ -211,21 +313,34 @@ func (l *lowerer) lowerGraph(g *ast.GraphDecl, sourceName string) ir.Graph {
 		Span: l.spanFn(g.Span),
 	}
 	_ = base
+	l.fieldRefs = map[string]sema.TypeRef{}
 	// Field and function slots are assigned in declaration order (G-024, G-036).
 	var fieldSlot, funcSlot ir.SlotID
 	for _, m := range g.Decls {
 		switch m.(type) {
 		case *ast.FieldDecl:
-			l.fields[m.(*ast.FieldDecl).Name] = fieldSlot
+			fd := m.(*ast.FieldDecl)
+			l.fields[fd.Name] = fieldSlot
+			l.fieldRefs[fd.Name] = l.resolveASTType(fd.Type)
 			fieldSlot++
 		case *ast.FuncDecl:
-			l.funcs[m.(*ast.FuncDecl).Name] = funcSlot
+			fd := m.(*ast.FuncDecl)
+			l.funcs[fd.Name] = funcSlot
+			l.funcSpans[fd.Name] = l.spanFn(firstSpan(fd.NameSpan, fd.Span))
+			if fd.Result != nil {
+				key := fd.Result.Name
+				if len(fd.Result.Args) > 0 {
+					key = sema.TypeSpellingOf(*fd.Result)
+				}
+				l.funcReturns[fd.Name] = l.typeID(key)
+			}
 			funcSlot++
 		case *ast.EventDecl:
 			l.funcs[m.(*ast.EventDecl).Name] = funcSlot
 			funcSlot++
 		}
 	}
+	l.curGraph = g.Name
 	for _, m := range g.Decls {
 		switch v := m.(type) {
 		case *ast.FieldDecl:
@@ -247,9 +362,20 @@ func (l *lowerer) lowerField(f *ast.FieldDecl) ir.Field {
 	}
 	if f.Init != nil {
 		v := l.lowerExpr(f.Init)
+		v = boxInt64(v, out.TypeName)
 		out.Init = &v
 	}
 	return out
+}
+
+// boxInt64 marks an integer literal value for boxed int64 encoding
+// when the declared target type is int64 (stock literal operands
+// carry the expected carrier; V1 bindAfterType).
+func boxInt64(val ir.Value, typeName string) ir.Value {
+	if typeName == "int64" && val.Kind == ir.ValueInt {
+		val.Boxed = true
+	}
+	return val
 }
 
 func typeNameOf(t ast.TypeRef) string {
@@ -264,12 +390,17 @@ func typeNameOf(t ast.TypeRef) string {
 
 func (l *lowerer) lowerFunc(fn *ast.FuncDecl) ir.Func {
 	out := ir.Func{Slot: l.funcs[fn.Name], Name: fn.Name, Span: l.spanFn(fn.Span), NameSpan: l.spanFn(fn.NameSpan)}
+	prevResult := l.curResult
+	l.curResult = ""
+	defer func() { l.curResult = prevResult }()
 	if fn.Result != nil {
+		l.curResult = typeNameOf(*fn.Result)
 		out.ReturnType = l.typeID(fn.Result.Name)
 	}
 	// 0-based local index space: parameters first, then locals (G-024..G-038).
 	l.local = map[string]ir.SlotID{}
 	l.localTypes = map[string]string{}
+	l.localRefs = map[string]sema.TypeRef{}
 	l.scopeStack = nil
 	l.scopeRec = nil
 	l.nextSlot = 0
@@ -279,6 +410,7 @@ func (l *lowerer) lowerFunc(fn *ast.FuncDecl) ir.Func {
 		l.nextSlot++
 		l.declareLocal(p.Name, slot)
 		l.localTypes[p.Name] = typeNameOf(p.Type)
+		l.localRefs[p.Name] = l.resolveASTType(p.Type)
 		out.Params = append(out.Params, ir.Param{
 			Slot: slot, Name: p.Name, IsOut: p.IsOut,
 			Type: l.typeID(typeNameOf(p.Type)), Span: l.spanFn(p.Span),
@@ -297,6 +429,10 @@ func (l *lowerer) lowerEvent(e *ast.EventDecl) ir.Func {
 	fn := ast.FuncDecl{Name: e.Name, Params: e.Params, Body: e.Body, Span: e.Span}
 	out := l.lowerFunc(&fn)
 	out.IsEvent = true
+	out.EventID = l.bf.Symbols["event\x00"+e.Name]
+	if out.EventID == 0 && e.QualifiedOwner != "" {
+		out.EventID = l.bf.Symbols["event\x00"+e.QualifiedOwner+"\x00"+e.Name]
+	}
 	if e.QualifiedOwner != "" {
 		out.Name = e.QualifiedOwner + "." + e.Name
 	}
@@ -362,6 +498,7 @@ func (l *lowerer) lowerStmts(stmts []ast.Stmt) []ir.Instr {
 			l.declareLocal(v.Name, slot)
 			if v.Type != nil {
 				l.localTypes[v.Name] = typeNameOf(*v.Type)
+				l.localRefs[v.Name] = l.resolveASTType(*v.Type)
 			}
 			li := &ir.LocalDeclInstr{
 				InstrBase: ir.NewInstr(ir.InstrLocalDecl),
@@ -372,9 +509,15 @@ func (l *lowerer) lowerStmts(stmts []ast.Stmt) []ir.Instr {
 			}
 			if v.Init != nil {
 				val := l.lowerExpr(v.Init)
+				if v.Type != nil {
+					val = boxInt64(val, typeNameOf(*v.Type))
+				}
 				li.Init = &val
 				if v.Type == nil {
 					l.localTypes[v.Name] = l.valueTypeName(val)
+					if ref, ok := l.declaredTypeRefOf(v.Init); ok {
+						l.localRefs[v.Name] = ref
+					}
 				}
 			}
 			out = append(out, li)
@@ -422,6 +565,14 @@ func (l *lowerer) lowerStmts(stmts []ast.Stmt) []ir.Instr {
 				if aop, ok2 := assignASTBinaryOp(v.Op); ok2 {
 					val = l.binaryValue(aop, ir.Value{Kind: ir.ValueNameRef, RefSlot: slot, RefName: exprName(v.Target)}, val, l.spanFn(v.Span))
 				}
+			} else {
+				targetType := l.localTypes[exprName(v.Target)]
+				if ref, ok := l.fieldRefs[exprName(v.Target)]; ok {
+					targetType = resolvedRefName(ref)
+				} else if ref, ok := l.localRefs[exprName(v.Target)]; ok {
+					targetType = resolvedRefName(ref)
+				}
+				val = boxInt64(val, targetType)
 			}
 			out = append(out, &ir.AssignInstr{
 				InstrBase: ir.NewInstr(ir.InstrAssign), Target: slot, Value: val, Span: l.spanFn(v.Span),
@@ -430,6 +581,7 @@ func (l *lowerer) lowerStmts(stmts []ast.Stmt) []ir.Instr {
 			ri := &ir.ReturnInstr{InstrBase: ir.NewInstr(ir.InstrReturn), Span: l.spanFn(v.Span)}
 			if v.Value != nil {
 				val := l.lowerExpr(*v.Value)
+				val = boxInt64(val, l.curResult)
 				ri.Value = &val
 				ri.Source = ir.ReturnValue
 			}
@@ -437,6 +589,7 @@ func (l *lowerer) lowerStmts(stmts []ast.Stmt) []ir.Instr {
 		case *ast.CallModeStmt:
 			if v.Call != nil {
 				prev := l.callMode
+				prevPrefix := l.callPrefix
 				switch v.Mode {
 				case ast.CallStart:
 					l.callMode = ir.CallStart
@@ -445,8 +598,10 @@ func (l *lowerer) lowerStmts(stmts []ast.Stmt) []ir.Instr {
 				default:
 					l.callMode = ir.CallNormal
 				}
+				l.callPrefix = l.spanFn(v.Span)
 				val := l.lowerExpr(v.Call)
 				l.callMode = prev
+				l.callPrefix = prevPrefix
 				out = append(out, &ir.ExprInstr{InstrBase: ir.NewInstr(ir.InstrExpr), Value: val, Span: l.spanFn(v.Span)})
 			}
 		case *ast.ExprStmt:
@@ -499,27 +654,74 @@ func (l *lowerer) lowerStmts(stmts []ast.Stmt) []ir.Instr {
 					}
 				}
 			}
+			var iterRef sema.TypeRef
+			var iterOK bool
+			if v.Iter != nil {
+				iterRef, iterOK = l.declaredTypeRefOf(v.Iter)
+			}
+			keyRef, elemRef, collOK := sema.TypeRef{Name: "int"}, sema.TypeRef{Name: "object"}, false
+			if iterOK {
+				keyRef, elemRef, collOK = l.collectionParts(iterRef)
+			}
+			prevKeyType, hadKeyType := l.localTypes[v.Key]
+			prevKeyRef, hadKeyRef := l.localRefs[v.Key]
+			prevValType, hadValType := l.localTypes[v.Value]
+			prevValRef, hadValRef := l.localRefs[v.Value]
 			l.pushScope()
 			if v.Key != "" && v.Key != "_" {
+				fi.KeySlot = l.nextSlot
 				l.declareLocal(v.Key, l.nextSlot)
 				l.nextSlot++
-				l.localTypes[v.Key] = "int"
+				if collOK {
+					l.localTypes[v.Key] = resolvedRefName(keyRef)
+					l.localRefs[v.Key] = keyRef
+				} else {
+					l.localTypes[v.Key] = "int"
+					l.localRefs[v.Key] = sema.TypeRef{Name: "int"}
+				}
 			}
 			if v.Value != "" && v.Value != "_" {
+				fi.ValueSlot = l.nextSlot
 				l.declareLocal(v.Value, l.nextSlot)
 				l.nextSlot++
-				l.localTypes[v.Value] = "object"
+				if collOK {
+					l.localTypes[v.Value] = resolvedRefName(elemRef)
+					l.localRefs[v.Value] = elemRef
+				} else {
+					l.localTypes[v.Value] = "object"
+				}
 			}
 			if v.Iter != nil {
 				fi.Iter = l.lowerExpr(v.Iter)
-				if v.Value != "" && v.Value != "_" {
-					l.localTypes[v.Value] = l.valueTypeName(fi.Iter)
-				}
 			}
 			if v.Body != nil {
 				fi.Body = l.lowerStmts(v.Body.Stmts)
 			}
 			l.popScope()
+			restoreType := func(m map[string]string, name, value string, had bool) {
+				if name == "" || name == "_" {
+					return
+				}
+				if had {
+					m[name] = value
+				} else {
+					delete(m, name)
+				}
+			}
+			restoreType(l.localTypes, v.Key, prevKeyType, hadKeyType)
+			restoreType(l.localTypes, v.Value, prevValType, hadValType)
+			restoreRef := func(name string, value sema.TypeRef, had bool) {
+				if name == "" || name == "_" {
+					return
+				}
+				if had {
+					l.localRefs[name] = value
+				} else {
+					delete(l.localRefs, name)
+				}
+			}
+			restoreRef(v.Key, prevKeyRef, hadKeyRef)
+			restoreRef(v.Value, prevValRef, hadValRef)
 			out = append(out, fi)
 		case *ast.BreakStmt:
 			out = append(out, &ir.BreakInstr{InstrBase: ir.NewInstr(ir.InstrBreak), Span: l.spanFn(v.Span)})
@@ -641,15 +843,225 @@ func (l *lowerer) staticTypeName(e ast.Expr) string {
 	return ""
 }
 
+// resolveASTType converts a declared AST type to the structured
+// resolved form via the project registry when available.
+func (l *lowerer) resolveASTType(t ast.TypeRef) sema.TypeRef {
+	if reg := l.registry(); reg != nil {
+		return reg.ParseTypeRef(t, l.carriers)
+	}
+	if t.Func != nil {
+		return sema.TypeRef{Name: "func"}
+	}
+	out := sema.TypeRef{Name: t.Name}
+	if len(t.Args) > 0 {
+		out.Family = t.Name
+		for _, a := range t.Args {
+			out.Args = append(out.Args, l.resolveASTType(a))
+		}
+	}
+	return out
+}
+
+// resolvedRefName is the carrier-facing name of a resolved type:
+// collections collapse to their bare family (matching typeNameOf's
+// contract for localTypes), scalars keep their declared name.
+func resolvedRefName(t sema.TypeRef) string {
+	if t.Func != nil {
+		return "func"
+	}
+	if t.Family != "" {
+		return t.Family
+	}
+	if t.Name != "" {
+		if i := strings.Index(t.Name, "<"); i >= 0 {
+			return t.Name[:i]
+		}
+		return t.Name
+	}
+	return t.Carrier
+}
+
+func memberOwnerName(t sema.TypeRef) string {
+	if t.EntityComponent != "" {
+		return t.EntityComponent
+	}
+	if t.Family == "entity" && len(t.Args) > 0 {
+		return resolvedRefName(t.Args[0])
+	}
+	return resolvedRefName(t)
+}
+
+// collectionParts splits a resolved List/Map type into key/element
+// refs, following alias chains through the bound type table and
+// registry declarations.
+func (l *lowerer) collectionParts(t sema.TypeRef) (key, elem sema.TypeRef, ok bool) {
+	for depth := 0; depth < 8; depth++ {
+		fam := t.Family
+		if fam == "" {
+			if t.Name == "List" || strings.HasPrefix(t.Name, "List<") {
+				fam = "List"
+			} else if t.Name == "Map" || strings.HasPrefix(t.Name, "Map<") {
+				fam = "Map"
+			}
+		}
+		switch fam {
+		case "List":
+			if len(t.Args) > 0 {
+				return sema.TypeRef{Name: "int"}, t.Args[0], true
+			}
+		case "Map":
+			if len(t.Args) > 1 {
+				return t.Args[0], t.Args[1], true
+			}
+		}
+		nextName := t.AliasOf
+		if nextName == "" {
+			nextName = t.Name
+		}
+		if nextName == "" {
+			return sema.TypeRef{}, sema.TypeRef{}, false
+		}
+		var next *sema.TypeRef
+		if ti, exists := l.bf.Types[nextName]; exists {
+			if ti.Kind == sema.DeclAlias || ti.Kind == sema.DeclDefine {
+				if reg := l.registry(); reg != nil {
+					for _, ref := range reg.Decls[nextName] {
+						if ref.Type.Name != "" || len(ref.Type.Args) > 0 {
+							r := l.resolveASTType(ref.Type)
+							next = &r
+							break
+						}
+					}
+				}
+			}
+			if next == nil && ti.Ref != nil && ti.Ref.Name != nextName {
+				next = ti.Ref
+			}
+		}
+		if next == nil {
+			return sema.TypeRef{}, sema.TypeRef{}, false
+		}
+		t = *next
+	}
+	return sema.TypeRef{}, sema.TypeRef{}, false
+}
+
+func (l *lowerer) collectionElementTypeName(t sema.TypeRef) string {
+	_, elem, ok := l.collectionParts(t)
+	if !ok {
+		return ""
+	}
+	return l.collectionFamilyName(elem)
+}
+
+// collectionFamilyName names a resolved type for carrier lookups,
+// collapsing generic spellings to their family wrapper when the
+// carrier registry only knows bare names.
+func (l *lowerer) collectionFamilyName(t sema.TypeRef) string {
+	name := resolvedRefName(t)
+	if _, ok := l.bf.Types[name]; ok {
+		return name
+	}
+	if name == "List" || name == "Map" {
+		return name
+	}
+	return name
+}
+
+// declaredTypeRefOf resolves the structured declared type of an
+// expression from lexical bindings (params/locals/fields) and
+// registry property types. It never lowers the expression.
+func (l *lowerer) declaredTypeRefOf(e ast.Expr) (sema.TypeRef, bool) {
+	switch t := e.(type) {
+	case *ast.IdentExpr:
+		if ref, ok := l.localRefs[t.Name]; ok {
+			return ref, true
+		}
+		if ref, ok := l.fieldRefs[t.Name]; ok {
+			return ref, true
+		}
+		if ti, ok := l.bf.Types[t.Name]; ok {
+			if ti.Ref != nil {
+				return *ti.Ref, true
+			}
+			return sema.TypeRef{Name: ti.Name, Carrier: ti.Storage}, true
+		}
+	case *ast.MemberExpr:
+		ownerRef, ok := l.declaredTypeRefOf(t.Target)
+		if !ok {
+			return sema.TypeRef{}, false
+		}
+		owner := memberOwnerName(ownerRef)
+		if reg := l.registry(); reg != nil {
+			if pr, found := reg.PropertyType(owner, t.Name); found {
+				return l.resolveASTType(pr.Type), true
+			}
+		}
+	case *ast.IndexExpr:
+		baseRef, ok := l.declaredTypeRefOf(t.Target)
+		if !ok {
+			return sema.TypeRef{}, false
+		}
+		_, elem, isColl := l.collectionParts(baseRef)
+		return elem, isColl
+	case *ast.CompositeExpr:
+		return l.resolveASTType(t.Type), true
+	case *ast.GenericExpr:
+		baseName := ""
+		if id, ok := t.Base.(*ast.IdentExpr); ok {
+			baseName = id.Name
+		}
+		return l.resolveASTType(ast.TypeRef{Name: baseName, Args: t.Args}), true
+	case *ast.CastExpr:
+		return l.resolveASTType(t.Type), true
+	case *ast.VectorLitExpr:
+		return sema.TypeRef{Name: t.Kind}, true
+	case *ast.SelfEntityExpr:
+		if t.Type.Name != "" || len(t.Type.Args) > 0 {
+			return l.resolveASTType(t.Type), true
+		}
+		return sema.TypeRef{Name: "entity", Family: "entity"}, true
+	case *ast.GlobalEntityExpr:
+		if t.Type.Name != "" || len(t.Type.Args) > 0 {
+			return l.resolveASTType(t.Type), true
+		}
+		return sema.TypeRef{Name: "entity", Family: "entity"}, true
+	}
+	return sema.TypeRef{}, false
+}
+
 func (l *lowerer) collectionReadOf(idx *ast.IndexExpr) ir.CollectionReadValue {
 	isMap := false
-	if ti, ok := l.bf.Types[l.staticTypeName(idx.Target)]; ok && ti.Ref != nil && ti.Ref.Family == "Map" {
+	staticName := l.staticTypeName(idx.Target)
+	if ti, ok := l.bf.Types[staticName]; ok && ti.Ref != nil && ti.Ref.Family == "Map" {
 		isMap = true
 	}
-	if strings.HasPrefix(l.staticTypeName(idx.Target), "Map<") {
+	// typeNameOf drops generic args, so a Map param surfaces as the
+	// bare family name "Map" (likewise "List" on the default path).
+	if staticName == "Map" || strings.HasPrefix(staticName, "Map<") {
 		isMap = true
 	}
-	return ir.CollectionReadValue{Target: l.lowerExpr(idx.Target), Index: l.lowerExpr(idx.Index), IsMap: isMap}
+	declaredRef, hasDeclared := l.declaredTypeRefOf(idx.Target)
+	if hasDeclared {
+		if fam := resolvedRefName(declaredRef); fam == "Map" {
+			isMap = true
+		}
+	}
+	cr := ir.CollectionReadValue{Target: l.lowerExpr(idx.Target), Index: l.lowerExpr(idx.Index), IsMap: isMap}
+	if hasDeclared {
+		cr.ElemType = l.collectionElementTypeName(declaredRef)
+	}
+	if reg := l.registry(); reg != nil && reg.Mirror != nil {
+		file, readName, writeName := "List.fcc", "ListGetElement", "ListSetElement"
+		if isMap {
+			file, readName, writeName = "Map.fcc", "MapGetValue", "MapSetElement"
+		}
+		if apis := reg.Mirror.APIsByFile[file]; apis != nil {
+			cr.ReadName, cr.ReadID = readName, apis[readName]
+			cr.WriteName, cr.WriteID = writeName, apis[writeName]
+		}
+	}
+	return cr
 }
 
 func (l *lowerer) registry() *sema.Registry {
@@ -806,7 +1218,9 @@ func (l *lowerer) lowerExpr(e ast.Expr) ir.Value {
 		} else if v.Op == ast.UnBitNot {
 			op = ir.UnBitNot
 		}
-		// Stock folds unary minus on numeric literals (V1 lower.go:361-369).
+		// Stock folds unary minus on numeric literals; non-literals
+		// desugar to (-1) * x at bind (V1 bindOperator), so the wire
+		// never carries a unary-minus caller.
 		if op == ir.UnNeg {
 			x := l.lowerExpr(v.Operand)
 			if x.Kind == ir.ValueInt {
@@ -817,10 +1231,12 @@ func (l *lowerer) lowerExpr(e ast.Expr) ir.Value {
 				x.Float = -x.Float
 				return x
 			}
+			return l.binaryValue(ast.BinMul, ir.Value{Kind: ir.ValueInt, Int: -1, Span: span}, x, span)
 		}
 		return ir.Value{Kind: ir.ValueUnary, Unary: &ir.UnaryValue{Op: op, X: l.lowerExpr(v.Operand)}, Span: span}
 	case *ast.CallExpr:
 		target := ir.CallTarget{Name: exprName(v.Callee), Span: span}
+		var receiver *ir.Value
 		if mem, ok := v.Callee.(*ast.MemberExpr); ok {
 			if ig, found := l.imports[exprName(mem.Target)]; found {
 				target = ir.CallTarget{
@@ -832,28 +1248,70 @@ func (l *lowerer) lowerExpr(e ast.Expr) ir.Value {
 				span = l.spanFn(firstSpan(mem.NameSpan, mem.Span))
 			}
 		}
-		if target.Kind == 0 {
+		var sig *sema.CallSignature
+		if target.Kind == 0 && target.Name != "" {
 			if slot, ok := l.funcs[target.Name]; ok {
 				target.Kind, target.FuncSlot = ir.CallLocal, slot
-			} else if id, ok := l.bf.Symbols["builtin\x00"+target.Name]; ok {
-				target.Kind, target.BuiltinID = ir.CallBuiltin, id
-			} else {
-				target.Kind = ir.CallBuiltin
+				target.Span = l.funcSpans[target.Name]
+				target.ReturnType = l.funcReturns[target.Name]
+				sig = l.signatureOf(l.curGraph, target.Name)
+			} else if id, sig2 := l.builtinCall(target.Name, ""); id != 0 {
+				target.Kind, target.BuiltinID, sig = ir.CallBuiltin, id, sig2
+				target.ReturnType = l.signatureReturnType(sig)
+			}
+		}
+		if target.Kind == 0 {
+			if mem, ok := v.Callee.(*ast.MemberExpr); ok {
+				qualifier := exprName(mem.Target)
+				if id, sig2 := l.builtinCall(mem.Name, qualifier); id != 0 {
+					target = ir.CallTarget{
+						Kind: ir.CallBuiltin, Name: mem.Name, BuiltinID: id,
+						ReturnType: l.signatureReturnType(sig2),
+					}
+					sig = sig2
+				}
+			}
+		}
+		if target.Kind == 0 {
+			// Indirect call through a function-typed value.
+			rv := l.lowerExpr(v.Callee)
+			receiver = &rv
+			target.Kind = ir.CallIndirect
+			target.Name = "Func"
+			if tn := l.valueTypeName(rv); tn != "" {
+				if ti, ok := l.bf.Types[tn]; ok && ti.Func != nil {
+					target.Name = tn
+					if ti.Func.Result.Name != "" {
+						target.ReturnType = l.typeID(ti.Func.Result.Name)
+					}
+				}
 			}
 		}
 		args := make([]ir.Value, 0, len(v.Args))
 		var outs []ir.OutArg
-		for _, a := range v.Args {
+		for i, a := range v.Args {
 			if out, ok := a.(*ast.OutArgExpr); ok {
 				slot := l.nextSlot
 				l.nextSlot++
 				l.declareLocal(out.Name, slot)
-				outs = append(outs, ir.OutArg{Name: out.Name, Slot: slot})
+				if sig != nil && i < len(sig.Params) {
+					pt := sig.Params[i].Type
+					l.localTypes[out.Name] = typeNameOf(pt)
+					l.localRefs[out.Name] = l.resolveASTType(pt)
+				}
+				outSpan := out.NameSpan
+				if outSpan.Start == 0 && outSpan.End == 0 {
+					outSpan = out.Span
+				}
+				outs = append(outs, ir.OutArg{Name: out.Name, Slot: slot, Index: i, Span: l.spanFn(outSpan)})
 				continue
 			}
 			args = append(args, l.lowerExpr(a))
 		}
-		return ir.Value{Kind: ir.ValueCall, Call: &ir.CallValue{Target: target, Args: args, Outs: outs, Mode: l.callMode}, Span: span}
+		return ir.Value{Kind: ir.ValueCall, Call: &ir.CallValue{
+			Target: target, Args: args, Outs: outs, Mode: l.callMode,
+			Receiver: receiver, PrefixSpan: l.callPrefix,
+		}, Span: span}
 	case *ast.MemberExpr:
 		return l.lowerMember(v, span)
 	case *ast.IdentLiteralValueExpr:

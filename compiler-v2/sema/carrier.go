@@ -453,6 +453,14 @@ var (
 	}
 )
 
+// ArithmeticSelector returns the wire selector for an arithmetic
+// operator (used by compound-assignment lowering where int64 is
+// admitted through the setter-mode path).
+func ArithmeticSelector(op ast.BinaryOp) (int, bool) {
+	sel, ok := arithmeticSelectors[op]
+	return sel, ok
+}
+
 // OperatorABI resolves the wire operator for (op, left, right) from carrier
 // facts (V1 bind/operators.go:85-140,193). int64 arithmetic and BigFloat
 // modulo are rejected here; compound indexed updates are handled by callers.

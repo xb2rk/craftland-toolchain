@@ -84,10 +84,14 @@ func (e *emitter) funcCaller(fn ir.Func) contract.WireMessage {
 	if anyOut {
 		e.set(&m, "FuncCaller", "UseUpvalue", contract.IntVal(1))
 	}
-	ret := int64(e.abi.RetVoid)
-	if e.retType != 0 {
-		ret = int64(e.retType)
+	// Event-rule callers never carry field 9 (V1 lowerFunction
+	// returns the Rule wrapper before setting ReturnType).
+	if !fn.IsEvent {
+		ret := int64(e.abi.RetVoid)
+		if e.retType != 0 {
+			ret = int64(e.retType)
+		}
+		e.set(&m, "FuncCaller", "ReturnType", contract.IntVal(ret))
 	}
-	e.set(&m, "FuncCaller", "ReturnType", contract.IntVal(ret))
 	return m
 }

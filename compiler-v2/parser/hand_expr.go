@@ -193,8 +193,9 @@ func (p *handParser) callArguments() []ast.Expr {
 			if p.at(grammar.TokOUT) && p.peek(1).Kind == grammar.TokVAR {
 				start := p.advance().Span
 				p.advance()
+				nameSpan := p.cur().Span
 				name := p.qualifiedIdent()
-				args = append(args, &ast.OutArgExpr{Name: name, Span: start})
+				args = append(args, &ast.OutArgExpr{Name: name, Span: start, NameSpan: nameSpan})
 			} else {
 				args = append(args, p.parseExprRetry(followCommaRParen))
 			}
@@ -251,7 +252,8 @@ func (p *handParser) parsePrimary() ast.Expr {
 				if p.at(grammar.TokOUT) && p.peek(1).Kind == grammar.TokVAR {
 					start := p.advance().Span
 					p.advance()
-					args = append(args, &ast.OutArgExpr{Name: p.qualifiedIdent(), Span: start})
+					nameSpan := p.cur().Span
+					args = append(args, &ast.OutArgExpr{Name: p.qualifiedIdent(), Span: start, NameSpan: nameSpan})
 				} else {
 					args = append(args, p.parseExprRetry(followCommaRParen))
 				}

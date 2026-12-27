@@ -48,7 +48,10 @@ type Func struct {
 	NameSpan   string  `json:"nameSpan,omitempty"`
 	Span       string  `json:"span,omitempty"`
 	IsEvent    bool    `json:"isEvent,omitempty"`
-	Scopes     []Scope `json:"scopes,omitempty"`
+	// EventID is the source event ID for IsEvent funcs (Graph.Rules
+	// wrapper field 1); zero for hand-built IR.
+	EventID uint64  `json:"eventID,omitempty"`
+	Scopes  []Scope `json:"scopes,omitempty"`
 }
 
 // Param is a function parameter or out-var at a 0-based local index.
@@ -142,7 +145,10 @@ type Value struct {
 	Enum           *EnumValueIR
 	LocString      *LocStringValue
 	FuncValue      *FunctionValueIR
-	Span           string
+	// Boxed marks an int64 literal carried in boxed form
+	// (VarValue IsInt64+Int64Value) instead of plain IntValue.
+	Boxed bool
+	Span  string
 }
 
 // PropertyValue references one declared property by owner and name.
@@ -159,6 +165,20 @@ type CollectionReadValue struct {
 	Target Value
 	Index  Value
 	IsMap  bool
+	// ReadName/ReadID and WriteName/WriteID are the resolved mirror
+	// collection ABI (ListGetElement/ListSetElement or
+	// MapGetValue/MapSetElement) filled by lower from the pinned
+	// BuiltinSymbol mirror. Empty means hand-built IR without a
+	// mirror; emit then fails closed instead of inventing a shape.
+	ReadName  string
+	ReadID    uint64
+	WriteName string
+	WriteID   uint64
+	// ElemType is the resolved element carrier name (List element or
+	// Map value), derived during lowering from structured declared
+	// types. Empty only for hand-built IR; valueTypeName then leaves
+	// operator resolution to fail closed.
+	ElemType string
 }
 
 // GraphFieldRef references a field of an (imported) graph.
@@ -217,6 +237,9 @@ const (
 	CallLocal CallTargetKind = iota + 1
 	CallGraph
 	CallBuiltin
+	// CallIndirect calls a function-typed value (local/property/
+	// collection element); CallValue.Receiver carries the callee.
+	CallIndirect
 )
 
 type CallTarget struct {
@@ -245,6 +268,12 @@ type OutArg struct {
 	Name string
 	Slot SlotID
 	Type TypeID
+	// Index is the position in the call's full operand list
+	// (interleaved with Args in source order).
+	Index int
+	// Span is the formatted declaration span of the bound name
+	// (stock out-operand position string).
+	Span string
 }
 
 type CallValue struct {
@@ -252,6 +281,11 @@ type CallValue struct {
 	Args   []Value
 	Outs   []OutArg
 	Mode   CallMode
+	// Receiver is the callee value for CallIndirect targets.
+	Receiver *Value
+	// PrefixSpan is the formatted span of a start/wait prefix token;
+	// stock uses it as the caller ID for indirect/builtin calls.
+	PrefixSpan string
 }
 
 type BinaryValue struct {
@@ -367,6 +401,10 @@ type ForInstr struct {
 	// the AST carried no spans (hand-built IR).
 	KeySpan   string
 	ValueSpan string
+	// KeySlot/ValueSlot are the iterator local slots, registered by
+	// emit so reads inside the body carry declaration-span params.
+	KeySlot   SlotID
+	ValueSlot SlotID
 	Iter      Value
 	Body      []Instr
 	Span      string

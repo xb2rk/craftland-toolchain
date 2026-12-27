@@ -192,6 +192,10 @@ type (
 	OutArgExpr struct {
 		Name string        `json:"name"`
 		Span contract.Span `json:"span"`
+		// NameSpan is the span of the bound identifier itself (the
+		// stock out-operand position), distinct from the whole
+		// `out var` span in Span.
+		NameSpan contract.Span `json:"nameSpan,omitempty"`
 	}
 	VectorLitExpr struct {
 		Kind  string        `json:"kind"`

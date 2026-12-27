@@ -186,13 +186,13 @@ type operandRole struct {
 }
 
 type rowBuilder struct {
-	idx       *dependencyIndex
-	lookup    *dialect.Lookup
-	comps     map[uint64]bool
-	enums     map[uint64]bool
-	events    map[uint64]bool
-	partial   map[uint64]map[uint64]bool
-	diags     []contract.Diagnostic
+	idx     *dependencyIndex
+	lookup  *dialect.Lookup
+	comps   map[uint64]bool
+	enums   map[uint64]bool
+	events  map[uint64]bool
+	partial map[uint64]map[uint64]bool
+	diags   []contract.Diagnostic
 }
 
 func (b *rowBuilder) addProperty(id, owner uint64) {

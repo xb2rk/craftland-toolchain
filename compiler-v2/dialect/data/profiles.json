@@ -78,6 +78,11 @@
       "Carrier": 3
     },
     {
+      "Name": "OpBitwiseNot",
+      "Code": 118,
+      "Carrier": 3
+    },
+    {
       "Name": "OpProcessCtlIf",
       "Code": 1001,
       "Carrier": 2

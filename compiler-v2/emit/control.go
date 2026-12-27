@@ -27,17 +27,22 @@ func (e *emitter) instr(ins ir.Instr, fn ir.Func) contract.WireMessage {
 	case *ir.LocalDeclInstr:
 		e.localDecls[v.Slot] = v.Span
 		name, opName, span = "Invoke DefLocalVar", dialect.OpDefLocalVar, v.Span
-		// Stock DefLocalVar param sequence: span VarValue, optional init param
-		// (raw empty string for nil), then the local's type-info VarValue:
-		// BoxedInt64Value(storageID) — f17 present whenever the storage ID
-		// is nonzero, for scalar-literal inits too (V1 lowerLocal).
+		// Stock DefLocalVar param sequence: span VarValue, init param
+		// (raw empty string for nil init; carrier zero when no init —
+		// V1 lowerLocal always lowers the bound value operand), then
+		// the local's type-info VarValue: BoxedInt64Value(storageID)
+		// — f17 present whenever the storage ID is nonzero, for
+		// scalar-literal inits too.
 		m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.strVarValue(v.Span)})
-		if v.Init != nil {
-			if v.Init.Kind == ir.ValueNil {
-				m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: contract.StrVal("")})
-			} else {
-				m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.paramValue(*v.Init)})
-			}
+		switch {
+		case v.Init != nil && v.Init.Kind == ir.ValueNil:
+			m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: contract.StrVal("")})
+		case v.Init != nil:
+			m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.paramValue(*v.Init)})
+		default:
+			zero := contract.WireMessage{Schema: e.schemaID("VarValue")}
+			e.zeroVarValue(&zero, v.TypeName)
+			m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: contract.MsgVal(zero)})
 		}
 		typeInfo := contract.WireMessage{Schema: e.schemaID("VarValue")}
 		if v.StorageID != 0 {
@@ -103,6 +108,12 @@ func (e *emitter) instr(ins ir.Instr, fn ir.Func) contract.WireMessage {
 				m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.paramValue(b)})
 			}
 		}
+		if v.KeySpan != "" {
+			e.localDecls[v.KeySlot] = v.KeySpan
+		}
+		if v.ValueSpan != "" {
+			e.localDecls[v.ValueSlot] = v.ValueSpan
+		}
 		for _, s := range v.Body {
 			m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "SubCallerData"), Value: contract.MsgVal(e.instr(s, fn))})
 		}
@@ -118,13 +129,26 @@ func (e *emitter) instr(ins ir.Instr, fn ir.Func) contract.WireMessage {
 		m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.zeroVarValueMsg()})
 		e.set(&m, "FuncCaller", "ReturnType", contract.IntVal(int64(e.abi.RetSub)))
 	case *ir.IndexedAssignInstr:
-		// Transitional: pre-G5 lower fell through to slot 0 assignment.
-		value := v.Value
-		if v.Op != 0 {
-			read := ir.Value{Kind: ir.ValueCollectionRead, CollectionRead: &v.Target, Span: v.Span}
-			value = ir.Value{Kind: ir.ValueBinary, Span: v.Span, Binary: &ir.BinaryValue{Op: v.Op, Left: read, Right: v.Value}}
+		if v.Target.WriteName != "" && v.Target.WriteID != 0 {
+			value := v.Value
+			if v.Op != 0 {
+				read := ir.Value{Kind: ir.ValueCollectionRead, CollectionRead: &v.Target, Span: v.Span}
+				value = ir.Value{Kind: ir.ValueBinary, Span: v.Span, Binary: &ir.BinaryValue{Op: v.Op, Left: read, Right: v.Value}}
+			}
+			e.set(&m, "FuncCaller", "ID", contract.StrVal(v.Span))
+			e.set(&m, "FuncCaller", "Name", contract.StrVal("Invoke "+v.Target.WriteName))
+			e.set(&m, "FuncCaller", "Type", contract.IntVal(int64(v.Target.WriteID)))
+			m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.paramValue(v.Target.Target)})
+			m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.paramValue(v.Target.Index)})
+			m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.paramValue(value)})
+			e.set(&m, "FuncCaller", "ReturnType", contract.IntVal(int64(e.abi.RetSub)))
+			return m
 		}
-		return e.instr(&ir.AssignInstr{InstrBase: ir.NewInstr(ir.InstrAssign), Target: 0, Value: value, Span: v.Span}, fn)
+		_ = e.diags.Add(contract.Diagnostic{
+			Rule: contract.RuleInternalWireSchema, Severity: contract.SeverityError,
+			Phase: contract.PhaseEmit, Message: "emit: indexed assignment without resolved mirror API",
+		})
+		return m
 	default:
 		return m
 	}

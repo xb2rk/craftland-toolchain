@@ -1,6 +1,8 @@
 package emit
 
 import (
+	"strings"
+
 	"craftland/compiler-v2/contract"
 	"craftland/compiler-v2/dialect"
 	"craftland/compiler-v2/ir"
@@ -9,7 +11,15 @@ import (
 func (e *emitter) fillVarValue(m *contract.WireMessage, v ir.Value) {
 	switch v.Kind {
 	case ir.ValueInt:
-		e.set(m, "VarValue", "IntValue", contract.IntVal(v.Int))
+		if v.Boxed {
+			e.set(m, "VarValue", "IsInt64", contract.IntVal(1))
+			if v.Int != 0 {
+				e.set(m, "VarValue", "Int64Value", contract.IntVal(v.Int))
+				m.Order = []contract.FieldNo{e.no("VarValue", "Int64Value"), e.no("VarValue", "IsInt64")}
+			}
+		} else {
+			e.set(m, "VarValue", "IntValue", contract.IntVal(v.Int))
+		}
 	case ir.ValueFloat:
 		e.set(m, "VarValue", "FloatValue", contract.FloatVal(v.Float))
 	case ir.ValueBool:
@@ -58,9 +68,16 @@ func (e *emitter) fillVarValue(m *contract.WireMessage, v ir.Value) {
 		e.set(&caller, "FuncCaller", "ID", contract.StrVal(span))
 		e.set(&caller, "FuncCaller", "Name", contract.StrVal("Invoke "+string(opName)[2:]))
 		e.set(&caller, "FuncCaller", "Type", contract.IntVal(e.opcode(opName)))
+		// Selector position quirk (V1 lowerBinary): compare/arithmetic
+		// interleave [left, selector, right]; bitwise appends it last.
 		caller.Fields = append(caller.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.paramValue(v.Binary.Left)})
-		caller.Fields = append(caller.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.intVarValue(selector)})
+		if opName != dialect.OpBitwiseCommon {
+			caller.Fields = append(caller.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.intVarValue(selector)})
+		}
 		caller.Fields = append(caller.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.paramValue(v.Binary.Right)})
+		if opName == dialect.OpBitwiseCommon {
+			caller.Fields = append(caller.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.intVarValue(selector)})
+		}
 		e.set(&caller, "FuncCaller", "ReturnType", contract.IntVal(int64(e.abi.TypeNumber)))
 		m.Fields = append(m.Fields, contract.Field{No: e.no("VarValue", "FuncValue"), Value: contract.MsgVal(caller)})
 	case ir.ValueVectorLit:
@@ -81,23 +98,65 @@ func (e *emitter) fillVarValue(m *contract.WireMessage, v ir.Value) {
 				for _, ch := range v.Vector.Items {
 					m.Fields = append(m.Fields, contract.Field{No: e.no("VarValue", "ListValue"), Value: e.paramValue(ch)})
 				}
+				e.set(m, "VarValue", "IsList", contract.IntVal(1))
+				m.Order = []contract.FieldNo{e.no("VarValue", "ListValue"), e.no("VarValue", "IsList")}
 			}
+		}
+	case ir.ValueUnary:
+		if v.Unary != nil {
+			caller := contract.WireMessage{Schema: e.schemaID("FuncCaller")}
+			var opName dialect.OpcodeName
+			var retCarrier string
+			switch v.Unary.Op {
+			case ir.UnNot:
+				opName, retCarrier = dialect.OpNot, "bool"
+			case ir.UnBitNot:
+				opName, retCarrier = dialect.OpBitwiseNot, "int"
+			default:
+				_ = e.diags.Add(contract.Diagnostic{
+					Rule: contract.RuleInternalWireSchema, Severity: contract.SeverityError,
+					Phase: contract.PhaseEmit, Message: "emit: unary op without wire shape (minus desugars in lower)",
+				})
+				break
+			}
+			e.set(&caller, "FuncCaller", "ID", contract.StrVal(v.Span))
+			e.set(&caller, "FuncCaller", "Name", contract.StrVal("Invoke "+strings.TrimPrefix(string(opName), "Op")))
+			e.set(&caller, "FuncCaller", "Type", contract.IntVal(e.opcode(opName)))
+			caller.Fields = append(caller.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.paramValue(v.Unary.X)})
+			if cs, ok := e.lookup.CarrierByName(retCarrier); ok {
+				e.set(&caller, "FuncCaller", "ReturnType", contract.IntVal(int64(cs.ID)))
+			}
+			m.Fields = append(m.Fields, contract.Field{No: e.no("VarValue", "FuncValue"), Value: contract.MsgVal(caller)})
 		}
 	case ir.ValueComposite:
 		for _, ch := range v.Children {
 			m.Fields = append(m.Fields, contract.Field{No: e.no("VarValue", "ListValue"), Value: e.paramValue(ch)})
 		}
-	// Transitional G5 shapes: emit the pre-G5 wire form until G6 replaces
-	// this package. Collection reads keep the legacy "Get" call shape,
-	// property/graph-field/vector-axis reads keep the NameRef shape, enum
-	// values keep their scalar shape, locstrings keep the composite shape.
+		e.set(m, "VarValue", "IsList", contract.IntVal(1))
+		if len(m.Fields) > 1 {
+			m.Order = []contract.FieldNo{e.no("VarValue", "ListValue"), e.no("VarValue", "IsList")}
+		}
+	// Transitional shapes kept only where lower has no resolved ABI
+	// yet: property/graph-field/vector-axis reads keep the NameRef
+	// shape (see DEBT in docs/WIRE-SHAPE.md §13). Collection reads
+	// and enum values now emit their resolved stock shapes.
 	case ir.ValueCollectionRead:
 		if v.CollectionRead != nil {
-			legacy := ir.Value{Kind: ir.ValueCall, Span: v.Span, Call: &ir.CallValue{
-				Target: ir.CallTarget{Kind: ir.CallBuiltin, Name: "Get", Span: v.Span},
-				Args:   []ir.Value{v.CollectionRead.Target, v.CollectionRead.Index},
-			}}
-			e.fillVarValue(m, legacy)
+			cr := v.CollectionRead
+			if cr.ReadName == "" || cr.ReadID == 0 {
+				_ = e.diags.Add(contract.Diagnostic{
+					Rule: contract.RuleInternalWireSchema, Severity: contract.SeverityError,
+					Phase: contract.PhaseEmit, Message: "emit: collection read without resolved mirror API",
+				})
+				break
+			}
+			caller := contract.WireMessage{Schema: e.schemaID("FuncCaller")}
+			e.set(&caller, "FuncCaller", "ID", contract.StrVal(v.Span))
+			e.set(&caller, "FuncCaller", "Name", contract.StrVal("Invoke "+cr.ReadName))
+			e.set(&caller, "FuncCaller", "Type", contract.IntVal(int64(cr.ReadID)))
+			caller.Fields = append(caller.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.paramValue(cr.Target)})
+			caller.Fields = append(caller.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.paramValue(cr.Index)})
+			e.set(m, "VarValue", "FuncValue", contract.MsgVal(caller))
 		}
 	case ir.ValueProperty:
 		if v.Property != nil {

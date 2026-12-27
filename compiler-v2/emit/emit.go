@@ -87,6 +87,24 @@ func (e *emitter) emitGraph(g *ir.Graph) ([]byte, []contract.Diagnostic) {
 	}
 	for _, fn := range g.Funcs {
 		fc := e.funcCaller(fn)
+		if fn.IsEvent {
+			// Event listeners live in Graph.Rules as
+			// Rule{1:EventID, 2:CallerData}, never in Functions
+			// (V1 lowerFunction event wrapper).
+			if fn.EventID == 0 {
+				_ = e.diags.Add(contract.Diagnostic{
+					Rule: contract.RuleInternalWireSchema, Severity: contract.SeverityError,
+					Phase: contract.PhaseEmit, Message: "emit: event listener " + fn.Name + " without event ID",
+				})
+			}
+			rule := contract.WireMessage{Schema: e.schemaID("Rule")}
+			e.set(&rule, "Rule", "EventType", contract.IntVal(int64(fn.EventID)))
+			e.set(&rule, "Rule", "CallerData", contract.MsgVal(fc))
+			graph.Fields = append(graph.Fields, contract.Field{
+				No: e.no("Graph", "Rules"), Value: contract.MsgVal(rule),
+			})
+			continue
+		}
 		graph.Fields = append(graph.Fields, contract.Field{
 			No: e.no("Graph", "Functions"), Value: contract.MsgVal(fc),
 		})
