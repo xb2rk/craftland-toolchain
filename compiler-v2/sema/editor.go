@@ -93,7 +93,7 @@ func (ix *Registry) loadEditorGen(files []Input) error {
 		}
 		for _, d := range pf.Decls {
 			if e, ok := d.(*ast.EnumDecl); ok {
-				if carrier := enumCarrier(e); carrier != "" {
+				if carrier, _ := EnumCarrierOf(e); carrier != "" {
 					ix.EnumBases[e.Name] = carrier
 				} else if _, exists := ix.EnumBases[e.Name]; !exists {
 					ix.EnumBases[e.Name] = "int"
@@ -115,27 +115,6 @@ func (ix *Registry) loadEditorGen(files []Input) error {
 		}
 	}
 	return nil
-}
-
-func enumCarrier(d *ast.EnumDecl) string {
-	for _, m := range d.Members {
-		if m.Value == nil {
-			continue
-		}
-		switch m.Value.Kind {
-		case ast.LitString:
-			return "string"
-		case ast.LitFloat:
-			return "float"
-		case ast.LitBool:
-			return "bool"
-		case ast.LitColor:
-			return "Color"
-		case ast.LitInt:
-			return "int"
-		}
-	}
-	return ""
 }
 
 func editorBase(p string) string {

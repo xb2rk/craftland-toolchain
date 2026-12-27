@@ -10,7 +10,7 @@ type (
 	}
 	EnumMember struct {
 		Name       string        `json:"name"`
-		Value      *LitExpr      `json:"value,omitempty"`
+		Value      Expr          `json:"value,omitempty"`
 		Decorators []Decorator   `json:"decorators,omitempty"`
 		Span       contract.Span `json:"span"`
 	}

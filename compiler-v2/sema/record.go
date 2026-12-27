@@ -20,7 +20,7 @@ func (ix *Registry) recordFile(decls []ast.Decl, origin Origin, module string) {
 	for _, d := range decls {
 		switch v := d.(type) {
 		case *ast.EnumDecl:
-			holder := enumCarrier(v)
+			holder, _ := EnumCarrierOf(v)
 			if holder == "" {
 				holder = "int"
 			}
@@ -148,14 +148,20 @@ func decodeEnumValue(expr ast.Expr) (ElementValue, bool) {
 		case ast.LitColor:
 			return ElementValue{Kind: ElementLiteral, Literal: e.Text, Carrier: "Color"}, true
 		}
-	case *ast.UnaryExpr:
-		if e.Op == ast.UnNeg {
-			if lit, ok := e.Operand.(*ast.LitExpr); ok && lit.Kind == ast.LitInt {
-				if n, ok := ParseIntLiteral(lit.Text); ok {
-					return ElementValue{Kind: ElementInt, Int: -n}, true
-				}
-			}
+	case *ast.VectorLitExpr:
+		arity, known := VectorArity(e.Kind)
+		if !known || len(e.Items) != arity {
+			return ElementValue{}, false
 		}
+		parts := make([]string, len(e.Items))
+		for i, it := range e.Items {
+			txt, ok := LiteralTextOf(it)
+			if !ok {
+				return ElementValue{}, false
+			}
+			parts[i] = txt
+		}
+		return ElementValue{Kind: ElementLiteral, Carrier: e.Kind, Literal: e.Kind + "{" + strings.Join(parts, ",") + "}"}, true
 	}
 	return ElementValue{}, false
 }

@@ -220,6 +220,109 @@ func (r *CarrierRegistry) LiteralKind(lit *ast.LitExpr) string {
 	return ""
 }
 
+// VectorArity returns the component count of a vector carrier kind
+// (V1 carrier matchVectorEnum arities).
+func VectorArity(kind string) (int, bool) {
+	switch kind {
+	case "Vector2":
+		return 2, true
+	case "Vector3":
+		return 3, true
+	case "Quaternion":
+		return 4, true
+	}
+	return 0, false
+}
+
+// LiteralTextOf returns the source text of a literal expression,
+// reattaching a unary minus (vector components parse as unary nodes).
+func LiteralTextOf(expr ast.Expr) (string, bool) {
+	switch e := expr.(type) {
+	case *ast.LitExpr:
+		if e == nil {
+			return "", false
+		}
+		return e.Text, true
+	case *ast.UnaryExpr:
+		if e.Op == ast.UnNeg {
+			if lit, ok := e.Operand.(*ast.LitExpr); ok {
+				return "-" + lit.Text, true
+			}
+		}
+	}
+	return "", false
+}
+
+// ParseColorLiteral decodes a #RRGGBB[AA] color literal into its packed
+// integer form (GRAMMAR §2.11/§10.1).
+func ParseColorLiteral(text string) (int64, bool) {
+	s := strings.TrimPrefix(strings.TrimSpace(text), "#")
+	s = strings.ReplaceAll(s, "_", "")
+	n, err := strconv.ParseInt(s, 16, 64)
+	if err != nil {
+		return 0, false
+	}
+	return n, true
+}
+
+// enumValueCarrier classifies one explicit enum member value by carrier.
+func enumValueCarrier(expr ast.Expr) (string, bool) {
+	switch e := expr.(type) {
+	case *ast.LitExpr:
+		if e == nil {
+			return "", false
+		}
+		switch e.Kind {
+		case ast.LitString:
+			return "string", true
+		case ast.LitFloat:
+			return "float", true
+		case ast.LitBool:
+			return "bool", true
+		case ast.LitColor:
+			return "Color", true
+		case ast.LitInt:
+			return "int", true
+		}
+	case *ast.VectorLitExpr:
+		if _, ok := VectorArity(e.Kind); ok {
+			return e.Kind, true
+		}
+	}
+	return "", false
+}
+
+// EnumCarrierOf is the single enum carrier inference shared by sema and
+// assembly (GRAMMAR §4.4, FCGParser.g4:28; V1 carrier.EnumCarrierKind).
+// Explicit members must agree on one carrier; implicit members are valid
+// only on the auto-increment int path; no explicit value means int.
+func EnumCarrierOf(d *ast.EnumDecl) (string, bool) {
+	kind := ""
+	sawImplicit := false
+	for _, m := range d.Members {
+		if m.Value == nil {
+			sawImplicit = true
+			continue
+		}
+		next, ok := enumValueCarrier(m.Value)
+		if !ok {
+			return "", false
+		}
+		if kind == "" {
+			kind = next
+		} else if kind != next {
+			return "", false
+		}
+	}
+	if kind == "" {
+		kind = "int"
+	}
+	if sawImplicit && kind != "int" {
+		return "", false
+	}
+	return kind, true
+}
+
 // ScalarStorage maps a scalar type name to its wire carrier.
 func ScalarStorage(name string) string {
 	if storageCarrierNames[name] {

@@ -351,9 +351,7 @@ func (p *handParser) defineEnum() ast.Decl {
 		m := ast.EnumMember{Name: mname, Decorators: mattrs, Span: mstart}
 		if p.at(grammar.TokASSIGN) {
 			p.advance()
-			if lit, ok := p.basicLit().(*ast.LitExpr); ok {
-				m.Value = lit
-			}
+			m.Value = p.basicLit()
 		}
 		members = append(members, m)
 		p.eos()

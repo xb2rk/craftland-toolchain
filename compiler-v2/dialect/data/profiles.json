@@ -392,6 +392,42 @@
       "Kind": "string"
     },
     {
+      "Schema": "EnumItem",
+      "Name": "Name",
+      "No": 1,
+      "Kind": "string"
+    },
+    {
+      "Schema": "EnumItem",
+      "Name": "Value",
+      "No": 2,
+      "Kind": "message"
+    },
+    {
+      "Schema": "EnumType",
+      "Name": "TypeID",
+      "No": 1,
+      "Kind": "varint"
+    },
+    {
+      "Schema": "EnumType",
+      "Name": "ItemTypeID",
+      "No": 2,
+      "Kind": "varint"
+    },
+    {
+      "Schema": "EnumType",
+      "Name": "ItemData",
+      "No": 3,
+      "Kind": "message"
+    },
+    {
+      "Schema": "EnumType",
+      "Name": "Name",
+      "No": 4,
+      "Kind": "string"
+    },
+    {
       "Schema": "FuncCaller",
       "Name": "ID",
       "No": 1,
@@ -687,8 +723,26 @@
     },
     {
       "Schema": "VarValue",
+      "Name": "Vector3Value",
+      "No": 8,
+      "Kind": "message"
+    },
+    {
+      "Schema": "VarValue",
       "Name": "EntityRefValue",
       "No": 9,
+      "Kind": "message"
+    },
+    {
+      "Schema": "VarValue",
+      "Name": "QuaternionValue",
+      "No": 10,
+      "Kind": "message"
+    },
+    {
+      "Schema": "VarValue",
+      "Name": "Vector2Value",
+      "No": 11,
       "Kind": "message"
     },
     {

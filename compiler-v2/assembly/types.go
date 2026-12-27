@@ -1,8 +1,8 @@
 package assembly
 
 import (
-	"strconv"
-	"strings"
+	"encoding/binary"
+	"math"
 
 	"craftland/compiler-v2/ast"
 	"craftland/compiler-v2/contract"
@@ -50,59 +50,14 @@ type asmOut struct {
 	events  []contract.WireMessage
 }
 
-// enumCarrierKind infers the common literal carrier of an enum declaration
-// (V1 carrier.EnumCarrierKind): explicit members must agree; implicit
-// members follow the auto-increment int path.
-func enumCarrierKind(v *ast.EnumDecl) (string, bool) {
-	kind := ""
-	for _, m := range v.Members {
-		if m.Value == nil {
-			continue
-		}
-		var next string
-		switch m.Value.Kind {
-		case ast.LitString:
-			next = "string"
-		case ast.LitFloat:
-			next = "float"
-		case ast.LitBool:
-			next = "bool"
-		case ast.LitColor:
-			next = "Color"
-		case ast.LitInt:
-			next = "int"
-		default:
-			return "", false
-		}
-		if kind == "" {
-			kind = next
-		} else if kind != next {
-			return "", false
-		}
-	}
-	if kind == "" {
-		kind = "int"
-	}
-	return kind, true
-}
-
-func parseColorLiteral(text string) (int64, bool) {
-	s := strings.TrimPrefix(strings.TrimSpace(text), "#")
-	s = strings.ReplaceAll(s, "_", "")
-	n, err := strconv.ParseInt(s, 16, 64)
-	if err != nil {
-		return 0, false
-	}
-	return n, true
-}
-
 // emitEnum encodes one enum declaration (V1 emit/assembly.go enum case):
 // EnumType items auto-increment from the previous explicit integer value;
-// literal-carried carriers (string/float/bool/Color) require explicit
-// values of that carrier on every member.
+// literal-carried carriers (string/float/bool/Color/vector) require
+// explicit values of that carrier on every member. Carrier inference is
+// owned by sema.EnumCarrierOf; assembly only encodes.
 func emitEnum(l *dialect.Lookup, bf *sema.BoundFile, v *ast.EnumDecl, c *diag.Collector, out *asmOut) {
 	tid := typeIDOf(bf, v.Name)
-	carrierName, valid := enumCarrierKind(v)
+	carrierName, valid := sema.EnumCarrierOf(v)
 	var itemTypeID uint64
 	if ti, ok := bf.Types[carrierName]; ok && ti.ID != 0 {
 		itemTypeID = ti.ID
@@ -117,34 +72,47 @@ func emitEnum(l *dialect.Lookup, bf *sema.BoundFile, v *ast.EnumDecl, c *diag.Co
 	for _, m := range v.Members {
 		item := schemaOf(l, "EnumItem")
 		val := schemaOf(l, "VarValue")
-		if m.Value == nil {
+		lit, isLit := m.Value.(*ast.LitExpr)
+		switch {
+		case m.Value == nil:
 			if carrierName != "int" {
 				valid = false
 				continue
 			}
 			setField(&val, l, "VarValue", "IntValue", contract.IntVal(cur))
-		} else {
+		case carrierName == "Vector2" || carrierName == "Vector3" || carrierName == "Quaternion":
+			payload, ok := vectorEnumPayload(m.Value, carrierName)
+			no := fieldNoOf(l, "VarValue", carrierName+"Value")
+			if !ok || no == 0 {
+				valid = false
+				continue
+			}
+			val.Fields = append(val.Fields, contract.Field{No: no, Value: contract.BytesVal(payload)})
+		case !isLit:
+			valid = false
+			continue
+		default:
 			switch carrierName {
 			case "string":
-				setField(&val, l, "VarValue", "StringValue", contract.StrVal(sema.UnquoteFCString(m.Value.Text)))
+				setField(&val, l, "VarValue", "StringValue", contract.StrVal(sema.UnquoteFCString(lit.Text)))
 			case "float":
-				f, ok := sema.ParseFloatLiteral(m.Value.Text)
+				f, ok := sema.ParseFloatLiteral(lit.Text)
 				if !ok {
 					valid = false
 					continue
 				}
 				setField(&val, l, "VarValue", "FloatValue", contract.FloatVal(f))
 			case "bool":
-				setField(&val, l, "VarValue", "BoolValue", contract.IntVal(boolInt(m.Value.Text == "true")))
+				setField(&val, l, "VarValue", "BoolValue", contract.IntVal(boolInt(lit.Text == "true")))
 			case "Color":
-				n, ok := parseColorLiteral(m.Value.Text)
+				n, ok := sema.ParseColorLiteral(lit.Text)
 				if !ok {
 					valid = false
 					continue
 				}
 				setField(&val, l, "VarValue", "IntValue", contract.IntVal(n))
 			default:
-				n, ok := sema.ParseIntLiteral(m.Value.Text)
+				n, ok := sema.ParseIntLiteral(lit.Text)
 				if !ok {
 					valid = false
 					continue
@@ -164,6 +132,43 @@ func emitEnum(l *dialect.Lookup, bf *sema.BoundFile, v *ast.EnumDecl, c *diag.Co
 	}
 	out.enums = append(out.enums, em)
 	out.typeMap = append(out.typeMap, ugcTypeMsg(l, declareEnum, []uint64{itemTypeID}, tid, v.Name))
+}
+
+// vectorEnumPayload encodes a vector enum member in stock shape
+// (V1 compwire.VarValueVector2/3/Quaternion): component-tagged fixed32
+// entries, zero components omitted.
+func vectorEnumPayload(expr ast.Expr, carrier string) ([]byte, bool) {
+	vec, ok := expr.(*ast.VectorLitExpr)
+	if !ok || vec.Kind != carrier {
+		return nil, false
+	}
+	arity, known := sema.VectorArity(carrier)
+	if !known || len(vec.Items) != arity {
+		return nil, false
+	}
+	var out []byte
+	for i, it := range vec.Items {
+		text, ok := sema.LiteralTextOf(it)
+		if !ok {
+			return nil, false
+		}
+		f, ok := sema.ParseFloatLiteral(text)
+		if !ok {
+			n, ok2 := sema.ParseIntLiteral(text)
+			if !ok2 {
+				return nil, false
+			}
+			f = float64(n)
+		}
+		if f == 0 {
+			continue
+		}
+		var b [4]byte
+		binary.LittleEndian.PutUint32(b[:], math.Float32bits(float32(f)))
+		out = append(out, byte((i+1)<<3|5))
+		out = append(out, b[:]...)
+	}
+	return out, true
 }
 
 // emitAliasRec encodes one alias node recursively (V1 emit/aliases.go):
