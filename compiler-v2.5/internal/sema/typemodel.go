@@ -15,6 +15,9 @@ const (
 	CarrierInt
 	CarrierString
 	CarrierColor
+	CarrierBool
+	CarrierFloat
+	CarrierVector
 )
 
 func (c CarrierKind) String() string {
@@ -24,7 +27,13 @@ func (c CarrierKind) String() string {
 	case CarrierString:
 		return "string"
 	case CarrierColor:
-		return "color"
+		return "Color"
+	case CarrierBool:
+		return "bool"
+	case CarrierFloat:
+		return "float"
+	case CarrierVector:
+		return "vector"
 	}
 	return "unknown"
 }
@@ -37,13 +46,21 @@ func (c CarrierKind) String() string {
 // through (negative int members).
 func EnumCarrier(members []ast.EnumMember) (CarrierKind, bool) {
 	carrier := CarrierUnknown
+	vectorHead := ""
 	for _, m := range members {
 		if m.Value == nil {
 			continue
 		}
-		c := literalCarrier(m.Value)
+		c, head := literalCarrier(m.Value)
 		if c == CarrierUnknown {
 			c = CarrierInt
+		}
+		if c == CarrierVector {
+			if vectorHead == "" {
+				vectorHead = head
+			} else if vectorHead != head {
+				return CarrierUnknown, false
+			}
 		}
 		if carrier == CarrierUnknown {
 			carrier = c
@@ -57,23 +74,34 @@ func EnumCarrier(members []ast.EnumMember) (CarrierKind, bool) {
 	return carrier, true
 }
 
-func literalCarrier(e ast.Expr) CarrierKind {
+// literalCarrier classifies a member literal by its typed AST
+// node (V1 carrier descriptors match literal text; the typed AST
+// makes text matching unnecessary). It also returns the vector
+// head for vector literals so mixed Vector2/Vector3 members are
+// rejected as mixed carriers.
+func literalCarrier(e ast.Expr) (CarrierKind, string) {
 	switch v := e.(type) {
 	case *ast.LiteralExpr:
 		switch v.Kind {
 		case ast.LitString:
-			return CarrierString
+			return CarrierString, ""
 		case ast.LitColor:
-			return CarrierColor
+			return CarrierColor, ""
+		case ast.LitBool:
+			return CarrierBool, ""
+		case ast.LitFloat, ast.LitImag:
+			return CarrierFloat, ""
 		default:
-			return CarrierInt
+			return CarrierInt, ""
 		}
+	case *ast.VectorLitExpr:
+		return CarrierVector, v.Head
 	case *ast.UnaryExpr:
 		if v.Op == ast.OpNeg {
 			return literalCarrier(v.Value)
 		}
 	}
-	return CarrierUnknown
+	return CarrierUnknown, ""
 }
 
 // carrierScalar maps an enum carrier to a dialect scalar kind.
@@ -85,6 +113,12 @@ func carrierScalar(c CarrierKind) (dialect.ScalarKind, bool) {
 		return dialect.ScalarString, false
 	case CarrierColor:
 		return dialect.ScalarInt, true
+	case CarrierBool:
+		return dialect.ScalarBool, false
+	case CarrierFloat:
+		return dialect.ScalarFloat, false
+	case CarrierVector:
+		return dialect.ScalarUnknown, false
 	default:
 		return dialect.ScalarInt, false
 	}
@@ -100,6 +134,7 @@ const (
 	ClassGeneric
 	ClassFunc
 	ClassAlias // union/intersection of alternatives (alias RHS)
+	ClassVoid  // no return value (distinct from unknown)
 )
 
 // TypeInfo is the resolved type model value (D-022: one model
@@ -114,12 +149,65 @@ type TypeInfo struct {
 	// user-declared types. Semantic checks prefer this typed tag
 	// over Name spellings.
 	Builtin      dialect.BuiltinType
-	Symbol       *Symbol // resolved declaration, nil for reserved scalars
-	GenericBase  string  // "List" | "Map" | "entity"
+	Symbol       *Symbol           // resolved declaration, nil for reserved scalars
+	Family       ast.GenericFamily // List/Map/entity for ClassGeneric
 	Args         []TypeInfo
 	Func         *ast.FuncTypeRef
 	AliasOp      ast.AliasOp
 	Alternatives []TypeInfo
+}
+
+// Display renders the canonical spelling of a resolved type for
+// diagnostics (the single place type spellings are produced).
+func (t TypeInfo) Display() string {
+	switch t.Class {
+	case ClassVoid:
+		return "void"
+	case ClassFunc:
+		return "func"
+	case ClassGeneric:
+		s := t.Family.String()
+		if s == "" {
+			s = t.Name
+		}
+		if len(t.Args) > 0 {
+			s += "<"
+			for i, a := range t.Args {
+				if i > 0 {
+					s += ", "
+				}
+				s += a.Display()
+			}
+			s += ">"
+		}
+		return s
+	case ClassAlias:
+		sep := " | "
+		if t.AliasOp == ast.AliasAnd {
+			sep = " & "
+		}
+		s := ""
+		for i, alt := range t.Alternatives {
+			if i > 0 {
+				s += sep
+			}
+			s += alt.Display()
+		}
+		if s != "" {
+			return s
+		}
+	case ClassScalar, ClassNamed:
+		if t.Name != "" {
+			return t.Name
+		}
+	}
+	if t.Symbol != nil {
+		return t.Symbol.ID.Name
+	}
+	if t.Name != "" {
+		return t.Name
+	}
+	return "unknown"
 }
 
 // isObjectTop reports whether t is the object top type.
@@ -143,9 +231,22 @@ func (ix *Index) classify(fileID contract.FileID, dt ast.DomainType, depth int, 
 	tr := dt.Type
 	switch tr.Kind {
 	case ast.TypeFunc:
-		return TypeInfo{Class: ClassFunc, Name: "func", Func: tr.Func}
+		return TypeInfo{Class: ClassFunc, Func: tr.Func}
 	case ast.TypeGeneric:
-		info := TypeInfo{Class: ClassGeneric, GenericBase: tr.Name, Name: tr.Name}
+		fam := tr.Family
+		if fam == ast.FamilyNone {
+			// Programmatically built TypeRefs may omit Family;
+			// derive it from the spelling once, here at the boundary.
+			switch tr.Name {
+			case "List":
+				fam = ast.FamilyList
+			case "Map":
+				fam = ast.FamilyMap
+			case "entity":
+				fam = ast.FamilyEntity
+			}
+		}
+		info := TypeInfo{Class: ClassGeneric, Family: fam, Name: tr.Name}
 		for _, arg := range tr.Args {
 			info.Args = append(info.Args, ix.classify(fileID, arg, depth+1, visiting))
 		}
@@ -263,7 +364,7 @@ func SameType(a, b TypeInfo) bool {
 		// fall back to spelling equality.
 		return a.Name != "" && a.Name == b.Name
 	case ClassGeneric:
-		if a.GenericBase != b.GenericBase || len(a.Args) != len(b.Args) {
+		if a.Family != b.Family || len(a.Args) != len(b.Args) {
 			return false
 		}
 		for i := range a.Args {
@@ -283,6 +384,8 @@ func SameType(a, b TypeInfo) bool {
 		}
 		return true
 	case ClassFunc:
+		return true
+	case ClassVoid:
 		return true
 	}
 	return false
@@ -366,6 +469,10 @@ func DomainOf(t TypeInfo) NumericDomain {
 				return DomainString
 			case dialect.ScalarFloat:
 				return DomainFloat
+			case dialect.ScalarBool:
+				return DomainBool
+			case dialect.ScalarUnknown:
+				return DomainNotNumeric // vector carrier
 			default:
 				return DomainInt
 			}
@@ -392,12 +499,11 @@ func arithmeticDomain(d NumericDomain) bool {
 }
 
 func isEntityLike(t TypeInfo) bool {
-	if t.Class == ClassGeneric && t.GenericBase == "entity" {
+	if t.Class == ClassGeneric && t.Family == ast.FamilyEntity {
 		return true
 	}
 	if t.Class == ClassNamed {
-		switch t.Name {
-		case "entity", "thisEntity", "globalEntity":
+		if t.Builtin == dialect.BuiltinEntity || t.Name == "entity" {
 			return true
 		}
 		if t.Symbol != nil && t.Symbol.ID.Name == "entity" {
@@ -521,7 +627,7 @@ func (ix *Index) strictIn(actual, expected TypeInfo, inContainer bool) bool {
 		if len(actual.Args) == 0 {
 			return true // bare empty composite, expected-driven elsewhere
 		}
-		if actual.GenericBase != expected.GenericBase || len(actual.Args) != len(expected.Args) {
+		if actual.Family != expected.Family || len(actual.Args) != len(expected.Args) {
 			return false
 		}
 		for i := range actual.Args {
@@ -537,7 +643,7 @@ func (ix *Index) strictIn(actual, expected TypeInfo, inContainer bool) bool {
 		if isEntityLike(expected) {
 			return true
 		}
-		if expected.Class == ClassGeneric && (expected.GenericBase == "List" || expected.GenericBase == "Map") {
+		if expected.Class == ClassGeneric && (expected.Family == ast.FamilyList || expected.Family == ast.FamilyMap) {
 			return true
 		}
 		return ix.nullableOf(expected)
@@ -549,7 +655,7 @@ func rootEntityType(t TypeInfo) bool {
 	if t.Class == ClassNamed && t.Name == "entity" {
 		return true
 	}
-	if t.Class == ClassGeneric && t.GenericBase == "entity" && len(t.Args) == 1 {
+	if t.Class == ClassGeneric && t.Family == ast.FamilyEntity && len(t.Args) == 1 {
 		return t.Args[0].Name == "Entity"
 	}
 	return false
@@ -642,7 +748,7 @@ func (ix *Index) nullableOf(t TypeInfo) bool {
 // entityComponentName extracts the component argument of an
 // entity<T> type (V1 componentName); "" for bare entity.
 func entityComponentName(t TypeInfo) string {
-	if t.Class != ClassGeneric || t.GenericBase != "entity" || len(t.Args) != 1 {
+	if t.Class != ClassGeneric || t.Family != ast.FamilyEntity || len(t.Args) != 1 {
 		return ""
 	}
 	arg := t.Args[0]
@@ -763,7 +869,7 @@ func (t TypeInfo) ZeroIsNil() bool {
 	case ClassScalar:
 		return t.Scalar == dialect.ScalarObject || t.Scalar == dialect.ScalarNil
 	case ClassGeneric:
-		return t.GenericBase == "List" || t.GenericBase == "Map" || t.GenericBase == "entity"
+		return t.Family == ast.FamilyList || t.Family == ast.FamilyMap || t.Family == ast.FamilyEntity
 	case ClassNamed:
 		if t.Symbol != nil && t.Symbol.ID.Kind == KindEnum {
 			return false

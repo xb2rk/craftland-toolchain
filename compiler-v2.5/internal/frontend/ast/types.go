@@ -21,15 +21,40 @@ const (
 	TypeFunc
 )
 
+// GenericFamily is the typed generic base of a TypeGeneric,
+// assigned by the parser from the List/Map/entity token kind so
+// downstream phases compare enums, not spellings.
+type GenericFamily uint8
+
+const (
+	FamilyNone GenericFamily = iota
+	FamilyList
+	FamilyMap
+	FamilyEntity
+)
+
+func (f GenericFamily) String() string {
+	switch f {
+	case FamilyList:
+		return "List"
+	case FamilyMap:
+		return "Map"
+	case FamilyEntity:
+		return "entity"
+	}
+	return ""
+}
+
 // TypeRef is one type_ production (GRAMMAR §9). Name holds the named or
-// reserved spelling, or the generic base (List/Map/entity) for
-// TypeGeneric. Args are the generic arguments in source order.
+// reserved spelling, or the generic base spelling for TypeGeneric
+// (mirroring Family). Args are the generic arguments in source order.
 type TypeRef struct {
-	Kind  TypeKind
-	Name  string
-	Args  []DomainType
-	Func  *FuncTypeRef
-	Span_ contract.Span
+	Kind   TypeKind
+	Name   string
+	Family GenericFamily
+	Args   []DomainType
+	Func   *FuncTypeRef
+	Span_  contract.Span
 }
 
 func (t TypeRef) Span() contract.Span { return t.Span_ }

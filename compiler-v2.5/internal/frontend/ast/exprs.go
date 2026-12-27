@@ -13,6 +13,18 @@ func (e *IdentExpr) Span() contract.Span { return e.Span_ }
 func (*IdentExpr) node()                 {}
 func (*IdentExpr) expr()                 {}
 
+// EntityRefExpr is a bare thisEntity/globalEntity primary
+// (GRAMMAR §8.2). Global distinguishes the two host references
+// without spelling comparisons downstream.
+type EntityRefExpr struct {
+	Global bool
+	Span_  contract.Span
+}
+
+func (e *EntityRefExpr) Span() contract.Span { return e.Span_ }
+func (*EntityRefExpr) node()                 {}
+func (*EntityRefExpr) expr()                 {}
+
 // LiteralKind classifies atomic literals (GRAMMAR §10.2 basicLit atoms).
 type LiteralKind uint8
 

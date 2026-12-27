@@ -32,11 +32,11 @@ func (p *parser) typeRule() ast.TypeRef {
 	start := p.cur().Span
 	switch {
 	case p.at(lexer.KwEntity) && p.peek(1).Kind == lexer.Lt:
-		return p.genericType("entity")
+		return p.genericType(ast.FamilyEntity)
 	case p.at(lexer.KwList) && p.peek(1).Kind == lexer.Lt:
-		return p.genericType("List")
+		return p.genericType(ast.FamilyList)
 	case p.at(lexer.KwMap) && p.peek(1).Kind == lexer.Lt:
-		return p.genericType("Map")
+		return p.genericType(ast.FamilyMap)
 	case isReservedTypeWord(p.cur().Kind):
 		tok := p.advance()
 		return ast.TypeRef{Kind: ast.TypeReserved, Name: tok.Text, Span_: tok.Span}
@@ -53,12 +53,12 @@ func (p *parser) typeRule() ast.TypeRef {
 	}
 }
 
-func (p *parser) genericType(base string) ast.TypeRef {
-	head := p.advance() // List/Map/entity
+func (p *parser) genericType(fam ast.GenericFamily) ast.TypeRef {
+	head := p.advance() // List/Map/entity token
 	p.expect(lexer.Lt)
-	tr := ast.TypeRef{Kind: ast.TypeGeneric, Name: base, Span_: head.Span}
+	tr := ast.TypeRef{Kind: ast.TypeGeneric, Name: fam.String(), Family: fam, Span_: head.Span}
 	tr.Args = append(tr.Args, p.domainType())
-	if base == "Map" {
+	if fam == ast.FamilyMap {
 		p.expect(lexer.Comma)
 		tr.Args = append(tr.Args, p.domainType())
 	}

@@ -395,7 +395,7 @@ fieldOK:
 	if TierProject.String() == "" || Tier(99).String() == "" || KindField.String() == "" || Kind(99).String() == "" {
 		t.Fatalf("tier/kind String() incomplete")
 	}
-	if CarrierColor.String() != "color" || CarrierUnknown.String() == "" {
+	if CarrierColor.String() != "Color" || CarrierUnknown.String() == "" {
 		t.Fatalf("carrier String() incomplete")
 	}
 }
@@ -482,6 +482,11 @@ func TestEnumCarrier(t *testing.T) {
 		{"mixed", []ast.EnumMember{{Value: lit(ast.LitInt, "1")}, {Value: lit(ast.LitString, "\"a\"")}}, CarrierUnknown, false},
 		{"empty", nil, CarrierInt, true},
 		{"novalue", []ast.EnumMember{{}}, CarrierInt, true},
+		{"bool", []ast.EnumMember{{Value: lit(ast.LitBool, "true")}}, CarrierBool, true},
+		{"float", []ast.EnumMember{{Value: lit(ast.LitFloat, "1.5")}}, CarrierFloat, true},
+		{"vector", []ast.EnumMember{{Value: &ast.VectorLitExpr{Head: "Vector3"}}}, CarrierVector, true},
+		{"vector_mixed_head", []ast.EnumMember{{Value: &ast.VectorLitExpr{Head: "Vector3"}}, {Value: &ast.VectorLitExpr{Head: "Vector2"}}}, CarrierUnknown, false},
+		{"bool_mixed_int", []ast.EnumMember{{Value: lit(ast.LitBool, "true")}, {Value: lit(ast.LitInt, "1")}}, CarrierUnknown, false},
 	}
 	for _, tc := range cases {
 		got, ok := EnumCarrier(tc.members)

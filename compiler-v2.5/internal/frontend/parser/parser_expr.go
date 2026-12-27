@@ -210,9 +210,9 @@ func (p *parser) braceLiteral() ast.Expr {
 	return p.listV(nil)
 }
 
-func (p *parser) specGenericHead(base string) bool {
+func (p *parser) specGenericHead(fam ast.GenericFamily) bool {
 	return p.specBool(func() bool {
-		p.genericType(base)
+		p.genericType(fam)
 		return p.at(lexer.LBrace)
 	})
 }
@@ -241,15 +241,15 @@ func (p *parser) operand() ast.Expr {
 		return &ast.TypeofExpr{Type: dt, Span_: spanBetween(start, end)}
 	case p.atAny(lexer.KwThisEntity, lexer.KwGlobalEntity):
 		p.advance()
-		return &ast.IdentExpr{Name: tok.Text, Span_: tok.Span}
+		return &ast.EntityRefExpr{Global: tok.Kind == lexer.KwGlobalEntity, Span_: tok.Span}
 	case p.at(lexer.KwLocString):
 		return p.locStrV()
 	case p.at(lexer.LBrace):
 		return p.braceLiteral()
-	case p.at(lexer.KwList) && p.peek(1).Kind == lexer.Lt && p.specGenericHead("List"):
+	case p.at(lexer.KwList) && p.peek(1).Kind == lexer.Lt && p.specGenericHead(ast.FamilyList):
 		dt := p.domainType()
 		return p.listV(&dt)
-	case p.at(lexer.KwMap) && p.peek(1).Kind == lexer.Lt && p.specGenericHead("Map"):
+	case p.at(lexer.KwMap) && p.peek(1).Kind == lexer.Lt && p.specGenericHead(ast.FamilyMap):
 		dt := p.domainType()
 		return p.mapV(&dt)
 	case !p.noTuplePrefix && p.atTupleLiteralTypeStart():

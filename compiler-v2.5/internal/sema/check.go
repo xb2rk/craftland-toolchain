@@ -47,7 +47,7 @@ type checker struct {
 	inLoop     int
 }
 
-var voidInfo = TypeInfo{Class: ClassNamed, Name: "void"}
+var voidInfo = TypeInfo{Class: ClassVoid}
 
 func (c *checker) diag(rule contract.RuleID, span contract.Span, format string, args ...interface{}) {
 	c.diags = append(c.diags, contract.Diagnostic{
@@ -336,9 +336,9 @@ func (c *checker) checkFor(stmt *ast.ForStmt) {
 		keyT := TypeInfo{Class: ClassUnknown}
 		valT := TypeInfo{Class: ClassUnknown}
 		if rangeT.Class == ClassGeneric && len(rangeT.Args) > 0 {
-			if rangeT.GenericBase == "List" {
+			if rangeT.Family == ast.FamilyList {
 				valT = rangeT.Args[0]
-			} else if rangeT.GenericBase == "Map" && len(rangeT.Args) > 1 {
+			} else if rangeT.Family == ast.FamilyMap && len(rangeT.Args) > 1 {
 				keyT, valT = rangeT.Args[0], rangeT.Args[1]
 			}
 		}
@@ -418,7 +418,7 @@ func (c *checker) checkVarDecl(decl *ast.VarDecl) {
 	if decl.Init != nil {
 		if anon, ok := decl.Init.(*ast.AnonFuncExpr); ok {
 			c.checkAnonFunc(anon)
-			initT = TypeInfo{Class: ClassFunc, Name: "func"}
+			initT = TypeInfo{Class: ClassFunc}
 		} else if hasDeclared {
 			initT = c.checkExprExpected(decl.Init, declared)
 		} else {
@@ -482,24 +482,23 @@ func isVectorType(t TypeInfo) bool {
 	return t.Symbol != nil && (t.Symbol.ID.Name == "Vector2" || t.Symbol.ID.Name == "Vector3" || t.Symbol.ID.Name == "Quaternion")
 }
 
+// Base component argument spellings for host/global entity views
+// (V1 Typ entity<Entity> / entity<Global>, binding.go:163-168).
+const (
+	baseEntityArg   = "Entity"
+	globalEntityArg = "Global"
+)
+
 // entityGenericDT builds `entity<Arg>` as a domain type for
-// thisEntity/globalEntity typing (V1 Typ entity<Entity>/entity<Global>).
+// thisEntity/globalEntity typing.
 func entityGenericDT(arg string) ast.DomainType {
 	return ast.DomainType{Type: ast.TypeRef{
-		Kind: ast.TypeGeneric, Name: "entity",
+		Kind: ast.TypeGeneric, Name: "entity", Family: ast.FamilyEntity,
 		Args: []ast.DomainType{{Type: ast.TypeRef{Kind: ast.TypeNamed, Name: arg}}},
 	}}
 }
 
-func typeName(t TypeInfo) string {
-	if t.Name != "" {
-		return t.Name
-	}
-	if t.Symbol != nil {
-		return t.Symbol.ID.Name
-	}
-	return "unknown"
-}
+func typeName(t TypeInfo) string { return t.Display() }
 
 // --- expressions ---
 
@@ -511,6 +510,12 @@ func (c *checker) checkExpr(e ast.Expr) TypeInfo {
 		return literalType(v)
 	case *ast.IdentExpr:
 		return c.checkIdent(v)
+	case *ast.EntityRefExpr:
+		arg := baseEntityArg
+		if v.Global {
+			arg = globalEntityArg
+		}
+		return c.ix.Classify(c.fid(), entityGenericDT(arg))
 	case *ast.ParenExpr:
 		return c.checkExpr(v.Value)
 	case *ast.UnaryExpr:
@@ -530,10 +535,10 @@ func (c *checker) checkExpr(e ast.Expr) TypeInfo {
 		objT := c.checkExpr(v.Object)
 		c.checkExpr(v.Index)
 		if objT.Class == ClassGeneric && len(objT.Args) > 0 {
-			if objT.GenericBase == "List" {
+			if objT.Family == ast.FamilyList {
 				return objT.Args[0]
 			}
-			if objT.GenericBase == "Map" && len(objT.Args) > 1 {
+			if objT.Family == ast.FamilyMap && len(objT.Args) > 1 {
 				return objT.Args[1]
 			}
 		}
@@ -543,15 +548,15 @@ func (c *checker) checkExpr(e ast.Expr) TypeInfo {
 		// Generic arguments referencing unmodeled editor meta-types
 		// are accepted silently (same limitation as typeof above).
 		// thisEntity<T> / globalEntity<T>: retarget the entity arg.
-		if id, ok := v.Object.(*ast.IdentExpr); ok && (id.Name == "thisEntity" || id.Name == "globalEntity") && len(v.Args) == 1 {
+		if _, isRef := v.Object.(*ast.EntityRefExpr); isRef && len(v.Args) == 1 {
 			return c.ix.Classify(c.fid(), ast.DomainType{Type: ast.TypeRef{
-				Kind: ast.TypeGeneric, Name: "entity", Args: v.Args,
+				Kind: ast.TypeGeneric, Name: "entity", Family: ast.FamilyEntity, Args: v.Args,
 			}})
 		}
 		// entityVar<T>: retarget an existing entity<W> to entity<T>.
-		if objT.Class == ClassGeneric && objT.GenericBase == "entity" && len(v.Args) == 1 {
+		if objT.Class == ClassGeneric && objT.Family == ast.FamilyEntity && len(v.Args) == 1 {
 			return c.ix.Classify(c.fid(), ast.DomainType{Type: ast.TypeRef{
-				Kind: ast.TypeGeneric, Name: "entity", Args: v.Args,
+				Kind: ast.TypeGeneric, Name: "entity", Family: ast.FamilyEntity, Args: v.Args,
 			}})
 		}
 		if objT.Class != ClassUnknown {
@@ -562,7 +567,7 @@ func (c *checker) checkExpr(e ast.Expr) TypeInfo {
 			// entity view of the argument component (V1 Typ
 			// construction for expr<Arg> operands).
 			return c.ix.Classify(c.fid(), ast.DomainType{Type: ast.TypeRef{
-				Kind: ast.TypeGeneric, Name: "entity", Args: v.Args,
+				Kind: ast.TypeGeneric, Name: "entity", Family: ast.FamilyEntity, Args: v.Args,
 			}})
 		}
 		return TypeInfo{Class: ClassUnknown}
@@ -573,7 +578,7 @@ func (c *checker) checkExpr(e ast.Expr) TypeInfo {
 		return TypeInfo{Class: ClassUnknown}
 	case *ast.AnonFuncExpr:
 		c.checkAnonFunc(v)
-		return TypeInfo{Class: ClassFunc, Name: "func"}
+		return TypeInfo{Class: ClassFunc}
 	case *ast.VectorLitExpr:
 		for _, el := range v.Elems {
 			c.checkExpr(el)
@@ -627,7 +632,7 @@ func (c *checker) checkExprExpected(e ast.Expr, expected TypeInfo) TypeInfo {
 		// collection expectation of the same family their result
 		// takes the expected type (V1 collectionConstructorFits).
 		if fam, isCtor := collectionConstructorFamily(v); isCtor &&
-			expected.Class == ClassGeneric && expected.GenericBase == fam {
+			expected.Class == ClassGeneric && expected.Family == fam {
 			c.checkCall(v.Callee, v.Args, v.Span_)
 			return expected
 		}
@@ -639,10 +644,10 @@ func (c *checker) checkExprExpected(e ast.Expr, expected TypeInfo) TypeInfo {
 		return c.checkExpr(e)
 	case *ast.ListLitExpr:
 		if v.Type == nil && expected.Class == ClassGeneric {
-			if expected.GenericBase == "Map" && len(v.Elems) == 0 {
+			if expected.Family == ast.FamilyMap && len(v.Elems) == 0 {
 				return expected
 			}
-			if expected.GenericBase == "List" && len(expected.Args) > 0 {
+			if expected.Family == ast.FamilyList && len(expected.Args) > 0 {
 				elemExp := expected.Args[0]
 				for _, el := range v.Elems {
 					et := c.checkExprExpected(el, elemExp)
@@ -655,7 +660,7 @@ func (c *checker) checkExprExpected(e ast.Expr, expected TypeInfo) TypeInfo {
 		}
 		return c.checkListLit(v)
 	case *ast.MapLitExpr:
-		if v.Type == nil && expected.Class == ClassGeneric && expected.GenericBase == "Map" && len(expected.Args) > 1 {
+		if v.Type == nil && expected.Class == ClassGeneric && expected.Family == ast.FamilyMap && len(expected.Args) > 1 {
 			keyExp, valExp := expected.Args[0], expected.Args[1]
 			for _, item := range v.Items {
 				kt := c.checkExprExpected(item.Key, keyExp)
@@ -678,19 +683,22 @@ func (c *checker) checkExprExpected(e ast.Expr, expected TypeInfo) TypeInfo {
 // literals List<T>{...}/Map<K,V>{...}, whose elements are written
 // out. V1 collectionConstructorFits lets the untyped factory
 // result fit any expected collection of the same family.
-func collectionConstructorFamily(call *ast.CallExpr) (string, bool) {
+func collectionConstructorFamily(call *ast.CallExpr) (ast.GenericFamily, bool) {
 	member, ok := call.Callee.(*ast.MemberExpr)
 	if !ok || member.Name != "New" {
-		return "", false
+		return ast.FamilyNone, false
 	}
 	id, ok := member.Object.(*ast.IdentExpr)
 	if !ok {
-		return "", false
+		return ast.FamilyNone, false
 	}
-	if id.Name == "List" || id.Name == "Map" {
-		return id.Name, true
+	switch id.Name {
+	case "List":
+		return ast.FamilyList, true
+	case "Map":
+		return ast.FamilyMap, true
 	}
-	return "", false
+	return ast.FamilyNone, false
 }
 
 func literalType(v *ast.LiteralExpr) TypeInfo {
@@ -720,12 +728,7 @@ func (c *checker) checkIdent(v *ast.IdentExpr) TypeInfo {
 			return t
 		}
 	}
-	if v.Name == "thisEntity" {
-		return c.ix.Classify(c.fid(), entityGenericDT("Entity"))
-	}
-	if v.Name == "globalEntity" {
-		return c.ix.Classify(c.fid(), entityGenericDT("Global"))
-	}
+
 	// Event names used as values resolve to EventID operands
 	// (V1 bindEvent in bindExpectedType).
 	if res := c.ix.ResolveCallable(c.fid(), "", v.Name); res.Found && res.Symbol.ID.Kind == KindEvent {
@@ -1075,7 +1078,7 @@ func (c *checker) checkListLit(v *ast.ListLitExpr) TypeInfo {
 	if v.Type != nil {
 		return c.classify(*v.Type)
 	}
-	return TypeInfo{Class: ClassGeneric, GenericBase: "List", Args: []TypeInfo{elemType}}
+	return TypeInfo{Class: ClassGeneric, Family: ast.FamilyList, Args: []TypeInfo{elemType}}
 }
 
 func (c *checker) checkMapLit(v *ast.MapLitExpr) TypeInfo {
@@ -1107,7 +1110,7 @@ func (c *checker) checkMapLit(v *ast.MapLitExpr) TypeInfo {
 	if v.Type != nil {
 		return c.classify(*v.Type)
 	}
-	return TypeInfo{Class: ClassGeneric, GenericBase: "Map"}
+	return TypeInfo{Class: ClassGeneric, Family: ast.FamilyMap}
 }
 
 func (c *checker) checkTupleLit(v *ast.TupleLitExpr) TypeInfo {
@@ -1241,7 +1244,7 @@ func builtinListObjectTuple(calleeSym *Symbol, want, got TypeInfo) bool {
 	default:
 		return false
 	}
-	if want.Class != ClassGeneric || want.GenericBase != "List" || len(want.Args) != 1 {
+	if want.Class != ClassGeneric || want.Family != ast.FamilyList || len(want.Args) != 1 {
 		return false
 	}
 	if want.Args[0].Name != "object" && want.Args[0].Scalar != dialect.ScalarObject {

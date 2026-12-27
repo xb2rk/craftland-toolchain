@@ -105,8 +105,12 @@ type Symbol struct {
 	ID        SymbolID
 	WireID    uint64
 	HasWireID bool
-	FileID    contract.FileID // registry-local file id (see Index)
-	Span      contract.Span
+	// EditorID is the editor-local ID from EditorGenSymbol.json
+	// (signed; a different ID space from stock wire IDs, mirroring
+	// V1's separate EnumLocal). Zero when not editor-generated.
+	EditorID int64
+	FileID   contract.FileID // registry-local file id (see Index)
+	Span     contract.Span
 
 	// Payloads by kind (nil when not applicable):
 	TypeRef     *ast.TypeRef     // define type / func-point name type
@@ -235,13 +239,12 @@ func (ix *Index) registerEditorMirror(diags *[]contract.Diagnostic) {
 			c := m.ComponentsByFile[file][name]
 			id := SymbolID{Tier: TierEditor, Module: file, Kind: KindComponent, Name: name}
 			if existing, ok := ix.symbols[id]; ok {
-				if !existing.HasWireID {
-					existing.WireID = c.ID
-					existing.HasWireID = true
+				if existing.EditorID == 0 {
+					existing.EditorID = int64(c.ID)
 				}
 				continue
 			}
-			sym := &Symbol{ID: id, WireID: c.ID, HasWireID: true}
+			sym := &Symbol{ID: id, EditorID: int64(c.ID)}
 			for _, pr := range c.Props {
 				sym.Fields = append(sym.Fields, ast.FieldDecl{Name: pr.Name})
 			}
@@ -254,13 +257,12 @@ func (ix *Index) registerEditorMirror(diags *[]contract.Diagnostic) {
 			id := SymbolID{Tier: TierEditor, Module: file, Kind: KindEnum, Name: name}
 			if existing, ok := ix.symbols[id]; ok {
 				ix.mergeEditorEnumValues(existing, ee, diags)
-				if !existing.HasWireID && ee.ID != 0 {
-					existing.WireID = uint64(ee.ID)
-					existing.HasWireID = true
+				if existing.EditorID == 0 {
+					existing.EditorID = ee.ID
 				}
 				continue
 			}
-			sym := &Symbol{ID: id, WireID: uint64(ee.ID), HasWireID: ee.ID != 0}
+			sym := &Symbol{ID: id, EditorID: ee.ID}
 			for _, it := range ee.Items {
 				sym.EnumMembers = append(sym.EnumMembers, ast.EnumMember{Name: it.Name, Value: literalFromRaw(it.Value)})
 			}
@@ -271,7 +273,7 @@ func (ix *Index) registerEditorMirror(diags *[]contract.Diagnostic) {
 		for _, name := range sortedKeys64(m.EventsByFile[file]) {
 			id := SymbolID{Tier: TierEditor, Module: file, Kind: KindEvent, Name: name}
 			if _, ok := ix.symbols[id]; !ok {
-				ix.symbols[id] = &Symbol{ID: id, WireID: m.EventsByFile[file][name], HasWireID: true}
+				ix.symbols[id] = &Symbol{ID: id, EditorID: int64(m.EventsByFile[file][name])}
 			}
 		}
 	}
