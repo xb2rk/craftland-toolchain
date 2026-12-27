@@ -1,6 +1,7 @@
 package blobstore
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -70,6 +71,50 @@ func (s *Store) lockPath(key string) string {
 	return filepath.Join(s.Policy.Root, "locks", hex.EncodeToString(sum[:8])+".lock")
 }
 
+// TryLockFile opens path (creating parents) and acquires a non-blocking
+// exclusive OS lock on it. The returned release func unlocks and closes;
+// the kernel also releases on process death. Used by Maintain/Put for
+// per-entry publish-vs-remove serialization and by studiowrap for the
+// cross-process project lock.
+func TryLockFile(path string) (func(), bool) {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return nil, false
+	}
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o644)
+	if err != nil {
+		return nil, false
+	}
+	ok, err := tryLock(f)
+	if err != nil || !ok {
+		_ = f.Close()
+		return nil, false
+	}
+	return func() { _ = unlock(f); _ = f.Close() }, true
+}
+
+// acquirePublishLock serializes a Put rename against a concurrent
+// remover of the same destination path. Removers hold the lock only
+// for a stat+remove, so a short retry suffices; on persistent
+// contention Put proceeds unlocked (rename is atomic and removers
+// re-check modtime under the lock before deleting).
+func (s *Store) acquirePublishLock(path string) func() {
+	for attempt := 0; attempt < 100; attempt++ {
+		if release, ok := TryLockFile(s.lockPath(path)); ok {
+			return release
+		}
+		time.Sleep(time.Millisecond)
+	}
+	return nil
+}
+
+// integrityHeaderLen is the SHA-256 prefix framing every stored blob
+// as [32]byte digest || payload. Session keys embed source digests
+// ("parse:<hex>") but are not content hashes of the stored bytes, so
+// integrity cannot be derived from the file name; the frame carries
+// it. Entries written before framing fail the check and are removed
+// (cache is rebuildable; no migration).
+const integrityHeaderLen = 32
+
 // Get reads one blob after checking size and SHA-256 integrity; corrupt or
 // mismatched entries return false and are removed fail-closed.
 func (s *Store) Get(key string) ([]byte, bool) {
@@ -77,11 +122,21 @@ func (s *Store) Get(key string) ([]byte, bool) {
 	if err != nil {
 		return nil, false
 	}
-	data, err := os.ReadFile(p)
-	if err != nil || int64(len(data)) > maxBlobBytes {
+	raw, err := os.ReadFile(p)
+	if err != nil {
 		return nil, false
 	}
-	return data, true
+	if int64(len(raw)) > maxBlobBytes+integrityHeaderLen || len(raw) < integrityHeaderLen {
+		_ = os.Remove(p)
+		return nil, false
+	}
+	payload := raw[integrityHeaderLen:]
+	sum := sha256.Sum256(payload)
+	if !bytes.Equal(sum[:], raw[:integrityHeaderLen]) {
+		_ = os.Remove(p)
+		return nil, false
+	}
+	return payload, true
 }
 
 // Put publishes one blob atomically by staging in a sibling directory and
@@ -100,7 +155,11 @@ func (s *Store) Put(key string, data []byte) error {
 		return err
 	}
 	stageName := stage.Name()
-	if _, err := stage.Write(data); err != nil {
+	sum := sha256.Sum256(data)
+	framed := make([]byte, 0, integrityHeaderLen+len(data))
+	framed = append(framed, sum[:]...)
+	framed = append(framed, data...)
+	if _, err := stage.Write(framed); err != nil {
 		_ = stage.Close()
 		_ = os.Remove(stageName)
 		return err
@@ -108,6 +167,9 @@ func (s *Store) Put(key string, data []byte) error {
 	if err := stage.Close(); err != nil {
 		_ = os.Remove(stageName)
 		return err
+	}
+	if release := s.acquirePublishLock(p); release != nil {
+		defer release()
 	}
 	if err := os.Rename(stageName, p); err != nil {
 		_ = os.Remove(stageName)
@@ -142,15 +204,26 @@ func (s *Store) AppendLog(name string, line []byte) error {
 
 func (s *Store) rotateLog(name string) error {
 	base := filepath.Join(s.Policy.Root, "logs", name)
-	for i := s.Policy.LogMaxFiles - 1; i >= 1; i-- {
-		src := fmt.Sprintf("%s.%d", base, i)
-		dst := fmt.Sprintf("%s.%d", base, i+1)
+	if s.Policy.LogMaxFiles <= 1 {
+		_ = os.Remove(base)
+		return nil
+	}
+	// Shift retired logs up (name.1 is newest): .i-1 -> .i, oldest
+	// beyond LogMaxFiles-1 dropped. Then retire the active log to
+	// name.1; the next AppendLog recreates the active file. Removing
+	// destinations first keeps Rename working on Windows.
+	for i := s.Policy.LogMaxFiles - 1; i >= 2; i-- {
+		src := fmt.Sprintf("%s.%d", base, i-1)
+		dst := fmt.Sprintf("%s.%d", base, i)
 		_ = os.Remove(dst)
 		if _, err := os.Stat(src); err == nil {
 			_ = os.Rename(src, dst)
 		}
 	}
-	_ = os.Remove(base)
+	_ = os.Remove(fmt.Sprintf("%s.1", base))
+	if err := os.Rename(base, fmt.Sprintf("%s.1", base)); err != nil && !os.IsNotExist(err) {
+		return err
+	}
 	return nil
 }
 
@@ -201,61 +274,50 @@ func (s *Store) Maintain() error {
 		})
 	}
 	sort.Slice(entries, func(i, j int) bool { return entries[i].mod.Before(entries[j].mod) })
-	total, _ := countBytes(entries)
-	remove := map[string]bool{}
+	var total int64
+	for _, e := range entries {
+		total += e.size
+	}
+	removed := map[string]bool{}
 	for _, e := range entries {
 		if p.MaxAge > 0 && now.Sub(e.mod) > p.MaxAge {
-			remove[e.path] = true
+			if s.removeIfUnchanged(e.path, e.mod) {
+				removed[e.path] = true
+				total -= e.size
+			}
 		}
 	}
-	total, _ = countBytes(entries, remove)
 	for _, e := range entries {
 		if total <= p.MaxBytes {
 			break
 		}
+		if removed[e.path] {
+			continue
+		}
 		if p.RecentUseGrace > 0 && now.Sub(e.mod) < p.RecentUseGrace {
 			continue
 		}
-		if !s.tryRemove(e.path) {
-			continue
+		if s.removeIfUnchanged(e.path, e.mod) {
+			removed[e.path] = true
+			total -= e.size
 		}
-		remove[e.path] = true
-		total -= e.size
-	}
-	for path := range remove {
-		_ = os.Remove(path)
 	}
 	return nil
 }
 
-func (s *Store) tryRemove(path string) bool {
-	lock, err := os.OpenFile(s.lockPath(path), os.O_CREATE|os.O_RDWR, 0o644)
-	if err != nil {
+// removeIfUnchanged deletes path under its publish lock, but only if
+// the file still has exactly the snapshot modtime from the Maintain
+// walk. A writer that republished the entry in between (new modtime)
+// wins, closing the snapshot→remove TOCTOU window.
+func (s *Store) removeIfUnchanged(path string, mod time.Time) bool {
+	release, ok := TryLockFile(s.lockPath(path))
+	if !ok {
 		return false
 	}
-	defer func() { _ = lock.Close() }()
-	ok, err := tryLock(lock)
-	if err != nil || !ok {
+	defer release()
+	st, err := os.Stat(path)
+	if err != nil || !st.ModTime().Equal(mod) {
 		return false
 	}
-	_ = unlock(lock)
-	return true
-}
-
-func countBytes(entries []entry, skip ...map[string]bool) (int64, int) {
-	var total int64
-	var n int
-	for _, e := range entries {
-		excluded := false
-		for _, m := range skip {
-			if m[e.path] {
-				excluded = true
-			}
-		}
-		if !excluded {
-			total += e.size
-			n++
-		}
-	}
-	return total, n
+	return os.Remove(path) == nil
 }
