@@ -86,6 +86,14 @@ func (e *emitter) instr(ins ir.Instr, fn ir.Func) contract.WireMessage {
 		}
 		e.set(&m, "FuncCaller", "ReturnType", contract.IntVal(int64(e.abi.RetSub)))
 	case *ir.ForInstr:
+		// Loop operands are Vars ++ Values (V1 lowerControl): iterator
+		// declaration spans lead, then iterable/bound operands.
+		if v.KeySpan != "" {
+			m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.strVarValue(v.KeySpan)})
+		}
+		if v.ValueSpan != "" {
+			m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.strVarValue(v.ValueSpan)})
+		}
 		if v.Iter.Kind != ir.ValueNone {
 			name, opName, span = "Invoke ProcessCtlForLoopRange", dialect.OpProcessCtlForRange, v.Span
 			m.Fields = append(m.Fields, contract.Field{No: e.no("FuncCaller", "Params"), Value: e.paramValue(v.Iter)})

@@ -182,6 +182,8 @@ type EnumValueIR struct {
 // ElementScalar carries an enum member's scalar payload.
 type ElementScalar struct {
 	Int      int64
+	Float    float64
+	Bool     bool
 	Str      string
 	IsString bool
 	Literal  string
@@ -351,9 +353,14 @@ type ForInstr struct {
 	Bounds []Value
 	Key    string
 	Value  string
-	Iter   Value
-	Body   []Instr
-	Span   string
+	// KeySpan/ValueSpan are formatted iterator declaration spans
+	// emitted as leading string params (V1 loop Vars); empty when
+	// the AST carried no spans (hand-built IR).
+	KeySpan   string
+	ValueSpan string
+	Iter      Value
+	Body      []Instr
+	Span      string
 }
 
 type BreakInstr struct {

@@ -93,10 +93,22 @@ func (e *emitter) fillVarValue(m *contract.WireMessage, v ir.Value) {
 		}
 	case ir.ValueEnum:
 		if v.Enum != nil {
-			if v.Enum.Value.IsString {
-				e.set(m, "VarValue", "StringValue", contract.StrVal(v.Enum.Value.Str))
-			} else {
-				e.set(m, "VarValue", "IntValue", contract.IntVal(v.Enum.Value.Int))
+			sc := v.Enum.Value
+			switch {
+			case sc.IsString:
+				e.set(m, "VarValue", "StringValue", contract.StrVal(sc.Str))
+			case sc.Carrier == "float":
+				e.set(m, "VarValue", "FloatValue", contract.FloatVal(sc.Float))
+			case sc.Carrier == "bool":
+				b := int64(0)
+				if sc.Bool {
+					b = 1
+				}
+				e.set(m, "VarValue", "BoolValue", contract.IntVal(b))
+			default:
+				// int and Color carriers both travel as IntValue
+				// (Color decoded to its packed integer in lower).
+				e.set(m, "VarValue", "IntValue", contract.IntVal(sc.Int))
 			}
 		}
 	case ir.ValueLocString:

@@ -2,6 +2,7 @@ package parser
 
 import (
 	"craftland/compiler-v2/ast"
+	"craftland/compiler-v2/contract"
 	"craftland/compiler-v2/grammar"
 )
 
@@ -219,15 +220,18 @@ func (p *handParser) forStmt() ast.Stmt {
 	body := p.codeBlock()
 	return &ast.ForStmt{
 		Bounds: head.Bounds, Key: head.Key, Value: head.Value, Iter: head.Iter,
+		KeySpan: head.KeySpan, ValueSpan: head.ValueSpan,
 		Body: body, Span: handSpan(start, p.toks[p.pos-1].Span),
 	}
 }
 
 type forHead struct {
-	Bounds []ast.Expr
-	Key    string
-	Value  string
-	Iter   ast.Expr
+	Bounds    []ast.Expr
+	Key       string
+	Value     string
+	KeySpan   contract.Span
+	ValueSpan contract.Span
+	Iter      ast.Expr
 }
 
 func (p *handParser) forExpressionStmt() forHead {
@@ -241,13 +245,15 @@ func (p *handParser) forExpressionStmt() forHead {
 }
 
 func (p *handParser) forExpression() forHead {
+	kSpan := p.cur().Span
 	q1 := p.qualifiedIdent()
 	if p.at(grammar.TokCOMMA) {
 		p.advance()
+		vSpan := p.cur().Span
 		q2 := p.qualifiedIdent()
 		p.expect(grammar.TokIN, "G-037")
 		iter := p.parseExprRetry(followLCurlyRParen)
-		return forHead{Key: q1, Value: q2, Iter: iter}
+		return forHead{Key: q1, Value: q2, KeySpan: kSpan, ValueSpan: vSpan, Iter: iter}
 	}
 	p.expect(grammar.TokASSIGN, "G-036")
 	e1 := p.parseExprRetry(followComma)
@@ -258,7 +264,7 @@ func (p *handParser) forExpression() forHead {
 		p.advance()
 		bounds = append(bounds, p.parseExprRetry(followLCurlyRParen))
 	}
-	return forHead{Key: q1, Bounds: bounds}
+	return forHead{Key: q1, KeySpan: kSpan, Bounds: bounds}
 }
 
 func (p *handParser) whileStmt() ast.Stmt {

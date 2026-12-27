@@ -4,10 +4,12 @@ import (
 	"strings"
 	"testing"
 
+	"craftland/compiler-v2/ast"
 	"craftland/compiler-v2/contract"
 	"craftland/compiler-v2/emit"
 	"craftland/compiler-v2/lower"
 	"craftland/compiler-v2/parser"
+	"craftland/compiler-v2/sema"
 	"craftland/compiler-v2/wire"
 )
 
@@ -151,6 +153,110 @@ func TestEmitOutParamDefParamShape(t *testing.T) {
 	plain := decodeFields(t, defs[1].Bytes)
 	if len(fieldsByNo(plain, 1)) != 0 {
 		t.Fatalf("non-out param unexpectedly has IsUpvalue")
+	}
+}
+
+// A graph field initialized with an enum ident-literal
+// (IdentLiteralValueExpr, e.g. `X int = Stage.Ready`) must lower to
+// the member's scalar value in VarDef.Value, not to an empty VarValue
+// that the codec then skips.
+func TestEmitEnumIdentLiteralFieldInit(t *testing.T) {
+	lk, bi := testSetup(t)
+	header := []byte("enum Stage { Empty = 0  Ready = 2 }\n")
+	src := []byte("import \"./Types.fcc\" as Types\n\ngraph G {\n  X int = Stage.Ready\n}\n")
+	hf, diags := parser.Parse(header, 1)
+	if len(diags) != 0 {
+		t.Fatalf("parse header: %+v", diags)
+	}
+	gf, diags := parser.Parse(src, 1)
+	if len(diags) != 0 {
+		t.Fatalf("parse graph: %+v", diags)
+	}
+	inputs := []sema.Input{{Path: "Types.fcc", Bytes: header}, {Path: "G.fcg", Bytes: src}}
+	ix, err := sema.BuildRegistry(bi, nil, nil, nil, inputs, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bound, diags := sema.BindProject(ix, nil, inputs, []*ast.File{hf, gf}, 100017, nil)
+	if len(diags) != 0 {
+		t.Fatalf("bind: %+v", diags)
+	}
+	prog, diags := lower.Lower(gf, bound[1], "G.fcg", src)
+	if len(diags) != 0 {
+		t.Fatalf("lower: %+v", diags)
+	}
+	blobs, diags := emit.EmitAll(prog, lk)
+	if len(diags) != 0 {
+		t.Fatalf("emit: %+v", diags)
+	}
+	var found []wire.RawField
+	var walk func([]byte)
+	walk = func(d []byte) {
+		fields, err := wire.Decode(d)
+		if err != nil {
+			return
+		}
+		if s, ok := fieldString(fields, 2); ok && s == "X" {
+			if vals := fieldsByNo(fields, 4); len(vals) == 1 {
+				found = decodeFields(t, vals[0].Bytes)
+			}
+		}
+		for _, f := range fields {
+			if f.Wire == wire.WireLen {
+				walk(f.Bytes)
+			}
+		}
+	}
+	walk(blobs[0])
+	if found == nil {
+		t.Fatal("VarDef for X has no Value field")
+	}
+	ints := fieldsByNo(found, 5)
+	if len(ints) != 1 || ints[0].Var != 2 {
+		t.Fatalf("VarDef.Value IntValue = %v, want 2 (Stage.Ready)", found)
+	}
+}
+
+// V1 loop operands are Vars ++ Values: range loops carry the key and
+// value variable declaration spans as leading string params, index
+// loops carry the induction variable span plus bounds (with a
+// synthesized step for the two-bound form).
+func TestEmitForLoopVarSpanParams(t *testing.T) {
+	rangeBlob := emitOne(t, "graph G {\n  func Run(m Map<string, int>) int {\n    var s int = 0\n    for k, v in m { s = v }\n    return s\n  }\n}\n")
+	callers := findCallers(t, rangeBlob, "Invoke ProcessCtlForLoopRange")
+	if len(callers) != 1 {
+		t.Fatalf("range callers = %d, want 1", len(callers))
+	}
+	params := fieldsByNo(decodeFields(t, callers[0]), 4)
+	if len(params) != 3 {
+		t.Fatalf("range params = %d, want key span + value span + iterable", len(params))
+	}
+	for i := 0; i < 2; i++ {
+		inner := decodeFields(t, params[i].Bytes)
+		strs := fieldsByNo(inner, 7)
+		if len(strs) != 1 || !strings.Contains(string(strs[0].Bytes), "Assets/G.fcg:") {
+			t.Fatalf("range param %d is not a span string VarValue: %v", i, inner)
+		}
+	}
+
+	indexBlob := emitOne(t, "graph G {\n  func Run() int {\n    var s int = 0\n    for j = 1, 5 {\n      s = j\n    }\n    return s\n  }\n}\n")
+	callers = findCallers(t, indexBlob, "Invoke ProcessCtlForIndex")
+	if len(callers) != 1 {
+		t.Fatalf("index callers = %d, want 1", len(callers))
+	}
+	params = fieldsByNo(decodeFields(t, callers[0]), 4)
+	// induction span + start + end + synthesized step (1 < 5 => +1)
+	if len(params) != 4 {
+		t.Fatalf("index params = %d, want var span + 2 bounds + synthesized step", len(params))
+	}
+	inner := decodeFields(t, params[0].Bytes)
+	if len(fieldsByNo(inner, 7)) != 1 {
+		t.Fatalf("index param 0 is not the induction var span string")
+	}
+	step := decodeFields(t, params[3].Bytes)
+	ints := fieldsByNo(step, 5)
+	if len(ints) != 1 || ints[0].Var != 1 {
+		t.Fatalf("synthesized step = %v, want IntValue 1", step)
 	}
 }
 

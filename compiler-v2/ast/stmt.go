@@ -62,12 +62,16 @@ type (
 		Span contract.Span `json:"span"`
 	}
 	ForStmt struct {
-		Bounds []Expr        `json:"bounds,omitempty"`
-		Key    string        `json:"key,omitempty"`
-		Value  string        `json:"value,omitempty"`
-		Iter   Expr          `json:"iter,omitempty"`
-		Body   *Block        `json:"body"`
-		Span   contract.Span `json:"span"`
+		Bounds []Expr `json:"bounds,omitempty"`
+		Key    string `json:"key,omitempty"`
+		Value  string `json:"value,omitempty"`
+		// KeySpan/ValueSpan are the iterator variable declaration
+		// spans (loop operands in stock wire; zero for synthetic ASTs).
+		KeySpan   contract.Span `json:"keySpan,omitempty"`
+		ValueSpan contract.Span `json:"valueSpan,omitempty"`
+		Iter      Expr          `json:"iter,omitempty"`
+		Body      *Block        `json:"body"`
+		Span      contract.Span `json:"span"`
 	}
 	ReturnStmt struct {
 		Value *Expr         `json:"value,omitempty"`

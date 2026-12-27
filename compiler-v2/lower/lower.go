@@ -327,6 +327,27 @@ func (l *lowerer) storageTypeIDOf(typ *ast.TypeRef, init ast.Expr) uint64 {
 	return uint64(l.typeID(name))
 }
 
+// decimalLiteralValue parses a decimal integer literal expression
+// (optional sign, underscores allowed); non-decimal forms report
+// ok=false so step synthesis stays conservative.
+func decimalLiteralValue(e ast.Expr) (int64, bool) {
+	lit, ok := e.(*ast.LitExpr)
+	if !ok || lit.Kind != ast.LitInt {
+		return 0, false
+	}
+	s := lit.Text
+	body := s
+	if strings.HasPrefix(body, "-") || strings.HasPrefix(body, "+") {
+		body = body[1:]
+	}
+	if strings.HasPrefix(body, "0x") || strings.HasPrefix(body, "0X") ||
+		strings.HasPrefix(body, "0b") || strings.HasPrefix(body, "0B") ||
+		strings.HasPrefix(body, "0o") || strings.HasPrefix(body, "0O") {
+		return 0, false
+	}
+	return sema.ParseIntLiteral(s)
+}
+
 func (l *lowerer) lowerStmts(stmts []ast.Stmt) []ir.Instr {
 	var out []ir.Instr
 	for _, s := range stmts {
@@ -451,8 +472,28 @@ func (l *lowerer) lowerStmts(stmts []ast.Stmt) []ir.Instr {
 			out = append(out, wi)
 		case *ast.ForStmt:
 			fi := &ir.ForInstr{InstrBase: ir.NewInstr(ir.InstrFor), Key: v.Key, Value: v.Value, Span: l.spanFn(v.Span)}
+			if v.KeySpan.Start != 0 || v.KeySpan.End != 0 {
+				fi.KeySpan = l.spanFn(v.KeySpan)
+			}
+			if v.ValueSpan.Start != 0 || v.ValueSpan.End != 0 {
+				fi.ValueSpan = l.spanFn(v.ValueSpan)
+			}
 			for _, b := range v.Bounds {
 				fi.Bounds = append(fi.Bounds, l.lowerExpr(b))
+			}
+			// Two-bound index form synthesizes the step operand
+			// (+1, or -1 when start > end) from decimal literals,
+			// mirroring V1 IndexControl binding.
+			if v.Iter == nil && len(fi.Bounds) == 2 && len(v.Bounds) == 2 {
+				if a, okA := decimalLiteralValue(v.Bounds[0]); okA {
+					if b, okB := decimalLiteralValue(v.Bounds[1]); okB {
+						step := int64(1)
+						if a > b {
+							step = -1
+						}
+						fi.Bounds = append(fi.Bounds, ir.Value{Kind: ir.ValueInt, Int: step})
+					}
+				}
 			}
 			l.pushScope()
 			if v.Key != "" && v.Key != "_" {
@@ -607,12 +648,52 @@ func (l *lowerer) collectionReadOf(idx *ast.IndexExpr) ir.CollectionReadValue {
 	return ir.CollectionReadValue{Target: l.lowerExpr(idx.Target), Index: l.lowerExpr(idx.Index), IsMap: isMap}
 }
 
+func (l *lowerer) registry() *sema.Registry {
+	if l.bf == nil || l.bf.Witness.Registry == nil {
+		return nil
+	}
+	return l.bf.Witness.Registry
+}
+
+// enumScalarOf converts a witnessed enum element into its IR scalar,
+// decoding literal carriers (float/bool/Color) so emit never re-parses
+// source text.
+func enumScalarOf(ev sema.ElementValue) ir.ElementScalar {
+	sc := ir.ElementScalar{
+		Int: ev.Int, Str: ev.Str, Literal: ev.Literal, Carrier: ev.Carrier,
+		IsString: ev.Kind == sema.ElementString,
+	}
+	switch ev.Carrier {
+	case "float":
+		if f, ok := sema.ParseFloatLiteral(ev.Literal); ok {
+			sc.Float = f
+		}
+	case "bool":
+		sc.Bool = ev.Literal == "true"
+	case "Color":
+		if n, ok := sema.ParseColorLiteral(ev.Literal); ok {
+			sc.Int = n
+		}
+	}
+	return sc
+}
+
+// lowerIdentLiteral lowers `Enum.Member` used as a value (field
+// initializers, defaults). Unresolved names keep the NameRef fallback
+// shape used by lowerMember.
+func (l *lowerer) lowerIdentLiteral(v *ast.IdentLiteralValueExpr, span string) ir.Value {
+	enumName := typeNameOf(v.Type)
+	if reg := l.registry(); reg != nil && enumName != "" {
+		if ev, found := reg.EnumValue(enumName, v.Name); found {
+			return ir.Value{Kind: ir.ValueEnum, Enum: &ir.EnumValueIR{Enum: enumName, Member: v.Name, Value: enumScalarOf(ev), LocalType: ev.LocalType}, Span: span}
+		}
+	}
+	return ir.Value{Kind: ir.ValueNameRef, RefName: enumName + "." + v.Name, Span: span}
+}
+
 // lowerMember lowers member access to typed payloads with legacy fallbacks.
 func (l *lowerer) lowerMember(v *ast.MemberExpr, span string) ir.Value {
-	reg := (*sema.Registry)(nil)
-	if l.bf.Witness.Registry != nil {
-		reg = l.bf.Witness.Registry
-	}
+	reg := l.registry()
 	// Enum member (bare or qualified target).
 	enumName := ""
 	switch t := v.Target.(type) {
@@ -623,11 +704,7 @@ func (l *lowerer) lowerMember(v *ast.MemberExpr, span string) ir.Value {
 	}
 	if reg != nil && enumName != "" {
 		if ev, found := reg.EnumValue(enumName, v.Name); found {
-			scalar := ir.ElementScalar{Int: ev.Int, Str: ev.Str, Literal: ev.Literal, Carrier: ev.Carrier}
-			if ev.Kind == sema.ElementString {
-				scalar.IsString = true
-			}
-			return ir.Value{Kind: ir.ValueEnum, Enum: &ir.EnumValueIR{Enum: enumName, Member: v.Name, Value: scalar, LocalType: ev.LocalType}, Span: span}
+			return ir.Value{Kind: ir.ValueEnum, Enum: &ir.EnumValueIR{Enum: enumName, Member: v.Name, Value: enumScalarOf(ev), LocalType: ev.LocalType}, Span: span}
 		}
 	}
 	ownerType := l.staticTypeName(v.Target)
@@ -775,6 +852,8 @@ func (l *lowerer) lowerExpr(e ast.Expr) ir.Value {
 		return ir.Value{Kind: ir.ValueCall, Call: &ir.CallValue{Target: target, Args: args, Outs: outs, Mode: l.callMode}, Span: span}
 	case *ast.MemberExpr:
 		return l.lowerMember(v, span)
+	case *ast.IdentLiteralValueExpr:
+		return l.lowerIdentLiteral(v, span)
 	case *ast.CompositeExpr:
 		val := ir.Value{Kind: ir.ValueComposite, Span: span}
 		for _, it := range v.Items {
