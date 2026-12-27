@@ -50,6 +50,11 @@ func Encode(msg contract.WireMessage, lookup *dialect.Lookup) ([]byte, error) {
 	fields = append(fields, rest...)
 	var out []byte
 	for _, f := range fields {
+		// Field number 0 is the residue of a failed descriptor lookup;
+		// encoding it would silently corrupt the message (tag 0).
+		if f.No == 0 {
+			return nil, fmt.Errorf("wire: %s field number 0 is invalid", schema.Name)
+		}
 		spec, known := lookup.WireField(schema.Name, uint32(f.No))
 		tag := uint64(f.No) << 3
 		switch v := f.Value.(type) {

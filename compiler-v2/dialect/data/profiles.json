@@ -392,6 +392,84 @@
       "Kind": "string"
     },
     {
+      "Schema": "CustomAPI",
+      "Name": "Attribute",
+      "No": 1,
+      "Kind": "varint"
+    },
+    {
+      "Schema": "CustomAPI",
+      "Name": "ID",
+      "No": 2,
+      "Kind": "varint"
+    },
+    {
+      "Schema": "CustomAPI",
+      "Name": "Name",
+      "No": 3,
+      "Kind": "string"
+    },
+    {
+      "Schema": "CustomAPI",
+      "Name": "Args",
+      "No": 4,
+      "Kind": "message"
+    },
+    {
+      "Schema": "CustomAPI",
+      "Name": "ReturnType",
+      "No": 5,
+      "Kind": "varint"
+    },
+    {
+      "Schema": "CustomEvent",
+      "Name": "ID",
+      "No": 1,
+      "Kind": "varint"
+    },
+    {
+      "Schema": "CustomEvent",
+      "Name": "Name",
+      "No": 2,
+      "Kind": "string"
+    },
+    {
+      "Schema": "CustomEvent",
+      "Name": "ArgsType",
+      "No": 3,
+      "Kind": "packed"
+    },
+    {
+      "Schema": "CustomEvent",
+      "Name": "Attribute",
+      "No": 4,
+      "Kind": "varint"
+    },
+    {
+      "Schema": "CustomEvent",
+      "Name": "ArgsName",
+      "No": 5,
+      "Kind": "string"
+    },
+    {
+      "Schema": "CustomParam",
+      "Name": "IsOut",
+      "No": 1,
+      "Kind": "varint"
+    },
+    {
+      "Schema": "CustomParam",
+      "Name": "Type",
+      "No": 2,
+      "Kind": "varint"
+    },
+    {
+      "Schema": "CustomParam",
+      "Name": "Name",
+      "No": 3,
+      "Kind": "string"
+    },
+    {
       "Schema": "EnumItem",
       "Name": "Name",
       "No": 1,

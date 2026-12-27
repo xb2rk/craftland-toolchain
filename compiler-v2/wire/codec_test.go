@@ -52,3 +52,26 @@ func TestEncodePackedRepeatedVarint(t *testing.T) {
 		t.Fatalf("packed payload = %v, want %v", payload, want)
 	}
 }
+
+// Field number 0 is how a failed descriptor lookup used to leak into
+// encoded output as tag 0; Encode must reject it fail-closed.
+func TestEncodeRejectsZeroFieldNumber(t *testing.T) {
+	desc, err := dialect.Default()
+	if err != nil {
+		t.Fatal(err)
+	}
+	lk, err := desc.BuildLookup()
+	if err != nil {
+		t.Fatal(err)
+	}
+	schema, ok := lk.SchemaByName("TypeComp")
+	if !ok {
+		t.Fatal("TypeComp schema missing")
+	}
+	msg := contract.WireMessage{Schema: schema.ID, Fields: []contract.Field{
+		{No: 0, Value: contract.IntVal(7)},
+	}}
+	if _, err := Encode(msg, lk); err == nil {
+		t.Fatal("Encode accepted field number 0, want error")
+	}
+}
