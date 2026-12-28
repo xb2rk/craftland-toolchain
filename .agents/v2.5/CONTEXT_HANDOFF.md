@@ -118,10 +118,14 @@ Chính sách (đã chốt ở DESIGN §8):
 
 ## 7. Việc tiếp theo (theo DESIGN §9)
 
-1. Plan thực thi increment 1–2: khung `compiler-v3/` + parity harness
-   (canonical comparator), rồi frontend reuse nguyên từ v2.5.
-2. Không sửa v2.5 nữa trừ khi người dùng đổi hướng tường minh. Mang
-   fixture/test của v2.5 sang v3 nguyên trạng làm đặc tả.
+- ✅ Increment 1 xong: module `compiler-v3/` + port `contract`/`source`/`wire`
+  + package `parity` (canonical comparator, cổng phân biệt đúng/sai đạt).
+- ✅ Increment 2 xong: frontend (`ast`/`lexer`/`parser` + toàn bộ test) chép
+  nguyên trạng sang v3 — test xanh không sửa; corpus differential
+  1644/1644 clean trên cả 6 project (10,5s).
+- Tiếp theo: increment 3 (toolchain/dialect + `ValidatePins`), rồi 4 (sema +
+  Ref union — phần khó nhất, chốt D-1..D-13 bằng fixture).
+- Không sửa v2.5 nữa trừ khi người dùng đổi hướng tường minh.
 
 ## 8. Bẫy đã gặp (đừng lặp lại)
 
