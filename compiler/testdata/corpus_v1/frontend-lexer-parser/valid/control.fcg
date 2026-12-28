@@ -1,0 +1,50 @@
+graph G {
+  _L List<entity<Entity>> = nil
+  c Color = Color.Red
+
+  event Host.Ready(player entity<Player>) {
+  }
+
+  async func Read(sheet string, out var value int) {
+    var cb = func(x int) int {
+      return x
+    }
+    wait WaitForMillisecond(100)
+    start ShowTip("t", "d",)
+  }
+
+  func F(a int) int {
+    var i int = 0
+    while i < 10 {
+      i = i + 1
+      if i == 5 {
+        break
+      }
+      continue
+    }
+    for idx = 0, 10 {
+    }
+    for key, item in items {
+    }
+    if a > 0 {
+      return 1
+    } else if a < 0 {
+      return -1
+    } else {
+      return a << 1 + 2
+    }
+  }
+
+  func Composites() {
+    var v Vector3 = Vector3{1, 2, 3}
+    var l List<int> = List<int>{1, 2}
+    var m Map<string, int> = Map<string, int>{"a": 1}
+    var bare = {1, 2}
+    var st Point = Point{x = 1, y = 2}
+    var col Color = #FF00FF
+    var casted float = a + b as float
+    var t bool = typeof(int)
+    Foo((out var x))
+    TryGet(out var score)
+  }
+}

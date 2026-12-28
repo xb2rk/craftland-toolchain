@@ -1,0 +1,10 @@
+graph G {
+  func F() {
+    var x: int = 1
+    1 + 2
+    var good int = 3
+  }
+  func After() {
+    var y int = 4
+  }
+}
