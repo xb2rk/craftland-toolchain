@@ -4,6 +4,7 @@ import (
 	"strconv"
 	"strings"
 
+	"craftland/compiler-v3/internal/contract"
 	"craftland/compiler-v3/internal/dialect"
 	"craftland/compiler-v3/internal/frontend/ast"
 )
@@ -87,7 +88,7 @@ func (ix *Index) resolvePropID(comp, member string) (uint64, bool) {
 		}
 	}
 	if ix.mirror != nil {
-		for _, file := range sortedKeys(ix.mirror.ComponentsByFile) {
+		for _, file := range contract.SortedKeys(ix.mirror.ComponentsByFile) {
 			for _, n := range names {
 				c, ok := ix.mirror.ComponentsByFile[file][n]
 				if !ok {

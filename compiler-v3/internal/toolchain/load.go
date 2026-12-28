@@ -229,7 +229,7 @@ func (m *Mirror) Digest() contract.Digest {
 	}
 	var parts [][]byte
 	add := func(label string, mm map[string]int64) {
-		for _, k := range sortedKeys(mm) {
+		for _, k := range contract.SortedKeys(mm) {
 			parts = append(parts, []byte(label), []byte(k), idBytes(mm[k]))
 		}
 	}
@@ -251,15 +251,15 @@ func (m *Mirror) Digest() contract.Digest {
 			parts = append(parts, []byte("enumitem"), []byte(name), []byte(k), []byte(members[k]))
 		}
 	}
-	for _, f := range sortedFileKeys(m.EnumsByFile) {
+	for _, f := range contract.SortedKeys(m.EnumsByFile) {
 		parts = append(parts, []byte("enumfile"), []byte(f))
 		add("enum", m.EnumsByFile[f])
 	}
-	for _, f := range sortedFileKeys(m.APIsByFile) {
+	for _, f := range contract.SortedKeys(m.APIsByFile) {
 		parts = append(parts, []byte("apifile"), []byte(f))
 		add("api", m.APIsByFile[f])
 	}
-	for _, f := range sortedFileKeys(m.EventsByFile) {
+	for _, f := range contract.SortedKeys(m.EventsByFile) {
 		parts = append(parts, []byte("eventfile"), []byte(f))
 		add("event", m.EventsByFile[f])
 	}
@@ -270,7 +270,7 @@ func (m *Mirror) Digest() contract.Digest {
 	sort.Strings(compFiles)
 	for _, f := range compFiles {
 		parts = append(parts, []byte("compfile"), []byte(f))
-		for _, name := range sortedCompKeys(m.ComponentsByFile[f]) {
+		for _, name := range contract.SortedKeys(m.ComponentsByFile[f]) {
 			c := m.ComponentsByFile[f][name]
 			parts = append(parts, []byte("component"), []byte(name), idBytes(c.ID))
 			for _, pr := range c.Props {
@@ -280,19 +280,6 @@ func (m *Mirror) Digest() contract.Digest {
 	}
 	return contract.SumParts(parts...)
 }
-
-func sortedKeys[V any](m map[string]V) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
-}
-
-func sortedFileKeys(m map[string]map[string]int64) []string { return sortedKeys(m) }
-
-func sortedCompKeys(m map[string]MirrorComponent) []string { return sortedKeys(m) }
 
 // idBytes encodes an ID as deterministic big-endian bytes for
 // digest/fingerprint construction.

@@ -10,12 +10,14 @@ import (
 	"encoding/binary"
 	"fmt"
 	"sort"
+
+	"craftland/compiler-v3/internal/dialect"
 )
 
-// StableMaxID is the top of the allocatable ID range.
-const StableMaxID = (uint64(1) << 53) - 1
-
-const allocFloor = 100000
+// StableMaxID is the top of the allocatable ID range. The numeric
+// bound lives in dialect (single source); this alias keeps the
+// alloc-local name for existing callers/tests.
+const StableMaxID = dialect.MaxStableID
 
 // DerivedType is one interned structural type entry.
 type DerivedType struct {
@@ -184,6 +186,3 @@ func New(seedEff uint64, reserved map[uint64]bool) *Allocator {
 		derived:  map[string]DerivedType{},
 	}
 }
-
-// DefaultFloor is the OB56 allocator floor when no profile supplies one.
-const DefaultFloor = allocFloor

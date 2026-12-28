@@ -64,8 +64,8 @@ func MsgPacked(m *Msg, f int) []uint64 {
 
 // Field numbers for the Assembly / TypeTree / UgcType / EnumType /
 // EnumItem / VarValue schemas as parsed from .fccb assemblies.
-// Schemas above is the source of truth; keep these in sync with it
-// (wrapper/message.go and generation/genmaps.go consume them).
+// Schemas above is the source of truth; these constants are aliases
+// locked to it by TestFieldConstantsMatchSchemas (access_sync_test.go).
 const (
 	AssemblyFieldCustomTypeMap  = 1
 	AssemblyFieldCustomEnumData = 2
@@ -86,8 +86,8 @@ const (
 // Field numbers for the Graph / Rule / VarDef / FuncCaller /
 // FuncDefParam / VarValue / MapValue schemas, plus the remaining
 // Assembly / TypeTree / UgcType / TypeProp / TypeComp / CustomEvent /
-// CustomAPI / CustomParam fields. Keep in sync with Schemas above
-// (wrapper/message.go aliases these names).
+// CustomAPI / CustomParam fields. Locked to Schemas above by
+// TestFieldConstantsMatchSchemas.
 const (
 	GraphFieldID        = 1
 	GraphFieldRules     = 2
@@ -117,6 +117,7 @@ const (
 	FuncDefParamFieldType      = 2
 	FuncDefParamFieldOutType   = 3
 
+	VarValueFieldIsList         = 1
 	VarValueFieldListValue      = 2
 	VarValueFieldFuncValue      = 3
 	VarValueFieldStringValue    = 7
@@ -160,6 +161,7 @@ const (
 	CustomEventFieldName     = 2
 	CustomEventFieldArgsType = 3
 
+	CustomAPIFieldAttribute  = 1
 	CustomAPIFieldID         = 2
 	CustomAPIFieldReturnType = 5
 
@@ -183,4 +185,3 @@ var IDFieldSpaces = map[string]map[int]string{
 	"FuncCaller":   {FuncCallerFieldType: "api", FuncCallerFieldParamTypes: "type", FuncCallerFieldReturnType: "type"},
 	"FuncDefParam": {FuncDefParamFieldType: "type", FuncDefParamFieldOutType: "type"},
 }
-

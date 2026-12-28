@@ -20,7 +20,7 @@ var allowedEdges = map[string]map[string]bool{
 	"dialect":        {"contract": true},
 	"source":         {"contract": true},
 	"wire":           {},
-	"alloc":          {},
+	"alloc":          {"dialect": true}, // StableMaxID alias (single numeric source)
 	"toolchain":      {"contract": true, "dialect": true, "source": true},
 	"frontend/ast":   {"contract": true},
 	"frontend/lexer": {"contract": true},

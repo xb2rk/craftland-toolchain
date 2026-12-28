@@ -282,8 +282,16 @@ func OB56Features() Features {
 }
 
 // OB56Floor is the pinned allocator floor for OB56 profiles: derived
-// IDs start above max(editor UIDSeed, Floor).
+// IDs start above max(editor UIDSeed, Floor). Single source for the
+// floor value: alloc and toolchain read it (or the descriptor built
+// from it), never a local copy.
 const OB56Floor = 100000
+
+// MaxStableID is the top of the allocatable ID range (2^53-1, the
+// largest safe-integer ID in the wire/JS-facing ID spaces). Single
+// source: alloc.StableMaxID aliases it and toolchain UIDSeed
+// validation reads it directly.
+const MaxStableID = (uint64(1) << 53) - 1
 
 // Descriptor is immutable dialect data for one compiler generation.
 // Wire field layouts are owned by the wire package; this descriptor

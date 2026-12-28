@@ -44,7 +44,7 @@ func FuncVal(caller *Msg) *Msg {
 
 // ListVal builds a list VarValue.
 func ListVal(items []*Msg) *Msg {
-	m := NewMsg(map[int][]any{1: V64(1)})
+	m := NewMsg(map[int][]any{VarValueFieldIsList: V64(1)})
 	if len(items) > 0 {
 		m.V[VarValueFieldListValue] = MsgsToAny(items)
 	}
@@ -67,4 +67,3 @@ func Caller(idPos string, name string, typ uint64, params []*Msg, subs []*Msg) *
 	}
 	return m
 }
-

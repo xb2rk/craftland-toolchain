@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"craftland/compiler-v3/internal/contract"
+	"craftland/compiler-v3/internal/dialect"
 	"craftland/compiler-v3/internal/source"
 )
 
@@ -32,9 +33,9 @@ func DefaultEditorContract() EditorContract {
 // EditorEnumValue is one decoded editor enum member (V1 alloc.EnumValue
 // subset): exactly one of Str/Integer is meaningful per IsString.
 type EditorEnumValue struct {
-	Name    string
-	Str     string
-	Integer int64
+	Name     string
+	Str      string
+	Integer  int64
 	IsString bool
 }
 
@@ -163,7 +164,7 @@ func (e *EditorSnapshot) EnumMemberValue(enum, member string) (EditorEnumValue, 
 		return EditorEnumValue{}, false
 	}
 	var found *EditorEnumValue
-	for _, site := range sortedKeysOf(e.Enums) {
+	for _, site := range contract.SortedKeys(e.Enums) {
 		_, name, _ := strings.Cut(site, "\x00")
 		if name != enum {
 			continue
@@ -232,11 +233,11 @@ func (e *EditorSnapshot) Digest() contract.Digest {
 	for _, id := range reserved {
 		parts = append(parts, []byte("reserved"), idBytes(int64(id)))
 	}
-	for _, name := range sortedKeysOf(e.Types) {
+	for _, name := range contract.SortedKeys(e.Types) {
 		parts = append(parts, []byte("type"), []byte(name), idBytes(int64(e.Types[name])))
 	}
-	for _, file := range sortedKeysOf(e.ComponentsByFile) {
-		for _, name := range sortedKeysOf(e.ComponentsByFile[file]) {
+	for _, file := range contract.SortedKeys(e.ComponentsByFile) {
+		for _, name := range contract.SortedKeys(e.ComponentsByFile[file]) {
 			parts = append(parts, []byte("component"), []byte(file), []byte(name), idBytes(int64(e.ComponentsByFile[file][name])))
 		}
 	}
@@ -249,8 +250,8 @@ func (e *EditorSnapshot) Digest() contract.Digest {
 		p := e.Props[id]
 		parts = append(parts, []byte("prop"), idBytes(int64(id)), []byte(p.Library), []byte(p.Component), []byte(p.Name), idBytes(int64(p.OwnerID)))
 	}
-	for _, site := range sortedKeysOf(e.Enums) {
-		for _, member := range sortedKeysOf(e.Enums[site]) {
+	for _, site := range contract.SortedKeys(e.Enums) {
+		for _, member := range contract.SortedKeys(e.Enums[site]) {
 			v := e.Enums[site][member]
 			parts = append(parts, []byte("enumval"), []byte(site), []byte(member))
 			if v.IsString {
@@ -260,26 +261,17 @@ func (e *EditorSnapshot) Digest() contract.Digest {
 			}
 		}
 	}
-	for _, site := range sortedKeysOf(e.Events) {
+	for _, site := range contract.SortedKeys(e.Events) {
 		parts = append(parts, []byte("event"), []byte(site), idBytes(int64(e.Events[site].ID)))
 	}
-	for _, site := range sortedKeysOf(e.Graphs) {
+	for _, site := range contract.SortedKeys(e.Graphs) {
 		g := e.Graphs[site]
 		parts = append(parts, []byte("graph"), []byte(site), []byte(g.ID))
-		for _, field := range sortedKeysOf(g.FieldIDs) {
+		for _, field := range contract.SortedKeys(g.FieldIDs) {
 			parts = append(parts, []byte("graphfield"), []byte(field), []byte(g.FieldIDs[field]))
 		}
 	}
 	return contract.SumParts(parts...)
-}
-
-func sortedKeysOf[V any](m map[string]V) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
 }
 
 type editorSnapshotDoc struct {
@@ -337,7 +329,7 @@ func ParseEditorSnapshot(data []byte, contract EditorContract) (*EditorSnapshot,
 	if err != nil || len(prefix) == 0 || len(prefix)%3 != 0 {
 		return nil, fmt.Errorf("toolchain: invalid EditorGen namespace")
 	}
-	if doc.NameSpace.UIDSeed == nil || *doc.NameSpace.UIDSeed > (uint64(1)<<53)-1 {
+	if doc.NameSpace.UIDSeed == nil || *doc.NameSpace.UIDSeed > dialect.MaxStableID {
 		return nil, fmt.Errorf("toolchain: invalid EditorGen UIDSeed")
 	}
 	e := &EditorSnapshot{

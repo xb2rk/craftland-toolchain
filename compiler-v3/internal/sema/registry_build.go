@@ -15,9 +15,9 @@ func (ix *Index) registerMirror() {
 	// Types (components) per file, with wire IDs. First-file-wins
 	// for TypesByName was already applied in the mirror tables;
 	// per-file component entries carry the exact file's ID.
-	for _, file := range sortedCompFiles(m.ComponentsByFile) {
+	for _, file := range contract.SortedKeys(m.ComponentsByFile) {
 		comps := m.ComponentsByFile[file]
-		for _, name := range sortedCompKeys(comps) {
+		for _, name := range contract.SortedKeys(comps) {
 			c := comps[name]
 			ix.symbols[SymbolID{Tier: TierMirror, Module: file, Kind: KindType, Name: name}] = &Symbol{
 				ID:     SymbolID{Tier: TierMirror, Module: file, Kind: KindType, Name: name},
@@ -25,20 +25,20 @@ func (ix *Index) registerMirror() {
 			}
 		}
 	}
-	for _, file := range sortedIDFiles(m.EnumsByFile) {
-		for _, name := range sortedKeys64(m.EnumsByFile[file]) {
+	for _, file := range contract.SortedKeys(m.EnumsByFile) {
+		for _, name := range contract.SortedKeys(m.EnumsByFile[file]) {
 			id := SymbolID{Tier: TierMirror, Module: file, Kind: KindEnum, Name: name}
 			ix.symbols[id] = &Symbol{ID: id, WireID: m.EnumsByFile[file][name], HasWireID: true}
 		}
 	}
-	for _, file := range sortedIDFiles(m.APIsByFile) {
-		for _, name := range sortedKeys64(m.APIsByFile[file]) {
+	for _, file := range contract.SortedKeys(m.APIsByFile) {
+		for _, name := range contract.SortedKeys(m.APIsByFile[file]) {
 			id := SymbolID{Tier: TierMirror, Module: file, Kind: KindFunc, Name: name}
 			ix.symbols[id] = &Symbol{ID: id, WireID: m.APIsByFile[file][name], HasWireID: true}
 		}
 	}
-	for _, file := range sortedIDFiles(m.EventsByFile) {
-		for _, name := range sortedKeys64(m.EventsByFile[file]) {
+	for _, file := range contract.SortedKeys(m.EventsByFile) {
+		for _, name := range contract.SortedKeys(m.EventsByFile[file]) {
 			id := SymbolID{Tier: TierMirror, Module: file, Kind: KindEvent, Name: name}
 			ix.symbols[id] = &Symbol{ID: id, WireID: m.EventsByFile[file][name], HasWireID: true}
 		}
@@ -386,7 +386,7 @@ func (ix *Index) buildComponentBases() {
 // the property bind on conflicting member ID/type/readonly; at
 // registry level a type-spelling conflict is the checkable part.
 func (ix *Index) checkPartialConflicts(diags *[]contract.Diagnostic) {
-	for _, name := range sortedNamesOf(ix.byName) {
+	for _, name := range contract.SortedKeys(ix.byName) {
 		seen := map[string]string{}
 		for _, sym := range ix.byName[name] {
 			if sym.ID.Kind != KindComponent {
@@ -405,8 +405,6 @@ func (ix *Index) checkPartialConflicts(diags *[]contract.Diagnostic) {
 		}
 	}
 }
-
-func sortedNamesOf(m map[string][]*Symbol) []string { return sortedKeys(m) }
 
 func domainTypeKey(dt *ast.DomainType) string {
 	if dt == nil {
@@ -517,7 +515,7 @@ func (ix *Index) mergedFields(sym *Symbol) []ast.FieldDecl {
 			}
 		}
 		if !hasTyped {
-			for _, mod := range sortedKeys(s.HeaderFields) {
+			for _, mod := range contract.SortedKeys(s.HeaderFields) {
 				fields = append(fields, s.HeaderFields[mod]...)
 			}
 		}

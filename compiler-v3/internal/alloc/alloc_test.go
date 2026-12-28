@@ -2,11 +2,13 @@ package alloc
 
 import (
 	"testing"
+
+	"craftland/compiler-v3/internal/dialect"
 )
 
 func TestStableIDDeterministicAndReservedSkip(t *testing.T) {
 	a := &Allocator{
-		SeedEff:  100000,
+		SeedEff:  dialect.OB56Floor,
 		Types:    map[string]uint64{},
 		Props:    map[string]uint64{},
 		Events:   map[string]uint64{},
@@ -14,7 +16,7 @@ func TestStableIDDeterministicAndReservedSkip(t *testing.T) {
 		derived:  map[string]DerivedType{},
 	}
 	id1 := a.StableID("type", "Widget")
-	if id1 <= 100000 || id1 > StableMaxID {
+	if id1 <= dialect.OB56Floor || id1 > StableMaxID {
 		t.Fatalf("id=%d out of range", id1)
 	}
 	if again := a.StableID("type", "Widget"); again == id1 {
@@ -22,7 +24,7 @@ func TestStableIDDeterministicAndReservedSkip(t *testing.T) {
 	}
 	// Reserved IDs are skipped: construct an allocator that reserves id1.
 	b := &Allocator{
-		SeedEff:  100000,
+		SeedEff:  dialect.OB56Floor,
 		Types:    map[string]uint64{},
 		Props:    map[string]uint64{},
 		Events:   map[string]uint64{},
@@ -35,8 +37,8 @@ func TestStableIDDeterministicAndReservedSkip(t *testing.T) {
 }
 
 func TestNewAndIntern(t *testing.T) {
-	a := New(100000, nil)
-	if a == nil || a.SeedEff != 100000 {
+	a := New(dialect.OB56Floor, nil)
+	if a == nil || a.SeedEff != dialect.OB56Floor {
 		t.Fatalf("alloc=%+v", a)
 	}
 	if id := a.InternType("List[\"int\"]", "List", []uint64{3}); id == 0 {

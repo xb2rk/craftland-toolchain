@@ -5,7 +5,6 @@ import (
 
 	"craftland/compiler-v3/internal/contract"
 	"craftland/compiler-v3/internal/frontend/ast"
-	"craftland/compiler-v3/internal/toolchain"
 )
 
 // Lookup returns the symbol with the given identity.
@@ -318,24 +317,5 @@ func idsOf(syms []*Symbol) []SymbolID {
 	}
 	return out
 }
-
-func sortedKeys[V any](m map[string]V) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
-}
-
-func sortedKeys64(m map[string]int64) []string { return sortedKeys(m) }
-
-func sortedIDFiles(m map[string]map[string]int64) []string { return sortedKeys(m) }
-
-func sortedCompFiles(m map[string]map[string]toolchain.MirrorComponent) []string {
-	return sortedKeys(m)
-}
-
-func sortedCompKeys(m map[string]toolchain.MirrorComponent) []string { return sortedKeys(m) }
 
 func idBytes(v int64) []byte { return contract.IDBytes(v) }

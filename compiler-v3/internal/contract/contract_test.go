@@ -32,6 +32,16 @@ func TestSumParts_LengthPrefixed(t *testing.T) {
 	}
 }
 
+func TestSortedKeys(t *testing.T) {
+	got := SortedKeys(map[string]int{"b": 1, "a": 2})
+	if len(got) != 2 || got[0] != "a" || got[1] != "b" {
+		t.Fatalf("SortedKeys=%v want [a b]", got)
+	}
+	if got := SortedKeys(map[string]int(nil)); len(got) != 0 {
+		t.Fatalf("SortedKeys(nil)=%v want empty", got)
+	}
+}
+
 func TestCollector(t *testing.T) {
 	var c Collector
 	c.Error(RuleSourceRead, PhaseSource, Span{Path: "a.fcg"}, "boom")

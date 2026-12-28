@@ -254,8 +254,8 @@ func (ix *Index) registerEditorSnapshot(diags *[]contract.Diagnostic) {
 	if e == nil {
 		return
 	}
-	for _, file := range sortedKeys(e.ComponentsByFile) {
-		for _, name := range sortedKeys(e.ComponentsByFile[file]) {
+	for _, file := range contract.SortedKeys(e.ComponentsByFile) {
+		for _, name := range contract.SortedKeys(e.ComponentsByFile[file]) {
 			id := SymbolID{Tier: TierEditor, Module: file, Kind: KindComponent, Name: name}
 			if existing, ok := ix.symbols[id]; ok {
 				if existing.EditorID == 0 {
@@ -264,13 +264,13 @@ func (ix *Index) registerEditorSnapshot(diags *[]contract.Diagnostic) {
 				continue
 			}
 			sym := &Symbol{ID: id, EditorID: int64(e.ComponentsByFile[file][name])}
-			for _, member := range sortedKeys(e.PropsByComponent[name]) {
+			for _, member := range contract.SortedKeys(e.PropsByComponent[name]) {
 				sym.Fields = append(sym.Fields, ast.FieldDecl{Name: member})
 			}
 			ix.symbols[id] = sym
 		}
 	}
-	for _, site := range sortedKeys(e.Enums) {
+	for _, site := range contract.SortedKeys(e.Enums) {
 		file, name, _ := strings.Cut(site, "\x00")
 		id := SymbolID{Tier: TierEditor, Module: file, Kind: KindEnum, Name: name}
 		if existing, ok := ix.symbols[id]; ok {
@@ -278,7 +278,7 @@ func (ix *Index) registerEditorSnapshot(diags *[]contract.Diagnostic) {
 			continue
 		}
 		sym := &Symbol{ID: id}
-		for _, member := range sortedKeys(e.Enums[site]) {
+		for _, member := range contract.SortedKeys(e.Enums[site]) {
 			v := e.Enums[site][member]
 			sym.EnumMembers = append(sym.EnumMembers, ast.EnumMember{Name: member, Value: literalFromEnumValue(v)})
 		}
@@ -291,7 +291,7 @@ func (ix *Index) registerEditorSnapshot(diags *[]contract.Diagnostic) {
 			}
 		}
 	}
-	for _, site := range sortedKeys(e.Events) {
+	for _, site := range contract.SortedKeys(e.Events) {
 		file, name, _ := strings.Cut(site, "\x00")
 		id := SymbolID{Tier: TierEditor, Module: file, Kind: KindEvent, Name: name}
 		if _, ok := ix.symbols[id]; !ok {
@@ -301,7 +301,7 @@ func (ix *Index) registerEditorSnapshot(diags *[]contract.Diagnostic) {
 }
 
 func (ix *Index) mergeEditorEnumValues(sym *Symbol, items map[string]toolchain.EditorEnumValue, diags *[]contract.Diagnostic) {
-	for _, member := range sortedKeys(items) {
+	for _, member := range contract.SortedKeys(items) {
 		it := items[member]
 		found := false
 		for i := range sym.EnumMembers {
