@@ -70,19 +70,42 @@ func (c *checker) checkMapLit(v *ast.MapLitExpr) TypeInfo {
 }
 
 func (c *checker) checkTupleLit(v *ast.TupleLitExpr) TypeInfo {
-	res := c.ix.ResolveType(c.fid(), v.Qualifier, v.Name)
+	return c.checkTupleLitExpected(v, TypeInfo{})
+}
+
+func (c *checker) checkTupleLitExpected(v *ast.TupleLitExpr, expected TypeInfo) TypeInfo {
 	var sym *Symbol
-	if res.Found {
-		sym = res.Symbol
+	name := v.Name
+	qualifier := v.Qualifier
+	if name == "" {
+		if expected.Symbol != nil && expected.Symbol.ID.Kind == KindTuple {
+			sym = expected.Symbol
+			name = expected.Symbol.ID.Name
+		} else {
+			c.diag(contract.RuleSemaUnresolvedName, v.Span_, "contextual tuple literal requires a tuple-typed target")
+			for _, f := range v.Fields {
+				c.checkExpr(f.Value)
+			}
+			return TypeInfo{Class: ClassUnknown}
+		}
 	} else {
-		c.diag(contract.RuleSemaUnresolvedName, v.Span_, "unknown tuple type %s", v.Name)
+		res := c.ix.ResolveType(c.fid(), qualifier, name)
+		if res.Found {
+			sym = res.Symbol
+		} else {
+			c.diag(contract.RuleSemaUnresolvedName, v.Span_, "unknown tuple type %s", name)
+		}
 	}
+	seen := map[string]bool{}
 	for _, f := range v.Fields {
+		if seen[f.Name] {
+			c.diag(contract.RuleSemaTypeMismatch, f.Span_, "duplicate tuple field %s", f.Name)
+		}
+		seen[f.Name] = true
 		if sym == nil {
 			c.checkExpr(f.Value)
 			continue
 		}
-		var vt TypeInfo
 		checkedWithExpect := false
 		found := false
 		for _, decl := range c.ix.mergedFields(sym) {
@@ -90,7 +113,7 @@ func (c *checker) checkTupleLit(v *ast.TupleLitExpr) TypeInfo {
 				found = true
 				if decl.Type != nil {
 					want := c.classifyInFile(sym.FileID, *decl.Type)
-					vt = c.checkExprExpected(f.Value, want)
+					vt := c.checkExprExpected(f.Value, want)
 					checkedWithExpect = true
 					if !c.ix.StrictAssignable(vt, want) {
 						c.diag(contract.RuleSemaTypeMismatch, f.Value.Span(), "field %s type mismatch", f.Name)
@@ -100,20 +123,18 @@ func (c *checker) checkTupleLit(v *ast.TupleLitExpr) TypeInfo {
 			}
 		}
 		if !checkedWithExpect {
-			vt = c.checkExpr(f.Value)
+			c.checkExpr(f.Value)
 		}
-		_ = vt
 		if !found {
-			c.diag(contract.RuleSemaUnresolvedName, f.Span_, "type %s has no field %s", v.Name, f.Name)
+			c.diag(contract.RuleSemaUnresolvedName, f.Span_, "type %s has no field %s", name, f.Name)
 		}
 	}
-	// Typed identity at construction (same boundary rule as vector
-	// literals): the written spelling resolves once via dialect.
-	bt, _ := dialect.BuiltinByName(v.Name)
 	if sym != nil {
-		return TypeInfo{Class: ClassNamed, Name: v.Name, Symbol: sym, Builtin: bt}
+		bt, _ := dialect.BuiltinByName(name)
+		return TypeInfo{Class: ClassNamed, Name: name, Symbol: sym, Builtin: bt}
 	}
-	return TypeInfo{Class: ClassNamed, Name: v.Name, Builtin: bt}
+	bt, _ := dialect.BuiltinByName(name)
+	return TypeInfo{Class: ClassNamed, Name: name, Builtin: bt}
 }
 
 func (c *checker) checkAnonFunc(fn *ast.AnonFuncExpr) {

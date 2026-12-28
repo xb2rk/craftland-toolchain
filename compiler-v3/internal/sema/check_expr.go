@@ -200,6 +200,8 @@ func (c *checker) checkExprExpectedInner(e ast.Expr, expected TypeInfo) TypeInfo
 	switch v := e.(type) {
 	case *ast.ParenExpr:
 		return c.checkExprExpected(v.Value, expected)
+	case *ast.TupleLitExpr:
+		return c.checkTupleLitExpected(v, expected)
 	case *ast.CallExpr:
 		// List.New/Map.New are collection constructors: with a
 		// collection expectation of the same family their result

@@ -148,6 +148,36 @@ func (p *parser) atTupleLiteralTypeStart() bool {
 	return p.peek(1).Kind == lexer.Dot && isGeneralIdent(p.peek(2).Kind) && p.peek(3).Kind == lexer.LBrace
 }
 
+func (p *parser) tupleVUnnamed() ast.Expr {
+	lb := p.cur()
+	if lb.Kind != lexer.LBrace || !isGeneralIdent(p.peek(1).Kind) || p.peek(2).Kind != lexer.Assign {
+		p.errorf("expected tuple literal")
+		return &ast.TupleLitExpr{Span_: lb.Span}
+	}
+	p.expect(lexer.LBrace)
+	t := &ast.TupleLitExpr{}
+	if !p.at(lexer.RBrace) {
+		p.withTupleAllowed(func() {
+			for {
+				fstart := p.cur().Span
+				fname := p.qualifiedIdent()
+				p.expect(lexer.Assign)
+				val := p.parseExprRetry(followCommaRCurly)
+				t.Fields = append(t.Fields, ast.NamedField{Name: fname, Value: val,
+					Span_: spanBetween(fstart, val.Span())})
+				if !p.at(lexer.Comma) || p.peek(1).Kind == lexer.RBrace {
+					break
+				}
+				p.advance()
+			}
+		})
+	}
+	p.braceTail()
+	end := p.expect(lexer.RBrace).Span
+	t.Span_ = spanBetween(lb.Span, end)
+	return t
+}
+
 func (p *parser) tupleV() ast.Expr {
 	start := p.cur().Span
 	t := &ast.TupleLitExpr{}
@@ -199,6 +229,9 @@ func (p *parser) locStrV() ast.Expr {
 
 func (p *parser) braceLiteral() ast.Expr {
 	if n, ok := p.specExpr(func() ast.Expr { return p.listV(nil) }); ok {
+		return n
+	}
+	if n, ok := p.specExpr(func() ast.Expr { return p.tupleVUnnamed() }); ok {
 		return n
 	}
 	if n, ok := p.specExpr(func() ast.Expr { return p.tupleV() }); ok {
