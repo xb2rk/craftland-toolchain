@@ -30,11 +30,18 @@ type GraphFile struct {
 	Encoded     []byte
 }
 
+type AssemblyFile struct {
+	DisplayPath string
+	SourcePath  string
+	Msg         *wire.Msg
+	Encoded     []byte
+}
+
 type Bundle struct {
 	Files map[string][]byte
 }
 
-func Materialize(graphs []GraphFile, manifest []byte, prefix []byte, mode OutputMode) (Bundle, error) {
+func Materialize(graphs []GraphFile, assemblies []AssemblyFile, manifest []byte, prefix []byte, mode OutputMode) (Bundle, error) {
 	files := make(map[string][]byte, len(graphs)*2+1)
 	seen := make(map[string]string, len(graphs))
 	for _, g := range graphs {
@@ -85,6 +92,22 @@ func Materialize(graphs []GraphFile, manifest []byte, prefix []byte, mode Output
 			}
 		}
 	}
+	for _, a := range assemblies {
+		if a.DisplayPath == "" {
+			return Bundle{}, fmt.Errorf("assembly: empty assembly display path")
+		}
+		id := GraphID(a.DisplayPath, prefix)
+		payload := a.Encoded
+		if payload == nil {
+			payload = wire.EncodeMsg(a.Msg, "Assembly")
+		}
+		name := id + ".fccb"
+		if _, dup := files[name]; dup {
+			return Bundle{}, fmt.Errorf("assembly: duplicate output name %q for %q", name, a.DisplayPath)
+		}
+		files[name] = wire.WrapBlob(payload)
+	}
+
 	switch mode {
 	case ModeGraphManifest, ModeKeepNameManifest, ModeMetadataManifest:
 		files[ManifestName] = manifest
@@ -93,6 +116,7 @@ func Materialize(graphs []GraphFile, manifest []byte, prefix []byte, mode Output
 	default:
 		// keep conservative: no manifest unless explicitly requested
 	}
+	
 	return Bundle{Files: files}, nil
 }
 

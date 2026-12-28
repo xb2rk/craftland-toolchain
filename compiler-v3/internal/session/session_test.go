@@ -222,3 +222,112 @@ func TestCompile_ModuleDepend_KeepsLibraryWhenProjectStemCollides(t *testing.T) 
 		t.Fatalf("ModuleDepend missing StdLibrary: %v", m.ModuleDepend)
 	}
 }
+
+func TestWriteBundle_DoesNotDeleteFixedOldSibling(t *testing.T) {
+	parent := t.TempDir()
+	outDir := filepath.Join(parent, "out")
+	oldFixed := outDir + ".old"
+	if err := os.MkdirAll(oldFixed, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	sentinel := filepath.Join(oldFixed, "keep.txt")
+	if err := os.WriteFile(sentinel, []byte("keep"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteBundle(outDir, assembly.Bundle{Files: map[string][]byte{"a": []byte("1")}}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(sentinel)
+	if err != nil {
+		t.Fatalf("fixed .old sibling was removed: %v", err)
+	}
+	if string(got) != "keep" {
+		t.Fatalf("sentinel changed: %q", got)
+	}
+}
+
+func TestCompile_ProjectEventDecl_EmitsAssemblyAndScriptDep(t *testing.T) {
+	release := os.Getenv("FC_RELEASE_ROOT")
+	if release == "" {
+		local := os.Getenv("LOCALAPPDATA")
+		if local == "" {
+			t.Skip("no LOCALAPPDATA")
+		}
+		release = filepath.Join(local, "Programs", "Craftland Studio", "resources", "LocalData", "Utilities", "UGCLanguage", "release")
+	}
+	if _, err := os.Stat(filepath.Join(release, "BuiltinSymbol.json")); err != nil {
+		t.Skip("release not found")
+	}
+	editorDir := os.Getenv("FC_EDITOR_GEN_DIR")
+	if editorDir == "" {
+		t.Skip("FC_EDITOR_GEN_DIR not set")
+	}
+	if _, err := os.Stat(filepath.Join(editorDir, "EditorGenSymbol.json")); err != nil {
+		t.Skip("editor snapshot not found")
+	}
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "Events.fcc"), []byte("event MyEvt()\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	main := "import \"./Events.fcc\" as Events\n\nstatic graph Main {\n  event Events.MyEvt() {\n    return\n  }\n}\n"
+	if err := os.WriteFile(filepath.Join(root, "Main.fcg"), []byte(main), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	res, err := Compile(context.Background(), Options{
+		InputDirs:    []string{root},
+		DisplayRoots: []string{"./Assets"},
+		OutputDir:    t.TempDir(),
+		EditorGenDir: editorDir,
+		SymbolPath:   "EditorGenSymbol.json",
+		ReleaseRoot:  release,
+		Generate:     true,
+	})
+	if err != nil {
+		t.Fatalf("compile: %v", err)
+	}
+	if len(res.Diagnostics) > 0 {
+		t.Fatalf("diags: %+v", res.Diagnostics)
+	}
+	eventsID := assembly.GraphID("./Assets/Events.fcc", mustReadEditorPrefix(t, editorDir))
+	if _, ok := res.Bundle.Files[eventsID+".fccb"]; !ok {
+		t.Fatalf("missing .fccb for Events.fcc; names=%v", res.Bundle.Names())
+	}
+	man := res.Bundle.Files[assembly.ManifestName]
+	var m assembly.ScriptManifest
+	if err := json.Unmarshal(man, &m); err != nil {
+		t.Fatalf("manifest json: %v", err)
+	}
+	mainID := assembly.GraphID("./Assets/Main.fcg", mustReadEditorPrefix(t, editorDir))
+	row, ok := m.ScriptDepend[mainID]
+	if !ok {
+		t.Fatalf("missing row for Main: %+v", m.ScriptDepend)
+	}
+	found := false
+	for _, s := range row.Scripts {
+		if s == eventsID {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("Main row missing Events.fcc script dep: %+v", row)
+	}
+	if string(row.EventItems) == "null" || string(row.EventItems) == "[]" {
+		t.Fatalf("Main row missing EventItems: %+v", row)
+	}
+}
+
+func mustReadEditorPrefix(t *testing.T, editorDir string) []byte {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(editorDir, "EditorGenSymbol.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		Prefix []byte `json:"Prefix"`
+	}
+	if err := json.Unmarshal(b, &doc); err != nil {
+		t.Fatal(err)
+	}
+	return doc.Prefix
+}

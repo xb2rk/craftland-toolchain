@@ -10,6 +10,14 @@ import (
 	"craftland/compiler-v3/internal/toolchain"
 )
 
+// ElementEnumFact is one element-enum value usage recorded at member resolve.
+type ElementEnumFact struct {
+	EnumID   uint64
+	Value    any // int64 or string
+	FileID   contract.FileID
+	Span     contract.Span
+}
+
 // CheckResult is the typed handoff from sema to later phases.
 // It keeps Check() backward-compatible while exposing semantic facts
 // needed by P6 lowering (no stringly re-resolution).
@@ -23,6 +31,8 @@ type CheckResult struct {
 	// RefMissing lists value nodes that reached no Ref (coverage gate;
 	// must be empty on stock-valid corpus outside known exceptions).
 	RefMissing []string
+	// ElementEnumValues records element-enum member values keyed by enum type ID.
+	ElementEnumValues map[uint64][]any
 }
 
 // Check builds the registry and type-checks project files.
@@ -59,23 +69,24 @@ func CheckWithResult(gen *toolchain.Generation, project []source.File) *CheckRes
 		}
 	}
 	diags = append(diags, c.diags...)
-	return &CheckResult{Index: ix, Diagnostics: diags, ExprTypes: c.exprTypes, Refs: c.refs, RefMissing: c.refMissing}
+	return &CheckResult{Index: ix, Diagnostics: diags, ExprTypes: c.exprTypes, Refs: c.refs, RefMissing: c.refMissing, ElementEnumValues: c.elementEnumValues}
 }
 
 type checker struct {
-	ix             *Index
-	diags          []contract.Diagnostic
-	file           *FileInfo
-	graph          *ast.GraphDecl
-	fields         map[string]TypeInfo
-	scopes         []map[string]TypeInfo
-	funcResult     *ast.DomainType
-	inLoop         int
-	asyncCtx       bool
-	exprTypes      map[ast.Expr]TypeInfo
-	refs           map[ast.Node]Ref
-	refMissing     []string
-	refMissingSeen map[ast.Node]bool
+	ix                *Index
+	diags             []contract.Diagnostic
+	file              *FileInfo
+	graph             *ast.GraphDecl
+	fields            map[string]TypeInfo
+	scopes            []map[string]TypeInfo
+	funcResult        *ast.DomainType
+	inLoop            int
+	asyncCtx          bool
+	exprTypes         map[ast.Expr]TypeInfo
+	refs              map[ast.Node]Ref
+	refMissing        []string
+	refMissingSeen    map[ast.Node]bool
+	elementEnumValues map[uint64][]any
 }
 
 var voidInfo = TypeInfo{Class: ClassVoid}

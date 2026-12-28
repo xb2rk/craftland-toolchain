@@ -13,7 +13,7 @@ func TestMaterialize_DefaultMode_HasManifestAndGraphBlob(t *testing.T) {
 		wire.GraphFieldID:   wire.S1(id),
 		wire.GraphFieldName: wire.S1("Graph"),
 	})
-	b, err := Materialize([]GraphFile{{DisplayPath: "./Assets/Graph.fcg", SourcePath: "Graph.fcg", Msg: msg}}, []byte(`{}`), prefix, ModeGraphManifest)
+	b, err := Materialize([]GraphFile{{DisplayPath: "./Assets/Graph.fcg", SourcePath: "Graph.fcg", Msg: msg}}, nil, []byte(`{}`), prefix, ModeGraphManifest)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +41,7 @@ func TestMaterialize_GraphOnlyMode_NoManifest(t *testing.T) {
 	prefix := []byte{0xbb, 0xad, 0x73, 0xe0, 0x5c, 0x3d}
 	id := GraphID("./Assets/Graph.fcg", prefix)
 	msg := wire.NewMsg(map[int][]any{wire.GraphFieldID: wire.S1(id), wire.GraphFieldName: wire.S1("Graph")})
-	b, err := Materialize([]GraphFile{{DisplayPath: "./Assets/Graph.fcg", SourcePath: "Graph.fcg", Msg: msg}}, []byte(`{}`), prefix, ModeGraphOnly)
+	b, err := Materialize([]GraphFile{{DisplayPath: "./Assets/Graph.fcg", SourcePath: "Graph.fcg", Msg: msg}}, nil, []byte(`{}`), prefix, ModeGraphOnly)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +56,7 @@ func TestMaterialize_GraphOnlyMode_NoManifest(t *testing.T) {
 func TestMaterialize_KeepNameMode_NoManifest_UsesBaseName(t *testing.T) {
 	prefix := []byte{0xbb, 0xad, 0x73, 0xe0, 0x5c, 0x3d}
 	msg := wire.NewMsg(map[int][]any{wire.GraphFieldName: wire.S1("Graph")})
-	b, err := Materialize([]GraphFile{{DisplayPath: "./Assets/Graph.fcg", SourcePath: "Graph.fcg", Msg: msg}}, []byte(`{}`), prefix, ModeKeepName)
+	b, err := Materialize([]GraphFile{{DisplayPath: "./Assets/Graph.fcg", SourcePath: "Graph.fcg", Msg: msg}}, nil, []byte(`{}`), prefix, ModeKeepName)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +74,7 @@ func TestMaterialize_KeepNameMode_NoManifest_UsesBaseName(t *testing.T) {
 func TestMaterialize_MetadataMode_NoManifest_UsesGraphID(t *testing.T) {
 	prefix := []byte{0xbb, 0xad, 0x73, 0xe0, 0x5c, 0x3d}
 	msg := wire.NewMsg(map[int][]any{wire.GraphFieldName: wire.S1("Graph")})
-	b, err := Materialize([]GraphFile{{DisplayPath: "./Assets/Graph.fcg", SourcePath: "Graph.fcg", Msg: msg}}, []byte(`{}`), prefix, ModeMetadata)
+	b, err := Materialize([]GraphFile{{DisplayPath: "./Assets/Graph.fcg", SourcePath: "Graph.fcg", Msg: msg}}, nil, []byte(`{}`), prefix, ModeMetadata)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +92,7 @@ func TestMaterialize_DuplicateGraphID(t *testing.T) {
 	_, err := Materialize([]GraphFile{
 		{DisplayPath: "./Assets/Graph.fcg", SourcePath: "a.fcg", Msg: msg},
 		{DisplayPath: "./Assets/Graph.fcg", SourcePath: "b.fcg", Msg: msg},
-	}, []byte(`{}`), []byte{1}, ModeGraphManifest)
+	}, nil, []byte(`{}`), []byte{1}, ModeGraphManifest)
 	if err == nil {
 		t.Fatal("expected error")
 	}
@@ -105,7 +105,7 @@ func TestMaterialize_KeepNameMode_DuplicateBasenameRejected(t *testing.T) {
 	_, err := Materialize([]GraphFile{
 		{DisplayPath: "./Assets/one/Main.fcg", SourcePath: "one/Main.fcg", Msg: msgA},
 		{DisplayPath: "./Assets/two/Main.fcg", SourcePath: "two/Main.fcg", Msg: msgB},
-	}, nil, prefix, ModeKeepName)
+	}, nil, nil, prefix, ModeKeepName)
 	if err == nil {
 		t.Fatal("expected duplicate output name error")
 	}

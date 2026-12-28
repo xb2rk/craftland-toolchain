@@ -11,6 +11,45 @@ import (
 	"craftland/compiler-v3/internal/toolchain"
 )
 
+func (c *checker) recordElementEnumValue(sym *Symbol, raw string, isStr bool) {
+	if sym == nil || sym.ElementType == nil || raw == "" {
+		return
+	}
+	enumID := uint64(0)
+	if sym.HasWireID && sym.WireID > 0 {
+		enumID = uint64(sym.WireID)
+	}
+	if enumID == 0 && c.ix != nil && c.ix.mirror != nil {
+		if id := c.ix.mirror.EnumsByName[sym.ID.Name]; id > 0 {
+			enumID = uint64(id)
+		}
+	}
+	if enumID == 0 {
+		return
+	}
+	var val any
+	if isStr {
+		s := raw
+		if len(s) >= 2 && s[0] == '"' {
+			if u, err := strconv.Unquote(s); err == nil {
+				s = u
+			}
+		}
+		val = s
+	} else {
+		digits := strings.ReplaceAll(strings.TrimSpace(raw), "_", "")
+		n, err := strconv.ParseInt(digits, 10, 64)
+		if err != nil {
+			return
+		}
+		val = n
+	}
+	if c.elementEnumValues == nil {
+		c.elementEnumValues = map[uint64][]any{}
+	}
+	c.elementEnumValues[enumID] = append(c.elementEnumValues[enumID], val)
+}
+
 // recordEnumRef decodes the resolved enum member literal
 // (explicit value or auto-increment) and records it as a Ref for
 // lowering.
@@ -35,13 +74,15 @@ func (c *checker) recordEnumRef(v ast.Node, sym *Symbol, member string) {
 	// (V1 qualifiedEnumValue order), header decode is the fallback.
 	if c.ix.mirror != nil {
 		if raw, ok := mirrorEnumItem(c.ix.mirror, sym.ID.Module, sym.ID.Name, member); ok {
+			isStr := strings.HasPrefix(raw, "\"")
 			c.recordRef(v, Ref{
 				Kind:       RefEnumValue,
 				EnumType:   sym.ID.Name,
 				EnumText:   raw,
-				EnumString: strings.HasPrefix(raw, "\""),
+				EnumString: isStr,
 				EnumBoxed:  boxed,
 			})
+			c.recordElementEnumValue(sym, raw, isStr)
 			return
 		}
 	}
@@ -70,13 +111,15 @@ func (c *checker) recordEnumRef(v ast.Node, sym *Symbol, member string) {
 		}
 		if m.Name == member {
 			if text != "" {
+				isString := isStr || elemBT == dialect.BuiltinString
 				c.recordRef(v, Ref{
 					Kind:       RefEnumValue,
 					EnumType:   sym.ID.Name,
 					EnumText:   text,
-					EnumString: isStr || elemBT == dialect.BuiltinString,
+					EnumString: isString,
 					EnumBoxed:  boxed,
 				})
+				c.recordElementEnumValue(sym, text, isString)
 			}
 			break
 		}

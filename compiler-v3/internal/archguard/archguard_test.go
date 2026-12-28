@@ -72,7 +72,7 @@ var fieldRatchet = map[string]int{
 	"sema.Ref":                 25,
 	"sema.Symbol":              20,
 	"sema.Index":               16,
-	"sema.checker":             13,
+	"sema.checker":             14, // +elementEnumValues (P0 manifest element-enum facts)
 	"sema.TypeInfo":            12,
 	"toolchain.EditorSnapshot": 14,
 	// IR core (increment 5): HeaderDecl unifies header decl kinds —

@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 
 	"craftland/compiler-v3/internal/assembly"
@@ -125,9 +126,17 @@ func Compile(ctx context.Context, opts Options) (Result, error) {
 		dp := displayBySource[g.Path]
 		row := assembly.DepRow{}
 		deps := collectProjectScriptDeps(res.Index, g.Path, displayBySource)
+		for _, depDP := range collectRefScriptDeps(res, g.Path, displayBySource) {
+			deps = append(deps, depDP)
+		}
 		if len(deps) > 0 {
+			seenDeps := map[string]bool{}
 			ids := make([]string, 0, len(deps))
 			for _, depDP := range deps {
+				if depDP == "" || seenDeps[depDP] {
+					continue
+				}
+				seenDeps[depDP] = true
 				ids = append(ids, assembly.GraphID(depDP, gen.Editor.Prefix))
 			}
 			sort.Strings(ids)
@@ -152,12 +161,25 @@ func Compile(ctx context.Context, opts Options) (Result, error) {
 	sort.Strings(forceExports)
 	sort.Slice(graphFiles, func(i, j int) bool { return graphFiles[i].DisplayPath < graphFiles[j].DisplayPath })
 
+	elemValues := map[string][]any{}
+	for id, vals := range res.ElementEnumValues {
+		key := strconv.FormatUint(id, 10)
+		elemValues[key] = append(elemValues[key], vals...)
+	}
+	assemblies := emit.EmitAssemblies(res.Index, gen, alloc)
+	assemblyFiles := make([]assembly.AssemblyFile, 0, len(assemblies))
+	for _, a := range assemblies {
+		dp := normalizeDisplayPath(displayByPath[a.Path], a.Path)
+		assemblyFiles = append(assemblyFiles, assembly.AssemblyFile{DisplayPath: dp, SourcePath: a.Path, Msg: a.Msg})
+	}
+
 	manifest, err := assembly.BuildManifest(assembly.ManifestInput{
 		GraphDisplayPaths: graphPaths,
 		Rows:              rows,
 		Modules:           collectModules(project, res.Index),
 		Prefix:            gen.Editor.Prefix,
 		ForceExports:      forceExports,
+		ElementEnumValues: elemValues,
 	})
 	if err != nil {
 		return Result{}, err
@@ -175,7 +197,7 @@ func Compile(ctx context.Context, opts Options) (Result, error) {
 	case opts.Generate:
 		mode = assembly.ModeGraphManifest
 	}
-	bundle, err := assembly.Materialize(graphFiles, manifest, gen.Editor.Prefix, mode)
+	bundle, err := assembly.Materialize(graphFiles, assemblyFiles, manifest, gen.Editor.Prefix, mode)
 	if err != nil {
 		return Result{}, err
 	}
@@ -326,6 +348,51 @@ func collectProjectScriptDeps(ix *sema.Index, path string, displayBySource map[s
 			seen[depDisplay] = true
 			out = append(out, depDisplay)
 		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+func collectRefScriptDeps(res *sema.CheckResult, path string, displayBySource map[string]string) []string {
+	if res == nil {
+		return nil
+	}
+	seen := map[string]bool{}
+	var out []string
+	selfDP := displayBySource[path]
+	for n, r := range res.Refs {
+		if n == nil {
+			continue
+		}
+		sp := n.Span()
+		if sp.Path != "" && sp.Path != path {
+			continue
+		}
+		mod := ""
+		switch r.Kind {
+		case sema.RefEventValue, sema.RefPropertyRead, sema.RefPropertyValue, sema.RefGraphRef, sema.RefGraphField, sema.RefFuncValue:
+			mod = r.Module
+		default:
+			continue
+		}
+		if mod == "" {
+			continue
+		}
+		depDisplay, ok := displayBySource[mod]
+		if !ok {
+			for src, dp := range displayBySource {
+				if strings.EqualFold(filepath.Base(src), filepath.Base(mod)) {
+					depDisplay = dp
+					ok = true
+					break
+				}
+			}
+		}
+		if !ok || depDisplay == "" || depDisplay == selfDP || seen[depDisplay] {
+			continue
+		}
+		seen[depDisplay] = true
+		out = append(out, depDisplay)
 	}
 	sort.Strings(out)
 	return out
@@ -600,8 +667,15 @@ func WriteBundle(outDir string, b assembly.Bundle) error {
 	}
 	backup := ""
 	if _, err := os.Stat(outDir); err == nil {
-		backup = outDir + ".old"
-		_ = os.RemoveAll(backup)
+		b, err := os.MkdirTemp(parent, "."+filepath.Base(filepath.Clean(outDir))+".old-")
+		if err != nil {
+			return err
+		}
+		// MkdirTemp created the directory; remove it so Rename can take the name.
+		if err := os.Remove(b); err != nil {
+			return err
+		}
+		backup = b
 		if err := os.Rename(outDir, backup); err != nil {
 			return err
 		}
