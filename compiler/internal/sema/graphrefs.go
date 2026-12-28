@@ -324,7 +324,13 @@ func (r *Registry) ResolveEditorGraphField(ed *toolchain.EditorSnapshot, from Mo
 // assignment mode for the field type (V1
 // propertyAssignmentMode) and a typechecking compound result.
 func (r *Registry) GraphFieldWriteOK(fieldType TypeHandle, value CastValue, op ast.BinaryOp, compound bool, external bool) bool {
-	if external || !value.Type.Valid() {
+	if external {
+		return false
+	}
+	if value.Form.Kind == FormNil && !compound {
+		return r.NilAssignable(fieldType)
+	}
+	if !value.Type.Valid() {
 		return false
 	}
 	if !compound {

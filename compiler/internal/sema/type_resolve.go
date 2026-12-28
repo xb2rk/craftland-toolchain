@@ -74,9 +74,11 @@ var namedTypeAttempts = []namedAttempt{
 	{OriginProject, KindFuncPoint, false},
 	{OriginEditor, KindType, true},
 	{OriginEditor, KindEnum, true},
+	{OriginEditor, KindTuple, true},
 	{OriginEditor, KindComponent, true},
 	{OriginBuiltin, KindType, true},
 	{OriginBuiltin, KindEnum, true},
+	{OriginBuiltin, KindTuple, true},
 	{OriginBuiltin, KindComponent, true},
 	{OriginBuiltin, KindAlias, true},
 }

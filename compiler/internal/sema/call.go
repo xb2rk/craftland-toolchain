@@ -208,6 +208,11 @@ func (r *Registry) callArgumentAssignable(cand Candidate, param TypeHandle, arg 
 	if arg.Type.Valid() && r.Assignable(param, arg.Type, false) {
 		return true
 	}
+	// object parameters accept nil (List.Append(xs, nil)
+	// census shape; object is the erased-boxing carrier).
+	if arg.Form.Kind == FormNil && isObjectScalar(param) {
+		return true
+	}
 	if arg.Form.Kind == FormNil && r.NilAssignable(param) {
 		return true
 	}

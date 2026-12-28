@@ -742,6 +742,61 @@ graph G {
 	}
 }
 
+// TestPhase8ClusterBatch pins four census-rooted behaviors:
+// event listeners are async contexts (V1 bindFunctionBody
+// listener async=true: wait + plain async calls bind), a
+// headed tuple literal keeps its head type when the expected
+// type is a non-tuple (object param), nil writes to graph
+// fields, and nil binds to an object parameter.
+func TestPhase8ClusterBatch(t *testing.T) {
+	bag := &contract.Bag{}
+	parse := func(id int, path, src string) *ast.File {
+		f := parser.ParseFile(source.File{ID: contract.FileID(id), Path: path, Bytes: []byte(src)}, bag)
+		if f == nil {
+			t.Fatalf("parse %s failed", path)
+		}
+		return f
+	}
+	lib := parse(1, "Lib.fcc", `
+async func WaitSome(ms int)
+func AppendAny(target List<object>, value object)
+tuple Pair {
+    A int = 0
+    B int = 0
+}
+`)
+	graph := parse(2, "Assets/G.fcg", `
+import "Lib.fcc" as Lib
+
+graph G {
+  items List<int>
+  single Pair
+
+  event OnTick() {
+    wait WaitSome(10)
+    WaitSome(20)
+  }
+
+  func Run() {
+    items = nil
+    single = Pair{}
+    var xs List<object> = List<object>{}
+    AppendAny(xs, Pair{A = 1, B = 2})
+    AppendAny(xs, nil)
+    AppendAny(xs, single)
+  }
+}
+`)
+	if bag.HasErrors() {
+		t.Fatalf("parse diags: %v", bag.Items())
+	}
+	reg := sema.Build([]*ast.File{graph}, []*ast.File{lib}, nil)
+	res := sema.CheckProgram(reg, []*ast.File{graph}, nil, sema.PlatformGate{})
+	if res.Diags.HasErrors() {
+		t.Fatalf("cluster batch diags: %v", res.Diags.Items())
+	}
+}
+
 func TestRegistryDeclareGraphMembers(t *testing.T) {
 	f := &ast.File{Path: "Ext.fcc", HeaderDecls: []ast.Decl{
 		&ast.DeclareGraphDecl{Name: "Ext", Body: []ast.DeclareMember{

@@ -481,9 +481,15 @@ func (c *checker) checkMapLit(v *ast.MapLitExpr, expected *TypeHandle) TypeHandl
 
 func (c *checker) checkTupleLit(v *ast.TupleLitExpr, expected *TypeHandle) TypeHandle {
 	var target TypeHandle
+	// An expected non-tuple type (e.g. object parameter of a
+	// builtin collection func) does not retarget the literal:
+	// the headed form keeps its declaration type.
 	if expected != nil && expected.Valid() {
-		target = *expected
-	} else if v.Name != "" {
+		if id, isNamed := namedTarget(*expected); isNamed && id.Kind == KindTuple {
+			target = *expected
+		}
+	}
+	if !target.Valid() && v.Name != "" {
 		h, ok := c.resolveType(ast.DomainType{
 			Qualifier: v.Qualifier,
 			Type:      ast.TypeRef{Kind: ast.TypeNamed, Name: v.Name},

@@ -439,7 +439,10 @@ func (c *checker) checkEventListener(ev *ast.EventListenerDecl) {
 		}
 		c.defineLocal(p.Name, h, ok)
 	}
-	c.rets = append(c.rets, retCtx{})
+	// Listeners are async contexts (V1 bindFunctionBody passes
+	// async=true for listener bodies): wait and plain async
+	// calls bind inside event handlers.
+	c.rets = append(c.rets, retCtx{async: true})
 	savedLoops := c.loops
 	c.loops = &LoopState{}
 	if ev.Body != nil {
