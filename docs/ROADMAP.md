@@ -83,7 +83,12 @@ Thứ tự: `contract` → `dialect` → `wire` → `source` → `toolchain`.
   Field-count ratchet trong archguard land cùng increment với struct lõi đầu tiên (`contract`:
   `Diagnostic`=5, `Span`=6 — commit `3ab94bd`); struct lõi của dialect/wire/source/toolchain vào bảng khi chúng land.
 
-## Phase 2 — Frontend + alloc + ir
+## Phase 2 — Frontend + alloc + ir — **DONE (2026-12-28)**
+
+Các increment đã land: `frontend-lexer-parser` (`0a5b329`) + corpus differential luôn-chạy
+61/61 file sạch (`889ed48`), `alloc-ids` phần 1 (`1279d6c`; phần 2 ở Phase 3.1 cùng registry),
+`ir-model` (`0409383`). Cổng cuối Phase 2: parser corpus xanh; alloc determinism test; archguard
+mở rộng DAG + field ratchet cho ast/ir.
 
 - `frontend`: lexer/parser/AST viết tay (nền từ V2.5/V3 vốn đã sạch), fixture đối chiếu
   `archived/compiler-v1/testdata/corpus` đã dọn đường dẫn tuyệt đối; ANTLR của V1 chỉ làm oracle.
@@ -95,8 +100,15 @@ Thứ tự: `contract` → `dialect` → `wire` → `source` → `toolchain`.
 
 ## Phase 3 — Sema theo họ hành vi (mỗi họ = 1 increment, đúng thứ tự rủi ro)
 
-Registry → type/assign → cast → call candidates → operators → control → collections → vector →
-tuple fields → derived types → graph refs → element-enum facts.
+Registry → type/assign → cast → derived types → call candidates → operators → control →
+collections → vector → tuple fields → graph refs → element-enum facts.
+
+> **Note drift Phase 3.1 (2026-12-28, user-approved):** (1) `derived types` kéo lên ngay sau cast
+> (S7): cast/call cần derived identity (List/Map/func class) — để cuối sẽ ép các họ trước tự chế
+> key tạm rồi thay. (2) Symbol phase không replay như V1 §15.18 (S1): checker chạy tuần tự theo
+> thứ tự topo file và intern derived trực tiếp, session `FreezeTypes` một lần ở ranh giới sau khi
+> check xong; pass replay chỉ thêm nếu seam song song hoá (Phase 9) cần. Đã land: registry
+> (`1386865`, row `sema-registry` ported) + Ref union nền và slot `ir.Expr.Ref` (`2f2b0f8`).
 
 Phần delta riêng của OB56 so với OB55 (GRAMMAR + xác nhận 2026-12-28): `switch/case`, giá trị mặc định
 cho tham số hàm (default param values) và các thay đổi nhỏ khác — gom ở row `ob56-deltas`, inventory từ
