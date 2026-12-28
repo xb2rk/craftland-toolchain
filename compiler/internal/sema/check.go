@@ -423,6 +423,12 @@ func (c *checker) findEventHeader(ev *ast.EventListenerDecl) (eventHeaderInfo, b
 // frame (they are basic literals by grammar).
 func (c *checker) resolveSignature(sig ast.Signature, async bool) ResolvedSig {
 	out := ResolvedSig{Async: async}
+	// GRAMMAR §4.7 + stock Error_NoReturnInAsyncFunc (lab
+	// S017): an async func must not declare a result type;
+	// results travel via out params instead.
+	if async && sig.Result != nil {
+		c.diag(RuleSemaReturnMismatch, sig.Result.Span(), "async func must not declare a result type")
+	}
 	for _, p := range sig.Params {
 		rp := ResolvedParam{Name: p.Name, NameSpan: p.NameSpan, Out: p.Out}
 		h, ok := c.resolveType(p.Type)

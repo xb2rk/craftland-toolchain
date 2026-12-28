@@ -592,3 +592,38 @@ func TestCheckerOutVarHeaderCommitTiming(t *testing.T) {
 		t.Fatalf("unresolved = %v, want exactly the header-self-use of x; all diags=%v", unresolved, res.Diags.Items())
 	}
 }
+
+// TestAsyncResultRejected pins GRAMMAR §4.7 / stock
+// Error_NoReturnInAsyncFunc (lab S017): async funcs must
+// not declare a result type; sync funcs still may.
+func TestAsyncResultRejected(t *testing.T) {
+	src := `
+static graph G {
+  async func Bad() int {
+    return 1
+  }
+  async func Ok(out var v int) {
+    v = 1
+  }
+  func Fine() int {
+    return 1
+  }
+}
+`
+	bag := &contract.Bag{}
+	f := parser.ParseFile(source.File{ID: 1, Path: "Assets/G.fcg", Bytes: []byte(src)}, bag)
+	if f == nil || bag.HasErrors() {
+		t.Fatalf("parse: %v", bag.Items())
+	}
+	reg := sema.Build([]*ast.File{f}, nil, nil)
+	res := sema.CheckProgram(reg, []*ast.File{f}, nil, sema.PlatformGate{})
+	found := 0
+	for _, d := range res.Diags.Items() {
+		if strings.Contains(d.Message, "async func must not declare a result type") {
+			found++
+		}
+	}
+	if found != 1 {
+		t.Fatalf("async-result diags = %d, want 1; all=%v", found, res.Diags.Items())
+	}
+}
