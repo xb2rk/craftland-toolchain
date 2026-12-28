@@ -161,6 +161,7 @@ func TestNoDuplicatedIDSpaceLiterals(t *testing.T) {
 var fieldRatchet = map[string]int{
 	"contract.Diagnostic": 5,
 	"contract.Span":       6,
+	"dialect.Carrier":     17,
 }
 
 // TestStructFieldRatchet enforces fieldRatchet for the listed
@@ -169,39 +170,48 @@ var fieldRatchet = map[string]int{
 // dropping the cap would quietly un-ratchet the struct.
 func TestStructFieldRatchet(t *testing.T) {
 	root := compilerRoot(t)
-	dir := filepath.Join(root, "internal", "contract")
-	fset := token.NewFileSet()
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		t.Fatal(err)
+	// Package name -> directory under internal/ to scan. A
+	// ratcheted struct's package must be listed here when its
+	// entry lands.
+	packages := map[string]string{
+		"contract": "contract",
+		"dialect":  "dialect",
 	}
+	fset := token.NewFileSet()
 	found := map[string]int{}
-	for _, e := range entries {
-		if e.IsDir() || !strings.HasSuffix(e.Name(), ".go") || strings.HasSuffix(e.Name(), "_test.go") {
-			continue
-		}
-		path := filepath.Join(dir, e.Name())
-		f, err := parser.ParseFile(fset, path, nil, 0)
+	for pkg, dirName := range packages {
+		dir := filepath.Join(root, "internal", dirName)
+		entries, err := os.ReadDir(dir)
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, decl := range f.Decls {
-			gd, ok := decl.(*ast.GenDecl)
-			if !ok || gd.Tok != token.TYPE {
+		for _, e := range entries {
+			if e.IsDir() || !strings.HasSuffix(e.Name(), ".go") || strings.HasSuffix(e.Name(), "_test.go") {
 				continue
 			}
-			for _, spec := range gd.Specs {
-				ts, ok := spec.(*ast.TypeSpec)
-				if !ok {
+			path := filepath.Join(dir, e.Name())
+			f, err := parser.ParseFile(fset, path, nil, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, decl := range f.Decls {
+				gd, ok := decl.(*ast.GenDecl)
+				if !ok || gd.Tok != token.TYPE {
 					continue
 				}
-				st, ok := ts.Type.(*ast.StructType)
-				if !ok {
-					continue
-				}
-				key := "contract." + ts.Name.Name
-				if _, listed := fieldRatchet[key]; listed {
-					found[key] = st.Fields.NumFields()
+				for _, spec := range gd.Specs {
+					ts, ok := spec.(*ast.TypeSpec)
+					if !ok {
+						continue
+					}
+					st, ok := ts.Type.(*ast.StructType)
+					if !ok {
+						continue
+					}
+					key := pkg + "." + ts.Name.Name
+					if _, listed := fieldRatchet[key]; listed {
+						found[key] = st.Fields.NumFields()
+					}
 				}
 			}
 		}
@@ -209,7 +219,7 @@ func TestStructFieldRatchet(t *testing.T) {
 	for key, capN := range fieldRatchet {
 		n, ok := found[key]
 		if !ok {
-			t.Errorf("ratcheted struct %s not found in internal/contract; keep the entry or remove it deliberately", key)
+			t.Errorf("ratcheted struct %s not found in its package; keep the entry or remove it deliberately", key)
 			continue
 		}
 		if n > capN {

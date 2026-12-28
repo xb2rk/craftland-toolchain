@@ -1,0 +1,27 @@
+{
+  "provenance": "Extracted 2026-12-28 from stock BuiltinSymbol.json (compiler.release, OB56 line 1.14.1), FileSpaces Path=StdLibrary.fcc, Symbol.Components name->ID. Stock pins are the authority where V1/V3 tables disagree: Quaternion=151, LocString=149, Number=7 are pinned in stock (V3 left them unpinned, V1 had no Quaternion/BigFloat pin). entity=240 (lowercase builtin type; capital Entity=10 is a different component name). PropID has no stock pin.",
+  "pins": {
+    "object": 0,
+    "Type": 1027,
+    "entity": 240,
+    "Property": 180,
+    "EventID": 358,
+    "bool": 2,
+    "int": 3,
+    "float": 4,
+    "int64": 108,
+    "BigFloat": 69,
+    "Number": 7,
+    "string": 5,
+    "Color": 87,
+    "Vector2": 159,
+    "Vector3": 6,
+    "Quaternion": 151,
+    "LocString": 149,
+    "List": 19,
+    "Map": 217,
+    "ScriptID": 286,
+    "StaticScriptID": 287,
+    "Component": 164
+  }
+}
