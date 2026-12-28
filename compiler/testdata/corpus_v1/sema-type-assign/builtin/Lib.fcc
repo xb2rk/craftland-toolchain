@@ -1,0 +1,7 @@
+define BuiltinBase: object
+
+[element int]
+enum BuiltinEnum {
+  On = 1
+  Off = 0
+}

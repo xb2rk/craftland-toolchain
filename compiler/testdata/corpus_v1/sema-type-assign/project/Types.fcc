@@ -1,0 +1,35 @@
+define Animal: object
+define Dog: Animal
+
+[notnull]
+define StrictScore: int
+
+[element string]
+enum Mood {
+  Calm = "calm"
+  Bright = "bright"
+}
+
+enum PlainRank {
+  Bronze = 0
+  Silver = 1
+}
+
+enum Shade {
+  Red = #FF0000
+  Blue = #0000FFFF
+}
+
+alias ScoreText = string
+alias NumberLike = int | float
+
+tuple Pair {
+  Low int = 0
+  High int = 0
+}
+
+component View {
+  Title string
+}
+
+define ScoreFunc: func(value int) int

@@ -340,6 +340,16 @@ var fieldRatchet = map[string]int{
 	// field on Ref.
 	"sema.Ref":                2,
 	"sema.TypeNameRefPayload": 2,
+	// sema TypeHandle (Phase 3 type-assign): sealed envelope
+	// like Ref; new type shapes add payload caps here.
+	"sema.TypeHandle":         2,
+	"sema.ScalarTypePayload":  1,
+	"sema.NamedTypePayload":   1,
+	"sema.ListTypePayload":    1,
+	"sema.MapTypePayload":     2,
+	"sema.ParamType":          2,
+	"sema.FuncTypePayload":    4,
+	"sema.GenericTypePayload": 2,
 }
 
 // TestStructFieldRatchet enforces fieldRatchet for the listed
@@ -442,9 +452,9 @@ var internalImportAllowlist = map[string][]string{
 	"ir": {"contract", "dialect", "sema"},
 	// sema reads parsed AST; contract joined at T5 for Span in
 	// Ref payloads; alloc joined at T6 for the symbol-phase
-	// bulk allocation (allocator mechanics stay in alloc).
-	// dialect edge joins with the type families (carrier rows).
-	"sema": {"frontend/ast", "contract", "alloc"},
+	// bulk allocation; dialect joined at type-assign for
+	// carrier pins/handles (single source in dialect).
+	"sema": {"frontend/ast", "contract", "alloc", "dialect"},
 }
 
 // TestImportDAGAllowlist enforces internalImportAllowlist by

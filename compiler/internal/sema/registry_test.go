@@ -22,7 +22,11 @@ import (
 func parseFixture(t *testing.T, paths ...string) []*ast.File {
 	t.Helper()
 	// package dir: internal/sema -> compiler root is ../..
-	root := filepath.Join("..", "..", "testdata", "corpus_v1", "sema-registry")
+	return parseFixtureAt(t, filepath.Join("..", "..", "testdata", "corpus_v1", "sema-registry"), paths...)
+}
+
+func parseFixtureAt(t *testing.T, root string, paths ...string) []*ast.File {
+	t.Helper()
 	files := make([]*ast.File, 0, len(paths))
 	for _, p := range paths {
 		b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(p)))

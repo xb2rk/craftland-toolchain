@@ -1,0 +1,303 @@
+package sema
+
+import (
+	"craftland/compiler/internal/dialect"
+	"craftland/compiler/internal/frontend/ast"
+)
+
+// IsKnownType reports whether h carries a resolved type that
+// can hold a default value (V1 isKnownType). With handles,
+// construction is the resolution: a valid handle is known by
+// construction (scalar carriers, named decls, collections,
+// entity generics, alias and funcpoint names all resolve
+// through ResolveType or fail to invalid).
+func IsKnownType(h TypeHandle) bool { return h.Valid() }
+
+// LoopIndexType reports whether h may bound a counted loop:
+// int, float, and Number only — int64 and BigFloat are
+// rejected by stock (V1 type_model.go).
+func LoopIndexType(h TypeHandle) bool {
+	p, ok := h.Payload.(*ScalarTypePayload)
+	if !ok || h.Class != TypeScalar {
+		return false
+	}
+	switch p.Carrier {
+	case dialect.BuiltinInt, dialect.BuiltinFloat, dialect.BuiltinNumber:
+		return true
+	}
+	return false
+}
+
+// NilCastDefault returns the scalar carrier whose zero value
+// (nil as T) produces (V1 nilCastDefault). Reference-like
+// types report false; the caller emits nil.
+func (r *Registry) NilCastDefault(h TypeHandle) (dialect.BuiltinType, bool) {
+	return r.ScalarCarrier(h)
+}
+
+// Assignable reports whether a value of type actual may be
+// assigned to a target of type want. It is the type-to-type
+// core of V1 assignmentCompatibleAtMode (bind/source_types.go):
+//
+//   - strict identity (SameType);
+//   - alias expansion on the want side (V1 aliasAccepts,
+//     any/all over the alias expression tree);
+//   - function signature equivalence for funcpoint/inline
+//     mixes (V1 sameFunctionType);
+//   - the strict ID-pair conversions by dialect pin
+//     (BigFloat 69 accepts int/int64/float outside containers,
+//     float and int64 accept int, int accepts Type,
+//     ScriptID accepts StaticScriptID);
+//   - string accepts any valid actual (V1 operand branch);
+//   - enum values flow to their storage carrier (V1
+//     enumScalar branch);
+//   - nominal inheritance through define parents (V1
+//     nominalAssignable);
+//   - collection element assignability, recursed with
+//     inContainer=true so the BigFloat pair is blocked inside
+//     List/Map (V1 collectionAssignable).
+//
+// Deliberately excluded (later families, documented in the
+// sema-type-assign matrix row): operand/literal rules
+// (operandAssignable), component entity-view assignability
+// (componentTypeAssignable's entity branch), collection
+// constructor fits, builtin-enum AcceptedTypes, and nil
+// (see NilAssignable).
+func (r *Registry) Assignable(want, actual TypeHandle, inContainer bool) bool {
+	return r.assignable(want, actual, inContainer, false, map[SymbolID]bool{})
+}
+
+// noStringRule suppresses the want==string branch. Alias leaf
+// evaluation passes it set: V1 aliasAccepts checks leaves with
+// operandAssignable, which has no string rule, while direct
+// assignment (and container element checks, which recurse
+// through assignmentCompatibleAtMode) do apply it.
+func (r *Registry) assignable(want, actual TypeHandle, inContainer, noStringRule bool, seen map[SymbolID]bool) bool {
+	if !want.Valid() || !actual.Valid() {
+		return false
+	}
+	if SameType(want, actual) {
+		return true
+	}
+	// Alias on the want side: evaluate the alias expression
+	// against the actual type (V1 aliasAccepts).
+	if p, ok := want.Payload.(*NamedTypePayload); ok && p.Target.Kind == KindAlias {
+		d, ok := r.declOf(p.Target).(*ast.AliasDecl)
+		if !ok || seen[p.Target] {
+			return false
+		}
+		seen[p.Target] = true
+		defer delete(seen, p.Target)
+		return r.aliasAcceptsTypes(d, moduleOf(p.Target), d.Type, actual, inContainer, true, seen)
+	}
+	// Alias on the actual side: single-leaf aliases expand to
+	// their target; binary aliases have no single target type.
+	if p, ok := actual.Payload.(*NamedTypePayload); ok && p.Target.Kind == KindAlias {
+		d, ok := r.declOf(p.Target).(*ast.AliasDecl)
+		if !ok {
+			return false
+		}
+		target, ok := r.aliasLeafHandle(d, moduleOf(p.Target))
+		if !ok {
+			return false
+		}
+		return r.assignable(want, target, inContainer, noStringRule, seen)
+	}
+	// Function types compare by signature (V1 sameFunctionType).
+	if wf, wok := r.funcSignatureOf(want); wok || isFuncish(actual) {
+		af, aok := r.funcSignatureOf(actual)
+		return wok && aok && sameFuncSignature(wf, af)
+	}
+	// string accepts any valid actual (V1 operand branch;
+	// suppressed for alias leaves, see noStringRule).
+	if wp, ok := want.Payload.(*ScalarTypePayload); ok && !noStringRule && wp.Carrier == dialect.BuiltinString && want.Class == TypeScalar {
+		return true
+	}
+	// Enum value flows to its storage carrier (V1 enumScalar
+	// branch); nominal chains reach the same rule through
+	// ScalarCarrier on the way to object roots.
+	if wp, ok := want.Payload.(*ScalarTypePayload); ok && want.Class == TypeScalar {
+		if sc, sok := r.ScalarCarrier(actual); sok && sc == wp.Carrier {
+			return true
+		}
+	}
+	// Strict ID-pair conversions by dialect pin.
+	if strictIDPair(want, actual, inContainer) {
+		return true
+	}
+	// Nominal inheritance: want appears in actual's parent chain.
+	if r.nominalAssignable(want, actual) {
+		return true
+	}
+	// Collections recurse element-wise inside the container.
+	switch wp := want.Payload.(type) {
+	case *ListTypePayload:
+		ap, ok := actual.Payload.(*ListTypePayload)
+		if ok && want.Class == TypeList && actual.Class == TypeList {
+			// V1 recurses through assignmentCompatibleAtMode, so
+			// the string rule applies to elements too (noStringRule
+			// resets to false here, matching that recursion).
+			return r.assignable(wp.Elem, ap.Elem, true, false, seen)
+		}
+	case *MapTypePayload:
+		ap, ok := actual.Payload.(*MapTypePayload)
+		if ok && want.Class == TypeMap && actual.Class == TypeMap {
+			return r.assignable(wp.Key, ap.Key, true, false, seen) &&
+				r.assignable(wp.Elem, ap.Elem, true, false, seen)
+		}
+	}
+	return false
+}
+
+// aliasAcceptsTypes evaluates an alias expression against the
+// actual type: leaves recurse through assignable, "|" is any,
+// "&" is all (V1 aliasAccepts accepts()).
+func (r *Registry) aliasAcceptsTypes(d *ast.AliasDecl, from Module, expr ast.AliasExpr, actual TypeHandle, inContainer, noStringRule bool, seen map[SymbolID]bool) bool {
+	switch e := expr.(type) {
+	case *ast.AliasParenExpr:
+		return r.aliasAcceptsTypes(d, from, e.Inner, actual, inContainer, noStringRule, seen)
+	case *ast.AliasTypeExpr:
+		leaf, ok := r.ResolveType(from, e.Type)
+		if !ok {
+			return false
+		}
+		return r.assignable(leaf, actual, inContainer, noStringRule, seen)
+	case *ast.AliasBinaryExpr:
+		left := r.aliasAcceptsTypes(d, from, e.Left, actual, inContainer, noStringRule, seen)
+		if e.Op == ast.AliasOr && left {
+			return true
+		}
+		right := r.aliasAcceptsTypes(d, from, e.Right, actual, inContainer, noStringRule, seen)
+		if e.Op == ast.AliasOr {
+			return right
+		}
+		return left && right
+	}
+	return false
+}
+
+func isFuncish(h TypeHandle) bool {
+	if h.Class == TypeFunc {
+		return true
+	}
+	p, ok := h.Payload.(*NamedTypePayload)
+	return ok && p.Target.Kind == KindFuncPoint
+}
+
+// funcSignatureOf normalizes an inline func handle or a named
+// funcpoint declaration to its signature payload.
+func (r *Registry) funcSignatureOf(h TypeHandle) (*FuncTypePayload, bool) {
+	if p, ok := h.Payload.(*FuncTypePayload); ok && h.Class == TypeFunc {
+		return p, true
+	}
+	p, ok := h.Payload.(*NamedTypePayload)
+	if !ok || p.Target.Kind != KindFuncPoint {
+		return nil, false
+	}
+	d, ok := r.declOf(p.Target).(*ast.DefineFuncPointDecl)
+	if !ok {
+		return nil, false
+	}
+	resolved, ok := r.ResolveType(moduleOf(p.Target), ast.DomainType{Type: ast.TypeRef{
+		Kind: ast.TypeFunc,
+		Func: &ast.FuncTypeRef{Async: d.Async, Sig: d.Sig},
+	}})
+	if !ok {
+		return nil, false
+	}
+	fp, ok := resolved.Payload.(*FuncTypePayload)
+	return fp, ok
+}
+
+func sameFuncSignature(a, b *FuncTypePayload) bool {
+	return a.Async == b.Async && sameParams(a.Params, b.Params) &&
+		a.HasResult == b.HasResult && (!a.HasResult || SameType(a.Result, b.Result))
+}
+
+// strictIDPair is the V1 strictIDPair matrix over scalar
+// carriers, keyed by dialect pin so the numbers live in exactly
+// one place (dialect carrier table).
+func strictIDPair(want, actual TypeHandle, inContainer bool) bool {
+	wp, wok := want.Payload.(*ScalarTypePayload)
+	ap, aok := actual.Payload.(*ScalarTypePayload)
+	if !wok || !aok || want.Class != TypeScalar || actual.Class != TypeScalar {
+		return false
+	}
+	wantRow, wok := dialect.CarrierOf(wp.Carrier)
+	actualRow, aok := dialect.CarrierOf(ap.Carrier)
+	if !wok || !aok || !wantRow.HasPin || !actualRow.HasPin {
+		return false
+	}
+	switch wantRow.Pin {
+	case 69: // BigFloat
+		return !inContainer && (actualRow.Pin == 3 || actualRow.Pin == 108 || actualRow.Pin == 4)
+	case 4: // float
+		return actualRow.Pin == 3
+	case 108: // int64
+		return actualRow.Pin == 3
+	case 3: // int
+		return actualRow.Pin == 1027 // Type
+	case 286: // ScriptID
+		return actualRow.Pin == 287 // StaticScriptID
+	}
+	return false
+}
+
+// nominalAssignable reports whether want appears in actual's
+// nominal parent chain (V1 nominalParents over define decls).
+func (r *Registry) nominalAssignable(want, actual TypeHandle) bool {
+	seen := map[SymbolID]bool{}
+	cur := actual
+	for {
+		p, ok := cur.Payload.(*NamedTypePayload)
+		if !ok || seen[p.Target] {
+			return false
+		}
+		seen[p.Target] = true
+		parent, ok := r.nominalParentHandle(cur)
+		if !ok {
+			return false
+		}
+		if SameType(parent, want) {
+			return true
+		}
+		cur = parent
+	}
+}
+
+// NilAssignable reports whether nil may be assigned to a
+// target of type want (V1 nullableDeclaration): Type and
+// Color carriers, aliases, function types, tuples, and
+// components are nullable; a define type is nullable unless
+// declared [notnull]; enums and plain scalars are not.
+func (r *Registry) NilAssignable(want TypeHandle) bool {
+	if !want.Valid() {
+		return false
+	}
+	switch p := want.Payload.(type) {
+	case *ScalarTypePayload:
+		return want.Class == TypeScalar &&
+			(p.Carrier == dialect.BuiltinTypeType || p.Carrier == dialect.BuiltinColor)
+	case *NamedTypePayload:
+		switch p.Target.Kind {
+		case KindAlias, KindFuncPoint, KindTuple, KindComponent:
+			return true
+		case KindType:
+			d, ok := r.declOf(p.Target).(*ast.DefineTypeDecl)
+			return ok && !hasNotNull(d.Decorators)
+		}
+		return false
+	case *FuncTypePayload:
+		return want.Class == TypeFunc
+	}
+	return false
+}
+
+func hasNotNull(decs []ast.Decorator) bool {
+	for _, d := range decs {
+		if d.Kind == ast.DecoratorCustom && d.Name == "notnull" {
+			return true
+		}
+	}
+	return false
+}
