@@ -166,6 +166,8 @@ var fieldRatchet = map[string]int{
 	"wire.RawField":       4,
 	"wire.Field":          2,
 	"wire.FieldSpec":      4,
+	"source.File":         4,
+	"source.Snapshot":     3,
 }
 
 // TestStructFieldRatchet enforces fieldRatchet for the listed
@@ -181,6 +183,7 @@ func TestStructFieldRatchet(t *testing.T) {
 		"contract": "contract",
 		"dialect":  "dialect",
 		"wire":     "wire",
+		"source":   "source",
 	}
 	fset := token.NewFileSet()
 	found := map[string]int{}
