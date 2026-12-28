@@ -300,6 +300,65 @@ func TestWriteBundle_DoesNotDeleteFixedOldSibling(t *testing.T) {
 	}
 }
 
+func TestCompile_TupleLiteral_ContextualAndDuplicate_Runnable(t *testing.T) {
+	release := os.Getenv("FC_RELEASE_ROOT")
+	if release == "" {
+		local := os.Getenv("LOCALAPPDATA")
+		if local == "" {
+			t.Skip("no LOCALAPPDATA")
+		}
+		release = filepath.Join(local, "Programs", "Craftland Studio", "resources", "LocalData", "Utilities", "UGCLanguage", "release")
+	}
+	if _, err := os.Stat(filepath.Join(release, "BuiltinSymbol.json")); err != nil {
+		t.Skip("release not found")
+	}
+	editorDir := t.TempDir()
+	editorJSON := `{"NameSpace":{"Name":"AAAA","UIDSeed":100074},"FileSpaces":[{"Path":"EditorGenLib.fcc","Symbol":{"Components":[],"Enums":[],"Events":[],"APIs":[]}}]}`
+	if err := os.WriteFile(filepath.Join(editorDir, "EditorGenSymbol.json"), []byte(editorJSON), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Core: contextual unnamed tuple literal compiles (missing field uses default by declaration order).
+	rootOK := t.TempDir()
+	if err := os.WriteFile(filepath.Join(rootOK, "Types.fcc"), []byte("tuple Pair {\n  First int\n  Second int\n}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	mainOK := "import \"./Types.fcc\" as Types\n\nstatic graph Main {\n  func F() Types.Pair {\n    var x Types.Pair = {First = 11}\n    return x\n  }\n}\n"
+	if err := os.WriteFile(filepath.Join(rootOK, "Main.fcg"), []byte(mainOK), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	res, err := Compile(context.Background(), Options{
+		InputDirs: []string{rootOK}, DisplayRoots: []string{"./Assets"}, OutputDir: t.TempDir(),
+		EditorGenDir: editorDir, SymbolPath: "EditorGenSymbol.json", ReleaseRoot: release, Generate: true,
+	})
+	if err != nil {
+		t.Fatalf("compile: %v", err)
+	}
+	if len(res.Diagnostics) > 0 {
+		t.Fatalf("unexpected diags: %+v", res.Diagnostics)
+	}
+
+	// Edge/false-positive: duplicate tuple field must be rejected.
+	rootBad := t.TempDir()
+	if err := os.WriteFile(filepath.Join(rootBad, "Types.fcc"), []byte("tuple Pair {\n  First int\n  Second int\n}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	mainBad := "import \"./Types.fcc\" as Types\n\nstatic graph Main {\n  func F() Types.Pair {\n    var x Types.Pair = {First = 1, First = 2}\n    return x\n  }\n}\n"
+	if err := os.WriteFile(filepath.Join(rootBad, "Main.fcg"), []byte(mainBad), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	resBad, err := Compile(context.Background(), Options{
+		InputDirs: []string{rootBad}, DisplayRoots: []string{"./Assets"}, OutputDir: t.TempDir(),
+		EditorGenDir: editorDir, SymbolPath: "EditorGenSymbol.json", ReleaseRoot: release, Generate: true,
+	})
+	if err != nil {
+		t.Fatalf("compile: %v", err)
+	}
+	if len(resBad.Diagnostics) == 0 {
+		t.Fatalf("expected duplicate tuple field diagnostic")
+	}
+}
+
 func TestCompile_ProjectEventDecl_EmitsAssemblyAndScriptDep_Runnable(t *testing.T) {
 	release := os.Getenv("FC_RELEASE_ROOT")
 	if release == "" {
