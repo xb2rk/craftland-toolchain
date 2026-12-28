@@ -139,7 +139,7 @@ func (ix *Index) registerHeaderFile(info *FileInfo, diags *[]contract.Diagnostic
 		case *ast.FuncHeaderDecl:
 			sig := decl.Sig
 			sym := &Symbol{ID: SymbolID{Tier: info.Tier, Module: info.Module, Kind: KindFunc, Name: decl.Name},
-				FileID: info.ID, Span: decl.Span_, Sig: &sig, Async: decl.Async}
+				FileID: info.ID, Span: decl.Span_, NameSpan: decl.NameSpan, Sig: &sig, Async: decl.Async}
 			ix.register(sym, diags)
 		case *ast.EventHeaderDecl:
 			sym := &Symbol{ID: SymbolID{Tier: info.Tier, Module: info.Module, Kind: KindEvent, Name: decl.Name},
@@ -154,12 +154,12 @@ func (ix *Index) registerHeaderFile(info *FileInfo, diags *[]contract.Diagnostic
 				case *ast.DeclarePropDecl:
 					dt := member.Type
 					sym := &Symbol{ID: SymbolID{Tier: info.Tier, Module: info.Module, Kind: KindField, Owner: decl.Name, Name: member.Name},
-						FileID: info.ID, Span: member.Span_, Domain: &dt}
+						FileID: info.ID, Span: member.Span_, NameSpan: member.NameSpan, Domain: &dt}
 					ix.register(sym, diags)
 				case *ast.DeclareFuncDecl:
 					sig := member.Sig
 					sym := &Symbol{ID: SymbolID{Tier: info.Tier, Module: info.Module, Kind: KindFunc, Owner: decl.Name, Name: member.Name},
-						FileID: info.ID, Span: member.Span_, Sig: &sig, Async: member.Async}
+						FileID: info.ID, Span: member.Span_, NameSpan: member.NameSpan, Sig: &sig, Async: member.Async}
 					ix.register(sym, diags)
 				}
 			}
@@ -188,12 +188,12 @@ func (ix *Index) registerProjectFile(info *FileInfo, diags *[]contract.Diagnosti
 		switch member := elem.(type) {
 		case *ast.FieldDecl:
 			sym := &Symbol{ID: SymbolID{Tier: TierProject, Module: info.Module, Kind: KindField, Owner: g.Name, Name: member.Name},
-				FileID: info.ID, Span: member.Span_, Domain: member.Type}
+				FileID: info.ID, Span: member.Span_, NameSpan: member.NameSpan, Domain: member.Type}
 			ix.register(sym, diags)
 		case *ast.FuncDecl:
 			sig := member.Sig
 			sym := &Symbol{ID: SymbolID{Tier: TierProject, Module: info.Module, Kind: KindFunc, Owner: g.Name, Name: member.Name},
-				FileID: info.ID, Span: member.Span_, Sig: &sig, Async: member.Async}
+				FileID: info.ID, Span: member.Span_, NameSpan: member.NameSpan, Sig: &sig, Async: member.Async}
 			ix.register(sym, diags)
 		case *ast.EventListenerDecl:
 			name := strings.Join(member.Segments, ".")
@@ -405,6 +405,54 @@ func typeRefKey(tr ast.TypeRef) string {
 		s += ">"
 	}
 	return s
+}
+
+// FileByOrig returns the file info whose original snapshot ID matches.
+func (ix *Index) FileByOrig(id contract.FileID) (*FileInfo, bool) {
+	for _, fi := range ix.files {
+		if fi.OrigID == id && fi.Tier == TierProject {
+			return fi, true
+		}
+	}
+	return nil, false
+}
+
+// NameSpanOf returns a symbol's name-token span (Span fallback).
+func NameSpanOf(sym *Symbol) contract.Span {
+	if sym == nil {
+		return contract.Span{}
+	}
+	if sym.NameSpan.StartLine != 0 {
+		return sym.NameSpan
+	}
+	return sym.Span
+}
+
+// TupleFieldInfo is one ordered tuple declaration field with its
+// resolved type and default expression (nil when undeclared).
+type TupleFieldInfo struct {
+	Name     string
+	NameSpan contract.Span
+	Type     TypeInfo
+	Default  ast.Expr
+}
+
+// TupleFields returns the ordered fields of a tuple symbol with types
+// classified in the declaration's file context.
+func (ix *Index) TupleFields(sym *Symbol) []TupleFieldInfo {
+	if sym == nil {
+		return nil
+	}
+	decls := ix.mergedFields(sym)
+	out := make([]TupleFieldInfo, 0, len(decls))
+	for _, f := range decls {
+		info := TupleFieldInfo{Name: f.Name, NameSpan: f.NameSpan, Default: f.Init}
+		if f.Type != nil {
+			info.Type = ix.Classify(sym.FileID, *f.Type)
+		}
+		out = append(out, info)
+	}
+	return out
 }
 
 // mergedFields returns the deduplicated fields of a component

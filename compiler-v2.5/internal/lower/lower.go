@@ -17,8 +17,10 @@ type Result struct {
 }
 
 type builder struct {
-	res   *sema.CheckResult
-	diags []contract.Diagnostic
+	res        *sema.CheckResult
+	diags      []contract.Diagnostic
+	curFileID  contract.FileID // registry-local ID of the module being lowered
+	curOrigID  contract.FileID
 }
 
 // Lower lowers parsed+checked project files to IR.
@@ -35,6 +37,16 @@ func Lower(res *sema.CheckResult, files []source.File) Result {
 			continue
 		}
 		mod := ir.Module{FileID: f.ID, Path: f.Path}
+		b.curOrigID = f.ID
+		b.curFileID = 0
+		if res != nil && res.Index != nil {
+			if fi, ok := res.Index.FileByOrig(f.ID); ok {
+				b.curFileID = fi.ID
+				for _, imp := range fi.Imports {
+					mod.Imports = append(mod.Imports, imp.Module)
+				}
+			}
+		}
 		switch p.Kind {
 		case ast.GraphFileKind:
 			mod.Kind = ir.ModuleGraph
@@ -44,6 +56,7 @@ func Lower(res *sema.CheckResult, files []source.File) Result {
 		case ast.HeaderFileKind:
 			mod.Kind = ir.ModuleHeader
 		}
+		mod.Header = b.lowerHeaderDecls(p.HeaderDecls)
 		out.Program.Modules = append(out.Program.Modules, mod)
 	}
 	out.Diagnostics = b.diags
@@ -75,7 +88,7 @@ func (b *builder) lowerGraph(g *ast.GraphDecl) *ir.Graph {
 func (b *builder) lowerField(f *ast.FieldDecl) ir.VarDecl {
 	v := ir.VarDecl{Name: f.Name, NameSpan: f.NameSpan}
 	if f.Type != nil {
-		v.Type = lowerDomainType(*f.Type)
+		v.Type = b.classifyType(*f.Type)
 	} else if f.Init != nil {
 		// Inferred field type comes from the sema-resolved init type
 		// (storage f3 needs it even though the source omits the type).
@@ -90,9 +103,9 @@ func (b *builder) lowerField(f *ast.FieldDecl) ir.VarDecl {
 
 func (b *builder) lowerFunc(f *ast.FuncDecl) ir.Func {
 	fn := ir.Func{Name: f.Name, NameSpan: f.NameSpan, Async: f.Async, Span: f.Span_}
-	fn.Params = lowerSigParams(f.Sig.Params)
+	fn.Params = b.lowerSigParams(f.Sig.Params)
 	if f.Sig.Result != nil {
-		t := lowerDomainType(*f.Sig.Result)
+		t := b.classifyType(*f.Sig.Result)
 		fn.Result = &t
 	}
 	if f.Body != nil {
@@ -103,27 +116,125 @@ func (b *builder) lowerFunc(f *ast.FuncDecl) ir.Func {
 
 func (b *builder) lowerEvent(e *ast.EventListenerDecl) ir.EventListener {
 	ev := ir.EventListener{Segments: append([]string{}, e.Segments...), NameSpan: e.NameSpan}
-	ev.Params = lowerEventParams(e.Params)
+	ev.Params = b.lowerEventParams(e.Params)
 	if e.Body != nil {
 		ev.Body = b.lowerBlock(e.Body)
 	}
 	return ev
 }
 
-func lowerSigParams(params []ast.ParamWithOut) []ir.Param {
+func (b *builder) lowerSigParams(params []ast.ParamWithOut) []ir.Param {
 	out := make([]ir.Param, 0, len(params))
 	for _, p := range params {
-		out = append(out, ir.Param{Name: p.Name, NameSpan: p.NameSpan, Type: lowerDomainType(p.Type), Out: p.Out})
+		out = append(out, ir.Param{Name: p.Name, NameSpan: p.NameSpan, Type: b.classifyType(p.Type), Out: p.Out})
 	}
 	return out
 }
 
-func lowerEventParams(params []ast.Param) []ir.Param {
+func (b *builder) lowerEventParams(params []ast.Param) []ir.Param {
 	out := make([]ir.Param, 0, len(params))
 	for _, p := range params {
-		out = append(out, ir.Param{Name: p.Name, NameSpan: p.NameSpan, Type: lowerDomainType(p.Type)})
+		out = append(out, ir.Param{Name: p.Name, NameSpan: p.NameSpan, Type: b.classifyType(p.Type)})
 	}
 	return out
+}
+
+// lowerHeaderDecls bakes header declarations into IR for assembly
+// emission (TP-F). Types are classified in this module's context.
+func (b *builder) lowerHeaderDecls(decls []ast.Decl) []ir.HeaderDecl {
+	if len(decls) == 0 {
+		return nil
+	}
+	var out []ir.HeaderDecl
+	for _, d := range decls {
+		switch v := d.(type) {
+		case *ast.DefineTypeDecl:
+			hd := ir.HeaderDecl{Kind: ir.HeaderType, Name: v.Name.Name, NameSpan: v.Name.Span_}
+			if v.Domain != nil {
+				t := b.classifyType(*v.Domain)
+				hd.Target = &t
+			}
+			out = append(out, hd)
+		case *ast.DefineFuncPointDecl:
+			hd := ir.HeaderDecl{Kind: ir.HeaderFuncPoint, Name: v.Name.Name, NameSpan: v.Name.Span_}
+			hd.Params = b.lowerSigParams(v.Sig.Params)
+			if v.Sig.Result != nil {
+				t := b.classifyType(*v.Sig.Result)
+				hd.Target = &t
+			}
+			out = append(out, hd)
+		case *ast.AliasDecl:
+			hd := ir.HeaderDecl{Kind: ir.HeaderAlias, Name: v.Name, NameSpan: v.Span_}
+			if leaf, ok := v.Type.(*ast.AliasTypeExpr); ok {
+				t := b.classifyType(leaf.Type)
+				hd.Target = &t
+			}
+			out = append(out, hd)
+		case *ast.EnumDecl:
+			hd := ir.HeaderDecl{Kind: ir.HeaderEnum, Name: v.Name.Type.Name, NameSpan: v.Name.Span_, Partial: v.Partial}
+			for _, dec := range v.Decorators {
+				if dec.Kind == ast.DecoratorElement && dec.Type != nil {
+					t := b.classifyType(*dec.Type)
+					hd.ElemType = &t
+				}
+			}
+			for _, m := range v.Members {
+				mem := ir.EnumMemberIR{Name: m.Name, NameSpan: m.Span_}
+				if m.Value != nil {
+					ex := b.lowerExpr(m.Value)
+					mem.Value = &ex
+				}
+				hd.Members = append(hd.Members, mem)
+			}
+			out = append(out, hd)
+		case *ast.TupleDecl:
+			hd := ir.HeaderDecl{Kind: ir.HeaderTuple, Name: v.Name.Type.Name, NameSpan: v.Name.Span_}
+			for _, f := range v.Fields {
+				hd.Fields = append(hd.Fields, b.lowerHeaderField(f))
+			}
+			out = append(out, hd)
+		case *ast.ComponentDecl:
+			hd := ir.HeaderDecl{Kind: ir.HeaderComponent, Name: v.Name.Type.Name, NameSpan: v.Name.Span_, Abstract: v.Modifier == "abstract", Partial: v.Modifier == "partial"}
+			for _, dec := range v.Decorators {
+				if dec.Kind == ast.DecoratorCombine {
+					for _, bt := range dec.Types {
+						hd.Bases = append(hd.Bases, bt.Type.Name)
+					}
+				}
+				if dec.Kind == ast.DecoratorBridging && dec.Type != nil {
+					hd.Bases = append(hd.Bases, dec.Type.Type.Name)
+				}
+			}
+			for _, f := range v.Fields {
+				hd.Fields = append(hd.Fields, b.lowerHeaderField(f))
+			}
+			out = append(out, hd)
+		case *ast.EventHeaderDecl:
+			hd := ir.HeaderDecl{Kind: ir.HeaderEvent, Name: v.Name, NameSpan: v.Span_}
+			hd.Params = b.lowerEventParams(v.Params)
+			out = append(out, hd)
+		default:
+			b.diag(contract.RuleLowerUnsupported, d.Span(), "unsupported header declaration %T", d)
+		}
+	}
+	return out
+}
+
+func (b *builder) lowerHeaderField(f ast.FieldDecl) ir.HeaderField {
+	hf := ir.HeaderField{Name: f.Name, NameSpan: f.NameSpan}
+	if f.Type != nil {
+		hf.Type = b.classifyType(*f.Type)
+	}
+	if f.Init != nil {
+		ex := b.lowerExpr(f.Init)
+		hf.Init = &ex
+	}
+	for _, dec := range f.Decorators {
+		if dec.Kind == ast.DecoratorReadOnly {
+			hf.ReadOnly = true
+		}
+	}
+	return hf
 }
 
 func (b *builder) lowerBlock(block *ast.BlockStmt) []ir.Stmt {
@@ -186,7 +297,7 @@ func (b *builder) lowerStmt(s ast.Stmt) ir.Stmt {
 func (b *builder) lowerVarDeclStmt(s *ast.VarDeclStmt) ir.Stmt {
 	decl := ir.VarDecl{Name: s.Decl.Name, NameSpan: s.Decl.NameSpan}
 	if s.Decl.Type != nil {
-		decl.Type = lowerDomainType(*s.Decl.Type)
+		decl.Type = b.classifyType(*s.Decl.Type)
 	} else if s.Decl.Init != nil {
 		// Inferred local type (DefLocalVar storage operand needs it).
 		decl.Type = b.exprType(s.Decl.Init)
@@ -253,9 +364,9 @@ func (b *builder) lowerAnonFunc(fn *ast.AnonFuncExpr) ir.FuncPointValue {
 	if fn == nil {
 		return ir.FuncPointValue{}
 	}
-	out := ir.FuncPointValue{Async: fn.Async, Params: lowerSigParams(fn.Sig.Params), Span: fn.Span_}
+	out := ir.FuncPointValue{Async: fn.Async, Params: b.lowerSigParams(fn.Sig.Params), Span: fn.Span_}
 	if fn.Sig.Result != nil {
-		t := lowerDomainType(*fn.Sig.Result)
+		t := b.classifyType(*fn.Sig.Result)
 		out.Result = &t
 	}
 	if fn.Body != nil {
@@ -301,15 +412,15 @@ func (b *builder) lowerExpr(e ast.Expr) ir.Expr {
 		out.Binary = &ir.BinaryExpr{Op: v.Op, Left: b.lowerExpr(v.Left), Right: b.lowerExpr(v.Right)}
 	case *ast.CastExpr:
 		out.Kind = ir.ExprCast
-		out.Cast = &ir.CastExpr{Type: lowerDomainType(v.Type), Value: b.lowerExpr(v.Value)}
+		out.Cast = &ir.CastExpr{Type: b.classifyType(v.Type), Value: b.lowerExpr(v.Value)}
 	case *ast.TypeofExpr:
 		out.Kind = ir.ExprTypeof
-		out.Typeof = &ir.TypeofExpr{Type: lowerDomainType(v.Type)}
+		out.Typeof = &ir.TypeofExpr{Type: b.classifyType(v.Type)}
 	case *ast.ListLitExpr:
 		out.Kind = ir.ExprList
 		le := &ir.ListExpr{}
 		if v.Type != nil {
-			t := lowerDomainType(*v.Type)
+			t := b.classifyType(*v.Type)
 			le.ElemType = &t
 		}
 		for _, el := range v.Elems {
@@ -320,7 +431,7 @@ func (b *builder) lowerExpr(e ast.Expr) ir.Expr {
 		out.Kind = ir.ExprMap
 		me := &ir.MapExpr{}
 		if v.Type != nil {
-			t := lowerDomainType(*v.Type)
+			t := b.classifyType(*v.Type)
 			if len(t.Args) > 0 {
 				k := t.Args[0]
 				me.KeyType = &k
@@ -337,8 +448,40 @@ func (b *builder) lowerExpr(e ast.Expr) ir.Expr {
 	case *ast.TupleLitExpr:
 		out.Kind = ir.ExprTuple
 		te := &ir.TupleExpr{Qualifier: v.Qualifier, TypeName: v.Name}
+		// Order fields by tuple declaration and bake defaults
+		// (V1 bindTupleLiteral, tuple_fields.go:57-104).
+		overrides := map[string]ir.Expr{}
 		for _, f := range v.Fields {
-			te.Fields = append(te.Fields, ir.TupleField{Name: f.Name, Value: b.lowerExpr(f.Value)})
+			overrides[f.Name] = b.lowerExpr(f.Value)
+		}
+		var declFields []sema.TupleFieldInfo
+		if b.res != nil && b.res.Index != nil && b.res.ExprTypes != nil {
+			if ti, ok := b.res.ExprTypes[v]; ok && ti.Symbol != nil {
+				declFields = b.res.Index.TupleFields(ti.Symbol)
+			}
+		}
+		if len(declFields) > 0 {
+			for _, df := range declFields {
+				tf := ir.TupleField{Name: df.Name, Type: lowerSemaType(df.Type)}
+				if val, ok := overrides[df.Name]; ok {
+					tf.Value, tf.HasValue = val, true
+					delete(overrides, df.Name)
+				} else if df.Default != nil {
+					tf.Value, tf.HasValue = b.lowerExpr(df.Default), true
+				}
+				te.Fields = append(te.Fields, tf)
+			}
+			// Unknown names were already diagnosed by sema; keep any
+			// leftovers in source order rather than dropping silently.
+			for _, f := range v.Fields {
+				if val, ok := overrides[f.Name]; ok {
+					te.Fields = append(te.Fields, ir.TupleField{Name: f.Name, Value: val, HasValue: true})
+				}
+			}
+		} else {
+			for _, f := range v.Fields {
+				te.Fields = append(te.Fields, ir.TupleField{Name: f.Name, Value: overrides[f.Name], HasValue: true})
+			}
 		}
 		out.Tuple = te
 	case *ast.VectorLitExpr:
@@ -359,12 +502,12 @@ func (b *builder) lowerExpr(e ast.Expr) ir.Expr {
 		out.Kind = ir.ExprGenericPostfix
 		gp := &ir.GenericPostfixExpr{Object: b.lowerExpr(v.Object)}
 		for _, a := range v.Args {
-			gp.Args = append(gp.Args, lowerDomainType(a))
+			gp.Args = append(gp.Args, b.classifyType(a))
 		}
 		out.Generic = gp
 	case *ast.IdentLiteralExpr:
 		out.Kind = ir.ExprIdentLiteral
-		out.IdentLit = &ir.IdentLiteralExpr{Type: lowerDomainType(v.Type), Name: v.Name}
+		out.IdentLit = &ir.IdentLiteralExpr{Type: b.classifyType(v.Type), Name: v.Name}
 		if b.res != nil && b.res.MemberFacts != nil {
 			if f, ok := b.res.MemberFacts[v]; ok && f.Kind == sema.MemberFactEnum {
 				out.IdentLit.Value = f.EnumText
@@ -427,9 +570,14 @@ func (b *builder) lowerCallParts(node ast.Node, callee ast.Expr, args []ast.Expr
 			if fact.HasTarget {
 				ce.HasTarget = true
 				ce.Target = ir.SymbolID{Module: fact.Target.Module, Owner: fact.Target.Owner, Name: fact.Target.Name, Kind: uint8(fact.Target.Kind), Tier: uint8(fact.Target.Tier)}
+				if b.res.Index != nil {
+					if sym, ok := b.res.Index.Lookup(fact.Target); ok {
+						ce.TargetSpan = sema.NameSpanOf(sym)
+					}
+				}
 			}
 			if fact.Sig != nil && fact.Sig.Result != nil {
-				rt := lowerDomainType(*fact.Sig.Result)
+				rt := b.classifyType(*fact.Sig.Result)
 				ce.Result = &rt
 			}
 		}
@@ -462,10 +610,32 @@ func (b *builder) exprType(e ast.Expr) ir.TypeRef {
 func lowerSemaType(t sema.TypeInfo) ir.TypeRef {
 	out := ir.TypeRef{Name: t.Name, Builtin: t.Builtin, Family: t.Family}
 	out.Kind = lowerTypeClass(t.Class)
+	if t.Symbol != nil {
+		out.Origin = ir.OriginKind(t.Symbol.ID.Kind)
+	}
 	for _, a := range t.Args {
 		out.Args = append(out.Args, lowerSemaType(a))
 	}
 	return out
+}
+
+// classifyType resolves a domain type through sema in the current
+// module's file context (facts frozen into IR); falls back to the
+// syntactic shape only for hermetic inputs without an index.
+func (b *builder) classifyType(dt ast.DomainType) ir.TypeRef {
+	if b.res != nil && b.res.Index != nil && b.curFileID != 0 {
+		out := lowerSemaType(b.res.Index.Classify(b.curFileID, dt))
+		// classifyAlias unwraps single-leaf aliases and loses the
+		// origin kind; storage rules key on alias-ness, so restore it
+		// from direct resolution for named types.
+		if dt.Type.Kind == ast.TypeNamed {
+			if res := b.res.Index.ResolveType(b.curFileID, dt.Qualifier, dt.Type.Name); res.Found && res.Symbol != nil {
+				out.Origin = ir.OriginKind(res.Symbol.ID.Kind)
+			}
+		}
+		return out
+	}
+	return lowerDomainType(dt)
 }
 
 func lowerTypeClass(c sema.TypeClass) ast.TypeKind {

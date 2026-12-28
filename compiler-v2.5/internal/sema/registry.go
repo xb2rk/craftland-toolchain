@@ -111,6 +111,9 @@ type Symbol struct {
 	EditorID int64
 	FileID   contract.FileID // registry-local file id (see Index)
 	Span     contract.Span
+	// NameSpan is the declaration name token (wire decl positions key
+	// on it; Span may start at a decorator/async/func keyword).
+	NameSpan contract.Span
 
 	// Payloads by kind (nil when not applicable):
 	TypeRef     *ast.TypeRef     // define type / func-point name type

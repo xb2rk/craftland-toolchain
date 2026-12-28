@@ -12,7 +12,7 @@ import (
 	"craftland/compiler-v2.5/internal/wire"
 )
 
-const testMirror = `{"FileSpaces":[{"Path":"StdLibrary.fcc","Symbol":{"Components":[{"ID":0,"Name":"object","Props":null},{"ID":2,"Name":"bool","Props":null},{"ID":3,"Name":"int","Props":null},{"ID":4,"Name":"float","Props":null},{"ID":5,"Name":"string","Props":null},{"ID":6,"Name":"Vector3","Props":null},{"ID":159,"Name":"Vector2","Props":null}],"APIs":[{"ID":42,"Name":"NativePrint"}]}},{"Path":"Math.fcc","Symbol":{"Components":[],"APIs":[{"ID":100,"Name":"GetX"},{"ID":101,"Name":"GetY"},{"ID":102,"Name":"GetZ"},{"ID":103,"Name":"SetX"},{"ID":104,"Name":"SetY"},{"ID":105,"Name":"SetZ"},{"ID":106,"Name":"NewVector3"},{"ID":107,"Name":"NewVector2"},{"ID":110,"Name":"Vector2GetX"},{"ID":111,"Name":"Vector2GetY"}]}}]}`
+const testMirror = `{"FileSpaces":[{"Path":"StdLibrary.fcc","Symbol":{"Components":[{"ID":0,"Name":"object","Props":null},{"ID":2,"Name":"bool","Props":null},{"ID":3,"Name":"int","Props":null},{"ID":4,"Name":"float","Props":null},{"ID":5,"Name":"string","Props":null},{"ID":6,"Name":"Vector3","Props":null},{"ID":159,"Name":"Vector2","Props":null},{"ID":200,"Name":"List<object>","Props":null}],"APIs":[{"ID":42,"Name":"NativePrint"}]}},{"Path":"Math.fcc","Symbol":{"Components":[],"APIs":[{"ID":100,"Name":"GetX"},{"ID":101,"Name":"GetY"},{"ID":102,"Name":"GetZ"},{"ID":103,"Name":"SetX"},{"ID":104,"Name":"SetY"},{"ID":105,"Name":"SetZ"},{"ID":106,"Name":"NewVector3"},{"ID":107,"Name":"NewVector2"},{"ID":110,"Name":"Vector2GetX"},{"ID":111,"Name":"Vector2GetY"}]}},{"Path":"List.fcc","Symbol":{"Components":[],"APIs":[{"ID":300,"Name":"ListGetElement"},{"ID":301,"Name":"ListSetElement"}]}}]}`
 
 func testGen(t *testing.T) *toolchain.Generation {
 	t.Helper()
@@ -501,6 +501,70 @@ func TestEmitVector2InferredLocal(t *testing.T) {
 	if typ, _ := wire.MsgVar(getter, wire.FuncCallerFieldType); typ != 110 {
 		t.Fatalf("getter type=%d, want 110", typ)
 	}
+}
+
+// Tuple literals lower in declaration order (missing fields take the
+// declared zero), and alias-typed locals store as object (V1
+// storageTypeIDFor decision list).
+func TestEmitTupleAndAlias(t *testing.T) {
+	m, err := toolchain.ParseMirror([]byte(testMirror))
+	if err != nil {
+		t.Fatal(err)
+	}
+	libStd := source.File{ID: contract.FileID(9), Path: "libs/StdLibrary.fcc", Digest: contract.SumSHA256([]byte("func NativePrint(s string)\n")), Bytes: []byte("func NativePrint(s string)\n")}
+	libGame := source.File{ID: contract.FileID(10), Path: "libs/Game.fcc", Digest: contract.SumSHA256([]byte("alias+tuple")), Bytes: []byte("alias MyInt = int\ntuple Pair {\n  a int\n  b string = \"x\"\n}\n")}
+	gen := toolchain.NewGenerationFromInputs("test", nil, m, []source.File{libStd, libGame})
+	src := "import \"StdLibrary.fcc\" as StdLibrary\n" +
+		"import \"Game.fcc\" as Game\n" +
+		"graph Main {\n" +
+		"  func F() object {\n" +
+		"    var n MyInt = 3\n" +
+		"    var p Pair = Pair{b = \"y\"}\n" +
+		"    return p.a\n" +
+		"  }\n" +
+		"}\n"
+	files := []source.File{srcFile(1, "main.fcg", src)}
+	res := sema.CheckWithResult(gen, files)
+	if len(res.Diagnostics) != 0 {
+		t.Fatalf("sema: %+v", res.Diagnostics)
+	}
+	lr := lower.Lower(res, files)
+	er := Emit(lr.Program, gen)
+	if len(er.Diagnostics) != 0 {
+		t.Fatalf("emit: %+v", er.Diagnostics)
+	}
+	g := er.Graphs[0]
+	fns := wire.MsgList(g, wire.GraphFieldFunctions)
+	body := wire.MsgList(fns[0], wire.FuncCallerFieldSubCallerData)
+	// DefLocalVar for n: type operand is boxed 0 (object) — value field
+	// present with IsInt64=1 and no Int64Value (BoxedInt64Value(0) shape
+	// is built by hand here: IsInt64 only).
+	declN := body[0]
+	dp := wire.MsgList(declN, wire.FuncCallerFieldParams)
+	typeOp := dp[2]
+	if v, _ := wire.MsgVar(typeOp, wire.VarValueFieldIsInt64); v != 1 {
+		t.Fatalf("alias type operand IsInt64=%d, want 1", v)
+	}
+	if _, has := wire.MsgVar(typeOp, wire.VarValueFieldInt64Value); has {
+		t.Fatal("alias storage must be object (0), not int")
+	}
+	// Tuple literal: ListVal [0 (a default), "y" (b override)].
+	declP := body[1]
+	pp := wire.MsgList(declP, wire.FuncCallerFieldParams)
+	tup := pp[1]
+	items := wire.MsgList(tup, wire.VarValueFieldListValue)
+	if len(items) != 2 {
+		t.Fatalf("tuple items=%d, want 2", len(items))
+	}
+	if v, _ := wire.MsgVar(items[0], wire.VarValueFieldIntValue); v != 0 {
+		t.Fatalf("tuple a=%d, want 0", v)
+	}
+	if s := wire.MsgStr(items[1], wire.VarValueFieldStringValue); s != "y" {
+		t.Fatalf("tuple b=%q, want y", s)
+	}
+	// p.a read: ListGetElement via mirror in List.fcc? Not in fixture —
+	// at minimum it must not panic; diagnostics are acceptable here.
+	_ = body
 }
 
 func TestEmitFunctionBodySlice(t *testing.T) {

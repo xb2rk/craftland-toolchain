@@ -214,6 +214,12 @@ func (b *builder) storageTypeIDOK(t ir.TypeRef) (uint64, bool) {
 	if name == "nil" {
 		return retSub, true
 	}
+	if t.Origin == ir.OriginAlias {
+		return 0, true // alias -> object carrier (resolved zero)
+	}
+	if t.Origin == ir.OriginTuple {
+		return b.mirrorTypeID("List<object>")
+	}
 	if t.Kind == ast.TypeFunc {
 		if id, ok := b.mirrorTypeID("FuncPoint"); ok {
 			return id, true
@@ -1654,6 +1660,23 @@ func (b *builder) emitValueExpr(fc *fnCtx, e ir.Expr) *wire.Msg {
 				wire.MapValueFieldValues: wire.MsgsToAny(vals),
 			})),
 		})
+	case ir.ExprTuple:
+		if e.Tuple == nil {
+			b.diag(contract.RuleEmitUnsupported, e.Span, "unsupported emit expr tuple (missing IR TupleExpr)")
+			return wire.NewMsg(map[int][]any{})
+		}
+		// Tuple values use the List ABI in declaration order (fields
+		// already ordered/defaulted by lower); omitted fields take
+		// their declared type's zero.
+		items := make([]*wire.Msg, 0, len(e.Tuple.Fields))
+		for _, f := range e.Tuple.Fields {
+			if f.HasValue {
+				items = append(items, b.emitValueExpr(fc, f.Value))
+			} else {
+				items = append(items, b.zeroValue(f.Type))
+			}
+		}
+		return wire.ListVal(items)
 	case ir.ExprVector:
 		return b.emitVectorValue(fc, e)
 	case ir.ExprLocString:

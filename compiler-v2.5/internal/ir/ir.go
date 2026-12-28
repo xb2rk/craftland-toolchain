@@ -31,10 +31,57 @@ type Program struct {
 
 // Module is one lowered source file.
 type Module struct {
-	Kind   ModuleKind
-	FileID contract.FileID
-	Path   string
-	Graph  *Graph
+	Kind    ModuleKind
+	FileID  contract.FileID
+	Path    string
+	Graph   *Graph
+	Imports []string
+	Header  []HeaderDecl
+}
+
+// HeaderKind classifies one header declaration for assembly emission.
+type HeaderKind uint8
+
+const (
+	HeaderNone HeaderKind = iota
+	HeaderType
+	HeaderAlias
+	HeaderEnum
+	HeaderTuple
+	HeaderComponent
+	HeaderEvent
+	HeaderFuncPoint
+)
+
+// HeaderField is one component/tuple field declaration.
+type HeaderField struct {
+	Name     string
+	NameSpan contract.Span
+	Type     TypeRef
+	Init     *Expr
+	ReadOnly bool
+}
+
+// EnumMemberIR is one lowered enum member (Value nil = implicit).
+type EnumMemberIR struct {
+	Name     string
+	NameSpan contract.Span
+	Value    *Expr
+}
+
+// HeaderDecl is one lowered header (.fcc) declaration.
+type HeaderDecl struct {
+	Kind      HeaderKind
+	Name      string
+	NameSpan  contract.Span
+	Target    *TypeRef // define underlying / alias resolved type
+	ElemType  *TypeRef // enum element carrier type
+	Members   []EnumMemberIR
+	Fields    []HeaderField
+	Bases     []string
+	Params    []Param
+	Partial   bool
+	Abstract  bool
 }
 
 // Graph is a lowered graph declaration.
@@ -49,6 +96,23 @@ type Graph struct {
 	Events []EventListener
 }
 
+// OriginKind records the sema declaration kind a TypeRef resolved to
+// (mirrors sema.Kind numbering via conversion in lower).
+type OriginKind uint8
+
+const (
+	OriginNone OriginKind = iota
+	OriginType
+	OriginEnum
+	OriginAlias
+	OriginTuple
+	OriginComponent
+	OriginFunc
+	OriginEvent
+	OriginGraph
+	OriginField
+)
+
 // TypeRef is a typed type reference carried into IR/lower.
 type TypeRef struct {
 	Kind    ast.TypeKind
@@ -56,6 +120,7 @@ type TypeRef struct {
 	Builtin dialect.BuiltinType
 	Family  ast.GenericFamily
 	Args    []TypeRef
+	Origin  OriginKind
 }
 
 // VarDecl is a lowered variable declaration. NameSpan is the name token
@@ -393,6 +458,8 @@ type CallExpr struct {
 	Target    SymbolID
 	HasTarget bool
 	Result    *TypeRef
+	// TargetSpan is the resolved callee declaration's name-token span.
+	TargetSpan contract.Span
 }
 
 // UnaryExpr is a lowered unary expression.
@@ -438,10 +505,14 @@ type MapExpr struct {
 	Items   []MapEntry
 }
 
-// TupleField is a lowered tuple literal field.
+// TupleField is a lowered tuple literal field in declaration order.
+// HasValue=false means the literal omitted it (emit uses the field
+// type zero); Type is the declared field type.
 type TupleField struct {
-	Name  string
-	Value Expr
+	Name     string
+	Value    Expr
+	Type     TypeRef
+	HasValue bool
 }
 
 // TupleExpr is a lowered tuple literal.
