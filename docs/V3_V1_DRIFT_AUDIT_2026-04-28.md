@@ -893,3 +893,23 @@ This section records concrete V1 functions/behaviors read after the initial repo
 - Enum type/storage/base resolution across project/editor/builtin.
 - `bindEnum` validates visibility, decoded values, duplicate member protection, element-enum witness binding, and records enum facts.
 - **V3 mapping:** V3 sema/lower/emit handle enums differently; P0-C element-enum fact path is partial and not V1 fact-table equivalent.
+
+### 15.24 V1 bind/helpers.go (L1-L70)
+- `WalkCallers` depth-first FuncCaller walk (used by emit/links validation).
+- `statementCaller` sets `RetSub` return type.
+- Syntax-node helper wrappers.
+- **V3 mapping:** V3 has wire helpers but no identical WalkCallers-based graph link validation path.
+
+### 15.25 V1 bind/vector_expr.go (L1-L147)
+- Vector2/Vector3 intrinsic ABI (constructor/axis get-set/binary ops), literal/axis/write/operator binding.
+- Uses Math.fcc mirror IDs and numeric type checks.
+- **V3 mapping:** V3 emit/lower have operator/member paths but vector intrinsic parity not audited.
+
+### 15.26 V1 bind/resource.go (L1-L298)
+- Editor enum bind/cast, component view bind, type literal resolution/interning/lowering, named type ID resolution across project/editor/builtin.
+- Records type components/facts for typeof literals.
+- **V3 mapping:** V3 type literal / component view / editor enum behavior is spread across sema/lower/emit; parity unproven.
+
+### 15.27 V1 bind/editor_graphs.go (L1-L35)
+- Resolves editor graph field through imported editor declaration graph metadata.
+- **V3 mapping:** V3 editor graph support not audited in this pass.
