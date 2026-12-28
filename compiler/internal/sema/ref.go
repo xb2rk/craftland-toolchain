@@ -19,12 +19,15 @@ type RefKind uint8
 const (
 	RefNone RefKind = iota
 	RefTypeName
+	RefCall
 )
 
 func (k RefKind) String() string {
 	switch k {
 	case RefTypeName:
 		return "type_name"
+	case RefCall:
+		return "call"
 	case RefNone:
 		return "none"
 	}
@@ -56,6 +59,9 @@ func (r Ref) Validate() bool {
 	case RefTypeName:
 		_, ok := r.Payload.(*TypeNameRefPayload)
 		return ok
+	case RefCall:
+		_, ok := r.Payload.(*CallRefPayload)
+		return ok
 	}
 	return false
 }
@@ -70,6 +76,35 @@ type TypeNameRefPayload struct {
 func (*TypeNameRefPayload) isRefPayload() {}
 
 var _ RefPayload = (*TypeNameRefPayload)(nil)
+
+// CallRefPayload is a resolved call: the winning candidate
+// (when it has a declaration identity), the invocation mode,
+// and the result type. The full signature stays with the
+// checker that matched it; duplicating it here would fork it.
+type CallRefPayload struct {
+	Target    SymbolID
+	HasTarget bool
+	Mode      CallMode
+	Result    TypeHandle
+	HasResult bool
+}
+
+func (*CallRefPayload) isRefPayload() {}
+
+var _ RefPayload = (*CallRefPayload)(nil)
+
+// NewCallRef binds a matched call candidate to its invocation
+// mode and result type. It is the only constructor for
+// RefCall; sema checkers must not hand-assemble Ref values.
+func NewCallRef(target SymbolID, hasTarget bool, mode CallMode, result TypeHandle, hasResult bool) Ref {
+	return Ref{
+		Kind: RefCall,
+		Payload: &CallRefPayload{
+			Target: target, HasTarget: hasTarget, Mode: mode,
+			Result: result, HasResult: hasResult,
+		},
+	}
+}
 
 // NewTypeNameRef binds a resolved type declaration to its
 // occurrence span. It is the only constructor for RefTypeName;

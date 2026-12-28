@@ -350,6 +350,18 @@ var fieldRatchet = map[string]int{
 	"sema.ParamType":          2,
 	"sema.FuncTypePayload":    4,
 	"sema.GenericTypePayload": 2,
+	// sema cast (Phase 3 cast) + call (Phase 3 call-candidates):
+	// input descriptors and match results at landing size.
+	"sema.ValueForm":          5,
+	"sema.CastValue":          2,
+	"sema.CastResult":         4,
+	"sema.CallParam":          3,
+	"sema.Candidate":          8,
+	"sema.CallArg":            2,
+	"sema.MatchContext":       1,
+	"sema.MatchResult":        3,
+	"sema.FuncValueCandidate": 2,
+	"sema.CallRefPayload":     5,
 }
 
 // TestStructFieldRatchet enforces fieldRatchet for the listed
