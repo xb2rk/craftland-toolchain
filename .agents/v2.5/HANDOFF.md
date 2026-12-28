@@ -1,5 +1,9 @@
 # HANDOFF — trạng thái ngày 2026-12-28 (đọc file này trước khi làm tiếp)
 
+> Bản đầy đủ cho session mới/compaction nằm ở `CONTEXT_HANDOFF.md` (cùng thư mục)
+> — gồm quy trình resume, cách chạy census/benchmark 6 project, và các bẫy đã gặp.
+> File này giữ dạng ngắn để tra nhanh.
+
 ## Đã chốt hướng đi
 
 **Audit sâu → big-bang rewrite `compiler-v3/`** với V1 làm gốc ngữ nghĩa,

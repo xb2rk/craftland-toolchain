@@ -213,3 +213,17 @@ emit switch). Đây là "slap thêm field" mà người dùng nhìn thấy trong
    liệu mới (thêm hàng descriptor + fixture), hay Ref kind mới (sema +
    emit exhaustive + hàng inventory)? Không có lựa chọn thứ tư là
    "thêm field vào struct cũ".
+
+## 9. Bản đồ V2 liên quan (chỉ phần đáng học)
+
+| Package | Học gì | Trạng thái ở v2.5/v3 |
+|---|---|---|
+| `parity` | Canonical comparator schema-guided + alpha-renaming ID-space, test-only (`parity/doc.go`) | v2.5 chưa có → v3 TP-G adopt |
+| `session/corpus_parity_test.go` + `lab/stock-oracle` | Accept/reject matrix pin codes/spans/fileCount/manifestPaths, sinh bằng script chạy stock trên fixture cô lập, từ chối full project | v2.5 oracle đếm diag → v3 adopt mẫu này cho rule fixtures |
+| `emit/{caller,control,graph,operators,values,manifest,dependency}.go` | Tách trách nhiệm theo file | v3 adopt cấu trúc này |
+| `dialect/{descriptor,lookup,opcodes,idfields}.go` + `emit/pins.go` | Descriptor + Lookup + ValidatePins fail-closed | v2.5 descriptor chết (chưa nạp ở §7 S6) → v3 adopt + bắt buộc nạp |
+| `diag` | Collector duy nhất, mã đăng ký, không parse text ngược | v2.5 có `contract.Collector` nhưng chưa Sort/đăng ký → v3 hoàn thiện |
+| `config/archguard_test.go` | Khóa DAG bằng `go/ast`, edge mới phải có lý do | v2.5 archguard dùng tìm chuỗi → v3 adopt bản AST |
+| `policy` | ID/ABI policy tập trung + locking test | Gộp vào `dialect`+`alloc` ở v3 |
+| `blobstore` | IO boundary duy nhất, quota/eviction, publish nguyên tử, try-lock | Seam cache ở phase sau (design §7) |
+| `sema`/`bind`/`lower` | — | **Reject**: simulation không đạt parity; v3 dùng V1 làm gốc |

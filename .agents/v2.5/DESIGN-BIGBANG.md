@@ -250,3 +250,53 @@ sửa lõi:
 - Descriptor là SSoT duy nhất cho builtin/carrier/opcode; `ValidatePins` fail-closed.
 - Parity (field-diff canonical) là cổng nghiệm thu; census 6 project chỉ ở cổng phase.
 - Cache/incremental/hot-reload là package mới ở seam `session`, không sửa lõi.
+
+## 13. Học từ V2 — adopt / adapt / reject (audit 2026-12-28)
+
+V2 (`archived/compiler-v2/`) là một compiler hoàn chỉnh về tổ chức nhưng
+không đạt corpus parity — nửa đường cụt nằm ở `sema`/`bind`, không nằm ở
+`emit`/`parity`/`dialect`. Phân loại:
+
+**Adopt nguyên vẹn (đã kiểm chứng bằng code + test của V2):**
+- `parity` canonical comparator: decode theo schema, sort collection
+  không thứ tự, alpha-renaming theo ID-space; test-only, production không
+  import (khóa bằng archguard DAG). Đây là cổng TP-G của v3.
+- Bộ test accept/reject kiểu stock-matrix: fixture cô lập + `matrix.jsonl`
+  pin (exit, codes `Error_*`, spans, fileCount, manifestPaths, normSha)
+  do script sinh từ nguồn GRAMMAR, chạy **chỉ stock** để sinh kỳ vọng.
+  Ở v3: mỗi rule tranh chấp (D-1..D-13) có một seed fixture; matrix là
+  cổng accept/reject, field-diff là cổng shape.
+- Emit tách file theo trách nhiệm (`caller/control/graph/operators/
+  values/manifest/dependency`) và mọi opcode/field qua `dialect.Lookup`.
+- `pins.go` `ValidatePins` fail-closed khi descriptor drift.
+- `diag`: diagnostic typed có mã đăng ký; không nơi nào parse ngược
+  message text. (v3: một `Collector` duy nhất có `Sort`.)
+- Archguard khóa DAG bằng `go/ast` (không phải tìm chuỗi): thêm edge là
+  phải sửa bảng kèm lý do. Đây là cơ chế bắt buộc Ref union không bị
+  rò rỉ ngược thành fallback ở emit.
+
+**Adapt (lấy hình, sửa nội dung):**
+- `policy` (ID allocation + ABI distinctions tập trung một chỗ, có locking
+  test): ở v3 gộp vào `dialect` + `alloc`; giữ nguyên tắc "mọi magic
+  number/ABI distinction có một nhà duy nhất, có test khóa giá trị".
+- `blobstore` (IO boundary duy nhất cho cache/log: quota + eviction,
+  publish nguyên tử, try-lock): nhận làm seam cache ở phase sau; không
+  xây ngay, nhưng session phải chừa đường (mọi ghi đĩa đi qua một interface).
+- Emit test kiểu `emitOne(src) -> bytes` + assert shape trên wire bytes:
+  giữ phong cách này cho fixture emit của v3 (thay cho assert từng field
+  lẻ tẻ), nhưng so sánh bằng canonical comparator thay vì byte equality
+  (stock ID không xác định theo lần chạy — limitation V2 tự ghi nhận).
+- `session` trả `Bundle` xác định kèm identity/proof: ở v3 rút gọn thành
+  `Files map[string][]byte + Manifest` thuần dữ liệu.
+
+**Reject:**
+- Cách tiếp cận bind/sema simulation của V2 (đầy đủ hình thức, không đạt
+  parity trên project thật) — v3 dùng sema của V1 làm gốc, không port.
+- Fixture ngoài Git (`$HOME/AppData/Local/Temp/opencode/stock-fixtures`)
+  và đường dẫn xuyên module (`../../compiler/testdata/...`): fixture của
+  v3 nằm trong repo, sinh bằng script, có sha pin.
+- `testdata` gần như rỗng trong V2 (4 file) trong khi harness thật nằm ở
+  `lab/` ngoài module: v3 giữ fixture trong module của nó.
+- Tách `ast`/`parser`/`grammar` thành ba package riêng như V2 gây thêm
+  biên không cần thiết; v3 giữ `frontend/{lexer,parser,ast}` như v2.5
+  (đã chứng minh chạy được), chỉ khóa DAG bằng archguard.
