@@ -98,7 +98,16 @@ mở rộng DAG + field ratchet cho ast/ir.
   Field ratchet cho struct lõi của ir/frontend khi chúng land; dispatcher đúng một cấp (switch theo kind,
   ủy quyền hàm `checkXxx` có tên, cấm policy check nằm trong dispatcher).
 
-## Phase 3 — Sema theo họ hành vi (mỗi họ = 1 increment, đúng thứ tự rủi ro)
+## Phase 3 — Sema theo họ hành vi (mỗi họ = 1 increment, đúng thứ tự rủi ro) — **DONE (2026-12-29)**
+
+Registry (`1386865`) → type/assign (`d80eaac`) → cast (`d870f86`) → derived types (`ae208ed`) →
+call candidates (`99e8ab6`) → operators (`238769b`) → control (`8ff829c`) → collections
+(`2058503`) → vector (`fb9c50e`) → tuple fields (`a5d1c83`) → graph refs (`f23280f`) →
+element-enum (`7435d29`) → platform close (`a9b1548`). Mọi row sema `ported`;
+`ob56-deltas` đóng ở `intentional-delta` (switch semantics chờ stock probe Phase 6/7).
+Cổng phase: `go test ./compiler/... -count=1` 12 package ok, vet/gofmt sạch, corpus
+differential 105/105, AST goldens 66 khớp V3 đóng băng, parity smoke 48 sets tất định.
+Chưa có bằng chứng parity output với stock — field-diff thật ở Phase 6 khi có emit.
 
 Registry → type/assign → cast → derived types → call candidates → operators → control →
 collections → vector → tuple fields → graph refs → element-enum facts.
