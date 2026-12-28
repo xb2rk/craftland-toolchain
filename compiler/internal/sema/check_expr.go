@@ -494,9 +494,10 @@ func (c *checker) checkTupleLit(v *ast.TupleLitExpr, expected *TypeHandle) TypeH
 			target = h
 		}
 	}
-	// Named fields.
+	// Fields are always named (the parser produces no
+	// positional tuple fields); unnamed literals take their
+	// target type from expected above.
 	var overrides []NamedValue
-	hasPositional := false
 	for _, f := range v.Fields {
 		var ft TypeHandle
 		hasFT := false
@@ -511,53 +512,18 @@ func (c *checker) checkTupleLit(v *ast.TupleLitExpr, expected *TypeHandle) TypeH
 			c.checkExpr(f.Value)
 		}
 		if f.Name == "" {
-			hasPositional = true
-		} else {
-			overrides = append(overrides, NamedValue{Name: f.Name, Value: c.valueOf(f.Value)})
+			c.diag(RuleSemaOperandInvalid, f.Value.Span(), "tuple literal field without a name")
+			continue
 		}
+		overrides = append(overrides, NamedValue{Name: f.Name, Value: c.valueOf(f.Value)})
 	}
-	if target.Valid() && !hasPositional {
+	if target.Valid() {
 		if _, ok := c.reg.TupleLiteralPlan(target, overrides); !ok {
 			c.diag(RuleSemaOperandInvalid, v.Span(), "tuple literal plan rejected")
 		}
 	}
-	if target.Valid() && hasPositional {
-		c.checkTuplePositional(v, target)
-	}
 	c.recordType(v, target)
 	return target
-}
-
-// checkTuplePositional binds unnamed (contextual) tuple fields
-// by declaration slot against the expected tuple type.
-func (c *checker) checkTuplePositional(v *ast.TupleLitExpr, target TypeHandle) {
-	d, id, ok := c.reg.tupleDeclOf(target)
-	if !ok {
-		c.diag(RuleSemaOperandInvalid, v.Span(), "tuple literal target is not a tuple")
-		return
-	}
-	from := moduleOf(id)
-	slot := 0
-	for _, f := range v.Fields {
-		if f.Name != "" {
-			continue
-		}
-		if slot >= len(d.Fields) {
-			c.diag(RuleSemaOperandInvalid, f.Value.Span(), "tuple literal has too many fields")
-			return
-		}
-		var fh TypeHandle
-		var ok bool
-		if d.Fields[slot].Type != nil {
-			fh, ok = c.reg.ResolveType(from, *d.Fields[slot].Type)
-		}
-		if ok {
-			c.checkExprExpected(f.Value, fh)
-		} else {
-			c.checkExpr(f.Value)
-		}
-		slot++
-	}
 }
 
 func (c *checker) checkIdentLiteral(v *ast.IdentLiteralExpr) TypeHandle {

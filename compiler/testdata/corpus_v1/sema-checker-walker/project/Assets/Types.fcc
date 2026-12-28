@@ -12,3 +12,18 @@ tuple Pair {
 component View {
   Title string
 }
+
+define Score: int
+
+define ScoreFunc: func(step int) int
+
+alias ScoreText = string
+
+alias WideScore = int | Score
+
+event Tick(amount int)
+
+declare graph Api {
+  Version int
+  func Fetch(id int) int
+}

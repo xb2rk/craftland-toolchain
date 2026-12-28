@@ -425,6 +425,7 @@ func funcHandleFromSig(sig ResolvedSig) TypeHandle {
 }
 
 func (c *checker) checkHeaderDecl(d ast.Decl) {
+	c.record(d, Resolved{})
 	switch h := d.(type) {
 	case *ast.FuncHeaderDecl:
 		c.res.Sigs[h] = c.resolveSignature(h.Sig, h.Async)
@@ -479,10 +480,15 @@ func (c *checker) checkHeaderDecl(d ast.Decl) {
 }
 
 // resolveType resolves a type position in the current module,
-// with one checker-level addition: bare `entity` has no scalar
-// identity in ResolveType (Phase 3 decision), but source code
-// writes it constantly; its handle is the empty entity generic
-// (the convention graph-refs already uses for entity receivers).
+// with two checker-level additions over ResolveType:
+//   - bare `entity` has no scalar identity there (Phase 3
+//     decision), but source writes it constantly; its handle
+//     is the empty entity generic (the convention graph-refs
+//     already uses for entity receivers).
+//   - graph names as generic arguments (entity<Other>): the
+//     named-type attempts deliberately exclude KindGraph
+//     (graphs are not value types), but postfix projections
+//     name them in type position; resolve the visible graph.
 func (c *checker) resolveType(dt ast.DomainType) (TypeHandle, bool) {
 	if h, ok := c.reg.ResolveType(c.mod, dt); ok {
 		c.recordTypeSpan(dt, h)
@@ -493,6 +499,16 @@ func (c *checker) resolveType(dt ast.DomainType) (TypeHandle, bool) {
 		h := GenericType("entity", nil)
 		c.recordTypeSpan(dt, h)
 		return h, true
+	}
+	if dt.Qualifier == "" && dt.Type.Kind == ast.TypeNamed {
+		for _, origin := range [3]Origin{OriginProject, OriginEditor, OriginBuiltin} {
+			res := c.reg.Resolve(c.mod, origin, KindGraph, dt.Type.Name, origin != OriginProject)
+			if res.Status == LookupFound {
+				h := NamedType(res.Symbol.ID)
+				c.recordTypeSpan(dt, h)
+				return h, true
+			}
+		}
 	}
 	return TypeHandle{}, false
 }

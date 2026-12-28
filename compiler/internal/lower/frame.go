@@ -5,13 +5,26 @@ package lower
 // saved next-slot is restored, sibling blocks reuse indices),
 // matching the stock numbering emit expects. Params occupy the
 // root scope starting at slot 0; bodies push a child scope.
+//
+// An anonymous function gets a child frame whose numbering
+// starts at the enclosing frame's next slot (V1 bindAnonymous
+// passes c.NextSlot as firstSlot; V3 startSlot mirrors it) and
+// whose lookup falls through to the enclosing frame, so
+// captured variables keep their enclosing slot numbers while
+// the anon frame's own declarations never disturb the
+// enclosing numbering.
 type frame struct {
 	scopes []map[string]int
 	next   int
 	saved  []int
+	parent *frame
 }
 
 func newFrame() *frame { return &frame{scopes: []map[string]int{{}}} }
+
+func newChildFrame(parent *frame, start int) *frame {
+	return &frame{scopes: []map[string]int{{}}, next: start, parent: parent}
+}
 
 func (f *frame) push() {
 	f.saved = append(f.saved, f.next)
@@ -34,9 +47,11 @@ func (f *frame) declare(name string) int {
 }
 
 func (f *frame) lookup(name string) (int, bool) {
-	for i := len(f.scopes) - 1; i >= 0; i-- {
-		if s, ok := f.scopes[i][name]; ok {
-			return s, true
+	for cur := f; cur != nil; cur = cur.parent {
+		for i := len(cur.scopes) - 1; i >= 0; i-- {
+			if s, ok := cur.scopes[i][name]; ok {
+				return s, true
+			}
 		}
 	}
 	return 0, false

@@ -218,14 +218,14 @@ func (c *checker) ruleMemberThreePart(v *ast.MemberExpr) (TypeHandle, bool) {
 		return TypeHandle{}, false
 	}
 	if target.Kind == KindEnum {
-		c.record(inner, Resolved{Type: h, HasType: true})
-		c.record(head, Resolved{})
+		c.record(inner, Resolved{Ref: NewTypeNameRef(target, inner.NameSpan), HasRef: true, Type: h, HasType: true})
+		c.record(head, Resolved{Type: h, HasType: true})
 		return c.enumMember(v, inner.Name, h)
 	}
 	if target.Kind == KindComponent {
 		if _, ok2 := c.fieldOf(target, v.Name); ok2 {
-			c.record(inner, Resolved{Type: h, HasType: true})
-			c.record(head, Resolved{})
+			c.record(inner, Resolved{Ref: NewTypeNameRef(target, inner.NameSpan), HasRef: true, Type: h, HasType: true})
+			c.record(head, Resolved{Type: h, HasType: true})
 			c.platformDiag(c.declPlatform(target), PointPropertyRead, v.Name, v.NameSpan)
 			t := ScalarType(dialect.BuiltinProperty)
 			c.record(v, Resolved{Ref: NewPropertyRef(target, v.Name, true), HasRef: true, Type: t, HasType: true})

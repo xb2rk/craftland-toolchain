@@ -39,6 +39,25 @@ graph Main {
     return total + made + low + hits + r + added + ans
   }
 
+  func SumPair(p Pair) int {
+    return p.Low + p.High
+  }
+
+  func CallPositional() int {
+    var viaEntity int = globalEntity<Other>.Ping(1)
+    return SumPair({Low = 3, High = 4}) + viaEntity
+  }
+
+  func EnumThreePart() string {
+    var m Mood = Types.Mood.Calm
+    return Label
+  }
+
+  func WithAnon(seed int) int {
+    var inc ScoreFunc = func(step int) int { return step + seed }
+    return inc(1)
+  }
+
   func EntityRefs() string {
     var a string = thisEntity<View>.Title
     var b string = globalEntity<View>.Title

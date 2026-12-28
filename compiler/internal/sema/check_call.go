@@ -15,12 +15,24 @@ import (
 // for the winner, so failed candidates cannot leak locals.
 func (c *checker) checkCallNode(node ast.Node, callee ast.Expr, args []ast.Expr, mode CallMode) TypeHandle {
 	cands, pkgAmbiguous := c.gatherCallees(callee)
-	for _, a := range args {
+	for i, a := range args {
 		if _, isOut := a.(*ast.OutVarArgExpr); isOut {
 			c.record(a, Resolved{})
-		} else {
-			c.checkExpr(a)
+			continue
 		}
+		// Contextual literals (bare braces, unnamed tuples)
+		// take their type from the parameter. When every
+		// candidate agrees on that parameter's type, thắp
+		// expected before matching so the literal's CastValue
+		// carries a real type; disagreement falls back to a
+		// plain check and the winner pass below re-checks.
+		if isContextualLiteral(a) {
+			if h, ok := c.agreedParamType(cands, i); ok {
+				c.checkExprExpected(a, h)
+				continue
+			}
+		}
+		c.checkExpr(a)
 	}
 	callArgs := make([]CallArg, len(args))
 	for i, a := range args {
@@ -88,6 +100,31 @@ func (c *checker) checkCallNode(node ast.Node, callee ast.Expr, args []ast.Expr,
 	return TypeHandle{}
 }
 
+// agreedParamType reports the parameter type at position i
+// when every candidate with that many parameters agrees on it
+// (structurally). Candidates shorter than i+1 do not vote.
+func (c *checker) agreedParamType(cands []Candidate, i int) (TypeHandle, bool) {
+	var found TypeHandle
+	seen := false
+	for _, cand := range cands {
+		if i >= len(cand.Params) || cand.Params[i].Out {
+			continue
+		}
+		t := cand.Params[i].Type
+		if !t.Valid() {
+			continue
+		}
+		if !seen {
+			found, seen = t, true
+			continue
+		}
+		if !SameType(found, t) {
+			return TypeHandle{}, false
+		}
+	}
+	return found, seen
+}
+
 func isContextualLiteral(e ast.Expr) bool {
 	switch e.(type) {
 	case *ast.ListLitExpr, *ast.MapLitExpr, *ast.TupleLitExpr:
@@ -152,12 +189,12 @@ func (c *checker) gatherIdentCallees(id *ast.IdentExpr) ([]Candidate, bool) {
 	// Func-typed local/field first (V1 indirect calls).
 	if _, isLocal := c.lookupLocal(id.Name); isLocal {
 		t := c.checkExpr(id)
-		return candFromFuncType(t), false
+		return c.candFromValueType(t), false
 	}
 	if c.fields != nil {
 		if _, isField := c.fields[id.Name]; isField {
 			t := c.checkExpr(id)
-			return candFromFuncType(t), false
+			return c.candFromValueType(t), false
 		}
 	}
 	// Own-graph funcs shadow everything (V1 callCandidates
@@ -230,6 +267,22 @@ func (c *checker) gatherIdentCallees(id *ast.IdentExpr) ([]Candidate, bool) {
 	}
 	c.record(id, Resolved{})
 	return nil, false
+}
+
+// candFromValueType builds the indirect-call candidate for a
+// func-typed value: inline func payloads convert directly;
+// named funcpoint types (identity stays named by design)
+// resolve through their declaration.
+func (c *checker) candFromValueType(t TypeHandle) []Candidate {
+	if cands := candFromFuncType(t); len(cands) > 0 {
+		return cands
+	}
+	if id, isNamed := namedTarget(t); isNamed && id.Kind == KindFuncPoint {
+		if cand, ok := c.reg.CandidateFromDecl(id); ok {
+			return []Candidate{cand}
+		}
+	}
+	return nil
 }
 
 func candFromFuncType(t TypeHandle) []Candidate {

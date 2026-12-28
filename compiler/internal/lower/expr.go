@@ -283,7 +283,11 @@ func (l *lowerer) declSignature(id sema.SymbolID) (ast.Signature, bool) {
 func (l *lowerer) anonFunc(v *ast.AnonFuncExpr) *ir.Func {
 	rs := l.sigOf(v, v.Sig, v.Async)
 	saved := l.frame
-	l.frame = newFrame()
+	if saved != nil {
+		l.frame = newChildFrame(saved, saved.next)
+	} else {
+		l.frame = newFrame()
+	}
 	params := l.paramsFromSig(rs, v.Sig)
 	for i, ap := range v.Sig.Params {
 		if ap.Default != nil && i < len(params) {

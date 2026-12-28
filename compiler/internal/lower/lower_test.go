@@ -321,6 +321,170 @@ func TestLowerDefaultsPadding(t *testing.T) {
 	}
 }
 
+// TestLowerHeaderKinds: every header decl kind in Types.fcc
+// lowers with its sealed payload and (for project symbols) an
+// allocated numeric ID.
+func TestLowerHeaderKinds(t *testing.T) {
+	p := runPipeline(t, nil)
+	if p.bag.HasErrors() {
+		t.Fatalf("lower diags: %v", p.bag.Items())
+	}
+	var typesFile *ir.File
+	for _, f := range p.ir {
+		if filepath.ToSlash(f.Path) == "project/Assets/Types.fcc" {
+			typesFile = f
+		}
+	}
+	if typesFile == nil {
+		t.Fatal("Types.fcc not lowered")
+	}
+	byKind := map[ir.HeaderKind]ir.HeaderDecl{}
+	for _, h := range typesFile.Headers {
+		byKind[h.Kind] = h
+	}
+	for _, tc := range []struct {
+		kind ir.HeaderKind
+		name string
+	}{
+		{ir.HeaderDefine, "Score"},
+		{ir.HeaderFuncPoint, "ScoreFunc"},
+		{ir.HeaderEvent, "Tick"},
+		{ir.HeaderDeclareGraph, "Api"},
+	} {
+		h, ok := byKind[tc.kind]
+		if !ok || h.Name != tc.name {
+			t.Errorf("header %v %q missing (have %v)", tc.kind, tc.name, byKind)
+			continue
+		}
+		// Graphs allocate no numeric ID at the symbol phase
+		// (registration strings belong to assembly, Task 5);
+		// every other header kind must carry its allocated ID.
+		if tc.kind == ir.HeaderDeclareGraph {
+			if h.HasSymbol {
+				t.Errorf("declare graph SymbolID = %d, want none (Task 5 owns registration)", h.SymbolID)
+			}
+			continue
+		}
+		if !h.HasSymbol || h.SymbolID == 0 {
+			t.Errorf("header %q SymbolID = %d has=%v, want allocated", tc.name, h.SymbolID, h.HasSymbol)
+		}
+	}
+	// Alias headers: ScoreText (leaf) and WideScore (union).
+	var sawWide bool
+	for _, h := range typesFile.Headers {
+		if h.Kind != ir.HeaderAlias {
+			continue
+		}
+		pl := h.Payload.(*ir.AliasHeaderPayload)
+		if h.Name == "WideScore" {
+			sawWide = true
+			ap, ok := pl.Type.Payload.(*ir.AliasPayload)
+			if !ok || len(ap.Alternatives) != 2 {
+				t.Errorf("WideScore type = %+v, want alias of 2", pl.Type)
+			}
+		}
+	}
+	if !sawWide {
+		t.Error("WideScore alias header missing")
+	}
+	// Declare graph carries fields + funcs.
+	api := byKind[ir.HeaderDeclareGraph]
+	if dg, ok := api.Payload.(*ir.DeclareGraphHeaderPayload); !ok || len(dg.Graph.Fields) != 1 || len(dg.Graph.Funcs) != 1 {
+		t.Errorf("Api declare payload = %+v", api.Payload)
+	}
+	// FuncPoint payload is a func type ref.
+	fp := byKind[ir.HeaderFuncPoint]
+	if _, ok := fp.Payload.(*ir.FuncPointHeaderPayload); !ok {
+		t.Errorf("ScoreFunc payload = %T", fp.Payload)
+	}
+}
+
+// TestLowerAnonCaptureSlot: an anonymous function frame starts
+// numbering at the enclosing frame's next slot (V1
+// bindAnonymous firstSlot), and captured locals keep their
+// enclosing slot numbers.
+func TestLowerAnonCaptureSlot(t *testing.T) {
+	p := runPipeline(t, nil)
+	if p.bag.HasErrors() {
+		t.Fatalf("lower diags: %v", p.bag.Items())
+	}
+	fn := findFunc(t, mainGraph(t, p), "WithAnon")
+	if fn.Body == nil || len(fn.Body.Stmts) == 0 {
+		t.Fatal("WithAnon body missing")
+	}
+	vd, ok := fn.Body.Stmts[0].Payload.(*ir.VarDeclPayload)
+	if !ok || vd.Init == nil {
+		t.Fatalf("first stmt = %+v", fn.Body.Stmts[0].Payload)
+	}
+	ap, ok := vd.Init.Payload.(*ir.AnonFuncPayload)
+	if !ok {
+		t.Fatalf("inc init = %T, want anon func", vd.Init.Payload)
+	}
+	anon := ap.Func
+	if len(anon.Params) != 1 || anon.Params[0].Slot != 1 {
+		t.Fatalf("anon params = %+v, want step at slot 1 (enclosing next)", anon.Params)
+	}
+	// Body: return step + seed; seed is a capture at slot 0.
+	if anon.Body == nil || len(anon.Body.Stmts) == 0 {
+		t.Fatal("anon body missing")
+	}
+	ret, ok := anon.Body.Stmts[0].Payload.(*ir.ReturnPayload)
+	if !ok || ret.Value == nil {
+		t.Fatalf("anon return = %+v", anon.Body.Stmts[0].Payload)
+	}
+	bin, ok := ret.Value.Payload.(*ir.BinaryPayload)
+	if !ok {
+		t.Fatalf("anon return expr = %T", ret.Value.Payload)
+	}
+	seedID, ok := bin.Right.Payload.(*ir.IdentPayload)
+	if !ok || seedID.Name != "seed" || seedID.LocalSlot != 0 {
+		t.Errorf("capture seed = %+v, want LocalSlot 0", bin.Right.Payload)
+	}
+}
+
+// TestLowerSwitchShape: switch lowers structurally (checker
+// already diagnosed the semantics); bodies lower in child
+// scopes without disturbing the lower Bag beyond checker
+// failures the session owns.
+func TestLowerSwitchShape(t *testing.T) {
+	project := parseAt(t, "invalid/Assets/Bad.fcg")
+	reg := sema.Build(project, nil, nil)
+	res := sema.CheckProgram(reg, project, nil, sema.PlatformGate{})
+	al := alloc.New(uint64(dialect.IDFloor), nil)
+	reg.AllocateNamedSymbols(al)
+	reg.InternDerivedTypes(&res, al)
+	al.FreezeTypes()
+	irFiles, _ := lower.LowerProject(project, &res, reg, al)
+	if len(irFiles) != 1 || irFiles[0].Graph == nil || len(irFiles[0].Graph.Funcs) != 1 {
+		t.Fatalf("ir files = %+v", irFiles)
+	}
+	fn := irFiles[0].Graph.Funcs[0]
+	var sawSwitch bool
+	var walk func(s *ir.Stmt)
+	walk = func(s *ir.Stmt) {
+		if s == nil {
+			return
+		}
+		switch pl := s.Payload.(type) {
+		case *ir.SwitchPayload:
+			sawSwitch = true
+			if pl.Subject == nil || len(pl.Clauses) != 1 || pl.Clauses[0].IsDefault || pl.Clauses[0].Value == nil {
+				t.Errorf("switch payload = %+v", pl)
+			}
+		case *ir.BlockPayload:
+			for _, c := range pl.Block.Stmts {
+				walk(c)
+			}
+		}
+	}
+	for _, s := range fn.Body.Stmts {
+		walk(s)
+	}
+	if !sawSwitch {
+		t.Error("no StmtSwitch lowered")
+	}
+}
+
 // TestLowerFailClosed: deleting a verdict (or inventing a Ref
 // on a structural node) must produce lower diagnostics, never
 // a silent IR node.
