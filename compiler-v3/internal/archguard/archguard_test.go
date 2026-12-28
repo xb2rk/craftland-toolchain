@@ -33,7 +33,7 @@ var allowedEdges = map[string]map[string]bool{
 	"parity":        {"wire": true},
 	"archguard":     {},
 	"sema":          {"contract": true, "dialect": true, "frontend/ast": true, "frontend/parser": true, "source": true, "toolchain": true, "alloc": true},
-	"ir":            {"contract": true, "sema": true},
+	"ir":            {"contract": true, "dialect": true, "frontend/ast": true, "sema": true}, // TypeRef carrier + AST func sig sharing
 	"lower":         {"contract": true, "frontend/ast": true, "ir": true, "sema": true, "source": true},
 	"emit":          {"alloc": true, "contract": true, "dialect": true, "ir": true, "toolchain": true, "wire": true},
 	"assembly":      {"contract": true, "dialect": true, "emit": true, "ir": true, "toolchain": true, "wire": true},
@@ -74,6 +74,11 @@ var fieldRatchet = map[string]int{
 	"sema.checker":             13,
 	"sema.TypeInfo":            12,
 	"toolchain.EditorSnapshot": 14,
+	// IR core (increment 5): HeaderDecl unifies header decl kinds —
+	// split per kind when emit grows a consumer for each.
+	"ir.TypeRef":    13,
+	"ir.HeaderDecl": 17,
+	"ir.Graph":      9,
 }
 
 func internalRoot(t *testing.T) string {

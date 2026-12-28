@@ -142,6 +142,34 @@ func TestVectorAxesPerBuiltin(t *testing.T) {
 	}
 }
 
+func TestCarrierSpecTable(t *testing.T) {
+	// CarrierSpec is the single data row consumers ask about builtin
+	// carriers (name/pin/scalar/numeric/vector) instead of switching
+	// on the enum at each site.
+	c := CarrierOf(BuiltinInt64)
+	if c.Name != "int64" || c.Scalar != ScalarInt || !c.HasPin || c.Pin != 108 || !c.Numeric || c.VectorCarrier {
+		t.Fatalf("int64 spec=%+v", c)
+	}
+	if !CarrierOf(BuiltinBigFloat).Numeric || CarrierOf(BuiltinString).Numeric {
+		t.Fatal("numeric flags wrong")
+	}
+	if !CarrierOf(BuiltinVector2).VectorCarrier || !CarrierOf(BuiltinQuaternion).VectorCarrier {
+		t.Fatal("vector carrier flags wrong")
+	}
+	if CarrierOf(BuiltinUnknown).Name != "" || CarrierOf(BuiltinUnknown).Numeric {
+		t.Fatal("unknown carrier must be zero row")
+	}
+	all := AllCarriers()
+	if len(all) != len(AllBuiltins()) {
+		t.Fatalf("AllCarriers=%d want %d", len(all), len(AllBuiltins()))
+	}
+	for _, tc := range all {
+		if tc.Name != tc.Type.Name() {
+			t.Fatalf("carrier %v name %q != table %q", tc.Type, tc.Name, tc.Type.Name())
+		}
+	}
+}
+
 func TestScalarKind_String(t *testing.T) {
 	cases := map[ScalarKind]string{
 		ScalarInt: "int", ScalarFloat: "float", ScalarBool: "bool", ScalarString: "string",

@@ -216,6 +216,67 @@ var vectorAxesByBuiltin = map[BuiltinType][]VectorAxis{
 	BuiltinVector3: {VectorAxisX, VectorAxisY, VectorAxisZ},
 }
 
+// CarrierSpec is the data row for one builtin carrier: the single
+// place consumers ask name/pin/scalar/numeric/vector properties
+// instead of switching on BuiltinType at each site (inventory S1/S11
+// seam). Zero/encode behavior joins this row with emit (inc6), when
+// a real consumer exists; today the row is pure data derived from
+// builtinInfos above.
+type CarrierSpec struct {
+	Type          BuiltinType
+	Name          string
+	Scalar        ScalarKind
+	Pin           int64
+	HasPin        bool
+	Required      bool
+	Numeric       bool
+	VectorCarrier bool
+}
+
+// CarrierOf returns the spec row for b.
+func CarrierOf(b BuiltinType) CarrierSpec {
+	info := b.info()
+	return CarrierSpec{
+		Type:          b,
+		Name:          info.name,
+		Scalar:        info.scalar,
+		Pin:           info.pin,
+		HasPin:        info.hasPin,
+		Required:      info.required,
+		Numeric:       b.NumericCarrier(),
+		VectorCarrier: b.IsVectorCarrier(),
+	}
+}
+
+// AllCarriers returns every carrier row in declaration order.
+func AllCarriers() []CarrierSpec {
+	out := make([]CarrierSpec, 0, len(builtinInfos)-1)
+	for _, b := range AllBuiltins() {
+		out = append(out, CarrierOf(b))
+	}
+	return out
+}
+
+// NumericCarrier reports whether b is an arithmetic-domain carrier
+// (int/int64/float/BigFloat/Number; data property of the row).
+func (b BuiltinType) NumericCarrier() bool {
+	switch b {
+	case BuiltinInt, BuiltinInt64, BuiltinFloat, BuiltinBigFloat, BuiltinNumber:
+		return true
+	}
+	return false
+}
+
+// IsVectorCarrier reports whether b is a vector-shaped carrier
+// (Vector2/Vector3/Quaternion), regardless of axis ABI.
+func (b BuiltinType) IsVectorCarrier() bool {
+	switch b {
+	case BuiltinVector2, BuiltinVector3, BuiltinQuaternion:
+		return true
+	}
+	return false
+}
+
 // HasVectorAxis reports whether builtin b carries axis a.
 func (b BuiltinType) HasVectorAxis(a VectorAxis) bool {
 	if a == VectorAxisNone {
