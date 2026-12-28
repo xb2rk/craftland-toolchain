@@ -1,0 +1,217 @@
+package sema
+
+import (
+	"strconv"
+
+	"craftland/compiler/internal/dialect"
+)
+
+// Control typing ports V1 bind/control.go + body_ir.go
+// (audit 15.3) as pure decision cores over resolved operands.
+// The statement checker that will consume these (declaring
+// loop variables in child scopes, binding bodies) is built by
+// later increments; the decisions themselves — condition
+// permissiveness, index-loop shape, range decomposition,
+// jump gating, output commit timing — are pinned here.
+
+// ConditionOK reports whether an operand may head an if/while
+// condition. V1's binder imposes no type restriction (any
+// successfully bound operand arms a branch); V3's
+// bool/int/float restriction is a recorded divergence pending
+// a stock probe, following the `!` precedent in operators.
+func (r *Registry) ConditionOK(v CastValue) bool {
+	return operandUsable(v)
+}
+
+// IndexPlan is the resolved shape of a for-index header.
+type IndexPlan struct {
+	VarType         TypeHandle
+	StepLiteral     int64
+	SynthesizedStep bool
+}
+
+// IndexPlanFor validates for-index operands (start, end[, step])
+// and plans the loop variable: always int (V1 IndexControl adds
+// the variable before reading args), every operand must satisfy
+// LoopIndexType. With two operands both must be decimal integer
+// literals and the step is synthesized (+1, or -1 when start >
+// end) exactly as V1 derives it; with three, the step operand
+// is used as written (its type is args[2]'s, checked here).
+func (r *Registry) IndexPlanFor(args []CastValue) (IndexPlan, bool) {
+	if len(args) != 2 && len(args) != 3 {
+		return IndexPlan{}, false
+	}
+	for _, a := range args {
+		if !LoopIndexType(a.Type) {
+			return IndexPlan{}, false
+		}
+	}
+	plan := IndexPlan{VarType: ScalarType(dialect.BuiltinInt)}
+	if len(args) == 3 {
+		return plan, true
+	}
+	start, ok1 := literalInt64(args[0])
+	end, ok2 := literalInt64(args[1])
+	if !ok1 || !ok2 {
+		return IndexPlan{}, false
+	}
+	step := int64(1)
+	if start > end {
+		step = -1
+	}
+	plan.StepLiteral = step
+	plan.SynthesizedStep = true
+	return plan, true
+}
+
+func literalInt64(v CastValue) (int64, bool) {
+	if v.Form.Kind != FormLiteral {
+		return 0, false
+	}
+	n, err := strconv.ParseInt(v.Form.LiteralText, 10, 64)
+	return n, err == nil
+}
+
+// RangeTypes decomposes a for-range operand (V1 RangeControl
+// via SourceType.Collection): List<T> iterates with an int key
+// and T values; Map<K,V> with K/V. Anything else is not a
+// range collection.
+func (r *Registry) RangeTypes(h TypeHandle) (key, elem TypeHandle, ok bool) {
+	switch p := h.Payload.(type) {
+	case *ListTypePayload:
+		if h.Class == TypeList {
+			return ScalarType(dialect.BuiltinInt), p.Elem, true
+		}
+	case *MapTypePayload:
+		if h.Class == TypeMap {
+			return p.Key, p.Elem, true
+		}
+	}
+	return TypeHandle{}, TypeHandle{}, false
+}
+
+// JumpKind classifies loop jumps.
+type JumpKind uint8
+
+const (
+	JumpBreak JumpKind = iota + 1
+	JumpContinue
+)
+
+func (k JumpKind) String() string {
+	switch k {
+	case JumpBreak:
+		return "break"
+	case JumpContinue:
+		return "continue"
+	}
+	return "unknown"
+}
+
+// LoopState tracks loop nesting for one function body. Switch
+// does not enter a loop scope (break/continue affect loops
+// only), so checkers Enter only for while/for bodies.
+type LoopState struct {
+	Depth int
+}
+
+// Enter marks entry into a loop body.
+func (s *LoopState) Enter() { s.Depth++ }
+
+// Exit marks leaving a loop body; unbalanced exits clamp at 0
+// (checker bookkeeping bug tolerance, never negative depth).
+func (s *LoopState) Exit() {
+	if s.Depth > 0 {
+		s.Depth--
+	}
+}
+
+// JumpOK reports whether a break/continue is legal at the
+// current depth (V1: LoopDepth != 0, else jump-outside-loop).
+func (s *LoopState) JumpOK(kind JumpKind) bool {
+	return s.Depth != 0
+}
+
+// OutputDecl is one `out var` declaration produced by a call.
+type OutputDecl struct {
+	Name string
+	Type TypeHandle
+}
+
+// OutputBuffer models V1 commitOutputs timing: out-var
+// declarations produced by header operands (conditions, loop
+// bounds) become visible only when the checker commits them —
+// after the header is bound, before the body — never during
+// the header itself. Duplicate names (pending or declared)
+// reject, mirroring V1 validCallOutputs.
+type OutputBuffer struct {
+	pending  []OutputDecl
+	declared map[string]bool
+}
+
+// NewOutputBuffer returns an empty buffer.
+func NewOutputBuffer() *OutputBuffer {
+	return &OutputBuffer{declared: map[string]bool{}}
+}
+
+// Queue records a pending output declaration. It returns false
+// when the name is already pending or declared.
+func (b *OutputBuffer) Queue(name string, typ TypeHandle) bool {
+	if b.declared[name] {
+		return false
+	}
+	for _, p := range b.pending {
+		if p.Name == name {
+			return false
+		}
+	}
+	b.pending = append(b.pending, OutputDecl{Name: name, Type: typ})
+	return true
+}
+
+// IsPending reports whether name is queued but uncommitted.
+func (b *OutputBuffer) IsPending(name string) bool {
+	for _, p := range b.pending {
+		if p.Name == name {
+			return true
+		}
+	}
+	return false
+}
+
+// IsDeclared reports whether name has been committed.
+func (b *OutputBuffer) IsDeclared(name string) bool {
+	return b.declared[name]
+}
+
+// Commit flushes pending declarations in queue order and
+// returns their names.
+func (b *OutputBuffer) Commit() []string {
+	out := make([]string, 0, len(b.pending))
+	for _, p := range b.pending {
+		b.declared[p.Name] = true
+		out = append(out, p.Name)
+	}
+	b.pending = nil
+	return out
+}
+
+// SwitchOperandsOK is the current validity core for OB56
+// switch (GRAMMAR §7.10): subject and case operands must be
+// resolved operands. Semantics beyond that — fallthrough,
+// duplicate cases, default placement, dispatch typing — are
+// explicitly unpinned in GRAMMAR and absent from both archived
+// binders (V1: unsupported-statement); they must not be
+// guessed here. Invented neither permissive nor strict rules
+// beyond operand resolution.
+func SwitchOperandsOK(subject CastValue, cases []CastValue) bool {
+	if !operandUsable(subject) {
+		return false
+	}
+	for _, c := range cases {
+		if !operandUsable(c) {
+			return false
+		}
+	}
+	return true
+}
