@@ -276,27 +276,16 @@ func (b *builder) lowerExpr(e ast.Expr) ir.Expr {
 	case *ast.IdentExpr:
 		out.Kind = ir.ExprIdent
 		out.Ident = &ir.IdentExpr{Name: v.Name}
+		if f := b.memberFactOf(v); f != nil {
+			out.Ident.Fact = f
+		}
 	case *ast.EntityRefExpr:
 		out.Kind = ir.ExprEntityRef
 		out.Entity = &ir.EntityRefExpr{Global: v.Global}
 	case *ast.MemberExpr:
 		out.Kind = ir.ExprMember
 		out.Member = &ir.MemberExpr{Object: b.lowerExpr(v.Object), Name: v.Name, NameSpan: v.NameSpan, DotSpan: v.DotSpan}
-		if b.res != nil && b.res.MemberFacts != nil {
-			if f, ok := b.res.MemberFacts[v]; ok {
-				out.Member.Fact = &ir.MemberFact{
-					Kind:        ir.MemberFactKind(f.Kind),
-					EnumType:    f.EnumType,
-					EnumText:    f.EnumText,
-					EnumString:  f.EnumString,
-					EnumBoxed:   f.EnumBoxed,
-					Component:   f.Component,
-					Graph:       f.Graph,
-					GraphModule: f.GraphModule,
-					FieldSpan:   f.FieldSpan,
-				}
-			}
-		}
+		out.Member.Fact = b.memberFactOf(v)
 	case *ast.IndexExpr:
 		out.Kind = ir.ExprIndex
 		out.Index = &ir.IndexExpr{Object: b.lowerExpr(v.Object), Index: b.lowerExpr(v.Index)}
@@ -401,6 +390,31 @@ func (b *builder) lowerExpr(e ast.Expr) ir.Expr {
 		b.diag(contract.RuleLowerUnsupported, e.Span(), "unsupported expression %T", e)
 	}
 	return out
+}
+
+// memberFactOf converts a sema MemberFact for node into IR form.
+func (b *builder) memberFactOf(node ast.Node) *ir.MemberFact {
+	if b.res == nil || b.res.MemberFacts == nil {
+		return nil
+	}
+	f, ok := b.res.MemberFacts[node]
+	if !ok {
+		return nil
+	}
+	return &ir.MemberFact{
+		Kind:        ir.MemberFactKind(f.Kind),
+		EnumType:    f.EnumType,
+		EnumText:    f.EnumText,
+		EnumString:  f.EnumString,
+		EnumBoxed:   f.EnumBoxed,
+		Component:   f.Component,
+		ID:          f.ID,
+		HasID:       f.HasID,
+		Graph:       f.Graph,
+		GraphModule: f.GraphModule,
+		FieldSpan:   f.FieldSpan,
+		Slot:        f.Slot,
+	}
 }
 
 func (b *builder) lowerCallParts(node ast.Node, callee ast.Expr, args []ast.Expr, mode ir.CallMode) ir.CallExpr {

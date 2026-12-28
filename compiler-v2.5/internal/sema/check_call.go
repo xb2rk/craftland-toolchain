@@ -153,10 +153,7 @@ func (c *checker) checkMember(v *ast.MemberExpr) TypeInfo {
 			if typeRes.Symbol.ID.Kind == KindComponent {
 				if _, found := c.fieldTypeOf(typeRes.Symbol, v.Name); found {
 					if c.memberFacts != nil {
-						c.memberFacts[v] = MemberFact{
-							Kind:      MemberFactProperty,
-							Component: typeRes.Symbol.ID.Name,
-						}
+						c.memberFacts[v] = c.propertyFact(typeRes.Symbol.ID.Name, v.Name, MemberFactPropertyValue)
 					}
 					return c.classify(ast.DomainType{Type: ast.TypeRef{Name: "Property"}})
 				}
@@ -177,11 +174,22 @@ func (c *checker) checkMember(v *ast.MemberExpr) TypeInfo {
 				c.diag(contract.RuleSemaUnresolvedName, v.Span_, "enum %s has no member %s", inner.Name, v.Name)
 				return TypeInfo{Class: ClassUnknown}
 			}
+			if res := c.ix.ResolveType(c.fid(), head.Name, inner.Name); res.Found && res.Symbol != nil && res.Symbol.ID.Kind == KindComponent {
+				if _, found := c.fieldTypeOf(res.Symbol, v.Name); found {
+					if c.memberFacts != nil {
+						c.memberFacts[v] = c.propertyFact(res.Symbol.ID.Name, v.Name, MemberFactPropertyValue)
+					}
+					return c.classify(ast.DomainType{Type: ast.TypeRef{Name: "Property"}})
+				}
+			}
 		}
 	}
 	objT := c.checkExpr(v.Object)
 	if objT.Symbol != nil {
 		if ft, found := c.fieldTypeOf(objT.Symbol, v.Name); found {
+			if objT.Symbol.ID.Kind == KindTuple {
+				c.recordGenericMemberFact(v, objT.Symbol)
+			}
 			return ft
 		}
 	}
@@ -298,6 +306,56 @@ func (c *checker) graphMemberSymbol(graph *Symbol, name string) (*Symbol, bool) 
 	return nil, false
 }
 
+// resolvePropID resolves a component property wire ID from the
+// editor snapshot and builtin mirror tables (unique across files).
+func (ix *Index) resolvePropID(comp, member string) (uint64, bool) {
+	names := []string{comp}
+	if i := strings.LastIndex(comp, "."); i >= 0 && i+1 < len(comp) {
+		names = append(names, comp[i+1:])
+	}
+	found := map[uint64]bool{}
+	if ix.editor != nil {
+		for _, n := range names {
+			if id, ok := ix.editor.PropID(n, member); ok {
+				found[id] = true
+			}
+		}
+	}
+	if ix.mirror != nil {
+		for _, file := range sortedKeys(ix.mirror.ComponentsByFile) {
+			for _, n := range names {
+				c, ok := ix.mirror.ComponentsByFile[file][n]
+				if !ok {
+					continue
+				}
+				for _, p := range c.Props {
+					if p.Name == member && p.ID != 0 {
+						found[uint64(p.ID)] = true
+					}
+				}
+			}
+		}
+	}
+	if len(found) != 1 {
+		return 0, false
+	}
+	for id := range found {
+		return id, true
+	}
+	return 0, false
+}
+
+// propertyFact builds a baked property fact for (component, member).
+// kind selects receiver-read (MemberFactProperty) vs static-value
+// (MemberFactPropertyValue) encoding.
+func (c *checker) propertyFact(comp, member string, kind MemberFactKind) MemberFact {
+	f := MemberFact{Kind: kind, Component: comp}
+	if id, ok := c.ix.resolvePropID(comp, member); ok {
+		f.ID, f.HasID = id, true
+	}
+	return f
+}
+
 // recordGenericMemberFact records the static resolution of a
 // recv<GraphOrComp>.Member access for lowering.
 func (c *checker) recordGenericMemberFact(v *ast.MemberExpr, sym *Symbol) {
@@ -315,11 +373,22 @@ func (c *checker) recordGenericMemberFact(v *ast.MemberExpr, sym *Symbol) {
 			}
 		}
 	case KindComponent:
-		c.memberFacts[v] = MemberFact{
-			Kind:      MemberFactProperty,
-			Component: sym.ID.Name,
+		c.memberFacts[v] = c.propertyFact(sym.ID.Name, v.Name, MemberFactProperty)
+	case KindTuple:
+		if slot, ok := c.tupleSlot(sym, v.Name); ok {
+			c.memberFacts[v] = MemberFact{Kind: MemberFactTuple, Slot: slot}
 		}
 	}
+}
+
+// tupleSlot returns the declaration slot index of a tuple field.
+func (c *checker) tupleSlot(sym *Symbol, name string) (int, bool) {
+	for i, f := range c.ix.mergedFields(sym) {
+		if f.Name == name {
+			return i, true
+		}
+	}
+	return 0, false
 }
 
 // recordAliasGraphFieldFact records a graph-field fact when the alias
@@ -524,6 +593,9 @@ func (c *checker) checkCallNode(node ast.Node, callee ast.Expr, args []ast.Expr,
 		for _, a := range args {
 			if out, ok := a.(*ast.OutVarArgExpr); ok {
 				c.define(out.Name, TypeInfo{Class: ClassUnknown})
+				if c.exprTypes != nil {
+					c.exprTypes[a] = TypeInfo{Class: ClassUnknown}
+				}
 			} else {
 				c.checkExpr(a)
 			}
@@ -554,6 +626,9 @@ func (c *checker) checkCallNode(node ast.Node, callee ast.Expr, args []ast.Expr,
 				c.diag(contract.RuleSemaOutArg, a.Span(), "out var argument for non-out parameter %s", prm.Name)
 			}
 			c.define(out.Name, want)
+			if c.exprTypes != nil {
+				c.exprTypes[a] = want
+			}
 			continue
 		}
 		if prm.Out {

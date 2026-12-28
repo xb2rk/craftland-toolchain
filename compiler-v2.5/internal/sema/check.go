@@ -26,6 +26,13 @@ const (
 	MemberFactEnum
 	MemberFactProperty
 	MemberFactGraphField
+	MemberFactEvent
+	MemberFactTuple
+	MemberFactGraphRef
+	// MemberFactPropertyValue is a static property used as a value
+	// (Transform.Position): the operand is the boxed property ID,
+	// unlike receiver property reads which call GetReplicationData.
+	MemberFactPropertyValue
 )
 
 // MemberFact is the typed resolution of a static member access
@@ -39,12 +46,17 @@ type MemberFact struct {
 	EnumText   string // literal source text (quoted for string enums)
 	EnumString bool
 	EnumBoxed  bool
-	// Property (MemberFactProperty):
+	// Property (MemberFactProperty): ID baked when resolvable from
+	// mirror/editor tables; HasID=false means the allocator owns it.
 	Component string
+	ID        uint64
+	HasID     bool
 	// GraphField (MemberFactGraphField):
 	Graph       string
 	GraphModule string
 	FieldSpan   contract.Span
+	// Tuple (MemberFactTuple): declaration slot index.
+	Slot int
 }
 
 // CheckResult is the typed handoff from sema to later phases.

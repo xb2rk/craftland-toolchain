@@ -147,6 +147,14 @@ func (c *checker) checkExprInner(e ast.Expr) TypeInfo {
 // object context implies List<object>), and int/float literals
 // promote to BigFloat under a BigFloat expectation.
 func (c *checker) checkExprExpected(e ast.Expr, expected TypeInfo) TypeInfo {
+	t := c.checkExprExpectedInner(e, expected)
+	if c.exprTypes != nil && e != nil {
+		c.exprTypes[e] = t
+	}
+	return t
+}
+
+func (c *checker) checkExprExpectedInner(e ast.Expr, expected TypeInfo) TypeInfo {
 	if expected.Class == ClassUnknown {
 		return c.checkExpr(e)
 	}
@@ -264,12 +272,24 @@ func (c *checker) checkIdent(v *ast.IdentExpr) TypeInfo {
 	// (V1 bindEvent in bindExpectedType).
 	callRes := c.ix.ResolveCallable(c.fid(), "", v.Name)
 	if callRes.Found && callRes.Symbol.ID.Kind == KindEvent {
+		if c.memberFacts != nil {
+			f := MemberFact{Kind: MemberFactEvent}
+			if callRes.Symbol.HasWireID {
+				f.ID, f.HasID = uint64(callRes.Symbol.WireID), callRes.Symbol.WireID != 0
+			} else if callRes.Symbol.EditorID != 0 {
+				f.ID, f.HasID = uint64(callRes.Symbol.EditorID), true
+			}
+			c.memberFacts[v] = f
+		}
 		return c.classify(builtinTypeRef(dialect.BuiltinEventID))
 	}
 	// Bare graph references through an import alias resolve to
 	// ScriptID operands (V1 bindGraphRef via graphImport).
 	if imp, ok := c.ix.importByAlias(c.fid(), v.Name); ok && imp.Tier == TierProject {
 		if fi, ok2 := c.ix.byPath[imp.Module]; ok2 && fi.Parsed != nil && fi.Parsed.Graph != nil {
+			if c.memberFacts != nil {
+				c.memberFacts[v] = MemberFact{Kind: MemberFactGraphRef, GraphModule: imp.Module, Graph: fi.Parsed.Graph.Name}
+			}
 			return c.classify(builtinTypeRef(dialect.BuiltinScriptID))
 		}
 	}

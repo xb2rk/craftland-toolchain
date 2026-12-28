@@ -304,11 +304,14 @@ type LiteralExpr struct {
 	Neg  bool
 }
 
-// IdentExpr is a lowered identifier reference.
+// IdentExpr is a lowered identifier reference. Fact is the
+// sema-resolved static resolution (event/graph-ref), nil for ordinary
+// locals/fields.
 type IdentExpr struct {
 	Name   string
 	Symbol SymbolID
 	HasSym bool
+	Fact   *MemberFact
 }
 
 // EntityRefExpr is thisEntity/globalEntity.
@@ -324,6 +327,10 @@ const (
 	MemberFactEnum
 	MemberFactProperty
 	MemberFactGraphField
+	MemberFactEvent
+	MemberFactTuple
+	MemberFactGraphRef
+	MemberFactPropertyValue
 )
 
 // MemberFact is the sema resolution of a static member access carried
@@ -337,10 +344,15 @@ type MemberFact struct {
 	EnumBoxed  bool
 	// Property value:
 	Component string
-	// Graph field:
+	// Event / property wire ID (HasID=false ⇒ allocator owns it):
+	ID    uint64
+	HasID bool
+	// Graph field / graph ref:
 	Graph       string
 	GraphModule string
 	FieldSpan   contract.Span
+	// Tuple field slot:
+	Slot int
 }
 
 // MemberExpr is a lowered member access. NameSpan is the member-name

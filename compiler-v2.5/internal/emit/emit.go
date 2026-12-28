@@ -1570,6 +1570,19 @@ func (b *builder) emitValueExpr(fc *fnCtx, e ir.Expr) *wire.Msg {
 			params := []*wire.Msg{wire.VarValueString(fpos)}
 			return wire.FuncVal(stmtCaller(e.Span, "Invoke GetSelfGraphProperty", opGetSelfGraphProperty, params, nil))
 		}
+		// Sema-baked static ident facts (event / graph-ref values).
+		if e.Ident.Fact != nil {
+			switch e.Ident.Fact.Kind {
+			case ir.MemberFactEvent:
+				if e.Ident.Fact.HasID {
+					return wire.VarValueInt64(e.Ident.Fact.ID)
+				}
+				b.diag(contract.RuleEmitUnsupported, e.Span, "unsupported ident value %s (event ID unresolved)", name)
+				return wire.VarValueInt64(0)
+			case ir.MemberFactGraphRef:
+				return wire.VarValueString(b.graphID(e.Ident.Fact.GraphModule))
+			}
+		}
 		// Bare event used as a value (e.g. DispatchEventToEntity first
 		// arg): boxed int64 event ID (V1 eventOperand).
 		if id, ok := b.eventID(name); ok {
@@ -1724,12 +1737,51 @@ func (b *builder) emitMemberValue(fc *fnCtx, e ir.Expr) *wire.Msg {
 			}
 			b.diag(contract.RuleEmitUnsupported, e.Span, "unsupported emit expr member %s.%s (undecodable enum value)", m.Fact.EnumType, m.Name)
 			return wire.NewMsg(map[int][]any{})
-		case ir.MemberFactProperty:
-			if pid, ok := b.propertyID(m.Fact.Component, m.Name); ok {
-				return wire.VarValueInt64(pid)
+		case ir.MemberFactPropertyValue:
+			if m.Fact.HasID {
+				return wire.VarValueInt64(m.Fact.ID)
 			}
-			b.diag(contract.RuleEmitUnsupported, e.Span, "unsupported emit expr member %s.%s (property value unresolved)", m.Fact.Component, m.Name)
+			b.diag(contract.RuleEmitUnsupported, e.Span, "unsupported emit expr member %s.%s (property value ID unresolved)", m.Fact.Component, m.Name)
 			return wire.NewMsg(map[int][]any{})
+		case ir.MemberFactProperty:
+			// Receiver property read with baked ID: host<Comp>.Prop.
+			if m.Object.Kind == ir.ExprGenericPostfix && m.Object.Generic != nil {
+				if !m.Fact.HasID {
+					b.diag(contract.RuleEmitUnsupported, e.Span, "unsupported emit expr member %s.%s (property ID unresolved)", m.Fact.Component, m.Name)
+					return wire.NewMsg(map[int][]any{})
+				}
+				if id, ok := b.apiID("", "GetReplicationData"); ok {
+					host := b.emitValueExpr(fc, m.Object.Generic.Object)
+					pos := m.DotSpan
+					if posString(pos) == "" {
+						pos = m.NameSpan
+					}
+					return wire.FuncVal(stmtCaller(pos, "Invoke GetReplicationData", id, []*wire.Msg{host, wire.VarValueInt64(m.Fact.ID)}, nil))
+				}
+				b.diag(contract.RuleEmitUnsupported, e.Span, "unsupported emit expr member %s.%s (property getter unresolved)", m.Fact.Component, m.Name)
+				return wire.NewMsg(map[int][]any{})
+			}
+			b.diag(contract.RuleEmitUnsupported, e.Span, "unsupported emit expr member %s.%s (property access without receiver shape)", m.Fact.Component, m.Name)
+			return wire.NewMsg(map[int][]any{})
+		case ir.MemberFactEvent:
+			if m.Fact.HasID {
+				return wire.VarValueInt64(m.Fact.ID)
+			}
+			b.diag(contract.RuleEmitUnsupported, e.Span, "unsupported emit expr member %s (event ID unresolved)", m.Name)
+			return wire.NewMsg(map[int][]any{})
+		case ir.MemberFactTuple:
+			lib, readName := collectionABI(ir.TypeRef{Name: "List"}, false)
+			id, ok := b.apiID(lib, readName)
+			if !ok {
+				b.diag(contract.RuleEmitUnsupported, e.Span, "unsupported emit expr member %s (tuple read API unresolved)", m.Name)
+				return wire.NewMsg(map[int][]any{})
+			}
+			base := b.emitValueExpr(fc, m.Object)
+			pos := m.DotSpan
+			if posString(pos) == "" {
+				pos = m.NameSpan
+			}
+			return wire.FuncVal(stmtCaller(pos, "Invoke "+readName, id, []*wire.Msg{base, wire.VarValueInt(int64(m.Fact.Slot))}, nil))
 		case ir.MemberFactGraphField:
 			recv := wire.FuncVal(stmtCaller(e.Span, "Invoke GlobalEntity", opGlobalEntity, nil, nil))
 			fpos := posString(m.Fact.FieldSpan)
