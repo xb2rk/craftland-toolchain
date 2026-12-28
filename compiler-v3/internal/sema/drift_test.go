@@ -172,6 +172,22 @@ func TestRefRecording(t *testing.T) {
 	}
 }
 
+// TestIndexSymbolsReturnsCopy locks Index immutability: mutating a
+// returned Symbols slice must not corrupt the cached registry order.
+func TestIndexSymbolsReturnsCopy(t *testing.T) {
+	gen := testGen(t, nil)
+	ix, _ := Build(gen, []source.File{srcFile(1, "main.fcg", "graph Main {\n}\n")})
+	syms := ix.Symbols()
+	if len(syms) == 0 {
+		t.Fatal("expected symbols")
+	}
+	first := syms[0]
+	syms[0] = nil
+	if again := ix.Symbols(); len(again) == 0 || again[0] != first {
+		t.Fatalf("Symbols() shares its backing slice with the index: again[0]=%v want %v", again, first)
+	}
+}
+
 // TestRefPayloads locks the Ref payloads that used to travel only in
 // MemberFact/CallFact (characterization for deleting those channels):
 // enum decode, graph field, tuple slot, and call target/result must

@@ -71,6 +71,29 @@ func TestReadSnapshot_SingleReadDeterministic(t *testing.T) {
 	}
 }
 
+func TestSnapshot_ImmutableAgainstCallerMutation(t *testing.T) {
+	base := fstest.MapFS{"a.fcg": &fstest.MapFile{Data: []byte("AAA")}}
+	s, err := ReadSnapshot(base, []string{"a.fcg"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Mutating a slice returned by Files() must not reach the snapshot.
+	files := s.Files()
+	files[0].Bytes[0] = 'X'
+	if got := string(s.Files()[0].Bytes); got != "AAA" {
+		t.Fatalf("Files() shares Bytes with snapshot: got %q", got)
+	}
+	// Same for File()/ByPath().
+	f, ok := s.File(files[0].ID)
+	if !ok {
+		t.Fatal("File miss")
+	}
+	f.Bytes[0] = 'Y'
+	if got, _ := s.ByPath("a.fcg"); string(got.Bytes) != "AAA" {
+		t.Fatalf("File()/ByPath() shares Bytes with snapshot: got %q", got.Bytes)
+	}
+}
+
 func TestReadSnapshot_RejectsDuplicateNormalizedPath(t *testing.T) {
 	base := fstest.MapFS{"a.fcg": &fstest.MapFile{Data: []byte("A")}}
 	_, err := ReadSnapshot(&countingFS{fsys: base, count: map[string]int{}}, []string{"a.fcg", `./a.fcg`})

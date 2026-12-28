@@ -24,13 +24,17 @@ type Snapshot struct {
 	digest contract.Digest
 }
 
-// Files returns a copy of files in deterministic order.
+// Files returns a deep copy of files in deterministic order: the
+// returned File values (including Bytes) are caller-owned, so
+// mutating them cannot reach the snapshot (immutable input contract).
 func (s *Snapshot) Files() []File {
 	if s == nil {
 		return nil
 	}
 	out := make([]File, len(s.files))
-	copy(out, s.files)
+	for i, f := range s.files {
+		out[i] = File{ID: f.ID, Path: f.Path, Digest: f.Digest, Bytes: append([]byte(nil), f.Bytes...)}
+	}
 	return out
 }
 
@@ -49,7 +53,9 @@ func (s *Snapshot) File(id contract.FileID) (File, bool) {
 	if i < 0 || i >= len(s.files) {
 		return File{}, false
 	}
-	return s.files[i], true
+	f := s.files[i]
+	f.Bytes = append([]byte(nil), f.Bytes...)
+	return f, true
 }
 
 func (s *Snapshot) ByPath(p string) (File, bool) {

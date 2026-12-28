@@ -164,6 +164,13 @@ v2.5 (đo bằng grep toàn cây, không đọc mẫu).
 | `sema.TypeInfo` (`typemodel.go:142`) | 11 | Trộn 4 câu hỏi khác nhau trong một túi: class, carrier (Scalar), builtin tag, định danh symbol, generic args, func sig, alias alternatives. "ColorCarrier bool" là một carrier bị ép thành cờ phụ |
 | V1 `TypedOperand` (`ir/ir.go:136`) | **28** | Gốc của pattern này; nó chạy được vì một ngữ cảnh duy nhất sở hữu nó. Khi tách sema/lower/emit, mọi field phải được sao chép qua biên hoặc bị mất → phải resolve lại (đúng những gì đã xảy ra ở TP-B/TP-E) |
 
+**Trạng thái v3 sau đợt audit cleanup (2026-12-28):** ratchet khóa cả
+`Ref=24`, `Symbol=20`, `Index=16`, `checker=13`, `TypeInfo=12`,
+`EditorSnapshot=14` (`archguard_test.go` `fieldRatchet`, đo bằng
+`go/ast`); `MemberFact`/`CallFact` đã xóa khỏi v3 (Ref là kênh duy
+nhất); `Ref` vẫn là flat union 24 field — tách payload theo kind là
+quyết định của increment 5, ratchet khóa số 24 cho tới khi đó.
+
 Hậu quả đo được: `MemberFactKind` mọc 4 → 8 kind chỉ trong TP-B/TP-E; mỗi
 lần mọc phải sửa 4 file (sema producer, ir mirror enum, lower conversion,
 emit switch). Đây là "slap thêm field" mà người dùng nhìn thấy trong diff.

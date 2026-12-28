@@ -358,7 +358,9 @@ func (ix *Index) sortedIDs() []SymbolID {
 // build time; sorting per call made classify quadratic on corpora).
 func (ix *Index) Symbols() []*Symbol {
 	if ix.sorted != nil {
-		return ix.sorted
+		// Copy: the cached order is index-owned; callers must not be
+		// able to corrupt it (immutability contract).
+		return append([]*Symbol(nil), ix.sorted...)
 	}
 	ids := ix.sortedIDs()
 	out := make([]*Symbol, 0, len(ids))

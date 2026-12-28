@@ -64,6 +64,16 @@ var fieldRatchet = map[string]int{
 	"dialect.OpcodeSpec":   2,
 	"toolchain.Generation": 10,
 	"parity.renamer":       2,
+	// Core sema/toolchain structs measured by go/ast (audit cleanup):
+	// Ref is a flat per-kind union — splitting it into payload
+	// structs is an increment-5 decision; until then the cap locks
+	// 24. Any growth needs an INVENTORY §8 provenance row first.
+	"sema.Ref":                 24,
+	"sema.Symbol":              20,
+	"sema.Index":               16,
+	"sema.checker":             13,
+	"sema.TypeInfo":            12,
+	"toolchain.EditorSnapshot": 14,
 }
 
 func internalRoot(t *testing.T) string {

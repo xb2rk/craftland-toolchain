@@ -140,6 +140,14 @@ Chính sách (đã chốt ở DESIGN §8):
   chọn ứng viên đầu xác định), D-11 (editor enum nhận nil), `!` giữ chặt
   bool/int chờ stock probe. Phân bổ ID theo Index (adapter alloc) vẫn
   thuộc increment 4 phía sema khi lower/emit cần — hiện sema chưa dùng alloc.
+- ✅ Audit cleanup (4 commit sau 7ed7092): xóa MemberFact/CallFact
+  (Ref là kênh duy nhất); contract.SortedKeys một chỗ; floor/2^53-1
+  một nguồn trong dialect; wire consts khóa bằng test đối chiếu
+  Schemas; vector axis typed từ bảng dialect (V1 VectorExpressions,
+  Quaternion không axis) + tag Builtin tại constructor, xóa fallback
+  spelling (ngoại lệ ghi nhận: `rootEntityComponentName` — mirror
+  component Entity ID 10); ratchet phủ Ref/Symbol/Index/checker/
+  TypeInfo/EditorSnapshot; Snapshot/Symbols trả copy sâu.
 - Tiếp theo: increment 5 (IR/lower mỏng: enum tự chứa, SymbolID chung,
   lower chỉ chép Ref; cổng: IR không chứa quyết định resolve).
 - Không sửa v2.5 nữa trừ khi người dùng đổi hướng tường minh.
