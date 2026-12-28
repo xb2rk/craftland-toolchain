@@ -3,9 +3,16 @@ package session
 import (
 	"context"
 
+	"craftland/compiler-v2.5/internal/assembly"
 	"craftland/compiler-v2.5/internal/contract"
+	"craftland/compiler-v2.5/internal/emit"
+	"craftland/compiler-v2.5/internal/ir"
+	"craftland/compiler-v2.5/internal/lower"
+	"craftland/compiler-v2.5/internal/sema"
 	"craftland/compiler-v2.5/internal/source"
 	"craftland/compiler-v2.5/internal/toolchain"
+	"craftland/compiler-v2.5/internal/validate"
+	"craftland/compiler-v2.5/internal/wire"
 )
 
 // Store is the cache seam. Core compile does not know cache implementation.
@@ -26,12 +33,15 @@ type Options struct {
 	Cache   Store
 }
 
-// Result is a minimal skeleton compile result.
+// Result is a compile result.
 type Result struct {
 	Diagnostics []contract.Diagnostic
+	Program     ir.Program
+	Graphs      []*wire.Msg
+	Blobs       [][]byte
 }
 
-// Compile is the pipeline entrypoint. Skeleton: validates inputs only.
+// Compile runs parse+sema+lower+emit+validate+assembly (P7 vertical slice).
 func Compile(_ context.Context, gen *toolchain.Generation, snap *source.Snapshot, opts Options) (Result, error) {
 	_ = opts
 	var diags []contract.Diagnostic
@@ -41,5 +51,22 @@ func Compile(_ context.Context, gen *toolchain.Generation, snap *source.Snapshot
 	if snap == nil {
 		diags = append(diags, contract.Diagnostic{Rule: contract.RuleSessionMissingSnapshot, Severity: contract.SeverityError, Phase: contract.PhaseSession, Message: "missing snapshot"})
 	}
-	return Result{Diagnostics: diags}, nil
+	if len(diags) > 0 {
+		return Result{Diagnostics: diags}, nil
+	}
+	files := snap.Files()
+	sem := sema.CheckWithResult(gen, files)
+	diags = append(diags, sem.Diagnostics...)
+	lr := lower.Lower(sem, files)
+	diags = append(diags, lr.Diagnostics...)
+	em := emit.Emit(lr.Program, gen)
+	diags = append(diags, em.Diagnostics...)
+	blobs := make([][]byte, 0, len(em.Graphs))
+	for _, g := range em.Graphs {
+		v := validate.ValidateGraph(g)
+		diags = append(diags, v.Diagnostics...)
+		blobs = append(blobs, assembly.Assemble(g).Blob)
+	}
+	return Result{Diagnostics: diags, Program: lr.Program, Graphs: em.Graphs, Blobs: blobs}, nil
 }
+
