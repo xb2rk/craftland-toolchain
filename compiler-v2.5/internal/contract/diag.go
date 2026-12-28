@@ -41,9 +41,20 @@ const (
 	RuleSemaTypeMismatch         RuleID = "sema.type_mismatch"
 	RuleSemaArityMismatch        RuleID = "sema.arity_mismatch"
 	RuleSemaReturnMismatch       RuleID = "sema.return_mismatch"
+	RuleSemaControlFlow          RuleID = "sema.control_flow"
+	RuleSemaBadOperand           RuleID = "sema.bad_operand"
+	RuleSemaOutArg               RuleID = "sema.out_arg"
+
+	RuleLowerUnsupported RuleID = "lower.unsupported"
+	RuleLowerInvariant   RuleID = "lower.invariant"
+
+	RuleEmitUnsupported RuleID = "emit.unsupported"
+	RuleEmitInvariant   RuleID = "emit.invariant"
+
+	RuleValidateInvalid RuleID = "validate.invalid"
 )
 
-// Diagnostic is a typed compile diagnostic. No string parsing is required by callers.
+// Diagnostic is the typed diagnostic surface. No stringly severity/phase/rule.
 type Diagnostic struct {
 	Rule     RuleID
 	Severity Severity
@@ -52,7 +63,7 @@ type Diagnostic struct {
 	Message  string
 }
 
-// Collector collects diagnostics in append order.
+// Collector gathers diagnostics.
 type Collector struct {
 	items []Diagnostic
 }

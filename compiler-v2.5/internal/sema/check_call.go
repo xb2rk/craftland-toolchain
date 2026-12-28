@@ -21,24 +21,25 @@ func isArithmeticOp(op ast.BinaryOp) bool {
 }
 
 func isStringScalar(t TypeInfo) bool {
-	return t.Class == ClassScalar && t.Name == "string"
+	return t.Builtin == dialect.BuiltinString || (t.Class == ClassScalar && t.Scalar == dialect.ScalarString)
 }
 
 func isBoolScalar(t TypeInfo) bool {
-	return t.Class == ClassScalar && t.Name == "bool"
+	return t.Builtin == dialect.BuiltinBool || (t.Class == ClassScalar && t.Scalar == dialect.ScalarBool)
 }
 
 func isIntScalar(t TypeInfo) bool {
-	return t.Class == ClassScalar && t.Name == "int"
+	return t.Builtin == dialect.BuiltinInt
 }
 
 // numberScalarType mirrors V1 numberType spellings for vector
 // scalar operands: int, float, Number.
 func numberScalarType(t TypeInfo) bool {
-	if t.Class == ClassScalar {
-		return t.Name == "int" || t.Name == "float"
+	switch t.Builtin {
+	case dialect.BuiltinInt, dialect.BuiltinFloat, dialect.BuiltinNumber:
+		return true
 	}
-	return t.Name == "Number"
+	return false
 }
 
 func canOrder(t TypeInfo) bool {
@@ -78,11 +79,10 @@ func (c *checker) checkMember(v *ast.MemberExpr) TypeInfo {
 			}
 			return TypeInfo{Class: ClassUnknown}
 		}
-	}
-	// Enum member: Object is a type name resolving to an enum.
-	if id, ok := v.Object.(*ast.IdentExpr); ok {
-		if res := c.ix.ResolveType(c.fid(), "", id.Name); res.Found && res.Symbol.ID.Kind == KindEnum {
-			for _, m := range res.Symbol.EnumMembers {
+		// Enum member: Object is a type name resolving to an enum.
+		typeRes := c.ix.ResolveType(c.fid(), "", id.Name)
+		if typeRes.Found && typeRes.Symbol != nil && typeRes.Symbol.ID.Kind == KindEnum {
+			for _, m := range typeRes.Symbol.EnumMembers {
 				if m.Name == v.Name {
 					return c.classify(ast.DomainType{Type: ast.TypeRef{Name: id.Name}})
 				}
@@ -102,20 +102,21 @@ func (c *checker) checkMember(v *ast.MemberExpr) TypeInfo {
 				}
 			}
 		}
-		// Graph-typed owner: OtherGraph.Field / OtherGraph.Func()
-		if res := c.ix.ResolveType(c.fid(), "", id.Name); res.Found && res.Symbol.ID.Kind == KindGraph {
-			if ft, found := c.graphMemberType(res.Symbol, v.Name); found {
-				return ft
+		if typeRes.Found && typeRes.Symbol != nil {
+			// Graph-typed owner: OtherGraph.Field / OtherGraph.Func()
+			if typeRes.Symbol.ID.Kind == KindGraph {
+				if ft, found := c.graphMemberType(typeRes.Symbol, v.Name); found {
+					return ft
+				}
 			}
-		}
-		// Static property access on a component/tuple type name
-		// (Transform.Position, SkyBox.LightColor) yields a Property
-		// handle, not the field value type (V1 bindPropertyValue
-		// static path; V2 expr.go:137-142).
-		if res := c.ix.ResolveType(c.fid(), "", id.Name); res.Found &&
-			res.Symbol.ID.Kind == KindComponent {
-			if _, found := c.fieldTypeOf(res.Symbol, v.Name); found {
-				return c.classify(ast.DomainType{Type: ast.TypeRef{Name: "Property"}})
+			// Static property access on a component/tuple type name
+			// (Transform.Position, SkyBox.LightColor) yields a Property
+			// handle, not the field value type (V1 bindPropertyValue
+			// static path; V2 expr.go:137-142).
+			if typeRes.Symbol.ID.Kind == KindComponent {
+				if _, found := c.fieldTypeOf(typeRes.Symbol, v.Name); found {
+					return c.classify(ast.DomainType{Type: ast.TypeRef{Name: "Property"}})
+				}
 			}
 		}
 	}
@@ -253,32 +254,37 @@ func (c *checker) checkTupleLit(v *ast.TupleLitExpr) TypeInfo {
 	var sym *Symbol
 	if res.Found {
 		sym = res.Symbol
+	} else {
+		c.diag(contract.RuleSemaUnresolvedName, v.Span_, "unknown tuple type %s", v.Name)
 	}
 	for _, f := range v.Fields {
+		if sym == nil {
+			c.checkExpr(f.Value)
+			continue
+		}
 		var vt TypeInfo
 		checkedWithExpect := false
-		if sym != nil {
-			found := false
-			for _, decl := range c.ix.mergedFields(sym) {
-				if decl.Name == f.Name {
-					found = true
-					if decl.Type != nil {
-						want := c.classifyInFile(sym.FileID, *decl.Type)
-						vt = c.checkExprExpected(f.Value, want)
-						checkedWithExpect = true
-						if !c.ix.StrictAssignable(vt, want) {
-							c.diag(contract.RuleSemaTypeMismatch, f.Value.Span(), "field %s type mismatch", f.Name)
-						}
+		found := false
+		for _, decl := range c.ix.mergedFields(sym) {
+			if decl.Name == f.Name {
+				found = true
+				if decl.Type != nil {
+					want := c.classifyInFile(sym.FileID, *decl.Type)
+					vt = c.checkExprExpected(f.Value, want)
+					checkedWithExpect = true
+					if !c.ix.StrictAssignable(vt, want) {
+						c.diag(contract.RuleSemaTypeMismatch, f.Value.Span(), "field %s type mismatch", f.Name)
 					}
-					break
 				}
+				break
 			}
-			if !checkedWithExpect {
-				vt = c.checkExpr(f.Value)
-			}
-			if !found {
-				c.diag(contract.RuleSemaUnresolvedName, f.Span_, "type %s has no field %s", v.Name, f.Name)
-			}
+		}
+		if !checkedWithExpect {
+			vt = c.checkExpr(f.Value)
+		}
+		_ = vt
+		if !found {
+			c.diag(contract.RuleSemaUnresolvedName, f.Span_, "type %s has no field %s", v.Name, f.Name)
 		}
 	}
 	if sym != nil {
@@ -309,8 +315,24 @@ func (c *checker) checkAnonFunc(fn *ast.AnonFuncExpr) {
 
 // --- calls ---
 
-func (c *checker) checkCall(callee ast.Expr, args []ast.Expr, span contract.Span) TypeInfo {
+func (c *checker) checkCallExpr(call *ast.CallExpr) TypeInfo {
+	return c.checkCallNode(call, call.Callee, call.Args, call.Span_)
+}
+
+func (c *checker) checkCallStmt(stmt *ast.CallStmt) TypeInfo {
+	return c.checkCallNode(stmt, stmt.Callee, stmt.Args, stmt.Span_)
+}
+
+func (c *checker) checkCallNode(node ast.Node, callee ast.Expr, args []ast.Expr, span contract.Span) TypeInfo {
 	sig, calleeSym, unchecked := c.callSignature(callee, span)
+	if c.calls != nil {
+		fact := CallFact{Sig: sig, Unchecked: unchecked}
+		if calleeSym != nil {
+			fact.Target = calleeSym.ID
+			fact.HasTarget = true
+		}
+		c.calls[node] = fact
+	}
 	if unchecked || sig == nil {
 		// Still check argument expressions; out args define locals.
 		for _, a := range args {
@@ -343,13 +365,13 @@ func (c *checker) checkCall(callee ast.Expr, args []ast.Expr, span contract.Span
 		want := c.classify(prm.Type)
 		if out, ok := a.(*ast.OutVarArgExpr); ok {
 			if !prm.Out {
-				c.diag(contract.RuleSemaTypeMismatch, a.Span(), "out var argument for non-out parameter %s", prm.Name)
+				c.diag(contract.RuleSemaOutArg, a.Span(), "out var argument for non-out parameter %s", prm.Name)
 			}
 			c.define(out.Name, want)
 			continue
 		}
 		if prm.Out {
-			c.diag(contract.RuleSemaTypeMismatch, a.Span(), "parameter %s requires an out var argument", prm.Name)
+			c.diag(contract.RuleSemaOutArg, a.Span(), "parameter %s requires an out var argument", prm.Name)
 			c.checkExpr(a)
 			continue
 		}

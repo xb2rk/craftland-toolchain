@@ -246,39 +246,48 @@ func (p *parser) ifStmt() ast.Stmt {
 	return result
 }
 
-// ifBranchStmt retries the head with tuple prefixes disallowed when
-// the block '{' was eaten as a tuple literal (V1 ifBranchStmt).
-func (p *parser) ifBranchStmt() *ast.IfStmt {
+// withHeadRetry retries parseHead with tuple prefixes disallowed when the
+// first attempt consumed tokens ambiguously (V1 noTuplePrefix retry).
+// parseTail runs with normal tuple-prefix mode in both attempts.
+func (p *parser) withHeadRetry(parseHead func(), parseTail func()) {
 	c := p.save()
-	ifTok := p.expect(lexer.KwIf)
-	head := p.expressionStmt()
-	block := p.codeBlock()
+	parseHead()
+	parseTail()
 	if p.checkpointClean(c) {
-		return &ast.IfStmt{Cond: head, Then: block, Span_: spanBetween(ifTok.Span, block.Span_)}
+		return
 	}
 	p.restore(c)
 	p.noTuplePrefix = true
-	ifTok = p.expect(lexer.KwIf)
-	head = p.expressionStmt()
+	parseHead()
 	p.noTuplePrefix = false
-	block = p.codeBlock()
+	parseTail()
+}
+
+// ifBranchStmt retries the head with tuple prefixes disallowed when
+// the block '{' was eaten as a tuple literal (V1 ifBranchStmt).
+func (p *parser) ifBranchStmt() *ast.IfStmt {
+	var ifTok lexer.Token
+	var head ast.Expr
+	var block *ast.BlockStmt
+	p.withHeadRetry(func() {
+		ifTok = p.expect(lexer.KwIf)
+		head = p.expressionStmt()
+	}, func() {
+		block = p.codeBlock()
+	})
 	return &ast.IfStmt{Cond: head, Then: block, Span_: spanBetween(ifTok.Span, block.Span_)}
 }
 
 func (p *parser) forStmt() ast.Stmt {
-	c := p.save()
-	forTok := p.expect(lexer.KwFor)
-	head := p.forExpressionStmt()
-	block := p.codeBlock()
-	if p.checkpointClean(c) {
-		return finishFor(forTok, head, block)
-	}
-	p.restore(c)
-	p.noTuplePrefix = true
-	forTok = p.expect(lexer.KwFor)
-	head = p.forExpressionStmt()
-	p.noTuplePrefix = false
-	block = p.codeBlock()
+	var forTok lexer.Token
+	var head *forHead
+	var block *ast.BlockStmt
+	p.withHeadRetry(func() {
+		forTok = p.expect(lexer.KwFor)
+		head = p.forExpressionStmt()
+	}, func() {
+		block = p.codeBlock()
+	})
 	return finishFor(forTok, head, block)
 }
 
@@ -332,22 +341,16 @@ func (p *parser) forExpression() *forHead {
 }
 
 func (p *parser) whileStmt() ast.Stmt {
-	c := p.save()
-	whileTok := p.expect(lexer.KwWhile)
-	head := p.expressionStmt()
-	block := p.codeBlock()
-	if p.checkpointClean(c) {
-		return &ast.WhileStmt{Cond: head, Body: block,
-			Span_: spanBetween(whileTok.Span, block.Span_)}
-	}
-	p.restore(c)
-	p.noTuplePrefix = true
-	whileTok = p.expect(lexer.KwWhile)
-	head = p.expressionStmt()
-	p.noTuplePrefix = false
-	block = p.codeBlock()
-	return &ast.WhileStmt{Cond: head, Body: block,
-		Span_: spanBetween(whileTok.Span, block.Span_)}
+	var whileTok lexer.Token
+	var head ast.Expr
+	var block *ast.BlockStmt
+	p.withHeadRetry(func() {
+		whileTok = p.expect(lexer.KwWhile)
+		head = p.expressionStmt()
+	}, func() {
+		block = p.codeBlock()
+	})
+	return &ast.WhileStmt{Cond: head, Body: block, Span_: spanBetween(whileTok.Span, block.Span_)}
 }
 
 func (p *parser) switchStmt() ast.Stmt {
@@ -357,16 +360,12 @@ func (p *parser) switchStmt() ast.Stmt {
 	// subjects, probe 2026-12-27); if it does not parse cleanly to
 	// the block '{', rewind and parse with tuple prefixes disallowed
 	// so the block is not eaten as `value{...}` (V1 head-retry).
-	c := p.save()
-	subject := p.expressionStmt()
-	p.expect(lexer.LBrace)
-	if !p.checkpointClean(c) {
-		p.restore(c)
-		p.noTuplePrefix = true
+	var subject ast.Expr
+	p.withHeadRetry(func() {
 		subject = p.expressionStmt()
-		p.noTuplePrefix = false
+	}, func() {
 		p.expect(lexer.LBrace)
-	}
+	})
 	s := &ast.SwitchStmt{Subject: subject}
 	for !p.at(lexer.RBrace) && !p.at(lexer.EOF) {
 		if p.atAny(lexer.Semi, lexer.EOS) {

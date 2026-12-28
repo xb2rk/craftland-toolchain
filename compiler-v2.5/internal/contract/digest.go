@@ -32,3 +32,11 @@ func SumParts(parts ...[]byte) Digest {
 	copy(out[:], h.Sum(nil))
 	return out
 }
+
+// IDBytes encodes a signed integer ID as deterministic big-endian
+// bytes preserving the two's-complement bit pattern.
+func IDBytes(v int64) []byte {
+	u := uint64(v)
+	return []byte{byte(u >> 56), byte(u >> 48), byte(u >> 40), byte(u >> 32),
+		byte(u >> 24), byte(u >> 16), byte(u >> 8), byte(u)}
+}

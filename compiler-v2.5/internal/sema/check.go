@@ -10,12 +10,40 @@ import (
 	"craftland/compiler-v2.5/internal/toolchain"
 )
 
+// CallFact is a typed semantic fact for a resolved call site.
+type CallFact struct {
+	Target    SymbolID
+	HasTarget bool
+	Sig       *ast.Signature
+	Unchecked bool
+}
+
+// CheckResult is the typed handoff from sema to later phases.
+// It keeps Check() backward-compatible while exposing semantic facts
+// needed by P6 lowering (no stringly re-resolution).
+type CheckResult struct {
+	Index       *Index
+	Diagnostics []contract.Diagnostic
+	ExprTypes   map[ast.Expr]TypeInfo
+	Calls       map[ast.Node]CallFact
+}
+
 // Check builds the registry and type-checks project files.
 // It returns the index plus all diagnostics (registry + checking)
 // in deterministic order: build order, then per-file check order.
 func Check(gen *toolchain.Generation, project []source.File) (*Index, []contract.Diagnostic) {
+	r := CheckWithResult(gen, project)
+	return r.Index, r.Diagnostics
+}
+
+// CheckWithResult is the additive typed-handoff entry point.
+func CheckWithResult(gen *toolchain.Generation, project []source.File) *CheckResult {
 	ix, diags := Build(gen, project)
-	c := &checker{ix: ix}
+	c := &checker{
+		ix:        ix,
+		exprTypes: map[ast.Expr]TypeInfo{},
+		calls:     map[ast.Node]CallFact{},
+	}
 	for _, info := range ix.files {
 		if info.Tier != TierProject || info.Parsed == nil {
 			continue
@@ -33,7 +61,7 @@ func Check(gen *toolchain.Generation, project []source.File) (*Index, []contract
 		}
 	}
 	diags = append(diags, c.diags...)
-	return ix, diags
+	return &CheckResult{Index: ix, Diagnostics: diags, ExprTypes: c.exprTypes, Calls: c.calls}
 }
 
 type checker struct {
@@ -45,6 +73,8 @@ type checker struct {
 	scopes     []map[string]TypeInfo
 	funcResult *ast.DomainType
 	inLoop     int
+	exprTypes  map[ast.Expr]TypeInfo
+	calls      map[ast.Node]CallFact
 }
 
 var voidInfo = TypeInfo{Class: ClassVoid}
@@ -272,11 +302,11 @@ func (c *checker) checkStmt(s ast.Stmt) {
 		c.checkReturn(stmt)
 	case *ast.BreakStmt:
 		if c.inLoop == 0 {
-			c.diag(contract.RuleSemaTypeMismatch, stmt.Span_, "break outside loop")
+			c.diag(contract.RuleSemaControlFlow, stmt.Span_, "break outside loop")
 		}
 	case *ast.ContinueStmt:
 		if c.inLoop == 0 {
-			c.diag(contract.RuleSemaTypeMismatch, stmt.Span_, "continue outside loop")
+			c.diag(contract.RuleSemaControlFlow, stmt.Span_, "continue outside loop")
 		}
 	case *ast.VarDeclStmt:
 		c.checkVarDecl(stmt.Decl)
@@ -296,10 +326,10 @@ func (c *checker) checkStmt(s ast.Stmt) {
 	case *ast.SelfModifyStmt:
 		t := c.checkExpr(stmt.Target)
 		if d := DomainOf(t); d != DomainNotNumeric && !isNumericDomain(d) {
-			c.diag(contract.RuleSemaTypeMismatch, stmt.Span_, "++/-- requires a numeric target")
+			c.diag(contract.RuleSemaBadOperand, stmt.Span_, "++/-- requires a numeric target")
 		}
 	case *ast.CallStmt:
-		c.checkCall(stmt.Callee, stmt.Args, stmt.Span_)
+		c.checkCallStmt(stmt)
 	case *ast.ExprStmt:
 		c.checkExpr(stmt.Expr)
 	case *ast.IfStmt:
@@ -474,6 +504,10 @@ func (c *checker) checkCompound(stmt *ast.AssignStmt, targetT, valueT TypeInfo) 
 func isVectorType(t TypeInfo) bool {
 	if t.Class != ClassNamed {
 		return false
+	}
+	switch t.Builtin {
+	case dialect.BuiltinVector2, dialect.BuiltinVector3, dialect.BuiltinQuaternion:
+		return true
 	}
 	switch t.Name {
 	case "Vector2", "Vector3", "Quaternion":

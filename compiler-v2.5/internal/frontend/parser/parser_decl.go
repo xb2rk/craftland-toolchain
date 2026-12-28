@@ -8,17 +8,17 @@ import (
 
 // --- graph declaration (GRAMMAR §3.1/§5) ---
 
+func (p *parser) spanFromDecorators(decs []ast.Decorator, fallback contract.Span) contract.Span {
+	if len(decs) > 0 {
+		return decs[0].Span_
+	}
+	return fallback
+}
+
 func (p *parser) graphDecl() *ast.GraphDecl {
 	decs := p.parseDecorators()
 	static := false
-	var decStart contract.Span
-	if len(decs) > 0 {
-		decStart = decs[0].Span_
-	}
-	start := p.cur().Span
-	if len(decs) > 0 {
-		start = decStart
-	}
+	start := p.spanFromDecorators(decs, p.cur().Span)
 	if p.at(lexer.KwStatic) {
 		p.advance()
 		static = true
@@ -140,6 +140,9 @@ func (p *parser) defineIsFuncPoint() bool {
 			depth--
 		case lexer.Colon:
 			if depth == 0 {
+				if i+1 >= len(p.toks) {
+					return false
+				}
 				n := p.toks[i+1].Kind
 				return n == lexer.KwFunc || (n == lexer.KwAsync && i+2 < len(p.toks) && p.toks[i+2].Kind == lexer.KwFunc)
 			}
@@ -154,10 +157,7 @@ func (p *parser) defineIsFuncPoint() bool {
 
 func (p *parser) defineType() ast.Decl {
 	decs := p.parseDecorators()
-	start := p.expect(lexer.KwDefine).Span
-	if len(decs) > 0 {
-		start = decs[0].Span_
-	}
+	start := p.spanFromDecorators(decs, p.expect(lexer.KwDefine).Span)
 	name := p.typeRule()
 	d := &ast.DefineTypeDecl{Name: name, Decorators: decs}
 	if p.at(lexer.Colon) {
@@ -182,10 +182,7 @@ func (p *parser) defineFuncPointType() ast.Decl {
 
 func (p *parser) defineAlias() ast.Decl {
 	decs := p.parseDecorators()
-	start := p.cur().Span
-	if len(decs) > 0 {
-		start = decs[0].Span_
-	}
+	start := p.spanFromDecorators(decs, p.cur().Span)
 	p.expect(lexer.KwAlias)
 	name := p.qualifiedIdent()
 	p.expect(lexer.Assign)
@@ -197,10 +194,7 @@ func (p *parser) defineAlias() ast.Decl {
 
 func (p *parser) defineEnum() ast.Decl {
 	decs := p.parseDecorators()
-	start := p.cur().Span
-	if len(decs) > 0 {
-		start = decs[0].Span_
-	}
+	start := p.spanFromDecorators(decs, p.cur().Span)
 	d := &ast.EnumDecl{Decorators: decs}
 	if p.at(lexer.KwPartial) {
 		p.advance()
@@ -224,10 +218,7 @@ func (p *parser) defineEnum() ast.Decl {
 
 func (p *parser) enumStmtDecl() ast.EnumMember {
 	decs := p.parseDecorators()
-	start := p.cur().Span
-	if len(decs) > 0 {
-		start = decs[0].Span_
-	}
+	start := p.spanFromDecorators(decs, p.cur().Span)
 	m := ast.EnumMember{Name: p.qualifiedIdent(), Decorators: decs}
 	if p.at(lexer.Assign) {
 		p.advance()
@@ -240,10 +231,7 @@ func (p *parser) enumStmtDecl() ast.EnumMember {
 
 func (p *parser) defineTuple() ast.Decl {
 	decs := p.parseDecorators()
-	start := p.cur().Span
-	if len(decs) > 0 {
-		start = decs[0].Span_
-	}
+	start := p.spanFromDecorators(decs, p.cur().Span)
 	p.expect(lexer.KwTuple)
 	name := p.domainType()
 	p.expect(lexer.LBrace)
@@ -264,10 +252,7 @@ func (p *parser) defineTuple() ast.Decl {
 
 func (p *parser) defineComponent() ast.Decl {
 	decs := p.parseDecorators()
-	start := p.cur().Span
-	if len(decs) > 0 {
-		start = decs[0].Span_
-	}
+	start := p.spanFromDecorators(decs, p.cur().Span)
 	d := &ast.ComponentDecl{Decorators: decs}
 	if p.atAny(lexer.KwAbstract, lexer.KwPartial) {
 		d.Modifier = p.advance().Text
@@ -295,19 +280,14 @@ func (p *parser) defineComponent() ast.Decl {
 func (p *parser) defineFuncHeader() ast.Decl {
 	decs := p.parseDecorators()
 	async, name, sig, start := p.funcHeader()
-	if len(decs) > 0 {
-		start = decs[0].Span_
-	}
+	start = p.spanFromDecorators(decs, start)
 	return &ast.FuncHeaderDecl{Async: async, Name: name, Sig: sig, Decorators: decs,
 		Span_: spanBetween(start, p.prevSpan())}
 }
 
 func (p *parser) defineEventHeader() ast.Decl {
 	decs := p.parseDecorators()
-	start := p.cur().Span
-	if len(decs) > 0 {
-		start = decs[0].Span_
-	}
+	start := p.spanFromDecorators(decs, p.cur().Span)
 	p.expect(lexer.KwEvent)
 	name := p.qualifiedIdent()
 	params := p.eventParams()
@@ -317,10 +297,7 @@ func (p *parser) defineEventHeader() ast.Decl {
 
 func (p *parser) defineDeclareGraph() ast.Decl {
 	decs := p.parseDecorators()
-	start := p.cur().Span
-	if len(decs) > 0 {
-		start = decs[0].Span_
-	}
+	start := p.spanFromDecorators(decs, p.cur().Span)
 	p.expect(lexer.KwDeclare)
 	d := &ast.DeclareGraphDecl{Decorators: decs}
 	if p.at(lexer.KwStatic) {

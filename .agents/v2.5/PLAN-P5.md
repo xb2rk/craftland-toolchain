@@ -60,9 +60,15 @@
       Fixes were general rules only (documented in commits).
 - [~] P5.0.6 Pin ambiguous/speculative corners with stock probes:
       parser supersets decided in Phase A (`.agents/v2.5/probes.md`).
-      Remaining: typeof/generic-arg unknown meta-types
-      (e.g. ZombieRegistry) - currently accepted silently;
-      needs a stock probe + meta-type tier decision.
+      Remaining: unknown-arg handling in `typeof(...)` / generic
+      postfix currently accepted silently (P5.0.6). NOTE:
+      `ZombieRegistry` is **not** a meta-type; it is a script graph
+      alias (`Assets/Scripts/.../Server_ZombieRegistry.fcg`,
+      imported as `ZombieRegistry`, used as module call receiver /
+      generic postfix receiver). Real typeof args in PVZ/fish-it
+      corpuses are ordinary types/components. Probe needed for:
+      (1) `typeof(UnknownType)`, (2) generic postfix with unknown
+      type arg, (3) generic postfix with script-alias arg.
 - [ ] Full `go test ./compiler-v2.5/... -count=1` + `go vet` green,
       sema coverage >= 90%, benchmarks recorded.
 

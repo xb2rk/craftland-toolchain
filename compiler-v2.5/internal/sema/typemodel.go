@@ -215,6 +215,23 @@ func isObjectTop(t TypeInfo) bool {
 	return t.Builtin == dialect.BuiltinObject || t.Scalar == dialect.ScalarObject
 }
 
+// builtinScalarInfo returns the canonical TypeInfo for builtin
+// scalars/carriers that are resolved without registry lookup.
+// It is the single constructor for builtin scalar TypeInfo values.
+func builtinScalarInfo(bt dialect.BuiltinType) (TypeInfo, bool) {
+	switch bt {
+	case dialect.BuiltinObject, dialect.BuiltinBool, dialect.BuiltinInt,
+		dialect.BuiltinInt64, dialect.BuiltinFloat, dialect.BuiltinString:
+		return TypeInfo{Class: ClassScalar, Name: bt.Name(), Scalar: bt.ScalarKind(), Builtin: bt}, true
+	case dialect.BuiltinColor:
+		return TypeInfo{Class: ClassScalar, Name: bt.Name(), Scalar: dialect.ScalarUnknown, ColorCarrier: true, Builtin: bt}, true
+	case dialect.BuiltinTypeType:
+		return TypeInfo{Class: ClassScalar, Name: bt.Name(), Scalar: dialect.ScalarUnknown, Builtin: bt}, true
+	default:
+		return TypeInfo{}, false
+	}
+}
+
 const maxClassifyDepth = 32
 
 // Classify resolves a domain type as seen from fileID into the
@@ -260,14 +277,8 @@ func (ix *Index) classify(fileID contract.FileID, dt ast.DomainType, depth int, 
 	// their dialect builtin identity (single vocabulary source).
 	if dt.Qualifier == "" {
 		if bt, ok := dialect.BuiltinByName(name); ok {
-			switch bt {
-			case dialect.BuiltinObject, dialect.BuiltinBool, dialect.BuiltinInt,
-				dialect.BuiltinInt64, dialect.BuiltinFloat, dialect.BuiltinString:
-				return TypeInfo{Class: ClassScalar, Name: name, Scalar: bt.ScalarKind(), Builtin: bt}
-			case dialect.BuiltinColor:
-				return TypeInfo{Class: ClassScalar, Name: name, Scalar: dialect.ScalarUnknown, ColorCarrier: true, Builtin: bt}
-			case dialect.BuiltinTypeType:
-				return TypeInfo{Class: ClassScalar, Name: name, Scalar: dialect.ScalarUnknown, Builtin: bt}
+			if info, ok := builtinScalarInfo(bt); ok {
+				return info
 			}
 		}
 	}
@@ -431,12 +442,6 @@ func DomainOf(t TypeInfo) NumericDomain {
 	case dialect.BuiltinString:
 		return DomainString
 	}
-	if t.Name == "BigFloat" {
-		return DomainBigFloat
-	}
-	if t.Name == "Number" {
-		return DomainNumber
-	}
 	switch t.Class {
 	case ClassScalar:
 		switch t.Name {
@@ -502,15 +507,10 @@ func isEntityLike(t TypeInfo) bool {
 	if t.Class == ClassGeneric && t.Family == ast.FamilyEntity {
 		return true
 	}
-	if t.Class == ClassNamed {
-		if t.Builtin == dialect.BuiltinEntity || t.Name == "entity" {
-			return true
-		}
-		if t.Symbol != nil && t.Symbol.ID.Name == "entity" {
-			return true
-		}
+	if t.Builtin == dialect.BuiltinEntity {
+		return true
 	}
-	return false
+	return t.Symbol != nil && t.Symbol.ID.Name == "entity"
 }
 
 // --- assignability (port of V1 assignmentCompatibleAtMode) ---

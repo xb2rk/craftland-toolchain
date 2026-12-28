@@ -662,20 +662,8 @@ func isIdentContinueRune(r rune) bool {
 	return r == chUnderscore || unicode.IsLetter(r) || unicode.IsDigit(r)
 }
 
-var keywords = map[string]Kind{
-	"define": KwDefine, "alias": KwAlias, "enum": KwEnum, "tuple": KwTuple, "abstract": KwAbstract, "component": KwComponent,
-	"struct": KwStruct, "export": KwExport, "partial": KwPartial, "readonly": KwReadonly, "accept": KwAccept, "bridging": KwBridging,
-	"combine": KwCombine, "declare": KwDeclare, "element": KwElement, "import": KwImport, "from": KwFrom, "static": KwStatic,
-	"graph": KwGraph, "bind": KwBind, "event": KwEvent, "func": KwFunc, "start": KwStart, "wait": KwWait, "async": KwAsync,
-	"if": KwIf, "else": KwElse, "for": KwFor, "in": KwIn, "while": KwWhile, "break": KwBreak, "continue": KwContinue, "return": KwReturn,
-	"switch": KwSwitch, "case": KwCase, "default": KwDefault, "var": KwVar, "as": KwAs, "thisEntity": KwThisEntity, "globalEntity": KwGlobalEntity,
-	"out": KwOut, "typeof": KwTypeof, "object": KwObject, "Type": KwType, "bool": KwBool, "int": KwInt, "int64": KwInt64,
-	"float": KwFloat, "string": KwString, "Color": KwColor, "Vector2": KwVector2, "Vector3": KwVector3, "Quaternion": KwQuaternion,
-	"List": KwList, "Map": KwMap, "LocString": KwLocString, "entity": KwEntity, "true": KwTrue, "false": KwFalse, "nil": KwNil,
-}
-
 func lookupKeyword(s string) Kind {
-	if k, ok := keywords[s]; ok {
+	if k, ok := LookupKeyword(s); ok {
 		return k
 	}
 	return Invalid

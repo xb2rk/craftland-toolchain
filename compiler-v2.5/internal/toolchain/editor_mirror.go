@@ -5,10 +5,8 @@ import (
 	"fmt"
 	"io/fs"
 	"path"
-	"sort"
 
 	"craftland/compiler-v2.5/internal/contract"
-	"craftland/compiler-v2.5/internal/source"
 )
 
 // EditorEnumItem is one snapshot enum member with its raw JSON
@@ -151,60 +149,21 @@ func (m *EditorMirror) Digest() contract.Digest {
 	return contract.SumParts(parts...)
 }
 
-func sortedEditorFiles(m map[string]map[string]MirrorComponent) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
-}
+func sortedEditorFiles(m map[string]map[string]MirrorComponent) []string { return sortedKeys(m) }
 
-func sortedEditorCompKeys(m map[string]MirrorComponent) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
-}
+func sortedEditorCompKeys(m map[string]MirrorComponent) []string { return sortedKeys(m) }
 
-func sortedEditorEnumFiles(m map[string]map[string]EditorEnum) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
-}
+func sortedEditorEnumFiles(m map[string]map[string]EditorEnum) []string { return sortedKeys(m) }
 
-func sortedEditorEnumKeys(m map[string]EditorEnum) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
-}
+func sortedEditorEnumKeys(m map[string]EditorEnum) []string { return sortedKeys(m) }
 
-func sortedEditorEventFiles(m map[string]map[string]int64) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
-}
+func sortedEditorEventFiles(m map[string]map[string]int64) []string { return sortedKeys(m) }
 
 // LoadEditorMirror reads EditorGenSymbol.json at p exactly once,
 // optionally verifying its SHA-256 pin, and parses it.
 func LoadEditorMirror(fsys fs.FS, p, expectedSHA256Hex string) (*EditorMirror, contract.Digest, error) {
-	data, err := fs.ReadFile(fsys, source.NormalizePath(p))
+	data, digest, err := readPinnedFile(fsys, "editor mirror", p, expectedSHA256Hex)
 	if err != nil {
-		return nil, contract.Digest{}, fmt.Errorf("toolchain: read editor mirror %s: %w", p, err)
-	}
-	digest := contract.SumSHA256(data)
-	if err := checkPin("editor mirror", p, digest, expectedSHA256Hex); err != nil {
 		return nil, contract.Digest{}, err
 	}
 	m, err := ParseEditorMirror(data)

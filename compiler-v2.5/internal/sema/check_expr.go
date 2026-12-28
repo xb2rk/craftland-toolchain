@@ -7,6 +7,14 @@ import (
 )
 
 func (c *checker) checkExpr(e ast.Expr) TypeInfo {
+	t := c.checkExprInner(e)
+	if c.exprTypes != nil && e != nil {
+		c.exprTypes[e] = t
+	}
+	return t
+}
+
+func (c *checker) checkExprInner(e ast.Expr) TypeInfo {
 	switch v := e.(type) {
 	case nil:
 		return TypeInfo{Class: ClassUnknown}
@@ -34,10 +42,13 @@ func (c *checker) checkExpr(e ast.Expr) TypeInfo {
 	case *ast.CastExpr:
 		return c.checkCast(v)
 	case *ast.TypeofExpr:
-		// Unknown typeof arguments are not diagnosed here: editor
-		// meta-types (e.g. ZombieRegistry) are not yet in the
-		// registry tiers; typeof still yields a Type value.
-		return TypeInfo{Class: ClassScalar, Name: "Type"}
+		// typeof(arg) yields a Type value. Unknown type args are not
+		// diagnosed here yet (P5.0.6: stock-probe whether unknown
+		// meta/type names are accepted or rejected). Real-corpus
+		// typeof args observed so far resolve as normal
+		// types/components.
+		info, _ := builtinScalarInfo(dialect.BuiltinTypeType)
+		return info
 	case *ast.MemberExpr:
 		return c.checkMember(v)
 	case *ast.IndexExpr:
@@ -54,8 +65,11 @@ func (c *checker) checkExpr(e ast.Expr) TypeInfo {
 		return TypeInfo{Class: ClassUnknown}
 	case *ast.GenericPostfixExpr:
 		objT := c.checkExpr(v.Object)
-		// Generic arguments referencing unmodeled editor meta-types
-		// are accepted silently (same limitation as typeof above).
+		// Generic arguments that do not resolve to a known type are
+		// accepted silently for now (P5.0.6 probe pending). Real
+		// corpus includes script-alias generic postfix forms (e.g.
+		// entity<SomeScriptAlias> used as module-qualified call
+		// receiver); do not treat script aliases as meta-types.
 		// thisEntity<T> / globalEntity<T>: retarget the entity arg.
 		if _, isRef := v.Object.(*ast.EntityRefExpr); isRef && len(v.Args) == 1 {
 			return c.ix.Classify(c.fid(), ast.DomainType{Type: ast.TypeRef{
@@ -81,9 +95,9 @@ func (c *checker) checkExpr(e ast.Expr) TypeInfo {
 		}
 		return TypeInfo{Class: ClassUnknown}
 	case *ast.CallExpr:
-		return c.checkCall(v.Callee, v.Args, v.Span_)
+		return c.checkCallExpr(v)
 	case *ast.OutVarArgExpr:
-		c.diag(contract.RuleSemaTypeMismatch, v.Span_, "out var argument outside a call")
+		c.diag(contract.RuleSemaOutArg, v.Span_, "out var argument outside a call")
 		return TypeInfo{Class: ClassUnknown}
 	case *ast.AnonFuncExpr:
 		c.checkAnonFunc(v)
@@ -142,12 +156,12 @@ func (c *checker) checkExprExpected(e ast.Expr, expected TypeInfo) TypeInfo {
 		// takes the expected type (V1 collectionConstructorFits).
 		if fam, isCtor := collectionConstructorFamily(v); isCtor &&
 			expected.Class == ClassGeneric && expected.Family == fam {
-			c.checkCall(v.Callee, v.Args, v.Span_)
+			c.checkCallExpr(v)
 			return expected
 		}
 		return c.checkExpr(e)
 	case *ast.LiteralExpr:
-		if expected.Name == "BigFloat" && (v.Kind == ast.LitInt || v.Kind == ast.LitFloat) {
+		if expected.Builtin == dialect.BuiltinBigFloat && (v.Kind == ast.LitInt || v.Kind == ast.LitFloat) {
 			return expected
 		}
 		return c.checkExpr(e)
@@ -213,17 +227,22 @@ func collectionConstructorFamily(call *ast.CallExpr) (ast.GenericFamily, bool) {
 func literalType(v *ast.LiteralExpr) TypeInfo {
 	switch v.Kind {
 	case ast.LitInt, ast.LitRune:
-		return TypeInfo{Class: ClassScalar, Name: "int", Scalar: dialect.ScalarInt}
+		info, _ := builtinScalarInfo(dialect.BuiltinInt)
+		return info
 	case ast.LitFloat, ast.LitImag:
-		return TypeInfo{Class: ClassScalar, Name: "float", Scalar: dialect.ScalarFloat}
+		info, _ := builtinScalarInfo(dialect.BuiltinFloat)
+		return info
 	case ast.LitString:
-		return TypeInfo{Class: ClassScalar, Name: "string", Scalar: dialect.ScalarString}
+		info, _ := builtinScalarInfo(dialect.BuiltinString)
+		return info
 	case ast.LitBool:
-		return TypeInfo{Class: ClassScalar, Name: "bool", Scalar: dialect.ScalarBool}
+		info, _ := builtinScalarInfo(dialect.BuiltinBool)
+		return info
 	case ast.LitNil:
 		return TypeInfo{Class: ClassScalar, Name: "nil", Scalar: dialect.ScalarNil}
 	case ast.LitColor:
-		return TypeInfo{Class: ClassScalar, Name: "Color", ColorCarrier: true}
+		info, _ := builtinScalarInfo(dialect.BuiltinColor)
+		return info
 	}
 	return TypeInfo{Class: ClassUnknown}
 }
@@ -240,7 +259,8 @@ func (c *checker) checkIdent(v *ast.IdentExpr) TypeInfo {
 
 	// Event names used as values resolve to EventID operands
 	// (V1 bindEvent in bindExpectedType).
-	if res := c.ix.ResolveCallable(c.fid(), "", v.Name); res.Found && res.Symbol.ID.Kind == KindEvent {
+	callRes := c.ix.ResolveCallable(c.fid(), "", v.Name)
+	if callRes.Found && callRes.Symbol.ID.Kind == KindEvent {
 		return c.classify(builtinTypeRef(dialect.BuiltinEventID))
 	}
 	// Bare graph references through an import alias resolve to
@@ -252,9 +272,9 @@ func (c *checker) checkIdent(v *ast.IdentExpr) TypeInfo {
 	}
 	// Function names used as values (V1 bindFunctionValue):
 	// own-graph and visible header funcs carry a func type.
-	if res := c.ix.ResolveCallable(c.fid(), "", v.Name); res.Found && res.Symbol.ID.Kind == KindFunc && res.Symbol.Sig != nil {
-		return TypeInfo{Class: ClassFunc, Name: v.Name, Symbol: res.Symbol,
-			Func: &ast.FuncTypeRef{Async: res.Symbol.Async, Sig: *res.Symbol.Sig}}
+	if callRes.Found && callRes.Symbol.ID.Kind == KindFunc && callRes.Symbol.Sig != nil {
+		return TypeInfo{Class: ClassFunc, Name: v.Name, Symbol: callRes.Symbol,
+			Func: &ast.FuncTypeRef{Async: callRes.Symbol.Async, Sig: *callRes.Symbol.Sig}}
 	}
 	// Type names used as values (enum-type heads etc.) resolve
 	// without a diagnostic; bare unknowns do not.
@@ -271,19 +291,21 @@ func (c *checker) checkUnary(v *ast.UnaryExpr) TypeInfo {
 	switch v.Op {
 	case ast.OpNot:
 		if d := DomainOf(t); d != DomainNotNumeric && d != DomainBool && d != DomainInt {
-			c.diag(contract.RuleSemaTypeMismatch, v.Span_, "! requires a bool or int operand")
+			c.diag(contract.RuleSemaBadOperand, v.Span_, "! requires a bool or int operand")
 		}
-		return TypeInfo{Class: ClassScalar, Name: "bool", Scalar: dialect.ScalarBool}
+		info, _ := builtinScalarInfo(dialect.BuiltinBool)
+		return info
 	case ast.OpNeg, ast.OpPos:
-		if d := DomainOf(t); d == DomainNotNumeric && t.Class != ClassUnknown {
-			c.diag(contract.RuleSemaTypeMismatch, v.Span_, "unary +/- requires a numeric operand")
+		if d := DomainOf(t); !isNumericDomain(d) && t.Class != ClassUnknown {
+			c.diag(contract.RuleSemaBadOperand, v.Span_, "unary +/- requires a numeric operand")
 		}
 		return t
 	case ast.OpBitNot:
-		if d := DomainOf(t); d == DomainNotNumeric && t.Class != ClassUnknown {
-			c.diag(contract.RuleSemaTypeMismatch, v.Span_, "~ requires an int operand")
+		if t.Class != ClassUnknown && !isIntScalar(t) && DomainOf(t) != DomainInt64 {
+			c.diag(contract.RuleSemaBadOperand, v.Span_, "~ requires an int operand")
 		}
-		return TypeInfo{Class: ClassScalar, Name: "int", Scalar: dialect.ScalarInt}
+		info, _ := builtinScalarInfo(dialect.BuiltinInt)
+		return info
 	}
 	return t
 }
@@ -304,7 +326,8 @@ func (c *checker) checkBinaryOperands(op ast.BinaryOp, span contract.Span, lt, r
 		return TypeInfo{Class: ClassUnknown}
 	}
 	if op == ast.OpAdd && (isStringScalar(lt) || isStringScalar(rt)) {
-		return TypeInfo{Class: ClassScalar, Name: "string", Scalar: dialect.ScalarString}
+		info, _ := builtinScalarInfo(dialect.BuiltinString)
+		return info
 	}
 	// Vector matrix (V1 bindVectorOperator at checker level):
 	// scalar*vector allowed; vector op vector requires same type
@@ -323,58 +346,64 @@ func (c *checker) checkBinaryOperands(op ast.BinaryOp, span contract.Span, lt, r
 				return lt
 			}
 		}
-		c.diag(contract.RuleSemaTypeMismatch, span, "unsupported vector operation")
+		c.diag(contract.RuleSemaBadOperand, span, "unsupported vector operation")
 		return TypeInfo{Class: ClassUnknown}
 	}
 	ld, rd := DomainOf(lt), DomainOf(rt)
 	switch op {
 	case ast.OpOr, ast.OpAnd:
 		if !isBoolScalar(lt) || !isBoolScalar(rt) {
-			c.diag(contract.RuleSemaTypeMismatch, span, "logical operator requires bool operands")
+			c.diag(contract.RuleSemaBadOperand, span, "logical operator requires bool operands")
 		}
-		return TypeInfo{Class: ClassScalar, Name: "bool", Scalar: dialect.ScalarBool}
+		info, _ := builtinScalarInfo(dialect.BuiltinBool)
+		return info
 	case ast.OpEq, ast.OpNeq:
-		return TypeInfo{Class: ClassScalar, Name: "bool", Scalar: dialect.ScalarBool}
+		info, _ := builtinScalarInfo(dialect.BuiltinBool)
+		return info
 	case ast.OpLt, ast.OpLte, ast.OpGt, ast.OpGte:
 		if !canOrder(lt) || !canOrder(rt) {
-			c.diag(contract.RuleSemaTypeMismatch, span, "ordering comparison requires numeric operands")
+			c.diag(contract.RuleSemaBadOperand, span, "ordering comparison requires numeric operands")
 			return TypeInfo{Class: ClassUnknown}
 		}
-		return TypeInfo{Class: ClassScalar, Name: "bool", Scalar: dialect.ScalarBool}
+		info, _ := builtinScalarInfo(dialect.BuiltinBool)
+		return info
 	case ast.OpBitAnd, ast.OpBitOr, ast.OpBitXor, ast.OpShl, ast.OpShr:
 		if !isIntScalar(lt) || !isIntScalar(rt) {
-			c.diag(contract.RuleSemaTypeMismatch, span, "bitwise/shift operator requires int operands")
+			c.diag(contract.RuleSemaBadOperand, span, "bitwise/shift operator requires int operands")
 			return TypeInfo{Class: ClassUnknown}
 		}
-		return TypeInfo{Class: ClassScalar, Name: "int", Scalar: dialect.ScalarInt}
+		info, _ := builtinScalarInfo(dialect.BuiltinInt)
+		return info
 	default: // arithmetic
 		numeric := func(d NumericDomain) bool {
 			return arithmeticDomain(d) || allowInt64 && d == DomainInt64
 		}
 		if !numeric(ld) || !numeric(rd) || op == ast.OpMod && (ld == DomainBigFloat || rd == DomainBigFloat) {
-			c.diag(contract.RuleSemaTypeMismatch, span, "arithmetic operator requires numeric operands")
+			c.diag(contract.RuleSemaBadOperand, span, "arithmetic operator requires numeric operands")
 			return TypeInfo{Class: ClassUnknown}
 		}
 		if ld == DomainBigFloat || rd == DomainBigFloat {
-			if lt.Name == "BigFloat" {
+			if lt.Builtin == dialect.BuiltinBigFloat {
 				return lt
 			}
 			return rt
 		}
 		if ld == DomainFloat || rd == DomainFloat {
-			return TypeInfo{Class: ClassScalar, Name: "float", Scalar: dialect.ScalarFloat}
+			info, _ := builtinScalarInfo(dialect.BuiltinFloat)
+			return info
 		}
 		if ld == DomainNumber || rd == DomainNumber {
-			if lt.Name == "Number" {
+			if lt.Builtin == dialect.BuiltinNumber {
 				return lt
 			}
-			if rt.Name == "Number" {
+			if rt.Builtin == dialect.BuiltinNumber {
 				return rt
 			}
 			return lt
 		}
 		if allowInt64 && (ld == DomainInt64 || rd == DomainInt64) {
-			return TypeInfo{Class: ClassScalar, Name: "int64", Scalar: dialect.ScalarInt}
+			info, _ := builtinScalarInfo(dialect.BuiltinInt64)
+			return info
 		}
 		return lt
 	}

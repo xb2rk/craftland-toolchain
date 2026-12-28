@@ -3,7 +3,6 @@ package sema
 import (
 	"fmt"
 	"path"
-	"sort"
 	"strings"
 
 	"craftland/compiler-v2.5/internal/contract"
@@ -217,6 +216,7 @@ type Index struct {
 	files        []*FileInfo
 	byID         map[contract.FileID]*FileInfo
 	byPath       map[string]*FileInfo // project path -> info
+	byFile       map[contract.FileID][]*Symbol
 	mirror       *toolchain.Mirror
 	roles        map[OperandRole][]SymbolID
 }
@@ -332,40 +332,16 @@ func rawValueKey(raw []byte) string {
 }
 
 func sortedEditorCompFiles(m map[string]map[string]toolchain.MirrorComponent) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
+	return sortedKeys(m)
 }
 
 func sortedEditorEnumFiles(m map[string]map[string]toolchain.EditorEnum) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
+	return sortedKeys(m)
 }
 
-func sortedEditorEnumKeys(m map[string]toolchain.EditorEnum) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
-}
+func sortedEditorEnumKeys(m map[string]toolchain.EditorEnum) []string { return sortedKeys(m) }
 
-func sortedKeys64Files(m map[string]map[string]int64) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
-}
+func sortedKeys64Files(m map[string]map[string]int64) []string { return sortedKeys(m) }
 
 func (ix *Index) buildIndexes() {
 	ix.nominalBase = map[string]*Symbol{}
@@ -415,6 +391,7 @@ func Build(gen *toolchain.Generation, project []source.File) (*Index, []contract
 	ix := &Index{
 		symbols: map[SymbolID]*Symbol{},
 		byPath:  map[string]*FileInfo{},
+		byFile:  map[contract.FileID][]*Symbol{},
 		roles:   map[OperandRole][]SymbolID{},
 	}
 	var diags []contract.Diagnostic
@@ -491,4 +468,7 @@ func (ix *Index) register(sym *Symbol, diags *[]contract.Diagnostic) {
 		return
 	}
 	ix.symbols[sym.ID] = sym
+	if sym.FileID != 0 {
+		ix.byFile[sym.FileID] = append(ix.byFile[sym.FileID], sym)
+	}
 }

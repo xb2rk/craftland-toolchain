@@ -63,8 +63,8 @@ func (ix *Index) joinWireIDsFor(info *FileInfo) {
 	if ix.mirror == nil {
 		return
 	}
-	for _, sym := range ix.symbols {
-		if sym.FileID == info.ID && !sym.HasWireID {
+	for _, sym := range ix.byFile[info.ID] {
+		if !sym.HasWireID {
 			ix.joinWireID(sym)
 		}
 	}
@@ -245,12 +245,13 @@ func (ix *Index) resolveImports(info *FileInfo, diags *[]contract.Diagnostic) {
 			base := path.Base(target)
 			ref.Module = base
 			ref.Tier = TierLib
-			if _, ok := ix.moduleTier(base); !ok {
+			tier, ok := ix.moduleTier(base)
+			if !ok {
 				*diags = append(*diags, ix.diag(contract.RuleSemaUnresolvedImport, imp.Span_,
 					fmt.Sprintf("unresolved lib import %q", imp.Path)))
 				continue
 			}
-			ref.Tier = ix.moduleTierValue(base)
+			ref.Tier = tier
 		} else {
 			resolved := target
 			if !path.IsAbs(resolved) {
@@ -284,11 +285,6 @@ func (ix *Index) moduleTier(base string) (Tier, bool) {
 		}
 	}
 	return 0, false
-}
-
-func (ix *Index) moduleTierValue(base string) Tier {
-	t, _ := ix.moduleTier(base)
-	return t
 }
 
 func (ix *Index) harvestRoles() {
@@ -380,14 +376,7 @@ func (ix *Index) checkPartialConflicts(diags *[]contract.Diagnostic) {
 	}
 }
 
-func sortedNamesOf(m map[string][]*Symbol) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
-}
+func sortedNamesOf(m map[string][]*Symbol) []string { return sortedKeys(m) }
 
 func domainTypeKey(dt *ast.DomainType) string {
 	if dt == nil {

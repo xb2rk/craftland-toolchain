@@ -4,6 +4,7 @@ import (
 	"sort"
 
 	"craftland/compiler-v2.5/internal/contract"
+	"craftland/compiler-v2.5/internal/frontend/ast"
 	"craftland/compiler-v2.5/internal/toolchain"
 )
 
@@ -21,6 +22,27 @@ func (ix *Index) File(id contract.FileID) (*FileInfo, bool) {
 
 // Files returns all indexed files in build order.
 func (ix *Index) Files() []*FileInfo { return ix.files }
+
+// ParsedByOrig returns the parsed AST for an original project file ID.
+func (ix *Index) ParsedByOrig(id contract.FileID) (*ast.File, bool) {
+	for _, f := range ix.files {
+		if f.OrigID == id && f.Tier == TierProject {
+			if f.Parsed == nil {
+				return nil, false
+			}
+			return f.Parsed, true
+		}
+	}
+	for _, f := range ix.files {
+		if f.OrigID == id {
+			if f.Parsed == nil {
+				return nil, false
+			}
+			return f.Parsed, true
+		}
+	}
+	return nil, false
+}
 
 // ProjectFileID returns the registry-local ID for a project file
 // by its snapshot path.
@@ -244,15 +266,17 @@ func (ix *Index) resolve(fileID contract.FileID, qualifier, name string, kindOK 
 		// Project graph ambient fallback: graph names are types
 		// (entity<Graph>, typeof(Graph)) visible project-wide in
 		// stock code (e.g. HasScript(e, PlantEntity)).
-		var gcands []*Symbol
-		for _, sym := range ix.byName[name] {
-			if sym.ID.Tier == TierProject && sym.ID.Kind == KindGraph {
-				gcands = append(gcands, sym)
+		if kindOK(KindGraph) {
+			var gcands []*Symbol
+			for _, sym := range ix.byName[name] {
+				if sym.ID.Tier == TierProject && sym.ID.Kind == KindGraph {
+					gcands = append(gcands, sym)
+				}
 			}
-		}
-		if len(gcands) > 0 {
-			sort.Slice(gcands, func(i, j int) bool { return gcands[i].ID.String() < gcands[j].ID.String() })
-			return Resolution{Symbol: gcands[0], Found: true}
+			if len(gcands) > 0 {
+				sort.Slice(gcands, func(i, j int) bool { return gcands[i].ID.String() < gcands[j].ID.String() })
+				return Resolution{Symbol: gcands[0], Found: true}
+			}
 		}
 	}
 	return Resolution{}
@@ -266,7 +290,7 @@ func idsOf(syms []*Symbol) []SymbolID {
 	return out
 }
 
-func sortedKeys64(m map[string]int64) []string {
+func sortedKeys[V any](m map[string]V) []string {
 	keys := make([]string, 0, len(m))
 	for k := range m {
 		keys = append(keys, k)
@@ -275,35 +299,14 @@ func sortedKeys64(m map[string]int64) []string {
 	return keys
 }
 
-func sortedIDFiles(m map[string]map[string]int64) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
-}
+func sortedKeys64(m map[string]int64) []string { return sortedKeys(m) }
+
+func sortedIDFiles(m map[string]map[string]int64) []string { return sortedKeys(m) }
 
 func sortedCompFiles(m map[string]map[string]toolchain.MirrorComponent) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
+	return sortedKeys(m)
 }
 
-func sortedCompKeys(m map[string]toolchain.MirrorComponent) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
-}
+func sortedCompKeys(m map[string]toolchain.MirrorComponent) []string { return sortedKeys(m) }
 
-func idBytes(v int64) []byte {
-	u := uint64(v)
-	return []byte{byte(u >> 56), byte(u >> 48), byte(u >> 40), byte(u >> 32),
-		byte(u >> 24), byte(u >> 16), byte(u >> 8), byte(u)}
-}
+func idBytes(v int64) []byte { return contract.IDBytes(v) }

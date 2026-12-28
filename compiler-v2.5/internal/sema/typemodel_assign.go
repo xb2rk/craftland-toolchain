@@ -28,7 +28,7 @@ func (ix *Index) strictIn(actual, expected TypeInfo, inContainer bool) bool {
 		return true
 	}
 	// V1: string target accepts any typed actual (Typ != "").
-	if expected.Class == ClassScalar && expected.Name == "string" {
+	if isStringScalar(expected) {
 		return true
 	}
 	// object is the nominal top type.
@@ -40,7 +40,7 @@ func (ix *Index) strictIn(actual, expected TypeInfo, inContainer bool) bool {
 	if rootEntityType(expected) && isEntityLike(actual) {
 		return true
 	}
-	if expected.Name == "Number" {
+	if expected.Builtin == dialect.BuiltinNumber {
 		switch DomainOf(actual) {
 		case DomainInt, DomainFloat, DomainNumber:
 			return true
@@ -141,11 +141,12 @@ func (ix *Index) strictIn(actual, expected TypeInfo, inContainer bool) bool {
 }
 
 func rootEntityType(t TypeInfo) bool {
-	if t.Class == ClassNamed && t.Name == "entity" {
+	if t.Class == ClassNamed && t.Builtin == dialect.BuiltinEntity {
 		return true
 	}
 	if t.Class == ClassGeneric && t.Family == ast.FamilyEntity && len(t.Args) == 1 {
-		return t.Args[0].Name == "Entity"
+		arg := t.Args[0]
+		return arg.Builtin == dialect.BuiltinEntity || arg.Name == "Entity"
 	}
 	return false
 }
@@ -250,9 +251,10 @@ func entityComponentName(t TypeInfo) string {
 // entityAssignable mirrors V1 entityComponentAssignable: actual
 // entity<A> fits expected entity<W> when A == W or A extends W
 // through component bases. A bare entity target accepts any
-// entity-like actual; thisEntity/globalEntity classify to
-// entity<Entity>/entity<Global> generics, so they flow through
-// the same rule.
+// entity-like actual. Bare thisEntity/globalEntity currently
+// classify as the builtin entity type (see check_expr.go); explicit
+// generic postfix (thisEntity<T>/globalEntity<T> or entityVar<T>)
+// flows through the same entity-like rule.
 func (ix *Index) entityAssignable(expected, actual TypeInfo) bool {
 	if !isEntityLike(actual) {
 		return false
@@ -260,7 +262,7 @@ func (ix *Index) entityAssignable(expected, actual TypeInfo) bool {
 	want := entityComponentName(expected)
 	if want == "" {
 		// Bare entity or named entity target.
-		return expected.Name == "entity" || isEntityLike(expected)
+		return isEntityLike(expected)
 	}
 	got := entityComponentName(actual)
 	if got == "" {

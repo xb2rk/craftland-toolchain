@@ -281,7 +281,7 @@ func (m *Mirror) Digest() contract.Digest {
 	return contract.SumParts(parts...)
 }
 
-func sortedKeys(m map[string]int64) []string {
+func sortedKeys[V any](m map[string]V) []string {
 	keys := make([]string, 0, len(m))
 	for k := range m {
 		keys = append(keys, k)
@@ -290,43 +290,20 @@ func sortedKeys(m map[string]int64) []string {
 	return keys
 }
 
-func sortedFileKeys(m map[string]map[string]int64) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
-}
+func sortedFileKeys(m map[string]map[string]int64) []string { return sortedKeys(m) }
 
-func sortedCompKeys(m map[string]MirrorComponent) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
-}
+func sortedCompKeys(m map[string]MirrorComponent) []string { return sortedKeys(m) }
 
 // idBytes encodes an ID as deterministic big-endian bytes for
-// digest/fingerprint construction. The bit pattern is preserved
-// (signed values are encoded as their two's-complement uint64).
-func idBytes(v int64) []byte {
-	u := uint64(v)
-	return []byte{byte(u >> 56), byte(u >> 48), byte(u >> 40), byte(u >> 32),
-		byte(u >> 24), byte(u >> 16), byte(u >> 8), byte(u)}
-}
+// digest/fingerprint construction.
+func idBytes(v int64) []byte { return contract.IDBytes(v) }
 
 // LoadMirror reads the builtin mirror at p exactly once from fsys,
 // optionally verifying its SHA-256 against expectedSHA256Hex
 // (case-insensitive; empty means no pin check), and parses it.
 func LoadMirror(fsys fs.FS, p, expectedSHA256Hex string) (*Mirror, contract.Digest, error) {
-	data, err := fs.ReadFile(fsys, source.NormalizePath(p))
+	data, digest, err := readPinnedFile(fsys, "mirror", p, expectedSHA256Hex)
 	if err != nil {
-		return nil, contract.Digest{}, fmt.Errorf("toolchain: read mirror %s: %w", p, err)
-	}
-	digest := contract.SumSHA256(data)
-	if err := checkPin("mirror", p, digest, expectedSHA256Hex); err != nil {
 		return nil, contract.Digest{}, err
 	}
 	m, err := ParseMirror(data)
@@ -409,11 +386,10 @@ func loadDirSources(fsys fs.FS, dir string, expectedSHA256 map[string]string) ([
 	var files []source.File
 	for i, name := range names {
 		p := path.Join(dir, name)
-		data, err := fs.ReadFile(fsys, p)
+		data, digest, err := readFileDigest(fsys, p)
 		if err != nil {
 			return nil, fmt.Errorf("toolchain: read lib %s: %w", p, err)
 		}
-		digest := contract.SumSHA256(data)
 		if exp, ok := expectedSHA256[name]; ok {
 			if err := checkPin("lib", p, digest, exp); err != nil {
 				return nil, err
@@ -427,6 +403,25 @@ func loadDirSources(fsys fs.FS, dir string, expectedSHA256 map[string]string) ([
 		})
 	}
 	return files, nil
+}
+
+func readFileDigest(fsys fs.FS, p string) ([]byte, contract.Digest, error) {
+	data, err := fs.ReadFile(fsys, p)
+	if err != nil {
+		return nil, contract.Digest{}, err
+	}
+	return data, contract.SumSHA256(data), nil
+}
+
+func readPinnedFile(fsys fs.FS, kind, p, expectedSHA256Hex string) ([]byte, contract.Digest, error) {
+	data, digest, err := readFileDigest(fsys, source.NormalizePath(p))
+	if err != nil {
+		return nil, contract.Digest{}, fmt.Errorf("toolchain: read %s %s: %w", kind, p, err)
+	}
+	if err := checkPin(kind, p, digest, expectedSHA256Hex); err != nil {
+		return nil, contract.Digest{}, err
+	}
+	return data, digest, nil
 }
 
 func checkPin(kind, p string, digest contract.Digest, expectedSHA256Hex string) error {

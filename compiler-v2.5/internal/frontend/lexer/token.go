@@ -21,7 +21,7 @@ const (
 	BoolLit
 	NilLit
 
-	// Keywords (canonical spellings from GRAMMAR §2.4)
+	// Keywords (canonical spellings from GRAMMAR 2.4)
 	KwDefine
 	KwAlias
 	KwEnum
@@ -137,8 +137,108 @@ type Token struct {
 	Text string
 }
 
+type keywordDef struct {
+	kind Kind
+	text string
+}
+
+// keywordDefs is the single source of truth for keyword spellings.
+var keywordDefs = []keywordDef{
+	{KwDefine, "define"},
+	{KwAlias, "alias"},
+	{KwEnum, "enum"},
+	{KwTuple, "tuple"},
+	{KwAbstract, "abstract"},
+	{KwComponent, "component"},
+	{KwStruct, "struct"},
+	{KwExport, "export"},
+	{KwPartial, "partial"},
+	{KwReadonly, "readonly"},
+	{KwAccept, "accept"},
+	{KwBridging, "bridging"},
+	{KwCombine, "combine"},
+	{KwDeclare, "declare"},
+	{KwElement, "element"},
+	{KwImport, "import"},
+	{KwFrom, "from"},
+	{KwStatic, "static"},
+	{KwGraph, "graph"},
+	{KwBind, "bind"},
+	{KwEvent, "event"},
+	{KwFunc, "func"},
+	{KwStart, "start"},
+	{KwWait, "wait"},
+	{KwAsync, "async"},
+	{KwIf, "if"},
+	{KwElse, "else"},
+	{KwFor, "for"},
+	{KwIn, "in"},
+	{KwWhile, "while"},
+	{KwBreak, "break"},
+	{KwContinue, "continue"},
+	{KwReturn, "return"},
+	{KwSwitch, "switch"},
+	{KwCase, "case"},
+	{KwDefault, "default"},
+	{KwVar, "var"},
+	{KwAs, "as"},
+	{KwThisEntity, "thisEntity"},
+	{KwGlobalEntity, "globalEntity"},
+	{KwOut, "out"},
+	{KwTypeof, "typeof"},
+	{KwObject, "object"},
+	{KwType, "Type"},
+	{KwBool, "bool"},
+	{KwInt, "int"},
+	{KwInt64, "int64"},
+	{KwFloat, "float"},
+	{KwString, "string"},
+	{KwColor, "Color"},
+	{KwVector2, "Vector2"},
+	{KwVector3, "Vector3"},
+	{KwQuaternion, "Quaternion"},
+	{KwList, "List"},
+	{KwMap, "Map"},
+	{KwLocString, "LocString"},
+	{KwEntity, "entity"},
+	{KwTrue, "true"},
+	{KwFalse, "false"},
+	{KwNil, "nil"},
+}
+
+var keywordText = func() map[Kind]string {
+	m := make(map[Kind]string, len(keywordDefs))
+	for _, d := range keywordDefs {
+		m[d.kind] = d.text
+	}
+	return m
+}()
+
+var keywordKind = func() map[string]Kind {
+	m := make(map[string]Kind, len(keywordDefs))
+	for _, d := range keywordDefs {
+		m[d.text] = d.kind
+	}
+	return m
+}()
+
+// LookupKeyword resolves an identifier spelling to a keyword kind.
+func LookupKeyword(s string) (Kind, bool) {
+	k, ok := keywordKind[s]
+	return k, ok
+}
+
+// KeywordText returns the canonical spelling for a keyword kind.
+func KeywordText(k Kind) (string, bool) {
+	s, ok := keywordText[k]
+	return s, ok
+}
+
 // String returns the canonical spelling of a token kind for diagnostics.
 func (k Kind) String() string {
+	if s, ok := keywordText[k]; ok {
+		return s
+	}
 	switch k {
 	case Invalid:
 		return "invalid"
@@ -165,126 +265,6 @@ func (k Kind) String() string {
 	case BoolLit:
 		return "bool"
 	case NilLit:
-		return "nil"
-	case KwDefine:
-		return "define"
-	case KwAlias:
-		return "alias"
-	case KwEnum:
-		return "enum"
-	case KwTuple:
-		return "tuple"
-	case KwAbstract:
-		return "abstract"
-	case KwComponent:
-		return "component"
-	case KwStruct:
-		return "struct"
-	case KwExport:
-		return "export"
-	case KwPartial:
-		return "partial"
-	case KwReadonly:
-		return "readonly"
-	case KwAccept:
-		return "accept"
-	case KwBridging:
-		return "bridging"
-	case KwCombine:
-		return "combine"
-	case KwDeclare:
-		return "declare"
-	case KwElement:
-		return "element"
-	case KwImport:
-		return "import"
-	case KwFrom:
-		return "from"
-	case KwStatic:
-		return "static"
-	case KwGraph:
-		return "graph"
-	case KwBind:
-		return "bind"
-	case KwEvent:
-		return "event"
-	case KwFunc:
-		return "func"
-	case KwStart:
-		return "start"
-	case KwWait:
-		return "wait"
-	case KwAsync:
-		return "async"
-	case KwIf:
-		return "if"
-	case KwElse:
-		return "else"
-	case KwFor:
-		return "for"
-	case KwIn:
-		return "in"
-	case KwWhile:
-		return "while"
-	case KwBreak:
-		return "break"
-	case KwContinue:
-		return "continue"
-	case KwReturn:
-		return "return"
-	case KwSwitch:
-		return "switch"
-	case KwCase:
-		return "case"
-	case KwDefault:
-		return "default"
-	case KwVar:
-		return "var"
-	case KwAs:
-		return "as"
-	case KwThisEntity:
-		return "thisEntity"
-	case KwGlobalEntity:
-		return "globalEntity"
-	case KwOut:
-		return "out"
-	case KwTypeof:
-		return "typeof"
-	case KwObject:
-		return "object"
-	case KwType:
-		return "Type"
-	case KwBool:
-		return "bool"
-	case KwInt:
-		return "int"
-	case KwInt64:
-		return "int64"
-	case KwFloat:
-		return "float"
-	case KwString:
-		return "string"
-	case KwColor:
-		return "Color"
-	case KwVector2:
-		return "Vector2"
-	case KwVector3:
-		return "Vector3"
-	case KwQuaternion:
-		return "Quaternion"
-	case KwList:
-		return "List"
-	case KwMap:
-		return "Map"
-	case KwLocString:
-		return "LocString"
-	case KwEntity:
-		return "entity"
-	case KwTrue:
-		return "true"
-	case KwFalse:
-		return "false"
-	case KwNil:
 		return "nil"
 	case LParen:
 		return "("
@@ -389,7 +369,7 @@ func (k Kind) IsLiteral() bool {
 }
 
 // EOSCapable reports whether emitting this token arms NLSEMI insertion
-// before a following line terminator (GRAMMAR §2.7). The set mirrors the
+// before a following line terminator (GRAMMAR 2.7). The set mirrors the
 // V1 hand lexer's MODE1-after table (lexer_hand.go mode1After): break,
 // continue, return, thisEntity/globalEntity, the type/value keywords,
 // identifiers, literals, `)`, `]`, `}`, `++`, `--`, and `>` (the V1
