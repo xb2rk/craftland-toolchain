@@ -1,0 +1,603 @@
+package sema
+
+import (
+	"craftland/compiler/internal/contract"
+	"craftland/compiler/internal/dialect"
+	"craftland/compiler/internal/frontend/ast"
+	"craftland/compiler/internal/toolchain"
+)
+
+// Diagnostic rules emitted by the checker. Declared here beside
+// the checker that emits them (contract.RuleID stays Phase 1-2
+// vocabulary); parity maps these to stock error codes later.
+const (
+	RuleSemaUnresolvedName    contract.RuleID = "sema.unresolved_name"
+	RuleSemaAmbiguousName     contract.RuleID = "sema.ambiguous_name"
+	RuleSemaTypeUnknown       contract.RuleID = "sema.type_unknown"
+	RuleSemaAssignMismatch    contract.RuleID = "sema.assign_mismatch"
+	RuleSemaReturnMismatch    contract.RuleID = "sema.return_mismatch"
+	RuleSemaConditionInvalid  contract.RuleID = "sema.condition_invalid"
+	RuleSemaOperandInvalid    contract.RuleID = "sema.operand_invalid"
+	RuleSemaJumpOutsideLoop   contract.RuleID = "sema.jump_outside_loop"
+	RuleSemaSwitchUnsupported contract.RuleID = "sema.switch_unsupported"
+	RuleSemaCallNone          contract.RuleID = "sema.call_none"
+	RuleSemaCallAmbiguous     contract.RuleID = "sema.call_ambiguous"
+	RuleSemaCallMode          contract.RuleID = "sema.call_mode"
+	RuleSemaOutArg            contract.RuleID = "sema.out_arg"
+	RuleSemaPlatform          contract.RuleID = "sema.platform"
+	RuleSemaImport            contract.RuleID = "sema.import"
+	RuleSemaUnhandled         contract.RuleID = "sema.unhandled"
+)
+
+// RuleID is checker diagnostic vocabulary shorthand.
+type RuleID = contract.RuleID
+
+// Resolved is the checker's verdict for one AST node: the Ref
+// lower copies into IR (when the node kind carries one), the
+// resolved type, and the two statement-level facts lower/emit
+// need that are not name resolutions (indexed-compound temp
+// capture, synthesized for-index step). Structural nodes carry
+// Type only and must have HasRef=false; value nodes whose kind
+// requires a Ref are HasRef=true. Lower fails closed on any
+// node violating that split.
+type Resolved struct {
+	Ref          Ref
+	HasRef       bool
+	Type         TypeHandle
+	HasType      bool
+	TempCapture  bool
+	StepDelta    int64
+	HasStepDelta bool
+}
+
+// ResolvedParam is one resolved signature parameter.
+type ResolvedParam struct {
+	Name       string
+	NameSpan   contract.Span
+	Type       TypeHandle
+	HasType    bool
+	Out        bool
+	HasDefault bool
+	Default    *Resolved
+}
+
+// ResolvedSig is one resolved signature (func decl, header
+// func, anon func, declare func). Lower renders it into IR
+// without re-resolving any spelling.
+type ResolvedSig struct {
+	Async     bool
+	Params    []ResolvedParam
+	Result    TypeHandle
+	HasResult bool
+}
+
+// ResolvedField is one field declaration's resolved type:
+// declared, or inferred from its initializer during the graph
+// pre-pass (V1 bindGraphFields order).
+type ResolvedField struct {
+	Type    TypeHandle
+	HasType bool
+}
+
+// CheckResult is the immutable output of CheckProgram. ByNode
+// is keyed by AST node pointer identity (parser nodes are
+// distinct allocations); Sigs/Fields are keyed by the decl
+// nodes that own signatures and field declarations, because
+// DomainType values are neither hashable nor pointer-stable.
+type CheckResult struct {
+	ByNode   map[ast.Node]Resolved
+	Sigs     map[ast.Node]ResolvedSig
+	Fields   map[*ast.FieldDecl]ResolvedField
+	Diags    *contract.Bag
+	Elements *ElementEnumRecorder
+}
+
+type localVar struct {
+	typ     TypeHandle
+	hasType bool
+}
+
+type fieldInfo struct {
+	typ     TypeHandle
+	hasType bool
+}
+
+type retCtx struct {
+	result    TypeHandle
+	hasResult bool
+	async     bool
+}
+
+type checker struct {
+	reg      *Registry
+	ed       *toolchain.EditorSnapshot
+	gate     PlatformGate
+	rec      *ElementEnumRecorder
+	res      *CheckResult
+	bag      *contract.Bag
+	file     *ast.File
+	mod      Module
+	graph    *ast.GraphDecl
+	graphID  SymbolID
+	hasGraph bool
+	fields   map[string]fieldInfo
+	scopes   []map[string]localVar
+	loops    *LoopState
+	rets     []retCtx
+}
+
+// CheckProgram walks already-parsed files once and records a
+// Resolved verdict per node. It consumes the Phase 3 pure cores
+// (cast/call/operators/control/collections/vector/tuple/graph
+// refs/element-enums/platform) and owns only the traversal:
+// scopes, expected-type propagation, candidate gathering, and
+// member resolution. It never allocates IDs (alloc freeze is
+// the session boundary) and never touches disk.
+func CheckProgram(reg *Registry, files []*ast.File, ed *toolchain.EditorSnapshot, gate PlatformGate) CheckResult {
+	res := CheckResult{
+		ByNode:   map[ast.Node]Resolved{},
+		Sigs:     map[ast.Node]ResolvedSig{},
+		Fields:   map[*ast.FieldDecl]ResolvedField{},
+		Diags:    &contract.Bag{},
+		Elements: NewElementEnumRecorder(),
+	}
+	c := &checker{reg: reg, ed: ed, gate: gate, rec: res.Elements, res: &res, bag: res.Diags, loops: &LoopState{}}
+	for _, f := range files {
+		if f == nil {
+			continue
+		}
+		c.checkFile(f)
+	}
+	return res
+}
+
+func (c *checker) diag(rule contract.RuleID, span contract.Span, format string, args ...any) {
+	c.bag.Errorf(rule, contract.PhaseSema, span, format, args...)
+}
+
+func (c *checker) record(n ast.Node, r Resolved) {
+	if n == nil {
+		return
+	}
+	c.res.ByNode[n] = r
+}
+
+func (c *checker) lookupLocal(name string) (localVar, bool) {
+	for i := len(c.scopes) - 1; i >= 0; i-- {
+		if v, ok := c.scopes[i][name]; ok {
+			return v, true
+		}
+	}
+	return localVar{}, false
+}
+
+func (c *checker) localShadowed(name string) bool {
+	_, ok := c.lookupLocal(name)
+	return ok
+}
+
+func (c *checker) defineLocal(name string, typ TypeHandle, hasType bool) {
+	if name == "" || len(c.scopes) == 0 {
+		return
+	}
+	c.scopes[len(c.scopes)-1][name] = localVar{typ: typ, hasType: hasType}
+}
+
+func (c *checker) pushScope() {
+	c.scopes = append(c.scopes, map[string]localVar{})
+}
+
+func (c *checker) popScope() {
+	c.scopes = c.scopes[:len(c.scopes)-1]
+}
+
+func (c *checker) checkFile(f *ast.File) {
+	c.file = f
+	c.mod = c.reg.SourceModule(f.Path)
+	c.graph = nil
+	c.hasGraph = false
+	c.fields = nil
+	for _, im := range c.reg.ImportsOf(c.mod) {
+		if im.Module.Path == "" && im.Import != nil {
+			c.diag(RuleSemaImport, im.Import.Span(), "unresolved import %s", im.Import.Path)
+		}
+	}
+	if f.Graph != nil {
+		c.checkGraph(f.Graph)
+	}
+	for _, d := range f.HeaderDecls {
+		c.checkHeaderDecl(d)
+	}
+}
+
+// graphSymbol finds the registry identity of a graph decl in
+// the current module (index order is deterministic).
+func (c *checker) graphSymbol(name string) (SymbolID, bool) {
+	res := c.reg.Resolve(c.mod, c.mod.Origin, KindGraph, name, false)
+	if res.Status == LookupFound {
+		return res.Symbol.ID, true
+	}
+	return SymbolID{}, false
+}
+
+func (c *checker) checkGraph(g *ast.GraphDecl) {
+	c.graph = g
+	c.fields = map[string]fieldInfo{}
+	if id, ok := c.graphSymbol(g.Name); ok {
+		c.graphID = id
+		c.hasGraph = true
+	}
+	c.pushScope()
+	// Field pre-pass in source order: later fields may infer
+	// from earlier ones, funcs see the complete field set.
+	for _, d := range g.Body {
+		if fd, ok := d.(*ast.FieldDecl); ok {
+			c.checkFieldDecl(fd, true)
+		}
+	}
+	c.popScope()
+	for _, d := range g.Body {
+		switch m := d.(type) {
+		case *ast.FuncDecl:
+			c.checkFuncDecl(m)
+		case *ast.EventListenerDecl:
+			c.checkEventListener(m)
+		case *ast.FieldDecl:
+			// done in pre-pass
+		default:
+			c.diag(RuleSemaUnhandled, d.Span(), "unhandled graph member %T", d)
+		}
+	}
+}
+
+// checkFieldDecl resolves one field's type (declared or
+// inferred from its initializer) and records it in Fields and,
+// for graph fields, the enclosing graph's field table.
+func (c *checker) checkFieldDecl(fd *ast.FieldDecl, graphField bool) {
+	var declared TypeHandle
+	hasDeclared := false
+	if fd.Type != nil {
+		h, ok := c.resolveType(*fd.Type)
+		if !ok {
+			c.diag(RuleSemaTypeUnknown, fd.Type.Span(), "unknown field type %s", fd.Type.Type.Name)
+		} else {
+			declared, hasDeclared = h, true
+		}
+	}
+	var initT TypeHandle
+	if fd.Init != nil {
+		if hasDeclared {
+			initT = c.checkExprExpected(fd.Init, declared)
+		} else {
+			initT = c.checkExpr(fd.Init)
+		}
+	}
+	if hasDeclared && fd.Init != nil && initT.Valid() && !c.reg.Assignable(declared, initT, false) {
+		c.diag(RuleSemaAssignMismatch, fd.Init.Span(), "field %s initializer type mismatch", fd.Name)
+	}
+	final := declared
+	if !hasDeclared {
+		final = initT
+	}
+	c.res.Fields[fd] = ResolvedField{Type: final, HasType: final.Valid()}
+	if graphField && c.fields != nil {
+		c.fields[fd.Name] = fieldInfo{typ: final, hasType: final.Valid()}
+	}
+}
+
+func (c *checker) checkFuncDecl(fn *ast.FuncDecl) {
+	sig := c.resolveSignature(fn.Sig, fn.Async)
+	c.res.Sigs[fn] = sig
+	c.pushScope()
+	for _, p := range sig.Params {
+		c.defineLocal(p.Name, p.Type, p.HasType)
+	}
+	c.rets = append(c.rets, retCtx{result: sig.Result, hasResult: sig.HasResult, async: sig.Async})
+	savedLoops := c.loops
+	c.loops = &LoopState{}
+	if fn.Body != nil {
+		c.checkBlock(fn.Body)
+	}
+	c.loops = savedLoops
+	c.rets = c.rets[:len(c.rets)-1]
+	c.popScope()
+}
+
+func (c *checker) checkEventListener(ev *ast.EventListenerDecl) {
+	// Params come from the listener's own declaration; the
+	// matching event header (when present) supplies platform.
+	platform := PlatformAny
+	if c.graph != nil {
+		platform = PlatformFromDecorators(c.graph.Decorators)
+	}
+	if hdr, ok := c.findEventHeader(ev); ok {
+		platform = hdr.platform
+	}
+	listenerName := ""
+	if len(ev.Segments) > 0 {
+		listenerName = ev.Segments[len(ev.Segments)-1]
+	}
+	if v := c.gate.Check(platform, PointListener, listenerName); v != nil {
+		c.diag(RuleSemaPlatform, ev.NameSpan, "platform violation %s at listener", v.Code)
+	}
+	c.pushScope()
+	for _, p := range ev.Params {
+		h, ok := c.resolveType(p.Type)
+		if !ok {
+			c.diag(RuleSemaTypeUnknown, p.Type.Span(), "unknown event param type %s", p.Type.Type.Name)
+		}
+		c.defineLocal(p.Name, h, ok)
+	}
+	c.rets = append(c.rets, retCtx{})
+	savedLoops := c.loops
+	c.loops = &LoopState{}
+	if ev.Body != nil {
+		c.checkBlock(ev.Body)
+	}
+	c.loops = savedLoops
+	c.rets = c.rets[:len(c.rets)-1]
+	c.popScope()
+}
+
+type eventHeaderInfo struct {
+	platform Platform
+	params   []ast.Param
+}
+
+// findEventHeader looks up the header declaring this listener's
+// event (own module first, then builtin) for platform facts.
+func (c *checker) findEventHeader(ev *ast.EventListenerDecl) (eventHeaderInfo, bool) {
+	name := ""
+	if len(ev.Segments) > 0 {
+		name = ev.Segments[len(ev.Segments)-1]
+	}
+	qualifier := ""
+	if len(ev.Segments) > 1 {
+		qualifier = ev.Segments[0]
+	}
+	qualified := name
+	if qualifier != "" {
+		qualified = qualifier + "." + name
+	}
+	for _, origin := range [3]Origin{OriginProject, OriginBuiltin, OriginEditor} {
+		res := c.reg.Resolve(c.mod, origin, KindEvent, qualified, origin != OriginProject)
+		if res.Status != LookupFound {
+			continue
+		}
+		if hd, ok := res.Symbol.Decl.(*ast.EventHeaderDecl); ok {
+			return eventHeaderInfo{platform: PlatformFromDecorators(hd.Decorators), params: hd.Params}, true
+		}
+		return eventHeaderInfo{}, true
+	}
+	return eventHeaderInfo{}, false
+}
+
+// resolveSignature resolves every type position of a signature
+// and checks default values. Defaults are checked with no
+// frame (they are basic literals by grammar).
+func (c *checker) resolveSignature(sig ast.Signature, async bool) ResolvedSig {
+	out := ResolvedSig{Async: async}
+	for _, p := range sig.Params {
+		rp := ResolvedParam{Name: p.Name, NameSpan: p.NameSpan, Out: p.Out}
+		h, ok := c.resolveType(p.Type)
+		if !ok {
+			c.diag(RuleSemaTypeUnknown, p.Type.Span(), "unknown parameter type")
+		} else {
+			rp.Type, rp.HasType = h, true
+		}
+		if p.Default != nil {
+			rp.HasDefault = true
+			c.checkExpr(p.Default)
+			if r, ok2 := c.res.ByNode[p.Default]; ok2 {
+				rr := r
+				rp.Default = &rr
+			}
+		}
+		out.Params = append(out.Params, rp)
+	}
+	if sig.Result != nil {
+		h, ok := c.resolveType(*sig.Result)
+		if !ok {
+			c.diag(RuleSemaTypeUnknown, sig.Result.Span(), "unknown result type")
+		} else {
+			out.Result, out.HasResult = h, true
+		}
+	}
+	return out
+}
+
+// sigToCandidate converts a resolved signature to a call
+// candidate (the one conversion both decl and value paths use).
+func sigToCandidate(sig ResolvedSig, target SymbolID, hasTarget bool, module string, platform Platform) Candidate {
+	cand := Candidate{Target: target, HasTarget: hasTarget, Module: module, Async: sig.Async, Platform: platform}
+	for _, p := range sig.Params {
+		cand.Params = append(cand.Params, CallParam{Type: p.Type, Out: p.Out, HasDefault: p.HasDefault})
+	}
+	if sig.HasResult {
+		cand.Result, cand.HasResult = sig.Result, true
+	}
+	return cand
+}
+
+// sigPayload converts a resolved signature to the func-type
+// payload used for func-typed values.
+func sigPayload(sig ResolvedSig) FuncTypePayload {
+	p := FuncTypePayload{Async: sig.Async, HasResult: sig.HasResult, Result: sig.Result}
+	for _, prm := range sig.Params {
+		p.Params = append(p.Params, ParamType{Type: prm.Type, Out: prm.Out})
+	}
+	return p
+}
+
+func funcHandleFromSig(sig ResolvedSig) TypeHandle {
+	return FuncType(sig.Async, func() []ParamType {
+		var ps []ParamType
+		for _, prm := range sig.Params {
+			ps = append(ps, ParamType{Type: prm.Type, Out: prm.Out})
+		}
+		return ps
+	}(), sig.Result, sig.HasResult)
+}
+
+func (c *checker) checkHeaderDecl(d ast.Decl) {
+	switch h := d.(type) {
+	case *ast.FuncHeaderDecl:
+		c.res.Sigs[h] = c.resolveSignature(h.Sig, h.Async)
+	case *ast.EventHeaderDecl:
+		for _, p := range h.Params {
+			c.checkDomainType(p.Type)
+		}
+	case *ast.TupleDecl:
+		c.checkDomainType(h.Name)
+		for i := range h.Fields {
+			c.checkFieldDecl(&h.Fields[i], false)
+		}
+	case *ast.ComponentDecl:
+		c.checkDomainType(h.Name)
+		for i := range h.Fields {
+			c.checkFieldDecl(&h.Fields[i], false)
+		}
+	case *ast.EnumDecl:
+		c.checkDomainType(h.Name)
+		for _, m := range h.Members {
+			if m.Value != nil {
+				c.checkExpr(m.Value)
+			}
+		}
+	case *ast.AliasDecl:
+		c.checkAliasExpr(h.Type)
+	case *ast.DefineTypeDecl:
+		c.checkDomainType(ast.DomainType{Type: h.Name})
+		if h.Domain != nil {
+			c.checkDomainType(*h.Domain)
+		}
+	case *ast.DefineFuncPointDecl:
+		c.checkDomainType(ast.DomainType{Type: h.Name})
+		c.res.Sigs[h] = c.resolveSignature(h.Sig, h.Async)
+	case *ast.DeclareGraphDecl:
+		for _, m := range h.Body {
+			switch mm := m.(type) {
+			case *ast.DeclarePropDecl:
+				c.checkDomainType(mm.Type)
+			case *ast.DeclareFuncDecl:
+				c.res.Sigs[mm] = c.resolveSignature(mm.Sig, mm.Async)
+			default:
+				c.diag(RuleSemaUnhandled, m.Span(), "unhandled declare member %T", m)
+			}
+		}
+	case *ast.GraphDecl:
+		// A graph in a header file: check like a graph file.
+		c.checkGraph(h)
+	default:
+		c.diag(RuleSemaUnhandled, d.Span(), "unhandled header decl %T", d)
+	}
+}
+
+// resolveType resolves a type position in the current module,
+// with one checker-level addition: bare `entity` has no scalar
+// identity in ResolveType (Phase 3 decision), but source code
+// writes it constantly; its handle is the empty entity generic
+// (the convention graph-refs already uses for entity receivers).
+func (c *checker) resolveType(dt ast.DomainType) (TypeHandle, bool) {
+	if h, ok := c.reg.ResolveType(c.mod, dt); ok {
+		return h, true
+	}
+	if dt.Qualifier == "" && dt.Type.Name == "entity" &&
+		(dt.Type.Kind == ast.TypeReserved || dt.Type.Kind == ast.TypeNamed) {
+		return GenericType("entity", nil), true
+	}
+	return TypeHandle{}, false
+}
+
+func (c *checker) checkDomainType(dt ast.DomainType) {
+	if _, ok := c.resolveType(dt); !ok {
+		c.diag(RuleSemaTypeUnknown, dt.Span(), "unknown type %s", dt.Type.Name)
+	}
+}
+
+func (c *checker) checkAliasExpr(e ast.AliasExpr) {
+	switch a := e.(type) {
+	case *ast.AliasTypeExpr:
+		c.checkDomainType(a.Type)
+	case *ast.AliasParenExpr:
+		c.checkAliasExpr(a.Inner)
+	case *ast.AliasBinaryExpr:
+		c.checkAliasExpr(a.Left)
+		c.checkAliasExpr(a.Right)
+	case nil:
+		return
+	default:
+		c.diag(RuleSemaUnhandled, e.Span(), "unhandled alias expr %T", e)
+	}
+}
+
+// valueOf classifies a checked node as a cast operand: literal
+// text for basic literals, enum form for resolved enum items,
+// nil for the nil literal, runtime otherwise. This is the one
+// place operand shapes are classified for the pure cores.
+func (c *checker) valueOf(e ast.Expr) CastValue {
+	r, ok := c.res.ByNode[e]
+	if lit, isLit := e.(*ast.LiteralExpr); isLit && lit.Kind == ast.LitNil {
+		return NilCastValue()
+	}
+	if !ok || !r.HasType {
+		if lit, isLit := e.(*ast.LiteralExpr); isLit && lit.Kind == ast.LitNil {
+			return NilCastValue()
+		}
+		return RuntimeValue(TypeHandle{})
+	}
+	if r.HasRef && r.Ref.Kind == RefEnumValue {
+		if p, ok2 := r.Ref.Payload.(*EnumValueRefPayload); ok2 {
+			base, hasBase := scalarCarrierOf(p.Base)
+			return EnumItemValue(r.Type, base, hasBase, hasBase && base == dialect.BuiltinString)
+		}
+	}
+	if lit, isLit := e.(*ast.LiteralExpr); isLit {
+		return LiteralValue(r.Type, lit.Text)
+	}
+	return RuntimeValue(r.Type)
+}
+
+// literalCarrier maps an atomic literal kind to its carrier
+// handle (GRAMMAR §10.2; rune literals are int, imaginary
+// literals are float in the carrier classification).
+func literalCarrier(k ast.LiteralKind) dialect.BuiltinType {
+	switch k {
+	case ast.LitInt, ast.LitRune:
+		return dialect.BuiltinInt
+	case ast.LitFloat, ast.LitImag:
+		return dialect.BuiltinFloat
+	case ast.LitString:
+		return dialect.BuiltinString
+	case ast.LitBool:
+		return dialect.BuiltinBool
+	case ast.LitColor:
+		return dialect.BuiltinColor
+	}
+	return dialect.BuiltinUnknown
+}
+
+func (c *checker) asyncContext() bool {
+	if len(c.rets) == 0 {
+		return false
+	}
+	return c.rets[len(c.rets)-1].async
+}
+
+func (c *checker) platformDiag(platform Platform, point PlatformPoint, name string, span contract.Span) {
+	if v := c.gate.Check(platform, point, name); v != nil {
+		c.diag(RuleSemaPlatform, span, "platform violation %s", v.Code)
+	}
+}
+
+// namedTarget returns the SymbolID when h is a named type.
+func namedTarget(h TypeHandle) (SymbolID, bool) {
+	if h.Class != TypeNamed {
+		return SymbolID{}, false
+	}
+	p, ok := h.Payload.(*NamedTypePayload)
+	if !ok {
+		return SymbolID{}, false
+	}
+	return p.Target, true
+}

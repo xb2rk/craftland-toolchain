@@ -1,0 +1,318 @@
+package sema
+
+import (
+	"craftland/compiler/internal/dialect"
+	"craftland/compiler/internal/frontend/ast"
+)
+
+// checkBlock checks a braced block in a fresh scope.
+func (c *checker) checkBlock(b *ast.BlockStmt) {
+	if b == nil {
+		return
+	}
+	c.pushScope()
+	for _, s := range b.Stmts {
+		c.checkStmt(s)
+	}
+	c.popScope()
+}
+
+// checkStmt is the single statement dispatcher: every visited
+// statement node gets a Resolved entry (statements carry no
+// Ref/Type of their own except the for-index facts).
+func (c *checker) checkStmt(s ast.Stmt) {
+	if s == nil {
+		return
+	}
+	c.record(s, Resolved{})
+	switch st := s.(type) {
+	case *ast.BlockStmt:
+		c.checkBlock(st)
+	case *ast.ReturnStmt:
+		c.checkReturn(st)
+	case *ast.BreakStmt:
+		if !c.loops.JumpOK(JumpBreak) {
+			c.diag(RuleSemaJumpOutsideLoop, st.Span(), "break outside loop")
+		}
+	case *ast.ContinueStmt:
+		if !c.loops.JumpOK(JumpContinue) {
+			c.diag(RuleSemaJumpOutsideLoop, st.Span(), "continue outside loop")
+		}
+	case *ast.VarDeclStmt:
+		c.checkVarDecl(st.Decl)
+	case *ast.AssignStmt:
+		c.checkAssign(st)
+	case *ast.FuncPointAssignStmt:
+		targetT := c.checkExpr(st.Target)
+		c.checkAnonFunc(st.Value, &targetT)
+	case *ast.SelfModifyStmt:
+		t := c.checkExpr(st.Target)
+		if !numericTarget(c.reg, t) {
+			c.diag(RuleSemaOperandInvalid, st.Span(), "++/-- requires a numeric target")
+		}
+	case *ast.CallStmt:
+		mode := CallPlain
+		switch st.Kind {
+		case ast.CallStart:
+			mode = CallStart
+		case ast.CallWait:
+			mode = CallWait
+		}
+		c.checkCallNode(st, st.Callee, st.Args, mode)
+	case *ast.ExprStmt:
+		c.checkExpr(st.Expr)
+	case *ast.IfStmt:
+		c.checkCond(st.Cond)
+		c.checkBlock(st.Then)
+		if st.Else != nil {
+			c.checkStmt(st.Else)
+		}
+	case *ast.WhileStmt:
+		c.checkCond(st.Cond)
+		c.loops.Enter()
+		c.checkBlock(st.Body)
+		c.loops.Exit()
+	case *ast.ForStmt:
+		c.checkFor(st)
+	case *ast.SwitchStmt:
+		c.checkSwitch(st)
+	default:
+		c.diag(RuleSemaUnhandled, s.Span(), "unhandled statement %T", s)
+	}
+}
+
+func numericTarget(reg *Registry, t TypeHandle) bool {
+	if !t.Valid() {
+		return false
+	}
+	car, ok := reg.ScalarCarrier(t)
+	if !ok {
+		return false
+	}
+	row, ok := dialect.CarrierOf(car)
+	return ok && (row.Numeric || row.BoxedInt64)
+}
+
+func (c *checker) checkReturn(st *ast.ReturnStmt) {
+	var rc retCtx
+	if len(c.rets) > 0 {
+		rc = c.rets[len(c.rets)-1]
+	}
+	if st.Value == nil {
+		if rc.hasResult {
+			c.diag(RuleSemaReturnMismatch, st.Span(), "return without a value in value-returning function")
+		}
+		return
+	}
+	if !rc.hasResult {
+		c.checkExpr(st.Value)
+		// A bare return value in a void/anon-void context is
+		// only a mismatch inside a named func; graph event
+		// bodies return void and stock rejects values there
+		// too, so diagnose uniformly when a context exists.
+		if len(c.rets) > 0 {
+			c.diag(RuleSemaReturnMismatch, st.Span(), "returning a value from a void function")
+		}
+		return
+	}
+	t := c.checkExprExpected(st.Value, rc.result)
+	if t.Valid() && !c.reg.Assignable(rc.result, t, false) {
+		c.diag(RuleSemaAssignMismatch, st.Value.Span(), "return value does not fit result type")
+	}
+}
+
+func (c *checker) checkVarDecl(decl *ast.VarDecl) {
+	if decl == nil {
+		return
+	}
+	var declared TypeHandle
+	hasDeclared := false
+	if decl.Type != nil {
+		h, ok := c.reg.ResolveType(c.mod, *decl.Type)
+		if !ok {
+			c.diag(RuleSemaTypeUnknown, decl.Type.Span(), "unknown variable type")
+		} else {
+			declared, hasDeclared = h, true
+			// Declare before the initializer runs so a
+			// self-referential initializer sees the declared
+			// type (V1 declareTypedSlot order).
+			c.defineLocal(decl.Name, declared, true)
+		}
+	}
+	var initT TypeHandle
+	if decl.Init != nil {
+		if hasDeclared {
+			initT = c.checkExprExpected(decl.Init, declared)
+		} else {
+			initT = c.checkExpr(decl.Init)
+		}
+		if hasDeclared && initT.Valid() && !c.reg.Assignable(declared, initT, false) {
+			c.diag(RuleSemaAssignMismatch, decl.Init.Span(), "initializer does not fit declared type")
+		}
+	}
+	if !hasDeclared {
+		c.defineLocal(decl.Name, initT, initT.Valid())
+	}
+}
+
+var assignOpToBinary = map[ast.AssignOp]ast.BinaryOp{
+	ast.AssignOpAdd:    ast.OpAdd,
+	ast.AssignOpSub:    ast.OpSub,
+	ast.AssignOpMul:    ast.OpMul,
+	ast.AssignOpDiv:    ast.OpDiv,
+	ast.AssignOpMod:    ast.OpMod,
+	ast.AssignOpBitAnd: ast.OpBitAnd,
+	ast.AssignOpBitOr:  ast.OpBitOr,
+	ast.AssignOpBitXor: ast.OpBitXor,
+	ast.AssignOpShl:    ast.OpShl,
+	ast.AssignOpShr:    ast.OpShr,
+}
+
+func (c *checker) checkAssign(st *ast.AssignStmt) {
+	targetT := c.checkExpr(st.Target)
+	var valueT TypeHandle
+	if targetT.Valid() {
+		valueT = c.checkExprExpected(st.Value, targetT)
+	} else {
+		valueT = c.checkExpr(st.Value)
+	}
+	tv := c.valueOf(st.Target)
+	vv := c.valueOf(st.Value)
+	// Graph-field writes go through the write-mode core.
+	if r, ok := c.res.ByNode[st.Target]; ok && r.HasRef &&
+		(r.Ref.Kind == RefGraphField || r.Ref.Kind == RefSelfField) {
+		editor := false
+		if r.Ref.Kind == RefGraphField {
+			if p, ok2 := r.Ref.Payload.(*GraphFieldRefPayload); ok2 {
+				editor = p.Editor
+			}
+		}
+		compound := st.Op != ast.AssignOpEq
+		var op ast.BinaryOp
+		if compound {
+			op = assignOpToBinary[st.Op]
+		}
+		if !targetT.Valid() && !editor {
+			// Editor fields have no type in the snapshot yet;
+			// external editor writes still reject via the core.
+			if !editor {
+				return
+			}
+		}
+		if !c.reg.GraphFieldWriteOK(targetT, vv, op, compound, editor) {
+			c.diag(RuleSemaAssignMismatch, st.Span(), "graph field write rejected")
+		}
+		return
+	}
+	if st.Op == ast.AssignOpEq {
+		if targetT.Valid() && valueT.Valid() && !c.reg.Assignable(targetT, valueT, false) {
+			c.diag(RuleSemaAssignMismatch, st.Value.Span(), "cannot assign value to target")
+		}
+		return
+	}
+	op, known := assignOpToBinary[st.Op]
+	if !known {
+		c.diag(RuleSemaOperandInvalid, st.Span(), "unknown compound op")
+		return
+	}
+	// Indexed compound update: element rule + temp capture.
+	if idx, isIndex := st.Target.(*ast.IndexExpr); isIndex {
+		if !c.reg.IndexedCompoundOK(tv.Type, c.valueOf(idx.Index), vv, op) {
+			c.diag(RuleSemaOperandInvalid, st.Span(), "indexed compound update invalid")
+		}
+		if NeedsTempCapture(tv) {
+			if r, ok := c.res.ByNode[st]; ok {
+				r.TempCapture = true
+				c.record(st, r)
+			}
+		}
+		return
+	}
+	res, ok := c.reg.BinaryResultMode(op, tv, vv, true)
+	if !ok {
+		c.diag(RuleSemaOperandInvalid, st.Span(), "compound operands invalid")
+		return
+	}
+	if targetT.Valid() && !c.reg.Assignable(targetT, res, false) {
+		c.diag(RuleSemaAssignMismatch, st.Span(), "compound result does not fit target")
+	}
+}
+
+func (c *checker) checkCond(e ast.Expr) {
+	if e == nil {
+		return
+	}
+	c.checkExpr(e)
+	if !c.reg.ConditionOK(c.valueOf(e)) {
+		if r, ok := c.res.ByNode[e]; ok && r.HasType {
+			c.diag(RuleSemaConditionInvalid, e.Span(), "condition operand invalid")
+		}
+	}
+}
+
+func (c *checker) checkFor(st *ast.ForStmt) {
+	c.pushScope()
+	defer c.popScope()
+	res := Resolved{}
+	if st.Range != nil {
+		collT := c.checkExpr(st.Range.Expr)
+		keyT, elemT, ok := c.reg.RangeTypes(collT)
+		if !ok && collT.Valid() {
+			c.diag(RuleSemaOperandInvalid, st.Range.Expr.Span(), "for-range operand is not a collection")
+		}
+		c.defineLocal(st.Range.Key, keyT, ok)
+		c.defineLocal(st.Range.Value, elemT, ok)
+	}
+	if st.Clause != nil {
+		cl := st.Clause
+		c.checkExpr(cl.Start)
+		c.checkExpr(cl.End)
+		args := []CastValue{c.valueOf(cl.Start), c.valueOf(cl.End)}
+		if cl.Step != nil {
+			c.checkExpr(cl.Step)
+			args = append(args, c.valueOf(cl.Step))
+		}
+		plan, ok := c.reg.IndexPlanFor(args)
+		if !ok {
+			c.diag(RuleSemaOperandInvalid, st.Span(), "for-index operands invalid")
+		} else {
+			c.defineLocal(cl.Var, plan.VarType, true)
+			if plan.SynthesizedStep {
+				res.StepDelta = plan.StepLiteral
+				res.HasStepDelta = true
+			}
+		}
+	}
+	c.record(st, res)
+	c.loops.Enter()
+	c.checkBlock(st.Body)
+	c.loops.Exit()
+}
+
+// checkSwitch checks operands and bodies for completeness and
+// diagnoses the statement itself: switch semantics are the
+// ob56-deltas row (stock probe pending), so the walker must
+// neither invent dispatch rules nor skip the bodies silently.
+func (c *checker) checkSwitch(st *ast.SwitchStmt) {
+	c.checkExpr(st.Subject)
+	var cases []CastValue
+	for _, cl := range st.Clauses {
+		if cl.Value != nil {
+			c.checkExpr(cl.Value)
+			cases = append(cases, c.valueOf(cl.Value))
+		}
+	}
+	if !SwitchOperandsOK(c.valueOf(st.Subject), cases) {
+		if r, ok := c.res.ByNode[st.Subject]; ok && r.HasType {
+			c.diag(RuleSemaOperandInvalid, st.Subject.Span(), "switch operands invalid")
+		}
+	}
+	for _, cl := range st.Clauses {
+		c.pushScope()
+		for _, s := range cl.Body {
+			c.checkStmt(s)
+		}
+		c.popScope()
+	}
+	c.diag(RuleSemaSwitchUnsupported, st.Span(), "switch semantics pending stock probe")
+}

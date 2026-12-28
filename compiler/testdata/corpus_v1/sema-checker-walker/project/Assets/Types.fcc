@@ -1,0 +1,14 @@
+[element string]
+enum Mood {
+  Calm = "calm"
+  Bright = "bright"
+}
+
+tuple Pair {
+  Low int = 0
+  High int = 0
+}
+
+component View {
+  Title string
+}

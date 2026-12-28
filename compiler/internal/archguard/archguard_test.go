@@ -442,6 +442,20 @@ var fieldRatchet = map[string]int{
 	"sema.EnumValueRefPayload":  3,
 	"sema.PlatformGate":         2,
 	"sema.PlatformViolation":    5,
+	// sema checker (Phase 4): walker verdict structs and the
+	// new Ref payloads land with their caps.
+	"sema.Resolved":             7,
+	"sema.ResolvedParam":        7,
+	"sema.ResolvedSig":          4,
+	"sema.ResolvedField":        2,
+	"sema.CheckResult":          5,
+	"sema.LocalRefPayload":      0,
+	"sema.SelfFieldRefPayload":  2,
+	"sema.FuncValueRefPayload":  2,
+	"sema.EventValueRefPayload": 1,
+	"sema.PropertyRefPayload":   3,
+	"sema.VectorAxisRefPayload": 2,
+	"dialect.opcodeRow":         5,
 }
 
 // TestStructFieldRatchet enforces fieldRatchet for the listed

@@ -1,0 +1,7 @@
+static graph Other {
+  Hits int = 3
+
+  func Ping(x int) int {
+    return x + Hits
+  }
+}

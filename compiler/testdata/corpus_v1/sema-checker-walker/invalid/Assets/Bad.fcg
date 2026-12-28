@@ -1,0 +1,11 @@
+graph Bad {
+  func F(x int) int {
+    var y int = "one"
+    break
+    switch x {
+      case 1:
+        y = "one"
+    }
+    return Missing + y
+  }
+}

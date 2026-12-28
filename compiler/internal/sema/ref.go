@@ -1,6 +1,9 @@
 package sema
 
-import "craftland/compiler/internal/contract"
+import (
+	"craftland/compiler/internal/contract"
+	"craftland/compiler/internal/dialect"
+)
 
 // RefKind classifies one fully resolved reference. Every value
 // the checker resolves carries exactly one Ref; RefNone is
@@ -25,6 +28,12 @@ const (
 	RefGraphField
 	RefEntityRef
 	RefEnumValue
+	RefLocal
+	RefSelfField
+	RefFuncValue
+	RefEventValue
+	RefProperty
+	RefVectorAxis
 )
 
 func (k RefKind) String() string {
@@ -43,6 +52,18 @@ func (k RefKind) String() string {
 		return "entity_ref"
 	case RefEnumValue:
 		return "enum_value"
+	case RefLocal:
+		return "local"
+	case RefSelfField:
+		return "self_field"
+	case RefFuncValue:
+		return "func_value"
+	case RefEventValue:
+		return "event_value"
+	case RefProperty:
+		return "property"
+	case RefVectorAxis:
+		return "vector_axis"
 	case RefNone:
 		return "none"
 	}
@@ -91,6 +112,24 @@ func (r Ref) Validate() bool {
 		return ok
 	case RefEnumValue:
 		_, ok := r.Payload.(*EnumValueRefPayload)
+		return ok
+	case RefLocal:
+		_, ok := r.Payload.(*LocalRefPayload)
+		return ok
+	case RefSelfField:
+		_, ok := r.Payload.(*SelfFieldRefPayload)
+		return ok
+	case RefFuncValue:
+		_, ok := r.Payload.(*FuncValueRefPayload)
+		return ok
+	case RefEventValue:
+		_, ok := r.Payload.(*EventValueRefPayload)
+		return ok
+	case RefProperty:
+		_, ok := r.Payload.(*PropertyRefPayload)
+		return ok
+	case RefVectorAxis:
+		_, ok := r.Payload.(*VectorAxisRefPayload)
 		return ok
 	}
 	return false
@@ -232,6 +271,109 @@ func NewTypeNameRef(target SymbolID, span contract.Span) Ref {
 		Kind:    RefTypeName,
 		Payload: &TypeNameRefPayload{Target: target, Span: span},
 	}
+}
+
+// LocalRefPayload is an identifier bound to a frame local
+// (parameter, var decl, out var, loop binder). The slot number
+// is lower's to assign from its own frame — the checker records
+// resolution, not numbering — so the payload carries no data.
+type LocalRefPayload struct{}
+
+func (*LocalRefPayload) isRefPayload() {}
+
+var _ RefPayload = (*LocalRefPayload)(nil)
+
+// NewLocalRef binds a frame-local identifier.
+func NewLocalRef() Ref {
+	return Ref{Kind: RefLocal, Payload: &LocalRefPayload{}}
+}
+
+// SelfFieldRefPayload is a bare field of the enclosing graph
+// used as a value. It is its own kind, not a RefGraphField
+// with a flag: stock encodes self-graph property access with
+// a different opcode (Set/GetSelfGraphProperty) than
+// cross-graph field access, and emit must not guess which.
+type SelfFieldRefPayload struct {
+	Graph SymbolID
+	Field string
+}
+
+func (*SelfFieldRefPayload) isRefPayload() {}
+
+var _ RefPayload = (*SelfFieldRefPayload)(nil)
+
+// NewSelfFieldRef binds a bare enclosing-graph field.
+func NewSelfFieldRef(graph SymbolID, field string) Ref {
+	return Ref{Kind: RefSelfField, Payload: &SelfFieldRefPayload{Graph: graph, Field: field}}
+}
+
+// FuncValueRefPayload is a function name used as a value (or as
+// a callee head): the declaration and its slot among the owning
+// graph's funcs in declaration order (-1 when the owner is not
+// a graph, where graph-local slots do not exist).
+type FuncValueRefPayload struct {
+	Target SymbolID
+	Slot   int
+}
+
+func (*FuncValueRefPayload) isRefPayload() {}
+
+var _ RefPayload = (*FuncValueRefPayload)(nil)
+
+// NewFuncValueRef binds a function-value reference.
+func NewFuncValueRef(target SymbolID, slot int) Ref {
+	return Ref{Kind: RefFuncValue, Payload: &FuncValueRefPayload{Target: target, Slot: slot}}
+}
+
+// EventValueRefPayload is an event name used as a value
+// (EventID operand): the event header declaration.
+type EventValueRefPayload struct {
+	Target SymbolID
+}
+
+func (*EventValueRefPayload) isRefPayload() {}
+
+var _ RefPayload = (*EventValueRefPayload)(nil)
+
+// NewEventValueRef binds an event-value reference.
+func NewEventValueRef(target SymbolID) Ref {
+	return Ref{Kind: RefEventValue, Payload: &EventValueRefPayload{Target: target}}
+}
+
+// PropertyRefPayload is a component property access: through an
+// entity instance (Static=false, result is the field type) or
+// via the component type name (Static=true, result is a
+// Property handle). Owner is the component declaration.
+type PropertyRefPayload struct {
+	Owner  SymbolID
+	Member string
+	Static bool
+}
+
+func (*PropertyRefPayload) isRefPayload() {}
+
+var _ RefPayload = (*PropertyRefPayload)(nil)
+
+// NewPropertyRef binds a component property access.
+func NewPropertyRef(owner SymbolID, member string, static bool) Ref {
+	return Ref{Kind: RefProperty, Payload: &PropertyRefPayload{Owner: owner, Member: member, Static: static}}
+}
+
+// VectorAxisRefPayload is a vector component read (v.X): the
+// carrier and the typed axis, resolved once here so emit never
+// re-parses the member spelling against axis names.
+type VectorAxisRefPayload struct {
+	Carrier dialect.BuiltinType
+	Axis    dialect.VectorAxis
+}
+
+func (*VectorAxisRefPayload) isRefPayload() {}
+
+var _ RefPayload = (*VectorAxisRefPayload)(nil)
+
+// NewVectorAxisRef binds a vector axis read.
+func NewVectorAxisRef(carrier dialect.BuiltinType, axis dialect.VectorAxis) Ref {
+	return Ref{Kind: RefVectorAxis, Payload: &VectorAxisRefPayload{Carrier: carrier, Axis: axis}}
 }
 
 // typeNameKindOrder is the V1 namedTypeID lookup order for
