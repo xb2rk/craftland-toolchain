@@ -148,8 +148,13 @@ Chính sách (đã chốt ở DESIGN §8):
   spelling (ngoại lệ ghi nhận: `rootEntityComponentName` — mirror
   component Entity ID 10); ratchet phủ Ref/Symbol/Index/checker/
   TypeInfo/EditorSnapshot; Snapshot/Symbols trả copy sâu.
-- Tiếp theo: increment 5 (IR/lower mỏng: enum tự chứa, SymbolID chung,
-  lower chỉ chép Ref; cổng: IR không chứa quyết định resolve).
+- ✅ Increment 5 xong: package `ir` + `dialect.CarrierSpec()` +
+  `lower.LowerProject` (chép Ref/ExprTypes, cấp slot, alias chép nguyên,
+  SymbolID duy nhất ở sema). Cổng: archguard cấm Resolve* trong lower;
+  corpus lower 6 project đều 0 diag. Plan: `.opencode/plan/increment-5-ir-lower.md`.
+- Tiếp theo: increment 6 (emit tách file theo trách nhiệm, tra CarrierSpec
+  zero/encode, switch exhaustive trên RefKind/payload; cổng: field-diff
+  fixtures + LethalRun parity với stock).
 - Không sửa v2.5 nữa trừ khi người dùng đổi hướng tường minh.
 
 ## 8. Bẫy đã gặp (đừng lặp lại)

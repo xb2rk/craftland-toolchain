@@ -33,8 +33,8 @@ var allowedEdges = map[string]map[string]bool{
 	"parity":        {"wire": true},
 	"archguard":     {},
 	"sema":          {"contract": true, "dialect": true, "frontend/ast": true, "frontend/parser": true, "source": true, "toolchain": true, "alloc": true},
-	"ir":            {"contract": true, "dialect": true, "frontend/ast": true, "sema": true}, // TypeRef carrier + AST func sig sharing
-	"lower":         {"contract": true, "frontend/ast": true, "ir": true, "sema": true, "source": true},
+	"ir":            {"contract": true, "dialect": true, "frontend/ast": true, "sema": true},                             // TypeRef carrier + AST func sig sharing
+	"lower":         {"contract": true, "dialect": true, "frontend/ast": true, "ir": true, "sema": true, "source": true}, // vector head carrier boundary
 	"emit":          {"alloc": true, "contract": true, "dialect": true, "ir": true, "toolchain": true, "wire": true},
 	"assembly":      {"contract": true, "dialect": true, "emit": true, "ir": true, "toolchain": true, "wire": true},
 	"validate":      {"contract": true, "dialect": true, "wire": true},
@@ -79,6 +79,10 @@ var fieldRatchet = map[string]int{
 	"ir.TypeRef":    13,
 	"ir.HeaderDecl": 17,
 	"ir.Graph":      9,
+	"ir.Expr":       7,
+	"ir.Stmt":       3,
+	"ir.Func":       7,
+	"ir.Param":      7,
 }
 
 func internalRoot(t *testing.T) string {
@@ -242,6 +246,33 @@ func TestStructFieldRatchet(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// TestLowerDoesNotResolve locks the increment-5 gate: lower copies
+// sema resolutions and must never re-resolve names. Classify (the
+// sema type model for declarations) and Lookup (identity attach)
+// remain allowed; ResolveType/ResolveCallable are sema-body
+// resolution and are forbidden here.
+func TestLowerDoesNotResolve(t *testing.T) {
+	root := internalRoot(t)
+	dir := filepath.Join(root, "lower")
+	fset := token.NewFileSet()
+	for _, file := range goFiles(dir, false) {
+		f, err := parser.ParseFile(fset, file, nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ast.Inspect(f, func(n ast.Node) bool {
+			sel, ok := n.(*ast.SelectorExpr)
+			if !ok {
+				return true
+			}
+			if sel.Sel.Name == "ResolveType" || sel.Sel.Name == "ResolveCallable" {
+				t.Fatalf("%s: lower calls %s (copy sema Refs instead of resolving)", file, sel.Sel.Name)
+			}
+			return true
+		})
 	}
 }
 

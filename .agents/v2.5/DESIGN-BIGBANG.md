@@ -238,6 +238,13 @@ sửa lõi:
    = 0 missing (~452k refs).
 5. **IR/lower mỏng**: enum tự chứa, SymbolID chung, lower chỉ chép Ref;
    cổng: IR không chứa quyết định resolve (kiểm bằng grep/agent review).
+   **Đã xong** (v3): package `ir` (TypeRef chép nguyên TypeInfo gồm alias
+   alternatives; Expr/Stmt payload sealed theo kind; Ref mang nguyên văn)
+   + `dialect.CarrierSpec()` làm seam thuộc tính carrier (zero/encode để
+   inc6) + `lower.LowerProject` chép AST/Refs/ExprTypes, tự cấp slot local.
+   SymbolID giữ định nghĩa duy nhất trong sema (IR tham chiếu, không dời
+   sang contract). Cổng: archguard cấm lower gọi ResolveType/ResolveCallable;
+   corpus lower 6 project 0 diag.
 6. **Emit tách file**: graph/stmt/value/call/control/operators/literal;
    cổng: field-diff fixtures + LethalRun parity.
 7. **Assembly/manifest/validate/session bundle**: cổng: vật hoá được bộ
