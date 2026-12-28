@@ -1,0 +1,909 @@
+{
+  "Path": "corpus/typeofoperands/Assets/Types.fcc",
+  "FileID": 1,
+  "Kind": 2,
+  "Imports": [
+    {
+      "Lib": true,
+      "Name": "",
+      "Path": "\"StdLibrary.fcc\"",
+      "Alias": "Core",
+      "HasAli": true,
+      "Span_": {
+        "File": 1,
+        "Path": "corpus/typeofoperands/Assets/Types.fcc",
+        "StartByte": 0,
+        "EndByte": 31,
+        "StartLine": 1,
+        "StartCol": 1
+      }
+    }
+  ],
+  "Graph": null,
+  "HeaderDecls": [
+    {
+      "Partial": false,
+      "Name": {
+        "Qualifier": "",
+        "Type": {
+          "Kind": 1,
+          "Name": "WitnessMode",
+          "Family": 0,
+          "Args": null,
+          "Func": null,
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/typeofoperands/Assets/Types.fcc",
+            "StartByte": 38,
+            "EndByte": 49,
+            "StartLine": 3,
+            "StartCol": 6
+          }
+        },
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/typeofoperands/Assets/Types.fcc",
+          "StartByte": 38,
+          "EndByte": 49,
+          "StartLine": 3,
+          "StartCol": 6
+        }
+      },
+      "Members": [
+        {
+          "Name": "Active",
+          "Value": {
+            "Kind": 1,
+            "Text": "1",
+            "Neg": false,
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/typeofoperands/Assets/Types.fcc",
+              "StartByte": 63,
+              "EndByte": 64,
+              "StartLine": 4,
+              "StartCol": 12
+            }
+          },
+          "Decorators": null,
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/typeofoperands/Assets/Types.fcc",
+            "StartByte": 54,
+            "EndByte": 65,
+            "StartLine": 4,
+            "StartCol": 3
+          }
+        }
+      ],
+      "Decorators": null,
+      "Span_": {
+        "File": 1,
+        "Path": "corpus/typeofoperands/Assets/Types.fcc",
+        "StartByte": 33,
+        "EndByte": 66,
+        "StartLine": 3,
+        "StartCol": 1
+      }
+    },
+    {
+      "Name": {
+        "Qualifier": "",
+        "Type": {
+          "Kind": 1,
+          "Name": "WitnessRow",
+          "Family": 0,
+          "Args": null,
+          "Func": null,
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/typeofoperands/Assets/Types.fcc",
+            "StartByte": 74,
+            "EndByte": 84,
+            "StartLine": 7,
+            "StartCol": 7
+          }
+        },
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/typeofoperands/Assets/Types.fcc",
+          "StartByte": 74,
+          "EndByte": 84,
+          "StartLine": 7,
+          "StartCol": 7
+        }
+      },
+      "Fields": [
+        {
+          "Name": "Value",
+          "NameSpan": {
+            "File": 1,
+            "Path": "corpus/typeofoperands/Assets/Types.fcc",
+            "StartByte": 89,
+            "EndByte": 94,
+            "StartLine": 8,
+            "StartCol": 3
+          },
+          "Type": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 2,
+              "Name": "int",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/typeofoperands/Assets/Types.fcc",
+                "StartByte": 95,
+                "EndByte": 98,
+                "StartLine": 8,
+                "StartCol": 9
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/typeofoperands/Assets/Types.fcc",
+              "StartByte": 95,
+              "EndByte": 98,
+              "StartLine": 8,
+              "StartCol": 9
+            }
+          },
+          "Init": null,
+          "Decorators": null,
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/typeofoperands/Assets/Types.fcc",
+            "StartByte": 89,
+            "EndByte": 98,
+            "StartLine": 8,
+            "StartCol": 3
+          }
+        }
+      ],
+      "Decorators": null,
+      "Span_": {
+        "File": 1,
+        "Path": "corpus/typeofoperands/Assets/Types.fcc",
+        "StartByte": 68,
+        "EndByte": 100,
+        "StartLine": 7,
+        "StartCol": 1
+      }
+    },
+    {
+      "Modifier": "",
+      "Name": {
+        "Qualifier": "",
+        "Type": {
+          "Kind": 1,
+          "Name": "WitnessDefaults",
+          "Family": 0,
+          "Args": null,
+          "Func": null,
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/typeofoperands/Assets/Types.fcc",
+            "StartByte": 112,
+            "EndByte": 127,
+            "StartLine": 11,
+            "StartCol": 11
+          }
+        },
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/typeofoperands/Assets/Types.fcc",
+          "StartByte": 112,
+          "EndByte": 127,
+          "StartLine": 11,
+          "StartCol": 11
+        }
+      },
+      "Fields": [
+        {
+          "Name": "Kind",
+          "NameSpan": {
+            "File": 1,
+            "Path": "corpus/typeofoperands/Assets/Types.fcc",
+            "StartByte": 132,
+            "EndByte": 136,
+            "StartLine": 12,
+            "StartCol": 3
+          },
+          "Type": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 1,
+              "Name": "Type",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/typeofoperands/Assets/Types.fcc",
+                "StartByte": 137,
+                "EndByte": 141,
+                "StartLine": 12,
+                "StartCol": 8
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/typeofoperands/Assets/Types.fcc",
+              "StartByte": 137,
+              "EndByte": 141,
+              "StartLine": 12,
+              "StartCol": 8
+            }
+          },
+          "Init": {
+            "Type": {
+              "Qualifier": "",
+              "Type": {
+                "Kind": 3,
+                "Name": "List",
+                "Family": 1,
+                "Args": [
+                  {
+                    "Qualifier": "",
+                    "Type": {
+                      "Kind": 3,
+                      "Name": "Map",
+                      "Family": 2,
+                      "Args": [
+                        {
+                          "Qualifier": "",
+                          "Type": {
+                            "Kind": 2,
+                            "Name": "string",
+                            "Family": 0,
+                            "Args": null,
+                            "Func": null,
+                            "Span_": {
+                              "File": 1,
+                              "Path": "corpus/typeofoperands/Assets/Types.fcc",
+                              "StartByte": 160,
+                              "EndByte": 166,
+                              "StartLine": 12,
+                              "StartCol": 31
+                            }
+                          },
+                          "Span_": {
+                            "File": 1,
+                            "Path": "corpus/typeofoperands/Assets/Types.fcc",
+                            "StartByte": 160,
+                            "EndByte": 166,
+                            "StartLine": 12,
+                            "StartCol": 31
+                          }
+                        },
+                        {
+                          "Qualifier": "",
+                          "Type": {
+                            "Kind": 2,
+                            "Name": "int",
+                            "Family": 0,
+                            "Args": null,
+                            "Func": null,
+                            "Span_": {
+                              "File": 1,
+                              "Path": "corpus/typeofoperands/Assets/Types.fcc",
+                              "StartByte": 167,
+                              "EndByte": 170,
+                              "StartLine": 12,
+                              "StartCol": 38
+                            }
+                          },
+                          "Span_": {
+                            "File": 1,
+                            "Path": "corpus/typeofoperands/Assets/Types.fcc",
+                            "StartByte": 167,
+                            "EndByte": 170,
+                            "StartLine": 12,
+                            "StartCol": 38
+                          }
+                        }
+                      ],
+                      "Func": null,
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/typeofoperands/Assets/Types.fcc",
+                        "StartByte": 156,
+                        "EndByte": 171,
+                        "StartLine": 12,
+                        "StartCol": 27
+                      }
+                    },
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/typeofoperands/Assets/Types.fcc",
+                      "StartByte": 156,
+                      "EndByte": 171,
+                      "StartLine": 12,
+                      "StartCol": 27
+                    }
+                  }
+                ],
+                "Func": null,
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/typeofoperands/Assets/Types.fcc",
+                  "StartByte": 151,
+                  "EndByte": 172,
+                  "StartLine": 12,
+                  "StartCol": 22
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/typeofoperands/Assets/Types.fcc",
+                "StartByte": 151,
+                "EndByte": 172,
+                "StartLine": 12,
+                "StartCol": 22
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/typeofoperands/Assets/Types.fcc",
+              "StartByte": 144,
+              "EndByte": 173,
+              "StartLine": 12,
+              "StartCol": 15
+            }
+          },
+          "Decorators": null,
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/typeofoperands/Assets/Types.fcc",
+            "StartByte": 132,
+            "EndByte": 173,
+            "StartLine": 12,
+            "StartCol": 3
+          }
+        },
+        {
+          "Name": "Count",
+          "NameSpan": {
+            "File": 1,
+            "Path": "corpus/typeofoperands/Assets/Types.fcc",
+            "StartByte": 176,
+            "EndByte": 181,
+            "StartLine": 13,
+            "StartCol": 3
+          },
+          "Type": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 2,
+              "Name": "int64",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/typeofoperands/Assets/Types.fcc",
+                "StartByte": 182,
+                "EndByte": 187,
+                "StartLine": 13,
+                "StartCol": 9
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/typeofoperands/Assets/Types.fcc",
+              "StartByte": 182,
+              "EndByte": 187,
+              "StartLine": 13,
+              "StartCol": 9
+            }
+          },
+          "Init": {
+            "Kind": 1,
+            "Text": "5",
+            "Neg": false,
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/typeofoperands/Assets/Types.fcc",
+              "StartByte": 190,
+              "EndByte": 191,
+              "StartLine": 13,
+              "StartCol": 17
+            }
+          },
+          "Decorators": null,
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/typeofoperands/Assets/Types.fcc",
+            "StartByte": 176,
+            "EndByte": 191,
+            "StartLine": 13,
+            "StartCol": 3
+          }
+        },
+        {
+          "Name": "Enabled",
+          "NameSpan": {
+            "File": 1,
+            "Path": "corpus/typeofoperands/Assets/Types.fcc",
+            "StartByte": 194,
+            "EndByte": 201,
+            "StartLine": 14,
+            "StartCol": 3
+          },
+          "Type": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 2,
+              "Name": "bool",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/typeofoperands/Assets/Types.fcc",
+                "StartByte": 202,
+                "EndByte": 206,
+                "StartLine": 14,
+                "StartCol": 11
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/typeofoperands/Assets/Types.fcc",
+              "StartByte": 202,
+              "EndByte": 206,
+              "StartLine": 14,
+              "StartCol": 11
+            }
+          },
+          "Init": {
+            "Kind": 6,
+            "Text": "false",
+            "Neg": false,
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/typeofoperands/Assets/Types.fcc",
+              "StartByte": 209,
+              "EndByte": 214,
+              "StartLine": 14,
+              "StartCol": 18
+            }
+          },
+          "Decorators": null,
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/typeofoperands/Assets/Types.fcc",
+            "StartByte": 194,
+            "EndByte": 214,
+            "StartLine": 14,
+            "StartCol": 3
+          }
+        },
+        {
+          "Name": "Tint",
+          "NameSpan": {
+            "File": 1,
+            "Path": "corpus/typeofoperands/Assets/Types.fcc",
+            "StartByte": 217,
+            "EndByte": 221,
+            "StartLine": 15,
+            "StartCol": 3
+          },
+          "Type": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 2,
+              "Name": "float",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/typeofoperands/Assets/Types.fcc",
+                "StartByte": 222,
+                "EndByte": 227,
+                "StartLine": 15,
+                "StartCol": 8
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/typeofoperands/Assets/Types.fcc",
+              "StartByte": 222,
+              "EndByte": 227,
+              "StartLine": 15,
+              "StartCol": 8
+            }
+          },
+          "Init": {
+            "Kind": 2,
+            "Text": "1.25",
+            "Neg": false,
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/typeofoperands/Assets/Types.fcc",
+              "StartByte": 230,
+              "EndByte": 234,
+              "StartLine": 15,
+              "StartCol": 16
+            }
+          },
+          "Decorators": null,
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/typeofoperands/Assets/Types.fcc",
+            "StartByte": 217,
+            "EndByte": 234,
+            "StartLine": 15,
+            "StartCol": 3
+          }
+        },
+        {
+          "Name": "Text",
+          "NameSpan": {
+            "File": 1,
+            "Path": "corpus/typeofoperands/Assets/Types.fcc",
+            "StartByte": 237,
+            "EndByte": 241,
+            "StartLine": 16,
+            "StartCol": 3
+          },
+          "Type": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 2,
+              "Name": "string",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/typeofoperands/Assets/Types.fcc",
+                "StartByte": 242,
+                "EndByte": 248,
+                "StartLine": 16,
+                "StartCol": 8
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/typeofoperands/Assets/Types.fcc",
+              "StartByte": 242,
+              "EndByte": 248,
+              "StartLine": 16,
+              "StartCol": 8
+            }
+          },
+          "Init": {
+            "Kind": 4,
+            "Text": "\"example\\nsecond\"",
+            "Neg": false,
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/typeofoperands/Assets/Types.fcc",
+              "StartByte": 251,
+              "EndByte": 268,
+              "StartLine": 16,
+              "StartCol": 17
+            }
+          },
+          "Decorators": null,
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/typeofoperands/Assets/Types.fcc",
+            "StartByte": 237,
+            "EndByte": 268,
+            "StartLine": 16,
+            "StartCol": 3
+          }
+        }
+      ],
+      "Decorators": null,
+      "Span_": {
+        "File": 1,
+        "Path": "corpus/typeofoperands/Assets/Types.fcc",
+        "StartByte": 102,
+        "EndByte": 270,
+        "StartLine": 11,
+        "StartCol": 1
+      }
+    },
+    {
+      "Name": {
+        "Qualifier": "",
+        "Type": {
+          "Kind": 1,
+          "Name": "WitnessTuple",
+          "Family": 0,
+          "Args": null,
+          "Func": null,
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/typeofoperands/Assets/Types.fcc",
+            "StartByte": 278,
+            "EndByte": 290,
+            "StartLine": 19,
+            "StartCol": 7
+          }
+        },
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/typeofoperands/Assets/Types.fcc",
+          "StartByte": 278,
+          "EndByte": 290,
+          "StartLine": 19,
+          "StartCol": 7
+        }
+      },
+      "Fields": [
+        {
+          "Name": "Kind",
+          "NameSpan": {
+            "File": 1,
+            "Path": "corpus/typeofoperands/Assets/Types.fcc",
+            "StartByte": 295,
+            "EndByte": 299,
+            "StartLine": 20,
+            "StartCol": 3
+          },
+          "Type": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 1,
+              "Name": "Type",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/typeofoperands/Assets/Types.fcc",
+                "StartByte": 300,
+                "EndByte": 304,
+                "StartLine": 20,
+                "StartCol": 8
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/typeofoperands/Assets/Types.fcc",
+              "StartByte": 300,
+              "EndByte": 304,
+              "StartLine": 20,
+              "StartCol": 8
+            }
+          },
+          "Init": {
+            "Type": {
+              "Qualifier": "",
+              "Type": {
+                "Kind": 3,
+                "Name": "List",
+                "Family": 1,
+                "Args": [
+                  {
+                    "Qualifier": "",
+                    "Type": {
+                      "Kind": 3,
+                      "Name": "Map",
+                      "Family": 2,
+                      "Args": [
+                        {
+                          "Qualifier": "",
+                          "Type": {
+                            "Kind": 2,
+                            "Name": "string",
+                            "Family": 0,
+                            "Args": null,
+                            "Func": null,
+                            "Span_": {
+                              "File": 1,
+                              "Path": "corpus/typeofoperands/Assets/Types.fcc",
+                              "StartByte": 323,
+                              "EndByte": 329,
+                              "StartLine": 20,
+                              "StartCol": 31
+                            }
+                          },
+                          "Span_": {
+                            "File": 1,
+                            "Path": "corpus/typeofoperands/Assets/Types.fcc",
+                            "StartByte": 323,
+                            "EndByte": 329,
+                            "StartLine": 20,
+                            "StartCol": 31
+                          }
+                        },
+                        {
+                          "Qualifier": "",
+                          "Type": {
+                            "Kind": 2,
+                            "Name": "int",
+                            "Family": 0,
+                            "Args": null,
+                            "Func": null,
+                            "Span_": {
+                              "File": 1,
+                              "Path": "corpus/typeofoperands/Assets/Types.fcc",
+                              "StartByte": 330,
+                              "EndByte": 333,
+                              "StartLine": 20,
+                              "StartCol": 38
+                            }
+                          },
+                          "Span_": {
+                            "File": 1,
+                            "Path": "corpus/typeofoperands/Assets/Types.fcc",
+                            "StartByte": 330,
+                            "EndByte": 333,
+                            "StartLine": 20,
+                            "StartCol": 38
+                          }
+                        }
+                      ],
+                      "Func": null,
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/typeofoperands/Assets/Types.fcc",
+                        "StartByte": 319,
+                        "EndByte": 334,
+                        "StartLine": 20,
+                        "StartCol": 27
+                      }
+                    },
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/typeofoperands/Assets/Types.fcc",
+                      "StartByte": 319,
+                      "EndByte": 334,
+                      "StartLine": 20,
+                      "StartCol": 27
+                    }
+                  }
+                ],
+                "Func": null,
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/typeofoperands/Assets/Types.fcc",
+                  "StartByte": 314,
+                  "EndByte": 335,
+                  "StartLine": 20,
+                  "StartCol": 22
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/typeofoperands/Assets/Types.fcc",
+                "StartByte": 314,
+                "EndByte": 335,
+                "StartLine": 20,
+                "StartCol": 22
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/typeofoperands/Assets/Types.fcc",
+              "StartByte": 307,
+              "EndByte": 336,
+              "StartLine": 20,
+              "StartCol": 15
+            }
+          },
+          "Decorators": null,
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/typeofoperands/Assets/Types.fcc",
+            "StartByte": 295,
+            "EndByte": 336,
+            "StartLine": 20,
+            "StartCol": 3
+          }
+        }
+      ],
+      "Decorators": null,
+      "Span_": {
+        "File": 1,
+        "Path": "corpus/typeofoperands/Assets/Types.fcc",
+        "StartByte": 272,
+        "EndByte": 338,
+        "StartLine": 19,
+        "StartCol": 1
+      }
+    },
+    {
+      "Name": "WitnessSequence",
+      "Params": [
+        {
+          "Name": "values",
+          "NameSpan": {
+            "File": 1,
+            "Path": "corpus/typeofoperands/Assets/Types.fcc",
+            "StartByte": 362,
+            "EndByte": 368,
+            "StartLine": 23,
+            "StartCol": 23
+          },
+          "Type": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 3,
+              "Name": "List",
+              "Family": 1,
+              "Args": [
+                {
+                  "Qualifier": "",
+                  "Type": {
+                    "Kind": 2,
+                    "Name": "int",
+                    "Family": 0,
+                    "Args": null,
+                    "Func": null,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/typeofoperands/Assets/Types.fcc",
+                      "StartByte": 374,
+                      "EndByte": 377,
+                      "StartLine": 23,
+                      "StartCol": 35
+                    }
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/typeofoperands/Assets/Types.fcc",
+                    "StartByte": 374,
+                    "EndByte": 377,
+                    "StartLine": 23,
+                    "StartCol": 35
+                  }
+                }
+              ],
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/typeofoperands/Assets/Types.fcc",
+                "StartByte": 369,
+                "EndByte": 378,
+                "StartLine": 23,
+                "StartCol": 30
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/typeofoperands/Assets/Types.fcc",
+              "StartByte": 369,
+              "EndByte": 378,
+              "StartLine": 23,
+              "StartCol": 30
+            }
+          },
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/typeofoperands/Assets/Types.fcc",
+            "StartByte": 362,
+            "EndByte": 378,
+            "StartLine": 23,
+            "StartCol": 23
+          }
+        }
+      ],
+      "Decorators": null,
+      "Span_": {
+        "File": 1,
+        "Path": "corpus/typeofoperands/Assets/Types.fcc",
+        "StartByte": 340,
+        "EndByte": 379,
+        "StartLine": 23,
+        "StartCol": 1
+      }
+    }
+  ],
+  "Span_": {
+    "File": 1,
+    "Path": "corpus/typeofoperands/Assets/Types.fcc",
+    "StartByte": 0,
+    "EndByte": 380,
+    "StartLine": 1,
+    "StartCol": 1
+  }
+}

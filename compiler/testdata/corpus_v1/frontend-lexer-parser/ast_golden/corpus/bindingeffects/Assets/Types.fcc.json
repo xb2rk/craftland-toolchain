@@ -1,0 +1,82 @@
+{
+  "Path": "corpus/bindingeffects/Assets/Types.fcc",
+  "FileID": 1,
+  "Kind": 2,
+  "Imports": null,
+  "Graph": null,
+  "HeaderDecls": [
+    {
+      "Partial": false,
+      "Name": {
+        "Qualifier": "",
+        "Type": {
+          "Kind": 1,
+          "Name": "Stage",
+          "Family": 0,
+          "Args": null,
+          "Func": null,
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/bindingeffects/Assets/Types.fcc",
+            "StartByte": 5,
+            "EndByte": 10,
+            "StartLine": 1,
+            "StartCol": 6
+          }
+        },
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/bindingeffects/Assets/Types.fcc",
+          "StartByte": 5,
+          "EndByte": 10,
+          "StartLine": 1,
+          "StartCol": 6
+        }
+      },
+      "Members": [
+        {
+          "Name": "Ready",
+          "Value": {
+            "Kind": 1,
+            "Text": "2",
+            "Neg": false,
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/bindingeffects/Assets/Types.fcc",
+              "StartByte": 23,
+              "EndByte": 24,
+              "StartLine": 2,
+              "StartCol": 11
+            }
+          },
+          "Decorators": null,
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/bindingeffects/Assets/Types.fcc",
+            "StartByte": 15,
+            "EndByte": 25,
+            "StartLine": 2,
+            "StartCol": 3
+          }
+        }
+      ],
+      "Decorators": null,
+      "Span_": {
+        "File": 1,
+        "Path": "corpus/bindingeffects/Assets/Types.fcc",
+        "StartByte": 0,
+        "EndByte": 26,
+        "StartLine": 1,
+        "StartCol": 1
+      }
+    }
+  ],
+  "Span_": {
+    "File": 1,
+    "Path": "corpus/bindingeffects/Assets/Types.fcc",
+    "StartByte": 0,
+    "EndByte": 27,
+    "StartLine": 1,
+    "StartCol": 1
+  }
+}

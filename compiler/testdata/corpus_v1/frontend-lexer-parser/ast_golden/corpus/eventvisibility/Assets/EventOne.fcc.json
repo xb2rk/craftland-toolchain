@@ -1,0 +1,92 @@
+{
+  "Path": "corpus/eventvisibility/Assets/EventOne.fcc",
+  "FileID": 1,
+  "Kind": 2,
+  "Imports": [
+    {
+      "Lib": true,
+      "Name": "",
+      "Path": "\"StdLibrary.fcc\"",
+      "Alias": "StdLibrary",
+      "HasAli": true,
+      "Span_": {
+        "File": 1,
+        "Path": "corpus/eventvisibility/Assets/EventOne.fcc",
+        "StartByte": 0,
+        "EndByte": 37,
+        "StartLine": 1,
+        "StartCol": 1
+      }
+    }
+  ],
+  "Graph": null,
+  "HeaderDecls": [
+    {
+      "Name": "OnPing",
+      "Params": [
+        {
+          "Name": "value",
+          "NameSpan": {
+            "File": 1,
+            "Path": "corpus/eventvisibility/Assets/EventOne.fcc",
+            "StartByte": 52,
+            "EndByte": 57,
+            "StartLine": 3,
+            "StartCol": 14
+          },
+          "Type": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 2,
+              "Name": "int",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/eventvisibility/Assets/EventOne.fcc",
+                "StartByte": 58,
+                "EndByte": 61,
+                "StartLine": 3,
+                "StartCol": 20
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/eventvisibility/Assets/EventOne.fcc",
+              "StartByte": 58,
+              "EndByte": 61,
+              "StartLine": 3,
+              "StartCol": 20
+            }
+          },
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/eventvisibility/Assets/EventOne.fcc",
+            "StartByte": 52,
+            "EndByte": 61,
+            "StartLine": 3,
+            "StartCol": 14
+          }
+        }
+      ],
+      "Decorators": null,
+      "Span_": {
+        "File": 1,
+        "Path": "corpus/eventvisibility/Assets/EventOne.fcc",
+        "StartByte": 39,
+        "EndByte": 62,
+        "StartLine": 3,
+        "StartCol": 1
+      }
+    }
+  ],
+  "Span_": {
+    "File": 1,
+    "Path": "corpus/eventvisibility/Assets/EventOne.fcc",
+    "StartByte": 0,
+    "EndByte": 63,
+    "StartLine": 1,
+    "StartCol": 1
+  }
+}

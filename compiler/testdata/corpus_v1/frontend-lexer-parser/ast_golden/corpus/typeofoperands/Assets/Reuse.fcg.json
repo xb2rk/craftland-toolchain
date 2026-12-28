@@ -1,0 +1,404 @@
+{
+  "Path": "corpus/typeofoperands/Assets/Reuse.fcg",
+  "FileID": 1,
+  "Kind": 1,
+  "Imports": [
+    {
+      "Lib": true,
+      "Name": "",
+      "Path": "\"StdLibrary.fcc\"",
+      "Alias": "Core",
+      "HasAli": true,
+      "Span_": {
+        "File": 1,
+        "Path": "corpus/typeofoperands/Assets/Reuse.fcg",
+        "StartByte": 0,
+        "EndByte": 31,
+        "StartLine": 1,
+        "StartCol": 1
+      }
+    }
+  ],
+  "Graph": {
+    "Static": true,
+    "Name": "Reuse",
+    "Body": [
+      {
+        "Async": false,
+        "Name": "Types",
+        "NameSpan": {
+          "File": 1,
+          "Path": "corpus/typeofoperands/Assets/Reuse.fcg",
+          "StartByte": 79,
+          "EndByte": 84,
+          "StartLine": 5,
+          "StartCol": 8
+        },
+        "Sig": {
+          "Params": null,
+          "Result": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 3,
+              "Name": "List",
+              "Family": 1,
+              "Args": [
+                {
+                  "Qualifier": "",
+                  "Type": {
+                    "Kind": 1,
+                    "Name": "Type",
+                    "Family": 0,
+                    "Args": null,
+                    "Func": null,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/typeofoperands/Assets/Reuse.fcg",
+                      "StartByte": 92,
+                      "EndByte": 96,
+                      "StartLine": 5,
+                      "StartCol": 21
+                    }
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/typeofoperands/Assets/Reuse.fcg",
+                    "StartByte": 92,
+                    "EndByte": 96,
+                    "StartLine": 5,
+                    "StartCol": 21
+                  }
+                }
+              ],
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/typeofoperands/Assets/Reuse.fcg",
+                "StartByte": 87,
+                "EndByte": 97,
+                "StartLine": 5,
+                "StartCol": 16
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/typeofoperands/Assets/Reuse.fcg",
+              "StartByte": 87,
+              "EndByte": 97,
+              "StartLine": 5,
+              "StartCol": 16
+            }
+          }
+        },
+        "Body": {
+          "Stmts": [
+            {
+              "Value": {
+                "Type": {
+                  "Qualifier": "",
+                  "Type": {
+                    "Kind": 3,
+                    "Name": "List",
+                    "Family": 1,
+                    "Args": [
+                      {
+                        "Qualifier": "",
+                        "Type": {
+                          "Kind": 1,
+                          "Name": "Type",
+                          "Family": 0,
+                          "Args": null,
+                          "Func": null,
+                          "Span_": {
+                            "File": 1,
+                            "Path": "corpus/typeofoperands/Assets/Reuse.fcg",
+                            "StartByte": 116,
+                            "EndByte": 120,
+                            "StartLine": 6,
+                            "StartCol": 17
+                          }
+                        },
+                        "Span_": {
+                          "File": 1,
+                          "Path": "corpus/typeofoperands/Assets/Reuse.fcg",
+                          "StartByte": 116,
+                          "EndByte": 120,
+                          "StartLine": 6,
+                          "StartCol": 17
+                        }
+                      }
+                    ],
+                    "Func": null,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/typeofoperands/Assets/Reuse.fcg",
+                      "StartByte": 111,
+                      "EndByte": 121,
+                      "StartLine": 6,
+                      "StartCol": 12
+                    }
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/typeofoperands/Assets/Reuse.fcg",
+                    "StartByte": 111,
+                    "EndByte": 121,
+                    "StartLine": 6,
+                    "StartCol": 12
+                  }
+                },
+                "Elems": [
+                  {
+                    "Type": {
+                      "Qualifier": "",
+                      "Type": {
+                        "Kind": 3,
+                        "Name": "List",
+                        "Family": 1,
+                        "Args": [
+                          {
+                            "Qualifier": "",
+                            "Type": {
+                              "Kind": 3,
+                              "Name": "Map",
+                              "Family": 2,
+                              "Args": [
+                                {
+                                  "Qualifier": "",
+                                  "Type": {
+                                    "Kind": 2,
+                                    "Name": "string",
+                                    "Family": 0,
+                                    "Args": null,
+                                    "Func": null,
+                                    "Span_": {
+                                      "File": 1,
+                                      "Path": "corpus/typeofoperands/Assets/Reuse.fcg",
+                                      "StartByte": 138,
+                                      "EndByte": 144,
+                                      "StartLine": 6,
+                                      "StartCol": 39
+                                    }
+                                  },
+                                  "Span_": {
+                                    "File": 1,
+                                    "Path": "corpus/typeofoperands/Assets/Reuse.fcg",
+                                    "StartByte": 138,
+                                    "EndByte": 144,
+                                    "StartLine": 6,
+                                    "StartCol": 39
+                                  }
+                                },
+                                {
+                                  "Qualifier": "",
+                                  "Type": {
+                                    "Kind": 2,
+                                    "Name": "int",
+                                    "Family": 0,
+                                    "Args": null,
+                                    "Func": null,
+                                    "Span_": {
+                                      "File": 1,
+                                      "Path": "corpus/typeofoperands/Assets/Reuse.fcg",
+                                      "StartByte": 145,
+                                      "EndByte": 148,
+                                      "StartLine": 6,
+                                      "StartCol": 46
+                                    }
+                                  },
+                                  "Span_": {
+                                    "File": 1,
+                                    "Path": "corpus/typeofoperands/Assets/Reuse.fcg",
+                                    "StartByte": 145,
+                                    "EndByte": 148,
+                                    "StartLine": 6,
+                                    "StartCol": 46
+                                  }
+                                }
+                              ],
+                              "Func": null,
+                              "Span_": {
+                                "File": 1,
+                                "Path": "corpus/typeofoperands/Assets/Reuse.fcg",
+                                "StartByte": 134,
+                                "EndByte": 149,
+                                "StartLine": 6,
+                                "StartCol": 35
+                              }
+                            },
+                            "Span_": {
+                              "File": 1,
+                              "Path": "corpus/typeofoperands/Assets/Reuse.fcg",
+                              "StartByte": 134,
+                              "EndByte": 149,
+                              "StartLine": 6,
+                              "StartCol": 35
+                            }
+                          }
+                        ],
+                        "Func": null,
+                        "Span_": {
+                          "File": 1,
+                          "Path": "corpus/typeofoperands/Assets/Reuse.fcg",
+                          "StartByte": 129,
+                          "EndByte": 150,
+                          "StartLine": 6,
+                          "StartCol": 30
+                        }
+                      },
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/typeofoperands/Assets/Reuse.fcg",
+                        "StartByte": 129,
+                        "EndByte": 150,
+                        "StartLine": 6,
+                        "StartCol": 30
+                      }
+                    },
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/typeofoperands/Assets/Reuse.fcg",
+                      "StartByte": 122,
+                      "EndByte": 151,
+                      "StartLine": 6,
+                      "StartCol": 23
+                    }
+                  },
+                  {
+                    "Type": {
+                      "Qualifier": "",
+                      "Type": {
+                        "Kind": 3,
+                        "Name": "List",
+                        "Family": 1,
+                        "Args": [
+                          {
+                            "Qualifier": "",
+                            "Type": {
+                              "Kind": 1,
+                              "Name": "MissingItemA",
+                              "Family": 0,
+                              "Args": null,
+                              "Func": null,
+                              "Span_": {
+                                "File": 1,
+                                "Path": "corpus/typeofoperands/Assets/Reuse.fcg",
+                                "StartByte": 165,
+                                "EndByte": 177,
+                                "StartLine": 6,
+                                "StartCol": 66
+                              }
+                            },
+                            "Span_": {
+                              "File": 1,
+                              "Path": "corpus/typeofoperands/Assets/Reuse.fcg",
+                              "StartByte": 165,
+                              "EndByte": 177,
+                              "StartLine": 6,
+                              "StartCol": 66
+                            }
+                          }
+                        ],
+                        "Func": null,
+                        "Span_": {
+                          "File": 1,
+                          "Path": "corpus/typeofoperands/Assets/Reuse.fcg",
+                          "StartByte": 160,
+                          "EndByte": 178,
+                          "StartLine": 6,
+                          "StartCol": 61
+                        }
+                      },
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/typeofoperands/Assets/Reuse.fcg",
+                        "StartByte": 160,
+                        "EndByte": 178,
+                        "StartLine": 6,
+                        "StartCol": 61
+                      }
+                    },
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/typeofoperands/Assets/Reuse.fcg",
+                      "StartByte": 153,
+                      "EndByte": 179,
+                      "StartLine": 6,
+                      "StartCol": 54
+                    }
+                  }
+                ],
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/typeofoperands/Assets/Reuse.fcg",
+                  "StartByte": 111,
+                  "EndByte": 180,
+                  "StartLine": 6,
+                  "StartCol": 12
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/typeofoperands/Assets/Reuse.fcg",
+                "StartByte": 104,
+                "EndByte": 180,
+                "StartLine": 6,
+                "StartCol": 5
+              }
+            }
+          ],
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/typeofoperands/Assets/Reuse.fcg",
+            "StartByte": 98,
+            "EndByte": 184,
+            "StartLine": 5,
+            "StartCol": 27
+          }
+        },
+        "Decorators": null,
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/typeofoperands/Assets/Reuse.fcg",
+          "StartByte": 74,
+          "EndByte": 184,
+          "StartLine": 5,
+          "StartCol": 3
+        }
+      }
+    ],
+    "Decorators": [
+      {
+        "Kind": 1,
+        "Name": "platform_server",
+        "Type": null,
+        "Types": null,
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/typeofoperands/Assets/Reuse.fcg",
+          "StartByte": 33,
+          "EndByte": 50,
+          "StartLine": 3,
+          "StartCol": 1
+        }
+      }
+    ],
+    "Span_": {
+      "File": 1,
+      "Path": "corpus/typeofoperands/Assets/Reuse.fcg",
+      "StartByte": 33,
+      "EndByte": 186,
+      "StartLine": 3,
+      "StartCol": 1
+    }
+  },
+  "HeaderDecls": null,
+  "Span_": {
+    "File": 1,
+    "Path": "corpus/typeofoperands/Assets/Reuse.fcg",
+    "StartByte": 0,
+    "EndByte": 187,
+    "StartLine": 1,
+    "StartCol": 1
+  }
+}

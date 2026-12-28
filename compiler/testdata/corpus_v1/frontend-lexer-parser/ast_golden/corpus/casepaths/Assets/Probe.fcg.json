@@ -1,0 +1,257 @@
+{
+  "Path": "corpus/casepaths/Assets/Probe.fcg",
+  "FileID": 1,
+  "Kind": 1,
+  "Imports": [
+    {
+      "Lib": true,
+      "Name": "",
+      "Path": "\"StdLibrary.fcc\"",
+      "Alias": "Core",
+      "HasAli": true,
+      "Span_": {
+        "File": 1,
+        "Path": "corpus/casepaths/Assets/Probe.fcg",
+        "StartByte": 0,
+        "EndByte": 31,
+        "StartLine": 1,
+        "StartCol": 1
+      }
+    },
+    {
+      "Lib": true,
+      "Name": "",
+      "Path": "\"./PEER.fcg\"",
+      "Alias": "Peer",
+      "HasAli": true,
+      "Span_": {
+        "File": 1,
+        "Path": "corpus/casepaths/Assets/Probe.fcg",
+        "StartByte": 32,
+        "EndByte": 59,
+        "StartLine": 2,
+        "StartCol": 1
+      }
+    }
+  ],
+  "Graph": {
+    "Static": true,
+    "Name": "Probe",
+    "Body": [
+      {
+        "Async": false,
+        "Name": "Run",
+        "NameSpan": {
+          "File": 1,
+          "Path": "corpus/casepaths/Assets/Probe.fcg",
+          "StartByte": 107,
+          "EndByte": 110,
+          "StartLine": 6,
+          "StartCol": 8
+        },
+        "Sig": {
+          "Params": [
+            {
+              "Out": false,
+              "Name": "x",
+              "NameSpan": {
+                "File": 1,
+                "Path": "corpus/casepaths/Assets/Probe.fcg",
+                "StartByte": 111,
+                "EndByte": 112,
+                "StartLine": 6,
+                "StartCol": 12
+              },
+              "Type": {
+                "Qualifier": "",
+                "Type": {
+                  "Kind": 2,
+                  "Name": "int",
+                  "Family": 0,
+                  "Args": null,
+                  "Func": null,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/casepaths/Assets/Probe.fcg",
+                    "StartByte": 113,
+                    "EndByte": 116,
+                    "StartLine": 6,
+                    "StartCol": 14
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/casepaths/Assets/Probe.fcg",
+                  "StartByte": 113,
+                  "EndByte": 116,
+                  "StartLine": 6,
+                  "StartCol": 14
+                }
+              },
+              "Default": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/casepaths/Assets/Probe.fcg",
+                "StartByte": 111,
+                "EndByte": 116,
+                "StartLine": 6,
+                "StartCol": 12
+              }
+            }
+          ],
+          "Result": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 2,
+              "Name": "int",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/casepaths/Assets/Probe.fcg",
+                "StartByte": 118,
+                "EndByte": 121,
+                "StartLine": 6,
+                "StartCol": 19
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/casepaths/Assets/Probe.fcg",
+              "StartByte": 118,
+              "EndByte": 121,
+              "StartLine": 6,
+              "StartCol": 19
+            }
+          }
+        },
+        "Body": {
+          "Stmts": [
+            {
+              "Value": {
+                "Callee": {
+                  "Object": {
+                    "Name": "Peer",
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/casepaths/Assets/Probe.fcg",
+                      "StartByte": 135,
+                      "EndByte": 139,
+                      "StartLine": 7,
+                      "StartCol": 12
+                    }
+                  },
+                  "Name": "Value",
+                  "NameSpan": {
+                    "File": 1,
+                    "Path": "corpus/casepaths/Assets/Probe.fcg",
+                    "StartByte": 140,
+                    "EndByte": 145,
+                    "StartLine": 7,
+                    "StartCol": 17
+                  },
+                  "DotSpan": {
+                    "File": 1,
+                    "Path": "corpus/casepaths/Assets/Probe.fcg",
+                    "StartByte": 139,
+                    "EndByte": 140,
+                    "StartLine": 7,
+                    "StartCol": 16
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/casepaths/Assets/Probe.fcg",
+                    "StartByte": 135,
+                    "EndByte": 145,
+                    "StartLine": 7,
+                    "StartCol": 12
+                  }
+                },
+                "Args": [
+                  {
+                    "Name": "x",
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/casepaths/Assets/Probe.fcg",
+                      "StartByte": 146,
+                      "EndByte": 147,
+                      "StartLine": 7,
+                      "StartCol": 23
+                    }
+                  }
+                ],
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/casepaths/Assets/Probe.fcg",
+                  "StartByte": 135,
+                  "EndByte": 148,
+                  "StartLine": 7,
+                  "StartCol": 12
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/casepaths/Assets/Probe.fcg",
+                "StartByte": 128,
+                "EndByte": 148,
+                "StartLine": 7,
+                "StartCol": 5
+              }
+            }
+          ],
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/casepaths/Assets/Probe.fcg",
+            "StartByte": 122,
+            "EndByte": 152,
+            "StartLine": 6,
+            "StartCol": 23
+          }
+        },
+        "Decorators": null,
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/casepaths/Assets/Probe.fcg",
+          "StartByte": 102,
+          "EndByte": 152,
+          "StartLine": 6,
+          "StartCol": 3
+        }
+      }
+    ],
+    "Decorators": [
+      {
+        "Kind": 1,
+        "Name": "platform_server",
+        "Type": null,
+        "Types": null,
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/casepaths/Assets/Probe.fcg",
+          "StartByte": 61,
+          "EndByte": 78,
+          "StartLine": 4,
+          "StartCol": 1
+        }
+      }
+    ],
+    "Span_": {
+      "File": 1,
+      "Path": "corpus/casepaths/Assets/Probe.fcg",
+      "StartByte": 61,
+      "EndByte": 154,
+      "StartLine": 4,
+      "StartCol": 1
+    }
+  },
+  "HeaderDecls": null,
+  "Span_": {
+    "File": 1,
+    "Path": "corpus/casepaths/Assets/Probe.fcg",
+    "StartByte": 0,
+    "EndByte": 155,
+    "StartLine": 1,
+    "StartCol": 1
+  }
+}

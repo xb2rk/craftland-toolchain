@@ -1,0 +1,379 @@
+{
+  "Path": "corpus/nilcast/Assets/Main.fcg",
+  "FileID": 1,
+  "Kind": 1,
+  "Imports": [
+    {
+      "Lib": true,
+      "Name": "",
+      "Path": "\"StdLibrary.fcc\"",
+      "Alias": "StdLibrary",
+      "HasAli": true,
+      "Span_": {
+        "File": 1,
+        "Path": "corpus/nilcast/Assets/Main.fcg",
+        "StartByte": 0,
+        "EndByte": 37,
+        "StartLine": 1,
+        "StartCol": 1
+      }
+    }
+  ],
+  "Graph": {
+    "Static": true,
+    "Name": "NilCast",
+    "Body": [
+      {
+        "Async": false,
+        "Name": "Clear",
+        "NameSpan": {
+          "File": 1,
+          "Path": "corpus/nilcast/Assets/Main.fcg",
+          "StartByte": 69,
+          "EndByte": 74,
+          "StartLine": 4,
+          "StartCol": 8
+        },
+        "Sig": {
+          "Params": null,
+          "Result": null
+        },
+        "Body": {
+          "Stmts": [
+            {
+              "Decl": {
+                "Name": "m",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "corpus/nilcast/Assets/Main.fcg",
+                  "StartByte": 87,
+                  "EndByte": 88,
+                  "StartLine": 5,
+                  "StartCol": 9
+                },
+                "Type": {
+                  "Qualifier": "",
+                  "Type": {
+                    "Kind": 1,
+                    "Name": "MaterialID",
+                    "Family": 0,
+                    "Args": null,
+                    "Func": null,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/nilcast/Assets/Main.fcg",
+                      "StartByte": 89,
+                      "EndByte": 99,
+                      "StartLine": 5,
+                      "StartCol": 11
+                    }
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/nilcast/Assets/Main.fcg",
+                    "StartByte": 89,
+                    "EndByte": 99,
+                    "StartLine": 5,
+                    "StartCol": 11
+                  }
+                },
+                "Init": {
+                  "Value": {
+                    "Value": {
+                      "Kind": 7,
+                      "Text": "nil",
+                      "Neg": false,
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/nilcast/Assets/Main.fcg",
+                        "StartByte": 103,
+                        "EndByte": 106,
+                        "StartLine": 5,
+                        "StartCol": 25
+                      }
+                    },
+                    "Type": {
+                      "Qualifier": "",
+                      "Type": {
+                        "Kind": 1,
+                        "Name": "MaterialID",
+                        "Family": 0,
+                        "Args": null,
+                        "Func": null,
+                        "Span_": {
+                          "File": 1,
+                          "Path": "corpus/nilcast/Assets/Main.fcg",
+                          "StartByte": 110,
+                          "EndByte": 120,
+                          "StartLine": 5,
+                          "StartCol": 32
+                        }
+                      },
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/nilcast/Assets/Main.fcg",
+                        "StartByte": 110,
+                        "EndByte": 120,
+                        "StartLine": 5,
+                        "StartCol": 32
+                      }
+                    },
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/nilcast/Assets/Main.fcg",
+                      "StartByte": 103,
+                      "EndByte": 120,
+                      "StartLine": 5,
+                      "StartCol": 25
+                    }
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/nilcast/Assets/Main.fcg",
+                    "StartByte": 102,
+                    "EndByte": 121,
+                    "StartLine": 5,
+                    "StartCol": 24
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/nilcast/Assets/Main.fcg",
+                  "StartByte": 83,
+                  "EndByte": 121,
+                  "StartLine": 5,
+                  "StartCol": 5
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/nilcast/Assets/Main.fcg",
+                "StartByte": 83,
+                "EndByte": 121,
+                "StartLine": 5,
+                "StartCol": 5
+              }
+            },
+            {
+              "Decl": {
+                "Name": "p",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "corpus/nilcast/Assets/Main.fcg",
+                  "StartByte": 130,
+                  "EndByte": 131,
+                  "StartLine": 6,
+                  "StartCol": 9
+                },
+                "Type": {
+                  "Qualifier": "",
+                  "Type": {
+                    "Kind": 1,
+                    "Name": "PrefabID",
+                    "Family": 0,
+                    "Args": null,
+                    "Func": null,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/nilcast/Assets/Main.fcg",
+                      "StartByte": 132,
+                      "EndByte": 140,
+                      "StartLine": 6,
+                      "StartCol": 11
+                    }
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/nilcast/Assets/Main.fcg",
+                    "StartByte": 132,
+                    "EndByte": 140,
+                    "StartLine": 6,
+                    "StartCol": 11
+                  }
+                },
+                "Init": {
+                  "Value": {
+                    "Value": {
+                      "Kind": 7,
+                      "Text": "nil",
+                      "Neg": false,
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/nilcast/Assets/Main.fcg",
+                        "StartByte": 144,
+                        "EndByte": 147,
+                        "StartLine": 6,
+                        "StartCol": 23
+                      }
+                    },
+                    "Type": {
+                      "Qualifier": "",
+                      "Type": {
+                        "Kind": 1,
+                        "Name": "PrefabID",
+                        "Family": 0,
+                        "Args": null,
+                        "Func": null,
+                        "Span_": {
+                          "File": 1,
+                          "Path": "corpus/nilcast/Assets/Main.fcg",
+                          "StartByte": 151,
+                          "EndByte": 159,
+                          "StartLine": 6,
+                          "StartCol": 30
+                        }
+                      },
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/nilcast/Assets/Main.fcg",
+                        "StartByte": 151,
+                        "EndByte": 159,
+                        "StartLine": 6,
+                        "StartCol": 30
+                      }
+                    },
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/nilcast/Assets/Main.fcg",
+                      "StartByte": 144,
+                      "EndByte": 159,
+                      "StartLine": 6,
+                      "StartCol": 23
+                    }
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/nilcast/Assets/Main.fcg",
+                    "StartByte": 143,
+                    "EndByte": 160,
+                    "StartLine": 6,
+                    "StartCol": 22
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/nilcast/Assets/Main.fcg",
+                  "StartByte": 126,
+                  "EndByte": 160,
+                  "StartLine": 6,
+                  "StartCol": 5
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/nilcast/Assets/Main.fcg",
+                "StartByte": 126,
+                "EndByte": 160,
+                "StartLine": 6,
+                "StartCol": 5
+              }
+            },
+            {
+              "Decl": {
+                "Name": "missing",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "corpus/nilcast/Assets/Main.fcg",
+                  "StartByte": 169,
+                  "EndByte": 176,
+                  "StartLine": 7,
+                  "StartCol": 9
+                },
+                "Type": {
+                  "Qualifier": "",
+                  "Type": {
+                    "Kind": 1,
+                    "Name": "MaterialID",
+                    "Family": 0,
+                    "Args": null,
+                    "Func": null,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/nilcast/Assets/Main.fcg",
+                      "StartByte": 177,
+                      "EndByte": 187,
+                      "StartLine": 7,
+                      "StartCol": 17
+                    }
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/nilcast/Assets/Main.fcg",
+                    "StartByte": 177,
+                    "EndByte": 187,
+                    "StartLine": 7,
+                    "StartCol": 17
+                  }
+                },
+                "Init": {
+                  "Kind": 7,
+                  "Text": "nil",
+                  "Neg": false,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/nilcast/Assets/Main.fcg",
+                    "StartByte": 190,
+                    "EndByte": 193,
+                    "StartLine": 7,
+                    "StartCol": 30
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/nilcast/Assets/Main.fcg",
+                  "StartByte": 165,
+                  "EndByte": 193,
+                  "StartLine": 7,
+                  "StartCol": 5
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/nilcast/Assets/Main.fcg",
+                "StartByte": 165,
+                "EndByte": 193,
+                "StartLine": 7,
+                "StartCol": 5
+              }
+            }
+          ],
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/nilcast/Assets/Main.fcg",
+            "StartByte": 77,
+            "EndByte": 197,
+            "StartLine": 4,
+            "StartCol": 16
+          }
+        },
+        "Decorators": null,
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/nilcast/Assets/Main.fcg",
+          "StartByte": 64,
+          "EndByte": 197,
+          "StartLine": 4,
+          "StartCol": 3
+        }
+      }
+    ],
+    "Decorators": null,
+    "Span_": {
+      "File": 1,
+      "Path": "corpus/nilcast/Assets/Main.fcg",
+      "StartByte": 39,
+      "EndByte": 199,
+      "StartLine": 3,
+      "StartCol": 1
+    }
+  },
+  "HeaderDecls": null,
+  "Span_": {
+    "File": 1,
+    "Path": "corpus/nilcast/Assets/Main.fcg",
+    "StartByte": 0,
+    "EndByte": 200,
+    "StartLine": 1,
+    "StartCol": 1
+  }
+}

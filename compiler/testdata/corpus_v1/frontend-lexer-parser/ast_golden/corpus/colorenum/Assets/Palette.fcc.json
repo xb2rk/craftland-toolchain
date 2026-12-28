@@ -1,0 +1,132 @@
+{
+  "Path": "corpus/colorenum/Assets/Palette.fcc",
+  "FileID": 1,
+  "Kind": 2,
+  "Imports": null,
+  "Graph": null,
+  "HeaderDecls": [
+    {
+      "Partial": false,
+      "Name": {
+        "Qualifier": "",
+        "Type": {
+          "Kind": 1,
+          "Name": "Palette",
+          "Family": 0,
+          "Args": null,
+          "Func": null,
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/colorenum/Assets/Palette.fcc",
+            "StartByte": 5,
+            "EndByte": 12,
+            "StartLine": 1,
+            "StartCol": 6
+          }
+        },
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/colorenum/Assets/Palette.fcc",
+          "StartByte": 5,
+          "EndByte": 12,
+          "StartLine": 1,
+          "StartCol": 6
+        }
+      },
+      "Members": [
+        {
+          "Name": "Red",
+          "Value": {
+            "Kind": 8,
+            "Text": "#FF0000FF",
+            "Neg": false,
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/colorenum/Assets/Palette.fcc",
+              "StartByte": 23,
+              "EndByte": 32,
+              "StartLine": 2,
+              "StartCol": 9
+            }
+          },
+          "Decorators": null,
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/colorenum/Assets/Palette.fcc",
+            "StartByte": 17,
+            "EndByte": 33,
+            "StartLine": 2,
+            "StartCol": 3
+          }
+        },
+        {
+          "Name": "Green",
+          "Value": {
+            "Kind": 8,
+            "Text": "#00FF0080",
+            "Neg": false,
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/colorenum/Assets/Palette.fcc",
+              "StartByte": 43,
+              "EndByte": 52,
+              "StartLine": 3,
+              "StartCol": 11
+            }
+          },
+          "Decorators": null,
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/colorenum/Assets/Palette.fcc",
+            "StartByte": 35,
+            "EndByte": 53,
+            "StartLine": 3,
+            "StartCol": 3
+          }
+        },
+        {
+          "Name": "Blue",
+          "Value": {
+            "Kind": 8,
+            "Text": "#0000FF",
+            "Neg": false,
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/colorenum/Assets/Palette.fcc",
+              "StartByte": 62,
+              "EndByte": 69,
+              "StartLine": 4,
+              "StartCol": 10
+            }
+          },
+          "Decorators": null,
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/colorenum/Assets/Palette.fcc",
+            "StartByte": 55,
+            "EndByte": 70,
+            "StartLine": 4,
+            "StartCol": 3
+          }
+        }
+      ],
+      "Decorators": null,
+      "Span_": {
+        "File": 1,
+        "Path": "corpus/colorenum/Assets/Palette.fcc",
+        "StartByte": 0,
+        "EndByte": 71,
+        "StartLine": 1,
+        "StartCol": 1
+      }
+    }
+  ],
+  "Span_": {
+    "File": 1,
+    "Path": "corpus/colorenum/Assets/Palette.fcc",
+    "StartByte": 0,
+    "EndByte": 72,
+    "StartLine": 1,
+    "StartCol": 1
+  }
+}

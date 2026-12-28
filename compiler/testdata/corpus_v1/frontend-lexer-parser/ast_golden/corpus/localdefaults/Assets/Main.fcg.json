@@ -1,0 +1,589 @@
+{
+  "Path": "corpus/localdefaults/Assets/Main.fcg",
+  "FileID": 1,
+  "Kind": 1,
+  "Imports": [
+    {
+      "Lib": true,
+      "Name": "",
+      "Path": "\"StdLibrary.fcc\"",
+      "Alias": "StdLibrary",
+      "HasAli": true,
+      "Span_": {
+        "File": 1,
+        "Path": "corpus/localdefaults/Assets/Main.fcg",
+        "StartByte": 0,
+        "EndByte": 37,
+        "StartLine": 1,
+        "StartCol": 1
+      }
+    },
+    {
+      "Lib": true,
+      "Name": "",
+      "Path": "\"./Tone.fcc\"",
+      "Alias": "ToneTypes",
+      "HasAli": true,
+      "Span_": {
+        "File": 1,
+        "Path": "corpus/localdefaults/Assets/Main.fcg",
+        "StartByte": 38,
+        "EndByte": 70,
+        "StartLine": 2,
+        "StartCol": 1
+      }
+    }
+  ],
+  "Graph": {
+    "Static": true,
+    "Name": "Defaults",
+    "Body": [
+      {
+        "Name": "prefab",
+        "NameSpan": {
+          "File": 1,
+          "Path": "corpus/localdefaults/Assets/Main.fcg",
+          "StartByte": 98,
+          "EndByte": 104,
+          "StartLine": 5,
+          "StartCol": 3
+        },
+        "Type": {
+          "Qualifier": "",
+          "Type": {
+            "Kind": 1,
+            "Name": "PrefabID",
+            "Family": 0,
+            "Args": null,
+            "Func": null,
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/localdefaults/Assets/Main.fcg",
+              "StartByte": 105,
+              "EndByte": 113,
+              "StartLine": 5,
+              "StartCol": 10
+            }
+          },
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/localdefaults/Assets/Main.fcg",
+            "StartByte": 105,
+            "EndByte": 113,
+            "StartLine": 5,
+            "StartCol": 10
+          }
+        },
+        "Init": null,
+        "Decorators": null,
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/localdefaults/Assets/Main.fcg",
+          "StartByte": 98,
+          "EndByte": 113,
+          "StartLine": 5,
+          "StartCol": 3
+        }
+      },
+      {
+        "Name": "sprite",
+        "NameSpan": {
+          "File": 1,
+          "Path": "corpus/localdefaults/Assets/Main.fcg",
+          "StartByte": 116,
+          "EndByte": 122,
+          "StartLine": 6,
+          "StartCol": 3
+        },
+        "Type": {
+          "Qualifier": "",
+          "Type": {
+            "Kind": 1,
+            "Name": "SpriteID",
+            "Family": 0,
+            "Args": null,
+            "Func": null,
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/localdefaults/Assets/Main.fcg",
+              "StartByte": 123,
+              "EndByte": 131,
+              "StartLine": 6,
+              "StartCol": 10
+            }
+          },
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/localdefaults/Assets/Main.fcg",
+            "StartByte": 123,
+            "EndByte": 131,
+            "StartLine": 6,
+            "StartCol": 10
+          }
+        },
+        "Init": null,
+        "Decorators": null,
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/localdefaults/Assets/Main.fcg",
+          "StartByte": 116,
+          "EndByte": 131,
+          "StartLine": 6,
+          "StartCol": 3
+        }
+      },
+      {
+        "Name": "paint",
+        "NameSpan": {
+          "File": 1,
+          "Path": "corpus/localdefaults/Assets/Main.fcg",
+          "StartByte": 134,
+          "EndByte": 139,
+          "StartLine": 7,
+          "StartCol": 3
+        },
+        "Type": {
+          "Qualifier": "",
+          "Type": {
+            "Kind": 1,
+            "Name": "Color",
+            "Family": 0,
+            "Args": null,
+            "Func": null,
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/localdefaults/Assets/Main.fcg",
+              "StartByte": 140,
+              "EndByte": 145,
+              "StartLine": 7,
+              "StartCol": 9
+            }
+          },
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/localdefaults/Assets/Main.fcg",
+            "StartByte": 140,
+            "EndByte": 145,
+            "StartLine": 7,
+            "StartCol": 9
+          }
+        },
+        "Init": null,
+        "Decorators": null,
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/localdefaults/Assets/Main.fcg",
+          "StartByte": 134,
+          "EndByte": 145,
+          "StartLine": 7,
+          "StartCol": 3
+        }
+      },
+      {
+        "Async": false,
+        "Name": "Run",
+        "NameSpan": {
+          "File": 1,
+          "Path": "corpus/localdefaults/Assets/Main.fcg",
+          "StartByte": 154,
+          "EndByte": 157,
+          "StartLine": 9,
+          "StartCol": 8
+        },
+        "Sig": {
+          "Params": null,
+          "Result": null
+        },
+        "Body": {
+          "Stmts": [
+            {
+              "Decl": {
+                "Name": "p",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "corpus/localdefaults/Assets/Main.fcg",
+                  "StartByte": 170,
+                  "EndByte": 171,
+                  "StartLine": 10,
+                  "StartCol": 9
+                },
+                "Type": {
+                  "Qualifier": "",
+                  "Type": {
+                    "Kind": 1,
+                    "Name": "PrefabID",
+                    "Family": 0,
+                    "Args": null,
+                    "Func": null,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/localdefaults/Assets/Main.fcg",
+                      "StartByte": 172,
+                      "EndByte": 180,
+                      "StartLine": 10,
+                      "StartCol": 11
+                    }
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/localdefaults/Assets/Main.fcg",
+                    "StartByte": 172,
+                    "EndByte": 180,
+                    "StartLine": 10,
+                    "StartCol": 11
+                  }
+                },
+                "Init": null,
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/localdefaults/Assets/Main.fcg",
+                  "StartByte": 166,
+                  "EndByte": 180,
+                  "StartLine": 10,
+                  "StartCol": 5
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/localdefaults/Assets/Main.fcg",
+                "StartByte": 166,
+                "EndByte": 180,
+                "StartLine": 10,
+                "StartCol": 5
+              }
+            },
+            {
+              "Decl": {
+                "Name": "s",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "corpus/localdefaults/Assets/Main.fcg",
+                  "StartByte": 189,
+                  "EndByte": 190,
+                  "StartLine": 11,
+                  "StartCol": 9
+                },
+                "Type": {
+                  "Qualifier": "",
+                  "Type": {
+                    "Kind": 1,
+                    "Name": "SpriteID",
+                    "Family": 0,
+                    "Args": null,
+                    "Func": null,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/localdefaults/Assets/Main.fcg",
+                      "StartByte": 191,
+                      "EndByte": 199,
+                      "StartLine": 11,
+                      "StartCol": 11
+                    }
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/localdefaults/Assets/Main.fcg",
+                    "StartByte": 191,
+                    "EndByte": 199,
+                    "StartLine": 11,
+                    "StartCol": 11
+                  }
+                },
+                "Init": null,
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/localdefaults/Assets/Main.fcg",
+                  "StartByte": 185,
+                  "EndByte": 199,
+                  "StartLine": 11,
+                  "StartCol": 5
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/localdefaults/Assets/Main.fcg",
+                "StartByte": 185,
+                "EndByte": 199,
+                "StartLine": 11,
+                "StartCol": 5
+              }
+            },
+            {
+              "Decl": {
+                "Name": "t",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "corpus/localdefaults/Assets/Main.fcg",
+                  "StartByte": 208,
+                  "EndByte": 209,
+                  "StartLine": 12,
+                  "StartCol": 9
+                },
+                "Type": {
+                  "Qualifier": "",
+                  "Type": {
+                    "Kind": 1,
+                    "Name": "Tone",
+                    "Family": 0,
+                    "Args": null,
+                    "Func": null,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/localdefaults/Assets/Main.fcg",
+                      "StartByte": 210,
+                      "EndByte": 214,
+                      "StartLine": 12,
+                      "StartCol": 11
+                    }
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/localdefaults/Assets/Main.fcg",
+                    "StartByte": 210,
+                    "EndByte": 214,
+                    "StartLine": 12,
+                    "StartCol": 11
+                  }
+                },
+                "Init": null,
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/localdefaults/Assets/Main.fcg",
+                  "StartByte": 204,
+                  "EndByte": 214,
+                  "StartLine": 12,
+                  "StartCol": 5
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/localdefaults/Assets/Main.fcg",
+                "StartByte": 204,
+                "EndByte": 214,
+                "StartLine": 12,
+                "StartCol": 5
+              }
+            },
+            {
+              "Decl": {
+                "Name": "c",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "corpus/localdefaults/Assets/Main.fcg",
+                  "StartByte": 223,
+                  "EndByte": 224,
+                  "StartLine": 13,
+                  "StartCol": 9
+                },
+                "Type": {
+                  "Qualifier": "",
+                  "Type": {
+                    "Kind": 1,
+                    "Name": "Color",
+                    "Family": 0,
+                    "Args": null,
+                    "Func": null,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/localdefaults/Assets/Main.fcg",
+                      "StartByte": 225,
+                      "EndByte": 230,
+                      "StartLine": 13,
+                      "StartCol": 11
+                    }
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/localdefaults/Assets/Main.fcg",
+                    "StartByte": 225,
+                    "EndByte": 230,
+                    "StartLine": 13,
+                    "StartCol": 11
+                  }
+                },
+                "Init": null,
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/localdefaults/Assets/Main.fcg",
+                  "StartByte": 219,
+                  "EndByte": 230,
+                  "StartLine": 13,
+                  "StartCol": 5
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/localdefaults/Assets/Main.fcg",
+                "StartByte": 219,
+                "EndByte": 230,
+                "StartLine": 13,
+                "StartCol": 5
+              }
+            }
+          ],
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/localdefaults/Assets/Main.fcg",
+            "StartByte": 160,
+            "EndByte": 234,
+            "StartLine": 9,
+            "StartCol": 14
+          }
+        },
+        "Decorators": null,
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/localdefaults/Assets/Main.fcg",
+          "StartByte": 149,
+          "EndByte": 234,
+          "StartLine": 9,
+          "StartCol": 3
+        }
+      },
+      {
+        "Async": false,
+        "Name": "LocalColor",
+        "NameSpan": {
+          "File": 1,
+          "Path": "corpus/localdefaults/Assets/Main.fcg",
+          "StartByte": 243,
+          "EndByte": 253,
+          "StartLine": 16,
+          "StartCol": 8
+        },
+        "Sig": {
+          "Params": null,
+          "Result": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 1,
+              "Name": "Color",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/localdefaults/Assets/Main.fcg",
+                "StartByte": 256,
+                "EndByte": 261,
+                "StartLine": 16,
+                "StartCol": 21
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/localdefaults/Assets/Main.fcg",
+              "StartByte": 256,
+              "EndByte": 261,
+              "StartLine": 16,
+              "StartCol": 21
+            }
+          }
+        },
+        "Body": {
+          "Stmts": [
+            {
+              "Decl": {
+                "Name": "local",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "corpus/localdefaults/Assets/Main.fcg",
+                  "StartByte": 272,
+                  "EndByte": 277,
+                  "StartLine": 17,
+                  "StartCol": 9
+                },
+                "Type": null,
+                "Init": {
+                  "Kind": 8,
+                  "Text": "#11223344",
+                  "Neg": false,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/localdefaults/Assets/Main.fcg",
+                    "StartByte": 280,
+                    "EndByte": 289,
+                    "StartLine": 17,
+                    "StartCol": 17
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/localdefaults/Assets/Main.fcg",
+                  "StartByte": 268,
+                  "EndByte": 289,
+                  "StartLine": 17,
+                  "StartCol": 5
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/localdefaults/Assets/Main.fcg",
+                "StartByte": 268,
+                "EndByte": 289,
+                "StartLine": 17,
+                "StartCol": 5
+              }
+            },
+            {
+              "Value": {
+                "Name": "local",
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/localdefaults/Assets/Main.fcg",
+                  "StartByte": 301,
+                  "EndByte": 306,
+                  "StartLine": 18,
+                  "StartCol": 12
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/localdefaults/Assets/Main.fcg",
+                "StartByte": 294,
+                "EndByte": 306,
+                "StartLine": 18,
+                "StartCol": 5
+              }
+            }
+          ],
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/localdefaults/Assets/Main.fcg",
+            "StartByte": 262,
+            "EndByte": 310,
+            "StartLine": 16,
+            "StartCol": 27
+          }
+        },
+        "Decorators": null,
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/localdefaults/Assets/Main.fcg",
+          "StartByte": 238,
+          "EndByte": 310,
+          "StartLine": 16,
+          "StartCol": 3
+        }
+      }
+    ],
+    "Decorators": null,
+    "Span_": {
+      "File": 1,
+      "Path": "corpus/localdefaults/Assets/Main.fcg",
+      "StartByte": 72,
+      "EndByte": 312,
+      "StartLine": 4,
+      "StartCol": 1
+    }
+  },
+  "HeaderDecls": null,
+  "Span_": {
+    "File": 1,
+    "Path": "corpus/localdefaults/Assets/Main.fcg",
+    "StartByte": 0,
+    "EndByte": 313,
+    "StartLine": 1,
+    "StartCol": 1
+  }
+}

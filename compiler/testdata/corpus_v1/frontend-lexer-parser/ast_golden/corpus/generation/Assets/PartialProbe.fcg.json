@@ -1,0 +1,605 @@
+{
+  "Path": "corpus/generation/Assets/PartialProbe.fcg",
+  "FileID": 1,
+  "Kind": 1,
+  "Imports": [
+    {
+      "Lib": true,
+      "Name": "",
+      "Path": "\"StdLibrary.fcc\"",
+      "Alias": "StdLibrary",
+      "HasAli": true,
+      "Span_": {
+        "File": 1,
+        "Path": "corpus/generation/Assets/PartialProbe.fcg",
+        "StartByte": 0,
+        "EndByte": 37,
+        "StartLine": 1,
+        "StartCol": 1
+      }
+    },
+    {
+      "Lib": true,
+      "Name": "",
+      "Path": "\"Hud.fcc\"",
+      "Alias": "Hud",
+      "HasAli": true,
+      "Span_": {
+        "File": 1,
+        "Path": "corpus/generation/Assets/PartialProbe.fcg",
+        "StartByte": 38,
+        "EndByte": 61,
+        "StartLine": 2,
+        "StartCol": 1
+      }
+    },
+    {
+      "Lib": true,
+      "Name": "",
+      "Path": "\"EditorGenLib.fcc\"",
+      "Alias": "EditorGen",
+      "HasAli": true,
+      "Span_": {
+        "File": 1,
+        "Path": "corpus/generation/Assets/PartialProbe.fcg",
+        "StartByte": 62,
+        "EndByte": 100,
+        "StartLine": 3,
+        "StartCol": 1
+      }
+    },
+    {
+      "Lib": true,
+      "Name": "",
+      "Path": "\"./Contract.fcc\"",
+      "Alias": "Contract",
+      "HasAli": true,
+      "Span_": {
+        "File": 1,
+        "Path": "corpus/generation/Assets/PartialProbe.fcg",
+        "StartByte": 101,
+        "EndByte": 136,
+        "StartLine": 4,
+        "StartCol": 1
+      }
+    }
+  ],
+  "Graph": {
+    "Static": true,
+    "Name": "PartialProbe",
+    "Body": [
+      {
+        "Async": false,
+        "Name": "Run",
+        "NameSpan": {
+          "File": 1,
+          "Path": "corpus/generation/Assets/PartialProbe.fcg",
+          "StartByte": 191,
+          "EndByte": 194,
+          "StartLine": 8,
+          "StartCol": 8
+        },
+        "Sig": {
+          "Params": [
+            {
+              "Out": false,
+              "Name": "a",
+              "NameSpan": {
+                "File": 1,
+                "Path": "corpus/generation/Assets/PartialProbe.fcg",
+                "StartByte": 195,
+                "EndByte": 196,
+                "StartLine": 8,
+                "StartCol": 12
+              },
+              "Type": {
+                "Qualifier": "",
+                "Type": {
+                  "Kind": 1,
+                  "Name": "entity",
+                  "Family": 0,
+                  "Args": null,
+                  "Func": null,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/generation/Assets/PartialProbe.fcg",
+                    "StartByte": 197,
+                    "EndByte": 203,
+                    "StartLine": 8,
+                    "StartCol": 14
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/generation/Assets/PartialProbe.fcg",
+                  "StartByte": 197,
+                  "EndByte": 203,
+                  "StartLine": 8,
+                  "StartCol": 14
+                }
+              },
+              "Default": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/generation/Assets/PartialProbe.fcg",
+                "StartByte": 195,
+                "EndByte": 203,
+                "StartLine": 8,
+                "StartCol": 12
+              }
+            },
+            {
+              "Out": false,
+              "Name": "b",
+              "NameSpan": {
+                "File": 1,
+                "Path": "corpus/generation/Assets/PartialProbe.fcg",
+                "StartByte": 205,
+                "EndByte": 206,
+                "StartLine": 8,
+                "StartCol": 22
+              },
+              "Type": {
+                "Qualifier": "",
+                "Type": {
+                  "Kind": 1,
+                  "Name": "entity",
+                  "Family": 0,
+                  "Args": null,
+                  "Func": null,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/generation/Assets/PartialProbe.fcg",
+                    "StartByte": 207,
+                    "EndByte": 213,
+                    "StartLine": 8,
+                    "StartCol": 24
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/generation/Assets/PartialProbe.fcg",
+                  "StartByte": 207,
+                  "EndByte": 213,
+                  "StartLine": 8,
+                  "StartCol": 24
+                }
+              },
+              "Default": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/generation/Assets/PartialProbe.fcg",
+                "StartByte": 205,
+                "EndByte": 213,
+                "StartLine": 8,
+                "StartCol": 22
+              }
+            }
+          ],
+          "Result": null
+        },
+        "Body": {
+          "Stmts": [
+            {
+              "Decl": {
+                "Name": "n",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "corpus/generation/Assets/PartialProbe.fcg",
+                  "StartByte": 225,
+                  "EndByte": 226,
+                  "StartLine": 9,
+                  "StartCol": 9
+                },
+                "Type": {
+                  "Qualifier": "",
+                  "Type": {
+                    "Kind": 2,
+                    "Name": "int",
+                    "Family": 0,
+                    "Args": null,
+                    "Func": null,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/generation/Assets/PartialProbe.fcg",
+                      "StartByte": 227,
+                      "EndByte": 230,
+                      "StartLine": 9,
+                      "StartCol": 11
+                    }
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/generation/Assets/PartialProbe.fcg",
+                    "StartByte": 227,
+                    "EndByte": 230,
+                    "StartLine": 9,
+                    "StartCol": 11
+                  }
+                },
+                "Init": {
+                  "Object": {
+                    "Object": {
+                      "Name": "a",
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/generation/Assets/PartialProbe.fcg",
+                        "StartByte": 233,
+                        "EndByte": 234,
+                        "StartLine": 9,
+                        "StartCol": 17
+                      }
+                    },
+                    "Args": [
+                      {
+                        "Qualifier": "",
+                        "Type": {
+                          "Kind": 1,
+                          "Name": "Collider",
+                          "Family": 0,
+                          "Args": null,
+                          "Func": null,
+                          "Span_": {
+                            "File": 1,
+                            "Path": "corpus/generation/Assets/PartialProbe.fcg",
+                            "StartByte": 235,
+                            "EndByte": 243,
+                            "StartLine": 9,
+                            "StartCol": 19
+                          }
+                        },
+                        "Span_": {
+                          "File": 1,
+                          "Path": "corpus/generation/Assets/PartialProbe.fcg",
+                          "StartByte": 235,
+                          "EndByte": 243,
+                          "StartLine": 9,
+                          "StartCol": 19
+                        }
+                      }
+                    ],
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/generation/Assets/PartialProbe.fcg",
+                      "StartByte": 233,
+                      "EndByte": 244,
+                      "StartLine": 9,
+                      "StartCol": 17
+                    }
+                  },
+                  "Name": "Arg0",
+                  "NameSpan": {
+                    "File": 1,
+                    "Path": "corpus/generation/Assets/PartialProbe.fcg",
+                    "StartByte": 245,
+                    "EndByte": 249,
+                    "StartLine": 9,
+                    "StartCol": 29
+                  },
+                  "DotSpan": {
+                    "File": 1,
+                    "Path": "corpus/generation/Assets/PartialProbe.fcg",
+                    "StartByte": 244,
+                    "EndByte": 245,
+                    "StartLine": 9,
+                    "StartCol": 28
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/generation/Assets/PartialProbe.fcg",
+                    "StartByte": 233,
+                    "EndByte": 249,
+                    "StartLine": 9,
+                    "StartCol": 17
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/generation/Assets/PartialProbe.fcg",
+                  "StartByte": 221,
+                  "EndByte": 249,
+                  "StartLine": 9,
+                  "StartCol": 5
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/generation/Assets/PartialProbe.fcg",
+                "StartByte": 221,
+                "EndByte": 249,
+                "StartLine": 9,
+                "StartCol": 5
+              }
+            },
+            {
+              "Op": 1,
+              "Target": {
+                "Object": {
+                  "Object": {
+                    "Name": "b",
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/generation/Assets/PartialProbe.fcg",
+                      "StartByte": 254,
+                      "EndByte": 255,
+                      "StartLine": 10,
+                      "StartCol": 5
+                    }
+                  },
+                  "Args": [
+                    {
+                      "Qualifier": "",
+                      "Type": {
+                        "Kind": 1,
+                        "Name": "UIWidgetButton",
+                        "Family": 0,
+                        "Args": null,
+                        "Func": null,
+                        "Span_": {
+                          "File": 1,
+                          "Path": "corpus/generation/Assets/PartialProbe.fcg",
+                          "StartByte": 256,
+                          "EndByte": 270,
+                          "StartLine": 10,
+                          "StartCol": 7
+                        }
+                      },
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/generation/Assets/PartialProbe.fcg",
+                        "StartByte": 256,
+                        "EndByte": 270,
+                        "StartLine": 10,
+                        "StartCol": 7
+                      }
+                    }
+                  ],
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/generation/Assets/PartialProbe.fcg",
+                    "StartByte": 254,
+                    "EndByte": 271,
+                    "StartLine": 10,
+                    "StartCol": 5
+                  }
+                },
+                "Name": "Arg0",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "corpus/generation/Assets/PartialProbe.fcg",
+                  "StartByte": 272,
+                  "EndByte": 276,
+                  "StartLine": 10,
+                  "StartCol": 23
+                },
+                "DotSpan": {
+                  "File": 1,
+                  "Path": "corpus/generation/Assets/PartialProbe.fcg",
+                  "StartByte": 271,
+                  "EndByte": 272,
+                  "StartLine": 10,
+                  "StartCol": 22
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/generation/Assets/PartialProbe.fcg",
+                  "StartByte": 254,
+                  "EndByte": 276,
+                  "StartLine": 10,
+                  "StartCol": 5
+                }
+              },
+              "Value": {
+                "Name": "n",
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/generation/Assets/PartialProbe.fcg",
+                  "StartByte": 279,
+                  "EndByte": 280,
+                  "StartLine": 10,
+                  "StartCol": 30
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/generation/Assets/PartialProbe.fcg",
+                "StartByte": 254,
+                "EndByte": 280,
+                "StartLine": 10,
+                "StartCol": 5
+              }
+            },
+            {
+              "Decl": {
+                "Name": "item",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "corpus/generation/Assets/PartialProbe.fcg",
+                  "StartByte": 289,
+                  "EndByte": 293,
+                  "StartLine": 11,
+                  "StartCol": 9
+                },
+                "Type": {
+                  "Qualifier": "",
+                  "Type": {
+                    "Kind": 1,
+                    "Name": "ItemIDType",
+                    "Family": 0,
+                    "Args": null,
+                    "Func": null,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/generation/Assets/PartialProbe.fcg",
+                      "StartByte": 294,
+                      "EndByte": 304,
+                      "StartLine": 11,
+                      "StartCol": 14
+                    }
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/generation/Assets/PartialProbe.fcg",
+                    "StartByte": 294,
+                    "EndByte": 304,
+                    "StartLine": 11,
+                    "StartCol": 14
+                  }
+                },
+                "Init": {
+                  "Object": {
+                    "Name": "ItemIDType",
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/generation/Assets/PartialProbe.fcg",
+                      "StartByte": 307,
+                      "EndByte": 317,
+                      "StartLine": 11,
+                      "StartCol": 27
+                    }
+                  },
+                  "Name": "DefaultFist",
+                  "NameSpan": {
+                    "File": 1,
+                    "Path": "corpus/generation/Assets/PartialProbe.fcg",
+                    "StartByte": 318,
+                    "EndByte": 329,
+                    "StartLine": 11,
+                    "StartCol": 38
+                  },
+                  "DotSpan": {
+                    "File": 1,
+                    "Path": "corpus/generation/Assets/PartialProbe.fcg",
+                    "StartByte": 317,
+                    "EndByte": 318,
+                    "StartLine": 11,
+                    "StartCol": 37
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/generation/Assets/PartialProbe.fcg",
+                    "StartByte": 307,
+                    "EndByte": 329,
+                    "StartLine": 11,
+                    "StartCol": 27
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/generation/Assets/PartialProbe.fcg",
+                  "StartByte": 285,
+                  "EndByte": 329,
+                  "StartLine": 11,
+                  "StartCol": 5
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/generation/Assets/PartialProbe.fcg",
+                "StartByte": 285,
+                "EndByte": 329,
+                "StartLine": 11,
+                "StartCol": 5
+              }
+            }
+          ],
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/generation/Assets/PartialProbe.fcg",
+            "StartByte": 215,
+            "EndByte": 333,
+            "StartLine": 8,
+            "StartCol": 32
+          }
+        },
+        "Decorators": null,
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/generation/Assets/PartialProbe.fcg",
+          "StartByte": 186,
+          "EndByte": 333,
+          "StartLine": 8,
+          "StartCol": 3
+        }
+      },
+      {
+        "Segments": [
+          "BundlePing"
+        ],
+        "NameSpan": {
+          "File": 1,
+          "Path": "corpus/generation/Assets/PartialProbe.fcg",
+          "StartByte": 343,
+          "EndByte": 353,
+          "StartLine": 14,
+          "StartCol": 9
+        },
+        "Params": null,
+        "Body": {
+          "Stmts": [
+            {
+              "Value": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/generation/Assets/PartialProbe.fcg",
+                "StartByte": 362,
+                "EndByte": 368,
+                "StartLine": 15,
+                "StartCol": 5
+              }
+            }
+          ],
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/generation/Assets/PartialProbe.fcg",
+            "StartByte": 356,
+            "EndByte": 372,
+            "StartLine": 14,
+            "StartCol": 22
+          }
+        },
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/generation/Assets/PartialProbe.fcg",
+          "StartByte": 337,
+          "EndByte": 372,
+          "StartLine": 14,
+          "StartCol": 3
+        }
+      }
+    ],
+    "Decorators": [
+      {
+        "Kind": 1,
+        "Name": "platform_server",
+        "Type": null,
+        "Types": null,
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/generation/Assets/PartialProbe.fcg",
+          "StartByte": 138,
+          "EndByte": 155,
+          "StartLine": 6,
+          "StartCol": 1
+        }
+      }
+    ],
+    "Span_": {
+      "File": 1,
+      "Path": "corpus/generation/Assets/PartialProbe.fcg",
+      "StartByte": 138,
+      "EndByte": 374,
+      "StartLine": 6,
+      "StartCol": 1
+    }
+  },
+  "HeaderDecls": null,
+  "Span_": {
+    "File": 1,
+    "Path": "corpus/generation/Assets/PartialProbe.fcg",
+    "StartByte": 0,
+    "EndByte": 375,
+    "StartLine": 1,
+    "StartCol": 1
+  }
+}

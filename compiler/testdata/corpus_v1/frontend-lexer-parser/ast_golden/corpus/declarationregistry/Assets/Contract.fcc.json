@@ -1,0 +1,322 @@
+{
+  "Path": "corpus/declarationregistry/Assets/Contract.fcc",
+  "FileID": 1,
+  "Kind": 2,
+  "Imports": null,
+  "Graph": null,
+  "HeaderDecls": [
+    {
+      "Name": "RegistryPing",
+      "Params": [
+        {
+          "Name": "count",
+          "NameSpan": {
+            "File": 1,
+            "Path": "corpus/declarationregistry/Assets/Contract.fcc",
+            "StartByte": 37,
+            "EndByte": 42,
+            "StartLine": 2,
+            "StartCol": 20
+          },
+          "Type": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 2,
+              "Name": "int",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/declarationregistry/Assets/Contract.fcc",
+                "StartByte": 43,
+                "EndByte": 46,
+                "StartLine": 2,
+                "StartCol": 26
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/declarationregistry/Assets/Contract.fcc",
+              "StartByte": 43,
+              "EndByte": 46,
+              "StartLine": 2,
+              "StartCol": 26
+            }
+          },
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/declarationregistry/Assets/Contract.fcc",
+            "StartByte": 37,
+            "EndByte": 46,
+            "StartLine": 2,
+            "StartCol": 20
+          }
+        }
+      ],
+      "Decorators": [
+        {
+          "Kind": 1,
+          "Name": "platform_server",
+          "Type": null,
+          "Types": null,
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/declarationregistry/Assets/Contract.fcc",
+            "StartByte": 0,
+            "EndByte": 17,
+            "StartLine": 1,
+            "StartCol": 1
+          }
+        }
+      ],
+      "Span_": {
+        "File": 1,
+        "Path": "corpus/declarationregistry/Assets/Contract.fcc",
+        "StartByte": 0,
+        "EndByte": 47,
+        "StartLine": 1,
+        "StartCol": 1
+      }
+    },
+    {
+      "Modifier": "",
+      "Name": {
+        "Qualifier": "",
+        "Type": {
+          "Kind": 1,
+          "Name": "RegistryBase",
+          "Family": 0,
+          "Args": null,
+          "Func": null,
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/declarationregistry/Assets/Contract.fcc",
+            "StartByte": 59,
+            "EndByte": 71,
+            "StartLine": 4,
+            "StartCol": 11
+          }
+        },
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/declarationregistry/Assets/Contract.fcc",
+          "StartByte": 59,
+          "EndByte": 71,
+          "StartLine": 4,
+          "StartCol": 11
+        }
+      },
+      "Fields": [
+        {
+          "Name": "Value",
+          "NameSpan": {
+            "File": 1,
+            "Path": "corpus/declarationregistry/Assets/Contract.fcc",
+            "StartByte": 76,
+            "EndByte": 81,
+            "StartLine": 5,
+            "StartCol": 3
+          },
+          "Type": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 2,
+              "Name": "int",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/declarationregistry/Assets/Contract.fcc",
+                "StartByte": 82,
+                "EndByte": 85,
+                "StartLine": 5,
+                "StartCol": 9
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/declarationregistry/Assets/Contract.fcc",
+              "StartByte": 82,
+              "EndByte": 85,
+              "StartLine": 5,
+              "StartCol": 9
+            }
+          },
+          "Init": null,
+          "Decorators": null,
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/declarationregistry/Assets/Contract.fcc",
+            "StartByte": 76,
+            "EndByte": 85,
+            "StartLine": 5,
+            "StartCol": 3
+          }
+        }
+      ],
+      "Decorators": null,
+      "Span_": {
+        "File": 1,
+        "Path": "corpus/declarationregistry/Assets/Contract.fcc",
+        "StartByte": 49,
+        "EndByte": 87,
+        "StartLine": 4,
+        "StartCol": 1
+      }
+    },
+    {
+      "Modifier": "",
+      "Name": {
+        "Qualifier": "",
+        "Type": {
+          "Kind": 1,
+          "Name": "RegistryChild",
+          "Family": 0,
+          "Args": null,
+          "Func": null,
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/declarationregistry/Assets/Contract.fcc",
+            "StartByte": 122,
+            "EndByte": 135,
+            "StartLine": 9,
+            "StartCol": 11
+          }
+        },
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/declarationregistry/Assets/Contract.fcc",
+          "StartByte": 122,
+          "EndByte": 135,
+          "StartLine": 9,
+          "StartCol": 11
+        }
+      },
+      "Fields": [
+        {
+          "Name": "Value",
+          "NameSpan": {
+            "File": 1,
+            "Path": "corpus/declarationregistry/Assets/Contract.fcc",
+            "StartByte": 153,
+            "EndByte": 158,
+            "StartLine": 11,
+            "StartCol": 3
+          },
+          "Type": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 2,
+              "Name": "int",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/declarationregistry/Assets/Contract.fcc",
+                "StartByte": 159,
+                "EndByte": 162,
+                "StartLine": 11,
+                "StartCol": 9
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/declarationregistry/Assets/Contract.fcc",
+              "StartByte": 159,
+              "EndByte": 162,
+              "StartLine": 11,
+              "StartCol": 9
+            }
+          },
+          "Init": null,
+          "Decorators": [
+            {
+              "Kind": 6,
+              "Name": "",
+              "Type": null,
+              "Types": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/declarationregistry/Assets/Contract.fcc",
+                "StartByte": 140,
+                "EndByte": 150,
+                "StartLine": 10,
+                "StartCol": 3
+              }
+            }
+          ],
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/declarationregistry/Assets/Contract.fcc",
+            "StartByte": 153,
+            "EndByte": 162,
+            "StartLine": 11,
+            "StartCol": 3
+          }
+        }
+      ],
+      "Decorators": [
+        {
+          "Kind": 5,
+          "Name": "",
+          "Type": null,
+          "Types": [
+            {
+              "Qualifier": "",
+              "Type": {
+                "Kind": 1,
+                "Name": "RegistryBase",
+                "Family": 0,
+                "Args": null,
+                "Func": null,
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/declarationregistry/Assets/Contract.fcc",
+                  "StartByte": 98,
+                  "EndByte": 110,
+                  "StartLine": 8,
+                  "StartCol": 10
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/declarationregistry/Assets/Contract.fcc",
+                "StartByte": 98,
+                "EndByte": 110,
+                "StartLine": 8,
+                "StartCol": 10
+              }
+            }
+          ],
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/declarationregistry/Assets/Contract.fcc",
+            "StartByte": 89,
+            "EndByte": 111,
+            "StartLine": 8,
+            "StartCol": 1
+          }
+        }
+      ],
+      "Span_": {
+        "File": 1,
+        "Path": "corpus/declarationregistry/Assets/Contract.fcc",
+        "StartByte": 89,
+        "EndByte": 164,
+        "StartLine": 8,
+        "StartCol": 1
+      }
+    }
+  ],
+  "Span_": {
+    "File": 1,
+    "Path": "corpus/declarationregistry/Assets/Contract.fcc",
+    "StartByte": 0,
+    "EndByte": 165,
+    "StartLine": 1,
+    "StartCol": 1
+  }
+}

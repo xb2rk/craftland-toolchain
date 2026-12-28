@@ -1,0 +1,509 @@
+{
+  "Path": "corpus/multilinestring/Assets/Main.fcg",
+  "FileID": 1,
+  "Kind": 1,
+  "Imports": [
+    {
+      "Lib": true,
+      "Name": "",
+      "Path": "\"./Lib.fcg\"",
+      "Alias": "Lib",
+      "HasAli": true,
+      "Span_": {
+        "File": 1,
+        "Path": "corpus/multilinestring/Assets/Main.fcg",
+        "StartByte": 0,
+        "EndByte": 25,
+        "StartLine": 1,
+        "StartCol": 1
+      }
+    }
+  ],
+  "Graph": {
+    "Static": true,
+    "Name": "Main",
+    "Body": [
+      {
+        "Async": false,
+        "Name": "FirstLine",
+        "NameSpan": {
+          "File": 1,
+          "Path": "corpus/multilinestring/Assets/Main.fcg",
+          "StartByte": 54,
+          "EndByte": 63,
+          "StartLine": 4,
+          "StartCol": 8
+        },
+        "Sig": {
+          "Params": null,
+          "Result": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 2,
+              "Name": "string",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/multilinestring/Assets/Main.fcg",
+                "StartByte": 66,
+                "EndByte": 72,
+                "StartLine": 4,
+                "StartCol": 20
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/multilinestring/Assets/Main.fcg",
+              "StartByte": 66,
+              "EndByte": 72,
+              "StartLine": 4,
+              "StartCol": 20
+            }
+          }
+        },
+        "Body": {
+          "Stmts": [
+            {
+              "Decl": {
+                "Name": "lines",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "corpus/multilinestring/Assets/Main.fcg",
+                  "StartByte": 83,
+                  "EndByte": 88,
+                  "StartLine": 5,
+                  "StartCol": 9
+                },
+                "Type": {
+                  "Qualifier": "",
+                  "Type": {
+                    "Kind": 2,
+                    "Name": "string",
+                    "Family": 0,
+                    "Args": null,
+                    "Func": null,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/multilinestring/Assets/Main.fcg",
+                      "StartByte": 89,
+                      "EndByte": 95,
+                      "StartLine": 5,
+                      "StartCol": 15
+                    }
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/multilinestring/Assets/Main.fcg",
+                    "StartByte": 89,
+                    "EndByte": 95,
+                    "StartLine": 5,
+                    "StartCol": 15
+                  }
+                },
+                "Init": {
+                  "Kind": 4,
+                  "Text": "\"head\ntail\"",
+                  "Neg": false,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/multilinestring/Assets/Main.fcg",
+                    "StartByte": 98,
+                    "EndByte": 109,
+                    "StartLine": 5,
+                    "StartCol": 24
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/multilinestring/Assets/Main.fcg",
+                  "StartByte": 79,
+                  "EndByte": 109,
+                  "StartLine": 5,
+                  "StartCol": 5
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/multilinestring/Assets/Main.fcg",
+                "StartByte": 79,
+                "EndByte": 109,
+                "StartLine": 5,
+                "StartCol": 5
+              }
+            },
+            {
+              "Value": {
+                "Name": "lines",
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/multilinestring/Assets/Main.fcg",
+                  "StartByte": 121,
+                  "EndByte": 126,
+                  "StartLine": 7,
+                  "StartCol": 12
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/multilinestring/Assets/Main.fcg",
+                "StartByte": 114,
+                "EndByte": 126,
+                "StartLine": 7,
+                "StartCol": 5
+              }
+            }
+          ],
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/multilinestring/Assets/Main.fcg",
+            "StartByte": 73,
+            "EndByte": 130,
+            "StartLine": 4,
+            "StartCol": 27
+          }
+        },
+        "Decorators": null,
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/multilinestring/Assets/Main.fcg",
+          "StartByte": 49,
+          "EndByte": 130,
+          "StartLine": 4,
+          "StartCol": 3
+        }
+      },
+      {
+        "Async": false,
+        "Name": "Run",
+        "NameSpan": {
+          "File": 1,
+          "Path": "corpus/multilinestring/Assets/Main.fcg",
+          "StartByte": 139,
+          "EndByte": 142,
+          "StartLine": 10,
+          "StartCol": 8
+        },
+        "Sig": {
+          "Params": null,
+          "Result": null
+        },
+        "Body": {
+          "Stmts": [
+            {
+              "Decl": {
+                "Name": "c",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "corpus/multilinestring/Assets/Main.fcg",
+                  "StartByte": 155,
+                  "EndByte": 156,
+                  "StartLine": 11,
+                  "StartCol": 9
+                },
+                "Type": {
+                  "Qualifier": "",
+                  "Type": {
+                    "Kind": 2,
+                    "Name": "int",
+                    "Family": 0,
+                    "Args": null,
+                    "Func": null,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/multilinestring/Assets/Main.fcg",
+                      "StartByte": 157,
+                      "EndByte": 160,
+                      "StartLine": 11,
+                      "StartCol": 11
+                    }
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/multilinestring/Assets/Main.fcg",
+                    "StartByte": 157,
+                    "EndByte": 160,
+                    "StartLine": 11,
+                    "StartCol": 11
+                  }
+                },
+                "Init": {
+                  "Callee": {
+                    "Object": {
+                      "Name": "Lib",
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/multilinestring/Assets/Main.fcg",
+                        "StartByte": 163,
+                        "EndByte": 166,
+                        "StartLine": 11,
+                        "StartCol": 17
+                      }
+                    },
+                    "Name": "GetCount",
+                    "NameSpan": {
+                      "File": 1,
+                      "Path": "corpus/multilinestring/Assets/Main.fcg",
+                      "StartByte": 167,
+                      "EndByte": 175,
+                      "StartLine": 11,
+                      "StartCol": 21
+                    },
+                    "DotSpan": {
+                      "File": 1,
+                      "Path": "corpus/multilinestring/Assets/Main.fcg",
+                      "StartByte": 166,
+                      "EndByte": 167,
+                      "StartLine": 11,
+                      "StartCol": 20
+                    },
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/multilinestring/Assets/Main.fcg",
+                      "StartByte": 163,
+                      "EndByte": 175,
+                      "StartLine": 11,
+                      "StartCol": 17
+                    }
+                  },
+                  "Args": null,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/multilinestring/Assets/Main.fcg",
+                    "StartByte": 163,
+                    "EndByte": 177,
+                    "StartLine": 11,
+                    "StartCol": 17
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/multilinestring/Assets/Main.fcg",
+                  "StartByte": 151,
+                  "EndByte": 177,
+                  "StartLine": 11,
+                  "StartCol": 5
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/multilinestring/Assets/Main.fcg",
+                "StartByte": 151,
+                "EndByte": 177,
+                "StartLine": 11,
+                "StartCol": 5
+              }
+            },
+            {
+              "Kind": 1,
+              "Callee": {
+                "Object": {
+                  "Name": "Lib",
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/multilinestring/Assets/Main.fcg",
+                    "StartByte": 182,
+                    "EndByte": 185,
+                    "StartLine": 12,
+                    "StartCol": 5
+                  }
+                },
+                "Name": "SetCount",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "corpus/multilinestring/Assets/Main.fcg",
+                  "StartByte": 186,
+                  "EndByte": 194,
+                  "StartLine": 12,
+                  "StartCol": 9
+                },
+                "DotSpan": {
+                  "File": 1,
+                  "Path": "corpus/multilinestring/Assets/Main.fcg",
+                  "StartByte": 185,
+                  "EndByte": 186,
+                  "StartLine": 12,
+                  "StartCol": 8
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/multilinestring/Assets/Main.fcg",
+                  "StartByte": 182,
+                  "EndByte": 194,
+                  "StartLine": 12,
+                  "StartCol": 5
+                }
+              },
+              "Args": [
+                {
+                  "Op": 1,
+                  "Left": {
+                    "Name": "c",
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/multilinestring/Assets/Main.fcg",
+                      "StartByte": 195,
+                      "EndByte": 196,
+                      "StartLine": 12,
+                      "StartCol": 18
+                    }
+                  },
+                  "Right": {
+                    "Kind": 1,
+                    "Text": "1",
+                    "Neg": false,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/multilinestring/Assets/Main.fcg",
+                      "StartByte": 199,
+                      "EndByte": 200,
+                      "StartLine": 12,
+                      "StartCol": 22
+                    }
+                  },
+                  "OpSpan": {
+                    "File": 1,
+                    "Path": "corpus/multilinestring/Assets/Main.fcg",
+                    "StartByte": 197,
+                    "EndByte": 198,
+                    "StartLine": 12,
+                    "StartCol": 20
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/multilinestring/Assets/Main.fcg",
+                    "StartByte": 195,
+                    "EndByte": 200,
+                    "StartLine": 12,
+                    "StartCol": 18
+                  }
+                }
+              ],
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/multilinestring/Assets/Main.fcg",
+                "StartByte": 182,
+                "EndByte": 201,
+                "StartLine": 12,
+                "StartCol": 5
+              }
+            },
+            {
+              "Decl": {
+                "Name": "text",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "corpus/multilinestring/Assets/Main.fcg",
+                  "StartByte": 210,
+                  "EndByte": 214,
+                  "StartLine": 13,
+                  "StartCol": 9
+                },
+                "Type": {
+                  "Qualifier": "",
+                  "Type": {
+                    "Kind": 2,
+                    "Name": "string",
+                    "Family": 0,
+                    "Args": null,
+                    "Func": null,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/multilinestring/Assets/Main.fcg",
+                      "StartByte": 215,
+                      "EndByte": 221,
+                      "StartLine": 13,
+                      "StartCol": 14
+                    }
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/multilinestring/Assets/Main.fcg",
+                    "StartByte": 215,
+                    "EndByte": 221,
+                    "StartLine": 13,
+                    "StartCol": 14
+                  }
+                },
+                "Init": {
+                  "Callee": {
+                    "Name": "FirstLine",
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/multilinestring/Assets/Main.fcg",
+                      "StartByte": 224,
+                      "EndByte": 233,
+                      "StartLine": 13,
+                      "StartCol": 23
+                    }
+                  },
+                  "Args": null,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/multilinestring/Assets/Main.fcg",
+                    "StartByte": 224,
+                    "EndByte": 235,
+                    "StartLine": 13,
+                    "StartCol": 23
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/multilinestring/Assets/Main.fcg",
+                  "StartByte": 206,
+                  "EndByte": 235,
+                  "StartLine": 13,
+                  "StartCol": 5
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/multilinestring/Assets/Main.fcg",
+                "StartByte": 206,
+                "EndByte": 235,
+                "StartLine": 13,
+                "StartCol": 5
+              }
+            }
+          ],
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/multilinestring/Assets/Main.fcg",
+            "StartByte": 145,
+            "EndByte": 239,
+            "StartLine": 10,
+            "StartCol": 14
+          }
+        },
+        "Decorators": null,
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/multilinestring/Assets/Main.fcg",
+          "StartByte": 134,
+          "EndByte": 239,
+          "StartLine": 10,
+          "StartCol": 3
+        }
+      }
+    ],
+    "Decorators": null,
+    "Span_": {
+      "File": 1,
+      "Path": "corpus/multilinestring/Assets/Main.fcg",
+      "StartByte": 27,
+      "EndByte": 241,
+      "StartLine": 3,
+      "StartCol": 1
+    }
+  },
+  "HeaderDecls": null,
+  "Span_": {
+    "File": 1,
+    "Path": "corpus/multilinestring/Assets/Main.fcg",
+    "StartByte": 0,
+    "EndByte": 242,
+    "StartLine": 1,
+    "StartCol": 1
+  }
+}

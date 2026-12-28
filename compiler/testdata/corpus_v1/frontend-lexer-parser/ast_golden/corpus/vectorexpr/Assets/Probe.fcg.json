@@ -1,0 +1,1693 @@
+{
+  "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+  "FileID": 1,
+  "Kind": 1,
+  "Imports": [
+    {
+      "Lib": true,
+      "Name": "",
+      "Path": "\"StdLibrary.fcc\"",
+      "Alias": "StdLibrary",
+      "HasAli": true,
+      "Span_": {
+        "File": 1,
+        "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+        "StartByte": 0,
+        "EndByte": 37,
+        "StartLine": 1,
+        "StartCol": 1
+      }
+    }
+  ],
+  "Graph": {
+    "Static": true,
+    "Name": "Probe",
+    "Body": [
+      {
+        "Async": false,
+        "Name": "Vec2",
+        "NameSpan": {
+          "File": 1,
+          "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+          "StartByte": 85,
+          "EndByte": 89,
+          "StartLine": 5,
+          "StartCol": 8
+        },
+        "Sig": {
+          "Params": [
+            {
+              "Out": false,
+              "Name": "x",
+              "NameSpan": {
+                "File": 1,
+                "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                "StartByte": 90,
+                "EndByte": 91,
+                "StartLine": 5,
+                "StartCol": 13
+              },
+              "Type": {
+                "Qualifier": "",
+                "Type": {
+                  "Kind": 2,
+                  "Name": "float",
+                  "Family": 0,
+                  "Args": null,
+                  "Func": null,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                    "StartByte": 92,
+                    "EndByte": 97,
+                    "StartLine": 5,
+                    "StartCol": 15
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                  "StartByte": 92,
+                  "EndByte": 97,
+                  "StartLine": 5,
+                  "StartCol": 15
+                }
+              },
+              "Default": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                "StartByte": 90,
+                "EndByte": 97,
+                "StartLine": 5,
+                "StartCol": 13
+              }
+            },
+            {
+              "Out": false,
+              "Name": "other",
+              "NameSpan": {
+                "File": 1,
+                "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                "StartByte": 99,
+                "EndByte": 104,
+                "StartLine": 5,
+                "StartCol": 22
+              },
+              "Type": {
+                "Qualifier": "",
+                "Type": {
+                  "Kind": 2,
+                  "Name": "Vector2",
+                  "Family": 0,
+                  "Args": null,
+                  "Func": null,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                    "StartByte": 105,
+                    "EndByte": 112,
+                    "StartLine": 5,
+                    "StartCol": 28
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                  "StartByte": 105,
+                  "EndByte": 112,
+                  "StartLine": 5,
+                  "StartCol": 28
+                }
+              },
+              "Default": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                "StartByte": 99,
+                "EndByte": 112,
+                "StartLine": 5,
+                "StartCol": 22
+              }
+            }
+          ],
+          "Result": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 2,
+              "Name": "float",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                "StartByte": 114,
+                "EndByte": 119,
+                "StartLine": 5,
+                "StartCol": 37
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+              "StartByte": 114,
+              "EndByte": 119,
+              "StartLine": 5,
+              "StartCol": 37
+            }
+          }
+        },
+        "Body": {
+          "Stmts": [
+            {
+              "Decl": {
+                "Name": "v",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                  "StartByte": 130,
+                  "EndByte": 131,
+                  "StartLine": 6,
+                  "StartCol": 9
+                },
+                "Type": null,
+                "Init": {
+                  "Head": "Vector2",
+                  "Elems": [
+                    {
+                      "Name": "x",
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                        "StartByte": 142,
+                        "EndByte": 143,
+                        "StartLine": 6,
+                        "StartCol": 21
+                      }
+                    },
+                    {
+                      "Kind": 1,
+                      "Text": "2",
+                      "Neg": false,
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                        "StartByte": 145,
+                        "EndByte": 146,
+                        "StartLine": 6,
+                        "StartCol": 24
+                      }
+                    }
+                  ],
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                    "StartByte": 134,
+                    "EndByte": 147,
+                    "StartLine": 6,
+                    "StartCol": 13
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                  "StartByte": 126,
+                  "EndByte": 147,
+                  "StartLine": 6,
+                  "StartCol": 5
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                "StartByte": 126,
+                "EndByte": 147,
+                "StartLine": 6,
+                "StartCol": 5
+              }
+            },
+            {
+              "Decl": {
+                "Name": "p",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                  "StartByte": 156,
+                  "EndByte": 157,
+                  "StartLine": 7,
+                  "StartCol": 9
+                },
+                "Type": null,
+                "Init": {
+                  "Op": 1,
+                  "Left": {
+                    "Name": "v",
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                      "StartByte": 160,
+                      "EndByte": 161,
+                      "StartLine": 7,
+                      "StartCol": 13
+                    }
+                  },
+                  "Right": {
+                    "Name": "other",
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                      "StartByte": 164,
+                      "EndByte": 169,
+                      "StartLine": 7,
+                      "StartCol": 17
+                    }
+                  },
+                  "OpSpan": {
+                    "File": 1,
+                    "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                    "StartByte": 162,
+                    "EndByte": 163,
+                    "StartLine": 7,
+                    "StartCol": 15
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                    "StartByte": 160,
+                    "EndByte": 169,
+                    "StartLine": 7,
+                    "StartCol": 13
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                  "StartByte": 152,
+                  "EndByte": 169,
+                  "StartLine": 7,
+                  "StartCol": 5
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                "StartByte": 152,
+                "EndByte": 169,
+                "StartLine": 7,
+                "StartCol": 5
+              }
+            },
+            {
+              "Decl": {
+                "Name": "q",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                  "StartByte": 178,
+                  "EndByte": 179,
+                  "StartLine": 8,
+                  "StartCol": 9
+                },
+                "Type": null,
+                "Init": {
+                  "Op": 2,
+                  "Left": {
+                    "Name": "p",
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                      "StartByte": 182,
+                      "EndByte": 183,
+                      "StartLine": 8,
+                      "StartCol": 13
+                    }
+                  },
+                  "Right": {
+                    "Name": "other",
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                      "StartByte": 186,
+                      "EndByte": 191,
+                      "StartLine": 8,
+                      "StartCol": 17
+                    }
+                  },
+                  "OpSpan": {
+                    "File": 1,
+                    "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                    "StartByte": 184,
+                    "EndByte": 185,
+                    "StartLine": 8,
+                    "StartCol": 15
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                    "StartByte": 182,
+                    "EndByte": 191,
+                    "StartLine": 8,
+                    "StartCol": 13
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                  "StartByte": 174,
+                  "EndByte": 191,
+                  "StartLine": 8,
+                  "StartCol": 5
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                "StartByte": 174,
+                "EndByte": 191,
+                "StartLine": 8,
+                "StartCol": 5
+              }
+            },
+            {
+              "Decl": {
+                "Name": "s",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                  "StartByte": 200,
+                  "EndByte": 201,
+                  "StartLine": 9,
+                  "StartCol": 9
+                },
+                "Type": null,
+                "Init": {
+                  "Op": 3,
+                  "Left": {
+                    "Name": "q",
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                      "StartByte": 204,
+                      "EndByte": 205,
+                      "StartLine": 9,
+                      "StartCol": 13
+                    }
+                  },
+                  "Right": {
+                    "Kind": 1,
+                    "Text": "2",
+                    "Neg": false,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                      "StartByte": 208,
+                      "EndByte": 209,
+                      "StartLine": 9,
+                      "StartCol": 17
+                    }
+                  },
+                  "OpSpan": {
+                    "File": 1,
+                    "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                    "StartByte": 206,
+                    "EndByte": 207,
+                    "StartLine": 9,
+                    "StartCol": 15
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                    "StartByte": 204,
+                    "EndByte": 209,
+                    "StartLine": 9,
+                    "StartCol": 13
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                  "StartByte": 196,
+                  "EndByte": 209,
+                  "StartLine": 9,
+                  "StartCol": 5
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                "StartByte": 196,
+                "EndByte": 209,
+                "StartLine": 9,
+                "StartCol": 5
+              }
+            },
+            {
+              "Value": {
+                "Op": 1,
+                "Left": {
+                  "Object": {
+                    "Name": "s",
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                      "StartByte": 221,
+                      "EndByte": 222,
+                      "StartLine": 10,
+                      "StartCol": 12
+                    }
+                  },
+                  "Name": "X",
+                  "NameSpan": {
+                    "File": 1,
+                    "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                    "StartByte": 223,
+                    "EndByte": 224,
+                    "StartLine": 10,
+                    "StartCol": 14
+                  },
+                  "DotSpan": {
+                    "File": 1,
+                    "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                    "StartByte": 222,
+                    "EndByte": 223,
+                    "StartLine": 10,
+                    "StartCol": 13
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                    "StartByte": 221,
+                    "EndByte": 224,
+                    "StartLine": 10,
+                    "StartCol": 12
+                  }
+                },
+                "Right": {
+                  "Object": {
+                    "Name": "s",
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                      "StartByte": 227,
+                      "EndByte": 228,
+                      "StartLine": 10,
+                      "StartCol": 18
+                    }
+                  },
+                  "Name": "Y",
+                  "NameSpan": {
+                    "File": 1,
+                    "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                    "StartByte": 229,
+                    "EndByte": 230,
+                    "StartLine": 10,
+                    "StartCol": 20
+                  },
+                  "DotSpan": {
+                    "File": 1,
+                    "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                    "StartByte": 228,
+                    "EndByte": 229,
+                    "StartLine": 10,
+                    "StartCol": 19
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                    "StartByte": 227,
+                    "EndByte": 230,
+                    "StartLine": 10,
+                    "StartCol": 18
+                  }
+                },
+                "OpSpan": {
+                  "File": 1,
+                  "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                  "StartByte": 225,
+                  "EndByte": 226,
+                  "StartLine": 10,
+                  "StartCol": 16
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                  "StartByte": 221,
+                  "EndByte": 230,
+                  "StartLine": 10,
+                  "StartCol": 12
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                "StartByte": 214,
+                "EndByte": 230,
+                "StartLine": 10,
+                "StartCol": 5
+              }
+            }
+          ],
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+            "StartByte": 120,
+            "EndByte": 234,
+            "StartLine": 5,
+            "StartCol": 43
+          }
+        },
+        "Decorators": null,
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+          "StartByte": 80,
+          "EndByte": 234,
+          "StartLine": 5,
+          "StartCol": 3
+        }
+      },
+      {
+        "Async": false,
+        "Name": "Vec3",
+        "NameSpan": {
+          "File": 1,
+          "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+          "StartByte": 242,
+          "EndByte": 246,
+          "StartLine": 12,
+          "StartCol": 8
+        },
+        "Sig": {
+          "Params": [
+            {
+              "Out": false,
+              "Name": "x",
+              "NameSpan": {
+                "File": 1,
+                "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                "StartByte": 247,
+                "EndByte": 248,
+                "StartLine": 12,
+                "StartCol": 13
+              },
+              "Type": {
+                "Qualifier": "",
+                "Type": {
+                  "Kind": 2,
+                  "Name": "int",
+                  "Family": 0,
+                  "Args": null,
+                  "Func": null,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                    "StartByte": 249,
+                    "EndByte": 252,
+                    "StartLine": 12,
+                    "StartCol": 15
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                  "StartByte": 249,
+                  "EndByte": 252,
+                  "StartLine": 12,
+                  "StartCol": 15
+                }
+              },
+              "Default": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                "StartByte": 247,
+                "EndByte": 252,
+                "StartLine": 12,
+                "StartCol": 13
+              }
+            },
+            {
+              "Out": false,
+              "Name": "other",
+              "NameSpan": {
+                "File": 1,
+                "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                "StartByte": 254,
+                "EndByte": 259,
+                "StartLine": 12,
+                "StartCol": 20
+              },
+              "Type": {
+                "Qualifier": "",
+                "Type": {
+                  "Kind": 2,
+                  "Name": "Vector3",
+                  "Family": 0,
+                  "Args": null,
+                  "Func": null,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                    "StartByte": 260,
+                    "EndByte": 267,
+                    "StartLine": 12,
+                    "StartCol": 26
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                  "StartByte": 260,
+                  "EndByte": 267,
+                  "StartLine": 12,
+                  "StartCol": 26
+                }
+              },
+              "Default": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                "StartByte": 254,
+                "EndByte": 267,
+                "StartLine": 12,
+                "StartCol": 20
+              }
+            }
+          ],
+          "Result": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 2,
+              "Name": "float",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                "StartByte": 269,
+                "EndByte": 274,
+                "StartLine": 12,
+                "StartCol": 35
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+              "StartByte": 269,
+              "EndByte": 274,
+              "StartLine": 12,
+              "StartCol": 35
+            }
+          }
+        },
+        "Body": {
+          "Stmts": [
+            {
+              "Decl": {
+                "Name": "v",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                  "StartByte": 285,
+                  "EndByte": 286,
+                  "StartLine": 13,
+                  "StartCol": 9
+                },
+                "Type": null,
+                "Init": {
+                  "Head": "Vector3",
+                  "Elems": [
+                    {
+                      "Name": "x",
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                        "StartByte": 297,
+                        "EndByte": 298,
+                        "StartLine": 13,
+                        "StartCol": 21
+                      }
+                    },
+                    {
+                      "Kind": 1,
+                      "Text": "0",
+                      "Neg": false,
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                        "StartByte": 300,
+                        "EndByte": 301,
+                        "StartLine": 13,
+                        "StartCol": 24
+                      }
+                    },
+                    {
+                      "Object": {
+                        "Name": "other",
+                        "Span_": {
+                          "File": 1,
+                          "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                          "StartByte": 303,
+                          "EndByte": 308,
+                          "StartLine": 13,
+                          "StartCol": 27
+                        }
+                      },
+                      "Name": "Z",
+                      "NameSpan": {
+                        "File": 1,
+                        "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                        "StartByte": 309,
+                        "EndByte": 310,
+                        "StartLine": 13,
+                        "StartCol": 33
+                      },
+                      "DotSpan": {
+                        "File": 1,
+                        "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                        "StartByte": 308,
+                        "EndByte": 309,
+                        "StartLine": 13,
+                        "StartCol": 32
+                      },
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                        "StartByte": 303,
+                        "EndByte": 310,
+                        "StartLine": 13,
+                        "StartCol": 27
+                      }
+                    }
+                  ],
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                    "StartByte": 289,
+                    "EndByte": 311,
+                    "StartLine": 13,
+                    "StartCol": 13
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                  "StartByte": 281,
+                  "EndByte": 311,
+                  "StartLine": 13,
+                  "StartCol": 5
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                "StartByte": 281,
+                "EndByte": 311,
+                "StartLine": 13,
+                "StartCol": 5
+              }
+            },
+            {
+              "Decl": {
+                "Name": "p",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                  "StartByte": 320,
+                  "EndByte": 321,
+                  "StartLine": 14,
+                  "StartCol": 9
+                },
+                "Type": null,
+                "Init": {
+                  "Op": 1,
+                  "Left": {
+                    "Name": "v",
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                      "StartByte": 324,
+                      "EndByte": 325,
+                      "StartLine": 14,
+                      "StartCol": 13
+                    }
+                  },
+                  "Right": {
+                    "Name": "other",
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                      "StartByte": 328,
+                      "EndByte": 333,
+                      "StartLine": 14,
+                      "StartCol": 17
+                    }
+                  },
+                  "OpSpan": {
+                    "File": 1,
+                    "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                    "StartByte": 326,
+                    "EndByte": 327,
+                    "StartLine": 14,
+                    "StartCol": 15
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                    "StartByte": 324,
+                    "EndByte": 333,
+                    "StartLine": 14,
+                    "StartCol": 13
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                  "StartByte": 316,
+                  "EndByte": 333,
+                  "StartLine": 14,
+                  "StartCol": 5
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                "StartByte": 316,
+                "EndByte": 333,
+                "StartLine": 14,
+                "StartCol": 5
+              }
+            },
+            {
+              "Decl": {
+                "Name": "q",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                  "StartByte": 342,
+                  "EndByte": 343,
+                  "StartLine": 15,
+                  "StartCol": 9
+                },
+                "Type": null,
+                "Init": {
+                  "Op": 2,
+                  "Left": {
+                    "Name": "p",
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                      "StartByte": 346,
+                      "EndByte": 347,
+                      "StartLine": 15,
+                      "StartCol": 13
+                    }
+                  },
+                  "Right": {
+                    "Name": "other",
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                      "StartByte": 350,
+                      "EndByte": 355,
+                      "StartLine": 15,
+                      "StartCol": 17
+                    }
+                  },
+                  "OpSpan": {
+                    "File": 1,
+                    "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                    "StartByte": 348,
+                    "EndByte": 349,
+                    "StartLine": 15,
+                    "StartCol": 15
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                    "StartByte": 346,
+                    "EndByte": 355,
+                    "StartLine": 15,
+                    "StartCol": 13
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                  "StartByte": 338,
+                  "EndByte": 355,
+                  "StartLine": 15,
+                  "StartCol": 5
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                "StartByte": 338,
+                "EndByte": 355,
+                "StartLine": 15,
+                "StartCol": 5
+              }
+            },
+            {
+              "Decl": {
+                "Name": "s",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                  "StartByte": 364,
+                  "EndByte": 365,
+                  "StartLine": 16,
+                  "StartCol": 9
+                },
+                "Type": null,
+                "Init": {
+                  "Op": 3,
+                  "Left": {
+                    "Name": "q",
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                      "StartByte": 368,
+                      "EndByte": 369,
+                      "StartLine": 16,
+                      "StartCol": 13
+                    }
+                  },
+                  "Right": {
+                    "Kind": 1,
+                    "Text": "2",
+                    "Neg": false,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                      "StartByte": 372,
+                      "EndByte": 373,
+                      "StartLine": 16,
+                      "StartCol": 17
+                    }
+                  },
+                  "OpSpan": {
+                    "File": 1,
+                    "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                    "StartByte": 370,
+                    "EndByte": 371,
+                    "StartLine": 16,
+                    "StartCol": 15
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                    "StartByte": 368,
+                    "EndByte": 373,
+                    "StartLine": 16,
+                    "StartCol": 13
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                  "StartByte": 360,
+                  "EndByte": 373,
+                  "StartLine": 16,
+                  "StartCol": 5
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                "StartByte": 360,
+                "EndByte": 373,
+                "StartLine": 16,
+                "StartCol": 5
+              }
+            },
+            {
+              "Value": {
+                "Op": 1,
+                "Left": {
+                  "Op": 1,
+                  "Left": {
+                    "Object": {
+                      "Name": "s",
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                        "StartByte": 385,
+                        "EndByte": 386,
+                        "StartLine": 17,
+                        "StartCol": 12
+                      }
+                    },
+                    "Name": "X",
+                    "NameSpan": {
+                      "File": 1,
+                      "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                      "StartByte": 387,
+                      "EndByte": 388,
+                      "StartLine": 17,
+                      "StartCol": 14
+                    },
+                    "DotSpan": {
+                      "File": 1,
+                      "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                      "StartByte": 386,
+                      "EndByte": 387,
+                      "StartLine": 17,
+                      "StartCol": 13
+                    },
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                      "StartByte": 385,
+                      "EndByte": 388,
+                      "StartLine": 17,
+                      "StartCol": 12
+                    }
+                  },
+                  "Right": {
+                    "Object": {
+                      "Name": "s",
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                        "StartByte": 391,
+                        "EndByte": 392,
+                        "StartLine": 17,
+                        "StartCol": 18
+                      }
+                    },
+                    "Name": "Y",
+                    "NameSpan": {
+                      "File": 1,
+                      "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                      "StartByte": 393,
+                      "EndByte": 394,
+                      "StartLine": 17,
+                      "StartCol": 20
+                    },
+                    "DotSpan": {
+                      "File": 1,
+                      "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                      "StartByte": 392,
+                      "EndByte": 393,
+                      "StartLine": 17,
+                      "StartCol": 19
+                    },
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                      "StartByte": 391,
+                      "EndByte": 394,
+                      "StartLine": 17,
+                      "StartCol": 18
+                    }
+                  },
+                  "OpSpan": {
+                    "File": 1,
+                    "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                    "StartByte": 389,
+                    "EndByte": 390,
+                    "StartLine": 17,
+                    "StartCol": 16
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                    "StartByte": 385,
+                    "EndByte": 394,
+                    "StartLine": 17,
+                    "StartCol": 12
+                  }
+                },
+                "Right": {
+                  "Object": {
+                    "Name": "s",
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                      "StartByte": 397,
+                      "EndByte": 398,
+                      "StartLine": 17,
+                      "StartCol": 24
+                    }
+                  },
+                  "Name": "Z",
+                  "NameSpan": {
+                    "File": 1,
+                    "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                    "StartByte": 399,
+                    "EndByte": 400,
+                    "StartLine": 17,
+                    "StartCol": 26
+                  },
+                  "DotSpan": {
+                    "File": 1,
+                    "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                    "StartByte": 398,
+                    "EndByte": 399,
+                    "StartLine": 17,
+                    "StartCol": 25
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                    "StartByte": 397,
+                    "EndByte": 400,
+                    "StartLine": 17,
+                    "StartCol": 24
+                  }
+                },
+                "OpSpan": {
+                  "File": 1,
+                  "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                  "StartByte": 395,
+                  "EndByte": 396,
+                  "StartLine": 17,
+                  "StartCol": 22
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                  "StartByte": 385,
+                  "EndByte": 400,
+                  "StartLine": 17,
+                  "StartCol": 12
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                "StartByte": 378,
+                "EndByte": 400,
+                "StartLine": 17,
+                "StartCol": 5
+              }
+            }
+          ],
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+            "StartByte": 275,
+            "EndByte": 404,
+            "StartLine": 12,
+            "StartCol": 41
+          }
+        },
+        "Decorators": null,
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+          "StartByte": 237,
+          "EndByte": 404,
+          "StartLine": 12,
+          "StartCol": 3
+        }
+      },
+      {
+        "Async": false,
+        "Name": "Neg",
+        "NameSpan": {
+          "File": 1,
+          "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+          "StartByte": 412,
+          "EndByte": 415,
+          "StartLine": 19,
+          "StartCol": 8
+        },
+        "Sig": {
+          "Params": [
+            {
+              "Out": false,
+              "Name": "a",
+              "NameSpan": {
+                "File": 1,
+                "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                "StartByte": 416,
+                "EndByte": 417,
+                "StartLine": 19,
+                "StartCol": 12
+              },
+              "Type": {
+                "Qualifier": "",
+                "Type": {
+                  "Kind": 2,
+                  "Name": "int",
+                  "Family": 0,
+                  "Args": null,
+                  "Func": null,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                    "StartByte": 418,
+                    "EndByte": 421,
+                    "StartLine": 19,
+                    "StartCol": 14
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                  "StartByte": 418,
+                  "EndByte": 421,
+                  "StartLine": 19,
+                  "StartCol": 14
+                }
+              },
+              "Default": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                "StartByte": 416,
+                "EndByte": 421,
+                "StartLine": 19,
+                "StartCol": 12
+              }
+            },
+            {
+              "Out": false,
+              "Name": "b",
+              "NameSpan": {
+                "File": 1,
+                "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                "StartByte": 423,
+                "EndByte": 424,
+                "StartLine": 19,
+                "StartCol": 19
+              },
+              "Type": {
+                "Qualifier": "",
+                "Type": {
+                  "Kind": 2,
+                  "Name": "float",
+                  "Family": 0,
+                  "Args": null,
+                  "Func": null,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                    "StartByte": 425,
+                    "EndByte": 430,
+                    "StartLine": 19,
+                    "StartCol": 21
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                  "StartByte": 425,
+                  "EndByte": 430,
+                  "StartLine": 19,
+                  "StartCol": 21
+                }
+              },
+              "Default": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                "StartByte": 423,
+                "EndByte": 430,
+                "StartLine": 19,
+                "StartCol": 19
+              }
+            }
+          ],
+          "Result": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 2,
+              "Name": "float",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                "StartByte": 432,
+                "EndByte": 437,
+                "StartLine": 19,
+                "StartCol": 28
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+              "StartByte": 432,
+              "EndByte": 437,
+              "StartLine": 19,
+              "StartCol": 28
+            }
+          }
+        },
+        "Body": {
+          "Stmts": [
+            {
+              "Decl": {
+                "Name": "x",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                  "StartByte": 448,
+                  "EndByte": 449,
+                  "StartLine": 20,
+                  "StartCol": 9
+                },
+                "Type": null,
+                "Init": {
+                  "Op": 2,
+                  "Value": {
+                    "Name": "a",
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                      "StartByte": 453,
+                      "EndByte": 454,
+                      "StartLine": 20,
+                      "StartCol": 14
+                    }
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                    "StartByte": 452,
+                    "EndByte": 454,
+                    "StartLine": 20,
+                    "StartCol": 13
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                  "StartByte": 444,
+                  "EndByte": 454,
+                  "StartLine": 20,
+                  "StartCol": 5
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                "StartByte": 444,
+                "EndByte": 454,
+                "StartLine": 20,
+                "StartCol": 5
+              }
+            },
+            {
+              "Decl": {
+                "Name": "y",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                  "StartByte": 463,
+                  "EndByte": 464,
+                  "StartLine": 21,
+                  "StartCol": 9
+                },
+                "Type": null,
+                "Init": {
+                  "Op": 2,
+                  "Value": {
+                    "Name": "b",
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                      "StartByte": 468,
+                      "EndByte": 469,
+                      "StartLine": 21,
+                      "StartCol": 14
+                    }
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                    "StartByte": 467,
+                    "EndByte": 469,
+                    "StartLine": 21,
+                    "StartCol": 13
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                  "StartByte": 459,
+                  "EndByte": 469,
+                  "StartLine": 21,
+                  "StartCol": 5
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                "StartByte": 459,
+                "EndByte": 469,
+                "StartLine": 21,
+                "StartCol": 5
+              }
+            },
+            {
+              "Value": {
+                "Op": 1,
+                "Left": {
+                  "Name": "x",
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                    "StartByte": 481,
+                    "EndByte": 482,
+                    "StartLine": 22,
+                    "StartCol": 12
+                  }
+                },
+                "Right": {
+                  "Name": "y",
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                    "StartByte": 485,
+                    "EndByte": 486,
+                    "StartLine": 22,
+                    "StartCol": 16
+                  }
+                },
+                "OpSpan": {
+                  "File": 1,
+                  "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                  "StartByte": 483,
+                  "EndByte": 484,
+                  "StartLine": 22,
+                  "StartCol": 14
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                  "StartByte": 481,
+                  "EndByte": 486,
+                  "StartLine": 22,
+                  "StartCol": 12
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                "StartByte": 474,
+                "EndByte": 486,
+                "StartLine": 22,
+                "StartCol": 5
+              }
+            }
+          ],
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+            "StartByte": 438,
+            "EndByte": 490,
+            "StartLine": 19,
+            "StartCol": 34
+          }
+        },
+        "Decorators": null,
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+          "StartByte": 407,
+          "EndByte": 490,
+          "StartLine": 19,
+          "StartCol": 3
+        }
+      },
+      {
+        "Async": false,
+        "Name": "Rotation",
+        "NameSpan": {
+          "File": 1,
+          "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+          "StartByte": 498,
+          "EndByte": 506,
+          "StartLine": 24,
+          "StartCol": 8
+        },
+        "Sig": {
+          "Params": null,
+          "Result": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 2,
+              "Name": "Quaternion",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                "StartByte": 509,
+                "EndByte": 519,
+                "StartLine": 24,
+                "StartCol": 19
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+              "StartByte": 509,
+              "EndByte": 519,
+              "StartLine": 24,
+              "StartCol": 19
+            }
+          }
+        },
+        "Body": {
+          "Stmts": [
+            {
+              "Value": {
+                "Head": "Quaternion",
+                "Elems": [
+                  {
+                    "Kind": 1,
+                    "Text": "0",
+                    "Neg": false,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                      "StartByte": 544,
+                      "EndByte": 545,
+                      "StartLine": 25,
+                      "StartCol": 23
+                    }
+                  },
+                  {
+                    "Kind": 1,
+                    "Text": "0",
+                    "Neg": false,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                      "StartByte": 547,
+                      "EndByte": 548,
+                      "StartLine": 25,
+                      "StartCol": 26
+                    }
+                  },
+                  {
+                    "Kind": 1,
+                    "Text": "0",
+                    "Neg": false,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                      "StartByte": 550,
+                      "EndByte": 551,
+                      "StartLine": 25,
+                      "StartCol": 29
+                    }
+                  },
+                  {
+                    "Kind": 1,
+                    "Text": "1",
+                    "Neg": false,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                      "StartByte": 553,
+                      "EndByte": 554,
+                      "StartLine": 25,
+                      "StartCol": 32
+                    }
+                  }
+                ],
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                  "StartByte": 533,
+                  "EndByte": 555,
+                  "StartLine": 25,
+                  "StartCol": 12
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+                "StartByte": 526,
+                "EndByte": 555,
+                "StartLine": 25,
+                "StartCol": 5
+              }
+            }
+          ],
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+            "StartByte": 520,
+            "EndByte": 559,
+            "StartLine": 24,
+            "StartCol": 30
+          }
+        },
+        "Decorators": null,
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+          "StartByte": 493,
+          "EndByte": 559,
+          "StartLine": 24,
+          "StartCol": 3
+        }
+      }
+    ],
+    "Decorators": [
+      {
+        "Kind": 1,
+        "Name": "platform_server",
+        "Type": null,
+        "Types": null,
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+          "StartByte": 39,
+          "EndByte": 56,
+          "StartLine": 3,
+          "StartCol": 1
+        }
+      }
+    ],
+    "Span_": {
+      "File": 1,
+      "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+      "StartByte": 39,
+      "EndByte": 561,
+      "StartLine": 3,
+      "StartCol": 1
+    }
+  },
+  "HeaderDecls": null,
+  "Span_": {
+    "File": 1,
+    "Path": "corpus/vectorexpr/Assets/Probe.fcg",
+    "StartByte": 0,
+    "EndByte": 562,
+    "StartLine": 1,
+    "StartCol": 1
+  }
+}

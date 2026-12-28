@@ -1,0 +1,2359 @@
+{
+  "Path": "corpus/graphbody/Assets/Probe.fcg",
+  "FileID": 1,
+  "Kind": 1,
+  "Imports": [
+    {
+      "Lib": true,
+      "Name": "",
+      "Path": "\"StdLibrary.fcc\"",
+      "Alias": "Core",
+      "HasAli": true,
+      "Span_": {
+        "File": 1,
+        "Path": "corpus/graphbody/Assets/Probe.fcg",
+        "StartByte": 0,
+        "EndByte": 31,
+        "StartLine": 1,
+        "StartCol": 1
+      }
+    },
+    {
+      "Lib": true,
+      "Name": "",
+      "Path": "\"Hud.fcc\"",
+      "Alias": "Hud",
+      "HasAli": true,
+      "Span_": {
+        "File": 1,
+        "Path": "corpus/graphbody/Assets/Probe.fcg",
+        "StartByte": 32,
+        "EndByte": 55,
+        "StartLine": 2,
+        "StartCol": 1
+      }
+    },
+    {
+      "Lib": true,
+      "Name": "",
+      "Path": "\"EditorGenLib.fcc\"",
+      "Alias": "Generated",
+      "HasAli": true,
+      "Span_": {
+        "File": 1,
+        "Path": "corpus/graphbody/Assets/Probe.fcg",
+        "StartByte": 56,
+        "EndByte": 94,
+        "StartLine": 3,
+        "StartCol": 1
+      }
+    }
+  ],
+  "Graph": {
+    "Static": true,
+    "Name": "Probe",
+    "Body": [
+      {
+        "Name": "StartIndex",
+        "NameSpan": {
+          "File": 1,
+          "Path": "corpus/graphbody/Assets/Probe.fcg",
+          "StartByte": 119,
+          "EndByte": 129,
+          "StartLine": 6,
+          "StartCol": 3
+        },
+        "Type": null,
+        "Init": {
+          "Kind": 1,
+          "Text": "0",
+          "Neg": false,
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/graphbody/Assets/Probe.fcg",
+            "StartByte": 132,
+            "EndByte": 133,
+            "StartLine": 6,
+            "StartCol": 16
+          }
+        },
+        "Decorators": null,
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/graphbody/Assets/Probe.fcg",
+          "StartByte": 119,
+          "EndByte": 133,
+          "StartLine": 6,
+          "StartCol": 3
+        }
+      },
+      {
+        "Async": false,
+        "Name": "Parent",
+        "NameSpan": {
+          "File": 1,
+          "Path": "corpus/graphbody/Assets/Probe.fcg",
+          "StartByte": 142,
+          "EndByte": 148,
+          "StartLine": 8,
+          "StartCol": 8
+        },
+        "Sig": {
+          "Params": [
+            {
+              "Out": false,
+              "Name": "target",
+              "NameSpan": {
+                "File": 1,
+                "Path": "corpus/graphbody/Assets/Probe.fcg",
+                "StartByte": 149,
+                "EndByte": 155,
+                "StartLine": 8,
+                "StartCol": 15
+              },
+              "Type": {
+                "Qualifier": "",
+                "Type": {
+                  "Kind": 3,
+                  "Name": "entity",
+                  "Family": 3,
+                  "Args": [
+                    {
+                      "Qualifier": "",
+                      "Type": {
+                        "Kind": 1,
+                        "Name": "UIWidget",
+                        "Family": 0,
+                        "Args": null,
+                        "Func": null,
+                        "Span_": {
+                          "File": 1,
+                          "Path": "corpus/graphbody/Assets/Probe.fcg",
+                          "StartByte": 163,
+                          "EndByte": 171,
+                          "StartLine": 8,
+                          "StartCol": 29
+                        }
+                      },
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/graphbody/Assets/Probe.fcg",
+                        "StartByte": 163,
+                        "EndByte": 171,
+                        "StartLine": 8,
+                        "StartCol": 29
+                      }
+                    }
+                  ],
+                  "Func": null,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/graphbody/Assets/Probe.fcg",
+                    "StartByte": 156,
+                    "EndByte": 172,
+                    "StartLine": 8,
+                    "StartCol": 22
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/graphbody/Assets/Probe.fcg",
+                  "StartByte": 156,
+                  "EndByte": 172,
+                  "StartLine": 8,
+                  "StartCol": 22
+                }
+              },
+              "Default": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/graphbody/Assets/Probe.fcg",
+                "StartByte": 149,
+                "EndByte": 172,
+                "StartLine": 8,
+                "StartCol": 15
+              }
+            }
+          ],
+          "Result": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 3,
+              "Name": "entity",
+              "Family": 3,
+              "Args": [
+                {
+                  "Qualifier": "",
+                  "Type": {
+                    "Kind": 1,
+                    "Name": "Entity",
+                    "Family": 0,
+                    "Args": null,
+                    "Func": null,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/graphbody/Assets/Probe.fcg",
+                      "StartByte": 181,
+                      "EndByte": 187,
+                      "StartLine": 8,
+                      "StartCol": 47
+                    }
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/graphbody/Assets/Probe.fcg",
+                    "StartByte": 181,
+                    "EndByte": 187,
+                    "StartLine": 8,
+                    "StartCol": 47
+                  }
+                }
+              ],
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/graphbody/Assets/Probe.fcg",
+                "StartByte": 174,
+                "EndByte": 188,
+                "StartLine": 8,
+                "StartCol": 40
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/graphbody/Assets/Probe.fcg",
+              "StartByte": 174,
+              "EndByte": 188,
+              "StartLine": 8,
+              "StartCol": 40
+            }
+          }
+        },
+        "Body": {
+          "Stmts": [
+            {
+              "Value": {
+                "Callee": {
+                  "Name": "GetParent",
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/graphbody/Assets/Probe.fcg",
+                    "StartByte": 202,
+                    "EndByte": 211,
+                    "StartLine": 9,
+                    "StartCol": 12
+                  }
+                },
+                "Args": [
+                  {
+                    "Name": "target",
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/graphbody/Assets/Probe.fcg",
+                      "StartByte": 212,
+                      "EndByte": 218,
+                      "StartLine": 9,
+                      "StartCol": 22
+                    }
+                  }
+                ],
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/graphbody/Assets/Probe.fcg",
+                  "StartByte": 202,
+                  "EndByte": 219,
+                  "StartLine": 9,
+                  "StartCol": 12
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/graphbody/Assets/Probe.fcg",
+                "StartByte": 195,
+                "EndByte": 219,
+                "StartLine": 9,
+                "StartCol": 5
+              }
+            }
+          ],
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/graphbody/Assets/Probe.fcg",
+            "StartByte": 189,
+            "EndByte": 223,
+            "StartLine": 8,
+            "StartCol": 55
+          }
+        },
+        "Decorators": null,
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/graphbody/Assets/Probe.fcg",
+          "StartByte": 137,
+          "EndByte": 223,
+          "StartLine": 8,
+          "StartCol": 3
+        }
+      },
+      {
+        "Async": false,
+        "Name": "Count",
+        "NameSpan": {
+          "File": 1,
+          "Path": "corpus/graphbody/Assets/Probe.fcg",
+          "StartByte": 232,
+          "EndByte": 237,
+          "StartLine": 12,
+          "StartCol": 8
+        },
+        "Sig": {
+          "Params": [
+            {
+              "Out": false,
+              "Name": "target",
+              "NameSpan": {
+                "File": 1,
+                "Path": "corpus/graphbody/Assets/Probe.fcg",
+                "StartByte": 238,
+                "EndByte": 244,
+                "StartLine": 12,
+                "StartCol": 14
+              },
+              "Type": {
+                "Qualifier": "",
+                "Type": {
+                  "Kind": 3,
+                  "Name": "entity",
+                  "Family": 3,
+                  "Args": [
+                    {
+                      "Qualifier": "",
+                      "Type": {
+                        "Kind": 1,
+                        "Name": "UIWidget",
+                        "Family": 0,
+                        "Args": null,
+                        "Func": null,
+                        "Span_": {
+                          "File": 1,
+                          "Path": "corpus/graphbody/Assets/Probe.fcg",
+                          "StartByte": 252,
+                          "EndByte": 260,
+                          "StartLine": 12,
+                          "StartCol": 28
+                        }
+                      },
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/graphbody/Assets/Probe.fcg",
+                        "StartByte": 252,
+                        "EndByte": 260,
+                        "StartLine": 12,
+                        "StartCol": 28
+                      }
+                    }
+                  ],
+                  "Func": null,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/graphbody/Assets/Probe.fcg",
+                    "StartByte": 245,
+                    "EndByte": 261,
+                    "StartLine": 12,
+                    "StartCol": 21
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/graphbody/Assets/Probe.fcg",
+                  "StartByte": 245,
+                  "EndByte": 261,
+                  "StartLine": 12,
+                  "StartCol": 21
+                }
+              },
+              "Default": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/graphbody/Assets/Probe.fcg",
+                "StartByte": 238,
+                "EndByte": 261,
+                "StartLine": 12,
+                "StartCol": 14
+              }
+            },
+            {
+              "Out": false,
+              "Name": "stop",
+              "NameSpan": {
+                "File": 1,
+                "Path": "corpus/graphbody/Assets/Probe.fcg",
+                "StartByte": 263,
+                "EndByte": 267,
+                "StartLine": 12,
+                "StartCol": 39
+              },
+              "Type": {
+                "Qualifier": "",
+                "Type": {
+                  "Kind": 2,
+                  "Name": "int",
+                  "Family": 0,
+                  "Args": null,
+                  "Func": null,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/graphbody/Assets/Probe.fcg",
+                    "StartByte": 268,
+                    "EndByte": 271,
+                    "StartLine": 12,
+                    "StartCol": 44
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/graphbody/Assets/Probe.fcg",
+                  "StartByte": 268,
+                  "EndByte": 271,
+                  "StartLine": 12,
+                  "StartCol": 44
+                }
+              },
+              "Default": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/graphbody/Assets/Probe.fcg",
+                "StartByte": 263,
+                "EndByte": 271,
+                "StartLine": 12,
+                "StartCol": 39
+              }
+            }
+          ],
+          "Result": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 2,
+              "Name": "int",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/graphbody/Assets/Probe.fcg",
+                "StartByte": 273,
+                "EndByte": 276,
+                "StartLine": 12,
+                "StartCol": 49
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/graphbody/Assets/Probe.fcg",
+              "StartByte": 273,
+              "EndByte": 276,
+              "StartLine": 12,
+              "StartCol": 49
+            }
+          }
+        },
+        "Body": {
+          "Stmts": [
+            {
+              "Decl": {
+                "Name": "count",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "corpus/graphbody/Assets/Probe.fcg",
+                  "StartByte": 287,
+                  "EndByte": 292,
+                  "StartLine": 13,
+                  "StartCol": 9
+                },
+                "Type": {
+                  "Qualifier": "",
+                  "Type": {
+                    "Kind": 2,
+                    "Name": "int",
+                    "Family": 0,
+                    "Args": null,
+                    "Func": null,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/graphbody/Assets/Probe.fcg",
+                      "StartByte": 293,
+                      "EndByte": 296,
+                      "StartLine": 13,
+                      "StartCol": 15
+                    }
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/graphbody/Assets/Probe.fcg",
+                    "StartByte": 293,
+                    "EndByte": 296,
+                    "StartLine": 13,
+                    "StartCol": 15
+                  }
+                },
+                "Init": null,
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/graphbody/Assets/Probe.fcg",
+                  "StartByte": 283,
+                  "EndByte": 296,
+                  "StartLine": 13,
+                  "StartCol": 5
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/graphbody/Assets/Probe.fcg",
+                "StartByte": 283,
+                "EndByte": 296,
+                "StartLine": 13,
+                "StartCol": 5
+              }
+            },
+            {
+              "Decl": {
+                "Name": "children",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "corpus/graphbody/Assets/Probe.fcg",
+                  "StartByte": 305,
+                  "EndByte": 313,
+                  "StartLine": 14,
+                  "StartCol": 9
+                },
+                "Type": null,
+                "Init": {
+                  "Callee": {
+                    "Name": "GetChildren",
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/graphbody/Assets/Probe.fcg",
+                      "StartByte": 316,
+                      "EndByte": 327,
+                      "StartLine": 14,
+                      "StartCol": 20
+                    }
+                  },
+                  "Args": [
+                    {
+                      "Name": "target",
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/graphbody/Assets/Probe.fcg",
+                        "StartByte": 328,
+                        "EndByte": 334,
+                        "StartLine": 14,
+                        "StartCol": 32
+                      }
+                    }
+                  ],
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/graphbody/Assets/Probe.fcg",
+                    "StartByte": 316,
+                    "EndByte": 335,
+                    "StartLine": 14,
+                    "StartCol": 20
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/graphbody/Assets/Probe.fcg",
+                  "StartByte": 301,
+                  "EndByte": 335,
+                  "StartLine": 14,
+                  "StartCol": 5
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/graphbody/Assets/Probe.fcg",
+                "StartByte": 301,
+                "EndByte": 335,
+                "StartLine": 14,
+                "StartCol": 5
+              }
+            },
+            {
+              "Paren": false,
+              "Range": null,
+              "Clause": {
+                "Var": "i",
+                "VarSpan": {
+                  "File": 1,
+                  "Path": "corpus/graphbody/Assets/Probe.fcg",
+                  "StartByte": 344,
+                  "EndByte": 345,
+                  "StartLine": 15,
+                  "StartCol": 9
+                },
+                "Start": {
+                  "Name": "StartIndex",
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/graphbody/Assets/Probe.fcg",
+                    "StartByte": 348,
+                    "EndByte": 358,
+                    "StartLine": 15,
+                    "StartCol": 13
+                  }
+                },
+                "End": {
+                  "Name": "stop",
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/graphbody/Assets/Probe.fcg",
+                    "StartByte": 360,
+                    "EndByte": 364,
+                    "StartLine": 15,
+                    "StartCol": 25
+                  }
+                },
+                "Step": {
+                  "Kind": 1,
+                  "Text": "1",
+                  "Neg": false,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/graphbody/Assets/Probe.fcg",
+                    "StartByte": 366,
+                    "EndByte": 367,
+                    "StartLine": 15,
+                    "StartCol": 31
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/graphbody/Assets/Probe.fcg",
+                  "StartByte": 344,
+                  "EndByte": 367,
+                  "StartLine": 15,
+                  "StartCol": 9
+                }
+              },
+              "Body": {
+                "Stmts": [
+                  {
+                    "Decl": {
+                      "Name": "child",
+                      "NameSpan": {
+                        "File": 1,
+                        "Path": "corpus/graphbody/Assets/Probe.fcg",
+                        "StartByte": 380,
+                        "EndByte": 385,
+                        "StartLine": 16,
+                        "StartCol": 11
+                      },
+                      "Type": null,
+                      "Init": {
+                        "Object": {
+                          "Name": "children",
+                          "Span_": {
+                            "File": 1,
+                            "Path": "corpus/graphbody/Assets/Probe.fcg",
+                            "StartByte": 388,
+                            "EndByte": 396,
+                            "StartLine": 16,
+                            "StartCol": 19
+                          }
+                        },
+                        "Index": {
+                          "Name": "i",
+                          "Span_": {
+                            "File": 1,
+                            "Path": "corpus/graphbody/Assets/Probe.fcg",
+                            "StartByte": 397,
+                            "EndByte": 398,
+                            "StartLine": 16,
+                            "StartCol": 28
+                          }
+                        },
+                        "BracketSpan": {
+                          "File": 1,
+                          "Path": "corpus/graphbody/Assets/Probe.fcg",
+                          "StartByte": 396,
+                          "EndByte": 397,
+                          "StartLine": 16,
+                          "StartCol": 27
+                        },
+                        "Span_": {
+                          "File": 1,
+                          "Path": "corpus/graphbody/Assets/Probe.fcg",
+                          "StartByte": 388,
+                          "EndByte": 399,
+                          "StartLine": 16,
+                          "StartCol": 19
+                        }
+                      },
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/graphbody/Assets/Probe.fcg",
+                        "StartByte": 376,
+                        "EndByte": 399,
+                        "StartLine": 16,
+                        "StartCol": 7
+                      }
+                    },
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/graphbody/Assets/Probe.fcg",
+                      "StartByte": 376,
+                      "EndByte": 399,
+                      "StartLine": 16,
+                      "StartCol": 7
+                    }
+                  },
+                  {
+                    "Cond": {
+                      "Callee": {
+                        "Name": "HasComponent",
+                        "Span_": {
+                          "File": 1,
+                          "Path": "corpus/graphbody/Assets/Probe.fcg",
+                          "StartByte": 409,
+                          "EndByte": 421,
+                          "StartLine": 17,
+                          "StartCol": 10
+                        }
+                      },
+                      "Args": [
+                        {
+                          "Name": "child",
+                          "Span_": {
+                            "File": 1,
+                            "Path": "corpus/graphbody/Assets/Probe.fcg",
+                            "StartByte": 422,
+                            "EndByte": 427,
+                            "StartLine": 17,
+                            "StartCol": 23
+                          }
+                        },
+                        {
+                          "Type": {
+                            "Qualifier": "",
+                            "Type": {
+                              "Kind": 1,
+                              "Name": "Collider",
+                              "Family": 0,
+                              "Args": null,
+                              "Func": null,
+                              "Span_": {
+                                "File": 1,
+                                "Path": "corpus/graphbody/Assets/Probe.fcg",
+                                "StartByte": 436,
+                                "EndByte": 444,
+                                "StartLine": 17,
+                                "StartCol": 37
+                              }
+                            },
+                            "Span_": {
+                              "File": 1,
+                              "Path": "corpus/graphbody/Assets/Probe.fcg",
+                              "StartByte": 436,
+                              "EndByte": 444,
+                              "StartLine": 17,
+                              "StartCol": 37
+                            }
+                          },
+                          "Span_": {
+                            "File": 1,
+                            "Path": "corpus/graphbody/Assets/Probe.fcg",
+                            "StartByte": 429,
+                            "EndByte": 445,
+                            "StartLine": 17,
+                            "StartCol": 30
+                          }
+                        }
+                      ],
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/graphbody/Assets/Probe.fcg",
+                        "StartByte": 409,
+                        "EndByte": 446,
+                        "StartLine": 17,
+                        "StartCol": 10
+                      }
+                    },
+                    "Then": {
+                      "Stmts": [
+                        {
+                          "Op": 2,
+                          "Target": {
+                            "Name": "count",
+                            "Span_": {
+                              "File": 1,
+                              "Path": "corpus/graphbody/Assets/Probe.fcg",
+                              "StartByte": 457,
+                              "EndByte": 462,
+                              "StartLine": 18,
+                              "StartCol": 9
+                            }
+                          },
+                          "Value": {
+                            "Object": {
+                              "Object": {
+                                "Name": "child",
+                                "Span_": {
+                                  "File": 1,
+                                  "Path": "corpus/graphbody/Assets/Probe.fcg",
+                                  "StartByte": 466,
+                                  "EndByte": 471,
+                                  "StartLine": 18,
+                                  "StartCol": 18
+                                }
+                              },
+                              "Args": [
+                                {
+                                  "Qualifier": "",
+                                  "Type": {
+                                    "Kind": 1,
+                                    "Name": "Collider",
+                                    "Family": 0,
+                                    "Args": null,
+                                    "Func": null,
+                                    "Span_": {
+                                      "File": 1,
+                                      "Path": "corpus/graphbody/Assets/Probe.fcg",
+                                      "StartByte": 472,
+                                      "EndByte": 480,
+                                      "StartLine": 18,
+                                      "StartCol": 24
+                                    }
+                                  },
+                                  "Span_": {
+                                    "File": 1,
+                                    "Path": "corpus/graphbody/Assets/Probe.fcg",
+                                    "StartByte": 472,
+                                    "EndByte": 480,
+                                    "StartLine": 18,
+                                    "StartCol": 24
+                                  }
+                                }
+                              ],
+                              "Span_": {
+                                "File": 1,
+                                "Path": "corpus/graphbody/Assets/Probe.fcg",
+                                "StartByte": 466,
+                                "EndByte": 481,
+                                "StartLine": 18,
+                                "StartCol": 18
+                              }
+                            },
+                            "Name": "Arg0",
+                            "NameSpan": {
+                              "File": 1,
+                              "Path": "corpus/graphbody/Assets/Probe.fcg",
+                              "StartByte": 482,
+                              "EndByte": 486,
+                              "StartLine": 18,
+                              "StartCol": 34
+                            },
+                            "DotSpan": {
+                              "File": 1,
+                              "Path": "corpus/graphbody/Assets/Probe.fcg",
+                              "StartByte": 481,
+                              "EndByte": 482,
+                              "StartLine": 18,
+                              "StartCol": 33
+                            },
+                            "Span_": {
+                              "File": 1,
+                              "Path": "corpus/graphbody/Assets/Probe.fcg",
+                              "StartByte": 466,
+                              "EndByte": 486,
+                              "StartLine": 18,
+                              "StartCol": 18
+                            }
+                          },
+                          "Span_": {
+                            "File": 1,
+                            "Path": "corpus/graphbody/Assets/Probe.fcg",
+                            "StartByte": 457,
+                            "EndByte": 486,
+                            "StartLine": 18,
+                            "StartCol": 9
+                          }
+                        }
+                      ],
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/graphbody/Assets/Probe.fcg",
+                        "StartByte": 447,
+                        "EndByte": 494,
+                        "StartLine": 17,
+                        "StartCol": 48
+                      }
+                    },
+                    "Else": null,
+                    "ElseSpan": {
+                      "File": 0,
+                      "Path": "",
+                      "StartByte": 0,
+                      "EndByte": 0,
+                      "StartLine": 0,
+                      "StartCol": 0
+                    },
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/graphbody/Assets/Probe.fcg",
+                      "StartByte": 406,
+                      "EndByte": 494,
+                      "StartLine": 17,
+                      "StartCol": 7
+                    }
+                  }
+                ],
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/graphbody/Assets/Probe.fcg",
+                  "StartByte": 368,
+                  "EndByte": 500,
+                  "StartLine": 15,
+                  "StartCol": 33
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/graphbody/Assets/Probe.fcg",
+                "StartByte": 340,
+                "EndByte": 500,
+                "StartLine": 15,
+                "StartCol": 5
+              }
+            },
+            {
+              "Value": {
+                "Name": "count",
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/graphbody/Assets/Probe.fcg",
+                  "StartByte": 512,
+                  "EndByte": 517,
+                  "StartLine": 21,
+                  "StartCol": 12
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/graphbody/Assets/Probe.fcg",
+                "StartByte": 505,
+                "EndByte": 517,
+                "StartLine": 21,
+                "StartCol": 5
+              }
+            }
+          ],
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/graphbody/Assets/Probe.fcg",
+            "StartByte": 277,
+            "EndByte": 521,
+            "StartLine": 12,
+            "StartCol": 53
+          }
+        },
+        "Decorators": null,
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/graphbody/Assets/Probe.fcg",
+          "StartByte": 227,
+          "EndByte": 521,
+          "StartLine": 12,
+          "StartCol": 3
+        }
+      },
+      {
+        "Async": false,
+        "Name": "Join",
+        "NameSpan": {
+          "File": 1,
+          "Path": "corpus/graphbody/Assets/Probe.fcg",
+          "StartByte": 530,
+          "EndByte": 534,
+          "StartLine": 24,
+          "StartCol": 8
+        },
+        "Sig": {
+          "Params": [
+            {
+              "Out": false,
+              "Name": "prefix",
+              "NameSpan": {
+                "File": 1,
+                "Path": "corpus/graphbody/Assets/Probe.fcg",
+                "StartByte": 535,
+                "EndByte": 541,
+                "StartLine": 24,
+                "StartCol": 13
+              },
+              "Type": {
+                "Qualifier": "",
+                "Type": {
+                  "Kind": 2,
+                  "Name": "string",
+                  "Family": 0,
+                  "Args": null,
+                  "Func": null,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/graphbody/Assets/Probe.fcg",
+                    "StartByte": 542,
+                    "EndByte": 548,
+                    "StartLine": 24,
+                    "StartCol": 20
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/graphbody/Assets/Probe.fcg",
+                  "StartByte": 542,
+                  "EndByte": 548,
+                  "StartLine": 24,
+                  "StartCol": 20
+                }
+              },
+              "Default": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/graphbody/Assets/Probe.fcg",
+                "StartByte": 535,
+                "EndByte": 548,
+                "StartLine": 24,
+                "StartCol": 13
+              }
+            },
+            {
+              "Out": false,
+              "Name": "target",
+              "NameSpan": {
+                "File": 1,
+                "Path": "corpus/graphbody/Assets/Probe.fcg",
+                "StartByte": 550,
+                "EndByte": 556,
+                "StartLine": 24,
+                "StartCol": 28
+              },
+              "Type": {
+                "Qualifier": "",
+                "Type": {
+                  "Kind": 1,
+                  "Name": "entity",
+                  "Family": 0,
+                  "Args": null,
+                  "Func": null,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/graphbody/Assets/Probe.fcg",
+                    "StartByte": 557,
+                    "EndByte": 563,
+                    "StartLine": 24,
+                    "StartCol": 35
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/graphbody/Assets/Probe.fcg",
+                  "StartByte": 557,
+                  "EndByte": 563,
+                  "StartLine": 24,
+                  "StartCol": 35
+                }
+              },
+              "Default": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/graphbody/Assets/Probe.fcg",
+                "StartByte": 550,
+                "EndByte": 563,
+                "StartLine": 24,
+                "StartCol": 28
+              }
+            },
+            {
+              "Out": false,
+              "Name": "count",
+              "NameSpan": {
+                "File": 1,
+                "Path": "corpus/graphbody/Assets/Probe.fcg",
+                "StartByte": 565,
+                "EndByte": 570,
+                "StartLine": 24,
+                "StartCol": 43
+              },
+              "Type": {
+                "Qualifier": "",
+                "Type": {
+                  "Kind": 2,
+                  "Name": "int",
+                  "Family": 0,
+                  "Args": null,
+                  "Func": null,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/graphbody/Assets/Probe.fcg",
+                    "StartByte": 571,
+                    "EndByte": 574,
+                    "StartLine": 24,
+                    "StartCol": 49
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/graphbody/Assets/Probe.fcg",
+                  "StartByte": 571,
+                  "EndByte": 574,
+                  "StartLine": 24,
+                  "StartCol": 49
+                }
+              },
+              "Default": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/graphbody/Assets/Probe.fcg",
+                "StartByte": 565,
+                "EndByte": 574,
+                "StartLine": 24,
+                "StartCol": 43
+              }
+            }
+          ],
+          "Result": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 2,
+              "Name": "string",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/graphbody/Assets/Probe.fcg",
+                "StartByte": 576,
+                "EndByte": 582,
+                "StartLine": 24,
+                "StartCol": 54
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/graphbody/Assets/Probe.fcg",
+              "StartByte": 576,
+              "EndByte": 582,
+              "StartLine": 24,
+              "StartCol": 54
+            }
+          }
+        },
+        "Body": {
+          "Stmts": [
+            {
+              "Decl": {
+                "Name": "unused",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "corpus/graphbody/Assets/Probe.fcg",
+                  "StartByte": 593,
+                  "EndByte": 599,
+                  "StartLine": 25,
+                  "StartCol": 9
+                },
+                "Type": {
+                  "Qualifier": "",
+                  "Type": {
+                    "Kind": 2,
+                    "Name": "float",
+                    "Family": 0,
+                    "Args": null,
+                    "Func": null,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/graphbody/Assets/Probe.fcg",
+                      "StartByte": 600,
+                      "EndByte": 605,
+                      "StartLine": 25,
+                      "StartCol": 16
+                    }
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/graphbody/Assets/Probe.fcg",
+                    "StartByte": 600,
+                    "EndByte": 605,
+                    "StartLine": 25,
+                    "StartCol": 16
+                  }
+                },
+                "Init": null,
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/graphbody/Assets/Probe.fcg",
+                  "StartByte": 589,
+                  "EndByte": 605,
+                  "StartLine": 25,
+                  "StartCol": 5
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/graphbody/Assets/Probe.fcg",
+                "StartByte": 589,
+                "EndByte": 605,
+                "StartLine": 25,
+                "StartCol": 5
+              }
+            },
+            {
+              "Decl": {
+                "Name": "v",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "corpus/graphbody/Assets/Probe.fcg",
+                  "StartByte": 614,
+                  "EndByte": 615,
+                  "StartLine": 26,
+                  "StartCol": 9
+                },
+                "Type": {
+                  "Qualifier": "",
+                  "Type": {
+                    "Kind": 2,
+                    "Name": "Vector3",
+                    "Family": 0,
+                    "Args": null,
+                    "Func": null,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/graphbody/Assets/Probe.fcg",
+                      "StartByte": 616,
+                      "EndByte": 623,
+                      "StartLine": 26,
+                      "StartCol": 11
+                    }
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/graphbody/Assets/Probe.fcg",
+                    "StartByte": 616,
+                    "EndByte": 623,
+                    "StartLine": 26,
+                    "StartCol": 11
+                  }
+                },
+                "Init": null,
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/graphbody/Assets/Probe.fcg",
+                  "StartByte": 610,
+                  "EndByte": 623,
+                  "StartLine": 26,
+                  "StartCol": 5
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/graphbody/Assets/Probe.fcg",
+                "StartByte": 610,
+                "EndByte": 623,
+                "StartLine": 26,
+                "StartCol": 5
+              }
+            },
+            {
+              "Decl": {
+                "Name": "o",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "corpus/graphbody/Assets/Probe.fcg",
+                  "StartByte": 632,
+                  "EndByte": 633,
+                  "StartLine": 27,
+                  "StartCol": 9
+                },
+                "Type": {
+                  "Qualifier": "",
+                  "Type": {
+                    "Kind": 2,
+                    "Name": "object",
+                    "Family": 0,
+                    "Args": null,
+                    "Func": null,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/graphbody/Assets/Probe.fcg",
+                      "StartByte": 634,
+                      "EndByte": 640,
+                      "StartLine": 27,
+                      "StartCol": 11
+                    }
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/graphbody/Assets/Probe.fcg",
+                    "StartByte": 634,
+                    "EndByte": 640,
+                    "StartLine": 27,
+                    "StartCol": 11
+                  }
+                },
+                "Init": {
+                  "Name": "target",
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/graphbody/Assets/Probe.fcg",
+                    "StartByte": 643,
+                    "EndByte": 649,
+                    "StartLine": 27,
+                    "StartCol": 20
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/graphbody/Assets/Probe.fcg",
+                  "StartByte": 628,
+                  "EndByte": 649,
+                  "StartLine": 27,
+                  "StartCol": 5
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/graphbody/Assets/Probe.fcg",
+                "StartByte": 628,
+                "EndByte": 649,
+                "StartLine": 27,
+                "StartCol": 5
+              }
+            },
+            {
+              "Decl": {
+                "Name": "entityCopy",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "corpus/graphbody/Assets/Probe.fcg",
+                  "StartByte": 658,
+                  "EndByte": 668,
+                  "StartLine": 28,
+                  "StartCol": 9
+                },
+                "Type": {
+                  "Qualifier": "",
+                  "Type": {
+                    "Kind": 3,
+                    "Name": "entity",
+                    "Family": 3,
+                    "Args": [
+                      {
+                        "Qualifier": "",
+                        "Type": {
+                          "Kind": 1,
+                          "Name": "Entity",
+                          "Family": 0,
+                          "Args": null,
+                          "Func": null,
+                          "Span_": {
+                            "File": 1,
+                            "Path": "corpus/graphbody/Assets/Probe.fcg",
+                            "StartByte": 676,
+                            "EndByte": 682,
+                            "StartLine": 28,
+                            "StartCol": 27
+                          }
+                        },
+                        "Span_": {
+                          "File": 1,
+                          "Path": "corpus/graphbody/Assets/Probe.fcg",
+                          "StartByte": 676,
+                          "EndByte": 682,
+                          "StartLine": 28,
+                          "StartCol": 27
+                        }
+                      }
+                    ],
+                    "Func": null,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/graphbody/Assets/Probe.fcg",
+                      "StartByte": 669,
+                      "EndByte": 683,
+                      "StartLine": 28,
+                      "StartCol": 20
+                    }
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/graphbody/Assets/Probe.fcg",
+                    "StartByte": 669,
+                    "EndByte": 683,
+                    "StartLine": 28,
+                    "StartCol": 20
+                  }
+                },
+                "Init": {
+                  "Value": {
+                    "Name": "o",
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/graphbody/Assets/Probe.fcg",
+                      "StartByte": 686,
+                      "EndByte": 687,
+                      "StartLine": 28,
+                      "StartCol": 37
+                    }
+                  },
+                  "Type": {
+                    "Qualifier": "",
+                    "Type": {
+                      "Kind": 3,
+                      "Name": "entity",
+                      "Family": 3,
+                      "Args": [
+                        {
+                          "Qualifier": "",
+                          "Type": {
+                            "Kind": 1,
+                            "Name": "Entity",
+                            "Family": 0,
+                            "Args": null,
+                            "Func": null,
+                            "Span_": {
+                              "File": 1,
+                              "Path": "corpus/graphbody/Assets/Probe.fcg",
+                              "StartByte": 698,
+                              "EndByte": 704,
+                              "StartLine": 28,
+                              "StartCol": 49
+                            }
+                          },
+                          "Span_": {
+                            "File": 1,
+                            "Path": "corpus/graphbody/Assets/Probe.fcg",
+                            "StartByte": 698,
+                            "EndByte": 704,
+                            "StartLine": 28,
+                            "StartCol": 49
+                          }
+                        }
+                      ],
+                      "Func": null,
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/graphbody/Assets/Probe.fcg",
+                        "StartByte": 691,
+                        "EndByte": 705,
+                        "StartLine": 28,
+                        "StartCol": 42
+                      }
+                    },
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/graphbody/Assets/Probe.fcg",
+                      "StartByte": 691,
+                      "EndByte": 705,
+                      "StartLine": 28,
+                      "StartCol": 42
+                    }
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/graphbody/Assets/Probe.fcg",
+                    "StartByte": 686,
+                    "EndByte": 705,
+                    "StartLine": 28,
+                    "StartCol": 37
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/graphbody/Assets/Probe.fcg",
+                  "StartByte": 654,
+                  "EndByte": 705,
+                  "StartLine": 28,
+                  "StartCol": 5
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/graphbody/Assets/Probe.fcg",
+                "StartByte": 654,
+                "EndByte": 705,
+                "StartLine": 28,
+                "StartCol": 5
+              }
+            },
+            {
+              "Value": {
+                "Op": 1,
+                "Left": {
+                  "Op": 1,
+                  "Left": {
+                    "Name": "prefix",
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/graphbody/Assets/Probe.fcg",
+                      "StartByte": 717,
+                      "EndByte": 723,
+                      "StartLine": 29,
+                      "StartCol": 12
+                    }
+                  },
+                  "Right": {
+                    "Name": "count",
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/graphbody/Assets/Probe.fcg",
+                      "StartByte": 726,
+                      "EndByte": 731,
+                      "StartLine": 29,
+                      "StartCol": 21
+                    }
+                  },
+                  "OpSpan": {
+                    "File": 1,
+                    "Path": "corpus/graphbody/Assets/Probe.fcg",
+                    "StartByte": 724,
+                    "EndByte": 725,
+                    "StartLine": 29,
+                    "StartCol": 19
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/graphbody/Assets/Probe.fcg",
+                    "StartByte": 717,
+                    "EndByte": 731,
+                    "StartLine": 29,
+                    "StartCol": 12
+                  }
+                },
+                "Right": {
+                  "Name": "entityCopy",
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/graphbody/Assets/Probe.fcg",
+                    "StartByte": 734,
+                    "EndByte": 744,
+                    "StartLine": 29,
+                    "StartCol": 29
+                  }
+                },
+                "OpSpan": {
+                  "File": 1,
+                  "Path": "corpus/graphbody/Assets/Probe.fcg",
+                  "StartByte": 732,
+                  "EndByte": 733,
+                  "StartLine": 29,
+                  "StartCol": 27
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/graphbody/Assets/Probe.fcg",
+                  "StartByte": 717,
+                  "EndByte": 744,
+                  "StartLine": 29,
+                  "StartCol": 12
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/graphbody/Assets/Probe.fcg",
+                "StartByte": 710,
+                "EndByte": 744,
+                "StartLine": 29,
+                "StartCol": 5
+              }
+            }
+          ],
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/graphbody/Assets/Probe.fcg",
+            "StartByte": 583,
+            "EndByte": 748,
+            "StartLine": 24,
+            "StartCol": 61
+          }
+        },
+        "Decorators": null,
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/graphbody/Assets/Probe.fcg",
+          "StartByte": 525,
+          "EndByte": 748,
+          "StartLine": 24,
+          "StartCol": 3
+        }
+      },
+      {
+        "Async": false,
+        "Name": "ReadAndWrite",
+        "NameSpan": {
+          "File": 1,
+          "Path": "corpus/graphbody/Assets/Probe.fcg",
+          "StartByte": 757,
+          "EndByte": 769,
+          "StartLine": 32,
+          "StartCol": 8
+        },
+        "Sig": {
+          "Params": [
+            {
+              "Out": false,
+              "Name": "target",
+              "NameSpan": {
+                "File": 1,
+                "Path": "corpus/graphbody/Assets/Probe.fcg",
+                "StartByte": 770,
+                "EndByte": 776,
+                "StartLine": 32,
+                "StartCol": 21
+              },
+              "Type": {
+                "Qualifier": "",
+                "Type": {
+                  "Kind": 1,
+                  "Name": "entity",
+                  "Family": 0,
+                  "Args": null,
+                  "Func": null,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/graphbody/Assets/Probe.fcg",
+                    "StartByte": 777,
+                    "EndByte": 783,
+                    "StartLine": 32,
+                    "StartCol": 28
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/graphbody/Assets/Probe.fcg",
+                  "StartByte": 777,
+                  "EndByte": 783,
+                  "StartLine": 32,
+                  "StartCol": 28
+                }
+              },
+              "Default": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/graphbody/Assets/Probe.fcg",
+                "StartByte": 770,
+                "EndByte": 783,
+                "StartLine": 32,
+                "StartCol": 21
+              }
+            }
+          ],
+          "Result": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 2,
+              "Name": "int",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/graphbody/Assets/Probe.fcg",
+                "StartByte": 785,
+                "EndByte": 788,
+                "StartLine": 32,
+                "StartCol": 36
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/graphbody/Assets/Probe.fcg",
+              "StartByte": 785,
+              "EndByte": 788,
+              "StartLine": 32,
+              "StartCol": 36
+            }
+          }
+        },
+        "Body": {
+          "Stmts": [
+            {
+              "Decl": {
+                "Name": "p",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "corpus/graphbody/Assets/Probe.fcg",
+                  "StartByte": 799,
+                  "EndByte": 800,
+                  "StartLine": 33,
+                  "StartCol": 9
+                },
+                "Type": {
+                  "Qualifier": "",
+                  "Type": {
+                    "Kind": 2,
+                    "Name": "Vector3",
+                    "Family": 0,
+                    "Args": null,
+                    "Func": null,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/graphbody/Assets/Probe.fcg",
+                      "StartByte": 801,
+                      "EndByte": 808,
+                      "StartLine": 33,
+                      "StartCol": 11
+                    }
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/graphbody/Assets/Probe.fcg",
+                    "StartByte": 801,
+                    "EndByte": 808,
+                    "StartLine": 33,
+                    "StartCol": 11
+                  }
+                },
+                "Init": {
+                  "Object": {
+                    "Object": {
+                      "Name": "target",
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/graphbody/Assets/Probe.fcg",
+                        "StartByte": 811,
+                        "EndByte": 817,
+                        "StartLine": 33,
+                        "StartCol": 21
+                      }
+                    },
+                    "Args": [
+                      {
+                        "Qualifier": "",
+                        "Type": {
+                          "Kind": 1,
+                          "Name": "Transform",
+                          "Family": 0,
+                          "Args": null,
+                          "Func": null,
+                          "Span_": {
+                            "File": 1,
+                            "Path": "corpus/graphbody/Assets/Probe.fcg",
+                            "StartByte": 818,
+                            "EndByte": 827,
+                            "StartLine": 33,
+                            "StartCol": 28
+                          }
+                        },
+                        "Span_": {
+                          "File": 1,
+                          "Path": "corpus/graphbody/Assets/Probe.fcg",
+                          "StartByte": 818,
+                          "EndByte": 827,
+                          "StartLine": 33,
+                          "StartCol": 28
+                        }
+                      }
+                    ],
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/graphbody/Assets/Probe.fcg",
+                      "StartByte": 811,
+                      "EndByte": 828,
+                      "StartLine": 33,
+                      "StartCol": 21
+                    }
+                  },
+                  "Name": "LocalPosition",
+                  "NameSpan": {
+                    "File": 1,
+                    "Path": "corpus/graphbody/Assets/Probe.fcg",
+                    "StartByte": 829,
+                    "EndByte": 842,
+                    "StartLine": 33,
+                    "StartCol": 39
+                  },
+                  "DotSpan": {
+                    "File": 1,
+                    "Path": "corpus/graphbody/Assets/Probe.fcg",
+                    "StartByte": 828,
+                    "EndByte": 829,
+                    "StartLine": 33,
+                    "StartCol": 38
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/graphbody/Assets/Probe.fcg",
+                    "StartByte": 811,
+                    "EndByte": 842,
+                    "StartLine": 33,
+                    "StartCol": 21
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/graphbody/Assets/Probe.fcg",
+                  "StartByte": 795,
+                  "EndByte": 842,
+                  "StartLine": 33,
+                  "StartCol": 5
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/graphbody/Assets/Probe.fcg",
+                "StartByte": 795,
+                "EndByte": 842,
+                "StartLine": 33,
+                "StartCol": 5
+              }
+            },
+            {
+              "Op": 1,
+              "Target": {
+                "Object": {
+                  "Object": {
+                    "Name": "target",
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/graphbody/Assets/Probe.fcg",
+                      "StartByte": 847,
+                      "EndByte": 853,
+                      "StartLine": 34,
+                      "StartCol": 5
+                    }
+                  },
+                  "Args": [
+                    {
+                      "Qualifier": "",
+                      "Type": {
+                        "Kind": 1,
+                        "Name": "Transform",
+                        "Family": 0,
+                        "Args": null,
+                        "Func": null,
+                        "Span_": {
+                          "File": 1,
+                          "Path": "corpus/graphbody/Assets/Probe.fcg",
+                          "StartByte": 854,
+                          "EndByte": 863,
+                          "StartLine": 34,
+                          "StartCol": 12
+                        }
+                      },
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/graphbody/Assets/Probe.fcg",
+                        "StartByte": 854,
+                        "EndByte": 863,
+                        "StartLine": 34,
+                        "StartCol": 12
+                      }
+                    }
+                  ],
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/graphbody/Assets/Probe.fcg",
+                    "StartByte": 847,
+                    "EndByte": 864,
+                    "StartLine": 34,
+                    "StartCol": 5
+                  }
+                },
+                "Name": "LocalPosition",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "corpus/graphbody/Assets/Probe.fcg",
+                  "StartByte": 865,
+                  "EndByte": 878,
+                  "StartLine": 34,
+                  "StartCol": 23
+                },
+                "DotSpan": {
+                  "File": 1,
+                  "Path": "corpus/graphbody/Assets/Probe.fcg",
+                  "StartByte": 864,
+                  "EndByte": 865,
+                  "StartLine": 34,
+                  "StartCol": 22
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/graphbody/Assets/Probe.fcg",
+                  "StartByte": 847,
+                  "EndByte": 878,
+                  "StartLine": 34,
+                  "StartCol": 5
+                }
+              },
+              "Value": {
+                "Head": "Vector3",
+                "Elems": [
+                  {
+                    "Kind": 1,
+                    "Text": "1",
+                    "Neg": false,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/graphbody/Assets/Probe.fcg",
+                      "StartByte": 889,
+                      "EndByte": 890,
+                      "StartLine": 34,
+                      "StartCol": 47
+                    }
+                  },
+                  {
+                    "Kind": 1,
+                    "Text": "2",
+                    "Neg": false,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/graphbody/Assets/Probe.fcg",
+                      "StartByte": 892,
+                      "EndByte": 893,
+                      "StartLine": 34,
+                      "StartCol": 50
+                    }
+                  },
+                  {
+                    "Kind": 1,
+                    "Text": "3",
+                    "Neg": false,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/graphbody/Assets/Probe.fcg",
+                      "StartByte": 895,
+                      "EndByte": 896,
+                      "StartLine": 34,
+                      "StartCol": 53
+                    }
+                  }
+                ],
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/graphbody/Assets/Probe.fcg",
+                  "StartByte": 881,
+                  "EndByte": 897,
+                  "StartLine": 34,
+                  "StartCol": 39
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/graphbody/Assets/Probe.fcg",
+                "StartByte": 847,
+                "EndByte": 897,
+                "StartLine": 34,
+                "StartCol": 5
+              }
+            },
+            {
+              "Decl": {
+                "Name": "now",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "corpus/graphbody/Assets/Probe.fcg",
+                  "StartByte": 906,
+                  "EndByte": 909,
+                  "StartLine": 35,
+                  "StartCol": 9
+                },
+                "Type": {
+                  "Qualifier": "",
+                  "Type": {
+                    "Kind": 2,
+                    "Name": "int",
+                    "Family": 0,
+                    "Args": null,
+                    "Func": null,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/graphbody/Assets/Probe.fcg",
+                      "StartByte": 910,
+                      "EndByte": 913,
+                      "StartLine": 35,
+                      "StartCol": 13
+                    }
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/graphbody/Assets/Probe.fcg",
+                    "StartByte": 910,
+                    "EndByte": 913,
+                    "StartLine": 35,
+                    "StartCol": 13
+                  }
+                },
+                "Init": {
+                  "Object": {
+                    "Object": {
+                      "Global": true,
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/graphbody/Assets/Probe.fcg",
+                        "StartByte": 916,
+                        "EndByte": 928,
+                        "StartLine": 35,
+                        "StartCol": 19
+                      }
+                    },
+                    "Args": [
+                      {
+                        "Qualifier": "",
+                        "Type": {
+                          "Kind": 1,
+                          "Name": "Global",
+                          "Family": 0,
+                          "Args": null,
+                          "Func": null,
+                          "Span_": {
+                            "File": 1,
+                            "Path": "corpus/graphbody/Assets/Probe.fcg",
+                            "StartByte": 929,
+                            "EndByte": 935,
+                            "StartLine": 35,
+                            "StartCol": 32
+                          }
+                        },
+                        "Span_": {
+                          "File": 1,
+                          "Path": "corpus/graphbody/Assets/Probe.fcg",
+                          "StartByte": 929,
+                          "EndByte": 935,
+                          "StartLine": 35,
+                          "StartCol": 32
+                        }
+                      }
+                    ],
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/graphbody/Assets/Probe.fcg",
+                      "StartByte": 916,
+                      "EndByte": 936,
+                      "StartLine": 35,
+                      "StartCol": 19
+                    }
+                  },
+                  "Name": "GameTimeCount",
+                  "NameSpan": {
+                    "File": 1,
+                    "Path": "corpus/graphbody/Assets/Probe.fcg",
+                    "StartByte": 937,
+                    "EndByte": 950,
+                    "StartLine": 35,
+                    "StartCol": 40
+                  },
+                  "DotSpan": {
+                    "File": 1,
+                    "Path": "corpus/graphbody/Assets/Probe.fcg",
+                    "StartByte": 936,
+                    "EndByte": 937,
+                    "StartLine": 35,
+                    "StartCol": 39
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/graphbody/Assets/Probe.fcg",
+                    "StartByte": 916,
+                    "EndByte": 950,
+                    "StartLine": 35,
+                    "StartCol": 19
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/graphbody/Assets/Probe.fcg",
+                  "StartByte": 902,
+                  "EndByte": 950,
+                  "StartLine": 35,
+                  "StartCol": 5
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/graphbody/Assets/Probe.fcg",
+                "StartByte": 902,
+                "EndByte": 950,
+                "StartLine": 35,
+                "StartCol": 5
+              }
+            },
+            {
+              "Value": {
+                "Name": "now",
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/graphbody/Assets/Probe.fcg",
+                  "StartByte": 962,
+                  "EndByte": 965,
+                  "StartLine": 36,
+                  "StartCol": 12
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/graphbody/Assets/Probe.fcg",
+                "StartByte": 955,
+                "EndByte": 965,
+                "StartLine": 36,
+                "StartCol": 5
+              }
+            }
+          ],
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/graphbody/Assets/Probe.fcg",
+            "StartByte": 789,
+            "EndByte": 969,
+            "StartLine": 32,
+            "StartCol": 40
+          }
+        },
+        "Decorators": null,
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/graphbody/Assets/Probe.fcg",
+          "StartByte": 752,
+          "EndByte": 969,
+          "StartLine": 32,
+          "StartCol": 3
+        }
+      },
+      {
+        "Async": false,
+        "Name": "Spawn",
+        "NameSpan": {
+          "File": 1,
+          "Path": "corpus/graphbody/Assets/Probe.fcg",
+          "StartByte": 978,
+          "EndByte": 983,
+          "StartLine": 39,
+          "StartCol": 8
+        },
+        "Sig": {
+          "Params": null,
+          "Result": null
+        },
+        "Body": {
+          "Stmts": [
+            {
+              "Kind": 1,
+              "Callee": {
+                "Name": "CreateFromPrefab",
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/graphbody/Assets/Probe.fcg",
+                  "StartByte": 992,
+                  "EndByte": 1008,
+                  "StartLine": 40,
+                  "StartCol": 5
+                }
+              },
+              "Args": [
+                {
+                  "Name": "made",
+                  "NameSpan": {
+                    "File": 1,
+                    "Path": "corpus/graphbody/Assets/Probe.fcg",
+                    "StartByte": 1017,
+                    "EndByte": 1021,
+                    "StartLine": 40,
+                    "StartCol": 30
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/graphbody/Assets/Probe.fcg",
+                    "StartByte": 1009,
+                    "EndByte": 1021,
+                    "StartLine": 40,
+                    "StartCol": 22
+                  }
+                },
+                {
+                  "Object": {
+                    "Name": "EResPrefab",
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/graphbody/Assets/Probe.fcg",
+                      "StartByte": 1023,
+                      "EndByte": 1033,
+                      "StartLine": 40,
+                      "StartCol": 36
+                    }
+                  },
+                  "Name": "LevelUpEffect",
+                  "NameSpan": {
+                    "File": 1,
+                    "Path": "corpus/graphbody/Assets/Probe.fcg",
+                    "StartByte": 1034,
+                    "EndByte": 1047,
+                    "StartLine": 40,
+                    "StartCol": 47
+                  },
+                  "DotSpan": {
+                    "File": 1,
+                    "Path": "corpus/graphbody/Assets/Probe.fcg",
+                    "StartByte": 1033,
+                    "EndByte": 1034,
+                    "StartLine": 40,
+                    "StartCol": 46
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/graphbody/Assets/Probe.fcg",
+                    "StartByte": 1023,
+                    "EndByte": 1047,
+                    "StartLine": 40,
+                    "StartCol": 36
+                  }
+                }
+              ],
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/graphbody/Assets/Probe.fcg",
+                "StartByte": 992,
+                "EndByte": 1048,
+                "StartLine": 40,
+                "StartCol": 5
+              }
+            },
+            {
+              "Op": 1,
+              "Target": {
+                "Object": {
+                  "Object": {
+                    "Name": "made",
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/graphbody/Assets/Probe.fcg",
+                      "StartByte": 1053,
+                      "EndByte": 1057,
+                      "StartLine": 41,
+                      "StartCol": 5
+                    }
+                  },
+                  "Args": [
+                    {
+                      "Qualifier": "",
+                      "Type": {
+                        "Kind": 1,
+                        "Name": "Collider",
+                        "Family": 0,
+                        "Args": null,
+                        "Func": null,
+                        "Span_": {
+                          "File": 1,
+                          "Path": "corpus/graphbody/Assets/Probe.fcg",
+                          "StartByte": 1058,
+                          "EndByte": 1066,
+                          "StartLine": 41,
+                          "StartCol": 10
+                        }
+                      },
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/graphbody/Assets/Probe.fcg",
+                        "StartByte": 1058,
+                        "EndByte": 1066,
+                        "StartLine": 41,
+                        "StartCol": 10
+                      }
+                    }
+                  ],
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/graphbody/Assets/Probe.fcg",
+                    "StartByte": 1053,
+                    "EndByte": 1067,
+                    "StartLine": 41,
+                    "StartCol": 5
+                  }
+                },
+                "Name": "Arg0",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "corpus/graphbody/Assets/Probe.fcg",
+                  "StartByte": 1068,
+                  "EndByte": 1072,
+                  "StartLine": 41,
+                  "StartCol": 20
+                },
+                "DotSpan": {
+                  "File": 1,
+                  "Path": "corpus/graphbody/Assets/Probe.fcg",
+                  "StartByte": 1067,
+                  "EndByte": 1068,
+                  "StartLine": 41,
+                  "StartCol": 19
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/graphbody/Assets/Probe.fcg",
+                  "StartByte": 1053,
+                  "EndByte": 1072,
+                  "StartLine": 41,
+                  "StartCol": 5
+                }
+              },
+              "Value": {
+                "Kind": 1,
+                "Text": "1",
+                "Neg": false,
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/graphbody/Assets/Probe.fcg",
+                  "StartByte": 1075,
+                  "EndByte": 1076,
+                  "StartLine": 41,
+                  "StartCol": 27
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/graphbody/Assets/Probe.fcg",
+                "StartByte": 1053,
+                "EndByte": 1076,
+                "StartLine": 41,
+                "StartCol": 5
+              }
+            }
+          ],
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/graphbody/Assets/Probe.fcg",
+            "StartByte": 986,
+            "EndByte": 1080,
+            "StartLine": 39,
+            "StartCol": 16
+          }
+        },
+        "Decorators": null,
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/graphbody/Assets/Probe.fcg",
+          "StartByte": 973,
+          "EndByte": 1080,
+          "StartLine": 39,
+          "StartCol": 3
+        }
+      }
+    ],
+    "Decorators": null,
+    "Span_": {
+      "File": 1,
+      "Path": "corpus/graphbody/Assets/Probe.fcg",
+      "StartByte": 96,
+      "EndByte": 1082,
+      "StartLine": 5,
+      "StartCol": 1
+    }
+  },
+  "HeaderDecls": null,
+  "Span_": {
+    "File": 1,
+    "Path": "corpus/graphbody/Assets/Probe.fcg",
+    "StartByte": 0,
+    "EndByte": 1083,
+    "StartLine": 1,
+    "StartCol": 1
+  }
+}

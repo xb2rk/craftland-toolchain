@@ -1,0 +1,2613 @@
+{
+  "Path": "corpus/editorresources/Assets/Probe.fcg",
+  "FileID": 1,
+  "Kind": 1,
+  "Imports": [
+    {
+      "Lib": true,
+      "Name": "",
+      "Path": "\"StdLibrary.fcc\"",
+      "Alias": "Standard",
+      "HasAli": true,
+      "Span_": {
+        "File": 1,
+        "Path": "corpus/editorresources/Assets/Probe.fcg",
+        "StartByte": 0,
+        "EndByte": 35,
+        "StartLine": 1,
+        "StartCol": 1
+      }
+    },
+    {
+      "Lib": true,
+      "Name": "",
+      "Path": "\"Math.fcc\"",
+      "Alias": "Math",
+      "HasAli": true,
+      "Span_": {
+        "File": 1,
+        "Path": "corpus/editorresources/Assets/Probe.fcg",
+        "StartByte": 36,
+        "EndByte": 61,
+        "StartLine": 2,
+        "StartCol": 1
+      }
+    },
+    {
+      "Lib": true,
+      "Name": "",
+      "Path": "\"EditorGenLib.fcc\"",
+      "Alias": "Generated",
+      "HasAli": true,
+      "Span_": {
+        "File": 1,
+        "Path": "corpus/editorresources/Assets/Probe.fcg",
+        "StartByte": 62,
+        "EndByte": 100,
+        "StartLine": 3,
+        "StartCol": 1
+      }
+    },
+    {
+      "Lib": false,
+      "Name": "Res",
+      "Path": "\"EditorGenLib.fcc\"",
+      "Alias": "AssetGraph",
+      "HasAli": true,
+      "Span_": {
+        "File": 1,
+        "Path": "corpus/editorresources/Assets/Probe.fcg",
+        "StartByte": 101,
+        "EndByte": 149,
+        "StartLine": 4,
+        "StartCol": 1
+      }
+    }
+  ],
+  "Graph": {
+    "Static": true,
+    "Name": "Probe",
+    "Body": [
+      {
+        "Async": false,
+        "Name": "Prefab",
+        "NameSpan": {
+          "File": 1,
+          "Path": "corpus/editorresources/Assets/Probe.fcg",
+          "StartByte": 179,
+          "EndByte": 185,
+          "StartLine": 7,
+          "StartCol": 8
+        },
+        "Sig": {
+          "Params": null,
+          "Result": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 1,
+              "Name": "PrefabID",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/editorresources/Assets/Probe.fcg",
+                "StartByte": 188,
+                "EndByte": 196,
+                "StartLine": 7,
+                "StartCol": 17
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/editorresources/Assets/Probe.fcg",
+              "StartByte": 188,
+              "EndByte": 196,
+              "StartLine": 7,
+              "StartCol": 17
+            }
+          }
+        },
+        "Body": {
+          "Stmts": [
+            {
+              "Value": {
+                "Object": {
+                  "Object": {
+                    "Name": "AssetGraph",
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/editorresources/Assets/Probe.fcg",
+                      "StartByte": 210,
+                      "EndByte": 220,
+                      "StartLine": 8,
+                      "StartCol": 12
+                    }
+                  },
+                  "Name": "Prefab",
+                  "NameSpan": {
+                    "File": 1,
+                    "Path": "corpus/editorresources/Assets/Probe.fcg",
+                    "StartByte": 221,
+                    "EndByte": 227,
+                    "StartLine": 8,
+                    "StartCol": 23
+                  },
+                  "DotSpan": {
+                    "File": 1,
+                    "Path": "corpus/editorresources/Assets/Probe.fcg",
+                    "StartByte": 220,
+                    "EndByte": 221,
+                    "StartLine": 8,
+                    "StartCol": 22
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/editorresources/Assets/Probe.fcg",
+                    "StartByte": 210,
+                    "EndByte": 227,
+                    "StartLine": 8,
+                    "StartCol": 12
+                  }
+                },
+                "Index": {
+                  "Object": {
+                    "Name": "EResKeyPrefab",
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/editorresources/Assets/Probe.fcg",
+                      "StartByte": 228,
+                      "EndByte": 241,
+                      "StartLine": 8,
+                      "StartCol": 30
+                    }
+                  },
+                  "Name": "ConsumableEffect",
+                  "NameSpan": {
+                    "File": 1,
+                    "Path": "corpus/editorresources/Assets/Probe.fcg",
+                    "StartByte": 242,
+                    "EndByte": 258,
+                    "StartLine": 8,
+                    "StartCol": 44
+                  },
+                  "DotSpan": {
+                    "File": 1,
+                    "Path": "corpus/editorresources/Assets/Probe.fcg",
+                    "StartByte": 241,
+                    "EndByte": 242,
+                    "StartLine": 8,
+                    "StartCol": 43
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/editorresources/Assets/Probe.fcg",
+                    "StartByte": 228,
+                    "EndByte": 258,
+                    "StartLine": 8,
+                    "StartCol": 30
+                  }
+                },
+                "BracketSpan": {
+                  "File": 1,
+                  "Path": "corpus/editorresources/Assets/Probe.fcg",
+                  "StartByte": 227,
+                  "EndByte": 228,
+                  "StartLine": 8,
+                  "StartCol": 29
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/editorresources/Assets/Probe.fcg",
+                  "StartByte": 210,
+                  "EndByte": 259,
+                  "StartLine": 8,
+                  "StartCol": 12
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/editorresources/Assets/Probe.fcg",
+                "StartByte": 203,
+                "EndByte": 259,
+                "StartLine": 8,
+                "StartCol": 5
+              }
+            }
+          ],
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/editorresources/Assets/Probe.fcg",
+            "StartByte": 197,
+            "EndByte": 263,
+            "StartLine": 7,
+            "StartCol": 26
+          }
+        },
+        "Decorators": null,
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/editorresources/Assets/Probe.fcg",
+          "StartByte": 174,
+          "EndByte": 263,
+          "StartLine": 7,
+          "StartCol": 3
+        }
+      },
+      {
+        "Async": false,
+        "Name": "FromName",
+        "NameSpan": {
+          "File": 1,
+          "Path": "corpus/editorresources/Assets/Probe.fcg",
+          "StartByte": 272,
+          "EndByte": 280,
+          "StartLine": 11,
+          "StartCol": 8
+        },
+        "Sig": {
+          "Params": [
+            {
+              "Out": false,
+              "Name": "name",
+              "NameSpan": {
+                "File": 1,
+                "Path": "corpus/editorresources/Assets/Probe.fcg",
+                "StartByte": 281,
+                "EndByte": 285,
+                "StartLine": 11,
+                "StartCol": 17
+              },
+              "Type": {
+                "Qualifier": "",
+                "Type": {
+                  "Kind": 2,
+                  "Name": "string",
+                  "Family": 0,
+                  "Args": null,
+                  "Func": null,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/editorresources/Assets/Probe.fcg",
+                    "StartByte": 286,
+                    "EndByte": 292,
+                    "StartLine": 11,
+                    "StartCol": 22
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/editorresources/Assets/Probe.fcg",
+                  "StartByte": 286,
+                  "EndByte": 292,
+                  "StartLine": 11,
+                  "StartCol": 22
+                }
+              },
+              "Default": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/editorresources/Assets/Probe.fcg",
+                "StartByte": 281,
+                "EndByte": 292,
+                "StartLine": 11,
+                "StartCol": 17
+              }
+            }
+          ],
+          "Result": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 1,
+              "Name": "PrefabID",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/editorresources/Assets/Probe.fcg",
+                "StartByte": 294,
+                "EndByte": 302,
+                "StartLine": 11,
+                "StartCol": 30
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/editorresources/Assets/Probe.fcg",
+              "StartByte": 294,
+              "EndByte": 302,
+              "StartLine": 11,
+              "StartCol": 30
+            }
+          }
+        },
+        "Body": {
+          "Stmts": [
+            {
+              "Value": {
+                "Object": {
+                  "Object": {
+                    "Name": "AssetGraph",
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/editorresources/Assets/Probe.fcg",
+                      "StartByte": 316,
+                      "EndByte": 326,
+                      "StartLine": 12,
+                      "StartCol": 12
+                    }
+                  },
+                  "Name": "Prefab",
+                  "NameSpan": {
+                    "File": 1,
+                    "Path": "corpus/editorresources/Assets/Probe.fcg",
+                    "StartByte": 327,
+                    "EndByte": 333,
+                    "StartLine": 12,
+                    "StartCol": 23
+                  },
+                  "DotSpan": {
+                    "File": 1,
+                    "Path": "corpus/editorresources/Assets/Probe.fcg",
+                    "StartByte": 326,
+                    "EndByte": 327,
+                    "StartLine": 12,
+                    "StartCol": 22
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/editorresources/Assets/Probe.fcg",
+                    "StartByte": 316,
+                    "EndByte": 333,
+                    "StartLine": 12,
+                    "StartCol": 12
+                  }
+                },
+                "Index": {
+                  "Value": {
+                    "Name": "name",
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/editorresources/Assets/Probe.fcg",
+                      "StartByte": 334,
+                      "EndByte": 338,
+                      "StartLine": 12,
+                      "StartCol": 30
+                    }
+                  },
+                  "Type": {
+                    "Qualifier": "",
+                    "Type": {
+                      "Kind": 1,
+                      "Name": "EResKeyPrefab",
+                      "Family": 0,
+                      "Args": null,
+                      "Func": null,
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/editorresources/Assets/Probe.fcg",
+                        "StartByte": 342,
+                        "EndByte": 355,
+                        "StartLine": 12,
+                        "StartCol": 38
+                      }
+                    },
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/editorresources/Assets/Probe.fcg",
+                      "StartByte": 342,
+                      "EndByte": 355,
+                      "StartLine": 12,
+                      "StartCol": 38
+                    }
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/editorresources/Assets/Probe.fcg",
+                    "StartByte": 334,
+                    "EndByte": 355,
+                    "StartLine": 12,
+                    "StartCol": 30
+                  }
+                },
+                "BracketSpan": {
+                  "File": 1,
+                  "Path": "corpus/editorresources/Assets/Probe.fcg",
+                  "StartByte": 333,
+                  "EndByte": 334,
+                  "StartLine": 12,
+                  "StartCol": 29
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/editorresources/Assets/Probe.fcg",
+                  "StartByte": 316,
+                  "EndByte": 356,
+                  "StartLine": 12,
+                  "StartCol": 12
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/editorresources/Assets/Probe.fcg",
+                "StartByte": 309,
+                "EndByte": 356,
+                "StartLine": 12,
+                "StartCol": 5
+              }
+            }
+          ],
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/editorresources/Assets/Probe.fcg",
+            "StartByte": 303,
+            "EndByte": 360,
+            "StartLine": 11,
+            "StartCol": 39
+          }
+        },
+        "Decorators": null,
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/editorresources/Assets/Probe.fcg",
+          "StartByte": 267,
+          "EndByte": 360,
+          "StartLine": 11,
+          "StartCol": 3
+        }
+      },
+      {
+        "Async": false,
+        "Name": "ReturnKey",
+        "NameSpan": {
+          "File": 1,
+          "Path": "corpus/editorresources/Assets/Probe.fcg",
+          "StartByte": 369,
+          "EndByte": 378,
+          "StartLine": 15,
+          "StartCol": 8
+        },
+        "Sig": {
+          "Params": [
+            {
+              "Out": false,
+              "Name": "name",
+              "NameSpan": {
+                "File": 1,
+                "Path": "corpus/editorresources/Assets/Probe.fcg",
+                "StartByte": 379,
+                "EndByte": 383,
+                "StartLine": 15,
+                "StartCol": 18
+              },
+              "Type": {
+                "Qualifier": "",
+                "Type": {
+                  "Kind": 2,
+                  "Name": "string",
+                  "Family": 0,
+                  "Args": null,
+                  "Func": null,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/editorresources/Assets/Probe.fcg",
+                    "StartByte": 384,
+                    "EndByte": 390,
+                    "StartLine": 15,
+                    "StartCol": 23
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/editorresources/Assets/Probe.fcg",
+                  "StartByte": 384,
+                  "EndByte": 390,
+                  "StartLine": 15,
+                  "StartCol": 23
+                }
+              },
+              "Default": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/editorresources/Assets/Probe.fcg",
+                "StartByte": 379,
+                "EndByte": 390,
+                "StartLine": 15,
+                "StartCol": 18
+              }
+            }
+          ],
+          "Result": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 1,
+              "Name": "EResKeyPrefab",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/editorresources/Assets/Probe.fcg",
+                "StartByte": 392,
+                "EndByte": 405,
+                "StartLine": 15,
+                "StartCol": 31
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/editorresources/Assets/Probe.fcg",
+              "StartByte": 392,
+              "EndByte": 405,
+              "StartLine": 15,
+              "StartCol": 31
+            }
+          }
+        },
+        "Body": {
+          "Stmts": [
+            {
+              "Value": {
+                "Value": {
+                  "Name": "name",
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/editorresources/Assets/Probe.fcg",
+                    "StartByte": 419,
+                    "EndByte": 423,
+                    "StartLine": 16,
+                    "StartCol": 12
+                  }
+                },
+                "Type": {
+                  "Qualifier": "",
+                  "Type": {
+                    "Kind": 1,
+                    "Name": "EResKeyPrefab",
+                    "Family": 0,
+                    "Args": null,
+                    "Func": null,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/editorresources/Assets/Probe.fcg",
+                      "StartByte": 427,
+                      "EndByte": 440,
+                      "StartLine": 16,
+                      "StartCol": 20
+                    }
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/editorresources/Assets/Probe.fcg",
+                    "StartByte": 427,
+                    "EndByte": 440,
+                    "StartLine": 16,
+                    "StartCol": 20
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/editorresources/Assets/Probe.fcg",
+                  "StartByte": 419,
+                  "EndByte": 440,
+                  "StartLine": 16,
+                  "StartCol": 12
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/editorresources/Assets/Probe.fcg",
+                "StartByte": 412,
+                "EndByte": 440,
+                "StartLine": 16,
+                "StartCol": 5
+              }
+            }
+          ],
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/editorresources/Assets/Probe.fcg",
+            "StartByte": 406,
+            "EndByte": 444,
+            "StartLine": 15,
+            "StartCol": 45
+          }
+        },
+        "Decorators": null,
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/editorresources/Assets/Probe.fcg",
+          "StartByte": 364,
+          "EndByte": 444,
+          "StartLine": 15,
+          "StartCol": 3
+        }
+      },
+      {
+        "Async": false,
+        "Name": "Relay",
+        "NameSpan": {
+          "File": 1,
+          "Path": "corpus/editorresources/Assets/Probe.fcg",
+          "StartByte": 453,
+          "EndByte": 458,
+          "StartLine": 19,
+          "StartCol": 8
+        },
+        "Sig": {
+          "Params": [
+            {
+              "Out": false,
+              "Name": "key",
+              "NameSpan": {
+                "File": 1,
+                "Path": "corpus/editorresources/Assets/Probe.fcg",
+                "StartByte": 459,
+                "EndByte": 462,
+                "StartLine": 19,
+                "StartCol": 14
+              },
+              "Type": {
+                "Qualifier": "",
+                "Type": {
+                  "Kind": 1,
+                  "Name": "EventID",
+                  "Family": 0,
+                  "Args": null,
+                  "Func": null,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/editorresources/Assets/Probe.fcg",
+                    "StartByte": 463,
+                    "EndByte": 470,
+                    "StartLine": 19,
+                    "StartCol": 18
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/editorresources/Assets/Probe.fcg",
+                  "StartByte": 463,
+                  "EndByte": 470,
+                  "StartLine": 19,
+                  "StartCol": 18
+                }
+              },
+              "Default": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/editorresources/Assets/Probe.fcg",
+                "StartByte": 459,
+                "EndByte": 470,
+                "StartLine": 19,
+                "StartCol": 14
+              }
+            },
+            {
+              "Out": false,
+              "Name": "target",
+              "NameSpan": {
+                "File": 1,
+                "Path": "corpus/editorresources/Assets/Probe.fcg",
+                "StartByte": 472,
+                "EndByte": 478,
+                "StartLine": 19,
+                "StartCol": 27
+              },
+              "Type": {
+                "Qualifier": "",
+                "Type": {
+                  "Kind": 1,
+                  "Name": "entity",
+                  "Family": 0,
+                  "Args": null,
+                  "Func": null,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/editorresources/Assets/Probe.fcg",
+                    "StartByte": 479,
+                    "EndByte": 485,
+                    "StartLine": 19,
+                    "StartCol": 34
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/editorresources/Assets/Probe.fcg",
+                  "StartByte": 479,
+                  "EndByte": 485,
+                  "StartLine": 19,
+                  "StartCol": 34
+                }
+              },
+              "Default": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/editorresources/Assets/Probe.fcg",
+                "StartByte": 472,
+                "EndByte": 485,
+                "StartLine": 19,
+                "StartCol": 27
+              }
+            },
+            {
+              "Out": false,
+              "Name": "payload",
+              "NameSpan": {
+                "File": 1,
+                "Path": "corpus/editorresources/Assets/Probe.fcg",
+                "StartByte": 487,
+                "EndByte": 494,
+                "StartLine": 19,
+                "StartCol": 42
+              },
+              "Type": {
+                "Qualifier": "",
+                "Type": {
+                  "Kind": 3,
+                  "Name": "List",
+                  "Family": 1,
+                  "Args": [
+                    {
+                      "Qualifier": "",
+                      "Type": {
+                        "Kind": 2,
+                        "Name": "object",
+                        "Family": 0,
+                        "Args": null,
+                        "Func": null,
+                        "Span_": {
+                          "File": 1,
+                          "Path": "corpus/editorresources/Assets/Probe.fcg",
+                          "StartByte": 500,
+                          "EndByte": 506,
+                          "StartLine": 19,
+                          "StartCol": 55
+                        }
+                      },
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/editorresources/Assets/Probe.fcg",
+                        "StartByte": 500,
+                        "EndByte": 506,
+                        "StartLine": 19,
+                        "StartCol": 55
+                      }
+                    }
+                  ],
+                  "Func": null,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/editorresources/Assets/Probe.fcg",
+                    "StartByte": 495,
+                    "EndByte": 507,
+                    "StartLine": 19,
+                    "StartCol": 50
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/editorresources/Assets/Probe.fcg",
+                  "StartByte": 495,
+                  "EndByte": 507,
+                  "StartLine": 19,
+                  "StartCol": 50
+                }
+              },
+              "Default": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/editorresources/Assets/Probe.fcg",
+                "StartByte": 487,
+                "EndByte": 507,
+                "StartLine": 19,
+                "StartCol": 42
+              }
+            }
+          ],
+          "Result": null
+        },
+        "Body": {
+          "Stmts": [
+            {
+              "Kind": 1,
+              "Callee": {
+                "Name": "DispatchEventToEntity",
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/editorresources/Assets/Probe.fcg",
+                  "StartByte": 515,
+                  "EndByte": 536,
+                  "StartLine": 20,
+                  "StartCol": 5
+                }
+              },
+              "Args": [
+                {
+                  "Name": "key",
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/editorresources/Assets/Probe.fcg",
+                    "StartByte": 537,
+                    "EndByte": 540,
+                    "StartLine": 20,
+                    "StartCol": 27
+                  }
+                },
+                {
+                  "Name": "target",
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/editorresources/Assets/Probe.fcg",
+                    "StartByte": 542,
+                    "EndByte": 548,
+                    "StartLine": 20,
+                    "StartCol": 32
+                  }
+                },
+                {
+                  "Object": {
+                    "Name": "PlatformType",
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/editorresources/Assets/Probe.fcg",
+                      "StartByte": 550,
+                      "EndByte": 562,
+                      "StartLine": 20,
+                      "StartCol": 40
+                    }
+                  },
+                  "Name": "Server",
+                  "NameSpan": {
+                    "File": 1,
+                    "Path": "corpus/editorresources/Assets/Probe.fcg",
+                    "StartByte": 563,
+                    "EndByte": 569,
+                    "StartLine": 20,
+                    "StartCol": 53
+                  },
+                  "DotSpan": {
+                    "File": 1,
+                    "Path": "corpus/editorresources/Assets/Probe.fcg",
+                    "StartByte": 562,
+                    "EndByte": 563,
+                    "StartLine": 20,
+                    "StartCol": 52
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/editorresources/Assets/Probe.fcg",
+                    "StartByte": 550,
+                    "EndByte": 569,
+                    "StartLine": 20,
+                    "StartCol": 40
+                  }
+                },
+                {
+                  "Name": "payload",
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/editorresources/Assets/Probe.fcg",
+                    "StartByte": 571,
+                    "EndByte": 578,
+                    "StartLine": 20,
+                    "StartCol": 61
+                  }
+                }
+              ],
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/editorresources/Assets/Probe.fcg",
+                "StartByte": 515,
+                "EndByte": 579,
+                "StartLine": 20,
+                "StartCol": 5
+              }
+            }
+          ],
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/editorresources/Assets/Probe.fcg",
+            "StartByte": 509,
+            "EndByte": 583,
+            "StartLine": 19,
+            "StartCol": 64
+          }
+        },
+        "Decorators": null,
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/editorresources/Assets/Probe.fcg",
+          "StartByte": 448,
+          "EndByte": 583,
+          "StartLine": 19,
+          "StartCol": 3
+        }
+      },
+      {
+        "Async": false,
+        "Name": "Send",
+        "NameSpan": {
+          "File": 1,
+          "Path": "corpus/editorresources/Assets/Probe.fcg",
+          "StartByte": 592,
+          "EndByte": 596,
+          "StartLine": 23,
+          "StartCol": 8
+        },
+        "Sig": {
+          "Params": [
+            {
+              "Out": false,
+              "Name": "player",
+              "NameSpan": {
+                "File": 1,
+                "Path": "corpus/editorresources/Assets/Probe.fcg",
+                "StartByte": 597,
+                "EndByte": 603,
+                "StartLine": 23,
+                "StartCol": 13
+              },
+              "Type": {
+                "Qualifier": "",
+                "Type": {
+                  "Kind": 3,
+                  "Name": "entity",
+                  "Family": 3,
+                  "Args": [
+                    {
+                      "Qualifier": "",
+                      "Type": {
+                        "Kind": 1,
+                        "Name": "Player",
+                        "Family": 0,
+                        "Args": null,
+                        "Func": null,
+                        "Span_": {
+                          "File": 1,
+                          "Path": "corpus/editorresources/Assets/Probe.fcg",
+                          "StartByte": 611,
+                          "EndByte": 617,
+                          "StartLine": 23,
+                          "StartCol": 27
+                        }
+                      },
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/editorresources/Assets/Probe.fcg",
+                        "StartByte": 611,
+                        "EndByte": 617,
+                        "StartLine": 23,
+                        "StartCol": 27
+                      }
+                    }
+                  ],
+                  "Func": null,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/editorresources/Assets/Probe.fcg",
+                    "StartByte": 604,
+                    "EndByte": 618,
+                    "StartLine": 23,
+                    "StartCol": 20
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/editorresources/Assets/Probe.fcg",
+                  "StartByte": 604,
+                  "EndByte": 618,
+                  "StartLine": 23,
+                  "StartCol": 20
+                }
+              },
+              "Default": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/editorresources/Assets/Probe.fcg",
+                "StartByte": 597,
+                "EndByte": 618,
+                "StartLine": 23,
+                "StartCol": 13
+              }
+            },
+            {
+              "Out": false,
+              "Name": "target",
+              "NameSpan": {
+                "File": 1,
+                "Path": "corpus/editorresources/Assets/Probe.fcg",
+                "StartByte": 620,
+                "EndByte": 626,
+                "StartLine": 23,
+                "StartCol": 36
+              },
+              "Type": {
+                "Qualifier": "",
+                "Type": {
+                  "Kind": 3,
+                  "Name": "entity",
+                  "Family": 3,
+                  "Args": [
+                    {
+                      "Qualifier": "",
+                      "Type": {
+                        "Kind": 1,
+                        "Name": "Entity",
+                        "Family": 0,
+                        "Args": null,
+                        "Func": null,
+                        "Span_": {
+                          "File": 1,
+                          "Path": "corpus/editorresources/Assets/Probe.fcg",
+                          "StartByte": 634,
+                          "EndByte": 640,
+                          "StartLine": 23,
+                          "StartCol": 50
+                        }
+                      },
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/editorresources/Assets/Probe.fcg",
+                        "StartByte": 634,
+                        "EndByte": 640,
+                        "StartLine": 23,
+                        "StartCol": 50
+                      }
+                    }
+                  ],
+                  "Func": null,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/editorresources/Assets/Probe.fcg",
+                    "StartByte": 627,
+                    "EndByte": 641,
+                    "StartLine": 23,
+                    "StartCol": 43
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/editorresources/Assets/Probe.fcg",
+                  "StartByte": 627,
+                  "EndByte": 641,
+                  "StartLine": 23,
+                  "StartCol": 43
+                }
+              },
+              "Default": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/editorresources/Assets/Probe.fcg",
+                "StartByte": 620,
+                "EndByte": 641,
+                "StartLine": 23,
+                "StartCol": 36
+              }
+            }
+          ],
+          "Result": null
+        },
+        "Body": {
+          "Stmts": [
+            {
+              "Kind": 1,
+              "Callee": {
+                "Name": "Relay",
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/editorresources/Assets/Probe.fcg",
+                  "StartByte": 649,
+                  "EndByte": 654,
+                  "StartLine": 24,
+                  "StartCol": 5
+                }
+              },
+              "Args": [
+                {
+                  "Name": "OnTappedButton",
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/editorresources/Assets/Probe.fcg",
+                    "StartByte": 655,
+                    "EndByte": 669,
+                    "StartLine": 24,
+                    "StartCol": 11
+                  }
+                },
+                {
+                  "Name": "player",
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/editorresources/Assets/Probe.fcg",
+                    "StartByte": 671,
+                    "EndByte": 677,
+                    "StartLine": 24,
+                    "StartCol": 27
+                  }
+                },
+                {
+                  "Type": null,
+                  "Elems": [
+                    {
+                      "Name": "player",
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/editorresources/Assets/Probe.fcg",
+                        "StartByte": 680,
+                        "EndByte": 686,
+                        "StartLine": 24,
+                        "StartCol": 36
+                      }
+                    },
+                    {
+                      "Name": "target",
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/editorresources/Assets/Probe.fcg",
+                        "StartByte": 688,
+                        "EndByte": 694,
+                        "StartLine": 24,
+                        "StartCol": 44
+                      }
+                    }
+                  ],
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/editorresources/Assets/Probe.fcg",
+                    "StartByte": 679,
+                    "EndByte": 695,
+                    "StartLine": 24,
+                    "StartCol": 35
+                  }
+                }
+              ],
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/editorresources/Assets/Probe.fcg",
+                "StartByte": 649,
+                "EndByte": 696,
+                "StartLine": 24,
+                "StartCol": 5
+              }
+            },
+            {
+              "Kind": 1,
+              "Callee": {
+                "Name": "DispatchEventToEntity",
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/editorresources/Assets/Probe.fcg",
+                  "StartByte": 701,
+                  "EndByte": 722,
+                  "StartLine": 25,
+                  "StartCol": 5
+                }
+              },
+              "Args": [
+                {
+                  "Name": "OnTappedButton",
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/editorresources/Assets/Probe.fcg",
+                    "StartByte": 723,
+                    "EndByte": 737,
+                    "StartLine": 25,
+                    "StartCol": 27
+                  }
+                },
+                {
+                  "Name": "player",
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/editorresources/Assets/Probe.fcg",
+                    "StartByte": 739,
+                    "EndByte": 745,
+                    "StartLine": 25,
+                    "StartCol": 43
+                  }
+                },
+                {
+                  "Object": {
+                    "Name": "PlatformType",
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/editorresources/Assets/Probe.fcg",
+                      "StartByte": 747,
+                      "EndByte": 759,
+                      "StartLine": 25,
+                      "StartCol": 51
+                    }
+                  },
+                  "Name": "Server",
+                  "NameSpan": {
+                    "File": 1,
+                    "Path": "corpus/editorresources/Assets/Probe.fcg",
+                    "StartByte": 760,
+                    "EndByte": 766,
+                    "StartLine": 25,
+                    "StartCol": 64
+                  },
+                  "DotSpan": {
+                    "File": 1,
+                    "Path": "corpus/editorresources/Assets/Probe.fcg",
+                    "StartByte": 759,
+                    "EndByte": 760,
+                    "StartLine": 25,
+                    "StartCol": 63
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/editorresources/Assets/Probe.fcg",
+                    "StartByte": 747,
+                    "EndByte": 766,
+                    "StartLine": 25,
+                    "StartCol": 51
+                  }
+                },
+                {
+                  "Type": null,
+                  "Elems": [
+                    {
+                      "Name": "player",
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/editorresources/Assets/Probe.fcg",
+                        "StartByte": 769,
+                        "EndByte": 775,
+                        "StartLine": 25,
+                        "StartCol": 73
+                      }
+                    },
+                    {
+                      "Name": "target",
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/editorresources/Assets/Probe.fcg",
+                        "StartByte": 777,
+                        "EndByte": 783,
+                        "StartLine": 25,
+                        "StartCol": 81
+                      }
+                    }
+                  ],
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/editorresources/Assets/Probe.fcg",
+                    "StartByte": 768,
+                    "EndByte": 784,
+                    "StartLine": 25,
+                    "StartCol": 72
+                  }
+                }
+              ],
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/editorresources/Assets/Probe.fcg",
+                "StartByte": 701,
+                "EndByte": 785,
+                "StartLine": 25,
+                "StartCol": 5
+              }
+            }
+          ],
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/editorresources/Assets/Probe.fcg",
+            "StartByte": 643,
+            "EndByte": 789,
+            "StartLine": 23,
+            "StartCol": 59
+          }
+        },
+        "Decorators": null,
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/editorresources/Assets/Probe.fcg",
+          "StartByte": 587,
+          "EndByte": 789,
+          "StartLine": 23,
+          "StartCol": 3
+        }
+      },
+      {
+        "Async": false,
+        "Name": "Literals",
+        "NameSpan": {
+          "File": 1,
+          "Path": "corpus/editorresources/Assets/Probe.fcg",
+          "StartByte": 798,
+          "EndByte": 806,
+          "StartLine": 28,
+          "StartCol": 8
+        },
+        "Sig": {
+          "Params": [
+            {
+              "Out": false,
+              "Name": "key",
+              "NameSpan": {
+                "File": 1,
+                "Path": "corpus/editorresources/Assets/Probe.fcg",
+                "StartByte": 807,
+                "EndByte": 810,
+                "StartLine": 28,
+                "StartCol": 17
+              },
+              "Type": {
+                "Qualifier": "",
+                "Type": {
+                  "Kind": 2,
+                  "Name": "string",
+                  "Family": 0,
+                  "Args": null,
+                  "Func": null,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/editorresources/Assets/Probe.fcg",
+                    "StartByte": 811,
+                    "EndByte": 817,
+                    "StartLine": 28,
+                    "StartCol": 21
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/editorresources/Assets/Probe.fcg",
+                  "StartByte": 811,
+                  "EndByte": 817,
+                  "StartLine": 28,
+                  "StartCol": 21
+                }
+              },
+              "Default": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/editorresources/Assets/Probe.fcg",
+                "StartByte": 807,
+                "EndByte": 817,
+                "StartLine": 28,
+                "StartCol": 17
+              }
+            },
+            {
+              "Out": false,
+              "Name": "value",
+              "NameSpan": {
+                "File": 1,
+                "Path": "corpus/editorresources/Assets/Probe.fcg",
+                "StartByte": 819,
+                "EndByte": 824,
+                "StartLine": 28,
+                "StartCol": 29
+              },
+              "Type": {
+                "Qualifier": "",
+                "Type": {
+                  "Kind": 2,
+                  "Name": "int",
+                  "Family": 0,
+                  "Args": null,
+                  "Func": null,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/editorresources/Assets/Probe.fcg",
+                    "StartByte": 825,
+                    "EndByte": 828,
+                    "StartLine": 28,
+                    "StartCol": 35
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/editorresources/Assets/Probe.fcg",
+                  "StartByte": 825,
+                  "EndByte": 828,
+                  "StartLine": 28,
+                  "StartCol": 35
+                }
+              },
+              "Default": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/editorresources/Assets/Probe.fcg",
+                "StartByte": 819,
+                "EndByte": 828,
+                "StartLine": 28,
+                "StartCol": 29
+              }
+            }
+          ],
+          "Result": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 2,
+              "Name": "int",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/editorresources/Assets/Probe.fcg",
+                "StartByte": 830,
+                "EndByte": 833,
+                "StartLine": 28,
+                "StartCol": 40
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/editorresources/Assets/Probe.fcg",
+              "StartByte": 830,
+              "EndByte": 833,
+              "StartLine": 28,
+              "StartCol": 40
+            }
+          }
+        },
+        "Body": {
+          "Stmts": [
+            {
+              "Decl": {
+                "Name": "delta",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "corpus/editorresources/Assets/Probe.fcg",
+                  "StartByte": 844,
+                  "EndByte": 849,
+                  "StartLine": 29,
+                  "StartCol": 9
+                },
+                "Type": null,
+                "Init": {
+                  "Kind": 1,
+                  "Text": "5",
+                  "Neg": true,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/editorresources/Assets/Probe.fcg",
+                    "StartByte": 852,
+                    "EndByte": 854,
+                    "StartLine": 29,
+                    "StartCol": 17
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/editorresources/Assets/Probe.fcg",
+                  "StartByte": 840,
+                  "EndByte": 854,
+                  "StartLine": 29,
+                  "StartCol": 5
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/editorresources/Assets/Probe.fcg",
+                "StartByte": 840,
+                "EndByte": 854,
+                "StartLine": 29,
+                "StartCol": 5
+              }
+            },
+            {
+              "Decl": {
+                "Name": "paint",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "corpus/editorresources/Assets/Probe.fcg",
+                  "StartByte": 863,
+                  "EndByte": 868,
+                  "StartLine": 30,
+                  "StartCol": 9
+                },
+                "Type": null,
+                "Init": {
+                  "Kind": 8,
+                  "Text": "#FF0000",
+                  "Neg": false,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/editorresources/Assets/Probe.fcg",
+                    "StartByte": 871,
+                    "EndByte": 878,
+                    "StartLine": 30,
+                    "StartCol": 17
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/editorresources/Assets/Probe.fcg",
+                  "StartByte": 859,
+                  "EndByte": 878,
+                  "StartLine": 30,
+                  "StartCol": 5
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/editorresources/Assets/Probe.fcg",
+                "StartByte": 859,
+                "EndByte": 878,
+                "StartLine": 30,
+                "StartCol": 5
+              }
+            },
+            {
+              "Decl": {
+                "Name": "label",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "corpus/editorresources/Assets/Probe.fcg",
+                  "StartByte": 887,
+                  "EndByte": 892,
+                  "StartLine": 31,
+                  "StartCol": 9
+                },
+                "Type": null,
+                "Init": {
+                  "Text": {
+                    "Name": "key",
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/editorresources/Assets/Probe.fcg",
+                      "StartByte": 905,
+                      "EndByte": 908,
+                      "StartLine": 31,
+                      "StartCol": 27
+                    }
+                  },
+                  "Args": {
+                    "Type": null,
+                    "Elems": [
+                      {
+                        "Name": "value",
+                        "Span_": {
+                          "File": 1,
+                          "Path": "corpus/editorresources/Assets/Probe.fcg",
+                          "StartByte": 911,
+                          "EndByte": 916,
+                          "StartLine": 31,
+                          "StartCol": 33
+                        }
+                      },
+                      {
+                        "Kind": 4,
+                        "Text": "\"x\"",
+                        "Neg": false,
+                        "Span_": {
+                          "File": 1,
+                          "Path": "corpus/editorresources/Assets/Probe.fcg",
+                          "StartByte": 918,
+                          "EndByte": 921,
+                          "StartLine": 31,
+                          "StartCol": 40
+                        }
+                      }
+                    ],
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/editorresources/Assets/Probe.fcg",
+                      "StartByte": 910,
+                      "EndByte": 922,
+                      "StartLine": 31,
+                      "StartCol": 32
+                    }
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/editorresources/Assets/Probe.fcg",
+                    "StartByte": 895,
+                    "EndByte": 923,
+                    "StartLine": 31,
+                    "StartCol": 17
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/editorresources/Assets/Probe.fcg",
+                  "StartByte": 883,
+                  "EndByte": 923,
+                  "StartLine": 31,
+                  "StartCol": 5
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/editorresources/Assets/Probe.fcg",
+                "StartByte": 883,
+                "EndByte": 923,
+                "StartLine": 31,
+                "StartCol": 5
+              }
+            },
+            {
+              "Value": {
+                "Op": 1,
+                "Left": {
+                  "Name": "delta",
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/editorresources/Assets/Probe.fcg",
+                    "StartByte": 935,
+                    "EndByte": 940,
+                    "StartLine": 32,
+                    "StartCol": 12
+                  }
+                },
+                "Right": {
+                  "Kind": 1,
+                  "Text": "0xF",
+                  "Neg": false,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/editorresources/Assets/Probe.fcg",
+                    "StartByte": 943,
+                    "EndByte": 946,
+                    "StartLine": 32,
+                    "StartCol": 20
+                  }
+                },
+                "OpSpan": {
+                  "File": 1,
+                  "Path": "corpus/editorresources/Assets/Probe.fcg",
+                  "StartByte": 941,
+                  "EndByte": 942,
+                  "StartLine": 32,
+                  "StartCol": 18
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/editorresources/Assets/Probe.fcg",
+                  "StartByte": 935,
+                  "EndByte": 946,
+                  "StartLine": 32,
+                  "StartCol": 12
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/editorresources/Assets/Probe.fcg",
+                "StartByte": 928,
+                "EndByte": 946,
+                "StartLine": 32,
+                "StartCol": 5
+              }
+            }
+          ],
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/editorresources/Assets/Probe.fcg",
+            "StartByte": 834,
+            "EndByte": 950,
+            "StartLine": 28,
+            "StartCol": 44
+          }
+        },
+        "Decorators": null,
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/editorresources/Assets/Probe.fcg",
+          "StartByte": 793,
+          "EndByte": 950,
+          "StartLine": 28,
+          "StartCol": 3
+        }
+      },
+      {
+        "Async": false,
+        "Name": "Compute",
+        "NameSpan": {
+          "File": 1,
+          "Path": "corpus/editorresources/Assets/Probe.fcg",
+          "StartByte": 959,
+          "EndByte": 966,
+          "StartLine": 35,
+          "StartCol": 8
+        },
+        "Sig": {
+          "Params": [
+            {
+              "Out": false,
+              "Name": "n",
+              "NameSpan": {
+                "File": 1,
+                "Path": "corpus/editorresources/Assets/Probe.fcg",
+                "StartByte": 967,
+                "EndByte": 968,
+                "StartLine": 35,
+                "StartCol": 16
+              },
+              "Type": {
+                "Qualifier": "",
+                "Type": {
+                  "Kind": 2,
+                  "Name": "int",
+                  "Family": 0,
+                  "Args": null,
+                  "Func": null,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/editorresources/Assets/Probe.fcg",
+                    "StartByte": 969,
+                    "EndByte": 972,
+                    "StartLine": 35,
+                    "StartCol": 18
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/editorresources/Assets/Probe.fcg",
+                  "StartByte": 969,
+                  "EndByte": 972,
+                  "StartLine": 35,
+                  "StartCol": 18
+                }
+              },
+              "Default": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/editorresources/Assets/Probe.fcg",
+                "StartByte": 967,
+                "EndByte": 972,
+                "StartLine": 35,
+                "StartCol": 16
+              }
+            },
+            {
+              "Out": false,
+              "Name": "x",
+              "NameSpan": {
+                "File": 1,
+                "Path": "corpus/editorresources/Assets/Probe.fcg",
+                "StartByte": 974,
+                "EndByte": 975,
+                "StartLine": 35,
+                "StartCol": 23
+              },
+              "Type": {
+                "Qualifier": "",
+                "Type": {
+                  "Kind": 2,
+                  "Name": "float",
+                  "Family": 0,
+                  "Args": null,
+                  "Func": null,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/editorresources/Assets/Probe.fcg",
+                    "StartByte": 976,
+                    "EndByte": 981,
+                    "StartLine": 35,
+                    "StartCol": 25
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/editorresources/Assets/Probe.fcg",
+                  "StartByte": 976,
+                  "EndByte": 981,
+                  "StartLine": 35,
+                  "StartCol": 25
+                }
+              },
+              "Default": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/editorresources/Assets/Probe.fcg",
+                "StartByte": 974,
+                "EndByte": 981,
+                "StartLine": 35,
+                "StartCol": 23
+              }
+            }
+          ],
+          "Result": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 2,
+              "Name": "float",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/editorresources/Assets/Probe.fcg",
+                "StartByte": 983,
+                "EndByte": 988,
+                "StartLine": 35,
+                "StartCol": 32
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/editorresources/Assets/Probe.fcg",
+              "StartByte": 983,
+              "EndByte": 988,
+              "StartLine": 35,
+              "StartCol": 32
+            }
+          }
+        },
+        "Body": {
+          "Stmts": [
+            {
+              "Decl": {
+                "Name": "sum",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "corpus/editorresources/Assets/Probe.fcg",
+                  "StartByte": 999,
+                  "EndByte": 1002,
+                  "StartLine": 36,
+                  "StartCol": 9
+                },
+                "Type": null,
+                "Init": {
+                  "Op": 1,
+                  "Left": {
+                    "Name": "n",
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/editorresources/Assets/Probe.fcg",
+                      "StartByte": 1005,
+                      "EndByte": 1006,
+                      "StartLine": 36,
+                      "StartCol": 15
+                    }
+                  },
+                  "Right": {
+                    "Name": "x",
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/editorresources/Assets/Probe.fcg",
+                      "StartByte": 1009,
+                      "EndByte": 1010,
+                      "StartLine": 36,
+                      "StartCol": 19
+                    }
+                  },
+                  "OpSpan": {
+                    "File": 1,
+                    "Path": "corpus/editorresources/Assets/Probe.fcg",
+                    "StartByte": 1007,
+                    "EndByte": 1008,
+                    "StartLine": 36,
+                    "StartCol": 17
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/editorresources/Assets/Probe.fcg",
+                    "StartByte": 1005,
+                    "EndByte": 1010,
+                    "StartLine": 36,
+                    "StartCol": 15
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/editorresources/Assets/Probe.fcg",
+                  "StartByte": 995,
+                  "EndByte": 1010,
+                  "StartLine": 36,
+                  "StartCol": 5
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/editorresources/Assets/Probe.fcg",
+                "StartByte": 995,
+                "EndByte": 1010,
+                "StartLine": 36,
+                "StartCol": 5
+              }
+            },
+            {
+              "Decl": {
+                "Name": "i",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "corpus/editorresources/Assets/Probe.fcg",
+                  "StartByte": 1019,
+                  "EndByte": 1020,
+                  "StartLine": 37,
+                  "StartCol": 9
+                },
+                "Type": null,
+                "Init": {
+                  "Value": {
+                    "Callee": {
+                      "Object": {
+                        "Name": "Math",
+                        "Span_": {
+                          "File": 1,
+                          "Path": "corpus/editorresources/Assets/Probe.fcg",
+                          "StartByte": 1023,
+                          "EndByte": 1027,
+                          "StartLine": 37,
+                          "StartCol": 13
+                        }
+                      },
+                      "Name": "Max",
+                      "NameSpan": {
+                        "File": 1,
+                        "Path": "corpus/editorresources/Assets/Probe.fcg",
+                        "StartByte": 1028,
+                        "EndByte": 1031,
+                        "StartLine": 37,
+                        "StartCol": 18
+                      },
+                      "DotSpan": {
+                        "File": 1,
+                        "Path": "corpus/editorresources/Assets/Probe.fcg",
+                        "StartByte": 1027,
+                        "EndByte": 1028,
+                        "StartLine": 37,
+                        "StartCol": 17
+                      },
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/editorresources/Assets/Probe.fcg",
+                        "StartByte": 1023,
+                        "EndByte": 1031,
+                        "StartLine": 37,
+                        "StartCol": 13
+                      }
+                    },
+                    "Args": [
+                      {
+                        "Name": "n",
+                        "Span_": {
+                          "File": 1,
+                          "Path": "corpus/editorresources/Assets/Probe.fcg",
+                          "StartByte": 1032,
+                          "EndByte": 1033,
+                          "StartLine": 37,
+                          "StartCol": 22
+                        }
+                      },
+                      {
+                        "Name": "n",
+                        "Span_": {
+                          "File": 1,
+                          "Path": "corpus/editorresources/Assets/Probe.fcg",
+                          "StartByte": 1035,
+                          "EndByte": 1036,
+                          "StartLine": 37,
+                          "StartCol": 25
+                        }
+                      }
+                    ],
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/editorresources/Assets/Probe.fcg",
+                      "StartByte": 1023,
+                      "EndByte": 1037,
+                      "StartLine": 37,
+                      "StartCol": 13
+                    }
+                  },
+                  "Type": {
+                    "Qualifier": "",
+                    "Type": {
+                      "Kind": 2,
+                      "Name": "int",
+                      "Family": 0,
+                      "Args": null,
+                      "Func": null,
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/editorresources/Assets/Probe.fcg",
+                        "StartByte": 1041,
+                        "EndByte": 1044,
+                        "StartLine": 37,
+                        "StartCol": 31
+                      }
+                    },
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/editorresources/Assets/Probe.fcg",
+                      "StartByte": 1041,
+                      "EndByte": 1044,
+                      "StartLine": 37,
+                      "StartCol": 31
+                    }
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/editorresources/Assets/Probe.fcg",
+                    "StartByte": 1023,
+                    "EndByte": 1044,
+                    "StartLine": 37,
+                    "StartCol": 13
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/editorresources/Assets/Probe.fcg",
+                  "StartByte": 1015,
+                  "EndByte": 1044,
+                  "StartLine": 37,
+                  "StartCol": 5
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/editorresources/Assets/Probe.fcg",
+                "StartByte": 1015,
+                "EndByte": 1044,
+                "StartLine": 37,
+                "StartCol": 5
+              }
+            },
+            {
+              "Decl": {
+                "Name": "f",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "corpus/editorresources/Assets/Probe.fcg",
+                  "StartByte": 1053,
+                  "EndByte": 1054,
+                  "StartLine": 38,
+                  "StartCol": 9
+                },
+                "Type": null,
+                "Init": {
+                  "Value": {
+                    "Callee": {
+                      "Object": {
+                        "Name": "Math",
+                        "Span_": {
+                          "File": 1,
+                          "Path": "corpus/editorresources/Assets/Probe.fcg",
+                          "StartByte": 1057,
+                          "EndByte": 1061,
+                          "StartLine": 38,
+                          "StartCol": 13
+                        }
+                      },
+                      "Name": "Min",
+                      "NameSpan": {
+                        "File": 1,
+                        "Path": "corpus/editorresources/Assets/Probe.fcg",
+                        "StartByte": 1062,
+                        "EndByte": 1065,
+                        "StartLine": 38,
+                        "StartCol": 18
+                      },
+                      "DotSpan": {
+                        "File": 1,
+                        "Path": "corpus/editorresources/Assets/Probe.fcg",
+                        "StartByte": 1061,
+                        "EndByte": 1062,
+                        "StartLine": 38,
+                        "StartCol": 17
+                      },
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/editorresources/Assets/Probe.fcg",
+                        "StartByte": 1057,
+                        "EndByte": 1065,
+                        "StartLine": 38,
+                        "StartCol": 13
+                      }
+                    },
+                    "Args": [
+                      {
+                        "Name": "n",
+                        "Span_": {
+                          "File": 1,
+                          "Path": "corpus/editorresources/Assets/Probe.fcg",
+                          "StartByte": 1066,
+                          "EndByte": 1067,
+                          "StartLine": 38,
+                          "StartCol": 22
+                        }
+                      },
+                      {
+                        "Name": "x",
+                        "Span_": {
+                          "File": 1,
+                          "Path": "corpus/editorresources/Assets/Probe.fcg",
+                          "StartByte": 1069,
+                          "EndByte": 1070,
+                          "StartLine": 38,
+                          "StartCol": 25
+                        }
+                      }
+                    ],
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/editorresources/Assets/Probe.fcg",
+                      "StartByte": 1057,
+                      "EndByte": 1071,
+                      "StartLine": 38,
+                      "StartCol": 13
+                    }
+                  },
+                  "Type": {
+                    "Qualifier": "",
+                    "Type": {
+                      "Kind": 2,
+                      "Name": "float",
+                      "Family": 0,
+                      "Args": null,
+                      "Func": null,
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/editorresources/Assets/Probe.fcg",
+                        "StartByte": 1075,
+                        "EndByte": 1080,
+                        "StartLine": 38,
+                        "StartCol": 31
+                      }
+                    },
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/editorresources/Assets/Probe.fcg",
+                      "StartByte": 1075,
+                      "EndByte": 1080,
+                      "StartLine": 38,
+                      "StartCol": 31
+                    }
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/editorresources/Assets/Probe.fcg",
+                    "StartByte": 1057,
+                    "EndByte": 1080,
+                    "StartLine": 38,
+                    "StartCol": 13
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/editorresources/Assets/Probe.fcg",
+                  "StartByte": 1049,
+                  "EndByte": 1080,
+                  "StartLine": 38,
+                  "StartCol": 5
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/editorresources/Assets/Probe.fcg",
+                "StartByte": 1049,
+                "EndByte": 1080,
+                "StartLine": 38,
+                "StartCol": 5
+              }
+            },
+            {
+              "Cond": {
+                "Op": 8,
+                "Left": {
+                  "Name": "n",
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/editorresources/Assets/Probe.fcg",
+                    "StartByte": 1088,
+                    "EndByte": 1089,
+                    "StartLine": 39,
+                    "StartCol": 8
+                  }
+                },
+                "Right": {
+                  "Name": "x",
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/editorresources/Assets/Probe.fcg",
+                    "StartByte": 1092,
+                    "EndByte": 1093,
+                    "StartLine": 39,
+                    "StartCol": 12
+                  }
+                },
+                "OpSpan": {
+                  "File": 1,
+                  "Path": "corpus/editorresources/Assets/Probe.fcg",
+                  "StartByte": 1090,
+                  "EndByte": 1091,
+                  "StartLine": 39,
+                  "StartCol": 10
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/editorresources/Assets/Probe.fcg",
+                  "StartByte": 1088,
+                  "EndByte": 1093,
+                  "StartLine": 39,
+                  "StartCol": 8
+                }
+              },
+              "Then": {
+                "Stmts": [
+                  {
+                    "Value": {
+                      "Name": "sum",
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/editorresources/Assets/Probe.fcg",
+                        "StartByte": 1109,
+                        "EndByte": 1112,
+                        "StartLine": 40,
+                        "StartCol": 14
+                      }
+                    },
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/editorresources/Assets/Probe.fcg",
+                      "StartByte": 1102,
+                      "EndByte": 1112,
+                      "StartLine": 40,
+                      "StartCol": 7
+                    }
+                  }
+                ],
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/editorresources/Assets/Probe.fcg",
+                  "StartByte": 1094,
+                  "EndByte": 1118,
+                  "StartLine": 39,
+                  "StartCol": 14
+                }
+              },
+              "Else": null,
+              "ElseSpan": {
+                "File": 0,
+                "Path": "",
+                "StartByte": 0,
+                "EndByte": 0,
+                "StartLine": 0,
+                "StartCol": 0
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/editorresources/Assets/Probe.fcg",
+                "StartByte": 1085,
+                "EndByte": 1118,
+                "StartLine": 39,
+                "StartCol": 5
+              }
+            },
+            {
+              "Value": {
+                "Op": 1,
+                "Left": {
+                  "Value": {
+                    "Name": "i",
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/editorresources/Assets/Probe.fcg",
+                      "StartByte": 1130,
+                      "EndByte": 1131,
+                      "StartLine": 42,
+                      "StartCol": 12
+                    }
+                  },
+                  "Type": {
+                    "Qualifier": "",
+                    "Type": {
+                      "Kind": 2,
+                      "Name": "float",
+                      "Family": 0,
+                      "Args": null,
+                      "Func": null,
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/editorresources/Assets/Probe.fcg",
+                        "StartByte": 1135,
+                        "EndByte": 1140,
+                        "StartLine": 42,
+                        "StartCol": 17
+                      }
+                    },
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/editorresources/Assets/Probe.fcg",
+                      "StartByte": 1135,
+                      "EndByte": 1140,
+                      "StartLine": 42,
+                      "StartCol": 17
+                    }
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/editorresources/Assets/Probe.fcg",
+                    "StartByte": 1130,
+                    "EndByte": 1140,
+                    "StartLine": 42,
+                    "StartCol": 12
+                  }
+                },
+                "Right": {
+                  "Name": "f",
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/editorresources/Assets/Probe.fcg",
+                    "StartByte": 1143,
+                    "EndByte": 1144,
+                    "StartLine": 42,
+                    "StartCol": 25
+                  }
+                },
+                "OpSpan": {
+                  "File": 1,
+                  "Path": "corpus/editorresources/Assets/Probe.fcg",
+                  "StartByte": 1141,
+                  "EndByte": 1142,
+                  "StartLine": 42,
+                  "StartCol": 23
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/editorresources/Assets/Probe.fcg",
+                  "StartByte": 1130,
+                  "EndByte": 1144,
+                  "StartLine": 42,
+                  "StartCol": 12
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/editorresources/Assets/Probe.fcg",
+                "StartByte": 1123,
+                "EndByte": 1144,
+                "StartLine": 42,
+                "StartCol": 5
+              }
+            }
+          ],
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/editorresources/Assets/Probe.fcg",
+            "StartByte": 989,
+            "EndByte": 1148,
+            "StartLine": 35,
+            "StartCol": 38
+          }
+        },
+        "Decorators": null,
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/editorresources/Assets/Probe.fcg",
+          "StartByte": 954,
+          "EndByte": 1148,
+          "StartLine": 35,
+          "StartCol": 3
+        }
+      },
+      {
+        "Segments": [
+          "OnAwake"
+        ],
+        "NameSpan": {
+          "File": 1,
+          "Path": "corpus/editorresources/Assets/Probe.fcg",
+          "StartByte": 1158,
+          "EndByte": 1165,
+          "StartLine": 45,
+          "StartCol": 9
+        },
+        "Params": null,
+        "Body": {
+          "Stmts": null,
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/editorresources/Assets/Probe.fcg",
+            "StartByte": 1168,
+            "EndByte": 1170,
+            "StartLine": 45,
+            "StartCol": 19
+          }
+        },
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/editorresources/Assets/Probe.fcg",
+          "StartByte": 1152,
+          "EndByte": 1170,
+          "StartLine": 45,
+          "StartCol": 3
+        }
+      },
+      {
+        "Segments": [
+          "OnTappedButton"
+        ],
+        "NameSpan": {
+          "File": 1,
+          "Path": "corpus/editorresources/Assets/Probe.fcg",
+          "StartByte": 1179,
+          "EndByte": 1193,
+          "StartLine": 46,
+          "StartCol": 9
+        },
+        "Params": [
+          {
+            "Name": "player",
+            "NameSpan": {
+              "File": 1,
+              "Path": "corpus/editorresources/Assets/Probe.fcg",
+              "StartByte": 1194,
+              "EndByte": 1200,
+              "StartLine": 46,
+              "StartCol": 24
+            },
+            "Type": {
+              "Qualifier": "",
+              "Type": {
+                "Kind": 3,
+                "Name": "entity",
+                "Family": 3,
+                "Args": [
+                  {
+                    "Qualifier": "",
+                    "Type": {
+                      "Kind": 1,
+                      "Name": "Player",
+                      "Family": 0,
+                      "Args": null,
+                      "Func": null,
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/editorresources/Assets/Probe.fcg",
+                        "StartByte": 1208,
+                        "EndByte": 1214,
+                        "StartLine": 46,
+                        "StartCol": 38
+                      }
+                    },
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/editorresources/Assets/Probe.fcg",
+                      "StartByte": 1208,
+                      "EndByte": 1214,
+                      "StartLine": 46,
+                      "StartCol": 38
+                    }
+                  }
+                ],
+                "Func": null,
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/editorresources/Assets/Probe.fcg",
+                  "StartByte": 1201,
+                  "EndByte": 1215,
+                  "StartLine": 46,
+                  "StartCol": 31
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/editorresources/Assets/Probe.fcg",
+                "StartByte": 1201,
+                "EndByte": 1215,
+                "StartLine": 46,
+                "StartCol": 31
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/editorresources/Assets/Probe.fcg",
+              "StartByte": 1194,
+              "EndByte": 1215,
+              "StartLine": 46,
+              "StartCol": 24
+            }
+          },
+          {
+            "Name": "button",
+            "NameSpan": {
+              "File": 1,
+              "Path": "corpus/editorresources/Assets/Probe.fcg",
+              "StartByte": 1217,
+              "EndByte": 1223,
+              "StartLine": 46,
+              "StartCol": 47
+            },
+            "Type": {
+              "Qualifier": "",
+              "Type": {
+                "Kind": 3,
+                "Name": "entity",
+                "Family": 3,
+                "Args": [
+                  {
+                    "Qualifier": "",
+                    "Type": {
+                      "Kind": 1,
+                      "Name": "Entity",
+                      "Family": 0,
+                      "Args": null,
+                      "Func": null,
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/editorresources/Assets/Probe.fcg",
+                        "StartByte": 1231,
+                        "EndByte": 1237,
+                        "StartLine": 46,
+                        "StartCol": 61
+                      }
+                    },
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/editorresources/Assets/Probe.fcg",
+                      "StartByte": 1231,
+                      "EndByte": 1237,
+                      "StartLine": 46,
+                      "StartCol": 61
+                    }
+                  }
+                ],
+                "Func": null,
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/editorresources/Assets/Probe.fcg",
+                  "StartByte": 1224,
+                  "EndByte": 1238,
+                  "StartLine": 46,
+                  "StartCol": 54
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/editorresources/Assets/Probe.fcg",
+                "StartByte": 1224,
+                "EndByte": 1238,
+                "StartLine": 46,
+                "StartCol": 54
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/editorresources/Assets/Probe.fcg",
+              "StartByte": 1217,
+              "EndByte": 1238,
+              "StartLine": 46,
+              "StartCol": 47
+            }
+          }
+        ],
+        "Body": {
+          "Stmts": null,
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/editorresources/Assets/Probe.fcg",
+            "StartByte": 1240,
+            "EndByte": 1242,
+            "StartLine": 46,
+            "StartCol": 70
+          }
+        },
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/editorresources/Assets/Probe.fcg",
+          "StartByte": 1173,
+          "EndByte": 1242,
+          "StartLine": 46,
+          "StartCol": 3
+        }
+      }
+    ],
+    "Decorators": null,
+    "Span_": {
+      "File": 1,
+      "Path": "corpus/editorresources/Assets/Probe.fcg",
+      "StartByte": 151,
+      "EndByte": 1244,
+      "StartLine": 6,
+      "StartCol": 1
+    }
+  },
+  "HeaderDecls": null,
+  "Span_": {
+    "File": 1,
+    "Path": "corpus/editorresources/Assets/Probe.fcg",
+    "StartByte": 0,
+    "EndByte": 1245,
+    "StartLine": 1,
+    "StartCol": 1
+  }
+}

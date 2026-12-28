@@ -1,0 +1,197 @@
+{
+  "Path": "corpus/dualevents/Assets/Main.fcg",
+  "FileID": 1,
+  "Kind": 1,
+  "Imports": [
+    {
+      "Lib": true,
+      "Name": "",
+      "Path": "\"StdLibrary.fcc\"",
+      "Alias": "StdLibrary",
+      "HasAli": true,
+      "Span_": {
+        "File": 1,
+        "Path": "corpus/dualevents/Assets/Main.fcg",
+        "StartByte": 0,
+        "EndByte": 37,
+        "StartLine": 1,
+        "StartCol": 1
+      }
+    },
+    {
+      "Lib": true,
+      "Name": "",
+      "Path": "\"./EventOne.fcc\"",
+      "Alias": "EventOne",
+      "HasAli": true,
+      "Span_": {
+        "File": 1,
+        "Path": "corpus/dualevents/Assets/Main.fcg",
+        "StartByte": 38,
+        "EndByte": 73,
+        "StartLine": 2,
+        "StartCol": 1
+      }
+    }
+  ],
+  "Graph": {
+    "Static": true,
+    "Name": "PingUser",
+    "Body": [
+      {
+        "Segments": [
+          "OnPing"
+        ],
+        "NameSpan": {
+          "File": 1,
+          "Path": "corpus/dualevents/Assets/Main.fcg",
+          "StartByte": 125,
+          "EndByte": 131,
+          "StartLine": 6,
+          "StartCol": 9
+        },
+        "Params": [
+          {
+            "Name": "value",
+            "NameSpan": {
+              "File": 1,
+              "Path": "corpus/dualevents/Assets/Main.fcg",
+              "StartByte": 132,
+              "EndByte": 137,
+              "StartLine": 6,
+              "StartCol": 16
+            },
+            "Type": {
+              "Qualifier": "",
+              "Type": {
+                "Kind": 2,
+                "Name": "int",
+                "Family": 0,
+                "Args": null,
+                "Func": null,
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/dualevents/Assets/Main.fcg",
+                  "StartByte": 138,
+                  "EndByte": 141,
+                  "StartLine": 6,
+                  "StartCol": 22
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/dualevents/Assets/Main.fcg",
+                "StartByte": 138,
+                "EndByte": 141,
+                "StartLine": 6,
+                "StartCol": 22
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/dualevents/Assets/Main.fcg",
+              "StartByte": 132,
+              "EndByte": 141,
+              "StartLine": 6,
+              "StartCol": 16
+            }
+          }
+        ],
+        "Body": {
+          "Stmts": [
+            {
+              "Decl": {
+                "Name": "copy",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "corpus/dualevents/Assets/Main.fcg",
+                  "StartByte": 153,
+                  "EndByte": 157,
+                  "StartLine": 7,
+                  "StartCol": 9
+                },
+                "Type": null,
+                "Init": {
+                  "Name": "value",
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/dualevents/Assets/Main.fcg",
+                    "StartByte": 160,
+                    "EndByte": 165,
+                    "StartLine": 7,
+                    "StartCol": 16
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/dualevents/Assets/Main.fcg",
+                  "StartByte": 149,
+                  "EndByte": 165,
+                  "StartLine": 7,
+                  "StartCol": 5
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/dualevents/Assets/Main.fcg",
+                "StartByte": 149,
+                "EndByte": 165,
+                "StartLine": 7,
+                "StartCol": 5
+              }
+            }
+          ],
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/dualevents/Assets/Main.fcg",
+            "StartByte": 143,
+            "EndByte": 169,
+            "StartLine": 6,
+            "StartCol": 27
+          }
+        },
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/dualevents/Assets/Main.fcg",
+          "StartByte": 119,
+          "EndByte": 169,
+          "StartLine": 6,
+          "StartCol": 3
+        }
+      }
+    ],
+    "Decorators": [
+      {
+        "Kind": 1,
+        "Name": "platform_client",
+        "Type": null,
+        "Types": null,
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/dualevents/Assets/Main.fcg",
+          "StartByte": 75,
+          "EndByte": 92,
+          "StartLine": 4,
+          "StartCol": 1
+        }
+      }
+    ],
+    "Span_": {
+      "File": 1,
+      "Path": "corpus/dualevents/Assets/Main.fcg",
+      "StartByte": 75,
+      "EndByte": 171,
+      "StartLine": 4,
+      "StartCol": 1
+    }
+  },
+  "HeaderDecls": null,
+  "Span_": {
+    "File": 1,
+    "Path": "corpus/dualevents/Assets/Main.fcg",
+    "StartByte": 0,
+    "EndByte": 172,
+    "StartLine": 1,
+    "StartCol": 1
+  }
+}

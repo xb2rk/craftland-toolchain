@@ -1,0 +1,2640 @@
+{
+  "Path": "valid/control.fcg",
+  "FileID": 1,
+  "Kind": 1,
+  "Imports": null,
+  "Graph": {
+    "Static": false,
+    "Name": "G",
+    "Body": [
+      {
+        "Name": "_L",
+        "NameSpan": {
+          "File": 1,
+          "Path": "valid/control.fcg",
+          "StartByte": 12,
+          "EndByte": 14,
+          "StartLine": 2,
+          "StartCol": 3
+        },
+        "Type": {
+          "Qualifier": "",
+          "Type": {
+            "Kind": 3,
+            "Name": "List",
+            "Family": 1,
+            "Args": [
+              {
+                "Qualifier": "",
+                "Type": {
+                  "Kind": 3,
+                  "Name": "entity",
+                  "Family": 3,
+                  "Args": [
+                    {
+                      "Qualifier": "",
+                      "Type": {
+                        "Kind": 1,
+                        "Name": "Entity",
+                        "Family": 0,
+                        "Args": null,
+                        "Func": null,
+                        "Span_": {
+                          "File": 1,
+                          "Path": "valid/control.fcg",
+                          "StartByte": 27,
+                          "EndByte": 33,
+                          "StartLine": 2,
+                          "StartCol": 18
+                        }
+                      },
+                      "Span_": {
+                        "File": 1,
+                        "Path": "valid/control.fcg",
+                        "StartByte": 27,
+                        "EndByte": 33,
+                        "StartLine": 2,
+                        "StartCol": 18
+                      }
+                    }
+                  ],
+                  "Func": null,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "valid/control.fcg",
+                    "StartByte": 20,
+                    "EndByte": 34,
+                    "StartLine": 2,
+                    "StartCol": 11
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "valid/control.fcg",
+                  "StartByte": 20,
+                  "EndByte": 34,
+                  "StartLine": 2,
+                  "StartCol": 11
+                }
+              }
+            ],
+            "Func": null,
+            "Span_": {
+              "File": 1,
+              "Path": "valid/control.fcg",
+              "StartByte": 15,
+              "EndByte": 35,
+              "StartLine": 2,
+              "StartCol": 6
+            }
+          },
+          "Span_": {
+            "File": 1,
+            "Path": "valid/control.fcg",
+            "StartByte": 15,
+            "EndByte": 35,
+            "StartLine": 2,
+            "StartCol": 6
+          }
+        },
+        "Init": {
+          "Kind": 7,
+          "Text": "nil",
+          "Neg": false,
+          "Span_": {
+            "File": 1,
+            "Path": "valid/control.fcg",
+            "StartByte": 38,
+            "EndByte": 41,
+            "StartLine": 2,
+            "StartCol": 29
+          }
+        },
+        "Decorators": null,
+        "Span_": {
+          "File": 1,
+          "Path": "valid/control.fcg",
+          "StartByte": 12,
+          "EndByte": 41,
+          "StartLine": 2,
+          "StartCol": 3
+        }
+      },
+      {
+        "Name": "c",
+        "NameSpan": {
+          "File": 1,
+          "Path": "valid/control.fcg",
+          "StartByte": 44,
+          "EndByte": 45,
+          "StartLine": 3,
+          "StartCol": 3
+        },
+        "Type": {
+          "Qualifier": "",
+          "Type": {
+            "Kind": 1,
+            "Name": "Color",
+            "Family": 0,
+            "Args": null,
+            "Func": null,
+            "Span_": {
+              "File": 1,
+              "Path": "valid/control.fcg",
+              "StartByte": 46,
+              "EndByte": 51,
+              "StartLine": 3,
+              "StartCol": 5
+            }
+          },
+          "Span_": {
+            "File": 1,
+            "Path": "valid/control.fcg",
+            "StartByte": 46,
+            "EndByte": 51,
+            "StartLine": 3,
+            "StartCol": 5
+          }
+        },
+        "Init": {
+          "Type": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 1,
+              "Name": "Color",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "valid/control.fcg",
+                "StartByte": 54,
+                "EndByte": 59,
+                "StartLine": 3,
+                "StartCol": 13
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "valid/control.fcg",
+              "StartByte": 54,
+              "EndByte": 59,
+              "StartLine": 3,
+              "StartCol": 13
+            }
+          },
+          "Name": "Red",
+          "Span_": {
+            "File": 1,
+            "Path": "valid/control.fcg",
+            "StartByte": 54,
+            "EndByte": 63,
+            "StartLine": 3,
+            "StartCol": 13
+          }
+        },
+        "Decorators": null,
+        "Span_": {
+          "File": 1,
+          "Path": "valid/control.fcg",
+          "StartByte": 44,
+          "EndByte": 63,
+          "StartLine": 3,
+          "StartCol": 3
+        }
+      },
+      {
+        "Segments": [
+          "Host",
+          "Ready"
+        ],
+        "NameSpan": {
+          "File": 1,
+          "Path": "valid/control.fcg",
+          "StartByte": 78,
+          "EndByte": 83,
+          "StartLine": 5,
+          "StartCol": 14
+        },
+        "Params": [
+          {
+            "Name": "player",
+            "NameSpan": {
+              "File": 1,
+              "Path": "valid/control.fcg",
+              "StartByte": 84,
+              "EndByte": 90,
+              "StartLine": 5,
+              "StartCol": 20
+            },
+            "Type": {
+              "Qualifier": "",
+              "Type": {
+                "Kind": 3,
+                "Name": "entity",
+                "Family": 3,
+                "Args": [
+                  {
+                    "Qualifier": "",
+                    "Type": {
+                      "Kind": 1,
+                      "Name": "Player",
+                      "Family": 0,
+                      "Args": null,
+                      "Func": null,
+                      "Span_": {
+                        "File": 1,
+                        "Path": "valid/control.fcg",
+                        "StartByte": 98,
+                        "EndByte": 104,
+                        "StartLine": 5,
+                        "StartCol": 34
+                      }
+                    },
+                    "Span_": {
+                      "File": 1,
+                      "Path": "valid/control.fcg",
+                      "StartByte": 98,
+                      "EndByte": 104,
+                      "StartLine": 5,
+                      "StartCol": 34
+                    }
+                  }
+                ],
+                "Func": null,
+                "Span_": {
+                  "File": 1,
+                  "Path": "valid/control.fcg",
+                  "StartByte": 91,
+                  "EndByte": 105,
+                  "StartLine": 5,
+                  "StartCol": 27
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "valid/control.fcg",
+                "StartByte": 91,
+                "EndByte": 105,
+                "StartLine": 5,
+                "StartCol": 27
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "valid/control.fcg",
+              "StartByte": 84,
+              "EndByte": 105,
+              "StartLine": 5,
+              "StartCol": 20
+            }
+          }
+        ],
+        "Body": {
+          "Stmts": null,
+          "Span_": {
+            "File": 1,
+            "Path": "valid/control.fcg",
+            "StartByte": 107,
+            "EndByte": 112,
+            "StartLine": 5,
+            "StartCol": 43
+          }
+        },
+        "Span_": {
+          "File": 1,
+          "Path": "valid/control.fcg",
+          "StartByte": 67,
+          "EndByte": 112,
+          "StartLine": 5,
+          "StartCol": 3
+        }
+      },
+      {
+        "Async": true,
+        "Name": "Read",
+        "NameSpan": {
+          "File": 1,
+          "Path": "valid/control.fcg",
+          "StartByte": 127,
+          "EndByte": 131,
+          "StartLine": 8,
+          "StartCol": 14
+        },
+        "Sig": {
+          "Params": [
+            {
+              "Out": false,
+              "Name": "sheet",
+              "NameSpan": {
+                "File": 1,
+                "Path": "valid/control.fcg",
+                "StartByte": 132,
+                "EndByte": 137,
+                "StartLine": 8,
+                "StartCol": 19
+              },
+              "Type": {
+                "Qualifier": "",
+                "Type": {
+                  "Kind": 2,
+                  "Name": "string",
+                  "Family": 0,
+                  "Args": null,
+                  "Func": null,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "valid/control.fcg",
+                    "StartByte": 138,
+                    "EndByte": 144,
+                    "StartLine": 8,
+                    "StartCol": 25
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "valid/control.fcg",
+                  "StartByte": 138,
+                  "EndByte": 144,
+                  "StartLine": 8,
+                  "StartCol": 25
+                }
+              },
+              "Default": null,
+              "Span_": {
+                "File": 1,
+                "Path": "valid/control.fcg",
+                "StartByte": 132,
+                "EndByte": 144,
+                "StartLine": 8,
+                "StartCol": 19
+              }
+            },
+            {
+              "Out": true,
+              "Name": "value",
+              "NameSpan": {
+                "File": 1,
+                "Path": "valid/control.fcg",
+                "StartByte": 154,
+                "EndByte": 159,
+                "StartLine": 8,
+                "StartCol": 41
+              },
+              "Type": {
+                "Qualifier": "",
+                "Type": {
+                  "Kind": 2,
+                  "Name": "int",
+                  "Family": 0,
+                  "Args": null,
+                  "Func": null,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "valid/control.fcg",
+                    "StartByte": 160,
+                    "EndByte": 163,
+                    "StartLine": 8,
+                    "StartCol": 47
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "valid/control.fcg",
+                  "StartByte": 160,
+                  "EndByte": 163,
+                  "StartLine": 8,
+                  "StartCol": 47
+                }
+              },
+              "Default": null,
+              "Span_": {
+                "File": 1,
+                "Path": "valid/control.fcg",
+                "StartByte": 146,
+                "EndByte": 163,
+                "StartLine": 8,
+                "StartCol": 33
+              }
+            }
+          ],
+          "Result": null
+        },
+        "Body": {
+          "Stmts": [
+            {
+              "Decl": {
+                "Name": "cb",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "valid/control.fcg",
+                  "StartByte": 175,
+                  "EndByte": 177,
+                  "StartLine": 9,
+                  "StartCol": 9
+                },
+                "Type": null,
+                "Init": {
+                  "Async": false,
+                  "Sig": {
+                    "Params": [
+                      {
+                        "Out": false,
+                        "Name": "x",
+                        "NameSpan": {
+                          "File": 1,
+                          "Path": "valid/control.fcg",
+                          "StartByte": 185,
+                          "EndByte": 186,
+                          "StartLine": 9,
+                          "StartCol": 19
+                        },
+                        "Type": {
+                          "Qualifier": "",
+                          "Type": {
+                            "Kind": 2,
+                            "Name": "int",
+                            "Family": 0,
+                            "Args": null,
+                            "Func": null,
+                            "Span_": {
+                              "File": 1,
+                              "Path": "valid/control.fcg",
+                              "StartByte": 187,
+                              "EndByte": 190,
+                              "StartLine": 9,
+                              "StartCol": 21
+                            }
+                          },
+                          "Span_": {
+                            "File": 1,
+                            "Path": "valid/control.fcg",
+                            "StartByte": 187,
+                            "EndByte": 190,
+                            "StartLine": 9,
+                            "StartCol": 21
+                          }
+                        },
+                        "Default": null,
+                        "Span_": {
+                          "File": 1,
+                          "Path": "valid/control.fcg",
+                          "StartByte": 185,
+                          "EndByte": 190,
+                          "StartLine": 9,
+                          "StartCol": 19
+                        }
+                      }
+                    ],
+                    "Result": {
+                      "Qualifier": "",
+                      "Type": {
+                        "Kind": 2,
+                        "Name": "int",
+                        "Family": 0,
+                        "Args": null,
+                        "Func": null,
+                        "Span_": {
+                          "File": 1,
+                          "Path": "valid/control.fcg",
+                          "StartByte": 192,
+                          "EndByte": 195,
+                          "StartLine": 9,
+                          "StartCol": 26
+                        }
+                      },
+                      "Span_": {
+                        "File": 1,
+                        "Path": "valid/control.fcg",
+                        "StartByte": 192,
+                        "EndByte": 195,
+                        "StartLine": 9,
+                        "StartCol": 26
+                      }
+                    }
+                  },
+                  "Body": {
+                    "Stmts": [
+                      {
+                        "Value": {
+                          "Name": "x",
+                          "Span_": {
+                            "File": 1,
+                            "Path": "valid/control.fcg",
+                            "StartByte": 211,
+                            "EndByte": 212,
+                            "StartLine": 10,
+                            "StartCol": 14
+                          }
+                        },
+                        "Span_": {
+                          "File": 1,
+                          "Path": "valid/control.fcg",
+                          "StartByte": 204,
+                          "EndByte": 212,
+                          "StartLine": 10,
+                          "StartCol": 7
+                        }
+                      }
+                    ],
+                    "Span_": {
+                      "File": 1,
+                      "Path": "valid/control.fcg",
+                      "StartByte": 196,
+                      "EndByte": 218,
+                      "StartLine": 9,
+                      "StartCol": 30
+                    }
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "valid/control.fcg",
+                    "StartByte": 180,
+                    "EndByte": 218,
+                    "StartLine": 9,
+                    "StartCol": 14
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "valid/control.fcg",
+                  "StartByte": 171,
+                  "EndByte": 218,
+                  "StartLine": 9,
+                  "StartCol": 5
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "valid/control.fcg",
+                "StartByte": 171,
+                "EndByte": 218,
+                "StartLine": 9,
+                "StartCol": 5
+              }
+            },
+            {
+              "Kind": 3,
+              "Callee": {
+                "Name": "WaitForMillisecond",
+                "Span_": {
+                  "File": 1,
+                  "Path": "valid/control.fcg",
+                  "StartByte": 228,
+                  "EndByte": 246,
+                  "StartLine": 12,
+                  "StartCol": 10
+                }
+              },
+              "Args": [
+                {
+                  "Kind": 1,
+                  "Text": "100",
+                  "Neg": false,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "valid/control.fcg",
+                    "StartByte": 247,
+                    "EndByte": 250,
+                    "StartLine": 12,
+                    "StartCol": 29
+                  }
+                }
+              ],
+              "Span_": {
+                "File": 1,
+                "Path": "valid/control.fcg",
+                "StartByte": 223,
+                "EndByte": 251,
+                "StartLine": 12,
+                "StartCol": 5
+              }
+            },
+            {
+              "Kind": 2,
+              "Callee": {
+                "Name": "ShowTip",
+                "Span_": {
+                  "File": 1,
+                  "Path": "valid/control.fcg",
+                  "StartByte": 262,
+                  "EndByte": 269,
+                  "StartLine": 13,
+                  "StartCol": 11
+                }
+              },
+              "Args": [
+                {
+                  "Kind": 4,
+                  "Text": "\"t\"",
+                  "Neg": false,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "valid/control.fcg",
+                    "StartByte": 270,
+                    "EndByte": 273,
+                    "StartLine": 13,
+                    "StartCol": 19
+                  }
+                },
+                {
+                  "Kind": 4,
+                  "Text": "\"d\"",
+                  "Neg": false,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "valid/control.fcg",
+                    "StartByte": 275,
+                    "EndByte": 278,
+                    "StartLine": 13,
+                    "StartCol": 24
+                  }
+                }
+              ],
+              "Span_": {
+                "File": 1,
+                "Path": "valid/control.fcg",
+                "StartByte": 256,
+                "EndByte": 280,
+                "StartLine": 13,
+                "StartCol": 5
+              }
+            }
+          ],
+          "Span_": {
+            "File": 1,
+            "Path": "valid/control.fcg",
+            "StartByte": 165,
+            "EndByte": 284,
+            "StartLine": 8,
+            "StartCol": 52
+          }
+        },
+        "Decorators": null,
+        "Span_": {
+          "File": 1,
+          "Path": "valid/control.fcg",
+          "StartByte": 116,
+          "EndByte": 284,
+          "StartLine": 8,
+          "StartCol": 3
+        }
+      },
+      {
+        "Async": false,
+        "Name": "F",
+        "NameSpan": {
+          "File": 1,
+          "Path": "valid/control.fcg",
+          "StartByte": 293,
+          "EndByte": 294,
+          "StartLine": 16,
+          "StartCol": 8
+        },
+        "Sig": {
+          "Params": [
+            {
+              "Out": false,
+              "Name": "a",
+              "NameSpan": {
+                "File": 1,
+                "Path": "valid/control.fcg",
+                "StartByte": 295,
+                "EndByte": 296,
+                "StartLine": 16,
+                "StartCol": 10
+              },
+              "Type": {
+                "Qualifier": "",
+                "Type": {
+                  "Kind": 2,
+                  "Name": "int",
+                  "Family": 0,
+                  "Args": null,
+                  "Func": null,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "valid/control.fcg",
+                    "StartByte": 297,
+                    "EndByte": 300,
+                    "StartLine": 16,
+                    "StartCol": 12
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "valid/control.fcg",
+                  "StartByte": 297,
+                  "EndByte": 300,
+                  "StartLine": 16,
+                  "StartCol": 12
+                }
+              },
+              "Default": null,
+              "Span_": {
+                "File": 1,
+                "Path": "valid/control.fcg",
+                "StartByte": 295,
+                "EndByte": 300,
+                "StartLine": 16,
+                "StartCol": 10
+              }
+            }
+          ],
+          "Result": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 2,
+              "Name": "int",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "valid/control.fcg",
+                "StartByte": 302,
+                "EndByte": 305,
+                "StartLine": 16,
+                "StartCol": 17
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "valid/control.fcg",
+              "StartByte": 302,
+              "EndByte": 305,
+              "StartLine": 16,
+              "StartCol": 17
+            }
+          }
+        },
+        "Body": {
+          "Stmts": [
+            {
+              "Decl": {
+                "Name": "i",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "valid/control.fcg",
+                  "StartByte": 316,
+                  "EndByte": 317,
+                  "StartLine": 17,
+                  "StartCol": 9
+                },
+                "Type": {
+                  "Qualifier": "",
+                  "Type": {
+                    "Kind": 2,
+                    "Name": "int",
+                    "Family": 0,
+                    "Args": null,
+                    "Func": null,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "valid/control.fcg",
+                      "StartByte": 318,
+                      "EndByte": 321,
+                      "StartLine": 17,
+                      "StartCol": 11
+                    }
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "valid/control.fcg",
+                    "StartByte": 318,
+                    "EndByte": 321,
+                    "StartLine": 17,
+                    "StartCol": 11
+                  }
+                },
+                "Init": {
+                  "Kind": 1,
+                  "Text": "0",
+                  "Neg": false,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "valid/control.fcg",
+                    "StartByte": 324,
+                    "EndByte": 325,
+                    "StartLine": 17,
+                    "StartCol": 17
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "valid/control.fcg",
+                  "StartByte": 312,
+                  "EndByte": 325,
+                  "StartLine": 17,
+                  "StartCol": 5
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "valid/control.fcg",
+                "StartByte": 312,
+                "EndByte": 325,
+                "StartLine": 17,
+                "StartCol": 5
+              }
+            },
+            {
+              "Cond": {
+                "Op": 8,
+                "Left": {
+                  "Name": "i",
+                  "Span_": {
+                    "File": 1,
+                    "Path": "valid/control.fcg",
+                    "StartByte": 336,
+                    "EndByte": 337,
+                    "StartLine": 18,
+                    "StartCol": 11
+                  }
+                },
+                "Right": {
+                  "Kind": 1,
+                  "Text": "10",
+                  "Neg": false,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "valid/control.fcg",
+                    "StartByte": 340,
+                    "EndByte": 342,
+                    "StartLine": 18,
+                    "StartCol": 15
+                  }
+                },
+                "OpSpan": {
+                  "File": 1,
+                  "Path": "valid/control.fcg",
+                  "StartByte": 338,
+                  "EndByte": 339,
+                  "StartLine": 18,
+                  "StartCol": 13
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "valid/control.fcg",
+                  "StartByte": 336,
+                  "EndByte": 342,
+                  "StartLine": 18,
+                  "StartCol": 11
+                }
+              },
+              "Body": {
+                "Stmts": [
+                  {
+                    "Op": 1,
+                    "Target": {
+                      "Name": "i",
+                      "Span_": {
+                        "File": 1,
+                        "Path": "valid/control.fcg",
+                        "StartByte": 351,
+                        "EndByte": 352,
+                        "StartLine": 19,
+                        "StartCol": 7
+                      }
+                    },
+                    "Value": {
+                      "Op": 1,
+                      "Left": {
+                        "Name": "i",
+                        "Span_": {
+                          "File": 1,
+                          "Path": "valid/control.fcg",
+                          "StartByte": 355,
+                          "EndByte": 356,
+                          "StartLine": 19,
+                          "StartCol": 11
+                        }
+                      },
+                      "Right": {
+                        "Kind": 1,
+                        "Text": "1",
+                        "Neg": false,
+                        "Span_": {
+                          "File": 1,
+                          "Path": "valid/control.fcg",
+                          "StartByte": 359,
+                          "EndByte": 360,
+                          "StartLine": 19,
+                          "StartCol": 15
+                        }
+                      },
+                      "OpSpan": {
+                        "File": 1,
+                        "Path": "valid/control.fcg",
+                        "StartByte": 357,
+                        "EndByte": 358,
+                        "StartLine": 19,
+                        "StartCol": 13
+                      },
+                      "Span_": {
+                        "File": 1,
+                        "Path": "valid/control.fcg",
+                        "StartByte": 355,
+                        "EndByte": 360,
+                        "StartLine": 19,
+                        "StartCol": 11
+                      }
+                    },
+                    "Span_": {
+                      "File": 1,
+                      "Path": "valid/control.fcg",
+                      "StartByte": 351,
+                      "EndByte": 360,
+                      "StartLine": 19,
+                      "StartCol": 7
+                    }
+                  },
+                  {
+                    "Cond": {
+                      "Op": 6,
+                      "Left": {
+                        "Name": "i",
+                        "Span_": {
+                          "File": 1,
+                          "Path": "valid/control.fcg",
+                          "StartByte": 370,
+                          "EndByte": 371,
+                          "StartLine": 20,
+                          "StartCol": 10
+                        }
+                      },
+                      "Right": {
+                        "Kind": 1,
+                        "Text": "5",
+                        "Neg": false,
+                        "Span_": {
+                          "File": 1,
+                          "Path": "valid/control.fcg",
+                          "StartByte": 375,
+                          "EndByte": 376,
+                          "StartLine": 20,
+                          "StartCol": 15
+                        }
+                      },
+                      "OpSpan": {
+                        "File": 1,
+                        "Path": "valid/control.fcg",
+                        "StartByte": 372,
+                        "EndByte": 374,
+                        "StartLine": 20,
+                        "StartCol": 12
+                      },
+                      "Span_": {
+                        "File": 1,
+                        "Path": "valid/control.fcg",
+                        "StartByte": 370,
+                        "EndByte": 376,
+                        "StartLine": 20,
+                        "StartCol": 10
+                      }
+                    },
+                    "Then": {
+                      "Stmts": [
+                        {
+                          "Span_": {
+                            "File": 1,
+                            "Path": "valid/control.fcg",
+                            "StartByte": 387,
+                            "EndByte": 392,
+                            "StartLine": 21,
+                            "StartCol": 9
+                          }
+                        }
+                      ],
+                      "Span_": {
+                        "File": 1,
+                        "Path": "valid/control.fcg",
+                        "StartByte": 377,
+                        "EndByte": 400,
+                        "StartLine": 20,
+                        "StartCol": 17
+                      }
+                    },
+                    "Else": null,
+                    "ElseSpan": {
+                      "File": 0,
+                      "Path": "",
+                      "StartByte": 0,
+                      "EndByte": 0,
+                      "StartLine": 0,
+                      "StartCol": 0
+                    },
+                    "Span_": {
+                      "File": 1,
+                      "Path": "valid/control.fcg",
+                      "StartByte": 367,
+                      "EndByte": 400,
+                      "StartLine": 20,
+                      "StartCol": 7
+                    }
+                  },
+                  {
+                    "Span_": {
+                      "File": 1,
+                      "Path": "valid/control.fcg",
+                      "StartByte": 407,
+                      "EndByte": 415,
+                      "StartLine": 23,
+                      "StartCol": 7
+                    }
+                  }
+                ],
+                "Span_": {
+                  "File": 1,
+                  "Path": "valid/control.fcg",
+                  "StartByte": 343,
+                  "EndByte": 421,
+                  "StartLine": 18,
+                  "StartCol": 18
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "valid/control.fcg",
+                "StartByte": 330,
+                "EndByte": 421,
+                "StartLine": 18,
+                "StartCol": 5
+              }
+            },
+            {
+              "Paren": false,
+              "Range": null,
+              "Clause": {
+                "Var": "idx",
+                "VarSpan": {
+                  "File": 1,
+                  "Path": "valid/control.fcg",
+                  "StartByte": 430,
+                  "EndByte": 433,
+                  "StartLine": 25,
+                  "StartCol": 9
+                },
+                "Start": {
+                  "Kind": 1,
+                  "Text": "0",
+                  "Neg": false,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "valid/control.fcg",
+                    "StartByte": 436,
+                    "EndByte": 437,
+                    "StartLine": 25,
+                    "StartCol": 15
+                  }
+                },
+                "End": {
+                  "Kind": 1,
+                  "Text": "10",
+                  "Neg": false,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "valid/control.fcg",
+                    "StartByte": 439,
+                    "EndByte": 441,
+                    "StartLine": 25,
+                    "StartCol": 18
+                  }
+                },
+                "Step": null,
+                "Span_": {
+                  "File": 1,
+                  "Path": "valid/control.fcg",
+                  "StartByte": 430,
+                  "EndByte": 441,
+                  "StartLine": 25,
+                  "StartCol": 9
+                }
+              },
+              "Body": {
+                "Stmts": null,
+                "Span_": {
+                  "File": 1,
+                  "Path": "valid/control.fcg",
+                  "StartByte": 442,
+                  "EndByte": 449,
+                  "StartLine": 25,
+                  "StartCol": 21
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "valid/control.fcg",
+                "StartByte": 426,
+                "EndByte": 449,
+                "StartLine": 25,
+                "StartCol": 5
+              }
+            },
+            {
+              "Paren": false,
+              "Range": {
+                "Key": "key",
+                "KeySpan": {
+                  "File": 1,
+                  "Path": "valid/control.fcg",
+                  "StartByte": 458,
+                  "EndByte": 461,
+                  "StartLine": 27,
+                  "StartCol": 9
+                },
+                "Value": "item",
+                "ValSpan": {
+                  "File": 1,
+                  "Path": "valid/control.fcg",
+                  "StartByte": 463,
+                  "EndByte": 467,
+                  "StartLine": 27,
+                  "StartCol": 14
+                },
+                "Expr": {
+                  "Name": "items",
+                  "Span_": {
+                    "File": 1,
+                    "Path": "valid/control.fcg",
+                    "StartByte": 471,
+                    "EndByte": 476,
+                    "StartLine": 27,
+                    "StartCol": 22
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "valid/control.fcg",
+                  "StartByte": 458,
+                  "EndByte": 476,
+                  "StartLine": 27,
+                  "StartCol": 9
+                }
+              },
+              "Clause": null,
+              "Body": {
+                "Stmts": null,
+                "Span_": {
+                  "File": 1,
+                  "Path": "valid/control.fcg",
+                  "StartByte": 477,
+                  "EndByte": 484,
+                  "StartLine": 27,
+                  "StartCol": 28
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "valid/control.fcg",
+                "StartByte": 454,
+                "EndByte": 484,
+                "StartLine": 27,
+                "StartCol": 5
+              }
+            },
+            {
+              "Cond": {
+                "Op": 10,
+                "Left": {
+                  "Name": "a",
+                  "Span_": {
+                    "File": 1,
+                    "Path": "valid/control.fcg",
+                    "StartByte": 492,
+                    "EndByte": 493,
+                    "StartLine": 29,
+                    "StartCol": 8
+                  }
+                },
+                "Right": {
+                  "Kind": 1,
+                  "Text": "0",
+                  "Neg": false,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "valid/control.fcg",
+                    "StartByte": 496,
+                    "EndByte": 497,
+                    "StartLine": 29,
+                    "StartCol": 12
+                  }
+                },
+                "OpSpan": {
+                  "File": 1,
+                  "Path": "valid/control.fcg",
+                  "StartByte": 494,
+                  "EndByte": 495,
+                  "StartLine": 29,
+                  "StartCol": 10
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "valid/control.fcg",
+                  "StartByte": 492,
+                  "EndByte": 497,
+                  "StartLine": 29,
+                  "StartCol": 8
+                }
+              },
+              "Then": {
+                "Stmts": [
+                  {
+                    "Value": {
+                      "Kind": 1,
+                      "Text": "1",
+                      "Neg": false,
+                      "Span_": {
+                        "File": 1,
+                        "Path": "valid/control.fcg",
+                        "StartByte": 513,
+                        "EndByte": 514,
+                        "StartLine": 30,
+                        "StartCol": 14
+                      }
+                    },
+                    "Span_": {
+                      "File": 1,
+                      "Path": "valid/control.fcg",
+                      "StartByte": 506,
+                      "EndByte": 514,
+                      "StartLine": 30,
+                      "StartCol": 7
+                    }
+                  }
+                ],
+                "Span_": {
+                  "File": 1,
+                  "Path": "valid/control.fcg",
+                  "StartByte": 498,
+                  "EndByte": 520,
+                  "StartLine": 29,
+                  "StartCol": 14
+                }
+              },
+              "Else": {
+                "Cond": {
+                  "Op": 8,
+                  "Left": {
+                    "Name": "a",
+                    "Span_": {
+                      "File": 1,
+                      "Path": "valid/control.fcg",
+                      "StartByte": 529,
+                      "EndByte": 530,
+                      "StartLine": 31,
+                      "StartCol": 15
+                    }
+                  },
+                  "Right": {
+                    "Kind": 1,
+                    "Text": "0",
+                    "Neg": false,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "valid/control.fcg",
+                      "StartByte": 533,
+                      "EndByte": 534,
+                      "StartLine": 31,
+                      "StartCol": 19
+                    }
+                  },
+                  "OpSpan": {
+                    "File": 1,
+                    "Path": "valid/control.fcg",
+                    "StartByte": 531,
+                    "EndByte": 532,
+                    "StartLine": 31,
+                    "StartCol": 17
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "valid/control.fcg",
+                    "StartByte": 529,
+                    "EndByte": 534,
+                    "StartLine": 31,
+                    "StartCol": 15
+                  }
+                },
+                "Then": {
+                  "Stmts": [
+                    {
+                      "Value": {
+                        "Kind": 1,
+                        "Text": "1",
+                        "Neg": true,
+                        "Span_": {
+                          "File": 1,
+                          "Path": "valid/control.fcg",
+                          "StartByte": 550,
+                          "EndByte": 552,
+                          "StartLine": 32,
+                          "StartCol": 14
+                        }
+                      },
+                      "Span_": {
+                        "File": 1,
+                        "Path": "valid/control.fcg",
+                        "StartByte": 543,
+                        "EndByte": 552,
+                        "StartLine": 32,
+                        "StartCol": 7
+                      }
+                    }
+                  ],
+                  "Span_": {
+                    "File": 1,
+                    "Path": "valid/control.fcg",
+                    "StartByte": 535,
+                    "EndByte": 558,
+                    "StartLine": 31,
+                    "StartCol": 21
+                  }
+                },
+                "Else": {
+                  "Stmts": [
+                    {
+                      "Value": {
+                        "Op": 17,
+                        "Left": {
+                          "Name": "a",
+                          "Span_": {
+                            "File": 1,
+                            "Path": "valid/control.fcg",
+                            "StartByte": 579,
+                            "EndByte": 580,
+                            "StartLine": 34,
+                            "StartCol": 14
+                          }
+                        },
+                        "Right": {
+                          "Op": 1,
+                          "Left": {
+                            "Kind": 1,
+                            "Text": "1",
+                            "Neg": false,
+                            "Span_": {
+                              "File": 1,
+                              "Path": "valid/control.fcg",
+                              "StartByte": 584,
+                              "EndByte": 585,
+                              "StartLine": 34,
+                              "StartCol": 19
+                            }
+                          },
+                          "Right": {
+                            "Kind": 1,
+                            "Text": "2",
+                            "Neg": false,
+                            "Span_": {
+                              "File": 1,
+                              "Path": "valid/control.fcg",
+                              "StartByte": 588,
+                              "EndByte": 589,
+                              "StartLine": 34,
+                              "StartCol": 23
+                            }
+                          },
+                          "OpSpan": {
+                            "File": 1,
+                            "Path": "valid/control.fcg",
+                            "StartByte": 586,
+                            "EndByte": 587,
+                            "StartLine": 34,
+                            "StartCol": 21
+                          },
+                          "Span_": {
+                            "File": 1,
+                            "Path": "valid/control.fcg",
+                            "StartByte": 584,
+                            "EndByte": 589,
+                            "StartLine": 34,
+                            "StartCol": 19
+                          }
+                        },
+                        "OpSpan": {
+                          "File": 1,
+                          "Path": "valid/control.fcg",
+                          "StartByte": 581,
+                          "EndByte": 583,
+                          "StartLine": 34,
+                          "StartCol": 16
+                        },
+                        "Span_": {
+                          "File": 1,
+                          "Path": "valid/control.fcg",
+                          "StartByte": 579,
+                          "EndByte": 589,
+                          "StartLine": 34,
+                          "StartCol": 14
+                        }
+                      },
+                      "Span_": {
+                        "File": 1,
+                        "Path": "valid/control.fcg",
+                        "StartByte": 572,
+                        "EndByte": 589,
+                        "StartLine": 34,
+                        "StartCol": 7
+                      }
+                    }
+                  ],
+                  "Span_": {
+                    "File": 1,
+                    "Path": "valid/control.fcg",
+                    "StartByte": 564,
+                    "EndByte": 595,
+                    "StartLine": 33,
+                    "StartCol": 12
+                  }
+                },
+                "ElseSpan": {
+                  "File": 1,
+                  "Path": "valid/control.fcg",
+                  "StartByte": 559,
+                  "EndByte": 563,
+                  "StartLine": 33,
+                  "StartCol": 7
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "valid/control.fcg",
+                  "StartByte": 526,
+                  "EndByte": 558,
+                  "StartLine": 31,
+                  "StartCol": 12
+                }
+              },
+              "ElseSpan": {
+                "File": 1,
+                "Path": "valid/control.fcg",
+                "StartByte": 521,
+                "EndByte": 525,
+                "StartLine": 31,
+                "StartCol": 7
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "valid/control.fcg",
+                "StartByte": 489,
+                "EndByte": 595,
+                "StartLine": 29,
+                "StartCol": 5
+              }
+            }
+          ],
+          "Span_": {
+            "File": 1,
+            "Path": "valid/control.fcg",
+            "StartByte": 306,
+            "EndByte": 599,
+            "StartLine": 16,
+            "StartCol": 21
+          }
+        },
+        "Decorators": null,
+        "Span_": {
+          "File": 1,
+          "Path": "valid/control.fcg",
+          "StartByte": 288,
+          "EndByte": 599,
+          "StartLine": 16,
+          "StartCol": 3
+        }
+      },
+      {
+        "Async": false,
+        "Name": "Composites",
+        "NameSpan": {
+          "File": 1,
+          "Path": "valid/control.fcg",
+          "StartByte": 608,
+          "EndByte": 618,
+          "StartLine": 38,
+          "StartCol": 8
+        },
+        "Sig": {
+          "Params": null,
+          "Result": null
+        },
+        "Body": {
+          "Stmts": [
+            {
+              "Decl": {
+                "Name": "v",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "valid/control.fcg",
+                  "StartByte": 631,
+                  "EndByte": 632,
+                  "StartLine": 39,
+                  "StartCol": 9
+                },
+                "Type": {
+                  "Qualifier": "",
+                  "Type": {
+                    "Kind": 2,
+                    "Name": "Vector3",
+                    "Family": 0,
+                    "Args": null,
+                    "Func": null,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "valid/control.fcg",
+                      "StartByte": 633,
+                      "EndByte": 640,
+                      "StartLine": 39,
+                      "StartCol": 11
+                    }
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "valid/control.fcg",
+                    "StartByte": 633,
+                    "EndByte": 640,
+                    "StartLine": 39,
+                    "StartCol": 11
+                  }
+                },
+                "Init": {
+                  "Head": "Vector3",
+                  "Elems": [
+                    {
+                      "Kind": 1,
+                      "Text": "1",
+                      "Neg": false,
+                      "Span_": {
+                        "File": 1,
+                        "Path": "valid/control.fcg",
+                        "StartByte": 651,
+                        "EndByte": 652,
+                        "StartLine": 39,
+                        "StartCol": 29
+                      }
+                    },
+                    {
+                      "Kind": 1,
+                      "Text": "2",
+                      "Neg": false,
+                      "Span_": {
+                        "File": 1,
+                        "Path": "valid/control.fcg",
+                        "StartByte": 654,
+                        "EndByte": 655,
+                        "StartLine": 39,
+                        "StartCol": 32
+                      }
+                    },
+                    {
+                      "Kind": 1,
+                      "Text": "3",
+                      "Neg": false,
+                      "Span_": {
+                        "File": 1,
+                        "Path": "valid/control.fcg",
+                        "StartByte": 657,
+                        "EndByte": 658,
+                        "StartLine": 39,
+                        "StartCol": 35
+                      }
+                    }
+                  ],
+                  "Span_": {
+                    "File": 1,
+                    "Path": "valid/control.fcg",
+                    "StartByte": 643,
+                    "EndByte": 659,
+                    "StartLine": 39,
+                    "StartCol": 21
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "valid/control.fcg",
+                  "StartByte": 627,
+                  "EndByte": 659,
+                  "StartLine": 39,
+                  "StartCol": 5
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "valid/control.fcg",
+                "StartByte": 627,
+                "EndByte": 659,
+                "StartLine": 39,
+                "StartCol": 5
+              }
+            },
+            {
+              "Decl": {
+                "Name": "l",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "valid/control.fcg",
+                  "StartByte": 668,
+                  "EndByte": 669,
+                  "StartLine": 40,
+                  "StartCol": 9
+                },
+                "Type": {
+                  "Qualifier": "",
+                  "Type": {
+                    "Kind": 3,
+                    "Name": "List",
+                    "Family": 1,
+                    "Args": [
+                      {
+                        "Qualifier": "",
+                        "Type": {
+                          "Kind": 2,
+                          "Name": "int",
+                          "Family": 0,
+                          "Args": null,
+                          "Func": null,
+                          "Span_": {
+                            "File": 1,
+                            "Path": "valid/control.fcg",
+                            "StartByte": 675,
+                            "EndByte": 678,
+                            "StartLine": 40,
+                            "StartCol": 16
+                          }
+                        },
+                        "Span_": {
+                          "File": 1,
+                          "Path": "valid/control.fcg",
+                          "StartByte": 675,
+                          "EndByte": 678,
+                          "StartLine": 40,
+                          "StartCol": 16
+                        }
+                      }
+                    ],
+                    "Func": null,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "valid/control.fcg",
+                      "StartByte": 670,
+                      "EndByte": 679,
+                      "StartLine": 40,
+                      "StartCol": 11
+                    }
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "valid/control.fcg",
+                    "StartByte": 670,
+                    "EndByte": 679,
+                    "StartLine": 40,
+                    "StartCol": 11
+                  }
+                },
+                "Init": {
+                  "Type": {
+                    "Qualifier": "",
+                    "Type": {
+                      "Kind": 3,
+                      "Name": "List",
+                      "Family": 1,
+                      "Args": [
+                        {
+                          "Qualifier": "",
+                          "Type": {
+                            "Kind": 2,
+                            "Name": "int",
+                            "Family": 0,
+                            "Args": null,
+                            "Func": null,
+                            "Span_": {
+                              "File": 1,
+                              "Path": "valid/control.fcg",
+                              "StartByte": 687,
+                              "EndByte": 690,
+                              "StartLine": 40,
+                              "StartCol": 28
+                            }
+                          },
+                          "Span_": {
+                            "File": 1,
+                            "Path": "valid/control.fcg",
+                            "StartByte": 687,
+                            "EndByte": 690,
+                            "StartLine": 40,
+                            "StartCol": 28
+                          }
+                        }
+                      ],
+                      "Func": null,
+                      "Span_": {
+                        "File": 1,
+                        "Path": "valid/control.fcg",
+                        "StartByte": 682,
+                        "EndByte": 691,
+                        "StartLine": 40,
+                        "StartCol": 23
+                      }
+                    },
+                    "Span_": {
+                      "File": 1,
+                      "Path": "valid/control.fcg",
+                      "StartByte": 682,
+                      "EndByte": 691,
+                      "StartLine": 40,
+                      "StartCol": 23
+                    }
+                  },
+                  "Elems": [
+                    {
+                      "Kind": 1,
+                      "Text": "1",
+                      "Neg": false,
+                      "Span_": {
+                        "File": 1,
+                        "Path": "valid/control.fcg",
+                        "StartByte": 692,
+                        "EndByte": 693,
+                        "StartLine": 40,
+                        "StartCol": 33
+                      }
+                    },
+                    {
+                      "Kind": 1,
+                      "Text": "2",
+                      "Neg": false,
+                      "Span_": {
+                        "File": 1,
+                        "Path": "valid/control.fcg",
+                        "StartByte": 695,
+                        "EndByte": 696,
+                        "StartLine": 40,
+                        "StartCol": 36
+                      }
+                    }
+                  ],
+                  "Span_": {
+                    "File": 1,
+                    "Path": "valid/control.fcg",
+                    "StartByte": 682,
+                    "EndByte": 697,
+                    "StartLine": 40,
+                    "StartCol": 23
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "valid/control.fcg",
+                  "StartByte": 664,
+                  "EndByte": 697,
+                  "StartLine": 40,
+                  "StartCol": 5
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "valid/control.fcg",
+                "StartByte": 664,
+                "EndByte": 697,
+                "StartLine": 40,
+                "StartCol": 5
+              }
+            },
+            {
+              "Decl": {
+                "Name": "m",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "valid/control.fcg",
+                  "StartByte": 706,
+                  "EndByte": 707,
+                  "StartLine": 41,
+                  "StartCol": 9
+                },
+                "Type": {
+                  "Qualifier": "",
+                  "Type": {
+                    "Kind": 3,
+                    "Name": "Map",
+                    "Family": 2,
+                    "Args": [
+                      {
+                        "Qualifier": "",
+                        "Type": {
+                          "Kind": 2,
+                          "Name": "string",
+                          "Family": 0,
+                          "Args": null,
+                          "Func": null,
+                          "Span_": {
+                            "File": 1,
+                            "Path": "valid/control.fcg",
+                            "StartByte": 712,
+                            "EndByte": 718,
+                            "StartLine": 41,
+                            "StartCol": 15
+                          }
+                        },
+                        "Span_": {
+                          "File": 1,
+                          "Path": "valid/control.fcg",
+                          "StartByte": 712,
+                          "EndByte": 718,
+                          "StartLine": 41,
+                          "StartCol": 15
+                        }
+                      },
+                      {
+                        "Qualifier": "",
+                        "Type": {
+                          "Kind": 2,
+                          "Name": "int",
+                          "Family": 0,
+                          "Args": null,
+                          "Func": null,
+                          "Span_": {
+                            "File": 1,
+                            "Path": "valid/control.fcg",
+                            "StartByte": 720,
+                            "EndByte": 723,
+                            "StartLine": 41,
+                            "StartCol": 23
+                          }
+                        },
+                        "Span_": {
+                          "File": 1,
+                          "Path": "valid/control.fcg",
+                          "StartByte": 720,
+                          "EndByte": 723,
+                          "StartLine": 41,
+                          "StartCol": 23
+                        }
+                      }
+                    ],
+                    "Func": null,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "valid/control.fcg",
+                      "StartByte": 708,
+                      "EndByte": 724,
+                      "StartLine": 41,
+                      "StartCol": 11
+                    }
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "valid/control.fcg",
+                    "StartByte": 708,
+                    "EndByte": 724,
+                    "StartLine": 41,
+                    "StartCol": 11
+                  }
+                },
+                "Init": {
+                  "Type": {
+                    "Qualifier": "",
+                    "Type": {
+                      "Kind": 3,
+                      "Name": "Map",
+                      "Family": 2,
+                      "Args": [
+                        {
+                          "Qualifier": "",
+                          "Type": {
+                            "Kind": 2,
+                            "Name": "string",
+                            "Family": 0,
+                            "Args": null,
+                            "Func": null,
+                            "Span_": {
+                              "File": 1,
+                              "Path": "valid/control.fcg",
+                              "StartByte": 731,
+                              "EndByte": 737,
+                              "StartLine": 41,
+                              "StartCol": 34
+                            }
+                          },
+                          "Span_": {
+                            "File": 1,
+                            "Path": "valid/control.fcg",
+                            "StartByte": 731,
+                            "EndByte": 737,
+                            "StartLine": 41,
+                            "StartCol": 34
+                          }
+                        },
+                        {
+                          "Qualifier": "",
+                          "Type": {
+                            "Kind": 2,
+                            "Name": "int",
+                            "Family": 0,
+                            "Args": null,
+                            "Func": null,
+                            "Span_": {
+                              "File": 1,
+                              "Path": "valid/control.fcg",
+                              "StartByte": 739,
+                              "EndByte": 742,
+                              "StartLine": 41,
+                              "StartCol": 42
+                            }
+                          },
+                          "Span_": {
+                            "File": 1,
+                            "Path": "valid/control.fcg",
+                            "StartByte": 739,
+                            "EndByte": 742,
+                            "StartLine": 41,
+                            "StartCol": 42
+                          }
+                        }
+                      ],
+                      "Func": null,
+                      "Span_": {
+                        "File": 1,
+                        "Path": "valid/control.fcg",
+                        "StartByte": 727,
+                        "EndByte": 743,
+                        "StartLine": 41,
+                        "StartCol": 30
+                      }
+                    },
+                    "Span_": {
+                      "File": 1,
+                      "Path": "valid/control.fcg",
+                      "StartByte": 727,
+                      "EndByte": 743,
+                      "StartLine": 41,
+                      "StartCol": 30
+                    }
+                  },
+                  "Items": [
+                    {
+                      "Key": {
+                        "Kind": 4,
+                        "Text": "\"a\"",
+                        "Neg": false,
+                        "Span_": {
+                          "File": 1,
+                          "Path": "valid/control.fcg",
+                          "StartByte": 744,
+                          "EndByte": 747,
+                          "StartLine": 41,
+                          "StartCol": 47
+                        }
+                      },
+                      "Value": {
+                        "Kind": 1,
+                        "Text": "1",
+                        "Neg": false,
+                        "Span_": {
+                          "File": 1,
+                          "Path": "valid/control.fcg",
+                          "StartByte": 749,
+                          "EndByte": 750,
+                          "StartLine": 41,
+                          "StartCol": 52
+                        }
+                      },
+                      "Span_": {
+                        "File": 1,
+                        "Path": "valid/control.fcg",
+                        "StartByte": 744,
+                        "EndByte": 750,
+                        "StartLine": 41,
+                        "StartCol": 47
+                      }
+                    }
+                  ],
+                  "Span_": {
+                    "File": 1,
+                    "Path": "valid/control.fcg",
+                    "StartByte": 727,
+                    "EndByte": 751,
+                    "StartLine": 41,
+                    "StartCol": 30
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "valid/control.fcg",
+                  "StartByte": 702,
+                  "EndByte": 751,
+                  "StartLine": 41,
+                  "StartCol": 5
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "valid/control.fcg",
+                "StartByte": 702,
+                "EndByte": 751,
+                "StartLine": 41,
+                "StartCol": 5
+              }
+            },
+            {
+              "Decl": {
+                "Name": "bare",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "valid/control.fcg",
+                  "StartByte": 760,
+                  "EndByte": 764,
+                  "StartLine": 42,
+                  "StartCol": 9
+                },
+                "Type": null,
+                "Init": {
+                  "Type": null,
+                  "Elems": [
+                    {
+                      "Kind": 1,
+                      "Text": "1",
+                      "Neg": false,
+                      "Span_": {
+                        "File": 1,
+                        "Path": "valid/control.fcg",
+                        "StartByte": 768,
+                        "EndByte": 769,
+                        "StartLine": 42,
+                        "StartCol": 17
+                      }
+                    },
+                    {
+                      "Kind": 1,
+                      "Text": "2",
+                      "Neg": false,
+                      "Span_": {
+                        "File": 1,
+                        "Path": "valid/control.fcg",
+                        "StartByte": 771,
+                        "EndByte": 772,
+                        "StartLine": 42,
+                        "StartCol": 20
+                      }
+                    }
+                  ],
+                  "Span_": {
+                    "File": 1,
+                    "Path": "valid/control.fcg",
+                    "StartByte": 767,
+                    "EndByte": 773,
+                    "StartLine": 42,
+                    "StartCol": 16
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "valid/control.fcg",
+                  "StartByte": 756,
+                  "EndByte": 773,
+                  "StartLine": 42,
+                  "StartCol": 5
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "valid/control.fcg",
+                "StartByte": 756,
+                "EndByte": 773,
+                "StartLine": 42,
+                "StartCol": 5
+              }
+            },
+            {
+              "Decl": {
+                "Name": "st",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "valid/control.fcg",
+                  "StartByte": 782,
+                  "EndByte": 784,
+                  "StartLine": 43,
+                  "StartCol": 9
+                },
+                "Type": {
+                  "Qualifier": "",
+                  "Type": {
+                    "Kind": 1,
+                    "Name": "Point",
+                    "Family": 0,
+                    "Args": null,
+                    "Func": null,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "valid/control.fcg",
+                      "StartByte": 785,
+                      "EndByte": 790,
+                      "StartLine": 43,
+                      "StartCol": 12
+                    }
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "valid/control.fcg",
+                    "StartByte": 785,
+                    "EndByte": 790,
+                    "StartLine": 43,
+                    "StartCol": 12
+                  }
+                },
+                "Init": {
+                  "Qualifier": "",
+                  "Name": "Point",
+                  "Fields": [
+                    {
+                      "Name": "x",
+                      "Value": {
+                        "Kind": 1,
+                        "Text": "1",
+                        "Neg": false,
+                        "Span_": {
+                          "File": 1,
+                          "Path": "valid/control.fcg",
+                          "StartByte": 803,
+                          "EndByte": 804,
+                          "StartLine": 43,
+                          "StartCol": 30
+                        }
+                      },
+                      "Span_": {
+                        "File": 1,
+                        "Path": "valid/control.fcg",
+                        "StartByte": 799,
+                        "EndByte": 804,
+                        "StartLine": 43,
+                        "StartCol": 26
+                      }
+                    },
+                    {
+                      "Name": "y",
+                      "Value": {
+                        "Kind": 1,
+                        "Text": "2",
+                        "Neg": false,
+                        "Span_": {
+                          "File": 1,
+                          "Path": "valid/control.fcg",
+                          "StartByte": 810,
+                          "EndByte": 811,
+                          "StartLine": 43,
+                          "StartCol": 37
+                        }
+                      },
+                      "Span_": {
+                        "File": 1,
+                        "Path": "valid/control.fcg",
+                        "StartByte": 806,
+                        "EndByte": 811,
+                        "StartLine": 43,
+                        "StartCol": 33
+                      }
+                    }
+                  ],
+                  "Span_": {
+                    "File": 1,
+                    "Path": "valid/control.fcg",
+                    "StartByte": 793,
+                    "EndByte": 812,
+                    "StartLine": 43,
+                    "StartCol": 20
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "valid/control.fcg",
+                  "StartByte": 778,
+                  "EndByte": 812,
+                  "StartLine": 43,
+                  "StartCol": 5
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "valid/control.fcg",
+                "StartByte": 778,
+                "EndByte": 812,
+                "StartLine": 43,
+                "StartCol": 5
+              }
+            },
+            {
+              "Decl": {
+                "Name": "col",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "valid/control.fcg",
+                  "StartByte": 821,
+                  "EndByte": 824,
+                  "StartLine": 44,
+                  "StartCol": 9
+                },
+                "Type": {
+                  "Qualifier": "",
+                  "Type": {
+                    "Kind": 1,
+                    "Name": "Color",
+                    "Family": 0,
+                    "Args": null,
+                    "Func": null,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "valid/control.fcg",
+                      "StartByte": 825,
+                      "EndByte": 830,
+                      "StartLine": 44,
+                      "StartCol": 13
+                    }
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "valid/control.fcg",
+                    "StartByte": 825,
+                    "EndByte": 830,
+                    "StartLine": 44,
+                    "StartCol": 13
+                  }
+                },
+                "Init": {
+                  "Kind": 8,
+                  "Text": "#FF00FF",
+                  "Neg": false,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "valid/control.fcg",
+                    "StartByte": 833,
+                    "EndByte": 840,
+                    "StartLine": 44,
+                    "StartCol": 21
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "valid/control.fcg",
+                  "StartByte": 817,
+                  "EndByte": 840,
+                  "StartLine": 44,
+                  "StartCol": 5
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "valid/control.fcg",
+                "StartByte": 817,
+                "EndByte": 840,
+                "StartLine": 44,
+                "StartCol": 5
+              }
+            },
+            {
+              "Decl": {
+                "Name": "casted",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "valid/control.fcg",
+                  "StartByte": 849,
+                  "EndByte": 855,
+                  "StartLine": 45,
+                  "StartCol": 9
+                },
+                "Type": {
+                  "Qualifier": "",
+                  "Type": {
+                    "Kind": 2,
+                    "Name": "float",
+                    "Family": 0,
+                    "Args": null,
+                    "Func": null,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "valid/control.fcg",
+                      "StartByte": 856,
+                      "EndByte": 861,
+                      "StartLine": 45,
+                      "StartCol": 16
+                    }
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "valid/control.fcg",
+                    "StartByte": 856,
+                    "EndByte": 861,
+                    "StartLine": 45,
+                    "StartCol": 16
+                  }
+                },
+                "Init": {
+                  "Op": 1,
+                  "Left": {
+                    "Name": "a",
+                    "Span_": {
+                      "File": 1,
+                      "Path": "valid/control.fcg",
+                      "StartByte": 864,
+                      "EndByte": 865,
+                      "StartLine": 45,
+                      "StartCol": 24
+                    }
+                  },
+                  "Right": {
+                    "Value": {
+                      "Name": "b",
+                      "Span_": {
+                        "File": 1,
+                        "Path": "valid/control.fcg",
+                        "StartByte": 868,
+                        "EndByte": 869,
+                        "StartLine": 45,
+                        "StartCol": 28
+                      }
+                    },
+                    "Type": {
+                      "Qualifier": "",
+                      "Type": {
+                        "Kind": 2,
+                        "Name": "float",
+                        "Family": 0,
+                        "Args": null,
+                        "Func": null,
+                        "Span_": {
+                          "File": 1,
+                          "Path": "valid/control.fcg",
+                          "StartByte": 873,
+                          "EndByte": 878,
+                          "StartLine": 45,
+                          "StartCol": 33
+                        }
+                      },
+                      "Span_": {
+                        "File": 1,
+                        "Path": "valid/control.fcg",
+                        "StartByte": 873,
+                        "EndByte": 878,
+                        "StartLine": 45,
+                        "StartCol": 33
+                      }
+                    },
+                    "Span_": {
+                      "File": 1,
+                      "Path": "valid/control.fcg",
+                      "StartByte": 868,
+                      "EndByte": 878,
+                      "StartLine": 45,
+                      "StartCol": 28
+                    }
+                  },
+                  "OpSpan": {
+                    "File": 1,
+                    "Path": "valid/control.fcg",
+                    "StartByte": 866,
+                    "EndByte": 867,
+                    "StartLine": 45,
+                    "StartCol": 26
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "valid/control.fcg",
+                    "StartByte": 864,
+                    "EndByte": 878,
+                    "StartLine": 45,
+                    "StartCol": 24
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "valid/control.fcg",
+                  "StartByte": 845,
+                  "EndByte": 878,
+                  "StartLine": 45,
+                  "StartCol": 5
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "valid/control.fcg",
+                "StartByte": 845,
+                "EndByte": 878,
+                "StartLine": 45,
+                "StartCol": 5
+              }
+            },
+            {
+              "Decl": {
+                "Name": "t",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "valid/control.fcg",
+                  "StartByte": 887,
+                  "EndByte": 888,
+                  "StartLine": 46,
+                  "StartCol": 9
+                },
+                "Type": {
+                  "Qualifier": "",
+                  "Type": {
+                    "Kind": 2,
+                    "Name": "bool",
+                    "Family": 0,
+                    "Args": null,
+                    "Func": null,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "valid/control.fcg",
+                      "StartByte": 889,
+                      "EndByte": 893,
+                      "StartLine": 46,
+                      "StartCol": 11
+                    }
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "valid/control.fcg",
+                    "StartByte": 889,
+                    "EndByte": 893,
+                    "StartLine": 46,
+                    "StartCol": 11
+                  }
+                },
+                "Init": {
+                  "Type": {
+                    "Qualifier": "",
+                    "Type": {
+                      "Kind": 2,
+                      "Name": "int",
+                      "Family": 0,
+                      "Args": null,
+                      "Func": null,
+                      "Span_": {
+                        "File": 1,
+                        "Path": "valid/control.fcg",
+                        "StartByte": 903,
+                        "EndByte": 906,
+                        "StartLine": 46,
+                        "StartCol": 25
+                      }
+                    },
+                    "Span_": {
+                      "File": 1,
+                      "Path": "valid/control.fcg",
+                      "StartByte": 903,
+                      "EndByte": 906,
+                      "StartLine": 46,
+                      "StartCol": 25
+                    }
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "valid/control.fcg",
+                    "StartByte": 896,
+                    "EndByte": 907,
+                    "StartLine": 46,
+                    "StartCol": 18
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "valid/control.fcg",
+                  "StartByte": 883,
+                  "EndByte": 907,
+                  "StartLine": 46,
+                  "StartCol": 5
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "valid/control.fcg",
+                "StartByte": 883,
+                "EndByte": 907,
+                "StartLine": 46,
+                "StartCol": 5
+              }
+            },
+            {
+              "Kind": 1,
+              "Callee": {
+                "Name": "Foo",
+                "Span_": {
+                  "File": 1,
+                  "Path": "valid/control.fcg",
+                  "StartByte": 912,
+                  "EndByte": 915,
+                  "StartLine": 47,
+                  "StartCol": 5
+                }
+              },
+              "Args": [
+                {
+                  "Name": "x",
+                  "NameSpan": {
+                    "File": 1,
+                    "Path": "valid/control.fcg",
+                    "StartByte": 925,
+                    "EndByte": 926,
+                    "StartLine": 47,
+                    "StartCol": 18
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "valid/control.fcg",
+                    "StartByte": 917,
+                    "EndByte": 926,
+                    "StartLine": 47,
+                    "StartCol": 10
+                  }
+                }
+              ],
+              "Span_": {
+                "File": 1,
+                "Path": "valid/control.fcg",
+                "StartByte": 912,
+                "EndByte": 928,
+                "StartLine": 47,
+                "StartCol": 5
+              }
+            },
+            {
+              "Kind": 1,
+              "Callee": {
+                "Name": "TryGet",
+                "Span_": {
+                  "File": 1,
+                  "Path": "valid/control.fcg",
+                  "StartByte": 933,
+                  "EndByte": 939,
+                  "StartLine": 48,
+                  "StartCol": 5
+                }
+              },
+              "Args": [
+                {
+                  "Name": "score",
+                  "NameSpan": {
+                    "File": 1,
+                    "Path": "valid/control.fcg",
+                    "StartByte": 948,
+                    "EndByte": 953,
+                    "StartLine": 48,
+                    "StartCol": 20
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "valid/control.fcg",
+                    "StartByte": 940,
+                    "EndByte": 953,
+                    "StartLine": 48,
+                    "StartCol": 12
+                  }
+                }
+              ],
+              "Span_": {
+                "File": 1,
+                "Path": "valid/control.fcg",
+                "StartByte": 933,
+                "EndByte": 954,
+                "StartLine": 48,
+                "StartCol": 5
+              }
+            }
+          ],
+          "Span_": {
+            "File": 1,
+            "Path": "valid/control.fcg",
+            "StartByte": 621,
+            "EndByte": 958,
+            "StartLine": 38,
+            "StartCol": 21
+          }
+        },
+        "Decorators": null,
+        "Span_": {
+          "File": 1,
+          "Path": "valid/control.fcg",
+          "StartByte": 603,
+          "EndByte": 958,
+          "StartLine": 38,
+          "StartCol": 3
+        }
+      }
+    ],
+    "Decorators": null,
+    "Span_": {
+      "File": 1,
+      "Path": "valid/control.fcg",
+      "StartByte": 0,
+      "EndByte": 960,
+      "StartLine": 1,
+      "StartCol": 1
+    }
+  },
+  "HeaderDecls": null,
+  "Span_": {
+    "File": 1,
+    "Path": "valid/control.fcg",
+    "StartByte": 0,
+    "EndByte": 961,
+    "StartLine": 1,
+    "StartCol": 1
+  }
+}
