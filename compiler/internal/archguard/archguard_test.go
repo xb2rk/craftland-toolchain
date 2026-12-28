@@ -570,6 +570,12 @@ var internalImportAllowlist = map[string][]string{
 	// (carrier rows). Resolution entry points are banned by
 	// TestNoResolveInLowerEmit below.
 	"lower": {"frontend/ast", "sema", "ir", "alloc", "contract", "dialect"},
+	// emit (Phase 4): encodes IR only. Edges: ir (input), wire
+	// (output schemas), dialect (pins/opcodes), sema (Ref
+	// payloads + registry identity facts), alloc (frozen ID
+	// lookups), contract (Bag/spans), toolchain (mirror/editor
+	// ID tables). No frontend/ast edge: emit never sees source.
+	"emit": {"ir", "wire", "dialect", "sema", "alloc", "contract", "toolchain"},
 	// parity is test-only (doc.go carries no imports); its
 	// _test.go files may import widely and are exempt by design
 	// (archguard scans non-test files only).

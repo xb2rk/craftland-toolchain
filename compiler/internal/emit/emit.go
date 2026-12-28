@@ -1,0 +1,268 @@
+package emit
+
+import (
+	"fmt"
+	"strings"
+
+	"craftland/compiler/internal/alloc"
+	"craftland/compiler/internal/contract"
+	"craftland/compiler/internal/dialect"
+	"craftland/compiler/internal/ir"
+	"craftland/compiler/internal/sema"
+	"craftland/compiler/internal/toolchain"
+	"craftland/compiler/internal/wire"
+)
+
+// Diagnostic rules emitted by emit. Declared beside the
+// package that emits them.
+const (
+	RuleEmitUnsupported contract.RuleID = "emit.unsupported"
+	RuleEmitInvariant   contract.RuleID = "emit.invariant"
+	RuleEmitMissingID   contract.RuleID = "emit.missing_id"
+)
+
+// RuleID is emit diagnostic vocabulary shorthand.
+type RuleID = contract.RuleID
+
+// Deps carries every numeric-identity source emit may consult.
+// Alloc must be frozen (symbol phase complete). Mirror and
+// Editor may be nil in hermetic generations; lookups against
+// them then miss and diagnose. GraphID/DisplayPath nil means
+// the V1 synthetic formulas (own:// + Assets prefix rule).
+type Deps struct {
+	Alloc       *alloc.Allocator
+	Reg         *sema.Registry
+	Mirror      *toolchain.Mirror
+	Editor      *toolchain.EditorSnapshot
+	GraphID     func(path string) string
+	DisplayPath func(path string) string
+}
+
+// EmittedGraph pairs a source path with its encoded Graph
+// message.
+type EmittedGraph struct {
+	Path string
+	Msg  *wire.Msg
+}
+
+// Result of EmitGraphs is the graph list plus collected
+// diagnostics (Bag is always non-nil).
+type Result struct {
+	Graphs []EmittedGraph
+	Diags  *contract.Bag
+}
+
+type graphFieldInfo struct {
+	pos string
+	typ ir.TypeRef
+}
+
+type graphFuncInfo struct {
+	pos  string
+	slot int
+}
+
+type anonFuncEntry struct {
+	module    string
+	graphName string
+	fields    map[string]string
+	fn        *ir.Func
+	slot      int
+	startSlot int
+}
+
+// fnCtx is emit's per-function frame tracker. IR carries the
+// authoritative slot numbers; nextSlot only verifies
+// declaration order and allocates $modify temps.
+type fnCtx struct {
+	b         *builder
+	graph     *ir.Graph
+	module    string
+	graphName string
+	fields    map[string]string
+	nextSlot  int
+	slotBase  int
+}
+
+type builder struct {
+	deps *Deps
+	bag  *contract.Bag
+
+	symByID   map[sema.SymbolID]sema.Symbol
+	numToSym  map[uint64]sema.SymbolID
+	tupleSyms map[sema.SymbolID]bool
+
+	graphFields  map[string]map[string]graphFieldInfo
+	graphFuncs   map[string]map[string]graphFuncInfo
+	graphModules map[string][]string
+	anonFuncs    []anonFuncEntry
+}
+
+// EmitGraphs encodes every graph file in files, in input
+// order. Header files produce no graph output.
+func EmitGraphs(files []*ir.File, deps Deps) Result {
+	b := &builder{
+		deps:         &deps,
+		bag:          &contract.Bag{},
+		symByID:      map[sema.SymbolID]sema.Symbol{},
+		numToSym:     map[uint64]sema.SymbolID{},
+		tupleSyms:    map[sema.SymbolID]bool{},
+		graphFields:  map[string]map[string]graphFieldInfo{},
+		graphFuncs:   map[string]map[string]graphFuncInfo{},
+		graphModules: map[string][]string{},
+	}
+	if deps.Reg != nil {
+		for _, sym := range deps.Reg.Symbols() {
+			b.symByID[sym.ID] = sym
+			if sym.ID.Kind == sema.KindTuple {
+				b.tupleSyms[sym.ID] = true
+			}
+			if space, ok := sema.SpaceForKind(sym.ID.Kind); ok && deps.Alloc != nil {
+				if id, ok2 := deps.Alloc.IDFor(space, sym.ID.String()); ok2 {
+					b.numToSym[id] = sym.ID
+				}
+			}
+		}
+	}
+	b.indexFiles(files)
+	res := Result{Diags: b.bag}
+	for _, f := range files {
+		if f == nil || f.Graph == nil {
+			continue
+		}
+		res.Graphs = append(res.Graphs, EmittedGraph{Path: f.Path, Msg: b.emitGraph(f)})
+	}
+	return res
+}
+
+func (b *builder) indexFiles(files []*ir.File) {
+	for _, f := range files {
+		if f == nil || f.Graph == nil {
+			continue
+		}
+		g := f.Graph
+		b.graphModules[g.Name] = append(b.graphModules[g.Name], f.Path)
+		fm := map[string]graphFieldInfo{}
+		for _, fld := range g.Fields {
+			typ := fld.Type
+			if typ == nil && fld.Init != nil && fld.Init.HasType {
+				tt := fld.Init.Type
+				typ = &tt
+			}
+			fi := graphFieldInfo{pos: b.posString(fld.NameSpan)}
+			if typ != nil {
+				fi.typ = *typ
+			}
+			fm[fld.Name] = fi
+		}
+		b.graphFields[f.Path] = fm
+		gf := map[string]graphFuncInfo{}
+		slot := 0
+		for i := range g.Funcs {
+			fn := &g.Funcs[i]
+			gf[fn.Name] = graphFuncInfo{pos: b.posString(fn.NameSpan), slot: slot}
+			slot++
+		}
+		b.graphFuncs[f.Path] = gf
+	}
+}
+
+func (b *builder) diag(rule contract.RuleID, span contract.Span, format string, args ...any) {
+	b.bag.Errorf(rule, contract.PhaseEmit, span, format, args...)
+}
+
+func (b *builder) unsupported(span contract.Span, format string, args ...any) {
+	b.diag(RuleEmitUnsupported, span, format, args...)
+}
+
+// displayPath is the seam (Task 5 canonical-path owns the real
+// rules); the default is V1's prefix rule.
+func (b *builder) displayPath(path string) string {
+	if b.deps.DisplayPath != nil {
+		return b.deps.DisplayPath(path)
+	}
+	if strings.HasPrefix(path, "Assets/") {
+		return "./" + path
+	}
+	return "./Assets/" + path
+}
+
+func (b *builder) graphID(path string) string {
+	if b.deps.GraphID != nil {
+		if id := b.deps.GraphID(path); id != "" {
+			return id
+		}
+	}
+	return "own://" + b.displayPath(path)
+}
+
+func (b *builder) posString(span contract.Span) string {
+	if span.Path == "" || span.StartLine == 0 {
+		return ""
+	}
+	return fmt.Sprintf("%s:%d:%d", b.displayPath(span.Path), span.StartLine, span.StartCol)
+}
+
+// opcode resolves a pinned opcode number from the dialect
+// table. A miss is drift: diagnose instead of emitting 0.
+func (b *builder) opcode(op dialect.Opcode, span contract.Span) uint64 {
+	code, ok := op.Code()
+	if !ok {
+		b.diag(RuleEmitMissingID, span, "opcode %v has no pinned code", op)
+		return 0
+	}
+	return code
+}
+
+// callerMsg builds a FuncCaller message (V1 wire.Caller shape):
+// ID (position) when present, Name, Type=opcode, Params and
+// SubCallerData as repeated message fields.
+func callerMsg(pos, name string, op uint64, params, subs []*wire.Msg) *wire.Msg {
+	m := wire.NewMsg(wire.MsgFuncCaller)
+	if pos != "" {
+		m.Set(wire.FuncCaller_ID, wire.StringValue(pos))
+	}
+	m.Set(wire.FuncCaller_Name, wire.StringValue(name))
+	m.Set(wire.FuncCaller_Type, wire.VarintValue(op))
+	for _, p := range params {
+		m.Add(wire.FuncCaller_Params, wire.MessageValue{Msg: p})
+	}
+	for _, s := range subs {
+		m.Add(wire.FuncCaller_SubCallerData, wire.MessageValue{Msg: s})
+	}
+	return m
+}
+
+// stmtCaller builds a statement-position caller (params are
+// operands, subs the body).
+func stmtCaller(pos, name string, op uint64, params, subs []*wire.Msg) *wire.Msg {
+	return callerMsg(pos, name, op, params, subs)
+}
+
+// listVal wraps items as a VarValue list (IsList + repeated
+// ListValue), the shape call arguments and arm bodies use.
+func listVal(items []*wire.Msg) *wire.Msg {
+	m := wire.NewMsg(wire.MsgVarValue)
+	m.Set(wire.VarValue_IsList, wire.VarintValue(1))
+	for _, it := range items {
+		m.Add(wire.VarValue_ListValue, wire.MessageValue{Msg: it})
+	}
+	return m
+}
+
+// funcVal wraps a caller message as a function-value VarValue.
+func funcVal(caller *wire.Msg) *wire.Msg {
+	m := wire.NewMsg(wire.MsgVarValue)
+	m.Set(wire.VarValue_FuncValue, wire.MessageValue{Msg: caller})
+	return m
+}
+
+// declareChecked verifies an IR-assigned slot against emit's
+// declaration-order tracker. irSlot < 0 skips the check
+// (synthetic positions emit owns itself).
+func (fc *fnCtx) declareChecked(name string, irSlot int, span contract.Span) {
+	if irSlot >= 0 && irSlot != fc.nextSlot {
+		fc.b.diag(RuleEmitInvariant, span, "slot mismatch for %q: IR %d, emit tracker %d", name, irSlot, fc.nextSlot)
+	}
+	fc.nextSlot++
+}

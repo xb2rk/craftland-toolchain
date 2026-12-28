@@ -1,0 +1,278 @@
+package emit_test
+
+import (
+	"testing"
+
+	"craftland/compiler/internal/alloc"
+	"craftland/compiler/internal/contract"
+	"craftland/compiler/internal/dialect"
+	"craftland/compiler/internal/emit"
+	"craftland/compiler/internal/ir"
+	"craftland/compiler/internal/toolchain"
+	"craftland/compiler/internal/wire"
+)
+
+func sp(line, col int) contract.Span {
+	return contract.Span{Path: "Assets/Main.fcg", File: 1, StartLine: line, StartCol: col, StartByte: line * 10, EndByte: line*10 + 1}
+}
+
+func scalar(c dialect.BuiltinType) ir.TypeRef {
+	row, _ := dialect.CarrierOf(c)
+	return ir.TypeRef{Class: ir.TypeScalar, Carrier: c, Scalar: row.Scalar}
+}
+
+func litExpr(kind ir.LiteralKind, text string, t ir.TypeRef, span contract.Span) *ir.Expr {
+	return &ir.Expr{
+		Kind: ir.ExprLiteral, Span: span,
+		Type: t, HasType: true,
+		Payload: &ir.LiteralPayload{Kind: kind, Text: text},
+	}
+}
+
+func intType() ir.TypeRef { return scalar(dialect.BuiltinInt) }
+
+func runEmit(t *testing.T, files []*ir.File, deps emit.Deps) emit.Result {
+	t.Helper()
+	if deps.Alloc == nil {
+		deps.Alloc = alloc.New(uint64(dialect.IDFloor), nil)
+		deps.Alloc.FreezeTypes()
+	}
+	res := emit.EmitGraphs(files, deps)
+	return res
+}
+
+func hasEmitRule(bag *contract.Bag, rule contract.RuleID) bool {
+	for _, d := range bag.Items() {
+		if d.Rule == rule {
+			return true
+		}
+	}
+	return false
+}
+
+// TestEmitEnvelopeAndParams pins the graph envelope, VarDef
+// shapes (zero default, literal init), func param infos
+// (including the out-param string-type quirk), and return
+// types (declared + RetVoid).
+func TestEmitEnvelopeAndParams(t *testing.T) {
+	intT := intType()
+	strT := scalar(dialect.BuiltinString)
+	files := []*ir.File{{
+		Path: "Assets/Main.fcg", Kind: ir.GraphFileKind,
+		Graph: &ir.Graph{
+			Name: "Main", Static: true, Module: "Assets/Main.fcg", Span: sp(1, 1),
+			Fields: []ir.Field{
+				{Name: "Score", NameSpan: sp(2, 3), Type: &intT, Span: sp(2, 3)},
+				{Name: "Label", NameSpan: sp(3, 3), Type: &strT, Span: sp(3, 3),
+					Init: litExpr(ir.LitString, `"hi"`, strT, sp(3, 12))},
+			},
+			Funcs: []ir.Func{
+				{
+					Name: "Add", NameSpan: sp(5, 6), Span: sp(5, 1),
+					Params: []ir.Param{
+						{Name: "a", NameSpan: sp(5, 10), Type: intT, Slot: 0, Span: sp(5, 10)},
+						{Name: "out", NameSpan: sp(5, 22), Type: intT, Out: true, Slot: 1, Span: sp(5, 16)},
+					},
+					Result: &intT,
+				},
+				{Name: "Ping", NameSpan: sp(8, 6), Span: sp(8, 1)},
+			},
+			Events: []ir.EventListener{
+				{Name: "Pulse", Segments: []string{"Pulse"}, NameSpan: sp(10, 9), Span: sp(10, 3),
+					EventID: 777, HasEventID: true},
+			},
+		},
+	}}
+	res := runEmit(t, files, emit.Deps{})
+	if res.Diags.HasErrors() {
+		t.Fatalf("diags: %v", res.Diags.Items())
+	}
+	if len(res.Graphs) != 1 {
+		t.Fatalf("graphs = %d", len(res.Graphs))
+	}
+	g := res.Graphs[0].Msg
+	if got := g.GetString(wire.Graph_Name); got != "Main" {
+		t.Errorf("name = %q", got)
+	}
+	if got := g.GetString(wire.Graph_ID); got != "own://./Assets/Main.fcg" {
+		t.Errorf("id = %q", got)
+	}
+	// static + server-default: 12 + 1 + 8 = 21.
+	if v, ok := g.GetVar(wire.Graph_Declare); !ok || v != 21 {
+		t.Errorf("declare = %d,%v want 21", v, ok)
+	}
+	vars := g.GetMessages(wire.Graph_Variables)
+	if len(vars) != 2 {
+		t.Fatalf("vars = %d", len(vars))
+	}
+	if v, _ := vars[0].GetVar(wire.VarDef_TypeID); v != 3 {
+		t.Errorf("Score TypeID = %d, want int pin 3", v)
+	}
+	scoreVal := vars[0].GetMessage(wire.VarDef_Value)
+	if scoreVal == nil {
+		t.Fatal("Score zero value omitted")
+	}
+	if v, ok := scoreVal.GetVar(wire.VarValue_IntValue); !ok || v != 0 {
+		t.Errorf("Score zero = %d,%v want VarValueInt 0", v, ok)
+	}
+	labelVal := vars[1].GetMessage(wire.VarDef_Value)
+	if labelVal == nil || labelVal.GetString(wire.VarValue_StringValue) != "hi" {
+		t.Errorf("Label init = %+v", labelVal)
+	}
+	fns := g.GetMessages(wire.Graph_Functions)
+	if len(fns) != 2 {
+		t.Fatalf("funcs = %d", len(fns))
+	}
+	add := fns[0]
+	if add.GetString(wire.FuncCaller_Name) != "Add" {
+		t.Errorf("func0 name = %q", add.GetString(wire.FuncCaller_Name))
+	}
+	if v, ok := add.GetVar(wire.FuncCaller_Type); !ok || v != 1011 {
+		t.Errorf("func0 type = %d,%v want CodeBlock 1011", v, ok)
+	}
+	if v, _ := add.GetVar(wire.FuncCaller_ReturnType); v != 3 {
+		t.Errorf("Add ReturnType = %d, want 3", v)
+	}
+	if v, _ := add.GetVar(wire.FuncCaller_UseUpvalue); v != 1 {
+		t.Errorf("Add UseUpvalue = %d, want 1 (out param)", v)
+	}
+	defs := add.GetMessages(wire.FuncCaller_DefParamInfos)
+	if len(defs) != 2 {
+		t.Fatalf("defparams = %d", len(defs))
+	}
+	if v, _ := defs[1].GetVar(wire.FuncDefParam_Type); v != 5 {
+		t.Errorf("out param Type = %d, want string pin 5 (V1 quirk)", v)
+	}
+	if v, _ := defs[1].GetVar(wire.FuncDefParam_OutType); v != 3 {
+		t.Errorf("out param OutType = %d, want int pin 3", v)
+	}
+	ping := fns[1]
+	if v, ok := ping.GetVar(wire.FuncCaller_ReturnType); !ok || v != dialect.RetVoid {
+		t.Errorf("Ping ReturnType = %d,%v want RetVoid %d", v, ok, dialect.RetVoid)
+	}
+	rules := g.GetMessages(wire.Graph_Rules)
+	if len(rules) != 1 {
+		t.Fatalf("rules = %d", len(rules))
+	}
+	if v, _ := rules[0].GetVar(wire.Rule_EventType); v != 777 {
+		t.Errorf("rule EventType = %d, want 777", v)
+	}
+	cd := rules[0].GetMessage(wire.Rule_CallerData)
+	if cd == nil || cd.GetString(wire.FuncCaller_Name) != "Pulse" {
+		t.Errorf("rule caller = %+v", cd)
+	}
+	if _, ok := cd.GetVar(wire.FuncCaller_ReturnType); ok {
+		t.Error("rule callerdata must not carry ReturnType")
+	}
+}
+
+// TestEmitLiteralForms pins literal encoding through VarDef
+// initializers, including BigFloat promotion and boxed int64.
+func TestEmitLiteralForms(t *testing.T) {
+	intT := intType()
+	floatT := scalar(dialect.BuiltinFloat)
+	bigT := scalar(dialect.BuiltinBigFloat)
+	i64T := scalar(dialect.BuiltinInt64)
+	boolT := scalar(dialect.BuiltinBool)
+	colorT := scalar(dialect.BuiltinColor)
+	fields := []ir.Field{
+		{Name: "I", NameSpan: sp(2, 3), Type: &intT, Init: litExpr(ir.LitInt, "42", intT, sp(2, 8))},
+		{Name: "F", NameSpan: sp(3, 3), Type: &floatT, Init: litExpr(ir.LitFloat, "1.5", floatT, sp(3, 8))},
+		{Name: "Big", NameSpan: sp(4, 3), Type: &bigT, Init: litExpr(ir.LitFloat, "1.5", bigT, sp(4, 8))},
+		{Name: "V64", NameSpan: sp(5, 3), Type: &i64T, Init: litExpr(ir.LitInt, "7", i64T, sp(5, 8))},
+		{Name: "B", NameSpan: sp(6, 3), Type: &boolT, Init: litExpr(ir.LitBool, "true", boolT, sp(6, 8))},
+		{Name: "C", NameSpan: sp(7, 3), Type: &colorT, Init: litExpr(ir.LitColor, "#FF0000", colorT, sp(7, 8))},
+	}
+	files := []*ir.File{{
+		Path: "Assets/Main.fcg", Kind: ir.GraphFileKind,
+		Graph: &ir.Graph{Name: "Main", Module: "Assets/Main.fcg", Span: sp(1, 1), Fields: fields},
+	}}
+	res := runEmit(t, files, emit.Deps{})
+	if res.Diags.HasErrors() {
+		t.Fatalf("diags: %v", res.Diags.Items())
+	}
+	vars := res.Graphs[0].Msg.GetMessages(wire.Graph_Variables)
+	if len(vars) != 6 {
+		t.Fatalf("vars = %d", len(vars))
+	}
+	valOf := func(i int) *wire.Msg { return vars[i].GetMessage(wire.VarDef_Value) }
+	if v, ok := valOf(0).GetVar(wire.VarValue_IntValue); !ok || v != 42 {
+		t.Errorf("I = %d,%v want 42", v, ok)
+	}
+	if valOf(1).GetBytes(wire.VarValue_FloatValue) == nil {
+		t.Errorf("F float bytes missing")
+	}
+	big := valOf(2).GetMessage(wire.VarValue_BigFloatValue)
+	if big == nil {
+		t.Fatalf("Big value = %+v, want BigFloatValue", valOf(2))
+	}
+	if m, _ := big.GetVar(wire.BigFloatValue_Mantissa); m != 15 {
+		t.Errorf("Big mantissa = %d, want 15", m)
+	}
+	if e, _ := big.GetVar(wire.BigFloatValue_Exponent); e != ^uint64(0) {
+		t.Errorf("Big exponent = %d, want -1 (all bits)", e)
+	}
+	if v, ok := valOf(3).GetVar(wire.VarValue_Int64Value); !ok || v != 7 {
+		t.Errorf("V64 = %d,%v want boxed 7", v, ok)
+	}
+	if v, ok := valOf(4).GetVar(wire.VarValue_BoolValue); !ok || v != 1 {
+		t.Errorf("B = %d,%v want 1", v, ok)
+	}
+	// #RRGGBB -> hex + "ff" appended (V3 parseColorLiteral shape:
+	// 0xFF0000FF), sign-extended through int32.
+	colorBits := uint32(0xFF0000FF)
+	wantColor := uint64(int64(int32(colorBits)))
+	if v, ok := valOf(5).GetVar(wire.VarValue_IntValue); !ok || v != wantColor {
+		t.Errorf("C = %d,%v want %d", v, ok, wantColor)
+	}
+}
+
+// TestEmitStorageIDs pins the decision list stages that need
+// the mirror (erased list) and the bare-entity pin (D8).
+func TestEmitStorageIDs(t *testing.T) {
+	intT := intType()
+	listT := ir.TypeRef{
+		Class: ir.TypeGeneric,
+		Payload: &ir.GenericPayload{
+			Family: ir.FamilyList,
+			Args:   []ir.TypeRef{intT},
+		},
+	}
+	entityT := ir.TypeRef{
+		Class:   ir.TypeGeneric,
+		Payload: &ir.GenericPayload{Family: ir.FamilyEntity},
+	}
+	mkFile := func(ret ir.TypeRef) []*ir.File {
+		return []*ir.File{{
+			Path: "Assets/Main.fcg", Kind: ir.GraphFileKind,
+			Graph: &ir.Graph{
+				Name: "Main", Module: "Assets/Main.fcg", Span: sp(1, 1),
+				Funcs: []ir.Func{{Name: "F", NameSpan: sp(2, 6), Span: sp(2, 1), Result: &ret}},
+			},
+		}}
+	}
+	// Hermetic: erased list has no mirror -> missing-id diag.
+	res := runEmit(t, mkFile(listT), emit.Deps{})
+	if !hasEmitRule(res.Diags, emit.RuleEmitMissingID) {
+		t.Errorf("hermetic List result diags = %v, want missing_id", res.Diags.Items())
+	}
+	// With mirror stub: erased ID flows through.
+	mirror := &toolchain.Mirror{TypesByName: map[string]int64{"List<object>": 4242}}
+	res = runEmit(t, mkFile(listT), emit.Deps{Mirror: mirror})
+	if res.Diags.HasErrors() {
+		t.Fatalf("mirror diags: %v", res.Diags.Items())
+	}
+	fn := res.Graphs[0].Msg.GetMessages(wire.Graph_Functions)[0]
+	if v, _ := fn.GetVar(wire.FuncCaller_ReturnType); v != 4242 {
+		t.Errorf("List ReturnType = %d, want mirror erased 4242", v)
+	}
+	// Bare entity result -> dialect pin 240, no mirror needed.
+	res = runEmit(t, mkFile(entityT), emit.Deps{})
+	if res.Diags.HasErrors() {
+		t.Fatalf("entity diags: %v", res.Diags.Items())
+	}
+	fn = res.Graphs[0].Msg.GetMessages(wire.Graph_Functions)[0]
+	if v, _ := fn.GetVar(wire.FuncCaller_ReturnType); v != 240 {
+		t.Errorf("entity ReturnType = %d, want pin 240", v)
+	}
+}
