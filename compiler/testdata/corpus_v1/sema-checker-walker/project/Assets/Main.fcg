@@ -35,7 +35,14 @@ graph Main {
     var made int = Other.Ping(total)
     var hits int = Other.Hits
     var added int = BuiltinAdd(total, fresh)
-    return total + made + low + hits + r + added
+    var ans int = Other.Answer(total)
+    return total + made + low + hits + r + added + ans
+  }
+
+  func EntityRefs() string {
+    var a string = thisEntity<View>.Title
+    var b string = globalEntity<View>.Title
+    return a
   }
 
   event Pulse(amount int) {

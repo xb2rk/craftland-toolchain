@@ -5,6 +5,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"reflect"
 	"sort"
 	"strings"
 	"testing"
@@ -14,6 +15,7 @@ import (
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/frontend/ast"
 	"craftland/compiler/internal/frontend/parser"
+	"craftland/compiler/internal/lower"
 	"craftland/compiler/internal/sema"
 	"craftland/compiler/internal/source"
 )
@@ -126,6 +128,11 @@ func setKey(relSlash string) string {
 }
 
 func parseSet(t *testing.T, s corpusSet, reverse bool) *sema.Registry {
+	reg, _ := parseSetFiles(t, s, reverse)
+	return reg
+}
+
+func parseSetFiles(t *testing.T, s corpusSet, reverse bool) (*sema.Registry, []*ast.File) {
 	t.Helper()
 	var asts []*ast.File
 	for n := range s.files {
@@ -148,7 +155,7 @@ func parseSet(t *testing.T, s corpusSet, reverse bool) *sema.Registry {
 		}
 		asts = append(asts, f)
 	}
-	return sema.Build(asts, nil, nil)
+	return sema.Build(asts, nil, nil), asts
 }
 
 func snapshotIDs(reg *sema.Registry) map[string]string {
@@ -244,4 +251,151 @@ func TestCorpusSmokeDeterministicRegistries(t *testing.T) {
 		t.Fatal("no corpus sets collected (fixture missing?)")
 	}
 	t.Logf("smoke: %d sets, %d files parse+register+allocate deterministically", len(sets), total)
+}
+
+// TestCorpusLowerSmokeDeterministic is the Phase 4 Task 3
+// smoke: every frozen corpus set runs the full front half
+// (parse → registry → allocate → check → intern → freeze →
+// lower) twice from a fresh parse, and the canonical IR dump
+// plus lower diagnostic list must be identical. Invalid sets
+// are expected to carry diagnostics; only stability (and
+// absence of panics) is asserted — correctness gates are the
+// field-level fixtures in internal/lower and, later, stock
+// parity (Phase 6).
+func TestCorpusLowerSmokeDeterministic(t *testing.T) {
+	sets := collectSets(t)
+	run := func(s corpusSet) string {
+		reg, files := parseSetFiles(t, s, false)
+		al := alloc.New(uint64(dialect.IDFloor), nil)
+		reg.AllocateNamedSymbols(al)
+		res := sema.CheckProgram(reg, files, nil, sema.PlatformGate{})
+		reg.InternDerivedTypes(&res, al)
+		al.FreezeTypes()
+		irFiles, bag := lower.LowerProject(files, &res, reg, al)
+		var sb strings.Builder
+		for _, f := range irFiles {
+			dumpValue(&sb, reflect.ValueOf(f), 0)
+			sb.WriteString("\n")
+		}
+		for _, d := range bag.Sorted() {
+			fmt.Fprintf(&sb, "%s %v %s\n", d.Rule, d.Span, d.Message)
+		}
+		fmt.Fprintf(&sb, "missing=%v\n", al.MissingTypes())
+		return sb.String()
+	}
+	total := 0
+	for _, s := range sets {
+		total += len(s.files)
+		a := run(s)
+		b := run(s)
+		if a != b {
+			t.Errorf("set %s: lower output nondeterministic across runs (first diff: %s)", s.key, firstDiffLine(a, b))
+		}
+	}
+	if total == 0 {
+		t.Fatal("no corpus sets collected (fixture missing?)")
+	}
+	t.Logf("lower smoke: %d sets, %d files check+lower deterministically", len(sets), total)
+}
+
+// dumpValue renders a value tree (IR graphs here) in a
+// canonical, address-free form: struct fields in declaration
+// order, pointers dereferenced, map keys sorted. %#v is not
+// usable for this — it prints pointer addresses.
+func dumpValue(sb *strings.Builder, v reflect.Value, depth int) {
+	if depth > 200 {
+		sb.WriteString("<deep>")
+		return
+	}
+	if !v.IsValid() {
+		sb.WriteString("<nil>")
+		return
+	}
+	switch v.Kind() {
+	case reflect.Pointer, reflect.Interface:
+		if v.IsNil() {
+			sb.WriteString("<nil>")
+			return
+		}
+		if v.Kind() == reflect.Pointer {
+			sb.WriteString("*")
+		}
+		dumpValue(sb, v.Elem(), depth+1)
+	case reflect.Struct:
+		t := v.Type()
+		sb.WriteString(t.Name())
+		sb.WriteString("{")
+		for i := 0; i < v.NumField(); i++ {
+			if i > 0 {
+				sb.WriteString(",")
+			}
+			sb.WriteString(t.Field(i).Name)
+			sb.WriteString(":")
+			dumpValue(sb, v.Field(i), depth+1)
+		}
+		sb.WriteString("}")
+	case reflect.Slice, reflect.Array:
+		sb.WriteString("[")
+		for i := 0; i < v.Len(); i++ {
+			if i > 0 {
+				sb.WriteString(",")
+			}
+			dumpValue(sb, v.Index(i), depth+1)
+		}
+		sb.WriteString("]")
+	case reflect.Map:
+		keys := v.MapKeys()
+		strs := make([]string, len(keys))
+		for i, k := range keys {
+			var kb strings.Builder
+			dumpValue(&kb, k, depth+1)
+			strs[i] = kb.String()
+		}
+		sort.Strings(strs)
+		sb.WriteString("map[")
+		for i, ks := range strs {
+			if i > 0 {
+				sb.WriteString(",")
+			}
+			// Find the value for this rendered key by re-rendering.
+			for _, k := range keys {
+				var kb strings.Builder
+				dumpValue(&kb, k, depth+1)
+				if kb.String() == ks {
+					sb.WriteString(ks)
+					sb.WriteString("=")
+					dumpValue(sb, v.MapIndex(k), depth+1)
+					break
+				}
+			}
+		}
+		sb.WriteString("]")
+	case reflect.String:
+		fmt.Fprintf(sb, "%q", v.String())
+	default:
+		fmt.Fprintf(sb, "%v", v.Interface())
+	}
+}
+
+func firstDiffLine(a, b string) string {
+	la := strings.Split(a, "\n")
+	lb := strings.Split(b, "\n")
+	for i := 0; i < len(la) && i < len(lb); i++ {
+		if la[i] != lb[i] {
+			// %#v dumps of big IR trees land on very long
+			// lines; show a bounded window around the change.
+			lo := 0
+			for lo < len(la[i]) && lo < len(lb[i]) && la[i][lo] == lb[i][lo] {
+				lo++
+			}
+			win := func(s string) string {
+				if lo+120 > len(s) {
+					return s[lo:]
+				}
+				return s[lo : lo+120]
+			}
+			return fmt.Sprintf("line %d col %d: %q vs %q", i, lo, win(la[i]), win(lb[i]))
+		}
+	}
+	return fmt.Sprintf("lengths %d vs %d", len(la), len(lb))
 }

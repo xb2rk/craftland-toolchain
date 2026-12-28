@@ -90,6 +90,13 @@ type CheckResult struct {
 	Fields   map[*ast.FieldDecl]ResolvedField
 	Diags    *contract.Bag
 	Elements *ElementEnumRecorder
+	// TypesBySpan records every type position the checker
+	// resolved by its source span: DomainType values are not
+	// pointer-stable keys, so body type positions (cast,
+	// typeof, generic args, literal element types, var-decl
+	// declared types) are keyed by span for lower to copy
+	// without re-resolving spellings.
+	TypesBySpan map[contract.Span]TypeHandle
 }
 
 type localVar struct {
@@ -135,11 +142,12 @@ type checker struct {
 // the session boundary) and never touches disk.
 func CheckProgram(reg *Registry, files []*ast.File, ed *toolchain.EditorSnapshot, gate PlatformGate) CheckResult {
 	res := CheckResult{
-		ByNode:   map[ast.Node]Resolved{},
-		Sigs:     map[ast.Node]ResolvedSig{},
-		Fields:   map[*ast.FieldDecl]ResolvedField{},
-		Diags:    &contract.Bag{},
-		Elements: NewElementEnumRecorder(),
+		ByNode:      map[ast.Node]Resolved{},
+		Sigs:        map[ast.Node]ResolvedSig{},
+		Fields:      map[*ast.FieldDecl]ResolvedField{},
+		Diags:       &contract.Bag{},
+		Elements:    NewElementEnumRecorder(),
+		TypesBySpan: map[contract.Span]TypeHandle{},
 	}
 	c := &checker{reg: reg, ed: ed, gate: gate, rec: res.Elements, res: &res, bag: res.Diags, loops: &LoopState{}}
 	for _, f := range files {
@@ -500,13 +508,30 @@ func (c *checker) checkHeaderDecl(d ast.Decl) {
 // (the convention graph-refs already uses for entity receivers).
 func (c *checker) resolveType(dt ast.DomainType) (TypeHandle, bool) {
 	if h, ok := c.reg.ResolveType(c.mod, dt); ok {
+		c.recordTypeSpan(dt, h)
 		return h, true
 	}
 	if dt.Qualifier == "" && dt.Type.Name == "entity" &&
 		(dt.Type.Kind == ast.TypeReserved || dt.Type.Kind == ast.TypeNamed) {
-		return GenericType("entity", nil), true
+		h := GenericType("entity", nil)
+		c.recordTypeSpan(dt, h)
+		return h, true
 	}
 	return TypeHandle{}, false
+}
+
+// recordTypeSpan stores a resolved type position for lower.
+// Synthesized DomainTypes carry the zero span and are skipped:
+// they have no source occurrence to key on.
+func (c *checker) recordTypeSpan(dt ast.DomainType, h TypeHandle) {
+	span := dt.Span()
+	if span == (contract.Span{}) {
+		return
+	}
+	if c.res.TypesBySpan == nil {
+		c.res.TypesBySpan = map[contract.Span]TypeHandle{}
+	}
+	c.res.TypesBySpan[span] = h
 }
 
 func (c *checker) checkDomainType(dt ast.DomainType) {

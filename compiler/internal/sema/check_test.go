@@ -376,6 +376,43 @@ func TestCheckerInvalidFixtureDiags(t *testing.T) {
 	}
 }
 
+// TestCheckerEntityRefsV3 pins the user-ruled V3 semantics:
+// thisEntity/globalEntity are bare-entity typed singletons
+// distinguished only by RefEntityRef.Global; the component
+// view comes from the explicit <T> postfix, never from the
+// bare reference itself (V1's entity<Entity> Typ is not used).
+func TestCheckerEntityRefsV3(t *testing.T) {
+	reg, project, main := buildCheckerFixture(t)
+	res := sema.CheckProgram(reg, project, nil, sema.PlatformGate{})
+	if res.Diags.HasErrors() {
+		t.Fatalf("fixture diags: %v", res.Diags.Items())
+	}
+	var sawThis, sawGlobal bool
+	walkNodes(main, func(n ast.Node) {
+		er, ok := n.(*ast.EntityRefExpr)
+		if !ok {
+			return
+		}
+		r, ok2 := res.ByNode[er]
+		if !ok2 || !r.HasRef || r.Ref.Kind != sema.RefEntityRef {
+			t.Errorf("entity ref at %v kind = %v, want RefEntityRef", er.Span(), r.Ref.Kind)
+			return
+		}
+		if !r.HasType || !sema.SameType(r.Type, sema.GenericType("entity", nil)) {
+			t.Errorf("entity ref type = %+v, want bare entity generic", r.Type)
+		}
+		p := r.Ref.Payload.(*sema.EntityRefPayload)
+		if p.Global {
+			sawGlobal = true
+		} else {
+			sawThis = true
+		}
+	})
+	if !sawThis || !sawGlobal {
+		t.Fatalf("entity coverage this=%v global=%v", sawThis, sawGlobal)
+	}
+}
+
 // TestCheckerDeterministic: two runs over the same inputs give
 // identical diagnostic sets and identical resolved kinds/types.
 func TestCheckerDeterministic(t *testing.T) {

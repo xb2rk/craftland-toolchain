@@ -81,6 +81,17 @@ func (c *checker) checkStmt(s ast.Stmt) {
 	}
 }
 
+// needsTempShape reports whether an indexed-compound operand
+// must be captured into a temp (V1 bindIndexedUpdate / V3
+// allocateModifyTemps shape rule).
+func needsTempShape(e ast.Expr) bool {
+	switch e.(type) {
+	case *ast.LiteralExpr, *ast.IdentLiteralExpr:
+		return false
+	}
+	return true
+}
+
 func numericTarget(reg *Registry, t TypeHandle) bool {
 	if !t.Valid() {
 		return false
@@ -128,7 +139,7 @@ func (c *checker) checkVarDecl(decl *ast.VarDecl) {
 	var declared TypeHandle
 	hasDeclared := false
 	if decl.Type != nil {
-		h, ok := c.reg.ResolveType(c.mod, *decl.Type)
+		h, ok := c.resolveType(*decl.Type)
 		if !ok {
 			c.diag(RuleSemaTypeUnknown, decl.Type.Span(), "unknown variable type")
 		} else {
@@ -216,11 +227,15 @@ func (c *checker) checkAssign(st *ast.AssignStmt) {
 		return
 	}
 	// Indexed compound update: element rule + temp capture.
+	// Capture fact mirrors the syntactic V1/V3 shape rule
+	// (lower allocates $modify slots per operand by the same
+	// shapes): an operand needs a temp unless it is a literal
+	// or ident-literal that can be re-read cheaply.
 	if idx, isIndex := st.Target.(*ast.IndexExpr); isIndex {
 		if !c.reg.IndexedCompoundOK(tv.Type, c.valueOf(idx.Index), vv, op) {
 			c.diag(RuleSemaOperandInvalid, st.Span(), "indexed compound update invalid")
 		}
-		if NeedsTempCapture(tv) {
+		if needsTempShape(idx.Object) || needsTempShape(idx.Index) {
 			if r, ok := c.res.ByNode[st]; ok {
 				r.TempCapture = true
 				c.record(st, r)

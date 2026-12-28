@@ -1,0 +1,166 @@
+package lower
+
+import (
+	"craftland/compiler/internal/contract"
+	"craftland/compiler/internal/dialect"
+	"craftland/compiler/internal/frontend/ast"
+	"craftland/compiler/internal/ir"
+	"craftland/compiler/internal/sema"
+)
+
+// convertBySpan copies the checker-resolved handle for one
+// type position (keyed by the DomainType's own span in
+// CheckResult.TypesBySpan) into IR form. A miss is a checker
+// bug surfaced as lower.type_missing — lower never falls back
+// to resolving the spelling itself.
+func (l *lowerer) convertBySpan(dt ast.DomainType) ir.TypeRef {
+	h, ok := l.res.TypesBySpan[dt.Span()]
+	if !ok {
+		l.diag(RuleLowerTypeMissing, dt.Span(), "no checked type for type position")
+		return ir.TypeRef{Class: ir.TypeUnknown}
+	}
+	return l.convertType(h, dt.Span())
+}
+
+func (l *lowerer) convertBySpanPtr(dt *ast.DomainType) *ir.TypeRef {
+	if dt == nil {
+		return nil
+	}
+	t := l.convertBySpan(*dt)
+	return &t
+}
+
+// convertType renders one resolved sema handle into IR form.
+// Numeric identity comes from the frozen allocator only:
+// scalar pins live in the dialect carrier row, named project
+// symbols come from their allocation space, structural shapes
+// from the derived table interned before the freeze.
+func (l *lowerer) convertType(h sema.TypeHandle, span contract.Span) ir.TypeRef {
+	if !h.Valid() {
+		l.diag(RuleLowerTypeMissing, span, "invalid type handle")
+		return ir.TypeRef{Class: ir.TypeUnknown}
+	}
+	switch p := h.Payload.(type) {
+	case *sema.ScalarTypePayload:
+		row, _ := dialect.CarrierOf(p.Carrier)
+		return ir.TypeRef{
+			Class:        ir.TypeScalar,
+			Carrier:      p.Carrier,
+			Scalar:       row.Scalar,
+			ColorCarrier: p.Carrier == dialect.BuiltinColor,
+		}
+	case *sema.NamedTypePayload:
+		out := ir.TypeRef{Class: ir.TypeNamed, Name: p.Target.Name}
+		if car, ok := l.reg.ScalarCarrier(h); ok {
+			if row, ok2 := dialect.CarrierOf(car); ok2 {
+				out.Scalar = row.Scalar
+				out.ColorCarrier = car == dialect.BuiltinColor
+			}
+		}
+		if id, ok, diag := l.numericID(h, p.Target); ok {
+			out.SymbolID, out.HasSymbol = id, true
+		} else if diag {
+			l.diag(RuleLowerTypeIDMissing, span, "named type %s has no allocated ID", p.Target)
+		}
+		return out
+	case *sema.ListTypePayload:
+		return l.convertGeneric(h, span, ir.FamilyList, []sema.TypeHandle{p.Elem})
+	case *sema.MapTypePayload:
+		return l.convertGeneric(h, span, ir.FamilyMap, []sema.TypeHandle{p.Key, p.Elem})
+	case *sema.GenericTypePayload:
+		fam := ir.FamilyNone
+		if p.Family == "entity" {
+			fam = ir.FamilyEntity
+		}
+		return l.convertGeneric(h, span, fam, p.Args)
+	case *sema.FuncTypePayload:
+		out := ir.TypeRef{Class: ir.TypeFunc}
+		ft := &ir.FuncTypeRef{Async: p.Async}
+		for _, prm := range p.Params {
+			pt := l.convertType(prm.Type, span)
+			ft.Sig.Params = append(ft.Sig.Params, ir.Param{Type: pt, Out: prm.Out, Slot: -1})
+		}
+		if p.HasResult {
+			rt := l.convertType(p.Result, span)
+			ft.Sig.Result = &rt
+		}
+		out.Payload = &ir.FuncPayload{Func: ft}
+		if id, ok := l.reg.DerivedTypeID(h, l.al); ok {
+			out.SymbolID, out.HasSymbol = id, true
+		} else {
+			l.diag(RuleLowerTypeIDMissing, span, "func type has no derived ID")
+		}
+		return out
+	}
+	l.diag(RuleLowerTypeMissing, span, "unhandled type payload %T", h.Payload)
+	return ir.TypeRef{Class: ir.TypeUnknown}
+}
+
+func (l *lowerer) convertGeneric(h sema.TypeHandle, span contract.Span, fam ir.GenericFamily, args []sema.TypeHandle) ir.TypeRef {
+	out := ir.TypeRef{Class: ir.TypeGeneric}
+	gp := &ir.GenericPayload{Family: fam}
+	for _, a := range args {
+		gp.Args = append(gp.Args, l.convertType(a, span))
+	}
+	out.Payload = gp
+	// Bare entity (no args) has no derived identity; entity
+	// debt #38 tracks its numeric path. Every other generic
+	// shape must have been interned before the freeze.
+	if fam == ir.FamilyEntity && len(args) == 0 {
+		return out
+	}
+	if id, ok := l.reg.DerivedTypeID(h, l.al); ok {
+		out.SymbolID, out.HasSymbol = id, true
+	} else {
+		l.diag(RuleLowerTypeIDMissing, span, "generic type has no derived ID")
+	}
+	return out
+}
+
+// numericID resolves the allocated numeric ID for a named type
+// handle. diag reports whether a miss is an error: project
+// symbols must have been allocated by the symbol phase;
+// builtin/editor named parts wait for the wire-ID join (Task 5)
+// and stay symbol-less without a diagnostic.
+func (l *lowerer) numericID(h sema.TypeHandle, target sema.SymbolID) (uint64, bool, bool) {
+	if target.Kind == sema.KindFuncPoint {
+		id, ok := l.reg.DerivedTypeID(h, l.al)
+		return id, ok, !ok
+	}
+	space, hasSpace := sema.SpaceForKind(target.Kind)
+	if !hasSpace {
+		return 0, false, false
+	}
+	id, ok := l.al.IDFor(space, target.String())
+	if ok {
+		return id, true, false
+	}
+	return 0, false, target.Origin == sema.OriginProject
+}
+
+// convertAlias renders an alias declaration's type expression
+// verbatim: leaves come from TypesBySpan, operator nodes keep
+// their tree shape (lower does not pick alternatives).
+func (l *lowerer) convertAlias(e ast.AliasExpr) ir.TypeRef {
+	switch a := e.(type) {
+	case *ast.AliasTypeExpr:
+		return l.convertBySpan(a.Type)
+	case *ast.AliasParenExpr:
+		return l.convertAlias(a.Inner)
+	case *ast.AliasBinaryExpr:
+		op := ir.AliasOr
+		if a.Op == ast.AliasAnd {
+			op = ir.AliasAnd
+		}
+		return ir.TypeRef{
+			Class: ir.TypeAlias,
+			Payload: &ir.AliasPayload{
+				Op:           op,
+				Alternatives: []ir.TypeRef{l.convertAlias(a.Left), l.convertAlias(a.Right)},
+			},
+		}
+	default:
+		l.diag(RuleLowerUnsupported, e.Span(), "unhandled alias expr %T", e)
+		return ir.TypeRef{Class: ir.TypeUnknown}
+	}
+}

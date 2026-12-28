@@ -448,7 +448,7 @@ var fieldRatchet = map[string]int{
 	"sema.ResolvedParam":        7,
 	"sema.ResolvedSig":          4,
 	"sema.ResolvedField":        2,
-	"sema.CheckResult":          5,
+	"sema.CheckResult":          6, // +TypesBySpan (Phase 4 lower type positions)
 	"sema.LocalRefPayload":      0,
 	"sema.SelfFieldRefPayload":  2,
 	"sema.FuncValueRefPayload":  2,
@@ -564,6 +564,12 @@ var internalImportAllowlist = map[string][]string{
 	// registration joins (one-directional: toolchain never
 	// imports sema).
 	"sema": {"frontend/ast", "contract", "alloc", "dialect", "toolchain"},
+	// lower (Phase 4): copies checker verdicts into IR. Edges:
+	// ast (walk), sema (CheckResult/Registry facts), ir (output),
+	// alloc (frozen ID lookups), contract (Bag/spans), dialect
+	// (carrier rows). Resolution entry points are banned by
+	// TestNoResolveInLowerEmit below.
+	"lower": {"frontend/ast", "sema", "ir", "alloc", "contract", "dialect"},
 	// parity is test-only (doc.go carries no imports); its
 	// _test.go files may import widely and are exempt by design
 	// (archguard scans non-test files only).
@@ -659,6 +665,56 @@ func TestNoOpcodeLiteralsOutsideDialect(t *testing.T) {
 				v, err := strconv.ParseUint(lit.Value, 0, 64)
 				if err == nil && codes[v] {
 					t.Errorf("%s: opcode literal %d redeclared outside dialect (resolve through dialect.Opcode handles)", path, v)
+				}
+				return true
+			})
+		}
+	}
+}
+
+// bannedLowerSelectors are sema resolution entry points lower
+// (and later emit) must never call: values are resolved once
+// by the checker; these packages copy verdicts only. Scanned
+// via AST selector names, so comments and strings do not trip
+// it. Type-position resolution is likewise banned — checker
+// verdicts arrive keyed by span (TypesBySpan).
+var bannedLowerSelectors = map[string]bool{
+	"Resolve":           true,
+	"ResolveType":       true,
+	"MatchCall":         true,
+	"CandidateFromDecl": true,
+	"Cast":              true,
+	"Assignable":        true,
+}
+
+// TestNoResolveInLowerEmit enforces one-resolve in the copying
+// packages. Directories join the scan when they land; absent
+// directories are skipped.
+func TestNoResolveInLowerEmit(t *testing.T) {
+	root := compilerRoot(t)
+	fset := token.NewFileSet()
+	for _, dirName := range []string{"lower", "emit"} {
+		dir := filepath.Join(root, "internal", dirName)
+		entries, err := os.ReadDir(dir)
+		if os.IsNotExist(err) {
+			continue
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range entries {
+			if e.IsDir() || !strings.HasSuffix(e.Name(), ".go") || strings.HasSuffix(e.Name(), "_test.go") {
+				continue
+			}
+			path := filepath.Join(dir, e.Name())
+			f, err := parser.ParseFile(fset, path, nil, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ast.Inspect(f, func(n ast.Node) bool {
+				sel, ok := n.(*ast.SelectorExpr)
+				if ok && bannedLowerSelectors[sel.Sel.Name] {
+					t.Errorf("%s: selector %q is a sema resolution entry point; lower/emit copy checker verdicts only", path, sel.Sel.Name)
 				}
 				return true
 			})

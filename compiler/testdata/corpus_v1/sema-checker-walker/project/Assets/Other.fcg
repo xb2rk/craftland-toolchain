@@ -4,4 +4,8 @@ static graph Other {
   func Ping(x int) int {
     return x + Hits
   }
+
+  func Answer(x int, scale int = 2) int {
+    return x * scale
+  }
 }
