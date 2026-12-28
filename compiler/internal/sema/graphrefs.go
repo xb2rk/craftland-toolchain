@@ -190,7 +190,29 @@ func (r *Registry) ResolveGraphProjection(from Module, owner string, sel Selecto
 // the target graph. Duplicate field names reject; fields
 // written without a type fail here (initializer inference is
 // the expression checker family's job, recorded in the row).
+// Declare graphs (EditorGenLib) carry their property types
+// in source: DeclarePropDecl members resolve the same way.
 func (r *Registry) GraphFieldType(target GraphTarget, name string) (TypeHandle, bool) {
+	if d, ok := r.declOf(target.Graph).(*ast.DeclareGraphDecl); ok {
+		var found TypeHandle
+		seen := false
+		for _, m := range d.Body {
+			p, ok := m.(*ast.DeclarePropDecl)
+			if !ok || p.Name != name {
+				continue
+			}
+			if seen {
+				return TypeHandle{}, false
+			}
+			seen = true
+			h, ok := r.ResolveType(target.Module, p.Type)
+			if !ok {
+				return TypeHandle{}, false
+			}
+			found = h
+		}
+		return found, seen
+	}
 	d, ok := r.declOf(target.Graph).(*ast.GraphDecl)
 	if !ok {
 		return TypeHandle{}, false

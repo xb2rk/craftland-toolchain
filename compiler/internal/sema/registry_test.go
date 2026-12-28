@@ -641,6 +641,48 @@ static graph Config {
 	}
 }
 
+// TestDeclareGraphFieldType pins declare-graph property
+// types (census shape: EditorGenLib `declare static graph
+// Res { Sprite Map<...> }` read via part import
+// `import Res from "EditorGenLib.fcc"`). The declared type
+// lives in the parsed editor source; GraphFieldType must
+// read DeclarePropDecl members, not only GraphDecl fields.
+func TestDeclareGraphFieldType(t *testing.T) {
+	bag := &contract.Bag{}
+	parse := func(id int, path, src string) *ast.File {
+		f := parser.ParseFile(source.File{ID: contract.FileID(id), Path: path, Bytes: []byte(src)}, bag)
+		if f == nil {
+			t.Fatalf("parse %s failed", path)
+		}
+		return f
+	}
+	editor := parse(1, "EditorGenLib.fcc", `
+declare static graph Res {
+    Sprite Map<string, int>
+    Title string
+}
+`)
+	caller := parse(2, "Assets/G.fcg", `
+import Res from "EditorGenLib.fcc"
+
+graph G {
+  func Total(k string) int {
+    var m = Res.Sprite
+    var s string = Res.Title
+    return m[k] + (s as int)
+  }
+}
+`)
+	if bag.HasErrors() {
+		t.Fatalf("parse diags: %v", bag.Items())
+	}
+	reg := sema.Build([]*ast.File{caller}, nil, []*ast.File{editor})
+	res := sema.CheckProgram(reg, []*ast.File{caller}, nil, sema.PlatformGate{})
+	if res.Diags.HasErrors() {
+		t.Fatalf("declare-graph field diags: %v", res.Diags.Items())
+	}
+}
+
 func TestRegistryDeclareGraphMembers(t *testing.T) {
 	f := &ast.File{Path: "Ext.fcc", HeaderDecls: []ast.Decl{
 		&ast.DeclareGraphDecl{Name: "Ext", Body: []ast.DeclareMember{
