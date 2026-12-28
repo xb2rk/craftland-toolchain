@@ -20,6 +20,7 @@ const (
 	RefNone RefKind = iota
 	RefTypeName
 	RefCall
+	RefTupleField
 )
 
 func (k RefKind) String() string {
@@ -28,6 +29,8 @@ func (k RefKind) String() string {
 		return "type_name"
 	case RefCall:
 		return "call"
+	case RefTupleField:
+		return "tuple_field"
 	case RefNone:
 		return "none"
 	}
@@ -61,6 +64,9 @@ func (r Ref) Validate() bool {
 		return ok
 	case RefCall:
 		_, ok := r.Payload.(*CallRefPayload)
+		return ok
+	case RefTupleField:
+		_, ok := r.Payload.(*TupleFieldRefPayload)
 		return ok
 	}
 	return false
@@ -103,6 +109,28 @@ func NewCallRef(target SymbolID, hasTarget bool, mode CallMode, result TypeHandl
 			Target: target, HasTarget: hasTarget, Mode: mode,
 			Result: result, HasResult: hasResult,
 		},
+	}
+}
+
+// TupleFieldRefPayload is a resolved tuple field access: the
+// tuple declaration, the field name, and its declaration slot
+// (the List ABI index lower/emit read by).
+type TupleFieldRefPayload struct {
+	Tuple SymbolID
+	Field string
+	Slot  int
+}
+
+func (*TupleFieldRefPayload) isRefPayload() {}
+
+var _ RefPayload = (*TupleFieldRefPayload)(nil)
+
+// NewTupleFieldRef binds a resolved tuple field access. It is
+// the only constructor for RefTupleField.
+func NewTupleFieldRef(tuple SymbolID, field string, slot int) Ref {
+	return Ref{
+		Kind:    RefTupleField,
+		Payload: &TupleFieldRefPayload{Tuple: tuple, Field: field, Slot: slot},
 	}
 }
 
