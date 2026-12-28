@@ -1,0 +1,266 @@
+package sema_test
+
+import (
+	"slices"
+	"testing"
+
+	"craftland/compiler/internal/alloc"
+	"craftland/compiler/internal/dialect"
+	"craftland/compiler/internal/frontend/ast"
+	"craftland/compiler/internal/sema"
+)
+
+// sema-derived-types red tests. Semantics: V1 bind/typid.go +
+// bind/types.go FindTypeShape (audit 15.32, 15.33) over typed
+// handles; allocator mechanics already landed in alloc
+// (InternType/FreezeTypes fail-closed).
+
+func derivedFixture(t *testing.T) (*sema.Registry, sema.Module) {
+	t.Helper()
+	reg := typeFixtureRegistry(t) // sema-type-assign fixture
+	return reg, reg.SourceModule("project/Types.fcc")
+}
+
+func listTypeOf(elem sema.TypeHandle) sema.TypeHandle { return sema.ListType(elem) }
+
+func funcHandle(t *testing.T, reg *sema.Registry, from sema.Module, async bool, params []ast.ParamWithOut, result string) sema.TypeHandle {
+	t.Helper()
+	dt := ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeFunc, Func: &ast.FuncTypeRef{
+		Async: async,
+		Sig: ast.Signature{
+			Params: params,
+			Result: ptr(namedType(result)),
+		},
+	}}}
+	return resolveOK(t, reg, from, dt)
+}
+
+func TestDerivedKeyShapes(t *testing.T) {
+	reg, from := derivedFixture(t)
+	byName := func(n string) sema.TypeHandle { return resolveOK(t, reg, from, namedType(n)) }
+	intH := sema.ScalarType(dialect.BuiltinInt)
+	strH := sema.ScalarType(dialect.BuiltinString)
+
+	cases := []struct {
+		desc string
+		h    sema.TypeHandle
+		want string
+	}{
+		{"list int", listTypeOf(intH), `List["int"]`},
+		{"map string,int", sema.MapType(strH, intH), `Map["string","int"]`},
+		// V1-faithful: json.Marshal HTML-escapes <> in nested keys.
+		{"nested list", listTypeOf(listTypeOf(intH)), `List["List\u003cint,int\u003e"]`},
+		{"list of named enum", listTypeOf(byName("Mood")), `List["enum:project/Types.fcc:Mood"]`},
+	}
+	for _, tc := range cases {
+		got, ok := reg.DerivedKey(tc.h)
+		if !ok || got != tc.want {
+			t.Errorf("%s: DerivedKey = %q/%v, want %q", tc.desc, got, ok, tc.want)
+		}
+	}
+	// Scalars and named types are not derived shapes.
+	if _, ok := reg.DerivedKey(intH); ok {
+		t.Errorf("scalar must have no derived key")
+	}
+	if _, ok := reg.DerivedKey(byName("Mood")); ok {
+		t.Errorf("named enum must have no derived key")
+	}
+	// Every named kind spells kind:module:name inside identities.
+	for name, kind := range map[string]string{
+		"Animal": "type", "Mood": "enum", "Pair": "tuple",
+		"ScoreText": "alias", "View": "component", "ScoreFunc": "funcpoint",
+	} {
+		key, ok := reg.DerivedKey(listTypeOf(byName(name)))
+		want := "List[\"" + kind + ":project/Types.fcc:" + name + "\"]"
+		if !ok || key != want {
+			t.Errorf("List<%s> key = %q/%v, want %q", name, key, ok, want)
+		}
+	}
+}
+
+func TestDerivedTypeIDFuncShapes(t *testing.T) {
+	reg, from := derivedFixture(t)
+	al := alloc.New(uint64(dialect.IDFloor), nil)
+	reg.AllocateNamedSymbols(al)
+
+	intParam := ast.ParamWithOut{Name: "v", Type: namedType("int")}
+	inline := funcHandle(t, reg, from, false, []ast.ParamWithOut{intParam}, "int")
+	id, ok := reg.DerivedTypeID(inline, al)
+	if !ok || id == 0 {
+		t.Fatalf("inline func intern = %d/%v", id, ok)
+	}
+	key, _ := reg.FuncClassKey(inline)
+	found := false
+	for _, dt := range al.DerivedTypes() {
+		if dt.Key == key && dt.Kind == "func" && len(dt.Parts) == 0 {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("derived table missing func entry %q: %+v", key, al.DerivedTypes())
+	}
+
+	scoreFunc := resolveOK(t, reg, from, namedType("ScoreFunc"))
+	fid, ok := reg.DerivedTypeID(scoreFunc, al)
+	if !ok || fid == 0 || fid == id {
+		t.Errorf("named funcpoint intern = %d/%v (inline was %d)", fid, ok, id)
+	}
+
+	// Entity generics inside a signature identity expand the arg.
+	entParam := ast.ParamWithOut{Name: "e", Type: ast.DomainType{Type: ast.TypeRef{
+		Kind: ast.TypeGeneric, Name: "entity", Family: ast.FamilyEntity,
+		Args: []ast.DomainType{namedType("View")},
+	}}}
+	entFunc := funcHandle(t, reg, from, false, []ast.ParamWithOut{entParam}, "int")
+	fk, ok := reg.FuncClassKey(entFunc)
+	wantFK := `runtime:func:{"Async":false,"Params":["entity\u003ccomponent:project/Types.fcc:View\u003e"],"Result":"int"}`
+	if !ok || fk != wantFK {
+		t.Errorf("entity-param func class = %q/%v, want %q", fk, ok, wantFK)
+	}
+}
+
+func TestFuncClassKey(t *testing.T) {
+	reg, from := derivedFixture(t)
+	intParam := ast.ParamWithOut{Name: "v", Type: namedType("int")}
+
+	inline := funcHandle(t, reg, from, false, []ast.ParamWithOut{intParam}, "int")
+	got, ok := reg.FuncClassKey(inline)
+	want := `runtime:func:{"Async":false,"Params":["int"],"Result":"int"}`
+	if !ok || got != want {
+		t.Fatalf("inline func class = %q/%v, want %q", got, ok, want)
+	}
+	// Parameter names are not identity.
+	renamed := funcHandle(t, reg, from, false, []ast.ParamWithOut{{Name: "other", Type: namedType("int")}}, "int")
+	got2, _ := reg.FuncClassKey(renamed)
+	if got2 != want {
+		t.Errorf("renamed param changed func class: %q vs %q", got2, want)
+	}
+	// Async is identity.
+	asyncH := funcHandle(t, reg, from, true, []ast.ParamWithOut{intParam}, "int")
+	got3, _ := reg.FuncClassKey(asyncH)
+	if got3 == want {
+		t.Errorf("async func must differ from sync func class")
+	}
+	// Named funcpoint keys by declaration site.
+	scoreFunc := resolveOK(t, reg, from, namedType("ScoreFunc"))
+	got4, ok := reg.FuncClassKey(scoreFunc)
+	want4 := "runtime:func-declaration:project/Types.fcc:ScoreFunc"
+	if !ok || got4 != want4 {
+		t.Errorf("named funcpoint class = %q/%v, want %q", got4, ok, want4)
+	}
+}
+
+func TestDerivedTypeIDInterning(t *testing.T) {
+	reg, from := derivedFixture(t)
+	byName := func(n string) sema.TypeHandle { return resolveOK(t, reg, from, namedType(n)) }
+	intH := sema.ScalarType(dialect.BuiltinInt)
+	strH := sema.ScalarType(dialect.BuiltinString)
+
+	// Scalars resolve to their dialect pin without interning.
+	al := alloc.New(uint64(dialect.IDFloor), nil)
+	if id, ok := reg.DerivedTypeID(intH, al); !ok || id != 3 {
+		t.Fatalf("int ID = %d/%v, want pin 3", id, ok)
+	}
+	if len(al.DerivedTypes()) != 0 {
+		t.Fatalf("scalar must not intern a derived entry")
+	}
+
+	// Named parts need symbol allocation first (no bare-name rescue).
+	rankList := listTypeOf(byName("Mood"))
+	if id, ok := reg.DerivedTypeID(rankList, al); ok || id != 0 {
+		t.Fatalf("unallocated named part must fail closed, got %d/%v", id, ok)
+	}
+	reg.AllocateNamedSymbols(al)
+
+	// List<int> interns once, parts = [pin int], stable on re-intern.
+	listInt := listTypeOf(intH)
+	id1, ok := reg.DerivedTypeID(listInt, al)
+	if !ok || id1 == 0 {
+		t.Fatalf("List<int> intern = %d/%v", id1, ok)
+	}
+	id2, _ := reg.DerivedTypeID(listInt, al)
+	if id1 != id2 {
+		t.Errorf("re-intern changed ID: %d vs %d", id1, id2)
+	}
+	found := false
+	for _, dt := range al.DerivedTypes() {
+		if dt.Key == `List["int"]` && dt.Kind == "List" &&
+			len(dt.Parts) == 1 && dt.Parts[0] == 3 && dt.ID == id1 {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("derived table missing List<int> entry: %+v", al.DerivedTypes())
+	}
+
+	// Map parts resolve named IDs from the allocator.
+	enumID, _ := al.TypeID(byName("Mood").Payload.(*sema.NamedTypePayload).Target.String())
+	mapID, ok := reg.DerivedTypeID(sema.MapType(strH, byName("Mood")), al)
+	if !ok || mapID == 0 {
+		t.Fatalf("Map<string,Mood> intern = %d/%v", mapID, ok)
+	}
+	for _, dt := range al.DerivedTypes() {
+		if dt.ID == mapID && (len(dt.Parts) != 2 || dt.Parts[0] != 5 || dt.Parts[1] != enumID) {
+			t.Errorf("map parts = %v, want [5 %d]", dt.Parts, enumID)
+		}
+	}
+
+	// Nested derived parts reference the inner derived ID.
+	innerID, _ := reg.DerivedTypeID(listInt, al)
+	outerID, ok := reg.DerivedTypeID(listTypeOf(listInt), al)
+	if !ok || outerID == 0 {
+		t.Fatalf("nested list intern = %d/%v", outerID, ok)
+	}
+	for _, dt := range al.DerivedTypes() {
+		if dt.ID == outerID && (len(dt.Parts) != 1 || dt.Parts[0] != innerID) {
+			t.Errorf("nested parts = %v, want [%d]", dt.Parts, innerID)
+		}
+	}
+
+	// Tuple handles resolve to their named ID, never a derived entry.
+	pairID := byName("Pair").Payload.(*sema.NamedTypePayload).Target
+	wantPair, _ := al.TypeID(pairID.String())
+	if id, ok := reg.DerivedTypeID(byName("Pair"), al); !ok || id != wantPair {
+		t.Errorf("tuple ID = %d/%v, want named %d", id, ok, wantPair)
+	}
+}
+
+func TestDerivedTypeIDFailClosed(t *testing.T) {
+	reg, from := derivedFixture(t)
+	byName := func(n string) sema.TypeHandle { return resolveOK(t, reg, from, namedType(n)) }
+	al := alloc.New(uint64(dialect.IDFloor), nil)
+	reg.AllocateNamedSymbols(al)
+
+	// Builtin named parts have no allocator ID yet (wire-ID join
+	// deferred): fail closed instead of bare-name rescue.
+	if id, ok := reg.DerivedTypeID(listTypeOf(byName("BuiltinEnum")), al); ok || id != 0 {
+		t.Errorf("builtin named part must fail closed for now, got %d/%v", id, ok)
+	}
+	// Entity generics intern via graph-refs family (later).
+	ent := sema.GenericType("entity", []sema.TypeHandle{byName("View")})
+	if id, ok := reg.DerivedTypeID(ent, al); ok || id != 0 {
+		t.Errorf("entity generic must fail closed for now, got %d/%v", id, ok)
+	}
+	if _, ok := reg.DerivedKey(ent); ok {
+		t.Errorf("entity generic must have no derived key yet")
+	}
+	// After freeze, new shapes fail closed and record the miss.
+	al.FreezeTypes()
+	key := `List["string"]`
+	if id, ok := reg.DerivedTypeID(listTypeOf(sema.ScalarType(dialect.BuiltinString)), al); ok || id != 0 {
+		t.Errorf("post-freeze intern = %d/%v, want fail", id, ok)
+	}
+	if !slices.Contains(al.MissingTypes(), key) {
+		t.Errorf("MissingTypes must record %q, got %v", key, al.MissingTypes())
+	}
+	// Already-interned shapes still resolve after freeze.
+	reg2, from2 := derivedFixture(t)
+	al2 := alloc.New(uint64(dialect.IDFloor), nil)
+	reg2.AllocateNamedSymbols(al2)
+	idBefore, _ := reg2.DerivedTypeID(listTypeOf(sema.ScalarType(dialect.BuiltinInt)), al2)
+	al2.FreezeTypes()
+	_ = from2
+	if id, ok := reg2.DerivedTypeID(listTypeOf(sema.ScalarType(dialect.BuiltinInt)), al2); !ok || id != idBefore {
+		t.Errorf("frozen hit = %d/%v, want %d", id, ok, idBefore)
+	}
+}
