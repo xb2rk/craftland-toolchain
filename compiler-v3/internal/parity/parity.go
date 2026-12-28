@@ -25,14 +25,173 @@ func Equal(a, b *wire.Msg, schema string) bool {
 	return Canonical(a, schema) == Canonical(b, schema)
 }
 
-// Diff returns "" when a and b are canonically equal, else a short
-// description of the first canonical mismatch.
+// Diff returns "" when a and b are canonically equal, else the
+// structured path of the first mismatch plus a canonical snippet.
 func Diff(a, b *wire.Msg, schema string) string {
 	ca, cb := Canonical(a, schema), Canonical(b, schema)
 	if ca == cb {
 		return ""
 	}
-	return firstDiff(ca, cb)
+	path := DiffPath(a, b, schema)
+	if path == "" {
+		path = "<canonical only>"
+	}
+	return path + "\n" + firstDiff(ca, cb)
+}
+
+// DiffPath returns the schema-guided path of the first canonical
+// mismatch (e.g. "Graph.Functions[1].ReturnType"), or "" when equal.
+// Repeated message fields pair up after shape sorting, matching
+// Canonical's ordering.
+func DiffPath(a, b *wire.Msg, schema string) string {
+	ra, rb := newRenamer(), newRenamer()
+	ra.assign(a, schema)
+	rb.assign(b, schema)
+	if d, ok := compareMsgs(a, b, schema, schema, ra, rb); !ok {
+		return d
+	}
+	return ""
+}
+
+func compareMsgs(a, b *wire.Msg, schema, path string, ra, rb *renamer) (string, bool) {
+	if a == nil || b == nil {
+		if a == b {
+			return "", true
+		}
+		return path + ": nil mismatch", false
+	}
+	sch := wire.Schemas[schema]
+	numsSet := map[int]bool{}
+	for n := range a.V {
+		numsSet[n] = true
+	}
+	for n := range b.V {
+		numsSet[n] = true
+	}
+	nums := make([]int, 0, len(numsSet))
+	for n := range numsSet {
+		nums = append(nums, n)
+	}
+	sort.Ints(nums)
+	for _, num := range nums {
+		spec, known := sch[num]
+		fname := fmt.Sprintf("%d", num)
+		if known && spec.Name != "" {
+			fname = spec.Name
+		}
+		fpath := path + "." + fname
+		va, vb := a.V[num], b.V[num]
+		if !known {
+			if rawValues(va) != rawValues(vb) {
+				return fmt.Sprintf("%s: %s != %s", fpath, rawValues(va), rawValues(vb)), false
+			}
+			continue
+		}
+		space, hasSpace := idSpace(schema, num)
+		switch spec.Kind {
+		case wire.KStr:
+			if joinStrings(va) != joinStrings(vb) {
+				return fmt.Sprintf("%s: %s != %s", fpath, joinStrings(va), joinStrings(vb)), false
+			}
+		case wire.KVar:
+			sa, sb := varSeq(va, space, hasSpace, ra), varSeq(vb, space, hasSpace, rb)
+			if sa != sb {
+				return fmt.Sprintf("%s: %s != %s", fpath, sa, sb), false
+			}
+		case wire.KPacked:
+			sa, sb := packedSeq(packedValues(va), space, ra), packedSeq(packedValues(vb), space, rb)
+			if sa != sb {
+				return fmt.Sprintf("%s: %s != %s", fpath, sa, sb), false
+			}
+		case wire.KFixed, wire.KOpaque:
+			if rawValues(va) != rawValues(vb) {
+				return fmt.Sprintf("%s: raw bytes differ", fpath), false
+			}
+		case wire.KMsg:
+			subsA := sortedByShape(msgElements(va, spec.Sub), spec.Sub)
+			subsB := sortedByShape(msgElements(vb, spec.Sub), spec.Sub)
+			if len(subsA) != len(subsB) {
+				return fmt.Sprintf("%s: count %d != %d", fpath, len(subsA), len(subsB)), false
+			}
+			for i := range subsA {
+				if d, ok := compareMsgs(subsA[i], subsB[i], spec.Sub, fmt.Sprintf("%s[%d]", fpath, i), ra, rb); !ok {
+					return d, false
+				}
+			}
+		default:
+			if rawValues(va) != rawValues(vb) {
+				return fpath + ": values differ", false
+			}
+		}
+	}
+	// Unknown fields verbatim.
+	ua, ub := sortedRaw(a.U), sortedRaw(b.U)
+	if len(ua) != len(ub) {
+		return path + ".<unknown>: count differs", false
+	}
+	for i := range ua {
+		a1, b1 := ua[i], ub[i]
+		if a1.Num != b1.Num || a1.Wire != b1.Wire || a1.Var != b1.Var || string(a1.Data) != string(b1.Data) {
+			return fmt.Sprintf("%s.<unknown %d>: %d/%d/%d/%x != %d/%d/%d/%x", path, a1.Num, a1.Num, a1.Wire, a1.Var, a1.Data, b1.Num, b1.Wire, b1.Var, b1.Data), false
+		}
+	}
+	return "", true
+}
+
+func sortedRaw(us []wire.RawField) []wire.RawField {
+	out := append([]wire.RawField(nil), us...)
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Num != out[j].Num {
+			return out[i].Num < out[j].Num
+		}
+		if out[i].Wire != out[j].Wire {
+			return out[i].Wire < out[j].Wire
+		}
+		if out[i].Var != out[j].Var {
+			return out[i].Var < out[j].Var
+		}
+		return string(out[i].Data) < string(out[j].Data)
+	})
+	return out
+}
+
+func joinStrings(vals []any) string {
+	var sb strings.Builder
+	for _, v := range vals {
+		sb.WriteString(fmt.Sprintf("%q,", v))
+	}
+	return sb.String()
+}
+
+func varSeq(vals []any, space string, hasSpace bool, r *renamer) string {
+	var sb strings.Builder
+	for _, v := range vals {
+		u, ok := asUint64(v)
+		if !ok {
+			sb.WriteString(fmt.Sprintf("%#v,", v))
+			continue
+		}
+		if hasSpace {
+			sb.WriteString(fmt.Sprintf("%s#%d,", space, r.label(space, u)))
+		} else {
+			sb.WriteString(fmt.Sprintf("%d,", u))
+		}
+	}
+	return sb.String()
+}
+
+func packedSeq(vals []uint64, space string, r *renamer) string {
+	var sb strings.Builder
+	sb.WriteByte('[')
+	for _, u := range vals {
+		if space != "" {
+			sb.WriteString(fmt.Sprintf("%s#%d,", space, r.label(space, u)))
+		} else {
+			sb.WriteString(fmt.Sprintf("%d,", u))
+		}
+	}
+	sb.WriteByte(']')
+	return sb.String()
 }
 
 // CompareBlobs unwraps and decodes both blobs under schema and

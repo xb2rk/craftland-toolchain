@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("1b9z7G*9*+xAy")

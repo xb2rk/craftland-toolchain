@@ -1,0 +1,125 @@
+package dialect
+
+import "testing"
+
+func TestLookup_Opcode(t *testing.T) {
+	d := &Descriptor{
+		Name:    "test",
+		Opcodes: []OpcodeSpec{{Name: "CodeBlock", Code: 1011}},
+	}
+	l := NewLookup(d)
+	code, ok := l.Opcode("CodeBlock")
+	if !ok || code != 1011 {
+		t.Fatalf("opcode: %v %v", code, ok)
+	}
+	if _, ok := l.Opcode("Nope"); ok {
+		t.Fatalf("missing opcode should not be found")
+	}
+	if _, ok := NewLookup(nil).Opcode("CodeBlock"); ok {
+		t.Fatalf("nil descriptor lookup must miss")
+	}
+}
+
+func TestOB56DescriptorOpcodes(t *testing.T) {
+	d := OB56Descriptor()
+	if err := d.Validate(); err != nil {
+		t.Fatalf("OB56 descriptor invalid: %v", err)
+	}
+	l := NewLookup(d)
+	for _, name := range RequiredOpcodes {
+		if _, ok := l.Opcode(name); !ok {
+			t.Fatalf("required opcode %q missing from OB56 table", name)
+		}
+	}
+	// Spot-check pinned codes (V1 bind/opcodes.go).
+	pins := map[OpcodeName]int64{
+		OpDefLocalVar: 2004, OpProcessCtlReturn: 1006, OpCodeBlock: 1011,
+		OpInvokeLocalFunc: 1014, OpCompare: 1060, OpArithmetic: 1061,
+		OpThisEntity: 10000, OpGlobalEntity: 10002,
+	}
+	for name, want := range pins {
+		code, ok := l.Opcode(name)
+		if !ok || code != want {
+			t.Fatalf("%s=%d,%v want %d", name, code, ok, want)
+		}
+	}
+}
+
+func TestDescriptorDigest_Deterministic(t *testing.T) {
+	d1 := &Descriptor{Name: "d", Opcodes: []OpcodeSpec{{Name: "Op", Code: 1}}}
+	d2 := &Descriptor{Name: "d", Opcodes: []OpcodeSpec{{Name: "Op", Code: 1}}}
+	d3 := &Descriptor{Name: "d", Opcodes: []OpcodeSpec{{Name: "Op", Code: 2}}}
+	if d1.Digest() != d2.Digest() {
+		t.Fatalf("same descriptor should have same digest")
+	}
+	if d1.Digest() == d3.Digest() {
+		t.Fatalf("different descriptor should have different digest")
+	}
+	if OB56Descriptor().Digest() == d1.Digest() {
+		t.Fatalf("OB56 descriptor must digest differently from toy descriptor")
+	}
+}
+
+func TestDescriptorValidate(t *testing.T) {
+	valid := &Descriptor{Name: "ob56", Opcodes: []OpcodeSpec{{Name: "Op", Code: 7}}}
+	if err := valid.Validate(); err != nil {
+		t.Fatalf("valid descriptor: %v", err)
+	}
+	bad := map[string]*Descriptor{
+		"nil":          nil,
+		"dup opcode":   {Opcodes: []OpcodeSpec{{Name: "Op", Code: 1}, {Name: "Op", Code: 2}}},
+		"empty opcode": {Opcodes: []OpcodeSpec{{Name: "", Code: 1}}},
+	}
+	for name, d := range bad {
+		if err := d.Validate(); err == nil {
+			t.Fatalf("%s: expected validation error", name)
+		}
+	}
+}
+
+func TestBuiltinTypeTable(t *testing.T) {
+	seen := map[string]bool{}
+	for _, b := range AllBuiltins() {
+		if b.Name() == "" || seen[b.Name()] {
+			t.Fatalf("builtin %d name %q empty or duplicate", int(b), b.Name())
+		}
+		seen[b.Name()] = true
+		byName, ok := BuiltinByName(b.Name())
+		if !ok || byName != b {
+			t.Fatalf("round trip %q: %v %v", b.Name(), byName, ok)
+		}
+	}
+	// Pinned values are the OB56 ABI pins (validated against the wave).
+	pins := map[BuiltinType]int64{
+		BuiltinObject: 0, BuiltinBool: 2, BuiltinInt: 3, BuiltinFloat: 4,
+		BuiltinString: 5, BuiltinInt64: 108, BuiltinColor: 87,
+		BuiltinTypeType: 1027, BuiltinBigFloat: 69, BuiltinVector3: 6,
+		BuiltinVector2: 159, BuiltinProperty: 180, BuiltinEventID: 358,
+		BuiltinScriptID: 286, BuiltinStaticScriptID: 287, BuiltinComponent: 164,
+		BuiltinList: 19, BuiltinMap: 217,
+	}
+	for bt, want := range pins {
+		got, ok := bt.WirePin()
+		if !ok || got != want {
+			t.Fatalf("%s pin=%d,%v want %d", bt.Name(), got, ok, want)
+		}
+	}
+	if _, ok := BuiltinNumber.WirePin(); ok {
+		t.Fatalf("Number is an alias, not a pinned wire type")
+	}
+	if !BuiltinInt.Required() || BuiltinColor.Required() {
+		t.Fatalf("required flags wrong")
+	}
+}
+
+func TestScalarKind_String(t *testing.T) {
+	cases := map[ScalarKind]string{
+		ScalarInt: "int", ScalarFloat: "float", ScalarBool: "bool", ScalarString: "string",
+		ScalarEntity: "entity", ScalarNil: "nil", ScalarObject: "object", ScalarList: "List", ScalarMap: "Map", ScalarUnknown: "unknown",
+	}
+	for k, want := range cases {
+		if got := k.String(); got != want {
+			t.Fatalf("ScalarKind(%d)=%q want %q", k, got, want)
+		}
+	}
+}

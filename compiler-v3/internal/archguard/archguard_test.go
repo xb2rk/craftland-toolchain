@@ -1,0 +1,240 @@
+package archguard_test
+
+import (
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"os"
+	"path/filepath"
+	"runtime"
+	"sort"
+	"strings"
+	"testing"
+)
+
+// allowedEdges locks the internal package DAG (V2 config/archguard
+// pattern): every new cross-package dependency must amend this table
+// with a reason in the commit message. Leaf packages have no edges.
+var allowedEdges = map[string]map[string]bool{
+	"contract":       {},
+	"dialect":        {"contract": true},
+	"source":         {"contract": true},
+	"wire":           {},
+	"alloc":          {},
+	"toolchain":      {"contract": true, "dialect": true, "source": true},
+	"frontend/ast":   {"contract": true},
+	"frontend/lexer": {"contract": true},
+	"frontend/parser": {
+		"contract": true, "source": true,
+		"frontend/ast": true, "frontend/lexer": true,
+	},
+	// parity is a test-only comparator: production code must never
+	// import it (enforced separately below); its own edges are pure.
+	"parity":        {"wire": true},
+	"archguard":     {},
+	"sema":          {"contract": true, "dialect": true, "frontend/ast": true, "frontend/parser": true, "source": true, "toolchain": true, "alloc": true},
+	"ir":            {"contract": true, "sema": true},
+	"lower":         {"contract": true, "frontend/ast": true, "ir": true, "sema": true, "source": true},
+	"emit":          {"alloc": true, "contract": true, "dialect": true, "ir": true, "toolchain": true, "wire": true},
+	"assembly":      {"contract": true, "dialect": true, "emit": true, "ir": true, "toolchain": true, "wire": true},
+	"validate":      {"contract": true, "dialect": true, "wire": true},
+	"session":       {"alloc": true, "assembly": true, "contract": true, "dialect": true, "emit": true, "frontend/parser": true, "ir": true, "lower": true, "sema": true, "source": true, "toolchain": true, "validate": true, "wire": true},
+	"cmd/fccompile": {},
+}
+
+// corePurePackages must never pull process/network machinery; IO enters
+// only through io/fs seams in source/toolchain (and session later).
+var corePurePackages = []string{
+	"contract", "dialect", "wire", "alloc", "parity",
+	"frontend/ast", "frontend/lexer", "frontend/parser",
+}
+
+var forbiddenImports = []string{"os/exec", "net", "net/http", "plugin"}
+
+const modulePrefix = "craftland/compiler-v3/internal/"
+
+// fieldRatchet caps struct field counts for named core structs. Raising
+// a cap requires updating INVENTORY-V1-V25.md §8 with provenance for the
+// new field in the same commit.
+var fieldRatchet = map[string]int{
+	"wire.Msg":             2,
+	"wire.RawField":        4,
+	"contract.Span":        6,
+	"dialect.Descriptor":   6,
+	"dialect.OpcodeSpec":   2,
+	"toolchain.Generation": 10,
+	"parity.renamer":       2,
+}
+
+func internalRoot(t *testing.T) string {
+	t.Helper()
+	_, file, _, ok := runtime.Caller(0)
+	if !ok {
+		t.Fatal("runtime.Caller failed")
+	}
+	// internal/archguard/archguard_test.go -> internal/
+	return filepath.Dir(filepath.Dir(file))
+}
+
+func packageDirs(root string) []string {
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		panic(err)
+	}
+	var dirs []string
+	var walk func(dir, rel string)
+	walk = func(dir, rel string) {
+		sub, err := os.ReadDir(dir)
+		if err != nil {
+			panic(err)
+		}
+		hasGo := false
+		for _, e := range sub {
+			if e.IsDir() {
+				name := e.Name()
+				// Package dirs are single-level under internal plus
+				// frontend/*; accept any dir containing .go files.
+				walk(filepath.Join(dir, name), filepath.ToSlash(filepath.Join(rel, name)))
+				continue
+			}
+			if strings.HasSuffix(e.Name(), ".go") {
+				hasGo = true
+			}
+		}
+		if hasGo {
+			dirs = append(dirs, rel)
+		}
+	}
+	for _, e := range entries {
+		if e.IsDir() {
+			walk(filepath.Join(root, e.Name()), e.Name())
+		}
+	}
+	sort.Strings(dirs)
+	return dirs
+}
+
+func goFiles(dir string, tests bool) []string {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, e := range entries {
+		name := e.Name()
+		if !strings.HasSuffix(name, ".go") {
+			continue
+		}
+		isTest := strings.HasSuffix(name, "_test.go")
+		if isTest != tests {
+			continue
+		}
+		out = append(out, filepath.Join(dir, name))
+	}
+	sort.Strings(out)
+	return out
+}
+
+func importsOf(fset *token.FileSet, file string) []string {
+	f, err := parser.ParseFile(fset, file, nil, parser.ImportsOnly)
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, imp := range f.Imports {
+		out = append(out, strings.Trim(imp.Path.Value, `"`))
+	}
+	return out
+}
+
+func TestPackageDAG(t *testing.T) {
+	root := internalRoot(t)
+	fset := token.NewFileSet()
+	for _, rel := range packageDirs(root) {
+		allowed, registered := allowedEdges[rel]
+		if !registered {
+			t.Fatalf("package %q not registered in allowedEdges (amend table with reason)", rel)
+		}
+		dir := filepath.Join(root, filepath.FromSlash(rel))
+		for _, file := range goFiles(dir, false) {
+			for _, imp := range importsOf(fset, file) {
+				if strings.HasPrefix(imp, modulePrefix) {
+					dst := strings.TrimPrefix(imp, modulePrefix)
+					dst = strings.TrimPrefix(dst, "cmd/")
+					if !allowed[dst] {
+						t.Fatalf("%s: import %q not in allowedEdges[%q] (amend table with reason)", filepath.Base(file), imp, rel)
+					}
+				}
+				// parity is test-only: production code never imports it.
+				if imp == modulePrefix+"parity" {
+					t.Fatalf("%s: production file imports parity (test-only comparator)", file)
+				}
+			}
+		}
+	}
+}
+
+func TestCorePurity(t *testing.T) {
+	root := internalRoot(t)
+	fset := token.NewFileSet()
+	for _, rel := range corePurePackages {
+		dir := filepath.Join(root, filepath.FromSlash(rel))
+		for _, file := range goFiles(dir, false) {
+			for _, imp := range importsOf(fset, file) {
+				for _, bad := range forbiddenImports {
+					if imp == bad {
+						t.Fatalf("%s: core package %q imports forbidden %q", file, rel, imp)
+					}
+				}
+			}
+		}
+	}
+}
+
+func TestStructFieldRatchet(t *testing.T) {
+	root := internalRoot(t)
+	fset := token.NewFileSet()
+	for _, file := range allGoFiles(root) {
+		if strings.HasSuffix(file, "_test.go") {
+			continue
+		}
+		f, err := parser.ParseFile(fset, file, nil, 0)
+		if err != nil {
+			continue
+		}
+		pkg := f.Name.Name
+		for _, decl := range f.Decls {
+			gd, ok := decl.(*ast.GenDecl)
+			if !ok || gd.Tok != token.TYPE {
+				continue
+			}
+			for _, spec := range gd.Specs {
+				ts, ok := spec.(*ast.TypeSpec)
+				if !ok {
+					continue
+				}
+				st, ok := ts.Type.(*ast.StructType)
+				if !ok {
+					continue
+				}
+				key := pkg + "." + ts.Name.Name
+				capN, listed := fieldRatchet[key]
+				if !listed {
+					continue
+				}
+				if st.Fields.NumFields() > capN {
+					t.Fatalf("%s: %d fields exceeds ratchet %d (update INVENTORY-V1-V25.md §8 with provenance first)", key, st.Fields.NumFields(), capN)
+				}
+			}
+		}
+	}
+}
+
+func allGoFiles(root string) []string {
+	var out []string
+	for _, rel := range packageDirs(root) {
+		out = append(out, goFiles(filepath.Join(root, filepath.FromSlash(rel)), false)...)
+		out = append(out, goFiles(filepath.Join(root, filepath.FromSlash(rel)), true)...)
+	}
+	return out
+}

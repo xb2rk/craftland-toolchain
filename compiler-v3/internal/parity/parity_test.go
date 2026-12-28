@@ -1,6 +1,7 @@
 package parity_test
 
 import (
+	"strings"
 	"testing"
 
 	"craftland/compiler-v3/internal/parity"
@@ -80,10 +81,10 @@ func TestAlphaRenamingIDs(t *testing.T) {
 func TestPackedIDs(t *testing.T) {
 	mk := func(bases []uint64) *wire.Msg {
 		return wire.NewMsg(map[int][]any{
-			wire.UgcTypeFieldDeclare:    wire.V64(1),
+			wire.UgcTypeFieldDeclare:     wire.V64(1),
 			wire.UgcTypeFieldBaseTypeIDs: {bases},
-			wire.UgcTypeFieldID:         wire.V64(555),
-			wire.UgcTypeFieldName:       wire.S1("T"),
+			wire.UgcTypeFieldID:          wire.V64(555),
+			wire.UgcTypeFieldName:        wire.S1("T"),
 		})
 	}
 	if !parity.Equal(mk([]uint64{111, 222}), mk([]uint64{999, 888}), "UgcType") {
@@ -101,6 +102,39 @@ func TestUnknownFieldDiffers(t *testing.T) {
 	b.U = []wire.RawField{{Num: 99, Wire: 0, Var: 8}}
 	if parity.Equal(a, b, "Graph") {
 		t.Fatal("unknown field difference must differ")
+	}
+}
+
+func TestDiffPath(t *testing.T) {
+	a := graph("G", []*wire.Msg{varDef("x", 3)})
+	b := graph("G", []*wire.Msg{varDef("x", 3)})
+	if p := parity.DiffPath(a, b, "Graph"); p != "" {
+		t.Fatalf("equal graphs diff path=%q, want empty", p)
+	}
+	c := graph("G", []*wire.Msg{varDef("x", 3)})
+	c.V[wire.GraphFieldName] = wire.S1("Other")
+	if p := parity.DiffPath(a, c, "Graph"); p == "" || !strings.Contains(p, "Name") {
+		t.Fatalf("name diff path=%q, want containing Name", p)
+	}
+	ga := wire.NewMsg(map[int][]any{
+		wire.GraphFieldFunctions: wire.MsgsToAny([]*wire.Msg{caller("F", 111)}),
+	})
+	gb := wire.NewMsg(map[int][]any{
+		wire.GraphFieldFunctions: wire.MsgsToAny([]*wire.Msg{caller("F", 222)}),
+	})
+	// Distinct concrete IDs but same topology: labels both become #0.
+	if p := parity.DiffPath(ga, gb, "Graph"); p != "" {
+		t.Fatalf("alpha-equivalent callers diff path=%q, want empty", p)
+	}
+	gc := wire.NewMsg(map[int][]any{
+		wire.GraphFieldFunctions: wire.MsgsToAny([]*wire.Msg{caller("F", 111), caller("G", 222)}),
+	})
+	gd := wire.NewMsg(map[int][]any{
+		wire.GraphFieldFunctions: wire.MsgsToAny([]*wire.Msg{caller("F", 111), caller("G", 111)}),
+	})
+	p := parity.DiffPath(gc, gd, "Graph")
+	if p == "" || !strings.Contains(p, "ReturnType") {
+		t.Fatalf("topology diff path=%q, want containing ReturnType", p)
 	}
 }
 

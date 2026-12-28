@@ -123,8 +123,18 @@ Chính sách (đã chốt ở DESIGN §8):
 - ✅ Increment 2 xong: frontend (`ast`/`lexer`/`parser` + toàn bộ test) chép
   nguyên trạng sang v3 — test xanh không sửa; corpus differential
   1644/1644 clean trên cả 6 project (10,5s).
-- Tiếp theo: increment 3 (toolchain/dialect + `ValidatePins`), rồi 4 (sema +
-  Ref union — phần khó nhất, chốt D-1..D-13 bằng fixture).
+- ✅ Increment 3 xong: port `toolchain`/`dialect`/`alloc`; descriptor nạp
+  thật qua `dialect.OB56Descriptor()` + `toolchain.ValidatePins` fail-closed
+  (nil descriptor bị từ chối); **wire là chủ duy nhất của schema layout**
+  (bảng schema trùng trong descriptor đã xoá); archguard AST (DAG + parity
+  test-only + field ratchet) xanh; fuzz wire decode/round-trip đã bắt và
+  sửa lỗi mất byte do sai wire-type (field sai loại được giữ verbatim ở
+  `Msg.U`); parity có thêm structured `DiffPath`. Nợ ghi nhận: constructor
+  `Generation` còn nhận `desc=nil` cho test hermetic (session ở increment 7
+  phải bắt buộc descriptor hợp lệ); việc phân bổ ID theo Index nằm ở
+  increment 4 phía sema (`alloc` ở v3 không import sema).
+- Tiếp theo: increment 4 (sema + Ref union — phần khó nhất, chốt D-1..D-13
+  bằng fixture, kèm accept/reject matrix kiểu stock-probe của V2/lab).
 - Không sửa v2.5 nữa trừ khi người dùng đổi hướng tường minh.
 
 ## 8. Bẫy đã gặp (đừng lặp lại)

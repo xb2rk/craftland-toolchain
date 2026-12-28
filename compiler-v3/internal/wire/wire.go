@@ -222,13 +222,37 @@ type Msg struct {
 	U []RawField // unknown fields preserved verbatim
 }
 
+// wireCompatible reports whether f's wire type is a legal encoding
+// for the schema kind. A mismatch (e.g. a KFixed field arriving as
+// wire-type 1) must be preserved verbatim in Msg.U instead of being
+// reinterpreted: reinterpreting discards the original wire type and
+// the encoder then emits a different byte layout, so round-trips
+// corrupt data one step at a time (fuzz-found 2026-12-28).
+func wireCompatible(spec FSpec, wire int) bool {
+	switch spec.Kind {
+	case KVar:
+		return wire == 0
+	case KStr, KMsg:
+		return wire == 2
+	case KPacked:
+		// Packed repeated fields accept both the packed (wire 2) and
+		// unpacked (wire 0) encodings; encoding canonicalizes to packed.
+		return wire == 2 || wire == 0
+	case KFixed:
+		return wire == 5
+	case KOpaque:
+		return wire == 2 || wire == 0
+	}
+	return wire == 0
+}
+
 // DecodeMsg decodes bytes into a Msg guided by Schemas for the named message type.
 func DecodeMsg(data []byte, schema string) *Msg {
 	sch := Schemas[schema]
 	m := &Msg{V: map[int][]any{}}
 	for _, f := range ParseFields(data) {
 		spec, known := sch[f.Num]
-		if !known {
+		if !known || !wireCompatible(spec, f.Wire) {
 			m.U = append(m.U, f)
 			continue
 		}
@@ -262,10 +286,8 @@ func DecodeMsg(data []byte, schema string) *Msg {
 		case KOpaque:
 			if f.Wire == 2 {
 				v = append([]byte{}, f.Data...)
-			} else if f.Wire == 0 {
+			} else { // wire 0, compatibility checked above
 				v = f.Var
-			} else {
-				v = append([]byte{}, f.Data...)
 			}
 		default: // KVar
 			v = f.Var
@@ -317,7 +339,10 @@ func EncodeMsg(m *Msg, schema string) []byte {
 			var rf RawField
 			switch spec.Kind {
 			case KStr:
-				s, _ := v.(string)
+				s, ok := v.(string)
+				if !ok {
+					continue
+				}
 				rf = RawField{Num: num, Wire: 2, Data: []byte(s)}
 			case KPacked:
 				list, _ := v.([]uint64)
@@ -335,7 +360,13 @@ func EncodeMsg(m *Msg, schema string) []byte {
 					rf = RawField{Num: num, Wire: 0, Var: u}
 				}
 			case KFixed:
-				bs, _ := v.([]byte)
+				bs, ok := v.([]byte)
+				if !ok || len(bs) != 4 {
+					// A wire-5 field with any other payload length is
+					// unencodable without corrupting neighbouring
+					// fields; skip rather than emit malformed bytes.
+					continue
+				}
 				rf = RawField{Num: num, Wire: 5, Data: bs}
 			case KOpaque:
 				switch t := v.(type) {
@@ -378,4 +409,3 @@ func UnwrapBlob(data []byte) []byte {
 func WrapBlob(inner []byte) []byte {
 	return EncodeFields([]RawField{{Num: 2, Wire: 2, Data: inner}})
 }
-

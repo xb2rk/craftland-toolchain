@@ -49,8 +49,9 @@ compiler-v3/
   cmd/fccompile/
   internal/
     contract/   Span, Diagnostic(+Sort), Digest — port từ v2.5 (sạch)
-    dialect/    Descriptor{schemas, opcodes, carriers, Features, Floor}
+    dialect/    Descriptor{opcodes, carriers, Features, Floor, Pins}
                 Lookup + ValidatePins (fail-closed) — học V2 pins.go
+                (wire layout thuộc wire.Schemas — xem §5)
     source/     single-read Snapshot immutable (deep-copy Bytes)
     toolchain/  Mirror + EditorSnapshot + BlobID — port từ TP-A
     frontend/   lexer/parser/ast — REUSE nguyên từ v2.5 (phần lành nhất)
@@ -136,8 +137,12 @@ type CarrierSpec struct {
 }
 ```
 
-- `dialect.Lookup` là cửa ngõ duy nhất: `CarrierByName`, `OpcodeByName`,
-  `FieldBySchema`. Ngoài `dialect`, code dùng `CarrierID`/`OpcodeID` typed.
+- `dialect.Lookup` là cửa ngõ duy nhất cho carrier/opcode: `CarrierByName`,
+  `OpcodeByName`. Ngoài `dialect`, code dùng `CarrierID`/`OpcodeID` typed.
+  **Quyền sở hữu schema (chốt ở increment 3):** field layout của wire thuộc
+  `wire.Schemas` là duy nhất; descriptor không chứa bảng schema thứ hai
+  (bản v2.5 có `Descriptor.Schemas` trùng lặp và chết vì không ai nạp).
+  Descriptor sở hữu opcode/carrier/features/pins và tham chiếu schema bằng tên.
 - `ValidatePins` chạy lúc load toolchain: pin lệch khỏi OB56 ⇒ fail-closed,
   không lặng lẽ đánh số lại wire (mẫu V2 `emit/pins.go`, V1
   `ValidateBuiltinScalars`).
@@ -208,8 +213,14 @@ sửa lõi:
    nghĩa fixture/expected; cổng: comparator phân biệt được fixture đúng/sai.
 2. **Frontend reuse**: chép lexer/parser/ast của v2.5, chạy nguyên bộ test
    corpus của nó trong cây mới; cổng: test xanh không sửa.
-3. **toolchain/dialect/wire/alloc**: port TP-A/TP-D; `ValidatePins` fail-closed;
-   cổng: pin drift bị từ chối bằng test.
+3. **toolchain/dialect/wire/alloc** (+ các mục gộp đã thống nhất): port
+   TP-A/TP-D; descriptor được nạp thật (`OB56Descriptor()`, `ValidatePins`
+   fail-closed — nil descriptor bị từ chối, không còn đường chết như v2.5);
+   wire là chủ duy nhất của schema layout; archguard kiểu AST (khóa DAG +
+   parity test-only + ratchet số field); fuzz cho wire decode/round-trip;
+   cổng: pin drift bị từ chối bằng test, fuzz không panic, archguard xanh
+   trên DAG hiện có (alloc không phụ thuộc sema — việc phân bổ theo Index
+   là adapter ở increment 4, ở phía sema).
 4. **Sema + Ref union**: registry + checker; chốt drift D-1..D-13 bằng
    fixture accept/reject từng rule; cổng: corpus diag-gate 6 project
    (số diag của sema, không phải emit) + không còn `unsupported_ref` ngoài danh sách đã biết.
@@ -248,6 +259,8 @@ sửa lõi:
 - Module mới `compiler-v3/` song song; v2.5 đóng băng sau checkpoint.
 - Ref union ở sema là hợp đồng duy nhất sema→emit.
 - Descriptor là SSoT duy nhất cho builtin/carrier/opcode; `ValidatePins` fail-closed.
+- Wire layout thuộc `wire.Schemas` duy nhất; descriptor không chứa bảng schema.
+- Archguard kiểu AST (DAG + parity test-only + field ratchet) là cơ chế bắt buộc, không phải quy ước nhớ.
 - Parity (field-diff canonical) là cổng nghiệm thu; census 6 project chỉ ở cổng phase.
 - Cache/incremental/hot-reload là package mới ở seam `session`, không sửa lõi.
 
