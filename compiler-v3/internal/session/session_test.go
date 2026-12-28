@@ -359,6 +359,68 @@ func TestCompile_TupleLiteral_ContextualAndDuplicate_Runnable(t *testing.T) {
 	}
 }
 
+func TestCompile_ElementEnumValueIDs_Runnable(t *testing.T) {
+	release := os.Getenv("FC_RELEASE_ROOT")
+	if release == "" {
+		local := os.Getenv("LOCALAPPDATA")
+		if local == "" {
+			t.Skip("no LOCALAPPDATA")
+		}
+		release = filepath.Join(local, "Programs", "Craftland Studio", "resources", "LocalData", "Utilities", "UGCLanguage", "release")
+	}
+	if _, err := os.Stat(filepath.Join(release, "BuiltinSymbol.json")); err != nil {
+		t.Skip("release not found")
+	}
+	editorDir := t.TempDir()
+	editorJSON := `{"NameSpace":{"Name":"AAAA","UIDSeed":100074},"FileSpaces":[{"Path":"EditorGenLib.fcc","Symbol":{"Components":[],"Enums":[],"Events":[],"APIs":[]}}]}`
+	if err := os.WriteFile(filepath.Join(editorDir, "EditorGenSymbol.json"), []byte(editorJSON), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	root := t.TempDir()
+	types := "[element int]\nenum ScoreType {\n  A = 1\n  B = 2\n}\n"
+	if err := os.WriteFile(filepath.Join(root, "Types.fcc"), []byte(types), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	main := "import \"./Types.fcc\" as Types\n\nstatic graph Main {\n  func F() int {\n    var x int = Types.ScoreType.A\n    return x\n  }\n}\n"
+	if err := os.WriteFile(filepath.Join(root, "Main.fcg"), []byte(main), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	res, err := Compile(context.Background(), Options{
+		InputDirs: []string{root}, DisplayRoots: []string{"./Assets"}, OutputDir: t.TempDir(),
+		EditorGenDir: editorDir, SymbolPath: "EditorGenSymbol.json", ReleaseRoot: release, Generate: true,
+	})
+	if err != nil {
+		t.Fatalf("compile: %v", err)
+	}
+	if len(res.Diagnostics) > 0 {
+		t.Fatalf("diags: %+v", res.Diagnostics)
+	}
+	man := res.Bundle.Files[assembly.ManifestName]
+	var m assembly.ScriptManifest
+	if err := json.Unmarshal(man, &m); err != nil {
+		t.Fatalf("manifest json: %v", err)
+	}
+	if len(m.ElementEnumValueIDs) == 0 {
+		t.Fatalf("ElementEnumValueIDs empty; manifest=%s", string(man))
+	}
+	found := false
+	for _, raw := range m.ElementEnumValueIDs {
+		var vals []any
+		if err := json.Unmarshal(raw, &vals); err != nil {
+			t.Fatalf("decode element enum values: %v", err)
+		}
+		for _, v := range vals {
+			if n, ok := v.(float64); ok && n == 1 {
+				found = true
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("expected element enum value 1 in manifest: %s", string(man))
+	}
+}
+
 func TestCompile_ProjectEventDecl_EmitsAssemblyAndScriptDep_Runnable(t *testing.T) {
 	release := os.Getenv("FC_RELEASE_ROOT")
 	if release == "" {
