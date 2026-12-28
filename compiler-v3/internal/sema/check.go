@@ -183,6 +183,7 @@ func (c *checker) checkGraph(g *ast.GraphDecl) {
 		case *ast.FuncDecl:
 			c.checkFunc(member.Sig, member.Body, member.Async, member.Span_)
 		case *ast.EventListenerDecl:
+			c.checkEventListenerPlatform(member)
 			c.pushScope()
 			for _, p := range member.Params {
 				c.define(p.Name, c.classify(p.Type))
@@ -602,5 +603,96 @@ func builtinTypeRef(bt dialect.BuiltinType) ast.DomainType {
 }
 
 func typeName(t TypeInfo) string { return t.Display() }
+
+func (c *checker) graphPlatform() string {
+	if c.graph == nil {
+		return ""
+	}
+	for _, d := range c.graph.Decorators {
+		if d.Kind == ast.DecoratorCustom && d.Name == "platform_client" {
+			return "client"
+		}
+		if d.Kind == ast.DecoratorCustom && d.Name == "platform_server" {
+			return "server"
+		}
+	}
+	return "server"
+}
+
+func declPlatform(decs []ast.Decorator) string {
+	for _, d := range decs {
+		if d.Kind == ast.DecoratorCustom && d.Name == "platform_client" {
+			return "client"
+		}
+		if d.Kind == ast.DecoratorCustom && d.Name == "platform_server" {
+			return "server"
+		}
+	}
+	return ""
+}
+
+func (c *checker) checkEventListenerPlatform(ev *ast.EventListenerDecl) {
+	if ev == nil || c.graph == nil {
+		return
+	}
+	gp := c.graphPlatform()
+	if gp == "" {
+		return
+	}
+	name := ""
+	if len(ev.Segments) > 0 {
+		name = ev.Segments[len(ev.Segments)-1]
+	}
+	if name == "" {
+		return
+	}
+	// Resolve local/module event declaration platform.
+	var candidates []*Symbol
+	if len(ev.Segments) == 2 {
+		alias := ev.Segments[0]
+		var imp *ImportRef
+		for i := range c.file.Imports {
+			if c.file.Imports[i].Alias == alias {
+				imp = &c.file.Imports[i]
+				break
+			}
+		}
+		if imp != nil {
+			for _, s := range c.ix.byModuleName[modNameKey{module: imp.Module, name: name}] {
+				if s.ID.Kind == KindEvent {
+					candidates = append(candidates, s)
+				}
+			}
+		}
+	} else {
+		for _, s := range c.ix.byName[name] {
+			if s.ID.Kind == KindEvent {
+				candidates = append(candidates, s)
+			}
+		}
+	}
+	for _, s := range candidates {
+		ep := ""
+		if s.Span.File != contract.NoFileID {
+			if info, ok := c.ix.byID[s.Span.File]; ok && info != nil && info.Parsed != nil {
+				for _, d := range info.Parsed.HeaderDecls {
+					if ed, ok := d.(*ast.EventHeaderDecl); ok && ed.Name == s.ID.Name {
+						ep = declPlatform(ed.Decorators)
+						break
+					}
+				}
+			}
+		}
+		if ep == "" || ep == gp {
+			continue
+		}
+		kind := "CallNonServerMetaWithServer"
+		if gp == "client" {
+			kind = "CallNonClientMetaWithClient"
+		}
+		c.diag(contract.RuleSemaTypeMismatch, ev.Span_, "%s", "Error_"+kind+":"+name)
+		return
+	}
+}
 
 // --- expressions ---

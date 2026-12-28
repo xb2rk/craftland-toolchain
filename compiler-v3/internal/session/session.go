@@ -218,8 +218,9 @@ func loadGeneration(opts Options) (*toolchain.Generation, []source.File, map[str
 	if releaseRoot == "" {
 		return nil, nil, nil, fmt.Errorf("toolchain: release root not found")
 	}
+	desc := dialect.OB56Descriptor()
 	rfs := os.DirFS(releaseRoot)
-	mirror, _, err := toolchain.LoadMirror(rfs, "BuiltinSymbol.json", "")
+	mirror, _, err := toolchain.LoadMirror(rfs, "BuiltinSymbol.json", desc.Pins.Mirror)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -227,7 +228,6 @@ func loadGeneration(opts Options) (*toolchain.Generation, []source.File, map[str
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	desc := dialect.OB56Descriptor()
 	var editorLibs []source.File
 	var snap *toolchain.EditorSnapshot
 	var stable string
@@ -284,8 +284,15 @@ func loadProjectFiles(opts Options) ([]source.File, map[string]string, error) {
 				return err
 			}
 			relSlash := filepath.ToSlash(rel)
-			files = append(files, source.File{ID: contract.FileID(len(files) + 1), Path: relSlash, Digest: contract.SumSHA256(b), Bytes: b})
-			displayByPath[relSlash] = displayFor(relSlash, displayRoot)
+			key := relSlash
+			if prev, exists := displayByPath[key]; exists {
+				_ = prev
+				// Two roots produced the same source-relative key; keep both inputs by
+				// disambiguating the internal key while preserving a distinct display path.
+				key = fmt.Sprintf("__root%d__/%s", i, relSlash)
+			}
+			files = append(files, source.File{ID: contract.FileID(len(files) + 1), Path: key, Digest: contract.SumSHA256(b), Bytes: b})
+			displayByPath[key] = displayFor(relSlash, displayRoot)
 			return nil
 		})
 		if err != nil {

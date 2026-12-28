@@ -40,6 +40,11 @@ func ValidatePins(desc *dialect.Descriptor, mirror *Mirror) error {
 	if mirror == nil {
 		return fmt.Errorf("toolchain: nil mirror")
 	}
+	if desc.Pins.Mirror != "" {
+		if got := mirror.Digest().String(); got != desc.Pins.Mirror {
+			return fmt.Errorf("toolchain: mirror digest %s does not match descriptor pin %s", got, desc.Pins.Mirror)
+		}
+	}
 	if err := mirror.ValidateScalars(); err != nil {
 		return fmt.Errorf("toolchain: %w", err)
 	}

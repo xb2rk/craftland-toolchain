@@ -403,7 +403,11 @@ func render(m *wire.Msg, schema string, r *renamer, labelled bool) string {
 			for i, s := range subs {
 				parts[i] = render(s, spec.Sub, r, labelled)
 			}
-			sort.Strings(parts)
+			// Preserve semantic order for statement/arg/list-like containers;
+			// keep graph top-level collections order-insensitive.
+			if schema == "Graph" {
+				sort.Strings(parts)
+			}
 			sb.WriteByte('[')
 			for _, p := range parts {
 				sb.WriteString(p)

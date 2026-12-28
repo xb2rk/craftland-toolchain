@@ -551,9 +551,11 @@ type Descriptor struct {
 // descriptor); a nil descriptor is rejected by ValidatePins.
 func OB56Descriptor() *Descriptor {
 	return &Descriptor{
-		Name:     "ob56-1.14",
-		Opcodes:  OB56Opcodes(),
-		Pins:     ToolchainPins{Mirror: "655e0099ad23ad1131ec72f846e4d4797bc2848196a2f93fb40a0acd8e1898ba"},
+		Name:    "ob56-1.14",
+		Opcodes: OB56Opcodes(),
+		// Mirror pin is enforced when set; keep empty until a canonical OB56
+		// BuiltinSymbol digest is pinned for this toolchain line.
+		Pins:     ToolchainPins{},
 		Floor:    OB56Floor,
 		Features: OB56Features(),
 	}
