@@ -358,6 +358,7 @@ const (
 	OpSetLocalVarByIndex   OpcodeName = "SetLocalVarByIndex"
 	OpGetLocalVarByIndex   OpcodeName = "GetLocalVarByIndex"
 	OpBitwiseCommon        OpcodeName = "BitwiseCommon"
+	OpBitwiseNot           OpcodeName = "BitwiseNot"
 	OpProcessCtlIf         OpcodeName = "ProcessCtlIf"
 	OpProcessCtlForIndex   OpcodeName = "ProcessCtlForIndex"
 	OpProcessCtlBreak      OpcodeName = "ProcessCtlBreak"
@@ -391,6 +392,7 @@ func OB56Opcodes() []OpcodeSpec {
 		{OpSetLocalVarByIndex, 94},
 		{OpGetLocalVarByIndex, 95},
 		{OpBitwiseCommon, 117},
+		{OpBitwiseNot, 118},
 		{OpProcessCtlIf, 1001},
 		{OpProcessCtlForIndex, 1002},
 		{OpProcessCtlBreak, 1004},
@@ -434,6 +436,7 @@ var opcodeCallerNames = map[OpcodeName]string{
 	OpSetLocalVarByIndex:   "Invoke SetLocalVarByIndex",
 	OpGetLocalVarByIndex:   "Invoke GetLocalVarByIndex",
 	OpBitwiseCommon:        "Invoke BitwiseCommon",
+	OpBitwiseNot:           "Invoke BitwiseNot",
 	OpProcessCtlIf:         "Invoke ProcessCtlIf",
 	OpProcessCtlForIndex:   "Invoke ProcessCtlForIndex",
 	OpProcessCtlBreak:      "Invoke ProcessCtlBreak",

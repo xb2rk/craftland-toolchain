@@ -38,9 +38,9 @@ var allowedEdges = map[string]map[string]bool{
 	"lower":         {"contract": true, "dialect": true, "frontend/ast": true, "ir": true, "sema": true, "source": true},                                 // vector head carrier boundary
 	"emit":          {"alloc": true, "contract": true, "dialect": true, "frontend/ast": true, "ir": true, "sema": true, "toolchain": true, "wire": true}, // reads RefKind/TypeClass constants; Resolve* forbidden below
 	"assembly":      {"contract": true, "dialect": true, "emit": true, "ir": true, "toolchain": true, "wire": true},
-	"validate":      {"contract": true, "dialect": true, "wire": true},
-	"session":       {"alloc": true, "assembly": true, "contract": true, "dialect": true, "emit": true, "frontend/parser": true, "ir": true, "lower": true, "sema": true, "source": true, "toolchain": true, "validate": true, "wire": true},
-	"cmd/fccompile": {},
+	"validate":      {"assembly": true, "contract": true, "dialect": true, "wire": true},
+	"session":       {"alloc": true, "assembly": true, "contract": true, "dialect": true, "emit": true, "frontend/ast": true, "frontend/parser": true, "ir": true, "lower": true, "sema": true, "source": true, "toolchain": true, "validate": true, "wire": true},
+	"cmd/fccompile": {"session": true},
 }
 
 // corePurePackages must never pull process/network machinery; IO enters

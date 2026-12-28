@@ -1,0 +1,163 @@
+package session
+
+import (
+	"context"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"craftland/compiler-v3/internal/assembly"
+)
+
+func TestCompile_S002_GenerateMode_StockShape(t *testing.T) {
+	release := os.Getenv("FC_RELEASE_ROOT")
+	if release == "" {
+		local := os.Getenv("LOCALAPPDATA")
+		if local == "" {
+			t.Skip("no LOCALAPPDATA")
+		}
+		release = filepath.Join(local, "Programs", "Craftland Studio", "resources", "LocalData", "Utilities", "UGCLanguage", "release")
+	}
+	if _, err := os.Stat(filepath.Join(release, "BuiltinSymbol.json")); err != nil {
+		t.Skip("release not found")
+	}
+	editorDir := `D:\Craftland Projects\PlantsVsZombiesFCC\Temp\UGCLanguage\editorGen`
+	if _, err := os.Stat(filepath.Join(editorDir, "EditorGenSymbol.json")); err != nil {
+		t.Skip("editor snapshot not found")
+	}
+	root := filepath.Clean(filepath.Join("..", "..", "..", "lab", "stock-oracle", "fixtures", "S002_for"))
+	if _, err := os.Stat(filepath.Join(root, "Graph.fcg")); err != nil {
+		t.Skip("fixture not found")
+	}
+
+	res, err := Compile(context.Background(), Options{
+		InputDirs:    []string{root},
+		DisplayRoots: []string{"./Assets"},
+		OutputDir:    t.TempDir(),
+		EditorGenDir: editorDir,
+		SymbolPath:   "EditorGenSymbol.json",
+		ReleaseRoot:  release,
+		Generate:     true,
+	})
+	if err != nil {
+		t.Fatalf("compile: %v", err)
+	}
+	if len(res.Diagnostics) > 0 {
+		t.Fatalf("diags: %+v", res.Diagnostics)
+	}
+	man := res.Bundle.Files[assembly.ManifestName]
+	if len(man) == 0 {
+		t.Fatalf("missing manifest, files=%v", res.Bundle.Names())
+	}
+	var m assembly.ScriptManifest
+	if err := json.Unmarshal(man, &m); err != nil {
+		t.Fatalf("manifest json: %v\n%s", err, man)
+	}
+	if len(m.ModuleDepend) != 1 || m.ModuleDepend[0] != "StdLibrary" {
+		t.Fatalf("ModuleDepend=%v", m.ModuleDepend)
+	}
+	if len(m.ScriptDepend) != 0 {
+		t.Fatalf("ScriptDepend=%v", m.ScriptDepend)
+	}
+	const wantID = "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn"
+	if m.GraphID2Path[wantID] != "./Assets/Graph.fcg" {
+		t.Fatalf("GraphID2Path=%v", m.GraphID2Path)
+	}
+	if _, ok := res.Bundle.Files[wantID]; !ok {
+		t.Fatalf("missing blob %s; names=%v", wantID, res.Bundle.Names())
+	}
+}
+
+func TestCompile_S002_KeepNameMode(t *testing.T) {
+	release := os.Getenv("FC_RELEASE_ROOT")
+	if release == "" {
+		local := os.Getenv("LOCALAPPDATA")
+		if local == "" {
+			t.Skip("no LOCALAPPDATA")
+		}
+		release = filepath.Join(local, "Programs", "Craftland Studio", "resources", "LocalData", "Utilities", "UGCLanguage", "release")
+	}
+	if _, err := os.Stat(filepath.Join(release, "BuiltinSymbol.json")); err != nil {
+		t.Skip("release not found")
+	}
+	editorDir := `D:\Craftland Projects\PlantsVsZombiesFCC\Temp\UGCLanguage\editorGen`
+	if _, err := os.Stat(filepath.Join(editorDir, "EditorGenSymbol.json")); err != nil {
+		t.Skip("editor snapshot not found")
+	}
+	root := filepath.Clean(filepath.Join("..", "..", "..", "lab", "stock-oracle", "fixtures", "S002_for"))
+	if _, err := os.Stat(filepath.Join(root, "Graph.fcg")); err != nil {
+		t.Skip("fixture not found")
+	}
+	res, err := Compile(context.Background(), Options{
+		InputDirs:    []string{root},
+		DisplayRoots: []string{"./Assets"},
+		OutputDir:    t.TempDir(),
+		EditorGenDir: editorDir,
+		SymbolPath:   "EditorGenSymbol.json",
+		ReleaseRoot:  release,
+		KeepName:     true,
+	})
+	if err != nil {
+		t.Fatalf("compile: %v", err)
+	}
+	if len(res.Diagnostics) > 0 {
+		t.Fatalf("diags: %+v", res.Diagnostics)
+	}
+	if _, ok := res.Bundle.Files[assembly.ManifestName]; ok {
+		t.Fatalf("keep-name mode must not emit manifest: %v", res.Bundle.Names())
+	}
+	if _, ok := res.Bundle.Files["Graph"]; !ok {
+		t.Fatalf("missing Graph blob: %v", res.Bundle.Names())
+	}
+	if _, ok := res.Bundle.Files["Graph.json"]; !ok {
+		t.Fatalf("missing Graph.json: %v", res.Bundle.Names())
+	}
+}
+
+func TestCompile_S002_MetadataMode(t *testing.T) {
+	release := os.Getenv("FC_RELEASE_ROOT")
+	if release == "" {
+		local := os.Getenv("LOCALAPPDATA")
+		if local == "" {
+			t.Skip("no LOCALAPPDATA")
+		}
+		release = filepath.Join(local, "Programs", "Craftland Studio", "resources", "LocalData", "Utilities", "UGCLanguage", "release")
+	}
+	if _, err := os.Stat(filepath.Join(release, "BuiltinSymbol.json")); err != nil {
+		t.Skip("release not found")
+	}
+	editorDir := `D:\Craftland Projects\PlantsVsZombiesFCC\Temp\UGCLanguage\editorGen`
+	if _, err := os.Stat(filepath.Join(editorDir, "EditorGenSymbol.json")); err != nil {
+		t.Skip("editor snapshot not found")
+	}
+	root := filepath.Clean(filepath.Join("..", "..", "..", "lab", "stock-oracle", "fixtures", "S002_for"))
+	if _, err := os.Stat(filepath.Join(root, "Graph.fcg")); err != nil {
+		t.Skip("fixture not found")
+	}
+	res, err := Compile(context.Background(), Options{
+		InputDirs:    []string{root},
+		DisplayRoots: []string{"./Assets"},
+		OutputDir:    t.TempDir(),
+		EditorGenDir: editorDir,
+		SymbolPath:   "EditorGenSymbol.json",
+		ReleaseRoot:  release,
+		Metadata:     true,
+	})
+	if err != nil {
+		t.Fatalf("compile: %v", err)
+	}
+	if len(res.Diagnostics) > 0 {
+		t.Fatalf("diags: %+v", res.Diagnostics)
+	}
+	if _, ok := res.Bundle.Files[assembly.ManifestName]; ok {
+		t.Fatalf("metadata mode must not emit manifest: %v", res.Bundle.Names())
+	}
+	const wantID = "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn"
+	if _, ok := res.Bundle.Files[wantID]; !ok {
+		t.Fatalf("missing id blob %s; names=%v", wantID, res.Bundle.Names())
+	}
+	if len(res.Bundle.Files) != 1 {
+		t.Fatalf("metadata mode should emit only blob, got %v", res.Bundle.Names())
+	}
+}

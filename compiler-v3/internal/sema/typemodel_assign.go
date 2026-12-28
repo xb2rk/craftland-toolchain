@@ -35,6 +35,8 @@ func (ix *Index) strictIn(actual, expected TypeInfo, inContainer bool) bool {
 	if isObjectTop(expected) {
 		return true
 	}
+	// (no Property special-case: stock rejects Property<->concrete mismatch;
+	// oracle S011/S015 emit AssignmentTypeNotMatch diagnostics.)
 	// operandAssignable (V1 binding_types.go:151-160): root entity
 	// targets accept any entity value; Number accepts numberType.
 	if rootEntityType(expected) && isEntityLike(actual) {

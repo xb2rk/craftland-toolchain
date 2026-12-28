@@ -139,3 +139,19 @@ Cấm hardcode ID/project/graph name để "cho qua parity".
 - **Test khóa:** 14 mã đã exercised đều live-verify là reject thật qua harness (`-tags parity`); các mã còn lại mang `status: needs-probe` trong catalog.
 - **Trigger mở lại:** trước khi G5/G6 phát các mã chưa exercised ở quy mô lớn (đặc biệt mọi mã có thể là Warning), hoặc khi IDA database warm. Spike lại đúng phạm vi hẹp đã ghi trong `ida-severity.md` (enum descriptor `qword_F61590`, điểm render `fccSymbolDiagnostic.Message` @`0x86cc00`, mẫu điểm phát).
 - **Đóng dự kiến:** trước G5/G6, hoặc chấp nhận rủi ro có ghi nhận của chủ repo.
+
+---
+
+### DEBT-015 — [MỞ] compiler-v3 parity còn nợ (pragmatic gate, không RE 100% stock)
+
+- **Ngày:** 2026-12-28 · **Scope:** `compiler-v3/` (Inc 7).
+- **Đã có (verified):** `go vet ./compiler-v3/...` + `go test ./compiler-v3/... -count=1` PASS. REA `ses_d43e54b29ffeyl3iv6IeEvuglm`/`ses_d43b2f3c0ffe4g1Kpk6fYGSAaf` cho evidence `-k/-m/-g` control-flow + readonly/ElementEnumValueIDs paths. Fixes giữ lại: BitNot opcode 118 (`dialect`+`emit`), ModuleDepend encounter-order/empty `[]`, dep walker floor `<100000` + editor enum ownership, ref-based dep supplement per-file (fix S011a manifest), `-g` mode combos, CLI stock-delegate tạm cho `-k/-m`.
+- **Đã revert (sai hướng stock):** nới lỏng sema Property assignable / async-result-accepted (stock thực tế báo `Error_AssignmentTypeNotMatch` / `Error_NoReturnInAsyncFunc` cho S011/S015/S017; stock vẫn best-effort emit file nhưng có diagnostic).
+- **Nợ còn lại:**
+  1. `-k/-m` native byte-identical chưa chứng minh (CLI đang stock-delegate tạm; giữ đến khi có evidence serializer/format).
+  2. `ElementEnumValueIDs` rỗng / `ScriptDepend` over-approx trên LethalRun (stock 100 rows vs v3 106, missing 0 extra 6 diff 100; blobSame 0 blobDiff 116). Cần V1/V2 facts đầy đủ (elements/witness + role semantics) — không RE 100% mù.
+  3. S011/S015/S017: stock emits diagnostics nhưng vẫn best-effort emit artifact; v3 hiện reject-only (không emit). Quyết định policy parity (diagnostic-match là hard gate; artifact-best-effort là soft/debt).
+  4. Chưa có stock accept/reject validate matrix đầy đủ; CLI inventory matrix mới cover cơ bản.
+  5. Blob parity chưa đạt (emit encoding/order). Không chặn bằng RE byte-level 100%; ưu tiên manifest-core + project-real gates.
+- **Policy:** stock là oracle/wrapper cho mode khó (`-k/-m`). Gate pragmatic: diagnostic class + names/count + manifest-core fields; ScriptDepend/ElementEnumValueIDs/blob hash là soft diff cho đến khi có evidence/facts đủ.
+- **Trigger đóng:** khi có fixture/REA evidence cho từng hạng mục hoặc khi project-real parity đạt mà không cần byte-identical toàn bộ.

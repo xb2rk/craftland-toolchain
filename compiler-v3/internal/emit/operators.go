@@ -174,6 +174,14 @@ func (b *builder) emitUnary(fc *fnCtx, span contract.Span, op ast.UnaryOp, opera
 		return wire.FuncVal(m)
 	case ast.OpPos:
 		return v
+	case ast.OpBitNot:
+		m := b.stmtCallerByOp(span, dialect.OpBitwiseNot, []*wire.Msg{v}, nil)
+		if id, ok := b.mirrorTypeID("int"); ok {
+			m.V[wire.FuncCallerFieldReturnType] = wire.V64(id)
+		} else if id, ok := b.storageTypeIDOK(operand.Type); ok && id != 0 {
+			m.V[wire.FuncCallerFieldReturnType] = wire.V64(id)
+		}
+		return wire.FuncVal(m)
 	default:
 		b.unsupported(span, "unsupported unary op %d", op)
 		return wire.NewMsg(map[int][]any{})
