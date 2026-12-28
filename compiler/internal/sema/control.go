@@ -177,12 +177,12 @@ func (b *OutputBuffer) IsDeclared(name string) bool {
 }
 
 // Commit flushes pending declarations in queue order and
-// returns their names.
-func (b *OutputBuffer) Commit() []string {
-	out := make([]string, 0, len(b.pending))
+// returns them (name + type) for the checker to declare.
+func (b *OutputBuffer) Commit() []OutputDecl {
+	out := make([]OutputDecl, len(b.pending))
+	copy(out, b.pending)
 	for _, p := range b.pending {
 		b.declared[p.Name] = true
-		out = append(out, p.Name)
 	}
 	b.pending = nil
 	return out

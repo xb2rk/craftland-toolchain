@@ -243,7 +243,9 @@ func (c *checker) checkCond(e ast.Expr) {
 	if e == nil {
 		return
 	}
+	c.beginHeader()
 	c.checkExpr(e)
+	c.endHeader()
 	if !c.reg.ConditionOK(c.valueOf(e)) {
 		if r, ok := c.res.ByNode[e]; ok && r.HasType {
 			c.diag(RuleSemaConditionInvalid, e.Span(), "condition operand invalid")
@@ -254,6 +256,7 @@ func (c *checker) checkCond(e ast.Expr) {
 func (c *checker) checkFor(st *ast.ForStmt) {
 	c.pushScope()
 	defer c.popScope()
+	c.beginHeader()
 	res := Resolved{}
 	if st.Range != nil {
 		collT := c.checkExpr(st.Range.Expr)
@@ -285,6 +288,7 @@ func (c *checker) checkFor(st *ast.ForStmt) {
 		}
 	}
 	c.record(st, res)
+	c.endHeader()
 	c.loops.Enter()
 	c.checkBlock(st.Body)
 	c.loops.Exit()
@@ -295,6 +299,7 @@ func (c *checker) checkFor(st *ast.ForStmt) {
 // ob56-deltas row (stock probe pending), so the walker must
 // neither invent dispatch rules nor skip the bodies silently.
 func (c *checker) checkSwitch(st *ast.SwitchStmt) {
+	c.beginHeader()
 	c.checkExpr(st.Subject)
 	var cases []CastValue
 	for _, cl := range st.Clauses {
@@ -303,6 +308,7 @@ func (c *checker) checkSwitch(st *ast.SwitchStmt) {
 			cases = append(cases, c.valueOf(cl.Value))
 		}
 	}
+	c.endHeader()
 	if !SwitchOperandsOK(c.valueOf(st.Subject), cases) {
 		if r, ok := c.res.ByNode[st.Subject]; ok && r.HasType {
 			c.diag(RuleSemaOperandInvalid, st.Subject.Span(), "switch operands invalid")

@@ -131,6 +131,12 @@ type checker struct {
 	scopes   []map[string]localVar
 	loops    *LoopState
 	rets     []retCtx
+	// outputs + deferOut implement V1 commitOutputs timing:
+	// while deferOut > 0 (checking a control header), out-var
+	// declarations queue instead of defining; endHeader commits
+	// them into the current scope before the body is checked.
+	outputs  *OutputBuffer
+	deferOut int
 }
 
 // CheckProgram walks already-parsed files once and records a
@@ -149,7 +155,7 @@ func CheckProgram(reg *Registry, files []*ast.File, ed *toolchain.EditorSnapshot
 		Elements:    NewElementEnumRecorder(),
 		TypesBySpan: map[contract.Span]TypeHandle{},
 	}
-	c := &checker{reg: reg, ed: ed, gate: gate, rec: res.Elements, res: &res, bag: res.Diags, loops: &LoopState{}}
+	c := &checker{reg: reg, ed: ed, gate: gate, rec: res.Elements, res: &res, bag: res.Diags, loops: &LoopState{}, outputs: NewOutputBuffer()}
 	for _, f := range files {
 		if f == nil {
 			continue
@@ -189,6 +195,38 @@ func (c *checker) defineLocal(name string, typ TypeHandle, hasType bool) {
 		return
 	}
 	c.scopes[len(c.scopes)-1][name] = localVar{typ: typ, hasType: hasType}
+}
+
+// defineOutLocal declares one winning call's `out var` argument.
+// Inside a control header (deferOut > 0) the declaration queues
+// in the OutputBuffer and stays invisible until endHeader —
+// V1 commitOutputs timing (bind/control.go) — so a header operand
+// can never read its own output. Outside headers it defines
+// immediately, which is the same commit point for a statement
+// call (after the call binds, before the next statement).
+func (c *checker) defineOutLocal(name string, typ TypeHandle, hasType bool) {
+	if c.deferOut > 0 && c.outputs != nil && c.outputs.Queue(name, typ) {
+		return
+	}
+	c.defineLocal(name, typ, hasType)
+}
+
+// beginHeader opens a deferral window for out-var declarations
+// produced while checking one control header.
+func (c *checker) beginHeader() { c.deferOut++ }
+
+// endHeader closes the window; at the outermost header it
+// commits every queued output into the current scope (the body
+// scope chain sees them, exactly like V1 declareTypedSlot
+// running before bindBlock).
+func (c *checker) endHeader() {
+	c.deferOut--
+	if c.deferOut > 0 || c.outputs == nil {
+		return
+	}
+	for _, decl := range c.outputs.Commit() {
+		c.defineLocal(decl.Name, decl.Type, decl.Type.Valid())
+	}
 }
 
 func (c *checker) pushScope() {

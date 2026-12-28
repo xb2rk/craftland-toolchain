@@ -543,3 +543,52 @@ func TestCheckerSigsRecorded(t *testing.T) {
 		}
 	}
 }
+
+// TestCheckerOutVarHeaderCommitTiming pins V1 commitOutputs
+// timing (bind/control.go + body_ir.go): an out var produced by
+// a header operand is invisible during the header itself
+// (`Try(out var x) && x > 0` must not resolve x) and visible in
+// the body. Consumes sema.OutputBuffer in the checker.
+func TestCheckerOutVarHeaderCommitTiming(t *testing.T) {
+	src := `graph G {
+  func Try(out var v int) bool {
+    v = 1
+    return true
+  }
+
+  func HeadUse() int {
+    var total int = 0
+    if Try(out var x) && x > 0 {
+      total = x
+    }
+    return total
+  }
+
+  func BodyUse() int {
+    var total int = 0
+    if Try(out var y) {
+      total = y
+    }
+    return total
+  }
+}
+`
+	bag := &contract.Bag{}
+	f := parser.ParseFile(source.File{ID: 1, Path: "Assets/G.fcg", Bytes: []byte(src)}, bag)
+	if f == nil || bag.HasErrors() {
+		t.Fatalf("parse: %v", bag.Items())
+	}
+	reg := sema.Build([]*ast.File{f}, nil, nil)
+	res := sema.CheckProgram(reg, []*ast.File{f}, nil, sema.PlatformGate{})
+	var unresolved []string
+	for _, d := range res.Diags.Items() {
+		if d.Rule == sema.RuleSemaUnresolvedName {
+			unresolved = append(unresolved, d.Message)
+		}
+	}
+	// Exactly one unresolved name: x inside its own header.
+	// y (used only in the body) must resolve after commit.
+	if len(unresolved) != 1 || !strings.Contains(unresolved[0], "x") {
+		t.Fatalf("unresolved = %v, want exactly the header-self-use of x; all diags=%v", unresolved, res.Diags.Items())
+	}
+}

@@ -160,8 +160,11 @@ func TestOutputBufferCommitTiming(t *testing.T) {
 		t.Errorf("x must be pending-not-declared before commit")
 	}
 	committed := buf.Commit()
-	if len(committed) != 2 || committed[0] != "x" || committed[1] != "y" {
+	if len(committed) != 2 || committed[0].Name != "x" || committed[1].Name != "y" {
 		t.Errorf("commit order = %v, want [x y]", committed)
+	}
+	if !committed[0].Type.Valid() {
+		t.Errorf("committed decl must carry its type: %+v", committed[0])
 	}
 	if !buf.IsDeclared("x") || buf.IsPending("x") {
 		t.Errorf("x must be declared-not-pending after commit")
