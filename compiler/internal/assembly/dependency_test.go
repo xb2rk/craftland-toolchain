@@ -258,6 +258,19 @@ func TestBuildManifestElementTypedValues(t *testing.T) {
 	if got := string(manifest.ElementEnumValueIDs["ELEM"]); got != `[7,"hello"]` {
 		t.Errorf("ElementEnumValueIDs[ELEM] = %s, want [7,\"hello\"]", got)
 	}
+	// With ManifestInput.EnumIDs the key takes the stock
+	// numeric shape instead of the type name.
+	manifest, bag = assembly.BuildManifest(nil, nil, nil, map[string]*assembly.GraphFacts{"A.fcg": facts}, nil,
+		&assembly.ManifestInput{EnumIDs: map[string]uint64{"ELEM": 4242}})
+	if bag.HasErrors() {
+		t.Fatalf("BuildManifest numeric: %v", bag.Items())
+	}
+	if got := string(manifest.ElementEnumValueIDs["4242"]); got != `[7,"hello"]` {
+		t.Errorf("ElementEnumValueIDs[4242] = %s, want numeric-keyed values (keys=%v)", got, manifest.ElementEnumValueIDs)
+	}
+	if _, ok := manifest.ElementEnumValueIDs["ELEM"]; ok {
+		t.Error("numeric key must replace the by-name key")
+	}
 }
 
 // TestGraphRowOwnerValidation pins owner-script validation:

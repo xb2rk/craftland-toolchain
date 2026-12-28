@@ -173,7 +173,7 @@ func Compile(req Request) Result {
 		return abort(bag, "graphrow")
 	}
 
-	manifest, manBag := assembly.BuildManifest(irFiles, graphRes.Graphs, rows, factsByFile, ed, manifestInput(reg))
+	manifest, manBag := assembly.BuildManifest(irFiles, graphRes.Graphs, rows, factsByFile, ed, manifestInput(reg, al))
 	mergeBag(bag, manBag)
 	if bag.HasErrors() {
 		return abort(bag, "manifest")
@@ -209,8 +209,28 @@ func Compile(req Request) Result {
 // path, and builtin/editor module base names (extension
 // stripped) for ModuleDepend. No stems are scanned in wire;
 // every edge comes from a resolved import.
-func manifestInput(reg *sema.Registry) *assembly.ManifestInput {
-	in := &assembly.ManifestInput{ScriptImports: map[string][]string{}}
+func manifestInput(reg *sema.Registry, al *alloc.Allocator) *assembly.ManifestInput {
+	in := &assembly.ManifestInput{ScriptImports: map[string][]string{}, EnumIDs: map[string]uint64{}}
+	// Element-enum numeric keys (stock manifest shape): join
+	// frozen enum IDs by type name through the single
+	// SymbolNumbers table. Name collisions across modules
+	// keep the lowest ID (facts merge program-wide by name
+	// already, so the join key space matches).
+	nums := assembly.SymbolNumbers(reg, al)
+	ids := make([]uint64, 0, len(nums))
+	for id := range nums {
+		ids = append(ids, id)
+	}
+	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+	for _, id := range ids {
+		sym := nums[id]
+		if sym.Kind != sema.KindEnum {
+			continue
+		}
+		if _, dup := in.EnumIDs[sym.Name]; !dup {
+			in.EnumIDs[sym.Name] = id
+		}
+	}
 	modules := map[string]bool{}
 	for _, mod := range reg.TopoOrder() {
 		for _, imp := range reg.ImportsOf(mod) {

@@ -473,6 +473,10 @@ func (d *Index) ValidateRows(m ScriptManifest) *contract.Bag {
 type ManifestInput struct {
 	ModuleDepend  []string
 	ScriptImports map[string][]string
+	// EnumIDs maps element-enum type name -> numeric enum ID
+	// (stock manifest key shape). Types absent here keep the
+	// by-name key (recorded Phase 5 drift for hermetic calls).
+	EnumIDs map[string]uint64
 }
 
 // BuildManifest assembles the ScriptManifest from per-graph
@@ -568,7 +572,13 @@ func BuildManifest(files []*ir.File, graphs []emit.EmittedGraph, rows map[string
 			bag.Errorf(RuleAssemblyInvalid, contract.PhaseAssembly, contract.Span{}, "element values for %s: %v", t, err)
 			continue
 		}
-		m.ElementEnumValueIDs[t] = data
+		key := t
+		if in != nil && in.EnumIDs != nil {
+			if id, ok := in.EnumIDs[t]; ok {
+				key = strconv.FormatUint(id, 10)
+			}
+		}
+		m.ElementEnumValueIDs[key] = data
 	}
 	return m, bag
 }

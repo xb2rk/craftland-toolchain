@@ -2,7 +2,6 @@ package assembly
 
 import (
 	"bytes"
-	"errors"
 	"slices"
 	"strings"
 
@@ -74,22 +73,22 @@ func BindAssemblyGenerics(asms []emit.EmittedAssembly, text map[uint64]string) (
 	}
 	// family+parts name -> ID, the pure BindKey consistency check.
 	boundKeys := map[string]uint64{}
-	bindName := func(id uint64, family string, parts []string) (string, error) {
+	bindName := func(id uint64, family string, parts []string) (string, bool) {
 		name := family + "<" + strings.Join(parts, ",") + ">"
 		if prev, dup := boundKeys[name]; dup && prev != id {
 			diag("generic binding %s conflicts for IDs %d and %d", name, prev, id)
-			return "", errBind
+			return "", false
 		}
 		boundKeys[name] = id
 		out[id] = name
-		return name, nil
+		return name, true
 	}
 
 	active := map[uint64]bool{}
-	var bind func(id uint64) (string, error)
-	bind = func(id uint64) (string, error) {
+	var bind func(id uint64) (string, bool)
+	bind = func(id uint64) (string, bool) {
 		if id == 0 {
-			return "object", nil
+			return "object", true
 		}
 		t := generics[id]
 		if erasedEntry, ok := erased[id]; ok {
@@ -99,29 +98,29 @@ func BindAssemblyGenerics(asms []emit.EmittedAssembly, text map[uint64]string) (
 				b, _ := t.GetVar(wire.UgcType_T1ID)
 				if tag != id || a != 0 || b != 0 {
 					diag("invalid erased generic declaration %d", id)
-					return "", errBind
+					return "", false
 				}
 			}
 			return bindName(id, erasedEntry.name, erasedEntry.parts)
 		}
 		if t == nil || out[id] != "" {
 			if name := out[id]; name != "" {
-				return name, nil
+				return name, true
 			}
 			diag("undeclared generic argument %d", id)
-			return "", errBind
+			return "", false
 		}
 		if active[id] {
 			diag("cyclic assembly generic %d", id)
-			return "", errBind
+			return "", false
 		}
 		active[id] = true
 		defer delete(active, id)
 		tag, _ := t.GetVar(wire.UgcType_GenericsID)
 		a, _ := t.GetVar(wire.UgcType_T0ID)
-		part, err := bind(a)
-		if err != nil {
-			return "", err
+		part, ok := bind(a)
+		if !ok {
+			return "", false
 		}
 		family, parts := "List", []string{part}
 		switch tag {
@@ -129,24 +128,24 @@ func BindAssemblyGenerics(asms []emit.EmittedAssembly, text map[uint64]string) (
 			if len(t.Values(wire.UgcType_T1ID)) > 0 {
 				if _, present := t.GetVar(wire.UgcType_T1ID); present {
 					diag("unexpected second List argument %d", id)
-					return "", errBind
+					return "", false
 				}
 			}
 		case dialect.AssemblyFamilyMap:
 			b, _ := t.GetVar(wire.UgcType_T1ID)
-			value, err := bind(b)
-			if err != nil {
-				return "", err
+			value, ok := bind(b)
+			if !ok {
+				return "", false
 			}
 			family, parts = "Map", append(parts, value)
 		default:
 			diag("unknown assembly generic family %d", tag)
-			return "", errBind
+			return "", false
 		}
 		return bindName(id, family, parts)
 	}
 	for id := range erased {
-		if _, err := bind(id); err != nil {
+		if _, ok := bind(id); !ok {
 			// Diag already recorded; keep binding the rest so
 			// one bad erasable does not hide others.
 			continue
@@ -164,5 +163,3 @@ func BindAssemblyGenerics(asms []emit.EmittedAssembly, text map[uint64]string) (
 	}
 	return out, bag
 }
-
-var errBind = errors.New("assembly generic binding failed")

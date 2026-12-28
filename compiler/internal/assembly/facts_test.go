@@ -3,6 +3,7 @@ package assembly_test
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"craftland/compiler/internal/alloc"
@@ -272,5 +273,37 @@ func TestDeriveFactsMissingIDsFailClosed(t *testing.T) {
 	f3 := &ir.File{Path: "Assets/M.fcg", Kind: ir.GraphFileKind, Graph: &ir.Graph{Name: "M", Funcs: []ir.Func{{Name: "F", Body: &ir.Block{Stmts: []*ir.Stmt{{Kind: ir.StmtExpr, Payload: &ir.ExprStmtPayload{Expr: en}}}}}}}}
 	if _, bag := assembly.DeriveFacts([]*ir.File{f3}, nil, nil, nil, nil); !bag.HasErrors() {
 		t.Errorf("enum without allocated ID must diag")
+	}
+}
+
+// TestDeriveFactsLeafPayloadsQuiet pins the Phase 6 walker
+// classification: known leaf payloads (literal/ident/out-var
+// exprs, enum headers) walk without diagnostics, while the
+// switches' defaults reserve diagnostics for payload kinds
+// added to ir later (sealed interfaces make those
+// unconstructable here, so the default is future-proofing).
+func TestDeriveFactsLeafPayloadsQuiet(t *testing.T) {
+	leaf := func(p ir.ExprPayload) *ir.Stmt {
+		e := &ir.Expr{Kind: ir.ExprLiteral, Payload: p}
+		return &ir.Stmt{Kind: ir.StmtExpr, Payload: &ir.ExprStmtPayload{Expr: e}}
+	}
+	stmts := []*ir.Stmt{
+		leaf(&ir.LiteralPayload{}),
+		leaf(&ir.IdentPayload{Name: "x"}),
+		leaf(&ir.OutVarPayload{Name: "y"}),
+	}
+	f := &ir.File{Path: "Assets/M.fcg", Kind: ir.GraphFileKind, Graph: &ir.Graph{Name: "M", Funcs: []ir.Func{{Name: "F", Body: &ir.Block{Stmts: stmts}}}}}
+	_, bag := assembly.DeriveFacts([]*ir.File{f}, nil, nil, nil, nil)
+	for _, d := range bag.Items() {
+		if strings.Contains(d.Message, "unsupported IR") {
+			t.Fatalf("known leaf payload diagged: %v", d.Message)
+		}
+	}
+	hdr := &ir.File{Path: "Assets/H.fcc", Kind: ir.HeaderFileKind, Headers: []ir.HeaderDecl{{Payload: &ir.EnumHeaderPayload{}}}}
+	_, bag = assembly.DeriveFacts([]*ir.File{hdr}, nil, nil, nil, nil)
+	for _, d := range bag.Items() {
+		if strings.Contains(d.Message, "unsupported IR") {
+			t.Fatalf("known header leaf diagged: %v", d.Message)
+		}
 	}
 }

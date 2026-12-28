@@ -176,6 +176,14 @@ func (d *factDeriver) walkFile(f *ir.File) {
 					d.walkExpr(p.Default)
 				}
 			}
+		case *ir.EnumHeaderPayload, *ir.DefineHeaderPayload, *ir.FuncPointHeaderPayload,
+			*ir.DeclareGraphHeaderPayload, *ir.AliasHeaderPayload:
+			// Known header kinds carrying no walkable
+			// expressions for facts purposes.
+		case nil:
+			// Headers without a payload contribute nothing.
+		default:
+			d.diag(RuleAssemblyInvalid, "unsupported IR header payload %T", h.Payload)
 		}
 	}
 }
@@ -245,6 +253,10 @@ func (d *factDeriver) walkStmt(s *ir.Stmt) {
 			d.walkExpr(cl.Value)
 			d.walkBlock(cl.Body)
 		}
+	case nil:
+		// Payload-less statements contribute nothing.
+	default:
+		d.diag(RuleAssemblyInvalid, "unsupported IR stmt payload %T", s.Payload)
 	}
 }
 
@@ -301,6 +313,13 @@ func (d *factDeriver) walkExpr(e *ir.Expr) {
 		d.walkExpr(pl.Args)
 	case *ir.AnonFuncPayload:
 		d.walkFunc(pl.Func)
+	case *ir.LiteralPayload, *ir.IdentPayload, *ir.IdentLiteralPayload, *ir.OutVarPayload:
+		// Known leaf payloads: no children to walk; their
+		// Refs were already recorded by recordRef above.
+	case nil:
+		// Payload-less expressions contribute nothing.
+	default:
+		d.diag(RuleAssemblyInvalid, "unsupported IR expr payload %T", e.Payload)
 	}
 }
 
