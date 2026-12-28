@@ -88,6 +88,51 @@ type Index struct {
 	editor                           *toolchain.EditorSnapshot
 }
 
+// SymbolNumbers resolves every space-allocated declaration in
+// reg to its frozen numeric ID, inverted (numeric ID ->
+// declaration identity). Field members join through SpaceProp
+// (SpaceForKind covers top-level kinds only). Both inputs nil
+// yields an empty table. This is the single numeric<->identity
+// join for the assembly stage: BuildIndex (tuple detection,
+// property edges) and BindingNames build on it; session must
+// not rebuild it by hand.
+func SymbolNumbers(reg *sema.Registry, al *alloc.Allocator) map[uint64]sema.SymbolID {
+	out := map[uint64]sema.SymbolID{}
+	if reg == nil || al == nil {
+		return out
+	}
+	for _, sym := range reg.Symbols() {
+		space, ok := sema.SpaceForKind(sym.ID.Kind)
+		if !ok {
+			if sym.ID.Kind != sema.KindField {
+				continue
+			}
+			space = alloc.SpaceProp
+		}
+		if id, ok2 := al.IDFor(space, sym.ID.String()); ok2 {
+			out[id] = sym.ID
+		}
+	}
+	return out
+}
+
+// BindingNames returns the id -> declaration-name table the
+// generics binder resolves type arguments against (V1's
+// TypeSpace text join): every space-allocated (non-field)
+// symbol by bare name, over caller-supplied pin names. The
+// caller owns pin/erased entries; BindAssemblyGenerics fills
+// erased families itself.
+func BindingNames(reg *sema.Registry, al *alloc.Allocator) map[uint64]string {
+	out := map[uint64]string{}
+	for id, sym := range SymbolNumbers(reg, al) {
+		if sym.Kind == sema.KindField {
+			continue
+		}
+		out[id] = sym.Name
+	}
+	return out
+}
+
 // BuildIndex constructs the dependency index from emitted
 // assemblies (V1 emit/buildDependencyIndex): editor components,
 // events, props and enums seed the tables with empty paths;
@@ -112,19 +157,10 @@ func BuildIndex(asms []emit.EmittedAssembly, ed *toolchain.EditorSnapshot, reg *
 		editor:        ed,
 	}
 	// Typed joins: numeric ID -> declaration identity.
-	numToSym := map[uint64]sema.SymbolID{}
-	if reg != nil && al != nil {
-		for _, sym := range reg.Symbols() {
-			space, ok := sema.SpaceForKind(sym.ID.Kind)
-			if !ok {
-				continue
-			}
-			if id, ok2 := al.IDFor(space, sym.ID.String()); ok2 {
-				numToSym[id] = sym.ID
-				if sym.ID.Kind == sema.KindField {
-					d.propertyNames[id] = sym.ID.String()
-				}
-			}
+	numToSym := SymbolNumbers(reg, al)
+	for id, sym := range numToSym {
+		if sym.Kind == sema.KindField {
+			d.propertyNames[id] = sym.String()
 		}
 	}
 	if ed != nil {

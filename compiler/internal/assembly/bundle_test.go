@@ -10,8 +10,6 @@ import (
 	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/emit"
-	"craftland/compiler/internal/sema"
-	"craftland/compiler/internal/toolchain"
 	"craftland/compiler/internal/wire"
 )
 
@@ -155,18 +153,10 @@ func TestBundleEndToEndCase3(t *testing.T) {
 	// Generics binding over emitted assemblies (text from the
 	// frozen allocator + registry type names + dialect pins,
 	// the session-built base table V1 took from BuiltinSymbol).
-	text := map[uint64]string{}
+	// Erased families are filled by the binder itself.
+	text := assembly.BindingNames(p.reg, p.al)
 	for _, pin := range dialect.Pins() {
 		text[pin.ID] = pin.Name
-	}
-	text[dialect.AssemblyFamilyList] = "List<object>"
-	text[dialect.AssemblyFamilyMap] = "Map<object,object>"
-	for _, sym := range p.reg.Symbols() {
-		if space, ok := sema.SpaceForKind(sym.ID.Kind); ok {
-			if id, ok2 := p.al.IDFor(space, sym.ID.String()); ok2 {
-				text[id] = sym.ID.Name
-			}
-		}
 	}
 	if _, bag := assembly.BindAssemblyGenerics(asms, text); bag.HasErrors() {
 		t.Fatalf("BindAssemblyGenerics: %v", bag.Items())
@@ -248,4 +238,34 @@ func keysOf(m map[string]assembly.DependencyRow) []string {
 	return out
 }
 
-var _ = toolchain.DefaultEditorContract
+// TestMaterializeMoreGuards pins assembly-name duplicates,
+// graph-identity mismatch, and unrepresentable paths.
+func TestMaterializeMoreGuards(t *testing.T) {
+	ed := asmEditor()
+	manifest := assembly.NewScriptManifest()
+	graph := emit.EmittedGraph{Path: "Assets/Main.fcg", Msg: wire.NewMsg(wire.MsgGraph)}
+	asm := emit.EmittedAssembly{Path: "Assets/Types.fcc", Msg: wire.NewMsg(wire.MsgAssembly)}
+
+	if _, bag := assembly.Materialize(assembly.BundleInput{
+		Graphs: []emit.EmittedGraph{graph}, Assemblies: []emit.EmittedAssembly{asm, asm},
+		Manifest: manifest, Editor: ed,
+	}, nil); !bag.HasErrors() {
+		t.Errorf("duplicate assembly name must fail")
+	}
+
+	bad := wire.NewMsg(wire.MsgGraph)
+	bad.Set(wire.Graph_ID, wire.StringValue("wrong-id"))
+	if _, bag := assembly.Materialize(assembly.BundleInput{
+		Graphs:   []emit.EmittedGraph{{Path: "Assets/Main.fcg", Msg: bad}},
+		Manifest: manifest, Editor: ed,
+	}, nil); !bag.HasErrors() {
+		t.Errorf("graph identity mismatch must fail")
+	}
+
+	if _, bag := assembly.Materialize(assembly.BundleInput{
+		Graphs:   []emit.EmittedGraph{{Path: "../escape.fcg", Msg: wire.NewMsg(wire.MsgGraph)}},
+		Manifest: manifest, Editor: ed,
+	}, nil); !bag.HasErrors() {
+		t.Errorf("unrepresentable graph path must fail")
+	}
+}

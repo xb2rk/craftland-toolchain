@@ -5,6 +5,8 @@ import (
 
 	"craftland/compiler/internal/assembly"
 	"craftland/compiler/internal/emit"
+	"craftland/compiler/internal/ir"
+	"craftland/compiler/internal/toolchain"
 	"craftland/compiler/internal/wire"
 )
 
@@ -225,5 +227,76 @@ func TestIndexSameNameDifferentModule(t *testing.T) {
 	}
 	if len(row.Scripts) != 1 || row.Scripts[0] != "own://./Assets/B.fcc" {
 		t.Errorf("Scripts = %v, want only B.fcc", row.Scripts)
+	}
+}
+
+// TestBuildManifestCollisionForceExportElements pins manifest
+// collision diag, force-export for static listener graphs, and
+// the element-enum program merge.
+func TestBuildManifestCollisionForceExportElements(t *testing.T) {
+	files := []*ir.File{
+		{Path: "A.fcg", Kind: ir.GraphFileKind, Graph: &ir.Graph{Name: "A", Static: true, Events: []ir.EventListener{{Name: "Tick"}}}},
+		{Path: "Assets/A.fcg", Kind: ir.GraphFileKind, Graph: &ir.Graph{Name: "A2"}},
+	}
+	graphs := []emit.EmittedGraph{
+		{Path: "A.fcg", Msg: wire.NewMsg(wire.MsgGraph)},
+		{Path: "Assets/A.fcg", Msg: wire.NewMsg(wire.MsgGraph)},
+	}
+	facts := assembly.NewGraphFacts()
+	facts.Elements["ELEMENT.None"] = map[any]bool{int64(7): true}
+	manifest, bag := assembly.BuildManifest(files, graphs, nil, map[string]*assembly.GraphFacts{"A.fcg": facts}, nil)
+	if !bag.HasErrors() {
+		t.Fatalf("colliding synthetic graph IDs must diag: %v", bag.Items())
+	}
+	id := "own://./Assets/A.fcg"
+	if _, ok := manifest.ForceExportScripts[id]; !ok {
+		t.Errorf("static listener graph must force-export; got %v", manifest.ForceExportScripts)
+	}
+	if got := string(manifest.ElementEnumValueIDs["ELEMENT.None"]); got != "[7]" {
+		// Key cut at first dot: type name is "ELEMENT".
+		if got2 := string(manifest.ElementEnumValueIDs["ELEMENT"]); got2 != "[7]" {
+			t.Errorf("ElementEnumValueIDs = %v, want ELEMENT:[7]", manifest.ElementEnumValueIDs)
+		}
+	}
+	if got := manifest.GraphID2Path[id]; got != "./Assets/A.fcg" {
+		t.Errorf("GraphID2Path = %q", got)
+	}
+	// Unrepresentable editor path fails closed in BuildManifest.
+	_, bag2 := assembly.BuildManifest(files, []emit.EmittedGraph{{Path: "../bad.fcg", Msg: wire.NewMsg(wire.MsgGraph)}}, nil, nil, asmEditor())
+	if !bag2.HasErrors() {
+		t.Errorf("editor GraphID failure must diag")
+	}
+}
+
+// TestBuildIndexEditorSeed pins editor-tier seeding: editor
+// components/enums/events/props enter the index with empty
+// paths, so facts referencing them validate without Scripts.
+func TestBuildIndexEditorSeed(t *testing.T) {
+	ed := &toolchain.EditorSnapshot{
+		Components: map[string]uint64{"EdComp": 150001},
+		EnumTypes:  map[uint64]string{150002: "EdEnum"},
+		Events:     map[string]toolchain.EditorEvent{"site": {ID: 150003}},
+		Props: map[uint64]toolchain.EditorProperty{
+			160001: {OwnerID: 150001, ID: 160001, Component: "EdComp", Name: "Level"},
+		},
+	}
+	idx, bag := assembly.BuildIndex(nil, ed, nil, nil)
+	if bag.HasErrors() {
+		t.Fatalf("BuildIndex: %v", bag.Items())
+	}
+	facts := assembly.NewGraphFacts()
+	facts.Components[150001] = true
+	facts.Enums[150002] = true
+	facts.Events[150003] = true
+	facts.Properties[assembly.BoundProperty{Owner: 150001, ID: 160001}] = true
+	row, bag := idx.GraphRow(wire.NewMsg(wire.MsgGraph), facts, nil)
+	if bag.HasErrors() {
+		t.Fatalf("GraphRow editor facts: %v", bag.Items())
+	}
+	if len(row.Scripts) != 0 {
+		t.Errorf("editor-tier deps carry no script path, got %v", row.Scripts)
+	}
+	if len(row.ComponentItems) != 1 || row.ComponentItems[0] != 150001 {
+		t.Errorf("ComponentItems = %v", row.ComponentItems)
 	}
 }
