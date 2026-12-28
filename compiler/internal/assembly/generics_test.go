@@ -66,6 +66,27 @@ func TestBindAssemblyGenericsBinds(t *testing.T) {
 	}
 }
 
+// TestBindAssemblyGenericsAcceptsDuplicatesAndBareErased pins
+// the accepting branches V1 leaves implicit: the same
+// declaration arriving twice (identical encoding) is one
+// declaration, and a bare erased-family row (family tag only,
+// no argument fields) is the valid stock shape.
+func TestBindAssemblyGenericsAcceptsDuplicatesAndBareErased(t *testing.T) {
+	text := map[uint64]string{3: "int"}
+	out, failed := bindGenerics(t, text,
+		genericDecl(500001, dialect.AssemblyFamilyList, 3, 0, false),
+		genericDecl(500001, dialect.AssemblyFamilyList, 3, 0, false),
+		genericDecl(dialect.AssemblyFamilyList, dialect.AssemblyFamilyList, 0, 0, false),
+		genericDecl(dialect.AssemblyFamilyMap, dialect.AssemblyFamilyMap, 0, 0, false),
+	)
+	if failed {
+		t.Fatal("identical duplicates and bare erased rows must bind")
+	}
+	if out[500001] != "List<int>" {
+		t.Errorf("500001 = %q, want List<int>", out[500001])
+	}
+}
+
 // TestBindAssemblyGenericsRejects pins every fail-closed branch
 // of the V1 binder: conflicting declarations, cycles, invalid
 // erased declarations, List with a second arg, unknown family,

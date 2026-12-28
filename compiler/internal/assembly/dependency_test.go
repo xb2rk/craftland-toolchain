@@ -163,6 +163,103 @@ func TestGraphRowFalsePositives(t *testing.T) {
 	}
 }
 
+// TestGraphRowBelowFloorAndUnknownRule ports the V3
+// BelowFloorTypeIDIgnored case and pins V1 Rule semantics: a
+// type-space ID below the compiler floor is not a dependency,
+// and a Rule naming an undeclared event is ignored (facts and
+// role operands, by contrast, fail closed — see owner test).
+func TestGraphRowBelowFloorAndUnknownRule(t *testing.T) {
+	ed := &toolchain.EditorSnapshot{Components: map[string]uint64{"Builtin": 14}}
+	idx, bag := assembly.BuildIndex(nil, ed, nil, nil)
+	if bag.HasErrors() {
+		t.Fatalf("BuildIndex: %v", bag.Items())
+	}
+	g := wire.NewMsg(wire.MsgGraph)
+	vd := wire.NewMsg(wire.MsgVarDef)
+	vd.Set(wire.VarDef_TypeID, wire.VarintValue(14))
+	g.Add(wire.Graph_Variables, wire.MessageValue{Msg: vd})
+	rule := wire.NewMsg(wire.MsgRule)
+	rule.Set(wire.Rule_EventType, wire.VarintValue(999999))
+	g.Add(wire.Graph_Rules, wire.MessageValue{Msg: rule})
+	row, bag := idx.GraphRow(g, assembly.NewGraphFacts(), nil)
+	if bag.HasErrors() {
+		t.Fatalf("diags: %v", bag.Items())
+	}
+	if len(row.ComponentItems) != 0 || len(row.EventItems) != 0 {
+		t.Errorf("below-floor/unknown rule must yield empty row, got %+v", row)
+	}
+}
+
+// TestGraphRowNoRoleEventEnumValues ports the V3 int64-literal
+// cases for event/enum IDs: boxed operands without a prop/event
+// role are opaque numbers whatever value they spell.
+func TestGraphRowNoRoleEventEnumValues(t *testing.T) {
+	asms := []emit.EmittedAssembly{{
+		Path: "Assets/Types.fcc",
+		Msg:  mkTestAssembly(testCompID, []uint64{testPropID}, testEnumID, testEventID),
+	}}
+	idx := buildTestIndex(t, asms)
+	g := wire.NewMsg(wire.MsgGraph)
+	caller := wire.NewMsg(wire.MsgFuncCaller)
+	caller.Set(wire.FuncCaller_Type, wire.VarintValue(78))
+	caller.Add(wire.FuncCaller_Params, wire.MessageValue{Msg: wire.VarValueInt64(testEventID)})
+	caller.Add(wire.FuncCaller_Params, wire.MessageValue{Msg: wire.VarValueInt64(testEnumID)})
+	g.Add(wire.Graph_Functions, wire.MessageValue{Msg: caller})
+	row, bag := idx.GraphRow(g, assembly.NewGraphFacts(), nil)
+	if bag.HasErrors() {
+		t.Fatalf("diags: %v", bag.Items())
+	}
+	if len(row.EventItems) != 0 || len(row.EnumItems) != 0 || len(row.ComponentItems) != 0 {
+		t.Errorf("no-role int64 literals must not become deps, got %+v", row)
+	}
+}
+
+// TestGraphRowNativeNegativeProperty pins the V1 native-stable
+// property branch: a signed (negative) mirror prop ID under a
+// prop role binds when named, stays out of PartialPropItems,
+// and fails when unbound.
+func TestGraphRowNativeNegativeProperty(t *testing.T) {
+	const negID = ^uint64(4) // int64(-5) as uint64
+	ed := &toolchain.EditorSnapshot{
+		Components: map[string]uint64{"EdComp": 150001},
+		Props: map[uint64]toolchain.EditorProperty{
+			negID: {OwnerID: 150001, ID: negID, Component: "EdComp", Name: "Level"},
+		},
+	}
+	idx, bag := assembly.BuildIndex(nil, ed, nil, nil)
+	if bag.HasErrors() {
+		t.Fatalf("BuildIndex: %v", bag.Items())
+	}
+	roles := map[uint64]assembly.OperandRole{77: {Space: assembly.SpaceProp, Position: 0}}
+	g := graphWithPropCaller(wire.VarValueInt64(negID))
+	row, bag := idx.GraphRow(g, assembly.NewGraphFacts(), roles)
+	if bag.HasErrors() {
+		t.Fatalf("native prop must bind silently: %v", bag.Items())
+	}
+	if len(row.PartialPropItems) != 0 {
+		t.Errorf("native prop must stay out of PartialPropItems, got %v", row.PartialPropItems)
+	}
+	unknown := graphWithPropCaller(wire.VarValueInt64(^uint64(8)))
+	if _, bag := idx.GraphRow(unknown, assembly.NewGraphFacts(), roles); !bag.HasErrors() {
+		t.Errorf("unbound negative prop operand must fail")
+	}
+}
+
+// TestBuildManifestElementTypedValues ports the V3 typed-values
+// case: numeric element values stay JSON numbers, strings stay
+// strings (keyed by type name in this generation).
+func TestBuildManifestElementTypedValues(t *testing.T) {
+	facts := assembly.NewGraphFacts()
+	facts.Elements["ELEM.Mode"] = map[any]bool{int64(7): true, "hello": true}
+	manifest, bag := assembly.BuildManifest(nil, nil, nil, map[string]*assembly.GraphFacts{"A.fcg": facts}, nil)
+	if bag.HasErrors() {
+		t.Fatalf("BuildManifest: %v", bag.Items())
+	}
+	if got := string(manifest.ElementEnumValueIDs["ELEM"]); got != `[7,"hello"]` {
+		t.Errorf("ElementEnumValueIDs[ELEM] = %s, want [7,\"hello\"]", got)
+	}
+}
+
 // TestGraphRowOwnerValidation pins owner-script validation:
 // wrong-owner facts, unbound-owner facts and undeclared source
 // events are errors, never silent rows.

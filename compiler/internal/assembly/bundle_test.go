@@ -72,6 +72,31 @@ func TestMaterializeGuards(t *testing.T) {
 	}
 }
 
+// TestMaterializeNilManifestAndNilMsg pins the optional edges:
+// a nil Manifest materializes no manifest file (V3 graph-only
+// mode equivalent), and a nil graph Msg encodes empty instead
+// of panicking (producers diagnose upstream).
+func TestMaterializeNilManifestAndNilMsg(t *testing.T) {
+	ed := asmEditor()
+	bundle, bag := assembly.Materialize(assembly.BundleInput{
+		Graphs: []emit.EmittedGraph{{Path: "Assets/Main.fcg"}},
+		Editor: ed,
+	}, nil)
+	if bag.HasErrors() {
+		t.Fatalf("diags: %v", bag.Items())
+	}
+	if _, ok := bundle.Files[assembly.ScriptManifestFileName]; ok {
+		t.Errorf("nil manifest must not materialize a manifest file: %v", bundle.Names())
+	}
+	id, err := assembly.EditorBlobID(ed, "Assets/Main.fcg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := bundle.Files[id]; !ok {
+		t.Errorf("nil-Msg graph blob missing: %v", bundle.Names())
+	}
+}
+
 // TestWriteBundleAtomicSwap pins the V3 session atomic write:
 // staged temp + swap + unique backup; a second write replaces
 // the whole tree (stale files disappear), and hostile names are
@@ -106,6 +131,24 @@ func TestWriteBundleAtomicSwap(t *testing.T) {
 		if e.Name() != "out" {
 			t.Errorf("litter beside output: %s", e.Name())
 		}
+	}
+
+	// A pre-existing fixed ".old" sibling is never touched: the
+	// backup name is unique per write (V3 sentinel case).
+	sentinelParent := t.TempDir()
+	out3 := filepath.Join(sentinelParent, "out")
+	sentinel := filepath.Join(sentinelParent, "out.old", "keep.txt")
+	if err := os.MkdirAll(filepath.Dir(sentinel), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(sentinel, []byte("keep"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := assembly.WriteBundle(out3, assembly.Bundle{Files: map[string][]byte{"a": []byte("1")}}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(sentinel); err != nil || string(got) != "keep" {
+		t.Errorf("fixed .old sibling disturbed: %q, %v", got, err)
 	}
 
 	// Empty bundle and traversal names refuse before writing.

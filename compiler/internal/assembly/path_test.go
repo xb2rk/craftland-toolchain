@@ -68,6 +68,31 @@ func TestBlobIDRoundTrip(t *testing.T) {
 	}
 }
 
+// TestBlobIDStockVector pins the stock-observed S002 blob name
+// (V3 manifest_test golden) byte-exactly in both directions:
+// BlobID(prefix, source) reproduces the stock name, and
+// BlobSourcePath recovers the display path from it.
+func TestBlobIDStockVector(t *testing.T) {
+	const stockID = "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn"
+	if got := assembly.BlobSourcePath(stockID); got != "./Assets/Graph.fcg" {
+		t.Errorf("BlobSourcePath(stock) = %q, want ./Assets/Graph.fcg", got)
+	}
+	prefix := []byte{0xbb, 0xad, 0x73, 0xe0, 0x5c, 0x3d}
+	got, err := assembly.BlobID(prefix, "Assets/Graph.fcg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != stockID {
+		t.Errorf("BlobID(stock prefix) = %q, want %q", got, stockID)
+	}
+	if got := assembly.BlobSourcePath("!!!not-base64!!!"); got != "" {
+		t.Errorf("BlobSourcePath(garbage) = %q, want empty", got)
+	}
+	if got := assembly.BlobSourcePath(""); got != "" {
+		t.Errorf("BlobSourcePath(empty) = %q, want empty", got)
+	}
+}
+
 // TestGraphIDEditorAndSynthetic pins both graph-ID forms: the
 // editor BlobID when a snapshot exists, else the synthetic
 // own:// registration ID (V1 bind/graph.go CandidateGraphID).
