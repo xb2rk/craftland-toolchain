@@ -9,6 +9,7 @@ import (
 	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/ir"
+	"craftland/compiler/internal/sema"
 )
 
 func scalarRef(b dialect.BuiltinType) ir.TypeRef {
@@ -270,5 +271,25 @@ func TestHeaderDeclPayloadKinds(t *testing.T) {
 		if !check(h.Payload) {
 			t.Fatalf("header %s kind=%v payload=%T mismatch", h.Name, h.Kind, h.Payload)
 		}
+	}
+}
+
+// T5: Expr carries the sealed sema Ref verbatim (lower copies,
+// never re-resolves). The zero Ref is the "not yet resolved"
+// state, never a valid outcome.
+func TestExprRefSlotCarriesSemaRef(t *testing.T) {
+	if (ir.Expr{}).Ref.Validate() {
+		t.Fatalf("zero Expr.Ref must not Validate")
+	}
+	target := sema.SymbolID{
+		Origin: sema.OriginProject, Module: "project/Types.fcc",
+		Kind: sema.KindEnum, Name: "ScoreRank",
+	}
+	e := ir.Expr{
+		Kind: ir.ExprIdent,
+		Ref:  sema.NewTypeNameRef(target, contract.Span{StartLine: 1}),
+	}
+	if e.Ref.Kind != sema.RefTypeName || !e.Ref.Validate() {
+		t.Fatalf("Expr.Ref = %+v", e.Ref)
 	}
 }

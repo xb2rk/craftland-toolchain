@@ -257,16 +257,18 @@ var fieldRatchet = map[string]int{
 	"alloc.Allocator":   8,
 	"alloc.DerivedType": 4,
 	// ir (Phase 2): every exported IR struct capped at landing
-	// size. Envelopes stay small (Expr 5, Stmt 3, TypeRef 8,
-	// HeaderDecl 8); shape facts live on sealed payloads, so a
-	// new kind adds a payload entry here, not envelope fields.
+	// size. Envelopes stay small (Stmt 3, TypeRef 8, HeaderDecl
+	// 8); shape facts live on sealed payloads, so a new kind
+	// adds a payload entry here, not envelope fields. Expr: 5
+	// at landing, raised to 6 in Phase 3.1 (T5) when the sealed
+	// sema Ref slot landed — the only planned envelope growth.
 	"ir.TypeRef":                   8,
 	"ir.GenericPayload":            3,
 	"ir.FuncPayload":               1,
 	"ir.AliasPayload":              2,
 	"ir.FuncSig":                   2,
 	"ir.FuncTypeRef":               2,
-	"ir.Expr":                      5,
+	"ir.Expr":                      6,
 	"ir.LiteralPayload":            3,
 	"ir.IdentPayload":              2,
 	"ir.MemberPayload":             4,
@@ -331,6 +333,11 @@ var fieldRatchet = map[string]int{
 	"sema.ResolvedImport": 2,
 	"sema.LookupResult":   3,
 	"sema.Registry":       5,
+	// sema Ref union (Phase 3.1 T5): envelope is kind+payload
+	// only; each family adds its payload cap here, never a
+	// field on Ref.
+	"sema.Ref":                2,
+	"sema.TypeNameRefPayload": 2,
 }
 
 // TestStructFieldRatchet enforces fieldRatchet for the listed
@@ -417,11 +424,14 @@ var internalImportAllowlist = map[string][]string{
 	"frontend/ast":    {"contract"},
 	"frontend/lexer":  {"contract"},
 	"frontend/parser": {"contract", "source", "frontend/ast", "frontend/lexer"},
-	"ir":              {"contract", "dialect"},
-	// sema reads parsed AST only in this increment; contract/
-	// dialect/alloc edges join with the families that need them
-	// (typed diagnostics, carrier handles, symbol-phase freeze).
-	"sema": {"frontend/ast"},
+	// ir -> sema is the Ref slot edge (Phase 3.1 T5): ir carries
+	// sema.Ref verbatim. One-directional by construction —
+	// sema payloads never reference ir types.
+	"ir": {"contract", "dialect", "sema"},
+	// sema reads parsed AST; contract joined at T5 for Span in
+	// Ref payloads. dialect/alloc edges join with the families
+	// that need them (carrier handles, symbol-phase freeze).
+	"sema": {"frontend/ast", "contract"},
 }
 
 // TestImportDAGAllowlist enforces internalImportAllowlist by

@@ -3,6 +3,7 @@ package ir
 import (
 	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
+	"craftland/compiler/internal/sema"
 )
 
 // LiteralKind classifies atomic literals (mirrors AST, GRAMMAR §10.2).
@@ -79,21 +80,25 @@ const (
 )
 
 // Expr is one lowered expression: kind + span + resolved type +
-// sealed payload. Type is the sema-resolved type copied verbatim
-// by lower; HasType distinguishes "not yet typed" (structural
-// nodes lower fills last) from a void/unknown typing.
+// sealed payload + the sema Ref copied verbatim by lower (the
+// zero Ref means lower has not resolved this node yet; sema
+// guarantees every checked node carries a valid Ref). Type is
+// the sema-resolved type copied verbatim by lower; HasType
+// distinguishes "not yet typed" (structural nodes lower fills
+// last) from a void/unknown typing.
 type Expr struct {
 	Kind    ExprKind
 	Span    contract.Span
 	Type    TypeRef
 	HasType bool
+	Ref     sema.Ref
 	Payload ExprPayload
 }
 
 // ExprPayload is sealed to this package; emit type-switches
 // exhaustively. Payload structs carry only what lower resolved —
-// call mode/target and member resolution live in the Phase 3 Ref
-// slot, not here.
+// call mode/target and member resolution live in Expr.Ref, not
+// here (duplicating them would fork the fact).
 type ExprPayload interface{ isExprPayload() }
 
 // LiteralPayload is an atomic literal (text kept; carrier encode
@@ -126,7 +131,7 @@ type MemberPayload struct {
 func (*MemberPayload) isExprPayload() {}
 
 // CallPayload is callee+args. Call mode and target resolution
-// arrive with the Phase 3 Ref slot.
+// live in Expr.Ref, not here.
 type CallPayload struct {
 	Callee *Expr
 	Args   []*Expr
