@@ -166,6 +166,19 @@ func (a *Allocator) EventID(file, name string) (uint64, bool) {
 	return id, ok
 }
 
+// SetEventSite records the per-site ID for an event declared in
+// file (used when the same event name is declared by several files;
+// the bare-name slot keeps the first site's ID).
+func (a *Allocator) SetEventSite(file, name string, id uint64) {
+	if a == nil || id == 0 {
+		return
+	}
+	if a.eventSites == nil {
+		a.eventSites = map[eventSite]uint64{}
+	}
+	a.eventSites[eventSite{file, name}] = id
+}
+
 // New builds an empty allocator for one compilation. seedEff is the
 // effective seed (max of editor UIDSeed and the profile floor) and
 // reserved holds editor-owned IDs that probing must skip.

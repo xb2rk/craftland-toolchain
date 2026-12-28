@@ -203,6 +203,27 @@ func TestLowerSlotsAndRefsCopied(t *testing.T) {
 	}
 }
 
+func TestLowerSlotRecyclingAndPlatform(t *testing.T) {
+	src := "[platform_client]\ngraph Main {\n  func F() int {\n    var a int = 1\n    if true {\n      var b int = 2\n      a = b\n    }\n    if true {\n      var c int = 3\n      a = c\n    }\n    return a\n  }\n}\n"
+	files := lowerProject(t, src)
+	if !files[0].Graph.PlatformClient {
+		t.Fatal("platform_client decorator not recorded")
+	}
+	slots := []int{}
+	walkStmts(files[0].Graph.Funcs[0].Body, func(s *ir.Stmt) {
+		if p, ok := s.Payload.(*ir.VarDeclPayload); ok {
+			slots = append(slots, p.Slot)
+		}
+	})
+	if len(slots) != 3 || slots[0] != 0 || slots[1] != 1 || slots[2] != 1 {
+		t.Fatalf("slots=%v want [0 1 1] (sibling blocks recycle)", slots)
+	}
+	plain := lowerProject(t, "graph Main {\n}\n")
+	if plain[0].Graph.PlatformClient {
+		t.Fatal("platform_client must default false (server flags)")
+	}
+}
+
 func TestLowerControlFlowKinds(t *testing.T) {
 	src := "import \"Game.fcc\" as Game\ngraph Main {\n  func F(n int) int {\n    var total int = 0\n    for i = 0, n, 1 {\n      total += i\n    }\n    var k int = 0\n    while k < 2 {\n      k++\n      if k == 1 {\n        continue\n      }\n      break\n    }\n    switch total {\n      case 0:\n        return -1\n      default:\n      return total\n    }\n  }\n}\n"
 	files := lowerProject(t, src)

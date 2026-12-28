@@ -451,27 +451,34 @@ type Field struct {
 	Span     contract.Span
 }
 
-// EventListener is a graph event rule body in IR form.
+// EventListener is a graph event rule body in IR form. EventID is
+// the baked wire/editor event ID when sema's registry carries one;
+// project events without one are owned by the allocator at emit.
 type EventListener struct {
-	Name     string // last dotted segment
-	Segments []string
-	NameSpan contract.Span
-	Params   []Param
-	Body     *Block
-	Span     contract.Span
+	Name       string // last dotted segment
+	Segments   []string
+	NameSpan   contract.Span
+	Params     []Param
+	Body       *Block
+	Span       contract.Span
+	EventID    uint64
+	HasEventID bool
 }
 
 // Graph is one lowered graph (definition or declare header).
 type Graph struct {
-	Name      string
-	Static    bool
-	Fields    []Field
-	Funcs     []Func
-	Events    []EventListener
-	Module    string
-	SymbolID  sema.SymbolID
-	HasSymbol bool
-	Span      contract.Span
+	Name   string
+	Static bool
+	// PlatformClient records a [platform_client] decorator; stock
+	// uses server declare flags when it is omitted.
+	PlatformClient bool
+	Fields         []Field
+	Funcs          []Func
+	Events         []EventListener
+	Module         string
+	SymbolID       sema.SymbolID
+	HasSymbol      bool
+	Span           contract.Span
 }
 
 // HeaderKind classifies header-file declarations.

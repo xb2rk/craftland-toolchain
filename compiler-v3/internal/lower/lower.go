@@ -8,6 +8,7 @@ package lower
 
 import (
 	"fmt"
+	"strings"
 
 	"craftland/compiler-v3/internal/contract"
 	"craftland/compiler-v3/internal/dialect"
@@ -49,16 +50,26 @@ type lowerer struct {
 	frame  *frame
 }
 
-// frame allocates local slots for one function activation.
+// frame allocates local slots for one function activation. Slot
+// numbering recycles on scope pop (V1 bindBlockFrom: sibling blocks
+// reuse slot indices), matching the stock numbering emit expects.
 type frame struct {
 	scopes []map[string]int
 	next   int
+	saved  []int
 }
 
 func newFrame() *frame { return &frame{scopes: []map[string]int{{}}} }
 
-func (f *frame) push() { f.scopes = append(f.scopes, map[string]int{}) }
-func (f *frame) pop()  { f.scopes = f.scopes[:len(f.scopes)-1] }
+func (f *frame) push() {
+	f.saved = append(f.saved, f.next)
+	f.scopes = append(f.scopes, map[string]int{})
+}
+func (f *frame) pop() {
+	f.next = f.saved[len(f.saved)-1]
+	f.saved = f.saved[:len(f.saved)-1]
+	f.scopes = f.scopes[:len(f.scopes)-1]
+}
 
 // declare allocates a slot in the innermost scope (shadowing allowed).
 func (f *frame) declare(name string) int {
@@ -135,10 +146,11 @@ func (l *lowerer) file(info *sema.FileInfo) *ir.File {
 
 func (l *lowerer) graph(g *ast.GraphDecl, info *sema.FileInfo) *ir.Graph {
 	out := &ir.Graph{
-		Name:   g.Name,
-		Static: g.Static,
-		Module: info.Module,
-		Span:   g.Span_,
+		Name:           g.Name,
+		Static:         g.Static,
+		Module:         info.Module,
+		Span:           g.Span_,
+		PlatformClient: graphPlatformClient(g),
 	}
 	if sym, ok := l.ix.Lookup(sema.SymbolID{
 		Tier: sema.TierProject, Module: info.Module, Kind: sema.KindGraph, Name: g.Name,
@@ -153,7 +165,7 @@ func (l *lowerer) graph(g *ast.GraphDecl, info *sema.FileInfo) *ir.Graph {
 		case *ast.FuncDecl:
 			out.Funcs = append(out.Funcs, l.funcDecl(m))
 		case *ast.EventListenerDecl:
-			out.Events = append(out.Events, l.eventListener(m))
+			out.Events = append(out.Events, l.eventListener(m, g.Name, info.Module))
 		default:
 			l.diag(contract.RuleLowerUnsupported, elem.Span(), "unsupported graph element %T", elem)
 		}
@@ -212,7 +224,18 @@ func (l *lowerer) funcDecl(fd *ast.FuncDecl) ir.Func {
 	return out
 }
 
-func (l *lowerer) eventListener(ev *ast.EventListenerDecl) ir.EventListener {
+// graphPlatformClient reports the [platform_client] decorator
+// (single boundary where this decorator spelling is read).
+func graphPlatformClient(g *ast.GraphDecl) bool {
+	for _, d := range g.Decorators {
+		if d.Kind == ast.DecoratorCustom && d.Name == "platform_client" {
+			return true
+		}
+	}
+	return false
+}
+
+func (l *lowerer) eventListener(ev *ast.EventListenerDecl, graphName, module string) ir.EventListener {
 	fr := newFrame()
 	var params []ir.Param
 	for _, p := range ev.Params {
@@ -224,6 +247,18 @@ func (l *lowerer) eventListener(ev *ast.EventListenerDecl) ir.EventListener {
 	out := ir.EventListener{
 		Name: ev.Segments[len(ev.Segments)-1], Segments: ev.Segments,
 		NameSpan: ev.NameSpan, Params: params, Span: ev.Span_,
+	}
+	// Attach the registry event identity (wire/editor ID when baked);
+	// allocation of project events is emit's allocator adapter.
+	if sym, ok := l.ix.Lookup(sema.SymbolID{
+		Tier: sema.TierProject, Module: module, Kind: sema.KindEvent,
+		Owner: graphName, Name: strings.Join(ev.Segments, "."),
+	}); ok && sym != nil {
+		if sym.HasWireID && sym.WireID != 0 {
+			out.EventID, out.HasEventID = uint64(sym.WireID), true
+		} else if sym.EditorID != 0 {
+			out.EventID, out.HasEventID = uint64(sym.EditorID), true
+		}
 	}
 	if ev.Body != nil {
 		out.Body = l.block(ev.Body, fr, false)

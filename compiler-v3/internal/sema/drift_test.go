@@ -188,6 +188,29 @@ func TestIndexSymbolsReturnsCopy(t *testing.T) {
 	}
 }
 
+func TestAllocateDeterministic(t *testing.T) {
+	gen := testGen(t, map[string]string{
+		"Game.fcc": "component Box {\n  w int\n}\nfunc Fire()\n",
+	})
+	ix, diags := Build(gen, []source.File{srcFile(1, "main.fcg", "import \"Game.fcc\" as Game\ngraph Main {\n}\n")})
+	if len(diags) != 0 {
+		t.Fatalf("build diags: %+v", diags)
+	}
+	a1 := Allocate(ix, gen)
+	a2 := Allocate(ix, gen)
+	id1, ok1 := a1.TypeID("Box")
+	id2, ok2 := a2.TypeID("Box")
+	if !ok1 || !ok2 || id1 == 0 || id1 != id2 {
+		t.Fatalf("Box type IDs %d,%v / %d,%v want equal nonzero", id1, ok1, id2, ok2)
+	}
+	if id1 <= gen.Floor() {
+		t.Fatalf("allocated ID %d must exceed floor %d", id1, gen.Floor())
+	}
+	if pid, ok := a1.PropID("Box", "w"); !ok || pid == 0 || pid == id1 {
+		t.Fatalf("Box.w prop=%d,%v want distinct nonzero", pid, ok)
+	}
+}
+
 // TestRefPayloads locks the Ref payloads that used to travel only in
 // MemberFact/CallFact (characterization for deleting those channels):
 // enum decode, graph field, tuple slot, and call target/result must

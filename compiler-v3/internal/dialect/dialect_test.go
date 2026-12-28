@@ -170,6 +170,37 @@ func TestCarrierSpecTable(t *testing.T) {
 	}
 }
 
+func TestCarrierBoxedAndABITables(t *testing.T) {
+	if !CarrierOf(BuiltinInt64).Boxed || CarrierOf(BuiltinInt).Boxed {
+		t.Fatal("only int64 carrier is boxed")
+	}
+	v2, ok := VectorABIOf(BuiltinVector2)
+	if !ok || v2.Constructor != "NewVector2" || v2.Read[VectorAxisX] != "Vector2GetX" || v2.Write[VectorAxisY] != "Vector2SetY" {
+		t.Fatalf("Vector2 ABI=%+v,%v", v2, ok)
+	}
+	if _, bad := v2.Read[VectorAxisZ]; bad {
+		t.Fatal("Vector2 must have no Z read ABI")
+	}
+	v3, ok := VectorABIOf(BuiltinVector3)
+	if !ok || v3.Binary["*"] != "Mul" || v3.Read[VectorAxisZ] != "GetZ" {
+		t.Fatalf("Vector3 ABI=%+v,%v", v3, ok)
+	}
+	if _, ok := VectorABIOf(BuiltinQuaternion); ok {
+		t.Fatal("Quaternion has no vector ABI (V1)")
+	}
+	ls, ok := CollectionSpecOf(BuiltinList)
+	if !ok || ls.Lib != "List.fcc" || ls.Read != "ListGetElement" || ls.Write != "ListSetElement" {
+		t.Fatalf("List spec=%+v,%v", ls, ok)
+	}
+	ms, ok := CollectionSpecOf(BuiltinMap)
+	if !ok || ms.Lib != "Map.fcc" || ms.Read != "MapGetValue" || ms.Write != "SetElement" {
+		t.Fatalf("Map spec=%+v,%v", ms, ok)
+	}
+	if _, ok := CollectionSpecOf(BuiltinInt); ok {
+		t.Fatal("int is not a collection carrier")
+	}
+}
+
 func TestScalarKind_String(t *testing.T) {
 	cases := map[ScalarKind]string{
 		ScalarInt: "int", ScalarFloat: "float", ScalarBool: "bool", ScalarString: "string",

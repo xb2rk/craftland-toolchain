@@ -231,6 +231,9 @@ type CarrierSpec struct {
 	Required      bool
 	Numeric       bool
 	VectorCarrier bool
+	// Boxed reports whether values of this carrier encode in the
+	// boxed-int64 VarValue form (IsInt64 + Int64Value).
+	Boxed bool
 }
 
 // CarrierOf returns the spec row for b.
@@ -245,6 +248,7 @@ func CarrierOf(b BuiltinType) CarrierSpec {
 		Required:      info.required,
 		Numeric:       b.NumericCarrier(),
 		VectorCarrier: b.IsVectorCarrier(),
+		Boxed:         b == BuiltinInt64,
 	}
 }
 
@@ -275,6 +279,59 @@ func (b BuiltinType) IsVectorCarrier() bool {
 		return true
 	}
 	return false
+}
+
+// VectorABI is the Math.fcc intrinsic table for one vector carrier
+// (V1 bind/vector_expr.go VectorExpressions): constructor, per-axis
+// read/write intrinsic names, and binary operator intrinsic names
+// keyed by operator token ("+", "-", "*"). IDs are resolved from the
+// mirror by emit; this table is pure name data.
+type VectorABI struct {
+	Constructor string
+	Read        map[VectorAxis]string
+	Write       map[VectorAxis]string
+	Binary      map[string]string
+}
+
+var vectorABIs = map[BuiltinType]VectorABI{
+	BuiltinVector2: {
+		Constructor: "NewVector2",
+		Read:        map[VectorAxis]string{VectorAxisX: "Vector2GetX", VectorAxisY: "Vector2GetY"},
+		Write:       map[VectorAxis]string{VectorAxisX: "Vector2SetX", VectorAxisY: "Vector2SetY"},
+		Binary:      map[string]string{"+": "Vector2Add", "-": "Vector2Sub", "*": "Vector2Scale"},
+	},
+	BuiltinVector3: {
+		Constructor: "NewVector3",
+		Read:        map[VectorAxis]string{VectorAxisX: "GetX", VectorAxisY: "GetY", VectorAxisZ: "GetZ"},
+		Write:       map[VectorAxis]string{VectorAxisX: "SetX", VectorAxisY: "SetY", VectorAxisZ: "SetZ"},
+		Binary:      map[string]string{"+": "Add", "-": "Sub", "*": "Mul"},
+	},
+}
+
+// VectorABIOf returns the intrinsic table for carrier b (false for
+// Quaternion and non-vectors: V1 defines no axis/constructor ABI).
+func VectorABIOf(b BuiltinType) (VectorABI, bool) {
+	spec, ok := vectorABIs[b]
+	return spec, ok
+}
+
+// CollectionSpec is the stock intrinsic names for one collection
+// carrier (V1 CollectionAPIs): library file plus read/write names.
+type CollectionSpec struct {
+	Lib   string
+	Read  string
+	Write string
+}
+
+var collectionSpecs = map[BuiltinType]CollectionSpec{
+	BuiltinList: {Lib: "List.fcc", Read: "ListGetElement", Write: "ListSetElement"},
+	BuiltinMap:  {Lib: "Map.fcc", Read: "MapGetValue", Write: "SetElement"},
+}
+
+// CollectionSpecOf returns the intrinsic spec for carrier b.
+func CollectionSpecOf(b BuiltinType) (CollectionSpec, bool) {
+	spec, ok := collectionSpecs[b]
+	return spec, ok
 }
 
 // HasVectorAxis reports whether builtin b carries axis a.

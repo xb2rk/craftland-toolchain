@@ -78,7 +78,7 @@ var fieldRatchet = map[string]int{
 	// split per kind when emit grows a consumer for each.
 	"ir.TypeRef":    13,
 	"ir.HeaderDecl": 17,
-	"ir.Graph":      9,
+	"ir.Graph":      10,
 	"ir.Expr":       7,
 	"ir.Stmt":       3,
 	"ir.Func":       7,
