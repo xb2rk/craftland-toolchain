@@ -1,0 +1,12 @@
+define LibBase: object
+define LibChild: LibBase
+
+[accept LibBase]
+enum Wide {
+  Alpha = "alpha"
+}
+
+[element LibBase]
+enum BaseEnum {
+  Only = "only"
+}
