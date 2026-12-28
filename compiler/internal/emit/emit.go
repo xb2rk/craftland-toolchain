@@ -88,8 +88,12 @@ type fnCtx struct {
 }
 
 func newFnCtx(b *builder, g *ir.Graph, module string, fields map[string]string, paramStart int) *fnCtx {
+	graphName := ""
+	if g != nil {
+		graphName = g.Name
+	}
 	return &fnCtx{
-		b: b, graph: g, module: module, graphName: g.Name,
+		b: b, graph: g, module: module, graphName: graphName,
 		fields: fields, nextSlot: paramStart, slotBase: paramStart,
 		declScopes: []map[string]string{{}},
 	}
@@ -135,13 +139,15 @@ type builder struct {
 	graphModules map[string][]string
 	tupleFields  map[uint64][]ir.Field
 	anonFuncs    []anonFuncEntry
+
+	// assembly-pass state (reset per file)
+	curPath       string
+	assemblyTypes map[uint64]*wire.Msg
 }
 
-// EmitGraphs encodes every graph file in files, in input
-// order. Header files produce no graph output.
-func EmitGraphs(files []*ir.File, deps Deps) Result {
+func newBuilder(files []*ir.File, deps *Deps) *builder {
 	b := &builder{
-		deps:         &deps,
+		deps:         deps,
 		bag:          &contract.Bag{},
 		symByID:      map[sema.SymbolID]sema.Symbol{},
 		numToSym:     map[uint64]sema.SymbolID{},
@@ -165,6 +171,13 @@ func EmitGraphs(files []*ir.File, deps Deps) Result {
 		}
 	}
 	b.indexFiles(files)
+	return b
+}
+
+// EmitGraphs encodes every graph file in files, in input
+// order. Header files produce no graph output.
+func EmitGraphs(files []*ir.File, deps Deps) Result {
+	b := newBuilder(files, &deps)
 	res := Result{Diags: b.bag}
 	for _, f := range files {
 		if f == nil || f.Graph == nil {

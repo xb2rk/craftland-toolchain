@@ -1,0 +1,354 @@
+package emit_test
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"craftland/compiler/internal/alloc"
+	"craftland/compiler/internal/contract"
+	"craftland/compiler/internal/dialect"
+	"craftland/compiler/internal/emit"
+	"craftland/compiler/internal/frontend/ast"
+	"craftland/compiler/internal/frontend/parser"
+	"craftland/compiler/internal/ir"
+	"craftland/compiler/internal/lower"
+	"craftland/compiler/internal/sema"
+	"craftland/compiler/internal/source"
+	"craftland/compiler/internal/toolchain"
+	"craftland/compiler/internal/wire"
+)
+
+func parseFixtureFiles(t *testing.T, paths ...string) []*ast.File {
+	t.Helper()
+	var files []*ast.File
+	for i, p := range paths {
+		data, err := os.ReadFile(filepath.Join(benchFixtureRoot, filepath.FromSlash(p)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		bag := &contract.Bag{}
+		f := parser.ParseFile(source.File{ID: contract.FileID(i + 1), Path: p, Bytes: data}, bag)
+		if f == nil || bag.HasErrors() {
+			t.Fatalf("fixture %s parse: %d diags", p, len(bag.Items()))
+		}
+		files = append(files, f)
+	}
+	return files
+}
+
+type asmPipeline struct {
+	reg   *sema.Registry
+	al    *alloc.Allocator
+	files []*ir.File
+}
+
+func runAsmPipeline(t *testing.T, mirror *toolchain.Mirror) asmPipeline {
+	t.Helper()
+	project := parseFixtureFiles(t,
+		"project/Assets/Types.fcc",
+		"project/Assets/Other.fcg",
+		"project/Assets/Main.fcg",
+	)
+	builtin := parseFixtureFiles(t, "builtin/Lib.fcc")
+	reg := sema.Build(project, builtin, nil)
+	res := sema.CheckProgram(reg, project, nil, sema.PlatformGate{})
+	if res.Diags.HasErrors() {
+		t.Fatalf("checker diags: %v", res.Diags.Items())
+	}
+	al := alloc.New(uint64(dialect.IDFloor), nil)
+	reg.AllocateNamedSymbols(al)
+	reg.InternDerivedTypes(&res, al)
+	al.FreezeTypes()
+	irFiles, bag := lower.LowerProject(project, &res, reg, al)
+	if bag.HasErrors() {
+		t.Fatalf("lower diags: %v", bag.Items())
+	}
+	_ = mirror
+	return asmPipeline{reg: reg, al: al, files: irFiles}
+}
+
+func asmMirror() *toolchain.Mirror {
+	m := stmtMirror()
+	m.TypesByName["Counter"] = 6101
+	m.ComponentsByFile["Lib.fcc"]["Counter"] = toolchain.MirrorComponent{Name: "Counter", ID: 6101}
+	return m
+}
+
+func emitAssemblies(t *testing.T, p asmPipeline) ([]emit.EmittedAssembly, *contract.Bag) {
+	t.Helper()
+	ed := &toolchain.EditorSnapshot{Contract: toolchain.DefaultEditorContract()}
+	return emit.EmitAssemblies(p.files, emit.Deps{
+		Alloc: p.al, Reg: p.reg, Mirror: asmMirror(), Editor: ed,
+	})
+}
+
+func findUgc(t *testing.T, tree *wire.Msg, name string) *wire.Msg {
+	t.Helper()
+	for _, m := range tree.GetMessages(wire.TypeTree_TypeMap) {
+		if m.GetString(wire.UgcType_Name) == name {
+			return m
+		}
+	}
+	t.Fatalf("UgcType %q not found", name)
+	return nil
+}
+
+func findProp(t *testing.T, tree *wire.Msg, name string) *wire.Msg {
+	t.Helper()
+	for _, m := range tree.GetMessages(wire.TypeTree_CmpProps) {
+		if m.GetString(wire.TypeProp_Name) == name {
+			return m
+		}
+	}
+	t.Fatalf("TypeProp %q not found", name)
+	return nil
+}
+
+func packedOf(m *wire.Msg, f wire.Field) []uint64 {
+	return m.GetPacked(f)
+}
+
+// TestEmitAssemblyDeclKinds pins per-decl-kind assembly shapes
+// on the checker fixture through the full pipeline.
+func TestEmitAssemblyDeclKinds(t *testing.T) {
+	p := runAsmPipeline(t, nil)
+	out, bag := emitAssemblies(t, p)
+	if bag.HasErrors() {
+		t.Fatalf("assembly diags: %v", bag.Items())
+	}
+	var asm *wire.Msg
+	for _, a := range out {
+		if strings.HasSuffix(a.Path, "Types.fcc") {
+			asm = a.Msg
+		}
+	}
+	if asm == nil {
+		t.Fatalf("no Types.fcc assembly in %d outputs", len(out))
+	}
+	if got := asm.GetString(wire.Assembly_OriginalScriptPath); !strings.HasSuffix(got, "Types.fcc") {
+		t.Errorf("OriginalScriptPath = %q", got)
+	}
+	tree := asm.GetMessage(wire.Assembly_CustomTypeMap)
+	if tree == nil {
+		t.Fatal("no TypeTree")
+	}
+	// Enum: string carrier, explicit items.
+	mood := findUgc(t, tree, "Mood")
+	if d, _ := mood.GetVar(wire.UgcType_Declare); d != 1 {
+		t.Errorf("Mood declare = %d, want 1", d)
+	}
+	if bases := packedOf(mood, wire.UgcType_BaseTypeIDs); len(bases) != 1 || bases[0] != 5 {
+		t.Errorf("Mood bases = %v, want [string pin 5]", bases)
+	}
+	// Rank: sequential int items 5,6,-1,0.
+	if d, _ := findUgc(t, tree, "Rank").GetVar(wire.UgcType_Declare); d != 1 {
+		t.Errorf("Rank declare = %d", d)
+	}
+	enums := map[string]*wire.Msg{}
+	for _, e := range asm.GetMessages(wire.Assembly_CustomEnumData) {
+		enums[e.GetString(wire.EnumType_Name)] = e
+	}
+	rank, ok := enums["Rank"]
+	if !ok {
+		t.Fatal("Rank enum data missing")
+	}
+	if it, _ := rank.GetVar(wire.EnumType_ItemTypeID); it != 3 {
+		t.Errorf("Rank itemType = %d, want int pin 3", it)
+	}
+	items := rank.GetMessages(wire.EnumType_ItemData)
+	wantVals := []int64{5, 6, -1, 0}
+	if len(items) != len(wantVals) {
+		t.Fatalf("Rank items = %d", len(items))
+	}
+	for i, want := range wantVals {
+		vm := items[i].GetMessage(wire.EnumItem_Value)
+		got, ok := vm.GetVar(wire.VarValue_IntValue)
+		if !ok || int64(got) != want {
+			t.Errorf("Rank item %d = %d,%v want %d (sequential)", i, got, ok, want)
+		}
+	}
+	moodEnum := enums["Mood"]
+	mitems := moodEnum.GetMessages(wire.EnumType_ItemData)
+	if len(mitems) != 2 || mitems[0].GetMessage(wire.EnumItem_Value).GetString(wire.VarValue_StringValue) != "calm" {
+		t.Errorf("Mood items = %+v", mitems)
+	}
+	// Tuple: declare 64, props with defaults, TypeComp packed.
+	pair := findUgc(t, tree, "Pair")
+	if d, _ := pair.GetVar(wire.UgcType_Declare); d != 64 {
+		t.Errorf("Pair declare = %d, want tuple 64", d)
+	}
+	low := findProp(t, tree, "Low")
+	if at, _ := low.GetVar(wire.TypeProp_Attributes); at != 4 {
+		t.Errorf("Low attrs = %d, want 4", at)
+	}
+	if dv := low.GetMessage(wire.TypeProp_DefaultValue); dv == nil {
+		t.Error("Low default missing")
+	} else if iv, _ := dv.GetVar(wire.VarValue_IntValue); iv != 0 {
+		t.Errorf("Low default = %d, want 0", iv)
+	}
+	// Component: declare 2, bases [164, Counter], readonly attr.
+	view := findUgc(t, tree, "View")
+	if d, _ := view.GetVar(wire.UgcType_Declare); d != 2 {
+		t.Errorf("View declare = %d, want 2", d)
+	}
+	bases := packedOf(view, wire.UgcType_BaseTypeIDs)
+	if len(bases) != 2 || bases[0] != 164 || bases[1] != 6101 {
+		t.Errorf("View bases = %v, want [164 Counter]", bases)
+	}
+	serial := findProp(t, tree, "Serial")
+	if at, _ := serial.GetVar(wire.TypeProp_Attributes); at != 36 {
+		t.Errorf("Serial attrs = %d, want 4|32=36", at)
+	}
+	if dv := serial.GetMessage(wire.TypeProp_DefaultValue); dv == nil {
+		t.Error("Serial default missing")
+	} else if iv, _ := dv.GetVar(wire.VarValue_IntValue); iv != 3 {
+		t.Errorf("Serial default = %d, want 3", iv)
+	}
+	title := findProp(t, tree, "Title")
+	if at, _ := title.GetVar(wire.TypeProp_Attributes); at != 4 {
+		t.Errorf("Title attrs = %d, want 4", at)
+	}
+	// Define: declare 1 base int pin.
+	score := findUgc(t, tree, "Score")
+	if d, _ := score.GetVar(wire.UgcType_Declare); d != 1 {
+		t.Errorf("Score declare = %d", d)
+	}
+	if bases := packedOf(score, wire.UgcType_BaseTypeIDs); len(bases) != 1 || bases[0] != 3 {
+		t.Errorf("Score bases = %v, want [int pin 3]", bases)
+	}
+	// Aliases declare 4 AcceptTypeIDs.
+	st := findUgc(t, tree, "ScoreText")
+	if d, _ := st.GetVar(wire.UgcType_Declare); d != 4 {
+		t.Errorf("ScoreText declare = %d, want 4", d)
+	}
+	if refs := packedOf(st, wire.UgcType_AcceptTypeIDs); len(refs) != 1 || refs[0] != 5 {
+		t.Errorf("ScoreText refs = %v, want [string pin 5]", refs)
+	}
+	// FuncPoint and declare-graph carry no assembly entries.
+	for _, m := range tree.GetMessages(wire.TypeTree_TypeMap) {
+		if n := m.GetString(wire.UgcType_Name); n == "ScoreFunc" || n == "Api" {
+			t.Errorf("unexpected assembly entry for %q", n)
+		}
+	}
+	// Event: args typed + named.
+	events := asm.GetMessages(wire.Assembly_CustomEventData)
+	if len(events) != 1 {
+		t.Fatalf("events = %d, want Tick only", len(events))
+	}
+	ev := events[0]
+	if ev.GetString(wire.CustomEvent_Name) != "Tick" {
+		t.Errorf("event name = %q", ev.GetString(wire.CustomEvent_Name))
+	}
+	if ats := ev.GetPacked(wire.CustomEvent_ArgsType); len(ats) != 1 || ats[0] != 3 {
+		t.Errorf("Tick ArgsType = %v, want [int pin 3]", ats)
+	}
+	names := ev.Values(wire.CustomEvent_ArgsName)
+	if len(names) != 1 {
+		t.Errorf("Tick ArgsName = %v", names)
+	}
+}
+
+// TestEmitAssemblyGenerics pins derived generic registration
+// (List<int> interned entry) and the all-object collapse
+// entries (family IDs with no parts).
+func TestEmitAssemblyGenerics(t *testing.T) {
+	p := runAsmPipeline(t, nil)
+	out, bag := emitAssemblies(t, p)
+	if bag.HasErrors() {
+		t.Fatalf("assembly diags: %v", bag.Items())
+	}
+	var asm *wire.Msg
+	for _, a := range out {
+		if strings.HasSuffix(a.Path, "Types.fcc") {
+			asm = a.Msg
+		}
+	}
+	tree := asm.GetMessage(wire.Assembly_CustomTypeMap)
+	// View.Scores prop type is the interned List<int> ID.
+	scores := findProp(t, tree, "Scores")
+	scoresType, _ := scores.GetVar(wire.TypeProp_Type)
+	if scoresType == 0 || scoresType == 1 {
+		t.Fatalf("Scores type = %d, want interned List<int> ID", scoresType)
+	}
+	// Bag prop type collapsed to family 1.
+	bagProp := findProp(t, tree, "Bag")
+	if bt, _ := bagProp.GetVar(wire.TypeProp_Type); bt != dialect.AssemblyFamilyList {
+		t.Errorf("Bag type = %d, want family %d", bt, dialect.AssemblyFamilyList)
+	}
+	// Generic declarations present for both IDs.
+	var listEntry, erasedEntry *wire.Msg
+	for _, m := range tree.GetMessages(wire.TypeTree_TypeMap) {
+		if d, _ := m.GetVar(wire.UgcType_Declare); d != 16 {
+			continue
+		}
+		if id, _ := m.GetVar(wire.UgcType_ID); id == scoresType {
+			listEntry = m
+		}
+		if id, _ := m.GetVar(wire.UgcType_ID); id == dialect.AssemblyFamilyList {
+			erasedEntry = m
+		}
+	}
+	if listEntry == nil {
+		t.Fatal("List<int> generic declaration missing")
+	}
+	if gid, _ := listEntry.GetVar(wire.UgcType_GenericsID); gid != dialect.AssemblyFamilyList {
+		t.Errorf("List<int> GenericsID = %d, want family 1", gid)
+	}
+	if t0, _ := listEntry.GetVar(wire.UgcType_T0ID); t0 != 3 {
+		t.Errorf("List<int> T0ID = %d, want int pin 3", t0)
+	}
+	if erasedEntry == nil {
+		t.Fatal("erased List<object> generic declaration missing")
+	}
+	if _, ok := erasedEntry.GetVar(wire.UgcType_T0ID); ok {
+		t.Error("erased entry must carry no T0ID")
+	}
+}
+
+// TestEmitAssemblyPresence pins the header-file presence rule:
+// empty header files still emit an assembly (path only),
+// graph files emit none.
+func TestEmitAssemblyPresence(t *testing.T) {
+	empty := &ir.File{Path: "Assets/Empty.fcc", Kind: ir.HeaderFileKind}
+	graph := &ir.File{
+		Path: "Assets/G.fcg", Kind: ir.GraphFileKind,
+		Graph: &ir.Graph{Name: "G", Module: "Assets/G.fcg"},
+	}
+	out, bag := emit.EmitAssemblies([]*ir.File{empty, graph}, emit.Deps{
+		Alloc: alloc.New(uint64(dialect.IDFloor), nil),
+	})
+	if bag.HasErrors() {
+		t.Fatalf("diags: %v", bag.Items())
+	}
+	if len(out) != 1 || out[0].Path != "Assets/Empty.fcc" {
+		t.Fatalf("assemblies = %+v, want only Empty.fcc", out)
+	}
+	if got := out[0].Msg.GetString(wire.Assembly_OriginalScriptPath); got != "./Assets/Empty.fcc" {
+		t.Errorf("path field = %q", got)
+	}
+	if out[0].Msg.GetMessage(wire.Assembly_CustomTypeMap) != nil {
+		t.Error("empty header must carry no TypeTree")
+	}
+	// Without the tuple-assembly contract, tuple decls are
+	// skipped entirely (V1 gate) but the file still emits.
+	p := runAsmPipeline(t, nil)
+	edOff := &toolchain.EditorSnapshot{} // Contract zero: TupleAssembly false
+	out2, _ := emit.EmitAssemblies(p.files, emit.Deps{Alloc: p.al, Reg: p.reg, Mirror: asmMirror(), Editor: edOff})
+	var asm2 *wire.Msg
+	for _, a := range out2 {
+		if strings.HasSuffix(a.Path, "Types.fcc") {
+			asm2 = a.Msg
+		}
+	}
+	if asm2 == nil {
+		t.Fatal("Types.fcc assembly missing with contract off")
+	}
+	tree2 := asm2.GetMessage(wire.Assembly_CustomTypeMap)
+	for _, m := range tree2.GetMessages(wire.TypeTree_TypeMap) {
+		if d, _ := m.GetVar(wire.UgcType_Declare); d == 64 {
+			t.Error("tuple declared despite TupleAssembly off")
+		}
+	}
+}

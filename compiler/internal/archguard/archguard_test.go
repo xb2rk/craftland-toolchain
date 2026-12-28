@@ -456,6 +456,8 @@ var fieldRatchet = map[string]int{
 	"sema.PropertyRefPayload":   3,
 	"sema.VectorAxisRefPayload": 2,
 	"dialect.opcodeRow":         5,
+	"emit.EmittedAssembly":      2,
+	"emit.EmittedGraph":         2,
 }
 
 // TestStructFieldRatchet enforces fieldRatchet for the listed
@@ -478,6 +480,8 @@ func TestStructFieldRatchet(t *testing.T) {
 		"alloc":     "alloc",
 		"ir":        "ir",
 		"sema":      "sema",
+		"lower":     "lower",
+		"emit":      "emit",
 	}
 	fset := token.NewFileSet()
 	found := map[string]int{}
