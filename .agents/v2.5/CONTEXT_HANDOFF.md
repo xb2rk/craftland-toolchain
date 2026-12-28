@@ -159,6 +159,15 @@ Chính sách (đã chốt ở DESIGN §8):
   emit corpus 6 project 0 unsupported. Loader enum-items đã fail-loud
   + có test khoá. Plan: `.opencode/plan/increment-6-emit.md`; quy tắc
   parity đầy đủ trong engram topic `architecture/compiler-v3-parity-rules`.
+- ✅ Audit cleanup inc1–6 (2 commit): inventory bằng số đo trong engram
+  `architecture/compiler-v3-audit-cleanup`; đợt 1 dedupe (testkit chung,
+  một DomainType renderer, một enum-decode ở emit, IsString về ir) + tách
+  file theo trách nhiệm (check_member/lower expr+header/emit
+  member+assign+storage); đợt 2 stage hoá precedence của checkMember và
+  storageTypeIDOK với fixture khoá từng stage. Cổng sau cả hai đợt:
+  vet sạch, full test xanh, corpus LethalRun+fish-it xanh, parity
+  LethalRun vẫn 115/115. Tách Ref/HeaderDecl payload hoãn có chủ đích
+  (ratchet khoá, churn > lợi ích ở thời điểm này).
 - Tiếp theo: increment 7 (assembly/manifest/validate/session bundle;
   vật hoá bộ file như stock: tên blob, ScriptManifest, validate).
 - Không sửa v2.5 nữa trừ khi người dùng đổi hướng tường minh.
