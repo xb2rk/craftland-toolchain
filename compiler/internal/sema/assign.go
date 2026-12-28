@@ -215,30 +215,25 @@ func sameFuncSignature(a, b *FuncTypePayload) bool {
 }
 
 // strictIDPair is the V1 strictIDPair matrix over scalar
-// carriers, keyed by dialect pin so the numbers live in exactly
-// one place (dialect carrier table).
+// carriers. The rules are semantic (between types), so they
+// switch on the dialect carrier identity — never on mirror pin
+// numbers, which belong to dialect alone.
 func strictIDPair(want, actual TypeHandle, inContainer bool) bool {
 	wp, wok := want.Payload.(*ScalarTypePayload)
 	ap, aok := actual.Payload.(*ScalarTypePayload)
 	if !wok || !aok || want.Class != TypeScalar || actual.Class != TypeScalar {
 		return false
 	}
-	wantRow, wok := dialect.CarrierOf(wp.Carrier)
-	actualRow, aok := dialect.CarrierOf(ap.Carrier)
-	if !wok || !aok || !wantRow.HasPin || !actualRow.HasPin {
-		return false
-	}
-	switch wantRow.Pin {
-	case 69: // BigFloat
-		return !inContainer && (actualRow.Pin == 3 || actualRow.Pin == 108 || actualRow.Pin == 4)
-	case 4: // float
-		return actualRow.Pin == 3
-	case 108: // int64
-		return actualRow.Pin == 3
-	case 3: // int
-		return actualRow.Pin == 1027 // Type
-	case 286: // ScriptID
-		return actualRow.Pin == 287 // StaticScriptID
+	switch wp.Carrier {
+	case dialect.BuiltinBigFloat:
+		return !inContainer && (ap.Carrier == dialect.BuiltinInt ||
+			ap.Carrier == dialect.BuiltinInt64 || ap.Carrier == dialect.BuiltinFloat)
+	case dialect.BuiltinFloat, dialect.BuiltinInt64:
+		return ap.Carrier == dialect.BuiltinInt
+	case dialect.BuiltinInt:
+		return ap.Carrier == dialect.BuiltinTypeType
+	case dialect.BuiltinScriptID:
+		return ap.Carrier == dialect.BuiltinStaticScriptID
 	}
 	return false
 }
