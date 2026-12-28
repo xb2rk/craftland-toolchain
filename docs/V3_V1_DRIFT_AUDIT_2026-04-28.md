@@ -874,3 +874,22 @@ This section records concrete V1 functions/behaviors read after the initial repo
 ### 15.19 V1 bind/opcodes.go (L1-L44)
 - Pinned OB56 FuncCaller opcode constants and return sentinels (`RetVoid`, `RetSub`).
 - **V3 mapping:** V3 wire/emit uses constants/helpers but full opcode parity audit not completed.
+
+### 15.20 V1 bind/tuple_fields.go (L1-L119)
+- Resolves tuple field reads by declaration slot (List ABI index).
+- Binds tuple literals: expected/type-name resolution, override map, duplicate/unknown field rejection, default binding via `BindTupleDefault` with recursion guard.
+- **V3 mapping:** V3 parser/sema/emit handle unnamed tuple literals partially; V3 lacks V1-equivalent tuple declaration default recursion guard and full tuple field read/write parity audit.
+
+### 15.21 V1 bind/tuple_assembly.go (L1-L12)
+- `AllObjectTypes` helper for generic/type-shape checks.
+- **V3 mapping:** V3 has no equivalent explicit helper audited.
+
+### 15.22 V1 bind/source_types.go (L1-L382)
+- Central assignability/type identity logic: `assignmentCompatible*`, strict ID-pair rules (BigFloat/float/int64/int/Type/ScriptID special cases), nullable declarations, declaration assignability/nominal/collection/function signature identity, builtin enum/type ID matching.
+- `bindFunctionValue` resolves graph function values with overload disambiguation by expected function type.
+- **V3 mapping:** V3 sema `typemodel_assign.go`/call checks implement some rules but not proven equivalent to this matrix (major P1-A/P0 risk).
+
+### 15.23 V1 bind/enums.go (L1-L160)
+- Enum type/storage/base resolution across project/editor/builtin.
+- `bindEnum` validates visibility, decoded values, duplicate member protection, element-enum witness binding, and records enum facts.
+- **V3 mapping:** V3 sema/lower/emit handle enums differently; P0-C element-enum fact path is partial and not V1 fact-table equivalent.
