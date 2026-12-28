@@ -507,4 +507,15 @@ func TestClassifyAndSameType(t *testing.T) {
 	if gen1.ZeroIsNil() != true {
 		t.Fatalf("List zero must be nil")
 	}
+	// Spelling is not identity: a named type without a symbol must
+	// never compare equal to a resolved one (vector-literal heads
+	// attach their symbol via classify at construction instead).
+	resolved := ix.Classify(fid, ast.DomainType{Type: ast.TypeRef{Name: "E"}})
+	unresolved := TypeInfo{Class: ClassNamed, Name: "E"}
+	if resolved.Symbol == nil {
+		t.Fatalf("enum E must resolve to a symbol: %+v", resolved)
+	}
+	if SameType(resolved, unresolved) || SameType(unresolved, resolved) {
+		t.Fatalf("unresolved spelling must not equal resolved identity")
+	}
 }

@@ -136,7 +136,14 @@ func (c *checker) checkExprInner(e ast.Expr) TypeInfo {
 			c.checkExpr(el)
 		}
 		// Grammar boundary: the written head spelling resolves to its
-		// typed builtin identity once, here at construction.
+		// typed builtin identity once, here at construction. Going
+		// through classify attaches the registry symbol, so SameType
+		// compares identity instead of falling back to spelling. In
+		// hermetic generations without a mirror the registry cannot
+		// resolve the head; keep the dialect-tagged construction.
+		if t := c.classify(ast.DomainType{Type: ast.TypeRef{Name: v.Head}}); t.Symbol != nil {
+			return t
+		}
 		bt, _ := dialect.BuiltinByName(v.Head)
 		return TypeInfo{Class: ClassNamed, Name: v.Head, Builtin: bt}
 	case *ast.ListLitExpr:

@@ -181,6 +181,17 @@ Chính sách (đã chốt ở DESIGN §8):
   0 diag (LethalRun 115, plantsvspet 117, DigAPet 256, StealAPet 295,
   PVZFCC 321, fish-it 502); parity **115/115 LethalRun + 117/117
   plantsvspet** canonical-equal với stock.
+- ✅ Bổ sung sau audit đợt 3: `EditorFingerprintParts` parse typed struct
+  (hash byte-identical với bản stringly trên fixture + file thật PVZFCC,
+  khoá bằng `TestEditorFingerprintGoldenFixture`); bỏ spelling fallback
+  trong `SameType` — gốc là vector-literal head ở `check_expr.go` dựng
+  TypeInfo mất Symbol, nay đi qua `classify` (hermetic không mirror vẫn
+  giữ đường dựng theo dialect). Cổng: sema corpus 6/6 project 0 diag,
+  parity LethalRun 115/115 + plantsvspet 117/117. **Cố tình để tới Inc 7 /
+  stock probe**: siết `desc=nil` ở `toolchain.NewGeneration`, P5.0.6
+  (generic postfix chưa resolve nuốt im lặng), `!` chặt hơn V1 (D-3
+  remainder), D-6 (ứng viên đầu thay vì ambiguous), stage 12 unknown
+  trong `checkMember`.
 - Tiếp theo: increment 7 (assembly/manifest/validate/session bundle;
   vật hoá bộ file như stock: tên blob, ScriptManifest, validate).
 - Không sửa v2.5 nữa trừ khi người dùng đổi hướng tường minh.

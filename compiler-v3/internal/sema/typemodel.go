@@ -386,8 +386,8 @@ func SameType(a, b TypeInfo) bool {
 				a.Symbol.WireID != 0 && a.Symbol.WireID == b.Symbol.WireID
 		}
 		// One side unresolved (e.g. composite head Vector3{...}):
-		// fall back to spelling equality.
-		return a.Name != "" && a.Name == b.Name
+		// no identity either way - spelling equality is NOT identity.
+		return false
 	case ClassGeneric:
 		if a.Family != b.Family || len(a.Args) != len(b.Args) {
 			return false
