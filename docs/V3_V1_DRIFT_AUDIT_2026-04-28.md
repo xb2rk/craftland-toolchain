@@ -688,10 +688,73 @@ Legend: `READ` = read in this pass (whole file or substantial slices), `PARTIAL`
 ### 11.4 What is still missing for "đủ chi tiết / đủ inventory"
 
 To claim full inventory+drift audit, still need:
-- Per-file line-by-line read notes for all V3 source/test files listed above (especially `lower/header.go`, `parity/*`, all `emit/*_test.go`, `validate/validate_test.go`, sema/parser/lexer tests).
-- Per-feature parity matrix mapped to V1 files/functions (not only stage summary): events, graph vars, params, locals, control flow, calls (local/project/builtin/indirect/start/wait), operators, tuple/struct/map/list literals, property read/write replication, enum/element enums, aliases, component/tuple decls, manifest rows, validator rules.
-- V1 bind deep audit for files not read (body_ir/control/collection_ir/operators/type_model/binding_types/bindings/project_calls/vector_expr/tuple_* etc.).
-- Test evidence matrix: which test covers which parity case, and actual run output (currently blocked by no-shell constraint).
-- Corpus/real-project parity status table (not runnable now under no-shell constraint). 
+- Per-file line-by-line read notes for all V3 source/test files listed above (especially remaining test files not opened).
+- V1 bind deep audit for files not read (`body_ir/control/collection_ir/operators/type_model/binding_types/bindings/project_calls/vector_expr/tuple_*` etc.) with line-level mapping.
+- Executed test evidence (`go test ./compiler-v3/... -count=1`, `go vet ./compiler-v3/...`) and corpus/real-project parity output. **Blocked by user no-shell constraint (git-only exception).**
 
-So current report is **detailed core audit + full file inventory appendix**, but **not a complete line-by-line 100% audit of every V3+V1 file yet**.
+## 12) Feature parity matrix (explicit status)
+
+Status legend:
+- `OK` = implemented and locally reasoned matching V1 shape in audited code.
+- `PARTIAL` = some path fixed/implemented but not V1-complete.
+- `MISSING/DRIFT` = known mismatch or not modeled.
+- `UNKNOWN` = not audited enough to claim.
+
+| Feature / behavior | V1 anchor (read) | V3 location | Status | Evidence / drift |
+|---|---|---|---|---|
+| Input snapshot single-read | V1 loader flow (not fully re-read) | `source/snapshot.go` L15-L83 | OK | V3 reads once, immutable files, rejects duplicate path. |
+| Graph ID from display path | V1 `bind/graphfile.go`/emit path rules | `assembly/deps.go` `GraphID` L305-L333; `session.go` L223-L275 | PARTIAL | Same hash concept; V3 `graphDisplayPath` always prefixes `./Assets/<clean>` (session.go) while V1 `displayPath` only prefixes when already `Assets/...`. Canonicalization not fully proven identical. |
+| `.fcg` graph emission (vars/funcs/rules/listeners) | V1 `bind/graphfile.go` + `bind/emit_lower.go` | `emit/graph.go`, `emit/stmt.go`, `emit/expr.go`, `emit/call.go` | PARTIAL | Structure present; full opcode/field parity not line-mapped against V1 bind lower. |
+| `.fccb` assembly emission | V1 `emit/assembly.go` L68-L284 | `emit/assembly.go` L47-L260 | DRIFT | V3 emits minimal decls only; missing event args, component bases/defaults/readonly/attrs full parity, tuple decls, alias full shape, type/funcpoint V1 behavior, derived/type operand tracking. |
+| Event decl in header `.fcc` => `.fccb` + manifest dep (case 3) | V1 emit/files+dependency | `session.go` (emit assemblies/displayBySource/script dep supplement) | PARTIAL | Symptom fixed (runnable test added in prior pass), but dep ownership model still heuristic, not V1 index/facts. |
+| ScriptDepend row computation | V1 `emit/dependency.go` `buildDependencyIndex`+`graphRow` L58-L318 | `session.go` L533-L930, `assembly/deps.go` L21-L205 | DRIFT (P0-A) | V3 uses name/stem/ID scans (`collect*ScriptDeps`, `CollectGraphDeps`, `collectRefDepSupplement`); V1 uses assembly index + facts + role-aware wire walk + owner validation. |
+| Literal int64 misclassified as event/component dep | V1 role-aware row build | `assembly/deps.go` L83-L110 | PARTIAL | Guard for `VarValueFieldInt64Value` added; still role-unaware overall. |
+| Property/enum/component/event ownership validation | V1 `dependency.go` mergeProp/mergeEvent/mergeComponent/mergeEnum | V3 none equivalent | MISSING/DRIFT | No owner-script resolution by ID; no missing-owner validation. |
+| Element enum value IDs in manifest | V1 facts.Elements + graphRow | `sema/member_refs.go` L14-L120, `session.go` manifest build | PARTIAL (P0-C) | Recorded in sema and forwarded; not full V1 facts/index model; parity conditions unproven. |
+| Tuple unnamed literal `{Field=...}` | V1 parser/bind/value path | `parser/parser_expr.go` ~L360-L430, `sema/check_lit.go` L430-L520, `emit/expr.go` L384-L442 | PARTIAL (P1-A) | Contextual binding/default fill works for covered cases; full matrix unproven. |
+| Tuple decl assembly/layout/defaults | V1 `emit/tuple.go` L22-L225 | `emit/assembly.go` component/tuple handling minimal | DRIFT | V3 lacks V1 tuple assembly field/default/layout/derived emission. |
+| Platform check event listener | V1 `bind/listeners.go` L10-L37 | `sema/check.go` L235-L281 | PARTIAL | Present for listener symbol lookup. |
+| Platform check call symbol | V1 `bind/binding_calls.go` L184, replication/builtin paths | `sema/check_call.go` L66-L90 + `sema/check.go` L282-L309 | PARTIAL | Only selected resolved-symbol calls. |
+| Platform check property/builtin/editor/replication/API | V1 `bind/builtin_bind.go`, `bind/replication.go`, graph bind | not found as equivalent | MISSING/DRIFT (P1-B) | No full V1 coverage. |
+| Manifest validation depth | V1 `validate/validate.go` L105-L564 | `validate/validate.go` L26-L359 | DRIFT (P1-C) | V3 structural-only; V1 semantic (ID existence, owner/prop, signatures, call roles, links). |
+| Graph cross-link validation | V1 `emit/links.go` L20-L73 | V3 no equivalent in session/validate | MISSING/DRIFT | V3 does not validate linked graph target/member/script-edge like V1. |
+| ForceExport validation | V1 `validate/validate.go` | V3 checks key exists only | PARTIAL/DRIFT | No deep validation of force-export semantics. |
+| Bundle write safety | V1 simple write path (`emit/files.go`) | `assembly/bundle.go` L95-L173 | OK / V3 better | Atomic staged write + unique backup; safer than V1 fixed .old replacement. |
+| Duplicate output names | V1 no explicit same guard shown | `assembly/bundle.go` L44-L76 | OK / V3 better | Rejects duplicate normalized output names. |
+| Duplicate input path roots | V1 loader behavior varies | `source/snapshot.go` L52-L76 | OK | Fails loud. |
+| JSON export / metadata | V1 emit/bundle support | `assembly/json_export.go`, `assembly/metadata.go` | PARTIAL | Present; parity not audited deeply. |
+| Parity comparator | V1 used oracle/stock compare differently | `parity/parity.go` L1-L524 | V3-specific tool | Canonicalizes IDs/order; graph top-level collections order-insensitive only (L406-L416). Useful but not a substitute for stock parity run evidence. |
+| Parser/lexer feature coverage | V1 syntax/parser | frontend parser/lexer files | PARTIAL | Core read; tests not audited. |
+| Type system / assignability | V1 bind type model | `sema/typemodel*.go`, `member_types.go` | PARTIAL | Typed model exists; full parity unproven. |
+| Lowering control flow/calls/anon/returns | V1 bind/body_ir/control/graphfile | `lower/*.go` | PARTIAL | Implemented; not line-mapped to V1 bind lowering. |
+| IR model | V1 ir + bind coupling | `ir/ir.go` | OK (design) | Typed and separated. |
+| Toolchain/editor/mirror load | V1 loader/editor | `toolchain/*.go` | PARTIAL | Solid structure; parity of lookup/ID surfaces not fully proven. |
+| Tests blocking P0/P1 claims | V1 corpus/oracle tests | `session_test.go` + package tests | PARTIAL | Some runnable guards added earlier; no fresh command output in this pass (shell forbidden). |
+
+## 13) Test audit status (no-run, read-only)
+
+### Confirmed existing relevant tests (by name/location)
+- `compiler-v3/internal/session/session_test.go`: includes local guards for case 3 event-decl deps, tuple contextual, element-enum manifest end-to-end (from prior pass context) and older env-gated S002 tests with hardcoded editor path (risk pattern; not to copy).
+- `compiler-v3/internal/assembly/deps_test.go`: dep scan tests (needs role/fact false-positive expansion).
+- `compiler-v3/internal/assembly/bundle_test.go`: bundle/materialize/write behavior.
+- `compiler-v3/internal/assembly/manifest_test.go`: manifest shape.
+- `compiler-v3/internal/validate/validate_test.go`: exists but **not audited** in this pass.
+- `compiler-v3/internal/emit/emit_test.go`, `emit_corpus_test.go`, `emit/parity_test.go`: exist but **not audited**.
+- `compiler-v3/internal/parity/parity_test.go`: exists but **not audited**.
+- `compiler-v3/internal/sema/*_test.go`: many exist but **not audited**.
+
+### What is missing (test gaps for claimed P0/P1 parity)
+- P0-A: graph-row/index tests proving ScriptDepend comes from owner IDs/roles, not raw int64 scans; false-positive tests for int literal/event/component collisions.
+- P0-B: assembly field-level tests for event args, component bases/defaults/readonly, tuple decl, alias forms, type/funcpoint cases.
+- P1-A: tuple matrix (call arg, return, nested, var init, field default/init, bad missing/extra/duplicate/unknown cases).
+- P1-B: platform matrix (server->client, client->server, builtin, property replication, event listen, allowed same-platform) with expected V1 diag code.
+- P1-C: validator rejects unknown IDs, bad owner/prop mapping, bad graph links, bad event refs, malformed force export.
+- Full command evidence not available now: `go test ./compiler-v3/... -count=1`, `go vet ./compiler-v3/...` (shell forbidden except git).
+
+## 14) Final honest status
+
+- **Inventory đủ danh sách file:** có (Section 11).  
+- **Audit line-by-line 100% mọi file:** chưa.  
+- **Feature matrix chi tiết:** có bản matrix tường minh (Section 12) nhưng nhiều ô vẫn `PARTIAL/UNKNOWN/DRIFT` vì chưa đọc hết V1 bind + chưa có test/run evidence.  
+- **P0/P1 đủ chưa:** chưa. Đặc biệt P0-A/P0-B/P1-C còn drift kiến trúc.  
+- **Bị chặn bởi constraint:** không chạy được test/vet/corpus/real-project vì shell bị cấm (chỉ git được phép).
