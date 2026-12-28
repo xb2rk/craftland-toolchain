@@ -275,6 +275,99 @@ func TestGenerationDigestSplit(t *testing.T) {
 	}
 }
 
+// TestMirrorRejectsUnnamedEntries pins fail-closed parsing for
+// mirror entries without names (V1 loader semantics): an unnamed
+// component/enum/API/event is a hard error, never a skipped row.
+func TestMirrorRejectsUnnamedEntries(t *testing.T) {
+	cases := map[string]string{
+		"component": `{"FileSpaces":[{"Path":"A.fcc","Symbol":{"Components":[{"ID":1,"Props":[]}]}}]}`,
+		"enum":      `{"FileSpaces":[{"Path":"A.fcc","Symbol":{"Enums":[{"ID":1,"Items":[]}]}}]}`,
+		"api":       `{"FileSpaces":[{"Path":"A.fcc","Symbol":{"APIs":[{"ID":1}]}}]}`,
+		"event":     `{"FileSpaces":[{"Path":"A.fcc","Symbol":{"Events":[{"ID":1}]}}]}`,
+	}
+	for name, doc := range cases {
+		t.Run(name, func(t *testing.T) {
+			if _, err := toolchain.ParseMirror([]byte(doc)); err == nil {
+				t.Fatal("unnamed entry must fail closed")
+			}
+		})
+	}
+}
+
+// TestMirrorAmbiguousAPIDropped: the same API name declared twice
+// in one file with different IDs is dropped from the per-file
+// table (V1 loader semantics), while agreeing duplicates keep
+// their ID.
+func TestMirrorAmbiguousAPIDropped(t *testing.T) {
+	doc := `{"FileSpaces":[{"Path":"A.fcc","Symbol":{"APIs":[{"ID":1,"Name":"Clash"},{"ID":2,"Name":"Clash"},{"ID":3,"Name":"Fine"},{"ID":3,"Name":"Fine"}]}}]}`
+	m, err := toolchain.ParseMirror([]byte(doc))
+	if err != nil {
+		t.Fatal(err)
+	}
+	apis := m.APIsByFile["A.fcc"]
+	if _, present := apis["Clash"]; present {
+		t.Fatal("ambiguous API must be dropped from the per-file table")
+	}
+	if apis["Fine"] != 3 {
+		t.Fatalf("agreeing duplicate API = %d, want 3", apis["Fine"])
+	}
+}
+
+// TestEditorSnapshotNegativeEnumItems: negative-ID (local) editor
+// enums carry JSON values that stay lookup-able by member name.
+func TestEditorSnapshotNegativeEnumItems(t *testing.T) {
+	e, err := toolchain.ParseEditorSnapshot(fixtureBytes(t, "editor.json"), toolchain.DefaultEditorContract())
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, ok := e.EnumMemberValue("Local", "A")
+	if !ok || v.IsString || v.Integer != 3 {
+		t.Fatalf("Local.A = %+v,%v, want integer 3", v, ok)
+	}
+}
+
+// TestEditorSnapshotRejectsBadPrefix: the namespace prefix must
+// base64-decode to a non-empty multiple of 3 bytes (the editor's
+// registration-ID block size); anything else fails closed.
+func TestEditorSnapshotRejectsBadPrefix(t *testing.T) {
+	cases := map[string]string{
+		"two bytes":   `{"NameSpace":{"Name":"QUI=","UIDSeed":1},"FileSpaces":[]}`,
+		"empty":       `{"NameSpace":{"Name":"","UIDSeed":1},"FileSpaces":[]}`,
+		"not base64":  `{"NameSpace":{"Name":"!!nope!!","UIDSeed":1},"FileSpaces":[]}`,
+		"missing uid": `{"NameSpace":{"Name":"QUJD"},"FileSpaces":[]}`,
+	}
+	for name, doc := range cases {
+		t.Run(name, func(t *testing.T) {
+			if _, err := toolchain.ParseEditorSnapshot([]byte(doc), toolchain.DefaultEditorContract()); err == nil {
+				t.Fatal("must fail closed")
+			}
+		})
+	}
+}
+
+// TestEditorFingerprintGolden pins the exact stable/generation
+// hashes of the committed editor.json fixture. The stable half
+// is a cache-identity input: changing the projection shape must
+// update these goldens deliberately in the same commit, never
+// pass silently (relative-stability tests alone cannot catch a
+// shape change).
+func TestEditorFingerprintGolden(t *testing.T) {
+	stable, generation, err := toolchain.EditorFingerprintParts(fixtureBytes(t, "editor.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const (
+		wantStable     = "stable:e448149553456ca2c476477008673c5158ef12cd1f9524492cf97e30df789cd0"
+		wantGeneration = "generation:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+	)
+	if stable != wantStable {
+		t.Fatalf("stable fingerprint drifted:\n got %s", stable)
+	}
+	if generation != wantGeneration {
+		t.Fatalf("generation token drifted:\n got %s", generation)
+	}
+}
+
 // TestRealStockMirror is the Phase 1 exit gate against the real
 // OB56 release on this machine: parse the stock
 // BuiltinSymbol.json and prove every dialect pin matches.

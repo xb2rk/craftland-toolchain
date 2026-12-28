@@ -495,3 +495,42 @@ func TestImportDAGAllowlist(t *testing.T) {
 		}
 	}
 }
+
+// forbiddenCoreImports are process/network machinery a core
+// package must never pull in: IO enters only through io/fs seams
+// (source/toolchain), and process control belongs to session and
+// the wrapper layer. Ported from V3's TestCorePurity list.
+var forbiddenCoreImports = []string{"os/exec", "net", "net/http", "plugin"}
+
+// TestCorePurity enforces forbiddenCoreImports for every package
+// registered in the DAG allowlist (the current core set). Test
+// files are exempt: they may use os to locate fixtures.
+func TestCorePurity(t *testing.T) {
+	root := compilerRoot(t)
+	fset := token.NewFileSet()
+	for dirName := range internalImportAllowlist {
+		dir := filepath.Join(root, "internal", filepath.FromSlash(dirName))
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			t.Fatalf("allowlisted package %s missing: %v", dirName, err)
+		}
+		for _, e := range entries {
+			if e.IsDir() || !strings.HasSuffix(e.Name(), ".go") || strings.HasSuffix(e.Name(), "_test.go") {
+				continue
+			}
+			path := filepath.Join(dir, e.Name())
+			f, err := parser.ParseFile(fset, path, nil, parser.ImportsOnly)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, imp := range f.Imports {
+				p := strings.Trim(imp.Path.Value, `"`)
+				for _, bad := range forbiddenCoreImports {
+					if p == bad {
+						t.Errorf("%s: core package %q imports forbidden %q (IO via io/fs seams only; process/network machinery belongs to session/wrappers)", path, dirName, bad)
+					}
+				}
+			}
+		}
+	}
+}

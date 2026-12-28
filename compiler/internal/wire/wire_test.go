@@ -91,6 +91,22 @@ func TestRawFieldsPreserveOrder(t *testing.T) {
 	if got := wire.ParseFields([]byte{0x0a, 0x05, 'x'}); len(got) != 0 {
 		t.Fatalf("truncated length payload: got %d fields, want 0", len(got))
 	}
+	// Valid field followed by a truncated length-delimited tail:
+	// the prefix survives intact.
+	prefix := []byte{0x08, 0x96, 0x01, 0x0a, 0x05, 'x'}
+	if got := wire.ParseFields(prefix); len(got) != 1 || got[0].Num != 1 || got[0].Var != 150 {
+		t.Fatalf("malformed tail: got %+v, want [field 1 varint 150]", got)
+	}
+	// Unknown wire type (6) terminates parsing at the prefix.
+	badWire := []byte{0x08, 0x01, 0x0e, 0x00}
+	if got := wire.ParseFields(badWire); len(got) != 1 || got[0].Var != 1 {
+		t.Fatalf("bad wire type: got %+v, want [field 1 varint 1]", got)
+	}
+	// Truncated fixed32 tail likewise keeps the prefix only.
+	truncFixed := []byte{0x08, 0x01, 0x0d, 0x00, 0x00}
+	if got := wire.ParseFields(truncFixed); len(got) != 1 {
+		t.Fatalf("truncated fixed: got %+v, want 1 field", got)
+	}
 }
 
 func TestVarValueConstructors(t *testing.T) {
