@@ -129,6 +129,13 @@ func (r *Registry) resolveGenericType(from Module, dt ast.DomainType) (TypeHandl
 		for _, a := range args {
 			h, ok := r.ResolveType(from, a)
 			if !ok {
+				// entity<Graph>: graph names are not value
+				// types (named attempts exclude KindGraph),
+				// but they are valid entity arguments (V1
+				// typid graphImport branch).
+				h, ok = r.resolveGraphTypeArg(from, a)
+			}
+			if !ok {
 				return TypeHandle{}, false
 			}
 			hs = append(hs, h)

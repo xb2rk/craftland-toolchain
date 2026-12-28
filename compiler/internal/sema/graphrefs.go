@@ -106,6 +106,27 @@ func (r *Registry) graphNamed(mod Module, name string, instance bool) (SymbolID,
 	return SymbolID{}, false
 }
 
+// resolveGraphTypeArg resolves a graph name in entity-argument
+// position (entity<Graph>, postfix e<Graph>): the graph in the
+// same module, or through an import alias to a project .fcg —
+// instance tried before static (V1 typid.go entityInnerSource
+// graphImport loop). The alias need not equal the graph name.
+func (r *Registry) resolveGraphTypeArg(from Module, dt ast.DomainType) (TypeHandle, bool) {
+	if dt.Qualifier != "" || dt.Type.Kind != ast.TypeNamed {
+		return TypeHandle{}, false
+	}
+	name := dt.Type.Name
+	for _, instance := range []bool{true, false} {
+		if gid, ok := r.graphNamed(from, name, instance); ok {
+			return NamedType(gid), true
+		}
+		if tgt, ok := r.ResolveGraphImport(from, "", name, instance, false); ok {
+			return NamedType(tgt.Graph), true
+		}
+	}
+	return TypeHandle{}, false
+}
+
 // ResolveGraphRef resolves a bare graph name as a value
 // (V1 bindGraphRef): instance graphs type as ScriptID, static
 // graphs as StaticScriptID; instance is tried first.

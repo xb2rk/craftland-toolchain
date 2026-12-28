@@ -92,7 +92,7 @@ func (c *checker) ruleMemberImportAlias(v *ast.MemberExpr) (TypeHandle, bool) {
 			continue
 		}
 		c.recordGraphHead(id, tgt)
-		if ft, ok2 := c.reg.GraphFieldType(tgt, v.Name); ok2 {
+		if ft, ok2 := c.graphFieldType(tgt, v.Name); ok2 {
 			c.record(v, Resolved{Ref: NewGraphFieldRef(tgt.Graph, v.Name, false), HasRef: true, Type: ft, HasType: true})
 			return ft, true
 		}
@@ -308,7 +308,7 @@ func (c *checker) ruleMemberTypeHead(v *ast.MemberExpr) (TypeHandle, bool) {
 			tgt.Static = d.Static
 		}
 		c.recordRefType(id, h)
-		if ft, ok2 := c.reg.GraphFieldType(tgt, v.Name); ok2 {
+		if ft, ok2 := c.graphFieldType(tgt, v.Name); ok2 {
 			c.record(v, Resolved{Ref: NewGraphFieldRef(target, v.Name, false), HasRef: true, Type: ft, HasType: true})
 			return ft, true
 		}
@@ -385,7 +385,7 @@ func (c *checker) memberOfNamed(v *ast.MemberExpr, target SymbolID, receiver ast
 		if d, ok := c.reg.declOf(target).(*ast.GraphDecl); ok {
 			tgt.Static = d.Static
 		}
-		if ft, ok := c.reg.GraphFieldType(tgt, v.Name); ok {
+		if ft, ok := c.graphFieldType(tgt, v.Name); ok {
 			c.record(v, Resolved{Ref: NewGraphFieldRef(target, v.Name, false), HasRef: true, Type: ft, HasType: true})
 			return ft, true
 		}

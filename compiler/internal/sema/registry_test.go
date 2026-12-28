@@ -550,6 +550,97 @@ graph G {
 	}
 }
 
+// TestEntityGraphAliasArg pins V1 graphImport in type
+// position: entity<Alias> / postfix e<Alias> where Alias is
+// an import alias whose graph name differs from the alias
+// (census shape: import "../UI/Server_HudManager.fcg" as
+// HudManager; player<HudManager>.Ping()). The graph resolves
+// through the alias to its module, instance tried before
+// static (V1 typid entityInnerSource loop).
+func TestEntityGraphAliasArg(t *testing.T) {
+	bag := &contract.Bag{}
+	parse := func(id int, path, src string) *ast.File {
+		f := parser.ParseFile(source.File{ID: contract.FileID(id), Path: path, Bytes: []byte(src)}, bag)
+		if f == nil {
+			t.Fatalf("parse %s failed", path)
+		}
+		return f
+	}
+	other := parse(1, "Assets/Server_HudManager.fcg", `
+graph HudImpl {
+  func Ping() int {
+    return 1
+  }
+}
+`)
+	main := parse(2, "Assets/Main.fcg", `
+import "./Server_HudManager.fcg" as HudManager
+
+graph Main {
+  func Run(p entity, q entity<HudManager>) int {
+    var a int = p<HudManager>.Ping()
+    var b int = q<HudManager>.Ping()
+    return a + b
+  }
+}
+`)
+	if bag.HasErrors() {
+		t.Fatalf("parse diags: %v", bag.Items())
+	}
+	files := []*ast.File{other, main}
+	reg := sema.Build(files, nil, nil)
+	res := sema.CheckProgram(reg, files, nil, sema.PlatformGate{})
+	if res.Diags.HasErrors() {
+		t.Fatalf("entity<graph-alias> check diags: %v", res.Diags.Items())
+	}
+}
+
+// TestCrossGraphUntypedField pins initializer inference for
+// cross-graph field reads (census fish-it shape: static graph
+// Config { Bait = Map<int, BaitTuple>{}; } read as
+// Config.Bait elsewhere). Own-graph fields already infer in
+// checkFieldDecl; other-graph fields must infer on demand
+// through the checker regardless of file check order.
+func TestCrossGraphUntypedField(t *testing.T) {
+	bag := &contract.Bag{}
+	parse := func(id int, path, src string) *ast.File {
+		f := parser.ParseFile(source.File{ID: contract.FileID(id), Path: path, Bytes: []byte(src)}, bag)
+		if f == nil {
+			t.Fatalf("parse %s failed", path)
+		}
+		return f
+	}
+	// Caller sorts before the config file: on-demand inference
+	// must not depend on check order.
+	caller := parse(1, "Assets/ACaller.fcg", `
+import "./ZConfig.fcg" as Config
+
+graph Caller {
+  func Total(k int) int {
+    var m = Config.Bait
+    var n int = Config.Count
+    var s string = m[k]
+    return n + k + (s as int)
+  }
+}
+`)
+	config := parse(2, "Assets/ZConfig.fcg", `
+static graph Config {
+  Bait = Map<int, string>{}
+  Count = 3
+}
+`)
+	if bag.HasErrors() {
+		t.Fatalf("parse diags: %v", bag.Items())
+	}
+	files := []*ast.File{caller, config}
+	reg := sema.Build(files, nil, nil)
+	res := sema.CheckProgram(reg, files, nil, sema.PlatformGate{})
+	if res.Diags.HasErrors() {
+		t.Fatalf("cross-graph untyped field diags: %v", res.Diags.Items())
+	}
+}
+
 func TestRegistryDeclareGraphMembers(t *testing.T) {
 	f := &ast.File{Path: "Ext.fcc", HeaderDecls: []ast.Decl{
 		&ast.DeclareGraphDecl{Name: "Ext", Body: []ast.DeclareMember{

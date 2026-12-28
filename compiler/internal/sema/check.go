@@ -109,6 +109,12 @@ type fieldInfo struct {
 	hasType bool
 }
 
+// fieldKey identifies one cross-graph field inference.
+type fieldKey struct {
+	graph SymbolID
+	name  string
+}
+
 type retCtx struct {
 	result    TypeHandle
 	hasResult bool
@@ -137,6 +143,10 @@ type checker struct {
 	// them into the current scope before the body is checked.
 	outputs  *OutputBuffer
 	deferOut int
+	// Cross-graph field inference memo (fields written without
+	// a type in graphs not yet checked): see graphFieldType.
+	inferredFields  map[fieldKey]fieldInfo
+	inferringFields map[fieldKey]bool
 }
 
 // CheckProgram walks already-parsed files once and records a
@@ -155,7 +165,7 @@ func CheckProgram(reg *Registry, files []*ast.File, ed *toolchain.EditorSnapshot
 		Elements:    NewElementEnumRecorder(),
 		TypesBySpan: map[contract.Span]TypeHandle{},
 	}
-	c := &checker{reg: reg, ed: ed, gate: gate, rec: res.Elements, res: &res, bag: res.Diags, loops: &LoopState{}, outputs: NewOutputBuffer()}
+	c := &checker{reg: reg, ed: ed, gate: gate, rec: res.Elements, res: &res, bag: res.Diags, loops: &LoopState{}, outputs: NewOutputBuffer(), inferredFields: map[fieldKey]fieldInfo{}, inferringFields: map[fieldKey]bool{}}
 	for _, f := range files {
 		if f == nil {
 			continue
@@ -294,6 +304,61 @@ func (c *checker) checkGraph(g *ast.GraphDecl) {
 			c.diag(RuleSemaUnhandled, d.Span(), "unhandled graph member %T", d)
 		}
 	}
+}
+
+// graphFieldType resolves a cross-graph field read: declared
+// types through the registry, untyped fields by checking the
+// owning graph's field declaration on demand (memoized; the
+// main pass re-checks it in source order, and Bag dedupe makes
+// any repeated initializer diagnostic identical). Declared
+// types the registry cannot resolve also get the checker's
+// resolveType path (graph entity arguments).
+func (c *checker) graphFieldType(tgt GraphTarget, name string) (TypeHandle, bool) {
+	if h, ok := c.reg.GraphFieldType(tgt, name); ok {
+		return h, true
+	}
+	key := fieldKey{graph: tgt.Graph, name: name}
+	if fi, ok := c.inferredFields[key]; ok {
+		return fi.typ, fi.hasType
+	}
+	if c.inferringFields[key] {
+		return TypeHandle{}, false
+	}
+	d, ok := c.reg.declOf(tgt.Graph).(*ast.GraphDecl)
+	if !ok {
+		return TypeHandle{}, false
+	}
+	var fd *ast.FieldDecl
+	for i := range d.Body {
+		if f, ok := d.Body[i].(*ast.FieldDecl); ok && f.Name == name {
+			fd = f
+			break
+		}
+	}
+	if fd == nil {
+		return TypeHandle{}, false
+	}
+	c.inferringFields[key] = true
+	defer delete(c.inferringFields, key)
+	saveMod, saveGraph, saveID, saveHas, saveFields := c.mod, c.graph, c.graphID, c.hasGraph, c.fields
+	c.mod, c.graph, c.graphID, c.hasGraph = tgt.Module, d, tgt.Graph, true
+	c.fields = map[string]fieldInfo{}
+	for i := range d.Body {
+		f, ok := d.Body[i].(*ast.FieldDecl)
+		if !ok || f == fd || f.Type == nil {
+			continue
+		}
+		if h, ok := c.reg.ResolveType(tgt.Module, *f.Type); ok {
+			c.fields[f.Name] = fieldInfo{typ: h, hasType: true}
+		}
+	}
+	c.pushScope()
+	c.checkFieldDecl(fd, false)
+	c.popScope()
+	c.mod, c.graph, c.graphID, c.hasGraph, c.fields = saveMod, saveGraph, saveID, saveHas, saveFields
+	res := c.res.Fields[fd]
+	c.inferredFields[key] = fieldInfo{typ: res.Type, hasType: res.HasType}
+	return res.Type, res.HasType
 }
 
 // checkFieldDecl resolves one field's type (declared or
@@ -543,6 +608,12 @@ func (c *checker) resolveType(dt ast.DomainType) (TypeHandle, bool) {
 		return h, true
 	}
 	if dt.Qualifier == "" && dt.Type.Kind == ast.TypeNamed {
+		// Alias-to-module resolution first (V1 graphImport):
+		// the alias need not equal the graph name.
+		if h, ok := c.reg.resolveGraphTypeArg(c.mod, dt); ok {
+			c.recordTypeSpan(dt, h)
+			return h, true
+		}
 		for _, origin := range [3]Origin{OriginProject, OriginEditor, OriginBuiltin} {
 			res := c.reg.Resolve(c.mod, origin, KindGraph, dt.Type.Name, origin != OriginProject)
 			if res.Status == LookupFound {
