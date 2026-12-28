@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"craftland/compiler-v2.5/internal/alloc"
 	"craftland/compiler-v2.5/internal/contract"
 	"craftland/compiler-v2.5/internal/dialect"
 	"craftland/compiler-v2.5/internal/frontend/ast"
@@ -25,6 +26,7 @@ type Result struct {
 type builder struct {
 	diags []contract.Diagnostic
 	gen   *toolchain.Generation
+	alloc *alloc.Allocator
 	// Program-wide declaration tables built once from IR (P7-B):
 	// call/member lowering resolves declarations by typed identity
 	// (module+owner+name), never by re-parsing names at the call site.
@@ -192,7 +194,32 @@ func (b *builder) typeIDOfOK(t ir.TypeRef) (uint64, bool) {
 			return id, true
 		}
 	}
+	if b.alloc != nil {
+		if id, ok := b.alloc.TypeID(name); ok {
+			return id, true
+		}
+	}
 	return 0, false
+}
+
+func (b *builder) allocPropID(comp, member string) (uint64, bool) {
+	if b.alloc == nil {
+		return 0, false
+	}
+	if id, ok := b.alloc.PropID(comp, member); ok {
+		return id, true
+	}
+	if i := strings.LastIndex(comp, "."); i >= 0 && i+1 < len(comp) {
+		return b.alloc.PropID(comp[i+1:], member)
+	}
+	return 0, false
+}
+
+func (b *builder) allocEventID(name string) (uint64, bool) {
+	if b.alloc == nil {
+		return 0, false
+	}
+	return b.alloc.EventID("", name)
 }
 
 // storageTypeID implements the V1 storageTypeIDFor decision list
@@ -317,8 +344,14 @@ func (f *fnCtx) lookup(name string) (localSlot, bool) {
 
 // Emit emits lowered IR modules into wire graph messages (P7 in progress).
 func Emit(prog ir.Program, gen *toolchain.Generation) Result {
+	return EmitWithAlloc(prog, gen, nil)
+}
+
+// EmitWithAlloc is Emit with the deterministic ID allocator (TP-D).
+func EmitWithAlloc(prog ir.Program, gen *toolchain.Generation, a *alloc.Allocator) Result {
 	b := &builder{
 		gen:           gen,
+		alloc:         a,
 		funcPos:       map[string]string{},
 		funcPosByFile: map[string]string{},
 		graphFields:   map[string]map[string]fieldInfo{},
@@ -1559,6 +1592,91 @@ func (b *builder) graphCallReceiver(fc *fnCtx, callee ir.Expr) *wire.Msg {
 	return wire.FuncVal(stmtCaller(callee.Span, "Invoke GlobalEntity", opGlobalEntity, nil, nil))
 }
 
+// typeLiteralID resolves a typeof type to its wire ID following V1
+// ResolveTypeLiteral (resource.go:171-201): named types via
+// mirror/editor/allocator tables, collections interned structurally
+// (all-object args use the erased family IDs 1/216), entity types
+// interned by owner, unresolved names yield the RetVoid sentinel.
+func (b *builder) typeLiteralID(t ir.TypeRef) uint64 {
+	fam := t.Family
+	if fam == ast.FamilyList || fam == ast.FamilyMap {
+		family := fam.String()
+		var argTypes []ir.TypeRef
+		if fam == ast.FamilyMap {
+			argTypes = t.Args
+		} else if len(t.Args) > 0 {
+			argTypes = t.Args[:1]
+		}
+		var parts []uint64
+		var names []string
+		allObjects := true
+		for _, at := range argTypes {
+			pid, pname := b.boundTypeArgument(at)
+			parts = append(parts, pid)
+			names = append(names, pname)
+			if pid != 0 {
+				allObjects = false
+			}
+		}
+		if fam == ast.FamilyMap && len(argTypes) == 0 {
+			allObjects = true
+		}
+		if allObjects {
+			if fam == ast.FamilyList {
+				return 1
+			}
+			return 216
+		}
+		key := family + jsonStringList(names)
+		if b.alloc != nil {
+			return b.alloc.InternType(key, family, parts)
+		}
+		return 0
+	}
+	if fam == ast.FamilyEntity {
+		owner := ""
+		if len(t.Args) > 0 {
+			owner = typeNameOf(t.Args[0])
+		}
+		key := "runtime:entity:Unresolved:" + owner
+		if b.alloc != nil {
+			return b.alloc.InternType(key, "entity", nil)
+		}
+		return 0
+	}
+	if id, ok := b.typeIDOfOK(t); ok {
+		return id
+	}
+	return retVoid
+}
+
+// boundTypeArgument resolves one collection type argument: resolved
+// IDs pass through; unresolved names intern as "Unresolved:<spelling>".
+func (b *builder) boundTypeArgument(t ir.TypeRef) (uint64, string) {
+	name := typeNameOf(t)
+	if id, ok := b.typeIDOfOK(t); ok {
+		return id, name
+	}
+	id := b.typeLiteralID(t)
+	if id == retVoid && b.alloc != nil {
+		id = b.alloc.InternType("Unresolved:"+name, "unresolved", nil)
+	}
+	return id, name
+}
+
+func jsonStringList(names []string) string {
+	var sb strings.Builder
+	sb.WriteByte('[')
+	for i, n := range names {
+		if i > 0 {
+			sb.WriteByte(',')
+		}
+		sb.WriteString(strconv.Quote(n))
+	}
+	sb.WriteByte(']')
+	return sb.String()
+}
+
 func (b *builder) emitValueExpr(fc *fnCtx, e ir.Expr) *wire.Msg {
 	switch e.Kind {
 	case ir.ExprLiteral:
@@ -1582,6 +1700,9 @@ func (b *builder) emitValueExpr(fc *fnCtx, e ir.Expr) *wire.Msg {
 			case ir.MemberFactEvent:
 				if e.Ident.Fact.HasID {
 					return wire.VarValueInt64(e.Ident.Fact.ID)
+				}
+				if id, ok := b.allocEventID(name); ok {
+					return wire.VarValueInt64(id)
 				}
 				b.diag(contract.RuleEmitUnsupported, e.Span, "unsupported ident value %s (event ID unresolved)", name)
 				return wire.VarValueInt64(0)
@@ -1701,11 +1822,7 @@ func (b *builder) emitValueExpr(fc *fnCtx, e ir.Expr) *wire.Msg {
 			b.diag(contract.RuleEmitUnsupported, e.Span, "unsupported emit expr typeof (missing IR TypeofExpr)")
 			return wire.NewMsg(map[int][]any{})
 		}
-		if id := b.typeIDOf(e.Typeof.Type); id != 0 {
-			return wire.BoxedInt64Value(id)
-		}
-		b.diag(contract.RuleEmitUnsupported, e.Span, "unsupported emit expr typeof %s (unresolved type ID)", typeNameOf(e.Typeof.Type))
-		return wire.BoxedInt64Value(0)
+		return wire.BoxedInt64Value(b.typeLiteralID(e.Typeof.Type))
 	case ir.ExprGenericPostfix:
 		// `host<Comp>` as a value is a component view that retags the
 		// host type (V1 bindComponentView, resource.go:110-133); the
@@ -1764,11 +1881,19 @@ func (b *builder) emitMemberValue(fc *fnCtx, e ir.Expr) *wire.Msg {
 			if m.Fact.HasID {
 				return wire.VarValueInt64(m.Fact.ID)
 			}
+			if pid, ok := b.allocPropID(m.Fact.Component, m.Name); ok {
+				return wire.VarValueInt64(pid)
+			}
 			b.diag(contract.RuleEmitUnsupported, e.Span, "unsupported emit expr member %s.%s (property value ID unresolved)", m.Fact.Component, m.Name)
 			return wire.NewMsg(map[int][]any{})
 		case ir.MemberFactProperty:
 			// Receiver property read with baked ID: host<Comp>.Prop.
 			if m.Object.Kind == ir.ExprGenericPostfix && m.Object.Generic != nil {
+				if !m.Fact.HasID {
+					if pid, ok := b.allocPropID(m.Fact.Component, m.Name); ok {
+						m.Fact.ID, m.Fact.HasID = pid, true
+					}
+				}
 				if !m.Fact.HasID {
 					b.diag(contract.RuleEmitUnsupported, e.Span, "unsupported emit expr member %s.%s (property ID unresolved)", m.Fact.Component, m.Name)
 					return wire.NewMsg(map[int][]any{})
@@ -1789,6 +1914,9 @@ func (b *builder) emitMemberValue(fc *fnCtx, e ir.Expr) *wire.Msg {
 		case ir.MemberFactEvent:
 			if m.Fact.HasID {
 				return wire.VarValueInt64(m.Fact.ID)
+			}
+			if id, ok := b.allocEventID(m.Name); ok {
+				return wire.VarValueInt64(id)
 			}
 			b.diag(contract.RuleEmitUnsupported, e.Span, "unsupported emit expr member %s (event ID unresolved)", m.Name)
 			return wire.NewMsg(map[int][]any{})

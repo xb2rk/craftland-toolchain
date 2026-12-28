@@ -3,6 +3,7 @@ package session
 import (
 	"context"
 
+	"craftland/compiler-v2.5/internal/alloc"
 	"craftland/compiler-v2.5/internal/assembly"
 	"craftland/compiler-v2.5/internal/contract"
 	"craftland/compiler-v2.5/internal/emit"
@@ -59,7 +60,8 @@ func Compile(_ context.Context, gen *toolchain.Generation, snap *source.Snapshot
 	diags = append(diags, sem.Diagnostics...)
 	lr := lower.Lower(sem, files)
 	diags = append(diags, lr.Diagnostics...)
-	em := emit.Emit(lr.Program, gen)
+	allocator := alloc.Allocate(sem.Index, gen)
+	em := emit.EmitWithAlloc(lr.Program, gen, allocator)
 	diags = append(diags, em.Diagnostics...)
 	blobs := make([][]byte, 0, len(em.Graphs))
 	for _, g := range em.Graphs {

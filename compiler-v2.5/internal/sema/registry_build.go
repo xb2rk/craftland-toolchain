@@ -455,6 +455,12 @@ func (ix *Index) TupleFields(sym *Symbol) []TupleFieldInfo {
 	return out
 }
 
+// MergedFields returns the deduplicated fields of a component or
+// tuple symbol (public wrapper for lower/alloc).
+func (ix *Index) MergedFields(sym *Symbol) []ast.FieldDecl {
+	return ix.mergedFields(sym)
+}
+
 // mergedFields returns the deduplicated fields of a component
 // symbol merged across its partial declarations in any module
 // (first declaration in SymbolID order wins per field name).
