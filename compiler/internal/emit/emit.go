@@ -73,15 +73,53 @@ type anonFuncEntry struct {
 
 // fnCtx is emit's per-function frame tracker. IR carries the
 // authoritative slot numbers; nextSlot only verifies
-// declaration order and allocates $modify temps.
+// declaration order and allocates $modify temps. declScopes
+// tracks declaration position strings by local name (local
+// reads encode [slot, declPos]).
 type fnCtx struct {
-	b         *builder
-	graph     *ir.Graph
-	module    string
-	graphName string
-	fields    map[string]string
-	nextSlot  int
-	slotBase  int
+	b          *builder
+	graph      *ir.Graph
+	module     string
+	graphName  string
+	fields     map[string]string
+	nextSlot   int
+	slotBase   int
+	declScopes []map[string]string
+}
+
+func newFnCtx(b *builder, g *ir.Graph, module string, fields map[string]string, paramStart int) *fnCtx {
+	return &fnCtx{
+		b: b, graph: g, module: module, graphName: g.Name,
+		fields: fields, nextSlot: paramStart, slotBase: paramStart,
+		declScopes: []map[string]string{{}},
+	}
+}
+
+func (fc *fnCtx) pushScope() {
+	fc.declScopes = append(fc.declScopes, map[string]string{})
+}
+
+func (fc *fnCtx) popScope() {
+	fc.declScopes = fc.declScopes[:len(fc.declScopes)-1]
+}
+
+// declareLocal records a declaration (verified against the
+// IR slot) in the innermost scope.
+func (fc *fnCtx) declareLocal(name, pos string, irSlot int, span contract.Span) {
+	fc.declareChecked(name, irSlot, span)
+	if len(fc.declScopes) == 0 {
+		fc.declScopes = append(fc.declScopes, map[string]string{})
+	}
+	fc.declScopes[len(fc.declScopes)-1][name] = pos
+}
+
+func (fc *fnCtx) lookupDecl(name string) (string, bool) {
+	for i := len(fc.declScopes) - 1; i >= 0; i-- {
+		if p, ok := fc.declScopes[i][name]; ok {
+			return p, true
+		}
+	}
+	return "", false
 }
 
 type builder struct {
@@ -95,6 +133,7 @@ type builder struct {
 	graphFields  map[string]map[string]graphFieldInfo
 	graphFuncs   map[string]map[string]graphFuncInfo
 	graphModules map[string][]string
+	tupleFields  map[uint64][]ir.Field
 	anonFuncs    []anonFuncEntry
 }
 
@@ -110,6 +149,7 @@ func EmitGraphs(files []*ir.File, deps Deps) Result {
 		graphFields:  map[string]map[string]graphFieldInfo{},
 		graphFuncs:   map[string]map[string]graphFuncInfo{},
 		graphModules: map[string][]string{},
+		tupleFields:  map[uint64][]ir.Field{},
 	}
 	if deps.Reg != nil {
 		for _, sym := range deps.Reg.Symbols() {
@@ -137,7 +177,17 @@ func EmitGraphs(files []*ir.File, deps Deps) Result {
 
 func (b *builder) indexFiles(files []*ir.File) {
 	for _, f := range files {
-		if f == nil || f.Graph == nil {
+		if f == nil {
+			continue
+		}
+		for _, h := range f.Headers {
+			if h.Kind == ir.HeaderTuple && h.HasSymbol {
+				if pl, ok := h.Payload.(*ir.TupleHeaderPayload); ok {
+					b.tupleFields[h.SymbolID] = pl.Fields
+				}
+			}
+		}
+		if f.Graph == nil {
 			continue
 		}
 		g := f.Graph

@@ -435,11 +435,11 @@ var fieldRatchet = map[string]int{
 	"sema.GraphRefPayload":      2,
 	"sema.GraphFieldRefPayload": 3,
 	"sema.EntityRefPayload":     1,
-	"sema.ResolvedEnumItem":     5,
+	"sema.ResolvedEnumItem":     6, // +Text (Phase 4 emit member literal)
 	"sema.ElementEnumRequest":   3,
 	"sema.ElementEnumValue":     4,
 	"sema.ElementEnumRecorder":  1,
-	"sema.EnumValueRefPayload":  3,
+	"sema.EnumValueRefPayload":  4, // +Text (Phase 4 emit member literal)
 	"sema.PlatformGate":         2,
 	"sema.PlatformViolation":    5,
 	// sema checker (Phase 4): walker verdict structs and the

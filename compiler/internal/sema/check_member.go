@@ -171,7 +171,7 @@ func (c *checker) enumMember(v *ast.MemberExpr, typeName string, enumType TypeHa
 	if item.ElementBacked {
 		c.rec.Record(ElementEnumRequest{Type: typeName, Member: v.Name, Library: item.ElementLibrary})
 	}
-	c.record(v, Resolved{Ref: NewEnumValueRef(item.Enum, v.Name, item.Base), HasRef: true, Type: enumType, HasType: true})
+	c.record(v, Resolved{Ref: NewEnumValueRef(item.Enum, v.Name, item.Base, item.Text), HasRef: true, Type: enumType, HasType: true})
 	return enumType, true
 }
 

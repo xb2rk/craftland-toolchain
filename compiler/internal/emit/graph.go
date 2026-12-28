@@ -88,7 +88,7 @@ func (b *builder) emitVarDef(path string, g *ir.Graph, fld *ir.Field, fieldPos m
 	}
 	var initVal *wire.Msg
 	if fld.Init != nil {
-		fc := &fnCtx{b: b, graph: g, module: path, graphName: g.Name, fields: fieldPos}
+		fc := newFnCtx(b, g, path, fieldPos, 0)
 		initVal = b.emitValueExpr(fc, fld.Init)
 	} else {
 		initVal = b.zeroValue(typ)
@@ -100,10 +100,7 @@ func (b *builder) emitVarDef(path string, g *ir.Graph, fld *ir.Field, fieldPos m
 }
 
 func (b *builder) emitFunc(path string, g *ir.Graph, fields map[string]string, fn *ir.Func, paramStart int) *wire.Msg {
-	fc := &fnCtx{
-		b: b, graph: g, module: path, graphName: g.Name,
-		fields: fields, nextSlot: paramStart, slotBase: paramStart,
-	}
+	fc := newFnCtx(b, g, path, fields, paramStart)
 	m := wire.NewMsg(wire.MsgFuncCaller)
 	namePos := b.posString(fn.NameSpan)
 	if namePos == "" {
@@ -134,7 +131,7 @@ func (b *builder) emitFunc(path string, g *ir.Graph, fields map[string]string, f
 			b.unsupported(p.NameSpan, "param %s of %s missing name span", p.Name, fn.Name)
 		}
 		keys = append(keys, wire.VarValueString(pPos))
-		fc.declareChecked(p.Name, p.Slot, p.NameSpan)
+		fc.declareLocal(p.Name, b.posString(p.NameSpan), p.Slot, p.NameSpan)
 		def := wire.NewMsg(wire.MsgFuncDefParam)
 		tid, tidOK := b.storageTypeIDOK(p.Type)
 		if tidOK && tid != 0 {

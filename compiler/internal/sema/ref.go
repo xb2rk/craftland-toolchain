@@ -247,11 +247,14 @@ func NewEntityRef(global bool) Ref {
 }
 
 // EnumValueRefPayload is a resolved enum item reference: the
-// enum declaration, member name, and storage base type.
+// enum declaration, member name, storage base type, and the
+// member's literal text (emit encodes from Text; Text=="" only
+// for hand-built refs).
 type EnumValueRefPayload struct {
 	Enum   SymbolID
 	Member string
 	Base   TypeHandle
+	Text   string
 }
 
 func (*EnumValueRefPayload) isRefPayload() {}
@@ -259,8 +262,8 @@ func (*EnumValueRefPayload) isRefPayload() {}
 var _ RefPayload = (*EnumValueRefPayload)(nil)
 
 // NewEnumValueRef binds a resolved enum item.
-func NewEnumValueRef(enum SymbolID, member string, base TypeHandle) Ref {
-	return Ref{Kind: RefEnumValue, Payload: &EnumValueRefPayload{Enum: enum, Member: member, Base: base}}
+func NewEnumValueRef(enum SymbolID, member string, base TypeHandle, text string) Ref {
+	return Ref{Kind: RefEnumValue, Payload: &EnumValueRefPayload{Enum: enum, Member: member, Base: base, Text: text}}
 }
 
 // NewTypeNameRef binds a resolved type declaration to its

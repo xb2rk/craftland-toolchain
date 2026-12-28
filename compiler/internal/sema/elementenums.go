@@ -3,6 +3,7 @@ package sema
 import (
 	"path"
 	"sort"
+	"strconv"
 	"strings"
 
 	"craftland/compiler/internal/dialect"
@@ -24,11 +25,42 @@ import (
 
 // ResolvedEnumItem is one resolved enum member.
 type ResolvedEnumItem struct {
-	Enum           SymbolID
-	Name           string
-	Base           TypeHandle
+	Enum SymbolID
+	Name string
+	Base TypeHandle
+	// Text is the member's literal text (source spelling,
+	// sign-folded), or its sequential value for members
+	// without an explicit literal. Emit encodes from it.
+	Text           string
 	ElementBacked  bool
 	ElementLibrary string
+}
+
+// enumMemberText computes one member's wire text: explicit
+// literal spelling, else the running sequential value.
+func enumMemberText(d *ast.EnumDecl, member string) string {
+	var next int64
+	for _, m := range d.Members {
+		text := ""
+		if lit, ok := m.Value.(*ast.LiteralExpr); ok && lit != nil {
+			text = lit.Text
+			if lit.Neg && !strings.HasPrefix(text, "-") {
+				text = "-" + text
+			}
+			if lit.Kind == ast.LitInt {
+				if n, err := strconv.ParseInt(strings.ReplaceAll(text, "_", ""), 0, 64); err == nil {
+					next = n + 1
+				}
+			}
+		} else {
+			text = strconv.FormatInt(next, 10)
+			next++
+		}
+		if m.Name == member {
+			return text
+		}
+	}
+	return ""
 }
 
 // decodeEnumMembers validates an enum declaration's members:
@@ -128,7 +160,7 @@ func (r *Registry) ResolveEnumItem(from Module, typeName, member string, shadowe
 	if !ok {
 		return ResolvedEnumItem{}, false
 	}
-	out := ResolvedEnumItem{Enum: id, Name: member, Base: base}
+	out := ResolvedEnumItem{Enum: id, Name: member, Base: base, Text: enumMemberText(d, member)}
 	if enumElementDecorator(d) != nil && id.Origin == OriginBuiltin {
 		out.ElementBacked = true
 		out.ElementLibrary = id.Module

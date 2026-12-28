@@ -170,7 +170,7 @@ func TestElementEnumRecorder(t *testing.T) {
 func TestRefEnumValuePayload(t *testing.T) {
 	reg, from := enumRegistry(t)
 	got, _ := reg.ResolveEnumItem(from, "Mood", "Calm", false)
-	ref := sema.NewEnumValueRef(got.Enum, got.Name, got.Base)
+	ref := sema.NewEnumValueRef(got.Enum, got.Name, got.Base, got.Text)
 	if ref.Kind != sema.RefEnumValue || !ref.Validate() {
 		t.Fatalf("enum ref = %+v", ref)
 	}

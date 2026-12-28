@@ -1,0 +1,620 @@
+package emit_test
+
+import (
+	"testing"
+
+	"craftland/compiler/internal/alloc"
+	"craftland/compiler/internal/contract"
+	"craftland/compiler/internal/dialect"
+	"craftland/compiler/internal/emit"
+	"craftland/compiler/internal/ir"
+	"craftland/compiler/internal/sema"
+	"craftland/compiler/internal/toolchain"
+	"craftland/compiler/internal/wire"
+)
+
+func spP(path string, line, col int) contract.Span {
+	return contract.Span{Path: path, File: 1, StartLine: line, StartCol: col, StartByte: line * 10, EndByte: line*10 + 1}
+}
+
+var (
+	otherGraphID = sema.SymbolID{Origin: sema.OriginProject, Module: "Assets/Other.fcg", Kind: sema.KindGraph, Name: "Other"}
+	pingID       = sema.SymbolID{Origin: sema.OriginProject, Module: "Assets/Other.fcg", Kind: sema.KindFunc, Owner: "Other", Name: "Ping"}
+	bumpID       = sema.SymbolID{Origin: sema.OriginProject, Module: "Assets/Main.fcg", Kind: sema.KindFunc, Owner: "Main", Name: "Bump"}
+	viewCompID   = sema.SymbolID{Origin: sema.OriginProject, Module: "Assets/Types.fcc", Kind: sema.KindComponent, Name: "View"}
+	moodEnumID   = sema.SymbolID{Origin: sema.OriginProject, Module: "Assets/Types.fcc", Kind: sema.KindEnum, Name: "Mood"}
+)
+
+func testMirror() *toolchain.Mirror {
+	return &toolchain.Mirror{
+		TypesByName: map[string]int64{"List<object>": 4242, "FuncPoint": 4243},
+		APIsByFile: map[string]map[string]int64{
+			"Lib.fcc":        {"BuiltinAdd": 9001},
+			"List.fcc":       {"ListGetElement": 9101},
+			"Math.fcc":       {"GetX": 9301, "NewVector3": 9302},
+			"StdLibrary.fcc": {"GetReplicationData": 9201},
+		},
+		ComponentsByFile: map[string]map[string]toolchain.MirrorComponent{
+			"Lib.fcc": {"View": {Name: "View", ID: 6100, Props: []toolchain.MirrorProp{{Name: "Title", ID: 5555}}}},
+		},
+	}
+}
+
+func funcTypeOf(params []ir.TypeRef, result *ir.TypeRef) ir.TypeRef {
+	ft := &ir.FuncTypeRef{}
+	for _, p := range params {
+		ft.Sig.Params = append(ft.Sig.Params, ir.Param{Type: p, Slot: -1})
+	}
+	ft.Sig.Result = result
+	return ir.TypeRef{Class: ir.TypeFunc, Payload: &ir.FuncPayload{Func: ft}}
+}
+
+// emitFieldInit emits a one-field graph whose field initializer
+// is expr, and returns the encoded VarDef value.
+func emitFieldInit(t *testing.T, expr *ir.Expr, typ ir.TypeRef, deps emit.Deps, extraFiles ...*ir.File) (*wire.Msg, *contract.Bag) {
+	t.Helper()
+	fld := ir.Field{Name: "V", NameSpan: sp(2, 3), Type: &typ, Span: sp(2, 3), Init: expr}
+	main := &ir.File{
+		Path: "Assets/Main.fcg", Kind: ir.GraphFileKind,
+		Graph: &ir.Graph{
+			Name: "Main", Static: true, Module: "Assets/Main.fcg", Span: sp(1, 1),
+			Fields: []ir.Field{
+				{Name: "Score", NameSpan: sp(2, 3), Type: func() *ir.TypeRef { et := intType(); return &et }()},
+				fld,
+			},
+			Funcs: []ir.Func{{Name: "Bump", NameSpan: sp(8, 12), Span: sp(8, 1)}},
+		},
+	}
+	files := append([]*ir.File{main}, extraFiles...)
+	res := runEmit(t, files, deps)
+	if len(res.Graphs) == 0 {
+		t.Fatalf("no graphs (diags %v)", res.Diags.Items())
+	}
+	vars := res.Graphs[0].Msg.GetMessages(wire.Graph_Variables)
+	// V is the second field (Score first).
+	if len(vars) < 2 {
+		t.Fatalf("vars = %d", len(vars))
+	}
+	return vars[1].GetMessage(wire.VarDef_Value), res.Diags
+}
+
+func otherGraphFile() *ir.File {
+	intT := intType()
+	return &ir.File{
+		Path: "Assets/Other.fcg", Kind: ir.GraphFileKind,
+		Graph: &ir.Graph{
+			Name: "Other", Static: true, Module: "Assets/Other.fcg", Span: spP("Assets/Other.fcg", 1, 1),
+			Fields: []ir.Field{{Name: "Hits", NameSpan: spP("Assets/Other.fcg", 2, 3), Type: &intT, Span: spP("Assets/Other.fcg", 2, 3)}},
+			Funcs:  []ir.Func{{Name: "Ping", NameSpan: spP("Assets/Other.fcg", 3, 12), Span: spP("Assets/Other.fcg", 3, 1)}},
+		},
+	}
+}
+
+func identE(name string, slot int, ref sema.Ref, typ ir.TypeRef, span contract.Span) *ir.Expr {
+	e := &ir.Expr{
+		Kind: ir.ExprIdent, Span: span, Type: typ, HasType: true,
+		Payload: &ir.IdentPayload{Name: name, LocalSlot: slot},
+	}
+	if ref.Validate() {
+		e.Ref = ref
+	}
+	return e
+}
+
+func callerOf(t *testing.T, v *wire.Msg) *wire.Msg {
+	t.Helper()
+	if v == nil {
+		t.Fatal("nil value")
+	}
+	return v.GetMessage(wire.VarValue_FuncValue)
+}
+
+func callOp(t *testing.T, v *wire.Msg) uint64 {
+	t.Helper()
+	c := callerOf(t, v)
+	code, ok := c.GetVar(wire.FuncCaller_Type)
+	if !ok {
+		t.Fatalf("caller without Type: %+v", c.V)
+	}
+	return code
+}
+
+// TestEmitCallShapes pins the four call dispatch shapes and
+// start-mode opcode selection.
+func TestEmitCallShapes(t *testing.T) {
+	intT := intType()
+	ft := funcTypeOf(nil, &intT)
+	mkCall := func(callee *ir.Expr, target sema.SymbolID, hasTarget bool, mode sema.CallMode) *ir.Expr {
+		args := []*ir.Expr{litExpr(ir.LitInt, "2", intT, sp(4, 10))}
+		return &ir.Expr{
+			Kind: ir.ExprCall, Span: sp(4, 3), Type: intT, HasType: true,
+			Ref:     sema.NewCallRef(target, hasTarget, mode, sema.ScalarType(dialect.BuiltinInt), true),
+			Payload: &ir.CallPayload{Callee: callee, Args: args},
+		}
+	}
+	deps := emit.Deps{Mirror: testMirror()}
+	// Local same-module call -> 1014 + decl pos + list args.
+	calleeLocal := identE("Bump", -1, sema.NewFuncValueRef(bumpID, 0), ft, sp(4, 3))
+	v, bag := emitFieldInit(t, mkCall(calleeLocal, bumpID, true, sema.CallPlain), intT, deps)
+	if bag.HasErrors() {
+		t.Fatalf("local call diags: %v", bag.Items())
+	}
+	if code := callOp(t, v); code != 1014 {
+		t.Errorf("local call opcode = %d, want 1014", code)
+	}
+	params := callerOf(t, v).GetMessages(wire.FuncCaller_Params)
+	if len(params) != 2 || params[0].GetString(wire.VarValue_StringValue) != "./Assets/Main.fcg:8:12" {
+		t.Errorf("local call params = %+v", params)
+	}
+	// Start mode -> 1015.
+	calleeLocal2 := identE("Bump", -1, sema.NewFuncValueRef(bumpID, 0), ft, sp(4, 3))
+	v, _ = emitFieldInit(t, mkCall(calleeLocal2, bumpID, true, sema.CallStart), intT, deps)
+	if code := callOp(t, v); code != 1015 {
+		t.Errorf("start local opcode = %d, want 1015", code)
+	}
+	// Cross-graph call -> 1012 with receiver/gid/declpos/list.
+	calleeMember := &ir.Expr{
+		Kind: ir.ExprMember, Span: sp(4, 3), Type: ft, HasType: true,
+		Ref: sema.NewFuncValueRef(pingID, 0),
+		Payload: &ir.MemberPayload{
+			Object: identE("Other", -1, sema.NewGraphRef(otherGraphID, true), scalar(dialect.BuiltinStaticScriptID), sp(4, 3)),
+			Name:   "Ping", NameSpan: sp(4, 9),
+		},
+	}
+	v, bag = emitFieldInit(t, mkCall(calleeMember, pingID, true, sema.CallPlain), intT, deps, otherGraphFile())
+	if bag.HasErrors() {
+		t.Fatalf("graph call diags: %v", bag.Items())
+	}
+	if code := callOp(t, v); code != 1012 {
+		t.Errorf("graph call opcode = %d, want 1012", code)
+	}
+	gparams := callerOf(t, v).GetMessages(wire.FuncCaller_Params)
+	if len(gparams) != 4 {
+		t.Fatalf("graph call params = %d", len(gparams))
+	}
+	recv := callerOf(t, gparams[0])
+	if code, _ := recv.GetVar(wire.FuncCaller_Type); code != 10002 {
+		t.Errorf("graph receiver opcode = %d, want global entity 10002", code)
+	}
+	if gid := gparams[1].GetString(wire.VarValue_StringValue); gid != "own://./Assets/Other.fcg" {
+		t.Errorf("graph gid = %q", gid)
+	}
+	if dp := gparams[2].GetString(wire.VarValue_StringValue); dp != "./Assets/Other.fcg:3:12" {
+		t.Errorf("graph declpos = %q", dp)
+	}
+	// Builtin call -> mirror API id directly.
+	builtinID := sema.SymbolID{Origin: sema.OriginBuiltin, Module: "Lib.fcc", Kind: sema.KindFunc, Name: "BuiltinAdd"}
+	calleeBuiltin := identE("BuiltinAdd", -1, sema.NewFuncValueRef(builtinID, -1), ft, sp(4, 3))
+	v, bag = emitFieldInit(t, mkCall(calleeBuiltin, builtinID, true, sema.CallPlain), intT, deps)
+	if bag.HasErrors() {
+		t.Fatalf("builtin call diags: %v", bag.Items())
+	}
+	if code := callOp(t, v); code != 9001 {
+		t.Errorf("builtin opcode = %d, want mirror 9001", code)
+	}
+	if name := callerOf(t, v).GetString(wire.FuncCaller_Name); name != "Invoke BuiltinAdd" {
+		t.Errorf("builtin name = %q", name)
+	}
+	// Indirect func-value call -> 55 plain, 56 start.
+	calleeIndirect := identE("inc", 0, sema.NewLocalRef(), ft, sp(4, 3))
+	v, bag = emitFieldInit(t, mkCall(calleeIndirect, sema.SymbolID{}, false, sema.CallPlain), intT, deps)
+	if bag.HasErrors() {
+		t.Fatalf("indirect diags: %v", bag.Items())
+	}
+	if code := callOp(t, v); code != 55 {
+		t.Errorf("indirect opcode = %d, want 55", code)
+	}
+	if name := callerOf(t, v).GetString(wire.FuncCaller_Name); name != "Invoke Func()int" {
+		t.Errorf("indirect name = %q", name)
+	}
+	calleeIndirect2 := identE("inc", 0, sema.NewLocalRef(), ft, sp(4, 3))
+	v, _ = emitFieldInit(t, mkCall(calleeIndirect2, sema.SymbolID{}, false, sema.CallStart), intT, deps)
+	if code := callOp(t, v); code != 56 {
+		t.Errorf("indirect start opcode = %d, want 56", code)
+	}
+}
+
+// TestEmitMemberReads pins member emission per RefKind.
+func TestEmitMemberReads(t *testing.T) {
+	intT := intType()
+	strT := scalar(dialect.BuiltinString)
+	deps := emit.Deps{Mirror: testMirror()}
+	// Graph field via alias head.
+	gfObj := identE("Other", -1, sema.NewGraphRef(otherGraphID, true), scalar(dialect.BuiltinStaticScriptID), sp(4, 3))
+	gf := &ir.Expr{
+		Kind: ir.ExprMember, Span: sp(4, 3), Type: intT, HasType: true,
+		Ref:     sema.NewGraphFieldRef(otherGraphID, "Hits", false),
+		Payload: &ir.MemberPayload{Object: gfObj, Name: "Hits", NameSpan: sp(4, 9), DotSpan: sp(4, 8)},
+	}
+	v, bag := emitFieldInit(t, gf, intT, deps, otherGraphFile())
+	if bag.HasErrors() {
+		t.Fatalf("graphfield diags: %v", bag.Items())
+	}
+	if code := callOp(t, v); code != 2003 {
+		t.Errorf("graphfield opcode = %d, want 2003", code)
+	}
+	params := callerOf(t, v).GetMessages(wire.FuncCaller_Params)
+	if len(params) != 3 || params[2].GetString(wire.VarValue_StringValue) != "./Assets/Other.fcg:2:3" {
+		t.Errorf("graphfield params = %+v", params)
+	}
+	// Property instance read via postfix host.
+	subject := identE("subject", 0, sema.NewLocalRef(), scalar(dialect.BuiltinEntity), sp(4, 3))
+	postfix := &ir.Expr{
+		Kind: ir.ExprGenericPostfix, Span: sp(4, 3), Type: intT, HasType: true,
+		Payload: &ir.GenericPostfixPayload{Object: subject, Args: []ir.TypeRef{{Class: ir.TypeNamed, Name: "View"}}},
+	}
+	prop := &ir.Expr{
+		Kind: ir.ExprMember, Span: sp(4, 3), Type: strT, HasType: true,
+		Ref:     sema.NewPropertyRef(viewCompID, "Title", false),
+		Payload: &ir.MemberPayload{Object: postfix, Name: "Title", NameSpan: sp(4, 20), DotSpan: sp(4, 19)},
+	}
+	v, bag = emitFieldInit(t, prop, strT, deps)
+	if bag.HasErrors() {
+		t.Fatalf("property diags: %v", bag.Items())
+	}
+	if code := callOp(t, v); code != 9201 {
+		t.Errorf("property opcode = %d, want GetReplicationData 9201", code)
+	}
+	pparams := callerOf(t, v).GetMessages(wire.FuncCaller_Params)
+	if len(pparams) != 2 {
+		t.Fatalf("property params = %d", len(pparams))
+	}
+	if pv, ok := pparams[1].GetVar(wire.VarValue_Int64Value); !ok || pv != 5555 {
+		t.Errorf("property id = %d,%v want mirror 5555", pv, ok)
+	}
+	// Static property value -> bare int64.
+	staticProp := &ir.Expr{
+		Kind: ir.ExprMember, Span: sp(4, 3), Type: scalar(dialect.BuiltinProperty), HasType: true,
+		Ref:     sema.NewPropertyRef(viewCompID, "Title", true),
+		Payload: &ir.MemberPayload{Object: identE("View", -1, sema.Ref{}, scalar(dialect.BuiltinUnknown), sp(4, 3)), Name: "Title", NameSpan: sp(4, 8)},
+	}
+	v, bag = emitFieldInit(t, staticProp, scalar(dialect.BuiltinProperty), deps)
+	if bag.HasErrors() {
+		t.Fatalf("static property diags: %v", bag.Items())
+	}
+	if pv, ok := v.GetVar(wire.VarValue_Int64Value); !ok || pv != 5555 {
+		t.Errorf("static property = %d,%v want 5555", pv, ok)
+	}
+	// Tuple field read via List ABI at slot.
+	base := identE("p", 0, sema.NewLocalRef(), intT, sp(4, 3))
+	tf := &ir.Expr{
+		Kind: ir.ExprMember, Span: sp(4, 3), Type: intT, HasType: true,
+		Ref:     sema.NewTupleFieldRef(viewCompID, "Low", 2),
+		Payload: &ir.MemberPayload{Object: base, Name: "Low", NameSpan: sp(4, 5), DotSpan: sp(4, 4)},
+	}
+	v, bag = emitFieldInit(t, tf, intT, deps)
+	if bag.HasErrors() {
+		t.Fatalf("tuplefield diags: %v", bag.Items())
+	}
+	if code := callOp(t, v); code != 9101 {
+		t.Errorf("tuplefield opcode = %d, want ListGetElement 9101", code)
+	}
+	tparams := callerOf(t, v).GetMessages(wire.FuncCaller_Params)
+	if len(tparams) != 2 {
+		t.Fatalf("tuplefield params = %d", len(tparams))
+	}
+	if sv, _ := tparams[1].GetVar(wire.VarValue_IntValue); sv != 2 {
+		t.Errorf("tuple slot = %d, want 2", sv)
+	}
+	// Vector axis read.
+	vec := identE("v", 0, sema.NewLocalRef(), scalar(dialect.BuiltinVector3), sp(4, 3))
+	axis := &ir.Expr{
+		Kind: ir.ExprMember, Span: sp(4, 3), Type: scalar(dialect.BuiltinFloat), HasType: true,
+		Ref:     sema.NewVectorAxisRef(dialect.BuiltinVector3, dialect.VectorAxisX),
+		Payload: &ir.MemberPayload{Object: vec, Name: "X", NameSpan: sp(4, 5), DotSpan: sp(4, 4)},
+	}
+	v, bag = emitFieldInit(t, axis, scalar(dialect.BuiltinFloat), deps)
+	if bag.HasErrors() {
+		t.Fatalf("axis diags: %v", bag.Items())
+	}
+	if code := callOp(t, v); code != 9301 {
+		t.Errorf("axis opcode = %d, want GetX 9301", code)
+	}
+	if rt, _ := callerOf(t, v).GetVar(wire.FuncCaller_ReturnType); rt != 4 {
+		t.Errorf("axis ReturnType = %d, want float pin 4", rt)
+	}
+	// Enum member (string + implicit int).
+	mood := &ir.Expr{
+		Kind: ir.ExprMember, Span: sp(4, 3), Type: intT, HasType: true,
+		Ref: sema.NewEnumValueRef(moodEnumID, "Calm", sema.ScalarType(dialect.BuiltinString), `"calm"`),
+		Payload: &ir.MemberPayload{
+			Object: identE("Mood", -1, sema.Ref{}, intT, sp(4, 3)),
+			Name:   "Calm", NameSpan: sp(4, 8),
+		},
+	}
+	v, bag = emitFieldInit(t, mood, strT, deps)
+	if bag.HasErrors() {
+		t.Fatalf("enum diags: %v", bag.Items())
+	}
+	if got := v.GetString(wire.VarValue_StringValue); got != "calm" {
+		t.Errorf("enum string = %q, want calm", got)
+	}
+	rank := &ir.Expr{
+		Kind: ir.ExprMember, Span: sp(4, 3), Type: intT, HasType: true,
+		Ref: sema.NewEnumValueRef(moodEnumID, "Silver", sema.ScalarType(dialect.BuiltinInt), "3"),
+		Payload: &ir.MemberPayload{
+			Object: identE("Rank", -1, sema.Ref{}, intT, sp(4, 3)),
+			Name:   "Silver", NameSpan: sp(4, 9),
+		},
+	}
+	v, _ = emitFieldInit(t, rank, intT, deps)
+	if iv, ok := v.GetVar(wire.VarValue_IntValue); !ok || iv != 3 {
+		t.Errorf("enum int = %d,%v want 3", iv, ok)
+	}
+}
+
+// TestEmitValueKinds pins remaining operand shapes.
+func TestEmitValueKinds(t *testing.T) {
+	intT := intType()
+	deps := emit.Deps{Mirror: testMirror()}
+	// Index read: pos keys on bracket span.
+	base := identE("nums", 0, sema.NewLocalRef(), ir.TypeRef{
+		Class:   ir.TypeGeneric,
+		Payload: &ir.GenericPayload{Family: ir.FamilyList, Args: []ir.TypeRef{intT}},
+	}, sp(4, 3))
+	idx := &ir.Expr{
+		Kind: ir.ExprIndex, Span: sp(4, 3), Type: intT, HasType: true,
+		Payload: &ir.IndexPayload{Object: base, Index: litExpr(ir.LitInt, "0", intT, sp(4, 8)), BracketSpan: sp(4, 7)},
+	}
+	v, bag := emitFieldInit(t, idx, intT, deps)
+	if bag.HasErrors() {
+		t.Fatalf("index diags: %v", bag.Items())
+	}
+	if code := callOp(t, v); code != 9101 {
+		t.Errorf("index opcode = %d, want ListGetElement 9101", code)
+	}
+	if id := callerOf(t, v).GetString(wire.FuncCaller_ID); id != "./Assets/Main.fcg:4:7" {
+		t.Errorf("index f1 = %q, want bracket pos", id)
+	}
+	// Cast: float literal as int -> zero int.
+	cast := &ir.Expr{
+		Kind: ir.ExprCast, Span: sp(4, 3), Type: intT, HasType: true,
+		Payload: &ir.CastPayload{Value: litExpr(ir.LitFloat, "1.5", scalar(dialect.BuiltinFloat), sp(4, 3)), Target: intT},
+	}
+	v, _ = emitFieldInit(t, cast, intT, deps)
+	if iv, ok := v.GetVar(wire.VarValue_IntValue); !ok || iv != 0 {
+		t.Errorf("cast float->int = %d,%v want zero", iv, ok)
+	}
+	// Cast: int literal as int64 -> boxed.
+	cast64 := &ir.Expr{
+		Kind: ir.ExprCast, Span: sp(4, 3), Type: scalar(dialect.BuiltinInt64), HasType: true,
+		Payload: &ir.CastPayload{Value: litExpr(ir.LitInt, "7", intT, sp(4, 3)), Target: scalar(dialect.BuiltinInt64)},
+	}
+	v, _ = emitFieldInit(t, cast64, scalar(dialect.BuiltinInt64), deps)
+	if iv, ok := v.GetVar(wire.VarValue_Int64Value); !ok || iv != 7 {
+		t.Errorf("cast int->int64 = %d,%v want boxed 7", iv, ok)
+	}
+	// Typeof -> boxed type id.
+	named := ir.TypeRef{Class: ir.TypeNamed, Name: "Score", SymbolID: 777, HasSymbol: true}
+	typeofE := &ir.Expr{
+		Kind: ir.ExprTypeof, Span: sp(4, 3), Type: scalar(dialect.BuiltinTypeType), HasType: true,
+		Payload: &ir.TypeofPayload{Target: named},
+	}
+	v, bag = emitFieldInit(t, typeofE, scalar(dialect.BuiltinTypeType), deps)
+	if bag.HasErrors() {
+		t.Fatalf("typeof diags: %v", bag.Items())
+	}
+	if iv, ok := v.GetVar(wire.VarValue_Int64Value); !ok || iv != 777 {
+		t.Errorf("typeof = %d,%v want boxed 777", iv, ok)
+	}
+	// Vector literal all-literal -> direct VarValue; mixed ->
+	// constructor intrinsic.
+	vecLit := &ir.Expr{
+		Kind: ir.ExprVectorLit, Span: sp(4, 3), Type: scalar(dialect.BuiltinVector3), HasType: true,
+		Payload: &ir.VectorPayload{Head: "Vector3", Carrier: dialect.BuiltinVector3, Elems: []*ir.Expr{
+			litExpr(ir.LitFloat, "1.0", scalar(dialect.BuiltinFloat), sp(4, 12)),
+			litExpr(ir.LitFloat, "2.0", scalar(dialect.BuiltinFloat), sp(4, 17)),
+			litExpr(ir.LitFloat, "3.0", scalar(dialect.BuiltinFloat), sp(4, 22)),
+		}},
+	}
+	v, _ = emitFieldInit(t, vecLit, scalar(dialect.BuiltinVector3), deps)
+	if v.GetBytes(wire.VarValue_Vector3Value) == nil {
+		t.Errorf("vector3 literal value = %+v", v.V)
+	}
+	vecDyn := &ir.Expr{
+		Kind: ir.ExprVectorLit, Span: sp(4, 3), Type: scalar(dialect.BuiltinVector3), HasType: true,
+		Payload: &ir.VectorPayload{Head: "Vector3", Carrier: dialect.BuiltinVector3, Elems: []*ir.Expr{
+			identE("x", 0, sema.NewLocalRef(), scalar(dialect.BuiltinFloat), sp(4, 12)),
+			litExpr(ir.LitFloat, "2.0", scalar(dialect.BuiltinFloat), sp(4, 17)),
+			litExpr(ir.LitFloat, "3.0", scalar(dialect.BuiltinFloat), sp(4, 22)),
+		}},
+	}
+	v, bag = emitFieldInit(t, vecDyn, scalar(dialect.BuiltinVector3), deps)
+	if bag.HasErrors() {
+		t.Fatalf("vector dyn diags: %v", bag.Items())
+	}
+	if code := callOp(t, v); code != 9302 {
+		t.Errorf("vector ctor opcode = %d, want NewVector3 9302", code)
+	}
+	// LocString.
+	loc := &ir.Expr{
+		Kind: ir.ExprLocString, Span: sp(4, 3), Type: scalar(dialect.BuiltinLocString), HasType: true,
+		Payload: &ir.LocStringPayload{
+			Text: litExpr(ir.LitString, `"hi"`, scalar(dialect.BuiltinString), sp(4, 12)),
+			Args: &ir.Expr{Kind: ir.ExprListLit, Span: sp(4, 18), Type: intT, HasType: true,
+				Payload: &ir.ListPayload{Elems: []*ir.Expr{litExpr(ir.LitInt, "1", intT, sp(4, 19))}}},
+		},
+	}
+	v, bag = emitFieldInit(t, loc, scalar(dialect.BuiltinLocString), deps)
+	if bag.HasErrors() {
+		t.Fatalf("locstring diags: %v", bag.Items())
+	}
+	if marker := v.GetString(wire.VarValue_LocStringValue); marker != wire.LocStringMarker {
+		t.Errorf("locstring marker = %q", marker)
+	}
+	lv := v.GetMessages(wire.VarValue_ListValue)
+	if len(lv) != 2 || lv[0].GetString(wire.VarValue_StringValue) != "hi" {
+		t.Errorf("locstring list = %+v", lv)
+	}
+}
+
+// TestEmitEntityAndFuncValues pins entity singletons, event
+// values, func-point values and anon registration.
+func TestEmitEntityAndFuncValues(t *testing.T) {
+	intT := intType()
+	deps := emit.Deps{Mirror: testMirror()}
+	// thisEntity / globalEntity.
+	thisE := &ir.Expr{Kind: ir.ExprEntityRef, Span: sp(4, 3), Type: intT, HasType: true, Ref: sema.NewEntityRef(false)}
+	v, _ := emitFieldInit(t, thisE, intT, deps)
+	if code := callOp(t, v); code != 10000 {
+		t.Errorf("thisEntity opcode = %d, want 10000", code)
+	}
+	if name := callerOf(t, v).GetString(wire.FuncCaller_Name); name != "Invoke ThisEntity" {
+		t.Errorf("thisEntity name = %q", name)
+	}
+	globE := &ir.Expr{Kind: ir.ExprEntityRef, Span: sp(4, 3), Type: intT, HasType: true, Ref: sema.NewEntityRef(true)}
+	v, _ = emitFieldInit(t, globE, intT, deps)
+	if code := callOp(t, v); code != 10002 {
+		t.Errorf("globalEntity opcode = %d, want 10002", code)
+	}
+	// Event value via allocated space.
+	al := alloc.New(uint64(dialect.IDFloor), nil)
+	eventID := sema.SymbolID{Origin: sema.OriginProject, Module: "Assets/Main.fcg", Kind: sema.KindEvent, Name: "Pulse"}
+	allocID := al.Allocate(alloc.SpaceEvent, eventID.String())
+	al.FreezeTypes()
+	depsEv := emit.Deps{Mirror: testMirror(), Alloc: al}
+	evE := identE("Pulse", -1, sema.NewEventValueRef(eventID), scalar(dialect.BuiltinEventID), sp(4, 3))
+	v, bag := emitFieldInit(t, evE, scalar(dialect.BuiltinEventID), depsEv)
+	if bag.HasErrors() {
+		t.Fatalf("event diags: %v", bag.Items())
+	}
+	if iv, ok := v.GetVar(wire.VarValue_Int64Value); !ok || iv != allocID {
+		t.Errorf("event value = %d,%v want allocated %d", iv, ok, allocID)
+	}
+	// Func value (ident) -> funcpoint shape.
+	fvE := identE("Ping", -1, sema.NewFuncValueRef(pingID, 0), funcTypeOf(nil, &intT), sp(4, 3))
+	v, bag = emitFieldInit(t, fvE, funcTypeOf(nil, &intT), deps, otherGraphFile())
+	if bag.HasErrors() {
+		t.Fatalf("funcvalue diags: %v", bag.Items())
+	}
+	if fp, _ := v.GetVar(wire.VarValue_IsFuncPoint); fp != 1 {
+		t.Errorf("IsFuncPoint = %d", fp)
+	}
+	lv := v.GetMessages(wire.VarValue_ListValue)
+	if len(lv) != 3 || lv[1].GetString(wire.VarValue_StringValue) != "own://./Assets/Other.fcg" {
+		t.Errorf("funcpoint list = %+v", lv)
+	}
+	if sv, _ := lv[2].GetVar(wire.VarValue_IntValue); sv != 0 {
+		t.Errorf("funcpoint slot = %d, want 0", sv)
+	}
+	// Anon func registers after named funcs (Bump = slot 0).
+	anonE := &ir.Expr{
+		Kind: ir.ExprAnonFunc, Span: sp(4, 3), Type: funcTypeOf(nil, &intT), HasType: true,
+		Payload: &ir.AnonFuncPayload{Func: &ir.Func{NameSpan: sp(4, 12), Span: sp(4, 3)}},
+	}
+	v, bag = emitFieldInit(t, anonE, funcTypeOf(nil, &intT), deps)
+	if bag.HasErrors() {
+		t.Fatalf("anon diags: %v", bag.Items())
+	}
+	lv = v.GetMessages(wire.VarValue_ListValue)
+	if len(lv) != 3 {
+		t.Fatalf("anon list = %d", len(lv))
+	}
+	if sv, _ := lv[2].GetVar(wire.VarValue_IntValue); sv != 1 {
+		t.Errorf("anon slot = %d, want 1 (after Bump)", sv)
+	}
+}
+
+// TestEmitLocalReadAndOutVar pins local reads in a func body
+// and out-var declaration during call arg lowering.
+func TestEmitLocalReadAndOutVar(t *testing.T) {
+	intT := intType()
+	ft := funcTypeOf(nil, &intT)
+	subject := identE("x", 0, sema.NewLocalRef(), intT, sp(3, 12))
+	files := []*ir.File{{
+		Path: "Assets/Main.fcg", Kind: ir.GraphFileKind,
+		Graph: &ir.Graph{
+			Name: "Main", Static: true, Module: "Assets/Main.fcg", Span: sp(1, 1),
+			Funcs: []ir.Func{
+				{Name: "Bump", NameSpan: sp(8, 12), Span: sp(8, 1)},
+				{
+					Name: "Run", NameSpan: sp(2, 6), Span: sp(2, 1),
+					Params: []ir.Param{{Name: "x", NameSpan: sp(2, 10), Type: intT, Slot: 0, Span: sp(2, 10)}},
+					Body: &ir.Block{Span: sp(2, 14), Stmts: []*ir.Stmt{
+						{Kind: ir.StmtReturn, Span: sp(3, 3), Payload: &ir.ReturnPayload{Value: subject}},
+						{Kind: ir.StmtVarDecl, Span: sp(4, 3), Payload: &ir.VarDeclPayload{
+							Name: "r", NameSpan: sp(4, 7), Declared: &intT, Slot: 2,
+							Init: &ir.Expr{
+								Kind: ir.ExprCall, Span: sp(4, 11), Type: intT, HasType: true,
+								Ref: sema.NewCallRef(bumpID, true, sema.CallPlain, sema.ScalarType(dialect.BuiltinInt), true),
+								Payload: &ir.CallPayload{
+									Callee: identE("Bump", -1, sema.NewFuncValueRef(bumpID, 0), ft, sp(4, 11)),
+									Args: []*ir.Expr{
+										{Kind: ir.ExprOutVar, Span: sp(4, 16), Type: intT, HasType: true,
+											Payload: &ir.OutVarPayload{Name: "fresh", NameSpan: sp(4, 20), Slot: 1}},
+									},
+								},
+							},
+						}},
+					}},
+				},
+			},
+		}}}
+	res := runEmit(t, files, emit.Deps{Mirror: testMirror()})
+	if res.Diags.HasErrors() {
+		t.Fatalf("diags: %v", res.Diags.Items())
+	}
+	fns := res.Graphs[0].Msg.GetMessages(wire.Graph_Functions)
+	var run *wire.Msg
+	for _, f := range fns {
+		if f.GetString(wire.FuncCaller_Name) == "Run" {
+			run = f
+		}
+	}
+	if run == nil {
+		t.Fatal("Run func not emitted")
+	}
+	subs := run.GetMessages(wire.FuncCaller_SubCallerData)
+	if len(subs) != 2 {
+		t.Fatalf("subs = %d, want return + vardecl", len(subs))
+	}
+	// Return: ProcessCtlReturn(GetLocalVarByIndex(0, declPos)).
+	if name := subs[0].GetString(wire.FuncCaller_Name); name != "Invoke ProcessCtlReturn" {
+		t.Errorf("sub0 name = %q", name)
+	}
+	retParams := subs[0].GetMessages(wire.FuncCaller_Params)
+	if len(retParams) != 1 {
+		t.Fatalf("return params = %d", len(retParams))
+	}
+	rd := callerOf(t, retParams[0])
+	if code, _ := rd.GetVar(wire.FuncCaller_Type); code != 95 {
+		t.Errorf("local read opcode = %d, want GetLocalVarByIndex 95", code)
+	}
+	rp := rd.GetMessages(wire.FuncCaller_Params)
+	if len(rp) != 2 {
+		t.Fatalf("local read params = %d", len(rp))
+	}
+	if sv, _ := rp[0].GetVar(wire.VarValue_IntValue); sv != 0 {
+		t.Errorf("local slot = %d, want 0", sv)
+	}
+	if dp := rp[1].GetString(wire.VarValue_StringValue); dp != "./Assets/Main.fcg:2:10" {
+		t.Errorf("local declPos = %q", dp)
+	}
+	// VarDecl: DefLocalVar(pos, callValue, boxedType) + RetSub.
+	vd := subs[1]
+	if code, _ := vd.GetVar(wire.FuncCaller_Type); code != 2004 {
+		t.Errorf("vardecl opcode = %d, want DefLocalVar 2004", code)
+	}
+	if rt, _ := vd.GetVar(wire.FuncCaller_ReturnType); rt != dialect.RetSub {
+		t.Errorf("vardecl ReturnType = %d, want RetSub %d", rt, dialect.RetSub)
+	}
+	vparams := vd.GetMessages(wire.FuncCaller_Params)
+	if len(vparams) != 3 {
+		t.Fatalf("vardecl params = %d", len(vparams))
+	}
+	call := callerOf(t, vparams[1])
+	if code, _ := call.GetVar(wire.FuncCaller_Type); code != 1014 {
+		t.Errorf("init call opcode = %d, want 1014", code)
+	}
+	cparams := call.GetMessages(wire.FuncCaller_Params)
+	if len(cparams) != 2 {
+		t.Fatalf("call params = %d", len(cparams))
+	}
+	argList := cparams[1].GetMessages(wire.VarValue_ListValue)
+	if len(argList) != 1 {
+		t.Fatalf("call arg list = %d", len(argList))
+	}
+	if got := argList[0].GetString(wire.VarValue_StringValue); got != "./Assets/Main.fcg:4:20" {
+		t.Errorf("outvar operand = %q, want its declaration pos", got)
+	}
+}

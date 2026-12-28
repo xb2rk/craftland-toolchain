@@ -1,6 +1,9 @@
 package emit
 
 import (
+	"sort"
+
+	"craftland/compiler/internal/alloc"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/ir"
 	"craftland/compiler/internal/sema"
@@ -248,6 +251,174 @@ func (b *builder) returnTypeIDOf(t ir.TypeRef) (uint64, bool) {
 func (b *builder) storageTypeID(t ir.TypeRef) uint64 {
 	id, _ := b.storageTypeIDOK(t)
 	return id
+}
+
+// apiID resolves a mirror API ID by (library, name), falling
+// back to the unique-across-files reading. Module may be a
+// full path or a basename; both are tried (V3 apiID shape).
+func (b *builder) apiID(module, name string) (uint64, bool) {
+	if b.deps.Mirror == nil || name == "" {
+		return 0, false
+	}
+	m := b.deps.Mirror
+	for _, mod := range []string{module, baseName(module)} {
+		if mod == "" || mod == "." {
+			continue
+		}
+		if byFile, ok := m.APIsByFile[mod]; ok {
+			if id, ok2 := byFile[name]; ok2 && id != 0 {
+				return uint64(id), true
+			}
+		}
+	}
+	if id, ok := m.UniqueAPI(name); ok {
+		return uint64(id), true
+	}
+	return 0, false
+}
+
+func baseName(p string) string {
+	for i := len(p) - 1; i >= 0; i-- {
+		if p[i] == '/' {
+			return p[i+1:]
+		}
+	}
+	return p
+}
+
+// propID resolves a component property ID: allocated space
+// for project components, mirror component tables or the
+// editor snapshot for builtin/editor components.
+func (b *builder) propID(owner sema.SymbolID, member string) (uint64, bool) {
+	if b.deps.Reg != nil && b.deps.Alloc != nil && owner.Origin == sema.OriginProject {
+		for _, m := range b.deps.Reg.MembersOf(owner) {
+			if m.ID.Kind == sema.KindField && m.ID.Name == member {
+				if id, ok := b.deps.Alloc.IDFor(alloc.SpaceProp, m.ID.String()); ok {
+					return id, true
+				}
+			}
+		}
+	}
+	if b.deps.Mirror != nil {
+		files := make([]string, 0, len(b.deps.Mirror.ComponentsByFile))
+		for f := range b.deps.Mirror.ComponentsByFile {
+			files = append(files, f)
+		}
+		sort.Strings(files)
+		for _, file := range files {
+			for _, comp := range b.deps.Mirror.ComponentsByFile[file] {
+				if comp.Name != owner.Name {
+					continue
+				}
+				for _, pr := range comp.Props {
+					if pr.Name == member && pr.ID != 0 {
+						return uint64(pr.ID), true
+					}
+				}
+			}
+		}
+	}
+	if b.deps.Editor != nil && owner.Name != "" {
+		if id, ok := b.deps.Editor.PropID(owner.Name, member); ok && id != 0 {
+			return id, true
+		}
+	}
+	return 0, false
+}
+
+// eventIDForSymbol resolves an event value ID: allocated
+// space for project events, mirror event tables otherwise.
+func (b *builder) eventIDForSymbol(target sema.SymbolID) (uint64, bool) {
+	if b.deps.Alloc != nil && target.Kind == sema.KindEvent {
+		if space, ok := sema.SpaceForKind(target.Kind); ok {
+			if id, ok2 := b.deps.Alloc.IDFor(space, target.String()); ok2 {
+				return id, true
+			}
+		}
+	}
+	return b.eventIDFor(target.Name)
+}
+
+// typeLiteralID resolves a typeof/type-value position to its
+// wire ID (storage projection; V3 typeLiteralID shape).
+func (b *builder) typeLiteralID(t ir.TypeRef) uint64 {
+	if id, ok := b.storageTypeIDOK(t); ok {
+		return id
+	}
+	if id, ok := b.typeIDOfOK(t); ok {
+		return id
+	}
+	return 0
+}
+
+// typeNameOf renders a display name for a type (func-call
+// naming and diagnostics only; never identity).
+func typeNameOf(t ir.TypeRef) string {
+	if t.Class == ir.TypeFunc {
+		if fp, ok := t.Payload.(*ir.FuncPayload); ok && fp.Func != nil {
+			return funcCallName(t)
+		}
+	}
+	if t.Name != "" {
+		return t.Name
+	}
+	if car := carrierOf(t); car != dialect.BuiltinUnknown {
+		if row, ok := dialect.CarrierOf(car); ok {
+			return row.Name
+		}
+	}
+	if gp, ok := t.Payload.(*ir.GenericPayload); ok {
+		name := familyName(gp.Family)
+		if len(gp.Args) == 0 {
+			return name
+		}
+		parts := make([]string, len(gp.Args))
+		for i, a := range gp.Args {
+			parts[i] = typeNameOf(a)
+		}
+		out := name + "<"
+		for i, p := range parts {
+			if i > 0 {
+				out += ","
+			}
+			out += p
+		}
+		return out + ">"
+	}
+	return "object"
+}
+
+func familyName(f ir.GenericFamily) string {
+	switch f {
+	case ir.FamilyList:
+		return "List"
+	case ir.FamilyMap:
+		return "Map"
+	case ir.FamilyEntity:
+		return "entity"
+	}
+	return "object"
+}
+
+// funcCallName renders the stock indirect-call display name:
+// "Func(<param types>)<result>".
+func funcCallName(t ir.TypeRef) string {
+	fp, ok := t.Payload.(*ir.FuncPayload)
+	if !ok || fp.Func == nil {
+		return "Func()"
+	}
+	out := "Func("
+	for i, p := range fp.Func.Sig.Params {
+		if i > 0 {
+			out += ","
+		}
+		out += typeNameOf(p.Type)
+	}
+	out += ")"
+	if fp.Func.Sig.Result != nil {
+		out += typeNameOf(*fp.Func.Sig.Result)
+	}
+	return out
 }
 
 // typePresent reports whether t carries any identity facts
