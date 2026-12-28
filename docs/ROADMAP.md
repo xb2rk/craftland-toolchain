@@ -141,7 +141,21 @@ rule table, Ref envelope+sealed payload) nằm ở `AGENTS.md`; trạng thái t�
   parity smoke 48 sets/105 files tất định qua cả assembly stage, bench pipeline ~0.99ms/op
   (baseline 1.38ms/op — không regression). Matrix: 31 ported / 4 inventoried (Phase 6+).
 
-## Phase 6 — Validate + parity harness
+## Phase 6 — Validate + parity harness — **DONE (2026-12-29)**
+
+Các increment đã land: `4dcd8b3` probe harvest (manifest không trailing newline — stock thắng V1;
+unary `~` int-only opcode 118; switch desugar của stock là `$switch`+multi-Compare — shape delta ghi
+`ob56-deltas`; condition permissive xác nhận bằng stock chạy tươi) → `b30cac8` `validate-semantic`
+(bytes-only, fixture false_positive 8 mutation + role case) → `4bcd1c8` `parity-comparator`
+(alpha-renaming theo `wire.IDSpaceOf`, pair file theo manifest path không theo BlobID) →
+`b2cd539` `session-orchestration` (+ `ManifestInput` import edges/ModuleDepend, operand-role profile
+suy từ builtin signatures, bundle modes) → `9fa516d` `mutation-reject-parity` (+ harness project thật
+env-gated PVZ/fish-it; fix async-result theo GRAMMAR §4.7 từ S017) → `de68065` close seams
+(element-enum keys dạng số, walker default-diag, bỏ `errBind`). **Cổng:** validator reject đúng tập
+fixture sai; harness một lệnh local (`go test ./compiler/... -count=1`); stock reject parity 3/3
+(S014/S015/S017) với `CRAFTLAND_PROJECTS_ROOT` đặt vào hai project thật tạm thời. Matrix: 35 ported /
+0 inventoried / 6 deferred-seam / 1 intentional-delta. Project thật qua được stage check một phần —
+`call_none`/`unresolved_name` census thuộc Phase 8 cutover (field-diff đầy đủ), không thuộc Phase 6.
 
 - `validate` ngữ nghĩa độc lập (unknown fields, ID tồn tại, owner/prop, signatures, caller roles,
   cross-graph links, force-export) — đọc artifact, không import emit/sema.
