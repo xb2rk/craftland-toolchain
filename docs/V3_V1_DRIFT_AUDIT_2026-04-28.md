@@ -851,3 +851,26 @@ This section records concrete V1 functions/behaviors read after the initial repo
 ### 15.15 V1 bind/bindings.go (L1-L32)
 - ID-space binding map with conflict rejection (`Bind`).
 - **V3 mapping:** V3 uses typed IDs/alloc spaces differently; parity impact mainly in canonical comparison/manifest, not runtime semantics.
+
+### 15.16 V1 bind/body_ir.go (L1-L176)
+- Binds anonymous func bodies, commits output declarations, binds/lower blocks and statements.
+- `bindStatement` handles local/assignment/self-modify/return/call/if-for-while/break-continue/func-point modify.
+- `lowerStatement/lowerAssignment` dispatch to local/assign/call/return/control/jump.
+- `omitReleaseCall` drops LogInfo/LogWarning/LogError/Assert in non-debug optimized builds (editor contract).
+- **V3 mapping:** V3 lower/emit has statement support but this exact release-call omission and anonymous-modification behavior not fully audited.
+
+### 15.17 V1 bind/binding.go (L1-L278)
+- Scope/slot declaration, graph-field type inference cache, call syntax struct.
+- `bindAfter`/`bindAfterType` use temporary scope overlay for out-param declarations during candidate matching.
+- `bindExpectedType` is core operand binder: literals, locals/fields/entity globals/nil, events, graph refs, function values, property/graph field/collection reads, vector/component/enum/type casts, collection/tuple literals, operators, direct/indirect calls.
+- `eventOperand` records fact event ID.
+- **V3 mapping:** V3 splits into sema+lower+emit; semantic parity of this binder is a major unknown and should be matrix-mapped function-by-function.
+
+### 15.18 V1 bind/symbol_phase.go (L1-L255)
+- Pre-lowering symbol/type phase: resolves graph field/func/listener types in lowering order, pre-interns assembly field func-class IDs, then freeze table.
+- Resolves operands/calls/operators/graph addresses/runtime entities to allocate derived/runtime IDs deterministically before lowering.
+- **V3 mapping:** V3 has alloc adapter (`sema/alloc_adapter.go`) but no equivalent explicit "resolveBoundGraphTypes in lowering order before freeze" pass; potential parity risk for derived ID stability/order.
+
+### 15.19 V1 bind/opcodes.go (L1-L44)
+- Pinned OB56 FuncCaller opcode constants and return sentinels (`RetVoid`, `RetSub`).
+- **V3 mapping:** V3 wire/emit uses constants/helpers but full opcode parity audit not completed.
