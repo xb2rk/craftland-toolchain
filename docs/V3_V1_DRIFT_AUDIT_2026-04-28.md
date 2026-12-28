@@ -524,3 +524,174 @@ V1 parity anchors:
 - Câu trả lời trực tiếp: **chưa đọc hết 100% 98 file V3 line-by-line trong pass này**; đã đọc đủ các file lõi để kết luận drift kiến trúc.  
 - Câu trả lời kỹ thuật: **V3 đã vá đúng một số symptom P0/P1, nhưng chưa đạt parity V1 vì model dependency/assembly/validator/platform/tuple còn lệch cấu trúc.**  
 - Hướng đúng: **big-bang có kiểm soát theo A/B/C/D ở trên**, không tiếp tục vá heuristic trong `session.go`/`deps.go`.
+
+## 11) Inventory Appendix (full V3 file inventory, audit status)
+
+Legend: `READ` = read in this pass (whole file or substantial slices), `PARTIAL` = read partially/indirectly, `NOT READ` = not read line-by-line in this pass.
+
+### 11.1 V3 non-test source files
+
+| File | Status | Role / parity note |
+|---|---|---|
+| `compiler-v3/internal/alloc/alloc.go` | READ | Deterministic ID allocator; pure. Needs parity check vs V1 alloc keying/derived IDs. |
+| `compiler-v3/internal/assembly/bundle.go` | READ | Materialize/write bundle; duplicate-output guard + atomic staged write fixed. |
+| `compiler-v3/internal/assembly/deps.go` | READ | **P0-A drift hotspot**: role-unaware wire ID scan. |
+| `compiler-v3/internal/assembly/json_export.go` | READ | Graph JSON export helper. |
+| `compiler-v3/internal/assembly/manifest.go` | READ | Manifest schema/marshal. |
+| `compiler-v3/internal/assembly/metadata.go` | READ | Metadata helper. |
+| `compiler-v3/internal/contract/diag.go` | READ | Typed diagnostics bag. |
+| `compiler-v3/internal/contract/digest.go` | READ | SHA-256 helpers. |
+| `compiler-v3/internal/contract/doc.go` | READ | Package doc. |
+| `compiler-v3/internal/contract/keys.go` | READ | Sorted key helpers. |
+| `compiler-v3/internal/contract/span.go` | READ | Span/type IDs. |
+| `compiler-v3/internal/dialect/dialect.go` | READ | Descriptor registry/implicit enum lookup. |
+| `compiler-v3/internal/dialect/doc.go` | READ | Doc. |
+| `compiler-v3/internal/emit/assembly.go` | READ | **P0-B drift hotspot**: minimal `.fccb` emitter. |
+| `compiler-v3/internal/emit/assign.go` | READ | Assignment emission. |
+| `compiler-v3/internal/emit/call.go` | READ | Call emission. |
+| `compiler-v3/internal/emit/emit.go` | READ | Emit entry/result. |
+| `compiler-v3/internal/emit/expr.go` | READ | Expr emission; tuple literal emission. |
+| `compiler-v3/internal/emit/graph.go` | READ | Graph msg emission. |
+| `compiler-v3/internal/emit/literal.go` | READ | Literal encoding. |
+| `compiler-v3/internal/emit/member.go` | READ | Member access emission. |
+| `compiler-v3/internal/emit/member_assign.go` | READ | Member assignment emission. |
+| `compiler-v3/internal/emit/operators.go` | READ | Operator emission. |
+| `compiler-v3/internal/emit/stmt.go` | READ | Statement emission. |
+| `compiler-v3/internal/emit/storage.go` | READ | Storage/type defaults. |
+| `compiler-v3/internal/emit/types.go` | READ | Type ID resolution. |
+| `compiler-v3/internal/frontend/ast/ast.go` | READ | AST root/interfaces. |
+| `compiler-v3/internal/frontend/ast/decls.go` | READ | Decl nodes. |
+| `compiler-v3/internal/frontend/ast/exprs.go` | READ | Expr nodes. |
+| `compiler-v3/internal/frontend/ast/stmts.go` | READ | Stmt nodes. |
+| `compiler-v3/internal/frontend/ast/types.go` | READ | Type nodes. |
+| `compiler-v3/internal/frontend/lexer/doc.go` | NOT READ | Lexer doc (low risk). |
+| `compiler-v3/internal/frontend/lexer/lexer.go` | READ | Lexer implementation. |
+| `compiler-v3/internal/frontend/lexer/token.go` | READ | Token kinds. |
+| `compiler-v3/internal/frontend/parser/parser.go` | READ | Parser entry/core. |
+| `compiler-v3/internal/frontend/parser/parser_decl.go` | READ | Decl parsing. |
+| `compiler-v3/internal/frontend/parser/parser_expr.go` | READ | Expr parsing; unnamed tuple literal. |
+| `compiler-v3/internal/frontend/parser/parser_stmt.go` | READ | Stmt parsing. |
+| `compiler-v3/internal/frontend/parser/parser_type.go` | READ | Type parsing. |
+| `compiler-v3/internal/ir/ir.go` | READ | Typed IR model. |
+| `compiler-v3/internal/lower/expr.go` | READ | Lower expressions. |
+| `compiler-v3/internal/lower/header.go` | NOT READ | Header/lowering helper; **not audited line-by-line**. |
+| `compiler-v3/internal/lower/lower.go` | READ | Lower entry/graph/function lowering. |
+| `compiler-v3/internal/parity/doc.go` | NOT READ | Parity package doc. |
+| `compiler-v3/internal/parity/parity.go` | NOT READ | Parity comparator/runner logic; **important but not audited this pass**. |
+| `compiler-v3/internal/sema/alloc_adapter.go` | READ | Sema->alloc adapter. |
+| `compiler-v3/internal/sema/check.go` | READ | Main checker; partial platform checks. |
+| `compiler-v3/internal/sema/check_binary.go` | READ | Binary op checks. |
+| `compiler-v3/internal/sema/check_call.go` | READ | Call checks; call symbol platform hook. |
+| `compiler-v3/internal/sema/check_expr.go` | READ | Expr checks. |
+| `compiler-v3/internal/sema/check_lit.go` | READ | Literal checks; tuple contextual binding. |
+| `compiler-v3/internal/sema/check_member.go` | READ | Member checks. |
+| `compiler-v3/internal/sema/doc.go` | NOT READ | Doc. |
+| `compiler-v3/internal/sema/member_refs.go` | READ | Element-enum fact recording. |
+| `compiler-v3/internal/sema/member_types.go` | READ | Member type resolution. |
+| `compiler-v3/internal/sema/ref.go` | READ | Ref collection. |
+| `compiler-v3/internal/sema/registry.go` | READ | Registry model. |
+| `compiler-v3/internal/sema/registry_build.go` | READ | Registry build. |
+| `compiler-v3/internal/sema/registry_resolve.go` | READ | Registry resolve. |
+| `compiler-v3/internal/sema/typemodel.go` | READ | Type model. |
+| `compiler-v3/internal/sema/typemodel_assign.go` | READ | Assignability. |
+| `compiler-v3/internal/session/session.go` | READ | **P0-A orchestration/heuristics hotspot**. |
+| `compiler-v3/internal/source/doc.go` | READ | Doc. |
+| `compiler-v3/internal/source/snapshot.go` | READ | Single-read snapshot. |
+| `compiler-v3/internal/testkit/testkit.go` | NOT READ | Test helper; not audited. |
+| `compiler-v3/internal/toolchain/doc.go` | READ | Doc. |
+| `compiler-v3/internal/toolchain/editor.go` | READ | Editor decl model. |
+| `compiler-v3/internal/toolchain/editor_snapshot.go` | READ | Editor snapshot parse. |
+| `compiler-v3/internal/toolchain/generation.go` | READ | Generation object. |
+| `compiler-v3/internal/toolchain/load.go` | READ | Load release/editor/mirror. |
+| `compiler-v3/internal/toolchain/pins.go` | READ | Pins/digests. |
+| `compiler-v3/internal/validate/validate.go` | READ | **P1-C structural-only validator**. |
+| `compiler-v3/internal/wire/access.go` | READ | Wire accessors. |
+| `compiler-v3/internal/wire/helpers.go` | READ | Wire helpers. |
+| `compiler-v3/internal/wire/value.go` | READ | Wire values. |
+| `compiler-v3/internal/wire/wire.go` | READ | Wire msg core. |
+
+### 11.2 V3 test files (inventory)
+
+| File | Status | Note |
+|---|---|---|
+| `compiler-v3/internal/alloc/alloc_bench_test.go` | NOT READ | Bench. |
+| `compiler-v3/internal/alloc/alloc_test.go` | READ (partial/scan earlier) | Alloc behavior. |
+| `compiler-v3/internal/archguard/archguard_test.go` | NOT READ | Architecture guard. |
+| `compiler-v3/internal/assembly/bundle_test.go` | READ | Bundle tests. |
+| `compiler-v3/internal/assembly/deps_test.go` | READ | Deps tests (needs more false-positive matrix). |
+| `compiler-v3/internal/assembly/manifest_test.go` | READ | Manifest tests. |
+| `compiler-v3/internal/assembly/metadata_test.go` | READ | Metadata test. |
+| `compiler-v3/internal/contract/contract_test.go` | NOT READ | Contract tests. |
+| `compiler-v3/internal/dialect/dialect_bench_test.go` | NOT READ | Bench. |
+| `compiler-v3/internal/dialect/dialect_test.go` | READ | Dialect tests. |
+| `compiler-v3/internal/emit/emit_bench_test.go` | NOT READ | Bench. |
+| `compiler-v3/internal/emit/emit_corpus_test.go` | NOT READ | Corpus emit tests. |
+| `compiler-v3/internal/emit/emit_test.go` | NOT READ | Emit unit tests; **needs audit for parity coverage**. |
+| `compiler-v3/internal/emit/parity_test.go` | NOT READ | Emit parity tests. |
+| `compiler-v3/internal/frontend/lexer/equiv_test.go` | NOT READ | Lexer equivalence. |
+| `compiler-v3/internal/frontend/lexer/lexer_bench_test.go` | NOT READ | Bench. |
+| `compiler-v3/internal/frontend/lexer/lexer_fuzz_test.go` | NOT READ | Fuzz. |
+| `compiler-v3/internal/frontend/lexer/lexer_test.go` | NOT READ | Unit tests. |
+| `compiler-v3/internal/frontend/parser/corpus_test.go` | NOT READ | Corpus parser. |
+| `compiler-v3/internal/frontend/parser/parser_bench_test.go` | NOT READ | Bench. |
+| `compiler-v3/internal/frontend/parser/parser_fuzz_test.go` | NOT READ | Fuzz. |
+| `compiler-v3/internal/frontend/parser/parser_test.go` | NOT READ | Parser unit tests. |
+| `compiler-v3/internal/ir/ir_test.go` | READ (partial) | IR tests. |
+| `compiler-v3/internal/lower/lower_corpus_test.go` | NOT READ | Corpus lower. |
+| `compiler-v3/internal/lower/lower_test.go` | READ (partial) | Lower tests. |
+| `compiler-v3/internal/parity/parity_bench_test.go` | NOT READ | Bench. |
+| `compiler-v3/internal/parity/parity_test.go` | NOT READ | Parity tests; **important, not audited**. |
+| `compiler-v3/internal/sema/check_coverage_test.go` | NOT READ | Coverage-oriented tests. |
+| `compiler-v3/internal/sema/check_more2_test.go` | NOT READ | Extra checks. |
+| `compiler-v3/internal/sema/check_more_test.go` | NOT READ | Extra checks. |
+| `compiler-v3/internal/sema/check_test.go` | NOT READ | Core sema checks. |
+| `compiler-v3/internal/sema/drift_test.go` | NOT READ | Drift tests. |
+| `compiler-v3/internal/sema/ref_test.go` | NOT READ | Ref tests. |
+| `compiler-v3/internal/sema/sema_bench_test.go` | NOT READ | Bench. |
+| `compiler-v3/internal/sema/sema_test.go` | NOT READ | Sema tests. |
+| `compiler-v3/internal/session/session_test.go` | READ | Session tests; contains old env-gated hardcoded editorDir cases (must not replicate pattern). |
+| `compiler-v3/internal/source/snapshot_bench_test.go` | NOT READ | Bench. |
+| `compiler-v3/internal/source/snapshot_test.go` | NOT READ | Snapshot tests. |
+| `compiler-v3/internal/toolchain/editor_test.go` | NOT READ | Toolchain tests. |
+| `compiler-v3/internal/toolchain/load_test.go` | NOT READ | Toolchain tests. |
+| `compiler-v3/internal/toolchain/pins_test.go` | NOT READ | Pin tests. |
+| `compiler-v3/internal/toolchain/toolchain_test.go` | NOT READ | Toolchain tests. |
+| `compiler-v3/internal/validate/validate_test.go` | NOT READ | Validator tests; **must expand for P1-C**. |
+| `compiler-v3/internal/wire/access_sync_test.go` | NOT READ | Access sync test. |
+| `compiler-v3/internal/wire/fuzz_test.go` | NOT READ | Fuzz. |
+| `compiler-v3/internal/wire/wire_test.go` | NOT READ | Wire tests. |
+
+### 11.3 V1 parity-anchor inventory (read status)
+
+| File | Status | Why relevant |
+|---|---|---|
+| `archived/compiler-v1/internal/emit/dependency.go` | READ | Canonical dep/index/graph-row model. |
+| `archived/compiler-v1/internal/emit/files.go` | READ | Materialize+validate order. |
+| `archived/compiler-v1/internal/emit/assembly.go` | READ | Field-level `.fccb` parity anchor. |
+| `archived/compiler-v1/internal/emit/validate.go` | NOT READ | Extra emit validation. |
+| `archived/compiler-v1/internal/emit/links.go` | NOT READ | Graph link validation. |
+| `archived/compiler-v1/internal/emit/tuple.go` | NOT READ | Tuple emit parity. |
+| `archived/compiler-v1/internal/emit/profile.go` | NOT READ | Profile behavior. |
+| `archived/compiler-v1/internal/emit/editorlink.go` | NOT READ | Editor link behavior. |
+| `archived/compiler-v1/internal/emit/bundle.go` | NOT READ | Bundle shape parity. |
+| `archived/compiler-v1/internal/emit/aliases.go` | NOT READ | Alias emit parity. |
+| `archived/compiler-v1/internal/validate/validate.go` | READ | Deep semantic validator parity anchor. |
+| `archived/compiler-v1/internal/bind/graphfile.go` | READ | Bind/lower graph + facts. |
+| `archived/compiler-v1/internal/bind/emit_lower.go` | READ | Lowering parity anchor. |
+| `archived/compiler-v1/internal/bind/binding_calls.go` | READ | Call binding/platform/arg rules. |
+| `archived/compiler-v1/internal/bind/builtin_bind.go` | READ | Builtin/property/platform behavior. |
+| `archived/compiler-v1/internal/bind/replication.go` | READ | Property/event/platform/replication rules. |
+| `archived/compiler-v1/internal/bind/listeners.go` | READ | Listener binding/platform. |
+| `archived/compiler-v1/internal/bind/element_enums.go` | READ | Implicit element enum resolution. |
+| `archived/compiler-v1/internal/bind/*` (other files) | NOT READ | Many bind semantics still unaudited (body/control/operators/type model/tuple/project calls/etc.). |
+
+### 11.4 What is still missing for "đủ chi tiết / đủ inventory"
+
+To claim full inventory+drift audit, still need:
+- Per-file line-by-line read notes for all V3 source/test files listed above (especially `lower/header.go`, `parity/*`, all `emit/*_test.go`, `validate/validate_test.go`, sema/parser/lexer tests).
+- Per-feature parity matrix mapped to V1 files/functions (not only stage summary): events, graph vars, params, locals, control flow, calls (local/project/builtin/indirect/start/wait), operators, tuple/struct/map/list literals, property read/write replication, enum/element enums, aliases, component/tuple decls, manifest rows, validator rules.
+- V1 bind deep audit for files not read (body_ir/control/collection_ir/operators/type_model/binding_types/bindings/project_calls/vector_expr/tuple_* etc.).
+- Test evidence matrix: which test covers which parity case, and actual run output (currently blocked by no-shell constraint).
+- Corpus/real-project parity status table (not runnable now under no-shell constraint). 
+
+So current report is **detailed core audit + full file inventory appendix**, but **not a complete line-by-line 100% audit of every V3+V1 file yet**.
