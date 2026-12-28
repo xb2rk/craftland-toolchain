@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/source"
@@ -137,5 +138,44 @@ func TestNormalizePath(t *testing.T) {
 		if got := source.NormalizePath(in); got != want {
 			t.Errorf("NormalizePath(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+// Audit additions (Step 1): nil-snapshot and miss-path behavior.
+func TestSnapshotNilAndMiss(t *testing.T) {
+	var nilSnap *source.Snapshot
+	if nilSnap.Len() != 0 {
+		t.Errorf("nil Len = %d, want 0", nilSnap.Len())
+	}
+	if nilSnap.Digest() != (contract.Digest{}) {
+		t.Errorf("nil Digest must be zero")
+	}
+	if _, ok := nilSnap.ByPath("Assets/Main.fcg"); ok {
+		t.Errorf("nil ByPath must miss")
+	}
+	if _, ok := nilSnap.File(1); ok {
+		t.Errorf("nil File must miss")
+	}
+	if files := nilSnap.Files(); len(files) != 0 {
+		t.Errorf("nil Files = %v, want empty", files)
+	}
+
+	snap, err := source.ReadSnapshot(fstest.MapFS{
+		"Assets/Main.fcg": {Data: []byte("graph A {}")},
+	}, []string{"Assets/Main.fcg"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if snap.Len() != 1 || snap.Digest() == (contract.Digest{}) {
+		t.Errorf("Len/Digest = %d/%v, want 1/nonzero", snap.Len(), snap.Digest())
+	}
+	if _, ok := snap.ByPath("Assets/Missing.fcg"); ok {
+		t.Errorf("ByPath miss must return false")
+	}
+	if _, ok := snap.ByPath("Assets\\Main.fcg"); !ok {
+		t.Errorf("ByPath must normalize backslashes")
+	}
+	if _, ok := snap.File(contract.FileID(99)); ok {
+		t.Errorf("File(99) out of range must miss")
 	}
 }

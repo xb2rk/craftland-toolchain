@@ -209,6 +209,62 @@ func TestTypedAccessorsAndSetters(t *testing.T) {
 	}
 }
 
+// Audit additions (Step 1): Values/GetPacked/Quaternion/schema
+// accessors had no direct tests.
+func TestMsgValuesCopyAndPackedGetter(t *testing.T) {
+	m := wire.NewMsg(wire.MsgGraph)
+	m.Add(wire.Graph_Rules, wire.MessageValue{Msg: wire.NewMsg(wire.MsgRule)})
+	m.Add(wire.Graph_Rules, wire.MessageValue{Msg: wire.NewMsg(wire.MsgRule)})
+
+	vs := m.Values(wire.Graph_Rules)
+	if len(vs) != 2 {
+		t.Fatalf("Values = %d, want 2", len(vs))
+	}
+	vs[0] = wire.StringValue("mutated")
+	if again := m.Values(wire.Graph_Rules); len(again) != 2 {
+		t.Fatalf("Values after caller mutation = %d, want internal copy intact (2)", len(again))
+	}
+	if got := m.Values(wire.Graph_Name); got != nil {
+		t.Fatalf("Values of unset field = %v, want nil", got)
+	}
+	var nilMsg *wire.Msg
+	if nilMsg.Values(wire.Graph_Rules) != nil {
+		t.Errorf("nil Msg Values must be nil")
+	}
+	// No packed field is stored under a string field: getter nils.
+	m.Set(wire.Graph_Name, wire.StringValue("G"))
+	if got := m.GetPacked(wire.Graph_Name); got != nil {
+		t.Fatalf("GetPacked on string field = %v, want nil", got)
+	}
+	if nilMsg.GetPacked(wire.Graph_Name) != nil {
+		t.Errorf("nil Msg GetPacked must be nil")
+	}
+	// Wrong-kind first values read as zero, never panic.
+	if v, ok := m.GetVar(wire.Graph_Name); ok || v != 0 {
+		t.Errorf("GetVar on string field = %d/%v, want 0/false", v, ok)
+	}
+}
+
+func TestVarValueQuaternionAndSchemaAccessors(t *testing.T) {
+	// Components are float32 LE at tags (index+1)<<3|5; zeros omitted.
+	want := []byte{0x25, 0x00, 0x00, 0x80, 0x3f} // component 3 = 1.0
+	if got := wire.VarValueQuaternion([]float64{0, 0, 0, 1}).GetBytes(wire.VarValue_QuaternionValue); !reflect.DeepEqual(got, want) {
+		t.Fatalf("Quaternion payload = %x, want %x", got, want)
+	}
+	if got := wire.VarValueQuaternion([]float64{0, 0, 0, 0}).GetBytes(wire.VarValue_QuaternionValue); len(got) != 0 {
+		t.Fatalf("all-zero Quaternion payload = %x, want empty", got)
+	}
+	if f := wire.Graph_Name; f.Message() != wire.MsgGraph || f.Num() <= 0 {
+		t.Errorf("Graph_Name Message/Num = %v/%d", f.Message(), f.Num())
+	}
+	if got := wire.MsgGraph.String(); got != "Graph" {
+		t.Errorf("MsgGraph.String() = %q, want Graph", got)
+	}
+	if got := wire.MessageKind(250).String(); got != "Unknown" {
+		t.Errorf("unknown MessageKind String() = %q, want Unknown", got)
+	}
+}
+
 func assertPanics(t *testing.T, name string, fn func()) {
 	t.Helper()
 	defer func() {
