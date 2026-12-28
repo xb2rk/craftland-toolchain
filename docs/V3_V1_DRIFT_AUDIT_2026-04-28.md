@@ -913,3 +913,29 @@ This section records concrete V1 functions/behaviors read after the initial repo
 ### 15.27 V1 bind/editor_graphs.go (L1-L35)
 - Resolves editor graph field through imported editor declaration graph metadata.
 - **V3 mapping:** V3 editor graph support not audited in this pass.
+
+### 15.28 V1 bind/bindingkey.go (L1-L98)
+- Canonical structural binding keys for type/func/entity/generic/event/receiver/local-type/func-return spaces.
+- Single point for comparator/allocator naming.
+- **V3 mapping:** V3 does not expose equivalent binding-key model; impacts parity tooling/debuggability more than runtime emit.
+
+### 15.29 V1 bind/assembly.go (L1-L138)
+- Rebuilds binding tables from emitted assemblies (types/tuple markers/props/events/apis), validates owner/property edges and ambiguous names.
+- Binds unnamed alias nodes deterministically.
+- **V3 mapping:** V3 validate/manifest do not rebuild equivalent owner/property/event bindings from assemblies.
+
+### 15.30 V1 bind/aliases.go (L1-L92)
+- Alias AST decomposition and alias acceptance evaluation (`|`/`&`), including recursive named alias refs.
+- **V3 mapping:** V3 sema type/assign has alias handling in type model but not proven equivalent to this node-level acceptance.
+
+### 15.31 V1 bind/witnessbind.go (L1-L70)
+- Binds editor IDs and stock receiver-type witnesses (globalEntity/thisEntity) with strict shape checks.
+- **V3 mapping:** V3 parity/witness flow not equivalent; no evidence of same receiver-witness validation.
+
+### 15.32 Remaining unread/partial files (explicit)
+V1 bind still not line-read in this pass: `binding.go`? (read), `bindings.go` read, `binding_calls.go` read, `binding_types.go` read, `bindingkey.go` read, `body_ir.go` read, `builtin_bind.go` read, `collection_ir.go` read, `control.go` read, `declarations.go` read, `editor_graphs.go` read, `element_enums.go` read, `emit_lower.go` read, `enums.go` read, `graph.go` read partially earlier? (not fully), `graphfile.go` read, `helpers.go` read, `listeners.go` read, `opcodes.go` read, `operators.go` read, `project_calls.go` read, `replication.go` read, `resource.go` read, `source_types.go` read, `symbol_phase.go` read, `tuple_assembly.go` read, `tuple_fields.go` read, `type_model.go` read, `typid.go` not read, `types.go` not read, `vector_expr.go` read, `witnessbind.go` read, `assembly.go` read, `aliases.go` read.
+Still NOT READ: `bind/typid.go`, `bind/types.go`, `bind/graph.go` full (only header seen), and any bind test files (not inventoried here).
+V1 emit not read: `emit/profile.go`, `emit/editorlink.go`, `emit/bundle.go`, `emit/links.go` read, `emit/validate.go` read, `emit/tuple.go` read, `emit/aliases.go` read.
+V3 tests mostly NOT READ (see Section 11.2); V3 source docs minor not read.
+
+This means objective is still incomplete.
