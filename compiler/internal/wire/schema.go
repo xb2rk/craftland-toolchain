@@ -98,6 +98,57 @@ type FieldSpec struct {
 	Sub   MessageKind
 }
 
+// IDSpace classifies the numeric IDs a field carries (V1
+// compwire IDFieldSpaces, beside Schemas for the same reason:
+// the graphRow dependency visit and the Phase 6 comparator read
+// spaces from this table, never from hand-copied field numbers).
+type IDSpace string
+
+const (
+	IDSpaceType  IDSpace = "type"
+	IDSpaceProp  IDSpace = "owner.property"
+	IDSpaceEvent IDSpace = "event"
+	IDSpaceAPI   IDSpace = "api"
+)
+
+// idFieldSpaces is the single ID-space classification table.
+// Only numeric fields carrying IDs appear here.
+var idFieldSpaces = map[Field]IDSpace{
+	UgcType_BaseTypeIDs:         IDSpaceType,
+	UgcType_AcceptTypeIDs:       IDSpaceType,
+	UgcType_ID:                  IDSpaceType,
+	UgcType_GenericsID:          IDSpaceType,
+	UgcType_T0ID:                IDSpaceType,
+	UgcType_T1ID:                IDSpaceType,
+	TypeProp_ID:                 IDSpaceProp,
+	TypeProp_Type:               IDSpaceType,
+	TypeComp_ID:                 IDSpaceType,
+	TypeComp_Props:              IDSpaceProp,
+	TypeComp_Addables:           IDSpaceType,
+	TypeComp_MutuallyExclusives: IDSpaceType,
+	EnumType_TypeID:             IDSpaceType,
+	EnumType_ItemTypeID:         IDSpaceType,
+	CustomEvent_ID:              IDSpaceEvent,
+	CustomEvent_ArgsType:        IDSpaceType,
+	CustomAPI_ID:                IDSpaceAPI,
+	CustomAPI_ReturnType:        IDSpaceType,
+	CustomParam_Type:            IDSpaceType,
+	VarDef_TypeID:               IDSpaceType,
+	Rule_EventType:              IDSpaceEvent,
+	FuncCaller_Type:             IDSpaceAPI,
+	FuncCaller_ParamTypes:       IDSpaceType,
+	FuncCaller_ReturnType:       IDSpaceType,
+	FuncDefParam_Type:           IDSpaceType,
+	FuncDefParam_OutType:        IDSpaceType,
+}
+
+// IDSpaceOf returns the ID space carried by f, or false when f
+// carries no IDs (or is not a registered field).
+func IDSpaceOf(f Field) (IDSpace, bool) {
+	space, ok := idFieldSpaces[f]
+	return space, ok
+}
+
 // Field handles, one per schema field. Naming mirrors the schema
 // names (Message_Field) so goldens and diagnostics read the same.
 var (

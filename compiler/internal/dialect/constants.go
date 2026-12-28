@@ -32,3 +32,9 @@ const (
 	AssemblyFamilyList uint64 = 1
 	AssemblyFamilyMap  uint64 = 216
 )
+
+// AssemblyGenericDeclare is the UgcType declare value (field 1)
+// marking a generic-family declaration row in assembly TypeMap
+// (V1 emit/tuple.go assemblyGenericDeclare; emit registration
+// and assembly binding validation read the same value here).
+const AssemblyGenericDeclare uint64 = 16

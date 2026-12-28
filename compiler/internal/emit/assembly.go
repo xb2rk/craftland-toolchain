@@ -21,9 +21,8 @@ type EmittedAssembly struct {
 }
 
 const (
-	assemblyTupleDeclare   = 64
-	assemblyGenericDeclare = 16
-	componentBase          = 164 // builtin Component base ID (V1 validate.go)
+	assemblyTupleDeclare = 64
+	componentBase        = 164 // builtin Component base ID (V1 validate.go)
 )
 
 // EmitAssemblies encodes one Assembly message per header file
@@ -437,7 +436,7 @@ func (b *builder) registerGeneric(id uint64) {
 
 func assemblyGenericMsg(id, family uint64, parts []uint64) *wire.Msg {
 	m := wire.NewMsg(wire.MsgUgcType)
-	m.Set(wire.UgcType_Declare, wire.VarintValue(assemblyGenericDeclare))
+	m.Set(wire.UgcType_Declare, wire.VarintValue(dialect.AssemblyGenericDeclare))
 	m.Set(wire.UgcType_ID, wire.VarintValue(id))
 	m.Set(wire.UgcType_GenericsID, wire.VarintValue(family))
 	if len(parts) > 0 && parts[0] != 0 {
