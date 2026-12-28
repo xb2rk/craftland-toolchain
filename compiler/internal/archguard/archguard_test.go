@@ -471,6 +471,10 @@ var fieldRatchet = map[string]int{
 	"assembly.Bundle":         1,
 	"assembly.BundleInput":    4,
 	"assembly.factDeriver":    5,
+	// validate (Phase 6): the independent bundle validator's
+	// input envelope; growing it means a new evidence source,
+	// which must be argued, not slipped in.
+	"validate.Options": 3,
 }
 
 // TestStructFieldRatchet enforces fieldRatchet for the listed
@@ -496,6 +500,7 @@ func TestStructFieldRatchet(t *testing.T) {
 		"lower":     "lower",
 		"emit":      "emit",
 		"assembly":  "assembly",
+		"validate":  "validate",
 	}
 	fset := token.NewFileSet()
 	found := map[string]int{}
@@ -606,6 +611,12 @@ var internalImportAllowlist = map[string][]string{
 	// _test.go files may import widely and are exempt by design
 	// (archguard scans non-test files only).
 	"parity": {},
+	// validate (Phase 6): independent, bytes-only. Edges:
+	// wire (schemas), assembly (manifest name/BlobSourcePath/
+	// OperandRole types), dialect (pins/opcodes/IDFloor),
+	// toolchain (EditorSnapshot), contract (Bag). NEVER emit
+	// or sema — the checker must not share code with producers.
+	"validate": {"assembly", "contract", "dialect", "toolchain", "wire"},
 }
 
 // TestImportDAGAllowlist enforces internalImportAllowlist by

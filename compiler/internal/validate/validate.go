@@ -1,0 +1,278 @@
+package validate
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+
+	"craftland/compiler/internal/assembly"
+	"craftland/compiler/internal/contract"
+	"craftland/compiler/internal/dialect"
+	"craftland/compiler/internal/toolchain"
+	"craftland/compiler/internal/wire"
+)
+
+// Diagnostic rules emitted by this package. One rule per check
+// family so mutation fixtures can pin the exact rejection.
+const (
+	RuleInvalid      contract.RuleID = "validate.invalid"
+	RuleUnknownField contract.RuleID = "validate.unknown_field"
+	RuleUnresolved   contract.RuleID = "validate.unresolved"
+	RuleOwner        contract.RuleID = "validate.owner"
+	RuleLink         contract.RuleID = "validate.link"
+	RuleInventory    contract.RuleID = "validate.inventory"
+)
+
+// Options is the complete input to an independent validation
+// run. Files is the materialized bundle tree (assembly.Bundle
+// .Files shape). Editor may be nil (hermetic bundles validate
+// against assembly-declared tables only). Roles maps a
+// FuncCaller opcode code to the operand-role profile (V1
+// generation registry); nil skips caller-role checks, exactly
+// as V1 skipped signature checks without a Context.
+type Options struct {
+	Files  map[string][]byte
+	Editor *toolchain.EditorSnapshot
+	Roles  map[uint64]assembly.OperandRole
+}
+
+type manifestDoc struct {
+	ScriptDepend        map[string]manifestRow     `json:"ScriptDepend"`
+	ModuleDepend        []string                   `json:"ModuleDepend"`
+	ForceExportScripts  map[string][]string        `json:"ForceExportScripts"`
+	GraphID2Path        map[string]string          `json:"GraphID2Path"`
+	ElementEnumValueIDs map[string]json.RawMessage `json:"ElementEnumValueIDs"`
+}
+
+type manifestRow struct {
+	Scripts          []string            `json:"Scripts"`
+	ComponentItems   []uint64            `json:"ComponentItems"`
+	PartialPropItems map[string][]uint64 `json:"PartialPropItems"`
+	EnumItems        []uint64            `json:"EnumItems"`
+	EventItems       []uint64            `json:"EventItems"`
+}
+
+// Validate re-checks a bundle from its bytes alone and returns
+// every failure found as diagnostics (empty Bag = valid).
+// Checks whose inputs are missing (undecodable manifest,
+// missing graph blob) report and skip only their dependents,
+// so one tamper yields its own rejection, not a cascade.
+func Validate(opts Options) *contract.Bag {
+	bag := &contract.Bag{}
+	fail := func(rule contract.RuleID, format string, args ...any) {
+		bag.Errorf(rule, contract.PhaseValidate, contract.Span{}, format, args...)
+	}
+	files := opts.Files
+	if len(files) == 0 {
+		fail(RuleInvalid, "validate: empty bundle")
+		return bag
+	}
+	manifestData, ok := files[assembly.ScriptManifestFileName]
+	if !ok {
+		fail(RuleInventory, "validate: missing %s", assembly.ScriptManifestFileName)
+		return bag
+	}
+	var manifest manifestDoc
+	dec := json.NewDecoder(bytes.NewReader(manifestData))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&manifest); err != nil {
+		fail(RuleInvalid, "validate: manifest: %v", err)
+		return bag
+	}
+	if len(manifest.GraphID2Path) == 0 {
+		fail(RuleInventory, "validate: manifest has no graph inventory")
+	}
+	if manifest.ScriptDepend == nil {
+		fail(RuleInventory, "validate: manifest has no ScriptDepend table")
+	}
+
+	t := newSymbolTables(opts.Editor)
+	t.loadAssemblies(files, fail)
+	t.mergeEditor(opts.Editor, fail)
+	t.validateAliases(fail)
+	t.mergeEditorProps(opts.Editor)
+
+	// Graph inventory: every declared graph must exist, decode,
+	// carry its own ID, and bind to its manifest path.
+	graphsByID := map[string]*wire.Msg{}
+	for _, gid := range sortedKeys(manifest.GraphID2Path) {
+		rel := manifest.GraphID2Path[gid]
+		if !filepath.IsLocal(gid) || filepath.Base(gid) != gid || strings.Contains(gid, "\\") {
+			fail(RuleInventory, "validate: invalid graph ID %q", gid)
+			continue
+		}
+		if !strings.HasSuffix(rel, ".fcg") {
+			fail(RuleInventory, "validate: graph path %q is not an .fcg", rel)
+			continue
+		}
+		if source := assembly.BlobSourcePath(gid); strings.TrimPrefix(source, "./") != strings.TrimPrefix(rel, "./") {
+			fail(RuleInventory, "validate: graph ID %q does not bind to %q", gid, rel)
+			continue
+		}
+		data, ok := files[gid]
+		if !ok {
+			fail(RuleInventory, "validate: missing graph blob %q", gid)
+			continue
+		}
+		g := decodeBlob(data, wire.MsgGraph)
+		if g == nil {
+			fail(RuleInvalid, "validate: graph %s (%s): missing UGC blob envelope or empty payload", gid, rel)
+			continue
+		}
+		if err := checkUnknown(g); err != nil {
+			fail(RuleUnknownField, "validate: graph %s: %v", gid, err)
+		}
+		if got := g.GetString(wire.Graph_ID); got != gid {
+			fail(RuleInventory, "validate: graph %s (%s) carries ID %q", gid, rel, got)
+			continue
+		}
+		graphsByID[gid] = g
+	}
+	for _, name := range sortedKeys(files) {
+		if name == assembly.ScriptManifestFileName || strings.HasSuffix(name, ".fccb") || strings.HasSuffix(name, ".json") {
+			continue
+		}
+		if _, known := graphsByID[name]; !known {
+			fail(RuleInventory, "validate: unreferenced graph blob %q", name)
+		}
+	}
+
+	// ScriptDepend rows: IDs must resolve, partial props must
+	// belong to their declared owner.
+	allowedProps := map[string]map[uint64]bool{}
+	for _, gid := range sortedKeys(manifest.ScriptDepend) {
+		row := manifest.ScriptDepend[gid]
+		if !filepath.IsLocal(gid) || filepath.Base(gid) != gid || strings.Contains(gid, "\\") {
+			fail(RuleInventory, "validate: invalid dependency key %q", gid)
+			continue
+		}
+		if manifest.GraphID2Path[gid] == "" {
+			if _, ok := files[gid+".fccb"]; !ok {
+				fail(RuleInventory, "validate: orphan dependency row %q", gid)
+			}
+		}
+		for _, script := range row.Scripts {
+			if !filepath.IsLocal(script) || filepath.Base(script) != script || strings.Contains(script, "\\") {
+				fail(RuleInventory, "validate: %s: invalid script dependency %q", gid, script)
+				continue
+			}
+			if manifest.GraphID2Path[script] == "" {
+				if _, ok := files[script+".fccb"]; !ok {
+					fail(RuleInventory, "validate: %s: missing script dependency %q", gid, script)
+				}
+			}
+		}
+		for _, id := range row.ComponentItems {
+			if !t.resolvesType(id) && !t.resolvesEnum(id) && !t.scalarPins[id] {
+				fail(RuleUnresolved, "validate: %s: ComponentItems has no declaration for %d", gid, id)
+			}
+		}
+		for _, id := range row.EnumItems {
+			if !t.resolvesEnum(id) {
+				fail(RuleUnresolved, "validate: %s: EnumItems has no declaration for %d", gid, id)
+			}
+		}
+		for _, id := range row.EventItems {
+			if !t.resolvesEvent(id) {
+				fail(RuleUnresolved, "validate: %s: EventItems has no declaration for %d", gid, id)
+			}
+		}
+		allowed := map[uint64]bool{}
+		for _, ownerKey := range sortedKeys(row.PartialPropItems) {
+			owner, err := strconv.ParseUint(ownerKey, 10, 64)
+			if err != nil || strconv.FormatUint(owner, 10) != ownerKey {
+				fail(RuleOwner, "validate: %s: invalid partial owner %q", gid, ownerKey)
+				continue
+			}
+			for _, id := range row.PartialPropItems[ownerKey] {
+				if !t.propertyOwnedBy(owner, id) {
+					fail(RuleOwner, "validate: %s: PropID %d does not belong to owner %d", gid, id, owner)
+				}
+				allowed[id] = true
+			}
+		}
+		allowedProps[gid] = allowed
+	}
+
+	// Per-graph semantic checks (signatures, rule events,
+	// caller roles, cross-graph links).
+	members := graphMembersOf(graphsByID)
+	for _, gid := range sortedKeys(graphsByID) {
+		t.checkGraph(gid, graphsByID[gid], manifest, members, allowedProps[gid], opts, fail)
+	}
+	validateForceExports(manifest, fail)
+	return bag
+}
+
+func sortedKeys[V any](m map[string]V) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+// graphMember inventory: functions and fields a graph declares,
+// keyed by registration string, for cross-graph link checks.
+type graphMembers struct {
+	functions map[string]string
+	fields    map[string]bool
+}
+
+func graphMembersOf(graphsByID map[string]*wire.Msg) map[string]graphMembers {
+	members := map[string]graphMembers{}
+	for gid, g := range graphsByID {
+		m := graphMembers{functions: map[string]string{}, fields: map[string]bool{}}
+		for _, f := range g.GetMessages(wire.Graph_Functions) {
+			m.functions[f.GetString(wire.FuncCaller_ID)] = f.GetString(wire.FuncCaller_Name)
+		}
+		for _, v := range g.GetMessages(wire.Graph_Variables) {
+			m.fields[v.GetString(wire.VarDef_ID)] = true
+		}
+		members[gid] = m
+	}
+	return members
+}
+
+// opcodeCode resolves a dialect opcode handle to its pinned
+// wire code for role/link tables keyed by code.
+func opcodeCode(op dialect.Opcode) uint64 {
+	code, _ := op.Code()
+	return code
+}
+
+var (
+	opInvokeGraphFunc = opcodeCode(dialect.OpInvokeGraphFunc)
+	opStartGraphFunc  = opcodeCode(dialect.OpStartGraphFunc)
+	opSetGraphField   = opcodeCode(dialect.OpSetGraphField)
+	opGetGraphField   = opcodeCode(dialect.OpGetGraphField)
+	opGlobalEntity    = opcodeCode(dialect.OpGlobalEntity)
+)
+
+func containsString(list []string, want string) bool {
+	for _, s := range list {
+		if s == want {
+			return true
+		}
+	}
+	return false
+}
+
+func genericDeclarationName(m *wire.Msg) string {
+	tag, _ := m.GetVar(wire.UgcType_GenericsID)
+	t0, _ := m.GetVar(wire.UgcType_T0ID)
+	t1, _ := m.GetVar(wire.UgcType_T1ID)
+	switch {
+	case tag == 1 && t1 == 0:
+		return fmt.Sprintf("struct:List<%d>", t0)
+	case tag == 216:
+		return fmt.Sprintf("struct:Map<%d,%d>", t0, t1)
+	default:
+		return fmt.Sprintf("struct:generic:%d<%d,%d>", tag, t0, t1)
+	}
+}
