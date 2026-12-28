@@ -828,3 +828,26 @@ This section records concrete V1 functions/behaviors read after the initial repo
 ### 15.11 V3 testkit/testkit.go (read this pass)
 - Minimal hermetic mirror/std-lib fixture; pinned OB56 mirror digest constant.
 - **Risk:** hermetic fixtures are good for unit tests but insufficient for full parity claim without corpus/real-project runs.
+
+### 15.12 V1 bind/type_model.go (L1-L86)
+- `isKnownType` accepts scalar carriers, object/entity, collections, tuple decls, aliases, nominal parents/assignable, enum element/scalar, declared enum.
+- `scalarCarrier` walks enum element/scalar/nominal parent chain to scalar primitive.
+- `nilCastDefault` returns scalar zero for scalar carrier else nil.
+- `LoopIndexType` allows only int/float/Number.
+- **V3 mapping:** V3 has `typemodel.go/typemodel_assign.go/member_types.go`; parity not line-mapped. Need to confirm same scalar/nil-cast/loop-index rules.
+
+### 15.13 V1 bind/declarations.go (L1-L281)
+- `DeclarationRegistry` indexes project+builtin+editor declarations/imports/members and resolves visibility (`Visible`, `QualifiedImport`, `External`, `EntriesFor`, `ProjectImports`).
+- Handles local import path normalization and qualified declaration splitting.
+- **V3 mapping:** V3 `sema/registry*.go` provides symbol resolution but is a different model; must verify same import visibility/ambiguity/prelude behavior as V1 for P0-A/P1-B.
+
+### 15.14 V1 bind/binding_types.go (L1-L197)
+- `bindCast` allows declaration-assignable, enum scalar/string cast, entity cast, enum accepts value, runtime cast target, tuple cast from object/List<object>, nil cast, editor enum cast, literal cast rules.
+- `runtimeCastTarget` allows runtime-cast scalars/collections/function signatures/builtin same type/aliases/enum scalar/element.
+- `callArgumentAssignable` applies assignment compatibility plus builtin generic collection/object special cases and tuple-as-List<object> param case.
+- `entityCast`/`enumAssignableTo`/`operandAssignable` encode V1-specific acceptance.
+- **V3 mapping:** V3 sema assign/cast/call checks need parity audit against these exact rules (P1-A/P0).
+
+### 15.15 V1 bind/bindings.go (L1-L32)
+- ID-space binding map with conflict rejection (`Bind`).
+- **V3 mapping:** V3 uses typed IDs/alloc spaces differently; parity impact mainly in canonical comparison/manifest, not runtime semantics.
