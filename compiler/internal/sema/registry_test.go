@@ -369,6 +369,187 @@ func TestRegistryMoreBranches(t *testing.T) {
 	}
 }
 
+// TestPartialComponentMerge pins stock split components: one
+// abstract declaration plus partial continuations in other
+// builtin files are ONE component (e.g. Player x12 files,
+// AnimationControllerAttachable abstract in StdLibrary.fcc +
+// partial in Animation.fcc). They must index as a single
+// canonical symbol with unioned fields, or every
+// entity<Comp> type and view member breaks as ambiguous.
+func TestPartialComponentMerge(t *testing.T) {
+	bag := &contract.Bag{}
+	parse := func(id int, path, src string) *ast.File {
+		f := parser.ParseFile(source.File{ID: contract.FileID(id), Path: path, Bytes: []byte(src)}, bag)
+		if f == nil {
+			t.Fatalf("parse %s failed", path)
+		}
+		return f
+	}
+	base := parse(1, "StdLibrary.fcc", `
+abstract component Foo {
+    A int
+}
+`)
+	part := parse(2, "Extra.fcc", `
+partial component Foo {
+    B int
+}
+`)
+	graph := parse(3, "Assets/G.fcg", `
+static graph G {
+  func Run(e entity<Foo>) int {
+    return e.A + e.B
+  }
+}
+`)
+	if bag.HasErrors() {
+		t.Fatalf("parse diags: %v", bag.Items())
+	}
+	reg := sema.Build([]*ast.File{graph}, []*ast.File{base, part}, nil)
+	ents := reg.Entries(sema.KindComponent, "Foo")
+	if len(ents) != 1 {
+		t.Fatalf("component Foo entries = %d, want 1 merged canonical", len(ents))
+	}
+	members := reg.MembersOf(ents[0].Symbol.ID)
+	if len(members) != 2 {
+		t.Fatalf("Foo members = %d, want unioned A+B", len(members))
+	}
+	res := sema.CheckProgram(reg, []*ast.File{graph}, nil, sema.PlatformGate{})
+	if res.Diags.HasErrors() {
+		t.Fatalf("entity<Foo> view check diags: %v", res.Diags.Items())
+	}
+}
+
+// Probe (Phase 8 census): GetChildByName(thisEntity<Entity>)
+// must bind against a builtin entity<Entity> signature.
+func TestProbeGetChildByName(t *testing.T) {
+	bag := &contract.Bag{}
+	parse := func(id int, path, src string) *ast.File {
+		f := parser.ParseFile(source.File{ID: contract.FileID(id), Path: path, Bytes: []byte(src)}, bag)
+		if f == nil {
+			t.Fatalf("parse %s failed", path)
+		}
+		return f
+	}
+	lib := parse(1, "Lib.fcc", `
+abstract component Entity {
+}
+func GetChildByName(parent entity<Entity>, name string) entity<Entity>
+`)
+	graph := parse(2, "Assets/G.fcg", `
+import "Lib.fcc" as Lib
+
+graph G {
+  node entity<Entity>
+
+  func Init() {
+    node = GetChildByName(thisEntity<Entity>, "model")
+  }
+}
+`)
+	if bag.HasErrors() {
+		t.Fatalf("parse diags: %v", bag.Items())
+	}
+	reg := sema.Build([]*ast.File{graph}, []*ast.File{lib}, nil)
+	res := sema.CheckProgram(reg, []*ast.File{graph}, nil, sema.PlatformGate{})
+	if res.Diags.HasErrors() {
+		t.Fatalf("probe diags: %v", res.Diags.Items())
+	}
+}
+
+// TestEntityComponentBases pins V1 entityComponentAssignable
+// (replication.go) + canAssign rootEntityType (binding_types.go
+// :122,128): [combine Base] components assign to their base
+// entity view transitively, entity<Entity> is the root view
+// accepting every component view, and the reverse directions
+// reject. Census driver (Phase 8): GetChildByName takes
+// entity<Entity> while callers pass entity<UIWidget…>.
+func TestEntityComponentBases(t *testing.T) {
+	bag := &contract.Bag{}
+	parse := func(id int, path, src string) *ast.File {
+		f := parser.ParseFile(source.File{ID: contract.FileID(id), Path: path, Bytes: []byte(src)}, bag)
+		if f == nil {
+			t.Fatalf("parse %s failed", path)
+		}
+		return f
+	}
+	lib := parse(1, "Lib.fcc", `
+component Entity {
+    Tags List<string>
+}
+abstract component UIWidget {
+    IsVisible bool
+}
+[combine UIWidget]
+component UIWidgetImage {
+    Sprite string
+}
+[combine UIWidgetImage]
+component SpecialWidget {
+    Glow bool
+}
+component Unrelated {
+    X int
+}
+func GetChildByName(parent entity<Entity>, name string) entity<Entity>
+func TakeWidget(w entity<UIWidget>)
+`)
+	graph := parse(2, "Assets/G.fcg", `
+import "Lib.fcc" as Lib
+
+graph G {
+  node entity<Entity>
+  img entity<UIWidgetImage>
+  spec entity<SpecialWidget>
+  unrel entity<Unrelated>
+
+  func Init() {
+    node = GetChildByName(thisEntity<UIWidgetImage>, "model")
+    TakeWidget(img)
+    TakeWidget(spec)
+  }
+}
+`)
+	if bag.HasErrors() {
+		t.Fatalf("parse diags: %v", bag.Items())
+	}
+	reg := sema.Build([]*ast.File{graph}, []*ast.File{lib}, nil)
+	res := sema.CheckProgram(reg, []*ast.File{graph}, nil, sema.PlatformGate{})
+	if res.Diags.HasErrors() {
+		t.Fatalf("combine/root-entity check diags: %v", res.Diags.Items())
+	}
+	from := reg.SourceModule("Assets/G.fcg")
+	entityOf := func(comp string) sema.TypeHandle {
+		return resolveOK(t, reg, from, ast.DomainType{Type: ast.TypeRef{
+			Kind: ast.TypeGeneric, Name: "entity", Family: ast.FamilyEntity,
+			Args: []ast.DomainType{namedType(comp)},
+		}})
+	}
+	entE, entW, entImg, entSpec, entUnrel := entityOf("Entity"), entityOf("UIWidget"), entityOf("UIWidgetImage"), entityOf("SpecialWidget"), entityOf("Unrelated")
+	cases := []struct {
+		name       string
+		want, got  sema.TypeHandle
+		assignable bool
+	}{
+		{"img->widget (direct combine)", entW, entImg, true},
+		{"spec->widget (transitive combine)", entW, entSpec, true},
+		{"spec->img (direct combine)", entImg, entSpec, true},
+		{"img->root Entity", entE, entImg, true},
+		{"unrel->root Entity", entE, entUnrel, true},
+		{"widget->img (reverse reject)", entImg, entW, false},
+		{"root->widget (reverse reject)", entW, entE, false},
+		{"unrel->widget (unrelated reject)", entW, entUnrel, false},
+	}
+	for _, tc := range cases {
+		if got := reg.Assignable(tc.want, tc.got, false); got != tc.assignable {
+			t.Errorf("%s: Assignable=%v, want %v", tc.name, got, tc.assignable)
+		}
+	}
+	if !reg.Assignable(entityOf("Entity"), resolveOK(t, reg, from, namedType("entity")), false) {
+		t.Errorf("bare entity must assign to entity<Entity> (V1 rootEntityType both sides)")
+	}
+}
+
 func TestRegistryDeclareGraphMembers(t *testing.T) {
 	f := &ast.File{Path: "Ext.fcc", HeaderDecls: []ast.Decl{
 		&ast.DeclareGraphDecl{Name: "Ext", Body: []ast.DeclareMember{

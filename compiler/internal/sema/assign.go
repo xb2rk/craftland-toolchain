@@ -59,10 +59,10 @@ func (r *Registry) NilCastDefault(h TypeHandle) (dialect.BuiltinType, bool) {
 //
 // Deliberately excluded (later families, documented in the
 // sema-type-assign matrix row): operand/literal value-form
-// rules (operandAssignable's entity/enum branches), component
-// entity-view assignability (componentTypeAssignable's entity
-// branch), builtin-enum AcceptedTypes as an assignability
-// input (landed as a cast rule instead), and nil
+// rules (operandAssignable's entity/enum branches; the
+// type-to-type entity-view rules — root entity and [combine]
+// bases — landed Phase 8), builtin-enum AcceptedTypes as an
+// assignability input (landed as a cast rule instead), and nil
 // (see NilAssignable). The canAssign object/Number rules and
 // the string rule above are ported (collections increment).
 func (r *Registry) Assignable(want, actual TypeHandle, inContainer bool) bool {
@@ -100,6 +100,14 @@ func (r *Registry) assignable(want, actual TypeHandle, inContainer, noStringRule
 	// reverse (V1 canAssign rootEntityType rule; Phase 7 stock
 	// probe rejected bare -> entity<Comp>).
 	if isBareEntity(want) && isEntityGeneric(actual) {
+		return true
+	}
+	// Entity views: entity<Entity> is the root view accepting
+	// every entity view (V1 canAssign rootEntityType), and a
+	// [combine Base] component view assigns to its base view
+	// transitively (V1 entityComponentAssignable). Reverse
+	// directions reject.
+	if r.entityViewAssignable(want, actual) {
 		return true
 	}
 	// Alias on the want side: evaluate the alias expression
@@ -328,6 +336,100 @@ func (r *Registry) NilAssignable(want TypeHandle) bool {
 		return want.Class == TypeGeneric && p.Family == "entity"
 	}
 	return false
+}
+
+// entityViewArg returns the component argument of an
+// entity<Comp> handle.
+func entityViewArg(h TypeHandle) (TypeHandle, bool) {
+	p, ok := h.Payload.(*GenericTypePayload)
+	if !ok || h.Class != TypeGeneric || p.Family != "entity" || len(p.Args) != 1 {
+		return TypeHandle{}, false
+	}
+	return p.Args[0], true
+}
+
+// isRootEntityView reports the entity<Entity> handle: V1
+// rootEntityType's second form. Typed spelling of the text
+// rule: an entity view whose single argument is the component
+// named Entity (any origin — V1 compared type text).
+func isRootEntityView(h TypeHandle) bool {
+	arg, ok := entityViewArg(h)
+	if !ok {
+		return false
+	}
+	p, ok := arg.Payload.(*NamedTypePayload)
+	return ok && p.Target.Kind == KindComponent && p.Target.Name == "Entity"
+}
+
+// entityViewAssignable ports V1 entityComponentAssignable
+// (bind/replication.go) + the root branch of canAssign
+// (bind/binding_types.go): want entity<Base> accepts actual
+// entity<Comp> when Comp combines Base, transitively, over
+// [combine …] decorators collected from every split part of
+// Comp in its origin (V1 BS.ComponentBases accumulation).
+func (r *Registry) entityViewAssignable(want, actual TypeHandle) bool {
+	if !isEntityGeneric(want) || !isEntityGeneric(actual) {
+		return false
+	}
+	if isRootEntityView(want) {
+		return true
+	}
+	wantArg, wok := entityViewArg(want)
+	actualArg, aok := entityViewArg(actual)
+	if !wok || !aok {
+		return false
+	}
+	wp, ok1 := wantArg.Payload.(*NamedTypePayload)
+	ap, ok2 := actualArg.Payload.(*NamedTypePayload)
+	if !ok1 || !ok2 || wp.Target.Kind != KindComponent || ap.Target.Kind != KindComponent {
+		return false
+	}
+	seen := map[SymbolID]bool{}
+	var extends func(cur TypeHandle) bool
+	extends = func(cur TypeHandle) bool {
+		p := cur.Payload.(*NamedTypePayload)
+		if seen[p.Target] {
+			return false
+		}
+		seen[p.Target] = true
+		if SameType(cur, wantArg) {
+			return true
+		}
+		for _, base := range r.componentBases(p.Target) {
+			if extends(base) {
+				return true
+			}
+		}
+		return false
+	}
+	return extends(actualArg)
+}
+
+// componentBases resolves the [combine …] bases of every
+// registered part of one component (same origin and name),
+// each from its declaring module.
+func (r *Registry) componentBases(target SymbolID) []TypeHandle {
+	var out []TypeHandle
+	for _, e := range r.Entries(KindComponent, target.Name) {
+		if moduleOf(e.Symbol.ID).Origin != target.Origin {
+			continue
+		}
+		d, ok := r.declOf(e.Symbol.ID).(*ast.ComponentDecl)
+		if !ok {
+			continue
+		}
+		for _, dec := range d.Decorators {
+			if dec.Kind != ast.DecoratorCombine {
+				continue
+			}
+			for _, bt := range dec.Types {
+				if h, ok := r.ResolveType(moduleOf(e.Symbol.ID), bt); ok {
+					out = append(out, h)
+				}
+			}
+		}
+	}
+	return out
 }
 
 // isBareEntity reports the empty entity generic handle.
