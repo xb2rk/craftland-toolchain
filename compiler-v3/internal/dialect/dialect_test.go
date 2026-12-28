@@ -112,6 +112,36 @@ func TestBuiltinTypeTable(t *testing.T) {
 	}
 }
 
+func TestVectorAxesPerBuiltin(t *testing.T) {
+	// V1 bind/vector_expr.go VectorExpressions: Vector2 has X/Y axes,
+	// Vector3 has X/Y/Z, Quaternion has no axis ABI.
+	if !BuiltinVector2.HasVectorAxis(VectorAxisX) || !BuiltinVector2.HasVectorAxis(VectorAxisY) {
+		t.Fatal("Vector2 must have X/Y axes")
+	}
+	if BuiltinVector2.HasVectorAxis(VectorAxisZ) {
+		t.Fatal("Vector2 must not have a Z axis")
+	}
+	if !BuiltinVector3.HasVectorAxis(VectorAxisZ) {
+		t.Fatal("Vector3 must have a Z axis")
+	}
+	if BuiltinQuaternion.HasVectorAxis(VectorAxisX) {
+		t.Fatal("Quaternion has no axis ABI (V1 vector_expr.go)")
+	}
+	if BuiltinInt.HasVectorAxis(VectorAxisX) {
+		t.Fatal("non-vector builtin must not report axes")
+	}
+	ax, ok := ParseVectorAxis("Y")
+	if !ok || ax != VectorAxisY || ax.String() != "Y" {
+		t.Fatalf("ParseVectorAxis(Y)=%v,%v", ax, ok)
+	}
+	if _, ok := ParseVectorAxis("W"); ok {
+		t.Fatal("W is not a vector axis name in the grammar")
+	}
+	if _, ok := ParseVectorAxis(""); ok {
+		t.Fatal("empty axis name must not parse")
+	}
+}
+
 func TestScalarKind_String(t *testing.T) {
 	cases := map[ScalarKind]string{
 		ScalarInt: "int", ScalarFloat: "float", ScalarBool: "bool", ScalarString: "string",

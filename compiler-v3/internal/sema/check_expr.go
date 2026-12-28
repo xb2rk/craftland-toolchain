@@ -135,7 +135,10 @@ func (c *checker) checkExprInner(e ast.Expr) TypeInfo {
 		for _, el := range v.Elems {
 			c.checkExpr(el)
 		}
-		return TypeInfo{Class: ClassNamed, Name: v.Head}
+		// Grammar boundary: the written head spelling resolves to its
+		// typed builtin identity once, here at construction.
+		bt, _ := dialect.BuiltinByName(v.Head)
+		return TypeInfo{Class: ClassNamed, Name: v.Head, Builtin: bt}
 	case *ast.ListLitExpr:
 		return c.checkListLit(v)
 	case *ast.MapLitExpr:
@@ -265,10 +268,10 @@ func collectionConstructorFamily(call *ast.CallExpr) (ast.GenericFamily, bool) {
 	if !ok {
 		return ast.FamilyNone, false
 	}
-	switch id.Name {
-	case "List":
+	switch bt, _ := dialect.BuiltinByName(id.Name); bt {
+	case dialect.BuiltinList:
 		return ast.FamilyList, true
-	case "Map":
+	case dialect.BuiltinMap:
 		return ast.FamilyMap, true
 	}
 	return ast.FamilyNone, false

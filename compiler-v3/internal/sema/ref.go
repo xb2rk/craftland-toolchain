@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"craftland/compiler-v3/internal/contract"
+	"craftland/compiler-v3/internal/dialect"
 	"craftland/compiler-v3/internal/frontend/ast"
 )
 
@@ -98,9 +99,9 @@ type Ref struct {
 	HasID     bool
 	// RefTupleField: declaration slot index.
 	Slot int
-	// RefVectorAxis: carrier head ("Vector2"/"Vector3") and axis name.
-	VectorHead string
-	Axis       string
+	// RefVectorAxis: carrier builtin (Vector2/Vector3) and typed axis.
+	VectorHead dialect.BuiltinType
+	Axis       dialect.VectorAxis
 	// RefEnumValue: decoded literal.
 	EnumType   string
 	EnumText   string

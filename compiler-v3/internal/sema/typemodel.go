@@ -258,12 +258,15 @@ func (ix *Index) classify(fileID contract.FileID, dt ast.DomainType, depth int, 
 		if fam == ast.FamilyNone {
 			// Programmatically built TypeRefs may omit Family;
 			// derive it from the spelling once, here at the boundary.
-			switch tr.Name {
-			case "List":
+			// Programmatic TypeRefs may omit Family; recover it from
+			// the typed builtin identity of the spelling (dialect is
+			// the single vocabulary source) — no literal switches.
+			switch bt, _ := dialect.BuiltinByName(tr.Name); bt {
+			case dialect.BuiltinList:
 				fam = ast.FamilyList
-			case "Map":
+			case dialect.BuiltinMap:
 				fam = ast.FamilyMap
-			case "entity":
+			case dialect.BuiltinEntity:
 				fam = ast.FamilyEntity
 			}
 		}
@@ -455,18 +458,9 @@ func DomainOf(t TypeInfo) NumericDomain {
 	}
 	switch t.Class {
 	case ClassScalar:
-		switch t.Name {
-		case "int64":
-			return DomainInt64
-		case "int":
-			return DomainInt
-		case "float":
-			return DomainFloat
-		case "string":
-			return DomainString
-		case "bool":
-			return DomainBool
-		}
+		// int64-vs-int distinction rides on t.Builtin (handled by the
+		// typed switch above); Scalar is the storage fallback only.
+		// No spelling switch: builtinScalarInfo tags Builtin always.
 		switch t.Scalar {
 		case dialect.ScalarInt:
 			return DomainInt
@@ -521,7 +515,7 @@ func isEntityLike(t TypeInfo) bool {
 	if t.Builtin == dialect.BuiltinEntity {
 		return true
 	}
-	return t.Symbol != nil && t.Symbol.ID.Name == "entity"
+	return false
 }
 
 // --- assignability (port of V1 assignmentCompatibleAtMode) ---

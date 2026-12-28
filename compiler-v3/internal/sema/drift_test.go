@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"craftland/compiler-v3/internal/contract"
+	"craftland/compiler-v3/internal/dialect"
 	"craftland/compiler-v3/internal/frontend/ast"
 	"craftland/compiler-v3/internal/source"
 	"craftland/compiler-v3/internal/toolchain"
@@ -213,5 +214,46 @@ func TestRefPayloads(t *testing.T) {
 	}
 	if len(res.RefMissing) != 0 {
 		t.Fatalf("unexpected missing refs: %v", res.RefMissing)
+	}
+}
+
+// TestVectorAxisRef locks per-carrier axis validity (V1
+// VectorExpressions): Vector3.Z resolves to a typed axis ref;
+// Vector2.Z and Quaternion.X have no axis ABI and must not.
+func TestVectorAxisRef(t *testing.T) {
+	gen := testGen(t, nil)
+	accept := []source.File{srcFile(1, "main.fcg", "graph Main {\n  func F() float {\n    var v = Vector3{1, 2, 3}\n    return v.Z\n  }\n}\n")}
+	res := CheckWithResult(gen, accept)
+	if len(res.Diagnostics) != 0 {
+		t.Fatalf("diags: %+v", res.Diagnostics)
+	}
+	found := false
+	for _, r := range res.Refs {
+		if r.Kind == RefVectorAxis {
+			found = true
+			if r.VectorHead != dialect.BuiltinVector3 || r.Axis != dialect.VectorAxisZ {
+				t.Fatalf("axis ref=%+v want head Vector3 axis Z", r)
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("expected RefVectorAxis for Vector3.Z, refs=%v missing=%v", res.Refs, res.RefMissing)
+	}
+	rejects := map[string]string{
+		"vector2_z":    "graph Main {\n  func F() {\n    var v = Vector2{1, 2}\n    var f float = v.Z\n  }\n}\n",
+		"quaternion_x": "graph Main {\n  func F() {\n    var q = Quaternion{0, 0, 0, 1}\n    var f float = q.X\n  }\n}\n",
+	}
+	for name, src := range rejects {
+		t.Run(name, func(t *testing.T) {
+			res := CheckWithResult(gen, []source.File{srcFile(1, "main.fcg", src)})
+			for _, r := range res.Refs {
+				if r.Kind == RefVectorAxis {
+					t.Fatalf("axis ref recorded for invalid axis: %+v", r)
+				}
+			}
+			if len(res.RefMissing) == 0 {
+				t.Fatalf("expected unresolved member in RefMissing, refs=%v diags=%v", res.Refs, res.Diagnostics)
+			}
+		})
 	}
 }

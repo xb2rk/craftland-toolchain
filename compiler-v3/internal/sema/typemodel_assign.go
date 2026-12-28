@@ -144,13 +144,24 @@ func (ix *Index) strictIn(actual, expected TypeInfo, inContainer bool) bool {
 	return false
 }
 
+// rootEntityComponentName is the mirror-data spelling of the root
+// entity component (StdLibrary.fcc component "Entity", wire ID 10 —
+// distinct from the builtin `entity` type keyword, ID 240). It is
+// the single boundary where this mirror name is compared; removing
+// it produced 101-1106 false type_mismatch diags on stock corpora
+// (entity<T> vs entity<Entity> targets).
+const rootEntityComponentName = "Entity"
+
 func rootEntityType(t TypeInfo) bool {
 	if t.Class == ClassNamed && t.Builtin == dialect.BuiltinEntity {
 		return true
 	}
 	if t.Class == ClassGeneric && t.Family == ast.FamilyEntity && len(t.Args) == 1 {
 		arg := t.Args[0]
-		return arg.Builtin == dialect.BuiltinEntity || arg.Name == "Entity"
+		if arg.Builtin == dialect.BuiltinEntity {
+			return true
+		}
+		return arg.Symbol != nil && arg.Symbol.ID.Name == rootEntityComponentName
 	}
 	return false
 }

@@ -555,15 +555,31 @@ func isVectorType(t TypeInfo) bool {
 	if t.Class != ClassNamed {
 		return false
 	}
+	// Typed identity only: classify and the literal constructors tag
+	// Builtin at creation, so no spelling/symbol-name fallback here.
 	switch t.Builtin {
 	case dialect.BuiltinVector2, dialect.BuiltinVector3, dialect.BuiltinQuaternion:
 		return true
 	}
-	switch t.Name {
-	case "Vector2", "Vector3", "Quaternion":
-		return true
+	return false
+}
+
+// vectorAxisOf resolves a written member name to a typed axis for a
+// vector-typed value. Axis validity is per-carrier data in dialect
+// (V1 VectorExpressions: Vector2 X/Y, Vector3 X/Y/Z, Quaternion
+// none); ParseVectorAxis is the single spelling boundary.
+func vectorAxisOf(t TypeInfo, member string) (dialect.VectorAxis, bool) {
+	if !isVectorType(t) {
+		return dialect.VectorAxisNone, false
 	}
-	return t.Symbol != nil && (t.Symbol.ID.Name == "Vector2" || t.Symbol.ID.Name == "Vector3" || t.Symbol.ID.Name == "Quaternion")
+	ax, ok := dialect.ParseVectorAxis(member)
+	if !ok {
+		return dialect.VectorAxisNone, false
+	}
+	if !t.Builtin.HasVectorAxis(ax) {
+		return dialect.VectorAxisNone, false
+	}
+	return ax, true
 }
 
 // builtinTypeRef builds a type ref for a dialect builtin by its

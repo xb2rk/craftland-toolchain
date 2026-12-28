@@ -278,8 +278,8 @@ func (c *checker) checkMember(v *ast.MemberExpr) TypeInfo {
 		}
 	}
 	// Vector axis read on a typed vector value: obj.X/Y/Z.
-	if isVectorType(objT) && isAxisName(v.Name) {
-		c.recordRef(v, Ref{Kind: RefVectorAxis, VectorHead: typeName(objT), Axis: v.Name})
+	if ax, ok := vectorAxisOf(objT, v.Name); ok {
+		c.recordRef(v, Ref{Kind: RefVectorAxis, VectorHead: objT.Builtin, Axis: ax})
 		info, _ := builtinScalarInfo(dialect.BuiltinFloat)
 		return info
 	}
@@ -287,10 +287,6 @@ func (c *checker) checkMember(v *ast.MemberExpr) TypeInfo {
 	// this slice; accepting them here keeps the corpus gate at
 	// zero false positives while member resolution is completed.
 	return TypeInfo{Class: ClassUnknown}
-}
-
-func isAxisName(name string) bool {
-	return name == "X" || name == "Y" || name == "Z"
 }
 
 func (c *checker) fieldTypeOf(sym *Symbol, name string) (TypeInfo, bool) {
@@ -472,10 +468,13 @@ func (c *checker) checkTupleLit(v *ast.TupleLitExpr) TypeInfo {
 			c.diag(contract.RuleSemaUnresolvedName, f.Span_, "type %s has no field %s", v.Name, f.Name)
 		}
 	}
+	// Typed identity at construction (same boundary rule as vector
+	// literals): the written spelling resolves once via dialect.
+	bt, _ := dialect.BuiltinByName(v.Name)
 	if sym != nil {
-		return TypeInfo{Class: ClassNamed, Name: v.Name, Symbol: sym}
+		return TypeInfo{Class: ClassNamed, Name: v.Name, Symbol: sym, Builtin: bt}
 	}
-	return TypeInfo{Class: ClassNamed, Name: v.Name}
+	return TypeInfo{Class: ClassNamed, Name: v.Name, Builtin: bt}
 }
 
 func (c *checker) checkAnonFunc(fn *ast.AnonFuncExpr) {

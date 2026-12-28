@@ -168,6 +168,67 @@ func BuiltinByName(name string) (BuiltinType, bool) {
 	return b, ok
 }
 
+// VectorAxis is one typed vector axis member (grammar-closed:
+// X/Y/Z — V1 bind/vector_expr.go bindVectorAddress accepts exactly
+// these names at the syntax boundary).
+type VectorAxis uint8
+
+const (
+	VectorAxisNone VectorAxis = iota
+	VectorAxisX
+	VectorAxisY
+	VectorAxisZ
+)
+
+func (a VectorAxis) String() string {
+	switch a {
+	case VectorAxisX:
+		return "X"
+	case VectorAxisY:
+		return "Y"
+	case VectorAxisZ:
+		return "Z"
+	}
+	return ""
+}
+
+// ParseVectorAxis converts a written member name to its typed axis.
+// This is the single spelling->typed boundary for axis names.
+func ParseVectorAxis(name string) (VectorAxis, bool) {
+	switch name {
+	case "X":
+		return VectorAxisX, true
+	case "Y":
+		return VectorAxisY, true
+	case "Z":
+		return VectorAxisZ, true
+	}
+	return VectorAxisNone, false
+}
+
+// vectorAxesByBuiltin is the per-carrier axis table (V1
+// VectorExpressions in bind/vector_expr.go: Vector2 X/Y, Vector3
+// X/Y/Z). Quaternion intentionally has no entry: V1 defines no
+// axis ABI for it, so axis reads on Quaternion do not resolve.
+// Sema asks this table; it never hardcodes axis names itself.
+var vectorAxesByBuiltin = map[BuiltinType][]VectorAxis{
+	BuiltinVector2: {VectorAxisX, VectorAxisY},
+	BuiltinVector3: {VectorAxisX, VectorAxisY, VectorAxisZ},
+}
+
+// HasVectorAxis reports whether builtin b carries axis a.
+func (b BuiltinType) HasVectorAxis(a VectorAxis) bool {
+	if a == VectorAxisNone {
+		return false
+	}
+	for _, x := range vectorAxesByBuiltin[b] {
+		if x == a {
+			return true
+		}
+	}
+	return false
+}
+
 // OpcodeName identifies an opcode by stable name. Wire field layouts
 // are owned by the wire package (wire.Schemas is the single source);
 // the descriptor owns opcodes, carriers, features and pins only —
