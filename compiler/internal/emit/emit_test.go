@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"craftland/compiler/internal/alloc"
+	"craftland/compiler/internal/assembly"
 	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/emit"
@@ -36,6 +37,15 @@ func runEmit(t *testing.T, files []*ir.File, deps emit.Deps) emit.Result {
 	if deps.Alloc == nil {
 		deps.Alloc = alloc.New(uint64(dialect.IDFloor), nil)
 		deps.Alloc.FreezeTypes()
+	}
+	// Canonical spellings are assembly-owned; hermetic tests pin
+	// the editor-less synthetic forms through the same seams
+	// production uses.
+	if deps.GraphID == nil {
+		deps.GraphID = assembly.GraphIDFunc(deps.Editor)
+	}
+	if deps.DisplayPath == nil {
+		deps.DisplayPath = assembly.DisplayPathFunc()
 	}
 	res := emit.EmitGraphs(files, deps)
 	return res

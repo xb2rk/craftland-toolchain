@@ -10,7 +10,8 @@
 // verifies declaration order and allocates the synthetic
 // $modify capture slots IR does not carry.
 //
-// GraphID and display-path spelling are seams owned by the
-// canonical-path increment (Task 5): Deps carries the two
-// functions, tests inject the V1 formulas.
+// GraphID and display-path spelling are owned by
+// internal/assembly (canonical-path-id): Deps carries the two
+// functions (assembly.GraphIDFunc / assembly.DisplayPathFunc);
+// emit delegates and never re-derives the Assets/ rule.
 package emit

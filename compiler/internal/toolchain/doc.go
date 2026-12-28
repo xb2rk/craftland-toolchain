@@ -9,11 +9,11 @@
 //     carrier table is global immutable vocabulary. Opcode/
 //     feature tables join dialect with their first consumers
 //     (sema/emit increments), not here.
-//   - EditorSnapshot.BlobID and Generation.GraphID are deferred
-//     to the assembly increment, which owns the single canonical
-//     path->display->graphID function (matrix
-//     canonical-path-id). The snapshot Prefix needed to compute
-//     them is loaded here.
-//   - Canonical parity ID-space classification (V3
-//     IDFieldSpaces) belongs to the parity package (Phase 6).
+//   - EditorSnapshot.BlobID and Generation.GraphID live in
+//     internal/assembly (canonical-path-id, landed Phase 5),
+//     which owns the single path->display->graphID function;
+//     this package loads the Prefix it needs.
+//   - Canonical ID-space classification landed with the wire
+//     schema in Phase 5 (wire.IDSpaceOf); parity alpha-renaming
+//     per space remains Phase 6 work.
 package toolchain

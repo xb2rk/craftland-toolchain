@@ -67,9 +67,9 @@ type EditorGraph struct {
 // typed registration tables). Declaration pairing/typing stays
 // with sema, which owns the parsed header sources.
 //
-// Deferred: BlobID (base64(prefix || displayPath)) lands with the
-// assembly increment that owns the canonical path function; the
-// Prefix needed to compute it is loaded here.
+// BlobID (base64(prefix || displayPath)) is computed by
+// internal/assembly (canonical-path-id owner); this snapshot
+// only loads the Prefix it needs.
 type EditorSnapshot struct {
 	Prefix   []byte
 	UIDSeed  uint64

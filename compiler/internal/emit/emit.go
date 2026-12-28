@@ -2,7 +2,6 @@ package emit
 
 import (
 	"fmt"
-	"strings"
 
 	"craftland/compiler/internal/alloc"
 	"craftland/compiler/internal/contract"
@@ -27,8 +26,11 @@ type RuleID = contract.RuleID
 // Deps carries every numeric-identity source emit may consult.
 // Alloc must be frozen (symbol phase complete). Mirror and
 // Editor may be nil in hermetic generations; lookups against
-// them then miss and diagnose. GraphID/DisplayPath nil means
-// the V1 synthetic formulas (own:// + Assets prefix rule).
+// them then miss and diagnose. GraphID/DisplayPath are the
+// canonical-spelling seams owned by internal/assembly
+// (assembly.GraphIDFunc / assembly.DisplayPathFunc): emit never
+// invents a spelling — a nil DisplayPath passes paths through
+// unchanged and a nil/empty GraphID diagnoses missing_id.
 type Deps struct {
 	Alloc       *alloc.Allocator
 	Reg         *sema.Registry
@@ -238,16 +240,15 @@ func (b *builder) unsupported(span contract.Span, format string, args ...any) {
 	b.diag(RuleEmitUnsupported, span, format, args...)
 }
 
-// displayPath is the seam (Task 5 canonical-path owns the real
-// rules); the default is V1's prefix rule.
+// displayPath delegates to the assembly-owned canonical
+// spelling supplied in Deps. Nil passes the path through
+// unchanged (hermetic test graphs); emit never re-derives the
+// Assets/ rule itself.
 func (b *builder) displayPath(path string) string {
 	if b.deps.DisplayPath != nil {
 		return b.deps.DisplayPath(path)
 	}
-	if strings.HasPrefix(path, "Assets/") {
-		return "./" + path
-	}
-	return "./Assets/" + path
+	return path
 }
 
 func (b *builder) graphID(path string) string {
@@ -256,7 +257,8 @@ func (b *builder) graphID(path string) string {
 			return id
 		}
 	}
-	return "own://" + b.displayPath(path)
+	b.diag(RuleEmitMissingID, contract.Span{Path: path}, "no graph ID supplied for %s", path)
+	return ""
 }
 
 func (b *builder) posString(span contract.Span) string {

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"craftland/compiler/internal/alloc"
+	"craftland/compiler/internal/assembly"
 	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/emit"
@@ -55,7 +56,7 @@ func BenchmarkEmitPipeline(b *testing.B) {
 		reg.InternDerivedTypes(&res, al)
 		al.FreezeTypes()
 		irFiles, _ := lower.LowerProject(files, &res, reg, al)
-		out := emit.EmitGraphs(irFiles, emit.Deps{Alloc: al, Reg: reg, Mirror: testMirror()})
+		out := emit.EmitGraphs(irFiles, emit.Deps{Alloc: al, Reg: reg, Mirror: testMirror(), GraphID: assembly.GraphIDFunc(nil), DisplayPath: assembly.DisplayPathFunc()})
 		if len(out.Graphs) == 0 {
 			b.Fatal("no graphs emitted")
 		}

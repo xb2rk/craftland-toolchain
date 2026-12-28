@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"craftland/compiler/internal/alloc"
+	"craftland/compiler/internal/assembly"
 	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/emit"
@@ -81,6 +82,7 @@ func emitAssemblies(t *testing.T, p asmPipeline) ([]emit.EmittedAssembly, *contr
 	ed := &toolchain.EditorSnapshot{Contract: toolchain.DefaultEditorContract()}
 	return emit.EmitAssemblies(p.files, emit.Deps{
 		Alloc: p.al, Reg: p.reg, Mirror: asmMirror(), Editor: ed,
+		GraphID: assembly.GraphIDFunc(ed), DisplayPath: assembly.DisplayPathFunc(),
 	})
 }
 
@@ -317,7 +319,8 @@ func TestEmitAssemblyPresence(t *testing.T) {
 		Graph: &ir.Graph{Name: "G", Module: "Assets/G.fcg"},
 	}
 	out, bag := emit.EmitAssemblies([]*ir.File{empty, graph}, emit.Deps{
-		Alloc: alloc.New(uint64(dialect.IDFloor), nil),
+		Alloc:   alloc.New(uint64(dialect.IDFloor), nil),
+		GraphID: assembly.GraphIDFunc(nil), DisplayPath: assembly.DisplayPathFunc(),
 	})
 	if bag.HasErrors() {
 		t.Fatalf("diags: %v", bag.Items())
@@ -335,7 +338,7 @@ func TestEmitAssemblyPresence(t *testing.T) {
 	// skipped entirely (V1 gate) but the file still emits.
 	p := runAsmPipeline(t, nil)
 	edOff := &toolchain.EditorSnapshot{} // Contract zero: TupleAssembly false
-	out2, _ := emit.EmitAssemblies(p.files, emit.Deps{Alloc: p.al, Reg: p.reg, Mirror: asmMirror(), Editor: edOff})
+	out2, _ := emit.EmitAssemblies(p.files, emit.Deps{Alloc: p.al, Reg: p.reg, Mirror: asmMirror(), Editor: edOff, GraphID: assembly.GraphIDFunc(edOff), DisplayPath: assembly.DisplayPathFunc()})
 	var asm2 *wire.Msg
 	for _, a := range out2 {
 		if strings.HasSuffix(a.Path, "Types.fcc") {
