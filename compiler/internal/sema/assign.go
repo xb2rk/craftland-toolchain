@@ -58,11 +58,13 @@ func (r *Registry) NilCastDefault(h TypeHandle) (dialect.BuiltinType, bool) {
 //     List/Map (V1 collectionAssignable).
 //
 // Deliberately excluded (later families, documented in the
-// sema-type-assign matrix row): operand/literal rules
-// (operandAssignable), component entity-view assignability
-// (componentTypeAssignable's entity branch), collection
-// constructor fits, builtin-enum AcceptedTypes, and nil
-// (see NilAssignable).
+// sema-type-assign matrix row): operand/literal value-form
+// rules (operandAssignable's entity/enum branches), component
+// entity-view assignability (componentTypeAssignable's entity
+// branch), builtin-enum AcceptedTypes as an assignability
+// input (landed as a cast rule instead), and nil
+// (see NilAssignable). The canAssign object/Number rules and
+// the string rule above are ported (collections increment).
 func (r *Registry) Assignable(want, actual TypeHandle, inContainer bool) bool {
 	return r.assignable(want, actual, inContainer, false, map[SymbolID]bool{})
 }
@@ -78,6 +80,21 @@ func (r *Registry) assignable(want, actual TypeHandle, inContainer, noStringRule
 	}
 	if SameType(want, actual) {
 		return true
+	}
+	// V1 canAssign top-of-operandAssignable: object accepts any
+	// valid actual; Number accepts int/float/Number actuals.
+	if wp, ok := want.Payload.(*ScalarTypePayload); ok && want.Class == TypeScalar {
+		switch wp.Carrier {
+		case dialect.BuiltinObject:
+			return true
+		case dialect.BuiltinNumber:
+			if ac, ok := scalarCarrierOf(actual); ok {
+				switch ac {
+				case dialect.BuiltinInt, dialect.BuiltinFloat, dialect.BuiltinNumber:
+					return true
+				}
+			}
+		}
 	}
 	// Alias on the want side: evaluate the alias expression
 	// against the actual type (V1 aliasAccepts).

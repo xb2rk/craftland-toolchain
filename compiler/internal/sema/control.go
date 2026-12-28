@@ -75,19 +75,11 @@ func literalInt64(v CastValue) (int64, bool) {
 // RangeTypes decomposes a for-range operand (V1 RangeControl
 // via SourceType.Collection): List<T> iterates with an int key
 // and T values; Map<K,V> with K/V. Anything else is not a
-// range collection.
+// range collection. Delegates to Decompose (collections.go) so
+// the decomposition lives in exactly one place.
 func (r *Registry) RangeTypes(h TypeHandle) (key, elem TypeHandle, ok bool) {
-	switch p := h.Payload.(type) {
-	case *ListTypePayload:
-		if h.Class == TypeList {
-			return ScalarType(dialect.BuiltinInt), p.Elem, true
-		}
-	case *MapTypePayload:
-		if h.Class == TypeMap {
-			return p.Key, p.Elem, true
-		}
-	}
-	return TypeHandle{}, TypeHandle{}, false
+	_, key, elem, ok = r.Decompose(h)
+	return key, elem, ok
 }
 
 // JumpKind classifies loop jumps.

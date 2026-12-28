@@ -363,10 +363,11 @@ var fieldRatchet = map[string]int{
 	"sema.FuncValueCandidate": 2,
 	"sema.CallRefPayload":     5,
 	// sema control (Phase 3 control): loop/output plan structs.
-	"sema.IndexPlan":    3,
-	"sema.LoopState":    1,
-	"sema.OutputDecl":   2,
-	"sema.OutputBuffer": 2,
+	"sema.IndexPlan":     3,
+	"sema.LoopState":     1,
+	"sema.OutputDecl":    2,
+	"sema.OutputBuffer":  2,
+	"sema.CollectionABI": 4,
 }
 
 // TestStructFieldRatchet enforces fieldRatchet for the listed

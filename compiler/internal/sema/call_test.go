@@ -236,10 +236,18 @@ func TestMatchCallArgSpecialCases(t *testing.T) {
 		t.Errorf("builtin List<object> <- tuple = %+v, want Found", res)
 	}
 	plainCand := mkCand([]sema.CallParam{cp(listTypeOf(objH))}, false, intH)
+	// V1 canAssign object rule reaches container elements, so a
+	// plain List<object> param also accepts List<int>; the
+	// builtin-only distinction is the tuple case below.
 	res = reg.MatchCall([]sema.Candidate{plainCand},
 		[]sema.CallArg{argOf(listTypeOf(intH))}, plain, ctx)
+	if res.Status != sema.MatchFound {
+		t.Errorf("non-builtin List<object> <- List<int> = %+v, want Found (object rule)", res)
+	}
+	res = reg.MatchCall([]sema.Candidate{plainCand},
+		[]sema.CallArg{argOf(byName("Pair"))}, plain, ctx)
 	if res.Status != sema.MatchNone {
-		t.Errorf("non-builtin List<object> <- List<int> = %+v, want None", res)
+		t.Errorf("non-builtin List<object> <- tuple = %+v, want None (builtin-only rule)", res)
 	}
 	// Map<object,_> builtin param accepts any map.
 	mapErased := sema.Candidate{Builtin: true, Params: []sema.CallParam{

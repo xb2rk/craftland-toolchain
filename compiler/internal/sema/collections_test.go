@@ -1,0 +1,212 @@
+package sema_test
+
+import (
+	"testing"
+
+	"craftland/compiler/internal/dialect"
+	"craftland/compiler/internal/frontend/ast"
+	"craftland/compiler/internal/sema"
+)
+
+// sema-collections red tests. Semantics: V1 bind/collection_ir.go
+// (audit 15.4) over handles: decompose, index read/write
+// assignability, constructor fits, literal element checks,
+// indexed compound updates (int64 allowed) + temp capture rule.
+
+func TestCollectionDecompose(t *testing.T) {
+	reg, from := derivedFixture(t)
+	byName := func(n string) sema.TypeHandle { return resolveOK(t, reg, from, namedType(n)) }
+	intH := sc(dialect.BuiltinInt)
+
+	fam, key, elem, ok := reg.Decompose(listTypeOf(intH))
+	if !ok || fam != sema.FamilyList || !sema.SameType(key, intH) || !sema.SameType(elem, intH) {
+		t.Fatalf("List decompose = %v %v %v %v", fam, key, elem, ok)
+	}
+	fam, key, elem, ok = reg.Decompose(sema.MapType(sc(dialect.BuiltinString), byName("Mood")))
+	if !ok || fam != sema.FamilyMap || !sema.SameType(key, sc(dialect.BuiltinString)) || !sema.SameType(elem, byName("Mood")) {
+		t.Fatalf("Map decompose = %v %v %v %v", fam, key, elem, ok)
+	}
+	if _, _, _, ok := reg.Decompose(byName("Pair")); ok {
+		t.Errorf("tuple must not decompose as collection")
+	}
+	if _, _, _, ok := reg.Decompose(sema.TypeHandle{}); ok {
+		t.Errorf("invalid must not decompose")
+	}
+	if fam.String() != "map" || sema.FamilyKind(99).String() != "unknown" {
+		t.Errorf("family spellings drifted: %q %q", fam.String(), sema.FamilyKind(99).String())
+	}
+	// ABI spec table (names only; wire IDs join later).
+	spec, ok := sema.CollectionABISpec(sema.FamilyList)
+	if !ok || spec.Library != "List.fcc" || spec.Read != "ListGetElement" || spec.Write != "ListSetElement" {
+		t.Errorf("List spec = %+v/%v", spec, ok)
+	}
+	spec, ok = sema.CollectionABISpec(sema.FamilyMap)
+	if !ok || spec.Library != "Map.fcc" || spec.Read != "MapGetValue" || spec.Write != "SetElement" {
+		t.Errorf("Map spec = %+v/%v", spec, ok)
+	}
+}
+
+func TestIndexReadWrite(t *testing.T) {
+	reg, from := derivedFixture(t)
+	byName := func(n string) sema.TypeHandle { return resolveOK(t, reg, from, namedType(n)) }
+	i, s, f := sc(dialect.BuiltinInt), sc(dialect.BuiltinString), sc(dialect.BuiltinFloat)
+	obj := sc(dialect.BuiltinObject)
+
+	elem, ok := reg.IndexReadType(listTypeOf(i), rv(i))
+	if !ok || !sema.SameType(elem, i) {
+		t.Errorf("List<int>[int] = %+v/%v, want int", elem, ok)
+	}
+	if _, ok := reg.IndexReadType(listTypeOf(i), rv(s)); ok {
+		t.Errorf("List<int>[string] must reject")
+	}
+	elem, ok = reg.IndexReadType(sema.MapType(s, byName("Mood")), rv(s))
+	if !ok || !sema.SameType(elem, byName("Mood")) {
+		t.Errorf("Map<string,Mood>[string] = %+v/%v", elem, ok)
+	}
+	// Int-backed enum key fits the int list index via Assignable.
+	if _, ok := reg.IndexReadType(listTypeOf(i), rv(byName("PlainRank"))); !ok {
+		t.Errorf("List<int>[PlainRank] must accept via enum carrier")
+	}
+	if _, ok := reg.IndexReadType(byName("Pair"), rv(i)); ok {
+		t.Errorf("tuple index is not a collection read")
+	}
+
+	if !reg.IndexWriteOK(listTypeOf(i), rv(i), rv(i)) {
+		t.Errorf("List<int>[int]=int must accept")
+	}
+	if reg.IndexWriteOK(listTypeOf(i), rv(i), rv(f)) {
+		t.Errorf("List<int>[int]=float must reject")
+	}
+	if !reg.IndexWriteOK(listTypeOf(obj), rv(i), rv(s)) {
+		t.Errorf("List<object>[int]=string must accept (object rule)")
+	}
+	if reg.IndexWriteOK(sema.MapType(i, i), rv(s), rv(i)) {
+		t.Errorf("Map<int,int>[string] key must reject")
+	}
+	// V1 string-rule quirk: a string key type accepts any typed
+	// key operand (assignmentCompatibleAt string branch).
+	if !reg.IndexWriteOK(sema.MapType(s, i), rv(i), rv(i)) {
+		t.Errorf("Map<string,int>[int] key accepted by V1 string rule, want accept")
+	}
+}
+
+func TestConstructorFits(t *testing.T) {
+	reg := typeFixtureRegistry(t)
+	i := sc(dialect.BuiltinInt)
+	newList := sema.Candidate{
+		Builtin: true, Module: "List.fcc", HasTarget: true,
+		Target: sema.SymbolID{Origin: sema.OriginBuiltin, Module: "List.fcc", Kind: sema.KindFunc, Name: "New"},
+	}
+	if !reg.ConstructorFits(listTypeOf(i), newList) {
+		t.Errorf("List.New must fit List<int>")
+	}
+	if reg.ConstructorFits(sema.MapType(i, i), newList) {
+		t.Errorf("List.New must not fit Map")
+	}
+	notNew := newList
+	notNew.Target.Name = "Clone"
+	if reg.ConstructorFits(listTypeOf(i), notNew) {
+		t.Errorf("List.Clone must not fit constructor rule")
+	}
+	src := newList
+	src.Builtin = false
+	if reg.ConstructorFits(listTypeOf(i), src) {
+		t.Errorf("source candidate must not fit")
+	}
+}
+
+func TestCollectionLiterals(t *testing.T) {
+	reg := typeFixtureRegistry(t)
+	i, s, o := sc(dialect.BuiltinInt), sc(dialect.BuiltinString), sc(dialect.BuiltinObject)
+
+	got, ok := reg.ListLiteralResult(listTypeOf(i), []sema.CastValue{rv(i), rv(i)})
+	if !ok || !sema.SameType(got, listTypeOf(i)) {
+		t.Errorf("List<int> literal = %+v/%v", got, ok)
+	}
+	if _, ok := reg.ListLiteralResult(listTypeOf(i), []sema.CastValue{rv(s)}); ok {
+		t.Errorf("string item in List<int> must reject")
+	}
+	// Expected object with no explicit type becomes List<object>.
+	got, ok = reg.ListLiteralResult(o, []sema.CastValue{rv(i), rv(s)})
+	if !ok || !sema.SameType(got, listTypeOf(o)) {
+		t.Errorf("object-expected literal = %+v/%v, want List<object>", got, ok)
+	}
+	// Empty braces in Map context use the Map type (V1 quirk).
+	got, ok = reg.ListLiteralResult(sema.MapType(s, i), nil)
+	if !ok || !sema.SameType(got, sema.MapType(s, i)) {
+		t.Errorf("empty braces in Map context = %+v/%v", got, ok)
+	}
+	if _, ok := reg.ListLiteralResult(sema.TypeHandle{}, nil); ok {
+		t.Errorf("empty braces without expected type must reject")
+	}
+
+	got, ok = reg.MapLiteralResult(sema.MapType(s, i), [][2]sema.CastValue{{rv(s), rv(i)}})
+	if !ok || !sema.SameType(got, sema.MapType(s, i)) {
+		t.Errorf("Map literal = %+v/%v", got, ok)
+	}
+	if _, ok := reg.MapLiteralResult(sema.MapType(i, i), [][2]sema.CastValue{{rv(s), rv(i)}}); ok {
+		t.Errorf("string key in Map<int,int> must reject")
+	}
+	if _, ok := reg.MapLiteralResult(sema.MapType(s, i), [][2]sema.CastValue{{rv(s), rv(s)}}); ok {
+		t.Errorf("string value in Map<string,int> must reject")
+	}
+	if _, ok := reg.MapLiteralResult(listTypeOf(i), nil); ok {
+		t.Errorf("Map literal against List type must reject")
+	}
+}
+
+func TestIndexedCompoundAndCapture(t *testing.T) {
+	reg := typeFixtureRegistry(t)
+	i, i64, s := sc(dialect.BuiltinInt), sc(dialect.BuiltinInt64), sc(dialect.BuiltinString)
+
+	// Compound mode allows int64 arithmetic on indexed updates.
+	if !reg.IndexedCompoundOK(listTypeOf(i64), rv(i), rv(i), ast.OpAdd) {
+		t.Errorf("List<int64> += int must accept in compound mode")
+	}
+	if !reg.IndexedCompoundOK(listTypeOf(i64), rv(i), rv(i), ast.OpMod) {
+		// % is arithmetic: compound allows it for int64/int.
+		t.Errorf("compound %% must accept int64/int")
+	}
+	if reg.IndexedCompoundOK(listTypeOf(i), rv(i), rv(s), ast.OpAdd) {
+		t.Errorf("List<int> += string must reject (concat result not assignable)")
+	}
+	if reg.IndexedCompoundOK(listTypeOf(i), rv(s), rv(i), ast.OpAdd) {
+		t.Errorf("bad key type must reject compound update")
+	}
+	if reg.IndexedCompoundOK(listTypeOf(i), rv(i), rv(s), ast.OpSub) {
+		t.Errorf("string operand must reject compound sub")
+	}
+
+	// Temp capture: runtime base/key operands capture once;
+	// literals, enum items, and nil do not (V1 capture()).
+	if !sema.NeedsTempCapture(rv(i)) {
+		t.Errorf("runtime operand must capture")
+	}
+	if sema.NeedsTempCapture(sema.LiteralValue(i, "3")) {
+		t.Errorf("literal must not capture")
+	}
+	if sema.NeedsTempCapture(sema.NilCastValue()) {
+		t.Errorf("nil must not capture")
+	}
+	if sema.NeedsTempCapture(sema.EnumItemValue(i, 0, false, false)) {
+		t.Errorf("enum item must not capture")
+	}
+}
+
+func TestAssignableObjectAndNumberRules(t *testing.T) {
+	reg := typeFixtureRegistry(t)
+	i, f, n, o := sc(dialect.BuiltinInt), sc(dialect.BuiltinFloat),
+		sc(dialect.BuiltinNumber), sc(dialect.BuiltinObject)
+	if !reg.Assignable(o, i, false) {
+		t.Errorf("object must accept any valid type (V1 canAssign)")
+	}
+	if !reg.Assignable(n, i, false) || !reg.Assignable(n, f, false) || !reg.Assignable(n, n, false) {
+		t.Errorf("Number must accept int/float/Number (V1 canAssign)")
+	}
+	if reg.Assignable(n, sc(dialect.BuiltinString), false) {
+		t.Errorf("Number must reject string")
+	}
+	if reg.Assignable(i, sema.TypeHandle{}, false) {
+		t.Errorf("invalid actual must reject")
+	}
+}
