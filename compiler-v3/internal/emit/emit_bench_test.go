@@ -11,19 +11,20 @@ import (
 	"craftland/compiler-v3/internal/lower"
 	"craftland/compiler-v3/internal/sema"
 	"craftland/compiler-v3/internal/source"
+	"craftland/compiler-v3/internal/testkit"
 	"craftland/compiler-v3/internal/toolchain"
 )
 
 // BenchmarkEmitGraph is the regression bench for the emit layer
 // (full sema+lower+emit pipeline on a multi-func graph).
 func BenchmarkEmitGraph(b *testing.B) {
-	m, err := toolchain.ParseMirror([]byte(testMirror))
+	m, err := toolchain.ParseMirror([]byte(testkit.MirrorJSON))
 	if err != nil {
 		b.Fatal(err)
 	}
 	libFiles := []source.File{
 		{ID: 1, Path: "libs/Game.fcc", Digest: contract.SumSHA256([]byte(emitLib)), Bytes: []byte(emitLib)},
-		{ID: 2, Path: "libs/StdLibrary.fcc", Digest: contract.SumSHA256([]byte("func NativePrint(s string)\n")), Bytes: []byte("func NativePrint(s string)\n")},
+		{ID: 2, Path: "libs/StdLibrary.fcc", Digest: contract.SumSHA256([]byte(testkit.StdLibSource)), Bytes: []byte(testkit.StdLibSource)},
 	}
 	gen := toolchain.NewGenerationFromInputs("bench", dialect.OB56Descriptor(), m, libFiles)
 	var sb strings.Builder

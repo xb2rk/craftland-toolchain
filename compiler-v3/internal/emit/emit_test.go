@@ -10,40 +10,22 @@ import (
 	"craftland/compiler-v3/internal/lower"
 	"craftland/compiler-v3/internal/sema"
 	"craftland/compiler-v3/internal/source"
+	"craftland/compiler-v3/internal/testkit"
 	"craftland/compiler-v3/internal/toolchain"
 	"craftland/compiler-v3/internal/wire"
 )
-
-const testMirror = `{
-  "FileSpaces": [
-    {"Path": "StdLibrary.fcc", "Symbol": {
-      "Components": [
-        {"ID": 0, "Name": "object", "Props": null},
-        {"ID": 2, "Name": "bool", "Props": null},
-        {"ID": 3, "Name": "int", "Props": null},
-        {"ID": 4, "Name": "float", "Props": null},
-        {"ID": 5, "Name": "string", "Props": null},
-        {"ID": 69, "Name": "BigFloat", "Props": null},
-        {"ID": 87, "Name": "Color", "Props": null},
-        {"ID": 108, "Name": "int64", "Props": null},
-        {"ID": 358, "Name": "EventID", "Props": null}
-      ],
-      "APIs": [{"Name": "NativePrint", "ID": 700}]
-    }}
-  ]
-}`
 
 const emitLib = "func TakesInt(x int) int\n"
 
 func emitProject(t *testing.T, src string) emit.Result {
 	t.Helper()
-	m, err := toolchain.ParseMirror([]byte(testMirror))
+	m, err := toolchain.ParseMirror([]byte(testkit.MirrorJSON))
 	if err != nil {
 		t.Fatal(err)
 	}
 	libFiles := []source.File{
 		{ID: 1, Path: "libs/Game.fcc", Digest: contract.SumSHA256([]byte(emitLib)), Bytes: []byte(emitLib)},
-		{ID: 2, Path: "libs/StdLibrary.fcc", Digest: contract.SumSHA256([]byte("func NativePrint(s string)\n")), Bytes: []byte("func NativePrint(s string)\n")},
+		{ID: 2, Path: "libs/StdLibrary.fcc", Digest: contract.SumSHA256([]byte(testkit.StdLibSource)), Bytes: []byte(testkit.StdLibSource)},
 	}
 	gen := toolchain.NewGenerationFromInputs("test", dialect.OB56Descriptor(), m, libFiles)
 	files := []source.File{{ID: 1, Path: "main.fcg", Digest: contract.SumSHA256([]byte(src)), Bytes: []byte(src)}}

@@ -9,28 +9,13 @@ import (
 	"craftland/compiler-v3/internal/contract"
 	"craftland/compiler-v3/internal/frontend/ast"
 	"craftland/compiler-v3/internal/source"
+	"craftland/compiler-v3/internal/testkit"
 	"craftland/compiler-v3/internal/toolchain"
 )
 
-const testMirror = `{
-  "FileSpaces": [
-    {"Path": "StdLibrary.fcc", "Symbol": {
-      "Components": [
-        {"ID": 0, "Name": "object", "Props": null},
-        {"ID": 2, "Name": "bool", "Props": null},
-        {"ID": 3, "Name": "int", "Props": null},
-        {"ID": 4, "Name": "float", "Props": null},
-        {"ID": 5, "Name": "string", "Props": null},
-        {"ID": 358, "Name": "EventID", "Props": null}
-      ],
-      "APIs": [{"Name": "NativePrint", "ID": 700}]
-    }}
-  ]
-}`
-
 func testGen(t *testing.T, libs map[string]string) *toolchain.Generation {
 	t.Helper()
-	m, err := toolchain.ParseMirror([]byte(testMirror))
+	m, err := toolchain.ParseMirror([]byte(testkit.MirrorJSON))
 	if err != nil {
 		t.Fatalf("mirror: %v", err)
 	}
@@ -51,7 +36,7 @@ func testGen(t *testing.T, libs map[string]string) *toolchain.Generation {
 	for i, n := range sorted {
 		src := libs[n]
 		if n == "StdLibrary.fcc" {
-			src = "func NativePrint(s string)\n"
+			src = testkit.StdLibSource
 		}
 		libFiles = append(libFiles, source.File{
 			ID: contract.FileID(i + 1), Path: "libs/" + n,
@@ -232,7 +217,7 @@ func TestImportResolutionForms(t *testing.T) {
 	// Pins two corpus-discovered rules: lib-form imports may target
 	// project files by relative path, and bare part-form targets
 	// resolve to lib/editor modules by basename.
-	m, _ := toolchain.ParseMirror([]byte(testMirror))
+	m, _ := toolchain.ParseMirror([]byte(testkit.MirrorJSON))
 	editorLib := srcFile(1, "editor/EditorGenLib.fcc", "func GenerateThing(x int)\n")
 	gen := toolchain.NewGenerationFull("test", nil, m, nil,
 		[]source.File{editorLib}, "stable:test", nil)

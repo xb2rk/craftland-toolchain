@@ -7,6 +7,7 @@ import (
 	"craftland/compiler-v3/internal/dialect"
 	"craftland/compiler-v3/internal/frontend/ast"
 	"craftland/compiler-v3/internal/source"
+	"craftland/compiler-v3/internal/testkit"
 	"craftland/compiler-v3/internal/toolchain"
 )
 
@@ -135,7 +136,7 @@ func mustCheck(t *testing.T, gen *toolchain.Generation, files []source.File) []c
 }
 
 func TestDriftModuleTierEditorPriority(t *testing.T) {
-	m, err := toolchain.ParseMirror([]byte(testMirror))
+	m, err := toolchain.ParseMirror([]byte(testkit.MirrorJSON))
 	if err != nil {
 		t.Fatal(err)
 	}

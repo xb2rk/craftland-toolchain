@@ -31,6 +31,7 @@ var allowedEdges = map[string]map[string]bool{
 	// parity is a test-only comparator: production code must never
 	// import it (enforced separately below); its own edges are pure.
 	"parity":        {"dialect": true, "wire": true}, // OB56Floor magnitude gate for boxed IDs
+	"testkit":       {},                             // shared test fixtures; production imports forbidden below
 	"archguard":     {},
 	"sema":          {"contract": true, "dialect": true, "frontend/ast": true, "frontend/parser": true, "source": true, "toolchain": true, "alloc": true},
 	"ir":            {"contract": true, "dialect": true, "frontend/ast": true, "sema": true},                                                             // TypeRef carrier + AST func sig sharing
@@ -184,9 +185,10 @@ func TestPackageDAG(t *testing.T) {
 						t.Fatalf("%s: import %q not in allowedEdges[%q] (amend table with reason)", filepath.Base(file), imp, rel)
 					}
 				}
-				// parity is test-only: production code never imports it.
-				if imp == modulePrefix+"parity" {
-					t.Fatalf("%s: production file imports parity (test-only comparator)", file)
+				// parity and testkit are test-only: production code
+				// never imports them.
+				if imp == modulePrefix+"parity" || imp == modulePrefix+"testkit" {
+					t.Fatalf("%s: production file imports %s (test-only package)", file, imp)
 				}
 			}
 		}

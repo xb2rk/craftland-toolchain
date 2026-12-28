@@ -7,6 +7,7 @@ import (
 
 	"craftland/compiler-v3/internal/contract"
 	"craftland/compiler-v3/internal/source"
+	"craftland/compiler-v3/internal/testkit"
 	"craftland/compiler-v3/internal/toolchain"
 )
 
@@ -14,7 +15,7 @@ import (
 // *testing.T (benchmarks have none).
 func benchGen(b *testing.B, libSrc string) *toolchain.Generation {
 	b.Helper()
-	m, err := toolchain.ParseMirror([]byte(testMirror))
+	m, err := toolchain.ParseMirror([]byte(testkit.MirrorJSON))
 	if err != nil {
 		b.Fatal(err)
 	}

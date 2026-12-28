@@ -63,6 +63,13 @@ func TypeRefFromInfo(t sema.TypeInfo) TypeRef {
 // CarrierSpec returns the dialect data row for this type's carrier.
 func (t TypeRef) CarrierSpec() dialect.CarrierSpec { return dialect.CarrierOf(t.Carrier) }
 
+// IsString reports whether this type's scalar domain is string
+// (builtin string carrier or a define/enum over string). Single
+// definition shared by emit's concat/assign decisions.
+func (t TypeRef) IsString() bool {
+	return t.Carrier == dialect.BuiltinString || t.Scalar == dialect.ScalarString
+}
+
 // ExprKind classifies IR expression nodes (grammar-closed forms).
 type ExprKind uint8
 

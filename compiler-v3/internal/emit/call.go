@@ -190,51 +190,6 @@ func (b *builder) callResultID(ref sema.Ref, callee *ir.Expr) (uint64, bool) {
 	return b.returnTypeIDOf(rt)
 }
 
-// funcCallName renders the stock caller name for an indirect
-// func-value call: Func(<param type spellings>)<result spelling>,
-// with an "async " prefix for async signatures.
-func funcCallName(f *ast.FuncTypeRef) string {
-	params := make([]string, 0, len(f.Sig.Params))
-	for _, p := range f.Sig.Params {
-		params = append(params, domainSpelling(p.Type))
-	}
-	name := "Func(" + strings.Join(params, ",") + ")"
-	if f.Sig.Result != nil {
-		name += domainSpelling(*f.Sig.Result)
-	}
-	if f.Async {
-		name = "async " + name
-	}
-	return name
-}
-
-// domainSpelling renders a DomainType as written (qualifier.name,
-// generic args, nested func signatures).
-func domainSpelling(dt ast.DomainType) string {
-	tr := dt.Type
-	base := ""
-	switch {
-	case tr.Kind == ast.TypeGeneric:
-		fam := tr.Family.String()
-		if fam == "" {
-			fam = tr.Name
-		}
-		args := make([]string, 0, len(tr.Args))
-		for _, a := range tr.Args {
-			args = append(args, domainSpelling(a))
-		}
-		base = fam + "<" + strings.Join(args, ",") + ">"
-	case tr.Func != nil:
-		base = funcCallName(tr.Func)
-	default:
-		base = tr.Name
-	}
-	if dt.Qualifier != "" {
-		return dt.Qualifier + "." + base
-	}
-	return base
-}
-
 func calleeDisplayName(callee *ir.Expr) string {
 	switch callee.Kind {
 	case ir.ExprIdent:
@@ -341,9 +296,9 @@ func (b *builder) typeLiteralID(t ir.TypeRef) uint64 {
 		}
 		if allObjects {
 			if fam == ast.FamilyList {
-				return 1
+				return dialect.ErasedListID
 			}
-			return 216
+			return dialect.ErasedMapID
 		}
 		key := fam.String() + jsonStringList(names)
 		if b.alloc != nil {

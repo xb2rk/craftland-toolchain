@@ -11,6 +11,11 @@ import (
 	"craftland/compiler-v3/internal/wire"
 )
 
+const (
+	minInt32 = -2147483648
+	maxInt32 = 2147483647
+)
+
 // encodeLiteral is the single literal-text → VarValue path. The
 // target carrier (from sema's resolved type) drives boxing/encoding
 // (V1 bindExpectedType retyping). All parsing goes through strconv
@@ -34,7 +39,7 @@ func (b *builder) encodeLiteral(lit *ir.LiteralPayload, target ir.TypeRef, span 
 			b.unsupported(span, "unsupported int literal %q", lit.Text)
 			return wire.VarValueInt(0)
 		}
-		if dialect.CarrierOf(carrier).Boxed || n < -2147483648 || n > 2147483647 {
+		if dialect.CarrierOf(carrier).Boxed || n < minInt32 || n > maxInt32 {
 			return wire.VarValueInt64(uint64(n))
 		}
 		return wire.VarValueInt(n)

@@ -463,6 +463,13 @@ func OB56Features() Features {
 	return Features{TupleAssembly: true, EnforcePlatform: true, IndexedUpdate: true}
 }
 
+// Erased collection type IDs for all-object generic shapes in
+// typeof/return positions (V1 AssemblyGenericFamily pins).
+const (
+	ErasedListID = 1
+	ErasedMapID  = 216
+)
+
 // OB56Floor is the pinned allocator floor for OB56 profiles: derived
 // IDs start above max(editor UIDSeed, Floor). Single source for the
 // floor value: alloc and toolchain read it (or the descriptor built
