@@ -43,27 +43,41 @@ func Bundle(b assembly.Bundle) Result {
 	}
 	graphByID := map[string]*wire.Msg{}
 	for graphID, dp := range m.GraphID2Path {
-		blob, ok := b.Files[graphID]
-		if !ok {
-			diags = append(diags, errf("validate: missing graph blob for "+dp))
+		graphBlob, hasGraph := b.Files[graphID]
+		asmBlob, hasAsm := b.Files[graphID+".fccb"]
+		if !hasGraph && !hasAsm {
+			diags = append(diags, errf("validate: missing graph/assembly blob for "+dp))
 			continue
 		}
-		inner := wire.UnwrapBlob(blob)
-		if len(inner) == 0 {
-			diags = append(diags, errf("validate: empty/invalid blob for "+dp))
-			continue
+		if hasGraph {
+			inner := wire.UnwrapBlob(graphBlob)
+			if len(inner) == 0 {
+				diags = append(diags, errf("validate: empty/invalid blob for "+dp))
+				continue
+			}
+			msg := wire.DecodeMsg(inner, "Graph")
+			if msg == nil {
+				diags = append(diags, errf("validate: graph decode failed for "+dp))
+				continue
+			}
+			graphByID[graphID] = msg
+			if got := wire.MsgStr(msg, wire.GraphFieldID); got != "" && got != graphID {
+				diags = append(diags, errf(fmt.Sprintf("validate: graph %s carries ID %q", dp, got)))
+			}
+			if wire.MsgStr(msg, wire.GraphFieldName) == "" {
+				diags = append(diags, errf(fmt.Sprintf("validate: graph %s missing name", dp)))
+			}
 		}
-		msg := wire.DecodeMsg(inner, "Graph")
-		if msg == nil {
-			diags = append(diags, errf("validate: graph decode failed for "+dp))
-			continue
-		}
-		graphByID[graphID] = msg
-		if got := wire.MsgStr(msg, wire.GraphFieldID); got != "" && got != graphID {
-			diags = append(diags, errf(fmt.Sprintf("validate: graph %s carries ID %q", dp, got)))
-		}
-		if wire.MsgStr(msg, wire.GraphFieldName) == "" {
-			diags = append(diags, errf(fmt.Sprintf("validate: graph %s missing name", dp)))
+		if hasAsm {
+			inner := wire.UnwrapBlob(asmBlob)
+			if len(inner) == 0 {
+				diags = append(diags, errf("validate: empty/invalid assembly blob for "+dp))
+				continue
+			}
+			msg := wire.DecodeMsg(inner, "Assembly")
+			if msg == nil {
+				diags = append(diags, errf("validate: assembly decode failed for "+dp))
+			}
 		}
 	}
 	for name := range b.Files {

@@ -49,12 +49,13 @@ func GraphID(displayPath string, prefix []byte) string {
 }
 
 type ManifestInput struct {
-	GraphDisplayPaths []string
-	Rows              map[string]DepRow
-	Modules           []string
-	Prefix            []byte
-	ElementEnumValues map[string][]any
-	ForceExports      []string
+	GraphDisplayPaths    []string
+	AssemblyDisplayPaths []string
+	Rows                 map[string]DepRow
+	Modules              []string
+	Prefix               []byte
+	ElementEnumValues    map[string][]any
+	ForceExports         []string
 }
 
 func BuildManifest(in ManifestInput) ([]byte, error) {
@@ -97,6 +98,9 @@ func BuildManifest(in ManifestInput) ([]byte, error) {
 		m.ElementEnumValueIDs[k] = b
 	}
 	for _, dp := range in.GraphDisplayPaths {
+		m.GraphID2Path[GraphID(dp, in.Prefix)] = dp
+	}
+	for _, dp := range in.AssemblyDisplayPaths {
 		m.GraphID2Path[GraphID(dp, in.Prefix)] = dp
 	}
 	rowKeys := make([]string, 0, len(in.Rows))

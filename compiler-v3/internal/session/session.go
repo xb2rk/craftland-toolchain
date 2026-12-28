@@ -88,12 +88,14 @@ func Compile(ctx context.Context, opts Options) (Result, error) {
 	displayBySource := map[string]string{}
 	graphIDs := map[string]string{}
 	for _, f := range lowered {
-		if f == nil || f.Graph == nil {
+		if f == nil {
 			continue
 		}
 		dp := normalizeDisplayPath(displayByPath[f.Path], f.Path)
 		displayBySource[f.Path] = dp
-		graphIDs[f.Path] = assembly.GraphID(dp, gen.Editor.Prefix)
+		if f.Graph != nil {
+			graphIDs[f.Path] = assembly.GraphID(dp, gen.Editor.Prefix)
+		}
 	}
 
 	emitted := emit.EmitProjectWithGraphIDs(lowered, res.Index, gen, alloc, graphIDs)
@@ -168,18 +170,21 @@ func Compile(ctx context.Context, opts Options) (Result, error) {
 	}
 	assemblies := emit.EmitAssemblies(res.Index, gen, alloc)
 	assemblyFiles := make([]assembly.AssemblyFile, 0, len(assemblies))
+	assemblyPaths := make([]string, 0, len(assemblies))
 	for _, a := range assemblies {
 		dp := normalizeDisplayPath(displayByPath[a.Path], a.Path)
 		assemblyFiles = append(assemblyFiles, assembly.AssemblyFile{DisplayPath: dp, SourcePath: a.Path, Msg: a.Msg})
+		assemblyPaths = append(assemblyPaths, dp)
 	}
 
 	manifest, err := assembly.BuildManifest(assembly.ManifestInput{
-		GraphDisplayPaths: graphPaths,
-		Rows:              rows,
-		Modules:           collectModules(project, res.Index),
-		Prefix:            gen.Editor.Prefix,
-		ForceExports:      forceExports,
-		ElementEnumValues: elemValues,
+		GraphDisplayPaths:    graphPaths,
+		AssemblyDisplayPaths: assemblyPaths,
+		Rows:                 rows,
+		Modules:              collectModules(project, res.Index),
+		Prefix:               gen.Editor.Prefix,
+		ForceExports:         forceExports,
+		ElementEnumValues:    elemValues,
 	})
 	if err != nil {
 		return Result{}, err
@@ -339,19 +344,19 @@ func collectProjectScriptDeps(ix *sema.Index, path string, displayBySource map[s
 			continue
 		}
 		for _, imp := range info.Imports {
-			if imp.Tier != sema.TierProject {
-				continue
-			}
 			depDisplay, ok := displayBySource[imp.Module]
 			if !ok {
+				modBase := strings.TrimSuffix(filepath.Base(imp.Module), filepath.Ext(imp.Module))
 				for src, dp := range displayBySource {
-					if strings.EqualFold(filepath.Base(src), filepath.Base(imp.Module)) {
+					srcBase := filepath.Base(src)
+					if strings.EqualFold(srcBase, filepath.Base(imp.Module)) || strings.EqualFold(strings.TrimSuffix(srcBase, filepath.Ext(srcBase)), modBase) {
 						depDisplay = dp
 						ok = true
 						break
 					}
 				}
 			}
+			// Only include deps that resolve to known project source files.
 			if !ok || depDisplay == "" || seen[depDisplay] {
 				continue
 			}
@@ -390,8 +395,10 @@ func collectRefScriptDeps(res *sema.CheckResult, path string, displayBySource ma
 		}
 		depDisplay, ok := displayBySource[mod]
 		if !ok {
+			modBase := strings.TrimSuffix(filepath.Base(mod), filepath.Ext(mod))
 			for src, dp := range displayBySource {
-				if strings.EqualFold(filepath.Base(src), filepath.Base(mod)) {
+				srcBase := filepath.Base(src)
+				if strings.EqualFold(srcBase, filepath.Base(mod)) || strings.EqualFold(strings.TrimSuffix(srcBase, filepath.Ext(srcBase)), modBase) {
 					depDisplay = dp
 					ok = true
 					break

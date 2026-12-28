@@ -2,6 +2,8 @@ package sema
 
 import (
 	"fmt"
+	"path/filepath"
+	"strings"
 
 	"craftland/compiler-v3/internal/contract"
 	"craftland/compiler-v3/internal/dialect"
@@ -697,9 +699,6 @@ func (c *checker) checkEventListenerPlatform(ev *ast.EventListenerDecl) {
 		return
 	}
 	gp := c.graphPlatform()
-	if gp == "" {
-		return
-	}
 	name := ""
 	if len(ev.Segments) > 0 {
 		name = ev.Segments[len(ev.Segments)-1]
@@ -724,6 +723,16 @@ func (c *checker) checkEventListenerPlatform(ev *ast.EventListenerDecl) {
 					candidates = append(candidates, s)
 				}
 			}
+			if len(candidates) == 0 {
+				for _, s := range c.ix.byName[name] {
+					if s.ID.Kind != KindEvent {
+						continue
+					}
+					if s.ID.Module == imp.Module || strings.TrimSuffix(filepath.Base(s.ID.Module), filepath.Ext(s.ID.Module)) == strings.TrimSuffix(filepath.Base(imp.Module), filepath.Ext(imp.Module)) {
+						candidates = append(candidates, s)
+					}
+				}
+			}
 		}
 	} else {
 		for _, s := range c.ix.byName[name] {
@@ -731,6 +740,12 @@ func (c *checker) checkEventListenerPlatform(ev *ast.EventListenerDecl) {
 				candidates = append(candidates, s)
 			}
 		}
+	}
+	if len(candidates) > 0 {
+		c.recordEventRef(ev, candidates[0])
+	}
+	if gp == "" {
+		return
 	}
 	for _, s := range candidates {
 		ep := c.symbolPlatform(s)

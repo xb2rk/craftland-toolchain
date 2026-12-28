@@ -8,6 +8,11 @@ import (
 	"testing"
 
 	"craftland/compiler-v3/internal/assembly"
+	"craftland/compiler-v3/internal/contract"
+	"craftland/compiler-v3/internal/dialect"
+	"craftland/compiler-v3/internal/sema"
+	"craftland/compiler-v3/internal/source"
+	"craftland/compiler-v3/internal/toolchain"
 )
 
 func TestCompile_S002_GenerateMode_StockShape(t *testing.T) {
@@ -162,6 +167,42 @@ func TestCompile_S002_MetadataMode(t *testing.T) {
 	}
 }
 
+func TestCollectModules_KeepsLibraryWhenProjectStemCollides_Runnable(t *testing.T) {
+	release := os.Getenv("FC_RELEASE_ROOT")
+	if release == "" {
+		local := os.Getenv("LOCALAPPDATA")
+		if local == "" {
+			t.Skip("no LOCALAPPDATA")
+		}
+		release = filepath.Join(local, "Programs", "Craftland Studio", "resources", "LocalData", "Utilities", "UGCLanguage", "release")
+	}
+	libBytes, err := os.ReadFile(filepath.Join(release, "StdLibrary.fcc"))
+	if err != nil {
+		t.Skip("StdLibrary.fcc not found")
+	}
+	gen := toolchain.NewGeneration("t", dialect.OB56Descriptor())
+	gen.Libs = []source.File{{ID: 1, Path: "StdLibrary.fcc", Bytes: libBytes, Digest: contract.SumSHA256(libBytes)}}
+
+	projMain := []byte("import \"StdLibrary.fcc\" as StdLibrary\n\nstatic graph Main {\n  func F() {\n    var x int = 1\n  }\n}\n")
+	// Same basename stem as library module, but different project file path.
+	projCollision := []byte("type Dummy = int\n")
+	project := []source.File{
+		{ID: 1, Path: "Main.fcg", Bytes: projMain, Digest: contract.SumSHA256(projMain)},
+		{ID: 2, Path: "unused/StdLibrary.fcc", Bytes: projCollision, Digest: contract.SumSHA256(projCollision)},
+	}
+	ix, _ := sema.Build(gen, project)
+	mods := collectModules(project, ix)
+	found := false
+	for _, m := range mods {
+		if m == "StdLibrary" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("ModuleDepend missing StdLibrary: %v", mods)
+	}
+}
+
 func TestCompile_ModuleDepend_KeepsLibraryWhenProjectStemCollides(t *testing.T) {
 	release := os.Getenv("FC_RELEASE_ROOT")
 	if release == "" {
@@ -256,6 +297,98 @@ func TestWriteBundle_DoesNotDeleteFixedOldSibling(t *testing.T) {
 	}
 	if string(got) != "keep" {
 		t.Fatalf("sentinel changed: %q", got)
+	}
+}
+
+func TestCompile_ProjectEventDecl_EmitsAssemblyAndScriptDep_Runnable(t *testing.T) {
+	release := os.Getenv("FC_RELEASE_ROOT")
+	if release == "" {
+		local := os.Getenv("LOCALAPPDATA")
+		if local == "" {
+			t.Skip("no LOCALAPPDATA")
+		}
+		release = filepath.Join(local, "Programs", "Craftland Studio", "resources", "LocalData", "Utilities", "UGCLanguage", "release")
+	}
+	if _, err := os.Stat(filepath.Join(release, "BuiltinSymbol.json")); err != nil {
+		t.Skip("release not found")
+	}
+	editorDir := t.TempDir()
+	editorJSON := `{
+  "NameSpace": {"Name": "AAAA", "UIDSeed": 100074},
+  "FileSpaces": [
+    {"Path": "EditorGenLib.fcc", "Symbol": {
+      "Components": [],
+      "Enums": [],
+      "Events": [],
+      "APIs": []
+    }}
+  ]
+}`
+	if err := os.WriteFile(filepath.Join(editorDir, "EditorGenSymbol.json"), []byte(editorJSON), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "Events.fcc"), []byte("event MyEvt()\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	main := "import \"./Events.fcc\" as Events\n\nstatic graph Main {\n  event Events.MyEvt() {\n    return\n  }\n}\n"
+	if err := os.WriteFile(filepath.Join(root, "Main.fcg"), []byte(main), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	res, err := Compile(context.Background(), Options{
+		InputDirs:    []string{root},
+		DisplayRoots: []string{"./Assets"},
+		OutputDir:    t.TempDir(),
+		EditorGenDir: editorDir,
+		SymbolPath:   "EditorGenSymbol.json",
+		ReleaseRoot:  release,
+		Generate:     true,
+	})
+	if err != nil {
+		t.Fatalf("compile: %v", err)
+	}
+	if len(res.Diagnostics) > 0 {
+		t.Fatalf("diags: %+v", res.Diagnostics)
+	}
+
+	// Discover ids from manifest.
+	man := res.Bundle.Files[assembly.ManifestName]
+	var m assembly.ScriptManifest
+	if err := json.Unmarshal(man, &m); err != nil {
+		t.Fatalf("manifest json: %v", err)
+	}
+	var eventsID, mainID string
+	for id, p := range m.GraphID2Path {
+		switch p {
+		case "./Assets/Events.fcc":
+			eventsID = id
+		case "./Assets/Main.fcg":
+			mainID = id
+		}
+	}
+	if eventsID == "" || mainID == "" {
+		t.Fatalf("missing ids in manifest: %+v", m.GraphID2Path)
+	}
+	if _, ok := res.Bundle.Files[eventsID+".fccb"]; !ok {
+		t.Fatalf("missing .fccb for Events.fcc; names=%v", res.Bundle.Names())
+	}
+	row, ok := m.ScriptDepend[mainID]
+	if !ok {
+		t.Fatalf("missing row for Main: %+v", m.ScriptDepend)
+	}
+	found := false
+	for _, s := range row.Scripts {
+		if s == eventsID {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("Main row missing Events.fcc script dep: %+v", row)
+	}
+	if string(row.EventItems) == "null" || string(row.EventItems) == "[]" {
+		t.Fatalf("Main row missing EventItems: %+v", row)
 	}
 }
 
