@@ -274,6 +274,24 @@ func (b *builder) enumStorageID(sym *sema.Symbol) (uint64, bool) {
 		return b.mirrorOrEditorTypeID(et)
 	}
 	if len(sym.EnumMembers) == 0 {
+		// JSON-only editor enums (no header members): derive the
+		// carrier from the snapshot items (V1 EnumStorage fallback).
+		if b.gen != nil && b.gen.Editor != nil {
+			for site, items := range b.gen.Editor.Enums {
+				_, name, _ := strings.Cut(site, "\x00")
+				if name != sym.ID.Name {
+					continue
+				}
+				pin := "int"
+				for _, v := range items {
+					if v.IsString {
+						pin = "string"
+						break
+					}
+				}
+				return b.mirrorOrEditorTypeID(ir.TypeRef{Name: pin})
+			}
+		}
 		return 0, false
 	}
 	carrier, valid := sema.EnumCarrier(sym.EnumMembers)

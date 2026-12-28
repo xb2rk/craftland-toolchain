@@ -389,6 +389,8 @@ func (c *checker) checkFor(stmt *ast.ForStmt) {
 		valT := TypeInfo{Class: ClassUnknown}
 		if rangeT.Class == ClassGeneric && len(rangeT.Args) > 0 {
 			if rangeT.Family == ast.FamilyList {
+				// List range key is the int index (V1 iterator).
+				keyT, _ = builtinScalarInfo(dialect.BuiltinInt)
 				valT = rangeT.Args[0]
 			} else if rangeT.Family == ast.FamilyMap && len(rangeT.Args) > 1 {
 				keyT, valT = rangeT.Args[0], rangeT.Args[1]

@@ -290,6 +290,26 @@ func TestEntityArgDeclaredWinsOverAliasGraph(t *testing.T) {
 	}
 }
 
+func TestRangeListKeyTypeInt(t *testing.T) {
+	// Regression (D-2): the key variable of a List range-for is an
+	// int index; expressions over it must type as int, not Unknown.
+	gen := testGen(t, map[string]string{
+		"Game.fcc": "func TakesInt(x int) int\n",
+	})
+	src := "import \"Game.fcc\" as Game\ngraph Main {\n  xs List<int> = List<int>{}\n  func F() int {\n    var total int = 0\n    for k, v in xs {\n      var idx int = k + 2\n      total = Game.TakesInt(idx + v)\n    }\n    return total\n  }\n}\n"
+	res := CheckWithResult(gen, []source.File{srcFile(1, "main.fcg", src)})
+	if len(res.Diagnostics) != 0 {
+		t.Fatalf("diags: %+v", res.Diagnostics)
+	}
+	for e, ti := range res.ExprTypes {
+		if be, ok := e.(*ast.BinaryExpr); ok && be.Op == ast.OpAdd {
+			if ti.Name != "int" && ti.Builtin != 3 {
+				t.Fatalf("binary type=%+v want int", ti)
+			}
+		}
+	}
+}
+
 func TestAllocateDeterministic(t *testing.T) {
 	gen := testGen(t, map[string]string{
 		"Game.fcc": "component Box {\n  w int\n}\nfunc Fire()\n",

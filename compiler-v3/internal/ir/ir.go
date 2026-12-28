@@ -374,6 +374,9 @@ type IfPayload struct {
 	Then     *Block
 	Else     *Stmt
 	ElseSpan contract.Span
+	// CondSpan is the full condition span including parentheses
+	// (stock CodeBlock f1 keys on the '(' token for arm blocks).
+	CondSpan contract.Span
 }
 
 func (*IfPayload) isStmtPayload() {}

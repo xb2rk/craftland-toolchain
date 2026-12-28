@@ -314,7 +314,7 @@ func (l *lowerer) stmt(s ast.Stmt) *ir.Stmt {
 		}
 		return mk(ir.StmtReturn, &ir.ReturnPayload{Value: val})
 	case *ast.IfStmt:
-		p := &ir.IfPayload{Cond: l.expr(v.Cond), Then: l.block(v.Then, l.frame, true), ElseSpan: v.ElseSpan}
+		p := &ir.IfPayload{Cond: l.expr(v.Cond), Then: l.block(v.Then, l.frame, true), ElseSpan: v.ElseSpan, CondSpan: v.Cond.Span()}
 		if v.Else != nil {
 			if eb, ok := v.Else.(*ast.BlockStmt); ok {
 				p.Else = mk(ir.StmtBlock, &ir.BlockPayload{Block: l.block(eb, l.frame, true)})

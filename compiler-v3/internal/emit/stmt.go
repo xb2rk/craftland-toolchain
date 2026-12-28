@@ -105,6 +105,18 @@ func (b *builder) emitStmt(fc *fnCtx, s *ir.Stmt) []*wire.Msg {
 			slotType = *p.Declared
 		} else if p.Init != nil {
 			slotType = p.Init.Type
+			// Inference from a graph-view postfix (host<Graph>):
+			// storage identity follows the host operand type
+			// (stock evidence: entity<CustomUI> host keeps the
+			// CustomUI storage ID under a graph view).
+			for {
+				gp, ok := p.Init.Payload.(*ir.GenericPostfixPayload)
+				if !ok || gp.Object == nil || !gp.Object.HasType {
+					break
+				}
+				slotType = gp.Object.Type
+				break
+			}
 		}
 		// V1 bindLocal order: bind initializer (committing its
 		// out-vars) BEFORE declaring this variable's slot.
@@ -180,9 +192,10 @@ func (b *builder) emitStmt(fc *fnCtx, s *ir.Stmt) []*wire.Msg {
 }
 
 type ifArm struct {
-	cond *ir.Expr // nil = else arm
-	body *ir.Block
-	pos  contract.Span // else-arm CodeBlock f1 (else keyword)
+	cond     *ir.Expr // nil = else arm
+	body     *ir.Block
+	pos      contract.Span // else-arm CodeBlock f1 (else keyword)
+	condSpan contract.Span // cond-arm CodeBlock f1 (full cond span incl. parens)
 }
 
 func (b *builder) emitIfArms(fc *fnCtx, span contract.Span, arms []ifArm) *wire.Msg {
@@ -195,7 +208,10 @@ func (b *builder) emitIfArms(fc *fnCtx, span contract.Span, arms []ifArm) *wire.
 		}
 		posSpan := a.pos
 		if a.cond != nil {
-			posSpan = a.cond.Span
+			posSpan = a.condSpan
+			if posString(posSpan) == "" {
+				posSpan = a.cond.Span
+			}
 		}
 		if posString(posSpan) == "" && a.body != nil {
 			posSpan = a.body.Span
@@ -206,12 +222,12 @@ func (b *builder) emitIfArms(fc *fnCtx, span contract.Span, arms []ifArm) *wire.
 }
 
 func (b *builder) emitIf(fc *fnCtx, span contract.Span, p *ir.IfPayload) *wire.Msg {
-	arms := []ifArm{{cond: p.Cond, body: p.Then}}
+	arms := []ifArm{{cond: p.Cond, body: p.Then, condSpan: p.CondSpan}}
 	els := p.Else
 	elseSpan := p.ElseSpan
 	for els != nil && els.Kind == ir.StmtIf {
 		ep := els.Payload.(*ir.IfPayload)
-		arms = append(arms, ifArm{cond: ep.Cond, body: ep.Then})
+		arms = append(arms, ifArm{cond: ep.Cond, body: ep.Then, condSpan: ep.CondSpan})
 		elseSpan = ep.ElseSpan
 		els = ep.Else
 	}

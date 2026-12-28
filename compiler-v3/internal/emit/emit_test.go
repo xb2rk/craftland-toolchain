@@ -119,6 +119,37 @@ func TestEmitEnumStorageIDs(t *testing.T) {
 	}
 }
 
+func TestEmitParenIfCodeBlockPos(t *testing.T) {
+	// D-1 lock: a parenthesized condition keys its CodeBlock caller
+	// on the '(' token column (stock), not the operand column.
+	out := emitProject(t, "graph Main {\n  func F(x int) int {\n    if (x > 0) {\n      return x\n    }\n    return 0\n  }\n}\n")
+	var codeBlockID string
+	var walk func(m *wire.Msg)
+	walk = func(m *wire.Msg) {
+		if wire.MsgStr(m, wire.FuncCallerFieldName) == "CodeBlock" {
+			codeBlockID = wire.MsgStr(m, wire.FuncCallerFieldID)
+		}
+		for _, vals := range m.V {
+			for _, v := range vals {
+				if sub, ok := v.(*wire.Msg); ok {
+					walk(sub)
+				}
+			}
+		}
+	}
+	for _, vals := range out.Graphs[0].Msg.V {
+		for _, v := range vals {
+			if sub, ok := v.(*wire.Msg); ok {
+				walk(sub)
+			}
+		}
+	}
+	// Line 3: "    if (x > 0) {" — '(' is 0-based col 7.
+	if codeBlockID != "./Assets/main.fcg:3:7" {
+		t.Fatalf("CodeBlock ID=%q want ./Assets/main.fcg:3:7", codeBlockID)
+	}
+}
+
 func TestEmitPropertyReturnType(t *testing.T) {
 	// D-6 lock: Property results carry the declared Property pin
 	// (180) on ReturnType, while the parameter storage type is the
