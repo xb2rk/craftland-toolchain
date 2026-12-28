@@ -478,6 +478,11 @@ var fieldRatchet = map[string]int{
 	// parity (Phase 6): the comparator verdict shape; a new
 	// diff category needs a reason here, not a stray field.
 	"parity.Report": 7,
+	// session (Phase 6): the composition root's envelopes.
+	// Growing Request means a new compile input source that
+	// must argue its single-read provenance here.
+	"session.Request": 6,
+	"session.Result":  2,
 }
 
 // TestStructFieldRatchet enforces fieldRatchet for the listed
@@ -505,6 +510,7 @@ func TestStructFieldRatchet(t *testing.T) {
 		"assembly":  "assembly",
 		"validate":  "validate",
 		"parity":    "parity",
+		"session":   "session",
 	}
 	fset := token.NewFileSet()
 	found := map[string]int{}
@@ -622,6 +628,11 @@ var internalImportAllowlist = map[string][]string{
 	// toolchain (EditorSnapshot), contract (Bag). NEVER emit
 	// or sema — the checker must not share code with producers.
 	"validate": {"assembly", "contract", "dialect", "toolchain", "wire"},
+	// session (Phase 6): composition root only — it wires the
+	// pipeline stages and may import every stage package, but
+	// decides nothing itself (no heuristics; the V3 P0-A
+	// anti-pattern stays forbidden by review of this list).
+	"session": {"alloc", "assembly", "contract", "dialect", "emit", "frontend/ast", "frontend/parser", "lower", "sema", "source", "toolchain", "validate", "wire"},
 }
 
 // TestImportDAGAllowlist enforces internalImportAllowlist by

@@ -226,7 +226,7 @@ func TestBundleEndToEndCase3(t *testing.T) {
 		}
 		rows[g.Path] = row
 	}
-	manifest, bag := assembly.BuildManifest(p.files, graphRes.Graphs, rows, factsByFile, ed)
+	manifest, bag := assembly.BuildManifest(p.files, graphRes.Graphs, rows, factsByFile, ed, nil)
 	if bag.HasErrors() {
 		t.Fatalf("BuildManifest: %v", bag.Items())
 	}

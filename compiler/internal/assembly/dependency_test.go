@@ -251,7 +251,7 @@ func TestGraphRowNativeNegativeProperty(t *testing.T) {
 func TestBuildManifestElementTypedValues(t *testing.T) {
 	facts := assembly.NewGraphFacts()
 	facts.Elements["ELEM.Mode"] = map[any]bool{int64(7): true, "hello": true}
-	manifest, bag := assembly.BuildManifest(nil, nil, nil, map[string]*assembly.GraphFacts{"A.fcg": facts}, nil)
+	manifest, bag := assembly.BuildManifest(nil, nil, nil, map[string]*assembly.GraphFacts{"A.fcg": facts}, nil, nil)
 	if bag.HasErrors() {
 		t.Fatalf("BuildManifest: %v", bag.Items())
 	}
@@ -341,7 +341,7 @@ func TestBuildManifestCollisionForceExportElements(t *testing.T) {
 	}
 	facts := assembly.NewGraphFacts()
 	facts.Elements["ELEMENT.None"] = map[any]bool{int64(7): true}
-	manifest, bag := assembly.BuildManifest(files, graphs, nil, map[string]*assembly.GraphFacts{"A.fcg": facts}, nil)
+	manifest, bag := assembly.BuildManifest(files, graphs, nil, map[string]*assembly.GraphFacts{"A.fcg": facts}, nil, nil)
 	if !bag.HasErrors() {
 		t.Fatalf("colliding synthetic graph IDs must diag: %v", bag.Items())
 	}
@@ -359,7 +359,7 @@ func TestBuildManifestCollisionForceExportElements(t *testing.T) {
 		t.Errorf("GraphID2Path = %q", got)
 	}
 	// Unrepresentable editor path fails closed in BuildManifest.
-	_, bag2 := assembly.BuildManifest(files, []emit.EmittedGraph{{Path: "../bad.fcg", Msg: wire.NewMsg(wire.MsgGraph)}}, nil, nil, asmEditor())
+	_, bag2 := assembly.BuildManifest(files, []emit.EmittedGraph{{Path: "../bad.fcg", Msg: wire.NewMsg(wire.MsgGraph)}}, nil, nil, asmEditor(), nil)
 	if !bag2.HasErrors() {
 		t.Errorf("editor GraphID failure must diag")
 	}

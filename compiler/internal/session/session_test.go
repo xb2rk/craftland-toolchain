@@ -1,0 +1,235 @@
+package session_test
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+
+	"craftland/compiler/internal/assembly"
+	"craftland/compiler/internal/contract"
+	"craftland/compiler/internal/dialect"
+	"craftland/compiler/internal/frontend/ast"
+	"craftland/compiler/internal/frontend/parser"
+	"craftland/compiler/internal/session"
+	"craftland/compiler/internal/source"
+	"craftland/compiler/internal/toolchain"
+	"craftland/compiler/internal/wire"
+)
+
+const libSrc = `func ListenIt(ev EventID)
+func SetIt(p PropID) int
+`
+
+const typesSrc = `component View {
+  Title string
+}
+`
+
+const mainSrc = `import "Lib.fcc" as Lib
+import "./Types.fcc" as Types
+
+static graph Main {
+  Count int = 0
+
+  func Bump() int {
+    Count += 1
+    return Count
+  }
+}
+`
+
+func fakeMirror() *toolchain.Mirror {
+	types := map[string]int64{}
+	for _, pin := range dialect.Pins() {
+		types[pin.Name] = int64(pin.ID)
+	}
+	return &toolchain.Mirror{
+		TypesByName: types,
+		APIsByFile: map[string]map[string]int64{
+			"Lib.fcc": {"ListenIt": 777001, "SetIt": 777002},
+		},
+		ComponentsByFile: map[string]map[string]toolchain.MirrorComponent{},
+	}
+}
+
+func fakeGeneration() *toolchain.Generation {
+	ed := &toolchain.EditorSnapshot{Prefix: []byte("FC"), Contract: toolchain.DefaultEditorContract()}
+	return toolchain.NewGenerationFull("test", fakeMirror(),
+		[]source.File{{Path: "Lib.fcc", Bytes: []byte(libSrc)}},
+		nil, "", ed)
+}
+
+func projectFiles() []source.File {
+	return []source.File{
+		{Path: "Assets/Types.fcc", Bytes: []byte(typesSrc)},
+		{Path: "Assets/Main.fcg", Bytes: []byte(mainSrc)},
+	}
+}
+
+func TestCompileEndToEnd(t *testing.T) {
+	res := session.Compile(session.Request{
+		Generation: fakeGeneration(),
+		Files:      projectFiles(),
+		Mode:       session.ModeFull,
+		Manifest:   true,
+	})
+	if res.Diags.HasErrors() {
+		t.Fatalf("compile diags: %v", res.Diags.Items())
+	}
+	if len(res.Bundle.Files) == 0 {
+		t.Fatal("empty bundle")
+	}
+	manData, ok := res.Bundle.Files[assembly.ScriptManifestFileName]
+	if !ok {
+		t.Fatalf("manifest missing: %v", res.Bundle.Names())
+	}
+	if strings.HasSuffix(string(manData), "\n") {
+		t.Error("manifest must not end with newline (stock shape)")
+	}
+	var man struct {
+		ScriptDepend map[string]struct {
+			Scripts []string
+		}
+		ModuleDepend   []string
+		GraphID2Path   map[string]string
+		ForceExportMap map[string][]string
+	}
+	// Manifest key is ForceExportScripts; decode generically.
+	var raw map[string]any
+	if err := json.Unmarshal(manData, &raw); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(manData, &man); err != nil {
+		t.Fatal(err)
+	}
+	foundMain := false
+	for gid, p := range man.GraphID2Path {
+		if p == "./Assets/Main.fcg" {
+			foundMain = true
+			row, ok := man.ScriptDepend[gid]
+			if !ok {
+				t.Errorf("Main has no ScriptDepend row (import edge missing): %v", man.ScriptDepend)
+			} else {
+				typesID, err := assembly.BlobID([]byte("FC"), "Assets/Types.fcc")
+				if err != nil {
+					t.Fatal(err)
+				}
+				found := false
+				for _, s := range row.Scripts {
+					if s == typesID {
+						found = true
+					}
+				}
+				if !found {
+					t.Errorf("Main row Scripts %v does not contain Types blob %s", row.Scripts, typesID)
+				}
+			}
+		}
+	}
+	if !foundMain {
+		t.Errorf("GraphID2Path has no Main: %v", man.GraphID2Path)
+	}
+	foundLib := false
+	for _, m := range man.ModuleDepend {
+		if m == "Lib" {
+			foundLib = true
+		}
+	}
+	if !foundLib {
+		t.Errorf("ModuleDepend %v does not contain Lib", man.ModuleDepend)
+	}
+}
+
+func TestCompileFailClosed(t *testing.T) {
+	bad := SessionRequestBad()
+	res := session.Compile(bad)
+	if !res.Diags.HasErrors() {
+		t.Fatalf("invalid source must fail closed, bundle=%v", res.Bundle.Names())
+	}
+	if len(res.Bundle.Files) != 0 {
+		t.Errorf("failed compile must return empty bundle, got %v", res.Bundle.Names())
+	}
+}
+
+func SessionRequestBad() session.Request {
+	return session.Request{
+		Generation: fakeGeneration(),
+		Files: []source.File{{Path: "Assets/Bad.fcg", Bytes: []byte(`
+static graph Bad {
+  func Run() int {
+    return "not an int"
+  }
+}
+`)}},
+		Mode:     session.ModeFull,
+		Manifest: true,
+	}
+}
+
+func TestInferRoles(t *testing.T) {
+	bag := &contract.Bag{}
+	f := parser.ParseFile(source.File{ID: 1, Path: "Lib.fcc", Bytes: []byte(libSrc)}, bag)
+	if f == nil || bag.HasErrors() {
+		t.Fatalf("parse diags: %v", bag.Items())
+	}
+	roles := session.InferRoles([]*ast.File{f}, fakeMirror(), bag)
+	if bag.HasErrors() {
+		t.Fatalf("infer diags: %v", bag.Items())
+	}
+	if got := roles[777001]; got.Space != assembly.SpaceEvent || got.Position != 0 {
+		t.Errorf("ListenIt role = %+v, want event@0", got)
+	}
+	if got := roles[777002]; got.Space != assembly.SpaceProp || got.Position != 0 {
+		t.Errorf("SetIt role = %+v, want prop@0", got)
+	}
+}
+
+func TestBundleModes(t *testing.T) {
+	compile := func(mode session.Mode, manifest bool) session.Result {
+		return session.Compile(session.Request{
+			Generation: fakeGeneration(),
+			Files:      projectFiles(),
+			Mode:       mode,
+			Manifest:   manifest,
+		})
+	}
+	// Graph-only: assemblies+graphs, no manifest.
+	res := compile(session.ModeGraphOnly, false)
+	if res.Diags.HasErrors() {
+		t.Fatalf("graph-only diags: %v", res.Diags.Items())
+	}
+	if _, ok := res.Bundle.Files[assembly.ScriptManifestFileName]; ok {
+		t.Error("graph-only must not carry a manifest")
+	}
+	// Keepname: source base name + JSON sidecar.
+	res = compile(session.ModeKeepName, false)
+	if res.Diags.HasErrors() {
+		t.Fatalf("keepname diags: %v", res.Diags.Items())
+	}
+	if _, ok := res.Bundle.Files["Main"]; !ok {
+		t.Errorf("keepname Main missing: %v", res.Bundle.Names())
+	}
+	if data, ok := res.Bundle.Files["Main.json"]; !ok || !strings.Contains(string(data), "Main") {
+		t.Errorf("keepname Main.json missing/wrong: %v", res.Bundle.Names())
+	}
+	// Metadata: graph decodes without Rules/Variables.
+	res = compile(session.ModeMetadata, false)
+	if res.Diags.HasErrors() {
+		t.Fatalf("metadata diags: %v", res.Diags.Items())
+	}
+	graphID, err := assembly.EditorBlobID(fakeGeneration().Editor, "Assets/Main.fcg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, ok := res.Bundle.Files[graphID]
+	if !ok {
+		t.Fatalf("metadata graph missing: %v", res.Bundle.Names())
+	}
+	m := wire.DecodeMsg(wire.UnwrapBlob(data), wire.MsgGraph)
+	if m.GetString(wire.Graph_Name) != "Main" {
+		t.Errorf("metadata graph name = %q, want Main", m.GetString(wire.Graph_Name))
+	}
+	if len(m.Values(wire.Graph_Rules)) != 0 || len(m.Values(wire.Graph_Variables)) != 0 {
+		t.Error("metadata graph must strip Rules/Variables")
+	}
+}

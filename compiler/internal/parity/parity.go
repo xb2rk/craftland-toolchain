@@ -304,7 +304,7 @@ func inventoryKey(name string, files map[string][]byte, man *manifestDoc) string
 	if strings.HasSuffix(name, ".fccb") {
 		if m := decodeBlob(files[name], wire.MsgAssembly); m != nil {
 			if p := m.GetString(wire.Assembly_OriginalScriptPath); p != "" {
-				return "asm:" + p
+				return "asm:" + normalizePath(p)
 			}
 		}
 		// Library assemblies absent from the graph inventory
@@ -314,7 +314,7 @@ func inventoryKey(name string, files map[string][]byte, man *manifestDoc) string
 	}
 	if man != nil {
 		if p, ok := man.GraphID2Path[name]; ok {
-			return "graph:" + p
+			return "graph:" + normalizePath(p)
 		}
 	}
 	return "file:" + name
@@ -407,6 +407,19 @@ func firstDiff(a, b string) string {
 	return fmt.Sprintf("stock %q vs candidate %q (at %d)", win(a), win(b), i)
 }
 
+// normalizePath folds stock's absolute -i spellings
+// ("C:/.../Assets/Graph.fcg") and the candidate's display
+// spellings ("./Assets/Graph.fcg") onto one key: the segment
+// from the last "Assets/" onward, else the trimmed path.
+func normalizePath(p string) string {
+	p = strings.ReplaceAll(p, "\\", "/")
+	if i := strings.LastIndex(p, "/Assets/"); i >= 0 {
+		return p[i+1:]
+	}
+	p = strings.TrimPrefix(p, "./")
+	return p
+}
+
 // canonicalManifest renders a manifest keyed by display path
 // with every ID renamed through the side's bindings.
 func canonicalManifest(man *manifestDoc, b Bindings) map[string]string {
@@ -416,7 +429,7 @@ func canonicalManifest(man *manifestDoc, b Bindings) map[string]string {
 	}
 	pathOf := func(id string) string {
 		if p, ok := man.GraphID2Path[id]; ok {
-			return p
+			return normalizePath(p)
 		}
 		return id
 	}
@@ -429,6 +442,7 @@ func canonicalManifest(man *manifestDoc, b Bindings) map[string]string {
 		return s
 	}
 	for gid, p := range man.GraphID2Path {
+		p = normalizePath(p)
 		row := man.ScriptDepend[gid]
 		scripts := []string{}
 		for _, s := range row.Scripts {

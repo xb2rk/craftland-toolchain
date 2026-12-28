@@ -325,7 +325,7 @@ func TestCorpusLowerSmokeDeterministic(t *testing.T) {
 				fmt.Fprintf(&sb, "row %s %s %v %s\n", g.Path, d.Rule, d.Span, d.Message)
 			}
 		}
-		manifest, manBag := assembly.BuildManifest(irFiles, emitRes.Graphs, rows, factsByFile, nil)
+		manifest, manBag := assembly.BuildManifest(irFiles, emitRes.Graphs, rows, factsByFile, nil, nil)
 		for _, d := range manBag.Sorted() {
 			fmt.Fprintf(&sb, "manifest %s %v %s\n", d.Rule, d.Span, d.Message)
 		}

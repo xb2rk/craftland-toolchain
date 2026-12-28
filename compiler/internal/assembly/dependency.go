@@ -464,12 +464,24 @@ func (d *Index) ValidateRows(m ScriptManifest) *contract.Bag {
 	return bag
 }
 
+// ManifestInput carries the session-computed manifest edges
+// the builder cannot derive from wire alone (Phase 6 seam,
+// V1 bundle.go imports/modules): library module names for
+// ModuleDepend, and per-graph project imports (source path ->
+// imported source paths) that become ScriptDepend Scripts
+// BlobIDs. Nil means no import edges.
+type ManifestInput struct {
+	ModuleDepend  []string
+	ScriptImports map[string][]string
+}
+
 // BuildManifest assembles the ScriptManifest from per-graph
 // rows (V1 bundle.go manifest section): GraphID2Path for every
-// graph, ScriptDepend only for non-empty rows, force-export
-// for static graphs with listeners, and element-enum values
+// graph, ScriptDepend only for non-empty rows (import edges
+// from in count), force-export for static graphs with
+// listeners, ModuleDepend from in, and element-enum values
 // merged program-wide from facts (values JSON-sorted like V1).
-func BuildManifest(files []*ir.File, graphs []emit.EmittedGraph, rows map[string]DependencyRow, factsByFile map[string]*GraphFacts, ed *toolchain.EditorSnapshot) (*ScriptManifest, *contract.Bag) {
+func BuildManifest(files []*ir.File, graphs []emit.EmittedGraph, rows map[string]DependencyRow, factsByFile map[string]*GraphFacts, ed *toolchain.EditorSnapshot, in *ManifestInput) (*ScriptManifest, *contract.Bag) {
 	bag := &contract.Bag{}
 	m := NewScriptManifest()
 	byPath := map[string]*ir.File{}
@@ -491,12 +503,36 @@ func BuildManifest(files []*ir.File, graphs []emit.EmittedGraph, rows map[string
 		}
 		seenIDs[id] = g.Path
 		m.GraphID2Path[id] = DisplayPath(g.Path)
-		if row, ok := rows[g.Path]; ok && rowNonEmpty(row) {
+		row := rows[g.Path]
+		if in != nil {
+			for _, imp := range in.ScriptImports[g.Path] {
+				impID, err := GraphID(ed, imp)
+				if err != nil {
+					bag.Errorf(RuleAssemblyInvalid, contract.PhaseAssembly, contract.Span{Path: g.Path}, "import graph ID for %s: %v", imp, err)
+					continue
+				}
+				if !containsString(row.Scripts, impID) {
+					row.Scripts = append(row.Scripts, impID)
+				}
+			}
+			sort.Strings(row.Scripts)
+		}
+		if rowNonEmpty(row) {
 			m.ScriptDepend[id] = row
 		}
 		if f := byPath[g.Path]; f != nil && f.Graph != nil && f.Graph.Static && len(f.Graph.Events) > 0 {
 			m.ForceExportScripts[id] = []string{id}
 		}
+	}
+	if in != nil && len(in.ModuleDepend) > 0 {
+		seen := map[string]bool{}
+		for _, name := range in.ModuleDepend {
+			if name != "" && !seen[name] {
+				seen[name] = true
+				m.ModuleDepend = append(m.ModuleDepend, name)
+			}
+		}
+		sort.Strings(m.ModuleDepend)
 	}
 	// Element-enum values merged program-wide, grouped by type.
 	byType := map[string]map[any]bool{}
@@ -535,6 +571,15 @@ func BuildManifest(files []*ir.File, graphs []emit.EmittedGraph, rows map[string
 		m.ElementEnumValueIDs[t] = data
 	}
 	return m, bag
+}
+
+func containsString(list []string, want string) bool {
+	for _, s := range list {
+		if s == want {
+			return true
+		}
+	}
+	return false
 }
 
 func rowNonEmpty(r DependencyRow) bool {

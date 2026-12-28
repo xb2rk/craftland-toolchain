@@ -1,0 +1,243 @@
+package session
+
+import (
+	"sort"
+	"strings"
+
+	"craftland/compiler/internal/alloc"
+	"craftland/compiler/internal/assembly"
+	"craftland/compiler/internal/contract"
+	"craftland/compiler/internal/dialect"
+	"craftland/compiler/internal/emit"
+	"craftland/compiler/internal/frontend/ast"
+	"craftland/compiler/internal/frontend/parser"
+	"craftland/compiler/internal/lower"
+	"craftland/compiler/internal/sema"
+	"craftland/compiler/internal/source"
+	"craftland/compiler/internal/toolchain"
+	"craftland/compiler/internal/validate"
+)
+
+// RuleCompileFailed marks a compile that aborted at a stage
+// boundary (the underlying stage diagnostics ride along).
+const RuleCompileFailed contract.RuleID = "session.compile_failed"
+
+// Mode selects the stock-flag bundle shape (V3 assembly
+// OutputMode transforms, Phase 6): the full bundle, graphs
+// without the manifest, keepname file naming with JSON
+// sidecars, or the metadata graph strip. Manifest is an
+// independent switch (stock -g).
+type Mode uint8
+
+const (
+	ModeFull Mode = iota
+	ModeGraphOnly
+	ModeKeepName
+	ModeMetadata
+)
+
+// Request is one compile invocation. Generation carries the
+// mirror, builtin/editor library sources and the parsed
+// editor snapshot; Files are the project sources. Roles nil
+// means "infer the operand-role profile from builtin
+// signatures" (roles.go); an explicit map is used verbatim.
+type Request struct {
+	Generation *toolchain.Generation
+	Files      []source.File
+	Roles      map[uint64]assembly.OperandRole
+	Gate       sema.PlatformGate
+	Mode       Mode
+	Manifest   bool
+}
+
+// Result is the compile outcome: a fail-closed empty bundle
+// whenever Diags carries errors.
+type Result struct {
+	Bundle assembly.Bundle
+	Diags  *contract.Bag
+}
+
+func parseAll(files []source.File, bag *contract.Bag) []*ast.File {
+	out := make([]*ast.File, 0, len(files))
+	for i, f := range files {
+		f.ID = contract.FileID(i + 1)
+		parsed := parser.ParseFile(f, bag)
+		if parsed != nil {
+			out = append(out, parsed)
+		}
+	}
+	return out
+}
+
+func mergeBag(dst *contract.Bag, src *contract.Bag) {
+	if src == nil {
+		return
+	}
+	for _, d := range src.Items() {
+		dst.Add(d)
+	}
+}
+
+func abort(bag *contract.Bag, stage string) Result {
+	bag.Errorf(RuleCompileFailed, contract.PhaseSession, contract.Span{}, "session: compile aborted at %s", stage)
+	return Result{Diags: bag}
+}
+
+// Compile runs the whole pipeline once and returns the
+// materialized (mode-transformed) bundle. The untransformed
+// full bundle is independently validated before any mode
+// transform, so graph-only modes cannot smuggle invalid wire.
+func Compile(req Request) Result {
+	bag := &contract.Bag{}
+	gen := req.Generation
+	if gen == nil {
+		bag.Error(contract.RuleSessionMissingGeneration, contract.PhaseSession, contract.Span{}, "session: nil generation")
+		return Result{Diags: bag}
+	}
+	if err := gen.ValidatePins(); err != nil {
+		bag.Errorf(contract.RuleID("session.generation"), contract.PhaseSession, contract.Span{}, "session: generation: %v", err)
+		return Result{Diags: bag}
+	}
+	ed := gen.Editor
+
+	project := parseAll(req.Files, bag)
+	builtin := parseAll(gen.Libs, bag)
+	editorLibs := parseAll(gen.EditorLibs, bag)
+	if bag.HasErrors() {
+		return abort(bag, "parse")
+	}
+
+	reg := sema.Build(project, builtin, editorLibs)
+	seed := uint64(dialect.IDFloor)
+	if ed != nil {
+		seed = ed.EffectiveSeed(seed)
+	}
+	al := alloc.New(seed, nil)
+	reg.AllocateNamedSymbols(al)
+	res := sema.CheckProgram(reg, project, ed, req.Gate)
+	mergeBag(bag, res.Diags)
+	if bag.HasErrors() {
+		return abort(bag, "check")
+	}
+	reg.InternDerivedTypes(&res, al)
+	al.FreezeTypes()
+	irFiles, lowerBag := lower.LowerProject(project, &res, reg, al)
+	mergeBag(bag, lowerBag)
+	if bag.HasErrors() {
+		return abort(bag, "lower")
+	}
+
+	roles := req.Roles
+	if roles == nil {
+		roles = InferRoles(builtin, gen.Mirror, bag)
+		if bag.HasErrors() {
+			return abort(bag, "roles")
+		}
+	}
+
+	deps := emit.Deps{
+		Alloc: al, Reg: reg, Mirror: gen.Mirror, Editor: ed,
+		GraphID: assembly.GraphIDFunc(ed), DisplayPath: assembly.DisplayPathFunc(),
+	}
+	graphRes := emit.EmitGraphs(irFiles, deps)
+	mergeBag(bag, graphRes.Diags)
+	asms, asmBag := emit.EmitAssemblies(irFiles, deps)
+	mergeBag(bag, asmBag)
+	if bag.HasErrors() {
+		return abort(bag, "emit")
+	}
+
+	text := assembly.BindingNames(reg, al)
+	for _, pin := range dialect.Pins() {
+		text[pin.ID] = pin.Name
+	}
+	if _, gb := assembly.BindAssemblyGenerics(asms, text); gb.HasErrors() {
+		mergeBag(bag, gb)
+		return abort(bag, "generics")
+	}
+
+	factsByFile, factsBag := assembly.DeriveFacts(irFiles, reg, al, res.Elements, nil)
+	mergeBag(bag, factsBag)
+	idx, idxBag := assembly.BuildIndex(asms, ed, reg, al)
+	mergeBag(bag, idxBag)
+	if bag.HasErrors() {
+		return abort(bag, "facts")
+	}
+	rows := map[string]assembly.DependencyRow{}
+	for _, g := range graphRes.Graphs {
+		row, rowBag := idx.GraphRow(g.Msg, factsByFile[g.Path], roles)
+		mergeBag(bag, rowBag)
+		rows[g.Path] = row
+	}
+	if bag.HasErrors() {
+		return abort(bag, "graphrow")
+	}
+
+	manifest, manBag := assembly.BuildManifest(irFiles, graphRes.Graphs, rows, factsByFile, ed, manifestInput(reg))
+	mergeBag(bag, manBag)
+	if bag.HasErrors() {
+		return abort(bag, "manifest")
+	}
+	if vb := idx.ValidateRows(*manifest); vb.HasErrors() {
+		mergeBag(bag, vb)
+		return abort(bag, "manifest-validate")
+	}
+
+	bundle, matBag := assembly.Materialize(assembly.BundleInput{
+		Graphs: graphRes.Graphs, Assemblies: asms, Manifest: manifest, Editor: ed,
+	}, bag)
+	mergeBag(bag, matBag)
+	if bag.HasErrors() {
+		return abort(bag, "materialize")
+	}
+
+	if vb := validate.Validate(validate.Options{Files: bundle.Files, Editor: ed, Roles: roles}); vb.HasErrors() {
+		mergeBag(bag, vb)
+		return abort(bag, "validate")
+	}
+
+	out, modeBag := applyMode(bundle, req.Mode, req.Manifest, graphRes.Graphs, ed)
+	mergeBag(bag, modeBag)
+	if bag.HasErrors() {
+		return abort(bag, "mode")
+	}
+	return Result{Bundle: out, Diags: bag}
+}
+
+// manifestInput derives the session-owned manifest edges
+// from the registry: project import edges per graph source
+// path, and builtin/editor module base names (extension
+// stripped) for ModuleDepend. No stems are scanned in wire;
+// every edge comes from a resolved import.
+func manifestInput(reg *sema.Registry) *assembly.ManifestInput {
+	in := &assembly.ManifestInput{ScriptImports: map[string][]string{}}
+	modules := map[string]bool{}
+	for _, mod := range reg.TopoOrder() {
+		for _, imp := range reg.ImportsOf(mod) {
+			target := imp.Module
+			base := target.Path
+			if i := strings.LastIndexByte(base, '/'); i >= 0 {
+				base = base[i+1:]
+			}
+			name := strings.TrimSuffix(strings.TrimSuffix(base, ".fcc"), ".fcg")
+			switch target.Origin {
+			case sema.OriginProject:
+				if mod.Origin == sema.OriginProject && target.Path != "" {
+					in.ScriptImports[mod.Path] = append(in.ScriptImports[mod.Path], target.Path)
+				}
+			case sema.OriginBuiltin, sema.OriginEditor:
+				if name != "" {
+					modules[name] = true
+				}
+			}
+		}
+	}
+	for name := range modules {
+		in.ModuleDepend = append(in.ModuleDepend, name)
+	}
+	sort.Strings(in.ModuleDepend)
+	for k := range in.ScriptImports {
+		sort.Strings(in.ScriptImports[k])
+	}
+	return in
+}
