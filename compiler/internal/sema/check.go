@@ -314,9 +314,10 @@ func (c *checker) checkGraph(g *ast.GraphDecl) {
 // types the registry cannot resolve also get the checker's
 // resolveType path (graph entity arguments).
 func (c *checker) graphFieldType(tgt GraphTarget, name string) (TypeHandle, bool) {
-	if h, ok := c.reg.GraphFieldType(tgt, name); ok {
-		return h, true
-	}
+	return c.reg.ResolveGraphField(tgt, name, c.inferGraphField)
+}
+
+func (c *checker) inferGraphField(tgt GraphTarget, name string) (TypeHandle, bool) {
 	key := fieldKey{graph: tgt.Graph, name: name}
 	if fi, ok := c.inferredFields[key]; ok {
 		return fi.typ, fi.hasType

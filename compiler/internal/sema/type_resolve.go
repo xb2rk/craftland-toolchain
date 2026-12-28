@@ -53,18 +53,14 @@ func scalarByName(name string) (TypeHandle, bool) {
 	return ScalarType(row.Type), true
 }
 
+// Named lookup attempts are data-driven (Pattern G). Each row is
+// (origin, kind, prelude). Order is semantic (V1).
 type namedAttempt struct {
 	origin  Origin
 	kind    Kind
 	prelude bool
 }
 
-// namedTypeAttempts is the ordered declaration-lookup table
-// for type names. Prelude=true rows (editor/builtin type,
-// enum, component; builtin alias) follow V1's
-// nullableDeclaration origin loop and aliases.go builtin rule;
-// namedTypeID's stricter ID-resolution is the derived-types
-// family's concern, not identity resolution here.
 var namedTypeAttempts = []namedAttempt{
 	{OriginProject, KindType, false},
 	{OriginProject, KindEnum, false},
@@ -83,6 +79,21 @@ var namedTypeAttempts = []namedAttempt{
 	{OriginBuiltin, KindAlias, true},
 }
 
+// resolveNamedByAttempts returns the first found symbol by
+// ordered attempts; ambiguous/found stop the scan.
+func (r *Registry) resolveNamedByAttempts(from Module, name string, attempts []namedAttempt) (SymbolID, bool) {
+	for _, at := range attempts {
+		res := r.Resolve(from, at.origin, at.kind, name, at.prelude)
+		if res.Status == LookupAmbiguous {
+			return SymbolID{}, false
+		}
+		if res.Status == LookupFound {
+			return res.Symbol.ID, true
+		}
+	}
+	return SymbolID{}, false
+}
+
 func (r *Registry) resolveNamedType(from Module, dt ast.DomainType) (TypeHandle, bool) {
 	name := dt.Type.Name
 	if dt.Qualifier == "" {
@@ -92,16 +103,11 @@ func (r *Registry) resolveNamedType(from Module, dt ast.DomainType) (TypeHandle,
 	} else {
 		name = dt.Qualifier + "." + name
 	}
-	for _, at := range namedTypeAttempts {
-		res := r.Resolve(from, at.origin, at.kind, name, at.prelude)
-		if res.Status == LookupAmbiguous {
-			return TypeHandle{}, false
-		}
-		if res.Status == LookupFound {
-			return NamedType(res.Symbol.ID), true
-		}
+	id, ok := r.resolveNamedByAttempts(from, name, namedTypeAttempts)
+	if !ok {
+		return TypeHandle{}, false
 	}
-	return TypeHandle{}, false
+	return NamedType(id), true
 }
 
 func (r *Registry) resolveGenericType(from Module, dt ast.DomainType) (TypeHandle, bool) {

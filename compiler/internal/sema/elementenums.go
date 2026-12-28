@@ -113,13 +113,7 @@ func enumElementDecorator(d *ast.EnumDecl) *ast.DomainType {
 }
 
 // enumDeclAttempts is the ordered origin table for enum
-// member resolution: project-visible, then editor prelude
-// (V1 enumElementType order; covers declared-value editor
-// enums — positive-ID, JSON Items empty, literals in the
-// .fcc — that snapshot binding cannot see), then builtin
-// without prelude (V1 bindEnum External(...,false)). Same
-// namedAttempt shape as namedTypeAttempts (type_resolve.go)
-// so attempt order stays table-driven, never if-chains.
+// member resolution (V1 bindEnum/enumElementType order).
 var enumDeclAttempts = []namedAttempt{
 	{OriginProject, KindEnum, false},
 	{OriginEditor, KindEnum, true},
@@ -130,17 +124,12 @@ func (r *Registry) resolveEnumDecl(from Module, typeName string, shadowed bool) 
 	if shadowed {
 		return nil, SymbolID{}, false
 	}
-	for _, at := range enumDeclAttempts {
-		res := r.Resolve(from, at.origin, at.kind, typeName, at.prelude)
-		if res.Status == LookupFound {
-			d, ok := r.declOf(res.Symbol.ID).(*ast.EnumDecl)
-			return d, res.Symbol.ID, ok
-		}
-		if res.Status == LookupAmbiguous {
-			return nil, SymbolID{}, false
-		}
+	id, ok := r.resolveNamedByAttempts(from, typeName, enumDeclAttempts)
+	if !ok {
+		return nil, SymbolID{}, false
 	}
-	return nil, SymbolID{}, false
+	d, ok := r.declOf(id).(*ast.EnumDecl)
+	return d, id, ok
 }
 
 // ResolveEnumItem resolves Type.Member to its typed value:

@@ -186,6 +186,20 @@ func (r *Registry) ResolveGraphProjection(from Module, owner string, sel Selecto
 	return tgt, ok
 }
 
+// ResolveGraphField resolves a graph field type: declared type
+// first, then optional inference hook for untyped fields
+// (Pattern E: single resolution owner; inference is checker
+// hook, not ad-hoc at call sites).
+func (r *Registry) ResolveGraphField(target GraphTarget, name string, infer func(GraphTarget, string) (TypeHandle, bool)) (TypeHandle, bool) {
+	if h, ok := r.GraphFieldType(target, name); ok {
+		return h, true
+	}
+	if infer != nil {
+		return infer(target, name)
+	}
+	return TypeHandle{}, false
+}
+
 // GraphFieldType resolves a declared graph field's type from
 // the target graph. Duplicate field names reject; fields
 // written without a type fail here (initializer inference is
