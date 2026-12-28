@@ -251,6 +251,11 @@ var fieldRatchet = map[string]int{
 	"ast.SwitchClause":        3,
 	"ast.SwitchStmt":          3,
 	"lexer.Token":             3,
+	// alloc (Phase 2): pure mechanics package — seed/reserved
+	// arrive as plain inputs from session, so the struct must not
+	// grow a back-pointer to toolchain/frontend.
+	"alloc.Allocator":   8,
+	"alloc.DerivedType": 4,
 }
 
 // TestStructFieldRatchet enforces fieldRatchet for the listed
@@ -270,6 +275,7 @@ func TestStructFieldRatchet(t *testing.T) {
 		"toolchain": "toolchain",
 		"ast":       "frontend/ast",
 		"lexer":     "frontend/lexer",
+		"alloc":     "alloc",
 	}
 	fset := token.NewFileSet()
 	found := map[string]int{}
@@ -318,6 +324,59 @@ func TestStructFieldRatchet(t *testing.T) {
 		}
 		if n > capN {
 			t.Errorf("%s: %d fields exceeds ratchet cap %d (raise the cap in fieldRatchet with a reason in the same commit)", key, n, capN)
+		}
+	}
+}
+
+// internalImportAllowlist is the Phase 2 seed of the import DAG:
+// each listed package may import only the internal packages named
+// (suffixes under craftland/compiler/internal/). Stdlib is always
+// allowed. Widening an entry needs the reason recorded here —
+// V1's alloc imported the syntax index and V3's session grew
+// heuristics partly because nothing stopped the edges. Packages
+// join the table as they land (sema/lower/emit tighten it further).
+var internalImportAllowlist = map[string][]string{
+	"alloc":           {"dialect"},
+	"frontend/ast":    {"contract"},
+	"frontend/lexer":  {"contract"},
+	"frontend/parser": {"contract", "source", "frontend/ast", "frontend/lexer"},
+}
+
+// TestImportDAGAllowlist enforces internalImportAllowlist by
+// parsing each listed package's imports. A listed package must
+// exist; an internal import outside its allowlist fails.
+func TestImportDAGAllowlist(t *testing.T) {
+	root := compilerRoot(t)
+	const prefix = "craftland/compiler/internal/"
+	fset := token.NewFileSet()
+	for dirName, allowed := range internalImportAllowlist {
+		dir := filepath.Join(root, "internal", filepath.FromSlash(dirName))
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			t.Fatalf("allowlisted package %s missing: %v", dirName, err)
+		}
+		allow := map[string]bool{}
+		for _, a := range allowed {
+			allow[a] = true
+		}
+		for _, e := range entries {
+			if e.IsDir() || !strings.HasSuffix(e.Name(), ".go") || strings.HasSuffix(e.Name(), "_test.go") {
+				continue
+			}
+			path := filepath.Join(dir, e.Name())
+			f, err := parser.ParseFile(fset, path, nil, parser.ImportsOnly)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, imp := range f.Imports {
+				p := strings.Trim(imp.Path.Value, `"`)
+				if !strings.HasPrefix(p, prefix) {
+					continue
+				}
+				if suffix := strings.TrimPrefix(p, prefix); !allow[suffix] {
+					t.Errorf("%s: import %q not in DAG allowlist for %s (allowed %v); widen internalImportAllowlist with a reason if this edge is intended", path, p, dirName, allowed)
+				}
+			}
 		}
 	}
 }

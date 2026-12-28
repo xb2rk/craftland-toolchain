@@ -1,0 +1,13 @@
+{
+  "comment": "Alloc scenarios. Expected IDs are NOT stored here: the test recomputes them by independently replicating the documented V1 hash formula (sha256 of namespace NUL key NUL salt, first 8 bytes BE masked to 2^53-1, mapped into [seedEff+1, MaxStableID], salt probing past reserved/taken), so a formula drift in the implementation fails against the spec, not against captured output.",
+  "seedEff": 100000,
+  "golden": [
+    {"space": "type", "namespace": "type", "key": "MyType"},
+    {"space": "type", "namespace": "type", "key": "mod.ScoreType"},
+    {"space": "prop", "namespace": "prop", "key": "Monster.HP"},
+    {"space": "event", "namespace": "event", "key": "NiceReady"},
+    {"space": "derived", "namespace": "derived:list", "key": "List<int>"}
+  ],
+  "reservedSkip": {"namespace": "prop", "key": "Monster.HP"},
+  "orderKeys": ["Alpha", "Beta", "Gamma", "Delta", "Monster.HP", "ScoreType", "NiceReady", "Zeta", "Eta", "Theta"]
+}
