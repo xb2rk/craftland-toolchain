@@ -110,7 +110,7 @@ func TestFeatureMatrixSchema(t *testing.T) {
 }
 
 // TestNoDuplicatedIDSpaceLiterals enforces the single numeric source
-// for the ID space: the OB56 floor (100000) and the JS-safe ceiling
+// for the ID space: the ID floor (100000) and the JS-safe ceiling
 // (2^53-1) are defined once in internal/dialect; any other package
 // redeclaring them is a copy waiting to drift (V3 assembly/deps.go
 // redeclared projectIDFloor = 100000). This test itself and the

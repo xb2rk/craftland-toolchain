@@ -52,10 +52,16 @@ file này kèm lý do **trước** khi code lệch (core-rewrite-guard rule 9). 
 
 Thứ tự: `contract` → `dialect` → `wire` → `source` → `toolchain`.
 
+> **Note drift Phase 1 (2026-12-28, user-approved):** `dialect` tách thành hai increment theo hai row
+> matrix — `dialect-constants` land trước (commit `1489c00`), `dialect-carrier` sau. Hằng số đặt tên
+> `IDFloor` (không phải `OB56Floor` như V3): có từ thời OB55, mang sang OB56 nguyên trạng, không mang
+> ý nghĩa OB56. Phần order còn lại (`wire` → `source` → `toolchain`) giữ nguyên; `wire`/`source` độc lập
+> tương đối nên có thể xen kẽ, đường găng là `dialect-carrier` → `toolchain`.
+
 - `contract`: typed diag Bag + span + digest (port V3, đối chiếu GRAMMAR về mã lỗi phải tương thích V1).
 - `dialect`: **increment quan trọng nhất của phase** — một row/carrier sở hữu mọi fact theo mẫu
   V1 `carrier.go` D-050 (`int`: pin 3, ràng buộc int32 cho enum, zero/encode, numeric/boxed/runtimeCast;
-  `int64`: pin 108), hằng số `OB56Floor`/`MaxStableID` khai một lần, `ValidatePins` fail-closed với mirror.
+  `int64`: pin 108), hằng số `IDFloor`/`MaxStableID` khai một lần, `ValidatePins` fail-closed với mirror.
   Quy ước phiên bản (xác nhận 2026-12-28): `1.14.x` = OB56, `1.13.x` = OB55, `x` đổi theo hotfix trong OB —
   pin của dialect chốt theo *dòng OB + capability* (mirror pin IDs), patch binary cụ thể chỉ là thông tin
   reference ở INDEX. Lưu ý nguồn gốc hằng số: `100000` và `2^53-1` có từ compiler thời OB55, mang nguyên

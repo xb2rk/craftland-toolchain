@@ -83,7 +83,7 @@ Session chỉ orchestrate; cache/incremental/parallel/studiowrap là các row `d
 - **Thứ tự `if` phải giải thích được**: các họ quyết định có thứ tự (cast, call candidates, platform points,
   decl-kind emit) mã hóa thành ordered rule table `Rule{ID, Why, Source}` trong package chủ;
   diagnostic mang rule ID; fixture đặt tên theo rule ID. Cấm chen `if` khóa theo tên project/enum/graph/ID để hạ diagnostic.
-- **Hằng số ID-space một nguồn**: `OB56Floor` (100000, vùng stock/editor sở hữu bên dưới) và `MaxStableID` (2^53−1,
+- **Hằng số ID-space một nguồn**: `IDFloor` (100000, vùng stock/editor sở hữu bên dưới; có từ thời OB55, mang sang OB56 — không mang ý nghĩa OB56, cấm đặt tên/ghi provenance OB56) và `MaxStableID` (2^53−1,
   trần an toàn JS) chỉ khai trong dialect; archguard cấm khai lại ở package khác.
 - **No dual-path/shim**: thay package thì xóa đường cũ trong cùng increment; không "tạm thời" không hạn.
 - **Matrix trước, code sau**: tính năng mới xuất hiện (kể cả từ project thật) → thêm row FEATURE-MATRIX
