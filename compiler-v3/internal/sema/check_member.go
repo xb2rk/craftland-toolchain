@@ -98,7 +98,7 @@ func (c *checker) checkMember(v *ast.MemberExpr) TypeInfo {
 			// static path; V2 expr.go:137-142).
 			if typeRes.Symbol.ID.Kind == KindComponent {
 				if _, found := c.fieldTypeOf(typeRes.Symbol, v.Name); found {
-					c.recordRef(v, c.propertyRef(typeRes.Symbol.ID.Name, v.Name, RefPropertyValue))
+					c.recordRef(v, c.propertyRef(typeRes.Symbol.ID.Module, typeRes.Symbol.ID.Name, v.Name, RefPropertyValue))
 					return c.classify(ast.DomainType{Type: ast.TypeRef{Name: "Property"}})
 				}
 			}
@@ -120,7 +120,7 @@ func (c *checker) checkMember(v *ast.MemberExpr) TypeInfo {
 			}
 			if res := c.ix.ResolveType(c.fid(), head.Name, inner.Name); res.Found && res.Symbol != nil && res.Symbol.ID.Kind == KindComponent {
 				if _, found := c.fieldTypeOf(res.Symbol, v.Name); found {
-					c.recordRef(v, c.propertyRef(res.Symbol.ID.Name, v.Name, RefPropertyValue))
+					c.recordRef(v, c.propertyRef(res.Symbol.ID.Module, res.Symbol.ID.Name, v.Name, RefPropertyValue))
 					return c.classify(ast.DomainType{Type: ast.TypeRef{Name: "Property"}})
 				}
 			}
