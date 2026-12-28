@@ -1,0 +1,100 @@
+package toolchain
+
+import (
+	"fmt"
+
+	"craftland/compiler/internal/contract"
+	"craftland/compiler/internal/source"
+)
+
+// Generation is immutable toolchain data for one compile session:
+// the builtin mirror, library sources, and the editor tier.
+//
+// Digest always holds the semantic digest: identity over stable
+// content only. RawDigest additionally covers raw EditorGen lib
+// bytes (audit; changes on every editor regeneration). This
+// split is the V1/V2 lesson of DEBT-009: volatile registration
+// IDs must not bust identity.
+//
+// There is deliberately no dialect.Descriptor field (V3 carried
+// one): the dialect carrier table is global immutable vocabulary,
+// not per-generation data. If a future OB line needs multiple
+// descriptor generations, that is a recorded redesign, not a
+// silent field addition (see the archguard field ratchet).
+type Generation struct {
+	ID         string
+	Mirror     *Mirror
+	Libs       []source.File
+	EditorLibs []source.File
+	// Editor is the parsed EditorGenSymbol.json snapshot
+	// (prefix, seed, reserved IDs, editor registrations), nil
+	// when not loaded.
+	Editor *EditorSnapshot
+	// EditorStable is the stable EditorGen fingerprint
+	// projection (see EditorFingerprintParts); empty when no
+	// editor tier.
+	EditorStable   string
+	Digest         contract.Digest // semantic digest
+	RawDigest      contract.Digest
+	SemanticDigest contract.Digest
+}
+
+// NewGeneration builds a generation from the mirror and library
+// sources (no editor tier).
+func NewGeneration(id string, mirror *Mirror, libs []source.File) *Generation {
+	return NewGenerationFull(id, mirror, libs, nil, "", nil)
+}
+
+// NewGenerationFull additionally records EditorGen lib sources,
+// the parsed editor snapshot, and its stable fingerprint.
+// RawDigest covers every input byte digest including editor
+// libs; SemanticDigest (also in Digest) covers the same stable
+// inputs but replaces editor lib digests with the stable
+// fingerprint, so a regeneration that only rerandomizes volatile
+// IDs keeps the semantic identity.
+func NewGenerationFull(id string, mirror *Mirror, libs, editorLibs []source.File, editorStable string, editor *EditorSnapshot) *Generation {
+	g := &Generation{ID: id, Mirror: mirror, Libs: libs, EditorLibs: editorLibs, EditorStable: editorStable, Editor: editor}
+	base := [][]byte{[]byte(id)}
+	if mirror != nil {
+		d := mirror.Digest()
+		base = append(base, []byte("mirror"), d[:])
+	} else {
+		base = append(base, []byte("mirror:none"))
+	}
+	if editor != nil {
+		d := editor.Digest()
+		base = append(base, []byte("editor"), d[:])
+	} else {
+		base = append(base, []byte("editor:none"))
+	}
+	for _, f := range libs {
+		base = append(base, []byte("lib"), []byte(f.Path), f.Digest[:])
+	}
+	rawParts := append([][]byte{}, base...)
+	for _, f := range editorLibs {
+		rawParts = append(rawParts, []byte("editorlib"), []byte(f.Path), f.Digest[:])
+	}
+	g.RawDigest = contract.SumParts(rawParts...)
+	if editor == nil && editorStable == "" && len(editorLibs) == 0 {
+		// No editor tier: nothing volatile to abstract away, so
+		// the semantic identity is the raw identity.
+		g.SemanticDigest = g.RawDigest
+	} else {
+		semParts := append([][]byte{}, base...)
+		semParts = append(semParts, []byte("editor-semantic"), []byte(editorStable))
+		g.SemanticDigest = contract.SumParts(semParts...)
+	}
+	g.Digest = g.SemanticDigest
+	return g
+}
+
+// ValidatePins fails closed when this generation's mirror drifts
+// from the dialect pin table. Session must call it at
+// generation-construction time; a nil mirror is an error, not a
+// silent pass.
+func (g *Generation) ValidatePins() error {
+	if g == nil || g.Mirror == nil {
+		return fmt.Errorf("toolchain: generation without mirror")
+	}
+	return g.Mirror.ValidatePins()
+}

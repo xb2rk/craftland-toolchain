@@ -1,0 +1,307 @@
+package toolchain_test
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"testing/fstest"
+
+	"craftland/compiler/internal/contract"
+	"craftland/compiler/internal/dialect"
+	"craftland/compiler/internal/source"
+	"craftland/compiler/internal/toolchain"
+)
+
+func fixtureBytes(t *testing.T, name string) []byte {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("..", "..", "testdata", "core", "toolchain-generation", name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
+func TestParseMirrorFixture(t *testing.T) {
+	m, err := toolchain.ParseMirror(fixtureBytes(t, "mirror.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if id, ok := m.TypeID("int"); !ok || id != 3 {
+		t.Fatalf("TypeID(int) = %d,%v", id, ok)
+	}
+	if id, ok := m.TypeID("Player"); !ok || id != 500 {
+		t.Fatalf("TypeID(Player) = %d,%v", id, ok)
+	}
+	// Per-file enum maps keep same-name enums apart...
+	if got := m.EnumsByFile["StdLibrary.fcc"]["Mode"]; got != 10 {
+		t.Fatalf("StdLibrary Mode = %d, want 10", got)
+	}
+	if got := m.EnumsByFile["Game.fcc"]["Mode"]; got != 20 {
+		t.Fatalf("Game Mode = %d, want 20", got)
+	}
+	// ...while the global view reads ambiguous as present-0 and
+	// drops the conflicting member values (V1 sentinel semantics).
+	if id, ok := m.EnumsByName["Mode"]; !ok || id != 0 {
+		t.Fatalf("EnumsByName[Mode] = %d,%v, want present 0 (ambiguous)", id, ok)
+	}
+	if _, ok := m.EnumItems["Mode"]; ok {
+		t.Fatal("conflicting enum must not appear in global EnumItems")
+	}
+	if got := m.EnumItemsByFile["Game.fcc"]["Mode"]["On"]; got != "3" {
+		t.Fatalf("per-file Mode.On = %q, want 3", got)
+	}
+	if got := m.EnumItems["OnlyStd"]["A"]; got != "7" {
+		t.Fatalf("OnlyStd.A = %q, want 7", got)
+	}
+	if id, ok := m.UniqueAPI("Log"); !ok || id != 5 {
+		t.Fatalf("UniqueAPI(Log) = %d,%v", id, ok)
+	}
+	if _, ok := m.UniqueAPI("Nope"); ok {
+		t.Fatal("UniqueAPI(Nope) must not resolve")
+	}
+	player := m.ComponentsByFile["Game.fcc"]["Player"]
+	if len(player.Props) != 2 || player.Props[0].Name != "Hp" || player.Props[0].ID != 501 {
+		t.Fatalf("Player props = %+v", player.Props)
+	}
+	// Digest is deterministic across parses of the same bytes.
+	m2, _ := toolchain.ParseMirror(fixtureBytes(t, "mirror.json"))
+	if m.Digest() != m2.Digest() {
+		t.Fatal("mirror digest must be deterministic")
+	}
+	if m.Digest().IsZero() {
+		t.Fatal("mirror digest must be non-zero")
+	}
+}
+
+func TestMirrorValidatePins(t *testing.T) {
+	m, err := toolchain.ParseMirror(fixtureBytes(t, "mirror.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := m.ValidatePins(); err != nil {
+		t.Fatalf("fixture mirror must validate: %v", err)
+	}
+	m.TypesByName["int"] = 999
+	if err := m.ValidatePins(); err == nil || !strings.Contains(err.Error(), "int") {
+		t.Fatalf("wrong int pin err = %v", err)
+	}
+	m2, _ := toolchain.ParseMirror(fixtureBytes(t, "mirror.json"))
+	delete(m2.TypesByName, "int64")
+	if err := m2.ValidatePins(); err == nil || !strings.Contains(err.Error(), "int64") {
+		t.Fatalf("missing required int64 err = %v", err)
+	}
+}
+
+func TestLoadMirrorPinned(t *testing.T) {
+	data := fixtureBytes(t, "mirror.json")
+	fsys := fstest.MapFS{"BuiltinSymbol.json": {Data: data}}
+	digest := contract.SumSHA256(data)
+	m, gotDigest, err := toolchain.LoadMirror(fsys, "BuiltinSymbol.json", digest.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m == nil || gotDigest != digest {
+		t.Fatal("pinned load digest mismatch")
+	}
+	if _, _, err := toolchain.LoadMirror(fsys, "BuiltinSymbol.json", strings.Repeat("0", 64)); err == nil {
+		t.Fatal("wrong sha pin must fail")
+	}
+	// Unpinned load of a minimal mirror must NOT auto-validate
+	// scalars (hermetic fixtures), pinned load must.
+	minimal := []byte(`{"FileSpaces":[{"Path":"StdLibrary.fcc","Symbol":{"Components":[{"ID":3,"Name":"int","Props":[]}]}}]}`)
+	fsys2 := fstest.MapFS{"BuiltinSymbol.json": {Data: minimal}}
+	if _, _, err := toolchain.LoadMirror(fsys2, "BuiltinSymbol.json", ""); err != nil {
+		t.Fatalf("unpinned minimal load: %v", err)
+	}
+	pin := contract.SumSHA256(minimal).String()
+	if _, _, err := toolchain.LoadMirror(fsys2, "BuiltinSymbol.json", pin); err == nil {
+		t.Fatal("pinned load must fail-closed on missing required scalars")
+	}
+}
+
+func TestParseMirrorErrors(t *testing.T) {
+	dup := `{"FileSpaces":[{"Path":"A.fcc","Symbol":{"Components":[{"ID":1,"Name":"X","Props":[]},{"ID":2,"Name":"X","Props":[]}]}}]}`
+	if _, err := toolchain.ParseMirror([]byte(dup)); err == nil {
+		t.Fatal("duplicate component in one file must fail")
+	}
+	if _, err := toolchain.ParseMirror([]byte("{not json")); err == nil {
+		t.Fatal("malformed JSON must fail")
+	}
+}
+
+func TestLoadLibSources(t *testing.T) {
+	fsys := fstest.MapFS{
+		"libs/b.fcc":     {Data: []byte("b")},
+		"libs/a.fcc":     {Data: []byte("a")},
+		"libs/c.txt":     {Data: []byte("c")},
+		"libs/sub/d.fcc": {Data: []byte("d")},
+	}
+	files, err := toolchain.LoadLibSources(fsys, "libs", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(files) != 2 || files[0].Path != "libs/a.fcc" || files[1].ID != contract.FileID(2) {
+		t.Fatalf("files = %+v", files)
+	}
+	pin := contract.SumSHA256([]byte("a")).String()
+	if _, err := toolchain.LoadLibSources(fsys, "libs", map[string]string{"a.fcc": pin}); err != nil {
+		t.Fatalf("correct pin: %v", err)
+	}
+	if _, err := toolchain.LoadLibSources(fsys, "libs", map[string]string{"a.fcc": strings.Repeat("0", 64)}); err == nil {
+		t.Fatal("wrong lib pin must fail")
+	}
+}
+
+func TestEditorSnapshotParse(t *testing.T) {
+	e, err := toolchain.ParseEditorSnapshot(fixtureBytes(t, "editor.json"), toolchain.DefaultEditorContract())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(e.Prefix) != "ABC" || e.UIDSeed != 12345 {
+		t.Fatalf("prefix/seed = %q/%d", e.Prefix, e.UIDSeed)
+	}
+	if got := e.EffectiveSeed(dialect.IDFloor); got != dialect.IDFloor {
+		t.Fatalf("EffectiveSeed(floor) = %d, want floor (seed below it)", got)
+	}
+	if got := e.EffectiveSeed(5); got != 12345 {
+		t.Fatalf("EffectiveSeed(5) = %d, want UIDSeed", got)
+	}
+	if id, ok := e.ComponentID("Health"); !ok || id != 9001 {
+		t.Fatalf("ComponentID = %d,%v", id, ok)
+	}
+	if id, ok := e.PropID("Health", "Hp"); !ok || id != 9002 {
+		t.Fatalf("PropID = %d,%v", id, ok)
+	}
+	if id, ok := e.EnumID("Mode"); !ok || id != 9100 {
+		t.Fatalf("EnumID = %d,%v", id, ok)
+	}
+	v, ok := e.EnumMemberValue("Mode", "Off")
+	if !ok || !v.IsString || v.Str != "off" {
+		t.Fatalf("EnumMemberValue(Off) = %+v,%v", v, ok)
+	}
+	if !e.Reserved[9002] || !e.Reserved[9200] || !e.Reserved[9300] {
+		t.Fatal("property/event/api IDs must be reserved")
+	}
+	if id, ok := e.EventID("OnHit"); !ok || id != 9200 {
+		t.Fatalf("EventID = %d,%v", id, ok)
+	}
+	if id, ok := e.GraphRegistrationID("Lib.fcc", "Main"); !ok || id != "graph-reg-1" {
+		t.Fatalf("GraphRegistrationID = %q,%v", id, ok)
+	}
+	if id, ok := e.GraphFieldID("Lib.fcc", "Main", "score"); !ok || id != "field-reg-1" {
+		t.Fatalf("GraphFieldID = %q,%v", id, ok)
+	}
+	if e.Digest().IsZero() {
+		t.Fatal("editor snapshot digest must be non-zero")
+	}
+}
+
+func TestEditorSnapshotRejects(t *testing.T) {
+	cases := map[string]string{
+		"seed above MaxStableID": `{"NameSpace":{"Name":"QUJD","UIDSeed":9007199254740992},"FileSpaces":[]}`,
+		"missing seed":           `{"NameSpace":{"Name":"QUJD"},"FileSpaces":[]}`,
+		"bad namespace prefix":   `{"NameSpace":{"Name":"!!not-base64!!","UIDSeed":1},"FileSpaces":[]}`,
+		"conflicting type": `{"NameSpace":{"Name":"QUJD","UIDSeed":1},"FileSpaces":[
+			{"Path":"A.fcc","Symbol":{"Components":[{"ID":1,"Name":"X","Props":[]}]}},
+			{"Path":"B.fcc","Symbol":{"Components":[{"ID":2,"Name":"X","Props":[]}]}}]}`,
+	}
+	for name, doc := range cases {
+		t.Run(name, func(t *testing.T) {
+			if _, err := toolchain.ParseEditorSnapshot([]byte(doc), toolchain.DefaultEditorContract()); err == nil {
+				t.Fatal("must fail closed")
+			}
+		})
+	}
+}
+
+func TestEditorFingerprintStableAcrossVolatileIDs(t *testing.T) {
+	mk := func(registration, eresID string) []byte {
+		return []byte(`{"NameSpace":{"Name":"QUJD","UIDSeed":7},"FileSpaces":[
+			{"Path":"Lib.fcc","Symbol":{"Components":[
+				{"ID":` + eresID + `,"Name":"EResThing","Props":[]},
+				{"ID":42,"Name":"EDITOR_GEN_RESOURCE_REGISTERATION_ID` + registration + `","Props":[]}
+			]}}]}`)
+	}
+	stable1, gen1, err := toolchain.EditorFingerprintParts(mk("11111", "100"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	stable2, gen2, err := toolchain.EditorFingerprintParts(mk("99999", "200"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stable1 != stable2 {
+		t.Fatalf("stable fingerprint must ignore volatile registration IDs:\n%s\n%s", stable1, stable2)
+	}
+	if gen1 == gen2 {
+		t.Fatal("generation token must differ when volatile IDs differ")
+	}
+	norm := toolchain.NormalizeSymbolBytes([]byte("x EDITOR_GEN_RESOURCE_REGISTERATION_ID12345 y"))
+	if string(norm) != "x EDITOR_GEN_RESOURCE_REGISTERATION_IDX y" {
+		t.Fatalf("NormalizeSymbolBytes = %q", norm)
+	}
+}
+
+func TestGenerationDigestSplit(t *testing.T) {
+	mirror, err := toolchain.ParseMirror(fixtureBytes(t, "mirror.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lib := source.File{ID: 1, Path: "Lib.fcc", Digest: contract.SumSHA256([]byte("lib-one"))}
+	libRerolled := lib
+	libRerolled.Digest = contract.SumSHA256([]byte("lib-one-rerolled"))
+	g1 := toolchain.NewGenerationFull("gen", mirror, []source.File{lib}, []source.File{lib}, "stable:aaa", nil)
+	g2 := toolchain.NewGenerationFull("gen", mirror, []source.File{lib}, []source.File{libRerolled}, "stable:aaa", nil)
+	if g1.SemanticDigest != g2.SemanticDigest {
+		t.Fatal("semantic digest must ignore editor-lib rerolls when stable fingerprint matches")
+	}
+	if g1.RawDigest == g2.RawDigest {
+		t.Fatal("raw digest must cover editor lib bytes")
+	}
+	if g1.Digest != g1.SemanticDigest {
+		t.Fatal("Digest must alias SemanticDigest")
+	}
+	g3 := toolchain.NewGenerationFull("gen", mirror, []source.File{lib}, nil, "stable:bbb", nil)
+	if g3.SemanticDigest == g1.SemanticDigest {
+		t.Fatal("different stable fingerprint must change semantic digest")
+	}
+	g4 := toolchain.NewGeneration("gen", mirror, []source.File{lib})
+	if g4.Digest.IsZero() || g4.RawDigest != g4.Digest {
+		t.Fatal("descriptor-free generation digest must be populated")
+	}
+	if err := g4.ValidatePins(); err != nil {
+		t.Fatalf("generation over fixture mirror must validate pins: %v", err)
+	}
+}
+
+// TestRealStockMirror is the Phase 1 exit gate against the real
+// OB56 release on this machine: parse the stock
+// BuiltinSymbol.json and prove every dialect pin matches.
+// Skipped when the release is not present (set
+// CRAFTLAND_COMPILER_RELEASE to override the default location).
+func TestRealStockMirror(t *testing.T) {
+	dir := os.Getenv("CRAFTLAND_COMPILER_RELEASE")
+	if dir == "" {
+		cache, err := os.UserCacheDir()
+		if err != nil {
+			t.Skipf("no user cache dir: %v", err)
+		}
+		dir = filepath.Join(cache, "Programs", "Craftland Studio", "resources", "LocalData", "Utilities", "UGCLanguage", "release")
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "BuiltinSymbol.json"))
+	if err != nil {
+		t.Skipf("stock release not present at %s: %v", dir, err)
+	}
+	m, err := toolchain.ParseMirror(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := m.ValidatePins(); err != nil {
+		t.Fatalf("stock mirror must satisfy dialect pins: %v", err)
+	}
+	if m.Digest().IsZero() {
+		t.Fatal("stock mirror digest must be non-zero")
+	}
+	t.Logf("stock mirror: %d types, digest %s", len(m.TypesByName), m.Digest())
+}

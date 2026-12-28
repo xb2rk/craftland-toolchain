@@ -159,15 +159,25 @@ func TestNoDuplicatedIDSpaceLiterals(t *testing.T) {
 // lands together with its entry here (Phase 1: Diagnostic, Span;
 // later phases add IR/Ref/TypeRef as they land).
 var fieldRatchet = map[string]int{
-	"contract.Diagnostic": 5,
-	"contract.Span":       6,
-	"dialect.Carrier":     17,
-	"wire.Msg":            3,
-	"wire.RawField":       4,
-	"wire.Field":          2,
-	"wire.FieldSpec":      4,
-	"source.File":         4,
-	"source.Snapshot":     3,
+	"contract.Diagnostic":       5,
+	"contract.Span":             6,
+	"dialect.Carrier":           17,
+	"wire.Msg":                  3,
+	"wire.RawField":             4,
+	"wire.Field":                2,
+	"wire.FieldSpec":            4,
+	"source.File":               4,
+	"source.Snapshot":           3,
+	"toolchain.Mirror":          8,
+	"toolchain.Generation":      9,
+	"toolchain.EditorSnapshot":  14,
+	"toolchain.EditorContract":  3,
+	"toolchain.MirrorComponent": 3,
+	"toolchain.MirrorProp":      2,
+	"toolchain.EditorEnumValue": 4,
+	"toolchain.EditorProperty":  5,
+	"toolchain.EditorEvent":     2,
+	"toolchain.EditorGraph":     3,
 }
 
 // TestStructFieldRatchet enforces fieldRatchet for the listed
@@ -180,10 +190,11 @@ func TestStructFieldRatchet(t *testing.T) {
 	// ratcheted struct's package must be listed here when its
 	// entry lands.
 	packages := map[string]string{
-		"contract": "contract",
-		"dialect":  "dialect",
-		"wire":     "wire",
-		"source":   "source",
+		"contract":  "contract",
+		"dialect":   "dialect",
+		"wire":      "wire",
+		"source":    "source",
+		"toolchain": "toolchain",
 	}
 	fset := token.NewFileSet()
 	found := map[string]int{}
