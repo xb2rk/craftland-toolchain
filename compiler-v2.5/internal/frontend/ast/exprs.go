@@ -136,21 +136,27 @@ func (e *CallExpr) Span() contract.Span { return e.Span_ }
 func (*CallExpr) node()                 {}
 func (*CallExpr) expr()                 {}
 
-// OutVarArgExpr is `out var name` (GRAMMAR §6.5).
+// OutVarArgExpr is `out var name` (GRAMMAR §6.5). NameSpan is the name
+// token after `out var`.
 type OutVarArgExpr struct {
-	Name  string
-	Span_ contract.Span
+	Name     string
+	NameSpan contract.Span
+	Span_    contract.Span
 }
 
 func (e *OutVarArgExpr) Span() contract.Span { return e.Span_ }
 func (*OutVarArgExpr) node()                 {}
 func (*OutVarArgExpr) expr()                 {}
 
-// MemberExpr is `object.Name` (GRAMMAR §8.2).
+// MemberExpr is `object.Name` (GRAMMAR §8.2). NameSpan is the member-name
+// token after the dot (wire property operands key on it); DotSpan is the
+// dot token (V1 property/graph-field caller f1 keys on it).
 type MemberExpr struct {
-	Object Expr
-	Name   string
-	Span_  contract.Span
+	Object   Expr
+	Name     string
+	NameSpan contract.Span
+	DotSpan  contract.Span
+	Span_    contract.Span
 }
 
 func (e *MemberExpr) Span() contract.Span { return e.Span_ }

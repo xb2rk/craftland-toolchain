@@ -133,6 +133,9 @@ func (c *checker) checkExprInner(e ast.Expr) TypeInfo {
 		return c.classify(ast.DomainType{Type: ast.TypeRef{Name: "LocString"}})
 	case *ast.IdentLiteralExpr:
 		c.checkTypeKnown(v.Type, v.Type.Span_)
+		if res := c.ix.ResolveType(c.fid(), v.Type.Qualifier, v.Type.Type.Name); res.Found && res.Symbol != nil && res.Symbol.ID.Kind == KindEnum {
+			c.recordEnumMemberFact(v, res.Symbol, v.Name)
+		}
 		return c.classify(v.Type)
 	}
 	return TypeInfo{Class: ClassUnknown}

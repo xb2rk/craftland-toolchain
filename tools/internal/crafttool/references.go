@@ -25,6 +25,43 @@ type referenceIndex struct {
 	} `json:"references"`
 }
 
+// expandReferencePath resolves the portable tokens allowed in registry
+// paths so the committed index never hardcodes a machine username or a
+// per-machine project root:
+//
+//	${LOCALAPPDATA}   -> os.UserCacheDir()  (%LOCALAPPDATA% on Windows)
+//	${APPDATA}        -> os.UserConfigDir() (%APPDATA%, Roaming, on Windows)
+//	${USERPROFILE}    -> os.UserHomeDir()
+//	${PROJECTS_ROOT}  -> $CRAFTLAND_PROJECTS_ROOT (per-machine project root)
+//
+// It returns the expanded path and, when a token cannot be resolved, the
+// unresolved token name ("" when everything resolved).
+func expandReferencePath(p string) (string, string) {
+	type token struct {
+		name  string
+		value string
+	}
+	home, _ := os.UserHomeDir()
+	local, _ := os.UserCacheDir()
+	roaming, _ := os.UserConfigDir()
+	tokens := []token{
+		{"${LOCALAPPDATA}", local},
+		{"${APPDATA}", roaming},
+		{"${USERPROFILE}", home},
+		{"${PROJECTS_ROOT}", os.Getenv("CRAFTLAND_PROJECTS_ROOT")},
+	}
+	for _, tk := range tokens {
+		if !strings.Contains(p, tk.name) {
+			continue
+		}
+		if tk.value == "" {
+			return p, tk.name
+		}
+		p = strings.ReplaceAll(p, tk.name, tk.value)
+	}
+	return p, ""
+}
+
 // checkReferences verifies every path and pinned file hash declared in
 // docs/REFERENCE-INDEX.json so agents never guess or silently accept drift.
 func checkReferences(root string, stdout, stderr io.Writer) error {
@@ -44,19 +81,26 @@ func checkReferences(root string, stdout, stderr io.Writer) error {
 		if strings.TrimSpace(ref.Path) == "" {
 			return fmt.Errorf("references: %s has empty path", ref.ID)
 		}
-		if _, err := os.Stat(ref.Path); err != nil {
+		resolved, unresolved := expandReferencePath(ref.Path)
+		if unresolved != "" {
+			// Per-machine roots (projects) are opt-in via the environment;
+			// an unset token is a skip, not drift.
+			fmt.Fprintf(stdout, "[skip]    ref:%s (%s not resolved; set CRAFTLAND_PROJECTS_ROOT)\n", ref.ID, unresolved)
+			continue
+		}
+		if _, err := os.Stat(resolved); err != nil {
 			if ref.Optional && os.IsNotExist(err) {
-				fmt.Fprintf(stdout, "[ok]      ref:%s %s (absent, created lazily)\n", ref.ID, ref.Path)
+				fmt.Fprintf(stdout, "[ok]      ref:%s %s (absent, created lazily)\n", ref.ID, resolved)
 				continue
 			}
-			return fmt.Errorf("references: %s missing at %s (%w)", ref.ID, ref.Path, err)
+			return fmt.Errorf("references: %s missing at %s (%w)", ref.ID, resolved, err)
 		}
-		fmt.Fprintf(stdout, "[ok]      ref:%s %s\n", ref.ID, ref.Path)
+		fmt.Fprintf(stdout, "[ok]      ref:%s %s\n", ref.ID, resolved)
 		for _, f := range ref.Files {
 			if f.SHA256 == "" {
 				continue
 			}
-			sum, err := hashFile(filepath.Join(ref.Path, f.Name))
+			sum, err := hashFile(filepath.Join(resolved, f.Name))
 			if err != nil {
 				return fmt.Errorf("references: %s/%s: %w", ref.ID, f.Name, err)
 			}

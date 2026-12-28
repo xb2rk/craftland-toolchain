@@ -310,9 +310,11 @@ func (p *parser) parseExpressionInner(minPrec int) ast.Expr {
 		}
 		if precPostfix >= minPrec {
 			if p.at(lexer.Dot) {
+				dotSpan := p.cur().Span
 				p.advance()
+				nameSpan := p.cur().Span
 				name := p.qualifiedIdent()
-				left = &ast.MemberExpr{Object: left, Name: name,
+				left = &ast.MemberExpr{Object: left, Name: name, NameSpan: nameSpan, DotSpan: dotSpan,
 					Span_: spanBetween(left.Span(), p.prevSpan())}
 				continue
 			}
@@ -449,8 +451,9 @@ func (p *parser) callArgument() ast.Expr {
 	if p.at(lexer.KwOut) && p.peek(1).Kind == lexer.KwVar {
 		start := p.cur().Span
 		p.outVar()
+		nameSpan := p.cur().Span
 		name := p.qualifiedIdent()
-		return &ast.OutVarArgExpr{Name: name, Span_: spanBetween(start, p.prevSpan())}
+		return &ast.OutVarArgExpr{Name: name, NameSpan: nameSpan, Span_: spanBetween(start, p.prevSpan())}
 	}
 	return p.parseExprRetry(followCommaRParen)
 }

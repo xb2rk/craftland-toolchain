@@ -15,6 +15,6 @@ emit() {
   echo "$id: $(wc -l < "$OUT/$id.jsonl") rows sha256=$(sha256sum "$OUT/$id.jsonl" | cut -d' ' -f1)"
 }
 
-emit stock.1140 'C:/Users/N0BODY/.vscode/extensions/craftlandstudio.ffugclanguage-1.12.0/library/release'
-emit project.pvz 'C:/Users/N0BODY/Documents/Craftland Studio/Projects/PlantsVsZombiesFCC/Assets'
+emit stock.1140 "$HOME/.vscode/extensions/craftlandstudio.ffugclanguage-1.12.0/library/release"
+emit project.pvz "${CRAFTLAND_PROJECTS_ROOT:?set CRAFTLAND_PROJECTS_ROOT}/PlantsVsZombiesFCC/Assets"
 emit compiler-v2.authored "$ROOT/compiler-v2/parser/testdata/matrix"

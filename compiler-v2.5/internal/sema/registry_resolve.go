@@ -103,6 +103,31 @@ func (ix *Index) importByAlias(fileID contract.FileID, alias string) (*ImportRef
 	return nil, false
 }
 
+// graphOfAlias resolves a name used as a graph (entity<Alias>,
+// recv<Alias>.Member) to the unique graph symbol declared in the
+// module the name imports. Import aliases name modules, not the
+// graph inside them (`import "./Client_UIGuide.fcg" as GuideUI`;
+// uses write `entity<GuideUI>`).
+func (ix *Index) graphOfAlias(fileID contract.FileID, name string) (*Symbol, bool) {
+	imp, ok := ix.importByAlias(fileID, name)
+	if !ok || imp == nil {
+		return nil, false
+	}
+	var found *Symbol
+	for _, s := range ix.Symbols() {
+		if s.ID.Tier == imp.Tier && s.ID.Module == imp.Module && s.ID.Kind == KindGraph {
+			if found != nil && found.ID != s.ID {
+				return nil, false // ambiguous: module declares 2+ graphs
+			}
+			found = s
+		}
+	}
+	if found == nil {
+		return nil, false
+	}
+	return found, true
+}
+
 // ResolveType resolves a type-family name as seen from fileID.
 // Unqualified: own module, then imported modules (ambiguous when
 // two imports declare it), then the mirror prelude. Qualified:

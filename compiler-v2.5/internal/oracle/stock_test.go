@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"craftland/compiler-v2.5/internal/contract"
 	"craftland/compiler-v2.5/internal/session"
 	"craftland/compiler-v2.5/internal/source"
 	"craftland/compiler-v2.5/internal/toolchain"
@@ -67,10 +68,14 @@ func TestStockVsV25Smoke(t *testing.T) {
 	byPhase := map[string]int{}
 	byRule := map[string]int{}
 	byMsg := map[string]int{}
+	firstSpan := map[string]contract.Span{}
 	for _, d := range res.Diagnostics {
 		byPhase[string(d.Phase)]++
 		byRule[string(d.Rule)]++
 		byMsg[d.Message]++
+		if _, ok := firstSpan[d.Message]; !ok {
+			firstSpan[d.Message] = d.Span
+		}
 	}
 	t.Logf("v2.5 diags by phase=%v", byPhase)
 	t.Logf("v2.5 diags by rule=%v", byRule)
@@ -84,7 +89,7 @@ func TestStockVsV25Smoke(t *testing.T) {
 	}
 	for i, m := range msgs {
 		if i >= 15 { break }
-		t.Logf("diag msg: %d x %s", m.v, m.k)
+		t.Logf("diag msg: %d x %s @ %s:%d:%d", m.v, m.k, firstSpan[m.k].Path, firstSpan[m.k].StartLine, firstSpan[m.k].StartCol)
 	}
 	// no hard fail: harness is evidence for P7 gap; stock result logged
 	_ = outDir

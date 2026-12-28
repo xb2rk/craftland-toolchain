@@ -8,9 +8,9 @@ export PYTHONIOENCODING=utf-8
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
-STOCK="/c/Users/N0BODY/.vscode/extensions/craftlandstudio.ffugclanguage-1.12.0/library/release/fccompile.exe"
+STOCK="${FC_1140_EXE:-$HOME/.vscode/extensions/craftlandstudio.ffugclanguage-1.12.0/library/release/fccompile.exe}"
 TOOLCHAIN_DIR="$(dirname "$STOCK")"
-EDITOR_PIN="/c/Users/N0BODY/Documents/Craftland Studio/Projects/PlantsVsZombiesFCC/Temp/UGCLanguage/editorGen"
+EDITOR_PIN="${FC_EDITOR_ROOT:-${CRAFTLAND_PROJECTS_ROOT:?set CRAFTLAND_PROJECTS_ROOT}/PlantsVsZombiesFCC/Temp/UGCLanguage/editorGen}"
 WORK="${TMPDIR:-/tmp}/phase8-stock-oracle"
 OUT="$HERE/expected"
 mkdir -p "$OUT" "$WORK"

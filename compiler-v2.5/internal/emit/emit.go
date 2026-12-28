@@ -1,7 +1,10 @@
 package emit
 
 import (
+	"encoding/json"
 	"fmt"
+	"path"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -9,6 +12,7 @@ import (
 	"craftland/compiler-v2.5/internal/dialect"
 	"craftland/compiler-v2.5/internal/frontend/ast"
 	"craftland/compiler-v2.5/internal/ir"
+	"craftland/compiler-v2.5/internal/sema"
 	"craftland/compiler-v2.5/internal/toolchain"
 	"craftland/compiler-v2.5/internal/wire"
 )
@@ -22,6 +26,25 @@ type Result struct {
 type builder struct {
 	diags []contract.Diagnostic
 	gen   *toolchain.Generation
+	// Program-wide declaration tables built once from IR (P7-B):
+	// call/member lowering resolves declarations by typed identity
+	// (module+owner+name), never by re-parsing names at the call site.
+	funcPos       map[string]string            // module\x00owner\x00name -> decl pos string
+	funcPosByFile map[string]string            // module\x00name -> decl pos string
+	graphFields   map[string]map[string]fieldInfo       // graph name -> field name -> info
+	graphPath     map[string]string                     // graph name -> module path
+	graphFuncs    map[string]map[string]graphFuncInfo   // graph name -> func name -> info
+}
+
+type graphFuncInfo struct {
+	module string
+	pos    string
+	slot   int // index among the graph's named funcs (V1 funcpoint slot)
+}
+
+type fieldInfo struct {
+	pos string
+	typ ir.TypeRef
 }
 
 const (
@@ -36,7 +59,14 @@ const (
 	opProcessCtlReturn     = uint64(1006)
 	opProcessCtlWhile      = uint64(1007)
 	opFuncDefCaller        = uint64(1011) // OpCodeBlock / func-def caller type
+	opInvokeGraphFunc      = uint64(1012)
+	opStartGraphFunc       = uint64(1013)
 	opInvokeLocalFunc      = uint64(1014)
+	opInvokeLocalFuncAsync = uint64(1015)
+	opInvokeFunctionValue  = uint64(55)
+	opStartFunctionValue   = uint64(56)
+	opSetGraphField        = uint64(2002)
+	opGetGraphField        = uint64(2003)
 	opProcessCtlForRange   = uint64(1020)
 	opCompare              = uint64(1060)
 	opArithmetic           = uint64(1061)
@@ -73,62 +103,179 @@ func graphRegistrationID(path string) string {
 	return "own://" + displayPath(path)
 }
 
-func graphDeclareValue(static bool) uint64 {
-	// V1 evidence: bind/graph.go graphDeclareValue: base 12 + static(+1) + non-client(+8).
+func graphDeclareValue(static, client bool) uint64 {
+	// V1 evidence (bind/graph.go graphDeclareValue): base 12, +1 static,
+	// +8 when platform != client. Stock uses server flags when the
+	// [platform_client] decorator is omitted, so default is non-client.
 	v := uint64(12)
 	if static {
 		v++
 	}
-	v += 8 // platform not modeled in v2.5 IR yet; default/non-client
+	if !client {
+		v += 8
+	}
 	return v
 }
 
-func (b *builder) typeIDOf(t ir.TypeRef) uint64 {
-	name := t.Name
-	if name == "" {
-		switch t.Builtin {
-		case dialect.BuiltinBool:
-			name = "bool"
-		case dialect.BuiltinInt:
-			name = "int"
-		case dialect.BuiltinInt64:
-			name = "int64"
-		case dialect.BuiltinFloat:
-			name = "float"
-		case dialect.BuiltinString:
-			name = "string"
-		case dialect.BuiltinObject:
-			name = "object"
-		case dialect.BuiltinColor:
-			name = "Color"
-		case dialect.BuiltinVector2:
-			name = "Vector2"
-		case dialect.BuiltinVector3:
-			name = "Vector3"
-		case dialect.BuiltinQuaternion:
-			name = "Quaternion"
-		case dialect.BuiltinLocString:
-			name = "LocString"
-		case dialect.BuiltinTypeType:
-			name = "Type"
-		}
+// typeNameOf reduces a TypeRef to its spelling for mirror lookups:
+// generic family wins (List/Map/entity), then the recorded name, then
+// the builtin carrier name.
+func typeNameOf(t ir.TypeRef) string {
+	if t.Family != ast.FamilyNone {
+		return t.Family.String()
 	}
-	if name == "" || b.gen == nil || b.gen.Mirror == nil {
-		return 0
+	if t.Name != "" {
+		return t.Name
 	}
-	if id, ok := b.gen.Mirror.TypeID(name); ok {
-		return uint64(id)
+	switch t.Builtin {
+	case dialect.BuiltinBool:
+		return "bool"
+	case dialect.BuiltinInt:
+		return "int"
+	case dialect.BuiltinInt64:
+		return "int64"
+	case dialect.BuiltinFloat:
+		return "float"
+	case dialect.BuiltinString:
+		return "string"
+	case dialect.BuiltinObject:
+		return "object"
+	case dialect.BuiltinColor:
+		return "Color"
+	case dialect.BuiltinVector2:
+		return "Vector2"
+	case dialect.BuiltinVector3:
+		return "Vector3"
+	case dialect.BuiltinQuaternion:
+		return "Quaternion"
+	case dialect.BuiltinLocString:
+		return "LocString"
+	case dialect.BuiltinTypeType:
+		return "Type"
 	}
-	if id, ok := b.gen.Mirror.EnumID(name); ok && id != 0 {
-		return uint64(id)
-	}
-	// TODO(P7): resolve editor/project/component/alias/tuple/generic storage type IDs.
-	return 0
+	return ""
 }
 
+func typePresent(t ir.TypeRef) bool {
+	return t.Name != "" || t.Builtin != 0 || t.Family != ast.FamilyNone
+}
+
+func (b *builder) typeIDOf(t ir.TypeRef) uint64 {
+	id, _ := b.typeIDOfOK(t)
+	return id
+}
+
+// typeIDOfOK resolves a named type ID; a mirror hit with ID 0 (the
+// `object` carrier) counts as resolved — callers must not conflate it
+// with unresolved.
+func (b *builder) typeIDOfOK(t ir.TypeRef) (uint64, bool) {
+	name := typeNameOf(t)
+	if name == "" || b.gen == nil {
+		return 0, false
+	}
+	if b.gen.Mirror != nil {
+		if id, ok := b.gen.Mirror.TypeID(name); ok {
+			return uint64(id), true
+		}
+		if id, ok := b.gen.Mirror.EnumID(name); ok && id != 0 {
+			return uint64(id), true
+		}
+	}
+	// Editor components/enums: one EditorGen snapshot per project, IDs
+	// unique there by construction; deterministic file order scan.
+	if em := b.gen.EditorMirror; em != nil {
+		for _, f := range sortedKeysOf(em.ComponentsByFile) {
+			if c, ok := em.ComponentsByFile[f][name]; ok && c.ID != 0 {
+				return uint64(c.ID), true
+			}
+		}
+		if id, ok := b.editorEnumID(name); ok {
+			return id, true
+		}
+	}
+	return 0, false
+}
+
+// editorEnumID resolves an editor enum type ID (unique across files).
+func (b *builder) editorEnumID(name string) (uint64, bool) {
+	if b.gen == nil || b.gen.EditorMirror == nil {
+		return 0, false
+	}
+	found := map[uint64]bool{}
+	for _, file := range sortedKeysOf(b.gen.EditorMirror.EnumsByFile) {
+		if e, ok := b.gen.EditorMirror.EnumsByFile[file][name]; ok && e.ID != 0 {
+			found[uint64(e.ID)] = true
+		}
+	}
+	if len(found) != 1 {
+		return 0, false
+	}
+	for id := range found {
+		return id, true
+	}
+	return 0, false
+}
+
+// storageTypeID implements the V1 storageTypeIDFor decision list
+// (archived/compiler-v1/internal/bind/graphfile.go:108-163), minus the
+// steps that need facts IR does not carry yet (alias->object needs a
+// sema alias flag on the TypeRef; element-enum witnesses need the
+// allocator). Those degrade to the named-ID fallback and are diagnosed
+// by callers when the result is 0.
 func (b *builder) storageTypeID(t ir.TypeRef) uint64 {
-	// TODO(P7): full V1 storageTypeIDFor semantics (collections erased, aliases->object, funcpoint, etc.).
-	return b.typeIDOf(t)
+	id, _ := b.storageTypeIDOK(t)
+	return id
+}
+
+// storageTypeIDOK is storageTypeID with resolution status: ok=false
+// means no rule produced an ID (diagnose upstream); ok=true with id=0
+// is the legitimate object carrier.
+func (b *builder) storageTypeIDOK(t ir.TypeRef) (uint64, bool) {
+	name := typeNameOf(t)
+	if name == "nil" {
+		return retSub, true
+	}
+	if t.Kind == ast.TypeFunc {
+		if id, ok := b.mirrorTypeID("FuncPoint"); ok {
+			return id, true
+		}
+	}
+	if name == "Property" {
+		if id, ok := b.mirrorTypeID("int64"); ok {
+			return id, true
+		}
+	}
+	if t.Family == ast.FamilyList || name == "List" {
+		return b.mirrorTypeID("List<object>")
+	}
+	if t.Family == ast.FamilyMap || name == "Map" {
+		return b.mirrorTypeID("Map<object, object>")
+	}
+	return b.typeIDOfOK(t)
+}
+
+// apiID resolves a builtin API wire ID by (module, name) from the pinned
+// mirror: exact module, then module basename, then the cross-library
+// unique name. Mirrors the V1 collectionAPIID/UniqueAPI resolution.
+func (b *builder) apiID(module, name string) (uint64, bool) {
+	if b.gen == nil || b.gen.Mirror == nil || name == "" {
+		return 0, false
+	}
+	m := b.gen.Mirror
+	for _, mod := range []string{module, path.Base(module)} {
+		if mod == "" || mod == "." {
+			continue
+		}
+		if byFile, ok := m.APIsByFile[mod]; ok {
+			if id, ok2 := byFile[name]; ok2 && id != 0 {
+				return uint64(id), true
+			}
+		}
+	}
+	if id, ok := m.UniqueAPI(name); ok {
+		return uint64(id), true
+	}
+	return 0, false
 }
 
 type localSlot struct {
@@ -155,13 +302,15 @@ func (s *scope) lookup(name string) (localSlot, bool) {
 }
 
 type fnCtx struct {
-	b        *builder
-	graph    *ir.Graph
-	params   []localSlot
-	paramBy  map[string]localSlot
-	scope    *scope
-	nextSlot int
-	fields   map[string]string // name -> pos
+	b         *builder
+	graph     *ir.Graph
+	module    string // source module path of the enclosing graph
+	graphName string
+	params    []localSlot
+	paramBy   map[string]localSlot
+	scope     *scope
+	nextSlot  int
+	fields    map[string]string // name -> pos
 }
 
 func (f *fnCtx) declare(name, pos string, t ir.TypeRef) localSlot {
@@ -183,7 +332,41 @@ func (f *fnCtx) lookup(name string) (localSlot, bool) {
 
 // Emit emits lowered IR modules into wire graph messages (P7 in progress).
 func Emit(prog ir.Program, gen *toolchain.Generation) Result {
-	b := &builder{gen: gen}
+	b := &builder{
+		gen:           gen,
+		funcPos:       map[string]string{},
+		funcPosByFile: map[string]string{},
+		graphFields:   map[string]map[string]fieldInfo{},
+		graphPath:     map[string]string{},
+		graphFuncs:    map[string]map[string]graphFuncInfo{},
+	}
+	for _, m := range prog.Modules {
+		if m.Kind != ir.ModuleGraph || m.Graph == nil {
+			continue
+		}
+		g := m.Graph
+		b.graphPath[g.Name] = m.Path
+		fm := map[string]fieldInfo{}
+		for _, v := range g.Vars {
+			p := posString(v.NameSpan)
+			if p == "" {
+				p = posString(contract.Span{Path: m.Path})
+			}
+			fm[v.Name] = fieldInfo{pos: p, typ: v.Type}
+		}
+		b.graphFields[g.Name] = fm
+		gf := map[string]graphFuncInfo{}
+		for i, fn := range g.Funcs {
+			p := posString(fn.NameSpan)
+			if p == "" {
+				p = posString(fn.Span)
+			}
+			b.funcPos[m.Path+"\x00"+g.Name+"\x00"+fn.Name] = p
+			b.funcPosByFile[m.Path+"\x00"+fn.Name] = p
+			gf[fn.Name] = graphFuncInfo{module: m.Path, pos: p, slot: i}
+		}
+		b.graphFuncs[g.Name] = gf
+	}
 	out := Result{}
 	for _, m := range prog.Modules {
 		if m.Kind != ir.ModuleGraph || m.Graph == nil {
@@ -200,7 +383,7 @@ func (b *builder) emitGraph(m ir.Module) *wire.Msg {
 	msg := wire.NewMsg(map[int][]any{
 		wire.GraphFieldID:   wire.S1(graphRegistrationID(m.Path)),
 		wire.GraphFieldName: wire.S1(g.Name),
-		6:                   wire.V64(graphDeclareValue(g.Static)),
+		6:                   wire.V64(graphDeclareValue(g.Static, g.PlatformClient)),
 	})
 	fieldPos := map[string]string{}
 	if len(g.Vars) > 0 {
@@ -234,45 +417,65 @@ func (b *builder) emitGraph(m ir.Module) *wire.Msg {
 }
 
 func (b *builder) emitVarDef(path string, v ir.VarDecl) (*wire.Msg, string) {
-	pos := fmt.Sprintf("%s:0:0", displayPath(path)) // TODO(P7): real field span/pos
+	// V1 evidence (bind/graphfile.go VarDef f1): "<displayPath>:<line>:<col>"
+	// of the field-name token. No fabricated positions: missing span is a
+	// diagnostic, never ":0:0".
+	pos := posString(v.NameSpan)
+	if pos == "" {
+		b.diag(contract.RuleEmitUnsupported, v.NameSpan, "unsupported emit vardef %s (missing name span)", v.Name)
+	}
 	m := wire.NewMsg(map[int][]any{
 		wire.VarDefFieldID:   wire.S1(pos),
 		wire.VarDefFieldName: wire.S1(v.Name),
 	})
-	if id := b.storageTypeID(v.Type); id != 0 {
+	if id, ok := b.storageTypeIDOK(v.Type); ok {
 		m.V[wire.VarDefFieldTypeID] = wire.V64(id)
+	} else if typePresent(v.Type) {
+		b.diag(contract.RuleEmitUnsupported, v.NameSpan, "unsupported emit vardef %s (unresolved storage type ID)", v.Name)
 	}
 	if v.Init != nil {
-		m.V[wire.VarDefFieldValue] = wire.Sub(b.emitValueExpr(&fnCtx{b: b, fields: map[string]string{}}, *v.Init))
+		m.V[wire.VarDefFieldValue] = wire.Sub(b.emitValueExpr(&fnCtx{b: b, module: path, scope: newScope(nil), fields: map[string]string{}}, *v.Init))
 	}
 	return m, pos
 }
 
 func (b *builder) emitFunc(path string, g *ir.Graph, fields map[string]string, fn ir.Func) *wire.Msg {
-	fc := &fnCtx{b: b, graph: g, params: nil, paramBy: map[string]localSlot{}, scope: newScope(nil), fields: fields}
+	fc := &fnCtx{b: b, graph: g, module: path, graphName: g.Name, params: nil, paramBy: map[string]localSlot{}, scope: newScope(nil), fields: fields}
 	m := wire.NewMsg(map[int][]any{
 		wire.FuncCallerFieldName: wire.S1(fn.Name),
 		wire.FuncCallerFieldType: wire.V64(opFuncDefCaller),
 	})
-	if p := posString(fn.Span); p != "" {
+	if p := posString(fn.NameSpan); p != "" {
+		m.V[wire.FuncCallerFieldID] = wire.S1(p)
+	} else if p := posString(fn.Span); p != "" {
 		m.V[wire.FuncCallerFieldID] = wire.S1(p)
 	}
 	keys := make([]*wire.Msg, 0, len(fn.Params))
 	defs := make([]*wire.Msg, 0, len(fn.Params))
 	anyOut := false
 	for i, p := range fn.Params {
-		// TODO(P7): use real param span from IR/AST.
-		pPos := fmt.Sprintf("%s:%d:%d", displayPath(path), fn.Span.StartLine, fn.Span.StartCol+i+1)
+		// Param positions are name-token positions (V1 FuncCaller f4).
+		// Fall back to the func span only for hand-built IR; never
+		// fabricate a column from the parameter index.
+		pPos := posString(p.NameSpan)
+		if pPos == "" {
+			pPos = posString(fn.Span)
+		}
+		if pPos == "" {
+			b.diag(contract.RuleEmitUnsupported, p.NameSpan, "unsupported emit param %s of %s (missing name span)", p.Name, fn.Name)
+		}
 		keys = append(keys, wire.VarValueString(pPos))
 		sl := localSlot{Name: p.Name, Pos: pPos, Type: p.Type, Index: i}
 		fc.params = append(fc.params, sl)
 		fc.paramBy[p.Name] = sl
 		fc.nextSlot = i + 1
 		def := wire.NewMsg(map[int][]any{})
-		tid := b.storageTypeID(p.Type)
-		if tid != 0 {
+		tid, tidOK := b.storageTypeIDOK(p.Type)
+		if tidOK && tid != 0 {
 			def.V[wire.FuncDefParamFieldType] = wire.V64(tid)
 			def.V[wire.FuncDefParamFieldOutType] = wire.V64(tid)
+		} else if !tidOK && typePresent(p.Type) {
+			b.diag(contract.RuleEmitUnsupported, p.NameSpan, "unsupported emit param %s of %s (unresolved storage type ID)", p.Name, fn.Name)
 		}
 		if p.Out {
 			anyOut = true
@@ -295,14 +498,25 @@ func (b *builder) emitFunc(path string, g *ir.Graph, fields map[string]string, f
 		m.V[wire.FuncCallerFieldSubCallerData] = wire.MsgsToAny(body)
 	}
 	retID := retVoid
+	setRet := true
 	if fn.Result != nil {
-		if id := b.storageTypeID(*fn.Result); id != 0 {
+		if id, ok := b.storageTypeIDOK(*fn.Result); ok {
 			retID = id
+			if id == 0 {
+				// Object result: V1 omits f9 entirely (lowerFunction
+				// sets f9 only when ResultID != 0).
+				setRet = false
+			}
 		} else {
-			retID = 0 // TODO(P7): unresolved result type
+			// Unresolved is a diagnostic, not a silent 0: f9=0 is not a
+			// stock value (void is RetVoid). Keep 0 so field-diff sees it.
+			b.diag(contract.RuleEmitUnsupported, fn.NameSpan, "unsupported emit result type of %s (unresolved storage type ID)", fn.Name)
+			retID = 0
 		}
 	}
-	m.V[wire.FuncCallerFieldReturnType] = wire.V64(retID)
+	if setRet {
+		m.V[wire.FuncCallerFieldReturnType] = wire.V64(retID)
+	}
 	return m
 }
 
@@ -318,16 +532,60 @@ func (b *builder) mirrorTypeID(name string) (uint64, bool) {
 }
 
 func (b *builder) emitEventRule(path string, g *ir.Graph, fields map[string]string, ev ir.EventListener) *wire.Msg {
-	// TODO(P7): real event type ID resolution + listener param/position binding.
+	joined := strings.Join(ev.Segments, ".")
+	id, ok := b.eventID(joined)
+	if !ok && joined != eventName(ev.Segments) {
+		id, ok = b.eventID(eventName(ev.Segments))
+	}
+	if !ok {
+		// Without a resolved event ID, emit no fake rule. Project-declared
+		// event IDs come from the allocator (P7-D); editor/mirror events
+		// resolve above.
+		b.diag(contract.RuleEmitUnsupported, ev.NameSpan, "unsupported emit event rule %s (missing event ID mapping)", eventName(ev.Segments))
+		return nil
+	}
 	fn := b.emitFunc(path, g, fields, ir.Func{
-		Name:   eventName(ev.Segments),
-		Params: ev.Params,
-		Body:   ev.Body,
+		Name:     eventName(ev.Segments),
+		NameSpan: ev.NameSpan,
+		Params:   ev.Params,
+		Body:     ev.Body,
 	})
-	_ = fn
-	// Without resolved event ID, emit no fake rule.
-	b.diag(contract.RuleEmitUnsupported, contract.Span{Path: path}, "unsupported emit event rule %s (missing event ID mapping)", eventName(ev.Segments))
-	return nil
+	// V1 lowerFunction returns the Rule wrapper before setting f9:
+	// event rule callers carry no return-type field.
+	delete(fn.V, wire.FuncCallerFieldReturnType)
+	return wire.NewMsg(map[int][]any{
+		wire.RuleFieldEventType:  wire.V64(id),
+		wire.RuleFieldCallerData: wire.Sub(fn),
+	})
+}
+
+// eventID resolves an event wire ID from the editor snapshot and the
+// builtin mirror event tables; the ID must be unique across files.
+func (b *builder) eventID(name string) (uint64, bool) {
+	if b.gen == nil || name == "" {
+		return 0, false
+	}
+	found := map[uint64]bool{}
+	collect := func(tables map[string]map[string]int64) {
+		for _, file := range sortedKeysOf(tables) {
+			if id, ok := tables[file][name]; ok && id != 0 {
+				found[uint64(id)] = true
+			}
+		}
+	}
+	if em := b.gen.EditorMirror; em != nil {
+		collect(em.EventsByFile)
+	}
+	if m := b.gen.Mirror; m != nil {
+		collect(m.EventsByFile)
+	}
+	if len(found) != 1 {
+		return 0, false
+	}
+	for id := range found {
+		return id, true
+	}
+	return 0, false
 }
 
 func eventName(segs []string) string {
@@ -340,11 +598,27 @@ func eventName(segs []string) string {
 func (b *builder) emitStmts(fc *fnCtx, stmts []ir.Stmt) []*wire.Msg {
 	out := make([]*wire.Msg, 0, len(stmts))
 	for _, s := range stmts {
-		if m := b.emitStmt(fc, s); m != nil {
-			out = append(out, m)
-		}
+		out = append(out, b.emitStmtList(fc, s)...)
 	}
 	return out
+}
+
+// emitScoped emits block statements in a child scope (V1 bindBlockFrom:
+// locals of a block do not leak to siblings; slot indices keep growing
+// monotonically for now — slot recycling is a recorded backlog item).
+func (b *builder) emitScoped(fc *fnCtx, stmts []ir.Stmt) []*wire.Msg {
+	parent := fc.scope
+	fc.scope = newScope(parent)
+	out := b.emitStmts(fc, stmts)
+	fc.scope = parent
+	return out
+}
+
+func one(m *wire.Msg) []*wire.Msg {
+	if m == nil {
+		return nil
+	}
+	return []*wire.Msg{m}
 }
 
 func stmtCaller(pos contract.Span, name string, op uint64, params []*wire.Msg, subs []*wire.Msg) *wire.Msg {
@@ -370,100 +644,133 @@ func statementCaller(pos contract.Span, name string, op uint64, params []*wire.M
 	return m
 }
 
-func (b *builder) emitStmt(fc *fnCtx, s ir.Stmt) *wire.Msg {
+func (b *builder) emitStmtList(fc *fnCtx, s ir.Stmt) []*wire.Msg {
 	switch s.Kind {
 	case ir.StmtReturn:
-		var params []*wire.Msg
+		// V1 (body_ir.go:141, graphfile.go:661): Return always carries
+		// exactly one param — the value, or an empty VarValue for void —
+		// via a plain Caller (no RetSub f9).
+		v := wire.NewMsg(map[int][]any{})
 		if s.Return != nil && s.Return.Value != nil {
-			params = []*wire.Msg{b.emitValueExpr(fc, *s.Return.Value)}
+			v = b.emitValueExpr(fc, *s.Return.Value)
 		}
-		return stmtCaller(s.Span, "Invoke ProcessCtlReturn", opProcessCtlReturn, params, nil)
+		return one(stmtCaller(s.Span, "Invoke ProcessCtlReturn", opProcessCtlReturn, []*wire.Msg{v}, nil))
 
 	case ir.StmtVar:
 		if s.Var == nil {
+			b.diag(contract.RuleEmitUnsupported, s.Span, "unsupported emit var decl (missing IR VarDecl)")
 			return nil
 		}
-		pos := posString(s.Span)
+		// Decl pos keys on the name token (same convention as params).
+		pos := posString(s.Var.NameSpan)
+		if pos == "" {
+			pos = posString(s.Span)
+		}
 		slot := fc.declare(s.Var.Name, pos, s.Var.Type)
 		init := b.zeroValue(slot.Type)
 		if s.Var.Init != nil {
 			init = b.emitValueExpr(fc, *s.Var.Init)
 		}
 		typeInfo := wire.NewMsg(map[int][]any{wire.VarValueFieldIsInt64: wire.V64(1)})
-		if tid := b.storageTypeID(slot.Type); tid != 0 {
+		if tid, ok := b.storageTypeIDOK(slot.Type); ok && tid != 0 {
 			typeInfo.V[wire.VarValueFieldInt64Value] = wire.V64(tid)
+		} else if !ok && typePresent(slot.Type) {
+			b.diag(contract.RuleEmitUnsupported, s.Var.NameSpan, "unsupported emit local decl %s (unresolved storage type ID)", s.Var.Name)
 		}
 		params := []*wire.Msg{wire.VarValueString(pos), init, typeInfo}
-		return statementCaller(s.Span, "Invoke DefLocalVar", opDefLocalVar, params, nil)
+		return one(statementCaller(s.Span, "Invoke DefLocalVar", opDefLocalVar, params, nil))
 
 	case ir.StmtAssign:
 		if s.Assign == nil {
 			return nil
 		}
-		return b.emitAssign(fc, s.Span, s.Assign.Target, s.Assign.Value)
+		return one(b.emitAssignOp(fc, s.Span, s.Assign.Target, ast.AssignOpEq, s.Assign.Value))
 
 	case ir.StmtCompoundAssign:
 		if s.Compound == nil {
+			b.diag(contract.RuleEmitUnsupported, s.Span, "unsupported emit stmt compound_assign (missing IR CompoundAssign)")
 			return nil
 		}
-		// TODO(P7): lower compound via operator/value write semantics (V1 lowerValueWrite mode + arithmetic).
-		b.diag(contract.RuleEmitUnsupported, s.Span, "unsupported emit stmt compound_assign (needs op lowering)")
-		return nil
+		return one(b.emitAssignOp(fc, s.Span, s.Compound.Target, s.Compound.Op, s.Compound.Value))
 
 	case ir.StmtIncDec:
-		// TODO(P7): ++/-- => assignment with mode +/- 1 by type.
-		b.diag(contract.RuleEmitUnsupported, s.Span, "unsupported emit stmt incdec")
-		return nil
+		if s.IncDec == nil {
+			b.diag(contract.RuleEmitUnsupported, s.Span, "unsupported emit stmt incdec (missing IR IncDec)")
+			return nil
+		}
+		// V1 (graphfile.go:639-641): ++/-- are compound +=1 / -=1.
+		op := ast.AssignOpAdd
+		if !s.IncDec.Inc {
+			op = ast.AssignOpSub
+		}
+		oneLit := ir.Expr{Kind: ir.ExprLiteral, Span: s.Span, Literal: &ir.LiteralExpr{Kind: ir.LitInt, Text: "1"}}
+		return one(b.emitAssignOp(fc, s.Span, s.IncDec.Target, op, oneLit))
 
 	case ir.StmtIf:
 		if s.If == nil {
 			return nil
 		}
-		params := []*wire.Msg{b.emitValueExpr(fc, s.If.Cond)}
-		subs := []*wire.Msg{b.emitCodeBlock(fc, s.If.Then)}
-		if len(s.If.Else) > 0 {
-			params = append(params, wire.VarValueBool(true)) // V2/V1 else-arm condition placeholder
-			subs = append(subs, b.emitCodeBlock(fc, s.If.Else))
+		// V1 (control.go:163-184): one ProcessCtlIf with a condition param
+		// per arm (else arm = literal true) and one CodeBlock subcaller
+		// per arm. Else-if chains flatten into arms of the same If.
+		type arm struct {
+			cond *ir.Expr // nil = else arm
+			body []ir.Stmt
 		}
-		return statementCaller(s.Span, "Invoke ProcessCtlIf", opProcessCtlIf, params, subs)
+		var arms []arm
+		cond0 := s.If.Cond
+		arms = append(arms, arm{cond: &cond0, body: s.If.Then})
+		els := s.If.Else
+		for len(els) == 1 && els[0].Kind == ir.StmtIf && els[0].If != nil {
+			nc := els[0].If.Cond
+			arms = append(arms, arm{cond: &nc, body: els[0].If.Then})
+			els = els[0].If.Else
+		}
+		if len(els) > 0 {
+			arms = append(arms, arm{cond: nil, body: els})
+		}
+		var params, subs []*wire.Msg
+		for _, a := range arms {
+			if a.cond != nil {
+				params = append(params, b.emitValueExpr(fc, *a.cond))
+			} else {
+				params = append(params, wire.VarValueBool(true))
+			}
+			subs = append(subs, b.emitCodeBlock(fc, a.body))
+		}
+		return one(statementCaller(s.Span, "Invoke ProcessCtlIf", opProcessCtlIf, params, subs))
 
 	case ir.StmtWhile:
 		if s.While == nil {
 			return nil
 		}
 		params := []*wire.Msg{b.emitValueExpr(fc, s.While.Cond)}
-		subs := b.emitStmts(fc, s.While.Body)
-		return statementCaller(s.Span, "Invoke ProcessCtlWhile", opProcessCtlWhile, params, subs)
+		subs := b.emitScoped(fc, s.While.Body)
+		return one(statementCaller(s.Span, "Invoke ProcessCtlWhile", opProcessCtlWhile, params, subs))
 
 	case ir.StmtFor:
 		if s.For == nil {
 			return nil
 		}
-		return b.emitFor(fc, s)
+		return one(b.emitFor(fc, s))
 
 	case ir.StmtBreak:
-		return stmtCaller(s.Span, "Invoke ProcessCtlBreak", opProcessCtlBreak, nil, nil)
+		return one(stmtCaller(s.Span, "Invoke ProcessCtlBreak", opProcessCtlBreak, nil, nil))
 
 	case ir.StmtContinue:
-		return stmtCaller(s.Span, "Invoke ProcessCtlContinue", opProcessCtlContinue, nil, nil)
+		return one(stmtCaller(s.Span, "Invoke ProcessCtlContinue", opProcessCtlContinue, nil, nil))
 
 	case ir.StmtBlock:
-		// TODO(P7): decide stock block representation (CodeBlock caller vs flattened).
-		fc2 := &fnCtx{b: b, graph: fc.graph, params: fc.params, scope: newScope(fc.scope), nextSlot: fc.nextSlot, fields: fc.fields}
-		msgs := b.emitStmts(fc2, s.Block)
-		if len(msgs) == 0 {
-			return nil
-		}
-		// flatten for now
-		// caller expects one stmt; wrap in CodeBlock
-		return b.codeBlockFromMsgs(s.Span, msgs)
+		// V1 bindBlockFrom flattens bare blocks into the parent block
+		// (new scope, no CodeBlock caller).
+		return b.emitScoped(fc, s.Block)
 
 	case ir.StmtExpr:
 		if s.Expr == nil {
 			return nil
 		}
 		if s.Expr.Kind == ir.ExprCall && s.Expr.Call != nil {
-			return b.emitCallStmt(fc, s.Span, s.Expr.Call)
+			return one(b.emitCall(fc, s.Span, s.Expr.Call))
 		}
 		b.diag(contract.RuleEmitUnsupported, s.Span, "unsupported emit expr-stmt %s", exprKindName(s.Expr.Kind))
 		return nil
@@ -472,7 +779,7 @@ func (b *builder) emitStmt(fc *fnCtx, s ir.Stmt) *wire.Msg {
 		if s.Call == nil {
 			return nil
 		}
-		return b.emitCallStmt(fc, s.Span, s.Call)
+		return one(b.emitCall(fc, s.Span, s.Call))
 
 	case ir.StmtSwitch, ir.StmtFuncPointAssign:
 		b.diag(contract.RuleEmitUnsupported, s.Span, "unsupported emit stmt %s", stmtKindName(s.Kind))
@@ -483,25 +790,153 @@ func (b *builder) emitStmt(fc *fnCtx, s ir.Stmt) *wire.Msg {
 	}
 }
 
-func (b *builder) emitAssign(fc *fnCtx, span contract.Span, target ir.Expr, value ir.Expr) *wire.Msg {
-	rhs := b.emitValueExpr(fc, value)
+// assignmentMode maps a compound-assign token to the stock setter mode
+// (V1 propertyAssignmentMode, project_calls.go:203-210): "=" is 0; a
+// compound is allowed only for arithmetic on numeric types or bitwise
+// on int, and the mode is the operator selector.
+func assignmentMode(typ, tok string) (int64, bool) {
+	if tok == "=" {
+		return 0, true
+	}
+	base := strings.TrimSuffix(tok, "=")
+	arith := map[string]int64{"+": 1, "-": 2, "*": 3, "/": 4, "%": 5}
+	bit := map[string]int64{"&": 6, "|": 7, "^": 8, "<<": 9, ">>": 10}
+	if sel, ok := arith[base]; ok {
+		switch typ {
+		case "int", "int64", "float", "Number", "BigFloat":
+			return sel, true
+		}
+		return 0, false
+	}
+	if sel, ok := bit[base]; ok && typ == "int" {
+		return sel, true
+	}
+	return 0, false
+}
+
+func assignOpToken(op ast.AssignOp) string {
+	switch op {
+	case ast.AssignOpEq:
+		return "="
+	case ast.AssignOpAdd:
+		return "+="
+	case ast.AssignOpSub:
+		return "-="
+	case ast.AssignOpMul:
+		return "*="
+	case ast.AssignOpDiv:
+		return "/="
+	case ast.AssignOpMod:
+		return "%="
+	case ast.AssignOpBitAnd:
+		return "&="
+	case ast.AssignOpBitOr:
+		return "|="
+	case ast.AssignOpBitXor:
+		return "^="
+	case ast.AssignOpShl:
+		return "<<="
+	case ast.AssignOpShr:
+		return ">>="
+	}
+	return "="
+}
+
+// stringConcatValue lowers `current + rhs` as the Connect intrinsic
+// (V1 operators.go:165-173). Returns nil (and diagnoses) when the
+// intrinsic ID is unavailable.
+func (b *builder) stringConcatValue(span contract.Span, current, rhs *wire.Msg) *wire.Msg {
+	id, ok := b.apiID("", "Connect")
+	if !ok {
+		b.diag(contract.RuleEmitUnsupported, span, "unsupported emit string concat (Connect API unresolved)")
+		return nil
+	}
+	m := stmtCaller(span, "Invoke Connect", id, []*wire.Msg{current, rhs}, nil)
+	if sid, ok2 := b.mirrorTypeID("string"); ok2 {
+		m.V[wire.FuncCallerFieldReturnType] = wire.V64(sid)
+	}
+	return wire.FuncVal(m)
+}
+
+// emitAssignOp lowers plain, compound and ++/-- assignment for every
+// target category the audit resolved (P7-AUDIT §2). `value` is the
+// right-hand IR expression (synthetic literal 1 for ++/--).
+func (b *builder) emitAssignOp(fc *fnCtx, span contract.Span, target ir.Expr, op ast.AssignOp, value ir.Expr) *wire.Msg {
+	tok := assignOpToken(op)
+	compound := op != ast.AssignOpEq
 	switch target.Kind {
 	case ir.ExprIdent:
 		if target.Ident == nil {
+			b.diag(contract.RuleEmitUnsupported, span, "unsupported assign target ident (missing IR Ident)")
 			return nil
 		}
 		name := target.Ident.Name
 		if sl, ok := fc.lookup(name); ok {
-			params := []*wire.Msg{wire.VarValueInt(localSlotIndex(fc, sl)), rhs, wire.VarValueInt(0), wire.VarValueString(sl.Pos)}
-			_ = params
-			// V1 evidence: local slot set uses slot index + rhs + mode + decl pos.
-			return statementCaller(span, "Invoke SetLocalVarByIndex", opSetLocalVarByIndex, []*wire.Msg{wire.VarValueInt(localSlotIndex(fc, sl)), rhs, wire.VarValueInt(0), wire.VarValueString(sl.Pos)}, nil)
+			typName := typeNameOf(sl.Type)
+			mode, allowed := assignmentMode(typName, tok)
+			if !allowed {
+				b.diag(contract.RuleEmitUnsupported, span, "unsupported assign compound %s on %s %s (setter mode not allowed)", tok, typName, name)
+				return nil
+			}
+			rhs := b.emitValueExpr(fc, value)
+			if compound && tok == "+=" && typName == "string" {
+				concat := b.stringConcatValue(span, b.emitValueExpr(fc, target), rhs)
+				if concat == nil {
+					return nil
+				}
+				rhs, mode = concat, 0
+			}
+			return statementCaller(span, "Invoke SetLocalVarByIndex", opSetLocalVarByIndex, []*wire.Msg{wire.VarValueInt(int64(sl.Index)), rhs, wire.VarValueInt(mode), wire.VarValueString(sl.Pos)}, nil)
 		}
 		if fpos, ok := fc.fields[name]; ok {
-			return statementCaller(span, "Invoke SetSelfGraphProperty", opSetSelfGraphProperty, []*wire.Msg{wire.VarValueString(fpos), rhs, wire.VarValueInt(0)}, nil)
+			ftyp := ir.TypeRef{}
+			if fi, ok2 := b.graphFields[fc.graphName][name]; ok2 {
+				ftyp = fi.typ
+			}
+			typName := typeNameOf(ftyp)
+			mode, allowed := assignmentMode(typName, tok)
+			if !allowed {
+				b.diag(contract.RuleEmitUnsupported, span, "unsupported assign compound %s on field %s %s (setter mode not allowed)", tok, typName, name)
+				return nil
+			}
+			rhs := b.emitValueExpr(fc, value)
+			if compound && tok == "+=" && typName == "string" {
+				concat := b.stringConcatValue(span, b.emitValueExpr(fc, target), rhs)
+				if concat == nil {
+					return nil
+				}
+				rhs, mode = concat, 0
+			}
+			return statementCaller(span, "Invoke SetSelfGraphProperty", opSetSelfGraphProperty, []*wire.Msg{wire.VarValueString(fpos), rhs, wire.VarValueInt(mode)}, nil)
 		}
 		b.diag(contract.RuleEmitUnsupported, span, "unsupported assign target ident %s (unresolved slot/field)", name)
 		return nil
+
+	case ir.ExprMember:
+		return b.emitMemberAssign(fc, span, target, op, tok, compound, value)
+
+	case ir.ExprIndex:
+		if target.Index == nil {
+			b.diag(contract.RuleEmitUnsupported, span, "unsupported assign target index (missing IR Index)")
+			return nil
+		}
+		if compound {
+			// Needs V1 $modify temp-slot capture (collection_ir.go:125-159);
+			// tracked as its own backlog category.
+			b.diag(contract.RuleEmitUnsupported, span, "unsupported assign target index compound (needs $modify capture)")
+			return nil
+		}
+		lib, writeName := collectionABI(target.Index.Object.Type, true)
+		id, ok := b.apiID(lib, writeName)
+		if !ok {
+			b.diag(contract.RuleEmitUnsupported, span, "unsupported assign target index (collection API %s unresolved)", writeName)
+			return nil
+		}
+		base := b.emitValueExpr(fc, target.Index.Object)
+		key := b.emitValueExpr(fc, target.Index.Index)
+		rhs := b.emitValueExpr(fc, value)
+		return statementCaller(span, "Invoke "+writeName, id, []*wire.Msg{base, key, rhs}, nil)
+
 	default:
 		b.diag(contract.RuleEmitUnsupported, span, "unsupported assign target %s", exprKindName(target.Kind))
 		return nil
@@ -512,24 +947,371 @@ func localSlotIndex(_ *fnCtx, sl localSlot) int64 {
 	return int64(sl.Index)
 }
 
+// collectionABI maps a collection-typed object to its stock intrinsic
+// names (V1 CollectionAPIs, collection_ir.go:25-32): List read/write
+// ListGetElement/ListSetElement, Map read/write MapGetValue/SetElement.
+func collectionABI(objType ir.TypeRef, write bool) (lib string, name string) {
+	if objType.Family == ast.FamilyMap || typeNameOf(objType) == "Map" {
+		if write {
+			return "Map.fcc", "SetElement"
+		}
+		return "Map.fcc", "MapGetValue"
+	}
+	if write {
+		return "List.fcc", "ListSetElement"
+	}
+	return "List.fcc", "ListGetElement"
+}
+
+type vectorSpec struct {
+	ctor  string
+	read  map[string]string
+	write map[string]string
+}
+
+// Vector intrinsic ABI table (V1 vector_expr.go:11-16): constructor and
+// axis getter/setter names in Math.fcc. Selection is by type identity
+// name; IDs come from the mirror at emit time.
+var vectorSpecs = map[string]vectorSpec{
+	"Vector2": {ctor: "NewVector2",
+		read:  map[string]string{"X": "Vector2GetX", "Y": "Vector2GetY"},
+		write: map[string]string{"X": "Vector2SetX", "Y": "Vector2SetY"}},
+	"Vector3": {ctor: "NewVector3",
+		read:  map[string]string{"X": "GetX", "Y": "GetY", "Z": "GetZ"},
+		write: map[string]string{"X": "SetX", "Y": "SetY", "Z": "SetZ"}},
+}
+
+func vectorSpecFor(t ir.TypeRef) (vectorSpec, bool) {
+	s, ok := vectorSpecs[typeNameOf(t)]
+	return s, ok
+}
+
+func isVectorAxis(name string) bool {
+	return name == "X" || name == "Y" || name == "Z"
+}
+
+// graphFieldTarget resolves `recv<Type>.Field` targets: returns the
+// receiver expression to evaluate, graph type name, and field info.
+func (b *builder) graphFieldTarget(target ir.Expr) (recv ir.Expr, graphName string, fi fieldInfo, ok bool) {
+	if target.Kind != ir.ExprMember || target.Member == nil {
+		return ir.Expr{}, "", fieldInfo{}, false
+	}
+	obj := target.Member.Object
+	if obj.Kind != ir.ExprGenericPostfix || obj.Generic == nil || len(obj.Generic.Args) == 0 {
+		return ir.Expr{}, "", fieldInfo{}, false
+	}
+	graphName = typeNameOf(obj.Generic.Args[0])
+	fields, has := b.graphFields[graphName]
+	if !has {
+		return ir.Expr{}, graphName, fieldInfo{}, false
+	}
+	fi, has = fields[target.Member.Name]
+	if !has {
+		return ir.Expr{}, graphName, fieldInfo{}, false
+	}
+	return obj.Generic.Object, graphName, fi, true
+}
+
+func (b *builder) emitMemberAssign(fc *fnCtx, span contract.Span, target ir.Expr, op ast.AssignOp, tok string, compound bool, value ir.Expr) *wire.Msg {
+	m := target.Member
+	if m == nil {
+		b.diag(contract.RuleEmitUnsupported, span, "unsupported assign target member (missing IR Member)")
+		return nil
+	}
+	// Vector axis write: obj.X = v / obj.X += v via Math intrinsics.
+	if spec, isVec := vectorSpecFor(m.Object.Type); isVec && isVectorAxis(m.Name) {
+		setter, has := spec.write[m.Name]
+		if !has {
+			b.diag(contract.RuleEmitUnsupported, span, "unsupported assign target member %s (no vector axis setter)", m.Name)
+			return nil
+		}
+		id, ok := b.apiID("Math.fcc", setter)
+		if !ok {
+			b.diag(contract.RuleEmitUnsupported, span, "unsupported assign target member %s (setter %s unresolved)", m.Name, setter)
+			return nil
+		}
+		base := b.emitValueExpr(fc, m.Object)
+		rhs := b.emitValueExpr(fc, value)
+		if compound {
+			if _, allowed := assignmentMode("float", tok); !allowed {
+				b.diag(contract.RuleEmitUnsupported, span, "unsupported assign compound %s on vector axis %s", tok, m.Name)
+				return nil
+			}
+			getter := spec.read[m.Name]
+			gid, gok := b.apiID("Math.fcc", getter)
+			if !gok {
+				b.diag(contract.RuleEmitUnsupported, span, "unsupported assign compound %s on vector axis %s (getter %s unresolved)", tok, m.Name, getter)
+				return nil
+			}
+			current := wire.FuncVal(stmtCaller(m.NameSpan, "Invoke "+getter, gid, []*wire.Msg{base}, nil))
+			rhs = b.emitBinaryValues(fc, span, m.NameSpan, assignBaseOp(op), current, rhs, ir.TypeRef{Name: "float"}, value.Type, ir.TypeRef{Name: "float"})
+		}
+		return stmtCaller(span, "Invoke "+setter, id, []*wire.Msg{base, rhs}, nil)
+	}
+	// Other-graph field write through an entity-generic receiver.
+	if recvExpr, graphName, fi, ok := b.graphFieldTarget(target); ok {
+		typName := typeNameOf(fi.typ)
+		mode, allowed := assignmentMode(typName, tok)
+		if !allowed {
+			b.diag(contract.RuleEmitUnsupported, span, "unsupported assign compound %s on graph field %s.%s (setter mode not allowed)", tok, graphName, m.Name)
+			return nil
+		}
+		rhs := b.emitValueExpr(fc, value)
+		receiver := b.emitValueExpr(fc, recvExpr)
+		if compound && tok == "+=" && typName == "string" {
+			current := wire.FuncVal(stmtCaller(m.NameSpan, "Invoke GetGraphProperty", opGetGraphField, []*wire.Msg{receiver, wire.VarValueString(graphRegistrationID(b.graphPath[graphName])), wire.VarValueString(fi.pos)}, nil))
+			concat := b.stringConcatValue(span, current, rhs)
+			if concat == nil {
+				return nil
+			}
+			rhs, mode = concat, 0
+		}
+		return statementCaller(span, "Invoke SetGraphProperty", opSetGraphField, []*wire.Msg{receiver, wire.VarValueString(graphRegistrationID(b.graphPath[graphName])), wire.VarValueString(fi.pos), rhs, wire.VarValueInt(mode)}, nil)
+	}
+	// Sema-resolved static graph field write: Graph.Field = v with the
+	// GlobalEntity receiver (V1 graphReceiver nil path).
+	if m.Fact != nil && m.Fact.Kind == ir.MemberFactGraphField {
+		fpos := posString(m.Fact.FieldSpan)
+		if fpos == "" {
+			b.diag(contract.RuleEmitUnsupported, span, "unsupported assign target member %s (graph field pos unresolved)", m.Name)
+			return nil
+		}
+		typName := typeNameOf(target.Type)
+		mode, allowed := assignmentMode(typName, tok)
+		if !allowed {
+			b.diag(contract.RuleEmitUnsupported, span, "unsupported assign compound %s on graph field %s.%s (setter mode not allowed)", tok, m.Fact.Graph, m.Name)
+			return nil
+		}
+		recv := wire.FuncVal(stmtCaller(span, "Invoke GlobalEntity", opGlobalEntity, nil, nil))
+		rhs := b.emitValueExpr(fc, value)
+		return statementCaller(span, "Invoke SetGraphProperty", opSetGraphField, []*wire.Msg{recv, wire.VarValueString(graphRegistrationID(m.Fact.GraphModule)), wire.VarValueString(fpos), rhs, wire.VarValueInt(mode)}, nil)
+	}
+	// Component property write: recv<Comp>.Prop = v (V1 write order
+	// tries graph field before property, graphfile.go:516-537).
+	if recvExpr, comp, ok := b.propertyTarget(target); ok {
+		pid, ok2 := b.propertyID(comp, m.Name)
+		setID, ok3 := b.apiID("", "SetReplicationData")
+		if !ok2 || !ok3 {
+			b.diag(contract.RuleEmitUnsupported, span, "unsupported assign target member %s.%s (property unresolved)", comp, m.Name)
+			return nil
+		}
+		typName := typeNameOf(target.Type)
+		mode, allowed := assignmentMode(typName, tok)
+		if !allowed {
+			b.diag(contract.RuleEmitUnsupported, span, "unsupported assign compound %s on property %s.%s (setter mode not allowed)", tok, comp, m.Name)
+			return nil
+		}
+		host := b.emitValueExpr(fc, recvExpr)
+		rhs := b.emitValueExpr(fc, value)
+		if compound && tok == "+=" && typName == "string" {
+			getID, gok := b.apiID("", "GetReplicationData")
+			if !gok {
+				b.diag(contract.RuleEmitUnsupported, span, "unsupported assign compound %s on property %s.%s (getter unresolved)", tok, comp, m.Name)
+				return nil
+			}
+			pos := m.DotSpan
+			if posString(pos) == "" {
+				pos = m.NameSpan
+			}
+			current := wire.FuncVal(stmtCaller(pos, "Invoke GetReplicationData", getID, []*wire.Msg{host, wire.VarValueInt64(pid)}, nil))
+			concat := b.stringConcatValue(span, current, rhs)
+			if concat == nil {
+				return nil
+			}
+			rhs, mode = concat, 0
+		}
+		return statementCaller(span, "Invoke SetReplicationData", setID, []*wire.Msg{host, wire.VarValueInt64(pid), rhs, wire.VarValueInt(mode)}, nil)
+	}
+	b.diag(contract.RuleEmitUnsupported, span, "unsupported assign target member %s", m.Name)
+	return nil
+}
+
+// propertyTarget recognizes the `host<Comp>.Prop` selector form: it
+// returns the host expression and the component name (V1 bindProperty
+// gate, replication.go:62-71 — the selector is mandatory).
+func (b *builder) propertyTarget(e ir.Expr) (recv ir.Expr, comp string, ok bool) {
+	if e.Kind != ir.ExprMember || e.Member == nil {
+		return ir.Expr{}, "", false
+	}
+	obj := e.Member.Object
+	if obj.Kind != ir.ExprGenericPostfix || obj.Generic == nil || len(obj.Generic.Args) == 0 {
+		return ir.Expr{}, "", false
+	}
+	return obj.Generic.Object, typeNameOf(obj.Generic.Args[0]), true
+}
+
+// propertyID resolves a component property wire ID from the editor and
+// builtin mirror component tables. The ID must be unique across all
+// declaring files; ambiguity fails closed.
+func (b *builder) propertyID(comp, member string) (uint64, bool) {
+	if b.gen == nil || comp == "" {
+		return 0, false
+	}
+	names := []string{comp}
+	if i := strings.LastIndex(comp, "."); i >= 0 && i+1 < len(comp) {
+		names = append(names, comp[i+1:])
+	}
+	found := map[uint64]bool{}
+	scan := func(byFile map[string]map[string]toolchain.MirrorComponent) {
+		for _, file := range sortedKeysOf(byFile) {
+			c, ok := byFile[file][names[0]]
+			if !ok && len(names) > 1 {
+				c, ok = byFile[file][names[1]]
+			}
+			if !ok {
+				continue
+			}
+			for _, p := range c.Props {
+				if p.Name == member && p.ID != 0 {
+					found[uint64(p.ID)] = true
+				}
+			}
+		}
+	}
+	if em := b.gen.EditorMirror; em != nil {
+		scan(em.ComponentsByFile)
+	}
+	if m := b.gen.Mirror; m != nil {
+		scan(m.ComponentsByFile)
+	}
+	if len(found) != 1 {
+		return 0, false
+	}
+	for id := range found {
+		return id, true
+	}
+	return 0, false
+}
+
+func sortedKeysOf[V any](m map[string]V) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+// assignBaseOp maps a compound assign op back to its binary operator.
+func assignBaseOp(op ast.AssignOp) ast.BinaryOp {
+	switch op {
+	case ast.AssignOpAdd:
+		return ast.OpAdd
+	case ast.AssignOpSub:
+		return ast.OpSub
+	case ast.AssignOpMul:
+		return ast.OpMul
+	case ast.AssignOpDiv:
+		return ast.OpDiv
+	case ast.AssignOpMod:
+		return ast.OpMod
+	case ast.AssignOpBitAnd:
+		return ast.OpBitAnd
+	case ast.AssignOpBitOr:
+		return ast.OpBitOr
+	case ast.AssignOpBitXor:
+		return ast.OpBitXor
+	case ast.AssignOpShl:
+		return ast.OpShl
+	case ast.AssignOpShr:
+		return ast.OpShr
+	}
+	return ast.OpAdd
+}
+
 func (b *builder) emitFor(fc *fnCtx, s ir.Stmt) *wire.Msg {
 	fr := s.For
 	if fr.Range != nil {
-		// TODO(P7): range key/value slot spans + ProcessCtlForLoopRange full layout.
-		b.diag(contract.RuleEmitUnsupported, s.Span, "unsupported emit for-range (needs slot spans)")
-		return nil
+		// V1 (control.go:118-133, 213-214): iterable is bound first (its
+		// out-vars take slots before the iterators), then key/value
+		// iterator slots are declared; params are
+		// [keyPos, valPos, iterable], body subs are flat.
+		iter := b.emitValueExpr(fc, fr.Range.Expr)
+		parent := fc.scope
+		fc.scope = newScope(parent)
+		defer func() { fc.scope = parent }()
+		keyTyp, valTyp := rangeVarTypes(fr.Range.Expr.Type)
+		kPos := posString(fr.Range.KeySpan)
+		if kPos == "" {
+			kPos = posString(s.Span)
+		}
+		vPos := posString(fr.Range.ValSpan)
+		if vPos == "" {
+			vPos = posString(s.Span)
+		}
+		fc.declare(fr.Range.Key, kPos, keyTyp)
+		fc.declare(fr.Range.Value, vPos, valTyp)
+		body := b.emitStmts(fc, fr.Body)
+		return statementCaller(s.Span, "Invoke ProcessCtlForLoopRange", opProcessCtlForRange, []*wire.Msg{wire.VarValueString(kPos), wire.VarValueString(vPos), iter}, body)
 	}
 	if fr.Clause == nil {
 		b.diag(contract.RuleEmitUnsupported, s.Span, "unsupported emit for (missing clause)")
 		return nil
 	}
-	// TODO(P7): numeric for needs iterator decl span/slot and exact param ordering.
-	b.diag(contract.RuleEmitUnsupported, s.Span, "unsupported emit numeric-for (needs iterator slot layout)")
-	return nil
+	cl := fr.Clause
+	// V1 IndexControl (control.go:96-117): iterator slot is declared
+	// first; a missing step is inferred as ±1 from literal bounds.
+	parent := fc.scope
+	fc.scope = newScope(parent)
+	defer func() { fc.scope = parent }()
+	iPos := posString(cl.VarSpan)
+	if iPos == "" {
+		iPos = posString(s.Span)
+	}
+	fc.declare(cl.Var, iPos, ir.TypeRef{Builtin: dialect.BuiltinInt})
+	start := b.emitValueExpr(fc, cl.Start)
+	end := b.emitValueExpr(fc, cl.End)
+	var step *wire.Msg
+	if cl.Step != nil {
+		step = b.emitValueExpr(fc, *cl.Step)
+	} else {
+		sv, ok1 := literalIntValue(cl.Start)
+		ev, ok2 := literalIntValue(cl.End)
+		if !ok1 || !ok2 {
+			b.diag(contract.RuleEmitUnsupported, s.Span, "unsupported emit numeric-for (implicit step needs literal bounds)")
+			return nil
+		}
+		st := int64(1)
+		if sv > ev {
+			st = -1
+		}
+		step = wire.VarValueInt(st)
+	}
+	body := b.emitStmts(fc, fr.Body)
+	return statementCaller(s.Span, "Invoke ProcessCtlForIndex", opProcessCtlForIndex, []*wire.Msg{wire.VarValueString(iPos), start, end, step}, body)
+}
+
+// rangeVarTypes derives iterator types from the iterable's collection
+// type: Map<K,V> -> (K,V); List<T> -> (int,T).
+func rangeVarTypes(coll ir.TypeRef) (key, val ir.TypeRef) {
+	key = ir.TypeRef{Builtin: dialect.BuiltinInt}
+	if coll.Family == ast.FamilyMap || typeNameOf(coll) == "Map" {
+		if len(coll.Args) > 0 {
+			key = coll.Args[0]
+		}
+		if len(coll.Args) > 1 {
+			val = coll.Args[1]
+		}
+		return key, val
+	}
+	if len(coll.Args) > 0 {
+		val = coll.Args[0]
+	}
+	return key, val
+}
+
+func literalIntValue(e ir.Expr) (int64, bool) {
+	if e.Kind == ir.ExprParen && e.Inner != nil {
+		return literalIntValue(*e.Inner)
+	}
+	if e.Kind != ir.ExprLiteral || e.Literal == nil || e.Literal.Kind != ir.LitInt {
+		return 0, false
+	}
+	return parseInt64(e.Literal.Text, e.Literal.Neg), true
 }
 
 func (b *builder) emitCodeBlock(fc *fnCtx, stmts []ir.Stmt) *wire.Msg {
-	body := b.emitStmts(fc, stmts)
+	body := b.emitScoped(fc, stmts)
 	m := wire.NewMsg(map[int][]any{
 		wire.FuncCallerFieldName: wire.S1("CodeBlock"),
 		wire.FuncCallerFieldType: wire.V64(opFuncDefCaller),
@@ -556,22 +1338,232 @@ func (b *builder) codeBlockFromMsgs(span contract.Span, msgs []*wire.Msg) *wire.
 	return m
 }
 
-func (b *builder) emitCallStmt(fc *fnCtx, span contract.Span, c *ir.CallExpr) *wire.Msg {
-	// TODO(P7): resolve call target (local/graph/builtin/indirect/start/wait), API IDs, receiver/args roles.
-	name := "call"
-	if c.Callee.Kind == ir.ExprIdent && c.Callee.Ident != nil {
-		name = c.Callee.Ident.Name
-	} else if c.Callee.Kind == ir.ExprMember && c.Callee.Member != nil {
-		name = c.Callee.Member.Name
+// emitCall lowers one call to its raw FuncCaller (unwrapped; value
+// contexts wrap with FuncVal). Classification follows V1 lowerCall
+// (emit_lower.go:193-243): builtin -> indirect -> graph -> local.
+// `span` is the statement span (start/wait prefix overrides f1 for
+// builtin/indirect statement calls) or the call expression span.
+func (b *builder) emitCall(fc *fnCtx, span contract.Span, c *ir.CallExpr) *wire.Msg {
+	if c == nil {
+		b.diag(contract.RuleEmitUnsupported, span, "unsupported emit call (missing IR CallExpr)")
+		return nil
 	}
-	// Best-effort local call only.
-	if c.Callee.Kind == ir.ExprIdent && c.Callee.Ident != nil {
-		if _, ok := fc.lookup(c.Callee.Ident.Name); !ok {
-			// could be local func name; without func table we can't map pos/id. mark unsupported.
+	// Lower args; out-var args become VarValueString(pos) and declare
+	// their slot after all args (V1 commitOutputs timing).
+	args := make([]*wire.Msg, len(c.Args))
+	for i := range c.Args {
+		a := c.Args[i]
+		if a.Kind == ir.ExprOutVar && a.OutVar != nil {
+			continue
+		}
+		args[i] = b.emitValueExpr(fc, a)
+	}
+	for i := range c.Args {
+		a := c.Args[i]
+		if a.Kind == ir.ExprOutVar && a.OutVar != nil {
+			args[i] = b.declareOutVar(fc, a)
 		}
 	}
-	b.diag(contract.RuleEmitUnsupported, span, "unsupported emit call %s (needs target/ID/role resolution)", name)
-	return nil
+
+	callee := c.Callee
+	name := calleeDisplayName(callee)
+	callPos := callee.Span
+	isMember := callee.Kind == ir.ExprMember && callee.Member != nil
+	if isMember {
+		callPos = callee.Member.Object.Span // qualifier pos (builtinPosition)
+	}
+
+	var op uint64
+	var params []*wire.Msg
+	isBuiltinOrIndirect := false
+
+	switch {
+	case c.HasTarget && c.Target.Kind == uint8(sema.KindFunc) && c.Target.Tier != uint8(sema.TierProject):
+		id, ok := b.apiID(c.Target.Module, c.Target.Name)
+		if !ok {
+			b.diag(contract.RuleEmitUnsupported, span, "unsupported emit call %s (unresolved API ID)", name)
+			return nil
+		}
+		op, params = id, args
+		isBuiltinOrIndirect = true
+		if !isMember {
+			callPos = callee.Span
+		}
+
+	case c.HasTarget && c.Target.Kind == uint8(sema.KindFunc) && c.Target.Tier == uint8(sema.TierProject):
+		declPos := b.funcPos[c.Target.Module+"\x00"+c.Target.Owner+"\x00"+c.Target.Name]
+		if declPos == "" {
+			declPos = b.funcPosByFile[c.Target.Module+"\x00"+c.Target.Name]
+		}
+		if declPos == "" {
+			b.diag(contract.RuleEmitUnsupported, span, "unsupported emit call %s (unresolved func decl pos)", name)
+			return nil
+		}
+		if c.Target.Module == fc.module {
+			op = opInvokeLocalFunc
+			if c.Mode == ir.CallStart {
+				op = opInvokeLocalFuncAsync
+			}
+			params = []*wire.Msg{wire.VarValueString(declPos), wire.ListVal(args)}
+			callPos = callee.Span
+		} else {
+			op = opInvokeGraphFunc
+			if c.Mode == ir.CallStart {
+				op = opStartGraphFunc
+			}
+			recv := b.graphCallReceiver(fc, callee)
+			params = []*wire.Msg{recv, wire.VarValueString(graphRegistrationID(c.Target.Module)), wire.VarValueString(declPos), wire.ListVal(args)}
+			callPos = calleeSpan(callee)
+		}
+
+	default:
+		// Indirect func-value call: callee is a local slot or a
+		// funcpoint-typed graph field (any such identifier call in
+		// valid FC is a func-value invocation).
+		if callee.Kind == ir.ExprIdent && callee.Ident != nil {
+			_, isLocal := fc.lookup(callee.Ident.Name)
+			_, isField := fc.fields[callee.Ident.Name]
+			if isLocal || isField {
+				op = opInvokeFunctionValue
+				if c.Mode == ir.CallStart {
+					op = opStartFunctionValue
+				}
+				recv := b.emitValueExpr(fc, callee)
+				params = []*wire.Msg{recv, wire.ListVal(args)}
+				isBuiltinOrIndirect = true
+				callPos = callee.Span
+			}
+		}
+		// Declaration-table fallback when sema left the target
+		// unresolved (entity-generic and alias/graph-qualified calls):
+		// resolve the graph by name from program tables (V1
+		// projectSelector path). A same-file bare func is a local call.
+		if op == 0 {
+			if recv, gmod, declPos, gok := b.resolveGraphCall(fc, callee); gok {
+				op = opInvokeGraphFunc
+				if c.Mode == ir.CallStart {
+					op = opStartGraphFunc
+				}
+				params = []*wire.Msg{recv, wire.VarValueString(graphRegistrationID(gmod)), wire.VarValueString(declPos), wire.ListVal(args)}
+				callPos = calleeSpan(callee)
+			} else if callee.Kind == ir.ExprIdent && callee.Ident != nil {
+				if declPos := b.funcPosByFile[fc.module+"\x00"+callee.Ident.Name]; declPos != "" {
+					op = opInvokeLocalFunc
+					if c.Mode == ir.CallStart {
+						op = opInvokeLocalFuncAsync
+					}
+					params = []*wire.Msg{wire.VarValueString(declPos), wire.ListVal(args)}
+					callPos = callee.Span
+				}
+			}
+		}
+		if op == 0 {
+			b.diag(contract.RuleEmitUnsupported, span, "unsupported emit call %s (needs target/ID/role resolution)", name)
+			return nil
+		}
+	}
+
+	if isBuiltinOrIndirect && c.Mode != ir.CallPlain && span.StartLine != 0 {
+		// start/wait statement prefix owns f1 (emit_lower.go:266-268).
+		callPos = span
+	}
+	m := stmtCaller(callPos, "Invoke "+name, op, params, nil)
+	if c.Result != nil {
+		if id, ok := b.storageTypeIDOK(*c.Result); ok {
+			if id != 0 {
+				m.V[wire.FuncCallerFieldReturnType] = wire.V64(id)
+			}
+		} else {
+			b.diag(contract.RuleEmitUnsupported, span, "unsupported emit call %s result type (unresolved storage type ID)", name)
+		}
+	}
+	return m
+}
+
+func calleeDisplayName(callee ir.Expr) string {
+	if callee.Kind == ir.ExprIdent && callee.Ident != nil {
+		return callee.Ident.Name
+	}
+	if callee.Kind == ir.ExprMember && callee.Member != nil {
+		return callee.Member.Name
+	}
+	return "call"
+}
+
+func calleeSpan(callee ir.Expr) contract.Span {
+	if callee.Kind == ir.ExprMember && callee.Member != nil {
+		return callee.Member.NameSpan
+	}
+	return callee.Span
+}
+
+// declareOutVar declares an out-var slot and returns its operand
+// (VarValueString of the name-token position).
+func (b *builder) declareOutVar(fc *fnCtx, a ir.Expr) *wire.Msg {
+	if a.Kind != ir.ExprOutVar || a.OutVar == nil {
+		return b.emitValueExpr(fc, a)
+	}
+	pos := posString(a.OutVar.NameSpan)
+	if pos == "" {
+		pos = posString(a.Span)
+	}
+	fc.declare(a.OutVar.Name, pos, a.Type)
+	return wire.VarValueString(pos)
+}
+
+// resolveGraphCall resolves `recv<Type>.Func(...)` and
+// `GraphOrAlias.Func(...)` callees against the program func tables.
+// A local slot or graph field head shadows the qualifier form.
+func (b *builder) resolveGraphCall(fc *fnCtx, callee ir.Expr) (recv *wire.Msg, module, declPos string, ok bool) {
+	if callee.Kind != ir.ExprMember || callee.Member == nil {
+		return nil, "", "", false
+	}
+	m := callee.Member
+	obj := m.Object
+	var graphName string
+	var recvExpr *ir.Expr
+	switch {
+	case obj.Kind == ir.ExprGenericPostfix && obj.Generic != nil && len(obj.Generic.Args) > 0:
+		graphName = typeNameOf(obj.Generic.Args[0])
+		inner := obj.Generic.Object
+		recvExpr = &inner
+	case obj.Kind == ir.ExprIdent && obj.Ident != nil:
+		head := obj.Ident.Name
+		if _, isLocal := fc.lookup(head); isLocal {
+			return nil, "", "", false
+		}
+		if _, isField := fc.fields[head]; isField {
+			return nil, "", "", false
+		}
+		graphName = head
+	default:
+		return nil, "", "", false
+	}
+	fi, has := b.graphFuncs[graphName][m.Name]
+	if !has || fi.pos == "" {
+		return nil, "", "", false
+	}
+	if recvExpr != nil {
+		return b.emitValueExpr(fc, *recvExpr), fi.module, fi.pos, true
+	}
+	return wire.FuncVal(stmtCaller(callee.Span, "Invoke GlobalEntity", opGlobalEntity, nil, nil)), fi.module, fi.pos, true
+}
+
+// graphCallReceiver evaluates the receiver for a cross-graph call:
+// entity-generic receivers evaluate their object; module-qualified
+// and bare forms default to the GlobalEntity runtime caller
+// (V1 graphReceiver, project_calls.go:196-201).
+func (b *builder) graphCallReceiver(fc *fnCtx, callee ir.Expr) *wire.Msg {
+	if callee.Kind == ir.ExprMember && callee.Member != nil {
+		obj := callee.Member.Object
+		if obj.Kind == ir.ExprGenericPostfix && obj.Generic != nil {
+			return b.emitValueExpr(fc, obj.Generic.Object)
+		}
+		if obj.Kind != ir.ExprIdent {
+			return b.emitValueExpr(fc, obj)
+		}
+	}
+	return wire.FuncVal(stmtCaller(callee.Span, "Invoke GlobalEntity", opGlobalEntity, nil, nil))
 }
 
 func (b *builder) emitValueExpr(fc *fnCtx, e ir.Expr) *wire.Msg {
@@ -591,7 +1583,23 @@ func (b *builder) emitValueExpr(fc *fnCtx, e ir.Expr) *wire.Msg {
 			params := []*wire.Msg{wire.VarValueString(fpos)}
 			return wire.FuncVal(stmtCaller(e.Span, "Invoke GetSelfGraphProperty", opGetSelfGraphProperty, params, nil))
 		}
-		// may be enum/name literal; TODO(P7)
+		// Bare event used as a value (e.g. DispatchEventToEntity first
+		// arg): boxed int64 event ID (V1 eventOperand).
+		if id, ok := b.eventID(name); ok {
+			return wire.VarValueInt64(id)
+		}
+		// Graph reference used as a value (V1 bindGraphRef): the graph
+		// registration ID string.
+		if mod, ok := b.graphPath[name]; ok && mod != "" {
+			return wire.VarValueString(graphRegistrationID(mod))
+		}
+		// Own-graph named func as a funcpoint value (V1
+		// bindFunctionValue: only static graphs expose bare names).
+		if fc.graph != nil && fc.graph.Static {
+			if fi, ok := b.graphFuncs[fc.graphName][name]; ok {
+				return b.funcPointValueMsg(nil, fi.module, fi.slot)
+			}
+		}
 		b.diag(contract.RuleEmitUnsupported, e.Span, "unsupported ident value %s (unresolved)", name)
 		return wire.VarValueString(name)
 	case ir.ExprParen:
@@ -604,16 +1612,541 @@ func (b *builder) emitValueExpr(fc *fnCtx, e ir.Expr) *wire.Msg {
 			return wire.FuncVal(stmtCaller(e.Span, "Invoke GlobalEntity", opGlobalEntity, nil, nil))
 		}
 		return wire.FuncVal(stmtCaller(e.Span, "Invoke ThisEntity", opThisEntity, nil, nil))
+	case ir.ExprCall:
+		if e.Call == nil {
+			b.diag(contract.RuleEmitUnsupported, e.Span, "unsupported emit expr call (missing IR CallExpr)")
+			return wire.NewMsg(map[int][]any{})
+		}
+		m := b.emitCall(fc, e.Span, e.Call)
+		if m == nil {
+			return wire.NewMsg(map[int][]any{})
+		}
+		return wire.FuncVal(m)
+	case ir.ExprMember:
+		return b.emitMemberValue(fc, e)
+	case ir.ExprIndex:
+		return b.emitIndexValue(fc, e)
+	case ir.ExprList:
+		if e.List == nil {
+			b.diag(contract.RuleEmitUnsupported, e.Span, "unsupported emit expr list (missing IR ListExpr)")
+			return wire.NewMsg(map[int][]any{})
+		}
+		items := make([]*wire.Msg, 0, len(e.List.Elems))
+		for _, el := range e.List.Elems {
+			items = append(items, b.emitValueExpr(fc, el))
+		}
+		return wire.ListVal(items)
+	case ir.ExprMap:
+		if e.Map == nil {
+			b.diag(contract.RuleEmitUnsupported, e.Span, "unsupported emit expr map (missing IR MapExpr)")
+			return wire.NewMsg(map[int][]any{})
+		}
+		var keys, vals []*wire.Msg
+		for _, it := range e.Map.Items {
+			keys = append(keys, b.emitValueExpr(fc, it.Key))
+			vals = append(vals, b.emitValueExpr(fc, it.Value))
+		}
+		// V1 lowerMap (collection_ir.go:231-247): IsMap + MapValue{Keys,Values}.
+		return wire.NewMsg(map[int][]any{
+			wire.VarValueFieldIsMap: wire.V64(1),
+			wire.VarValueFieldMapValue: wire.Sub(wire.NewMsg(map[int][]any{
+				wire.MapValueFieldKeys:   wire.MsgsToAny(keys),
+				wire.MapValueFieldValues: wire.MsgsToAny(vals),
+			})),
+		})
+	case ir.ExprVector:
+		return b.emitVectorValue(fc, e)
+	case ir.ExprLocString:
+		if e.LocString == nil {
+			b.diag(contract.RuleEmitUnsupported, e.Span, "unsupported emit expr locstring (missing IR LocStringExpr)")
+			return wire.NewMsg(map[int][]any{})
+		}
+		text := b.emitValueExpr(fc, e.LocString.Text)
+		argVals := make([]*wire.Msg, 0, len(e.LocString.Args))
+		for _, a := range e.LocString.Args {
+			argVals = append(argVals, b.emitValueExpr(fc, a))
+		}
+		// V1 (emit_lower.go:111-114): ListValue [text, args] + marker.
+		return wire.NewMsg(map[int][]any{
+			wire.VarValueFieldListValue:      wire.MsgsToAny([]*wire.Msg{text, wire.ListVal(argVals)}),
+			wire.VarValueFieldLocStringValue: wire.S1("@LOC_STRING_V2"),
+		})
+	case ir.ExprCast:
+		return b.emitCastValue(fc, e)
+	case ir.ExprTypeof:
+		if e.Typeof == nil {
+			b.diag(contract.RuleEmitUnsupported, e.Span, "unsupported emit expr typeof (missing IR TypeofExpr)")
+			return wire.NewMsg(map[int][]any{})
+		}
+		if id := b.typeIDOf(e.Typeof.Type); id != 0 {
+			return wire.BoxedInt64Value(id)
+		}
+		b.diag(contract.RuleEmitUnsupported, e.Span, "unsupported emit expr typeof %s (unresolved type ID)", typeNameOf(e.Typeof.Type))
+		return wire.BoxedInt64Value(0)
+	case ir.ExprGenericPostfix:
+		// `host<Comp>` as a value is a component view that retags the
+		// host type (V1 bindComponentView, resource.go:110-133); the
+		// wire value is the host operand itself.
+		if e.Generic != nil {
+			return b.emitValueExpr(fc, e.Generic.Object)
+		}
+		b.diag(contract.RuleEmitUnsupported, e.Span, "unsupported emit expr generic_postfix (missing IR GenericPostfixExpr)")
+		return wire.NewMsg(map[int][]any{})
+	case ir.ExprOutVar:
+		return b.declareOutVar(fc, e)
+	case ir.ExprIdentLiteral:
+		return b.emitIdentLiteralValue(fc, e)
 	case ir.ExprUnary:
-		if e.Unary == nil { return wire.NewMsg(map[int][]any{}) }
+		if e.Unary == nil {
+			return wire.NewMsg(map[int][]any{})
+		}
 		return b.emitUnary(fc, e.Span, e.Unary.Op, e.Unary.Expr)
 	case ir.ExprBinary:
-		if e.Binary == nil { return wire.NewMsg(map[int][]any{}) }
-		return b.emitBinary(fc, e.Span, e.Binary.Op, e.Binary.Left, e.Binary.Right)
+		if e.Binary == nil {
+			return wire.NewMsg(map[int][]any{})
+		}
+		return b.emitBinary(fc, e.Span, e.Binary.Op, e.Binary.Left, e.Binary.Right, e.Type)
 	default:
 		b.diag(contract.RuleEmitUnsupported, e.Span, "unsupported emit expr %s", exprKindName(e.Kind))
 		return wire.NewMsg(map[int][]any{})
 	}
+}
+
+// emitMemberValue lowers member reads: entity-generic graph fields and
+// vector axes are resolved; everything else (component properties,
+// tuple fields, module-qualified values) needs facts IR does not carry
+// yet and stays an honest unsupported diagnostic.
+func (b *builder) emitMemberValue(fc *fnCtx, e ir.Expr) *wire.Msg {
+	if e.Member == nil {
+		b.diag(contract.RuleEmitUnsupported, e.Span, "unsupported emit expr member (missing IR MemberExpr)")
+		return wire.NewMsg(map[int][]any{})
+	}
+	m := e.Member
+	// Sema-resolved static member facts (Type.Member forms).
+	if m.Fact != nil {
+		switch m.Fact.Kind {
+		case ir.MemberFactEnum:
+			if m.Fact.EnumString {
+				return wire.VarValueString(unquote(m.Fact.EnumText))
+			}
+			if n, ok := parseEnumInt(m.Fact.EnumText); ok {
+				if m.Fact.EnumBoxed {
+					return wire.VarValueInt64(uint64(n))
+				}
+				return wire.VarValueInt(n)
+			}
+			b.diag(contract.RuleEmitUnsupported, e.Span, "unsupported emit expr member %s.%s (undecodable enum value)", m.Fact.EnumType, m.Name)
+			return wire.NewMsg(map[int][]any{})
+		case ir.MemberFactProperty:
+			if pid, ok := b.propertyID(m.Fact.Component, m.Name); ok {
+				return wire.VarValueInt64(pid)
+			}
+			b.diag(contract.RuleEmitUnsupported, e.Span, "unsupported emit expr member %s.%s (property value unresolved)", m.Fact.Component, m.Name)
+			return wire.NewMsg(map[int][]any{})
+		case ir.MemberFactGraphField:
+			recv := wire.FuncVal(stmtCaller(e.Span, "Invoke GlobalEntity", opGlobalEntity, nil, nil))
+			fpos := posString(m.Fact.FieldSpan)
+			if fpos == "" {
+				b.diag(contract.RuleEmitUnsupported, e.Span, "unsupported emit expr member %s (graph field pos unresolved)", m.Name)
+				return wire.NewMsg(map[int][]any{})
+			}
+			return wire.FuncVal(stmtCaller(m.NameSpan, "Invoke GetGraphProperty", opGetGraphField, []*wire.Msg{recv, wire.VarValueString(graphRegistrationID(m.Fact.GraphModule)), wire.VarValueString(fpos)}, nil))
+		}
+	}
+	// Vector axis read: obj.X/Y/Z via Math intrinsic getter.
+	if spec, isVec := vectorSpecFor(m.Object.Type); isVec && isVectorAxis(m.Name) {
+		getter := spec.read[m.Name]
+		if id, ok := b.apiID("Math.fcc", getter); ok {
+			base := b.emitValueExpr(fc, m.Object)
+			return wire.FuncVal(stmtCaller(m.NameSpan, "Invoke "+getter, id, []*wire.Msg{base}, nil))
+		}
+		b.diag(contract.RuleEmitUnsupported, e.Span, "unsupported emit expr member %s (vector getter %s unresolved)", m.Name, getter)
+		return wire.NewMsg(map[int][]any{})
+	}
+	// Component property read: recv<Comp>.Prop (V1 tries property
+	// before graph field in read position, binding.go:183-188).
+	if recvExpr, comp, ok := b.propertyTarget(e); ok {
+		if pid, ok2 := b.propertyID(comp, m.Name); ok2 {
+			if id, ok3 := b.apiID("", "GetReplicationData"); ok3 {
+				host := b.emitValueExpr(fc, recvExpr)
+				pos := m.DotSpan
+				if posString(pos) == "" {
+					pos = m.NameSpan
+				}
+				return wire.FuncVal(stmtCaller(pos, "Invoke GetReplicationData", id, []*wire.Msg{host, wire.VarValueInt64(pid)}, nil))
+			}
+			b.diag(contract.RuleEmitUnsupported, e.Span, "unsupported emit expr member %s.%s (property getter unresolved)", comp, m.Name)
+			return wire.NewMsg(map[int][]any{})
+		}
+		// Not a component property: fall through to graph field (V1
+		// tries property first only when the component decl binds).
+	}
+	// Qualified static value: Enum.Member / Comp.Prop with no receiver
+	// (V1 bindEnum/bindEditorEnum/bindPropertyValue), incl. the
+	// three-part Qual.Type.Member form.
+	if v, ok := b.qualifiedStaticValue(fc, e); ok {
+		return v
+	}
+	// Graph field read through entity-generic receiver: recv<Type>.Field.
+	if recvExpr, graphName, fi, ok := b.graphFieldTarget(e); ok {
+		receiver := b.emitValueExpr(fc, recvExpr)
+		pos := m.DotSpan
+		if posString(pos) == "" {
+			pos = m.NameSpan
+		}
+		return wire.FuncVal(stmtCaller(pos, "Invoke GetGraphProperty", opGetGraphField, []*wire.Msg{receiver, wire.VarValueString(graphRegistrationID(b.graphPath[graphName])), wire.VarValueString(fi.pos)}, nil))
+	}
+	// Funcpoint value through a graph qualifier:
+	// recv<Type>.Func or Graph.Func (V1 bindFunctionValue).
+	if v, ok := b.funcPointMemberValue(fc, e); ok {
+		return v
+	}
+	b.diag(contract.RuleEmitUnsupported, e.Span, "unsupported emit expr member %s", m.Name)
+	return wire.NewMsg(map[int][]any{})
+}
+
+// funcPointValueMsg builds the funcpoint VarValue
+// {ListValue:[receiver, graphID, slot], IsFuncPoint=1}
+// (V1 lowerFunctionValue, emit_lower.go:177-191). A nil receiver is
+// the empty VarValue.
+func (b *builder) funcPointValueMsg(receiver *wire.Msg, module string, slot int) *wire.Msg {
+	if receiver == nil {
+		receiver = wire.NewMsg(map[int][]any{})
+	}
+	return wire.NewMsg(map[int][]any{
+		wire.VarValueFieldListValue: wire.MsgsToAny([]*wire.Msg{receiver, wire.VarValueString(graphRegistrationID(module)), wire.VarValueInt(int64(slot))}),
+		wire.VarValueFieldIsFuncPoint: wire.V64(1),
+	})
+}
+
+func (b *builder) funcPointMemberValue(fc *fnCtx, e ir.Expr) (*wire.Msg, bool) {
+	if e.Kind != ir.ExprMember || e.Member == nil {
+		return nil, false
+	}
+	m := e.Member
+	obj := m.Object
+	if obj.Kind == ir.ExprGenericPostfix && obj.Generic != nil && len(obj.Generic.Args) > 0 {
+		gname := typeNameOf(obj.Generic.Args[0])
+		if fi, ok := b.graphFuncs[gname][m.Name]; ok {
+			recv := b.emitValueExpr(fc, obj.Generic.Object)
+			return b.funcPointValueMsg(recv, fi.module, fi.slot), true
+		}
+		return nil, false
+	}
+	if obj.Kind == ir.ExprIdent && obj.Ident != nil {
+		head := obj.Ident.Name
+		if _, isLocal := fc.lookup(head); isLocal {
+			return nil, false
+		}
+		if _, isField := fc.fields[head]; isField {
+			return nil, false
+		}
+		if fi, ok := b.graphFuncs[head][m.Name]; ok {
+			return b.funcPointValueMsg(nil, fi.module, fi.slot), true
+		}
+	}
+	return nil, false
+}
+
+func (b *builder) emitIndexValue(fc *fnCtx, e ir.Expr) *wire.Msg {
+	if e.Index == nil {
+		b.diag(contract.RuleEmitUnsupported, e.Span, "unsupported emit expr index (missing IR IndexExpr)")
+		return wire.NewMsg(map[int][]any{})
+	}
+	lib, readName := collectionABI(e.Index.Object.Type, false)
+	id, ok := b.apiID(lib, readName)
+	if !ok {
+		b.diag(contract.RuleEmitUnsupported, e.Span, "unsupported emit expr index (collection API %s unresolved)", readName)
+		return wire.NewMsg(map[int][]any{})
+	}
+	base := b.emitValueExpr(fc, e.Index.Object)
+	key := b.emitValueExpr(fc, e.Index.Index)
+	return wire.FuncVal(stmtCaller(e.Span, "Invoke "+readName, id, []*wire.Msg{base, key}, nil))
+}
+
+
+// emitVectorValue: all-numeric literals go through the vector carrier
+// payload directly; otherwise the Math.fcc constructor intrinsic is
+// used (V1 vector_expr.go:57-79). Quaternion has no constructor ABI in
+// V1 either — non-literal elements stay unsupported there too.
+func (b *builder) emitVectorValue(fc *fnCtx, e ir.Expr) *wire.Msg {
+	if e.Vector == nil {
+		b.diag(contract.RuleEmitUnsupported, e.Span, "unsupported emit expr vector (missing IR VectorExpr)")
+		return wire.NewMsg(map[int][]any{})
+	}
+	head := e.Vector.Head
+	vals := make([]float64, 0, len(e.Vector.Elems))
+	allLiteral := true
+	for _, el := range e.Vector.Elems {
+		f, ok := literalNumber(el)
+		if !ok {
+			allLiteral = false
+			break
+		}
+		vals = append(vals, f)
+	}
+	if allLiteral {
+		switch head {
+		case "Vector2":
+			return wire.VarValueVector2(vals[0], vals[1])
+		case "Vector3":
+			return wire.VarValueVector3(vals[0], vals[1], vals[2])
+		case "Quaternion":
+			return wire.VarValueQuaternion(vals)
+		}
+		b.diag(contract.RuleEmitUnsupported, e.Span, "unsupported emit expr vector %s (unknown carrier)", head)
+		return wire.NewMsg(map[int][]any{})
+	}
+	spec, ok := vectorSpecs[head]
+	if !ok || spec.ctor == "" {
+		b.diag(contract.RuleEmitUnsupported, e.Span, "unsupported emit expr vector %s (needs constructor intrinsic)", head)
+		return wire.NewMsg(map[int][]any{})
+	}
+	id, ok2 := b.apiID("Math.fcc", spec.ctor)
+	if !ok2 {
+		b.diag(contract.RuleEmitUnsupported, e.Span, "unsupported emit expr vector %s (constructor %s unresolved)", head, spec.ctor)
+		return wire.NewMsg(map[int][]any{})
+	}
+	args := make([]*wire.Msg, 0, len(e.Vector.Elems))
+	for _, el := range e.Vector.Elems {
+		args = append(args, b.emitValueExpr(fc, el))
+	}
+	m := stmtCaller(e.Span, "Invoke "+spec.ctor, id, args, nil)
+	if tid := b.storageTypeID(ir.TypeRef{Name: head}); tid != 0 {
+		m.V[wire.FuncCallerFieldReturnType] = wire.V64(tid)
+	}
+	return wire.FuncVal(m)
+}
+
+func literalNumber(e ir.Expr) (float64, bool) {
+	if e.Kind == ir.ExprParen && e.Inner != nil {
+		return literalNumber(*e.Inner)
+	}
+	if e.Kind != ir.ExprLiteral || e.Literal == nil {
+		return 0, false
+	}
+	switch e.Literal.Kind {
+	case ir.LitInt:
+		f := float64(parseInt64(e.Literal.Text, e.Literal.Neg))
+		return f, true
+	case ir.LitFloat:
+		return parseFloat(e.Literal.Text, e.Literal.Neg), true
+	}
+	return 0, false
+}
+
+// emitCastValue implements V1 bind-time cast semantics
+// (binding_types.go:13-63): non-literal operands keep their wire shape
+// (retag only); literal operands re-encode through the target carrier,
+// reading the target zero when the source carrier differs.
+func (b *builder) emitCastValue(fc *fnCtx, e ir.Expr) *wire.Msg {
+	if e.Cast == nil {
+		b.diag(contract.RuleEmitUnsupported, e.Span, "unsupported emit expr cast (missing IR CastExpr)")
+		return wire.NewMsg(map[int][]any{})
+	}
+	target := e.Type
+	if !typePresent(target) {
+		target = e.Cast.Type
+	}
+	tn := typeNameOf(target)
+	v := e.Cast.Value
+	if v.Kind == ir.ExprLiteral && v.Literal != nil {
+		lit := v.Literal
+		switch lit.Kind {
+		case ir.LitNil:
+			return b.zeroValue(target)
+		case ir.LitInt:
+			n := parseInt64(lit.Text, lit.Neg)
+			switch tn {
+			case "int64":
+				return wire.BoxedInt64Value(uint64(n))
+			case "int":
+				return wire.VarValueInt(n)
+			case "float", "BigFloat":
+				return b.zeroValue(target)
+			}
+		case ir.LitFloat:
+			switch tn {
+			case "int", "float":
+				return b.zeroValue(target)
+			}
+		default:
+			if carrierOfLiteralKind(lit.Kind) == tn {
+				return b.emitLiteral(v)
+			}
+			if isScalarCarrierName(tn) {
+				return b.zeroValue(target)
+			}
+		}
+	}
+	return b.emitValueExpr(fc, v)
+}
+
+func carrierOfLiteralKind(k ir.LiteralKind) string {
+	switch k {
+	case ir.LitInt:
+		return "int"
+	case ir.LitFloat:
+		return "float"
+	case ir.LitString:
+		return "string"
+	case ir.LitBool:
+		return "bool"
+	case ir.LitColor:
+		return "Color"
+	}
+	return ""
+}
+
+func isScalarCarrierName(n string) bool {
+	switch n {
+	case "bool", "int", "int64", "float", "string", "Color", "BigFloat", "Vector2", "Vector3", "Quaternion":
+		return true
+	}
+	return false
+}
+
+// qualifiedEnumValue encodes an enum member literal from the mirror
+// or editor enum tables (quoted raw values are string carriers,
+// numbers are int carriers).
+func (b *builder) qualifiedEnumValue(typeName, member string) (*wire.Msg, bool) {
+	if b.gen == nil || typeName == "" {
+		return nil, false
+	}
+	if b.gen.Mirror != nil {
+		if items, ok := b.gen.Mirror.EnumItems[typeName]; ok {
+			if raw, ok2 := items[member]; ok2 {
+				if strings.HasPrefix(raw, "\"") && strings.HasSuffix(raw, "\"") && len(raw) >= 2 {
+					return wire.VarValueString(raw[1 : len(raw)-1]), true
+				}
+				if n, err := strconv.ParseInt(raw, 10, 64); err == nil {
+					return wire.VarValueInt(n), true
+				}
+				return nil, false
+			}
+		}
+	}
+	if em := b.gen.EditorMirror; em != nil {
+		for _, file := range sortedKeysOf(em.EnumsByFile) {
+			en, ok := em.EnumsByFile[file][typeName]
+			if !ok {
+				continue
+			}
+			for _, it := range en.Items {
+				if it.Name != member {
+					continue
+				}
+				raw := strings.TrimSpace(string(it.Value))
+				if strings.HasPrefix(raw, "\"") {
+					var s string
+					if err := json.Unmarshal([]byte(raw), &s); err == nil {
+						return wire.VarValueString(s), true
+					}
+					return nil, false
+				}
+				if n, err := strconv.ParseInt(raw, 10, 64); err == nil {
+					return wire.VarValueInt(n), true
+				}
+				return nil, false
+			}
+		}
+	}
+	return nil, false
+}
+
+// qualifiedStaticValue resolves `Type.Member` and `Qual.Type.Member`
+// with no receiver value: enum member literals and component property
+// values (boxed int64 property IDs). A local slot or graph field with
+// the head name shadows the static form.
+func (b *builder) qualifiedStaticValue(fc *fnCtx, e ir.Expr) (*wire.Msg, bool) {
+	if e.Kind != ir.ExprMember || e.Member == nil {
+		return nil, false
+	}
+	m := e.Member
+	obj := m.Object
+	shadowed := func(name string) bool {
+		if _, ok := fc.lookup(name); ok {
+			return true
+		}
+		_, ok := fc.fields[name]
+		return ok
+	}
+	if obj.Kind == ir.ExprIdent && obj.Ident != nil {
+		head := obj.Ident.Name
+		if shadowed(head) {
+			return nil, false
+		}
+		if v, ok := b.qualifiedEnumValue(head, m.Name); ok {
+			return v, true
+		}
+		if pid, ok := b.propertyID(head, m.Name); ok {
+			return wire.VarValueInt64(pid), true
+		}
+		if id, ok := b.eventID(head + "." + m.Name); ok {
+			return wire.VarValueInt64(id), true
+		}
+		if id, ok := b.eventID(m.Name); ok {
+			return wire.VarValueInt64(id), true
+		}
+		return nil, false
+	}
+	if obj.Kind == ir.ExprMember && obj.Member != nil && obj.Member.Object.Kind == ir.ExprIdent && obj.Member.Object.Ident != nil {
+		head := obj.Member.Object.Ident.Name
+		if shadowed(head) {
+			return nil, false
+		}
+		owner := obj.Member.Name
+		if v, ok := b.qualifiedEnumValue(owner, m.Name); ok {
+			return v, true
+		}
+		if pid, ok := b.propertyID(owner, m.Name); ok {
+			return wire.VarValueInt64(pid), true
+		}
+		if id, ok := b.eventID(owner + "." + m.Name); ok {
+			return wire.VarValueInt64(id), true
+		}
+	}
+	return nil, false
+}
+
+// emitIdentLiteralValue encodes enum member literals (TypeName.Member
+// in field-default position). Project enums need element witnesses
+// from the allocator (P7-D); unresolved stays an honest diagnostic.
+func (b *builder) emitIdentLiteralValue(fc *fnCtx, e ir.Expr) *wire.Msg {
+	if e.IdentLit == nil {
+		b.diag(contract.RuleEmitUnsupported, e.Span, "unsupported emit ident literal (missing IR IdentLiteralExpr)")
+		return wire.NewMsg(map[int][]any{})
+	}
+	tn := typeNameOf(e.IdentLit.Type)
+	if e.IdentLit.HasValue {
+		if e.IdentLit.IsString {
+			return wire.VarValueString(unquote(e.IdentLit.Value))
+		}
+		if n, ok := parseEnumInt(e.IdentLit.Value); ok {
+			if e.IdentLit.Boxed {
+				return wire.VarValueInt64(uint64(n))
+			}
+			return wire.VarValueInt(n)
+		}
+	}
+	if v, ok := b.qualifiedEnumValue(tn, e.IdentLit.Name); ok {
+		return v
+	}
+	b.diag(contract.RuleEmitUnsupported, e.Span, "unsupported ident literal %s.%s (enum value unresolved)", tn, e.IdentLit.Name)
+	return wire.NewMsg(map[int][]any{})
+}
+
+func parseEnumInt(text string) (int64, bool) {
+	neg := strings.HasPrefix(text, "-")
+	digits := strings.ReplaceAll(strings.TrimPrefix(text, "-"), "_", "")
+	n, err := strconv.ParseInt(digits, 10, 64)
+	if err != nil {
+		return 0, false
+	}
+	if neg {
+		n = -n
+	}
+	return n, true
 }
 
 func (b *builder) emitUnary(fc *fnCtx, span contract.Span, op ast.UnaryOp, expr ir.Expr) *wire.Msg {
@@ -621,12 +2154,21 @@ func (b *builder) emitUnary(fc *fnCtx, span contract.Span, op ast.UnaryOp, expr 
 	switch op {
 	case ast.OpNot:
 		m := stmtCaller(span, "Invoke Not", opNot, []*wire.Msg{v}, nil)
-		if id, ok := b.mirrorTypeID("bool"); ok { m.V[wire.FuncCallerFieldReturnType] = wire.V64(id) }
+		if id, ok := b.mirrorTypeID("bool"); ok {
+			m.V[wire.FuncCallerFieldReturnType] = wire.V64(id)
+		}
 		return wire.FuncVal(m)
 	case ast.OpNeg:
-		// V1 lowers unary minus as Arithmetic multiply by -1 (or numeric-specific). TODO(P7): full parity.
+		// V1 (operators.go:40-48): unary minus is Arithmetic (*, sel 3)
+		// with literal -1 on the left; result type = operand type.
 		m := stmtCaller(span, "Invoke Arithmetic", opArithmetic, []*wire.Msg{wire.VarValueInt(-1), wire.VarValueInt(3), v}, nil)
-		if id, ok := b.mirrorTypeID("int"); ok { m.V[wire.FuncCallerFieldReturnType] = wire.V64(id) }
+		retName := typeNameOf(expr.Type)
+		if retName == "" {
+			retName = "int"
+		}
+		if id, ok := b.mirrorTypeID(retName); ok {
+			m.V[wire.FuncCallerFieldReturnType] = wire.V64(id)
+		}
 		return wire.FuncVal(m)
 	default:
 		b.diag(contract.RuleEmitUnsupported, span, "unsupported unary op %d", op)
@@ -634,25 +2176,64 @@ func (b *builder) emitUnary(fc *fnCtx, span contract.Span, op ast.UnaryOp, expr 
 	}
 }
 
-func (b *builder) emitBinary(fc *fnCtx, span contract.Span, op ast.BinaryOp, left, right ir.Expr) *wire.Msg {
+func (b *builder) emitBinary(fc *fnCtx, span contract.Span, op ast.BinaryOp, left, right ir.Expr, resultType ir.TypeRef) *wire.Msg {
 	l := b.emitValueExpr(fc, left)
 	r := b.emitValueExpr(fc, right)
+	return b.emitBinaryValues(fc, span, left.Span, op, l, r, left.Type, right.Type, resultType)
+}
+
+// emitBinaryValues shapes one binary operator caller from pre-lowered
+// operands (V1 lowerBinary, operators.go:178-200): compare/arithmetic
+// params [l, sel, r], bitwise [l, r, sel] with f1 at the left operand,
+// string + via the Connect intrinsic; f9 is the result carrier.
+// posOverride-less spans: caller passes the operator span; bitwise
+// repositions to the left operand via leftSpan.
+func (b *builder) emitBinaryValues(fc *fnCtx, span, leftPos contract.Span, op ast.BinaryOp, l, r *wire.Msg, lTyp, rTyp ir.TypeRef, resultType ir.TypeRef) *wire.Msg {
 	name, opcode, selector, retName, bitwise := binaryOpInfo(op)
 	if opcode == 0 {
 		b.diag(contract.RuleEmitUnsupported, span, "unsupported binary op %d", op)
 		return wire.NewMsg(map[int][]any{})
 	}
+	if op == ast.OpAdd && (typeNameOf(lTyp) == "string" || typeNameOf(rTyp) == "string") {
+		return b.stringConcatValue(span, l, r)
+	}
 	var params []*wire.Msg
+	pos := span
 	if bitwise {
 		params = []*wire.Msg{l, r, wire.VarValueInt(selector)}
+		pos = leftPos // V1: bitwise f1 is the left operand position
 	} else {
 		params = []*wire.Msg{l, wire.VarValueInt(selector), r}
 	}
-	m := stmtCaller(span, name, opcode, params, nil)
-	if retName != "" {
-		if id, ok := b.mirrorTypeID(retName); ok { m.V[wire.FuncCallerFieldReturnType] = wire.V64(id) }
+	m := stmtCaller(pos, name, opcode, params, nil)
+	if retName == "" {
+		retName = arithmeticResultName(resultType, lTyp, rTyp)
+	}
+	if id, ok := b.mirrorTypeID(retName); ok {
+		m.V[wire.FuncCallerFieldReturnType] = wire.V64(id)
+	} else {
+		b.diag(contract.RuleEmitUnsupported, span, "unsupported binary result type %s", retName)
 	}
 	return wire.FuncVal(m)
+}
+
+// arithmeticResultName mirrors V1 promotion (operators.go:108-116)
+// restricted to expression context (int64 only arises in compound
+// rewrites): sema result type wins, then operand promotion.
+func arithmeticResultName(resultType, lTyp, rTyp ir.TypeRef) string {
+	if n := typeNameOf(resultType); n != "" {
+		return n
+	}
+	ln, rn := typeNameOf(lTyp), typeNameOf(rTyp)
+	switch {
+	case ln == "BigFloat" || rn == "BigFloat":
+		return "BigFloat"
+	case ln == "float" || rn == "float":
+		return "float"
+	case ln == "Number" || rn == "Number":
+		return "Number"
+	}
+	return "int"
 }
 
 func binaryOpInfo(op ast.BinaryOp) (name string, opcode uint64, selector int64, ret string, bitwise bool) {
@@ -674,15 +2255,15 @@ func binaryOpInfo(op ast.BinaryOp) (name string, opcode uint64, selector int64, 
 	case ast.OpOr:
 		return "Invoke Compare", opCompare, 8, "bool", false
 	case ast.OpAdd:
-		return "Invoke Arithmetic", opArithmetic, 1, "int", false // TODO(P7): numeric type inference
+		return "Invoke Arithmetic", opArithmetic, 1, "", false
 	case ast.OpSub:
-		return "Invoke Arithmetic", opArithmetic, 2, "int", false
+		return "Invoke Arithmetic", opArithmetic, 2, "", false
 	case ast.OpMul:
-		return "Invoke Arithmetic", opArithmetic, 3, "int", false
+		return "Invoke Arithmetic", opArithmetic, 3, "", false
 	case ast.OpDiv:
-		return "Invoke Arithmetic", opArithmetic, 4, "int", false
+		return "Invoke Arithmetic", opArithmetic, 4, "", false
 	case ast.OpMod:
-		return "Invoke Arithmetic", opArithmetic, 5, "int", false
+		return "Invoke Arithmetic", opArithmetic, 5, "", false
 	case ast.OpBitAnd:
 		return "Invoke BitwiseCommon", opBitwiseCommon, 6, "int", true
 	case ast.OpBitOr:
@@ -699,17 +2280,29 @@ func binaryOpInfo(op ast.BinaryOp) (name string, opcode uint64, selector int64, 
 }
 
 func (b *builder) zeroValue(t ir.TypeRef) *wire.Msg {
-	switch t.Builtin {
-	case dialect.BuiltinBool:
+	// Carrier zeros by resolved type name (V1 carrier.Table.ZeroWire);
+	// names without a value carrier (object/Type/LocString/unknown
+	// named types) default to the empty VarValue, matching localDefault.
+	switch typeNameOf(t) {
+	case "bool":
 		return wire.VarValueBool(false)
-	case dialect.BuiltinInt, dialect.BuiltinInt64, dialect.BuiltinColor, dialect.BuiltinTypeType:
+	case "int", "int64", "Color", "Type":
 		return wire.VarValueInt(0)
-	case dialect.BuiltinFloat:
+	case "float":
 		return wire.VarValueFloat(0)
-	case dialect.BuiltinString, dialect.BuiltinLocString:
+	case "string":
 		return wire.VarValueString("")
+	case "BigFloat":
+		if v, ok := wire.VarValueBigFloat("0"); ok {
+			return v
+		}
+	case "Vector2":
+		return wire.VarValueVector2(0, 0)
+	case "Vector3":
+		return wire.VarValueVector3(0, 0, 0)
+	case "Quaternion":
+		return wire.VarValueQuaternion([]float64{0, 0, 0, 0})
 	}
-	// TODO(P7): proper defaults by carrier/type.
 	return wire.NewMsg(map[int][]any{})
 }
 
@@ -718,10 +2311,28 @@ func (b *builder) emitLiteral(e ir.Expr) *wire.Msg {
 		return wire.VarValueInt(0)
 	}
 	lit := e.Literal
+	// Typed context (sema-resolved e.Type) drives carrier choice:
+	// int64/BigFloat targets box/encode accordingly (V1 bindExpectedType
+	// retypes literals before carrier encoding).
+	tn := typeNameOf(e.Type)
 	switch lit.Kind {
 	case ir.LitInt:
-		return wire.VarValueInt(parseInt64(lit.Text, lit.Neg))
+		n := parseInt64(lit.Text, lit.Neg)
+		if tn == "BigFloat" {
+			if v, ok := wire.VarValueBigFloat(decimalText(lit)); ok {
+				return v
+			}
+		}
+		if tn == "int64" || n < -2147483648 || n > 2147483647 {
+			return wire.VarValueInt64(uint64(n))
+		}
+		return wire.VarValueInt(n)
 	case ir.LitFloat:
+		if tn == "BigFloat" {
+			if v, ok := wire.VarValueBigFloat(decimalText(lit)); ok {
+				return v
+			}
+		}
 		return wire.VarValueFloat(parseFloat(lit.Text, lit.Neg))
 	case ir.LitString:
 		return wire.VarValueString(unquote(lit.Text))
@@ -739,6 +2350,15 @@ func (b *builder) emitLiteral(e ir.Expr) *wire.Msg {
 		b.diag(contract.RuleEmitUnsupported, e.Span, "unsupported literal kind %d", lit.Kind)
 		return wire.VarValueInt(0)
 	}
+}
+
+// decimalText renders a numeric literal back to signed decimal text
+// (Neg is set by the parser for `-123` forms).
+func decimalText(lit *ir.LiteralExpr) string {
+	if lit.Neg && !strings.HasPrefix(lit.Text, "-") {
+		return "-" + lit.Text
+	}
+	return lit.Text
 }
 
 func parseInt64(s string, neg bool) int64 {

@@ -18,6 +18,35 @@ type CallFact struct {
 	Unchecked bool
 }
 
+// MemberFactKind classifies a resolved static member access.
+type MemberFactKind uint8
+
+const (
+	MemberFactNone MemberFactKind = iota
+	MemberFactEnum
+	MemberFactProperty
+	MemberFactGraphField
+)
+
+// MemberFact is the typed resolution of a static member access
+// (Type.Member with no receiver value): which declaration it denotes
+// and, for enum members, the decoded literal. Lower copies it into IR
+// so emit never re-resolves names.
+type MemberFact struct {
+	Kind MemberFactKind
+	// Enum (MemberFactEnum):
+	EnumType   string
+	EnumText   string // literal source text (quoted for string enums)
+	EnumString bool
+	EnumBoxed  bool
+	// Property (MemberFactProperty):
+	Component string
+	// GraphField (MemberFactGraphField):
+	Graph       string
+	GraphModule string
+	FieldSpan   contract.Span
+}
+
 // CheckResult is the typed handoff from sema to later phases.
 // It keeps Check() backward-compatible while exposing semantic facts
 // needed by P6 lowering (no stringly re-resolution).
@@ -26,6 +55,7 @@ type CheckResult struct {
 	Diagnostics []contract.Diagnostic
 	ExprTypes   map[ast.Expr]TypeInfo
 	Calls       map[ast.Node]CallFact
+	MemberFacts map[ast.Node]MemberFact
 }
 
 // Check builds the registry and type-checks project files.
@@ -40,9 +70,10 @@ func Check(gen *toolchain.Generation, project []source.File) (*Index, []contract
 func CheckWithResult(gen *toolchain.Generation, project []source.File) *CheckResult {
 	ix, diags := Build(gen, project)
 	c := &checker{
-		ix:        ix,
-		exprTypes: map[ast.Expr]TypeInfo{},
-		calls:     map[ast.Node]CallFact{},
+		ix:          ix,
+		exprTypes:   map[ast.Expr]TypeInfo{},
+		calls:       map[ast.Node]CallFact{},
+		memberFacts: map[ast.Node]MemberFact{},
 	}
 	for _, info := range ix.files {
 		if info.Tier != TierProject || info.Parsed == nil {
@@ -61,20 +92,21 @@ func CheckWithResult(gen *toolchain.Generation, project []source.File) *CheckRes
 		}
 	}
 	diags = append(diags, c.diags...)
-	return &CheckResult{Index: ix, Diagnostics: diags, ExprTypes: c.exprTypes, Calls: c.calls}
+	return &CheckResult{Index: ix, Diagnostics: diags, ExprTypes: c.exprTypes, Calls: c.calls, MemberFacts: c.memberFacts}
 }
 
 type checker struct {
-	ix         *Index
-	diags      []contract.Diagnostic
-	file       *FileInfo
-	graph      *ast.GraphDecl
-	fields     map[string]TypeInfo
-	scopes     []map[string]TypeInfo
-	funcResult *ast.DomainType
-	inLoop     int
-	exprTypes  map[ast.Expr]TypeInfo
-	calls      map[ast.Node]CallFact
+	ix          *Index
+	diags       []contract.Diagnostic
+	file        *FileInfo
+	graph       *ast.GraphDecl
+	fields      map[string]TypeInfo
+	scopes      []map[string]TypeInfo
+	funcResult  *ast.DomainType
+	inLoop      int
+	exprTypes   map[ast.Expr]TypeInfo
+	calls       map[ast.Node]CallFact
+	memberFacts map[ast.Node]MemberFact
 }
 
 var voidInfo = TypeInfo{Class: ClassVoid}

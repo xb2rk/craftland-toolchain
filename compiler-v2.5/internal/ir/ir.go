@@ -39,8 +39,11 @@ type Module struct {
 
 // Graph is a lowered graph declaration.
 type Graph struct {
-	Name   string
+	Name string
 	Static bool
+	// PlatformClient records a [platform_client] decorator. Stock uses
+	// server flags when omitted (V1 graphDeclareValue: +8 unless client).
+	PlatformClient bool
 	Vars   []VarDecl
 	Funcs  []Func
 	Events []EventListener
@@ -55,35 +58,42 @@ type TypeRef struct {
 	Args    []TypeRef
 }
 
-// VarDecl is a lowered variable declaration.
+// VarDecl is a lowered variable declaration. NameSpan is the name token
+// (wire VarDef f1 / local decl pos key on it).
 type VarDecl struct {
-	Name string
-	Type TypeRef
-	Init *Expr
+	Name     string
+	NameSpan contract.Span
+	Type     TypeRef
+	Init     *Expr
 }
 
-// Func is a lowered function.
+// Func is a lowered function. NameSpan is the func-name token (wire f1).
 type Func struct {
-	Name   string
-	Async  bool
-	Params []Param
-	Result *TypeRef
-	Body   []Stmt
-	Span   contract.Span
+	Name     string
+	NameSpan contract.Span
+	Async    bool
+	Params   []Param
+	Result   *TypeRef
+	Body     []Stmt
+	Span     contract.Span
 }
 
-// EventListener is a lowered graph event listener.
+// EventListener is a lowered graph event listener. NameSpan is the last
+// segment's name token.
 type EventListener struct {
 	Segments []string
+	NameSpan contract.Span
 	Params   []Param
 	Body     []Stmt
 }
 
-// Param is a lowered function parameter.
+// Param is a lowered function parameter. NameSpan is the param-name token
+// (wire f4 positions / DefParamInfos key on it).
 type Param struct {
-	Name string
-	Type TypeRef
-	Out  bool
+	Name     string
+	NameSpan contract.Span
+	Type     TypeRef
+	Out      bool
 }
 
 // StmtKind classifies IR statements.
@@ -181,19 +191,24 @@ type ForStmt struct {
 	Body   []Stmt
 }
 
-// RangeFor is `for k,v in expr`.
+// RangeFor is `for k,v in expr`. KeySpan/ValSpan are the iterator name
+// tokens (wire 1020 params key on them).
 type RangeFor struct {
-	Key   string
-	Value string
-	Expr  Expr
+	Key     string
+	KeySpan contract.Span
+	Value   string
+	ValSpan contract.Span
+	Expr    Expr
 }
 
-// NumericFor is `for i = start, end[, step]`.
+// NumericFor is `for i = start, end[, step]`. VarSpan is the iterator
+// name token.
 type NumericFor struct {
-	Var   string
-	Start Expr
-	End   Expr
-	Step  *Expr
+	Var     string
+	VarSpan contract.Span
+	Start   Expr
+	End     Expr
+	Step    *Expr
 }
 
 // WhileStmt is a lowered while statement.
@@ -301,10 +316,43 @@ type EntityRefExpr struct {
 	Global bool
 }
 
-// MemberExpr is a lowered member access.
+// MemberFactKind classifies a sema-resolved static member access.
+type MemberFactKind uint8
+
+const (
+	MemberFactNone MemberFactKind = iota
+	MemberFactEnum
+	MemberFactProperty
+	MemberFactGraphField
+)
+
+// MemberFact is the sema resolution of a static member access carried
+// into IR so emit encodes it without re-resolving names.
+type MemberFact struct {
+	Kind MemberFactKind
+	// Enum:
+	EnumType   string
+	EnumText   string
+	EnumString bool
+	EnumBoxed  bool
+	// Property value:
+	Component string
+	// Graph field:
+	Graph       string
+	GraphModule string
+	FieldSpan   contract.Span
+}
+
+// MemberExpr is a lowered member access. NameSpan is the member-name
+// token (wire property operands key on it); DotSpan is the dot token.
+// Fact is the sema static resolution when the access has no receiver
+// value (Type.Member forms), nil otherwise.
 type MemberExpr struct {
-	Object Expr
-	Name   string
+	Object   Expr
+	Name     string
+	NameSpan contract.Span
+	DotSpan  contract.Span
+	Fact     *MemberFact
 }
 
 // IndexExpr is a lowered index access.
@@ -313,12 +361,26 @@ type IndexExpr struct {
 	Index  Expr
 }
 
+// CallMode classifies a call prefix (GRAMMAR §7.4): plain invoke,
+// `start` (async detached) or `wait` (await). Zero is the plain form.
+type CallMode uint8
+
+const (
+	CallPlain CallMode = iota
+	CallStart
+	CallWait
+)
+
 // CallExpr is a lowered call with resolved callee identity when known.
+// Result is the sema-resolved result type of the callee signature, nil
+// for void/unresolved (wire f9 keys on it).
 type CallExpr struct {
 	Callee    Expr
 	Args      []Expr
+	Mode      CallMode
 	Target    SymbolID
 	HasTarget bool
+	Result    *TypeRef
 }
 
 // UnaryExpr is a lowered unary expression.
@@ -383,9 +445,10 @@ type VectorExpr struct {
 	Elems []Expr
 }
 
-// OutVarExpr is an out-arg expression.
+// OutVarExpr is an out-arg expression. NameSpan is the out-var name token.
 type OutVarExpr struct {
-	Name string
+	Name     string
+	NameSpan contract.Span
 }
 
 // GenericPostfixExpr is expr<Type,...>.
@@ -394,10 +457,15 @@ type GenericPostfixExpr struct {
 	Args   []TypeRef
 }
 
-// IdentLiteralExpr is DomainType.Name literal form.
+// IdentLiteralExpr is DomainType.Name literal form. HasValue means
+// sema decoded the enum member (Value is the literal source text).
 type IdentLiteralExpr struct {
-	Type TypeRef
-	Name string
+	Type     TypeRef
+	Name     string
+	Value    string
+	IsString bool
+	Boxed    bool
+	HasValue bool
 }
 
 // LocStringExpr is a LocString literal.

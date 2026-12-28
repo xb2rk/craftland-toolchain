@@ -19,15 +19,21 @@ Luật làm việc cho mọi agent/worker trong repo. File này thắng mọi th
 
 ## References máy thật (read-only trừ cache.root)
 
-| ID | Đường dẫn | Vai trò |
+| ID | Đường dẫn (token, expand bởi `crafttool doctor`) | Vai trò |
 | --- | --- | --- |
-| `studio.resources` | `C:\Users\N0BODY\AppData\Local\Programs\Craftland Studio\resources` | `app.asar` / `app.real.asar` (stock backup) |
-| `compiler.release` | `C:\Users\N0BODY\AppData\Local\Programs\Craftland Studio\resources\LocalData\Utilities\UGCLanguage\release` | stock `fccompile.exe` OB56 1.14.1, 48 `.fcc`, `BuiltinSymbol.json`, `UGCMetaTypeMap.bytes` |
-| `compiler.release.1140` | `C:\Users\N0BODY\.vscode\extensions\craftlandstudio.ffugclanguage-1.12.0\library\release` | pin `fccompile.exe` 1.14.0 |
-| `project.pvz` | `C:\Users\N0BODY\Documents\Craftland Studio\Projects\PlantsVsZombiesFCC` | project thật + `Temp\UGCLanguage\editorGen` + `Assets` |
-| `project.fc-format` | `C:\Users\N0BODY\Documents\Craftland Studio\Projects\PlantsVsZombiesFCC\tools\fc-format` | `docs/GRAMMAR.md` (authority ngữ pháp/ngữ nghĩa số 1); `docs/GRAMMAR_AND_SYNTAX.md`, `docs/ARCHITECTURE.md` phụ |
-| `ext.ffugclanguage` | `C:\Users\N0BODY\.vscode\extensions\craftlandstudio.ffugclanguage-1.12.0` | `dist/server_syntax.js`, `library/release`, copilot instructions |
-| `cache.root` | `%LOCALAPPDATA%\craftland-toolchain\cache` | cache local (bounded policy) |
+| `studio.resources` | `${LOCALAPPDATA}\Programs\Craftland Studio\resources` | `app.asar` / `app.real.asar` (stock backup) |
+| `compiler.release` | `${LOCALAPPDATA}\Programs\Craftland Studio\resources\LocalData\Utilities\UGCLanguage\release` | stock `fccompile.exe` OB56 1.14.1, 48 `.fcc`, `BuiltinSymbol.json`, `UGCMetaTypeMap.bytes` |
+| `compiler.release.1140` | `${USERPROFILE}\.vscode\extensions\craftlandstudio.ffugclanguage-1.12.0\library\release` | pin `fccompile.exe` 1.14.0 |
+| `project.pvz` | `${PROJECTS_ROOT}\PlantsVsZombiesFCC` | project thật + `Temp\UGCLanguage\editorGen` + `Assets` |
+| `project.fc-format` | `${PROJECTS_ROOT}\PlantsVsZombiesFCC\tools\fc-format` | `docs/GRAMMAR.md` (authority ngữ pháp/ngữ nghĩa số 1); `docs/GRAMMAR_AND_SYNTAX.md`, `docs/ARCHITECTURE.md` phụ |
+| `ext.ffugclanguage` | `${USERPROFILE}\.vscode\extensions\craftlandstudio.ffugclanguage-1.12.0` | `dist/server_syntax.js`, `library/release`, copilot instructions |
+| `project.digapet` / `project.fish-it` / `project.lethalrun` / `project.plantsvspet` / `project.stealapet` | `${PROJECTS_ROOT}\<DigAPet\|fish-it\|LethalRun\|plantsvspet\|StealAPet-2611041441-build>` | 5 project test/parity còn lại (mỗi project: `Assets` + `Temp\UGCLanguage\editorGen`) |
+| `cache.root` | `${LOCALAPPDATA}\craftland-toolchain\cache` | cache local (bounded policy) |
+
+Token: `${LOCALAPPDATA}` = `os.UserCacheDir()`, `${APPDATA}` = `os.UserConfigDir()` (Roaming),
+`${USERPROFILE}` = `os.UserHomeDir()`, `${PROJECTS_ROOT}` = `$CRAFTLAND_PROJECTS_ROOT` (đặt per-machine,
+vd `D:\Craftland Projects`; chưa đặt thì `doctor` skip các ref project, không fail).
+**Không bao giờ commit username/path tuyệt đối của một máy** — hash pin trong registry là phần máy-độc-lập.
 
 Không khẳng định "không có môi trường" khi chưa kiểm tra path/hash.
 

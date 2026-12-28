@@ -1,6 +1,10 @@
 package wire
 
-import "math"
+import (
+	"math"
+	"strconv"
+	"strings"
+)
 
 // VarValue constructors for the scalar carriers. These are the exact
 // wire shapes the compiler's emit helpers built inline for years;
@@ -79,5 +83,58 @@ func VarValueVector2(x, y float64) *Msg {
 // VarValueQuaternion builds a Quaternion VarValue (field 10).
 func VarValueQuaternion(values []float64) *Msg {
 	return varField(10, VectorPayload(values))
+}
+
+// VarValueBigFloat encodes a decimal literal as BigFloatValue
+// (mantissa * 10^exponent, trailing zeros stripped; zero fields omitted).
+// Ported shape from V1 carrier.bigFloatLiteralValue.
+func VarValueBigFloat(text string) (*Msg, bool) {
+	s := strings.TrimSpace(text)
+	neg := false
+	if strings.HasPrefix(s, "-") {
+		neg = true
+		s = s[1:]
+	} else if strings.HasPrefix(s, "+") {
+		s = s[1:]
+	}
+	exp10 := 0
+	if i := strings.IndexAny(s, "eE"); i >= 0 {
+		e, err := strconv.Atoi(s[i+1:])
+		if err != nil {
+			return nil, false
+		}
+		exp10 = e
+		s = s[:i]
+	}
+	intPart, fracPart := s, ""
+	if i := strings.IndexByte(s, '.'); i >= 0 {
+		intPart, fracPart = s[:i], s[i+1:]
+	}
+	digits := strings.ReplaceAll(intPart+fracPart, "_", "")
+	exp10 -= len(fracPart)
+	digits = strings.TrimLeft(digits, "0")
+	bf := &Msg{V: map[int][]any{}}
+	if digits == "" {
+		return &Msg{V: map[int][]any{VarValueFieldBigFloatValue: {bf}}}, true
+	}
+	for strings.HasSuffix(digits, "0") {
+		digits = strings.TrimSuffix(digits, "0")
+		exp10++
+	}
+	n, err := strconv.ParseUint(digits, 10, 64)
+	if err != nil {
+		return nil, false
+	}
+	mant := n
+	if neg {
+		mant = -n
+	}
+	if mant != 0 {
+		bf.V[BigFloatValueFieldMantissa] = []any{mant}
+	}
+	if exp10 != 0 {
+		bf.V[BigFloatValueFieldExponent] = []any{uint64(int64(exp10))}
+	}
+	return &Msg{V: map[int][]any{VarValueFieldBigFloatValue: {bf}}}, true
 }
 

@@ -212,6 +212,9 @@ func (ix *Index) wireIDOf(t TypeInfo) (int64, bool) {
 // func-point, tuple and component declarations are nullable; a
 // plain type declaration is nullable unless marked [notnull].
 func (ix *Index) nullableOf(t TypeInfo) bool {
+	if t.Class == ClassFunc {
+		return true // inline func-point type (named ones fall through)
+	}
 	if t.Builtin == dialect.BuiltinTypeType || t.Builtin == dialect.BuiltinColor {
 		return true
 	}

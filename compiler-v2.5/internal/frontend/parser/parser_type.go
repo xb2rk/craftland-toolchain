@@ -81,6 +81,7 @@ func (p *parser) paramWithOutDecl() ast.ParamWithOut {
 		p.outVar()
 		prm.Out = true
 	}
+	prm.NameSpan = p.cur().Span
 	prm.Name = p.qualifiedIdent()
 	prm.Type = p.domainType()
 	if p.at(lexer.Assign) {
@@ -121,7 +122,7 @@ func (p *parser) eventParams() []ast.Param {
 			start := p.cur().Span
 			name := p.qualifiedIdent()
 			dt := p.domainType()
-			params = append(params, ast.Param{Name: name, Type: dt, Span_: spanBetween(start, dt.Span_)})
+			params = append(params, ast.Param{Name: name, NameSpan: start, Type: dt, Span_: spanBetween(start, dt.Span_)})
 			if !p.at(lexer.Comma) {
 				break
 			}
@@ -141,16 +142,17 @@ func (p *parser) signature() ast.Signature {
 	return sig
 }
 
-func (p *parser) funcHeader() (async bool, name string, sig ast.Signature, start contract.Span) {
+func (p *parser) funcHeader() (async bool, name string, sig ast.Signature, start, nameSpan contract.Span) {
 	start = p.cur().Span
 	if p.at(lexer.KwAsync) {
 		p.advance()
 		async = true
 	}
 	p.expect(lexer.KwFunc)
+	nameSpan = p.cur().Span
 	name = p.qualifiedIdent()
 	sig = p.signature()
-	return async, name, sig, start
+	return async, name, sig, start, nameSpan
 }
 
 func (p *parser) anonFuncHeader() (async bool, sig ast.Signature) {

@@ -3,7 +3,7 @@
 Unit công cụ dev (Node/TS): `fc-format`/`fclint` v2, VS Code extension, tích hợp grammar/CST từ compiler.
 
 - **Trạng thái:** chưa bắt đầu; Track B5.
-- **Nguồn hiện tại:** `C:\Users\N0BODY\Documents\Craftland Studio\Projects\PlantsVsZombiesFCC\tools\fc-format` (tự viết, không vướng bản quyền, ~90% case đã verify, 10% edge case backlog).
+- **Nguồn hiện tại:** `${PROJECTS_ROOT}\PlantsVsZombiesFCC\tools\fc-format` (tự viết, không vướng bản quyền, ~90% case đã verify, 10% edge case backlog).
 
 ## Hướng
 

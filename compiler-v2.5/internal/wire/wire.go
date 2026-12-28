@@ -291,7 +291,14 @@ func unpackVarints(data []byte) []uint64 {
 }
 
 // EncodeMsg serialises a Msg using Schemas; unknown fields are re-emitted verbatim.
+// A nil Msg encodes as zero bytes (empty message) instead of panicking:
+// unsupported subtrees are already reported as diagnostics by emit, and
+// encoding must never crash the whole compile (baseline 2026-12-28:
+// LethalRun corpus panicked via a nil event-rule entry).
 func EncodeMsg(m *Msg, schema string) []byte {
+	if m == nil {
+		return nil
+	}
 	sch := Schemas[schema]
 	type item struct {
 		num  int

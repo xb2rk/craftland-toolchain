@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "verified": "2026-12-25",
-  "policy": "Read-only unless noted. Verify hashes before relying on a path; never guess or substitute a missing reference.",
+  "verified": "2026-12-28",
+  "policy": "Read-only unless noted. Paths use portable tokens (${LOCALAPPDATA}=os.UserCacheDir, ${APPDATA}=os.UserConfigDir, ${USERPROFILE}=os.UserHomeDir, ${PROJECTS_ROOT}=$CRAFTLAND_PROJECTS_ROOT) expanded by crafttool doctor; never commit a machine username or per-machine project root. Verify hashes before relying on a path; never guess or substitute a missing reference.",
   "references": [
     {
       "id": "studio.resources",
-      "path": "C:\\Users\\N0BODY\\AppData\\Local\\Programs\\Craftland Studio\\resources",
-      "purpose": "Installed Craftland Studio resources: patched app.asar and trusted stock backup app.real.asar.",
+      "path": "${LOCALAPPDATA}\\Programs\\Craftland Studio\\resources",
+      "purpose": "Installed Craftland Studio resources (%LOCALAPPDATA%\\Programs): patched app.asar and trusted stock backup app.real.asar.",
       "readOnly": true,
       "files": [
         {
@@ -18,7 +18,7 @@
     },
     {
       "id": "compiler.release",
-      "path": "C:\\Users\\N0BODY\\AppData\\Local\\Programs\\Craftland Studio\\resources\\LocalData\\Utilities\\UGCLanguage\\release",
+      "path": "${LOCALAPPDATA}\\Programs\\Craftland Studio\\resources\\LocalData\\Utilities\\UGCLanguage\\release",
       "purpose": "Installed OB56 toolchain: stock oracle + 48 library .fcc + mirror + meta type map.",
       "readOnly": true,
       "files": [
@@ -44,7 +44,7 @@
     },
     {
       "id": "compiler.release.1140",
-      "path": "C:\\Users\\N0BODY\\.vscode\\extensions\\craftlandstudio.ffugclanguage-1.12.0\\library\\release",
+      "path": "${USERPROFILE}\\.vscode\\extensions\\craftlandstudio.ffugclanguage-1.12.0\\library\\release",
       "purpose": "Currently pinned OB56 1.14.0 oracle used by profiles.json, golden and testenv.",
       "readOnly": true,
       "files": [
@@ -61,13 +61,13 @@
     },
     {
       "id": "project.pvz",
-      "path": "C:\\Users\\N0BODY\\Documents\\Craftland Studio\\Projects\\PlantsVsZombiesFCC",
-      "purpose": "Real project for parity/benchmark: Assets (315 .fcg) + Temp\\UGCLanguage\\editorGen.",
+      "path": "${PROJECTS_ROOT}\\PlantsVsZombiesFCC",
+      "purpose": "Real project for parity/benchmark: Assets (.fcg/.fcc) + Temp\\UGCLanguage\\editorGen + tools\\fc-format.",
       "readOnly": true
     },
     {
       "id": "project.fc-format",
-      "path": "C:\\Users\\N0BODY\\Documents\\Craftland Studio\\Projects\\PlantsVsZombiesFCC\\tools\\fc-format",
+      "path": "${PROJECTS_ROOT}\\PlantsVsZombiesFCC\\tools\\fc-format",
       "purpose": "Formatter/linter and grammar/syntax evidence (124 parser rules, NLSEMI, compiler probes).",
       "readOnly": true,
       "keyDocs": [
@@ -82,7 +82,7 @@
     },
     {
       "id": "ext.ffugclanguage",
-      "path": "C:\\Users\\N0BODY\\.vscode\\extensions\\craftlandstudio.ffugclanguage-1.12.0",
+      "path": "${USERPROFILE}\\.vscode\\extensions\\craftlandstudio.ffugclanguage-1.12.0",
       "purpose": "Craftland Studio VSCode extension: syntax/semantic language server bundle and release library.",
       "readOnly": true,
       "keyDocs": [
@@ -93,8 +93,38 @@
       ]
     },
     {
+      "id": "project.digapet",
+      "path": "${PROJECTS_ROOT}\\DigAPet",
+      "purpose": "Test/parity corpus project: Assets (.fcg/.fcc) + Temp\\UGCLanguage\\editorGen.",
+      "readOnly": true
+    },
+    {
+      "id": "project.fish-it",
+      "path": "${PROJECTS_ROOT}\\fish-it",
+      "purpose": "Test/parity corpus project: Assets (.fcg/.fcc) + Temp\\UGCLanguage\\editorGen.",
+      "readOnly": true
+    },
+    {
+      "id": "project.lethalrun",
+      "path": "${PROJECTS_ROOT}\\LethalRun",
+      "purpose": "Test/parity corpus project (smallest): Assets (.fcg/.fcc) + Temp\\UGCLanguage\\editorGen.",
+      "readOnly": true
+    },
+    {
+      "id": "project.plantsvspet",
+      "path": "${PROJECTS_ROOT}\\plantsvspet",
+      "purpose": "Test/parity corpus project: Assets (.fcg/.fcc) + Temp\\UGCLanguage\\editorGen.",
+      "readOnly": true
+    },
+    {
+      "id": "project.stealapet",
+      "path": "${PROJECTS_ROOT}\\StealAPet-2611041441-build",
+      "purpose": "Test/parity corpus project: Assets (.fcg/.fcc) + Temp\\UGCLanguage\\editorGen.",
+      "readOnly": true
+    },
+    {
       "id": "cache.root",
-      "path": "C:\\Users\\N0BODY\\AppData\\Local\\craftland-toolchain\\cache",
+      "path": "${LOCALAPPDATA}\\craftland-toolchain\\cache",
       "purpose": "Machine-local cache (FC_CACHE_DIR default). Created lazily; absent is valid. Baseline 2026-12-25: 1.8 GB / 23774 files.",
       "readOnly": false,
       "optional": true

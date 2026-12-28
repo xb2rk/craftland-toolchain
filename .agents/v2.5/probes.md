@@ -7,7 +7,8 @@ PVZ `Temp/UGCLanguage/editorGen`. Compiled with the installed
 stock binary:
 
 ```
-C:\Users\N0BODY\AppData\Local\Programs\Craftland Studio\resources\LocalData\Utilities\UGCLanguage\release\fccompile.exe
+%LOCALAPPDATA%\Programs\Craftland Studio\resources\LocalData\Utilities\UGCLanguage\release\fccompile.exe
+(`${LOCALAPPDATA}` token; see `docs/REFERENCE-INDEX.json` `compiler.release`)
 ```
 
 (cwd = probe root; `fccompile -i ./Assets`; stock 1.14.1 per

@@ -47,6 +47,20 @@ func TestCheckReferencesValidatesPathsAndHashes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Portable ${PROJECTS_ROOT} token: resolved from the environment, and
+	// skipped (not failed) when the environment is unset.
+	t.Setenv("CRAFTLAND_PROJECTS_ROOT", root)
+	tok := `{"schemaVersion":1,"references":[{"id":"proj","path":"${PROJECTS_ROOT}/ref"}]}`
+	if err := os.WriteFile(filepath.Join(root, "docs", "REFERENCE-INDEX.json"), []byte(tok), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkReferences(root, &out, &errOut); err != nil {
+		t.Fatalf("token-resolved reference rejected: %v", err)
+	}
+	t.Setenv("CRAFTLAND_PROJECTS_ROOT", "")
+	if err := checkReferences(root, &out, &errOut); err != nil {
+		t.Fatalf("unresolved token must skip, not fail: %v", err)
+	}
 	opt := `{"schemaVersion":1,"references":[{"id":"cache","path":` + string(missingJSON) + `,"optional":true}]}`
 	if err := os.MkdirAll(filepath.Join(root, "docs"), 0o755); err != nil {
 		t.Fatal(err)

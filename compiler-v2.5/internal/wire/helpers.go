@@ -23,10 +23,16 @@ func Sub(m *Msg) []any {
 }
 
 // MsgsToAny converts messages to the []any field representation.
+// Nil entries are skipped: producers return nil for unsupported subtrees
+// (already diagnosed at the emit layer), and a nil entry must never reach
+// the encoder as a typed-nil *Msg.
 func MsgsToAny(msgs []*Msg) []any {
-	out := make([]any, len(msgs))
-	for i, m := range msgs {
-		out[i] = m
+	out := make([]any, 0, len(msgs))
+	for _, m := range msgs {
+		if m == nil {
+			continue
+		}
+		out = append(out, m)
 	}
 	return out
 }

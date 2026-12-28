@@ -279,9 +279,9 @@ func (p *parser) defineComponent() ast.Decl {
 
 func (p *parser) defineFuncHeader() ast.Decl {
 	decs := p.parseDecorators()
-	async, name, sig, start := p.funcHeader()
+	async, name, sig, start, nameSpan := p.funcHeader()
 	start = p.spanFromDecorators(decs, start)
-	return &ast.FuncHeaderDecl{Async: async, Name: name, Sig: sig, Decorators: decs,
+	return &ast.FuncHeaderDecl{Async: async, Name: name, NameSpan: nameSpan, Sig: sig, Decorators: decs,
 		Span_: spanBetween(start, p.prevSpan())}
 }
 
@@ -331,7 +331,7 @@ func (p *parser) declareProp() ast.DeclareMember {
 	start := p.cur().Span
 	name := p.qualifiedIdent()
 	dt := p.domainType()
-	return &ast.DeclarePropDecl{Name: name, Type: dt, Span_: spanBetween(start, dt.Span_)}
+	return &ast.DeclarePropDecl{Name: name, NameSpan: start, Type: dt, Span_: spanBetween(start, dt.Span_)}
 }
 
 func (p *parser) declareFunc() *ast.DeclareFuncDecl {
@@ -342,9 +342,10 @@ func (p *parser) declareFunc() *ast.DeclareFuncDecl {
 		async = true
 	}
 	p.expect(lexer.KwFunc)
+	nameSpan := p.cur().Span
 	name := p.qualifiedIdent()
 	sig := p.signature()
-	return &ast.DeclareFuncDecl{Async: async, Name: name, Sig: sig,
+	return &ast.DeclareFuncDecl{Async: async, Name: name, NameSpan: nameSpan, Sig: sig,
 		Span_: spanBetween(start, p.prevSpan())}
 }
 
@@ -409,9 +410,9 @@ func (p *parser) decoratorBody() ast.Decorator {
 // --- graph members ---
 
 func (p *parser) funcDecl() ast.Decl {
-	async, name, sig, start := p.funcHeader()
+	async, name, sig, start, nameSpan := p.funcHeader()
 	body := p.codeBlock()
-	return &ast.FuncDecl{Async: async, Name: name, Sig: sig, Body: body,
+	return &ast.FuncDecl{Async: async, Name: name, NameSpan: nameSpan, Sig: sig, Body: body,
 		Span_: spanBetween(start, body.Span_)}
 }
 
@@ -420,14 +421,16 @@ func (p *parser) eventListenerDecl() ast.Decl {
 	// At most one dot (V1 eventListenHeaderDecl; stock probe
 	// 2026-12-27 rejects A.B.C with "expecting '('").
 	var segments []string
+	nameSpan := p.cur().Span
 	segments = append(segments, p.qualifiedIdent())
 	if p.at(lexer.Dot) {
 		p.advance()
+		nameSpan = p.cur().Span
 		segments = append(segments, p.qualifiedIdent())
 	}
 	params := p.eventParams()
 	body := p.codeBlock()
-	return &ast.EventListenerDecl{Segments: segments, Params: params, Body: body,
+	return &ast.EventListenerDecl{Segments: segments, NameSpan: nameSpan, Params: params, Body: body,
 		Span_: spanBetween(start, body.Span_)}
 }
 
@@ -443,7 +446,7 @@ func (p *parser) propertyDecl() ast.Decl {
 
 func (p *parser) fieldDecl() *ast.FieldDecl {
 	start := p.cur().Span
-	d := &ast.FieldDecl{Name: p.qualifiedIdent()}
+	d := &ast.FieldDecl{Name: p.qualifiedIdent(), NameSpan: start}
 	if p.at(lexer.Assign) {
 		p.advance()
 		d.Init = p.fieldValue()

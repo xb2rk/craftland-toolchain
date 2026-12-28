@@ -173,8 +173,7 @@ func cmdDoctor(root string, stdout, stderr io.Writer) int {
 		"package-lock.json",
 		"VERSION",
 		filepath.Join("docs", "REFERENCE-INDEX.json"),
-		filepath.Join(".agents", "plan", "MASTER-PLAN-V2.md"),
-		filepath.Join(".agents", "plan", "MASTER-PLAN.md"),
+		filepath.Join(".agents", "REFERENCES.md"),
 	}
 	for _, rel := range requiredFiles {
 		if _, err := os.Stat(filepath.Join(root, rel)); err != nil {

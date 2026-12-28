@@ -75,20 +75,22 @@ type Signature struct {
 // ParamWithOut is one parameterWithOutDecl (GRAMMAR §6.3). Default is a
 // basicLit expression, nil when no default was declared.
 type ParamWithOut struct {
-	Out     bool
-	Name    string
-	Type    DomainType
-	Default Expr
-	Span_   contract.Span
+	Out      bool
+	Name     string
+	NameSpan contract.Span // name token only (Span_ may start at `out`)
+	Type     DomainType
+	Default  Expr
+	Span_    contract.Span
 }
 
 func (p ParamWithOut) Span() contract.Span { return p.Span_ }
 
 // Param is one event parameterDecl (GRAMMAR §6.2): name + type only.
 type Param struct {
-	Name  string
-	Type  DomainType
-	Span_ contract.Span
+	Name     string
+	NameSpan contract.Span
+	Type     DomainType
+	Span_    contract.Span
 }
 
 func (p Param) Span() contract.Span { return p.Span_ }

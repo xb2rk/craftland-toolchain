@@ -39,10 +39,11 @@ func (*ContinueStmt) stmt()                 {}
 // VarDecl is `var Name [Domain] [= init]` (GRAMMAR §7.5). Type is nil
 // for the inference form `var Name = init`; Init may be *AnonFuncExpr.
 type VarDecl struct {
-	Name  string
-	Type  *DomainType
-	Init  Expr
-	Span_ contract.Span
+	Name     string
+	NameSpan contract.Span // name token (Span_ starts at `var`)
+	Type     *DomainType
+	Init     Expr
+	Span_    contract.Span
 }
 
 // VarDeclStmt wraps a VarDecl as a statement.
@@ -164,20 +165,23 @@ func (*WhileStmt) stmt()                 {}
 
 // RangeClause is `Key, Value in Expr` (GRAMMAR §7.8).
 type RangeClause struct {
-	Key   string
-	Value string
-	Expr  Expr
-	Span_ contract.Span
+	Key      string
+	KeySpan  contract.Span
+	Value    string
+	ValSpan  contract.Span
+	Expr     Expr
+	Span_    contract.Span
 }
 
 // ForClause is `Var = Start, End [, Step]` (GRAMMAR §7.8 forClause).
-// Step is nil when omitted.
+// Step is nil when omitted. VarSpan is the iterator name token.
 type ForClause struct {
-	Var   string
-	Start Expr
-	End   Expr
-	Step  Expr
-	Span_ contract.Span
+	Var     string
+	VarSpan contract.Span
+	Start   Expr
+	End     Expr
+	Step    Expr
+	Span_   contract.Span
 }
 
 // ForStmt is one for statement; exactly one of Range/Clause is set.

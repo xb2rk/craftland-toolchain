@@ -8,14 +8,22 @@ no bracketed code and are listed separately with status needs-probe.
 """
 import hashlib
 import json
+import os
 import pathlib
 import re
 import sys
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
-EXE = pathlib.Path(r"C:\Users\N0BODY\.vscode\extensions\craftlandstudio.ffugclanguage-1.12.0\library\release\fccompile.exe")
+_HOME = pathlib.Path.home()
+EXE = pathlib.Path(os.environ.get(
+    "FC_1140_EXE",
+    _HOME / ".vscode" / "extensions" / "craftlandstudio.ffugclanguage-1.12.0"
+    / "library" / "release" / "fccompile.exe"))
 TOOLCHAIN = EXE.parent
-EDITOR = pathlib.Path(r"C:\Users\N0BODY\Documents\Craftland Studio\Projects\PlantsVsZombiesFCC\Temp\UGCLanguage\editorGen")
+EDITOR = pathlib.Path(os.environ.get(
+    "FC_EDITOR_ROOT",
+    pathlib.Path(os.environ["CRAFTLAND_PROJECTS_ROOT"]) / "PlantsVsZombiesFCC"
+    / "Temp" / "UGCLanguage" / "editorGen"))
 OUT = pathlib.Path(__file__).resolve().parent / "catalog.json"
 
 # Codes already exercised by a pinned fixture (lab/stock-oracle 18 + V1 parity tables).

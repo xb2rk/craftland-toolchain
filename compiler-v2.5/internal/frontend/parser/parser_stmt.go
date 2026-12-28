@@ -110,7 +110,8 @@ func (p *parser) localVarStmt() ast.Stmt {
 
 func (p *parser) localVarDecl() *ast.VarDecl {
 	start := p.expect(lexer.KwVar).Span
-	d := &ast.VarDecl{Name: p.qualifiedIdent()}
+	nameSpan := p.cur().Span
+	d := &ast.VarDecl{Name: p.qualifiedIdent(), NameSpan: nameSpan}
 	if p.at(lexer.Assign) {
 		p.advance()
 		d.Init = p.assignRHS()
@@ -319,17 +320,18 @@ func (p *parser) forExpression() *forHead {
 	q1 := p.qualifiedIdent()
 	if p.at(lexer.Comma) {
 		p.advance()
+		valSpan := p.cur().Span
 		q2 := p.qualifiedIdent()
 		p.expect(lexer.KwIn)
 		expr := p.parseExprRetry(followLCurlyRParen)
-		return &forHead{rng: &ast.RangeClause{Key: q1, Value: q2, Expr: expr,
+		return &forHead{rng: &ast.RangeClause{Key: q1, KeySpan: start, Value: q2, ValSpan: valSpan, Expr: expr,
 			Span_: spanBetween(start, expr.Span())}}
 	}
 	p.expect(lexer.Assign)
 	e1 := p.parseExprRetry(followComma)
 	p.expect(lexer.Comma)
 	e2 := p.parseExprRetry(followCommaLCurly)
-	cl := &ast.ForClause{Var: q1, Start: e1, End: e2}
+	cl := &ast.ForClause{Var: q1, VarSpan: start, Start: e1, End: e2}
 	end := e2.Span()
 	if p.at(lexer.Comma) {
 		p.advance()

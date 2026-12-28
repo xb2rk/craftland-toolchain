@@ -1,6 +1,13 @@
 # P7 Wire/Emit/Assembly Inventory (v2.5)
 
 Mục tiêu: làm P7 “một thể” theo inventory có evidence, không vá diff-check mò.
+
+> **2026-12-28:** Audit V1-first chi tiết (mọi shape có `file:line`) nằm ở
+> [`P7-AUDIT.md`](P7-AUDIT.md) và **thắng** file này khi mâu thuẫn — đặc biệt:
+> Return luôn có đúng 1 param (void = empty VarValue, không f9); If params =
+> cond của từng arm (else = literal `true`); operators f9 theo kiểu kết quả;
+> storage-ID là decision list 9 bước. Các khẳng định cũ ở §§5–8 dưới đây chỉ
+> còn giá trị lịch sử.
 Nguồn authority/evidence:
 - V1 behavior/reference: `archived/compiler-v1/internal/bind/*`, `archived/compiler-v1/internal/emit/*`, `archived/compiler-v1/internal/compwire/*`, `archived/compiler-v1/internal/compiler/*`
 - V2 kiến trúc tham khảo: `archived/compiler-v2/wire/*`, `archived/compiler-v2/dialect/*`, `archived/compiler-v2/emit/*`, `archived/compiler-v2/assembly/*`, `archived/compiler-v2/validate/*`
@@ -88,9 +95,11 @@ Sentinels:
 - `f10` (`FuncCallerFieldUseUpvalue`): có khi có out param.
 
 ### FuncDefParam
-- `f1` (`FuncDefParamFieldType`): type ID (out param dùng PinString).
-- `f2` (`FuncDefParamFieldIsUpvalue`): out param = 1.
+- `f1` (`FuncDefParamFieldIsUpvalue`): out param = 1.
+- `f2` (`FuncDefParamFieldType`): type ID (out param dùng PinString).
 - `f3` (`FuncDefParamFieldOutType`): type ID thật.
+- (Corrected 2026-12-28: schema/V1 `compwire` agree on 1/2/3 above; the
+  previous f1/f2 order in this doc was swapped.)
 
 ### Rule (event listener)
 - `f1`: event type ID.

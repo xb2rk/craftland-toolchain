@@ -16,9 +16,11 @@ func (*GraphDecl) node()                 {}
 func (*GraphDecl) decl()                 {}
 
 // FieldDecl is `name [type] [= value]` (GRAMMAR §5, tuple/component fields).
-// Type is nil for the `name = value` form.
+// Type is nil for the `name = value` form. NameSpan is the field-name token
+// (Span_ may start earlier at a decorator, P7 wire pos needs the name token).
 type FieldDecl struct {
 	Name       string
+	NameSpan   contract.Span
 	Type       *DomainType
 	Init       Expr
 	Decorators []Decorator
@@ -30,9 +32,11 @@ func (*FieldDecl) node()                 {}
 func (*FieldDecl) decl()                 {}
 
 // FuncDecl is a func definition with a body (GRAMMAR §4.7).
+// NameSpan is the func-name token (Span_ starts at async/func).
 type FuncDecl struct {
 	Async      bool
 	Name       string
+	NameSpan   contract.Span
 	Sig        Signature
 	Body       *BlockStmt
 	Decorators []Decorator
@@ -44,9 +48,11 @@ func (*FuncDecl) node()                 {}
 func (*FuncDecl) decl()                 {}
 
 // EventListenerDecl is `event [seg.]Name(params) { ... }` in a graph body
-// (GRAMMAR §4.8). Segments preserves the full dotted chain.
+// (GRAMMAR §4.8). Segments preserves the full dotted chain. NameSpan is the
+// last segment's name token.
 type EventListenerDecl struct {
 	Segments []string
+	NameSpan contract.Span
 	Params   []Param
 	Body     *BlockStmt
 	Span_    contract.Span
@@ -154,6 +160,7 @@ func (*ComponentDecl) decl()                 {}
 type FuncHeaderDecl struct {
 	Async      bool
 	Name       string
+	NameSpan   contract.Span
 	Sig        Signature
 	Decorators []Decorator
 	Span_      contract.Span
@@ -183,9 +190,10 @@ type DeclareMember interface {
 
 // DeclarePropDecl is `Name DomainType` inside declare graph.
 type DeclarePropDecl struct {
-	Name  string
-	Type  DomainType
-	Span_ contract.Span
+	Name     string
+	NameSpan contract.Span
+	Type     DomainType
+	Span_    contract.Span
 }
 
 func (d *DeclarePropDecl) Span() contract.Span { return d.Span_ }
@@ -194,10 +202,11 @@ func (*DeclarePropDecl) declareMember()        {}
 
 // DeclareFuncDecl is `[async] func Name signature` inside declare graph.
 type DeclareFuncDecl struct {
-	Async bool
-	Name  string
-	Sig   Signature
-	Span_ contract.Span
+	Async    bool
+	Name     string
+	NameSpan contract.Span
+	Sig      Signature
+	Span_    contract.Span
 }
 
 func (d *DeclareFuncDecl) Span() contract.Span { return d.Span_ }

@@ -52,6 +52,11 @@ func Lower(res *sema.CheckResult, files []source.File) Result {
 
 func (b *builder) lowerGraph(g *ast.GraphDecl) *ir.Graph {
 	out := &ir.Graph{Name: g.Name, Static: g.Static}
+	for _, d := range g.Decorators {
+		if d.Kind == ast.DecoratorCustom && d.Name == "platform_client" {
+			out.PlatformClient = true
+		}
+	}
 	for _, d := range g.Body {
 		switch v := d.(type) {
 		case *ast.FieldDecl:
@@ -68,9 +73,13 @@ func (b *builder) lowerGraph(g *ast.GraphDecl) *ir.Graph {
 }
 
 func (b *builder) lowerField(f *ast.FieldDecl) ir.VarDecl {
-	v := ir.VarDecl{Name: f.Name}
+	v := ir.VarDecl{Name: f.Name, NameSpan: f.NameSpan}
 	if f.Type != nil {
 		v.Type = lowerDomainType(*f.Type)
+	} else if f.Init != nil {
+		// Inferred field type comes from the sema-resolved init type
+		// (storage f3 needs it even though the source omits the type).
+		v.Type = b.exprType(f.Init)
 	}
 	if f.Init != nil {
 		ex := b.lowerExpr(f.Init)
@@ -80,7 +89,7 @@ func (b *builder) lowerField(f *ast.FieldDecl) ir.VarDecl {
 }
 
 func (b *builder) lowerFunc(f *ast.FuncDecl) ir.Func {
-	fn := ir.Func{Name: f.Name, Async: f.Async, Span: f.Span_}
+	fn := ir.Func{Name: f.Name, NameSpan: f.NameSpan, Async: f.Async, Span: f.Span_}
 	fn.Params = lowerSigParams(f.Sig.Params)
 	if f.Sig.Result != nil {
 		t := lowerDomainType(*f.Sig.Result)
@@ -93,7 +102,7 @@ func (b *builder) lowerFunc(f *ast.FuncDecl) ir.Func {
 }
 
 func (b *builder) lowerEvent(e *ast.EventListenerDecl) ir.EventListener {
-	ev := ir.EventListener{Segments: append([]string{}, e.Segments...)}
+	ev := ir.EventListener{Segments: append([]string{}, e.Segments...), NameSpan: e.NameSpan}
 	ev.Params = lowerEventParams(e.Params)
 	if e.Body != nil {
 		ev.Body = b.lowerBlock(e.Body)
@@ -104,7 +113,7 @@ func (b *builder) lowerEvent(e *ast.EventListenerDecl) ir.EventListener {
 func lowerSigParams(params []ast.ParamWithOut) []ir.Param {
 	out := make([]ir.Param, 0, len(params))
 	for _, p := range params {
-		out = append(out, ir.Param{Name: p.Name, Type: lowerDomainType(p.Type), Out: p.Out})
+		out = append(out, ir.Param{Name: p.Name, NameSpan: p.NameSpan, Type: lowerDomainType(p.Type), Out: p.Out})
 	}
 	return out
 }
@@ -112,7 +121,7 @@ func lowerSigParams(params []ast.ParamWithOut) []ir.Param {
 func lowerEventParams(params []ast.Param) []ir.Param {
 	out := make([]ir.Param, 0, len(params))
 	for _, p := range params {
-		out = append(out, ir.Param{Name: p.Name, Type: lowerDomainType(p.Type)})
+		out = append(out, ir.Param{Name: p.Name, NameSpan: p.NameSpan, Type: lowerDomainType(p.Type)})
 	}
 	return out
 }
@@ -162,7 +171,7 @@ func (b *builder) lowerStmt(s ast.Stmt) ir.Stmt {
 		ex := b.lowerExpr(v.Expr)
 		return ir.Stmt{Kind: ir.StmtExpr, Span: v.Span_, Expr: &ex}
 	case *ast.CallStmt:
-		ce := b.lowerCallParts(v, v.Callee, v.Args)
+		ce := b.lowerCallParts(v, v.Callee, v.Args, lowerCallMode(v.Kind))
 		return ir.Stmt{Kind: ir.StmtCall, Span: v.Span_, Call: &ce}
 	case *ast.BreakStmt:
 		return ir.Stmt{Kind: ir.StmtBreak, Span: v.Span_}
@@ -175,9 +184,12 @@ func (b *builder) lowerStmt(s ast.Stmt) ir.Stmt {
 }
 
 func (b *builder) lowerVarDeclStmt(s *ast.VarDeclStmt) ir.Stmt {
-	decl := ir.VarDecl{Name: s.Decl.Name}
+	decl := ir.VarDecl{Name: s.Decl.Name, NameSpan: s.Decl.NameSpan}
 	if s.Decl.Type != nil {
 		decl.Type = lowerDomainType(*s.Decl.Type)
+	} else if s.Decl.Init != nil {
+		// Inferred local type (DefLocalVar storage operand needs it).
+		decl.Type = b.exprType(s.Decl.Init)
 	}
 	if s.Decl.Init != nil {
 		ex := b.lowerExpr(s.Decl.Init)
@@ -208,10 +220,10 @@ func (b *builder) lowerElse(s ast.Stmt) []ir.Stmt {
 func (b *builder) lowerFor(s *ast.ForStmt) ir.Stmt {
 	out := &ir.ForStmt{Body: b.lowerBlock(s.Body)}
 	if s.Range != nil {
-		out.Range = &ir.RangeFor{Key: s.Range.Key, Value: s.Range.Value, Expr: b.lowerExpr(s.Range.Expr)}
+		out.Range = &ir.RangeFor{Key: s.Range.Key, KeySpan: s.Range.KeySpan, Value: s.Range.Value, ValSpan: s.Range.ValSpan, Expr: b.lowerExpr(s.Range.Expr)}
 	}
 	if s.Clause != nil {
-		cl := &ir.NumericFor{Var: s.Clause.Var, Start: b.lowerExpr(s.Clause.Start), End: b.lowerExpr(s.Clause.End)}
+		cl := &ir.NumericFor{Var: s.Clause.Var, VarSpan: s.Clause.VarSpan, Start: b.lowerExpr(s.Clause.Start), End: b.lowerExpr(s.Clause.End)}
 		if s.Clause.Step != nil {
 			st := b.lowerExpr(s.Clause.Step)
 			cl.Step = &st
@@ -269,13 +281,28 @@ func (b *builder) lowerExpr(e ast.Expr) ir.Expr {
 		out.Entity = &ir.EntityRefExpr{Global: v.Global}
 	case *ast.MemberExpr:
 		out.Kind = ir.ExprMember
-		out.Member = &ir.MemberExpr{Object: b.lowerExpr(v.Object), Name: v.Name}
+		out.Member = &ir.MemberExpr{Object: b.lowerExpr(v.Object), Name: v.Name, NameSpan: v.NameSpan, DotSpan: v.DotSpan}
+		if b.res != nil && b.res.MemberFacts != nil {
+			if f, ok := b.res.MemberFacts[v]; ok {
+				out.Member.Fact = &ir.MemberFact{
+					Kind:        ir.MemberFactKind(f.Kind),
+					EnumType:    f.EnumType,
+					EnumText:    f.EnumText,
+					EnumString:  f.EnumString,
+					EnumBoxed:   f.EnumBoxed,
+					Component:   f.Component,
+					Graph:       f.Graph,
+					GraphModule: f.GraphModule,
+					FieldSpan:   f.FieldSpan,
+				}
+			}
+		}
 	case *ast.IndexExpr:
 		out.Kind = ir.ExprIndex
 		out.Index = &ir.IndexExpr{Object: b.lowerExpr(v.Object), Index: b.lowerExpr(v.Index)}
 	case *ast.CallExpr:
 		out.Kind = ir.ExprCall
-		c := b.lowerCallParts(v, v.Callee, v.Args)
+		c := b.lowerCallParts(v, v.Callee, v.Args, ir.CallPlain)
 		out.Call = &c
 	case *ast.UnaryExpr:
 		out.Kind = ir.ExprUnary
@@ -338,7 +365,7 @@ func (b *builder) lowerExpr(e ast.Expr) ir.Expr {
 		out.Inner = &inner
 	case *ast.OutVarArgExpr:
 		out.Kind = ir.ExprOutVar
-		out.OutVar = &ir.OutVarExpr{Name: v.Name}
+		out.OutVar = &ir.OutVarExpr{Name: v.Name, NameSpan: v.NameSpan}
 	case *ast.GenericPostfixExpr:
 		out.Kind = ir.ExprGenericPostfix
 		gp := &ir.GenericPostfixExpr{Object: b.lowerExpr(v.Object)}
@@ -349,6 +376,14 @@ func (b *builder) lowerExpr(e ast.Expr) ir.Expr {
 	case *ast.IdentLiteralExpr:
 		out.Kind = ir.ExprIdentLiteral
 		out.IdentLit = &ir.IdentLiteralExpr{Type: lowerDomainType(v.Type), Name: v.Name}
+		if b.res != nil && b.res.MemberFacts != nil {
+			if f, ok := b.res.MemberFacts[v]; ok && f.Kind == sema.MemberFactEnum {
+				out.IdentLit.Value = f.EnumText
+				out.IdentLit.IsString = f.EnumString
+				out.IdentLit.Boxed = f.EnumBoxed
+				out.IdentLit.HasValue = true
+			}
+		}
 	case *ast.LocStringLitExpr:
 		out.Kind = ir.ExprLocString
 		ls := &ir.LocStringExpr{Text: b.lowerExpr(v.Text)}
@@ -368,18 +403,35 @@ func (b *builder) lowerExpr(e ast.Expr) ir.Expr {
 	return out
 }
 
-func (b *builder) lowerCallParts(node ast.Node, callee ast.Expr, args []ast.Expr) ir.CallExpr {
-	ce := ir.CallExpr{Callee: b.lowerExpr(callee)}
+func (b *builder) lowerCallParts(node ast.Node, callee ast.Expr, args []ast.Expr, mode ir.CallMode) ir.CallExpr {
+	ce := ir.CallExpr{Callee: b.lowerExpr(callee), Mode: mode}
 	for _, a := range args {
 		ce.Args = append(ce.Args, b.lowerExpr(a))
 	}
 	if b.res != nil && b.res.Calls != nil {
-		if fact, ok := b.res.Calls[node]; ok && fact.HasTarget {
-			ce.HasTarget = true
-			ce.Target = ir.SymbolID{Module: fact.Target.Module, Owner: fact.Target.Owner, Name: fact.Target.Name, Kind: uint8(fact.Target.Kind), Tier: uint8(fact.Target.Tier)}
+		if fact, ok := b.res.Calls[node]; ok {
+			if fact.HasTarget {
+				ce.HasTarget = true
+				ce.Target = ir.SymbolID{Module: fact.Target.Module, Owner: fact.Target.Owner, Name: fact.Target.Name, Kind: uint8(fact.Target.Kind), Tier: uint8(fact.Target.Tier)}
+			}
+			if fact.Sig != nil && fact.Sig.Result != nil {
+				rt := lowerDomainType(*fact.Sig.Result)
+				ce.Result = &rt
+			}
 		}
 	}
 	return ce
+}
+
+func lowerCallMode(k ast.CallKind) ir.CallMode {
+	switch k {
+	case ast.CallStart:
+		return ir.CallStart
+	case ast.CallWait:
+		return ir.CallWait
+	default:
+		return ir.CallPlain
+	}
 }
 
 func (b *builder) exprType(e ast.Expr) ir.TypeRef {

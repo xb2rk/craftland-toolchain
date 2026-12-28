@@ -12,7 +12,7 @@ import (
 	"craftland/compiler-v2.5/internal/wire"
 )
 
-const testMirror = `{"FileSpaces":[{"Path":"StdLibrary.fcc","Symbol":{"Components":[{"ID":0,"Name":"object","Props":null},{"ID":2,"Name":"bool","Props":null},{"ID":3,"Name":"int","Props":null},{"ID":4,"Name":"float","Props":null},{"ID":5,"Name":"string","Props":null}],"APIs":[]}}]}`
+const testMirror = `{"FileSpaces":[{"Path":"StdLibrary.fcc","Symbol":{"Components":[{"ID":0,"Name":"object","Props":null},{"ID":2,"Name":"bool","Props":null},{"ID":3,"Name":"int","Props":null},{"ID":4,"Name":"float","Props":null},{"ID":5,"Name":"string","Props":null},{"ID":6,"Name":"Vector3","Props":null},{"ID":159,"Name":"Vector2","Props":null}],"APIs":[{"ID":42,"Name":"NativePrint"}]}},{"Path":"Math.fcc","Symbol":{"Components":[],"APIs":[{"ID":100,"Name":"GetX"},{"ID":101,"Name":"GetY"},{"ID":102,"Name":"GetZ"},{"ID":103,"Name":"SetX"},{"ID":104,"Name":"SetY"},{"ID":105,"Name":"SetZ"},{"ID":106,"Name":"NewVector3"},{"ID":107,"Name":"NewVector2"},{"ID":110,"Name":"Vector2GetX"},{"ID":111,"Name":"Vector2GetY"}]}}]}`
 
 func testGen(t *testing.T) *toolchain.Generation {
 	t.Helper()
@@ -39,6 +39,468 @@ func TestEmitBasicGraph(t *testing.T) {
 	if wire.MsgStr(g, wire.GraphFieldName) != "Main" { t.Fatalf("name=%q", wire.MsgStr(g, wire.GraphFieldName)) }
 	vars := wire.MsgList(g, wire.GraphFieldVariables)
 	if len(vars) != 1 || wire.MsgStr(vars[0], wire.VarDefFieldName) != "n" { t.Fatalf("vars=%v", vars) }
+}
+
+// P7-A: positions must be the real name-token positions, never fabricated
+// (":0:0" for fields, func-col+index for params). Declare value must follow
+// the [platform_client] decorator (V1 graphDeclareValue).
+func TestEmitRealPositionsAndPlatform(t *testing.T) {
+	gen := testGen(t)
+	src := "[platform_client]\ngraph Main {\n  n int = 1\n  func F(x int) int {\n    return x\n  }\n}\n"
+	files := []source.File{srcFile(1, "main.fcg", src)}
+	res := sema.CheckWithResult(gen, files)
+	if len(res.Diagnostics) != 0 {
+		t.Fatalf("sema: %+v", res.Diagnostics)
+	}
+	lr := lower.Lower(res, files)
+	er := Emit(lr.Program, gen)
+	if len(er.Diagnostics) != 0 {
+		t.Fatalf("emit: %+v", er.Diagnostics)
+	}
+	g := er.Graphs[0]
+	// [platform_client] graph: declare = 12 (no +8, not static).
+	if v, ok := wire.MsgVar(g, 6); !ok || v != 12 {
+		t.Fatalf("declare=%d ok=%v, want 12", v, ok)
+	}
+	vars := wire.MsgList(g, wire.GraphFieldVariables)
+	if len(vars) != 1 {
+		t.Fatalf("vars=%d", len(vars))
+	}
+	// Field `n` name token: line 3, col 3.
+	if pos := wire.MsgStr(vars[0], wire.VarDefFieldID); pos != "./Assets/main.fcg:3:3" {
+		t.Fatalf("vardef pos=%q, want ./Assets/main.fcg:3:3", pos)
+	}
+	fns := wire.MsgList(g, wire.GraphFieldFunctions)
+	if len(fns) != 1 {
+		t.Fatalf("fns=%d", len(fns))
+	}
+	// Func name token `F`: line 4, col 8 ("  func F(").
+	if pos := wire.MsgStr(fns[0], wire.FuncCallerFieldID); pos != "./Assets/main.fcg:4:8" {
+		t.Fatalf("func pos=%q, want ./Assets/main.fcg:4:8", pos)
+	}
+	// Param positions list (f4 = ListVal of position strings): `x` at 4:10.
+	params := wire.MsgFirst(fns[0], wire.FuncCallerFieldParams)
+	if params == nil {
+		t.Fatal("missing params ListVal")
+	}
+	items := wire.MsgList(params, wire.VarValueFieldListValue)
+	if len(items) != 1 || wire.MsgStr(items[0], wire.VarValueFieldStringValue) != "./Assets/main.fcg:4:10" {
+		t.Fatalf("param pos items=%+v", items)
+	}
+	// int result type from mirror (testMirror int id=3): f9 must be 3, not 0.
+	if v, ok := wire.MsgVar(fns[0], wire.FuncCallerFieldReturnType); !ok || v != 3 {
+		t.Fatalf("return type=%d ok=%v, want 3", v, ok)
+	}
+}
+
+// P7-B: builtin (mirror API id), local call, compound-assign modes and
+// void-return shape follow the V1 audit (P7-AUDIT.md §§1-2).
+func TestEmitCallsAndCompound(t *testing.T) {
+	gen := testGen(t)
+	src := "import \"StdLibrary.fcc\" as StdLibrary\n" +
+		"graph Main {\n" +
+		"  func G(n int) int {\n" +
+		"    var y int = n + 1\n" +
+		"    y += 2\n" +
+		"    y++\n" +
+		"    StdLibrary.NativePrint(\"hi\")\n" +
+		"    return Helper(y)\n" +
+		"  }\n" +
+		"  func Helper(x int) int {\n" +
+		"    return x * 2\n" +
+		"  }\n" +
+		"}\n"
+	files := []source.File{srcFile(1, "main.fcg", src)}
+	res := sema.CheckWithResult(gen, files)
+	if len(res.Diagnostics) != 0 {
+		t.Fatalf("sema: %+v", res.Diagnostics)
+	}
+	lr := lower.Lower(res, files)
+	er := Emit(lr.Program, gen)
+	if len(er.Diagnostics) != 0 {
+		t.Fatalf("emit: %+v", er.Diagnostics)
+	}
+	g := er.Graphs[0]
+	fns := wire.MsgList(g, wire.GraphFieldFunctions)
+	if len(fns) != 2 {
+		t.Fatalf("fns=%d", len(fns))
+	}
+	body := wire.MsgList(fns[0], wire.FuncCallerFieldSubCallerData)
+	byName := map[string]*wire.Msg{}
+	var sets []*wire.Msg
+	for _, s := range body {
+		byName[wire.MsgStr(s, wire.FuncCallerFieldName)] = s
+		if wire.MsgStr(s, wire.FuncCallerFieldName) == "Invoke SetLocalVarByIndex" {
+			sets = append(sets, s)
+		}
+	}
+	// y += 2 and y++ both lower to SetLocalVarByIndex with mode 1 (+).
+	if len(sets) != 2 {
+		t.Fatalf("setlocal count=%d body=%d", len(sets), len(body))
+	}
+	for _, s := range sets {
+		params := wire.MsgList(s, wire.FuncCallerFieldParams)
+		mode, ok := wire.MsgVar(params[2], wire.VarValueFieldIntValue)
+		if !ok || mode != 1 {
+			t.Fatalf("compound mode=%d ok=%v, want 1", mode, ok)
+		}
+	}
+	// Builtin call: type is the mirror API id, f1 is the qualifier pos.
+	np, ok := byName["Invoke NativePrint"]
+	if !ok {
+		t.Fatalf("NativePrint caller missing: %v", byName)
+	}
+	if typ, _ := wire.MsgVar(np, wire.FuncCallerFieldType); typ != 42 {
+		t.Fatalf("NativePrint type=%d, want 42", typ)
+	}
+	if pos := wire.MsgStr(np, wire.FuncCallerFieldID); pos != "./Assets/main.fcg:7:5" {
+		t.Fatalf("NativePrint f1=%q, want qualifier pos ./Assets/main.fcg:7:5", pos)
+	}
+	// Return of local call: FuncVal(Invoke Helper, 1014) with decl pos param.
+	ret := byName["Invoke ProcessCtlReturn"]
+	retParams := wire.MsgList(ret, wire.FuncCallerFieldParams)
+	if len(retParams) != 1 {
+		t.Fatalf("return params=%d, want 1", len(retParams))
+	}
+	helper := wire.MsgFirst(retParams[0], wire.VarValueFieldFuncValue)
+	if helper == nil {
+		t.Fatal("return value is not a FuncVal call")
+	}
+	if wire.MsgStr(helper, wire.FuncCallerFieldName) != "Invoke Helper" {
+		t.Fatalf("helper name=%q", wire.MsgStr(helper, wire.FuncCallerFieldName))
+	}
+	if typ, _ := wire.MsgVar(helper, wire.FuncCallerFieldType); typ != 1014 {
+		t.Fatalf("helper type=%d, want 1014", typ)
+	}
+	hparams := wire.MsgList(helper, wire.FuncCallerFieldParams)
+	if len(hparams) != 2 || wire.MsgStr(hparams[0], wire.VarValueFieldStringValue) != "./Assets/main.fcg:10:8" {
+		t.Fatalf("helper params=%+v, want decl pos ./Assets/main.fcg:10:8 first", hparams)
+	}
+	// Helper result type int (mirror id 3) on f9.
+	if v, ok := wire.MsgVar(helper, wire.FuncCallerFieldReturnType); !ok || v != 3 {
+		t.Fatalf("helper f9=%d ok=%v, want 3", v, ok)
+	}
+}
+
+// P7-B: void return always has exactly one (empty) param and no f9;
+// numeric for infers step +1 from literal bounds; if/else emits one
+// condition param per arm with literal-true for the else arm.
+func TestEmitReturnForIfShapes(t *testing.T) {
+	gen := testGen(t)
+	src := "graph Main {\n" +
+		"  func V() {\n" +
+		"    return\n" +
+		"  }\n" +
+		"  func L() {\n" +
+		"    for i = 0, 10 {\n" +
+		"    }\n" +
+		"  }\n" +
+		"  func M(b bool) int {\n" +
+		"    if b {\n" +
+		"      return 1\n" +
+		"    } else {\n" +
+		"      return 2\n" +
+		"    }\n" +
+		"  }\n" +
+		"}\n"
+	files := []source.File{srcFile(1, "main.fcg", src)}
+	res := sema.CheckWithResult(gen, files)
+	if len(res.Diagnostics) != 0 {
+		t.Fatalf("sema: %+v", res.Diagnostics)
+	}
+	lr := lower.Lower(res, files)
+	er := Emit(lr.Program, gen)
+	g := er.Graphs[0]
+	fns := wire.MsgList(g, wire.GraphFieldFunctions)
+	find := func(name string) *wire.Msg {
+		for _, f := range fns {
+			if wire.MsgStr(f, wire.FuncCallerFieldName) == name {
+				return f
+			}
+		}
+		return nil
+	}
+	// Void return.
+	vBody := wire.MsgList(find("V"), wire.FuncCallerFieldSubCallerData)
+	if len(vBody) != 1 || wire.MsgStr(vBody[0], wire.FuncCallerFieldName) != "Invoke ProcessCtlReturn" {
+		t.Fatalf("V body=%+v", vBody)
+	}
+	rp := wire.MsgList(vBody[0], wire.FuncCallerFieldParams)
+	if len(rp) != 1 || len(rp[0].V) != 0 {
+		t.Fatalf("void return params=%+v, want one empty VarValue", rp)
+	}
+	if _, has := wire.MsgVar(vBody[0], wire.FuncCallerFieldReturnType); has {
+		t.Fatal("void return must not carry f9")
+	}
+	// Numeric for: [iterPos, start, end, step=1], flat body subs.
+	lBody := wire.MsgList(find("L"), wire.FuncCallerFieldSubCallerData)
+	if len(lBody) != 1 || wire.MsgStr(lBody[0], wire.FuncCallerFieldName) != "Invoke ProcessCtlForIndex" {
+		t.Fatalf("L body=%+v", lBody)
+	}
+	lp := wire.MsgList(lBody[0], wire.FuncCallerFieldParams)
+	if len(lp) != 4 {
+		t.Fatalf("for params=%d, want 4", len(lp))
+	}
+	if step, _ := wire.MsgVar(lp[3], wire.VarValueFieldIntValue); step != 1 {
+		t.Fatalf("inferred step=%d, want 1", step)
+	}
+	// If/else: two condition params (second is literal true), two CodeBlocks.
+	mBody := wire.MsgList(find("M"), wire.FuncCallerFieldSubCallerData)
+	if len(mBody) != 1 || wire.MsgStr(mBody[0], wire.FuncCallerFieldName) != "Invoke ProcessCtlIf" {
+		t.Fatalf("M body=%+v", mBody)
+	}
+	ip := wire.MsgList(mBody[0], wire.FuncCallerFieldParams)
+	if len(ip) != 2 {
+		t.Fatalf("if params=%d, want 2 (cond + else-true)", len(ip))
+	}
+	if bv, _ := wire.MsgVar(ip[1], 4); bv != 1 {
+		t.Fatalf("else cond bool=%d, want literal true (1)", bv)
+	}
+	subs := wire.MsgList(mBody[0], wire.FuncCallerFieldSubCallerData)
+	if len(subs) != 2 {
+		t.Fatalf("if subs=%d, want 2 CodeBlocks", len(subs))
+	}
+}
+
+// Vector axis reads on typed values lower through the Math.fcc
+// intrinsic getters (V1 vector_expr.go).
+func TestEmitVectorAxisRead(t *testing.T) {
+	gen := testGen(t)
+	src := "graph Main {\n" +
+		"  p Vector3\n" +
+		"  func F() float {\n" +
+		"    var home Vector3 = p\n" +
+		"    return home.Y + p.X\n" +
+		"  }\n" +
+		"}\n"
+	files := []source.File{srcFile(1, "main.fcg", src)}
+	res := sema.CheckWithResult(gen, files)
+	if len(res.Diagnostics) != 0 {
+		t.Fatalf("sema: %+v", res.Diagnostics)
+	}
+	lr := lower.Lower(res, files)
+	er := Emit(lr.Program, gen)
+	if len(er.Diagnostics) != 0 {
+		t.Fatalf("emit: %+v", er.Diagnostics)
+	}
+	g := er.Graphs[0]
+	fns := wire.MsgList(g, wire.GraphFieldFunctions)
+	body := wire.MsgList(fns[0], wire.FuncCallerFieldSubCallerData)
+	ret := body[len(body)-1]
+	rp := wire.MsgList(ret, wire.FuncCallerFieldParams)
+	arith := wire.MsgFirst(rp[0], wire.VarValueFieldFuncValue)
+	if arith == nil {
+		t.Fatal("return is not an arithmetic FuncVal")
+	}
+	params := wire.MsgList(arith, wire.FuncCallerFieldParams)
+	// Params are [left, selector, right]; both sides are axis getters.
+	for i, want := range map[int]string{0: "Invoke GetY", 2: "Invoke GetX"} {
+		getter := wire.MsgFirst(params[i], wire.VarValueFieldFuncValue)
+		if getter == nil || wire.MsgStr(getter, wire.FuncCallerFieldName) != want {
+			t.Fatalf("operand %d getter=%+v, want %s", i, getter, want)
+		}
+	}
+}
+
+func TestEmitVectorAxisParam(t *testing.T) {
+	gen := testGen(t)
+	src := "graph Main {\n" +
+		"  func F(at Vector3) float {\n" +
+		"    var v Vector3 = Vector3{at.X, at.Y, at.Z}\n" +
+		"    return v.Y\n" +
+		"  }\n" +
+		"}\n"
+	files := []source.File{srcFile(1, "main.fcg", src)}
+	res := sema.CheckWithResult(gen, files)
+	if len(res.Diagnostics) != 0 {
+		t.Fatalf("sema: %+v", res.Diagnostics)
+	}
+	lr := lower.Lower(res, files)
+	er := Emit(lr.Program, gen)
+	if len(er.Diagnostics) != 0 {
+		t.Fatalf("emit: %+v", er.Diagnostics)
+	}
+}
+
+// Funcpoint values: a static graph's named func used as a value lowers
+// to {ListValue:[emptyRecv, graphID, slot], IsFuncPoint=1}; calling a
+// funcpoint field is an indirect invoke (55).
+func TestEmitFuncPointValue(t *testing.T) {
+	gen := testGen(t)
+	src := "static graph Main {\n" +
+		"  cb func (x int) int = nil\n" +
+		"  func A(x int) int { return x }\n" +
+		"  func B(x int) int { return x + 1 }\n" +
+		"  func Use() int {\n" +
+		"    cb = B\n" +
+		"    return cb(3)\n" +
+		"  }\n" +
+		"}\n"
+	files := []source.File{srcFile(1, "main.fcg", src)}
+	res := sema.CheckWithResult(gen, files)
+	if len(res.Diagnostics) != 0 {
+		t.Fatalf("sema: %+v", res.Diagnostics)
+	}
+	lr := lower.Lower(res, files)
+	er := Emit(lr.Program, gen)
+	if len(er.Diagnostics) != 0 {
+		t.Fatalf("emit: %+v", er.Diagnostics)
+	}
+	g := er.Graphs[0]
+	fns := wire.MsgList(g, wire.GraphFieldFunctions)
+	var use *wire.Msg
+	for _, f := range fns {
+		if wire.MsgStr(f, wire.FuncCallerFieldName) == "Use" {
+			use = f
+		}
+	}
+	body := wire.MsgList(use, wire.FuncCallerFieldSubCallerData)
+	assign := body[0]
+	if wire.MsgStr(assign, wire.FuncCallerFieldName) != "Invoke SetSelfGraphProperty" {
+		t.Fatalf("assign caller=%q", wire.MsgStr(assign, wire.FuncCallerFieldName))
+	}
+	params := wire.MsgList(assign, wire.FuncCallerFieldParams)
+	rhs := params[1]
+	if v, _ := wire.MsgVar(rhs, wire.VarValueFieldIsFuncPoint); v != 1 {
+		t.Fatalf("IsFuncPoint=%d, want 1", v)
+	}
+	items := wire.MsgList(rhs, wire.VarValueFieldListValue)
+	if len(items) != 3 {
+		t.Fatalf("funcpoint items=%d, want 3", len(items))
+	}
+	if s := wire.MsgStr(items[1], wire.VarValueFieldStringValue); s != "own://./Assets/main.fcg" {
+		t.Fatalf("funcpoint graph=%q", s)
+	}
+	if slot, _ := wire.MsgVar(items[2], wire.VarValueFieldIntValue); slot != 1 {
+		t.Fatalf("funcpoint slot=%d, want 1 (B is the 2nd func)", slot)
+	}
+	// cb(3): indirect invoke 55.
+	ret := body[len(body)-1]
+	rp := wire.MsgList(ret, wire.FuncCallerFieldParams)
+	call := wire.MsgFirst(rp[0], wire.VarValueFieldFuncValue)
+	if call == nil {
+		t.Fatal("cb(3) is not a FuncVal call")
+	}
+	if typ, _ := wire.MsgVar(call, wire.FuncCallerFieldType); typ != 55 {
+		t.Fatalf("cb call type=%d, want 55 (invoke func value)", typ)
+	}
+}
+
+// A bare graph name used as a value lowers to its registration ID
+// string (V1 bindGraphRef operand shape).
+func TestEmitGraphRefValue(t *testing.T) {
+	gen := testGen(t)
+	files := []source.File{
+		srcFile(1, "main.fcg", "graph Main {\n  func G() object {\n    return Other\n  }\n}\n"),
+		srcFile(2, "other.fcg", "graph Other {\n}\n"),
+	}
+	res := sema.CheckWithResult(gen, files)
+	lr := lower.Lower(res, files)
+	er := Emit(lr.Program, gen)
+	if len(er.Diagnostics) != 0 {
+		t.Fatalf("emit: %+v", er.Diagnostics)
+	}
+	fns := wire.MsgList(er.Graphs[0], wire.GraphFieldFunctions)
+	body := wire.MsgList(fns[0], wire.FuncCallerFieldSubCallerData)
+	rp := wire.MsgList(body[0], wire.FuncCallerFieldParams)
+	if s := wire.MsgStr(rp[0], wire.VarValueFieldStringValue); s != "own://./Assets/other.fcg" {
+		t.Fatalf("graph ref=%q, want own://./Assets/other.fcg", s)
+	}
+}
+
+// Import-alias graph access: `globalEntity<Alias>.field` reads and
+// `globalEntity<Alias>.Func(...)` calls resolve through the alias to
+// the target graph's declarations (sema facts, no name matching in emit).
+func TestEmitAliasGraphAccess(t *testing.T) {
+	gen := testGen(t)
+	files := []source.File{
+		srcFile(2, "guide.fcg", "graph Guide {\n  f int = 7\n  func Hi(x int) int { return x }\n}\n"),
+		srcFile(1, "main.fcg", "import \"./guide.fcg\" as GuideAlias\ngraph Main {\n  func F() int {\n    var v int = globalEntity<GuideAlias>.f\n    return globalEntity<GuideAlias>.Hi(v)\n  }\n}\n"),
+	}
+	res := sema.CheckWithResult(gen, files)
+	if len(res.Diagnostics) != 0 {
+		t.Fatalf("sema: %+v", res.Diagnostics)
+	}
+	lr := lower.Lower(res, files)
+	er := Emit(lr.Program, gen)
+	if len(er.Diagnostics) != 0 {
+		t.Fatalf("emit: %+v", er.Diagnostics)
+	}
+	var main *wire.Msg
+	for _, g := range er.Graphs {
+		if wire.MsgStr(g, wire.GraphFieldName) == "Main" {
+			main = g
+		}
+	}
+	fns := wire.MsgList(main, wire.GraphFieldFunctions)
+	body := wire.MsgList(fns[0], wire.FuncCallerFieldSubCallerData)
+	// var v = GetGraphProperty(globalEntity, guideID, fieldPos)
+	decl := body[0]
+	dp := wire.MsgList(decl, wire.FuncCallerFieldParams)
+	get := wire.MsgFirst(dp[1], wire.VarValueFieldFuncValue)
+	if get == nil || wire.MsgStr(get, wire.FuncCallerFieldName) != "Invoke GetGraphProperty" {
+		t.Fatalf("init getter=%+v, want GetGraphProperty", get)
+	}
+	gp := wire.MsgList(get, wire.FuncCallerFieldParams)
+	if s := wire.MsgStr(gp[1], wire.VarValueFieldStringValue); s != "own://./Assets/guide.fcg" {
+		t.Fatalf("graph id=%q", s)
+	}
+	if s := wire.MsgStr(gp[2], wire.VarValueFieldStringValue); s != "./Assets/guide.fcg:2:3" {
+		t.Fatalf("field pos=%q, want ./Assets/guide.fcg:2:3", s)
+	}
+	// return Hi(v): invoke graph func 1012 with decl pos.
+	ret := body[len(body)-1]
+	rp := wire.MsgList(ret, wire.FuncCallerFieldParams)
+	call := wire.MsgFirst(rp[0], wire.VarValueFieldFuncValue)
+	if call == nil {
+		t.Fatal("return is not a FuncVal call")
+	}
+	if typ, _ := wire.MsgVar(call, wire.FuncCallerFieldType); typ != 1012 {
+		t.Fatalf("Hi call type=%d, want 1012", typ)
+	}
+	cp := wire.MsgList(call, wire.FuncCallerFieldParams)
+	if s := wire.MsgStr(cp[2], wire.VarValueFieldStringValue); s != "./Assets/guide.fcg:3:8" {
+		t.Fatalf("decl pos=%q, want ./Assets/guide.fcg:3:8", s)
+	}
+}
+
+func TestEmitVector2InferredLocal(t *testing.T) {
+	gen := testGen(t)
+	src := "graph Main {\n" +
+		"  func G() Vector2 { return Vector2{1, 2} }\n" +
+		"  func F() float {\n" +
+		"    var v = G()\n" +
+		"    return v.X\n" +
+		"  }\n" +
+		"}\n"
+	files := []source.File{srcFile(1, "main.fcg", src)}
+	res := sema.CheckWithResult(gen, files)
+	if len(res.Diagnostics) != 0 {
+		t.Fatalf("sema: %+v", res.Diagnostics)
+	}
+	lr := lower.Lower(res, files)
+	er := Emit(lr.Program, gen)
+	if len(er.Diagnostics) != 0 {
+		t.Fatalf("emit: %+v", er.Diagnostics)
+	}
+	g := er.Graphs[0]
+	fns := wire.MsgList(g, wire.GraphFieldFunctions)
+	var f *wire.Msg
+	for _, fn := range fns {
+		if wire.MsgStr(fn, wire.FuncCallerFieldName) == "F" {
+			f = fn
+		}
+	}
+	body := wire.MsgList(f, wire.FuncCallerFieldSubCallerData)
+	ret := body[len(body)-1]
+	rp := wire.MsgList(ret, wire.FuncCallerFieldParams)
+	getter := wire.MsgFirst(rp[0], wire.VarValueFieldFuncValue)
+	if getter == nil || wire.MsgStr(getter, wire.FuncCallerFieldName) != "Invoke Vector2GetX" {
+		t.Fatalf("getter=%+v, want Invoke Vector2GetX", getter)
+	}
+	if typ, _ := wire.MsgVar(getter, wire.FuncCallerFieldType); typ != 110 {
+		t.Fatalf("getter type=%d, want 110", typ)
+	}
 }
 
 func TestEmitFunctionBodySlice(t *testing.T) {

@@ -1,6 +1,9 @@
 package sema
 
 import (
+	"strconv"
+	"strings"
+
 	"craftland/compiler-v2.5/internal/contract"
 	"craftland/compiler-v2.5/internal/dialect"
 	"craftland/compiler-v2.5/internal/frontend/ast"
@@ -73,9 +76,20 @@ func (c *checker) checkCast(v *ast.CastExpr) TypeInfo {
 func (c *checker) checkMember(v *ast.MemberExpr) TypeInfo {
 	// Module-qualified type access: Game.E (then .A chains onto it).
 	if id, ok := v.Object.(*ast.IdentExpr); ok {
-		if _, isAlias := c.ix.importByAlias(c.fid(), id.Name); isAlias {
+		if imp, isAlias := c.ix.importByAlias(c.fid(), id.Name); isAlias {
+			// Alias-qualified graph field (Res.Prefab, Notify.STYLE_X):
+			// record the typed fact so emit can lower GetGraphProperty
+			// without re-resolving the alias.
+			c.recordAliasGraphFieldFact(v, imp)
 			if res := c.ix.ResolveType(c.fid(), id.Name, v.Name); res.Found {
 				return c.classify(ast.DomainType{Qualifier: id.Name, Type: ast.TypeRef{Name: v.Name}})
+			}
+			// Graph field of the aliased graph (Config.Spots): the
+			// member is a field, not a type in that module.
+			if g, ok := c.ix.graphOfAlias(c.fid(), id.Name); ok {
+				if ft, found := c.graphMemberType(g, v.Name); found {
+					return ft
+				}
 			}
 			return TypeInfo{Class: ClassUnknown}
 		}
@@ -84,21 +98,34 @@ func (c *checker) checkMember(v *ast.MemberExpr) TypeInfo {
 		if typeRes.Found && typeRes.Symbol != nil && typeRes.Symbol.ID.Kind == KindEnum {
 			for _, m := range typeRes.Symbol.EnumMembers {
 				if m.Name == v.Name {
+					c.recordEnumMemberFact(v, typeRes.Symbol, v.Name)
 					return c.classify(ast.DomainType{Type: ast.TypeRef{Name: id.Name}})
 				}
 			}
 			c.diag(contract.RuleSemaUnresolvedName, v.Span_, "enum %s has no member %s", id.Name, v.Name)
 			return TypeInfo{Class: ClassUnknown}
 		}
-		if t, ok := c.lookupLocal(id.Name); ok && t.Symbol != nil {
-			if ft, found := c.fieldTypeOf(t.Symbol, v.Name); found {
-				return ft
+		if t, ok := c.lookupLocal(id.Name); ok {
+			// Record the object type for lowering: this IdentExpr node
+			// is never revisited through checkExpr on these paths.
+			if c.exprTypes != nil {
+				c.exprTypes[v.Object] = t
+			}
+			if t.Symbol != nil {
+				if ft, found := c.fieldTypeOf(t.Symbol, v.Name); found {
+					return ft
+				}
 			}
 		}
 		if c.fields != nil {
-			if t, ok := c.fields[id.Name]; ok && t.Symbol != nil {
-				if ft, found := c.fieldTypeOf(t.Symbol, v.Name); found {
-					return ft
+			if t, ok := c.fields[id.Name]; ok {
+				if c.exprTypes != nil {
+					c.exprTypes[v.Object] = t
+				}
+				if t.Symbol != nil {
+					if ft, found := c.fieldTypeOf(t.Symbol, v.Name); found {
+						return ft
+					}
 				}
 			}
 		}
@@ -106,6 +133,16 @@ func (c *checker) checkMember(v *ast.MemberExpr) TypeInfo {
 			// Graph-typed owner: OtherGraph.Field / OtherGraph.Func()
 			if typeRes.Symbol.ID.Kind == KindGraph {
 				if ft, found := c.graphMemberType(typeRes.Symbol, v.Name); found {
+					if fsym, ok := c.graphMemberSymbol(typeRes.Symbol, v.Name); ok && fsym.ID.Kind == KindField {
+						if c.memberFacts != nil {
+							c.memberFacts[v] = MemberFact{
+								Kind:        MemberFactGraphField,
+								Graph:       typeRes.Symbol.ID.Name,
+								GraphModule: typeRes.Symbol.ID.Module,
+								FieldSpan:   fsym.Span,
+							}
+						}
+					}
 					return ft
 				}
 			}
@@ -115,8 +152,30 @@ func (c *checker) checkMember(v *ast.MemberExpr) TypeInfo {
 			// static path; V2 expr.go:137-142).
 			if typeRes.Symbol.ID.Kind == KindComponent {
 				if _, found := c.fieldTypeOf(typeRes.Symbol, v.Name); found {
+					if c.memberFacts != nil {
+						c.memberFacts[v] = MemberFact{
+							Kind:      MemberFactProperty,
+							Component: typeRes.Symbol.ID.Name,
+						}
+					}
 					return c.classify(ast.DomainType{Type: ast.TypeRef{Name: "Property"}})
 				}
+			}
+		}
+	}
+	// Three-part qualified enum: Qual.Enum.Member (e.g.
+	// Camera.CameraTransitionType.Smooth).
+	if inner, ok := v.Object.(*ast.MemberExpr); ok {
+		if head, ok := inner.Object.(*ast.IdentExpr); ok {
+			if res := c.ix.ResolveType(c.fid(), head.Name, inner.Name); res.Found && res.Symbol != nil && res.Symbol.ID.Kind == KindEnum {
+				for _, m := range res.Symbol.EnumMembers {
+					if m.Name == v.Name {
+						c.recordEnumMemberFact(v, res.Symbol, v.Name)
+						return c.classify(ast.DomainType{Type: ast.TypeRef{Name: inner.Name}})
+					}
+				}
+				c.diag(contract.RuleSemaUnresolvedName, v.Span_, "enum %s has no member %s", inner.Name, v.Name)
+				return TypeInfo{Class: ClassUnknown}
 			}
 		}
 	}
@@ -124,6 +183,26 @@ func (c *checker) checkMember(v *ast.MemberExpr) TypeInfo {
 	if objT.Symbol != nil {
 		if ft, found := c.fieldTypeOf(objT.Symbol, v.Name); found {
 			return ft
+		}
+	}
+	// Entity-generic receiver: recv<Comp>.Prop — the component symbol
+	// rides on the generic argument, not on the entity TypeInfo.
+	if objT.Class == ClassGeneric && objT.Family == ast.FamilyEntity && len(objT.Args) > 0 {
+		sym := objT.Args[0].Symbol
+		if sym != nil {
+			if ft, found := c.fieldTypeOf(sym, v.Name); found {
+				c.recordGenericMemberFact(v, sym)
+				return ft
+			}
+		}
+		// The generic arg may have resolved to an unrelated same-named
+		// editor/mirror symbol while the written name is an import
+		// alias for a graph (player<Bag>.Bag_BottomList).
+		if g, ok := c.ix.graphOfAlias(c.fid(), objT.Args[0].Name); ok && (sym == nil || g.ID != sym.ID) {
+			if ft, found := c.fieldTypeOf(g, v.Name); found {
+				c.recordGenericMemberFact(v, g)
+				return ft
+			}
 		}
 	}
 	// Unknown members on entity/editor values are not modeled in
@@ -156,6 +235,113 @@ func (c *checker) fieldTypeOf(sym *Symbol, name string) (TypeInfo, bool) {
 		return c.graphMemberType(sym, name)
 	}
 	return TypeInfo{}, false
+}
+
+// recordEnumMemberFact decodes the resolved enum member literal
+// (explicit value or auto-increment) and records it for lowering.
+func (c *checker) recordEnumMemberFact(v ast.Node, sym *Symbol, member string) {
+	if c.memberFacts == nil {
+		return
+	}
+	fact := MemberFact{Kind: MemberFactEnum, EnumType: sym.ID.Name}
+	elem := ""
+	if sym.ElementType != nil {
+		elem = sym.ElementType.Type.Name
+	}
+	fact.EnumBoxed = elem == "int64"
+	if !fact.EnumBoxed && c.ix.mirror != nil {
+		if id, ok := c.ix.mirror.TypesByName[sym.ID.Name]; ok && id != 0 {
+			for _, nm := range []string{"Type", "EventID", "Property"} {
+				if bid, ok2 := c.ix.mirror.TypesByName[nm]; ok2 && bid == id {
+					fact.EnumBoxed = true
+				}
+			}
+		}
+	}
+	next := int64(0)
+	for _, m := range sym.EnumMembers {
+		text := ""
+		isStr := false
+		if lit, ok := m.Value.(*ast.LiteralExpr); ok && lit != nil {
+			text = lit.Text
+			isStr = lit.Kind == ast.LitString
+			if lit.Kind == ast.LitInt {
+				digits := strings.ReplaceAll(strings.TrimPrefix(text, "-"), "_", "")
+				if n, err := strconv.ParseInt(digits, 10, 64); err == nil {
+					if lit.Neg || strings.HasPrefix(text, "-") {
+						n = -n
+					}
+					next = n + 1
+				}
+			}
+		} else {
+			text = strconv.FormatInt(next, 10)
+			next++
+		}
+		if m.Name == member {
+			fact.EnumText = text
+			fact.EnumString = isStr || elem == "string"
+			break
+		}
+	}
+	if fact.EnumText != "" {
+		c.memberFacts[v] = fact
+	}
+}
+
+func (c *checker) graphMemberSymbol(graph *Symbol, name string) (*Symbol, bool) {
+	for _, s := range c.ix.byOwnerName[ownerKey{module: graph.ID.Module, owner: graph.ID.Name, name: name}] {
+		if s.ID.Kind == KindField || s.ID.Kind == KindFunc {
+			return s, true
+		}
+	}
+	return nil, false
+}
+
+// recordGenericMemberFact records the static resolution of a
+// recv<GraphOrComp>.Member access for lowering.
+func (c *checker) recordGenericMemberFact(v *ast.MemberExpr, sym *Symbol) {
+	if c.memberFacts == nil {
+		return
+	}
+	switch sym.ID.Kind {
+	case KindGraph:
+		if fsym, ok := c.graphMemberSymbol(sym, v.Name); ok && fsym.ID.Kind == KindField {
+			c.memberFacts[v] = MemberFact{
+				Kind:        MemberFactGraphField,
+				Graph:       sym.ID.Name,
+				GraphModule: sym.ID.Module,
+				FieldSpan:   fsym.Span,
+			}
+		}
+	case KindComponent:
+		c.memberFacts[v] = MemberFact{
+			Kind:      MemberFactProperty,
+			Component: sym.ID.Name,
+		}
+	}
+}
+
+// recordAliasGraphFieldFact records a graph-field fact when the alias
+// imports a module declaring a static graph with this field.
+func (c *checker) recordAliasGraphFieldFact(v *ast.MemberExpr, imp *ImportRef) {
+	if c.memberFacts == nil || imp == nil {
+		return
+	}
+	for _, s := range c.ix.symbols {
+		if s.ID.Kind != KindGraph || s.ID.Module != imp.Module {
+			continue
+		}
+		if fsym, ok := c.graphMemberSymbol(s, v.Name); ok && fsym.ID.Kind == KindField {
+			c.memberFacts[v] = MemberFact{
+				Kind:        MemberFactGraphField,
+				Graph:       s.ID.Name,
+				GraphModule: s.ID.Module,
+				FieldSpan:   fsym.Span,
+			}
+			return
+		}
+	}
 }
 
 func (c *checker) graphMemberType(graph *Symbol, name string) (TypeInfo, bool) {
@@ -459,6 +645,9 @@ func (c *checker) callSignature(callee ast.Expr, span contract.Span) (*ast.Signa
 				return nil, nil, true // unresolved module member: args still checked by caller
 			}
 		}
+		if sig, sym, ok := c.genericGraphFunc(cal); ok {
+			return sig, sym, false
+		}
 		if sig, sym, ok := c.methodSignature(cal); ok {
 			return sig, sym, false
 		}
@@ -482,6 +671,39 @@ func (c *checker) callSignature(callee ast.Expr, span contract.Span) (*ast.Signa
 		c.checkExpr(callee)
 		return nil, nil, true
 	}
+}
+
+// genericGraphFunc resolves `recv<Type>.Func(...)` callees: the
+// outermost generic argument names the target graph, directly or via
+// import alias (V1 projectSelector path).
+func (c *checker) genericGraphFunc(m *ast.MemberExpr) (*ast.Signature, *Symbol, bool) {
+	gp, ok := m.Object.(*ast.GenericPostfixExpr)
+	if !ok || len(gp.Args) == 0 {
+		return nil, nil, false
+	}
+	arg := gp.Args[0]
+	var gsym *Symbol
+	if arg.Qualifier != "" {
+		if res := c.ix.ResolveType(c.fid(), arg.Qualifier, arg.Type.Name); res.Found && res.Symbol != nil && res.Symbol.ID.Kind == KindGraph {
+			gsym = res.Symbol
+		}
+	} else if res := c.ix.ResolveType(c.fid(), "", arg.Type.Name); res.Found && res.Symbol != nil && res.Symbol.ID.Kind == KindGraph {
+		gsym = res.Symbol
+	} else if g, ok := c.ix.graphOfAlias(c.fid(), arg.Type.Name); ok {
+		gsym = g
+	}
+	if gsym == nil {
+		return nil, nil, false
+	}
+	for _, s := range c.ix.byOwnerName[ownerKey{module: gsym.ID.Module, owner: gsym.ID.Name, name: m.Name}] {
+		if s.ID.Kind == KindFunc {
+			if s.Sig != nil {
+				return s.Sig, s, true
+			}
+			return nil, s, true
+		}
+	}
+	return nil, nil, false
 }
 
 func (c *checker) methodSignature(m *ast.MemberExpr) (*ast.Signature, *Symbol, bool) {
