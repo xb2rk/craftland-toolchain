@@ -130,7 +130,7 @@
     },
     {
       "id": "project.stealapet",
-      "path": "${PROJECTS_ROOT}\\StealAPet-2611041441-build",
+      "path": "${PROJECTS_ROOT}\\stealapet",
       "purpose": "Test/parity corpus project: Assets (.fcg/.fcc) + Temp\\UGCLanguage\\editorGen.",
       "readOnly": true
     },

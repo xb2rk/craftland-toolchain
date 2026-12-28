@@ -65,9 +65,15 @@ func loadGeneration(t *testing.T, projectRoot string) (*toolchain.Generation, *t
 	sort.Slice(libs, func(i, j int) bool { return libs[i].Path < libs[j].Path })
 
 	editorDir := filepath.Join(projectRoot, "Temp", "UGCLanguage", "editorGen")
-	ed, _, _, _, err := toolchain.LoadEditorSnapshot(os.DirFS(editorDir), "EditorGenSymbol.json", "", toolchain.DefaultEditorContract())
-	if err != nil {
-		t.Fatalf("editor snapshot: %v", err)
+	var ed *toolchain.EditorSnapshot
+	if _, statErr := os.Stat(filepath.Join(editorDir, "EditorGenSymbol.json")); statErr == nil {
+		var loadErr error
+		ed, _, _, _, loadErr = toolchain.LoadEditorSnapshot(os.DirFS(editorDir), "EditorGenSymbol.json", "", toolchain.DefaultEditorContract())
+		if loadErr != nil {
+			t.Fatalf("editor snapshot: %v", loadErr)
+		}
+	} else {
+		t.Logf("no editor snapshot under %s; compiling without editor tier", editorDir)
 	}
 	editorLibs := []source.File{}
 	if edEntries, err := os.ReadDir(editorDir); err == nil {
@@ -175,6 +181,10 @@ func TestStockRejectParity(t *testing.T) {
 var realProjects = []struct{ key, dir, stockEnv string }{
 	{"pvz", "PlantsVsZombiesFCC", "CRAFTLAND_STOCK_OUT_PVZ"},
 	{"fishit", "fish-it", "CRAFTLAND_STOCK_OUT_FISHIT"},
+	{"digapet", "DigAPet", "CRAFTLAND_STOCK_OUT_DIGAPET"},
+	{"lethalrun", "LethalRun", "CRAFTLAND_STOCK_OUT_LETHALRUN"},
+	{"plantsvspet", "plantsvspet", "CRAFTLAND_STOCK_OUT_PLANTSVSPET"},
+	{"stealapet", "stealapet", "CRAFTLAND_STOCK_OUT_STEALAPET"},
 }
 
 func TestRealProjectCompile(t *testing.T) {
@@ -211,8 +221,38 @@ func TestRealProjectCompile(t *testing.T) {
 				rules = append(rules, r)
 			}
 			sort.Strings(rules)
+			sample := map[string]string{}
+			for _, d := range diags {
+				if _, ok := sample[string(d.Rule)]; !ok {
+					sample[string(d.Rule)] = d.Message
+				}
+			}
 			for _, r := range rules {
-				t.Logf("  diag %s x%d", r, byRule[r])
+				t.Logf("  diag %s x%d (e.g. %s)", r, byRule[r], sample[r])
+			}
+			byMsg := map[string]int{}
+			for _, d := range diags {
+				byMsg[d.Message]++
+			}
+			type msgCount struct {
+				msg string
+				n   int
+			}
+			msgs := make([]msgCount, 0, len(byMsg))
+			for m, n := range byMsg {
+				msgs = append(msgs, msgCount{m, n})
+			}
+			sort.Slice(msgs, func(i, j int) bool {
+				if msgs[i].n != msgs[j].n {
+					return msgs[i].n > msgs[j].n
+				}
+				return msgs[i].msg < msgs[j].msg
+			})
+			for i, mc := range msgs {
+				if i >= 12 {
+					break
+				}
+				t.Logf("  topmsg x%d %s", mc.n, mc.msg)
 			}
 			for i, d := range diags {
 				if i >= 5 {
