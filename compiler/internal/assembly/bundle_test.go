@@ -1,0 +1,251 @@
+package assembly_test
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"craftland/compiler/internal/assembly"
+	"craftland/compiler/internal/contract"
+	"craftland/compiler/internal/dialect"
+	"craftland/compiler/internal/emit"
+	"craftland/compiler/internal/sema"
+	"craftland/compiler/internal/toolchain"
+	"craftland/compiler/internal/wire"
+)
+
+// TestMaterializeGuards pins duplicate-name and fail-closed
+// behavior of bundle materialization (V3 bundle.go guards +
+// V1 files.go validation order).
+func TestMaterializeGuards(t *testing.T) {
+	ed := asmEditor()
+	graph := emit.EmittedGraph{Path: "Assets/Main.fcg", Msg: wire.NewMsg(wire.MsgGraph)}
+	manifest := assembly.NewScriptManifest()
+
+	// Duplicate output names (same path twice) fail closed.
+	dup := assembly.BundleInput{
+		Graphs:   []emit.EmittedGraph{graph, graph},
+		Manifest: manifest,
+		Editor:   ed,
+	}
+	bundle, bag := assembly.Materialize(dup, nil)
+	if !bag.HasErrors() || len(bundle.Files) != 0 {
+		t.Errorf("duplicate graph must fail closed, got %v files, bag=%v", len(bundle.Files), bag.Items())
+	}
+
+	// Unresolved diagnostics fail closed before any naming.
+	diagBag := &contract.Bag{}
+	diagBag.Errorf(contract.RuleID("test"), contract.PhaseAssembly, contract.Span{}, "boom")
+	ok := assembly.BundleInput{Graphs: []emit.EmittedGraph{graph}, Manifest: manifest, Editor: ed}
+	bundle, bag = assembly.Materialize(ok, diagBag)
+	if !bag.HasErrors() || len(bundle.Files) != 0 {
+		t.Errorf("unresolved diags must fail closed, got %v files", len(bundle.Files))
+	}
+
+	// Empty graph inventory fails closed (V1 files.go).
+	bundle, bag = assembly.Materialize(assembly.BundleInput{Manifest: manifest, Editor: ed}, nil)
+	if !bag.HasErrors() || len(bundle.Files) != 0 {
+		t.Errorf("empty inventory must fail closed")
+	}
+
+	// Nil editor cannot name blobs: fail closed, never guess.
+	bundle, bag = assembly.Materialize(assembly.BundleInput{Graphs: []emit.EmittedGraph{graph}, Manifest: manifest}, nil)
+	if !bag.HasErrors() || len(bundle.Files) != 0 {
+		t.Errorf("nil editor must fail closed")
+	}
+
+	// Happy path: graph blob + manifest, names sorted.
+	bundle, bag = assembly.Materialize(ok, nil)
+	if bag.HasErrors() {
+		t.Fatalf("valid materialize diags: %v", bag.Items())
+	}
+	if len(bundle.Files) != 2 {
+		t.Fatalf("files = %v, want graph + manifest", bundle.Names())
+	}
+	if _, ok := bundle.Files[assembly.ScriptManifestFileName]; !ok {
+		t.Errorf("manifest file missing: %v", bundle.Names())
+	}
+	names := bundle.Names()
+	for i := 1; i < len(names); i++ {
+		if names[i-1] >= names[i] {
+			t.Errorf("Names() not sorted: %v", names)
+		}
+	}
+}
+
+// TestWriteBundleAtomicSwap pins the V3 session atomic write:
+// staged temp + swap + unique backup; a second write replaces
+// the whole tree (stale files disappear), and hostile names are
+// refused before touching disk.
+func TestWriteBundleAtomicSwap(t *testing.T) {
+	dir := t.TempDir()
+	out := filepath.Join(dir, "out")
+	b1 := assembly.Bundle{Files: map[string][]byte{
+		"a.blob": []byte("one"),
+		"stale":  []byte("old"),
+	}}
+	if err := assembly.WriteBundle(out, b1); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(filepath.Join(out, "a.blob")); err != nil || string(got) != "one" {
+		t.Fatalf("a.blob = %q, %v", got, err)
+	}
+
+	b2 := assembly.Bundle{Files: map[string][]byte{"a.blob": []byte("two")}}
+	if err := assembly.WriteBundle(out, b2); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(out, "stale")); !os.IsNotExist(err) {
+		t.Errorf("stale file survived swap (err=%v)", err)
+	}
+	if got, _ := os.ReadFile(filepath.Join(out, "a.blob")); string(got) != "two" {
+		t.Errorf("a.blob after swap = %q, want two", got)
+	}
+	// No stage/backup litter remains beside the output.
+	entries, _ := os.ReadDir(dir)
+	for _, e := range entries {
+		if e.Name() != "out" {
+			t.Errorf("litter beside output: %s", e.Name())
+		}
+	}
+
+	// Empty bundle and traversal names refuse before writing.
+	if err := assembly.WriteBundle(filepath.Join(dir, "empty"), assembly.Bundle{}); err == nil {
+		t.Errorf("empty bundle must refuse")
+	}
+	evil := assembly.Bundle{Files: map[string][]byte{"../evil": []byte("x")}}
+	if err := assembly.WriteBundle(filepath.Join(dir, "evil-out"), evil); err == nil {
+		t.Errorf("traversal name must refuse")
+	}
+	if _, err := os.Stat(filepath.Join(dir, "evil")); !os.IsNotExist(err) {
+		t.Errorf("evil file escaped (err=%v)", err)
+	}
+}
+
+// TestBundleEndToEndCase3 drives the whole Phase 5 chain on the
+// checker fixture: check -> lower -> emit graphs+assemblies ->
+// generics binding -> dependency index -> manifest rows ->
+// materialize -> atomic write. The manifest must carry Main's
+// row (View property + Mood enum) keyed by its editor BlobID.
+func TestBundleEndToEndCase3(t *testing.T) {
+	p := runAssemblyPipeline(t)
+	ed := asmEditor()
+	deps := emit.Deps{
+		Alloc: p.al, Reg: p.reg, Mirror: asmMirror(), Editor: ed,
+		GraphID: assembly.GraphIDFunc(ed), DisplayPath: assembly.DisplayPathFunc(),
+	}
+	graphRes := emit.EmitGraphs(p.files, deps)
+	// Hermetic emit of the checker fixture carries known gaps
+	// (anon func in a non-static graph, the undeclared Pulse
+	// listener event) — the Phase 5 chain under test is
+	// facts/index/manifest/bundle, not graph emit completeness,
+	// so graph diags are logged, not gated here.
+	if graphRes.Diags.HasErrors() {
+		t.Logf("emit graph diags (known hermetic gaps): %v", graphRes.Diags.Items())
+	}
+	asms, asmBag := emit.EmitAssemblies(p.files, deps)
+	if asmBag.HasErrors() {
+		t.Fatalf("emit assembly diags: %v", asmBag.Items())
+	}
+	if len(graphRes.Graphs) == 0 || len(asms) == 0 {
+		t.Fatalf("graphs=%d assemblies=%d, want both", len(graphRes.Graphs), len(asms))
+	}
+
+	// Generics binding over emitted assemblies (text from the
+	// frozen allocator + registry type names + dialect pins,
+	// the session-built base table V1 took from BuiltinSymbol).
+	text := map[uint64]string{}
+	for _, pin := range dialect.Pins() {
+		text[pin.ID] = pin.Name
+	}
+	text[dialect.AssemblyFamilyList] = "List<object>"
+	text[dialect.AssemblyFamilyMap] = "Map<object,object>"
+	for _, sym := range p.reg.Symbols() {
+		if space, ok := sema.SpaceForKind(sym.ID.Kind); ok {
+			if id, ok2 := p.al.IDFor(space, sym.ID.String()); ok2 {
+				text[id] = sym.ID.Name
+			}
+		}
+	}
+	if _, bag := assembly.BindAssemblyGenerics(asms, text); bag.HasErrors() {
+		t.Fatalf("BindAssemblyGenerics: %v", bag.Items())
+	}
+
+	factsByFile, bag := assembly.DeriveFacts(p.files, p.reg, p.al, p.res.Elements, nil)
+	if bag.HasErrors() {
+		t.Fatalf("DeriveFacts: %v", bag.Items())
+	}
+	idx, bag := assembly.BuildIndex(asms, ed, p.reg, p.al)
+	if bag.HasErrors() {
+		t.Fatalf("BuildIndex: %v", bag.Items())
+	}
+	rows := map[string]assembly.DependencyRow{}
+	for _, g := range graphRes.Graphs {
+		row, bag := idx.GraphRow(g.Msg, factsByFile[g.Path], nil)
+		if bag.HasErrors() {
+			t.Fatalf("GraphRow(%s): %v", g.Path, bag.Items())
+		}
+		rows[g.Path] = row
+	}
+	manifest, bag := assembly.BuildManifest(p.files, graphRes.Graphs, rows, factsByFile, ed)
+	if bag.HasErrors() {
+		t.Fatalf("BuildManifest: %v", bag.Items())
+	}
+	mainID, err := assembly.EditorBlobID(ed, "project/Assets/Main.fcg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	row, ok := manifest.ScriptDepend[mainID]
+	if !ok {
+		t.Fatalf("manifest has no Main row; keys=%v", keysOf(manifest.ScriptDepend))
+	}
+	if len(row.PartialPropItems) == 0 {
+		t.Errorf("Main row has no partial props: %+v", row)
+	}
+	if len(row.EnumItems) == 0 {
+		t.Errorf("Main row has no enum items: %+v", row)
+	}
+	if got := manifest.GraphID2Path[mainID]; got != "./Assets/project/Assets/Main.fcg" {
+		t.Errorf("GraphID2Path[Main] = %q", got)
+	}
+	if bag := idx.ValidateRows(*manifest); bag.HasErrors() {
+		t.Errorf("ValidateRows: %v", bag.Items())
+	}
+
+	bundle, bag := assembly.Materialize(assembly.BundleInput{
+		Graphs: graphRes.Graphs, Assemblies: asms, Manifest: manifest, Editor: ed,
+	}, nil)
+	if bag.HasErrors() {
+		t.Fatalf("Materialize: %v", bag.Items())
+	}
+	manifestBytes := bundle.Files[assembly.ScriptManifestFileName]
+	if !strings.Contains(string(manifestBytes), "\"ScriptDepend\"") {
+		t.Errorf("manifest JSON missing ScriptDepend:\n%s", manifestBytes)
+	}
+	typesID, _ := assembly.EditorBlobID(ed, "project/Assets/Types.fcc")
+	if _, ok := bundle.Files[typesID+".fccb"]; !ok {
+		t.Errorf("Types.fccb missing; files=%v", bundle.Names())
+	}
+
+	out := filepath.Join(t.TempDir(), "bundle")
+	if err := assembly.WriteBundle(out, bundle); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(out, assembly.ScriptManifestFileName)); err != nil {
+		t.Errorf("written manifest missing: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(out, mainID)); err != nil {
+		t.Errorf("written Main graph missing: %v", err)
+	}
+}
+
+func keysOf(m map[string]assembly.DependencyRow) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	return out
+}
+
+var _ = toolchain.DefaultEditorContract
