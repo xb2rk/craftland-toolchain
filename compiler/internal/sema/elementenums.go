@@ -115,9 +115,21 @@ func (r *Registry) resolveEnumDecl(from Module, typeName string, shadowed bool) 
 	if shadowed {
 		return nil, SymbolID{}, false
 	}
-	// Project-visible first, then builtin without prelude
+	// Project-visible first, then editor (prelude, V1
+	// enumElementType order), then builtin without prelude
 	// (V1 bindEnum: visibleDecl, else External(...,false)).
+	// The editor attempt covers declared-value editor enums
+	// (positive-ID: JSON Items empty, literals in the .fcc)
+	// that snapshot binding cannot see.
 	res := r.Resolve(from, OriginProject, KindEnum, typeName, false)
+	if res.Status == LookupFound {
+		d, ok := r.declOf(res.Symbol.ID).(*ast.EnumDecl)
+		return d, res.Symbol.ID, ok
+	}
+	if res.Status == LookupAmbiguous {
+		return nil, SymbolID{}, false
+	}
+	res = r.Resolve(from, OriginEditor, KindEnum, typeName, true)
 	if res.Status == LookupFound {
 		d, ok := r.declOf(res.Symbol.ID).(*ast.EnumDecl)
 		return d, res.Symbol.ID, ok

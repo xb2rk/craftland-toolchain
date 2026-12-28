@@ -322,6 +322,45 @@ static graph G {
 	}
 }
 
+// TestEditorEnumDeclaredValues pins positive-ID editor enums:
+// EditorGenSymbol.json carries Items=[] for them (values live
+// as literals in EditorGenLib.fcc, e.g. PVZ EResKeySprite
+// UNKNOWN = "UNKNOWN"). Snapshot binding misses, so the
+// registry must resolve the editor declaration itself —
+// project, then editor, then builtin (V1 enumElementType).
+func TestEditorEnumDeclaredValues(t *testing.T) {
+	editorSrc := `
+enum EResKeySprite {
+    BOX = "BOX"
+    UNKNOWN = "UNKNOWN"
+}
+`
+	graphSrc := `
+import "EditorGenLib.fcc" as EditorLib
+
+static graph G {
+  func Pick() EResKeySprite {
+    return EResKeySprite.UNKNOWN
+  }
+  func Name() string {
+    return EResKeySprite.BOX as string
+  }
+}
+`
+	bag := &contract.Bag{}
+	ef := parser.ParseFile(source.File{ID: 1, Path: "EditorGenLib.fcc", Bytes: []byte(editorSrc)}, bag)
+	gf := parser.ParseFile(source.File{ID: 2, Path: "Assets/G.fcg", Bytes: []byte(graphSrc)}, bag)
+	if ef == nil || gf == nil || bag.HasErrors() {
+		t.Fatalf("parse: %v", bag.Items())
+	}
+	reg := sema.Build([]*ast.File{gf}, nil, []*ast.File{ef})
+	ed := &toolchain.EditorSnapshot{Enums: map[string]map[string]toolchain.EditorEnumValue{}}
+	res := sema.CheckProgram(reg, []*ast.File{gf}, ed, sema.PlatformGate{})
+	if res.Diags.HasErrors() {
+		t.Fatalf("editor declared enum diags: %v", res.Diags.Items())
+	}
+}
+
 func TestRefEnumValuePayload(t *testing.T) {
 	reg, from := enumRegistry(t)
 	got, _ := reg.ResolveEnumItem(from, "Mood", "Calm", false)
