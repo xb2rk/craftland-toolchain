@@ -1,0 +1,14 @@
+[element CustomUIWidgetID]
+enum EResWidget {
+  First
+}
+
+[element CustomHudWidgetID]
+enum EResLegacyWidget {
+  First
+}
+
+[element ColliderCollectionID]
+enum EResColliders {
+  First
+}

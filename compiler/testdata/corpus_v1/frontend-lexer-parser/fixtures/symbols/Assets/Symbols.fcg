@@ -1,0 +1,13 @@
+import "StdLibrary.fcc" as StdLibrary
+
+[platform_server]
+static graph Symbols {
+  func Self() {
+    var a object = thisEntity
+    var b object = globalEntity
+  }
+
+  func GetOp() func(value int) int {
+    return nil
+  }
+}

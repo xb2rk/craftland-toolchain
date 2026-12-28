@@ -11,35 +11,43 @@ import (
 )
 
 // TestCorpusDifferential parses every .fcg/.fcc file under the
-// frontend-lexer-parser corpus fixture (a snapshot of the frozen
-// V1 corpus, absolute paths cleaned) and requires zero
-// diagnostics: every corpus file is stock-accepted, so the parser
-// must accept it cleanly. This runs unconditionally — file-on-disk
-// coverage is the breadth net under the inline unit tests, which
-// keep the fine-grained assertions (precedence shapes, recovery
-// diagnostic counts) that files alone cannot express.
+// frontend-lexer-parser corpus fixtures (snapshots of the frozen
+// V1 corpus and fixtures, absolute paths cleaned) and requires
+// zero diagnostics: every file is syntactically valid (several
+// fixtures are sema-rejected by design, which does not affect
+// parsing), so the parser must accept them cleanly. This runs
+// unconditionally — file-on-disk coverage is the breadth net
+// under the inline unit tests, which keep the fine-grained
+// assertions (precedence shapes, recovery diagnostic counts)
+// that files alone cannot express. AST goldens (TestASTGolden)
+// cover corpus/ only; fixtures/ goldens from the frozen V3
+// parser are pending (Step 3 parity work) and must not be
+// generated from this parser.
 func TestCorpusDifferential(t *testing.T) {
 	// package dir: internal/frontend/parser -> compiler root is ../../..
-	root := filepath.Join("..", "..", "..", "testdata", "corpus_v1", "frontend-lexer-parser", "corpus")
+	fixtureRoot := filepath.Join("..", "..", "..", "testdata", "corpus_v1", "frontend-lexer-parser")
 	var files []string
-	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if d.IsDir() {
+	for _, sub := range []string{"corpus", "fixtures"} {
+		root := filepath.Join(fixtureRoot, sub)
+		err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if d.IsDir() {
+				return nil
+			}
+			ext := strings.ToLower(filepath.Ext(path))
+			if ext == ".fcg" || ext == ".fcc" {
+				files = append(files, path)
+			}
 			return nil
+		})
+		if err != nil {
+			t.Fatalf("walk corpus %s: %v", root, err)
 		}
-		ext := strings.ToLower(filepath.Ext(path))
-		if ext == ".fcg" || ext == ".fcc" {
-			files = append(files, path)
-		}
-		return nil
-	})
-	if err != nil {
-		t.Fatalf("walk corpus %s: %v", root, err)
 	}
 	if len(files) == 0 {
-		t.Fatalf("no corpus files found under %s (fixture missing?)", root)
+		t.Fatalf("no corpus files found under %s (fixture missing?)", fixtureRoot)
 	}
 	var failures []string
 	for i, path := range files {

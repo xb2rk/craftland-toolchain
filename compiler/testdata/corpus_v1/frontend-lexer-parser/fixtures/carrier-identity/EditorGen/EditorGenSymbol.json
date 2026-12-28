@@ -1,0 +1,19 @@
+{
+  "NameSpace": { "Name": "AAAA", "ID": 0, "UIDSeed": 100017 },
+  "FileSpaces": [
+    {
+      "Path": "EditorGenLib.fcc",
+      "Symbol": {
+        "Enums": [
+          { "ID": -81, "Name": "EResWidget", "Items": [{ "Name": "First", "Value": 73 }] },
+          { "ID": -82, "Name": "EResLegacyWidget", "Items": [{ "Name": "First", "Value": 74 }] },
+          {
+            "ID": -83,
+            "Name": "EResColliders",
+            "Items": [{ "Name": "First", "Value": "ProbeCollider" }]
+          }
+        ]
+      }
+    }
+  ]
+}
