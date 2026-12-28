@@ -214,12 +214,33 @@ type ToolchainPins struct {
 	MetaTypeMap string
 }
 
+// Features are the OB56 emitter-contract flags (V1 dialect profile
+// `Features`): tuple assembly emission, platform enforcement, and
+// indexed-compound-update lowering.
+type Features struct {
+	TupleAssembly   bool
+	EnforcePlatform bool
+	IndexedUpdate   bool
+}
+
+// OB56Features returns the pinned OB56 1.14 emitter contract
+// (all three features enabled in the pinned profile).
+func OB56Features() Features {
+	return Features{TupleAssembly: true, EnforcePlatform: true, IndexedUpdate: true}
+}
+
+// OB56Floor is the pinned allocator floor for OB56 profiles: derived
+// IDs start above max(editor UIDSeed, Floor).
+const OB56Floor = 100000
+
 // Descriptor is immutable dialect data for one compiler generation.
 type Descriptor struct {
-	Name    string
-	Schemas []SchemaSpec
-	Opcodes []OpcodeSpec
-	Pins    ToolchainPins
+	Name     string
+	Schemas  []SchemaSpec
+	Opcodes  []OpcodeSpec
+	Pins     ToolchainPins
+	Floor    uint64
+	Features Features
 }
 
 // Validate checks structural integrity of the descriptor: no
@@ -323,6 +344,11 @@ func (d *Descriptor) Digest() contract.Digest {
 		[]byte("pin-libraries"), []byte(d.Pins.Libraries),
 		[]byte("pin-mirror"), []byte(d.Pins.Mirror),
 		[]byte("pin-meta"), []byte(d.Pins.MetaTypeMap),
+		[]byte("floor"), i64be(int64(d.Floor)),
+		[]byte("features"),
+		featureByte(d.Features.TupleAssembly),
+		featureByte(d.Features.EnforcePlatform),
+		featureByte(d.Features.IndexedUpdate),
 	}
 	for _, s := range d.Schemas {
 		parts = append(parts, []byte("schema"), []byte(s.Name))
@@ -334,6 +360,13 @@ func (d *Descriptor) Digest() contract.Digest {
 		parts = append(parts, []byte("op"), []byte(op.Name), i64be(op.Code))
 	}
 	return contract.SumParts(parts...)
+}
+
+func featureByte(b bool) []byte {
+	if b {
+		return []byte{1}
+	}
+	return []byte{0}
 }
 
 func u32be(v uint32) []byte { return []byte{byte(v >> 24), byte(v >> 16), byte(v >> 8), byte(v)} }

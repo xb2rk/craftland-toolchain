@@ -22,9 +22,9 @@ type Generation struct {
 	Mirror     *Mirror
 	Libs       []source.File
 	EditorLibs []source.File
-	// EditorMirror is the parsed EditorGenSymbol.json snapshot
-	// (editor enums/components/events), nil when not loaded.
-	EditorMirror *EditorMirror
+	// Editor is the parsed EditorGenSymbol.json snapshot (prefix,
+	// seed, reserved IDs, editor registrations), nil when not loaded.
+	Editor *EditorSnapshot
 	// EditorStable is the stable EditorGen fingerprint projection
 	// (see EditorFingerprintParts); empty when no editor tier.
 	EditorStable   string
@@ -57,8 +57,8 @@ func NewGenerationFromInputs(id string, desc *dialect.Descriptor, mirror *Mirror
 // covers the same stable inputs but replaces editor lib digests
 // with the stable fingerprint, so a regeneration that only
 // rerandomizes volatile IDs keeps the semantic identity.
-func NewGenerationFull(id string, desc *dialect.Descriptor, mirror *Mirror, libs, editorLibs []source.File, editorStable string, editorMirror *EditorMirror) *Generation {
-	g := &Generation{ID: id, Descriptor: desc, Mirror: mirror, Libs: libs, EditorLibs: editorLibs, EditorStable: editorStable, EditorMirror: editorMirror}
+func NewGenerationFull(id string, desc *dialect.Descriptor, mirror *Mirror, libs, editorLibs []source.File, editorStable string, editor *EditorSnapshot) *Generation {
+	g := &Generation{ID: id, Descriptor: desc, Mirror: mirror, Libs: libs, EditorLibs: editorLibs, EditorStable: editorStable, Editor: editor}
 	base := [][]byte{[]byte(id), descDigest(desc)}
 	if mirror != nil {
 		d := mirror.Digest()
@@ -66,11 +66,11 @@ func NewGenerationFull(id string, desc *dialect.Descriptor, mirror *Mirror, libs
 	} else {
 		base = append(base, []byte("mirror:none"))
 	}
-	if editorMirror != nil {
-		d := editorMirror.Digest()
-		base = append(base, []byte("editormirror"), d[:])
+	if editor != nil {
+		d := editor.Digest()
+		base = append(base, []byte("editor"), d[:])
 	} else {
-		base = append(base, []byte("editormirror:none"))
+		base = append(base, []byte("editor:none"))
 	}
 	for _, f := range libs {
 		base = append(base, []byte("lib"), []byte(f.Path), f.Digest[:])
@@ -85,6 +85,36 @@ func NewGenerationFull(id string, desc *dialect.Descriptor, mirror *Mirror, libs
 	g.SemanticDigest = contract.SumParts(semParts...)
 	g.Digest = g.SemanticDigest
 	return g
+}
+
+// GraphID returns the registration/blob ID for a project file: the
+// editor BlobID when a snapshot is loaded, else the own:// fallback
+// (V1 CandidateGraphID semantics).
+func (g *Generation) GraphID(file string) string {
+	if g != nil && g.Editor != nil {
+		if id, err := g.Editor.BlobID(file); err == nil {
+			return id
+		}
+	}
+	return "own://" + DisplayPath(file)
+}
+
+// Floor returns the allocator floor from the descriptor, defaulting
+// to the pinned OB56 floor.
+func (g *Generation) Floor() uint64 {
+	if g != nil && g.Descriptor != nil && g.Descriptor.Floor != 0 {
+		return g.Descriptor.Floor
+	}
+	return dialect.OB56Floor
+}
+
+// Features returns the emitter contract features from the descriptor,
+// defaulting to the pinned OB56 contract.
+func (g *Generation) Features() dialect.Features {
+	if g != nil && g.Descriptor != nil {
+		return g.Descriptor.Features
+	}
+	return dialect.OB56Features()
 }
 
 func descDigest(desc *dialect.Descriptor) []byte {

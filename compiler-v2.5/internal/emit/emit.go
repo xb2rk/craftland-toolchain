@@ -1,7 +1,6 @@
 package emit
 
 import (
-	"encoding/json"
 	"fmt"
 	"path"
 	"sort"
@@ -97,9 +96,12 @@ func posString(span contract.Span) string {
 	return fmt.Sprintf("%s:%d:%d", displayPath(span.Path), span.StartLine, span.StartCol)
 }
 
-func graphRegistrationID(path string) string {
-	// V1 fallback when no editor snapshot: own:// + displayPath(file).
-	// TODO(P7): use editor BlobID (base64(prefix+displayPath)) when editor snapshot/prefix is wired.
+// graphID returns the graph registration ID via the generation
+// (editor BlobID when a snapshot is loaded, own:// fallback otherwise).
+func (b *builder) graphID(path string) string {
+	if b.gen != nil {
+		return b.gen.GraphID(path)
+	}
 	return "own://" + displayPath(path)
 }
 
@@ -181,37 +183,14 @@ func (b *builder) typeIDOfOK(t ir.TypeRef) (uint64, bool) {
 			return uint64(id), true
 		}
 	}
-	// Editor components/enums: one EditorGen snapshot per project, IDs
-	// unique there by construction; deterministic file order scan.
-	if em := b.gen.EditorMirror; em != nil {
-		for _, f := range sortedKeysOf(em.ComponentsByFile) {
-			if c, ok := em.ComponentsByFile[f][name]; ok && c.ID != 0 {
-				return uint64(c.ID), true
-			}
-		}
-		if id, ok := b.editorEnumID(name); ok {
+	// Editor snapshot: component/enum IDs unique by construction.
+	if snap := b.gen.Editor; snap != nil {
+		if id, ok := snap.ComponentID(name); ok {
 			return id, true
 		}
-	}
-	return 0, false
-}
-
-// editorEnumID resolves an editor enum type ID (unique across files).
-func (b *builder) editorEnumID(name string) (uint64, bool) {
-	if b.gen == nil || b.gen.EditorMirror == nil {
-		return 0, false
-	}
-	found := map[uint64]bool{}
-	for _, file := range sortedKeysOf(b.gen.EditorMirror.EnumsByFile) {
-		if e, ok := b.gen.EditorMirror.EnumsByFile[file][name]; ok && e.ID != 0 {
-			found[uint64(e.ID)] = true
+		if id, ok := snap.EnumID(name); ok {
+			return id, true
 		}
-	}
-	if len(found) != 1 {
-		return 0, false
-	}
-	for id := range found {
-		return id, true
 	}
 	return 0, false
 }
@@ -381,7 +360,7 @@ func Emit(prog ir.Program, gen *toolchain.Generation) Result {
 func (b *builder) emitGraph(m ir.Module) *wire.Msg {
 	g := m.Graph
 	msg := wire.NewMsg(map[int][]any{
-		wire.GraphFieldID:   wire.S1(graphRegistrationID(m.Path)),
+		wire.GraphFieldID:   wire.S1(b.graphID(m.Path)),
 		wire.GraphFieldName: wire.S1(g.Name),
 		6:                   wire.V64(graphDeclareValue(g.Static, g.PlatformClient)),
 	})
@@ -573,8 +552,10 @@ func (b *builder) eventID(name string) (uint64, bool) {
 			}
 		}
 	}
-	if em := b.gen.EditorMirror; em != nil {
-		collect(em.EventsByFile)
+	if snap := b.gen.Editor; snap != nil {
+		if id, ok := snap.EventID(name); ok {
+			found[id] = true
+		}
 	}
 	if m := b.gen.Mirror; m != nil {
 		collect(m.EventsByFile)
@@ -1059,14 +1040,14 @@ func (b *builder) emitMemberAssign(fc *fnCtx, span contract.Span, target ir.Expr
 		rhs := b.emitValueExpr(fc, value)
 		receiver := b.emitValueExpr(fc, recvExpr)
 		if compound && tok == "+=" && typName == "string" {
-			current := wire.FuncVal(stmtCaller(m.NameSpan, "Invoke GetGraphProperty", opGetGraphField, []*wire.Msg{receiver, wire.VarValueString(graphRegistrationID(b.graphPath[graphName])), wire.VarValueString(fi.pos)}, nil))
+			current := wire.FuncVal(stmtCaller(m.NameSpan, "Invoke GetGraphProperty", opGetGraphField, []*wire.Msg{receiver, wire.VarValueString(b.graphID(b.graphPath[graphName])), wire.VarValueString(fi.pos)}, nil))
 			concat := b.stringConcatValue(span, current, rhs)
 			if concat == nil {
 				return nil
 			}
 			rhs, mode = concat, 0
 		}
-		return statementCaller(span, "Invoke SetGraphProperty", opSetGraphField, []*wire.Msg{receiver, wire.VarValueString(graphRegistrationID(b.graphPath[graphName])), wire.VarValueString(fi.pos), rhs, wire.VarValueInt(mode)}, nil)
+		return statementCaller(span, "Invoke SetGraphProperty", opSetGraphField, []*wire.Msg{receiver, wire.VarValueString(b.graphID(b.graphPath[graphName])), wire.VarValueString(fi.pos), rhs, wire.VarValueInt(mode)}, nil)
 	}
 	// Sema-resolved static graph field write: Graph.Field = v with the
 	// GlobalEntity receiver (V1 graphReceiver nil path).
@@ -1084,7 +1065,7 @@ func (b *builder) emitMemberAssign(fc *fnCtx, span contract.Span, target ir.Expr
 		}
 		recv := wire.FuncVal(stmtCaller(span, "Invoke GlobalEntity", opGlobalEntity, nil, nil))
 		rhs := b.emitValueExpr(fc, value)
-		return statementCaller(span, "Invoke SetGraphProperty", opSetGraphField, []*wire.Msg{recv, wire.VarValueString(graphRegistrationID(m.Fact.GraphModule)), wire.VarValueString(fpos), rhs, wire.VarValueInt(mode)}, nil)
+		return statementCaller(span, "Invoke SetGraphProperty", opSetGraphField, []*wire.Msg{recv, wire.VarValueString(b.graphID(m.Fact.GraphModule)), wire.VarValueString(fpos), rhs, wire.VarValueInt(mode)}, nil)
 	}
 	// Component property write: recv<Comp>.Prop = v (V1 write order
 	// tries graph field before property, graphfile.go:516-537).
@@ -1168,8 +1149,14 @@ func (b *builder) propertyID(comp, member string) (uint64, bool) {
 			}
 		}
 	}
-	if em := b.gen.EditorMirror; em != nil {
-		scan(em.ComponentsByFile)
+	if snap := b.gen.Editor; snap != nil {
+		if id, ok := snap.PropID(names[0], member); ok {
+			found[id] = true
+		} else if len(names) > 1 {
+			if id, ok := snap.PropID(names[1], member); ok {
+				found[id] = true
+			}
+		}
 	}
 	if m := b.gen.Mirror; m != nil {
 		scan(m.ComponentsByFile)
@@ -1412,7 +1399,7 @@ func (b *builder) emitCall(fc *fnCtx, span contract.Span, c *ir.CallExpr) *wire.
 				op = opStartGraphFunc
 			}
 			recv := b.graphCallReceiver(fc, callee)
-			params = []*wire.Msg{recv, wire.VarValueString(graphRegistrationID(c.Target.Module)), wire.VarValueString(declPos), wire.ListVal(args)}
+			params = []*wire.Msg{recv, wire.VarValueString(b.graphID(c.Target.Module)), wire.VarValueString(declPos), wire.ListVal(args)}
 			callPos = calleeSpan(callee)
 		}
 
@@ -1444,7 +1431,7 @@ func (b *builder) emitCall(fc *fnCtx, span contract.Span, c *ir.CallExpr) *wire.
 				if c.Mode == ir.CallStart {
 					op = opStartGraphFunc
 				}
-				params = []*wire.Msg{recv, wire.VarValueString(graphRegistrationID(gmod)), wire.VarValueString(declPos), wire.ListVal(args)}
+				params = []*wire.Msg{recv, wire.VarValueString(b.graphID(gmod)), wire.VarValueString(declPos), wire.ListVal(args)}
 				callPos = calleeSpan(callee)
 			} else if callee.Kind == ir.ExprIdent && callee.Ident != nil {
 				if declPos := b.funcPosByFile[fc.module+"\x00"+callee.Ident.Name]; declPos != "" {
@@ -1591,7 +1578,7 @@ func (b *builder) emitValueExpr(fc *fnCtx, e ir.Expr) *wire.Msg {
 		// Graph reference used as a value (V1 bindGraphRef): the graph
 		// registration ID string.
 		if mod, ok := b.graphPath[name]; ok && mod != "" {
-			return wire.VarValueString(graphRegistrationID(mod))
+			return wire.VarValueString(b.graphID(mod))
 		}
 		// Own-graph named func as a funcpoint value (V1
 		// bindFunctionValue: only static graphs expose bare names).
@@ -1750,7 +1737,7 @@ func (b *builder) emitMemberValue(fc *fnCtx, e ir.Expr) *wire.Msg {
 				b.diag(contract.RuleEmitUnsupported, e.Span, "unsupported emit expr member %s (graph field pos unresolved)", m.Name)
 				return wire.NewMsg(map[int][]any{})
 			}
-			return wire.FuncVal(stmtCaller(m.NameSpan, "Invoke GetGraphProperty", opGetGraphField, []*wire.Msg{recv, wire.VarValueString(graphRegistrationID(m.Fact.GraphModule)), wire.VarValueString(fpos)}, nil))
+			return wire.FuncVal(stmtCaller(m.NameSpan, "Invoke GetGraphProperty", opGetGraphField, []*wire.Msg{recv, wire.VarValueString(b.graphID(m.Fact.GraphModule)), wire.VarValueString(fpos)}, nil))
 		}
 	}
 	// Vector axis read: obj.X/Y/Z via Math intrinsic getter.
@@ -1794,7 +1781,7 @@ func (b *builder) emitMemberValue(fc *fnCtx, e ir.Expr) *wire.Msg {
 		if posString(pos) == "" {
 			pos = m.NameSpan
 		}
-		return wire.FuncVal(stmtCaller(pos, "Invoke GetGraphProperty", opGetGraphField, []*wire.Msg{receiver, wire.VarValueString(graphRegistrationID(b.graphPath[graphName])), wire.VarValueString(fi.pos)}, nil))
+		return wire.FuncVal(stmtCaller(pos, "Invoke GetGraphProperty", opGetGraphField, []*wire.Msg{receiver, wire.VarValueString(b.graphID(b.graphPath[graphName])), wire.VarValueString(fi.pos)}, nil))
 	}
 	// Funcpoint value through a graph qualifier:
 	// recv<Type>.Func or Graph.Func (V1 bindFunctionValue).
@@ -1814,7 +1801,7 @@ func (b *builder) funcPointValueMsg(receiver *wire.Msg, module string, slot int)
 		receiver = wire.NewMsg(map[int][]any{})
 	}
 	return wire.NewMsg(map[int][]any{
-		wire.VarValueFieldListValue: wire.MsgsToAny([]*wire.Msg{receiver, wire.VarValueString(graphRegistrationID(module)), wire.VarValueInt(int64(slot))}),
+		wire.VarValueFieldListValue: wire.MsgsToAny([]*wire.Msg{receiver, wire.VarValueString(b.graphID(module)), wire.VarValueInt(int64(slot))}),
 		wire.VarValueFieldIsFuncPoint: wire.V64(1),
 	})
 }
@@ -2026,29 +2013,12 @@ func (b *builder) qualifiedEnumValue(typeName, member string) (*wire.Msg, bool) 
 			}
 		}
 	}
-	if em := b.gen.EditorMirror; em != nil {
-		for _, file := range sortedKeysOf(em.EnumsByFile) {
-			en, ok := em.EnumsByFile[file][typeName]
-			if !ok {
-				continue
+	if snap := b.gen.Editor; snap != nil {
+		if v, ok := snap.EnumMemberValue(typeName, member); ok {
+			if v.IsString {
+				return wire.VarValueString(v.Str), true
 			}
-			for _, it := range en.Items {
-				if it.Name != member {
-					continue
-				}
-				raw := strings.TrimSpace(string(it.Value))
-				if strings.HasPrefix(raw, "\"") {
-					var s string
-					if err := json.Unmarshal([]byte(raw), &s); err == nil {
-						return wire.VarValueString(s), true
-					}
-					return nil, false
-				}
-				if n, err := strconv.ParseInt(raw, 10, 64); err == nil {
-					return wire.VarValueInt(n), true
-				}
-				return nil, false
-			}
+			return wire.VarValueInt(v.Integer), true
 		}
 	}
 	return nil, false

@@ -171,15 +171,11 @@ func TestBuildRealIndex(t *testing.T) {
 		if err != nil {
 			t.Fatalf("editor libs: %v", err)
 		}
-		stable, _, _, err := toolchain.LoadEditorFingerprint(efsys, "EditorGenSymbol.json")
+		editorSnap, stable, _, _, err := toolchain.LoadEditorSnapshot(efsys, "EditorGenSymbol.json", "", toolchain.DefaultEditorContract())
 		if err != nil {
-			t.Fatalf("editor fingerprint: %v", err)
+			t.Fatalf("editor snapshot: %v", err)
 		}
-		editorMirror, _, err := toolchain.LoadEditorMirror(efsys, "EditorGenSymbol.json", "")
-		if err != nil {
-			t.Fatalf("editor mirror: %v", err)
-		}
-		gen = toolchain.NewGenerationFull("real", nil, mirror, libs, editorLibs, stable, editorMirror)
+		gen = toolchain.NewGenerationFull("real", nil, mirror, libs, editorLibs, stable, editorSnap)
 	}
 	var project []source.File
 	if projRoot := os.Getenv("FC_PROJECT_ROOT"); projRoot != "" {
@@ -410,12 +406,12 @@ func TestEditorMirrorMergeAndNominalBase(t *testing.T) {
 	if err != nil {
 		t.Fatalf("mirror: %v", err)
 	}
-	editorMirror, err := toolchain.ParseEditorMirror([]byte(`{"FileSpaces":[{"Path":"EditorGenLib.fcc","Symbol":{
+	editorMirror, err := toolchain.ParseEditorSnapshot([]byte(`{"NameSpace":{"Name":"AAAA","UIDSeed":100074},"FileSpaces":[{"Path":"EditorGenLib.fcc","Symbol":{
 		"Enums":[{"Name":"EResKeySprite","ID":73732,"Items":[{"Name":"BOX","Value":"BOX"}]}],
 		"Components":[{"Name":"Widget","ID":41,"Props":[{"Name":"Title","ID":100006}]}]
-	}}]}`))
+	}}]}`), toolchain.DefaultEditorContract())
 	if err != nil {
-		t.Fatalf("editor mirror: %v", err)
+		t.Fatalf("editor snapshot: %v", err)
 	}
 	lib := srcFile(2, "libs/Game.fcc", "define Token: string\n[element Token]\nenum EResUI {\n  OverviewUI\n}\n")
 	editorLib := srcFile(3, "editor/EditorGenLib.fcc", "enum EResKeySprite {\n  BOX\n}\n")

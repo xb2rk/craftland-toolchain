@@ -110,15 +110,11 @@ func TestCheckRealCorpus(t *testing.T) {
 		if err != nil {
 			t.Fatalf("editor libs: %v", err)
 		}
-		stable, _, _, err := toolchain.LoadEditorFingerprint(efsys, "EditorGenSymbol.json")
+		editorSnap, stable, _, _, err := toolchain.LoadEditorSnapshot(efsys, "EditorGenSymbol.json", "", toolchain.DefaultEditorContract())
 		if err != nil {
-			t.Fatalf("editor fingerprint: %v", err)
+			t.Fatalf("editor snapshot: %v", err)
 		}
-		editorMirror, _, err := toolchain.LoadEditorMirror(efsys, "EditorGenSymbol.json", "")
-		if err != nil {
-			t.Fatalf("editor mirror: %v", err)
-		}
-		gen = toolchain.NewGenerationFull("real", nil, mirror, libs, editorLibs, stable, editorMirror)
+		gen = toolchain.NewGenerationFull("real", nil, mirror, libs, editorLibs, stable, editorSnap)
 	}
 	var project []source.File
 	n := 0

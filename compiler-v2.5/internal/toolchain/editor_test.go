@@ -1,6 +1,7 @@
 package toolchain
 
 import (
+	"encoding/base64"
 	"strings"
 	"testing"
 
@@ -48,40 +49,70 @@ func TestEditorFingerprintStableVsVolatile(t *testing.T) {
 	}
 }
 
-const editorMirrorFixture = `{
+const editorSnapshotFixture = `{
+  "NameSpace": {"Name": "AAAA", "UIDSeed": 100074},
   "FileSpaces": [
     {"Path": "EditorGenLib.fcc", "Symbol": {
       "Components": [{"Name": "Widget", "ID": 41, "Props": [{"Name": "Title", "ID": 100006}]}],
-      "Enums": [{"Name": "EResKeySprite", "ID": 73732, "Items": [{"Name": "BOX", "Value": "BOX"}, {"Name": "CONE", "Value": "CONE"}]}],
-      "Events": [{"Name": "OnTapped", "ID": 100007}]
+      "Enums": [
+        {"Name": "EResKeySprite", "ID": 73732, "Items": [{"Name": "BOX", "Value": "BOX"}]},
+        {"Name": "LocalKind", "ID": -5, "Items": [{"Name": "A", "Value": 3}, {"Name": "B", "Value": "str"}]}
+      ],
+      "Events": [{"Name": "OnTapped", "ID": 100007}],
+      "APIs": [{"Name": "SomeAPI", "ID": 100009}]
     }}
   ]
 }`
 
-func TestParseEditorMirror(t *testing.T) {
-	m, err := ParseEditorMirror([]byte(editorMirrorFixture))
+func TestParseEditorSnapshot(t *testing.T) {
+	snap, err := ParseEditorSnapshot([]byte(editorSnapshotFixture), DefaultEditorContract())
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}
-	comp := m.ComponentsByFile["EditorGenLib.fcc"]["Widget"]
-	if comp.ID != 41 || len(comp.Props) != 1 || comp.Props[0].Name != "Title" {
-		t.Fatalf("component=%+v", comp)
+	if snap.UIDSeed != 100074 || len(snap.Prefix) != 3 {
+		t.Fatalf("seed=%d prefix=%v", snap.UIDSeed, snap.Prefix)
 	}
-	ee := m.EnumsByFile["EditorGenLib.fcc"]["EResKeySprite"]
-	if ee.ID != 73732 || len(ee.Items) != 2 || string(ee.Items[0].Value) != `"BOX"` {
-		t.Fatalf("enum=%+v items=%v", ee, ee.Items)
+	if id, ok := snap.ComponentID("Widget"); !ok || id != 41 {
+		t.Fatalf("component id=%d ok=%v", id, ok)
 	}
-	if m.EventsByFile["EditorGenLib.fcc"]["OnTapped"] != 100007 {
-		t.Fatalf("events=%v", m.EventsByFile)
+	if id, ok := snap.PropID("Widget", "Title"); !ok || id != 100006 {
+		t.Fatalf("prop id=%d ok=%v", id, ok)
 	}
-	d1 := m.Digest()
-	m2, _ := ParseEditorMirror([]byte(editorMirrorFixture))
-	if m2.Digest() != d1 {
-		t.Fatalf("editor mirror digest not deterministic")
+	if id, ok := snap.EnumID("EResKeySprite"); !ok || id != 73732 {
+		t.Fatalf("enum id=%d ok=%v", id, ok)
 	}
-	bad := `{"FileSpaces":[{"Path":"A.fcc","Symbol":{"Enums":[{"Name":"","ID":1,"Items":[]}]}}]}`
-	if _, err := ParseEditorMirror([]byte(bad)); err == nil {
+	if v, ok := snap.EnumMemberValue("LocalKind", "A"); !ok || v.IsString || v.Integer != 3 {
+		t.Fatalf("local enum A=%+v ok=%v", v, ok)
+	}
+	if v, ok := snap.EnumMemberValue("LocalKind", "B"); !ok || !v.IsString || v.Str != "str" {
+		t.Fatalf("local enum B=%+v ok=%v", v, ok)
+	}
+	if id, ok := snap.EventID("OnTapped"); !ok || id != 100007 {
+		t.Fatalf("event id=%d ok=%v", id, ok)
+	}
+	for _, reserved := range []uint64{100006, 100007, 100009} {
+		if !snap.Reserved[reserved] {
+			t.Fatalf("id %d must be reserved", reserved)
+		}
+	}
+	// BlobID = base64(prefix || displayPath(file)).
+	want := base64.StdEncoding.EncodeToString(append([]byte{0, 0, 0}, []byte("./Assets/Script/Foo.fcg")...))
+	got, err := snap.BlobID("Script/Foo.fcg")
+	if err != nil || got != want {
+		t.Fatalf("BlobID=%q err=%v, want %q", got, err, want)
+	}
+	d1 := snap.Digest()
+	snap2, _ := ParseEditorSnapshot([]byte(editorSnapshotFixture), DefaultEditorContract())
+	if snap2.Digest() != d1 {
+		t.Fatalf("editor snapshot digest not deterministic")
+	}
+	bad := `{"NameSpace":{"Name":"AAAA","UIDSeed":1},"FileSpaces":[{"Path":"A.fcc","Symbol":{"Enums":[{"Name":"","ID":1,"Items":[]}]}}]}`
+	if _, err := ParseEditorSnapshot([]byte(bad), DefaultEditorContract()); err == nil {
 		t.Fatalf("unnamed editor enum must be rejected")
+	}
+	badNS := `{"NameSpace":{"Name":"!!","UIDSeed":1},"FileSpaces":[]}`
+	if _, err := ParseEditorSnapshot([]byte(badNS), DefaultEditorContract()); err == nil {
+		t.Fatalf("invalid namespace prefix must be rejected")
 	}
 }
 

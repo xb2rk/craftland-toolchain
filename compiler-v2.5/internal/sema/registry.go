@@ -3,6 +3,7 @@ package sema
 import (
 	"fmt"
 	"path"
+	"strconv"
 	"strings"
 
 	"craftland/compiler-v2.5/internal/contract"
@@ -212,7 +213,7 @@ type Index struct {
 	byName       map[string][]*Symbol
 	compBases    map[string][]string
 	nominalBase  map[string]*Symbol
-	editorMirror *toolchain.EditorMirror
+	editor *toolchain.EditorSnapshot
 	files        []*FileInfo
 	byID         map[contract.FileID]*FileInfo
 	byPath       map[string]*FileInfo // project path -> info
@@ -224,93 +225,91 @@ type Index struct {
 // buildIndexes constructs lookup indexes over the finished symbol
 // set. Resolution must stay O(1)-ish per query: scanning all
 // symbols per resolve made whole-corpus checking quadratic.
-// registerEditorMirror merges the EditorGenSymbol snapshot into
-// TierEditor symbols (V1 EditorSnapshot + bindEditorEnum): enum
-// member values come from the snapshot when the header leaves them
-// implicit, conflicting values are a duplicate diagnostic, and
-// snapshot-only components/events are registered fresh.
-func (ix *Index) registerEditorMirror(diags *[]contract.Diagnostic) {
-	m := ix.editorMirror
-	if m == nil {
+// registerEditorSnapshot merges the EditorGen snapshot into
+// TierEditor symbols: snapshot-only components/events are registered
+// fresh, JSON-carried (local) enum values merge into header enums
+// (conflicts are a duplicate diagnostic), and positive enum/component
+// IDs attach as EditorID.
+func (ix *Index) registerEditorSnapshot(diags *[]contract.Diagnostic) {
+	e := ix.editor
+	if e == nil {
 		return
 	}
-	for _, file := range sortedEditorCompFiles(m.ComponentsByFile) {
-		for _, name := range sortedCompKeys(m.ComponentsByFile[file]) {
-			c := m.ComponentsByFile[file][name]
+	for _, file := range sortedKeys(e.ComponentsByFile) {
+		for _, name := range sortedKeys(e.ComponentsByFile[file]) {
 			id := SymbolID{Tier: TierEditor, Module: file, Kind: KindComponent, Name: name}
 			if existing, ok := ix.symbols[id]; ok {
 				if existing.EditorID == 0 {
-					existing.EditorID = int64(c.ID)
+					existing.EditorID = int64(e.ComponentsByFile[file][name])
 				}
 				continue
 			}
-			sym := &Symbol{ID: id, EditorID: int64(c.ID)}
-			for _, pr := range c.Props {
-				sym.Fields = append(sym.Fields, ast.FieldDecl{Name: pr.Name})
+			sym := &Symbol{ID: id, EditorID: int64(e.ComponentsByFile[file][name])}
+			for _, member := range sortedKeys(e.PropsByComponent[name]) {
+				sym.Fields = append(sym.Fields, ast.FieldDecl{Name: member})
 			}
 			ix.symbols[id] = sym
 		}
 	}
-	for _, file := range sortedEditorEnumFiles(m.EnumsByFile) {
-		for _, name := range sortedEditorEnumKeys(m.EnumsByFile[file]) {
-			ee := m.EnumsByFile[file][name]
-			id := SymbolID{Tier: TierEditor, Module: file, Kind: KindEnum, Name: name}
-			if existing, ok := ix.symbols[id]; ok {
-				ix.mergeEditorEnumValues(existing, ee, diags)
-				if existing.EditorID == 0 {
-					existing.EditorID = ee.ID
-				}
-				continue
+	for _, site := range sortedKeys(e.Enums) {
+		file, name, _ := strings.Cut(site, "\x00")
+		id := SymbolID{Tier: TierEditor, Module: file, Kind: KindEnum, Name: name}
+		if existing, ok := ix.symbols[id]; ok {
+			ix.mergeEditorEnumValues(existing, e.Enums[site], diags)
+			continue
+		}
+		sym := &Symbol{ID: id}
+		for _, member := range sortedKeys(e.Enums[site]) {
+			v := e.Enums[site][member]
+			sym.EnumMembers = append(sym.EnumMembers, ast.EnumMember{Name: member, Value: literalFromEnumValue(v)})
+		}
+		ix.symbols[id] = sym
+	}
+	for name, eid := range e.EnumIDs {
+		for _, sym := range ix.symbols {
+			if sym.ID.Kind == KindEnum && sym.ID.Tier == TierEditor && sym.ID.Name == name && sym.EditorID == 0 {
+				sym.EditorID = int64(eid)
 			}
-			sym := &Symbol{ID: id, EditorID: ee.ID}
-			for _, it := range ee.Items {
-				sym.EnumMembers = append(sym.EnumMembers, ast.EnumMember{Name: it.Name, Value: literalFromRaw(it.Value)})
-			}
-			ix.symbols[id] = sym
 		}
 	}
-	for _, file := range sortedKeys64Files(m.EventsByFile) {
-		for _, name := range sortedKeys64(m.EventsByFile[file]) {
-			id := SymbolID{Tier: TierEditor, Module: file, Kind: KindEvent, Name: name}
-			if _, ok := ix.symbols[id]; !ok {
-				ix.symbols[id] = &Symbol{ID: id, EditorID: m.EventsByFile[file][name]}
-			}
+	for _, site := range sortedKeys(e.Events) {
+		file, name, _ := strings.Cut(site, "\x00")
+		id := SymbolID{Tier: TierEditor, Module: file, Kind: KindEvent, Name: name}
+		if _, ok := ix.symbols[id]; !ok {
+			ix.symbols[id] = &Symbol{ID: id, EditorID: int64(e.Events[site].ID)}
 		}
 	}
 }
 
-func (ix *Index) mergeEditorEnumValues(sym *Symbol, ee toolchain.EditorEnum, diags *[]contract.Diagnostic) {
-	for _, it := range ee.Items {
+func (ix *Index) mergeEditorEnumValues(sym *Symbol, items map[string]toolchain.EditorEnumValue, diags *[]contract.Diagnostic) {
+	for _, member := range sortedKeys(items) {
+		it := items[member]
 		found := false
 		for i := range sym.EnumMembers {
-			if sym.EnumMembers[i].Name != it.Name {
+			if sym.EnumMembers[i].Name != member {
 				continue
 			}
 			found = true
-			member := &sym.EnumMembers[i]
-			if member.Value == nil {
-				member.Value = literalFromRaw(it.Value)
-			} else if literalKey(member.Value) != rawValueKey(it.Value) {
+			mem := &sym.EnumMembers[i]
+			if mem.Value == nil {
+				mem.Value = literalFromEnumValue(it)
+			} else if literalKey(mem.Value) != enumValueKey(it) {
 				*diags = append(*diags, ix.diag(contract.RuleSemaDuplicateDecl, sym.Span,
-					fmt.Sprintf("editor enum %s member %s value conflicts with snapshot", sym.ID.Name, it.Name)))
+					fmt.Sprintf("editor enum %s member %s value conflicts with snapshot", sym.ID.Name, member)))
 			}
 			break
 		}
 		if !found {
-			sym.EnumMembers = append(sym.EnumMembers, ast.EnumMember{Name: it.Name, Value: literalFromRaw(it.Value)})
+			sym.EnumMembers = append(sym.EnumMembers, ast.EnumMember{Name: member, Value: literalFromEnumValue(it)})
 		}
 	}
 }
 
-func literalFromRaw(raw []byte) ast.Expr {
-	s := strings.TrimSpace(string(raw))
-	if len(s) >= 2 && s[0] == '"' {
-		return &ast.LiteralExpr{Kind: ast.LitString, Text: s}
+func literalFromEnumValue(v toolchain.EditorEnumValue) ast.Expr {
+	if v.IsString {
+		return &ast.LiteralExpr{Kind: ast.LitString, Text: strconv.Quote(v.Str)}
 	}
-	if s == "true" || s == "false" {
-		return &ast.LiteralExpr{Kind: ast.LitBool, Text: s}
-	}
-	return &ast.LiteralExpr{Kind: ast.LitInt, Text: s}
+	return &ast.LiteralExpr{Kind: ast.LitInt, Text: strconv.FormatInt(v.Integer, 10)}
 }
 
 func literalKey(e ast.Expr) string {
@@ -323,25 +322,12 @@ func literalKey(e ast.Expr) string {
 	return "x:"
 }
 
-func rawValueKey(raw []byte) string {
-	s := strings.TrimSpace(string(raw))
-	if len(s) >= 2 && s[0] == '"' {
-		return "s:" + strings.Trim(s, "\"")
+func enumValueKey(v toolchain.EditorEnumValue) string {
+	if v.IsString {
+		return "s:" + v.Str
 	}
-	return "n:" + s
+	return "n:" + strconv.FormatInt(v.Integer, 10)
 }
-
-func sortedEditorCompFiles(m map[string]map[string]toolchain.MirrorComponent) []string {
-	return sortedKeys(m)
-}
-
-func sortedEditorEnumFiles(m map[string]map[string]toolchain.EditorEnum) []string {
-	return sortedKeys(m)
-}
-
-func sortedEditorEnumKeys(m map[string]toolchain.EditorEnum) []string { return sortedKeys(m) }
-
-func sortedKeys64Files(m map[string]map[string]int64) []string { return sortedKeys(m) }
 
 func (ix *Index) buildIndexes() {
 	ix.nominalBase = map[string]*Symbol{}
@@ -397,7 +383,7 @@ func Build(gen *toolchain.Generation, project []source.File) (*Index, []contract
 	var diags []contract.Diagnostic
 	if gen != nil {
 		ix.mirror = gen.Mirror
-		ix.editorMirror = gen.EditorMirror
+		ix.editor = gen.Editor
 	}
 	var nextID contract.FileID = 1
 	addFile := func(tier Tier, module string, f source.File) *FileInfo {
@@ -429,7 +415,7 @@ func Build(gen *toolchain.Generation, project []source.File) (*Index, []contract
 			info := addFile(TierEditor, path.Base(f.Path), f)
 			ix.registerHeaderFile(info, &diags)
 		}
-		ix.registerEditorMirror(&diags)
+		ix.registerEditorSnapshot(&diags)
 	}
 	// Tier: project files (parse all first so imports can resolve).
 	var projectInfos []*FileInfo
