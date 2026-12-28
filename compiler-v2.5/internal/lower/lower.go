@@ -1,0 +1,453 @@
+package lower
+
+import (
+	"fmt"
+
+	"craftland/compiler-v2.5/internal/contract"
+	"craftland/compiler-v2.5/internal/frontend/ast"
+	"craftland/compiler-v2.5/internal/ir"
+	"craftland/compiler-v2.5/internal/sema"
+	"craftland/compiler-v2.5/internal/source"
+)
+
+// Result is the typed lowering output.
+type Result struct {
+	Program     ir.Program
+	Diagnostics []contract.Diagnostic
+}
+
+type builder struct {
+	res   *sema.CheckResult
+	diags []contract.Diagnostic
+}
+
+// Lower lowers parsed+checked project files to IR.
+// It consumes sema facts and does not read files or resolve names.
+func Lower(res *sema.CheckResult, files []source.File) Result {
+	b := &builder{res: res}
+	out := Result{}
+	for _, f := range files {
+		var p *ast.File
+		if res != nil && res.Index != nil {
+			p, _ = res.Index.ParsedByOrig(f.ID)
+		}
+		if p == nil {
+			continue
+		}
+		mod := ir.Module{FileID: f.ID, Path: f.Path}
+		switch p.Kind {
+		case ast.GraphFileKind:
+			mod.Kind = ir.ModuleGraph
+			if p.Graph != nil {
+				mod.Graph = b.lowerGraph(p.Graph)
+			}
+		case ast.HeaderFileKind:
+			mod.Kind = ir.ModuleHeader
+		}
+		out.Program.Modules = append(out.Program.Modules, mod)
+	}
+	out.Diagnostics = b.diags
+	return out
+}
+
+func (b *builder) lowerGraph(g *ast.GraphDecl) *ir.Graph {
+	out := &ir.Graph{Name: g.Name, Static: g.Static}
+	for _, d := range g.Body {
+		switch v := d.(type) {
+		case *ast.FieldDecl:
+			out.Vars = append(out.Vars, b.lowerField(v))
+		case *ast.FuncDecl:
+			out.Funcs = append(out.Funcs, b.lowerFunc(v))
+		case *ast.EventListenerDecl:
+			out.Events = append(out.Events, b.lowerEvent(v))
+		default:
+			b.diag(contract.RuleLowerUnsupported, d.Span(), "unsupported graph declaration %T", d)
+		}
+	}
+	return out
+}
+
+func (b *builder) lowerField(f *ast.FieldDecl) ir.VarDecl {
+	v := ir.VarDecl{Name: f.Name}
+	if f.Type != nil {
+		v.Type = lowerDomainType(*f.Type)
+	}
+	if f.Init != nil {
+		ex := b.lowerExpr(f.Init)
+		v.Init = &ex
+	}
+	return v
+}
+
+func (b *builder) lowerFunc(f *ast.FuncDecl) ir.Func {
+	fn := ir.Func{Name: f.Name, Async: f.Async, Span: f.Span_}
+	fn.Params = lowerSigParams(f.Sig.Params)
+	if f.Sig.Result != nil {
+		t := lowerDomainType(*f.Sig.Result)
+		fn.Result = &t
+	}
+	if f.Body != nil {
+		fn.Body = b.lowerBlock(f.Body)
+	}
+	return fn
+}
+
+func (b *builder) lowerEvent(e *ast.EventListenerDecl) ir.EventListener {
+	ev := ir.EventListener{Segments: append([]string{}, e.Segments...)}
+	ev.Params = lowerEventParams(e.Params)
+	if e.Body != nil {
+		ev.Body = b.lowerBlock(e.Body)
+	}
+	return ev
+}
+
+func lowerSigParams(params []ast.ParamWithOut) []ir.Param {
+	out := make([]ir.Param, 0, len(params))
+	for _, p := range params {
+		out = append(out, ir.Param{Name: p.Name, Type: lowerDomainType(p.Type), Out: p.Out})
+	}
+	return out
+}
+
+func lowerEventParams(params []ast.Param) []ir.Param {
+	out := make([]ir.Param, 0, len(params))
+	for _, p := range params {
+		out = append(out, ir.Param{Name: p.Name, Type: lowerDomainType(p.Type)})
+	}
+	return out
+}
+
+func (b *builder) lowerBlock(block *ast.BlockStmt) []ir.Stmt {
+	if block == nil {
+		return nil
+	}
+	out := make([]ir.Stmt, 0, len(block.Stmts))
+	for _, s := range block.Stmts {
+		out = append(out, b.lowerStmt(s))
+	}
+	return out
+}
+
+func (b *builder) lowerStmt(s ast.Stmt) ir.Stmt {
+	switch v := s.(type) {
+	case *ast.VarDeclStmt:
+		return b.lowerVarDeclStmt(v)
+	case *ast.AssignStmt:
+		if v.Op == ast.AssignOpEq {
+			return ir.Stmt{Kind: ir.StmtAssign, Span: v.Span_, Assign: &ir.AssignStmt{Target: b.lowerExpr(v.Target), Value: b.lowerExpr(v.Value)}}
+		}
+		return ir.Stmt{Kind: ir.StmtCompoundAssign, Span: v.Span_, Compound: &ir.CompoundAssignStmt{Op: v.Op, Target: b.lowerExpr(v.Target), Value: b.lowerExpr(v.Value)}}
+	case *ast.SelfModifyStmt:
+		return ir.Stmt{Kind: ir.StmtIncDec, Span: v.Span_, IncDec: &ir.IncDecStmt{Inc: v.Inc, Target: b.lowerExpr(v.Target)}}
+	case *ast.FuncPointAssignStmt:
+		return ir.Stmt{Kind: ir.StmtFuncPointAssign, Span: v.Span_, FuncAssign: &ir.FuncPointAssignStmt{Target: b.lowerExpr(v.Target), Value: b.lowerAnonFunc(v.Value)}}
+	case *ast.ReturnStmt:
+		rs := &ir.ReturnStmt{}
+		if v.Value != nil {
+			ex := b.lowerExpr(v.Value)
+			rs.Value = &ex
+		}
+		return ir.Stmt{Kind: ir.StmtReturn, Span: v.Span_, Return: rs}
+	case *ast.IfStmt:
+		return b.lowerIf(v)
+	case *ast.ForStmt:
+		return b.lowerFor(v)
+	case *ast.WhileStmt:
+		return ir.Stmt{Kind: ir.StmtWhile, Span: v.Span_, While: &ir.WhileStmt{Cond: b.lowerExpr(v.Cond), Body: b.lowerBlock(v.Body)}}
+	case *ast.SwitchStmt:
+		return b.lowerSwitch(v)
+	case *ast.BlockStmt:
+		return ir.Stmt{Kind: ir.StmtBlock, Span: v.Span_, Block: b.lowerBlock(v)}
+	case *ast.ExprStmt:
+		ex := b.lowerExpr(v.Expr)
+		return ir.Stmt{Kind: ir.StmtExpr, Span: v.Span_, Expr: &ex}
+	case *ast.CallStmt:
+		ce := b.lowerCallParts(v, v.Callee, v.Args)
+		return ir.Stmt{Kind: ir.StmtCall, Span: v.Span_, Call: &ce}
+	case *ast.BreakStmt:
+		return ir.Stmt{Kind: ir.StmtBreak, Span: v.Span_}
+	case *ast.ContinueStmt:
+		return ir.Stmt{Kind: ir.StmtContinue, Span: v.Span_}
+	default:
+		b.diag(contract.RuleLowerUnsupported, s.Span(), "unsupported statement %T", s)
+		return ir.Stmt{Kind: ir.StmtInvalid, Span: s.Span()}
+	}
+}
+
+func (b *builder) lowerVarDeclStmt(s *ast.VarDeclStmt) ir.Stmt {
+	decl := ir.VarDecl{Name: s.Decl.Name}
+	if s.Decl.Type != nil {
+		decl.Type = lowerDomainType(*s.Decl.Type)
+	}
+	if s.Decl.Init != nil {
+		ex := b.lowerExpr(s.Decl.Init)
+		decl.Init = &ex
+	}
+	return ir.Stmt{Kind: ir.StmtVar, Span: s.Span_, Var: &decl}
+}
+
+func (b *builder) lowerIf(s *ast.IfStmt) ir.Stmt {
+	out := &ir.IfStmt{Cond: b.lowerExpr(s.Cond), Then: b.lowerBlock(s.Then)}
+	if s.Else != nil {
+		out.Else = b.lowerElse(s.Else)
+	}
+	return ir.Stmt{Kind: ir.StmtIf, Span: s.Span_, If: out}
+}
+
+func (b *builder) lowerElse(s ast.Stmt) []ir.Stmt {
+	switch v := s.(type) {
+	case *ast.BlockStmt:
+		return b.lowerBlock(v)
+	case *ast.IfStmt:
+		return []ir.Stmt{b.lowerIf(v)}
+	default:
+		return []ir.Stmt{b.lowerStmt(s)}
+	}
+}
+
+func (b *builder) lowerFor(s *ast.ForStmt) ir.Stmt {
+	out := &ir.ForStmt{Body: b.lowerBlock(s.Body)}
+	if s.Range != nil {
+		out.Range = &ir.RangeFor{Key: s.Range.Key, Value: s.Range.Value, Expr: b.lowerExpr(s.Range.Expr)}
+	}
+	if s.Clause != nil {
+		cl := &ir.NumericFor{Var: s.Clause.Var, Start: b.lowerExpr(s.Clause.Start), End: b.lowerExpr(s.Clause.End)}
+		if s.Clause.Step != nil {
+			st := b.lowerExpr(s.Clause.Step)
+			cl.Step = &st
+		}
+		out.Clause = cl
+	}
+	return ir.Stmt{Kind: ir.StmtFor, Span: s.Span_, For: out}
+}
+
+func (b *builder) lowerSwitch(s *ast.SwitchStmt) ir.Stmt {
+	out := &ir.SwitchStmt{Subject: b.lowerExpr(s.Subject)}
+	for _, c := range s.Clauses {
+		cc := ir.SwitchCase{}
+		if c.Value != nil {
+			v := b.lowerExpr(c.Value)
+			cc.Value = &v
+		}
+		for _, st := range c.Body {
+			cc.Body = append(cc.Body, b.lowerStmt(st))
+		}
+		out.Cases = append(out.Cases, cc)
+	}
+	return ir.Stmt{Kind: ir.StmtSwitch, Span: s.Span_, Switch: out}
+}
+
+func (b *builder) lowerAnonFunc(fn *ast.AnonFuncExpr) ir.FuncPointValue {
+	if fn == nil {
+		return ir.FuncPointValue{}
+	}
+	out := ir.FuncPointValue{Async: fn.Async, Params: lowerSigParams(fn.Sig.Params), Span: fn.Span_}
+	if fn.Sig.Result != nil {
+		t := lowerDomainType(*fn.Sig.Result)
+		out.Result = &t
+	}
+	if fn.Body != nil {
+		out.Body = b.lowerBlock(fn.Body)
+	}
+	return out
+}
+
+func (b *builder) lowerExpr(e ast.Expr) ir.Expr {
+	if e == nil {
+		return ir.Expr{Kind: ir.ExprInvalid}
+	}
+	out := ir.Expr{Span: e.Span(), Type: b.exprType(e)}
+	switch v := e.(type) {
+	case *ast.LiteralExpr:
+		out.Kind = ir.ExprLiteral
+		out.Literal = &ir.LiteralExpr{Kind: lowerLiteralKind(v.Kind), Text: v.Text, Neg: v.Neg}
+	case *ast.IdentExpr:
+		out.Kind = ir.ExprIdent
+		out.Ident = &ir.IdentExpr{Name: v.Name}
+	case *ast.EntityRefExpr:
+		out.Kind = ir.ExprEntityRef
+		out.Entity = &ir.EntityRefExpr{Global: v.Global}
+	case *ast.MemberExpr:
+		out.Kind = ir.ExprMember
+		out.Member = &ir.MemberExpr{Object: b.lowerExpr(v.Object), Name: v.Name}
+	case *ast.IndexExpr:
+		out.Kind = ir.ExprIndex
+		out.Index = &ir.IndexExpr{Object: b.lowerExpr(v.Object), Index: b.lowerExpr(v.Index)}
+	case *ast.CallExpr:
+		out.Kind = ir.ExprCall
+		c := b.lowerCallParts(v, v.Callee, v.Args)
+		out.Call = &c
+	case *ast.UnaryExpr:
+		out.Kind = ir.ExprUnary
+		out.Unary = &ir.UnaryExpr{Op: v.Op, Expr: b.lowerExpr(v.Value)}
+	case *ast.BinaryExpr:
+		out.Kind = ir.ExprBinary
+		out.Binary = &ir.BinaryExpr{Op: v.Op, Left: b.lowerExpr(v.Left), Right: b.lowerExpr(v.Right)}
+	case *ast.CastExpr:
+		out.Kind = ir.ExprCast
+		out.Cast = &ir.CastExpr{Type: lowerDomainType(v.Type), Value: b.lowerExpr(v.Value)}
+	case *ast.TypeofExpr:
+		out.Kind = ir.ExprTypeof
+		out.Typeof = &ir.TypeofExpr{Type: lowerDomainType(v.Type)}
+	case *ast.ListLitExpr:
+		out.Kind = ir.ExprList
+		le := &ir.ListExpr{}
+		if v.Type != nil {
+			t := lowerDomainType(*v.Type)
+			le.ElemType = &t
+		}
+		for _, el := range v.Elems {
+			le.Elems = append(le.Elems, b.lowerExpr(el))
+		}
+		out.List = le
+	case *ast.MapLitExpr:
+		out.Kind = ir.ExprMap
+		me := &ir.MapExpr{}
+		if v.Type != nil {
+			t := lowerDomainType(*v.Type)
+			if len(t.Args) > 0 {
+				k := t.Args[0]
+				me.KeyType = &k
+			}
+			if len(t.Args) > 1 {
+				vt := t.Args[1]
+				me.ValType = &vt
+			}
+		}
+		for _, it := range v.Items {
+			me.Items = append(me.Items, ir.MapEntry{Key: b.lowerExpr(it.Key), Value: b.lowerExpr(it.Value)})
+		}
+		out.Map = me
+	case *ast.TupleLitExpr:
+		out.Kind = ir.ExprTuple
+		te := &ir.TupleExpr{Qualifier: v.Qualifier, TypeName: v.Name}
+		for _, f := range v.Fields {
+			te.Fields = append(te.Fields, ir.TupleField{Name: f.Name, Value: b.lowerExpr(f.Value)})
+		}
+		out.Tuple = te
+	case *ast.VectorLitExpr:
+		out.Kind = ir.ExprVector
+		ve := &ir.VectorExpr{Head: v.Head}
+		for _, el := range v.Elems {
+			ve.Elems = append(ve.Elems, b.lowerExpr(el))
+		}
+		out.Vector = ve
+	case *ast.ParenExpr:
+		out.Kind = ir.ExprParen
+		inner := b.lowerExpr(v.Value)
+		out.Inner = &inner
+	case *ast.OutVarArgExpr:
+		out.Kind = ir.ExprOutVar
+		out.OutVar = &ir.OutVarExpr{Name: v.Name}
+	case *ast.GenericPostfixExpr:
+		out.Kind = ir.ExprGenericPostfix
+		gp := &ir.GenericPostfixExpr{Object: b.lowerExpr(v.Object)}
+		for _, a := range v.Args {
+			gp.Args = append(gp.Args, lowerDomainType(a))
+		}
+		out.Generic = gp
+	case *ast.IdentLiteralExpr:
+		out.Kind = ir.ExprIdentLiteral
+		out.IdentLit = &ir.IdentLiteralExpr{Type: lowerDomainType(v.Type), Name: v.Name}
+	case *ast.LocStringLitExpr:
+		out.Kind = ir.ExprLocString
+		ls := &ir.LocStringExpr{Text: b.lowerExpr(v.Text)}
+		if v.Args != nil {
+			for _, a := range v.Args.Elems {
+				ls.Args = append(ls.Args, b.lowerExpr(a))
+			}
+		}
+		out.LocString = ls
+	case *ast.AnonFuncExpr:
+		out.Kind = ir.ExprAnonFunc
+		fn := b.lowerAnonFunc(v)
+		out.AnonFunc = &fn
+	default:
+		b.diag(contract.RuleLowerUnsupported, e.Span(), "unsupported expression %T", e)
+	}
+	return out
+}
+
+func (b *builder) lowerCallParts(node ast.Node, callee ast.Expr, args []ast.Expr) ir.CallExpr {
+	ce := ir.CallExpr{Callee: b.lowerExpr(callee)}
+	for _, a := range args {
+		ce.Args = append(ce.Args, b.lowerExpr(a))
+	}
+	if b.res != nil && b.res.Calls != nil {
+		if fact, ok := b.res.Calls[node]; ok && fact.HasTarget {
+			ce.HasTarget = true
+			ce.Target = ir.SymbolID{Module: fact.Target.Module, Owner: fact.Target.Owner, Name: fact.Target.Name, Kind: uint8(fact.Target.Kind), Tier: uint8(fact.Target.Tier)}
+		}
+	}
+	return ce
+}
+
+func (b *builder) exprType(e ast.Expr) ir.TypeRef {
+	if b.res == nil || b.res.ExprTypes == nil {
+		return ir.TypeRef{}
+	}
+	t, ok := b.res.ExprTypes[e]
+	if !ok {
+		return ir.TypeRef{}
+	}
+	return lowerSemaType(t)
+}
+
+func lowerSemaType(t sema.TypeInfo) ir.TypeRef {
+	out := ir.TypeRef{Name: t.Name, Builtin: t.Builtin, Family: t.Family}
+	out.Kind = lowerTypeClass(t.Class)
+	for _, a := range t.Args {
+		out.Args = append(out.Args, lowerSemaType(a))
+	}
+	return out
+}
+
+func lowerTypeClass(c sema.TypeClass) ast.TypeKind {
+	switch c {
+	case sema.ClassScalar:
+		return ast.TypeReserved
+	case sema.ClassGeneric:
+		return ast.TypeGeneric
+	case sema.ClassFunc:
+		return ast.TypeFunc
+	default:
+		return ast.TypeNamed
+	}
+}
+
+func lowerDomainType(dt ast.DomainType) ir.TypeRef {
+	return lowerTypeRef(dt.Type)
+}
+
+func lowerTypeRef(t ast.TypeRef) ir.TypeRef {
+	out := ir.TypeRef{Kind: t.Kind, Name: t.Name, Family: t.Family}
+	// Builtin is not on ast.TypeRef; keep zero. Sema expr types carry Builtin.
+	for _, a := range t.Args {
+		out.Args = append(out.Args, lowerDomainType(a))
+	}
+	// Func type refs: keep name/kind; detailed signature lowering not needed for P6 skeleton.
+	return out
+}
+
+func lowerLiteralKind(k ast.LiteralKind) ir.LiteralKind {
+	switch k {
+	case ast.LitInt:
+		return ir.LitInt
+	case ast.LitFloat:
+		return ir.LitFloat
+	case ast.LitString:
+		return ir.LitString
+	case ast.LitBool:
+		return ir.LitBool
+	case ast.LitNil:
+		return ir.LitNil
+	case ast.LitColor:
+		return ir.LitColor
+	default:
+		return ir.LitInvalid
+	}
+}
+
+func (b *builder) diag(rule contract.RuleID, span contract.Span, format string, args ...any) {
+	b.diags = append(b.diags, contract.Diagnostic{Rule: rule, Severity: contract.SeverityError, Phase: contract.PhaseLower, Span: span, Message: fmt.Sprintf(format, args...)})
+}
