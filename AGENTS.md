@@ -79,6 +79,7 @@ Session chỉ orchestrate; cache/incremental/parallel/studiowrap là các row `d
 - **Typed > stringly**: không `map[string][]any`, không diagnostics chuỗi, không so tên type bằng chuỗi ngoài
   dialect/biên resolve. Carrier là handle typed; mọi fact của carrier (`int`, `BigFloat`, …) nằm trong **một row**
   ở dialect (port mẫu V1 `carrier.go` D-050), validate pin fail-closed lúc load.
+- **Field ratchet:** struct lõi nào land (`Diagnostic`, `Span`, Ref envelope, `TypeRef`,…) thì entry trong bảng field-count của `archguard` land cùng commit; nâng trần = sửa bảng kèm lý do. `Ref` là envelope nhỏ + sealed payload theo kind — cấm god-struct kiểu "only the fields for Kind are meaningful" của V3; thêm kind mới là thêm payload struct riêng, không thêm field vào struct chung.
 - **Thứ tự `if` phải giải thích được**: các họ quyết định có thứ tự (cast, call candidates, platform points,
   decl-kind emit) mã hóa thành ordered rule table `Rule{ID, Why, Source}` trong package chủ;
   diagnostic mang rule ID; fixture đặt tên theo rule ID. Cấm chen `if` khóa theo tên project/enum/graph/ID để hạ diagnostic.

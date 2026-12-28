@@ -65,6 +65,8 @@ Thứ tự: `contract` → `dialect` → `wire` → `source` → `toolchain`.
 - `source`: snapshot single-read, duplicate path fail-loud (port V3).
 - `toolchain`: mirror per-file, editor snapshot, builtin symbols; UIDSeed > MaxStableID reject.
 - **Cổng:** unit + mirror-pin parity (load release OB56 thật một lần/phase), vet, bench nền cho dialect lookup.
+  Field-count ratchet trong archguard land cùng increment với struct lõi đầu tiên (`contract`:
+  `Diagnostic`=5, `Span`=6 — commit `3ab94bd`); struct lõi của dialect/wire/source/toolchain vào bảng khi chúng land.
 
 ## Phase 2 — Frontend + alloc + ir
 
@@ -73,6 +75,8 @@ Thứ tự: `contract` → `dialect` → `wire` → `source` → `toolchain`.
 - `alloc`: ID tất định theo khóa, freeze sau symbol phase theo đúng thứ tự lowering của V1.
 - `ir`: typed, tự chứa, **không import ast** (siết hơn V3); `TypeRef` mang handle carrier của dialect.
 - **Cổng:** parser corpus xanh; alloc determinism test (đổi thứ tự file không đổi ID); archguard mở rộng DAG.
+  Field ratchet cho struct lõi của ir/frontend khi chúng land; dispatcher đúng một cấp (switch theo kind,
+  ủy quyền hàm `checkXxx` có tên, cấm policy check nằm trong dispatcher).
 
 ## Phase 3 — Sema theo họ hành vi (mỗi họ = 1 increment, đúng thứ tự rủi ro)
 
@@ -87,7 +91,10 @@ ngay trong các increment tương ứng, fixture ma trận server↔client đón
 
 - Mỗi họ: đọc anchor V1 (§15 drift audit) + GRAMMAR trước; fixture core/edge/false-positive đặt tên theo rule ID;
   thứ tự ưu tiên (cast/call scoring) vào ordered rule table có WHY + nguồn — đây là nơi chữa "IF A trước IF B".
-- Closed Ref union hoàn thiện dần theo họ; emit chưa tồn tại nên cổng là sema unit + facts assertions.
+- Closed Ref union hoàn thiện dần theo họ, dạng **envelope nhỏ + sealed payload theo kind** (không port
+  god-struct `Ref` 25 field của V3 — chỉ port ngữ nghĩa; chi tiết cơ chế bloat ở engram `refactor-v1/anti-bloat`):
+  thêm kind là thêm payload struct riêng + handler, thiếu handler phải đỏ compile/test chứ không rơi vào
+  default lặng thinh; emit chưa tồn tại nên cổng là sema unit + facts assertions.
 - **Cổng:** từng row sema chuyển `ported`; coverage matrix đối chiếu §15 không còn UNKNOWN cho họ đã xong.
 
 ## Phase 4 — Lower + emit (graph)
