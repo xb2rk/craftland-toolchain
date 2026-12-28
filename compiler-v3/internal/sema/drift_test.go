@@ -235,6 +235,33 @@ func TestEnumNegativeMemberText(t *testing.T) {
 	}
 }
 
+func TestAliasFieldWinsOverSameNamedType(t *testing.T) {
+	// Stage lock (checkMemberAlias stage 3): Res.Tooltip is both a
+	// component type and a field of the aliased Res graph; in value
+	// position the field wins (stock parity evidence: StealAPet
+	// Res.Tooltip[...] indexing).
+	gen := testGen(t, map[string]string{
+		"Game.fcc": "component Tooltip {\n  w int\n}\ndeclare graph Res {\n  Tooltip Map<string, int>\n}\n",
+	})
+	src := "import \"Game.fcc\" as Res\ngraph Main {\n  func F() int {\n    return Res.Tooltip[\"k\"]\n  }\n}\n"
+	res := CheckWithResult(gen, []source.File{srcFile(1, "main.fcg", src)})
+	if len(res.Diagnostics) != 0 {
+		t.Fatalf("diags: %+v", res.Diagnostics)
+	}
+	found := false
+	for node, r := range res.Refs {
+		if mem, ok := node.(*ast.MemberExpr); ok && mem.Name == "Tooltip" {
+			found = true
+			if r.Kind != RefGraphField {
+				t.Fatalf("Res.Tooltip ref kind=%s want graph_field", r.Kind)
+			}
+		}
+	}
+	if !found {
+		t.Fatal("no ref recorded for Res.Tooltip")
+	}
+}
+
 func TestAllocateDeterministic(t *testing.T) {
 	gen := testGen(t, map[string]string{
 		"Game.fcc": "component Box {\n  w int\n}\nfunc Fire()\n",

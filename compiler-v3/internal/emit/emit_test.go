@@ -19,12 +19,17 @@ const emitLib = "func TakesInt(x int) int\n"
 
 func emitProject(t *testing.T, src string) emit.Result {
 	t.Helper()
+	return emitProjectLib(t, emitLib, src)
+}
+
+func emitProjectLib(t *testing.T, lib, src string) emit.Result {
+	t.Helper()
 	m, err := toolchain.ParseMirror([]byte(testkit.MirrorJSON))
 	if err != nil {
 		t.Fatal(err)
 	}
 	libFiles := []source.File{
-		{ID: 1, Path: "libs/Game.fcc", Digest: contract.SumSHA256([]byte(emitLib)), Bytes: []byte(emitLib)},
+		{ID: 1, Path: "libs/Game.fcc", Digest: contract.SumSHA256([]byte(lib)), Bytes: []byte(lib)},
 		{ID: 2, Path: "libs/StdLibrary.fcc", Digest: contract.SumSHA256([]byte(testkit.StdLibSource)), Bytes: []byte(testkit.StdLibSource)},
 	}
 	gen := toolchain.NewGenerationFromInputs("test", dialect.OB56Descriptor(), m, libFiles)
@@ -96,6 +101,22 @@ func TestEmitGraphStructure(t *testing.T) {
 		t.Fatal("round-trip lost graph name")
 	}
 	_ = ir.ExprLiteral
+}
+
+func TestEmitEnumStorageIDs(t *testing.T) {
+	// Stage lock (storageTypeIDOK stage 6): [element int64] enums
+	// store as int64 pin 108; plain int enums store as carrier pin 3.
+	out := emitProjectLib(t, "[element int64]\nenum E64 {\n  A = 1\n}\nenum EPlain {\n  B = 2\n}\n", "import \"Game.fcc\" as Game\ngraph Main {\n  x Game.E64 = Game.E64.A\n  y Game.EPlain = Game.EPlain.B\n}\n")
+	vars := wire.MsgList(out.Graphs[0].Msg, wire.GraphFieldVariables)
+	if len(vars) != 2 {
+		t.Fatalf("vars=%d", len(vars))
+	}
+	if tid, ok := wire.MsgVar(vars[0], wire.VarDefFieldTypeID); !ok || tid != 108 {
+		t.Fatalf("E64 storage=%d,%v want int64 pin 108", tid, ok)
+	}
+	if tid, ok := wire.MsgVar(vars[1], wire.VarDefFieldTypeID); !ok || tid != 3 {
+		t.Fatalf("EPlain storage=%d,%v want int carrier pin 3", tid, ok)
+	}
 }
 
 func TestEmitLiteralCarriers(t *testing.T) {

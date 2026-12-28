@@ -6,51 +6,30 @@ import (
 	"craftland/compiler-v3/internal/frontend/ast"
 )
 
+// checkMember resolves a member access. Precedence stages, in
+// order (each stage is locked by a fixture; reordering requires
+// updating the stage list here and the fixtures):
+//
+//  1. import-alias head (checkMemberAlias): graph-field fact,
+//     event value, aliased graph field (wins over same-named
+//     type), type/graph-ref value, aliased-graph member.
+//  2. unqualified event value (Qual.Event).
+//  3. enum member on a type-name head.
+//  4. local/field receiver members (lookupLocal, fields).
+//  5. graph-typed owner members (Graph.Field/Func).
+//  6. static property on component type name.
+//  7. three-part qualified enum/property (Qual.Type.Member).
+//  8. receiver expression members (typed symbol, tuple slot).
+//  9. entity-generic receiver (recv<Comp>.Prop, alias graphs,
+//     builtin prop IDs).
+//  10. syntactic postfix fallback (bare-entity recv<Comp>.Prop).
+//  11. vector axis read.
+//  12. unknown (accepted silently for corpus compat).
 func (c *checker) checkMember(v *ast.MemberExpr) TypeInfo {
 	// Module-qualified type access: Game.E (then .A chains onto it).
 	if id, ok := v.Object.(*ast.IdentExpr); ok {
 		if imp, isAlias := c.ix.importByAlias(c.fid(), id.Name); isAlias {
-			// Alias-qualified graph field (Res.Prefab, Notify.STYLE_X):
-			// record the typed fact so emit can lower GetGraphProperty
-			// without re-resolving the alias.
-			c.recordAliasGraphFieldFact(v, imp)
-			// Alias-qualified event value (GraphAlias.OnShowDialog).
-			if res := c.ix.ResolveCallable(c.fid(), id.Name, v.Name); res.Found && res.Symbol != nil && res.Symbol.ID.Kind == KindEvent {
-				c.recordEventRef(v, res.Symbol)
-				return c.classify(builtinTypeRef(dialect.BuiltinEventID))
-			}
-			// Graph field wins over a same-named type in the aliased
-			// module (Res.Tooltip is both a component and a Res graph
-			// field; in value position it denotes the field — the
-			// fact recorded above). Type-name values fall through.
-			if ft, found := c.aliasGraphFieldType(imp, v.Name); found {
-				return ft
-			}
-			if res := c.ix.ResolveType(c.fid(), id.Name, v.Name); res.Found {
-				if res.Symbol != nil && res.Symbol.ID.Kind == KindGraph {
-					c.recordRef(v, Ref{Kind: RefGraphRef, Module: res.Symbol.ID.Module, Graph: res.Symbol.ID.Name})
-				} else if res.Symbol != nil {
-					c.recordRef(v, Ref{Kind: RefTypeName, Module: res.Symbol.ID.Module, Graph: res.Symbol.ID.Name})
-				}
-				return c.classify(ast.DomainType{Qualifier: id.Name, Type: ast.TypeRef{Name: v.Name}})
-			}
-			// Graph field/func of the aliased graph (Config.Spots): the
-			// member is a field, not a type in that module.
-			if g, ok := c.ix.graphOfAlias(c.fid(), id.Name); ok {
-				if ft, found := c.graphMemberType(g, v.Name); found {
-					if fsym, ok2 := c.graphMemberSymbol(g, v.Name); ok2 && fsym.ID.Kind == KindFunc {
-						c.recordRef(v, Ref{Kind: RefFuncValue, Module: g.ID.Module, Graph: g.ID.Name, FuncName: v.Name, Span: NameSpanOf(fsym)})
-					}
-					return ft
-				}
-			}
-			// Editor/lib alias graphs (Res.Sprite) are not reachable via
-			// graphOfAlias: recover the field type from the same symbol
-			// scan that recorded the RefGraphField fact.
-			if ft, found := c.aliasGraphFieldType(imp, v.Name); found {
-				return ft
-			}
-			return TypeInfo{Class: ClassUnknown}
+			return c.checkMemberAlias(v, id, imp)
 		}
 		// Qualified event value: Qual.Event (V1 bindEvent qualifier path).
 		if res := c.ix.ResolveCallable(c.fid(), id.Name, v.Name); res.Found && res.Symbol != nil && res.Symbol.ID.Kind == KindEvent {
@@ -226,5 +205,58 @@ func (c *checker) checkMember(v *ast.MemberExpr) TypeInfo {
 	// Unknown members on entity/editor values are not modeled in
 	// this slice; accepting them here keeps the corpus gate at
 	// zero false positives while member resolution is completed.
+	return TypeInfo{Class: ClassUnknown}
+}
+
+// checkMemberAlias resolves `Alias.Member` where Alias is an import
+// alias. Stage order (locked by fixtures; see checkMember doc):
+//  1. record aliased graph-field fact for emit;
+//  2. event value;
+//  3. aliased graph field type (wins over same-named type);
+//  4. type-name / graph-ref value;
+//  5. aliased-graph member via graphOfAlias;
+//  6. editor/lib alias field scan (same source as stage 1).
+func (c *checker) checkMemberAlias(v *ast.MemberExpr, id *ast.IdentExpr, imp *ImportRef) TypeInfo {
+	// Stage 1: Alias-qualified graph field (Res.Prefab, Notify.STYLE_X):
+	// record the typed fact so emit can lower GetGraphProperty
+	// without re-resolving the alias.
+	c.recordAliasGraphFieldFact(v, imp)
+	// Stage 2: Alias-qualified event value (GraphAlias.OnShowDialog).
+	if res := c.ix.ResolveCallable(c.fid(), id.Name, v.Name); res.Found && res.Symbol != nil && res.Symbol.ID.Kind == KindEvent {
+		c.recordEventRef(v, res.Symbol)
+		return c.classify(builtinTypeRef(dialect.BuiltinEventID))
+	}
+	// Stage 3: Graph field wins over a same-named type in the aliased
+	// module (Res.Tooltip is both a component and a Res graph
+	// field; in value position it denotes the field — the
+	// fact recorded above). Type-name values fall through.
+	if ft, found := c.aliasGraphFieldType(imp, v.Name); found {
+		return ft
+	}
+	// Stage 4: type-name / graph-ref value in the aliased module.
+	if res := c.ix.ResolveType(c.fid(), id.Name, v.Name); res.Found {
+		if res.Symbol != nil && res.Symbol.ID.Kind == KindGraph {
+			c.recordRef(v, Ref{Kind: RefGraphRef, Module: res.Symbol.ID.Module, Graph: res.Symbol.ID.Name})
+		} else if res.Symbol != nil {
+			c.recordRef(v, Ref{Kind: RefTypeName, Module: res.Symbol.ID.Module, Graph: res.Symbol.ID.Name})
+		}
+		return c.classify(ast.DomainType{Qualifier: id.Name, Type: ast.TypeRef{Name: v.Name}})
+	}
+	// Stage 5: Graph field/func of the aliased graph (Config.Spots): the
+	// member is a field, not a type in that module.
+	if g, ok := c.ix.graphOfAlias(c.fid(), id.Name); ok {
+		if ft, found := c.graphMemberType(g, v.Name); found {
+			if fsym, ok2 := c.graphMemberSymbol(g, v.Name); ok2 && fsym.ID.Kind == KindFunc {
+				c.recordRef(v, Ref{Kind: RefFuncValue, Module: g.ID.Module, Graph: g.ID.Name, FuncName: v.Name, Span: NameSpanOf(fsym)})
+			}
+			return ft
+		}
+	}
+	// Stage 6: Editor/lib alias graphs (Res.Sprite) are not reachable via
+	// graphOfAlias: recover the field type from the same symbol
+	// scan that recorded the RefGraphField fact.
+	if ft, found := c.aliasGraphFieldType(imp, v.Name); found {
+		return ft
+	}
 	return TypeInfo{Class: ClassUnknown}
 }

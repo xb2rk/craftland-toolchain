@@ -16,9 +16,20 @@ func (b *builder) storageTypeID(t ir.TypeRef) uint64 {
 }
 
 // storageTypeIDOK is the V1 storageTypeIDFor decision list over IR
-// types: nil → RetSub; alias → object (resolved 0); tuple → erased
-// List<object>; func-point → FuncPoint; Property carrier → int64;
-// List/Map families → erased collection IDs; else named lookup.
+// types, in V1 order (each stage locked by fixtures; do not reorder
+// without updating them):
+//  1. nil → RetSub;
+//  2. alias → object (resolved 0), unless the name is a real
+//     mirror/editor carrier (Number → component ID);
+//  3. tuple → erased List<object>;
+//  4. func type → FuncPoint carrier (signature interning is
+//     return/typeof-only);
+//  5. Property carrier → int64;
+//  6. enum → element/carrier storage ID (enumStorageID);
+//  7. entity<T> → entityStorageID (graph owners interned,
+//     component owners use the component ID);
+//  8. List/Map families → erased collection IDs;
+//  9. named lookup (mirror → editor → allocator).
 
 func (b *builder) storageTypeIDOK(t ir.TypeRef) (uint64, bool) {
 	if t.Name == "nil" {
