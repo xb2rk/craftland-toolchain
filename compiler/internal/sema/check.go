@@ -440,6 +440,13 @@ func (c *checker) checkHeaderDecl(d ast.Decl) {
 		}
 	case *ast.ComponentDecl:
 		c.checkDomainType(h.Name)
+		for _, dec := range h.Decorators {
+			if dec.Kind == ast.DecoratorCombine {
+				for _, bt := range dec.Types {
+					c.checkDomainType(bt)
+				}
+			}
+		}
 		for i := range h.Fields {
 			c.checkFieldDecl(&h.Fields[i], false)
 		}

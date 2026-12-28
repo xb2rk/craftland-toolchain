@@ -397,6 +397,28 @@ func TestLowerHeaderKinds(t *testing.T) {
 	if _, ok := fp.Payload.(*ir.FuncPointHeaderPayload); !ok {
 		t.Errorf("ScoreFunc payload = %T", fp.Payload)
 	}
+	// Component bases from [combine Counter] and the readonly
+	// field flag land on the payload.
+	view := byKind[ir.HeaderComponent]
+	if view.Name != "View" {
+		t.Fatalf("component header = %q", view.Name)
+	}
+	vp := view.Payload.(*ir.ComponentHeaderPayload)
+	if len(vp.Bases) != 1 || vp.Bases[0].Name != "Counter" {
+		t.Errorf("View bases = %+v, want [Counter]", vp.Bases)
+	}
+	var sawReadonly bool
+	for _, f := range vp.Fields {
+		if f.Name == "Serial" && f.ReadOnly {
+			sawReadonly = true
+		}
+		if f.Name == "Title" && f.ReadOnly {
+			t.Error("Title must not be readonly")
+		}
+	}
+	if !sawReadonly {
+		t.Error("Serial readonly flag missing")
+	}
 }
 
 // TestLowerAnonCaptureSlot: an anonymous function frame starts

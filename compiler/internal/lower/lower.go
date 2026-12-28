@@ -178,6 +178,11 @@ func (l *lowerer) graph(g *ast.GraphDecl) *ir.Graph {
 // their Init's lowered type (see ir.Field doc).
 func (l *lowerer) field(fd *ast.FieldDecl) ir.Field {
 	out := ir.Field{Name: fd.Name, NameSpan: fd.NameSpan, Span: fd.Span_}
+	for _, dec := range fd.Decorators {
+		if dec.Kind == ast.DecoratorReadOnly {
+			out.ReadOnly = true
+		}
+	}
 	if fd.Type != nil {
 		t := l.convertBySpan(*fd.Type)
 		out.Type = &t
@@ -334,6 +339,13 @@ func (l *lowerer) header(d ast.Decl) (ir.HeaderDecl, bool) {
 	case *ast.ComponentDecl:
 		mark(ir.HeaderComponent, h.Name.Type.Name, sema.KindComponent)
 		p := &ir.ComponentHeaderPayload{Modifier: h.Modifier}
+		for _, dec := range h.Decorators {
+			if dec.Kind == ast.DecoratorCombine {
+				for _, bt := range dec.Types {
+					p.Bases = append(p.Bases, l.convertBySpan(bt))
+				}
+			}
+		}
 		for i := range h.Fields {
 			p.Fields = append(p.Fields, l.field(&h.Fields[i]))
 		}

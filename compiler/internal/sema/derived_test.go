@@ -268,3 +268,32 @@ func TestDerivedTypeIDFailClosed(t *testing.T) {
 		t.Errorf("frozen hit = %d/%v, want %d", id, ok, idBefore)
 	}
 }
+
+// TestDerivedAllObjectCollapse pins the erased-family collapse
+// (V1 typid.go AssemblyGenericFamily): List<object> and
+// Map<object,object> resolve to the pinned family IDs and are
+// never interned, even before the freeze.
+func TestDerivedAllObjectCollapse(t *testing.T) {
+	reg, _ := derivedFixture(t)
+	al := alloc.New(uint64(dialect.IDFloor), nil)
+	reg.AllocateNamedSymbols(al)
+	obj := sema.ScalarType(dialect.BuiltinObject)
+	if id, ok := reg.DerivedTypeID(sema.ListType(obj), al); !ok || id != dialect.AssemblyFamilyList {
+		t.Errorf("List<object> = %d/%v, want family %d", id, ok, dialect.AssemblyFamilyList)
+	}
+	if id, ok := reg.DerivedTypeID(sema.MapType(obj, obj), al); !ok || id != dialect.AssemblyFamilyMap {
+		t.Errorf("Map<object,object> = %d/%v, want family %d", id, ok, dialect.AssemblyFamilyMap)
+	}
+	for _, dt := range al.DerivedTypes() {
+		if dt.Kind == "List" || dt.Kind == "Map" {
+			t.Errorf("all-object shape must not intern, found %q", dt.Key)
+		}
+	}
+	// Mixed shapes still intern.
+	if id, ok := reg.DerivedTypeID(sema.ListType(sema.ScalarType(dialect.BuiltinInt)), al); !ok || id == 0 || id == dialect.AssemblyFamilyList {
+		t.Errorf("List<int> = %d/%v, want interned derived ID", id, ok)
+	}
+	if id, ok := reg.DerivedTypeID(sema.MapType(obj, sema.ScalarType(dialect.BuiltinInt)), al); !ok || id == 0 || id == dialect.AssemblyFamilyMap {
+		t.Errorf("Map<object,int> = %d/%v, want interned derived ID", id, ok)
+	}
+}

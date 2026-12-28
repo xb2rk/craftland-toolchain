@@ -365,12 +365,12 @@ var fieldRatchet = map[string]int{
 	"ir.SwitchPayload":             2,
 	"ir.Param":                     7,
 	"ir.Func":                      7,
-	"ir.Field":                     5,
+	"ir.Field":                     6, // +ReadOnly (Phase 4 assembly attrs)
 	"ir.EventListener":             8,
 	"ir.Graph":                     10,
 	"ir.HeaderDecl":                8,
 	"ir.TupleHeaderPayload":        1,
-	"ir.ComponentHeaderPayload":    2,
+	"ir.ComponentHeaderPayload":    3, // +Bases (Phase 4 [combine] bases)
 	"ir.EnumHeaderPayload":         1,
 	"ir.EnumMemberIR":              3,
 	"ir.DefineHeaderPayload":       1,

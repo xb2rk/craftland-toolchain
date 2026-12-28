@@ -175,6 +175,12 @@ func (r *Registry) DerivedTypeID(h TypeHandle, al *alloc.Allocator) (uint64, boo
 		id, ok := al.TypeID(p.Target.String())
 		return id, ok && id != 0
 	case *ListTypePayload:
+		// All-object collapse (V1 typid.go): erased families
+		// carry the pinned assembly family ID, never an
+		// interned derived entry.
+		if isObjectScalar(p.Elem) {
+			return dialect.AssemblyFamilyList, true
+		}
 		elemID, ok := r.DerivedTypeID(p.Elem, al)
 		if !ok {
 			return 0, false
@@ -183,6 +189,9 @@ func (r *Registry) DerivedTypeID(h TypeHandle, al *alloc.Allocator) (uint64, boo
 		id := al.InternType(key, "List", []uint64{elemID})
 		return id, id != 0
 	case *MapTypePayload:
+		if isObjectScalar(p.Key) && isObjectScalar(p.Elem) {
+			return dialect.AssemblyFamilyMap, true
+		}
 		keyID, ok := r.DerivedTypeID(p.Key, al)
 		if !ok {
 			return 0, false

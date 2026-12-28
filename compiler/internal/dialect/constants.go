@@ -22,3 +22,13 @@ const IDFloor = 100000
 // Provenance: same as IDFloor — OB55-era, carried into OB56
 // unchanged (V1 alloc StableMaxID).
 const MaxStableID uint64 = (uint64(1) << 53) - 1
+
+// Assembly generic family tags (UgcType GenericsID): the erased
+// List<object> / Map<object,object> assembly declarations carry
+// these fixed IDs instead of derived interning (V1 bind/typid.go
+// AssemblyGenericFamily, shared with V1 emit/tuple.go; single
+// source here so sema collapse and emit registration agree).
+const (
+	AssemblyFamilyList uint64 = 1
+	AssemblyFamilyMap  uint64 = 216
+)

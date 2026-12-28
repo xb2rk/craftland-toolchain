@@ -36,12 +36,14 @@ type Func struct {
 }
 
 // Field is a graph/tuple/component/declare field in IR form.
-// Type is nil when inferred from Init.
+// Type is nil when inferred from Init. ReadOnly records a
+// [readonly] field decorator (assembly attributes bit).
 type Field struct {
 	Name     string
 	NameSpan contract.Span
 	Type     *TypeRef
 	Init     *Expr
+	ReadOnly bool
 	Span     contract.Span
 }
 
@@ -123,6 +125,10 @@ func (*TupleHeaderPayload) isHeaderPayload() {}
 type ComponentHeaderPayload struct {
 	Modifier string
 	Fields   []Field
+	// Bases are the [combine ...] decorator component bases
+	// in source order (assembly base list after the builtin
+	// Component base).
+	Bases []TypeRef
 }
 
 func (*ComponentHeaderPayload) isHeaderPayload() {}
