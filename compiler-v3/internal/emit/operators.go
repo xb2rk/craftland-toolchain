@@ -13,7 +13,6 @@ import (
 // Compound assignment reuses the same rows via assignBaseBinaryOp.
 type operatorRow struct {
 	op       ast.BinaryOp
-	name     string
 	opcode   dialect.OpcodeName
 	selector int64
 	ret      dialect.BuiltinType // BuiltinUnknown = derive from result/operands
@@ -21,24 +20,24 @@ type operatorRow struct {
 }
 
 var operatorTable = []operatorRow{
-	{ast.OpLt, "Invoke Compare", dialect.OpCompare, 1, dialect.BuiltinBool, false},
-	{ast.OpLte, "Invoke Compare", dialect.OpCompare, 2, dialect.BuiltinBool, false},
-	{ast.OpGte, "Invoke Compare", dialect.OpCompare, 3, dialect.BuiltinBool, false},
-	{ast.OpGt, "Invoke Compare", dialect.OpCompare, 4, dialect.BuiltinBool, false},
-	{ast.OpEq, "Invoke Compare", dialect.OpCompare, 5, dialect.BuiltinBool, false},
-	{ast.OpNeq, "Invoke Compare", dialect.OpCompare, 6, dialect.BuiltinBool, false},
-	{ast.OpAnd, "Invoke Compare", dialect.OpCompare, 7, dialect.BuiltinBool, false},
-	{ast.OpOr, "Invoke Compare", dialect.OpCompare, 8, dialect.BuiltinBool, false},
-	{ast.OpAdd, "Invoke Arithmetic", dialect.OpArithmetic, 1, dialect.BuiltinNumber, false},
-	{ast.OpSub, "Invoke Arithmetic", dialect.OpArithmetic, 2, dialect.BuiltinNumber, false},
-	{ast.OpMul, "Invoke Arithmetic", dialect.OpArithmetic, 3, dialect.BuiltinNumber, false},
-	{ast.OpDiv, "Invoke Arithmetic", dialect.OpArithmetic, 4, dialect.BuiltinNumber, false},
-	{ast.OpMod, "Invoke Arithmetic", dialect.OpArithmetic, 5, dialect.BuiltinNumber, false},
-	{ast.OpBitAnd, "Invoke BitwiseCommon", dialect.OpBitwiseCommon, 6, dialect.BuiltinInt, true},
-	{ast.OpBitOr, "Invoke BitwiseCommon", dialect.OpBitwiseCommon, 7, dialect.BuiltinInt, true},
-	{ast.OpBitXor, "Invoke BitwiseCommon", dialect.OpBitwiseCommon, 8, dialect.BuiltinInt, true},
-	{ast.OpShl, "Invoke BitwiseCommon", dialect.OpBitwiseCommon, 9, dialect.BuiltinInt, true},
-	{ast.OpShr, "Invoke BitwiseCommon", dialect.OpBitwiseCommon, 10, dialect.BuiltinInt, true},
+	{ast.OpLt, dialect.OpCompare, 1, dialect.BuiltinBool, false},
+	{ast.OpLte, dialect.OpCompare, 2, dialect.BuiltinBool, false},
+	{ast.OpGte, dialect.OpCompare, 3, dialect.BuiltinBool, false},
+	{ast.OpGt, dialect.OpCompare, 4, dialect.BuiltinBool, false},
+	{ast.OpEq, dialect.OpCompare, 5, dialect.BuiltinBool, false},
+	{ast.OpNeq, dialect.OpCompare, 6, dialect.BuiltinBool, false},
+	{ast.OpAnd, dialect.OpCompare, 7, dialect.BuiltinBool, false},
+	{ast.OpOr, dialect.OpCompare, 8, dialect.BuiltinBool, false},
+	{ast.OpAdd, dialect.OpArithmetic, 1, dialect.BuiltinNumber, false},
+	{ast.OpSub, dialect.OpArithmetic, 2, dialect.BuiltinNumber, false},
+	{ast.OpMul, dialect.OpArithmetic, 3, dialect.BuiltinNumber, false},
+	{ast.OpDiv, dialect.OpArithmetic, 4, dialect.BuiltinNumber, false},
+	{ast.OpMod, dialect.OpArithmetic, 5, dialect.BuiltinNumber, false},
+	{ast.OpBitAnd, dialect.OpBitwiseCommon, 6, dialect.BuiltinInt, true},
+	{ast.OpBitOr, dialect.OpBitwiseCommon, 7, dialect.BuiltinInt, true},
+	{ast.OpBitXor, dialect.OpBitwiseCommon, 8, dialect.BuiltinInt, true},
+	{ast.OpShl, dialect.OpBitwiseCommon, 9, dialect.BuiltinInt, true},
+	{ast.OpShr, dialect.OpBitwiseCommon, 10, dialect.BuiltinInt, true},
 }
 
 func operatorInfo(op ast.BinaryOp) (operatorRow, bool) {
@@ -157,7 +156,7 @@ func (b *builder) emitUnary(fc *fnCtx, span contract.Span, op ast.UnaryOp, opera
 	v := b.emitValueExpr(fc, operand)
 	switch op {
 	case ast.OpNot:
-		m := stmtCaller(span, "Invoke Not", b.opcode(dialect.OpNot), []*wire.Msg{v}, nil)
+		m := b.stmtCallerByOp(span, dialect.OpNot, []*wire.Msg{v}, nil)
 		if id, ok := b.mirrorTypeID("bool"); ok {
 			m.V[wire.FuncCallerFieldReturnType] = wire.V64(id)
 		}
@@ -166,7 +165,7 @@ func (b *builder) emitUnary(fc *fnCtx, span contract.Span, op ast.UnaryOp, opera
 		// Unary minus lowers through Arithmetic(-1 * v) (V1 lowerBinary),
 		// so its selector comes from OpMul and ReturnType is Number.
 		mulRow, _ := operatorInfo(ast.OpMul)
-		m := stmtCaller(span, mulRow.name, b.opcode(mulRow.opcode), []*wire.Msg{wire.VarValueInt(-1), wire.VarValueInt(mulRow.selector), v}, nil)
+		m := b.stmtCallerByOp(span, mulRow.opcode, []*wire.Msg{wire.VarValueInt(-1), wire.VarValueInt(mulRow.selector), v}, nil)
 		if mid, ok := b.mirrorTypeID(dialect.CarrierOf(mulRow.ret).Name); ok {
 			m.V[wire.FuncCallerFieldReturnType] = wire.V64(mid)
 		} else if id, ok := b.storageTypeIDOK(operand.Type); ok && id != 0 {
@@ -268,7 +267,7 @@ func (b *builder) emitBinaryValues(fc *fnCtx, span, leftPos contract.Span, op as
 	} else {
 		params = []*wire.Msg{l, wire.VarValueInt(row.selector), r}
 	}
-	m := stmtCaller(pos, row.name, b.opcode(row.opcode), params, nil)
+	m := b.stmtCallerByOp(pos, row.opcode, params, nil)
 	if id, ok := b.mirrorTypeID(dialect.CarrierOf(row.ret).Name); ok {
 		m.V[wire.FuncCallerFieldReturnType] = wire.V64(id)
 	} else if id, ok := b.storageTypeIDOK(resultType); ok && id != 0 {

@@ -243,15 +243,15 @@ func (b *builder) graphCallReceiver(fc *fnCtx, callee *ir.Expr) *wire.Msg {
 	}
 	pos := calleeSpan(callee)
 	if id, ok := b.apiID("", "GetGlobalEntity"); ok {
-		m := stmtCaller(pos, "Invoke GetGlobalEntity", id, nil, nil)
-		gt := ir.TypeRef{Class: sema.ClassGeneric, Family: ast.FamilyEntity, Args: []ir.TypeRef{{Name: "Global"}}}
+		m := stmtCaller(pos, dialect.CallerName(dialect.OpGlobalEntity), id, nil, nil)
+		gt := entitySingletonType(dialect.GlobalEntityOwner)
 		if tid := b.typeLiteralID(gt); tid != 0 && tid != retVoid {
 			m.V[wire.FuncCallerFieldReturnType] = wire.V64(tid)
 		}
 		return wire.FuncVal(m)
 	}
-	m := stmtCaller(pos, "Invoke GetGlobalEntity", b.opcode(dialect.OpGlobalEntity), nil, nil)
-	if id, ok := b.mirrorTypeID("entity"); ok {
+	m := b.stmtCallerByOp(pos, dialect.OpGlobalEntity, nil, nil)
+	if id, ok := b.mirrorTypeID(dialect.BuiltinEntity.Name()); ok {
 		m.V[wire.FuncCallerFieldReturnType] = wire.V64(id)
 	}
 	return wire.FuncVal(m)

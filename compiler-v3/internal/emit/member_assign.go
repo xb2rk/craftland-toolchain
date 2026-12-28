@@ -124,14 +124,14 @@ func (b *builder) emitGraphFieldAssign(fc *fnCtx, span contract.Span, target *ir
 		if isPostfix {
 			pos = dotOrName(p)
 		}
-		current := wire.FuncVal(stmtCaller(pos, "Invoke GetGraphProperty", b.opcode(dialect.OpGetGraphField), []*wire.Msg{recv, wire.VarValueString(b.graphIDFor(target.Ref.Module, target.Ref.Graph)), wire.VarValueString(fpos)}, nil))
+		current := wire.FuncVal(b.stmtCallerByOp(pos, dialect.OpGetGraphField, []*wire.Msg{recv, wire.VarValueString(b.graphIDFor(target.Ref.Module, target.Ref.Graph)), wire.VarValueString(fpos)}, nil))
 		concat := b.stringConcatValue(span, current, rhs)
 		if concat == nil {
 			return nil
 		}
 		rhs, mode = concat, 0
 	}
-	return one(statementCaller(span, "Invoke SetGraphProperty", b.opcode(dialect.OpSetGraphField), []*wire.Msg{recv, wire.VarValueString(b.graphIDFor(target.Ref.Module, target.Ref.Graph)), wire.VarValueString(fpos), rhs, wire.VarValueInt(mode)}, nil))
+	return one(b.statementCallerByOp(span, dialect.OpSetGraphField, []*wire.Msg{recv, wire.VarValueString(b.graphIDFor(target.Ref.Module, target.Ref.Graph)), wire.VarValueString(fpos), rhs, wire.VarValueInt(mode)}, nil))
 }
 
 func (b *builder) emitPropertyAssign(fc *fnCtx, span contract.Span, target *ir.Expr, p *ir.MemberPayload, hostExpr *ir.Expr, comp string, pid uint64, op ast.AssignOp, value *ir.Expr, compound bool) []*wire.Msg {

@@ -89,6 +89,10 @@ func sortSymParts(parts []interface{}) {
 
 func isEResName(name string) bool { return len(name) >= 4 && name[:4] == "ERes" }
 
+// isVolatileSymbolName marks generation-volatile editor symbols.
+// The exact "Res" graph name is a faithful port of V1
+// generation/symbolparts.go isVolatileName: ERes* entries and the
+// Res graph are re-randomized per regeneration.
 func isVolatileSymbolName(name string) bool {
 	return isEResName(name) || name == "Res"
 }

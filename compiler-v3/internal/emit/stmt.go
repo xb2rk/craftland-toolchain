@@ -93,7 +93,7 @@ func (b *builder) emitStmt(fc *fnCtx, s *ir.Stmt) []*wire.Msg {
 		if p.Value != nil {
 			v = b.emitValueExpr(fc, p.Value)
 		}
-		return one(stmtCaller(s.Span, "Invoke ProcessCtlReturn", b.opcode(dialect.OpProcessCtlReturn), []*wire.Msg{v}, nil))
+		return one(b.stmtCallerByOp(s.Span, dialect.OpProcessCtlReturn, []*wire.Msg{v}, nil))
 	case ir.StmtVarDecl:
 		p := s.Payload.(*ir.VarDeclPayload)
 		pos := posString(p.NameSpan)
@@ -125,10 +125,10 @@ func (b *builder) emitStmt(fc *fnCtx, s *ir.Stmt) []*wire.Msg {
 			init = b.emitValueExpr(fc, p.Init)
 		}
 		fc.declare(p.Name, pos, slotType)
-		typeInfo := wire.NewMsg(map[int][]any{wire.VarValueFieldIsInt64: wire.V64(1)})
+		typeInfo := wire.BoxedInt64Value(0)
 		if tid, ok := b.storageTypeIDOK(slotType); ok {
 			if tid != 0 {
-				typeInfo.V[wire.VarValueFieldInt64Value] = wire.V64(tid)
+				typeInfo = wire.BoxedInt64Value(tid)
 			}
 		} else if typePresent(slotType) {
 			b.unsupported(p.NameSpan, "unsupported emit local decl %s (unresolved storage type ID)", p.Name)
@@ -138,7 +138,7 @@ func (b *builder) emitStmt(fc *fnCtx, s *ir.Stmt) []*wire.Msg {
 		if posString(callerSpan) == "" {
 			callerSpan = s.Span
 		}
-		return one(statementCaller(callerSpan, "Invoke DefLocalVar", b.opcode(dialect.OpDefLocalVar), []*wire.Msg{wire.VarValueString(pos), init, typeInfo}, nil))
+		return one(b.statementCallerByOp(callerSpan, dialect.OpDefLocalVar, []*wire.Msg{wire.VarValueString(pos), init, typeInfo}, nil))
 	case ir.StmtAssign:
 		p := s.Payload.(*ir.AssignPayload)
 		return b.emitAssignOp(fc, s.Span, p.Target, p.Op, p.Value)
@@ -163,15 +163,15 @@ func (b *builder) emitStmt(fc *fnCtx, s *ir.Stmt) []*wire.Msg {
 		p := s.Payload.(*ir.WhilePayload)
 		params := []*wire.Msg{b.emitValueExpr(fc, p.Cond)}
 		subs := b.emitScoped(fc, p.Body.Stmts)
-		return one(statementCaller(s.Span, "Invoke ProcessCtlWhile", b.opcode(dialect.OpProcessCtlWhile), params, subs))
+		return one(b.statementCallerByOp(s.Span, dialect.OpProcessCtlWhile, params, subs))
 	case ir.StmtFor:
 		return one(b.emitFor(fc, s))
 	case ir.StmtSwitch:
 		return b.emitSwitch(fc, s)
 	case ir.StmtBreak:
-		return one(statementCaller(s.Span, "Invoke ProcessCtlBreak", b.opcode(dialect.OpProcessCtlBreak), nil, nil))
+		return one(b.statementCallerByOp(s.Span, dialect.OpProcessCtlBreak, nil, nil))
 	case ir.StmtContinue:
-		return one(statementCaller(s.Span, "Invoke ProcessCtlContinue", b.opcode(dialect.OpProcessCtlContinue), nil, nil))
+		return one(b.statementCallerByOp(s.Span, dialect.OpProcessCtlContinue, nil, nil))
 	case ir.StmtBlock:
 		p := s.Payload.(*ir.BlockPayload)
 		return b.emitScoped(fc, p.Block.Stmts)
@@ -218,7 +218,7 @@ func (b *builder) emitIfArms(fc *fnCtx, span contract.Span, arms []ifArm) *wire.
 		}
 		subs = append(subs, b.emitCodeBlock(fc, a.body, posSpan))
 	}
-	return statementCaller(span, "Invoke ProcessCtlIf", b.opcode(dialect.OpProcessCtlIf), params, subs)
+	return b.statementCallerByOp(span, dialect.OpProcessCtlIf, params, subs)
 }
 
 func (b *builder) emitIf(fc *fnCtx, span contract.Span, p *ir.IfPayload) *wire.Msg {
@@ -272,7 +272,7 @@ func (b *builder) emitCodeBlock(fc *fnCtx, blk *ir.Block, posSpan contract.Span)
 		body = b.emitScoped(fc, blk.Stmts)
 	}
 	m := wire.NewMsg(map[int][]any{
-		wire.FuncCallerFieldName:   wire.S1("CodeBlock"),
+		wire.FuncCallerFieldName:   wire.S1(dialect.CallerName(dialect.OpCodeBlock)),
 		wire.FuncCallerFieldType:   wire.V64(b.opcode(dialect.OpCodeBlock)),
 		wire.FuncCallerFieldParams: wire.Sub(wire.ListVal(nil)),
 	})
@@ -313,7 +313,7 @@ func (b *builder) emitFor(fc *fnCtx, s *ir.Stmt) *wire.Msg {
 			fc.declare(r.Value, vPos, valTyp)
 		}
 		body := b.emitStmts(fc, p.Body)
-		return statementCaller(s.Span, "Invoke ProcessCtlForLoopRange", b.opcode(dialect.OpProcessCtlForRange), []*wire.Msg{wire.VarValueString(kPos), wire.VarValueString(vPos), iter}, body)
+		return b.statementCallerByOp(s.Span, dialect.OpProcessCtlForRange, []*wire.Msg{wire.VarValueString(kPos), wire.VarValueString(vPos), iter}, body)
 	}
 	if p.Clause == nil {
 		b.unsupported(s.Span, "unsupported emit for (missing clause)")
@@ -349,7 +349,7 @@ func (b *builder) emitFor(fc *fnCtx, s *ir.Stmt) *wire.Msg {
 		step = wire.VarValueInt(st)
 	}
 	body := b.emitStmts(fc, p.Body)
-	return statementCaller(s.Span, "Invoke ProcessCtlForIndex", b.opcode(dialect.OpProcessCtlForIndex), []*wire.Msg{wire.VarValueString(iPos), start, end, step}, body)
+	return b.statementCallerByOp(s.Span, dialect.OpProcessCtlForIndex, []*wire.Msg{wire.VarValueString(iPos), start, end, step}, body)
 }
 
 func rangeVarTypes(coll ir.TypeRef) (key, val ir.TypeRef) {

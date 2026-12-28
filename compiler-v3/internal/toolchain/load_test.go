@@ -6,6 +6,7 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"craftland/compiler-v3/internal/testkit"
 	"craftland/compiler-v3/internal/contract"
 	"craftland/compiler-v3/internal/dialect"
 )
@@ -140,8 +141,7 @@ func TestLoadRealRelease(t *testing.T) {
 		t.Skip("FC_RELEASE_ROOT not set")
 	}
 	fsys := os.DirFS(root)
-	const pin = "655E0099AD23AD1131EC72F846E4D4797BC2848196A2F93FB40A0ACD8E1898BA"
-	m, _, err := LoadMirror(fsys, "BuiltinSymbol.json", pin)
+	m, _, err := LoadMirror(fsys, "BuiltinSymbol.json", testkit.MirrorPin)
 	if err != nil {
 		t.Fatalf("load real mirror: %v", err)
 	}

@@ -140,8 +140,7 @@ func TestBuildRealIndex(t *testing.T) {
 		t.Skip("FC_RELEASE_ROOT not set")
 	}
 	fsys := os.DirFS(root)
-	const pin = "655E0099AD23AD1131EC72F846E4D4797BC2848196A2F93FB40A0ACD8E1898BA"
-	mirror, _, err := toolchain.LoadMirror(fsys, "BuiltinSymbol.json", pin)
+	mirror, _, err := toolchain.LoadMirror(fsys, "BuiltinSymbol.json", testkit.MirrorPin)
 	if err != nil {
 		t.Fatalf("mirror: %v", err)
 	}

@@ -216,6 +216,19 @@ func statementCaller(pos contract.Span, name string, op uint64, params []*wire.M
 	return m
 }
 
+// stmtCallerByOp builds a plain caller for a pinned opcode, taking
+// both the numeric code and display name from the dialect tables.
+func (b *builder) stmtCallerByOp(pos contract.Span, op dialect.OpcodeName, params []*wire.Msg, subs []*wire.Msg) *wire.Msg {
+	return stmtCaller(pos, dialect.CallerName(op), b.opcode(op), params, subs)
+}
+
+// statementCallerByOp is stmtCallerByOp with the RetSub sentinel.
+func (b *builder) statementCallerByOp(pos contract.Span, op dialect.OpcodeName, params []*wire.Msg, subs []*wire.Msg) *wire.Msg {
+	m := b.stmtCallerByOp(pos, op, params, subs)
+	m.V[wire.FuncCallerFieldReturnType] = wire.V64(retSub)
+	return m
+}
+
 const (
 	retVoid = ^uint64(0)     // -1
 	retSub  = ^uint64(0) - 1 // -2

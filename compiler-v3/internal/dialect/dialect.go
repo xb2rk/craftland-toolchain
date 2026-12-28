@@ -418,6 +418,56 @@ func OB56Opcodes() []OpcodeSpec {
 	}
 }
 
+// ThisEntityOwner and GlobalEntityOwner are the owner spellings
+// inside entity<T> singleton types (mirror component names, V1
+// runtime:thisEntity/globalEntity classes). Single source shared
+// by sema and emit.
+const (
+	ThisEntityOwner   = "Entity"
+	GlobalEntityOwner = "Global"
+)
+
+// opcodeCallerNames maps an opcode to its stock caller display
+// name (the FuncCaller Name field). Single source: emit builds
+// opcode callers through CallerName instead of repeating literals.
+var opcodeCallerNames = map[OpcodeName]string{
+	OpSetLocalVarByIndex:   "Invoke SetLocalVarByIndex",
+	OpGetLocalVarByIndex:   "Invoke GetLocalVarByIndex",
+	OpBitwiseCommon:        "Invoke BitwiseCommon",
+	OpProcessCtlIf:         "Invoke ProcessCtlIf",
+	OpProcessCtlForIndex:   "Invoke ProcessCtlForIndex",
+	OpProcessCtlBreak:      "Invoke ProcessCtlBreak",
+	OpProcessCtlContinue:   "Invoke ProcessCtlContinue",
+	OpProcessCtlReturn:     "Invoke ProcessCtlReturn",
+	OpProcessCtlWhile:      "Invoke ProcessCtlWhile",
+	OpCodeBlock:            "CodeBlock",
+	OpInvokeGraphFunc:      "Invoke InvokeGraphFunc",
+	OpStartGraphFunc:       "Invoke StartGraphFunc",
+	OpInvokeLocalFunc:      "Invoke InvokeLocalFunc",
+	OpInvokeLocalFuncAsync: "Invoke InvokeLocalFuncAsync",
+	OpInvokeFunctionValue:  "Invoke InvokeFunctionValue",
+	OpStartFunctionValue:   "Invoke StartFunctionValue",
+	OpProcessCtlForRange:   "Invoke ProcessCtlForLoopRange",
+	OpCompare:              "Invoke Compare",
+	OpArithmetic:           "Invoke Arithmetic",
+	OpNot:                  "Invoke Not",
+	OpSetGraphField:        "Invoke SetGraphProperty",
+	OpGetGraphField:        "Invoke GetGraphProperty",
+	OpDefLocalVar:          "Invoke DefLocalVar",
+	OpSetSelfGraphProperty: "Invoke SetSelfGraphProperty",
+	OpGetSelfGraphProperty: "Invoke GetSelfGraphProperty",
+	OpThisEntity:           "Invoke ThisEntity",
+	OpGlobalEntity:         "Invoke GetGlobalEntity",
+}
+
+// CallerName returns the stock caller display name for an opcode.
+func CallerName(op OpcodeName) string {
+	if n, ok := opcodeCallerNames[op]; ok {
+		return n
+	}
+	return "Invoke " + string(op)
+}
+
 // RequiredOpcodes are the opcodes emit depends on; a descriptor
 // missing or renumbering any of them fails ValidatePins.
 var RequiredOpcodes = []OpcodeName{

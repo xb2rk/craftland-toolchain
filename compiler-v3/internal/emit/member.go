@@ -5,7 +5,6 @@ import (
 
 	"craftland/compiler-v3/internal/contract"
 	"craftland/compiler-v3/internal/dialect"
-	"craftland/compiler-v3/internal/frontend/ast"
 	"craftland/compiler-v3/internal/ir"
 	"craftland/compiler-v3/internal/sema"
 	"craftland/compiler-v3/internal/wire"
@@ -72,7 +71,7 @@ func (b *builder) emitMemberValue(fc *fnCtx, e *ir.Expr) *wire.Msg {
 			if _, isPostfix := p.Object.Payload.(*ir.GenericPostfixPayload); isPostfix {
 				pos = dotOrName(p)
 			}
-			return wire.FuncVal(stmtCaller(pos, "Invoke GetGraphProperty", b.opcode(dialect.OpGetGraphField), []*wire.Msg{recv, wire.VarValueString(b.graphIDFor(e.Ref.Module, e.Ref.Graph)), wire.VarValueString(fpos)}, nil))
+			return wire.FuncVal(b.stmtCallerByOp(pos, dialect.OpGetGraphField, []*wire.Msg{recv, wire.VarValueString(b.graphIDFor(e.Ref.Module, e.Ref.Graph)), wire.VarValueString(fpos)}, nil))
 		case sema.RefVectorAxis:
 			spec, ok := dialect.VectorABIOf(e.Ref.VectorHead)
 			if !ok {
@@ -191,8 +190,8 @@ func (b *builder) graphFieldReceiver(fc *fnCtx, object *ir.Expr, span contract.S
 	if gp, ok := object.Payload.(*ir.GenericPostfixPayload); ok {
 		return b.emitValueExpr(fc, gp.Object)
 	}
-	m := stmtCaller(span, "Invoke GetGlobalEntity", b.opcode(dialect.OpGlobalEntity), nil, nil)
-	gt := ir.TypeRef{Class: sema.ClassGeneric, Family: ast.FamilyEntity, Name: "entity", Args: []ir.TypeRef{{Name: "Global"}}}
+	m := b.stmtCallerByOp(span, dialect.OpGlobalEntity, nil, nil)
+	gt := entitySingletonType(dialect.GlobalEntityOwner)
 	if id, ok := b.returnEntityID(gt); ok && id != 0 {
 		m.V[wire.FuncCallerFieldReturnType] = wire.V64(id)
 	}

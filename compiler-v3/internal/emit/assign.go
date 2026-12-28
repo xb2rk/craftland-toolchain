@@ -31,7 +31,7 @@ func (b *builder) emitAssignOp(fc *fnCtx, span contract.Span, target *ir.Expr, o
 				}
 				rhs, mode = concat, 0
 			}
-			return one(statementCaller(span, "Invoke SetLocalVarByIndex", b.opcode(dialect.OpSetLocalVarByIndex), []*wire.Msg{wire.VarValueInt(int64(sl.Index)), rhs, wire.VarValueInt(mode), wire.VarValueString(sl.Pos)}, nil))
+			return one(b.statementCallerByOp(span, dialect.OpSetLocalVarByIndex, []*wire.Msg{wire.VarValueInt(int64(sl.Index)), rhs, wire.VarValueInt(mode), wire.VarValueString(sl.Pos)}, nil))
 		}
 		if fpos, ok := fc.fields[name]; ok {
 			ftyp := ir.TypeRef{}
@@ -51,7 +51,7 @@ func (b *builder) emitAssignOp(fc *fnCtx, span contract.Span, target *ir.Expr, o
 				}
 				rhs, mode = concat, 0
 			}
-			return one(statementCaller(span, "Invoke SetSelfGraphProperty", b.opcode(dialect.OpSetSelfGraphProperty), []*wire.Msg{wire.VarValueString(fpos), rhs, wire.VarValueInt(mode)}, nil))
+			return one(b.statementCallerByOp(span, dialect.OpSetSelfGraphProperty, []*wire.Msg{wire.VarValueString(fpos), rhs, wire.VarValueInt(mode)}, nil))
 		}
 		b.unsupported(span, "unsupported assign target ident %s (unresolved slot/field)", name)
 		return nil
@@ -159,12 +159,12 @@ func (b *builder) emitIndexCompound(fc *fnCtx, span contract.Span, target *ir.Ex
 		slot := fc.nextSlot
 		pos := posString(span) + ":$modify:" + strconv.Itoa(slot-fc.baseSlot)
 		fc.declare("$modify", pos, typ)
-		typeInfo := wire.NewMsg(map[int][]any{wire.VarValueFieldIsInt64: wire.V64(1)})
+		typeInfo := wire.BoxedInt64Value(0)
 		if tid, ok := b.storageTypeIDOK(typ); ok && tid != 0 {
-			typeInfo.V[wire.VarValueFieldInt64Value] = wire.V64(tid)
+			typeInfo = wire.BoxedInt64Value(tid)
 		}
-		temps = append(temps, statementCaller(span, "Invoke DefLocalVar", b.opcode(dialect.OpDefLocalVar), []*wire.Msg{wire.VarValueString(pos), init, typeInfo}, nil))
-		return wire.FuncVal(stmtCaller(span, "Invoke GetLocalVarByIndex", b.opcode(dialect.OpGetLocalVarByIndex), []*wire.Msg{wire.VarValueInt(int64(slot)), wire.VarValueString(pos)}, nil))
+		temps = append(temps, b.statementCallerByOp(span, dialect.OpDefLocalVar, []*wire.Msg{wire.VarValueString(pos), init, typeInfo}, nil))
+		return wire.FuncVal(b.stmtCallerByOp(span, dialect.OpGetLocalVarByIndex, []*wire.Msg{wire.VarValueInt(int64(slot)), wire.VarValueString(pos)}, nil))
 	}
 	base := capture(p.Object, objType)
 	key := capture(p.Index, keyType)

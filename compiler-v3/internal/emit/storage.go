@@ -129,6 +129,12 @@ func (b *builder) typeIDOfOK(t ir.TypeRef) (uint64, bool) {
 	return 0, false
 }
 
+// entitySingletonType builds the entity<owner> type for the
+// thisEntity/globalEntity singleton callers.
+func entitySingletonType(owner string) ir.TypeRef {
+	return ir.TypeRef{Class: sema.ClassGeneric, Family: ast.FamilyEntity, Name: dialect.BuiltinEntity.Name(), Args: []ir.TypeRef{{Name: owner}}}
+}
+
 // entityStorageID resolves an entity<T> storage ID (V1 typid.go,
 // slots/params/VarDef): graph owners intern a derived runtime ID,
 // component owners use the component's own ID, plain entity uses
@@ -185,9 +191,9 @@ func (b *builder) returnEntityID(t ir.TypeRef) (uint64, bool) {
 	owner := typeNameOf(arg)
 	var key string
 	switch {
-	case owner == "Entity":
+	case owner == dialect.ThisEntityOwner:
 		key = runtimeKeyThis
-	case owner == "Global":
+	case owner == dialect.GlobalEntityOwner:
 		key = runtimeKeyGlob
 	default:
 		if cid, ok := b.componentIDByName(owner); ok && cid != 0 {

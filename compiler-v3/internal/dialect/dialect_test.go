@@ -201,6 +201,29 @@ func TestCarrierBoxedAndABITables(t *testing.T) {
 	}
 }
 
+func TestOpcodeCallerNames(t *testing.T) {
+	for _, spec := range OB56Opcodes() {
+		if CallerName(spec.Name) == "" {
+			t.Fatalf("opcode %s has no caller name", spec.Name)
+		}
+		if spec.Name == OpCodeBlock && CallerName(spec.Name) != "CodeBlock" {
+			t.Fatalf("CodeBlock caller=%q", CallerName(spec.Name))
+		}
+	}
+	if got := CallerName(OpGlobalEntity); got != "Invoke GetGlobalEntity" {
+		t.Fatalf("global entity caller=%q", got)
+	}
+	if got := CallerName(OpSetGraphField); got != "Invoke SetGraphProperty" {
+		t.Fatalf("set graph caller=%q", got)
+	}
+	if ThisEntityOwner != "Entity" || GlobalEntityOwner != "Global" {
+		t.Fatalf("entity owner spellings changed: %q/%q", ThisEntityOwner, GlobalEntityOwner)
+	}
+	if ErasedListID != 1 || ErasedMapID != 216 {
+		t.Fatalf("erased collection IDs changed: %d/%d", ErasedListID, ErasedMapID)
+	}
+}
+
 func TestScalarKind_String(t *testing.T) {
 	cases := map[ScalarKind]string{
 		ScalarInt: "int", ScalarFloat: "float", ScalarBool: "bool", ScalarString: "string",

@@ -24,9 +24,9 @@ func (b *builder) emitValueExpr(fc *fnCtx, e *ir.Expr) *wire.Msg {
 		return b.emitIdentValue(fc, e)
 	case ir.ExprEntityRef:
 		if e.HasRef && e.Ref.Kind == sema.RefEntityRef && e.Ref.Global {
-			return wire.FuncVal(b.entityCaller(e, "Invoke GetGlobalEntity", b.opcode(dialect.OpGlobalEntity)))
+			return wire.FuncVal(b.entityCaller(e, dialect.OpGlobalEntity))
 		}
-		return wire.FuncVal(b.entityCaller(e, "Invoke ThisEntity", b.opcode(dialect.OpThisEntity)))
+		return wire.FuncVal(b.entityCaller(e, dialect.OpThisEntity))
 	case ir.ExprCall:
 		m := b.emitCall(fc, e.Span, e, false)
 		if m == nil {
@@ -111,13 +111,13 @@ func (b *builder) emitValueExpr(fc *fnCtx, e *ir.Expr) *wire.Msg {
 // entityCaller builds a ThisEntity/GlobalEntity value caller with
 // the entity ReturnType (stock carries f9 on entity singleton calls;
 // V1 types them entity<Entity> / entity<Global>).
-func (b *builder) entityCaller(e *ir.Expr, name string, op uint64) *wire.Msg {
-	m := stmtCaller(e.Span, name, op, nil, nil)
-	owner := "Entity"
+func (b *builder) entityCaller(e *ir.Expr, op dialect.OpcodeName) *wire.Msg {
+	m := b.stmtCallerByOp(e.Span, op, nil, nil)
+	owner := dialect.ThisEntityOwner
 	if e.HasRef && e.Ref.Kind == sema.RefEntityRef && e.Ref.Global {
-		owner = "Global"
+		owner = dialect.GlobalEntityOwner
 	}
-	et := ir.TypeRef{Class: sema.ClassGeneric, Family: ast.FamilyEntity, Name: "entity", Args: []ir.TypeRef{{Name: owner}}}
+	et := entitySingletonType(owner)
 	if id, ok := b.returnEntityID(et); ok && id != 0 {
 		m.V[wire.FuncCallerFieldReturnType] = wire.V64(id)
 	}
@@ -128,10 +128,10 @@ func (b *builder) emitIdentValue(fc *fnCtx, e *ir.Expr) *wire.Msg {
 	p := e.Payload.(*ir.IdentPayload)
 	name := p.Name
 	if sl, ok := fc.lookup(name); ok {
-		return wire.FuncVal(stmtCaller(e.Span, "Invoke GetLocalVarByIndex", b.opcode(dialect.OpGetLocalVarByIndex), []*wire.Msg{wire.VarValueInt(int64(sl.Index)), wire.VarValueString(sl.Pos)}, nil))
+		return wire.FuncVal(b.stmtCallerByOp(e.Span, dialect.OpGetLocalVarByIndex, []*wire.Msg{wire.VarValueInt(int64(sl.Index)), wire.VarValueString(sl.Pos)}, nil))
 	}
 	if fpos, ok := fc.fields[name]; ok {
-		return wire.FuncVal(stmtCaller(e.Span, "Invoke GetSelfGraphProperty", b.opcode(dialect.OpGetSelfGraphProperty), []*wire.Msg{wire.VarValueString(fpos)}, nil))
+		return wire.FuncVal(b.stmtCallerByOp(e.Span, dialect.OpGetSelfGraphProperty, []*wire.Msg{wire.VarValueString(fpos)}, nil))
 	}
 	if e.HasRef {
 		switch e.Ref.Kind {

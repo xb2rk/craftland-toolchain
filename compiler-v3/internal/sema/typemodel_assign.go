@@ -150,7 +150,7 @@ func (ix *Index) strictIn(actual, expected TypeInfo, inContainer bool) bool {
 // the single boundary where this mirror name is compared; removing
 // it produced 101-1106 false type_mismatch diags on stock corpora
 // (entity<T> vs entity<Entity> targets).
-const rootEntityComponentName = "Entity"
+const rootEntityComponentName = dialect.ThisEntityOwner
 
 func rootEntityType(t TypeInfo) bool {
 	if t.Class == ClassNamed && t.Builtin == dialect.BuiltinEntity {
