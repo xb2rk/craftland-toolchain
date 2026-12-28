@@ -932,10 +932,38 @@ This section records concrete V1 functions/behaviors read after the initial repo
 - Binds editor IDs and stock receiver-type witnesses (globalEntity/thisEntity) with strict shape checks.
 - **V3 mapping:** V3 parity/witness flow not equivalent; no evidence of same receiver-witness validation.
 
-### 15.32 Remaining unread/partial files (explicit)
-V1 bind still not line-read in this pass: `binding.go`? (read), `bindings.go` read, `binding_calls.go` read, `binding_types.go` read, `bindingkey.go` read, `body_ir.go` read, `builtin_bind.go` read, `collection_ir.go` read, `control.go` read, `declarations.go` read, `editor_graphs.go` read, `element_enums.go` read, `emit_lower.go` read, `enums.go` read, `graph.go` read partially earlier? (not fully), `graphfile.go` read, `helpers.go` read, `listeners.go` read, `opcodes.go` read, `operators.go` read, `project_calls.go` read, `replication.go` read, `resource.go` read, `source_types.go` read, `symbol_phase.go` read, `tuple_assembly.go` read, `tuple_fields.go` read, `type_model.go` read, `typid.go` not read, `types.go` not read, `vector_expr.go` read, `witnessbind.go` read, `assembly.go` read, `aliases.go` read.
-Still NOT READ: `bind/typid.go`, `bind/types.go`, `bind/graph.go` full (only header seen), and any bind test files (not inventoried here).
-V1 emit not read: `emit/profile.go`, `emit/editorlink.go`, `emit/bundle.go`, `emit/links.go` read, `emit/validate.go` read, `emit/tuple.go` read, `emit/aliases.go` read.
-V3 tests mostly NOT READ (see Section 11.2); V3 source docs minor not read.
+### 15.32 V1 bind/typid.go (L1-L175)
+- Resolves source type IDs: derived shapes, func signatures -> derived func class / FuncPoint fallback, collections/entity runtime types, scoped named type lookup only (no bare-name fallback), fail-closed unresolved-type diagnostics.
+- `derivedTypeOf` handles tuple assembly special case, recursive type detection, derived part resolution, generic all-object family collapse.
+- **V3 mapping:** V3 `emit/types.go`/session sema resolution is simpler; missing V1-equivalent derived/intern/freeze discipline and entity runtime-type keying.
 
-This means objective is still incomplete.
+### 15.33 V1 bind/types.go (L1-L98)
+- Computes type shapes for collections/tuples from syntax/index; typed source-type shape variant.
+- `internType` stores derived IDs in per-graph used-derived table.
+- **V3 mapping:** V3 has no equivalent type-shape cache/witness model.
+
+### 15.34 V1 bind/graph.go (L1-L276)
+- Defines bind index/GraphCtx/BoundGraph/BoundGraphField.
+- Handles facts recording, editor enum fact recording, platform check (`checkPlatform` with EnforcePlatform gate), display path, graph registration ID/editor blob ID, graph declare value.
+- `displayPath` only prefixes `./Assets/` when path already starts with `Assets/`.
+- **V3 drift:** V3 `session.graphDisplayPath` prefixes `./Assets/<clean>` unconditionally; V3 platform checks only in sema selected points, not bind-wide with same gate.
+
+### 15.35 V1 emit/profile.go (L1-L67)
+- Optional stage profiling (env gated).
+
+### 15.36 V1 emit/editorlink.go (L1-L20)
+- Validates external editor graph field reference shape (`GetGraphField` + GlobalEntity receiver + field exists).
+
+### 15.37 V1 emit/bundle.go (L1-L1090, read)
+- Full bundle generation orchestration: load/alloc, element witnesses, emit assemblies, build assembly bindings/dependency index, bind graphs, resolve symbols, freeze types, lower graphs in parallel, validate graph links/property rows, materialize manifest rows, L2 graph cache key/digest/restore/store.
+- Uses dependency index + graphRow (`d.graphRow`) and validates property rows/graph links before finalizing.
+- **V3 drift:** V3 session does analogous orchestration but lacks this index/validation/L2 discipline and uses heuristic deps.
+
+### 15.38 Remaining unread/partial files (updated)
+V1 bind source files: all major bind source files listed above have now been read line-range/full in this pass except bind tests (not inventoried). Remaining V1 source not read: `bind/*_test.go` (many), other packages outside emit/bind/validate not needed for this P0/P1 scope.
+V1 emit source files unread: none of the listed emit source files remain unread (`aliases,assembly,bundle,dependency,editorlink,files,links,profile,tuple,validate` all read).
+V1 validate read: `validate/validate.go` read.
+V3 source files: all major source files read; docs/minor docs some not read (`frontend/lexer/doc.go`, `sema/doc.go` were marked NOT READ) but low risk.
+V3 tests: still NOT READ line-by-line (Section 11.2 list). No test-coverage matrix by case yet.
+
+Still incomplete for objective: no command evidence (`go test/go vet/corpus/real-project`) due shell restriction; P0/P1 code fixes not implemented; test-coverage matrix not built.
