@@ -1,0 +1,18 @@
+enum Toggle {
+  Off = false
+  On = true
+}
+
+[element float]
+enum Weight {
+  Half = 0.5
+  Full = 1.0
+}
+
+enum Offset {
+  Ahead = Vector2{1.0, 2.0}
+}
+
+component Marker {
+  Score int
+}

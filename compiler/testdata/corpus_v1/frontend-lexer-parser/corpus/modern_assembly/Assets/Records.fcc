@@ -1,0 +1,6 @@
+tuple Record {
+  Metadata object
+  Codes List<int> = {2, 4}
+  Values Map<string,object>
+  Buckets List<List<object>>
+}

@@ -1,0 +1,33 @@
+import "StdLibrary.fcc" as StdLibrary
+import "Hud.fcc" as Hud
+import "EditorGenLib.fcc" as Editor
+import "./Peer.fcg" as Peer
+
+[platform_server]
+static graph Probe {
+  func Run(x int, target entity) int {
+    var y int = target<Peer>.Increase(x)
+    target<Peer>.Items = y
+    var other int = target<Peer>.Items
+    if target<Collider> == nil {
+      return other
+    }
+    return target<Collider>.Arg0
+  }
+  async func Schedule(delay int, target entity) {
+    start target<Peer>.Pause(delay)
+    wait target<Peer>.Pause(delay)
+  }
+  func ReadGlobal(x int) int {
+    return globalEntity<Peer>.Increase(x)
+  }
+  func HasPeer(target entity) bool {
+    return HasComponent(target, typeof(Peer))
+  }
+  func AssetKey() string {
+    return EResKeyPrefab.ConsumableEffect as string
+  }
+  func AssetID() string {
+    return EResPrefab.LevelUpEffect as string
+  }
+}

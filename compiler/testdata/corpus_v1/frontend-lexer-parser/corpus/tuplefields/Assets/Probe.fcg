@@ -1,0 +1,37 @@
+import "StdLibrary.fcc" as Core
+import "./Tuple.fcc" as Contract
+import "EditorGenLib.fcc" as Editor
+
+[platform_server]
+static graph Probe {
+  Main Sample = nil
+  CachedTarget entity<Entity> = nil
+  Cache List<int> = nil
+  Example Sample = Sample{First=7}
+  Handlers Map<int,func(value int) int> = {2: Twice}
+
+  func Twice(input int) int {
+    return input * 2
+  }
+
+  func Echo(x Sample) Sample {
+    return x
+  }
+
+  func Construct(n int) Sample {
+    var first Sample = Sample{First=n}
+    var contextual Sample = {First=11}
+    return first
+  }
+
+  func Load(input Sample, target entity) int {
+    var x Sample = input
+    if x == nil {
+      return 0
+    }
+    x.First = x.Second
+    Main = nil
+    target<Collider>.Arg0 = x.Second
+    return x.First
+  }
+}

@@ -1,0 +1,17 @@
+import "StdLibrary.fcc" as StdLibrary
+import "Hud.fcc" as Hud
+import "EditorGenLib.fcc" as EditorGen
+import "./Contract.fcc" as Contract
+
+[platform_server]
+static graph PartialProbe {
+  func Run(a entity, b entity) {
+    var n int = a<Collider>.Arg0
+    b<UIWidgetButton>.Arg0 = n
+    var item ItemIDType = ItemIDType.DefaultFist
+  }
+
+  event BundlePing() {
+    return
+  }
+}

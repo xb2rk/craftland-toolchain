@@ -1,0 +1,20 @@
+import "StdLibrary.fcc" as StdLibrary
+import "./Tone.fcc" as ToneTypes
+
+static graph Defaults {
+  prefab PrefabID
+  sprite SpriteID
+  paint Color
+
+  func Run() {
+    var p PrefabID
+    var s SpriteID
+    var t Tone
+    var c Color
+  }
+
+  func LocalColor() Color {
+    var local = #11223344
+    return local
+  }
+}
