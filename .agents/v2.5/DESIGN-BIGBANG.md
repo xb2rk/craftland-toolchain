@@ -257,6 +257,19 @@ sửa lõi:
    Graph.ID/base64 staging path). Emit corpus 6 project 0 unsupported
    (1 ngoại lệ BigFloat mantissa overflow khớp V1). Toàn bộ quy tắc
    stock đã học nằm trong engram `architecture/compiler-v3-parity-rules`.
+   **Audit cleanup đợt 3 (sau inc6, đã xong):** Phase 0–2 sửa drift + SSoT
+   (`dialect.CallerName` một nguồn cho mọi caller-name literal,
+   `ThisEntityOwner`/`GlobalEntityOwner`, `wire.BoxedInt64Value`,
+   `testkit.MirrorPin`); Phase 3 khóa identity — slot invariant giữa
+   lower/emit qua `declareChecked` (lower cấp `$modify` capture slot đúng
+   thứ tự V1 `bindIndexedUpdate`), allocation event/type/prop theo
+   identity (`TypeIDFor`/`PropIDFor`/`EventIDFor`, header event cấp trước,
+   listener map về ID đã khai báo, listener-only dùng chung một ID theo
+   tên), emit bỏ fallback tra tên, lookup index dựng một lần trong builder;
+   Phase 4 tách `check_call.go` theo trách nhiệm
+   (`check_binary.go`/`member_types.go`/`check_lit.go`). Cổng cuối:
+   `go vet` + full test xanh; emit corpus 6/6 project 0 diag; parity
+   **LethalRun 115/115 và plantsvspet 117/117** canonical-equal với stock.
 7. **Assembly/manifest/validate/session bundle**: cổng: vật hoá được bộ
    file như stock (tên blob, manifest rows) trên fixture + LethalRun.
 8. **Đóng cổng toàn cục**: census 6 project + parity report từng project;

@@ -168,6 +168,19 @@ Chính sách (đã chốt ở DESIGN §8):
   vet sạch, full test xanh, corpus LethalRun+fish-it xanh, parity
   LethalRun vẫn 115/115. Tách Ref/HeaderDecl payload hoãn có chủ đích
   (ratchet khoá, churn > lợi ích ở thời điểm này).
+- ✅ Audit cleanup đợt 3 (Phase 0–5, commit `d476a33`..`7b8d4f8` + docs):
+  drift (CondSpan giữ span `(`, List range key = int, enum storage fallback
+  cho enum JSON-only) → SSoT (`dialect.CallerName`, owner consts
+  `Entity`/`Global`, `BoxedInt64Value`, `testkit.MirrorPin`) → kiến trúc
+  (slot invariant `declareChecked` + lower cấp `$modify` slot theo V1;
+  allocation theo identity `TypeIDFor`/`PropIDFor`/`EventIDFor` — header
+  event cấp trước, listener-only dùng chung một ID theo tên; emit không
+  còn fallback tra tên; index event/prop dựng một lần) → tách
+  `check_call.go` thành `check_binary.go`/`member_types.go`/`check_lit.go`.
+  Cổng cuối đã chạy: `go vet` + full test xanh; emit corpus 6/6 project
+  0 diag (LethalRun 115, plantsvspet 117, DigAPet 256, StealAPet 295,
+  PVZFCC 321, fish-it 502); parity **115/115 LethalRun + 117/117
+  plantsvspet** canonical-equal với stock.
 - Tiếp theo: increment 7 (assembly/manifest/validate/session bundle;
   vật hoá bộ file như stock: tên blob, ScriptManifest, validate).
 - Không sửa v2.5 nữa trừ khi người dùng đổi hướng tường minh.
