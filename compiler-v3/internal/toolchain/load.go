@@ -39,10 +39,12 @@ type MirrorProp struct {
 type Mirror struct {
 	TypesByName map[string]int64
 	EnumsByName map[string]int64
-	// EnumItems maps enum name -> member name -> string value for
-	// string-valued mirror enum items (numeric items are opaque and
-	// skipped, matching V2 builtin.Parse).
-	EnumItems        map[string]map[string]string
+	// EnumItems maps enum name -> member name -> literal value text.
+	// It is a global view and is cleared when the same enum name has
+	// conflicting definitions across files.
+	EnumItems map[string]map[string]string
+	// EnumItemsByFile maps builtin library basename -> enum name -> member name -> literal value text.
+	EnumItemsByFile  map[string]map[string]map[string]string
 	EnumsByFile      map[string]map[string]int64
 	APIsByFile       map[string]map[string]int64
 	EventsByFile     map[string]map[string]int64
@@ -88,6 +90,7 @@ func ParseMirror(data []byte) (*Mirror, error) {
 		TypesByName:      map[string]int64{},
 		EnumsByName:      map[string]int64{},
 		EnumItems:        map[string]map[string]string{},
+		EnumItemsByFile:  map[string]map[string]map[string]string{},
 		EnumsByFile:      map[string]map[string]int64{},
 		APIsByFile:       map[string]map[string]int64{},
 		EventsByFile:     map[string]map[string]int64{},
@@ -129,14 +132,19 @@ func ParseMirror(data []byte) (*Mirror, error) {
 				return nil, fmt.Errorf("toolchain: ambiguous enum %q in builtin library %s", e.Name, base)
 			}
 			byFile[e.Name] = e.ID
+			conflict := false
 			if old, dup := m.EnumsByName[e.Name]; !dup {
 				m.EnumsByName[e.Name] = e.ID
 			} else if old != e.ID {
 				m.EnumsByName[e.Name] = 0
+				conflict = true
 			}
-			if m.EnumItems[e.Name] == nil {
-				m.EnumItems[e.Name] = map[string]string{}
+			fileItems := m.EnumItemsByFile[base]
+			if fileItems == nil {
+				fileItems = map[string]map[string]string{}
+				m.EnumItemsByFile[base] = fileItems
 			}
+			items := map[string]string{}
 			for _, raw := range e.Items {
 				var it struct {
 					Name  string          `json:"Name"`
@@ -152,8 +160,22 @@ func ParseMirror(data []byte) (*Mirror, error) {
 				if v != "" && v != "null" {
 					// Numeric values keep their literal text ("3",
 					// "-19"); string values keep their JSON quoting.
-					m.EnumItems[e.Name][it.Name] = v
+					items[it.Name] = v
 				}
+			}
+			fileItems[e.Name] = items
+			// Global view is convenience only; conflicting same-name enums
+			// across libraries must not overwrite each other's member values.
+			if conflict {
+				delete(m.EnumItems, e.Name)
+				continue
+			}
+			if _, exists := m.EnumItems[e.Name]; !exists {
+				m.EnumItems[e.Name] = items
+			} else {
+				// Same name seen before but not marked conflict by ID? Keep first
+				// and let file-scoped lookup resolve. Do not merge/overwrite.
+				delete(m.EnumItems, e.Name)
 			}
 		}
 		if len(f.Symbol.APIs) > 0 {

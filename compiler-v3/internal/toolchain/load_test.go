@@ -86,6 +86,27 @@ func TestParseMirrorEnumItemsNumericValues(t *testing.T) {
 	}
 }
 
+func TestParseMirrorEnumItems_SameNameDifferentLibraries_NoCollision(t *testing.T) {
+	fixture := `{"FileSpaces":[
+		{"Path":"One.fcc","Symbol":{"Enums":[{"Name":"Shared","ID":11,"Items":[{"Name":"Pick","Value":11}]}]}},
+		{"Path":"Two.fcc","Symbol":{"Enums":[{"Name":"Shared","ID":22,"Items":[{"Name":"Pick","Value":22}]}]}}
+	]}`
+	m, err := ParseMirror([]byte(fixture))
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	if got := m.EnumItemsByFile["One.fcc"]["Shared"]["Pick"]; got != "11" {
+		t.Fatalf("One.Shared.Pick=%q want 11", got)
+	}
+	if got := m.EnumItemsByFile["Two.fcc"]["Shared"]["Pick"]; got != "22" {
+		t.Fatalf("Two.Shared.Pick=%q want 22", got)
+	}
+	// Global ambiguous same-name enum must not keep a colliding merged value.
+	if _, ok := m.EnumItems["Shared"]; ok {
+		t.Fatalf("global EnumItems[Shared] must be absent for conflicting same-name enums, got %v", m.EnumItems["Shared"])
+	}
+}
+
 func TestParseMirrorErrors(t *testing.T) {
 	dup := `{"FileSpaces":[{"Path":"A.fcc","Symbol":{"Components":[{"ID":1,"Name":"X","Props":null},{"ID":2,"Name":"X","Props":null}]}}]}`
 	if _, err := ParseMirror([]byte(dup)); err == nil {

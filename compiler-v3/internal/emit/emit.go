@@ -61,6 +61,7 @@ type builder struct {
 	tupleFields  map[sema.SymbolID][]ir.Field        // tuple symbol -> decl fields
 	eventIDs     map[string]uint64                   // event name -> unique wire ID (built once)
 	propIDs      map[string]uint64                   // comp\x00member -> unique wire ID (built once)
+	graphIDs     map[string]string                   // source path -> canonical graph/blob ID
 	anonFuncs    []anonFuncEntry
 }
 
@@ -68,6 +69,13 @@ type builder struct {
 // (hermetic fixtures); gen supplies mirror/editor/descriptor. The
 // allocator should come from sema.Allocate.
 func EmitProject(files []*ir.File, ix *sema.Index, gen *toolchain.Generation, a *alloc.Allocator) Result {
+	return EmitProjectWithGraphIDs(files, ix, gen, a, nil)
+}
+
+// EmitProjectWithGraphIDs emits graph files using canonical graph/blob IDs
+// when provided (source path -> graph ID). This keeps Graph.ID and cross-graph
+// references consistent with manifest/blob naming.
+func EmitProjectWithGraphIDs(files []*ir.File, ix *sema.Index, gen *toolchain.Generation, a *alloc.Allocator, graphIDs map[string]string) Result {
 	b := &builder{
 		gen:          gen,
 		ix:           ix,
@@ -78,6 +86,7 @@ func EmitProject(files []*ir.File, ix *sema.Index, gen *toolchain.Generation, a 
 		tupleFields:  map[sema.SymbolID][]ir.Field{},
 		eventIDs:     map[string]uint64{},
 		propIDs:      map[string]uint64{},
+		graphIDs:     graphIDs,
 	}
 	desc := dialect.OB56Descriptor()
 	if gen != nil && gen.Descriptor != nil {
@@ -162,6 +171,11 @@ func (b *builder) opcode(name dialect.OpcodeName) uint64 {
 }
 
 func (b *builder) graphID(path string) string {
+	if b != nil && b.graphIDs != nil {
+		if id, ok := b.graphIDs[path]; ok && id != "" {
+			return id
+		}
+	}
 	if b.gen != nil {
 		return b.gen.GraphID(path)
 	}

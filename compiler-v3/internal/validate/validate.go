@@ -41,6 +41,7 @@ func Bundle(b assembly.Bundle) Result {
 	if m.ScriptDepend == nil || m.GraphID2Path == nil || m.ForceExportScripts == nil || m.ElementEnumValueIDs == nil {
 		diags = append(diags, errf("validate: manifest missing required object field"))
 	}
+	graphByID := map[string]*wire.Msg{}
 	for graphID, dp := range m.GraphID2Path {
 		blob, ok := b.Files[graphID]
 		if !ok {
@@ -57,8 +58,30 @@ func Bundle(b assembly.Bundle) Result {
 			diags = append(diags, errf("validate: graph decode failed for "+dp))
 			continue
 		}
+		graphByID[graphID] = msg
+		if got := wire.MsgStr(msg, wire.GraphFieldID); got != "" && got != graphID {
+			diags = append(diags, errf(fmt.Sprintf("validate: graph %s carries ID %q", dp, got)))
+		}
 		if wire.MsgStr(msg, wire.GraphFieldName) == "" {
 			diags = append(diags, errf(fmt.Sprintf("validate: graph %s missing name", dp)))
+		}
+	}
+	for name := range b.Files {
+		if name == assembly.ManifestName || len(name) > 5 && name[len(name)-5:] == ".fccb" || len(name) > 5 && name[len(name)-5:] == ".json" {
+			continue
+		}
+		if _, known := graphByID[name]; !known {
+			diags = append(diags, errf("validate: unreferenced graph blob "+name))
+		}
+	}
+	for graphID := range m.ScriptDepend {
+		if _, ok := m.GraphID2Path[graphID]; !ok {
+			diags = append(diags, errf("validate: ScriptDepend key has no GraphID2Path entry: "+graphID))
+		}
+	}
+	for graphID := range m.ForceExportScripts {
+		if _, ok := m.GraphID2Path[graphID]; !ok {
+			diags = append(diags, errf("validate: ForceExportScripts key has no GraphID2Path entry: "+graphID))
 		}
 	}
 	_ = man

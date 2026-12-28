@@ -18,6 +18,7 @@ import (
 	"craftland/compiler-v3/internal/sema"
 	"craftland/compiler-v3/internal/source"
 	"craftland/compiler-v3/internal/toolchain"
+	"craftland/compiler-v3/internal/validate"
 	"craftland/compiler-v3/internal/wire"
 )
 
@@ -82,7 +83,19 @@ func Compile(ctx context.Context, opts Options) (Result, error) {
 		return Result{Diagnostics: ldiags}, nil
 	}
 	alloc := sema.Allocate(res.Index, gen)
-	emitted := emit.EmitProject(lowered, res.Index, gen, alloc)
+
+	displayBySource := map[string]string{}
+	graphIDs := map[string]string{}
+	for _, f := range lowered {
+		if f == nil || f.Graph == nil {
+			continue
+		}
+		dp := normalizeDisplayPath(displayByPath[f.Path], f.Path)
+		displayBySource[f.Path] = dp
+		graphIDs[f.Path] = assembly.GraphID(dp, gen.Editor.Prefix)
+	}
+
+	emitted := emit.EmitProjectWithGraphIDs(lowered, res.Index, gen, alloc, graphIDs)
 	if len(emitted.Diagnostics) > 0 {
 		return Result{Diagnostics: emitted.Diagnostics}, nil
 	}
@@ -91,10 +104,8 @@ func Compile(ctx context.Context, opts Options) (Result, error) {
 	graphPaths := make([]string, 0, len(emitted.Graphs))
 	forceExports := []string{}
 	rows := map[string]assembly.DepRow{}
-	displayBySource := map[string]string{}
 	for _, g := range emitted.Graphs {
-		dp := normalizeDisplayPath(displayByPath[g.Path], g.Path)
-		displayBySource[g.Path] = dp
+		dp := normalizeDisplayPath(displayBySource[g.Path], g.Path)
 		graphPaths = append(graphPaths, dp)
 		msg := g.Msg
 		if msg == nil {
@@ -167,6 +178,12 @@ func Compile(ctx context.Context, opts Options) (Result, error) {
 	bundle, err := assembly.Materialize(graphFiles, manifest, gen.Editor.Prefix, mode)
 	if err != nil {
 		return Result{}, err
+	}
+	if mode == assembly.ModeGraphManifest {
+		vres := validate.Bundle(bundle)
+		if !vres.OK() {
+			return Result{Diagnostics: vres.Diagnostics}, nil
+		}
 	}
 	return Result{Bundle: bundle}, nil
 }
@@ -363,8 +380,6 @@ func collectRefDepSupplement(res *sema.CheckResult, gen *toolchain.Generation, f
 			case sema.RefEnumValue:
 				if id := enumTypeID(r.EnumType); id != 0 {
 					enums[id] = struct{}{}
-					// V1 adds enum-type ids to component deps when known.
-					comps[id] = struct{}{}
 				}
 			case sema.RefPropertyRead, sema.RefPropertyValue:
 				if r.HasID && r.ID != 0 {
@@ -492,33 +507,33 @@ func mergePartial(a, b map[uint64][]uint64) map[uint64][]uint64 {
 	return out
 }
 
-func collectModules(project []source.File, ix *sema.Index) []string {
-	projectStems := map[string]bool{}
-	for _, f := range project {
-		stem := strings.ToLower(strings.TrimSuffix(filepath.Base(f.Path), filepath.Ext(f.Path)))
-		projectStems[stem] = true
-	}
+func collectModules(_ []source.File, ix *sema.Index) []string {
 	seen := map[string]bool{}
 	out := []string{}
-	if ix != nil {
-		for _, info := range ix.Files() {
-			if info == nil || info.Tier != sema.TierProject || info.Parsed == nil {
+	if ix == nil {
+		return out
+	}
+	for _, info := range ix.Files() {
+		if info == nil || info.Tier != sema.TierProject || info.Parsed == nil {
+			continue
+		}
+		for _, imp := range info.Imports {
+			if imp.Tier == sema.TierProject || imp.Module == "" {
 				continue
 			}
-			for _, imp := range info.Imports {
-				if imp.Tier == sema.TierProject {
-					continue
-				}
-				name := strings.TrimSuffix(filepath.Base(imp.Module), filepath.Ext(imp.Module))
-				lower := strings.ToLower(name)
-				if name == "" || projectStems[lower] || seen[lower] {
-					continue
-				}
-				seen[lower] = true
-				out = append(out, name)
+			name := strings.TrimSuffix(filepath.Base(imp.Module), filepath.Ext(imp.Module))
+			if name == "" {
+				continue
 			}
+			key := strings.ToLower(name)
+			if seen[key] {
+				continue
+			}
+			seen[key] = true
+			out = append(out, name)
 		}
 	}
+	sort.Strings(out)
 	return out
 }
 
@@ -556,13 +571,52 @@ func defaultReleaseRoot() string {
 }
 
 func WriteBundle(outDir string, b assembly.Bundle) error {
-	if err := os.MkdirAll(outDir, 0o755); err != nil {
+	if len(b.Files) == 0 {
+		return fmt.Errorf("session: refusing to write empty bundle")
+	}
+	parent := filepath.Dir(filepath.Clean(outDir))
+	if err := os.MkdirAll(parent, 0o755); err != nil {
 		return err
 	}
-	for name, data := range b.Files {
-		if err := os.WriteFile(filepath.Join(outDir, name), data, 0o644); err != nil {
+	stage, err := os.MkdirTemp(parent, "."+filepath.Base(filepath.Clean(outDir))+".stage-*")
+	if err != nil {
+		return err
+	}
+	cleanup := true
+	defer func() {
+		if cleanup {
+			_ = os.RemoveAll(stage)
+		}
+	}()
+	names := make([]string, 0, len(b.Files))
+	for name := range b.Files {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		if err := os.WriteFile(filepath.Join(stage, name), b.Files[name], 0o644); err != nil {
 			return err
 		}
+	}
+	backup := ""
+	if _, err := os.Stat(outDir); err == nil {
+		backup = outDir + ".old"
+		_ = os.RemoveAll(backup)
+		if err := os.Rename(outDir, backup); err != nil {
+			return err
+		}
+	} else if !os.IsNotExist(err) {
+		return err
+	}
+	if err := os.Rename(stage, outDir); err != nil {
+		if backup != "" {
+			_ = os.Rename(backup, outDir)
+		}
+		return err
+	}
+	cleanup = false
+	if backup != "" {
+		_ = os.RemoveAll(backup)
 	}
 	return nil
 }

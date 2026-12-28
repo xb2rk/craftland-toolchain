@@ -170,25 +170,12 @@ func classifyValue(schema string, field int, space string, id uint64, own Owners
 		return
 	case idSpaceType:
 		// VarValue.Int64Value carries mixed payloads (literals and IDs).
-		// Only classify when the ID is known to ownership to avoid literal false positives.
+		// Only classify property refs by known owner.property IDs.
+		// Do not classify event/component/enum IDs here: a numeric literal can
+		// collide with a real ID and create false manifest deps.
 		if schema == "VarValue" && field == wire.VarValueFieldInt64Value {
 			if _, ok := own.Props[id]; ok {
 				addProp(id)
-				return
-			}
-			if _, ok := own.Events[id]; ok {
-				addEvent(id)
-				return
-			}
-			// components/enums may also appear as typed IDs in other contexts; for Int64Value
-			// only accept known component/enum IDs to stay conservative.
-			if _, ok := own.Components[id]; ok {
-				addTypeID(id)
-				return
-			}
-			if _, ok := own.Enums[id]; ok {
-				addTypeID(id)
-				return
 			}
 			return
 		}

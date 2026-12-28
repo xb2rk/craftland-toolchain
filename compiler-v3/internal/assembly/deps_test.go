@@ -77,3 +77,23 @@ func TestCollectGraphDeps_BelowFloorTypeIDIgnored(t *testing.T) {
 		t.Fatalf("below-floor component should be ignored, got %v", comps)
 	}
 }
+
+func TestCollectGraphDeps_Int64LiteralMatchingEventID_IsNotEventDep(t *testing.T) {
+	gen := &toolchain.Generation{Editor: &toolchain.EditorSnapshot{
+		Events: map[string]toolchain.EditorEvent{"E": {ID: 100005}},
+	}}
+	own := NewOwnership(gen)
+	g := wire.NewMsg(map[int][]any{
+		wire.GraphFieldFunctions: wire.MsgsToAny([]*wire.Msg{
+			wire.NewMsg(map[int][]any{
+				wire.FuncCallerFieldParams: wire.MsgsToAny([]*wire.Msg{
+					wire.NewMsg(map[int][]any{wire.VarValueFieldInt64Value: wire.V64(100005)}),
+				}),
+			}),
+		}),
+	})
+	comps, enums, events, partial := CollectGraphDeps(g, own)
+	if len(comps) != 0 || len(enums) != 0 || len(events) != 0 || len(partial) != 0 {
+		t.Fatalf("literal collision must not create deps: comps=%v enums=%v events=%v partial=%v", comps, enums, events, partial)
+	}
+}

@@ -97,3 +97,16 @@ func TestMaterialize_DuplicateGraphID(t *testing.T) {
 		t.Fatal("expected error")
 	}
 }
+
+func TestMaterialize_KeepNameMode_DuplicateBasenameRejected(t *testing.T) {
+	prefix := []byte{1, 2, 3}
+	msgA := wire.NewMsg(map[int][]any{wire.GraphFieldName: wire.S1("A")})
+	msgB := wire.NewMsg(map[int][]any{wire.GraphFieldName: wire.S1("B")})
+	_, err := Materialize([]GraphFile{
+		{DisplayPath: "./Assets/one/Main.fcg", SourcePath: "one/Main.fcg", Msg: msgA},
+		{DisplayPath: "./Assets/two/Main.fcg", SourcePath: "two/Main.fcg", Msg: msgB},
+	}, nil, prefix, ModeKeepName)
+	if err == nil {
+		t.Fatal("expected duplicate output name error")
+	}
+}

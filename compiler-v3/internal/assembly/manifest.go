@@ -3,6 +3,7 @@ package assembly
 import (
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"sort"
 	"strconv"
 )
@@ -52,7 +53,7 @@ type ManifestInput struct {
 	Rows              map[string]DepRow
 	Modules           []string
 	Prefix            []byte
-	ElementEnumValues map[string][]string
+	ElementEnumValues map[string][]any
 	ForceExports      []string
 }
 
@@ -85,8 +86,10 @@ func BuildManifest(in ManifestInput) ([]byte, error) {
 	}
 	sort.Strings(elemKeys)
 	for _, k := range elemKeys {
-		vals := append([]string(nil), in.ElementEnumValues[k]...)
-		sort.Strings(vals)
+		vals := append([]any(nil), in.ElementEnumValues[k]...)
+		sort.Slice(vals, func(i, j int) bool {
+			return fmt.Sprint(vals[i]) < fmt.Sprint(vals[j])
+		})
 		b, err := json.Marshal(vals)
 		if err != nil {
 			return nil, err

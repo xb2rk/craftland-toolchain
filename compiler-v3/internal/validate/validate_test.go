@@ -57,3 +57,35 @@ func TestBundle_InvalidManifestJSON(t *testing.T) {
 		t.Fatal("expected error")
 	}
 }
+
+func TestBundle_GraphIDMismatchRejected(t *testing.T) {
+	prefix := []byte{1, 2, 3}
+	id := assembly.GraphID("./Assets/Graph.fcg", prefix)
+	graph := wire.EncodeMsg(wire.NewMsg(map[int][]any{
+		wire.GraphFieldID:   wire.S1("wrong-id"),
+		wire.GraphFieldName: wire.S1("Graph"),
+	}), "Graph")
+	manifest := []byte(`{"ScriptDepend":{},"ModuleDepend":[],"ForceExportScripts":{},"GraphID2Path":{"` + id + `":"./Assets/Graph.fcg"},"ElementEnumValueIDs":{}}`)
+	r := Bundle(assembly.Bundle{Files: map[string][]byte{
+		assembly.ManifestName: manifest,
+		id:                    wire.WrapBlob(graph),
+	}})
+	if r.OK() {
+		t.Fatal("expected graph ID mismatch error")
+	}
+}
+
+func TestBundle_UnreferencedGraphBlobRejected(t *testing.T) {
+	prefix := []byte{1, 2, 3}
+	id := assembly.GraphID("./Assets/Graph.fcg", prefix)
+	graph := wire.EncodeMsg(wire.NewMsg(map[int][]any{wire.GraphFieldName: wire.S1("Graph")}), "Graph")
+	manifest := []byte(`{"ScriptDepend":{},"ModuleDepend":[],"ForceExportScripts":{},"GraphID2Path":{"` + id + `":"./Assets/Graph.fcg"},"ElementEnumValueIDs":{}}`)
+	r := Bundle(assembly.Bundle{Files: map[string][]byte{
+		assembly.ManifestName: manifest,
+		id:                    wire.WrapBlob(graph),
+		"orphan":              wire.WrapBlob(graph),
+	}})
+	if r.OK() {
+		t.Fatal("expected unreferenced graph blob error")
+	}
+}

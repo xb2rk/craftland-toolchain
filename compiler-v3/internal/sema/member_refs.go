@@ -1,12 +1,14 @@
 package sema
 
 import (
+	"path/filepath"
 	"strconv"
 	"strings"
 
 	"craftland/compiler-v3/internal/contract"
 	"craftland/compiler-v3/internal/dialect"
 	"craftland/compiler-v3/internal/frontend/ast"
+	"craftland/compiler-v3/internal/toolchain"
 )
 
 // recordEnumRef decodes the resolved enum member literal
@@ -32,17 +34,15 @@ func (c *checker) recordEnumRef(v ast.Node, sym *Symbol, member string) {
 	// BuiltinSymbol.json vs index 8 in StdLibrary.fcc). Mirror wins
 	// (V1 qualifiedEnumValue order), header decode is the fallback.
 	if c.ix.mirror != nil {
-		if items, ok := c.ix.mirror.EnumItems[sym.ID.Name]; ok {
-			if raw, ok2 := items[member]; ok2 && raw != "" {
-				c.recordRef(v, Ref{
-					Kind:       RefEnumValue,
-					EnumType:   sym.ID.Name,
-					EnumText:   raw,
-					EnumString: strings.HasPrefix(raw, "\""),
-					EnumBoxed:  boxed,
-				})
-				return
-			}
+		if raw, ok := mirrorEnumItem(c.ix.mirror, sym.ID.Module, sym.ID.Name, member); ok {
+			c.recordRef(v, Ref{
+				Kind:       RefEnumValue,
+				EnumType:   sym.ID.Name,
+				EnumText:   raw,
+				EnumString: strings.HasPrefix(raw, "\""),
+				EnumBoxed:  boxed,
+			})
+			return
 		}
 	}
 	next := int64(0)
@@ -226,4 +226,45 @@ func (c *checker) recordAliasGraphFieldFact(v *ast.MemberExpr, imp *ImportRef) {
 			return
 		}
 	}
+}
+
+func mirrorEnumItem(m *toolchain.Mirror, module, enumName, member string) (string, bool) {
+	if m == nil || enumName == "" || member == "" {
+		return "", false
+	}
+	// Prefer file-scoped values. Symbol/module identity may be basename-like
+	// ("One", "One.fcc") or a path.
+	if module != "" {
+		cands := []string{module, filepath.Base(module), strings.TrimSuffix(filepath.Base(module), filepath.Ext(module))}
+		seen := map[string]bool{}
+		for _, c := range cands {
+			if c == "" || seen[c] {
+				continue
+			}
+			seen[c] = true
+			if byFile, ok := m.EnumItemsByFile[c]; ok {
+				if items, ok2 := byFile[enumName]; ok2 {
+					if raw, ok3 := items[member]; ok3 && raw != "" {
+						return raw, true
+					}
+				}
+			}
+			// Some callers store with .fcc suffix key.
+			if !strings.HasSuffix(c, ".fcc") {
+				if byFile, ok := m.EnumItemsByFile[c+".fcc"]; ok {
+					if items, ok2 := byFile[enumName]; ok2 {
+						if raw, ok3 := items[member]; ok3 && raw != "" {
+							return raw, true
+						}
+					}
+				}
+			}
+		}
+	}
+	if items, ok := m.EnumItems[enumName]; ok {
+		if raw, ok2 := items[member]; ok2 && raw != "" {
+			return raw, true
+		}
+	}
+	return "", false
 }

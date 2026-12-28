@@ -161,3 +161,64 @@ func TestCompile_S002_MetadataMode(t *testing.T) {
 		t.Fatalf("metadata mode should emit only blob, got %v", res.Bundle.Names())
 	}
 }
+
+func TestCompile_ModuleDepend_KeepsLibraryWhenProjectStemCollides(t *testing.T) {
+	release := os.Getenv("FC_RELEASE_ROOT")
+	if release == "" {
+		local := os.Getenv("LOCALAPPDATA")
+		if local == "" {
+			t.Skip("no LOCALAPPDATA")
+		}
+		release = filepath.Join(local, "Programs", "Craftland Studio", "resources", "LocalData", "Utilities", "UGCLanguage", "release")
+	}
+	if _, err := os.Stat(filepath.Join(release, "BuiltinSymbol.json")); err != nil {
+		t.Skip("release not found")
+	}
+	editorDir := os.Getenv("FC_EDITOR_GEN_DIR")
+	if editorDir == "" {
+		t.Skip("FC_EDITOR_GEN_DIR not set")
+	}
+	if _, err := os.Stat(filepath.Join(editorDir, "EditorGenSymbol.json")); err != nil {
+		t.Skip("editor snapshot not found")
+	}
+	root := t.TempDir()
+	graph := "import \"StdLibrary.fcc\" as StdLibrary\n\nstatic graph Main {\n  func F() {\n    var x int = 1\n  }\n}\n"
+	if err := os.WriteFile(filepath.Join(root, "Graph.fcg"), []byte(graph), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// Same basename stem as imported library module; must NOT suppress ModuleDepend.
+	if err := os.WriteFile(filepath.Join(root, "StdLibrary.fcc"), []byte("declare module StdLibrary {}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	res, err := Compile(context.Background(), Options{
+		InputDirs:    []string{root},
+		DisplayRoots: []string{"./Assets"},
+		OutputDir:    t.TempDir(),
+		EditorGenDir: editorDir,
+		SymbolPath:   "EditorGenSymbol.json",
+		ReleaseRoot:  release,
+		Generate:     true,
+	})
+	if err != nil {
+		t.Fatalf("compile: %v", err)
+	}
+	if len(res.Diagnostics) > 0 {
+		t.Fatalf("diags: %+v", res.Diagnostics)
+	}
+	man := res.Bundle.Files[assembly.ManifestName]
+	var m assembly.ScriptManifest
+	if err := json.Unmarshal(man, &m); err != nil {
+		t.Fatalf("manifest json: %v", err)
+	}
+	found := false
+	for _, name := range m.ModuleDepend {
+		if name == "StdLibrary" {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("ModuleDepend missing StdLibrary: %v", m.ModuleDepend)
+	}
+}

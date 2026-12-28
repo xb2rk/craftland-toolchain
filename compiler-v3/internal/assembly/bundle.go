@@ -69,8 +69,16 @@ func Materialize(graphs []GraphFile, manifest []byte, prefix []byte, mode Output
 		if name == "" {
 			return Bundle{}, fmt.Errorf("assembly: empty output name for %q", g.DisplayPath)
 		}
+		if prev, dup := files[name]; dup {
+			_ = prev
+			return Bundle{}, fmt.Errorf("assembly: duplicate output name %q for %q", name, g.DisplayPath)
+		}
 		files[name] = wire.WrapBlob(payload)
 		if mode == ModeKeepName {
+			jsonName := name + ".json"
+			if _, dup := files[jsonName]; dup {
+				return Bundle{}, fmt.Errorf("assembly: duplicate output name %q for %q", jsonName, g.DisplayPath)
+			}
 			j, err := ExportJSON(g.Msg, graphSchema)
 			if err == nil {
 				files[name+".json"] = j
