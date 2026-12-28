@@ -48,7 +48,16 @@ file này kèm lý do **trước** khi code lệch (core-rewrite-guard rule 9). 
   (job nền, cần chấp thuận theo luật từng công cụ).
 - **Cổng:** matrix test xanh; 4 module build xanh; không code logic nào trong `compiler/` ngoài skeleton.
 
-## Phase 1 — Foundations (mỗi mục = 1 increment: fixture đỏ → port → cổng xanh)
+## Phase 1 — Foundations (mỗi mục = 1 increment: fixture đỏ → port → cổng xanh) — **DONE (2026-12-28)**
+
+Các increment đã land: `contract` (`3ab94bd`, Bag + field ratchet đầu tiên), `dialect-constants`
+(`1489c00` + rename `IDFloor` `51d3133`), `dialect-carrier` (`6c597af`), `wire` (`cd1acf6`),
+`source` (`722a799`), `toolchain` (`5d8fc31`). Cổng cuối: 6/6 row Phase 1 `ported`;
+`go test ./compiler/... -count=1` + `go vet` xanh; mirror-pin parity trên stock OB56 thật
+(`TestRealStockMirror`: 599 types, mọi pin dialect khớp); bench nền đã ghi (dialect lookup
+31/14 ns, wire encode+decode VarValue ~1,7 µs). Việc còn treo có chủ đích: opcode/feature
+tables (dialect, chờ consumer Phase 3/4), `BlobID/GraphID` + canonical path (assembly
+Phase 5), IDFieldSpaces (parity Phase 6).
 
 Thứ tự: `contract` → `dialect` → `wire` → `source` → `toolchain`.
 
