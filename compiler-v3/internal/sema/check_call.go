@@ -86,6 +86,15 @@ func (c *checker) classifyCallee(sym *Symbol, dt ast.DomainType) TypeInfo {
 
 func (c *checker) checkCallNode(node ast.Node, callee ast.Expr, args []ast.Expr, span contract.Span, mode callMode) TypeInfo {
 	sig, calleeSym, unchecked := c.callSignature(callee, span)
+	if calleeSym != nil {
+		name := calleeSym.ID.Name
+		if id, ok := callee.(*ast.IdentExpr); ok {
+			name = id.Name
+		} else if sel, ok := callee.(*ast.MemberExpr); ok {
+			name = sel.Name
+		}
+		c.checkSymbolPlatform(calleeSym, name, span)
+	}
 	// Call-mode gate (V1 acceptCallMode): start/wait require an async
 	// callee; expression calls require a sync callee with a result;
 	// plain statement calls require sync or an async context.

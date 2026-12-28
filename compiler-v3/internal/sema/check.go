@@ -631,6 +631,67 @@ func declPlatform(decs []ast.Decorator) string {
 	return ""
 }
 
+func (c *checker) symbolPlatform(sym *Symbol) string {
+	if sym == nil || sym.Span.File == contract.NoFileID {
+		return ""
+	}
+	info, ok := c.ix.byID[sym.Span.File]
+	if !ok || info == nil || info.Parsed == nil {
+		return ""
+	}
+	for _, d := range info.Parsed.HeaderDecls {
+		switch dd := d.(type) {
+		case *ast.EventHeaderDecl:
+			if sym.ID.Kind == KindEvent && dd.Name == sym.ID.Name {
+				return declPlatform(dd.Decorators)
+			}
+		case *ast.FuncHeaderDecl:
+			if sym.ID.Kind == KindFunc && dd.Name == sym.ID.Name {
+				return declPlatform(dd.Decorators)
+			}
+		case *ast.FuncDecl:
+			if sym.ID.Kind == KindFunc && dd.Name == sym.ID.Name {
+				return declPlatform(dd.Decorators)
+			}
+		case *ast.ComponentDecl:
+			if sym.ID.Kind == KindComponent && dd.Name.Type.Name == sym.ID.Name {
+				return declPlatform(dd.Decorators)
+			}
+		case *ast.EnumDecl:
+			if sym.ID.Kind == KindEnum && dd.Name.Type.Name == sym.ID.Name {
+				return declPlatform(dd.Decorators)
+			}
+		case *ast.TupleDecl:
+			if sym.ID.Kind == KindTuple && dd.Name.Type.Name == sym.ID.Name {
+				return declPlatform(dd.Decorators)
+			}
+		}
+	}
+	return ""
+}
+
+func (c *checker) checkSymbolPlatform(sym *Symbol, name string, span contract.Span) {
+	if sym == nil || c.graph == nil {
+		return
+	}
+	gp := c.graphPlatform()
+	if gp == "" {
+		return
+	}
+	ep := c.symbolPlatform(sym)
+	if ep == "" || ep == gp {
+		return
+	}
+	kind := "CallNonServerMetaWithServer"
+	if gp == "client" {
+		kind = "CallNonClientMetaWithClient"
+	}
+	if name == "" {
+		name = sym.ID.Name
+	}
+	c.diag(contract.RuleSemaTypeMismatch, span, "%s", "Error_"+kind+":"+name)
+}
+
 func (c *checker) checkEventListenerPlatform(ev *ast.EventListenerDecl) {
 	if ev == nil || c.graph == nil {
 		return
@@ -672,17 +733,7 @@ func (c *checker) checkEventListenerPlatform(ev *ast.EventListenerDecl) {
 		}
 	}
 	for _, s := range candidates {
-		ep := ""
-		if s.Span.File != contract.NoFileID {
-			if info, ok := c.ix.byID[s.Span.File]; ok && info != nil && info.Parsed != nil {
-				for _, d := range info.Parsed.HeaderDecls {
-					if ed, ok := d.(*ast.EventHeaderDecl); ok && ed.Name == s.ID.Name {
-						ep = declPlatform(ed.Decorators)
-						break
-					}
-				}
-			}
-		}
+		ep := c.symbolPlatform(s)
 		if ep == "" || ep == gp {
 			continue
 		}

@@ -285,14 +285,17 @@ func loadProjectFiles(opts Options) ([]source.File, map[string]string, error) {
 			}
 			relSlash := filepath.ToSlash(rel)
 			key := relSlash
-			if prev, exists := displayByPath[key]; exists {
-				_ = prev
-				// Two roots produced the same source-relative key; keep both inputs by
-				// disambiguating the internal key while preserving a distinct display path.
-				key = fmt.Sprintf("__root%d__/%s", i, relSlash)
+			if _, exists := displayByPath[key]; exists {
+				return fmt.Errorf("compile: duplicate source relative path %q (input roots overlap)", relSlash)
+			}
+			display := displayFor(relSlash, displayRoot)
+			for otherKey, otherDisplay := range displayByPath {
+				if otherDisplay == display {
+					return fmt.Errorf("compile: duplicate display path %q for %q and %q", display, otherKey, key)
+				}
 			}
 			files = append(files, source.File{ID: contract.FileID(len(files) + 1), Path: key, Digest: contract.SumSHA256(b), Bytes: b})
-			displayByPath[key] = displayFor(relSlash, displayRoot)
+			displayByPath[key] = display
 			return nil
 		})
 		if err != nil {
