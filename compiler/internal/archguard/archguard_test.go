@@ -162,6 +162,10 @@ var fieldRatchet = map[string]int{
 	"contract.Diagnostic": 5,
 	"contract.Span":       6,
 	"dialect.Carrier":     17,
+	"wire.Msg":            3,
+	"wire.RawField":       4,
+	"wire.Field":          2,
+	"wire.FieldSpec":      4,
 }
 
 // TestStructFieldRatchet enforces fieldRatchet for the listed
@@ -176,6 +180,7 @@ func TestStructFieldRatchet(t *testing.T) {
 	packages := map[string]string{
 		"contract": "contract",
 		"dialect":  "dialect",
+		"wire":     "wire",
 	}
 	fset := token.NewFileSet()
 	found := map[string]int{}
