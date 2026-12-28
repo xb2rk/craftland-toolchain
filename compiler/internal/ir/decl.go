@@ -1,0 +1,182 @@
+package ir
+
+import "craftland/compiler/internal/contract"
+
+// FileKind selects the file form (mirrors AST, GRAMMAR §3).
+type FileKind uint8
+
+const (
+	GraphFileKind FileKind = iota + 1
+	HeaderFileKind
+)
+
+// Param is one function/event parameter in IR form. Default is
+// the lowered default value expression (OB56 default parameter
+// values; nil when none). Slot is the lower-assigned frame slot.
+type Param struct {
+	Name     string
+	NameSpan contract.Span
+	Type     TypeRef
+	Out      bool
+	Default  *Expr
+	Slot     int
+	Span     contract.Span
+}
+
+// Func is a lowered function (or a header signature when Body is
+// nil). Result is nil for void.
+type Func struct {
+	Name     string
+	NameSpan contract.Span
+	Async    bool
+	Params   []Param
+	Result   *TypeRef
+	Body     *Block
+	Span     contract.Span
+}
+
+// Field is a graph/tuple/component/declare field in IR form.
+// Type is nil when inferred from Init.
+type Field struct {
+	Name     string
+	NameSpan contract.Span
+	Type     *TypeRef
+	Init     *Expr
+	Span     contract.Span
+}
+
+// EventListener is a graph event rule body in IR form. Segments
+// is the dotted name split at the single permitted dot. EventID
+// is the allocator-issued event ID when the registry carries one.
+type EventListener struct {
+	Name       string // last dotted segment
+	Segments   []string
+	NameSpan   contract.Span
+	Params     []Param
+	Body       *Block
+	Span       contract.Span
+	EventID    uint64
+	HasEventID bool
+}
+
+// Graph is one lowered graph (definition or declare header).
+// SymbolID is the allocator ID of the graph symbol when issued.
+type Graph struct {
+	Name   string
+	Static bool
+	// PlatformClient records a [platform_client] decorator; stock
+	// uses server declare flags when it is omitted.
+	PlatformClient bool
+	Fields         []Field
+	Funcs          []Func
+	Events         []EventListener
+	Module         string
+	SymbolID       uint64
+	HasSymbol      bool
+	Span           contract.Span
+}
+
+// HeaderKind classifies header-file declarations.
+type HeaderKind uint8
+
+const (
+	HeaderTuple HeaderKind = iota + 1
+	HeaderComponent
+	HeaderEnum
+	HeaderDefine
+	HeaderFuncPoint
+	HeaderFunc
+	HeaderEvent
+	HeaderDeclareGraph
+	HeaderAlias
+)
+
+// HeaderDecl is one lowered header declaration: a small envelope
+// (kind + identity + span) plus a sealed payload selected by Kind.
+// (V3 carried every header field on one struct behind the Kind;
+// the payload split is the anti-bloat correction: adding a header
+// kind adds a payload struct, never envelope fields.)
+type HeaderDecl struct {
+	Kind      HeaderKind
+	Name      string
+	NameSpan  contract.Span
+	Span      contract.Span
+	SymbolID  uint64
+	HasSymbol bool
+	Module    string
+	Payload   HeaderPayload
+}
+
+// HeaderPayload is sealed to this package; each concrete payload
+// pairs with exactly one HeaderKind.
+type HeaderPayload interface{ isHeaderPayload() }
+
+// TupleHeaderPayload is a tuple declaration.
+type TupleHeaderPayload struct{ Fields []Field }
+
+func (*TupleHeaderPayload) isHeaderPayload() {}
+
+// ComponentHeaderPayload is a component declaration. Modifier is
+// the source spelling: "", "abstract", or "partial" (bridging is
+// a decorator fact lower records on the component's fields'
+// types, not a modifier).
+type ComponentHeaderPayload struct {
+	Modifier string
+	Fields   []Field
+}
+
+func (*ComponentHeaderPayload) isHeaderPayload() {}
+
+// EnumHeaderPayload is an enum declaration.
+type EnumHeaderPayload struct{ Members []EnumMemberIR }
+
+func (*EnumHeaderPayload) isHeaderPayload() {}
+
+// EnumMemberIR is one enum member; Value is the lowered literal
+// expression when the member carries an explicit value.
+type EnumMemberIR struct {
+	Name  string
+	Value *Expr
+	Span  contract.Span
+}
+
+// DefineHeaderPayload is a `define Name: Type` declaration.
+type DefineHeaderPayload struct{ Domain *TypeRef }
+
+func (*DefineHeaderPayload) isHeaderPayload() {}
+
+// FuncPointHeaderPayload is a `define Name: func(...)` declaration.
+type FuncPointHeaderPayload struct{ Func *FuncTypeRef }
+
+func (*FuncPointHeaderPayload) isHeaderPayload() {}
+
+// FuncHeaderPayload is a header function signature (Body nil).
+type FuncHeaderPayload struct{ Func *Func }
+
+func (*FuncHeaderPayload) isHeaderPayload() {}
+
+// EventHeaderPayload is a header event declaration (signature).
+type EventHeaderPayload struct{ Params []Param }
+
+func (*EventHeaderPayload) isHeaderPayload() {}
+
+// DeclareGraphHeaderPayload is a `declare ... graph` header.
+type DeclareGraphHeaderPayload struct{ Graph *Graph }
+
+func (*DeclareGraphHeaderPayload) isHeaderPayload() {}
+
+// AliasHeaderPayload is an alias declaration; Type is the
+// resolved alias TypeRef (Class TypeAlias, alternatives verbatim).
+type AliasHeaderPayload struct{ Type TypeRef }
+
+func (*AliasHeaderPayload) isHeaderPayload() {}
+
+// File is one lowered source file.
+type File struct {
+	Path    string
+	FileID  contract.FileID
+	Kind    FileKind
+	Graph   *Graph
+	Headers []HeaderDecl
+	Span    contract.Span
+}

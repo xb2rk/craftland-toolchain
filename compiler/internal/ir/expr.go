@@ -1,0 +1,269 @@
+package ir
+
+import (
+	"craftland/compiler/internal/contract"
+	"craftland/compiler/internal/dialect"
+)
+
+// LiteralKind classifies atomic literals (mirrors AST, GRAMMAR §10.2).
+type LiteralKind uint8
+
+const (
+	LitInt LiteralKind = iota + 1
+	LitFloat
+	LitImag
+	LitString
+	LitRune
+	LitBool
+	LitNil
+	LitColor
+)
+
+// UnaryOp classifies prefix operators (mirrors AST).
+type UnaryOp uint8
+
+const (
+	OpPos UnaryOp = iota + 1
+	OpNeg
+	OpNot
+	OpBitNot
+)
+
+// BinaryOp classifies infix operators (mirrors AST, GRAMMAR §8.1).
+type BinaryOp uint8
+
+const (
+	OpAdd BinaryOp = iota + 1
+	OpSub
+	OpMul
+	OpDiv
+	OpMod
+	OpEq
+	OpNeq
+	OpLt
+	OpLte
+	OpGt
+	OpGte
+	OpAnd
+	OpOr
+	OpBitAnd
+	OpBitOr
+	OpBitXor
+	OpShl
+	OpShr
+)
+
+// ExprKind classifies IR expression nodes (grammar-closed forms).
+type ExprKind uint8
+
+const (
+	ExprLiteral ExprKind = iota + 1
+	ExprIdent
+	ExprMember
+	ExprCall
+	ExprEntityRef
+	ExprUnary
+	ExprBinary
+	ExprCast
+	ExprTypeof
+	ExprIdentLiteral
+	ExprGenericPostfix
+	ExprIndex
+	ExprListLit
+	ExprMapLit
+	ExprTupleLit
+	ExprVectorLit
+	ExprLocString
+	ExprAnonFunc
+	ExprOutVar
+)
+
+// Expr is one lowered expression: kind + span + resolved type +
+// sealed payload. Type is the sema-resolved type copied verbatim
+// by lower; HasType distinguishes "not yet typed" (structural
+// nodes lower fills last) from a void/unknown typing.
+type Expr struct {
+	Kind    ExprKind
+	Span    contract.Span
+	Type    TypeRef
+	HasType bool
+	Payload ExprPayload
+}
+
+// ExprPayload is sealed to this package; emit type-switches
+// exhaustively. Payload structs carry only what lower resolved —
+// call mode/target and member resolution live in the Phase 3 Ref
+// slot, not here.
+type ExprPayload interface{ isExprPayload() }
+
+// LiteralPayload is an atomic literal (text kept; carrier encode
+// is emit's job via the dialect row).
+type LiteralPayload struct {
+	Kind LiteralKind
+	Text string
+	Neg  bool
+}
+
+func (*LiteralPayload) isExprPayload() {}
+
+// IdentPayload carries the written name and, when lower assigned
+// one, the local slot in this frame (-1 when not a local).
+type IdentPayload struct {
+	Name      string
+	LocalSlot int
+}
+
+func (*IdentPayload) isExprPayload() {}
+
+// MemberPayload is object.member.
+type MemberPayload struct {
+	Object   *Expr
+	Name     string
+	NameSpan contract.Span
+	DotSpan  contract.Span
+}
+
+func (*MemberPayload) isExprPayload() {}
+
+// CallPayload is callee+args. Call mode and target resolution
+// arrive with the Phase 3 Ref slot.
+type CallPayload struct {
+	Callee *Expr
+	Args   []*Expr
+}
+
+func (*CallPayload) isExprPayload() {}
+
+// UnaryPayload is a prefix operation.
+type UnaryPayload struct {
+	Op    UnaryOp
+	Value *Expr
+}
+
+func (*UnaryPayload) isExprPayload() {}
+
+// BinaryPayload is an infix operation; result typing is in
+// Expr.Type. OpSpan is the operator token span (stock caller f1
+// keys on it for compare/arithmetic callers).
+type BinaryPayload struct {
+	Op          BinaryOp
+	Left, Right *Expr
+	OpSpan      contract.Span
+}
+
+func (*BinaryPayload) isExprPayload() {}
+
+// CastPayload is `value as Target`.
+type CastPayload struct {
+	Value  *Expr
+	Target TypeRef
+}
+
+func (*CastPayload) isExprPayload() {}
+
+// TypeofPayload is `typeof(Target)`.
+type TypeofPayload struct{ Target TypeRef }
+
+func (*TypeofPayload) isExprPayload() {}
+
+// IdentLiteralPayload is `Type.Name` (e.g. Color.Red).
+type IdentLiteralPayload struct {
+	Type TypeRef
+	Name string
+}
+
+func (*IdentLiteralPayload) isExprPayload() {}
+
+// GenericPostfixPayload is a postfixed component/graph view
+// (`obj<T>`).
+type GenericPostfixPayload struct {
+	Object *Expr
+	Args   []TypeRef
+}
+
+func (*GenericPostfixPayload) isExprPayload() {}
+
+// IndexPayload is object[index]. BracketSpan is the `[` token span.
+type IndexPayload struct {
+	Object      *Expr
+	Index       *Expr
+	BracketSpan contract.Span
+}
+
+func (*IndexPayload) isExprPayload() {}
+
+// ListPayload is a list literal; ElemType is nil for the bare
+// brace form (contextual typing is sema's, recorded in Expr.Type).
+type ListPayload struct {
+	ElemType *TypeRef
+	Elems    []*Expr
+}
+
+func (*ListPayload) isExprPayload() {}
+
+// MapItemIR is one key:value entry.
+type MapItemIR struct {
+	Key   *Expr
+	Value *Expr
+	Span  contract.Span
+}
+
+// MapPayload is a map literal; ElemType nil for the bare form.
+type MapPayload struct {
+	ElemType *TypeRef
+	Items    []MapItemIR
+}
+
+func (*MapPayload) isExprPayload() {}
+
+// NamedFieldIR is one named struct-literal field in source order.
+type NamedFieldIR struct {
+	Name  string
+	Value *Expr
+	Span  contract.Span
+}
+
+// TuplePayload is a named tuple/struct literal. Qualifier is the
+// module qualifier spelling ("" when unqualified); contextual
+// unnamed literals have empty Name and are typed via Expr.Type.
+type TuplePayload struct {
+	Qualifier string
+	Name      string
+	Fields    []NamedFieldIR
+}
+
+func (*TuplePayload) isExprPayload() {}
+
+// VectorPayload is a Vector2/Vector3/Quaternion literal. Carrier
+// is the dialect handle for the head spelling.
+type VectorPayload struct {
+	Head    string
+	Carrier dialect.BuiltinType
+	Elems   []*Expr
+}
+
+func (*VectorPayload) isExprPayload() {}
+
+// LocStringPayload is LocString{text, args}; Args is nil when the
+// literal has no argument list.
+type LocStringPayload struct {
+	Text *Expr
+	Args *Expr
+}
+
+func (*LocStringPayload) isExprPayload() {}
+
+// AnonFuncPayload wraps a lowered anonymous function (own frame).
+type AnonFuncPayload struct{ Func *Func }
+
+func (*AnonFuncPayload) isExprPayload() {}
+
+// OutVarPayload is an `out var name` call argument; lower
+// assigned Slot in the current frame.
+type OutVarPayload struct {
+	Name     string
+	NameSpan contract.Span
+	Slot     int
+}
+
+func (*OutVarPayload) isExprPayload() {}

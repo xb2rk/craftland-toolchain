@@ -1,0 +1,11 @@
+{
+  "comment": "Builtin carrier expectations for ir.TypeRef.CarrierRow(). Pin/scalar values are the dialect carrier rows (single source in compiler/internal/dialect/carrier.go); this fixture pins that IR TypeRef returns exactly those rows for its carrier handle, never a re-spelled name.",
+  "carriers": [
+    {"name": "bool", "pin": 2, "scalar": "bool"},
+    {"name": "string", "pin": 5, "scalar": "string"},
+    {"name": "int", "pin": 3, "scalar": "int"},
+    {"name": "int64", "pin": 108, "scalar": "int"},
+    {"name": "Color", "pin": 87, "scalar": "unknown"},
+    {"name": "float", "pin": 4, "scalar": "float"}
+  ]
+}
