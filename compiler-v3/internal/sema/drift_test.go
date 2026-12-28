@@ -188,6 +188,32 @@ func TestIndexSymbolsReturnsCopy(t *testing.T) {
 	}
 }
 
+func TestCallReceiverChainTypesRecorded(t *testing.T) {
+	// Regression (emit inc6): generic-graph calls on an indexed
+	// receiver (ents[i]<G>.M()) must record ExprTypes for the whole
+	// receiver chain, or lower/emit cannot type the index object.
+	gen := testGen(t, map[string]string{
+		"Game.fcc": "declare graph EnemyCore {\n  func Collapse()\n}\n",
+	})
+	src := "import \"Game.fcc\" as Game\ngraph Main {\n  func F() {\n    var ents List<entity<Entity>> = List<entity<Entity>>{}\n    for i = 0, 3, 1 {\n      ents[i]<Game.EnemyCore>.Collapse()\n    }\n  }\n}\n"
+	res := CheckWithResult(gen, []source.File{srcFile(1, "main.fcg", src)})
+	if len(res.Diagnostics) != 0 {
+		t.Fatalf("diags: %+v", res.Diagnostics)
+	}
+	foundIndex := false
+	for e, ti := range res.ExprTypes {
+		if _, ok := e.(*ast.IndexExpr); ok {
+			foundIndex = true
+			if ti.Family != ast.FamilyEntity {
+				t.Fatalf("index expr type=%+v want entity element", ti)
+			}
+		}
+	}
+	if !foundIndex {
+		t.Fatal("index receiver expr type not recorded")
+	}
+}
+
 func TestAllocateDeterministic(t *testing.T) {
 	gen := testGen(t, map[string]string{
 		"Game.fcc": "component Box {\n  w int\n}\nfunc Fire()\n",

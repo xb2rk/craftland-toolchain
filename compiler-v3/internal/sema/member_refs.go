@@ -162,13 +162,37 @@ func (c *checker) tupleSlot(sym *Symbol, name string) (int, bool) {
 	return 0, false
 }
 
+// aliasGraphFieldType returns the classified type of a graph field
+// declared by a graph in the aliased module (editor/lib graphs that
+// graphOfAlias cannot reach). Deterministic symbol order.
+func (c *checker) aliasGraphFieldType(imp *ImportRef, name string) (TypeInfo, bool) {
+	if imp == nil {
+		return TypeInfo{}, false
+	}
+	for _, s := range c.ix.Symbols() {
+		if s.ID.Kind != KindGraph || s.ID.Module != imp.Module {
+			continue
+		}
+		if fsym, ok := c.graphMemberSymbol(s, name); ok && fsym.ID.Kind == KindField {
+			if fsym.Domain != nil {
+				return c.classifyInFile(fsym.FileID, *fsym.Domain), true
+			}
+			if fsym.Init != nil {
+				return c.inferredInitType(fsym, fsym.Init)
+			}
+			return TypeInfo{Class: ClassUnknown}, true
+		}
+	}
+	return TypeInfo{}, false
+}
+
 // recordAliasGraphFieldFact records a graph-field Ref when the alias
 // imports a module declaring a static graph with this field.
 func (c *checker) recordAliasGraphFieldFact(v *ast.MemberExpr, imp *ImportRef) {
 	if imp == nil {
 		return
 	}
-	for _, s := range c.ix.symbols {
+	for _, s := range c.ix.Symbols() {
 		if s.ID.Kind != KindGraph || s.ID.Module != imp.Module {
 			continue
 		}

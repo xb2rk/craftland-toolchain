@@ -92,6 +92,13 @@ func (c *checker) checkMember(v *ast.MemberExpr) TypeInfo {
 				c.recordEventRef(v, res.Symbol)
 				return c.classify(builtinTypeRef(dialect.BuiltinEventID))
 			}
+			// Graph field wins over a same-named type in the aliased
+			// module (Res.Tooltip is both a component and a Res graph
+			// field; in value position it denotes the field — the
+			// fact recorded above). Type-name values fall through.
+			if ft, found := c.aliasGraphFieldType(imp, v.Name); found {
+				return ft
+			}
 			if res := c.ix.ResolveType(c.fid(), id.Name, v.Name); res.Found {
 				if res.Symbol != nil && res.Symbol.ID.Kind == KindGraph {
 					c.recordRef(v, Ref{Kind: RefGraphRef, Module: res.Symbol.ID.Module, Graph: res.Symbol.ID.Name})
@@ -109,6 +116,12 @@ func (c *checker) checkMember(v *ast.MemberExpr) TypeInfo {
 					}
 					return ft
 				}
+			}
+			// Editor/lib alias graphs (Res.Sprite) are not reachable via
+			// graphOfAlias: recover the field type from the same symbol
+			// scan that recorded the RefGraphField fact.
+			if ft, found := c.aliasGraphFieldType(imp, v.Name); found {
+				return ft
 			}
 			return TypeInfo{Class: ClassUnknown}
 		}
@@ -775,9 +788,14 @@ func (c *checker) callSignature(callee ast.Expr, span contract.Span) (*ast.Signa
 			}
 		}
 		if sig, sym, ok := c.genericGraphFunc(cal); ok {
+			// Record receiver-chain types/refs even though resolution
+			// succeeded syntactically: lower/emit need the index/
+			// member object types (e.g. ents[i]<G>.M()).
+			c.checkExpr(cal.Object)
 			return sig, sym, false
 		}
 		if sig, sym, ok := c.methodSignature(cal); ok {
+			c.checkExpr(cal.Object)
 			return sig, sym, false
 		}
 		c.checkExpr(cal.Object)
