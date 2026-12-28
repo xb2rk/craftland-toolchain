@@ -40,7 +40,7 @@ trong FEATURE-MATRIX kèm nguồn, không sửa lặng lẽ.
 | --- | --- | --- |
 | `studio.resources` | `${LOCALAPPDATA}\Programs\Craftland Studio\resources` | `app.asar` / `app.real.asar` (stock backup) |
 | `compiler.release` | `${LOCALAPPDATA}\Programs\Craftland Studio\resources\LocalData\Utilities\UGCLanguage\release` | stock `fccompile.exe` OB56 1.14.1, 48 `.fcc`, `BuiltinSymbol.json`, `UGCMetaTypeMap.bytes` |
-| `compiler.release.1140` | `${USERPROFILE}\.vscode\extensions\craftlandstudio.ffugclanguage-1.12.1\library\release` | pin `fccompile.exe` (lưu ý: ext 1.12.1 hiện ship bản 1.14.1; bản 1.14.0 đã vắng — xem INDEX) |
+| `compiler.release.ob56ext` | `${USERPROFILE}\.vscode\extensions\craftlandstudio.ffugclanguage-1.12.1\library\release` | `fccompile.exe` dòng OB56 (`1.14.x`=OB56, `1.13.x`=OB55, `x`=hotfix; xem INDEX) |
 | `project.pvz` | `${PROJECTS_ROOT}\PlantsVsZombiesFCC` | project thật + `Temp\UGCLanguage\editorGen` + `Assets` |
 | `grammar.formatter` | `${USERPROFILE}\Documents\Git\craftland-formatter` | `docs/GRAMMAR.md` 1290 dòng (authority ngữ pháp/ngữ nghĩa số 1, đã kiểm chứng 2026-12-28); `docs/GRAMMAR_AND_SYNTAX.md`, `docs/ARCHITECTURE.md` phụ. Bản vendored trong PVZ xem `project.pvz` |
 | `ext.ffugclanguage` | `${USERPROFILE}\.vscode\extensions\craftlandstudio.ffugclanguage-1.12.1` | `dist/server_syntax.js`, `library/release`, copilot instructions |
@@ -111,6 +111,26 @@ Session chỉ orchestrate; cache/incremental/parallel/studiowrap là các row `d
   nơi index không stale. **Zvec-grep** cho câu hỏi ngữ nghĩa cắt ngang workspace đang sống;
   exact lookup dùng grep/rg. Cả hai là chỉ mục dẫn đường, không thay code/fixture làm bằng chứng.
 - Thứ tự thắng khi mâu thuẫn: code + fixture > FEATURE-MATRIX > engram/index.
+
+## Handoff sang session mới
+
+Session mới không cần lịch sử chat cũ. Chỉ cần gửi prompt mẫu (điền mục tiêu hôm nay):
+
+```text
+Đang ở branch refactor/v1 (craftland-toolchain). Đọc AGENTS.md, docs/ROADMAP.md,
+các row FEATURE-MATRIX liên quan và engram topic refactor-v1/<package>, rồi làm
+Phase <N> increment <tên package>: audit nguồn (GRAMMAR/V1 archived/stock) ->
+fixture đỏ -> implement -> xóa đường cũ -> chạy cổng go test + vet + parity liên quan ->
+cập nhật row matrix cùng commit -> lưu quyết định vào engram.
+Chỉ code trong compiler/. Báo cáo bằng số liệu lệnh thật, không báo xanh bằng đọc code.
+```
+
+Agent mở đầu phải tự làm trước khi code: kiểm tra `git branch`/`git status`, chạy
+`crafttool doctor` (lưu ý `CRAFTLAND_PROJECTS_ROOT` chưa đặt thì các ref project skip),
+đọc row của hôm nay, nêu rõ cổng nghiệm thu của increment. Kết thúc session: commit nhỏ,
+trạng thái row trong matrix cập nhật cùng commit, `mem_save` quyết định mới theo topic
+package, session summary ở mốc phase. Nếu context bị compact: AGENTS.md + ROADMAP +
+FEATURE-MATRIX + engram topic là đủ dựng lại trạng thái — chat cũ không phải nguồn sự thật.
 
 ## Lệnh chuẩn
 

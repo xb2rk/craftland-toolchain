@@ -43,15 +43,15 @@
       ]
     },
     {
-      "id": "compiler.release.1140",
+      "id": "compiler.release.ob56ext",
       "path": "${USERPROFILE}\\.vscode\\extensions\\craftlandstudio.ffugclanguage-1.12.1\\library\\release",
-      "purpose": "Pinned OB56 oracle location used by profiles.json, golden and testenv. NOTE 2026-12-28: the ext 1.12.0 directory no longer exists on this machine; ext 1.12.1 ships fccompile OB56 1.14.1 (hash below), so the pinned 1.14.0 binary (old sha 3349E38D...1108C) is absent — revisit the profiles pin in the Phase 1 dialect increment; never silently treat this binary as 1.14.0.",
+      "purpose": "OB56-line oracle via the VSCode ext library (profiles.json lineage, golden, testenv). Version scheme (user-confirmed 2026-12-28): 1.14.x = OB56, 1.13.x = OB55; x changes with hotfixes inside the OB. NOTE: ext 1.12.0 directory no longer exists; ext 1.12.1 ships fccompile 1.14.1 (hash below). V1 profiles.json pinned the exact 1.14.0 binary (old sha 3349E38D...1108C), absent on this machine — dialect pins are OB-line/capability-based (mirror IDs); the exact patch binary is reference info here. Revisit in the Phase 1 dialect increment.",
       "readOnly": true,
       "files": [
         {
           "name": "fccompile.exe",
           "sha256": "DAC143C39CBB1AD7B17AAE0D07B9ED64BF1A66A53ECC79668D2A9BAEF9A0261E",
-          "version": "OB56 1.14.1 (via ext 1.12.1; 1.14.0 pin binary absent on this machine)"
+          "version": "OB56 1.14.1 (via ext 1.12.1; 1.14.x line = OB56)"
         },
         {
           "name": "BuiltinSymbol.json",

@@ -56,6 +56,10 @@ Thứ tự: `contract` → `dialect` → `wire` → `source` → `toolchain`.
 - `dialect`: **increment quan trọng nhất của phase** — một row/carrier sở hữu mọi fact theo mẫu
   V1 `carrier.go` D-050 (`int`: pin 3, ràng buộc int32 cho enum, zero/encode, numeric/boxed/runtimeCast;
   `int64`: pin 108), hằng số `OB56Floor`/`MaxStableID` khai một lần, `ValidatePins` fail-closed với mirror.
+  Quy ước phiên bản (xác nhận 2026-12-28): `1.14.x` = OB56, `1.13.x` = OB55, `x` đổi theo hotfix trong OB —
+  pin của dialect chốt theo *dòng OB + capability* (mirror pin IDs), patch binary cụ thể chỉ là thông tin
+  reference ở INDEX. Lưu ý nguồn gốc hằng số: `100000` và `2^53-1` có từ compiler thời OB55, mang nguyên
+  sang OB56 — không phải tính năng OB56, và không được gán provenance OB56 trong code/comment.
   Enum storage kind đặt tên riêng (`EnumStorageKind`) để hết trùng chữ "carrier".
 - `wire`: schemas là chủ sở hữu duy nhất; typed Msg. Không bảng schema thứ hai ở dialect.
 - `source`: snapshot single-read, duplicate path fail-loud (port V3).
@@ -74,6 +78,10 @@ Thứ tự: `contract` → `dialect` → `wire` → `source` → `toolchain`.
 
 Registry → type/assign → cast → call candidates → operators → control → collections → vector →
 tuple fields → derived types → graph refs → element-enum facts.
+
+Phần delta riêng của OB56 so với OB55 (GRAMMAR + xác nhận 2026-12-28): `switch/case`, giá trị mặc định
+cho tham số hàm (default param values) và các thay đổi nhỏ khác — gom ở row `ob56-deltas`, inventory từ
+diff GRAMMAR trong increment đầu tiên chạm tới chúng thay vì rải giả định vào các row khác.
 **Platform** là row xuyên suốt: chốt điểm chặn tại mọi vị trí V1 check (listener/call/builtin/property/replication)
 ngay trong các increment tương ứng, fixture ma trận server↔client đóng ở cuối phase.
 
