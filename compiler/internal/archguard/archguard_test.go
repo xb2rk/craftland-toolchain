@@ -475,6 +475,9 @@ var fieldRatchet = map[string]int{
 	// input envelope; growing it means a new evidence source,
 	// which must be argued, not slipped in.
 	"validate.Options": 3,
+	// parity (Phase 6): the comparator verdict shape; a new
+	// diff category needs a reason here, not a stray field.
+	"parity.Report": 7,
 }
 
 // TestStructFieldRatchet enforces fieldRatchet for the listed
@@ -501,6 +504,7 @@ func TestStructFieldRatchet(t *testing.T) {
 		"emit":      "emit",
 		"assembly":  "assembly",
 		"validate":  "validate",
+		"parity":    "parity",
 	}
 	fset := token.NewFileSet()
 	found := map[string]int{}
@@ -607,10 +611,11 @@ var internalImportAllowlist = map[string][]string{
 	// reaches assembly solely through Deps func seams injected
 	// by session, keeping the edge one-directional.
 	"assembly": {"alloc", "contract", "dialect", "emit", "ir", "sema", "toolchain", "wire"},
-	// parity is test-only (doc.go carries no imports); its
-	// _test.go files may import widely and are exempt by design
-	// (archguard scans non-test files only).
-	"parity": {},
+	// parity (Phase 6 comparator): pure canonicalization over
+	// decoded wire plus dialect pins and the editor snapshot
+	// type. Its _test.go smoke harness files may import widely
+	// and are exempt by design (archguard scans non-test only).
+	"parity": {"dialect", "toolchain", "wire"},
 	// validate (Phase 6): independent, bytes-only. Edges:
 	// wire (schemas), assembly (manifest name/BlobSourcePath/
 	// OperandRole types), dialect (pins/opcodes/IDFloor),
