@@ -302,11 +302,17 @@ func (l *lowerer) stmt(s ast.Stmt) *ir.Stmt {
 	case *ast.VarDeclStmt:
 		return l.varDecl(v)
 	case *ast.AssignStmt:
-		return mk(ir.StmtAssign, &ir.AssignPayload{Op: v.Op, Target: l.expr(v.Target), Value: l.expr(v.Value)})
+		target := l.expr(v.Target)
+		if v.Op != ast.AssignOpEq {
+			l.allocateModifyTemps(target)
+		}
+		return mk(ir.StmtAssign, &ir.AssignPayload{Op: v.Op, Target: target, Value: l.expr(v.Value)})
 	case *ast.FuncPointAssignStmt:
 		return mk(ir.StmtFuncPointAssign, &ir.FuncPointAssignPayload{Target: l.expr(v.Target), Value: l.expr(v.Value)})
 	case *ast.SelfModifyStmt:
-		return mk(ir.StmtSelfModify, &ir.SelfModifyPayload{Target: l.expr(v.Target), Inc: v.Inc})
+		target := l.expr(v.Target)
+		l.allocateModifyTemps(target)
+		return mk(ir.StmtSelfModify, &ir.SelfModifyPayload{Target: target, Inc: v.Inc})
 	case *ast.ReturnStmt:
 		var val *ir.Expr
 		if v.Value != nil {
@@ -346,6 +352,34 @@ func (l *lowerer) stmt(s ast.Stmt) *ir.Stmt {
 	default:
 		l.diag(contract.RuleLowerUnsupported, s.Span(), "unsupported statement %T", s)
 		return mk(ir.StmtExpr, &ir.ExprStmtPayload{})
+	}
+}
+
+// allocateModifyTemps reserves frame slots for the $modify capture
+// temporaries of a compound indexed/tuple assignment, mirroring
+// V1 bindIndexedUpdate: address operands bind (and commit their
+// out-vars) first, captures allocate next (live to block exit via
+// frame push/pop recycling), then the value binds. Emit allocates
+// the same temps in the same order; declareChecked invariants in
+// emit verify the numbering agrees.
+func (l *lowerer) allocateModifyTemps(target *ir.Expr) {
+	if l.frame == nil || target == nil {
+		return
+	}
+	capture := func(e *ir.Expr) {
+		if e == nil || e.Kind == ir.ExprLiteral || e.Kind == ir.ExprIdentLiteral {
+			return
+		}
+		l.frame.declare("$modify")
+	}
+	switch p := target.Payload.(type) {
+	case *ir.IndexPayload:
+		capture(p.Object)
+		capture(p.Index)
+	case *ir.MemberPayload:
+		if target.HasRef && target.Ref.Kind == sema.RefTupleField {
+			capture(p.Object)
+		}
 	}
 }
 

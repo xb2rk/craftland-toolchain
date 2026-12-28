@@ -59,6 +59,8 @@ type builder struct {
 	graphFuncs   map[string]map[string]graphFuncInfo // module path -> func name -> info
 	graphModules map[string][]string                 // graph name -> module paths
 	tupleFields  map[sema.SymbolID][]ir.Field        // tuple symbol -> decl fields
+	eventIDs     map[string]uint64                   // event name -> unique wire ID (built once)
+	propIDs      map[string]uint64                   // comp\x00member -> unique wire ID (built once)
 	anonFuncs    []anonFuncEntry
 }
 
@@ -74,12 +76,15 @@ func EmitProject(files []*ir.File, ix *sema.Index, gen *toolchain.Generation, a 
 		graphFuncs:   map[string]map[string]graphFuncInfo{},
 		graphModules: map[string][]string{},
 		tupleFields:  map[sema.SymbolID][]ir.Field{},
+		eventIDs:     map[string]uint64{},
+		propIDs:      map[string]uint64{},
 	}
 	desc := dialect.OB56Descriptor()
 	if gen != nil && gen.Descriptor != nil {
 		desc = gen.Descriptor
 	}
 	b.ops = dialect.NewLookup(desc)
+	b.indexLookups()
 	b.indexFiles(files)
 	out := Result{}
 	for _, f := range files {

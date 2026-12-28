@@ -100,7 +100,7 @@ func fieldTypeOf(fld *ir.Field) ir.TypeRef {
 func (b *builder) emitFunc(path string, g *ir.Graph, fields map[string]string, fn *ir.Func, paramStart int) *wire.Msg {
 	fc := &fnCtx{
 		b: b, graph: g, module: path, graphName: g.Name,
-		scope: newScope(nil), fields: fields, nextSlot: paramStart,
+		scope: newScope(nil), fields: fields, nextSlot: paramStart, slotBase: paramStart,
 	}
 	m := wire.NewMsg(map[int][]any{
 		wire.FuncCallerFieldName: wire.S1(fn.Name),
@@ -128,7 +128,7 @@ func (b *builder) emitFunc(path string, g *ir.Graph, fields map[string]string, f
 			b.unsupported(p.NameSpan, "unsupported emit param %s of %s (missing name span)", p.Name, fn.Name)
 		}
 		keys = append(keys, wire.VarValueString(pPos))
-		sl := fc.declare(p.Name, pPos, p.Type)
+		fc.declareChecked(p.Name, pPos, p.Type, fc.expectedSlot(p.Slot), p.NameSpan)
 		def := wire.NewMsg(map[int][]any{})
 		tid, tidOK := b.storageTypeIDOK(p.Type)
 		if tidOK && tid != 0 {
@@ -144,7 +144,6 @@ func (b *builder) emitFunc(path string, g *ir.Graph, fields map[string]string, f
 				def.V[wire.FuncDefParamFieldType] = wire.V64(strID)
 			}
 		}
-		_ = sl
 		defs = append(defs, def)
 	}
 	m.V[wire.FuncCallerFieldParams] = wire.Sub(wire.ListVal(keys))

@@ -33,7 +33,9 @@ type eventSite struct{ file, name string }
 type Allocator struct {
 	SeedEff    uint64
 	Types      map[string]uint64
+	typesByID  map[string]uint64
 	Props      map[string]uint64
+	propsByID  map[string]uint64
 	Events     map[string]uint64
 	eventSites map[eventSite]uint64
 	reserved   map[uint64]bool
@@ -142,6 +144,72 @@ func (a *Allocator) TypeID(name string) (uint64, bool) {
 	return id, ok
 }
 
+// TypeIDFor returns the allocated ID for a type identity key
+// (module-qualified, collision-safe across same-named types).
+func (a *Allocator) TypeIDFor(id string) (uint64, bool) {
+	if a == nil {
+		return 0, false
+	}
+	v, ok := a.typesByID[id]
+	return v, ok
+}
+
+// SetTypeIDFor records the allocated ID for a type identity key.
+func (a *Allocator) SetTypeIDFor(id string, v uint64) {
+	if a == nil || id == "" || v == 0 {
+		return
+	}
+	if a.typesByID == nil {
+		a.typesByID = map[string]uint64{}
+	}
+	a.typesByID[id] = v
+}
+
+func propIdentityKey(module, owner, member string) string {
+	return module + "\x00" + owner + "." + member
+}
+
+// PropIDFor returns the allocated ID for a property by identity
+// (module + owner + member), collision-safe across modules.
+func (a *Allocator) PropIDFor(module, owner, member string) (uint64, bool) {
+	if a == nil {
+		return 0, false
+	}
+	v, ok := a.propsByID[propIdentityKey(module, owner, member)]
+	return v, ok
+}
+
+// SetPropIDFor records the allocated ID for a property identity.
+func (a *Allocator) SetPropIDFor(module, owner, member string, v uint64) {
+	if a == nil || v == 0 {
+		return
+	}
+	if a.propsByID == nil {
+		a.propsByID = map[string]uint64{}
+	}
+	a.propsByID[propIdentityKey(module, owner, member)] = v
+}
+
+// EventIDFor returns the allocated ID for an event by exact
+// (module, name) identity. Unlike EventID it never falls back to
+// the bare-name slot across modules (empty module keeps the legacy
+// bare lookup for hermetic callers).
+func (a *Allocator) EventIDFor(module, name string) (uint64, bool) {
+	if a == nil {
+		return 0, false
+	}
+	if module == "" {
+		id, ok := a.Events[name]
+		return id, ok
+	}
+	if a.eventSites != nil {
+		if id, ok := a.eventSites[eventSite{module, name}]; ok {
+			return id, true
+		}
+	}
+	return 0, false
+}
+
 // PropID returns the allocated ID for Owner.Member.
 func (a *Allocator) PropID(owner, member string) (uint64, bool) {
 	if a == nil {
@@ -191,11 +259,13 @@ func New(seedEff uint64, reserved map[uint64]bool) *Allocator {
 		reserved = map[uint64]bool{}
 	}
 	return &Allocator{
-		SeedEff:  seedEff,
-		Types:    map[string]uint64{},
-		Props:    map[string]uint64{},
-		Events:   map[string]uint64{},
-		reserved: reserved,
-		derived:  map[string]DerivedType{},
+		SeedEff:   seedEff,
+		Types:     map[string]uint64{},
+		typesByID: map[string]uint64{},
+		Props:     map[string]uint64{},
+		propsByID: map[string]uint64{},
+		Events:    map[string]uint64{},
+		reserved:  reserved,
+		derived:   map[string]DerivedType{},
 	}
 }

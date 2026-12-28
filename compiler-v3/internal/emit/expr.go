@@ -139,7 +139,11 @@ func (b *builder) emitIdentValue(fc *fnCtx, e *ir.Expr) *wire.Msg {
 			if e.Ref.HasID {
 				return wire.VarValueInt64(e.Ref.ID)
 			}
-			if id, ok := b.allocEventID(name); ok {
+			evName := e.Ref.EventName
+			if evName == "" {
+				evName = name
+			}
+			if id, ok := b.allocEventIDFor(e.Ref.Module, evName); ok {
 				return wire.VarValueInt64(id)
 			}
 			b.unsupported(e.Span, "unsupported ident value %s (event ID unresolved)", name)
@@ -153,9 +157,6 @@ func (b *builder) emitIdentValue(fc *fnCtx, e *ir.Expr) *wire.Msg {
 		case sema.RefTypeName:
 			return wire.BoxedInt64Value(b.typeLiteralID(e.Type))
 		}
-	}
-	if id, ok := b.allocEventID(name); ok {
-		return wire.VarValueInt64(id)
 	}
 	b.unsupported(e.Span, "unsupported ident value %s (unresolved)", name)
 	return wire.VarValueString(name)

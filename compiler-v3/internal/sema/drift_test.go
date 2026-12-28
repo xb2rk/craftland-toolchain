@@ -310,6 +310,34 @@ func TestRangeListKeyTypeInt(t *testing.T) {
 	}
 }
 
+func TestAllocateEventAndTypeIdentity(t *testing.T) {
+	gen := testGen(t, map[string]string{
+		"A.fcc": "component Box {\n  w int\n}\nevent Ping()\n",
+		"B.fcc": "component Box {\n  w int\n}\n",
+	})
+	files := []source.File{
+		srcFile(1, "main.fcg", "import \"A.fcc\" as A\nimport \"B.fcc\" as B\ngraph Main {\n  event Ping() {\n  }\n  func F() {\n    var a int = A.Ping\n  }\n}\n"),
+	}
+	ix, diags := Build(gen, files)
+	if len(diags) != 0 {
+		t.Fatalf("build diags: %+v", diags)
+	}
+	a := Allocate(ix, gen)
+	// Same-named types in different modules get distinct IDs.
+	idA, okA := a.TypeIDFor("lib/A.fcc/component/Box")
+	idB, okB := a.TypeIDFor("lib/B.fcc/component/Box")
+	if !okA || !okB || idA == 0 || idB == 0 || idA == idB {
+		t.Fatalf("Box ids A=%d,%v B=%d,%v want distinct nonzero", idA, okA, idB, okB)
+	}
+	// Header event identity: graph listener site maps to the
+	// declared (header) event ID.
+	hdrID, ok1 := a.EventIDFor("A.fcc", "Ping")
+	lisID, ok2 := a.EventIDFor("main.fcg", "Ping")
+	if !ok1 || !ok2 || hdrID == 0 || hdrID != lisID {
+		t.Fatalf("Ping header=%d,%v listener=%d,%v want same nonzero", hdrID, ok1, lisID, ok2)
+	}
+}
+
 func TestAllocateDeterministic(t *testing.T) {
 	gen := testGen(t, map[string]string{
 		"Game.fcc": "component Box {\n  w int\n}\nfunc Fire()\n",

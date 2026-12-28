@@ -62,10 +62,6 @@ func (b *builder) graphFieldOperand(ref sema.Ref, field string) string {
 	return posString(ref.Span)
 }
 
-// internFuncType interns a func-typed TypeRef by its structural
-// signature class (V1 FunctionResultClass): named funcpoint decls
-// key by declaration identity, inline signatures by async +
-// parameter/result type identities.
 func (b *builder) apiID(module, name string) (uint64, bool) {
 	if b.gen == nil || b.gen.Mirror == nil || name == "" {
 		return 0, false
@@ -100,6 +96,18 @@ func (b *builder) allocPropID(comp, member string) (uint64, bool) {
 	return 0, false
 }
 
+// allocPropIDFor resolves an allocated property by identity when
+// the Ref carries a module, falling back to the bare-name slot only
+// for refs without module identity (legacy/hand-built IR).
+func (b *builder) allocPropIDFor(ref sema.Ref, member string) (uint64, bool) {
+	if ref.Module != "" && b.alloc != nil {
+		if id, ok := b.alloc.PropIDFor(ref.Module, ref.Component, member); ok {
+			return id, true
+		}
+	}
+	return b.allocPropID(ref.Component, member)
+}
+
 func (b *builder) allocEventID(name string) (uint64, bool) {
 	if b.alloc == nil {
 		return 0, false
@@ -107,66 +115,126 @@ func (b *builder) allocEventID(name string) (uint64, bool) {
 	return b.alloc.EventID("", name)
 }
 
-// eventIDFor resolves an event wire ID by name from the editor
-// snapshot, then the mirror event tables (unique across files),
-// then the allocator. Used for event-rule declarations whose IDs
-// sema did not bake into IR.
-func (b *builder) eventIDFor(name string) (uint64, bool) {
-	if name == "" {
+// allocEventIDFor resolves an allocated event by exact identity.
+func (b *builder) allocEventIDFor(module, name string) (uint64, bool) {
+	if b.alloc == nil {
 		return 0, false
 	}
-	if b.gen != nil && b.gen.Editor != nil {
-		if id, ok := b.gen.Editor.EventID(name); ok && id != 0 {
-			return id, true
-		}
-	}
-	if b.gen != nil && b.gen.Mirror != nil {
-		found := map[uint64]bool{}
-		for _, file := range contract.SortedKeys(b.gen.Mirror.EventsByFile) {
-			if id, ok := b.gen.Mirror.EventsByFile[file][name]; ok && id != 0 {
-				found[uint64(id)] = true
-			}
-		}
-		if len(found) == 1 {
-			for id := range found {
-				return id, true
-			}
-		}
-	}
-	return b.allocEventID(name)
+	return b.alloc.EventIDFor(module, name)
 }
 
-// propertyID resolves a component property wire ID from editor and
-// mirror component tables; the ID must be unique across files.
-func (b *builder) propertyID(comp, member string) (uint64, bool) {
-	if b.gen == nil || comp == "" {
-		return 0, false
+// indexLookups builds the one-time unique-name indexes for events
+// and properties from editor + mirror tables. Ambiguous names
+// (same name, different IDs) are dropped fail-closed, matching the
+// previous per-call scans without their O(files) cost per lookup.
+func (b *builder) indexLookups() {
+	if b.eventIDs == nil {
+		b.eventIDs = map[string]uint64{}
 	}
-	names := []string{comp}
-	if i := strings.LastIndex(comp, "."); i >= 0 && i+1 < len(comp) {
-		names = append(names, comp[i+1:])
+	if b.propIDs == nil {
+		b.propIDs = map[string]uint64{}
 	}
-	found := map[uint64]bool{}
+	eventBad := map[string]bool{}
+	propBad := map[string]bool{}
+	addEvent := func(name string, id uint64) {
+		if name == "" || id == 0 || eventBad[name] {
+			return
+		}
+		if prev, ok := b.eventIDs[name]; ok && prev != id {
+			delete(b.eventIDs, name)
+			eventBad[name] = true
+			return
+		}
+		b.eventIDs[name] = id
+	}
+	addProp := func(comp, member string, id uint64) {
+		if comp == "" || member == "" || id == 0 {
+			return
+		}
+		keys := []string{comp}
+		if base := baseComponentName(comp); base != comp {
+			keys = append(keys, base)
+		}
+		for _, key := range keys {
+			k := key + "\x00" + member
+			if propBad[k] {
+				continue
+			}
+			if prev, ok := b.propIDs[k]; ok && prev != id {
+				delete(b.propIDs, k)
+				propBad[k] = true
+				continue
+			}
+			b.propIDs[k] = id
+		}
+	}
+	if b.gen == nil {
+		return
+	}
 	if snap := b.gen.Editor; snap != nil {
-		for _, n := range names {
-			if id, ok := snap.PropID(n, member); ok {
-				found[id] = true
+		for _, site := range contract.SortedKeys(snap.Events) {
+			_, name, _ := strings.Cut(site, "\x00")
+			addEvent(name, snap.Events[site].ID)
+		}
+		for _, comp := range contract.SortedKeys(snap.PropsByComponent) {
+			for _, member := range contract.SortedKeys(snap.PropsByComponent[comp]) {
+				addProp(comp, member, snap.PropsByComponent[comp][member])
 			}
 		}
 	}
 	if m := b.gen.Mirror; m != nil {
+		for _, file := range contract.SortedKeys(m.EventsByFile) {
+			for _, name := range contract.SortedKeys(m.EventsByFile[file]) {
+				addEvent(name, uint64(m.EventsByFile[file][name]))
+			}
+		}
 		for _, file := range contract.SortedKeys(m.ComponentsByFile) {
-			for _, n := range names {
-				c, ok := m.ComponentsByFile[file][n]
-				if !ok {
-					continue
-				}
+			for _, compName := range contract.SortedKeys(m.ComponentsByFile[file]) {
+				c := m.ComponentsByFile[file][compName]
 				for _, p := range c.Props {
-					if p.Name == member && p.ID != 0 {
-						found[uint64(p.ID)] = true
+					if p.ID != 0 {
+						addProp(c.Name, p.Name, uint64(p.ID))
 					}
 				}
 			}
+		}
+	}
+}
+
+func baseComponentName(comp string) string {
+	if i := strings.LastIndex(comp, "."); i >= 0 && i+1 < len(comp) {
+		return comp[i+1:]
+	}
+	return comp
+}
+
+// eventIDFor resolves an event wire ID by name from the prebuilt
+// unique-name index, then the allocator. Used only for event-rule
+// declarations whose IDs sema did not bake into IR.
+func (b *builder) eventIDFor(name string) (uint64, bool) {
+	if name == "" {
+		return 0, false
+	}
+	if id, ok := b.eventIDs[name]; ok {
+		return id, true
+	}
+	return b.allocEventID(name)
+}
+
+// propertyID resolves a component property wire ID from the
+// prebuilt unique-name index (editor + mirror); ambiguous names
+// fail closed.
+func (b *builder) propertyID(comp, member string) (uint64, bool) {
+	if comp == "" {
+		return 0, false
+	}
+	found := map[uint64]bool{}
+	if id, ok := b.propIDs[comp+"\x00"+member]; ok {
+		found[id] = true
+	}
+	if base := baseComponentName(comp); base != comp {
+		if id, ok := b.propIDs[base+"\x00"+member]; ok {
+			found[id] = true
 		}
 	}
 	if len(found) != 1 {

@@ -87,8 +87,11 @@ type Ref struct {
 	// RefSelfField / RefGraphField: declaration name-token span.
 	Span contract.Span
 	// RefGraphField / RefGraphRef / RefFuncValue: owning module.
+	// RefEventValue: declaring module (identity lookup at emit).
 	Module string
 	Graph  string
+	// RefEventValue: declared event name.
+	EventName string
 	// RefFuncValue: callee name and optional receiver expression.
 	FuncName string
 	Receiver ast.Expr
@@ -145,6 +148,8 @@ func (c *checker) noteRefMissing(e ast.Expr) {
 func (c *checker) recordEventRef(node ast.Node, sym *Symbol) {
 	r := Ref{Kind: RefEventValue}
 	if sym != nil {
+		r.Module = sym.ID.Module
+		r.EventName = sym.ID.Name
 		if sym.HasWireID && sym.WireID != 0 {
 			r.ID, r.HasID = uint64(sym.WireID), true
 		} else if sym.EditorID != 0 {

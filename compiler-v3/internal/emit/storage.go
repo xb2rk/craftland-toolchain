@@ -122,6 +122,11 @@ func (b *builder) typeIDOfOK(t ir.TypeRef) (uint64, bool) {
 		return 0, false
 	}
 	if b.alloc != nil {
+		if t.HasSymbol {
+			if id, ok := b.alloc.TypeIDFor(t.SymbolID.String()); ok {
+				return id, true
+			}
+		}
 		if id, ok := b.alloc.TypeID(name); ok {
 			return id, true
 		}

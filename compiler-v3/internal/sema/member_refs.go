@@ -134,8 +134,8 @@ func (ix *Index) resolvePropID(comp, member string) (uint64, bool) {
 // propertyRef builds a baked property Ref for (component, member).
 // kind selects receiver-read (RefPropertyRead) vs static-value
 // (RefPropertyValue) encoding.
-func (c *checker) propertyRef(comp, member string, kind RefKind) Ref {
-	r := Ref{Kind: kind, Component: comp}
+func (c *checker) propertyRef(module, comp, member string, kind RefKind) Ref {
+	r := Ref{Kind: kind, Component: comp, Module: module}
 	if id, ok := c.ix.resolvePropID(comp, member); ok {
 		r.ID, r.HasID = id, true
 	}
@@ -164,7 +164,7 @@ func (c *checker) recordGenericMemberRef(v *ast.MemberExpr, sym *Symbol) {
 			c.recordRef(v, Ref{Kind: RefFuncValue, Module: sym.ID.Module, Graph: sym.ID.Name, FuncName: v.Name, Span: NameSpanOf(fsym), Receiver: recv})
 		}
 	case KindComponent:
-		c.recordRef(v, c.propertyRef(sym.ID.Name, v.Name, RefPropertyRead))
+		c.recordRef(v, c.propertyRef(sym.ID.Module, sym.ID.Name, v.Name, RefPropertyRead))
 	case KindTuple:
 		if slot, ok := c.tupleSlot(sym, v.Name); ok {
 			c.recordRef(v, Ref{Kind: RefTupleField, Slot: slot})

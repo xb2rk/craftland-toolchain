@@ -168,8 +168,10 @@ v2.5 (đo bằng grep toàn cây, không đọc mẫu).
 `Ref=24`, `Symbol=20`, `Index=16`, `checker=13`, `TypeInfo=12`,
 `EditorSnapshot=14` (`archguard_test.go` `fieldRatchet`, đo bằng
 `go/ast`); `MemberFact`/`CallFact` đã xóa khỏi v3 (Ref là kênh duy
-nhất); `Ref` vẫn là flat union 24 field — tách payload theo kind là
-quyết định của increment 5, ratchet khóa số 24 cho tới khi đó.
+nhất); `Ref` vẫn là flat union — tách payload theo kind là
+quyết định của increment 5, ratchet khóa số field cho tới khi đó.
+Ref lên 25 khi thêm `EventName` (identity event theo module trong
+audit cleanup phase 3).
 
 Hậu quả đo được: `MemberFactKind` mọc 4 → 8 kind chỉ trong TP-B/TP-E; mỗi
 lần mọc phải sửa 4 file (sema producer, ir mirror enum, lower conversion,

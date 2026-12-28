@@ -9,10 +9,10 @@ import (
 	"craftland/compiler-v3/internal/wire"
 )
 
-// fnCtx carries emit-time frame state. Local slots are recomputed
-// here in walk order (params, then declarations; sibling blocks
-// recycle) matching V1 bindBlockFrom numbering; IR slot fields from
-// lower are informational and agree by construction.
+// fnCtx carries emit-time frame state. Emit allocates wire slots in
+// walk order; lower independently assigns IR slots. declareChecked
+// invariants make any divergence between the two numberings a loud
+// RuleEmitInvariant diagnostic instead of a silently wrong slot.
 type fnCtx struct {
 	b         *builder
 	graph     *ir.Graph
@@ -21,6 +21,7 @@ type fnCtx struct {
 	scope     *scope
 	nextSlot  int
 	baseSlot  int
+	slotBase  int               // frame-relative offset for IR slots (anon funcs)
 	fields    map[string]string // own graph field name -> decl pos
 }
 
@@ -52,6 +53,26 @@ func (f *fnCtx) declare(name, pos string, t ir.TypeRef) localSlot {
 	f.scope.slots[name] = sl
 	f.nextSlot++
 	return sl
+}
+
+// declareChecked declares a slot and verifies it against the
+// lower-assigned IR slot (expected < 0 skips the check, e.g.
+// synthetic $modify temps and header signatures).
+func (f *fnCtx) declareChecked(name, pos string, t ir.TypeRef, expected int, span contract.Span) localSlot {
+	sl := f.declare(name, pos, t)
+	if expected >= 0 && sl.Index != expected && f.b != nil {
+		f.b.diag(contract.RuleEmitInvariant, span, "emit slot invariant: local %s got slot %d, lower assigned %d", name, sl.Index, expected)
+	}
+	return sl
+}
+
+// expectedSlot converts a frame-relative IR slot to an absolute
+// emit slot (-1 when the IR slot is unset).
+func (f *fnCtx) expectedSlot(irSlot int) int {
+	if irSlot < 0 {
+		return -1
+	}
+	return f.slotBase + irSlot
 }
 
 func (f *fnCtx) lookup(name string) (localSlot, bool) {
@@ -124,7 +145,7 @@ func (b *builder) emitStmt(fc *fnCtx, s *ir.Stmt) []*wire.Msg {
 		if p.Init != nil {
 			init = b.emitValueExpr(fc, p.Init)
 		}
-		fc.declare(p.Name, pos, slotType)
+		fc.declareChecked(p.Name, pos, slotType, fc.expectedSlot(p.Slot), p.NameSpan)
 		typeInfo := wire.BoxedInt64Value(0)
 		if tid, ok := b.storageTypeIDOK(slotType); ok {
 			if tid != 0 {
@@ -307,10 +328,10 @@ func (b *builder) emitFor(fc *fnCtx, s *ir.Stmt) *wire.Msg {
 			vPos = posString(s.Span)
 		}
 		if r.Key != "" {
-			fc.declare(r.Key, kPos, keyTyp)
+			fc.declareChecked(r.Key, kPos, keyTyp, fc.expectedSlot(r.KeySlot), r.KeySpan)
 		}
 		if r.Value != "" {
-			fc.declare(r.Value, vPos, valTyp)
+			fc.declareChecked(r.Value, vPos, valTyp, fc.expectedSlot(r.ValueSlot), r.ValSpan)
 		}
 		body := b.emitStmts(fc, p.Body)
 		return b.statementCallerByOp(s.Span, dialect.OpProcessCtlForRange, []*wire.Msg{wire.VarValueString(kPos), wire.VarValueString(vPos), iter}, body)
@@ -329,7 +350,7 @@ func (b *builder) emitFor(fc *fnCtx, s *ir.Stmt) *wire.Msg {
 	if iPos == "" {
 		iPos = posString(s.Span)
 	}
-	fc.declare(cl.Var, iPos, ir.TypeRef{Class: sema.ClassScalar, Carrier: dialect.BuiltinInt, Name: "int"})
+	fc.declareChecked(cl.Var, iPos, ir.TypeRef{Class: sema.ClassScalar, Carrier: dialect.BuiltinInt, Name: "int"}, fc.expectedSlot(cl.IterSlot), cl.VarSpan)
 	start := b.emitValueExpr(fc, cl.Start)
 	end := b.emitValueExpr(fc, cl.End)
 	var step *wire.Msg

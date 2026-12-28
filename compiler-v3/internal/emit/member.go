@@ -40,7 +40,11 @@ func (b *builder) emitMemberValue(fc *fnCtx, e *ir.Expr) *wire.Msg {
 			if e.Ref.HasID {
 				return wire.VarValueInt64(e.Ref.ID)
 			}
-			if id, ok := b.allocEventID(p.Name); ok {
+			evName := e.Ref.EventName
+			if evName == "" {
+				evName = p.Name
+			}
+			if id, ok := b.allocEventIDFor(e.Ref.Module, evName); ok {
 				return wire.VarValueInt64(id)
 			}
 			b.unsupported(e.Span, "unsupported emit expr member %s (event ID unresolved)", p.Name)
@@ -153,7 +157,7 @@ func (b *builder) refPropID(ref sema.Ref, member string) (uint64, bool) {
 	if ref.HasID {
 		return ref.ID, true
 	}
-	return b.allocPropID(ref.Component, member)
+	return b.allocPropIDFor(ref, member)
 }
 
 func dotOrName(p *ir.MemberPayload) contract.Span {

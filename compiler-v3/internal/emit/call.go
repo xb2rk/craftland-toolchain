@@ -223,7 +223,7 @@ func (b *builder) declareOutVar(fc *fnCtx, e *ir.Expr) *wire.Msg {
 	if pos == "" {
 		pos = posString(e.Span)
 	}
-	fc.declare(p.Name, pos, e.Type)
+	fc.declareChecked(p.Name, pos, e.Type, fc.expectedSlot(p.Slot), p.NameSpan)
 	return wire.VarValueString(pos)
 }
 
