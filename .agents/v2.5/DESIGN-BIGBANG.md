@@ -35,6 +35,12 @@ fallback cho tới khi v3 qua cổng parity cuối; không phát triển tiếp 
    ở `session` + `toolchain` (§7).
 5. **Parity là định nghĩa của "xong".** Không claim hạng mục nào xong bằng
    đếm diag. Cổng là field-diff canonical (§8).
+6. **Chống bloat bằng luật + cơ chế, không bằng kỷ luật nhớ.** Grammar-closed
+   dùng enum + exhaustive fixture; semantics-open (carrier/ABI/operator) dùng
+   hàng dữ liệu descriptor, cấm enum+switch; cấm god-struct payload (payload
+   sealed theo kind); field-count của struct lõi nằm dưới ratchet của
+   archguard (thêm field là phải sửa inventory có chủ đích); không default
+   âm thầm cho vocabulary mở. Chi tiết và bằng chứng đo: `INVENTORY-V1-V25.md` §8.
 
 ## 3. Kiến trúc đích
 

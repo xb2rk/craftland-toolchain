@@ -149,3 +149,67 @@ v2.5 (đo bằng grep toàn cây, không đọc mẫu).
   thì không còn nợ ở khái niệm đó nữa.
 - Các mục còn lại (S7, S14–S18) là dọn dẹp cơ học, làm cùng increment khi
   chạm tới package tương ứng, không làm thành một đợt riêng.
+
+## 8. Bloat audit — god-struct và closed-enum cho vocabulary mở (quét toàn cây)
+
+Đây là cơ chế sinh nợ mà mục 7 nhắm tới, đo cụ thể:
+
+### 8.1 God-struct (union payload bằng con trỏ, phình theo từng đợt)
+
+| Struct | Số field | Bệnh |
+|---|---|---|
+| `sema.Symbol` (`registry.go:104`) | ~19 (7 định danh + 12 payload/attr) | Comment tự nhận "Payloads by kind (nil when not applicable)". Mỗi loại decl mới thêm field vào đây; nơi đọc phải biết kind nào đọc field nào bằng quy ước ngầm |
+| `ir.Expr` (`ir.go:329`) | 23 (Kind/Span/Type + 20 con trỏ payload) | Thêm một dạng biểu thức = thêm một con trỏ + một case ở mọi switch; field thừa luôn nil trừ một |
+| `ir.Stmt` (`ir.go:191`) | 15 (Kind/Span + 13 payload) | Cùng bệnh ở tầng statement |
+| `sema.TypeInfo` (`typemodel.go:142`) | 11 | Trộn 4 câu hỏi khác nhau trong một túi: class, carrier (Scalar), builtin tag, định danh symbol, generic args, func sig, alias alternatives. "ColorCarrier bool" là một carrier bị ép thành cờ phụ |
+| V1 `TypedOperand` (`ir/ir.go:136`) | **28** | Gốc của pattern này; nó chạy được vì một ngữ cảnh duy nhất sở hữu nó. Khi tách sema/lower/emit, mọi field phải được sao chép qua biên hoặc bị mất → phải resolve lại (đúng những gì đã xảy ra ở TP-B/TP-E) |
+
+Hậu quả đo được: `MemberFactKind` mọc 4 → 8 kind chỉ trong TP-B/TP-E; mỗi
+lần mọc phải sửa 4 file (sema producer, ir mirror enum, lower conversion,
+emit switch). Đây là "slap thêm field" mà người dùng nhìn thấy trong diff.
+
+### 8.2 Closed-enum cho vocabulary mở (hội chứng "enum chỉ có string/int")
+
+| Enum | Vấn đề |
+|---|---|
+| `sema.CarrierKind` (`typemodel.go:13`) | 7 giá trị: Int/String/Color/Bool/Float/Vector. **Không có BigFloat/int64/Number.** Thêm carrier = sửa enum + `String()` + `literalCarrier` + `carrierScalar` + zero/encode ở emit ≈ 5 chỗ |
+| `dialect.ScalarKind` | Từ vựng thứ hai song song; `carrierScalar()` dịch hai enum bằng switch và **âm thầm rơi về ScalarInt** khi không khớp |
+| `dialect.BuiltinType` | 24 giá trị, bảng `builtinInfos` là mảng song song theo thứ tự ("order must match the const block" — comment ở `dialect.go:96`): thêm một builtin phải chèn đúng vị trí ở hai nơi, compiler không bắt |
+| `ast.LiteralKind` | Grammar-closed (hợp lệ), nhưng `literalCarrier` switch theo nó để suy carrier ngữ nghĩa — token kind bị dùng làm carrier kind. `LitImag` bị gộp vào Float; literal lạ **âm thầm thành CarrierInt** (`typemodel.go:55-56, 94-95`) |
+| Vector ABI | `vectorSpecs` key theo **tên chuỗi** "Vector2"/"Vector3", trục là chuỗi "X"/"Y"/"Z" so tay (`emit.go:1105-1121`), lại switch theo tên ở `emitVectorValue` (2218) và `zeroValue` (2601): cùng một tri thức ở 4 chỗ. Quaternion không có spec → constructor âm thầm unsupported |
+| Operator semantics | 4 bảng như mục S8 |
+
+### 8.3 Luật chống bloat cho v3 (đưa vào thiết kế, có cơ chế bắt buộc)
+
+1. **Hai loại tập, hai cách đối xử.**
+   - *Grammar-closed* (token kinds, AST node kinds, statement forms — hữu
+     hạn theo GRAMMAR): enum được phép; mọi switch bắt buộc có
+     `default` → diagnostic, và archguard kiểm tra có fixture cho từng variant.
+   - *Semantics-open* (carrier, storage type, ABI intrinsic, operator): cấm
+     enum + switch. Chỉ được là **hàng dữ liệu trong descriptor**
+     (`CarrierSpec` sở hữu pin/zero/encode/decode/numeric/boxed/runtimeCast
+     như V1 D-050). Thêm carrier = thêm một hàng + một fixture, không sửa
+     một dòng code điều khiển nào.
+2. **Cấm god-struct theo payload.** `Symbol` tách thành `SymbolID` +
+   payload interface sealed theo kind; `TypeInfo` tách thành variant theo
+   class (`ScalarType{CarrierID}`, `NamedType{SymbolID, Args}`,
+   `FuncType{Sig}`, `AliasType{Op, Alts}`); `ir.Expr`/`Stmt` dùng payload
+   struct theo kind qua constructor duy nhất. Thêm kind mới là thêm một
+   struct nhỏ + một case, không thêm field vào struct cũ.
+3. **Field provenance + ratchet.** Mỗi field của struct lõi phải có
+   producer và consumer ghi trong inventory này. Archguard có danh sách
+   field-count cho phép theo struct; tăng số lượng field làm build đỏ
+   cho tới khi inventory được cập nhật có chủ đích. Slap thêm field
+   không còn là hành động âm thầm.
+4. **Không default âm thầm cho vocabulary mở.** Carrier/literal lạ ⇒
+   diagnostic. Default chỉ tồn tại khi spec nói (vd enum rỗng → int là
+   luật trong descriptor, có fixture), không bao giờ là nhánh `default`
+   nuốt mọi giá trị chưa biết.
+5. **Tên chuỗi chỉ sống ở biên.** Parser và loader được dùng tên; qua sema
+   chỉ còn ID typed. Archguard cấm literal tên type (`"BigFloat"`,
+   `"Vector2"`…) ngoài `dialect`/frontend/toolchain.
+6. **Checklist khi gặp form mới từ corpus** (thay cho phản xạ thêm nhánh):
+   form này là grammar-closed (thêm enum variant + fixture), hay hàng dữ
+   liệu mới (thêm hàng descriptor + fixture), hay Ref kind mới (sema +
+   emit exhaustive + hàng inventory)? Không có lựa chọn thứ tư là
+   "thêm field vào struct cũ".
