@@ -3,9 +3,13 @@ package sema_test
 import (
 	"testing"
 
+	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/frontend/ast"
+	"craftland/compiler/internal/frontend/parser"
 	"craftland/compiler/internal/sema"
+	"craftland/compiler/internal/source"
+	"craftland/compiler/internal/toolchain"
 )
 
 // sema-element-enum red tests. Semantics: V1 bind/enums.go
@@ -164,6 +168,113 @@ func TestElementEnumRecorder(t *testing.T) {
 	reqs := rec.Requests()
 	if len(reqs) != 1 || reqs[0].Key() != "VFXType.Sparkle" {
 		t.Fatalf("recorded requests = %+v, want only VFXType.Sparkle", reqs)
+	}
+}
+
+// TestCheckerEditorEnumValue pins V1 bindEditorEnum: an
+// editor-generated enum member (bare members in EditorGenLib,
+// values only in EditorGenSymbol.json) resolves through the
+// snapshot, ahead of project/builtin binding, unless a project
+// enum of the same name is visible (V1 Alloc.Types guard).
+func TestCheckerEditorEnumValue(t *testing.T) {
+	editorSrc := `
+[element string]
+enum EResUI {
+    DialogBox
+    Home
+}
+[element int]
+enum EResKey {
+    BackpackV2
+    Wallet
+}
+`
+	graphSrc := `
+import "EditorGenLib.fcc" as EditorLib
+
+static graph G {
+  func PickUI() EResUI {
+    return EResUI.DialogBox
+  }
+  func PickKey() EResKey {
+    return EResKey.BackpackV2
+  }
+  func Bad() EResUI {
+    return EResUI.Nope
+  }
+}
+`
+	bag := &contract.Bag{}
+	ef := parser.ParseFile(source.File{ID: 1, Path: "EditorGenLib.fcc", Bytes: []byte(editorSrc)}, bag)
+	gf := parser.ParseFile(source.File{ID: 2, Path: "Assets/G.fcg", Bytes: []byte(graphSrc)}, bag)
+	if ef == nil || gf == nil || bag.HasErrors() {
+		t.Fatalf("parse: %v", bag.Items())
+	}
+	reg := sema.Build([]*ast.File{gf}, nil, []*ast.File{ef})
+	ed := &toolchain.EditorSnapshot{Enums: map[string]map[string]toolchain.EditorEnumValue{
+		"EditorGenLib.fcc\x00EResUI": {
+			"DialogBox": {Name: "DialogBox", Str: "", IsString: true},
+			"Home":      {Name: "Home", Str: "", IsString: true},
+		},
+		"EditorGenLib.fcc\x00EResKey": {
+			"BackpackV2": {Name: "BackpackV2", Integer: 7},
+			"Wallet":     {Name: "Wallet", Integer: 9},
+		},
+	}}
+	res := sema.CheckProgram(reg, []*ast.File{gf}, ed, sema.PlatformGate{})
+	var unresolved []contract.Diagnostic
+	for _, d := range res.Diags.Items() {
+		if d.Rule == sema.RuleSemaUnresolvedName {
+			unresolved = append(unresolved, d)
+		}
+	}
+	// Only the deliberately bad member may stay unresolved.
+	if len(unresolved) != 1 {
+		t.Fatalf("unresolved diags = %v, want exactly EResUI.Nope", res.Diags.Items())
+	}
+	found := map[string]*sema.EnumValueRefPayload{}
+	walkNodes(gf, func(n ast.Node) {
+		r, ok := res.ByNode[n]
+		if !ok || !r.HasRef || r.Ref.Kind != sema.RefEnumValue {
+			return
+		}
+		p := r.Ref.Payload.(*sema.EnumValueRefPayload)
+		found[p.Enum.Name+"."+p.Member] = p
+	})
+	ui, ok := found["EResUI.DialogBox"]
+	if !ok {
+		t.Fatalf("EResUI.DialogBox did not resolve to an enum ref (refs=%v)", found)
+	}
+	if ui.Enum.Origin != sema.OriginEditor {
+		t.Errorf("EResUI origin = %v, want editor", ui.Enum.Origin)
+	}
+	if ui.Text != `""` {
+		t.Errorf("EResUI.DialogBox text = %q, want quoted snapshot value", ui.Text)
+	}
+	if c, isSc := scalarCarrierOfT(ui.Base); !isSc || c != dialect.BuiltinString {
+		t.Errorf("EResUI base = %v, want string", c)
+	}
+	key, ok := found["EResKey.BackpackV2"]
+	if !ok {
+		t.Fatalf("EResKey.BackpackV2 did not resolve (refs=%v)", found)
+	}
+	if key.Text != "7" {
+		t.Errorf("EResKey.BackpackV2 text = %q, want snapshot integer 7", key.Text)
+	}
+	if c, isSc := scalarCarrierOfT(key.Base); !isSc || c != dialect.BuiltinInt {
+		t.Errorf("EResKey base = %v, want int", c)
+	}
+	// Nil snapshot: editor members must not resolve from the
+	// bare-member declaration alone.
+	resNil := sema.CheckProgram(reg, []*ast.File{gf}, nil, sema.PlatformGate{})
+	nilUnresolved := 0
+	for _, d := range resNil.Diags.Items() {
+		if d.Rule == sema.RuleSemaUnresolvedName {
+			nilUnresolved++
+		}
+	}
+	if nilUnresolved != 3 {
+		t.Errorf("nil snapshot unresolved = %d, want 3 (both editor enums + bad member)", nilUnresolved)
 	}
 }
 

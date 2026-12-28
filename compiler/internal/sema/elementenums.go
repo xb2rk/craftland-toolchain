@@ -168,6 +168,55 @@ func (r *Registry) ResolveEnumItem(from Module, typeName, member string, shadowe
 	return out, true
 }
 
+// resolveEnumItem is the checker entry point: editor-generated
+// enums bind through the EditorGen snapshot first (V1
+// bindEditorEnum, tried before bindEnum in binding.go), then
+// the registry's project/builtin binding.
+func (c *checker) resolveEnumItem(typeName, member string, shadowed bool) (ResolvedEnumItem, bool) {
+	if item, ok := c.editorEnumItem(typeName, member, shadowed); ok {
+		return item, true
+	}
+	return c.reg.ResolveEnumItem(c.mod, typeName, member, shadowed)
+}
+
+// editorEnumItem mirrors V1 GraphCtx.bindEditorEnum +
+// editorEnumValues: the enum declaration must be visible from
+// the editor tier (no prelude), its values come from the
+// paired EditorGenSymbol.json snapshot (the generated .fcc
+// members are bare and carry no literals), and a visible
+// project enum of the same name wins (V1's Alloc.Types guard).
+// The storage base still comes from the declaration's
+// [element T] decorator via enumBaseHandle.
+func (c *checker) editorEnumItem(typeName, member string, shadowed bool) (ResolvedEnumItem, bool) {
+	if c.ed == nil || shadowed {
+		return ResolvedEnumItem{}, false
+	}
+	if res := c.reg.Resolve(c.mod, OriginProject, KindEnum, typeName, false); res.Status == LookupFound {
+		return ResolvedEnumItem{}, false
+	}
+	res := c.reg.Resolve(c.mod, OriginEditor, KindEnum, typeName, false)
+	if res.Status != LookupFound {
+		return ResolvedEnumItem{}, false
+	}
+	d, ok := c.reg.declOf(res.Symbol.ID).(*ast.EnumDecl)
+	if !ok {
+		return ResolvedEnumItem{}, false
+	}
+	v, ok := c.ed.EnumMemberValue(typeName, member)
+	if !ok {
+		return ResolvedEnumItem{}, false
+	}
+	base, ok := c.reg.enumBaseHandle(d, moduleOf(res.Symbol.ID))
+	if !ok {
+		return ResolvedEnumItem{}, false
+	}
+	text := strconv.FormatInt(v.Integer, 10)
+	if v.IsString {
+		text = strconv.Quote(v.Str)
+	}
+	return ResolvedEnumItem{Enum: res.Symbol.ID, Name: member, Base: base, Text: text}, true
+}
+
 // ElementEnumRequest is one implicit builtin element-enum
 // member referenced by source (V1 elementEnumRequest).
 type ElementEnumRequest struct {

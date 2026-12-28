@@ -162,7 +162,7 @@ func (c *checker) ruleMemberQualifiedEvent(v *ast.MemberExpr) (TypeHandle, bool)
 // enumMember resolves Type.Member against an enum type handle
 // and records the RefEnumValue + element-enum fact.
 func (c *checker) enumMember(v *ast.MemberExpr, typeName string, enumType TypeHandle) (TypeHandle, bool) {
-	item, ok := c.reg.ResolveEnumItem(c.mod, typeName, v.Name, c.localShadowed(typeName))
+	item, ok := c.resolveEnumItem(typeName, v.Name, c.localShadowed(typeName))
 	if !ok {
 		c.diag(RuleSemaUnresolvedName, v.NameSpan, "enum %s has no member %s", typeName, v.Name)
 		c.record(v, Resolved{})
