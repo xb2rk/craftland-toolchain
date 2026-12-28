@@ -302,38 +302,29 @@ func splitMergeable(parts []ast.Decl, d ast.Decl) bool {
 }
 
 // mergeSplitDecl folds split parts into one declaration view:
-// fields/members union in part order; identity and decorators
-// come from the first part, falling back to the first later
-// part that declares any (a partial may carry the [element]
-// decorator the base lacks).
+// fields/members and decorators union in part order (a later
+// part may carry the [combine …] bases or [element] decorator
+// the first part lacks); identity comes from the first part.
 func mergeSplitDecl(parts []ast.Decl) ast.Decl {
 	switch first := parts[0].(type) {
 	case *ast.ComponentDecl:
 		out := *first
 		for _, p := range parts[1:] {
-			out.Fields = append(out.Fields, p.(*ast.ComponentDecl).Fields...)
-		}
-		if len(out.Decorators) == 0 {
-			for _, p := range parts[1:] {
-				if decs := p.(*ast.ComponentDecl).Decorators; len(decs) > 0 {
-					out.Decorators = decs
-					break
-				}
-			}
+			part := p.(*ast.ComponentDecl)
+			out.Fields = append(out.Fields, part.Fields...)
+			// Union decorators: a later part may carry the
+			// [combine …] base list the first part lacks
+			// (stock Player: combine on the StdLibrary main
+			// part, partials elsewhere sorted earlier).
+			out.Decorators = append(out.Decorators, part.Decorators...)
 		}
 		return &out
 	case *ast.EnumDecl:
 		out := *first
 		for _, p := range parts[1:] {
-			out.Members = append(out.Members, p.(*ast.EnumDecl).Members...)
-		}
-		if len(out.Decorators) == 0 {
-			for _, p := range parts[1:] {
-				if decs := p.(*ast.EnumDecl).Decorators; len(decs) > 0 {
-					out.Decorators = decs
-					break
-				}
-			}
+			part := p.(*ast.EnumDecl)
+			out.Members = append(out.Members, part.Members...)
+			out.Decorators = append(out.Decorators, part.Decorators...)
 		}
 		return &out
 	}

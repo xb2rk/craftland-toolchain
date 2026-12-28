@@ -683,6 +683,65 @@ graph G {
 	}
 }
 
+// TestCrossOriginComponentMembers pins stock component
+// identity across tiers: EditorGenLib's partial Player and
+// the builtin Player (with [combine] on its main part) are
+// one component — editor-added fields and builtin fields
+// both visible on entity<Player>, and the combine base
+// assignable (census shapes: player<Player>.UserUID x319,
+// anim.PlayAnimation(entity<Player>) in fish-it).
+func TestCrossOriginComponentMembers(t *testing.T) {
+	bag := &contract.Bag{}
+	parse := func(id int, path, src string) *ast.File {
+		f := parser.ParseFile(source.File{ID: contract.FileID(id), Path: path, Bytes: []byte(src)}, bag)
+		if f == nil {
+			t.Fatalf("parse %s failed", path)
+		}
+		return f
+	}
+	builtin := parse(1, "Lib.fcc", `
+abstract component Attachable {
+    State string
+}
+[combine Attachable]
+component Player {
+    UserUID int
+}
+func Touch(p entity<Player>)
+func TouchBase(p entity<Attachable>)
+`)
+	editor := parse(2, "EditorGenLib.fcc", `
+partial component Player {
+    AllDataLoaded bool
+}
+`)
+	graph := parse(3, "Assets/G.fcg", `
+import "Lib.fcc" as Lib
+import "EditorGenLib.fcc" as EditorLib
+
+graph G {
+  func Run(p entity<Player>) int {
+    Touch(p)
+    TouchBase(p)
+    var u int = p.UserUID
+    var ok bool = p.AllDataLoaded
+    if ok {
+      return u
+    }
+    return 0
+  }
+}
+`)
+	if bag.HasErrors() {
+		t.Fatalf("parse diags: %v", bag.Items())
+	}
+	reg := sema.Build([]*ast.File{graph}, []*ast.File{builtin}, []*ast.File{editor})
+	res := sema.CheckProgram(reg, []*ast.File{graph}, nil, sema.PlatformGate{})
+	if res.Diags.HasErrors() {
+		t.Fatalf("cross-origin component diags: %v", res.Diags.Items())
+	}
+}
+
 func TestRegistryDeclareGraphMembers(t *testing.T) {
 	f := &ast.File{Path: "Ext.fcc", HeaderDecls: []ast.Decl{
 		&ast.DeclareGraphDecl{Name: "Ext", Body: []ast.DeclareMember{

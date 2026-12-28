@@ -111,36 +111,33 @@ func enumElementDecorator(d *ast.EnumDecl) *ast.DomainType {
 	return nil
 }
 
+// enumDeclAttempts is the ordered origin table for enum
+// member resolution: project-visible, then editor prelude
+// (V1 enumElementType order; covers declared-value editor
+// enums — positive-ID, JSON Items empty, literals in the
+// .fcc — that snapshot binding cannot see), then builtin
+// without prelude (V1 bindEnum External(...,false)). Same
+// namedAttempt shape as namedTypeAttempts (type_resolve.go)
+// so attempt order stays table-driven, never if-chains.
+var enumDeclAttempts = []namedAttempt{
+	{OriginProject, KindEnum, false},
+	{OriginEditor, KindEnum, true},
+	{OriginBuiltin, KindEnum, false},
+}
+
 func (r *Registry) resolveEnumDecl(from Module, typeName string, shadowed bool) (*ast.EnumDecl, SymbolID, bool) {
 	if shadowed {
 		return nil, SymbolID{}, false
 	}
-	// Project-visible first, then editor (prelude, V1
-	// enumElementType order), then builtin without prelude
-	// (V1 bindEnum: visibleDecl, else External(...,false)).
-	// The editor attempt covers declared-value editor enums
-	// (positive-ID: JSON Items empty, literals in the .fcc)
-	// that snapshot binding cannot see.
-	res := r.Resolve(from, OriginProject, KindEnum, typeName, false)
-	if res.Status == LookupFound {
-		d, ok := r.declOf(res.Symbol.ID).(*ast.EnumDecl)
-		return d, res.Symbol.ID, ok
-	}
-	if res.Status == LookupAmbiguous {
-		return nil, SymbolID{}, false
-	}
-	res = r.Resolve(from, OriginEditor, KindEnum, typeName, true)
-	if res.Status == LookupFound {
-		d, ok := r.declOf(res.Symbol.ID).(*ast.EnumDecl)
-		return d, res.Symbol.ID, ok
-	}
-	if res.Status == LookupAmbiguous {
-		return nil, SymbolID{}, false
-	}
-	res = r.Resolve(from, OriginBuiltin, KindEnum, typeName, false)
-	if res.Status == LookupFound {
-		d, ok := r.declOf(res.Symbol.ID).(*ast.EnumDecl)
-		return d, res.Symbol.ID, ok
+	for _, at := range enumDeclAttempts {
+		res := r.Resolve(from, at.origin, at.kind, typeName, at.prelude)
+		if res.Status == LookupFound {
+			d, ok := r.declOf(res.Symbol.ID).(*ast.EnumDecl)
+			return d, res.Symbol.ID, ok
+		}
+		if res.Status == LookupAmbiguous {
+			return nil, SymbolID{}, false
+		}
 	}
 	return nil, SymbolID{}, false
 }

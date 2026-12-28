@@ -176,6 +176,29 @@ func splitQualified(text string) (qualifier, name string) {
 	return q, n
 }
 
+// componentEntries returns every registered component
+// declaration part with this name across origins, in index
+// order. Stock component identity is by name across tiers
+// (editor partials extend builtin mains; split parts merge
+// within an origin at Build), so member and [combine]-base
+// lookups union over all of them — see checker.fieldOf and
+// Registry.componentBases. This helper is the single owner
+// of that cross-origin union rule.
+func (r *Registry) componentEntries(name string) []Symbol {
+	var out []Symbol
+	for _, idx := range r.entries[declKey{KindComponent, name}] {
+		out = append(out, r.symbols[idx])
+	}
+	return out
+}
+
+// sameComponent reports cross-tier component identity: same
+// kind and name, regardless of origin or module (V1 compares
+// component names / Alloc.Types keys).
+func sameComponent(a, b SymbolID) bool {
+	return a.Kind == KindComponent && b.Kind == KindComponent && a.Name == b.Name
+}
+
 // resolveImport maps one import declaration to its indexed
 // module. Project files resolve local paths first (relative to
 // the importing file, "./Assets/" stripped); a bare filename

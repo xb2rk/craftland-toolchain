@@ -380,7 +380,7 @@ func isRootEntityView(h TypeHandle) bool {
 // (bind/binding_types.go): want entity<Base> accepts actual
 // entity<Comp> when Comp combines Base, transitively, over
 // [combine …] decorators collected from every split part of
-// Comp in its origin (V1 BS.ComponentBases accumulation).
+// Comp in every origin (V1 BS.ComponentBases accumulation).
 func (r *Registry) entityViewAssignable(want, actual TypeHandle) bool {
 	if !isEntityGeneric(want) || !isEntityGeneric(actual) {
 		return false
@@ -409,6 +409,10 @@ func (r *Registry) entityViewAssignable(want, actual TypeHandle) bool {
 		if SameType(cur, wantArg) {
 			return true
 		}
+		// Cross-tier identity (sameComponent, registry_resolve.go).
+		if wp2, ok := wantArg.Payload.(*NamedTypePayload); ok && sameComponent(p.Target, wp2.Target) {
+			return true
+		}
 		for _, base := range r.componentBases(p.Target) {
 			if extends(base) {
 				return true
@@ -420,15 +424,13 @@ func (r *Registry) entityViewAssignable(want, actual TypeHandle) bool {
 }
 
 // componentBases resolves the [combine …] bases of every
-// registered part of one component (same origin and name),
-// each from its declaring module.
+// registered part of one component (every origin: stock
+// identity is by component name across tiers, V1
+// BS.ComponentBases), each from its declaring module.
 func (r *Registry) componentBases(target SymbolID) []TypeHandle {
 	var out []TypeHandle
-	for _, e := range r.Entries(KindComponent, target.Name) {
-		if moduleOf(e.Symbol.ID).Origin != target.Origin {
-			continue
-		}
-		d, ok := r.declOf(e.Symbol.ID).(*ast.ComponentDecl)
+	for _, e := range r.componentEntries(target.Name) {
+		d, ok := r.declOf(e.ID).(*ast.ComponentDecl)
 		if !ok {
 			continue
 		}
@@ -437,7 +439,7 @@ func (r *Registry) componentBases(target SymbolID) []TypeHandle {
 				continue
 			}
 			for _, bt := range dec.Types {
-				if h, ok := r.ResolveType(moduleOf(e.Symbol.ID), bt); ok {
+				if h, ok := r.ResolveType(moduleOf(e.ID), bt); ok {
 					out = append(out, h)
 				}
 			}

@@ -268,7 +268,28 @@ func (c *checker) declPlatform(id SymbolID) Platform {
 }
 
 // fieldOf returns the declared type of a member field.
+// Same-named components in other tiers are the same stock
+// component (editor partials add fields to builtin mains):
+// when the owner tier lacks the field, sibling entries of
+// the same name in other origins answer.
 func (c *checker) fieldOf(owner SymbolID, name string) (TypeHandle, bool) {
+	if h, ok := c.fieldOfIn(owner, name); ok {
+		return h, true
+	}
+	if owner.Kind == KindComponent {
+		for _, e := range c.reg.componentEntries(owner.Name) {
+			if moduleOf(e.ID).Origin == owner.Origin {
+				continue
+			}
+			if h, ok := c.fieldOfIn(e.ID, name); ok {
+				return h, true
+			}
+		}
+	}
+	return TypeHandle{}, false
+}
+
+func (c *checker) fieldOfIn(owner SymbolID, name string) (TypeHandle, bool) {
 	for _, m := range c.reg.MembersOf(owner) {
 		if m.ID.Kind != KindField || m.ID.Name != name {
 			continue
