@@ -21,8 +21,11 @@ import (
 	"go/token"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
+
+	"craftland/compiler/internal/dialect"
 )
 
 // compilerRoot is the module root (this package lives in
@@ -597,6 +600,57 @@ func TestImportDAGAllowlist(t *testing.T) {
 // (source/toolchain), and process control belongs to session and
 // the wrapper layer. Ported from V3's TestCorePurity list.
 var forbiddenCoreImports = []string{"os/exec", "net", "net/http", "plugin"}
+
+// TestNoOpcodeLiteralsOutsideDialect enforces the single source
+// for FuncCaller opcode numbers: dialect.opcodeTable owns every
+// pinned code, and emit-side packages must resolve them through
+// dialect.Opcode handles. Scoped to lower/emit (the packages
+// that write callers) — other packages legitimately spell small
+// numbers like 55/56 as shift counts. Directories join the scan
+// when they land; an absent directory is skipped, never created.
+func TestNoOpcodeLiteralsOutsideDialect(t *testing.T) {
+	root := compilerRoot(t)
+	codes := map[uint64]bool{}
+	for _, op := range dialect.AllOpcodes() {
+		code, ok := op.Code()
+		if !ok {
+			t.Fatalf("opcode %v has no code", op)
+		}
+		codes[code] = true
+	}
+	fset := token.NewFileSet()
+	for _, dirName := range []string{"lower", "emit"} {
+		dir := filepath.Join(root, "internal", dirName)
+		entries, err := os.ReadDir(dir)
+		if os.IsNotExist(err) {
+			continue
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range entries {
+			if e.IsDir() || !strings.HasSuffix(e.Name(), ".go") || strings.HasSuffix(e.Name(), "_test.go") {
+				continue
+			}
+			path := filepath.Join(dir, e.Name())
+			f, err := parser.ParseFile(fset, path, nil, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ast.Inspect(f, func(n ast.Node) bool {
+				lit, ok := n.(*ast.BasicLit)
+				if !ok || lit.Kind != token.INT {
+					return true
+				}
+				v, err := strconv.ParseUint(lit.Value, 0, 64)
+				if err == nil && codes[v] {
+					t.Errorf("%s: opcode literal %d redeclared outside dialect (resolve through dialect.Opcode handles)", path, v)
+				}
+				return true
+			})
+		}
+	}
+}
 
 // TestCorePurity enforces forbiddenCoreImports for every package
 // registered in the DAG allowlist (the current core set). Test
