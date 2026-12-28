@@ -1,0 +1,3 @@
+graph G {
+  func F() {
+    var x int = 1

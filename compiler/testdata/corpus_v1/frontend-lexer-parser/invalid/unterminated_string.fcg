@@ -1,0 +1,5 @@
+graph G {
+  func F() {
+    var s string = "abc
+  }
+}

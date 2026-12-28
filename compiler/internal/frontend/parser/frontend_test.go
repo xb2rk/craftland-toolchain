@@ -104,6 +104,9 @@ func TestFrontendCorpusInvalid(t *testing.T) {
 			continue
 		}
 		name := e.Name()
+		if filepath.Ext(name) != ".fcg" && filepath.Ext(name) != ".fcc" {
+			continue // cases.json pins these files; not a source file
+		}
 		t.Run(name, func(t *testing.T) {
 			b, err := os.ReadFile(filepath.Join(dir, name))
 			if err != nil {
