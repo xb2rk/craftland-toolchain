@@ -404,6 +404,7 @@ func (c *checker) checkFuncDecl(fn *ast.FuncDecl) {
 	for _, p := range sig.Params {
 		c.defineLocal(p.Name, p.Type, p.HasType)
 	}
+	// V1 bindFunctionBody: async context follows function signature.
 	c.rets = append(c.rets, retCtx{result: sig.Result, hasResult: sig.HasResult, async: sig.Async})
 	savedLoops := c.loops
 	c.loops = &LoopState{}
@@ -440,9 +441,7 @@ func (c *checker) checkEventListener(ev *ast.EventListenerDecl) {
 		}
 		c.defineLocal(p.Name, h, ok)
 	}
-	// Listeners are async contexts (V1 bindFunctionBody passes
-	// async=true for listener bodies): wait and plain async
-	// calls bind inside event handlers.
+	// V1 bindFunctionBody(listener): event handler body is async context.
 	c.rets = append(c.rets, retCtx{async: true})
 	savedLoops := c.loops
 	c.loops = &LoopState{}

@@ -570,6 +570,7 @@ func (c *checker) checkAnonFunc(v *ast.AnonFuncExpr, expected *TypeHandle) TypeH
 	for _, p := range sig.Params {
 		c.defineLocal(p.Name, p.Type, p.HasType)
 	}
+	// V1 bindFunctionBody: anon func async follows signature.
 	c.rets = append(c.rets, retCtx{result: r.Result, hasResult: r.HasResult, async: sig.Async})
 	savedLoops := c.loops
 	c.loops = &LoopState{}
