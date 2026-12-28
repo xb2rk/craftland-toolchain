@@ -13,6 +13,7 @@ import (
 	"craftland/compiler/internal/alloc"
 	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
+	"craftland/compiler/internal/emit"
 	"craftland/compiler/internal/frontend/ast"
 	"craftland/compiler/internal/frontend/parser"
 	"craftland/compiler/internal/lower"
@@ -253,15 +254,16 @@ func TestCorpusSmokeDeterministicRegistries(t *testing.T) {
 	t.Logf("smoke: %d sets, %d files parse+register+allocate deterministically", len(sets), total)
 }
 
-// TestCorpusLowerSmokeDeterministic is the Phase 4 Task 3
-// smoke: every frozen corpus set runs the full front half
-// (parse → registry → allocate → check → intern → freeze →
-// lower) twice from a fresh parse, and the canonical IR dump
-// plus lower diagnostic list must be identical. Invalid sets
-// are expected to carry diagnostics; only stability (and
-// absence of panics) is asserted — correctness gates are the
-// field-level fixtures in internal/lower and, later, stock
-// parity (Phase 6).
+// TestCorpusLowerSmokeDeterministic is the Phase 4 smoke:
+// every frozen corpus set runs parse → registry → allocate →
+// check → intern → freeze → lower → emit twice from a fresh
+// parse, and the canonical IR/wire dumps plus diagnostic lists
+// must be identical. Hermetic emit (no mirror/editor) is
+// expected to diagnose builtin ID lookups; invalid sets carry
+// diagnostics by design. Only stability (and absence of
+// panics) is asserted — correctness gates are the field-level
+// fixtures in internal/lower + internal/emit and, later,
+// stock parity (Phase 6).
 func TestCorpusLowerSmokeDeterministic(t *testing.T) {
 	sets := collectSets(t)
 	run := func(s corpusSet) string {
@@ -281,6 +283,14 @@ func TestCorpusLowerSmokeDeterministic(t *testing.T) {
 			fmt.Fprintf(&sb, "%s %v %s\n", d.Rule, d.Span, d.Message)
 		}
 		fmt.Fprintf(&sb, "missing=%v\n", al.MissingTypes())
+		emitRes := emit.EmitGraphs(irFiles, emit.Deps{Alloc: al, Reg: reg})
+		for _, g := range emitRes.Graphs {
+			dumpValue(&sb, reflect.ValueOf(g.Msg), 0)
+			sb.WriteString("\n")
+		}
+		for _, d := range emitRes.Diags.Sorted() {
+			fmt.Fprintf(&sb, "%s %v %s\n", d.Rule, d.Span, d.Message)
+		}
 		return sb.String()
 	}
 	total := 0
@@ -295,7 +305,7 @@ func TestCorpusLowerSmokeDeterministic(t *testing.T) {
 	if total == 0 {
 		t.Fatal("no corpus sets collected (fixture missing?)")
 	}
-	t.Logf("lower smoke: %d sets, %d files check+lower deterministically", len(sets), total)
+	t.Logf("lower+emit smoke: %d sets, %d files check+lower+emit deterministically", len(sets), total)
 }
 
 // dumpValue renders a value tree (IR graphs here) in a
