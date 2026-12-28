@@ -164,6 +164,7 @@ func TestRequiredOpcodes(t *testing.T) {
 		dialect.OpInvokeLocalFunc:      true,
 		dialect.OpInvokeGraphFunc:      true,
 		dialect.OpGlobalEntity:         true,
+		dialect.OpBitwiseNot:           true,
 	}
 	got := dialect.RequiredOpcodes()
 	if len(got) != len(want) {

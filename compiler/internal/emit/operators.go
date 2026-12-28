@@ -188,10 +188,13 @@ func (b *builder) emitUnary(fc *fnCtx, span contract.Span, op ir.UnaryOp, operan
 	case ir.OpPos:
 		return v
 	case ir.OpBitNot:
-		// Checker rejects unary ~ (V1 binding); stock probe
-		// pending (Phase 6). Never silently emit it.
-		b.unsupported(span, "unary ~ emit unsupported (checker rejects; probe pending)")
-		return wire.NewMsg(wire.MsgVarValue)
+		// Stock shape (lab S005): BitwiseNot (118), one param,
+		// int return pin. Operand int-only enforced by sema.
+		m := callerMsg(b.posString(span), dialect.OpBitwiseNot.CallerName(), b.opcode(dialect.OpBitwiseNot, span), []*wire.Msg{v}, nil)
+		if id, ok := pinOf(dialect.BuiltinInt); ok {
+			m.Set(wire.FuncCaller_ReturnType, wire.VarintValue(id))
+		}
+		return funcVal(m)
 	default:
 		b.unsupported(span, "unary op %d unsupported", op)
 		return wire.NewMsg(wire.MsgVarValue)

@@ -80,10 +80,10 @@ var opcodeTable = []opcodeRow{
 	{Op: OpSetLocalVarByIndex, Name: "SetLocalVarByIndex", Code: 94, Required: true},
 	{Op: OpGetLocalVarByIndex, Name: "GetLocalVarByIndex", Code: 95, Required: true},
 	{Op: OpBitwiseCommon, Name: "BitwiseCommon", Code: 117, Required: true},
-	// BitwiseNot has no V1 row: V1's binder rejects unary ~, so
-	// V1 never emits it. Kept because the opcode exists in the
-	// pinned table V3 transcribed; stock probe decides ~ (Phase 6).
-	{Op: OpBitwiseNot, Name: "BitwiseNot", Code: 118},
+	// BitwiseNot: stock-confirmed Phase 6 (lab S005 output
+	// carries type=118 "Invoke BitwiseNot"; fresh stock probes
+	// reject ~ on int64/float). V1's binder wrongly rejected ~.
+	{Op: OpBitwiseNot, Name: "BitwiseNot", Code: 118, Required: true},
 	{Op: OpProcessCtlIf, Name: "ProcessCtlIf", Code: 1001, Required: true},
 	{Op: OpProcessCtlForIndex, Name: "ProcessCtlForIndex", Code: 1002, Required: true},
 	{Op: OpProcessCtlBreak, Name: "ProcessCtlBreak", Code: 1004, Required: true},

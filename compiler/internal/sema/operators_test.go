@@ -47,7 +47,9 @@ func TestUnaryResult(t *testing.T) {
 		{"neg enum rejected (exact scalar only)", ast.OpNeg, byName("PlainRank"), 0, false},
 		{"pos float like neg", ast.OpPos, sc(dialect.BuiltinFloat), dialect.BuiltinFloat, true},
 		{"pos int64 rejected", ast.OpPos, sc(dialect.BuiltinInt64), 0, false},
-		{"bitnot unbound in V1", ast.OpBitNot, sc(dialect.BuiltinInt), 0, false},
+		{"bitnot int (stock S005)", ast.OpBitNot, sc(dialect.BuiltinInt), dialect.BuiltinInt, true},
+		{"bitnot int64 rejected (stock probe)", ast.OpBitNot, sc(dialect.BuiltinInt64), 0, false},
+		{"bitnot float rejected (stock probe)", ast.OpBitNot, sc(dialect.BuiltinFloat), 0, false},
 	}
 	for _, tc := range cases {
 		got, ok := reg.UnaryResult(tc.op, rv(tc.in))

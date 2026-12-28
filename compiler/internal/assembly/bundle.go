@@ -114,7 +114,10 @@ func Materialize(in BundleInput, diags *contract.Bag) (Bundle, *contract.Bag) {
 		if _, dup := files[ScriptManifestFileName]; dup {
 			return fail(RuleAssemblyDuplicate, "duplicate bundle file name %q", ScriptManifestFileName)
 		}
-		files[ScriptManifestFileName] = append(data, '\n')
+		// Stock manifests end at the closing brace with no
+		// trailing newline (18/18 lab/stock-oracle outputs;
+		// Phase 6 probe). V1 appended one; stock wins.
+		files[ScriptManifestFileName] = data
 	}
 	return Bundle{Files: files}, bag
 }

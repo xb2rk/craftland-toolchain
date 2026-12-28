@@ -19,9 +19,11 @@ import (
 // V3's stricter bool/int rule is deliberately not taken.
 // `+`/`-` require an exact int/float/Number/BigFloat scalar
 // (int64 rejected); `+` follows V3's attributed-to-V1 rule of
-// treating unary plus like minus. `~` is unbound in V1's
-// binder (lexer token only) and rejects here pending a stock
-// probe; V3's int/int64 acceptance is recorded in the matrix.
+// treating unary plus like minus. `~` is int-only: stock
+// emits BitwiseNot (118) for int operands and rejects int64/
+// float operands with "expected to be int" (Phase 6 stock
+// probes: lab S005 + fresh int64/float probes), overriding
+// V1's binder reject and V3's int/int64 acceptance.
 func (r *Registry) UnaryResult(op ast.UnaryOp, operand CastValue) (TypeHandle, bool) {
 	switch op {
 	case ast.OpNot:
@@ -39,6 +41,12 @@ func (r *Registry) UnaryResult(op ast.UnaryOp, operand CastValue) (TypeHandle, b
 			return operand.Type, true
 		}
 		return TypeHandle{}, false
+	case ast.OpBitNot:
+		c, ok := scalarCarrierOf(operand.Type)
+		if !ok || c != dialect.BuiltinInt {
+			return TypeHandle{}, false
+		}
+		return ScalarType(dialect.BuiltinInt), true
 	}
 	return TypeHandle{}, false
 }

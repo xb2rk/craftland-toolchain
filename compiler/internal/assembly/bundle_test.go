@@ -64,6 +64,11 @@ func TestMaterializeGuards(t *testing.T) {
 	if _, ok := bundle.Files[assembly.ScriptManifestFileName]; !ok {
 		t.Errorf("manifest file missing: %v", bundle.Names())
 	}
+	// Stock manifests end at "}" with no trailing newline
+	// (18/18 stock-oracle outputs, Phase 6 probe).
+	if data := bundle.Files[assembly.ScriptManifestFileName]; len(data) == 0 || data[len(data)-1] == '\n' {
+		t.Errorf("manifest must not end with newline, tail = %q", data[max(0, len(data)-8):])
+	}
 	names := bundle.Names()
 	for i := 1; i < len(names); i++ {
 		if names[i-1] >= names[i] {

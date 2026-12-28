@@ -404,6 +404,22 @@ func TestEmitOperators(t *testing.T) {
 	if code := callOp(t, v); code != 1065 {
 		t.Errorf("not opcode = %d, want Not 1065", code)
 	}
+	// BitwiseNot: stock S005 shape — 118, one param, int pin.
+	bitnotE := &ir.Expr{Kind: ir.ExprUnary, Span: sp(3, 2), Type: intT, HasType: true,
+		Payload: &ir.UnaryPayload{Op: ir.OpBitNot, Value: x(sp(3, 3))}}
+	v, bag = emitFieldInit(t, bitnotE, intT, deps)
+	if bag.HasErrors() {
+		t.Fatalf("bitnot diags: %v", bag.Items())
+	}
+	if code := callOp(t, v); code != 118 {
+		t.Errorf("bitnot opcode = %d, want BitwiseNot 118", code)
+	}
+	if bp := callerOf(t, v).GetMessages(wire.FuncCaller_Params); len(bp) != 1 {
+		t.Errorf("bitnot params = %d, want 1", len(bp))
+	}
+	if rt, _ := callerOf(t, v).GetVar(wire.FuncCaller_ReturnType); rt != 3 {
+		t.Errorf("bitnot ReturnType = %d, want int pin 3", rt)
+	}
 	negE := &ir.Expr{Kind: ir.ExprUnary, Span: sp(3, 2), Type: intT, HasType: true,
 		Payload: &ir.UnaryPayload{Op: ir.OpNeg, Value: x(sp(3, 3))}}
 	v, _ = emitFieldInit(t, negE, intT, deps)
