@@ -88,6 +88,8 @@ Session chỉ orchestrate; cache/incremental/parallel/studiowrap là các row `d
 - **No dual-path/shim**: thay package thì xóa đường cũ trong cùng increment; không "tạm thời" không hạn.
 - **Matrix trước, code sau**: tính năng mới xuất hiện (kể cả từ project thật) → thêm row FEATURE-MATRIX
   kèm nguồn + fixture dự kiến trước, mới đụng code. Row chỉ `ported` khi fixture tồn tại và xanh (archguard ép).
+  `Source` của row chỉ giữ anchor + phạm vi land/hoãn ngắn; lý do dài nằm ở engram/commit message —
+  cấm nhân bản văn xuôi của engram vào matrix (nguồn của drift, audit SoT 2026-12-29).
 - **OB56/GRAMMAR-first**: đọc GRAMMAR/authority trước khi code rule; stock/oracle dùng để pin/confirm.
 
 ## Luật test / evidence
