@@ -174,14 +174,18 @@ const (
 // table is generated from schema data, not hand-copied numbers.
 // Values: "type", "owner.property", "event", "api".
 var IDFieldSpaces = map[string]map[int]string{
-	"UgcType":      {UgcTypeFieldBaseTypeIDs: "type", UgcTypeFieldAcceptTypeIDs: "type", UgcTypeFieldID: "type", UgcTypeFieldGenericsID: "type", UgcTypeFieldT0ID: "type", UgcTypeFieldT1ID: "type"},
-	"TypeProp":     {TypePropFieldID: "owner.property", TypePropFieldType: "type"},
-	"TypeComp":     {TypeCompFieldID: "type", TypeCompFieldProps: "owner.property", TypeCompFieldAddables: "type", TypeCompFieldMutuallyExclusives: "type"},
-	"EnumType":     {EnumTypeFieldTypeID: "type", EnumTypeFieldItemTypeID: "type"},
-	"CustomEvent":  {CustomEventFieldID: "event", CustomEventFieldArgsType: "type"},
-	"CustomAPI":    {CustomAPIFieldID: "api", CustomAPIFieldReturnType: "type"},
-	"CustomParam":  {CustomParamFieldType: "type"},
-	"VarDef":       {VarDefFieldTypeID: "type"},
+	"UgcType":     {UgcTypeFieldBaseTypeIDs: "type", UgcTypeFieldAcceptTypeIDs: "type", UgcTypeFieldID: "type", UgcTypeFieldGenericsID: "type", UgcTypeFieldT0ID: "type", UgcTypeFieldT1ID: "type"},
+	"TypeProp":    {TypePropFieldID: "owner.property", TypePropFieldType: "type"},
+	"TypeComp":    {TypeCompFieldID: "type", TypeCompFieldProps: "owner.property", TypeCompFieldAddables: "type", TypeCompFieldMutuallyExclusives: "type"},
+	"EnumType":    {EnumTypeFieldTypeID: "type", EnumTypeFieldItemTypeID: "type"},
+	"CustomEvent": {CustomEventFieldID: "event", CustomEventFieldArgsType: "type"},
+	"CustomAPI":   {CustomAPIFieldID: "api", CustomAPIFieldReturnType: "type"},
+	"CustomParam": {CustomParamFieldType: "type"},
+	"VarDef":      {VarDefFieldTypeID: "type"},
+	// Boxed int64 values above the OB56 floor are allocated IDs
+	// (typeof/property operands); parity renames only those
+	// (magnitude gate), small literals compare literally.
+	"VarValue":     {VarValueFieldInt64Value: "type"},
 	"Rule":         {RuleFieldEventType: "event"},
 	"FuncCaller":   {FuncCallerFieldType: "api", FuncCallerFieldParamTypes: "type", FuncCallerFieldReturnType: "type"},
 	"FuncDefParam": {FuncDefParamFieldType: "type", FuncDefParamFieldOutType: "type"},

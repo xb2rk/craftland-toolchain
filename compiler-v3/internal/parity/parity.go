@@ -5,8 +5,21 @@ import (
 	"sort"
 	"strings"
 
+	"craftland/compiler-v3/internal/dialect"
 	"craftland/compiler-v3/internal/wire"
 )
+
+// isRenamedID reports whether a value in an ID-space field takes
+// part in alpha-renaming. Boxed int64 VarValues mix allocated IDs
+// (above the OB56 floor) with genuine literals; only the former
+// rename (stock allocates counter IDs above its seed, we hash IDs
+// above the same floor).
+func isRenamedID(schema string, u uint64) bool {
+	if schema == "VarValue" && u <= dialect.OB56Floor {
+		return false
+	}
+	return true
+}
 
 // Canonical returns the canonical string form of m under schema:
 // repeated message fields sorted, ID-space values relabeled by
@@ -281,7 +294,7 @@ func (r *renamer) assign(m *wire.Msg, schema string) {
 		case wire.KVar:
 			if hasSpace {
 				for _, v := range vals {
-					if u, ok := asUint64(v); ok {
+					if u, ok := asUint64(v); ok && isRenamedID(schema, u) {
 						r.label(space, u)
 					}
 				}
@@ -352,7 +365,7 @@ func render(m *wire.Msg, schema string, r *renamer, labelled bool) string {
 		case wire.KVar:
 			for _, v := range vals {
 				if u, ok := asUint64(v); ok {
-					if hasSpace {
+					if hasSpace && isRenamedID(schema, u) {
 						if labelled {
 							sb.WriteString(fmt.Sprintf("%s#%d,", space, r.label(space, u)))
 						} else {

@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"craftland/compiler-v3/internal/dialect"
+	"craftland/compiler-v3/internal/frontend/ast"
 	"craftland/compiler-v3/internal/ir"
 	"craftland/compiler-v3/internal/wire"
 )
@@ -71,9 +72,18 @@ func (b *builder) emitVarDef(path string, g *ir.Graph, fld *ir.Field, fieldPos m
 	} else if typePresent(typ) {
 		b.unsupported(fld.NameSpan, "unsupported emit vardef %s (unresolved storage type ID)", fld.Name)
 	}
+	// Stock emits the field zero when no initializer is present
+	// (omitted only when the zero itself is the empty VarValue,
+	// e.g. entity/object fields).
+	var initVal *wire.Msg
 	if fld.Init != nil {
 		fc := &fnCtx{b: b, graph: g, module: path, graphName: g.Name, scope: newScope(nil), fields: fieldPos}
-		m.V[wire.VarDefFieldValue] = wire.Sub(b.emitValueExpr(fc, fld.Init))
+		initVal = b.emitValueExpr(fc, fld.Init)
+	} else {
+		initVal = b.zeroValue(typ)
+	}
+	if len(initVal.V) > 0 {
+		m.V[wire.VarDefFieldValue] = wire.Sub(initVal)
 	}
 	return m
 }
@@ -106,7 +116,12 @@ func (b *builder) emitFunc(path string, g *ir.Graph, fields map[string]string, f
 	defs := make([]*wire.Msg, 0, len(fn.Params))
 	anyOut := false
 	for _, p := range fn.Params {
+		// Stock param key pos: name token, except out params key on
+		// the `out` keyword (Param.Span starts there).
 		pPos := posString(p.NameSpan)
+		if p.Out && posString(p.Span) != "" {
+			pPos = posString(p.Span)
+		}
 		if pPos == "" {
 			pPos = posString(fn.Span)
 		}
@@ -148,7 +163,16 @@ func (b *builder) emitFunc(path string, g *ir.Graph, fields map[string]string, f
 	retID := retVoid
 	setRet := true
 	if fn.Result != nil {
-		if id, ok := b.storageTypeIDOK(*fn.Result); ok {
+		// Declared results use returnTypeID semantics (V1
+		// entity_return.go): entity results intern by owner class,
+		// everything else uses the storage projection.
+		resolveRet := func() (uint64, bool) {
+			if fn.Result.Family == ast.FamilyEntity {
+				return b.returnEntityID(*fn.Result)
+			}
+			return b.storageTypeIDOK(*fn.Result)
+		}
+		if id, ok := resolveRet(); ok {
 			retID = id
 			if id == 0 {
 				setRet = false // object result: V1 omits f9

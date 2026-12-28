@@ -232,15 +232,18 @@ func (p *parser) ifStmt() ast.Stmt {
 	result := first
 	tail := result
 	for p.at(lexer.KwElse) {
+		elseSpan := p.cur().Span
 		if p.peek(1).Kind == lexer.KwIf {
 			p.advance() // else
 			sub := p.ifBranchStmt()
 			tail.Else = sub
+			tail.ElseSpan = elseSpan
 			tail = sub
 			continue
 		}
 		p.advance() // else
 		tail.Else = p.codeBlock()
+		tail.ElseSpan = elseSpan
 		break
 	}
 	result.Span_ = spanBetween(result.Span_, p.prevSpan())

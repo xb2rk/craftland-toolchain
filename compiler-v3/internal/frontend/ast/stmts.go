@@ -142,10 +142,12 @@ func (*ExprStmt) stmt()                 {}
 
 // IfStmt is `if Cond { } [else if ...] [else { }]` (GRAMMAR §7.7).
 type IfStmt struct {
-	Cond  Expr
-	Then  *BlockStmt
-	Else  Stmt // *BlockStmt, *IfStmt, or nil
-	Span_ contract.Span
+	Cond Expr
+	Then *BlockStmt
+	Else Stmt // *BlockStmt, *IfStmt, or nil
+	// ElseSpan is the `else` keyword span (stock else-CodeBlock f1).
+	ElseSpan contract.Span
+	Span_    contract.Span
 }
 
 func (s *IfStmt) Span() contract.Span { return s.Span_ }

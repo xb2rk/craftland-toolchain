@@ -180,7 +180,14 @@ func posString(span contract.Span) string {
 	if span.Path == "" || span.StartLine == 0 {
 		return ""
 	}
-	return fmt.Sprintf("%s:%d:%d", toolchain.DisplayPath(span.Path), span.StartLine, span.StartCol)
+	// Stock wire positions use 0-based columns (seed evidence:
+	// lab/stock-oracle S002 func name at source col 8 → wire :4:7);
+	// our parser spans are 1-based.
+	col := span.StartCol - 1
+	if col < 0 {
+		col = 0
+	}
+	return fmt.Sprintf("%s:%d:%d", toolchain.DisplayPath(span.Path), span.StartLine, col)
 }
 
 // stmtCaller builds a plain FuncCaller (no return-type sentinel).

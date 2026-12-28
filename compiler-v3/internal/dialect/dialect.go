@@ -452,6 +452,9 @@ type Features struct {
 	TupleAssembly   bool
 	EnforcePlatform bool
 	IndexedUpdate   bool
+	// Debug mirrors stock `-d` (debug mode): when false (release,
+	// the default), stock elides LogInfo/LogWarning/LogError calls.
+	Debug bool
 }
 
 // OB56Features returns the pinned OB56 1.14 emitter contract
@@ -556,6 +559,7 @@ func (d *Descriptor) Digest() contract.Digest {
 		featureByte(d.Features.TupleAssembly),
 		featureByte(d.Features.EnforcePlatform),
 		featureByte(d.Features.IndexedUpdate),
+		featureByte(d.Features.Debug),
 	}
 	for _, op := range d.Opcodes {
 		parts = append(parts, []byte("op"), []byte(op.Name), i64be(op.Code))

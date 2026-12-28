@@ -121,7 +121,12 @@ func (b *builder) emitStmt(fc *fnCtx, s *ir.Stmt) []*wire.Msg {
 		} else if typePresent(slotType) {
 			b.unsupported(p.NameSpan, "unsupported emit local decl %s (unresolved storage type ID)", p.Name)
 		}
-		return one(statementCaller(s.Span, "Invoke DefLocalVar", b.opcode(dialect.OpDefLocalVar), []*wire.Msg{wire.VarValueString(pos), init, typeInfo}, nil))
+		// Stock DefLocalVar f1 keys on the name token, not the stmt span.
+		callerSpan := p.NameSpan
+		if posString(callerSpan) == "" {
+			callerSpan = s.Span
+		}
+		return one(statementCaller(callerSpan, "Invoke DefLocalVar", b.opcode(dialect.OpDefLocalVar), []*wire.Msg{wire.VarValueString(pos), init, typeInfo}, nil))
 	case ir.StmtAssign:
 		p := s.Payload.(*ir.AssignPayload)
 		return b.emitAssignOp(fc, s.Span, p.Target, p.Op, p.Value)
@@ -152,22 +157,22 @@ func (b *builder) emitStmt(fc *fnCtx, s *ir.Stmt) []*wire.Msg {
 	case ir.StmtSwitch:
 		return b.emitSwitch(fc, s)
 	case ir.StmtBreak:
-		return one(stmtCaller(s.Span, "Invoke ProcessCtlBreak", b.opcode(dialect.OpProcessCtlBreak), nil, nil))
+		return one(statementCaller(s.Span, "Invoke ProcessCtlBreak", b.opcode(dialect.OpProcessCtlBreak), nil, nil))
 	case ir.StmtContinue:
-		return one(stmtCaller(s.Span, "Invoke ProcessCtlContinue", b.opcode(dialect.OpProcessCtlContinue), nil, nil))
+		return one(statementCaller(s.Span, "Invoke ProcessCtlContinue", b.opcode(dialect.OpProcessCtlContinue), nil, nil))
 	case ir.StmtBlock:
 		p := s.Payload.(*ir.BlockPayload)
 		return b.emitScoped(fc, p.Block.Stmts)
 	case ir.StmtExpr:
 		p := s.Payload.(*ir.ExprStmtPayload)
 		if p.Expr != nil && p.Expr.Kind == ir.ExprCall {
-			return one(b.emitCall(fc, s.Span, p.Expr))
+			return one(b.emitCall(fc, s.Span, p.Expr, true))
 		}
 		b.unsupported(s.Span, "unsupported emit expr-stmt %s", exprKindName(p.Expr.Kind))
 		return nil
 	case ir.StmtCall:
 		p := s.Payload.(*ir.CallStmtPayload)
-		return one(b.emitCall(fc, s.Span, p.Call))
+		return one(b.emitCall(fc, s.Span, p.Call, true))
 	default:
 		b.unsupported(s.Span, "unsupported emit stmt kind %d", s.Kind)
 		return nil
@@ -177,6 +182,7 @@ func (b *builder) emitStmt(fc *fnCtx, s *ir.Stmt) []*wire.Msg {
 type ifArm struct {
 	cond *ir.Expr // nil = else arm
 	body *ir.Block
+	pos  contract.Span // else-arm CodeBlock f1 (else keyword)
 }
 
 func (b *builder) emitIfArms(fc *fnCtx, span contract.Span, arms []ifArm) *wire.Msg {
@@ -187,7 +193,14 @@ func (b *builder) emitIfArms(fc *fnCtx, span contract.Span, arms []ifArm) *wire.
 		} else {
 			params = append(params, wire.VarValueBool(true))
 		}
-		subs = append(subs, b.emitCodeBlock(fc, a.body))
+		posSpan := a.pos
+		if a.cond != nil {
+			posSpan = a.cond.Span
+		}
+		if posString(posSpan) == "" && a.body != nil {
+			posSpan = a.body.Span
+		}
+		subs = append(subs, b.emitCodeBlock(fc, a.body, posSpan))
 	}
 	return statementCaller(span, "Invoke ProcessCtlIf", b.opcode(dialect.OpProcessCtlIf), params, subs)
 }
@@ -195,16 +208,18 @@ func (b *builder) emitIfArms(fc *fnCtx, span contract.Span, arms []ifArm) *wire.
 func (b *builder) emitIf(fc *fnCtx, span contract.Span, p *ir.IfPayload) *wire.Msg {
 	arms := []ifArm{{cond: p.Cond, body: p.Then}}
 	els := p.Else
+	elseSpan := p.ElseSpan
 	for els != nil && els.Kind == ir.StmtIf {
 		ep := els.Payload.(*ir.IfPayload)
 		arms = append(arms, ifArm{cond: ep.Cond, body: ep.Then})
+		elseSpan = ep.ElseSpan
 		els = ep.Else
 	}
 	if els != nil {
 		if bp, ok := els.Payload.(*ir.BlockPayload); ok {
-			arms = append(arms, ifArm{cond: nil, body: bp.Block})
+			arms = append(arms, ifArm{cond: nil, body: bp.Block, pos: elseSpan})
 		} else {
-			arms = append(arms, ifArm{cond: nil, body: &ir.Block{Stmts: []*ir.Stmt{els}}})
+			arms = append(arms, ifArm{cond: nil, body: &ir.Block{Stmts: []*ir.Stmt{els}}, pos: elseSpan})
 		}
 	}
 	return b.emitIfArms(fc, span, arms)
@@ -235,7 +250,7 @@ func (b *builder) emitSwitch(fc *fnCtx, s *ir.Stmt) []*wire.Msg {
 	return one(b.emitIfArms(fc, s.Span, arms))
 }
 
-func (b *builder) emitCodeBlock(fc *fnCtx, blk *ir.Block) *wire.Msg {
+func (b *builder) emitCodeBlock(fc *fnCtx, blk *ir.Block, posSpan contract.Span) *wire.Msg {
 	var body []*wire.Msg
 	if blk != nil {
 		body = b.emitScoped(fc, blk.Stmts)
@@ -245,6 +260,11 @@ func (b *builder) emitCodeBlock(fc *fnCtx, blk *ir.Block) *wire.Msg {
 		wire.FuncCallerFieldType:   wire.V64(b.opcode(dialect.OpCodeBlock)),
 		wire.FuncCallerFieldParams: wire.Sub(wire.ListVal(nil)),
 	})
+	// Stock CodeBlock f1 keys on the arm condition span (else-if
+	// included); pure else arms fall back to the block span.
+	if p := posString(posSpan); p != "" {
+		m.V[wire.FuncCallerFieldID] = wire.S1(p)
+	}
 	if len(body) > 0 {
 		m.V[wire.FuncCallerFieldSubCallerData] = wire.MsgsToAny(body)
 	}
@@ -418,7 +438,9 @@ func (b *builder) emitAssignOp(fc *fnCtx, span contract.Span, target *ir.Expr, o
 }
 
 func isStringType(t ir.TypeRef) bool {
-	return carrierOf(t) == dialect.BuiltinString
+	// Define types over string carry ScalarString (sema carrier), so
+	// the scalar domain decides, not just the builtin carrier tag.
+	return carrierOf(t) == dialect.BuiltinString || t.Scalar == dialect.ScalarString
 }
 
 // collectionSpecFor maps an object type to its collection ABI spec:
@@ -501,7 +523,11 @@ func (b *builder) emitIndexCompound(fc *fnCtx, span contract.Span, target *ir.Ex
 	}
 	base := capture(p.Object, objType)
 	key := capture(p.Index, keyType)
-	current := wire.FuncVal(stmtCaller(target.Span, "Invoke "+spec.Read, readID, []*wire.Msg{base, key}, nil))
+	readPos := p.BracketSpan
+	if posString(readPos) == "" {
+		readPos = target.Span
+	}
+	current := wire.FuncVal(stmtCaller(readPos, "Invoke "+spec.Read, readID, []*wire.Msg{base, key}, nil))
 	rhs := b.emitValueExpr(fc, value)
 	baseOp, _ := assignBaseBinaryOp(op)
 	newVal := b.emitBinaryValues(fc, span, target.Span, baseOp, current, rhs, elemType, value.Type, elemType)

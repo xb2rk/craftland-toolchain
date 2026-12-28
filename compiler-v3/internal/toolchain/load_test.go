@@ -54,6 +54,35 @@ func TestParseMirrorSemantics(t *testing.T) {
 	if m.EventsByFile["Other.fcc"]["Ready"] != 56 {
 		t.Fatalf("events=%v", m.EventsByFile)
 	}
+	// Component props carried per file.
+	props := m.ComponentsByFile["StdLibrary.fcc"]["Color"].Props
+	if len(props) != 1 || props[0].Name != "R" || props[0].ID != 1 {
+		t.Fatalf("Color props=%+v", props)
+	}
+}
+
+func TestParseMirrorEnumItemsNumericValues(t *testing.T) {
+	// Regression: numeric enum item values in BuiltinSymbol.json
+	// must load as literal text (ItemIDType.USP=3 in the real
+	// mirror); a string-typed Value field silently dropped them.
+	fixture := `{"FileSpaces":[{"Path":"StdLibrary.fcc","Symbol":{"Enums":[{"Name":"ItemIDType","ID":34,"Items":[{"Name":"USP","Value":3},{"Name":"Neg","Value":-19},{"Name":"Word","Value":"hi"}]}]}}]}`
+	m, err := ParseMirror([]byte(fixture))
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	items := m.EnumItems["ItemIDType"]
+	if items["USP"] != "3" || items["Neg"] != "-19" || items["Word"] != "\"hi\"" {
+		t.Fatalf("enum items=%q", items)
+	}
+	// Malformed items fail loud instead of being silently dropped.
+	bad := `{"FileSpaces":[{"Path":"StdLibrary.fcc","Symbol":{"Enums":[{"Name":"E","ID":1,"Items":[{"Name":123,"Value":3}]}]}}]}`
+	if _, err := ParseMirror([]byte(bad)); err == nil {
+		t.Fatalf("malformed enum item must be rejected")
+	}
+	bad2 := `{"FileSpaces":[{"Path":"StdLibrary.fcc","Symbol":{"Enums":[{"Name":"E","ID":1,"Items":[{"Value":3}]}]}}]}`
+	if _, err := ParseMirror([]byte(bad2)); err == nil {
+		t.Fatalf("unnamed enum item must be rejected")
+	}
 }
 
 func TestParseMirrorErrors(t *testing.T) {
@@ -118,6 +147,21 @@ func TestLoadRealRelease(t *testing.T) {
 	}
 	if _, ok := m.TypeID("int"); !ok {
 		t.Fatalf("mirror missing builtin int type")
+	}
+	// Enum item values are authoritative mirror data (not header
+	// order): ItemIDType carries explicit values in the mirror.
+	if got := m.EnumItems["ItemIDType"]["USP"]; got != "3" {
+		t.Fatalf("ItemIDType.USP=%q want 3", got)
+	}
+	if len(m.EnumItems["ItemIDType"]) < 100 {
+		t.Fatalf("ItemIDType items=%d want full table loaded", len(m.EnumItems["ItemIDType"]))
+	}
+	// DamageType carries no mirror items (header values apply);
+	// the table must exist but stay empty rather than misload.
+	if items, ok := m.EnumItems["DamageType"]; !ok {
+		t.Fatalf("DamageType items table missing")
+	} else if len(items) != 0 {
+		t.Fatalf("DamageType items=%d want 0 (mirror carries none)", len(items))
 	}
 	libs, err := LoadLibSources(fsys, ".", nil)
 	if err != nil {

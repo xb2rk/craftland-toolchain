@@ -214,6 +214,26 @@ func TestCallReceiverChainTypesRecorded(t *testing.T) {
 	}
 }
 
+func TestEnumNegativeMemberText(t *testing.T) {
+	gen := testGen(t, map[string]string{
+		"Game.fcc": "enum Dmg {\n  A = -19\n  B\n}\n",
+	})
+	src := "import \"Game.fcc\" as Game\ngraph Main {\n  func F() int {\n    return Game.Dmg.A + Game.Dmg.B\n  }\n}\n"
+	res := CheckWithResult(gen, []source.File{srcFile(1, "main.fcg", src)})
+	if len(res.Diagnostics) != 0 {
+		t.Fatalf("diags: %+v", res.Diagnostics)
+	}
+	texts := map[string]bool{}
+	for _, r := range res.Refs {
+		if r.Kind == RefEnumValue {
+			texts[r.EnumText] = true
+		}
+	}
+	if !texts["-19"] || !texts["-18"] {
+		t.Fatalf("enum texts=%v want -19 and -18 (auto-increment after negative)", texts)
+	}
+}
+
 func TestAllocateDeterministic(t *testing.T) {
 	gen := testGen(t, map[string]string{
 		"Game.fcc": "component Box {\n  w int\n}\nfunc Fire()\n",

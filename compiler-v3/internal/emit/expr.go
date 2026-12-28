@@ -25,11 +25,11 @@ func (b *builder) emitValueExpr(fc *fnCtx, e *ir.Expr) *wire.Msg {
 		return b.emitIdentValue(fc, e)
 	case ir.ExprEntityRef:
 		if e.HasRef && e.Ref.Kind == sema.RefEntityRef && e.Ref.Global {
-			return wire.FuncVal(stmtCaller(e.Span, "Invoke GlobalEntity", b.opcode(dialect.OpGlobalEntity), nil, nil))
+			return wire.FuncVal(b.entityCaller(e, "Invoke GetGlobalEntity", b.opcode(dialect.OpGlobalEntity)))
 		}
-		return wire.FuncVal(stmtCaller(e.Span, "Invoke ThisEntity", b.opcode(dialect.OpThisEntity), nil, nil))
+		return wire.FuncVal(b.entityCaller(e, "Invoke ThisEntity", b.opcode(dialect.OpThisEntity)))
 	case ir.ExprCall:
-		m := b.emitCall(fc, e.Span, e)
+		m := b.emitCall(fc, e.Span, e, false)
 		if m == nil {
 			return wire.NewMsg(map[int][]any{})
 		}
@@ -109,6 +109,22 @@ func (b *builder) emitValueExpr(fc *fnCtx, e *ir.Expr) *wire.Msg {
 	}
 }
 
+// entityCaller builds a ThisEntity/GlobalEntity value caller with
+// the entity ReturnType (stock carries f9 on entity singleton calls;
+// V1 types them entity<Entity> / entity<Global>).
+func (b *builder) entityCaller(e *ir.Expr, name string, op uint64) *wire.Msg {
+	m := stmtCaller(e.Span, name, op, nil, nil)
+	owner := "Entity"
+	if e.HasRef && e.Ref.Kind == sema.RefEntityRef && e.Ref.Global {
+		owner = "Global"
+	}
+	et := ir.TypeRef{Class: sema.ClassGeneric, Family: ast.FamilyEntity, Name: "entity", Args: []ir.TypeRef{{Name: owner}}}
+	if id, ok := b.returnEntityID(et); ok && id != 0 {
+		m.V[wire.FuncCallerFieldReturnType] = wire.V64(id)
+	}
+	return m
+}
+
 func (b *builder) emitIdentValue(fc *fnCtx, e *ir.Expr) *wire.Msg {
 	p := e.Payload.(*ir.IdentPayload)
 	name := p.Name
@@ -130,7 +146,7 @@ func (b *builder) emitIdentValue(fc *fnCtx, e *ir.Expr) *wire.Msg {
 			b.unsupported(e.Span, "unsupported ident value %s (event ID unresolved)", name)
 			return wire.VarValueInt64(0)
 		case sema.RefGraphRef:
-			return wire.VarValueString(b.graphID(e.Ref.Module))
+			return wire.VarValueString(b.graphIDFor(e.Ref.Module, e.Ref.Graph))
 		case sema.RefFuncValue:
 			if fi, ok := b.graphFuncs[e.Ref.Module][e.Ref.FuncName]; ok {
 				return b.funcPointValueMsg(nil, fi.module, fi.slot)
@@ -188,7 +204,12 @@ func (b *builder) emitIndexValue(fc *fnCtx, e *ir.Expr) *wire.Msg {
 	}
 	base := b.emitValueExpr(fc, p.Object)
 	key := b.emitValueExpr(fc, p.Index)
-	return wire.FuncVal(stmtCaller(e.Span, "Invoke "+spec.Read, id, []*wire.Msg{base, key}, nil))
+	// Stock collection-read f1 keys on the `[` token.
+	pos := p.BracketSpan
+	if posString(pos) == "" {
+		pos = e.Span
+	}
+	return wire.FuncVal(stmtCaller(pos, "Invoke "+spec.Read, id, []*wire.Msg{base, key}, nil))
 }
 
 func (b *builder) emitVectorValue(fc *fnCtx, e *ir.Expr) *wire.Msg {
@@ -466,13 +487,13 @@ func (b *builder) emitMemberValue(fc *fnCtx, e *ir.Expr) *wire.Msg {
 			base := b.emitValueExpr(fc, p.Object)
 			return wire.FuncVal(stmtCaller(dotOrName(p), "Invoke "+spec.Read, id, []*wire.Msg{base, wire.VarValueInt(int64(e.Ref.Slot))}, nil))
 		case sema.RefGraphField:
-			recv := b.graphFieldReceiver(fc, p.Object, e.Span)
-			fpos := posString(e.Ref.Span)
+			recv := b.graphFieldReceiver(fc, p.Object, dotOrName(p))
+			fpos := b.graphFieldOperand(e.Ref, p.Name)
 			if fpos == "" {
 				b.unsupported(e.Span, "unsupported emit expr member %s (graph field pos unresolved)", p.Name)
 				return wire.NewMsg(map[int][]any{})
 			}
-			return wire.FuncVal(stmtCaller(p.NameSpan, "Invoke GetGraphProperty", b.opcode(dialect.OpGetGraphField), []*wire.Msg{recv, wire.VarValueString(b.graphID(e.Ref.Module)), wire.VarValueString(fpos)}, nil))
+			return wire.FuncVal(stmtCaller(p.NameSpan, "Invoke GetGraphProperty", b.opcode(dialect.OpGetGraphField), []*wire.Msg{recv, wire.VarValueString(b.graphIDFor(e.Ref.Module, e.Ref.Graph)), wire.VarValueString(fpos)}, nil))
 		case sema.RefVectorAxis:
 			spec, ok := dialect.VectorABIOf(e.Ref.VectorHead)
 			if !ok {
@@ -486,7 +507,11 @@ func (b *builder) emitMemberValue(fc *fnCtx, e *ir.Expr) *wire.Msg {
 				return wire.NewMsg(map[int][]any{})
 			}
 			base := b.emitValueExpr(fc, p.Object)
-			return wire.FuncVal(stmtCaller(p.NameSpan, "Invoke "+getter, id, []*wire.Msg{base}, nil))
+			m := stmtCaller(dotOrName(p), "Invoke "+getter, id, []*wire.Msg{base}, nil)
+			if fid, ok := b.mirrorTypeID("float"); ok {
+				m.V[wire.FuncCallerFieldReturnType] = wire.V64(fid)
+			}
+			return wire.FuncVal(m)
 		case sema.RefFuncValue:
 			if fi, ok := b.graphFuncs[e.Ref.Module][e.Ref.FuncName]; ok {
 				var recv *wire.Msg
@@ -498,7 +523,7 @@ func (b *builder) emitMemberValue(fc *fnCtx, e *ir.Expr) *wire.Msg {
 			b.unsupported(e.Span, "unsupported emit expr member %s (funcpoint slot unresolved)", p.Name)
 			return wire.NewMsg(map[int][]any{})
 		case sema.RefGraphRef:
-			return wire.VarValueString(b.graphID(e.Ref.Module))
+			return wire.VarValueString(b.graphIDFor(e.Ref.Module, e.Ref.Graph))
 		case sema.RefTypeName:
 			return wire.BoxedInt64Value(b.typeLiteralID(e.Type))
 		}
@@ -578,5 +603,10 @@ func (b *builder) graphFieldReceiver(fc *fnCtx, object *ir.Expr, span contract.S
 	if gp, ok := object.Payload.(*ir.GenericPostfixPayload); ok {
 		return b.emitValueExpr(fc, gp.Object)
 	}
-	return wire.FuncVal(stmtCaller(span, "Invoke GlobalEntity", b.opcode(dialect.OpGlobalEntity), nil, nil))
+	m := stmtCaller(span, "Invoke GetGlobalEntity", b.opcode(dialect.OpGlobalEntity), nil, nil)
+	gt := ir.TypeRef{Class: sema.ClassGeneric, Family: ast.FamilyEntity, Name: "entity", Args: []ir.TypeRef{{Name: "Global"}}}
+	if id, ok := b.returnEntityID(gt); ok && id != 0 {
+		m.V[wire.FuncCallerFieldReturnType] = wire.V64(id)
+	}
+	return wire.FuncVal(m)
 }

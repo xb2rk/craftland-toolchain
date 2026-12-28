@@ -395,12 +395,15 @@ func (c *checker) checkBinary(v *ast.BinaryExpr) TypeInfo {
 // canOrder operands. Result type precedence mirrors V1:
 // BigFloat > float > Number > int64 (compound) > left operand.
 func (c *checker) checkBinaryOperands(op ast.BinaryOp, span contract.Span, lt, rt TypeInfo, allowInt64 bool) TypeInfo {
-	if lt.Class == ClassUnknown || rt.Class == ClassUnknown {
-		return TypeInfo{Class: ClassUnknown}
-	}
+	// String concat wins over unknown propagation: a literal/variable
+	// string operand types the whole chain even when the other side
+	// is untyped (e.g. range iterators over table rows).
 	if op == ast.OpAdd && (isStringScalar(lt) || isStringScalar(rt)) {
 		info, _ := builtinScalarInfo(dialect.BuiltinString)
 		return info
+	}
+	if lt.Class == ClassUnknown || rt.Class == ClassUnknown {
+		return TypeInfo{Class: ClassUnknown}
 	}
 	// Vector matrix (V1 bindVectorOperator at checker level):
 	// scalar*vector allowed; vector op vector requires same type

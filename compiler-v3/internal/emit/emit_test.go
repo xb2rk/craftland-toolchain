@@ -117,10 +117,10 @@ func TestEmitGraphStructure(t *testing.T) {
 }
 
 func TestEmitLiteralCarriers(t *testing.T) {
-	src := "graph Main {\n  a int64 = 1_000\n  b int = 0xFF\n  c float = 1.5e2\n  d string = \"hi\\n\"\n  e bool = true\n  f BigFloat = 2.5\n  g int = 7\n}\n"
+	src := "graph Main {\n  a int64 = 1_000\n  b int = 0xFF\n  c float = 1.5e2\n  d string = \"hi\\n\"\n  e bool = true\n  f BigFloat = 2.5\n  g int = 7\n  h bool = false\n}\n"
 	out := emitProject(t, src)
 	vars := wire.MsgList(out.Graphs[0].Msg, wire.GraphFieldVariables)
-	if len(vars) != 7 {
+	if len(vars) != 8 {
 		t.Fatalf("vars=%d", len(vars))
 	}
 	byName := map[string]*wire.Msg{}
@@ -141,6 +141,9 @@ func TestEmitLiteralCarriers(t *testing.T) {
 	}
 	if v := byName["e"]; msgVar(v, 4) != 1 {
 		t.Fatalf("bool literal=%v", v)
+	}
+	if v := byName["h"]; v == nil || msgVar(v, 4) != 0 {
+		t.Fatalf("false bool literal must carry BoolValue=0, got %v", v)
 	}
 	if v := byName["f"]; wire.MsgFirst(v, wire.VarValueFieldBigFloatValue) == nil {
 		t.Fatalf("BigFloat literal=%v want BigFloatValue submsg", v)

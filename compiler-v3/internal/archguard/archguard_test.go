@@ -30,7 +30,7 @@ var allowedEdges = map[string]map[string]bool{
 	},
 	// parity is a test-only comparator: production code must never
 	// import it (enforced separately below); its own edges are pure.
-	"parity":        {"wire": true},
+	"parity":        {"dialect": true, "wire": true}, // OB56Floor magnitude gate for boxed IDs
 	"archguard":     {},
 	"sema":          {"contract": true, "dialect": true, "frontend/ast": true, "frontend/parser": true, "source": true, "toolchain": true, "alloc": true},
 	"ir":            {"contract": true, "dialect": true, "frontend/ast": true, "sema": true},                                                             // TypeRef carrier + AST func sig sharing

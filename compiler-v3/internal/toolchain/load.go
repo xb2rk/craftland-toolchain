@@ -139,14 +139,20 @@ func ParseMirror(data []byte) (*Mirror, error) {
 			}
 			for _, raw := range e.Items {
 				var it struct {
-					Name  string `json:"Name"`
-					Value string `json:"Value"`
+					Name  string          `json:"Name"`
+					Value json.RawMessage `json:"Value"`
 				}
 				if err := json.Unmarshal(raw, &it); err != nil {
-					continue // numeric/opaque items are not string witnesses
+					return nil, fmt.Errorf("toolchain: malformed enum item in %s: %w", base, err)
 				}
-				if it.Name != "" {
-					m.EnumItems[e.Name][it.Name] = it.Value
+				if it.Name == "" {
+					return nil, fmt.Errorf("toolchain: unnamed enum item in %s enum %q", base, e.Name)
+				}
+				v := strings.TrimSpace(string(it.Value))
+				if v != "" && v != "null" {
+					// Numeric values keep their literal text ("3",
+					// "-19"); string values keep their JSON quoting.
+					m.EnumItems[e.Name][it.Name] = v
 				}
 			}
 		}

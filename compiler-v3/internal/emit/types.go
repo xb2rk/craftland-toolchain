@@ -83,6 +83,32 @@ func (b *builder) typeIDOfOK(t ir.TypeRef) (uint64, bool) {
 	return 0, false
 }
 
+// mirrorOrEditorTypeID resolves a type ID from mirror/editor
+// tables only (never the allocator).
+func (b *builder) mirrorOrEditorTypeID(t ir.TypeRef) (uint64, bool) {
+	name := typeNameOf(t)
+	if name == "" {
+		return 0, false
+	}
+	if b.gen != nil && b.gen.Mirror != nil {
+		if id, ok := b.gen.Mirror.TypeID(name); ok {
+			return uint64(id), true
+		}
+		if id, ok := b.gen.Mirror.EnumID(name); ok && id != 0 {
+			return uint64(id), true
+		}
+	}
+	if b.gen != nil && b.gen.Editor != nil {
+		if id, ok := b.gen.Editor.ComponentID(name); ok {
+			return id, true
+		}
+		if id, ok := b.gen.Editor.EnumID(name); ok {
+			return id, true
+		}
+	}
+	return 0, false
+}
+
 func (b *builder) storageTypeID(t ir.TypeRef) uint64 {
 	id, _ := b.storageTypeIDOK(t)
 	return id
@@ -97,6 +123,13 @@ func (b *builder) storageTypeIDOK(t ir.TypeRef) (uint64, bool) {
 		return retSub, true
 	}
 	if t.Class == sema.ClassAlias {
+		// Aliases erase to object (0) UNLESS the name is a real
+		// mirror/editor carrier (e.g. Number is both an alias union
+		// in Math.fcc scope and a mirror component with ID 7; stock
+		// return types use the component ID).
+		if id, ok := b.mirrorOrEditorTypeID(t); ok && id != 0 {
+			return id, true
+		}
 		return 0, true
 	}
 	if b.ix != nil && t.HasSymbol {
@@ -105,6 +138,12 @@ func (b *builder) storageTypeIDOK(t ir.TypeRef) (uint64, bool) {
 		}
 	}
 	if t.Class == sema.ClassFunc || t.Func != nil {
+		// Stock interns a derived ID per distinct func signature
+		// (V1 typid.go); FuncPoint carrier is only the fallback when
+		// no allocator is present.
+		if id, ok := b.internFuncType(t); ok {
+			return id, true
+		}
 		if id, ok := b.mirrorTypeID("FuncPoint"); ok {
 			return id, true
 		}
@@ -114,6 +153,9 @@ func (b *builder) storageTypeIDOK(t ir.TypeRef) (uint64, bool) {
 			return id, true
 		}
 	}
+	if t.Family == ast.FamilyEntity {
+		return b.entityStorageID(t)
+	}
 	name := typeNameOf(t)
 	if t.Family == ast.FamilyList || name == "List" {
 		return b.mirrorTypeID("List<object>")
@@ -122,6 +164,214 @@ func (b *builder) storageTypeIDOK(t ir.TypeRef) (uint64, bool) {
 		return b.mirrorTypeID("Map<object, object>")
 	}
 	return b.typeIDOfOK(t)
+}
+
+// entityStorageID resolves an entity<T> storage ID (V1 typid.go,
+// slots/params/VarDef): graph owners intern a derived runtime ID,
+// component owners use the component's own ID, plain entity uses
+// the named carrier ID.
+func (b *builder) entityStorageID(t ir.TypeRef) (uint64, bool) {
+	if len(t.Args) == 0 {
+		return b.typeIDOfOK(t)
+	}
+	arg := t.Args[0]
+	owner := typeNameOf(arg)
+	// Graph owners intern a derived runtime ID (V1 typid.go);
+	// component owners use the component's own ID.
+	if b.ix != nil && arg.HasSymbol {
+		if sym, ok := b.ix.Lookup(arg.SymbolID); ok && sym != nil && sym.ID.Kind == sema.KindGraph {
+			if b.alloc != nil {
+				if id := b.alloc.InternType("runtime:entity:"+sym.ID.Module+"#"+sym.ID.Name, "entity", nil); id != 0 {
+					return id, true
+				}
+			}
+			return 0, false
+		}
+	}
+	if mods := b.graphModules[owner]; len(mods) > 0 && b.alloc != nil {
+		// Owner resolves to a graph by name in this compilation
+		// (sema arg symbol may be absent for signature types).
+		if id := b.alloc.InternType("runtime:entity:"+mods[0]+"#"+owner, "entity", nil); id != 0 {
+			return id, true
+		}
+	}
+	if id, ok := b.typeIDOfOK(arg); ok && id != 0 {
+		return id, true
+	}
+	if b.alloc != nil {
+		if id := b.alloc.InternType("runtime:entity:Unresolved:"+owner, "entity", nil); id != 0 {
+			return id, true
+		}
+	}
+	return 0, false
+}
+
+// returnEntityID resolves an entity<T> return/typeof ID (V1
+// entity_return.go): with an editor snapshot, entity returns carry
+// an interned runtime class ID keyed by owner (component decimal
+// ID, graph path, this/global singleton, or unresolved). Without
+// an editor it degrades to the storage rule.
+func (b *builder) returnEntityID(t ir.TypeRef) (uint64, bool) {
+	if len(t.Args) == 0 {
+		return b.storageTypeIDOK(t)
+	}
+	if b.gen == nil || b.gen.Editor == nil || b.alloc == nil {
+		return b.entityStorageID(t)
+	}
+	arg := t.Args[0]
+	owner := typeNameOf(arg)
+	var key string
+	switch {
+	case owner == "Entity":
+		key = "runtime:thisEntity"
+	case owner == "Global":
+		key = "runtime:globalEntity"
+	default:
+		if cid, ok := b.componentIDByName(owner); ok && cid != 0 {
+			key = "runtime:entity:" + formatUint(cid)
+		} else if b.ix != nil && arg.HasSymbol {
+			if sym, ok := b.ix.Lookup(arg.SymbolID); ok && sym != nil && sym.ID.Kind == sema.KindGraph {
+				key = "runtime:entity:" + sym.ID.Module + "#" + sym.ID.Name
+			} else {
+				key = "runtime:entity:Unresolved:" + owner
+			}
+		} else if mods := b.graphModules[owner]; len(mods) > 0 {
+			key = "runtime:entity:" + mods[0] + "#" + owner
+		} else {
+			key = "runtime:entity:Unresolved:" + owner
+		}
+	}
+	if id := b.alloc.InternType(key, "entity", nil); id != 0 {
+		return id, true
+	}
+	return b.entityStorageID(t)
+}
+
+func formatUint(u uint64) string {
+	if u == 0 {
+		return "0"
+	}
+	var buf [20]byte
+	i := len(buf)
+	for u > 0 {
+		i--
+		buf[i] = byte('0' + u%10)
+		u /= 10
+	}
+	return string(buf[i:])
+}
+
+// componentIDByName resolves a component carrier ID from mirror
+// component tables, then the editor snapshot.
+func (b *builder) componentIDByName(name string) (uint64, bool) {
+	if b.gen != nil && b.gen.Mirror != nil {
+		for _, file := range contract.SortedKeys(b.gen.Mirror.ComponentsByFile) {
+			if c, ok := b.gen.Mirror.ComponentsByFile[file][name]; ok && c.ID != 0 {
+				return uint64(c.ID), true
+			}
+		}
+	}
+	if b.gen != nil && b.gen.Editor != nil {
+		if id, ok := b.gen.Editor.ComponentID(name); ok && id != 0 {
+			return id, true
+		}
+	}
+	return 0, false
+}
+
+// graphIDFor returns the stock graph operand: the editor
+// registration ID for editor graphs, else the generation GraphID.
+func (b *builder) graphIDFor(module, graph string) string {
+	if b.gen != nil && b.gen.Editor != nil && graph != "" {
+		if id, ok := b.gen.Editor.GraphRegistrationID(module, graph); ok {
+			return id
+		}
+	}
+	return b.graphID(module)
+}
+
+// graphFieldOperand returns the stock field operand for a graph
+// field: editor field registration ID when available, else the
+// declaration position string.
+func (b *builder) graphFieldOperand(ref sema.Ref, field string) string {
+	if b.gen != nil && b.gen.Editor != nil {
+		if id, ok := b.gen.Editor.GraphFieldID(ref.Module, ref.Graph, field); ok {
+			return id
+		}
+	}
+	return posString(ref.Span)
+}
+
+// internFuncType interns a func-typed TypeRef by its structural
+// signature class (V1 FunctionResultClass): named funcpoint decls
+// key by declaration identity, inline signatures by async +
+// parameter/result type identities.
+func (b *builder) internFuncType(t ir.TypeRef) (uint64, bool) {
+	if b.alloc == nil {
+		return 0, false
+	}
+	var key string
+	if t.HasSymbol && t.Class == sema.ClassFunc {
+		key = "runtime:func-declaration:" + t.SymbolID.String()
+	} else if t.Func != nil {
+		key = "runtime:func:" + funcSigKey(t.Func)
+	} else {
+		// ClassFunc without payload (bare func class): one shared key.
+		key = "runtime:func:"
+	}
+	id := b.alloc.InternType(key, "func", nil)
+	return id, id != 0
+}
+
+func funcSigKey(f *ast.FuncTypeRef) string {
+	var sb strings.Builder
+	if f.Async {
+		sb.WriteString("async|")
+	}
+	sb.WriteString("[")
+	for i, p := range f.Sig.Params {
+		if i > 0 {
+			sb.WriteString(",")
+		}
+		sb.WriteString(domainTypeKey(p.Type, 0))
+	}
+	sb.WriteString("]->")
+	if f.Sig.Result != nil {
+		sb.WriteString(domainTypeKey(*f.Sig.Result, 0))
+	} else {
+		sb.WriteString("void")
+	}
+	return sb.String()
+}
+
+func domainTypeKey(dt ast.DomainType, depth int) string {
+	if depth > 8 {
+		return dt.Qualifier + "." + dt.Type.Name
+	}
+	tr := dt.Type
+	var name string
+	if tr.Kind == ast.TypeGeneric {
+		name = tr.Family.String()
+		if name == "" {
+			name = tr.Name
+		}
+		name += "<"
+		for i, a := range tr.Args {
+			if i > 0 {
+				name += ","
+			}
+			name += domainTypeKey(a, depth+1)
+		}
+		name += ">"
+	} else if tr.Func != nil {
+		name = "func:" + funcSigKey(tr.Func)
+	} else {
+		name = tr.Name
+	}
+	if dt.Qualifier != "" {
+		return dt.Qualifier + "." + name
+	}
+	return name
 }
 
 // apiID resolves a builtin API wire ID by (module, name) from the

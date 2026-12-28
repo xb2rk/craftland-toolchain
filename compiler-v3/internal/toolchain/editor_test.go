@@ -116,6 +116,33 @@ func TestParseEditorSnapshot(t *testing.T) {
 	}
 }
 
+func TestEditorGraphFieldIDs(t *testing.T) {
+	fixture := `{
+	  "NameSpace": {"Name": "AAAA", "UIDSeed": 100074},
+	  "FileSpaces": [
+	    {"Path": "EditorGenLib.fcc", "Symbol": {
+	      "Graphs": [{"Name": "Res", "ID": "REGRES1", "Props": [{"Name": "Sprite", "ID": "REGSprite"}, {"Name": "Tooltip", "ID": "REGTooltip"}]}]
+	    }}
+	  ]
+	}`
+	snap, err := ParseEditorSnapshot([]byte(fixture), DefaultEditorContract())
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	if id, ok := snap.GraphRegistrationID("EditorGenLib.fcc", "Res"); !ok || id != "REGRES1" {
+		t.Fatalf("graph reg id=%q ok=%v", id, ok)
+	}
+	if id, ok := snap.GraphFieldID("EditorGenLib.fcc", "Res", "Tooltip"); !ok || id != "REGTooltip" {
+		t.Fatalf("field id=%q ok=%v", id, ok)
+	}
+	if _, ok := snap.GraphFieldID("EditorGenLib.fcc", "Res", "Nope"); ok {
+		t.Fatal("unknown field must miss")
+	}
+	if _, ok := snap.GraphRegistrationID("Other.fcc", "Res"); ok {
+		t.Fatal("wrong library must miss")
+	}
+}
+
 func TestValidateScalars(t *testing.T) {
 	m, err := ParseMirror([]byte(mirrorFixture))
 	if err != nil {

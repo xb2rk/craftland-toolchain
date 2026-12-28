@@ -126,6 +126,34 @@ func (e *EditorSnapshot) BlobID(file string) (string, error) {
 	return id, nil
 }
 
+// GraphRegistrationID returns the registration ID of an editor
+// graph declared in library (stock operand for editor-graph
+// addresses), if the snapshot carries it.
+func (e *EditorSnapshot) GraphRegistrationID(library, graph string) (string, bool) {
+	if e == nil {
+		return "", false
+	}
+	g, ok := e.Graphs[symbolSite(library, graph)]
+	if !ok || g.ID == "" {
+		return "", false
+	}
+	return g.ID, true
+}
+
+// GraphFieldID returns the registration ID of a field of an
+// editor graph (stock field operand for editor graph fields).
+func (b *EditorSnapshot) GraphFieldID(library, graph, field string) (string, bool) {
+	if b == nil {
+		return "", false
+	}
+	g, ok := b.Graphs[symbolSite(library, graph)]
+	if !ok {
+		return "", false
+	}
+	id, ok := g.FieldIDs[field]
+	return id, ok && id != ""
+}
+
 // ComponentID returns the editor ID for a component name.
 func (e *EditorSnapshot) ComponentID(name string) (uint64, bool) {
 	if e == nil {

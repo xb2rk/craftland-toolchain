@@ -149,9 +149,12 @@ type UnaryPayload struct {
 func (*UnaryPayload) isExprPayload() {}
 
 // BinaryPayload is an infix operation; result typing is in Expr.Type.
+// OpSpan is the operator token span (stock caller f1 for
+// compare/arithmetic callers).
 type BinaryPayload struct {
 	Op          ast.BinaryOp
 	Left, Right *Expr
+	OpSpan      contract.Span
 }
 
 func (*BinaryPayload) isExprPayload() {}
@@ -185,10 +188,11 @@ type GenericPostfixPayload struct {
 
 func (*GenericPostfixPayload) isExprPayload() {}
 
-// IndexPayload is object[index].
+// IndexPayload is object[index]. BracketSpan is the `[` token span.
 type IndexPayload struct {
-	Object *Expr
-	Index  *Expr
+	Object      *Expr
+	Index       *Expr
+	BracketSpan contract.Span
 }
 
 func (*IndexPayload) isExprPayload() {}
@@ -357,10 +361,12 @@ type ReturnPayload struct{ Value *Expr }
 func (*ReturnPayload) isStmtPayload() {}
 
 // IfPayload branches; Else is nil or a StmtBlock/StmtIf statement.
+// ElseSpan is the `else` keyword span (stock else-CodeBlock f1).
 type IfPayload struct {
-	Cond *Expr
-	Then *Block
-	Else *Stmt
+	Cond     *Expr
+	Then     *Block
+	Else     *Stmt
+	ElseSpan contract.Span
 }
 
 func (*IfPayload) isStmtPayload() {}

@@ -15,9 +15,32 @@ import (
 // emitCall lowers one call ExprCall to its raw FuncCaller (value
 // contexts wrap with FuncVal). Classification by RefCall target:
 // builtin API -> project graph/local func -> indirect func value.
-func (b *builder) emitCall(fc *fnCtx, span contract.Span, e *ir.Expr) *wire.Msg {
+// isStrippedLogAPI reports whether a call target is a stock log
+// API elided in release mode (stock fccompile without -d; verified
+// against seed S013 and LethalRun Logger). Debug mode keeps them.
+func (b *builder) isStrippedLogAPI(ref sema.Ref) bool {
+	if b.gen != nil && b.gen.Features().Debug {
+		return false
+	}
+	if !ref.HasTarget || ref.Target.Kind != sema.KindFunc {
+		return false
+	}
+	if ref.Target.Module != "StdLibrary.fcc" {
+		return false
+	}
+	switch ref.Target.Name {
+	case "LogInfo", "LogWarning", "LogError":
+		return true
+	}
+	return false
+}
+
+func (b *builder) emitCall(fc *fnCtx, span contract.Span, e *ir.Expr, fromStmt bool) *wire.Msg {
 	p := e.Payload.(*ir.CallPayload)
 	ref := e.Ref
+	if b.isStrippedLogAPI(ref) {
+		return nil
+	}
 	// Args first pass (non-out), then out-var declarations (V1
 	// commitOutputs timing): slot order matches declaration order.
 	args := make([]*wire.Msg, len(p.Args))
@@ -58,6 +81,7 @@ func (b *builder) emitCall(fc *fnCtx, span contract.Span, e *ir.Expr) *wire.Msg 
 		if !isMember {
 			callPos = callee.Span
 		}
+		// Member builtin calls keep the qualifier span (callPos preset).
 	case hasTarget && target.Kind == sema.KindFunc && target.Tier == sema.TierProject:
 		declPos := posString(ref.TargetSpan)
 		if declPos == "" {
@@ -77,7 +101,7 @@ func (b *builder) emitCall(fc *fnCtx, span contract.Span, e *ir.Expr) *wire.Msg 
 				op = b.opcode(dialect.OpStartGraphFunc)
 			}
 			recv := b.graphCallReceiver(fc, callee)
-			params = []*wire.Msg{recv, wire.VarValueString(b.graphID(target.Module)), wire.VarValueString(declPos), wire.ListVal(args)}
+			params = []*wire.Msg{recv, wire.VarValueString(b.graphIDFor(target.Module, target.Owner)), wire.VarValueString(declPos), wire.ListVal(args)}
 			callPos = calleeSpan(callee)
 		}
 	default:
@@ -107,17 +131,47 @@ func (b *builder) emitCall(fc *fnCtx, span contract.Span, e *ir.Expr) *wire.Msg 
 		callPos = span // start/wait prefix owns f1
 	}
 	m := stmtCaller(callPos, "Invoke "+name, op, params, nil)
-	if e.HasRef && ref.Kind == sema.RefCall && ref.HasResult {
-		rt := ir.TypeRefFromInfo(ref.Result)
-		if id, ok := b.storageTypeIDOK(rt); ok {
+	if fromStmt && !(e.HasRef && ref.Kind == sema.RefCall && ref.HasResult) {
+		// Statement-position callers carry the RetSub sentinel
+		// unless a result type overrides it below.
+		m.V[wire.FuncCallerFieldReturnType] = wire.V64(retSub)
+	}
+	if e.HasRef && ref.Kind == sema.RefCall {
+		if id, ok := b.callResultID(ref); ok {
 			if id != 0 {
 				m.V[wire.FuncCallerFieldReturnType] = wire.V64(id)
 			}
-		} else {
+		} else if ref.HasResult {
 			b.unsupported(span, "unsupported emit call %s result type (unresolved storage type ID)", name)
 		}
 	}
 	return m
+}
+
+// callResultID resolves a call's ReturnType ID: from the sema Ref
+// result when recorded, else from the target symbol's signature in
+// the index (builtin header sigs sema resolved without recording a
+// result, e.g. Math.Exponentiation -> Number).
+func (b *builder) callResultID(ref sema.Ref) (uint64, bool) {
+	var rt ir.TypeRef
+	switch {
+	case ref.HasResult:
+		rt = ir.TypeRefFromInfo(ref.Result)
+	case ref.HasTarget && b.ix != nil:
+		sym, ok := b.ix.Lookup(ref.Target)
+		if !ok || sym == nil || sym.Sig == nil || sym.Sig.Result == nil {
+			return 0, false
+		}
+		rt = ir.TypeRefFromInfo(b.ix.Classify(sym.FileID, *sym.Sig.Result))
+	default:
+		return 0, false
+	}
+	if rt.Family == ast.FamilyEntity {
+		if id, ok := b.returnEntityID(rt); ok && id != 0 {
+			return id, true
+		}
+	}
+	return b.storageTypeIDOK(rt)
 }
 
 func calleeDisplayName(callee *ir.Expr) string {
@@ -159,7 +213,9 @@ func (b *builder) declareOutVar(fc *fnCtx, e *ir.Expr) *wire.Msg {
 
 // graphCallReceiver evaluates the receiver for a cross-graph call:
 // postfix host when present, other member objects evaluated, else
-// the GlobalEntity runtime caller.
+// the GetGlobalEntity builtin caller (stock shape, with the
+// interned entity<Global> return type), falling back to the
+// GlobalEntity opcode when the API is unavailable.
 func (b *builder) graphCallReceiver(fc *fnCtx, callee *ir.Expr) *wire.Msg {
 	if mp, ok := callee.Payload.(*ir.MemberPayload); ok {
 		if gp, ok2 := mp.Object.Payload.(*ir.GenericPostfixPayload); ok2 {
@@ -169,7 +225,20 @@ func (b *builder) graphCallReceiver(fc *fnCtx, callee *ir.Expr) *wire.Msg {
 			return b.emitValueExpr(fc, mp.Object)
 		}
 	}
-	return wire.FuncVal(stmtCaller(callee.Span, "Invoke GlobalEntity", b.opcode(dialect.OpGlobalEntity), nil, nil))
+	pos := calleeSpan(callee)
+	if id, ok := b.apiID("", "GetGlobalEntity"); ok {
+		m := stmtCaller(pos, "Invoke GetGlobalEntity", id, nil, nil)
+		gt := ir.TypeRef{Class: sema.ClassGeneric, Family: ast.FamilyEntity, Args: []ir.TypeRef{{Name: "Global"}}}
+		if tid := b.typeLiteralID(gt); tid != 0 && tid != retVoid {
+			m.V[wire.FuncCallerFieldReturnType] = wire.V64(tid)
+		}
+		return wire.FuncVal(m)
+	}
+	m := stmtCaller(pos, "Invoke GetGlobalEntity", b.opcode(dialect.OpGlobalEntity), nil, nil)
+	if id, ok := b.mirrorTypeID("entity"); ok {
+		m.V[wire.FuncCallerFieldReturnType] = wire.V64(id)
+	}
+	return wire.FuncVal(m)
 }
 
 // typeLiteralID resolves a typeof type to its wire ID (V1
@@ -222,15 +291,15 @@ func (b *builder) typeLiteralID(t ir.TypeRef) uint64 {
 		return 0
 	}
 	if fam == ast.FamilyEntity {
-		owner := ""
-		if len(t.Args) > 0 {
-			owner = typeNameOf(t.Args[0])
-		}
-		key := "runtime:entity:Unresolved:" + owner
-		if b.alloc != nil {
-			return b.alloc.InternType(key, "entity", nil)
+		if id, ok := b.returnEntityID(t); ok {
+			return id
 		}
 		return 0
+	}
+	if t.Class == sema.ClassFunc || t.Func != nil {
+		if id, ok := b.internFuncType(t); ok {
+			return id
+		}
 	}
 	if id, ok := b.typeIDOfOK(t); ok {
 		return id

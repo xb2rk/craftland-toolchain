@@ -163,11 +163,13 @@ func (e *MemberExpr) Span() contract.Span { return e.Span_ }
 func (*MemberExpr) node()                 {}
 func (*MemberExpr) expr()                 {}
 
-// IndexExpr is `object[index]` (GRAMMAR §8.3).
+// IndexExpr is `object[index]` (GRAMMAR §8.3). BracketSpan is the
+// `[` token span (stock collection-read caller f1 keys on it).
 type IndexExpr struct {
-	Object Expr
-	Index  Expr
-	Span_  contract.Span
+	Object      Expr
+	Index       Expr
+	BracketSpan contract.Span
+	Span_       contract.Span
 }
 
 func (e *IndexExpr) Span() contract.Span { return e.Span_ }
@@ -241,11 +243,14 @@ const (
 )
 
 // BinaryExpr is a binary operation with left-associative tree shape.
+// OpSpan is the operator token span (stock caller f1 keys on it for
+// compare/arithmetic callers).
 type BinaryExpr struct {
-	Op    BinaryOp
-	Left  Expr
-	Right Expr
-	Span_ contract.Span
+	Op     BinaryOp
+	Left   Expr
+	Right  Expr
+	OpSpan contract.Span
+	Span_  contract.Span
 }
 
 func (e *BinaryExpr) Span() contract.Span { return e.Span_ }

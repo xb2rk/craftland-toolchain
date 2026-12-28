@@ -124,7 +124,7 @@ func assignmentMode(t ir.TypeRef, op ast.AssignOp) (int64, bool) {
 	}
 	carrier := carrierOf(t)
 	// String += lowers through the Connect intrinsic with mode 0.
-	if base == ast.OpAdd && carrier == dialect.BuiltinString {
+	if base == ast.OpAdd && isStringType(t) {
 		return 0, true
 	}
 	if row.bitwise {
@@ -163,14 +163,13 @@ func (b *builder) emitUnary(fc *fnCtx, span contract.Span, op ast.UnaryOp, opera
 		}
 		return wire.FuncVal(m)
 	case ast.OpNeg:
+		// Unary minus lowers through Arithmetic (V1 lowerBinary), so
+		// its ReturnType is the Number carrier like every Arithmetic.
 		m := stmtCaller(span, "Invoke Arithmetic", b.opcode(dialect.OpArithmetic), []*wire.Msg{wire.VarValueInt(-1), wire.VarValueInt(3), v}, nil)
-		ret := operand.Type
-		if id, ok := b.storageTypeIDOK(ret); ok && id != 0 {
+		if mid, ok := b.mirrorTypeID(dialect.CarrierOf(dialect.BuiltinNumber).Name); ok {
+			m.V[wire.FuncCallerFieldReturnType] = wire.V64(mid)
+		} else if id, ok := b.storageTypeIDOK(operand.Type); ok && id != 0 {
 			m.V[wire.FuncCallerFieldReturnType] = wire.V64(id)
-		} else if mid, ok2 := b.mirrorTypeID(typeNameOf(ret)); ok2 {
-			m.V[wire.FuncCallerFieldReturnType] = wire.V64(mid)
-		} else if mid, ok3 := b.mirrorTypeID("int"); ok3 {
-			m.V[wire.FuncCallerFieldReturnType] = wire.V64(mid)
 		}
 		return wire.FuncVal(m)
 	case ast.OpPos:
@@ -185,7 +184,11 @@ func (b *builder) emitBinary(fc *fnCtx, e *ir.Expr) *wire.Msg {
 	p := e.Payload.(*ir.BinaryPayload)
 	l := b.emitValueExpr(fc, p.Left)
 	r := b.emitValueExpr(fc, p.Right)
-	return b.emitBinaryValues(fc, e.Span, p.Left.Span, p.Op, l, r, p.Left.Type, p.Right.Type, e.Type)
+	opPos := p.OpSpan
+	if posString(opPos) == "" {
+		opPos = e.Span
+	}
+	return b.emitBinaryValues(fc, opPos, p.Left.Span, p.Op, l, r, p.Left.Type, p.Right.Type, e.Type)
 }
 
 // emitBinaryValues shapes one binary caller from pre-lowered operands:
@@ -244,7 +247,7 @@ func (b *builder) emitBinaryValues(fc *fnCtx, span, leftPos contract.Span, op as
 		b.unsupported(span, "unsupported binary op %d", op)
 		return wire.NewMsg(map[int][]any{})
 	}
-	if op == ast.OpAdd && (carrierOf(lTyp) == dialect.BuiltinString || carrierOf(rTyp) == dialect.BuiltinString) {
+	if op == ast.OpAdd && (isStringType(lTyp) || isStringType(rTyp)) {
 		return b.stringConcatValue(span, l, r)
 	}
 	var params []*wire.Msg
@@ -258,7 +261,12 @@ func (b *builder) emitBinaryValues(fc *fnCtx, span, leftPos contract.Span, op as
 	m := stmtCaller(pos, row.name, b.opcode(row.opcode), params, nil)
 	retCarrier := row.ret
 	if retCarrier == dialect.BuiltinUnknown {
+		// V1 lowerBinary: Arithmetic always returns numberTypeID()
+		// (the Number carrier), regardless of operand types.
 		retCarrier = arithmeticResultCarrier(resultType, lTyp, rTyp)
+		if row.opcode == dialect.OpArithmetic {
+			retCarrier = dialect.BuiltinNumber
+		}
 	}
 	if id, ok := b.mirrorTypeID(dialect.CarrierOf(retCarrier).Name); ok {
 		m.V[wire.FuncCallerFieldReturnType] = wire.V64(id)

@@ -315,7 +315,7 @@ func (l *lowerer) stmt(s ast.Stmt) *ir.Stmt {
 		}
 		return mk(ir.StmtReturn, &ir.ReturnPayload{Value: val})
 	case *ast.IfStmt:
-		p := &ir.IfPayload{Cond: l.expr(v.Cond), Then: l.block(v.Then, l.frame, true)}
+		p := &ir.IfPayload{Cond: l.expr(v.Cond), Then: l.block(v.Then, l.frame, true), ElseSpan: v.ElseSpan}
 		if v.Else != nil {
 			if eb, ok := v.Else.(*ast.BlockStmt); ok {
 				p.Else = mk(ir.StmtBlock, &ir.BlockPayload{Block: l.block(eb, l.frame, true)})
@@ -432,6 +432,22 @@ func (l *lowerer) callExpr(refNode ast.Node, callee ast.Expr, args []ast.Expr) *
 	for _, a := range args {
 		p.Args = append(p.Args, l.expr(a))
 	}
+	// Pad omitted trailing parameters with their declared defaults
+	// (V1 binding_calls candidate building): stock callers always
+	// carry the full parameter list.
+	if ref, ok := l.res.Refs[refNode]; ok && ref.Kind == sema.RefCall && ref.Sig != nil && len(p.Args) < len(ref.Sig.Params) {
+		for _, prm := range ref.Sig.Params[len(p.Args):] {
+			if prm.Out || prm.Default == nil {
+				break
+			}
+			def := l.expr(prm.Default)
+			if def != nil && !def.HasType {
+				def.Type = l.classify(prm.Type)
+				def.HasType = true
+			}
+			p.Args = append(p.Args, def)
+		}
+	}
 	e.Payload = p
 	return e
 }
@@ -496,7 +512,7 @@ func (l *lowerer) expr(e ast.Expr) *ir.Expr {
 		out.Payload = &ir.UnaryPayload{Op: v.Op, Value: l.expr(v.Value)}
 	case *ast.BinaryExpr:
 		out.Kind = ir.ExprBinary
-		out.Payload = &ir.BinaryPayload{Op: v.Op, Left: l.expr(v.Left), Right: l.expr(v.Right)}
+		out.Payload = &ir.BinaryPayload{Op: v.Op, Left: l.expr(v.Left), Right: l.expr(v.Right), OpSpan: v.OpSpan}
 	case *ast.CastExpr:
 		out.Kind = ir.ExprCast
 		out.Payload = &ir.CastPayload{Value: l.expr(v.Value), Target: l.classify(v.Type)}
@@ -515,7 +531,7 @@ func (l *lowerer) expr(e ast.Expr) *ir.Expr {
 		out.Payload = p
 	case *ast.IndexExpr:
 		out.Kind = ir.ExprIndex
-		out.Payload = &ir.IndexPayload{Object: l.expr(v.Object), Index: l.expr(v.Index)}
+		out.Payload = &ir.IndexPayload{Object: l.expr(v.Object), Index: l.expr(v.Index), BracketSpan: v.BracketSpan}
 	case *ast.ListLitExpr:
 		out.Kind = ir.ExprListLit
 		p := &ir.ListPayload{ElemType: l.classifyPtr(v.Type)}
@@ -652,5 +668,21 @@ func (l *lowerer) header(d ast.Decl) (ir.HeaderDecl, bool) {
 		return out, false
 	}
 	out.Module = l.info.Module
+	// Attach the registry identity so emit can index decls (tuple
+	// fields etc.) by the same SymbolID sema put on TypeRefs.
+	kindByHeader := map[ir.HeaderKind]sema.Kind{
+		ir.HeaderTuple: sema.KindTuple, ir.HeaderComponent: sema.KindComponent,
+		ir.HeaderEnum: sema.KindEnum, ir.HeaderDefine: sema.KindType,
+		ir.HeaderFuncPoint: sema.KindType, ir.HeaderFunc: sema.KindFunc,
+		ir.HeaderEvent: sema.KindEvent, ir.HeaderAlias: sema.KindAlias,
+	}
+	if k, ok := kindByHeader[out.Kind]; ok {
+		if sym, ok2 := l.ix.Lookup(sema.SymbolID{
+			Tier: sema.TierProject, Module: l.info.Module, Kind: k, Name: out.Name,
+		}); ok2 && sym != nil {
+			out.SymbolID = sym.ID
+			out.HasSymbol = true
+		}
+	}
 	return out, true
 }

@@ -334,14 +334,16 @@ func (p *parser) parseExpressionInner(minPrec int) ast.Expr {
 		if prec == 0 || prec < minPrec {
 			break
 		}
+		opSpan := p.cur().Span
 		if isShift {
 			p.advance()
+			opSpan = spanBetween(opSpan, p.cur().Span)
 			p.advance()
 		} else {
 			p.advance()
 		}
 		rhs := p.parseExpression(prec + 1)
-		left = &ast.BinaryExpr{Op: op, Left: left, Right: rhs,
+		left = &ast.BinaryExpr{Op: op, Left: left, Right: rhs, OpSpan: opSpan,
 			Span_: spanBetween(left.Span(), rhs.Span())}
 	}
 	return left
@@ -459,11 +461,12 @@ func (p *parser) callArgument() ast.Expr {
 }
 
 func (p *parser) indexExpr(object ast.Expr) ast.Expr {
+	bracket := p.cur().Span
 	p.expect(lexer.LBracket)
 	var inner ast.Expr
 	p.withTupleAllowed(func() { inner = p.parseExprRetry(followRBracket) })
 	end := p.expect(lexer.RBracket).Span
-	return &ast.IndexExpr{Object: object, Index: inner,
+	return &ast.IndexExpr{Object: object, Index: inner, BracketSpan: bracket,
 		Span_: spanBetween(object.Span(), end)}
 }
 

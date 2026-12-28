@@ -28,6 +28,24 @@ func (c *checker) recordEnumRef(v ast.Node, sym *Symbol, member string) {
 			}
 		}
 	}
+	// Mirror enum tables carry authoritative member values that can
+	// differ from header auto-increment (e.g. ItemIDType.USP=3 in
+	// BuiltinSymbol.json vs index 8 in StdLibrary.fcc). Mirror wins
+	// (V1 qualifiedEnumValue order), header decode is the fallback.
+	if c.ix.mirror != nil {
+		if items, ok := c.ix.mirror.EnumItems[sym.ID.Name]; ok {
+			if raw, ok2 := items[member]; ok2 && raw != "" {
+				c.recordRef(v, Ref{
+					Kind:       RefEnumValue,
+					EnumType:   sym.ID.Name,
+					EnumText:   raw,
+					EnumString: strings.HasPrefix(raw, "\""),
+					EnumBoxed:  boxed,
+				})
+				return
+			}
+		}
+	}
 	next := int64(0)
 	for _, m := range sym.EnumMembers {
 		text := ""
@@ -40,6 +58,9 @@ func (c *checker) recordEnumRef(v ast.Node, sym *Symbol, member string) {
 				if n, err := strconv.ParseInt(digits, 10, 64); err == nil {
 					if lit.Neg || strings.HasPrefix(text, "-") {
 						n = -n
+						// The recorded text must carry the sign:
+						// parser folds `-19` to Neg+Text("19").
+						text = "-" + digits
 					}
 					next = n + 1
 				}
