@@ -139,25 +139,18 @@ func (c *checker) noteRefMissing(e ast.Expr) {
 	c.refMissing = append(c.refMissing, fmt.Sprintf("%s:%d:%d %T", sp.Path, sp.StartLine, sp.StartCol, e))
 }
 
-// refFromFact converts a MemberFact (existing fact channel) into a Ref.
-func refFromFact(f MemberFact) Ref {
-	switch f.Kind {
-	case MemberFactEnum:
-		return Ref{Kind: RefEnumValue, EnumType: f.EnumType, EnumText: f.EnumText, EnumString: f.EnumString, EnumBoxed: f.EnumBoxed}
-	case MemberFactProperty:
-		return Ref{Kind: RefPropertyRead, Component: f.Component, ID: f.ID, HasID: f.HasID}
-	case MemberFactPropertyValue:
-		return Ref{Kind: RefPropertyValue, Component: f.Component, ID: f.ID, HasID: f.HasID}
-	case MemberFactGraphField:
-		return Ref{Kind: RefGraphField, Graph: f.Graph, Module: f.GraphModule, Span: f.FieldSpan}
-	case MemberFactEvent:
-		return Ref{Kind: RefEventValue, ID: f.ID, HasID: f.HasID}
-	case MemberFactTuple:
-		return Ref{Kind: RefTupleField, Slot: f.Slot}
-	case MemberFactGraphRef:
-		return Ref{Kind: RefGraphRef, Graph: f.Graph, Module: f.GraphModule}
+// recordEventRef records an event-name value (RefEventValue) with
+// its baked wire/editor ID when resolvable.
+func (c *checker) recordEventRef(node ast.Node, sym *Symbol) {
+	r := Ref{Kind: RefEventValue}
+	if sym != nil {
+		if sym.HasWireID && sym.WireID != 0 {
+			r.ID, r.HasID = uint64(sym.WireID), true
+		} else if sym.EditorID != 0 {
+			r.ID, r.HasID = uint64(sym.EditorID), true
+		}
 	}
-	return Ref{Kind: RefNone}
+	c.recordRef(node, r)
 }
 
 func refCallModeOf(m callMode) RefCallMode {

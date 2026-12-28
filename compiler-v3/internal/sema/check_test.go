@@ -219,18 +219,18 @@ func TestCheckWithResultRecordsExprTypesAndCallTargets(t *testing.T) {
 	if len(res.ExprTypes) == 0 {
 		t.Fatalf("expected expr types recorded")
 	}
-	if len(res.Calls) == 0 {
-		t.Fatalf("expected call facts recorded")
+	if len(res.Refs) == 0 {
+		t.Fatalf("expected call refs recorded")
 	}
 	foundTarget := false
-	for _, fact := range res.Calls {
-		if fact.HasTarget && fact.Sig != nil {
+	for _, r := range res.Refs {
+		if r.Kind == RefCall && r.HasTarget && r.Sig != nil {
 			foundTarget = true
 			break
 		}
 	}
 	if !foundTarget {
-		t.Fatalf("expected resolved call target with signature: %+v", res.Calls)
+		t.Fatalf("expected resolved call target with signature in Refs: %+v", res.Refs)
 	}
 }
 

@@ -15,33 +15,22 @@ func (c *checker) checkExpr(e ast.Expr) TypeInfo {
 	return t
 }
 
-// finishRef completes the Ref union for one checked value node:
-// fact-backed members/idents convert from MemberFact, and any tracked
-// node kind still without a Ref is counted as missing (coverage gate).
+// finishRef completes the Ref union for one checked value node: any
+// tracked node kind still without a Ref is counted as missing
+// (coverage gate). Writers record Refs directly at resolution sites.
 func (c *checker) finishRef(e ast.Expr) {
 	if e == nil {
 		return
 	}
-	switch n := e.(type) {
+	switch e.(type) {
 	case *ast.IdentExpr:
-		if _, ok := c.refs[e]; !ok {
-			if f, ok2 := c.memberFacts[e]; ok2 {
-				c.recordRef(e, refFromFact(f))
-			}
-		}
 		if _, ok := c.refs[e]; !ok {
 			c.noteRefMissing(e)
 		}
 	case *ast.MemberExpr:
 		if _, ok := c.refs[e]; !ok {
-			if f, ok2 := c.memberFacts[e]; ok2 {
-				c.recordRef(e, refFromFact(f))
-			}
-		}
-		if _, ok := c.refs[e]; !ok {
 			c.noteRefMissing(e)
 		}
-		_ = n
 	case *ast.CallExpr:
 		if _, ok := c.refs[e]; !ok {
 			c.noteRefMissing(e)
@@ -174,7 +163,7 @@ func (c *checker) checkExprInner(e ast.Expr) TypeInfo {
 	case *ast.IdentLiteralExpr:
 		c.checkTypeKnown(v.Type, v.Type.Span_)
 		if res := c.ix.ResolveType(c.fid(), v.Type.Qualifier, v.Type.Type.Name); res.Found && res.Symbol != nil && res.Symbol.ID.Kind == KindEnum {
-			c.recordEnumMemberFact(v, res.Symbol, v.Name)
+			c.recordEnumRef(v, res.Symbol, v.Name)
 		}
 		return c.classify(v.Type)
 	}
@@ -324,24 +313,14 @@ func (c *checker) checkIdent(v *ast.IdentExpr) TypeInfo {
 	// (V1 bindEvent in bindExpectedType).
 	callRes := c.ix.ResolveCallable(c.fid(), "", v.Name)
 	if callRes.Found && callRes.Symbol.ID.Kind == KindEvent {
-		if c.memberFacts != nil {
-			f := MemberFact{Kind: MemberFactEvent}
-			if callRes.Symbol.HasWireID {
-				f.ID, f.HasID = uint64(callRes.Symbol.WireID), callRes.Symbol.WireID != 0
-			} else if callRes.Symbol.EditorID != 0 {
-				f.ID, f.HasID = uint64(callRes.Symbol.EditorID), true
-			}
-			c.memberFacts[v] = f
-		}
+		c.recordEventRef(v, callRes.Symbol)
 		return c.classify(builtinTypeRef(dialect.BuiltinEventID))
 	}
 	// Bare graph references through an import alias resolve to
 	// ScriptID operands (V1 bindGraphRef via graphImport).
 	if imp, ok := c.ix.importByAlias(c.fid(), v.Name); ok && imp.Tier == TierProject {
 		if fi, ok2 := c.ix.byPath[imp.Module]; ok2 && fi.Parsed != nil && fi.Parsed.Graph != nil {
-			if c.memberFacts != nil {
-				c.memberFacts[v] = MemberFact{Kind: MemberFactGraphRef, GraphModule: imp.Module, Graph: fi.Parsed.Graph.Name}
-			}
+			c.recordRef(v, Ref{Kind: RefGraphRef, Module: imp.Module, Graph: fi.Parsed.Graph.Name})
 			return c.classify(builtinTypeRef(dialect.BuiltinScriptID))
 		}
 	}
@@ -358,8 +337,8 @@ func (c *checker) checkIdent(v *ast.IdentExpr) TypeInfo {
 		if res.Symbol != nil && res.Symbol.ID.Kind != KindGraph {
 			c.recordRef(v, Ref{Kind: RefTypeName, Module: res.Symbol.ID.Module, Graph: res.Symbol.ID.Name})
 		}
-		if res.Symbol != nil && res.Symbol.ID.Kind == KindGraph && c.memberFacts != nil {
-			c.memberFacts[v] = MemberFact{Kind: MemberFactGraphRef, GraphModule: res.Symbol.ID.Module, Graph: res.Symbol.ID.Name}
+		if res.Symbol != nil && res.Symbol.ID.Kind == KindGraph {
+			c.recordRef(v, Ref{Kind: RefGraphRef, Module: res.Symbol.ID.Module, Graph: res.Symbol.ID.Name})
 		}
 		// Reconstruct as classify of that name in this file.
 		return c.classify(ast.DomainType{Type: ast.TypeRef{Name: v.Name}})

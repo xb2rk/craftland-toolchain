@@ -89,18 +89,15 @@ func (c *checker) checkMember(v *ast.MemberExpr) TypeInfo {
 			c.recordAliasGraphFieldFact(v, imp)
 			// Alias-qualified event value (GraphAlias.OnShowDialog).
 			if res := c.ix.ResolveCallable(c.fid(), id.Name, v.Name); res.Found && res.Symbol != nil && res.Symbol.ID.Kind == KindEvent {
-				if c.memberFacts != nil {
-					f := MemberFact{Kind: MemberFactEvent}
-					if res.Symbol.HasWireID && res.Symbol.WireID != 0 {
-						f.ID, f.HasID = uint64(res.Symbol.WireID), true
-					} else if res.Symbol.EditorID != 0 {
-						f.ID, f.HasID = uint64(res.Symbol.EditorID), true
-					}
-					c.memberFacts[v] = f
-				}
+				c.recordEventRef(v, res.Symbol)
 				return c.classify(builtinTypeRef(dialect.BuiltinEventID))
 			}
 			if res := c.ix.ResolveType(c.fid(), id.Name, v.Name); res.Found {
+				if res.Symbol != nil && res.Symbol.ID.Kind == KindGraph {
+					c.recordRef(v, Ref{Kind: RefGraphRef, Module: res.Symbol.ID.Module, Graph: res.Symbol.ID.Name})
+				} else if res.Symbol != nil {
+					c.recordRef(v, Ref{Kind: RefTypeName, Module: res.Symbol.ID.Module, Graph: res.Symbol.ID.Name})
+				}
 				return c.classify(ast.DomainType{Qualifier: id.Name, Type: ast.TypeRef{Name: v.Name}})
 			}
 			// Graph field/func of the aliased graph (Config.Spots): the
@@ -117,15 +114,7 @@ func (c *checker) checkMember(v *ast.MemberExpr) TypeInfo {
 		}
 		// Qualified event value: Qual.Event (V1 bindEvent qualifier path).
 		if res := c.ix.ResolveCallable(c.fid(), id.Name, v.Name); res.Found && res.Symbol != nil && res.Symbol.ID.Kind == KindEvent {
-			if c.memberFacts != nil {
-				f := MemberFact{Kind: MemberFactEvent}
-				if res.Symbol.HasWireID && res.Symbol.WireID != 0 {
-					f.ID, f.HasID = uint64(res.Symbol.WireID), true
-				} else if res.Symbol.EditorID != 0 {
-					f.ID, f.HasID = uint64(res.Symbol.EditorID), true
-				}
-				c.memberFacts[v] = f
-			}
+			c.recordEventRef(v, res.Symbol)
 			return c.classify(builtinTypeRef(dialect.BuiltinEventID))
 		}
 		// Enum member: Object is a type name resolving to an enum.
@@ -133,7 +122,7 @@ func (c *checker) checkMember(v *ast.MemberExpr) TypeInfo {
 		if typeRes.Found && typeRes.Symbol != nil && typeRes.Symbol.ID.Kind == KindEnum {
 			for _, m := range typeRes.Symbol.EnumMembers {
 				if m.Name == v.Name {
-					c.recordEnumMemberFact(v, typeRes.Symbol, v.Name)
+					c.recordEnumRef(v, typeRes.Symbol, v.Name)
 					return c.classify(ast.DomainType{Type: ast.TypeRef{Name: id.Name}})
 				}
 			}
@@ -149,8 +138,8 @@ func (c *checker) checkMember(v *ast.MemberExpr) TypeInfo {
 			c.recordRef(v.Object, Ref{Kind: RefLocalSlot})
 			if t.Symbol != nil {
 				if ft, found := c.fieldTypeOf(t.Symbol, v.Name); found {
-					if t.Symbol.ID.Kind == KindTuple || t.Symbol.ID.Kind == KindComponent {
-						c.recordGenericMemberFact(v, t.Symbol)
+					if t.Symbol.ID.Kind == KindTuple || t.Symbol.ID.Kind == KindComponent || t.Symbol.ID.Kind == KindGraph {
+						c.recordGenericMemberRef(v, t.Symbol)
 					}
 					return ft
 				}
@@ -164,8 +153,8 @@ func (c *checker) checkMember(v *ast.MemberExpr) TypeInfo {
 				c.recordRef(v.Object, Ref{Kind: RefSelfField, Span: selfFieldSpan(c.graph, id.Name)})
 				if t.Symbol != nil {
 					if ft, found := c.fieldTypeOf(t.Symbol, v.Name); found {
-						if t.Symbol.ID.Kind == KindTuple || t.Symbol.ID.Kind == KindComponent {
-							c.recordGenericMemberFact(v, t.Symbol)
+						if t.Symbol.ID.Kind == KindTuple || t.Symbol.ID.Kind == KindComponent || t.Symbol.ID.Kind == KindGraph {
+							c.recordGenericMemberRef(v, t.Symbol)
 						}
 						return ft
 					}
@@ -179,14 +168,7 @@ func (c *checker) checkMember(v *ast.MemberExpr) TypeInfo {
 					if fsym, ok := c.graphMemberSymbol(typeRes.Symbol, v.Name); ok && fsym.ID.Kind == KindFunc {
 						c.recordRef(v, Ref{Kind: RefFuncValue, Module: typeRes.Symbol.ID.Module, Graph: typeRes.Symbol.ID.Name, FuncName: v.Name, Span: NameSpanOf(fsym)})
 					} else if ok && fsym.ID.Kind == KindField {
-						if c.memberFacts != nil {
-							c.memberFacts[v] = MemberFact{
-								Kind:        MemberFactGraphField,
-								Graph:       typeRes.Symbol.ID.Name,
-								GraphModule: typeRes.Symbol.ID.Module,
-								FieldSpan:   NameSpanOf(fsym),
-							}
-						}
+						c.recordRef(v, Ref{Kind: RefGraphField, Graph: typeRes.Symbol.ID.Name, Module: typeRes.Symbol.ID.Module, Span: NameSpanOf(fsym)})
 					}
 					return ft
 				}
@@ -197,9 +179,7 @@ func (c *checker) checkMember(v *ast.MemberExpr) TypeInfo {
 			// static path; V2 expr.go:137-142).
 			if typeRes.Symbol.ID.Kind == KindComponent {
 				if _, found := c.fieldTypeOf(typeRes.Symbol, v.Name); found {
-					if c.memberFacts != nil {
-						c.memberFacts[v] = c.propertyFact(typeRes.Symbol.ID.Name, v.Name, MemberFactPropertyValue)
-					}
+					c.recordRef(v, c.propertyRef(typeRes.Symbol.ID.Name, v.Name, RefPropertyValue))
 					return c.classify(ast.DomainType{Type: ast.TypeRef{Name: "Property"}})
 				}
 			}
@@ -212,7 +192,7 @@ func (c *checker) checkMember(v *ast.MemberExpr) TypeInfo {
 			if res := c.ix.ResolveType(c.fid(), head.Name, inner.Name); res.Found && res.Symbol != nil && res.Symbol.ID.Kind == KindEnum {
 				for _, m := range res.Symbol.EnumMembers {
 					if m.Name == v.Name {
-						c.recordEnumMemberFact(v, res.Symbol, v.Name)
+						c.recordEnumRef(v, res.Symbol, v.Name)
 						return c.classify(ast.DomainType{Type: ast.TypeRef{Name: inner.Name}})
 					}
 				}
@@ -221,9 +201,7 @@ func (c *checker) checkMember(v *ast.MemberExpr) TypeInfo {
 			}
 			if res := c.ix.ResolveType(c.fid(), head.Name, inner.Name); res.Found && res.Symbol != nil && res.Symbol.ID.Kind == KindComponent {
 				if _, found := c.fieldTypeOf(res.Symbol, v.Name); found {
-					if c.memberFacts != nil {
-						c.memberFacts[v] = c.propertyFact(res.Symbol.ID.Name, v.Name, MemberFactPropertyValue)
-					}
+					c.recordRef(v, c.propertyRef(res.Symbol.ID.Name, v.Name, RefPropertyValue))
 					return c.classify(ast.DomainType{Type: ast.TypeRef{Name: "Property"}})
 				}
 			}
@@ -232,8 +210,8 @@ func (c *checker) checkMember(v *ast.MemberExpr) TypeInfo {
 	objT := c.checkExpr(v.Object)
 	if objT.Symbol != nil {
 		if ft, found := c.fieldTypeOf(objT.Symbol, v.Name); found {
-			if objT.Symbol.ID.Kind == KindTuple || objT.Symbol.ID.Kind == KindComponent {
-				c.recordGenericMemberFact(v, objT.Symbol)
+			if objT.Symbol.ID.Kind == KindTuple || objT.Symbol.ID.Kind == KindComponent || objT.Symbol.ID.Kind == KindGraph {
+				c.recordGenericMemberRef(v, objT.Symbol)
 			}
 			return ft
 		}
@@ -241,7 +219,7 @@ func (c *checker) checkMember(v *ast.MemberExpr) TypeInfo {
 	// Tuple element member: obj.Field where obj type is a tuple.
 	if objT.Symbol != nil && objT.Symbol.ID.Kind == KindTuple {
 		if ft, found := c.fieldTypeOf(objT.Symbol, v.Name); found {
-			c.recordGenericMemberFact(v, objT.Symbol)
+			c.recordGenericMemberRef(v, objT.Symbol)
 			return ft
 		}
 	}
@@ -251,7 +229,7 @@ func (c *checker) checkMember(v *ast.MemberExpr) TypeInfo {
 		sym := objT.Args[0].Symbol
 		if sym != nil {
 			if ft, found := c.fieldTypeOf(sym, v.Name); found {
-				c.recordGenericMemberFact(v, sym)
+				c.recordGenericMemberRef(v, sym)
 				return ft
 			}
 		}
@@ -260,7 +238,7 @@ func (c *checker) checkMember(v *ast.MemberExpr) TypeInfo {
 		// alias for a graph (player<Bag>.Bag_BottomList).
 		if g, ok := c.ix.graphOfAlias(c.fid(), objT.Args[0].Name); ok && (sym == nil || g.ID != sym.ID) {
 			if ft, found := c.fieldTypeOf(g, v.Name); found {
-				c.recordGenericMemberFact(v, g)
+				c.recordGenericMemberRef(v, g)
 				return ft
 			}
 		}
@@ -268,9 +246,7 @@ func (c *checker) checkMember(v *ast.MemberExpr) TypeInfo {
 		// component carries the prop ID but no declared type here, so
 		// fieldTypeOf misses; the baked ID is still the resolution.
 		if pid, ok := c.ix.resolvePropID(objT.Args[0].Name, v.Name); ok {
-			if c.memberFacts != nil {
-				c.memberFacts[v] = MemberFact{Kind: MemberFactProperty, Component: objT.Args[0].Name, ID: pid, HasID: true}
-			}
+			c.recordRef(v, Ref{Kind: RefPropertyRead, Component: objT.Args[0].Name, ID: pid, HasID: true})
 			return TypeInfo{Class: ClassUnknown}
 		}
 	}
@@ -285,21 +261,19 @@ func (c *checker) checkMember(v *ast.MemberExpr) TypeInfo {
 		if arg.Qualifier == "" {
 			if g, ok2 := c.ix.graphOfAlias(c.fid(), argName); ok2 {
 				if ft, found := c.fieldTypeOf(g, v.Name); found {
-					c.recordGenericMemberFact(v, g)
+					c.recordGenericMemberRef(v, g)
 					return ft
 				}
 			}
 		}
 		if res := c.ix.ResolveType(c.fid(), arg.Qualifier, argName); res.Found && res.Symbol != nil {
 			if ft, found := c.fieldTypeOf(res.Symbol, v.Name); found {
-				c.recordGenericMemberFact(v, res.Symbol)
+				c.recordGenericMemberRef(v, res.Symbol)
 				return ft
 			}
 		}
 		if pid, ok2 := c.ix.resolvePropID(argName, v.Name); ok2 {
-			if c.memberFacts != nil {
-				c.memberFacts[v] = MemberFact{Kind: MemberFactProperty, Component: argName, ID: pid, HasID: true}
-			}
+			c.recordRef(v, Ref{Kind: RefPropertyRead, Component: argName, ID: pid, HasID: true})
 			return TypeInfo{Class: ClassUnknown}
 		}
 	}
@@ -606,14 +580,6 @@ func (c *checker) classifyCallee(sym *Symbol, dt ast.DomainType) TypeInfo {
 
 func (c *checker) checkCallNode(node ast.Node, callee ast.Expr, args []ast.Expr, span contract.Span, mode callMode) TypeInfo {
 	sig, calleeSym, unchecked := c.callSignature(callee, span)
-	if c.calls != nil {
-		fact := CallFact{Sig: sig, Unchecked: unchecked}
-		if calleeSym != nil {
-			fact.Target = calleeSym.ID
-			fact.HasTarget = true
-		}
-		c.calls[node] = fact
-	}
 	// Call-mode gate (V1 acceptCallMode): start/wait require an async
 	// callee; expression calls require a sync callee with a result;
 	// plain statement calls require sync or an async context.

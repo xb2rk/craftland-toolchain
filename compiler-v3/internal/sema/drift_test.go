@@ -170,3 +170,48 @@ func TestRefRecording(t *testing.T) {
 		t.Fatalf("unexpected missing refs: %v", res.RefMissing)
 	}
 }
+
+// TestRefPayloads locks the Ref payloads that used to travel only in
+// MemberFact/CallFact (characterization for deleting those channels):
+// enum decode, graph field, tuple slot, and call target/result must
+// survive migration to Refs-only.
+func TestRefPayloads(t *testing.T) {
+	lib := "enum E {\n  A = 1\n  B\n}\ntuple Point {\n  x int\n  y int\n}\ndeclare graph Api {\n  Count int\n}\nfunc TakesInt(x int) int\n"
+	gen := testGen(t, map[string]string{"Game.fcc": lib})
+	src := "import \"Game.fcc\" as Game\ngraph Main {\n  func F(p Game.Point) int {\n    var a int = Game.E.B\n    var c int = Game.Api.Count\n    return Game.TakesInt(a + c + p.y)\n  }\n}\n"
+	res := CheckWithResult(gen, []source.File{srcFile(1, "main.fcg", src)})
+	if len(res.Diagnostics) != 0 {
+		t.Fatalf("diags: %+v", res.Diagnostics)
+	}
+	var enumRef, graphRef, tupleRef, callRef *Ref
+	for _, r := range res.Refs {
+		r := r
+		switch r.Kind {
+		case RefEnumValue:
+			if enumRef == nil {
+				enumRef = &r
+			}
+		case RefGraphField:
+			graphRef = &r
+		case RefTupleField:
+			tupleRef = &r
+		case RefCall:
+			callRef = &r
+		}
+	}
+	if enumRef == nil || enumRef.EnumType != "E" || enumRef.EnumText != "2" {
+		t.Fatalf("enum ref=%+v want E.B decoded text 2", enumRef)
+	}
+	if graphRef == nil || graphRef.Graph != "Api" {
+		t.Fatalf("graph field ref=%+v want graph Api", graphRef)
+	}
+	if tupleRef == nil || tupleRef.Slot != 1 {
+		t.Fatalf("tuple ref=%+v want slot 1 (Point.y)", tupleRef)
+	}
+	if callRef == nil || !callRef.HasTarget || callRef.Sig == nil || !callRef.HasResult {
+		t.Fatalf("call ref=%+v want target+sig+result", callRef)
+	}
+	if len(res.RefMissing) != 0 {
+		t.Fatalf("unexpected missing refs: %v", res.RefMissing)
+	}
+}

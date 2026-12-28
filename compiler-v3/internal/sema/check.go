@@ -10,55 +10,6 @@ import (
 	"craftland/compiler-v3/internal/toolchain"
 )
 
-// CallFact is a typed semantic fact for a resolved call site.
-type CallFact struct {
-	Target    SymbolID
-	HasTarget bool
-	Sig       *ast.Signature
-	Unchecked bool
-}
-
-// MemberFactKind classifies a resolved static member access.
-type MemberFactKind uint8
-
-const (
-	MemberFactNone MemberFactKind = iota
-	MemberFactEnum
-	MemberFactProperty
-	MemberFactGraphField
-	MemberFactEvent
-	MemberFactTuple
-	MemberFactGraphRef
-	// MemberFactPropertyValue is a static property used as a value
-	// (Transform.Position): the operand is the boxed property ID,
-	// unlike receiver property reads which call GetReplicationData.
-	MemberFactPropertyValue
-)
-
-// MemberFact is the typed resolution of a static member access
-// (Type.Member with no receiver value): which declaration it denotes
-// and, for enum members, the decoded literal. Lower copies it into IR
-// so emit never re-resolves names.
-type MemberFact struct {
-	Kind MemberFactKind
-	// Enum (MemberFactEnum):
-	EnumType   string
-	EnumText   string // literal source text (quoted for string enums)
-	EnumString bool
-	EnumBoxed  bool
-	// Property (MemberFactProperty): ID baked when resolvable from
-	// mirror/editor tables; HasID=false means the allocator owns it.
-	Component string
-	ID        uint64
-	HasID     bool
-	// GraphField (MemberFactGraphField):
-	Graph       string
-	GraphModule string
-	FieldSpan   contract.Span
-	// Tuple (MemberFactTuple): declaration slot index.
-	Slot int
-}
-
 // CheckResult is the typed handoff from sema to later phases.
 // It keeps Check() backward-compatible while exposing semantic facts
 // needed by P6 lowering (no stringly re-resolution).
@@ -66,8 +17,6 @@ type CheckResult struct {
 	Index       *Index
 	Diagnostics []contract.Diagnostic
 	ExprTypes   map[ast.Expr]TypeInfo
-	Calls       map[ast.Node]CallFact
-	MemberFacts map[ast.Node]MemberFact
 	// Refs is the closed-union resolution of every value-position
 	// Ident/Member/Call/EntityRef node (see ref.go).
 	Refs map[ast.Node]Ref
@@ -88,11 +37,9 @@ func Check(gen *toolchain.Generation, project []source.File) (*Index, []contract
 func CheckWithResult(gen *toolchain.Generation, project []source.File) *CheckResult {
 	ix, diags := Build(gen, project)
 	c := &checker{
-		ix:          ix,
-		exprTypes:   map[ast.Expr]TypeInfo{},
-		calls:       map[ast.Node]CallFact{},
-		memberFacts: map[ast.Node]MemberFact{},
-		refs:        map[ast.Node]Ref{},
+		ix:        ix,
+		exprTypes: map[ast.Expr]TypeInfo{},
+		refs:      map[ast.Node]Ref{},
 	}
 	for _, info := range ix.files {
 		if info.Tier != TierProject || info.Parsed == nil {
@@ -112,7 +59,7 @@ func CheckWithResult(gen *toolchain.Generation, project []source.File) *CheckRes
 		}
 	}
 	diags = append(diags, c.diags...)
-	return &CheckResult{Index: ix, Diagnostics: diags, ExprTypes: c.exprTypes, Calls: c.calls, MemberFacts: c.memberFacts, Refs: c.refs, RefMissing: c.refMissing}
+	return &CheckResult{Index: ix, Diagnostics: diags, ExprTypes: c.exprTypes, Refs: c.refs, RefMissing: c.refMissing}
 }
 
 type checker struct {
@@ -126,8 +73,6 @@ type checker struct {
 	inLoop         int
 	asyncCtx       bool
 	exprTypes      map[ast.Expr]TypeInfo
-	calls          map[ast.Node]CallFact
-	memberFacts    map[ast.Node]MemberFact
 	refs           map[ast.Node]Ref
 	refMissing     []string
 	refMissingSeen map[ast.Node]bool

@@ -4,26 +4,25 @@ import (
 	"strconv"
 	"strings"
 
+	"craftland/compiler-v3/internal/dialect"
 	"craftland/compiler-v3/internal/frontend/ast"
 )
 
-// recordEnumMemberFact decodes the resolved enum member literal
-// (explicit value or auto-increment) and records it for lowering.
-func (c *checker) recordEnumMemberFact(v ast.Node, sym *Symbol, member string) {
-	if c.memberFacts == nil {
-		return
-	}
-	fact := MemberFact{Kind: MemberFactEnum, EnumType: sym.ID.Name}
+// recordEnumRef decodes the resolved enum member literal
+// (explicit value or auto-increment) and records it as a Ref for
+// lowering.
+func (c *checker) recordEnumRef(v ast.Node, sym *Symbol, member string) {
 	elem := ""
 	if sym.ElementType != nil {
 		elem = sym.ElementType.Type.Name
 	}
-	fact.EnumBoxed = elem == "int64"
-	if !fact.EnumBoxed && c.ix.mirror != nil {
+	elemBT, _ := dialect.BuiltinByName(elem)
+	boxed := elemBT == dialect.BuiltinInt64
+	if !boxed && c.ix.mirror != nil {
 		if id, ok := c.ix.mirror.TypesByName[sym.ID.Name]; ok && id != 0 {
-			for _, nm := range []string{"Type", "EventID", "Property"} {
-				if bid, ok2 := c.ix.mirror.TypesByName[nm]; ok2 && bid == id {
-					fact.EnumBoxed = true
+			for _, bt := range []dialect.BuiltinType{dialect.BuiltinTypeType, dialect.BuiltinEventID, dialect.BuiltinProperty} {
+				if bid, ok2 := c.ix.mirror.TypesByName[bt.Name()]; ok2 && bid == id {
+					boxed = true
 				}
 			}
 		}
@@ -49,13 +48,17 @@ func (c *checker) recordEnumMemberFact(v ast.Node, sym *Symbol, member string) {
 			next++
 		}
 		if m.Name == member {
-			fact.EnumText = text
-			fact.EnumString = isStr || elem == "string"
+			if text != "" {
+				c.recordRef(v, Ref{
+					Kind:       RefEnumValue,
+					EnumType:   sym.ID.Name,
+					EnumText:   text,
+					EnumString: isStr || elemBT == dialect.BuiltinString,
+					EnumBoxed:  boxed,
+				})
+			}
 			break
 		}
-	}
-	if fact.EnumText != "" {
-		c.memberFacts[v] = fact
 	}
 }
 
@@ -107,32 +110,29 @@ func (ix *Index) resolvePropID(comp, member string) (uint64, bool) {
 	return 0, false
 }
 
-// propertyFact builds a baked property fact for (component, member).
-// kind selects receiver-read (MemberFactProperty) vs static-value
-// (MemberFactPropertyValue) encoding.
-func (c *checker) propertyFact(comp, member string, kind MemberFactKind) MemberFact {
-	f := MemberFact{Kind: kind, Component: comp}
+// propertyRef builds a baked property Ref for (component, member).
+// kind selects receiver-read (RefPropertyRead) vs static-value
+// (RefPropertyValue) encoding.
+func (c *checker) propertyRef(comp, member string, kind RefKind) Ref {
+	r := Ref{Kind: kind, Component: comp}
 	if id, ok := c.ix.resolvePropID(comp, member); ok {
-		f.ID, f.HasID = id, true
+		r.ID, r.HasID = id, true
 	}
-	return f
+	return r
 }
 
-// recordGenericMemberFact records the static resolution of a
+// recordGenericMemberRef records the static resolution of a
 // recv<GraphOrComp>.Member access for lowering.
-func (c *checker) recordGenericMemberFact(v *ast.MemberExpr, sym *Symbol) {
-	if c.memberFacts == nil {
-		return
-	}
+func (c *checker) recordGenericMemberRef(v *ast.MemberExpr, sym *Symbol) {
 	switch sym.ID.Kind {
 	case KindGraph:
 		if fsym, ok := c.graphMemberSymbol(sym, v.Name); ok && fsym.ID.Kind == KindField {
-			c.memberFacts[v] = MemberFact{
-				Kind:        MemberFactGraphField,
-				Graph:       sym.ID.Name,
-				GraphModule: sym.ID.Module,
-				FieldSpan:   NameSpanOf(fsym),
-			}
+			c.recordRef(v, Ref{
+				Kind:   RefGraphField,
+				Graph:  sym.ID.Name,
+				Module: sym.ID.Module,
+				Span:   NameSpanOf(fsym),
+			})
 		} else if ok && fsym.ID.Kind == KindFunc {
 			// Graph func used as a value through an entity receiver
 			// (recv<Graph>.Func): funcpoint with that receiver.
@@ -143,10 +143,10 @@ func (c *checker) recordGenericMemberFact(v *ast.MemberExpr, sym *Symbol) {
 			c.recordRef(v, Ref{Kind: RefFuncValue, Module: sym.ID.Module, Graph: sym.ID.Name, FuncName: v.Name, Span: NameSpanOf(fsym), Receiver: recv})
 		}
 	case KindComponent:
-		c.memberFacts[v] = c.propertyFact(sym.ID.Name, v.Name, MemberFactProperty)
+		c.recordRef(v, c.propertyRef(sym.ID.Name, v.Name, RefPropertyRead))
 	case KindTuple:
 		if slot, ok := c.tupleSlot(sym, v.Name); ok {
-			c.memberFacts[v] = MemberFact{Kind: MemberFactTuple, Slot: slot}
+			c.recordRef(v, Ref{Kind: RefTupleField, Slot: slot})
 		}
 	}
 }
@@ -161,10 +161,10 @@ func (c *checker) tupleSlot(sym *Symbol, name string) (int, bool) {
 	return 0, false
 }
 
-// recordAliasGraphFieldFact records a graph-field fact when the alias
+// recordAliasGraphFieldFact records a graph-field Ref when the alias
 // imports a module declaring a static graph with this field.
 func (c *checker) recordAliasGraphFieldFact(v *ast.MemberExpr, imp *ImportRef) {
-	if c.memberFacts == nil || imp == nil {
+	if imp == nil {
 		return
 	}
 	for _, s := range c.ix.symbols {
@@ -172,12 +172,12 @@ func (c *checker) recordAliasGraphFieldFact(v *ast.MemberExpr, imp *ImportRef) {
 			continue
 		}
 		if fsym, ok := c.graphMemberSymbol(s, v.Name); ok && fsym.ID.Kind == KindField {
-			c.memberFacts[v] = MemberFact{
-				Kind:        MemberFactGraphField,
-				Graph:       s.ID.Name,
-				GraphModule: s.ID.Module,
-				FieldSpan:   NameSpanOf(fsym),
-			}
+			c.recordRef(v, Ref{
+				Kind:   RefGraphField,
+				Graph:  s.ID.Name,
+				Module: s.ID.Module,
+				Span:   NameSpanOf(fsym),
+			})
 			return
 		}
 	}
