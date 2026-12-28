@@ -257,6 +257,7 @@ var fieldRatchet = map[string]int{
 	// grow a back-pointer to toolchain/frontend.
 	"alloc.Allocator":   8,
 	"alloc.DerivedType": 4,
+	"alloc.BulkItem":    2,
 	// ir (Phase 2): every exported IR struct capped at landing
 	// size. Envelopes stay small (Stmt 3, TypeRef 8, HeaderDecl
 	// 8); shape facts live on sealed payloads, so a new kind
@@ -440,9 +441,10 @@ var internalImportAllowlist = map[string][]string{
 	// sema payloads never reference ir types.
 	"ir": {"contract", "dialect", "sema"},
 	// sema reads parsed AST; contract joined at T5 for Span in
-	// Ref payloads. dialect/alloc edges join with the families
-	// that need them (carrier handles, symbol-phase freeze).
-	"sema": {"frontend/ast", "contract"},
+	// Ref payloads; alloc joined at T6 for the symbol-phase
+	// bulk allocation (allocator mechanics stay in alloc).
+	// dialect edge joins with the type families (carrier rows).
+	"sema": {"frontend/ast", "contract", "alloc"},
 }
 
 // TestImportDAGAllowlist enforces internalImportAllowlist by

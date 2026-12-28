@@ -187,6 +187,39 @@ func TestExceededFailsClosed(t *testing.T) {
 	}
 }
 
+// AllocateOrdered allocates in the caller's canonical order
+// (the sema symbol phase's topo order), across spaces in one
+// sequence (the taken table is global, so cross-space order is
+// part of the result), deduping repeated identities, and must
+// match sequential Allocate calls exactly.
+func TestAllocateOrdered(t *testing.T) {
+	items := []BulkItem{
+		{SpaceType, "modB.TypeB"},
+		{SpaceProp, "modB.TypeB.Field"},
+		{SpaceType, "modA.TypeA"},
+		{SpaceType, "modB.TypeB"},
+		{SpaceEvent, "modC.Event"},
+	}
+	a := New(uint64(dialect.IDFloor), nil)
+	ids := a.AllocateOrdered(items)
+	b := New(uint64(dialect.IDFloor), nil)
+	for i, it := range items {
+		want := b.Allocate(it.Space, it.Identity)
+		if ids[i] != want || ids[i] == 0 {
+			t.Fatalf("ids[%d] (%v/%q) = %d, want %d", i, it.Space, it.Identity, ids[i], want)
+		}
+	}
+	if ids[0] != ids[3] {
+		t.Fatalf("repeated identity must dedupe: %d vs %d", ids[0], ids[3])
+	}
+	again := a.AllocateOrdered(items)
+	for i := range items {
+		if again[i] != ids[i] {
+			t.Fatalf("second ordered pass ids[%d] = %d, want %d (idempotent)", i, again[i], ids[i])
+		}
+	}
+}
+
 func TestReserveAfterConstruction(t *testing.T) {
 	a := New(uint64(dialect.IDFloor), nil)
 	a.Reserve(1234567)

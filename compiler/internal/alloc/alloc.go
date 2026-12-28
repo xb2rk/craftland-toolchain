@@ -141,3 +141,26 @@ func (a *Allocator) Allocate(space Space, identity string) uint64 {
 	m[identity] = id
 	return id
 }
+
+// BulkItem is one allocation request in an ordered batch. The
+// batch order is the caller's canonical (topological) order and
+// is part of the result: the taken table is global across
+// spaces, so cross-space sequencing affects collision probing.
+type BulkItem struct {
+	Space    Space
+	Identity string
+}
+
+// AllocateOrdered allocates items in slice order, returning the
+// ID per item (0 only where the range is exhausted; see
+// Exceeded). Repeated identities dedupe through Allocate, so a
+// second identical batch returns identical IDs. This is the
+// bulk entry point for the sema symbol phase: the allocator
+// owns the mechanics, the caller owns the order.
+func (a *Allocator) AllocateOrdered(items []BulkItem) []uint64 {
+	out := make([]uint64, len(items))
+	for i, it := range items {
+		out[i] = a.Allocate(it.Space, it.Identity)
+	}
+	return out
+}
