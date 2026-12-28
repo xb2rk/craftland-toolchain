@@ -1,0 +1,133 @@
+# ROADMAP — refactor/v1 big-bang compiler
+
+Đóng băng 2026-12-28 trên branch `refactor/v1` (tag `pre-bigbang-2026-12-28`, backup ngoài repo
+`Temp/opencode/pre-bigbang-backup-20261228`). File này là plan có luật: lệch thứ tự/phạm vi thì sửa
+file này kèm lý do **trước** khi code lệch (core-rewrite-guard rule 9). Trạng thái từng tính năng nằm
+ở `compiler/FEATURE-MATRIX.json` (máy-kiểm-chứng), không nằm ở đây.
+
+## Vì sao big-bang lần này (bằng chứng)
+
+- V1 hoàn thiện nhất về ngữ nghĩa nhưng `bind` trộn bind+lower+facts (35 file / 6.333 LOC), thứ tự
+  `if` là tri thức ngầm, parser ANTLR ~22k dòng sinh tự động. (`archived/compiler-v1`: 193 file src,
+  64.918 LOC gồm generated, 64 test file / 10.257 LOC.)
+- V2 generic theo stock thất bại vì black-box. V2.5 ba từ vựng carrier cùng tồn tại, nợ theo census.
+- V3 (`archived/compiler-v3`: 76 file src / 20.225 LOC, 47 test / 6.317 LOC, không `testdata/`) có
+  hình thái tốt (typed diag, snapshot, mirror per-file, bundle atomic, archguard) nhưng thoái hóa
+  thành vá: P0-A deps heuristic trong session, P0-B assembly tối thiểu, P1-C validator 103 LOC so
+  với 898 của V1, P1-B platform 2 điểm, tính tương đương sema↔bind chưa chứng minh (drift audit §12/§15,
+  `docs/V3_V1_DRIFT_AUDIT_2026-04-28.md`).
+- Quyết định: `compiler/` mới trống, mang **ngữ nghĩa + bằng chứng của V1** vào **hình thái của V3**,
+  với cơ chế chống drift bằng máy kiểm chứng (matrix bijection, archguard, parity harness) thay vì kỷ luật nhớ.
+
+## Nguyên tắc bất biến
+
+1. Một lần resolve, một lần encode: sema chốt `Ref` + `Facts`; lower chép, emit chỉ encode.
+2. Một câu hỏi, một chủ sở hữu (sema/alloc/wire/dialect/validate); DAG khóa bằng archguard.
+3. Matrix trước, code sau; row `ported` ⇔ fixture tồn tại và xanh.
+4. Thay package = xóa đường cũ trong cùng increment. Audit kết thúc bằng test đỏ, không bằng docs thuần.
+5. Parity (field-diff canonical với stock/V1 corpus) là định nghĩa của xong; số diag chỉ là điều cần.
+6. Custom nội bộ tự do (table-driven, rule có ID + WHY + nguồn); giữ gofmt/vet/cổng local một lệnh.
+
+## Baseline Phase 0 (2026-12-28, lệnh thật)
+
+- `archived/compiler-v1`: `GOWORK=off go build ./...` — PASS.
+- `archived/compiler-v3`: `GOWORK=off go build ./...` — PASS.
+- `tools`: `go build ./...` — PASS.
+- `compiler` (mới): `go vet ./...` + `go test ./... -count=1` — PASS (archguard: schema matrix + cấm trùng literal ID-space).
+- CI: `.github/workflows/verify.yml` → `archived/ci/verify.yml` (đã tắt; file cũ trỏ `compiler/go.mod`
+  chưa tồn tại nên đỏ triền miên). Khôi phục ở Phase 8.
+
+## Phase 0 — Freeze & governance — **DONE (commit đầu trên refactor/v1)**
+
+- Branch `refactor/v1`, tag `pre-bigbang-2026-12-28`, backup ngoài repo.
+- `compiler-v2.5/`, `compiler-v3/` → `archived/`; `go.work` dùng `./compiler` + `./tools`.
+- `compiler/go.mod` (`craftland/compiler`), `cmd/fccompile` skeleton fail-closed,
+  `FEATURE-MATRIX.json` seed 38 row, `internal/archguard` ratchet đầu tiên (schema + literal),
+  `AGENTS.md` viết lại một nguồn sự thật, roadmap này.
+- Việc phụ chờ duyệt riêng: build index codegraph cho `archived/*` và zvec-grep cho workspace
+  (job nền, cần chấp thuận theo luật từng công cụ).
+- **Cổng:** matrix test xanh; 4 module build xanh; không code logic nào trong `compiler/` ngoài skeleton.
+
+## Phase 1 — Foundations (mỗi mục = 1 increment: fixture đỏ → port → cổng xanh)
+
+Thứ tự: `contract` → `dialect` → `wire` → `source` → `toolchain`.
+
+- `contract`: typed diag Bag + span + digest (port V3, đối chiếu GRAMMAR về mã lỗi phải tương thích V1).
+- `dialect`: **increment quan trọng nhất của phase** — một row/carrier sở hữu mọi fact theo mẫu
+  V1 `carrier.go` D-050 (`int`: pin 3, ràng buộc int32 cho enum, zero/encode, numeric/boxed/runtimeCast;
+  `int64`: pin 108), hằng số `OB56Floor`/`MaxStableID` khai một lần, `ValidatePins` fail-closed với mirror.
+  Enum storage kind đặt tên riêng (`EnumStorageKind`) để hết trùng chữ "carrier".
+- `wire`: schemas là chủ sở hữu duy nhất; typed Msg. Không bảng schema thứ hai ở dialect.
+- `source`: snapshot single-read, duplicate path fail-loud (port V3).
+- `toolchain`: mirror per-file, editor snapshot, builtin symbols; UIDSeed > MaxStableID reject.
+- **Cổng:** unit + mirror-pin parity (load release OB56 thật một lần/phase), vet, bench nền cho dialect lookup.
+
+## Phase 2 — Frontend + alloc + ir
+
+- `frontend`: lexer/parser/AST viết tay (nền từ V2.5/V3 vốn đã sạch), fixture đối chiếu
+  `archived/compiler-v1/testdata/corpus` đã dọn đường dẫn tuyệt đối; ANTLR của V1 chỉ làm oracle.
+- `alloc`: ID tất định theo khóa, freeze sau symbol phase theo đúng thứ tự lowering của V1.
+- `ir`: typed, tự chứa, **không import ast** (siết hơn V3); `TypeRef` mang handle carrier của dialect.
+- **Cổng:** parser corpus xanh; alloc determinism test (đổi thứ tự file không đổi ID); archguard mở rộng DAG.
+
+## Phase 3 — Sema theo họ hành vi (mỗi họ = 1 increment, đúng thứ tự rủi ro)
+
+Registry → type/assign → cast → call candidates → operators → control → collections → vector →
+tuple fields → derived types → graph refs → element-enum facts.
+**Platform** là row xuyên suốt: chốt điểm chặn tại mọi vị trí V1 check (listener/call/builtin/property/replication)
+ngay trong các increment tương ứng, fixture ma trận server↔client đóng ở cuối phase.
+
+- Mỗi họ: đọc anchor V1 (§15 drift audit) + GRAMMAR trước; fixture core/edge/false-positive đặt tên theo rule ID;
+  thứ tự ưu tiên (cast/call scoring) vào ordered rule table có WHY + nguồn — đây là nơi chữa "IF A trước IF B".
+- Closed Ref union hoàn thiện dần theo họ; emit chưa tồn tại nên cổng là sema unit + facts assertions.
+- **Cổng:** từng row sema chuyển `ported`; coverage matrix đối chiếu §15 không còn UNKNOWN cho họ đã xong.
+
+## Phase 4 — Lower + emit (graph)
+
+- `lower` mỏng chép Ref/Facts vào IR; thiếu kind trong Ref union phải là compile error, không fallback.
+- `emit` tách file theo trách nhiệm (envelope/stmt/call/control/value/operators/literal);
+  literal đi qua carrier row ở dialect, hết switch theo tên chuỗi.
+- **Cổng:** field-level fixture so với V1 corpus (opcode/operand/return carriers), bench emit so baseline Phase 1.
+
+## Phase 5 — Assembly + facts/index + bundle
+
+- Emit assembly theo **decl-kind table** với golden field-test từng loại (event args, component
+  bases/defaults/readonly, tuple decl, alias tree, enum carrier decode, type/funcpoint) — P0-B làm đúng ngay đầu.
+- `facts` + dependency index từ assembly đã emit + graphRow role-aware + owner validation — P0-A/C;
+  session không bao giờ chứa heuristic quét ID/stem.
+- Canonical path/ID một hàm duy nhất (đúng quy tắc `Assets/` của V1); bundle-write port bản atomic của V3.
+- **Cổng:** false-positive suite (int literal không sinh dep event/component; cùng tên khác module không lẫn),
+  manifest end-to-end cho case-3 (event decl trong .fcc + listener).
+
+## Phase 6 — Validate + parity harness
+
+- `validate` ngữ nghĩa độc lập (unknown fields, ID tồn tại, owner/prop, signatures, caller roles,
+  cross-graph links, force-export) — đọc artifact, không import emit/sema.
+- Parity comparator theo thiết kế `CompareOutputs` của V1 (assembly/graph/manifest/bindings/inventory),
+  mạnh hơn comparator của V3; canonicalize `lab/stock-oracle/expected` (bỏ đường dẫn temp tuyệt đối đóng băng sẵn).
+- Mutation/reject parity vs stock.
+- **Cổng:** validator reject đúng tập fixture sai; harness chạy được một lệnh local.
+
+## Phase 7 — Hoàn thiện matrix
+
+- Quét toàn bộ row `inventoried` còn lại (tuple/platform matrix đủ cặp, derived/generic edge cases);
+  mọi row core chuyển `ported` hoặc `intentional-delta` có lý do GRAMMAR.
+- **Cổng:** FEATURE-MATRIX không còn `inventoried` ngoài các row deferred-seam.
+
+## Phase 8 — Cutover
+
+- Field-diff vs stock trên đủ 6 project thật (smoke project nhỏ nhất mỗi increment từ Phase 4 trở đi);
+  bench tổng thể, regression >5% phải có lý do văn bản.
+- Khôi phục CI: chuyển `archived/ci/verify.yml` về `.github/workflows/`, `go-version-file: compiler/go.mod`
+  đã đúng sẵn; cổng CI = lệnh local Phase 6.
+- Deferred-seam (sau cutover, vẫn theo increment): cache L1/L2 → L3+fccache → parallel → backend public API → studiowrap.
+- Dọn vật lý cuối: `.agents/v2.5/` → `archived/agents-v2.5/`, docs cũ thừa xác nhận đã vào matrix thì xóa;
+  giữ `archived/compiler-v1` làm oracle cho tới khi parity matrix xanh toàn bộ.
+
+## Memory mỗi session (protocol)
+
+- Mở đầu: đọc AGENTS + row matrix của package hôm nay + engram search theo topic (vd
+  `refactor-v1/sema-cast`). Trong lúc: codegraph cho cấu trúc code đóng băng, zvec-grep cho ngữ nghĩa
+  workspace sống, grep/rg cho exact lookup. Kết thúc: cập nhật row matrix cùng commit +
+  `mem_save`/`mem_update` quyết định mới; session summary chỉ ở mốc phase.
+- Thắng khi mâu thuẫn: code + fixture > matrix > engram/index (index là dẫn đường, không phải bằng chứng).

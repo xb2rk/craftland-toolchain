@@ -1,21 +1,38 @@
-# AGENTS.md — craftland-toolchain (v2.5 bring-up)
+# AGENTS.md — craftland-toolchain (refactor/v1 big-bang)
 
 Luật làm việc cho mọi agent/worker trong repo. File này thắng mọi thói quen mặc định của model.
+File này + `compiler/FEATURE-MATRIX.json` + `docs/ROADMAP.md` là ba nguồn chuẩn duy nhất của đợt
+refactor. Mọi tài liệu cũ đều là evidence, không còn là authority.
 
 ## Trạng thái nhánh
 
-- Branch đang làm: `v2.5` — rewrite compiler từ đầu (compiler-v2.5), port hành vi V1 theo hạng mục, tối ưu kiến trúc ngay từ đầu.
-- `archived/compiler-v1/` = V1 gốc (reference hành vi, đóng băng).
-- `archived/compiler-v2/` = V2 gốc (reference cấu trúc/bài học, đóng băng).
-- `archived/agents/`, `archived/docs/` = tài liệu/plan/audit cũ (giữ để tra cứu bằng chứng).
-- `corpus/`, `lab/oracle/`, `lab/stock-oracle/` = tài sản corpus/oracle giữ nguyên.
+- Branch: `refactor/v1` — big-bang `compiler/` trống từ đầu, port best-of (ngữ nghĩa V1 + kiến trúc V3).
+  Tag trước khi bắt đầu: `pre-bigbang-2026-12-28`. Lộ trình đầy đủ: `docs/ROADMAP.md`.
+- `compiler/` = module mới duy nhất đang phát triển (`craftland/compiler`). **Chỉ code trong này.**
+- `archived/compiler-v1/` = V1 gốc, đóng băng, oracle ngữ nghĩa (đọc để trích facts, không sửa).
+- `archived/compiler-v2/`, `archived/compiler-v2.5/`, `archived/compiler-v3/` = các đời trước, đóng băng làm reference.
+- `archived/ci/verify.yml` = CI đã tắt ở Phase 0 (trước đây đỏ triền miên; khôi phục ở Phase 8 khi cổng local xanh).
+- `archived/agents/`, `archived/docs/`, `.agents/v2.5/` = evidence/audit cũ, hạ quyền non-authoritative.
+- `corpus/`, `lab/oracle/`, `lab/stock-oracle/`, `lab/grammar-oracle/` = tài sản bằng chứng giữ nguyên.
+- `tools/`, `asar/` = tooling hạ tầng, không thuộc đợt big-bang này.
+
+## Phân cấp sự thật (thắng khi xung đột)
+
+1. `project.fc-format/docs/GRAMMAR.md` (ngữ pháp/ngữ nghĩa số 1, xem References).
+2. Stock pins + oracle: `compiler.release` OB56, `lab/stock-oracle/expected`, corpus V1.
+3. Facts V1 đã neo trong drift audit (`docs/V3_V1_DRIFT_AUDIT_2026-04-28.md` §12, §15).
+4. Docs/plan cũ trong `archived/` và `.agents/` — chỉ để tra cứu, không tự làm authority.
+
+V1 sai với OB56 ở đâu thì GRAMMAR thắng; mỗi delta như vậy là một row `intentional-delta`
+trong FEATURE-MATRIX kèm nguồn, không sửa lặng lẽ.
 
 ## Đọc theo thứ tự (mỗi lần bắt đầu session)
 
-1. `AGENTS.md` (file này).
-2. `docs/REFERENCE-INDEX.json` và `.agents/REFERENCES.md` — đường dẫn/hash máy thật; **không mò/đoán path**.
-3. Evidence liên quan trong `archived/agents/memory/` (`DECISIONS.md`, `DEBT.md`, `FACTS-REBOOT-AUDIT.md`) khi chạm khu vực có lịch sử.
-4. Tài liệu spec authority: `project.fc-format/docs/GRAMMAR.md` (xem bảng References).
+1. `AGENTS.md` (file này) và các row FEATURE-MATRIX của package hôm nay.
+2. `docs/ROADMAP.md` — phase hiện tại, cổng nghiệm thu.
+3. `docs/REFERENCE-INDEX.json` và `.agents/REFERENCES.md` — đường dẫn/hash máy thật; **không mò/đoán path**.
+4. Evidence trong `archived/agents/memory/` và drift audit khi chạm khu vực có lịch sử.
+5. Engram: search theo topic của package hôm nay (xem mục Memory).
 
 ## References máy thật (read-only trừ cache.root)
 
@@ -27,60 +44,86 @@ Luật làm việc cho mọi agent/worker trong repo. File này thắng mọi th
 | `project.pvz` | `${PROJECTS_ROOT}\PlantsVsZombiesFCC` | project thật + `Temp\UGCLanguage\editorGen` + `Assets` |
 | `project.fc-format` | `${PROJECTS_ROOT}\PlantsVsZombiesFCC\tools\fc-format` | `docs/GRAMMAR.md` (authority ngữ pháp/ngữ nghĩa số 1); `docs/GRAMMAR_AND_SYNTAX.md`, `docs/ARCHITECTURE.md` phụ |
 | `ext.ffugclanguage` | `${USERPROFILE}\.vscode\extensions\craftlandstudio.ffugclanguage-1.12.0` | `dist/server_syntax.js`, `library/release`, copilot instructions |
-| `project.digapet` / `project.fish-it` / `project.lethalrun` / `project.plantsvspet` / `project.stealapet` | `${PROJECTS_ROOT}\<DigAPet\|fish-it\|LethalRun\|plantsvspet\|StealAPet-2611041441-build>` | 5 project test/parity còn lại (mỗi project: `Assets` + `Temp\UGCLanguage\editorGen`) |
+| `project.digapet` / `project.fish-it` / `project.lethalrun` / `project.plantsvspet` / `project.stealapet` | `${PROJECTS_ROOT}\<DigAPet\|fish-it\|LethalRun\|plantsvspet\|StealAPet-2611041441-build>` | 6 project test/parity thật (mỗi project: `Assets` + `Temp\UGCLanguage\editorGen`) |
 | `cache.root` | `${LOCALAPPDATA}\craftland-toolchain\cache` | cache local (bounded policy) |
 
 Token: `${LOCALAPPDATA}` = `os.UserCacheDir()`, `${APPDATA}` = `os.UserConfigDir()` (Roaming),
 `${USERPROFILE}` = `os.UserHomeDir()`, `${PROJECTS_ROOT}` = `$CRAFTLAND_PROJECTS_ROOT` (đặt per-machine,
 vd `D:\Craftland Projects`; chưa đặt thì `doctor` skip các ref project, không fail).
 **Không bao giờ commit username/path tuyệt đối của một máy** — hash pin trong registry là phần máy-độc-lập.
-
 Không khẳng định "không có môi trường" khi chưa kiểm tra path/hash.
 
-## Mục tiêu v2.5
-
-- Rewrite từ đầu trong `compiler-v2.5/` (module mới, song song, an toàn), **port hành vi V1 theo hạng mục**.
-- Tối ưu kiến trúc ngay từ đầu: single-read snapshot, typed contract/IR/diag, boundary sạch.
-- Sau khi hành vi V1 ổn trên v2.5 và corpus/core/edge/false-positive xanh, mới mang mảnh V2 vào dần.
-
-## Cấu trúc đích
+## Cấu trúc đích (`compiler/`)
 
 ```text
-compiler-v2.5/
+compiler/
   cmd/fccompile/
   internal/
-    contract/ dialect/ source/ toolchain/
-    frontend/{lexer,parser,ast}/
-    sema/ ir/ lower/ emit/ assembly/ validate/
-    session/ oracle/
-  testdata/{core,edge,false_positive,corpus_v1,corpus_v2,corpus_v2_recomp}/
+    contract/ dialect/ wire/ source/ toolchain/
+    frontend/{ast,lexer,parser}/
+    sema/ facts/ alloc/ ir/ lower/ emit/ assembly/ validate/
+    parity/ (test-only)  archguard/ (test-only)  testkit/ (test-only)
+    session/
+  FEATURE-MATRIX.json
+  testdata/{core,edge,false_positive,corpus_v1,stock_oracle}/
 ```
+
+Luồng dữ liệu: `Snapshot → AST → sema(Ref + Facts) → alloc freeze → IR → wire .fcg/.fccb → index/row/manifest → validate`.
+Session chỉ orchestrate; cache/incremental/parallel/studiowrap là các row `deferred-seam` ở session (Phase 8+), không vào core.
 
 ## Luật kỹ thuật (bắt buộc)
 
 - **Single-read**: source/toolchain đọc 1 lần, truyền `Snapshot/Generation` immutable; phase sau không đọc đĩa.
-- **Typed > stringly**: không `map[string][]any`, không diagnostics chuỗi/regex parse ngược, không TypeText suy nghĩa. Wire field dùng handle typed (không `set(schema,field string,...)`).
-- **No hardcode vá lỗi**: cấm thêm `if/switch/case` khóa theo tên project/enum/graph/ID để hạ diagnostic. Mọi rule phải có nguồn (GRAMMAR/OB56/mirror/descriptor/stock pin) + fixture.
+- **Một câu hỏi, một chủ sở hữu**: tra tên → sema; cấp ID → alloc; schema → wire; từ vựng/hằng số → dialect;
+  kiểm artifact → validate. Thêm cạnh import phải sửa bảng archguard kèm lý do.
+- **Typed > stringly**: không `map[string][]any`, không diagnostics chuỗi, không so tên type bằng chuỗi ngoài
+  dialect/biên resolve. Carrier là handle typed; mọi fact của carrier (`int`, `BigFloat`, …) nằm trong **một row**
+  ở dialect (port mẫu V1 `carrier.go` D-050), validate pin fail-closed lúc load.
+- **Thứ tự `if` phải giải thích được**: các họ quyết định có thứ tự (cast, call candidates, platform points,
+  decl-kind emit) mã hóa thành ordered rule table `Rule{ID, Why, Source}` trong package chủ;
+  diagnostic mang rule ID; fixture đặt tên theo rule ID. Cấm chen `if` khóa theo tên project/enum/graph/ID để hạ diagnostic.
+- **Hằng số ID-space một nguồn**: `OB56Floor` (100000, vùng stock/editor sở hữu bên dưới) và `MaxStableID` (2^53−1,
+  trần an toàn JS) chỉ khai trong dialect; archguard cấm khai lại ở package khác.
 - **No dual-path/shim**: thay package thì xóa đường cũ trong cùng increment; không "tạm thời" không hạn.
-- **Seam từ đầu**: cache/incremental/parallel/hot-reload không nằm trong core packages (`frontend/sema/ir/lower/emit/assembly/validate`). `session` orchestrate; core thuần.
-- **OB56/GRAMMAR-first**: đọc GRAMMAR/authority trước khi code rule; stock/oracle dùng để pin/confirm, không phải debugger mò mù.
+- **Matrix trước, code sau**: tính năng mới xuất hiện (kể cả từ project thật) → thêm row FEATURE-MATRIX
+  kèm nguồn + fixture dự kiến trước, mới đụng code. Row chỉ `ported` khi fixture tồn tại và xanh (archguard ép).
+- **OB56/GRAMMAR-first**: đọc GRAMMAR/authority trước khi code rule; stock/oracle dùng để pin/confirm.
 
 ## Luật test / evidence
 
-- **Được phép chạy test** (user đã cho phép cho v2.5 bring-up): unit/package/fixture, core/edge/false-positive, corpus v1/v2/v2-recomp, oracle/stock parity, và project-full thật khi cần xác nhận hành vi.
 - Mọi xác nhận phải có **lệnh chạy thật + output**; không báo "xanh" bằng đọc code.
-- Mỗi thay đổi hành vi: fixture/expected + nguồn trước/sát khi implement; không vá theo output mà không có invariant.
-- Khi bế tắc binary/wire không giải thích được: dùng REA/IDA/Ghidra evidence (raw dump ngoài Git), không copy decompile vào production.
+- Mỗi increment: fixture đỏ ở boundary mới → implement → xóa cũ → chạy `go test ./compiler/... -count=1`,
+  `go vet ./compiler/...`, parity liên quan, grep dấu hiệu nợ (dual-path, stringly keys, đọc đĩa trong core,
+  hardcode project-specific, literal ID-space trùng). Regression benchmark >5% phải có lý do bằng văn bản.
+- Parity là định nghĩa của "xong" cho hạng mục ngữ nghĩa: field-diff canonical với stock/V1 corpus,
+  không đếm diagnostic.
+- Comment: WHY/HOW + nguồn ngay tại package doc, exported API và từng rule row. Cấm comment khảo cổ
+  ("bản cũ V3 từng…") — lịch sử nằm trong matrix và git history.
+- Tự do thiết kế nội bộ (table-driven, helper theo domain) được khuyến khích; giữ `gofmt` + `vet` +
+  cổng local một lệnh, vì đó là hạ tầng chống drift rẻ nhất.
+
+## Memory mỗi session
+
+- **Engram** lưu "tại sao": quyết định + lý do + gotcha, `topic_key` gắn row/package
+  (vd `refactor-v1/sema-cast`). Mở đầu session: search topic hôm nay; kết thúc: `mem_save`/`mem_update`.
+  Kiểm tra sức khỏe bằng `mem_current_project`/`mem_doctor` trước khi dựa vào (đã từng degraded).
+- **Codegraph** (khi đã index) cho câu hỏi cấu trúc/quote-hệ trong code *đóng băng* (`archived/*`) —
+  nơi index không stale. **Zvec-grep** cho câu hỏi ngữ nghĩa cắt ngang workspace đang sống;
+  exact lookup dùng grep/rg. Cả hai là chỉ mục dẫn đường, không thay code/fixture làm bằng chứng.
+- Thứ tự thắng khi mâu thuẫn: code + fixture > FEATURE-MATRIX > engram/index.
 
 ## Lệnh chuẩn
 
 ```bash
-go test ./compiler-v2.5/... -count=1
+go test ./compiler/... -count=1
+go vet ./compiler/...
 go run ./tools/cmd/crafttool doctor
+GOWORK=off go build ./...   # trong archived/compiler-v1|v2.5|v3 khi cần build bản đóng băng
 ```
 
 ## Kỷ luật thực thi
 
-- Increment nhỏ, revert được. Mỗi increment: test đỏ/expected -> implement -> xóa cũ -> chạy suite liên quan -> ghi evidence.
+- Increment = thay một package/họ hành vi, nhỏ và revert được. Lệch roadmap thì sửa `docs/ROADMAP.md`
+  (kèm lý do) **trước** khi code lệch.
 - Không tạo git branch mới khi chưa có lệnh tường minh.
-- Trước khi báo xong: chạy suite liên quan, `go vet`, và kiểm tra dấu hiệu nợ (dual-path, stringly keys, đọc file lặp trong core, hardcode project-specific).
+- Trước khi báo xong: chạy cổng ở mục Test, `go vet`, grep nợ, và cập nhật trạng thái row matrix trong cùng commit.

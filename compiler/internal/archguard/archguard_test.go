@@ -1,0 +1,145 @@
+// Package archguard_test holds architecture ratchets for the new
+// compiler: rules that must stay true as packages land, enforced by
+// tests rather than by memory.
+//
+// WHY a test instead of a lint note: V3's drift (session heuristics,
+// duplicated constants) happened one plausible commit at a time.
+// A ratchet that runs in `go test ./compiler/...` turns each such
+// commit red immediately, while the fix is still cheap.
+//
+// This file starts Phase 0 with the FEATURE-MATRIX schema and the
+// numeric-literal rule. The import-DAG table and field ratchet from
+// V3's archguard join as soon as the packages they constrain exist;
+// do not resurrect them here against empty directories.
+package archguard_test
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// compilerRoot is the module root (this package lives in
+// internal/archguard, go test runs with the package dir as cwd).
+func compilerRoot(t *testing.T) string {
+	t.Helper()
+	root, err := filepath.Abs(filepath.Join("..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return root
+}
+
+type matrixRow struct {
+	ID      string `json:"id"`
+	Feature string `json:"feature"`
+	Source  string `json:"source"`
+	Owner   string `json:"owner"`
+	Fixture string `json:"fixture"`
+	Status  string `json:"status"`
+}
+
+type featureMatrix struct {
+	Version int         `json:"version"`
+	Rows    []matrixRow `json:"rows"`
+}
+
+var allowedStatus = map[string]bool{
+	"inventoried":       true, // behavior identified, fixture not yet written
+	"in-progress":       true, // port underway this phase
+	"ported":            true, // fixture exists and passes (bijection enforced)
+	"deferred-seam":     true, // V1 feature living at the session seam, built at cutover+
+	"intentional-delta": true, // GRAMMAR/OB56 deliberately differs from V1; reason in Source
+}
+
+// TestFeatureMatrixSchema pins the single source of truth about what
+// the compiler must contain. Every row needs a source anchor and a
+// planned fixture; a row flips to "ported" only when its fixture
+// file exists. A feature added without a row — or a fixture without
+// a row — is how V2.5/V3 silently grew scope; both are red here.
+func TestFeatureMatrixSchema(t *testing.T) {
+	root := compilerRoot(t)
+	data, err := os.ReadFile(filepath.Join(root, "FEATURE-MATRIX.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m featureMatrix
+	if err := json.Unmarshal(data, &m); err != nil {
+		t.Fatalf("FEATURE-MATRIX.json is not valid JSON: %v", err)
+	}
+	if m.Version != 1 {
+		t.Fatalf("matrix version = %d, want 1", m.Version)
+	}
+	if len(m.Rows) < 30 {
+		t.Fatalf("matrix rows = %d, want >= 30 (seed from V1/V3 audit)", len(m.Rows))
+	}
+	seen := map[string]bool{}
+	for _, r := range m.Rows {
+		if r.ID == "" || r.Feature == "" || r.Source == "" || r.Owner == "" || r.Fixture == "" || r.Status == "" {
+			t.Errorf("row %+v has an empty required field", r)
+			continue
+		}
+		if seen[r.ID] {
+			t.Errorf("duplicate matrix row id %q", r.ID)
+		}
+		seen[r.ID] = true
+		if !allowedStatus[r.Status] {
+			t.Errorf("row %s: status %q not allowed", r.ID, r.Status)
+		}
+		if !strings.HasPrefix(r.Owner, "internal/") {
+			t.Errorf("row %s: owner %q must be an internal/ package path", r.ID, r.Owner)
+		}
+		if filepath.IsAbs(r.Fixture) || strings.HasPrefix(r.Fixture, "/") {
+			t.Errorf("row %s: fixture %q must be a module-relative path", r.ID, r.Fixture)
+		}
+		if !(strings.HasPrefix(r.Fixture, "testdata/") || strings.HasPrefix(r.Fixture, "internal/")) {
+			t.Errorf("row %s: fixture %q must live under testdata/ or internal/", r.ID, r.Fixture)
+		}
+		if r.Status == "ported" {
+			if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(r.Fixture))); err != nil {
+				t.Errorf("row %s: status ported but fixture %q missing: %v", r.ID, r.Fixture, err)
+			}
+		}
+	}
+}
+
+// TestNoDuplicatedIDSpaceLiterals enforces the single numeric source
+// for the ID space: the OB56 floor (100000) and the JS-safe ceiling
+// (2^53-1) are defined once in internal/dialect; any other package
+// redeclaring them is a copy waiting to drift (V3 assembly/deps.go
+// redeclared projectIDFloor = 100000). This test itself and the
+// dialect package are the only places the literals may appear.
+func TestNoDuplicatedIDSpaceLiterals(t *testing.T) {
+	root := compilerRoot(t)
+	banned := []string{"100000", "1<<53", "1 << 53"}
+	err := filepath.Walk(filepath.Join(root, "internal"), func(path string, info os.FileInfo, err error) error {
+		if err != nil {
+			return err
+		}
+		if info.IsDir() {
+			name := info.Name()
+			if name == "dialect" || name == "archguard" {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(path, ".go") {
+			return nil
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		for _, lit := range banned {
+			if strings.Contains(string(data), lit) {
+				t.Errorf("%s redeclares ID-space literal %q; read it from internal/dialect", path, lit)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
