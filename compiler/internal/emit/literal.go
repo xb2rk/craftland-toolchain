@@ -103,6 +103,11 @@ func (b *builder) zeroValue(t ir.TypeRef) *wire.Msg {
 		return wire.VarValueVector3(0, 0, 0)
 	case dialect.ZeroQuaternion:
 		return wire.VarValueQuaternion([]float64{0, 0, 0, 0})
+	case dialect.ZeroBigFloat:
+		if v, ok := wire.VarValueBigFloat("0"); ok {
+			return v
+		}
+		return wire.NewMsg(wire.MsgVarValue)
 	default:
 		if row.ZeroLiteral != "" {
 			return b.encodeLiteral(&ir.LiteralPayload{Kind: literalKindOf(row.PrimitiveLiteral), Text: row.ZeroLiteral}, t, contract.Span{})

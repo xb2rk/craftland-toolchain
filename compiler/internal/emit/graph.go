@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/ir"
 	"craftland/compiler/internal/wire"
@@ -214,26 +215,13 @@ func (b *builder) emitEventRule(path string, g *ir.Graph, fields map[string]stri
 // (project events arrive with allocated IDs on the listener).
 func (b *builder) eventIDFor(name string) (uint64, bool) {
 	if b.deps.Mirror != nil {
-		for _, file := range sortedKeys(b.deps.Mirror.EventsByFile) {
+		for _, file := range contract.SortedKeys(b.deps.Mirror.EventsByFile) {
 			if id, ok := b.deps.Mirror.EventsByFile[file][name]; ok && id != 0 {
 				return uint64(id), true
 			}
 		}
 	}
 	return 0, false
-}
-
-func sortedKeys(m map[string]map[string]int64) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	for i := 1; i < len(keys); i++ {
-		for j := i; j > 0 && keys[j] < keys[j-1]; j-- {
-			keys[j], keys[j-1] = keys[j-1], keys[j]
-		}
-	}
-	return keys
 }
 
 // registerAnon assigns the next funcpoint slot in a static

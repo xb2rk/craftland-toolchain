@@ -298,10 +298,6 @@ func callerMsg(pos, name string, op uint64, params, subs []*wire.Msg) *wire.Msg 
 
 // stmtCaller builds a statement-position caller (params are
 // operands, subs the body).
-func stmtCaller(pos, name string, op uint64, params, subs []*wire.Msg) *wire.Msg {
-	return callerMsg(pos, name, op, params, subs)
-}
-
 // listVal wraps items as a VarValue list (IsList + repeated
 // ListValue), the shape call arguments and arm bodies use.
 func listVal(items []*wire.Msg) *wire.Msg {

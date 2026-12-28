@@ -82,6 +82,9 @@ const (
 	ZeroVector2
 	ZeroVector3
 	ZeroQuaternion
+	// ZeroBigFloat is the BigFloatValue wire form (zero
+	// mantissa/exponent, both fields omitted on the wire).
+	ZeroBigFloat
 )
 
 // EnumStorageKind is how an enum's member values are stored for

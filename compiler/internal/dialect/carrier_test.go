@@ -145,7 +145,7 @@ func TestCarrierFacts(t *testing.T) {
 		dialect.BuiltinBigFloat: {
 			Type: dialect.BuiltinBigFloat, Name: "BigFloat", Scalar: dialect.ScalarFloat,
 			Pin: 69, HasPin: true, Required: false,
-			ZeroLiteral: "", ZeroKind: dialect.ZeroNone,
+			ZeroLiteral: "", ZeroKind: dialect.ZeroBigFloat,
 			Numeric:          true,
 			PrimitiveLiteral: dialect.LiteralNone, EnumLiteral: dialect.LiteralNone,
 			EnumStorage: dialect.EnumStorageNone,

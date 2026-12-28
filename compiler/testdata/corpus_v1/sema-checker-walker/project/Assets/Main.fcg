@@ -48,6 +48,10 @@ graph Main {
     return SumPair({Low = 3, High = 4}) + viaEntity
   }
 
+  func CtxOutVar() int {
+    return SumPair({Low = WithOut(out var shared), High = shared})
+  }
+
   func EnumThreePart() string {
     var m Mood = Types.Mood.Calm
     return Label

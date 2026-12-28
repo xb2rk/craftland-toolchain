@@ -67,12 +67,18 @@ func (c *checker) checkCallNode(node ast.Node, callee ast.Expr, args []ast.Expr,
 	}
 	c.platformDiag(winner.Platform, PointCall, calleeName(callee), node.Span())
 	// Contextual literal args take their type from the
-	// winning parameter (bare braces, unnamed tuples).
+	// winning parameter (bare braces, unnamed tuples). Args
+	// already checked against this exact type in the agreed-
+	// param pre-pass are not re-checked (re-checking would
+	// re-run side-effecting subexpressions like out-var calls).
 	for i, a := range args {
 		if i >= len(winner.Params) || winner.Params[i].Out {
 			continue
 		}
 		if isContextualLiteral(a) {
+			if r, ok := c.res.ByNode[a]; ok && r.HasType && SameType(r.Type, winner.Params[i].Type) {
+				continue
+			}
 			c.checkExprExpected(a, winner.Params[i].Type)
 		}
 	}

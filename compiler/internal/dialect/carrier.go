@@ -187,7 +187,7 @@ var carrierTable = []Carrier{
 	},
 	{
 		Type: BuiltinBigFloat, Name: "BigFloat", Scalar: ScalarFloat,
-		Pin: 69, HasPin: true,
+		Pin: 69, HasPin: true, ZeroKind: ZeroBigFloat,
 		Numeric: true,
 	},
 	{

@@ -59,6 +59,26 @@ func (b *builder) emitAssignOp(fc *fnCtx, span contract.Span, target *ir.Expr, o
 	}
 }
 
+// setterRHS computes the setter mode and right-hand value for
+// a local/field assignment, including the string += concat
+// rewrite (mode resets to 0). ok=false after a diagnostic.
+func (b *builder) setterRHS(fc *fnCtx, span contract.Span, target *ir.Expr, op ir.AssignOp, value *ir.Expr, compound bool) (*wire.Msg, int64, bool) {
+	mode, allowed := assignmentMode(target.Type, op)
+	if !allowed {
+		b.unsupported(span, "assign compound %s on %s (setter mode not allowed)", assignOpToken(op), typeNameOf(target.Type))
+		return nil, 0, false
+	}
+	rhs := b.emitValueExpr(fc, value)
+	if compound && op == ir.AssignOpAdd && target.Type.IsString() {
+		concat := b.stringConcatValue(span, b.emitValueExpr(fc, target), rhs)
+		if concat == nil {
+			return nil, 0, false
+		}
+		rhs, mode = concat, 0
+	}
+	return rhs, mode, true
+}
+
 func (b *builder) emitIdentAssign(fc *fnCtx, span contract.Span, target *ir.Expr, op ir.AssignOp, value *ir.Expr, compound bool) []*wire.Msg {
 	p := target.Payload.(*ir.IdentPayload)
 	name := p.Name
@@ -67,36 +87,18 @@ func (b *builder) emitIdentAssign(fc *fnCtx, span contract.Span, target *ir.Expr
 		isField = true
 	}
 	if p.LocalSlot >= 0 && !isField {
-		mode, allowed := assignmentMode(target.Type, op)
-		if !allowed {
-			b.unsupported(span, "assign compound %s on %s %s (setter mode not allowed)", assignOpToken(op), typeNameOf(target.Type), name)
+		rhs, mode, ok := b.setterRHS(fc, span, target, op, value, compound)
+		if !ok {
 			return nil
-		}
-		rhs := b.emitValueExpr(fc, value)
-		if compound && op == ir.AssignOpAdd && target.Type.IsString() {
-			concat := b.stringConcatValue(span, b.emitValueExpr(fc, target), rhs)
-			if concat == nil {
-				return nil
-			}
-			rhs, mode = concat, 0
 		}
 		declPos, _ := fc.lookupDecl(name)
 		return one(b.statementCallerByOp(span, dialect.OpSetLocalVarByIndex,
 			[]*wire.Msg{wire.VarValueInt(int64(p.LocalSlot)), rhs, wire.VarValueInt(mode), wire.VarValueString(declPos)}, nil))
 	}
 	if fpos, ok := fc.fields[name]; ok {
-		mode, allowed := assignmentMode(target.Type, op)
-		if !allowed {
-			b.unsupported(span, "assign compound %s on field %s (setter mode not allowed)", assignOpToken(op), name)
+		rhs, mode, ok2 := b.setterRHS(fc, span, target, op, value, compound)
+		if !ok2 {
 			return nil
-		}
-		rhs := b.emitValueExpr(fc, value)
-		if compound && op == ir.AssignOpAdd && target.Type.IsString() {
-			concat := b.stringConcatValue(span, b.emitValueExpr(fc, target), rhs)
-			if concat == nil {
-				return nil
-			}
-			rhs, mode = concat, 0
 		}
 		return one(b.statementCallerByOp(span, dialect.OpSetSelfGraphProperty,
 			[]*wire.Msg{wire.VarValueString(fpos), rhs, wire.VarValueInt(mode)}, nil))
@@ -323,6 +325,13 @@ func (b *builder) emitIndexCompound(fc *fnCtx, span contract.Span, target *ir.Ex
 	if !ok {
 		if sym, ok2 := b.symbolOf(p.Object.Type); ok2 && sym.Kind == sema.KindTuple {
 			fam = sema.FamilyList
+		} else if p.Object.Type.HasSymbol {
+			if _, isTuple := b.tupleFields[p.Object.Type.SymbolID]; isTuple {
+				fam = sema.FamilyList
+			} else {
+				b.unsupported(span, "assign compound index on non-collection")
+				return nil
+			}
 		} else {
 			b.unsupported(span, "assign compound index on non-collection")
 			return nil
