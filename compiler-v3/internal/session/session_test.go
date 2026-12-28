@@ -227,7 +227,14 @@ func TestWriteBundle_DoesNotDeleteFixedOldSibling(t *testing.T) {
 	parent := t.TempDir()
 	outDir := filepath.Join(parent, "out")
 	oldFixed := outDir + ".old"
-	if err := os.MkdirAll(oldFixed, 0o755); err != nil {
+	if err := os.Mkdir(outDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	stale := filepath.Join(outDir, "stale.txt")
+	if err := os.WriteFile(stale, []byte("previous output"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(oldFixed, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	sentinel := filepath.Join(oldFixed, "keep.txt")
@@ -236,6 +243,12 @@ func TestWriteBundle_DoesNotDeleteFixedOldSibling(t *testing.T) {
 	}
 	if err := WriteBundle(outDir, assembly.Bundle{Files: map[string][]byte{"a": []byte("1")}}); err != nil {
 		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(filepath.Join(outDir, "a")); err != nil || string(got) != "1" {
+		t.Fatalf("new output = %q, err = %v", got, err)
+	}
+	if _, err := os.Stat(stale); !os.IsNotExist(err) {
+		t.Fatalf("previous output should be replaced, stat error = %v", err)
 	}
 	got, err := os.ReadFile(sentinel)
 	if err != nil {
