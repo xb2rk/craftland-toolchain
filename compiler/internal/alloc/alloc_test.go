@@ -220,6 +220,45 @@ func TestAllocateOrdered(t *testing.T) {
 	}
 }
 
+// Translated from V1 TestStableSymbolIDsIndependentOfFileOrder
+// AndAdditions (stable_ids_test.go): appending unrelated symbols
+// at the end of the canonical order must not change existing
+// IDs, and derived interning is independent of named allocation.
+func TestAllocateOrderedIndependentOfAdditions(t *testing.T) {
+	base := []BulkItem{
+		{SpaceType, "project/A.fcc/component/Widget"},
+		{SpaceType, "project/A.fcc/enum/Mode"},
+		{SpaceEvent, "project/A.fcc/event/Ping"},
+		{SpaceProp, "project/A.fcc/component/Widget.Value"},
+	}
+	extra := append(append([]BulkItem(nil), base...),
+		BulkItem{SpaceType, "project/Z.fcc/type/Added"},
+		BulkItem{SpaceProp, "project/Z.fcc/component/Other.X"},
+	)
+	a := New(100017, nil)
+	idsA := a.AllocateOrdered(base)
+	c := New(100017, nil)
+	idsC := c.AllocateOrdered(extra)
+	for i := range base {
+		if idsA[i] == 0 || idsC[i] != idsA[i] {
+			t.Fatalf("item %d changed after additions: %d vs %d", i, idsA[i], idsC[i])
+		}
+	}
+	if idsC[len(base)] == 0 || idsC[len(extra)-1] == 0 {
+		t.Fatalf("added symbols not allocated: %v", idsC)
+	}
+	// Derived interning does not depend on unrelated named ids.
+	intRow, _ := dialect.CarrierByName("int")
+	intPin := intRow.Pin
+	da := New(100017, nil)
+	da.AllocateOrdered(base)
+	dc := New(100017, nil)
+	dc.AllocateOrdered(extra)
+	if got, want := dc.InternType("List<int>", "list", []uint64{intPin}), da.InternType("List<int>", "list", []uint64{intPin}); got != want || got == 0 {
+		t.Fatalf("derived id changed after additions: %d vs %d", got, want)
+	}
+}
+
 func TestReserveAfterConstruction(t *testing.T) {
 	a := New(uint64(dialect.IDFloor), nil)
 	a.Reserve(1234567)

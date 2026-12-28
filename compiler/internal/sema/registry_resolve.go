@@ -71,6 +71,14 @@ func (r *Registry) Entries(kind Kind, name string) []Entry {
 	return out
 }
 
+// Symbols returns every indexed symbol (top-level and member)
+// in index order. The slice is a copy; symbols are values.
+func (r *Registry) Symbols() []Symbol {
+	out := make([]Symbol, len(r.symbols))
+	copy(out, r.symbols)
+	return out
+}
+
 // MembersOf returns the direct member symbols of owner in
 // source order (graph fields/functions/listeners, tuple and
 // component fields, declare-graph members).

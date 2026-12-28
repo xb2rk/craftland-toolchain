@@ -455,6 +455,10 @@ var internalImportAllowlist = map[string][]string{
 	// bulk allocation; dialect joined at type-assign for
 	// carrier pins/handles (single source in dialect).
 	"sema": {"frontend/ast", "contract", "alloc", "dialect"},
+	// parity is test-only (doc.go carries no imports); its
+	// _test.go files may import widely and are exempt by design
+	// (archguard scans non-test files only).
+	"parity": {},
 }
 
 // TestImportDAGAllowlist enforces internalImportAllowlist by
