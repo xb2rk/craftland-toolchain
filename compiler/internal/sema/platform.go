@@ -4,11 +4,16 @@ import "craftland/compiler/internal/frontend/ast"
 
 // Platform enforcement ports V1 bind/graph.go checkPlatform
 // (audit 15.34) as one gate used at every check point the
-// checker families reach: calls, listener binding, builtin
-// property access, and replication. Diagnostics keep V1's
-// context-named codes verbatim. Enforcement itself is armed
-// by the editor contract (EditorContract.EnforcePlatform in
-// toolchain); session constructs the gate per graph context.
+// checker families reach: calls, listener binding, and
+// property access (project, editor, and builtin properties —
+// V1's bindProperty/bindEditorProperty/bindBuiltinProperty
+// sites, all in the property-read path for reads and writes
+// alike; there is no distinct replication point in V1, its
+// replication.go checkPlatform sites are those property
+// binds). Diagnostics keep V1's context-named codes
+// verbatim. Enforcement itself is armed by the editor
+// contract (EditorContract.EnforcePlatform in toolchain);
+// session constructs the gate per graph context.
 
 // Platform classifies a declaration's platform restriction.
 type Platform uint8
@@ -64,12 +69,11 @@ const (
 	PointCall         PlatformPoint = "call"
 	PointListener     PlatformPoint = "listener"
 	PointPropertyRead PlatformPoint = "property_read"
-	PointReplication  PlatformPoint = "replication"
 )
 
 func (p PlatformPoint) String() string {
 	switch p {
-	case PointCall, PointListener, PointPropertyRead, PointReplication:
+	case PointCall, PointListener, PointPropertyRead:
 		return string(p)
 	}
 	return "unknown"

@@ -1,10 +1,14 @@
 package sema_test
 
 import (
+	"strings"
 	"testing"
 
+	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/frontend/ast"
+	"craftland/compiler/internal/frontend/parser"
 	"craftland/compiler/internal/sema"
+	"craftland/compiler/internal/source"
 )
 
 // sema-platform red tests. Semantics: V1 bind/graph.go
@@ -40,8 +44,7 @@ func TestPlatformFromDecorators(t *testing.T) {
 
 func TestPlatformGateMatrix(t *testing.T) {
 	points := []sema.PlatformPoint{
-		sema.PointCall, sema.PointListener,
-		sema.PointPropertyRead, sema.PointReplication,
+		sema.PointCall, sema.PointListener, sema.PointPropertyRead,
 	}
 	for _, point := range points {
 		serverGate := sema.PlatformGate{Context: sema.PlatformServer, Enforce: true}
@@ -77,9 +80,64 @@ func TestPlatformGateMatrix(t *testing.T) {
 	}
 	if sema.PointCall.String() != "call" || sema.PointListener.String() != "listener" ||
 		sema.PointPropertyRead.String() != "property_read" ||
-		sema.PointReplication.String() != "replication" ||
+		sema.PlatformPoint("replication").String() != "unknown" ||
 		sema.PlatformPoint("bogus").String() != "unknown" {
 		t.Errorf("point spellings drifted")
+	}
+}
+
+// TestCheckerPropertyPlatformFieldLevel pins Phase 7 stock
+// probes: a [platform_client] FIELD rejects from a server
+// graph (Error_CallNonServerMetaWithServer), while a
+// [platform_client] COMPONENT decorator alone does not
+// restrict its plain fields (probe accepted). Property
+// platform comes from the field declaration (V1
+// syntax/indexbuild declarationPlatform on the field node),
+// never the component decorator.
+func TestCheckerPropertyPlatformFieldLevel(t *testing.T) {
+	hdr := `
+component CompA {
+  [platform_client]
+  Hp int
+  Mp int
+}
+[platform_client]
+component CompB {
+  Hp int
+}
+`
+	src := `
+import "./Comp.fcc" as Comp
+
+static graph G {
+  func Run(a entity<CompA>, b entity<CompB>) int {
+    var x int = a<CompA>.Hp
+    var y int = a<CompA>.Mp
+    var z int = b<CompB>.Hp
+    return x + y + z
+  }
+}
+`
+	bag := &contract.Bag{}
+	hf := parser.ParseFile(source.File{ID: 1, Path: "Assets/Comp.fcc", Bytes: []byte(hdr)}, bag)
+	gf := parser.ParseFile(source.File{ID: 2, Path: "Assets/G.fcg", Bytes: []byte(src)}, bag)
+	if hf == nil || gf == nil || bag.HasErrors() {
+		t.Fatalf("parse: %v", bag.Items())
+	}
+	files := []*ast.File{hf, gf}
+	reg := sema.Build(files, nil, nil)
+	gate := sema.PlatformGate{Context: sema.PlatformServer, Enforce: true}
+	res := sema.CheckProgram(reg, files, nil, gate)
+	wantLine := strings.Count(src[:strings.Index(src, "a<CompA>.Hp")], "\n") + 1
+	var platformDiags []contract.Diagnostic
+	for _, d := range res.Diags.Items() {
+		if d.Rule == sema.RuleSemaPlatform {
+			platformDiags = append(platformDiags, d)
+		}
+	}
+	if len(platformDiags) != 1 || !strings.Contains(platformDiags[0].Message, "Error_CallNonServerMetaWithServer") ||
+		platformDiags[0].Span.StartLine != wantLine {
+		t.Fatalf("platform diags = %v, want exactly the client-field rejection at line %d; all=%v", platformDiags, wantLine, res.Diags.Items())
 	}
 }
 

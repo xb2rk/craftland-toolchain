@@ -226,13 +226,31 @@ func (c *checker) ruleMemberThreePart(v *ast.MemberExpr) (TypeHandle, bool) {
 		if _, ok2 := c.fieldOf(target, v.Name); ok2 {
 			c.record(inner, Resolved{Ref: NewTypeNameRef(target, inner.NameSpan), HasRef: true, Type: h, HasType: true})
 			c.record(head, Resolved{Type: h, HasType: true})
-			c.platformDiag(c.declPlatform(target), PointPropertyRead, v.Name, v.NameSpan)
+			c.platformDiag(c.fieldPlatform(target, v.Name), PointPropertyRead, v.Name, v.NameSpan)
 			t := ScalarType(dialect.BuiltinProperty)
 			c.record(v, Resolved{Ref: NewPropertyRef(target, v.Name, true), HasRef: true, Type: t, HasType: true})
 			return t, true
 		}
 	}
 	return TypeHandle{}, false
+}
+
+// fieldPlatform derives a property's platform from the
+// FIELD declaration's decorators (V1 indexbuild
+// declarationPlatform on the field node; Phase 7 stock
+// probes: field decorator rejects cross-platform, component
+// decorator alone does not restrict plain fields).
+func (c *checker) fieldPlatform(owner SymbolID, name string) Platform {
+	for _, m := range c.reg.MembersOf(owner) {
+		if m.ID.Kind != KindField || m.ID.Name != name {
+			continue
+		}
+		if fd, ok := m.Decl.(*ast.FieldDecl); ok {
+			return PlatformFromDecorators(fd.Decorators)
+		}
+		return PlatformAny
+	}
+	return PlatformAny
 }
 
 func (c *checker) declPlatform(id SymbolID) Platform {
@@ -305,7 +323,7 @@ func (c *checker) ruleMemberTypeHead(v *ast.MemberExpr) (TypeHandle, bool) {
 	case KindComponent:
 		if _, ok2 := c.fieldOf(target, v.Name); ok2 {
 			c.recordRefType(id, h)
-			c.platformDiag(c.declPlatform(target), PointPropertyRead, v.Name, v.NameSpan)
+			c.platformDiag(c.fieldPlatform(target, v.Name), PointPropertyRead, v.Name, v.NameSpan)
 			t := ScalarType(dialect.BuiltinProperty)
 			c.record(v, Resolved{Ref: NewPropertyRef(target, v.Name, true), HasRef: true, Type: t, HasType: true})
 			return t, true
@@ -358,7 +376,7 @@ func (c *checker) memberOfNamed(v *ast.MemberExpr, target SymbolID, receiver ast
 	switch target.Kind {
 	case KindComponent:
 		if ft, ok := c.fieldOf(target, v.Name); ok {
-			c.platformDiag(c.declPlatform(target), PointPropertyRead, v.Name, v.NameSpan)
+			c.platformDiag(c.fieldPlatform(target, v.Name), PointPropertyRead, v.Name, v.NameSpan)
 			c.record(v, Resolved{Ref: NewPropertyRef(target, v.Name, false), HasRef: true, Type: ft, HasType: true})
 			return ft, true
 		}
