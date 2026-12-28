@@ -164,11 +164,21 @@ fixture sai; harness một lệnh local (`go test ./compiler/... -count=1`); sto
 - Mutation/reject parity vs stock.
 - **Cổng:** validator reject đúng tập fixture sai; harness chạy được một lệnh local.
 
-## Phase 7 — Hoàn thiện matrix
+## Phase 7 — Hoàn thiện matrix — **DONE (2026-12-29)**
 
-- Quét toàn bộ row `inventoried` còn lại (tuple/platform matrix đủ cặp, derived/generic edge cases);
-  mọi row core chuyển `ported` hoặc `intentional-delta` có lý do GRAMMAR.
-- **Cổng:** FEATURE-MATRIX không còn `inventoried` ngoài các row deferred-seam.
+- Cổng hình thức đã đạt từ Phase 6 (0 `inventoried`); Phase 7 audit dual-oracle từng họ
+  (GRAMMAR > stock probe tươi > V1 test inventory) và chốt gap bằng fixture đỏ trước khi sửa.
+- Đã land: `6894d48` entity — bare `entity` resolve trong `ResolveType` + `DerivedTypeID` pin 240
+  (stock probe: param bare mang type ID 240; `entity<Comp> -> bare` chấp nhận, chiều ngược bác;
+  nil vào entity/collection được chấp nhận), alias 2-hop + cycle fail-closed (trước: stack overflow);
+  `b494e70` platform — property platform theo FIELD decorator (stock probe hai chiều), bỏ
+  `PointReplication` chết; `379c2ee` validate — mutation mới cho force-export, VarDef lồng,
+  generic/alias, external graph link (coverage 55.6% → 76.3%).
+- `ob56-deltas` giữ `intentional-delta`: shape switch của stock (`$switch` + multi-Compare) cần
+  fixture field-level trên output stock đã harvest vào `testdata/stock_oracle` mới land được.
+- **Cổng:** `go test ./compiler/... -count=1` 17 package ok, vet/gofmt sạch; census không
+  regression so Phase 6 — PVZ 9190 → 8742 diag, fish-it 21309 → 19719 diag (giảm nhờ bare entity
+  resolve). Matrix giữ nguyên 35 ported / 1 intentional-delta / 6 deferred-seam / 0 inventoried.
 
 ## Phase 8 — Cutover
 
