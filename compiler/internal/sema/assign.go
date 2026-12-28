@@ -423,29 +423,10 @@ func (r *Registry) entityViewAssignable(want, actual TypeHandle) bool {
 	return extends(actualArg)
 }
 
-// componentBases resolves the [combine …] bases of every
-// registered part of one component (every origin: stock
-// identity is by component name across tiers, V1
-// BS.ComponentBases), each from its declaring module.
+// componentBases delegates to the single component-index owner
+// (components.go). Kept as a SymbolID-keyed convenience.
 func (r *Registry) componentBases(target SymbolID) []TypeHandle {
-	var out []TypeHandle
-	for _, e := range r.componentEntries(target.Name) {
-		d, ok := r.declOf(e.ID).(*ast.ComponentDecl)
-		if !ok {
-			continue
-		}
-		for _, dec := range d.Decorators {
-			if dec.Kind != ast.DecoratorCombine {
-				continue
-			}
-			for _, bt := range dec.Types {
-				if h, ok := r.ResolveType(moduleOf(e.ID), bt); ok {
-					out = append(out, h)
-				}
-			}
-		}
-	}
-	return out
+	return r.ComponentBases(target.Name)
 }
 
 // isBareEntity reports the empty entity generic handle.

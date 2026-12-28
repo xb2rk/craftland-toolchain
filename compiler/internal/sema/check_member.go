@@ -236,21 +236,11 @@ func (c *checker) ruleMemberThreePart(v *ast.MemberExpr) (TypeHandle, bool) {
 }
 
 // fieldPlatform derives a property's platform from the
-// FIELD declaration's decorators (V1 indexbuild
-// declarationPlatform on the field node; Phase 7 stock
-// probes: field decorator rejects cross-platform, component
-// decorator alone does not restrict plain fields).
+// declaring FIELD decorator. Component lookup unions across
+// same-named cross-origin parts (Pattern A single owner in
+// Registry.FieldPlatform).
 func (c *checker) fieldPlatform(owner SymbolID, name string) Platform {
-	for _, m := range c.reg.MembersOf(owner) {
-		if m.ID.Kind != KindField || m.ID.Name != name {
-			continue
-		}
-		if fd, ok := m.Decl.(*ast.FieldDecl); ok {
-			return PlatformFromDecorators(fd.Decorators)
-		}
-		return PlatformAny
-	}
-	return PlatformAny
+	return c.reg.FieldPlatform(owner, name)
 }
 
 func (c *checker) declPlatform(id SymbolID) Platform {
@@ -267,41 +257,15 @@ func (c *checker) declPlatform(id SymbolID) Platform {
 	return PlatformAny
 }
 
-// fieldOf returns the declared type of a member field.
-// Same-named components in other tiers are the same stock
-// component (editor partials add fields to builtin mains):
-// when the owner tier lacks the field, sibling entries of
-// the same name in other origins answer.
+// fieldOf returns the declared type of a member field. Component
+// lookup unions across same-named cross-origin parts (Pattern A
+// single owner in Registry.FieldDecl).
 func (c *checker) fieldOf(owner SymbolID, name string) (TypeHandle, bool) {
-	if h, ok := c.fieldOfIn(owner, name); ok {
-		return h, true
+	declOwner, fd, ok := c.reg.FieldDecl(owner, name)
+	if !ok {
+		return TypeHandle{}, false
 	}
-	if owner.Kind == KindComponent {
-		for _, e := range c.reg.componentEntries(owner.Name) {
-			if moduleOf(e.ID).Origin == owner.Origin {
-				continue
-			}
-			if h, ok := c.fieldOfIn(e.ID, name); ok {
-				return h, true
-			}
-		}
-	}
-	return TypeHandle{}, false
-}
-
-func (c *checker) fieldOfIn(owner SymbolID, name string) (TypeHandle, bool) {
-	for _, m := range c.reg.MembersOf(owner) {
-		if m.ID.Kind != KindField || m.ID.Name != name {
-			continue
-		}
-		fd, ok := m.Decl.(*ast.FieldDecl)
-		if !ok || fd.Type == nil {
-			return TypeHandle{}, false
-		}
-		h, ok2 := c.reg.ResolveType(moduleOf(owner), *fd.Type)
-		return h, ok2
-	}
-	return TypeHandle{}, false
+	return c.reg.ResolveType(moduleOf(declOwner), *fd.Type)
 }
 
 func (c *checker) ruleMemberTypeHead(v *ast.MemberExpr) (TypeHandle, bool) {

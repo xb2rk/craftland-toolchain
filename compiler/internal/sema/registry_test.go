@@ -742,6 +742,68 @@ graph G {
 	}
 }
 
+// TestComponentIndexSingleSource pins Pattern A: component
+// field/platform/base lookup unions across same-named cross-origin
+// parts through one Registry owner (no checker-side union).
+func TestComponentIndexSingleSource(t *testing.T) {
+	bag := &contract.Bag{}
+	parse := func(id int, path, src string) *ast.File {
+		f := parser.ParseFile(source.File{ID: contract.FileID(id), Path: path, Bytes: []byte(src)}, bag)
+		if f == nil {
+			t.Fatalf("parse %s failed", path)
+		}
+		return f
+	}
+	builtin := parse(1, "Lib.fcc", `
+[combine Base]
+component Player {
+    [platform_server]
+    HP int
+}
+component Base {}
+`)
+	editor := parse(2, "EditorGenLib.fcc", `
+partial component Player {
+    Name string
+}
+`)
+	if bag.HasErrors() {
+		t.Fatalf("parse: %v", bag.Items())
+	}
+	reg := sema.Build(nil, []*ast.File{builtin}, []*ast.File{editor})
+	entries := reg.Entries(sema.KindComponent, "Player")
+	if len(entries) != 2 {
+		t.Fatalf("expected 2 Player parts, got %d", len(entries))
+	}
+	editorOwner := entries[0].Symbol.ID
+	builtinOwner := entries[0].Symbol.ID
+	for _, e := range entries {
+		if e.Symbol.ID.Origin == sema.OriginEditor {
+			editorOwner = e.Symbol.ID
+		}
+		if e.Symbol.ID.Origin == sema.OriginBuiltin {
+			builtinOwner = e.Symbol.ID
+		}
+	}
+	declOwner, fd, ok := reg.FieldDecl(editorOwner, "HP")
+	if !ok || fd == nil {
+		t.Fatalf("FieldDecl must find builtin HP from editor owner")
+	}
+	if declOwner.Origin != sema.OriginBuiltin {
+		t.Fatalf("HP declaring owner origin = %v, want builtin", declOwner.Origin)
+	}
+	if p := reg.FieldPlatform(editorOwner, "HP"); p != sema.PlatformServer {
+		t.Fatalf("FieldPlatform(HP) = %v, want server", p)
+	}
+	if _, _, ok := reg.FieldDecl(builtinOwner, "Name"); !ok {
+		t.Fatalf("FieldDecl must find editor Name from builtin owner")
+	}
+	bases := reg.ComponentBases("Player")
+	if len(bases) != 1 {
+		t.Fatalf("ComponentBases(Player) = %d, want 1", len(bases))
+	}
+}
+
 // TestPhase8ClusterBatch pins four census-rooted behaviors:
 // event listeners are async contexts (V1 bindFunctionBody
 // listener async=true: wait + plain async calls bind), a
