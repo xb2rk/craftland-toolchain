@@ -123,15 +123,23 @@ rule table, Ref envelope+sealed payload) nằm ở `AGENTS.md`; trạng thái t�
   literal đi qua carrier row ở dialect, hết switch theo tên chuỗi.
 - **Cổng:** field-level fixture so với V1 corpus (opcode/operand/return carriers), bench emit so baseline Phase 1.
 
-## Phase 5 — Assembly + facts/index + bundle
+## Phase 5 — Assembly + facts/index + bundle — **DONE (2026-12-29)**
 
 - Emit assembly theo **decl-kind table** với golden field-test từng loại (event args, component
   bases/defaults/readonly, tuple decl, alias tree, enum carrier decode, type/funcpoint) — P0-B làm đúng ngay đầu.
 - `facts` + dependency index từ assembly đã emit + graphRow role-aware + owner validation — P0-A/C;
-  session không bao giờ chứa heuristic quét ID/stem.
-- Canonical path/ID một hàm duy nhất (đúng quy tắc `Assets/` của V1); bundle-write port bản atomic của V3.
-- **Cổng:** false-positive suite (int literal không sinh dep event/component; cùng tên khác module không lẫn),
-  manifest end-to-end cho case-3 (event decl trong .fcc + listener).
+  session không bao giờ chứa heuristic quét ID/stem. Facts lấy từ IR Ref sau freeze (approach A, chốt cùng user):
+  property/event/enum + component view; recorder element-enum merge program-wide (drift đã ghi matrix).
+  `OutputBuffer` được checker tiêu thụ làm header-deferral (commitOutputs timing), không retire.
+- Canonical path/ID một hàm duy nhất trong `internal/assembly` (đúng quy tắc `Assets/` của V1);
+  emit chỉ ủy quyền qua Deps seams, hết công thức tạm. Wire ID-space table về đúng chủ ở `wire/schema.go`.
+- Bundle: `Materialize` (duplicate/fail-closed guards) + `WriteBundle` atomic transplant từ V3 session;
+  `BindAssemblyGenerics` port validation của V1 `tuple.go` dạng thuần (drift BindKey đã ghi).
+- **Cổng:** false-positive suite (int literal/opcode/no-role int64 không sinh dep; cùng tên khác module không lẫn),
+  manifest end-to-end qua check→lower→emit→assembly→index→bundle trên checker fixture.
+  `go test ./compiler/... -count=1` 15 package ok (thêm assembly), vet/gofmt sạch,
+  parity smoke 48 sets/105 files tất định qua cả assembly stage, bench pipeline ~0.99ms/op
+  (baseline 1.38ms/op — không regression). Matrix: 31 ported / 4 inventoried (Phase 6+).
 
 ## Phase 6 — Validate + parity harness
 

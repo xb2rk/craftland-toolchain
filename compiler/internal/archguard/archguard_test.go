@@ -458,6 +458,19 @@ var fieldRatchet = map[string]int{
 	"dialect.opcodeRow":         5,
 	"emit.EmittedAssembly":      2,
 	"emit.EmittedGraph":         2,
+	// assembly (Phase 5): facts/index/manifest/bundle structs at
+	// landing size. GraphFacts mirrors V1 alloc.Facts field-for-
+	// field; Index is the immutable dependency tables; raising a
+	// cap means a reason here (same rule as every package).
+	"assembly.GraphFacts":     5,
+	"assembly.BoundProperty":  2,
+	"assembly.DependencyRow":  5,
+	"assembly.ScriptManifest": 5,
+	"assembly.Index":          6,
+	"assembly.OperandRole":    2,
+	"assembly.Bundle":         1,
+	"assembly.BundleInput":    4,
+	"assembly.factDeriver":    5,
 }
 
 // TestStructFieldRatchet enforces fieldRatchet for the listed
@@ -482,6 +495,7 @@ func TestStructFieldRatchet(t *testing.T) {
 		"sema":      "sema",
 		"lower":     "lower",
 		"emit":      "emit",
+		"assembly":  "assembly",
 	}
 	fset := token.NewFileSet()
 	found := map[string]int{}
@@ -580,6 +594,14 @@ var internalImportAllowlist = map[string][]string{
 	// lookups), contract (Bag/spans), toolchain (mirror/editor
 	// ID tables). No frontend/ast edge: emit never sees source.
 	"emit": {"ir", "wire", "dialect", "sema", "alloc", "contract", "toolchain"},
+	// assembly (Phase 5): consumes emitted wire (emit/wire),
+	// IR facts sources (ir/sema), frozen IDs (alloc), the
+	// editor tier (toolchain), dialect constants, and
+	// contract diagnostics. It imports emit types only
+	// (EmittedGraph/EmittedAssembly) — never the reverse: emit
+	// reaches assembly solely through Deps func seams injected
+	// by session, keeping the edge one-directional.
+	"assembly": {"alloc", "contract", "dialect", "emit", "ir", "sema", "toolchain", "wire"},
 	// parity is test-only (doc.go carries no imports); its
 	// _test.go files may import widely and are exempt by design
 	// (archguard scans non-test files only).

@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"craftland/compiler/internal/alloc"
+	"craftland/compiler/internal/assembly"
 	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/emit"
@@ -254,9 +255,10 @@ func TestCorpusSmokeDeterministicRegistries(t *testing.T) {
 	t.Logf("smoke: %d sets, %d files parse+register+allocate deterministically", len(sets), total)
 }
 
-// TestCorpusLowerSmokeDeterministic is the Phase 4 smoke:
+// TestCorpusLowerSmokeDeterministic is the Phase 4+5 smoke:
 // every frozen corpus set runs parse → registry → allocate →
-// check → intern → freeze → lower → emit twice from a fresh
+// check → intern → freeze → lower → emit → assembly
+// (facts/index/rows/manifest) twice from a fresh
 // parse, and the canonical IR/wire dumps plus diagnostic lists
 // must be identical. Hermetic emit (no mirror/editor) is
 // expected to diagnose builtin ID lookups; invalid sets carry
@@ -283,7 +285,11 @@ func TestCorpusLowerSmokeDeterministic(t *testing.T) {
 			fmt.Fprintf(&sb, "%s %v %s\n", d.Rule, d.Span, d.Message)
 		}
 		fmt.Fprintf(&sb, "missing=%v\n", al.MissingTypes())
-		emitRes := emit.EmitGraphs(irFiles, emit.Deps{Alloc: al, Reg: reg})
+		deps := emit.Deps{
+			Alloc: al, Reg: reg,
+			GraphID: assembly.GraphIDFunc(nil), DisplayPath: assembly.DisplayPathFunc(),
+		}
+		emitRes := emit.EmitGraphs(irFiles, deps)
 		for _, g := range emitRes.Graphs {
 			dumpValue(&sb, reflect.ValueOf(g.Msg), 0)
 			sb.WriteString("\n")
@@ -291,7 +297,7 @@ func TestCorpusLowerSmokeDeterministic(t *testing.T) {
 		for _, d := range emitRes.Diags.Sorted() {
 			fmt.Fprintf(&sb, "%s %v %s\n", d.Rule, d.Span, d.Message)
 		}
-		asms, asmBag := emit.EmitAssemblies(irFiles, emit.Deps{Alloc: al, Reg: reg})
+		asms, asmBag := emit.EmitAssemblies(irFiles, deps)
 		for _, a := range asms {
 			dumpValue(&sb, reflect.ValueOf(a.Msg), 0)
 			sb.WriteString("\n")
@@ -299,6 +305,37 @@ func TestCorpusLowerSmokeDeterministic(t *testing.T) {
 		for _, d := range asmBag.Sorted() {
 			fmt.Fprintf(&sb, "%s %v %s\n", d.Rule, d.Span, d.Message)
 		}
+		// Phase 5 assembly stage: facts -> index -> rows ->
+		// manifest, all dumped through the same canonical
+		// printer. Hermetic (editor nil) by design; failures
+		// surface as dumped diags, never panics.
+		factsByFile, factsBag := assembly.DeriveFacts(irFiles, reg, al, res.Elements, nil)
+		for _, d := range factsBag.Sorted() {
+			fmt.Fprintf(&sb, "facts %s %v %s\n", d.Rule, d.Span, d.Message)
+		}
+		idx, idxBag := assembly.BuildIndex(asms, nil, reg, al)
+		for _, d := range idxBag.Sorted() {
+			fmt.Fprintf(&sb, "index %s %v %s\n", d.Rule, d.Span, d.Message)
+		}
+		rows := map[string]assembly.DependencyRow{}
+		for _, g := range emitRes.Graphs {
+			row, rowBag := idx.GraphRow(g.Msg, factsByFile[g.Path], nil)
+			rows[g.Path] = row
+			for _, d := range rowBag.Sorted() {
+				fmt.Fprintf(&sb, "row %s %s %v %s\n", g.Path, d.Rule, d.Span, d.Message)
+			}
+		}
+		manifest, manBag := assembly.BuildManifest(irFiles, emitRes.Graphs, rows, factsByFile, nil)
+		for _, d := range manBag.Sorted() {
+			fmt.Fprintf(&sb, "manifest %s %v %s\n", d.Rule, d.Span, d.Message)
+		}
+		if err := idx.ValidateRows(*manifest); err != nil && err.HasErrors() {
+			for _, d := range err.Sorted() {
+				fmt.Fprintf(&sb, "validate %s %v %s\n", d.Rule, d.Span, d.Message)
+			}
+		}
+		dumpValue(&sb, reflect.ValueOf(manifest), 0)
+		sb.WriteString("\n")
 		return sb.String()
 	}
 	total := 0
@@ -313,7 +350,7 @@ func TestCorpusLowerSmokeDeterministic(t *testing.T) {
 	if total == 0 {
 		t.Fatal("no corpus sets collected (fixture missing?)")
 	}
-	t.Logf("lower+emit smoke: %d sets, %d files check+lower+emit deterministically", len(sets), total)
+	t.Logf("lower+emit+assembly smoke: %d sets, %d files check+lower+emit+assembly deterministically", len(sets), total)
 }
 
 // dumpValue renders a value tree (IR graphs here) in a
