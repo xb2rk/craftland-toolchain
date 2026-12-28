@@ -49,6 +49,21 @@ func TestEditorFingerprintStableVsVolatile(t *testing.T) {
 	}
 }
 
+// Golden hashes pin the fingerprint projection byte-for-byte: the
+// typed decode must not change stable/generation output.
+func TestEditorFingerprintGoldenFixture(t *testing.T) {
+	stable, gen, err := EditorFingerprintParts([]byte(editorFixture))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stable != "stable:415ba4b2419858871ed8ff4d5cdaaec364b827918ac510be9319ae1de91569df" {
+		t.Fatalf("stable=%s", stable)
+	}
+	if gen != "generation:7139bc68ea8912fa1147e40837db443a7d14f6ddcbe4e128532a3a93167152ff" {
+		t.Fatalf("gen=%s", gen)
+	}
+}
+
 const editorSnapshotFixture = `{
   "NameSpace": {"Name": "AAAA", "UIDSeed": 100074},
   "FileSpaces": [

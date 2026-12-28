@@ -50,30 +50,113 @@ func NormalizeSymbolBytes(data []byte) []byte {
 	return out
 }
 
-func symValueString(v interface{}, present bool) string {
-	if !present {
-		return "<missing>"
-	}
-	b, err := json.Marshal(v)
-	if err != nil {
-		return fmt.Sprintf("%#v", v)
-	}
-	return string(b)
+// --- Typed EditorGenSymbol.json projection for fingerprinting ---
+//
+// The document shape is fixed by the editor generator: a namespace
+// entry plus file spaces, each holding named sections (Components,
+// Graphs, Enums, Events, Tuples, ...) of entries with Name/ID and
+// member arrays. Decoding into typed structs (instead of generic
+// maps) keeps the fingerprint logic free of unchecked assertions;
+// ID/Value stay raw because editor IDs are not uniformly numeric
+// (registration strings, negative local IDs). Malformed members
+// degrade exactly as before: non-array collections are skipped and
+// non-object elements fall into the raw branch.
+
+// editorFingerprintEntry is one symbol entry (or member) in the
+// editor symbol document.
+type editorFingerprintEntry struct {
+	NameRaw json.RawMessage `json:"Name"`
+	ID      json.RawMessage `json:"ID"`
+	Value   json.RawMessage `json:"Value"`
+	Props   json.RawMessage `json:"Props"`
+	Funcs   json.RawMessage `json:"Funcs"`
+	Vars    json.RawMessage `json:"Vars"`
+	Items   json.RawMessage `json:"Items"`
+	Params  json.RawMessage `json:"Params"`
+	Members json.RawMessage `json:"Members"`
+	APIs    json.RawMessage `json:"APIs"`
 }
 
-func symEntryName(m map[string]interface{}) string {
-	if s, ok := m["Name"].(string); ok {
+func (e *editorFingerprintEntry) name() string {
+	var s string
+	if err := json.Unmarshal(e.NameRaw, &s); err == nil {
 		return s
 	}
 	return ""
 }
 
-func symEntryIDString(m map[string]interface{}) string {
-	v, present := m["ID"]
-	return symValueString(v, present)
+func (e *editorFingerprintEntry) idString() string {
+	return rawJSONValueString(e.ID)
 }
 
-func symSortKey(v interface{}) string {
+// collection decodes one member array; absent or non-array fields
+// yield nil (skipped), matching the previous generic-map behavior.
+func (e *editorFingerprintEntry) collection(field string) []json.RawMessage {
+	var raw json.RawMessage
+	switch field {
+	case "Props":
+		raw = e.Props
+	case "Funcs":
+		raw = e.Funcs
+	case "Vars":
+		raw = e.Vars
+	case "Items":
+		raw = e.Items
+	case "Params":
+		raw = e.Params
+	case "Members":
+		raw = e.Members
+	case "APIs":
+		raw = e.APIs
+	}
+	if len(raw) == 0 {
+		return nil
+	}
+	var out []json.RawMessage
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return nil
+	}
+	return out
+}
+
+type editorFingerprintSpace struct {
+	Path   string                     `json:"Path"`
+	Symbol map[string]json.RawMessage `json:"Symbol"`
+}
+
+type editorFingerprintDoc struct {
+	NameSpace  *editorFingerprintEntry  `json:"NameSpace"`
+	FileSpaces []editorFingerprintSpace `json:"FileSpaces"`
+}
+
+// decodeFingerprintEntry decodes one raw element as an entry;
+// non-object elements report false and take the raw branch.
+func decodeFingerprintEntry(raw json.RawMessage) (editorFingerprintEntry, bool) {
+	var e editorFingerprintEntry
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || trimmed[0] != '{' {
+		return e, false
+	}
+	if err := json.Unmarshal(raw, &e); err != nil {
+		return e, false
+	}
+	return e, true
+}
+
+// rawJSONValueString renders a raw JSON value compactly, or
+// "<missing>" when the field was absent.
+func rawJSONValueString(raw json.RawMessage) string {
+	if len(raw) == 0 {
+		return "<missing>"
+	}
+	var buf bytes.Buffer
+	if err := json.Compact(&buf, raw); err != nil {
+		return string(raw)
+	}
+	return buf.String()
+}
+
+func symSortKey(v any) string {
 	b, err := json.Marshal(v)
 	if err != nil {
 		return fmt.Sprintf("%#v", v)
@@ -81,7 +164,7 @@ func symSortKey(v interface{}) string {
 	return string(b)
 }
 
-func sortSymParts(parts []interface{}) {
+func sortSymParts[T any](parts []T) {
 	sort.SliceStable(parts, func(i, j int) bool {
 		return symSortKey(parts[i]) < symSortKey(parts[j])
 	})
@@ -97,6 +180,67 @@ func isVolatileSymbolName(name string) bool {
 	return isEResName(name) || name == "Res"
 }
 
+// --- Stable projection part types (marshal to the historical
+// array shapes so fingerprints stay byte-identical). ---
+
+type symTokenPair struct{ Name, ID string }
+
+func (p symTokenPair) MarshalJSON() ([]byte, error) {
+	return json.Marshal([]string{p.Name, p.ID})
+}
+
+type symNameValue struct{ Name, Value string }
+
+func (p symNameValue) MarshalJSON() ([]byte, error) {
+	return json.Marshal([]string{p.Name, p.Value})
+}
+
+type symMemberTriple struct{ Collection, Name, ID string }
+
+func (p symMemberTriple) MarshalJSON() ([]byte, error) {
+	return json.Marshal([]string{p.Collection, p.Name, p.ID})
+}
+
+type symEntryPart struct {
+	kind    string // "raw" | "eres" | "entry"
+	raw     string
+	name    string
+	id      string
+	items   []symNameValue
+	members []symMemberTriple
+}
+
+func (p symEntryPart) MarshalJSON() ([]byte, error) {
+	switch p.kind {
+	case "raw":
+		return json.Marshal([]string{"raw", p.raw})
+	case "eres":
+		items := p.items
+		if items == nil {
+			items = []symNameValue{}
+		}
+		return json.Marshal([]any{"eres", p.name, items})
+	default:
+		members := p.members
+		if members == nil {
+			members = []symMemberTriple{}
+		}
+		return json.Marshal([]any{"entry", p.name, p.id, members})
+	}
+}
+
+type symSpaceProj struct {
+	Path   string                    `json:"Path"`
+	Symbol map[string][]symEntryPart `json:"Symbol"`
+}
+
+// Field order matches the historical map marshal (encoding/json
+// sorts map keys: FileSpaces < NameSpace) so hashes stay identical.
+type symStableProj struct {
+	FileSpaces []symSpaceProj `json:"FileSpaces"`
+	NameSpace  [2]string      `json:"NameSpace"`
+}
+
 // EditorFingerprintParts splits EditorGenSymbol.json into a stable
 // projection hash and a volatile generation token (V1
 // SymbolFingerprintParts semantics): ERes* entries contribute only
@@ -105,103 +249,84 @@ func isVolatileSymbolName(name string) bool {
 // (name, ID, member triples) to the stable half.
 func EditorFingerprintParts(data []byte) (stable, generation string, err error) {
 	norm := NormalizeSymbolBytes(data)
-	var root map[string]interface{}
-	if jerr := json.Unmarshal(norm, &root); jerr != nil {
+	var doc editorFingerprintDoc
+	if jerr := json.Unmarshal(norm, &doc); jerr != nil {
 		return "", "", fmt.Errorf("toolchain: parse editor symbol: %w", jerr)
 	}
 	nsName := ""
 	nsID := "<missing>"
-	if ns, ok := root["NameSpace"].(map[string]interface{}); ok {
-		nsName = symEntryName(ns)
-		nsID = symEntryIDString(ns)
+	if doc.NameSpace != nil {
+		nsName = doc.NameSpace.name()
+		nsID = doc.NameSpace.idString()
 	}
-	type fileSpace struct {
-		path string
-		sym  map[string]interface{}
-	}
-	var spaces []fileSpace
-	if arr, ok := root["FileSpaces"].([]interface{}); ok {
-		for _, e := range arr {
-			fs, ok := e.(map[string]interface{})
-			if !ok {
+	spaces := doc.FileSpaces
+	sort.SliceStable(spaces, func(i, j int) bool {
+		if spaces[i].Path != spaces[j].Path {
+			return spaces[i].Path < spaces[j].Path
+		}
+		return symSortKey(spaces[i].Symbol) < symSortKey(spaces[j].Symbol)
+	})
+	stableSpaces := []symSpaceProj{}
+	tokenPairs := []symTokenPair{}
+	for _, sp := range spaces {
+		secNames := make([]string, 0, len(sp.Symbol))
+		sections := make(map[string][]json.RawMessage, len(sp.Symbol))
+		for secName, secRaw := range sp.Symbol {
+			var arr []json.RawMessage
+			if jerr := json.Unmarshal(secRaw, &arr); jerr != nil {
 				continue
 			}
-			p, _ := fs["Path"].(string)
-			sym, _ := fs["Symbol"].(map[string]interface{})
-			spaces = append(spaces, fileSpace{path: p, sym: sym})
-		}
-	}
-	sort.SliceStable(spaces, func(i, j int) bool {
-		if spaces[i].path != spaces[j].path {
-			return spaces[i].path < spaces[j].path
-		}
-		return symSortKey(spaces[i].sym) < symSortKey(spaces[j].sym)
-	})
-	stableSpaces := []interface{}{}
-	tokenPairs := []interface{}{}
-	for _, sp := range spaces {
-		secNames := make([]string, 0, len(sp.sym))
-		for secName, secVal := range sp.sym {
-			if _, ok := secVal.([]interface{}); ok {
-				secNames = append(secNames, secName)
-			}
+			secNames = append(secNames, secName)
+			sections[secName] = arr
 		}
 		sort.Strings(secNames)
-		secProj := map[string]interface{}{}
+		secProj := map[string][]symEntryPart{}
 		for _, secName := range secNames {
-			arr := sp.sym[secName].([]interface{})
-			entries := []interface{}{}
-			for _, e := range arr {
-				em, ok := e.(map[string]interface{})
+			entries := []symEntryPart{}
+			for _, raw := range sections[secName] {
+				em, ok := decodeFingerprintEntry(raw)
 				if !ok {
-					entries = append(entries, []interface{}{"raw", symValueString(e, true)})
+					entries = append(entries, symEntryPart{kind: "raw", raw: rawJSONValueString(raw)})
 					continue
 				}
-				name := symEntryName(em)
+				name := em.name()
 				if isVolatileSymbolName(name) {
-					tokenPairs = append(tokenPairs, []interface{}{name, symEntryIDString(em)})
+					tokenPairs = append(tokenPairs, symTokenPair{Name: name, ID: em.idString()})
 				}
 				if isEResName(name) {
-					items := []interface{}{}
-					if iarr, ok2 := em["Items"].([]interface{}); ok2 {
-						for _, it := range iarr {
-							if im, ok3 := it.(map[string]interface{}); ok3 {
-								vv, present := im["Value"]
-								items = append(items, []interface{}{symEntryName(im), symValueString(vv, present)})
-							} else {
-								items = append(items, []interface{}{"", symValueString(it, true)})
-							}
+					items := []symNameValue{}
+					for _, it := range em.collection("Items") {
+						if im, ok2 := decodeFingerprintEntry(it); ok2 {
+							items = append(items, symNameValue{Name: im.name(), Value: rawJSONValueString(im.Value)})
+						} else {
+							items = append(items, symNameValue{Name: "", Value: rawJSONValueString(it)})
 						}
 					}
 					sortSymParts(items)
-					entries = append(entries, []interface{}{"eres", name, items})
+					entries = append(entries, symEntryPart{kind: "eres", name: name, items: items})
 					continue
 				}
-				members := []interface{}{}
+				members := []symMemberTriple{}
 				for _, coll := range editorMemberCollections {
-					marr, ok2 := em[coll].([]interface{})
-					if !ok2 {
-						continue
-					}
-					for _, m := range marr {
-						if mm, ok3 := m.(map[string]interface{}); ok3 {
-							members = append(members, []interface{}{coll, symEntryName(mm), symEntryIDString(mm)})
+					for _, m := range em.collection(coll) {
+						if mm, ok2 := decodeFingerprintEntry(m); ok2 {
+							members = append(members, symMemberTriple{Collection: coll, Name: mm.name(), ID: mm.idString()})
 						} else {
-							members = append(members, []interface{}{coll, "", symValueString(m, true)})
+							members = append(members, symMemberTriple{Collection: coll, Name: "", ID: rawJSONValueString(m)})
 						}
 					}
 				}
 				sortSymParts(members)
-				entries = append(entries, []interface{}{"entry", name, symEntryIDString(em), members})
+				entries = append(entries, symEntryPart{kind: "entry", name: name, id: em.idString(), members: members})
 			}
 			sortSymParts(entries)
 			secProj[secName] = entries
 		}
-		stableSpaces = append(stableSpaces, map[string]interface{}{"Path": sp.path, "Symbol": secProj})
+		stableSpaces = append(stableSpaces, symSpaceProj{Path: sp.Path, Symbol: secProj})
 	}
-	stableProj := map[string]interface{}{
-		"NameSpace":  []interface{}{nsName, nsID},
-		"FileSpaces": stableSpaces,
+	stableProj := symStableProj{
+		NameSpace:  [2]string{nsName, nsID},
+		FileSpaces: stableSpaces,
 	}
 	cb, jerr := json.Marshal(stableProj)
 	if jerr != nil {
