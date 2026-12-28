@@ -68,6 +68,12 @@ type CheckResult struct {
 	ExprTypes   map[ast.Expr]TypeInfo
 	Calls       map[ast.Node]CallFact
 	MemberFacts map[ast.Node]MemberFact
+	// Refs is the closed-union resolution of every value-position
+	// Ident/Member/Call/EntityRef node (see ref.go).
+	Refs map[ast.Node]Ref
+	// RefMissing lists value nodes that reached no Ref (coverage gate;
+	// must be empty on stock-valid corpus outside known exceptions).
+	RefMissing []string
 }
 
 // Check builds the registry and type-checks project files.
@@ -86,6 +92,7 @@ func CheckWithResult(gen *toolchain.Generation, project []source.File) *CheckRes
 		exprTypes:   map[ast.Expr]TypeInfo{},
 		calls:       map[ast.Node]CallFact{},
 		memberFacts: map[ast.Node]MemberFact{},
+		refs:        map[ast.Node]Ref{},
 	}
 	for _, info := range ix.files {
 		if info.Tier != TierProject || info.Parsed == nil {
@@ -105,22 +112,25 @@ func CheckWithResult(gen *toolchain.Generation, project []source.File) *CheckRes
 		}
 	}
 	diags = append(diags, c.diags...)
-	return &CheckResult{Index: ix, Diagnostics: diags, ExprTypes: c.exprTypes, Calls: c.calls, MemberFacts: c.memberFacts}
+	return &CheckResult{Index: ix, Diagnostics: diags, ExprTypes: c.exprTypes, Calls: c.calls, MemberFacts: c.memberFacts, Refs: c.refs, RefMissing: c.refMissing}
 }
 
 type checker struct {
-	ix          *Index
-	diags       []contract.Diagnostic
-	file        *FileInfo
-	graph       *ast.GraphDecl
-	fields      map[string]TypeInfo
-	scopes      []map[string]TypeInfo
-	funcResult  *ast.DomainType
-	inLoop      int
-	asyncCtx    bool
-	exprTypes   map[ast.Expr]TypeInfo
-	calls       map[ast.Node]CallFact
-	memberFacts map[ast.Node]MemberFact
+	ix             *Index
+	diags          []contract.Diagnostic
+	file           *FileInfo
+	graph          *ast.GraphDecl
+	fields         map[string]TypeInfo
+	scopes         []map[string]TypeInfo
+	funcResult     *ast.DomainType
+	inLoop         int
+	asyncCtx       bool
+	exprTypes      map[ast.Expr]TypeInfo
+	calls          map[ast.Node]CallFact
+	memberFacts    map[ast.Node]MemberFact
+	refs           map[ast.Node]Ref
+	refMissing     []string
+	refMissingSeen map[ast.Node]bool
 }
 
 var voidInfo = TypeInfo{Class: ClassVoid}

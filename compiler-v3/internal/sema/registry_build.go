@@ -189,7 +189,7 @@ func (ix *Index) registerProjectFile(info *FileInfo, diags *[]contract.Diagnosti
 		switch member := elem.(type) {
 		case *ast.FieldDecl:
 			sym := &Symbol{ID: SymbolID{Tier: TierProject, Module: info.Module, Kind: KindField, Owner: g.Name, Name: member.Name},
-				FileID: info.ID, Span: member.Span_, NameSpan: member.NameSpan, Domain: member.Type}
+				FileID: info.ID, Span: member.Span_, NameSpan: member.NameSpan, Domain: member.Type, Init: member.Init}
 			ix.register(sym, diags)
 		case *ast.FuncDecl:
 			sig := member.Sig

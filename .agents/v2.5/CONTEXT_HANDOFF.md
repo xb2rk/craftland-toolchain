@@ -133,8 +133,15 @@ Chính sách (đã chốt ở DESIGN §8):
   `Generation` còn nhận `desc=nil` cho test hermetic (session ở increment 7
   phải bắt buộc descriptor hợp lệ); việc phân bổ ID theo Index nằm ở
   increment 4 phía sema (`alloc` ở v3 không import sema).
-- Tiếp theo: increment 4 (sema + Ref union — phần khó nhất, chốt D-1..D-13
-  bằng fixture, kèm accept/reject matrix kiểu stock-probe của V2/lab).
+- ✅ Increment 4 xong: sema port + Ref union (mọi Ident/Member/Call/EntityRef
+  đã check đều có Ref; độ phủ 6 project: 0 missing, ~452k refs) + chốt
+  D-1..D-5, D-7..D-10, D-12, D-13 bằng fixture (`drift_test.go`), cổng
+  corpus sema 6 project đều 0 diag. Ngoại lệ ghi nhận: D-6 (ambiguity vẫn
+  chọn ứng viên đầu xác định), D-11 (editor enum nhận nil), `!` giữ chặt
+  bool/int chờ stock probe. Phân bổ ID theo Index (adapter alloc) vẫn
+  thuộc increment 4 phía sema khi lower/emit cần — hiện sema chưa dùng alloc.
+- Tiếp theo: increment 5 (IR/lower mỏng: enum tự chứa, SymbolID chung,
+  lower chỉ chép Ref; cổng: IR không chứa quyết định resolve).
 - Không sửa v2.5 nữa trừ khi người dùng đổi hướng tường minh.
 
 ## 8. Bẫy đã gặp (đừng lặp lại)

@@ -139,6 +139,9 @@ type Symbol struct {
 	// (KindEnum): members carry this underlying type (V1
 	// enumElementType, e.g. EResUI's element is CustomUIAssetID).
 	ElementType *ast.DomainType
+	// Init is the graph field initializer (KindField), used to infer
+	// the field type when Domain is nil (name = value form).
+	Init ast.Expr
 }
 
 func elementTypeOf(decs []ast.Decorator) *ast.DomainType {
@@ -229,7 +232,7 @@ type Index struct {
 	byName       map[string][]*Symbol
 	compBases    map[string][]string
 	nominalBase  map[string]*Symbol
-	editor *toolchain.EditorSnapshot
+	editor       *toolchain.EditorSnapshot
 	files        []*FileInfo
 	byID         map[contract.FileID]*FileInfo
 	byPath       map[string]*FileInfo // project path -> info

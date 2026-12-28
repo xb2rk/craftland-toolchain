@@ -133,6 +133,14 @@ func (c *checker) recordGenericMemberFact(v *ast.MemberExpr, sym *Symbol) {
 				GraphModule: sym.ID.Module,
 				FieldSpan:   NameSpanOf(fsym),
 			}
+		} else if ok && fsym.ID.Kind == KindFunc {
+			// Graph func used as a value through an entity receiver
+			// (recv<Graph>.Func): funcpoint with that receiver.
+			var recv ast.Expr
+			if gp, ok2 := v.Object.(*ast.GenericPostfixExpr); ok2 {
+				recv = gp.Object
+			}
+			c.recordRef(v, Ref{Kind: RefFuncValue, Module: sym.ID.Module, Graph: sym.ID.Name, FuncName: v.Name, Span: NameSpanOf(fsym), Receiver: recv})
 		}
 	case KindComponent:
 		c.memberFacts[v] = c.propertyFact(sym.ID.Name, v.Name, MemberFactProperty)

@@ -224,6 +224,18 @@ sửa lõi:
 4. **Sema + Ref union**: registry + checker; chốt drift D-1..D-13 bằng
    fixture accept/reject từng rule; cổng: corpus diag-gate 6 project
    (số diag của sema, không phải emit) + không còn `unsupported_ref` ngoài danh sách đã biết.
+   **Đã xong** (v3): port sema từ v2.5; D-1 (out-var trùng/redeclare theo
+   scope hiện tại của V1), D-2 (call mode start/wait/async — event rule
+   bind async=true), D-3 (unary `-`/`+` loại int64; `!` giữ chặt bool/int
+   chờ stock probe), D-4 (iterator luôn int, thiếu step cần literal bound),
+   D-5 (tuple cast chỉ từ object/List&lt;object&gt;), D-7 (bỏ ambient graph
+   fallback), D-8, D-9 (CtorFamily provenance), D-10 (reverse nominal chỉ
+   cho literal), D-12, D-13 đều đã chốt bằng fixture + cổng 6 project 0 diag.
+   Ngoại lệ còn ghi nhận: D-6 (ambiguity editor/mirror vẫn chọn ứng viên
+   đầu theo thứ tự xác định — giữ nguyên hành vi v2.5, chờ stock evidence),
+   D-11 (editor enum nhận nil — giữ nguyên). Ref union: mọi node
+   Ident/Member/Call/EntityRef đã qua checker đều có Ref; độ phủ 6 project
+   = 0 missing (~452k refs).
 5. **IR/lower mỏng**: enum tự chứa, SymbolID chung, lower chỉ chép Ref;
    cổng: IR không chứa quyết định resolve (kiểm bằng grep/agent review).
 6. **Emit tách file**: graph/stmt/value/call/control/operators/literal;

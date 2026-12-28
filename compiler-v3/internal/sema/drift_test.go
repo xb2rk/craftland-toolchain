@@ -1,0 +1,172 @@
+package sema
+
+import (
+	"testing"
+
+	"craftland/compiler-v3/internal/contract"
+	"craftland/compiler-v3/internal/frontend/ast"
+	"craftland/compiler-v3/internal/source"
+	"craftland/compiler-v3/internal/toolchain"
+)
+
+// Drift fixtures for INVENTORY-V1-V25 §4 rows D-1..D-13 (V1 evidence in
+// each case comment). Accept cases must produce zero diagnostics;
+// reject cases must produce the named rule at least once.
+
+func TestDriftAccepts(t *testing.T) {
+	cases := map[string]struct{ lib, src string }{
+		// D-1: shadowing an outer out-var inside a nested block is legal
+		// (V1 validCallOutputs checks only the current scope Values).
+		"d1_out_shadow_inner_block": {"", "import \"Game.fcc\" as Game\ngraph Main {\n  func F() {\n    var ok bool = Game.TryGet(out var isSuccess)\n    if ok {\n      var ok2 bool = Game.TryGet(out var isSuccess)\n    }\n  }\n}\n"},
+		// D-2: wait inside async func on async callee.
+		"d2_wait_in_async": {"", "graph Main {\n  async func Slow() {\n  }\n  async func F() {\n    wait Slow()\n  }\n}\n"},
+		// D-2: start on async callee from sync context.
+		"d2_start_async": {"", "graph Main {\n  async func Slow() {\n  }\n  func F() {\n    start Slow()\n  }\n}\n"},
+		// D-2: plain async call inside async context.
+		"d2_plain_async_in_async": {"", "graph Main {\n  async func Slow() {\n  }\n  async func F() {\n    Slow()\n  }\n}\n"},
+		// D-2: event listeners bind async=true (V1 graphfile.go:402).
+		"d2_wait_in_event": {"", "graph Main {\n  async func Slow() {\n  }\n  event OnAwake() {\n    wait Slow()\n  }\n}\n"},
+		// D-3: unary minus on float/int is legal.
+		"d3_minus_float": {"", "graph Main {\n  func F() {\n    var a float = 1.5\n    var b float = -a\n    var c int = -3\n  }\n}\n"},
+		// D-4: implicit step with literal bounds.
+		"d4_for_literal_bounds": {"", "graph Main {\n  func F() {\n    for i = 0, 10 {\n    }\n  }\n}\n"},
+		// D-5: cast from object to tuple is legal.
+		"d5_tuple_cast_object": {"tuple Pair {\n  a int\n}\n", "import \"Game.fcc\" as Game\ngraph Main {\n  func F(o object) {\n    var p Pair = o as Pair\n  }\n}\n"},
+		// D-10 literal-only reverse nominal: string literal into a
+		// define:string type retypes (V1 bindLiteralCast).
+		"d10_literal_to_define": {"define Token: string\n", "import \"Game.fcc\" as Game\ngraph Main {\n  func F() {\n    var t Token = \"x\"\n  }\n}\n"},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			lib := tc.lib
+			if lib == "" {
+				lib = checkLib
+			}
+			diags := checkProject(t, lib, tc.src)
+			if len(diags) != 0 {
+				t.Fatalf("diags: %+v", diags)
+			}
+		})
+	}
+}
+
+func TestDriftRejects(t *testing.T) {
+	cases := []struct {
+		name string
+		lib  string // empty = checkLib
+		src  string
+		want contract.RuleID
+	}{
+		{"d1_dup_out_same_call", "func TwoOut(out var a int, out var b int) bool\n",
+			"import \"Game.fcc\" as Game\ngraph Main {\n  func F() {\n    var ok bool = Game.TwoOut(out var v, out var v)\n  }\n}\n", contract.RuleSemaOutArg},
+		{"d1_out_redeclare_same_scope", "",
+			"import \"Game.fcc\" as Game\ngraph Main {\n  func F() {\n    var v int = 0\n    var ok bool = Game.TryGet(out var v)\n  }\n}\n", contract.RuleSemaOutArg},
+		{"d2_start_sync", "",
+			"import \"Game.fcc\" as Game\ngraph Main {\n  func F() {\n    start Game.TakesInt(1)\n  }\n}\n", contract.RuleSemaBadOperand},
+		{"d2_wait_sync_in_async", "",
+			"import \"Game.fcc\" as Game\ngraph Main {\n  async func F() {\n    wait Game.TakesInt(1)\n  }\n}\n", contract.RuleSemaBadOperand},
+		{"d2_wait_in_sync_context", "",
+			"graph Main {\n  async func Slow() {\n  }\n  func F() {\n    wait Slow()\n  }\n}\n", contract.RuleSemaBadOperand},
+		{"d2_expr_async", "",
+			"graph Main {\n  async func Slow() int {\n    return 1\n  }\n  func F() {\n    var x int = Slow()\n  }\n}\n", contract.RuleSemaBadOperand},
+		{"d2_expr_void", "func VoidFn()\n",
+			"import \"Game.fcc\" as Game\ngraph Main {\n  func F() {\n    var x int = Game.VoidFn()\n  }\n}\n", contract.RuleSemaBadOperand},
+		{"d3_minus_int64", "",
+			"graph Main {\n  func F() {\n    var a int64 = 1\n    var b int64 = -a\n  }\n}\n", contract.RuleSemaBadOperand},
+		{"d4_for_nonliteral_no_step", "",
+			"graph Main {\n  func F(n int) {\n    for i = 0, n {\n    }\n  }\n}\n", contract.RuleSemaControlFlow},
+		{"d5_tuple_cast_int", "tuple Pair {\n  a int\n}\n",
+			"import \"Game.fcc\" as Game\ngraph Main {\n  func F() {\n    var p Pair = 1 as Pair\n  }\n}\n", contract.RuleSemaTypeMismatch},
+		{"d5_tuple_cast_list_int", "tuple Pair {\n  a int\n}\n",
+			"import \"Game.fcc\" as Game\ngraph Main {\n  func F(xs List<int>) {\n    var p Pair = xs as Pair\n  }\n}\n", contract.RuleSemaTypeMismatch},
+		{"d12_bare_fallback_blocked", "",
+			"import \"Sub/Game.fcc\" as Game\ngraph Main {\n}\n", contract.RuleSemaUnresolvedImport},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			lib := tc.lib
+			if lib == "" {
+				lib = checkLib
+			}
+			diags := checkProject(t, lib, tc.src)
+			if rules(diags)[tc.want] == 0 {
+				t.Fatalf("want rule %s, got %+v", tc.want, diags)
+			}
+		})
+	}
+}
+
+func TestDriftGenericFamilyBeforeBareEmpty(t *testing.T) {
+	gen := testGen(t, nil)
+	ix, _ := Build(gen, []source.File{srcFile(1, "main.fcg", "graph Main {\n}\n")})
+	fid, _ := ix.ProjectFileID("main.fcg")
+	bareList := ix.Classify(fid, ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeGeneric, Name: "List", Family: ast.FamilyList}})
+	mapType := ix.Classify(fid, ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeGeneric, Name: "Map", Family: ast.FamilyMap, Args: []ast.DomainType{
+		{Type: ast.TypeRef{Kind: ast.TypeNamed, Name: "string"}},
+		{Type: ast.TypeRef{Kind: ast.TypeNamed, Name: "int"}},
+	}}})
+	if ix.StrictAssignable(bareList, mapType) {
+		t.Fatal("bare List must not assign to Map (family checked before bare-empty shortcut)")
+	}
+	if !ix.StrictAssignable(bareList, bareList) {
+		t.Fatal("bare List must assign to itself")
+	}
+}
+
+func TestDriftListNewProvenance(t *testing.T) {
+	gen := testGen(t, map[string]string{
+		"List.fcc": "func New(length int, capacity int) List<object>\n",
+	})
+	accept := []source.File{srcFile(1, "main.fcg", "import \"List.fcc\" as List\ngraph Main {\n  func F() {\n    var xs List<int> = List.New(0, 0)\n  }\n}\n")}
+	if diags := mustCheck(t, gen, accept); len(diags) != 0 {
+		t.Fatalf("List.New must fit List<int>: %+v", diags)
+	}
+	reject := []source.File{srcFile(1, "main.fcg", "import \"List.fcc\" as List\ngraph Main {\n  func F(ys List<object>) {\n    var xs List<int> = ys\n  }\n}\n")}
+	if diags := mustCheck(t, gen, reject); rules(diags)[contract.RuleSemaTypeMismatch] == 0 {
+		t.Fatalf("plain List<object> variable must not assign to List<int>: %+v", diags)
+	}
+}
+
+func mustCheck(t *testing.T, gen *toolchain.Generation, files []source.File) []contract.Diagnostic {
+	t.Helper()
+	_, diags := Check(gen, files)
+	return diags
+}
+
+func TestDriftModuleTierEditorPriority(t *testing.T) {
+	m, err := toolchain.ParseMirror([]byte(testMirror))
+	if err != nil {
+		t.Fatal(err)
+	}
+	libSrc := "func A()\n"
+	editorSrc := "func B()\n"
+	libFile := source.File{ID: 1, Path: "libs/Game.fcc", Digest: contract.SumSHA256([]byte(libSrc)), Bytes: []byte(libSrc)}
+	editorFile := source.File{ID: 2, Path: "editor/Game.fcc", Digest: contract.SumSHA256([]byte(editorSrc)), Bytes: []byte(editorSrc)}
+	gen := toolchain.NewGenerationFromInputs("test", nil, m, []source.File{libFile})
+	gen.EditorLibs = []source.File{editorFile}
+	ix, _ := Build(gen, []source.File{srcFile(1, "main.fcg", "graph Main {\n}\n")})
+	if tier, ok := ix.moduleTier("Game.fcc"); !ok || tier != TierEditor {
+		t.Fatalf("moduleTier(Game.fcc)=%v,%v want TierEditor", tier, ok)
+	}
+}
+
+func TestRefRecording(t *testing.T) {
+	gen := testGen(t, map[string]string{"Game.fcc": checkLib})
+	files := []source.File{srcFile(1, "main.fcg", "import \"Game.fcc\" as Game\ngraph Main {\n  n int = 1\n  func F(x int) int {\n    var y int = x + n + Game.E.A\n    return Game.TakesInt(y)\n  }\n}\n")}
+	res := CheckWithResult(gen, files)
+	if len(res.Diagnostics) != 0 {
+		t.Fatalf("diags: %+v", res.Diagnostics)
+	}
+	kinds := map[RefKind]bool{}
+	for _, r := range res.Refs {
+		kinds[r.Kind] = true
+	}
+	for _, want := range []RefKind{RefLocalSlot, RefSelfField, RefEnumValue, RefCall} {
+		if !kinds[want] {
+			t.Fatalf("missing ref kind %s in %v", want, kinds)
+		}
+	}
+	if len(res.RefMissing) != 0 {
+		t.Fatalf("unexpected missing refs: %v", res.RefMissing)
+	}
+}

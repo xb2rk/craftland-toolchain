@@ -11,7 +11,46 @@ func (c *checker) checkExpr(e ast.Expr) TypeInfo {
 	if c.exprTypes != nil && e != nil {
 		c.exprTypes[e] = t
 	}
+	c.finishRef(e)
 	return t
+}
+
+// finishRef completes the Ref union for one checked value node:
+// fact-backed members/idents convert from MemberFact, and any tracked
+// node kind still without a Ref is counted as missing (coverage gate).
+func (c *checker) finishRef(e ast.Expr) {
+	if e == nil {
+		return
+	}
+	switch n := e.(type) {
+	case *ast.IdentExpr:
+		if _, ok := c.refs[e]; !ok {
+			if f, ok2 := c.memberFacts[e]; ok2 {
+				c.recordRef(e, refFromFact(f))
+			}
+		}
+		if _, ok := c.refs[e]; !ok {
+			c.noteRefMissing(e)
+		}
+	case *ast.MemberExpr:
+		if _, ok := c.refs[e]; !ok {
+			if f, ok2 := c.memberFacts[e]; ok2 {
+				c.recordRef(e, refFromFact(f))
+			}
+		}
+		if _, ok := c.refs[e]; !ok {
+			c.noteRefMissing(e)
+		}
+		_ = n
+	case *ast.CallExpr:
+		if _, ok := c.refs[e]; !ok {
+			c.noteRefMissing(e)
+		}
+	case *ast.EntityRefExpr:
+		if _, ok := c.refs[e]; !ok {
+			c.noteRefMissing(e)
+		}
+	}
 }
 
 func (c *checker) checkExprInner(e ast.Expr) TypeInfo {
@@ -32,6 +71,7 @@ func (c *checker) checkExprInner(e ast.Expr) TypeInfo {
 		// DEBT: validate exact static type against real corpus/oracle
 		// (e.g. PVZFCC server `thisEntity<Player> == Owner`,
 		// client `thisEntity == GetLocalPlayer()`).
+		c.recordRef(v, Ref{Kind: RefEntityRef, Global: v.Global})
 		return c.classify(ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeNamed, Name: "entity"}})
 	case *ast.ParenExpr:
 		return c.checkExpr(v.Value)
@@ -270,10 +310,12 @@ func literalType(v *ast.LiteralExpr) TypeInfo {
 
 func (c *checker) checkIdent(v *ast.IdentExpr) TypeInfo {
 	if t, ok := c.lookupLocal(v.Name); ok {
+		c.recordRef(v, Ref{Kind: RefLocalSlot})
 		return t
 	}
 	if c.fields != nil {
 		if t, ok := c.fields[v.Name]; ok {
+			c.recordRef(v, Ref{Kind: RefSelfField, Span: selfFieldSpan(c.graph, v.Name)})
 			return t
 		}
 	}
@@ -306,12 +348,16 @@ func (c *checker) checkIdent(v *ast.IdentExpr) TypeInfo {
 	// Function names used as values (V1 bindFunctionValue):
 	// own-graph and visible header funcs carry a func type.
 	if callRes.Found && callRes.Symbol.ID.Kind == KindFunc && callRes.Symbol.Sig != nil {
+		c.recordRef(v, Ref{Kind: RefFuncValue, Module: callRes.Symbol.ID.Module, FuncName: callRes.Symbol.ID.Name, Span: NameSpanOf(callRes.Symbol)})
 		return TypeInfo{Class: ClassFunc, Name: v.Name, Symbol: callRes.Symbol,
 			Func: &ast.FuncTypeRef{Async: callRes.Symbol.Async, Sig: *callRes.Symbol.Sig}}
 	}
 	// Type names used as values (enum-type heads etc.) resolve
 	// without a diagnostic; bare unknowns do not.
 	if res := c.ix.ResolveType(c.fid(), "", v.Name); res.Found {
+		if res.Symbol != nil && res.Symbol.ID.Kind != KindGraph {
+			c.recordRef(v, Ref{Kind: RefTypeName, Module: res.Symbol.ID.Module, Graph: res.Symbol.ID.Name})
+		}
 		if res.Symbol != nil && res.Symbol.ID.Kind == KindGraph && c.memberFacts != nil {
 			c.memberFacts[v] = MemberFact{Kind: MemberFactGraphRef, GraphModule: res.Symbol.ID.Module, Graph: res.Symbol.ID.Name}
 		}
