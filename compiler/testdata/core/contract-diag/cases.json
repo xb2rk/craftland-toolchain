@@ -1,0 +1,29 @@
+{
+  "cases": [
+    {
+      "name": "exact-duplicate-collapsed",
+      "input": [
+        {"rule": "source.read", "severity": "error", "phase": "source", "message": "cannot read file", "span": {"file": 1, "path": "Assets/Main.fcg", "startByte": 10, "endByte": 14, "startLine": 3, "startCol": 5}},
+        {"rule": "source.read", "severity": "error", "phase": "source", "message": "cannot read file", "span": {"file": 1, "path": "Assets/Main.fcg", "startByte": 10, "endByte": 14, "startLine": 3, "startCol": 5}}
+      ],
+      "expectedMessages": ["cannot read file"]
+    },
+    {
+      "name": "same-rule-span-different-message-kept",
+      "input": [
+        {"rule": "sema.type_mismatch", "severity": "error", "phase": "sema", "message": "cannot assign string to int", "span": {"file": 2, "path": "Assets/Main.fcg", "startByte": 20, "endByte": 26, "startLine": 7, "startCol": 3}},
+        {"rule": "sema.type_mismatch", "severity": "error", "phase": "sema", "message": "cannot assign bool to int", "span": {"file": 2, "path": "Assets/Main.fcg", "startByte": 20, "endByte": 26, "startLine": 7, "startCol": 3}}
+      ],
+      "expectedMessages": ["cannot assign string to int", "cannot assign bool to int"]
+    },
+    {
+      "name": "insert-order-preserved",
+      "input": [
+        {"rule": "source.read", "severity": "error", "phase": "source", "message": "z-first", "span": {"path": "b.fcg", "startLine": 9, "startCol": 1}},
+        {"rule": "source.read", "severity": "error", "phase": "source", "message": "a-second", "span": {"path": "a.fcg", "startLine": 1, "startCol": 1}},
+        {"rule": "source.path", "severity": "warning", "phase": "source", "message": "m-third", "span": {"path": "a.fcg", "startLine": 2, "startCol": 4}}
+      ],
+      "expectedMessages": ["z-first", "a-second", "m-third"]
+    }
+  ]
+}

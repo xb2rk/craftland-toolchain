@@ -8,13 +8,17 @@
 // commit red immediately, while the fix is still cheap.
 //
 // This file starts Phase 0 with the FEATURE-MATRIX schema and the
-// numeric-literal rule. The import-DAG table and field ratchet from
-// V3's archguard join as soon as the packages they constrain exist;
-// do not resurrect them here against empty directories.
+// numeric-literal rule. The field-count ratchet joined in Phase 1
+// with the first core structs (contract.Diagnostic, contract.Span);
+// the import-DAG table joins as soon as the packages it constrains
+// exist. Do not resurrect either against empty directories.
 package archguard_test
 
 import (
 	"encoding/json"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"os"
 	"path/filepath"
 	"strings"
@@ -141,5 +145,75 @@ func TestNoDuplicatedIDSpaceLiterals(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+// fieldRatchet caps struct field counts for named core structs.
+// Adding a field to a capped struct is the cheapest local change
+// and the cost (every reader must understand the whole struct, zero
+// values go ambiguous) is deferred indefinitely — that is exactly
+// how V3's sema.Ref grew to 25 fields behind a comment saying only
+// some are meaningful per kind. The ratchet turns silent growth
+// into a deliberate, reviewed edit: raising a cap means updating
+// this table with the reason in the same commit. A core struct
+// lands together with its entry here (Phase 1: Diagnostic, Span;
+// later phases add IR/Ref/TypeRef as they land).
+var fieldRatchet = map[string]int{
+	"contract.Diagnostic": 5,
+	"contract.Span":       6,
+}
+
+// TestStructFieldRatchet enforces fieldRatchet for the listed
+// structs, located by parsing the owning package with go/ast. A
+// listed struct that disappears is a failure, not a skip: silently
+// dropping the cap would quietly un-ratchet the struct.
+func TestStructFieldRatchet(t *testing.T) {
+	root := compilerRoot(t)
+	dir := filepath.Join(root, "internal", "contract")
+	fset := token.NewFileSet()
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := map[string]int{}
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".go") || strings.HasSuffix(e.Name(), "_test.go") {
+			continue
+		}
+		path := filepath.Join(dir, e.Name())
+		f, err := parser.ParseFile(fset, path, nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, decl := range f.Decls {
+			gd, ok := decl.(*ast.GenDecl)
+			if !ok || gd.Tok != token.TYPE {
+				continue
+			}
+			for _, spec := range gd.Specs {
+				ts, ok := spec.(*ast.TypeSpec)
+				if !ok {
+					continue
+				}
+				st, ok := ts.Type.(*ast.StructType)
+				if !ok {
+					continue
+				}
+				key := "contract." + ts.Name.Name
+				if _, listed := fieldRatchet[key]; listed {
+					found[key] = st.Fields.NumFields()
+				}
+			}
+		}
+	}
+	for key, capN := range fieldRatchet {
+		n, ok := found[key]
+		if !ok {
+			t.Errorf("ratcheted struct %s not found in internal/contract; keep the entry or remove it deliberately", key)
+			continue
+		}
+		if n > capN {
+			t.Errorf("%s: %d fields exceeds ratchet cap %d (raise the cap in fieldRatchet with a reason in the same commit)", key, n, capN)
+		}
 	}
 }
