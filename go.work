@@ -2,5 +2,6 @@ go 1.27.5
 
 use (
 	./compiler-v2.5
+	./compiler-v3
 	./tools
 )
