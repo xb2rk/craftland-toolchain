@@ -120,9 +120,41 @@ ngay trong các increment tương ứng, fixture ma trận server↔client đón
   bench tổng thể, regression >5% phải có lý do văn bản.
 - Khôi phục CI: chuyển `archived/ci/verify.yml` về `.github/workflows/`, `go-version-file: compiler/go.mod`
   đã đúng sẵn; cổng CI = lệnh local Phase 6.
-- Deferred-seam (sau cutover, vẫn theo increment): cache L1/L2 → L3+fccache → parallel → backend public API → studiowrap.
+- Deferred-seam: xem Phase 9 (cache/blob, incremental, parallel, daemon/hot-reload) — làm sau cutover
+  theo từng increment, không chặn cutover.
 - Dọn vật lý cuối: `.agents/v2.5/` → `archived/agents-v2.5/`, docs cũ thừa xác nhận đã vào matrix thì xóa;
   giữ `archived/compiler-v1` làm oracle cho tới khi parity matrix xanh toàn bộ.
+
+## Phase 9 — Deferred seams: cache/blob, incremental, parallel, daemon (sau cutover)
+
+Thiết kế theo `.agents/v2.5/DESIGN-BIGBANG.md` §7 + bằng chứng V1 (`internal/incremental` 787 LOC,
+cache L3 + `cmd/fccache`, `internal/filelock`, `internal/parallel`, `internal/studiowrap`).
+Nguyên tắc xuyên suốt: mọi thứ dưới đây nằm ở `session` trở lên; core thuần (archguard cấm IO/spawn)
+là điều kiện tiên quyết đã giữ từ Phase 1, nên các mục này là thêm package ở seam có sẵn, không sửa lõi.
+Thứ tự increment:
+
+1. **Store + khóa cache**: `session.Store` với khóa suy từ dữ liệu tất định
+   `(Generation.Digest, source digest, allocator seed)` — allocator keyed-hash làm ID ổn định không
+   phụ thuộc thứ tự nên cache per-graph có ý nghĩa thật. L1 (parse) + L2 (per-graph) chỉ chứa dữ liệu
+   *pre-ID* (bài học V1); L3 exact-bundle publish nguyên tử bằng rename, maintenance dùng try-lock
+   kiểu V1 `filelock` (entry bận thì skip, không block compile), có CLI quản lý kiểu `fccache`.
+2. **Incremental**: đơn vị là một graph; closure của graph = module imports + symbol đã dùng,
+   suy trực tiếp từ `Ref` của sema (dữ liệu typed có sẵn từ Phase 3) → chỉ emit lại graph đổi +
+   graph phụ thuộc đổi. Không cần sửa sema/emit.
+3. **Parallel**: lowering song song tất định ở tầng session (worker pool không mang type compiler,
+   mẫu V1 `internal/parallel`); invariant bắt buộc: sort trước khi hash/ghi, số worker không đổi output
+   (có test đổi worker count). Đo bằng bench cùng harness Phase 4.
+4. **Backend public API**: `contract`/`backend` kiểu V1 (`LoadInputs`, `BundleIdentity`, `Proof`,
+   `CompareOutputs`) để wrapper/daemon dùng mà không chạm internals.
+5. **Daemon / hot-reload**: vòng lặp mỏng quanh session — giữ `Generation` + `Index` + program;
+   snapshot mới → rebuild Index (phần rẻ, đo được) → chỉ emit lại graph đổi qua Store.
+   Đây là row `seam-daemon-hotreload` trong FEATURE-MATRIX.
+6. **Studiowrap slot mode**: cuối cùng vì phụ thuộc bề mặt Studio/asar (argv slot, project lock,
+   serve/shadow/off, rollback về stock khi lỗi, telemetry JSONL; publish luôn stock-direct).
+
+**Cổng của mỗi mục:** output phải *không đổi* so với đường không cache/không parallel/đầy đủ
+(invariant parity trên fixture của Phase 5–6) — cache/parallel chỉ được nhanh hơn, không được khác;
+cải tiến hiệu năng phải có số bench trước/sau trong commit.
 
 ## Memory mỗi session (protocol)
 

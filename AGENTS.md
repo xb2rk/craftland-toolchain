@@ -40,10 +40,10 @@ trong FEATURE-MATRIX kèm nguồn, không sửa lặng lẽ.
 | --- | --- | --- |
 | `studio.resources` | `${LOCALAPPDATA}\Programs\Craftland Studio\resources` | `app.asar` / `app.real.asar` (stock backup) |
 | `compiler.release` | `${LOCALAPPDATA}\Programs\Craftland Studio\resources\LocalData\Utilities\UGCLanguage\release` | stock `fccompile.exe` OB56 1.14.1, 48 `.fcc`, `BuiltinSymbol.json`, `UGCMetaTypeMap.bytes` |
-| `compiler.release.1140` | `${USERPROFILE}\.vscode\extensions\craftlandstudio.ffugclanguage-1.12.0\library\release` | pin `fccompile.exe` 1.14.0 |
+| `compiler.release.1140` | `${USERPROFILE}\.vscode\extensions\craftlandstudio.ffugclanguage-1.12.1\library\release` | pin `fccompile.exe` (lưu ý: ext 1.12.1 hiện ship bản 1.14.1; bản 1.14.0 đã vắng — xem INDEX) |
 | `project.pvz` | `${PROJECTS_ROOT}\PlantsVsZombiesFCC` | project thật + `Temp\UGCLanguage\editorGen` + `Assets` |
-| `project.fc-format` | `${PROJECTS_ROOT}\PlantsVsZombiesFCC\tools\fc-format` | `docs/GRAMMAR.md` (authority ngữ pháp/ngữ nghĩa số 1); `docs/GRAMMAR_AND_SYNTAX.md`, `docs/ARCHITECTURE.md` phụ |
-| `ext.ffugclanguage` | `${USERPROFILE}\.vscode\extensions\craftlandstudio.ffugclanguage-1.12.0` | `dist/server_syntax.js`, `library/release`, copilot instructions |
+| `grammar.formatter` | `${USERPROFILE}\Documents\Git\craftland-formatter` | `docs/GRAMMAR.md` 1290 dòng (authority ngữ pháp/ngữ nghĩa số 1, đã kiểm chứng 2026-12-28); `docs/GRAMMAR_AND_SYNTAX.md`, `docs/ARCHITECTURE.md` phụ. Bản vendored trong PVZ xem `project.pvz` |
+| `ext.ffugclanguage` | `${USERPROFILE}\.vscode\extensions\craftlandstudio.ffugclanguage-1.12.1` | `dist/server_syntax.js`, `library/release`, copilot instructions |
 | `project.digapet` / `project.fish-it` / `project.lethalrun` / `project.plantsvspet` / `project.stealapet` | `${PROJECTS_ROOT}\<DigAPet\|fish-it\|LethalRun\|plantsvspet\|StealAPet-2611041441-build>` | 6 project test/parity thật (mỗi project: `Assets` + `Temp\UGCLanguage\editorGen`) |
 | `cache.root` | `${LOCALAPPDATA}\craftland-toolchain\cache` | cache local (bounded policy) |
 

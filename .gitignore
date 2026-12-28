@@ -42,3 +42,6 @@ lab/grammar-oracle/out/
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# --- Derived search indexes (rebuildable, never committed) ---
+/.zvec-grep/

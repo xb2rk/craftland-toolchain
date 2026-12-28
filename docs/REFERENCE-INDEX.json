@@ -44,14 +44,14 @@
     },
     {
       "id": "compiler.release.1140",
-      "path": "${USERPROFILE}\\.vscode\\extensions\\craftlandstudio.ffugclanguage-1.12.0\\library\\release",
-      "purpose": "Currently pinned OB56 1.14.0 oracle used by profiles.json, golden and testenv.",
+      "path": "${USERPROFILE}\\.vscode\\extensions\\craftlandstudio.ffugclanguage-1.12.1\\library\\release",
+      "purpose": "Pinned OB56 oracle location used by profiles.json, golden and testenv. NOTE 2026-12-28: the ext 1.12.0 directory no longer exists on this machine; ext 1.12.1 ships fccompile OB56 1.14.1 (hash below), so the pinned 1.14.0 binary (old sha 3349E38D...1108C) is absent — revisit the profiles pin in the Phase 1 dialect increment; never silently treat this binary as 1.14.0.",
       "readOnly": true,
       "files": [
         {
           "name": "fccompile.exe",
-          "sha256": "3349E38D80FB38ED15418EAA0F4301E2CCD7F912197B767BECA06762E1D1108C",
-          "version": "OB56 1.14.0"
+          "sha256": "DAC143C39CBB1AD7B17AAE0D07B9ED64BF1A66A53ECC79668D2A9BAEF9A0261E",
+          "version": "OB56 1.14.1 (via ext 1.12.1; 1.14.0 pin binary absent on this machine)"
         },
         {
           "name": "BuiltinSymbol.json",
@@ -78,11 +78,23 @@
         "docs/history/FC_COMPILER_EXTERNAL_EVIDENCE_2026-10-26.md",
         "baselines/plantsvszombies.json"
       ],
-      "authority": "docs/GRAMMAR.md (1066 lines, 2026-12-26) is the single source of truth for FC grammar: full token vocabulary, 124 parser rules, precedence, and §11 ambiguity resolutions. OB56 may extend OB55; start from this spec + V1 evidence, then probe oracle only for deltas."
+      "authority": "Vendored copy + baselines; reachable only when CRAFTLAND_PROJECTS_ROOT is set. The current primary GRAMMAR authority on this machine is reference grammar.formatter below. OB56 may extend OB55; start from the spec + V1 evidence, then probe oracle only for deltas."
+    },
+    {
+      "id": "grammar.formatter",
+      "path": "${USERPROFILE}\\Documents\\Git\\craftland-formatter",
+      "purpose": "FC formatter/linter repo; current GRAMMAR authority lives here (verified 2026-12-28).",
+      "readOnly": true,
+      "keyDocs": [
+        "docs/GRAMMAR.md",
+        "docs/GRAMMAR_AND_SYNTAX.md",
+        "docs/ARCHITECTURE.md"
+      ],
+      "authority": "docs/GRAMMAR.md (1290 lines, verified present 2026-12-28) is the current single source of truth for FC grammar: full token vocabulary, parser rules, precedence, and ambiguity resolutions."
     },
     {
       "id": "ext.ffugclanguage",
-      "path": "${USERPROFILE}\\.vscode\\extensions\\craftlandstudio.ffugclanguage-1.12.0",
+      "path": "${USERPROFILE}\\.vscode\\extensions\\craftlandstudio.ffugclanguage-1.12.1",
       "purpose": "Craftland Studio VSCode extension: syntax/semantic language server bundle and release library.",
       "readOnly": true,
       "keyDocs": [
