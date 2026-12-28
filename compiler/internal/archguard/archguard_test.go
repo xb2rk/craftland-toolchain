@@ -368,6 +368,8 @@ var fieldRatchet = map[string]int{
 	"sema.OutputDecl":    2,
 	"sema.OutputBuffer":  2,
 	"sema.CollectionABI": 4,
+	"sema.VectorABI":     4,
+	"sema.AxisABI":       2,
 }
 
 // TestStructFieldRatchet enforces fieldRatchet for the listed

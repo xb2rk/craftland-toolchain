@@ -112,7 +112,7 @@ func TestBinaryResultArithmetic(t *testing.T) {
 		{"enum+int rejected exact-scalar", ast.OpAdd, byName("PlainRank"), i, false, 0, false},
 		{"string enum+int rejected", ast.OpAdd, byName("Mood"), i, false, 0, false},
 		{"string enum+string concat via right scalar", ast.OpAdd, byName("Mood"), s, false, dialect.BuiltinString, true},
-		{"vector+vector deferred", ast.OpAdd, sc(dialect.BuiltinVector3), sc(dialect.BuiltinVector3), false, 0, false},
+		{"vector+vector via vector ABI", ast.OpAdd, sc(dialect.BuiltinVector3), sc(dialect.BuiltinVector3), false, dialect.BuiltinVector3, true},
 	}
 	for _, tc := range cases {
 		got, ok := reg.BinaryResultMode(tc.op, rv(tc.l), rv(tc.r), tc.compound)

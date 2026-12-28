@@ -58,8 +58,13 @@ func (r *Registry) BinaryResultMode(op ast.BinaryOp, left, right CastValue, allo
 	if !operandUsable(left) || !operandUsable(right) {
 		return TypeHandle{}, false
 	}
+	// V1 tries the vector ABI first (bindVectorOperator); on
+	// failure it falls through to the scalar rules below, which
+	// is why vector equality and string concat still typecheck.
 	if isVectorOperand(left.Type) || isVectorOperand(right.Type) {
-		return TypeHandle{}, false // delegated: sema-vector
+		if res, ok := r.VectorBinaryResult(op, left, right); ok {
+			return res, true
+		}
 	}
 	// String concat wins for + when either side is a string
 	// scalar (V1 checks spellings before the op switch).
