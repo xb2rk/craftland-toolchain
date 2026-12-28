@@ -119,6 +119,9 @@ func (r *Registry) typeIdentity(h TypeHandle) string {
 	case *FuncTypePayload:
 		return r.signatureIdentity(p)
 	case *GenericTypePayload:
+		if p.Family == "entity" && len(p.Args) == 0 {
+			return "entity"
+		}
 		parts := make([]string, len(p.Args))
 		for i, a := range p.Args {
 			parts[i] = r.typeIdentity(a)
@@ -208,7 +211,19 @@ func (r *Registry) DerivedTypeID(h TypeHandle, al *alloc.Allocator) (uint64, boo
 		id := al.InternType(key, "func", nil)
 		return id, id != 0
 	case *GenericTypePayload:
-		if p.Family != "entity" || len(p.Args) != 1 {
+		if p.Family != "entity" {
+			return 0, false
+		}
+		if len(p.Args) == 0 {
+			// Bare entity: dialect pin 240, never interned
+			// (Phase 7 stock probe, #38 item 1).
+			row, ok := dialect.CarrierOf(dialect.BuiltinEntity)
+			if !ok || !row.HasPin {
+				return 0, false
+			}
+			return row.Pin, true
+		}
+		if len(p.Args) != 1 {
 			return 0, false
 		}
 		if arg, ok := p.Args[0].Payload.(*NamedTypePayload); ok && arg.Target.Kind == KindGraph {

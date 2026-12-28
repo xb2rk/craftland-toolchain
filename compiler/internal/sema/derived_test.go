@@ -269,6 +269,53 @@ func TestDerivedTypeIDFailClosed(t *testing.T) {
 	}
 }
 
+// TestDerivedBareEntityNumeric pins #38 item 1 by stock probe:
+// bare entity carries dialect pin 240 (carrier row), so
+// DerivedTypeID resolves it without interning, and collections
+// over it intern with part 240 under identity "entity".
+func TestDerivedBareEntityNumeric(t *testing.T) {
+	reg, from := derivedFixture(t)
+	al := alloc.New(uint64(dialect.IDFloor), nil)
+	reg.AllocateNamedSymbols(al)
+	bare := sema.GenericType("entity", nil)
+	row, _ := dialect.CarrierOf(dialect.BuiltinEntity)
+	if id, ok := reg.DerivedTypeID(bare, al); !ok || id != row.Pin {
+		t.Fatalf("bare entity ID = %d/%v, want dialect pin %d", id, ok, row.Pin)
+	}
+	if len(al.DerivedTypes()) != 0 {
+		t.Fatalf("bare entity must not intern a derived entry")
+	}
+	listBare := sema.ListType(bare)
+	if key, ok := reg.DerivedKey(listBare); !ok || key != `List["entity"]` {
+		t.Fatalf("List<entity> key = %q/%v, want List[\"entity\"]", key, ok)
+	}
+	id, ok := reg.DerivedTypeID(listBare, al)
+	if !ok || id == 0 {
+		t.Fatalf("List<entity> intern = %d/%v", id, ok)
+	}
+	found := false
+	for _, dt := range al.DerivedTypes() {
+		if dt.ID == id && len(dt.Parts) == 1 && dt.Parts[0] == row.Pin {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("List<entity> parts must be [%d]: %+v", row.Pin, al.DerivedTypes())
+	}
+	// Map<entity,int> likewise; resolve through ResolveType too
+	// (the pre-intern walk keys off checker handles).
+	intH := sema.ScalarType(dialect.BuiltinInt)
+	mapH := sema.MapType(bare, intH)
+	if key, ok := reg.DerivedKey(mapH); !ok || key != `Map["entity","int"]` {
+		t.Errorf("Map<entity,int> key = %q/%v", key, ok)
+	}
+	resolved := resolveOK(t, reg, from, ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeGeneric,
+		Name: "List", Family: ast.FamilyList, Args: []ast.DomainType{namedType("entity")}}})
+	if !sema.SameType(resolved, listBare) {
+		t.Errorf("resolved List<entity> = %+v, want %+v", resolved, listBare)
+	}
+}
+
 // TestDerivedAllObjectCollapse pins the erased-family collapse
 // (V1 typid.go AssemblyGenericFamily): List<object> and
 // Map<object,object> resolve to the pinned family IDs and are

@@ -150,6 +150,43 @@ func TestDefaultGuard(t *testing.T) {
 	}
 }
 
+// TestTupleFieldCarrierGrid pins tuple fields over the carrier
+// kinds the stock probe exercised: bare entity, a collection,
+// and a nested tuple type resolve from the declaration module,
+// and overrides check element-wise (nil into a collection field
+// per the stock nil probe).
+func TestTupleFieldCarrierGrid(t *testing.T) {
+	listIntField := ast.FieldDecl{Name: "Items", Type: &ast.DomainType{Type: ast.TypeRef{
+		Kind: ast.TypeGeneric, Name: "List", Family: ast.FamilyList,
+		Args: []ast.DomainType{namedType("int")}}}}
+	reg, from := tupleInlineRegistry(t,
+		tupleDecl("Pair", field("Low", "int", nil), field("High", "int", nil)),
+		tupleDecl("Outer",
+			field("In", "Pair", nil),
+			field("Owner", "entity", nil),
+			listIntField,
+		))
+	outer := resolveOK(t, reg, from, namedType("Outer"))
+	typ, slot, ok := reg.TupleFieldType(outer, "Owner")
+	if !ok || slot != 1 || !sema.SameType(typ, sema.GenericType("entity", nil)) {
+		t.Fatalf("Outer.Owner = %+v slot=%d ok=%v, want bare entity slot 1", typ, slot, ok)
+	}
+	intH := sc(dialect.BuiltinInt)
+	typ, slot, ok = reg.TupleFieldType(outer, "Items")
+	if !ok || slot != 2 || !sema.SameType(typ, sema.ListType(intH)) {
+		t.Fatalf("Outer.Items = %+v slot=%d ok=%v, want List<int> slot 2", typ, slot, ok)
+	}
+	pairH := resolveOK(t, reg, from, namedType("Pair"))
+	plan, ok := reg.TupleLiteralPlan(outer, []sema.NamedValue{
+		{Name: "Owner", Value: rv(sema.GenericType("entity", nil))},
+		{Name: "In", Value: rv(pairH)},
+		{Name: "Items", Value: sema.NilCastValue()},
+	})
+	if !ok || len(plan) != 3 {
+		t.Fatalf("carrier-grid plan = %+v/%v", plan, ok)
+	}
+}
+
 func TestRefTupleFieldPayload(t *testing.T) {
 	reg, from := derivedFixture(t)
 	pair := resolveOK(t, reg, from, namedType("Pair"))

@@ -96,6 +96,12 @@ func (r *Registry) assignable(want, actual TypeHandle, inContainer, noStringRule
 			}
 		}
 	}
+	// Bare entity accepts any entity-view actual, never the
+	// reverse (V1 canAssign rootEntityType rule; Phase 7 stock
+	// probe rejected bare -> entity<Comp>).
+	if isBareEntity(want) && isEntityGeneric(actual) {
+		return true
+	}
 	// Alias on the want side: evaluate the alias expression
 	// against the actual type (V1 aliasAccepts).
 	if p, ok := want.Payload.(*NamedTypePayload); ok && p.Target.Kind == KindAlias {
@@ -109,11 +115,18 @@ func (r *Registry) assignable(want, actual TypeHandle, inContainer, noStringRule
 	}
 	// Alias on the actual side: single-leaf aliases expand to
 	// their target; binary aliases have no single target type.
+	// Cyclic alias pairs fail closed via the same seen guard
+	// as the want side (Phase 7 audit: unbounded recursion).
 	if p, ok := actual.Payload.(*NamedTypePayload); ok && p.Target.Kind == KindAlias {
+		if seen[p.Target] {
+			return false
+		}
 		d, ok := r.declOf(p.Target).(*ast.AliasDecl)
 		if !ok {
 			return false
 		}
+		seen[p.Target] = true
+		defer delete(seen, p.Target)
 		target, ok := r.aliasLeafHandle(d, moduleOf(p.Target))
 		if !ok {
 			return false
@@ -282,6 +295,9 @@ func (r *Registry) nominalAssignable(want, actual TypeHandle) bool {
 // Color carriers, aliases, function types, tuples, and
 // components are nullable; a define type is nullable unless
 // declared [notnull]; enums and plain scalars are not.
+// Phase 7 stock probe adds: entity generics (bare and <T>)
+// and List/Map collections accept nil (V1 operandAssignable
+// isEntity/collection nil branch).
 func (r *Registry) NilAssignable(want TypeHandle) bool {
 	if !want.Valid() {
 		return false
@@ -301,8 +317,30 @@ func (r *Registry) NilAssignable(want TypeHandle) bool {
 		return false
 	case *FuncTypePayload:
 		return want.Class == TypeFunc
+	case *ListTypePayload:
+		return want.Class == TypeList
+	case *MapTypePayload:
+		return want.Class == TypeMap
+	case *GenericTypePayload:
+		// Entity views (bare and <T>) accept nil (V1
+		// operandAssignable isEntity branch; Phase 7 stock
+		// probe accepted var v entity<LevelObject> = nil).
+		return want.Class == TypeGeneric && p.Family == "entity"
 	}
 	return false
+}
+
+// isBareEntity reports the empty entity generic handle.
+func isBareEntity(h TypeHandle) bool {
+	p, ok := h.Payload.(*GenericTypePayload)
+	return ok && h.Class == TypeGeneric && p.Family == "entity" && len(p.Args) == 0
+}
+
+// isEntityGeneric reports any entity generic handle, bare or
+// with one argument.
+func isEntityGeneric(h TypeHandle) bool {
+	p, ok := h.Payload.(*GenericTypePayload)
+	return ok && h.Class == TypeGeneric && p.Family == "entity" && len(p.Args) <= 1
 }
 
 func hasNotNull(decs []ast.Decorator) bool {

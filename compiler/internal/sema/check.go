@@ -531,23 +531,14 @@ func (c *checker) checkHeaderDecl(d ast.Decl) {
 }
 
 // resolveType resolves a type position in the current module,
-// with two checker-level additions over ResolveType:
-//   - bare `entity` has no scalar identity there (Phase 3
-//     decision), but source writes it constantly; its handle
-//     is the empty entity generic (the convention graph-refs
-//     already uses for entity receivers).
-//   - graph names as generic arguments (entity<Other>): the
-//     named-type attempts deliberately exclude KindGraph
-//     (graphs are not value types), but postfix projections
-//     name them in type position; resolve the visible graph.
+// with one checker-level addition over ResolveType: graph
+// names as generic arguments (entity<Other>): the named-type
+// attempts deliberately exclude KindGraph (graphs are not
+// value types), but postfix projections name them in type
+// position; resolve the visible graph. (Bare `entity`
+// resolves in ResolveType itself since Phase 7.)
 func (c *checker) resolveType(dt ast.DomainType) (TypeHandle, bool) {
 	if h, ok := c.reg.ResolveType(c.mod, dt); ok {
-		c.recordTypeSpan(dt, h)
-		return h, true
-	}
-	if dt.Qualifier == "" && dt.Type.Name == "entity" &&
-		(dt.Type.Kind == ast.TypeReserved || dt.Type.Kind == ast.TypeNamed) {
-		h := GenericType("entity", nil)
 		c.recordTypeSpan(dt, h)
 		return h, true
 	}

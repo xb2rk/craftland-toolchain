@@ -341,6 +341,94 @@ func TestMapEntityAndAliasIntersection(t *testing.T) {
 	}
 }
 
+// TestBareEntityResolution pins the Phase 7 stock probe
+// (fresh fccompile.exe OB56 runs, 2026-12-29): bare `entity`
+// resolves in every type position (param/return/var/tuple
+// field/collection element), carries dialect pin 240, accepts
+// entity<Comp> actuals (V1 canAssign rootEntityType rule) but
+// not the reverse, and nil assigns to bare entity, entity<Comp>
+// and collections (V1 operandAssignable entity/collection nil
+// rule, stock probe var-nils accepted).
+func TestBareEntityResolution(t *testing.T) {
+	reg := typeFixtureRegistry(t)
+	from := typeModule(t, reg)
+	bare := resolveOK(t, reg, from, namedType("entity"))
+	if !sema.SameType(bare, sema.GenericType("entity", nil)) {
+		t.Fatalf("bare entity handle = %+v, want Generic(entity,nil)", bare)
+	}
+	reserved := resolveOK(t, reg, from, ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeReserved, Name: "entity"}})
+	if !sema.SameType(reserved, bare) {
+		t.Fatalf("reserved bare entity = %+v, want %+v", reserved, bare)
+	}
+	listEnt := resolveOK(t, reg, from, ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeGeneric,
+		Name: "List", Family: ast.FamilyList, Args: []ast.DomainType{namedType("entity")}}})
+	if !listEnt.Valid() {
+		t.Fatalf("List<entity> must resolve")
+	}
+	mapEnt := resolveOK(t, reg, from, ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeGeneric,
+		Name: "Map", Family: ast.FamilyMap, Args: []ast.DomainType{namedType("string"), namedType("entity")}}})
+	if !mapEnt.Valid() {
+		t.Fatalf("Map<string,entity> must resolve")
+	}
+	entView := resolveOK(t, reg, from, ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeGeneric,
+		Name: "entity", Family: ast.FamilyEntity, Args: []ast.DomainType{namedType("View")}}})
+	if !reg.Assignable(bare, entView, false) {
+		t.Errorf("entity<View> must assign to bare entity (stock probe accepted, V1 canAssign)")
+	}
+	if reg.Assignable(entView, bare, false) {
+		t.Errorf("bare entity must NOT assign to entity<View> (stock probe rejected)")
+	}
+	if !reg.Assignable(bare, bare, false) {
+		t.Errorf("bare entity must assign to itself")
+	}
+	for name, h := range map[string]sema.TypeHandle{
+		"bare entity": bare, "entity<View>": entView,
+		"List<int>": resolveOK(t, reg, from, ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeGeneric,
+			Name: "List", Family: ast.FamilyList, Args: []ast.DomainType{namedType("int")}}}),
+		"Map<string,int>": resolveOK(t, reg, from, ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeGeneric,
+			Name: "Map", Family: ast.FamilyMap, Args: []ast.DomainType{namedType("string"), namedType("int")}}}),
+	} {
+		if !reg.NilAssignable(h) {
+			t.Errorf("nil must assign to %s (stock probe)", name)
+		}
+	}
+}
+
+// TestAliasChainAndCycle pins alias expansion depth: a
+// two-hop chain assigns both directions, and a cyclic alias
+// pair fails closed instead of recursing forever (the
+// want-side seen guard existed; the actual-side expansion
+// must carry the same guard).
+func TestAliasChainAndCycle(t *testing.T) {
+	aliasTo := func(name, target string) ast.Decl {
+		return &ast.AliasDecl{Name: name, Type: &ast.AliasTypeExpr{Type: namedType(target)}}
+	}
+	f := &ast.File{Path: "project/Alias.fcc", HeaderDecls: []ast.Decl{
+		aliasTo("Alpha", "Beta"), aliasTo("Beta", "int"),
+		aliasTo("CycA", "CycB"), aliasTo("CycB", "CycA"),
+	}}
+	reg := sema.Build([]*ast.File{f}, nil, nil)
+	from := reg.SourceModule("project/Alias.fcc")
+	intH := resolveOK(t, reg, from, namedType("int"))
+	alpha := resolveOK(t, reg, from, namedType("Alpha"))
+	if !reg.Assignable(intH, alpha, false) {
+		t.Errorf("int must accept Alpha (chain Alpha->Beta->int)")
+	}
+	if !reg.Assignable(alpha, intH, false) {
+		t.Errorf("Alpha must accept int (want-side chain)")
+	}
+	cyc := resolveOK(t, reg, from, namedType("CycA"))
+	if reg.Assignable(intH, cyc, false) {
+		t.Errorf("cyclic alias must not assign to int")
+	}
+	if reg.Assignable(cyc, intH, false) {
+		t.Errorf("int must not assign to cyclic alias")
+	}
+	if _, ok := reg.ScalarCarrier(cyc); ok {
+		t.Errorf("cyclic alias must have no scalar carrier")
+	}
+}
+
 func TestNilAssignable(t *testing.T) {
 	reg := typeFixtureRegistry(t)
 	from := typeModule(t, reg)

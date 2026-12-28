@@ -38,9 +38,17 @@ func scalarByName(name string) (TypeHandle, bool) {
 		return TypeHandle{}, false
 	}
 	switch row.Type {
-	case dialect.BuiltinList, dialect.BuiltinMap, dialect.BuiltinEntity:
-		// Generic families and bare entity have no scalar identity.
+	case dialect.BuiltinList, dialect.BuiltinMap:
+		// Generic families have no scalar identity.
 		return TypeHandle{}, false
+	case dialect.BuiltinEntity:
+		// Bare entity is the empty entity generic (Phase 7
+		// stock probe: it resolves in every type position and
+		// carries dialect pin 240; #38 item 4 decided against
+		// ScalarType(BuiltinEntity) because the empty generic
+		// is the load-bearing bare-entity handle across cast,
+		// graph-refs, lower and emit).
+		return GenericType("entity", nil), true
 	}
 	return ScalarType(row.Type), true
 }

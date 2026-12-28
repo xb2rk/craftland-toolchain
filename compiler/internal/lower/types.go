@@ -103,12 +103,9 @@ func (l *lowerer) convertGeneric(h sema.TypeHandle, span contract.Span, fam ir.G
 		gp.Args = append(gp.Args, l.convertType(a, span))
 	}
 	out.Payload = gp
-	// Bare entity (no args) has no derived identity; entity
-	// debt #38 tracks its numeric path. Every other generic
-	// shape must have been interned before the freeze.
-	if fam == ir.FamilyEntity && len(args) == 0 {
-		return out
-	}
+	// Bare entity resolves through DerivedTypeID to the
+	// dialect pin (240); every other generic shape must have
+	// been interned before the freeze.
 	if id, ok := l.reg.DerivedTypeID(h, l.al); ok {
 		out.SymbolID, out.HasSymbol = id, true
 	} else {
