@@ -1,0 +1,6 @@
+[platform_client]
+static graph ClientProbe {
+  func Run() int {
+    return ServerOnly()
+  }
+}

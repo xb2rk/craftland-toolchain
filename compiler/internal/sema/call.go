@@ -55,6 +55,7 @@ type Candidate struct {
 	Result    TypeHandle
 	HasResult bool
 	Builtin   bool
+	Platform  Platform
 }
 
 // CallArg is one already-resolved argument. OutName is set for
@@ -281,19 +282,22 @@ func (r *Registry) CandidateFromDecl(target SymbolID) (Candidate, bool) {
 	from := moduleOf(target)
 	var sig ast.Signature
 	var async bool
+	var platform Platform
 	switch d := r.declOf(target).(type) {
 	case *ast.FuncDecl:
-		sig, async = d.Sig, d.Async
+		sig, async, platform = d.Sig, d.Async, PlatformFromDecorators(d.Decorators)
 	case *ast.FuncHeaderDecl:
-		sig, async = d.Sig, d.Async
+		sig, async, platform = d.Sig, d.Async, PlatformFromDecorators(d.Decorators)
 	case *ast.DeclareFuncDecl:
+		// Declare members carry no decorator slot in the AST;
+		// their declaring graph's platform applies (checker).
 		sig, async = d.Sig, d.Async
 	case *ast.DefineFuncPointDecl:
 		sig, async = d.Sig, d.Async
 	default:
 		return Candidate{}, false
 	}
-	cand := Candidate{Target: target, HasTarget: true, Module: target.Module, Async: async}
+	cand := Candidate{Target: target, HasTarget: true, Module: target.Module, Async: async, Platform: platform}
 	for _, p := range sig.Params {
 		h, ok := r.ResolveType(from, p.Type)
 		if !ok {

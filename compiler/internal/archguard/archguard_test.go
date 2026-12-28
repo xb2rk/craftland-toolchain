@@ -356,7 +356,7 @@ var fieldRatchet = map[string]int{
 	"sema.CastValue":          2,
 	"sema.CastResult":         4,
 	"sema.CallParam":          3,
-	"sema.Candidate":          8,
+	"sema.Candidate":          9,
 	"sema.CallArg":            2,
 	"sema.MatchContext":       1,
 	"sema.MatchResult":        3,
@@ -385,6 +385,8 @@ var fieldRatchet = map[string]int{
 	"sema.ElementEnumValue":     4,
 	"sema.ElementEnumRecorder":  1,
 	"sema.EnumValueRefPayload":  3,
+	"sema.PlatformGate":         2,
+	"sema.PlatformViolation":    5,
 }
 
 // TestStructFieldRatchet enforces fieldRatchet for the listed
