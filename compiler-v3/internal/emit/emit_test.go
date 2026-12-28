@@ -119,6 +119,27 @@ func TestEmitEnumStorageIDs(t *testing.T) {
 	}
 }
 
+func TestEmitPropertyReturnType(t *testing.T) {
+	// D-6 lock: Property results carry the declared Property pin
+	// (180) on ReturnType, while the parameter storage type is the
+	// int64 carrier pin (108).
+	out := emitProject(t, "graph Main {\n  func Loop(p Property) Property {\n    return p\n  }\n}\n")
+	fns := wire.MsgList(out.Graphs[0].Msg, wire.GraphFieldFunctions)
+	if len(fns) != 1 {
+		t.Fatalf("funcs=%d", len(fns))
+	}
+	if rt, ok := wire.MsgVar(fns[0], wire.FuncCallerFieldReturnType); !ok || rt != 180 {
+		t.Fatalf("return type=%d,%v want Property pin 180", rt, ok)
+	}
+	defs := wire.MsgList(fns[0], wire.FuncCallerFieldDefParamInfos)
+	if len(defs) != 1 {
+		t.Fatalf("defparams=%d", len(defs))
+	}
+	if tid, ok := wire.MsgVar(defs[0], wire.FuncDefParamFieldType); !ok || tid != 108 {
+		t.Fatalf("param storage=%d,%v want int64 pin 108", tid, ok)
+	}
+}
+
 func TestEmitLiteralCarriers(t *testing.T) {
 	src := "graph Main {\n  a int64 = 1_000\n  b int = 0xFF\n  c float = 1.5e2\n  d string = \"hi\\n\"\n  e bool = true\n  f BigFloat = 2.5\n  g int = 7\n  h bool = false\n}\n"
 	out := emitProject(t, src)

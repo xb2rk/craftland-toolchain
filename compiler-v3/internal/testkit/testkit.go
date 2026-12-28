@@ -17,12 +17,18 @@ const MirrorJSON = `{
         {"ID": 69, "Name": "BigFloat", "Props": null},
         {"ID": 87, "Name": "Color", "Props": null},
         {"ID": 108, "Name": "int64", "Props": null},
+        {"ID": 180, "Name": "Property", "Props": null},
+        {"ID": 240, "Name": "entity", "Props": null},
         {"ID": 358, "Name": "EventID", "Props": null}
       ],
       "APIs": [{"Name": "NativePrint", "ID": 700}]
     }}
   ]
 }`
+
+// MirrorPin is the SHA-256 of the installed OB56 BuiltinSymbol.json
+// (docs/REFERENCE-INDEX.json). Single source for corpus tests.
+const MirrorPin = "655E0099AD23AD1131EC72F846E4D4797BC2848196A2F93FB40A0ACD8E1898BA"
 
 // StdLibSource is the matching StdLibrary.fcc stub source.
 const StdLibSource = "func NativePrint(s string)\n"

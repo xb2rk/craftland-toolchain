@@ -29,11 +29,11 @@ var operatorTable = []operatorRow{
 	{ast.OpNeq, "Invoke Compare", dialect.OpCompare, 6, dialect.BuiltinBool, false},
 	{ast.OpAnd, "Invoke Compare", dialect.OpCompare, 7, dialect.BuiltinBool, false},
 	{ast.OpOr, "Invoke Compare", dialect.OpCompare, 8, dialect.BuiltinBool, false},
-	{ast.OpAdd, "Invoke Arithmetic", dialect.OpArithmetic, 1, dialect.BuiltinUnknown, false},
-	{ast.OpSub, "Invoke Arithmetic", dialect.OpArithmetic, 2, dialect.BuiltinUnknown, false},
-	{ast.OpMul, "Invoke Arithmetic", dialect.OpArithmetic, 3, dialect.BuiltinUnknown, false},
-	{ast.OpDiv, "Invoke Arithmetic", dialect.OpArithmetic, 4, dialect.BuiltinUnknown, false},
-	{ast.OpMod, "Invoke Arithmetic", dialect.OpArithmetic, 5, dialect.BuiltinUnknown, false},
+	{ast.OpAdd, "Invoke Arithmetic", dialect.OpArithmetic, 1, dialect.BuiltinNumber, false},
+	{ast.OpSub, "Invoke Arithmetic", dialect.OpArithmetic, 2, dialect.BuiltinNumber, false},
+	{ast.OpMul, "Invoke Arithmetic", dialect.OpArithmetic, 3, dialect.BuiltinNumber, false},
+	{ast.OpDiv, "Invoke Arithmetic", dialect.OpArithmetic, 4, dialect.BuiltinNumber, false},
+	{ast.OpMod, "Invoke Arithmetic", dialect.OpArithmetic, 5, dialect.BuiltinNumber, false},
 	{ast.OpBitAnd, "Invoke BitwiseCommon", dialect.OpBitwiseCommon, 6, dialect.BuiltinInt, true},
 	{ast.OpBitOr, "Invoke BitwiseCommon", dialect.OpBitwiseCommon, 7, dialect.BuiltinInt, true},
 	{ast.OpBitXor, "Invoke BitwiseCommon", dialect.OpBitwiseCommon, 8, dialect.BuiltinInt, true},
@@ -163,10 +163,11 @@ func (b *builder) emitUnary(fc *fnCtx, span contract.Span, op ast.UnaryOp, opera
 		}
 		return wire.FuncVal(m)
 	case ast.OpNeg:
-		// Unary minus lowers through Arithmetic (V1 lowerBinary), so
-		// its ReturnType is the Number carrier like every Arithmetic.
-		m := stmtCaller(span, "Invoke Arithmetic", b.opcode(dialect.OpArithmetic), []*wire.Msg{wire.VarValueInt(-1), wire.VarValueInt(3), v}, nil)
-		if mid, ok := b.mirrorTypeID(dialect.CarrierOf(dialect.BuiltinNumber).Name); ok {
+		// Unary minus lowers through Arithmetic(-1 * v) (V1 lowerBinary),
+		// so its selector comes from OpMul and ReturnType is Number.
+		mulRow, _ := operatorInfo(ast.OpMul)
+		m := stmtCaller(span, mulRow.name, b.opcode(mulRow.opcode), []*wire.Msg{wire.VarValueInt(-1), wire.VarValueInt(mulRow.selector), v}, nil)
+		if mid, ok := b.mirrorTypeID(dialect.CarrierOf(mulRow.ret).Name); ok {
 			m.V[wire.FuncCallerFieldReturnType] = wire.V64(mid)
 		} else if id, ok := b.storageTypeIDOK(operand.Type); ok && id != 0 {
 			m.V[wire.FuncCallerFieldReturnType] = wire.V64(id)
@@ -191,53 +192,62 @@ func (b *builder) emitBinary(fc *fnCtx, e *ir.Expr) *wire.Msg {
 	return b.emitBinaryValues(fc, opPos, p.Left.Span, p.Op, l, r, p.Left.Type, p.Right.Type, e.Type)
 }
 
+// emitVectorBinary lowers a Math.fcc vector binary intrinsic when
+// spec defines one for tok.
+func (b *builder) emitVectorBinary(span contract.Span, spec dialect.VectorABI, tok string, first, second *wire.Msg, retType ir.TypeRef) (*wire.Msg, bool) {
+	iname, has := spec.Binary[tok]
+	if !has {
+		return nil, false
+	}
+	id, ok := b.apiID("Math.fcc", iname)
+	if !ok {
+		return nil, false
+	}
+	m := stmtCaller(span, "Invoke "+iname, id, []*wire.Msg{first, second}, nil)
+	if tid := b.storageTypeID(retType); tid != 0 {
+		m.V[wire.FuncCallerFieldReturnType] = wire.V64(tid)
+	}
+	return wire.FuncVal(m), true
+}
+
+func vectorBinaryToken(op ast.BinaryOp) (string, bool) {
+	switch op {
+	case ast.OpAdd:
+		return "+", true
+	case ast.OpSub:
+		return "-", true
+	case ast.OpMul:
+		return "*", true
+	}
+	return "", false
+}
+
 // emitBinaryValues shapes one binary caller from pre-lowered operands:
 // vector intrinsics first, then string concat, then the operator
 // table (compare/arithmetic [l, sel, r]; bitwise [l, r, sel] with f1
-// at the left operand). The caller passes the resolved result type
-// via left/right parents when available; arithmetic promotion falls
-// back to operand carriers.
+// at the left operand).
 func (b *builder) emitBinaryValues(fc *fnCtx, span, leftPos contract.Span, op ast.BinaryOp, l, r *wire.Msg, lTyp, rTyp ir.TypeRef, resultType ir.TypeRef) *wire.Msg {
 	_ = fc
-	if op == ast.OpAdd || op == ast.OpSub || op == ast.OpMul {
-		tok := map[ast.BinaryOp]string{ast.OpAdd: "+", ast.OpSub: "-", ast.OpMul: "*"}[op]
+	if tok, isVecOp := vectorBinaryToken(op); isVecOp {
 		lc, rc := carrierOf(lTyp), carrierOf(rTyp)
 		if spec, ok := dialect.VectorABIOf(lc); ok && lc == rc {
-			if tok == "*" {
+			if op == ast.OpMul {
 				b.unsupported(span, "unsupported binary op * on vectors %s", lc.Name())
 				return wire.NewMsg(map[int][]any{})
 			}
-			if iname, has := spec.Binary[tok]; has {
-				if id, ok2 := b.apiID("Math.fcc", iname); ok2 {
-					m := stmtCaller(span, "Invoke "+iname, id, []*wire.Msg{l, r}, nil)
-					if tid := b.storageTypeID(lTyp); tid != 0 {
-						m.V[wire.FuncCallerFieldReturnType] = wire.V64(tid)
-					}
-					return wire.FuncVal(m)
-				}
+			if msg, ok2 := b.emitVectorBinary(span, spec, tok, l, r, lTyp); ok2 {
+				return msg
 			}
 		}
 		if op == ast.OpMul {
 			if spec, ok := dialect.VectorABIOf(rc); ok && dialect.CarrierOf(lc).Numeric {
-				if iname, has := spec.Binary["*"]; has {
-					if id, ok2 := b.apiID("Math.fcc", iname); ok2 {
-						m := stmtCaller(span, "Invoke "+iname, id, []*wire.Msg{r, l}, nil)
-						if tid := b.storageTypeID(rTyp); tid != 0 {
-							m.V[wire.FuncCallerFieldReturnType] = wire.V64(tid)
-						}
-						return wire.FuncVal(m)
-					}
+				if msg, ok2 := b.emitVectorBinary(span, spec, tok, r, l, rTyp); ok2 {
+					return msg
 				}
 			}
 			if spec, ok := dialect.VectorABIOf(lc); ok && dialect.CarrierOf(rc).Numeric {
-				if iname, has := spec.Binary["*"]; has {
-					if id, ok2 := b.apiID("Math.fcc", iname); ok2 {
-						m := stmtCaller(span, "Invoke "+iname, id, []*wire.Msg{l, r}, nil)
-						if tid := b.storageTypeID(lTyp); tid != 0 {
-							m.V[wire.FuncCallerFieldReturnType] = wire.V64(tid)
-						}
-						return wire.FuncVal(m)
-					}
+				if msg, ok2 := b.emitVectorBinary(span, spec, tok, l, r, lTyp); ok2 {
+					return msg
 				}
 			}
 		}
@@ -259,39 +269,12 @@ func (b *builder) emitBinaryValues(fc *fnCtx, span, leftPos contract.Span, op as
 		params = []*wire.Msg{l, wire.VarValueInt(row.selector), r}
 	}
 	m := stmtCaller(pos, row.name, b.opcode(row.opcode), params, nil)
-	retCarrier := row.ret
-	if retCarrier == dialect.BuiltinUnknown {
-		// V1 lowerBinary: Arithmetic always returns numberTypeID()
-		// (the Number carrier), regardless of operand types.
-		retCarrier = arithmeticResultCarrier(resultType, lTyp, rTyp)
-		if row.opcode == dialect.OpArithmetic {
-			retCarrier = dialect.BuiltinNumber
-		}
-	}
-	if id, ok := b.mirrorTypeID(dialect.CarrierOf(retCarrier).Name); ok {
+	if id, ok := b.mirrorTypeID(dialect.CarrierOf(row.ret).Name); ok {
 		m.V[wire.FuncCallerFieldReturnType] = wire.V64(id)
 	} else if id, ok := b.storageTypeIDOK(resultType); ok && id != 0 {
 		m.V[wire.FuncCallerFieldReturnType] = wire.V64(id)
 	} else {
-		b.unsupported(span, "unsupported binary result type %s", dialect.CarrierOf(retCarrier).Name)
+		b.unsupported(span, "unsupported binary result type %s", dialect.CarrierOf(row.ret).Name)
 	}
 	return wire.FuncVal(m)
-}
-
-// arithmeticResultCarrier mirrors V1 promotion: sema result carrier
-// wins, then BigFloat > float > Number > int by operand carriers.
-func arithmeticResultCarrier(resultType, lTyp, rTyp ir.TypeRef) dialect.BuiltinType {
-	if c := carrierOf(resultType); c != dialect.BuiltinUnknown {
-		return c
-	}
-	lc, rc := carrierOf(lTyp), carrierOf(rTyp)
-	switch {
-	case lc == dialect.BuiltinBigFloat || rc == dialect.BuiltinBigFloat:
-		return dialect.BuiltinBigFloat
-	case lc == dialect.BuiltinFloat || rc == dialect.BuiltinFloat:
-		return dialect.BuiltinFloat
-	case lc == dialect.BuiltinNumber || rc == dialect.BuiltinNumber:
-		return dialect.BuiltinNumber
-	}
-	return dialect.BuiltinInt
 }

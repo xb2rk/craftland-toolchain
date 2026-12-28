@@ -262,6 +262,34 @@ func TestAliasFieldWinsOverSameNamedType(t *testing.T) {
 	}
 }
 
+func TestEntityArgDeclaredWinsOverAliasGraph(t *testing.T) {
+	// Locks resolveEntityArgMember precedence (declared symbol ->
+	// alias graph -> prop ID): `e<Arg>.F` where Arg is both a
+	// declared component (field F int) and an import alias for a
+	// graph (field F string) must resolve as the component property.
+	gen := testGen(t, map[string]string{
+		"Lib.fcc": "component Arg {\n  F int\n}\n",
+		"Bag.fcc": "declare graph RealGraph {\n  F string\n}\n",
+	})
+	src := "import \"Lib.fcc\" as Lib\nimport \"Bag.fcc\" as Arg\ngraph Main {\n  func F(e entity) int {\n    return e<Arg>.F\n  }\n}\n"
+	res := CheckWithResult(gen, []source.File{srcFile(1, "main.fcg", src)})
+	if len(res.Diagnostics) != 0 {
+		t.Fatalf("diags: %+v", res.Diagnostics)
+	}
+	found := false
+	for node, r := range res.Refs {
+		if mem, ok := node.(*ast.MemberExpr); ok && mem.Name == "F" {
+			found = true
+			if r.Kind != RefPropertyRead {
+				t.Fatalf("e<Arg>.F ref kind=%s want property_read (declared component wins)", r.Kind)
+			}
+		}
+	}
+	if !found {
+		t.Fatal("no ref recorded for e<Arg>.F")
+	}
+}
+
 func TestAllocateDeterministic(t *testing.T) {
 	gen := testGen(t, map[string]string{
 		"Game.fcc": "component Box {\n  w int\n}\nfunc Fire()\n",

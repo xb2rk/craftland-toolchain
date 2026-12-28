@@ -1,6 +1,7 @@
 package emit
 
 import (
+	"strconv"
 	"strings"
 
 	"craftland/compiler-v3/internal/contract"
@@ -9,6 +10,23 @@ import (
 	"craftland/compiler-v3/internal/ir"
 	"craftland/compiler-v3/internal/sema"
 )
+
+// Erased wire carrier names and runtime interning key prefixes.
+const (
+	erasedListType  = "List<object>"
+	erasedMapType   = "Map<object, object>"
+	funcPointType   = "FuncPoint"
+	runtimeKeyThis  = "runtime:thisEntity"
+	runtimeKeyGlob  = "runtime:globalEntity"
+	runtimeEntPfx   = "runtime:entity:"
+	runtimeEntUnres = "runtime:entity:Unresolved:"
+	runtimeFuncPfx  = "runtime:func:"
+	runtimeFuncDecl = "runtime:func-declaration:"
+)
+
+func entityGraphKey(module, name string) string {
+	return runtimeEntPfx + module + "#" + name
+}
 
 func (b *builder) storageTypeID(t ir.TypeRef) uint64 {
 	id, _ := b.storageTypeIDOK(t)
@@ -30,9 +48,8 @@ func (b *builder) storageTypeID(t ir.TypeRef) uint64 {
 //     component owners use the component ID);
 //  8. List/Map families → erased collection IDs;
 //  9. named lookup (mirror → editor → allocator).
-
 func (b *builder) storageTypeIDOK(t ir.TypeRef) (uint64, bool) {
-	if t.Name == "nil" {
+	if t.Name == dialect.ScalarNil.String() {
 		return retSub, true
 	}
 	if t.Class == sema.ClassAlias {
@@ -47,19 +64,19 @@ func (b *builder) storageTypeIDOK(t ir.TypeRef) (uint64, bool) {
 	}
 	if b.ix != nil && t.HasSymbol {
 		if sym, ok := b.ix.Lookup(t.SymbolID); ok && sym != nil && sym.ID.Kind == sema.KindTuple {
-			return b.mirrorTypeID("List<object>")
+			return b.mirrorTypeID(erasedListType)
 		}
 	}
 	if t.Class == sema.ClassFunc || t.Func != nil {
 		// Storage positions erase every func type to the FuncPoint
 		// carrier (V1 storageTypeIDFor); signature interning applies
 		// only to return/typeof positions.
-		if id, ok := b.mirrorTypeID("FuncPoint"); ok {
+		if id, ok := b.mirrorTypeID(funcPointType); ok {
 			return id, true
 		}
 	}
 	if carrierOf(t) == dialect.BuiltinProperty {
-		if id, ok := b.mirrorTypeID("int64"); ok {
+		if id, ok := b.mirrorTypeID(dialect.BuiltinInt64.Name()); ok {
 			return id, true
 		}
 	}
@@ -74,19 +91,14 @@ func (b *builder) storageTypeIDOK(t ir.TypeRef) (uint64, bool) {
 		return b.entityStorageID(t)
 	}
 	name := typeNameOf(t)
-	if t.Family == ast.FamilyList || name == "List" {
-		return b.mirrorTypeID("List<object>")
+	if t.Family == ast.FamilyList || name == dialect.BuiltinList.Name() {
+		return b.mirrorTypeID(erasedListType)
 	}
-	if t.Family == ast.FamilyMap || name == "Map" {
-		return b.mirrorTypeID("Map<object, object>")
+	if t.Family == ast.FamilyMap || name == dialect.BuiltinMap.Name() {
+		return b.mirrorTypeID(erasedMapType)
 	}
 	return b.typeIDOfOK(t)
 }
-
-// entityStorageID resolves an entity<T> storage ID (V1 typid.go,
-// slots/params/VarDef): graph owners intern a derived runtime ID,
-// component owners use the component's own ID, plain entity uses
-// the named carrier ID.
 
 func (b *builder) mirrorTypeID(name string) (uint64, bool) {
 	if b.gen == nil || b.gen.Mirror == nil {
@@ -101,27 +113,13 @@ func (b *builder) mirrorTypeID(name string) (uint64, bool) {
 
 // typeIDOfOK resolves a named type ID: mirror hit (ID 0 = object
 // carrier counts as resolved), editor snapshot, then allocator.
-
 func (b *builder) typeIDOfOK(t ir.TypeRef) (uint64, bool) {
+	if id, ok := b.mirrorOrEditorTypeID(t); ok {
+		return id, true
+	}
 	name := typeNameOf(t)
 	if name == "" {
 		return 0, false
-	}
-	if b.gen != nil && b.gen.Mirror != nil {
-		if id, ok := b.gen.Mirror.TypeID(name); ok {
-			return uint64(id), true
-		}
-		if id, ok := b.gen.Mirror.EnumID(name); ok && id != 0 {
-			return uint64(id), true
-		}
-	}
-	if b.gen != nil && b.gen.Editor != nil {
-		if id, ok := b.gen.Editor.ComponentID(name); ok {
-			return id, true
-		}
-		if id, ok := b.gen.Editor.EnumID(name); ok {
-			return id, true
-		}
 	}
 	if b.alloc != nil {
 		if id, ok := b.alloc.TypeID(name); ok {
@@ -131,11 +129,10 @@ func (b *builder) typeIDOfOK(t ir.TypeRef) (uint64, bool) {
 	return 0, false
 }
 
-// returnTypeIDOf resolves a ReturnType ID (V1 returnTypeID):
-// entity results intern by owner class; enum results carry the
-// *declared* enum ID (mirror/editor ID for builtin/editor enums,
-// allocated ID for project enums); everything else uses storage.
-
+// entityStorageID resolves an entity<T> storage ID (V1 typid.go,
+// slots/params/VarDef): graph owners intern a derived runtime ID,
+// component owners use the component's own ID, plain entity uses
+// the named carrier ID.
 func (b *builder) entityStorageID(t ir.TypeRef) (uint64, bool) {
 	if len(t.Args) == 0 {
 		return b.typeIDOfOK(t)
@@ -147,7 +144,7 @@ func (b *builder) entityStorageID(t ir.TypeRef) (uint64, bool) {
 	if b.ix != nil && arg.HasSymbol {
 		if sym, ok := b.ix.Lookup(arg.SymbolID); ok && sym != nil && sym.ID.Kind == sema.KindGraph {
 			if b.alloc != nil {
-				if id := b.alloc.InternType("runtime:entity:"+sym.ID.Module+"#"+sym.ID.Name, "entity", nil); id != 0 {
+				if id := b.alloc.InternType(entityGraphKey(sym.ID.Module, sym.ID.Name), "entity", nil); id != 0 {
 					return id, true
 				}
 			}
@@ -157,7 +154,7 @@ func (b *builder) entityStorageID(t ir.TypeRef) (uint64, bool) {
 	if mods := b.graphModules[owner]; len(mods) > 0 && b.alloc != nil {
 		// Owner resolves to a graph by name in this compilation
 		// (sema arg symbol may be absent for signature types).
-		if id := b.alloc.InternType("runtime:entity:"+mods[0]+"#"+owner, "entity", nil); id != 0 {
+		if id := b.alloc.InternType(entityGraphKey(mods[0], owner), "entity", nil); id != 0 {
 			return id, true
 		}
 	}
@@ -165,7 +162,7 @@ func (b *builder) entityStorageID(t ir.TypeRef) (uint64, bool) {
 		return id, true
 	}
 	if b.alloc != nil {
-		if id := b.alloc.InternType("runtime:entity:Unresolved:"+owner, "entity", nil); id != 0 {
+		if id := b.alloc.InternType(runtimeEntUnres+owner, "entity", nil); id != 0 {
 			return id, true
 		}
 	}
@@ -177,7 +174,6 @@ func (b *builder) entityStorageID(t ir.TypeRef) (uint64, bool) {
 // an interned runtime class ID keyed by owner (component decimal
 // ID, graph path, this/global singleton, or unresolved). Without
 // an editor it degrades to the storage rule.
-
 func (b *builder) returnEntityID(t ir.TypeRef) (uint64, bool) {
 	if len(t.Args) == 0 {
 		return b.storageTypeIDOK(t)
@@ -190,22 +186,22 @@ func (b *builder) returnEntityID(t ir.TypeRef) (uint64, bool) {
 	var key string
 	switch {
 	case owner == "Entity":
-		key = "runtime:thisEntity"
+		key = runtimeKeyThis
 	case owner == "Global":
-		key = "runtime:globalEntity"
+		key = runtimeKeyGlob
 	default:
 		if cid, ok := b.componentIDByName(owner); ok && cid != 0 {
-			key = "runtime:entity:" + formatUint(cid)
+			key = runtimeEntPfx + strconv.FormatUint(cid, 10)
 		} else if b.ix != nil && arg.HasSymbol {
 			if sym, ok := b.ix.Lookup(arg.SymbolID); ok && sym != nil && sym.ID.Kind == sema.KindGraph {
-				key = "runtime:entity:" + sym.ID.Module + "#" + sym.ID.Name
+				key = entityGraphKey(sym.ID.Module, sym.ID.Name)
 			} else {
-				key = "runtime:entity:Unresolved:" + owner
+				key = runtimeEntUnres + owner
 			}
 		} else if mods := b.graphModules[owner]; len(mods) > 0 {
-			key = "runtime:entity:" + mods[0] + "#" + owner
+			key = entityGraphKey(mods[0], owner)
 		} else {
-			key = "runtime:entity:Unresolved:" + owner
+			key = runtimeEntUnres + owner
 		}
 	}
 	if id := b.alloc.InternType(key, "entity", nil); id != 0 {
@@ -214,7 +210,18 @@ func (b *builder) returnEntityID(t ir.TypeRef) (uint64, bool) {
 	return b.entityStorageID(t)
 }
 
+// returnTypeIDOf resolves a ReturnType ID (V1 returnTypeID):
+// Property returns carry the Property ID (not its int64 storage
+// carrier); entity results intern by owner class; enum results
+// carry the *declared* enum ID (mirror/editor ID for builtin/editor
+// enums, allocated ID for project enums); func results intern by
+// signature class; everything else uses storage.
 func (b *builder) returnTypeIDOf(t ir.TypeRef) (uint64, bool) {
+	if carrierOf(t) == dialect.BuiltinProperty {
+		if id, ok := b.mirrorTypeID(dialect.BuiltinProperty.Name()); ok {
+			return id, true
+		}
+	}
 	if t.Family == ast.FamilyEntity {
 		return b.returnEntityID(t)
 	}
@@ -239,28 +246,8 @@ func (b *builder) returnTypeIDOf(t ir.TypeRef) (uint64, bool) {
 	return b.storageTypeIDOK(t)
 }
 
-// enumStorageID resolves the storage ID of an enum type (V1
-// storageTypeIDFor enum paths): [element T] enums store as T;
-// plain enums store as their decoded carrier pin. Returns ok=false
-// when neither applies (named-ID fallback upstream).
-
-func formatUint(u uint64) string {
-	if u == 0 {
-		return "0"
-	}
-	var buf [20]byte
-	i := len(buf)
-	for u > 0 {
-		i--
-		buf[i] = byte('0' + u%10)
-		u /= 10
-	}
-	return string(buf[i:])
-}
-
 // componentIDByName resolves a component carrier ID from mirror
 // component tables, then the editor snapshot.
-
 func (b *builder) componentIDByName(name string) (uint64, bool) {
 	if b.gen != nil && b.gen.Mirror != nil {
 		for _, file := range contract.SortedKeys(b.gen.Mirror.ComponentsByFile) {
@@ -277,9 +264,10 @@ func (b *builder) componentIDByName(name string) (uint64, bool) {
 	return 0, false
 }
 
-// graphIDFor returns the stock graph operand: the editor
-// registration ID for editor graphs, else the generation GraphID.
-
+// enumStorageID resolves the storage ID of an enum type (V1
+// storageTypeIDFor enum paths): [element T] enums store as T;
+// plain enums store as their decoded carrier pin. Returns ok=false
+// when neither applies (named-ID fallback upstream).
 func (b *builder) enumStorageID(sym *sema.Symbol) (uint64, bool) {
 	if sym.ElementType != nil {
 		et := ir.TypeRefFromInfo(b.ix.Classify(sym.FileID, *sym.ElementType))
@@ -292,27 +280,26 @@ func (b *builder) enumStorageID(sym *sema.Symbol) (uint64, bool) {
 	if !valid {
 		return 0, false
 	}
-	var pinName string
+	var bt dialect.BuiltinType
 	switch carrier {
 	case sema.CarrierInt:
-		pinName = "int"
+		bt = dialect.BuiltinInt
 	case sema.CarrierString:
-		pinName = "string"
+		bt = dialect.BuiltinString
 	case sema.CarrierBool:
-		pinName = "bool"
+		bt = dialect.BuiltinBool
 	case sema.CarrierFloat:
-		pinName = "float"
+		bt = dialect.BuiltinFloat
 	case sema.CarrierColor:
-		pinName = "Color"
+		bt = dialect.BuiltinColor
 	default:
 		return 0, false
 	}
-	return b.mirrorOrEditorTypeID(ir.TypeRef{Name: pinName})
+	return b.mirrorOrEditorTypeID(ir.TypeRef{Name: bt.Name()})
 }
 
 // mirrorOrEditorTypeID resolves a type ID from mirror/editor
 // tables only (never the allocator).
-
 func (b *builder) mirrorOrEditorTypeID(t ir.TypeRef) (uint64, bool) {
 	name := typeNameOf(t)
 	if name == "" {
@@ -337,6 +324,9 @@ func (b *builder) mirrorOrEditorTypeID(t ir.TypeRef) (uint64, bool) {
 	return 0, false
 }
 
+// enumElementIsEntity reports whether the enum type's declared
+// element type is the entity carrier (V1 isEntity(element) in
+// EnumWireValue).
 func (b *builder) enumElementIsEntity(t ir.TypeRef) bool {
 	if b.ix == nil || !t.HasSymbol {
 		return false
@@ -349,21 +339,18 @@ func (b *builder) enumElementIsEntity(t ir.TypeRef) bool {
 	return carrierOf(et) == dialect.BuiltinEntity || et.Family == ast.FamilyEntity
 }
 
-// apiID resolves a builtin API wire ID by (module, name) from the
-// mirror: exact module, basename, then cross-library unique name.
-
 func (b *builder) internFuncType(t ir.TypeRef) (uint64, bool) {
 	if b.alloc == nil {
 		return 0, false
 	}
 	var key string
 	if t.HasSymbol && t.Class == sema.ClassFunc {
-		key = "runtime:func-declaration:" + t.SymbolID.String()
+		key = runtimeFuncDecl + t.SymbolID.String()
 	} else if t.Func != nil {
-		key = "runtime:func:" + funcCallName(t.Func)
+		key = runtimeFuncPfx + funcCallName(t.Func)
 	} else {
 		// ClassFunc without payload (bare func class): one shared key.
-		key = "runtime:func:"
+		key = runtimeFuncPfx
 	}
 	id := b.alloc.InternType(key, "func", nil)
 	return id, id != 0
@@ -373,7 +360,6 @@ func (b *builder) internFuncType(t ir.TypeRef) (uint64, bool) {
 // indirect-call caller name and as the func interning key body
 // (V1 FunctionResultClass): Func(<param spellings>)<result>, with
 // an "async " prefix for async signatures.
-
 func funcCallName(f *ast.FuncTypeRef) string {
 	params := make([]string, 0, len(f.Sig.Params))
 	for _, p := range f.Sig.Params {
@@ -392,7 +378,6 @@ func funcCallName(f *ast.FuncTypeRef) string {
 // domainSpelling renders a DomainType as written (qualifier.name,
 // generic args, nested func signatures). Single renderer for this
 // package (caller names + intern keys).
-
 func domainSpelling(dt ast.DomainType) string {
 	tr := dt.Type
 	base := ""
@@ -417,7 +402,3 @@ func domainSpelling(dt ast.DomainType) string {
 	}
 	return base
 }
-
-// enumElementIsEntity reports whether the enum type's declared
-// element type is the entity carrier (V1 isEntity(element) in
-// EnumWireValue).

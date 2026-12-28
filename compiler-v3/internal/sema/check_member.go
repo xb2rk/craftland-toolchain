@@ -135,65 +135,27 @@ func (c *checker) checkMember(v *ast.MemberExpr) TypeInfo {
 			return ft
 		}
 	}
-	// Tuple element member: obj.Field where obj type is a tuple.
-	if objT.Symbol != nil && objT.Symbol.ID.Kind == KindTuple {
-		if ft, found := c.fieldTypeOf(objT.Symbol, v.Name); found {
-			c.recordGenericMemberRef(v, objT.Symbol)
-			return ft
-		}
-	}
+	// Tuple element member is handled by the objT.Symbol branch above.
 	// Entity-generic receiver: recv<Comp>.Prop — the component symbol
 	// rides on the generic argument, not on the entity TypeInfo.
 	if objT.Class == ClassGeneric && objT.Family == ast.FamilyEntity && len(objT.Args) > 0 {
-		sym := objT.Args[0].Symbol
-		if sym != nil {
-			if ft, found := c.fieldTypeOf(sym, v.Name); found {
-				c.recordGenericMemberRef(v, sym)
-				return ft
-			}
-		}
-		// The generic arg may have resolved to an unrelated same-named
-		// editor/mirror symbol while the written name is an import
-		// alias for a graph (player<Bag>.Bag_BottomList).
-		if g, ok := c.ix.graphOfAlias(c.fid(), objT.Args[0].Name); ok && (sym == nil || g.ID != sym.ID) {
-			if ft, found := c.fieldTypeOf(g, v.Name); found {
-				c.recordGenericMemberRef(v, g)
-				return ft
-			}
-		}
-		// Builtin component property (Transform.Position): the mirror
-		// component carries the prop ID but no declared type here, so
-		// fieldTypeOf misses; the baked ID is still the resolution.
-		if pid, ok := c.ix.resolvePropID(objT.Args[0].Name, v.Name); ok {
-			c.recordRef(v, Ref{Kind: RefPropertyRead, Component: objT.Args[0].Name, ID: pid, HasID: true})
-			return TypeInfo{Class: ClassUnknown}
+		if ft, ok := c.resolveEntityArgMember(v, objT.Args[0].Symbol, "", objT.Args[0].Name); ok {
+			return ft
 		}
 	}
 	// Syntactic postfix fallback: recv<Comp>.Prop where recv is a bare
 	// entity (not entity<...>), so the generic-postfix type retarget
 	// above never produced an entity-generic objT. Resolve through the
 	// written generic argument directly (same precedence as the
-	// entity-generic branch: alias graph, declared symbol, prop ID).
+	// entity-generic branch: declared symbol, alias graph, prop ID).
 	if gp, ok := v.Object.(*ast.GenericPostfixExpr); ok && len(gp.Args) == 1 {
 		arg := gp.Args[0]
-		argName := arg.Type.Name
-		if arg.Qualifier == "" {
-			if g, ok2 := c.ix.graphOfAlias(c.fid(), argName); ok2 {
-				if ft, found := c.fieldTypeOf(g, v.Name); found {
-					c.recordGenericMemberRef(v, g)
-					return ft
-				}
-			}
+		var sym *Symbol
+		if res := c.ix.ResolveType(c.fid(), arg.Qualifier, arg.Type.Name); res.Found {
+			sym = res.Symbol
 		}
-		if res := c.ix.ResolveType(c.fid(), arg.Qualifier, argName); res.Found && res.Symbol != nil {
-			if ft, found := c.fieldTypeOf(res.Symbol, v.Name); found {
-				c.recordGenericMemberRef(v, res.Symbol)
-				return ft
-			}
-		}
-		if pid, ok2 := c.ix.resolvePropID(argName, v.Name); ok2 {
-			c.recordRef(v, Ref{Kind: RefPropertyRead, Component: argName, ID: pid, HasID: true})
-			return TypeInfo{Class: ClassUnknown}
+		if ft, ok := c.resolveEntityArgMember(v, sym, arg.Qualifier, arg.Type.Name); ok {
+			return ft
 		}
 	}
 	// Vector axis read on a typed vector value: obj.X/Y/Z.
@@ -208,14 +170,44 @@ func (c *checker) checkMember(v *ast.MemberExpr) TypeInfo {
 	return TypeInfo{Class: ClassUnknown}
 }
 
+// resolveEntityArgMember resolves `recv<Arg>.Member` using one
+// shared precedence chain: declared symbol -> import-alias graph
+// -> builtin component property ID.
+func (c *checker) resolveEntityArgMember(v *ast.MemberExpr, sym *Symbol, qualifier, argName string) (TypeInfo, bool) {
+	if sym != nil {
+		if ft, found := c.fieldTypeOf(sym, v.Name); found {
+			c.recordGenericMemberRef(v, sym)
+			return ft, true
+		}
+	}
+	// The generic arg may have resolved to an unrelated same-named
+	// editor/mirror symbol while the written name is an import
+	// alias for a graph (player<Bag>.Bag_BottomList).
+	if qualifier == "" {
+		if g, ok := c.ix.graphOfAlias(c.fid(), argName); ok && (sym == nil || g.ID != sym.ID) {
+			if ft, found := c.fieldTypeOf(g, v.Name); found {
+				c.recordGenericMemberRef(v, g)
+				return ft, true
+			}
+		}
+	}
+	// Builtin component property (Transform.Position): the mirror
+	// component carries the prop ID but no declared type here, so
+	// fieldTypeOf misses; the baked ID is still the resolution.
+	if pid, ok := c.ix.resolvePropID(argName, v.Name); ok {
+		c.recordRef(v, Ref{Kind: RefPropertyRead, Component: argName, ID: pid, HasID: true})
+		return TypeInfo{Class: ClassUnknown}, true
+	}
+	return TypeInfo{}, false
+}
+
 // checkMemberAlias resolves `Alias.Member` where Alias is an import
 // alias. Stage order (locked by fixtures; see checkMember doc):
 //  1. record aliased graph-field fact for emit;
 //  2. event value;
 //  3. aliased graph field type (wins over same-named type);
 //  4. type-name / graph-ref value;
-//  5. aliased-graph member via graphOfAlias;
-//  6. editor/lib alias field scan (same source as stage 1).
+//  5. aliased-graph member via graphOfAlias.
 func (c *checker) checkMemberAlias(v *ast.MemberExpr, id *ast.IdentExpr, imp *ImportRef) TypeInfo {
 	// Stage 1: Alias-qualified graph field (Res.Prefab, Notify.STYLE_X):
 	// record the typed fact so emit can lower GetGraphProperty
@@ -251,12 +243,6 @@ func (c *checker) checkMemberAlias(v *ast.MemberExpr, id *ast.IdentExpr, imp *Im
 			}
 			return ft
 		}
-	}
-	// Stage 6: Editor/lib alias graphs (Res.Sprite) are not reachable via
-	// graphOfAlias: recover the field type from the same symbol
-	// scan that recorded the RefGraphField fact.
-	if ft, found := c.aliasGraphFieldType(imp, v.Name); found {
-		return ft
 	}
 	return TypeInfo{Class: ClassUnknown}
 }
