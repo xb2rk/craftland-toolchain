@@ -167,6 +167,20 @@ func (r *Registry) assignable(want, actual TypeHandle, inContainer, noStringRule
 	if r.nominalAssignable(want, actual) {
 		return true
 	}
+	// Enum values flow to their element type (V1
+	// declarationValueAssignable's enumElementType branch):
+	// covers [element T] define targets the scalar-carrier
+	// branch above cannot see. The seen guard keeps cyclic
+	// element decorators fail-closed.
+	if p, ok := actual.Payload.(*NamedTypePayload); ok && p.Target.Kind == KindEnum && !seen[p.Target] {
+		if elem, ok := r.enumElementHandle(actual); ok {
+			seen[p.Target] = true
+			defer delete(seen, p.Target)
+			if r.assignable(want, elem, inContainer, noStringRule, seen) {
+				return true
+			}
+		}
+	}
 	// Collections recurse element-wise inside the container.
 	switch wp := want.Payload.(type) {
 	case *ListTypePayload:

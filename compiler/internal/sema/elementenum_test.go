@@ -278,6 +278,50 @@ static graph G {
 	}
 }
 
+// TestEditorEnumElementAssignability pins V1
+// declarationValueAssignable's element branch: an editor enum
+// value assigns to its [element T] define type (census shape:
+// EResUIDailyLoginUI —[element CustomUIWidgetID]—>
+// GetCustomUIWidget(..., CustomUIWidgetID), 236 PVZ diags).
+func TestEditorEnumElementAssignability(t *testing.T) {
+	builtinSrc := `
+define WidgetID : object
+func TakeID(id WidgetID) int
+`
+	editorSrc := `
+[element WidgetID]
+enum EResUI {
+    DialogBox
+}
+`
+	graphSrc := `
+import "EditorGenLib.fcc" as EditorLib
+
+static graph G {
+  func Pick() int {
+    return TakeID(EResUI.DialogBox)
+  }
+}
+`
+	bag := &contract.Bag{}
+	bf := parser.ParseFile(source.File{ID: 1, Path: "Lib.fcc", Bytes: []byte(builtinSrc)}, bag)
+	ef := parser.ParseFile(source.File{ID: 2, Path: "EditorGenLib.fcc", Bytes: []byte(editorSrc)}, bag)
+	gf := parser.ParseFile(source.File{ID: 3, Path: "Assets/G.fcg", Bytes: []byte(graphSrc)}, bag)
+	if bf == nil || ef == nil || gf == nil || bag.HasErrors() {
+		t.Fatalf("parse: %v", bag.Items())
+	}
+	reg := sema.Build([]*ast.File{gf}, []*ast.File{bf}, []*ast.File{ef})
+	ed := &toolchain.EditorSnapshot{Enums: map[string]map[string]toolchain.EditorEnumValue{
+		"EditorGenLib.fcc\x00EResUI": {
+			"DialogBox": {Name: "DialogBox", Str: "Editor_Gen_Resource_UI_DialogBox", IsString: true},
+		},
+	}}
+	res := sema.CheckProgram(reg, []*ast.File{gf}, ed, sema.PlatformGate{})
+	if res.Diags.HasErrors() {
+		t.Fatalf("editor enum element assignability diags: %v", res.Diags.Items())
+	}
+}
+
 func TestRefEnumValuePayload(t *testing.T) {
 	reg, from := enumRegistry(t)
 	got, _ := reg.ResolveEnumItem(from, "Mood", "Calm", false)
