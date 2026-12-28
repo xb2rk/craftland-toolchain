@@ -18,6 +18,12 @@ const (
 	funcPointType  = "FuncPoint"
 )
 
+// scalarType builds the IR scalar TypeRef for a carrier.
+func scalarType(c dialect.BuiltinType) ir.TypeRef {
+	row, _ := dialect.CarrierOf(c)
+	return ir.TypeRef{Class: ir.TypeScalar, Carrier: c, Scalar: row.Scalar}
+}
+
 // carrierOf returns the builtin carrier handle for a type when
 // one is directly recorded (scalar types and named types over
 // a scalar record Scalar on the envelope).

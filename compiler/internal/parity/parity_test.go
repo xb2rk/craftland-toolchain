@@ -331,7 +331,21 @@ func dumpValue(sb *strings.Builder, v reflect.Value, depth int) {
 			}
 			sb.WriteString(t.Field(i).Name)
 			sb.WriteString(":")
-			dumpValue(sb, v.Field(i), depth+1)
+			fv := v.Field(i)
+			if !fv.CanInterface() {
+				// Unexported field (e.g. wire.Field handles):
+				// render by kind without Interface().
+				switch fv.Kind() {
+				case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+					fmt.Fprintf(sb, "%d", fv.Uint())
+				case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+					fmt.Fprintf(sb, "%d", fv.Int())
+				default:
+					fmt.Fprintf(sb, "<%s>", fv.Kind())
+				}
+				continue
+			}
+			dumpValue(sb, fv, depth+1)
 		}
 		sb.WriteString("}")
 	case reflect.Slice, reflect.Array:
@@ -372,8 +386,19 @@ func dumpValue(sb *strings.Builder, v reflect.Value, depth int) {
 		sb.WriteString("]")
 	case reflect.String:
 		fmt.Fprintf(sb, "%q", v.String())
+	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+		fmt.Fprintf(sb, "%d", v.Uint())
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+		fmt.Fprintf(sb, "%d", v.Int())
+	case reflect.Bool:
+		fmt.Fprintf(sb, "%v", v.Bool())
+	case reflect.Float32, reflect.Float64:
+		fmt.Fprintf(sb, "%v", v.Float())
 	default:
-		fmt.Fprintf(sb, "%v", v.Interface())
+		// Unexported struct fields (wire.Field handles) reach
+		// here only via struct iteration above, whose leaves
+		// are the kinds handled; anything else renders its kind.
+		fmt.Fprintf(sb, "<%s>", v.Kind())
 	}
 }
 

@@ -122,28 +122,9 @@ func (b *builder) emitTupleFieldRead(fc *fnCtx, e *ir.Expr, p *ir.MemberPayload,
 
 func (b *builder) emitGraphFieldRead(fc *fnCtx, e *ir.Expr, p *ir.MemberPayload, pl *sema.GraphFieldRefPayload) *wire.Msg {
 	recv := b.graphFieldReceiver(fc, p.Object)
-	var gid, fpos string
-	if pl.Editor {
-		gid, fpos = b.editorGraphFieldIDs(fc, p, pl)
-		if gid == "" {
-			b.diag(RuleEmitMissingID, e.Span, "editor graph field %s unresolved", pl.Field)
-			return wire.NewMsg(wire.MsgVarValue)
-		}
-	} else {
-		gid = b.graphID(pl.Target.Module)
-		if fm, ok := b.graphFields[pl.Target.Module]; ok {
-			fpos = fm[pl.Field].pos
-		}
-		// Self-graph fields reached by type head carry the
-		// current module as target; the index is keyed by it.
-		if fpos == "" {
-			if fm, ok := b.graphFields[fc.module]; ok {
-				fpos = fm[pl.Field].pos
-			}
-		}
-	}
-	if fpos == "" {
-		b.diag(RuleEmitMissingID, e.Span, "graph field %s position unresolved", pl.Field)
+	gid, fpos, ok := b.graphFieldOperand(fc, p, pl)
+	if !ok {
+		b.diag(RuleEmitMissingID, e.Span, "graph field %s operand unresolved", pl.Field)
 		return wire.NewMsg(wire.MsgVarValue)
 	}
 	pos := p.NameSpan

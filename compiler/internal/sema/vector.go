@@ -69,6 +69,21 @@ func (s VectorABI) AxisRead(axis dialect.VectorAxis) (string, bool) {
 	return a.Read, ok && a.Read != ""
 }
 
+// BinaryByToken returns the binary intrinsic name for a
+// written operator token ("+", "-", "*"). Emit consumes
+// tokens so it never imports frontend/ast for enum keys.
+func (s VectorABI) BinaryByToken(tok string) (string, bool) {
+	switch tok {
+	case "+":
+		return s.BinaryName(ast.OpAdd)
+	case "-":
+		return s.BinaryName(ast.OpSub)
+	case "*":
+		return s.BinaryName(ast.OpMul)
+	}
+	return "", false
+}
+
 // BinaryName returns the binary intrinsic name for an op.
 func (s VectorABI) BinaryName(op ast.BinaryOp) (string, bool) {
 	name, ok := s.Binary[op]

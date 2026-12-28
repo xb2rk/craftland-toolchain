@@ -160,6 +160,9 @@ func (b *builder) emitFunc(path string, g *ir.Graph, fields map[string]string, f
 	if anyOut {
 		m.Set(wire.FuncCaller_UseUpvalue, wire.VarintValue(1))
 	}
+	// $modify numbering offsets from the post-param frame base
+	// (V3 fc.baseSlot reset before the body).
+	fc.slotBase = fc.nextSlot
 	body := b.emitStmts(fc, fn.Body)
 	for _, s := range body {
 		m.Add(wire.FuncCaller_SubCallerData, wire.MessageValue{Msg: s})
