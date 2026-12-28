@@ -112,14 +112,6 @@ func enumElementDecorator(d *ast.EnumDecl) *ast.DomainType {
 	return nil
 }
 
-// enumDeclAttempts is the ordered origin table for enum
-// member resolution (V1 bindEnum/enumElementType order).
-var enumDeclAttempts = []namedAttempt{
-	{OriginProject, KindEnum, false},
-	{OriginEditor, KindEnum, true},
-	{OriginBuiltin, KindEnum, false},
-}
-
 func (r *Registry) resolveEnumDecl(from Module, typeName string, shadowed bool) (*ast.EnumDecl, SymbolID, bool) {
 	if shadowed {
 		return nil, SymbolID{}, false

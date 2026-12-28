@@ -53,47 +53,6 @@ func scalarByName(name string) (TypeHandle, bool) {
 	return ScalarType(row.Type), true
 }
 
-// Named lookup attempts are data-driven (Pattern G). Each row is
-// (origin, kind, prelude). Order is semantic (V1).
-type namedAttempt struct {
-	origin  Origin
-	kind    Kind
-	prelude bool
-}
-
-var namedTypeAttempts = []namedAttempt{
-	{OriginProject, KindType, false},
-	{OriginProject, KindEnum, false},
-	{OriginProject, KindTuple, false},
-	{OriginProject, KindAlias, false},
-	{OriginProject, KindComponent, false},
-	{OriginProject, KindFuncPoint, false},
-	{OriginEditor, KindType, true},
-	{OriginEditor, KindEnum, true},
-	{OriginEditor, KindTuple, true},
-	{OriginEditor, KindComponent, true},
-	{OriginBuiltin, KindType, true},
-	{OriginBuiltin, KindEnum, true},
-	{OriginBuiltin, KindTuple, true},
-	{OriginBuiltin, KindComponent, true},
-	{OriginBuiltin, KindAlias, true},
-}
-
-// resolveNamedByAttempts returns the first found symbol by
-// ordered attempts; ambiguous/found stop the scan.
-func (r *Registry) resolveNamedByAttempts(from Module, name string, attempts []namedAttempt) (SymbolID, bool) {
-	for _, at := range attempts {
-		res := r.Resolve(from, at.origin, at.kind, name, at.prelude)
-		if res.Status == LookupAmbiguous {
-			return SymbolID{}, false
-		}
-		if res.Status == LookupFound {
-			return res.Symbol.ID, true
-		}
-	}
-	return SymbolID{}, false
-}
-
 func (r *Registry) resolveNamedType(from Module, dt ast.DomainType) (TypeHandle, bool) {
 	name := dt.Type.Name
 	if dt.Qualifier == "" {
