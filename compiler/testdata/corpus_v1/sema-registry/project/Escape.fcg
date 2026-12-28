@@ -1,0 +1,5 @@
+import "../../etc.fcg" as Escape
+
+static graph EscapeGraph {
+  Value int = 0
+}

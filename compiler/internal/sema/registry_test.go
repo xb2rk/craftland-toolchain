@@ -1,0 +1,384 @@
+package sema_test
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"craftland/compiler/internal/contract"
+	"craftland/compiler/internal/frontend/ast"
+	"craftland/compiler/internal/frontend/parser"
+	"craftland/compiler/internal/sema"
+	"craftland/compiler/internal/source"
+)
+
+// T0 red fixture for sema-registry (Phase 3 increment 1). The
+// scenarios pin V1 declarations.go semantics (drift audit 15.13)
+// against the on-disk corpus layout: project/ + builtin/ +
+// editor/ under testdata/corpus_v1/sema-registry. Builtin and
+// editor module paths are bare library filenames, matching how
+// Generation.Libs/EditorLibs are keyed.
+
+func parseFixture(t *testing.T, paths ...string) []*ast.File {
+	t.Helper()
+	// package dir: internal/sema -> compiler root is ../..
+	root := filepath.Join("..", "..", "testdata", "corpus_v1", "sema-registry")
+	files := make([]*ast.File, 0, len(paths))
+	for _, p := range paths {
+		b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(p)))
+		if err != nil {
+			t.Fatalf("read fixture %s: %v", p, err)
+		}
+		bag := &contract.Bag{}
+		f := parser.ParseFile(source.File{
+			ID:    contract.FileID(len(files) + 1),
+			Path:  p,
+			Bytes: b,
+		}, bag)
+		if f == nil || bag.HasErrors() {
+			t.Fatalf("fixture %s must parse cleanly (file=%v diags=%d)", p, f != nil, len(bag.Items()))
+		}
+		files = append(files, f)
+	}
+	return files
+}
+
+func buildFixtureRegistry(t *testing.T) *sema.Registry {
+	t.Helper()
+	project := parseFixture(t,
+		"project/Main.fcg",
+		"project/Helper.fcg",
+		"project/Types.fcc",
+		"project/AmbA.fcc",
+		"project/AmbB.fcc",
+		"project/DupAlias.fcg",
+		"project/Escape.fcg",
+	)
+	builtin := parseFixture(t,
+		"builtin/StdLibrary.fcc",
+		"builtin/Shared.fcc",
+	)
+	editor := parseFixture(t, "editor/Shared.fcc")
+	// Library modules are keyed by bare filename (how
+	// Generation.Libs/EditorLibs paths look), not fixture dirs.
+	for _, f := range append(builtin, editor...) {
+		f.Path = filepath.Base(f.Path)
+	}
+	return sema.Build(project, builtin, editor)
+}
+
+// Import resolution: project-local paths join the importing
+// file's directory; library basenames resolve editor-before-
+// builtin; ../.. escapes stay unresolved (zero Module).
+func TestRegistryImportResolution(t *testing.T) {
+	reg := buildFixtureRegistry(t)
+	main := reg.SourceModule("project/Main.fcg")
+	if main != (sema.Module{Origin: sema.OriginProject, Path: "project/Main.fcg"}) {
+		t.Fatalf("main module = %+v", main)
+	}
+	byAlias := map[string]sema.Module{}
+	byName := map[string]sema.Module{}
+	for _, im := range reg.ImportsOf(main) {
+		byAlias[im.Import.Alias] = im.Module
+		byName[im.Import.Name] = im.Module
+	}
+	want := map[string]sema.Module{
+		"Core":   {Origin: sema.OriginBuiltin, Path: "StdLibrary.fcc"},
+		"Shared": {Origin: sema.OriginEditor, Path: "Shared.fcc"},
+		"Types":  {Origin: sema.OriginProject, Path: "project/Types.fcc"},
+		"A":      {Origin: sema.OriginProject, Path: "project/AmbA.fcc"},
+		"B":      {Origin: sema.OriginProject, Path: "project/AmbB.fcc"},
+	}
+	for alias, wm := range want {
+		if byAlias[alias] != wm {
+			t.Errorf("import alias %q module = %+v, want %+v", alias, byAlias[alias], wm)
+		}
+	}
+	if got := byName["Helper"]; got != (sema.Module{Origin: sema.OriginProject, Path: "project/Helper.fcg"}) {
+		t.Errorf("part import Helper module = %+v", got)
+	}
+
+	esc := reg.SourceModule("project/Escape.fcg")
+	imps := reg.ImportsOf(esc)
+	if len(imps) != 1 || imps[0].Module.Path != "" {
+		t.Fatalf("escape import must stay unresolved (zero Module), got %+v", imps)
+	}
+}
+
+// Visibility: same module always; unqualified via an import
+// whose Ident is empty or equals the name (part-import pin);
+// qualified only via the unique alias binding.
+func TestRegistryVisibility(t *testing.T) {
+	reg := buildFixtureRegistry(t)
+	main := reg.SourceModule("project/Main.fcg")
+	helper := sema.Module{Origin: sema.OriginProject, Path: "project/Helper.fcg"}
+	types := sema.Module{Origin: sema.OriginProject, Path: "project/Types.fcc"}
+
+	if !reg.Visible(helper, helper, "", "Helper") {
+		t.Errorf("same-module must be visible")
+	}
+	if !reg.Visible(main, helper, "", "Helper") {
+		t.Errorf("part import Ident=Helper must make Helper visible")
+	}
+	if reg.Visible(main, helper, "", "Other") {
+		t.Errorf("part import Ident=Helper must hide other names")
+	}
+	if !reg.Visible(main, types, "", "ScoreRank") {
+		t.Errorf("library import (empty Ident) must make any name visible")
+	}
+	if reg.Visible(helper, types, "", "ScoreRank") {
+		t.Errorf("unimported module must not be visible")
+	}
+	if got := reg.QualifiedImport(main, "A", "Widget"); got != (sema.Module{Origin: sema.OriginProject, Path: "project/AmbA.fcc"}) {
+		t.Errorf("QualifiedImport A.Widget = %+v", got)
+	}
+	dup := reg.SourceModule("project/DupAlias.fcg")
+	if got := reg.QualifiedImport(dup, "Same", "Widget"); got.Path != "" {
+		t.Errorf("duplicated alias must resolve to zero module, got %+v", got)
+	}
+}
+
+// Resolve: two visible candidates are Ambiguous (never partially
+// returned); a qualified name picks its module's declaration.
+func TestRegistryResolveAmbiguity(t *testing.T) {
+	reg := buildFixtureRegistry(t)
+	main := reg.SourceModule("project/Main.fcg")
+
+	res := reg.Resolve(main, sema.OriginProject, sema.KindComponent, "Widget", false)
+	if res.Status != sema.LookupAmbiguous || len(res.Candidates) != 2 {
+		t.Fatalf("unqualified Widget = %+v (candidates %d), want Ambiguous/2", res.Status, len(res.Candidates))
+	}
+	res = reg.Resolve(main, sema.OriginProject, sema.KindComponent, "A.Widget", false)
+	if res.Status != sema.LookupFound {
+		t.Fatalf("qualified A.Widget = %+v, want Found", res.Status)
+	}
+	if res.Symbol.ID.Module != "project/AmbA.fcc" || res.Symbol.ID.Name != "Widget" ||
+		res.Symbol.ID.Kind != sema.KindComponent || res.Symbol.ID.Origin != sema.OriginProject {
+		t.Fatalf("qualified symbol identity = %+v", res.Symbol.ID)
+	}
+}
+
+// Prelude is a per-call fallback (V1 External call sites), not a
+// name table: an unimported builtin enum resolves only when the
+// caller allows prelude, and never through a qualifier.
+func TestRegistryPreludeFallback(t *testing.T) {
+	reg := buildFixtureRegistry(t)
+	types := reg.SourceModule("project/Types.fcc") // does not import StdLibrary
+
+	res := reg.Resolve(types, sema.OriginBuiltin, sema.KindEnum, "ScoreKind", true)
+	if res.Status != sema.LookupFound {
+		t.Fatalf("prelude enum = %+v, want Found", res.Status)
+	}
+	res = reg.Resolve(types, sema.OriginBuiltin, sema.KindEnum, "ScoreKind", false)
+	if res.Status != sema.LookupNotFound {
+		t.Fatalf("strict enum = %+v, want NotFound", res.Status)
+	}
+	res = reg.Resolve(types, sema.OriginBuiltin, sema.KindEnum, "Core.ScoreKind", true)
+	if res.Status != sema.LookupNotFound {
+		t.Fatalf("qualified prelude must not fall back, got %+v", res.Status)
+	}
+}
+
+// Kind mapping + member indexing + source-module precedence
+// (Project > Editor > Builtin for a colliding path string).
+func TestRegistryKindsAndMembers(t *testing.T) {
+	reg := buildFixtureRegistry(t)
+
+	if got := len(reg.Entries(sema.KindEnum, "ScoreRank")); got != 1 {
+		t.Errorf("Entries(enum ScoreRank) = %d, want 1", got)
+	}
+	if got := len(reg.Entries(sema.KindComponent, "SharedComp")); got != 2 {
+		t.Errorf("Entries(component SharedComp) = %d, want 2 (builtin+editor)", got)
+	}
+	if got := len(reg.Entries(sema.KindFuncPoint, "RankFunc")); got != 1 {
+		t.Errorf("Entries(funcpoint RankFunc) = %d, want 1", got)
+	}
+	if got := len(reg.Entries(sema.KindTuple, "ScorePair")); got != 1 {
+		t.Errorf("Entries(tuple ScorePair) = %d, want 1", got)
+	}
+	if got := reg.SourceModule("Shared.fcc"); got.Origin != sema.OriginEditor {
+		t.Errorf("SourceModule(Shared.fcc) origin = %v, want Editor over Builtin", got.Origin)
+	}
+
+	main := reg.SourceModule("project/Main.fcg")
+	res := reg.Resolve(main, sema.OriginProject, sema.KindGraph, "Helper", false)
+	if res.Status != sema.LookupFound {
+		t.Fatalf("Helper graph = %+v, want Found", res.Status)
+	}
+	members := reg.MembersOf(res.Symbol.ID)
+	kinds := map[sema.Kind]int{}
+	for _, m := range members {
+		kinds[m.ID.Kind]++
+	}
+	if kinds[sema.KindField] != 2 || kinds[sema.KindFunc] != 1 {
+		t.Fatalf("Helper members kinds = %v, want 2 fields + 1 func", kinds)
+	}
+	for _, m := range members {
+		if m.ID.Owner != "Helper" {
+			t.Errorf("member %+v owner must be Helper", m.ID)
+		}
+	}
+}
+
+// Tuple/component fields register as members of their decl.
+func TestRegistryTupleComponentMembers(t *testing.T) {
+	reg := buildFixtureRegistry(t)
+	main := reg.SourceModule("project/Main.fcg")
+	for _, tc := range []struct {
+		kind sema.Kind
+		name string
+		want int
+	}{
+		{sema.KindTuple, "ScorePair", 2},
+		{sema.KindComponent, "ScoreView", 2},
+	} {
+		res := reg.Resolve(main, sema.OriginProject, tc.kind, "Types."+tc.name, false)
+		if res.Status != sema.LookupFound {
+			t.Fatalf("%s resolve = %+v, want Found", tc.name, res.Status)
+		}
+		if got := len(reg.MembersOf(res.Symbol.ID)); got != tc.want {
+			t.Errorf("%s members = %d, want %d", tc.name, got, tc.want)
+		}
+	}
+}
+
+// Enum iota spellings: every declared value has a stable string
+// form (SymbolID.String is allocator-identity material).
+func TestRegistryStringForms(t *testing.T) {
+	origins := map[sema.Origin]string{
+		sema.OriginProject: "project", sema.OriginBuiltin: "builtin",
+		sema.OriginEditor: "editor", sema.Origin(0): "unknown",
+	}
+	for o, want := range origins {
+		if o.String() != want {
+			t.Errorf("Origin(%d).String() = %q, want %q", o, o.String(), want)
+		}
+	}
+	kinds := map[sema.Kind]string{
+		sema.KindType: "type", sema.KindEnum: "enum", sema.KindAlias: "alias",
+		sema.KindFuncPoint: "funcpoint", sema.KindTuple: "tuple",
+		sema.KindComponent: "component", sema.KindGraph: "graph",
+		sema.KindFunc: "func", sema.KindEvent: "event",
+		sema.KindField: "field", sema.KindEnumMember: "enum-member",
+		sema.Kind(0): "unknown",
+	}
+	for k, want := range kinds {
+		if k.String() != want {
+			t.Errorf("Kind(%d).String() = %q, want %q", k, k.String(), want)
+		}
+	}
+	statuses := map[sema.LookupStatus]string{
+		sema.LookupFound: "found", sema.LookupAmbiguous: "ambiguous",
+		sema.LookupNotFound: "not_found",
+	}
+	for s, want := range statuses {
+		if s.String() != want {
+			t.Errorf("LookupStatus(%d).String() = %q, want %q", s, s.String(), want)
+		}
+	}
+	id := sema.SymbolID{Origin: sema.OriginProject, Module: "project/Types.fcc", Kind: sema.KindComponent, Name: "ScoreView"}
+	if id.String() != "project/project/Types.fcc/component/ScoreView" {
+		t.Errorf("SymbolID.String() = %q", id.String())
+	}
+	id.Owner = "Outer"
+	if id.String() != "project/project/Types.fcc/component/Outer.ScoreView" {
+		t.Errorf("owned SymbolID.String() = %q", id.String())
+	}
+}
+
+// Inline AST scenarios for branches the fixture files cannot
+// express: absolute and ./Assets/ import targets, unquoted raw
+// paths, declare-graph members, nil/unknown decls, unknown
+// source-module fallback.
+func TestRegistryImportPathEdges(t *testing.T) {
+	mk := func(path string, imports ...*ast.ImportDecl) *ast.File {
+		return &ast.File{Path: path, Imports: imports}
+	}
+	main := mk("project/Main.fcg",
+		&ast.ImportDecl{Lib: true, Path: `"./Assets/Lib.fcc"`, Alias: "Lib"},
+		&ast.ImportDecl{Lib: true, Path: `"/abs/Lib.fcc"`, Alias: "Abs"},
+		&ast.ImportDecl{Lib: true, Path: `Sibling.fcc`, Alias: "Sib"}, // unquoted fallback
+	)
+	reg := sema.Build([]*ast.File{
+		main,
+		mk("Lib.fcc"),
+		mk("project/Sibling.fcc"),
+		nil, // skipped
+		{Path: "project/Weird.fcc", HeaderDecls: []ast.Decl{&ast.GraphDecl{}}}, // unnamed: skipped
+	}, nil, nil)
+	mod := reg.SourceModule("project/Main.fcg")
+	byAlias := map[string]sema.Module{}
+	for _, im := range reg.ImportsOf(mod) {
+		byAlias[im.Import.Alias] = im.Module
+	}
+	if got := byAlias["Lib"]; got.Path != "Lib.fcc" || got.Origin != sema.OriginProject {
+		t.Errorf("./Assets/ import = %+v, want project Lib.fcc", got)
+	}
+	if got := byAlias["Abs"]; got.Path != "" {
+		t.Errorf("absolute import must stay unresolved, got %+v", got)
+	}
+	if got := byAlias["Sib"]; got.Path != "project/Sibling.fcc" {
+		t.Errorf("unquoted import = %+v, want project/Sibling.fcc", got)
+	}
+	if got := reg.SourceModule("nope.fcg"); got != (sema.Module{Origin: sema.OriginProject, Path: "nope.fcg"}) {
+		t.Errorf("unknown SourceModule = %+v, want project fallback", got)
+	}
+}
+
+// Remaining branches: event-listener members, ambiguous
+// prelude fallback (two builtin candidates), degenerate
+// "./Assets/" target, and absolute importing-file paths.
+func TestRegistryMoreBranches(t *testing.T) {
+	enumFile := func(path, name string) *ast.File {
+		return &ast.File{Path: path, HeaderDecls: []ast.Decl{
+			&ast.EnumDecl{Name: ast.DomainType{Type: ast.TypeRef{Name: name}}},
+		}}
+	}
+	g := &ast.File{Path: "project/G.fcg", Graph: &ast.GraphDecl{Name: "G", Body: []ast.Decl{
+		&ast.EventListenerDecl{Segments: []string{"Seg", "Tick"}},
+	}}}
+	reg := sema.Build([]*ast.File{g}, []*ast.File{
+		enumFile("B1.fcc", "DupEnum"), enumFile("B2.fcc", "DupEnum"),
+	}, nil)
+	ents := reg.Entries(sema.KindGraph, "G")
+	members := reg.MembersOf(ents[0].Symbol.ID)
+	if len(members) != 1 || members[0].ID.Kind != sema.KindEvent || members[0].ID.Name != "Seg.Tick" {
+		t.Fatalf("listener member = %+v", members)
+	}
+	res := reg.Resolve(reg.SourceModule("project/G.fcg"), sema.OriginBuiltin, sema.KindEnum, "DupEnum", true)
+	if res.Status != sema.LookupAmbiguous || len(res.Candidates) != 2 {
+		t.Fatalf("ambiguous prelude fallback = %+v (%d), want Ambiguous/2", res.Status, len(res.Candidates))
+	}
+
+	degenerate := sema.Build([]*ast.File{
+		{Path: "project/M.fcg", Imports: []*ast.ImportDecl{{Lib: true, Path: `"./Assets/"`, Alias: "Empty"}}},
+		{Path: "/abs/Main.fcg", Imports: []*ast.ImportDecl{{Lib: true, Path: `"Lib.fcc"`, Alias: "Lib"}}},
+		{Path: "/abs/Lib.fcc"},
+	}, nil, nil)
+	m1 := degenerate.ImportsOf(degenerate.SourceModule("project/M.fcg"))
+	if len(m1) != 1 || m1[0].Module.Path != "" {
+		t.Errorf("./Assets/ bare target must stay unresolved, got %+v", m1)
+	}
+	m2 := degenerate.ImportsOf(degenerate.SourceModule("/abs/Main.fcg"))
+	if len(m2) != 1 || m2[0].Module.Path != "" {
+		t.Errorf("absolute importing path must stay unresolved, got %+v", m2)
+	}
+}
+
+func TestRegistryDeclareGraphMembers(t *testing.T) {
+	f := &ast.File{Path: "Ext.fcc", HeaderDecls: []ast.Decl{
+		&ast.DeclareGraphDecl{Name: "Ext", Body: []ast.DeclareMember{
+			&ast.DeclarePropDecl{Name: "Displayed"},
+			&ast.DeclareFuncDecl{Name: "Refresh"},
+		}},
+	}}
+	reg := sema.Build([]*ast.File{f}, nil, nil)
+	ents := reg.Entries(sema.KindGraph, "Ext")
+	if len(ents) != 1 {
+		t.Fatalf("Entries(graph Ext) = %d, want 1", len(ents))
+	}
+	members := reg.MembersOf(ents[0].Symbol.ID)
+	if len(members) != 2 || members[0].ID.Kind != sema.KindField || members[1].ID.Kind != sema.KindFunc {
+		t.Fatalf("declare members = %+v", members)
+	}
+}

@@ -321,6 +321,16 @@ var fieldRatchet = map[string]int{
 	"ir.DeclareGraphHeaderPayload": 1,
 	"ir.AliasHeaderPayload":        1,
 	"ir.File":                      6,
+	// sema registry (Phase 3.1): identity/envelope structs at
+	// landing size. Registry carries only indexes; Symbol is
+	// identity + AST node (Ref/Facts join in later families).
+	"sema.Module":         2,
+	"sema.SymbolID":       5,
+	"sema.Symbol":         2,
+	"sema.Entry":          2,
+	"sema.ResolvedImport": 2,
+	"sema.LookupResult":   3,
+	"sema.Registry":       5,
 }
 
 // TestStructFieldRatchet enforces fieldRatchet for the listed
@@ -342,6 +352,7 @@ func TestStructFieldRatchet(t *testing.T) {
 		"lexer":     "frontend/lexer",
 		"alloc":     "alloc",
 		"ir":        "ir",
+		"sema":      "sema",
 	}
 	fset := token.NewFileSet()
 	found := map[string]int{}
@@ -407,6 +418,10 @@ var internalImportAllowlist = map[string][]string{
 	"frontend/lexer":  {"contract"},
 	"frontend/parser": {"contract", "source", "frontend/ast", "frontend/lexer"},
 	"ir":              {"contract", "dialect"},
+	// sema reads parsed AST only in this increment; contract/
+	// dialect/alloc edges join with the families that need them
+	// (typed diagnostics, carrier handles, symbol-phase freeze).
+	"sema": {"frontend/ast"},
 }
 
 // TestImportDAGAllowlist enforces internalImportAllowlist by

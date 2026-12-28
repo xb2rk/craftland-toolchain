@@ -1,0 +1,9 @@
+[element int]
+enum ScoreKind {
+  SUCCESS = 0
+  FAILURE = 1
+}
+
+component BuiltinView {
+  Flag bool
+}
