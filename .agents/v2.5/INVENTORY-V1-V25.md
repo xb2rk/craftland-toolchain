@@ -104,3 +104,48 @@ Production 14.450 LOC / 54 file; test 3.399 LOC / 29 file.
 - Phần phải viết lại đúng một lần: **lớp resolve** (sema Ref union) và
   **lớp encode** (emit tách file, descriptor-driven). Đó là hai chỗ duy
   nhất mà nợ tích luỹ có hệ thống; các phần còn lại là port cơ học.
+
+## 7. Single-source inventory — quét toàn cây 2026-12-28 (không mẫu)
+
+Định nghĩa "single-source" ở đây: mỗi khái niệm dưới đây có **đúng một
+bảng/hàm sở hữu** trong v3; mọi nơi khác tham chiếu qua ID typed. Cột
+"hôm nay" là số nơi khái niệm đang bị định nghĩa/so sánh rải rác trong
+v2.5 (đo bằng grep toàn cây, không đọc mẫu).
+
+| # | Khái niệm | Hôm nay trong v2.5 (số nơi sở hữu/so sánh) | SSoT ở v3 |
+|---|---|---|---|
+| S1 | Tên/pin/scalar kind của builtin types | `dialect.builtinInfo` (bảng thật) **nhưng cộng thêm** `typeNameOf` switch trong emit viết lại bảng tên từ enum (1), `isScalarCarrierName` danh sách tên trong emit (2), 31 chỗ so chuỗi tên type trong `emit.go`, 9 chỗ trong `dialect.go` | Một `CarrierSpec` trong descriptor: tên, pin, scalar kind. Ngoài `dialect`, cấm so tên; dùng `CarrierID` |
+| S2 | CarrierKind (int/string/color/bool/float/vector) | Enum riêng `sema.CarrierKind` (`typemodel.go:11`) — **không có BigFloatint64**, song song với `Dialect.ScalarKind`; `carrierScalar()` dịch qua lại | Bỏ enum thứ hai: carrier là trường của `CarrierSpec`, sema đọc qua `Lookup` |
+| S3 | Zero value theo carrier | `emit.zeroValue` switch theo tên (2584) + cast-zero logic trong `emitCastValue` + tuple default nhánh riêng | `CarrierSpec.zero()` — một hàm; mọi nơi cần zero đều gọi nó |
+| S4 | Literal text → VarValue | Tay: `parseInt64/parseFloat/unquote` trong emit (2666+) **và** `strconv.*` ở 4 file khác (emit, member_facts, editor_snapshot, wire/value) — hai hệ song song | `CarrierSpec.encode(text)` dùng `strconv`; một đường duy nhất (đóng P0-4) |
+| S5 | BigFloat | Tên chuỗi `"BigFloat"` ở: dialect table, emit (`tn=="BigFloat"` ×nhiều, `arithmeticResultName`, `isNumericTypeName`), sema (`DomainBigFloat`, `BuiltinBigFloat`), wire `VarValueBigFloat` — 4 nơi, 3 cơ chế | Thuộc tính `numeric/boxed` trên `CarrierSpec`; emit hỏi spec, không hỏi tên |
+| S6 | Opcode wire | 22 const hardcode đầu `emit.go` (68–89); `dialect.Descriptor.Opcodes` tồn tại nhưng **không caller thật nào nạp dữ liệu** (mọi `NewGeneration*` ở production/test đều truyền `desc=nil` hoặc desc rỗng) — descriptor là hạ tầng chết | Descriptor nạp opcode thật từ profile; emit tra `Lookup.Opcode(name)`; `ValidatePins` fail-closed |
+| S7 | Field number của schema | `wire` constants phần lớn đã sạch; còn sót số thô (`1` cho IsList trong helpers, `4` bool…) | Const trong `wire` theo schema; cấm số thô ngoài `wire` |
+| S8 | Operator → opcode/selector/mode | Ba bảng: `binaryOpInfo` (emit), `assignmentMode` map chuỗi trong emit (860), `checkBinaryOperands` switch trong sema, `assignBaseOp` dịch ngược trong emit | Một bảng operator trong descriptor: token → {opcode, selector, kind}; sema và emit cùng đọc |
+| S9 | Collection intrinsic (List/Map get/set) | `collectionABI` trong emit (tên + lib theo chữ) | Bảng ABI trong descriptor theo family; ID qua mirror `Lookup` |
+| S10 | Vector ABI (ctor/axis/binary) | `vectorSpecs` trong emit theo tên + `isVectorType` trong sema theo tên/enum — hai nơi | Bảng vector ABI trong descriptor theo `CarrierID` |
+| S11 | "Type này là numeric/vector/string?" | Ít nhất 5 hàm: `DomainOf` (sema), `isVectorType` (sema), `isNumericTypeName` (emit), `typeNameOf` (emit), `SameType` (sema) — cùng câu hỏi, đáp án có thể lệch nhau | Thuộc tính trên `CarrierSpec` (`Numeric`, `IsVector`…); `TypeRef` mang `CarrierID` nên hỏi một chỗ |
+| S12 | SymbolID | Định nghĩa 2 lần: `sema.SymbolID` (typed Tier/Kind) và `ir.SymbolID` (uint8, phải cast ở lower) | Một kiểu duy nhất ở `contract` hoặc `sema`, `ir` dùng chung |
+| S13 | Enum member decode | Ba nơi: `sema.EnumCarrier`+`carrierScalar`, `recordEnumMemberFact` decode auto-increment, emit `qualifiedEnumValue` + toolchain `decodeEditorEnumItem` | Một hàm decode trong `dialect`/carrier spec; sema ghi kết quả vào Ref, emit không decode lại |
+| S14 | displayPath | 2 định nghĩa: `toolchain.DisplayPath` (`editor_snapshot.go:98`) và `emit.displayPath` (`emit.go:97`) | Một hàm ở `contract` (cùng `Span`/`Digest`) |
+| S15 | Sorted-keys helpers | Generic `sortedKeys` định nghĩa 3 lần (sema, toolchain, emit `sortedKeysOf`, editor_snapshot `sortedKeysOf` = 4) + 7 wrapper một dòng = 11 hàm `sorted*` | Một helper generic ở `contract` (hoặc stdlib `slices.Sorted(maps.Keys)`) |
+| S16 | Symbol listing/sort | Đã cache hôm nay (`Index.sorted`), nhưng cơ chế `sortedIDs` sort bằng `id.String()` trong comparator vẫn là thiết kế dễ tái phát | Cache một lần ở `buildIndexes`; cấm sort trong hot path (đã ghi vào design §8) |
+| S17 | Diagnostic helpers | 5 hàm `diag(` khác nhau (lower, emit, parser, sema Index, sema checker) — chấp nhận được về hình thức, nhưng `contract.Collector` chưa có `Sort` chuẩn | Giữ helper mỏng theo package nhưng trên một `Collector` có `Sort` duy nhất |
+| S18 | Quote strip / span join | `stripQuotes` (sema) vs `unquote` (emit) trùng vai; `spanBetween` là alias của `spanOf` | Một helper ở `contract`/frontend dùng chung |
+| S19 | Graph ID / BlobID | Đã về một mối qua `Generation.GraphID` (TP-A) — mẫu tốt duy nhất hiện nay | Giữ nguyên mẫu này cho mọi khái niệm: một provider typed ở toolchain |
+| S20 | Resolve member/call/ident | Rải 3 lớp (mục 5 ở trên): sema facts + lower classify fallback + emit fallback theo tên | Ref union duy nhất ở sema (design §4); emit exhaustive switch |
+
+### Đọc bảng này thế nào
+
+- S1–S5, S8–S11, S13 là **một cụm duy nhất**: tri thức về type/carrier bị
+  mã hoá lại bằng tên chuỗi ở mọi tầng. Gộp chúng về `CarrierSpec` +
+  `Lookup` trong descriptor là thay đổi có đòn bẩy lớn nhất.
+- S6 là phát hiện quan trọng nhất của đợt quét: hạ tầng descriptor **đã
+  được xây nhưng chưa từng được nạp dữ liệu thật** — mọi caller đều truyền
+  `desc=nil`. Cái chết của nó không phải do thiết kế sai, mà do không ai
+  bắt buộc dùng. Ở v3, `ValidatePins` + việc `session` bắt buộc truyền
+  descriptor đã nạp là thứ biến nó từ trang trí thành hợp đồng.
+- S19 là bằng chứng chiều ngược lại: khái niệm nào về một mối (GraphID)
+  thì không còn nợ ở khái niệm đó nữa.
+- Các mục còn lại (S7, S14–S18) là dọn dẹp cơ học, làm cùng increment khi
+  chạm tới package tương ứng, không làm thành một đợt riêng.
