@@ -165,12 +165,12 @@ func (*WhileStmt) stmt()                 {}
 
 // RangeClause is `Key, Value in Expr` (GRAMMAR §7.8).
 type RangeClause struct {
-	Key      string
-	KeySpan  contract.Span
-	Value    string
-	ValSpan  contract.Span
-	Expr     Expr
-	Span_    contract.Span
+	Key     string
+	KeySpan contract.Span
+	Value   string
+	ValSpan contract.Span
+	Expr    Expr
+	Span_   contract.Span
 }
 
 // ForClause is `Var = Start, End [, Step]` (GRAMMAR §7.8 forClause).

@@ -10,7 +10,7 @@ func TestEncodeMsgNilSafe(t *testing.T) {
 		t.Fatalf("EncodeMsg(nil) = %v, want empty", got)
 	}
 	g := NewMsg(map[int][]any{
-		GraphFieldName: S1("G"),
+		GraphFieldName:  S1("G"),
 		GraphFieldRules: MsgsToAny([]*Msg{nil, NewMsg(map[int][]any{GraphFieldName: S1("r")})}),
 	})
 	blob := EncodeMsg(g, "Graph")

@@ -137,4 +137,3 @@ func VarValueBigFloat(text string) (*Msg, bool) {
 	}
 	return &Msg{V: map[int][]any{VarValueFieldBigFloatValue: {bf}}}, true
 }
-
