@@ -247,6 +247,16 @@ sửa lõi:
    corpus lower 6 project 0 diag.
 6. **Emit tách file**: graph/stmt/value/call/control/operators/literal;
    cổng: field-diff fixtures + LethalRun parity.
+   **Đã xong** (v3): package `emit` tách theo trách nhiệm
+   (graph/stmt/expr/call/operators/literal/types/member_assign), opcode
+   tra descriptor Lookup, carrier qua `CarrierSpec`, bảng operator +
+   vector/collection ABI là dữ liệu trong dialect, một đường encode
+   literal qua `strconv`, `sema.Allocate` adapter nối alloc với Index.
+   Cổng parity: **115/115 graph LethalRun bằng stock canonical**
+   (env-gated `TestEmitParityStock` chạy `fccompile` thật; chuẩn hoá
+   Graph.ID/base64 staging path). Emit corpus 6 project 0 unsupported
+   (1 ngoại lệ BigFloat mantissa overflow khớp V1). Toàn bộ quy tắc
+   stock đã học nằm trong engram `architecture/compiler-v3-parity-rules`.
 7. **Assembly/manifest/validate/session bundle**: cổng: vật hoá được bộ
    file như stock (tên blob, manifest rows) trên fixture + LethalRun.
 8. **Đóng cổng toàn cục**: census 6 project + parity report từng project;

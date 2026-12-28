@@ -746,13 +746,21 @@ func (c *checker) callSignature(callee ast.Expr, span contract.Span) (*ast.Signa
 	switch cal := callee.(type) {
 	case *ast.IdentExpr:
 		if t, ok := c.lookupLocal(cal.Name); ok {
+			// Record the callee type: lower/emit need it for
+			// func-value call naming and typing.
+			if c.exprTypes != nil {
+				c.exprTypes[cal] = t
+			}
 			if t.Class == ClassFunc && t.Func != nil {
 				return &t.Func.Sig, nil, false
 			}
 			return nil, nil, true
 		}
 		if c.fields != nil {
-			if _, ok := c.fields[cal.Name]; ok {
+			if ft, ok := c.fields[cal.Name]; ok {
+				if c.exprTypes != nil {
+					c.exprTypes[cal] = ft
+				}
 				return nil, nil, true
 			}
 		}

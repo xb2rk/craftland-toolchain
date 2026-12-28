@@ -493,7 +493,13 @@ func (b *builder) emitMemberValue(fc *fnCtx, e *ir.Expr) *wire.Msg {
 				b.unsupported(e.Span, "unsupported emit expr member %s (graph field pos unresolved)", p.Name)
 				return wire.NewMsg(map[int][]any{})
 			}
-			return wire.FuncVal(stmtCaller(p.NameSpan, "Invoke GetGraphProperty", b.opcode(dialect.OpGetGraphField), []*wire.Msg{recv, wire.VarValueString(b.graphIDFor(e.Ref.Module, e.Ref.Graph)), wire.VarValueString(fpos)}, nil))
+			// f1 position: postfix receivers key on the dot token,
+			// static alias fields on the member name token.
+			pos := p.NameSpan
+			if _, isPostfix := p.Object.Payload.(*ir.GenericPostfixPayload); isPostfix {
+				pos = dotOrName(p)
+			}
+			return wire.FuncVal(stmtCaller(pos, "Invoke GetGraphProperty", b.opcode(dialect.OpGetGraphField), []*wire.Msg{recv, wire.VarValueString(b.graphIDFor(e.Ref.Module, e.Ref.Graph)), wire.VarValueString(fpos)}, nil))
 		case sema.RefVectorAxis:
 			spec, ok := dialect.VectorABIOf(e.Ref.VectorHead)
 			if !ok {
@@ -543,7 +549,13 @@ func (b *builder) emitMemberValue(fc *fnCtx, e *ir.Expr) *wire.Msg {
 
 func (b *builder) emitEnumRefValue(e *ir.Expr, ref sema.Ref) *wire.Msg {
 	if ref.EnumString {
-		return wire.VarValueString(unquoteString(ref.EnumText))
+		text := unquoteString(ref.EnumText)
+		// Entity-element enums encode string values as entity
+		// references (V1 EnumWireValue), not plain strings.
+		if b.enumElementIsEntity(e.Type) {
+			return wire.NewMsg(map[int][]any{wire.VarValueFieldEntityRefValue: wire.S1(text)})
+		}
+		return wire.VarValueString(text)
 	}
 	if strings.HasPrefix(ref.EnumText, "#") {
 		if v, ok := parseColorLiteral(ref.EnumText); ok {

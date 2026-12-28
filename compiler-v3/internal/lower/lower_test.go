@@ -186,13 +186,13 @@ func TestLowerSlotsAndRefsCopied(t *testing.T) {
 			})
 		}
 	})
-	if varSlots["y"] != 1 || varSlots["ok"] != 2 {
-		t.Fatalf("var slots=%v want y=1 ok=2", varSlots)
+	if varSlots["y"] != 1 || varSlots["ok"] != 3 {
+		t.Fatalf("var slots=%v want y=1 ok=3 (out-var v commits during init, before ok)", varSlots)
 	}
-	if varSlots["out:v"] != 3 {
-		t.Fatalf("out var slot=%v want 3", varSlots)
+	if varSlots["out:v"] != 2 {
+		t.Fatalf("out var slot=%v want 2", varSlots)
 	}
-	if identSlots["x"] != 0 || identSlots["y"] != 1 || identSlots["v"] != 3 {
+	if identSlots["x"] != 0 || identSlots["y"] != 1 || identSlots["v"] != 2 {
 		t.Fatalf("ident slots=%v", identSlots)
 	}
 	if !sawSelfField {

@@ -108,11 +108,13 @@ func (b *builder) emitStmt(fc *fnCtx, s *ir.Stmt) []*wire.Msg {
 		} else if p.Init != nil {
 			slotType = p.Init.Type
 		}
-		fc.declare(p.Name, pos, slotType)
+		// V1 bindLocal order: bind initializer (committing its
+		// out-vars) BEFORE declaring this variable's slot.
 		init := b.zeroValue(slotType)
 		if p.Init != nil {
 			init = b.emitValueExpr(fc, p.Init)
 		}
+		fc.declare(p.Name, pos, slotType)
 		typeInfo := wire.NewMsg(map[int][]any{wire.VarValueFieldIsInt64: wire.V64(1)})
 		if tid, ok := b.storageTypeIDOK(slotType); ok {
 			if tid != 0 {

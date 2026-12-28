@@ -363,14 +363,15 @@ func (l *lowerer) stmtList(stmts []ast.Stmt) *ir.Block {
 func (l *lowerer) varDecl(v *ast.VarDeclStmt) *ir.Stmt {
 	d := v.Decl
 	fr := l.frame
-	slot := -1
-	if fr != nil {
-		slot = fr.declare(d.Name)
-	}
-	p := &ir.VarDeclPayload{Name: d.Name, NameSpan: d.NameSpan, Slot: slot}
+	p := &ir.VarDeclPayload{Name: d.Name, NameSpan: d.NameSpan, Slot: -1}
 	p.Declared = l.classifyPtr(d.Type)
+	// V1 bindLocal order: initializer (and its out-vars) bind before
+	// this variable's slot is declared.
 	if d.Init != nil {
 		p.Init = l.expr(d.Init)
+	}
+	if fr != nil {
+		p.Slot = fr.declare(d.Name)
 	}
 	return &ir.Stmt{Kind: ir.StmtVarDecl, Span: v.Span_, Payload: p}
 }

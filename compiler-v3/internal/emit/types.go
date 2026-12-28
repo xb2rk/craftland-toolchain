@@ -83,6 +83,69 @@ func (b *builder) typeIDOfOK(t ir.TypeRef) (uint64, bool) {
 	return 0, false
 }
 
+// returnTypeIDOf resolves a ReturnType ID (V1 returnTypeID):
+// entity results intern by owner class; enum results carry the
+// *declared* enum ID (mirror/editor ID for builtin/editor enums,
+// allocated ID for project enums); everything else uses storage.
+func (b *builder) returnTypeIDOf(t ir.TypeRef) (uint64, bool) {
+	if t.Family == ast.FamilyEntity {
+		return b.returnEntityID(t)
+	}
+	if t.Class == sema.ClassNamed && t.HasSymbol && b.ix != nil {
+		if sym, ok := b.ix.Lookup(t.SymbolID); ok && sym != nil && sym.ID.Kind == sema.KindEnum {
+			if sym.ID.Tier == sema.TierProject {
+				if b.alloc != nil {
+					if id, ok2 := b.alloc.TypeID(sym.ID.Name); ok2 && id != 0 {
+						return id, true
+					}
+				}
+			} else if id, ok2 := b.mirrorOrEditorTypeID(t); ok2 && id != 0 {
+				return id, true
+			}
+		}
+	}
+	if t.Class == sema.ClassFunc || t.Func != nil {
+		if id, ok := b.internFuncType(t); ok {
+			return id, true
+		}
+	}
+	return b.storageTypeIDOK(t)
+}
+
+// enumStorageID resolves the storage ID of an enum type (V1
+// storageTypeIDFor enum paths): [element T] enums store as T;
+// plain enums store as their decoded carrier pin. Returns ok=false
+// when neither applies (named-ID fallback upstream).
+func (b *builder) enumStorageID(sym *sema.Symbol) (uint64, bool) {
+	if sym.ElementType != nil {
+		et := ir.TypeRefFromInfo(b.ix.Classify(sym.FileID, *sym.ElementType))
+		return b.mirrorOrEditorTypeID(et)
+	}
+	if len(sym.EnumMembers) == 0 {
+		return 0, false
+	}
+	carrier, valid := sema.EnumCarrier(sym.EnumMembers)
+	if !valid {
+		return 0, false
+	}
+	var pinName string
+	switch carrier {
+	case sema.CarrierInt:
+		pinName = "int"
+	case sema.CarrierString:
+		pinName = "string"
+	case sema.CarrierBool:
+		pinName = "bool"
+	case sema.CarrierFloat:
+		pinName = "float"
+	case sema.CarrierColor:
+		pinName = "Color"
+	default:
+		return 0, false
+	}
+	return b.mirrorOrEditorTypeID(ir.TypeRef{Name: pinName})
+}
+
 // mirrorOrEditorTypeID resolves a type ID from mirror/editor
 // tables only (never the allocator).
 func (b *builder) mirrorOrEditorTypeID(t ir.TypeRef) (uint64, bool) {
@@ -138,12 +201,9 @@ func (b *builder) storageTypeIDOK(t ir.TypeRef) (uint64, bool) {
 		}
 	}
 	if t.Class == sema.ClassFunc || t.Func != nil {
-		// Stock interns a derived ID per distinct func signature
-		// (V1 typid.go); FuncPoint carrier is only the fallback when
-		// no allocator is present.
-		if id, ok := b.internFuncType(t); ok {
-			return id, true
-		}
+		// Storage positions erase every func type to the FuncPoint
+		// carrier (V1 storageTypeIDFor); signature interning applies
+		// only to return/typeof positions.
 		if id, ok := b.mirrorTypeID("FuncPoint"); ok {
 			return id, true
 		}
@@ -151,6 +211,13 @@ func (b *builder) storageTypeIDOK(t ir.TypeRef) (uint64, bool) {
 	if carrierOf(t) == dialect.BuiltinProperty {
 		if id, ok := b.mirrorTypeID("int64"); ok {
 			return id, true
+		}
+	}
+	if t.Class == sema.ClassNamed && t.HasSymbol && b.ix != nil {
+		if sym, ok := b.ix.Lookup(t.SymbolID); ok && sym != nil && sym.ID.Kind == sema.KindEnum {
+			if id, ok2 := b.enumStorageID(sym); ok2 {
+				return id, true
+			}
 		}
 	}
 	if t.Family == ast.FamilyEntity {
@@ -372,6 +439,21 @@ func domainTypeKey(dt ast.DomainType, depth int) string {
 		return dt.Qualifier + "." + name
 	}
 	return name
+}
+
+// enumElementIsEntity reports whether the enum type's declared
+// element type is the entity carrier (V1 isEntity(element) in
+// EnumWireValue).
+func (b *builder) enumElementIsEntity(t ir.TypeRef) bool {
+	if b.ix == nil || !t.HasSymbol {
+		return false
+	}
+	sym, ok := b.ix.Lookup(t.SymbolID)
+	if !ok || sym == nil || sym.ElementType == nil {
+		return false
+	}
+	et := ir.TypeRefFromInfo(b.ix.Classify(sym.FileID, *sym.ElementType))
+	return carrierOf(et) == dialect.BuiltinEntity || et.Family == ast.FamilyEntity
 }
 
 // apiID resolves a builtin API wire ID by (module, name) from the

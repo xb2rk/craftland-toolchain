@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	"craftland/compiler-v3/internal/dialect"
-	"craftland/compiler-v3/internal/frontend/ast"
 	"craftland/compiler-v3/internal/ir"
 	"craftland/compiler-v3/internal/wire"
 )
@@ -167,10 +166,7 @@ func (b *builder) emitFunc(path string, g *ir.Graph, fields map[string]string, f
 		// entity_return.go): entity results intern by owner class,
 		// everything else uses the storage projection.
 		resolveRet := func() (uint64, bool) {
-			if fn.Result.Family == ast.FamilyEntity {
-				return b.returnEntityID(*fn.Result)
-			}
-			return b.storageTypeIDOK(*fn.Result)
+			return b.returnTypeIDOf(*fn.Result)
 		}
 		if id, ok := resolveRet(); ok {
 			retID = id

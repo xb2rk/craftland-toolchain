@@ -106,6 +106,13 @@ func (b *builder) emitCall(fc *fnCtx, span contract.Span, e *ir.Expr, fromStmt b
 		}
 	default:
 		// Indirect func-value call through a local/field identifier.
+		// Stock names these callers by signature:
+		// "Invoke Func(<param types>)<result>" (V1 functionSignature).
+		if callee.Kind == ir.ExprIdent && callee.HasType && callee.Type.Func != nil {
+			name = funcCallName(callee.Type.Func)
+		} else if callee.Kind == ir.ExprIdent && e.HasRef && e.Ref.Sig != nil {
+			name = funcCallName(&ast.FuncTypeRef{Sig: *e.Ref.Sig})
+		}
 		if callee.Kind == ir.ExprIdent {
 			if ip, ok := callee.Payload.(*ir.IdentPayload); ok {
 				_, isLocal := fc.lookup(ip.Name)
@@ -137,7 +144,7 @@ func (b *builder) emitCall(fc *fnCtx, span contract.Span, e *ir.Expr, fromStmt b
 		m.V[wire.FuncCallerFieldReturnType] = wire.V64(retSub)
 	}
 	if e.HasRef && ref.Kind == sema.RefCall {
-		if id, ok := b.callResultID(ref); ok {
+		if id, ok := b.callResultID(ref, callee); ok {
 			if id != 0 {
 				m.V[wire.FuncCallerFieldReturnType] = wire.V64(id)
 			}
@@ -152,7 +159,7 @@ func (b *builder) emitCall(fc *fnCtx, span contract.Span, e *ir.Expr, fromStmt b
 // result when recorded, else from the target symbol's signature in
 // the index (builtin header sigs sema resolved without recording a
 // result, e.g. Math.Exponentiation -> Number).
-func (b *builder) callResultID(ref sema.Ref) (uint64, bool) {
+func (b *builder) callResultID(ref sema.Ref, callee *ir.Expr) (uint64, bool) {
 	var rt ir.TypeRef
 	switch {
 	case ref.HasResult:
@@ -163,15 +170,69 @@ func (b *builder) callResultID(ref sema.Ref) (uint64, bool) {
 			return 0, false
 		}
 		rt = ir.TypeRefFromInfo(b.ix.Classify(sym.FileID, *sym.Sig.Result))
+	case callee.HasType && callee.Type.Func != nil && callee.Type.Func.Sig.Result != nil && b.ix != nil:
+		// Indirect func-value call: result from the recorded callee
+		// func signature, classified in the callee's file.
+		fid, ok := b.ix.ProjectFileID(callee.Span.Path)
+		if !ok {
+			return 0, false
+		}
+		rt = ir.TypeRefFromInfo(b.ix.Classify(fid, *callee.Type.Func.Sig.Result))
+	case ref.Sig != nil && ref.Sig.Result != nil && b.ix != nil:
+		fid, ok := b.ix.ProjectFileID(callee.Span.Path)
+		if !ok {
+			return 0, false
+		}
+		rt = ir.TypeRefFromInfo(b.ix.Classify(fid, *ref.Sig.Result))
 	default:
 		return 0, false
 	}
-	if rt.Family == ast.FamilyEntity {
-		if id, ok := b.returnEntityID(rt); ok && id != 0 {
-			return id, true
-		}
+	return b.returnTypeIDOf(rt)
+}
+
+// funcCallName renders the stock caller name for an indirect
+// func-value call: Func(<param type spellings>)<result spelling>,
+// with an "async " prefix for async signatures.
+func funcCallName(f *ast.FuncTypeRef) string {
+	params := make([]string, 0, len(f.Sig.Params))
+	for _, p := range f.Sig.Params {
+		params = append(params, domainSpelling(p.Type))
 	}
-	return b.storageTypeIDOK(rt)
+	name := "Func(" + strings.Join(params, ",") + ")"
+	if f.Sig.Result != nil {
+		name += domainSpelling(*f.Sig.Result)
+	}
+	if f.Async {
+		name = "async " + name
+	}
+	return name
+}
+
+// domainSpelling renders a DomainType as written (qualifier.name,
+// generic args, nested func signatures).
+func domainSpelling(dt ast.DomainType) string {
+	tr := dt.Type
+	base := ""
+	switch {
+	case tr.Kind == ast.TypeGeneric:
+		fam := tr.Family.String()
+		if fam == "" {
+			fam = tr.Name
+		}
+		args := make([]string, 0, len(tr.Args))
+		for _, a := range tr.Args {
+			args = append(args, domainSpelling(a))
+		}
+		base = fam + "<" + strings.Join(args, ",") + ">"
+	case tr.Func != nil:
+		base = funcCallName(tr.Func)
+	default:
+		base = tr.Name
+	}
+	if dt.Qualifier != "" {
+		return dt.Qualifier + "." + base
+	}
+	return base
 }
 
 func calleeDisplayName(callee *ir.Expr) string {

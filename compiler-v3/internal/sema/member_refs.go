@@ -18,15 +18,14 @@ func (c *checker) recordEnumRef(v ast.Node, sym *Symbol, member string) {
 		elem = sym.ElementType.Type.Name
 	}
 	elemBT, _ := dialect.BuiltinByName(elem)
-	boxed := elemBT == dialect.BuiltinInt64
-	if !boxed && c.ix.mirror != nil {
-		if id, ok := c.ix.mirror.TypesByName[sym.ID.Name]; ok && id != 0 {
-			for _, bt := range []dialect.BuiltinType{dialect.BuiltinTypeType, dialect.BuiltinEventID, dialect.BuiltinProperty} {
-				if bid, ok2 := c.ix.mirror.TypesByName[bt.Name()]; ok2 && bid == id {
-					boxed = true
-				}
-			}
-		}
+	boxed := false
+	// Boxed iff the [element T] carrier encodes as boxed int64:
+	// int64 itself, or the ID carriers Type/EventID/Property
+	// (V1 EnumWireValue boxed semantics). Declaration-driven, not
+	// mirror-ID equality.
+	switch elemBT {
+	case dialect.BuiltinInt64, dialect.BuiltinTypeType, dialect.BuiltinEventID, dialect.BuiltinProperty:
+		boxed = true
 	}
 	// Mirror enum tables carry authoritative member values that can
 	// differ from header auto-increment (e.g. ItemIDType.USP=3 in

@@ -152,9 +152,15 @@ Chính sách (đã chốt ở DESIGN §8):
   `lower.LowerProject` (chép Ref/ExprTypes, cấp slot, alias chép nguyên,
   SymbolID duy nhất ở sema). Cổng: archguard cấm Resolve* trong lower;
   corpus lower 6 project đều 0 diag. Plan: `.opencode/plan/increment-5-ir-lower.md`.
-- Tiếp theo: increment 6 (emit tách file theo trách nhiệm, tra CarrierSpec
-  zero/encode, switch exhaustive trên RefKind/payload; cổng: field-diff
-  fixtures + LethalRun parity với stock).
+- ✅ Increment 6 xong: package `emit` (tách file theo trách nhiệm,
+  descriptor Lookup + CarrierSpec + bảng operator/ABI trong dialect,
+  `sema.Allocate` adapter). Cổng: **LethalRun parity 115/115 graph**
+  canonical-equal với stock (`TestEmitParityStock`, env FC_STOCK_PARITY=1);
+  emit corpus 6 project 0 unsupported. Loader enum-items đã fail-loud
+  + có test khoá. Plan: `.opencode/plan/increment-6-emit.md`; quy tắc
+  parity đầy đủ trong engram topic `architecture/compiler-v3-parity-rules`.
+- Tiếp theo: increment 7 (assembly/manifest/validate/session bundle;
+  vật hoá bộ file như stock: tên blob, ScriptManifest, validate).
 - Không sửa v2.5 nữa trừ khi người dùng đổi hướng tường minh.
 
 ## 8. Bẫy đã gặp (đừng lặp lại)

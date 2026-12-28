@@ -120,7 +120,11 @@ func (b *builder) emitGraphFieldAssign(fc *fnCtx, span contract.Span, target *ir
 	rhs := b.emitValueExpr(fc, value)
 	// String += through entity receiver reads current via GetGraphProperty.
 	if compound && op == ast.AssignOpAdd && isPostfix && isStringType(target.Type) {
-		current := wire.FuncVal(stmtCaller(p.NameSpan, "Invoke GetGraphProperty", b.opcode(dialect.OpGetGraphField), []*wire.Msg{recv, wire.VarValueString(b.graphIDFor(target.Ref.Module, target.Ref.Graph)), wire.VarValueString(fpos)}, nil))
+		pos := p.NameSpan
+		if isPostfix {
+			pos = dotOrName(p)
+		}
+		current := wire.FuncVal(stmtCaller(pos, "Invoke GetGraphProperty", b.opcode(dialect.OpGetGraphField), []*wire.Msg{recv, wire.VarValueString(b.graphIDFor(target.Ref.Module, target.Ref.Graph)), wire.VarValueString(fpos)}, nil))
 		concat := b.stringConcatValue(span, current, rhs)
 		if concat == nil {
 			return nil
