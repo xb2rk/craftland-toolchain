@@ -758,3 +758,73 @@ Status legend:
 - **Feature matrix chi tiết:** có bản matrix tường minh (Section 12) nhưng nhiều ô vẫn `PARTIAL/UNKNOWN/DRIFT` vì chưa đọc hết V1 bind + chưa có test/run evidence.  
 - **P0/P1 đủ chưa:** chưa. Đặc biệt P0-A/P0-B/P1-C còn drift kiến trúc.  
 - **Bị chặn bởi constraint:** không chạy được test/vet/corpus/real-project vì shell bị cấm (chỉ git được phép).
+
+## 15) Function-level V1 anchor notes (continued pass)
+
+This section records concrete V1 functions/behaviors read after the initial report, to support function-level parity mapping.
+
+### 15.1 V1 bind/project_calls.go (L1-L210)
+- `graphImport` resolves graph alias/import to target file+graph decl+graph ID; rejects shadowed alias, ambiguous imports, non-.fcg targets, parse-error targets.
+- `bindGraphRef` returns `ScriptID`/`StaticScriptID` by graph import.
+- `graphProjection` resolves instance/static projection.
+- `projectSelector` parses `alias` or `<domainType>` selector form.
+- `bindGraphField` resolves graph field access (local/imported graph or editor graph field), records selector/member positions, source type, external flag.
+- `lowerGraphField/lowerGraphFieldWrite/fieldAddress/graphReceiver` lower graph field get/set with globalEntity default receiver; self-write uses local field key path.
+- `propertyAssignmentMode` allows `=` and compound assignments only for numeric/bitwise-compatible scalar types.
+- **V3 parity implication:** V3 must preserve graph field addressing/selector semantics and write-mode rules; not fully mapped in this pass.
+
+### 15.2 V1 bind/operators.go (L1-L200)
+- Binary op table includes compare/arithmetic/bitwise/logic (`binaryOperators`).
+- `bindOperator` handles `!`, unary `-` (numeric/BigFloat only), parens, vector-op delegation, then binary.
+- `bindBinaryOperatorMode` enforces: no string except `+` concat path; bitwise int-only; arithmetic numeric rules (`%` rejects BigFloat), BigFloat/float/Number promotion; compare rules (`== !=` loose, ordering requires orderable/numeric carrier); returns typed operator IR.
+- `lowerOperator/lowerBinary` emit Not/Connect/Compare/Arithmetic/BitwiseCommon with pinned return type IDs.
+- **V3 parity implication:** P1-A/P0 correctness depends on exact operator typing/positions/return carriers; V3 emit/sema need line-level mapping (not done).
+
+### 15.3 V1 bind/control.go (L1-L233)
+- `controlAST` normalizes if/while/for(index/range) syntax.
+- `bindControlStatement` binds values, commits outputs, binds loop body.
+- `bindControl` validates while condition, for-index (`int` var, index args, optional step literal inference), range (`key,value` types from collection).
+- `bindBranches` binds if/else-if/else arms, commits condition outputs.
+- `lowerBranches/lowerControl` emit ProcessCtlIf/While/ForIndex/ForRange with CodeBlock bodies and captured operands.
+- `bindLoopBody` creates scope/loop depth and declares loop vars.
+- **V3 parity implication:** loop var typing, step inference, output commit timing, invalid-branch handling must match V1.
+
+### 15.4 V1 bind/collection_ir.go (L1-L269)
+- Defines collection ABI for List/Map read/write (`CollectionAPIs`) and signature matching.
+- `collectionConstructorFits` restricts List/Map constructor compatibility.
+- `bindCollectionRead` handles tuple field/member path? (delegates to `bindTupleField` for `.member`) and index reads with key type check.
+- `collectionAPIID` resolves intrinsic by signature then mirror fallback; fails closed on declared-shape mismatch.
+- `bindIndexedUpdate` captures dynamic base/key into temp locals, computes compound op with `bindCompoundOperator`, rewrites to `=`.
+- `lowerCollectionRead/lowerCollectionWrite/lowerMap` emit ABI calls/map literal.
+- `lowerValueWrite` enforces assignment mode compatibility and emits SetLocalVarByIndex/SetSelfGraphProperty.
+- **V3 parity implication:** indexed compound update capture, collection ABI signature checks, and map/list literal typing are high-risk parity surfaces.
+
+### 15.5 V1 emit/links.go (L1-L73)
+- `validateGraphLinks` validates graph-to-graph calls/field refs: target exists, script dependency edge exists (except self/external rules), external graph cannot appear as project inventory, function/member belongs to linked graph.
+- **V3 gap:** no equivalent validator pass found (Section 12 row). P1-C big-bang should import this invariant.
+
+### 15.6 V1 emit/validate.go (L1-L154)
+- Validates builtin scalar pins, intrinsics collection APIs and vector Math APIs/signatures.
+- Builds operand roles map (`OperandRolesFor`) with conflict/missing checks.
+- **V3 status:** V3 has toolchain/load+pins checks but parity-equivalent intrinsic/operand-role validation not fully mapped.
+
+### 15.7 V1 emit/tuple.go (L1-L225)
+- Emits tuple declarations with field prop IDs/defaults/layout.
+- Emits/records assembly generics and binds generic IDs/names.
+- **V3 gap:** V3 assembly emitter lacks tuple declaration/generic binding parity.
+
+### 15.8 V1 emit/aliases.go (L1-L43)
+- Emits alias tree (`&` base / accept refs), recursive child alias nodes with stable IDs.
+- **V3 gap:** V3 alias emission is ad-hoc/minimal.
+
+### 15.9 V3 lower/header.go (read this pass)
+- Lowers header decls (tuple/component/enum/define/funcpoint/alias/func header/event header/declare graph) to IR header decls and attaches SymbolID from sema.
+- **Parity note:** structural lowering exists; must verify emitted assembly fields match V1 for each header kind.
+
+### 15.10 V3 parity/parity.go + doc.go (read this pass)
+- Canonical comparator alpha-renames ID-space values and sorts Graph top-level repeated message fields only (`schema == "Graph"`); preserves semantic order for statement/arg/list-like containers.
+- **Note:** useful for tests but not stock-oracle evidence; also has known limitation for unseen-ID permutation in ordered packed lists.
+
+### 15.11 V3 testkit/testkit.go (read this pass)
+- Minimal hermetic mirror/std-lib fixture; pinned OB56 mirror digest constant.
+- **Risk:** hermetic fixtures are good for unit tests but insufficient for full parity claim without corpus/real-project runs.
