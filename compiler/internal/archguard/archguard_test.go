@@ -161,6 +161,7 @@ func TestNoDuplicatedIDSpaceLiterals(t *testing.T) {
 var fieldRatchet = map[string]int{
 	"contract.Diagnostic":       5,
 	"contract.Span":             6,
+	"contract.Bag":              2,
 	"dialect.Carrier":           17,
 	"wire.Msg":                  3,
 	"wire.RawField":             4,
@@ -420,6 +421,16 @@ func TestStructFieldRatchet(t *testing.T) {
 // heuristics partly because nothing stopped the edges. Packages
 // join the table as they land (sema/lower/emit tighten it further).
 var internalImportAllowlist = map[string][]string{
+	// Phase 1 packages (backfilled 2026-12-28 audit): contract,
+	// dialect and wire are leaves (stdlib only); source reads
+	// contract digests; toolchain assembles contract+dialect+
+	// source. Entries are the imports the packages actually have
+	// today — a new edge must widen this table first.
+	"contract":        {},
+	"dialect":         {},
+	"wire":            {},
+	"source":          {"contract"},
+	"toolchain":       {"contract", "dialect", "source"},
 	"alloc":           {"dialect"},
 	"frontend/ast":    {"contract"},
 	"frontend/lexer":  {"contract"},
