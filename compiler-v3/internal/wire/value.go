@@ -11,6 +11,11 @@ import (
 // they live with the field constants so every zone (carrier registry,
 // lowering) encodes values identically.
 
+// LocStringMarker is the stock locstring VarValue marker string
+// (V1 emit_lower.go locstring shape), single-sourced here with the
+// other wire constants.
+const LocStringMarker = "@LOC_STRING_V2"
+
 func varField(field int, v any) *Msg {
 	return &Msg{V: map[int][]any{field: {v}}}
 }

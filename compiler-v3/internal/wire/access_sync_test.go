@@ -59,6 +59,7 @@ func TestFieldConstantsMatchSchemas(t *testing.T) {
 		{"Graph", GraphFieldVariables, "Variables"},
 		{"Graph", GraphFieldFunctions, "Functions"},
 		{"Graph", GraphFieldName, "Name"},
+		{"Graph", GraphFieldDeclare, "declare"},
 		{"Rule", RuleFieldEventType, "EventType"},
 		{"Rule", RuleFieldCallerData, "CallerData"},
 		{"VarDef", VarDefFieldID, "ID"},

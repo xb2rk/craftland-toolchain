@@ -33,9 +33,9 @@ var allowedEdges = map[string]map[string]bool{
 	"parity":        {"wire": true},
 	"archguard":     {},
 	"sema":          {"contract": true, "dialect": true, "frontend/ast": true, "frontend/parser": true, "source": true, "toolchain": true, "alloc": true},
-	"ir":            {"contract": true, "dialect": true, "frontend/ast": true, "sema": true},                             // TypeRef carrier + AST func sig sharing
-	"lower":         {"contract": true, "dialect": true, "frontend/ast": true, "ir": true, "sema": true, "source": true}, // vector head carrier boundary
-	"emit":          {"alloc": true, "contract": true, "dialect": true, "ir": true, "toolchain": true, "wire": true},
+	"ir":            {"contract": true, "dialect": true, "frontend/ast": true, "sema": true},                                                             // TypeRef carrier + AST func sig sharing
+	"lower":         {"contract": true, "dialect": true, "frontend/ast": true, "ir": true, "sema": true, "source": true},                                 // vector head carrier boundary
+	"emit":          {"alloc": true, "contract": true, "dialect": true, "frontend/ast": true, "ir": true, "sema": true, "toolchain": true, "wire": true}, // reads RefKind/TypeClass constants; Resolve* forbidden below
 	"assembly":      {"contract": true, "dialect": true, "emit": true, "ir": true, "toolchain": true, "wire": true},
 	"validate":      {"contract": true, "dialect": true, "wire": true},
 	"session":       {"alloc": true, "assembly": true, "contract": true, "dialect": true, "emit": true, "frontend/parser": true, "ir": true, "lower": true, "sema": true, "source": true, "toolchain": true, "validate": true, "wire": true},
@@ -249,30 +249,32 @@ func TestStructFieldRatchet(t *testing.T) {
 	}
 }
 
-// TestLowerDoesNotResolve locks the increment-5 gate: lower copies
-// sema resolutions and must never re-resolve names. Classify (the
-// sema type model for declarations) and Lookup (identity attach)
-// remain allowed; ResolveType/ResolveCallable are sema-body
-// resolution and are forbidden here.
+// TestLowerDoesNotResolve locks the increment-5/6 gate: lower and
+// emit copy sema resolutions and must never re-resolve names.
+// Classify (sema type model for declarations) and Lookup (identity
+// attach) remain allowed in lower; ResolveType/ResolveCallable are
+// sema-body resolution and are forbidden in both packages.
 func TestLowerDoesNotResolve(t *testing.T) {
 	root := internalRoot(t)
-	dir := filepath.Join(root, "lower")
 	fset := token.NewFileSet()
-	for _, file := range goFiles(dir, false) {
-		f, err := parser.ParseFile(fset, file, nil, 0)
-		if err != nil {
-			t.Fatal(err)
-		}
-		ast.Inspect(f, func(n ast.Node) bool {
-			sel, ok := n.(*ast.SelectorExpr)
-			if !ok {
+	for _, pkg := range []string{"lower", "emit"} {
+		dir := filepath.Join(root, pkg)
+		for _, file := range goFiles(dir, false) {
+			f, err := parser.ParseFile(fset, file, nil, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ast.Inspect(f, func(n ast.Node) bool {
+				sel, ok := n.(*ast.SelectorExpr)
+				if !ok {
+					return true
+				}
+				if sel.Sel.Name == "ResolveType" || sel.Sel.Name == "ResolveCallable" {
+					t.Fatalf("%s: %s calls %s (copy sema Refs instead of resolving)", file, pkg, sel.Sel.Name)
+				}
 				return true
-			}
-			if sel.Sel.Name == "ResolveType" || sel.Sel.Name == "ResolveCallable" {
-				t.Fatalf("%s: lower calls %s (copy sema Refs instead of resolving)", file, sel.Sel.Name)
-			}
-			return true
-		})
+			})
+		}
 	}
 }
 

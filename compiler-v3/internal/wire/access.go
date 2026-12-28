@@ -94,6 +94,7 @@ const (
 	GraphFieldVariables = 3
 	GraphFieldFunctions = 4
 	GraphFieldName      = 5
+	GraphFieldDeclare   = 6
 
 	RuleFieldEventType  = 1
 	RuleFieldCallerData = 2
