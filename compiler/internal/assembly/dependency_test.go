@@ -1,0 +1,229 @@
+package assembly_test
+
+import (
+	"testing"
+
+	"craftland/compiler/internal/assembly"
+	"craftland/compiler/internal/emit"
+	"craftland/compiler/internal/wire"
+)
+
+const (
+	testCompID  = 200001
+	testPropID  = 300001
+	testEnumID  = 200002
+	testEventID = 200003
+	testCompB   = 200011
+)
+
+// mkTestAssembly builds one emitted-assembly message carrying a
+// component (+props), an enum and an event declaration.
+func mkTestAssembly(compID uint64, props []uint64, enumID, eventID uint64) *wire.Msg {
+	asm := wire.NewMsg(wire.MsgAssembly)
+	tree := wire.NewMsg(wire.MsgTypeTree)
+	comp := wire.NewMsg(wire.MsgTypeComp)
+	comp.Set(wire.TypeComp_ID, wire.VarintValue(compID))
+	if len(props) > 0 {
+		comp.Set(wire.TypeComp_Props, wire.PackedValue(props))
+	}
+	tree.Add(wire.TypeTree_Components, wire.MessageValue{Msg: comp})
+	asm.Set(wire.Assembly_CustomTypeMap, wire.MessageValue{Msg: tree})
+	if enumID != 0 {
+		em := wire.NewMsg(wire.MsgEnumType)
+		em.Set(wire.EnumType_TypeID, wire.VarintValue(enumID))
+		asm.Add(wire.Assembly_CustomEnumData, wire.MessageValue{Msg: em})
+	}
+	if eventID != 0 {
+		ev := wire.NewMsg(wire.MsgCustomEvent)
+		ev.Set(wire.CustomEvent_ID, wire.VarintValue(eventID))
+		asm.Add(wire.Assembly_CustomEventData, wire.MessageValue{Msg: ev})
+	}
+	return asm
+}
+
+// graphWithPropCaller builds a Graph wire message whose single
+// FuncCaller (opcode 77) takes one boxed-Int64 param.
+func graphWithPropCaller(param *wire.Msg) *wire.Msg {
+	g := wire.NewMsg(wire.MsgGraph)
+	caller := wire.NewMsg(wire.MsgFuncCaller)
+	caller.Set(wire.FuncCaller_Type, wire.VarintValue(77))
+	if param != nil {
+		caller.Add(wire.FuncCaller_Params, wire.MessageValue{Msg: param})
+	}
+	g.Add(wire.Graph_Functions, wire.MessageValue{Msg: caller})
+	return g
+}
+
+func buildTestIndex(t *testing.T, asms []emit.EmittedAssembly) *assembly.Index {
+	t.Helper()
+	idx, bag := assembly.BuildIndex(asms, nil, nil, nil)
+	if bag != nil && bag.HasErrors() {
+		t.Fatalf("BuildIndex diags: %v", bag.Items())
+	}
+	return idx
+}
+
+// TestGraphRowMergesFactsAndRoles pins the V1 graphRow merge:
+// facts + Rule event + type-ID field + role-typed prop operand,
+// with owner validation and Scripts resolved through BlobID
+// (synthetic form here: editor is nil).
+func TestGraphRowMergesFactsAndRoles(t *testing.T) {
+	asms := []emit.EmittedAssembly{{
+		Path: "Assets/Types.fcc",
+		Msg:  mkTestAssembly(testCompID, []uint64{testPropID}, testEnumID, testEventID),
+	}}
+	idx := buildTestIndex(t, asms)
+
+	g := wire.NewMsg(wire.MsgGraph)
+	rule := wire.NewMsg(wire.MsgRule)
+	rule.Set(wire.Rule_EventType, wire.VarintValue(testEventID))
+	g.Add(wire.Graph_Rules, wire.MessageValue{Msg: rule})
+	vd := wire.NewMsg(wire.MsgVarDef)
+	vd.Set(wire.VarDef_TypeID, wire.VarintValue(testCompID))
+	g.Add(wire.Graph_Variables, wire.MessageValue{Msg: vd})
+	caller := wire.NewMsg(wire.MsgFuncCaller)
+	caller.Set(wire.FuncCaller_Type, wire.VarintValue(77))
+	caller.Add(wire.FuncCaller_Params, wire.MessageValue{Msg: wire.VarValueInt64(testPropID)})
+	g.Add(wire.Graph_Functions, wire.MessageValue{Msg: caller})
+
+	facts := assembly.NewGraphFacts()
+	facts.Enums[testEnumID] = true
+	facts.Properties[assembly.BoundProperty{Owner: testCompID, ID: testPropID}] = true
+
+	roles := map[uint64]assembly.OperandRole{
+		77: {Space: assembly.SpaceProp, Position: 0},
+	}
+	row, bag := idx.GraphRow(g, facts, roles)
+	if bag.HasErrors() {
+		t.Fatalf("GraphRow diags: %v", bag.Items())
+	}
+	if len(row.ComponentItems) != 1 || row.ComponentItems[0] != testCompID {
+		t.Errorf("ComponentItems = %v, want [%d]", row.ComponentItems, testCompID)
+	}
+	if len(row.EnumItems) != 1 || row.EnumItems[0] != testEnumID {
+		t.Errorf("EnumItems = %v, want [%d]", row.EnumItems, testEnumID)
+	}
+	if len(row.EventItems) != 1 || row.EventItems[0] != testEventID {
+		t.Errorf("EventItems = %v, want [%d]", row.EventItems, testEventID)
+	}
+	props := row.PartialPropItems["200001"]
+	if len(props) != 1 || props[0] != testPropID {
+		t.Errorf("PartialPropItems = %v, want 200001:[%d]", row.PartialPropItems, testPropID)
+	}
+	// Scripts: declaring file of comp/enum/event is Types.fcc
+	// (synthetic graph ID, editor nil) deduped to one entry.
+	if len(row.Scripts) != 1 || row.Scripts[0] != "own://./Assets/Types.fcc" {
+		t.Errorf("Scripts = %v, want [own://./Assets/Types.fcc]", row.Scripts)
+	}
+}
+
+// TestGraphRowFalsePositives is the false-positive suite core:
+// numbers that merely look like declaration IDs must not become
+// dependencies. An unboxed int literal equal to a component ID,
+// a caller opcode equal to a component ID, and an int64 operand
+// without a prop/event role all stay invisible.
+func TestGraphRowFalsePositives(t *testing.T) {
+	asms := []emit.EmittedAssembly{{
+		Path: "Assets/Types.fcc",
+		Msg:  mkTestAssembly(testCompID, []uint64{testPropID}, testEnumID, testEventID),
+	}}
+	idx := buildTestIndex(t, asms)
+	roles := map[uint64]assembly.OperandRole{
+		77: {Space: assembly.SpaceProp, Position: 0},
+	}
+
+	// Int literal (unboxed IntValue) spelled with the component
+	// ID, inside a prop-role param: still just a literal.
+	g := graphWithPropCaller(wire.VarValueInt(int64(testCompID)))
+	// Caller opcode itself equals the component ID.
+	bad := wire.NewMsg(wire.MsgGraph)
+	caller := wire.NewMsg(wire.MsgFuncCaller)
+	caller.Set(wire.FuncCaller_Type, wire.VarintValue(testCompID))
+	bad.Add(wire.Graph_Functions, wire.MessageValue{Msg: caller})
+	// Boxed int64 with a component ID value but NO role for the
+	// opcode (78 is not in the role table): an opaque operand,
+	// not a prop/event reference.
+	norole := wire.NewMsg(wire.MsgGraph)
+	nrCaller := wire.NewMsg(wire.MsgFuncCaller)
+	nrCaller.Set(wire.FuncCaller_Type, wire.VarintValue(78))
+	nrCaller.Add(wire.FuncCaller_Params, wire.MessageValue{Msg: wire.VarValueInt64(testCompID)})
+	norole.Add(wire.Graph_Functions, wire.MessageValue{Msg: nrCaller})
+
+	for name, graph := range map[string]*wire.Msg{"int-literal": g, "opcode-value": bad, "no-role-int64": norole} {
+		row, bag := idx.GraphRow(graph, assembly.NewGraphFacts(), roles)
+		if bag.HasErrors() {
+			t.Errorf("%s: unexpected diags %v", name, bag.Items())
+		}
+		if len(row.ComponentItems) != 0 || len(row.EnumItems) != 0 ||
+			len(row.EventItems) != 0 || len(row.PartialPropItems) != 0 || len(row.Scripts) != 0 {
+			t.Errorf("%s: false-positive row %+v, want empty", name, row)
+		}
+	}
+}
+
+// TestGraphRowOwnerValidation pins owner-script validation:
+// wrong-owner facts, unbound-owner facts and undeclared source
+// events are errors, never silent rows.
+func TestGraphRowOwnerValidation(t *testing.T) {
+	asms := []emit.EmittedAssembly{{
+		Path: "Assets/Types.fcc",
+		Msg:  mkTestAssembly(testCompID, []uint64{testPropID}, testEnumID, testEventID),
+	}}
+	idx := buildTestIndex(t, asms)
+	empty := wire.NewMsg(wire.MsgGraph)
+
+	wrongOwner := assembly.NewGraphFacts()
+	wrongOwner.Properties[assembly.BoundProperty{Owner: 200099, ID: testPropID}] = true
+	if _, bag := idx.GraphRow(empty, wrongOwner, nil); !bag.HasErrors() {
+		t.Errorf("wrong-owner property fact must fail")
+	}
+
+	unbound := assembly.NewGraphFacts()
+	unbound.Properties[assembly.BoundProperty{Owner: 0, ID: testPropID}] = true
+	if _, bag := idx.GraphRow(empty, unbound, nil); !bag.HasErrors() {
+		t.Errorf("unbound-owner property fact must fail")
+	}
+
+	unknownProp := assembly.NewGraphFacts()
+	unknownProp.Properties[assembly.BoundProperty{Owner: testCompID, ID: 300099}] = true
+	if _, bag := idx.GraphRow(empty, unknownProp, nil); !bag.HasErrors() {
+		t.Errorf("undeclared property fact must fail")
+	}
+
+	unknownEvent := assembly.NewGraphFacts()
+	unknownEvent.Events[200099] = true
+	if _, bag := idx.GraphRow(empty, unknownEvent, nil); !bag.HasErrors() {
+		t.Errorf("undeclared source event must fail")
+	}
+
+	// Role-typed wire operand with an undeclared event ID under
+	// an event role must fail too.
+	evGraph := graphWithPropCaller(wire.VarValueInt64(200099))
+	roles := map[uint64]assembly.OperandRole{77: {Space: assembly.SpaceEvent, Position: 0}}
+	if _, bag := idx.GraphRow(evGraph, assembly.NewGraphFacts(), roles); !bag.HasErrors() {
+		t.Errorf("undeclared event-role operand must fail")
+	}
+}
+
+// TestIndexSameNameDifferentModule pins module qualification:
+// two components with the same name in different modules carry
+// different IDs in the index; facts for one never pull the other.
+func TestIndexSameNameDifferentModule(t *testing.T) {
+	asms := []emit.EmittedAssembly{
+		{Path: "Assets/A.fcc", Msg: mkTestAssembly(testCompID, nil, 0, 0)},
+		{Path: "Assets/B.fcc", Msg: mkTestAssembly(testCompB, nil, 0, 0)},
+	}
+	idx := buildTestIndex(t, asms)
+	facts := assembly.NewGraphFacts()
+	facts.Components[testCompB] = true
+	row, bag := idx.GraphRow(wire.NewMsg(wire.MsgGraph), facts, nil)
+	if bag.HasErrors() {
+		t.Fatalf("diags: %v", bag.Items())
+	}
+	if len(row.ComponentItems) != 1 || row.ComponentItems[0] != testCompB {
+		t.Errorf("ComponentItems = %v, want only B (%d)", row.ComponentItems, testCompB)
+	}
+	if len(row.Scripts) != 1 || row.Scripts[0] != "own://./Assets/B.fcc" {
+		t.Errorf("Scripts = %v, want only B.fcc", row.Scripts)
+	}
+}

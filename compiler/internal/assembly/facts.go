@@ -1,0 +1,348 @@
+package assembly
+
+import (
+	"craftland/compiler/internal/alloc"
+	"craftland/compiler/internal/contract"
+	"craftland/compiler/internal/ir"
+	"craftland/compiler/internal/sema"
+)
+
+// Diagnostic rules emitted by assembly. Declared beside the
+// package that emits them.
+const (
+	RuleAssemblyMissingID contract.RuleID = "assembly.missing_id"
+	RuleAssemblyInvalid   contract.RuleID = "assembly.invalid"
+	RuleAssemblyConflict  contract.RuleID = "assembly.conflict"
+	RuleAssemblyDuplicate contract.RuleID = "assembly.duplicate"
+)
+
+// BoundProperty identifies one bound component property by
+// owner type ID and property ID (V1 alloc.BoundProperty).
+type BoundProperty struct {
+	Owner uint64
+	ID    uint64
+}
+
+// GraphFacts is the per-file record of what binding/lowering
+// actually used: enum types, events, component views, bound
+// properties, and element-enum values (V1 alloc.Facts shape).
+// IDs are numeric allocator IDs resolved at derivation time
+// (post-freeze); Elements is keyed by element-enum request key
+// ("Type.Member") because the recorder's per-file attribution
+// does not exist in sema — see package doc drift note.
+type GraphFacts struct {
+	Enums      map[uint64]bool
+	Events     map[uint64]bool
+	Elements   map[string]map[any]bool
+	Components map[uint64]bool
+	Properties map[BoundProperty]bool
+}
+
+// NewGraphFacts returns an empty facts table.
+func NewGraphFacts() *GraphFacts {
+	return &GraphFacts{
+		Enums:      map[uint64]bool{},
+		Events:     map[uint64]bool{},
+		Elements:   map[string]map[any]bool{},
+		Components: map[uint64]bool{},
+		Properties: map[BoundProperty]bool{},
+	}
+}
+
+type factDeriver struct {
+	reg   *sema.Registry
+	al    *alloc.Allocator
+	facts *GraphFacts
+	span  contract.Span
+	bag   *contract.Bag
+}
+
+func (d *factDeriver) diag(rule contract.RuleID, format string, args ...any) {
+	d.bag.Errorf(rule, contract.PhaseAssembly, d.span, format, args...)
+}
+
+// symbolNum resolves a declaration identity to its frozen
+// allocator ID. A miss is a derivation failure, never a guessed
+// 0 silently taken as a dependency.
+func (d *factDeriver) symbolNum(sym sema.SymbolID) (uint64, bool) {
+	space, ok := sema.SpaceForKind(sym.Kind)
+	if !ok || d.al == nil {
+		return 0, false
+	}
+	return d.al.IDFor(space, sym.String())
+}
+
+// propNum resolves (owner, member) to its property ID through
+// the registry member table — the same lookup emit's propIDFor
+// uses, kept here because facts own the (owner, property) pair.
+func (d *factDeriver) propNum(owner sema.SymbolID, member string) (uint64, bool) {
+	if d.reg == nil {
+		return 0, false
+	}
+	for _, m := range d.reg.MembersOf(owner) {
+		if m.ID.Kind == sema.KindField && m.ID.Name == member {
+			// Field members live in SpaceProp directly (namedSpace
+			// covers top-level kinds only, sema/symbol_phase.go).
+			return d.al.IDFor(alloc.SpaceProp, m.ID.String())
+		}
+	}
+	return 0, false
+}
+
+// DeriveFacts builds per-file GraphFacts from lowered IR:
+// expression Ref payloads are the only evidence (property,
+// event-value, enum-value), plus component views from generic
+// postfixes and typeof targets (V1 bindComponentView /
+// lowerTypeLiteral RecordComponents). Declaration annotations
+// and header signatures contribute nothing — V1 recorded facts
+// at operand bind points only.
+//
+// elements/resolved merge the checker recorder program-wide:
+// a nil resolved map skips the merge entirely (hermetic runs
+// without a reviewed table); a non-nil map means resolution was
+// attempted and every recorded request must resolve fail-closed
+// (sema.ResolveElementEnumValues owns the missing-key report
+// for session; here an unresolvable request is a diag).
+func DeriveFacts(files []*ir.File, reg *sema.Registry, al *alloc.Allocator, elements *sema.ElementEnumRecorder, resolved map[string]sema.ElementEnumValue) (map[string]*GraphFacts, *contract.Bag) {
+	bag := &contract.Bag{}
+	out := map[string]*GraphFacts{}
+	for _, f := range files {
+		if f == nil {
+			continue
+		}
+		d := &factDeriver{reg: reg, al: al, facts: NewGraphFacts(), bag: bag}
+		d.walkFile(f)
+		out[f.Path] = d.facts
+	}
+	if elements != nil && resolved != nil {
+		for _, req := range elements.Requests() {
+			key := req.Key()
+			v, ok := resolved[key]
+			if !ok {
+				bag.Errorf(RuleAssemblyInvalid, contract.PhaseAssembly, contract.Span{}, "unresolved element enum %s", key)
+				continue
+			}
+			var value any
+			if v.IsString {
+				value = v.Str
+			} else {
+				value = v.Integer
+			}
+			for _, facts := range out {
+				if facts.Elements[key] == nil {
+					facts.Elements[key] = map[any]bool{}
+				}
+				facts.Elements[key][value] = true
+			}
+		}
+	}
+	return out, bag
+}
+
+func (d *factDeriver) walkFile(f *ir.File) {
+	if g := f.Graph; g != nil {
+		for i := range g.Fields {
+			d.walkExpr(g.Fields[i].Init)
+		}
+		for i := range g.Funcs {
+			d.walkFunc(&g.Funcs[i])
+		}
+		for i := range g.Events {
+			ev := &g.Events[i]
+			for _, p := range ev.Params {
+				d.walkExpr(p.Default)
+			}
+			d.walkBlock(ev.Body)
+		}
+	}
+	for i := range f.Headers {
+		h := &f.Headers[i]
+		switch pl := h.Payload.(type) {
+		case *ir.TupleHeaderPayload:
+			for _, fld := range pl.Fields {
+				d.walkExpr(fld.Init)
+			}
+		case *ir.ComponentHeaderPayload:
+			for _, fld := range pl.Fields {
+				d.walkExpr(fld.Init)
+			}
+		case *ir.EventHeaderPayload:
+			for _, p := range pl.Params {
+				d.walkExpr(p.Default)
+			}
+		case *ir.FuncHeaderPayload:
+			if pl.Func != nil {
+				for _, p := range pl.Func.Params {
+					d.walkExpr(p.Default)
+				}
+			}
+		}
+	}
+}
+
+func (d *factDeriver) walkFunc(fn *ir.Func) {
+	if fn == nil {
+		return
+	}
+	for _, p := range fn.Params {
+		d.walkExpr(p.Default)
+	}
+	d.walkBlock(fn.Body)
+}
+
+func (d *factDeriver) walkBlock(b *ir.Block) {
+	if b == nil {
+		return
+	}
+	for _, s := range b.Stmts {
+		d.walkStmt(s)
+	}
+}
+
+func (d *factDeriver) walkStmt(s *ir.Stmt) {
+	if s == nil {
+		return
+	}
+	switch pl := s.Payload.(type) {
+	case *ir.BlockPayload:
+		d.walkBlock(pl.Block)
+	case *ir.ExprStmtPayload:
+		d.walkExpr(pl.Expr)
+	case *ir.CallStmtPayload:
+		d.walkExpr(pl.Call)
+	case *ir.VarDeclPayload:
+		d.walkExpr(pl.Init)
+	case *ir.AssignPayload:
+		d.walkExpr(pl.Target)
+		d.walkExpr(pl.Value)
+	case *ir.FuncPointAssignPayload:
+		d.walkExpr(pl.Target)
+		d.walkExpr(pl.Value)
+	case *ir.SelfModifyPayload:
+		d.walkExpr(pl.Target)
+	case *ir.ReturnPayload:
+		d.walkExpr(pl.Value)
+	case *ir.IfPayload:
+		d.walkExpr(pl.Cond)
+		d.walkBlock(pl.Then)
+		d.walkStmt(pl.Else)
+	case *ir.WhilePayload:
+		d.walkExpr(pl.Cond)
+		d.walkBlock(pl.Body)
+	case *ir.ForPayload:
+		if pl.Range != nil {
+			d.walkExpr(pl.Range.Collection)
+		}
+		if pl.Clause != nil {
+			d.walkExpr(pl.Clause.Start)
+			d.walkExpr(pl.Clause.End)
+			d.walkExpr(pl.Clause.Step)
+		}
+		d.walkBlock(pl.Body)
+	case *ir.SwitchPayload:
+		d.walkExpr(pl.Subject)
+		for _, cl := range pl.Clauses {
+			d.walkExpr(cl.Value)
+			d.walkBlock(cl.Body)
+		}
+	}
+}
+
+func (d *factDeriver) walkExpr(e *ir.Expr) {
+	if e == nil {
+		return
+	}
+	d.span = e.Span
+	d.recordRef(e)
+	switch pl := e.Payload.(type) {
+	case *ir.MemberPayload:
+		d.walkExpr(pl.Object)
+	case *ir.CallPayload:
+		d.walkExpr(pl.Callee)
+		for _, a := range pl.Args {
+			d.walkExpr(a)
+		}
+	case *ir.UnaryPayload:
+		d.walkExpr(pl.Value)
+	case *ir.BinaryPayload:
+		d.walkExpr(pl.Left)
+		d.walkExpr(pl.Right)
+	case *ir.CastPayload:
+		d.walkExpr(pl.Value)
+	case *ir.TypeofPayload:
+		d.recordTypeComponents(pl.Target)
+	case *ir.GenericPostfixPayload:
+		d.walkExpr(pl.Object)
+		for _, a := range pl.Args {
+			d.recordTypeComponents(a)
+		}
+	case *ir.IndexPayload:
+		d.walkExpr(pl.Object)
+		d.walkExpr(pl.Index)
+	case *ir.ListPayload:
+		for _, el := range pl.Elems {
+			d.walkExpr(el)
+		}
+	case *ir.MapPayload:
+		for _, it := range pl.Items {
+			d.walkExpr(it.Key)
+			d.walkExpr(it.Value)
+		}
+	case *ir.TuplePayload:
+		for _, fld := range pl.Fields {
+			d.walkExpr(fld.Value)
+		}
+	case *ir.VectorPayload:
+		for _, el := range pl.Elems {
+			d.walkExpr(el)
+		}
+	case *ir.LocStringPayload:
+		d.walkExpr(pl.Text)
+		d.walkExpr(pl.Args)
+	case *ir.AnonFuncPayload:
+		d.walkFunc(pl.Func)
+	}
+}
+
+// recordTypeComponents folds a type-load target's named symbols
+// into Components (V1 TypeLiteral.RecordComponents recursion):
+// the symbol itself plus generic arguments (entity<T> view).
+func (d *factDeriver) recordTypeComponents(t ir.TypeRef) {
+	if t.HasSymbol && t.SymbolID != 0 {
+		d.facts.Components[t.SymbolID] = true
+	}
+	if gp, ok := t.Payload.(*ir.GenericPayload); ok {
+		for _, a := range gp.Args {
+			d.recordTypeComponents(a)
+		}
+	}
+}
+
+// recordRef folds one expression's resolved Ref into facts.
+// Only the three payload families V1 recorded at bind points
+// contribute; everything else (locals, calls, graph fields,
+// tuple fields, vector axes) is dependency-free by construction.
+func (d *factDeriver) recordRef(e *ir.Expr) {
+	switch p := e.Ref.Payload.(type) {
+	case *sema.PropertyRefPayload:
+		ownerNum, ok1 := d.symbolNum(p.Owner)
+		propNum, ok2 := d.propNum(p.Owner, p.Member)
+		if !ok1 || !ok2 {
+			d.diag(RuleAssemblyMissingID, "property %s.%s has no allocated ID", p.Owner.Name, p.Member)
+			return
+		}
+		d.facts.Properties[BoundProperty{Owner: ownerNum, ID: propNum}] = true
+	case *sema.EventValueRefPayload:
+		if num, ok := d.symbolNum(p.Target); ok {
+			d.facts.Events[num] = true
+		} else {
+			d.diag(RuleAssemblyMissingID, "event %s has no allocated ID", p.Target.Name)
+		}
+	case *sema.EnumValueRefPayload:
+		if num, ok := d.symbolNum(p.Enum); ok {
+			d.facts.Enums[num] = true
+		} else {
+			d.diag(RuleAssemblyMissingID, "enum %s has no allocated ID", p.Enum.Name)
+		}
+	}
+}
