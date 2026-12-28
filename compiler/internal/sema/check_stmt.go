@@ -166,19 +166,6 @@ func (c *checker) checkVarDecl(decl *ast.VarDecl) {
 	}
 }
 
-var assignOpToBinary = map[ast.AssignOp]ast.BinaryOp{
-	ast.AssignOpAdd:    ast.OpAdd,
-	ast.AssignOpSub:    ast.OpSub,
-	ast.AssignOpMul:    ast.OpMul,
-	ast.AssignOpDiv:    ast.OpDiv,
-	ast.AssignOpMod:    ast.OpMod,
-	ast.AssignOpBitAnd: ast.OpBitAnd,
-	ast.AssignOpBitOr:  ast.OpBitOr,
-	ast.AssignOpBitXor: ast.OpBitXor,
-	ast.AssignOpShl:    ast.OpShl,
-	ast.AssignOpShr:    ast.OpShr,
-}
-
 func (c *checker) checkAssign(st *ast.AssignStmt) {
 	targetT := c.checkExpr(st.Target)
 	var valueT TypeHandle
@@ -201,14 +188,13 @@ func (c *checker) checkAssign(st *ast.AssignStmt) {
 		compound := st.Op != ast.AssignOpEq
 		var op ast.BinaryOp
 		if compound {
-			op = assignOpToBinary[st.Op]
+			op, _ = st.Op.Binary()
 		}
+		// An invalid target type on a non-editor field was
+		// already diagnosed at the member; editor fields have
+		// no snapshot type yet and still reject via the core.
 		if !targetT.Valid() && !editor {
-			// Editor fields have no type in the snapshot yet;
-			// external editor writes still reject via the core.
-			if !editor {
-				return
-			}
+			return
 		}
 		if !c.reg.GraphFieldWriteOK(targetT, vv, op, compound, editor) {
 			c.diag(RuleSemaAssignMismatch, st.Span(), "graph field write rejected")
@@ -221,7 +207,7 @@ func (c *checker) checkAssign(st *ast.AssignStmt) {
 		}
 		return
 	}
-	op, known := assignOpToBinary[st.Op]
+	op, known := st.Op.Binary()
 	if !known {
 		c.diag(RuleSemaOperandInvalid, st.Span(), "unknown compound op")
 		return

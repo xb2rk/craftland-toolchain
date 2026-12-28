@@ -308,6 +308,22 @@ func CarrierByName(name string) (Carrier, bool) {
 	return row, ok
 }
 
+// CarrierByPrimitiveLiteral returns the first carrier row (in
+// declaration order, which is the literal-classification
+// precedence order) whose PrimitiveLiteral fact equals class.
+// LiteralNone has no carrier by construction.
+func CarrierByPrimitiveLiteral(class LiteralClass) (Carrier, bool) {
+	if class == LiteralNone {
+		return Carrier{}, false
+	}
+	for _, row := range carrierTable {
+		if row.PrimitiveLiteral == class {
+			return row, true
+		}
+	}
+	return Carrier{}, false
+}
+
 // Name returns the canonical spelling of b, or "" for
 // BuiltinUnknown/out-of-range handles.
 func (b BuiltinType) Name() string {

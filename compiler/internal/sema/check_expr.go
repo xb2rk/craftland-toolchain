@@ -109,7 +109,7 @@ func (c *checker) checkExprInner(e ast.Expr, expected *TypeHandle) TypeHandle {
 	case *ast.GenericPostfixExpr:
 		return c.checkGenericPostfix(v)
 	case *ast.CallExpr:
-		return c.checkCallNode(v, v.Callee, v.Args, modeForExprCall())
+		return c.checkCallNode(v, v.Callee, v.Args, CallExpression)
 	case *ast.OutVarArgExpr:
 		c.diag(RuleSemaOutArg, v.Span(), "out var argument outside a call")
 		c.record(v, Resolved{})
@@ -146,8 +146,6 @@ func (c *checker) checkExprInner(e ast.Expr, expected *TypeHandle) TypeHandle {
 		return TypeHandle{}
 	}
 }
-
-func modeForExprCall() CallMode { return CallExpression }
 
 func (c *checker) checkLiteral(v *ast.LiteralExpr, expected *TypeHandle) TypeHandle {
 	if v.Kind == ast.LitNil {

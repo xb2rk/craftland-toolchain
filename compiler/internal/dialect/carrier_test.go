@@ -321,6 +321,34 @@ func TestValidatePins(t *testing.T) {
 	})
 }
 
+// TestCarrierByPrimitiveLiteral pins the literal-class →
+// carrier derivation the checker uses: class facts live in the
+// rows, first row in declaration (precedence) order wins.
+func TestCarrierByPrimitiveLiteral(t *testing.T) {
+	cases := map[dialect.LiteralClass]dialect.BuiltinType{
+		dialect.LiteralBool:   dialect.BuiltinBool,
+		dialect.LiteralString: dialect.BuiltinString,
+		dialect.LiteralInt:    dialect.BuiltinInt,
+		dialect.LiteralFloat:  dialect.BuiltinFloat,
+		dialect.LiteralColor:  dialect.BuiltinColor,
+	}
+	for class, want := range cases {
+		row, ok := dialect.CarrierByPrimitiveLiteral(class)
+		if !ok || row.Type != want {
+			t.Errorf("CarrierByPrimitiveLiteral(%v) = %v,%v want %v", class, row.Type, ok, want)
+		}
+	}
+	if _, ok := dialect.CarrierByPrimitiveLiteral(dialect.LiteralNone); ok {
+		t.Error("LiteralNone must not resolve to a carrier")
+	}
+	// Vector carriers are structural: no row claims
+	// PrimitiveLiteralVector (their EnumLiteral does), so the
+	// primitive lookup correctly misses.
+	if _, ok := dialect.CarrierByPrimitiveLiteral(dialect.LiteralVector); ok {
+		t.Error("LiteralVector must not resolve via PrimitiveLiteral")
+	}
+}
+
 func BenchmarkCarrierOf(b *testing.B) {
 	for i := 0; i < b.N; i++ {
 		if _, ok := dialect.CarrierOf(dialect.BuiltinInt64); !ok {

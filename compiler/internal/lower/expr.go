@@ -237,13 +237,8 @@ func (l *lowerer) callExpr(node ast.Node, callee ast.Expr, args []ast.Expr) *ir.
 	if hasEntry && rv.HasType {
 		out.Type = l.convertType(rv.Type, node.Span())
 		out.HasType = true
-	} else if hasEntry {
-		l.typeOptional(out, node, rv)
-		if !(rv.HasRef && rv.Ref.Kind == sema.RefCall) {
-			l.diag(RuleLowerMissingType, node.Span(), "call has no checked type")
-		} else if p2, ok := rv.Ref.Payload.(*sema.CallRefPayload); ok && p2.HasResult {
-			l.diag(RuleLowerMissingType, node.Span(), "call has no checked type")
-		}
+	} else if hasEntry && !l.typeOptional(out, node, rv) {
+		l.diag(RuleLowerMissingType, node.Span(), "call has no checked type")
 	}
 	// Pad omitted trailing defaults (stock callers always
 	// carry the full parameter list).

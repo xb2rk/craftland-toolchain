@@ -56,7 +56,6 @@ const (
 	KindFunc
 	KindEvent
 	KindField
-	KindEnumMember
 )
 
 func (k Kind) String() string {
@@ -81,8 +80,6 @@ func (k Kind) String() string {
 		return "event"
 	case KindField:
 		return "field"
-	case KindEnumMember:
-		return "enum-member"
 	}
 	return "unknown"
 }

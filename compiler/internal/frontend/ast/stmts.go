@@ -73,6 +73,35 @@ const (
 	AssignOpShr
 )
 
+// Binary returns the binary operator a compound assignment
+// computes with (AssignOpAdd → OpAdd, ...). Eq has no binary
+// form and reports false.
+func (op AssignOp) Binary() (BinaryOp, bool) {
+	switch op {
+	case AssignOpAdd:
+		return OpAdd, true
+	case AssignOpSub:
+		return OpSub, true
+	case AssignOpMul:
+		return OpMul, true
+	case AssignOpDiv:
+		return OpDiv, true
+	case AssignOpMod:
+		return OpMod, true
+	case AssignOpBitAnd:
+		return OpBitAnd, true
+	case AssignOpBitOr:
+		return OpBitOr, true
+	case AssignOpBitXor:
+		return OpBitXor, true
+	case AssignOpShl:
+		return OpShl, true
+	case AssignOpShr:
+		return OpShr, true
+	}
+	return 0, false
+}
+
 // AssignStmt is `expr op= expr` (GRAMMAR §7.6 varModify).
 type AssignStmt struct {
 	Op     AssignOp

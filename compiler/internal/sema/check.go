@@ -414,29 +414,6 @@ func (c *checker) resolveSignature(sig ast.Signature, async bool) ResolvedSig {
 	return out
 }
 
-// sigToCandidate converts a resolved signature to a call
-// candidate (the one conversion both decl and value paths use).
-func sigToCandidate(sig ResolvedSig, target SymbolID, hasTarget bool, module string, platform Platform) Candidate {
-	cand := Candidate{Target: target, HasTarget: hasTarget, Module: module, Async: sig.Async, Platform: platform}
-	for _, p := range sig.Params {
-		cand.Params = append(cand.Params, CallParam{Type: p.Type, Out: p.Out, HasDefault: p.HasDefault})
-	}
-	if sig.HasResult {
-		cand.Result, cand.HasResult = sig.Result, true
-	}
-	return cand
-}
-
-// sigPayload converts a resolved signature to the func-type
-// payload used for func-typed values.
-func sigPayload(sig ResolvedSig) FuncTypePayload {
-	p := FuncTypePayload{Async: sig.Async, HasResult: sig.HasResult, Result: sig.Result}
-	for _, prm := range sig.Params {
-		p.Params = append(p.Params, ParamType{Type: prm.Type, Out: prm.Out})
-	}
-	return p
-}
-
 func funcHandleFromSig(sig ResolvedSig) TypeHandle {
 	return FuncType(sig.Async, func() []ParamType {
 		var ps []ParamType
@@ -584,22 +561,31 @@ func (c *checker) valueOf(e ast.Expr) CastValue {
 }
 
 // literalCarrier maps an atomic literal kind to its carrier
-// handle (GRAMMAR §10.2; rune literals are int, imaginary
-// literals are float in the carrier classification).
+// handle. The kind→class step is lexer vocabulary owned here
+// (rune literals classify as int, imaginary as float, per
+// GRAMMAR §10.2); the class→carrier step is the dialect row
+// fact (CarrierByPrimitiveLiteral), never a second switch.
 func literalCarrier(k ast.LiteralKind) dialect.BuiltinType {
+	var class dialect.LiteralClass
 	switch k {
 	case ast.LitInt, ast.LitRune:
-		return dialect.BuiltinInt
+		class = dialect.LiteralInt
 	case ast.LitFloat, ast.LitImag:
-		return dialect.BuiltinFloat
+		class = dialect.LiteralFloat
 	case ast.LitString:
-		return dialect.BuiltinString
+		class = dialect.LiteralString
 	case ast.LitBool:
-		return dialect.BuiltinBool
+		class = dialect.LiteralBool
 	case ast.LitColor:
-		return dialect.BuiltinColor
+		class = dialect.LiteralColor
+	default:
+		return dialect.BuiltinUnknown
 	}
-	return dialect.BuiltinUnknown
+	row, ok := dialect.CarrierByPrimitiveLiteral(class)
+	if !ok {
+		return dialect.BuiltinUnknown
+	}
+	return row.Type
 }
 
 func (c *checker) asyncContext() bool {

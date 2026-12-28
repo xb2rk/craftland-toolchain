@@ -263,8 +263,8 @@ func TestRegistryStringForms(t *testing.T) {
 		sema.KindFuncPoint: "funcpoint", sema.KindTuple: "tuple",
 		sema.KindComponent: "component", sema.KindGraph: "graph",
 		sema.KindFunc: "func", sema.KindEvent: "event",
-		sema.KindField: "field", sema.KindEnumMember: "enum-member",
-		sema.Kind(0): "unknown",
+		sema.KindField: "field",
+		sema.Kind(0):   "unknown",
 	}
 	for k, want := range kinds {
 		if k.String() != want {
