@@ -380,6 +380,11 @@ var fieldRatchet = map[string]int{
 	"sema.GraphRefPayload":      2,
 	"sema.GraphFieldRefPayload": 3,
 	"sema.EntityRefPayload":     1,
+	"sema.ResolvedEnumItem":     5,
+	"sema.ElementEnumRequest":   3,
+	"sema.ElementEnumValue":     4,
+	"sema.ElementEnumRecorder":  1,
+	"sema.EnumValueRefPayload":  3,
 }
 
 // TestStructFieldRatchet enforces fieldRatchet for the listed

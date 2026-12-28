@@ -24,6 +24,7 @@ const (
 	RefGraphRef
 	RefGraphField
 	RefEntityRef
+	RefEnumValue
 )
 
 func (k RefKind) String() string {
@@ -40,6 +41,8 @@ func (k RefKind) String() string {
 		return "graph_field"
 	case RefEntityRef:
 		return "entity_ref"
+	case RefEnumValue:
+		return "enum_value"
 	case RefNone:
 		return "none"
 	}
@@ -85,6 +88,9 @@ func (r Ref) Validate() bool {
 		return ok
 	case RefEntityRef:
 		_, ok := r.Payload.(*EntityRefPayload)
+		return ok
+	case RefEnumValue:
+		_, ok := r.Payload.(*EnumValueRefPayload)
 		return ok
 	}
 	return false
@@ -199,6 +205,23 @@ var _ RefPayload = (*EntityRefPayload)(nil)
 // NewEntityRef binds a runtime entity reference.
 func NewEntityRef(global bool) Ref {
 	return Ref{Kind: RefEntityRef, Payload: &EntityRefPayload{Global: global}}
+}
+
+// EnumValueRefPayload is a resolved enum item reference: the
+// enum declaration, member name, and storage base type.
+type EnumValueRefPayload struct {
+	Enum   SymbolID
+	Member string
+	Base   TypeHandle
+}
+
+func (*EnumValueRefPayload) isRefPayload() {}
+
+var _ RefPayload = (*EnumValueRefPayload)(nil)
+
+// NewEnumValueRef binds a resolved enum item.
+func NewEnumValueRef(enum SymbolID, member string, base TypeHandle) Ref {
+	return Ref{Kind: RefEnumValue, Payload: &EnumValueRefPayload{Enum: enum, Member: member, Base: base}}
 }
 
 // NewTypeNameRef binds a resolved type declaration to its
