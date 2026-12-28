@@ -347,44 +347,13 @@ func (r *Registry) editorDeclareGraphFieldType(mod Module, graph, field string) 
 }
 
 // GraphFieldWriteOK reports whether writing value to a graph
-// field under assignment (plain or compound by op) is legal:
-// editor-external fields are never writable from project code
-// (V1 lowerGraphFieldWrite); plain writes need assignability;
-// compound writes additionally need a valid property
-// assignment mode for the field type (V1
-// propertyAssignmentMode) and a typechecking compound result.
+// field under assignment (plain or compound by op) is legal.
+// Delegates to CompatibleValue (Pattern F single owner).
 func (r *Registry) GraphFieldWriteOK(fieldType TypeHandle, value CastValue, op ast.BinaryOp, compound bool, external bool) bool {
-	if external {
-		return false
-	}
-	if value.Form.Kind == FormNil && !compound {
-		return r.NilAssignable(fieldType)
-	}
-	if !value.Type.Valid() {
-		return false
-	}
-	if !compound {
-		return r.Assignable(fieldType, value.Type, false)
-	}
-	c, ok := scalarCarrierOf(fieldType)
-	if !ok {
-		return false
-	}
-	switch op {
-	case ast.OpAdd, ast.OpSub, ast.OpMul, ast.OpDiv, ast.OpMod:
-		switch c {
-		case dialect.BuiltinInt, dialect.BuiltinInt64, dialect.BuiltinFloat,
-			dialect.BuiltinNumber, dialect.BuiltinBigFloat:
-		default:
-			return false
-		}
-	case ast.OpBitAnd, ast.OpBitOr, ast.OpBitXor, ast.OpShl, ast.OpShr:
-		if c != dialect.BuiltinInt {
-			return false
-		}
-	default:
-		return false
-	}
-	result, ok := r.BinaryResultMode(op, RuntimeValue(fieldType), value, true)
-	return ok && r.Assignable(fieldType, result, false)
+	return r.CompatibleValue(fieldType, value, CompatCtx{
+		Kind:     CompatGraphField,
+		Compound: compound,
+		Op:       op,
+		External: external,
+	})
 }

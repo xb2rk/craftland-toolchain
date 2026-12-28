@@ -199,48 +199,12 @@ func acceptCallMode(c Candidate, mode CallMode, ctx MatchContext) bool {
 }
 
 // callArgumentAssignable is V1 callArgumentAssignable over
-// handles: ordinary assignability (incl. nil-to-nullable),
-// then function-signature equivalence or nil for
-// function-typed parameters, then the builtin erased
-// collection rules (List<object> accepts tuples and any list;
-// Map<object,_> accepts any map).
+// handles. Delegates to CompatibleValue (Pattern F single owner).
 func (r *Registry) callArgumentAssignable(cand Candidate, param TypeHandle, arg CastValue) bool {
-	if arg.Type.Valid() && r.Assignable(param, arg.Type, false) {
-		return true
-	}
-	// object parameters accept nil (List.Append(xs, nil)
-	// census shape; object is the erased-boxing carrier).
-	if arg.Form.Kind == FormNil && isObjectScalar(param) {
-		return true
-	}
-	if arg.Form.Kind == FormNil && r.NilAssignable(param) {
-		return true
-	}
-	if wf, ok := r.funcSignatureOf(param); ok {
-		if arg.Form.Kind == FormNil {
-			return true
-		}
-		if af, ok := r.funcSignatureOf(arg.Type); ok {
-			return sameFuncSignature(wf, af)
-		}
-		return false
-	}
-	if cand.Builtin {
-		if lp, ok := param.Payload.(*ListTypePayload); ok && param.Class == TypeList && isObjectScalar(lp.Elem) {
-			if isNamedKind(arg.Type, KindTuple) {
-				return true
-			}
-			if _, ok := arg.Type.Payload.(*ListTypePayload); ok && arg.Type.Class == TypeList {
-				return true
-			}
-		}
-		if mp, ok := param.Payload.(*MapTypePayload); ok && param.Class == TypeMap && isObjectScalar(mp.Key) {
-			if _, ok := arg.Type.Payload.(*MapTypePayload); ok && arg.Type.Class == TypeMap {
-				return true
-			}
-		}
-	}
-	return false
+	return r.CompatibleValue(param, arg, CompatCtx{
+		Kind:    CompatCallArg,
+		Builtin: cand.Builtin,
+	})
 }
 
 func isObjectScalar(h TypeHandle) bool {

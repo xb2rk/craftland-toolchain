@@ -69,6 +69,110 @@ func (r *Registry) Assignable(want, actual TypeHandle, inContainer bool) bool {
 	return r.assignable(want, actual, inContainer, false, map[SymbolID]bool{})
 }
 
+// CompatKind selects the write-site context for value
+// compatibility (Pattern F: one matrix, parameterized).
+type CompatKind uint8
+
+const (
+	CompatAssign     CompatKind = iota // plain/return/init/tuple-field
+	CompatCallArg                      // call argument
+	CompatGraphField                   // graph-field write (plain or compound)
+)
+
+// CompatCtx parameterizes value compatibility by write context.
+type CompatCtx struct {
+	Kind        CompatKind
+	InContainer bool
+	Builtin     bool // call: builtin erased-collection rules
+	Compound    bool // graph field compound assignment
+	Op          ast.BinaryOp
+	External    bool // graph field external target
+}
+
+// CompatibleValue reports whether arg may be written to want
+// under ctx. Single owner for write-site compatibility (F).
+func (r *Registry) CompatibleValue(want TypeHandle, arg CastValue, ctx CompatCtx) bool {
+	switch ctx.Kind {
+	case CompatGraphField:
+		if ctx.External {
+			return false
+		}
+		if arg.Form.Kind == FormNil && !ctx.Compound {
+			return r.NilAssignable(want)
+		}
+		if !arg.Type.Valid() {
+			return false
+		}
+		if !ctx.Compound {
+			return r.Assignable(want, arg.Type, ctx.InContainer)
+		}
+		c, ok := scalarCarrierOf(want)
+		if !ok {
+			return false
+		}
+		switch ctx.Op {
+		case ast.OpAdd, ast.OpSub, ast.OpMul, ast.OpDiv, ast.OpMod:
+			switch c {
+			case dialect.BuiltinInt, dialect.BuiltinInt64, dialect.BuiltinFloat,
+				dialect.BuiltinNumber, dialect.BuiltinBigFloat:
+			default:
+				return false
+			}
+		case ast.OpBitAnd, ast.OpBitOr, ast.OpBitXor, ast.OpShl, ast.OpShr:
+			if c != dialect.BuiltinInt {
+				return false
+			}
+		default:
+			return false
+		}
+		result, ok := r.BinaryResultMode(ctx.Op, RuntimeValue(want), arg, true)
+		return ok && r.Assignable(want, result, ctx.InContainer)
+	case CompatCallArg:
+		if arg.Type.Valid() && r.Assignable(want, arg.Type, ctx.InContainer) {
+			return true
+		}
+		if arg.Form.Kind == FormNil && isObjectScalar(want) {
+			return true
+		}
+		if arg.Form.Kind == FormNil && r.NilAssignable(want) {
+			return true
+		}
+		if wf, ok := r.funcSignatureOf(want); ok {
+			if arg.Form.Kind == FormNil {
+				return true
+			}
+			if af, ok := r.funcSignatureOf(arg.Type); ok {
+				return sameFuncSignature(wf, af)
+			}
+			return false
+		}
+		if ctx.Builtin {
+			if lp, ok := want.Payload.(*ListTypePayload); ok && want.Class == TypeList && isObjectScalar(lp.Elem) {
+				if isNamedKind(arg.Type, KindTuple) {
+					return true
+				}
+				if _, ok := arg.Type.Payload.(*ListTypePayload); ok && arg.Type.Class == TypeList {
+					return true
+				}
+			}
+			if mp, ok := want.Payload.(*MapTypePayload); ok && want.Class == TypeMap && isObjectScalar(mp.Key) {
+				if _, ok := arg.Type.Payload.(*MapTypePayload); ok && arg.Type.Class == TypeMap {
+					return true
+				}
+			}
+		}
+		return false
+	default: // CompatAssign
+		if arg.Form.Kind == FormNil {
+			return r.NilAssignable(want)
+		}
+		if !arg.Type.Valid() {
+			return false
+		}
+		return r.Assignable(want, arg.Type, ctx.InContainer)
+	}
+}
+
 // noStringRule suppresses the want==string branch. Alias leaf
 // evaluation passes it set: V1 aliasAccepts checks leaves with
 // operandAssignable, which has no string rule, while direct
