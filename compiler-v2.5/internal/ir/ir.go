@@ -150,6 +150,10 @@ type EventListener struct {
 	NameSpan contract.Span
 	Params   []Param
 	Body     []Stmt
+	// EventID is the resolved event wire ID (HasEventID=false ⇒ the
+	// allocator owns it at emit time).
+	EventID    uint64
+	HasEventID bool
 }
 
 // Param is a lowered function parameter. NameSpan is the param-name token

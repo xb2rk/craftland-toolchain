@@ -33,10 +33,15 @@ func isIntScalar(t TypeInfo) bool {
 }
 
 // numberScalarType mirrors V1 numberType spellings for vector
-// scalar operands: int, float, Number.
+// scalar operands: int, float, Number. The Number define may arrive
+// as an alias union (Builtin unset), so DomainOf counts too.
 func numberScalarType(t TypeInfo) bool {
 	switch t.Builtin {
 	case dialect.BuiltinInt, dialect.BuiltinFloat, dialect.BuiltinNumber:
+		return true
+	}
+	switch DomainOf(t) {
+	case DomainInt, DomainFloat, DomainNumber:
 		return true
 	}
 	return false
@@ -89,6 +94,19 @@ func (c *checker) checkMember(v *ast.MemberExpr) TypeInfo {
 				}
 			}
 			return TypeInfo{Class: ClassUnknown}
+		}
+		// Qualified event value: Qual.Event (V1 bindEvent qualifier path).
+		if res := c.ix.ResolveCallable(c.fid(), id.Name, v.Name); res.Found && res.Symbol != nil && res.Symbol.ID.Kind == KindEvent {
+			if c.memberFacts != nil {
+				f := MemberFact{Kind: MemberFactEvent}
+				if res.Symbol.HasWireID && res.Symbol.WireID != 0 {
+					f.ID, f.HasID = uint64(res.Symbol.WireID), true
+				} else if res.Symbol.EditorID != 0 {
+					f.ID, f.HasID = uint64(res.Symbol.EditorID), true
+				}
+				c.memberFacts[v] = f
+			}
+			return c.classify(builtinTypeRef(dialect.BuiltinEventID))
 		}
 		// Enum member: Object is a type name resolving to an enum.
 		typeRes := c.ix.ResolveType(c.fid(), "", id.Name)
@@ -193,6 +211,13 @@ func (c *checker) checkMember(v *ast.MemberExpr) TypeInfo {
 			if objT.Symbol.ID.Kind == KindTuple {
 				c.recordGenericMemberFact(v, objT.Symbol)
 			}
+			return ft
+		}
+	}
+	// Tuple element member: obj.Field where obj type is a tuple.
+	if objT.Symbol != nil && objT.Symbol.ID.Kind == KindTuple {
+		if ft, found := c.fieldTypeOf(objT.Symbol, v.Name); found {
+			c.recordGenericMemberFact(v, objT.Symbol)
 			return ft
 		}
 	}
@@ -593,13 +618,18 @@ func (c *checker) genericGraphFunc(m *ast.MemberExpr) (*ast.Signature, *Symbol, 
 	}
 	arg := gp.Args[0]
 	var gsym *Symbol
-	if arg.Qualifier != "" {
+	// Import alias wins over ambient same-name resolution (V1
+	// projectSelector): `player<HudRebirth>` with HudRebirth an import
+	// alias must not resolve to an unrelated same-named graph.
+	if g, ok := c.ix.graphOfAlias(c.fid(), arg.Type.Name); ok && arg.Qualifier == "" {
+		gsym = g
+	} else if arg.Qualifier != "" {
 		if res := c.ix.ResolveType(c.fid(), arg.Qualifier, arg.Type.Name); res.Found && res.Symbol != nil && res.Symbol.ID.Kind == KindGraph {
 			gsym = res.Symbol
 		}
 	} else if res := c.ix.ResolveType(c.fid(), "", arg.Type.Name); res.Found && res.Symbol != nil && res.Symbol.ID.Kind == KindGraph {
 		gsym = res.Symbol
-	} else if g, ok := c.ix.graphOfAlias(c.fid(), arg.Type.Name); ok {
+	} else if g, ok := c.ix.graphNamed(arg.Type.Name); ok {
 		gsym = g
 	}
 	if gsym == nil {

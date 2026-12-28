@@ -1,8 +1,10 @@
 package emit
 
 import (
+	"strings"
 	"testing"
 
+	"craftland/compiler-v2.5/internal/alloc"
 	"craftland/compiler-v2.5/internal/contract"
 	"craftland/compiler-v2.5/internal/frontend/parser"
 	"craftland/compiler-v2.5/internal/lower"
@@ -12,14 +14,16 @@ import (
 	"craftland/compiler-v2.5/internal/wire"
 )
 
-const testMirror = `{"FileSpaces":[{"Path":"StdLibrary.fcc","Symbol":{"Components":[{"ID":0,"Name":"object","Props":null},{"ID":2,"Name":"bool","Props":null},{"ID":3,"Name":"int","Props":null},{"ID":4,"Name":"float","Props":null},{"ID":5,"Name":"string","Props":null},{"ID":6,"Name":"Vector3","Props":null},{"ID":159,"Name":"Vector2","Props":null},{"ID":200,"Name":"List<object>","Props":null}],"APIs":[{"ID":42,"Name":"NativePrint"}]}},{"Path":"Math.fcc","Symbol":{"Components":[],"APIs":[{"ID":100,"Name":"GetX"},{"ID":101,"Name":"GetY"},{"ID":102,"Name":"GetZ"},{"ID":103,"Name":"SetX"},{"ID":104,"Name":"SetY"},{"ID":105,"Name":"SetZ"},{"ID":106,"Name":"NewVector3"},{"ID":107,"Name":"NewVector2"},{"ID":110,"Name":"Vector2GetX"},{"ID":111,"Name":"Vector2GetY"}]}},{"Path":"List.fcc","Symbol":{"Components":[],"APIs":[{"ID":300,"Name":"ListGetElement"},{"ID":301,"Name":"ListSetElement"}]}}]}`
+const testMirror = `{"FileSpaces":[{"Path":"StdLibrary.fcc","Symbol":{"Components":[{"ID":0,"Name":"object","Props":null},{"ID":2,"Name":"bool","Props":null},{"ID":3,"Name":"int","Props":null},{"ID":4,"Name":"float","Props":null},{"ID":5,"Name":"string","Props":null},{"ID":6,"Name":"Vector3","Props":null},{"ID":159,"Name":"Vector2","Props":null},{"ID":200,"Name":"List<object>","Props":null}],"APIs":[{"ID":42,"Name":"NativePrint"},{"ID":500,"Name":"GetReplicationData"},{"ID":501,"Name":"SetReplicationData"}]}},{"Path":"Math.fcc","Symbol":{"Components":[],"APIs":[{"ID":100,"Name":"GetX"},{"ID":101,"Name":"GetY"},{"ID":102,"Name":"GetZ"},{"ID":103,"Name":"SetX"},{"ID":104,"Name":"SetY"},{"ID":105,"Name":"SetZ"},{"ID":106,"Name":"NewVector3"},{"ID":107,"Name":"NewVector2"},{"ID":110,"Name":"Vector2GetX"},{"ID":111,"Name":"Vector2GetY"}]}},{"Path":"List.fcc","Symbol":{"Components":[],"APIs":[{"ID":300,"Name":"ListGetElement"},{"ID":301,"Name":"ListSetElement"}]}}]}`
 
 func testGen(t *testing.T) *toolchain.Generation {
 	t.Helper()
 	m, err := toolchain.ParseMirror([]byte(testMirror))
 	if err != nil { t.Fatal(err) }
 	lib := source.File{ID: contract.FileID(1), Path: "libs/StdLibrary.fcc", Digest: contract.SumSHA256([]byte("func NativePrint(s string)\n")), Bytes: []byte("func NativePrint(s string)\n")}
-	return toolchain.NewGenerationFromInputs("test", nil, m, []source.File{lib})
+	listLibSrc := "func ListGetElement(xs List<object>, i int) object\nfunc ListSetElement(xs List<object>, i int, v object)\n"
+	listLib := source.File{ID: contract.FileID(2), Path: "libs/List.fcc", Digest: contract.SumSHA256([]byte(listLibSrc)), Bytes: []byte(listLibSrc)}
+	return toolchain.NewGenerationFromInputs("test", nil, m, []source.File{lib, listLib})
 }
 func srcFile(id int, p, src string) source.File { return source.File{ID: contract.FileID(id), Path: p, Digest: contract.SumSHA256([]byte(src)), Bytes: []byte(src)} }
 
@@ -565,6 +569,127 @@ func TestEmitTupleAndAlias(t *testing.T) {
 	// p.a read: ListGetElement via mirror in List.fcc? Not in fixture —
 	// at minimum it must not panic; diagnostics are acceptable here.
 	_ = body
+}
+
+// Anonymous funcs in static graphs register after named funcs
+// (slot = namedCount + index) and lower as funcpoint values; calling
+// the local is an indirect invoke.
+func TestEmitAnonFunc(t *testing.T) {
+	gen := testGen(t)
+	src := "static graph Main {\n" +
+		"  func Use() int {\n" +
+		"    var cb = func(x int) int { return x + 1 }\n" +
+		"    return cb(2)\n" +
+		"  }\n" +
+		"}\n"
+	files := []source.File{srcFile(1, "main.fcg", src)}
+	res := sema.CheckWithResult(gen, files)
+	if len(res.Diagnostics) != 0 {
+		t.Fatalf("sema: %+v", res.Diagnostics)
+	}
+	lr := lower.Lower(res, files)
+	er := Emit(lr.Program, gen)
+	if len(er.Diagnostics) != 0 {
+		t.Fatalf("emit: %+v", er.Diagnostics)
+	}
+	g := er.Graphs[0]
+	fns := wire.MsgList(g, wire.GraphFieldFunctions)
+	if len(fns) != 2 {
+		t.Fatalf("funcs=%d, want named Use + 1 anon", len(fns))
+	}
+	anon := fns[1]
+	if name := wire.MsgStr(anon, wire.FuncCallerFieldName); !strings.HasPrefix(name, "AnonFunc:") {
+		t.Fatalf("anon name=%q", name)
+	}
+	body := wire.MsgList(fns[0], wire.FuncCallerFieldSubCallerData)
+	decl := body[0]
+	dp := wire.MsgList(decl, wire.FuncCallerFieldParams)
+	fp := dp[1]
+	if v, _ := wire.MsgVar(fp, wire.VarValueFieldIsFuncPoint); v != 1 {
+		t.Fatalf("anon init IsFuncPoint=%d, want 1", v)
+	}
+	items := wire.MsgList(fp, wire.VarValueFieldListValue)
+	if slot, _ := wire.MsgVar(items[2], wire.VarValueFieldIntValue); slot != 1 {
+		t.Fatalf("anon slot=%d, want 1 (after 1 named func)", slot)
+	}
+}
+
+// Indexed compound assignment captures base/key into $modify temps
+// (only when not literal), reads, combines, writes plain.
+func TestEmitIndexedCompound(t *testing.T) {
+	gen := testGen(t)
+	src := "import \"List.fcc\" as List\n" +
+		"graph Main {\n" +
+		"  func F(xs List<int>, i int) int {\n" +
+		"    xs[i] += 5\n" +
+		"    return xs[i]\n" +
+		"  }\n" +
+		"}\n"
+	files := []source.File{srcFile(1, "main.fcg", src)}
+	res := sema.CheckWithResult(gen, files)
+	if len(res.Diagnostics) != 0 {
+		t.Fatalf("sema: %+v", res.Diagnostics)
+	}
+	lr := lower.Lower(res, files)
+	er := Emit(lr.Program, gen)
+	if len(er.Diagnostics) != 0 {
+		t.Fatalf("emit: %+v", er.Diagnostics)
+	}
+	g := er.Graphs[0]
+	fns := wire.MsgList(g, wire.GraphFieldFunctions)
+	body := wire.MsgList(fns[0], wire.FuncCallerFieldSubCallerData)
+	// Two DefLocalVar temps (base, key) then ListSetElement write.
+	var names []string
+	for _, s := range body {
+		names = append(names, wire.MsgStr(s, wire.FuncCallerFieldName))
+	}
+	want := []string{"Invoke DefLocalVar", "Invoke DefLocalVar", "Invoke ListSetElement", "Invoke ProcessCtlReturn"}
+	if strings.Join(names, ",") != strings.Join(want, ",") {
+		t.Fatalf("body=%v, want %v", names, want)
+	}
+	write := body[2]
+	wp := wire.MsgList(write, wire.FuncCallerFieldParams)
+	if len(wp) != 3 {
+		t.Fatalf("write params=%d, want 3", len(wp))
+	}
+}
+
+// Project-header component property write: the prop ID comes from
+// the allocator (no mirror/editor ID), receiver via entity-generic.
+func TestEmitProjectComponentPropertyWrite(t *testing.T) {
+	m, err := toolchain.ParseMirror([]byte(testMirror))
+	if err != nil {
+		t.Fatal(err)
+	}
+	stdLibSrc := "func NativePrint(s string)\n"
+	stdLib := source.File{ID: contract.FileID(9), Path: "libs/StdLibrary.fcc", Digest: contract.SumSHA256([]byte(stdLibSrc)), Bytes: []byte(stdLibSrc)}
+	gen := toolchain.NewGenerationFromInputs("test", nil, m, []source.File{stdLib})
+	files := []source.File{
+		srcFile(2, "Contracts/CustomComponent.fcc", "import \"StdLibrary.fcc\" as StdLibrary\ncomponent ZombieStateComp {\n  IsFocused bool = false\n  CurrentHP int = 0\n}\n"),
+		srcFile(1, "main.fcg", "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Contracts/CustomComponent.fcc\" as CustomComponent\ngraph Main {\n  func F() {\n    thisEntity<ZombieStateComp>.IsFocused = true\n  }\n}\n"),
+	}
+	res := sema.CheckWithResult(gen, files)
+	if len(res.Diagnostics) != 0 {
+		t.Fatalf("sema: %+v", res.Diagnostics)
+	}
+	lr := lower.Lower(res, files)
+	er := EmitWithAlloc(lr.Program, gen, alloc.Allocate(res.Index, gen))
+	if len(er.Diagnostics) != 0 {
+		t.Fatalf("emit: %+v", er.Diagnostics)
+	}
+	g := er.Graphs[0]
+	fns := wire.MsgList(g, wire.GraphFieldFunctions)
+	body := wire.MsgList(fns[0], wire.FuncCallerFieldSubCallerData)
+	if len(body) != 1 || wire.MsgStr(body[0], wire.FuncCallerFieldName) != "Invoke SetReplicationData" {
+		t.Fatalf("body=%+v", body)
+	}
+	params := wire.MsgList(body[0], wire.FuncCallerFieldParams)
+	if len(params) != 4 {
+		t.Fatalf("params=%d, want 4", len(params))
+	}
+	if pid, ok := wire.MsgVar(params[1], wire.VarValueFieldInt64Value); !ok || pid <= 100000 {
+		t.Fatalf("prop id=%d ok=%v, want allocated > floor", pid, ok)
+	}
 }
 
 func TestEmitFunctionBodySlice(t *testing.T) {

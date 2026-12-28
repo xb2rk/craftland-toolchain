@@ -302,6 +302,9 @@ func (c *checker) checkIdent(v *ast.IdentExpr) TypeInfo {
 	// Type names used as values (enum-type heads etc.) resolve
 	// without a diagnostic; bare unknowns do not.
 	if res := c.ix.ResolveType(c.fid(), "", v.Name); res.Found {
+		if res.Symbol != nil && res.Symbol.ID.Kind == KindGraph && c.memberFacts != nil {
+			c.memberFacts[v] = MemberFact{Kind: MemberFactGraphRef, GraphModule: res.Symbol.ID.Module, Graph: res.Symbol.ID.Name}
+		}
 		// Reconstruct as classify of that name in this file.
 		return c.classify(ast.DomainType{Type: ast.TypeRef{Name: v.Name}})
 	}

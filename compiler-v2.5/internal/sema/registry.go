@@ -130,6 +130,11 @@ type Symbol struct {
 	// Bases are component base names from [combine ...] / [bridging]
 	// decorators (V1 ComponentBases), used by entity assignability.
 	Bases []string
+	// HeaderFields are fields declared in header (lib/editor/project
+	// .fcc) component declarations, keyed by module. FieldTypeOf
+	// consults them when the symbol's own Fields are empty (editor
+	// snapshot components registered without header merge).
+	HeaderFields map[string][]ast.FieldDecl
 	// ElementType is the [element T] decorator type of an enum
 	// (KindEnum): members carry this underlying type (V1
 	// enumElementType, e.g. EResUI's element is CustomUIAssetID).
@@ -209,8 +214,15 @@ type ownerKey struct {
 
 // Index is the immutable symbol registry built by Build.
 // Maps are owned by the index; do not mutate after Build returns.
+type modKey struct {
+	tier   Tier
+	module string
+}
+
 type Index struct {
 	symbols      map[SymbolID]*Symbol
+	sorted       []*Symbol // cached deterministic order (built once)
+	byModule     map[modKey][]*Symbol
 	byModuleName map[modNameKey][]*Symbol
 	byOwnerName  map[ownerKey][]*Symbol
 	byName       map[string][]*Symbol
@@ -350,13 +362,19 @@ func (ix *Index) buildIndexes() {
 	ix.byModuleName = map[modNameKey][]*Symbol{}
 	ix.byOwnerName = map[ownerKey][]*Symbol{}
 	ix.byName = map[string][]*Symbol{}
-	for _, id := range ix.sortedIDs() {
+	ix.byModule = map[modKey][]*Symbol{}
+	ids := ix.sortedIDs()
+	ix.sorted = make([]*Symbol, 0, len(ids))
+	for _, id := range ids {
 		sym := ix.symbols[id]
+		ix.sorted = append(ix.sorted, sym)
 		mk := modNameKey{tier: id.Tier, module: id.Module, name: id.Name}
 		ix.byModuleName[mk] = append(ix.byModuleName[mk], sym)
 		ok := ownerKey{module: id.Module, owner: id.Owner, name: id.Name}
 		ix.byOwnerName[ok] = append(ix.byOwnerName[ok], sym)
 		ix.byName[id.Name] = append(ix.byName[id.Name], sym)
+		mk2 := modKey{tier: id.Tier, module: id.Module}
+		ix.byModule[mk2] = append(ix.byModule[mk2], sym)
 	}
 }
 

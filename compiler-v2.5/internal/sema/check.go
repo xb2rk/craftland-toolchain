@@ -166,17 +166,32 @@ func (c *checker) checkGraph(g *ast.GraphDecl) {
 	c.graph = g
 	c.fields = map[string]TypeInfo{}
 	// Fields first so functions can reference them regardless of order.
+	// Pre-register every field type so initializers may reference
+	// later-declared fields (stock allows forward references).
 	for _, elem := range g.Body {
 		fd, ok := elem.(*ast.FieldDecl)
 		if !ok {
 			continue
 		}
-		var t TypeInfo
 		if fd.Type != nil {
-			t = c.classify(*fd.Type)
+			t := c.classify(*fd.Type)
 			if t.Class == ClassUnknown {
 				c.diag(contract.RuleSemaUnresolvedName, fd.Type.Span_, "unknown type %s", fd.Type.Type.Name)
 			}
+			c.fields[fd.Name] = t
+		} else {
+			c.fields[fd.Name] = TypeInfo{Class: ClassUnknown}
+		}
+	}
+	for _, elem := range g.Body {
+		fd, ok := elem.(*ast.FieldDecl)
+		if !ok {
+			continue
+		}
+		t := c.fields[fd.Name]
+		if fd.Type == nil && fd.Init != nil {
+			// Inferred types are computed in the second pass below.
+			t = TypeInfo{Class: ClassUnknown}
 		}
 		if fd.Init != nil {
 			var initT TypeInfo
@@ -542,7 +557,10 @@ func (c *checker) checkCompound(stmt *ast.AssignStmt, targetT, valueT TypeInfo) 
 		return
 	}
 	_, isIndex := stmt.Target.(*ast.IndexExpr)
-	c.checkBinaryOperands(binOp, stmt.Value.Span(), targetT, valueT, isIndex)
+	// V1 setter-mode compound accepts int64 targets (arithmetic
+	// setter on int64), like indexed updates.
+	allowInt64 := isIndex || DomainOf(targetT) == DomainInt64
+	c.checkBinaryOperands(binOp, stmt.Value.Span(), targetT, valueT, allowInt64)
 }
 
 func isVectorType(t TypeInfo) bool {

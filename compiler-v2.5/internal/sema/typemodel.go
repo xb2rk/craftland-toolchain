@@ -282,15 +282,15 @@ func (ix *Index) classify(fileID contract.FileID, dt ast.DomainType, depth int, 
 			}
 		}
 	}
+	// Import-alias-as-graph wins over ambient same-name resolution
+	// (`entity<HudRebirth>` where HudRebirth aliases a graph module).
+	if dt.Qualifier == "" {
+		if g, ok := ix.graphOfAlias(fileID, name); ok {
+			return TypeInfo{Class: ClassNamed, Name: g.ID.Name, Symbol: g}
+		}
+	}
 	res := ix.ResolveType(fileID, dt.Qualifier, name)
 	if !res.Found || res.Symbol == nil {
-		// Import-alias-as-graph (`entity<GuideUI>` where GuideUI is an
-		// import alias for a graph module).
-		if dt.Qualifier == "" {
-			if g, ok := ix.graphOfAlias(fileID, name); ok {
-				return TypeInfo{Class: ClassNamed, Name: g.ID.Name, Symbol: g}
-			}
-		}
 		return TypeInfo{Class: ClassUnknown, Name: name}
 	}
 	sym := res.Symbol

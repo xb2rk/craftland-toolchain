@@ -114,8 +114,8 @@ func (ix *Index) graphOfAlias(fileID contract.FileID, name string) (*Symbol, boo
 		return nil, false
 	}
 	var found *Symbol
-	for _, s := range ix.Symbols() {
-		if s.ID.Tier == imp.Tier && s.ID.Module == imp.Module && s.ID.Kind == KindGraph {
+	for _, s := range ix.byModule[modKey{tier: imp.Tier, module: imp.Module}] {
+		if s.ID.Kind == KindGraph {
 			if found != nil && found.ID != s.ID {
 				return nil, false // ambiguous: module declares 2+ graphs
 			}
@@ -126,6 +126,23 @@ func (ix *Index) graphOfAlias(fileID contract.FileID, name string) (*Symbol, boo
 		return nil, false
 	}
 	return found, true
+}
+
+// graphNamed returns the unique graph symbol with this name across
+// all modules (fallback for entity<Graph> receivers when alias and
+// visible resolution miss, e.g. chained call results).
+func (ix *Index) graphNamed(name string) (*Symbol, bool) {
+	var found *Symbol
+	for _, s := range ix.byName[name] {
+		if s.ID.Kind != KindGraph {
+			continue
+		}
+		if found != nil && found.ID != s.ID {
+			return nil, false
+		}
+		found = s
+	}
+	return found, found != nil
 }
 
 // ResolveType resolves a type-family name as seen from fileID.

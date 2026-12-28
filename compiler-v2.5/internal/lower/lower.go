@@ -2,6 +2,7 @@ package lower
 
 import (
 	"fmt"
+	"strings"
 
 	"craftland/compiler-v2.5/internal/contract"
 	"craftland/compiler-v2.5/internal/frontend/ast"
@@ -116,6 +117,30 @@ func (b *builder) lowerFunc(f *ast.FuncDecl) ir.Func {
 
 func (b *builder) lowerEvent(e *ast.EventListenerDecl) ir.EventListener {
 	ev := ir.EventListener{Segments: append([]string{}, e.Segments...), NameSpan: e.NameSpan}
+	// Bake the header event's wire ID when it resolves through the
+	// mirror/editor tables (project events go through the allocator).
+	// The graph's own listener symbol (Owner set, no ID) must not win,
+	// so scan for ownerless event declarations carrying an ID.
+	if b.res != nil && b.res.Index != nil {
+		joined := strings.Join(e.Segments, ".")
+		last := e.Segments[len(e.Segments)-1]
+		for _, s := range b.res.Index.Symbols() {
+			if s.ID.Kind != sema.KindEvent || s.ID.Owner != "" {
+				continue
+			}
+			if s.ID.Name != joined && s.ID.Name != last {
+				continue
+			}
+			if s.HasWireID && s.WireID != 0 {
+				ev.EventID, ev.HasEventID = uint64(s.WireID), true
+				break
+			}
+			if s.EditorID != 0 {
+				ev.EventID, ev.HasEventID = uint64(s.EditorID), true
+				break
+			}
+		}
+	}
 	ev.Params = b.lowerEventParams(e.Params)
 	if e.Body != nil {
 		ev.Body = b.lowerBlock(e.Body)

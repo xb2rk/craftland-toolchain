@@ -134,7 +134,8 @@ func (ix *Index) registerHeaderFile(info *FileInfo, diags *[]contract.Diagnostic
 			ix.register(sym, diags)
 		case *ast.ComponentDecl:
 			sym := &Symbol{ID: SymbolID{Tier: info.Tier, Module: info.Module, Kind: KindComponent, Name: decl.Name.Type.Name},
-				FileID: info.ID, Span: decl.Span_, Fields: decl.Fields, NotNull: hasNotNull(decl.Decorators), Bases: componentBasesOf(decl.Decorators)}
+				FileID: info.ID, Span: decl.Span_, Fields: decl.Fields, NotNull: hasNotNull(decl.Decorators), Bases: componentBasesOf(decl.Decorators),
+				HeaderFields: map[string][]ast.FieldDecl{info.Module: decl.Fields}}
 			ix.register(sym, diags)
 		case *ast.FuncHeaderDecl:
 			sig := decl.Sig
@@ -328,8 +329,12 @@ func (ix *Index) sortedIDs() []SymbolID {
 	return ids
 }
 
-// Symbols returns all symbols in deterministic ID order.
+// Symbols returns all symbols in deterministic ID order (cached at
+// build time; sorting per call made classify quadratic on corpora).
 func (ix *Index) Symbols() []*Symbol {
+	if ix.sorted != nil {
+		return ix.sorted
+	}
 	ids := ix.sortedIDs()
 	out := make([]*Symbol, 0, len(ids))
 	for _, id := range ids {
@@ -477,7 +482,21 @@ func (ix *Index) mergedFields(sym *Symbol) []ast.FieldDecl {
 		if s.ID.Kind != KindComponent {
 			continue
 		}
-		for _, f := range s.Fields {
+		// Header fields (typed) win over snapshot-registered stubs;
+		// components without a header merge fall back to stub fields.
+		fields := s.Fields
+		hasTyped := false
+		for _, f := range fields {
+			if f.Type != nil {
+				hasTyped = true
+			}
+		}
+		if !hasTyped {
+			for _, mod := range sortedKeys(s.HeaderFields) {
+				fields = append(fields, s.HeaderFields[mod]...)
+			}
+		}
+		for _, f := range fields {
 			if !seen[f.Name] {
 				seen[f.Name] = true
 				out = append(out, f)
