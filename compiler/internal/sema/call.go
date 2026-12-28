@@ -293,7 +293,7 @@ func (r *Registry) CandidateFromDecl(target SymbolID) (Candidate, bool) {
 	default:
 		return Candidate{}, false
 	}
-	cand := Candidate{Target: target, HasTarget: true, Async: async}
+	cand := Candidate{Target: target, HasTarget: true, Module: target.Module, Async: async}
 	for _, p := range sig.Params {
 		h, ok := r.ResolveType(from, p.Type)
 		if !ok {

@@ -374,6 +374,12 @@ var fieldRatchet = map[string]int{
 	"sema.TupleFieldValue":      6,
 	"sema.DefaultGuard":         1,
 	"sema.TupleFieldRefPayload": 3,
+	"sema.GraphTarget":          4,
+	"sema.Selector":             5,
+	"sema.EditorGraphField":     4,
+	"sema.GraphRefPayload":      2,
+	"sema.GraphFieldRefPayload": 3,
+	"sema.EntityRefPayload":     1,
 }
 
 // TestStructFieldRatchet enforces fieldRatchet for the listed
@@ -478,7 +484,10 @@ var internalImportAllowlist = map[string][]string{
 	// Ref payloads; alloc joined at T6 for the symbol-phase
 	// bulk allocation; dialect joined at type-assign for
 	// carrier pins/handles (single source in dialect).
-	"sema": {"frontend/ast", "contract", "alloc", "dialect"},
+	// toolchain joined at graph-refs for EditorSnapshot graph
+	// registration joins (one-directional: toolchain never
+	// imports sema).
+	"sema": {"frontend/ast", "contract", "alloc", "dialect", "toolchain"},
 	// parity is test-only (doc.go carries no imports); its
 	// _test.go files may import widely and are exempt by design
 	// (archguard scans non-test files only).

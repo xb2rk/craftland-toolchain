@@ -236,13 +236,17 @@ func TestDerivedTypeIDFailClosed(t *testing.T) {
 	if id, ok := reg.DerivedTypeID(listTypeOf(byName("BuiltinEnum")), al); ok || id != 0 {
 		t.Errorf("builtin named part must fail closed for now, got %d/%v", id, ok)
 	}
-	// Entity generics intern via graph-refs family (later).
+	// Entity generics (graph-refs increment): a graph argument
+	// interns runtime:entity:… (covered in graphrefs_test.go);
+	// any other argument falls back to its own ID (V1 rule).
 	ent := sema.GenericType("entity", []sema.TypeHandle{byName("View")})
-	if id, ok := reg.DerivedTypeID(ent, al); ok || id != 0 {
-		t.Errorf("entity generic must fail closed for now, got %d/%v", id, ok)
+	viewID := byName("View").Payload.(*sema.NamedTypePayload).Target
+	wantView, _ := al.TypeID(viewID.String())
+	if id, ok := reg.DerivedTypeID(ent, al); !ok || id != wantView {
+		t.Errorf("entity<View> = %d/%v, want inner View ID %d", id, ok, wantView)
 	}
 	if _, ok := reg.DerivedKey(ent); ok {
-		t.Errorf("entity generic must have no derived key yet")
+		t.Errorf("entity generic must have no derived key")
 	}
 	// After freeze, new shapes fail closed and record the miss.
 	al.FreezeTypes()

@@ -198,6 +198,17 @@ func (r *Registry) DerivedTypeID(h TypeHandle, al *alloc.Allocator) (uint64, boo
 		key, _ := r.FuncClassKey(h)
 		id := al.InternType(key, "func", nil)
 		return id, id != 0
+	case *GenericTypePayload:
+		if p.Family != "entity" || len(p.Args) != 1 {
+			return 0, false
+		}
+		if arg, ok := p.Args[0].Payload.(*NamedTypePayload); ok && arg.Target.Kind == KindGraph {
+			key := "runtime:entity:" + arg.Target.Module + "#" + arg.Target.Name
+			id := al.InternType(key, "entity", nil)
+			return id, id != 0
+		}
+		// V1 falls back to the inner type's own ID.
+		return r.DerivedTypeID(p.Args[0], al)
 	}
 	return 0, false
 }

@@ -21,6 +21,9 @@ const (
 	RefTypeName
 	RefCall
 	RefTupleField
+	RefGraphRef
+	RefGraphField
+	RefEntityRef
 )
 
 func (k RefKind) String() string {
@@ -31,6 +34,12 @@ func (k RefKind) String() string {
 		return "call"
 	case RefTupleField:
 		return "tuple_field"
+	case RefGraphRef:
+		return "graph_ref"
+	case RefGraphField:
+		return "graph_field"
+	case RefEntityRef:
+		return "entity_ref"
 	case RefNone:
 		return "none"
 	}
@@ -67,6 +76,15 @@ func (r Ref) Validate() bool {
 		return ok
 	case RefTupleField:
 		_, ok := r.Payload.(*TupleFieldRefPayload)
+		return ok
+	case RefGraphRef:
+		_, ok := r.Payload.(*GraphRefPayload)
+		return ok
+	case RefGraphField:
+		_, ok := r.Payload.(*GraphFieldRefPayload)
+		return ok
+	case RefEntityRef:
+		_, ok := r.Payload.(*EntityRefPayload)
 		return ok
 	}
 	return false
@@ -132,6 +150,55 @@ func NewTupleFieldRef(tuple SymbolID, field string, slot int) Ref {
 		Kind:    RefTupleField,
 		Payload: &TupleFieldRefPayload{Tuple: tuple, Field: field, Slot: slot},
 	}
+}
+
+// GraphRefPayload is a bare graph name used as a value: the
+// graph declaration and whether it is the static projection.
+type GraphRefPayload struct {
+	Target SymbolID
+	Static bool
+}
+
+func (*GraphRefPayload) isRefPayload() {}
+
+var _ RefPayload = (*GraphRefPayload)(nil)
+
+// NewGraphRef binds a resolved bare graph reference.
+func NewGraphRef(target SymbolID, static bool) Ref {
+	return Ref{Kind: RefGraphRef, Payload: &GraphRefPayload{Target: target, Static: static}}
+}
+
+// GraphFieldRefPayload is a resolved project/editor graph
+// field access. Target is the project graph symbol; for
+// editor fields it is the zero SymbolID and Editor is set
+// (stock IDs live in the checker result, not the Ref).
+type GraphFieldRefPayload struct {
+	Target SymbolID
+	Field  string
+	Editor bool
+}
+
+func (*GraphFieldRefPayload) isRefPayload() {}
+
+var _ RefPayload = (*GraphFieldRefPayload)(nil)
+
+// NewGraphFieldRef binds a resolved graph field access.
+func NewGraphFieldRef(target SymbolID, field string, editor bool) Ref {
+	return Ref{Kind: RefGraphField, Payload: &GraphFieldRefPayload{Target: target, Field: field, Editor: editor}}
+}
+
+// EntityRefPayload is a thisEntity/globalEntity reference.
+type EntityRefPayload struct {
+	Global bool
+}
+
+func (*EntityRefPayload) isRefPayload() {}
+
+var _ RefPayload = (*EntityRefPayload)(nil)
+
+// NewEntityRef binds a runtime entity reference.
+func NewEntityRef(global bool) Ref {
+	return Ref{Kind: RefEntityRef, Payload: &EntityRefPayload{Global: global}}
 }
 
 // NewTypeNameRef binds a resolved type declaration to its
