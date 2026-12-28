@@ -110,3 +110,21 @@ func TestMaterialize_KeepNameMode_DuplicateBasenameRejected(t *testing.T) {
 		t.Fatal("expected duplicate output name error")
 	}
 }
+
+func TestMaterialize_IncludesAssemblyFCCB(t *testing.T) {
+	prefix := []byte{0xbb, 0xad, 0x73, 0xe0, 0x5c, 0x3d}
+	graph := wire.NewMsg(map[int][]any{wire.GraphFieldName: wire.S1("Graph")})
+	asm := wire.NewMsg(map[int][]any{})
+	b, err := Materialize(
+		[]GraphFile{{DisplayPath: "./Assets/Graph.fcg", SourcePath: "Graph.fcg", Msg: graph}},
+		[]AssemblyFile{{DisplayPath: "./Assets/Decls.fcc", SourcePath: "Decls.fcc", Msg: asm}},
+		[]byte(`{}`), prefix, ModeGraphManifest,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := GraphID("./Assets/Decls.fcc", prefix) + ".fccb"
+	if _, ok := b.Files[name]; !ok {
+		t.Fatalf("missing assembly blob %s, got %v", name, b.Names())
+	}
+}

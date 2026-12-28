@@ -330,6 +330,31 @@ func TestCompile_ProjectEventDecl_EmitsAssemblyAndScriptDep(t *testing.T) {
 	}
 }
 
+func TestWriteBundle_ReplacesStaleOutput(t *testing.T) {
+	parent := t.TempDir()
+	outDir := filepath.Join(parent, "out")
+	if err := os.MkdirAll(outDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	stale := filepath.Join(outDir, "stale.txt")
+	if err := os.WriteFile(stale, []byte("old"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteBundle(outDir, assembly.Bundle{Files: map[string][]byte{"new.txt": []byte("new")}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(stale); !os.IsNotExist(err) {
+		t.Fatalf("stale file should be removed, err=%v", err)
+	}
+	got, err := os.ReadFile(filepath.Join(outDir, "new.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "new" {
+		t.Fatalf("new file=%q", got)
+	}
+}
+
 func mustReadEditorPrefix(t *testing.T, editorDir string) []byte {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join(editorDir, "EditorGenSymbol.json"))

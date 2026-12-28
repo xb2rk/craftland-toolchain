@@ -83,3 +83,36 @@ func TestBuildManifest_NonEmptyRow(t *testing.T) {
 		t.Fatalf("PartialPropItems=%v err=%v", row.PartialPropItems, err)
 	}
 }
+
+func TestBuildManifest_ElementEnumValues_PreserveTypedValues(t *testing.T) {
+	prefix := []byte{1, 2, 3}
+	b, err := BuildManifest(ManifestInput{
+		GraphDisplayPaths: []string{"./Assets/A.fcg"},
+		Rows:              map[string]DepRow{},
+		Prefix:            prefix,
+		ElementEnumValues: map[string][]any{"1001": {int64(7), "hello"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m ScriptManifest
+	if err := json.Unmarshal(b, &m); err != nil {
+		t.Fatal(err)
+	}
+	var got []any
+	if err := json.Unmarshal(m.ElementEnumValueIDs["1001"], &got); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("len=%d got=%v", len(got), got)
+	}
+	// JSON numbers decode as float64 in interface{}; value must be numeric 7, not string "7".
+	n, ok := got[0].(float64)
+	if !ok || n != 7 {
+		t.Fatalf("value[0] type/value=%T %v", got[0], got[0])
+	}
+	s, ok := got[1].(string)
+	if !ok || s != "hello" {
+		t.Fatalf("value[1] type/value=%T %v", got[1], got[1])
+	}
+}

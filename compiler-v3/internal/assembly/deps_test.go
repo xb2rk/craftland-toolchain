@@ -97,3 +97,24 @@ func TestCollectGraphDeps_Int64LiteralMatchingEventID_IsNotEventDep(t *testing.T
 		t.Fatalf("literal collision must not create deps: comps=%v enums=%v events=%v partial=%v", comps, enums, events, partial)
 	}
 }
+
+func TestCollectGraphDeps_Int64LiteralMatchingComponentOrEnumID_IsNotTypeDep(t *testing.T) {
+	gen := &toolchain.Generation{Editor: &toolchain.EditorSnapshot{
+		Components: map[string]uint64{"C": 100100},
+	}, Mirror: &toolchain.Mirror{EnumsByName: map[string]int64{"E": 100200}}}
+	own := NewOwnership(gen)
+	g := wire.NewMsg(map[int][]any{
+		wire.GraphFieldFunctions: wire.MsgsToAny([]*wire.Msg{
+			wire.NewMsg(map[int][]any{
+				wire.FuncCallerFieldParams: wire.MsgsToAny([]*wire.Msg{
+					wire.NewMsg(map[int][]any{wire.VarValueFieldInt64Value: wire.V64(100100)}),
+					wire.NewMsg(map[int][]any{wire.VarValueFieldInt64Value: wire.V64(100200)}),
+				}),
+			}),
+		}),
+	})
+	comps, enums, events, partial := CollectGraphDeps(g, own)
+	if len(comps) != 0 || len(enums) != 0 || len(events) != 0 || len(partial) != 0 {
+		t.Fatalf("literal collision must not create deps: comps=%v enums=%v events=%v partial=%v", comps, enums, events, partial)
+	}
+}
