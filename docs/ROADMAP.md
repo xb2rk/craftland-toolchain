@@ -109,29 +109,12 @@ Cổng phase: `go test ./compiler/... -count=1` 12 package ok, vet/gofmt sạch,
 differential 105/105, AST goldens 66 khớp V3 đóng băng, parity smoke 48 sets tất định.
 Chưa có bằng chứng parity output với stock — field-diff thật ở Phase 6 khi có emit.
 
-Registry → type/assign → cast → derived types → call candidates → operators → control →
-collections → vector → tuple fields → graph refs → element-enum facts.
-
-> **Note drift Phase 3.1 (2026-12-28, user-approved):** (1) `derived types` kéo lên ngay sau cast
-> (S7): cast/call cần derived identity (List/Map/func class) — để cuối sẽ ép các họ trước tự chế
-> key tạm rồi thay. (2) Symbol phase không replay như V1 §15.18 (S1): checker chạy tuần tự theo
-> thứ tự topo file và intern derived trực tiếp, session `FreezeTypes` một lần ở ranh giới sau khi
-> check xong; pass replay chỉ thêm nếu seam song song hoá (Phase 9) cần. Đã land: registry
-> (`1386865`, row `sema-registry` ported) + Ref union nền và slot `ir.Expr.Ref` (`2f2b0f8`).
-
-Phần delta riêng của OB56 so với OB55 (GRAMMAR + xác nhận 2026-12-28): `switch/case`, giá trị mặc định
-cho tham số hàm (default param values) và các thay đổi nhỏ khác — gom ở row `ob56-deltas`, inventory từ
-diff GRAMMAR trong increment đầu tiên chạm tới chúng thay vì rải giả định vào các row khác.
-**Platform** là row xuyên suốt: chốt điểm chặn tại mọi vị trí V1 check (listener/call/builtin/property/replication)
-ngay trong các increment tương ứng, fixture ma trận server↔client đóng ở cuối phase.
-
-- Mỗi họ: đọc anchor V1 (§15 drift audit) + GRAMMAR trước; fixture core/edge/false-positive đặt tên theo rule ID;
-  thứ tự ưu tiên (cast/call scoring) vào ordered rule table có WHY + nguồn — đây là nơi chữa "IF A trước IF B".
-- Closed Ref union hoàn thiện dần theo họ, dạng **envelope nhỏ + sealed payload theo kind** (không port
-  god-struct `Ref` 25 field của V3 — chỉ port ngữ nghĩa; chi tiết cơ chế bloat ở engram `refactor-v1/anti-bloat`):
-  thêm kind là thêm payload struct riêng + handler, thiếu handler phải đỏ compile/test chứ không rơi vào
-  default lặng thinh; emit chưa tồn tại nên cổng là sema unit + facts assertions.
-- **Cổng:** từng row sema chuyển `ported`; coverage matrix đối chiếu §15 không còn UNKNOWN cho họ đã xong.
+Hai ruling còn giá trị áp dụng (user-approved 2026-12-28): (S7) `derived types` đứng ngay sau cast
+vì cast/call cần derived identity; (S1) symbol phase không replay như V1 §15.18 — checker chạy
+tuần tự theo topo file và intern trực tiếp, `FreezeTypes` một lần ở ranh giới session; pass replay
+chỉ thêm nếu seam song song hoá (Phase 9) cần. Luật làm việc từng họ (fixture theo rule ID, ordered
+rule table, Ref envelope+sealed payload) nằm ở `AGENTS.md`; trạng thái từng row nằm ở
+`compiler/FEATURE-MATRIX.json`; lý do các quyết định nằm ở engram theo topic của họ.
 
 ## Phase 4 — Lower + emit (graph)
 

@@ -109,6 +109,58 @@ func TestFeatureMatrixSchema(t *testing.T) {
 	}
 }
 
+// TestReferenceIndexSingleSource pins docs/REFERENCE-INDEX.json
+// as the only machine-reference registry: every entry has an id
+// and a token path, ids are unique, and .agents/REFERENCES.md
+// stays a pointer to it instead of a second hand-kept table
+// (the old md table drifted: dead extension paths, stale GRAMMAR
+// source, a compiler-v2.5 test command).
+func TestReferenceIndexSingleSource(t *testing.T) {
+	repoRoot := filepath.Join(compilerRoot(t), "..")
+	data, err := os.ReadFile(filepath.Join(repoRoot, "docs", "REFERENCE-INDEX.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var index struct {
+		References []struct {
+			ID   string `json:"id"`
+			Path string `json:"path"`
+		} `json:"references"`
+	}
+	if err := json.Unmarshal(data, &index); err != nil {
+		t.Fatalf("REFERENCE-INDEX.json invalid: %v", err)
+	}
+	if len(index.References) == 0 {
+		t.Fatal("REFERENCE-INDEX.json has no references")
+	}
+	seen := map[string]bool{}
+	for _, ref := range index.References {
+		if ref.ID == "" || ref.Path == "" {
+			t.Errorf("reference %+v has empty id/path", ref)
+		}
+		if seen[ref.ID] {
+			t.Errorf("duplicate reference id %q", ref.ID)
+		}
+		seen[ref.ID] = true
+		if filepath.IsAbs(ref.Path) {
+			t.Errorf("reference %q path %q must use portable tokens, not an absolute path", ref.ID, ref.Path)
+		}
+	}
+	md, err := os.ReadFile(filepath.Join(repoRoot, ".agents", "REFERENCES.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(md), "docs/REFERENCE-INDEX.json") {
+		t.Errorf(".agents/REFERENCES.md must point at docs/REFERENCE-INDEX.json as the single source")
+	}
+	// The pointer file must not regrow a second id/path table.
+	for _, stale := range []string{"compiler.release.1140", "compiler-v2.5"} {
+		if strings.Contains(string(md), stale) {
+			t.Errorf(".agents/REFERENCES.md contains stale reference %q; keep it a pointer to the JSON registry", stale)
+		}
+	}
+}
+
 // TestNoDuplicatedIDSpaceLiterals enforces the single numeric source
 // for the ID space: the ID floor (100000) and the JS-safe ceiling
 // (2^53-1) are defined once in internal/dialect; any other package
