@@ -152,18 +152,37 @@ func TestEditorGraphField(t *testing.T) {
 	ed := &toolchain.EditorSnapshot{Graphs: map[string]toolchain.EditorGraph{
 		"EditorLib.fcc\x00RuntimeGraph": {ID: "g-rt", FieldIDs: map[string]string{"Speed": "f-speed"}},
 	}}
-	got, ok := reg.ResolveEditorGraphField(ed, from, "RuntimeGraph", "Speed")
+	got, _, ok := reg.ResolveEditorGraphField(ed, from, "RuntimeGraph", "Speed")
 	if !ok || got.FieldID != "f-speed" || got.GraphID != "g-rt" {
 		t.Fatalf("editor field = %+v/%v", got, ok)
 	}
-	if _, ok := reg.ResolveEditorGraphField(ed, from, "RuntimeGraph", "Nope"); ok {
+	if _, _, ok := reg.ResolveEditorGraphField(ed, from, "RuntimeGraph", "Nope"); ok {
 		t.Errorf("unknown editor field must reject")
 	}
-	if _, ok := reg.ResolveEditorGraphField(ed, from, "LibStatic", "Speed"); ok {
+	if _, _, ok := reg.ResolveEditorGraphField(ed, from, "LibStatic", "Speed"); ok {
 		t.Errorf("non-editor part import must reject")
 	}
-	if _, ok := reg.ResolveEditorGraphField(nil, from, "RuntimeGraph", "Speed"); ok {
+	if _, _, ok := reg.ResolveEditorGraphField(nil, from, "RuntimeGraph", "Speed"); ok {
 		t.Errorf("nil snapshot must reject")
+	}
+}
+
+func TestEditorGraphFieldJoinType(t *testing.T) {
+	main := graphFile("project/Main.fcg", "Main", true)
+	main.Imports = []*ast.ImportDecl{{Lib: false, Name: "RuntimeGraph", Path: `"EditorLib.fcc"`}}
+	editor := &ast.File{Path: "EditorLib.fcc", HeaderDecls: []ast.Decl{
+		&ast.DeclareGraphDecl{Name: "RuntimeGraph", Body: []ast.DeclareMember{
+			&ast.DeclarePropDecl{Name: "Speed", Type: ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeNamed, Name: "int"}}},
+		}},
+	}}
+	reg := sema.Build([]*ast.File{main}, nil, []*ast.File{editor})
+	from := reg.SourceModule("project/Main.fcg")
+	ed := &toolchain.EditorSnapshot{Graphs: map[string]toolchain.EditorGraph{
+		"EditorLib.fcc\x00RuntimeGraph": {ID: "g-rt", FieldIDs: map[string]string{"Speed": "f-speed"}},
+	}}
+	got, typ, ok := reg.ResolveEditorGraphField(ed, from, "RuntimeGraph", "Speed")
+	if !ok || !typ.Valid() || !sema.SameType(typ, sc(dialect.BuiltinInt)) {
+		t.Fatalf("editor field join = %+v type=%+v/%v", got, typ, ok)
 	}
 }
 

@@ -8,6 +8,7 @@ import (
 
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/frontend/ast"
+	"craftland/compiler/internal/toolchain"
 )
 
 // Enum member resolution ports V1 bind/enums.go bindEnum and
@@ -182,40 +183,36 @@ func (r *Registry) ResolveEnumItem(from Module, typeName, member string, shadowe
 // bindEditorEnum, tried before bindEnum in binding.go), then
 // the registry's project/builtin binding.
 func (c *checker) resolveEnumItem(typeName, member string, shadowed bool) (ResolvedEnumItem, bool) {
-	if item, ok := c.editorEnumItem(typeName, member, shadowed); ok {
+	if item, ok := c.reg.ResolveEditorEnumItem(c.ed, c.mod, typeName, member, shadowed); ok {
 		return item, true
 	}
 	return c.reg.ResolveEnumItem(c.mod, typeName, member, shadowed)
 }
 
-// editorEnumItem mirrors V1 GraphCtx.bindEditorEnum +
-// editorEnumValues: the enum declaration must be visible from
-// the editor tier (no prelude), its values come from the
-// paired EditorGenSymbol.json snapshot (the generated .fcc
-// members are bare and carry no literals), and a visible
-// project enum of the same name wins (V1's Alloc.Types guard).
-// The storage base still comes from the declaration's
-// [element T] decorator via enumBaseHandle.
-func (c *checker) editorEnumItem(typeName, member string, shadowed bool) (ResolvedEnumItem, bool) {
-	if c.ed == nil || shadowed {
+// ResolveEditorEnumItem joins editor snapshot values with the
+// editor enum declaration (Pattern C single join owner). A
+// visible project enum of the same name wins (V1 Alloc.Types
+// guard). Storage base comes from the declaration [element T].
+func (r *Registry) ResolveEditorEnumItem(ed *toolchain.EditorSnapshot, from Module, typeName, member string, shadowed bool) (ResolvedEnumItem, bool) {
+	if ed == nil || shadowed {
 		return ResolvedEnumItem{}, false
 	}
-	if res := c.reg.Resolve(c.mod, OriginProject, KindEnum, typeName, false); res.Status == LookupFound {
+	if res := r.Resolve(from, OriginProject, KindEnum, typeName, false); res.Status == LookupFound {
 		return ResolvedEnumItem{}, false
 	}
-	res := c.reg.Resolve(c.mod, OriginEditor, KindEnum, typeName, false)
+	res := r.Resolve(from, OriginEditor, KindEnum, typeName, false)
 	if res.Status != LookupFound {
 		return ResolvedEnumItem{}, false
 	}
-	d, ok := c.reg.declOf(res.Symbol.ID).(*ast.EnumDecl)
+	d, ok := r.declOf(res.Symbol.ID).(*ast.EnumDecl)
 	if !ok {
 		return ResolvedEnumItem{}, false
 	}
-	v, ok := c.ed.EnumMemberValue(typeName, member)
+	v, ok := ed.EnumMemberValue(typeName, member)
 	if !ok {
 		return ResolvedEnumItem{}, false
 	}
-	base, ok := c.reg.enumBaseHandle(d, moduleOf(res.Symbol.ID))
+	base, ok := r.enumBaseHandle(d, moduleOf(res.Symbol.ID))
 	if !ok {
 		return ResolvedEnumItem{}, false
 	}

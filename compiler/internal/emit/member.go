@@ -148,7 +148,7 @@ func (b *builder) editorGraphFieldIDs(fc *fnCtx, p *ir.MemberPayload, pl *sema.G
 		local = id.Name
 	}
 	from := b.deps.Reg.SourceModule(fc.module)
-	if ef, ok := b.deps.Reg.ResolveEditorGraphField(b.deps.Editor, from, local, pl.Field); ok {
+	if ef, _, ok := b.deps.Reg.ResolveEditorGraphField(b.deps.Editor, from, local, pl.Field); ok {
 		return ef.GraphID, ef.FieldID
 	}
 	return "", ""
