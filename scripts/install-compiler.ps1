@@ -1,16 +1,18 @@
 <#
 .SYNOPSIS
-  Installs fccompile + fcwrap built from this checkout.
+  Installs fccompile (unified dev CLI + Studio slot wrapper)
+  built from this checkout.
 
 .DESCRIPTION
-  Builds compiler/cmd/fccompile and compiler/cmd/fcwrap with the
-  local Go toolchain and installs them to -InstallDir (default
+  Builds compiler/cmd/fccompile with the local Go toolchain
+  and installs it to -InstallDir (default
   %LOCALAPPDATA%\craftland-toolchain\bin), adding that directory
   to the user PATH. Writes an fcwrap.json template beside the
-  binaries (mode: serve) only if none exists yet.
+  binary (mode: serve) only if none exists yet.
 
-  -Slot additionally installs fcwrap INTO the Studio compiler
-  slot (the directory Studio invokes fccompile.exe from),
+  -Slot additionally installs fccompile INTO the Studio compiler
+  slot (the directory Studio invokes fccompile.exe from; the
+  binary auto-detects slot argv and runs the wrapper),
   backing the stock binary up to fccompile.stock.exe first.
   This is the dangerous publish-slot replacement: type REPLACE
   to confirm. Rollback: run with -Uninstall to restore, or copy
@@ -63,7 +65,7 @@ New-Item -ItemType Directory -Force $stage | Out-Null
 try {
     Push-Location $repoRoot
     try {
-        foreach ($bin in @("fccompile", "fcwrap")) {
+        foreach ($bin in @("fccompile")) {
             Write-Host "building $bin ..."
             & go build -trimpath -o (Join-Path $stage "$bin.exe") "./compiler/cmd/$bin"
             if ($LASTEXITCODE -ne 0) { throw "go build $bin failed" }
@@ -71,7 +73,7 @@ try {
     } finally { Pop-Location }
 
     New-Item -ItemType Directory -Force $InstallDir | Out-Null
-    foreach ($bin in @("fccompile", "fcwrap")) {
+    foreach ($bin in @("fccompile")) {
         Copy-Item (Join-Path $stage "$bin.exe") (Join-Path $InstallDir "$bin.exe") -Force
         Write-Host "installed $InstallDir\$bin.exe"
     }
@@ -108,7 +110,7 @@ try {
         $slotExe = Join-Path $dir "fccompile.exe"
         $backup = Join-Path $dir "fccompile.stock.exe"
         Write-Host ""
-        Write-Host "WARNING: installing fcwrap into the Studio compiler slot:" -ForegroundColor Yellow
+        Write-Host "WARNING: installing fccompile into the Studio compiler slot:" -ForegroundColor Yellow
         Write-Host "  slot:   $slotExe"
         Write-Host "  backup: $backup (created from current stock binary if absent)"
         Write-Host "Mode in fcwrap.json still decides routing (serve default = ours answers preview builds; publish stays stock)."
@@ -118,8 +120,8 @@ try {
             Copy-Item $slotExe $backup
             Write-Host "backed up stock compiler to $backup"
         }
-        Copy-Item (Join-Path $InstallDir "fcwrap.exe") $slotExe -Force
-        Write-Host "installed fcwrap into Studio slot. Rollback: tools\install.ps1 -Uninstall -Slot"
+        Copy-Item (Join-Path $InstallDir "fccompile.exe") $slotExe -Force
+        Write-Host "installed fccompile into Studio slot. Rollback: scripts\install.ps1 -Uninstall -Slot"
     }
 
     Write-Host ""

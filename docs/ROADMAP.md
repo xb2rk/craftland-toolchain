@@ -786,6 +786,9 @@ package chúng thuộc về.
   `assembly.ScriptManifest`, `Report` typed diffs với accessors giữ nguyên chuỗi cũ.
 - **T12 session + backend + studiowrap — DONE 2026-12-29**: routing studiowrap tách thành
   hàm thuần `resolveRoute`/`modeStockReason` có table test; AGENTS.md drift sửa (sơ đồ
+  cấu trúc + câu deferred-seam lỗi thời). Sau đó (2026-12-29) gộp binary như V1:
+  `fccompile` duy nhất tự nhận diện slot argv/`wrap` subcommand, xoá `cmd/fcwrap`;
+  stock discovery ưu tiên `.real.exe` cạnh binary trong slot.
   cấu trúc + câu deferred-seam lỗi thời). Seam IncrementalState đã có sẵn từ pipeline
   stages (10.5), daemon vẫn hoãn sau phase này.
 

@@ -407,6 +407,35 @@ func TestResolveRoute(t *testing.T) {
 	}
 }
 
+// TestResolveStockExePrefersRealSibling: in a Studio slot
+// install the stock binary sits beside the wrapper as
+// *.real.exe (crafttool backup) — discovery must find it
+// before falling back to config/env/release-dir paths, and an
+// explicit config stockExe still wins over the sibling.
+func TestResolveStockExePrefersRealSibling(t *testing.T) {
+	dir := t.TempDir()
+	own := filepath.Join(dir, "fccompile.exe")
+	real := filepath.Join(dir, "fccompile_external.real.exe")
+	if err := os.WriteFile(real, []byte("stock-real"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("FC_WRAP_STOCK_EXE", "")
+	if got := resolveStockExe(Config{}, own); got != real {
+		t.Fatalf("resolveStockExe = %q, want .real sibling %q", got, real)
+	}
+	explicit := filepath.Join(dir, "explicit-stock.exe")
+	if err := os.WriteFile(explicit, []byte("explicit"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got := resolveStockExe(Config{StockExe: explicit}, own); got != explicit {
+		t.Fatalf("resolveStockExe(config) = %q, want explicit %q", got, explicit)
+	}
+	// The wrapper's own path is never a candidate (self-delegation loop).
+	if got := resolveStockExe(Config{StockExe: own}, own); got == own {
+		t.Fatal("resolveStockExe returned ownExe (self-delegation)")
+	}
+}
+
 func TestProjectLockStealsStale(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, lockNameForPath(filepath.Join(dir, "Proj")))

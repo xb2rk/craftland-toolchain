@@ -369,6 +369,12 @@ func resolveStockExe(cfg Config, ownExe string) string {
 	}
 	exeDir := filepath.Dir(ownAbs)
 	candidates = append(candidates,
+		// Slot installs park the real stock binary beside the
+		// wrapper as *.real.exe (crafttool swapInstall backup):
+		// when running from the Studio slot, that sibling IS
+		// the stock to delegate to.
+		filepath.Join(exeDir, "fccompile_external.real.exe"),
+		filepath.Join(exeDir, "fccompile.real.exe"),
 		filepath.Join(exeDir, "fccompile.stock.exe"),
 		filepath.Join(exeDir, "stock-fccompile.exe"),
 		filepath.Join(releaseDirDefault(cfg), "fccompile.exe"),

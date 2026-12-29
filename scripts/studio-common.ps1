@@ -196,12 +196,12 @@ function Resolve-StockAsarBackup([string]$RepoRoot, [string]$Studio) {
 
 function Invoke-CompilerInstall([string]$RepoRoot, [string]$Slot) {
   Assert-Command "go"
-  $tempExe = Join-Path $env:TEMP "craftland-fcwrap.exe"
+  $tempExe = Join-Path $env:TEMP "craftland-fccompile.exe"
   try {
     $versionFile = Join-Path $RepoRoot "VERSION"
     $version = if (Test-Path -LiteralPath $versionFile) { (Get-Content -LiteralPath $versionFile -TotalCount 1).Trim() } else { "dev" }
     if (-not $version) { $version = "dev" }
-    Invoke-Native "go" @("build", "-trimpath", "-ldflags", "-X craftland/compiler/internal/studiowrap.Version=$version", "-o", $tempExe, "./cmd/fcwrap") (Join-Path $RepoRoot "compiler")
+    Invoke-Native "go" @("build", "-trimpath", "-ldflags", "-X craftland/compiler/internal/studiowrap.Version=$version", "-o", $tempExe, "./cmd/fccompile") (Join-Path $RepoRoot "compiler")
     Invoke-Native "go" @("run", "./cmd/crafttool", "install", "--from", $tempExe, "--slot", $Slot) (Join-Path $RepoRoot "tools")
     Write-Info "Compiler installed to: $Slot"
   } finally {

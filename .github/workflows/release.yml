@@ -54,7 +54,7 @@ jobs:
           CGO_ENABLED: "0"
         run: |
           mkdir -p dist staging
-          for bin in fccompile fcwrap; do
+          for bin in fccompile; do
             go build -trimpath -o "staging/$bin${{ matrix.ext }}" "./compiler/cmd/$bin"
           done
           cp scripts/fcwrap.example.json staging/fcwrap.json

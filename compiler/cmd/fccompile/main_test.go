@@ -11,6 +11,47 @@ import (
 	"craftland/compiler/internal/blobstore"
 )
 
+// TestIsSlotInvocation pins the unified-binary dispatch: stock
+// slot argv (-e/-s/-bnd, separate or = form) and FCC_BUILD_KIND
+// select wrapper mode; dev CLI argv (incl. -editor) does not.
+func TestIsSlotInvocation(t *testing.T) {
+	cases := []struct {
+		name string
+		args []string
+		env  string
+		want bool
+	}{
+		{"dev compile", []string{"-i", "Assets", "-o", "out"}, "", false},
+		{"dev editor flag", []string{"-i", "Assets", "-o", "out", "-editor", "egen"}, "", false},
+		{"dev cache subcommand", []string{"cache", "stats"}, "", false},
+		{"slot stock argv", []string{"-i", "Assets", "-o", "out", "-e", "egen", "-s", "sym.json", "-g"}, "", true},
+		{"slot equals form", []string{"-i=Assets", "-o=out", "-s=sym.json"}, "", true},
+		{"slot bnd flag", []string{"-i", "Assets", "-bnd", "x"}, "", true},
+		{"slot via env kind", []string{"-i", "Assets", "-o", "out"}, "preview", true},
+	}
+	for _, tc := range cases {
+		if tc.env != "" {
+			t.Setenv("FCC_BUILD_KIND", tc.env)
+		}
+		if got := isSlotInvocation(tc.args); got != tc.want {
+			t.Errorf("%s: isSlotInvocation(%v) = %v, want %v", tc.name, tc.args, got, tc.want)
+		}
+		t.Setenv("FCC_BUILD_KIND", "")
+	}
+	// wrap subcommand dispatch reaches the wrapper (stock
+	// discovery fails hermetically without any stock binary:
+	// point every discovery root at temp dirs).
+	t.Setenv("LOCALAPPDATA", t.TempDir())
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("FC_WRAP_STOCK_EXE", "")
+	t.Setenv("CRAFTLAND_STOCK_RELEASE", "")
+	var stdout, stderr bytes.Buffer
+	code := run([]string{"wrap", "-i", t.TempDir(), "-o", t.TempDir()}, &stdout, &stderr)
+	if code != 1 || !strings.Contains(stderr.String(), "stock") {
+		t.Errorf("wrap dispatch: code=%d stderr=%q, want wrapper stock-not-found path", code, stderr.String())
+	}
+}
+
 // The binary wiring itself (real compiles) is covered end-to-end
 // by the session real-project harness; here we pin the exit-code
 // contract of the flag/release failure paths hermetically.

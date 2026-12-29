@@ -76,12 +76,11 @@ func cmdBundle(root string, args []string, stdout, stderr io.Writer) int {
 		suffix = ".exe"
 	}
 	binaries := []bundleBinary{
-		// The slot binary is the studiowrap wrapper (installed
-		// as fccompile_external.exe); the plain compiler rides
-		// along for direct use. (Phase 10 tour T12 follow-up:
-		// these paths previously pointed at cmd/fccompiler and
-		// cmd/fccache, which do not exist in the current tree.)
-		{"fccompile_external", "./compiler/cmd/fcwrap", "-X craftland/compiler/internal/studiowrap.Version=" + version},
+		// The slot binary is the unified fccompile (dev CLI +
+		// Studio slot wrapper in one binary, as in V1): the
+		// fccompile_external entry carries the version stamp,
+		// the plain fccompile entry is the same build unstamped.
+		{"fccompile_external", "./compiler/cmd/fccompile", "-X craftland/compiler/internal/studiowrap.Version=" + version},
 		{"fccompile", "./compiler/cmd/fccompile", ""},
 	}
 	var sumLines []string
@@ -342,7 +341,7 @@ func candidateInDir(dir string) (string, error) {
 	if err := verifyChecksumsInDir(dir); err != nil {
 		return "", err
 	}
-	for _, name := range []string{"fccompile_external.exe", "fccompile_external", "fcwrap.exe", "fcwrap", "fccompiler.exe", "fccompiler"} {
+	for _, name := range []string{"fccompile_external.exe", "fccompile_external", "fcwrap.exe", "fcwrap", "fccompile.exe", "fccompile", "fccompiler.exe", "fccompiler"} {
 		p := filepath.Join(dir, name)
 		if st, err := os.Stat(p); err == nil && !st.IsDir() {
 			return p, nil

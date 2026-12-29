@@ -58,7 +58,7 @@ go build -o out/crafttool.exe ./tools/cmd/crafttool
 | `crafttool cache <stats\|clean\|prune> [--root DIR]` | Quản lý L3 bundle cache qua `fccompile cache` (delegate)                                                                                 |
 | `crafttool version`                                  | In version repo (`VERSION`)                                                                                                        |
 
-`compiler/cmd/fcwrap` là slot binary cho Studio (argv `-i/-o/-e/-s/-g/-bnd`, routing theo kind/mode trong `compiler/internal/studiowrap`); `compiler/cmd/fccompile` là dev CLI (compile + `cache` admin). Cache đĩa L3 dùng `fccompile cache`/`crafttool cache`.
+`compiler/cmd/fccompile` là binary hợp nhất: dev CLI (compile + `cache` admin) và slot binary cho Studio (tự nhận diện argv stock `-i/-o/-e/-s/-g/-bnd`, routing theo kind/mode trong `compiler/internal/studiowrap`; gọi tay bằng subcommand `wrap`). Cache đĩa L3 dùng `fccompile cache`/`crafttool cache`.
 
 ## Cấu trúc và boundary
 

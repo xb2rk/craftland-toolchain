@@ -1,13 +1,11 @@
-// Command fccompile is the compiler binary entry point.
-//
-// Phase 9.4 wiring: a thin flag shell over internal/backend —
-// LoadInputs builds the pinned generation + project snapshot,
-// Backend.Compile produces the verified bundle, and Publish
-// writes it atomically under -o. All compile-path glue lives in
-// backend now; this file keeps only flags, the cache-store open
-// for the compile path, and the cache admin subcommand. The
-// Studio wrapper (project lock, serve/shadow modes) stays the
-// deferred seam-studiowrap row in FEATURE-MATRIX.
+// Command fccompile is the unified compiler binary (dev CLI +
+// Studio slot wrapper, as in V1's fccompiler): invoked with
+// dev flags it compiles via backend and publishes atomically;
+// invoked with stock slot argv (or the explicit "wrap"
+// subcommand) it runs the studiowrap routing (stock/shadow/
+// serve/dangerous) instead. Slot detection is isSlotInvocation
+// below. The cache admin subcommand (`cache stats|purge`)
+// shares the same binary.
 package main
 
 import (
@@ -16,12 +14,15 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"craftland/compiler/internal/backend"
 	"craftland/compiler/internal/blobstore"
 	"craftland/compiler/internal/session"
+	"craftland/compiler/internal/studiowrap"
 )
 
 var errCompileFailed = errors.New("compile failed")
@@ -29,6 +30,12 @@ var errCompileFailed = errors.New("compile failed")
 func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }
 
 func run(args []string, stdout, stderr io.Writer) int {
+	if len(args) > 0 && args[0] == "wrap" {
+		return runWrap(args[1:], stdout, stderr)
+	}
+	if isSlotInvocation(args) {
+		return runWrap(args, stdout, stderr)
+	}
 	if len(args) > 0 && args[0] == "cache" {
 		return runCache(args[1:], stdout, stderr)
 	}
@@ -58,6 +65,64 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "fccompile:", err)
 	}
 	return 1
+}
+
+// isSlotInvocation reports whether argv looks like a Studio
+// slot invocation (stock compiler flags) rather than the dev
+// CLI: the -e/-s/-bnd stock flags (the dev CLI uses -editor
+// instead) or the FCC_BUILD_KIND env Studio sets per build.
+func isSlotInvocation(args []string) bool {
+	if os.Getenv("FCC_BUILD_KIND") != "" {
+		return true
+	}
+	for _, a := range args {
+		switch a {
+		case "-e", "-s", "-bnd":
+			return true
+		}
+		if strings.HasPrefix(a, "-e=") || strings.HasPrefix(a, "-s=") || strings.HasPrefix(a, "-bnd=") {
+			return true
+		}
+	}
+	return false
+}
+
+// runWrap executes the Studio slot wrapper with this binary as
+// ownExe (stock discovery looks beside it for the .real.exe
+// backup first, then config/env/release paths).
+func runWrap(args []string, stdout, stderr io.Writer) int {
+	own, err := os.Executable()
+	if err != nil {
+		fmt.Fprintln(stderr, "fccompile:", err)
+		return 1
+	}
+	cwd, err := os.Getwd()
+	if err != nil {
+		fmt.Fprintln(stderr, "fccompile:", err)
+		return 1
+	}
+	return studiowrap.Run(args, own, cwd, stdout, stderr, execStockRunner{})
+}
+
+// execStockRunner is the production studiowrap.StockRunner:
+// process execution belongs to the binary layer (archguard
+// core purity keeps os/exec out of internal packages).
+type execStockRunner struct{}
+
+func (execStockRunner) Run(exe string, args []string, dir string, stdout, stderr io.Writer) int {
+	cmd := exec.Command(exe, args...)
+	cmd.Dir = dir
+	cmd.Stdout = stdout
+	cmd.Stderr = stderr
+	cmd.Env = os.Environ()
+	if err := cmd.Run(); err != nil {
+		if exitErr, ok := err.(*exec.ExitError); ok {
+			return exitErr.ExitCode()
+		}
+		fmt.Fprintf(stderr, "fcwrap: stock run: %v\n", err)
+		return 1
+	}
+	return 0
 }
 
 // compileAll loads inputs through backend, compiles, and

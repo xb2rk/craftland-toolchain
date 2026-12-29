@@ -57,7 +57,7 @@ Không khẳng định "không có môi trường" khi chưa kiểm tra path/has
 
 ```text
 compiler/
-  cmd/fccompile/ cmd/fcwrap/
+  cmd/fccompile/ (unified: dev CLI + Studio slot wrapper)
   internal/
     contract/ dialect/ wire/ source/ toolchain/
     frontend/{ast,lexer,parser}/
