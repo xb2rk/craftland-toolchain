@@ -58,7 +58,7 @@ var carrierBehaviorAllowlist = map[string]map[string]string{
 	// Identity/type helpers: these compare carriers to recognise
 	// a type shape, they do not decide zero/encode/cast/enum
 	// behavior. New Inc5-style behavior must not land here.
-	"sema/call.go":  {"isObjectScalar": "object-carrier predicate for call results"},
+	"sema/call.go":       {"isObjectScalar": "object-carrier predicate for call results"},
 	"sema/check_type.go": {"valueOf": "operand-shape classification (string enum-base flag), not cast behavior"},
 	"sema/check_expr.go": {
 		"checkExprInner": "LocString operand shape check (text must be string)",

@@ -1,0 +1,35 @@
+{
+  "ScriptDepend": {
+    "g0": {
+      "Scripts": null,
+      "ComponentItems": null,
+      "PartialPropItems": {
+        "165": [
+          100009
+        ]
+      },
+      "EnumItems": null,
+      "EventItems": null
+    }
+  },
+  "ModuleDepend": [
+    "StdLibrary",
+    "List",
+    "Map",
+    "Camera",
+    "EditorGenLib"
+  ],
+  "ForceExportScripts": {},
+  "GraphID2Path": {
+    "g0": "C:/Users/HOANGT~1.NGO/AppData/Local/Temp/phase8-stock-oracle/cases/v1corpus_collectionwrites/Assets/Probe.fcg"
+  },
+  "ElementEnumValueIDs": {
+    "147": [
+      2
+    ],
+    "34": [
+      1,
+      34
+    ]
+  }
+}

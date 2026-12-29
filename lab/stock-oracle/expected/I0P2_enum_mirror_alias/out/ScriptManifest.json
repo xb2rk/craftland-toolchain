@@ -1,0 +1,12 @@
+{
+  "ScriptDepend": {},
+  "ModuleDepend": [
+    "StdLibrary",
+    "Player"
+  ],
+  "ForceExportScripts": {},
+  "GraphID2Path": {
+    "g0": "C:/Users/HOANGT~1.NGO/AppData/Local/Temp/phase8-stock-oracle/cases/I0P2_enum_mirror_alias/Assets/Graph.fcg"
+  },
+  "ElementEnumValueIDs": {}
+}

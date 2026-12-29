@@ -1,0 +1,45 @@
+{
+  "ScriptDepend": {
+    "g0": {
+      "Scripts": [
+        "u61z4Fw9QzovVXNlcnMvSE9BTkdUfjEuTkdPL0FwcERhdGEvTG9jYWwvVGVtcC9waGFzZTgtc3RvY2stb3JhY2xlL2Nhc2VzL3YxY29ycHVzX2NhbGxlcm9wZXJhbmQvQXNzZXRzL1R5cGVzLmZjYw==",
+        "u61z4Fw9QzovVXNlcnMvSE9BTkdUfjEuTkdPL0FwcERhdGEvTG9jYWwvVGVtcC9waGFzZTgtc3RvY2stb3JhY2xlL2Nhc2VzL3YxY29ycHVzX2NhbGxlcm9wZXJhbmQvQXNzZXRzL1R5cGVzLmZjYw==",
+        "u61z4Fw9QzovVXNlcnMvSE9BTkdUfjEuTkdPL0FwcERhdGEvTG9jYWwvVGVtcC9waGFzZTgtc3RvY2stb3JhY2xlL2Nhc2VzL3YxY29ycHVzX2NhbGxlcm9wZXJhbmQvQXNzZXRzL1R5cGVzLmZjYw=="
+      ],
+      "ComponentItems": [
+        100495,
+        100492,
+        100493,
+        100494
+      ],
+      "PartialPropItems": {},
+      "EnumItems": [
+        100492,
+        100493,
+        100494
+      ],
+      "EventItems": null
+    }
+  },
+  "ModuleDepend": [
+    "StdLibrary",
+    "Math",
+    "LevelObject",
+    "Hud",
+    "Camera",
+    "List",
+    "Map"
+  ],
+  "ForceExportScripts": {},
+  "GraphID2Path": {
+    "g0": "C:/Users/HOANGT~1.NGO/AppData/Local/Temp/phase8-stock-oracle/cases/v1corpus_calleroperand/Assets/Probe.fcg"
+  },
+  "ElementEnumValueIDs": {
+    "147": [
+      2
+    ],
+    "34": [
+      1
+    ]
+  }
+}

@@ -2,10 +2,10 @@
   "schema": "craftland-stock-catalog-v1",
   "generatedBy": "lab/oracle/extract_catalog.py (deterministic; re-run must be byte-identical)",
   "pins": {
-    "stockExeSha256": "3349e38d80fb38ed15418eaa0f4301e2ccd7f912197b767beca06762e1d1108c",
+    "stockExeSha256": "dac143c39cbb1ad7b17aae0d07b9ed64bf1a66a53ecc79668d2a9baef9a0261e",
     "builtinSymbolSha256": "655e0099ad23ad1131ec72f846e4d4797bc2848196a2f93fb40a0acd8e1898ba",
-    "editorGenSymbolSha256": "3469c4fbe9034067c0c5ec0dab883b76816152e631c198d8c1bf371ae8e48d52",
-    "editorGenLibSha256": "67f37b79a7309c616f5fcadff7ab60751681281ac2a7f3cd6aedbf4daa5d0832"
+    "editorGenSymbolSha256": "2635ce0cb869a91b935cec7262a4df9ee83e5005e19a08e76a4a514dcd3d3e2e",
+    "editorGenLibSha256": "e3251dac64b9253db28f3a2912fbba325f11ae02301ccc5a86f107c61c896ded"
   },
   "counts": {
     "errorCodes": 94,

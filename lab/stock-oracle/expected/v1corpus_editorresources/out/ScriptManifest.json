@@ -1,0 +1,31 @@
+{
+  "ScriptDepend": {
+    "g0": {
+      "Scripts": null,
+      "ComponentItems": [
+        215514
+      ],
+      "PartialPropItems": {},
+      "EnumItems": [
+        215514
+      ],
+      "EventItems": [
+        100007
+      ]
+    }
+  },
+  "ModuleDepend": [
+    "StdLibrary",
+    "Math",
+    "EditorGenLib"
+  ],
+  "ForceExportScripts": {
+    "g0": [
+      "g0"
+    ]
+  },
+  "GraphID2Path": {
+    "g0": "C:/Users/HOANGT~1.NGO/AppData/Local/Temp/phase8-stock-oracle/cases/v1corpus_editorresources/Assets/Probe.fcg"
+  },
+  "ElementEnumValueIDs": {}
+}

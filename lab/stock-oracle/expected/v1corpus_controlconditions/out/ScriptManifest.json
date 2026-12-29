@@ -1,0 +1,13 @@
+{
+  "ScriptDepend": {},
+  "ModuleDepend": [
+    "StdLibrary",
+    "Math",
+    "List"
+  ],
+  "ForceExportScripts": {},
+  "GraphID2Path": {
+    "g0": "C:/Users/HOANGT~1.NGO/AppData/Local/Temp/phase8-stock-oracle/cases/v1corpus_controlconditions/Assets/Main.fcg"
+  },
+  "ElementEnumValueIDs": {}
+}

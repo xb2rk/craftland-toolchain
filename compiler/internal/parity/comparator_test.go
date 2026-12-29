@@ -181,6 +181,84 @@ func TestComparatorReportsRealDiffs(t *testing.T) {
 	}
 }
 
+// TestStockOracleSchemaCoverage is the Phase 8R Inc10 schema
+// gate: every seed in lab/stock-oracle/seeds.json must have a
+// materialized expected/<case>/out from the regen, and every
+// decoded message in those stock outputs must be fully
+// claimed by wire.Schemas (no unknown fields). A gap here is
+// schema drift in wire/schema.go, not a semantic diff.
+func TestStockOracleSchemaCoverage(t *testing.T) {
+	root := filepath.Join("..", "..", "..", "lab", "stock-oracle")
+	raw, err := os.ReadFile(filepath.Join(root, "seeds.json"))
+	if err != nil {
+		t.Skipf("seeds unavailable: %v", err)
+	}
+	var doc struct {
+		Seeds []struct {
+			Case string `json:"case"`
+			Run  *bool  `json:"run"`
+		} `json:"seeds"`
+	}
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		t.Fatal(err)
+	}
+	// The matrix row count per case is the materialization
+	// contract: an empty out dir is only legal when the
+	// frozen matrix says fileCount 0 (stock rejects/panics).
+	fileCounts := map[string]int{}
+	if mraw, err := os.ReadFile(filepath.Join(root, "expected", "matrix.jsonl")); err == nil {
+		for _, line := range strings.Split(string(mraw), "\n") {
+			if strings.TrimSpace(line) == "" {
+				continue
+			}
+			var row struct {
+				Case      string `json:"case"`
+				FileCount int    `json:"fileCount"`
+			}
+			if err := json.Unmarshal([]byte(line), &row); err != nil {
+				t.Fatal(err)
+			}
+			fileCounts[row.Case] = row.FileCount
+		}
+	}
+	checked := 0
+	for _, s := range doc.Seeds {
+		if s.Run != nil && !*s.Run {
+			continue
+		}
+		outDir := filepath.Join(root, "expected", s.Case, "out")
+		entries, err := os.ReadDir(outDir)
+		if err != nil {
+			t.Errorf("seed %s: expected output missing at %s (regenerate with lab/stock-oracle/run.sh)", s.Case, outDir)
+			continue
+		}
+		files := map[string][]byte{}
+		for _, e := range entries {
+			if e.IsDir() {
+				continue
+			}
+			data, err := os.ReadFile(filepath.Join(outDir, e.Name()))
+			if err != nil {
+				t.Fatal(err)
+			}
+			files[e.Name()] = data
+		}
+		if want, ok := fileCounts[s.Case]; ok && len(files) != want {
+			t.Errorf("seed %s: expected output has %d files, matrix fileCount=%d (regenerate with lab/stock-oracle/run.sh)", s.Case, len(files), want)
+		}
+		if gaps := parity.UnknownFields(files); len(gaps) > 0 {
+			for _, g := range gaps {
+				t.Errorf("seed %s: %s", s.Case, g)
+			}
+		}
+		checked++
+	}
+	if checked == 0 {
+		t.Fatal("no stock-oracle seeds checked (expected outputs missing?)")
+	}
+	t.Logf("schema gate: %d seed outputs fully claimed by wire schemas", checked)
+}
+
 // TestStockOracleSelfCompare canonicalizes the frozen stock
 // outputs in lab/stock-oracle/expected (temp absolute paths
 // embedded in blob names are invisible to the comparator,

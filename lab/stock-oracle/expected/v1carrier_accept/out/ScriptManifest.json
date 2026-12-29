@@ -1,0 +1,36 @@
+{
+  "ScriptDepend": {
+    "g0": {
+      "Scripts": [
+        "AAAAQzovVXNlcnMvSE9BTkdUfjEuTkdPL0FwcERhdGEvTG9jYWwvVGVtcC9waGFzZTgtc3RvY2stb3JhY2xlL2Nhc2VzL3YxY2Fycmllcl9hY2NlcHQvQXNzZXRzL1R5cGVzLmZjYw==",
+        "AAAAQzovVXNlcnMvSE9BTkdUfjEuTkdPL0FwcERhdGEvTG9jYWwvVGVtcC9waGFzZTgtc3RvY2stb3JhY2xlL2Nhc2VzL3YxY2Fycmllcl9hY2NlcHQvQXNzZXRzL1R5cGVzLmZjYw==",
+        "AAAAQzovVXNlcnMvSE9BTkdUfjEuTkdPL0FwcERhdGEvTG9jYWwvVGVtcC9waGFzZTgtc3RvY2stb3JhY2xlL2Nhc2VzL3YxY2Fycmllcl9hY2NlcHQvQXNzZXRzL1R5cGVzLmZjYw=="
+      ],
+      "ComponentItems": null,
+      "PartialPropItems": {},
+      "EnumItems": null,
+      "EventItems": null
+    },
+    "g1": {
+      "Scripts": [
+        "AAAAQzovVXNlcnMvSE9BTkdUfjEuTkdPL0FwcERhdGEvTG9jYWwvVGVtcC9waGFzZTgtc3RvY2stb3JhY2xlL2Nhc2VzL3YxY2Fycmllcl9hY2NlcHQvQXNzZXRzL1R5cGVzLmZjYw==",
+        "AAAAQzovVXNlcnMvSE9BTkdUfjEuTkdPL0FwcERhdGEvTG9jYWwvVGVtcC9waGFzZTgtc3RvY2stb3JhY2xlL2Nhc2VzL3YxY2Fycmllcl9hY2NlcHQvQXNzZXRzL1R5cGVzLmZjYw==",
+        "AAAAQzovVXNlcnMvSE9BTkdUfjEuTkdPL0FwcERhdGEvTG9jYWwvVGVtcC9waGFzZTgtc3RvY2stb3JhY2xlL2Nhc2VzL3YxY2Fycmllcl9hY2NlcHQvQXNzZXRzL1R5cGVzLmZjYw=="
+      ],
+      "ComponentItems": null,
+      "PartialPropItems": {},
+      "EnumItems": null,
+      "EventItems": null
+    }
+  },
+  "ModuleDepend": [
+    "StdLibrary",
+    "EditorGenLib"
+  ],
+  "ForceExportScripts": {},
+  "GraphID2Path": {
+    "g0": "C:/Users/HOANGT~1.NGO/AppData/Local/Temp/phase8-stock-oracle/cases/v1carrier_accept/Assets/Operations.fcg",
+    "g1": "C:/Users/HOANGT~1.NGO/AppData/Local/Temp/phase8-stock-oracle/cases/v1carrier_accept/Assets/Probe.fcg"
+  },
+  "ElementEnumValueIDs": {}
+}

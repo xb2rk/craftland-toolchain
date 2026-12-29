@@ -11,7 +11,7 @@ import pathlib
 REPO = pathlib.Path(__file__).resolve().parents[2]
 OUT = pathlib.Path(__file__).resolve().parent / "seeds.json"
 PVZ_EDITOR = "pvz-pin"
-CARRIER_EDITOR = "fixture:compiler/testdata/fixtures/carrier-identity/EditorGen"
+CARRIER_EDITOR = "fixture:compiler/testdata/corpus_v1/frontend-lexer-parser/fixtures/carrier-identity/EditorGen"
 
 CORPUS_REF = {
     "bindingeffects": "GRAMMAR §7.6/§8 (assignment/call effects)", "bodyir": "GRAMMAR §6/§7 (body IR)",
@@ -73,6 +73,30 @@ LAB_REF = {
     "I0P7_bigfloat_rounding": "GRAMMAR §2.8/§2.9 (BigFloat 18-digit rounding)",
     "I0P8_derived_sig": "GRAMMAR §9.3 (derived func/collection signature IDs)",
     "I0P9_postfix_alias_graph": "GRAMMAR §8.5/§3.3 (entity<alias-graph> postfix projection)",
+    # Increment 4 (Phase 8R) literal probes, run fresh 2026-12-29.
+    "I4P1_leadzero": "GRAMMAR §2.8 (leading-zero octal reject)",
+    "I4P2_int_forms": "GRAMMAR §2.8 (int literal forms base-0)",
+    "I4P3_underscore_edge": "GRAMMAR §2.8 (underscore placement edge)",
+    "I4P4_for_bounds_hex": "GRAMMAR §7.8/§2.8 (for bounds hex)",
+    "I4P5_for_bounds_underscore": "GRAMMAR §7.8/§2.8 (for bounds underscore)",
+    "I4P6_overflow_int": "GRAMMAR §2.8 (int64-max into int)",
+    "I4P7_overflow_int64": "GRAMMAR §2.8/§2.9 (overflow into int64)",
+    "I4P8_float_forms": "GRAMMAR §2.9 (float literal forms)",
+    "I4P9_bigfloat_hexfloat": "GRAMMAR §2.9/§9.2 (hex float into BigFloat reject)",
+    "I4P10_color_forms": "GRAMMAR §2.11 (color literal expansion)",
+    "I4P11_color_badlen": "GRAMMAR §2.11 (color bad length reject)",
+    "I4P12_rune_string": "GRAMMAR §2.13/§10.2 (rune literal into int)",
+    "I4P13_imag": "GRAMMAR §2.10 (imaginary literal into float reject)",
+    "I4P14_enum_seq": "GRAMMAR §4.4 (enum sequential values)",
+    "I4P15_leadzero_only": "GRAMMAR §2.8 (legacy octal leading zero)",
+    "I4P16_rune_string2": "GRAMMAR §2.13/§10.2 (rune literal forms)",
+    "I4P17_enum_in_graph": "GRAMMAR §4.4/§5 (enum in graph)",
+    "I4P18_bigfloat_intforms": "GRAMMAR §2.8/§2.9 (int forms into BigFloat)",
+    "I4P19_string_forms": "GRAMMAR §2.12 (string escape forms)",
+    "I4P20_enum_fcc": "GRAMMAR §4.4 (enum in header file)",
+    "I4P21_bigfloat_intforms2": "GRAMMAR §2.8/§2.9 (prefixed int into BigFloat reject)",
+    "I4P22_bigfloat_misc": "GRAMMAR §2.9 (BigFloat decimal forms)",
+    "I4P23_enum_element": "GRAMMAR §4.4 (enum element carrier)",
     # Increment 5 (Phase 8R) stock probes, run fresh 2026-12-29.
     "I5P1_int_as_float": "GRAMMAR §8.6/§10.2 (int literal cast to float reads zero)",
     "I5P2_int_as_bigfloat": "GRAMMAR §8.6/§10.2 (int literal cast to BigFloat; stock panics)",
@@ -155,6 +179,8 @@ LAB_REF = {
 
 def seed(case, source, ref, editor, assets_dir, files=None):
     d = REPO / assets_dir
+    if not d.is_dir():
+        raise SystemExit(f"gen_seeds: missing assets dir for {case}: {assets_dir}")
     names = files or sorted(p.name for p in d.iterdir() if p.is_file())
     h = hashlib.sha256()
     for n in names:
@@ -170,29 +196,32 @@ def main():
     seeds = []
     for case_dir in sorted((REPO / "lab/stock-oracle/fixtures").iterdir()):
         if case_dir.is_dir():
-            seeds.append(seed(case_dir.name, "lab", LAB_REF.get(case_dir.name, "GRAMMAR §13"), PVZ_EDITOR,
+            ref = LAB_REF.get(case_dir.name)
+            if ref is None:
+                raise SystemExit(f"gen_seeds: lab fixture {case_dir.name} has no LAB_REF grammarRef")
+            seeds.append(seed(case_dir.name, "lab", ref, PVZ_EDITOR,
                               f"lab/stock-oracle/fixtures/{case_dir.name}"))
-    for case_dir in sorted((REPO / "compiler/testdata/corpus").iterdir()):
+    for case_dir in sorted((REPO / "compiler/testdata/corpus_v1/frontend-lexer-parser/corpus").iterdir()):
         if case_dir.is_dir():
             seeds.append(seed("v1corpus_" + case_dir.name, "v1-corpus",
                               CORPUS_REF.get(case_dir.name, "GRAMMAR §13"), PVZ_EDITOR,
-                              f"compiler/testdata/corpus/{case_dir.name}/Assets"))
-    fx = REPO / "compiler/testdata/fixtures"
+                              f"compiler/testdata/corpus_v1/frontend-lexer-parser/corpus/{case_dir.name}/Assets"))
+    fx = REPO / "compiler/testdata/corpus_v1/frontend-lexer-parser/fixtures"
     for name in sorted(INVALID_REF):
         seeds.append(seed("v1invalid_" + name, "v1-invalid", INVALID_REF[name], PVZ_EDITOR,
-                          f"compiler/testdata/fixtures/{name}/Assets"))
+                          f"compiler/testdata/corpus_v1/frontend-lexer-parser/fixtures/{name}/Assets"))
     seeds.append(seed("v1mini", "v1-fixture", "GRAMMAR §3/§5 (mini end-to-end)", PVZ_EDITOR,
-                      "compiler/testdata/fixtures/mini/Assets"))
+                      "compiler/testdata/corpus_v1/frontend-lexer-parser/fixtures/mini/Assets"))
     seeds.append(seed("v1symbols", "v1-fixture", "GRAMMAR §4 (symbols)", PVZ_EDITOR,
-                      "compiler/testdata/fixtures/symbols/Assets"))
+                      "compiler/testdata/corpus_v1/frontend-lexer-parser/fixtures/symbols/Assets"))
     seeds.append(seed("v1enums", "v1-fixture", "GRAMMAR §4.4 (enums)", PVZ_EDITOR,
-                      "compiler/testdata/fixtures/enums/Assets"))
+                      "compiler/testdata/corpus_v1/frontend-lexer-parser/fixtures/enums/Assets"))
     seeds.append(seed("v1carrier_accept", "v1-carrier", "GRAMMAR §9.2 (carrier accept)", CARRIER_EDITOR,
-                      "compiler/testdata/fixtures/carrier-identity/accept/Assets"))
+                      "compiler/testdata/corpus_v1/frontend-lexer-parser/fixtures/carrier-identity/accept/Assets"))
     for f in sorted((fx / "carrier-identity/reject/Assets").glob("*.fcg")):
         seeds.append(seed("v1carrier_" + f.stem, "v1-carrier",
                           CARRIER_REF.get(f.stem, "GRAMMAR §8/§9"), CARRIER_EDITOR,
-                          "compiler/testdata/fixtures/carrier-identity/reject/Assets",
+                          "compiler/testdata/corpus_v1/frontend-lexer-parser/fixtures/carrier-identity/reject/Assets",
                           files=[f.name, "Types.fcc"]))
     seen = {}
     for s in seeds:
@@ -205,7 +234,7 @@ def main():
     doc = {"schema": "craftland-seeds-v1", "generatedBy": "lab/stock-oracle/gen_seeds.py",
            "counts": {"total": len(seeds), "run": sum(1 for s in seeds if s["run"])},
            "seeds": seeds}
-    OUT.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    OUT.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
     print(f"seeds={len(seeds)} run={doc['counts']['run']} dup={len(seeds) - doc['counts']['run']}")
     for s in seeds:
         if not s["run"]:

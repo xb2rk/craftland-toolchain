@@ -148,6 +148,59 @@ func genericDeclarationName(m *wire.Msg) string {
 	}
 }
 
+// UnknownFields reports every decoded message field the wire
+// schemas do not claim, per bundle file (Phase 8R Inc10
+// schema gate): stock outputs are the schema truth, so a
+// non-empty result means wire/schema.go is missing a field
+// stock emits — schema drift to fix in wire, not a semantic
+// diff to log. Files are classified by manifest inventory
+// (graphs) and the .fccb suffix (assemblies); anything else
+// (the manifest itself) is skipped.
+func UnknownFields(files map[string][]byte) []string {
+	man := loadManifest(files)
+	var gaps []string
+	names := make([]string, 0, len(files))
+	for name := range files {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	var walk func(file string, m *wire.Msg)
+	walk = func(file string, m *wire.Msg) {
+		if m == nil {
+			return
+		}
+		for _, u := range m.U {
+			gaps = append(gaps, fmt.Sprintf("%s: %s unknown field %d wire %d (%d bytes)", file, m.Kind, u.Num, u.Wire, len(u.Data)))
+		}
+		for _, vals := range m.V {
+			for _, v := range vals {
+				if mv, ok := v.(wire.MessageValue); ok {
+					walk(file, mv.Msg)
+				}
+			}
+		}
+	}
+	for _, name := range names {
+		if name == manifestName {
+			continue
+		}
+		kind := wire.MsgGraph
+		if strings.HasSuffix(name, ".fccb") {
+			kind = wire.MsgAssembly
+		} else if man == nil || man.GraphID2Path[name] == "" {
+			continue
+		}
+		m := decodeBlob(files[name], kind)
+		if m == nil {
+			gaps = append(gaps, fmt.Sprintf("%s: undecodable %s blob", name, kind))
+			continue
+		}
+		walk(name, m)
+	}
+	sort.Strings(gaps)
+	return gaps
+}
+
 func decodeBlob(data []byte, kind wire.MessageKind) *wire.Msg {
 	var wrapped bool
 	for _, f := range wire.ParseFields(data) {

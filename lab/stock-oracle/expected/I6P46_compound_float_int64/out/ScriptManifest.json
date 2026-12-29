@@ -1,0 +1,11 @@
+{
+  "ScriptDepend": {},
+  "ModuleDepend": [
+    "StdLibrary"
+  ],
+  "ForceExportScripts": {},
+  "GraphID2Path": {
+    "g0": "C:/Users/HOANGT~1.NGO/AppData/Local/Temp/phase8-stock-oracle/cases/I6P46_compound_float_int64/Assets/Graph.fcg"
+  },
+  "ElementEnumValueIDs": {}
+}

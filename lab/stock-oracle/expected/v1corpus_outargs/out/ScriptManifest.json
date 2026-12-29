@@ -1,0 +1,17 @@
+{
+  "ScriptDepend": {},
+  "ModuleDepend": [
+    "StdLibrary",
+    "Convert",
+    "Player"
+  ],
+  "ForceExportScripts": {
+    "g0": [
+      "g0"
+    ]
+  },
+  "GraphID2Path": {
+    "g0": "C:/Users/HOANGT~1.NGO/AppData/Local/Temp/phase8-stock-oracle/cases/v1corpus_outargs/Assets/Probe.fcg"
+  },
+  "ElementEnumValueIDs": {}
+}

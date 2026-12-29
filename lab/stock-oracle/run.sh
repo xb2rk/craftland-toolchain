@@ -2,13 +2,29 @@
 # G1 stock expected-matrix generator (Phase 8, GRAMMAR-first).
 # Seeds: lab/stock-oracle/seeds.json (gen_seeds.py). Runs ONLY stock fccompile.exe
 # on isolated fixture workspaces; never compiles a full project.
-# Output: expected/matrix.jsonl + expected/pins.json (deterministic).
+# Output: expected/matrix.jsonl + expected/pins.json + per-case
+# expected/<case>/out artifacts (deterministic stable fields).
 set -euo pipefail
 export PYTHONIOENCODING=utf-8
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
-STOCK="${FC_1140_EXE:-$HOME/.vscode/extensions/craftlandstudio.ffugclanguage-1.12.0/library/release/fccompile.exe}"
+# Stock discovery (Phase 8R Inc10): env override first, then the
+# installed Studio release, then the VSCode ext library. The old
+# hardcode pointed at ext 1.12.0, which no longer exists; both
+# current candidates ship the same 1.14.1 binary (dac143c3...).
+STOCK="${FC_1140_EXE:-}"
+if [ -z "$STOCK" ]; then
+  for cand in \
+    "${LOCALAPPDATA:-}/Programs/Craftland Studio/resources/LocalData/Utilities/UGCLanguage/release/fccompile.exe" \
+    "$HOME/.vscode/extensions/craftlandstudio.ffugclanguage-1.12.1/library/release/fccompile.exe"; do
+    if [ -f "$cand" ]; then STOCK="$cand"; break; fi
+  done
+fi
+if [ -z "$STOCK" ] || [ ! -f "$STOCK" ]; then
+  echo "FATAL: stock fccompile.exe not found; set FC_1140_EXE" >&2
+  exit 1
+fi
 TOOLCHAIN_DIR="$(dirname "$STOCK")"
 EDITOR_PIN="${FC_EDITOR_ROOT:-${CRAFTLAND_PROJECTS_ROOT:?set CRAFTLAND_PROJECTS_ROOT}/PlantsVsZombiesFCC/Temp/UGCLanguage/editorGen}"
 WORK="${TMPDIR:-/tmp}/phase8-stock-oracle"
@@ -31,7 +47,7 @@ pins = {
     "editorGenSymbolSha256": sha(ed / "EditorGenSymbol.json"),
     "editorGenLibSha256": sha(ed / "EditorGenLib.fcc"),
 }
-pathlib.Path(out).write_text(json.dumps(pins, indent=2) + "\n", encoding="utf-8")
+pathlib.Path(out).write_text(json.dumps(pins, indent=2) + "\n", encoding="utf-8", newline="\n")
 print("pins:", pins["stockExeSha256"][:12])
 PY
 EXPECTED_STOCK_SHA="$(python -c "import json,sys;print(json.load(open(sys.argv[1]))['stockExeSha256'])" "$OUT/pins.json")"
@@ -80,6 +96,43 @@ while IFS=$'\t' read -r case source grammar editor_kind assets_dir files fixture
     > "$case_work/stdout.log" 2> "$case_work/stderr.log"
   code=$?
   set -e
+  # Materialize this case's stock output as a frozen artifact
+  # (Phase 8R Inc10: the schema probe gate decodes these).
+  # Blob file names encode the absolute work path and routinely
+  # exceed Windows' 260-char path limit once committed under
+  # expected/<case>/out/, so the frozen copies use short
+  # surrogate names (g0, a0.fccb, ...) with manifest keys
+  # remapped to match; file contents stay byte-identical.
+  rm -rf "$OUT/$case/out"
+  mkdir -p "$OUT/$case/out"
+  python - "$case_work/out" "$OUT/$case/out" <<'PY'
+import json, pathlib, shutil, sys
+src, dst = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
+dst.mkdir(parents=True, exist_ok=True)
+names = sorted(p.name for p in src.iterdir() if p.is_file() and p.name != "ScriptManifest.json")
+mapping = {}
+gi = ai = 0
+for n in names:
+    if n.endswith(".fccb"):
+        new = f"a{ai}.fccb"; ai += 1
+    else:
+        new = f"g{gi}"; gi += 1
+    mapping[n] = new
+    shutil.copy(src/n, dst/new)
+mp = src / "ScriptManifest.json"
+if mp.exists():
+    doc = json.loads(mp.read_text(encoding="utf-8"))
+    def remap(x):
+        if isinstance(x, dict):
+            return {mapping.get(k, k): remap(v) for k, v in x.items()}
+        if isinstance(x, list):
+            return [remap(v) for v in x]
+        if isinstance(x, str):
+            return mapping.get(x, x)
+        return x
+    doc = remap(doc)
+    (dst / "ScriptManifest.json").write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+PY
   python - "$case" "$source" "$grammar" "$editor_kind" "$fixture_sha" "$code" \
     "$case_work/stderr.log" "$case_work/out" "$EXPECTED_STOCK_SHA" "$case_work" >> "$OUT/matrix.jsonl" <<'PY'
 import hashlib, json, pathlib, re, sys

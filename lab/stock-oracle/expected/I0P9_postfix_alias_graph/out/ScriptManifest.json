@@ -1,0 +1,24 @@
+{
+  "ScriptDepend": {
+    "g1": {
+      "Scripts": [
+        "g0",
+        "g0",
+        "g0"
+      ],
+      "ComponentItems": null,
+      "PartialPropItems": {},
+      "EnumItems": null,
+      "EventItems": null
+    }
+  },
+  "ModuleDepend": [
+    "StdLibrary"
+  ],
+  "ForceExportScripts": {},
+  "GraphID2Path": {
+    "g0": "C:/Users/HOANGT~1.NGO/AppData/Local/Temp/phase8-stock-oracle/cases/I0P9_postfix_alias_graph/Assets/Lib.fcg",
+    "g1": "C:/Users/HOANGT~1.NGO/AppData/Local/Temp/phase8-stock-oracle/cases/I0P9_postfix_alias_graph/Assets/Main.fcg"
+  },
+  "ElementEnumValueIDs": {}
+}

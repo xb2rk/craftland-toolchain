@@ -15,10 +15,15 @@ import sys
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 _HOME = pathlib.Path.home()
-EXE = pathlib.Path(os.environ.get(
-    "FC_1140_EXE",
-    _HOME / ".vscode" / "extensions" / "craftlandstudio.ffugclanguage-1.12.0"
-    / "library" / "release" / "fccompile.exe"))
+_LOCAL = pathlib.Path(os.environ.get("LOCALAPPDATA", str(_HOME / "AppData" / "Local")))
+_EXE_CANDIDATES = [
+    _LOCAL / "Programs" / "Craftland Studio" / "resources" / "LocalData"
+    / "Utilities" / "UGCLanguage" / "release" / "fccompile.exe",
+    _HOME / ".vscode" / "extensions" / "craftlandstudio.ffugclanguage-1.12.1"
+    / "library" / "release" / "fccompile.exe",
+]
+EXE = pathlib.Path(os.environ["FC_1140_EXE"]) if os.environ.get("FC_1140_EXE") else next(
+    (p for p in _EXE_CANDIDATES if p.exists()), _EXE_CANDIDATES[0])
 TOOLCHAIN = EXE.parent
 EDITOR = pathlib.Path(os.environ.get(
     "FC_EDITOR_ROOT",
@@ -256,7 +261,7 @@ def main() -> int:
         "warnings": warnings,
     }
     text = json.dumps(catalog, indent=2, ensure_ascii=False) + "\n"
-    OUT.write_text(text, encoding="utf-8")
+    OUT.write_text(text, encoding="utf-8", newline="\n")
     missing = [c["code"] for c in codes if c["code"] not in TRIGGER and not c["code"].startswith("Error_Error")]
     print(f"codes={len(codes)} warnings={len(warnings)} unclassified={missing}")
     print(f"wrote {OUT} sha256={hashlib.sha256(text.encode()).hexdigest()}")
