@@ -322,21 +322,28 @@ func (c *checker) gatherMemberCallees(m *ast.MemberExpr) ([]Candidate, bool) {
 					}
 				}
 			}
-			if im.Module.Origin == OriginBuiltin {
-				var cands []Candidate
-				for _, e := range c.reg.Entries(KindFunc, m.Name) {
-					if moduleOf(e.Symbol.ID) != im.Module {
-						continue
-					}
-					if cand, ok2 := c.reg.CandidateFromDecl(e.Symbol.ID); ok2 {
-						cand.Builtin = true
-						cands = append(cands, cand)
-					}
+		}
+		// Stock-library qualified calls (e.g. ListLib.New where
+		// ListLib aliases List.fcc): alias resolution has one
+		// owner, Registry.QualifiedImport (V1 qualifiedImport,
+		// incl. part imports). The resolved builtin-tier
+		// module — never the alias spelling — decides candidacy.
+		if qmod := c.reg.QualifiedImport(c.mod, id.Name, m.Name); qmod.Origin == OriginBuiltin {
+			var cands []Candidate
+			for _, e := range c.reg.Entries(KindFunc, m.Name) {
+				if moduleOf(e.Symbol.ID) != qmod {
+					continue
 				}
-				c.record(id, Resolved{})
-				c.recordCalleeMember(m, cands)
-				return cands, false
+				if cand, ok2 := c.reg.CandidateFromDecl(e.Symbol.ID); ok2 {
+					cand.Builtin = true
+					cands = append(cands, cand)
+				}
 			}
+			c.record(id, Resolved{})
+			c.recordCalleeMember(m, cands)
+			return cands, false
+		}
+		if _, isAlias := c.importAliasOf(id.Name); isAlias {
 			c.record(id, Resolved{})
 			return nil, false
 		}

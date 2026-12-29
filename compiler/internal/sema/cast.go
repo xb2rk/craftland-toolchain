@@ -60,7 +60,8 @@ func (k ValueFormKind) String() string {
 // the operand's type. Only the fields for Kind are meaningful
 // (LiteralText for FormLiteral; Enum* for FormEnumValue;
 // CtorTarget/HasCtor for a FormRuntime operand that is a fresh
-// builtin collection-constructor call, V1 value.Call.Target) —
+// stock-library collection-constructor call (List.fcc/Map.fcc
+// New, any alias spelling; V1 value.Call.Target) —
 // unlike V3's Ref god-struct this is a small input descriptor
 // constructed by sema itself, never a stored node payload.
 type ValueForm struct {

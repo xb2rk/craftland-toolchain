@@ -103,9 +103,10 @@ func (r *Registry) IndexWriteOK(base TypeHandle, key, value CastValue) bool {
 		r.CompatibleValue(elem, value, AssignCompat(false))
 }
 
-// ConstructorFits reports whether target is the builtin New
-// constructor supplying an untyped container for typ's family
-// (V1 collectionConstructorFits).
+// ConstructorFits reports whether target is the stock-library
+// New constructor (declared in List.fcc/Map.fcc, which live in
+// the builtin tier) supplying an untyped container for typ's
+// family (V1 collectionConstructorFits).
 func (r *Registry) ConstructorFits(typ TypeHandle, target SymbolID) bool {
 	fam, _, _, ok := r.Decompose(typ)
 	if !ok || target.Origin != OriginBuiltin || target.Kind != KindFunc || target.Name != "New" {
@@ -115,8 +116,9 @@ func (r *Registry) ConstructorFits(typ TypeHandle, target SymbolID) bool {
 	return ok && target.Module == spec.Library
 }
 
-// valueConstructorFits reports whether arg is a fresh builtin
-// New() call whose untyped container fits want (V1
+// valueConstructorFits reports whether arg is a fresh
+// stock-library New() call (any import-alias spelling) whose
+// untyped container fits want (V1
 // assignmentCompatibleAtMode's collectionConstructorFits arm).
 func (r *Registry) valueConstructorFits(want TypeHandle, arg CastValue) bool {
 	if !arg.Form.HasCtor {

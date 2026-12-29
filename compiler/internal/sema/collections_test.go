@@ -217,6 +217,96 @@ func TestIndexedCompoundAndCapture(t *testing.T) {
 	}
 }
 
+// TestCheckerStockLibraryConstructorAlias pins the stock
+// List.fcc/Map.fcc New() constructor rule under arbitrary
+// import alias spellings (V1 collectionConstructorFits is
+// identity-based on the resolved library file, never on the
+// alias text): ListLib.New fits List<int>, MapLib.New fits
+// Map<string,int>. A project-tier lookalike List.fcc New must
+// not fit, and bare List.New without any import must not bind
+// (V1 qualifiedImport is alias-only).
+func TestCheckerStockLibraryConstructorAlias(t *testing.T) {
+	builtinList := `
+func New(length int, capacity int) List<object>
+`
+	builtinMap := `
+func New() Map<object, object>
+`
+	parse := func(path, src string, id int) *ast.File {
+		bag := &contract.Bag{}
+		f := parser.ParseFile(source.File{ID: contract.FileID(id), Path: path, Bytes: []byte(src)}, bag)
+		if f == nil || bag.HasErrors() {
+			t.Fatalf("parse %s: %v", path, bag.Items())
+		}
+		return f
+	}
+	bl := parse("List.fcc", builtinList, 1)
+	bm := parse("Map.fcc", builtinMap, 2)
+
+	graph := parse("Assets/G.fcg", `
+import "List.fcc" as ListLib
+import "Map.fcc" as MapLib
+
+static graph G {
+  func MakeList() List<int> {
+    var a List<int> = ListLib.New(0, 1)
+    return a
+  }
+  func MakeMap() Map<string, int> {
+    var m Map<string, int> = MapLib.New()
+    return m
+  }
+}
+`, 3)
+	reg := sema.Build([]*ast.File{graph}, []*ast.File{bl, bm}, nil, nil)
+	res := sema.CheckProgram(reg, []*ast.File{graph}, sema.PlatformGate{})
+	if res.Diags.HasErrors() {
+		t.Fatalf("alias-spelled stock New() must fit typed targets; diags=%v", res.Diags.Items())
+	}
+
+	// Bare List.New with no import of List.fcc: V1 qualified
+	// import is alias-only, so the call must not bind.
+	bare := parse("Assets/B.fcg", `
+static graph B {
+  func Make() List<int> {
+    var a List<int> = List.New(0, 1)
+    return a
+  }
+}
+`, 4)
+	regBare := sema.Build([]*ast.File{bare}, []*ast.File{bl}, nil, nil)
+	resBare := sema.CheckProgram(regBare, []*ast.File{bare}, sema.PlatformGate{})
+	foundBind := false
+	for _, d := range resBare.Diags.Items() {
+		if strings.Contains(d.Message, "does not bind") {
+			foundBind = true
+		}
+	}
+	if !foundBind {
+		t.Fatalf("bare List.New without import must not bind (V1 parity); diags=%v", resBare.Diags.Items())
+	}
+
+	// Project-tier impostor: a project List.fcc New must not
+	// satisfy the constructor rule for List<int>.
+	impostorLib := parse("List.fcc", builtinList, 5)
+	imp := parse("Assets/I.fcg", `
+import "List.fcc" as List
+
+static graph I {
+  func Make() List<int> {
+    var a List<int> = List.New(0, 1)
+    return a
+  }
+}
+`, 6)
+	// Impostor lib as project tier, no builtin List.fcc.
+	regImp := sema.Build([]*ast.File{imp, impostorLib}, nil, nil, nil)
+	resImp := sema.CheckProgram(regImp, []*ast.File{imp}, sema.PlatformGate{})
+	if !resImp.Diags.HasErrors() {
+		t.Fatalf("project-tier List.New impostor must not fit List<int> (constructor rule is stock-tier only)")
+	}
+}
+
 // TestCheckerIndexedCompoundAtCheckerSite pins the checker
 // wiring: IndexedCompoundOK takes the base collection type,
 // not the index-read element type.
