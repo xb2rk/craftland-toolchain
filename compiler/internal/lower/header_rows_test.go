@@ -13,13 +13,13 @@ func TestHeaderRowsProvenanceAndCoverage(t *testing.T) {
 	seen := map[ir.HeaderKind]bool{}
 	ruleIDs := map[string]bool{}
 	for _, r := range headerRows {
-		if seen[r.Kind] {
-			t.Errorf("headerRows duplicate kind %d", r.Kind)
+		if seen[r.Key] {
+			t.Errorf("headerRows duplicate kind %d", r.Key)
 		}
-		seen[r.Kind] = true
+		seen[r.Key] = true
 		rule := r.Row.Rule
 		if rule.ID == "" || rule.Why == "" || rule.Source == "" {
-			t.Errorf("headerRows kind %d: empty Rule %+v", r.Kind, rule)
+			t.Errorf("headerRows kind %d: empty Rule %+v", r.Key, rule)
 		}
 		if ruleIDs[rule.ID] {
 			t.Errorf("headerRows duplicate rule ID %q", rule.ID)

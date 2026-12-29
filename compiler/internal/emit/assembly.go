@@ -71,18 +71,12 @@ type assemblyAccum struct {
 	events   []*wire.Msg
 }
 
-// assemblyHeaderRow couples one ir.HeaderKind with its
-// ordered rule row (see lower.headerRow for the shape).
-type assemblyHeaderRow struct {
-	Kind ir.HeaderKind
-	Row  contract.Row[assemblyCtx, bool]
-}
-
-// assemblyHeaderRows is emit's decl-kind handler table.
-// Rows match disjoint kinds, so order is provenance, not
-// priority.
-var assemblyHeaderRows = []assemblyHeaderRow{
-	{Kind: ir.HeaderEnum, Row: contract.Row[assemblyCtx, bool]{
+// assemblyHeaderRows is emit's decl-kind handler table,
+// keyed by ir.HeaderKind (Phase 8R Inc9 via
+// contract.KeyedTable). Rows match disjoint kinds, so order
+// is provenance, not priority.
+var assemblyHeaderRows = []contract.KeyedRow[ir.HeaderKind, assemblyCtx, bool]{
+	{Key: ir.HeaderEnum, Row: contract.Row[assemblyCtx, bool]{
 		Rule: contract.Rule{ID: "asm-enum", Why: "enum decl emits enum data + declare-1 type entry", Source: "V1 assembly switch HeaderEnum; V1 emit/assembly.go"},
 		Try: func(ctx assemblyCtx) (bool, bool) {
 			if ctx.h.Kind != ir.HeaderEnum {
@@ -94,7 +88,7 @@ var assemblyHeaderRows = []assemblyHeaderRow{
 			}
 			return true, true
 		}}},
-	{Kind: ir.HeaderDefine, Row: contract.Row[assemblyCtx, bool]{
+	{Key: ir.HeaderDefine, Row: contract.Row[assemblyCtx, bool]{
 		Rule: contract.Rule{ID: "asm-define", Why: "define decl emits declare-1 type entry over its domain", Source: "V1 assembly switch HeaderDefine; V1 emit/assembly.go"},
 		Try: func(ctx assemblyCtx) (bool, bool) {
 			if ctx.h.Kind != ir.HeaderDefine {
@@ -105,7 +99,7 @@ var assemblyHeaderRows = []assemblyHeaderRow{
 			}
 			return true, true
 		}}},
-	{Kind: ir.HeaderAlias, Row: contract.Row[assemblyCtx, bool]{
+	{Key: ir.HeaderAlias, Row: contract.Row[assemblyCtx, bool]{
 		Rule: contract.Rule{ID: "asm-alias", Why: "alias decl emits the recursive alias entry tree", Source: "V1 assembly switch HeaderAlias; V1 emit/aliases.go"},
 		Try: func(ctx assemblyCtx) (bool, bool) {
 			if ctx.h.Kind != ir.HeaderAlias {
@@ -116,7 +110,7 @@ var assemblyHeaderRows = []assemblyHeaderRow{
 			}
 			return true, true
 		}}},
-	{Kind: ir.HeaderTuple, Row: contract.Row[assemblyCtx, bool]{
+	{Key: ir.HeaderTuple, Row: contract.Row[assemblyCtx, bool]{
 		Rule: contract.Rule{ID: "asm-tuple", Why: "tuple decl emits declare-64 entry + props + comp layout, gated on the tuple-assembly contract", Source: "V1 assembly switch HeaderTuple; V1 emit/assembly.go"},
 		Try: func(ctx assemblyCtx) (bool, bool) {
 			if ctx.h.Kind != ir.HeaderTuple {
@@ -133,7 +127,7 @@ var assemblyHeaderRows = []assemblyHeaderRow{
 			}
 			return true, true
 		}}},
-	{Kind: ir.HeaderComponent, Row: contract.Row[assemblyCtx, bool]{
+	{Key: ir.HeaderComponent, Row: contract.Row[assemblyCtx, bool]{
 		Rule: contract.Rule{ID: "asm-component", Why: "component decl emits declare-2 entry over builtin+bases + props + comp layout", Source: "V1 assembly switch HeaderComponent; V1 emit/assembly.go"},
 		Try: func(ctx assemblyCtx) (bool, bool) {
 			if ctx.h.Kind != ir.HeaderComponent {
@@ -148,7 +142,7 @@ var assemblyHeaderRows = []assemblyHeaderRow{
 			}
 			return true, true
 		}}},
-	{Kind: ir.HeaderEvent, Row: contract.Row[assemblyCtx, bool]{
+	{Key: ir.HeaderEvent, Row: contract.Row[assemblyCtx, bool]{
 		Rule: contract.Rule{ID: "asm-event", Why: "event decl emits custom-event entry with typed+named args", Source: "V1 assembly switch HeaderEvent; V1 emit/assembly.go"},
 		Try: func(ctx assemblyCtx) (bool, bool) {
 			if ctx.h.Kind != ir.HeaderEvent {
@@ -159,62 +153,52 @@ var assemblyHeaderRows = []assemblyHeaderRow{
 			}
 			return true, true
 		}}},
-	{Kind: ir.HeaderFuncPoint, Row: contract.Row[assemblyCtx, bool]{
+	{Key: ir.HeaderFuncPoint, Row: contract.Row[assemblyCtx, bool]{
 		Rule: contract.Rule{ID: "asm-funcpoint-none", Why: "funcpoint decls carry no assembly declaration in stock blobs", Source: "V1 assembly switch has no case"},
 		Try: func(ctx assemblyCtx) (bool, bool) {
 			return ctx.h.Kind == ir.HeaderFuncPoint, ctx.h.Kind == ir.HeaderFuncPoint
 		}}},
-	{Kind: ir.HeaderFunc, Row: contract.Row[assemblyCtx, bool]{
+	{Key: ir.HeaderFunc, Row: contract.Row[assemblyCtx, bool]{
 		Rule: contract.Rule{ID: "asm-func-none", Why: "func header decls carry no assembly declaration in stock blobs", Source: "V1 assembly switch has no case"},
 		Try: func(ctx assemblyCtx) (bool, bool) {
 			return ctx.h.Kind == ir.HeaderFunc, ctx.h.Kind == ir.HeaderFunc
 		}}},
-	{Kind: ir.HeaderDeclareGraph, Row: contract.Row[assemblyCtx, bool]{
+	{Key: ir.HeaderDeclareGraph, Row: contract.Row[assemblyCtx, bool]{
 		Rule: contract.Rule{ID: "asm-declaregraph-none", Why: "declare-graph decls carry no assembly declaration in stock blobs", Source: "V1 assembly switch has no case"},
 		Try: func(ctx assemblyCtx) (bool, bool) {
 			return ctx.h.Kind == ir.HeaderDeclareGraph, ctx.h.Kind == ir.HeaderDeclareGraph
 		}}},
 }
 
-var assemblyRunRows = func() []contract.Row[assemblyCtx, bool] {
-	out := make([]contract.Row[assemblyCtx, bool], 0, len(assemblyHeaderRows))
-	for _, r := range assemblyHeaderRows {
-		out = append(out, r.Row)
-	}
-	return out
-}()
+// assemblyHeaderTable is the keyed form of assemblyHeaderRows.
+var assemblyHeaderTable = contract.NewKeyedTable(assemblyHeaderRows)
 
 // AssemblyHeaderKinds lists the ir.HeaderKind values
 // emit-assembly's handler table handles, in table order.
 // Archguard proves this equal to ir.AllHeaderKinds (Phase 8R
-// Inc3 exhaustiveness).
+// Inc3/Inc9 exhaustiveness).
 func AssemblyHeaderKinds() []ir.HeaderKind {
-	out := make([]ir.HeaderKind, 0, len(assemblyHeaderRows))
-	for _, r := range assemblyHeaderRows {
-		out = append(out, r.Kind)
-	}
-	return out
+	return assemblyHeaderTable.Keys()
 }
 
 func (b *builder) emitAssemblyFile(f *ir.File) *wire.Msg {
 	b.curPath = f.Path
 	b.assemblyTypes = nil
-	if ids, ok := b.deps.Generics[f.Path]; ok {
-		// Session pre-registered this file's generic
-		// declarations (PreRegisterGenerics); encode only
-		// materializes them, never registers (Inc3).
+	if b.tupleAssemblyOn() {
+		// Generic declarations are collected from this
+		// file's own header type positions and materialized
+		// here (Phase 8R Inc9: the Inc3 session pre-pass is
+		// internal to emit now).
 		b.assemblyTypes = map[uint64]*wire.Msg{}
-		for _, id := range ids {
+		for _, id := range b.collectHeaderGenerics(f) {
 			if m, ok2 := b.genericDeclFor(id); ok2 {
 				b.assemblyTypes[id] = m
 			}
 		}
-	} else if b.tupleAssemblyOn() {
-		b.assemblyTypes = map[uint64]*wire.Msg{}
 	}
 	acc := &assemblyAccum{}
 	for _, h := range f.Headers {
-		if _, _, handled := contract.RunOrdered(assemblyCtx{b: b, f: f, h: h, acc: acc}, assemblyRunRows); !handled {
+		if _, _, handled := assemblyHeaderTable.Run(h.Kind, assemblyCtx{b: b, f: f, h: h, acc: acc}); !handled {
 			b.unsupported(h.Span, "header kind %v assembly unsupported", h.Kind)
 		}
 	}
@@ -555,127 +539,75 @@ func (b *builder) genericDeclFor(id uint64) (*wire.Msg, bool) {
 	return assemblyGenericMsg(id, family, dt.Parts), true
 }
 
-// genericCollectCtx is the per-header input of the pre-pass
-// collect table: Collect reports each derived generic ID the
-// header's property/event types reference, in encounter order.
-type genericCollectCtx struct {
-	b       *builder
-	h       ir.HeaderDecl
-	collect func(id uint64)
-}
-
-// genericCollectRow couples one ir.HeaderKind with its
-// collect action for the generic pre-pass. Unlike the
-// assembly handler table this is a gather (every header is
-// visited), so rows are kind-keyed actions, not decisions.
-type genericCollectRow struct {
-	Kind    ir.HeaderKind
-	Collect func(*genericCollectCtx)
-}
-
-func collectFieldGenerics(ctx *genericCollectCtx, fields []ir.Field) {
-	for i := range fields {
-		if fields[i].Type == nil {
-			continue
-		}
-		if id, ok := ctx.b.assemblyTypeID(*fields[i].Type); ok {
-			ctx.collect(id)
-		}
-	}
-}
-
-// genericCollectRows walks the type positions whose
-// derived IDs need assembly declarations: tuple/component
+// collectHeaderGenerics computes the derived generic IDs one
+// header file's assembly must declare, in encounter order
+// recursing into derived part IDs (Phase 8R Inc9: internal to
+// emit; the Inc3 session pre-pass and its kind-keyed collect
+// table are gone). Entry points are exactly the type
+// positions the old collect table visited: tuple/component
 // field types and event param types, per header in file
-// order. All other kinds reference no property/event type
-// and collect nothing.
-var genericCollectRows = []genericCollectRow{
-	{Kind: ir.HeaderTuple, Collect: func(ctx *genericCollectCtx) {
-		collectFieldGenerics(ctx, ctx.h.Payload.(*ir.TupleHeaderPayload).Fields)
-	}},
-	{Kind: ir.HeaderComponent, Collect: func(ctx *genericCollectCtx) {
-		collectFieldGenerics(ctx, ctx.h.Payload.(*ir.ComponentHeaderPayload).Fields)
-	}},
-	{Kind: ir.HeaderEvent, Collect: func(ctx *genericCollectCtx) {
-		for _, prm := range ctx.h.Payload.(*ir.EventHeaderPayload).Params {
-			if id, ok := ctx.b.assemblyTypeID(prm.Type); ok {
-				ctx.collect(id)
-			}
+// order. Other kinds reference no property/event type.
+func (b *builder) collectHeaderGenerics(f *ir.File) []uint64 {
+	seen := map[uint64]bool{}
+	var order []uint64
+	var collect func(id uint64)
+	collect = func(id uint64) {
+		if id == 0 || seen[id] {
+			return
 		}
-	}},
-	{Kind: ir.HeaderEnum, Collect: func(*genericCollectCtx) {}},
-	{Kind: ir.HeaderDefine, Collect: func(*genericCollectCtx) {}},
-	{Kind: ir.HeaderFuncPoint, Collect: func(*genericCollectCtx) {}},
-	{Kind: ir.HeaderFunc, Collect: func(*genericCollectCtx) {}},
-	{Kind: ir.HeaderDeclareGraph, Collect: func(*genericCollectCtx) {}},
-	{Kind: ir.HeaderAlias, Collect: func(*genericCollectCtx) {}},
-}
-
-// PreRegisterGenerics computes, per header file, the derived
-// generic IDs its assembly must declare, in encounter order
-// recursing into derived part IDs. Session calls this
-// explicitly after lower and passes the result in
-// Deps.Generics; EmitAssemblies only materializes entries
-// via genericDeclFor. Without the tuple-assembly contract
-// the result is nil.
-func PreRegisterGenerics(files []*ir.File, deps Deps) map[string][]uint64 {
-	if deps.Editor == nil || !deps.Editor.Contract.TupleAssembly {
-		return nil
-	}
-	b := newBuilder(files, &deps)
-	out := map[string][]uint64{}
-	for _, f := range files {
-		if f == nil {
-			continue
-		}
-		seen := map[uint64]bool{}
-		var order []uint64
-		var collect func(id uint64)
-		collect = func(id uint64) {
-			if id == 0 || seen[id] {
-				return
-			}
-			if id == dialect.AssemblyFamilyList || id == dialect.AssemblyFamilyMap {
-				seen[id] = true
-				order = append(order, id)
-				return
-			}
-			if b.deps.Alloc == nil {
-				return
-			}
-			dt, ok := b.deps.Alloc.DerivedByID(id)
-			if !ok || len(dt.Parts) == 0 {
-				return
-			}
-			family := uint64(0)
-			switch dt.Kind {
-			case "List":
-				family = dialect.AssemblyFamilyList
-			case "Map":
-				family = dialect.AssemblyFamilyMap
-			}
-			if family == 0 {
-				return
-			}
+		if id == dialect.AssemblyFamilyList || id == dialect.AssemblyFamilyMap {
 			seen[id] = true
 			order = append(order, id)
-			for _, part := range dt.Parts {
-				collect(part)
+			return
+		}
+		if b.deps.Alloc == nil {
+			return
+		}
+		dt, ok := b.deps.Alloc.DerivedByID(id)
+		if !ok || len(dt.Parts) == 0 {
+			return
+		}
+		family := uint64(0)
+		switch dt.Kind {
+		case "List":
+			family = dialect.AssemblyFamilyList
+		case "Map":
+			family = dialect.AssemblyFamilyMap
+		}
+		if family == 0 {
+			return
+		}
+		seen[id] = true
+		order = append(order, id)
+		for _, part := range dt.Parts {
+			collect(part)
+		}
+	}
+	collectFields := func(fields []ir.Field) {
+		for i := range fields {
+			if fields[i].Type == nil {
+				continue
+			}
+			if id, ok := b.assemblyTypeID(*fields[i].Type); ok {
+				collect(id)
 			}
 		}
-		for _, h := range f.Headers {
-			for _, row := range genericCollectRows {
-				if row.Kind == h.Kind {
-					row.Collect(&genericCollectCtx{b: b, h: h, collect: collect})
-					break
+	}
+	for _, h := range f.Headers {
+		switch pl := h.Payload.(type) {
+		case *ir.TupleHeaderPayload:
+			collectFields(pl.Fields)
+		case *ir.ComponentHeaderPayload:
+			collectFields(pl.Fields)
+		case *ir.EventHeaderPayload:
+			for _, prm := range pl.Params {
+				if id, ok := b.assemblyTypeID(prm.Type); ok {
+					collect(id)
 				}
 			}
 		}
-		if len(order) > 0 {
-			out[f.Path] = order
-		}
 	}
-	return out
+	return order
 }
 
 func assemblyGenericMsg(id, family uint64, parts []uint64) *wire.Msg {

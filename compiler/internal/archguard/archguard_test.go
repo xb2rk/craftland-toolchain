@@ -223,6 +223,8 @@ var fieldRatchet = map[string]int{
 	"contract.Bag":        2,
 	"contract.Rule":       3,
 	"contract.Row":        2,
+	"contract.KeyedRow":   2, // Key + Row (8R Inc9)
+	"contract.KeyedTable": 2, // rows + order (8R Inc9)
 	"dialect.Carrier":     17,
 	// literal-once (8R Inc4): the typed literal value and its
 	// decimal parts are dialect vocabulary shared by
@@ -471,31 +473,27 @@ var fieldRatchet = map[string]int{
 	"dialect.opcodeRow":         5,
 	"emit.EmittedAssembly":      2,
 	"emit.EmittedGraph":         2,
-	"emit.Deps":                 7, // +Generics session pre-pass (8R Inc3)
+	"emit.Deps":                 6, // Generics pre-pass internalised (8R Inc9a)
 	"emit.assemblyCtx":          4, // decl-kind handler ctx (8R Inc3)
 	"emit.assemblyAccum":        5, // per-file assembly sections (8R Inc3)
-	"emit.assemblyHeaderRow":    2, // Kind + contract.Row (8R Inc3)
-	"emit.genericCollectCtx":    3, // generic pre-pass collect ctx (8R Inc3)
-	"emit.genericCollectRow":    2, // Kind + Collect (8R Inc3)
-	"lower.headerCtx":           3, // header handler ctx (8R Inc3)
-	"lower.headerRow":           2, // Kind + contract.Row (8R Inc3)
-	"sema.headerCheckCtx":       2, // header-check ctx (8R Inc3)
-	"sema.headerCheckRow":       2, // Name + contract.Row (8R Inc3)
+	// (8R Inc9: headerRow/assemblyHeaderRow/headerCheckRow/
+	// genericCollectCtx/genericCollectRow deleted — keyed
+	// tables on contract.KeyedRow replace all four wrappers.)
+	"lower.headerCtx":     3, // header handler ctx (8R Inc3)
+	"sema.headerCheckCtx": 2, // header-check ctx (8R Inc3)
 	// carrier behavior (8R Inc5): table keys/ctx at landing size;
 	// facts stay on dialect.Carrier (cap 17 unchanged).
 	"emit.encodeKey":  2,
 	"emit.castLitKey": 2,
 	"sema.litCastCtx": 3,
-	// operator matrices (8R Inc6): operand classes, row ctxs,
-	// and the emit assign/token/unary row shapes at landing size.
-	"sema.opndClass":        5,
-	"sema.binOpCtx":         8,
-	"sema.unOpCtx":          3,
-	"sema.arithRankRow":     2,
-	"emit.assignBaseRow":    2,
-	"emit.assignTokenRow":   2,
-	"emit.vectorOpTokenRow": 2,
-	"emit.unaryOpRow":       2,
+	// operator matrices (8R Inc6): operand classes and row
+	// ctxs at landing size. (8R Inc9: emit assignBaseRow/
+	// assignTokenRow/vectorOpTokenRow/unaryOpRow deleted —
+	// arrays indexed by the dense dialect enums replace them.)
+	"sema.opndClass":    5,
+	"sema.binOpCtx":     8,
+	"sema.unOpCtx":      3,
+	"sema.arithRankRow": 2,
 	// assembly (Phase 5): facts/index/manifest/bundle structs at
 	// landing size. GraphFacts mirrors V1 alloc.Facts field-for-
 	// field; Index is the immutable dependency tables; raising a
@@ -859,14 +857,11 @@ func TestHeaderKindExhaustiveness(t *testing.T) {
 	}
 	check("lower", lower.HeaderKinds())
 	check("emit-assembly", emit.AssemblyHeaderKinds())
-	// sema keys rows by ast decl type (it cannot import ir —
-	// ir imports sema for the Ref slot), so the cross-check is
-	// by count plus the exact name list its own white-box test
-	// pins: the 9 header kinds plus Graph.
-	semaKinds := sema.HeaderDeclKinds()
-	if len(semaKinds) != len(all)+1 {
-		t.Errorf("sema: %d header kinds %v, want %d (ir kinds + GraphDecl)", len(semaKinds), semaKinds, len(all)+1)
-	}
+	// sema keys by dialect.HeaderKind via ast.DeclKindOf since
+	// Inc9 (the enum lives in dialect, which sema already
+	// imports): same set-equality as the other stages. The
+	// GraphDecl fallback row has no kind and stays out.
+	check("sema", sema.HeaderDeclKinds())
 }
 
 // TestCorePurity enforces forbiddenCoreImports for every package

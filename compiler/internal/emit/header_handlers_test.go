@@ -36,54 +36,19 @@ func TestAssemblyHeaderKindsCoverAllIRKinds(t *testing.T) {
 	}
 }
 
-func withGenerics(deps emit.Deps, gens map[string][]uint64) emit.Deps {
-	deps.Generics = gens
-	return deps
-}
-
-func keysOf(m map[string][]uint64) []string {
-	out := make([]string, 0, len(m))
-	for k := range m {
-		out = append(out, k)
-	}
-	return out
-}
-
-// TestPreRegisterGenericsMatchesEncode pins the generic
-// pre-pass: the derived generic IDs session pre-registers for
-// Types.fcc are exactly the IDs the encoded assembly
-// declares — the interned List<int> behind View.Scores and
-// the erased List family entry behind View.Bag.
-func TestPreRegisterGenericsMatchesEncode(t *testing.T) {
+// TestGenericsCollectedAtEncode pins the internal generic
+// collect (Phase 8R Inc9): EmitAssemblies itself declares
+// the derived generics Types.fcc references — the interned
+// List<int> behind View.Scores and the erased List family
+// entry behind View.Bag — with no session pre-pass.
+func TestGenericsCollectedAtEncode(t *testing.T) {
 	p := runAsmPipeline(t, nil)
 	ed := &toolchain.EditorSnapshot{Contract: toolchain.DefaultEditorContract()}
 	deps := emit.Deps{
 		Alloc: p.al, Reg: p.reg, Mirror: asmMirror(), Editor: ed,
 		GraphID: assembly.GraphIDFunc(ed), DisplayPath: assembly.DisplayPathFunc(),
 	}
-	gens := emit.PreRegisterGenerics(p.files, deps)
-	var ids []uint64
-	for path, list := range gens {
-		if strings.HasSuffix(path, "Types.fcc") {
-			ids = list
-		}
-	}
-	if len(ids) == 0 {
-		t.Fatalf("no pre-registered generics for Types.fcc (paths=%v)", keysOf(gens))
-	}
-	seen := map[uint64]bool{}
-	for _, id := range ids {
-		if seen[id] {
-			t.Errorf("generic ID %d pre-registered twice", id)
-		}
-		seen[id] = true
-	}
-	if !seen[dialect.AssemblyFamilyList] {
-		t.Errorf("erased List family %d missing from pre-pass %v", dialect.AssemblyFamilyList, ids)
-	}
-	// The Scores prop type emitted today must be pre-registered:
-	// derive it from the pipeline's own assembly output.
-	out, bag := emit.EmitAssemblies(p.files, withGenerics(deps, gens))
+	out, bag := emit.EmitAssemblies(p.files, deps)
 	if bag.HasErrors() {
 		t.Fatalf("assembly diags: %v", bag.Items())
 	}
@@ -99,31 +64,46 @@ func TestPreRegisterGenericsMatchesEncode(t *testing.T) {
 		if st == 0 || st == 1 {
 			t.Fatalf("Scores type = %d, want interned List<int> ID", st)
 		}
-		if !seen[st] {
-			t.Errorf("Scores derived ID %d not in pre-pass %v", st, ids)
-		}
-		// And the declaration entry must exist in the tree.
-		found := false
+		// The declaration entries (Scores derived ID and the
+		// erased List family) must exist in the tree, once each.
+		counts := map[uint64]int{}
 		for _, m := range tree.GetMessages(wire.TypeTree_TypeMap) {
 			if d, _ := m.GetVar(wire.UgcType_Declare); d != dialect.AssemblyGenericDeclare {
 				continue
 			}
-			if id, _ := m.GetVar(wire.UgcType_ID); id == st {
-				found = true
-			}
+			id, _ := m.GetVar(wire.UgcType_ID)
+			counts[id]++
 		}
-		if !found {
-			t.Errorf("generic declaration for derived ID %d missing from assembly", st)
+		if counts[st] != 1 {
+			t.Errorf("generic declaration for Scores derived ID %d appears %d times, want 1", st, counts[st])
+		}
+		if counts[dialect.AssemblyFamilyList] != 1 {
+			t.Errorf("erased List family %d declarations = %d, want 1", dialect.AssemblyFamilyList, counts[dialect.AssemblyFamilyList])
 		}
 	}
 	if !foundAsm {
 		t.Fatal("no Types.fcc assembly emitted")
 	}
-	// Gate: without the tuple-assembly contract the pre-pass
-	// returns no registrations at all.
+	// Gate: without the tuple-assembly contract no generic
+	// declarations are emitted at all.
 	off := deps
 	off.Editor = &toolchain.EditorSnapshot{}
-	if got := emit.PreRegisterGenerics(p.files, off); len(got) != 0 {
-		t.Errorf("pre-pass with TupleAssembly off = %v, want empty", got)
+	outOff, bagOff := emit.EmitAssemblies(p.files, off)
+	if bagOff.HasErrors() {
+		t.Fatalf("gate-off assembly diags: %v", bagOff.Items())
+	}
+	for _, a := range outOff {
+		if !strings.HasSuffix(a.Path, "Types.fcc") {
+			continue
+		}
+		tree := a.Msg.GetMessage(wire.Assembly_CustomTypeMap)
+		if tree == nil {
+			continue
+		}
+		for _, m := range tree.GetMessages(wire.TypeTree_TypeMap) {
+			if d, _ := m.GetVar(wire.UgcType_Declare); d == dialect.AssemblyGenericDeclare {
+				t.Errorf("generic declaration emitted with TupleAssembly off: %+v", m)
+			}
+		}
 	}
 }

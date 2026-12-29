@@ -165,7 +165,7 @@ func (b *builder) emitVectorAxisAssign(fc *fnCtx, span contract.Span, target *ir
 			gm.Set(wire.FuncCaller_ReturnType, wire.VarintValue(fid))
 		}
 		current := funcVal(gm)
-		baseOp, _ := assignBaseBinaryOp(op)
+		baseOp, _ := op.Binary()
 		rhs = b.emitBinaryValues(fc, span, p.NameSpan, baseOp, current, rhs, floatT, value.Type, floatT)
 	}
 	return one(callerMsg(b.posString(span), "Invoke "+setter, id, []*wire.Msg{base, rhs}, nil))
@@ -393,7 +393,7 @@ func (b *builder) emitIndexCompound(fc *fnCtx, span contract.Span, target *ir.Ex
 	}
 	current := funcVal(callerMsg(b.posString(readPos), "Invoke "+spec.Read, readID, []*wire.Msg{base, key}, nil))
 	rhs := b.emitValueExpr(fc, value)
-	baseOp, _ := assignBaseBinaryOp(op)
+	baseOp, _ := op.Binary()
 	newVal := b.emitBinaryValues(fc, span, target.Span, baseOp, current, rhs, elemType, value.Type, elemType)
 	write := statementCaller(b.posString(span), "Invoke "+spec.Write, writeID, []*wire.Msg{base, key, newVal}, nil)
 	return append(temps, write)

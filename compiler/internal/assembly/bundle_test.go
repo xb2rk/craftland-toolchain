@@ -181,7 +181,6 @@ func TestBundleEndToEndCase3(t *testing.T) {
 		Alloc: p.al, Reg: p.reg, Mirror: asmMirror(), Editor: ed,
 		GraphID: assembly.GraphIDFunc(ed), DisplayPath: assembly.DisplayPathFunc(),
 	}
-	deps.Generics = emit.PreRegisterGenerics(p.files, deps)
 	graphRes := emit.EmitGraphs(p.files, deps)
 	// Hermetic emit of the checker fixture carries known gaps
 	// (anon func in a non-static graph, the undeclared Pulse

@@ -30,115 +30,82 @@ type operatorRow struct {
 	bitwise  bool
 }
 
-var operatorTable = []operatorRow{
-	{ir.OpLt, dialect.OpCompare, 1, dialect.BuiltinBool, false},
-	{ir.OpLte, dialect.OpCompare, 2, dialect.BuiltinBool, false},
-	{ir.OpGte, dialect.OpCompare, 3, dialect.BuiltinBool, false},
-	{ir.OpGt, dialect.OpCompare, 4, dialect.BuiltinBool, false},
-	{ir.OpEq, dialect.OpCompare, 5, dialect.BuiltinBool, false},
-	{ir.OpNeq, dialect.OpCompare, 6, dialect.BuiltinBool, false},
-	{ir.OpAnd, dialect.OpCompare, 7, dialect.BuiltinBool, false},
-	{ir.OpOr, dialect.OpCompare, 8, dialect.BuiltinBool, false},
-	{ir.OpAdd, dialect.OpArithmetic, 1, dialect.BuiltinNumber, false},
-	{ir.OpSub, dialect.OpArithmetic, 2, dialect.BuiltinNumber, false},
-	{ir.OpMul, dialect.OpArithmetic, 3, dialect.BuiltinNumber, false},
-	{ir.OpDiv, dialect.OpArithmetic, 4, dialect.BuiltinNumber, false},
-	{ir.OpMod, dialect.OpArithmetic, 5, dialect.BuiltinNumber, false},
-	{ir.OpBitAnd, dialect.OpBitwiseCommon, 6, dialect.BuiltinInt, true},
-	{ir.OpBitOr, dialect.OpBitwiseCommon, 7, dialect.BuiltinInt, true},
-	{ir.OpBitXor, dialect.OpBitwiseCommon, 8, dialect.BuiltinInt, true},
-	{ir.OpShl, dialect.OpBitwiseCommon, 9, dialect.BuiltinInt, true},
-	{ir.OpShr, dialect.OpBitwiseCommon, 10, dialect.BuiltinInt, true},
+// operatorByOp is indexed by the dense dialect.BinaryOp
+// values (Phase 8R Inc9): O(1) lookup, zero row = no wire op.
+var operatorByOp = [int(dialect.OpShr) + 1]operatorRow{
+	ir.OpLt:     {op: ir.OpLt, opcode: dialect.OpCompare, selector: 1, ret: dialect.BuiltinBool},
+	ir.OpLte:    {op: ir.OpLte, opcode: dialect.OpCompare, selector: 2, ret: dialect.BuiltinBool},
+	ir.OpGte:    {op: ir.OpGte, opcode: dialect.OpCompare, selector: 3, ret: dialect.BuiltinBool},
+	ir.OpGt:     {op: ir.OpGt, opcode: dialect.OpCompare, selector: 4, ret: dialect.BuiltinBool},
+	ir.OpEq:     {op: ir.OpEq, opcode: dialect.OpCompare, selector: 5, ret: dialect.BuiltinBool},
+	ir.OpNeq:    {op: ir.OpNeq, opcode: dialect.OpCompare, selector: 6, ret: dialect.BuiltinBool},
+	ir.OpAnd:    {op: ir.OpAnd, opcode: dialect.OpCompare, selector: 7, ret: dialect.BuiltinBool},
+	ir.OpOr:     {op: ir.OpOr, opcode: dialect.OpCompare, selector: 8, ret: dialect.BuiltinBool},
+	ir.OpAdd:    {op: ir.OpAdd, opcode: dialect.OpArithmetic, selector: 1, ret: dialect.BuiltinNumber},
+	ir.OpSub:    {op: ir.OpSub, opcode: dialect.OpArithmetic, selector: 2, ret: dialect.BuiltinNumber},
+	ir.OpMul:    {op: ir.OpMul, opcode: dialect.OpArithmetic, selector: 3, ret: dialect.BuiltinNumber},
+	ir.OpDiv:    {op: ir.OpDiv, opcode: dialect.OpArithmetic, selector: 4, ret: dialect.BuiltinNumber},
+	ir.OpMod:    {op: ir.OpMod, opcode: dialect.OpArithmetic, selector: 5, ret: dialect.BuiltinNumber},
+	ir.OpBitAnd: {op: ir.OpBitAnd, opcode: dialect.OpBitwiseCommon, selector: 6, ret: dialect.BuiltinInt, bitwise: true},
+	ir.OpBitOr:  {op: ir.OpBitOr, opcode: dialect.OpBitwiseCommon, selector: 7, ret: dialect.BuiltinInt, bitwise: true},
+	ir.OpBitXor: {op: ir.OpBitXor, opcode: dialect.OpBitwiseCommon, selector: 8, ret: dialect.BuiltinInt, bitwise: true},
+	ir.OpShl:    {op: ir.OpShl, opcode: dialect.OpBitwiseCommon, selector: 9, ret: dialect.BuiltinInt, bitwise: true},
+	ir.OpShr:    {op: ir.OpShr, opcode: dialect.OpBitwiseCommon, selector: 10, ret: dialect.BuiltinInt, bitwise: true},
 }
 
 func operatorInfo(op ir.BinaryOp) (operatorRow, bool) {
-	for _, r := range operatorTable {
-		if r.op == op {
-			return r, true
-		}
+	if int(op) >= len(operatorByOp) {
+		return operatorRow{}, false
 	}
-	return operatorRow{}, false
-}
-
-// assignBaseRow maps a compound assign op to the binary
-// operator it computes with (IR-local mirror of
-// ast.AssignOp.Binary).
-type assignBaseRow struct {
-	assign ir.AssignOp
-	base   ir.BinaryOp
-}
-
-var assignBaseTable = []assignBaseRow{
-	{ir.AssignOpAdd, ir.OpAdd},
-	{ir.AssignOpSub, ir.OpSub},
-	{ir.AssignOpMul, ir.OpMul},
-	{ir.AssignOpDiv, ir.OpDiv},
-	{ir.AssignOpMod, ir.OpMod},
-	{ir.AssignOpBitAnd, ir.OpBitAnd},
-	{ir.AssignOpBitOr, ir.OpBitOr},
-	{ir.AssignOpBitXor, ir.OpBitXor},
-	{ir.AssignOpShl, ir.OpShl},
-	{ir.AssignOpShr, ir.OpShr},
-}
-
-func assignBaseBinaryOp(op ir.AssignOp) (ir.BinaryOp, bool) {
-	for _, r := range assignBaseTable {
-		if r.assign == op {
-			return r.base, true
-		}
+	row := operatorByOp[op]
+	if row.op != op {
+		return operatorRow{}, false
 	}
-	return 0, false
+	return row, true
 }
 
-// assignTokenRow spells one assign op for diagnostics.
-type assignTokenRow struct {
-	assign ir.AssignOp
-	token  string
-}
+// Compound assign ops map to their binary op through
+// dialect.AssignOp.Binary (Phase 8R Inc9: the shared
+// vocabulary carries the method, so emit's mirrored
+// assignBaseTable is gone).
 
-var assignTokenTable = []assignTokenRow{
-	{ir.AssignOpEq, "="},
-	{ir.AssignOpAdd, "+="},
-	{ir.AssignOpSub, "-="},
-	{ir.AssignOpMul, "*="},
-	{ir.AssignOpDiv, "/="},
-	{ir.AssignOpMod, "%="},
-	{ir.AssignOpBitAnd, "&="},
-	{ir.AssignOpBitOr, "|="},
-	{ir.AssignOpBitXor, "^="},
-	{ir.AssignOpShl, "<<="},
-	{ir.AssignOpShr, ">>="},
+// assignTokenByOp spells one assign op for diagnostics,
+// indexed by the dense dialect.AssignOp values (Inc9).
+var assignTokenByOp = [int(dialect.AssignOpShr) + 1]string{
+	ir.AssignOpEq:     "=",
+	ir.AssignOpAdd:    "+=",
+	ir.AssignOpSub:    "-=",
+	ir.AssignOpMul:    "*=",
+	ir.AssignOpDiv:    "/=",
+	ir.AssignOpMod:    "%=",
+	ir.AssignOpBitAnd: "&=",
+	ir.AssignOpBitOr:  "|=",
+	ir.AssignOpBitXor: "^=",
+	ir.AssignOpShl:    "<<=",
+	ir.AssignOpShr:    ">>=",
 }
 
 func assignOpToken(op ir.AssignOp) string {
-	for _, r := range assignTokenTable {
-		if r.assign == op {
-			return r.token
-		}
+	if int(op) < len(assignTokenByOp) && assignTokenByOp[op] != "" {
+		return assignTokenByOp[op]
 	}
 	return "="
 }
 
-// vectorOpTokenRow is one vector-ABI binary op spelling. The
-// token bridges to sema.VectorABI.BinaryByToken, which keys
-// intrinsics by written token so emit never imports
-// frontend/ast for enum keys.
-type vectorOpTokenRow struct {
-	op    ir.BinaryOp
-	token string
-}
-
-var vectorOpTokenTable = []vectorOpTokenRow{
-	{ir.OpAdd, "+"},
-	{ir.OpSub, "-"},
-	{ir.OpMul, "*"},
+// The vector token bridges to sema.VectorABI.BinaryByToken,
+// which keys intrinsics by written token so emit never
+// imports frontend/ast for enum keys.
+// vectorTokenByOp is indexed by the dense dialect.BinaryOp
+// values (Phase 8R Inc9); empty cell = not a vector op.
+var vectorTokenByOp = [int(dialect.OpShr) + 1]string{
+	ir.OpAdd: "+",
+	ir.OpSub: "-",
+	ir.OpMul: "*",
 }
 
 func vectorToken(op ir.BinaryOp) (string, bool) {
-	for _, r := range vectorOpTokenTable {
-		if r.op == op {
-			return r.token, true
-		}
+	if int(op) < len(vectorTokenByOp) && vectorTokenByOp[op] != "" {
+		return vectorTokenByOp[op], true
 	}
 	return "", false
 }
@@ -166,7 +133,7 @@ func assignmentMode(t ir.TypeRef, op ir.AssignOp) (int64, bool) {
 	if op == ir.AssignOpEq {
 		return 0, true
 	}
-	base, ok := assignBaseBinaryOp(op)
+	base, ok := op.Binary()
 	if !ok {
 		return 0, false
 	}
@@ -209,31 +176,28 @@ func (b *builder) stringConcatValue(span contract.Span, current, rhs *wire.Msg) 
 type unaryShape uint8
 
 const (
-	unaryNot unaryShape = iota
+	unaryNone unaryShape = iota
+	unaryNot
 	unaryNegMul
 	unaryPassthrough
 	unaryBitNot
 )
 
-type unaryOpRow struct {
-	op    ir.UnaryOp
-	shape unaryShape
-}
-
-var unaryOpTable = []unaryOpRow{
-	{ir.OpNot, unaryNot},
-	{ir.OpNeg, unaryNegMul},
-	{ir.OpPos, unaryPassthrough},
-	{ir.OpBitNot, unaryBitNot},
+// unaryShapeByOp is indexed by the dense dialect.UnaryOp
+// values (Phase 8R Inc9); unaryNone = no wire shape.
+var unaryShapeByOp = [int(dialect.UnaryBitNot) + 1]unaryShape{
+	ir.OpNot:    unaryNot,
+	ir.OpNeg:    unaryNegMul,
+	ir.OpPos:    unaryPassthrough,
+	ir.OpBitNot: unaryBitNot,
 }
 
 func unaryShapeOf(op ir.UnaryOp) (unaryShape, bool) {
-	for _, r := range unaryOpTable {
-		if r.op == op {
-			return r.shape, true
-		}
+	if int(op) >= len(unaryShapeByOp) {
+		return unaryNone, false
 	}
-	return 0, false
+	shape := unaryShapeByOp[op]
+	return shape, shape != unaryNone
 }
 
 func (b *builder) emitUnary(fc *fnCtx, span contract.Span, op ir.UnaryOp, operand *ir.Expr) *wire.Msg {

@@ -2,34 +2,27 @@ package sema
 
 import (
 	"craftland/compiler/internal/contract"
+	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/frontend/ast"
 )
 
 // headerCheckCtx is the per-declaration input of sema's
-// header-check row table (Phase 8R Inc3): each Try asserts
-// ctx.d to its own ast decl type. Rows key on ast types, not
-// ir.HeaderKind, because ir imports sema (Ref slot) — the
-// correspondence is pinned by name (HeaderDeclKinds) and by
-// archguard's count check against ir.AllHeaderKinds.
+// header-check table (Phase 8R Inc3, keyed in Inc9): each Try
+// asserts ctx.d to its own ast decl type. Rows key on
+// dialect.HeaderKind via ast.DeclKindOf — the same enum
+// ir/lower/emit key on — so archguard compares the three
+// stages set-for-set instead of by count and name list.
 type headerCheckCtx struct {
 	c *checker
 	d ast.Decl
 }
 
-// headerCheckRow couples a GRAMMAR decl-kind name with its
-// ordered rule row; Name is what HeaderDeclKinds publishes.
-type headerCheckRow struct {
-	Name string
-	Row  contract.Row[headerCheckCtx, bool]
-}
-
 // headerCheckRows is sema's decl-kind handler table. Rows
-// match disjoint ast types, so order is provenance, not
-// priority.
-// The trailing Graph row covers a graph decl in a header
-// file, which lowers as a graph file, not a header kind.
-var headerCheckRows = []headerCheckRow{
-	{Name: "Func", Row: contract.Row[headerCheckCtx, bool]{
+// match disjoint kinds, so keyed lookup replaces the ordered
+// run (Phase 8R Inc9); Try bodies keep their type asserts as
+// the safety net behind the classifier.
+var headerCheckRows = []contract.KeyedRow[dialect.HeaderKind, headerCheckCtx, bool]{
+	{Key: dialect.HeaderFunc, Row: contract.Row[headerCheckCtx, bool]{
 		Rule: contract.Rule{ID: "check-header-func", Why: "func header resolves its signature", Source: "GRAMMAR §4 decl *ast.FuncHeaderDecl"},
 		Try: func(ctx headerCheckCtx) (bool, bool) {
 			h, ok := ctx.d.(*ast.FuncHeaderDecl)
@@ -39,7 +32,7 @@ var headerCheckRows = []headerCheckRow{
 			ctx.c.res.Sigs[h] = ctx.c.resolveSignature(h.Sig, h.Async)
 			return true, true
 		}}},
-	{Name: "Event", Row: contract.Row[headerCheckCtx, bool]{
+	{Key: dialect.HeaderEvent, Row: contract.Row[headerCheckCtx, bool]{
 		Rule: contract.Rule{ID: "check-header-event", Why: "event header checks param domain types", Source: "GRAMMAR §4 decl *ast.EventHeaderDecl"},
 		Try: func(ctx headerCheckCtx) (bool, bool) {
 			h, ok := ctx.d.(*ast.EventHeaderDecl)
@@ -51,7 +44,7 @@ var headerCheckRows = []headerCheckRow{
 			}
 			return true, true
 		}}},
-	{Name: "Tuple", Row: contract.Row[headerCheckCtx, bool]{
+	{Key: dialect.HeaderTuple, Row: contract.Row[headerCheckCtx, bool]{
 		Rule: contract.Rule{ID: "check-header-tuple", Why: "tuple decl checks name domain and fields", Source: "GRAMMAR §4 decl *ast.TupleDecl"},
 		Try: func(ctx headerCheckCtx) (bool, bool) {
 			h, ok := ctx.d.(*ast.TupleDecl)
@@ -64,7 +57,7 @@ var headerCheckRows = []headerCheckRow{
 			}
 			return true, true
 		}}},
-	{Name: "Component", Row: contract.Row[headerCheckCtx, bool]{
+	{Key: dialect.HeaderComponent, Row: contract.Row[headerCheckCtx, bool]{
 		Rule: contract.Rule{ID: "check-header-component", Why: "component decl checks name, [combine] bases, and fields", Source: "GRAMMAR §4 decl *ast.ComponentDecl"},
 		Try: func(ctx headerCheckCtx) (bool, bool) {
 			h, ok := ctx.d.(*ast.ComponentDecl)
@@ -84,7 +77,7 @@ var headerCheckRows = []headerCheckRow{
 			}
 			return true, true
 		}}},
-	{Name: "Enum", Row: contract.Row[headerCheckCtx, bool]{
+	{Key: dialect.HeaderEnum, Row: contract.Row[headerCheckCtx, bool]{
 		Rule: contract.Rule{ID: "check-header-enum", Why: "enum decl checks name domain and member values", Source: "GRAMMAR §4 decl *ast.EnumDecl"},
 		Try: func(ctx headerCheckCtx) (bool, bool) {
 			h, ok := ctx.d.(*ast.EnumDecl)
@@ -99,7 +92,7 @@ var headerCheckRows = []headerCheckRow{
 			}
 			return true, true
 		}}},
-	{Name: "Alias", Row: contract.Row[headerCheckCtx, bool]{
+	{Key: dialect.HeaderAlias, Row: contract.Row[headerCheckCtx, bool]{
 		Rule: contract.Rule{ID: "check-header-alias", Why: "alias decl checks its alias expression", Source: "GRAMMAR §4 decl *ast.AliasDecl"},
 		Try: func(ctx headerCheckCtx) (bool, bool) {
 			h, ok := ctx.d.(*ast.AliasDecl)
@@ -109,7 +102,7 @@ var headerCheckRows = []headerCheckRow{
 			ctx.c.checkAliasExpr(h.Type)
 			return true, true
 		}}},
-	{Name: "Define", Row: contract.Row[headerCheckCtx, bool]{
+	{Key: dialect.HeaderDefine, Row: contract.Row[headerCheckCtx, bool]{
 		Rule: contract.Rule{ID: "check-header-define", Why: "define decl checks name and domain types", Source: "GRAMMAR §4 decl *ast.DefineTypeDecl"},
 		Try: func(ctx headerCheckCtx) (bool, bool) {
 			h, ok := ctx.d.(*ast.DefineTypeDecl)
@@ -122,7 +115,7 @@ var headerCheckRows = []headerCheckRow{
 			}
 			return true, true
 		}}},
-	{Name: "FuncPoint", Row: contract.Row[headerCheckCtx, bool]{
+	{Key: dialect.HeaderFuncPoint, Row: contract.Row[headerCheckCtx, bool]{
 		Rule: contract.Rule{ID: "check-header-funcpoint", Why: "funcpoint decl checks name and resolves signature", Source: "GRAMMAR §4 decl *ast.DefineFuncPointDecl"},
 		Try: func(ctx headerCheckCtx) (bool, bool) {
 			h, ok := ctx.d.(*ast.DefineFuncPointDecl)
@@ -133,7 +126,7 @@ var headerCheckRows = []headerCheckRow{
 			ctx.c.res.Sigs[h] = ctx.c.resolveSignature(h.Sig, h.Async)
 			return true, true
 		}}},
-	{Name: "DeclareGraph", Row: contract.Row[headerCheckCtx, bool]{
+	{Key: dialect.HeaderDeclareGraph, Row: contract.Row[headerCheckCtx, bool]{
 		Rule: contract.Rule{ID: "check-header-declaregraph", Why: "declare graph checks member types and signatures", Source: "GRAMMAR §4 decl *ast.DeclareGraphDecl"},
 		Try: func(ctx headerCheckCtx) (bool, bool) {
 			h, ok := ctx.d.(*ast.DeclareGraphDecl)
@@ -152,41 +145,45 @@ var headerCheckRows = []headerCheckRow{
 			}
 			return true, true
 		}}},
-	{Name: "Graph", Row: contract.Row[headerCheckCtx, bool]{
-		Rule: contract.Rule{ID: "check-header-graph", Why: "a graph decl in a header file checks like a graph file", Source: "GRAMMAR §4 decl *ast.GraphDecl"},
-		Try: func(ctx headerCheckCtx) (bool, bool) {
-			h, ok := ctx.d.(*ast.GraphDecl)
-			if !ok {
-				return false, false
-			}
-			ctx.c.checkGraph(h)
-			return true, true
-		}}},
 }
 
-var headerCheckRunRows = func() []contract.Row[headerCheckCtx, bool] {
-	out := make([]contract.Row[headerCheckCtx, bool], 0, len(headerCheckRows))
-	for _, r := range headerCheckRows {
-		out = append(out, r.Row)
-	}
-	return out
-}()
+// headerCheckTable is the keyed form of headerCheckRows.
+var headerCheckTable = contract.NewKeyedTable(headerCheckRows)
 
-// HeaderDeclKinds lists the decl-kind names sema's header
-// table handles, in table order: the 9 GRAMMAR header kinds
-// plus Graph (a graph decl in a header file). Archguard
-// checks the count against ir.AllHeaderKinds (Phase 8R Inc3).
-func HeaderDeclKinds() []string {
-	out := make([]string, 0, len(headerCheckRows))
-	for _, r := range headerCheckRows {
-		out = append(out, r.Name)
-	}
-	return out
+// headerGraphRow covers a graph decl in a header file: it has
+// no HeaderKind (ast.DeclKindOf reports false) and lowers as
+// a graph file, not a header kind, so it stays an ordered row
+// beside the keyed table.
+var headerGraphRow = contract.Row[headerCheckCtx, bool]{
+	Rule: contract.Rule{ID: "check-header-graph", Why: "a graph decl in a header file checks like a graph file", Source: "GRAMMAR §4 decl *ast.GraphDecl"},
+	Try: func(ctx headerCheckCtx) (bool, bool) {
+		h, ok := ctx.d.(*ast.GraphDecl)
+		if !ok {
+			return false, false
+		}
+		ctx.c.checkGraph(h)
+		return true, true
+	},
+}
+
+// HeaderDeclKinds lists the dialect.HeaderKind values sema's
+// header table handles, in table order. Archguard proves the
+// set equal to dialect.AllHeaderKinds (Phase 8R Inc9).
+func HeaderDeclKinds() []dialect.HeaderKind {
+	return headerCheckTable.Keys()
 }
 
 func (c *checker) checkHeaderDecl(d ast.Decl) {
 	c.record(d, Resolved{})
-	if _, _, handled := contract.RunOrdered(headerCheckCtx{c: c, d: d}, headerCheckRunRows); !handled {
-		c.diag(RuleSemaUnhandled, d.Span(), "unhandled header decl %T", d)
+	ctx := headerCheckCtx{c: c, d: d}
+	if kind, ok := ast.DeclKindOf(d); ok {
+		if _, _, handled := headerCheckTable.Run(kind, ctx); handled {
+			return
+		}
+	} else if _, isGraph := d.(*ast.GraphDecl); isGraph {
+		if _, handled := headerGraphRow.Try(ctx); handled {
+			return
+		}
 	}
+	c.diag(RuleSemaUnhandled, d.Span(), "unhandled header decl %T", d)
 }

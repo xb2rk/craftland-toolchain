@@ -67,6 +67,64 @@ const (
 	ExprOutVar
 )
 
+// AllExprKinds lists every ExprKind in declaration order: the
+// exhaustiveness surface emit's expr dispatch proves against
+// (Phase 8R Inc9 archguard scan).
+func AllExprKinds() []ExprKind {
+	return []ExprKind{
+		ExprLiteral, ExprIdent, ExprMember, ExprCall, ExprEntityRef,
+		ExprUnary, ExprBinary, ExprCast, ExprTypeof, ExprIdentLiteral,
+		ExprGenericPostfix, ExprIndex, ExprListLit, ExprMapLit,
+		ExprTupleLit, ExprVectorLit, ExprLocString, ExprAnonFunc,
+		ExprOutVar,
+	}
+}
+
+// String returns the constant name (archguard dispatch scan).
+func (k ExprKind) String() string {
+	switch k {
+	case ExprLiteral:
+		return "ExprLiteral"
+	case ExprIdent:
+		return "ExprIdent"
+	case ExprMember:
+		return "ExprMember"
+	case ExprCall:
+		return "ExprCall"
+	case ExprEntityRef:
+		return "ExprEntityRef"
+	case ExprUnary:
+		return "ExprUnary"
+	case ExprBinary:
+		return "ExprBinary"
+	case ExprCast:
+		return "ExprCast"
+	case ExprTypeof:
+		return "ExprTypeof"
+	case ExprIdentLiteral:
+		return "ExprIdentLiteral"
+	case ExprGenericPostfix:
+		return "ExprGenericPostfix"
+	case ExprIndex:
+		return "ExprIndex"
+	case ExprListLit:
+		return "ExprListLit"
+	case ExprMapLit:
+		return "ExprMapLit"
+	case ExprTupleLit:
+		return "ExprTupleLit"
+	case ExprVectorLit:
+		return "ExprVectorLit"
+	case ExprLocString:
+		return "ExprLocString"
+	case ExprAnonFunc:
+		return "ExprAnonFunc"
+	case ExprOutVar:
+		return "ExprOutVar"
+	}
+	return "ExprUnknown"
+}
+
 // Expr is one lowered expression: kind + span + resolved type +
 // sealed payload + the sema Ref copied verbatim by lower (the
 // zero Ref means lower has not resolved this node yet; sema

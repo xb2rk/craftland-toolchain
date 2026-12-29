@@ -87,7 +87,6 @@ func emitAssemblies(t *testing.T, p asmPipeline) ([]emit.EmittedAssembly, *contr
 		Alloc: p.al, Reg: p.reg, Mirror: asmMirror(), Editor: ed,
 		GraphID: assembly.GraphIDFunc(ed), DisplayPath: assembly.DisplayPathFunc(),
 	}
-	deps.Generics = emit.PreRegisterGenerics(p.files, deps)
 	return emit.EmitAssemblies(p.files, deps)
 }
 

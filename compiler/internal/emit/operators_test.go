@@ -7,11 +7,12 @@ import (
 	"craftland/compiler/internal/ir"
 )
 
-// TestOperatorTablesPin pins the Inc6 wire-matrix data:
-// assign-base mapping, assign tokens, vector tokens, unary
-// shapes, and the setter-mode decision per target carrier.
-// Behavioural end-to-end coverage lives in the emit suites
-// and the 6-project census; this test pins the table values
+// TestOperatorTablesPin pins the Inc6/Inc9 wire-matrix data:
+// assign-base mapping (dialect.AssignOp.Binary since Inc9),
+// assign tokens, vector tokens, unary shapes, and the
+// setter-mode decision per target carrier. Behavioural
+// end-to-end coverage lives in the emit suites and the
+// 6-project census; this test pins the table values
 // themselves so a row edit cannot drift silently.
 func TestOperatorTablesPin(t *testing.T) {
 	baseCases := []struct {
@@ -32,9 +33,9 @@ func TestOperatorTablesPin(t *testing.T) {
 		{ir.AssignOpEq, 0, false},
 	}
 	for _, tc := range baseCases {
-		got, ok := assignBaseBinaryOp(tc.assign)
+		got, ok := tc.assign.Binary()
 		if ok != tc.ok || (ok && got != tc.base) {
-			t.Errorf("assignBaseBinaryOp(%d) = %d/%v, want %d/%v", tc.assign, got, ok, tc.base, tc.ok)
+			t.Errorf("AssignOp(%d).Binary() = %d/%v, want %d/%v", tc.assign, got, ok, tc.base, tc.ok)
 		}
 	}
 

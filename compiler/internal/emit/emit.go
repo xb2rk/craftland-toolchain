@@ -38,13 +38,6 @@ type Deps struct {
 	Editor      *toolchain.EditorSnapshot
 	GraphID     func(path string) string
 	DisplayPath func(path string) string
-	// Generics carries the assembly generic declarations to
-	// seed per header file (path -> derived IDs in encounter
-	// order), computed by PreRegisterGenerics — session calls
-	// it explicitly before EmitAssemblies (Phase 8R Inc3), so
-	// encode never registers generics as a side-effect. Nil
-	// means no pre-registration (gate-off generations).
-	Generics map[string][]uint64
 }
 
 // EmittedGraph pairs a source path with its encoded Graph

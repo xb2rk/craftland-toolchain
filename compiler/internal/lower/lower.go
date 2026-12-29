@@ -321,20 +321,12 @@ type headerCtx struct {
 	out *ir.HeaderDecl
 }
 
-// headerRow couples one ir.HeaderKind with its ordered rule
-// row. The Kind field exists so HeaderKinds (and archguard)
-// can prove the table exhaustive against ir.AllHeaderKinds —
-// contract.Row runs the decision, this struct records which
-// kind the row owns.
-type headerRow struct {
-	Kind ir.HeaderKind
-	Row  contract.Row[headerCtx, bool]
-}
-
-// headerRows is lower's decl-kind handler table. Rows match
-// disjoint ast types, so order is provenance, not priority.
-var headerRows = []headerRow{
-	{Kind: ir.HeaderTuple, Row: contract.Row[headerCtx, bool]{
+// headerRows is lower's decl-kind handler table, keyed by
+// dialect.HeaderKind (Phase 8R Inc9 via contract.KeyedTable).
+// Rows match disjoint ast types, so order is provenance, not
+// priority.
+var headerRows = []contract.KeyedRow[ir.HeaderKind, headerCtx, bool]{
+	{Key: ir.HeaderTuple, Row: contract.Row[headerCtx, bool]{
 		Rule: contract.Rule{ID: "lower-header-tuple", Why: "tuple decl lowers to HeaderTuple with field payload", Source: "GRAMMAR §4 decl *ast.TupleDecl"},
 		Try: func(ctx headerCtx) (bool, bool) {
 			h, ok := ctx.d.(*ast.TupleDecl)
@@ -350,7 +342,7 @@ var headerRows = []headerRow{
 			ctx.out.Payload = p
 			return true, true
 		}}},
-	{Kind: ir.HeaderComponent, Row: contract.Row[headerCtx, bool]{
+	{Key: ir.HeaderComponent, Row: contract.Row[headerCtx, bool]{
 		Rule: contract.Rule{ID: "lower-header-component", Why: "component decl lowers to HeaderComponent incl [combine] bases", Source: "GRAMMAR §4 decl *ast.ComponentDecl"},
 		Try: func(ctx headerCtx) (bool, bool) {
 			h, ok := ctx.d.(*ast.ComponentDecl)
@@ -373,7 +365,7 @@ var headerRows = []headerRow{
 			ctx.out.Payload = p
 			return true, true
 		}}},
-	{Kind: ir.HeaderEnum, Row: contract.Row[headerCtx, bool]{
+	{Key: ir.HeaderEnum, Row: contract.Row[headerCtx, bool]{
 		Rule: contract.Rule{ID: "lower-header-enum", Why: "enum decl lowers to HeaderEnum with member values", Source: "GRAMMAR §4 decl *ast.EnumDecl"},
 		Try: func(ctx headerCtx) (bool, bool) {
 			h, ok := ctx.d.(*ast.EnumDecl)
@@ -396,7 +388,7 @@ var headerRows = []headerRow{
 			ctx.out.Payload = p
 			return true, true
 		}}},
-	{Kind: ir.HeaderDefine, Row: contract.Row[headerCtx, bool]{
+	{Key: ir.HeaderDefine, Row: contract.Row[headerCtx, bool]{
 		Rule: contract.Rule{ID: "lower-header-define", Why: "define decl lowers to HeaderDefine with domain type", Source: "GRAMMAR §4 decl *ast.DefineTypeDecl"},
 		Try: func(ctx headerCtx) (bool, bool) {
 			h, ok := ctx.d.(*ast.DefineTypeDecl)
@@ -412,7 +404,7 @@ var headerRows = []headerRow{
 			ctx.out.Payload = p
 			return true, true
 		}}},
-	{Kind: ir.HeaderFuncPoint, Row: contract.Row[headerCtx, bool]{
+	{Key: ir.HeaderFuncPoint, Row: contract.Row[headerCtx, bool]{
 		Rule: contract.Rule{ID: "lower-header-funcpoint", Why: "funcpoint decl lowers to HeaderFuncPoint with resolved signature", Source: "GRAMMAR §4 decl *ast.DefineFuncPointDecl"},
 		Try: func(ctx headerCtx) (bool, bool) {
 			h, ok := ctx.d.(*ast.DefineFuncPointDecl)
@@ -426,7 +418,7 @@ var headerRows = []headerRow{
 			ctx.out.Payload = p
 			return true, true
 		}}},
-	{Kind: ir.HeaderAlias, Row: contract.Row[headerCtx, bool]{
+	{Key: ir.HeaderAlias, Row: contract.Row[headerCtx, bool]{
 		Rule: contract.Rule{ID: "lower-header-alias", Why: "alias decl lowers to HeaderAlias with converted alias type", Source: "GRAMMAR §4 decl *ast.AliasDecl"},
 		Try: func(ctx headerCtx) (bool, bool) {
 			h, ok := ctx.d.(*ast.AliasDecl)
@@ -438,7 +430,7 @@ var headerRows = []headerRow{
 			ctx.out.Payload = &ir.AliasHeaderPayload{Type: l.convertAlias(h.Type)}
 			return true, true
 		}}},
-	{Kind: ir.HeaderFunc, Row: contract.Row[headerCtx, bool]{
+	{Key: ir.HeaderFunc, Row: contract.Row[headerCtx, bool]{
 		Rule: contract.Rule{ID: "lower-header-func", Why: "func header lowers to HeaderFunc signature (no body)", Source: "GRAMMAR §4 decl *ast.FuncHeaderDecl"},
 		Try: func(ctx headerCtx) (bool, bool) {
 			h, ok := ctx.d.(*ast.FuncHeaderDecl)
@@ -454,7 +446,7 @@ var headerRows = []headerRow{
 			ctx.out.Payload = &ir.FuncHeaderPayload{Func: fn}
 			return true, true
 		}}},
-	{Kind: ir.HeaderEvent, Row: contract.Row[headerCtx, bool]{
+	{Key: ir.HeaderEvent, Row: contract.Row[headerCtx, bool]{
 		Rule: contract.Rule{ID: "lower-header-event", Why: "event header lowers to HeaderEvent params", Source: "GRAMMAR §4 decl *ast.EventHeaderDecl"},
 		Try: func(ctx headerCtx) (bool, bool) {
 			h, ok := ctx.d.(*ast.EventHeaderDecl)
@@ -473,7 +465,7 @@ var headerRows = []headerRow{
 			ctx.out.Payload = p
 			return true, true
 		}}},
-	{Kind: ir.HeaderDeclareGraph, Row: contract.Row[headerCtx, bool]{
+	{Key: ir.HeaderDeclareGraph, Row: contract.Row[headerCtx, bool]{
 		Rule: contract.Rule{ID: "lower-header-declaregraph", Why: "declare graph lowers to HeaderDeclareGraph with prop/func members", Source: "GRAMMAR §4 decl *ast.DeclareGraphDecl"},
 		Try: func(ctx headerCtx) (bool, bool) {
 			h, ok := ctx.d.(*ast.DeclareGraphDecl)
@@ -505,23 +497,14 @@ var headerRows = []headerRow{
 		}}},
 }
 
-var headerRunRows = func() []contract.Row[headerCtx, bool] {
-	out := make([]contract.Row[headerCtx, bool], 0, len(headerRows))
-	for _, r := range headerRows {
-		out = append(out, r.Row)
-	}
-	return out
-}()
+// headerTable is the keyed form of headerRows.
+var headerTable = contract.NewKeyedTable(headerRows)
 
 // HeaderKinds lists the ir.HeaderKind values lower's header
 // table handles, in table order. Archguard proves this equal
-// to ir.AllHeaderKinds (Phase 8R Inc3 exhaustiveness).
+// to ir.AllHeaderKinds (Phase 8R Inc3/Inc9 exhaustiveness).
 func HeaderKinds() []ir.HeaderKind {
-	out := make([]ir.HeaderKind, 0, len(headerRows))
-	for _, r := range headerRows {
-		out = append(out, r.Kind)
-	}
-	return out
+	return headerTable.Keys()
 }
 
 func (l *lowerer) markHeader(out *ir.HeaderDecl, kind ir.HeaderKind, name string, symKind sema.Kind) {
@@ -538,8 +521,10 @@ func (l *lowerer) markHeader(out *ir.HeaderDecl, kind ir.HeaderKind, name string
 func (l *lowerer) header(d ast.Decl) (ir.HeaderDecl, bool) {
 	out := ir.HeaderDecl{Span: d.Span()}
 	ctx := headerCtx{l: l, d: d, out: &out}
-	if _, _, handled := contract.RunOrdered(ctx, headerRunRows); handled {
-		return out, true
+	if kind, ok := ast.DeclKindOf(d); ok {
+		if _, _, handled := headerTable.Run(kind, ctx); handled {
+			return out, true
+		}
 	}
 	l.diag(RuleLowerUnsupported, d.Span(), "unsupported header decl %T", d)
 	return out, false

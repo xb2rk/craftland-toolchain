@@ -140,10 +140,6 @@ func Compile(req Request) Result {
 		Alloc: al, Reg: reg, Mirror: gen.Mirror, Editor: ed,
 		GraphID: assembly.GraphIDFunc(ed), DisplayPath: assembly.DisplayPathFunc(),
 	}
-	// Explicit generic pre-pass (Phase 8R Inc3): session owns
-	// the stage boundary — emit.assembly no longer registers
-	// derived generics as an encode side-effect.
-	deps.Generics = emit.PreRegisterGenerics(irFiles, deps)
 	graphRes := emit.EmitGraphs(irFiles, deps)
 	mergeBag(bag, graphRes.Diags)
 	asms, asmBag := emit.EmitAssemblies(irFiles, deps)

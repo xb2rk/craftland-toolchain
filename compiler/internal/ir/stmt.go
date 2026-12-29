@@ -43,6 +43,52 @@ const (
 	StmtContinue
 )
 
+// AllStmtKinds lists every StmtKind in declaration order: the
+// exhaustiveness surface emit's stmt dispatch proves against
+// (Phase 8R Inc9 archguard scan).
+func AllStmtKinds() []StmtKind {
+	return []StmtKind{
+		StmtBlock, StmtExpr, StmtCall, StmtVarDecl, StmtAssign,
+		StmtFuncPointAssign, StmtSelfModify, StmtReturn, StmtIf,
+		StmtWhile, StmtFor, StmtSwitch, StmtBreak, StmtContinue,
+	}
+}
+
+// String returns the constant name (archguard dispatch scan).
+func (k StmtKind) String() string {
+	switch k {
+	case StmtBlock:
+		return "StmtBlock"
+	case StmtExpr:
+		return "StmtExpr"
+	case StmtCall:
+		return "StmtCall"
+	case StmtVarDecl:
+		return "StmtVarDecl"
+	case StmtAssign:
+		return "StmtAssign"
+	case StmtFuncPointAssign:
+		return "StmtFuncPointAssign"
+	case StmtSelfModify:
+		return "StmtSelfModify"
+	case StmtReturn:
+		return "StmtReturn"
+	case StmtIf:
+		return "StmtIf"
+	case StmtWhile:
+		return "StmtWhile"
+	case StmtFor:
+		return "StmtFor"
+	case StmtSwitch:
+		return "StmtSwitch"
+	case StmtBreak:
+		return "StmtBreak"
+	case StmtContinue:
+		return "StmtContinue"
+	}
+	return "StmtUnknown"
+}
+
 // Block is a statement list in braces.
 type Block struct {
 	Stmts []*Stmt

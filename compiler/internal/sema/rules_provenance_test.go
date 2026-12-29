@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"craftland/compiler/internal/contract"
+	"craftland/compiler/internal/dialect"
 )
 
 // TestRuleTablesProvenance pins the contract.Rule ratchet for
@@ -73,17 +74,20 @@ func TestRuleTablesProvenance(t *testing.T) {
 		unIDs = append(unIDs, r.Rule.ID)
 	}
 	checkRules(t, "unaryOpRows", unIDs, rulesOf(unaryOpRows))
-	wantNames := []string{
-		"Func", "Event", "Tuple", "Component", "Enum",
-		"Alias", "Define", "FuncPoint", "DeclareGraph", "Graph",
+	// Table order pinned (the Graph fallback row is keyed by
+	// nothing and stays out of the kind list).
+	wantKinds := []dialect.HeaderKind{
+		dialect.HeaderFunc, dialect.HeaderEvent, dialect.HeaderTuple,
+		dialect.HeaderComponent, dialect.HeaderEnum, dialect.HeaderAlias,
+		dialect.HeaderDefine, dialect.HeaderFuncPoint, dialect.HeaderDeclareGraph,
 	}
-	gotNames := HeaderDeclKinds()
-	if len(gotNames) != len(wantNames) {
-		t.Fatalf("HeaderDeclKinds = %v, want %v", gotNames, wantNames)
+	gotKinds := HeaderDeclKinds()
+	if len(gotKinds) != len(wantKinds) {
+		t.Fatalf("HeaderDeclKinds = %v, want %v", gotKinds, wantKinds)
 	}
-	for i, want := range wantNames {
-		if gotNames[i] != want {
-			t.Errorf("HeaderDeclKinds[%d] = %q, want %q (all: %v)", i, gotNames[i], want, gotNames)
+	for i, want := range wantKinds {
+		if gotKinds[i] != want {
+			t.Errorf("HeaderDeclKinds[%d] = %d, want %d (all: %v)", i, gotKinds[i], want, gotKinds)
 		}
 	}
 }
