@@ -1,0 +1,10 @@
+import "StdLibrary.fcc" as StdLibrary
+static graph P {
+  func Run(f float, i int) float {
+    var a float = +f
+    var b int = -i
+    var c int = ~i
+    var d bool = !f
+    return a
+  }
+}

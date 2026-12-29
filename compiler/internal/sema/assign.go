@@ -129,23 +129,7 @@ func (r *Registry) CompatibleValue(want TypeHandle, arg CastValue, ctx CompatCtx
 		if !ctx.Compound {
 			return r.typeFits(want, arg.Type, ctx.InContainer)
 		}
-		c, ok := scalarCarrierOf(want)
-		if !ok {
-			return false
-		}
-		switch ctx.Op {
-		case ast.OpAdd, ast.OpSub, ast.OpMul, ast.OpDiv, ast.OpMod:
-			switch c {
-			case dialect.BuiltinInt, dialect.BuiltinInt64, dialect.BuiltinFloat,
-				dialect.BuiltinNumber, dialect.BuiltinBigFloat:
-			default:
-				return false
-			}
-		case ast.OpBitAnd, ast.OpBitOr, ast.OpBitXor, ast.OpShl, ast.OpShr:
-			if c != dialect.BuiltinInt {
-				return false
-			}
-		default:
+		if !compoundWantOK(ctx.Op, want) {
 			return false
 		}
 		result, ok := r.BinaryResultMode(ctx.Op, RuntimeValue(want), arg, true)

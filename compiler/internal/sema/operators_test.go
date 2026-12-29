@@ -206,3 +206,32 @@ func TestBinaryResultBitwiseAndCompare(t *testing.T) {
 		t.Errorf("invalid operand must reject equality")
 	}
 }
+
+// TestGraphFieldCompoundGate pins the Inc6 compoundWantOK move:
+// the graph-field compound gate verdicts are unchanged after
+// moving from assign.go's switch into the operator matrix —
+// including the string-want restriction (plain BinaryResultMode
+// would concat, the graph-field gate rejects).
+func TestGraphFieldCompoundGate(t *testing.T) {
+	reg, _ := opFixture(t)
+	i, i64, f, s := sc(dialect.BuiltinInt), sc(dialect.BuiltinInt64), sc(dialect.BuiltinFloat), sc(dialect.BuiltinString)
+	cases := []struct {
+		desc string
+		op   ast.BinaryOp
+		want sema.TypeHandle
+		arg  sema.TypeHandle
+		ok   bool
+	}{
+		{"int64 += int", ast.OpAdd, i64, i, true},
+		{"int &= int", ast.OpBitAnd, i, i, true},
+		{"string += int gate rejects", ast.OpAdd, s, i, false},
+		{"float &= int gate rejects", ast.OpBitAnd, f, i, false},
+		{"int64 &= int gate rejects", ast.OpBitAnd, i64, i, false},
+	}
+	for _, tc := range cases {
+		got := reg.CompatibleValue(tc.want, rv(tc.arg), sema.GraphFieldCompat(tc.op, true, false))
+		if got != tc.ok {
+			t.Errorf("%s: CompatibleValue=%v, want %v", tc.desc, got, tc.ok)
+		}
+	}
+}

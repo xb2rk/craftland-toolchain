@@ -1,0 +1,4 @@
+enum Rank {
+  Bronze = 0
+  Silver = 1
+}

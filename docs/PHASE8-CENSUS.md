@@ -355,3 +355,92 @@ phiên này do tải máy dao động ±20% (cùng một cây đo lại cho biê
 `1450dd7`, 200x): base median ~0.85 ms/op, Inc5 median ~0.84 ms/op —
 không thấy hồi quy rõ ràng attributable cho bảng tra; ghi nhận đây là
 giới hạn của proxy bench hiện tại (bench e2e cấp project thuộc Inc10).
+
+## Phase 8R Increment 6 — operators thành ma trận dữ liệu (2026-12-29)
+
+Probe tươi bằng stock `fccompile.exe` OB56 (release, sha `dac143c…`,
+như doctor) trên editor pin PVZ; 60 fixture `I6P01`–`I6P60` trong
+`lab/stock-oracle/fixtures` (seeds.json 127→187, append đúng hash
+generator; enum đặt ở `Types.fcc` riêng + import `"./Types.fcc"` —
+enum trong `.fcg` bị parser stock reject). Mỗi fixture một graph
+biệt lập; candidate đối chiếu bằng session compile trên cả 60
+fixture (test tạm, đã xóa). Kết quả: **57/60 ô khớp accept/reject**;
+ba ô lệch stock giữ hành vi candidate làm divergence ghi nhận:
+
+| Probe | Stock | Candidate (giữ nguyên) |
+|---|---|---|
+| I6P42 | Vector3/float **accept** (exit 0, blob chứa `Invoke Mul` — reciprocal scale) | `sema.operand_invalid` reject (vector ABI không có `/`) |
+| I6P46 | `float += int64` **reject** `Error_AssignmentTypeNotMatch` (expected float, actual int64) | accept (compound promotion về float) |
+| I6P55 | compound trên vector local (`+=` và `*=` tách riêng đều reject) `Error_NonNumericForArithmetic` ở tầng typing | reject ở tầng emit setter-mode (`assignmentMode`: Vector3 carrier Numeric=false → `emit.unsupported`) — cùng verdict reject, khác lớp |
+
+Các ô khớp đáng chú ý đã chốt vào bảng: `!` không giới hạn operand
+kể cả nil/vector/string/int64 (I6P09–I6P12); `±` exact
+int/float/Number/BigFloat, reject int64/string/vector/enum;
+`~` int-only; promotion BigFloat>float>Number>int64(compound)>int
+và `%` cấm BigFloat; int64 plain reject mọi partner; string concat
+either-side kể cả string-enum+string (I6P24) và quirk fallthrough
+Vector3+string (I6P44); bitwise/shift exact int; equality any-pair
+kể cả nil==nil; ordering nil accept, string/bool/vector/string-enum
+reject, int-enum + int64/BigFloat accept; logical exact bool;
+vector scale hai chiều + same-carrier `±` accept, mismatch/
+vector+int/vector*vector/Quaternion reject; compound int64 (local
++ indexed) accept, string local/indexed `+=` accept, map indexed
+accept, Number+=int64/BigFloat accept, int+=BigFloat reject (kết
+quả BigFloat không vừa int), bitwise compound int-only, bool
+compound reject, BigFloat `%=` reject, axis compound accept.
+
+Thiết kế đã land: sema sở hữu typing matrix
+(`sema/operator_matrix.go`: bảng `binaryOpFamily` op→family,
+`arithRank` promotion, `classifyOpnd` phân lớp operand, 7 binary
+rows + 3 unary rows trên `contract.Row` với rule ID `op-*`;
+`vectorBinaryTry` là thân row `op-vector-abi` — hàm
+`VectorBinaryResult` bị xóa, không caller ngoài);
+`compoundWantOK` nuốt gate compound của graph-field từ
+`assign.go` (verdict giữ nguyên từng chữ, kể cả việc gate reject
+string-want `+=` trong khi plain `BinaryResultMode` concat);
+`sema/operators.go` chỉ còn dispatcher classify+`RunOrdered`.
+Emit sở hữu wire matrix trong `emit/operators.go`: `operatorTable`
+giữ nguyên dạng data, thêm `assignBaseTable`/`assignTokenTable`/
+`vectorOpTokenTable`/`unaryOpTable` (thay 4 switch cũ) và predicate
+chủ duy nhất `compoundIsStringAdd`/`isCompoundAssignOp` dùng ở
+`assignmentMode` + 5 điểm rewrite string-`+=` trong
+`emit/assign.go`. `emitBinaryValues` giữ nguyên logic shape
+(vector intrinsic hai chiều scale, param order bitwise) — chỉ
+thay nguồn tra cứu. Không đổi public API nào trừ
+`sema.VectorBinaryResult` (đã xóa cùng commit, không dual-path).
+Nợ `sema/check.go literalCarrier` chưa đụng: nó map ast-literal-kind
+→ carrier cho typing nút literal, không nằm trên đường operator.
+
+Archguard mới `TestOperatorMatrixSingleOwner`
+(`operator_dispatch_test.go`): cấm switch-case/`==` trực tiếp trên
+`ast.Op*`/`ir.Op*`/`ir.AssignOp*` trong sema+emit+lower ngoài bảng
+allowlist kèm lý do (hai file matrix; `lower` map* vocabulary
+translation + `stmt` shape check; var tables của vector.go).
+Đã kiểm chứng đỏ bằng cách chèn tạm một switch vào dispatcher
+rồi gỡ. Allowlist carrier của Inc5 thu hẹp cùng commit:
+entry `sema/operators.go` bị xóa (dispatcher sạch), wildcard
+`sema/vector.go`/`sema/assign.go` thành từng hàm có lý do.
+Ratchet mới: `sema.opndClass`=5, `sema.binOpCtx`=8,
+`sema.unOpCtx`=3, `sema.arithRankRow`=2, `emit.assignBaseRow`=2,
+`emit.assignTokenRow`=2, `emit.vectorOpTokenRow`=2,
+`emit.unaryOpRow`=2. Provenance test mở rộng cho
+`binaryOpRows`/`unaryOpRows`.
+
+LOC prod non-test: 27690 → 27586 (**−104**, cùng lệnh
+`git ls-files 'compiler/**/*.go'` trừ `_test.go` đo trước/sau
+trong phiên; mốc Inc5 ghi 27689). Đây là increment đầu tiên của
+8R giảm LOC: bảng family/rank thay hai tầng switch lồng nhau của
+sema, và các switch token/base của emit vốn đã gần dạng bảng —
+chi phí data nhỏ hơn code điều khiển bị xóa.
+
+Cổng thật của increment (đo lại 2026-12-29): `go test ./compiler/... -count=1`
+với env 6 project: 18 package ok, vet/gofmt sạch; census đủ 6
+project 0 diag deterministic (pvz 330/331, fishit 536/537,
+digapet 256/257, lethalrun 115/116, plantsvspet 118/119,
+stealapet 319/320); field-diff fish-it vs stock
+`Temp/UGCLanguage/compiled`: assemblies=23, graphs=500,
+manifest=462 — trùng khít baseline Inc5 trên cùng stock output.
+Bench `EmitPipeline` A/B xen kẽ cùng máy với cây Inc5 (worktree
+`4baa568`, 200x, 7 vòng): median Inc6 ~0.872 ms/op, Inc5 ~0.894
+ms/op (−2.5%, trong biên dao động ±30% của cùng một cây dưới tải
+hiện tại) — không hồi quy rõ ràng attributable cho bảng tra.

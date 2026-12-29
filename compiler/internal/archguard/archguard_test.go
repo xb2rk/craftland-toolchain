@@ -486,6 +486,16 @@ var fieldRatchet = map[string]int{
 	"emit.encodeKey":  2,
 	"emit.castLitKey": 2,
 	"sema.litCastCtx": 3,
+	// operator matrices (8R Inc6): operand classes, row ctxs,
+	// and the emit assign/token/unary row shapes at landing size.
+	"sema.opndClass":        5,
+	"sema.binOpCtx":         8,
+	"sema.unOpCtx":          3,
+	"sema.arithRankRow":     2,
+	"emit.assignBaseRow":    2,
+	"emit.assignTokenRow":   2,
+	"emit.vectorOpTokenRow": 2,
+	"emit.unaryOpRow":       2,
 	// assembly (Phase 5): facts/index/manifest/bundle structs at
 	// landing size. GraphFacts mirrors V1 alloc.Facts field-for-
 	// field; Index is the immutable dependency tables; raising a

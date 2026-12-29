@@ -1,0 +1,12 @@
+import "StdLibrary.fcc" as StdLibrary
+static graph P {
+  func Run(a int, b int) int {
+    var x int = a
+    x &= b
+    x |= b
+    x ^= b
+    x <<= 1
+    x >>= 1
+    return x
+  }
+}

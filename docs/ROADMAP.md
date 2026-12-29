@@ -357,6 +357,23 @@ archguard chống drift; tránh lỗi V1 (god-object, switch chuỗi, key bare-n
    tải hiện tại dao động ±20%; bench e2e thuộc Inc10).
 6. **Operators thành ma trận dữ liệu** `(op × lớp trái × lớp phải) → result carrier/opcode` từ probe truth table
    (gồm unary/binary/compound, vector, collection); xóa switch operators ở sema+emit.
+   **DONE (2026-12-29)**: sema sở hữu typing matrix (`sema/operator_matrix.go`: `binaryOpFamily` +
+   `arithRank` + `classifyOpnd` + 7 binary/3 unary ordered rows `op-*` trên `contract.Row`;
+   `VectorBinaryResult` gấp vào row `op-vector-abi` rồi xóa; `compoundWantOK` nuốt gate compound
+   của graph-field từ `assign.go`, verdict giữ nguyên); `sema/operators.go` chỉ còn dispatcher.
+   Emit sở hữu wire matrix (`emit/operators.go`: `assignBaseTable`/`assignTokenTable`/
+   `vectorOpTokenTable`/`unaryOpTable` thay 4 switch, `compoundIsStringAdd`/`isCompoundAssignOp`
+   chủ duy nhất cho 5 điểm rewrite string-`+=` ở `emit/assign.go`). Probe tươi `I6P01`–`I6P60`
+   (60 ô, candidate khớp stock 57/60; ba divergence giữ hành vi candidate có ghi nhận trong
+   census: vector `/`, compound float+=int64, compound vector khác lớp reject). Archguard
+   `TestOperatorMatrixSingleOwner` cấm dispatch trực tiếp trên operator ở sema+emit+lower ngoài
+   bảng kèm lý do (đã kiểm chứng đỏ); allowlist carrier Inc5 thu hẹp (bỏ entry
+   `sema/operators.go`, vector/assign thành từng hàm). LOC prod non-test 27690→27586 (**−104**).
+   Cổng thật: `go test ./compiler/... -count=1` 18 package ok, vet/gofmt sạch, census đủ 6 project
+   0 diag deterministic (pvz 330/331, fishit 536/537, digapet 256/257, lethalrun 115/116,
+   plantsvspet 118/119, stealapet 319/320), field-diff fish-it assemblies=23 graphs=500
+   manifest=462 — trùng khít baseline Inc5, bench `EmitPipeline` A/B xen kẽ 7 vòng với cây Inc5:
+   median Inc6 ~0.872 ms/op vs Inc5 ~0.894 ms/op (trong nhiễu tải máy, không hồi quy rõ ràng).
 7. **Hết stringly + JSON-once ở các biên**: validate register space handlers theo `wire.IDSpaceOf`; roles suy từ carrier
    identity của mirror signatures (không so tên); toolchain dùng `dialect.ID` (int64 newtype, xem quyết định
    kiểu ID bên dưới) cho mọi trường ID của cả mirror lẫn editor doc —

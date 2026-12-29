@@ -188,7 +188,7 @@ func (c *checker) checkAssign(st *ast.AssignStmt) {
 				editor = p.Editor
 			}
 		}
-		compound := st.Op != ast.AssignOpEq
+		compound := isCompoundAssign(st.Op)
 		var op ast.BinaryOp
 		if compound {
 			op, _ = st.Op.Binary()
@@ -204,7 +204,7 @@ func (c *checker) checkAssign(st *ast.AssignStmt) {
 		}
 		return
 	}
-	if st.Op == ast.AssignOpEq {
+	if !isCompoundAssign(st.Op) {
 		if targetT.Valid() && (vv.Type.Valid() || vv.Form.Kind == FormNil) &&
 			!c.reg.CompatibleValue(targetT, vv, AssignCompat(false)) {
 			c.diag(RuleSemaAssignMismatch, st.Value.Span(), "cannot assign value to target")

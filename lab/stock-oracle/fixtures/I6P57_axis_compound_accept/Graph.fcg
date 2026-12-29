@@ -1,0 +1,9 @@
+import "StdLibrary.fcc" as StdLibrary
+import "Math.fcc" as Math
+static graph P {
+  func Run(a Vector3) float {
+    var x Vector3 = a
+    x.X += 1.0
+    return x.X
+  }
+}

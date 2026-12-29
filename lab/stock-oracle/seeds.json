@@ -2,8 +2,8 @@
   "schema": "craftland-seeds-v1",
   "generatedBy": "lab/stock-oracle/gen_seeds.py",
   "counts": {
-    "total": 127,
-    "run": 127
+    "total": 187,
+    "run": 187
   },
   "seeds": [
     {
@@ -1589,6 +1589,671 @@
       ],
       "fixtureSha256": "71f832b718a78ac68a002d7b3680b66cb4b1e50bb51fb4e92caf5caef58bcd61",
       "run": true
+    },
+    {
+      "case": "I6P01_neg_int64_reject",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.1 (unary minus int64 reject)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P01_neg_int64_reject",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "c89c983ef506805e596a8b23c87f832071012a914be7c0e0343d2b19f6c57168"
+    },
+    {
+      "case": "I6P02_neg_string_reject",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.1 (unary minus string reject)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P02_neg_string_reject",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "0d57b6a26bae6d6434ff60ea2c57f7703c3800c8f0856647e6842692084c7df0"
+    },
+    {
+      "case": "I6P03_neg_number_accept",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.1 (unary minus Number accept)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P03_neg_number_accept",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "682e27f311d8e21027dc1904667db394a1c3ad93edea1651d41f283dc5e6fcca"
+    },
+    {
+      "case": "I6P04_neg_bigfloat_accept",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.1 (unary minus BigFloat accept)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P04_neg_bigfloat_accept",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "56721a4adc469e2741a73936d7b042ff8ad12c7dda738843ac6a13657396ff13"
+    },
+    {
+      "case": "I6P05_unary_accepts_batch",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.1 (unary +float/-int/~int/!float accepts)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P05_unary_accepts_batch",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "00cefb08c4c3c7f8494878f7c1f7c8fb1cbcd48f5217754ae426fc846021e896"
+    },
+    {
+      "case": "I6P06_bitnot_number_reject",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.1 (unary ~Number reject)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P06_bitnot_number_reject",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "fd9afd03ee143ea0ed0ba0d20e300b1041a7d10fec62a52f74c16b8ea24284b8"
+    },
+    {
+      "case": "I6P07_bitnot_float_reject",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.1 (unary ~float reject)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P07_bitnot_float_reject",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "a82795649ad316e1e4d30506de115e2dadea4be4e6083b66d75fdc920bde7bf1"
+    },
+    {
+      "case": "I6P08_bitnot_bool_reject",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.1 (unary ~bool reject)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P08_bitnot_bool_reject",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "d7128b3992f6fe3bc2a81a5b13017c63f5b24ab003496101b824c407c7a54505"
+    },
+    {
+      "case": "I6P09_not_int64_accept",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.1 (unary !int64 accept)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P09_not_int64_accept",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "6730296f62ad9cac8aa2c39b89deddb86a35db33053226267348d8e71289a1fe"
+    },
+    {
+      "case": "I6P10_not_string_accept",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.1 (unary !string accept)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P10_not_string_accept",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "061a11b22c387baa175137ca205921c3372b471dc70a5f8cd3578645319e5f4d"
+    },
+    {
+      "case": "I6P11_not_vector_accept",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.1 (unary !Vector3 accept)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P11_not_vector_accept",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "8cb8817a572a63bb522044632bf73d52ebf601122cbf419b82ea4f836eb233be"
+    },
+    {
+      "case": "I6P12_not_nil",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.1/§10.2 (unary !nil accept)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P12_not_nil",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "6580606f25badfd73db555e839101abd26ca48824c8bc7e46e4f469d57ff6641"
+    },
+    {
+      "case": "I6P13_neg_vector_reject",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.1 (unary minus Vector3 reject)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P13_neg_vector_reject",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "dc18698cb7b63fb1e8176a37ff97281c839a2557d3a1ce84e3c7f0494972ecba"
+    },
+    {
+      "case": "I6P14_neg_enum_reject",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.1 (unary minus int-enum reject)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P14_neg_enum_reject",
+      "files": [
+        "Graph.fcg",
+        "Types.fcc"
+      ],
+      "fixtureSha256": "90d08bcbab30bb1e420f7d7437fe437be97a9565f05ef044671fa856dac96926"
+    },
+    {
+      "case": "I6P15_arith_promotion_accepts",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.1 (arithmetic promotion accepts)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P15_arith_promotion_accepts",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "c51084a779a5d82cc96ab9622442ce21a02dfa672bdd9cc82274233f41affc00"
+    },
+    {
+      "case": "I6P16_mod_bigfloat_reject",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.1 (arithmetic % BigFloat reject)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P16_mod_bigfloat_reject",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "f6c2e6fc2ec24fd619849ef85f3496e9b0ba46a14446314ce94c713bf67226ac"
+    },
+    {
+      "case": "I6P17_int64_plain_add_reject",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.1/§9.2 (int64 plain binary reject)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P17_int64_plain_add_reject",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "4154c1899685e418c20632465accbf3aadd38c855093d1e920a0d5db94152576"
+    },
+    {
+      "case": "I6P18_int64_plain_add_float_reject",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.1/§9.2 (int64+float plain binary reject)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P18_int64_plain_add_float_reject",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "509417fcdd819476b06c3dfab77cef95f4377a4f85fbce13f1fe585524b93d43"
+    },
+    {
+      "case": "I6P19_string_sub_reject",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.1 (string - string reject)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P19_string_sub_reject",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "2b8cfffaa679b73958251b19d27536bb91236c6fc25e3e4849ffa32a395cabd5"
+    },
+    {
+      "case": "I6P20_string_mul_int_reject",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.1 (string * int reject)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P20_string_mul_int_reject",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "86637f9796069b30fd90985d214da854b6f71f0ac6da66a5430a338736ff3969"
+    },
+    {
+      "case": "I6P21_bool_add_reject",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.1 (bool + bool reject)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P21_bool_add_reject",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "35842f10f070c74880fdb126e77de08d5087c4512a73a204c4f271a3f208f207"
+    },
+    {
+      "case": "I6P22_string_concat_accepts",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.1 (string concat either side accepts)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P22_string_concat_accepts",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "23e47ee94decf3524a0cb5e326f895464a2f1fbf3bc9cd6edf001cf786d0af8c"
+    },
+    {
+      "case": "I6P23_enum_arith_reject",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.1 (int-enum arithmetic reject)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P23_enum_arith_reject",
+      "files": [
+        "Graph.fcg",
+        "Types.fcc"
+      ],
+      "fixtureSha256": "dc0a299a12c58d481de9664455e438f0d9d37e6b4eba16429afadecc33186f92"
+    },
+    {
+      "case": "I6P24_stringenum_concat",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.1 (string-enum + string concat accept)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P24_stringenum_concat",
+      "files": [
+        "Graph.fcg",
+        "Types.fcc"
+      ],
+      "fixtureSha256": "daa2a2027230cdae1189a3060a82bd74e6c89ac100c0d03b2d8093c22ef1671e"
+    },
+    {
+      "case": "I6P25_bitwise_int64_reject",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.1 (bitwise int64 reject)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P25_bitwise_int64_reject",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "08f46672165862be119b344dbf4a77c069399e141cf226d3139597b952f9f5fa"
+    },
+    {
+      "case": "I6P26_shift_float_reject",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.1 (shift by float reject)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P26_shift_float_reject",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "7c8b38f8263f4a3f158ed07920ad4e08fa22e8dfe3483b470e01fcdb87485c6e"
+    },
+    {
+      "case": "I6P27_eq_anypair_accepts",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.1 (equality any-pair accepts)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P27_eq_anypair_accepts",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "af5c7e08c4ecaf182b3a6b651d90ed29e52965ff679ce644dfc09b2a48020956"
+    },
+    {
+      "case": "I6P28_order_string_reject",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.1 (ordering string reject)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P28_order_string_reject",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "0d39d543b81e939a996494b8753f4bbb0a48e88b48a0774986d0fbf31303f3a1"
+    },
+    {
+      "case": "I6P29_order_bool_reject",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.1 (ordering bool reject)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P29_order_bool_reject",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "1976ef215f4fea5718596c4264603ccb52cde903035961047b408c24b1e62fb5"
+    },
+    {
+      "case": "I6P30_order_nil_accepts",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.1/§10.2 (ordering with nil accepts)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P30_order_nil_accepts",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "0924019042ffe54921af4fb85e6681224708336be06c62bba8ea8b20ab909b71"
+    },
+    {
+      "case": "I6P31_eq_nil_nil",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.1/§10.2 (nil == nil accept)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P31_eq_nil_nil",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "154ac8803f85c9c566e1b15b0ab506b9cf9182fb4c2d2c61d5563ab4d12679f8"
+    },
+    {
+      "case": "I6P32_order_vector_reject",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.1 (ordering Vector3 reject)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P32_order_vector_reject",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "8d945b8465205b60ac0fd0220b736faaa631e0fdd49bac29583593c544a3fb2e"
+    },
+    {
+      "case": "I6P33_order_intenum_accept",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.1 (ordering int-enum accept)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P33_order_intenum_accept",
+      "files": [
+        "Graph.fcg",
+        "Types.fcc"
+      ],
+      "fixtureSha256": "3256d7ed78459c0127004c41135a571e670fa9f8ed9647552c7074551e77d5b9"
+    },
+    {
+      "case": "I6P34_order_stringenum_reject",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.1 (ordering string-enum reject)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P34_order_stringenum_reject",
+      "files": [
+        "Graph.fcg",
+        "Types.fcc"
+      ],
+      "fixtureSha256": "7876c585bb00254143eaad1d35838282d3b157f79cf6183145cf4c996f42abce"
+    },
+    {
+      "case": "I6P35_logical_int_reject",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.1 (logical int reject)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P35_logical_int_reject",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "f58df7f48d02c95fd3fa2a7fe64b76b72b8ffb18d1cc6dfd0de9ebb48d4e72a2"
+    },
+    {
+      "case": "I6P36_logical_mixed_reject",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.1 (logical mixed bool/int reject)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P36_logical_mixed_reject",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "176e3347f6b3c6864d9ae0764b77277a02e917bc13108c03e9ba81d060269094"
+    },
+    {
+      "case": "I6P37_order_int64_bigfloat_accept",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.1 (ordering int64/BigFloat accept)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P37_order_int64_bigfloat_accept",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "e1d9cff3536b08294959a65b2283d8368108718c602f4eb4c72e0969dbda2dd7"
+    },
+    {
+      "case": "I6P38_vector_mismatch_reject",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.1/§10.1 (Vector3+Vector2 reject)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P38_vector_mismatch_reject",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "ea9d1079ef711e07fcbb277137a0ba77b3ce1caa4e98b0e5e23424f74bdfc572"
+    },
+    {
+      "case": "I6P39_vector_add_int_reject",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.1/§10.1 (Vector3+int reject)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P39_vector_add_int_reject",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "a3a4c602cc8d2329bb86753a828444acc41927d7271430d1b19a547a25f51290"
+    },
+    {
+      "case": "I6P40_vector_mul_vector_reject",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.1/§10.1 (Vector3*Vector3 reject)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P40_vector_mul_vector_reject",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "5004a2f0be99713873bd9fbb7adb046e6eb41cd1d2fa2b4139346a1b7b00f1e2"
+    },
+    {
+      "case": "I6P41_vector_scale_accepts",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.1/§10.1 (vector scale/sub accepts)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P41_vector_scale_accepts",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "16b4f074315805e58d4068648b91512902b8399084b8accacaf90e92aa282702"
+    },
+    {
+      "case": "I6P42_vector_div_reject",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.1/§10.1 (vector/float: stock accepts via Mul; candidate divergence)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P42_vector_div_reject",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "4794a563538fe1a5a5f23669db680447d621ed6624008694902c0e04b3cdce5e"
+    },
+    {
+      "case": "I6P43_quaternion_add_reject",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.1/§10.1 (Quaternion+Quaternion reject)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P43_quaternion_add_reject",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "e6b847231c8769a49b121a79106627940deddc7d5ee3ee975c23ea6fb904844a"
+    },
+    {
+      "case": "I6P44_vector_string_concat",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.1 (Vector3+string concat fallthrough accept)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P44_vector_string_concat",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "fcc683ee367361371bc9b2e36dd38741a65d027833b6ff36ea3445eb8f838d00"
+    },
+    {
+      "case": "I6P45_compound_int64_accept",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §7.6/§8.1 (compound int64 accepts)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P45_compound_int64_accept",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "baf5e3d697ddc08a33dbf62afefd83ccb6675da09af2d799d2ed0f89474c294f"
+    },
+    {
+      "case": "I6P46_compound_float_int64",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §7.6/§8.1 (compound float+=int64: stock rejects; candidate divergence)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P46_compound_float_int64",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "d548cd18597a72581f8ddffa8b3feac29d0c4de3c63ba3416f6079bca3d9791a"
+    },
+    {
+      "case": "I6P47_compound_bigfloat_mod_reject",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §7.6/§8.1 (compound BigFloat %= reject)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P47_compound_bigfloat_mod_reject",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "79e17cc050e0edc561e6290d2c07baf4ae5635f254e9ba63e554ad8cd964921a"
+    },
+    {
+      "case": "I6P48_compound_string_accept",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §7.6/§8.1 (compound string+=int accept)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P48_compound_string_accept",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "e9ffc3b4d59feec42f2f729d3e52936fdf41ba683c597d44084785a0392eb3f5"
+    },
+    {
+      "case": "I6P49_compound_bool_reject",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §7.6/§8.1 (compound bool+= reject)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P49_compound_bool_reject",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "6296ac8abba2e4365c826ca528e7e9bf3f1895694e929e6cd65ee6bd42bb42bf"
+    },
+    {
+      "case": "I6P50_compound_bitwise_int64_reject",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §7.6/§8.1 (compound int64 &= reject)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P50_compound_bitwise_int64_reject",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "c4a4a54465d956649ac121c173c4384c720ef7e91addf4b005c2466278e18cce"
+    },
+    {
+      "case": "I6P51_compound_bitwise_accepts",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §7.6/§8.1 (compound bitwise int accepts)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P51_compound_bitwise_accepts",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "736e695ce0414fb3aabea70c0dea113258d24d2bf95de2c08f0f0d97881da53b"
+    },
+    {
+      "case": "I6P52_indexed_compound_int64_accept",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §7.6/§8.3 (indexed compound int64 accept)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P52_indexed_compound_int64_accept",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "09a126008a6c22ccc15a0b59f3a2bbc237330a9473991e3a79c915f4b597697e"
+    },
+    {
+      "case": "I6P53_indexed_compound_string",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §7.6/§8.3 (indexed compound string accept)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P53_indexed_compound_string",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "ba25c9957c0dbffa03eb8571f4c2cab0a08ab6ce726901a545907ec942ce4b62"
+    },
+    {
+      "case": "I6P54_indexed_compound_map_accept",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §7.6/§8.3 (indexed compound map accept)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P54_indexed_compound_map_accept",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "007fb0154d3f34f226d7799fc490481985425aaf88bf0457e11c3e96e7f5817f"
+    },
+    {
+      "case": "I6P55_compound_vector_accepts",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §7.6/§8.1 (compound vector: stock rejects at typing; candidate rejects at emit mode)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P55_compound_vector_accepts",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "d3c6838fce98f6f642ea699cc6d603a9223040ba34da090360d4ec6b91333999"
+    },
+    {
+      "case": "I6P56_compound_vector_mulvec_reject",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §7.6/§8.1 (compound vector*=vector reject)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P56_compound_vector_mulvec_reject",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "26d023425c1536fbf1d465786f3039a9c4fc6fa7bf2ff353f43c5174018e31f7"
+    },
+    {
+      "case": "I6P57_axis_compound_accept",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §7.6/§10.1 (vector axis compound accept)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P57_axis_compound_accept",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "dac9e759df929562e534e787d7b415293b35b9e01ba58305f4aca3030e813de4"
+    },
+    {
+      "case": "I6P58_compound_number_int64",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §7.6/§8.1 (compound Number+=int64 accept)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P58_compound_number_int64",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "5d1a0327c0824ebc009cf30b4e8976a199d524ea47c583f57bf82fa34c89faed"
+    },
+    {
+      "case": "I6P59_compound_int_bigfloat",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §7.6/§8.1 (compound int+=BigFloat reject: result does not fit)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P59_compound_int_bigfloat",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "13db053f0c38c1941d83984c412472c0e49033ab6ada54e929a25799db9e1f40"
+    },
+    {
+      "case": "I6P60_compound_number_bigfloat",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §7.6/§8.1 (compound Number+=BigFloat accept)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I6P60_compound_number_bigfloat",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "0aee5555f39186ec635e3b1321260fc63d745fe97cc6f2a399d448f89a5e4170"
     }
   ]
 }

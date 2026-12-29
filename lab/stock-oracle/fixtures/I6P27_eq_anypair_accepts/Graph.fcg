@@ -1,0 +1,10 @@
+import "StdLibrary.fcc" as StdLibrary
+import "Math.fcc" as Math
+static graph P {
+  func Run(i int, s string, v Vector3, b bool) bool {
+    var x bool = i == s
+    var y bool = v == i
+    var z bool = b != s
+    return x
+  }
+}

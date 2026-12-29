@@ -8,10 +8,20 @@ import (
 	"craftland/compiler/internal/wire"
 )
 
-// operatorRow is one row of the single operator table: binary
-// op → opcode (dialect), selector, result carrier shape.
+// Operator wire matrix (Phase 8R Increment 6). Every operator
+// decision on the emit side — binary op -> opcode/selector/
+// return carrier, compound assign op -> base binary op, setter
+// mode per target carrier, vector intrinsic token, unary wire
+// shape — is declared as data in this file; the dispatchers
+// below only look rows up. Typing/promotion results arrive
+// already decided by sema (sema/operator_matrix.go); emit owns
+// opcode selection, parameter order, and return-pin shape.
 // Compound assignment reuses the same rows via the assign-op
-// binary mapping in package ast (AssignOp.Binary).
+// binary mapping tables here (mirror of ast.AssignOp.Binary;
+// emit does not import frontend/ast).
+
+// operatorRow is one row of the binary operator table: binary
+// op -> opcode (dialect), selector, result carrier shape.
 type operatorRow struct {
 	op       ir.BinaryOp
 	opcode   dialect.Opcode
@@ -50,73 +60,102 @@ func operatorInfo(op ir.BinaryOp) (operatorRow, bool) {
 	return operatorRow{}, false
 }
 
-// assignBaseBinaryOp maps a compound assign op to its binary
-// operator (IR-local mirror of ast.AssignOp.Binary; emit does
-// not import frontend/ast).
+// assignBaseRow maps a compound assign op to the binary
+// operator it computes with (IR-local mirror of
+// ast.AssignOp.Binary).
+type assignBaseRow struct {
+	assign ir.AssignOp
+	base   ir.BinaryOp
+}
+
+var assignBaseTable = []assignBaseRow{
+	{ir.AssignOpAdd, ir.OpAdd},
+	{ir.AssignOpSub, ir.OpSub},
+	{ir.AssignOpMul, ir.OpMul},
+	{ir.AssignOpDiv, ir.OpDiv},
+	{ir.AssignOpMod, ir.OpMod},
+	{ir.AssignOpBitAnd, ir.OpBitAnd},
+	{ir.AssignOpBitOr, ir.OpBitOr},
+	{ir.AssignOpBitXor, ir.OpBitXor},
+	{ir.AssignOpShl, ir.OpShl},
+	{ir.AssignOpShr, ir.OpShr},
+}
+
 func assignBaseBinaryOp(op ir.AssignOp) (ir.BinaryOp, bool) {
-	switch op {
-	case ir.AssignOpAdd:
-		return ir.OpAdd, true
-	case ir.AssignOpSub:
-		return ir.OpSub, true
-	case ir.AssignOpMul:
-		return ir.OpMul, true
-	case ir.AssignOpDiv:
-		return ir.OpDiv, true
-	case ir.AssignOpMod:
-		return ir.OpMod, true
-	case ir.AssignOpBitAnd:
-		return ir.OpBitAnd, true
-	case ir.AssignOpBitOr:
-		return ir.OpBitOr, true
-	case ir.AssignOpBitXor:
-		return ir.OpBitXor, true
-	case ir.AssignOpShl:
-		return ir.OpShl, true
-	case ir.AssignOpShr:
-		return ir.OpShr, true
+	for _, r := range assignBaseTable {
+		if r.assign == op {
+			return r.base, true
+		}
 	}
 	return 0, false
 }
 
+// assignTokenRow spells one assign op for diagnostics.
+type assignTokenRow struct {
+	assign ir.AssignOp
+	token  string
+}
+
+var assignTokenTable = []assignTokenRow{
+	{ir.AssignOpEq, "="},
+	{ir.AssignOpAdd, "+="},
+	{ir.AssignOpSub, "-="},
+	{ir.AssignOpMul, "*="},
+	{ir.AssignOpDiv, "/="},
+	{ir.AssignOpMod, "%="},
+	{ir.AssignOpBitAnd, "&="},
+	{ir.AssignOpBitOr, "|="},
+	{ir.AssignOpBitXor, "^="},
+	{ir.AssignOpShl, "<<="},
+	{ir.AssignOpShr, ">>="},
+}
+
+func assignOpToken(op ir.AssignOp) string {
+	for _, r := range assignTokenTable {
+		if r.assign == op {
+			return r.token
+		}
+	}
+	return "="
+}
+
+// vectorOpTokenRow is one vector-ABI binary op spelling. The
+// token bridges to sema.VectorABI.BinaryByToken, which keys
+// intrinsics by written token so emit never imports
+// frontend/ast for enum keys.
+type vectorOpTokenRow struct {
+	op    ir.BinaryOp
+	token string
+}
+
+var vectorOpTokenTable = []vectorOpTokenRow{
+	{ir.OpAdd, "+"},
+	{ir.OpSub, "-"},
+	{ir.OpMul, "*"},
+}
+
 func vectorToken(op ir.BinaryOp) (string, bool) {
-	switch op {
-	case ir.OpAdd:
-		return "+", true
-	case ir.OpSub:
-		return "-", true
-	case ir.OpMul:
-		return "*", true
+	for _, r := range vectorOpTokenTable {
+		if r.op == op {
+			return r.token, true
+		}
 	}
 	return "", false
 }
 
-func assignOpToken(op ir.AssignOp) string {
-	switch op {
-	case ir.AssignOpEq:
-		return "="
-	case ir.AssignOpAdd:
-		return "+="
-	case ir.AssignOpSub:
-		return "-="
-	case ir.AssignOpMul:
-		return "*="
-	case ir.AssignOpDiv:
-		return "/="
-	case ir.AssignOpMod:
-		return "%="
-	case ir.AssignOpBitAnd:
-		return "&="
-	case ir.AssignOpBitOr:
-		return "|="
-	case ir.AssignOpBitXor:
-		return "^="
-	case ir.AssignOpShl:
-		return "<<="
-	case ir.AssignOpShr:
-		return ">>="
-	}
-	return "="
+// isCompoundAssignOp reports whether op is a compound assign
+// (everything except plain "="). Single owner for the check.
+func isCompoundAssignOp(op ir.AssignOp) bool {
+	return op != ir.AssignOpEq
+}
+
+// compoundIsStringAdd reports the string-concat compound case:
+// += on a string-domain target lowers through the Connect
+// concat rewrite instead of a setter arithmetic mode. Single
+// owner for the predicate (assignmentMode + the assign.go
+// rewrite sites).
+func compoundIsStringAdd(t ir.TypeRef, op ir.AssignOp) bool {
+	return op == ir.AssignOpAdd && t.IsString()
 }
 
 // assignmentMode maps a compound-assign op to the stock setter
@@ -135,10 +174,10 @@ func assignmentMode(t ir.TypeRef, op ir.AssignOp) (int64, bool) {
 	if !ok {
 		return 0, false
 	}
-	carrier := carrierOf(t)
-	if base == ir.OpAdd && t.IsString() {
+	if compoundIsStringAdd(t, op) {
 		return 0, true
 	}
+	carrier := carrierOf(t)
 	if row.bitwise {
 		if carrier == dialect.BuiltinInt {
 			return row.selector, true
@@ -164,16 +203,54 @@ func (b *builder) stringConcatValue(span contract.Span, current, rhs *wire.Msg) 
 	return funcVal(m)
 }
 
+// unaryShape classifies the wire lowering of one unary op.
+// The table below is the only place ir.UnaryOp values are
+// dispatched on; emitUnary switches on the shape.
+type unaryShape uint8
+
+const (
+	unaryNot unaryShape = iota
+	unaryNegMul
+	unaryPassthrough
+	unaryBitNot
+)
+
+type unaryOpRow struct {
+	op    ir.UnaryOp
+	shape unaryShape
+}
+
+var unaryOpTable = []unaryOpRow{
+	{ir.OpNot, unaryNot},
+	{ir.OpNeg, unaryNegMul},
+	{ir.OpPos, unaryPassthrough},
+	{ir.OpBitNot, unaryBitNot},
+}
+
+func unaryShapeOf(op ir.UnaryOp) (unaryShape, bool) {
+	for _, r := range unaryOpTable {
+		if r.op == op {
+			return r.shape, true
+		}
+	}
+	return 0, false
+}
+
 func (b *builder) emitUnary(fc *fnCtx, span contract.Span, op ir.UnaryOp, operand *ir.Expr) *wire.Msg {
 	v := b.emitValueExpr(fc, operand)
-	switch op {
-	case ir.OpNot:
+	shape, ok := unaryShapeOf(op)
+	if !ok {
+		b.unsupported(span, "unary op %d unsupported", op)
+		return wire.NewMsg(wire.MsgVarValue)
+	}
+	switch shape {
+	case unaryNot:
 		m := callerMsg(b.posString(span), dialect.OpNot.CallerName(), b.opcode(dialect.OpNot, span), []*wire.Msg{v}, nil)
 		if id, ok := pinOf(dialect.BuiltinBool); ok {
 			m.Set(wire.FuncCaller_ReturnType, wire.VarintValue(id))
 		}
 		return funcVal(m)
-	case ir.OpNeg:
+	case unaryNegMul:
 		// Unary minus lowers through Arithmetic(-1 * v) (V1
 		// lowerBinary); selector from OpMul, ReturnType Number.
 		mulRow, _ := operatorInfo(ir.OpMul)
@@ -185,9 +262,9 @@ func (b *builder) emitUnary(fc *fnCtx, span contract.Span, op ir.UnaryOp, operan
 			m.Set(wire.FuncCaller_ReturnType, wire.VarintValue(id))
 		}
 		return funcVal(m)
-	case ir.OpPos:
+	case unaryPassthrough:
 		return v
-	case ir.OpBitNot:
+	case unaryBitNot:
 		// Stock shape (lab S005): BitwiseNot (118), one param,
 		// int return pin. Operand int-only enforced by sema.
 		m := callerMsg(b.posString(span), dialect.OpBitwiseNot.CallerName(), b.opcode(dialect.OpBitwiseNot, span), []*wire.Msg{v}, nil)
@@ -195,10 +272,8 @@ func (b *builder) emitUnary(fc *fnCtx, span contract.Span, op ir.UnaryOp, operan
 			m.Set(wire.FuncCaller_ReturnType, wire.VarintValue(id))
 		}
 		return funcVal(m)
-	default:
-		b.unsupported(span, "unary op %d unsupported", op)
-		return wire.NewMsg(wire.MsgVarValue)
 	}
+	return wire.NewMsg(wire.MsgVarValue)
 }
 
 func (b *builder) emitBinary(fc *fnCtx, e *ir.Expr) *wire.Msg {

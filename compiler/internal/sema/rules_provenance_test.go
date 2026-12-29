@@ -59,6 +59,20 @@ func TestRuleTablesProvenance(t *testing.T) {
 		litCastIDs = append(litCastIDs, r.Rule.ID)
 	}
 	checkRules(t, "litCastRows", litCastIDs, rulesOf(litCastRows))
+
+	// Operator rows (Phase 8R Inc6): same provenance shape;
+	// row order/verdicts are pinned behaviourally by
+	// TestUnaryResult/TestBinaryResult*/TestVectorBinaryResult.
+	binIDs := make([]string, 0, len(binaryOpRows))
+	for _, r := range binaryOpRows {
+		binIDs = append(binIDs, r.Rule.ID)
+	}
+	checkRules(t, "binaryOpRows", binIDs, rulesOf(binaryOpRows))
+	unIDs := make([]string, 0, len(unaryOpRows))
+	for _, r := range unaryOpRows {
+		unIDs = append(unIDs, r.Rule.ID)
+	}
+	checkRules(t, "unaryOpRows", unIDs, rulesOf(unaryOpRows))
 	wantNames := []string{
 		"Func", "Event", "Tuple", "Component", "Enum",
 		"Alias", "Define", "FuncPoint", "DeclareGraph", "Graph",

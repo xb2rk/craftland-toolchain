@@ -23,7 +23,7 @@ func (b *builder) statementCallerByOp(span contract.Span, op dialect.Opcode, par
 }
 
 func (b *builder) emitAssignOp(fc *fnCtx, span contract.Span, target *ir.Expr, op ir.AssignOp, value *ir.Expr) []*wire.Msg {
-	compound := op != ir.AssignOpEq
+	compound := isCompoundAssignOp(op)
 	switch target.Kind {
 	case ir.ExprIdent:
 		return b.emitIdentAssign(fc, span, target, op, value, compound)
@@ -69,7 +69,7 @@ func (b *builder) setterRHS(fc *fnCtx, span contract.Span, target *ir.Expr, op i
 		return nil, 0, false
 	}
 	rhs := b.emitValueExpr(fc, value)
-	if compound && op == ir.AssignOpAdd && target.Type.IsString() {
+	if compound && compoundIsStringAdd(target.Type, op) {
 		concat := b.stringConcatValue(span, b.emitValueExpr(fc, target), rhs)
 		if concat == nil {
 			return nil, 0, false
@@ -213,7 +213,7 @@ func (b *builder) emitGraphFieldAssign(fc *fnCtx, span contract.Span, target *ir
 	// SetSelfGraphProperty (V1 lowerGraphFieldWrite Self path).
 	if !pl.Editor && pl.Target.Module == fc.module && p.Object.Kind == ir.ExprIdent {
 		rhs := b.emitValueExpr(fc, value)
-		if compound && op == ir.AssignOpAdd && target.Type.IsString() {
+		if compound && compoundIsStringAdd(target.Type, op) {
 			concat := b.stringConcatValue(span, b.emitValueExpr(fc, target), rhs)
 			if concat == nil {
 				return nil
@@ -225,7 +225,7 @@ func (b *builder) emitGraphFieldAssign(fc *fnCtx, span contract.Span, target *ir
 	}
 	recv := b.graphFieldReceiver(fc, p.Object)
 	rhs := b.emitValueExpr(fc, value)
-	if compound && op == ir.AssignOpAdd && target.Type.IsString() {
+	if compound && compoundIsStringAdd(target.Type, op) {
 		_, isPostfix := p.Object.Payload.(*ir.GenericPostfixPayload)
 		if isPostfix {
 			pos := p.NameSpan
@@ -252,7 +252,7 @@ func (b *builder) emitSelfFieldMemberAssign(fc *fnCtx, span contract.Span, targe
 		return nil
 	}
 	rhs := b.emitValueExpr(fc, value)
-	if compound && op == ir.AssignOpAdd && target.Type.IsString() {
+	if compound && compoundIsStringAdd(target.Type, op) {
 		concat := b.stringConcatValue(span, b.emitValueExpr(fc, target), rhs)
 		if concat == nil {
 			return nil
@@ -281,7 +281,7 @@ func (b *builder) emitPropertyAssign(fc *fnCtx, span contract.Span, target *ir.E
 	}
 	host := b.emitValueExpr(fc, propertyHost(p.Object))
 	rhs := b.emitValueExpr(fc, value)
-	if compound && op == ir.AssignOpAdd && target.Type.IsString() {
+	if compound && compoundIsStringAdd(target.Type, op) {
 		getID, gok := b.apiID("", "GetReplicationData")
 		if !gok {
 			b.diag(RuleEmitMissingID, span, "GetReplicationData API unresolved")

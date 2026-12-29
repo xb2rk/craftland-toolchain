@@ -69,19 +69,22 @@ func (s VectorABI) AxisRead(axis dialect.VectorAxis) (string, bool) {
 	return a.Read, ok && a.Read != ""
 }
 
+// vectorTokenOps maps a written operator token to the binary
+// op it spells. Emit consumes tokens so it never imports
+// frontend/ast for enum keys. Vector binary typing lives in
+// the operator matrix (operator_matrix.go, op-vector-abi row).
+var vectorTokenOps = map[string]ast.BinaryOp{
+	"+": ast.OpAdd, "-": ast.OpSub, "*": ast.OpMul,
+}
+
 // BinaryByToken returns the binary intrinsic name for a
-// written operator token ("+", "-", "*"). Emit consumes
-// tokens so it never imports frontend/ast for enum keys.
+// written operator token ("+", "-", "*").
 func (s VectorABI) BinaryByToken(tok string) (string, bool) {
-	switch tok {
-	case "+":
-		return s.BinaryName(ast.OpAdd)
-	case "-":
-		return s.BinaryName(ast.OpSub)
-	case "*":
-		return s.BinaryName(ast.OpMul)
+	op, ok := vectorTokenOps[tok]
+	if !ok {
+		return "", false
 	}
-	return "", false
+	return s.BinaryName(op)
 }
 
 // BinaryName returns the binary intrinsic name for an op.
@@ -168,38 +171,4 @@ func (r *Registry) VectorAxisWriteOK(base TypeHandle, axis dialect.VectorAxis, v
 		return ok
 	}
 	return true
-}
-
-// VectorBinaryResult types vector binary operations as V1
-// bindVectorOperator: `*` scales by a number scalar on either
-// side; `+`/`-`/`*` between same-carrier vectors use the ABI
-// intrinsic. Quaternion has no binary ABI. Callers fall
-// through to scalar rules on failure (V1 bindOperator order),
-// which is why equality/concat still work on vector operands.
-func (r *Registry) VectorBinaryResult(op ast.BinaryOp, left, right CastValue) (TypeHandle, bool) {
-	if op == ast.OpMul && numberScalar(left.Type) {
-		if spec, ok := VectorABISpec(right.Type); ok {
-			if _, ok := spec.BinaryName(op); ok {
-				return right.Type, true
-			}
-		}
-		return TypeHandle{}, false
-	}
-	spec, ok := VectorABISpec(left.Type)
-	if !ok {
-		return TypeHandle{}, false
-	}
-	if _, ok := spec.BinaryName(op); !ok {
-		return TypeHandle{}, false
-	}
-	if op == ast.OpMul {
-		if !numberScalar(right.Type) {
-			return TypeHandle{}, false
-		}
-		return left.Type, true
-	}
-	if !SameType(left.Type, right.Type) {
-		return TypeHandle{}, false
-	}
-	return left.Type, true
 }

@@ -24,6 +24,10 @@ var carrierBehaviorAllowlist = map[string]map[string]string{
 	// The Inc5 tables themselves.
 	"emit/carrier_behavior.go": {"*": "Inc5 carrier behavior tables (zero/encode/cast-lit/enum-decode plans) live here by design"},
 	"sema/cast_literal.go":     {"*": "Inc5 literal-cast ordered rows (litCastRows) live here by design"},
+	// The Inc6 operator matrices (carrier comparisons are the
+	// operand classes their rows key on).
+	"sema/operator_matrix.go": {"*": "Inc6 operator typing matrix (ordered rows + operand classification) lives here by design"},
+	"emit/operators.go":       {"*": "Inc6 operator wire matrix (opcode/compound-mode/vector/unary tables) lives here by design"},
 	// Identity/vocabulary helpers, not behavior dispatch.
 	"emit/types.go": {
 		"carrierOf":  "ScalarKind->BuiltinType vocabulary mapping (identity, not behavior)",
@@ -34,11 +38,17 @@ var carrierBehaviorAllowlist = map[string]map[string]string{
 		"isEntityEnumBase": "entity enum-base identity check feeding the enum-decode entity pre-branch",
 	},
 	// Declared future owners (later 8R increments retire these).
-	"emit/operators.go": {"*": "operators matrix lands in Inc6; carrier comparisons there retire with it"},
-	"sema/operators.go": {"*": "operators matrix lands in Inc6; carrier comparisons there retire with it"},
-	"sema/vector.go":    {"*": "vector ABI carrier switches retire with the Inc6 operators/vector matrix"},
-	"sema/assign.go":    {"*": "assignability ID-pair matrix; the literal-cast pair moved to cast_literal.go in Inc5, the rest is Inc6-adjacent"},
-	"sema/cast.go":      {"*": "castRules ordered rows (Inc1 engine) own their rule-body comparisons; the literal-cast row body moved to cast_literal.go in Inc5"},
+	"sema/vector.go": {
+		"VectorArity":  "vector literal arity classification by carrier; binary typing rows moved to operator_matrix.go in Inc6",
+		"numberScalar": "V1 numberType exact-scalar classification for vector components/scale operands; binary typing in operator_matrix.go (Inc6)",
+	},
+	"sema/assign.go": {
+		"LoopIndexType": "loop-index type classification (assignability family, not carrier behavior)",
+		"assignable":    "assignability matrix (future owner); the compound gate moved to operator_matrix.go in Inc6, this matrix stays",
+		"strictIDPair":  "assignability ID-pair matrix (future owner, not operator dispatch)",
+		"NilAssignable": "nil assignability by carrier (future assignability owner, not operator dispatch)",
+	},
+	"sema/cast.go": {"*": "castRules ordered rows (Inc1 engine) own their rule-body comparisons; the literal-cast row body moved to cast_literal.go in Inc5"},
 	// Identity/type helpers: these compare carriers to recognise
 	// a type shape, they do not decide zero/encode/cast/enum
 	// behavior. New Inc5-style behavior must not land here.
