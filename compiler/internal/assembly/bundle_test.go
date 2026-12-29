@@ -192,7 +192,7 @@ func TestBundleEndToEndCase3(t *testing.T) {
 	if graphRes.Diags.HasErrors() {
 		t.Logf("emit graph diags (known hermetic gaps): %v", graphRes.Diags.Items())
 	}
-	asms, asmBag := emit.EmitAssemblies(p.files, deps)
+	asms, asmBag := emit.EmitAssemblies(p.files, deps, 0)
 	if asmBag.HasErrors() {
 		t.Fatalf("emit assembly diags: %v", asmBag.Items())
 	}

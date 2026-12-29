@@ -90,7 +90,7 @@ func emitAssemblies(t *testing.T, p asmPipeline) ([]emit.EmittedAssembly, *contr
 		IntrinsicAPIs: emit.BuildIntrinsicAPIs(p.reg.APIID), HasEditor: true, TupleAssembly: ed.Contract.TupleAssembly,
 		GraphID: assembly.GraphIDFunc(ed), DisplayPath: assembly.DisplayPathFunc(),
 	}
-	return emit.EmitAssemblies(p.files, deps)
+	return emit.EmitAssemblies(p.files, deps, 0)
 }
 
 func findUgc(t *testing.T, tree *wire.Msg, name string) *wire.Msg {
@@ -327,7 +327,7 @@ func TestEmitAssemblyPresence(t *testing.T) {
 	}
 	out, bag := emit.EmitAssemblies([]*ir.File{empty, graph}, emit.Deps{
 		GraphID: assembly.GraphIDFunc(nil), DisplayPath: assembly.DisplayPathFunc(),
-	})
+	}, 0)
 	if bag.HasErrors() {
 		t.Fatalf("diags: %v", bag.Items())
 	}
@@ -346,7 +346,7 @@ func TestEmitAssemblyPresence(t *testing.T) {
 	edOff := &toolchain.EditorSnapshot{} // Contract zero: TupleAssembly false
 	p.reg.AttachMirror(asmMirror())
 	p.reg.AttachAllocator(p.al)
-	out2, _ := emit.EmitAssemblies(p.files, emit.Deps{IntrinsicAPIs: emit.BuildIntrinsicAPIs(p.reg.APIID), GraphID: assembly.GraphIDFunc(edOff), DisplayPath: assembly.DisplayPathFunc()})
+	out2, _ := emit.EmitAssemblies(p.files, emit.Deps{IntrinsicAPIs: emit.BuildIntrinsicAPIs(p.reg.APIID), GraphID: assembly.GraphIDFunc(edOff), DisplayPath: assembly.DisplayPathFunc()}, 0)
 	var asm2 *wire.Msg
 	for _, a := range out2 {
 		if strings.HasSuffix(a.Path, "Types.fcc") {

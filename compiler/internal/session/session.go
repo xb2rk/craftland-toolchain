@@ -262,7 +262,7 @@ func (p *pipeline) emit() *Result {
 	p.graphRes = emit.EmitGraphs(p.irFiles, deps, p.req.Workers)
 	mergeBag(p.bag, p.graphRes.Diags)
 	var asmBag *contract.Bag
-	p.asms, asmBag = emit.EmitAssemblies(p.irFiles, deps)
+	p.asms, asmBag = emit.EmitAssemblies(p.irFiles, deps, p.req.Workers)
 	mergeBag(p.bag, asmBag)
 	if p.bag.HasErrors() {
 		return p.abort("emit")

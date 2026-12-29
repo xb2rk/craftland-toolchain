@@ -1,6 +1,7 @@
 package emit
 
 import (
+	"context"
 	"sort"
 	"strconv"
 	"strings"
@@ -8,6 +9,7 @@ import (
 	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/ir"
+	"craftland/compiler/internal/parallel"
 	"craftland/compiler/internal/wire"
 )
 
@@ -27,23 +29,47 @@ const (
 // (results sorted by path). Graph files never produce
 // assemblies in this shape; header files always do, even when
 // every section is empty (V1 presence rule).
-func EmitAssemblies(files []*ir.File, deps Deps) ([]EmittedAssembly, *contract.Bag) {
-	b := newBuilder(files, &deps)
-	var out []EmittedAssembly
-	for _, f := range files {
+// EmitAssemblies encodes assemblies in parallel (Phase 10
+// tour T8): the index maps are read-only during encode (same
+// audit as EmitGraphs) and the only per-file mutable state is
+// curPath/assemblyTypes plus the Bag, so each file gets a
+// builder clone and diagnostics merge back in input order.
+// Results stay sorted by path.
+func EmitAssemblies(files []*ir.File, deps Deps, workers int) ([]EmittedAssembly, *contract.Bag) {
+	base := newBuilder(files, &deps)
+	bags := make([]*contract.Bag, len(files))
+	msgs := make([]*wire.Msg, len(files))
+	parallel.ForContext(context.Background(), parallel.Effective(workers), len(files), func(_, i int) {
+		f := files[i]
 		if f == nil {
-			continue
+			return
 		}
 		isHeader := strings.HasSuffix(f.Path, ".fcc") || strings.HasSuffix(f.Path, ".fcgt")
 		if !isHeader && len(f.Headers) == 0 {
-			continue
+			return
 		}
-		if msg := b.emitAssemblyFile(f); msg != nil {
-			out = append(out, EmittedAssembly{Path: f.Path, Msg: msg})
+		b := *base // shared read-only indexes + deps
+		b.bag = &contract.Bag{}
+		b.anonFuncs = nil
+		b.curPath = ""
+		b.assemblyTypes = nil
+		msgs[i] = b.emitAssemblyFile(f)
+		bags[i] = b.bag
+	})
+	bag := &contract.Bag{}
+	var out []EmittedAssembly
+	for i, f := range files {
+		if bags[i] != nil {
+			for _, d := range bags[i].Items() {
+				bag.Add(d)
+			}
+		}
+		if msgs[i] != nil {
+			out = append(out, EmittedAssembly{Path: f.Path, Msg: msgs[i]})
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Path < out[j].Path })
-	return out, b.bag
+	return out, bag
 }
 
 func (b *builder) tupleAssemblyOn() bool {

@@ -50,7 +50,7 @@ func TestGenericsCollectedAtEncode(t *testing.T) {
 		IntrinsicAPIs: emit.BuildIntrinsicAPIs(p.reg.APIID), HasEditor: true, TupleAssembly: ed.Contract.TupleAssembly,
 		GraphID: assembly.GraphIDFunc(ed), DisplayPath: assembly.DisplayPathFunc(),
 	}
-	out, bag := emit.EmitAssemblies(p.files, deps)
+	out, bag := emit.EmitAssemblies(p.files, deps, 0)
 	if bag.HasErrors() {
 		t.Fatalf("assembly diags: %v", bag.Items())
 	}
@@ -90,7 +90,7 @@ func TestGenericsCollectedAtEncode(t *testing.T) {
 	// declarations are emitted at all.
 	off := deps
 	off.HasEditor, off.TupleAssembly = false, false
-	outOff, bagOff := emit.EmitAssemblies(p.files, off)
+	outOff, bagOff := emit.EmitAssemblies(p.files, off, 0)
 	if bagOff.HasErrors() {
 		t.Fatalf("gate-off assembly diags: %v", bagOff.Items())
 	}

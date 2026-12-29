@@ -299,7 +299,7 @@ func TestCorpusLowerSmokeDeterministic(t *testing.T) {
 		for _, d := range emitRes.Diags.Sorted() {
 			fmt.Fprintf(&sb, "%s %v %s\n", d.Rule, d.Span, d.Message)
 		}
-		asms, asmBag := emit.EmitAssemblies(irFiles, deps)
+		asms, asmBag := emit.EmitAssemblies(irFiles, deps, 0)
 		for _, a := range asms {
 			dumpValue(&sb, reflect.ValueOf(a.Msg), 0)
 			sb.WriteString("\n")
