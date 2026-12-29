@@ -64,6 +64,7 @@ func run(args []string, ownExe, cwd string, stdout, stderr io.Writer, hooks Hook
 	}
 	cfgPath := FindConfigFile(dev.configPath, projectRoot, exeDir)
 	cfg, cfgWarning := resolveConfig(cfgPath, dev)
+	cfg.DangerousLocal = slotDangerousConsent(exeDir)
 
 	event := newEvent(kind, cfg.Mode, filepath.Base(projectRoot))
 	if cfgWarning != "" {
@@ -101,15 +102,18 @@ func run(args []string, ownExe, cwd string, stdout, stderr io.Writer, hooks Hook
 		return runStock(parsed.delegateReason)
 	}
 
-	// Invocation kind routing: serve answers every build
-	// kind — the shell's FCC_BUILD_KIND label also fires for
-	// editor/GameView compiles sharing the Export pipeline,
-	// so publish/build labels never send serve to stock
-	// (see resolveRoute). Off/shadow keep publish/build
-	// stock-owned.
+	// Invocation kind routing: serve/editor own the
+	// preview/editor (debug) flows; publish/build are
+	// stock-owned unless dangerous mode is unlocked — the
+	// explicit experiment switch for answering publish/build
+	// with this compiler (see resolveRoute).
 	r := resolveRoute(kind, cfg)
 	if r.stockReason != "" {
 		return runStock(r.stockReason)
+	}
+	if r.dangerous {
+		event.Dangerous = true
+		warn("DANGEROUS: %s invocation answered by this compiler (publish replacement)", strings.ToLower(kind))
 	}
 	if reason := modeStockReason(cfg.Mode); reason != "" {
 		return runStock(reason)
@@ -128,6 +132,9 @@ func run(args []string, ownExe, cwd string, stdout, stderr io.Writer, hooks Hook
 	rootAbs := projectRoot
 	if !projectAllowed(cfg.Allowlist, rootAbs, cwd) {
 		return runStock("not-allowlisted")
+	}
+	if cfg.Mode == ModeDangerous && len(cfg.Allowlist) == 0 {
+		return runStock("dangerous-needs-allowlist")
 	}
 
 	cacheRoot := cfg.CacheRootOrDefault()
@@ -180,28 +187,30 @@ func run(args []string, ownExe, cwd string, stdout, stderr io.Writer, hooks Hook
 
 // route is the pure kind×mode routing decision (Phase 10
 // tour T12): stockReason non-empty delegates to stock with
-// that telemetry reason.
+// that telemetry reason; dangerous marks a publish/build
+// invocation answered by our compiler.
 type route struct {
 	stockReason string
+	dangerous   bool
 }
 
-// resolveRoute decides kind routing without any I/O. Serve
-// (and the editor/dangerous aliases, normally canonicalized
-// to serve by resolveConfig) answers every build kind: the
-// FCC_BUILD_KIND label is computed inside the Studio shell's
-// shared Export pipeline and fires for editor/GameView
-// compiles as well as real publish/build, so it must not
-// send serve back to stock. Any serve compile failure still
-// falls back to stock in runEditor. Publish/build stay
-// stock-owned under off/shadow.
+// resolveRoute decides kind routing without any I/O:
+// publish/build are stock-owned unless dangerous mode is
+// unlocked (mode + env/dev-flag consent, or mode + slot-local
+// consent); preview/editor kinds proceed unless dangerous
+// mode is set but not unlocked.
 func resolveRoute(kind string, cfg Config) route {
+	dangerousUnlocked := cfg.Mode == ModeDangerous && (cfg.DangerousEnv || cfg.DangerousLocal)
 	switch k := strings.ToLower(kind); k {
 	case "publish", "build":
-		if cfg.Mode == ModeServe || cfg.Mode == ModeEditor || cfg.Mode == ModeDangerous {
-			return route{}
+		if !dangerousUnlocked {
+			return route{stockReason: k + "-direct"}
 		}
-		return route{stockReason: k + "-direct"}
+		return route{dangerous: true}
 	case "", "preview", "editor":
+		if cfg.Mode == ModeDangerous && !dangerousUnlocked {
+			return route{stockReason: "dangerous-not-unlocked"}
+		}
 		return route{}
 	default:
 		return route{stockReason: "unsupported-build-kind:" + kind}

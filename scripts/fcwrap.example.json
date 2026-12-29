@@ -4,5 +4,6 @@
   "workers": 0,
   "cacheEnabled": true,
   "cacheMaxAgeDays": 14,
-  "lockTimeoutSeconds": 600
+  "lockTimeoutSeconds": 600,
+  "dangerousEnabled": false
 }

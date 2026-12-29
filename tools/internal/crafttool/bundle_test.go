@@ -126,6 +126,35 @@ func TestInstallSwapAndUninstall(t *testing.T) {
 	}
 }
 
+// TestWriteSlotConfigTemplate: install lays down the
+// machine-local slot config (consent for dangerous mode
+// lives there) exactly once; a user-edited file is never
+// overwritten.
+func TestWriteSlotConfigTemplate(t *testing.T) {
+	slot := t.TempDir()
+	created, err := writeSlotConfigTemplate(slot)
+	if err != nil || !created {
+		t.Fatalf("first write: created=%v err=%v, want true/nil", created, err)
+	}
+	got := readMust(t, filepath.Join(slot, "fcwrap.json"))
+	if !strings.Contains(got, `"dangerousEnabled": false`) {
+		t.Fatalf("template = %q, want dangerousEnabled false (consent off by default)", got)
+	}
+	if !strings.Contains(got, `"mode": "serve"`) {
+		t.Fatalf("template = %q, want mode serve default", got)
+	}
+	if err := os.WriteFile(filepath.Join(slot, "fcwrap.json"), []byte(`{"dangerousEnabled":true}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	created, err = writeSlotConfigTemplate(slot)
+	if err != nil || created {
+		t.Fatalf("second write: created=%v err=%v, want false/nil", created, err)
+	}
+	if got := readMust(t, filepath.Join(slot, "fcwrap.json")); got != `{"dangerousEnabled":true}` {
+		t.Fatalf("existing slot config overwritten: %q", got)
+	}
+}
+
 func readMust(t *testing.T, path string) string {
 	t.Helper()
 	b, err := os.ReadFile(path)
