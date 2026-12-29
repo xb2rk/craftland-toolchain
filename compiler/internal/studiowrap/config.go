@@ -26,6 +26,10 @@ import (
 	"time"
 )
 
+// Version is the build-stamped wrapper version (set via
+// -ldflags -X by crafttool bundle; "dev" for local builds).
+var Version = "dev"
+
 // Routing modes (Config.Mode).
 const (
 	ModeOff       = "off"       // stock passthrough only

@@ -8,9 +8,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"go/ast"
-	"go/parser"
-	"go/token"
 	"io"
 	"io/fs"
 	"os"
@@ -18,45 +15,23 @@ import (
 	"path/filepath"
 	"runtime"
 	"sort"
-	"strconv"
 	"strings"
 )
 
-// generatorVersion reads contract.GeneratorVersion from
-// compiler/contract/contract.go without importing the compiler
-// module (crafttool stays stdlib-only).
+// generatorVersion reads the repo VERSION file (crafttool
+// stays stdlib-only and must not import the compiler module).
+// compiler/contract/contract.go was the V1-era location and no
+// longer exists; VERSION is the single version source.
 func generatorVersion(root string) (string, error) {
-	fset := token.NewFileSet()
-	f, err := parser.ParseFile(fset, filepath.Join(root, "compiler", "contract", "contract.go"), nil, 0)
+	data, err := os.ReadFile(filepath.Join(root, "VERSION"))
 	if err != nil {
 		return "", err
 	}
-	for _, decl := range f.Decls {
-		gd, ok := decl.(*ast.GenDecl)
-		if !ok || gd.Tok != token.CONST {
-			continue
-		}
-		for _, spec := range gd.Specs {
-			vs, ok := spec.(*ast.ValueSpec)
-			if !ok {
-				continue
-			}
-			for i, name := range vs.Names {
-				if name.Name != "GeneratorVersion" || i >= len(vs.Values) {
-					continue
-				}
-				lit, ok := vs.Values[i].(*ast.BasicLit)
-				if !ok {
-					continue
-				}
-				v, err := strconv.Unquote(lit.Value)
-				if err == nil && v != "" {
-					return v, nil
-				}
-			}
-		}
+	v := strings.TrimSpace(string(data))
+	if v == "" {
+		return "", errors.New("VERSION file is empty")
 	}
-	return "", errors.New("GeneratorVersion not found in compiler/contract/contract.go")
+	return v, nil
 }
 
 type bundleBinary struct {
@@ -101,8 +76,13 @@ func cmdBundle(root string, args []string, stdout, stderr io.Writer) int {
 		suffix = ".exe"
 	}
 	binaries := []bundleBinary{
-		{"fccompile_external", "./compiler/cmd/fccompiler", "-X craftland/compiler/internal/studiowrap.Version=" + version},
-		{"fccache", "./compiler/cmd/fccache", "-X main.version=" + version},
+		// The slot binary is the studiowrap wrapper (installed
+		// as fccompile_external.exe); the plain compiler rides
+		// along for direct use. (Phase 10 tour T12 follow-up:
+		// these paths previously pointed at cmd/fccompiler and
+		// cmd/fccache, which do not exist in the current tree.)
+		{"fccompile_external", "./compiler/cmd/fcwrap", "-X craftland/compiler/internal/studiowrap.Version=" + version},
+		{"fccompile", "./compiler/cmd/fccompile", ""},
 	}
 	var sumLines []string
 	for _, b := range binaries {
@@ -362,13 +342,13 @@ func candidateInDir(dir string) (string, error) {
 	if err := verifyChecksumsInDir(dir); err != nil {
 		return "", err
 	}
-	for _, name := range []string{"fccompile_external.exe", "fccompile_external", "fccompiler.exe", "fccompiler"} {
+	for _, name := range []string{"fccompile_external.exe", "fccompile_external", "fcwrap.exe", "fcwrap", "fccompiler.exe", "fccompiler"} {
 		p := filepath.Join(dir, name)
 		if st, err := os.Stat(p); err == nil && !st.IsDir() {
 			return p, nil
 		}
 	}
-	return "", fmt.Errorf("no fccompiler binary found in %s", dir)
+	return "", fmt.Errorf("no slot binary (fcwrap/fccompile_external) found in %s", dir)
 }
 
 func extractZipEntry(f *zip.File, dst string) error {

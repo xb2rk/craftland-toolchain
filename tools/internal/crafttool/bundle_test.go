@@ -9,13 +9,10 @@ import (
 )
 
 func TestGeneratorVersionFromContract(t *testing.T) {
+	// Version source is the repo VERSION file (the old
+	// compiler/contract/contract.go home was V1-era layout).
 	root := t.TempDir()
-	dir := filepath.Join(root, "compiler", "contract")
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	src := "package contract\n\nconst (\n\tGeneratorName = \"craftland-emitter\"\n\tGeneratorVersion = \"9.9.9-test\"\n\tSchemaVersion = \"ob56-wire-1\"\n)\n"
-	if err := os.WriteFile(filepath.Join(dir, "contract.go"), []byte(src), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "VERSION"), []byte("9.9.9-test\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	v, err := generatorVersion(root)
@@ -26,7 +23,14 @@ func TestGeneratorVersionFromContract(t *testing.T) {
 		t.Fatalf("generatorVersion = %q, want 9.9.9-test", v)
 	}
 	if _, err := generatorVersion(t.TempDir()); err == nil {
-		t.Fatal("missing contract.go should error")
+		t.Fatal("missing VERSION should error")
+	}
+	empty := t.TempDir()
+	if err := os.WriteFile(filepath.Join(empty, "VERSION"), []byte("  \n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := generatorVersion(empty); err == nil {
+		t.Fatal("empty VERSION should error")
 	}
 }
 
