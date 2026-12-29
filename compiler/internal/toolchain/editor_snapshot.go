@@ -304,48 +304,63 @@ func (e *EditorSnapshot) Digest() contract.Digest {
 	return contract.SumParts(parts...)
 }
 
+// Editor snapshot JSON doc types (decode edge). Named so each
+// file space's table building is its own method (Phase 10 tour
+// T3); field names/tags preserve the previous anonymous decode
+// exactly.
+type editorPropDoc struct {
+	ID   dialect.ID
+	Name string
+}
+
+type editorComponentDoc struct {
+	ID    dialect.ID
+	Name  string
+	Props []editorPropDoc
+}
+
+type editorEnumDoc struct {
+	ID    dialect.ID
+	Name  string
+	Items []struct {
+		Name  string
+		Value *EditorEnumValue
+	}
+}
+
+type editorNamedDoc struct {
+	ID   dialect.ID
+	Name string
+}
+
+type editorGraphPropDoc struct {
+	Name string
+	ID   json.RawMessage
+}
+
+type editorGraphDoc struct {
+	Name  string
+	ID    json.RawMessage
+	Props []editorGraphPropDoc
+}
+
+type editorSpaceDoc struct {
+	Path   string
+	Symbol struct {
+		Components []editorComponentDoc
+		Enums      []editorEnumDoc
+		Events     []editorNamedDoc
+		APIs       []editorNamedDoc
+		Graphs     []editorGraphDoc
+	}
+}
+
 type editorSnapshotDoc struct {
 	NameSpace struct {
 		Name    string
 		UIDSeed *uint64
 	}
-	FileSpaces []struct {
-		Path   string
-		Symbol struct {
-			Components []struct {
-				ID    dialect.ID
-				Name  string
-				Props []struct {
-					ID   dialect.ID
-					Name string
-				}
-			}
-			Enums []struct {
-				ID    dialect.ID
-				Name  string
-				Items []struct {
-					Name  string
-					Value *EditorEnumValue
-				}
-			}
-			Events []struct {
-				ID   dialect.ID
-				Name string
-			}
-			APIs []struct {
-				ID   dialect.ID
-				Name string
-			}
-			Graphs []struct {
-				Name  string
-				ID    json.RawMessage
-				Props []struct {
-					Name string
-					ID   json.RawMessage
-				}
-			}
-		}
-	}
+	FileSpaces []editorSpaceDoc
 }
 
 // ParseEditorSnapshot parses EditorGenSymbol.json bytes into the
@@ -358,16 +373,13 @@ func ParseEditorSnapshot(data []byte, ctr EditorContract) (*EditorSnapshot, erro
 	if err := json.Unmarshal(data, &doc); err != nil {
 		return nil, fmt.Errorf("toolchain: parse editor snapshot: %w", err)
 	}
-	prefix, err := base64.StdEncoding.Strict().DecodeString(doc.NameSpace.Name)
-	if err != nil || len(prefix) == 0 || len(prefix)%3 != 0 {
-		return nil, fmt.Errorf("toolchain: invalid EditorGen namespace")
-	}
-	if doc.NameSpace.UIDSeed == nil || *doc.NameSpace.UIDSeed > dialect.MaxStableID.Uint64() {
-		return nil, fmt.Errorf("toolchain: invalid EditorGen UIDSeed")
+	prefix, seed, err := validateEditorNamespace(doc)
+	if err != nil {
+		return nil, err
 	}
 	e := &EditorSnapshot{
 		Prefix:           prefix,
-		UIDSeed:          *doc.NameSpace.UIDSeed,
+		UIDSeed:          seed,
 		Contract:         ctr,
 		Reserved:         map[dialect.ID]bool{},
 		Types:            map[string]dialect.ID{},
@@ -381,115 +393,141 @@ func ParseEditorSnapshot(data []byte, ctr EditorContract) (*EditorSnapshot, erro
 		Events:           map[string]EditorEvent{},
 		Graphs:           map[string]EditorGraph{},
 	}
-	addType := func(name string, id dialect.ID) error {
-		if id == 0 || name == "" {
-			return fmt.Errorf("toolchain: invalid EditorGen type %q (%d)", name, id)
-		}
-		if prev, exists := e.Types[name]; exists && prev != id {
-			return fmt.Errorf("toolchain: conflicting EditorGen type %q (%d vs %d)", name, prev, id)
-		}
-		e.Types[name] = id
-		return nil
-	}
 	seenFiles := map[string]bool{}
 	for _, f := range doc.FileSpaces {
 		if !filepath.IsLocal(f.Path) || filepath.Base(f.Path) != f.Path || path.Ext(f.Path) != ".fcc" || seenFiles[f.Path] {
 			return nil, fmt.Errorf("toolchain: invalid EditorGen library identity %q", f.Path)
 		}
 		seenFiles[f.Path] = true
-		compFile := map[string]dialect.ID{}
-		for _, c := range f.Symbol.Components {
-			if err := addType(c.Name, c.ID); err != nil {
-				return nil, err
-			}
-			e.Components[c.Name] = c.ID
-			compFile[c.Name] = c.ID
-			byMember := e.PropsByComponent[c.Name]
-			if byMember == nil {
-				byMember = map[string]dialect.ID{}
-				e.PropsByComponent[c.Name] = byMember
-			}
-			seen := map[string]bool{}
-			for _, p := range c.Props {
-				if p.ID == 0 || p.Name == "" || seen[p.Name] || e.Props[p.ID].ID != 0 {
-					return nil, fmt.Errorf("toolchain: invalid EditorGen property %s.%s (%d)", c.Name, p.Name, p.ID)
-				}
-				seen[p.Name] = true
-				e.Props[p.ID] = EditorProperty{OwnerID: c.ID, ID: p.ID, Component: c.Name, Name: p.Name, Library: f.Path}
-				byMember[p.Name] = p.ID
-				e.Reserved[p.ID] = true
-			}
-		}
-		if len(compFile) > 0 {
-			e.ComponentsByFile[f.Path] = compFile
-		}
-		for _, n := range f.Symbol.Enums {
-			if n.ID > 0 {
-				if err := addType(n.Name, n.ID); err != nil {
-					return nil, err
-				}
-				if prev, exists := e.EnumTypes[n.ID]; exists && prev != n.Name {
-					return nil, fmt.Errorf("toolchain: ambiguous EditorGen enum %d", n.ID)
-				}
-				e.EnumTypes[n.ID] = n.Name
-				e.EnumIDs[n.Name] = n.ID
-			}
-			// JSON-carried items are stored for both ID spaces;
-			// sema merges them into header declarations with
-			// conflict checks. Values arrive typed from the
-			// decode edge (EditorEnumValue.UnmarshalJSON).
-			items := map[string]EditorEnumValue{}
-			for _, item := range n.Items {
-				if item.Name == "" {
-					continue
-				}
-				if _, dup := items[item.Name]; dup {
-					delete(items, item.Name)
-					continue
-				}
-				if item.Value != nil && item.Value.Has {
-					v := *item.Value
-					v.Name = item.Name
-					items[item.Name] = v
-				}
-			}
-			if len(items) > 0 {
-				e.Enums[symbolSite(f.Path, n.Name)] = items
-			}
-		}
-		for _, n := range f.Symbol.Events {
-			if n.ID > 0 {
-				e.Reserved[n.ID] = true
-				e.Events[symbolSite(f.Path, n.Name)] = EditorEvent{ID: n.ID, Library: f.Path}
-			}
-		}
-		for _, n := range f.Symbol.APIs {
-			if n.ID > 0 {
-				e.Reserved[n.ID] = true
-			}
-		}
-		for _, g := range f.Symbol.Graphs {
-			var id string
-			if json.Unmarshal(g.ID, &id) != nil || id == "" {
-				continue
-			}
-			fieldIDs := map[string]string{}
-			skip := false
-			for _, p := range g.Props {
-				var v string
-				if json.Unmarshal(p.ID, &v) != nil || v == "" || p.Name == "" || fieldIDs[p.Name] != "" {
-					skip = true
-					break
-				}
-				fieldIDs[p.Name] = v
-			}
-			if skip {
-				continue
-			}
-			e.Graphs[symbolSite(f.Path, g.Name)] = EditorGraph{ID: id, Library: f.Path, FieldIDs: fieldIDs}
+		if err := e.addSpace(f); err != nil {
+			return nil, err
 		}
 	}
 	return e, nil
+}
+
+// validateEditorNamespace decodes the base64 namespace prefix
+// and bounds-checks UIDSeed (fail-closed: a seed above the
+// JS-safe ceiling would poison every derived ID).
+func validateEditorNamespace(doc editorSnapshotDoc) (prefix []byte, seed uint64, err error) {
+	prefix, err = base64.StdEncoding.Strict().DecodeString(doc.NameSpace.Name)
+	if err != nil || len(prefix) == 0 || len(prefix)%3 != 0 {
+		return nil, 0, fmt.Errorf("toolchain: invalid EditorGen namespace")
+	}
+	if doc.NameSpace.UIDSeed == nil || *doc.NameSpace.UIDSeed > dialect.MaxStableID.Uint64() {
+		return nil, 0, fmt.Errorf("toolchain: invalid EditorGen UIDSeed")
+	}
+	return prefix, *doc.NameSpace.UIDSeed, nil
+}
+
+// addSpace builds one library file's tables (components, enums,
+// event/API reservations, graphs) into the snapshot.
+func (e *EditorSnapshot) addSpace(f editorSpaceDoc) error {
+	compFile := map[string]dialect.ID{}
+	for _, c := range f.Symbol.Components {
+		if err := e.addType(c.Name, c.ID); err != nil {
+			return err
+		}
+		e.Components[c.Name] = c.ID
+		compFile[c.Name] = c.ID
+		byMember := e.PropsByComponent[c.Name]
+		if byMember == nil {
+			byMember = map[string]dialect.ID{}
+			e.PropsByComponent[c.Name] = byMember
+		}
+		seen := map[string]bool{}
+		for _, p := range c.Props {
+			if p.ID == 0 || p.Name == "" || seen[p.Name] || e.Props[p.ID].ID != 0 {
+				return fmt.Errorf("toolchain: invalid EditorGen property %s.%s (%d)", c.Name, p.Name, p.ID)
+			}
+			seen[p.Name] = true
+			e.Props[p.ID] = EditorProperty{OwnerID: c.ID, ID: p.ID, Component: c.Name, Name: p.Name, Library: f.Path}
+			byMember[p.Name] = p.ID
+			e.Reserved[p.ID] = true
+		}
+	}
+	if len(compFile) > 0 {
+		e.ComponentsByFile[f.Path] = compFile
+	}
+	for _, n := range f.Symbol.Enums {
+		if n.ID > 0 {
+			if err := e.addType(n.Name, n.ID); err != nil {
+				return err
+			}
+			if prev, exists := e.EnumTypes[n.ID]; exists && prev != n.Name {
+				return fmt.Errorf("toolchain: ambiguous EditorGen enum %d", n.ID)
+			}
+			e.EnumTypes[n.ID] = n.Name
+			e.EnumIDs[n.Name] = n.ID
+		}
+		// JSON-carried items are stored for both ID spaces;
+		// sema merges them into header declarations with
+		// conflict checks. Values arrive typed from the
+		// decode edge (EditorEnumValue.UnmarshalJSON).
+		items := map[string]EditorEnumValue{}
+		for _, item := range n.Items {
+			if item.Name == "" {
+				continue
+			}
+			if _, dup := items[item.Name]; dup {
+				delete(items, item.Name)
+				continue
+			}
+			if item.Value != nil && item.Value.Has {
+				v := *item.Value
+				v.Name = item.Name
+				items[item.Name] = v
+			}
+		}
+		if len(items) > 0 {
+			e.Enums[symbolSite(f.Path, n.Name)] = items
+		}
+	}
+	for _, n := range f.Symbol.Events {
+		if n.ID > 0 {
+			e.Reserved[n.ID] = true
+			e.Events[symbolSite(f.Path, n.Name)] = EditorEvent{ID: n.ID, Library: f.Path}
+		}
+	}
+	for _, n := range f.Symbol.APIs {
+		if n.ID > 0 {
+			e.Reserved[n.ID] = true
+		}
+	}
+	for _, g := range f.Symbol.Graphs {
+		var id string
+		if json.Unmarshal(g.ID, &id) != nil || id == "" {
+			continue
+		}
+		fieldIDs := map[string]string{}
+		skip := false
+		for _, p := range g.Props {
+			var v string
+			if json.Unmarshal(p.ID, &v) != nil || v == "" || p.Name == "" || fieldIDs[p.Name] != "" {
+				skip = true
+				break
+			}
+			fieldIDs[p.Name] = v
+		}
+		if skip {
+			continue
+		}
+		e.Graphs[symbolSite(f.Path, g.Name)] = EditorGraph{ID: id, Library: f.Path, FieldIDs: fieldIDs}
+	}
+	return nil
+}
+
+// addType registers one declared type ID, failing closed on
+// invalid or conflicting declarations.
+func (e *EditorSnapshot) addType(name string, id dialect.ID) error {
+	if id == 0 || name == "" {
+		return fmt.Errorf("toolchain: invalid EditorGen type %q (%d)", name, id)
+	}
+	if prev, exists := e.Types[name]; exists && prev != id {
+		return fmt.Errorf("toolchain: conflicting EditorGen type %q (%d vs %d)", name, prev, id)
+	}
+	e.Types[name] = id
+	return nil
 }
 
 // LoadEditorSnapshot reads EditorGenSymbol.json at p exactly once

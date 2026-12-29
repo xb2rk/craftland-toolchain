@@ -54,37 +54,49 @@ type Mirror struct {
 	ComponentsByFile map[string]map[string]MirrorComponent
 }
 
+// Mirror JSON doc types (BuiltinSymbol.json decode edge).
+// Named so each section's table building is its own function
+// (Phase 10 tour T3: decode once, then per-section builders).
+type mirrorPropDoc struct {
+	Name string     `json:"Name"`
+	ID   dialect.ID `json:"ID"`
+}
+
+type mirrorComponentDoc struct {
+	ID    dialect.ID      `json:"ID"`
+	Name  string          `json:"Name"`
+	Props []mirrorPropDoc `json:"Props"`
+}
+
+type mirrorEnumItemDoc struct {
+	Name  string           `json:"Name"`
+	Value *EditorEnumValue `json:"Value"`
+}
+
+type mirrorEnumDoc struct {
+	Name  string              `json:"Name"`
+	ID    dialect.ID          `json:"ID"`
+	Items []mirrorEnumItemDoc `json:"Items"`
+}
+
+type mirrorNamedDoc struct {
+	Name string     `json:"Name"`
+	ID   dialect.ID `json:"ID"`
+}
+
 type mirrorFile struct {
 	Path   string `json:"Path"`
 	Symbol struct {
-		Components []struct {
-			ID    dialect.ID `json:"ID"`
-			Name  string     `json:"Name"`
-			Props []struct {
-				Name string     `json:"Name"`
-				ID   dialect.ID `json:"ID"`
-			} `json:"Props"`
-		} `json:"Components"`
-		Enums []struct {
-			Name  string     `json:"Name"`
-			ID    dialect.ID `json:"ID"`
-			Items []struct {
-				Name  string           `json:"Name"`
-				Value *EditorEnumValue `json:"Value"`
-			} `json:"Items"`
-		} `json:"Enums"`
-		APIs []struct {
-			Name string     `json:"Name"`
-			ID   dialect.ID `json:"ID"`
-		} `json:"APIs"`
-		Events []struct {
-			Name string     `json:"Name"`
-			ID   dialect.ID `json:"ID"`
-		} `json:"Events"`
+		Components []mirrorComponentDoc `json:"Components"`
+		Enums      []mirrorEnumDoc      `json:"Enums"`
+		APIs       []mirrorNamedDoc     `json:"APIs"`
+		Events     []mirrorNamedDoc     `json:"Events"`
 	} `json:"Symbol"`
 }
 
-// ParseMirror parses BuiltinSymbol.json bytes into a Mirror.
+// ParseMirror parses BuiltinSymbol.json bytes into a Mirror:
+// decode the doc, then build each section's tables per file
+// space (addComponents/addEnums/addAPIs/addEvents).
 func ParseMirror(data []byte) (*Mirror, error) {
 	var doc struct {
 		FileSpaces []mirrorFile `json:"FileSpaces"`
@@ -104,112 +116,142 @@ func ParseMirror(data []byte) (*Mirror, error) {
 	}
 	for _, f := range doc.FileSpaces {
 		base := path.Base(f.Path)
-		components := m.ComponentsByFile[base]
-		if components == nil {
-			components = map[string]MirrorComponent{}
-			m.ComponentsByFile[base] = components
+		if err := m.addComponents(base, f.Symbol.Components); err != nil {
+			return nil, err
 		}
-		for _, c := range f.Symbol.Components {
-			if c.Name == "" {
-				return nil, fmt.Errorf("toolchain: unnamed component in %s", base)
-			}
-			if _, dup := m.TypesByName[c.Name]; !dup {
-				m.TypesByName[c.Name] = c.ID
-			}
-			if _, dup := components[c.Name]; dup {
-				return nil, fmt.Errorf("toolchain: duplicate component %q in builtin library %s", c.Name, base)
-			}
-			mc := MirrorComponent{Name: c.Name, ID: c.ID}
-			for _, pr := range c.Props {
-				mc.Props = append(mc.Props, MirrorProp{Name: pr.Name, ID: pr.ID})
-			}
-			components[c.Name] = mc
+		if err := m.addEnums(base, f.Symbol.Enums); err != nil {
+			return nil, err
 		}
-		for _, e := range f.Symbol.Enums {
-			if e.Name == "" {
-				return nil, fmt.Errorf("toolchain: unnamed enum in %s", base)
-			}
-			byFile := m.EnumsByFile[base]
-			if byFile == nil {
-				byFile = map[string]dialect.ID{}
-				m.EnumsByFile[base] = byFile
-			}
-			if old, dup := byFile[e.Name]; dup && old != e.ID {
-				return nil, fmt.Errorf("toolchain: ambiguous enum %q in builtin library %s", e.Name, base)
-			}
-			byFile[e.Name] = e.ID
-			conflict := false
-			if old, dup := m.EnumsByName[e.Name]; !dup {
-				m.EnumsByName[e.Name] = e.ID
-			} else if old != e.ID {
-				m.EnumsByName[e.Name] = 0
-				conflict = true
-			}
-			fileItems := m.EnumItemsByFile[base]
-			if fileItems == nil {
-				fileItems = map[string]map[string]EditorEnumValue{}
-				m.EnumItemsByFile[base] = fileItems
-			}
-			items := map[string]EditorEnumValue{}
-			for _, it := range e.Items {
-				if it.Name == "" {
-					return nil, fmt.Errorf("toolchain: unnamed enum item in %s enum %q", base, e.Name)
-				}
-				// Typed at this decode edge (Phase 8R Inc7):
-				// missing/null/unsupported shapes carry no value.
-				if it.Value != nil && it.Value.Has {
-					v := *it.Value
-					v.Name = it.Name
-					items[it.Name] = v
-				}
-			}
-			fileItems[e.Name] = items
-			// Global view is convenience only; conflicting same-name
-			// enums across libraries must not overwrite each other's
-			// member values — per-file lookup resolves them.
-			if conflict {
-				delete(m.EnumItems, e.Name)
-				continue
-			}
-			if _, exists := m.EnumItems[e.Name]; !exists {
-				m.EnumItems[e.Name] = items
-			} else {
-				delete(m.EnumItems, e.Name)
-			}
+		if err := m.addAPIs(base, f.Symbol.APIs); err != nil {
+			return nil, err
 		}
-		if len(f.Symbol.APIs) > 0 {
-			if _, exists := m.APIsByFile[base]; exists {
-				return nil, fmt.Errorf("toolchain: duplicate builtin API library basename %q", base)
-			}
-			apis := map[string]dialect.ID{}
-			ambiguous := map[string]bool{}
-			for _, a := range f.Symbol.APIs {
-				if a.Name == "" {
-					return nil, fmt.Errorf("toolchain: unnamed API in %s", base)
-				}
-				if old, dup := apis[a.Name]; dup && old != a.ID {
-					ambiguous[a.Name] = true
-				}
-				if !ambiguous[a.Name] {
-					apis[a.Name] = a.ID
-				} else {
-					delete(apis, a.Name)
-				}
-			}
-			m.APIsByFile[base] = apis
-		}
-		if len(f.Symbol.Events) > 0 {
-			events := map[string]dialect.ID{}
-			for _, e := range f.Symbol.Events {
-				if e.Name == "" {
-					return nil, fmt.Errorf("toolchain: unnamed event in %s", base)
-				}
-				events[e.Name] = e.ID
-			}
-			m.EventsByFile[base] = events
+		if err := m.addEvents(base, f.Symbol.Events); err != nil {
+			return nil, err
 		}
 	}
 	return m, nil
+}
+
+func (m *Mirror) addComponents(base string, comps []mirrorComponentDoc) error {
+	components := m.ComponentsByFile[base]
+	if components == nil {
+		components = map[string]MirrorComponent{}
+		m.ComponentsByFile[base] = components
+	}
+	for _, c := range comps {
+		if c.Name == "" {
+			return fmt.Errorf("toolchain: unnamed component in %s", base)
+		}
+		if _, dup := m.TypesByName[c.Name]; !dup {
+			m.TypesByName[c.Name] = c.ID
+		}
+		if _, dup := components[c.Name]; dup {
+			return fmt.Errorf("toolchain: duplicate component %q in builtin library %s", c.Name, base)
+		}
+		mc := MirrorComponent{Name: c.Name, ID: c.ID}
+		for _, pr := range c.Props {
+			mc.Props = append(mc.Props, MirrorProp{Name: pr.Name, ID: pr.ID})
+		}
+		components[c.Name] = mc
+	}
+	return nil
+}
+
+func (m *Mirror) addEnums(base string, enums []mirrorEnumDoc) error {
+	for _, e := range enums {
+		if e.Name == "" {
+			return fmt.Errorf("toolchain: unnamed enum in %s", base)
+		}
+		byFile := m.EnumsByFile[base]
+		if byFile == nil {
+			byFile = map[string]dialect.ID{}
+			m.EnumsByFile[base] = byFile
+		}
+		if old, dup := byFile[e.Name]; dup && old != e.ID {
+			return fmt.Errorf("toolchain: ambiguous enum %q in builtin library %s", e.Name, base)
+		}
+		byFile[e.Name] = e.ID
+		conflict := false
+		if old, dup := m.EnumsByName[e.Name]; !dup {
+			m.EnumsByName[e.Name] = e.ID
+		} else if old != e.ID {
+			m.EnumsByName[e.Name] = 0
+			conflict = true
+		}
+		fileItems := m.EnumItemsByFile[base]
+		if fileItems == nil {
+			fileItems = map[string]map[string]EditorEnumValue{}
+			m.EnumItemsByFile[base] = fileItems
+		}
+		items := map[string]EditorEnumValue{}
+		for _, it := range e.Items {
+			if it.Name == "" {
+				return fmt.Errorf("toolchain: unnamed enum item in %s enum %q", base, e.Name)
+			}
+			// Typed at this decode edge: missing/null/unsupported
+			// shapes carry no value.
+			if it.Value != nil && it.Value.Has {
+				v := *it.Value
+				v.Name = it.Name
+				items[it.Name] = v
+			}
+		}
+		fileItems[e.Name] = items
+		// Global view is convenience only; conflicting same-name
+		// enums across libraries must not overwrite each other's
+		// member values — per-file lookup resolves them.
+		if conflict {
+			delete(m.EnumItems, e.Name)
+			continue
+		}
+		if _, exists := m.EnumItems[e.Name]; !exists {
+			m.EnumItems[e.Name] = items
+		} else {
+			delete(m.EnumItems, e.Name)
+		}
+	}
+	return nil
+}
+
+func (m *Mirror) addAPIs(base string, apis []mirrorNamedDoc) error {
+	if len(apis) == 0 {
+		return nil
+	}
+	if _, exists := m.APIsByFile[base]; exists {
+		return fmt.Errorf("toolchain: duplicate builtin API library basename %q", base)
+	}
+	table := map[string]dialect.ID{}
+	ambiguous := map[string]bool{}
+	for _, a := range apis {
+		if a.Name == "" {
+			return fmt.Errorf("toolchain: unnamed API in %s", base)
+		}
+		if old, dup := table[a.Name]; dup && old != a.ID {
+			ambiguous[a.Name] = true
+		}
+		if !ambiguous[a.Name] {
+			table[a.Name] = a.ID
+		} else {
+			delete(table, a.Name)
+		}
+	}
+	m.APIsByFile[base] = table
+	return nil
+}
+
+func (m *Mirror) addEvents(base string, events []mirrorNamedDoc) error {
+	if len(events) == 0 {
+		return nil
+	}
+	table := map[string]dialect.ID{}
+	for _, e := range events {
+		if e.Name == "" {
+			return fmt.Errorf("toolchain: unnamed event in %s", base)
+		}
+		table[e.Name] = e.ID
+	}
+	m.EventsByFile[base] = table
+	return nil
 }
 
 // TypeID returns the builtin type ID for name, if declared.
