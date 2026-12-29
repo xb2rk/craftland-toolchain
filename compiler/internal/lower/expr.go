@@ -163,19 +163,22 @@ func (l *lowerer) expr(e ast.Expr) *ir.Expr {
 // (nil literal and void calls excepted).
 func (l *lowerer) finishExpr(out *ir.Expr, e ast.Expr, rv sema.Resolved, hasEntry bool) {
 	if hasEntry {
+		// Head identifiers (enum/type heads of a member, and
+		// module-alias heads of qualified calls like
+		// List.Contain) carry no value Ref by checker design —
+		// possibly not even a type. A frame hit would make it a
+		// genuine missing local Ref instead.
+		isHead := false
+		if id, ok := e.(*ast.IdentExpr); ok && !rv.HasRef {
+			if l.frame == nil {
+				isHead = true
+			} else if _, hit := l.frame.lookup(id.Name); !hit {
+				isHead = true
+			}
+		}
 		if refRequiredKinds[out.Kind] {
 			if !rv.HasRef || !rv.Ref.Validate() {
-				// Type-head identifiers (enum/type heads of a
-				// member) carry a checked type but no Ref by
-				// checker design; a frame hit would make it a
-				// genuine missing local Ref.
-				isTypeHead := false
-				if id, ok := e.(*ast.IdentExpr); ok && rv.HasType && l.frame != nil {
-					if _, hit := l.frame.lookup(id.Name); !hit {
-						isTypeHead = true
-					}
-				}
-				if !isTypeHead {
+				if !isHead {
 					l.diag(RuleLowerMissingRef, e.Span(), "expression %T requires a Ref", e)
 				}
 			} else {
@@ -193,7 +196,7 @@ func (l *lowerer) finishExpr(out *ir.Expr, e ast.Expr, rv sema.Resolved, hasEntr
 		if rv.HasType {
 			out.Type = l.convertType(rv.Type, e.Span())
 			out.HasType = true
-		} else if !l.typeOptional(out, e, rv) {
+		} else if !isHead && !l.typeOptional(out, e, rv) {
 			l.diag(RuleLowerMissingType, e.Span(), "expression %T has no checked type", e)
 		}
 	}
@@ -241,7 +244,9 @@ func (l *lowerer) callExpr(node ast.Node, callee ast.Expr, args []ast.Expr) *ir.
 		l.diag(RuleLowerMissingType, node.Span(), "call has no checked type")
 	}
 	// Pad omitted trailing defaults (stock callers always
-	// carry the full parameter list).
+	// carry the full parameter list). Verdicts for builtin/
+	// editor header defaults are recorded by the checker
+	// (recordUnwalkedSignatures); lower only copies them.
 	if rv.HasRef && rv.Ref.Kind == sema.RefCall {
 		if cp, ok := rv.Ref.Payload.(*sema.CallRefPayload); ok && cp.HasTarget {
 			if sig, ok2 := l.declSignature(cp.Target); ok2 {

@@ -23,10 +23,21 @@ Sau Pattern F hoàn thiện + ma trận nil stock-probe: PVZ **173**, fish-it **
 Sau out-var bindAfter commit (V1 bindOperator): PVZ **35**, fish-it **160**.
 Sau string-rule trước alias expansion: PVZ **21**, fish-it **33**.
 Sau cast builtin-define + indexed-compound base-type + constructor rule:
-cả hai project **0 diag ở stage check** (lần đầu đạt được) — điểm
-chặn tiếp theo là stage lower (wire-ID join cho builtin/editor named
-parts trong derived generics + ident refs mà lower kỳ vọng), không
-còn ở sema.
+cả hai project **0 diag ở stage check** (lần đầu đạt được).
+
+Sau đợt lower (wire-ID join + head-ident + signature verdicts):
+**0 diag ở stage lower** ở cả hai project — compile tiến tới stage
+emit. Điểm chặn hiện tại là emit wire joins:
+
+- PVZ 246 diag: `emit.missing_id` x215 (graph field operands
+  Sprite/Effect/Prefab/Sound chưa resolve được registration ID ở
+  emit), `emit.unsupported` x30 (enum values dạng `"/204/..."` của
+  editor enums chưa decode được ở emit).
+- fish-it 1702 diag: `emit.missing_id` x1701 (event rule/value ID
+  mapping thiếu — mirror events join cho emit chưa nối).
+
+Census cũ để tham chiếu (stage check): PVZ 230→…→35→21→10→7→0;
+fish-it 314→…→160→33→5→3→0.
 
 ## Cluster (theo message, PVZ+fish-it, trạng thái sau fix enum)
 

@@ -43,6 +43,7 @@ type joinedEditorEnumItem struct {
 func (r *Registry) joinEditorTables(ed *toolchain.EditorSnapshot) {
 	r.editorGraphs = map[string]joinedEditorGraph{}
 	r.editorEnums = map[SymbolID]map[string]joinedEditorEnumItem{}
+	r.joinEditorWireIDs(ed)
 	if ed == nil {
 		return
 	}

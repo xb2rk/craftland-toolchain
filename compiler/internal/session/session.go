@@ -108,6 +108,7 @@ func Compile(req Request) Result {
 	}
 
 	reg := sema.Build(project, builtin, editorLibs, ed)
+	reg.AttachMirror(gen.Mirror)
 	seed := uint64(dialect.IDFloor)
 	if ed != nil {
 		seed = ed.EffectiveSeed(seed)

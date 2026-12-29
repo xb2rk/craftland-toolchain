@@ -8,6 +8,7 @@ import (
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/frontend/ast"
 	"craftland/compiler/internal/sema"
+	"craftland/compiler/internal/toolchain"
 )
 
 // sema-derived-types red tests. Semantics: V1 bind/typid.go +
@@ -342,5 +343,40 @@ func TestDerivedAllObjectCollapse(t *testing.T) {
 	}
 	if id, ok := reg.DerivedTypeID(sema.MapType(obj, sema.ScalarType(dialect.BuiltinInt)), al); !ok || id == 0 || id == dialect.AssemblyFamilyMap {
 		t.Errorf("Map<object,int> = %d/%v, want interned derived ID", id, ok)
+	}
+}
+
+// TestDerivedTypeIDMirrorJoin pins the builtin wire-ID join:
+// builtin named parts resolve through the mirror tables
+// (AttachMirror) instead of failing closed, including inside
+// derived generic shapes (List<BuiltinEnum>, entity views over
+// stock components in real projects).
+func TestDerivedTypeIDMirrorJoin(t *testing.T) {
+	reg, from := derivedFixture(t)
+	byName := func(n string) sema.TypeHandle { return resolveOK(t, reg, from, namedType(n)) }
+	al := alloc.New(dialect.IDFloor, nil)
+
+	base := byName("BuiltinBase")
+	if _, ok := reg.DerivedTypeID(base, al); ok {
+		t.Fatalf("builtin define must not resolve before mirror join")
+	}
+	reg.AttachMirror(&toolchain.Mirror{
+		TypesByName: map[string]int64{"BuiltinBase": 777},
+		EnumsByName: map[string]int64{"BuiltinEnum": 888},
+		ComponentsByFile: map[string]map[string]toolchain.MirrorComponent{
+			"Lib.fcc": {"Entity": {Name: "Entity", ID: 999}},
+		},
+	})
+	if id, ok := reg.DerivedTypeID(base, al); !ok || id != 777 {
+		t.Errorf("BuiltinBase after join = %d/%v, want 777", id, ok)
+	}
+	if id, ok := reg.DerivedTypeID(sema.ListType(byName("BuiltinEnum")), al); !ok || id == 0 {
+		t.Errorf("List<BuiltinEnum> after join = %d/%v, want interned ID over mirror enum 888", id, ok)
+	}
+	// Nil mirror is a no-op (fresh registry stays unresolved).
+	reg2, from2 := derivedFixture(t)
+	reg2.AttachMirror(nil)
+	if _, ok := reg2.DerivedTypeID(resolveOK(t, reg2, from2, namedType("BuiltinBase")), al); ok {
+		t.Errorf("nil mirror must not join anything")
 	}
 }

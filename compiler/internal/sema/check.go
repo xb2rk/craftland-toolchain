@@ -159,7 +159,45 @@ func CheckProgram(reg *Registry, files []*ast.File, gate PlatformGate) CheckResu
 		}
 		c.checkFile(f)
 	}
+	c.recordUnwalkedSignatures()
 	return res
+}
+
+// recordUnwalkedSignatures records verdicts for the parameter
+// types and basic-literal defaults of builtin/editor header
+// declarations. The checker walks project files only, but
+// lower pads omitted trailing call defaults from stock header
+// signatures (e.g. ColorRGB's `a int = 255`) and copies
+// verdicts by span/node — lower/emit never resolve types
+// themselves (archguard). Recording stays in the checker,
+// which owns resolution; bodies of stock headers do not exist.
+func (c *checker) recordUnwalkedSignatures() {
+	saveMod := c.mod
+	for i := range c.reg.symbols {
+		s := &c.reg.symbols[i]
+		if s.ID.Owner != "" || s.ID.Origin == OriginProject {
+			continue
+		}
+		var sig ast.Signature
+		switch d := s.Decl.(type) {
+		case *ast.FuncHeaderDecl:
+			sig = d.Sig
+		case *ast.FuncDecl:
+			sig = d.Sig
+		case *ast.DeclareFuncDecl:
+			sig = d.Sig
+		default:
+			continue
+		}
+		c.mod = moduleOf(s.ID)
+		for _, prm := range sig.Params {
+			h, ok := c.resolveType(prm.Type)
+			if prm.Default != nil && ok {
+				c.checkExprExpected(prm.Default, h)
+			}
+		}
+	}
+	c.mod = saveMod
 }
 
 func (c *checker) diag(rule contract.RuleID, span contract.Span, format string, args ...any) {

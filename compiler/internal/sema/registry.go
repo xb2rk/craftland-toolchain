@@ -160,6 +160,10 @@ type Registry struct {
 	// snapshot registration IDs paired with declared types.
 	editorGraphs map[string]joinedEditorGraph
 	editorEnums  map[SymbolID]map[string]joinedEditorEnumItem
+	// wireIDs holds stock wire IDs for builtin/editor named
+	// parts (mirror/editor tables), joined at Build/AttachMirror;
+	// project parts resolve through the allocator instead.
+	wireIDs map[SymbolID]uint64
 }
 
 // Build indexes already-parsed files per origin. Parsing is the

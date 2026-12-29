@@ -150,14 +150,13 @@ func namedKindSpelling(k Kind) string {
 }
 
 // DerivedTypeID returns the stable ID for a resolved type:
-// dialect pin for scalars, allocated named ID for declared
-// types, and an interned derived ID for structural shapes
-// (parts resolved recursively the same way). It fails closed
-// (0,false) when a part has no ID yet — named types must be
-// allocated by the symbol phase first, builtin/editor named
-// parts wait for the wire-ID join — and after alloc.FreezeTypes
-// for shapes not interned before the freeze (recorded in
-// alloc.MissingTypes).
+// dialect pin for scalars, allocated named ID for project
+// declared types, stock wire ID for builtin/editor parts
+// (wire_ids.go join), and an interned derived ID for
+// structural shapes (parts resolved recursively the same
+// way). It fails closed (0,false) when a part has no ID yet,
+// and after alloc.FreezeTypes for shapes not interned before
+// the freeze (recorded in alloc.MissingTypes).
 func (r *Registry) DerivedTypeID(h TypeHandle, al *alloc.Allocator) (uint64, bool) {
 	if !h.Valid() || al == nil {
 		return 0, false
@@ -175,8 +174,15 @@ func (r *Registry) DerivedTypeID(h TypeHandle, al *alloc.Allocator) (uint64, boo
 			id := al.InternType(key, "func", nil)
 			return id, id != 0
 		}
-		id, ok := al.TypeID(p.Target.String())
-		return id, ok && id != 0
+		if id, ok := al.TypeID(p.Target.String()); ok && id != 0 {
+			return id, true
+		}
+		// Builtin/editor parts carry stock wire IDs from the
+		// mirror/editor tables (wire_ids.go), not allocations.
+		if id, ok := r.wireIDs[p.Target]; ok && id != 0 {
+			return id, true
+		}
+		return 0, false
 	case *ListTypePayload:
 		// All-object collapse (V1 typid.go): erased families
 		// carry the pinned assembly family ID, never an
