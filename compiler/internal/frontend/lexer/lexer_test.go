@@ -110,14 +110,10 @@ func TestLexUnterminatedStringDiag(t *testing.T) {
 }
 
 func TestKindStringSingleSource(t *testing.T) {
-	// KeywordText and String must agree for every keyword kind.
+	// Every keyword kind must carry a canonical spelling.
 	for k := KwDefine; k <= KwNil; k++ {
-		txt, ok := KeywordText(k)
-		if !ok {
+		if k.String() == "unknown token" {
 			t.Fatalf("keyword kind %d has no text", k)
-		}
-		if k.String() != txt {
-			t.Fatalf("kind %d: String=%q KeywordText=%q", k, k.String(), txt)
 		}
 	}
 	if ShlEq.String() != "<<=" || Define.String() != ":=" {

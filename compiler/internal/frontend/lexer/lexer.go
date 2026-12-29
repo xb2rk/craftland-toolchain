@@ -54,7 +54,7 @@ type Lexer struct {
 // are returned for recognition errors (unterminated literals/comments,
 // invalid characters); lexing always completes without panicking.
 func Lex(fileID contract.FileID, path string, src []byte) ([]Token, []contract.Diagnostic) {
-	l := &Lexer{fileID: fileID, path: path, src: src, line: 1, col: 1}
+	l := &Lexer{fileID: fileID, path: path, src: src, line: 1, col: 1, toks: make([]Token, 0, len(src)/8+64)}
 	l.run()
 	return l.toks, l.diags
 }
@@ -265,7 +265,10 @@ func (l *Lexer) lexIdentOrKeyword() {
 		break
 	}
 	text := string(l.src[start:l.i])
-	kind := lookupKeyword(text)
+	kind, isKw := lookupKeyword(text)
+	if !isKw {
+		kind = Invalid
+	}
 	switch kind {
 	case KwTrue, KwFalse:
 		l.emitToken(BoolLit, start, l.i, startLine, startCol, text)
@@ -598,7 +601,7 @@ func (l *Lexer) simple(kind Kind, n int) {
 
 func (l *Lexer) emitToken(kind Kind, start, end, startLine, startCol int, text string) {
 	l.toks = append(l.toks, Token{Kind: kind, Span: l.span(start, end, startLine, startCol), Text: text})
-	l.nlsemi = kind.EOSCapable()
+	l.nlsemi = kind.eosCapable()
 }
 
 func (l *Lexer) emitEOS(start, end, startLine, startCol int) {
@@ -660,11 +663,4 @@ func isLineBreak(b byte) bool     { return b == chLF || b == chCR }
 func isIdentStartRune(r rune) bool { return r == chUnderscore || unicode.IsLetter(r) }
 func isIdentContinueRune(r rune) bool {
 	return r == chUnderscore || unicode.IsLetter(r) || unicode.IsDigit(r)
-}
-
-func lookupKeyword(s string) Kind {
-	if k, ok := LookupKeyword(s); ok {
-		return k
-	}
-	return Invalid
 }

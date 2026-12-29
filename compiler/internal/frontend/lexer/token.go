@@ -297,19 +297,10 @@ var keywordKind = func() map[string]Kind {
 	return m
 }()
 
-// LookupKeyword resolves an identifier spelling to a keyword kind.
-func LookupKeyword(s string) (Kind, bool) {
+// lookupKeyword resolves an identifier spelling to a keyword kind.
+func lookupKeyword(s string) (Kind, bool) {
 	k, ok := keywordKind[s]
 	return k, ok
-}
-
-// KeywordText returns the canonical spelling for a keyword kind.
-func KeywordText(k Kind) (string, bool) {
-	if !k.IsKeyword() {
-		return "", false
-	}
-	s := kindText[k]
-	return s, s != ""
 }
 
 // String returns the canonical spelling of a token kind for diagnostics.
@@ -322,10 +313,8 @@ func (k Kind) String() string {
 	return "unknown token"
 }
 
-func (k Kind) IsKeyword() bool { return k >= KwDefine && k <= KwNil }
-
-// IsLiteral reports whether k is an atomic literal token kind.
-func (k Kind) IsLiteral() bool {
+// isLiteral reports whether k is an atomic literal token kind.
+func (k Kind) isLiteral() bool {
 	switch k {
 	case IntLit, FloatLit, ImagLit, StringLit, RawStringLit, RuneLit, ColorLit, BoolLit, NilLit:
 		return true
@@ -334,15 +323,15 @@ func (k Kind) IsLiteral() bool {
 	}
 }
 
-// EOSCapable reports whether emitting this token arms NLSEMI insertion
+// eosCapable reports whether emitting this token arms NLSEMI insertion
 // before a following line terminator (GRAMMAR §2.7). The set mirrors the
 // V1 hand lexer's MODE1-after table (lexer_hand.go mode1After): break,
 // continue, return, thisEntity/globalEntity, the type/value keywords,
 // identifiers, literals, `)`, `]`, `}`, `++`, `--`, and `>` (the V1
 // asymmetry: `<` does not arm, `>` does). Other keywords and operators
 // do not arm, so a newline after them is plain whitespace.
-func (k Kind) EOSCapable() bool {
-	if k == Ident || k.IsLiteral() {
+func (k Kind) eosCapable() bool {
+	if k == Ident || k.isLiteral() {
 		return true
 	}
 	switch k {
