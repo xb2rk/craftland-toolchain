@@ -341,7 +341,7 @@ func TestConfigPrecedence(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg, _ := resolveConfig(cfgPath, devFlags{})
-	if cfg.Mode != "editor" || cfg.Workers != 2 || cfg.CacheEnabled {
+	if cfg.Mode != "serve" || cfg.Workers != 2 || cfg.CacheEnabled {
 		t.Fatalf("file layer: %+v", cfg)
 	}
 	cfg, _ = resolveConfig(cfgPath, devFlags{mode: "off", workers: 7})
@@ -395,6 +395,9 @@ func TestResolveRoute(t *testing.T) {
 	}
 	if r := modeStockReason(ModeOff); r != "mode-off" {
 		t.Errorf("modeStockReason(off) = %q", r)
+	}
+	if r := modeStockReason(ModeServe); r != "" {
+		t.Errorf("modeStockReason(serve) = %q, want serving", r)
 	}
 	if r := modeStockReason(ModeShadow); r != "" {
 		t.Errorf("modeStockReason(shadow) = %q, want serving", r)

@@ -1,5 +1,5 @@
 {
-  "mode": "shadow",
+  "mode": "serve",
   "stockExe": "",
   "workers": 0,
   "cacheEnabled": true,

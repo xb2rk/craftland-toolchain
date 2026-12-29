@@ -7,7 +7,7 @@
   local Go toolchain and installs them to -InstallDir (default
   %LOCALAPPDATA%\craftland-toolchain\bin), adding that directory
   to the user PATH. Writes an fcwrap.json template beside the
-  binaries (mode: shadow) only if none exists yet.
+  binaries (mode: serve) only if none exists yet.
 
   -Slot additionally installs fcwrap INTO the Studio compiler
   slot (the directory Studio invokes fccompile.exe from),
@@ -83,7 +83,7 @@ try {
         $stockExe = Join-Path (Resolve-StockReleaseDir) "fccompile.exe"
         if (-not (Test-Path $stockExe)) { $stockExe = "" }
         $cfg = [ordered]@{
-            mode               = "shadow"
+            mode               = "serve"
             stockExe           = $stockExe
             workers            = 0
             cacheEnabled       = $true
@@ -91,7 +91,7 @@ try {
             lockTimeoutSeconds = 600
         }
         ($cfg | ConvertTo-Json) | Set-Content -Path $cfgPath -Encoding UTF8
-        Write-Host "wrote config template $cfgPath (mode: shadow; edit stockExe/mode as needed)"
+        Write-Host "wrote config template $cfgPath (mode: serve; edit stockExe/mode as needed)"
     } else {
         Write-Host "kept existing config $cfgPath"
     }
@@ -111,7 +111,7 @@ try {
         Write-Host "WARNING: installing fcwrap into the Studio compiler slot:" -ForegroundColor Yellow
         Write-Host "  slot:   $slotExe"
         Write-Host "  backup: $backup (created from current stock binary if absent)"
-        Write-Host "Mode in fcwrap.json still decides routing (shadow default = stock publishes)."
+        Write-Host "Mode in fcwrap.json still decides routing (serve default = ours answers preview builds; publish stays stock)."
         $confirm = Read-Host "Type REPLACE to continue"
         if ($confirm -ne "REPLACE") { Write-Host "aborted; bin install above is unaffected"; return }
         if ((Test-Path $slotExe) -and -not (Test-Path $backup)) {

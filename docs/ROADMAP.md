@@ -697,7 +697,8 @@ Thứ tự increment:
    Phase 10 nếu lúc đó còn nhu cầu đo được. Row matrix `seam-daemon-hotreload` giữ deferred.
 6. **Studiowrap slot mode — DONE 2026-12-29** (9.6a workers plumbing `57faf1a` + studiowrap):
    `internal/studiowrap` + `cmd/fcwrap`. Routing theo kind (env `FCC_BUILD_KIND`): publish/build
-   luôn stock-direct, preview/editor vào mode `off|shadow|editor`; mode `dangerous` mới cho phép
+   luôn stock-direct, preview/editor vào mode `off|shadow|serve|dangerous` (serve là
+   mặc định, `editor` là alias legacy được canonicalize về serve); mode `dangerous` mới cho phép
    thay slot publish nhưng đòi **hai công tắc** (mode + `FC_WRAP_DANGEROUS=1`) và allowlist tường
    minh, telemetry gắn cờ. Flag lạ + delegate flags (`-k/-m/-c/-agent/-session/-beta`...) đi
    stock nguyên xi. Config Go-native: mặc định code ← file JSON (`.fcwrap.json` ở project root

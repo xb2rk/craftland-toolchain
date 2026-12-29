@@ -30,22 +30,28 @@ import (
 // -ldflags -X by crafttool bundle; "dev" for local builds).
 var Version = "dev"
 
-// Routing modes (Config.Mode).
+// Routing modes (Config.Mode). "serve" is the canonical name
+// for ours-compiles-into-the-editor-slot (V1 vocabulary);
+// "editor" is accepted as a legacy alias and canonicalized to
+// serve in resolveConfig.
 const (
 	ModeOff       = "off"       // stock passthrough only
 	ModeShadow    = "shadow"    // stock publishes; ours compiles aside and compares (telemetry)
-	ModeEditor    = "editor"    // ours compiles into the editor slot for fast preview/run
+	ModeServe     = "serve"     // ours compiles into the editor slot for fast preview/run
+	ModeEditor    = "editor"    // legacy alias of ModeServe (canonicalized in resolveConfig)
 	ModeDangerous = "dangerous" // ours may answer publish/build too; doubly gated, see Run
 )
 
 // DefaultMode is used when no config file or flag says otherwise:
-// shadow learns without risking any build.
-const DefaultMode = ModeShadow
+// serve (ours answers preview/editor builds; publish/build stay
+// stock-owned and any compiler failure falls back to stock).
+const DefaultMode = ModeServe
 
 // Config is the complete wrapper configuration. JSON field names
 // are the on-disk config file format (.fcwrap.json).
 type Config struct {
-	// Mode is one of off|shadow|editor|dangerous.
+	// Mode is one of off|shadow|serve|dangerous
+	// ("editor" accepted as alias of serve).
 	Mode string `json:"mode,omitempty"`
 	// StockExe overrides stock compiler discovery (empty =
 	// env/sibling/release-dir search, see resolveStockExe).
@@ -309,6 +315,9 @@ func resolveConfig(path string, dev devFlags) (Config, string) {
 		cfg.CacheRoot = dev.cacheRoot
 	}
 	cfg.Mode = strings.ToLower(strings.TrimSpace(cfg.Mode))
+	if cfg.Mode == ModeEditor {
+		cfg.Mode = ModeServe // legacy alias canonicalization
+	}
 	if cfg.Mode == "" {
 		cfg.Mode = DefaultMode
 	}

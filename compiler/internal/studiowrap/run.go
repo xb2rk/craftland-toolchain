@@ -220,7 +220,7 @@ func modeStockReason(mode string) string {
 	switch mode {
 	case ModeOff:
 		return "mode-off"
-	case ModeShadow, ModeEditor, ModeDangerous:
+	case ModeShadow, ModeServe, ModeEditor, ModeDangerous:
 		return ""
 	default:
 		return "unsupported-mode:" + mode
