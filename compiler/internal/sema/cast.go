@@ -389,30 +389,3 @@ func ruleCastNil(_ *Registry, _ TypeHandle, value CastValue) (CastResult, bool) 
 	}
 	return CastResult{}, false
 }
-
-func ruleCastLiteral(r *Registry, target TypeHandle, value CastValue) (CastResult, bool) {
-	if value.Form.Kind != FormLiteral {
-		return CastResult{}, false
-	}
-	vc, vok := scalarCarrierOf(value.Type)
-	tc, tok := scalarCarrierOf(target)
-	if vok && tok {
-		// int constant -> int64 keeps its text when it parses:
-		// the frontend value is representable in int64 (base-0
-		// parse, stock probe I4P15 semantics).
-		if vc == dialect.BuiltinInt && tc == dialect.BuiltinInt64 && value.Form.Literal.I64OK {
-			return accept(CastResult{})
-		}
-		// Cross-scalar constant casts read the target zero slot.
-		if (vc == dialect.BuiltinInt || vc == dialect.BuiltinFloat) &&
-			(tc == dialect.BuiltinInt || tc == dialect.BuiltinFloat) {
-			return accept(CastResult{LiteralZero: tc, HasLiteralZero: true})
-		}
-	}
-	// Any other literal reads the target carrier's zero slot
-	// when the target has a scalar carrier chain (V1 E-021).
-	if carrier, ok := r.ScalarCarrier(target); ok {
-		return accept(CastResult{LiteralZero: carrier, HasLiteralZero: true})
-	}
-	return CastResult{}, false
-}

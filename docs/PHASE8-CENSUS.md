@@ -273,3 +273,85 @@ field-diff fish-it vs stock `Temp/UGCLanguage/compiled`:
 assemblies=23, graphs=500, manifest=462 — trùng khít baseline
 Inc3-perf; bench `EmitPipeline` (100x) 0.550 ms/op so baseline đo
 lại đầu phiên 0.573 ms/op (−4.0%, không regression).
+
+## Phase 8R Increment 5 — carrier behavior một chỗ (2026-12-29)
+
+Probe tươi bằng stock `fccompile.exe` OB56 (release, sha `dac143c…`,
+như doctor) trên editor pin PVZ; 15 fixture `I5P1`–`I5P15` trong
+`lab/stock-oracle/fixtures` (seeds.json 112→127, append đúng hash
+generator), giá trị giải mã từ blob output stock bằng bộ giải mã tạm
+trên `wire` (đã xóa sau khi dùng). Các ô cast/encode này trước Inc5
+chưa có bằng chứng stock (chỉ có S009 `5 as int/bool` và assign-context
+của I0P6/I0P7, I4P*). Bảng sự thật đã chốt:
+
+| Probe | Stock | Chốt trong bảng Inc5 |
+|---|---|---|
+| I5P8, S009 | int→int64 boxed 5; `5 as int` IntValue 5 | giữ giá trị (`castActInt64Raw`/`castActIntRaw`); sema: cast-declared (int64 đi qua row keep) |
+| I5P15 | `1.5 as float` giữ FloatValue 1.5 | **delta:** emit cũ đọc zero slot; nay special cell `LitFloat×Float = encodeTarget` |
+| I5P1/I5P7 | int→float / float→int: zero slot | numeric default = zero (đã đúng từ trước) |
+| I5P3 | float→int64: boxed zero (IsInt64 không Int64Value) | **delta:** emit cũ fallthrough mã hoá float 1.5; nay numeric default zero khớp verdict zero của sema (fallback row) |
+| I5P6/I5P13/I5P14, S009 | int→string `""`, float→string `""`, int→bool false | **delta:** emit cũ fallthrough giá trị tự nhiên cho các target số-không-khớp; nay numeric default zero khi target có carrier row — khớp sema fallback verdict ở cả ba ô |
+| I5P9/I5P12 | bool→int, string→int: zero | match-carrier default = zero (đã đúng từ trước) |
+| I5P10 | int gán vào float (không cast): IntValue 5 | encode plan `LitInt×Float` giữ nguyên (không phải ô cast) |
+| I5P11 | float gán vào int64: reject `AssignmentTypeNotMatch` | assignability không đổi trong Inc5; không có row nào mới |
+| I5P2/I5P4 | **stock panic** (`CompileArgValue2VarValueData`: int32/float32 không phải BigFloatConstant, không output) | divergence ghi nhận, **không sửa**: candidate giữ zero slot (sema fallback + emit numeric zero). Stock không có wire output nên không có gì để pin ngoài crash |
+| I5P5 | **stock reject** `Error_NotSupportFeature` (object làm cast target) | divergence ghi nhận, **không sửa**: candidate giữ zero (empty VarValue). Đổi sang reject là thay đổi ngữ nghĩa sema ngoài phạm vi table-ize của Inc5 |
+
+Thiết kế đã land: bảng hành vi nằm ở đúng package chủ của câu hỏi —
+emit sở hữu encode/zero/cast-literal-encode/enum-decode
+(`emit/carrier_behavior.go`: `zeroWireByKind` theo `ZeroKind`,
+`encodePlanTable`/`defaultEncodePlan`, `castLitSpecialTable`/
+`castLitDefaultMode`/`litCarrierByKind`, `enumDecodeCarrierFamilies`/
+`enumDecodeDefaultByKind`, `enumItemTargetByKind`,
+`assemblyDefaultInt` cho ô int64-default của assembly — điểm thứ sáu
+tìm thấy bằng grep audit, cùng họ literal); sema sở hữu literal-cast
+match (`sema/cast_literal.go`: `litCastRows` ordered trên
+`contract.Row`, body của outer rule `cast-literal` giữ nguyên ID).
+dialect **không đổi một dòng** (facts đã đủ: `ZeroKind`/`BoxedInt64`/
+`Numeric`/`PrimitiveLiteral`/`EnumLiteral`/`EnumStorage`; ratchet
+`Carrier`=17 giữ nguyên). Toàn bộ switch cũ bị xóa trong cùng commit:
+`encodeLiteral`/`zeroValue` (literal.go), `emitCastValue` arms +
+`litCarrierOf` + nhánh carrier của `emitEnumRefValue` (value.go),
+chọn `lt` + đọc row chết (assembly.go), if-chain của
+`ruleCastLiteral` (cast.go). Dispatcher chỉ tra bảng.
+`assign.go` không đụng: audit cho thấy phần literal của nó chỉ là
+operand-shape (`scalarCarrierOf` ở strict-pair matrix, đất của
+Inc6) — không có cặp literal-cast bị quyết lại ở đó.
+
+Archguard mới `TestCarrierBehaviorSingleOwner`
+(`carrier_dispatch_test.go`): cấm switch-case/`==` trực tiếp trên
+`dialect.Builtin*`/`Zero*` trong emit+sema ngoài bảng allowlist kèm
+lý do từng file/hàm (bảng Inc5; vocabulary helpers
+`carrierOf`/`typeNameOf`/`valueOf`/`isEntityType`…; các chủ tương lai
+Inc6 operators/vector, assignability matrix, `castRules` rows,
+storageRules). Test ép cả hai chiều: vi phạm mới đỏ, entry allowlist
+không còn trỏ tới hàm thật cũng đỏ. Ratchet mới: `emit.encodeKey`=2,
+`emit.castLitKey`=2, `sema.litCastCtx`=3. Ghi nhận nợ classification
+còn trùng: `sema/check.go literalCarrier` (ast kind→carrier, dùng cho
+typing nút literal) chưa gộp với `litCarrierByKind` phía emit —
+khác vocabulary đầu vào (ast.LiteralKind vs dialect.LiteralKind),
+ngoài phạm vi Inc5.
+
+LOC prod non-test: 27427 → 27689 (**+262**). Lý do văn bản (vượt
+ngưỡng +150): các switch cũ là code rất gọn (~190 dòng bị xóa ở
+literal/value/assembly/cast) vì chúng giấu quyết định trong thân
+hàm; Inc5 trả chi phí tường minh cho từng ô (hai file bảng mới 388
+dòng gồm data + runner + provenance comment bắt buộc theo luật
+rule-table) để máy kiểm được exhaustiveness và archguard khóa được
+điểm quyết định. Đây là tăng trưởng một lần của cơ chế, không phải
+thêm hành vi: số ô hành vi không đổi trừ ba delta probe-backed ở
+trên (I5P3, I5P15, numeric-default zero).
+
+Cổng thật của increment (đo lại 2026-12-29): `go test ./compiler/... -count=1`
+với env 6 project: 18 package ok (`frontend/ast` từ Inc4 giữ nguyên),
+vet/gofmt sạch; census đủ 6 project 0 diag deterministic (pvz 330/331,
+fishit 536/537, digapet 256/257, lethalrun 115/116, plantsvspet 118/119,
+stealapet 319/320; ~31s); field-diff fish-it vs stock
+`Temp/UGCLanguage/compiled`: assemblies=23, graphs=500, manifest=462 —
+trùng khít baseline Inc4 trên cùng stock output. Bench `EmitPipeline`:
+mốc tuyệt đối của Inc4 (0.550 ms/op, máy rảnh) không tái lập được trong
+phiên này do tải máy dao động ±20% (cùng một cây đo lại cho biên
+0.57–1.07 ms/op); đo A/B xen kẽ cùng máy với cây Inc4 (worktree tại
+`1450dd7`, 200x): base median ~0.85 ms/op, Inc5 median ~0.84 ms/op —
+không thấy hồi quy rõ ràng attributable cho bảng tra; ghi nhận đây là
+giới hạn của proxy bench hiện tại (bench e2e cấp project thuộc Inc10).

@@ -481,6 +481,11 @@ var fieldRatchet = map[string]int{
 	"lower.headerRow":           2, // Kind + contract.Row (8R Inc3)
 	"sema.headerCheckCtx":       2, // header-check ctx (8R Inc3)
 	"sema.headerCheckRow":       2, // Name + contract.Row (8R Inc3)
+	// carrier behavior (8R Inc5): table keys/ctx at landing size;
+	// facts stay on dialect.Carrier (cap 17 unchanged).
+	"emit.encodeKey":  2,
+	"emit.castLitKey": 2,
+	"sema.litCastCtx": 3,
 	// assembly (Phase 5): facts/index/manifest/bundle structs at
 	// landing size. GraphFacts mirrors V1 alloc.Facts field-for-
 	// field; Index is the immutable dependency tables; raising a

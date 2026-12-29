@@ -51,6 +51,14 @@ func TestRuleTablesProvenance(t *testing.T) {
 		headerRules = append(headerRules, r.Row.Rule)
 	}
 	checkRules(t, "headerCheckRows", headerIDs, headerRules)
+
+	// Literal-cast rows (Phase 8R Inc5): same provenance shape;
+	// row order/verdicts are pinned behaviourally by TestCast.
+	litCastIDs := make([]string, 0, len(litCastRows))
+	for _, r := range litCastRows {
+		litCastIDs = append(litCastIDs, r.Rule.ID)
+	}
+	checkRules(t, "litCastRows", litCastIDs, rulesOf(litCastRows))
 	wantNames := []string{
 		"Func", "Event", "Tuple", "Component", "Enum",
 		"Alias", "Define", "FuncPoint", "DeclareGraph", "Graph",

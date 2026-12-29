@@ -336,6 +336,25 @@ archguard chống drift; tránh lỗi V1 (god-object, switch chuỗi, key bare-n
    bảng keyed theo carrier trong đúng package chủ, dispatcher chỉ tra bảng; archguard cấm switch trực tiếp trên
    carrier ngoài các bảng đó. (Bài học D-050 của V1, giữ ranh giới package thay vì closures trong dialect.)
    Đứng sau increment 4 vì các bảng hành vi tiêu thụ typed literal value.
+   **DONE (2026-12-29)**: bảng ở emit (`carrier_behavior.go`: zero theo `ZeroKind`, encode plan theo
+   (kind × target carrier), cast-lit special/default mode, enum-decode families/defaults, assembly target
+   + int64-default cell) và sema (`cast_literal.go`: `litCastRows` ordered trên `contract.Row`, verdict giữ
+   nguyên, outer rule ID `cast-literal` giữ nguyên); dialect không đổi một dòng (ratchet `Carrier`=17).
+   Xóa toàn bộ switch cũ ở literal/value/assembly/cast trong cùng commit; `assign.go` không đụng (audit:
+   không có cặp literal-cast bị quyết lại ở đó). Archguard `TestCarrierBehaviorSingleOwner` cấm dispatch
+   trực tiếp trên carrier trong emit+sema ngoài bảng allowlist kèm lý do (kể cả chiều ngược: entry stale
+   cũng đỏ); ratchet mới `emit.encodeKey`=2, `emit.castLitKey`=2, `sema.litCastCtx`=3. Probe tươi
+   `I5P1`–`I5P15`: ba delta probe-backed phía emit — float→int64 zero (I5P3, khớp verdict zero có sẵn của
+   sema), float→float giữ giá trị (I5P15), numeric-default zero cho int/float→string/bool (I5P6/I5P13/I5P14,
+   khớp sema fallback); divergence ghi nhận không sửa: stock panic khi literal cast sang BigFloat
+   (I5P2/I5P4) và stock reject cast target object (I5P5). LOC prod non-test 27427→27689 (**+262**, lý do văn
+   bản trong census mục Inc5: chi phí tường minh một lần của bảng + provenance thay cho switch gọn giấu
+   quyết định). Cổng thật: `go test ./compiler/... -count=1` 18 package ok, vet/gofmt sạch, census đủ 6
+   project 0 diag deterministic (pvz 330/331, fishit 536/537, digapet 256/257, lethalrun 115/116,
+   plantsvspet 118/119, stealapet 319/320), field-diff fish-it assemblies=23 graphs=500 manifest=462 —
+   trùng khít baseline Inc4, bench `EmitPipeline` A/B xen kẽ cùng máy (200x, dưới tải): base Inc4 median
+   ~0.85 ms/op, Inc5 ~0.84 ms/op — không hồi quy rõ ràng (mốc tuyệt đối 0.550 của Inc4 đo lúc máy rảnh,
+   tải hiện tại dao động ±20%; bench e2e thuộc Inc10).
 6. **Operators thành ma trận dữ liệu** `(op × lớp trái × lớp phải) → result carrier/opcode` từ probe truth table
    (gồm unary/binary/compound, vector, collection); xóa switch operators ở sema+emit.
 7. **Hết stringly + JSON-once ở các biên**: validate register space handlers theo `wire.IDSpaceOf`; roles suy từ carrier

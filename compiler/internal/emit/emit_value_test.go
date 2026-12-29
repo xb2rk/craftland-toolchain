@@ -1,6 +1,8 @@
 package emit_test
 
 import (
+	"encoding/binary"
+	"math"
 	"testing"
 
 	"craftland/compiler/internal/alloc"
@@ -426,6 +428,60 @@ func TestEmitValueKinds(t *testing.T) {
 	v, _ = emitFieldInit(t, cast64, scalar(dialect.BuiltinInt64), deps)
 	if iv, ok := v.GetVar(wire.VarValue_Int64Value); !ok || iv != 7 {
 		t.Errorf("cast int->int64 = %d,%v want boxed 7", iv, ok)
+	}
+	// Cast cells pinned by stock probes I5P* (Phase 8R Inc5):
+	// int->int keeps its value (S009); float->int64, int->string
+	// and int->bool read the target zero slot (I5P3/I5P6/I5P14 —
+	// emit previously fell through to the natural literal value
+	// for the unmatched numeric targets).
+	castInt := &ir.Expr{
+		Kind: ir.ExprCast, Span: sp(4, 3), Type: intT, HasType: true,
+		Payload: &ir.CastPayload{Value: litExpr(dialect.LitInt, "5", intT, sp(4, 3)), Target: intT},
+	}
+	v, _ = emitFieldInit(t, castInt, intT, deps)
+	if iv, ok := v.GetVar(wire.VarValue_IntValue); !ok || iv != 5 {
+		t.Errorf("cast int->int = %d,%v want 5", iv, ok)
+	}
+	castF64 := &ir.Expr{
+		Kind: ir.ExprCast, Span: sp(4, 3), Type: scalar(dialect.BuiltinInt64), HasType: true,
+		Payload: &ir.CastPayload{Value: litExpr(dialect.LitFloat, "1.5", scalar(dialect.BuiltinFloat), sp(4, 3)), Target: scalar(dialect.BuiltinInt64)},
+	}
+	v, _ = emitFieldInit(t, castF64, scalar(dialect.BuiltinInt64), deps)
+	if iv, ok := v.GetVar(wire.VarValue_IsInt64); !ok || iv != 1 {
+		t.Errorf("cast float->int64 IsInt64 = %d,%v want boxed zero", iv, ok)
+	}
+	if _, ok := v.GetVar(wire.VarValue_Int64Value); ok {
+		t.Errorf("cast float->int64 carries a nonzero-or-present Int64Value, want omitted zero")
+	}
+	if _, ok := v.GetVar(wire.VarValue_FloatValue); ok {
+		t.Errorf("cast float->int64 must not encode the float value")
+	}
+	castStr := &ir.Expr{
+		Kind: ir.ExprCast, Span: sp(4, 3), Type: scalar(dialect.BuiltinString), HasType: true,
+		Payload: &ir.CastPayload{Value: litExpr(dialect.LitInt, "5", intT, sp(4, 3)), Target: scalar(dialect.BuiltinString)},
+	}
+	v, _ = emitFieldInit(t, castStr, scalar(dialect.BuiltinString), deps)
+	if _, present := v.V[wire.VarValue_StringValue]; !present || v.GetString(wire.VarValue_StringValue) != "" {
+		t.Errorf("cast int->string = %q present=%v, want present zero string", v.GetString(wire.VarValue_StringValue), present)
+	}
+	castBool := &ir.Expr{
+		Kind: ir.ExprCast, Span: sp(4, 3), Type: scalar(dialect.BuiltinBool), HasType: true,
+		Payload: &ir.CastPayload{Value: litExpr(dialect.LitInt, "5", intT, sp(4, 3)), Target: scalar(dialect.BuiltinBool)},
+	}
+	v, _ = emitFieldInit(t, castBool, scalar(dialect.BuiltinBool), deps)
+	if bv, ok := v.GetVar(wire.VarValue_BoolValue); !ok || bv != 0 {
+		t.Errorf("cast int->bool = %d,%v want zero", bv, ok)
+	}
+	// Cast: float literal as float keeps its value (probe I5P15;
+	// emit previously read the zero slot for this cell).
+	castFF := &ir.Expr{
+		Kind: ir.ExprCast, Span: sp(4, 3), Type: scalar(dialect.BuiltinFloat), HasType: true,
+		Payload: &ir.CastPayload{Value: litExpr(dialect.LitFloat, "1.5", scalar(dialect.BuiltinFloat), sp(4, 3)), Target: scalar(dialect.BuiltinFloat)},
+	}
+	v, _ = emitFieldInit(t, castFF, scalar(dialect.BuiltinFloat), deps)
+	fb := v.GetBytes(wire.VarValue_FloatValue)
+	if len(fb) != 4 || math.Float32frombits(binary.LittleEndian.Uint32(fb)) != 1.5 {
+		t.Errorf("cast float->float = %v, want float32 1.5 kept", fb)
 	}
 	// Typeof -> boxed type id.
 	named := ir.TypeRef{Class: ir.TypeNamed, Name: "Score", SymbolID: 777, HasSymbol: true}

@@ -104,6 +104,17 @@ func TestCastMatrix(t *testing.T) {
 			litForm("9999999999999999999999"), true, sema.RuleCastLiteral, dialect.BuiltinInt64, true},
 		{"literal hex int->int64 keeps", scalar(dialect.BuiltinInt64), scalar(dialect.BuiltinInt),
 			litForm("0x1F"), true, sema.RuleCastLiteral, 0, false},
+		// Phase 8R Inc5 probe-pinned cells (I5P1-I5P15, S009_cast):
+		// same-carrier literal casts are accepted by cast-declared
+		// above cast-literal and keep their value.
+		{"literal int->int keeps", scalar(dialect.BuiltinInt), scalar(dialect.BuiltinInt),
+			litForm("5"), true, sema.RuleCastDeclared, 0, false},
+		{"literal float->float keeps", scalar(dialect.BuiltinFloat), scalar(dialect.BuiltinFloat),
+			litForm("1.5"), true, sema.RuleCastDeclared, 0, false},
+		{"literal float->int64 zero slot", scalar(dialect.BuiltinInt64), scalar(dialect.BuiltinFloat),
+			litForm("1.5"), true, sema.RuleCastLiteral, dialect.BuiltinInt64, true},
+		{"literal int->bool zero slot", scalar(dialect.BuiltinBool), scalar(dialect.BuiltinInt),
+			litForm("5"), true, sema.RuleCastLiteral, dialect.BuiltinBool, true},
 
 		// False positives: stock rejects each of these casts.
 		{"parent->child rejected", byName("Dog"), byName("Animal"), runtimeForm(), false, "", 0, false},

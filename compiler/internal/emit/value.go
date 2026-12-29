@@ -1,8 +1,6 @@
 package emit
 
 import (
-	"strconv"
-
 	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/ir"
@@ -337,8 +335,12 @@ func literalNumber(e *ir.Expr) (float64, bool) {
 }
 
 // emitCastValue (V1 bind-time cast semantics): literal
-// operands re-encode through the target carrier (zero on
-// carrier mismatch); non-literals keep their wire shape.
+// operands dispatch through the cast-lit tables in
+// carrier_behavior.go (Phase 8R Increment 5) — special cells
+// keep their value, unmatched scalar targets read the target
+// zero slot; non-literals keep their wire shape. The sema
+// cast-literal rows (sema/cast_literal.go) are the match side
+// of the same matrix; probes I5P* pin both.
 func (b *builder) emitCastValue(fc *fnCtx, e *ir.Expr) *wire.Msg {
 	p := e.Payload.(*ir.CastPayload)
 	target := p.Target
@@ -349,27 +351,27 @@ func (b *builder) emitCastValue(fc *fnCtx, e *ir.Expr) *wire.Msg {
 	if v.Kind == ir.ExprLiteral {
 		if lit, ok := v.Payload.(*ir.LiteralPayload); ok {
 			tc := carrierOf(target)
-			switch lit.Value.Kind {
-			case dialect.LitNil:
+			if act, ok := castLitSpecialTable[castLitKey{kind: lit.Value.Kind, target: tc}]; ok {
+				switch act {
+				case castActInt64Raw:
+					return wire.VarValueInt64(uint64(lit.Value.I64))
+				case castActEncodeTarget:
+					return b.encodeLiteral(lit, target, v.Span)
+				default: // castActIntRaw
+					return wire.VarValueInt(lit.Value.I64)
+				}
+			}
+			switch castLitDefaultMode[lit.Value.Kind] {
+			case castModeNilZero:
 				return b.zeroValue(target)
-			case dialect.LitInt:
-				n := lit.Value.I64
-				switch {
-				case tc == dialect.BuiltinInt64:
-					return wire.VarValueInt64(uint64(n))
-				case tc == dialect.BuiltinInt:
-					return wire.VarValueInt(n)
-				case tc == dialect.BuiltinFloat || tc == dialect.BuiltinBigFloat:
-					return b.zeroValue(target)
-				}
-			case dialect.LitFloat, dialect.LitImag:
-				if tc == dialect.BuiltinInt || tc == dialect.BuiltinFloat {
-					return b.zeroValue(target)
-				}
-			default:
-				if litCarrierOf(lit.Value.Kind) == tc {
+			case castModeMatchCarrier:
+				if litCarrierByKind[lit.Value.Kind] == tc {
 					return b.encodeLiteral(lit, target, v.Span)
 				}
+				if _, ok := dialect.CarrierOf(tc); ok {
+					return b.zeroValue(target)
+				}
+			case castModeNumericZero:
 				if _, ok := dialect.CarrierOf(tc); ok {
 					return b.zeroValue(target)
 				}
@@ -377,22 +379,6 @@ func (b *builder) emitCastValue(fc *fnCtx, e *ir.Expr) *wire.Msg {
 		}
 	}
 	return b.emitValueExpr(fc, v)
-}
-
-func litCarrierOf(k dialect.LiteralKind) dialect.BuiltinType {
-	switch k {
-	case dialect.LitInt, dialect.LitRune:
-		return dialect.BuiltinInt
-	case dialect.LitFloat, dialect.LitImag:
-		return dialect.BuiltinFloat
-	case dialect.LitString:
-		return dialect.BuiltinString
-	case dialect.LitBool:
-		return dialect.BuiltinBool
-	case dialect.LitColor:
-		return dialect.BuiltinColor
-	}
-	return dialect.BuiltinUnknown
 }
 
 // emitEnumRefValue encodes a resolved enum item from its
@@ -412,41 +398,18 @@ func (b *builder) emitEnumRefValue(e *ir.Expr, pl *sema.EnumValueRefPayload) *wi
 		m.Set(wire.VarValue_EntityRefValue, wire.StringValue(v.Str))
 		return m
 	}
+	// Decode dispatch is table-only (carrier_behavior.go): a
+	// carrier with its own decode family uses that family's
+	// rows (missing row = undecodable); other carriers use the
+	// per-kind defaults.
 	carrier := enumBaseCarrier(b, pl)
-	if carrier == dialect.BuiltinString {
-		switch v.Kind {
-		case dialect.LitString:
-			return wire.VarValueString(v.Str)
-		case dialect.LitRune:
-			return wire.VarValueString(string(v.Rune))
-		case dialect.LitInt:
-			if v.I64OK {
-				return wire.VarValueString(strconv.FormatInt(v.I64, 10))
-			}
-		}
-		b.unsupported(e.Span, "enum value undecodable (kind %d)", v.Kind)
-		return wire.NewMsg(wire.MsgVarValue)
+	action := enumDecodeUnsupported
+	if fam, hasFam := enumDecodeCarrierFamilies[carrier]; hasFam {
+		action = fam[v.Kind]
+	} else {
+		action = enumDecodeDefaultByKind[v.Kind]
 	}
-	switch v.Kind {
-	case dialect.LitColor:
-		if v.ColorOK {
-			return wire.VarValueInt(v.Color)
-		}
-		b.unsupported(e.Span, "enum color value undecodable")
-		return wire.NewMsg(wire.MsgVarValue)
-	case dialect.LitInt:
-		if !v.I64OK {
-			b.unsupported(e.Span, "enum value undecodable (kind %d)", v.Kind)
-			return wire.NewMsg(wire.MsgVarValue)
-		}
-		if row, ok := dialect.CarrierOf(carrier); ok && row.BoxedInt64 {
-			return wire.VarValueInt64(uint64(v.I64))
-		}
-		return wire.VarValueInt(v.I64)
-	default:
-		b.unsupported(e.Span, "enum value undecodable (kind %d)", v.Kind)
-		return wire.NewMsg(wire.MsgVarValue)
-	}
+	return b.runEnumDecode(action, carrier, v, e.Span)
 }
 
 // isEntityEnumBase reports whether an enum storage base is

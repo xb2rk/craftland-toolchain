@@ -1,0 +1,7 @@
+import "StdLibrary.fcc" as StdLibrary
+static graph P {
+  func Run() int {
+    var x int = 1.5 as int
+    return x
+  }
+}

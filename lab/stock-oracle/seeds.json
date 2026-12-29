@@ -2,8 +2,8 @@
   "schema": "craftland-seeds-v1",
   "generatedBy": "lab/stock-oracle/gen_seeds.py",
   "counts": {
-    "total": 112,
-    "run": 112
+    "total": 127,
+    "run": 127
   },
   "seeds": [
     {
@@ -1408,6 +1408,186 @@
         "Graph.fcg"
       ],
       "fixtureSha256": "4e1ee8969283d780f0588df61a2078b498c21a9429a0a7325066a0918d0507f3",
+      "run": true
+    },
+    {
+      "case": "I5P1_int_as_float",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.6/§10.2 (int literal cast to float reads zero)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I5P1_int_as_float",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "28975041358861d5e00040ef1ebe536bf84af7c94baa870b0182bb8bc6aad82d",
+      "run": true
+    },
+    {
+      "case": "I5P2_int_as_bigfloat",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.6/§10.2 (int literal cast to BigFloat; stock panics)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I5P2_int_as_bigfloat",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "d75fbcc94fc8e245cedf52df7b12bc10be12ae673064ba011b537b4a6e7a22d7",
+      "run": true
+    },
+    {
+      "case": "I5P3_float_as_int64",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.6/§10.2 (float literal cast to int64 reads boxed zero)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I5P3_float_as_int64",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "2a56bd8d4a942fa314852a4b23bf6fb9befe1affc64ce5d3af5bbaed4304bec4",
+      "run": true
+    },
+    {
+      "case": "I5P4_float_as_bigfloat",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.6/§10.2 (float literal cast to BigFloat; stock panics)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I5P4_float_as_bigfloat",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "044035a09bc1f39207d250905a97259b94adb107994c3fb33e6e31c9d7d9d7ca",
+      "run": true
+    },
+    {
+      "case": "I5P5_string_as_object",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.6 (string literal cast to object; stock rejects target)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I5P5_string_as_object",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "f18a2397e6fff12afcc5fa6511fc8eae35052c73456cdb53fee04f7622a36604",
+      "run": true
+    },
+    {
+      "case": "I5P6_int_as_string",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.6/§10.2 (int literal cast to string reads zero)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I5P6_int_as_string",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "0d9e441e986f2ae15449123bfef88409d6db533802aa8bd40f59299bd22cfe7e",
+      "run": true
+    },
+    {
+      "case": "I5P7_float_as_int",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.6/§10.2 (float literal cast to int reads zero)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I5P7_float_as_int",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "11263b3ef0ce236b16ff1ece5bd01d52a05910de7715af6250783ed2d692eb95",
+      "run": true
+    },
+    {
+      "case": "I5P8_int_as_int64",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.6/§10.2 (int literal cast to int64 keeps boxed value)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I5P8_int_as_int64",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "763c9df0421bbc28467e5feac8c7556ff6c483596c47fcd41137a0d79bdb6180",
+      "run": true
+    },
+    {
+      "case": "I5P9_bool_as_int",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.6/§10.2 (bool literal cast to int reads zero)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I5P9_bool_as_int",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "36c63b9a9280c5d652b9487b7192720445c3814b98270aa35f4e66bf92d7e738",
+      "run": true
+    },
+    {
+      "case": "I5P10_int_assign_float",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §10.2 (int literal assigned to float encodes as int)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I5P10_int_assign_float",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "3df66a3e2580c1450c18bf790a856797d6e7e2e987078e7f2a4e7464478222d7",
+      "run": true
+    },
+    {
+      "case": "I5P11_float_assign_int64",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.1/§10.2 (float literal assigned to int64 rejected)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I5P11_float_assign_int64",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "b0f627094743bb01357e9e6bf7f3f1ac042515ce41e1eae9e62b8bb110671621",
+      "run": true
+    },
+    {
+      "case": "I5P12_string_as_int",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.6/§10.2 (string literal cast to int reads zero)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I5P12_string_as_int",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "35ab56ecfc3481a135118833f79fda6810807037edf6f5286f9578b7205cd27f",
+      "run": true
+    },
+    {
+      "case": "I5P13_float_as_string",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.6/§10.2 (float literal cast to string reads zero)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I5P13_float_as_string",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "024da2b8768237d1c2d6c3d57e340cc192d24c9964c7a9b4384da90542b7f610",
+      "run": true
+    },
+    {
+      "case": "I5P14_int_as_bool",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.6/§10.2 (int literal cast to bool reads zero)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I5P14_int_as_bool",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "d7ebb6b535ca10b247c7b686909d28e1603798bcafd6a4d03794b9312db84229",
+      "run": true
+    },
+    {
+      "case": "I5P15_float_as_float",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.6/§10.2 (float literal cast to float keeps value)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I5P15_float_as_float",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "71f832b718a78ac68a002d7b3680b66cb4b1e50bb51fb4e92caf5caef58bcd61",
       "run": true
     }
   ]

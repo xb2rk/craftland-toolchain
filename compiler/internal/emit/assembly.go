@@ -286,20 +286,17 @@ func (b *builder) emitEnumAssembly(h ir.HeaderDecl) (*wire.Msg, *wire.Msg) {
 	em.Set(wire.EnumType_ItemTypeID, wire.VarintValue(itemType))
 	var next int64
 	carrierT := scalarType(dialect.BuiltinInt)
-	if row, ok := dialect.CarrierOf(dialect.BuiltinInt); ok {
-		_ = row
-	}
-	// Item carrier for literal encoding follows the item type pin.
+	// Item carrier for literal encoding follows the item type pin;
+	// the kind->target pick is the enumItemTargetByKind table
+	// (carrier_behavior.go), defaulting to the int carrier.
 	for _, mem := range pl.Members {
 		var val *wire.Msg
 		if mem.Value != nil {
 			lt := carrierT
 			if mem.Value.Kind == ir.ExprLiteral {
 				if lp, ok := mem.Value.Payload.(*ir.LiteralPayload); ok {
-					if lp.Value.Kind == dialect.LitString {
-						lt = scalarType(dialect.BuiltinString)
-					} else if lp.Value.Kind == dialect.LitColor {
-						lt = scalarType(dialect.BuiltinColor)
+					if tc, ok2 := enumItemTargetByKind[lp.Value.Kind]; ok2 {
+						lt = scalarType(tc)
 					}
 					if lp.Value.Kind == dialect.LitInt && lp.Value.I64OK {
 						next = lp.Value.I64 + 1
@@ -719,8 +716,10 @@ func (b *builder) emitFieldDefault(fld *ir.Field) *wire.Msg {
 		if lp.Value.Kind == dialect.LitNil {
 			return nil
 		}
-		if lp.Value.Kind == dialect.LitInt && fld.Type != nil && carrierOf(*fld.Type) == dialect.BuiltinInt64 && lp.Value.I64OK {
-			return wire.VarValueInt(lp.Value.I64)
+		if fld.Type != nil {
+			if msg, ok := assemblyDefaultInt(lp.Value, *fld.Type); ok {
+				return msg
+			}
 		}
 	}
 	fc := newFnCtx(b, nil, b.curPath, nil, 0)
