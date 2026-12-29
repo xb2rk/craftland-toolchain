@@ -646,14 +646,25 @@ Thứ tự increment:
      kiến trúc hiện tại): key gồm semantic digest + snapshot digest + mode/gate
      + phiên bản format/allocator; hit dựng lại Bundle + ReturnOracle không
      compile. Invariant: output có cache ≡ không cache từng byte.
-   - **9.1c L2 per-graph — DONE 2026-12-29**: key theo interface-digest của các khai báo graph
-     chạm tới (mẫu V1 `L2*Digest`), entry chứa graph bytes + facts của graph.
-     Cần recorder tập symbol-theo-graph ở checker — thiết kế riêng.
+   - **9.1c L2 per-graph — DONE rồi GỠ 2026-12-29 sau đo bước 0 của mục 2**:
+     bản đầu cache lowered IR bằng gob theo interface-digest; đo trên LethalRun
+     cho thấy gob encode/decode đắt hơn phần lower tiết kiệm được (cold +770ms,
+     đường L2-hit vẫn chậm hơn no-cache ~490ms) → đã gỡ bỏ, giữ L3. Hướng
+     per-graph còn lại thuộc mục 2 (state trong RAM cho daemon) hoặc wire-level
+     disk cache nếu batch-compile lớn cho thấy đáng.
    - **L1 parse cache: hoãn** chờ profiling cho thấy parse chiếm tỷ lệ đáng kể
      (AST codec + bind lại FileID là chi phí chính, lợi ích chưa đo).
-2. **Incremental**: đơn vị là một graph; closure của graph = module imports + symbol đã dùng,
-   suy trực tiếp từ `Ref` của sema (dữ liệu typed có sẵn từ Phase 3) → chỉ emit lại graph đổi +
-   graph phụ thuộc đổi. Không cần sửa sema/emit.
+2. **Incremental** (đo bước 0 ngày 2026-12-29 trên bản sao LethalRun, 115 files):
+   full compile trong session ~830ms theo stage — validate 22%, materialize 18%,
+   check 13%, intern 10%, lower 10%, emit-graphs 12%, graphrow 7%, parse 6%;
+   L3 hit đưa wall-clock xuống ~170ms. Hướng còn lại là **state trong RAM cho
+   daemon (mục 5)**: giữ AST/IR/facts/verdicts của snapshot trước, tính
+   affected-set từ dep closure (module imports + symbol đã dùng suy từ `Ref`
+   payloads của sema), chỉ lower/emit/graphrow/validate lại phần bị ảnh hưởng
+   và tái dùng IR trong RAM cho phần còn lại — không codec đĩa. Đơn vị là một
+   graph; closure của graph = module imports + symbol đã dùng. Incremental
+   checking thật (bỏ check cho file không đổi) chỉ xét lại khi profiling daemon
+   cho thấy check là cổ chai đo được.
 3. **Parallel**: lowering song song tất định ở tầng session (worker pool không mang type compiler,
    mẫu V1 `internal/parallel`); invariant bắt buộc: sort trước khi hash/ghi, số worker không đổi output
    (có test đổi worker count). Đo bằng bench cùng harness Phase 4.

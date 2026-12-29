@@ -14,6 +14,7 @@ import (
 	"craftland/compiler/internal/emit"
 	"craftland/compiler/internal/frontend/ast"
 	"craftland/compiler/internal/frontend/parser"
+	"craftland/compiler/internal/lower"
 	"craftland/compiler/internal/sema"
 	"craftland/compiler/internal/source"
 	"craftland/compiler/internal/toolchain"
@@ -149,7 +150,7 @@ func Compile(req Request) Result {
 	}
 	reg.InternDerivedTypes(&res)
 	al.FreezeTypes()
-	irFiles, lowerBag := lowerProjectCached(req, project, &res, reg, al)
+	irFiles, lowerBag := lower.LowerProject(project, &res, reg, al)
 	mergeBag(bag, lowerBag)
 	// Fail closed on derived shapes lower requested but the
 	// pre-intern walk missed (D2): before this gate they fell
