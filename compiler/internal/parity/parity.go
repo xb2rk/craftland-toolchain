@@ -461,14 +461,16 @@ func firstDiff(a, b string) string {
 	return fmt.Sprintf("stock %q vs candidate %q (at %d)", win(a), win(b), i)
 }
 
-// canonicalPathString folds the two path-bearing string
-// fields onto their normalizePath keys: OriginalScriptPath
-// carries the path verbatim, Graph.ID carries it base64
-// encoded (stock absolute vs candidate display spelling).
-// Non-path IDs (fuzz/hermetic spellings) render unchanged.
+// canonicalPathString folds the path-bearing string fields
+// onto their normalizePath keys: OriginalScriptPath carries
+// the path verbatim, Graph.ID carries it base64 encoded
+// (stock absolute vs candidate display spelling), and
+// FuncCaller.ID / VarDef.ID carry position strings whose
+// path prefix folds the same way. Non-path IDs (fuzz/
+// hermetic spellings) render unchanged.
 func canonicalPathString(f wire.Field, s string) string {
 	switch f {
-	case wire.Assembly_OriginalScriptPath, wire.FuncCaller_ID:
+	case wire.Assembly_OriginalScriptPath, wire.FuncCaller_ID, wire.VarDef_ID:
 		// Position strings ("<path>:line:col") fold the same
 		// way: normalizePath keeps the Assets/ segment onward,
 		// line:col suffix included.

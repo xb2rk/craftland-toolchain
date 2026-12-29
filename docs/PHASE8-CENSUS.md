@@ -673,3 +673,82 @@ chuỗi (hash ID không đổi); (2) cắt phình `Source` trong
 FEATURE-MATRIX về anchor ngắn theo luật AGENTS (lý do dài đã có
 trong census/engram này); (3) stamp prop/event/API ID vào IR và bỏ
 hẳn `Reg` oracle khỏi emit nếu còn muốn tầng purity cao nhất.
+
+## Phase 8 Cutover C0 (2026-12-29) — baseline 6 project + phân cụm
+
+Quyết định mở màn (user chốt 2026-12-29): đích đến là **equal modulo sổ
+intentional-delta**; switch giữ `ob56-deltas` là intentional-delta
+(không implement shape `$switch` trong cutover này); 5 project tham
+khảo đứng yên, chỉ PVZ trôi theo nhịp dev của user nên số PVZ chỉ có
+giá trị tại thời điểm đo. CI viết lại hiện đại ở commit `bcc67e6`:
+hai lane (go nhanh trên Ubuntu gồm gofmt+vet+test cho compiler và
+tools; verify đầy đủ trên Windows gồm asar build/test + `crafttool
+verify --skip-format`), PR run cũ bị cancel khi có push mới (branch
+push vẫn queue để giữ lịch sử kiểm chứng), `paths-ignore` cho vùng
+docs/archived/corpus/.engram, timeout + `permissions: contents: read`.
+Prettier rời cổng enforced vì `format:check` đang đỏ 55 file trên
+vùng frozen/testdata không được reformat; giữ lệnh local
+`crafttool verify` không `--skip-format` làm hygiene.
+
+Harvest stock tươi cả 6 project: copy `Assets` sang temp, chạy stock
+`dac143c3…` tại root của bản copy (stock resolve
+`-s EditorGenSymbol.json` theo project root), `-e` trỏ editorGen thật
+của từng project. Cả 6 exit 0. Field-diff đầu tiên đủ 6 project
+(`TestRealProjectStockCompare`, `CRAFTLAND_STOCK_OUT_<KEY>` trỏ vào
+các thư mục harvest):
+
+| project | stock files | assemblies | graphs | manifest | missing cand/stock |
+|---|---|---|---|---|---|
+| pvz | 333 | 6 | 323 | 315 | 0/0 |
+| fishit | 537 | 23 | 500 | 462 | 0/0 |
+| digapet | 257 | 0 | 255 | 244 | 0/0 |
+| lethalrun | 116 | 0 | 115 | 105 | 0/0 |
+| plantsvspet | 119 | 1 | 117 | 112 | 0/0 |
+| stealapet | 301 (cand 320) | 3 | 292 | 297 | 20/1 |
+
+Phân cụm theo first-diff (một file tính một lần — bucket là
+lower-bound của nguyên nhân, không cộng dồn được):
+
+- **caller-position** (lớn nhất, ~920 file): `FuncCaller.ID` lệch vị
+  trí, cả cột (`:27:9` stock vs `:27:10` candidate) lẫn dòng
+  (stealapet HudDebug `:146:10` vs `:155:1…`) — semantics vị trí cần
+  lab probe trước khi sửa.
+- **vardef-abspath** (~480 file): `VarDef.ID` stock ghi đường dẫn
+  tuyệt đối, candidate ghi display path; comparator chưa fold field
+  này trong khi `Graph.ID`/`FuncCaller.ID`/`OriginalScriptPath` đã
+  fold từ Inc0. Thuần nhiễu spelling — C1.
+- **event binding** (~200 file): `Rule.EventType` stock tự cấp số
+  (`#3008`, `#20`) phía này, candidate bind tên (`event:<Name>`)
+  phía kia tuỳ điểm chạm — alpha-renaming chưa nối được; chạm
+  backlog Inc10 (stamp event ID vào IR).
+- **manifest scripts** (gần như toàn bộ manifest diffs): `Scripts[]`
+  của stock lặp phần tử (cùng file nhiều lần), candidate không lặp —
+  semantics danh sách cần inspect + probe.
+- **$elementEnum**: candidate rỗng ở cả 6 project trong khi stock có
+  giá trị — facts chưa nối vào manifest của real-project compile.
+- **assembly**: generic `Declare=16` thừa phía candidate (pvz 5,
+  fishit 5 + 1 `GenericsID`), thứ tự section
+  CustomEventData/CustomEnumData, stealapet 3 "other".
+- **stealapet orphan emission**: candidate emit thừa 20 file (18
+  graphs `*Announcement*`/`EventMeteor*` + `RegistryEnums`/
+  `RegistryEvents` .fccb) mà stock không emit, và thiếu 1 file stock
+  có — rule phát file của stock cần probe riêng.
+
+Thứ tự xử lý: C1 fold VarDef.ID (đo lường) → C2 caller-position probe
+→ C3 manifest scripts + $elementEnum → C4 event binding → C5 assembly
+generics/ordering → C6 orphan emission. Cổng mỗi increment: lab probe
+tươi + fixture đỏ trước → sửa ở chủ sở hữu → full test/vet → census
+không hồi quy ngoài bucket đích → ghi số trước/sau tại đây.
+
+**C1 (fold `VarDef.ID`, thuần comparator):** `canonicalPathString`
+thêm `wire.VarDef_ID` vào nhóm fold đường dẫn (cùng tiền lệ Inc0:
+`Graph.ID`/`FuncCaller.ID`/`OriginalScriptPath`) + case pin trong
+`TestPathStringCanonicalization`. Đo lại trên cùng stock outputs:
+**graphs không giảm một file nào** (pvz 323, fishit 500, lethalrun
+115) vì mọi graph đều còn diff caller-position phía sau VarDef
+trong canonical text — bucket vardef-abspath biến mất khỏi phân
+cụm, caller-position hấp thụ toàn bộ (pvz 163→303, fishit 273→435,
+lethalrun 38→101 theo first-diff). C1 không sửa output nào; nó loại
+một lớp nhiễu spelling để tiến độ C2 đo được thật, và khẳng định
+fold an toàn vì `normalizePath` giữ hậu tố `:dòng:cột` — lệch vị
+trí thật vẫn lộ.

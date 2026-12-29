@@ -147,6 +147,16 @@ func TestPathStringCanonicalization(t *testing.T) {
 		}
 		side.files[assembly.ScriptManifestFileName] = data
 	}
+	// VarDef position IDs fold the same way (Phase 8 C0: stock
+	// absolute path where the candidate spells the display path).
+	for _, side := range []struct {
+		files map[string][]byte
+		pos   string
+	}{{stock, "C:/Users/x/AppData/Local/Temp/work/Assets/Main.fcg:12:3"}, {cand, "./Assets/Main.fcg:12:3"}} {
+		gg := wire.DecodeMsg(wire.UnwrapBlob(side.files[gid]), wire.MsgGraph)
+		gg.GetMessages(wire.Graph_Variables)[0].Set(wire.VarDef_ID, wire.StringValue(side.pos))
+		side.files[gid] = wire.WrapBlob(wire.EncodeMsg(gg))
+	}
 	rep := parity.Compare(stock, cand, nil)
 	if !rep.Equal() {
 		t.Fatalf("absolute-path spellings must canonicalize equal:\n%s", rep.Summary())

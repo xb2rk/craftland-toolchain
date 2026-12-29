@@ -184,6 +184,12 @@ fixture sai; harness một lệnh local (`go test ./compiler/... -count=1`); sto
 
 - Field-diff vs stock trên đủ 6 project thật (smoke project nhỏ nhất mỗi increment từ Phase 4 trở đi);
   bench tổng thể, regression >5% phải có lý do văn bản.
+  **Bắt đầu 2026-12-29 (C0/C1):** đích đến chốt là equal modulo sổ
+  intentional-delta (switch giữ nguyên delta `ob56-deltas`); baseline
+  6 project + phân cụm diff + từng increment ghi ở
+  `docs/PHASE8-CENSUS.md` mục "Phase 8 Cutover C0". CI khôi phục ở
+  `.github/workflows/verify.yml` (commit `bcc67e6`) là một phần của
+  phase này, chạy trước các increment diff.
 - Khôi phục CI: chuyển `archived/ci/verify.yml` về `.github/workflows/`, `go-version-file: compiler/go.mod`
   đã đúng sẵn; cổng CI = lệnh local Phase 6.
 - Deferred-seam: xem Phase 9 (cache/blob, incremental, parallel, daemon/hot-reload) — làm sau cutover
