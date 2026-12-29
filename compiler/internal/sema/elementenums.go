@@ -66,8 +66,10 @@ func enumMemberText(d *ast.EnumDecl, member string) string {
 
 // decodeEnumMembers validates an enum declaration's members:
 // every literal member must share one carrier class
-// (int/string/color), names must be unique, and at least one
-// member must vote. Returns the declared/inferred carrier.
+// (int/string/color) and names must be unique. Bare members
+// (no literal) do not vote; an enum with no voting member
+// (stock ItemIDType, project protocol enums) defaults to the
+// int carrier and stays valid (V1 carrier.EnumCarrierKind).
 func decodeEnumMembers(d *ast.EnumDecl) (dialect.BuiltinType, bool) {
 	var carrier dialect.BuiltinType
 	seen := map[string]bool{}
@@ -100,7 +102,10 @@ func decodeEnumMembers(d *ast.EnumDecl) (dialect.BuiltinType, bool) {
 			return 0, false
 		}
 	}
-	return carrier, carrier != 0
+	if carrier == 0 {
+		carrier = dialect.BuiltinInt // V1 EnumCarrierKind no-vote default
+	}
+	return carrier, true
 }
 
 func enumElementDecorator(d *ast.EnumDecl) *ast.DomainType {
@@ -136,15 +141,25 @@ func (r *Registry) ResolveEnumItem(from Module, typeName, member string, shadowe
 		return ResolvedEnumItem{}, false
 	}
 	found := false
-	for _, m := range d.Members {
+	var memberDecl *ast.EnumMember
+	for i := range d.Members {
+		m := &d.Members[i]
 		if m.Name == member {
 			if found {
 				return ResolvedEnumItem{}, false
 			}
 			found = true
+			memberDecl = m
 		}
 	}
 	if !found {
+		return ResolvedEnumItem{}, false
+	}
+	// Editor-origin decls bind members only when the decl
+	// itself carries the value (declared-value editor enums).
+	// Bare editor members take their values solely from the
+	// snapshot join (ResolveEditorEnumItem).
+	if id.Origin == OriginEditor && memberDecl.Value == nil {
 		return ResolvedEnumItem{}, false
 	}
 	base, ok := r.enumBaseHandle(d, moduleOf(id))

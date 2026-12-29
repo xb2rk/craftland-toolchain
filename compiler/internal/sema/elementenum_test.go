@@ -53,6 +53,11 @@ func enumRegistry(t *testing.T) (*sema.Registry, sema.Module) {
 		enumDecl("Mixed", "",
 			enumMember("A", `"a"`, ast.LitString),
 			enumMember("B", "1", ast.LitInt)),
+		// Bare members (no literals): V1 EnumCarrierKind skips
+		// empty InitText and defaults the carrier to int.
+		enumDecl("BareProto", "",
+			ast.EnumMember{Name: "None"},
+			ast.EnumMember{Name: "DataUpdate"}),
 	}}
 	builtin := &ast.File{Path: "Lib.fcc", HeaderDecls: []ast.Decl{
 		enumDecl("VFXType", "int",
@@ -93,6 +98,16 @@ func TestResolveEnumItem(t *testing.T) {
 	}
 	if _, ok := reg.ResolveEnumItem(from, "Mixed", "A", false); ok {
 		t.Errorf("mixed-carrier enum must reject decode")
+	}
+	got, ok = reg.ResolveEnumItem(from, "BareProto", "DataUpdate", false)
+	if !ok {
+		t.Fatalf("bare-member enum must resolve (V1 EnumCarrierKind default int)")
+	}
+	if c, isSc := scalarCarrierOfT(got.Base); !isSc || c != dialect.BuiltinInt {
+		t.Errorf("bare-member base = %v, want default int", c)
+	}
+	if got.Text != "1" {
+		t.Errorf("bare-member text = %q, want sequential %q", got.Text, "1")
 	}
 	// Shadowed head name rejects (V1 bindEnum local shadow).
 	if _, ok := reg.ResolveEnumItem(from, "Mood", "Calm", true); ok {

@@ -46,9 +46,17 @@ var attemptMatrix = []resolveAttempt{
 	{ResolveTypeName, OriginBuiltin, KindAlias, true}, // V1 bind/aliases.go builtin alias prelude
 
 	// Enum decl/member resolution.
-	// V1 bind/enums.go bindEnum + bind/element_enums.go enumElementType.
+	// V1 bind/enums.go bindEnum: project-visible, builtin
+	// External(...,false); editor tier between them is the
+	// declared-value editor-enum path (Phase 8: positive-ID
+	// editor enums carry literals in the .fcc while the
+	// snapshot Items stay empty). Bare editor members never
+	// bind from decl alone — ResolveEnumItem requires a
+	// literal value for editor-origin decls; snapshot values
+	// join separately (ResolveEditorEnumItem, tried first by
+	// the checker per V1 bindEditorEnum order).
 	{ResolveEnumDecl, OriginProject, KindEnum, false},
-	{ResolveEnumDecl, OriginEditor, KindEnum, true},   // editor declared-value enum prelude
+	{ResolveEnumDecl, OriginEditor, KindEnum, true},   // declared-value editor enums only (see ResolveEnumItem)
 	{ResolveEnumDecl, OriginBuiltin, KindEnum, false}, // builtin enum: External(...,false)
 }
 
