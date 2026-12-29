@@ -286,7 +286,7 @@ func cmdInstall(root string, args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "install: %v\n", err)
 		return 1
 	}
-	fmt.Fprintf(stdout, "[install] fccompiler installed into %s\n", filepath.Join(*slot, "fccompile_external.exe"))
+	fmt.Fprintf(stdout, "[install] wrapper installed into %s\n", filepath.Join(*slot, "fccompile_external.exe"))
 	fmt.Fprintln(stdout, "[install] rollback: crafttool uninstall (restores fccompile_external.real.exe)")
 	return 0
 }

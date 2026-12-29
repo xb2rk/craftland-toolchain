@@ -90,9 +90,9 @@ Commands:
   verify [--skip-format]
                      Run gofmt, go vet, go test and prettier check
   bundle [--out dist] [--os windows] [--arch amd64]
-                     Build fccompiler+fccache, stamp version, zip bundle with checksums
+                     Build fcwrap (slot) + fccompile, stamp version, zip bundle with checksums
   install --from <zip|dir|binary> [--slot dir]
-                     Install fccompiler into the Studio compiler slot (stock backed up once)
+                     Install the wrapper (fcwrap) into the Studio compiler slot (stock backed up once)
   uninstall [--slot dir]
                      Restore the backed-up stock compiler
   version            Print the repository version from VERSION
@@ -463,8 +463,10 @@ func cmdCache(root string, args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" {
 		fmt.Fprint(stdout, `usage: crafttool cache <stats|clean|prune|maintain> [--root DIR] [--max-bytes N]
 
-The command delegates to compiler/cmd/fccache so cache layout and safety
-checks stay in the compiler cache package.
+The command delegates to fccompile cache so cache layout and safety
+checks stay in the compiler cache package. clean/prune/maintain all map
+to purge (the log-rotation flags have no fccompile-cache equivalent and
+are rejected when set explicitly).
 `)
 		if len(args) == 0 {
 			return 2
@@ -500,27 +502,37 @@ checks stay in the compiler cache package.
 		fmt.Fprintln(stderr, "cache: prune requires --max-bytes")
 		return 2
 	}
-	cacheArgs := []string{"run", "./compiler/cmd/fccache", command}
+	// Log-rotation flags belonged to the never-landed fccache
+	// binary; reject them loudly instead of silently ignoring.
+	set := map[string]bool{}
+	fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+	for _, name := range []string{"log-max-bytes", "log-max-files", "remove-legacy"} {
+		if set[name] {
+			fmt.Fprintf(stderr, "cache: --%s is unsupported by the fccompile cache delegation\n", name)
+			return 2
+		}
+	}
+	_ = logMaxBytes
+	_ = logMaxFiles
+	_ = removeLegacy
+	sub := "purge"
+	if command == "stats" {
+		sub = "stats"
+	}
+	cacheArgs := []string{"run", "./compiler/cmd/fccompile", "cache", sub}
 	if *cacheRoot != "" {
 		cacheArgs = append(cacheArgs, "-root", *cacheRoot)
 	}
-	switch command {
-	case "prune":
-		cacheArgs = append(cacheArgs, "-max-bytes", fmt.Sprintf("%d", *maxBytes))
-	case "maintain":
+	if command != "stats" {
 		budget := *maxBytes
 		if budget < 0 {
 			budget = 1 << 30
 		}
+		days := int((*maxAge).Round(24*time.Hour) / (24 * time.Hour))
 		cacheArgs = append(cacheArgs,
 			"-max-bytes", fmt.Sprintf("%d", budget),
-			"-max-age", maxAge.String(),
-			"-log-max-bytes", fmt.Sprintf("%d", *logMaxBytes),
-			"-log-max-files", fmt.Sprintf("%d", *logMaxFiles),
+			"-max-age-days", fmt.Sprintf("%d", days),
 		)
-		if !*removeLegacy {
-			cacheArgs = append(cacheArgs, "-remove-legacy=false")
-		}
 	}
 	if err := run("go", root, stdout, stderr, cacheArgs...); err != nil {
 		fmt.Fprintf(stderr, "cache: %v\n", err)
