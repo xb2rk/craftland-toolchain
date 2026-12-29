@@ -106,3 +106,39 @@ probe gate trên toàn bộ stock outputs đã harvest.
 8 (băm file god) → 9 (dispatch exhaustiveness) → 10 (schema gate + bench e2e).
 Lý do literal-once đứng trước carrier behavior: bảng hành vi của increment 5 phải có
 typed literal input, nếu không sẽ lại phải parse text trong từng row.
+
+## Addendum sau Inc7 (2026-12-29) — vì sao Inc8→10 được viết lại thành đợt hợp nhất
+
+Audit lại Inc1–Inc7 (7 đã DONE ở commit `10fa0ac`) cho thấy các increment chạy đúng
+nhịp (census/field-diff đứng nguyên từng increment) nhưng generic hoá từng chỗ sinh
+ra năm triệu chứng của **generic hoá trước khi chốt vocabulary/ownership**:
+
+1. Ba wrapper bảng header giống hệt nhau (`headerCheckRow`/`headerRow`/
+   `assemblyHeaderRow`) + 3 vòng collect lặp; phía sema key bằng chuỗi vì không
+   import được `ir` (`sema/check.go` header rows). Kind rời nhau bị ép vào ordered
+   runner — type-switch trá hình.
+2. Bảng map sang enum "plan" rồi switch lại: `encodePlan`→`runEncodePlan`,
+   `castLitAction`, `enumDecodeAction` (`emit/carrier_behavior.go`).
+3. Emit tự chế 5 bảng linear-search cho operators + mirror `assignBaseTable` chép
+   `ast.AssignOp.Binary` chỉ vì thiếu vocabulary leaf dùng chung.
+4. Hai nguồn sự thật identity trong `ir.TypeRef`: `SymbolID`/`HasSymbol` cũ song
+   song `IDs.Declared` mới; emit phải khôi phục identity bằng reverse-map `numToSym`.
+5. `dialect.LiteralValue` là god-struct 12 field — đúng mẫu "only the fields for
+   Kind are meaningful" mà AGENTS cấm cho Ref/TypeRef; emit tự phân loại cast-lit
+   (`castLitSpecialTable`/`litCarrierByKind`) song song với quyết định của sema.
+
+**Quyết định frontend (chốt):** giữ nguyên thuật toán lexer scanner + recursive-descent
+parser (được pin bởi corpus differential 105/105, 66 AST goldens, fuzz/invalid-pinned
+tests, 23 probe literal I4P*); viết lại tầng kiểu phía trên nó (AST enums/payloads về
+`dialect`). Viết lại cả thuật toán quét/parse phải chứng minh lại toàn bộ biên tokenization/
+recovery/literal semantics mà không mua thêm gì về cấu trúc — phần rối nằm ở mirror
+vocab + literal text, không nằm ở thuật toán. Escape hatch đã ghi trong roadmap Inc8.
+
+**Thiết kế hợp nhất chốt cho Inc8→10** (một primitive cho mỗi dạng quyết định):
+ordered rows chỉ cho quyết định có thứ tự; keyed handler cho kind rời nhau; array
+indexing cho ma trận đóng kín; func-table cho encoding; facts thuần ở `dialect`.
+Vocabulary leaf duy nhất là `dialect` (sửa quyết định Inc3-perf ghi "leaf contract":
+`contract` chỉ giữ primitive generic + diag). Sema quyết → lower stamp → emit chỉ
+encode: emit đích không còn `Mirror`/`Reg`/`Alloc`/`Editor` trong `Deps`.
+Chi tiết từng increment nằm trong `docs/ROADMAP.md` mục Phase 8R (Inc8 vocabulary +
+sealed payloads, Inc9 dispatch một chủ + emit thuần, Inc10 băm file god + cổng đo lường).

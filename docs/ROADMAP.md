@@ -424,20 +424,86 @@ method (`ID.Uint64()` / `IDFromUint64(u)`), tầng `wire` giữ `VarintValue uin
 chỉ áp cho ID tự cấp). Kiểu được định nghĩa ở increment 2 (cùng lúc stamp vào `ir.TypeRef`),
 increment 7 chuyển các doc JSON sang kiểu này. Không tách ba kiểu riêng cho ba miền — các miền
 gặp nhau liên tục (mirror join, facts, validate) nên tách kiểu chỉ sinh conversion ở mọi biên.
-8. **Tách file god theo domain** (rủi ro thấp, làm sau khi cơ chế ổn định): `sema/check.go` (817) → walker/scope/result;
-   `sema/assign.go` (651) → assign/cast-compat/nominal; `assembly/dependency.go` (638) → index/graphrow/manifest;
-   `validate/resolve.go` → load/tables/merge/aliases; `toolchain/editor.go` fingerprint walker tách khỏi snapshot parse;
-   `frontend/lexer.go` (670) → scan number/string tách riêng (điểm nối với increment 4).
-9. **Stage dispatch exhaustiveness**: mọi IR stmt/expr `Kind` và sema `Ref` payload kind phải có handler ở
-   lower + emit (+ facts walker); archguard ép bằng test liệt kê (học cơ chế matrix bijection) — thay các switch
-   lặng lẽ hiện tại bằng handler tables trên rule engine của increment 1. Kèm theo: chuyển các kind enum dùng
-   chung (`ir.HeaderKind` ở Inc3 chỉ ép được bằng count+name cho sema vì sema không import được `ir`) xuống
-   leaf `contract`, để mọi stage keyed cùng một enum và archguard so set-equality — cùng một đợt gom helper
-   bảng `{Kind, Row}` đang lặp ở ba stage (quyết định 2026-12-29, sau Inc3-perf).
-10. **Wire schema probe gate + bench e2e**: test đi qua toàn bộ output của lab stock-oracle và 6 project
-    stock outputs, assert không unknown field nào (schema drift lộ ngay thay vì chờ field-diff);
-    bench end-to-end cấp project (session.Compile trên project fixture nhỏ) làm cổng >5% có số thật
-    thay cho proxy census.
+8. **Vocabulary + sealed payloads — big-bang tầng kiểu (kể cả frontend AST)**: thiết kế hợp nhất chốt
+   2026-12-29 sau audit Inc1–Inc6 (`docs/RESPONSIBILITY-AUDIT-20261229.md` mục Addendum): một
+   primitive cho mỗi dạng quyết định (ordered rows cho quyết định có thứ tự ưu tiên; keyed handler
+   cho kind rời nhau; array indexing cho ma trận đóng kín; func-table cho encoding), một vocabulary
+   leaf duy nhất, sema quyết định → lower stamp → emit chỉ encode.
+   **Quyết định frontend (chốt): giữ nguyên thuật toán lexer scanner + recursive-descent parser,
+   chỉ viết lại tầng kiểu của frontend.** Lý do bằng chứng: lexer/parser hiện tại được pin bởi
+   corpus differential 105/105 với V1, 66 AST goldens khớp bản V3 đóng băng, fuzz + invalid-pinned
+   recovery tests và 23 probe literal I4P* — viết lại thuật toán quét/parse phải chứng minh lại toàn
+   bộ các biên đó (tokenization, recovery counts, octal/raw-string semantics) mà không mua thêm gì về
+   cấu trúc, vì phần rối nằm ở **tầng kiểu** (enum mirror, literal text) chứ không ở thuật toán quét.
+   Escape hatch: nếu trong lúc chuyển tầng kiểu phát hiện logic parser tự thân rối quá mức chuyển cơ
+   học (không phải đổi tên kiểu/vocab), dừng lại và báo cáo để chốt lại — không tự ý viết lại parser.
+   Nội dung:
+   - Mọi enum dùng chung về leaf `dialect` (vốn đã sở hữu opcode/carrier/LiteralKind/ScalarKind):
+     `ir.HeaderKind` → `dialect.DeclKind` (+`AllDeclKinds`), `ast.BinaryOp`/`ast.UnaryOp`/`ast.AssignOp`/
+     `GenericFamily`/`AliasOp` và các mirror phía `ir` → `dialect.BinaryOp`…; xóa toàn bộ mirror enum,
+     `familyName`, `assignBaseTable`. (`contract` chỉ giữ primitive generic + diag — sửa quyết định
+     Inc3-perf ghi ở inc9 cũ: leaf đúng là `dialect` vì đây là từ vựng ngôn ngữ/wire do dialect sở hữu,
+     mọi package cần nó đều đã import dialect).
+   - `dialect.LiteralValue` hết god-struct 12 field (đúng mẫu AGENTS cấm cho Ref): envelope
+     `{Kind, Lit}` + sealed payload theo kind (`IntLit{I64,I64OK,Dec,DecOK}`, `FloatLit{...}`,
+     `StringLit`, `RuneLit`, `BoolLit`, `ColorLit`, `ImagLit`, `NilLit`); parse điểm duy nhất giữ
+     nguyên ở `frontend/ast.ParseLiteralValue`.
+   - `ir.TypeRef` hết hai nguồn sự thật: xóa `SymbolID`/`HasSymbol`/`Name` trên envelope; identity
+     vào payload `NamedType{Symbol sema.SymbolID, Name string (chỉ để hiển thị)}`, wire identity chỉ
+     còn `IDs` (storage/declared/return). Xóa reverse-map `numToSym`/`symbolOf` ở emit — tuple
+     detection đọc payload trực tiếp.
+   - AST goldens: cập nhật trong cùng commit kèm diff có chủ đích (JSON shape của AST đổi theo kiểu
+     mới); cổng thật là corpus differential + parser/invalid tests + literal truth-table tests,
+     không phải golden cũ (golden là pin hình thái, không phải pin ngữ nghĩa).
+   - Tách file bị đụng bởi thay đổi kiểu: nhóm header rows của `sema/check.go` (đã phình 817→941 sau
+     Inc3) ra `check_header.go`; `frontend/lexer.go` (670) chỉ tách scanner helpers (number/string)
+     khi thực sự chạm vào, không refactor lan man.
+   **Cổng:** `go test ./compiler/...` 18 package ok + vet/gofmt; corpus differential 105/105;
+   census đủ 6 project 0 diag deterministic; field-diff fish-it không hồi quy so baseline Inc7
+   (assemblies=23 graphs=500 manifest=462).
+9. **Một chủ cho dispatch + emit thuần encode**: phần hành vi còn sót của hướng hợp nhất — mỗi dạng
+   quyết định đúng một primitive, xóa các lớp gián tiếp/trá hình sinh ra ở Inc3/Inc5/Inc6:
+   - Keyed handler dùng chung: thêm helper keyed-table vào `contract` (builder + lookup + exhaustiveness
+     test helper); ba bảng header (sema/lower/emit-assembly) bỏ wrapper tự chế `{Kind, Row}` và 3 vòng
+     collect giống hệt nhau (`sema/check.go` headerCheckRows keyed bằng chuỗi `"Func"/"Event"…` →
+     keyed bằng `dialect.DeclKind` qua classifier decl→kind đặt ở `ast`, chủ sở hữu của decl types).
+   - Stage dispatch exhaustiveness: mọi IR stmt/expr Kind và sema Ref payload kind phải có handler ở
+     lower + emit (+ facts walker); archguard liệt kê set-equality trên cùng enum `dialect` (không còn
+     đếm-theo-tên như hiện tại phía sema).
+   - Carrier encoding là func-table thật: bảng chứa **hàm** encode/decode trực tiếp thay vì enum
+     `encodePlan`/`castLitAction`/`enumDecodeAction` rồi switch lại (`emit/carrier_behavior.go`);
+     sema sở hữu cast action (keep/zero/encode-target) và stamp vào Ref payload lúc check — emit xóa
+     `castLitSpecialTable`/`litCarrierByKind` tự phân loại song song (hiện là hai chủ cho một quyết định).
+   - Emit không tra tên nữa: lower stamp nốt prop ID (qua `Registry.PropBinding`), event ID và API ID
+     vào IR payloads; xóa `apiID`/`eventIDFor`/`eventIDForSymbol` tra mirror theo tên trong emit
+     (`emit/types.go`, `emit/graph.go`). `Deps` đích: chỉ còn seam `GraphID`/`DisplayPath` (+ generics
+     nội bộ); `Mirror`/`Reg`/`Alloc`/`Editor` rời khỏi emit.
+   - Generics registration thành pha nội bộ của emit (collect từ stamped TypeRefs rồi encode trong cùng
+     entry point), xóa điểm gọi `emit.PreRegisterGenerics` riêng ở session và field `Deps.Generics`.
+   - Emit operators: bảng đóng kín chuyển sang array indexing theo `dialect.BinaryOp`/`AssignOp`
+     (enum dày đặc, O(1)) thay 5 vòng linear-search tự chế; xóa mirror `assignBaseTable` (đã thừa sau Inc8).
+   **Cổng:** như Inc8; field-diff không hồi quy (cụm event-binding trong graphs=500 được phép giảm
+   nếu stamp event ID sửa đúng — ghi số thật trước/sau, không bắt buộc giảm trong increment này).
+10. **Băm file god còn lại + cổng đo lường + đóng Phase 8R**: phần cơ học thuần, làm cuối khi cơ chế đã ổn:
+    - `sema/check.go` (còn lại sau Inc8) → walker/scope/output-buffer/result tách file;
+      `sema/assign.go` (635) → assign / nominal / entity-view;
+      `assembly/dependency.go` (638) → index/graphrow/manifest;
+      `validate/resolve.go` (525) → load/tables/merge/aliases;
+      `toolchain/editor.go` (374) fingerprint walker tách khỏi snapshot parse (đã có descriptor từ Inc7).
+      Điều kiện làm: chỉ tách file, không đổi hành vi; census + field-diff đứng nguyên từng commit tách.
+    - Wire schema probe gate: test đi qua toàn bộ output của `lab/stock-oracle/expected` và stock outputs
+      của 6 project (env-gated), assert decode không field lạ nào (`Msg.U` rỗng) — schema drift lộ ngay
+      thay vì chờ field-diff.
+    - Bench e2e: `BenchmarkCompile` trong `session` trên project fixture nhỏ (testdata mini), ghi baseline
+      vào census doc; từ đây cổng regression >5% đo trên bench này thay cho proxy census.
+    - Sửa `lab/stock-oracle/gen_seeds.py` đã rot (tham chiếu `compiler/testdata/corpus` không còn tồn tại —
+      ghi nhận từ Inc0) và regenerate `seeds.json` + expected matrix bằng `run.sh`; dọn các probe dir tạm
+      còn sót ngoài repo (mọi fixture có giá trị đã nằm trong `lab/stock-oracle/fixtures/I0P*`/`I4P*`/`I5P*`/`I6P*`).
+    - Đóng Phase 8R: cập nhật FEATURE-MATRIX ghi chú các row `sema-*`/`emit-*`/`parity-comparator` theo thiết
+      kế hợp nhất; Phase 8 cutover (field-diff đủ 6 project, khôi phục CI, dọn vật lý) chạy sau khi 8R đóng,
+      không gộp vào increment này.
+    **Cổng đóng 8R:** như trên + field-diff đủ 6 project vs stock đã chạy một lượt và ghi số vào
+    `docs/PHASE8-CENSUS.md` (giảm từ 23/500/462 là mục tiêu của Phase 8 cutover, không phải của 8R).
 
 ### Quan hệ với Phase 8 (cutover) và Phase 9
 
