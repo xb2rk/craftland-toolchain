@@ -598,64 +598,188 @@ func funcHandleFromSig(sig ResolvedSig) TypeHandle {
 	}(), sig.Result, sig.HasResult)
 }
 
-func (c *checker) checkHeaderDecl(d ast.Decl) {
-	c.record(d, Resolved{})
-	switch h := d.(type) {
-	case *ast.FuncHeaderDecl:
-		c.res.Sigs[h] = c.resolveSignature(h.Sig, h.Async)
-	case *ast.EventHeaderDecl:
-		for _, p := range h.Params {
-			c.checkDomainType(p.Type)
-		}
-	case *ast.TupleDecl:
-		c.checkDomainType(h.Name)
-		for i := range h.Fields {
-			c.checkFieldDecl(&h.Fields[i], false)
-		}
-	case *ast.ComponentDecl:
-		c.checkDomainType(h.Name)
-		for _, dec := range h.Decorators {
-			if dec.Kind == ast.DecoratorCombine {
-				for _, bt := range dec.Types {
-					c.checkDomainType(bt)
+// headerCheckCtx is the per-declaration input of sema's
+// header-check row table (Phase 8R Inc3): each Try asserts
+// ctx.d to its own ast decl type. Rows key on ast types, not
+// ir.HeaderKind, because ir imports sema (Ref slot) — the
+// correspondence is pinned by name (HeaderDeclKinds) and by
+// archguard's count check against ir.AllHeaderKinds.
+type headerCheckCtx struct {
+	c *checker
+	d ast.Decl
+}
+
+// headerCheckRow couples a GRAMMAR decl-kind name with its
+// ordered rule row; Name is what HeaderDeclKinds publishes.
+type headerCheckRow struct {
+	Name string
+	Row  contract.Row[headerCheckCtx, bool]
+}
+
+// headerCheckRows is sema's decl-kind handler table. Rows
+// match disjoint ast types, so order is provenance, not
+// priority.
+// The trailing Graph row covers a graph decl in a header
+// file, which lowers as a graph file, not a header kind.
+var headerCheckRows = []headerCheckRow{
+	{Name: "Func", Row: contract.Row[headerCheckCtx, bool]{
+		Rule: contract.Rule{ID: "check-header-func", Why: "func header resolves its signature", Source: "GRAMMAR §4 decl *ast.FuncHeaderDecl"},
+		Try: func(ctx headerCheckCtx) (bool, bool) {
+			h, ok := ctx.d.(*ast.FuncHeaderDecl)
+			if !ok {
+				return false, false
+			}
+			ctx.c.res.Sigs[h] = ctx.c.resolveSignature(h.Sig, h.Async)
+			return true, true
+		}}},
+	{Name: "Event", Row: contract.Row[headerCheckCtx, bool]{
+		Rule: contract.Rule{ID: "check-header-event", Why: "event header checks param domain types", Source: "GRAMMAR §4 decl *ast.EventHeaderDecl"},
+		Try: func(ctx headerCheckCtx) (bool, bool) {
+			h, ok := ctx.d.(*ast.EventHeaderDecl)
+			if !ok {
+				return false, false
+			}
+			for _, p := range h.Params {
+				ctx.c.checkDomainType(p.Type)
+			}
+			return true, true
+		}}},
+	{Name: "Tuple", Row: contract.Row[headerCheckCtx, bool]{
+		Rule: contract.Rule{ID: "check-header-tuple", Why: "tuple decl checks name domain and fields", Source: "GRAMMAR §4 decl *ast.TupleDecl"},
+		Try: func(ctx headerCheckCtx) (bool, bool) {
+			h, ok := ctx.d.(*ast.TupleDecl)
+			if !ok {
+				return false, false
+			}
+			ctx.c.checkDomainType(h.Name)
+			for i := range h.Fields {
+				ctx.c.checkFieldDecl(&h.Fields[i], false)
+			}
+			return true, true
+		}}},
+	{Name: "Component", Row: contract.Row[headerCheckCtx, bool]{
+		Rule: contract.Rule{ID: "check-header-component", Why: "component decl checks name, [combine] bases, and fields", Source: "GRAMMAR §4 decl *ast.ComponentDecl"},
+		Try: func(ctx headerCheckCtx) (bool, bool) {
+			h, ok := ctx.d.(*ast.ComponentDecl)
+			if !ok {
+				return false, false
+			}
+			ctx.c.checkDomainType(h.Name)
+			for _, dec := range h.Decorators {
+				if dec.Kind == ast.DecoratorCombine {
+					for _, bt := range dec.Types {
+						ctx.c.checkDomainType(bt)
+					}
 				}
 			}
-		}
-		for i := range h.Fields {
-			c.checkFieldDecl(&h.Fields[i], false)
-		}
-	case *ast.EnumDecl:
-		c.checkDomainType(h.Name)
-		for _, m := range h.Members {
-			if m.Value != nil {
-				c.checkExpr(m.Value)
+			for i := range h.Fields {
+				ctx.c.checkFieldDecl(&h.Fields[i], false)
 			}
-		}
-	case *ast.AliasDecl:
-		c.checkAliasExpr(h.Type)
-	case *ast.DefineTypeDecl:
-		c.checkDomainType(ast.DomainType{Type: h.Name})
-		if h.Domain != nil {
-			c.checkDomainType(*h.Domain)
-		}
-	case *ast.DefineFuncPointDecl:
-		c.checkDomainType(ast.DomainType{Type: h.Name})
-		c.res.Sigs[h] = c.resolveSignature(h.Sig, h.Async)
-	case *ast.DeclareGraphDecl:
-		for _, m := range h.Body {
-			switch mm := m.(type) {
-			case *ast.DeclarePropDecl:
-				c.checkDomainType(mm.Type)
-			case *ast.DeclareFuncDecl:
-				c.res.Sigs[mm] = c.resolveSignature(mm.Sig, mm.Async)
-			default:
-				c.diag(RuleSemaUnhandled, m.Span(), "unhandled declare member %T", m)
+			return true, true
+		}}},
+	{Name: "Enum", Row: contract.Row[headerCheckCtx, bool]{
+		Rule: contract.Rule{ID: "check-header-enum", Why: "enum decl checks name domain and member values", Source: "GRAMMAR §4 decl *ast.EnumDecl"},
+		Try: func(ctx headerCheckCtx) (bool, bool) {
+			h, ok := ctx.d.(*ast.EnumDecl)
+			if !ok {
+				return false, false
 			}
-		}
-	case *ast.GraphDecl:
-		// A graph in a header file: check like a graph file.
-		c.checkGraph(h)
-	default:
+			ctx.c.checkDomainType(h.Name)
+			for _, m := range h.Members {
+				if m.Value != nil {
+					ctx.c.checkExpr(m.Value)
+				}
+			}
+			return true, true
+		}}},
+	{Name: "Alias", Row: contract.Row[headerCheckCtx, bool]{
+		Rule: contract.Rule{ID: "check-header-alias", Why: "alias decl checks its alias expression", Source: "GRAMMAR §4 decl *ast.AliasDecl"},
+		Try: func(ctx headerCheckCtx) (bool, bool) {
+			h, ok := ctx.d.(*ast.AliasDecl)
+			if !ok {
+				return false, false
+			}
+			ctx.c.checkAliasExpr(h.Type)
+			return true, true
+		}}},
+	{Name: "Define", Row: contract.Row[headerCheckCtx, bool]{
+		Rule: contract.Rule{ID: "check-header-define", Why: "define decl checks name and domain types", Source: "GRAMMAR §4 decl *ast.DefineTypeDecl"},
+		Try: func(ctx headerCheckCtx) (bool, bool) {
+			h, ok := ctx.d.(*ast.DefineTypeDecl)
+			if !ok {
+				return false, false
+			}
+			ctx.c.checkDomainType(ast.DomainType{Type: h.Name})
+			if h.Domain != nil {
+				ctx.c.checkDomainType(*h.Domain)
+			}
+			return true, true
+		}}},
+	{Name: "FuncPoint", Row: contract.Row[headerCheckCtx, bool]{
+		Rule: contract.Rule{ID: "check-header-funcpoint", Why: "funcpoint decl checks name and resolves signature", Source: "GRAMMAR §4 decl *ast.DefineFuncPointDecl"},
+		Try: func(ctx headerCheckCtx) (bool, bool) {
+			h, ok := ctx.d.(*ast.DefineFuncPointDecl)
+			if !ok {
+				return false, false
+			}
+			ctx.c.checkDomainType(ast.DomainType{Type: h.Name})
+			ctx.c.res.Sigs[h] = ctx.c.resolveSignature(h.Sig, h.Async)
+			return true, true
+		}}},
+	{Name: "DeclareGraph", Row: contract.Row[headerCheckCtx, bool]{
+		Rule: contract.Rule{ID: "check-header-declaregraph", Why: "declare graph checks member types and signatures", Source: "GRAMMAR §4 decl *ast.DeclareGraphDecl"},
+		Try: func(ctx headerCheckCtx) (bool, bool) {
+			h, ok := ctx.d.(*ast.DeclareGraphDecl)
+			if !ok {
+				return false, false
+			}
+			for _, m := range h.Body {
+				switch mm := m.(type) {
+				case *ast.DeclarePropDecl:
+					ctx.c.checkDomainType(mm.Type)
+				case *ast.DeclareFuncDecl:
+					ctx.c.res.Sigs[mm] = ctx.c.resolveSignature(mm.Sig, mm.Async)
+				default:
+					ctx.c.diag(RuleSemaUnhandled, m.Span(), "unhandled declare member %T", m)
+				}
+			}
+			return true, true
+		}}},
+	{Name: "Graph", Row: contract.Row[headerCheckCtx, bool]{
+		Rule: contract.Rule{ID: "check-header-graph", Why: "a graph decl in a header file checks like a graph file", Source: "GRAMMAR §4 decl *ast.GraphDecl"},
+		Try: func(ctx headerCheckCtx) (bool, bool) {
+			h, ok := ctx.d.(*ast.GraphDecl)
+			if !ok {
+				return false, false
+			}
+			ctx.c.checkGraph(h)
+			return true, true
+		}}},
+}
+
+var headerCheckRunRows = func() []contract.Row[headerCheckCtx, bool] {
+	out := make([]contract.Row[headerCheckCtx, bool], 0, len(headerCheckRows))
+	for _, r := range headerCheckRows {
+		out = append(out, r.Row)
+	}
+	return out
+}()
+
+// HeaderDeclKinds lists the decl-kind names sema's header
+// table handles, in table order: the 9 GRAMMAR header kinds
+// plus Graph (a graph decl in a header file). Archguard
+// checks the count against ir.AllHeaderKinds (Phase 8R Inc3).
+func HeaderDeclKinds() []string {
+	out := make([]string, 0, len(headerCheckRows))
+	for _, r := range headerCheckRows {
+		out = append(out, r.Name)
+	}
+	return out
+}
+
+func (c *checker) checkHeaderDecl(d ast.Decl) {
+	c.record(d, Resolved{})
+	if _, _, handled := contract.RunOrdered(headerCheckCtx{c: c, d: d}, headerCheckRunRows); !handled {
 		c.diag(RuleSemaUnhandled, d.Span(), "unhandled header decl %T", d)
 	}
 }

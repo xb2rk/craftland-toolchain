@@ -1,6 +1,9 @@
 package ir
 
-import "craftland/compiler/internal/contract"
+import (
+	"craftland/compiler/internal/contract"
+	"craftland/compiler/internal/dialect"
+)
 
 // FileKind selects the file form (mirrors AST, GRAMMAR §3).
 type FileKind uint8
@@ -57,7 +60,7 @@ type EventListener struct {
 	Params     []Param
 	Body       *Block
 	Span       contract.Span
-	EventID    uint64
+	EventID    dialect.ID
 	HasEventID bool
 }
 
@@ -73,7 +76,7 @@ type Graph struct {
 	Funcs          []Func
 	Events         []EventListener
 	Module         string
-	SymbolID       uint64
+	SymbolID       dialect.ID
 	HasSymbol      bool
 	Span           contract.Span
 }
@@ -93,6 +96,19 @@ const (
 	HeaderAlias
 )
 
+// AllHeaderKinds lists every HeaderKind in declaration order.
+// It is the single enumeration stage handler tables prove
+// exhaustiveness against (Phase 8R Inc3): adding a kind here
+// without a row in sema/lower/emit-assembly turns their tests
+// and archguard red in the same commit.
+func AllHeaderKinds() []HeaderKind {
+	return []HeaderKind{
+		HeaderTuple, HeaderComponent, HeaderEnum, HeaderDefine,
+		HeaderFuncPoint, HeaderFunc, HeaderEvent,
+		HeaderDeclareGraph, HeaderAlias,
+	}
+}
+
 // HeaderDecl is one lowered header declaration: a small envelope
 // (kind + identity + span) plus a sealed payload selected by Kind.
 // (V3 carried every header field on one struct behind the Kind;
@@ -103,7 +119,7 @@ type HeaderDecl struct {
 	Name      string
 	NameSpan  contract.Span
 	Span      contract.Span
-	SymbolID  uint64
+	SymbolID  dialect.ID
 	HasSymbol bool
 	Module    string
 	Payload   HeaderPayload

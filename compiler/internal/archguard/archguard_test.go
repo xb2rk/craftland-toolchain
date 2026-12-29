@@ -26,6 +26,10 @@ import (
 	"testing"
 
 	"craftland/compiler/internal/dialect"
+	"craftland/compiler/internal/emit"
+	"craftland/compiler/internal/ir"
+	"craftland/compiler/internal/lower"
+	"craftland/compiler/internal/sema"
 )
 
 // compilerRoot is the module root (this package lives in
@@ -370,7 +374,7 @@ var fieldRatchet = map[string]int{
 	"ir.Field":                     6, // +ReadOnly (Phase 4 assembly attrs)
 	"ir.EventListener":             8,
 	"ir.Graph":                     10,
-	"ir.HeaderDecl":                8,
+	"ir.HeaderDecl":                8, // SymbolID dialect.ID (8R Inc3, no count change)
 	"ir.TupleHeaderPayload":        1,
 	"ir.ComponentHeaderPayload":    3, // +Bases (Phase 4 [combine] bases)
 	"ir.EnumHeaderPayload":         1,
@@ -460,6 +464,16 @@ var fieldRatchet = map[string]int{
 	"dialect.opcodeRow":         5,
 	"emit.EmittedAssembly":      2,
 	"emit.EmittedGraph":         2,
+	"emit.Deps":                 7, // +Generics session pre-pass (8R Inc3)
+	"emit.assemblyCtx":          4, // decl-kind handler ctx (8R Inc3)
+	"emit.assemblyAccum":        5, // per-file assembly sections (8R Inc3)
+	"emit.assemblyHeaderRow":    2, // Kind + contract.Row (8R Inc3)
+	"emit.genericCollectCtx":    3, // generic pre-pass collect ctx (8R Inc3)
+	"emit.genericCollectRow":    2, // Kind + Collect (8R Inc3)
+	"lower.headerCtx":           3, // header handler ctx (8R Inc3)
+	"lower.headerRow":           2, // Kind + contract.Row (8R Inc3)
+	"sema.headerCheckCtx":       2, // header-check ctx (8R Inc3)
+	"sema.headerCheckRow":       2, // Name + contract.Row (8R Inc3)
 	// assembly (Phase 5): facts/index/manifest/bundle structs at
 	// landing size. GraphFacts mirrors V1 alloc.Facts field-for-
 	// field; Index is the immutable dependency tables; raising a
@@ -780,6 +794,47 @@ func TestNoResolveInLowerEmit(t *testing.T) {
 				return true
 			})
 		}
+	}
+}
+
+// TestHeaderKindExhaustiveness pins Phase 8R Inc3: every
+// ir.HeaderKind has a handler row in lower and in
+// emit-assembly, and sema covers the same decl kinds (plus
+// GraphDecl, which sema checks but ir lowers as a graph file).
+// Adding a HeaderKind without a stage row goes red here, the
+// same way a FEATURE-MATRIX row without a fixture does.
+func TestHeaderKindExhaustiveness(t *testing.T) {
+	all := ir.AllHeaderKinds()
+	if len(all) == 0 {
+		t.Fatal("ir.AllHeaderKinds is empty")
+	}
+	check := func(stage string, kinds []ir.HeaderKind) {
+		t.Helper()
+		if len(kinds) != len(all) {
+			t.Errorf("%s: %d header rows, want %d (ir.AllHeaderKinds)", stage, len(kinds), len(all))
+		}
+		seen := map[ir.HeaderKind]bool{}
+		for _, k := range kinds {
+			if seen[k] {
+				t.Errorf("%s: duplicate row for HeaderKind %d", stage, k)
+			}
+			seen[k] = true
+		}
+		for _, k := range all {
+			if !seen[k] {
+				t.Errorf("%s: no header row for ir.HeaderKind %d", stage, k)
+			}
+		}
+	}
+	check("lower", lower.HeaderKinds())
+	check("emit-assembly", emit.AssemblyHeaderKinds())
+	// sema keys rows by ast decl type (it cannot import ir —
+	// ir imports sema for the Ref slot), so the cross-check is
+	// by count plus the exact name list its own white-box test
+	// pins: the 9 header kinds plus Graph.
+	semaKinds := sema.HeaderDeclKinds()
+	if len(semaKinds) != len(all)+1 {
+		t.Errorf("sema: %d header kinds %v, want %d (ir kinds + GraphDecl)", len(semaKinds), semaKinds, len(all)+1)
 	}
 }
 

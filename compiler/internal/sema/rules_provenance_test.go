@@ -39,6 +39,31 @@ func TestRuleTablesProvenance(t *testing.T) {
 	if got := len(attemptsFor(ResolveEnumDecl)); got != 3 {
 		t.Errorf("attemptsFor(ResolveEnumDecl) = %d rows, want 3", got)
 	}
+
+	// Header-check rows (Phase 8R Inc3): same provenance shape,
+	// and the kind-name list is pinned in dispatcher order —
+	// adding an ast header decl kind updates this list, the
+	// table, and ir.AllHeaderKinds in the same commit.
+	headerIDs := make([]string, 0, len(headerCheckRows))
+	headerRules := make([]contract.Rule, 0, len(headerCheckRows))
+	for _, r := range headerCheckRows {
+		headerIDs = append(headerIDs, r.Row.Rule.ID)
+		headerRules = append(headerRules, r.Row.Rule)
+	}
+	checkRules(t, "headerCheckRows", headerIDs, headerRules)
+	wantNames := []string{
+		"Func", "Event", "Tuple", "Component", "Enum",
+		"Alias", "Define", "FuncPoint", "DeclareGraph", "Graph",
+	}
+	gotNames := HeaderDeclKinds()
+	if len(gotNames) != len(wantNames) {
+		t.Fatalf("HeaderDeclKinds = %v, want %v", gotNames, wantNames)
+	}
+	for i, want := range wantNames {
+		if gotNames[i] != want {
+			t.Errorf("HeaderDeclKinds[%d] = %q, want %q (all: %v)", i, gotNames[i], want, gotNames)
+		}
+	}
 }
 
 func checkRules(t *testing.T, table string, ids []string, rules []contract.Rule) {

@@ -38,6 +38,13 @@ type Deps struct {
 	Editor      *toolchain.EditorSnapshot
 	GraphID     func(path string) string
 	DisplayPath func(path string) string
+	// Generics carries the assembly generic declarations to
+	// seed per header file (path -> derived IDs in encounter
+	// order), computed by PreRegisterGenerics — session calls
+	// it explicitly before EmitAssemblies (Phase 8R Inc3), so
+	// encode never registers generics as a side-effect. Nil
+	// means no pre-registration (gate-off generations).
+	Generics map[string][]uint64
 }
 
 // EmittedGraph pairs a source path with its encoded Graph
@@ -133,13 +140,13 @@ type builder struct {
 	bag  *contract.Bag
 
 	symByID   map[sema.SymbolID]sema.Symbol
-	numToSym  map[uint64]sema.SymbolID
+	numToSym  map[dialect.ID]sema.SymbolID
 	tupleSyms map[sema.SymbolID]bool
 
 	graphFields  map[string]map[string]graphFieldInfo
 	graphFuncs   map[string]map[string]graphFuncInfo
 	graphModules map[string][]string
-	tupleFields  map[uint64][]ir.Field
+	tupleFields  map[dialect.ID][]ir.Field
 	anonFuncs    []anonFuncEntry
 
 	// assembly-pass state (reset per file)
@@ -152,12 +159,12 @@ func newBuilder(files []*ir.File, deps *Deps) *builder {
 		deps:         deps,
 		bag:          &contract.Bag{},
 		symByID:      map[sema.SymbolID]sema.Symbol{},
-		numToSym:     map[uint64]sema.SymbolID{},
+		numToSym:     map[dialect.ID]sema.SymbolID{},
 		tupleSyms:    map[sema.SymbolID]bool{},
 		graphFields:  map[string]map[string]graphFieldInfo{},
 		graphFuncs:   map[string]map[string]graphFuncInfo{},
 		graphModules: map[string][]string{},
-		tupleFields:  map[uint64][]ir.Field{},
+		tupleFields:  map[dialect.ID][]ir.Field{},
 	}
 	if deps.Reg != nil {
 		for _, sym := range deps.Reg.Symbols() {
@@ -167,7 +174,7 @@ func newBuilder(files []*ir.File, deps *Deps) *builder {
 			}
 			if space, ok := sema.SpaceForKind(sym.ID.Kind); ok && deps.Alloc != nil {
 				if id, ok2 := deps.Alloc.IDFor(space, sym.ID.String()); ok2 {
-					b.numToSym[id.Uint64()] = sym.ID
+					b.numToSym[id] = sym.ID
 				}
 			}
 		}

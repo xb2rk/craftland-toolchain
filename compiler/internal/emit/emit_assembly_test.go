@@ -83,10 +83,12 @@ func asmMirror() *toolchain.Mirror {
 func emitAssemblies(t *testing.T, p asmPipeline) ([]emit.EmittedAssembly, *contract.Bag) {
 	t.Helper()
 	ed := &toolchain.EditorSnapshot{Contract: toolchain.DefaultEditorContract()}
-	return emit.EmitAssemblies(p.files, emit.Deps{
+	deps := emit.Deps{
 		Alloc: p.al, Reg: p.reg, Mirror: asmMirror(), Editor: ed,
 		GraphID: assembly.GraphIDFunc(ed), DisplayPath: assembly.DisplayPathFunc(),
-	})
+	}
+	deps.Generics = emit.PreRegisterGenerics(p.files, deps)
+	return emit.EmitAssemblies(p.files, deps)
 }
 
 func findUgc(t *testing.T, tree *wire.Msg, name string) *wire.Msg {

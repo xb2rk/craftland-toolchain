@@ -190,10 +190,14 @@ func (b *builder) emitFunc(path string, g *ir.Graph, fields map[string]string, f
 func (b *builder) emitEventRule(path string, g *ir.Graph, fields map[string]string, ev *ir.EventListener) *wire.Msg {
 	id, ok := ev.EventID, ev.HasEventID
 	if !ok {
-		id, ok = b.eventIDFor(strings.Join(ev.Segments, "."))
+		if v, ok2 := b.eventIDFor(strings.Join(ev.Segments, ".")); ok2 {
+			id, ok = dialect.IDFromUint64(v), true
+		}
 	}
 	if !ok && len(ev.Segments) > 1 {
-		id, ok = b.eventIDFor(ev.Segments[len(ev.Segments)-1])
+		if v, ok2 := b.eventIDFor(ev.Segments[len(ev.Segments)-1]); ok2 {
+			id, ok = dialect.IDFromUint64(v), true
+		}
 	}
 	if !ok {
 		b.diag(RuleEmitMissingID, ev.NameSpan, "event rule %s missing event ID mapping", ev.Segments[len(ev.Segments)-1])
@@ -206,7 +210,7 @@ func (b *builder) emitEventRule(path string, g *ir.Graph, fields map[string]stri
 	m := b.emitFunc(path, g, fields, fn, 0)
 	delete(m.V, wire.FuncCaller_ReturnType)
 	r := wire.NewMsg(wire.MsgRule)
-	r.Set(wire.Rule_EventType, wire.VarintValue(id))
+	r.Set(wire.Rule_EventType, wire.VarintValue(id.Uint64()))
 	r.Set(wire.Rule_CallerData, wire.MessageValue{Msg: m})
 	return r
 }

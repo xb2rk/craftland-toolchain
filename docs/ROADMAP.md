@@ -285,6 +285,25 @@ archguard chống drift; tránh lỗi V1 (god-object, switch chuỗi, key bare-n
 3. **Decl-kind handler tables**: đăng ký handler theo `ir.HeaderKind` cho sema/lower/emit-assembly; archguard ép
    exhaustiveness; tách `emitTupleLikeAssembly` thành handler tuple/component riêng dùng chung helper layout;
    đăng ký generics thành pre-pass tường minh ở session thay vì side-effect lúc encode.
+   **DONE (2026-12-29)**: bảng ordered `contract.Row` ở cả ba stage — sema `headerCheckRows` (keyed theo
+   ast decl type vì ir↔sema đã có cạnh Ref, gồm ca extra GraphDecl), lower `headerRows`, emit-assembly
+   `assemblyHeaderRows` + accumulator; rule ID `check-header-*`/`lower-header-*`/`asm-*`, thứ tự row và
+   diagnostic giữ nguyên từng chữ. `archguard.TestHeaderKindExhaustiveness` ép đủ 9 kind của
+   `ir.AllHeaderKinds()` ở lower+emit (set equality) và số lượng ở sema, kèm white-box provenance/coverage
+   tests từng bảng (đã kiểm chứng đỏ khi gỡ một collect row của pre-pass). `emitTupleLikeAssembly` tách
+   thành `emitTupleAssembly`/`emitComponentAssembly` trên helper chung `emitLayoutProps`. Generic
+   registration thành pre-pass tường minh: `emit.PreRegisterGenerics` (emit sở hữu collect + recursion,
+   encounter order như đường cũ) do session gọi sau lower, kết quả qua `Deps.Generics`; `registerGeneric`
+   bị xóa, encode chỉ materialize bằng `genericDeclFor`. Envelope ID chuyển nốt sang `dialect.ID`
+   (`ir.HeaderDecl.SymbolID`/`Graph.SymbolID`/`EventListener.EventID` — quyết định của increment này;
+   `tupleFields`/`numToSym` rekey theo `dialect.ID`, `.Uint64()` chỉ còn ở biên wire). Ratchet mới:
+   `emit.Deps`=7 (+Generics) và 8 struct ctx/row của ba bảng. Cổng thật: `go test ./compiler/... -count=1`
+   17 package ok, vet/gofmt sạch, census đủ 6 project 0 diag deterministic (pvz 330/331, fishit 536/537,
+   digapet 256/257, lethalrun 115/116, plantsvspet 118/119, stealapet 319/320), field-diff fish-it
+   assemblies=23 graphs=500 manifest=462 — **trùng khít baseline Inc2 trên cùng stock output**, bench
+   `EmitPipeline` 0.557/0.577 ms/op (100x; lần đo thứ ba 1.29 ms/op dưới tải) so mốc đo lại Inc2
+   0.786 ms/op — không regression. Không row nào lệch semantics mới phát sinh; cụm generic/event diff
+   đã biết trong assemblies=23 giữ nguyên không sửa.
 4. **Literal-once**: một literal được parse đúng một lần ở frontend thành typed value
    (`ast.LiteralValue`: int64/float64/string/bool/rune/color + decimal parts cho BigFloat trong dialect);
    sema/emit/wire tiêu thụ typed value, xóa toàn bộ re-parser (`sema/cast.go parseIntegerLiteral`,

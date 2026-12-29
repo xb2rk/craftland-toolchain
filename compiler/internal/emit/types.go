@@ -68,7 +68,7 @@ func (b *builder) symbolOf(t ir.TypeRef) (sema.SymbolID, bool) {
 	if !t.HasSymbol {
 		return sema.SymbolID{}, false
 	}
-	id, ok := b.numToSym[t.SymbolID.Uint64()]
+	id, ok := b.numToSym[t.SymbolID]
 	return id, ok
 }
 

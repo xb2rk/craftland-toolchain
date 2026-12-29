@@ -326,7 +326,7 @@ func (b *builder) emitIndexCompound(fc *fnCtx, span contract.Span, target *ir.Ex
 		if sym, ok2 := b.symbolOf(p.Object.Type); ok2 && sym.Kind == sema.KindTuple {
 			fam = sema.FamilyList
 		} else if p.Object.Type.HasSymbol {
-			if _, isTuple := b.tupleFields[p.Object.Type.SymbolID.Uint64()]; isTuple {
+			if _, isTuple := b.tupleFields[p.Object.Type.SymbolID]; isTuple {
 				fam = sema.FamilyList
 			} else {
 				b.unsupported(span, "assign compound index on non-collection")
