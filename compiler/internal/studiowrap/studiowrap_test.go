@@ -196,17 +196,21 @@ func TestDelegateFlagsGoToStock(t *testing.T) {
 	}
 }
 
-func TestPublishKindAlwaysStockUnlessDangerous(t *testing.T) {
+func TestPublishKindServedByServeMode(t *testing.T) {
 	t.Setenv("FCC_BUILD_KIND", "publish")
-	e := newTestEnv(t, `{"mode":"editor","stockExe":"__STOCK__","cacheRoot":"__CACHE__","telemetryPath":"__TELEMETRY__"}`, nil)
+	e := newTestEnv(t, `{"mode":"serve","stockExe":"__STOCK__","cacheRoot":"__CACHE__","telemetryPath":"__TELEMETRY__"}`, nil)
 	stock := &fakeStock{}
-	code, _ := runWrap(e, stock, e.stockArgs())
-	if code != 0 || stock.calls != 1 {
-		t.Fatalf("publish+editor: code=%d stock=%d, want stock-direct", code, stock.calls)
+	code, stderr := runWrap(e, stock, e.stockArgs())
+	if code != 0 || stock.calls != 0 {
+		t.Fatalf("publish+serve: code=%d stock=%d stderr=%s, want ours to serve", code, stock.calls, stderr.String())
 	}
 	entries, _ := os.ReadDir(e.outDir)
-	if len(entries) != 0 {
-		t.Fatalf("publish wrote %d files via our compiler, want none", len(entries))
+	if len(entries) == 0 {
+		t.Fatal("publish+serve produced no output")
+	}
+	evs := telemetryEvents(t, filepath.Join(e.root, "..", "telemetry.jsonl"))
+	if len(evs) != 1 || evs[0].Status != "ok" || evs[0].Kind != "publish" {
+		t.Fatalf("telemetry = %+v, want one ok publish event from serve", evs)
 	}
 }
 
@@ -359,12 +363,16 @@ func TestConfigPrecedence(t *testing.T) {
 	}
 }
 
-// TestResolveRoute pins the pure kind×mode routing decision
-// (Phase 10 tour T12): publish/build are stock-owned unless
-// the dangerous double switch is on; dangerous mode set but
-// not unlocked never serves.
+// TestResolveRoute pins the pure kind×mode routing decision:
+// serve (and its editor alias) answers publish/build too —
+// a serve compile failure still falls back to stock — while
+// off/shadow keep publish/build stock-owned and dangerous
+// mode set but not unlocked never serves.
 func TestResolveRoute(t *testing.T) {
 	editor := Config{Mode: ModeEditor}
+	serve := Config{Mode: ModeServe}
+	off := Config{Mode: ModeOff}
+	shadow := Config{Mode: ModeShadow}
 	dangerLocked := Config{Mode: ModeDangerous}
 	dangerOpen := Config{Mode: ModeDangerous, DangerousEnv: true}
 	cases := []struct {
@@ -374,8 +382,12 @@ func TestResolveRoute(t *testing.T) {
 		wantReason string
 		wantDanger bool
 	}{
-		{"publish editor mode", "publish", editor, "publish-direct", false},
-		{"build editor mode", "build", editor, "build-direct", false},
+		{"publish editor mode", "publish", editor, "", false},
+		{"build editor mode", "build", editor, "", false},
+		{"publish serve mode", "publish", serve, "", false},
+		{"build serve mode", "build", serve, "", false},
+		{"publish off mode", "publish", off, "publish-direct", false},
+		{"publish shadow mode", "publish", shadow, "publish-direct", false},
 		{"publish dangerous locked", "publish", dangerLocked, "publish-direct", false},
 		{"publish dangerous open", "publish", dangerOpen, "", true},
 		{"build dangerous open", "build", dangerOpen, "", true},
@@ -384,7 +396,7 @@ func TestResolveRoute(t *testing.T) {
 		{"editor kind dangerous locked", "editor", dangerLocked, "dangerous-not-unlocked", false},
 		{"editor kind dangerous open", "editor", dangerOpen, "", false},
 		{"unknown kind", "frobnicate", editor, "unsupported-build-kind:frobnicate", false},
-		{"kind case folding", "Publish", editor, "publish-direct", false},
+		{"kind case folding", "Publish", serve, "", false},
 	}
 	for _, tc := range cases {
 		got := resolveRoute(tc.kind, tc.cfg)

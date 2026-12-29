@@ -710,6 +710,11 @@ Thứ tự increment:
    Kiểm chứng binary với stock thật trên bản sao LethalRun: editor = output fccompile
    byte-identical; dangerous chỉ mở khi đủ hai khoá; shadow publish đúng cây stock vừa chạy
    (stock tự nó không tất định giữa hai lần chạy) và ghi diffs đúng lớp ledger đã biết.
+   Sửa 2026-12-29 (chủ dự án): serve cũng trả lời publish/build (lỗi compile vẫn fallback
+   stock; telemetry phân biệt bằng kind+mode+status); off/shadow giữ publish stock-owned;
+   dangerous giữ nguyên hai khoá + allowlist tường minh như đường thay-publish có đánh dấu
+   riêng. Lý do: luồng publish từ Studio bị stock-direct ~67s trên PVZ trong khi editor
+   serve ~4s — mode serve đã cài nhưng không bao phủ compile publish.
 
 **Cổng của mỗi mục:** output phải *không đổi* so với đường không cache/không parallel/đầy đủ
 (invariant parity trên fixture của Phase 5–6) — cache/parallel chỉ được nhanh hơn, không được khác;

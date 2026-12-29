@@ -101,10 +101,11 @@ func run(args []string, ownExe, cwd string, stdout, stderr io.Writer, hooks Hook
 		return runStock(parsed.delegateReason)
 	}
 
-	// Invocation kind routing: publish/build are stock-owned
-	// (the app.asar publish flow), preview/editor is where our
-	// compiler serves. The dangerous mode is the single,
-	// doubly-gated exception.
+	// Invocation kind routing: serve answers every build
+	// kind (preview/editor/publish/build) and falls back to
+	// stock on any compile failure; off/shadow keep
+	// publish/build stock-owned. Dangerous mode adds its
+	// doubly-gated publish path on top.
 	r := resolveRoute(kind, cfg)
 	if r.stockReason != "" {
 		return runStock(r.stockReason)
@@ -192,18 +193,24 @@ type route struct {
 	dangerous   bool
 }
 
-// resolveRoute decides kind routing without any I/O: publish
-// and build are stock-owned unless the dangerous mode is
-// doubly unlocked (mode + env); preview/editor kinds proceed
-// unless dangerous mode is set but not unlocked.
+// resolveRoute decides kind routing without any I/O: serve
+// (and its editor alias) answers publish/build as well as
+// preview/editor — runEditor still falls back to stock on
+// any failure, so serving publish is never worse than
+// stock. Publish/build stay stock-owned under off/shadow,
+// and dangerous mode serves them only when doubly unlocked
+// (mode + env), additionally marking the event dangerous.
 func resolveRoute(kind string, cfg Config) route {
 	dangerousUnlocked := cfg.Mode == ModeDangerous && cfg.DangerousEnv
 	switch k := strings.ToLower(kind); k {
 	case "publish", "build":
-		if !dangerousUnlocked {
-			return route{stockReason: k + "-direct"}
+		if dangerousUnlocked {
+			return route{dangerous: true}
 		}
-		return route{dangerous: true}
+		if cfg.Mode == ModeServe || cfg.Mode == ModeEditor {
+			return route{}
+		}
+		return route{stockReason: k + "-direct"}
 	case "", "preview", "editor":
 		if cfg.Mode == ModeDangerous && !dangerousUnlocked {
 			return route{stockReason: "dangerous-not-unlocked"}

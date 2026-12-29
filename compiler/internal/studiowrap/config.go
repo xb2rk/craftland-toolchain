@@ -1,11 +1,12 @@
 // Package studiowrap is the Studio slot adapter: it sits where
 // Studio expects the stock fccompile.exe and routes each
 // invocation to stock, shadow comparison, or this compiler
-// (backend) according to a resolved Config. Publish/build
-// invocations always go to stock (the app.asar publish flow is
-// stock-owned and safety-critical) unless the dangerous mode is
-// doubly unlocked; preview/editor invocations are the fast
-// debug/run path this compiler serves.
+// (backend) according to a resolved Config. In serve mode
+// this compiler answers every build kind — preview/editor
+// and publish/build alike — falling back to stock on any
+// compile failure; off/shadow keep publish/build
+// stock-owned, and the dangerous mode additionally marks
+// publish replacement when doubly unlocked.
 //
 // Configuration is Go-native, not machine-env: one
 // Config struct resolved from defaults <- JSON config file <-
@@ -43,8 +44,8 @@ const (
 )
 
 // DefaultMode is used when no config file or flag says otherwise:
-// serve (ours answers preview/editor builds; publish/build stay
-// stock-owned and any compiler failure falls back to stock).
+// serve (ours answers preview/editor and publish/build
+// invocations; any compiler failure falls back to stock).
 const DefaultMode = ModeServe
 
 // Config is the complete wrapper configuration. JSON field names
