@@ -1,131 +1,49 @@
 <#
 .SYNOPSIS
-  Installs fccompile + fcwrap built from this checkout.
+  Installs Craftland Toolchain (compiler + app.asar) into Craftland Studio.
 
 .DESCRIPTION
-  Builds compiler/cmd/fccompile and compiler/cmd/fcwrap with the
-  local Go toolchain and installs them to -InstallDir (default
-  %LOCALAPPDATA%\craftland-toolchain\bin), adding that directory
-  to the user PATH. Writes an fcwrap.json template beside the
-  binaries (mode: shadow) only if none exists yet.
+  Compiler install is delegated to `crafttool install`, which backs up stock
+  compiler binaries once (*.real.exe) before swapping in the toolchain build.
 
-  -Slot additionally installs fcwrap INTO the Studio compiler
-  slot (the directory Studio invokes fccompile.exe from),
-  backing the stock binary up to fccompile.stock.exe first.
-  This is the dangerous publish-slot replacement: type REPLACE
-  to confirm. Rollback: run with -Uninstall to restore, or copy
-  fccompile.stock.exe back over fccompile.exe yourself.
+  app.asar install is hash-guarded:
+  - uses resources\app.real.asar as trusted stock backup
+  - if app.real.asar is missing but app.asar is a verified stock hash, auto-creates app.real.asar
+  - refuses to auto-backup/patch from an unknown or modified app.asar
+  - builds a patched candidate from the verified stock, then applies it (unless -NoApplyAsar)
 
-  -Uninstall removes the installed binaries (and restores the
-  stock slot binary if a backup exists).
+  Stock hash source of truth: tools/stock-hashes.json
+
+.PARAMETER StudioDir
+  Craftland Studio install directory. Auto-detected when omitted.
+  Env: CRAFTLAND_STUDIO_DIR
+
+.PARAMETER SlotDir
+  Compiler slot directory override (advanced).
+
+.PARAMETER SkipCompiler
+  Skip compiler installation.
+
+.PARAMETER SkipAsar
+  Skip app.asar build/apply.
+
+.PARAMETER NoApplyAsar
+  Build app.asar candidate only; do not copy it into Studio.
 
 .EXAMPLE
-  powershell -ExecutionPolicy Bypass -File tools\install.ps1
-  powershell -ExecutionPolicy Bypass -File tools\install.ps1 -Slot
+  pwsh -ExecutionPolicy Bypass -File .\tools\install.ps1
+
+.EXAMPLE
+  pwsh -ExecutionPolicy Bypass -File .\tools\install.ps1 -StudioDir "C:\Program Files\Craftland Studio" -NoApplyAsar
 #>
 [CmdletBinding()]
 param(
-    [string]$InstallDir = (Join-Path $env:LOCALAPPDATA "craftland-toolchain\bin"),
-    [string]$SlotDir = "",
-    [switch]$Slot,
-    [switch]$Uninstall
+  [string]$StudioDir = $env:CRAFTLAND_STUDIO_DIR,
+  [string]$SlotDir = "",
+  [switch]$SkipCompiler,
+  [switch]$SkipAsar,
+  [switch]$NoApplyAsar
 )
 
-$ErrorActionPreference = "Stop"
-$repoRoot = Split-Path -Parent $PSScriptRoot
-
-function Resolve-StockReleaseDir {
-    if ($env:CRAFTLAND_STOCK_RELEASE) { return $env:CRAFTLAND_STOCK_RELEASE }
-    return Join-Path $env:LOCALAPPDATA "Programs\Craftland Studio\resources\LocalData\Utilities\UGCLanguage\release"
-}
-
-if ($Uninstall) {
-    foreach ($name in @("fccompile.exe", "fcwrap.exe", "fcwrap.json")) {
-        $p = Join-Path $InstallDir $name
-        if (Test-Path $p) { Remove-Item $p; Write-Host "removed $p" }
-    }
-    if ($SlotDir -or $Slot) {
-        $dir = if ($SlotDir) { $SlotDir } else { Resolve-StockReleaseDir }
-        $backup = Join-Path $dir "fccompile.stock.exe"
-        $slotExe = Join-Path $dir "fccompile.exe"
-        if (Test-Path $backup) {
-            Copy-Item $backup $slotExe -Force
-            Write-Host "restored stock compiler at $slotExe"
-        }
-    }
-    Write-Host "uninstall done (PATH entry left in place; remove $InstallDir from PATH manually if desired)"
-    return
-}
-
-# --- build -----------------------------------------------------------
-$stage = Join-Path ([IO.Path]::GetTempPath()) ("craftland-install-" + [guid]::NewGuid().ToString("N"))
-New-Item -ItemType Directory -Force $stage | Out-Null
-try {
-    Push-Location $repoRoot
-    try {
-        foreach ($bin in @("fccompile", "fcwrap")) {
-            Write-Host "building $bin ..."
-            & go build -trimpath -o (Join-Path $stage "$bin.exe") "./compiler/cmd/$bin"
-            if ($LASTEXITCODE -ne 0) { throw "go build $bin failed" }
-        }
-    } finally { Pop-Location }
-
-    New-Item -ItemType Directory -Force $InstallDir | Out-Null
-    foreach ($bin in @("fccompile", "fcwrap")) {
-        Copy-Item (Join-Path $stage "$bin.exe") (Join-Path $InstallDir "$bin.exe") -Force
-        Write-Host "installed $InstallDir\$bin.exe"
-    }
-
-    # Config template beside the binaries (the exeDir/fcwrap.json
-    # discovery slot). Never overwrite an existing config.
-    $cfgPath = Join-Path $InstallDir "fcwrap.json"
-    if (-not (Test-Path $cfgPath)) {
-        $stockExe = Join-Path (Resolve-StockReleaseDir) "fccompile.exe"
-        if (-not (Test-Path $stockExe)) { $stockExe = "" }
-        $cfg = [ordered]@{
-            mode               = "shadow"
-            stockExe           = $stockExe
-            workers            = 0
-            cacheEnabled       = $true
-            cacheMaxAgeDays    = 14
-            lockTimeoutSeconds = 600
-        }
-        ($cfg | ConvertTo-Json) | Set-Content -Path $cfgPath -Encoding UTF8
-        Write-Host "wrote config template $cfgPath (mode: shadow; edit stockExe/mode as needed)"
-    } else {
-        Write-Host "kept existing config $cfgPath"
-    }
-
-    # User PATH (idempotent).
-    $userPath = [Environment]::GetEnvironmentVariable("PATH", "User")
-    if (($userPath -split ";") -notcontains $InstallDir) {
-        [Environment]::SetEnvironmentVariable("PATH", "$userPath;$InstallDir", "User")
-        Write-Host "added $InstallDir to user PATH (restart terminal to pick it up)"
-    }
-
-    if ($Slot) {
-        $dir = if ($SlotDir) { $SlotDir } else { Resolve-StockReleaseDir }
-        $slotExe = Join-Path $dir "fccompile.exe"
-        $backup = Join-Path $dir "fccompile.stock.exe"
-        Write-Host ""
-        Write-Host "WARNING: installing fcwrap into the Studio compiler slot:" -ForegroundColor Yellow
-        Write-Host "  slot:   $slotExe"
-        Write-Host "  backup: $backup (created from current stock binary if absent)"
-        Write-Host "Mode in fcwrap.json still decides routing (shadow default = stock publishes)."
-        $confirm = Read-Host "Type REPLACE to continue"
-        if ($confirm -ne "REPLACE") { Write-Host "aborted; bin install above is unaffected"; return }
-        if ((Test-Path $slotExe) -and -not (Test-Path $backup)) {
-            Copy-Item $slotExe $backup
-            Write-Host "backed up stock compiler to $backup"
-        }
-        Copy-Item (Join-Path $InstallDir "fcwrap.exe") $slotExe -Force
-        Write-Host "installed fcwrap into Studio slot. Rollback: tools\install.ps1 -Uninstall -Slot"
-    }
-
-    Write-Host ""
-    Write-Host "done. Quick checks:"
-    Write-Host "  fccompile cache stats"
-    Write-Host "  (per-project config overrides: .fcwrap.json in the project root)"
-} finally {
-    Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue
-}
+. (Join-Path $PSScriptRoot "studio-common.ps1")
+Invoke-ToolchainMain -Action install -StudioDir $StudioDir -SlotDir $SlotDir -SkipCompiler:$SkipCompiler -SkipAsar:$SkipAsar -NoApplyAsar:$NoApplyAsar
