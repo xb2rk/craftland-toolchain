@@ -269,6 +269,27 @@ enumeration ở dialect/ir (test pin vocabulary + archguard exhaustiveness).
 Nhóm sema ~22 hàm unreachable để dành 10.6 rà soát theo từng symbol đối
 chiếu test nội bộ sema.
 
+## Kết quả thực thi 10.5 (2026-12-29)
+
+`session.Compile` (175 dòng) tách thành `pipeline` struct với năm stage
+method (`setup`/`front`/`emit`/`assemble`/`validateMode`/`finish`) — mỗi
+method chứa nguyên văn đoạn thân cũ của nó, abort vẫn giữ nguyên tên stage,
+`Compile` chỉ còn vòng chạy stage. Field của pipeline đúng bằng các giá trị
+đi qua ranh giới stage (builtin/reg/al/res/irFiles/roles/graphRes/asms/
+tables/bundle/out); logic trong từng stage không đổi một dòng ngữ nghĩa
+nào (chuyển đổi cơ học có assert từng pattern). Điểm đọc được ngay: toàn
+bộ pipeline là danh sách stage (setup → front → emit → assemble →
+validateMode → finish), rẽ nhánh early-exit thống nhất qua `*Result`.
+
+`modes.go`: JSON sidecar (keepname debug export) được đặt tên miền giá trị:
+`sidecarDoc`/`sidecarValue` với hợp đồng "mọi lá đều JSON-native theo cấu
+trúc trong valueJSON"; bản thân thuật toán giữ nguyên vì keys là schema
+field names động theo từng message kind — struct typed cố định sẽ tệ hơn.
+Bytes JSON không đổi (map marshal sorted-key như cũ).
+
+Kiểm chứng: full suite 6 project xanh; binary LethalRun + DigAPet
+byte-identical với bản trước 10.5.
+
 ## Kết quả thực thi 10.4 (2026-12-29) — mức B
 
 `parity.go` (1.118 dòng) tách thành `binder.go` (BindingsOf + binder),

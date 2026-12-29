@@ -731,6 +731,10 @@ Big-bang/breaking-change được phép *trong ranh giới một package*; khôn
   244, `validate.Validate` ~250, `session.Compile` 172, `assembly.GraphRow` 165), helper trùng lặp,
   vùng field-ratchet đang căng, seam stringly còn sót. Mỗi finding gắn nhãn *xoá / đơn giản hoá /
   giữ (kèm lý do)*.
+- **10.5 Session tách stage — DONE 2026-12-29**: `Compile` thành `pipeline` struct +
+  setup/front/emit/assemble/validateMode/finish (logic nguyên vẹn từng stage, abort
+  giữ tên stage); sidecar JSON đặt tên miền giá trị `sidecarDoc` (thuật toán giữ nguyên
+  vì keys động theo schema). Binary identical LethalRun + DigAPet.
 - **10.4 Parity tách file + canonical rule table (mức B) — DONE 2026-12-29**: `parity.go`
   1.118 dòng → binder/witness/canonical/compare; `canonicalPathString` thành ordered
   rule table `pathFoldRules` (ba rule có ID + why, test pin từng ID); `decodeBlob` trùng

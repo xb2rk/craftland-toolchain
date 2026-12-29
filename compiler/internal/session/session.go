@@ -15,6 +15,7 @@ import (
 	"craftland/compiler/internal/emit"
 	"craftland/compiler/internal/frontend/ast"
 	"craftland/compiler/internal/frontend/parser"
+	"craftland/compiler/internal/ir"
 	"craftland/compiler/internal/lower"
 	"craftland/compiler/internal/parallel"
 	"craftland/compiler/internal/sema"
@@ -117,106 +118,175 @@ func abort(bag *contract.Bag, stage string) Result {
 	return Result{Diags: bag}
 }
 
+// pipeline carries one Compile invocation's stage-to-stage
+// state (Phase 10.5 decomposition of the former linear Compile):
+// each stage method runs one segment of the old body verbatim,
+// aborting with the same stage names. The state fields are
+// exactly the values that cross stage boundaries.
+type pipeline struct {
+	req      Request
+	gen      *toolchain.Generation
+	ed       *toolchain.EditorSnapshot
+	bag      *contract.Bag
+	cacheKey string
+
+	builtin  []*ast.File
+	reg      *sema.Registry
+	al       *alloc.Allocator
+	res      sema.CheckResult
+	irFiles  []*ir.File
+	roles    map[uint64]assembly.OperandRole
+	graphRes emit.Result
+	asms     []emit.EmittedAssembly
+	tables   assembly.SymbolTables
+	bundle   assembly.Bundle
+	out      assembly.Bundle
+}
+
+// abort mirrors the package-level abort for stage methods.
+func (p *pipeline) abort(stage string) *Result {
+	r := abort(p.bag, stage)
+	return &r
+}
+
+// abortResult returns the current bag as a terminal Result
+// (early setup exits before any stage runs).
+func (p *pipeline) abortResult() *Result {
+	return &Result{Diags: p.bag}
+}
+
 // Compile runs the whole pipeline once and returns the
 // materialized (mode-transformed) bundle. The untransformed
 // full bundle is independently validated before any mode
 // transform, so graph-only modes cannot smuggle invalid wire.
 func Compile(req Request) Result {
-	bag := &contract.Bag{}
-	gen := req.Generation
-	if gen == nil {
-		bag.Error(contract.RuleSessionMissingGeneration, contract.PhaseSession, contract.Span{}, "session: nil generation")
-		return Result{Diags: bag}
+	p := &pipeline{req: req, bag: &contract.Bag{}}
+	for _, stage := range []func() *Result{p.setup, p.front, p.emit, p.assemble, p.validateMode, p.finish} {
+		if r := stage(); r != nil {
+			return *r
+		}
 	}
-	if err := gen.ValidatePins(); err != nil {
-		bag.Errorf(contract.RuleID("session.generation"), contract.PhaseSession, contract.Span{}, "session: generation: %v", err)
-		return Result{Diags: bag}
+	// Unreachable: finish always returns the final Result.
+	return Result{Diags: p.bag}
+}
+
+// setup resolves the generation and performs the L3 lookup
+// (a hit returns without compiling).
+func (p *pipeline) setup() *Result {
+	p.gen = p.req.Generation
+	if p.gen == nil {
+		p.bag.Error(contract.RuleSessionMissingGeneration, contract.PhaseSession, contract.Span{}, "session: nil generation")
+		return p.abortResult()
 	}
-	ed := gen.Editor
+	if err := p.gen.ValidatePins(); err != nil {
+		p.bag.Errorf(contract.RuleID("session.generation"), contract.PhaseSession, contract.Span{}, "session: generation: %v", err)
+		return p.abortResult()
+	}
+	p.ed = p.gen.Editor
 
 	// L3 exact-bundle lookup (Phase 9.1b): keyed by everything
 	// that can change the output; a hit skips the whole pipeline.
-	var cacheKey string
-	if req.Cache != nil {
-		cacheKey = l3CacheKey(req, gen)
-		if raw, ok := req.Cache.Get(cacheKey); ok {
+	if p.req.Cache != nil {
+		p.cacheKey = l3CacheKey(p.req, p.gen)
+		if raw, ok := p.req.Cache.Get(p.cacheKey); ok {
 			if bundle, oracle, err := decodeCacheEntry(raw); err == nil {
-				return Result{Bundle: bundle, Diags: &contract.Bag{}, ReturnOracle: oracle}
+				r := Result{Bundle: bundle, Diags: &contract.Bag{}, ReturnOracle: oracle}
+				return &r
 			}
 			// Undecodable entry (format drift): fall through to a
 			// full compile; the publish below overwrites it.
 		}
 	}
 
-	project := parseAll(req.Files, bag, req.Workers)
-	builtin := parseAll(gen.Libs, bag, req.Workers)
-	editorLibs := parseAll(gen.EditorLibs, bag, req.Workers)
-	if bag.HasErrors() {
-		return abort(bag, "parse")
+	return nil
+}
+
+// front parses, builds the registry, checks, interns derived
+// types and lowers to IR.
+func (p *pipeline) front() *Result {
+	project := parseAll(p.req.Files, p.bag, p.req.Workers)
+	p.builtin = parseAll(p.gen.Libs, p.bag, p.req.Workers)
+	editorLibs := parseAll(p.gen.EditorLibs, p.bag, p.req.Workers)
+	if p.bag.HasErrors() {
+		return p.abort("parse")
 	}
 
-	reg := sema.Build(project, builtin, editorLibs, ed)
-	reg.AttachMirror(gen.Mirror)
+	p.reg = sema.Build(project, p.builtin, editorLibs, p.ed)
+	p.reg.AttachMirror(p.gen.Mirror)
 	// Seed and reserved set are generation data (toolchain owns
 	// the editor snapshot) and cross into the allocator in the
 	// domain ID type (Audit-0 finding: reserved was previously
 	// dropped here, alloc.New(seed, nil)).
-	al := alloc.New(gen.SeedEff(), gen.Reserved())
-	reg.AttachAllocator(al)
-	reg.AllocateNamedSymbols(al)
-	res := sema.CheckProgram(reg, project, req.Gate)
-	mergeBag(bag, res.Diags)
-	if bag.HasErrors() {
-		return abort(bag, "check")
+	p.al = alloc.New(p.gen.SeedEff(), p.gen.Reserved())
+	p.reg.AttachAllocator(p.al)
+	p.reg.AllocateNamedSymbols(p.al)
+	p.res = sema.CheckProgram(p.reg, project, p.req.Gate)
+	mergeBag(p.bag, p.res.Diags)
+	if p.bag.HasErrors() {
+		return p.abort("check")
 	}
-	reg.InternDerivedTypes(&res)
-	al.FreezeTypes()
-	irFiles, lowerBag := lower.LowerProject(project, &res, reg, al, req.Workers)
-	mergeBag(bag, lowerBag)
+	p.reg.InternDerivedTypes(&p.res)
+	p.al.FreezeTypes()
+	var lowerBag *contract.Bag
+	p.irFiles, lowerBag = lower.LowerProject(project, &p.res, p.reg, p.al, p.req.Workers)
+	mergeBag(p.bag, lowerBag)
 	// Fail closed on derived shapes lower requested but the
 	// pre-intern walk missed (D2): before this gate they fell
 	// back to storage projections silently (A-UIW).
-	for _, key := range al.MissingTypes() {
-		bag.Errorf(contract.RuleID("session.missing_derived"), contract.PhaseSession, contract.Span{}, "derived type %q was not pre-interned before freeze", key)
+	for _, key := range p.al.MissingTypes() {
+		p.bag.Errorf(contract.RuleID("session.missing_derived"), contract.PhaseSession, contract.Span{}, "derived type %q was not pre-interned before freeze", key)
 	}
-	if bag.HasErrors() {
-		return abort(bag, "lower")
+	if p.bag.HasErrors() {
+		return p.abort("lower")
 	}
 
-	roles := req.Roles
-	if roles == nil {
-		roles = InferRoles(builtin, gen.Mirror, bag)
-		if bag.HasErrors() {
-			return abort(bag, "roles")
+	return nil
+}
+
+// emit infers roles, encodes graphs and assemblies, and binds
+// assembly generics against the frozen symbol tables.
+func (p *pipeline) emit() *Result {
+	p.roles = p.req.Roles
+	if p.roles == nil {
+		p.roles = InferRoles(p.builtin, p.gen.Mirror, p.bag)
+		if p.bag.HasErrors() {
+			return p.abort("roles")
 		}
 	}
 
 	deps := emit.Deps{
-		IntrinsicAPIs: emit.BuildIntrinsicAPIs(reg.APIID),
-		GraphID:       assembly.GraphIDFunc(ed), DisplayPath: assembly.DisplayPathFunc(),
-		HasEditor: ed != nil, TupleAssembly: ed != nil && ed.Contract.TupleAssembly,
+		IntrinsicAPIs: emit.BuildIntrinsicAPIs(p.reg.APIID),
+		GraphID:       assembly.GraphIDFunc(p.ed), DisplayPath: assembly.DisplayPathFunc(),
+		HasEditor: p.ed != nil, TupleAssembly: p.ed != nil && p.ed.Contract.TupleAssembly,
 	}
-	graphRes := emit.EmitGraphs(irFiles, deps, req.Workers)
-	mergeBag(bag, graphRes.Diags)
-	asms, asmBag := emit.EmitAssemblies(irFiles, deps)
-	mergeBag(bag, asmBag)
-	if bag.HasErrors() {
-		return abort(bag, "emit")
+	p.graphRes = emit.EmitGraphs(p.irFiles, deps, p.req.Workers)
+	mergeBag(p.bag, p.graphRes.Diags)
+	var asmBag *contract.Bag
+	p.asms, asmBag = emit.EmitAssemblies(p.irFiles, deps)
+	mergeBag(p.bag, asmBag)
+	if p.bag.HasErrors() {
+		return p.abort("emit")
 	}
 
 	// Frozen join tables built once (D5): generics binding,
 	// facts derivation, the dependency index, manifest input
 	// and validate all read these instead of re-resolving.
-	tables := assembly.BuildSymbolTables(reg, al)
-	text := assembly.BindingNames(tables.ByNumber)
+	p.tables = assembly.BuildSymbolTables(p.reg, p.al)
+	text := assembly.BindingNames(p.tables.ByNumber)
 	for _, pin := range dialect.Pins() {
 		text[dialect.ID(pin.ID)] = pin.Name
 	}
-	if _, gb := assembly.BindAssemblyGenerics(asms, text); gb.HasErrors() {
-		mergeBag(bag, gb)
-		return abort(bag, "generics")
+	if _, gb := assembly.BindAssemblyGenerics(p.asms, text); gb.HasErrors() {
+		mergeBag(p.bag, gb)
+		return p.abort("generics")
 	}
 
+	return nil
+}
+
+// assemble derives facts, builds the dependency index and
+// manifest, validates rows, and materializes the bundle.
+func (p *pipeline) assemble() *Result {
 	// Reviewed element-enum resolution table (Phase 8 C7):
 	// the dialect implicit values; only builtin element
 	// requests are recorded, so no editor overlay is needed.
@@ -224,70 +294,83 @@ func Compile(req Request) Result {
 	for k, v := range dialect.ImplicitEnumValues() {
 		resolved[k] = sema.ElementEnumValue{Name: v.Name, Integer: v.Integer, Str: v.Str, IsString: v.IsString}
 	}
-	factsByFile, factsBag := assembly.DeriveFacts(irFiles, tables, res.Elements, resolved)
-	mergeBag(bag, factsBag)
-	idx, idxBag := assembly.BuildIndex(asms, ed, tables)
-	mergeBag(bag, idxBag)
-	if bag.HasErrors() {
-		return abort(bag, "facts")
+	factsByFile, factsBag := assembly.DeriveFacts(p.irFiles, p.tables, p.res.Elements, resolved)
+	mergeBag(p.bag, factsBag)
+	idx, idxBag := assembly.BuildIndex(p.asms, p.ed, p.tables)
+	mergeBag(p.bag, idxBag)
+	if p.bag.HasErrors() {
+		return p.abort("facts")
 	}
 	rows := map[string]assembly.DependencyRow{}
-	for _, g := range graphRes.Graphs {
-		row, rowBag := idx.GraphRow(g.Msg, factsByFile[g.Path], roles)
-		mergeBag(bag, rowBag)
+	for _, g := range p.graphRes.Graphs {
+		row, rowBag := idx.GraphRow(g.Msg, factsByFile[g.Path], p.roles)
+		mergeBag(p.bag, rowBag)
 		rows[g.Path] = row
 	}
-	if bag.HasErrors() {
-		return abort(bag, "graphrow")
+	if p.bag.HasErrors() {
+		return p.abort("graphrow")
 	}
 
-	manifest, manBag := assembly.BuildManifest(irFiles, graphRes.Graphs, rows, factsByFile, ed, manifestInput(reg, tables, res.Elements, resolved))
-	mergeBag(bag, manBag)
-	if bag.HasErrors() {
-		return abort(bag, "manifest")
+	manifest, manBag := assembly.BuildManifest(p.irFiles, p.graphRes.Graphs, rows, factsByFile, p.ed, manifestInput(p.reg, p.tables, p.res.Elements, resolved))
+	mergeBag(p.bag, manBag)
+	if p.bag.HasErrors() {
+		return p.abort("manifest")
 	}
 	if vb := idx.ValidateRows(*manifest); vb.HasErrors() {
-		mergeBag(bag, vb)
-		return abort(bag, "manifest-validate")
+		mergeBag(p.bag, vb)
+		return p.abort("manifest-validate")
 	}
 
-	bundle, matBag := assembly.Materialize(assembly.BundleInput{
-		Graphs: graphRes.Graphs, Assemblies: asms, Manifest: manifest, Editor: ed,
-	}, bag)
-	mergeBag(bag, matBag)
-	if bag.HasErrors() {
-		return abort(bag, "materialize")
+	var matBag *contract.Bag
+	p.bundle, matBag = assembly.Materialize(assembly.BundleInput{
+		Graphs: p.graphRes.Graphs, Assemblies: p.asms, Manifest: manifest, Editor: p.ed,
+	}, p.bag)
+	mergeBag(p.bag, matBag)
+	if p.bag.HasErrors() {
+		return p.abort("materialize")
 	}
 
+	return nil
+}
+
+// validateMode independently validates the materialized bundle
+// and applies the requested output mode transform.
+func (p *pipeline) validateMode() *Result {
 	allocatedEnums := map[dialect.ID]string{}
-	for id, sym := range tables.ByNumber {
+	for id, sym := range p.tables.ByNumber {
 		if sym.Origin == sema.OriginEditor && sym.Kind == sema.KindEnum {
 			allocatedEnums[id] = sym.Name
 		}
 	}
-	derivedIDs := assembly.DerivedNames(al)
+	derivedIDs := assembly.DerivedNames(p.al)
 	if vb := validate.Validate(validate.Options{
-		Files: bundle.Files, Editor: ed, Mirror: gen.Mirror,
-		AllocatedEnums: allocatedEnums, DerivedIDs: derivedIDs, Roles: roles,
-		Workers: req.Workers,
+		Files: p.bundle.Files, Editor: p.ed, Mirror: p.gen.Mirror,
+		AllocatedEnums: allocatedEnums, DerivedIDs: derivedIDs, Roles: p.roles,
+		Workers: p.req.Workers,
 	}); vb.HasErrors() {
-		mergeBag(bag, vb)
-		return abort(bag, "validate")
+		mergeBag(p.bag, vb)
+		return p.abort("validate")
 	}
 
-	out, modeBag := applyMode(bundle, req.Mode, req.Manifest, graphRes.Graphs, ed)
-	mergeBag(bag, modeBag)
-	if bag.HasErrors() {
-		return abort(bag, "mode")
+	var modeBag *contract.Bag
+	p.out, modeBag = applyMode(p.bundle, p.req.Mode, p.req.Manifest, p.graphRes.Graphs, p.ed)
+	mergeBag(p.bag, modeBag)
+	if p.bag.HasErrors() {
+		return p.abort("mode")
 	}
-	oracle := newReturnOracle(reg)
-	result := Result{Bundle: out, Diags: bag, ReturnOracle: oracle}
-	if req.Cache != nil {
-		if raw, err := encodeCacheEntry(out, oracle); err == nil {
-			_ = req.Cache.Put(cacheKey, raw) // best-effort publish
+	return nil
+}
+
+// finish builds the return oracle and publishes to L3.
+func (p *pipeline) finish() *Result {
+	oracle := newReturnOracle(p.reg)
+	result := Result{Bundle: p.out, Diags: p.bag, ReturnOracle: oracle}
+	if p.req.Cache != nil {
+		if raw, err := encodeCacheEntry(p.out, oracle); err == nil {
+			_ = p.req.Cache.Put(p.cacheKey, raw) // best-effort publish
 		}
 	}
-	return result
+	return &result
 }
 
 // manifestInput derives the session-owned manifest edges

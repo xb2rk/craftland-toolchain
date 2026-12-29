@@ -81,11 +81,24 @@ func applyMode(in assembly.Bundle, mode Mode, manifest bool, graphs []emit.Emitt
 	return assembly.Bundle{Files: out}, bag
 }
 
+// sidecarDoc is the keepname JSON sidecar shape (Phase 10.5):
+// schema-keyed nested JSON. The rendering stays map-based by
+// necessity — keys are wire schema field names, dynamic per
+// message kind — but the value domain is closed: every leaf is
+// JSON-native (string, or []sidecarValue, or a nested
+// sidecarDoc) by construction in valueJSON below. This is a
+// debug export, not a stock wire format; marshal output is
+// encoding/json's deterministic sorted-key form.
+type sidecarDoc map[string]sidecarValue
+
+// sidecarValue is any JSON-native value a sidecar may hold.
+type sidecarValue = any
+
 // msgJSON renders a wire message as nested JSON keyed by
 // schema field name (keepname sidecar; a debug export, not a
 // stock wire format).
-func msgJSON(m *wire.Msg) map[string]any {
-	out := map[string]any{"#kind": m.Kind.String()}
+func msgJSON(m *wire.Msg) sidecarDoc {
+	out := sidecarDoc{"#kind": m.Kind.String()}
 	if m == nil {
 		return out
 	}
@@ -94,7 +107,7 @@ func msgJSON(m *wire.Msg) map[string]any {
 		if len(vals) == 0 {
 			continue
 		}
-		rendered := make([]any, 0, len(vals))
+		rendered := make([]sidecarValue, 0, len(vals))
 		for _, v := range vals {
 			rendered = append(rendered, valueJSON(v))
 		}
@@ -105,7 +118,7 @@ func msgJSON(m *wire.Msg) map[string]any {
 		}
 	}
 	if len(m.U) > 0 {
-		parts := []string{}
+		parts := make([]sidecarValue, 0, len(m.U))
 		for _, u := range m.U {
 			parts = append(parts, fmt.Sprintf("%d/%d/%d", u.Num, u.Wire, u.Var))
 		}
@@ -114,7 +127,7 @@ func msgJSON(m *wire.Msg) map[string]any {
 	return out
 }
 
-func valueJSON(v wire.Value) any {
+func valueJSON(v wire.Value) sidecarValue {
 	switch t := v.(type) {
 	case wire.VarintValue:
 		return strconv.FormatInt(int64(t), 10)
