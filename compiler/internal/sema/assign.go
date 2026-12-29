@@ -547,11 +547,11 @@ func (r *Registry) entityViewAssignable(want, actual TypeHandle) bool {
 		if SameType(cur, wantArg) {
 			return true
 		}
-		// Cross-tier identity (sameComponent, registry_resolve.go).
-		if wp2, ok := wantArg.Payload.(*NamedTypePayload); ok && sameComponent(p.Target, wp2.Target) {
+		// Cross-tier identity (SameComponent, components.go).
+		if wp2, ok := wantArg.Payload.(*NamedTypePayload); ok && SameComponent(p.Target, wp2.Target) {
 			return true
 		}
-		for _, base := range r.componentBases(p.Target) {
+		for _, base := range r.ComponentBases(p.Target.Name) {
 			if extends(base) {
 				return true
 			}
@@ -559,12 +559,6 @@ func (r *Registry) entityViewAssignable(want, actual TypeHandle) bool {
 		return false
 	}
 	return extends(actualArg)
-}
-
-// componentBases delegates to the single component-index owner
-// (components.go). Kept as a SymbolID-keyed convenience.
-func (r *Registry) componentBases(target SymbolID) []TypeHandle {
-	return r.ComponentBases(target.Name)
 }
 
 // isBareEntity reports the empty entity generic handle.

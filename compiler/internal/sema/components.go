@@ -24,10 +24,6 @@ func SameComponent(a, b SymbolID) bool {
 	return a.Kind == KindComponent && b.Kind == KindComponent && a.Name == b.Name
 }
 
-// sameComponent keeps the package-internal name used by existing
-// callers; prefer SameComponent for new code.
-func sameComponent(a, b SymbolID) bool { return SameComponent(a, b) }
-
 // FieldDecl resolves one field declared on owner. For components,
 // the lookup unions across same-named parts in other origins
 // (owner origin first, then others in index order). The returned
@@ -104,11 +100,17 @@ func (r *Registry) fieldPlatformIn(owner SymbolID, name string) (Platform, bool)
 	return PlatformAny, false
 }
 
-// ComponentBases resolves [combine …] bases of every registered
-// part of one component name across origins (stock identity is by
-// name across tiers; V1 BS.ComponentBases). Each base is resolved
-// from its declaring module.
+// ComponentBases returns the [combine …] bases of a component
+// name across origins, precomputed at Build (stock identity is
+// by name across tiers; V1 BS.ComponentBases).
 func (r *Registry) ComponentBases(name string) []TypeHandle {
+	return r.compBases[name]
+}
+
+// computeComponentBases resolves [combine …] bases of every
+// registered part of one component name. Each base is resolved
+// from its declaring module.
+func (r *Registry) computeComponentBases(name string) []TypeHandle {
 	var out []TypeHandle
 	for _, e := range r.ComponentEntries(name) {
 		d, ok := r.declOf(e.ID).(*ast.ComponentDecl)

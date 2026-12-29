@@ -152,6 +152,9 @@ type Registry struct {
 	members map[SymbolID][]int
 	imports map[Module][]resolvedImport
 	modules map[Module]bool
+	// compBases caches [combine] bases per component name,
+	// precomputed at Build (the registry is immutable after).
+	compBases map[string][]TypeHandle
 }
 
 // Build indexes already-parsed files per origin. Parsing is the
@@ -270,6 +273,14 @@ func Build(project, builtin, editor []*ast.File) *Registry {
 	add(OriginEditor, editor)
 	for _, p := range raw {
 		r.imports[p.from] = append(r.imports[p.from], resolvedImport{module: r.resolveImport(p.from, p.decl), decl: p.decl})
+	}
+	// Precompute [combine] bases per component name now that
+	// imports are resolved (queries stay pure lookups).
+	r.compBases = map[string][]TypeHandle{}
+	for key := range r.entries {
+		if key.kind == KindComponent {
+			r.compBases[key.name] = r.computeComponentBases(key.name)
+		}
 	}
 	return r
 }

@@ -10,13 +10,7 @@ const (
 	ResolveEnumDecl
 )
 
-type namedAttempt struct {
-	origin  Origin
-	kind    Kind
-	prelude bool
-}
-
-type resolveAttempt struct {
+type attempt struct {
 	purpose ResolvePurpose
 	origin  Origin
 	kind    Kind
@@ -26,7 +20,7 @@ type resolveAttempt struct {
 // attemptMatrix is the single ordered table for named lookups.
 // prelude=true => allow unimported unique same-origin fallback (V1
 // nullableDeclaration / External prelude rule).
-var attemptMatrix = []resolveAttempt{
+var attemptMatrix = []attempt{
 	// Type-name resolution.
 	// V1 bind/types.go namedTypeID (project) + nullableDeclaration origin loop (editor/builtin).
 	{ResolveTypeName, OriginProject, KindType, false},
@@ -60,13 +54,13 @@ var attemptMatrix = []resolveAttempt{
 	{ResolveEnumDecl, OriginBuiltin, KindEnum, false}, // builtin enum: External(...,false)
 }
 
-func attemptsFor(purpose ResolvePurpose) []namedAttempt {
-	out := make([]namedAttempt, 0, len(attemptMatrix))
+func attemptsFor(purpose ResolvePurpose) []attempt {
+	out := make([]attempt, 0, len(attemptMatrix))
 	for _, r := range attemptMatrix {
 		if r.purpose != purpose {
 			continue
 		}
-		out = append(out, namedAttempt{origin: r.origin, kind: r.kind, prelude: r.prelude})
+		out = append(out, r)
 	}
 	return out
 }
@@ -78,7 +72,7 @@ var (
 
 // resolveNamedByAttempts returns the first found symbol by
 // ordered attempts; ambiguous/found stop the scan.
-func (r *Registry) resolveNamedByAttempts(from Module, name string, attempts []namedAttempt) (SymbolID, bool) {
+func (r *Registry) resolveNamedByAttempts(from Module, name string, attempts []attempt) (SymbolID, bool) {
 	for _, at := range attempts {
 		res := r.Resolve(from, at.origin, at.kind, name, at.prelude)
 		if res.Status == LookupAmbiguous {
