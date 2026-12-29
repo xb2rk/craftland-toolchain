@@ -43,10 +43,20 @@ behavior (increment 5) vì các bảng hành vi cần typed input.
   switch theo tên section dạng chuỗi (`"Props"/"Funcs"/"Vars"/"Items"/"Params"/"Members"/"APIs"`,
   :97-107) — thêm một loại section mới là sửa walker tay.
 
-Generic fix: một kiểu `WireID` (int64-backed) dùng cho **mọi** trường ID trong cả hai
-doc, chỉ đổi sang uint64 hai-bù ở biên tiêu thụ; enum item decode typed ngay tại decode
+Generic fix: một kiểu ID có dấu duy nhất dùng cho **mọi** trường ID trong cả hai
+doc, chỉ đổi sang uint64 hai-bù ở biên wire encode; enum item decode typed ngay tại decode
 edge (đúng luật "map[string]any chỉ ở decode edge"); fingerprint sections thành
 descriptor table. Đã đưa vào increment 7.
+
+**Quyết định kiểu ID (chốt sau audit):** `dialect.ID` — newtype `int64` duy nhất cho mọi ID
+tầng domain, với ba miền giá trị bất biến bằng predicate chứ không bằng ba kiểu riêng:
+allocated `(IDFloor, MaxStableID]`, stock bất kỳ `int64` kể cả âm, return sentinel
+`RetVoid/RetSub` không phải ID. Presence bằng `Has*` bool ở biên API (idiom sẵn có của
+`ir.TypeRef.HasSymbol`), không dùng `0` làm unset toàn cục vì `0` là pin `object` hợp lệ.
+2^53−1 là trần của allocator trước biên JS, không phải giới hạn của JSON decode ở Go
+(int64 từ decimal text chính xác tới ±2⁶³−1; toolchain hiện không có đường decode qua
+float64). Định nghĩa kiểu ở increment 2, chuyển doc JSON ở increment 7 — xem
+`docs/ROADMAP.md` mục Phase 8R, quyết định kiểu ID.
 
 ## 3. Dispatch theo Kind bị cài lại ở từng stage (increment 3 + 9)
 

@@ -274,12 +274,32 @@ archguard chống drift; tránh lỗi V1 (god-object, switch chuỗi, key bare-n
 6. **Operators thành ma trận dữ liệu** `(op × lớp trái × lớp phải) → result carrier/opcode` từ probe truth table
    (gồm unary/binary/compound, vector, collection); xóa switch operators ở sema+emit.
 7. **Hết stringly + JSON-once ở các biên**: validate register space handlers theo `wire.IDSpaceOf`; roles suy từ carrier
-   identity của mirror signatures (không so tên); toolchain dùng một kiểu JSON ID có dấu duy nhất
-   (`WireID` int64-backed, đổi sang uint64 hai-bù ở biên dùng) cho mọi trường ID của cả mirror lẫn editor doc —
+   identity của mirror signatures (không so tên); toolchain dùng `dialect.ID` (int64 newtype, xem quyết định
+   kiểu ID bên dưới) cho mọi trường ID của cả mirror lẫn editor doc —
    hiện editor components/props là `uint64` trần nên ID âm từ JSON sẽ làm fail cả snapshot (mirror đã int64);
    xóa hand-parse `RawMessage` (`decodeEditorEnumItem`, mirror enum item giữ text rồi re-parse) thành typed value
    ngay tại decode edge; editor fingerprint sections thành descriptor table; gom 3 bản `sortedKeys`
    (contract làm chuẩn, xóa bản ở validate ×2 và parity `sortedKeys2`).
+
+**Quyết định kiểu ID (chốt 2026-12-29, áp dụng từ increment 2):** một kiểu duy nhất
+`dialect.ID` (newtype trên `int64`; dialect đã sở hữu `IDFloor`/`MaxStableID`) cho mọi ID
+ở tầng domain (sema/alloc/ir/assembly/validate/session). Ba miền giá trị, một kiểu vật lý:
+
+- **Allocated ID** (ta tự cấp): bất biến `IDFloor < id ≤ MaxStableID` (2^53−1), allocator đảm bảo;
+  trần này giữ nguyên vì ID tự cấp đi qua biên JS/float64.
+- **Stock ID** (mirror/editor): bất kỳ `int64` nào kể cả âm (local ID của stock, vd prop `-174009`);
+  candidate không bao giờ tự cấp vùng này. Âm ở đây là ID thật, round-trip nguyên vẹn.
+- **Return sentinel** (`RetVoid=-1`, `RetSub=-2`): không phải ID, không bao giờ lọt vào ID space;
+  validate nhận diện bằng predicate có tên thay cho kiểm tra `id < 0` rải rác hiện nay.
+
+Quy tắc kèm theo: (1) `0` không bao giờ là "unset" toàn cục — presence thể hiện bằng `Has*` bool
+ở biên API như `ir.TypeRef` hiện nay (`HasSymbol`), vì `0` là pin `object` hợp lệ trong type space;
+(2) chuyển sang `uint64` two's-complement chỉ xảy ra tại biên wire encode/decode qua đúng một cặp
+method (`ID.Uint64()` / `IDFromUint64(u)`), tầng `wire` giữ `VarintValue uint64` như cơ chế mã hóa;
+(3) JSON decode của mọi ID là `dialect.ID` (int64 từ decimal text, chính xác tới ±2⁶³−1; trần 2^53
+chỉ áp cho ID tự cấp). Kiểu được định nghĩa ở increment 2 (cùng lúc stamp vào `ir.TypeRef`),
+increment 7 chuyển các doc JSON sang kiểu này. Không tách ba kiểu riêng cho ba miền — các miền
+gặp nhau liên tục (mirror join, facts, validate) nên tách kiểu chỉ sinh conversion ở mọi biên.
 8. **Tách file god theo domain** (rủi ro thấp, làm sau khi cơ chế ổn định): `sema/check.go` (817) → walker/scope/result;
    `sema/assign.go` (651) → assign/cast-compat/nominal; `assembly/dependency.go` (638) → index/graphrow/manifest;
    `validate/resolve.go` → load/tables/merge/aliases; `toolchain/editor.go` fingerprint walker tách khỏi snapshot parse;
