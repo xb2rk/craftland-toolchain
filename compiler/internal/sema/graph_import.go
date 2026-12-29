@@ -2,21 +2,19 @@ package sema
 
 import (
 	"path/filepath"
-	"strings"
 
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/frontend/ast"
-	"craftland/compiler/internal/toolchain"
 )
 
 // Graph reference resolution ports V1 bind/project_calls.go
 // (audit 15.1) and bind/editor_graphs.go (15.27) over the
 // registry: qualifier imports to graph declarations with
 // instance/static projection, alias and entity<Domain>
-// selectors, graph field typing, project call candidates,
-// editor graph fields via the toolchain snapshot, and graph
-// field write modes. Graph registration IDs (stock blob IDs)
-// join at assembly; targets here are registry identities.
+// selectors, and project call candidates. Field typing lives
+// in graph_field.go; editor snapshot fields in editor_graph.go.
+// Graph registration IDs (stock blob IDs) join at assembly;
+// targets here are registry identities.
 
 // GraphTarget is one resolved graph declaration.
 type GraphTarget struct {
@@ -186,74 +184,6 @@ func (r *Registry) ResolveGraphProjection(from Module, owner string, sel Selecto
 	return tgt, ok
 }
 
-// ResolveGraphField resolves a graph field type: declared type
-// first, then optional inference hook for untyped fields
-// (Pattern E: single resolution owner; inference is checker
-// hook, not ad-hoc at call sites).
-func (r *Registry) ResolveGraphField(target GraphTarget, name string, infer func(GraphTarget, string) (TypeHandle, bool)) (TypeHandle, bool) {
-	if h, ok := r.GraphFieldType(target, name); ok {
-		return h, true
-	}
-	if infer != nil {
-		return infer(target, name)
-	}
-	return TypeHandle{}, false
-}
-
-// GraphFieldType resolves a declared graph field's type from
-// the target graph. Duplicate field names reject; fields
-// written without a type fail here (initializer inference is
-// the expression checker family's job, recorded in the row).
-// Declare graphs (EditorGenLib) carry their property types
-// in source: DeclarePropDecl members resolve the same way.
-func (r *Registry) GraphFieldType(target GraphTarget, name string) (TypeHandle, bool) {
-	if d, ok := r.declOf(target.Graph).(*ast.DeclareGraphDecl); ok {
-		var found TypeHandle
-		seen := false
-		for _, m := range d.Body {
-			p, ok := m.(*ast.DeclarePropDecl)
-			if !ok || p.Name != name {
-				continue
-			}
-			if seen {
-				return TypeHandle{}, false
-			}
-			seen = true
-			h, ok := r.ResolveType(target.Module, p.Type)
-			if !ok {
-				return TypeHandle{}, false
-			}
-			found = h
-		}
-		return found, seen
-	}
-	d, ok := r.declOf(target.Graph).(*ast.GraphDecl)
-	if !ok {
-		return TypeHandle{}, false
-	}
-	var found TypeHandle
-	seen := false
-	for i := range d.Body {
-		f, ok := d.Body[i].(*ast.FieldDecl)
-		if !ok || f.Name != name {
-			continue
-		}
-		if seen {
-			return TypeHandle{}, false
-		}
-		seen = true
-		if f.Type == nil {
-			return TypeHandle{}, false
-		}
-		h, ok := r.ResolveType(target.Module, *f.Type)
-		if !ok {
-			return TypeHandle{}, false
-		}
-		found = h
-	}
-	return found, seen
-}
-
 // ProjectCandidates returns the call candidates named name in
 // the target graph, in declaration order.
 func (r *Registry) ProjectCandidates(target GraphTarget, name string) []Candidate {
@@ -270,92 +200,4 @@ func (r *Registry) ProjectCandidates(target GraphTarget, name string) []Candidat
 		out = append(out, cand)
 	}
 	return out
-}
-
-// EditorGraphField is one resolved editor graph field identity
-// (snapshot registration IDs). Type is joined by the resolver
-// return, not stored here (no struct bloat; Pattern C).
-type EditorGraphField struct {
-	GraphID string
-	FieldID string
-	Library string
-	Graph   string
-}
-
-// ResolveEditorGraphField resolves a field of an editor graph
-// imported by part import (V1 bindEditorGraphField): the
-// local name matches the import's alias (or its Ident when no
-// alias), the snapshot must carry exactly one such graph, and
-// the field must be registered. The field type is joined from
-// the editor declare-graph decl when available (single join).
-func (r *Registry) ResolveEditorGraphField(ed *toolchain.EditorSnapshot, from Module, local, field string) (EditorGraphField, TypeHandle, bool) {
-	if ed == nil {
-		return EditorGraphField{}, TypeHandle{}, false
-	}
-	var picked *toolchain.EditorGraph
-	var pickedSite string
-	var pickedMod Module
-	for _, im := range r.imports[from] {
-		if im.decl.Name == "" {
-			continue
-		}
-		alias := im.decl.Alias
-		if alias == "" {
-			alias = im.decl.Name
-		}
-		if alias != local {
-			continue
-		}
-		if im.module.Origin != OriginEditor {
-			return EditorGraphField{}, TypeHandle{}, false
-		}
-		site := im.module.Path + "\x00" + im.decl.Name
-		g, ok := ed.Graphs[site]
-		if picked != nil || !ok || g.ID == "" {
-			return EditorGraphField{}, TypeHandle{}, false
-		}
-		gg := g
-		picked = &gg
-		pickedSite = site
-		pickedMod = im.module
-	}
-	if picked == nil {
-		return EditorGraphField{}, TypeHandle{}, false
-	}
-	fid, ok := picked.FieldIDs[field]
-	if !ok || fid == "" {
-		return EditorGraphField{}, TypeHandle{}, false
-	}
-	_, graphName, _ := strings.Cut(pickedSite, "\x00")
-	out := EditorGraphField{
-		GraphID: picked.ID, FieldID: fid,
-		Library: picked.Library, Graph: graphName,
-	}
-	t, _ := r.editorDeclareGraphFieldType(pickedMod, graphName, field)
-	return out, t, true
-}
-
-func (r *Registry) editorDeclareGraphFieldType(mod Module, graph, field string) (TypeHandle, bool) {
-	// Editor declare graphs are registered as graph declarations
-	// in the editor module; find by name.
-	for _, idx := range r.entries[declKey{KindGraph, graph}] {
-		s := r.symbols[idx]
-		if moduleOf(s.ID) != mod {
-			continue
-		}
-		return r.GraphFieldType(GraphTarget{Module: mod, Graph: s.ID}, field)
-	}
-	// Declare graphs may be indexed under their actual kind/name;
-	// scan module symbols as fallback.
-	for i := range r.symbols {
-		s := &r.symbols[i]
-		if s.ID.Owner != "" || s.ID.Name != graph || moduleOf(s.ID) != mod {
-			continue
-		}
-		if s.ID.Kind != KindGraph {
-			continue
-		}
-		return r.GraphFieldType(GraphTarget{Module: mod, Graph: s.ID}, field)
-	}
-	return TypeHandle{}, false
 }

@@ -104,17 +104,6 @@ type localVar struct {
 	hasType bool
 }
 
-type fieldInfo struct {
-	typ     TypeHandle
-	hasType bool
-}
-
-// fieldKey identifies one cross-graph field inference.
-type fieldKey struct {
-	graph SymbolID
-	name  string
-}
-
 type retCtx struct {
 	result    TypeHandle
 	hasResult bool
@@ -143,10 +132,9 @@ type checker struct {
 	// them into the current scope before the body is checked.
 	outputs  *OutputBuffer
 	deferOut int
-	// Cross-graph field inference memo (fields written without
-	// a type in graphs not yet checked): see graphFieldType.
-	inferredFields  map[fieldKey]fieldInfo
-	inferringFields map[fieldKey]bool
+	// graphs resolves cross-graph field types (declared, then
+	// memoized on-demand inference via inferGraphField).
+	graphs *GraphResolver
 }
 
 // CheckProgram walks already-parsed files once and records a
@@ -165,7 +153,8 @@ func CheckProgram(reg *Registry, files []*ast.File, ed *toolchain.EditorSnapshot
 		Elements:    NewElementEnumRecorder(),
 		TypesBySpan: map[contract.Span]TypeHandle{},
 	}
-	c := &checker{reg: reg, ed: ed, gate: gate, rec: res.Elements, res: &res, bag: res.Diags, loops: &LoopState{}, outputs: NewOutputBuffer(), inferredFields: map[fieldKey]fieldInfo{}, inferringFields: map[fieldKey]bool{}}
+	c := &checker{reg: reg, ed: ed, gate: gate, rec: res.Elements, res: &res, bag: res.Diags, loops: &LoopState{}, outputs: NewOutputBuffer()}
+	c.graphs = NewGraphResolver(reg, c.inferGraphField)
 	for _, f := range files {
 		if f == nil {
 			continue
@@ -306,25 +295,20 @@ func (c *checker) checkGraph(g *ast.GraphDecl) {
 	}
 }
 
-// graphFieldType resolves a cross-graph field read: declared
-// types through the registry, untyped fields by checking the
-// owning graph's field declaration on demand (memoized; the
-// main pass re-checks it in source order, and Bag dedupe makes
-// any repeated initializer diagnostic identical). Declared
-// types the registry cannot resolve also get the checker's
-// resolveType path (graph entity arguments).
+// graphFieldType resolves a cross-graph field read through
+// the GraphResolver (declared types first, then memoized
+// on-demand inference; the main pass re-checks in source
+// order, and Bag dedupe makes any repeated initializer
+// diagnostic identical).
 func (c *checker) graphFieldType(tgt GraphTarget, name string) (TypeHandle, bool) {
-	return c.reg.ResolveGraphField(tgt, name, c.inferGraphField)
+	return c.graphs.FieldType(tgt, name)
 }
 
+// inferGraphField is the GraphResolver's inference hook: it
+// checks the owning graph's untyped field declaration in that
+// graph's context and returns the inferred type. Memoization
+// and cycle guards live in the resolver, not here.
 func (c *checker) inferGraphField(tgt GraphTarget, name string) (TypeHandle, bool) {
-	key := fieldKey{graph: tgt.Graph, name: name}
-	if fi, ok := c.inferredFields[key]; ok {
-		return fi.typ, fi.hasType
-	}
-	if c.inferringFields[key] {
-		return TypeHandle{}, false
-	}
 	d, ok := c.reg.declOf(tgt.Graph).(*ast.GraphDecl)
 	if !ok {
 		return TypeHandle{}, false
@@ -339,8 +323,6 @@ func (c *checker) inferGraphField(tgt GraphTarget, name string) (TypeHandle, boo
 	if fd == nil {
 		return TypeHandle{}, false
 	}
-	c.inferringFields[key] = true
-	defer delete(c.inferringFields, key)
 	saveMod, saveGraph, saveID, saveHas, saveFields := c.mod, c.graph, c.graphID, c.hasGraph, c.fields
 	c.mod, c.graph, c.graphID, c.hasGraph = tgt.Module, d, tgt.Graph, true
 	c.fields = map[string]fieldInfo{}
@@ -358,7 +340,6 @@ func (c *checker) inferGraphField(tgt GraphTarget, name string) (TypeHandle, boo
 	c.popScope()
 	c.mod, c.graph, c.graphID, c.hasGraph, c.fields = saveMod, saveGraph, saveID, saveHas, saveFields
 	res := c.res.Fields[fd]
-	c.inferredFields[key] = fieldInfo{typ: res.Type, hasType: res.HasType}
 	return res.Type, res.HasType
 }
 
