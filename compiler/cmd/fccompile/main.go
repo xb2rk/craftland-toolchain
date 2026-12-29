@@ -1,11 +1,12 @@
 // Command fccompile is the unified compiler binary (dev CLI +
 // Studio slot wrapper, as in V1's fccompiler): invoked with
 // dev flags it compiles via backend and publishes atomically;
-// invoked with stock slot argv (or the explicit "wrap"
-// subcommand) it runs the studiowrap routing (stock/shadow/
-// serve/dangerous) instead. Slot detection is isSlotInvocation
-// below. The cache admin subcommand (`cache stats|purge`)
-// shares the same binary.
+// invoked with stock slot argv, under a slot binary name
+// (fccompile_*), or via the explicit "wrap" subcommand it
+// runs the studiowrap routing (stock/shadow/serve) instead,
+// indistinguishable from stock including -ver/-h delegation.
+// Slot detection is isSlotInvocation below. The cache admin
+// subcommand (`cache stats|purge`) shares the same binary.
 package main
 
 import (
@@ -27,17 +28,17 @@ import (
 
 var errCompileFailed = errors.New("compile failed")
 
-func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }
+func main() { os.Exit(run(os.Args[0], os.Args[1:], os.Stdout, os.Stderr)) }
 
-func run(args []string, stdout, stderr io.Writer) int {
+func run(argv0 string, args []string, stdout, stderr io.Writer) int {
 	if len(args) > 0 && args[0] == "wrap" {
 		return runWrap(args[1:], stdout, stderr)
 	}
-	if isSlotInvocation(args) {
-		return runWrap(args, stdout, stderr)
-	}
 	if len(args) > 0 && args[0] == "cache" {
 		return runCache(args[1:], stdout, stderr)
+	}
+	if isSlotInvocation(argv0, args) {
+		return runWrap(args, stdout, stderr)
 	}
 	flags := flag.NewFlagSet("fccompile", flag.ContinueOnError)
 	flags.SetOutput(stderr)
@@ -67,11 +68,48 @@ func run(args []string, stdout, stderr io.Writer) int {
 	return 1
 }
 
-// isSlotInvocation reports whether argv looks like a Studio
-// slot invocation (stock compiler flags) rather than the dev
-// CLI: the -e/-s/-bnd stock flags (the dev CLI uses -editor
-// instead) or the FCC_BUILD_KIND env Studio sets per build.
-func isSlotInvocation(args []string) bool {
+// devOnlyFlags are tokens only the dev CLI defines. Seeing
+// any of them selects dev mode regardless of the binary name
+// (V1 rule): Studio never sends them, so an operator can
+// still drive an installed slot binary in dev mode. Note -i
+// and -o are shared with the stock slot surface and are
+// deliberately absent here.
+var devOnlyFlags = map[string]bool{
+	"-release": true, "--release": true,
+	"-editor": true, "--editor": true,
+	"-mirror-sha": true, "--mirror-sha": true,
+	"-editor-sha": true, "--editor-sha": true,
+	"-cache": true, "--cache": true,
+	"-cache-root": true, "--cache-root": true,
+}
+
+// isSlotInvocation reports whether this invocation targets
+// the Studio slot rather than the dev CLI: the binary carries
+// a slot file name (fccompile_* — an installed slot binary
+// must be indistinguishable from stock, including bare
+// -ver/-h delegation), or argv carries stock slot flags
+// (-e/-s/-bnd, separate or = form; the dev CLI uses -editor
+// instead), or Studio set FCC_BUILD_KIND for the build. The
+// bare fccompile.exe name does not select slot mode by
+// itself: it is also the dev binary's installed name, so
+// only slot argv/env select wrapper mode there. Dev-only
+// flags override the name rule (checked first, V1 rule).
+func isSlotInvocation(argv0 string, args []string) bool {
+	for _, a := range args {
+		if a == "--" {
+			break
+		}
+		key := a
+		if eq := strings.IndexByte(a, '='); eq >= 0 {
+			key = a[:eq]
+		}
+		if devOnlyFlags[key] {
+			return false
+		}
+	}
+	if strings.HasPrefix(filepath.Base(argv0), "fccompile_") {
+		return true
+	}
 	if os.Getenv("FCC_BUILD_KIND") != "" {
 		return true
 	}
@@ -112,6 +150,7 @@ type execStockRunner struct{}
 func (execStockRunner) Run(exe string, args []string, dir string, stdout, stderr io.Writer) int {
 	cmd := exec.Command(exe, args...)
 	cmd.Dir = dir
+	cmd.Stdin = os.Stdin
 	cmd.Stdout = stdout
 	cmd.Stderr = stderr
 	cmd.Env = os.Environ()
