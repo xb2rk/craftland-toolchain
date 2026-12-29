@@ -771,7 +771,9 @@ package chúng thuộc về.
   RefKind) gom thành ba struct con theo họ — `PropStamp`/`ReceiverStamp`/`EditorStamp`
   với presence bằng nil thay cho cặp `Has*` (7 fields, ratchet hạ trần kèm entry mới);
   các payload khác giữ nguyên sealed-pay-per-kind như cũ.
-- **T7 lower**: tách pha `eventListener`/`expr`.
+- **T7 lower — DONE (verdict) 2026-12-29**: số đo 246 dòng của `eventListener` là artifact
+  của bảng `headerRows` nằm liền sau (hàm thật ~48 dòng); `expr` là dispatch switch thuần
+  — không tách pha vô ích. Chỉ strip phase-tags trong comment lower. Chi tiết ở audit.
 - **T8 emit**: assembly pass chuyển sang per-file clone, song song hoá EmitAssemblies.
 - **T9 assembly**: đơn giản hoá `GraphRow`; song song hoá graphrow loop trong session.
 - **T10 validate**: manifest schema về một type (SOT trên) + song song hoá

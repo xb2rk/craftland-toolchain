@@ -57,7 +57,7 @@ type lowerer struct {
 // complete); lookups that miss are diagnostics recorded in the
 // returned Bag, never allocations.
 //
-// Files lower in parallel (Phase 9.3 seam promoted): each file
+// Files lower in parallel: each file
 // gets its own lowerer and Bag, sharing only read-only indexes
 // (bySymbol/byIdent built once here; reg/res/al are read-only
 // after freeze). Results and diagnostics merge back in input
@@ -359,7 +359,7 @@ type headerCtx struct {
 }
 
 // headerRows is lower's decl-kind handler table, keyed by
-// dialect.HeaderKind (Phase 8R Inc9 via contract.KeyedTable).
+// dialect.HeaderKind.
 // Rows match disjoint ast types, so order is provenance, not
 // priority.
 var headerRows = []contract.KeyedRow[ir.HeaderKind, headerCtx, bool]{
@@ -542,7 +542,7 @@ var headerTable = contract.NewKeyedTable(headerRows)
 
 // HeaderKinds lists the ir.HeaderKind values lower's header
 // table handles, in table order. Archguard proves this equal
-// to ir.AllHeaderKinds (Phase 8R Inc3/Inc9 exhaustiveness).
+// to ir.AllHeaderKinds.
 func HeaderKinds() []ir.HeaderKind {
 	return headerTable.Keys()
 }
