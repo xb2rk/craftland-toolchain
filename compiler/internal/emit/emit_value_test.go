@@ -688,7 +688,7 @@ func TestEmitEntityCallerSynthesizedReturnType(t *testing.T) {
 	al := alloc.New(dialect.IDFloor, nil)
 	reg := sema.Build(nil, nil, nil, &toolchain.EditorSnapshot{})
 	reg.AttachAllocator(al)
-	want, ok := reg.ReceiverReturnID(true, al)
+	want, ok := reg.ReceiverReturnID(true)
 	if !ok || want == 0 {
 		t.Fatalf("receiver ID unavailable: %d,%v", want, ok)
 	}

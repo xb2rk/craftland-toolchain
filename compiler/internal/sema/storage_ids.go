@@ -31,7 +31,6 @@ type TypeIDSet struct {
 // storageCtx is the per-question input of storage resolution.
 type storageCtx struct {
 	reg *Registry
-	al  *alloc.Allocator
 	h   TypeHandle
 }
 
@@ -105,7 +104,7 @@ var storageRules = []contract.Row[storageCtx, dialect.ID]{
 		if !ok || p.Target.Kind != KindFuncPoint {
 			return 0, false
 		}
-		return x.reg.DerivedTypeID(x.h, x.al)
+		return x.reg.DerivedTypeID(x.h)
 	}},
 	{Rule: contract.Rule{ID: "storage-scalar-pin", Why: "scalar storage is the carrier pin", Source: "V1 typeIDOfSource scalar branch"}, Try: func(x storageCtx) (dialect.ID, bool) {
 		p, ok := x.h.Payload.(*ScalarTypePayload)
@@ -118,7 +117,7 @@ var storageRules = []contract.Row[storageCtx, dialect.ID]{
 		if _, ok := x.h.Payload.(*NamedTypePayload); !ok {
 			return 0, false
 		}
-		return declaredOfNamed(x.h, x.al)
+		return x.reg.declaredOfNamed(x.h)
 	}},
 	{Rule: contract.Rule{ID: "storage-named-wire", Why: "builtin/editor named types store as their joined wire ID", Source: "V1 typeIDOfSource mirror/editor branch"}, Try: func(x storageCtx) (dialect.ID, bool) {
 		p, ok := x.h.Payload.(*NamedTypePayload)
@@ -151,15 +150,15 @@ const (
 // TypeIDs resolves the storage/declared/return wire IDs of one
 // checked handle. Emit and assembly consume the stamped set
 // from IR; they never re-resolve names or kinds.
-func (r *Registry) TypeIDs(h TypeHandle, al *alloc.Allocator) TypeIDSet {
+func (r *Registry) TypeIDs(h TypeHandle) TypeIDSet {
 	var out TypeIDSet
-	if id, ok := r.declaredID(h, al); ok {
+	if id, ok := r.declaredID(h); ok {
 		out.Declared, out.HasDeclared = id, true
 	}
-	if id, _, ok := contract.RunOrdered(storageCtx{reg: r, al: al, h: h}, storageRules); ok {
+	if id, _, ok := contract.RunOrdered(storageCtx{reg: r, h: h}, storageRules); ok {
 		out.Storage, out.HasStorage = id, true
 	}
-	if id, ok := r.returnID(h, al, out); ok {
+	if id, ok := r.returnID(h, out); ok {
 		out.Return, out.HasReturn = id, true
 	}
 	return out
@@ -169,7 +168,6 @@ func (r *Registry) TypeIDs(h TypeHandle, al *alloc.Allocator) TypeIDSet {
 // resolution (the identity lower records as SymbolID).
 type declaredCtx struct {
 	reg *Registry
-	al  *alloc.Allocator
 	h   TypeHandle
 }
 
@@ -190,12 +188,12 @@ var declaredRules = []contract.Row[declaredCtx, dialect.ID]{
 		if !ok || p.Target.Kind != KindFuncPoint {
 			return 0, false
 		}
-		return x.reg.DerivedTypeID(x.h, x.al)
+		return x.reg.DerivedTypeID(x.h)
 	}},
 	{Rule: contract.Rule{ID: "declared-structural-derived", Why: "structural shapes declared identity is the interned derived ID", Source: "V1 derivedTypeOf"}, Try: func(x declaredCtx) (dialect.ID, bool) {
 		switch x.h.Payload.(type) {
 		case *ListTypePayload, *MapTypePayload, *FuncTypePayload, *GenericTypePayload:
-			return x.reg.DerivedTypeID(x.h, x.al)
+			return x.reg.DerivedTypeID(x.h)
 		}
 		return 0, false
 	}},
@@ -203,7 +201,7 @@ var declaredRules = []contract.Row[declaredCtx, dialect.ID]{
 		if _, ok := x.h.Payload.(*NamedTypePayload); !ok {
 			return 0, false
 		}
-		return declaredOfNamed(x.h, x.al)
+		return x.reg.declaredOfNamed(x.h)
 	}},
 }
 
@@ -211,21 +209,21 @@ var declaredRules = []contract.Row[declaredCtx, dialect.ID]{
 // allocated ID for project named types (never the wire join),
 // interned derived ID for structural shapes, carrier pin for
 // scalars.
-func (r *Registry) declaredID(h TypeHandle, al *alloc.Allocator) (dialect.ID, bool) {
-	id, _, ok := contract.RunOrdered(declaredCtx{reg: r, al: al, h: h}, declaredRules)
+func (r *Registry) declaredID(h TypeHandle) (dialect.ID, bool) {
+	id, _, ok := contract.RunOrdered(declaredCtx{reg: r, h: h}, declaredRules)
 	return id, ok
 }
 
-func declaredOfNamed(h TypeHandle, al *alloc.Allocator) (dialect.ID, bool) {
+func (r *Registry) declaredOfNamed(h TypeHandle) (dialect.ID, bool) {
 	p, ok := h.Payload.(*NamedTypePayload)
-	if !ok || al == nil {
+	if !ok || r.alloc == nil {
 		return 0, false
 	}
 	space, hasSpace := SpaceForKind(p.Target.Kind)
 	if !hasSpace {
 		return 0, false
 	}
-	id, ok := al.IDFor(space, p.Target.String())
+	id, ok := r.alloc.IDFor(space, p.Target.String())
 	return id, ok && id != 0
 }
 
@@ -234,7 +232,6 @@ func declaredOfNamed(h TypeHandle, al *alloc.Allocator) (dialect.ID, bool) {
 // projections (rows may fall back to them in order).
 type returnCtx struct {
 	reg *Registry
-	al  *alloc.Allocator
 	h   TypeHandle
 	set TypeIDSet
 }
@@ -283,7 +280,7 @@ var returnRules = []contract.Row[returnCtx, dialect.ID]{
 		if !ok || p.Family != dialect.FamilyEntity || !x.reg.hasEditor {
 			return 0, false
 		}
-		return x.reg.entityReturnID(p, x.al)
+		return x.reg.entityReturnID(p)
 	}},
 	{Rule: contract.Rule{ID: "return-storage-fallback", Why: "unmatched results follow the storage projection", Source: "V1 returnTypeID storage fallthrough"}, Try: func(x returnCtx) (dialect.ID, bool) {
 		if !x.set.HasStorage {
@@ -297,8 +294,8 @@ var returnRules = []contract.Row[returnCtx, dialect.ID]{
 // storage projection: Property results carry the Property ID,
 // project enum results their declared ID, stock enum results
 // their wire ID, inline func results their derived ID.
-func (r *Registry) returnID(h TypeHandle, al *alloc.Allocator, set TypeIDSet) (dialect.ID, bool) {
-	id, _, ok := contract.RunOrdered(returnCtx{reg: r, al: al, h: h, set: set}, returnRules)
+func (r *Registry) returnID(h TypeHandle, set TypeIDSet) (dialect.ID, bool) {
+	id, _, ok := contract.RunOrdered(returnCtx{reg: r, h: h, set: set}, returnRules)
 	return id, ok
 }
 
@@ -315,9 +312,9 @@ func (x storageCtx) entityStorageID(p *GenericTypePayload) (dialect.ID, bool) {
 		return 0, false
 	}
 	if np.Target.Kind == KindGraph {
-		return x.reg.DerivedTypeID(x.h, x.al)
+		return x.reg.DerivedTypeID(x.h)
 	}
-	if id, ok := declaredOfNamed(arg, x.al); ok {
+	if id, ok := x.reg.declaredOfNamed(arg); ok {
 		return id, true
 	}
 	if id, ok := x.reg.WireID(np.Target); ok {
@@ -335,15 +332,15 @@ func (x storageCtx) entityStorageID(p *GenericTypePayload) (dialect.ID, bool) {
 // module#name; other builtin/editor components key by their
 // joined wire ID. Bare entity and non-component arguments
 // fall through to storage like V1.
-func (r *Registry) entityReturnID(p *GenericTypePayload, al *alloc.Allocator) (dialect.ID, bool) {
-	if al == nil {
+func (r *Registry) entityReturnID(p *GenericTypePayload) (dialect.ID, bool) {
+	if r.alloc == nil {
 		return 0, false
 	}
 	key, ok := r.entityReturnKey(p)
 	if !ok {
 		return 0, false
 	}
-	id := al.InternType(key, alloc.DerivedEntity, nil)
+	id := r.alloc.InternType(key, alloc.DerivedEntity, nil)
 	return id, id != 0
 }
 
@@ -506,7 +503,7 @@ func (r *Registry) PropBinding(owner SymbolID, member string) (dialect.ID, diale
 			if !ok {
 				continue
 			}
-			ownerID, ok := r.symbolNumber(part, r.alloc)
+			ownerID, ok := r.symbolNumber(part)
 			if !ok {
 				continue
 			}
@@ -518,14 +515,14 @@ func (r *Registry) PropBinding(owner SymbolID, member string) (dialect.ID, diale
 
 // symbolNumber resolves one symbol to its numeric ID:
 // allocated space first, joined wire ID for stock parts.
-func (r *Registry) symbolNumber(sym SymbolID, al *alloc.Allocator) (dialect.ID, bool) {
-	if al != nil {
+func (r *Registry) symbolNumber(sym SymbolID) (dialect.ID, bool) {
+	if r.alloc != nil {
 		space, hasSpace := SpaceForKind(sym.Kind)
 		if !hasSpace && sym.Kind == KindField {
 			space, hasSpace = alloc.SpaceProp, true
 		}
 		if hasSpace {
-			if id, ok := al.IDFor(space, sym.String()); ok {
+			if id, ok := r.alloc.IDFor(space, sym.String()); ok {
 				return id, true
 			}
 		}

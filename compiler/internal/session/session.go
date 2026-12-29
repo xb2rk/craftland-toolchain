@@ -123,7 +123,7 @@ func Compile(req Request) Result {
 	if bag.HasErrors() {
 		return abort(bag, "check")
 	}
-	reg.InternDerivedTypes(&res, al)
+	reg.InternDerivedTypes(&res)
 	al.FreezeTypes()
 	irFiles, lowerBag := lower.LowerProject(project, &res, reg, al)
 	mergeBag(bag, lowerBag)

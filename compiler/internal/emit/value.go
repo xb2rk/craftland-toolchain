@@ -203,7 +203,9 @@ func (b *builder) entityCaller(e *ir.Expr) *wire.Msg {
 		// type; the return ID comes from the Registry
 		// oracle instead (Phase 8 C3).
 		if pl, ok := e.Ref.Payload.(*sema.EntityRefPayload); ok && b.deps.Reg != nil {
-			retID, haveRet = b.deps.Reg.ReceiverReturnIDValue(pl.Global)
+			if id, ok := b.deps.Reg.ReceiverReturnID(pl.Global); ok {
+				retID, haveRet = id.Uint64(), true
+			}
 		}
 	}
 	if haveRet && retID != 0 {

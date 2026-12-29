@@ -66,8 +66,9 @@ func runPipeline(t *testing.T, mutate func(*sema.CheckResult)) *pipeline {
 		mutate(&res)
 	}
 	al := alloc.New(dialect.IDFloor, nil)
+	reg.AttachAllocator(al)
 	reg.AllocateNamedSymbols(al)
-	reg.InternDerivedTypes(&res, al)
+	reg.InternDerivedTypes(&res)
 	al.FreezeTypes()
 	irFiles, bag := lower.LowerProject(project, &res, reg, al)
 	return &pipeline{files: project, reg: reg, res: res, al: al, ir: irFiles, bag: bag}
@@ -482,8 +483,9 @@ func TestLowerSwitchShape(t *testing.T) {
 	reg := sema.Build(project, nil, nil, nil)
 	res := sema.CheckProgram(reg, project, sema.PlatformGate{})
 	al := alloc.New(dialect.IDFloor, nil)
+	reg.AttachAllocator(al)
 	reg.AllocateNamedSymbols(al)
-	reg.InternDerivedTypes(&res, al)
+	reg.InternDerivedTypes(&res)
 	al.FreezeTypes()
 	irFiles, _ := lower.LowerProject(project, &res, reg, al)
 	if len(irFiles) != 1 || irFiles[0].Graph == nil || len(irFiles[0].Graph.Funcs) != 1 {

@@ -39,7 +39,7 @@ func unknownTypeRef() ir.TypeRef {
 // resolver. Lower runs after the allocator freeze, so this is
 // the one place resolution happens; emit/assembly only read.
 func (l *lowerer) stampIDs(out ir.TypeRef, h sema.TypeHandle) ir.TypeRef {
-	set := l.reg.TypeIDs(h, l.al)
+	set := l.reg.TypeIDs(h)
 	out.IDs = ir.TypeIDs{
 		Storage: set.Storage, HasStorage: set.HasStorage,
 		Declared: set.Declared, HasDeclared: set.HasDeclared,
@@ -106,7 +106,7 @@ func (l *lowerer) convertType(h sema.TypeHandle, span contract.Span) ir.TypeRef 
 			ft.Sig.Result = &rt
 		}
 		out.Payload = &ir.FuncPayload{Func: ft}
-		if _, ok := l.reg.DerivedTypeID(h, l.al); !ok {
+		if _, ok := l.reg.DerivedTypeID(h); !ok {
 			l.diag(RuleLowerTypeIDMissing, span, "func type has no derived ID")
 		}
 		return l.stampIDs(out, h)
@@ -125,7 +125,7 @@ func (l *lowerer) convertGeneric(h sema.TypeHandle, span contract.Span, fam ir.G
 	// Bare entity resolves through DerivedTypeID to the
 	// dialect pin (240); every other generic shape must have
 	// been interned before the freeze.
-	if _, ok := l.reg.DerivedTypeID(h, l.al); !ok {
+	if _, ok := l.reg.DerivedTypeID(h); !ok {
 		l.diag(RuleLowerTypeIDMissing, span, "generic type has no derived ID")
 	}
 	return l.stampIDs(out, h)
@@ -138,7 +138,7 @@ func (l *lowerer) convertGeneric(h sema.TypeHandle, span contract.Span, fam ir.G
 // and stay symbol-less without a diagnostic.
 func (l *lowerer) numericID(h sema.TypeHandle, target sema.SymbolID) (dialect.ID, bool, bool) {
 	if target.Kind == sema.KindFuncPoint {
-		id, ok := l.reg.DerivedTypeID(h, l.al)
+		id, ok := l.reg.DerivedTypeID(h)
 		return id, ok, !ok
 	}
 	space, hasSpace := sema.SpaceForKind(target.Kind)

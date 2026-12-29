@@ -16,7 +16,7 @@ func SpaceForKind(k Kind) (alloc.Space, bool) {
 }
 
 // InternDerivedTypes pre-interns every structural type shape
-// reachable from a CheckResult into al, in deterministic
+// reachable from a CheckResult into the attached allocator, in deterministic
 // traversal order (span order). Session calls it after
 // AllocateNamedSymbols and before FreezeTypes: afterwards the
 // TypeIDs projections (declared/storage/return) for these
@@ -29,16 +29,16 @@ func SpaceForKind(k Kind) (alloc.Space, bool) {
 // (A-UIW root cause, D2). Scalar and named handles intern
 // nothing (pins/allocated IDs already exist); recursion covers
 // nested shapes (func params, collection elements).
-func (r *Registry) InternDerivedTypes(res *CheckResult, al *alloc.Allocator) {
-	if res == nil || al == nil {
+func (r *Registry) InternDerivedTypes(res *CheckResult) {
+	if res == nil || r.alloc == nil {
 		return
 	}
 	// Receiver singleton return IDs pre-intern here, in the
 	// symbol phase, so lower's post-freeze lookups hit (the
 	// bare-entity handles themselves never intern). No editor
 	// snapshot: ReceiverReturnID is a no-op (Phase 8 C3).
-	r.ReceiverReturnID(false, al)
-	r.ReceiverReturnID(true, al)
+	r.ReceiverReturnID(false)
+	r.ReceiverReturnID(true)
 	seen := map[TypeHandle]bool{}
 	var visit func(h TypeHandle)
 	visit = func(h TypeHandle) {
@@ -46,7 +46,7 @@ func (r *Registry) InternDerivedTypes(res *CheckResult, al *alloc.Allocator) {
 			return
 		}
 		seen[h] = true
-		r.TypeIDs(h, al)
+		r.TypeIDs(h)
 		switch p := h.Payload.(type) {
 		case *ListTypePayload:
 			visit(p.Elem)

@@ -130,10 +130,10 @@ func TestEntityReturnPreInternedByInternWalk(t *testing.T) {
 	res := &sema.CheckResult{ByNode: map[ast.Node]sema.Resolved{
 		node: {Type: h, HasType: true},
 	}}
-	reg.InternDerivedTypes(res, al)
+	reg.InternDerivedTypes(res)
 	al.FreezeTypes()
 
-	set := reg.TypeIDs(h, al)
+	set := reg.TypeIDs(h)
 	if !set.HasReturn || set.Return == 0 || set.Return == set.Storage {
 		t.Errorf("entity<Gadget> Return = %d (storage %d), want interned derived return ID", set.Return, set.Storage)
 	}

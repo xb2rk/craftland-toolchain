@@ -206,7 +206,7 @@ func (l *lowerer) finishExpr(out *ir.Expr, e ast.Expr, rv sema.Resolved, hasEntr
 			// kinds remain the bare entity generic.
 			if out.Kind == ir.ExprEntityRef && rv.Ref.Validate() {
 				if pl, ok := rv.Ref.Payload.(*sema.EntityRefPayload); ok {
-					if id, ok := l.reg.ReceiverReturnID(pl.Global, l.al); ok {
+					if id, ok := l.reg.ReceiverReturnID(pl.Global); ok {
 						out.Type.IDs.Return = id
 						out.Type.IDs.HasReturn = true
 					}

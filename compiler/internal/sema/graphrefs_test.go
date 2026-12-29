@@ -380,6 +380,7 @@ func TestDerivedEntityGraphArg(t *testing.T) {
 	reg, from := graphRefsRegistry(t, nil)
 	reg.AllocateNamedSymbols(alloc.New(dialect.IDFloor, nil)) // placeholder no-op guard
 	al := alloc.New(dialect.IDFloor, nil)
+	reg.AttachAllocator(al)
 	reg.AllocateNamedSymbols(al)
 	ents := reg.Entries(sema.KindGraph, "LibI")
 	if len(ents) != 1 {
@@ -387,7 +388,7 @@ func TestDerivedEntityGraphArg(t *testing.T) {
 	}
 	graphH := sema.NamedType(ents[0].Symbol.ID)
 	entH := sema.GenericType(dialect.FamilyEntity, []sema.TypeHandle{graphH})
-	id, ok := reg.DerivedTypeID(entH, al)
+	id, ok := reg.DerivedTypeID(entH)
 	if !ok || id == 0 {
 		t.Fatalf("entity<graph> intern = %d/%v", id, ok)
 	}

@@ -63,8 +63,9 @@ func runAssemblyPipeline(t *testing.T) asmPipeline {
 		t.Fatalf("checker diags: %v", res.Diags.Items())
 	}
 	al := alloc.New(dialect.IDFloor, nil)
+	reg.AttachAllocator(al)
 	reg.AllocateNamedSymbols(al)
-	reg.InternDerivedTypes(&res, al)
+	reg.InternDerivedTypes(&res)
 	al.FreezeTypes()
 	irFiles, bag := lower.LowerProject(project, &res, reg, al)
 	if bag.HasErrors() {

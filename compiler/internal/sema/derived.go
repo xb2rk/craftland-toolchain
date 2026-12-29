@@ -158,8 +158,8 @@ func namedKindSpelling(k Kind) string {
 // way). It fails closed (0,false) when a part has no ID yet,
 // and after alloc.FreezeTypes for shapes not interned before
 // the freeze (recorded in alloc.MissingTypes).
-func (r *Registry) DerivedTypeID(h TypeHandle, al *alloc.Allocator) (dialect.ID, bool) {
-	if !h.Valid() || al == nil {
+func (r *Registry) DerivedTypeID(h TypeHandle) (dialect.ID, bool) {
+	if !h.Valid() || r.alloc == nil {
 		return 0, false
 	}
 	switch p := h.Payload.(type) {
@@ -172,10 +172,10 @@ func (r *Registry) DerivedTypeID(h TypeHandle, al *alloc.Allocator) (dialect.ID,
 	case *NamedTypePayload:
 		if p.Target.Kind == KindFuncPoint {
 			key, _ := r.FuncClassKey(h)
-			id := al.InternType(key, alloc.DerivedFunc, nil)
+			id := r.alloc.InternType(key, alloc.DerivedFunc, nil)
 			return id, id != 0
 		}
-		if id, ok := al.TypeID(p.Target.String()); ok && id != 0 {
+		if id, ok := r.alloc.TypeID(p.Target.String()); ok && id != 0 {
 			return id, true
 		}
 		// Builtin/editor parts carry stock wire IDs from the
@@ -191,31 +191,31 @@ func (r *Registry) DerivedTypeID(h TypeHandle, al *alloc.Allocator) (dialect.ID,
 		if isObjectScalar(p.Elem) {
 			return dialect.ID(dialect.AssemblyFamilyList), true
 		}
-		elemID, ok := r.DerivedTypeID(p.Elem, al)
+		elemID, ok := r.DerivedTypeID(p.Elem)
 		if !ok {
 			return 0, false
 		}
 		key, _ := r.DerivedKey(h)
-		id := al.InternType(key, alloc.DerivedList, []dialect.ID{elemID})
+		id := r.alloc.InternType(key, alloc.DerivedList, []dialect.ID{elemID})
 		return id, id != 0
 	case *MapTypePayload:
 		if isObjectScalar(p.Key) && isObjectScalar(p.Elem) {
 			return dialect.ID(dialect.AssemblyFamilyMap), true
 		}
-		keyID, ok := r.DerivedTypeID(p.Key, al)
+		keyID, ok := r.DerivedTypeID(p.Key)
 		if !ok {
 			return 0, false
 		}
-		elemID, ok := r.DerivedTypeID(p.Elem, al)
+		elemID, ok := r.DerivedTypeID(p.Elem)
 		if !ok {
 			return 0, false
 		}
 		key, _ := r.DerivedKey(h)
-		id := al.InternType(key, alloc.DerivedMap, []dialect.ID{keyID, elemID})
+		id := r.alloc.InternType(key, alloc.DerivedMap, []dialect.ID{keyID, elemID})
 		return id, id != 0
 	case *FuncTypePayload:
 		key, _ := r.FuncClassKey(h)
-		id := al.InternType(key, alloc.DerivedFunc, nil)
+		id := r.alloc.InternType(key, alloc.DerivedFunc, nil)
 		return id, id != 0
 	case *GenericTypePayload:
 		if p.Family != dialect.FamilyEntity {
@@ -234,11 +234,11 @@ func (r *Registry) DerivedTypeID(h TypeHandle, al *alloc.Allocator) (dialect.ID,
 			return 0, false
 		}
 		if arg, ok := p.Args[0].Payload.(*NamedTypePayload); ok && arg.Target.Kind == KindGraph {
-			id := al.InternType(entityDerivedKey(arg.Target.Module, arg.Target.Name), alloc.DerivedEntity, nil)
+			id := r.alloc.InternType(entityDerivedKey(arg.Target.Module, arg.Target.Name), alloc.DerivedEntity, nil)
 			return id, id != 0
 		}
 		// V1 falls back to the inner type's own ID.
-		return r.DerivedTypeID(p.Args[0], al)
+		return r.DerivedTypeID(p.Args[0])
 	}
 	return 0, false
 }
@@ -275,22 +275,10 @@ func receiverReturnKey(global bool) string {
 // both receivers stays the bare entity generic; only the
 // caller ReturnType projection differs. No editor snapshot
 // (or no allocator) means no stamp.
-func (r *Registry) ReceiverReturnID(global bool, al *alloc.Allocator) (dialect.ID, bool) {
-	if !r.hasEditor || al == nil {
+func (r *Registry) ReceiverReturnID(global bool) (dialect.ID, bool) {
+	if !r.hasEditor || r.alloc == nil {
 		return 0, false
 	}
-	id := al.InternType(receiverReturnKey(global), alloc.DerivedEntity, nil)
+	id := r.alloc.InternType(receiverReturnKey(global), alloc.DerivedEntity, nil)
 	return id, id != 0
-}
-
-// ReceiverReturnIDValue is the allocator-bound form for emit
-// oracle consumers (the Registry retains the allocator since
-// Phase 8R Inc9b); lower stamps via ReceiverReturnID with its
-// own allocator handle.
-func (r *Registry) ReceiverReturnIDValue(global bool) (uint64, bool) {
-	id, ok := r.ReceiverReturnID(global, r.alloc)
-	if !ok {
-		return 0, false
-	}
-	return id.Uint64(), true
 }

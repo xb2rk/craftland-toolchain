@@ -274,7 +274,7 @@ func TestCorpusLowerSmokeDeterministic(t *testing.T) {
 		reg.AttachAllocator(al)
 		reg.AllocateNamedSymbols(al)
 		res := sema.CheckProgram(reg, files, sema.PlatformGate{})
-		reg.InternDerivedTypes(&res, al)
+		reg.InternDerivedTypes(&res)
 		al.FreezeTypes()
 		irFiles, bag := lower.LowerProject(files, &res, reg, al)
 		var sb strings.Builder

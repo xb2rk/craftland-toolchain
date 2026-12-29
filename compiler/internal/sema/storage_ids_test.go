@@ -27,6 +27,7 @@ func TestTypeIDsStorageProjections(t *testing.T) {
 	reg, from := derivedFixture(t)
 	byName := func(n string) sema.TypeHandle { return resolveOK(t, reg, from, namedType(n)) }
 	al := alloc.New(dialect.IDFloor, nil)
+	reg.AttachAllocator(al)
 	reg.AllocateNamedSymbols(al)
 	reg.AttachMirror(&toolchain.Mirror{
 		TypesByName: map[string]dialect.ID{
@@ -56,7 +57,7 @@ func TestTypeIDsStorageProjections(t *testing.T) {
 	}
 
 	// Scalar: pin everywhere.
-	set := reg.TypeIDs(sema.ScalarType(dialect.BuiltinInt), al)
+	set := reg.TypeIDs(sema.ScalarType(dialect.BuiltinInt))
 	if set.Storage != pinOf(t, dialect.BuiltinInt) || set.Declared != set.Storage || set.Return != set.Storage ||
 		!set.HasStorage || !set.HasDeclared || !set.HasReturn {
 		t.Errorf("int TypeIDs = %+v, want all pin %d", set, pinOf(t, dialect.BuiltinInt))
@@ -65,7 +66,7 @@ func TestTypeIDsStorageProjections(t *testing.T) {
 	// Project named type: allocated ID everywhere.
 	animal := byName("Animal")
 	wantAnimal := allocated(alloc.SpaceType, targetOf(animal))
-	set = reg.TypeIDs(animal, al)
+	set = reg.TypeIDs(animal)
 	if set.Storage != wantAnimal || set.Declared != wantAnimal || set.Return != wantAnimal {
 		t.Errorf("Animal TypeIDs = %+v, want allocated %d everywhere", set, wantAnimal)
 	}
@@ -74,14 +75,14 @@ func TestTypeIDsStorageProjections(t *testing.T) {
 	// pin, declared/return are the allocated enum ID.
 	mood := byName("Mood")
 	wantMood := allocated(alloc.SpaceType, targetOf(mood))
-	set = reg.TypeIDs(mood, al)
+	set = reg.TypeIDs(mood)
 	if set.Storage != pinOf(t, dialect.BuiltinString) || set.Declared != wantMood || set.Return != wantMood {
 		t.Errorf("Mood TypeIDs = %+v, want storage string pin, declared/return %d", set, wantMood)
 	}
 
 	// Stock enum (element int): storage is the int pin even
 	// though a wire ID was joined; return takes the wire ID.
-	set = reg.TypeIDs(byName("BuiltinEnum"), al)
+	set = reg.TypeIDs(byName("BuiltinEnum"))
 	if set.Storage != pinOf(t, dialect.BuiltinInt) || set.Return != 888 {
 		t.Errorf("BuiltinEnum TypeIDs = %+v, want storage int pin, return 888", set)
 	}
@@ -91,7 +92,7 @@ func TestTypeIDsStorageProjections(t *testing.T) {
 
 	// Stock define over object: wire join beats the scalar
 	// carrier fallback (mirror branch precedes it, as in emit).
-	set = reg.TypeIDs(byName("BuiltinBase"), al)
+	set = reg.TypeIDs(byName("BuiltinBase"))
 	if set.Storage != 777 || set.Return != 777 {
 		t.Errorf("BuiltinBase TypeIDs = %+v, want wire 777 storage/return", set)
 	}
@@ -100,15 +101,15 @@ func TestTypeIDsStorageProjections(t *testing.T) {
 	// is the allocated tuple ID.
 	pair := byName("Pair")
 	wantPair := allocated(alloc.SpaceType, targetOf(pair))
-	set = reg.TypeIDs(pair, al)
+	set = reg.TypeIDs(pair)
 	if set.Storage != 4242 || set.Declared != wantPair {
 		t.Errorf("Pair TypeIDs = %+v, want erased 4242 storage, declared %d", set, wantPair)
 	}
 
 	// List<int>: storage erased; declared is the interned
 	// derived ID; return follows storage.
-	set = reg.TypeIDs(sema.ListType(sema.ScalarType(dialect.BuiltinInt)), al)
-	derivedID, ok := reg.DerivedTypeID(sema.ListType(sema.ScalarType(dialect.BuiltinInt)), al)
+	set = reg.TypeIDs(sema.ListType(sema.ScalarType(dialect.BuiltinInt)))
+	derivedID, ok := reg.DerivedTypeID(sema.ListType(sema.ScalarType(dialect.BuiltinInt)))
 	if !ok {
 		t.Fatal("List<int> has no derived ID")
 	}
@@ -118,13 +119,13 @@ func TestTypeIDsStorageProjections(t *testing.T) {
 
 	// Property: storage is the int64 pin, return is the joined
 	// Property wire ID.
-	set = reg.TypeIDs(sema.ScalarType(dialect.BuiltinProperty), al)
+	set = reg.TypeIDs(sema.ScalarType(dialect.BuiltinProperty))
 	if set.Storage != pinOf(t, dialect.BuiltinInt64) || set.Return != 31337 {
 		t.Errorf("Property TypeIDs = %+v, want storage int64 pin, return 31337", set)
 	}
 
 	// Bare entity: pin everywhere.
-	set = reg.TypeIDs(sema.GenericType(dialect.FamilyEntity, nil), al)
+	set = reg.TypeIDs(sema.GenericType(dialect.FamilyEntity, nil))
 	if set.Storage != pinOf(t, dialect.BuiltinEntity) || set.Declared != set.Storage || set.Return != set.Storage {
 		t.Errorf("entity TypeIDs = %+v, want pin %d everywhere", set, pinOf(t, dialect.BuiltinEntity))
 	}
@@ -132,13 +133,13 @@ func TestTypeIDsStorageProjections(t *testing.T) {
 	// entity<View>: storage resolves to the component's own ID.
 	view := byName("View")
 	wantView := allocated(alloc.SpaceType, targetOf(view))
-	set = reg.TypeIDs(sema.GenericType(dialect.FamilyEntity, []sema.TypeHandle{view}), al)
+	set = reg.TypeIDs(sema.GenericType(dialect.FamilyEntity, []sema.TypeHandle{view}))
 	if set.Storage != wantView {
 		t.Errorf("entity<View> storage = %d, want component %d", set.Storage, wantView)
 	}
 
 	// Invalid handle: RetSub sentinel, fail-closed.
-	set = reg.TypeIDs(sema.TypeHandle{}, al)
+	set = reg.TypeIDs(sema.TypeHandle{})
 	if set.Storage != dialect.RetSub || !set.HasStorage || set.Return != dialect.RetSub || !set.HasReturn {
 		t.Errorf("invalid TypeIDs = %+v, want RetSub storage/return", set)
 	}
@@ -160,16 +161,16 @@ func TestTypeIDsEntityReturn(t *testing.T) {
 	al := alloc.New(dialect.IDFloor, nil)
 	regEd.AttachAllocator(al)
 	regEd.AllocateNamedSymbols(al)
-	regEd.InternDerivedTypes(&sema.CheckResult{}, al)
-	wantThis, ok := regEd.ReceiverReturnID(false, al)
+	regEd.InternDerivedTypes(&sema.CheckResult{})
+	wantThis, ok := regEd.ReceiverReturnID(false)
 	if !ok || wantThis == 0 {
 		t.Fatalf("receiver thisEntity unavailable: %d,%v", wantThis, ok)
 	}
-	set := regEd.TypeIDs(entityOf(targetHandle(t, regEd, "Entity", sema.OriginBuiltin)), al)
+	set := regEd.TypeIDs(entityOf(targetHandle(t, regEd, "Entity", sema.OriginBuiltin)))
 	if set.Return != wantThis {
 		t.Errorf("entity<Entity> Return = %d, want receiver %d", set.Return, wantThis)
 	}
-	set = regEd.TypeIDs(entityOf(targetHandle(t, regEd, "Widget", sema.OriginProject)), al)
+	set = regEd.TypeIDs(entityOf(targetHandle(t, regEd, "Widget", sema.OriginProject)))
 	wantDerived := al.InternType("runtime:entity:project/A.fcc#Widget", alloc.DerivedEntity, nil)
 	if set.Return != wantDerived {
 		t.Errorf("entity<Widget> Return = %d, want derived %d", set.Return, wantDerived)
@@ -184,7 +185,7 @@ func TestTypeIDsEntityReturn(t *testing.T) {
 	alNo := alloc.New(dialect.IDFloor, nil)
 	regNo.AttachAllocator(alNo)
 	regNo.AllocateNamedSymbols(alNo)
-	set = regNo.TypeIDs(entityOf(targetHandle(t, regNo, "Widget", sema.OriginProject)), alNo)
+	set = regNo.TypeIDs(entityOf(targetHandle(t, regNo, "Widget", sema.OriginProject)))
 	if set.Return == wantDerived || !set.HasReturn || set.Return != set.Storage {
 		t.Errorf("no-editor entity<Widget> Return = %d, want storage fallback %d", set.Return, set.Storage)
 	}
