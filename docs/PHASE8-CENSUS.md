@@ -845,3 +845,31 @@ stock outputs (full test xanh): graphs pvz 306→235, fishit
 hầu hết đóng; phần còn lại là diff ngữ nghĩa thật (ReturnType ở
 caller thường, zero shape, cột sót) — đào tiếp theo mẫu bằng dump
 có cấu trúc.
+
+**C5 (entity return projection + derived witness):** dump quét
+toàn cục lethalrun+PVZ phân loại ReturnType mismatch theo
+presence/tên bind hai phía cho thấy hai lớp: kết quả
+`entity<Entity>`/`entity<Global>` mang receiver ID (stock intern
+một ID mỗi kind cho mọi caller trả entity gốc, không chỉ chính
+biểu thức receiver) trong khi candidate ghi storage projection
+của component; và `entity<ProjectComp>` mang derived ID vô danh
+phía stock trong khi candidate ghi wire ID của component (số 14
+bind tên "Player"). Cơ chế V1 (`entityReturnBinding`: Entity→
+runtime:thisEntity, Global→runtime:globalEntity, project
+component→runtime:entity:file#name, builtin/editor khác→
+runtime:entity:wireID, chỉ khi có editor) đã pin bằng source thật
+(`BossOf(... ) entity<Entity>`, builtin `GetChildByName ...
+entity<Entity>`, `GetLocalPlayer() entity<Player>`). Sửa: sema
+`returnID` thêm nhánh entity (gate hasEditor) gọi
+`entityReturnID` dùng chung key với `ReceiverReturnID`;
+`InternDerivedTypes` đã pre-intern receiver keys từ C3. Parity:
+receiver witness gom theo TÊN caller (bắt cả caller thường dùng
+lại receiver ID) + `bindDerivedReturnIDs` đặt tên ordinal
+`struct:derived:<n>` theo thứ tự gặp đầu tiên cho ReturnType ID
+vô danh còn lại — có ghi giới hạn positional trong comment (hai
+shape hoán đổi vị trí thì ordinal không phân biệt được; identity
+của shape pin ở tầng sema bởi `TestTypeIDsEntityReturn`).
+Đo lại đủ 6 project trên cùng stock outputs (full test/vet/gofmt
+sạch): graphs pvz 235→231, fishit 431→426, digapet 255→181 (so
+C0), lethalrun 71→64, plantsvspet 117→110 (so C0), stealapet
+292→264 (so C0).

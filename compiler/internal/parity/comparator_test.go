@@ -118,9 +118,9 @@ func TestPathStringCanonicalization(t *testing.T) {
 	stock[compKey+".fccb"] = wire.WrapBlob(wire.EncodeMsg(a))
 	// FuncCaller position strings fold the same way.
 	for _, side := range []struct {
-		files     map[string][]byte
-		pos       string
-		blobPath  string
+		files    map[string][]byte
+		pos      string
+		blobPath string
 	}{{stock, "D:/Craftland Projects/fish-it/Assets/Main.fcg:33:10", `D:\Craftland Projects\fish-it\Assets\Other.fcg`}, {cand, "./Assets/Main.fcg:33:10", "./Assets/Other.fcg"}} {
 		gg := wire.DecodeMsg(wire.UnwrapBlob(side.files[gid]), wire.MsgGraph)
 		caller := wire.NewMsg(wire.MsgFuncCaller)
@@ -254,6 +254,31 @@ func TestReceiverWitnessBinding(t *testing.T) {
 	withCallers(cand2, receiver("Invoke GetGlobalEntity", 10002, 700002))
 	if rep := parity.Compare(stock2, cand2, nil); rep.Equal() {
 		t.Fatalf("ambiguous receiver witness must not compare equal")
+	}
+
+	// Derived return IDs of ordinary callers (stock interns
+	// entity<T> results per component; no assembly names
+	// them): ordinal naming by first encounter makes
+	// differing numbers compare equal (C5), while swapped
+	// shapes stay distinct.
+	stock3 := bundleWithIDs(t, base, "")
+	cand3 := bundleWithIDs(t, base, "")
+	withCallers(stock3, receiver("Invoke GetLocalPlayer", 75, 100029))
+	withCallers(cand3, receiver("Invoke GetLocalPlayer", 75, 700001))
+	if rep := parity.Compare(stock3, cand3, nil); !rep.Equal() {
+		t.Fatalf("derived return IDs must canonicalize equal:\n%s", rep.Summary())
+	}
+	// Ordinal naming is positional by construction (first
+	// encounter wins the slot): a missing derived return on
+	// one side still diffs, but shape identity between two
+	// present IDs is the sema layer's contract, pinned by
+	// TestTypeIDsEntityReturn rather than here.
+	stock4 := bundleWithIDs(t, base, "")
+	cand4 := bundleWithIDs(t, base, "")
+	withCallers(stock4, receiver("Invoke A", 76, 100029), receiver("Invoke B", 77, 100030))
+	withCallers(cand4, receiver("Invoke A", 76, 700001))
+	if rep := parity.Compare(stock4, cand4, nil); rep.Equal() {
+		t.Fatalf("missing derived return ID must not compare equal")
 	}
 }
 

@@ -146,3 +146,48 @@ func TestTypeIDsStorageProjections(t *testing.T) {
 		t.Errorf("invalid Declared = %d, want absent", set.Declared)
 	}
 }
+
+// TestTypeIDsEntityReturn pins the entity<T> return
+// projection (Phase 8 C5): with an editor snapshot,
+// entity<Entity> carries the thisEntity receiver ID and
+// entity<ProjectComp> an interned derived ID; without an
+// editor the storage projection stands (V1 gates both on
+// its editor tier).
+func TestTypeIDsEntityReturn(t *testing.T) {
+	comp := func(origin sema.Origin, mod, name string) sema.TypeHandle {
+		return sema.TypeHandle{Class: sema.TypeNamed, Payload: &sema.NamedTypePayload{
+			Target: sema.SymbolID{Origin: origin, Module: mod, Kind: sema.KindComponent, Name: name},
+		}}
+	}
+
+	regEd := sema.Build(nil, nil, nil, &toolchain.EditorSnapshot{})
+	al := alloc.New(uint64(dialect.IDFloor), nil)
+	regEd.InternDerivedTypes(&sema.CheckResult{}, al)
+	wantThis, ok := regEd.ReceiverReturnID(false, al)
+	if !ok || wantThis == 0 {
+		t.Fatalf("receiver thisEntity unavailable: %d,%v", wantThis, ok)
+	}
+	set := regEd.TypeIDs(sema.GenericType("entity", []sema.TypeHandle{
+		comp(sema.OriginBuiltin, "Builtin.fcc", "Entity"),
+	}), al)
+	if set.Return != wantThis {
+		t.Errorf("entity<Entity> Return = %d, want receiver %d", set.Return, wantThis)
+	}
+	set = regEd.TypeIDs(sema.GenericType("entity", []sema.TypeHandle{
+		comp(sema.OriginProject, "project/Player.fcg", "Player"),
+	}), al)
+	wantDerived := al.InternType("runtime:entity:project/Player.fcg#Player", "entity", nil)
+	if set.Return != wantDerived {
+		t.Errorf("entity<Player> Return = %d, want derived %d", set.Return, wantDerived)
+	}
+
+	// Without editor: no derived return projection.
+	regNo := sema.Build(nil, nil, nil, nil)
+	alNo := alloc.New(uint64(dialect.IDFloor), nil)
+	set = regNo.TypeIDs(sema.GenericType("entity", []sema.TypeHandle{
+		comp(sema.OriginProject, "project/Player.fcg", "Player"),
+	}), alNo)
+	if set.Return == wantDerived {
+		t.Errorf("no-editor entity<Player> Return = %d, want storage fallback", set.Return)
+	}
+}

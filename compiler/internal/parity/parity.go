@@ -132,6 +132,7 @@ func BindingsOf(files map[string][]byte, ed *toolchain.EditorSnapshot) Bindings 
 		}
 	}
 	bindReceiverWitness(files, b)
+	bindDerivedReturnIDs(files, b)
 	return b
 }
 
@@ -140,39 +141,34 @@ func BindingsOf(files map[string][]byte, ed *toolchain.EditorSnapshot) Bindings 
 // archived bind/witnessbind.go): stock interns one return ID
 // per receiver kind per generation and declares it in no
 // assembly, so assembly-derived bindings can never name it.
-// A kind binds only when every witness caller in the bundle
-// agrees on a single ID above the ID floor; disagreement (or
-// a sentinel) stays unbound and diffs loudly.
+// Witnesses are the callers NAMED Invoke ThisEntity / Invoke
+// GetGlobalEntity (any opcode: entity-typed ordinary callers
+// reuse the same receiver IDs, Phase 8 C5). A kind binds only
+// when every witness caller agrees on a single ID above the
+// ID floor; disagreement (or a sentinel) stays unbound and
+// diffs loudly.
 func bindReceiverWitness(files map[string][]byte, b Bindings) {
 	man := loadManifest(files)
 	if man == nil {
 		return
 	}
-	thisCode, thisOK := dialect.OpThisEntity.Code()
-	globCode, globOK := dialect.OpGlobalEntity.Code()
-	if !thisOK || !globOK {
-		return
-	}
 	floor := dialect.IDFloor.Uint64()
-	seen := map[uint64]uint64{} // receiver opcode -> sole return ID
-	bad := map[uint64]bool{}
+	seen := map[string]uint64{} // receiver caller name -> sole return ID
+	bad := map[string]bool{}
 	var walk func(m *wire.Msg)
 	walk = func(m *wire.Msg) {
 		if m == nil {
 			return
 		}
 		if m.Kind == wire.MsgFuncCaller {
-			if op, ok := m.GetVar(wire.FuncCaller_Type); ok && (op == thisCode || op == globCode) {
-				label := "Invoke ThisEntity"
-				if op == globCode {
-					label = "Invoke GetGlobalEntity"
-				}
-				if m.GetString(wire.FuncCaller_Name) == label && len(m.GetMessages(wire.FuncCaller_Params)) == 0 {
+			name := m.GetString(wire.FuncCaller_Name)
+			if name == "Invoke ThisEntity" || name == "Invoke GetGlobalEntity" {
+				if len(m.GetMessages(wire.FuncCaller_Params)) == 0 {
 					if id, ok := m.GetVar(wire.FuncCaller_ReturnType); ok && id > floor && id != dialect.RetVoid.Uint64() && id != dialect.RetSub.Uint64() {
-						if prev, exists := seen[op]; exists && prev != id {
-							bad[op] = true
+						if prev, exists := seen[name]; exists && prev != id {
+							bad[name] = true
 						} else {
-							seen[op] = id
+							seen[name] = id
 						}
 					}
 				}
@@ -197,15 +193,73 @@ func bindReceiverWitness(files map[string][]byte, b Bindings) {
 		}
 		walk(decodeBlob(files[name], wire.MsgGraph))
 	}
-	for op, id := range seen {
-		if bad[op] {
+	for name, id := range seen {
+		if bad[name] {
 			continue
 		}
-		name := "struct:runtime:thisEntity"
-		if op == globCode {
-			name = "struct:runtime:globalEntity"
+		bindName := "struct:runtime:thisEntity"
+		if name == "Invoke GetGlobalEntity" {
+			bindName = "struct:runtime:globalEntity"
 		}
-		b.bind(wire.IDSpaceType, id, name)
+		b.bind(wire.IDSpaceType, id, bindName)
+	}
+}
+
+// bindDerivedReturnIDs names otherwise-unbound derived
+// return IDs by first-encounter order per bundle (Phase 8
+// C5, the comparator half of V1 BindStockReturnTypes):
+// stock and candidate intern the same derived shapes while
+// walking the same generation structure, so ordinal names
+// line up across sides. Only FuncCaller.ReturnType IDs
+// above the ID floor that no assembly/editor/pin/witness
+// named participate; everything else keeps rendering raw.
+// Encounter order is deterministic: graph files by
+// normalized display path, messages in schema order (the
+// same order CanonicalMsg renders). Ordinal naming is
+// positional: it cannot distinguish two shapes swapped
+// between call sites (V1 avoids that by deriving classes
+// from source, which a pure bundle comparator cannot);
+// shape identity is pinned at the sema layer instead.
+func bindDerivedReturnIDs(files map[string][]byte, b Bindings) {
+	man := loadManifest(files)
+	if man == nil {
+		return
+	}
+	type graphEnt struct{ key, blob string }
+	ents := make([]graphEnt, 0, len(man.GraphID2Path))
+	for blob, p := range man.GraphID2Path {
+		ents = append(ents, graphEnt{normalizePath(p), blob})
+	}
+	sort.Slice(ents, func(i, j int) bool {
+		if ents[i].key != ents[j].key {
+			return ents[i].key < ents[j].key
+		}
+		return ents[i].blob < ents[j].blob
+	})
+	next := 0
+	var walk func(m *wire.Msg)
+	walk = func(m *wire.Msg) {
+		if m == nil {
+			return
+		}
+		if m.Kind == wire.MsgFuncCaller {
+			if id, ok := m.GetVar(wire.FuncCaller_ReturnType); ok && id > dialect.IDFloor.Uint64() && id != dialect.RetVoid.Uint64() && id != dialect.RetSub.Uint64() {
+				if _, named := b[wire.IDSpaceType][id]; !named {
+					b.bind(wire.IDSpaceType, id, "struct:derived:"+strconv.Itoa(next))
+					next++
+				}
+			}
+		}
+		for _, spec := range wire.Schemas[m.Kind] {
+			for _, v := range m.Values(spec.Field) {
+				if mv, ok := v.(wire.MessageValue); ok {
+					walk(mv.Msg)
+				}
+			}
+		}
+	}
+	for _, e := range ents {
+		walk(decodeBlob(files[e.blob], wire.MsgGraph))
 	}
 }
 

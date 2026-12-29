@@ -1,6 +1,8 @@
 package sema
 
 import (
+	"strconv"
+
 	"craftland/compiler/internal/alloc"
 	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
@@ -223,6 +225,12 @@ func (r *Registry) returnID(h TypeHandle, al *alloc.Allocator, set TypeIDSet) (d
 		if set.HasDeclared {
 			return set.Declared, true
 		}
+	case *GenericTypePayload:
+		if p.Family == "entity" && r.hasEditor {
+			if id, ok := r.entityReturnID(p, al); ok {
+				return id, true
+			}
+		}
 	}
 	if set.HasStorage {
 		return set.Storage, true
@@ -250,6 +258,41 @@ func (x storageCtx) entityStorageID(p *GenericTypePayload) (dialect.ID, bool) {
 	}
 	if id, ok := x.reg.WireID(np.Target); ok {
 		return id, true
+	}
+	return 0, false
+}
+
+// entityReturnID resolves the ReturnType projection of an
+// entity<T> result (V1 entityReturnBinding + internType in
+// returnTypeID, archived bind/entity_return.go): stock
+// interns a derived entity ID per component instead of
+// reusing the storage projection. Builtin Entity/Global
+// reuse the receiver singletons; project components key by
+// module#name; other builtin/editor components key by their
+// joined wire ID. Bare entity and non-component arguments
+// fall through to storage like V1.
+func (r *Registry) entityReturnID(p *GenericTypePayload, al *alloc.Allocator) (dialect.ID, bool) {
+	if len(p.Args) != 1 || al == nil {
+		return 0, false
+	}
+	np, ok := p.Args[0].Payload.(*NamedTypePayload)
+	if !ok || np.Target.Kind != KindComponent {
+		return 0, false
+	}
+	t := np.Target
+	if t.Origin == OriginProject {
+		id := al.InternType("runtime:entity:"+t.Module+"#"+t.Name, "entity", nil)
+		return id, id != 0
+	}
+	switch t.Name {
+	case "Entity":
+		return r.ReceiverReturnID(false, al)
+	case "Global":
+		return r.ReceiverReturnID(true, al)
+	}
+	if wid, ok := r.WireID(t); ok && wid != 0 {
+		id := al.InternType("runtime:entity:"+strconv.FormatInt(int64(wid), 10), "entity", nil)
+		return id, id != 0
 	}
 	return 0, false
 }
