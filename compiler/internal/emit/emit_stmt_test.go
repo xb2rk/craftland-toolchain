@@ -59,7 +59,7 @@ func retStmt(v *ir.Expr, span contract.Span) *ir.Stmt {
 func TestEmitControlShapes(t *testing.T) {
 	intT := intType()
 	boolT := scalar(dialect.BuiltinBool)
-	deps := emit.Deps{Reg: mirrorReg(stmtMirror())}
+	deps := emit.Deps{IntrinsicAPIs: emit.BuildIntrinsicAPIs(mirrorReg(stmtMirror()).APIID)}
 	trueLit := func(span contract.Span) *ir.Expr {
 		return litExpr(dialect.LitBool, "true", boolT, span)
 	}
@@ -137,7 +137,7 @@ func TestEmitControlShapes(t *testing.T) {
 // TestEmitForShapes pins index/range loops incl. slot tracking.
 func TestEmitForShapes(t *testing.T) {
 	intT := intType()
-	deps := emit.Deps{Reg: mirrorReg(stmtMirror())}
+	deps := emit.Deps{IntrinsicAPIs: emit.BuildIntrinsicAPIs(mirrorReg(stmtMirror()).APIID)}
 	listOfInt := ir.TypeRef{
 		Class:   ir.TypeGeneric,
 		IDs:     ir.TypeIDs{Storage: 4242, HasStorage: true, Return: 4242, HasReturn: true},
@@ -197,7 +197,7 @@ func TestEmitForShapes(t *testing.T) {
 func TestEmitAssignShapes(t *testing.T) {
 	intT := intType()
 	strT := scalar(dialect.BuiltinString)
-	deps := emit.Deps{Reg: mirrorReg(stmtMirror())}
+	deps := emit.Deps{IntrinsicAPIs: emit.BuildIntrinsicAPIs(mirrorReg(stmtMirror()).APIID)}
 	fn := ir.Func{
 		Name: "F", NameSpan: sp(2, 6), Span: sp(2, 1),
 		Params: []ir.Param{
@@ -276,7 +276,7 @@ func TestEmitAssignShapes(t *testing.T) {
 // precedes the plain write, read-compute-write in between.
 func TestEmitIndexCompound(t *testing.T) {
 	intT := intType()
-	deps := emit.Deps{Reg: mirrorReg(stmtMirror())}
+	deps := emit.Deps{IntrinsicAPIs: emit.BuildIntrinsicAPIs(mirrorReg(stmtMirror()).APIID)}
 	listOfInt := ir.TypeRef{
 		Class:   ir.TypeGeneric,
 		IDs:     ir.TypeIDs{Storage: 4242, HasStorage: true, Return: 4242, HasReturn: true},
@@ -344,7 +344,7 @@ func TestEmitOperators(t *testing.T) {
 	intT := intType()
 	boolT := scalar(dialect.BuiltinBool)
 	vec3T := scalar(dialect.BuiltinVector3)
-	deps := emit.Deps{Reg: mirrorReg(stmtMirror())}
+	deps := emit.Deps{IntrinsicAPIs: emit.BuildIntrinsicAPIs(mirrorReg(stmtMirror()).APIID)}
 	bin := func(op ir.BinaryOp, l, r *ir.Expr, result ir.TypeRef, opSpan contract.Span) *ir.Expr {
 		return &ir.Expr{
 			Kind: ir.ExprBinary, Span: opSpan, Type: result, HasType: true,
@@ -470,7 +470,7 @@ func TestEmitOperators(t *testing.T) {
 // TestEmitSwitchDesugar pins if-chain desugaring incl. default.
 func TestEmitSwitchDesugar(t *testing.T) {
 	intT := intType()
-	deps := emit.Deps{Reg: mirrorReg(stmtMirror())}
+	deps := emit.Deps{IntrinsicAPIs: emit.BuildIntrinsicAPIs(mirrorReg(stmtMirror()).APIID)}
 	subject := localIdent("x", 0, intT, sp(3, 9))
 	fn := ir.Func{
 		Name: "F", NameSpan: sp(2, 6), Span: sp(2, 1),

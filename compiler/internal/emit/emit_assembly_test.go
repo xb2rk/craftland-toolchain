@@ -87,7 +87,7 @@ func emitAssemblies(t *testing.T, p asmPipeline) ([]emit.EmittedAssembly, *contr
 	p.reg.AttachMirror(asmMirror())
 	p.reg.AttachAllocator(p.al)
 	deps := emit.Deps{
-		Reg: p.reg, HasEditor: true, TupleAssembly: ed.Contract.TupleAssembly,
+		IntrinsicAPIs: emit.BuildIntrinsicAPIs(p.reg.APIID), HasEditor: true, TupleAssembly: ed.Contract.TupleAssembly,
 		GraphID: assembly.GraphIDFunc(ed), DisplayPath: assembly.DisplayPathFunc(),
 	}
 	return emit.EmitAssemblies(p.files, deps)
@@ -346,7 +346,7 @@ func TestEmitAssemblyPresence(t *testing.T) {
 	edOff := &toolchain.EditorSnapshot{} // Contract zero: TupleAssembly false
 	p.reg.AttachMirror(asmMirror())
 	p.reg.AttachAllocator(p.al)
-	out2, _ := emit.EmitAssemblies(p.files, emit.Deps{Reg: p.reg, GraphID: assembly.GraphIDFunc(edOff), DisplayPath: assembly.DisplayPathFunc()})
+	out2, _ := emit.EmitAssemblies(p.files, emit.Deps{IntrinsicAPIs: emit.BuildIntrinsicAPIs(p.reg.APIID), GraphID: assembly.GraphIDFunc(edOff), DisplayPath: assembly.DisplayPathFunc()})
 	var asm2 *wire.Msg
 	for _, a := range out2 {
 		if strings.HasSuffix(a.Path, "Types.fcc") {

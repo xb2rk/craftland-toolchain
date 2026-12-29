@@ -32,7 +32,7 @@ func TestEmitZeroValues(t *testing.T) {
 		Path: "Assets/Main.fcg", Kind: ir.GraphFileKind,
 		Graph: &ir.Graph{Name: "Main", Module: "Assets/Main.fcg", Span: sp(1, 1), Fields: fields},
 	}}
-	res := runEmit(t, files, emit.Deps{Reg: mirrorReg(testMirror())})
+	res := runEmit(t, files, emit.Deps{IntrinsicAPIs: emit.BuildIntrinsicAPIs(mirrorReg(testMirror()).APIID)})
 	if res.Diags.HasErrors() {
 		t.Fatalf("diags: %v", res.Diags.Items())
 	}
@@ -76,7 +76,7 @@ func TestEmitMemberAssigns(t *testing.T) {
 	strT := scalar(dialect.BuiltinString)
 	floatT := scalar(dialect.BuiltinFloat)
 	vec3T := scalar(dialect.BuiltinVector3)
-	deps := emit.Deps{Reg: withMirror(propRegistry(), stmtMirror())}
+	deps := emit.Deps{IntrinsicAPIs: emit.BuildIntrinsicAPIs(withMirror(propRegistry(), stmtMirror()).APIID)}
 	mainGraphID := sema.SymbolID{Origin: sema.OriginProject, Module: "Assets/Main.fcg", Kind: sema.KindGraph, Name: "Main"}
 
 	mk := func(target *ir.Expr, op ir.AssignOp, value *ir.Expr) ir.Func {
@@ -316,7 +316,7 @@ func TestEmitTupleValueDeclOrder(t *testing.T) {
 			{Name: "High", Value: litExpr(dialect.LitInt, "4", intT, sp(4, 15)), Span: sp(4, 10)},
 		}},
 	}
-	v, bag := emitFieldInit(t, lit, pairType, emit.Deps{Reg: mirrorReg(stmtMirror())}, tupleFile)
+	v, bag := emitFieldInit(t, lit, pairType, emit.Deps{IntrinsicAPIs: emit.BuildIntrinsicAPIs(mirrorReg(stmtMirror()).APIID)}, tupleFile)
 	if bag.HasErrors() {
 		t.Fatalf("tuple diags: %v", bag.Items())
 	}

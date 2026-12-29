@@ -172,7 +172,7 @@ func TestEmitCallShapes(t *testing.T) {
 			Payload: &ir.CallPayload{Callee: callee, Args: args},
 		}
 	}
-	deps := emit.Deps{Reg: mirrorReg(testMirror())}
+	deps := emit.Deps{IntrinsicAPIs: emit.BuildIntrinsicAPIs(mirrorReg(testMirror()).APIID)}
 	// Local same-module call -> 1014 + decl pos + list args.
 	calleeLocal := identE("Bump", -1, sema.NewFuncValueRef(bumpID, 0), ft, sp(4, 3))
 	v, bag := emitFieldInit(t, mkCall(calleeLocal, bumpID, true, sema.CallPlain), intT, deps)
@@ -261,7 +261,7 @@ func TestEmitCallShapes(t *testing.T) {
 func TestEmitMemberReads(t *testing.T) {
 	intT := intType()
 	strT := scalar(dialect.BuiltinString)
-	deps := emit.Deps{Reg: withMirror(propRegistry(), testMirror())}
+	deps := emit.Deps{IntrinsicAPIs: emit.BuildIntrinsicAPIs(withMirror(propRegistry(), testMirror()).APIID)}
 	// Graph field via alias head.
 	gfObj := identE("Other", -1, sema.NewGraphRef(otherGraphID, true), scalar(dialect.BuiltinStaticScriptID), sp(4, 3))
 	gf := &ir.Expr{
@@ -410,7 +410,7 @@ func TestEmitMemberReads(t *testing.T) {
 // TestEmitValueKinds pins remaining operand shapes.
 func TestEmitValueKinds(t *testing.T) {
 	intT := intType()
-	deps := emit.Deps{Reg: mirrorReg(testMirror())}
+	deps := emit.Deps{IntrinsicAPIs: emit.BuildIntrinsicAPIs(mirrorReg(testMirror()).APIID)}
 	// Index read: pos keys on bracket span.
 	base := identE("nums", 0, sema.NewLocalRef(), ir.TypeRef{
 		Class:   ir.TypeGeneric,
@@ -570,7 +570,7 @@ func TestEmitValueKinds(t *testing.T) {
 // values, func-point values and anon registration.
 func TestEmitEntityAndFuncValues(t *testing.T) {
 	intT := intType()
-	deps := emit.Deps{Reg: mirrorReg(testMirror())}
+	deps := emit.Deps{IntrinsicAPIs: emit.BuildIntrinsicAPIs(mirrorReg(testMirror()).APIID)}
 	// thisEntity / globalEntity.
 	thisE := &ir.Expr{Kind: ir.ExprEntityRef, Span: sp(4, 3), Type: intT, HasType: true, Ref: sema.NewEntityRef(false)}
 	v, _ := emitFieldInit(t, thisE, intT, deps)
@@ -592,7 +592,7 @@ func TestEmitEntityAndFuncValues(t *testing.T) {
 	al.FreezeTypes()
 	evReg := mirrorReg(testMirror())
 	evReg.AttachAllocator(al)
-	depsEv := emit.Deps{Reg: evReg}
+	depsEv := emit.Deps{IntrinsicAPIs: emit.BuildIntrinsicAPIs(evReg.APIID)}
 	evE := identE("Pulse", -1, sema.NewEventValueRef(eventID), scalar(dialect.BuiltinEventID), sp(4, 3))
 	evE.EventID, evE.HasEventID = allocID, true
 	v, bag := emitFieldInit(t, evE, scalar(dialect.BuiltinEventID), depsEv)
@@ -613,7 +613,7 @@ func TestEmitEntityAndFuncValues(t *testing.T) {
 	if len(evEnts) != 1 {
 		t.Fatalf("editor event entries = %d, want 1", len(evEnts))
 	}
-	depsEvEd := emit.Deps{Reg: withMirror(edReg, testMirror())}
+	depsEvEd := emit.Deps{IntrinsicAPIs: emit.BuildIntrinsicAPIs(withMirror(edReg, testMirror()).APIID)}
 	evEd := identE("OnPlaySoundEffect", -1, sema.NewEventValueRef(evEnts[0].Symbol.ID), scalar(dialect.BuiltinEventID), sp(4, 3))
 	evEd.EventID, evEd.HasEventID = 424242, true
 	v, bag = emitFieldInit(t, evEd, scalar(dialect.BuiltinEventID), depsEvEd)
@@ -667,7 +667,7 @@ func TestEmitEntityCallerReturnType(t *testing.T) {
 		Class: ir.TypeGeneric,
 		IDs:   ir.TypeIDs{Storage: 424242, HasStorage: true, Return: 424242, HasReturn: true},
 	}
-	deps := emit.Deps{Reg: mirrorReg(testMirror())}
+	deps := emit.Deps{IntrinsicAPIs: emit.BuildIntrinsicAPIs(mirrorReg(testMirror()).APIID)}
 	for _, tc := range []struct {
 		global bool
 		name   string
@@ -701,7 +701,7 @@ func TestEmitEntityCallerStampedReturnType(t *testing.T) {
 	if !ok || want == 0 {
 		t.Fatalf("receiver ID unavailable: %d,%v", want, ok)
 	}
-	deps := emit.Deps{Reg: reg}
+	deps := emit.Deps{IntrinsicAPIs: emit.BuildIntrinsicAPIs(reg.APIID)}
 	e := &ir.Expr{Kind: ir.ExprEntityRef, Span: sp(4, 3), HasType: true, Ref: sema.NewEntityRef(true),
 		Type: ir.TypeRef{IDs: ir.TypeIDs{Return: want, HasReturn: true}}}
 	v, bag := emitFieldInit(t, e, intType(), deps)
@@ -748,7 +748,7 @@ func TestEmitLocalReadAndOutVar(t *testing.T) {
 				},
 			},
 		}}}
-	res := runEmit(t, files, emit.Deps{Reg: mirrorReg(testMirror())})
+	res := runEmit(t, files, emit.Deps{IntrinsicAPIs: emit.BuildIntrinsicAPIs(mirrorReg(testMirror()).APIID)})
 	if res.Diags.HasErrors() {
 		t.Fatalf("diags: %v", res.Diags.Items())
 	}

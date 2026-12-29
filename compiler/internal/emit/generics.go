@@ -6,79 +6,62 @@ import (
 	"craftland/compiler/internal/wire"
 )
 
-// genericDeclFor materializes the assembly generic
-// declaration for one collected derived ID (V1
-// emitAssemblyGeneric shape). Erased all-object families
-// (1/216) are bare family entries; an ID with no frozen
-// derived shape (or a non-List/Map kind) has no declaration.
-func (b *builder) genericDeclFor(id uint64) (*wire.Msg, bool) {
-	if id == 0 {
-		return nil, false
-	}
-	if id == dialect.AssemblyFamilyList || id == dialect.AssemblyFamilyMap {
-		return assemblyGenericMsg(id, dialect.IDFromUint64(id), nil), true
-	}
-	if b.deps.Reg == nil {
-		return nil, false
-	}
-	dt, ok := b.deps.Reg.DerivedByID(dialect.IDFromUint64(id))
-	if !ok || len(dt.Parts) == 0 {
-		return nil, false
-	}
-	family, ok := dt.FamilyID()
-	if !ok {
-		return nil, false
-	}
-	return assemblyGenericMsg(id, family, dt.Parts), true
+// genericDecl is one collected assembly generic declaration:
+// the derived ID, its family tag, and its part IDs — all read
+// from stamped TypeRefs (D4), never from the allocator table.
+type genericDecl struct {
+	id     uint64
+	family dialect.ID
+	parts  []dialect.ID
 }
 
-// collectHeaderGenerics computes the derived generic IDs one
-// header file's assembly must declare, in encounter order
-// recursing into derived part IDs (Phase 8R Inc9: internal to
-// emit; the Inc3 session pre-pass and its kind-keyed collect
-// table are gone). Entry points mirror V1
-// assemblyPropertyTypeFor: tuple/component FIELD types only
-// (Phase 8 C8: event param types register nothing in stock —
-// V1 emits their IDs via typeIDOfSource without declaring;
-// collecting them over-declared erased families across
-// assemblies stock never declares). Other kinds reference no
-// property type.
-func (b *builder) collectHeaderGenerics(f *ir.File) []uint64 {
+// collectHeaderGenerics computes the generic declarations one
+// header file's assembly must carry, in encounter order
+// recursing into generic argument shapes. Entry points mirror
+// V1 assemblyPropertyTypeFor: tuple/component FIELD types only
+// (event param types never register — Phase 8 C8). Only
+// List/Map payloads declare; the erased all-object collapse
+// (declared ID is the family tag itself) yields the bare
+// family entry. Recursion follows payload args only, matching
+// V1's Parts-chain walk (func/entity shapes declare nothing
+// and are not recursed into).
+func (b *builder) collectHeaderGenerics(f *ir.File) []genericDecl {
 	seen := map[uint64]bool{}
-	var order []uint64
-	var collect func(id uint64)
-	collect = func(id uint64) {
-		if id == 0 || seen[id] {
+	var out []genericDecl
+	var visit func(t ir.TypeRef)
+	visit = func(t ir.TypeRef) {
+		gp, ok := t.Payload.(*ir.GenericPayload)
+		if !ok || (gp.Family != ir.FamilyList && gp.Family != ir.FamilyMap) {
 			return
 		}
-		if id == dialect.AssemblyFamilyList || id == dialect.AssemblyFamilyMap {
-			seen[id] = true
-			order = append(order, id)
-			return
-		}
-		if b.deps.Reg == nil {
-			return
-		}
-		dt, ok := b.deps.Reg.DerivedByID(dialect.IDFromUint64(id))
-		if !ok || len(dt.Parts) == 0 {
-			return
-		}
-		if _, ok := dt.FamilyID(); !ok {
+		id, ok := b.assemblyTypeID(t)
+		if !ok || id == 0 || seen[id] {
 			return
 		}
 		seen[id] = true
-		order = append(order, id)
-		for _, part := range dt.Parts {
-			collect(part.Uint64())
+		fam := dialect.AssemblyFamilyList
+		if gp.Family == ir.FamilyMap {
+			fam = dialect.AssemblyFamilyMap
+		}
+		if id == fam {
+			out = append(out, genericDecl{id: id, family: dialect.ID(id)})
+			return
+		}
+		parts := make([]dialect.ID, 0, len(gp.Args))
+		for _, a := range gp.Args {
+			if aid, ok := b.assemblyTypeID(a); ok {
+				parts = append(parts, dialect.IDFromUint64(aid))
+			}
+		}
+		out = append(out, genericDecl{id: id, family: dialect.ID(fam), parts: parts})
+		for _, a := range gp.Args {
+			visit(a)
 		}
 	}
 	collectFields := func(fields []ir.Field) {
 		for i := range fields {
-			if fields[i].Type == nil {
-				continue
-			}
-			if id, ok := b.assemblyTypeID(*fields[i].Type); ok {
-				collect(id)
+			if fields[i].Type != nil {
+				visit(*fields[i].Type)
 			}
 		}
 	}
@@ -93,7 +76,7 @@ func (b *builder) collectHeaderGenerics(f *ir.File) []uint64 {
 			// declarations (V1 typeIDOfSource path).
 		}
 	}
-	return order
+	return out
 }
 
 func assemblyGenericMsg(id uint64, family dialect.ID, parts []dialect.ID) *wire.Msg {

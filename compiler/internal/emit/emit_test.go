@@ -4,7 +4,6 @@ import (
 	"strings"
 	"testing"
 
-	"craftland/compiler/internal/alloc"
 	"craftland/compiler/internal/assembly"
 	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
@@ -51,11 +50,6 @@ func intType() ir.TypeRef { return scalar(dialect.BuiltinInt) }
 
 func runEmit(t *testing.T, files []*ir.File, deps emit.Deps) emit.Result {
 	t.Helper()
-	if deps.Reg != nil && !deps.Reg.HasAllocator() {
-		al := alloc.New(dialect.IDFloor, nil)
-		al.FreezeTypes()
-		deps.Reg.AttachAllocator(al)
-	}
 	// Canonical spellings are assembly-owned; hermetic tests pin
 	// the editor-less synthetic forms through the same seams
 	// production uses.

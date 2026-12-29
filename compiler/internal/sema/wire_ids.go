@@ -56,15 +56,6 @@ func (r *Registry) AttachAllocator(al *alloc.Allocator) {
 // HasAllocator reports whether AttachAllocator has run.
 func (r *Registry) HasAllocator() bool { return r.alloc != nil }
 
-// IDFor resolves an allocated ID through the attached
-// allocator (false when none is attached).
-func (r *Registry) IDFor(space alloc.Space, identity string) (dialect.ID, bool) {
-	if r.alloc == nil {
-		return 0, false
-	}
-	return r.alloc.IDFor(space, identity)
-}
-
 // StableID derives a keyed-hash ID through the attached
 // allocator (0 when none is attached).
 func (r *Registry) StableID(namespace, key string) dialect.ID {
@@ -72,15 +63,6 @@ func (r *Registry) StableID(namespace, key string) dialect.ID {
 		return 0
 	}
 	return r.alloc.StableID(namespace, key)
-}
-
-// DerivedByID returns the frozen derived shape for id
-// through the attached allocator.
-func (r *Registry) DerivedByID(id dialect.ID) (alloc.DerivedType, bool) {
-	if r.alloc == nil {
-		return alloc.DerivedType{}, false
-	}
-	return r.alloc.DerivedByID(id)
 }
 
 // AliasChildID derives the assembly alias-child ID for one site

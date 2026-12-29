@@ -146,8 +146,8 @@ func Compile(req Request) Result {
 	}
 
 	deps := emit.Deps{
-		Reg:     reg,
-		GraphID: assembly.GraphIDFunc(ed), DisplayPath: assembly.DisplayPathFunc(),
+		IntrinsicAPIs: emit.BuildIntrinsicAPIs(reg.APIID),
+		GraphID:       assembly.GraphIDFunc(ed), DisplayPath: assembly.DisplayPathFunc(),
 		HasEditor: ed != nil, TupleAssembly: ed != nil && ed.Contract.TupleAssembly,
 	}
 	graphRes := emit.EmitGraphs(irFiles, deps)

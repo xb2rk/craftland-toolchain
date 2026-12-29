@@ -110,13 +110,12 @@ func (b *builder) storageTypeID(t ir.TypeRef) uint64 {
 	return id
 }
 
-// apiID resolves a stock API ID through the Registry
-// oracle (Phase 8R Inc9b; the mirror walk moved to sema).
+// apiID reads a stock API ID for an emit-synthesized intrinsic
+// call from the frozen table session built over
+// IntrinsicAPINames (D4). User-code builtin calls carry their
+// ID stamped on CallPayload instead (D3) and never reach here.
 func (b *builder) apiID(module, name string) (uint64, bool) {
-	if b.deps.Reg == nil {
-		return 0, false
-	}
-	id, ok := b.deps.Reg.APIID(module, name)
+	id, ok := b.deps.IntrinsicAPIs[APIKey{Library: module, Name: name}]
 	return id.Uint64(), ok
 }
 

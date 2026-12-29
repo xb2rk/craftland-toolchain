@@ -287,9 +287,9 @@ func TestCorpusLowerSmokeDeterministic(t *testing.T) {
 		}
 		fmt.Fprintf(&sb, "missing=%v\n", al.MissingTypes())
 		deps := emit.Deps{
-			Reg:         reg,
-			GraphID:     assembly.GraphIDFunc(nil),
-			DisplayPath: assembly.DisplayPathFunc(),
+			IntrinsicAPIs: emit.BuildIntrinsicAPIs(reg.APIID),
+			GraphID:       assembly.GraphIDFunc(nil),
+			DisplayPath:   assembly.DisplayPathFunc(),
 		}
 		emitRes := emit.EmitGraphs(irFiles, deps)
 		for _, g := range emitRes.Graphs {

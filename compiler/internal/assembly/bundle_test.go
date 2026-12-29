@@ -180,7 +180,7 @@ func TestBundleEndToEndCase3(t *testing.T) {
 	p.reg.AttachMirror(asmMirror())
 	p.reg.AttachAllocator(p.al)
 	deps := emit.Deps{
-		Reg: p.reg, HasEditor: true, TupleAssembly: ed.Contract.TupleAssembly,
+		IntrinsicAPIs: emit.BuildIntrinsicAPIs(p.reg.APIID), HasEditor: true, TupleAssembly: ed.Contract.TupleAssembly,
 		GraphID: assembly.GraphIDFunc(ed), DisplayPath: assembly.DisplayPathFunc(),
 	}
 	graphRes := emit.EmitGraphs(p.files, deps)

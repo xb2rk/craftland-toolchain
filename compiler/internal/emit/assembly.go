@@ -189,10 +189,8 @@ func (b *builder) emitAssemblyFile(f *ir.File) *wire.Msg {
 		// here (Phase 8R Inc9: the Inc3 session pre-pass is
 		// internal to emit now).
 		b.assemblyTypes = map[uint64]*wire.Msg{}
-		for _, id := range b.collectHeaderGenerics(f) {
-			if m, ok2 := b.genericDeclFor(id); ok2 {
-				b.assemblyTypes[id] = m
-			}
+		for _, decl := range b.collectHeaderGenerics(f) {
+			b.assemblyTypes[decl.id] = assemblyGenericMsg(decl.id, decl.family, decl.parts)
 		}
 	}
 	acc := &assemblyAccum{}

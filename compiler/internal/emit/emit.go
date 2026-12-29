@@ -21,30 +21,31 @@ const (
 // RuleID is emit diagnostic vocabulary shorthand.
 type RuleID = contract.RuleID
 
-// Deps carries the identity oracle emit may consult (Phase
-// 8R Inc9b tiered purity: Reg owner APIs only, no mirror or
-// allocator handles). Reg may be nil in hermetic
-// generations; lookups then miss and diagnose.
-// GraphID/DisplayPath are the
-// canonical-spelling seams owned by internal/assembly
-// (assembly.GraphIDFunc / assembly.DisplayPathFunc): emit never
-// invents a spelling — a nil DisplayPath passes paths through
-// unchanged and a nil/empty GraphID diagnoses missing_id.
+// Deps carries the non-IR inputs encode may consult (D4): emit
+// is a pure IR→wire encoder — every semantic ID arrives stamped
+// on IR by lower (D3), and the only external data left is the
+// frozen intrinsic API table and the assembly-owned spelling
+// seams. A nil IntrinsicAPIs table misses every intrinsic
+// lookup and diagnoses at the call site.
+// GraphID/DisplayPath are the canonical-spelling seams owned by
+// internal/assembly (assembly.GraphIDFunc /
+// assembly.DisplayPathFunc): emit never invents a spelling — a
+// nil DisplayPath passes paths through unchanged and a
+// nil/empty GraphID diagnoses missing_id.
 type Deps struct {
-	// Reg is the identity oracle (Phase 8R Inc9b): numeric
-	// identity (prop/event/API/derived IDs) is consumed
-	// through Registry owner methods only — emit holds no
-	// allocator, mirror, or editor snapshot and never
-	// resolves a name against stock tables itself.
-	Reg *sema.Registry
+	// IntrinsicAPIs is the frozen (library, name) -> stock API
+	// ID table for emit-synthesized intrinsic calls (Connect,
+	// replication, collection/vector ABI), built by session via
+	// BuildIntrinsicAPIs over IntrinsicAPINames. Emit holds no
+	// Registry, allocator, mirror, or editor snapshot.
+	IntrinsicAPIs map[APIKey]dialect.ID
 	// GraphID/DisplayPath are the canonical-spelling seams
 	// owned by internal/assembly.
 	GraphID     func(path string) string
 	DisplayPath func(path string) string
 	// HasEditor reports an editor generation is present;
 	// TupleAssembly is its contract gate for tuple/layout
-	// assembly emission. (The snapshot itself is consumed
-	// through Reg's editor joins, not here.)
+	// assembly emission.
 	HasEditor     bool
 	TupleAssembly bool
 }
