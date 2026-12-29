@@ -137,8 +137,29 @@ func (r *Registry) resolveFuncType(from Module, dt ast.DomainType) (TypeHandle, 
 	return FuncType(ft.Async, params, result, hasResult), true
 }
 
-// declOf returns the AST node registered for id, or nil.
+// buildDeclIndex indexes symbols by ID, first occurrence
+// winning (the linear scan's semantics for duplicate IDs).
+func (r *Registry) buildDeclIndex() {
+	r.declIndex = make(map[SymbolID]int, len(r.symbols))
+	for i := range r.symbols {
+		if _, exists := r.declIndex[r.symbols[i].ID]; !exists {
+			r.declIndex[r.symbols[i].ID] = i
+		}
+	}
+}
+
+// declOf returns the AST node registered for id, or nil. It
+// was the hottest scan in the fish-it profile (linear per
+// call, nested inside graph lookups); the Build-time index
+// makes it a map hit, with the scan kept as the fallback for
+// registries assembled without Build.
 func (r *Registry) declOf(id SymbolID) ast.Node {
+	if r.declIndex != nil {
+		if i, ok := r.declIndex[id]; ok {
+			return r.symbols[i].Decl
+		}
+		return nil
+	}
 	for i := range r.symbols {
 		if r.symbols[i].ID == id {
 			return r.symbols[i].Decl

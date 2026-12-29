@@ -349,7 +349,10 @@ gặp nhau liên tục (mirror join, facts, validate) nên tách kiểu chỉ si
    `frontend/lexer.go` (670) → scan number/string tách riêng (điểm nối với increment 4).
 9. **Stage dispatch exhaustiveness**: mọi IR stmt/expr `Kind` và sema `Ref` payload kind phải có handler ở
    lower + emit (+ facts walker); archguard ép bằng test liệt kê (học cơ chế matrix bijection) — thay các switch
-   lặng lẽ hiện tại bằng handler tables trên rule engine của increment 1.
+   lặng lẽ hiện tại bằng handler tables trên rule engine của increment 1. Kèm theo: chuyển các kind enum dùng
+   chung (`ir.HeaderKind` ở Inc3 chỉ ép được bằng count+name cho sema vì sema không import được `ir`) xuống
+   leaf `contract`, để mọi stage keyed cùng một enum và archguard so set-equality — cùng một đợt gom helper
+   bảng `{Kind, Row}` đang lặp ở ba stage (quyết định 2026-12-29, sau Inc3-perf).
 10. **Wire schema probe gate + bench e2e**: test đi qua toàn bộ output của lab stock-oracle và 6 project
     stock outputs, assert không unknown field nào (schema drift lộ ngay thay vì chờ field-diff);
     bench end-to-end cấp project (session.Compile trên project fixture nhỏ) làm cổng >5% có số thật

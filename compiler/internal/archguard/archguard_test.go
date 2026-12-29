@@ -316,7 +316,7 @@ var fieldRatchet = map[string]int{
 	// alloc (Phase 2): pure mechanics package — seed/reserved
 	// arrive as plain inputs from session, so the struct must not
 	// grow a back-pointer to toolchain/frontend.
-	"alloc.Allocator":   8,
+	"alloc.Allocator":   9, // +byID DerivedByID index (8R Inc3-perf)
 	"alloc.DerivedType": 4,
 	"alloc.BulkItem":    2,
 	// ir (Phase 2): every exported IR struct capped at landing
@@ -395,7 +395,7 @@ var fieldRatchet = map[string]int{
 	"sema.Entry":          2,
 	"sema.ResolvedImport": 2,
 	"sema.LookupResult":   3,
-	"sema.Registry":       10, // +compBases (Pattern A) +editorGraphs/editorEnums (Pattern C) +wireIDs (mirror/editor wire-ID join for DerivedTypeID) +mirror (retained for storage erased-name joins, 8R Inc2)
+	"sema.Registry":       11, // +compBases (Pattern A) +editorGraphs/editorEnums (Pattern C) +wireIDs (mirror/editor wire-ID join for DerivedTypeID) +mirror (retained for storage erased-name joins, 8R Inc2) +declIndex (declOf map index, 8R Inc3-perf)
 	// sema Ref union (Phase 3.1 T5): envelope is kind+payload
 	// only; each family adds its payload cap here, never a
 	// field on Ref.

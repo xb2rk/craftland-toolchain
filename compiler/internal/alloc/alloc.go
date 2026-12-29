@@ -30,6 +30,7 @@ type Allocator struct {
 	taken    map[uint64]string
 	spaces   map[Space]map[string]uint64
 	derived  map[string]DerivedType
+	byID     map[uint64]DerivedType
 	frozen   bool
 	missing  map[string]bool
 	exceeded bool

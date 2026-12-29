@@ -37,6 +37,7 @@ func (a *Allocator) InternType(key, kind string, parts []uint64) dialect.ID {
 	id := a.StableID("derived:"+kind, key)
 	if id != 0 {
 		a.derived[key] = DerivedType{ID: id.Uint64(), Key: key, Kind: kind, Parts: slices.Clone(parts)}
+		a.byID = nil // invalidate the DerivedByID index
 	}
 	return id
 }
@@ -60,6 +61,24 @@ func (a *Allocator) MissingTypes() []string {
 	}
 	slices.Sort(out)
 	return out
+}
+
+// DerivedByID returns the interned derived type with the
+// given ID, using a lazily built index (invalidated by every
+// new InternType). The returned Parts slice is shared with
+// the table and must be treated as read-only; callers that
+// need an owned copy use DerivedTypes. This is the hot-path
+// lookup emit's generic registration uses per derived ID —
+// DerivedTypes copies and sorts the whole table per call.
+func (a *Allocator) DerivedByID(id uint64) (DerivedType, bool) {
+	if a.byID == nil {
+		a.byID = make(map[uint64]DerivedType, len(a.derived))
+		for _, t := range a.derived {
+			a.byID[t.ID] = t
+		}
+	}
+	t, ok := a.byID[id]
+	return t, ok
 }
 
 // DerivedTypes returns the interned derived types sorted by ID,

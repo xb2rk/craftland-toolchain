@@ -151,9 +151,14 @@ type resolvedImport struct {
 type Registry struct {
 	entries map[declKey][]int
 	symbols []Symbol
-	members map[SymbolID][]int
-	imports map[Module][]resolvedImport
-	modules map[Module]bool
+	// declIndex maps a symbol ID to its first index in
+	// symbols, built once at the end of Build (Inc3-perf).
+	// Nil means not built (hand-assembled registries in
+	// tests); declOf then falls back to the linear scan.
+	declIndex map[SymbolID]int
+	members   map[SymbolID][]int
+	imports   map[Module][]resolvedImport
+	modules   map[Module]bool
 	// compBases caches [combine] bases per component name,
 	// precomputed at Build (the registry is immutable after).
 	compBases map[string][]TypeHandle
@@ -275,6 +280,7 @@ func Build(project, builtin, editor []*ast.File, ed *toolchain.EditorSnapshot) *
 		}
 	}
 	r.joinEditorTables(ed)
+	r.buildDeclIndex()
 	return r
 }
 

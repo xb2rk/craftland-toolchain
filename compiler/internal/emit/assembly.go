@@ -548,23 +548,21 @@ func (b *builder) genericDeclFor(id uint64) (*wire.Msg, bool) {
 	if b.deps.Alloc == nil {
 		return nil, false
 	}
-	for _, dt := range b.deps.Alloc.DerivedTypes() {
-		if dt.ID != id || len(dt.Parts) == 0 {
-			continue
-		}
-		family := uint64(0)
-		switch dt.Kind {
-		case "List":
-			family = dialect.AssemblyFamilyList
-		case "Map":
-			family = dialect.AssemblyFamilyMap
-		}
-		if family == 0 {
-			return nil, false
-		}
-		return assemblyGenericMsg(id, family, dt.Parts), true
+	dt, ok := b.deps.Alloc.DerivedByID(id)
+	if !ok || len(dt.Parts) == 0 {
+		return nil, false
 	}
-	return nil, false
+	family := uint64(0)
+	switch dt.Kind {
+	case "List":
+		family = dialect.AssemblyFamilyList
+	case "Map":
+		family = dialect.AssemblyFamilyMap
+	}
+	if family == 0 {
+		return nil, false
+	}
+	return assemblyGenericMsg(id, family, dt.Parts), true
 }
 
 // genericCollectCtx is the per-header input of the pre-pass
@@ -655,26 +653,24 @@ func PreRegisterGenerics(files []*ir.File, deps Deps) map[string][]uint64 {
 			if b.deps.Alloc == nil {
 				return
 			}
-			for _, dt := range b.deps.Alloc.DerivedTypes() {
-				if dt.ID != id || len(dt.Parts) == 0 {
-					continue
-				}
-				family := uint64(0)
-				switch dt.Kind {
-				case "List":
-					family = dialect.AssemblyFamilyList
-				case "Map":
-					family = dialect.AssemblyFamilyMap
-				}
-				if family == 0 {
-					return
-				}
-				seen[id] = true
-				order = append(order, id)
-				for _, part := range dt.Parts {
-					collect(part)
-				}
+			dt, ok := b.deps.Alloc.DerivedByID(id)
+			if !ok || len(dt.Parts) == 0 {
 				return
+			}
+			family := uint64(0)
+			switch dt.Kind {
+			case "List":
+				family = dialect.AssemblyFamilyList
+			case "Map":
+				family = dialect.AssemblyFamilyMap
+			}
+			if family == 0 {
+				return
+			}
+			seen[id] = true
+			order = append(order, id)
+			for _, part := range dt.Parts {
+				collect(part)
 			}
 		}
 		for _, h := range f.Headers {
