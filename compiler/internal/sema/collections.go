@@ -91,10 +91,10 @@ func (r *Registry) IndexReadType(base TypeHandle, key CastValue) (TypeHandle, bo
 	return elem, true
 }
 
-// IndexWriteOK reports whether writing value at key is legal:
+// indexWriteOK reports whether writing value at key is legal:
 // key assignable to the key type and value assignable to the
 // element type.
-func (r *Registry) IndexWriteOK(base TypeHandle, key, value CastValue) bool {
+func (r *Registry) indexWriteOK(base TypeHandle, key, value CastValue) bool {
 	_, keyType, elem, ok := r.Decompose(base)
 	if !ok || !key.Type.Valid() || !value.Type.Valid() {
 		return false
@@ -192,12 +192,12 @@ func (r *Registry) IndexedCompoundOK(base TypeHandle, key, value CastValue, op a
 	return r.CompatibleValue(elem, RuntimeValue(result), AssignCompat(false))
 }
 
-// NeedsTempCapture reports whether an indexed-update address
+// needsTempCapture reports whether an indexed-update address
 // operand (base or key) must be captured into a temp slot
 // before the update (V1 capture(): literals, enum items, and
 // nil are used as-is; everything else captures once). Slot
 // allocation itself belongs to the checker/frame family.
-func NeedsTempCapture(v CastValue) bool {
+func needsTempCapture(v CastValue) bool {
 	switch v.Form.Kind {
 	case FormLiteral, FormNil, FormEnumValue:
 		return false

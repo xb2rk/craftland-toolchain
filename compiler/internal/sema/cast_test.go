@@ -1,4 +1,4 @@
-package sema_test
+package sema
 
 import (
 	"path/filepath"
@@ -6,7 +6,6 @@ import (
 
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/frontend/ast"
-	"craftland/compiler/internal/sema"
 )
 
 // sema-cast red tests. Semantics: V1 bind/binding_types.go
@@ -16,7 +15,7 @@ import (
 // sema — the type-level cast here must also reject when the
 // enum storage carrier is string, see false positives).
 
-func castFixtureRegistry(t *testing.T) *sema.Registry {
+func castFixtureRegistry(t *testing.T) *Registry {
 	t.Helper()
 	root := filepath.Join("..", "..", "testdata", "corpus_v1", "sema-cast")
 	project := parseFixtureAt(t, root, "project/Types.fcc")
@@ -24,20 +23,20 @@ func castFixtureRegistry(t *testing.T) *sema.Registry {
 	for _, f := range builtin {
 		f.Path = filepath.Base(f.Path)
 	}
-	return sema.Build(project, builtin, nil, nil)
+	return Build(project, builtin, nil, nil)
 }
 
 func TestCastMatrix(t *testing.T) {
 	reg := castFixtureRegistry(t)
 	from := reg.SourceModule("project/Types.fcc")
-	byName := func(n string) sema.TypeHandle {
+	byName := func(n string) TypeHandle {
 		return resolveOK(t, reg, from, namedType(n))
 	}
-	scalar := func(b dialect.BuiltinType) sema.TypeHandle { return sema.ScalarType(b) }
-	entityOf := func(h sema.TypeHandle) sema.TypeHandle {
-		return sema.GenericType(dialect.FamilyEntity, []sema.TypeHandle{h})
+	scalar := func(b dialect.BuiltinType) TypeHandle { return ScalarType(b) }
+	entityOf := func(h TypeHandle) TypeHandle {
+		return GenericType(dialect.FamilyEntity, []TypeHandle{h})
 	}
-	listOf := func(h sema.TypeHandle) sema.TypeHandle { return sema.ListType(h) }
+	listOf := func(h TypeHandle) TypeHandle { return ListType(h) }
 
 	obj := scalar(dialect.BuiltinObject)
 	mood := byName("Mood")
@@ -47,74 +46,74 @@ func TestCastMatrix(t *testing.T) {
 
 	cases := []struct {
 		desc        string
-		target, val sema.TypeHandle
-		form        sema.ValueForm
+		target, val TypeHandle
+		form        ValueForm
 		ok          bool
-		rule        sema.CastRuleID
+		rule        CastRuleID
 		zero        dialect.BuiltinType // valid only when hasZero
 		hasZero     bool
 	}{
-		{"declared nominal child->parent", byName("Animal"), byName("Dog"), runtimeForm(), true, sema.RuleCastDeclared, 0, false},
-		{"declared same scalar", scalar(dialect.BuiltinInt), scalar(dialect.BuiltinInt), runtimeForm(), true, sema.RuleCastDeclared, 0, false},
-		{"declared enum var->its element", scalar(dialect.BuiltinString), mood, runtimeForm(), true, sema.RuleCastDeclared, 0, false},
-		{"declared carrier->enum", mood, scalar(dialect.BuiltinString), runtimeForm(), true, sema.RuleCastDeclared, 0, false},
-		{"declared int->rank enum", rank, scalar(dialect.BuiltinInt), runtimeForm(), true, sema.RuleCastDeclared, 0, false},
+		{"declared nominal child->parent", byName("Animal"), byName("Dog"), runtimeForm(), true, RuleCastDeclared, 0, false},
+		{"declared same scalar", scalar(dialect.BuiltinInt), scalar(dialect.BuiltinInt), runtimeForm(), true, RuleCastDeclared, 0, false},
+		{"declared enum var->its element", scalar(dialect.BuiltinString), mood, runtimeForm(), true, RuleCastDeclared, 0, false},
+		{"declared carrier->enum", mood, scalar(dialect.BuiltinString), runtimeForm(), true, RuleCastDeclared, 0, false},
+		{"declared int->rank enum", rank, scalar(dialect.BuiltinInt), runtimeForm(), true, RuleCastDeclared, 0, false},
 
 		{"enum item form int->int", scalar(dialect.BuiltinInt), mood,
-			sema.ValueForm{Kind: sema.FormEnumValue, EnumIsString: false}, true, sema.RuleCastEnumValue, 0, false},
+			ValueForm{Kind: FormEnumValue, EnumIsString: false}, true, RuleCastEnumValue, 0, false},
 		{"enum item color-base->string", scalar(dialect.BuiltinString), rank,
-			sema.ValueForm{Kind: sema.FormEnumValue, EnumBase: dialect.BuiltinColor, HasEnumBase: true}, true, sema.RuleCastEnumScalar, 0, false},
+			ValueForm{Kind: FormEnumValue, EnumBase: dialect.BuiltinColor, HasEnumBase: true}, true, RuleCastEnumScalar, 0, false},
 
-		{"entity object->entity<View>", entityOf(view), obj, runtimeForm(), true, sema.RuleCastEntity, 0, false},
-		{"entity runtime int->entity<View>", entityOf(view), scalar(dialect.BuiltinInt), runtimeForm(), true, sema.RuleCastEntity, 0, false},
+		{"entity object->entity<View>", entityOf(view), obj, runtimeForm(), true, RuleCastEntity, 0, false},
+		{"entity runtime int->entity<View>", entityOf(view), scalar(dialect.BuiltinInt), runtimeForm(), true, RuleCastEntity, 0, false},
 		{"entity enum item->entity<View>", entityOf(view), mood,
-			sema.ValueForm{Kind: sema.FormEnumValue, EnumIsString: true}, true, sema.RuleCastEntity, 0, false},
-		{"entity runtime object->bare entity", sema.GenericType(dialect.FamilyEntity, nil), obj, runtimeForm(), true, sema.RuleCastEntity, 0, false},
+			ValueForm{Kind: FormEnumValue, EnumIsString: true}, true, RuleCastEntity, 0, false},
+		{"entity runtime object->bare entity", GenericType(dialect.FamilyEntity, nil), obj, runtimeForm(), true, RuleCastEntity, 0, false},
 
-		{"enum accepts nominal", byName("Wide"), byName("LibChild"), runtimeForm(), true, sema.RuleCastEnumAccepts, 0, false},
-		{"enum accepts via value element", byName("Wide"), byName("BaseEnum"), runtimeForm(), true, sema.RuleCastEnumAccepts, 0, false},
+		{"enum accepts nominal", byName("Wide"), byName("LibChild"), runtimeForm(), true, RuleCastEnumAccepts, 0, false},
+		{"enum accepts via value element", byName("Wide"), byName("BaseEnum"), runtimeForm(), true, RuleCastEnumAccepts, 0, false},
 
-		{"runtime string var->int", scalar(dialect.BuiltinInt), scalar(dialect.BuiltinString), runtimeForm(), true, sema.RuleCastRuntimeTarget, 0, false},
-		{"runtime var->BigFloat scalar", scalar(dialect.BuiltinBigFloat), scalar(dialect.BuiltinString), runtimeForm(), true, sema.RuleCastRuntimeTarget, 0, false},
-		{"runtime var->alias", byName("ScoreText"), scalar(dialect.BuiltinInt), runtimeForm(), true, sema.RuleCastRuntimeTarget, 0, false},
-		{"runtime var->List", listOf(scalar(dialect.BuiltinInt)), scalar(dialect.BuiltinString), runtimeForm(), true, sema.RuleCastRuntimeTarget, 0, false},
+		{"runtime string var->int", scalar(dialect.BuiltinInt), scalar(dialect.BuiltinString), runtimeForm(), true, RuleCastRuntimeTarget, 0, false},
+		{"runtime var->BigFloat scalar", scalar(dialect.BuiltinBigFloat), scalar(dialect.BuiltinString), runtimeForm(), true, RuleCastRuntimeTarget, 0, false},
+		{"runtime var->alias", byName("ScoreText"), scalar(dialect.BuiltinInt), runtimeForm(), true, RuleCastRuntimeTarget, 0, false},
+		{"runtime var->List", listOf(scalar(dialect.BuiltinInt)), scalar(dialect.BuiltinString), runtimeForm(), true, RuleCastRuntimeTarget, 0, false},
 		// Builtin define targets are runtime-cast targets in V1
 		// (sameBuiltinType(t,t) via mirror pin): object/string
 		// runtime values cast to e.g. UUID (define : object).
-		{"runtime object->builtin define", byName("LibBase"), obj, runtimeForm(), true, sema.RuleCastRuntimeTarget, 0, false},
-		{"runtime string->builtin define", byName("LibBase"), scalar(dialect.BuiltinString), runtimeForm(), true, sema.RuleCastRuntimeTarget, 0, false},
+		{"runtime object->builtin define", byName("LibBase"), obj, runtimeForm(), true, RuleCastRuntimeTarget, 0, false},
+		{"runtime string->builtin define", byName("LibBase"), scalar(dialect.BuiltinString), runtimeForm(), true, RuleCastRuntimeTarget, 0, false},
 
-		{"tuple from object", pair, obj, runtimeForm(), true, sema.RuleCastTuple, 0, false},
-		{"tuple from List<object>", pair, listOf(obj), runtimeForm(), true, sema.RuleCastTuple, 0, false},
+		{"tuple from object", pair, obj, runtimeForm(), true, RuleCastTuple, 0, false},
+		{"tuple from List<object>", pair, listOf(obj), runtimeForm(), true, RuleCastTuple, 0, false},
 
-		{"nil->enum", mood, sema.TypeHandle{}, nilForm(), true, sema.RuleCastNil, 0, false},
-		{"nil->int", scalar(dialect.BuiltinInt), sema.TypeHandle{}, nilForm(), true, sema.RuleCastNil, 0, false},
+		{"nil->enum", mood, TypeHandle{}, nilForm(), true, RuleCastNil, 0, false},
+		{"nil->int", scalar(dialect.BuiltinInt), TypeHandle{}, nilForm(), true, RuleCastNil, 0, false},
 
 		{"literal int->int64 keeps text", scalar(dialect.BuiltinInt64), scalar(dialect.BuiltinInt),
-			litForm("5"), true, sema.RuleCastLiteral, 0, false},
+			litForm("5"), true, RuleCastLiteral, 0, false},
 		{"literal int->float zero slot", scalar(dialect.BuiltinFloat), scalar(dialect.BuiltinInt),
-			litForm("5"), true, sema.RuleCastLiteral, dialect.BuiltinFloat, true},
+			litForm("5"), true, RuleCastLiteral, dialect.BuiltinFloat, true},
 		{"literal float->int zero slot", scalar(dialect.BuiltinInt), scalar(dialect.BuiltinFloat),
-			litForm("1.5"), true, sema.RuleCastLiteral, dialect.BuiltinInt, true},
+			litForm("1.5"), true, RuleCastLiteral, dialect.BuiltinInt, true},
 		{"literal int->string zero slot", scalar(dialect.BuiltinString), scalar(dialect.BuiltinInt),
-			litForm("5"), true, sema.RuleCastLiteral, dialect.BuiltinString, true},
+			litForm("5"), true, RuleCastLiteral, dialect.BuiltinString, true},
 		{"literal int->string enum zero slot", mood, scalar(dialect.BuiltinInt),
-			litForm("5"), true, sema.RuleCastLiteral, dialect.BuiltinString, true},
+			litForm("5"), true, RuleCastLiteral, dialect.BuiltinString, true},
 		{"literal overflow->int64 zero slot", scalar(dialect.BuiltinInt64), scalar(dialect.BuiltinInt),
-			litForm("9999999999999999999999"), true, sema.RuleCastLiteral, dialect.BuiltinInt64, true},
+			litForm("9999999999999999999999"), true, RuleCastLiteral, dialect.BuiltinInt64, true},
 		{"literal hex int->int64 keeps", scalar(dialect.BuiltinInt64), scalar(dialect.BuiltinInt),
-			litForm("0x1F"), true, sema.RuleCastLiteral, 0, false},
+			litForm("0x1F"), true, RuleCastLiteral, 0, false},
 		// Phase 8R Inc5 probe-pinned cells (I5P1-I5P15, S009_cast):
 		// same-carrier literal casts are accepted by cast-declared
 		// above cast-literal and keep their value.
 		{"literal int->int keeps", scalar(dialect.BuiltinInt), scalar(dialect.BuiltinInt),
-			litForm("5"), true, sema.RuleCastDeclared, 0, false},
+			litForm("5"), true, RuleCastDeclared, 0, false},
 		{"literal float->float keeps", scalar(dialect.BuiltinFloat), scalar(dialect.BuiltinFloat),
-			litForm("1.5"), true, sema.RuleCastDeclared, 0, false},
+			litForm("1.5"), true, RuleCastDeclared, 0, false},
 		{"literal float->int64 zero slot", scalar(dialect.BuiltinInt64), scalar(dialect.BuiltinFloat),
-			litForm("1.5"), true, sema.RuleCastLiteral, dialect.BuiltinInt64, true},
+			litForm("1.5"), true, RuleCastLiteral, dialect.BuiltinInt64, true},
 		{"literal int->bool zero slot", scalar(dialect.BuiltinBool), scalar(dialect.BuiltinInt),
-			litForm("5"), true, sema.RuleCastLiteral, dialect.BuiltinBool, true},
+			litForm("5"), true, RuleCastLiteral, dialect.BuiltinBool, true},
 
 		// False positives: stock rejects each of these casts.
 		{"parent->child rejected", byName("Dog"), byName("Animal"), runtimeForm(), false, "", 0, false},
@@ -124,11 +123,11 @@ func TestCastMatrix(t *testing.T) {
 		{"object->entity<non-component> rejected", entityOf(byName("Animal")), obj, runtimeForm(), false, "", 0, false},
 		{"literal int->tuple rejected", pair, scalar(dialect.BuiltinInt), litForm("5"), false, "", 0, false},
 		{"literal int->component rejected", view, scalar(dialect.BuiltinInt), litForm("5"), false, "", 0, false},
-		{"invalid target rejected", sema.TypeHandle{}, scalar(dialect.BuiltinInt), runtimeForm(), false, "", 0, false},
-		{"invalid value (runtime) rejected", scalar(dialect.BuiltinInt), sema.TypeHandle{}, runtimeForm(), false, "", 0, false},
+		{"invalid target rejected", TypeHandle{}, scalar(dialect.BuiltinInt), runtimeForm(), false, "", 0, false},
+		{"invalid value (runtime) rejected", scalar(dialect.BuiltinInt), TypeHandle{}, runtimeForm(), false, "", 0, false},
 	}
 	for _, tc := range cases {
-		got := reg.Cast(tc.target, sema.CastValue{Type: tc.val, Form: tc.form})
+		got := reg.Cast(tc.target, CastValue{Type: tc.val, Form: tc.form})
 		if got.OK != tc.ok {
 			t.Errorf("%s: OK=%v rule=%v, want OK=%v", tc.desc, got.OK, got.Rule, tc.ok)
 			continue
@@ -145,43 +144,43 @@ func TestCastMatrix(t *testing.T) {
 	}
 }
 
-func runtimeForm() sema.ValueForm { return sema.ValueForm{Kind: sema.FormRuntime} }
-func nilForm() sema.ValueForm     { return sema.ValueForm{Kind: sema.FormNil} }
-func litForm(text string) sema.ValueForm {
-	return sema.ValueForm{Kind: sema.FormLiteral, Literal: ast.ParseLiteralValue(dialect.LitInt, text, false)}
+func runtimeForm() ValueForm { return ValueForm{Kind: FormRuntime} }
+func nilForm() ValueForm     { return ValueForm{Kind: FormNil} }
+func litForm(text string) ValueForm {
+	return ValueForm{Kind: FormLiteral, Literal: ast.ParseLiteralValue(dialect.LitInt, text, false)}
 }
 
 func TestCastValueConstructors(t *testing.T) {
-	h := sema.ScalarType(dialect.BuiltinInt)
-	if cv := sema.RuntimeValue(h); cv.Type != h || cv.Form.Kind != sema.FormRuntime {
+	h := ScalarType(dialect.BuiltinInt)
+	if cv := RuntimeValue(h); cv.Type != h || cv.Form.Kind != FormRuntime {
 		t.Errorf("RuntimeValue = %+v", cv)
 	}
-	if cv := sema.LiteralValue(h, ast.ParseLiteralValue(dialect.LitInt, "42", false)); cv.Form.Kind != sema.FormLiteral || func() bool { n, ok := cv.Form.Literal.Int64(); return !ok || n != 42 }() {
+	if cv := LiteralValue(h, ast.ParseLiteralValue(dialect.LitInt, "42", false)); cv.Form.Kind != FormLiteral || func() bool { n, ok := cv.Form.Literal.Int64(); return !ok || n != 42 }() {
 		t.Errorf("LiteralValue = %+v", cv.Form)
 	}
-	if cv := sema.NilCastValue(); cv.Form.Kind != sema.FormNil || cv.Type.Valid() {
+	if cv := NilCastValue(); cv.Form.Kind != FormNil || cv.Type.Valid() {
 		t.Errorf("NilCastValue = %+v", cv)
 	}
-	ev := sema.EnumItemValue(h, dialect.BuiltinString, true, false)
-	if ev.Form.Kind != sema.FormEnumValue || !ev.Form.HasEnumBase ||
+	ev := EnumItemValue(h, dialect.BuiltinString, true, false)
+	if ev.Form.Kind != FormEnumValue || !ev.Form.HasEnumBase ||
 		ev.Form.EnumBase != dialect.BuiltinString || ev.Form.EnumIsString {
 		t.Errorf("EnumItemValue = %+v", ev.Form)
 	}
 	reg := castFixtureRegistry(t)
 	from := reg.SourceModule("project/Types.fcc")
 	intH := resolveOK(t, reg, from, namedType("int"))
-	if !reg.Castable(intH, sema.RuntimeValue(intH)) {
-		t.Errorf("Castable(int,int) must be true")
+	if !reg.castable(intH, RuntimeValue(intH)) {
+		t.Errorf("castable(int,int) must be true")
 	}
-	if reg.Castable(resolveOK(t, reg, from, namedType("Pair")), sema.RuntimeValue(intH)) {
-		t.Errorf("Castable(Pair,int) must be false")
+	if reg.castable(resolveOK(t, reg, from, namedType("Pair")), RuntimeValue(intH)) {
+		t.Errorf("castable(Pair,int) must be false")
 	}
-	forms := map[sema.ValueFormKind]string{
-		sema.FormRuntime:       "runtime",
-		sema.FormLiteral:       "literal",
-		sema.FormNil:           "nil",
-		sema.FormEnumValue:     "enum_value",
-		sema.ValueFormKind(99): "unknown",
+	forms := map[ValueFormKind]string{
+		FormRuntime:       "runtime",
+		FormLiteral:       "literal",
+		FormNil:           "nil",
+		FormEnumValue:     "enum_value",
+		ValueFormKind(99): "unknown",
 	}
 	for k, want := range forms {
 		if k.String() != want {
@@ -190,7 +189,7 @@ func TestCastValueConstructors(t *testing.T) {
 	}
 	// Zero ValueForm is FormRuntime (iota 0) by design: a checked
 	// operand a caller forgot to classify defaults to runtime.
-	if (sema.ValueForm{}).Kind != sema.FormRuntime {
+	if (ValueForm{}).Kind != FormRuntime {
 		t.Errorf("zero ValueForm must default to runtime")
 	}
 	_ = ast.TypeNamed // keep ast import pinned to fixture helpers

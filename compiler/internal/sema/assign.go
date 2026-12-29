@@ -5,13 +5,13 @@ import (
 	"craftland/compiler/internal/frontend/ast"
 )
 
-// IsKnownType reports whether h carries a resolved type that
+// isKnownType reports whether h carries a resolved type that
 // can hold a default value (V1 isKnownType). With handles,
 // construction is the resolution: a valid handle is known by
 // construction (scalar carriers, named decls, collections,
 // entity generics, alias and funcpoint names all resolve
 // through ResolveType or fail to invalid).
-func IsKnownType(h TypeHandle) bool { return h.Valid() }
+func isKnownType(h TypeHandle) bool { return h.Valid() }
 
 // LoopIndexType reports whether h may bound a counted loop:
 // int, float, and Number only — int64 and BigFloat are
@@ -28,10 +28,10 @@ func LoopIndexType(h TypeHandle) bool {
 	return false
 }
 
-// NilCastDefault returns the scalar carrier whose zero value
+// nilCastDefault returns the scalar carrier whose zero value
 // (nil as T) produces (V1 nilCastDefault). Reference-like
 // types report false; the caller emits nil.
-func (r *Registry) NilCastDefault(h TypeHandle) (dialect.BuiltinType, bool) {
+func (r *Registry) nilCastDefault(h TypeHandle) (dialect.BuiltinType, bool) {
 	return r.ScalarCarrier(h)
 }
 

@@ -764,8 +764,9 @@ package chúng thuộc về.
 - **T3 source + alloc + toolchain**: source đã xong ở 10.2, alloc ở 10.1; toolchain
   tách decode khỏi dựng bảng ở `ParseMirror`/`ParseEditorSnapshot`.
 - **T4 frontend**: exports/comments (thuật toán giữ nguyên), token prealloc nếu đo được.
-- **T5 sema**: chuyển toàn bộ test suite sang white-box + thu hẹp ~20 exports chỉ-test;
-  mổ `Registry` god-struct theo index sở hữu. (10.6 assignable rule table đã xong.)
+- **T5 sema — DONE 2026-12-29**: toàn bộ suite chuyển white-box (18 file), 13 funcs +
+  type `defaultGuard` hạ unexported (exported funcs 152→139); mổ `Registry` god-struct
+  hoãn sang lần quay lại sema (rủi ro/đổi-được thấp). (10.6 assignable rule table đã xong.)
 - **T6 ir**: rà soát flat stamp fields theo kind payload; phần lớn kỳ vọng KEEP có ghi.
 - **T7 lower**: tách pha `eventListener`/`expr`.
 - **T8 emit**: assembly pass chuyển sang per-file clone, song song hoá EmitAssemblies.

@@ -442,7 +442,7 @@ var fieldRatchet = map[string]int{
 	"sema.AxisABI":              2,
 	"sema.NamedValue":           2,
 	"sema.TupleFieldValue":      6,
-	"sema.DefaultGuard":         1,
+	"sema.defaultGuard":         1,
 	"sema.TupleFieldRefPayload": 3,
 	"sema.GraphTarget":          4,
 	"sema.Selector":             5,

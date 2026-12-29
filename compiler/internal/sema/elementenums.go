@@ -16,7 +16,7 @@ import (
 // requests, and reviewed values resolved fail-closed. The
 // reviewed implicit-enum value table itself (V1's offline
 // dialect descriptor) is not yet in our dialect package;
-// ResolveElementEnumValues takes it as a caller-supplied map
+// resolveElementEnumValues takes it as a caller-supplied map
 // so session can supply it once the table lands — recorded
 // drift in the matrix row. Facts recording here is the
 // sema-local typed record; the Phase 5 facts owner merges it
@@ -245,13 +245,13 @@ func validEnumIdent(s string) bool {
 	return true
 }
 
-// RequiredElementEnums scans dotted chains (as collected by
+// requiredElementEnums scans dotted chains (as collected by
 // the parser/checker per file) for implicit element-enum
 // member references: builtin enums with an [element]
 // decorator whose declared member matches, in a bare local
 // .fcc library. Results dedupe and sort by key (V1
 // requiredElementEnums).
-func (r *Registry) RequiredElementEnums(from Module, chains []string) []ElementEnumRequest {
+func (r *Registry) requiredElementEnums(from Module, chains []string) []ElementEnumRequest {
 	byKey := map[string]ElementEnumRequest{}
 	for _, chain := range chains {
 		dot := strings.LastIndexByte(chain, '.')
@@ -309,11 +309,11 @@ type ElementEnumValue struct {
 	IsString bool
 }
 
-// ResolveElementEnumValues resolves requests against the
+// resolveElementEnumValues resolves requests against the
 // reviewed table, failing closed with the sorted missing
 // keys named (V1 ResolveElementEnums, minus descriptor
 // lookup). Zero-value entries count as missing.
-func ResolveElementEnumValues(reqs []ElementEnumRequest, table map[string]ElementEnumValue) (map[string]ElementEnumValue, []string) {
+func resolveElementEnumValues(reqs []ElementEnumRequest, table map[string]ElementEnumValue) (map[string]ElementEnumValue, []string) {
 	out := map[string]ElementEnumValue{}
 	var missing []string
 	for _, req := range reqs {
@@ -371,9 +371,9 @@ func (rec *ElementEnumRecorder) Requests() []ElementEnumRequest {
 	return out
 }
 
-// ElementEnumItem resolves an enum item and, when it is
+// elementEnumItem resolves an enum item and, when it is
 // element-backed, records the request as a typed fact.
-func (r *Registry) ElementEnumItem(rec *ElementEnumRecorder, from Module, typeName, member string, shadowed bool) (ResolvedEnumItem, bool) {
+func (r *Registry) elementEnumItem(rec *ElementEnumRecorder, from Module, typeName, member string, shadowed bool) (ResolvedEnumItem, bool) {
 	got, ok := r.ResolveEnumItem(from, typeName, member, shadowed)
 	if !ok {
 		return got, false

@@ -1,11 +1,10 @@
-package sema_test
+package sema
 
 import (
 	"testing"
 
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/frontend/ast"
-	"craftland/compiler/internal/sema"
 )
 
 // sema-operators red tests. Semantics: V1 bind/operators.go
@@ -16,28 +15,28 @@ import (
 // (unary + treated like -); V3's stricter `!` and its `~`
 // acceptance are NOT taken (V1: `!` unrestricted, `~` unbound).
 
-func opFixture(t *testing.T) (*sema.Registry, sema.Module) {
+func opFixture(t *testing.T) (*Registry, Module) {
 	t.Helper()
 	reg := typeFixtureRegistry(t)
 	return reg, reg.SourceModule("project/Types.fcc")
 }
 
-func sc(b dialect.BuiltinType) sema.TypeHandle { return sema.ScalarType(b) }
-func rv(h sema.TypeHandle) sema.CastValue      { return sema.RuntimeValue(h) }
+func sc(b dialect.BuiltinType) TypeHandle { return ScalarType(b) }
+func rv(h TypeHandle) CastValue           { return RuntimeValue(h) }
 
 // fitsType is the assignability assertion for type-to-type
 // cases: a runtime value under the plain write context.
-func fitsType(reg *sema.Registry, want, actual sema.TypeHandle, inContainer bool) bool {
-	return reg.CompatibleValue(want, rv(actual), sema.AssignCompat(inContainer))
+func fitsType(reg *Registry, want, actual TypeHandle, inContainer bool) bool {
+	return reg.CompatibleValue(want, rv(actual), AssignCompat(inContainer))
 }
 
 func TestUnaryResult(t *testing.T) {
 	reg, from := opFixture(t)
-	byName := func(n string) sema.TypeHandle { return resolveOK(t, reg, from, namedType(n)) }
+	byName := func(n string) TypeHandle { return resolveOK(t, reg, from, namedType(n)) }
 	cases := []struct {
 		desc string
 		op   ast.UnaryOp
-		in   sema.TypeHandle
+		in   TypeHandle
 		want dialect.BuiltinType
 		ok   bool
 	}{
@@ -71,17 +70,17 @@ func TestUnaryResult(t *testing.T) {
 		}
 	}
 	// Nil operand: `!` still types bool per V1 bindOperand flow.
-	got, ok := reg.UnaryResult(ast.OpNot, sema.NilCastValue())
-	if !ok || !sema.SameType(got, sc(dialect.BuiltinBool)) {
+	got, ok := reg.UnaryResult(ast.OpNot, NilCastValue())
+	if !ok || !SameType(got, sc(dialect.BuiltinBool)) {
 		t.Errorf("not nil = %+v/%v, want bool/true", got, ok)
 	}
-	if _, ok := reg.UnaryResult(ast.OpNeg, sema.NilCastValue()); ok {
+	if _, ok := reg.UnaryResult(ast.OpNeg, NilCastValue()); ok {
 		t.Errorf("neg nil must reject")
 	}
 }
 
-func scalarCarrierOfT(h sema.TypeHandle) (dialect.BuiltinType, bool) {
-	p, ok := h.Payload.(*sema.ScalarTypePayload)
+func scalarCarrierOfT(h TypeHandle) (dialect.BuiltinType, bool) {
+	p, ok := h.Payload.(*ScalarTypePayload)
 	if !ok {
 		return 0, false
 	}
@@ -90,14 +89,14 @@ func scalarCarrierOfT(h sema.TypeHandle) (dialect.BuiltinType, bool) {
 
 func TestBinaryResultArithmetic(t *testing.T) {
 	reg, from := opFixture(t)
-	byName := func(n string) sema.TypeHandle { return resolveOK(t, reg, from, namedType(n)) }
+	byName := func(n string) TypeHandle { return resolveOK(t, reg, from, namedType(n)) }
 	i, f, n, bf := sc(dialect.BuiltinInt), sc(dialect.BuiltinFloat), sc(dialect.BuiltinNumber), sc(dialect.BuiltinBigFloat)
 	i64, s := sc(dialect.BuiltinInt64), sc(dialect.BuiltinString)
 
 	cases := []struct {
 		desc     string
 		op       ast.BinaryOp
-		l, r     sema.TypeHandle
+		l, r     TypeHandle
 		compound bool
 		want     dialect.BuiltinType
 		ok       bool
@@ -142,7 +141,7 @@ func TestBinaryResultArithmetic(t *testing.T) {
 
 func TestBinaryResultBitwiseAndCompare(t *testing.T) {
 	reg, from := opFixture(t)
-	byName := func(n string) sema.TypeHandle { return resolveOK(t, reg, from, namedType(n)) }
+	byName := func(n string) TypeHandle { return resolveOK(t, reg, from, namedType(n)) }
 	i, f, s, b := sc(dialect.BuiltinInt), sc(dialect.BuiltinFloat), sc(dialect.BuiltinString), sc(dialect.BuiltinBool)
 	i64 := sc(dialect.BuiltinInt64)
 	boo := sc(dialect.BuiltinBool)
@@ -150,7 +149,7 @@ func TestBinaryResultBitwiseAndCompare(t *testing.T) {
 	bit := []struct {
 		desc string
 		op   ast.BinaryOp
-		l, r sema.TypeHandle
+		l, r TypeHandle
 		ok   bool
 	}{
 		{"int&int", ast.OpBitAnd, i, i, true},
@@ -166,7 +165,7 @@ func TestBinaryResultBitwiseAndCompare(t *testing.T) {
 		if ok != tc.ok {
 			t.Errorf("%s: ok=%v want %v", tc.desc, ok, tc.ok)
 		}
-		if tc.ok && !sema.SameType(got, i) {
+		if tc.ok && !SameType(got, i) {
 			t.Errorf("%s: result=%+v want int", tc.desc, got)
 		}
 	}
@@ -174,12 +173,12 @@ func TestBinaryResultBitwiseAndCompare(t *testing.T) {
 	cmp := []struct {
 		desc string
 		op   ast.BinaryOp
-		l, r sema.CastValue
+		l, r CastValue
 		ok   bool
 	}{
 		{"int==string any pair", ast.OpEq, rv(i), rv(s), true},
 		{"enum==string", ast.OpNeq, rv(byName("Mood")), rv(s), true},
-		{"nil==int", ast.OpEq, sema.NilCastValue(), rv(i), true},
+		{"nil==int", ast.OpEq, NilCastValue(), rv(i), true},
 		{"bool&&bool", ast.OpAnd, rv(b), rv(b), true},
 		{"bool||int rejected", ast.OpOr, rv(b), rv(i), false},
 		{"int<bool rejected logical", ast.OpAnd, rv(i), rv(b), false},
@@ -188,7 +187,7 @@ func TestBinaryResultBitwiseAndCompare(t *testing.T) {
 		{"int enum < int via carrier", ast.OpLt, rv(byName("PlainRank")), rv(i), true},
 		{"string enum < int rejected", ast.OpLt, rv(byName("Mood")), rv(i), false},
 		{"string<string rejected order", ast.OpGt, rv(s), rv(s), false},
-		{"nil < int", ast.OpLt, sema.NilCastValue(), rv(i), true},
+		{"nil < int", ast.OpLt, NilCastValue(), rv(i), true},
 		{"vector < vector deferred", ast.OpLt, rv(sc(dialect.BuiltinVector3)), rv(sc(dialect.BuiltinVector3)), false},
 	}
 	for _, tc := range cmp {
@@ -197,12 +196,12 @@ func TestBinaryResultBitwiseAndCompare(t *testing.T) {
 			t.Errorf("%s: ok=%v want %v", tc.desc, ok, tc.ok)
 			continue
 		}
-		if tc.ok && !sema.SameType(got, boo) {
+		if tc.ok && !SameType(got, boo) {
 			t.Errorf("%s: result=%+v want bool", tc.desc, got)
 		}
 	}
 	// Invalid operand handles reject even equality.
-	if _, ok := reg.BinaryResult(ast.OpEq, rv(sema.TypeHandle{}), rv(i)); ok {
+	if _, ok := reg.BinaryResult(ast.OpEq, rv(TypeHandle{}), rv(i)); ok {
 		t.Errorf("invalid operand must reject equality")
 	}
 }
@@ -218,8 +217,8 @@ func TestGraphFieldCompoundGate(t *testing.T) {
 	cases := []struct {
 		desc string
 		op   ast.BinaryOp
-		want sema.TypeHandle
-		arg  sema.TypeHandle
+		want TypeHandle
+		arg  TypeHandle
 		ok   bool
 	}{
 		{"int64 += int", ast.OpAdd, i64, i, true},
@@ -229,7 +228,7 @@ func TestGraphFieldCompoundGate(t *testing.T) {
 		{"int64 &= int gate rejects", ast.OpBitAnd, i64, i, false},
 	}
 	for _, tc := range cases {
-		got := reg.CompatibleValue(tc.want, rv(tc.arg), sema.GraphFieldCompat(tc.op, true, false))
+		got := reg.CompatibleValue(tc.want, rv(tc.arg), GraphFieldCompat(tc.op, true, false))
 		if got != tc.ok {
 			t.Errorf("%s: CompatibleValue=%v, want %v", tc.desc, got, tc.ok)
 		}

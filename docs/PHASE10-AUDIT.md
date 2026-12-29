@@ -269,6 +269,27 @@ enumeration ở dialect/ir (test pin vocabulary + archguard exhaustiveness).
 Nhóm sema ~22 hàm unreachable để dành 10.6 rà soát theo từng symbol đối
 chiếu test nội bộ sema.
 
+## Kết quả thực thi tour T5 sema (2026-12-29)
+
+Toàn bộ test suite của sema chuyển sang white-box (`package sema`): 18 file
+`package sema_test` đổi package + strip prefix `sema.` (~295 refs), gộp
+namespace với 3 file đã white-box từ trước. Va chạm tên duy nhất tìm thấy
+trước khi chuyển là `enumMember` (helper test vs method của checker — Go
+cho phép cùng tồn tại, compiler xác nhận). Sau chuyển đổi, thu hẹp export
+theo danh sách đã đối chiếu zero-ref-production-ngoài-sema: 13 funcs +
+1 type hạ xuống unexported (`isKnownType`, `nilCastDefault`, `castable`,
+`indexWriteOK`, `needsTempCapture`, `vectorAxisWriteOK`,
+`requiredElementEnums`, `resolveElementEnumValues`, `elementEnumItem`,
+`resolveGraphProjection`, `newDefaultGuard`/`defaultGuard`,
+`OutputBuffer.isPending/isDeclared`). Exported funcs của sema: 152 → 139
+(đếm bằng git grep cùng một phương pháp trước/sau). Archguard ratchet entry
+`sema.DefaultGuard` → `sema.defaultGuard` theo tên mới.
+
+Hoãn trong trạm này (đã ghi nhận từ 10.6): mổ `Registry` god-struct thành
+các index con — thay đổi này chạm mọi constructor/caller trong sema với
+giá trị cấu trúc thấp hơn rủi ro phá vỡ thứ tự index; đánh giá lại khi
+tour sema quay lại lần hai, không gộp vào đợt chuyển đổi cơ học này.
+
 ## Kết quả thực thi 10.6 (2026-12-29)
 
 Phần thiết kế: `assignable` (143 dòng if-chain tuần tự) thành **ordered rule

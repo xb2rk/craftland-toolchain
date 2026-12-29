@@ -1,4 +1,4 @@
-package sema_test
+package sema
 
 import (
 	"strings"
@@ -9,7 +9,6 @@ import (
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/frontend/ast"
 	"craftland/compiler/internal/frontend/parser"
-	"craftland/compiler/internal/sema"
 	"craftland/compiler/internal/source"
 	"craftland/compiler/internal/toolchain"
 )
@@ -22,7 +21,7 @@ func graphFile(path, gname string, static bool, body ...ast.Decl) *ast.File {
 	return &ast.File{Path: path, Graph: &ast.GraphDecl{Name: gname, Static: static, Body: body}}
 }
 
-func graphRefsRegistry(t *testing.T, ed *toolchain.EditorSnapshot) (*sema.Registry, sema.Module) {
+func graphRefsRegistry(t *testing.T, ed *toolchain.EditorSnapshot) (*Registry, Module) {
 	t.Helper()
 	main := graphFile("project/Main.fcg", "Main", true,
 		&ast.FieldDecl{Name: "Counter", Type: &ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeNamed, Name: "int"}}},
@@ -51,7 +50,7 @@ func graphRefsRegistry(t *testing.T, ed *toolchain.EditorSnapshot) (*sema.Regist
 			&ast.DeclarePropDecl{Name: "Speed", Type: ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeNamed, Name: "int"}}},
 		}},
 	}}
-	reg := sema.Build([]*ast.File{main, libStatic, libInst, helper}, nil, []*ast.File{editor}, ed)
+	reg := Build([]*ast.File{main, libStatic, libInst, helper}, nil, []*ast.File{editor}, ed)
 	return reg, reg.SourceModule("project/Main.fcg")
 }
 
@@ -97,38 +96,38 @@ func TestResolveGraphRefAndProjection(t *testing.T) {
 	intH := sc(dialect.BuiltinInt)
 
 	_, typ, ok := reg.ResolveGraphRef(from, "Main", "LibInst", false)
-	if !ok || !sema.SameType(typ, sc(dialect.BuiltinScriptID)) {
+	if !ok || !SameType(typ, sc(dialect.BuiltinScriptID)) {
 		t.Fatalf("instance graph ref type = %+v/%v, want ScriptID", typ, ok)
 	}
 	_, typ, ok = reg.ResolveGraphRef(from, "Main", "LibStatic", false)
-	if !ok || !sema.SameType(typ, sc(dialect.BuiltinStaticScriptID)) {
+	if !ok || !SameType(typ, sc(dialect.BuiltinStaticScriptID)) {
 		t.Fatalf("static graph ref type = %+v/%v, want StaticScriptID", typ, ok)
 	}
 	_ = intH
 
 	// Alias selector with receiver -> instance graph.
-	entityRecv := sema.RuntimeValue(sema.GenericType(dialect.FamilyEntity, nil))
-	sel := sema.Selector{Qualifier: "LibInst", Receiver: entityRecv, HasReceiver: true}
-	tgt, ok := reg.ResolveGraphProjection(from, "Main", sel, false)
+	entityRecv := RuntimeValue(GenericType(dialect.FamilyEntity, nil))
+	sel := Selector{Qualifier: "LibInst", Receiver: entityRecv, HasReceiver: true}
+	tgt, ok := reg.resolveGraphProjection(from, "Main", sel, false)
 	if !ok || tgt.Static {
 		t.Fatalf("alias+receiver projection = %+v/%v", tgt, ok)
 	}
 	// globalEntity receiver falls back to static graph.
-	sel = sema.Selector{Qualifier: "LibStatic", Receiver: entityRecv, HasReceiver: true, GlobalEntity: true}
-	tgt, ok = reg.ResolveGraphProjection(from, "Main", sel, false)
+	sel = Selector{Qualifier: "LibStatic", Receiver: entityRecv, HasReceiver: true, GlobalEntity: true}
+	tgt, ok = reg.resolveGraphProjection(from, "Main", sel, false)
 	if !ok || !tgt.Static {
 		t.Fatalf("globalEntity fallback = %+v/%v, want static", tgt, ok)
 	}
 	// Domain selector entity<LibInst> with entity receiver.
 	dom := ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeNamed, Name: "LibInst"}}
-	sel = sema.Selector{Domain: &dom, Receiver: entityRecv, HasReceiver: true}
-	tgt, ok = reg.ResolveGraphProjection(from, "Main", sel, false)
+	sel = Selector{Domain: &dom, Receiver: entityRecv, HasReceiver: true}
+	tgt, ok = reg.resolveGraphProjection(from, "Main", sel, false)
 	if !ok || tgt.Graph.Name != "LibI" {
 		t.Fatalf("domain selector = %+v/%v", tgt, ok)
 	}
 	// Domain selector without entity receiver rejects.
-	sel = sema.Selector{Domain: &dom, Receiver: rv(sc(dialect.BuiltinInt)), HasReceiver: true}
-	if _, ok := reg.ResolveGraphProjection(from, "Main", sel, false); ok {
+	sel = Selector{Domain: &dom, Receiver: rv(sc(dialect.BuiltinInt)), HasReceiver: true}
+	if _, ok := reg.resolveGraphProjection(from, "Main", sel, false); ok {
 		t.Errorf("entity<Domain> without entity receiver must reject")
 	}
 }
@@ -137,7 +136,7 @@ func TestGraphFieldTypeAndProjectCandidates(t *testing.T) {
 	reg, from := graphRefsRegistry(t, nil)
 	tgt, _ := reg.ResolveGraphImport(from, "Main", "LibStatic", false, false)
 	typ, ok := reg.GraphFieldType(tgt, "Score")
-	if !ok || !sema.SameType(typ, sc(dialect.BuiltinInt)) {
+	if !ok || !SameType(typ, sc(dialect.BuiltinInt)) {
 		t.Fatalf("Score field = %+v/%v", typ, ok)
 	}
 	if _, ok := reg.GraphFieldType(tgt, "Nope"); ok {
@@ -160,7 +159,7 @@ func TestEditorGraphFieldByTarget(t *testing.T) {
 		"EditorLib.fcc\x00RuntimeGraph": {ID: "g-rt", FieldIDs: map[string]string{"Speed": "f-speed"}},
 	}}
 	reg, _ := graphRefsRegistry(t, ed)
-	ents := reg.Entries(sema.KindGraph, "RuntimeGraph")
+	ents := reg.Entries(KindGraph, "RuntimeGraph")
 	if len(ents) != 1 {
 		t.Fatalf("RuntimeGraph entries = %d, want 1", len(ents))
 	}
@@ -169,7 +168,7 @@ func TestEditorGraphFieldByTarget(t *testing.T) {
 	if !ok || got.FieldID != "f-speed" || got.GraphID != "g-rt" {
 		t.Fatalf("editor field = %+v/%v", got, ok)
 	}
-	if !typ.Valid() || !sema.SameType(typ, sc(dialect.BuiltinInt)) {
+	if !typ.Valid() || !SameType(typ, sc(dialect.BuiltinInt)) {
 		t.Fatalf("editor field joined type = %+v, want int", typ)
 	}
 	if _, _, ok := reg.EditorGraphFieldByTarget(target, "Nope"); ok {
@@ -212,8 +211,8 @@ declare static graph RuntimeGraph {
   Speed int
 }
 `)
-	reg := sema.Build([]*ast.File{main}, nil, []*ast.File{editor}, ed)
-	res := sema.CheckProgram(reg, []*ast.File{main}, sema.PlatformGate{})
+	reg := Build([]*ast.File{main}, nil, []*ast.File{editor}, ed)
+	res := CheckProgram(reg, []*ast.File{main}, PlatformGate{})
 	speedOK, nopeOK := false, false
 	for _, d := range res.Diags.Items() {
 		if strings.Contains(d.Message, "RT") || strings.Contains(d.Message, "Speed") || strings.Contains(d.Message, "Nope") {
@@ -263,8 +262,8 @@ graph Main {
   func Call() { thisEntity<Bag>.AddItem(thisEntity<Bag>.Bag_BottomList, 1) }
 }
 `)
-	reg := sema.Build([]*ast.File{main, lib}, nil, nil, nil)
-	res := sema.CheckProgram(reg, []*ast.File{main, lib}, sema.PlatformGate{})
+	reg := Build([]*ast.File{main, lib}, nil, nil, nil)
+	res := CheckProgram(reg, []*ast.File{main, lib}, PlatformGate{})
 	if res.Diags.HasErrors() {
 		t.Fatalf("entity<alias-graph> member access must check clean, diags=%v", res.Diags.Items())
 	}
@@ -303,8 +302,8 @@ graph Main {
   func Call() { thisEntity<Bag>.AddItem(thisEntity<Bag>.Bag_BottomList, 1) }
 }
 `)
-	reg := sema.Build([]*ast.File{main, lib}, []*ast.File{builtin}, nil, nil)
-	res := sema.CheckProgram(reg, []*ast.File{main, lib}, sema.PlatformGate{})
+	reg := Build([]*ast.File{main, lib}, []*ast.File{builtin}, nil, nil)
+	res := CheckProgram(reg, []*ast.File{main, lib}, PlatformGate{})
 	if res.Diags.HasErrors() {
 		t.Fatalf("alias graph must win over prelude component Bag in postfix position, diags=%v", res.Diags.Items())
 	}
@@ -313,8 +312,8 @@ graph Main {
 func TestGraphFieldWriteModes(t *testing.T) {
 	reg := typeFixtureRegistry(t)
 	i, i64, f, s := sc(dialect.BuiltinInt), sc(dialect.BuiltinInt64), sc(dialect.BuiltinFloat), sc(dialect.BuiltinString)
-	write := func(fieldType sema.TypeHandle, value sema.CastValue, op ast.BinaryOp, compound, external bool) bool {
-		return reg.CompatibleValue(fieldType, value, sema.GraphFieldCompat(op, compound, external))
+	write := func(fieldType TypeHandle, value CastValue, op ast.BinaryOp, compound, external bool) bool {
+		return reg.CompatibleValue(fieldType, value, GraphFieldCompat(op, compound, external))
 	}
 
 	if !write(i, rv(i), ast.OpAdd, false, false) {
@@ -352,26 +351,26 @@ func TestGraphFieldWriteModes(t *testing.T) {
 func TestGraphRefPayloads(t *testing.T) {
 	reg, from := graphRefsRegistry(t, nil)
 	tgt, _ := reg.ResolveGraphImport(from, "Main", "LibStatic", false, false)
-	ref := sema.NewGraphRef(tgt.Graph, tgt.Static)
-	if ref.Kind != sema.RefGraphRef || !ref.Validate() {
+	ref := NewGraphRef(tgt.Graph, tgt.Static)
+	if ref.Kind != RefGraphRef || !ref.Validate() {
 		t.Fatalf("graph ref = %+v", ref)
 	}
-	if p := ref.Payload.(*sema.GraphRefPayload); !p.Static || p.Target != tgt.Graph {
+	if p := ref.Payload.(*GraphRefPayload); !p.Static || p.Target != tgt.Graph {
 		t.Fatalf("graph ref payload = %+v", p)
 	}
-	fref := sema.NewGraphFieldRef(tgt.Graph, "Score", false)
-	if fref.Kind != sema.RefGraphField || !fref.Validate() {
+	fref := NewGraphFieldRef(tgt.Graph, "Score", false)
+	if fref.Kind != RefGraphField || !fref.Validate() {
 		t.Fatalf("graph field ref = %+v", fref)
 	}
-	if p := fref.Payload.(*sema.GraphFieldRefPayload); p.Field != "Score" || p.Editor {
+	if p := fref.Payload.(*GraphFieldRefPayload); p.Field != "Score" || p.Editor {
 		t.Fatalf("graph field payload = %+v", p)
 	}
-	eref := sema.NewEntityRef(true)
-	if eref.Kind != sema.RefEntityRef || !eref.Validate() {
+	eref := NewEntityRef(true)
+	if eref.Kind != RefEntityRef || !eref.Validate() {
 		t.Fatalf("entity ref = %+v", eref)
 	}
-	if sema.RefGraphRef.String() != "graph_ref" || sema.RefGraphField.String() != "graph_field" ||
-		sema.RefEntityRef.String() != "entity_ref" {
+	if RefGraphRef.String() != "graph_ref" || RefGraphField.String() != "graph_field" ||
+		RefEntityRef.String() != "entity_ref" {
 		t.Errorf("graph ref spellings drifted")
 	}
 }
@@ -382,12 +381,12 @@ func TestDerivedEntityGraphArg(t *testing.T) {
 	al := alloc.New(dialect.IDFloor, nil)
 	reg.AttachAllocator(al)
 	reg.AllocateNamedSymbols(al)
-	ents := reg.Entries(sema.KindGraph, "LibI")
+	ents := reg.Entries(KindGraph, "LibI")
 	if len(ents) != 1 {
 		t.Fatalf("LibI entries = %d", len(ents))
 	}
-	graphH := sema.NamedType(ents[0].Symbol.ID)
-	entH := sema.GenericType(dialect.FamilyEntity, []sema.TypeHandle{graphH})
+	graphH := NamedType(ents[0].Symbol.ID)
+	entH := GenericType(dialect.FamilyEntity, []TypeHandle{graphH})
 	id, ok := reg.DerivedTypeID(entH)
 	if !ok || id == 0 {
 		t.Fatalf("entity<graph> intern = %d/%v", id, ok)

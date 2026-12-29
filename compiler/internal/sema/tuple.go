@@ -68,7 +68,7 @@ type NamedValue struct {
 // TupleFieldValue is one planned literal field in declaration
 // order: its resolved type and slot, whether the literal
 // overrides it, and whether the declaration carries a default
-// the checker should bind (under DefaultGuard) when absent.
+// the checker should bind (under defaultGuard) when absent.
 type TupleFieldValue struct {
 	Name        string
 	Type        TypeHandle
@@ -125,23 +125,23 @@ func (r *Registry) TupleLiteralPlan(target TypeHandle, overrides []NamedValue) (
 	return plan, true
 }
 
-// DefaultGuard tracks tuple declarations whose defaults are
+// defaultGuard tracks tuple declarations whose defaults are
 // currently being bound, rejecting recursive re-entry for the
 // same declaration (V1 TupleDefaults map). The checker enters
 // around default binding and leaves afterwards; distinct
 // tuples may nest.
-type DefaultGuard struct {
+type defaultGuard struct {
 	active map[SymbolID]bool
 }
 
-// NewDefaultGuard returns an empty guard.
-func NewDefaultGuard() *DefaultGuard {
-	return &DefaultGuard{active: map[SymbolID]bool{}}
+// newDefaultGuard returns an empty guard.
+func newDefaultGuard() *defaultGuard {
+	return &defaultGuard{active: map[SymbolID]bool{}}
 }
 
 // Enter marks a tuple's defaults as being bound; it returns
 // false when the same tuple is already being bound.
-func (g *DefaultGuard) Enter(target SymbolID) bool {
+func (g *defaultGuard) Enter(target SymbolID) bool {
 	if g.active[target] {
 		return false
 	}
@@ -150,6 +150,6 @@ func (g *DefaultGuard) Enter(target SymbolID) bool {
 }
 
 // Leave ends a tuple's default binding.
-func (g *DefaultGuard) Leave(target SymbolID) {
+func (g *defaultGuard) Leave(target SymbolID) {
 	delete(g.active, target)
 }

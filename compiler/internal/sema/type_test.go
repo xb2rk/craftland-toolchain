@@ -1,4 +1,4 @@
-package sema_test
+package sema
 
 import (
 	"path/filepath"
@@ -6,7 +6,6 @@ import (
 
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/frontend/ast"
-	"craftland/compiler/internal/sema"
 	"craftland/compiler/internal/toolchain"
 )
 
@@ -18,7 +17,7 @@ import (
 // translated in TestScalarCarrierEnumInference and
 // TestLoopIndexType.
 
-func typeFixtureRegistry(t *testing.T) *sema.Registry {
+func typeFixtureRegistry(t *testing.T) *Registry {
 	t.Helper()
 	// package dir: internal/sema -> compiler root is ../..
 	root := filepath.Join("..", "..", "testdata", "corpus_v1", "sema-type-assign")
@@ -27,19 +26,19 @@ func typeFixtureRegistry(t *testing.T) *sema.Registry {
 	for _, f := range builtin {
 		f.Path = filepath.Base(f.Path)
 	}
-	return sema.Build(project, builtin, nil, nil)
+	return Build(project, builtin, nil, nil)
 }
 
 func namedType(name string) ast.DomainType {
 	return ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeNamed, Name: name}}
 }
 
-func typeModule(t *testing.T, reg *sema.Registry) sema.Module {
+func typeModule(t *testing.T, reg *Registry) Module {
 	t.Helper()
 	return reg.SourceModule("project/Types.fcc")
 }
 
-func resolveOK(t *testing.T, reg *sema.Registry, from sema.Module, dt ast.DomainType) sema.TypeHandle {
+func resolveOK(t *testing.T, reg *Registry, from Module, dt ast.DomainType) TypeHandle {
 	t.Helper()
 	h, ok := reg.ResolveType(from, dt)
 	if !ok || !h.Valid() {
@@ -54,17 +53,17 @@ func TestResolveTypeHandles(t *testing.T) {
 
 	// Scalar carrier spellings resolve through the dialect table.
 	h := resolveOK(t, reg, from, namedType("int"))
-	if p, ok := h.Payload.(*sema.ScalarTypePayload); !ok || p.Carrier != dialect.BuiltinInt {
+	if p, ok := h.Payload.(*ScalarTypePayload); !ok || p.Carrier != dialect.BuiltinInt {
 		t.Fatalf("int handle = %+v", h.Payload)
 	}
 	// Named project enum.
 	h = resolveOK(t, reg, from, namedType("Mood"))
-	if p, ok := h.Payload.(*sema.NamedTypePayload); !ok || p.Target.Kind != sema.KindEnum || p.Target.Name != "Mood" {
+	if p, ok := h.Payload.(*NamedTypePayload); !ok || p.Target.Kind != KindEnum || p.Target.Name != "Mood" {
 		t.Fatalf("Mood handle = %+v", h.Payload)
 	}
 	// Builtin enum resolves through the prelude fallback.
 	h = resolveOK(t, reg, from, namedType("BuiltinEnum"))
-	if p, ok := h.Payload.(*sema.NamedTypePayload); !ok || p.Target.Origin != sema.OriginBuiltin {
+	if p, ok := h.Payload.(*NamedTypePayload); !ok || p.Target.Origin != OriginBuiltin {
 		t.Fatalf("BuiltinEnum handle = %+v", h.Payload)
 	}
 	// Unknown names are invalid handles, never guesses.
@@ -75,7 +74,7 @@ func TestResolveTypeHandles(t *testing.T) {
 	listDT := ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeGeneric, Name: "List",
 		Family: ast.FamilyList, Args: []ast.DomainType{namedType("int")}}}
 	h = resolveOK(t, reg, from, listDT)
-	if _, ok := h.Payload.(*sema.ListTypePayload); !ok {
+	if _, ok := h.Payload.(*ListTypePayload); !ok {
 		t.Fatalf("List<int> handle = %+v", h.Payload)
 	}
 	funcDT := ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeFunc, Func: &ast.FuncTypeRef{
@@ -85,7 +84,7 @@ func TestResolveTypeHandles(t *testing.T) {
 		},
 	}}}
 	h = resolveOK(t, reg, from, funcDT)
-	if _, ok := h.Payload.(*sema.FuncTypePayload); !ok {
+	if _, ok := h.Payload.(*FuncTypePayload); !ok {
 		t.Fatalf("inline func handle = %+v", h.Payload)
 	}
 }
@@ -97,15 +96,15 @@ func TestSameType(t *testing.T) {
 	from := typeModule(t, reg)
 	intH := resolveOK(t, reg, from, namedType("int"))
 	intH2 := resolveOK(t, reg, from, namedType("int"))
-	if !sema.SameType(intH, intH2) {
+	if !SameType(intH, intH2) {
 		t.Errorf("int must equal int")
 	}
 	mood := resolveOK(t, reg, from, namedType("Mood"))
 	plain := resolveOK(t, reg, from, namedType("PlainRank"))
-	if sema.SameType(mood, plain) {
+	if SameType(mood, plain) {
 		t.Errorf("distinct enums must not be same type")
 	}
-	if sema.SameType(sema.TypeHandle{}, intH) || sema.SameType(intH, sema.TypeHandle{}) {
+	if SameType(TypeHandle{}, intH) || SameType(intH, TypeHandle{}) {
 		t.Errorf("invalid handle is same as nothing")
 	}
 }
@@ -154,12 +153,12 @@ func TestNilCastDefault(t *testing.T) {
 	from := typeModule(t, reg)
 	// (nil as Mood) defaults to the string zero of its carrier chain.
 	mood := resolveOK(t, reg, from, namedType("Mood"))
-	if got, ok := reg.NilCastDefault(mood); !ok || got != dialect.BuiltinString {
-		t.Errorf("NilCastDefault(Mood) = %v/%v, want string", got, ok)
+	if got, ok := reg.nilCastDefault(mood); !ok || got != dialect.BuiltinString {
+		t.Errorf("nilCastDefault(Mood) = %v/%v, want string", got, ok)
 	}
 	view := resolveOK(t, reg, from, namedType("View"))
-	if _, ok := reg.NilCastDefault(view); ok {
-		t.Errorf("NilCastDefault(View) must be absent (nil)")
+	if _, ok := reg.nilCastDefault(view); ok {
+		t.Errorf("nilCastDefault(View) must be absent (nil)")
 	}
 }
 
@@ -169,13 +168,13 @@ func TestLoopIndexType(t *testing.T) {
 	from := typeModule(t, reg)
 	for _, name := range []string{"int", "float", "Number"} {
 		h := resolveOK(t, reg, from, namedType(name))
-		if !sema.LoopIndexType(h) {
+		if !LoopIndexType(h) {
 			t.Errorf("LoopIndexType(%s) = false, want true", name)
 		}
 	}
 	for _, name := range []string{"string", "int64", "BigFloat", "bool"} {
 		h := resolveOK(t, reg, from, namedType(name))
-		if sema.LoopIndexType(h) {
+		if LoopIndexType(h) {
 			t.Errorf("LoopIndexType(%s) = true, want false", name)
 		}
 	}
@@ -184,8 +183,8 @@ func TestLoopIndexType(t *testing.T) {
 func TestAssignableMatrix(t *testing.T) {
 	reg := typeFixtureRegistry(t)
 	from := typeModule(t, reg)
-	byName := func(n string) sema.TypeHandle { return resolveOK(t, reg, from, namedType(n)) }
-	listOf := func(n string) sema.TypeHandle {
+	byName := func(n string) TypeHandle { return resolveOK(t, reg, from, namedType(n)) }
+	listOf := func(n string) TypeHandle {
 		return resolveOK(t, reg, from, ast.DomainType{Type: ast.TypeRef{
 			Kind: ast.TypeGeneric, Name: "List", Family: ast.FamilyList,
 			Args: []ast.DomainType{namedType(n)},
@@ -193,7 +192,7 @@ func TestAssignableMatrix(t *testing.T) {
 	}
 	cases := []struct {
 		desc         string
-		want, actual sema.TypeHandle
+		want, actual TypeHandle
 		inContainer  bool
 		ok           bool
 	}{
@@ -231,7 +230,7 @@ func TestAssignableMatrix(t *testing.T) {
 		{"list same elem", listOf("int"), listOf("int"), false, true},
 		{"list elem strict pair blocked in container", listOf("BigFloat"), listOf("int"), false, false},
 		{"list elem mismatch", listOf("int"), listOf("string"), false, false},
-		{"unknown want", sema.TypeHandle{}, byName("int"), false, false},
+		{"unknown want", TypeHandle{}, byName("int"), false, false},
 	}
 	for _, tc := range cases {
 		if got := fitsType(reg, tc.want, tc.actual, tc.inContainer); got != tc.ok {
@@ -250,7 +249,7 @@ func TestAssignableMatrix(t *testing.T) {
 // source_types.go). Without a mirror join the names stay
 // distinct, and type/enum ID spaces never cross.
 func TestAssignableSameMirrorBuiltin(t *testing.T) {
-	byName := func(reg *sema.Registry, n string) sema.TypeHandle {
+	byName := func(reg *Registry, n string) TypeHandle {
 		return resolveOK(t, reg, typeModule(t, reg), namedType(n))
 	}
 	reg := typeFixtureRegistry(t)
@@ -270,7 +269,7 @@ func TestAssignableSameMirrorBuiltin(t *testing.T) {
 	if !fitsType(reg, byName(reg, "NewSwitchType"), byName(reg, "LegacySwitchType"), false) {
 		t.Errorf("enum pair sharing mirror ID 247 must assign")
 	}
-	res := reg.Cast(byName(reg, "NewSwitchType"), sema.RuntimeValue(byName(reg, "LegacySwitchType")))
+	res := reg.Cast(byName(reg, "NewSwitchType"), RuntimeValue(byName(reg, "LegacySwitchType")))
 	if !res.OK {
 		t.Errorf("cast across same-mirror enum pair must accept, got %+v", res)
 	}
@@ -290,17 +289,17 @@ func TestAssignableSameMirrorBuiltin(t *testing.T) {
 func TestIsKnownTypeAndFuncEquivalence(t *testing.T) {
 	reg := typeFixtureRegistry(t)
 	from := typeModule(t, reg)
-	if !sema.IsKnownType(resolveOK(t, reg, from, namedType("int"))) {
+	if !isKnownType(resolveOK(t, reg, from, namedType("int"))) {
 		t.Errorf("int handle must be known")
 	}
-	if sema.IsKnownType(sema.TypeHandle{}) {
+	if isKnownType(TypeHandle{}) {
 		t.Errorf("invalid handle must not be known")
 	}
 
 	// Named funcpoint vs inline signature: equivalent iff
 	// async, per-param (type,out), and result all match.
 	scoreFunc := resolveOK(t, reg, from, namedType("ScoreFunc"))
-	inline := func(async bool, out bool, result string) sema.TypeHandle {
+	inline := func(async bool, out bool, result string) TypeHandle {
 		return resolveOK(t, reg, from, ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeFunc,
 			Func: &ast.FuncTypeRef{Async: async, Sig: ast.Signature{
 				Params: []ast.ParamWithOut{{Name: "v", Out: out, Type: namedType("int")}},
@@ -330,7 +329,7 @@ func TestIsKnownTypeAndFuncEquivalence(t *testing.T) {
 func TestMapEntityAndAliasIntersection(t *testing.T) {
 	reg := typeFixtureRegistry(t)
 	from := typeModule(t, reg)
-	mapOf := func(k, v string) sema.TypeHandle {
+	mapOf := func(k, v string) TypeHandle {
 		return resolveOK(t, reg, from, ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeGeneric,
 			Name: "Map", Family: ast.FamilyMap,
 			Args: []ast.DomainType{namedType(k), namedType(v)}}})
@@ -351,10 +350,10 @@ func TestMapEntityAndAliasIntersection(t *testing.T) {
 	entityDT := ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeGeneric, Name: "entity",
 		Family: ast.FamilyEntity, Args: []ast.DomainType{namedType("View")}}}
 	ent := resolveOK(t, reg, from, entityDT)
-	if _, ok := ent.Payload.(*sema.GenericTypePayload); !ok {
+	if _, ok := ent.Payload.(*GenericTypePayload); !ok {
 		t.Fatalf("entity<View> payload = %T", ent.Payload)
 	}
-	if !sema.SameType(ent, resolveOK(t, reg, from, entityDT)) {
+	if !SameType(ent, resolveOK(t, reg, from, entityDT)) {
 		t.Errorf("entity<View> must be same as itself")
 	}
 	if _, ok := reg.ScalarCarrier(ent); ok {
@@ -376,7 +375,7 @@ func TestMapEntityAndAliasIntersection(t *testing.T) {
 	editor := &ast.File{Path: "Ed.fcc", HeaderDecls: []ast.Decl{
 		&ast.EnumDecl{Name: ast.DomainType{Type: ast.TypeRef{Name: "EdEnum"}}},
 	}}
-	reg2 := sema.Build([]*ast.File{
+	reg2 := Build([]*ast.File{
 		{Path: "project/Main.fcc", HeaderDecls: []ast.Decl{
 			alias("BothInt", ast.AliasAnd, "int", "int"),
 			alias("Mixed", ast.AliasAnd, "int", "string"),
@@ -400,7 +399,7 @@ func TestMapEntityAndAliasIntersection(t *testing.T) {
 		t.Errorf("string must accept string|int alias actual (V1 string rule before alias expansion)")
 	}
 	ed := resolveOK(t, reg2, from2, namedType("EdEnum"))
-	if p := ed.Payload.(*sema.NamedTypePayload); p.Target.Origin != sema.OriginEditor {
+	if p := ed.Payload.(*NamedTypePayload); p.Target.Origin != OriginEditor {
 		t.Errorf("EdEnum origin = %v, want editor prelude", p.Target.Origin)
 	}
 }
@@ -417,11 +416,11 @@ func TestBareEntityResolution(t *testing.T) {
 	reg := typeFixtureRegistry(t)
 	from := typeModule(t, reg)
 	bare := resolveOK(t, reg, from, namedType("entity"))
-	if !sema.SameType(bare, sema.GenericType(dialect.FamilyEntity, nil)) {
+	if !SameType(bare, GenericType(dialect.FamilyEntity, nil)) {
 		t.Fatalf("bare entity handle = %+v, want Generic(entity,nil)", bare)
 	}
 	reserved := resolveOK(t, reg, from, ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeReserved, Name: "entity"}})
-	if !sema.SameType(reserved, bare) {
+	if !SameType(reserved, bare) {
 		t.Fatalf("reserved bare entity = %+v, want %+v", reserved, bare)
 	}
 	listEnt := resolveOK(t, reg, from, ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeGeneric,
@@ -445,7 +444,7 @@ func TestBareEntityResolution(t *testing.T) {
 	if !fitsType(reg, bare, bare, false) {
 		t.Errorf("bare entity must assign to itself")
 	}
-	for name, h := range map[string]sema.TypeHandle{
+	for name, h := range map[string]TypeHandle{
 		"bare entity": bare, "entity<View>": entView,
 		"List<int>": resolveOK(t, reg, from, ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeGeneric,
 			Name: "List", Family: ast.FamilyList, Args: []ast.DomainType{namedType("int")}}}),
@@ -471,7 +470,7 @@ func TestAliasChainAndCycle(t *testing.T) {
 		aliasTo("Alpha", "Beta"), aliasTo("Beta", "int"),
 		aliasTo("CycA", "CycB"), aliasTo("CycB", "CycA"),
 	}}
-	reg := sema.Build([]*ast.File{f}, nil, nil, nil)
+	reg := Build([]*ast.File{f}, nil, nil, nil)
 	from := reg.SourceModule("project/Alias.fcc")
 	intH := resolveOK(t, reg, from, namedType("int"))
 	alpha := resolveOK(t, reg, from, namedType("Alpha"))

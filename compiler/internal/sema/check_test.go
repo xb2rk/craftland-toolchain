@@ -1,4 +1,4 @@
-package sema_test
+package sema
 
 import (
 	"os"
@@ -11,18 +11,17 @@ import (
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/frontend/ast"
 	"craftland/compiler/internal/frontend/parser"
-	"craftland/compiler/internal/sema"
 	"craftland/compiler/internal/source"
 )
 
 const checkerFixtureRoot = "../../testdata/corpus_v1/sema-checker-walker"
 
-func buildCheckerFixture(t *testing.T) (*sema.Registry, []*ast.File, *ast.File) {
+func buildCheckerFixture(t *testing.T) (*Registry, []*ast.File, *ast.File) {
 	t.Helper()
 	root := filepath.Join(checkerFixtureRoot)
 	project := parseFixtureAt(t, root, "project/Assets/Types.fcc", "project/Assets/Other.fcg", "project/Assets/Main.fcg")
 	builtin := parseFixtureAt(t, root, "builtin/Lib.fcc")
-	reg := sema.Build(project, builtin, nil, nil)
+	reg := Build(project, builtin, nil, nil)
 	var main *ast.File
 	for _, f := range project {
 		if f.Path == "project/Assets/Main.fcg" {
@@ -196,8 +195,8 @@ func findFieldDecls(root ast.Node) []*ast.FieldDecl {
 	return out
 }
 
-func scalarIs(h sema.TypeHandle, b dialect.BuiltinType) bool {
-	p, ok := h.Payload.(*sema.ScalarTypePayload)
+func scalarIs(h TypeHandle, b dialect.BuiltinType) bool {
+	p, ok := h.Payload.(*ScalarTypePayload)
 	return ok && p.Carrier == b
 }
 
@@ -206,7 +205,7 @@ func scalarIs(h sema.TypeHandle, b dialect.BuiltinType) bool {
 // the walker visits must carry a resolved entry.
 func TestCheckerValidFixtureClean(t *testing.T) {
 	reg, project, _ := buildCheckerFixture(t)
-	res := sema.CheckProgram(reg, project, sema.PlatformGate{})
+	res := CheckProgram(reg, project, PlatformGate{})
 	if res.Diags.HasErrors() {
 		for _, d := range res.Diags.Items() {
 			t.Errorf("unexpected diag %s %s: %s", d.Rule, d.Phase, d.Message)
@@ -233,17 +232,17 @@ func TestCheckerValidFixtureClean(t *testing.T) {
 // value, tuple field, vector axis, graph field, property.
 func TestCheckerRefKinds(t *testing.T) {
 	reg, project, main := buildCheckerFixture(t)
-	res := sema.CheckProgram(reg, project, sema.PlatformGate{})
+	res := CheckProgram(reg, project, PlatformGate{})
 	if res.Diags.HasErrors() {
 		t.Fatalf("fixture diags: %v", res.Diags.Items())
 	}
-	kindOf := func(n ast.Node) sema.RefKind {
+	kindOf := func(n ast.Node) RefKind {
 		r, ok := res.ByNode[n]
 		if !ok {
 			t.Fatalf("no entry for %T %v", n, n.Span())
 		}
 		if !r.HasRef {
-			return sema.RefNone
+			return RefNone
 		}
 		return r.Ref.Kind
 	}
@@ -252,12 +251,12 @@ func TestCheckerRefKinds(t *testing.T) {
 	for _, id := range findIdents(main) {
 		switch id.Name {
 		case "step", "total", "fresh":
-			if kindOf(id) != sema.RefLocal {
+			if kindOf(id) != RefLocal {
 				t.Errorf("ident %q kind = %v, want RefLocal", id.Name, kindOf(id))
 			}
 			sawLocal = true
 		case "Score":
-			if kindOf(id) != sema.RefSelfField {
+			if kindOf(id) != RefSelfField {
 				t.Errorf("ident Score kind = %v, want RefSelfField", kindOf(id))
 			}
 			sawSelf = true
@@ -271,11 +270,11 @@ func TestCheckerRefKinds(t *testing.T) {
 	var sawOwn, sawOut, sawQualified, sawBuiltin bool
 	for _, c := range findCalls(main) {
 		r, ok := res.ByNode[c]
-		if !ok || !r.HasRef || r.Ref.Kind != sema.RefCall {
+		if !ok || !r.HasRef || r.Ref.Kind != RefCall {
 			t.Errorf("call at %v kind = %v ok=%v, want RefCall", c.Span(), r.Ref.Kind, ok)
 			continue
 		}
-		p := r.Ref.Payload.(*sema.CallRefPayload)
+		p := r.Ref.Payload.(*CallRefPayload)
 		if !p.HasTarget {
 			t.Errorf("call at %v has no target", c.Span())
 			continue
@@ -309,20 +308,20 @@ func TestCheckerRefKinds(t *testing.T) {
 			continue
 		}
 		switch r.Ref.Kind {
-		case sema.RefEnumValue:
+		case RefEnumValue:
 			sawEnum = true
-		case sema.RefTupleField:
+		case RefTupleField:
 			sawTuple = true
-		case sema.RefVectorAxis:
+		case RefVectorAxis:
 			sawAxis = true
-		case sema.RefProperty:
-			p := r.Ref.Payload.(*sema.PropertyRefPayload)
+		case RefProperty:
+			p := r.Ref.Payload.(*PropertyRefPayload)
 			if p.Static {
 				sawStatic = true
 			} else {
 				sawProp = true
 			}
-		case sema.RefGraphField:
+		case RefGraphField:
 			sawGraphField = true
 		}
 	}
@@ -360,8 +359,8 @@ func TestCheckerRefKinds(t *testing.T) {
 func TestCheckerInvalidFixtureDiags(t *testing.T) {
 	root := filepath.Join(checkerFixtureRoot)
 	project := parseFixtureAt(t, root, "invalid/Assets/Bad.fcg")
-	reg := sema.Build(project, nil, nil, nil)
-	res := sema.CheckProgram(reg, project, sema.PlatformGate{})
+	reg := Build(project, nil, nil, nil)
+	res := CheckProgram(reg, project, PlatformGate{})
 	if !res.Diags.HasErrors() {
 		t.Fatal("invalid fixture produced no diagnostics")
 	}
@@ -369,7 +368,7 @@ func TestCheckerInvalidFixtureDiags(t *testing.T) {
 	for _, d := range res.Diags.Items() {
 		seen[string(d.Rule)] = true
 	}
-	for _, want := range []string{string(sema.RuleSemaAssignMismatch), string(sema.RuleSemaUnresolvedName), string(sema.RuleSemaJumpOutsideLoop), string(sema.RuleSemaSwitchUnsupported)} {
+	for _, want := range []string{string(RuleSemaAssignMismatch), string(RuleSemaUnresolvedName), string(RuleSemaJumpOutsideLoop), string(RuleSemaSwitchUnsupported)} {
 		if !seen[want] {
 			t.Errorf("missing diag rule %q (seen %v)", want, seen)
 		}
@@ -383,7 +382,7 @@ func TestCheckerInvalidFixtureDiags(t *testing.T) {
 // bare reference itself (V1's entity<Entity> Typ is not used).
 func TestCheckerEntityRefsV3(t *testing.T) {
 	reg, project, main := buildCheckerFixture(t)
-	res := sema.CheckProgram(reg, project, sema.PlatformGate{})
+	res := CheckProgram(reg, project, PlatformGate{})
 	if res.Diags.HasErrors() {
 		t.Fatalf("fixture diags: %v", res.Diags.Items())
 	}
@@ -394,14 +393,14 @@ func TestCheckerEntityRefsV3(t *testing.T) {
 			return
 		}
 		r, ok2 := res.ByNode[er]
-		if !ok2 || !r.HasRef || r.Ref.Kind != sema.RefEntityRef {
+		if !ok2 || !r.HasRef || r.Ref.Kind != RefEntityRef {
 			t.Errorf("entity ref at %v kind = %v, want RefEntityRef", er.Span(), r.Ref.Kind)
 			return
 		}
-		if !r.HasType || !sema.SameType(r.Type, sema.GenericType(dialect.FamilyEntity, nil)) {
+		if !r.HasType || !SameType(r.Type, GenericType(dialect.FamilyEntity, nil)) {
 			t.Errorf("entity ref type = %+v, want bare entity generic", r.Type)
 		}
-		p := r.Ref.Payload.(*sema.EntityRefPayload)
+		p := r.Ref.Payload.(*EntityRefPayload)
 		if p.Global {
 			sawGlobal = true
 		} else {
@@ -417,8 +416,8 @@ func TestCheckerEntityRefsV3(t *testing.T) {
 // identical diagnostic sets and identical resolved kinds/types.
 func TestCheckerDeterministic(t *testing.T) {
 	reg, project, _ := buildCheckerFixture(t)
-	a := sema.CheckProgram(reg, project, sema.PlatformGate{})
-	b := sema.CheckProgram(reg, project, sema.PlatformGate{})
+	a := CheckProgram(reg, project, PlatformGate{})
+	b := CheckProgram(reg, project, PlatformGate{})
 	if len(a.Diags.Items()) != len(b.Diags.Items()) || len(a.ByNode) != len(b.ByNode) {
 		t.Fatalf("run mismatch: diags %d vs %d, nodes %d vs %d",
 			len(a.Diags.Items()), len(b.Diags.Items()), len(a.ByNode), len(b.ByNode))
@@ -434,7 +433,7 @@ func TestCheckerDeterministic(t *testing.T) {
 		if ra.HasRef && ra.Ref.Kind != rb.Ref.Kind {
 			t.Errorf("node %T kind %v vs %v", n, ra.Ref.Kind, rb.Ref.Kind)
 		}
-		if ra.HasType && rb.HasType && !sema.SameType(ra.Type, rb.Type) {
+		if ra.HasType && rb.HasType && !SameType(ra.Type, rb.Type) {
 			t.Errorf("node %T type differs between runs", n)
 		}
 	}
@@ -499,9 +498,9 @@ func TestCheckerCorpusSmoke(t *testing.T) {
 				files = append(files, f)
 			}
 		}
-		reg := sema.Build(files, nil, nil, nil)
-		a := sema.CheckProgram(reg, files, sema.PlatformGate{})
-		b2 := sema.CheckProgram(reg, files, sema.PlatformGate{})
+		reg := Build(files, nil, nil, nil)
+		a := CheckProgram(reg, files, PlatformGate{})
+		b2 := CheckProgram(reg, files, PlatformGate{})
 		if len(a.Diags.Items()) != len(b2.Diags.Items()) || len(a.ByNode) != len(b2.ByNode) {
 			t.Errorf("set %s: nondeterministic walker (diags %d/%d nodes %d/%d)",
 				key, len(a.Diags.Items()), len(b2.Diags.Items()), len(a.ByNode), len(b2.ByNode))
@@ -517,7 +516,7 @@ func TestCheckerCorpusSmoke(t *testing.T) {
 // land in the typed side tables lower will consume.
 func TestCheckerSigsRecorded(t *testing.T) {
 	reg, project, main := buildCheckerFixture(t)
-	res := sema.CheckProgram(reg, project, sema.PlatformGate{})
+	res := CheckProgram(reg, project, PlatformGate{})
 	funcs := findFuncDecls(main)
 	if len(funcs) == 0 {
 		t.Fatal("no FuncDecls in Main")
@@ -550,7 +549,7 @@ func TestCheckerSigsRecorded(t *testing.T) {
 // bind/control.go commits header outputs before the body):
 // `Try(out var x) && x > 0` resolves x in the right operand
 // and in the body, but the producing call itself never sees
-// its own output. Consumes sema.OutputBuffer in the checker.
+// its own output. Consumes OutputBuffer in the checker.
 func TestCheckerOutVarHeaderCommitTiming(t *testing.T) {
 	src := `graph G {
   func Try(out var v int) bool {
@@ -580,11 +579,11 @@ func TestCheckerOutVarHeaderCommitTiming(t *testing.T) {
 	if f == nil || bag.HasErrors() {
 		t.Fatalf("parse: %v", bag.Items())
 	}
-	reg := sema.Build([]*ast.File{f}, nil, nil, nil)
-	res := sema.CheckProgram(reg, []*ast.File{f}, sema.PlatformGate{})
+	reg := Build([]*ast.File{f}, nil, nil, nil)
+	res := CheckProgram(reg, []*ast.File{f}, PlatformGate{})
 	var unresolved []string
 	for _, d := range res.Diags.Items() {
-		if d.Rule == sema.RuleSemaUnresolvedName {
+		if d.Rule == RuleSemaUnresolvedName {
 			unresolved = append(unresolved, d.Message)
 		}
 	}
@@ -617,8 +616,8 @@ static graph G {
 	if f == nil || bag.HasErrors() {
 		t.Fatalf("parse: %v", bag.Items())
 	}
-	reg := sema.Build([]*ast.File{f}, nil, nil, nil)
-	res := sema.CheckProgram(reg, []*ast.File{f}, sema.PlatformGate{})
+	reg := Build([]*ast.File{f}, nil, nil, nil)
+	res := CheckProgram(reg, []*ast.File{f}, PlatformGate{})
 	found := 0
 	for _, d := range res.Diags.Items() {
 		if strings.Contains(d.Message, "async func must not declare a result type") {

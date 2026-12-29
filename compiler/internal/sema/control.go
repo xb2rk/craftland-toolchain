@@ -164,8 +164,8 @@ func (b *OutputBuffer) Queue(name string, typ TypeHandle) bool {
 	return true
 }
 
-// IsPending reports whether name is queued but uncommitted.
-func (b *OutputBuffer) IsPending(name string) bool {
+// isPending reports whether name is queued but uncommitted.
+func (b *OutputBuffer) isPending(name string) bool {
 	for _, p := range b.pending {
 		if p.Name == name {
 			return true
@@ -174,8 +174,8 @@ func (b *OutputBuffer) IsPending(name string) bool {
 	return false
 }
 
-// IsDeclared reports whether name has been committed.
-func (b *OutputBuffer) IsDeclared(name string) bool {
+// isDeclared reports whether name has been committed.
+func (b *OutputBuffer) isDeclared(name string) bool {
 	return b.declared[name]
 }
 

@@ -1,11 +1,10 @@
-package sema_test
+package sema
 
 import (
 	"testing"
 
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/frontend/ast"
-	"craftland/compiler/internal/sema"
 )
 
 // sema-tuple-fields red tests. Semantics: V1 bind/tuple_fields.go
@@ -13,10 +12,10 @@ import (
 // overrides with duplicate/unknown rejection, recursive default
 // binding guarded per tuple declaration.
 
-func tupleInlineRegistry(t *testing.T, decls ...ast.Decl) (*sema.Registry, sema.Module) {
+func tupleInlineRegistry(t *testing.T, decls ...ast.Decl) (*Registry, Module) {
 	t.Helper()
 	f := &ast.File{Path: "project/Tup.fcc", HeaderDecls: decls}
-	reg := sema.Build([]*ast.File{f}, nil, nil, nil)
+	reg := Build([]*ast.File{f}, nil, nil, nil)
 	return reg, reg.SourceModule("project/Tup.fcc")
 }
 
@@ -38,11 +37,11 @@ func TestTupleFieldType(t *testing.T) {
 	pair := resolveOK(t, reg, from, namedType("Pair"))
 
 	typ, slot, ok := reg.TupleFieldType(pair, "Low")
-	if !ok || slot != 0 || !sema.SameType(typ, sc(dialect.BuiltinInt)) {
+	if !ok || slot != 0 || !SameType(typ, sc(dialect.BuiltinInt)) {
 		t.Fatalf("Pair.Low = %+v slot=%d ok=%v", typ, slot, ok)
 	}
 	typ, slot, ok = reg.TupleFieldType(pair, "High")
-	if !ok || slot != 1 || !sema.SameType(typ, sc(dialect.BuiltinInt)) {
+	if !ok || slot != 1 || !SameType(typ, sc(dialect.BuiltinInt)) {
 		t.Fatalf("Pair.High = %+v slot=%d ok=%v", typ, slot, ok)
 	}
 	if _, _, ok := reg.TupleFieldType(pair, "Nope"); ok {
@@ -76,7 +75,7 @@ func TestTupleLiteralPlan(t *testing.T) {
 	pair := resolveOK(t, reg, from, namedType("Pair"))
 	i, s := sc(dialect.BuiltinInt), sc(dialect.BuiltinString)
 
-	plan, ok := reg.TupleLiteralPlan(pair, []sema.NamedValue{
+	plan, ok := reg.TupleLiteralPlan(pair, []NamedValue{
 		{Name: "High", Value: rv(i)},
 	})
 	if !ok || len(plan) != 2 {
@@ -92,18 +91,18 @@ func TestTupleLiteralPlan(t *testing.T) {
 		t.Errorf("Low has a declared default in fixture, want HasDefault")
 	}
 
-	if _, ok := reg.TupleLiteralPlan(pair, []sema.NamedValue{{Name: "Nope", Value: rv(i)}}); ok {
+	if _, ok := reg.TupleLiteralPlan(pair, []NamedValue{{Name: "Nope", Value: rv(i)}}); ok {
 		t.Errorf("unknown override must reject")
 	}
-	if _, ok := reg.TupleLiteralPlan(pair, []sema.NamedValue{
+	if _, ok := reg.TupleLiteralPlan(pair, []NamedValue{
 		{Name: "Low", Value: rv(i)}, {Name: "Low", Value: rv(i)},
 	}); ok {
 		t.Errorf("duplicate override must reject")
 	}
-	if _, ok := reg.TupleLiteralPlan(pair, []sema.NamedValue{{Name: "Low", Value: rv(s)}}); ok {
+	if _, ok := reg.TupleLiteralPlan(pair, []NamedValue{{Name: "Low", Value: rv(s)}}); ok {
 		t.Errorf("wrong-typed override must reject")
 	}
-	if _, ok := reg.TupleLiteralPlan(pair, []sema.NamedValue{{Name: "Low", Value: sema.NilCastValue()}}); ok {
+	if _, ok := reg.TupleLiteralPlan(pair, []NamedValue{{Name: "Low", Value: NilCastValue()}}); ok {
 		t.Errorf("nil override for int field must reject")
 	}
 
@@ -117,7 +116,7 @@ func TestTupleLiteralPlan(t *testing.T) {
 			field("N", "int", &ast.LiteralExpr{Kind: ast.LitInt, Text: "7", Value: ast.ParseLiteralValue(dialect.LitInt, "7", false)}),
 		))
 	wrap := resolveOK(t, reg2, from2, namedType("Wrap"))
-	plan, ok = reg2.TupleLiteralPlan(wrap, []sema.NamedValue{{Name: "S", Value: sema.NilCastValue()}})
+	plan, ok = reg2.TupleLiteralPlan(wrap, []NamedValue{{Name: "S", Value: NilCastValue()}})
 	if !ok || len(plan) != 2 || !plan[0].HasOverride || plan[0].HasDefault {
 		t.Errorf("nil string override plan = %+v/%v", plan, ok)
 	}
@@ -131,9 +130,9 @@ func TestTupleLiteralPlan(t *testing.T) {
 }
 
 func TestDefaultGuard(t *testing.T) {
-	g := sema.NewDefaultGuard()
-	a := sema.SymbolID{Origin: sema.OriginProject, Module: "m.fcc", Kind: sema.KindTuple, Name: "A"}
-	b := sema.SymbolID{Origin: sema.OriginProject, Module: "m.fcc", Kind: sema.KindTuple, Name: "B"}
+	g := newDefaultGuard()
+	a := SymbolID{Origin: OriginProject, Module: "m.fcc", Kind: KindTuple, Name: "A"}
+	b := SymbolID{Origin: OriginProject, Module: "m.fcc", Kind: KindTuple, Name: "B"}
 	if !g.Enter(a) {
 		t.Fatal("first enter must succeed")
 	}
@@ -168,19 +167,19 @@ func TestTupleFieldCarrierGrid(t *testing.T) {
 		))
 	outer := resolveOK(t, reg, from, namedType("Outer"))
 	typ, slot, ok := reg.TupleFieldType(outer, "Owner")
-	if !ok || slot != 1 || !sema.SameType(typ, sema.GenericType(dialect.FamilyEntity, nil)) {
+	if !ok || slot != 1 || !SameType(typ, GenericType(dialect.FamilyEntity, nil)) {
 		t.Fatalf("Outer.Owner = %+v slot=%d ok=%v, want bare entity slot 1", typ, slot, ok)
 	}
 	intH := sc(dialect.BuiltinInt)
 	typ, slot, ok = reg.TupleFieldType(outer, "Items")
-	if !ok || slot != 2 || !sema.SameType(typ, sema.ListType(intH)) {
+	if !ok || slot != 2 || !SameType(typ, ListType(intH)) {
 		t.Fatalf("Outer.Items = %+v slot=%d ok=%v, want List<int> slot 2", typ, slot, ok)
 	}
 	pairH := resolveOK(t, reg, from, namedType("Pair"))
-	plan, ok := reg.TupleLiteralPlan(outer, []sema.NamedValue{
-		{Name: "Owner", Value: rv(sema.GenericType(dialect.FamilyEntity, nil))},
+	plan, ok := reg.TupleLiteralPlan(outer, []NamedValue{
+		{Name: "Owner", Value: rv(GenericType(dialect.FamilyEntity, nil))},
 		{Name: "In", Value: rv(pairH)},
-		{Name: "Items", Value: sema.NilCastValue()},
+		{Name: "Items", Value: NilCastValue()},
 	})
 	if !ok || len(plan) != 3 {
 		t.Fatalf("carrier-grid plan = %+v/%v", plan, ok)
@@ -190,16 +189,16 @@ func TestTupleFieldCarrierGrid(t *testing.T) {
 func TestRefTupleFieldPayload(t *testing.T) {
 	reg, from := derivedFixture(t)
 	pair := resolveOK(t, reg, from, namedType("Pair"))
-	target := pair.Payload.(*sema.NamedTypePayload).Target
-	ref := sema.NewTupleFieldRef(target, "High", 1)
-	if ref.Kind != sema.RefTupleField || !ref.Validate() {
+	target := pair.Payload.(*NamedTypePayload).Target
+	ref := NewTupleFieldRef(target, "High", 1)
+	if ref.Kind != RefTupleField || !ref.Validate() {
 		t.Fatalf("tuple ref = %+v", ref)
 	}
-	p, ok := ref.Payload.(*sema.TupleFieldRefPayload)
+	p, ok := ref.Payload.(*TupleFieldRefPayload)
 	if !ok || p.Tuple != target || p.Field != "High" || p.Slot != 1 {
 		t.Fatalf("payload = %+v", ref.Payload)
 	}
-	if sema.RefTupleField.String() != "tuple_field" {
-		t.Errorf("RefTupleField.String() = %q", sema.RefTupleField.String())
+	if RefTupleField.String() != "tuple_field" {
+		t.Errorf("RefTupleField.String() = %q", RefTupleField.String())
 	}
 }

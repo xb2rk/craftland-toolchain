@@ -1,4 +1,4 @@
-package sema_test
+package sema
 
 import (
 	"path/filepath"
@@ -7,7 +7,6 @@ import (
 	"craftland/compiler/internal/alloc"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/frontend/ast"
-	"craftland/compiler/internal/sema"
 )
 
 // T6 red tests: file topo order (V1 alloc.topoOrder semantics,
@@ -15,7 +14,7 @@ import (
 // allocation in that order. Derived-type interning from
 // signatures lands with the sema-derived-types family.
 
-func modulePaths(mods []sema.Module) []string {
+func modulePaths(mods []Module) []string {
 	out := make([]string, len(mods))
 	for i, m := range mods {
 		out[i] = m.Path
@@ -47,7 +46,7 @@ func TestTopoOrderFixture(t *testing.T) {
 		}
 	}
 	for _, m := range reg.TopoOrder() {
-		if m.Origin != sema.OriginProject {
+		if m.Origin != OriginProject {
 			t.Fatalf("topo order must contain project modules only, got %+v", m)
 		}
 	}
@@ -59,7 +58,7 @@ func TestTopoOrderCycleBreaksDeterministically(t *testing.T) {
 			{Path: `"./` + other + `"`, Name: "Other"},
 		}}
 	}
-	reg := sema.Build([]*ast.File{
+	reg := Build([]*ast.File{
 		mk("project/A.fcg", "B.fcg"),
 		mk("project/B.fcg", "A.fcg"),
 	}, nil, nil, nil)
@@ -70,7 +69,7 @@ func TestTopoOrderCycleBreaksDeterministically(t *testing.T) {
 	}
 }
 
-func findID(t *testing.T, reg *sema.Registry, kind sema.Kind, name string) sema.SymbolID {
+func findID(t *testing.T, reg *Registry, kind Kind, name string) SymbolID {
 	t.Helper()
 	ents := reg.Entries(kind, name)
 	if len(ents) == 0 {
@@ -87,19 +86,19 @@ func TestAllocateNamedSymbols(t *testing.T) {
 		t.Fatalf("allocator exceeded on fixture symbols")
 	}
 
-	typeID := findID(t, reg, sema.KindEnum, "ScoreRank")
+	typeID := findID(t, reg, KindEnum, "ScoreRank")
 	if id, ok := al.IDFor(alloc.SpaceType, typeID.String()); !ok || id == 0 {
 		t.Errorf("enum ScoreRank must be allocated in SpaceType")
 	}
-	tupleID := findID(t, reg, sema.KindTuple, "ScorePair")
+	tupleID := findID(t, reg, KindTuple, "ScorePair")
 	if _, ok := al.IDFor(alloc.SpaceType, tupleID.String()); !ok {
 		t.Errorf("tuple ScorePair must be allocated in SpaceType")
 	}
-	eventID := findID(t, reg, sema.KindEvent, "ScoreChanged")
+	eventID := findID(t, reg, KindEvent, "ScoreChanged")
 	if _, ok := al.IDFor(alloc.SpaceEvent, eventID.String()); !ok {
 		t.Errorf("header event must be allocated in SpaceEvent")
 	}
-	compID := findID(t, reg, sema.KindComponent, "ScoreView")
+	compID := findID(t, reg, KindComponent, "ScoreView")
 	foundProp := false
 	for _, m := range reg.MembersOf(compID) {
 		if m.ID.Name == "Value" {
@@ -109,7 +108,7 @@ func TestAllocateNamedSymbols(t *testing.T) {
 	if !foundProp {
 		t.Errorf("component field Value must be allocated in SpaceProp")
 	}
-	graphID := findID(t, reg, sema.KindGraph, "Helper")
+	graphID := findID(t, reg, KindGraph, "Helper")
 	if _, ok := al.IDFor(alloc.SpaceType, graphID.String()); ok {
 		t.Errorf("graph declarations get no Type-space ID (registration space)")
 	}
@@ -127,15 +126,15 @@ func TestAllocateNamedSymbols(t *testing.T) {
 // identical IDs: canonical order comes from topo+path sorting,
 // never from slice position.
 func TestSymbolPhaseOrderIndependentOfFileOrder(t *testing.T) {
-	build := func(projectPaths []string) (*sema.Registry, sema.SymbolID) {
+	build := func(projectPaths []string) (*Registry, SymbolID) {
 		project := parseFixture(t, projectPaths...)
 		builtin := parseFixture(t, "builtin/StdLibrary.fcc", "builtin/Shared.fcc")
 		editor := parseFixture(t, "editor/Shared.fcc")
 		for _, f := range append(builtin, editor...) {
 			f.Path = filepath.Base(f.Path)
 		}
-		reg := sema.Build(project, builtin, editor, nil)
-		return reg, findID(t, reg, sema.KindEnum, "ScoreRank")
+		reg := Build(project, builtin, editor, nil)
+		return reg, findID(t, reg, KindEnum, "ScoreRank")
 	}
 	names := []string{
 		"project/Main.fcg", "project/Helper.fcg", "project/Types.fcc",

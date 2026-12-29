@@ -1,4 +1,4 @@
-package sema_test
+package sema
 
 import (
 	"strings"
@@ -7,7 +7,6 @@ import (
 	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/frontend/ast"
 	"craftland/compiler/internal/frontend/parser"
-	"craftland/compiler/internal/sema"
 	"craftland/compiler/internal/source"
 )
 
@@ -23,65 +22,65 @@ func TestPlatformFromDecorators(t *testing.T) {
 	cases := []struct {
 		desc string
 		decs []ast.Decorator
-		want sema.Platform
+		want Platform
 	}{
-		{"none", nil, sema.PlatformAny},
-		{"client", []ast.Decorator{custom("platform_client")}, sema.PlatformClient},
-		{"server", []ast.Decorator{custom("platform_server")}, sema.PlatformServer},
-		{"both cancel", []ast.Decorator{custom("platform_client"), custom("platform_server")}, sema.PlatformAny},
-		{"other decorators ignored", []ast.Decorator{custom("readonly"), custom("platform_client")}, sema.PlatformClient},
+		{"none", nil, PlatformAny},
+		{"client", []ast.Decorator{custom("platform_client")}, PlatformClient},
+		{"server", []ast.Decorator{custom("platform_server")}, PlatformServer},
+		{"both cancel", []ast.Decorator{custom("platform_client"), custom("platform_server")}, PlatformAny},
+		{"other decorators ignored", []ast.Decorator{custom("readonly"), custom("platform_client")}, PlatformClient},
 	}
 	for _, tc := range cases {
-		if got := sema.PlatformFromDecorators(tc.decs); got != tc.want {
+		if got := PlatformFromDecorators(tc.decs); got != tc.want {
 			t.Errorf("%s: PlatformFromDecorators = %v, want %v", tc.desc, got, tc.want)
 		}
 	}
-	if sema.PlatformServer.String() != "server" || sema.PlatformClient.String() != "client" ||
-		sema.PlatformAny.String() != "" || sema.Platform(99).String() != "" {
+	if PlatformServer.String() != "server" || PlatformClient.String() != "client" ||
+		PlatformAny.String() != "" || Platform(99).String() != "" {
 		t.Errorf("platform spellings drifted")
 	}
 }
 
 func TestPlatformGateMatrix(t *testing.T) {
-	points := []sema.PlatformPoint{
-		sema.PointCall, sema.PointListener, sema.PointPropertyRead,
+	points := []PlatformPoint{
+		PointCall, PointListener, PointPropertyRead,
 	}
 	for _, point := range points {
-		serverGate := sema.PlatformGate{Context: sema.PlatformServer, Enforce: true}
-		v := serverGate.Check(sema.PlatformClient, point, "Foo")
+		serverGate := PlatformGate{Context: PlatformServer, Enforce: true}
+		v := serverGate.Check(PlatformClient, point, "Foo")
 		if v == nil || v.Code != "Error_CallNonServerMetaWithServer" ||
 			v.Point != point || v.Name != "Foo" {
 			t.Errorf("server x client point %v: %+v", point, v)
 		}
-		clientGate := sema.PlatformGate{Context: sema.PlatformClient, Enforce: true}
-		v = clientGate.Check(sema.PlatformServer, point, "Foo")
+		clientGate := PlatformGate{Context: PlatformClient, Enforce: true}
+		v = clientGate.Check(PlatformServer, point, "Foo")
 		if v == nil || v.Code != "Error_CallNonClientMetaWithClient" {
 			t.Errorf("client x server point %v: %+v", point, v)
 		}
 		// Same platform, any-target, any-context, and disabled
 		// enforcement all pass at every point.
-		if serverGate.Check(sema.PlatformServer, point, "Foo") != nil {
+		if serverGate.Check(PlatformServer, point, "Foo") != nil {
 			t.Errorf("server x server point %v must pass", point)
 		}
-		if serverGate.Check(sema.PlatformAny, point, "Foo") != nil {
+		if serverGate.Check(PlatformAny, point, "Foo") != nil {
 			t.Errorf("server x any point %v must pass", point)
 		}
-		anyGate := sema.PlatformGate{Context: sema.PlatformAny, Enforce: true}
-		if anyGate.Check(sema.PlatformClient, point, "Foo") != nil {
+		anyGate := PlatformGate{Context: PlatformAny, Enforce: true}
+		if anyGate.Check(PlatformClient, point, "Foo") != nil {
 			t.Errorf("any x client point %v must pass", point)
 		}
-		offGate := sema.PlatformGate{Context: sema.PlatformServer, Enforce: false}
-		if offGate.Check(sema.PlatformClient, point, "Foo") != nil {
+		offGate := PlatformGate{Context: PlatformServer, Enforce: false}
+		if offGate.Check(PlatformClient, point, "Foo") != nil {
 			t.Errorf("unenforced point %v must pass", point)
 		}
-		if !serverGate.OK(sema.PlatformServer, point, "Foo") {
+		if !serverGate.OK(PlatformServer, point, "Foo") {
 			t.Errorf("OK() mismatch at point %v", point)
 		}
 	}
-	if sema.PointCall.String() != "call" || sema.PointListener.String() != "listener" ||
-		sema.PointPropertyRead.String() != "property_read" ||
-		sema.PlatformPoint("replication").String() != "unknown" ||
-		sema.PlatformPoint("bogus").String() != "unknown" {
+	if PointCall.String() != "call" || PointListener.String() != "listener" ||
+		PointPropertyRead.String() != "property_read" ||
+		PlatformPoint("replication").String() != "unknown" ||
+		PlatformPoint("bogus").String() != "unknown" {
 		t.Errorf("point spellings drifted")
 	}
 }
@@ -125,13 +124,13 @@ static graph G {
 		t.Fatalf("parse: %v", bag.Items())
 	}
 	files := []*ast.File{hf, gf}
-	reg := sema.Build(files, nil, nil, nil)
-	gate := sema.PlatformGate{Context: sema.PlatformServer, Enforce: true}
-	res := sema.CheckProgram(reg, files, gate)
+	reg := Build(files, nil, nil, nil)
+	gate := PlatformGate{Context: PlatformServer, Enforce: true}
+	res := CheckProgram(reg, files, gate)
 	wantLine := strings.Count(src[:strings.Index(src, "a<CompA>.Hp")], "\n") + 1
 	var platformDiags []contract.Diagnostic
 	for _, d := range res.Diags.Items() {
-		if d.Rule == sema.RuleSemaPlatform {
+		if d.Rule == RuleSemaPlatform {
 			platformDiags = append(platformDiags, d)
 		}
 	}
@@ -157,18 +156,18 @@ func TestCandidatePlatformFromDecl(t *testing.T) {
 			},
 		}},
 	}
-	reg := sema.Build(files, nil, nil, nil)
-	ents := reg.Entries(sema.KindFunc, "ClientOnly")
+	reg := Build(files, nil, nil, nil)
+	ents := reg.Entries(KindFunc, "ClientOnly")
 	if len(ents) != 1 {
 		t.Fatalf("ClientOnly entries = %d", len(ents))
 	}
 	cand, ok := reg.CandidateFromDecl(ents[0].Symbol.ID)
-	if !ok || cand.Platform != sema.PlatformClient {
+	if !ok || cand.Platform != PlatformClient {
 		t.Fatalf("platform candidate = %+v/%v", cand.Platform, ok)
 	}
-	ents = reg.Entries(sema.KindFunc, "Anywhere")
+	ents = reg.Entries(KindFunc, "Anywhere")
 	cand, ok = reg.CandidateFromDecl(ents[0].Symbol.ID)
-	if !ok || cand.Platform != sema.PlatformAny {
+	if !ok || cand.Platform != PlatformAny {
 		t.Fatalf("anywhere candidate platform = %+v/%v", cand.Platform, ok)
 	}
 }

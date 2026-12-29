@@ -154,12 +154,12 @@ func (r *Registry) VectorAxisType(base TypeHandle, axis dialect.VectorAxis) (Typ
 	return ScalarType(dialect.BuiltinFloat), true
 }
 
-// VectorAxisWriteOK reports whether writing value to an axis
+// vectorAxisWriteOK reports whether writing value to an axis
 // is legal: supported axis, numeric value, and — for compound
 // assignments — the float binary operation must typecheck
 // (V1 bindVectorWrite reads current axis value, computes,
 // writes back).
-func (r *Registry) VectorAxisWriteOK(base TypeHandle, axis dialect.VectorAxis, value CastValue, op ast.BinaryOp, compound bool) bool {
+func (r *Registry) vectorAxisWriteOK(base TypeHandle, axis dialect.VectorAxis, value CastValue, op ast.BinaryOp, compound bool) bool {
 	if _, ok := r.VectorAxisType(base, axis); !ok {
 		return false
 	}

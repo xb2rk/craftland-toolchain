@@ -1,4 +1,4 @@
-package sema_test
+package sema
 
 import (
 	"slices"
@@ -7,7 +7,6 @@ import (
 	"craftland/compiler/internal/alloc"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/frontend/ast"
-	"craftland/compiler/internal/sema"
 	"craftland/compiler/internal/toolchain"
 )
 
@@ -16,15 +15,15 @@ import (
 // handles; allocator mechanics already landed in alloc
 // (InternType/FreezeTypes fail-closed).
 
-func derivedFixture(t *testing.T) (*sema.Registry, sema.Module) {
+func derivedFixture(t *testing.T) (*Registry, Module) {
 	t.Helper()
 	reg := typeFixtureRegistry(t) // sema-type-assign fixture
 	return reg, reg.SourceModule("project/Types.fcc")
 }
 
-func listTypeOf(elem sema.TypeHandle) sema.TypeHandle { return sema.ListType(elem) }
+func listTypeOf(elem TypeHandle) TypeHandle { return ListType(elem) }
 
-func funcHandle(t *testing.T, reg *sema.Registry, from sema.Module, async bool, params []ast.ParamWithOut, result string) sema.TypeHandle {
+func funcHandle(t *testing.T, reg *Registry, from Module, async bool, params []ast.ParamWithOut, result string) TypeHandle {
 	t.Helper()
 	dt := ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeFunc, Func: &ast.FuncTypeRef{
 		Async: async,
@@ -42,12 +41,12 @@ func funcHandle(t *testing.T, reg *sema.Registry, from sema.Module, async bool, 
 // editor the registry stamps nothing.
 func TestReceiverReturnID(t *testing.T) {
 	al := alloc.New(dialect.IDFloor, nil)
-	noEd := sema.Build(nil, nil, nil, nil)
+	noEd := Build(nil, nil, nil, nil)
 	noEd.AttachAllocator(al)
 	if _, ok := noEd.ReceiverReturnID(false); ok {
 		t.Fatalf("no-editor registry must not stamp receiver IDs")
 	}
-	reg := sema.Build(nil, nil, nil, &toolchain.EditorSnapshot{})
+	reg := Build(nil, nil, nil, &toolchain.EditorSnapshot{})
 	reg.AttachAllocator(al)
 	thisID, ok := reg.ReceiverReturnID(false)
 	if !ok || thisID == 0 {
@@ -65,7 +64,7 @@ func TestReceiverReturnID(t *testing.T) {
 	// runs across the freeze and would miss otherwise).
 	al2 := alloc.New(dialect.IDFloor, nil)
 	reg.AttachAllocator(al2)
-	reg.InternDerivedTypes(&sema.CheckResult{})
+	reg.InternDerivedTypes(&CheckResult{})
 	al2.FreezeTypes()
 	if id, ok := reg.ReceiverReturnID(true); !ok || id == 0 {
 		t.Fatalf("post-freeze globalEntity receiver ID = %d,%v, want pre-interned hit", id, ok)
@@ -74,17 +73,17 @@ func TestReceiverReturnID(t *testing.T) {
 
 func TestDerivedKeyShapes(t *testing.T) {
 	reg, from := derivedFixture(t)
-	byName := func(n string) sema.TypeHandle { return resolveOK(t, reg, from, namedType(n)) }
-	intH := sema.ScalarType(dialect.BuiltinInt)
-	strH := sema.ScalarType(dialect.BuiltinString)
+	byName := func(n string) TypeHandle { return resolveOK(t, reg, from, namedType(n)) }
+	intH := ScalarType(dialect.BuiltinInt)
+	strH := ScalarType(dialect.BuiltinString)
 
 	cases := []struct {
 		desc string
-		h    sema.TypeHandle
+		h    TypeHandle
 		want string
 	}{
 		{"list int", listTypeOf(intH), `List["int"]`},
-		{"map string,int", sema.MapType(strH, intH), `Map["string","int"]`},
+		{"map string,int", MapType(strH, intH), `Map["string","int"]`},
 		// V1-faithful: json.Marshal HTML-escapes <> in nested keys.
 		{"nested list", listTypeOf(listTypeOf(intH)), `List["List\u003cint,int\u003e"]`},
 		{"list of named enum", listTypeOf(byName("Mood")), `List["enum:project/Types.fcc:Mood"]`},
@@ -190,9 +189,9 @@ func TestFuncClassKey(t *testing.T) {
 
 func TestDerivedTypeIDInterning(t *testing.T) {
 	reg, from := derivedFixture(t)
-	byName := func(n string) sema.TypeHandle { return resolveOK(t, reg, from, namedType(n)) }
-	intH := sema.ScalarType(dialect.BuiltinInt)
-	strH := sema.ScalarType(dialect.BuiltinString)
+	byName := func(n string) TypeHandle { return resolveOK(t, reg, from, namedType(n)) }
+	intH := ScalarType(dialect.BuiltinInt)
+	strH := ScalarType(dialect.BuiltinString)
 
 	// Scalars resolve to their dialect pin without interning.
 	al := alloc.New(dialect.IDFloor, nil)
@@ -233,8 +232,8 @@ func TestDerivedTypeIDInterning(t *testing.T) {
 	}
 
 	// Map parts resolve named IDs from the allocator.
-	enumID, _ := al.TypeID(byName("Mood").Payload.(*sema.NamedTypePayload).Target.String())
-	mapID, ok := reg.DerivedTypeID(sema.MapType(strH, byName("Mood")))
+	enumID, _ := al.TypeID(byName("Mood").Payload.(*NamedTypePayload).Target.String())
+	mapID, ok := reg.DerivedTypeID(MapType(strH, byName("Mood")))
 	if !ok || mapID == 0 {
 		t.Fatalf("Map<string,Mood> intern = %d/%v", mapID, ok)
 	}
@@ -257,7 +256,7 @@ func TestDerivedTypeIDInterning(t *testing.T) {
 	}
 
 	// Tuple handles resolve to their named ID, never a derived entry.
-	pairID := byName("Pair").Payload.(*sema.NamedTypePayload).Target
+	pairID := byName("Pair").Payload.(*NamedTypePayload).Target
 	wantPair, _ := al.TypeID(pairID.String())
 	if id, ok := reg.DerivedTypeID(byName("Pair")); !ok || id != wantPair {
 		t.Errorf("tuple ID = %d/%v, want named %d", id, ok, wantPair)
@@ -266,7 +265,7 @@ func TestDerivedTypeIDInterning(t *testing.T) {
 
 func TestDerivedTypeIDFailClosed(t *testing.T) {
 	reg, from := derivedFixture(t)
-	byName := func(n string) sema.TypeHandle { return resolveOK(t, reg, from, namedType(n)) }
+	byName := func(n string) TypeHandle { return resolveOK(t, reg, from, namedType(n)) }
 	al := alloc.New(dialect.IDFloor, nil)
 	reg.AttachAllocator(al)
 	reg.AllocateNamedSymbols(al)
@@ -279,8 +278,8 @@ func TestDerivedTypeIDFailClosed(t *testing.T) {
 	// Entity generics (graph-refs increment): a graph argument
 	// interns runtime:entity:… (covered in graphrefs_test.go);
 	// any other argument falls back to its own ID (V1 rule).
-	ent := sema.GenericType(dialect.FamilyEntity, []sema.TypeHandle{byName("View")})
-	viewID := byName("View").Payload.(*sema.NamedTypePayload).Target
+	ent := GenericType(dialect.FamilyEntity, []TypeHandle{byName("View")})
+	viewID := byName("View").Payload.(*NamedTypePayload).Target
 	wantView, _ := al.TypeID(viewID.String())
 	if id, ok := reg.DerivedTypeID(ent); !ok || id != wantView {
 		t.Errorf("entity<View> = %d/%v, want inner View ID %d", id, ok, wantView)
@@ -291,7 +290,7 @@ func TestDerivedTypeIDFailClosed(t *testing.T) {
 	// After freeze, new shapes fail closed and record the miss.
 	al.FreezeTypes()
 	key := `List["string"]`
-	if id, ok := reg.DerivedTypeID(listTypeOf(sema.ScalarType(dialect.BuiltinString))); ok || id != 0 {
+	if id, ok := reg.DerivedTypeID(listTypeOf(ScalarType(dialect.BuiltinString))); ok || id != 0 {
 		t.Errorf("post-freeze intern = %d/%v, want fail", id, ok)
 	}
 	if !slices.Contains(al.MissingTypes(), key) {
@@ -302,10 +301,10 @@ func TestDerivedTypeIDFailClosed(t *testing.T) {
 	al2 := alloc.New(dialect.IDFloor, nil)
 	reg2.AttachAllocator(al2)
 	reg2.AllocateNamedSymbols(al2)
-	idBefore, _ := reg2.DerivedTypeID(listTypeOf(sema.ScalarType(dialect.BuiltinInt)))
+	idBefore, _ := reg2.DerivedTypeID(listTypeOf(ScalarType(dialect.BuiltinInt)))
 	al2.FreezeTypes()
 	_ = from2
-	if id, ok := reg2.DerivedTypeID(listTypeOf(sema.ScalarType(dialect.BuiltinInt))); !ok || id != idBefore {
+	if id, ok := reg2.DerivedTypeID(listTypeOf(ScalarType(dialect.BuiltinInt))); !ok || id != idBefore {
 		t.Errorf("frozen hit = %d/%v, want %d", id, ok, idBefore)
 	}
 }
@@ -319,7 +318,7 @@ func TestDerivedBareEntityNumeric(t *testing.T) {
 	al := alloc.New(dialect.IDFloor, nil)
 	reg.AttachAllocator(al)
 	reg.AllocateNamedSymbols(al)
-	bare := sema.GenericType(dialect.FamilyEntity, nil)
+	bare := GenericType(dialect.FamilyEntity, nil)
 	row, _ := dialect.CarrierOf(dialect.BuiltinEntity)
 	if id, ok := reg.DerivedTypeID(bare); !ok || id != dialect.ID(row.Pin) {
 		t.Fatalf("bare entity ID = %d/%v, want dialect pin %d", id, ok, row.Pin)
@@ -327,7 +326,7 @@ func TestDerivedBareEntityNumeric(t *testing.T) {
 	if len(al.DerivedTypes()) != 0 {
 		t.Fatalf("bare entity must not intern a derived entry")
 	}
-	listBare := sema.ListType(bare)
+	listBare := ListType(bare)
 	if key, ok := reg.DerivedKey(listBare); !ok || key != `List["entity"]` {
 		t.Fatalf("List<entity> key = %q/%v, want List[\"entity\"]", key, ok)
 	}
@@ -346,14 +345,14 @@ func TestDerivedBareEntityNumeric(t *testing.T) {
 	}
 	// Map<entity,int> likewise; resolve through ResolveType too
 	// (the pre-intern walk keys off checker handles).
-	intH := sema.ScalarType(dialect.BuiltinInt)
-	mapH := sema.MapType(bare, intH)
+	intH := ScalarType(dialect.BuiltinInt)
+	mapH := MapType(bare, intH)
 	if key, ok := reg.DerivedKey(mapH); !ok || key != `Map["entity","int"]` {
 		t.Errorf("Map<entity,int> key = %q/%v", key, ok)
 	}
 	resolved := resolveOK(t, reg, from, ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeGeneric,
 		Name: "List", Family: ast.FamilyList, Args: []ast.DomainType{namedType("entity")}}})
-	if !sema.SameType(resolved, listBare) {
+	if !SameType(resolved, listBare) {
 		t.Errorf("resolved List<entity> = %+v, want %+v", resolved, listBare)
 	}
 }
@@ -367,11 +366,11 @@ func TestDerivedAllObjectCollapse(t *testing.T) {
 	al := alloc.New(dialect.IDFloor, nil)
 	reg.AttachAllocator(al)
 	reg.AllocateNamedSymbols(al)
-	obj := sema.ScalarType(dialect.BuiltinObject)
-	if id, ok := reg.DerivedTypeID(sema.ListType(obj)); !ok || id != dialect.ID(dialect.AssemblyFamilyList) {
+	obj := ScalarType(dialect.BuiltinObject)
+	if id, ok := reg.DerivedTypeID(ListType(obj)); !ok || id != dialect.ID(dialect.AssemblyFamilyList) {
 		t.Errorf("List<object> = %d/%v, want family %d", id, ok, dialect.AssemblyFamilyList)
 	}
-	if id, ok := reg.DerivedTypeID(sema.MapType(obj, obj)); !ok || id != dialect.ID(dialect.AssemblyFamilyMap) {
+	if id, ok := reg.DerivedTypeID(MapType(obj, obj)); !ok || id != dialect.ID(dialect.AssemblyFamilyMap) {
 		t.Errorf("Map<object,object> = %d/%v, want family %d", id, ok, dialect.AssemblyFamilyMap)
 	}
 	for _, dt := range al.DerivedTypes() {
@@ -380,10 +379,10 @@ func TestDerivedAllObjectCollapse(t *testing.T) {
 		}
 	}
 	// Mixed shapes still intern.
-	if id, ok := reg.DerivedTypeID(sema.ListType(sema.ScalarType(dialect.BuiltinInt))); !ok || id == 0 || id == dialect.ID(dialect.AssemblyFamilyList) {
+	if id, ok := reg.DerivedTypeID(ListType(ScalarType(dialect.BuiltinInt))); !ok || id == 0 || id == dialect.ID(dialect.AssemblyFamilyList) {
 		t.Errorf("List<int> = %d/%v, want interned derived ID", id, ok)
 	}
-	if id, ok := reg.DerivedTypeID(sema.MapType(obj, sema.ScalarType(dialect.BuiltinInt))); !ok || id == 0 || id == dialect.ID(dialect.AssemblyFamilyMap) {
+	if id, ok := reg.DerivedTypeID(MapType(obj, ScalarType(dialect.BuiltinInt))); !ok || id == 0 || id == dialect.ID(dialect.AssemblyFamilyMap) {
 		t.Errorf("Map<object,int> = %d/%v, want interned derived ID", id, ok)
 	}
 }
@@ -395,7 +394,7 @@ func TestDerivedAllObjectCollapse(t *testing.T) {
 // stock components in real projects).
 func TestDerivedTypeIDMirrorJoin(t *testing.T) {
 	reg, from := derivedFixture(t)
-	byName := func(n string) sema.TypeHandle { return resolveOK(t, reg, from, namedType(n)) }
+	byName := func(n string) TypeHandle { return resolveOK(t, reg, from, namedType(n)) }
 	al := alloc.New(dialect.IDFloor, nil)
 	reg.AttachAllocator(al)
 
@@ -413,7 +412,7 @@ func TestDerivedTypeIDMirrorJoin(t *testing.T) {
 	if id, ok := reg.DerivedTypeID(base); !ok || id != 777 {
 		t.Errorf("BuiltinBase after join = %d/%v, want 777", id, ok)
 	}
-	if id, ok := reg.DerivedTypeID(sema.ListType(byName("BuiltinEnum"))); !ok || id == 0 {
+	if id, ok := reg.DerivedTypeID(ListType(byName("BuiltinEnum"))); !ok || id == 0 {
 		t.Errorf("List<BuiltinEnum> after join = %d/%v, want interned ID over mirror enum 888", id, ok)
 	}
 	// Nil mirror is a no-op (fresh registry stays unresolved).

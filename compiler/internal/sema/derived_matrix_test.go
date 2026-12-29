@@ -1,4 +1,4 @@
-package sema_test
+package sema
 
 import (
 	"testing"
@@ -8,7 +8,6 @@ import (
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/frontend/ast"
 	"craftland/compiler/internal/frontend/parser"
-	"craftland/compiler/internal/sema"
 	"craftland/compiler/internal/source"
 	"craftland/compiler/internal/toolchain"
 )
@@ -19,7 +18,7 @@ import (
 // (mirror-joined), builtin Entity/Global singletons, and an
 // editor component (snapshot-joined). It returns the registry
 // and a node usable as a CheckResult key.
-func entityMatrixRegistry(t *testing.T, withEditor bool) (*sema.Registry, ast.Node) {
+func entityMatrixRegistry(t *testing.T, withEditor bool) (*Registry, ast.Node) {
 	t.Helper()
 	bag := &contract.Bag{}
 	parse := func(path, src string) *ast.File {
@@ -42,7 +41,7 @@ func entityMatrixRegistry(t *testing.T, withEditor bool) (*sema.Registry, ast.No
 			Components: map[string]dialect.ID{"EditorComp": 777001},
 		}
 	}
-	reg := sema.Build(project, builtin, editor, ed)
+	reg := Build(project, builtin, editor, ed)
 	reg.AttachMirror(&toolchain.Mirror{
 		TypesByName: map[string]dialect.ID{"Entity": 10, "Global": 11, "Gadget": 555},
 		ComponentsByFile: map[string]map[string]toolchain.MirrorComponent{
@@ -59,19 +58,19 @@ func entityMatrixRegistry(t *testing.T, withEditor bool) (*sema.Registry, ast.No
 	return reg, project[0]
 }
 
-func targetHandle(t *testing.T, reg *sema.Registry, name string, origin sema.Origin) sema.TypeHandle {
+func targetHandle(t *testing.T, reg *Registry, name string, origin Origin) TypeHandle {
 	t.Helper()
 	for _, s := range reg.Symbols() {
 		if s.ID.Name == name && s.ID.Origin == origin {
-			return sema.TypeHandle{Class: sema.TypeNamed, Payload: &sema.NamedTypePayload{Target: s.ID}}
+			return TypeHandle{Class: TypeNamed, Payload: &NamedTypePayload{Target: s.ID}}
 		}
 	}
 	t.Fatalf("symbol %s/%s not in registry", origin, name)
-	return sema.TypeHandle{}
+	return TypeHandle{}
 }
 
-func entityOf(arg sema.TypeHandle) sema.TypeHandle {
-	return sema.GenericType(dialect.FamilyEntity, []sema.TypeHandle{arg})
+func entityOf(arg TypeHandle) TypeHandle {
+	return GenericType(dialect.FamilyEntity, []TypeHandle{arg})
 }
 
 // TestEntityReturnClassMatrix pins the entity<T> return-class
@@ -83,20 +82,20 @@ func TestEntityReturnClassMatrix(t *testing.T) {
 	reg, _ := entityMatrixRegistry(t, true)
 	cases := []struct {
 		desc string
-		h    sema.TypeHandle
+		h    TypeHandle
 		want string
 		ok   bool
 	}{
-		{"project component", entityOf(targetHandle(t, reg, "Widget", sema.OriginProject)), "runtime:entity:project/A.fcc#Widget", true},
-		{"project graph", entityOf(targetHandle(t, reg, "Lib", sema.OriginProject)), "runtime:entity:project/G.fcg#Lib", true},
-		{"builtin component", entityOf(targetHandle(t, reg, "Gadget", sema.OriginBuiltin)), "runtime:entity:555", true},
-		{"builtin Entity singleton", entityOf(targetHandle(t, reg, "Entity", sema.OriginBuiltin)), "runtime:thisEntity", true},
-		{"builtin Global singleton", entityOf(targetHandle(t, reg, "Global", sema.OriginBuiltin)), "runtime:globalEntity", true},
-		{"editor component", entityOf(targetHandle(t, reg, "EditorComp", sema.OriginEditor)), "runtime:entity:777001", true},
-		{"project enum", entityOf(targetHandle(t, reg, "Mood", sema.OriginProject)), "", false},
-		{"builtin enum", entityOf(targetHandle(t, reg, "BEnum", sema.OriginBuiltin)), "", false},
-		{"project define", entityOf(targetHandle(t, reg, "Animal", sema.OriginProject)), "", false},
-		{"bare entity", sema.GenericType(dialect.FamilyEntity, nil), "", false},
+		{"project component", entityOf(targetHandle(t, reg, "Widget", OriginProject)), "runtime:entity:project/A.fcc#Widget", true},
+		{"project graph", entityOf(targetHandle(t, reg, "Lib", OriginProject)), "runtime:entity:project/G.fcg#Lib", true},
+		{"builtin component", entityOf(targetHandle(t, reg, "Gadget", OriginBuiltin)), "runtime:entity:555", true},
+		{"builtin Entity singleton", entityOf(targetHandle(t, reg, "Entity", OriginBuiltin)), "runtime:thisEntity", true},
+		{"builtin Global singleton", entityOf(targetHandle(t, reg, "Global", OriginBuiltin)), "runtime:globalEntity", true},
+		{"editor component", entityOf(targetHandle(t, reg, "EditorComp", OriginEditor)), "runtime:entity:777001", true},
+		{"project enum", entityOf(targetHandle(t, reg, "Mood", OriginProject)), "", false},
+		{"builtin enum", entityOf(targetHandle(t, reg, "BEnum", OriginBuiltin)), "", false},
+		{"project define", entityOf(targetHandle(t, reg, "Animal", OriginProject)), "", false},
+		{"bare entity", GenericType(dialect.FamilyEntity, nil), "", false},
 	}
 	for _, c := range cases {
 		key, ok := reg.ReturnClassKey(c.h)
@@ -108,7 +107,7 @@ func TestEntityReturnClassMatrix(t *testing.T) {
 	// Without an editor tier the whole entity-return projection
 	// is gated off (V1), even for project components.
 	noEd, _ := entityMatrixRegistry(t, false)
-	key, ok := noEd.ReturnClassKey(entityOf(targetHandle(t, noEd, "Widget", sema.OriginProject)))
+	key, ok := noEd.ReturnClassKey(entityOf(targetHandle(t, noEd, "Widget", OriginProject)))
 	if ok || key != "" {
 		t.Errorf("no-editor entity<Widget> class = %q,%v, want gated off", key, ok)
 	}
@@ -122,12 +121,12 @@ func TestEntityReturnClassMatrix(t *testing.T) {
 // back to storage with a MissingTypes record.
 func TestEntityReturnPreInternedByInternWalk(t *testing.T) {
 	reg, node := entityMatrixRegistry(t, true)
-	h := entityOf(targetHandle(t, reg, "Gadget", sema.OriginBuiltin))
+	h := entityOf(targetHandle(t, reg, "Gadget", OriginBuiltin))
 
 	al := alloc.New(dialect.IDFloor, nil)
 	reg.AttachAllocator(al)
 	reg.AllocateNamedSymbols(al)
-	res := &sema.CheckResult{ByNode: map[ast.Node]sema.Resolved{
+	res := &CheckResult{ByNode: map[ast.Node]Resolved{
 		node: {Type: h, HasType: true},
 	}}
 	reg.InternDerivedTypes(res)

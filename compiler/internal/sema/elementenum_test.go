@@ -1,4 +1,4 @@
-package sema_test
+package sema
 
 import (
 	"testing"
@@ -7,7 +7,6 @@ import (
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/frontend/ast"
 	"craftland/compiler/internal/frontend/parser"
-	"craftland/compiler/internal/sema"
 	"craftland/compiler/internal/source"
 	"craftland/compiler/internal/toolchain"
 )
@@ -53,7 +52,7 @@ func enumDecl(name string, element string, members ...ast.EnumMember) *ast.EnumD
 	return d
 }
 
-func enumRegistry(t *testing.T) (*sema.Registry, sema.Module) {
+func enumRegistry(t *testing.T) (*Registry, Module) {
 	t.Helper()
 	project := &ast.File{Path: "project/E.fcc", Imports: []*ast.ImportDecl{
 		{Lib: true, Path: `"Lib.fcc"`, Alias: "Lib"},
@@ -83,7 +82,7 @@ func enumRegistry(t *testing.T) (*sema.Registry, sema.Module) {
 		enumDecl("NoElement", "",
 			enumMember("Plain", "0", ast.LitInt)),
 	}}
-	reg := sema.Build([]*ast.File{project}, []*ast.File{builtin}, nil, nil)
+	reg := Build([]*ast.File{project}, []*ast.File{builtin}, nil, nil)
 	return reg, reg.SourceModule("project/E.fcc")
 }
 
@@ -91,7 +90,7 @@ func TestResolveEnumItem(t *testing.T) {
 	reg, from := enumRegistry(t)
 
 	got, ok := reg.ResolveEnumItem(from, "Mood", "Calm", false)
-	if !ok || got.Name != "Calm" || got.Enum.Name != "Mood" || got.Enum.Kind != sema.KindEnum {
+	if !ok || got.Name != "Calm" || got.Enum.Name != "Mood" || got.Enum.Kind != KindEnum {
 		t.Fatalf("Mood.Calm = %+v/%v", got, ok)
 	}
 	if c, isSc := scalarCarrierOfT(got.Base); !isSc || c != dialect.BuiltinString {
@@ -142,7 +141,7 @@ func TestResolveEnumItem(t *testing.T) {
 
 func TestRequiredElementEnums(t *testing.T) {
 	reg, from := enumRegistry(t)
-	reqs := reg.RequiredElementEnums(from, []string{
+	reqs := reg.requiredElementEnums(from, []string{
 		"VFXType.FrozenGrenade",
 		"VFXType.Sparkle",
 		"VFXType.FrozenGrenade", // dup dedupes
@@ -165,11 +164,11 @@ func TestRequiredElementEnums(t *testing.T) {
 
 func TestResolveElementEnumValues(t *testing.T) {
 	reg, from := enumRegistry(t)
-	reqs := reg.RequiredElementEnums(from, []string{"VFXType.FrozenGrenade", "VFXType.Sparkle"})
-	vals := map[string]sema.ElementEnumValue{
+	reqs := reg.requiredElementEnums(from, []string{"VFXType.FrozenGrenade", "VFXType.Sparkle"})
+	vals := map[string]ElementEnumValue{
 		"VFXType.FrozenGrenade": {Integer: 42},
 	}
-	out, missing := sema.ResolveElementEnumValues(reqs, vals)
+	out, missing := resolveElementEnumValues(reqs, vals)
 	if len(missing) != 1 || missing[0] != "VFXType.Sparkle" {
 		t.Fatalf("missing = %v, want [VFXType.Sparkle]", missing)
 	}
@@ -177,7 +176,7 @@ func TestResolveElementEnumValues(t *testing.T) {
 		t.Errorf("resolved = %+v", out["VFXType.FrozenGrenade"])
 	}
 	// Zero-value entries count as missing (V1 rule).
-	out2, missing2 := sema.ResolveElementEnumValues(reqs, map[string]sema.ElementEnumValue{
+	out2, missing2 := resolveElementEnumValues(reqs, map[string]ElementEnumValue{
 		"VFXType.FrozenGrenade": {},
 		"VFXType.Sparkle":       {Str: "s", IsString: true},
 	})
@@ -188,13 +187,13 @@ func TestResolveElementEnumValues(t *testing.T) {
 
 func TestElementEnumRecorder(t *testing.T) {
 	reg, from := enumRegistry(t)
-	rec := sema.NewElementEnumRecorder()
-	got, ok := reg.ElementEnumItem(rec, from, "VFXType", "Sparkle", false)
+	rec := NewElementEnumRecorder()
+	got, ok := reg.elementEnumItem(rec, from, "VFXType", "Sparkle", false)
 	if !ok || !got.ElementBacked {
 		t.Fatalf("recorded item = %+v/%v", got, ok)
 	}
 	// Non-element enum does not record.
-	if _, ok := reg.ElementEnumItem(rec, from, "Mood", "Calm", false); !ok {
+	if _, ok := reg.elementEnumItem(rec, from, "Mood", "Calm", false); !ok {
 		t.Fatalf("Mood.Calm must resolve")
 	}
 	reqs := rec.Requests()
@@ -252,11 +251,11 @@ static graph G {
 			"Wallet":     {Name: "Wallet", Integer: 9},
 		},
 	}}
-	reg := sema.Build([]*ast.File{gf}, nil, []*ast.File{ef}, ed)
-	res := sema.CheckProgram(reg, []*ast.File{gf}, sema.PlatformGate{})
+	reg := Build([]*ast.File{gf}, nil, []*ast.File{ef}, ed)
+	res := CheckProgram(reg, []*ast.File{gf}, PlatformGate{})
 	var unresolved []contract.Diagnostic
 	for _, d := range res.Diags.Items() {
-		if d.Rule == sema.RuleSemaUnresolvedName {
+		if d.Rule == RuleSemaUnresolvedName {
 			unresolved = append(unresolved, d)
 		}
 	}
@@ -264,20 +263,20 @@ static graph G {
 	if len(unresolved) != 1 {
 		t.Fatalf("unresolved diags = %v, want exactly EResUI.Nope", res.Diags.Items())
 	}
-	found := map[string]*sema.EnumValueRefPayload{}
+	found := map[string]*EnumValueRefPayload{}
 	walkNodes(gf, func(n ast.Node) {
 		r, ok := res.ByNode[n]
-		if !ok || !r.HasRef || r.Ref.Kind != sema.RefEnumValue {
+		if !ok || !r.HasRef || r.Ref.Kind != RefEnumValue {
 			return
 		}
-		p := r.Ref.Payload.(*sema.EnumValueRefPayload)
+		p := r.Ref.Payload.(*EnumValueRefPayload)
 		found[p.Enum.Name+"."+p.Member] = p
 	})
 	ui, ok := found["EResUI.DialogBox"]
 	if !ok {
 		t.Fatalf("EResUI.DialogBox did not resolve to an enum ref (refs=%v)", found)
 	}
-	if ui.Enum.Origin != sema.OriginEditor {
+	if ui.Enum.Origin != OriginEditor {
 		t.Errorf("EResUI origin = %v, want editor", ui.Enum.Origin)
 	}
 	if ui.Value.Kind != dialect.LitString || ui.Value.StrVal() != "" {
@@ -298,11 +297,11 @@ static graph G {
 	}
 	// Registry built without a snapshot: editor members must
 	// not resolve from the bare-member declaration alone.
-	regNil := sema.Build([]*ast.File{gf}, nil, []*ast.File{ef}, nil)
-	resNil := sema.CheckProgram(regNil, []*ast.File{gf}, sema.PlatformGate{})
+	regNil := Build([]*ast.File{gf}, nil, []*ast.File{ef}, nil)
+	resNil := CheckProgram(regNil, []*ast.File{gf}, PlatformGate{})
 	nilUnresolved := 0
 	for _, d := range resNil.Diags.Items() {
-		if d.Rule == sema.RuleSemaUnresolvedName {
+		if d.Rule == RuleSemaUnresolvedName {
 			nilUnresolved++
 		}
 	}
@@ -348,8 +347,8 @@ static graph G {
 			"DialogBox": {Name: "DialogBox", Str: "Editor_Gen_Resource_UI_DialogBox", IsString: true},
 		},
 	}}
-	reg := sema.Build([]*ast.File{gf}, []*ast.File{bf}, []*ast.File{ef}, ed)
-	res := sema.CheckProgram(reg, []*ast.File{gf}, sema.PlatformGate{})
+	reg := Build([]*ast.File{gf}, []*ast.File{bf}, []*ast.File{ef}, ed)
+	res := CheckProgram(reg, []*ast.File{gf}, PlatformGate{})
 	if res.Diags.HasErrors() {
 		t.Fatalf("editor enum element assignability diags: %v", res.Diags.Items())
 	}
@@ -387,8 +386,8 @@ static graph G {
 		t.Fatalf("parse: %v", bag.Items())
 	}
 	ed := &toolchain.EditorSnapshot{Enums: map[string]map[string]toolchain.EditorEnumValue{}}
-	reg := sema.Build([]*ast.File{gf}, nil, []*ast.File{ef}, ed)
-	res := sema.CheckProgram(reg, []*ast.File{gf}, sema.PlatformGate{})
+	reg := Build([]*ast.File{gf}, nil, []*ast.File{ef}, ed)
+	res := CheckProgram(reg, []*ast.File{gf}, PlatformGate{})
 	if res.Diags.HasErrors() {
 		t.Fatalf("editor declared enum diags: %v", res.Diags.Items())
 	}
@@ -397,15 +396,15 @@ static graph G {
 func TestRefEnumValuePayload(t *testing.T) {
 	reg, from := enumRegistry(t)
 	got, _ := reg.ResolveEnumItem(from, "Mood", "Calm", false)
-	ref := sema.NewEnumValueRef(got.Enum, got.Name, got.Base, got.Value)
-	if ref.Kind != sema.RefEnumValue || !ref.Validate() {
+	ref := NewEnumValueRef(got.Enum, got.Name, got.Base, got.Value)
+	if ref.Kind != RefEnumValue || !ref.Validate() {
 		t.Fatalf("enum ref = %+v", ref)
 	}
-	p := ref.Payload.(*sema.EnumValueRefPayload)
+	p := ref.Payload.(*EnumValueRefPayload)
 	if p.Member != "Calm" || p.Enum != got.Enum {
 		t.Fatalf("payload = %+v", p)
 	}
-	if sema.RefEnumValue.String() != "enum_value" {
-		t.Errorf("RefEnumValue.String() = %q", sema.RefEnumValue.String())
+	if RefEnumValue.String() != "enum_value" {
+		t.Errorf("RefEnumValue.String() = %q", RefEnumValue.String())
 	}
 }

@@ -213,13 +213,13 @@ func isEntityReceiver(v CastValue) bool {
 	return ok && v.Type.Class == TypeGeneric && p.Family == dialect.FamilyEntity
 }
 
-// ResolveGraphProjection resolves a selector to its graph:
+// resolveGraphProjection resolves a selector to its graph:
 // a receiver projects to the instance graph, no receiver to
 // the static one; a globalEntity receiver falls back to the
 // static graph when no instance graph matches (V1
 // graphProjection). Domain selectors require an entity
 // receiver.
-func (r *Registry) ResolveGraphProjection(from Module, owner string, sel Selector, shadowed bool) (GraphTarget, bool) {
+func (r *Registry) resolveGraphProjection(from Module, owner string, sel Selector, shadowed bool) (GraphTarget, bool) {
 	if sel.Domain != nil && (!sel.HasReceiver || !isEntityReceiver(sel.Receiver)) {
 		return GraphTarget{}, false
 	}

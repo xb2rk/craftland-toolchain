@@ -1,11 +1,10 @@
-package sema_test
+package sema
 
 import (
 	"testing"
 
 	"craftland/compiler/internal/alloc"
 	"craftland/compiler/internal/dialect"
-	"craftland/compiler/internal/sema"
 	"craftland/compiler/internal/toolchain"
 )
 
@@ -25,7 +24,7 @@ func pinOf(t *testing.T, c dialect.BuiltinType) dialect.ID {
 // ID wins for the return projection of a stock enum.
 func TestTypeIDsStorageProjections(t *testing.T) {
 	reg, from := derivedFixture(t)
-	byName := func(n string) sema.TypeHandle { return resolveOK(t, reg, from, namedType(n)) }
+	byName := func(n string) TypeHandle { return resolveOK(t, reg, from, namedType(n)) }
 	al := alloc.New(dialect.IDFloor, nil)
 	reg.AttachAllocator(al)
 	reg.AllocateNamedSymbols(al)
@@ -39,7 +38,7 @@ func TestTypeIDsStorageProjections(t *testing.T) {
 		EnumsByName: map[string]dialect.ID{"BuiltinEnum": 888},
 	})
 
-	allocated := func(space alloc.Space, sym sema.SymbolID) dialect.ID {
+	allocated := func(space alloc.Space, sym SymbolID) dialect.ID {
 		t.Helper()
 		id, ok := al.IDFor(space, sym.String())
 		if !ok {
@@ -47,9 +46,9 @@ func TestTypeIDsStorageProjections(t *testing.T) {
 		}
 		return id
 	}
-	targetOf := func(h sema.TypeHandle) sema.SymbolID {
+	targetOf := func(h TypeHandle) SymbolID {
 		t.Helper()
-		p, ok := h.Payload.(*sema.NamedTypePayload)
+		p, ok := h.Payload.(*NamedTypePayload)
 		if !ok {
 			t.Fatalf("handle payload %T is not named", h.Payload)
 		}
@@ -57,7 +56,7 @@ func TestTypeIDsStorageProjections(t *testing.T) {
 	}
 
 	// Scalar: pin everywhere.
-	set := reg.TypeIDs(sema.ScalarType(dialect.BuiltinInt))
+	set := reg.TypeIDs(ScalarType(dialect.BuiltinInt))
 	if set.Storage != pinOf(t, dialect.BuiltinInt) || set.Declared != set.Storage || set.Return != set.Storage ||
 		!set.HasStorage || !set.HasDeclared || !set.HasReturn {
 		t.Errorf("int TypeIDs = %+v, want all pin %d", set, pinOf(t, dialect.BuiltinInt))
@@ -108,8 +107,8 @@ func TestTypeIDsStorageProjections(t *testing.T) {
 
 	// List<int>: storage erased; declared is the interned
 	// derived ID; return follows storage.
-	set = reg.TypeIDs(sema.ListType(sema.ScalarType(dialect.BuiltinInt)))
-	derivedID, ok := reg.DerivedTypeID(sema.ListType(sema.ScalarType(dialect.BuiltinInt)))
+	set = reg.TypeIDs(ListType(ScalarType(dialect.BuiltinInt)))
+	derivedID, ok := reg.DerivedTypeID(ListType(ScalarType(dialect.BuiltinInt)))
 	if !ok {
 		t.Fatal("List<int> has no derived ID")
 	}
@@ -119,13 +118,13 @@ func TestTypeIDsStorageProjections(t *testing.T) {
 
 	// Property: storage is the int64 pin, return is the joined
 	// Property wire ID.
-	set = reg.TypeIDs(sema.ScalarType(dialect.BuiltinProperty))
+	set = reg.TypeIDs(ScalarType(dialect.BuiltinProperty))
 	if set.Storage != pinOf(t, dialect.BuiltinInt64) || set.Return != 31337 {
 		t.Errorf("Property TypeIDs = %+v, want storage int64 pin, return 31337", set)
 	}
 
 	// Bare entity: pin everywhere.
-	set = reg.TypeIDs(sema.GenericType(dialect.FamilyEntity, nil))
+	set = reg.TypeIDs(GenericType(dialect.FamilyEntity, nil))
 	if set.Storage != pinOf(t, dialect.BuiltinEntity) || set.Declared != set.Storage || set.Return != set.Storage {
 		t.Errorf("entity TypeIDs = %+v, want pin %d everywhere", set, pinOf(t, dialect.BuiltinEntity))
 	}
@@ -133,13 +132,13 @@ func TestTypeIDsStorageProjections(t *testing.T) {
 	// entity<View>: storage resolves to the component's own ID.
 	view := byName("View")
 	wantView := allocated(alloc.SpaceType, targetOf(view))
-	set = reg.TypeIDs(sema.GenericType(dialect.FamilyEntity, []sema.TypeHandle{view}))
+	set = reg.TypeIDs(GenericType(dialect.FamilyEntity, []TypeHandle{view}))
 	if set.Storage != wantView {
 		t.Errorf("entity<View> storage = %d, want component %d", set.Storage, wantView)
 	}
 
 	// Invalid handle: RetSub sentinel, fail-closed.
-	set = reg.TypeIDs(sema.TypeHandle{})
+	set = reg.TypeIDs(TypeHandle{})
 	if set.Storage != dialect.RetSub || !set.HasStorage || set.Return != dialect.RetSub || !set.HasReturn {
 		t.Errorf("invalid TypeIDs = %+v, want RetSub storage/return", set)
 	}
@@ -161,22 +160,22 @@ func TestTypeIDsEntityReturn(t *testing.T) {
 	al := alloc.New(dialect.IDFloor, nil)
 	regEd.AttachAllocator(al)
 	regEd.AllocateNamedSymbols(al)
-	regEd.InternDerivedTypes(&sema.CheckResult{})
+	regEd.InternDerivedTypes(&CheckResult{})
 	wantThis, ok := regEd.ReceiverReturnID(false)
 	if !ok || wantThis == 0 {
 		t.Fatalf("receiver thisEntity unavailable: %d,%v", wantThis, ok)
 	}
-	set := regEd.TypeIDs(entityOf(targetHandle(t, regEd, "Entity", sema.OriginBuiltin)))
+	set := regEd.TypeIDs(entityOf(targetHandle(t, regEd, "Entity", OriginBuiltin)))
 	if set.Return != wantThis {
 		t.Errorf("entity<Entity> Return = %d, want receiver %d", set.Return, wantThis)
 	}
-	set = regEd.TypeIDs(entityOf(targetHandle(t, regEd, "Widget", sema.OriginProject)))
+	set = regEd.TypeIDs(entityOf(targetHandle(t, regEd, "Widget", OriginProject)))
 	wantDerived := al.InternType("runtime:entity:project/A.fcc#Widget", alloc.DerivedEntity, nil)
 	if set.Return != wantDerived {
 		t.Errorf("entity<Widget> Return = %d, want derived %d", set.Return, wantDerived)
 	}
 	// entity<Graph>: same intern key via the derived path.
-	if key, ok := regEd.ReturnClassKey(entityOf(targetHandle(t, regEd, "Lib", sema.OriginProject))); !ok || key != "runtime:entity:project/G.fcg#Lib" {
+	if key, ok := regEd.ReturnClassKey(entityOf(targetHandle(t, regEd, "Lib", OriginProject))); !ok || key != "runtime:entity:project/G.fcg#Lib" {
 		t.Errorf("entity<Graph> class = %q,%v, want runtime:entity:project/G.fcg#Lib", key, ok)
 	}
 
@@ -185,7 +184,7 @@ func TestTypeIDsEntityReturn(t *testing.T) {
 	alNo := alloc.New(dialect.IDFloor, nil)
 	regNo.AttachAllocator(alNo)
 	regNo.AllocateNamedSymbols(alNo)
-	set = regNo.TypeIDs(entityOf(targetHandle(t, regNo, "Widget", sema.OriginProject)))
+	set = regNo.TypeIDs(entityOf(targetHandle(t, regNo, "Widget", OriginProject)))
 	if set.Return == wantDerived || !set.HasReturn || set.Return != set.Storage {
 		t.Errorf("no-editor entity<Widget> Return = %d, want storage fallback %d", set.Return, set.Storage)
 	}
