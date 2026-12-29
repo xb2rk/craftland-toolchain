@@ -705,6 +705,13 @@ var internalImportAllowlist = map[string][]string{
 	// ir types session still names).
 	// parallel joined for parseAll (Phase 9.3): leaf pool edge.
 	"session": {"alloc", "assembly", "blobstore", "contract", "dialect", "emit", "frontend/ast", "frontend/parser", "ir", "lower", "parallel", "sema", "source", "toolchain", "validate", "wire"},
+	// backend (Phase 9.4): the wrapper-facing seam — owns input
+	// loading, identity/proof, and publish. It may import the
+	// stage packages it composes (session/toolchain/assembly/
+	// source/blobstore) plus sema only for the PlatformGate
+	// value type; nothing may import backend except cmd/tests
+	// (it is the outermost internal package).
+	"backend": {"assembly", "blobstore", "contract", "sema", "session", "source", "toolchain"},
 }
 
 // TestImportDAGAllowlist enforces internalImportAllowlist by

@@ -2,6 +2,7 @@ package toolchain
 
 import (
 	"fmt"
+	"strconv"
 
 	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
@@ -64,6 +65,29 @@ func (g *Generation) Reserved() map[dialect.ID]bool {
 		out[id] = true
 	}
 	return out
+}
+
+// IdentityParts lists, in canonical order, every input that can
+// change the compiled output for a request shape: the semantic
+// generation digest (mirror + editor stable tier + library
+// digests; volatile editor registrations excluded), the project
+// sources digest, mode, manifest flag, platform gate and the
+// effective seed. This list has exactly one owner (Phase 9.4):
+// session's L3 cache key and backend's BundleIdentity are two
+// different hashes (different namespaces/version strings) over
+// this same list, so the parts can never drift apart. Callers
+// pass primitives because toolchain cannot import session/sema
+// (sema imports toolchain).
+func (g *Generation) IdentityParts(sourcesDigest string, mode, gateContext int, manifest, gateEnforce bool) []string {
+	return []string{
+		g.SemanticDigest.String(),
+		sourcesDigest,
+		strconv.Itoa(mode),
+		strconv.FormatBool(manifest),
+		strconv.Itoa(gateContext),
+		strconv.FormatBool(gateEnforce),
+		strconv.FormatInt(int64(g.SeedEff()), 10),
+	}
 }
 
 // NewGeneration builds a generation from the mirror and library

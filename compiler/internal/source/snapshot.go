@@ -1,10 +1,13 @@
 package source
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"io/fs"
 	"path"
 	"slices"
+	"sort"
 
 	"craftland/compiler/internal/contract"
 )
@@ -82,6 +85,26 @@ func (s *Snapshot) Digest() contract.Digest {
 		return contract.Digest{}
 	}
 	return s.digest
+}
+
+// DigestFiles hashes a file set independent of slice order:
+// sorted paths with per-file digests (computed from bytes when
+// the loader left Digest zero). This is the one owner of the
+// project-snapshot digest (Phase 9.4; previously session's
+// private snapshotDigest): session's L3 cache key and backend's
+// BundleIdentity both consume it via Generation.IdentityParts.
+func DigestFiles(files []File) string {
+	sorted := append([]File(nil), files...)
+	sort.Slice(sorted, func(i, j int) bool { return sorted[i].Path < sorted[j].Path })
+	h := sha256.New()
+	for _, f := range sorted {
+		d := f.Digest
+		if d.IsZero() {
+			d = sha256.Sum256(f.Bytes)
+		}
+		fmt.Fprintf(h, "%s\x00%x\x00", f.Path, d)
+	}
+	return hex.EncodeToString(h.Sum(nil))
 }
 
 // NormalizePath normalizes a source path into a stable

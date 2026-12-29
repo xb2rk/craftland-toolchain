@@ -1,0 +1,303 @@
+// Package backend is the stable entry point to the compiler for
+// wrappers (cmd, future daemon/studiowrap): it owns input loading
+// (LoadInputs), the compile+verify+publish flow, and the bundle
+// identity/proof vocabulary, so callers never reach into session
+// or toolchain internals. The type and hashing shape ports the
+// V1 contract/backend core (internal-only here: all consumers
+// live in this module); V1-only fields with no pipeline analogue
+// (Debug/Optimize/dialect profiles) are deliberately absent —
+// the dialect is fixed OB56 vocabulary, not per-request data.
+package backend
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"sort"
+	"strconv"
+
+	"craftland/compiler/internal/assembly"
+	"craftland/compiler/internal/contract"
+	"craftland/compiler/internal/source"
+	"craftland/compiler/internal/toolchain"
+)
+
+// Producer and schema identification recorded in every bundle
+// identity. Producer namespaces are part of the identity so a
+// cache can never serve bytes across producers.
+const (
+	ProducerName     = "craftland-toolchain/fccompile"
+	ProducerVersion  = "1"
+	SchemaVersion    = "ob56-wire-1"
+	ValidatorVersion = "r1"
+
+	// identityFormatVersion namespaces the identity hash apart
+	// from session's L3 cache key (which shares the part list
+	// but answers a different question: cache lookup, not
+	// bundle provenance).
+	identityFormatVersion = "bundle-identity-v1"
+)
+
+// InvocationKind distinguishes editor-preview builds from publish
+// builds. It is recorded for routing (studiowrap, Phase 9.6) and
+// deliberately does not alter bundle identity or output bytes.
+type InvocationKind string
+
+const (
+	InvocationPreview InvocationKind = "preview"
+	InvocationPublish InvocationKind = "publish"
+)
+
+// PreparedInputs is the immutable snapshot of everything that can
+// affect a build: the loaded generation plus the project sources
+// and their digest. Runtime-only location fields are excluded
+// from identity hashing (absolute paths never enter the key).
+type PreparedInputs struct {
+	ProjectID string         `json:"projectId,omitempty"`
+	Kind      InvocationKind `json:"kind,omitempty"`
+
+	// Runtime-only locations; excluded from identity.
+	Root      string `json:"-"`
+	AssetsDir string `json:"-"`
+
+	Generation    *toolchain.Generation `json:"-"`
+	Files         []source.File         `json:"-"`
+	SourcesDigest string                `json:"sourcesDigest"`
+	SourceCount   int                   `json:"sourceCount"`
+}
+
+// BundleIdentity is the complete content-addressed identity of a
+// bundle. Key is the SHA-256 of the canonical identity payload
+// (Key zeroed, plus the identity format namespace); it excludes
+// absolute paths, worker counts and timestamps.
+type BundleIdentity struct {
+	Key              string `json:"key"`
+	Producer         string `json:"producer"`
+	ProducerVersion  string `json:"producerVersion"`
+	SchemaVersion    string `json:"schemaVersion"`
+	ValidatorVersion string `json:"validatorVersion"`
+
+	// IdentityParts fields (Phase 9.4 shared part list, in
+	// order): generation semantic digest, sources digest,
+	// mode, manifest flag, gate context/enforce, seed.
+	GenerationDigest string `json:"generationDigest"`
+	SourcesDigest    string `json:"sourcesDigest"`
+	Mode             int    `json:"mode"`
+	Manifest         bool   `json:"manifest"`
+	GateContext      int    `json:"gateContext"`
+	GateEnforce      bool   `json:"gateEnforce"`
+	SeedEff          int64  `json:"seedEff"`
+	EditorStable     string `json:"editorStable,omitempty"`
+	SourceCount      int    `json:"sourceCount"`
+}
+
+// identityParams carries the request-shape values Identity needs
+// alongside the prepared inputs (the session.Request fields that
+// are not generation data).
+type identityParams struct {
+	mode        int
+	manifest    bool
+	gateContext int
+	gateEnforce bool
+}
+
+// Identity derives the complete bundle identity for these inputs
+// under the given request shape. The generation-dependent parts
+// come from Generation.IdentityParts — the same list session's
+// L3 cache key hashes — so identity and cache can never disagree
+// about what influences the output.
+func (p PreparedInputs) Identity(params identityParams) BundleIdentity {
+	gen := p.Generation
+	// Field values are read back out of the shared part list
+	// (indexes pinned by IdentityParts: digest, sources, mode,
+	// manifest, gate context, gate enforce, seed), so identity
+	// and the L3 key cannot drift in what they include.
+	parts := gen.IdentityParts(p.SourcesDigest, params.mode, params.gateContext, params.manifest, params.gateEnforce)
+	seed, _ := strconv.ParseInt(parts[6], 10, 64)
+	id := BundleIdentity{
+		Producer:         ProducerName,
+		ProducerVersion:  ProducerVersion,
+		SchemaVersion:    SchemaVersion,
+		ValidatorVersion: ValidatorVersion,
+		GenerationDigest: parts[0],
+		SourcesDigest:    parts[1],
+		Mode:             params.mode,
+		Manifest:         params.manifest,
+		GateContext:      params.gateContext,
+		GateEnforce:      params.gateEnforce,
+		SeedEff:          seed,
+		EditorStable:     gen.EditorStable,
+		SourceCount:      p.SourceCount,
+	}
+	id.Key = identityKey(id)
+	return id
+}
+
+// identityKey hashes the identity payload with Key zeroed under
+// the identity format namespace. Field order is fixed by the
+// struct and every collection is already reduced to scalar
+// digests, so the hash is stable across Go versions and map
+// iteration order.
+func identityKey(id BundleIdentity) string {
+	id.Key = ""
+	b, err := json.Marshal(id)
+	if err != nil {
+		panic(fmt.Sprintf("backend: marshal identity: %v", err))
+	}
+	h := sha256.New()
+	fmt.Fprintf(h, "%s\x00", identityFormatVersion)
+	h.Write(b)
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+// VerifyIdentity checks that id.Key is the canonical hash of its
+// fields.
+func VerifyIdentity(id BundleIdentity) error {
+	if id.Key == "" {
+		return fmt.Errorf("identity key is empty")
+	}
+	if got := identityKey(id); got != id.Key {
+		return fmt.Errorf("identity key mismatch: got %s, want %s", id.Key, got)
+	}
+	return nil
+}
+
+// Proof records deterministic evidence about the emitted bundle
+// so an independent checker can verify exact file contents and
+// binding identity without recompiling. No wall-clock timestamp
+// is recorded: proofs are reproducible.
+type Proof struct {
+	Version        string            `json:"version"`
+	Identity       BundleIdentity    `json:"identity"`
+	Files          map[string]string `json:"files"`
+	ManifestDigest string            `json:"manifestDigest"`
+	TotalBytes     int64             `json:"totalBytes"`
+}
+
+// ProofFor builds a deterministic proof for the given identity
+// and files.
+func ProofFor(id BundleIdentity, files map[string][]byte) Proof {
+	var total int64
+	for _, data := range files {
+		total += int64(len(data))
+	}
+	var manifestDigest string
+	if data, ok := files[assembly.ScriptManifestFileName]; ok {
+		sum := sha256.Sum256(data)
+		manifestDigest = hex.EncodeToString(sum[:])
+	}
+	return Proof{
+		Version:        ValidatorVersion,
+		Identity:       id,
+		Files:          FileDigests(files),
+		ManifestDigest: manifestDigest,
+		TotalBytes:     total,
+	}
+}
+
+// VerifyProof independently recomputes every proof field from
+// files and rejects any mismatch in identity or file digests.
+func VerifyProof(proof Proof, files map[string][]byte) error {
+	if proof.Version == "" {
+		return fmt.Errorf("proof missing version")
+	}
+	if err := VerifyIdentity(proof.Identity); err != nil {
+		return err
+	}
+	if err := VerifyFileDigests(files, proof.Files); err != nil {
+		return err
+	}
+	var total int64
+	for _, data := range files {
+		total += int64(len(data))
+	}
+	if total != proof.TotalBytes {
+		return fmt.Errorf("proof total bytes mismatch: got %d, want %d", total, proof.TotalBytes)
+	}
+	if data, ok := files[assembly.ScriptManifestFileName]; ok {
+		sum := sha256.Sum256(data)
+		if hex.EncodeToString(sum[:]) != proof.ManifestDigest {
+			return fmt.Errorf("proof manifest digest mismatch")
+		}
+	} else if proof.ManifestDigest != "" {
+		return fmt.Errorf("proof references missing manifest")
+	}
+	return nil
+}
+
+// BundleDigest hashes the output file set canonically (sorted
+// paths, length-prefixed contents).
+func BundleDigest(files map[string][]byte) string {
+	names := make([]string, 0, len(files))
+	for name := range files {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	h := sha256.New()
+	for _, name := range names {
+		data := files[name]
+		fmt.Fprintf(h, "%s\x00%d\n", name, len(data))
+		h.Write(data)
+	}
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+// FileDigests returns path -> SHA-256 hex for every file.
+func FileDigests(files map[string][]byte) map[string]string {
+	out := make(map[string]string, len(files))
+	for name, data := range files {
+		sum := sha256.Sum256(data)
+		out[name] = hex.EncodeToString(sum[:])
+	}
+	return out
+}
+
+// VerifyFileDigests checks each file against expected digests
+// and that no extra or missing files exist.
+func VerifyFileDigests(files map[string][]byte, expected map[string]string) error {
+	if len(files) != len(expected) {
+		return fmt.Errorf("file count mismatch: got %d, want %d", len(files), len(expected))
+	}
+	for name, want := range expected {
+		data, ok := files[name]
+		if !ok {
+			return fmt.Errorf("missing file %q", name)
+		}
+		sum := sha256.Sum256(data)
+		if got := hex.EncodeToString(sum[:]); got != want {
+			return fmt.Errorf("file %q digest mismatch", name)
+		}
+	}
+	return nil
+}
+
+// ValidationResult is the outcome of the pipeline's independent
+// bundle validation (session always validates before returning a
+// bundle; this surfaces that verdict structurally).
+type ValidationResult struct {
+	Valid  bool     `json:"valid"`
+	Errors []string `json:"errors,omitempty"`
+}
+
+// VerifiedBundle is compiler output plus identity, proof,
+// diagnostics and validation — the complete return value of a
+// backend compile. Files is the Studio-visible output tree.
+type VerifiedBundle struct {
+	Identity        BundleIdentity        `json:"identity"`
+	Producer        string                `json:"producer"`
+	ProducerVersion string                `json:"producerVersion"`
+	Files           map[string][]byte     `json:"-"`
+	Proof           Proof                 `json:"proof"`
+	Diagnostics     []contract.Diagnostic `json:"diagnostics,omitempty"`
+	Validation      ValidationResult      `json:"validation"`
+}
+
+// SortSourceFiles returns a defensive sorted copy by path (the
+// canonical input order for digests).
+func SortSourceFiles(files []source.File) []source.File {
+	out := append([]source.File(nil), files...)
+	sort.Slice(out, func(i, j int) bool { return out[i].Path < out[j].Path })
+	return out
+}
