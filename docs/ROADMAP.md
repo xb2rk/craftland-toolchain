@@ -261,16 +261,36 @@ archguard chống drift; tránh lỗi V1 (god-object, switch chuỗi, key bare-n
 3. **Decl-kind handler tables**: đăng ký handler theo `ir.HeaderKind` cho sema/lower/emit-assembly; archguard ép
    exhaustiveness; tách `emitTupleLikeAssembly` thành handler tuple/component riêng dùng chung helper layout;
    đăng ký generics thành pre-pass tường minh ở session thay vì side-effect lúc encode.
-4. **Carrier behavior một chỗ**: dialect giữ facts; hành vi (zero/literal match+encode/enum decode) khai báo thành
+4. **Literal-once**: một literal được parse đúng một lần ở frontend thành typed value
+   (`ast.LiteralValue`: int64/float64/string/bool/rune/color + decimal parts cho BigFloat trong dialect);
+   sema/emit/wire tiêu thụ typed value, xóa toàn bộ re-parser (`sema/cast.go parseIntegerLiteral`,
+   `control.go`, `elementenums.go` ParseInt, `emit/literal.go` parseInt/Float/unquote/rune/color,
+   `emit/value.go literalNumber`); `wire.VarValueBigFloat` chỉ còn encode từ decimal parts đã parse.
+   Truth tables: probe I0P6/I0P7 + numeric probes mới cho int/float/color edge (hex, underscore, leading-zero).
+5. **Carrier behavior một chỗ**: dialect giữ facts; hành vi (zero/literal match+encode/enum decode) khai báo thành
    bảng keyed theo carrier trong đúng package chủ, dispatcher chỉ tra bảng; archguard cấm switch trực tiếp trên
    carrier ngoài các bảng đó. (Bài học D-050 của V1, giữ ranh giới package thay vì closures trong dialect.)
-5. **Operators thành ma trận dữ liệu** `(op × lớp trái × lớp phải) → result carrier/opcode` từ probe truth table
+   Đứng sau increment 4 vì các bảng hành vi tiêu thụ typed literal value.
+6. **Operators thành ma trận dữ liệu** `(op × lớp trái × lớp phải) → result carrier/opcode` từ probe truth table
    (gồm unary/binary/compound, vector, collection); xóa switch operators ở sema+emit.
-6. **Hết stringly ở các biên**: validate register space handlers theo `wire.IDSpaceOf`; roles suy từ carrier
-   identity của mirror signatures (không so tên); toolchain editor sections thành descriptor table;
-   gom `sortedKeys` trùng về `contract`.
-7. **Tách file god theo domain** (rủi ro thấp, làm sau khi cơ chế ổn định): `sema/check.go` → walker/scope/result;
-   `assembly/dependency.go` → index/graphrow/manifest; `validate/resolve.go` → load/tables/merge/aliases.
+7. **Hết stringly + JSON-once ở các biên**: validate register space handlers theo `wire.IDSpaceOf`; roles suy từ carrier
+   identity của mirror signatures (không so tên); toolchain dùng một kiểu JSON ID có dấu duy nhất
+   (`WireID` int64-backed, đổi sang uint64 hai-bù ở biên dùng) cho mọi trường ID của cả mirror lẫn editor doc —
+   hiện editor components/props là `uint64` trần nên ID âm từ JSON sẽ làm fail cả snapshot (mirror đã int64);
+   xóa hand-parse `RawMessage` (`decodeEditorEnumItem`, mirror enum item giữ text rồi re-parse) thành typed value
+   ngay tại decode edge; editor fingerprint sections thành descriptor table; gom 3 bản `sortedKeys`
+   (contract làm chuẩn, xóa bản ở validate ×2 và parity `sortedKeys2`).
+8. **Tách file god theo domain** (rủi ro thấp, làm sau khi cơ chế ổn định): `sema/check.go` (817) → walker/scope/result;
+   `sema/assign.go` (651) → assign/cast-compat/nominal; `assembly/dependency.go` (638) → index/graphrow/manifest;
+   `validate/resolve.go` → load/tables/merge/aliases; `toolchain/editor.go` fingerprint walker tách khỏi snapshot parse;
+   `frontend/lexer.go` (670) → scan number/string tách riêng (điểm nối với increment 4).
+9. **Stage dispatch exhaustiveness**: mọi IR stmt/expr `Kind` và sema `Ref` payload kind phải có handler ở
+   lower + emit (+ facts walker); archguard ép bằng test liệt kê (học cơ chế matrix bijection) — thay các switch
+   lặng lẽ hiện tại bằng handler tables trên rule engine của increment 1.
+10. **Wire schema probe gate + bench e2e**: test đi qua toàn bộ output của lab stock-oracle và 6 project
+    stock outputs, assert không unknown field nào (schema drift lộ ngay thay vì chờ field-diff);
+    bench end-to-end cấp project (session.Compile trên project fixture nhỏ) làm cổng >5% có số thật
+    thay cho proxy census.
 
 ### Quan hệ với Phase 8 (cutover) và Phase 9
 
@@ -283,7 +303,7 @@ archguard chống drift; tránh lỗi V1 (god-object, switch chuỗi, key bare-n
   không đổi thiết kế Phase 9, chỉ ghi nhận điểm nối.
 
 **Cổng của từng increment 8R:** fixture đỏ theo rule ID trước → implement → xóa đường cũ → truth table probe
-liên quan xanh 100% → census không hồi quy so baseline (fish-it 0/526 bắt buộc; các project khác không tăng diag)
+liên quan xanh 100% → census không hồi quy so baseline (fish-it 0/537 bắt buộc; các project khác không tăng diag)
 → `go test ./compiler/... -count=1` + vet xanh → cập nhật matrix/engram cùng commit. Regression bench >5%
 phải có lý do văn bản trong commit.
 
