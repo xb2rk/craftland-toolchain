@@ -492,6 +492,24 @@ func appendLooseValue(dst []byte, f Field, v Value, packed *[]byte) []byte {
 	return dst
 }
 
+// GenericDeclarationName renders a Declare=16 generic type
+// declaration's structural name from its tag/arguments
+// (List/Map by family tag). Single owner (Phase 10 tour T10;
+// previously duplicated in validate and parity).
+func GenericDeclarationName(m *Msg) string {
+	tag, _ := m.GetVar(UgcType_GenericsID)
+	t0, _ := m.GetVar(UgcType_T0ID)
+	t1, _ := m.GetVar(UgcType_T1ID)
+	switch {
+	case tag == 1 && t1 == 0:
+		return fmt.Sprintf("struct:List<%d>", t0)
+	case tag == 216:
+		return fmt.Sprintf("struct:Map<%d,%d>", t0, t1)
+	default:
+		return fmt.Sprintf("struct:generic:%d<%d,%d>", tag, t0, t1)
+	}
+}
+
 // DecodeBlob decodes a wrapped UGC blob: it requires the
 // envelope (field 2, length-delimited) and a non-empty payload,
 // then schema-decodes. Returns nil when the envelope is absent

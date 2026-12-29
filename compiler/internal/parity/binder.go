@@ -141,7 +141,7 @@ func BindingsOf(files map[string][]byte, ed *toolchain.EditorSnapshot, oracle ..
 			tname := ty.GetString(wire.UgcType_Name)
 			declareKind, _ := ty.GetVar(wire.UgcType_Declare)
 			if tname == "" && declareKind == 16 {
-				tname = genericDeclarationName(ty)
+				tname = wire.GenericDeclarationName(ty)
 				tag, _ := ty.GetVar(wire.UgcType_GenericsID)
 				t0, _ := ty.GetVar(wire.UgcType_T0ID)
 				t1, _ := ty.GetVar(wire.UgcType_T1ID)

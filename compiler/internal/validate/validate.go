@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"fmt"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -63,22 +62,6 @@ type Options struct {
 	Workers int
 }
 
-type manifestDoc struct {
-	ScriptDepend        map[string]manifestRow     `json:"ScriptDepend"`
-	ModuleDepend        []string                   `json:"ModuleDepend"`
-	ForceExportScripts  map[string][]string        `json:"ForceExportScripts"`
-	GraphID2Path        map[string]string          `json:"GraphID2Path"`
-	ElementEnumValueIDs map[string]json.RawMessage `json:"ElementEnumValueIDs"`
-}
-
-type manifestRow struct {
-	Scripts          []string            `json:"Scripts"`
-	ComponentItems   []uint64            `json:"ComponentItems"`
-	PartialPropItems map[string][]uint64 `json:"PartialPropItems"`
-	EnumItems        []uint64            `json:"EnumItems"`
-	EventItems       []uint64            `json:"EventItems"`
-}
-
 // Validate re-checks a bundle from its bytes alone and returns
 // every failure found as diagnostics (empty Bag = valid).
 // Checks whose inputs are missing (undecodable manifest,
@@ -99,7 +82,7 @@ func Validate(opts Options) *contract.Bag {
 		fail(RuleInventory, "validate: missing %s", assembly.ScriptManifestFileName)
 		return bag
 	}
-	var manifest manifestDoc
+	var manifest assembly.ScriptManifest
 	dec := json.NewDecoder(bytes.NewReader(manifestData))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&manifest); err != nil {
@@ -114,7 +97,7 @@ func Validate(opts Options) *contract.Bag {
 	}
 
 	t := newSymbolTables(opts.Editor)
-	t.loadAssemblies(files, fail)
+	t.loadAssemblies(files, opts.Workers, bag, fail)
 	t.mergeEditor(opts.Editor, fail)
 	t.mergeMirror(opts.Mirror, fail)
 	for id, name := range opts.AllocatedEnums {
@@ -145,7 +128,7 @@ func Validate(opts Options) *contract.Bag {
 // inventoryGraphs decodes every declared graph blob in parallel
 // (per-graph Bags merged in sorted-gid order), then flags
 // unreferenced files. Diagnostics land in bag in gid order.
-func inventoryGraphs(files map[string][]byte, manifest manifestDoc, workers int, bag *contract.Bag, fail failFunc) map[string]*wire.Msg {
+func inventoryGraphs(files map[string][]byte, manifest assembly.ScriptManifest, workers int, bag *contract.Bag, fail failFunc) map[string]*wire.Msg {
 	// Graph inventory: every declared graph must exist, decode,
 	// carry its own ID, and bind to its manifest path. Decoding
 	// is independent per graph (files/manifest read-only), so it
@@ -219,7 +202,7 @@ func inventoryGraphs(files map[string][]byte, manifest manifestDoc, workers int,
 // checkScriptDepend validates ScriptDepend rows in parallel
 // (per-gid Bags merged in sorted order) and returns each
 // graph's allowed partial-prop set for the per-graph checks.
-func (t *symbolTables) checkScriptDepend(files map[string][]byte, manifest manifestDoc, workers int, bag *contract.Bag) map[string]map[dialect.ID]bool {
+func (t *symbolTables) checkScriptDepend(files map[string][]byte, manifest assembly.ScriptManifest, workers int, bag *contract.Bag) map[string]map[dialect.ID]bool {
 	// ScriptDepend rows: IDs must resolve, partial props must
 	// belong to their declared owner.
 	// Dependency rows check independently per gid (symbol
@@ -311,7 +294,7 @@ func (t *symbolTables) checkScriptDepend(files map[string][]byte, manifest manif
 // checkAllGraphs runs the per-graph semantic checks in
 // parallel with per-index Bags merged in sorted-gid order
 // (diagnostics identical for any worker count).
-func (t *symbolTables) checkAllGraphs(graphsByID map[string]*wire.Msg, manifest manifestDoc, allowedProps map[string]map[dialect.ID]bool, opts Options, bag *contract.Bag) {
+func (t *symbolTables) checkAllGraphs(graphsByID map[string]*wire.Msg, manifest assembly.ScriptManifest, allowedProps map[string]map[dialect.ID]bool, opts Options, bag *contract.Bag) {
 	// Per-graph semantic checks (signatures, rule events,
 	// caller roles, cross-graph links). checkGraph only reads
 	// the symbol tables/manifest/members, so graphs check in
@@ -379,18 +362,4 @@ func containsString(list []string, want string) bool {
 		}
 	}
 	return false
-}
-
-func genericDeclarationName(m *wire.Msg) string {
-	tag, _ := m.GetVar(wire.UgcType_GenericsID)
-	t0, _ := m.GetVar(wire.UgcType_T0ID)
-	t1, _ := m.GetVar(wire.UgcType_T1ID)
-	switch {
-	case tag == 1 && t1 == 0:
-		return fmt.Sprintf("struct:List<%d>", t0)
-	case tag == 216:
-		return fmt.Sprintf("struct:Map<%d,%d>", t0, t1)
-	default:
-		return fmt.Sprintf("struct:generic:%d<%d,%d>", tag, t0, t1)
-	}
 }

@@ -1,12 +1,14 @@
 package validate
 
 import (
+	"context"
 	"fmt"
 	"sort"
 	"strings"
 
 	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
+	"craftland/compiler/internal/parallel"
 	"craftland/compiler/internal/toolchain"
 	"craftland/compiler/internal/wire"
 )
@@ -15,7 +17,7 @@ import (
 // the declared symbol tables, rejecting unknown wire fields,
 // duplicate/zero aliases, conflicting declarations, and
 // properties with no (or two) owners.
-func (t *symbolTables) loadAssemblies(files map[string][]byte, fail failFunc) {
+func (t *symbolTables) loadAssemblies(files map[string][]byte, workers int, bag *contract.Bag, fail failFunc) {
 	names := []string{}
 	for name := range files {
 		if strings.HasSuffix(name, ".fccb") {
@@ -23,14 +25,34 @@ func (t *symbolTables) loadAssemblies(files map[string][]byte, fail failFunc) {
 		}
 	}
 	sort.Strings(names)
-	for _, name := range names {
+	// Decode phase (parallel): blob decode and the unknown-field
+	// scan are per-file independent. Table building below stays
+	// sequential in sorted-name order because declare/owner
+	// conflicts are first-wins, so tables and diagnostics are
+	// identical to the fully sequential load (Phase 10 tour T10).
+	type decoded struct {
+		msg *wire.Msg
+		bag *contract.Bag
+	}
+	slots := make([]decoded, len(names))
+	parallel.ForContext(context.Background(), parallel.Effective(workers), len(names), func(_, i int) {
+		name := names[i]
+		b := &contract.Bag{}
 		m := wire.DecodeBlob(files[name], wire.MsgAssembly)
 		if m == nil {
-			fail(RuleInvalid, "validate: assembly %s: missing UGC blob envelope or empty payload", name)
-			continue
+			b.Errorf(RuleInvalid, contract.PhaseValidate, contract.Span{}, "validate: assembly %s: missing UGC blob envelope or empty payload", name)
+		} else if err := checkUnknown(m); err != nil {
+			b.Errorf(RuleUnknownField, contract.PhaseValidate, contract.Span{}, "validate: assembly %s: %v", name, err)
 		}
-		if err := checkUnknown(m); err != nil {
-			fail(RuleUnknownField, "validate: assembly %s: %v", name, err)
+		slots[i] = decoded{msg: m, bag: b}
+	})
+	for i, name := range names {
+		for _, d := range slots[i].bag.Items() {
+			bag.Add(d)
+		}
+		m := slots[i].msg
+		if m == nil {
+			continue
 		}
 		tree := m.GetMessage(wire.Assembly_CustomTypeMap)
 		for _, ty := range tree.GetMessages(wire.TypeTree_TypeMap) {
@@ -51,7 +73,7 @@ func (t *symbolTables) loadAssemblies(files map[string][]byte, fail failFunc) {
 			if tname == "" && declareKind == 16 {
 				// Structural generic declarations carry no
 				// display name (List/Map instantiations).
-				tname = genericDeclarationName(ty)
+				tname = wire.GenericDeclarationName(ty)
 			}
 			t.declare(wire.UgcType_ID, id, tname, fail)
 		}

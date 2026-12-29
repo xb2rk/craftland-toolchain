@@ -776,8 +776,10 @@ package chúng thuộc về.
   — không tách pha vô ích. Chỉ strip phase-tags trong comment lower. Chi tiết ở audit.
 - **T8 emit**: assembly pass chuyển sang per-file clone, song song hoá EmitAssemblies.
 - **T9 assembly — DONE 2026-12-29**: `GraphRow` trích `rowSets`+`addFacts`/`addProperty` (bỏ closures dùng chung), dedupe về `slices.Compact`; vòng graphrow trong session song song hoá (slots, merge theo thứ tự graph).
-- **T10 validate**: manifest schema về một type (SOT trên) + song song hoá
-  `loadAssemblies` (decode vào slots, merge bảng theo thứ tự).
+- **T10 validate — DONE 2026-12-29**: validate dùng `assembly.ScriptManifest`/
+  `DependencyRow` (xoá `manifestDoc`/`manifestRow` trùng); `genericDeclarationName`
+  trùng lặp gộp về `wire.GenericDeclarationName`; `loadAssemblies` song song hoá pha
+  decode (slots theo tên đã sort, merge bảng tuần tự giữ ngữ nghĩa first-wins).
 - **T11 parity**: mức C (decode-once + typed Report diffs) — engram
   `refactor-v1/phase10-104-parity-level-c`.
 - **T12 session + backend + studiowrap**: tách resolve-kind/mode thuần trong

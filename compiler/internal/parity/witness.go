@@ -391,19 +391,6 @@ func genericStructName(g genericEnt, b Bindings) string {
 	}
 	return "struct:" + fam + "<" + arg(g.t0) + ">"
 }
-func genericDeclarationName(m *wire.Msg) string {
-	tag, _ := m.GetVar(wire.UgcType_GenericsID)
-	t0, _ := m.GetVar(wire.UgcType_T0ID)
-	t1, _ := m.GetVar(wire.UgcType_T1ID)
-	switch {
-	case tag == 1 && t1 == 0:
-		return fmt.Sprintf("struct:List<%d>", t0)
-	case tag == 216:
-		return fmt.Sprintf("struct:Map<%d,%d>", t0, t1)
-	default:
-		return fmt.Sprintf("struct:generic:%d<%d,%d>", tag, t0, t1)
-	}
-}
 
 // UnknownFields reports every decoded message field the wire
 // schemas do not claim, per bundle file (Phase 8R Inc10

@@ -16,7 +16,7 @@ import (
 	"craftland/compiler/internal/wire"
 )
 
-func validateForceExports(manifest manifestDoc, fail failFunc) {
+func validateForceExports(manifest assembly.ScriptManifest, fail failFunc) {
 	for _, gid := range contract.SortedKeys(manifest.ForceExportScripts) {
 		list := manifest.ForceExportScripts[gid]
 		if manifest.GraphID2Path[gid] == "" {
@@ -32,7 +32,7 @@ func validateForceExports(manifest manifestDoc, fail failFunc) {
 
 // checkGraph runs signature, rule-event, caller-role and
 // cross-graph link checks for one graph.
-func (t *symbolTables) checkGraph(gid string, g *wire.Msg, manifest manifestDoc, members map[string]graphMembers, allowedProps map[dialect.ID]bool, opts Options, fail failFunc) {
+func (t *symbolTables) checkGraph(gid string, g *wire.Msg, manifest assembly.ScriptManifest, members map[string]graphMembers, allowedProps map[dialect.ID]bool, opts Options, fail failFunc) {
 	rel := manifest.GraphID2Path[gid]
 	row := manifest.ScriptDepend[gid]
 
@@ -98,7 +98,7 @@ func (t *symbolTables) checkCallerSignature(f *wire.Msg, rel string, fail failFu
 // checkGraphLink verifies one caller's cross-graph link
 // target against the member inventory and the recorded
 // Scripts dependency edge (or the editor-graph rules).
-func (t *symbolTables) checkGraphLink(f *wire.Msg, gid, rel string, manifest manifestDoc, members map[string]graphMembers, row manifestRow, fail failFunc) {
+func (t *symbolTables) checkGraphLink(f *wire.Msg, gid, rel string, manifest assembly.ScriptManifest, members map[string]graphMembers, row assembly.DependencyRow, fail failFunc) {
 	op, _ := f.GetVar(wire.FuncCaller_Type)
 	isFunc := op == opInvokeGraphFunc || op == opStartGraphFunc
 	if !isFunc && op != opGetGraphField && op != opSetGraphField {
