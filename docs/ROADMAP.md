@@ -439,7 +439,7 @@ gặp nhau liên tục (mirror join, facts, validate) nên tách kiểu chỉ si
    học (không phải đổi tên kiểu/vocab), dừng lại và báo cáo để chốt lại — không tự ý viết lại parser.
    Nội dung:
    - Mọi enum dùng chung về leaf `dialect` (vốn đã sở hữu opcode/carrier/LiteralKind/ScalarKind):
-     `ir.HeaderKind` → `dialect.DeclKind` (+`AllDeclKinds`), `ast.BinaryOp`/`ast.UnaryOp`/`ast.AssignOp`/
+     `ir.HeaderKind` → `dialect.HeaderKind` (+`AllHeaderKinds`), `ast.BinaryOp`/`ast.UnaryOp`/`ast.AssignOp`/
      `GenericFamily`/`AliasOp` và các mirror phía `ir` → `dialect.BinaryOp`…; xóa toàn bộ mirror enum,
      `familyName`, `assignBaseTable`. (`contract` chỉ giữ primitive generic + diag — sửa quyết định
      Inc3-perf ghi ở inc9 cũ: leaf đúng là `dialect` vì đây là từ vựng ngôn ngữ/wire do dialect sở hữu,
@@ -461,12 +461,33 @@ gặp nhau liên tục (mirror join, facts, validate) nên tách kiểu chỉ si
    **Cổng:** `go test ./compiler/...` 18 package ok + vet/gofmt; corpus differential 105/105;
    census đủ 6 project 0 diag deterministic; field-diff fish-it không hồi quy so baseline Inc7
    (assemblies=23 graphs=500 manifest=462).
+   **DONE (2026-12-29)**: enum dùng chung về `dialect/vocab.go` (`HeaderKind` giữ tên cũ thay vì
+   đổi thành `DeclKind` như dự thảo — tên là hợp đồng của bảng Inc3; `BinaryOp`/`UnaryOp`/`AssignOp`/
+   `GenericFamily`/`AliasOp` + const unary đổi tên `Unary*` trong dialect để khỏi đè opcode handle
+   `OpNot`); `ast`/`ir` chỉ còn alias re-export, `AssignOp.Binary()` chuyển về dialect (xóa mirror
+   phía ast). `dialect.LiteralValue` sealed envelope `{Kind, Lit}` + 8 payload theo kind + accessor
+   (`Int64()`/`Float64()`/`DecimalOf()`…); `frontend/ast.ParseLiteralValue` là điểm parse duy nhất,
+   `dialectKindOf` bị xóa (ast.LiteralKind nay là alias của dialect.LiteralKind). `ir.TypeRef` 6 field
+   (ratchet 9→6): envelope chỉ còn Class/Carrier/Scalar/ColorCarrier/IDs/Payload; named identity ở
+   `NamedTypePayload{Symbol, Name}`; `HeaderDecl` thêm `Symbol sema.SymbolID` (ratchet 8→9) do lower
+   stamp, emit xóa `numToSym`/`symbolOf`/`symByID`/`tupleSyms` — tuple detection đọc payload.
+   Thuật toán lexer/parser **giữ nguyên** (escape hatch không kích hoạt); AST goldens không đổi một
+   byte nào (alias giữ nguyên JSON shape — cổng corpus differential xanh là bằng chứng). Archguard
+   thêm `TestVocabularySingleOwner` cấm định nghĩa lại enum dùng chung ngoài `dialect/vocab.go`.
+   `sema/check.go` 941→755 dòng: header rows + `HeaderDeclKinds` + `checkHeaderDecl` chuyển nguyên
+   vẹn sang `sema/check_header.go` (192 dòng). Ratchet: `dialect.LiteralValue` 12→2, `ir.TypeRef` 9→6,
+   `ir.HeaderDecl` 8→9. Cổng thật: `go test ./compiler/... -count=1` 18 package ok, vet/gofmt sạch,
+   census đủ 6 project 0 diag deterministic (pvz 330/331, fishit 536/537, digapet 256/257,
+   lethalrun 115/116, plantsvspet 118/119, stealapet 319/320), field-diff fish-it trên cùng stock
+   output với mốc đo lại Inc0: assemblies=22 graphs=500 manifest=462 (Inc7 ghi 23 trên thư mục
+   stock output đã regenerate — không hồi quy), bench `EmitPipeline` các lần đo đơn lẻ
+   0.84–1.01 ms/op (allocs/op hằng định 5691; tải máy dao động ±20% như đã ghi ở Inc5/Inc6).
 9. **Một chủ cho dispatch + emit thuần encode**: phần hành vi còn sót của hướng hợp nhất — mỗi dạng
    quyết định đúng một primitive, xóa các lớp gián tiếp/trá hình sinh ra ở Inc3/Inc5/Inc6:
    - Keyed handler dùng chung: thêm helper keyed-table vào `contract` (builder + lookup + exhaustiveness
      test helper); ba bảng header (sema/lower/emit-assembly) bỏ wrapper tự chế `{Kind, Row}` và 3 vòng
-     collect giống hệt nhau (`sema/check.go` headerCheckRows keyed bằng chuỗi `"Func"/"Event"…` →
-     keyed bằng `dialect.DeclKind` qua classifier decl→kind đặt ở `ast`, chủ sở hữu của decl types).
+     collect giống hệt nhau (`sema/check_header.go` headerCheckRows keyed bằng chuỗi `"Func"/"Event"…` →
+     keyed bằng `dialect.HeaderKind` qua classifier decl→kind đặt ở `ast`, chủ sở hữu của decl types).
    - Stage dispatch exhaustiveness: mọi IR stmt/expr Kind và sema Ref payload kind phải có handler ở
      lower + emit (+ facts walker); archguard liệt kê set-equality trên cùng enum `dialect` (không còn
      đếm-theo-tên như hiện tại phía sema).

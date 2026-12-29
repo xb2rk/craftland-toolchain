@@ -9,30 +9,8 @@ import (
 
 // --- literals & composites (GRAMMAR §10) ---
 
-// dialectKindOf maps the AST spelling kind to the value kind
-// dialect.LiteralValue carries. The two enums mirror each other
-// by construction; this map is the only conversion site.
-func dialectKindOf(k ast.LiteralKind) dialect.LiteralKind {
-	switch k {
-	case ast.LitInt:
-		return dialect.LitInt
-	case ast.LitFloat:
-		return dialect.LitFloat
-	case ast.LitImag:
-		return dialect.LitImag
-	case ast.LitString:
-		return dialect.LitString
-	case ast.LitRune:
-		return dialect.LitRune
-	case ast.LitBool:
-		return dialect.LitBool
-	case ast.LitNil:
-		return dialect.LitNil
-	case ast.LitColor:
-		return dialect.LitColor
-	}
-	return dialect.LitInt
-}
+// ast.LiteralKind is an alias of dialect.LiteralKind (Phase
+// 8R Inc8): the former dialectKindOf conversion site is gone.
 
 // litTok builds a LiteralExpr from a consumed token (GRAMMAR §10.2).
 // The typed value is parsed here, exactly once (Phase 8R
@@ -41,7 +19,7 @@ func litTok(kind ast.LiteralKind, tok lexer.Token) *ast.LiteralExpr {
 	return &ast.LiteralExpr{
 		Kind:  kind,
 		Text:  tok.Text,
-		Value: ast.ParseLiteralValue(dialectKindOf(kind), tok.Text, false),
+		Value: ast.ParseLiteralValue(kind, tok.Text, false),
 		Span_: tok.Span,
 	}
 }
@@ -75,7 +53,7 @@ func (p *parser) basicLit() ast.Expr {
 			Kind:  kind,
 			Text:  n.Text,
 			Neg:   true,
-			Value: ast.ParseLiteralValue(dialectKindOf(kind), n.Text, true),
+			Value: ast.ParseLiteralValue(kind, n.Text, true),
 			Span_: spanBetween(tok.Span, n.Span),
 		}
 	case lexer.IntLit:

@@ -77,16 +77,14 @@ func (l *lowerer) convertType(h sema.TypeHandle, span contract.Span) ir.TypeRef 
 		}
 		return l.stampIDs(out, h)
 	case *sema.NamedTypePayload:
-		out := ir.TypeRef{Class: ir.TypeNamed, Name: p.Target.Name}
+		out := ir.TypeRef{Class: ir.TypeNamed, Payload: &ir.NamedTypePayload{Symbol: p.Target, Name: p.Target.Name}}
 		if car, ok := l.reg.ScalarCarrier(h); ok {
 			if row, ok2 := dialect.CarrierOf(car); ok2 {
 				out.Scalar = row.Scalar
 				out.ColorCarrier = car == dialect.BuiltinColor
 			}
 		}
-		if id, ok, diag := l.numericID(h, p.Target); ok {
-			out.SymbolID, out.HasSymbol = id, true
-		} else if diag {
+		if _, ok, diag := l.numericID(h, p.Target); !ok && diag {
 			l.diag(RuleLowerTypeIDMissing, span, "named type %s has no allocated ID", p.Target)
 		}
 		return l.stampIDs(out, h)
@@ -112,9 +110,7 @@ func (l *lowerer) convertType(h sema.TypeHandle, span contract.Span) ir.TypeRef 
 			ft.Sig.Result = &rt
 		}
 		out.Payload = &ir.FuncPayload{Func: ft}
-		if id, ok := l.reg.DerivedTypeID(h, l.al); ok {
-			out.SymbolID, out.HasSymbol = id, true
-		} else {
+		if _, ok := l.reg.DerivedTypeID(h, l.al); !ok {
 			l.diag(RuleLowerTypeIDMissing, span, "func type has no derived ID")
 		}
 		return l.stampIDs(out, h)
@@ -133,9 +129,7 @@ func (l *lowerer) convertGeneric(h sema.TypeHandle, span contract.Span, fam ir.G
 	// Bare entity resolves through DerivedTypeID to the
 	// dialect pin (240); every other generic shape must have
 	// been interned before the freeze.
-	if id, ok := l.reg.DerivedTypeID(h, l.al); ok {
-		out.SymbolID, out.HasSymbol = id, true
-	} else {
+	if _, ok := l.reg.DerivedTypeID(h, l.al); !ok {
 		l.diag(RuleLowerTypeIDMissing, span, "generic type has no derived ID")
 	}
 	return l.stampIDs(out, h)

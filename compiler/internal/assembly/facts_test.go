@@ -190,7 +190,7 @@ func TestDeriveFactsElementsMerge(t *testing.T) {
 // statement/expression payload kind (mechanical traversal: no
 // panics, nil-safe) plus header payloads.
 func TestDeriveFactsWalksAllShapes(t *testing.T) {
-	lit := &ir.Expr{Kind: ir.ExprLiteral, Payload: &ir.LiteralPayload{Text: "1", Value: dialect.LiteralValue{Kind: dialect.LitInt, I64: 1, I64OK: true}}}
+	lit := &ir.Expr{Kind: ir.ExprLiteral, Payload: &ir.LiteralPayload{Text: "1", Value: dialect.IntLiteralOf(1)}}
 	ident := &ir.Expr{Kind: ir.ExprIdent, Payload: &ir.IdentPayload{Name: "x"}}
 	intT := ir.TypeRef{Class: ir.TypeScalar}
 	block := &ir.Block{Stmts: []*ir.Stmt{{Kind: ir.StmtReturn, Payload: &ir.ReturnPayload{Value: lit}}}}
@@ -214,8 +214,8 @@ func TestDeriveFactsWalksAllShapes(t *testing.T) {
 		{Kind: ir.ExprUnary, Payload: &ir.UnaryPayload{Op: ir.OpNeg, Value: lit}},
 		{Kind: ir.ExprBinary, Payload: &ir.BinaryPayload{Op: ir.OpAdd, Left: lit, Right: lit}},
 		{Kind: ir.ExprCast, Payload: &ir.CastPayload{Value: lit, Target: intT}},
-		{Kind: ir.ExprTypeof, Payload: &ir.TypeofPayload{Target: ir.TypeRef{SymbolID: 424242, HasSymbol: true, Payload: &ir.GenericPayload{Args: []ir.TypeRef{{SymbolID: 424243, HasSymbol: true}}}}}},
-		{Kind: ir.ExprGenericPostfix, Payload: &ir.GenericPostfixPayload{Object: ident, Args: []ir.TypeRef{{SymbolID: 424244, HasSymbol: true}}}},
+		{Kind: ir.ExprTypeof, Payload: &ir.TypeofPayload{Target: ir.TypeRef{IDs: ir.TypeIDs{Declared: 424242, HasDeclared: true}, Payload: &ir.GenericPayload{Args: []ir.TypeRef{{IDs: ir.TypeIDs{Declared: 424243, HasDeclared: true}}}}}}},
+		{Kind: ir.ExprGenericPostfix, Payload: &ir.GenericPostfixPayload{Object: ident, Args: []ir.TypeRef{{IDs: ir.TypeIDs{Declared: 424244, HasDeclared: true}}}}},
 		{Kind: ir.ExprIndex, Payload: &ir.IndexPayload{Object: ident, Index: lit}},
 		{Kind: ir.ExprListLit, Payload: &ir.ListPayload{Elems: []*ir.Expr{lit}}},
 		{Kind: ir.ExprMapLit, Payload: &ir.MapPayload{Items: []ir.MapItemIR{{Key: lit, Value: lit}}}},

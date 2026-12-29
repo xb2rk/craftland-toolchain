@@ -60,7 +60,7 @@ func (b *builder) emitStmt(fc *fnCtx, s *ir.Stmt) []*wire.Msg {
 			Kind: ir.ExprLiteral, Span: s.Span, Type: scalarType(dialect.BuiltinInt), HasType: true,
 			Payload: &ir.LiteralPayload{
 				Text:  "1",
-				Value: dialect.LiteralValue{Kind: dialect.LitInt, I64: 1, I64OK: true},
+				Value: dialect.IntLiteralOf(1),
 			},
 		}
 		return b.emitAssignOp(fc, s.Span, p.Target, op, oneLit)

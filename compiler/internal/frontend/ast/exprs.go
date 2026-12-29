@@ -28,18 +28,20 @@ func (e *EntityRefExpr) Span() contract.Span { return e.Span_ }
 func (*EntityRefExpr) node()                 {}
 func (*EntityRefExpr) expr()                 {}
 
-// LiteralKind classifies atomic literals (GRAMMAR §10.2 basicLit atoms).
-type LiteralKind uint8
+// LiteralKind classifies atomic literals (GRAMMAR §10.2
+// basicLit atoms). Canonical vocabulary lives in dialect
+// (Phase 8R Inc8); this alias is the identical type.
+type LiteralKind = dialect.LiteralKind
 
 const (
-	LitInt LiteralKind = iota + 1
-	LitFloat
-	LitImag
-	LitString
-	LitRune
-	LitBool
-	LitNil
-	LitColor
+	LitInt    = dialect.LitInt
+	LitFloat  = dialect.LitFloat
+	LitImag   = dialect.LitImag
+	LitString = dialect.LitString
+	LitRune   = dialect.LitRune
+	LitBool   = dialect.LitBool
+	LitNil    = dialect.LitNil
+	LitColor  = dialect.LitColor
 )
 
 // LiteralExpr is an atomic literal. Text is the token spelling; Neg
@@ -205,14 +207,15 @@ func (e *ParenExpr) Span() contract.Span { return e.Span_ }
 func (*ParenExpr) node()                 {}
 func (*ParenExpr) expr()                 {}
 
-// UnaryOp classifies prefix unary operators (GRAMMAR §8.1 level 10).
-type UnaryOp uint8
+// UnaryOp classifies prefix unary operators (GRAMMAR §8.1
+// level 10). Canonical vocabulary in dialect (Phase 8R Inc8).
+type UnaryOp = dialect.UnaryOp
 
 const (
-	OpPos UnaryOp = iota + 1
-	OpNeg
-	OpNot
-	OpBitNot
+	OpPos    = dialect.UnaryPos
+	OpNeg    = dialect.UnaryNeg
+	OpNot    = dialect.UnaryNot
+	OpBitNot = dialect.UnaryBitNot
 )
 
 // UnaryExpr is a prefix unary operation.
@@ -226,28 +229,29 @@ func (e *UnaryExpr) Span() contract.Span { return e.Span_ }
 func (*UnaryExpr) node()                 {}
 func (*UnaryExpr) expr()                 {}
 
-// BinaryOp classifies binary operators (GRAMMAR §8.1 levels 1–9).
-type BinaryOp uint8
+// BinaryOp classifies binary operators (GRAMMAR §8.1 levels
+// 1-9). Canonical vocabulary in dialect (Phase 8R Inc8).
+type BinaryOp = dialect.BinaryOp
 
 const (
-	OpAdd BinaryOp = iota + 1
-	OpSub
-	OpMul
-	OpDiv
-	OpMod
-	OpEq
-	OpNeq
-	OpLt
-	OpLte
-	OpGt
-	OpGte
-	OpAnd
-	OpOr
-	OpBitAnd
-	OpBitOr
-	OpBitXor
-	OpShl
-	OpShr
+	OpAdd    = dialect.OpAdd
+	OpSub    = dialect.OpSub
+	OpMul    = dialect.OpMul
+	OpDiv    = dialect.OpDiv
+	OpMod    = dialect.OpMod
+	OpEq     = dialect.OpEq
+	OpNeq    = dialect.OpNeq
+	OpLt     = dialect.OpLt
+	OpLte    = dialect.OpLte
+	OpGt     = dialect.OpGt
+	OpGte    = dialect.OpGte
+	OpAnd    = dialect.OpAnd
+	OpOr     = dialect.OpOr
+	OpBitAnd = dialect.OpBitAnd
+	OpBitOr  = dialect.OpBitOr
+	OpBitXor = dialect.OpBitXor
+	OpShl    = dialect.OpShl
+	OpShr    = dialect.OpShr
 )
 
 // BinaryExpr is a binary operation with left-associative tree shape.

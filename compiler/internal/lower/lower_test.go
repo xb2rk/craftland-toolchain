@@ -244,7 +244,12 @@ func TestLowerValidFixtureSlots(t *testing.T) {
 	if step == nil {
 		t.Fatal("index-for step not synthesized")
 	}
-	if lp, ok := step.Payload.(*ir.LiteralPayload); !ok || lp.Value.Kind != dialect.LitInt || lp.Text != "1" || lp.Value.I64 != 1 || !lp.Value.I64OK {
+	lp, isLit := step.Payload.(*ir.LiteralPayload)
+	n, nOK := int64(0), false
+	if isLit {
+		n, nOK = lp.Value.Int64()
+	}
+	if !isLit || lp.Value.Kind != dialect.LitInt || lp.Text != "1" || !nOK || n != 1 {
 		t.Errorf("synthesized step = %+v, want LitInt 1", step.Payload)
 	}
 }
@@ -404,7 +409,11 @@ func TestLowerHeaderKinds(t *testing.T) {
 		t.Fatalf("component header = %q", view.Name)
 	}
 	vp := view.Payload.(*ir.ComponentHeaderPayload)
-	if len(vp.Bases) != 1 || vp.Bases[0].Name != "Counter" {
+	baseName, baseOK := "", false
+	if len(vp.Bases) == 1 {
+		_, baseName, baseOK = vp.Bases[0].Named()
+	}
+	if len(vp.Bases) != 1 || !baseOK || baseName != "Counter" {
 		t.Errorf("View bases = %+v, want [Counter]", vp.Bases)
 	}
 	var sawReadonly bool
@@ -560,8 +569,8 @@ func TestLowerDerivedAndHeaders(t *testing.T) {
 	if nums.Name != "nums" || nums.Type.Class != ir.TypeGeneric {
 		t.Fatalf("nums type = %+v", nums.Type)
 	}
-	if !nums.Type.HasSymbol || nums.Type.SymbolID == 0 {
-		t.Fatalf("nums derived SymbolID = %d has=%v, want interned", nums.Type.SymbolID, nums.Type.HasSymbol)
+	if !nums.Type.IDs.HasDeclared || nums.Type.IDs.Declared == 0 {
+		t.Fatalf("nums derived Declared = %d has=%v, want interned", nums.Type.IDs.Declared, nums.Type.IDs.HasDeclared)
 	}
 	var typesFile *ir.File
 	for _, f := range p.ir {

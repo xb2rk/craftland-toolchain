@@ -3,6 +3,7 @@ package ir
 import (
 	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
+	"craftland/compiler/internal/sema"
 )
 
 // FileKind selects the file form (mirrors AST, GRAMMAR §3).
@@ -81,33 +82,27 @@ type Graph struct {
 	Span           contract.Span
 }
 
-// HeaderKind classifies header-file declarations.
-type HeaderKind uint8
+// HeaderKind classifies header-file declarations. Canonical
+// vocabulary in dialect (Phase 8R Inc8) as DeclKind; this alias
+// keeps ir-local spellings working.
+type HeaderKind = dialect.HeaderKind
 
 const (
-	HeaderTuple HeaderKind = iota + 1
-	HeaderComponent
-	HeaderEnum
-	HeaderDefine
-	HeaderFuncPoint
-	HeaderFunc
-	HeaderEvent
-	HeaderDeclareGraph
-	HeaderAlias
+	HeaderTuple        = dialect.HeaderTuple
+	HeaderComponent    = dialect.HeaderComponent
+	HeaderEnum         = dialect.HeaderEnum
+	HeaderDefine       = dialect.HeaderDefine
+	HeaderFuncPoint    = dialect.HeaderFuncPoint
+	HeaderFunc         = dialect.HeaderFunc
+	HeaderEvent        = dialect.HeaderEvent
+	HeaderDeclareGraph = dialect.HeaderDeclareGraph
+	HeaderAlias        = dialect.HeaderAlias
 )
 
-// AllHeaderKinds lists every HeaderKind in declaration order.
-// It is the single enumeration stage handler tables prove
-// exhaustiveness against (Phase 8R Inc3): adding a kind here
-// without a row in sema/lower/emit-assembly turns their tests
-// and archguard red in the same commit.
-func AllHeaderKinds() []HeaderKind {
-	return []HeaderKind{
-		HeaderTuple, HeaderComponent, HeaderEnum, HeaderDefine,
-		HeaderFuncPoint, HeaderFunc, HeaderEvent,
-		HeaderDeclareGraph, HeaderAlias,
-	}
-}
+// AllHeaderKinds lists every HeaderKind in declaration order:
+// the single enumeration stage handler tables prove
+// exhaustiveness against (Phase 8R Inc3/Inc8).
+func AllHeaderKinds() []HeaderKind { return dialect.AllHeaderKinds() }
 
 // HeaderDecl is one lowered header declaration: a small envelope
 // (kind + identity + span) plus a sealed payload selected by Kind.
@@ -121,8 +116,12 @@ type HeaderDecl struct {
 	Span      contract.Span
 	SymbolID  dialect.ID
 	HasSymbol bool
-	Module    string
-	Payload   HeaderPayload
+	// Symbol is the sema identity of the declaration (Phase
+	// 8R Inc8): lower stamps it so emit never recovers
+	// identity from the numeric ID via a reverse map.
+	Symbol  sema.SymbolID
+	Module  string
+	Payload HeaderPayload
 }
 
 // HeaderPayload is sealed to this package; each concrete payload

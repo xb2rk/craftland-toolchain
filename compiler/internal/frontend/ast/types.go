@@ -1,6 +1,9 @@
 package ast
 
-import "craftland/compiler/internal/contract"
+import (
+	"craftland/compiler/internal/contract"
+	"craftland/compiler/internal/dialect"
+)
 
 // DomainType is `[qualifiedIdent .] type_` (GRAMMAR §9.1).
 type DomainType struct {
@@ -23,27 +26,16 @@ const (
 
 // GenericFamily is the typed generic base of a TypeGeneric,
 // assigned by the parser from the List/Map/entity token kind so
-// downstream phases compare enums, not spellings.
-type GenericFamily uint8
+// downstream phases compare enums, not spellings. Canonical
+// vocabulary in dialect (Phase 8R Inc8).
+type GenericFamily = dialect.GenericFamily
 
 const (
-	FamilyNone GenericFamily = iota
-	FamilyList
-	FamilyMap
-	FamilyEntity
+	FamilyNone   = dialect.FamilyNone
+	FamilyList   = dialect.FamilyList
+	FamilyMap    = dialect.FamilyMap
+	FamilyEntity = dialect.FamilyEntity
 )
-
-func (f GenericFamily) String() string {
-	switch f {
-	case FamilyList:
-		return "List"
-	case FamilyMap:
-		return "Map"
-	case FamilyEntity:
-		return "entity"
-	}
-	return ""
-}
 
 // TypeRef is one type_ production (GRAMMAR §9). Name holds the named or
 // reserved spelling, or the generic base spelling for TypeGeneric
@@ -122,12 +114,13 @@ func (e *AliasParenExpr) Span() contract.Span { return e.Span_ }
 func (*AliasParenExpr) node()                 {}
 func (*AliasParenExpr) aliasExpr()            {}
 
-// AliasOp classifies an alias combination operator (GRAMMAR §9.4).
-type AliasOp uint8
+// AliasOp classifies an alias combination operator (GRAMMAR
+// §9.4). Canonical vocabulary in dialect (Phase 8R Inc8).
+type AliasOp = dialect.AliasOp
 
 const (
-	AliasOr AliasOp = iota + 1
-	AliasAnd
+	AliasOr  = dialect.AliasOr
+	AliasAnd = dialect.AliasAnd
 )
 
 // AliasBinaryExpr combines two alias expressions with `|` or `&`.

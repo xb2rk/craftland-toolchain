@@ -44,7 +44,8 @@ var litCastRows = []contract.Row[litCastCtx, CastResult]{
 		},
 		Try: func(c litCastCtx) (CastResult, bool) {
 			vc, tc, vok, tok := c.pair()
-			if vok && tok && vc == dialect.BuiltinInt && tc == dialect.BuiltinInt64 && c.value.Form.Literal.I64OK {
+			_, i64ok := c.value.Form.Literal.Int64()
+			if vok && tok && vc == dialect.BuiltinInt && tc == dialect.BuiltinInt64 && i64ok {
 				return accept(CastResult{})
 			}
 			return CastResult{}, false

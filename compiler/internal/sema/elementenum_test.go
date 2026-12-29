@@ -123,7 +123,7 @@ func TestResolveEnumItem(t *testing.T) {
 	if c, isSc := scalarCarrierOfT(got.Base); !isSc || c != dialect.BuiltinInt {
 		t.Errorf("bare-member base = %v, want default int", c)
 	}
-	if got.Value.Kind != dialect.LitInt || got.Value.I64 != 1 || !got.Value.I64OK {
+	if n, nok := got.Value.Int64(); got.Value.Kind != dialect.LitInt || !nok || n != 1 {
 		t.Errorf("bare-member value = %+v, want sequential int 1", got.Value)
 	}
 	// Shadowed head name rejects (V1 bindEnum local shadow).
@@ -280,7 +280,7 @@ static graph G {
 	if ui.Enum.Origin != sema.OriginEditor {
 		t.Errorf("EResUI origin = %v, want editor", ui.Enum.Origin)
 	}
-	if ui.Value.Kind != dialect.LitString || ui.Value.Str != "" {
+	if ui.Value.Kind != dialect.LitString || ui.Value.StrVal() != "" {
 		t.Errorf("EResUI.DialogBox value = %+v, want snapshot string %q", ui.Value, "")
 	}
 	if c, isSc := scalarCarrierOfT(ui.Base); !isSc || c != dialect.BuiltinString {
@@ -290,7 +290,7 @@ static graph G {
 	if !ok {
 		t.Fatalf("EResKey.BackpackV2 did not resolve (refs=%v)", found)
 	}
-	if key.Value.Kind != dialect.LitInt || key.Value.I64 != 7 || !key.Value.I64OK {
+	if n, nok := key.Value.Int64(); key.Value.Kind != dialect.LitInt || !nok || n != 7 {
 		t.Errorf("EResKey.BackpackV2 value = %+v, want snapshot integer 7", key.Value)
 	}
 	if c, isSc := scalarCarrierOfT(key.Base); !isSc || c != dialect.BuiltinInt {

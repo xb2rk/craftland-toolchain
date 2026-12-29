@@ -42,23 +42,32 @@ func ParseLiteralValue(kind dialect.LiteralKind, text string, neg bool) dialect.
 	}
 	switch kind {
 	case dialect.LitInt:
+		p := &dialect.IntLit{}
 		if n, err := strconv.ParseInt(sign+s, 0, 64); err == nil {
-			v.I64, v.I64OK = n, true
+			p.I64, p.I64OK = n, true
 		}
-		v.Dec, v.DecOK = decimalIntParts(s, neg)
+		p.Dec, p.DecOK = decimalIntParts(s, neg)
+		v.Lit = p
 	case dialect.LitFloat:
+		p := &dialect.FloatLit{}
 		if f, err := strconv.ParseFloat(sign+s, 64); err == nil {
-			v.F64, v.F64OK = f, true
+			p.F64, p.F64OK = f, true
 		}
-		v.Dec, v.DecOK = decimalFloatParts(s, neg)
+		p.Dec, p.DecOK = decimalFloatParts(s, neg)
+		v.Lit = p
 	case dialect.LitString:
-		v.Str = decodeStringLiteral(text)
+		v.Lit = &dialect.StringLit{Str: decodeStringLiteral(text)}
 	case dialect.LitBool:
-		v.Bool = text == "true"
+		v.Lit = &dialect.BoolLit{Bool: text == "true"}
 	case dialect.LitRune:
-		v.Rune = decodeRuneLiteral(text)
+		v.Lit = &dialect.RuneLit{Rune: decodeRuneLiteral(text)}
 	case dialect.LitColor:
-		v.Color, v.ColorOK = parseColorLiteral(text)
+		c, ok := parseColorLiteral(text)
+		v.Lit = &dialect.ColorLit{Color: c, ColorOK: ok}
+	case dialect.LitImag:
+		v.Lit = &dialect.ImagLit{}
+	default:
+		v.Lit = &dialect.NilLit{}
 	}
 	return v
 }

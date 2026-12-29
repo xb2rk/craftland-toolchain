@@ -1,22 +1,26 @@
 package ir
 
-import "craftland/compiler/internal/contract"
+import (
+	"craftland/compiler/internal/contract"
+	"craftland/compiler/internal/dialect"
+)
 
-// AssignOp classifies varModify operators (mirrors AST, GRAMMAR §7.6).
-type AssignOp uint8
+// AssignOp classifies varModify operators (GRAMMAR §7.6).
+// Canonical vocabulary in dialect (Phase 8R Inc8).
+type AssignOp = dialect.AssignOp
 
 const (
-	AssignOpEq AssignOp = iota + 1
-	AssignOpAdd
-	AssignOpSub
-	AssignOpMul
-	AssignOpDiv
-	AssignOpMod
-	AssignOpBitAnd
-	AssignOpBitOr
-	AssignOpBitXor
-	AssignOpShl
-	AssignOpShr
+	AssignOpEq     = dialect.AssignOpEq
+	AssignOpAdd    = dialect.AssignOpAdd
+	AssignOpSub    = dialect.AssignOpSub
+	AssignOpMul    = dialect.AssignOpMul
+	AssignOpDiv    = dialect.AssignOpDiv
+	AssignOpMod    = dialect.AssignOpMod
+	AssignOpBitAnd = dialect.AssignOpBitAnd
+	AssignOpBitOr  = dialect.AssignOpBitOr
+	AssignOpBitXor = dialect.AssignOpBitXor
+	AssignOpShl    = dialect.AssignOpShl
+	AssignOpShr    = dialect.AssignOpShr
 )
 
 // StmtKind classifies IR statement nodes (grammar-closed forms).

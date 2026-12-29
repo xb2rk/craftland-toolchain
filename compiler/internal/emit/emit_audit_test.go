@@ -95,7 +95,7 @@ func TestEmitMemberAssigns(t *testing.T) {
 	postfix := func(host *ir.Expr, argName string) *ir.Expr {
 		return &ir.Expr{
 			Kind: ir.ExprGenericPostfix, Span: host.Span, Type: host.Type, HasType: true,
-			Payload: &ir.GenericPostfixPayload{Object: host, Args: []ir.TypeRef{{Class: ir.TypeNamed, Name: argName}}},
+			Payload: &ir.GenericPostfixPayload{Object: host, Args: []ir.TypeRef{{Class: ir.TypeNamed, Payload: &ir.NamedTypePayload{Name: argName}}}},
 		}
 	}
 	subject := func() *ir.Expr {
@@ -246,12 +246,13 @@ func TestEmitMemberAssigns(t *testing.T) {
 	// Tuple field compound -> $modify temp + write. The base
 	// operand carries the tuple type; the tuple header file in
 	// the file set registers its layout.
+	pairSym := sema.SymbolID{Origin: sema.OriginProject, Module: "Assets/Types.fcc", Kind: sema.KindTuple, Name: "Pair"}
 	tfTarget.Payload.(*ir.MemberPayload).Object = localIdent("p", 1,
-		ir.TypeRef{Class: ir.TypeNamed, Name: "Pair", SymbolID: 888, HasSymbol: true}, sp(3, 3))
+		ir.TypeRef{Class: ir.TypeNamed, Payload: &ir.NamedTypePayload{Symbol: pairSym, Name: "Pair"}, IDs: ir.TypeIDs{Declared: 888, HasDeclared: true}}, sp(3, 3))
 	tupleFile := &ir.File{
 		Path: "Assets/Types.fcc", Kind: ir.HeaderFileKind,
 		Headers: []ir.HeaderDecl{{
-			Kind: ir.HeaderTuple, Name: "Pair", SymbolID: 888, HasSymbol: true,
+			Kind: ir.HeaderTuple, Name: "Pair", SymbolID: 888, HasSymbol: true, Symbol: pairSym,
 			Payload: &ir.TupleHeaderPayload{Fields: []ir.Field{{Name: "Low", Type: &intT}, {Name: "High", Type: &intT}}},
 		}},
 	}
@@ -289,8 +290,10 @@ func TestEmitMemberAssigns(t *testing.T) {
 // declaration order with zero-fill for unwritten fields.
 func TestEmitTupleValueDeclOrder(t *testing.T) {
 	intT := intType()
+	pairSym := sema.SymbolID{Origin: sema.OriginProject, Module: "Assets/Types.fcc", Kind: sema.KindTuple, Name: "Pair"}
 	pairType := ir.TypeRef{
-		Class: ir.TypeNamed, Name: "Pair", SymbolID: 888, HasSymbol: true,
+		Class:   ir.TypeNamed,
+		Payload: &ir.NamedTypePayload{Symbol: pairSym, Name: "Pair"},
 		IDs: ir.TypeIDs{
 			Storage: 4242, HasStorage: true,
 			Declared: 888, HasDeclared: true,
@@ -299,7 +302,7 @@ func TestEmitTupleValueDeclOrder(t *testing.T) {
 	tupleFile := &ir.File{
 		Path: "Assets/Types.fcc", Kind: ir.HeaderFileKind,
 		Headers: []ir.HeaderDecl{{
-			Kind: ir.HeaderTuple, Name: "Pair", SymbolID: 888, HasSymbol: true,
+			Kind: ir.HeaderTuple, Name: "Pair", SymbolID: 888, HasSymbol: true, Symbol: pairSym,
 			Payload: &ir.TupleHeaderPayload{Fields: []ir.Field{
 				{Name: "Low", Type: &intT}, {Name: "High", Type: &intT},
 			}},

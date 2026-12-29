@@ -158,10 +158,11 @@ func TestVarValueConstructors(t *testing.T) {
 			kind = dialect.LitFloat
 		}
 		lv := ast.ParseLiteralValue(kind, s, neg)
-		if !lv.DecOK {
+		dec, ok := lv.DecimalOf()
+		if !ok {
 			t.Fatalf("test spelling %q has no decimal parts", text)
 		}
-		return wire.VarValueBigFloat(lv.Dec)
+		return wire.VarValueBigFloat(dec)
 	}
 	bf := bigFloatOf("1.50e3")
 	sub := bf.GetMessage(wire.VarValue_BigFloatValue)

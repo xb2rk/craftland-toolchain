@@ -196,8 +196,10 @@ func (b *builder) entityCaller(e *ir.Expr) *wire.Msg {
 func (b *builder) emitTupleValue(fc *fnCtx, e *ir.Expr) *wire.Msg {
 	p := e.Payload.(*ir.TuplePayload)
 	var declFields []ir.Field
-	if e.HasType && e.Type.HasSymbol {
-		declFields = b.tupleFields[e.Type.SymbolID]
+	if e.HasType {
+		if sym, ok := e.Type.NamedSymbol(); ok {
+			declFields = b.tupleFields[sym]
+		}
 	}
 	if len(declFields) == 0 {
 		items := make([]*wire.Msg, 0, len(p.Fields))
@@ -323,12 +325,12 @@ func literalNumber(e *ir.Expr) (float64, bool) {
 	}
 	switch lit.Value.Kind {
 	case dialect.LitInt:
-		if lit.Value.I64OK {
-			return float64(lit.Value.I64), true
+		if n, ok := lit.Value.Int64(); ok {
+			return float64(n), true
 		}
 	case dialect.LitFloat, dialect.LitImag:
-		if lit.Value.F64OK {
-			return lit.Value.F64, true
+		if f, ok := lit.Value.Float64(); ok {
+			return f, true
 		}
 	}
 	return 0, false
@@ -354,11 +356,13 @@ func (b *builder) emitCastValue(fc *fnCtx, e *ir.Expr) *wire.Msg {
 			if act, ok := castLitSpecialTable[castLitKey{kind: lit.Value.Kind, target: tc}]; ok {
 				switch act {
 				case castActInt64Raw:
-					return wire.VarValueInt64(uint64(lit.Value.I64))
+					n, _ := lit.Value.Int64()
+					return wire.VarValueInt64(uint64(n))
 				case castActEncodeTarget:
 					return b.encodeLiteral(lit, target, v.Span)
 				default: // castActIntRaw
-					return wire.VarValueInt(lit.Value.I64)
+					n, _ := lit.Value.Int64()
+					return wire.VarValueInt(n)
 				}
 			}
 			switch castLitDefaultMode[lit.Value.Kind] {
@@ -395,7 +399,7 @@ func (b *builder) emitEnumRefValue(e *ir.Expr, pl *sema.EnumValueRefPayload) *wi
 	// EnumWireValue isEntity arm).
 	if isEntityEnumBase(b, pl.Base) && v.Kind == dialect.LitString {
 		m := wire.NewMsg(wire.MsgVarValue)
-		m.Set(wire.VarValue_EntityRefValue, wire.StringValue(v.Str))
+		m.Set(wire.VarValue_EntityRefValue, wire.StringValue(v.StrVal()))
 		return m
 	}
 	// Decode dispatch is table-only (carrier_behavior.go): a

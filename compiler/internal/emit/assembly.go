@@ -273,8 +273,8 @@ func (b *builder) emitEnumAssembly(h ir.HeaderDecl) (*wire.Msg, *wire.Msg) {
 	}
 	tid := h.SymbolID
 	itemType := uint64(3) // int pin fallback (V1 kind default)
-	if sym, ok := b.numToSym[tid]; ok && b.deps.Reg != nil {
-		if car, ok2 := b.deps.Reg.ScalarCarrier(sema.NamedType(sym)); ok2 {
+	if b.deps.Reg != nil {
+		if car, ok2 := b.deps.Reg.ScalarCarrier(sema.NamedType(h.Symbol)); ok2 {
 			if pid, ok3 := pinOf(car); ok3 {
 				itemType = pid
 			}
@@ -298,8 +298,8 @@ func (b *builder) emitEnumAssembly(h ir.HeaderDecl) (*wire.Msg, *wire.Msg) {
 					if tc, ok2 := enumItemTargetByKind[lp.Value.Kind]; ok2 {
 						lt = scalarType(tc)
 					}
-					if lp.Value.Kind == dialect.LitInt && lp.Value.I64OK {
-						next = lp.Value.I64 + 1
+					if n, ok3 := lp.Value.Int64(); ok3 {
+						next = n + 1
 					}
 				}
 			}
@@ -409,7 +409,7 @@ func (b *builder) emitLayoutProps(h ir.HeaderDecl, fields []ir.Field) (dialect.I
 		return 0, nil, nil, false
 	}
 	tid := h.SymbolID
-	owner, hasOwner := b.numToSym[tid]
+	owner, hasOwner := h.Symbol, h.HasSymbol && h.Symbol.Name != ""
 	var props []*wire.Msg
 	var positions []uint64
 	for i := range fields {
@@ -471,15 +471,13 @@ func (b *builder) emitComponentAssembly(h ir.HeaderDecl, pl *ir.ComponentHeaderP
 	baseIDs := []uint64{componentBase}
 	for _, bt := range pl.Bases {
 		bid := uint64(0)
-		if bt.HasSymbol {
-			bid = bt.SymbolID.Uint64()
-		} else if bt.IDs.HasDeclared {
+		if bt.IDs.HasDeclared {
 			bid = bt.IDs.Declared.Uint64()
 		} else if bt.IDs.HasStorage {
 			bid = bt.IDs.Storage.Uint64()
 		}
 		if bid == 0 || bid == tid.Uint64() {
-			b.diag(RuleEmitMissingID, h.Span, "component %s base %s unresolved", h.Name, bt.Name)
+			b.diag(RuleEmitMissingID, h.Span, "component %s base %s unresolved", h.Name, namedDisplayName(bt))
 			continue
 		}
 		baseIDs = append(baseIDs, bid)
@@ -515,9 +513,6 @@ func (b *builder) assemblyPropertyType(t ir.TypeRef, span contract.Span) uint64 
 func (b *builder) assemblyTypeID(t ir.TypeRef) (uint64, bool) {
 	if t.IDs.HasDeclared {
 		return t.IDs.Declared.Uint64(), true
-	}
-	if t.HasSymbol {
-		return t.SymbolID.Uint64(), true
 	}
 	if t.Class == ir.TypeScalar {
 		return pinOf(t.Carrier)

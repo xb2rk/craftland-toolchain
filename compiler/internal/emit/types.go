@@ -60,16 +60,11 @@ func (b *builder) storageTypeIDOK(t ir.TypeRef) (uint64, bool) {
 	return 0, false
 }
 
-// symbolOf recovers the sema identity of a named IR type from
-// its numeric ID (lower filled SymbolID from the allocator).
-// It serves structural checks (tuple detection), never type-ID
-// resolution — that reads the stamped projections only.
-func (b *builder) symbolOf(t ir.TypeRef) (sema.SymbolID, bool) {
-	if !t.HasSymbol {
-		return sema.SymbolID{}, false
-	}
-	id, ok := b.numToSym[t.SymbolID]
-	return id, ok
+// namedDisplayName returns the display name of a named type
+// ref (diagnostics only; never identity).
+func namedDisplayName(t ir.TypeRef) string {
+	_, n, _ := t.Named()
+	return n
 }
 
 // typeIDOfOK reads the declared projection stamped by lower.
@@ -79,9 +74,6 @@ func (b *builder) symbolOf(t ir.TypeRef) (sema.SymbolID, bool) {
 func (b *builder) typeIDOfOK(t ir.TypeRef) (uint64, bool) {
 	if t.IDs.HasDeclared {
 		return t.IDs.Declared.Uint64(), true
-	}
-	if t.HasSymbol {
-		return t.SymbolID.Uint64(), true
 	}
 	if t.Class == ir.TypeScalar {
 		if id, ok := pinOf(t.Carrier); ok {
@@ -193,8 +185,8 @@ func typeNameOf(t ir.TypeRef) string {
 			return funcCallName(t)
 		}
 	}
-	if t.Name != "" {
-		return t.Name
+	if n := namedDisplayName(t); n != "" {
+		return n
 	}
 	if car := carrierOf(t); car != dialect.BuiltinUnknown {
 		if row, ok := dialect.CarrierOf(car); ok {

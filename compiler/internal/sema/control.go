@@ -70,7 +70,7 @@ func literalInt64(v CastValue) (int64, bool) {
 	if v.Form.Kind != FormLiteral {
 		return 0, false
 	}
-	return v.Form.Literal.I64, v.Form.Literal.I64OK
+	return v.Form.Literal.Int64()
 }
 
 // RangeTypes decomposes a for-range operand (V1 RangeControl

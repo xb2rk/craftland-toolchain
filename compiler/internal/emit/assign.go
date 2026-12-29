@@ -183,7 +183,7 @@ func (b *builder) emitTupleFieldAssign(fc *fnCtx, span contract.Span, target *ir
 			Kind: ir.ExprLiteral, Span: p.NameSpan, Type: scalarType(dialect.BuiltinInt), HasType: true,
 			Payload: &ir.LiteralPayload{
 				Text:  strconv.Itoa(pl.Slot),
-				Value: dialect.LiteralValue{Kind: dialect.LitInt, I64: int64(pl.Slot), I64OK: true},
+				Value: dialect.IntLiteralOf(int64(pl.Slot)),
 			},
 		}
 		idxTarget := &ir.Expr{
@@ -326,10 +326,10 @@ func (b *builder) emitIndexCompound(fc *fnCtx, span contract.Span, target *ir.Ex
 	p := target.Payload.(*ir.IndexPayload)
 	fam, ok := familyOf(p.Object.Type)
 	if !ok {
-		if sym, ok2 := b.symbolOf(p.Object.Type); ok2 && sym.Kind == sema.KindTuple {
+		if sym, symOK := p.Object.Type.NamedSymbol(); symOK && sym.Kind == sema.KindTuple {
 			fam = sema.FamilyList
-		} else if p.Object.Type.HasSymbol {
-			if _, isTuple := b.tupleFields[p.Object.Type.SymbolID]; isTuple {
+		} else if sym, symOK := p.Object.Type.NamedSymbol(); symOK {
+			if _, isTuple := b.tupleFields[sym]; isTuple {
 				fam = sema.FamilyList
 			} else {
 				b.unsupported(span, "assign compound index on non-collection")

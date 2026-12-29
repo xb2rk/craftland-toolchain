@@ -156,7 +156,7 @@ func TestCastValueConstructors(t *testing.T) {
 	if cv := sema.RuntimeValue(h); cv.Type != h || cv.Form.Kind != sema.FormRuntime {
 		t.Errorf("RuntimeValue = %+v", cv)
 	}
-	if cv := sema.LiteralValue(h, ast.ParseLiteralValue(dialect.LitInt, "42", false)); cv.Form.Kind != sema.FormLiteral || cv.Form.Literal.I64 != 42 || !cv.Form.Literal.I64OK {
+	if cv := sema.LiteralValue(h, ast.ParseLiteralValue(dialect.LitInt, "42", false)); cv.Form.Kind != sema.FormLiteral || func() bool { n, ok := cv.Form.Literal.Int64(); return !ok || n != 42 }() {
 		t.Errorf("LiteralValue = %+v", cv.Form)
 	}
 	if cv := sema.NilCastValue(); cv.Form.Kind != sema.FormNil || cv.Type.Valid() {

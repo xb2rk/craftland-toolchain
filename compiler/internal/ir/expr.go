@@ -6,38 +6,40 @@ import (
 	"craftland/compiler/internal/sema"
 )
 
-// UnaryOp classifies prefix operators (mirrors AST).
-type UnaryOp uint8
+// UnaryOp classifies prefix operators. Canonical vocabulary
+// in dialect (Phase 8R Inc8); this alias is the identical type.
+type UnaryOp = dialect.UnaryOp
 
 const (
-	OpPos UnaryOp = iota + 1
-	OpNeg
-	OpNot
-	OpBitNot
+	OpPos    = dialect.UnaryPos
+	OpNeg    = dialect.UnaryNeg
+	OpNot    = dialect.UnaryNot
+	OpBitNot = dialect.UnaryBitNot
 )
 
-// BinaryOp classifies infix operators (mirrors AST, GRAMMAR §8.1).
-type BinaryOp uint8
+// BinaryOp classifies infix operators (GRAMMAR §8.1).
+// Canonical vocabulary in dialect (Phase 8R Inc8).
+type BinaryOp = dialect.BinaryOp
 
 const (
-	OpAdd BinaryOp = iota + 1
-	OpSub
-	OpMul
-	OpDiv
-	OpMod
-	OpEq
-	OpNeq
-	OpLt
-	OpLte
-	OpGt
-	OpGte
-	OpAnd
-	OpOr
-	OpBitAnd
-	OpBitOr
-	OpBitXor
-	OpShl
-	OpShr
+	OpAdd    = dialect.OpAdd
+	OpSub    = dialect.OpSub
+	OpMul    = dialect.OpMul
+	OpDiv    = dialect.OpDiv
+	OpMod    = dialect.OpMod
+	OpEq     = dialect.OpEq
+	OpNeq    = dialect.OpNeq
+	OpLt     = dialect.OpLt
+	OpLte    = dialect.OpLte
+	OpGt     = dialect.OpGt
+	OpGte    = dialect.OpGte
+	OpAnd    = dialect.OpAnd
+	OpOr     = dialect.OpOr
+	OpBitAnd = dialect.OpBitAnd
+	OpBitOr  = dialect.OpBitOr
+	OpBitXor = dialect.OpBitXor
+	OpShl    = dialect.OpShl
+	OpShr    = dialect.OpShr
 )
 
 // ExprKind classifies IR expression nodes (grammar-closed forms).

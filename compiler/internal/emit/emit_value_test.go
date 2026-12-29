@@ -267,7 +267,7 @@ func TestEmitMemberReads(t *testing.T) {
 	subject := identE("subject", 0, sema.NewLocalRef(), scalar(dialect.BuiltinEntity), sp(4, 3))
 	postfix := &ir.Expr{
 		Kind: ir.ExprGenericPostfix, Span: sp(4, 3), Type: intT, HasType: true,
-		Payload: &ir.GenericPostfixPayload{Object: subject, Args: []ir.TypeRef{{Class: ir.TypeNamed, Name: "View"}}},
+		Payload: &ir.GenericPostfixPayload{Object: subject, Args: []ir.TypeRef{{Class: ir.TypeNamed, Payload: &ir.NamedTypePayload{Name: "View"}}}},
 	}
 	prop := &ir.Expr{
 		Kind: ir.ExprMember, Span: sp(4, 3), Type: strT, HasType: true,
@@ -342,7 +342,7 @@ func TestEmitMemberReads(t *testing.T) {
 	// Enum member (string + implicit int).
 	mood := &ir.Expr{
 		Kind: ir.ExprMember, Span: sp(4, 3), Type: intT, HasType: true,
-		Ref: sema.NewEnumValueRef(moodEnumID, "Calm", sema.ScalarType(dialect.BuiltinString), dialect.LiteralValue{Kind: dialect.LitString, Str: "calm"}),
+		Ref: sema.NewEnumValueRef(moodEnumID, "Calm", sema.ScalarType(dialect.BuiltinString), dialect.StringLiteralOf("calm")),
 		Payload: &ir.MemberPayload{
 			Object: identE("Mood", -1, sema.Ref{}, intT, sp(4, 3)),
 			Name:   "Calm", NameSpan: sp(4, 8),
@@ -357,7 +357,7 @@ func TestEmitMemberReads(t *testing.T) {
 	}
 	rank := &ir.Expr{
 		Kind: ir.ExprMember, Span: sp(4, 3), Type: intT, HasType: true,
-		Ref: sema.NewEnumValueRef(moodEnumID, "Silver", sema.ScalarType(dialect.BuiltinInt), dialect.LiteralValue{Kind: dialect.LitInt, I64: 3, I64OK: true}),
+		Ref: sema.NewEnumValueRef(moodEnumID, "Silver", sema.ScalarType(dialect.BuiltinInt), dialect.IntLiteralOf(3)),
 		Payload: &ir.MemberPayload{
 			Object: identE("Rank", -1, sema.Ref{}, intT, sp(4, 3)),
 			Name:   "Silver", NameSpan: sp(4, 9),
@@ -373,7 +373,7 @@ func TestEmitMemberReads(t *testing.T) {
 	sceneNode := &ir.Expr{
 		Kind: ir.ExprMember, Span: sp(4, 3), Type: intT, HasType: true,
 		Ref: sema.NewEnumValueRef(moodEnumID, "EmptyParentNode",
-			sema.GenericType("entity", nil), dialect.LiteralValue{Kind: dialect.LitString, Str: "/204/c5Sl1Tlu"}),
+			sema.GenericType("entity", nil), dialect.StringLiteralOf("/204/c5Sl1Tlu")),
 		Payload: &ir.MemberPayload{
 			Object: identE("EResSceneMainScene", -1, sema.Ref{}, intT, sp(4, 3)),
 			Name:   "EmptyParentNode", NameSpan: sp(4, 8),
@@ -484,7 +484,7 @@ func TestEmitValueKinds(t *testing.T) {
 		t.Errorf("cast float->float = %v, want float32 1.5 kept", fb)
 	}
 	// Typeof -> boxed type id.
-	named := ir.TypeRef{Class: ir.TypeNamed, Name: "Score", SymbolID: 777, HasSymbol: true}
+	named := ir.TypeRef{Class: ir.TypeNamed, Payload: &ir.NamedTypePayload{Symbol: sema.SymbolID{Origin: sema.OriginProject, Module: "Assets/Score.fcc", Kind: sema.KindType, Name: "Score"}, Name: "Score"}, IDs: ir.TypeIDs{Declared: 777, HasDeclared: true}}
 	typeofE := &ir.Expr{
 		Kind: ir.ExprTypeof, Span: sp(4, 3), Type: scalar(dialect.BuiltinTypeType), HasType: true,
 		Payload: &ir.TypeofPayload{Target: named},

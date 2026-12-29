@@ -47,11 +47,11 @@ func enumMemberValue(d *ast.EnumDecl, member string) dialect.LiteralValue {
 		var v dialect.LiteralValue
 		if lit, ok := m.Value.(*ast.LiteralExpr); ok && lit != nil {
 			v = lit.Value
-			if lit.Kind == ast.LitInt && v.I64OK {
-				next = v.I64 + 1
+			if n, ok2 := v.Int64(); ok2 {
+				next = n + 1
 			}
 		} else {
-			v = dialect.LiteralValue{Kind: dialect.LitInt, I64: next, I64OK: true}
+			v = dialect.IntLiteralOf(next)
 			next++
 		}
 		if m.Name == member {

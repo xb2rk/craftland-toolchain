@@ -518,3 +518,38 @@ Inc6 trên cùng stock output. Bench `EmitPipeline` A/B xen kẽ cùng
 máy với cây Inc6 (worktree `c9d04e2`, 200x, 7 vòng): median Inc7
 ~0.773 ms/op, Inc6 ~0.825 ms/op (−6.3%, trong biên dao động tải;
 bench này chỉ đi qua emit nên kỳ vọng trung tính) — không hồi quy.
+
+## Phase 8R Increment 8 — vocabulary + sealed payloads (2026-12-29)
+
+Thuần thay đổi tầng kiểu (không đổi ngữ nghĩa quan sát được):
+
+- Enum dùng chung về `dialect/vocab.go`: `HeaderKind` (+`AllHeaderKinds` giữ tên,
+  không đổi thành `DeclKind` như dự thảo), `BinaryOp`, `UnaryOp` (const đổi tên
+  `UnaryPos/Neg/Not/BitNot` trong dialect vì `OpNot` đã là opcode handle),
+  `AssignOp` (+`Binary()` chuyển về dialect), `GenericFamily`, `AliasOp`.
+  `frontend/ast` và `ir` chỉ còn alias re-export; xóa mirror enum, `dialectKindOf`
+  ở parser, `familyName`. Archguard mới `TestVocabularySingleOwner` cấm định nghĩa
+  lại các enum này ngoài `vocab.go` (đã xanh ngay lần chạy đầu — các alias dùng
+  selector type nên không bị tính là định nghĩa).
+- `dialect.LiteralValue` sealed: envelope `{Kind, Lit}` + 8 payload theo kind +
+  accessor (`Int64`/`Float64`/`DecimalOf`/`StrVal`/`RuneVal`/`BoolVal`/`ColorVal`)
+  + constructor cho literal tổng hợp (`IntLiteralOf`/`StringLiteralOf`).
+  `ParseLiteralValue` vẫn là điểm parse duy nhất; mọi consumer
+  (cast_literal, control, elementenums, editor_join, emit encode/enum-decode,
+  assembly enum sequencing) chuyển sang accessor.
+- `ir.TypeRef` một nguồn sự thật (6 field): xóa `SymbolID`/`HasSymbol`/`Name` trên
+  envelope; named identity ở `NamedTypePayload{Symbol, Name}`; wire identity chỉ
+  còn `IDs`. `ir.HeaderDecl` thêm `Symbol sema.SymbolID` (9 field) lower stamp qua
+  `markHeader`; emit xóa `numToSym`/`symbolOf`/`symByID`/`tupleSyms` — tuple
+  detection đọc payload, enum-assembly/layout đọc `h.Symbol` trực tiếp. Thuật toán
+  lexer/parser giữ nguyên; AST goldens không đổi một byte (alias giữ JSON shape).
+- `sema/check.go` 941→755: header rows chuyển nguyên vẹn sang `check_header.go`.
+
+Cổng thật: `go test ./compiler/... -count=1` 18 package ok, vet/gofmt sạch;
+census đủ 6 project 0 diag deterministic (pvz 330/331, fishit 536/537, digapet
+256/257, lethalrun 115/116, plantsvspet 118/119, stealapet 319/320);
+field-diff fish-it trên cùng stock output với mốc đo lại Inc0
+(`fishit-real2`, cây 536 files): assemblies=22, graphs=500, manifest=462 —
+trùng mốc Inc0 đo lại trên output này (Inc7 ghi 23 trên thư mục stock đã
+regenerate); bench `EmitPipeline` các lần đo đơn lẻ 0.84–1.01 ms/op,
+allocs/op hằng định 5691 (độ dao động tải máy ±20% như đã ghi ở Inc5/6).

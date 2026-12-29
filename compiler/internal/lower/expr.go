@@ -378,7 +378,7 @@ func synthStepExpr(delta int64, span contract.Span) *ir.Expr {
 		HasType: true,
 		Payload: &ir.LiteralPayload{
 			Text:  text,
-			Value: dialect.LiteralValue{Kind: dialect.LitInt, I64: delta, I64OK: true},
+			Value: dialect.IntLiteralOf(delta),
 		},
 	}
 }

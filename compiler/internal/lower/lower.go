@@ -528,6 +528,7 @@ func (l *lowerer) markHeader(out *ir.HeaderDecl, kind ir.HeaderKind, name string
 	out.Kind = kind
 	out.Name = name
 	if id, ok := l.findSymbol(symKind, "", name); ok {
+		out.Symbol = id
 		if v, ok2 := l.numericFor(id); ok2 {
 			out.SymbolID, out.HasSymbol = v, true
 		}

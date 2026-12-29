@@ -101,43 +101,46 @@ func (b *builder) runEncodePlan(plan encodePlan, lit *ir.LiteralPayload, span co
 	v := lit.Value
 	switch plan {
 	case planBigFloatDec:
-		if v.DecOK {
-			return wire.VarValueBigFloat(v.Dec)
+		if dec, ok := v.DecimalOf(); ok {
+			return wire.VarValueBigFloat(dec)
 		}
 		b.unsupported(span, "unsupported BigFloat literal %q", lit.Text)
 		return wire.VarValueInt(0)
 	case planInt64Value:
-		if !v.I64OK {
+		n, ok := v.Int64()
+		if !ok {
 			b.unsupported(span, "unsupported int literal %q", lit.Text)
 			return wire.VarValueInt(0)
 		}
-		return wire.VarValueInt64(uint64(v.I64))
+		return wire.VarValueInt64(uint64(n))
 	case planIntRange:
-		if !v.I64OK {
+		n, ok := v.Int64()
+		if !ok {
 			b.unsupported(span, "unsupported int literal %q", lit.Text)
 			return wire.VarValueInt(0)
 		}
-		if v.I64 < minInt32 || v.I64 > maxInt32 {
-			return wire.VarValueInt64(uint64(v.I64))
+		if n < minInt32 || n > maxInt32 {
+			return wire.VarValueInt64(uint64(n))
 		}
-		return wire.VarValueInt(v.I64)
+		return wire.VarValueInt(n)
 	case planFloatValue:
-		if !v.F64OK {
+		f, ok := v.Float64()
+		if !ok {
 			b.unsupported(span, "unsupported float literal %q", lit.Text)
 			return wire.VarValueFloat(0)
 		}
-		return wire.VarValueFloat(v.F64)
+		return wire.VarValueFloat(f)
 	case planStringValue:
-		return wire.VarValueString(v.Str)
+		return wire.VarValueString(v.StrVal())
 	case planBoolValue:
-		return wire.VarValueBool(v.Bool)
+		return wire.VarValueBool(v.BoolVal())
 	case planNilValue:
 		return wire.NewMsg(wire.MsgVarValue)
 	case planRuneValue:
-		return wire.VarValueInt(int64(v.Rune))
+		return wire.VarValueInt(int64(v.RuneVal()))
 	case planColorValue:
-		if v.ColorOK {
-			return wire.VarValueInt(v.Color)
+		if c, ok := v.ColorVal(); ok {
+			return wire.VarValueInt(c)
 		}
 		b.unsupported(span, "unsupported color literal %q", lit.Text)
 		return wire.VarValueInt(0)
@@ -255,27 +258,28 @@ var enumDecodeDefaultByKind = map[dialect.LiteralKind]enumDecodeAction{
 func (b *builder) runEnumDecode(action enumDecodeAction, carrier dialect.BuiltinType, v dialect.LiteralValue, span contract.Span) *wire.Msg {
 	switch action {
 	case enumDecodeStringText:
-		return wire.VarValueString(v.Str)
+		return wire.VarValueString(v.StrVal())
 	case enumDecodeStringRune:
-		return wire.VarValueString(string(v.Rune))
+		return wire.VarValueString(string(v.RuneVal()))
 	case enumDecodeStringInt:
-		if v.I64OK {
-			return wire.VarValueString(strconv.FormatInt(v.I64, 10))
+		if n, ok := v.Int64(); ok {
+			return wire.VarValueString(strconv.FormatInt(n, 10))
 		}
 	case enumDecodeColorInt:
-		if v.ColorOK {
-			return wire.VarValueInt(v.Color)
+		if c, ok := v.ColorVal(); ok {
+			return wire.VarValueInt(c)
 		}
 		b.unsupported(span, "enum color value undecodable")
 		return wire.NewMsg(wire.MsgVarValue)
 	case enumDecodeIntCarrier:
-		if !v.I64OK {
+		n, ok := v.Int64()
+		if !ok {
 			break
 		}
 		if row, ok := dialect.CarrierOf(carrier); ok && row.BoxedInt64 {
-			return wire.VarValueInt64(uint64(v.I64))
+			return wire.VarValueInt64(uint64(n))
 		}
-		return wire.VarValueInt(v.I64)
+		return wire.VarValueInt(n)
 	}
 	b.unsupported(span, "enum value undecodable (kind %d)", v.Kind)
 	return wire.NewMsg(wire.MsgVarValue)
@@ -296,8 +300,8 @@ var enumItemTargetByKind = map[dialect.LiteralKind]dialect.BuiltinType{
 // the unboxed assembly int (V1 defaultValueMsg), not the boxed
 // graph form the encode table would produce.
 func assemblyDefaultInt(lit dialect.LiteralValue, target ir.TypeRef) (*wire.Msg, bool) {
-	if lit.Kind == dialect.LitInt && lit.I64OK && carrierOf(target) == dialect.BuiltinInt64 {
-		return wire.VarValueInt(lit.I64), true
+	if n, ok := lit.Int64(); ok && carrierOf(target) == dialect.BuiltinInt64 {
+		return wire.VarValueInt(n), true
 	}
 	return nil, false
 }

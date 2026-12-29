@@ -41,23 +41,26 @@ func TestParseLiteralValueInt(t *testing.T) {
 		if v.Kind != dialect.LitInt {
 			t.Errorf("%q kind = %d, want LitInt", tc.text, v.Kind)
 		}
-		if v.I64OK != tc.i64OK || (tc.i64OK && v.I64 != tc.i64) {
-			t.Errorf("%q neg=%v I64 = %d/%v, want %d/%v", tc.text, tc.neg, v.I64, v.I64OK, tc.i64, tc.i64OK)
+		gotN, gotOK := v.Int64()
+		if gotOK != tc.i64OK || (tc.i64OK && gotN != tc.i64) {
+			t.Errorf("%q neg=%v I64 = %d/%v, want %d/%v", tc.text, tc.neg, gotN, gotOK, tc.i64, tc.i64OK)
 		}
-		if v.DecOK != tc.decOK {
-			t.Errorf("%q neg=%v DecOK = %v, want %v (Dec=%+v)", tc.text, tc.neg, v.DecOK, tc.decOK, v.Dec)
+		dec, decOK := v.DecimalOf()
+		if decOK != tc.decOK {
+			t.Errorf("%q neg=%v DecOK = %v, want %v (Dec=%+v)", tc.text, tc.neg, decOK, tc.decOK, dec)
 		}
 		if tc.decOK {
 			wantNeg := tc.neg
-			if v.Dec.Neg != wantNeg {
-				t.Errorf("%q Dec.Neg = %v, want %v", tc.text, v.Dec.Neg, wantNeg)
+			if dec.Neg != wantNeg {
+				t.Errorf("%q Dec.Neg = %v, want %v", tc.text, dec.Neg, wantNeg)
 			}
 		}
 	}
 	// Exact decimal parts for the plain decimal spellings.
 	v := ast.ParseLiteralValue(dialect.LitInt, "1_000", false)
-	if v.Dec.Digits != "1000" || v.Dec.Exp != 0 {
-		t.Errorf("1_000 Dec = %+v, want digits 1000 exp 0", v.Dec)
+	dec, _ := v.DecimalOf()
+	if dec.Digits != "1000" || dec.Exp != 0 {
+		t.Errorf("1_000 Dec = %+v, want digits 1000 exp 0", dec)
 	}
 }
 
@@ -82,11 +85,13 @@ func TestParseLiteralValueFloat(t *testing.T) {
 		if v.Kind != dialect.LitFloat {
 			t.Errorf("%q kind = %d, want LitFloat", tc.text, v.Kind)
 		}
-		if v.F64OK != tc.f64OK || (tc.f64OK && v.F64 != tc.f64) {
-			t.Errorf("%q neg=%v F64 = %v/%v, want %v/%v", tc.text, tc.neg, v.F64, v.F64OK, tc.f64, tc.f64OK)
+		gotF, gotOK := v.Float64()
+		if gotOK != tc.f64OK || (tc.f64OK && gotF != tc.f64) {
+			t.Errorf("%q neg=%v F64 = %v/%v, want %v/%v", tc.text, tc.neg, gotF, gotOK, tc.f64, tc.f64OK)
 		}
-		if v.DecOK != tc.decOK {
-			t.Errorf("%q neg=%v DecOK = %v, want %v (Dec=%+v)", tc.text, tc.neg, v.DecOK, tc.decOK, v.Dec)
+		dec, decOK := v.DecimalOf()
+		if decOK != tc.decOK {
+			t.Errorf("%q neg=%v DecOK = %v, want %v (Dec=%+v)", tc.text, tc.neg, decOK, tc.decOK, dec)
 		}
 	}
 	dec := []struct {
@@ -105,14 +110,18 @@ func TestParseLiteralValueFloat(t *testing.T) {
 	}
 	for _, tc := range dec {
 		v := ast.ParseLiteralValue(tc.kind, tc.text, tc.neg)
-		if !v.DecOK || v.Dec.Digits != tc.digits || v.Dec.Exp != tc.exp || v.Dec.Neg != tc.neg {
-			t.Errorf("%q Dec = %+v (ok=%v), want digits %q exp %d neg %v", tc.text, v.Dec, v.DecOK, tc.digits, tc.exp, tc.neg)
+		d, dok := v.DecimalOf()
+		if !dok || d.Digits != tc.digits || d.Exp != tc.exp || d.Neg != tc.neg {
+			t.Errorf("%q Dec = %+v (ok=%v), want digits %q exp %d neg %v", tc.text, d, dok, tc.digits, tc.exp, tc.neg)
 		}
 	}
 	// Imaginary spellings carry no numeric value (I4P13).
 	v := ast.ParseLiteralValue(dialect.LitImag, "3i", false)
-	if v.Kind != dialect.LitImag || v.F64OK || v.DecOK {
+	if _, fok := v.Float64(); v.Kind != dialect.LitImag || fok {
 		t.Errorf("3i = %+v, want kind-only LitImag", v)
+	}
+	if _, dok := v.DecimalOf(); dok {
+		t.Errorf("3i DecimalOf must be absent, got %+v", v)
 	}
 }
 
@@ -127,8 +136,8 @@ func TestParseLiteralValueStringRuneBoolColor(t *testing.T) {
 	}
 	for _, tc := range strCases {
 		v := ast.ParseLiteralValue(dialect.LitString, tc.text, false)
-		if v.Kind != dialect.LitString || v.Str != tc.want {
-			t.Errorf("%q Str = %q, want %q", tc.text, v.Str, tc.want)
+		if v.Kind != dialect.LitString || v.StrVal() != tc.want {
+			t.Errorf("%q Str = %q, want %q", tc.text, v.StrVal(), tc.want)
 		}
 	}
 	runeCases := []struct {
@@ -141,14 +150,14 @@ func TestParseLiteralValueStringRuneBoolColor(t *testing.T) {
 	}
 	for _, tc := range runeCases {
 		v := ast.ParseLiteralValue(dialect.LitRune, tc.text, false)
-		if v.Kind != dialect.LitRune || v.Rune != tc.want {
-			t.Errorf("%q Rune = %q, want %q", tc.text, v.Rune, tc.want)
+		if v.Kind != dialect.LitRune || v.RuneVal() != tc.want {
+			t.Errorf("%q Rune = %q, want %q", tc.text, v.RuneVal(), tc.want)
 		}
 	}
-	if v := ast.ParseLiteralValue(dialect.LitBool, "true", false); !v.Bool {
+	if v := ast.ParseLiteralValue(dialect.LitBool, "true", false); !v.BoolVal() {
 		t.Errorf("true Bool = %+v, want true", v)
 	}
-	if v := ast.ParseLiteralValue(dialect.LitBool, "false", false); v.Bool {
+	if v := ast.ParseLiteralValue(dialect.LitBool, "false", false); v.BoolVal() {
 		t.Errorf("false Bool = %+v, want false", v)
 	}
 	// I4P10 decoded stock values (sign-extended int32).
@@ -167,13 +176,26 @@ func TestParseLiteralValueStringRuneBoolColor(t *testing.T) {
 	}
 	for _, tc := range colorCases {
 		v := ast.ParseLiteralValue(dialect.LitColor, tc.text, false)
-		if v.ColorOK != tc.wantOK || (tc.wantOK && v.Color != tc.want) {
-			t.Errorf("%q Color = %d/%v, want %d/%v", tc.text, v.Color, v.ColorOK, tc.want, tc.wantOK)
+		c, cok := v.ColorVal()
+		if cok != tc.wantOK || (tc.wantOK && c != tc.want) {
+			t.Errorf("%q Color = %d/%v, want %d/%v", tc.text, c, cok, tc.want, tc.wantOK)
 		}
 	}
 	// Nil carries kind only.
 	v := ast.ParseLiteralValue(dialect.LitNil, "nil", false)
-	if v.Kind != dialect.LitNil || v.I64OK || v.F64OK || v.DecOK || v.ColorOK {
+	if v.Kind != dialect.LitNil {
 		t.Errorf("nil = %+v, want kind-only LitNil", v)
+	}
+	if _, ok := v.Int64(); ok {
+		t.Errorf("nil Int64 must be absent, got %+v", v)
+	}
+	if _, ok := v.Float64(); ok {
+		t.Errorf("nil Float64 must be absent, got %+v", v)
+	}
+	if _, ok := v.DecimalOf(); ok {
+		t.Errorf("nil DecimalOf must be absent, got %+v", v)
+	}
+	if _, ok := v.ColorVal(); ok {
+		t.Errorf("nil ColorVal must be absent, got %+v", v)
 	}
 }

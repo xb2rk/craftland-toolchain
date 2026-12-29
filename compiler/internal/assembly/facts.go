@@ -330,8 +330,8 @@ func (d *factDeriver) walkExpr(e *ir.Expr) {
 // into Components (V1 TypeLiteral.RecordComponents recursion):
 // the symbol itself plus generic arguments (entity<T> view).
 func (d *factDeriver) recordTypeComponents(t ir.TypeRef) {
-	if t.HasSymbol && t.SymbolID != 0 {
-		d.facts.Components[t.SymbolID.Uint64()] = true
+	if t.IDs.HasDeclared && t.IDs.Declared != 0 {
+		d.facts.Components[t.IDs.Declared.Uint64()] = true
 	}
 	if gp, ok := t.Payload.(*ir.GenericPayload); ok {
 		for _, a := range gp.Args {

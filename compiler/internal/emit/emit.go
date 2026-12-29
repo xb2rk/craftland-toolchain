@@ -139,14 +139,10 @@ type builder struct {
 	deps *Deps
 	bag  *contract.Bag
 
-	symByID   map[sema.SymbolID]sema.Symbol
-	numToSym  map[dialect.ID]sema.SymbolID
-	tupleSyms map[sema.SymbolID]bool
-
 	graphFields  map[string]map[string]graphFieldInfo
 	graphFuncs   map[string]map[string]graphFuncInfo
 	graphModules map[string][]string
-	tupleFields  map[dialect.ID][]ir.Field
+	tupleFields  map[sema.SymbolID][]ir.Field
 	anonFuncs    []anonFuncEntry
 
 	// assembly-pass state (reset per file)
@@ -158,26 +154,10 @@ func newBuilder(files []*ir.File, deps *Deps) *builder {
 	b := &builder{
 		deps:         deps,
 		bag:          &contract.Bag{},
-		symByID:      map[sema.SymbolID]sema.Symbol{},
-		numToSym:     map[dialect.ID]sema.SymbolID{},
-		tupleSyms:    map[sema.SymbolID]bool{},
 		graphFields:  map[string]map[string]graphFieldInfo{},
 		graphFuncs:   map[string]map[string]graphFuncInfo{},
 		graphModules: map[string][]string{},
-		tupleFields:  map[dialect.ID][]ir.Field{},
-	}
-	if deps.Reg != nil {
-		for _, sym := range deps.Reg.Symbols() {
-			b.symByID[sym.ID] = sym
-			if sym.ID.Kind == sema.KindTuple {
-				b.tupleSyms[sym.ID] = true
-			}
-			if space, ok := sema.SpaceForKind(sym.ID.Kind); ok && deps.Alloc != nil {
-				if id, ok2 := deps.Alloc.IDFor(space, sym.ID.String()); ok2 {
-					b.numToSym[id] = sym.ID
-				}
-			}
-		}
+		tupleFields:  map[sema.SymbolID][]ir.Field{},
 	}
 	b.indexFiles(files)
 	return b
@@ -203,9 +183,9 @@ func (b *builder) indexFiles(files []*ir.File) {
 			continue
 		}
 		for _, h := range f.Headers {
-			if h.Kind == ir.HeaderTuple && h.HasSymbol {
+			if h.Kind == ir.HeaderTuple && h.Symbol.Name != "" {
 				if pl, ok := h.Payload.(*ir.TupleHeaderPayload); ok {
-					b.tupleFields[h.SymbolID] = pl.Fields
+					b.tupleFields[h.Symbol] = pl.Fields
 				}
 			}
 		}

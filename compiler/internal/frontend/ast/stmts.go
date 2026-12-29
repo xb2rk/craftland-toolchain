@@ -1,6 +1,9 @@
 package ast
 
-import "craftland/compiler/internal/contract"
+import (
+	"craftland/compiler/internal/contract"
+	"craftland/compiler/internal/dialect"
+)
 
 // BlockStmt is `{ statementList }` (GRAMMAR §7).
 type BlockStmt struct {
@@ -57,50 +60,23 @@ func (*VarDeclStmt) node()                 {}
 func (*VarDeclStmt) stmt()                 {}
 
 // AssignOp classifies varModify operators (GRAMMAR §7.6).
-type AssignOp uint8
+// Canonical vocabulary in dialect (Phase 8R Inc8); Binary()
+// lives on the dialect type.
+type AssignOp = dialect.AssignOp
 
 const (
-	AssignOpEq AssignOp = iota + 1
-	AssignOpAdd
-	AssignOpSub
-	AssignOpMul
-	AssignOpDiv
-	AssignOpMod
-	AssignOpBitAnd
-	AssignOpBitOr
-	AssignOpBitXor
-	AssignOpShl
-	AssignOpShr
+	AssignOpEq     = dialect.AssignOpEq
+	AssignOpAdd    = dialect.AssignOpAdd
+	AssignOpSub    = dialect.AssignOpSub
+	AssignOpMul    = dialect.AssignOpMul
+	AssignOpDiv    = dialect.AssignOpDiv
+	AssignOpMod    = dialect.AssignOpMod
+	AssignOpBitAnd = dialect.AssignOpBitAnd
+	AssignOpBitOr  = dialect.AssignOpBitOr
+	AssignOpBitXor = dialect.AssignOpBitXor
+	AssignOpShl    = dialect.AssignOpShl
+	AssignOpShr    = dialect.AssignOpShr
 )
-
-// Binary returns the binary operator a compound assignment
-// computes with (AssignOpAdd → OpAdd, ...). Eq has no binary
-// form and reports false.
-func (op AssignOp) Binary() (BinaryOp, bool) {
-	switch op {
-	case AssignOpAdd:
-		return OpAdd, true
-	case AssignOpSub:
-		return OpSub, true
-	case AssignOpMul:
-		return OpMul, true
-	case AssignOpDiv:
-		return OpDiv, true
-	case AssignOpMod:
-		return OpMod, true
-	case AssignOpBitAnd:
-		return OpBitAnd, true
-	case AssignOpBitOr:
-		return OpBitOr, true
-	case AssignOpBitXor:
-		return OpBitXor, true
-	case AssignOpShl:
-		return OpShl, true
-	case AssignOpShr:
-		return OpShr, true
-	}
-	return 0, false
-}
 
 // AssignStmt is `expr op= expr` (GRAMMAR §7.6 varModify).
 type AssignStmt struct {

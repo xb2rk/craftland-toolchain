@@ -1,6 +1,9 @@
 package ir
 
-import "craftland/compiler/internal/dialect"
+import (
+	"craftland/compiler/internal/dialect"
+	"craftland/compiler/internal/sema"
+)
 
 // TypeClass classifies a resolved type (mirrors the sema type
 // classes: unknown/void are distinct, named/scalar are distinct).
@@ -16,51 +19,77 @@ const (
 	TypeVoid
 )
 
-// GenericFamily is the generic constructor family (mirrors AST).
-type GenericFamily uint8
+// GenericFamily is the generic constructor family. Canonical
+// vocabulary in dialect (Phase 8R Inc8).
+type GenericFamily = dialect.GenericFamily
 
 const (
-	FamilyNone GenericFamily = iota
-	FamilyList
-	FamilyMap
-	FamilyEntity
+	FamilyNone   = dialect.FamilyNone
+	FamilyList   = dialect.FamilyList
+	FamilyMap    = dialect.FamilyMap
+	FamilyEntity = dialect.FamilyEntity
 )
 
-// AliasOp is the alias combination operator (mirrors AST).
-type AliasOp uint8
+// AliasOp is the alias combination operator. Canonical
+// vocabulary in dialect (Phase 8R Inc8).
+type AliasOp = dialect.AliasOp
 
 const (
-	AliasOr AliasOp = iota + 1
-	AliasAnd
+	AliasOr  = dialect.AliasOr
+	AliasAnd = dialect.AliasAnd
 )
 
-// TypeRef is the IR form of a resolved type. Identity facts live
-// on the envelope; shape facts live on the sealed Payload selected
-// by Class (Generic -> GenericPayload, Func -> FuncPayload, Alias
-// -> AliasPayload; other classes carry no payload). Carrier is the
+// TypeRef is the IR form of a resolved type (Phase 8R Inc8:
+// one source of truth for identity). The envelope carries the
+// class, carrier facts, and the stamped wire projections;
+// shape AND named identity live on the sealed Payload selected
+// by Class (Named -> NamedTypePayload, Generic ->
+// GenericPayload, Func -> FuncPayload, Alias -> AliasPayload;
+// Unknown/Void/Scalar carry no payload). Carrier is the
 // dialect handle — a typed BuiltinType, never a spelled name —
-// and CarrierRow() is the only way back to its fact row. Scalar is
-// meaningful when the type's storage scalar is known even though
-// the carrier is not builtin itself (define/enum over a scalar).
-// SymbolID is the allocator-assigned symbol ID when the type is
-// declared by a project symbol; HasSymbol distinguishes "no
-// symbol" from a (never-issued) zero ID. IDs carries the
-// storage/declared/return wire projections resolved by sema
-// and stamped by lower after the freeze (Phase 8R Inc2): emit
-// and assembly read them verbatim and never re-resolve names.
-// IR never re-resolves names: lower copies these fields from
-// sema verbatim.
+// and CarrierRow() is the only way back to its fact row. Scalar
+// is meaningful when the type's storage scalar is known even
+// though the carrier is not builtin itself (define/enum over a
+// scalar). IDs carries the storage/declared/return wire
+// projections resolved by sema and stamped by lower after the
+// freeze (Phase 8R Inc2): emit and assembly read them verbatim
+// and never re-resolve names. IR never re-resolves names:
+// lower copies these fields from sema verbatim. The pre-Inc8
+// envelope SymbolID duplicated IDs.Declared; it is gone.
 type TypeRef struct {
 	Class        TypeClass
-	Name         string
 	Carrier      dialect.BuiltinType
 	Scalar       dialect.ScalarKind
 	ColorCarrier bool
-	SymbolID     dialect.ID
-	HasSymbol    bool
 	IDs          TypeIDs
 	Payload      TypePayload
 }
+
+// Named returns the declared symbol identity and display name
+// of a TypeNamed ref.
+func (t TypeRef) Named() (sema.SymbolID, string, bool) {
+	p, ok := t.Payload.(*NamedTypePayload)
+	if !ok {
+		return sema.SymbolID{}, "", false
+	}
+	return p.Symbol, p.Name, true
+}
+
+// NamedSymbol returns only the declared symbol identity.
+func (t TypeRef) NamedSymbol() (sema.SymbolID, bool) {
+	sym, _, ok := t.Named()
+	return sym, ok
+}
+
+// NamedTypePayload is a declared named type (project, builtin,
+// or editor): the sema symbol identity plus the display name.
+// The numeric wire identity lives in TypeRef.IDs, never here.
+type NamedTypePayload struct {
+	Symbol sema.SymbolID
+	Name   string
+}
+
+func (*NamedTypePayload) isTypePayload() {}
 
 // TypeIDs is the stamped wire identity of a TypeRef: the three
 // projections (storage / declared / return) with explicit

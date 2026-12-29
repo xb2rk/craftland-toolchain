@@ -229,7 +229,7 @@ var fieldRatchet = map[string]int{
 	// frontend/ast (producer), sema/ir/emit (consumers), and
 	// wire (BigFloat encoder). Field sets are fixed by the
 	// per-kind payload rule documented on the types.
-	"dialect.LiteralValue":      12,
+	"dialect.LiteralValue":      2, // sealed envelope Kind+Lit (8R Inc8; was 12-field kind-selected struct)
 	"dialect.Decimal":           3,
 	"wire.Msg":                  3,
 	"wire.RawField":             4,
@@ -332,7 +332,7 @@ var fieldRatchet = map[string]int{
 	// adds a payload entry here, not envelope fields. Expr: 5
 	// at landing, raised to 6 in Phase 3.1 (T5) when the sealed
 	// sema Ref slot landed — the only planned envelope growth.
-	"ir.TypeRef":                   9, // +IDs TypeIDs stamp (8R Inc2)
+	"ir.TypeRef":                   6, // sealed Named payload replaces SymbolID/HasSymbol/Name envelope fields (8R Inc8)
 	"ir.GenericPayload":            3,
 	"ir.FuncPayload":               1,
 	"ir.AliasPayload":              2,
@@ -381,7 +381,7 @@ var fieldRatchet = map[string]int{
 	"ir.Field":                     6, // +ReadOnly (Phase 4 assembly attrs)
 	"ir.EventListener":             8,
 	"ir.Graph":                     10,
-	"ir.HeaderDecl":                8, // SymbolID dialect.ID (8R Inc3, no count change)
+	"ir.HeaderDecl":                9, // +Symbol sema identity stamped by lower, kills emit reverse-map (8R Inc8)
 	"ir.TupleHeaderPayload":        1,
 	"ir.ComponentHeaderPayload":    3, // +Bases (Phase 4 [combine] bases)
 	"ir.EnumHeaderPayload":         1,

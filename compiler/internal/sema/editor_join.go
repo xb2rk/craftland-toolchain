@@ -106,9 +106,9 @@ func (r *Registry) joinEditorTables(ed *toolchain.EditorSnapshot) {
 		}
 		joined := make(map[string]joinedEditorEnumItem, len(members))
 		for memberName, v := range members {
-			value := dialect.LiteralValue{Kind: dialect.LitInt, I64: v.Integer, I64OK: true}
+			value := dialect.IntLiteralOf(v.Integer)
 			if v.IsString {
-				value = dialect.LiteralValue{Kind: dialect.LitString, Str: v.Str}
+				value = dialect.StringLiteralOf(v.Str)
 			}
 			joined[memberName] = joinedEditorEnumItem{value: value, base: base}
 		}
