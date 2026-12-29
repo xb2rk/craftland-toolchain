@@ -112,10 +112,10 @@ func TestEmitControlShapes(t *testing.T) {
 			t.Errorf("arm %d name = %q", i, name)
 		}
 	}
-	if id := arms[0].GetString(wire.FuncCaller_ID); id != "./Assets/Main.fcg:3:6" {
+	if id := arms[0].GetString(wire.FuncCaller_ID); id != "./Assets/Main.fcg:3:5" {
 		t.Errorf("arm0 f1 = %q, want cond span pos", id)
 	}
-	if id := arms[1].GetString(wire.FuncCaller_ID); id != "./Assets/Main.fcg:5:3" {
+	if id := arms[1].GetString(wire.FuncCaller_ID); id != "./Assets/Main.fcg:5:2" {
 		t.Errorf("arm1 f1 = %q, want else keyword pos", id)
 	}
 	while := subs[1]
@@ -181,14 +181,14 @@ func TestEmitForShapes(t *testing.T) {
 		t.Errorf("for-index opcode = %d, want 1002", code)
 	}
 	p0 := subs[0].GetMessages(wire.FuncCaller_Params)
-	if len(p0) != 4 || p0[0].GetString(wire.VarValue_StringValue) != "./Assets/Main.fcg:3:7" {
+	if len(p0) != 4 || p0[0].GetString(wire.VarValue_StringValue) != "./Assets/Main.fcg:3:6" {
 		t.Errorf("for-index params = %+v", p0)
 	}
 	if code, _ := subs[1].GetVar(wire.FuncCaller_Type); code != 1020 {
 		t.Errorf("for-range opcode = %d, want 1020", code)
 	}
 	p1 := subs[1].GetMessages(wire.FuncCaller_Params)
-	if len(p1) != 3 || p1[0].GetString(wire.VarValue_StringValue) != "./Assets/Main.fcg:5:7" || p1[1].GetString(wire.VarValue_StringValue) != "./Assets/Main.fcg:5:10" {
+	if len(p1) != 3 || p1[0].GetString(wire.VarValue_StringValue) != "./Assets/Main.fcg:5:6" || p1[1].GetString(wire.VarValue_StringValue) != "./Assets/Main.fcg:5:9" {
 		t.Errorf("for-range params = %+v", p1)
 	}
 }
@@ -242,7 +242,7 @@ func TestEmitAssignShapes(t *testing.T) {
 	if mv, _ := prm[2].GetVar(wire.VarValue_IntValue); mv != 0 {
 		t.Errorf("plain mode = %d, want 0", mv)
 	}
-	if dp := prm[3].GetString(wire.VarValue_StringValue); dp != "./Assets/Main.fcg:2:10" {
+	if dp := prm[3].GetString(wire.VarValue_StringValue); dp != "./Assets/Main.fcg:2:9" {
 		t.Errorf("setlocal declPos = %q", dp)
 	}
 	// Compound add: mode = Add selector 1.
@@ -313,7 +313,7 @@ func TestEmitIndexCompound(t *testing.T) {
 	if len(tparams) != 3 || tparams[0].GetString(wire.VarValue_StringValue) == "" {
 		t.Fatalf("temp params = %+v", tparams)
 	}
-	if dp := tparams[0].GetString(wire.VarValue_StringValue); dp != "./Assets/Main.fcg:3:3:$modify:0" {
+	if dp := tparams[0].GetString(wire.VarValue_StringValue); dp != "./Assets/Main.fcg:3:2:$modify:0" {
 		t.Errorf("temp decl = %q, want $modify:0 at stmt pos", dp)
 	}
 	write := subs[1]
@@ -390,7 +390,7 @@ func TestEmitOperators(t *testing.T) {
 	if sv, _ := bp[2].GetVar(wire.VarValue_IntValue); sv != 6 {
 		t.Errorf("bitwise selector pos2 = %d, want 6", sv)
 	}
-	if id := callerOf(t, v).GetString(wire.FuncCaller_ID); id != "./Assets/Main.fcg:3:3" {
+	if id := callerOf(t, v).GetString(wire.FuncCaller_ID); id != "./Assets/Main.fcg:3:2" {
 		t.Errorf("bitwise f1 = %q, want left operand pos", id)
 	}
 	if rt, _ := callerOf(t, v).GetVar(wire.FuncCaller_ReturnType); rt != 3 {

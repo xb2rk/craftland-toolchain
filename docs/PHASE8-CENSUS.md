@@ -752,3 +752,31 @@ lethalrun 38→101 theo first-diff). C1 không sửa output nào; nó loại
 một lớp nhiễu spelling để tiến độ C2 đo được thật, và khẳng định
 fold an toàn vì `normalizePath` giữ hậu tố `:dòng:cột` — lệch vị
 trí thật vẫn lộ.
+
+**C2a (cột position 0-based, sửa compiler):** dump có cấu trúc
+(test tạm trong session, đã xóa sau chẩn đoán) trên 5 graphs mẫu
+của 3 project: số entries VarDef+FuncCaller bằng nhau từng file và
+thứ tự walk giống hệt, mọi cặp trên cùng một token đều lệch cột
+đúng 1 (kể cả `VarDef.ID`), dòng luôn khớp. Stock ghi cột 0-based
+nơi lexer của ta ghi 1-based. Sửa tại một điểm duy nhất —
+`emit.posString` (`emit.go`) trừ cột 1; mọi `FuncCaller.ID`,
+`VarDef.ID` và declPos dạng chuỗi đều qua đây. 13 kỳ vọng trong
+emit tests cập nhật theo span nguồn của từng fixture (giá trị thực
+sau sửa khớp cột-1 của span đó trong mọi trường hợp).
+
+Cùng dump đó phát hiện: **thứ tự `Graph.Variables` của stock không
+xác định run-to-run** — chạy stock hai lần trên cùng cây lethalrun
+cho hai thứ tự VarDef khác nhau (`_LastPlayed` đầu danh sách ở lần
+1, đúng thứ tự khai báo ở lần 2), và mỗi lần là một rotation của
+thứ tự khai báo: đúng mô hình Go map iteration với starting offset
+ngẫu nhiên. Thứ tự Variables là tập hợp có khóa tên chứ không phải
+dãy có thứ tự — comparator phải canonicalize (C2c); bắt chước thứ
+tự ngẫu nhiên của stock là vô nghĩa và phá deterministic của ta.
+
+Đo lại trên cùng stock outputs (full test 18 package ok, vet
+sạch): graphs pvz 323→323, fishit 500→492, lethalrun 115→115.
+caller-position theo first-diff sập xuống (pvz 303→81, fishit
+435→89, lethalrun 101→45) chứng minh sửa đúng lớp; số graphs chưa
+giảm vì mọi graph còn ít nhất một diff tiếp theo — bucket "other"
+mới gồm hai lớp nhiễu đo lường còn lại: `VarValue.StringValue`
+chứa position string chưa được fold (C2b) và thứ tự VarDef (C2c).

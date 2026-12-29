@@ -183,7 +183,7 @@ func TestEmitCallShapes(t *testing.T) {
 		t.Errorf("local call opcode = %d, want 1014", code)
 	}
 	params := callerOf(t, v).GetMessages(wire.FuncCaller_Params)
-	if len(params) != 2 || params[0].GetString(wire.VarValue_StringValue) != "./Assets/Main.fcg:8:12" {
+	if len(params) != 2 || params[0].GetString(wire.VarValue_StringValue) != "./Assets/Main.fcg:8:11" {
 		t.Errorf("local call params = %+v", params)
 	}
 	// Start mode -> 1015.
@@ -219,7 +219,7 @@ func TestEmitCallShapes(t *testing.T) {
 	if gid := gparams[1].GetString(wire.VarValue_StringValue); gid != "own://./Assets/Other.fcg" {
 		t.Errorf("graph gid = %q", gid)
 	}
-	if dp := gparams[2].GetString(wire.VarValue_StringValue); dp != "./Assets/Other.fcg:3:12" {
+	if dp := gparams[2].GetString(wire.VarValue_StringValue); dp != "./Assets/Other.fcg:3:11" {
 		t.Errorf("graph declpos = %q", dp)
 	}
 	// Builtin call -> mirror API id directly.
@@ -274,7 +274,7 @@ func TestEmitMemberReads(t *testing.T) {
 		t.Errorf("graphfield opcode = %d, want 2003", code)
 	}
 	params := callerOf(t, v).GetMessages(wire.FuncCaller_Params)
-	if len(params) != 3 || params[2].GetString(wire.VarValue_StringValue) != "./Assets/Other.fcg:2:3" {
+	if len(params) != 3 || params[2].GetString(wire.VarValue_StringValue) != "./Assets/Other.fcg:2:2" {
 		t.Errorf("graphfield params = %+v", params)
 	}
 	// Property instance read via postfix host.
@@ -422,7 +422,7 @@ func TestEmitValueKinds(t *testing.T) {
 	if code := callOp(t, v); code != 9101 {
 		t.Errorf("index opcode = %d, want ListGetElement 9101", code)
 	}
-	if id := callerOf(t, v).GetString(wire.FuncCaller_ID); id != "./Assets/Main.fcg:4:7" {
+	if id := callerOf(t, v).GetString(wire.FuncCaller_ID); id != "./Assets/Main.fcg:4:6" {
 		t.Errorf("index f1 = %q, want bracket pos", id)
 	}
 	// Cast: float literal as int -> zero int.
@@ -722,7 +722,7 @@ func TestEmitLocalReadAndOutVar(t *testing.T) {
 	if sv, _ := rp[0].GetVar(wire.VarValue_IntValue); sv != 0 {
 		t.Errorf("local slot = %d, want 0", sv)
 	}
-	if dp := rp[1].GetString(wire.VarValue_StringValue); dp != "./Assets/Main.fcg:2:10" {
+	if dp := rp[1].GetString(wire.VarValue_StringValue); dp != "./Assets/Main.fcg:2:9" {
 		t.Errorf("local declPos = %q", dp)
 	}
 	// VarDecl: DefLocalVar(pos, callValue, boxedType) + RetSub.
@@ -749,7 +749,7 @@ func TestEmitLocalReadAndOutVar(t *testing.T) {
 	if len(argList) != 1 {
 		t.Fatalf("call arg list = %d", len(argList))
 	}
-	if got := argList[0].GetString(wire.VarValue_StringValue); got != "./Assets/Main.fcg:4:20" {
+	if got := argList[0].GetString(wire.VarValue_StringValue); got != "./Assets/Main.fcg:4:19" {
 		t.Errorf("outvar operand = %q, want its declaration pos", got)
 	}
 }

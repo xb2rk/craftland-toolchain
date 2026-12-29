@@ -254,7 +254,15 @@ func (b *builder) posString(span contract.Span) string {
 	if span.Path == "" || span.StartLine == 0 {
 		return ""
 	}
-	return fmt.Sprintf("%s:%d:%d", b.displayPath(span.Path), span.StartLine, span.StartCol)
+	// Stock spells wire positions with a 0-based column for
+	// the same token the lexer numbers 1-based (Phase 8 C2:
+	// every stock/candidate pair on one token differs by
+	// exactly this one, in VarDef.ID and FuncCaller.ID alike).
+	col := span.StartCol - 1
+	if col < 0 {
+		col = 0
+	}
+	return fmt.Sprintf("%s:%d:%d", b.displayPath(span.Path), span.StartLine, col)
 }
 
 // opcode resolves a pinned opcode number from the dialect
