@@ -20,15 +20,21 @@ import (
 type failFunc func(contract.RuleID, string, ...any)
 
 type symbolTables struct {
-	types       map[uint64]string
-	enums       map[uint64]string
-	events      map[uint64]string
-	apis        map[uint64]string
-	components  map[uint64]string
-	propNames   map[uint64]string
-	propOwners  map[uint64]uint64
-	aliases     map[uint64]*wire.Msg
-	scalarPins  map[uint64]bool
+	types      map[uint64]string
+	enums      map[uint64]string
+	events     map[uint64]string
+	apis       map[uint64]string
+	components map[uint64]string
+	propNames  map[uint64]string
+	propOwners map[uint64]uint64
+	aliases    map[uint64]*wire.Msg
+	scalarPins map[uint64]bool
+	// derived: allocator-interned derived type IDs injected
+	// via Options.DerivedIDs (func-class shapes stock never
+	// declares in assemblies). Kept out of the declare tables
+	// so a derived ID an assembly also declares generically
+	// cannot conflict by name.
+	derived     map[uint64]bool
 	editorProps map[uint64]toolchain.EditorProperty
 	// editorEvents: IDs declared by the editor snapshot.
 	editorEvents map[uint64]bool
@@ -48,6 +54,7 @@ func newSymbolTables(ed *toolchain.EditorSnapshot) *symbolTables {
 		propOwners:   map[uint64]uint64{},
 		aliases:      map[uint64]*wire.Msg{},
 		scalarPins:   map[uint64]bool{},
+		derived:      map[uint64]bool{},
 		editorEvents: map[uint64]bool{},
 		editorEnums:  map[uint64]bool{},
 		editorGraphs: map[string]toolchain.EditorGraph{},
@@ -375,7 +382,7 @@ func (t *symbolTables) resolvesEvent(id uint64) bool {
 // resolvesTypeLike admits type, enum, alias (already in types)
 // and scalar pin IDs — signature positions (V1 gm maps).
 func (t *symbolTables) resolvesTypeLike(id uint64) bool {
-	return t.resolvesType(id) || t.resolvesEnum(id) || t.scalarPins[id]
+	return t.resolvesType(id) || t.resolvesEnum(id) || t.scalarPins[id] || t.derived[id]
 }
 
 func (t *symbolTables) componentName(id uint64) string {

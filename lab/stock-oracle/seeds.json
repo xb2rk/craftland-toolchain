@@ -2,10 +2,120 @@
   "schema": "craftland-seeds-v1",
   "generatedBy": "lab/stock-oracle/gen_seeds.py",
   "counts": {
-    "total": 80,
-    "run": 80
+    "total": 89,
+    "run": 89
   },
   "seeds": [
+    {
+      "case": "I0P1_sibling_define_reject",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §4.2/§9.2 (project nominal chain declaration)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I0P1_sibling_define_reject",
+      "files": [
+        "Defs.fcc",
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "e312db1297817adf127145093350d24298c3371c26473e065e360325804d41e2",
+      "run": true
+    },
+    {
+      "case": "I0P2_enum_mirror_alias",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §9 (same-mirror builtin identity)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I0P2_enum_mirror_alias",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "0e6c91b2a95d13d020a5c9f78dcec54e8ba5c8f02826aa25b6259a03b07b0520",
+      "run": true
+    },
+    {
+      "case": "I0P3_number_bigfloat_accept",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.1/§9.2 (Number/BigFloat assignability accept)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I0P3_number_bigfloat_accept",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "f2ce2f73e54e26620754423b313e98bca116e7ffd29ff6930a129d8eda8a25b1",
+      "run": true
+    },
+    {
+      "case": "I0P3_number_bigfloat_reject",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.1/§9.2 (Number narrowing reject)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I0P3_number_bigfloat_reject",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "ca7461e7bd1c9826857e3a5df79f4f462a146a326cd6b22d620c5e2ad7d60ebc",
+      "run": true
+    },
+    {
+      "case": "I0P4_range_widget",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §7.8/§9.2 (range element same-mirror define)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I0P4_range_widget",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "38b0f35da2897c8fa23ee7c5f76b0d39ac56d38e362372a0cd6b568675ac801b",
+      "run": true
+    },
+    {
+      "case": "I0P6_bigfloat_literals",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §2.8/§2.9 (BigFloat literal encoding)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I0P6_bigfloat_literals",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "df0c21a1f1a9ef6a2ecdb0fa092e35c2ec930e1891672c8eb68670f1ddbf73d7",
+      "run": true
+    },
+    {
+      "case": "I0P7_bigfloat_rounding",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §2.8/§2.9 (BigFloat 18-digit rounding)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I0P7_bigfloat_rounding",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "5ee198ea20c6e8d385ed4e00f0c70a76a6c4e40c9fa5d35a97ca9245fd0111cb",
+      "run": true
+    },
+    {
+      "case": "I0P8_derived_sig",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §9.3 (derived func/collection signature IDs)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I0P8_derived_sig",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "3c354c23c9380be183cab3e427587a7259bb2f68de8251f24f691af2126ed883",
+      "run": true
+    },
+    {
+      "case": "I0P9_postfix_alias_graph",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.5/§3.3 (entity<alias-graph> postfix projection)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I0P9_postfix_alias_graph",
+      "files": [
+        "Lib.fcg",
+        "Main.fcg"
+      ],
+      "fixtureSha256": "f7b7137d7e582f07686d23744565fa6e08fbdc60d0164c1df246151ae44d5b84",
+      "run": true
+    },
     {
       "case": "S001_scope",
       "source": "lab",

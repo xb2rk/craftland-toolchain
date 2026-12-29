@@ -176,6 +176,36 @@ func TestVarValueConstructors(t *testing.T) {
 	if _, ok := wire.VarValueBigFloat("not-a-number"); ok {
 		t.Fatal("VarValueBigFloat(not-a-number) must be rejected")
 	}
+	// Stock rounding probes P6/P7 (Increment 0): every literal
+	// rounds to 18 significant decimal digits.
+	bfCases := []struct {
+		text string
+		mant uint64
+		exp  int64
+	}{
+		{"123456789012345678901234567890", 123456789012345679, 12},
+		{"-123456789012345678901234567890", ^uint64(123456789012345678), 12}, // -123456789012345679 as uint64 wrap
+		{"99999999999999999999", 1, 20},
+		{"1.25e100", 125, 98},
+		{"12345678901234567890", 123456789012345679, 2},
+		{"1234567890123456789", 123456789012345679, 1},
+		{"0.1", 1, -1},
+		{"3.141592653589793238462643", 314159265358979324, -17},
+		{"987654321.123456789", 987654321123456789, -9},
+	}
+	for _, tc := range bfCases {
+		v, ok := wire.VarValueBigFloat(tc.text)
+		if !ok {
+			t.Errorf("VarValueBigFloat(%q) rejected", tc.text)
+			continue
+		}
+		sub := v.GetMessage(wire.VarValue_BigFloatValue)
+		mant, _ := sub.GetVar(wire.BigFloatValue_Mantissa)
+		exp, _ := sub.GetVar(wire.BigFloatValue_Exponent)
+		if mant != tc.mant || int64(exp) != tc.exp {
+			t.Errorf("VarValueBigFloat(%q) = %d e%d, want %d e%d", tc.text, mant, int64(exp), tc.mant, tc.exp)
+		}
+	}
 }
 
 func TestTypedAccessorsAndSetters(t *testing.T) {

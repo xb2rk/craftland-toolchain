@@ -63,6 +63,16 @@ LAB_REF = {
     "S012_numeric": "GRAMMAR §2.8/§2.9 (numeric)", "S013_localstring": "GRAMMAR §10.1 (LocString)",
     "S014_platform_reject": "GRAMMAR §4.1 (platform)", "S015_readonly_reject": "GRAMMAR §4.1 (readonly)",
     "S016_ambiguous_import": "OB56 V-05 (ambiguous import)", "S017_async_result_reject": "GRAMMAR §4.7 (async result)",
+    # Increment 0 (Phase 8R) stock probes, run fresh 2026-12-29.
+    "I0P1_sibling_define_reject": "GRAMMAR §4.2/§9.2 (project nominal chain declaration)",
+    "I0P2_enum_mirror_alias": "GRAMMAR §9 (same-mirror builtin identity)",
+    "I0P3_number_bigfloat_accept": "GRAMMAR §8.1/§9.2 (Number/BigFloat assignability accept)",
+    "I0P3_number_bigfloat_reject": "GRAMMAR §8.1/§9.2 (Number narrowing reject)",
+    "I0P4_range_widget": "GRAMMAR §7.8/§9.2 (range element same-mirror define)",
+    "I0P6_bigfloat_literals": "GRAMMAR §2.8/§2.9 (BigFloat literal encoding)",
+    "I0P7_bigfloat_rounding": "GRAMMAR §2.8/§2.9 (BigFloat 18-digit rounding)",
+    "I0P8_derived_sig": "GRAMMAR §9.3 (derived func/collection signature IDs)",
+    "I0P9_postfix_alias_graph": "GRAMMAR §8.5/§3.3 (entity<alias-graph> postfix projection)",
 }
 
 

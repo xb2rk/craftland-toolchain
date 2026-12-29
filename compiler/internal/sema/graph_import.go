@@ -90,6 +90,53 @@ func (r *Registry) ResolveGraphImport(from Module, owner, qualifier string, inst
 	return GraphTarget{Module: target, Graph: gid, Static: !instance, Self: target == from}, true
 }
 
+// ResolvePartImportGraph resolves a qualifier bound by exactly
+// one part import (`import Name as Alias from "Lib.fcc"`, alias
+// defaulting to Name) to the declare graph it names in an
+// editor-tier module (V1 bindEditorGraphField): duplicated
+// aliases and project/builtin part imports never resolve here —
+// library imports own the project-graph path
+// (ResolveGraphImport) instead.
+func (r *Registry) ResolvePartImportGraph(from Module, qualifier string) (GraphTarget, bool) {
+	if qualifier == "" {
+		return GraphTarget{}, false
+	}
+	var (
+		target Module
+		name   string
+		found  bool
+	)
+	for _, im := range r.imports[from] {
+		if im.decl.Name == "" {
+			continue
+		}
+		alias := im.decl.Alias
+		if alias == "" {
+			alias = im.decl.Name
+		}
+		if alias != qualifier {
+			continue
+		}
+		if found {
+			return GraphTarget{}, false
+		}
+		found, target, name = true, im.module, im.decl.Name
+	}
+	if !found || target.Origin != OriginEditor {
+		return GraphTarget{}, false
+	}
+	for _, idx := range r.entries[declKey{KindGraph, name}] {
+		s := r.symbols[idx]
+		if moduleOf(s.ID) != target {
+			continue
+		}
+		if d, ok := r.declOf(s.ID).(*ast.DeclareGraphDecl); ok {
+			return GraphTarget{Module: target, Graph: s.ID, Static: d.Static, Self: target == from}, true
+		}
+	}
+	return GraphTarget{}, false
+}
+
 func (r *Registry) graphNamed(mod Module, name string, instance bool) (SymbolID, bool) {
 	for i := range r.symbols {
 		s := &r.symbols[i]

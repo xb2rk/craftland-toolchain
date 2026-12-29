@@ -1,6 +1,7 @@
 package parity_test
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -94,6 +95,61 @@ func TestAlphaRenamingEqualAcrossAllocations(t *testing.T) {
 	rep := parity.Compare(stock, cand, nil)
 	if !rep.Equal() {
 		t.Fatalf("alpha-renamed bundles must compare equal:\n%s", rep.Summary())
+	}
+}
+
+// TestPathStringCanonicalization pins the stock-vs-candidate
+// spelling fold for path-bearing string fields: stock embeds
+// the absolute -i path (Graph.ID is base64 of it,
+// OriginalScriptPath carries it verbatim) where the candidate
+// embeds the display path. Both must canonicalize onto the
+// normalizePath key (first real captures: Increment 0
+// field-diff on fish-it, 502 graph diffs purely from IDs).
+func TestPathStringCanonicalization(t *testing.T) {
+	stock := bundleWithIDs(t, dialect.IDFloor, "")
+	cand := bundleWithIDs(t, dialect.IDFloor, "")
+	gid, _ := assembly.BlobID(nil, "Main.fcg")
+	g := wire.DecodeMsg(wire.UnwrapBlob(stock[gid]), wire.MsgGraph)
+	g.Set(wire.Graph_ID, wire.StringValue(base64.StdEncoding.EncodeToString([]byte(`D:\Craftland Projects\fish-it\Assets\Main.fcg`))))
+	stock[gid] = wire.WrapBlob(wire.EncodeMsg(g))
+	compKey, _ := assembly.BlobID(nil, "Comp.fcc")
+	a := wire.DecodeMsg(wire.UnwrapBlob(stock[compKey+".fccb"]), wire.MsgAssembly)
+	a.Set(wire.Assembly_OriginalScriptPath, wire.StringValue("C:/tmp/work/Assets/Comp.fcc"))
+	stock[compKey+".fccb"] = wire.WrapBlob(wire.EncodeMsg(a))
+	// FuncCaller position strings fold the same way.
+	for _, side := range []struct {
+		files map[string][]byte
+		pos   string
+	}{{stock, "D:/Craftland Projects/fish-it/Assets/Main.fcg:33:10"}, {cand, "./Assets/Main.fcg:33:10"}} {
+		gg := wire.DecodeMsg(wire.UnwrapBlob(side.files[gid]), wire.MsgGraph)
+		caller := wire.NewMsg(wire.MsgFuncCaller)
+		caller.Set(wire.FuncCaller_ID, wire.StringValue(side.pos))
+		gg.GetMessages(wire.Graph_Rules)[0].Set(wire.Rule_CallerData, wire.MessageValue{Msg: caller})
+		side.files[gid] = wire.WrapBlob(wire.EncodeMsg(gg))
+	}
+	// Manifest script IDs absent from the inventory fold too.
+	for _, side := range []struct {
+		files map[string][]byte
+		id    string
+	}{{stock, base64.StdEncoding.EncodeToString([]byte(`D:\Craftland Projects\fish-it\Assets\Other.fcg`))}, {cand, ""}} {
+		if side.id == "" {
+			otherID, _ := assembly.BlobID(nil, "Other.fcg")
+			side.id = otherID
+		}
+		var doc map[string]any
+		if err := json.Unmarshal(side.files[assembly.ScriptManifestFileName], &doc); err != nil {
+			t.Fatal(err)
+		}
+		doc["ScriptDepend"].(map[string]any)[gid].(map[string]any)["Scripts"] = []any{side.id}
+		data, err := json.MarshalIndent(doc, "", "  ")
+		if err != nil {
+			t.Fatal(err)
+		}
+		side.files[assembly.ScriptManifestFileName] = data
+	}
+	rep := parity.Compare(stock, cand, nil)
+	if !rep.Equal() {
+		t.Fatalf("absolute-path spellings must canonicalize equal:\n%s", rep.Summary())
 	}
 }
 

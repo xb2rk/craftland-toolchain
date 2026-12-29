@@ -1,12 +1,16 @@
 package sema_test
 
 import (
+	"strings"
 	"testing"
 
 	"craftland/compiler/internal/alloc"
+	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/frontend/ast"
+	"craftland/compiler/internal/frontend/parser"
 	"craftland/compiler/internal/sema"
+	"craftland/compiler/internal/source"
 	"craftland/compiler/internal/toolchain"
 )
 
@@ -174,6 +178,135 @@ func TestEditorGraphFieldByTarget(t *testing.T) {
 	regNil, _ := graphRefsRegistry(t, nil)
 	if _, _, ok := regNil.EditorGraphFieldByTarget(target, "Speed"); ok {
 		t.Errorf("registry built without snapshot must reject")
+	}
+}
+
+// TestCheckerEditorPartImportMember pins the missing checker
+// rule for part-import aliases to editor declare graphs
+// (`import AnimResRegister as AnimRes from "EditorGenLib.fcc"`;
+// RT.Speed in plantsvspet census): the alias head resolves to
+// the editor graph symbol and the member mints a graph-field
+// ref the emit editor-operand path consumes. V1
+// bindEditorGraphField (audit 15.27).
+func TestCheckerEditorPartImportMember(t *testing.T) {
+	ed := &toolchain.EditorSnapshot{Graphs: map[string]toolchain.EditorGraph{
+		"EditorLib.fcc\x00RuntimeGraph": {ID: "g-rt", FieldIDs: map[string]string{"Speed": "f-speed"}},
+	}}
+	parse := func(path, src string) *ast.File {
+		bag := &contract.Bag{}
+		f := parser.ParseFile(source.File{ID: 1, Path: path, Bytes: []byte(src)}, bag)
+		if f == nil || bag.HasErrors() {
+			t.Fatalf("parse %s failed: %v", path, bag.Items())
+		}
+		return f
+	}
+	main := parse("Assets/Main.fcg", `
+import RuntimeGraph as RT from "EditorLib.fcc"
+static graph Main {
+  func Get() int { return RT.Speed }
+  func Bad() int { return RT.Nope }
+}
+`)
+	editor := parse("EditorLib.fcc", `
+declare static graph RuntimeGraph {
+  Speed int
+}
+`)
+	reg := sema.Build([]*ast.File{main}, nil, []*ast.File{editor}, ed)
+	res := sema.CheckProgram(reg, []*ast.File{main}, sema.PlatformGate{})
+	speedOK, nopeOK := false, false
+	for _, d := range res.Diags.Items() {
+		if strings.Contains(d.Message, "RT") || strings.Contains(d.Message, "Speed") || strings.Contains(d.Message, "Nope") {
+			t.Logf("diag: %v", d.Message)
+		}
+		if strings.Contains(d.Message, "unresolved member Speed") {
+			speedOK = true
+		}
+		if strings.Contains(d.Message, "has no member Nope") || strings.Contains(d.Message, "unresolved member Nope") {
+			nopeOK = true
+		}
+	}
+	if speedOK {
+		t.Errorf("RT.Speed must resolve through the editor part-import alias")
+	}
+	if !nopeOK {
+		t.Errorf("RT.Nope must diagnose as missing member (diags=%v)", res.Diags.Items())
+	}
+}
+
+// TestCheckerEntityAliasGraphMember pins postfix member
+// access through an import alias to an instance graph
+// (plantsvspet census: thisEntity<Bag>.Bag_BottomList where
+// Bag is the alias of Client_Bag): the entity<Alias> argument
+// resolves through the graphImport alias loop and fields/
+// funcs read on the target graph.
+func TestCheckerEntityAliasGraphMember(t *testing.T) {
+	parse := func(path, src string) *ast.File {
+		bag := &contract.Bag{}
+		f := parser.ParseFile(source.File{ID: 1, Path: path, Bytes: []byte(src)}, bag)
+		if f == nil || bag.HasErrors() {
+			t.Fatalf("parse %s failed: %v", path, bag.Items())
+		}
+		return f
+	}
+	lib := parse("Assets/Lib.fcg", `
+graph Client_Bag {
+  Bag_BottomList List<List<object>> = {}
+  func AddItem(TargetList List<List<object>>, ItemIndex int) {
+  }
+}
+`)
+	main := parse("Assets/Main.fcg", `
+import "./Lib.fcg" as Bag
+graph Main {
+  func Get() List<List<object>> { return thisEntity<Bag>.Bag_BottomList }
+  func Call() { thisEntity<Bag>.AddItem(thisEntity<Bag>.Bag_BottomList, 1) }
+}
+`)
+	reg := sema.Build([]*ast.File{main, lib}, nil, nil, nil)
+	res := sema.CheckProgram(reg, []*ast.File{main, lib}, sema.PlatformGate{})
+	if res.Diags.HasErrors() {
+		t.Fatalf("entity<alias-graph> member access must check clean, diags=%v", res.Diags.Items())
+	}
+}
+
+// TestCheckerEntityAliasGraphPrecedence pins postfix
+// precedence: an import-alias graph wins over a same-named
+// prelude component in expr<Arg> position (stock probe P9;
+// builtin component Bag has no Bag_BottomList yet stock reads
+// the aliased graph's field through thisEntity<Bag>).
+func TestCheckerEntityAliasGraphPrecedence(t *testing.T) {
+	parse := func(path, src string) *ast.File {
+		bag := &contract.Bag{}
+		f := parser.ParseFile(source.File{ID: 1, Path: path, Bytes: []byte(src)}, bag)
+		if f == nil || bag.HasErrors() {
+			t.Fatalf("parse %s failed: %v", path, bag.Items())
+		}
+		return f
+	}
+	builtin := parse("Collection.fcc", `
+component Bag {
+  Skin int
+}
+`)
+	lib := parse("Assets/Lib.fcg", `
+graph Client_Bag {
+  Bag_BottomList List<List<object>> = {}
+  func AddItem(TargetList List<List<object>>, ItemIndex int) {
+  }
+}
+`)
+	main := parse("Assets/Main.fcg", `
+import "./Lib.fcg" as Bag
+graph Main {
+  func Get() List<List<object>> { return thisEntity<Bag>.Bag_BottomList }
+  func Call() { thisEntity<Bag>.AddItem(thisEntity<Bag>.Bag_BottomList, 1) }
+}
+`)
+	reg := sema.Build([]*ast.File{main, lib}, []*ast.File{builtin}, nil, nil)
+	res := sema.CheckProgram(reg, []*ast.File{main, lib}, sema.PlatformGate{})
+	if res.Diags.HasErrors() {
+		t.Fatalf("alias graph must win over prelude component Bag in postfix position, diags=%v", res.Diags.Items())
 	}
 }
 

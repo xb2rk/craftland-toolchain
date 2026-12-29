@@ -22,6 +22,7 @@ type memberRule struct {
 func memberRulesList() []memberRule {
 	return []memberRule{
 		{"member-import-alias", "alias-qualified project/editor graph member (V1 graphImport/bindEditorGraphField)", (*checker).ruleMemberImportAlias},
+		{"member-editor-part-import", "part-import alias to an editor declare graph (V1 bindEditorGraphField)", (*checker).ruleMemberEditorPartImport},
 		{"member-qualified-event", "qualified event value (V1 bindEvent)", (*checker).ruleMemberQualifiedEvent},
 		{"member-enum-head", "Enum.Member on a type-name head (V1 bindEnum)", (*checker).ruleMemberEnumHead},
 		{"member-three-part", "Qual.Enum.Member / Qual.Component.Member (V1 bindEnum/bindPropertyValue)", (*checker).ruleMemberThreePart},
@@ -79,9 +80,9 @@ func (c *checker) ruleMemberImportAlias(v *ast.MemberExpr) (TypeHandle, bool) {
 	if !isAlias {
 		return TypeHandle{}, false
 	}
-	// Editor part-import is handled by the aliased-graph rule
-	// below via ResolveEditorGraphField (part imports carry a
-	// Name, so importAliasOf skipped them); lib imports here.
+	// Editor part-imports are handled by ruleMemberEditorPartImport
+	// below (part imports carry a Name, so importAliasOf skipped
+	// them); lib imports here.
 	if im.Module.Origin != OriginProject || filepath.Ext(im.Module.Path) != ".fcg" {
 		return TypeHandle{}, false
 	}
@@ -105,6 +106,47 @@ func (c *checker) ruleMemberImportAlias(v *ast.MemberExpr) (TypeHandle, bool) {
 		return TypeHandle{}, true
 	}
 	return TypeHandle{}, false
+}
+
+// ruleMemberEditorPartImport owns `Alias.Field` where Alias is
+// a part-import alias to an editor declare graph (stock
+// EditorGenLib graphs such as AnimRes): the head resolves
+// through the registry's part-import binding, the field type
+// through the GraphResolver (declare-prop source), falling
+// back to the Build-time snapshot join (Pattern C). A missing
+// member diagnoses here ("graph %s has no member") rather than
+// falling through to later rules that would misread the alias
+// as a type head. V1 bindEditorGraphField (audit 15.27).
+func (c *checker) ruleMemberEditorPartImport(v *ast.MemberExpr) (TypeHandle, bool) {
+	id, ok := v.Object.(*ast.IdentExpr)
+	if !ok || c.localShadowed(id.Name) {
+		return TypeHandle{}, false
+	}
+	if c.fields != nil {
+		if _, isField := c.fields[id.Name]; isField {
+			return TypeHandle{}, false
+		}
+	}
+	tgt, ok := c.reg.ResolvePartImportGraph(c.mod, id.Name)
+	if !ok {
+		return TypeHandle{}, false
+	}
+	c.recordGraphHead(id, tgt)
+	if ft, ok2 := c.graphFieldType(tgt, v.Name); ok2 {
+		c.record(v, Resolved{Ref: NewGraphFieldRef(tgt.Graph, v.Name, true), HasRef: true, Type: ft, HasType: true})
+		return ft, true
+	}
+	if _, ft, ok2 := c.reg.EditorGraphFieldByTarget(tgt.Graph, v.Name); ok2 && ft.Valid() {
+		c.record(v, Resolved{Ref: NewGraphFieldRef(tgt.Graph, v.Name, true), HasRef: true, Type: ft, HasType: true})
+		return ft, true
+	}
+	if t, ok2 := c.memberFuncValue(tgt.Graph, v.Name); ok2 {
+		c.record(v, Resolved{Ref: NewFuncValueRef(tgt.Graph, -1), HasRef: true, Type: t, HasType: true})
+		return t, true
+	}
+	c.diag(RuleSemaUnresolvedName, v.NameSpan, "graph %s has no member %s", id.Name, v.Name)
+	c.record(v, Resolved{})
+	return TypeHandle{}, true
 }
 
 func (c *checker) recordGraphHead(id *ast.IdentExpr, tgt GraphTarget) {

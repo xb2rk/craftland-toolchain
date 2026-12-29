@@ -31,7 +31,7 @@ func (b *builder) encodeLiteral(lit *ir.LiteralPayload, target ir.TypeRef, span 
 			if v, ok := wire.VarValueBigFloat(text); ok {
 				return v
 			}
-			b.unsupported(span, "unsupported BigFloat literal %q (mantissa overflow)", text)
+			b.unsupported(span, "unsupported BigFloat literal %q", text)
 			return wire.VarValueInt(0)
 		}
 		n, ok := parseIntLiteral(text)

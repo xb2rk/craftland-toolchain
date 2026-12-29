@@ -7,6 +7,7 @@ import (
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/frontend/ast"
 	"craftland/compiler/internal/sema"
+	"craftland/compiler/internal/toolchain"
 )
 
 // sema-type-assign red tests. Semantics: V1 bind/type_model.go +
@@ -201,6 +202,13 @@ func TestAssignableMatrix(t *testing.T) {
 		{"BigFloat<-int64", byName("BigFloat"), byName("int64"), false, true},
 		{"BigFloat<-float", byName("BigFloat"), byName("float"), false, true},
 		{"BigFloat<-int in container blocked", byName("BigFloat"), byName("int"), true, false},
+		{"BigFloat<-Number", byName("BigFloat"), byName("Number"), false, true},
+		{"BigFloat<-Number in container blocked", byName("BigFloat"), byName("Number"), true, false},
+		{"Number<-BigFloat", byName("Number"), byName("BigFloat"), false, true},
+		{"Number<-int64", byName("Number"), byName("int64"), false, true},
+		{"int<-Number rejected", byName("int"), byName("Number"), false, false},
+		{"float<-Number rejected", byName("float"), byName("Number"), false, false},
+		{"float<-BigFloat rejected", byName("float"), byName("BigFloat"), false, false},
 		{"float<-int", byName("float"), byName("int"), false, true},
 		{"int64<-int", byName("int64"), byName("int"), false, true},
 		{"int<-float rejected", byName("int"), byName("float"), false, false},
@@ -229,6 +237,53 @@ func TestAssignableMatrix(t *testing.T) {
 		if got := fitsType(reg, tc.want, tc.actual, tc.inContainer); got != tc.ok {
 			t.Errorf("%s: Assignable = %v, want %v", tc.desc, got, tc.ok)
 		}
+	}
+}
+
+// TestAssignableSameMirrorBuiltin pins the stock rule that
+// builtin named types sharing one mirror ID are the same type
+// (deprecated alias names in stock libraries: CustomHudWidgetID/
+// CustomUIWidgetID = 325, PlayerUISwitchType/DefaultUIType =
+// 247, CommonUISwitchValue/ThreeStatusSwitch = 268 in
+// BuiltinSymbol.json; fresh stock probes P2/P4 of Increment 0
+// accept both directions). V1 sameBuiltinType (bind/
+// source_types.go). Without a mirror join the names stay
+// distinct, and type/enum ID spaces never cross.
+func TestAssignableSameMirrorBuiltin(t *testing.T) {
+	byName := func(reg *sema.Registry, n string) sema.TypeHandle {
+		return resolveOK(t, reg, typeModule(t, reg), namedType(n))
+	}
+	reg := typeFixtureRegistry(t)
+	if fitsType(reg, byName(reg, "NewWidgetID"), byName(reg, "LegacyWidgetID"), false) {
+		t.Errorf("same-name pair must stay distinct before mirror join")
+	}
+	reg.AttachMirror(&toolchain.Mirror{
+		TypesByName: map[string]int64{"LegacyWidgetID": 325, "NewWidgetID": 325},
+		EnumsByName: map[string]int64{"LegacySwitchType": 247, "NewSwitchType": 247},
+	})
+	if !fitsType(reg, byName(reg, "NewWidgetID"), byName(reg, "LegacyWidgetID"), false) {
+		t.Errorf("define pair sharing mirror ID 325 must assign")
+	}
+	if !fitsType(reg, byName(reg, "LegacyWidgetID"), byName(reg, "NewWidgetID"), false) {
+		t.Errorf("define pair sharing mirror ID 325 must assign both ways")
+	}
+	if !fitsType(reg, byName(reg, "NewSwitchType"), byName(reg, "LegacySwitchType"), false) {
+		t.Errorf("enum pair sharing mirror ID 247 must assign")
+	}
+	res := reg.Cast(byName(reg, "NewSwitchType"), sema.RuntimeValue(byName(reg, "LegacySwitchType")))
+	if !res.OK {
+		t.Errorf("cast across same-mirror enum pair must accept, got %+v", res)
+	}
+	// Cross-space guard: a type and an enum never unify even at
+	// the same numeric ID (separate mirror spaces, V1
+	// sameBuiltinType separated the TypesByName/EnumsByName arms).
+	reg2 := typeFixtureRegistry(t)
+	reg2.AttachMirror(&toolchain.Mirror{
+		TypesByName: map[string]int64{"LegacyWidgetID": 247},
+		EnumsByName: map[string]int64{"NewSwitchType": 247},
+	})
+	if fitsType(reg2, byName(reg2, "NewSwitchType"), byName(reg2, "LegacyWidgetID"), false) {
+		t.Errorf("type/enum mirror ID collision must not assign across spaces")
 	}
 }
 

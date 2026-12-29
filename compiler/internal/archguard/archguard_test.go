@@ -474,7 +474,7 @@ var fieldRatchet = map[string]int{
 	// validate (Phase 6): the independent bundle validator's
 	// input envelope; growing it means a new evidence source,
 	// which must be argued, not slipped in.
-	"validate.Options": 5, // +Mirror (stock declaration tables, V1 Context) +AllocatedEnums (session-allocated editor enum names)
+	"validate.Options": 6, // +Mirror (stock declaration tables, V1 Context) +AllocatedEnums (session-allocated editor enum names) +DerivedIDs (allocator derived shapes, V1 Context derived tables)
 	// parity (Phase 6): the comparator verdict shape; a new
 	// diff category needs a reason here, not a stray field.
 	"parity.Report": 7,

@@ -1,0 +1,6 @@
+import "StdLibrary.fcc" as StdLibrary
+import "./Lib.fcg" as Bag
+graph Main {
+  func Get() List<List<object>> { return thisEntity<Bag>.Bag_BottomList }
+  func Call() { thisEntity<Bag>.AddItem(thisEntity<Bag>.Bag_BottomList, 1) }
+}

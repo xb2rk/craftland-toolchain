@@ -274,6 +274,27 @@ func TestValidBundlePassesValidator(t *testing.T) {
 	}
 }
 
+// TestDerivedIDOptionResolvesFuncClassReturnType pins the
+// session-injected derived table: a func-class derived ID in
+// ReturnType (stock probe P8 shape) resolves only when the
+// allocator derived table is supplied, mirroring the negative
+// "unresolved return type" control without the option.
+func TestDerivedIDOptionResolvesFuncClassReturnType(t *testing.T) {
+	s := setupValid(t)
+	files := cloneFiles(s.files)
+	g := wire.DecodeMsg(wire.UnwrapBlob(files[s.mainID]), wire.MsgGraph)
+	fn := g.GetMessages(wire.Graph_Functions)[0]
+	fn.Set(wire.FuncCaller_ReturnType, wire.VarintValue(99998))
+	files[s.mainID] = wire.WrapBlob(wire.EncodeMsg(g))
+	bag := validate.Validate(validate.Options{
+		Files:      files,
+		DerivedIDs: map[uint64]string{99998: "runtime:func:{...}"},
+	})
+	if bag.HasErrors() {
+		t.Fatalf("derived func-class return type must resolve via DerivedIDs: %v", bag.Items())
+	}
+}
+
 func TestNegativeControls(t *testing.T) {
 	s := setupValid(t)
 	cases := []struct {

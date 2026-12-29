@@ -47,7 +47,15 @@ type Options struct {
 	// (negative snapshot enums allocated by the session
 	// symbol phase) to their names.
 	AllocatedEnums map[uint64]string
-	Roles          map[uint64]assembly.OperandRole
+	// DerivedIDs maps allocator-interned derived type IDs
+	// (collection/func shapes from the session symbol phase)
+	// to their structural keys. Stock declares no assembly
+	// entry for func-class derived IDs either (probe P8:
+	// signature-class IDs appear only in caller ReturnType),
+	// so they resolve from this table, exactly like V1's
+	// generation.Context derived tables.
+	DerivedIDs map[uint64]string
+	Roles      map[uint64]assembly.OperandRole
 }
 
 type manifestDoc struct {
@@ -106,6 +114,9 @@ func Validate(opts Options) *contract.Bag {
 	t.mergeMirror(opts.Mirror, fail)
 	for id, name := range opts.AllocatedEnums {
 		t.declare("enum", id, name, fail)
+	}
+	for id := range opts.DerivedIDs {
+		t.derived[id] = true
 	}
 	t.validateAliases(fail)
 	t.mergeEditorProps(opts.Editor)

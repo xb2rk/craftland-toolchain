@@ -184,7 +184,7 @@ func ruleCastDeclared(r *Registry, target TypeHandle, value CastValue) (CastResu
 }
 
 func (r *Registry) sameOrNominal(want, actual TypeHandle) bool {
-	return SameType(want, actual) || r.nominalAssignable(want, actual)
+	return SameType(want, actual) || r.sameMirrorNamed(want, actual) || r.nominalAssignable(want, actual)
 }
 
 // enumElementHandle resolves a named enum's storage base type.

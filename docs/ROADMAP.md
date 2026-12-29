@@ -191,6 +191,102 @@ fixture sai; harness một lệnh local (`go test ./compiler/... -count=1`); sto
 - Dọn vật lý cuối: `.agents/v2.5/` → `archived/agents-v2.5/`, docs cũ thừa xác nhận đã vào matrix thì xóa;
   giữ `archived/compiler-v1` làm oracle cho tới khi parity matrix xanh toàn bộ.
 
+## Phase 8R — Responsibility restructure: big-bang theo cơ chế rule chung (PLANNED 2026-12-29)
+
+Bối cảnh: Phase 0–7 DONE, Patterns A–G đã consolidation (engram
+`refactor-v1/patterns-ag-consolidation`), PVZ/fish-it từng compile sạch end-to-end trên máy nhà.
+Audit máy công ty 2026-12-29 (engram `refactor-v1/company-census-20261229`,
+`refactor-v1/responsibility-audit-20261229`) cho thấy nợ chính không còn là ngữ nghĩa từng điểm
+mà là **trộn responsibility và quyết định bị hỏi lại ở nhiều stage**: resolve type→wire ID nằm ở
+emit (`emit/types.go` decision list 9 tầng + khôi phục identity từ tên), lookup property cài hai
+bản (emit/facts), operators rải switch ở sema+emit, validate/session/toolchain còn stringly
+(space theo `"type"/"enum"`, tên `"EventID"/"PropID"`, section `"Props"/"Funcs"`), `dialect-carrier`
+chỉ giữ facts nên hành vi carrier bị switch lại ở từng consumer. Bài học chọn lọc: từ V1 lấy
+tách file theo họ hành vi + ý tưởng một-row-một-carrier (D-050); từ V3 lấy hình thái package +
+archguard chống drift; tránh lỗi V1 (god-object, switch chuỗi, key bare-name) và lỗi V3
+(heuristic trong session, `check.go` god-file, validator tối thiểu).
+
+### Nguyên tắc bất biến cho 8R
+
+1. **Một cơ chế rule chung, nhiều bảng theo domain.** FCG có nhiều domain (GRAMMAR §4 decl kinds:
+   define/alias/enum/tuple/component/funcpoint/event/graph; §9–10 carriers/collection/vector/entity)
+   và mỗi domain có luật riêng, nhưng cùng một dạng câu hỏi: ordered rules, rule khớp đầu tiên thắng.
+   Cơ chế (`contract`: `Rule{ID, Why, Source}` + runner) dùng chung; rows thuộc package chủ của câu hỏi.
+2. **Probe là nguồn của row, không phải trí nhớ.** Hạ tầng `lab/stock-oracle` (stock `fccompile.exe`
+   trên fixture biệt lập, mỗi seed bắt buộc `grammarRef`) mở rộng thành **truth table theo từng câu hỏi**:
+   sinh fixture bao phủ cặp (carrier × dạng type × context) → stock accept/reject + wire output thật.
+   Row chỉ `ported` khi khớp 100% truth table của probe đó. Thứ tự nguồn khi xung đột:
+   stock probe tươi > GRAMMAR (authority văn bản) > V1 code (giả thuyết về thứ tự rule ban đầu).
+   Tên rule: `<domain>-<question>-<n>` (vd `cast-entity`, `storage-tuple-erased`, `asm-tuple-layout`);
+   diagnostic mang rule ID (luật AGENTS hiện hành, mở rộng áp dụng thống nhất).
+3. **Một câu hỏi, một chủ sở hữu — kể cả các câu hỏi đang bị hỏi hai lần.** Resolve ID (storage +
+   derived) thuộc sema, stamp vào IR lúc lower (lower chạy sau freeze); emit chỉ encode số đã stamp.
+   Lookup member/property thuộc Registry; facts/validate tiêu thụ kết quả, không tự tra theo tên.
+4. **Exhaustiveness bằng máy, học từ matrix bijection.** Mọi enum kind/space/carrier đều phải có row
+   ở bảng của mọi stage liên quan; archguard test ép điều này (thêm kind mà thiếu handler = đỏ).
+5. **Không facade/shim.** Mỗi increment xóa đường cũ trong cùng commit; cổng hồi quy là census thật
+   (baseline dưới đây) + probe truth tables bị đụng + full suite.
+
+### Baseline bắt buộc giữ (audit 2026-12-29, lệnh thật)
+
+- `go test ./compiler/... -count=1`: 17 package ok; `go vet` sạch.
+- Census (`CRAFTLAND_PROJECTS_ROOT` đặt vào thư mục 6 projects, `TestRealProjectCompile`):
+  fish-it 525 files **0 diag / 526 bundleFiles / deterministic**; PVZ 330 files 4 diag (toàn bộ từ file
+  mới `Debug/Server_DebugBenchmark.fcg`: BigFloat→Number assign ×2, `_IdNumberText` call_none) — project drift;
+  digapet 3 diag (`SetDefaultUIStatus` call_none), lethalrun 2 + stealapet 3 (`GetWidgetFromCustomUI` call_none),
+  plantsvspet 489 (chưa phân biệt được stale editorGen snapshot hay gap ứng viên — phải regen trong Studio trước).
+- Bench nhanh: `EmitPipeline` ~1.02 ms/op ≈ baseline Phase 5 (~0.99 ms/op); chưa có bench e2e cấp project
+  (proxy census: fish-it ~13–23s/525 files vs PVZ ~1.3s/330 files).
+
+### Thứ tự increment (mỗi increment = 1 commit nhỏ, revert được)
+
+0. **Probe harness theo câu hỏi + field-diff điểm khởi đầu.** Mở rộng `lab/stock-oracle` để harvest
+   truth tables cho các câu hỏi sẽ đụng ở increment 2–5 (storage/derived ID, operators, literal/zero,
+   assembly từng decl-kind). Chạy `TestRealProjectStockCompare` cho fish-it (project duy nhất đủ điều kiện
+   ngay) để có mốc parity trước khi đụng wire identity. Đồng thời xử lý các diag census nhỏ bằng generic fix
+   ở chủ sở hữu (cụm `call_none`, BigFloat của PVZ bằng probe; plantsvspet regen editorGen trước khi kết luận gap).
+   **DONE (2026-12-29)**: cả 6 project thật 0 diag/deterministic (baseline mới trong
+   `docs/PHASE8-CENSUS.md`); 6 generic fix đã land (same-mirror identity, Number/BigFloat matrix,
+   BigFloat 18-digit rounding, validate DerivedIDs, editor part-import member, postfix graph
+   precedence) kèm probe fixtures `lab/stock-oracle/fixtures/I0P*` (I0P1–I0P9 trừ P5 đã gộp vào
+   I0P3) và Go tests tương ứng; field-diff fish-it mốc đầu (đo lại trên cây 536 files sau cập nhật
+   của user, stock build sạch): assemblies=22, graphs=500, manifest=462 (cụm event-binding/
+   position-column/generic-registration để lại cho increment 2/3).
+   Plantsvspet không cần regen editorGen — snapshot khớp, 489 diag là gap ứng viên thuần.
+1. **Rule engine chung trong `contract`** + migrate 3 bảng sẵn có lên cơ chế chung (`castRules`,
+   `memberRulesList`, `attemptMatrix`): thuần refactor, 0 đổi hành vi, fixture theo rule ID giữ nguyên.
+2. **ID resolution một chủ (increment big-bang trung tâm)**: decision list của `emit/types.go` thành ordered
+   rule table ở sema (`storage-*` rows, probe-pinned); lower stamp storage ID + derived ID vào `ir.TypeRef`;
+   emit xóa mirror/editor lookup và khôi phục identity từ tên; `assembly/facts` dùng ID đã stamp, xóa `propIDFor` trùng.
+3. **Decl-kind handler tables**: đăng ký handler theo `ir.HeaderKind` cho sema/lower/emit-assembly; archguard ép
+   exhaustiveness; tách `emitTupleLikeAssembly` thành handler tuple/component riêng dùng chung helper layout;
+   đăng ký generics thành pre-pass tường minh ở session thay vì side-effect lúc encode.
+4. **Carrier behavior một chỗ**: dialect giữ facts; hành vi (zero/literal match+encode/enum decode) khai báo thành
+   bảng keyed theo carrier trong đúng package chủ, dispatcher chỉ tra bảng; archguard cấm switch trực tiếp trên
+   carrier ngoài các bảng đó. (Bài học D-050 của V1, giữ ranh giới package thay vì closures trong dialect.)
+5. **Operators thành ma trận dữ liệu** `(op × lớp trái × lớp phải) → result carrier/opcode` từ probe truth table
+   (gồm unary/binary/compound, vector, collection); xóa switch operators ở sema+emit.
+6. **Hết stringly ở các biên**: validate register space handlers theo `wire.IDSpaceOf`; roles suy từ carrier
+   identity của mirror signatures (không so tên); toolchain editor sections thành descriptor table;
+   gom `sortedKeys` trùng về `contract`.
+7. **Tách file god theo domain** (rủi ro thấp, làm sau khi cơ chế ổn định): `sema/check.go` → walker/scope/result;
+   `assembly/dependency.go` → index/graphrow/manifest; `validate/resolve.go` → load/tables/merge/aliases.
+
+### Quan hệ với Phase 8 (cutover) và Phase 9
+
+- Phase 8 không bị thay thế: field-diff đủ 6 project, bench tổng thể, khôi phục CI, dọn vật lý vẫn là cổng
+  cutover cuối. 8R xen vào trước khi cutover đóng: increment 0 chạy field-diff fish-it làm mốc; increment 2
+  (đụng wire identity) bắt buộc field-diff lại ngay trong increment đó; các increment còn lại dùng census +
+  probe truth tables làm cổng, field-diff toàn bộ 6 project chạy khi 8R đóng.
+- Phase 9 (cache/incremental/parallel/daemon/studiowrap) giữ nguyên sau cutover; lưu ý increment 2 của 8R
+  (ID đã stamp trong IR, không resolve lại ở emit) làm L2 per-graph cache của Phase 9 có ngữ nghĩa rõ hơn —
+  không đổi thiết kế Phase 9, chỉ ghi nhận điểm nối.
+
+**Cổng của từng increment 8R:** fixture đỏ theo rule ID trước → implement → xóa đường cũ → truth table probe
+liên quan xanh 100% → census không hồi quy so baseline (fish-it 0/526 bắt buộc; các project khác không tăng diag)
+→ `go test ./compiler/... -count=1` + vet xanh → cập nhật matrix/engram cùng commit. Regression bench >5%
+phải có lý do văn bản trong commit.
+
 ## Phase 9 — Deferred seams: cache/blob, incremental, parallel, daemon (sau cutover)
 
 Thiết kế theo `.agents/v2.5/DESIGN-BIGBANG.md` §7 + bằng chứng V1 (`internal/incremental` 787 LOC,

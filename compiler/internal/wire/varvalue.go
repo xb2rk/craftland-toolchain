@@ -93,9 +93,30 @@ func VarValueQuaternion(values []float64) *Msg {
 	return varField(VarValue_QuaternionValue, BytesValue(VectorPayload(values)))
 }
 
+// incrementDecimal adds one to a decimal digit string.
+func incrementDecimal(d string) string {
+	b := []byte(d)
+	for i := len(b) - 1; i >= 0; i-- {
+		if b[i] != '9' {
+			b[i]++
+			return string(b)
+		}
+		b[i] = '0'
+	}
+	return "1" + string(b)
+}
+
 // VarValueBigFloat encodes a decimal literal as BigFloatValue
-// (mantissa * 10^exponent, trailing zeros stripped; zero fields
-// omitted). Ported shape from V1 carrier.bigFloatLiteralValue.
+// (mantissa * 10^exponent; zero fields omitted).
+//
+// Stock rounds every BigFloat literal to 18 significant decimal
+// digits before encoding (fresh stock probes P6/P7, Increment 0:
+// 12345678901234567890 -> 123456789012345679e2, pi digits ->
+// 314159265358979324e-17, 0.1 -> 1e-1), so the mantissa always
+// fits a uint64 varint. V1's exact ParseUint path overflowed
+// on literals past 64 bits; rounding is done on the decimal
+// string itself (round half up on the first dropped digit),
+// never through float64.
 func VarValueBigFloat(text string) (*Msg, bool) {
 	s := strings.TrimSpace(text)
 	neg := false
@@ -119,6 +140,11 @@ func VarValueBigFloat(text string) (*Msg, bool) {
 		intPart, fracPart = s[:i], s[i+1:]
 	}
 	digits := strings.ReplaceAll(intPart+fracPart, "_", "")
+	for _, r := range digits {
+		if r < '0' || r > '9' {
+			return nil, false
+		}
+	}
 	exp10 -= len(fracPart)
 	digits = strings.TrimLeft(digits, "0")
 	bf := NewMsg(MsgBigFloatValue)
@@ -128,6 +154,18 @@ func VarValueBigFloat(text string) (*Msg, bool) {
 	for strings.HasSuffix(digits, "0") {
 		digits = strings.TrimSuffix(digits, "0")
 		exp10++
+	}
+	if len(digits) > 18 {
+		exp10 += len(digits) - 18
+		roundUp := digits[18] >= '5'
+		digits = digits[:18]
+		if roundUp {
+			digits = incrementDecimal(digits)
+			for strings.HasSuffix(digits, "0") {
+				digits = digits[:len(digits)-1]
+				exp10++
+			}
+		}
 	}
 	n, err := strconv.ParseUint(digits, 10, 64)
 	if err != nil {

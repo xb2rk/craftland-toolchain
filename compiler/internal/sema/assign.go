@@ -225,8 +225,17 @@ func (r *Registry) assignable(want, actual TypeHandle, inContainer, noStringRule
 	if SameType(want, actual) {
 		return true
 	}
+	// Builtin named parts sharing one mirror ID are the same
+	// type (stock deprecated aliases: CustomHudWidgetID/
+	// CustomUIWidgetID, PlayerUISwitchType/DefaultUIType;
+	// V1 sameBuiltinType). Stock probes P2/P4 (Increment 0).
+	if r.sameMirrorNamed(want, actual) {
+		return true
+	}
 	// V1 canAssign top-of-operandAssignable: object accepts any
-	// valid actual; Number accepts int/float/Number actuals.
+	// valid actual; Number accepts the numeric carriers.
+	// Stock probes P3b/P3c/P5d/P5f widen V1's int/float/Number
+	// set with int64 and BigFloat (Number is the numeric union).
 	if wp, ok := want.Payload.(*ScalarTypePayload); ok && want.Class == TypeScalar {
 		switch wp.Carrier {
 		case dialect.BuiltinObject:
@@ -234,7 +243,7 @@ func (r *Registry) assignable(want, actual TypeHandle, inContainer, noStringRule
 		case dialect.BuiltinNumber:
 			if ac, ok := scalarCarrierOf(actual); ok {
 				switch ac {
-				case dialect.BuiltinInt, dialect.BuiltinFloat, dialect.BuiltinNumber:
+				case dialect.BuiltinInt, dialect.BuiltinInt64, dialect.BuiltinFloat, dialect.BuiltinNumber, dialect.BuiltinBigFloat:
 					return true
 				}
 			}
@@ -425,8 +434,13 @@ func strictIDPair(want, actual TypeHandle, inContainer bool) bool {
 	}
 	switch wp.Carrier {
 	case dialect.BuiltinBigFloat:
+		// Stock probe P3a (Increment 0): a Number value also
+		// binds to BigFloat (outside containers, like the
+		// other V1 pairs); Number does NOT narrow back to
+		// int/float/int64 (probes P5a-P5c reject).
 		return !inContainer && (ap.Carrier == dialect.BuiltinInt ||
-			ap.Carrier == dialect.BuiltinInt64 || ap.Carrier == dialect.BuiltinFloat)
+			ap.Carrier == dialect.BuiltinInt64 || ap.Carrier == dialect.BuiltinFloat ||
+			ap.Carrier == dialect.BuiltinNumber)
 	case dialect.BuiltinFloat, dialect.BuiltinInt64:
 		return ap.Carrier == dialect.BuiltinInt
 	case dialect.BuiltinInt:
@@ -435,6 +449,44 @@ func strictIDPair(want, actual TypeHandle, inContainer bool) bool {
 		return ap.Carrier == dialect.BuiltinStaticScriptID
 	}
 	return false
+}
+
+// sameMirrorNamed reports whether want and actual are distinct
+// stock-named parts joined to the same mirror wire ID (V1
+// sameBuiltinType over bind/source_types.go): deprecated stock
+// aliases share the mirror ID of their replacement
+// (CustomHudWidgetID = CustomUIWidgetID = 325,
+// PlayerUISwitchType = DefaultUIType = 247 in
+// BuiltinSymbol.json), so stock accepts either spelling where
+// the type is expected. Only top-level builtin/editor parts
+// carry joined mirror IDs (project parts keep allocator IDs,
+// never in wireIDs), the origin must match, and the type/enum
+// mirror spaces never cross (V1 kept the TypesByName and
+// EnumsByName arms separate).
+func (r *Registry) sameMirrorNamed(want, actual TypeHandle) bool {
+	wp, wok := want.Payload.(*NamedTypePayload)
+	ap, aok := actual.Payload.(*NamedTypePayload)
+	if !wok || !aok || wp.Target == ap.Target {
+		return false
+	}
+	wt, at := wp.Target, ap.Target
+	if wt.Origin != at.Origin || wt.Owner != "" || at.Owner != "" {
+		return false
+	}
+	if (wt.Kind == KindEnum) != (at.Kind == KindEnum) {
+		return false
+	}
+	switch wt.Kind {
+	case KindType, KindEnum, KindTuple, KindComponent:
+	default:
+		return false
+	}
+	wid, ok := r.WireID(wt)
+	if !ok {
+		return false
+	}
+	aid, ok := r.WireID(at)
+	return ok && aid == wid
 }
 
 // nominalAssignable reports whether want appears in actual's

@@ -97,3 +97,124 @@ fish-it 314→…→160→33→5→3→0.
   string/object/Type/Color/List/Map/entity, bị reject ở
   int/float/bool/int64; `return nil` được mọi result type (nil bind
   theo expected). Census: PVZ 182→173, fish-it 164→160.
+
+## Phase 8R Increment 0 baseline (2026-12-29, máy công ty)
+
+Chạy với `CRAFTLAND_PROJECTS_ROOT='D:\Craftland Projects'` — cả 6 project
+đều có `Temp/UGCLanguage/editorGen` trên đĩa tại máy này (diag của chúng
+là gap ứng viên thật, không phải cascade môi trường như máy nhà):
+
+| Project | Files | Diags | Bundle |
+|---|---|---|---|
+| PlantsVsZombiesFCC | 330 | **0** | 331, deterministic |
+| fish-it | 536 | **0** | 537, deterministic |
+| DigAPet | 256 | **0** | 257, deterministic |
+| LethalRun | 115 | **0** | 116, deterministic |
+| plantsvspet | 118 | **0** | 119, deterministic |
+| StealAPet-…-build | 319 | **0** | 320, deterministic |
+
+PVZ 330 file (không phải 329 như runbook): +1 file mới
+`Assets/Scripts/Systems/Debug/Server_DebugBenchmark.fcg` — nguồn của
+3 diag ngữ nghĩa cuối (đã xử lý ở increment này). Plantsvspet 489 diag
+ban đầu không phải snapshot stale: editorGen có thật và khớp; toàn bộ
+là gap ứng viên (xem các fix generic bên dưới).
+
+Lưu ý vận hành (phát sinh lúc đóng increment): fish-it được cập nhật
+cây nguồn (525→536 files) và rebuild editorGen hai lần trong phiên —
+bản rebuild trung gian thiếu symbol mới (`NotifyKind` enum) khiến
+census vọt lên 917 diag toàn `unresolved_name` (môi trường, không phải
+gap ứng viên); rebuild hoàn chỉnh xong census về 0/537. Trước khi kết
+luận diag là gap ứng viên, luôn kiểm tra symbol có trong
+`EditorGenLib.fcc`/`EditorGenSymbol.json` hiện tại hay không.
+
+### Generic fixes của Increment 0 (mỗi fix một chủ sở hữu, fixture đỏ trước)
+
+- **Same-mirror builtin identity** (`sema/assign.go sameMirrorNamed`,
+  wired vào `assignable` + `cast.go sameOrNominal`): tên builtin khác
+  nhau nhưng cùng mirror ID là một type (stock deprecated aliases).
+  Bằng chứng: `BuiltinSymbol.json` CustomUIWidgetID=CustomHudWidgetID=325,
+  DefaultUIType=PlayerUISwitchType=247, ThreeStatusSwitch=
+  CommonUISwitchValue=268; probe tươi I0P2/I0P4 accept cả hai chiều.
+  V1 arm `sameBuiltinType` đã bị bỏ khi chuyển sang SymbolID — khôi phục
+  qua bảng `wireIDs` đã join (chỉ origin khớp, type/enum space không chéo).
+  Đóng toàn bộ `call_none` của digapet/lethalrun/stealapet.
+- **Number/BigFloat matrix** (`strictIDPair` + Number arm trong
+  `assignable`): stock probe I0P3 — `Number` nhận int/int64/float/
+  BigFloat/Number (kể cả làm call arg), `BigFloat` nhận `Number` ngoài
+  container; chiều ngược (Number→int/float/int64, BigFloat→float) reject.
+- **BigFloat literal rounding** (`wire/varvalue.go`): stock làm tròn mọi
+  literal xuống 18 chữ số thập phân có nghĩa (probe I0P6/I0P7 giải mã
+  trực tiếp từ output stock: `12345678901234567890 → 123456789012345679e2`,
+  pi → `314159265358979324e-17`, `0.1 → 1e-1`). V1 `ParseUint` exact
+  tràn uint64 — thay bằng rounding trên chuỗi thập phân.
+- **Validate derived table** (`validate.Options.DerivedIDs` + ratchet
+  5→6 ở archguard): func-class derived ID chỉ xuất hiện trong caller
+  ReturnType, stock không khai báo assembly entry nào cho chúng (probe
+  I0P8 giải mã blob: không section declaration) — session inject bảng
+  derived của allocator, đúng hình V1 `generation.Context`. Bảng riêng
+  ngoài `types` để generic ID đã khai báo trong assembly không conflict tên.
+- **Editor part-import member** (`member-editor-part-import` trong bảng
+  member + `ResolvePartImportGraph`): `RT.Speed`/`AnimRes.X` qua
+  part-import alias tới editor declare graph. Trước đây rule này chỉ có
+  trong comment. V1 `bindEditorGraphField`.
+- **Postfix graph precedence** (`resolvePostfixArg`): `expr<Arg>` thử
+  graph alias/same-module graph trước `resolveType` — nếu không, prelude
+  component trùng tên (builtin `Bag` trong Collection.fcc) thắng và mọi
+  `thisEntity<Bag>.…` của plantsvspet đều unresolved. Probe I0P9: stock
+  accept postfix, bác `entity<Bag>` ở type-position (Decl) — precedence
+  chỉ áp ở postfix, type-position giữ nguyên thứ tự cũ.
+- **Comparator path canonicalization** (`parity.canonicalPathString` +
+  manifest `pathOf`): `Graph.ID` (base64 đường dẫn), `FuncCaller.ID`
+  (position strings) và script IDs ngoài inventory được fold về
+  `normalizePath` key — trước đây field-diff thật đầu tiên toàn nhiễu
+  502 graph diffs chỉ vì spelling đường dẫn tuyệt đối/tương đối.
+
+### Field-diff vs stock — mốc fish-it (Increment 0)
+
+Stock chạy tại project root thật (copy tạm `EditorGenSymbol.json` vào
+root rồi xóa). Số đo đầu (cây 525 files): stock tự bác đúng 1 lỗi
+`Error_PropInitNotConst` (`Vector2{208 * 2, 286 * 2}`) nhưng vẫn xuất
+đủ bundle — candidate chấp nhận form này (permissiveness delta). Sau
+khi cây fish-it được cập nhật (536 files), đo lại: **stock build sạch
+exit 0** (lỗi trên không còn trong cây mới), output 537 files.
+
+`TestRealProjectStockCompare` (sau canonicalization fix, cây 536 files):
+stock=537 candidate=537 files; **assemblies=22, graphs=500,
+manifest=462**. Các cụm diff còn lại là diff thật, thuộc phạm vi
+Phase 8R increment 2/3 (không sửa trong Increment 0):
+
+- Event ID allocation/binding: candidate render `#3000` thay vì
+  `event:<Name>` (bảng bindings candidate không bind được event ID
+  tự cấp; thứ tự CustomEventData trong assemblies cũng khác — increment 2).
+- Position column lệch 1 ở một số caller ID (`:27:9` stock vs `:27:10`
+  candidate) — semantics cột cần probe (increment 3).
+- Assembly generic registration thừa/sai chỗ (`UgcType` Declare=16 xuất
+  hiện ở nơi stock không có; `GenericsID` mang struct ID thay vì family
+  tag `#1`) và tuple declare gating (`Declare=64 type:RodTuple` vs
+  `struct:List<3>`) — decl-kind handlers (increment 3).
+- Manifest: `Scripts` còn blob-ID chưa fold hết ở một số row và
+  `$elementEnum` candidate rỗng so với stock — facts/manifest (increment 2/3).
+
+### Stock probes của Increment 0 (fixtures trong lab/stock-oracle/fixtures)
+
+Chạy tươi bằng stock `fccompile.exe` OB56 (release + ob56ext cùng sha),
+editor pin PVZ, đúng pattern `lab/stock-oracle/run.sh`. Kết quả từng
+probe đã chốt thành Go test cùng commit:
+
+| Probe | Kết quả stock | Chốt trong code |
+|---|---|---|
+| I0P1_sibling_define_reject | reject ngay khai báo chuỗi nominal project (`IdentifierUndefined` từng define) | ghi nhận cho truth-table increment 2; candidate hiện vẫn walk project nominal parents — divergence cần probe lại khi làm ID resolution |
+| I0P2_enum_mirror_alias | accept cả hai chiều (247) | `TestAssignableSameMirrorBuiltin` |
+| I0P3_number_bigfloat_accept | accept (8 ô) | `TestAssignableMatrix` |
+| I0P3_number_bigfloat_reject | reject `Error_AssignmentTypeNotMatch` (4 ô) | `TestAssignableMatrix` |
+| I0P4_range_widget | accept (325) | `TestAssignableSameMirrorBuiltin` |
+| I0P6_bigfloat_literals | accept; mantissa làm tròn 18 số | `wire_test.go` BigFloat table |
+| I0P7_bigfloat_rounding | accept; `0.1→1e-1`, pi→18 số | `wire_test.go` BigFloat table |
+| I0P8_derived_sig | accept; không có declaration nào cho derived func-class trong blob | `TestDerivedIDOptionResolvesFuncClassReturnType` |
+| I0P9_postfix_alias_graph | accept postfix; (bản có thêm Decl `entity<Bag>` bị bác `Error_TypeUndefined` ở type-position) | `TestCheckerEntityAliasGraphPrecedence` |
+
+Lưu ý hạ tầng: `lab/stock-oracle/gen_seeds.py` hiện tham chiếu
+`compiler/testdata/corpus` không còn tồn tại nên không chạy được trên
+cây hiện tại (rot có từ trước Increment 0); entries I0P* trong
+`seeds.json` được append đúng schema/hash của generator, và matrix
+expected sẽ regenerate khi chạy lại `run.sh` sau khi sửa generator.

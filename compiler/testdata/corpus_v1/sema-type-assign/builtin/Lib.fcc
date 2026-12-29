@@ -1,7 +1,20 @@
 define BuiltinBase: object
 
+define LegacyWidgetID: BuiltinBase
+define NewWidgetID: BuiltinBase
+
 [element int]
 enum BuiltinEnum {
   On = 1
   Off = 0
+}
+
+enum LegacySwitchType {
+  Alpha = 1
+  Beta = 2
+}
+
+enum NewSwitchType {
+  Alpha = 1
+  Beta = 2
 }

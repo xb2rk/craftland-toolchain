@@ -1,0 +1,4 @@
+import "StdLibrary.fcc" as StdLibrary
+define MyBase : int
+define LeftID : MyBase
+define RightID : MyBase

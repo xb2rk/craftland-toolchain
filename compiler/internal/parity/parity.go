@@ -217,7 +217,7 @@ func writeValue(sb *strings.Builder, v wire.Value, spec wire.FieldSpec, space wi
 			fmt.Fprintf(sb, "%d", id)
 		}
 	case wire.StringValue:
-		fmt.Fprintf(sb, "%q", string(t))
+		fmt.Fprintf(sb, "%q", canonicalPathString(spec.Field, string(t)))
 	case wire.BytesValue:
 		sb.WriteString(base64.StdEncoding.EncodeToString(t))
 	case wire.PackedValue:
@@ -407,6 +407,32 @@ func firstDiff(a, b string) string {
 	return fmt.Sprintf("stock %q vs candidate %q (at %d)", win(a), win(b), i)
 }
 
+// canonicalPathString folds the two path-bearing string
+// fields onto their normalizePath keys: OriginalScriptPath
+// carries the path verbatim, Graph.ID carries it base64
+// encoded (stock absolute vs candidate display spelling).
+// Non-path IDs (fuzz/hermetic spellings) render unchanged.
+func canonicalPathString(f wire.Field, s string) string {
+	switch f {
+	case wire.Assembly_OriginalScriptPath, wire.FuncCaller_ID:
+		// Position strings ("<path>:line:col") fold the same
+		// way: normalizePath keeps the Assets/ segment onward,
+		// line:col suffix included.
+		if strings.Contains(s, "Assets/") || strings.Contains(s, `Assets\`) {
+			return normalizePath(s)
+		}
+		return s
+	case wire.Graph_ID:
+		if raw, err := base64.StdEncoding.DecodeString(s); err == nil {
+			d := string(raw)
+			if strings.Contains(d, "Assets/") || strings.Contains(d, `Assets\`) {
+				return "path:" + normalizePath(d)
+			}
+		}
+	}
+	return s
+}
+
 // normalizePath folds stock's absolute -i spellings
 // ("C:/.../Assets/Graph.fcg") and the candidate's display
 // spellings ("./Assets/Graph.fcg") onto one key: the segment
@@ -430,6 +456,15 @@ func canonicalManifest(man *manifestDoc, b Bindings) map[string]string {
 	pathOf := func(id string) string {
 		if p, ok := man.GraphID2Path[id]; ok {
 			return normalizePath(p)
+		}
+		// ScriptDepend entries absent from the inventory
+		// still carry blob IDs (base64 paths): fold stock's
+		// absolute spelling onto the same key candidate-side.
+		if raw, err := base64.StdEncoding.DecodeString(id); err == nil {
+			d := string(raw)
+			if strings.Contains(d, "Assets/") || strings.Contains(d, `Assets\`) {
+				return normalizePath(d)
+			}
 		}
 		return id
 	}

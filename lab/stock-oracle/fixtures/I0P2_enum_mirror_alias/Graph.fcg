@@ -1,0 +1,6 @@
+import "StdLibrary.fcc" as StdLibrary
+import "Player.fcc" as Player
+static graph P {
+  func Take(t DefaultUIType) int { return 1 }
+  func Run(k PlayerUISwitchType) int { return Take(k) }
+}

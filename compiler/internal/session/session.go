@@ -198,9 +198,13 @@ func Compile(req Request) Result {
 			allocatedEnums[id] = sym.Name
 		}
 	}
+	derivedIDs := map[uint64]string{}
+	for _, dt := range al.DerivedTypes() {
+		derivedIDs[dt.ID] = dt.Key
+	}
 	if vb := validate.Validate(validate.Options{
 		Files: bundle.Files, Editor: ed, Mirror: gen.Mirror,
-		AllocatedEnums: allocatedEnums, Roles: roles,
+		AllocatedEnums: allocatedEnums, DerivedIDs: derivedIDs, Roles: roles,
 	}); vb.HasErrors() {
 		mergeBag(bag, vb)
 		return abort(bag, "validate")

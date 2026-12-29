@@ -1,0 +1,12 @@
+import "StdLibrary.fcc" as StdLibrary
+
+static graph P {
+  func Take(id CustomUIWidgetID) int { return 1 }
+  func Run() int {
+    var total int = 0
+    for i, key in List<CustomHudWidgetID>{} {
+      total = total + Take(key)
+    }
+    return total
+  }
+}

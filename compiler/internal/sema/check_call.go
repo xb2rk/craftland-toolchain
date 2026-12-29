@@ -397,7 +397,7 @@ func (c *checker) memberOwnerOf(objT TypeHandle, obj ast.Expr) (SymbolID, bool) 
 		}
 	}
 	if gp, ok := obj.(*ast.GenericPostfixExpr); ok && len(gp.Args) == 1 {
-		if h, ok2 := c.resolveType(gp.Args[0]); ok2 {
+		if h, ok2 := c.resolvePostfixArg(gp.Args[0]); ok2 {
 			if target, ok3 := namedTarget(h); ok3 {
 				return target, true
 			}

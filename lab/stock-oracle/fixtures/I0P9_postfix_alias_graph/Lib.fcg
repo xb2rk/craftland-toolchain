@@ -1,0 +1,6 @@
+import "StdLibrary.fcc" as StdLibrary
+graph Client_Bag {
+  Bag_BottomList List<List<object>> = {}
+  func AddItem(TargetList List<List<object>>, ItemIndex int) {
+  }
+}
