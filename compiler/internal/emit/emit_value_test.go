@@ -816,3 +816,42 @@ func TestEmitLocalReadAndOutVar(t *testing.T) {
 		t.Errorf("outvar operand = %q, want its declaration pos", got)
 	}
 }
+
+// TestEmitStrippedLogAPIDebugGate pins the V1 omitReleaseCall
+// contract: StdLibrary log/assert calls are stripped only in
+// non-debug compiles with an editor generation; a debug
+// compile (-d) keeps them verbatim.
+func TestEmitStrippedLogAPIDebugGate(t *testing.T) {
+	intT := intType()
+	logID := sema.SymbolID{Origin: sema.OriginBuiltin, Module: "StdLibrary.fcc", Kind: sema.KindFunc, Name: "LogWarning"}
+	mkCall := func() *ir.Expr {
+		callee := identE("LogWarning", -1, sema.Ref{}, intT, sp(4, 3))
+		return &ir.Expr{
+			Kind: ir.ExprCall, Span: sp(4, 3), Type: intT, HasType: true,
+			Ref: sema.NewCallRef(logID, true, sema.CallPlain, sema.ScalarType(dialect.BuiltinInt), true),
+			Payload: &ir.CallPayload{
+				Callee: callee, Args: []*ir.Expr{litExpr(dialect.LitInt, "2", intT, sp(4, 15))},
+				APIID: 9201, HasAPIID: true,
+			},
+		}
+	}
+	// Non-debug with editor: stripped (nil value).
+	v, bag := emitFieldInit(t, mkCall(), intT, emit.Deps{HasEditor: true})
+	if bag.HasErrors() {
+		t.Fatalf("stripped diags: %v", bag.Items())
+	}
+	if v != nil {
+		t.Fatalf("non-debug log call kept: %+v, want stripped nil", v)
+	}
+	// Debug with editor: kept, builtin opcode path.
+	v, bag = emitFieldInit(t, mkCall(), intT, emit.Deps{HasEditor: true, Debug: true})
+	if bag.HasErrors() {
+		t.Fatalf("debug diags: %v", bag.Items())
+	}
+	if v == nil {
+		t.Fatal("debug log call stripped, want kept")
+	}
+	if code := callOp(t, v); code != 9201 {
+		t.Errorf("debug log call opcode = %d, want builtin API ID 9201", code)
+	}
+}

@@ -177,6 +177,7 @@ func run(args []string, ownExe, cwd string, stdout, stderr io.Writer, hooks Hook
 		Manifest: parsed.has["-g"],
 		Cache:    store,
 		Workers:  cfg.Workers,
+		Debug:    parsed.has["-d"],
 	}
 
 	if cfg.Mode == ModeShadow {

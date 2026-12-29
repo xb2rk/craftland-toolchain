@@ -48,6 +48,7 @@ func run(argv0 string, args []string, stdout, stderr io.Writer) int {
 	editorDir := flags.String("editor", "", "editorGen dir (default <project>/Temp/UGCLanguage/editorGen when present)")
 	mirrorSHA := flags.String("mirror-sha", "", "expected SHA-256 of BuiltinSymbol.json (optional pin)")
 	editorSHA := flags.String("editor-sha", "", "expected SHA-256 of EditorGenSymbol.json (optional pin)")
+	debugMode := flags.Bool("debug", false, "stock -d debug mode: keep StdLibrary log/assert calls instead of stripping them")
 	cacheEnabled := flags.Bool("cache", true, "enable the L3 exact-bundle cache (Phase 9.1b)")
 	cacheRoot := flags.String("cache-root", "", "cache root (default $CRAFTLAND_CACHE_DIR or <user cache>/craftland-toolchain/cache)")
 	if err := flags.Parse(args); err != nil {
@@ -58,7 +59,7 @@ func run(argv0 string, args []string, stdout, stderr io.Writer) int {
 		flags.Usage()
 		return 2
 	}
-	err := compileAll(*assetsDir, *outDir, *releaseDir, *editorDir, *mirrorSHA, *editorSHA, *cacheEnabled, *cacheRoot, stdout, stderr)
+	err := compileAll(*assetsDir, *outDir, *releaseDir, *editorDir, *mirrorSHA, *editorSHA, *cacheEnabled, *cacheRoot, *debugMode, stdout, stderr)
 	if err == nil {
 		return 0
 	}
@@ -81,6 +82,7 @@ var devOnlyFlags = map[string]bool{
 	"-editor-sha": true, "--editor-sha": true,
 	"-cache": true, "--cache": true,
 	"-cache-root": true, "--cache-root": true,
+	"-debug": true, "--debug": true,
 }
 
 // isSlotInvocation reports whether this invocation targets
@@ -168,7 +170,7 @@ func (execStockRunner) Run(exe string, args []string, dir string, stdout, stderr
 // publishes the verified bundle atomically. Diagnostics are
 // printed to stderr; errCompileFailed distinguishes a rejected
 // compile from I/O or wiring failures.
-func compileAll(assetsDir, outDir, releaseFlag, editorFlag, mirrorSHA, editorSHA string, cacheEnabled bool, cacheRootFlag string, stdout, stderr io.Writer) error {
+func compileAll(assetsDir, outDir, releaseFlag, editorFlag, mirrorSHA, editorSHA string, cacheEnabled bool, cacheRootFlag string, debugMode bool, stdout, stderr io.Writer) error {
 	in, err := backend.LoadInputs(backend.LoadOptions{
 		AssetsDir:  assetsDir,
 		ReleaseDir: releaseFlag,
@@ -197,6 +199,7 @@ func compileAll(assetsDir, outDir, releaseFlag, editorFlag, mirrorSHA, editorSHA
 		Mode:     session.ModeFull,
 		Manifest: true,
 		Cache:    cacheStore,
+		Debug:    debugMode,
 	})
 	if cerr != nil {
 		if errors.Is(cerr, backend.ErrCompileFailed) {

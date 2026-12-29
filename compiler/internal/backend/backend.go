@@ -28,6 +28,10 @@ type CompileOptions struct {
 	// the parallel package default. Output is identical for
 	// any count.
 	Workers int
+	// Debug is the stock -d mode: log/assert calls are kept
+	// instead of stripped. It changes output bytes, so it
+	// enters bundle identity and the session L3 key.
+	Debug bool
 }
 
 // Backend is the compile adapter over session. It is stateless;
@@ -66,6 +70,7 @@ func (b *Backend) Compile(in PreparedInputs, opts CompileOptions) (VerifiedBundl
 		Gate:       gate,
 		Cache:      opts.Cache,
 		Workers:    opts.Workers,
+		Debug:      opts.Debug,
 	})
 	vb := VerifiedBundle{
 		Producer:        ProducerName,
@@ -88,6 +93,7 @@ func (b *Backend) Compile(in PreparedInputs, opts CompileOptions) (VerifiedBundl
 		manifest:    opts.Manifest,
 		gateContext: int(gate.Context),
 		gateEnforce: gate.Enforce,
+		debug:       opts.Debug,
 	})
 	vb.Identity = id
 	vb.Files = res.Bundle.Files

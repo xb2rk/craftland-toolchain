@@ -30,6 +30,12 @@ const cacheFormatVersion = "l3-bundle-v1"
 func l3CacheKey(req Request, gen *toolchain.Generation) string {
 	parts := append([]string{cacheFormatVersion, alloc.FormatVersion},
 		gen.IdentityParts(source.DigestFiles(req.Files), int(req.Mode), int(req.Gate.Context), req.Manifest, req.Gate.Enforce)...)
+	if req.Debug {
+		// Debug compiles keep log/assert calls (different
+		// bytes); keyed only when set so pre-Debug entries
+		// stay valid for non-debug requests.
+		parts = append(parts, "debug")
+	}
 	return blobstore.DiskCacheKey(parts...)
 }
 

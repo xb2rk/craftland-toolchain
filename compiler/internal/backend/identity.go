@@ -5,8 +5,9 @@
 // or toolchain internals. The type and hashing shape ports the
 // V1 contract/backend core (internal-only here: all consumers
 // live in this module); V1-only fields with no pipeline analogue
-// (Debug/Optimize/dialect profiles) are deliberately absent —
+// (Optimize/dialect profiles) are deliberately absent —
 // the dialect is fixed OB56 vocabulary, not per-request data.
+// Debug (-d) is carried: it gates log-call stripping in emit.
 package backend
 
 import (
@@ -95,6 +96,10 @@ type BundleIdentity struct {
 	SeedEff          int64  `json:"seedEff"`
 	EditorStable     string `json:"editorStable,omitempty"`
 	SourceCount      int    `json:"sourceCount"`
+	// Debug is the stock -d mode (V1 identity Debug bit):
+	// debug compiles keep log/assert calls. Omitempty keeps
+	// pre-Debug identity JSON (and keys) unchanged.
+	Debug bool `json:"debug,omitempty"`
 }
 
 // identityParams carries the request-shape values Identity needs
@@ -105,6 +110,7 @@ type identityParams struct {
 	manifest    bool
 	gateContext int
 	gateEnforce bool
+	debug       bool
 }
 
 // Identity derives the complete bundle identity for these inputs
@@ -134,6 +140,7 @@ func (p PreparedInputs) Identity(params identityParams) BundleIdentity {
 		SeedEff:          seed,
 		EditorStable:     gen.EditorStable,
 		SourceCount:      p.SourceCount,
+		Debug:            params.debug,
 	}
 	id.Key = identityKey(id)
 	return id

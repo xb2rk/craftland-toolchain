@@ -50,6 +50,10 @@ type Deps struct {
 	// assembly emission.
 	HasEditor     bool
 	TupleAssembly bool
+	// Debug is the stock -d compile mode (V1 Alloc.Debug):
+	// debug compiles keep StdLibrary log/assert calls;
+	// non-debug compiles strip them (omitReleaseCall).
+	Debug bool
 }
 
 // EmittedGraph pairs a source path with its encoded Graph

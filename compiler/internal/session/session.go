@@ -63,6 +63,11 @@ type Request struct {
 	// emit, validate); 0 selects parallel.DefaultWorkers.
 	// Worker count never changes output (canonical merges).
 	Workers int
+	// Debug is the stock -d mode (V1 LoadOptions.Debug):
+	// debug compiles keep StdLibrary log/assert calls; the
+	// default strips them. It changes output bytes, so the
+	// L3 cache key carries it (see cache.go).
+	Debug bool
 }
 
 // Result is the compile outcome: a fail-closed empty bundle
@@ -258,6 +263,7 @@ func (p *pipeline) emit() *Result {
 		IntrinsicAPIs: emit.BuildIntrinsicAPIs(p.reg.APIID),
 		GraphID:       assembly.GraphIDFunc(p.ed), DisplayPath: assembly.DisplayPathFunc(),
 		HasEditor: p.ed != nil, TupleAssembly: p.ed != nil && p.ed.Contract.TupleAssembly,
+		Debug: p.req.Debug,
 	}
 	p.graphRes = emit.EmitGraphs(p.irFiles, deps, p.req.Workers)
 	mergeBag(p.bag, p.graphRes.Diags)

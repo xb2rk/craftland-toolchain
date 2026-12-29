@@ -206,11 +206,11 @@ func (b *builder) graphCallReceiver(fc *fnCtx, callee *ir.Expr) *wire.Msg {
 }
 
 // isStrippedLogAPI omits release-build log/assert calls (V1
-// omitReleaseCall): builtin StdLibrary log APIs, only when an
-// editor generation is present. Debug-feature gating joins
-// with the toolchain generation descriptor (deferred).
+// omitReleaseCall): builtin StdLibrary log APIs, only in
+// non-debug compiles with an editor generation present. The
+// stock -d debug flag keeps them (V1 Alloc.Debug gate).
 func (b *builder) isStrippedLogAPI(cp *sema.CallRefPayload) bool {
-	if !b.deps.HasEditor || !cp.HasTarget {
+	if b.deps.Debug || !b.deps.HasEditor || !cp.HasTarget {
 		return false
 	}
 	if cp.Target.Origin != sema.OriginBuiltin || path.Base(cp.Target.Module) != "StdLibrary.fcc" {
