@@ -44,8 +44,14 @@ var carrierBehaviorAllowlist = map[string]map[string]string{
 	},
 	"sema/assign.go": {
 		"LoopIndexType": "loop-index type classification (assignability family, not carrier behavior)",
-		"assignable":    "assignability matrix (future owner); the compound gate moved to operator_matrix.go in Inc6, this matrix stays",
-		"strictIDPair":  "assignability ID-pair matrix (future owner, not operator dispatch)",
+	},
+	"sema/assign_core.go": {
+		"assignable": "assignability matrix (future owner); the compound gate moved to operator_matrix.go in Inc6, this matrix stays",
+	},
+	"sema/assign_matrix.go": {
+		"strictIDPair": "assignability ID-pair matrix (future owner, not operator dispatch)",
+	},
+	"sema/assign_nil.go": {
 		"NilAssignable": "nil assignability by carrier (future assignability owner, not operator dispatch)",
 	},
 	"sema/cast.go": {"*": "castRules ordered rows (Inc1 engine) own their rule-body comparisons; the literal-cast row body moved to cast_literal.go in Inc5"},
@@ -53,7 +59,7 @@ var carrierBehaviorAllowlist = map[string]map[string]string{
 	// a type shape, they do not decide zero/encode/cast/enum
 	// behavior. New Inc5-style behavior must not land here.
 	"sema/call.go":  {"isObjectScalar": "object-carrier predicate for call results"},
-	"sema/check.go": {"valueOf": "operand-shape classification (string enum-base flag), not cast behavior"},
+	"sema/check_type.go": {"valueOf": "operand-shape classification (string enum-base flag), not cast behavior"},
 	"sema/check_expr.go": {
 		"checkExprInner": "LocString operand shape check (text must be string)",
 		"checkLiteral":   "literal node type classification under expected type; cast/encode behavior is in the Inc5 tables",
