@@ -1,0 +1,119 @@
+name: verify
+
+# Phase 8 cutover CI (rewritten 2026-12-29, replaces the archived
+# verify.yml restored verbatim from Phase 0). Two lanes:
+#   go     - fast gate on Linux: gofmt + vet + test for the Go
+#            modules (compiler + tools). This is the Phase 6 local
+#            gate, one command per module.
+#   verify - full gate on Windows: asar build/test plus
+#            `crafttool verify` (publish-label, asar catalog gates,
+#            gofmt, vet/test all workspace modules).
+#            Prettier is deliberately NOT part of the CI gate:
+#            repo-wide format:check is red on frozen/testdata
+#            surfaces that must never be reformatted, so the
+#            enforced format gate is gofmt (Go) and asar/v2's own
+#            tooling; `crafttool verify` without --skip-format
+#            remains the local prettier hygiene command.
+
+on:
+  push:
+    branches: ["**"]
+    # Jumping straight to a re-run for changes that cannot affect
+    # either lane wastes a full Windows slot. Mixed changesets
+    # still run: paths-ignore skips only when EVERY changed file
+    # matches.
+    paths-ignore:
+      - ".engram/**"
+      - "archived/**"
+      - "corpus/**"
+      - "**/*.md"
+  pull_request:
+  # Manual runs for reproducing a red lane without a push.
+  workflow_dispatch:
+
+# A newer push to the same PR supersedes the in-flight run:
+# cancel it instead of letting stale results land. Push runs on
+# branches are queued (never cancelled) so branch history keeps
+# a complete verification record.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Least privilege: verification needs read access only.
+permissions:
+  contents: read
+
+jobs:
+  go:
+    name: go
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: compiler/go.mod
+          cache: true
+
+      - name: gofmt check (compiler + tools)
+        shell: bash
+        run: |
+          unformatted="$(gofmt -l compiler tools)"
+          if [ -n "$unformatted" ]; then
+            echo "gofmt: unformatted files:"; echo "$unformatted"; exit 1
+          fi
+
+      - name: Vet and test compiler
+        working-directory: compiler
+        run: |
+          go vet ./...
+          go test ./... -count=1
+
+      - name: Vet and test tools
+        working-directory: tools
+        run: |
+          go vet ./...
+          go test ./... -count=1
+
+  verify:
+    name: verify (windows, asar + crafttool)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: compiler/go.mod
+          cache: true
+
+      - name: Set up Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            asar/v2/package-lock.json
+
+      - name: Install and build asar tooling
+        run: |
+          npm --prefix asar/v2 ci
+          npm --prefix asar/v2 run build
+
+      - name: Run asar unit tests
+        run: npm --prefix asar/v2 test
+
+      - name: Check go.work formatting
+        shell: pwsh
+        run: |
+          go work edit -fmt
+          git diff --exit-code -- go.work
+
+      # --skip-format drops the prettier step only (see header);
+      # gofmt/vet/test/catalog gates inside verify stay enforced.
+      - name: Run crafttool verify
+        run: go run ./tools/cmd/crafttool verify --skip-format
