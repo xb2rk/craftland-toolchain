@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"craftland/compiler/internal/contract"
+	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/source"
 )
 
@@ -37,6 +38,32 @@ type Generation struct {
 	Digest         contract.Digest // semantic digest
 	RawDigest      contract.Digest
 	SemanticDigest contract.Digest
+}
+
+// SeedEff is the allocator seed for this generation: the editor
+// snapshot UIDSeed raised to the dialect floor, or the floor alone
+// without an editor tier. Session passes it to the allocator
+// verbatim; no other layer recomputes the seed (Audit-1 D0: the
+// seed is generation data, like V1 Context.Symbol.Seed).
+func (g *Generation) SeedEff() uint64 {
+	if g == nil || g.Editor == nil {
+		return uint64(dialect.IDFloor)
+	}
+	return g.Editor.EffectiveSeed(uint64(dialect.IDFloor))
+}
+
+// Reserved returns a copy of the editor-reserved ID set (IDs the
+// allocator must never mint), or an empty set without an editor
+// tier. The copy keeps generation state immutable for callers.
+func (g *Generation) Reserved() map[dialect.ID]bool {
+	out := map[dialect.ID]bool{}
+	if g == nil || g.Editor == nil {
+		return out
+	}
+	for id := range g.Editor.Reserved {
+		out[id] = true
+	}
+	return out
 }
 
 // NewGeneration builds a generation from the mirror and library

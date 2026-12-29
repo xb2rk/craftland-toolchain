@@ -111,11 +111,15 @@ func Compile(req Request) Result {
 
 	reg := sema.Build(project, builtin, editorLibs, ed)
 	reg.AttachMirror(gen.Mirror)
-	seed := uint64(dialect.IDFloor)
-	if ed != nil {
-		seed = ed.EffectiveSeed(seed)
+	// Seed and reserved set are generation data (toolchain owns
+	// the editor snapshot); the allocator boundary converts the
+	// reserved set to its uint64 probing form (Audit-0 finding:
+	// reserved was previously dropped here, alloc.New(seed, nil)).
+	reserved := make(map[uint64]bool, len(gen.Reserved()))
+	for id := range gen.Reserved() {
+		reserved[id.Uint64()] = true
 	}
-	al := alloc.New(seed, nil)
+	al := alloc.New(gen.SeedEff(), reserved)
 	reg.AttachAllocator(al)
 	reg.AllocateNamedSymbols(al)
 	res := sema.CheckProgram(reg, project, req.Gate)
