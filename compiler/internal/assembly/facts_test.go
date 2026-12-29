@@ -95,7 +95,7 @@ func asmEditor() *toolchain.EditorSnapshot {
 	return &toolchain.EditorSnapshot{Prefix: []byte("FC"), Contract: toolchain.DefaultEditorContract()}
 }
 
-func symbolNum(t *testing.T, p asmPipeline, kind sema.Kind, name string) uint64 {
+func symbolNum(t *testing.T, p asmPipeline, kind sema.Kind, name string) dialect.ID {
 	t.Helper()
 	entries := p.reg.Entries(kind, name)
 	if len(entries) != 1 {
@@ -110,7 +110,7 @@ func symbolNum(t *testing.T, p asmPipeline, kind sema.Kind, name string) uint64 
 	if !ok {
 		t.Fatalf("symbol %s has no allocated ID", id)
 	}
-	return num.Uint64()
+	return num
 }
 
 // TestDeriveFactsFromIR pins approach A: Main.fcg facts derived
@@ -119,7 +119,7 @@ func symbolNum(t *testing.T, p asmPipeline, kind sema.Kind, name string) uint64 
 // and the undeclared Pulse listener produce no event fact.
 func TestDeriveFactsFromIR(t *testing.T) {
 	p := runAssemblyPipeline(t)
-	factsByFile, bag := assembly.DeriveFacts(p.files, p.reg, p.al, p.res.Elements, nil)
+	factsByFile, bag := assembly.DeriveFacts(p.files, assembly.BuildSymbolTables(p.reg, p.al), p.res.Elements, nil)
 	if bag.HasErrors() {
 		t.Fatalf("DeriveFacts diags: %v", bag.Items())
 	}
@@ -165,7 +165,7 @@ func TestDeriveFactsElementsMerge(t *testing.T) {
 	resolved := map[string]sema.ElementEnumValue{
 		"ELEMENT.None": {Name: "None", Integer: 7},
 	}
-	factsByFile, bag := assembly.DeriveFacts(p.files, p.reg, p.al, rec, resolved)
+	factsByFile, bag := assembly.DeriveFacts(p.files, assembly.BuildSymbolTables(p.reg, p.al), rec, resolved)
 	if bag.HasErrors() {
 		t.Fatalf("DeriveFacts diags: %v", bag.Items())
 	}
@@ -182,7 +182,7 @@ func TestDeriveFactsElementsMerge(t *testing.T) {
 	rec2 := sema.NewElementEnumRecorder()
 	rec2.Record(sema.ElementEnumRequest{Type: "ELEMENT", Member: "None"})
 	empty := map[string]sema.ElementEnumValue{}
-	if _, bag2 := assembly.DeriveFacts(p.files, p.reg, p.al, rec2, empty); !bag2.HasErrors() {
+	if _, bag2 := assembly.DeriveFacts(p.files, assembly.BuildSymbolTables(p.reg, p.al), rec2, empty); !bag2.HasErrors() {
 		t.Errorf("unresolved element request must fail closed")
 	}
 }
@@ -246,7 +246,7 @@ func TestDeriveFactsWalksAllShapes(t *testing.T) {
 			{Kind: ir.HeaderFunc, Payload: &ir.FuncHeaderPayload{Func: &ir.Func{Params: []ir.Param{{Default: lit}}}}},
 		},
 	}
-	facts, bag := assembly.DeriveFacts([]*ir.File{f, nil}, nil, nil, nil, nil)
+	facts, bag := assembly.DeriveFacts([]*ir.File{f, nil}, assembly.SymbolTables{}, nil, nil)
 	if bag.HasErrors() {
 		t.Fatalf("diags: %v", bag.Items())
 	}
@@ -263,17 +263,17 @@ func TestDeriveFactsMissingIDsFailClosed(t *testing.T) {
 	owner := sema.SymbolID{Origin: sema.OriginProject, Module: "Assets/Types.fcc", Kind: sema.KindComponent, Name: "View"}
 	e := &ir.Expr{Kind: ir.ExprMember, Ref: sema.NewPropertyRef(owner, "Title", false), Payload: &ir.MemberPayload{Name: "Title"}}
 	f := &ir.File{Path: "Assets/M.fcg", Kind: ir.GraphFileKind, Graph: &ir.Graph{Name: "M", Funcs: []ir.Func{{Name: "F", Body: &ir.Block{Stmts: []*ir.Stmt{{Kind: ir.StmtExpr, Payload: &ir.ExprStmtPayload{Expr: e}}}}}}}}
-	if _, bag := assembly.DeriveFacts([]*ir.File{f}, nil, nil, nil, nil); !bag.HasErrors() {
+	if _, bag := assembly.DeriveFacts([]*ir.File{f}, assembly.SymbolTables{}, nil, nil); !bag.HasErrors() {
 		t.Errorf("property without allocated IDs must diag")
 	}
 	ev := &ir.Expr{Kind: ir.ExprIdent, Ref: sema.NewEventValueRef(sema.SymbolID{Origin: sema.OriginProject, Module: "h.fcc", Kind: sema.KindEvent, Name: "Tick"}), Payload: &ir.IdentPayload{Name: "Tick"}}
 	f2 := &ir.File{Path: "Assets/M.fcg", Kind: ir.GraphFileKind, Graph: &ir.Graph{Name: "M", Funcs: []ir.Func{{Name: "F", Body: &ir.Block{Stmts: []*ir.Stmt{{Kind: ir.StmtExpr, Payload: &ir.ExprStmtPayload{Expr: ev}}}}}}}}
-	if _, bag := assembly.DeriveFacts([]*ir.File{f2}, nil, nil, nil, nil); !bag.HasErrors() {
+	if _, bag := assembly.DeriveFacts([]*ir.File{f2}, assembly.SymbolTables{}, nil, nil); !bag.HasErrors() {
 		t.Errorf("event without allocated ID must diag")
 	}
 	en := &ir.Expr{Kind: ir.ExprMember, Ref: sema.NewEnumValueRef(sema.SymbolID{Origin: sema.OriginProject, Module: "h.fcc", Kind: sema.KindEnum, Name: "Mood"}, "Calm", sema.TypeHandle{}, dialect.LiteralValue{}), Payload: &ir.MemberPayload{Name: "Calm"}}
 	f3 := &ir.File{Path: "Assets/M.fcg", Kind: ir.GraphFileKind, Graph: &ir.Graph{Name: "M", Funcs: []ir.Func{{Name: "F", Body: &ir.Block{Stmts: []*ir.Stmt{{Kind: ir.StmtExpr, Payload: &ir.ExprStmtPayload{Expr: en}}}}}}}}
-	if _, bag := assembly.DeriveFacts([]*ir.File{f3}, nil, nil, nil, nil); !bag.HasErrors() {
+	if _, bag := assembly.DeriveFacts([]*ir.File{f3}, assembly.SymbolTables{}, nil, nil); !bag.HasErrors() {
 		t.Errorf("enum without allocated ID must diag")
 	}
 }
@@ -295,14 +295,14 @@ func TestDeriveFactsLeafPayloadsQuiet(t *testing.T) {
 		leaf(&ir.OutVarPayload{Name: "y"}),
 	}
 	f := &ir.File{Path: "Assets/M.fcg", Kind: ir.GraphFileKind, Graph: &ir.Graph{Name: "M", Funcs: []ir.Func{{Name: "F", Body: &ir.Block{Stmts: stmts}}}}}
-	_, bag := assembly.DeriveFacts([]*ir.File{f}, nil, nil, nil, nil)
+	_, bag := assembly.DeriveFacts([]*ir.File{f}, assembly.SymbolTables{}, nil, nil)
 	for _, d := range bag.Items() {
 		if strings.Contains(d.Message, "unsupported IR") {
 			t.Fatalf("known leaf payload diagged: %v", d.Message)
 		}
 	}
 	hdr := &ir.File{Path: "Assets/H.fcc", Kind: ir.HeaderFileKind, Headers: []ir.HeaderDecl{{Payload: &ir.EnumHeaderPayload{}}}}
-	_, bag = assembly.DeriveFacts([]*ir.File{hdr}, nil, nil, nil, nil)
+	_, bag = assembly.DeriveFacts([]*ir.File{hdr}, assembly.SymbolTables{}, nil, nil)
 	for _, d := range bag.Items() {
 		if strings.Contains(d.Message, "unsupported IR") {
 			t.Fatalf("known header leaf diagged: %v", d.Message)
@@ -328,7 +328,7 @@ func TestSymbolNumbersWireJoin(t *testing.T) {
 			"Lib.fcc": {"Entity": {Name: "Entity", ID: 10, Props: []toolchain.MirrorProp{{Name: "Title", ID: 5555}}}},
 		},
 	})
-	nums := assembly.SymbolNumbers(reg, alloc.New(dialect.IDFloor, nil))
+	nums := assembly.BuildSymbolTables(reg, alloc.New(dialect.IDFloor, nil)).ByNumber
 	compID := sema.SymbolID{Origin: sema.OriginBuiltin, Module: "Lib.fcc", Kind: sema.KindComponent, Name: "Entity"}
 	if got, ok := nums[10]; !ok || got != compID {
 		t.Errorf("SymbolNumbers[10] = %+v/%v, want Entity component", got, ok)

@@ -1,7 +1,6 @@
 package assembly
 
 import (
-	"craftland/compiler/internal/alloc"
 	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/ir"
@@ -20,77 +19,48 @@ const (
 // BoundProperty identifies one bound component property by
 // owner type ID and property ID (V1 alloc.BoundProperty).
 type BoundProperty struct {
-	Owner uint64
-	ID    uint64
+	Owner dialect.ID
+	ID    dialect.ID
 }
 
 // GraphFacts is the per-file record of what binding/lowering
 // actually used: enum types, events, component views, bound
 // properties, and element-enum values (V1 alloc.Facts shape).
-// IDs are numeric allocator IDs resolved at derivation time
-// (post-freeze); Elements is keyed by element-enum request key
-// ("Type.Member") because the recorder's per-file attribution
-// does not exist in sema — see package doc drift note.
+// Numbers come from IR stamps (D3) and the frozen SymbolTables
+// joins (D5) — derivation never re-resolves through the
+// registry or allocator. Elements is keyed by element-enum
+// request key ("Type.Member") because the recorder's per-file
+// attribution does not exist in sema — see package doc drift
+// note.
 type GraphFacts struct {
-	Enums      map[uint64]bool
-	Events     map[uint64]bool
+	Enums      map[dialect.ID]bool
+	Events     map[dialect.ID]bool
 	Elements   map[string]map[any]bool
-	Components map[uint64]bool
+	Components map[dialect.ID]bool
 	Properties map[BoundProperty]bool
 }
 
 // NewGraphFacts returns an empty facts table.
 func NewGraphFacts() *GraphFacts {
 	return &GraphFacts{
-		Enums:      map[uint64]bool{},
-		Events:     map[uint64]bool{},
+		Enums:      map[dialect.ID]bool{},
+		Events:     map[dialect.ID]bool{},
 		Elements:   map[string]map[any]bool{},
-		Components: map[uint64]bool{},
+		Components: map[dialect.ID]bool{},
 		Properties: map[BoundProperty]bool{},
 	}
 }
 
 type factDeriver struct {
-	reg   *sema.Registry
-	al    *alloc.Allocator
-	facts *GraphFacts
-	span  contract.Span
-	bag   *contract.Bag
+	joined map[sema.SymbolID]dialect.ID
+	wire   map[sema.SymbolID]dialect.ID
+	facts  *GraphFacts
+	span   contract.Span
+	bag    *contract.Bag
 }
 
 func (d *factDeriver) diag(rule contract.RuleID, format string, args ...any) {
 	d.bag.Errorf(rule, contract.PhaseAssembly, d.span, format, args...)
-}
-
-// symbolNum resolves a declaration identity to its frozen
-// allocator ID. A miss is a derivation failure, never a guessed
-// 0 silently taken as a dependency.
-func (d *factDeriver) symbolNum(sym sema.SymbolID) (uint64, bool) {
-	if d.al != nil {
-		if space, ok := sema.SpaceForKind(sym.Kind); ok {
-			if id, ok2 := d.al.IDFor(space, sym.String()); ok2 {
-				return id.Uint64(), true
-			}
-		}
-	}
-	// Stock parts resolve through the joined wire IDs.
-	if d.reg != nil {
-		if id, ok := d.reg.WireID(sym); ok {
-			return id.Uint64(), true
-		}
-	}
-	return 0, false
-}
-
-// propBinding resolves (property ID, declaring-owner ID) for
-// one property reference through the single Registry-owned
-// member lookup (Pattern A parts search lives there now).
-func (d *factDeriver) propBinding(owner sema.SymbolID, member string) (uint64, uint64, bool) {
-	if d.reg == nil {
-		return 0, 0, false
-	}
-	id, ownerID, ok := d.reg.PropBinding(owner, member)
-	return id.Uint64(), ownerID.Uint64(), ok
 }
 
 // DeriveFacts builds per-file GraphFacts from lowered IR:
@@ -107,17 +77,14 @@ func (d *factDeriver) propBinding(owner sema.SymbolID, member string) (uint64, u
 // attempted and every recorded request must resolve fail-closed
 // (sema.ResolveElementEnumValues owns the missing-key report
 // for session; here an unresolvable request is a diag).
-func DeriveFacts(files []*ir.File, reg *sema.Registry, al *alloc.Allocator, elements *sema.ElementEnumRecorder, resolved map[string]sema.ElementEnumValue) (map[string]*GraphFacts, *contract.Bag) {
-	if reg != nil && al != nil && !reg.HasAllocator() {
-		reg.AttachAllocator(al)
-	}
+func DeriveFacts(files []*ir.File, tables SymbolTables, elements *sema.ElementEnumRecorder, resolved map[string]sema.ElementEnumValue) (map[string]*GraphFacts, *contract.Bag) {
 	bag := &contract.Bag{}
 	out := map[string]*GraphFacts{}
 	for _, f := range files {
 		if f == nil {
 			continue
 		}
-		d := &factDeriver{reg: reg, al: al, facts: NewGraphFacts(), bag: bag}
+		d := &factDeriver{joined: tables.Joined, wire: tables.Wire, facts: NewGraphFacts(), bag: bag}
 		d.walkFile(f)
 		out[f.Path] = d.facts
 	}
@@ -367,7 +334,7 @@ func (d *factDeriver) walkExpr(e *ir.Expr) {
 // included, while bare value references do not register).
 func (d *factDeriver) recordTypeComponents(t ir.TypeRef) {
 	if p, ok := t.Payload.(*ir.NamedTypePayload); ok {
-		if wid, ok := d.joinedNum(p.Symbol); ok {
+		if wid, ok := d.joined[p.Symbol]; ok {
 			d.facts.Components[wid] = true
 			if p.Symbol.Kind == sema.KindEnum {
 				d.facts.Enums[wid] = true
@@ -376,9 +343,9 @@ func (d *factDeriver) recordTypeComponents(t ir.TypeRef) {
 		}
 	}
 	if t.IDs.HasDeclared && t.IDs.Declared != 0 {
-		d.facts.Components[t.IDs.Declared.Uint64()] = true
+		d.facts.Components[t.IDs.Declared] = true
 		if p, ok := t.Payload.(*ir.NamedTypePayload); ok && p.Symbol.Kind == sema.KindEnum {
-			d.facts.Enums[t.IDs.Declared.Uint64()] = true
+			d.facts.Enums[t.IDs.Declared] = true
 		}
 	}
 	if gp, ok := t.Payload.(*ir.GenericPayload); ok {
@@ -388,17 +355,6 @@ func (d *factDeriver) recordTypeComponents(t ir.TypeRef) {
 	}
 }
 
-// joinedNum resolves a declaration identity to its joined
-// stock wire ID when one exists, else its allocated ID.
-func (d *factDeriver) joinedNum(sym sema.SymbolID) (uint64, bool) {
-	if d.reg != nil {
-		if id, ok := d.reg.WireID(sym); ok {
-			return id.Uint64(), true
-		}
-	}
-	return d.symbolNum(sym)
-}
-
 // recordRef folds one expression's resolved Ref into facts.
 // Only the three payload families V1 recorded at bind points
 // contribute; everything else (locals, calls, graph fields,
@@ -406,22 +362,26 @@ func (d *factDeriver) joinedNum(sym sema.SymbolID) (uint64, bool) {
 func (d *factDeriver) recordRef(e *ir.Expr) {
 	switch p := e.Ref.Payload.(type) {
 	case *sema.PropertyRefPayload:
-		propNum, ownerNum, ok := d.propBinding(p.Owner, p.Member)
-		if !ok {
+		// D3/D5: prop and owner IDs arrive stamped on the
+		// member payload (lower resolved them through the
+		// single PropBinding owner); derivation never
+		// re-resolves through the registry.
+		mp, ok := e.Payload.(*ir.MemberPayload)
+		if !ok || !mp.HasPropID || !mp.HasPropOwnerID {
 			d.diag(RuleAssemblyMissingID, "property %s.%s has no allocated ID", p.Owner.Name, p.Member)
 			return
 		}
 		// Only allocator-owned props register as partial
 		// (Phase 8 C6 harvests: stock PartialPropItems hold
-		// exclusively IDs above IDFloor; editor/native props
-		// keep stock local IDs — negative or small — and
-		// never register).
-		if int64(propNum) > int64(dialect.IDFloor) {
-			d.facts.Properties[BoundProperty{Owner: ownerNum, ID: propNum}] = true
+		// exclusively allocated IDs; editor/native props keep
+		// stock local IDs — negative or small — and never
+		// register).
+		if mp.PropID.IsAllocated() {
+			d.facts.Properties[BoundProperty{Owner: mp.PropOwnerID, ID: mp.PropID}] = true
 		}
 	case *sema.EventValueRefPayload:
-		if num, ok := d.symbolNum(p.Target); ok {
-			d.facts.Events[num] = true
+		if e.HasEventID {
+			d.facts.Events[e.EventID] = true
 		} else {
 			d.diag(RuleAssemblyMissingID, "event %s has no allocated ID", p.Target.Name)
 		}
@@ -433,15 +393,15 @@ func (d *factDeriver) recordRef(e *ir.Expr) {
 		// manifests, EResCSV (negative snapshot ID) is not
 		// (Phase 8 C6 harvests).
 		if p.Enum.Origin == sema.OriginEditor {
-			wid, ok := d.reg.WireID(p.Enum)
-			if !ok || int64(wid) <= int64(dialect.IDFloor) {
+			wid, ok := d.wire[p.Enum]
+			if !ok || !wid.IsAllocated() {
 				return
 			}
-			d.facts.Enums[wid.Uint64()] = true
-			d.facts.Components[wid.Uint64()] = true
+			d.facts.Enums[wid] = true
+			d.facts.Components[wid] = true
 			return
 		}
-		if num, ok := d.symbolNum(p.Enum); ok {
+		if num, ok := d.joined[p.Enum]; ok {
 			d.facts.Enums[num] = true
 			d.facts.Components[num] = true
 		} else {

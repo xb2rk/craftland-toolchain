@@ -59,7 +59,7 @@ func graphWithPropCaller(param *wire.Msg) *wire.Msg {
 
 func buildTestIndex(t *testing.T, asms []emit.EmittedAssembly) *assembly.Index {
 	t.Helper()
-	idx, bag := assembly.BuildIndex(asms, nil, nil, nil)
+	idx, bag := assembly.BuildIndex(asms, nil, assembly.SymbolTables{})
 	if bag != nil && bag.HasErrors() {
 		t.Fatalf("BuildIndex diags: %v", bag.Items())
 	}
@@ -171,7 +171,7 @@ func TestGraphRowFalsePositives(t *testing.T) {
 // role operands, by contrast, fail closed — see owner test).
 func TestGraphRowBelowFloorAndUnknownRule(t *testing.T) {
 	ed := &toolchain.EditorSnapshot{Components: map[string]dialect.ID{"Builtin": 14}}
-	idx, bag := assembly.BuildIndex(nil, ed, nil, nil)
+	idx, bag := assembly.BuildIndex(nil, ed, assembly.SymbolTables{})
 	if bag.HasErrors() {
 		t.Fatalf("BuildIndex: %v", bag.Items())
 	}
@@ -227,7 +227,7 @@ func TestGraphRowNativeNegativeProperty(t *testing.T) {
 			negID: {OwnerID: 150001, ID: negID, Component: "EdComp", Name: "Level"},
 		},
 	}
-	idx, bag := assembly.BuildIndex(nil, ed, nil, nil)
+	idx, bag := assembly.BuildIndex(nil, ed, assembly.SymbolTables{})
 	if bag.HasErrors() {
 		t.Fatalf("BuildIndex: %v", bag.Items())
 	}
@@ -262,7 +262,7 @@ func TestBuildManifestElementTypedValues(t *testing.T) {
 	// With ManifestInput.EnumIDs the key takes the stock
 	// numeric shape instead of the type name.
 	manifest, bag = assembly.BuildManifest(nil, nil, nil, map[string]*assembly.GraphFacts{"A.fcg": facts}, nil,
-		&assembly.ManifestInput{EnumIDs: map[string]uint64{"ELEM": 4242}})
+		&assembly.ManifestInput{EnumIDs: map[string]dialect.ID{"ELEM": 4242}})
 	if bag.HasErrors() {
 		t.Fatalf("BuildManifest numeric: %v", bag.Items())
 	}
@@ -391,7 +391,7 @@ func TestBuildIndexEditorSeed(t *testing.T) {
 			160001: {OwnerID: 150001, ID: 160001, Component: "EdComp", Name: "Level"},
 		},
 	}
-	idx, bag := assembly.BuildIndex(nil, ed, nil, nil)
+	idx, bag := assembly.BuildIndex(nil, ed, assembly.SymbolTables{})
 	if bag.HasErrors() {
 		t.Fatalf("BuildIndex: %v", bag.Items())
 	}

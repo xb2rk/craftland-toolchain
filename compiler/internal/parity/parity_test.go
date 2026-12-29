@@ -311,11 +311,12 @@ func TestCorpusLowerSmokeDeterministic(t *testing.T) {
 		// manifest, all dumped through the same canonical
 		// printer. Hermetic (editor nil) by design; failures
 		// surface as dumped diags, never panics.
-		factsByFile, factsBag := assembly.DeriveFacts(irFiles, reg, al, res.Elements, nil)
+		tables := assembly.BuildSymbolTables(reg, al)
+		factsByFile, factsBag := assembly.DeriveFacts(irFiles, tables, res.Elements, nil)
 		for _, d := range factsBag.Sorted() {
 			fmt.Fprintf(&sb, "facts %s %v %s\n", d.Rule, d.Span, d.Message)
 		}
-		idx, idxBag := assembly.BuildIndex(asms, nil, reg, al)
+		idx, idxBag := assembly.BuildIndex(asms, nil, tables)
 		for _, d := range idxBag.Sorted() {
 			fmt.Fprintf(&sb, "index %s %v %s\n", d.Rule, d.Span, d.Message)
 		}

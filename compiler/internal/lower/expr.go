@@ -174,8 +174,9 @@ func (l *lowerer) stampMember(mp *ir.MemberPayload, rv sema.Resolved) {
 	}
 	switch pl := rv.Ref.Payload.(type) {
 	case *sema.PropertyRefPayload:
-		if pid, _, ok := l.reg.PropBinding(pl.Owner, pl.Member); ok {
+		if pid, ownerID, ok := l.reg.PropBinding(pl.Owner, pl.Member); ok {
 			mp.PropID, mp.HasPropID = pid, true
+			mp.PropOwnerID, mp.HasPropOwnerID = ownerID, true
 		}
 	case *sema.GraphFieldRefPayload:
 		if pl.Editor {

@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"craftland/compiler/internal/contract"
+	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/emit"
 	"craftland/compiler/internal/ir"
 	"craftland/compiler/internal/toolchain"
@@ -71,16 +72,18 @@ func NewScriptManifest() *ScriptManifest {
 // ManifestInput carries the session-computed manifest edges
 // the builder cannot derive from wire alone (Phase 6 seam,
 // V1 bundle.go imports/modules): library module names for
-// ModuleDepend, and per-graph project imports (source path ->
-// imported source paths) that become ScriptDepend Scripts
-// BlobIDs. Nil means no import edges.
+// ModuleDepend, and per-graph direct project imports (source
+// path -> imported source paths) whose blob IDs union into
+// ScriptDepend Scripts (V1 bundle.go:515, D5). Stock's
+// imports-repeated-x3 spelling is a recorded intentional
+// delta, not mimicked here.
 type ManifestInput struct {
 	ModuleDepend  []string
 	ScriptImports map[string][]string
 	// EnumIDs maps element-enum type name -> numeric enum ID
 	// (stock manifest key shape). Types absent here keep the
 	// by-name key (recorded Phase 5 drift for hermetic calls).
-	EnumIDs map[string]uint64
+	EnumIDs map[string]dialect.ID
 	// ElementEnumValueIDs, when non-nil, is used verbatim as
 	// the manifest element-enum table (session precomputes it
 	// in recorder encounter order, Phase 8 C7); nil keeps the
@@ -118,13 +121,13 @@ func BuildManifest(files []*ir.File, graphs []emit.EmittedGraph, rows map[string
 		m.GraphID2Path[id] = DisplayPath(g.Path)
 		row := rows[g.Path]
 		if in != nil && len(in.ScriptImports[g.Path]) > 0 {
-			// Stock Scripts are the file's project imports in
-			// source order repeated three times (Phase 8 C6
-			// controlled probe + whole-project harvests:
-			// every row is the import cycle x3, including
-			// unused imports). Declaring-file paths from
-			// graphRow are a subset of imports for project
-			// decls, so the import list replaces them.
+			// V1 bundle.go:515: direct import blob IDs union
+			// into the row's dependency-path Scripts (from
+			// GraphRow), then sorted + compacted. Stock instead
+			// repeats the import list x3 verbatim (Phase 8 C6
+			// probe) — a recorded intentional delta (matrix
+			// manifest-scripts-order); validate.link requires
+			// graph-link targets present, which the union gives.
 			ids := make([]string, 0, len(in.ScriptImports[g.Path]))
 			okAll := true
 			for _, imp := range in.ScriptImports[g.Path] {
@@ -136,11 +139,10 @@ func BuildManifest(files []*ir.File, graphs []emit.EmittedGraph, rows map[string
 				}
 				ids = append(ids, impID)
 			}
-			if okAll && len(ids) > 0 {
-				row.Scripts = nil
-				for i := 0; i < 3; i++ {
-					row.Scripts = append(row.Scripts, ids...)
-				}
+			if okAll {
+				row.Scripts = append(row.Scripts, ids...)
+				sort.Strings(row.Scripts)
+				row.Scripts = dedupeStrings(row.Scripts)
 			}
 		}
 		if rowNonEmpty(row) {
@@ -201,7 +203,7 @@ func BuildManifest(files []*ir.File, graphs []emit.EmittedGraph, rows map[string
 		key := t
 		if in != nil && in.EnumIDs != nil {
 			if id, ok := in.EnumIDs[t]; ok {
-				key = strconv.FormatUint(id, 10)
+				key = strconv.FormatInt(int64(id), 10)
 			}
 		}
 		m.ElementEnumValueIDs[key] = data

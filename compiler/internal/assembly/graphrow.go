@@ -21,16 +21,15 @@ import (
 func (d *Index) GraphRow(g *wire.Msg, facts *GraphFacts, roles map[uint64]OperandRole) (DependencyRow, *contract.Bag) {
 	bag := &contract.Bag{}
 	row := DependencyRow{}
-	floor := uint64(dialect.IDFloor)
-	comps := map[uint64]bool{}
-	enums := map[uint64]bool{}
-	events := map[uint64]bool{}
-	props := map[uint64]map[uint64]bool{}
+	comps := map[dialect.ID]bool{}
+	enums := map[dialect.ID]bool{}
+	events := map[dialect.ID]bool{}
+	props := map[dialect.ID]map[dialect.ID]bool{}
 
-	addProperty := func(id, owner uint64) {
+	addProperty := func(id, owner dialect.ID) {
 		// Native stable properties have a signed mirror
 		// identity; they bind but stay out of PartialPropItems.
-		if int64(id) < 0 && owner == 0 && d.propertyNames[id] != "" {
+		if id < 0 && owner == 0 && d.propertyNames[id] != "" {
 			return
 		}
 		p, ok := d.props[id]
@@ -39,11 +38,11 @@ func (d *Index) GraphRow(g *wire.Msg, facts *GraphFacts, roles map[uint64]Operan
 				"property operand %d does not bind to owner %d", id, owner)
 			return
 		}
-		if p.owner >= floor {
+		if p.owner.IsAllocated() {
 			comps[p.owner] = true
 		}
 		if props[p.owner] == nil {
-			props[p.owner] = map[uint64]bool{}
+			props[p.owner] = map[dialect.ID]bool{}
 		}
 		props[p.owner][id] = true
 	}
@@ -64,12 +63,12 @@ func (d *Index) GraphRow(g *wire.Msg, facts *GraphFacts, roles map[uint64]Operan
 			addProperty(p.ID, p.Owner)
 		}
 		for id := range facts.Enums {
-			if id >= floor {
+			if id.IsAllocated() {
 				enums[id] = true
 			}
 		}
 		for id := range facts.Components {
-			if id >= floor {
+			if id.IsAllocated() {
 				_, isComp := d.compPaths[id]
 				_, isEnum := d.enumPaths[id]
 				if isComp || isEnum {
@@ -85,7 +84,8 @@ func (d *Index) GraphRow(g *wire.Msg, facts *GraphFacts, roles map[uint64]Operan
 			return
 		}
 		if m.Kind == wire.MsgRule {
-			if id, ok := m.GetVar(wire.Rule_EventType); ok {
+			if idU, ok := m.GetVar(wire.Rule_EventType); ok {
+				id := dialect.IDFromUint64(idU)
 				if _, known := d.eventPaths[id]; known {
 					events[id] = true
 				}
@@ -125,9 +125,10 @@ func (d *Index) GraphRow(g *wire.Msg, facts *GraphFacts, roles map[uint64]Operan
 				default:
 					continue
 				}
-				for _, id := range numbers {
+				for _, idU := range numbers {
+					id := dialect.IDFromUint64(idU)
 					if isID && space == wire.IDSpaceType {
-						if _, known := d.compPaths[id]; known && id >= floor {
+						if _, known := d.compPaths[id]; known && id.IsAllocated() {
 							comps[id] = true
 						}
 					}
@@ -139,7 +140,7 @@ func (d *Index) GraphRow(g *wire.Msg, facts *GraphFacts, roles map[uint64]Operan
 						addProperty(id, 0)
 					case SpaceEvent:
 						if _, ok := d.eventPaths[id]; !ok {
-							bag.Errorf(RuleAssemblyInvalid, contract.PhaseAssembly, contract.Span{}, "event operand %d has no declaration", id)
+							bag.Errorf(RuleAssemblyInvalid, contract.PhaseAssembly, contract.Span{}, "event operand %d has no declaration", idU)
 						} else {
 							events[id] = true
 						}
@@ -150,25 +151,25 @@ func (d *Index) GraphRow(g *wire.Msg, facts *GraphFacts, roles map[uint64]Operan
 	}
 	visit(g, OperandRole{})
 
-	row.ComponentItems = sortedIDs(comps)
-	row.EnumItems = sortedIDs(enums)
-	row.EventItems = sortedIDs(events)
+	row.ComponentItems = sortedIDValues(comps)
+	row.EnumItems = sortedIDValues(enums)
+	row.EventItems = sortedIDValues(events)
 	for owner, ps := range props {
 		if row.PartialPropItems == nil {
 			row.PartialPropItems = map[string][]uint64{}
 		}
-		row.PartialPropItems[strconv.FormatUint(owner, 10)] = sortedIDs(ps)
+		row.PartialPropItems[strconv.FormatInt(int64(owner), 10)] = sortedIDValues(ps)
 	}
 	for _, group := range []struct {
 		ids   []uint64
-		paths map[uint64]string
+		paths map[dialect.ID]string
 	}{
 		{row.ComponentItems, d.compPaths},
 		{row.EnumItems, d.enumPaths},
 		{row.EventItems, d.eventPaths},
 	} {
 		for _, id := range group.ids {
-			if path := group.paths[id]; path != "" {
+			if path := group.paths[dialect.IDFromUint64(id)]; path != "" {
 				gid, err := GraphID(d.editor, path)
 				if err != nil {
 					bag.Errorf(RuleAssemblyInvalid, contract.PhaseAssembly, contract.Span{Path: path}, "dependency script ID: %v", err)

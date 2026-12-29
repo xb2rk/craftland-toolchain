@@ -6,6 +6,7 @@ import (
 
 	"craftland/compiler/internal/alloc"
 	"craftland/compiler/internal/contract"
+	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/emit"
 	"craftland/compiler/internal/sema"
 	"craftland/compiler/internal/toolchain"
@@ -13,7 +14,7 @@ import (
 )
 
 type propertyEdge struct {
-	owner           uint64
+	owner           dialect.ID
 	name, ownerName string
 }
 
@@ -22,26 +23,61 @@ type propertyEdge struct {
 // immutable after construction; GraphRow merges per-graph
 // facts into it.
 type Index struct {
-	props                            map[uint64]propertyEdge
-	compPaths, enumPaths, eventPaths map[uint64]string
-	propertyNames                    map[uint64]string
+	props                            map[dialect.ID]propertyEdge
+	compPaths, enumPaths, eventPaths map[dialect.ID]string
+	propertyNames                    map[dialect.ID]string
 	editor                           *toolchain.EditorSnapshot
 }
 
-// SymbolNumbers resolves every space-allocated declaration in
-// reg to its frozen numeric ID, inverted (numeric ID ->
-// declaration identity). Field members join through SpaceProp
-// (SpaceForKind covers top-level kinds only). Both inputs nil
-// yields an empty table. This is the single numeric<->identity
-// join for the assembly stage: BuildIndex (tuple detection,
-// property edges) and BindingNames build on it; session must
-// not rebuild it by hand.
-func SymbolNumbers(reg *sema.Registry, al *alloc.Allocator) map[uint64]sema.SymbolID {
-	out := map[uint64]sema.SymbolID{}
+// SymbolTables are the frozen numeric<->identity joins for the
+// assembly stage, built once per compile by session from the
+// frozen allocator + registry (D5: the single join construction;
+// facts, index, manifest and validate all read these tables
+// instead of re-resolving through reg/al per call site).
+type SymbolTables struct {
+	// ByNumber maps numeric ID -> declaration identity,
+	// allocated ID preferred (the manifest/validate join space).
+	ByNumber map[dialect.ID]sema.SymbolID
+	// Joined maps declaration identity -> preferred number:
+	// joined wire ID when one exists (builtin/editor parts keep
+	// stock identity), else the allocated ID. This is the
+	// preference facts recording has always used.
+	Joined map[sema.SymbolID]dialect.ID
+	// Wire maps declaration identity -> joined stock wire ID
+	// only (no allocation fallback).
+	Wire map[sema.SymbolID]dialect.ID
+	// CompByNameOrigin maps (origin, component name) to the
+	// first component symbol in source order (canonical part
+	// lookup for split components).
+	CompByNameOrigin map[compOriginKey]sema.SymbolID
+}
+
+type compOriginKey struct {
+	origin sema.Origin
+	name   string
+}
+
+// BuildSymbolTables resolves every declaration in reg to its
+// frozen numeric IDs in one pass. Field members join through
+// SpaceProp (SpaceForKind covers top-level kinds only). A nil
+// registry yields empty (non-nil) tables.
+func BuildSymbolTables(reg *sema.Registry, al *alloc.Allocator) SymbolTables {
+	t := SymbolTables{
+		ByNumber:         map[dialect.ID]sema.SymbolID{},
+		Joined:           map[sema.SymbolID]dialect.ID{},
+		Wire:             map[sema.SymbolID]dialect.ID{},
+		CompByNameOrigin: map[compOriginKey]sema.SymbolID{},
+	}
 	if reg == nil {
-		return out
+		return t
 	}
 	for _, sym := range reg.Symbols() {
+		if sym.ID.Kind == sema.KindComponent {
+			k := compOriginKey{origin: sym.ID.Origin, name: sym.ID.Name}
+			if _, dup := t.CompByNameOrigin[k]; !dup {
+				t.CompByNameOrigin[k] = sym.ID
+			}
+		}
 		space, ok := sema.SpaceForKind(sym.ID.Kind)
 		if !ok {
 			if sym.ID.Kind != sema.KindField {
@@ -49,29 +85,37 @@ func SymbolNumbers(reg *sema.Registry, al *alloc.Allocator) map[uint64]sema.Symb
 			}
 			space = alloc.SpaceProp
 		}
+		var allocID dialect.ID
+		hasAlloc := false
 		if al != nil {
-			if id, ok2 := al.IDFor(space, sym.ID.String()); ok2 {
-				out[id.Uint64()] = sym.ID
-				continue
-			}
+			allocID, hasAlloc = al.IDFor(space, sym.ID.String())
 		}
-		// Stock parts carry joined wire IDs, never allocations.
-		if id, ok2 := reg.WireID(sym.ID); ok2 {
-			out[id.Uint64()] = sym.ID
+		wireID, hasWire := reg.WireID(sym.ID)
+		if hasWire {
+			t.Wire[sym.ID] = wireID
+			t.Joined[sym.ID] = wireID
+		} else if hasAlloc {
+			t.Joined[sym.ID] = allocID
+		}
+		if hasAlloc {
+			t.ByNumber[allocID] = sym.ID
+		} else if hasWire {
+			// Stock parts carry joined wire IDs, never allocations.
+			t.ByNumber[wireID] = sym.ID
 		}
 	}
-	return out
+	return t
 }
 
 // BindingNames returns the id -> declaration-name table the
 // generics binder resolves type arguments against (V1's
-// TypeSpace text join): every space-allocated (non-field)
-// symbol by bare name, over caller-supplied pin names. The
-// caller owns pin/erased entries; BindAssemblyGenerics fills
-// erased families itself.
-func BindingNames(reg *sema.Registry, al *alloc.Allocator) map[uint64]string {
-	out := map[uint64]string{}
-	for id, sym := range SymbolNumbers(reg, al) {
+// TypeSpace text join): every allocated (non-field) symbol by
+// bare name, over caller-supplied pin names. The caller owns
+// pin/erased entries; BindAssemblyGenerics fills erased
+// families itself.
+func BindingNames(nums map[dialect.ID]sema.SymbolID) map[dialect.ID]string {
+	out := map[dialect.ID]string{}
+	for id, sym := range nums {
 		if sym.Kind == sema.KindField {
 			continue
 		}
@@ -89,22 +133,23 @@ func BindingNames(reg *sema.Registry, al *alloc.Allocator) map[uint64]string {
 // space. Conflicting property bindings (same prop ID, different
 // owner or member name) fail closed.
 //
-// reg/al supply typed name joins (member symbol for a prop ID,
-// tuple detection for an owner ID); both may be nil for
-// hermetic hand-built assemblies, in which case edges carry no
-// names and conflict checks reduce to owner comparison.
-func BuildIndex(asms []emit.EmittedAssembly, ed *toolchain.EditorSnapshot, reg *sema.Registry, al *alloc.Allocator) (*Index, *contract.Bag) {
+// tables supplies the typed name joins (member symbol for a
+// prop ID, tuple detection for an owner ID) from the frozen
+// SymbolTables session built once; a zero SymbolTables serves
+// hermetic hand-built assemblies (edges carry no names and
+// conflict checks reduce to owner comparison).
+func BuildIndex(asms []emit.EmittedAssembly, ed *toolchain.EditorSnapshot, tables SymbolTables) (*Index, *contract.Bag) {
 	bag := &contract.Bag{}
 	d := &Index{
-		props:         map[uint64]propertyEdge{},
-		compPaths:     map[uint64]string{},
-		enumPaths:     map[uint64]string{},
-		eventPaths:    map[uint64]string{},
-		propertyNames: map[uint64]string{},
+		props:         map[dialect.ID]propertyEdge{},
+		compPaths:     map[dialect.ID]string{},
+		enumPaths:     map[dialect.ID]string{},
+		eventPaths:    map[dialect.ID]string{},
+		propertyNames: map[dialect.ID]string{},
 		editor:        ed,
 	}
 	// Typed joins: numeric ID -> declaration identity.
-	numToSym := SymbolNumbers(reg, al)
+	numToSym := tables.ByNumber
 	for id, sym := range numToSym {
 		if sym.Kind == sema.KindField {
 			d.propertyNames[id] = sym.String()
@@ -115,52 +160,42 @@ func BuildIndex(asms []emit.EmittedAssembly, ed *toolchain.EditorSnapshot, reg *
 	// no assembly claims them (builtin assemblies come from
 	// the mirror), but facts and wire operands reference
 	// them by (owner, signed ID) and must bind.
-	if reg != nil {
-		for id, sym := range numToSym {
-			if sym.Kind != sema.KindField || int64(id) >= 0 {
-				continue
-			}
-			// The declaring part may be a split continuation:
-			// the canonical component symbol (first part in the
-			// origin) carries the joined ID, not the member's
-			// own module.
-			var ownerSym sema.SymbolID
-			for _, e := range reg.Entries(sema.KindComponent, sym.Owner) {
-				if e.Module.Origin == sym.Origin {
-					ownerSym = e.Symbol.ID
-					break
-				}
-			}
-			ownerID, ok := reg.WireID(ownerSym)
-			if !ok && ownerSym != (sema.SymbolID{}) {
-				if space, okSpace := sema.SpaceForKind(sema.KindComponent); okSpace && al != nil {
-					ownerID, ok = al.IDFor(space, ownerSym.String())
-				}
-			}
-			if !ok {
-				continue
-			}
-			d.props[id] = propertyEdge{owner: ownerID.Uint64(), name: sym.Name, ownerName: sym.Owner}
+	for sym, id := range tables.Joined {
+		if sym.Kind != sema.KindField || id >= 0 {
+			continue
 		}
+		// The declaring part may be a split continuation:
+		// the canonical component symbol (first part in the
+		// origin) carries the joined ID, not the member's
+		// own module.
+		ownerSym, ok := tables.CompByNameOrigin[compOriginKey{origin: sym.Origin, name: sym.Owner}]
+		if !ok {
+			continue
+		}
+		ownerID, ok := tables.Joined[ownerSym]
+		if !ok {
+			continue
+		}
+		d.props[id] = propertyEdge{owner: ownerID, name: sym.Name, ownerName: sym.Owner}
 	}
 	if ed != nil {
 		for _, id := range ed.Components {
-			d.compPaths[id.Uint64()] = ""
+			d.compPaths[id] = ""
 		}
 		for _, ev := range ed.Events {
 			if ev.ID != 0 {
-				d.eventPaths[ev.ID.Uint64()] = ""
+				d.eventPaths[ev.ID] = ""
 			}
 		}
 		for id, p := range ed.Props {
-			d.props[id.Uint64()] = propertyEdge{owner: p.OwnerID.Uint64(), name: p.Name, ownerName: p.Component}
-			d.compPaths[p.OwnerID.Uint64()] = ""
+			d.props[id] = propertyEdge{owner: p.OwnerID, name: p.Name, ownerName: p.Component}
+			d.compPaths[p.OwnerID] = ""
 			if p.Component != "" {
-				d.propertyNames[id.Uint64()] = p.Component + "." + p.Name
+				d.propertyNames[id] = p.Component + "." + p.Name
 			}
 		}
 		for id := range ed.EnumTypes {
-			d.enumPaths[id.Uint64()] = ""
+			d.enumPaths[id] = ""
 		}
 	}
 	for _, a := range asms {
@@ -169,12 +204,14 @@ func BuildIndex(asms []emit.EmittedAssembly, ed *toolchain.EditorSnapshot, reg *
 		}
 		tree := a.Msg.GetMessage(wire.Assembly_CustomTypeMap)
 		for _, c := range tree.GetMessages(wire.TypeTree_Components) {
-			owner, _ := c.GetVar(wire.TypeComp_ID)
+			ownerU, _ := c.GetVar(wire.TypeComp_ID)
+			owner := dialect.IDFromUint64(ownerU)
 			if sym, ok := numToSym[owner]; ok && sym.Kind == sema.KindTuple {
 				continue
 			}
 			d.compPaths[owner] = a.Path
-			for _, pid := range c.GetPacked(wire.TypeComp_Props) {
+			for _, pidU := range c.GetPacked(wire.TypeComp_Props) {
+				pid := dialect.IDFromUint64(pidU)
 				edge := propertyEdge{owner: owner}
 				if msym, ok := numToSym[pid]; ok {
 					edge.name = msym.Name
@@ -196,30 +233,38 @@ func BuildIndex(asms []emit.EmittedAssembly, ed *toolchain.EditorSnapshot, reg *
 			}
 		}
 		for _, v := range a.Msg.GetMessages(wire.Assembly_CustomEnumData) {
-			id, _ := v.GetVar(wire.EnumType_TypeID)
-			if id != 0 {
-				d.enumPaths[id] = a.Path
+			idU, _ := v.GetVar(wire.EnumType_TypeID)
+			if idU != 0 {
+				d.enumPaths[dialect.IDFromUint64(idU)] = a.Path
 			}
 		}
 		for _, v := range a.Msg.GetMessages(wire.Assembly_CustomEventData) {
-			id, _ := v.GetVar(wire.CustomEvent_ID)
-			if id != 0 {
-				d.eventPaths[id] = a.Path
+			idU, _ := v.GetVar(wire.CustomEvent_ID)
+			if idU != 0 {
+				d.eventPaths[dialect.IDFromUint64(idU)] = a.Path
 			}
 		}
 	}
 	return d, bag
 }
 
-func sortedIDs(set map[uint64]bool) []uint64 {
+// sortedIDValues returns the set's IDs in manifest order:
+// sorted by wire varint value (the historical uint64 ordering
+// manifest bytes have always used), converted to the manifest
+// JSON number shape.
+func sortedIDValues(set map[dialect.ID]bool) []uint64 {
 	if len(set) == 0 {
 		return nil
 	}
-	out := make([]uint64, 0, len(set))
+	ids := make([]dialect.ID, 0, len(set))
 	for id := range set {
-		out = append(out, id)
+		ids = append(ids, id)
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i] < out[j] })
+	sort.Slice(ids, func(i, j int) bool { return ids[i].Uint64() < ids[j].Uint64() })
+	out := make([]uint64, len(ids))
+	for i, id := range ids {
+		out[i] = id.Uint64()
+	}
 	return out
 }
 
@@ -241,13 +286,14 @@ func (d *Index) ValidateRows(m ScriptManifest) *contract.Bag {
 		}
 		sort.Strings(keys)
 		for _, ownerKey := range keys {
-			ownerID, err := strconv.ParseUint(ownerKey, 10, 64)
-			if err != nil || strconv.FormatUint(ownerID, 10) != ownerKey {
+			ownerNum, err := strconv.ParseInt(ownerKey, 10, 64)
+			ownerID := dialect.ID(ownerNum)
+			if err != nil || strconv.FormatInt(ownerNum, 10) != ownerKey {
 				bag.Errorf(RuleAssemblyInvalid, contract.PhaseAssembly, contract.Span{}, "%s: invalid property owner key %q", graph, ownerKey)
 				continue
 			}
 			for _, pid := range row.PartialPropItems[ownerKey] {
-				edge, ok := d.props[pid]
+				edge, ok := d.props[dialect.IDFromUint64(pid)]
 				if !ok || edge.owner != ownerID {
 					bag.Errorf(RuleAssemblyInvalid, contract.PhaseAssembly, contract.Span{}, "%s: PropID %d does not belong to %d", graph, pid, ownerID)
 				}

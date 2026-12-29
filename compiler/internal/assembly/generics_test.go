@@ -29,7 +29,7 @@ func genericDecl(id, family, t0, t1 uint64, hasT1 bool) emit.EmittedAssembly {
 	return emit.EmittedAssembly{Path: "Assets/Types.fcc", Msg: asm}
 }
 
-func bindGenerics(t *testing.T, text map[uint64]string, asms ...emit.EmittedAssembly) (map[uint64]string, bool) {
+func bindGenerics(t *testing.T, text map[dialect.ID]string, asms ...emit.EmittedAssembly) (map[dialect.ID]string, bool) {
 	t.Helper()
 	out, bag := assembly.BindAssemblyGenerics(asms, text)
 	return out, bag != nil && bag.HasErrors()
@@ -39,7 +39,7 @@ func bindGenerics(t *testing.T, text map[uint64]string, asms ...emit.EmittedAsse
 // behavior translated to the pure API: a List<int> declaration
 // binds to its canonical name; erased families bind always.
 func TestBindAssemblyGenericsBinds(t *testing.T) {
-	text := map[uint64]string{3: "int", 7: "float"}
+	text := map[dialect.ID]string{3: "int", 7: "float"}
 	out, failed := bindGenerics(t, text,
 		genericDecl(500001, dialect.AssemblyFamilyList, 3, 0, false),
 		genericDecl(500002, dialect.AssemblyFamilyMap, 3, 7, true),
@@ -58,11 +58,11 @@ func TestBindAssemblyGenericsBinds(t *testing.T) {
 	if out[500003] != "List<List<int>>" {
 		t.Errorf("500003 = %q, want List<List<int>>", out[500003])
 	}
-	if out[dialect.AssemblyFamilyList] != "List<object>" {
-		t.Errorf("erased List = %q, want List<object>", out[dialect.AssemblyFamilyList])
+	if out[dialect.ID(dialect.AssemblyFamilyList)] != "List<object>" {
+		t.Errorf("erased List = %q, want List<object>", out[dialect.ID(dialect.AssemblyFamilyList)])
 	}
-	if out[dialect.AssemblyFamilyMap] != "Map<object,object>" {
-		t.Errorf("erased Map = %q, want Map<object,object>", out[dialect.AssemblyFamilyMap])
+	if out[dialect.ID(dialect.AssemblyFamilyMap)] != "Map<object,object>" {
+		t.Errorf("erased Map = %q, want Map<object,object>", out[dialect.ID(dialect.AssemblyFamilyMap)])
 	}
 }
 
@@ -72,7 +72,7 @@ func TestBindAssemblyGenericsBinds(t *testing.T) {
 // declaration, and a bare erased-family row (family tag only,
 // no argument fields) is the valid stock shape.
 func TestBindAssemblyGenericsAcceptsDuplicatesAndBareErased(t *testing.T) {
-	text := map[uint64]string{3: "int"}
+	text := map[dialect.ID]string{3: "int"}
 	out, failed := bindGenerics(t, text,
 		genericDecl(500001, dialect.AssemblyFamilyList, 3, 0, false),
 		genericDecl(500001, dialect.AssemblyFamilyList, 3, 0, false),
@@ -92,7 +92,7 @@ func TestBindAssemblyGenericsAcceptsDuplicatesAndBareErased(t *testing.T) {
 // erased declarations, List with a second arg, unknown family,
 // and undeclared generic arguments.
 func TestBindAssemblyGenericsRejects(t *testing.T) {
-	text := func() map[uint64]string { return map[uint64]string{3: "int"} }
+	text := func() map[dialect.ID]string { return map[dialect.ID]string{3: "int"} }
 	cases := map[string][]emit.EmittedAssembly{
 		"conflicting declaration": {
 			genericDecl(500001, dialect.AssemblyFamilyList, 3, 0, false),

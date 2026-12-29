@@ -158,9 +158,13 @@ func Compile(req Request) Result {
 		return abort(bag, "emit")
 	}
 
-	text := assembly.BindingNames(reg, al)
+	// Frozen join tables built once (D5): generics binding,
+	// facts derivation, the dependency index, manifest input
+	// and validate all read these instead of re-resolving.
+	tables := assembly.BuildSymbolTables(reg, al)
+	text := assembly.BindingNames(tables.ByNumber)
 	for _, pin := range dialect.Pins() {
-		text[pin.ID] = pin.Name
+		text[dialect.ID(pin.ID)] = pin.Name
 	}
 	if _, gb := assembly.BindAssemblyGenerics(asms, text); gb.HasErrors() {
 		mergeBag(bag, gb)
@@ -174,9 +178,9 @@ func Compile(req Request) Result {
 	for k, v := range dialect.ImplicitEnumValues() {
 		resolved[k] = sema.ElementEnumValue{Name: v.Name, Integer: v.Integer, Str: v.Str, IsString: v.IsString}
 	}
-	factsByFile, factsBag := assembly.DeriveFacts(irFiles, reg, al, res.Elements, resolved)
+	factsByFile, factsBag := assembly.DeriveFacts(irFiles, tables, res.Elements, resolved)
 	mergeBag(bag, factsBag)
-	idx, idxBag := assembly.BuildIndex(asms, ed, reg, al)
+	idx, idxBag := assembly.BuildIndex(asms, ed, tables)
 	mergeBag(bag, idxBag)
 	if bag.HasErrors() {
 		return abort(bag, "facts")
@@ -191,7 +195,7 @@ func Compile(req Request) Result {
 		return abort(bag, "graphrow")
 	}
 
-	manifest, manBag := assembly.BuildManifest(irFiles, graphRes.Graphs, rows, factsByFile, ed, manifestInput(reg, al, res.Elements, resolved))
+	manifest, manBag := assembly.BuildManifest(irFiles, graphRes.Graphs, rows, factsByFile, ed, manifestInput(reg, tables, res.Elements, resolved))
 	mergeBag(bag, manBag)
 	if bag.HasErrors() {
 		return abort(bag, "manifest")
@@ -210,9 +214,9 @@ func Compile(req Request) Result {
 	}
 
 	allocatedEnums := map[dialect.ID]string{}
-	for id, sym := range assembly.SymbolNumbers(reg, al) {
+	for id, sym := range tables.ByNumber {
 		if sym.Origin == sema.OriginEditor && sym.Kind == sema.KindEnum {
-			allocatedEnums[dialect.IDFromUint64(id)] = sym.Name
+			allocatedEnums[id] = sym.Name
 		}
 	}
 	derivedIDs := map[dialect.ID]string{}
@@ -236,19 +240,19 @@ func Compile(req Request) Result {
 }
 
 // manifestInput derives the session-owned manifest edges
-// from the registry: project import edges per graph source
-// path, and builtin/editor module base names (extension
-// stripped) for ModuleDepend. No stems are scanned in wire;
-// every edge comes from a resolved import.
-func manifestInput(reg *sema.Registry, al *alloc.Allocator, elements *sema.ElementEnumRecorder, resolved map[string]sema.ElementEnumValue) *assembly.ManifestInput {
-	in := &assembly.ManifestInput{ScriptImports: map[string][]string{}, EnumIDs: map[string]uint64{}}
+// from the registry and the frozen symbol tables: builtin/
+// editor module base names (extension stripped) for
+// ModuleDepend, and element-enum numeric keys. No stems are
+// scanned in wire; every edge comes from a resolved import.
+func manifestInput(reg *sema.Registry, tables assembly.SymbolTables, elements *sema.ElementEnumRecorder, resolved map[string]sema.ElementEnumValue) *assembly.ManifestInput {
+	in := &assembly.ManifestInput{ScriptImports: map[string][]string{}, EnumIDs: map[string]dialect.ID{}}
 	// Element-enum numeric keys (stock manifest shape): join
 	// frozen enum IDs by type name through the single
-	// SymbolNumbers table. Name collisions across modules
+	// SymbolTables join. Name collisions across modules
 	// keep the lowest ID (facts merge program-wide by name
 	// already, so the join key space matches).
-	nums := assembly.SymbolNumbers(reg, al)
-	ids := make([]uint64, 0, len(nums))
+	nums := tables.ByNumber
+	ids := make([]dialect.ID, 0, len(nums))
 	for id := range nums {
 		ids = append(ids, id)
 	}
@@ -278,7 +282,7 @@ func manifestInput(reg *sema.Registry, al *alloc.Allocator, elements *sema.Eleme
 			}
 			key := req.Type
 			if id, ok := in.EnumIDs[key]; ok {
-				key = strconv.FormatUint(id, 10)
+				key = strconv.FormatInt(int64(id), 10)
 			}
 			var val any
 			if v.IsString {
@@ -332,7 +336,9 @@ func manifestInput(reg *sema.Registry, al *alloc.Allocator, elements *sema.Eleme
 		in.ModuleDepend = append(in.ModuleDepend, name)
 	}
 	sort.Strings(in.ModuleDepend)
-	// ScriptImports keep ImportsOf source order: stock emits
-	// them verbatim (Phase 8 C6 probe), never sorted.
+	// ScriptImports keep ImportsOf source order; BuildManifest
+	// unions their blob IDs into row Scripts and sorts+compacts
+	// (V1 bundle.go:515, D5). Stock repeats them x3 instead -
+	// intentional delta (matrix manifest-scripts-order).
 	return in
 }

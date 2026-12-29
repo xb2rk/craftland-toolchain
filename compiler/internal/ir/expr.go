@@ -186,6 +186,8 @@ type MemberPayload struct {
 	// Has* bits because 0 is a valid pin, never an absent stamp.
 	PropID            dialect.ID // property refs: bound property ID
 	HasPropID         bool
+	PropOwnerID       dialect.ID // property refs: declaring owner component ID (D5 facts)
+	HasPropOwnerID    bool
 	ReceiverReturnID  dialect.ID // alias-head graph receivers: global-entity return ID
 	HasReceiverReturn bool
 	EditorGraphID     string // editor graph fields: stock registration IDs

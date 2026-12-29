@@ -204,19 +204,20 @@ func TestBundleEndToEndCase3(t *testing.T) {
 	// frozen allocator + registry type names + dialect pins,
 	// the session-built base table V1 took from BuiltinSymbol).
 	// Erased families are filled by the binder itself.
-	text := assembly.BindingNames(p.reg, p.al)
+	tables := assembly.BuildSymbolTables(p.reg, p.al)
+	text := assembly.BindingNames(tables.ByNumber)
 	for _, pin := range dialect.Pins() {
-		text[pin.ID] = pin.Name
+		text[dialect.ID(pin.ID)] = pin.Name
 	}
 	if _, bag := assembly.BindAssemblyGenerics(asms, text); bag.HasErrors() {
 		t.Fatalf("BindAssemblyGenerics: %v", bag.Items())
 	}
 
-	factsByFile, bag := assembly.DeriveFacts(p.files, p.reg, p.al, p.res.Elements, nil)
+	factsByFile, bag := assembly.DeriveFacts(p.files, tables, p.res.Elements, nil)
 	if bag.HasErrors() {
 		t.Fatalf("DeriveFacts: %v", bag.Items())
 	}
-	idx, bag := assembly.BuildIndex(asms, ed, p.reg, p.al)
+	idx, bag := assembly.BuildIndex(asms, ed, tables)
 	if bag.HasErrors() {
 		t.Fatalf("BuildIndex: %v", bag.Items())
 	}

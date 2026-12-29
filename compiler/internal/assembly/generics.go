@@ -31,9 +31,9 @@ import (
 // returns the completed id->name table for the caller to merge,
 // and checks family+parts -> ID consistency internally.
 // Drift recorded in FEATURE-MATRIX bundle-write.
-func BindAssemblyGenerics(asms []emit.EmittedAssembly, text map[uint64]string) (map[uint64]string, *contract.Bag) {
+func BindAssemblyGenerics(asms []emit.EmittedAssembly, text map[dialect.ID]string) (map[dialect.ID]string, *contract.Bag) {
 	bag := &contract.Bag{}
-	out := map[uint64]string{}
+	out := map[dialect.ID]string{}
 	for id, name := range text {
 		out[id] = name
 	}
@@ -41,7 +41,7 @@ func BindAssemblyGenerics(asms []emit.EmittedAssembly, text map[uint64]string) (
 		bag.Errorf(RuleAssemblyInvalid, contract.PhaseAssembly, contract.Span{}, format, args...)
 	}
 
-	generics := map[uint64]*wire.Msg{}
+	generics := map[dialect.ID]*wire.Msg{}
 	for _, a := range asms {
 		if a.Msg == nil {
 			continue
@@ -49,7 +49,8 @@ func BindAssemblyGenerics(asms []emit.EmittedAssembly, text map[uint64]string) (
 		tree := a.Msg.GetMessage(wire.Assembly_CustomTypeMap)
 		for _, t := range tree.GetMessages(wire.TypeTree_TypeMap) {
 			declare, _ := t.GetVar(wire.UgcType_Declare)
-			id, _ := t.GetVar(wire.UgcType_ID)
+			idU, _ := t.GetVar(wire.UgcType_ID)
+			id := dialect.IDFromUint64(idU)
 			if declare != dialect.AssemblyGenericDeclare {
 				continue
 			}
@@ -64,16 +65,16 @@ func BindAssemblyGenerics(asms []emit.EmittedAssembly, text map[uint64]string) (
 
 	// Erased generic carriers: assembly-level family declarations
 	// whose arguments are all "object" (fixed contract IDs).
-	erased := map[uint64]struct {
+	erased := map[dialect.ID]struct {
 		name  string
 		parts []string
 	}{
-		dialect.AssemblyFamilyList: {"List", []string{"object"}},
-		dialect.AssemblyFamilyMap:  {"Map", []string{"object", "object"}},
+		dialect.ID(dialect.AssemblyFamilyList): {"List", []string{"object"}},
+		dialect.ID(dialect.AssemblyFamilyMap):  {"Map", []string{"object", "object"}},
 	}
 	// family+parts name -> ID, the pure BindKey consistency check.
-	boundKeys := map[string]uint64{}
-	bindName := func(id uint64, family string, parts []string) (string, bool) {
+	boundKeys := map[string]dialect.ID{}
+	bindName := func(id dialect.ID, family string, parts []string) (string, bool) {
 		name := family + "<" + strings.Join(parts, ",") + ">"
 		if prev, dup := boundKeys[name]; dup && prev != id {
 			diag("generic binding %s conflicts for IDs %d and %d", name, prev, id)
@@ -84,9 +85,9 @@ func BindAssemblyGenerics(asms []emit.EmittedAssembly, text map[uint64]string) (
 		return name, true
 	}
 
-	active := map[uint64]bool{}
-	var bind func(id uint64) (string, bool)
-	bind = func(id uint64) (string, bool) {
+	active := map[dialect.ID]bool{}
+	var bind func(id dialect.ID) (string, bool)
+	bind = func(id dialect.ID) (string, bool) {
 		if id == 0 {
 			return "object", true
 		}
@@ -96,7 +97,7 @@ func BindAssemblyGenerics(asms []emit.EmittedAssembly, text map[uint64]string) (
 				tag, _ := t.GetVar(wire.UgcType_GenericsID)
 				a, _ := t.GetVar(wire.UgcType_T0ID)
 				b, _ := t.GetVar(wire.UgcType_T1ID)
-				if tag != id || a != 0 || b != 0 {
+				if dialect.IDFromUint64(tag) != id || a != 0 || b != 0 {
 					diag("invalid erased generic declaration %d", id)
 					return "", false
 				}
@@ -118,7 +119,7 @@ func BindAssemblyGenerics(asms []emit.EmittedAssembly, text map[uint64]string) (
 		defer delete(active, id)
 		tag, _ := t.GetVar(wire.UgcType_GenericsID)
 		a, _ := t.GetVar(wire.UgcType_T0ID)
-		part, ok := bind(a)
+		part, ok := bind(dialect.IDFromUint64(a))
 		if !ok {
 			return "", false
 		}
@@ -133,7 +134,7 @@ func BindAssemblyGenerics(asms []emit.EmittedAssembly, text map[uint64]string) (
 			}
 		case dialect.AssemblyFamilyMap:
 			b, _ := t.GetVar(wire.UgcType_T1ID)
-			value, ok := bind(b)
+			value, ok := bind(dialect.IDFromUint64(b))
 			if !ok {
 				return "", false
 			}
@@ -153,7 +154,7 @@ func BindAssemblyGenerics(asms []emit.EmittedAssembly, text map[uint64]string) (
 	}
 	// Deterministic order: failure sets must not depend on map
 	// iteration (parity smoke hashes diagnostics).
-	ids := make([]uint64, 0, len(generics))
+	ids := make([]dialect.ID, 0, len(generics))
 	for id := range generics {
 		ids = append(ids, id)
 	}
