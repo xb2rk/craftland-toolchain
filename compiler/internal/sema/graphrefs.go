@@ -359,15 +359,3 @@ func (r *Registry) editorDeclareGraphFieldType(mod Module, graph, field string) 
 	}
 	return TypeHandle{}, false
 }
-
-// GraphFieldWriteOK reports whether writing value to a graph
-// field under assignment (plain or compound by op) is legal.
-// Delegates to CompatibleValue (Pattern F single owner).
-func (r *Registry) GraphFieldWriteOK(fieldType TypeHandle, value CastValue, op ast.BinaryOp, compound bool, external bool) bool {
-	return r.CompatibleValue(fieldType, value, CompatCtx{
-		Kind:     CompatGraphField,
-		Compound: compound,
-		Op:       op,
-		External: external,
-	})
-}

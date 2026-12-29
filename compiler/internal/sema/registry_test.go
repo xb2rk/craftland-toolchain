@@ -541,11 +541,11 @@ graph G {
 		{"unrel->widget (unrelated reject)", entW, entUnrel, false},
 	}
 	for _, tc := range cases {
-		if got := reg.Assignable(tc.want, tc.got, false); got != tc.assignable {
+		if got := fitsType(reg, tc.want, tc.got, false); got != tc.assignable {
 			t.Errorf("%s: Assignable=%v, want %v", tc.name, got, tc.assignable)
 		}
 	}
-	if !reg.Assignable(entityOf("Entity"), resolveOK(t, reg, from, namedType("entity")), false) {
+	if !fitsType(reg, entityOf("Entity"), resolveOK(t, reg, from, namedType("entity")), false) {
 		t.Errorf("bare entity must assign to entity<Entity> (V1 rootEntityType both sides)")
 	}
 }

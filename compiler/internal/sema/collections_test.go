@@ -197,16 +197,16 @@ func TestAssignableObjectAndNumberRules(t *testing.T) {
 	reg := typeFixtureRegistry(t)
 	i, f, n, o := sc(dialect.BuiltinInt), sc(dialect.BuiltinFloat),
 		sc(dialect.BuiltinNumber), sc(dialect.BuiltinObject)
-	if !reg.Assignable(o, i, false) {
+	if !fitsType(reg, o, i, false) {
 		t.Errorf("object must accept any valid type (V1 canAssign)")
 	}
-	if !reg.Assignable(n, i, false) || !reg.Assignable(n, f, false) || !reg.Assignable(n, n, false) {
+	if !fitsType(reg, n, i, false) || !fitsType(reg, n, f, false) || !fitsType(reg, n, n, false) {
 		t.Errorf("Number must accept int/float/Number (V1 canAssign)")
 	}
-	if reg.Assignable(n, sc(dialect.BuiltinString), false) {
+	if fitsType(reg, n, sc(dialect.BuiltinString), false) {
 		t.Errorf("Number must reject string")
 	}
-	if reg.Assignable(i, sema.TypeHandle{}, false) {
+	if fitsType(reg, i, sema.TypeHandle{}, false) {
 		t.Errorf("invalid actual must reject")
 	}
 }

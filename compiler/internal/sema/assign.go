@@ -35,9 +35,9 @@ func (r *Registry) NilCastDefault(h TypeHandle) (dialect.BuiltinType, bool) {
 	return r.ScalarCarrier(h)
 }
 
-// Assignable reports whether a value of type actual may be
-// assigned to a target of type want. It is the type-to-type
-// core of V1 assignmentCompatibleAtMode (bind/source_types.go):
+// typeFits is the type-to-type core of V1
+// assignmentCompatibleAtMode (bind/source_types.go), reached
+// only through CompatibleValue:
 //
 //   - strict identity (SameType);
 //   - alias expansion on the want side (V1 aliasAccepts,
@@ -50,22 +50,14 @@ func (r *Registry) NilCastDefault(h TypeHandle) (dialect.BuiltinType, bool) {
 //     ScriptID accepts StaticScriptID);
 //   - string accepts any valid actual (V1 operand branch);
 //   - enum values flow to their storage carrier (V1
-//     enumScalar branch);
+//     enumScalar branch) and to their [element] type;
 //   - nominal inheritance through define parents (V1
 //     nominalAssignable);
+//   - entity-view relations (root entity, [combine] bases);
 //   - collection element assignability, recursed with
 //     inContainer=true so the BigFloat pair is blocked inside
 //     List/Map (V1 collectionAssignable).
-//
-// Deliberately excluded (later families, documented in the
-// sema-type-assign matrix row): operand/literal value-form
-// rules (operandAssignable's entity/enum branches; the
-// type-to-type entity-view rules — root entity and [combine]
-// bases — landed Phase 8), builtin-enum AcceptedTypes as an
-// assignability input (landed as a cast rule instead), and nil
-// (see NilAssignable). The canAssign object/Number rules and
-// the string rule above are ported (collections increment).
-func (r *Registry) Assignable(want, actual TypeHandle, inContainer bool) bool {
+func (r *Registry) typeFits(want, actual TypeHandle, inContainer bool) bool {
 	return r.assignable(want, actual, inContainer, false, map[SymbolID]bool{})
 }
 
@@ -74,7 +66,8 @@ func (r *Registry) Assignable(want, actual TypeHandle, inContainer bool) bool {
 type CompatKind uint8
 
 const (
-	CompatAssign     CompatKind = iota // plain/return/init/tuple-field
+	CompatAssign     CompatKind = iota // plain assign/init/tuple-field
+	CompatReturn                       // return statement (nil binds the result type)
 	CompatCallArg                      // call argument
 	CompatGraphField                   // graph-field write (plain or compound)
 )
@@ -87,6 +80,33 @@ type CompatCtx struct {
 	Compound    bool // graph field compound assignment
 	Op          ast.BinaryOp
 	External    bool // graph field external target
+}
+
+// AssignCompat is the plain write context: assignment,
+// initializer, tuple field, collection element.
+func AssignCompat(inContainer bool) CompatCtx {
+	return CompatCtx{Kind: CompatAssign, InContainer: inContainer}
+}
+
+// ReturnCompat is the return-statement context. Stock binds a
+// nil literal against the declared result type (probe: return
+// nil accepted for int/float/bool/enum results alike), so nil
+// fits any valid result type here, unlike plain assignment.
+func ReturnCompat() CompatCtx {
+	return CompatCtx{Kind: CompatReturn}
+}
+
+// CallCompat is the call-argument context (V1
+// callArgumentAssignable erased-collection rules apply to
+// builtin candidates).
+func CallCompat(builtin bool) CompatCtx {
+	return CompatCtx{Kind: CompatCallArg, Builtin: builtin}
+}
+
+// GraphFieldCompat is the graph-field write context, plain or
+// compound by op (external editor fields reject all writes).
+func GraphFieldCompat(op ast.BinaryOp, compound, external bool) CompatCtx {
+	return CompatCtx{Kind: CompatGraphField, Compound: compound, Op: op, External: external}
 }
 
 // CompatibleValue reports whether arg may be written to want
@@ -104,7 +124,7 @@ func (r *Registry) CompatibleValue(want TypeHandle, arg CastValue, ctx CompatCtx
 			return false
 		}
 		if !ctx.Compound {
-			return r.Assignable(want, arg.Type, ctx.InContainer)
+			return r.typeFits(want, arg.Type, ctx.InContainer)
 		}
 		c, ok := scalarCarrierOf(want)
 		if !ok {
@@ -126,9 +146,9 @@ func (r *Registry) CompatibleValue(want TypeHandle, arg CastValue, ctx CompatCtx
 			return false
 		}
 		result, ok := r.BinaryResultMode(ctx.Op, RuntimeValue(want), arg, true)
-		return ok && r.Assignable(want, result, ctx.InContainer)
+		return ok && r.typeFits(want, result, ctx.InContainer)
 	case CompatCallArg:
-		if arg.Type.Valid() && r.Assignable(want, arg.Type, ctx.InContainer) {
+		if arg.Type.Valid() && r.typeFits(want, arg.Type, ctx.InContainer) {
 			return true
 		}
 		if arg.Form.Kind == FormNil && isObjectScalar(want) {
@@ -162,6 +182,14 @@ func (r *Registry) CompatibleValue(want TypeHandle, arg CastValue, ctx CompatCtx
 			}
 		}
 		return false
+	case CompatReturn:
+		if arg.Form.Kind == FormNil {
+			return want.Valid()
+		}
+		if !arg.Type.Valid() {
+			return false
+		}
+		return r.typeFits(want, arg.Type, ctx.InContainer)
 	default: // CompatAssign
 		if arg.Form.Kind == FormNil {
 			return r.NilAssignable(want)
@@ -169,7 +197,7 @@ func (r *Registry) CompatibleValue(want TypeHandle, arg CastValue, ctx CompatCtx
 		if !arg.Type.Valid() {
 			return false
 		}
-		return r.Assignable(want, arg.Type, ctx.InContainer)
+		return r.typeFits(want, arg.Type, ctx.InContainer)
 	}
 }
 
@@ -417,21 +445,27 @@ func (r *Registry) nominalAssignable(want, actual TypeHandle) bool {
 }
 
 // NilAssignable reports whether nil may be assigned to a
-// target of type want (V1 nullableDeclaration): Type and
-// Color carriers, aliases, function types, tuples, and
-// components are nullable; a define type is nullable unless
-// declared [notnull]; enums and plain scalars are not.
+// target of type want (V1 nullableDeclaration): string, Type,
+// Color, and object carriers, aliases, function types,
+// tuples, and components are nullable; a define type is
+// nullable unless declared [notnull]; enums and numeric/bool
+// scalars are not.
 // Phase 7 stock probe adds: entity generics (bare and <T>)
 // and List/Map collections accept nil (V1 operandAssignable
-// isEntity/collection nil branch).
+// isEntity/collection nil branch). The object carrier also
+// accepts nil: V1 canAssign's object rule fires before the
+// nullable check (want=="object" wins even for nil operands).
 func (r *Registry) NilAssignable(want TypeHandle) bool {
 	if !want.Valid() {
 		return false
 	}
 	switch p := want.Payload.(type) {
 	case *ScalarTypePayload:
+		// Stock probe (OB56): string and object accept nil in
+		// var-init/assign positions; int/float/bool/int64 do not.
 		return want.Class == TypeScalar &&
-			(p.Carrier == dialect.BuiltinTypeType || p.Carrier == dialect.BuiltinColor)
+			(p.Carrier == dialect.BuiltinString || p.Carrier == dialect.BuiltinTypeType ||
+				p.Carrier == dialect.BuiltinColor || p.Carrier == dialect.BuiltinObject)
 	case *NamedTypePayload:
 		switch p.Target.Kind {
 		case KindAlias, KindFuncPoint, KindTuple, KindComponent:

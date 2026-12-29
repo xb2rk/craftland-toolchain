@@ -189,35 +189,38 @@ func TestEditorGraphFieldJoinType(t *testing.T) {
 func TestGraphFieldWriteModes(t *testing.T) {
 	reg := typeFixtureRegistry(t)
 	i, i64, f, s := sc(dialect.BuiltinInt), sc(dialect.BuiltinInt64), sc(dialect.BuiltinFloat), sc(dialect.BuiltinString)
+	write := func(fieldType sema.TypeHandle, value sema.CastValue, op ast.BinaryOp, compound, external bool) bool {
+		return reg.CompatibleValue(fieldType, value, sema.GraphFieldCompat(op, compound, external))
+	}
 
-	if !reg.GraphFieldWriteOK(i, rv(i), ast.OpAdd, false, false) {
+	if !write(i, rv(i), ast.OpAdd, false, false) {
 		t.Errorf("plain write int=int must accept")
 	}
-	if reg.GraphFieldWriteOK(i, rv(s), ast.OpAdd, false, false) {
+	if write(i, rv(s), ast.OpAdd, false, false) {
 		t.Errorf("plain write int=string must reject")
 	}
-	if !reg.GraphFieldWriteOK(i, rv(i), ast.OpAdd, true, false) {
+	if !write(i, rv(i), ast.OpAdd, true, false) {
 		t.Errorf("int += int must accept")
 	}
-	if !reg.GraphFieldWriteOK(i64, rv(i), ast.OpAdd, true, false) {
+	if !write(i64, rv(i), ast.OpAdd, true, false) {
 		t.Errorf("int64 += int must accept (property mode)")
 	}
-	if !reg.GraphFieldWriteOK(f, rv(i), ast.OpMul, true, false) {
+	if !write(f, rv(i), ast.OpMul, true, false) {
 		t.Errorf("float *= int must accept")
 	}
-	if !reg.GraphFieldWriteOK(i, rv(i), ast.OpShl, true, false) {
+	if !write(i, rv(i), ast.OpShl, true, false) {
 		t.Errorf("int <<= int must accept (bitwise on int)")
 	}
-	if reg.GraphFieldWriteOK(sc(dialect.BuiltinBool), rv(i), ast.OpBitAnd, true, false) {
+	if write(sc(dialect.BuiltinBool), rv(i), ast.OpBitAnd, true, false) {
 		t.Errorf("bool &= int must reject (bitwise mode requires int field)")
 	}
-	if !reg.GraphFieldWriteOK(i, rv(i), ast.OpBitAnd, true, false) {
+	if !write(i, rv(i), ast.OpBitAnd, true, false) {
 		t.Errorf("int &= int must accept")
 	}
-	if reg.GraphFieldWriteOK(i, rv(i), ast.OpAdd, true, true) {
+	if write(i, rv(i), ast.OpAdd, true, true) {
 		t.Errorf("external editor field write must reject")
 	}
-	if reg.GraphFieldWriteOK(s, rv(i), ast.OpAdd, true, false) {
+	if write(s, rv(i), ast.OpAdd, true, false) {
 		t.Errorf("string += int must reject (mode)")
 	}
 }

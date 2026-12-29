@@ -19,6 +19,7 @@ CRAFTLAND_DIAG_DETAIL=1 go test ./compiler/internal/session/ -run 'TestRealProje
 | fish-it | 525 | 314 |
 
 Sau fix enum bare-member (xem dưới): PVZ **182**, fish-it **164**.
+Sau Pattern F hoàn thiện + ma trận nil stock-probe: PVZ **173**, fish-it **160**.
 
 ## Cluster (theo message, PVZ+fish-it, trạng thái sau fix enum)
 
@@ -53,3 +54,11 @@ Sau fix enum bare-member (xem dưới): PVZ **182**, fish-it **164**.
   khi decl mang literal (declared-value editor enums); member trần
   của editor chỉ qua snapshot join. Hiệu quả census: PVZ 230→182,
   fish-it 314→164.
+- **Pattern F hoàn thiện** (`assign.go CompatibleValue`): mọi write-site
+  (assign/return/init/tuple/collection/call/graph-field) qua một cổng
+  duy nhất với `CastValue` form; xoá `Assignable`/`GraphFieldWriteOK`/
+  `callArgumentAssignable` exported. Ma trận nil probe trực tiếp trên
+  stock OB56 `fccompile.exe`: var/assign nil vào được
+  string/object/Type/Color/List/Map/entity, bị reject ở
+  int/float/bool/int64; `return nil` được mọi result type (nil bind
+  theo expected). Census: PVZ 182→173, fish-it 164→160.

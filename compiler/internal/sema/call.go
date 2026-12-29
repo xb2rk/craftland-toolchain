@@ -166,7 +166,10 @@ func (r *Registry) MatchCall(cands []Candidate, args []CallArg, mode CallMode, c
 				ok = false
 				break
 			}
-			if !p.Out && !r.callArgumentAssignable(c, p.Type, a.Value) {
+			// V1 callArgumentAssignable: erased builtin
+			// collections, func-signature equivalence, and
+			// nil-to-nullable ride the call-arg context.
+			if !p.Out && !r.CompatibleValue(p.Type, a.Value, CallCompat(c.Builtin)) {
 				ok = false
 				break
 			}
@@ -196,15 +199,6 @@ func acceptCallMode(c Candidate, mode CallMode, ctx MatchContext) bool {
 	default: // CallPlain (statement position)
 		return !c.Async || ctx.AsyncContext
 	}
-}
-
-// callArgumentAssignable is V1 callArgumentAssignable over
-// handles. Delegates to CompatibleValue (Pattern F single owner).
-func (r *Registry) callArgumentAssignable(cand Candidate, param TypeHandle, arg CastValue) bool {
-	return r.CompatibleValue(param, arg, CompatCtx{
-		Kind:    CompatCallArg,
-		Builtin: cand.Builtin,
-	})
 }
 
 func isObjectScalar(h TypeHandle) bool {

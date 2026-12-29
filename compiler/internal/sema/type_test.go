@@ -226,7 +226,7 @@ func TestAssignableMatrix(t *testing.T) {
 		{"unknown want", sema.TypeHandle{}, byName("int"), false, false},
 	}
 	for _, tc := range cases {
-		if got := reg.Assignable(tc.want, tc.actual, tc.inContainer); got != tc.ok {
+		if got := fitsType(reg, tc.want, tc.actual, tc.inContainer); got != tc.ok {
 			t.Errorf("%s: Assignable = %v, want %v", tc.desc, got, tc.ok)
 		}
 	}
@@ -252,22 +252,22 @@ func TestIsKnownTypeAndFuncEquivalence(t *testing.T) {
 				Result: ptr(namedType(result)),
 			}}}})
 	}
-	if !reg.Assignable(scoreFunc, inline(false, false, "int"), false) {
+	if !fitsType(reg, scoreFunc, inline(false, false, "int"), false) {
 		t.Errorf("named funcpoint must accept equal inline signature")
 	}
-	if !reg.Assignable(inline(false, false, "int"), scoreFunc, false) {
+	if !fitsType(reg, inline(false, false, "int"), scoreFunc, false) {
 		t.Errorf("inline signature must accept named funcpoint")
 	}
-	if reg.Assignable(scoreFunc, inline(true, false, "int"), false) {
+	if fitsType(reg, scoreFunc, inline(true, false, "int"), false) {
 		t.Errorf("async mismatch must reject")
 	}
-	if reg.Assignable(scoreFunc, inline(false, true, "int"), false) {
+	if fitsType(reg, scoreFunc, inline(false, true, "int"), false) {
 		t.Errorf("out-flag mismatch must reject")
 	}
-	if reg.Assignable(scoreFunc, inline(false, false, "string"), false) {
+	if fitsType(reg, scoreFunc, inline(false, false, "string"), false) {
 		t.Errorf("result mismatch must reject")
 	}
-	if reg.Assignable(scoreFunc, resolveOK(t, reg, from, namedType("int")), false) {
+	if fitsType(reg, scoreFunc, resolveOK(t, reg, from, namedType("int")), false) {
 		t.Errorf("funcpoint must not accept non-function type")
 	}
 }
@@ -280,16 +280,16 @@ func TestMapEntityAndAliasIntersection(t *testing.T) {
 			Name: "Map", Family: ast.FamilyMap,
 			Args: []ast.DomainType{namedType(k), namedType(v)}}})
 	}
-	if !reg.Assignable(mapOf("int", "string"), mapOf("int", "string"), false) {
+	if !fitsType(reg, mapOf("int", "string"), mapOf("int", "string"), false) {
 		t.Errorf("identical maps must assign")
 	}
 	// V1 quirk (preserved): the string rule recurses into
 	// container elements, so int elements fit a string element
 	// type; the reverse direction is rejected.
-	if !reg.Assignable(mapOf("int", "string"), mapOf("int", "int"), false) {
+	if !fitsType(reg, mapOf("int", "string"), mapOf("int", "int"), false) {
 		t.Errorf("V1 string-element rule must accept int elements")
 	}
-	if reg.Assignable(mapOf("int", "int"), mapOf("int", "string"), false) {
+	if fitsType(reg, mapOf("int", "int"), mapOf("int", "string"), false) {
 		t.Errorf("map element mismatch must reject")
 	}
 
@@ -329,10 +329,10 @@ func TestMapEntityAndAliasIntersection(t *testing.T) {
 	}, nil, []*ast.File{editor})
 	from2 := reg2.SourceModule("project/Main.fcc")
 	intH := resolveOK(t, reg2, from2, namedType("int"))
-	if !reg2.Assignable(resolveOK(t, reg2, from2, namedType("BothInt")), intH, false) {
+	if !fitsType(reg2, resolveOK(t, reg2, from2, namedType("BothInt")), intH, false) {
 		t.Errorf("int & int alias must accept int")
 	}
-	if reg2.Assignable(resolveOK(t, reg2, from2, namedType("Mixed")), intH, false) {
+	if fitsType(reg2, resolveOK(t, reg2, from2, namedType("Mixed")), intH, false) {
 		t.Errorf("int & string alias must reject int")
 	}
 	ed := resolveOK(t, reg2, from2, namedType("EdEnum"))
@@ -372,13 +372,13 @@ func TestBareEntityResolution(t *testing.T) {
 	}
 	entView := resolveOK(t, reg, from, ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeGeneric,
 		Name: "entity", Family: ast.FamilyEntity, Args: []ast.DomainType{namedType("View")}}})
-	if !reg.Assignable(bare, entView, false) {
+	if !fitsType(reg, bare, entView, false) {
 		t.Errorf("entity<View> must assign to bare entity (stock probe accepted, V1 canAssign)")
 	}
-	if reg.Assignable(entView, bare, false) {
+	if fitsType(reg, entView, bare, false) {
 		t.Errorf("bare entity must NOT assign to entity<View> (stock probe rejected)")
 	}
-	if !reg.Assignable(bare, bare, false) {
+	if !fitsType(reg, bare, bare, false) {
 		t.Errorf("bare entity must assign to itself")
 	}
 	for name, h := range map[string]sema.TypeHandle{
@@ -411,17 +411,17 @@ func TestAliasChainAndCycle(t *testing.T) {
 	from := reg.SourceModule("project/Alias.fcc")
 	intH := resolveOK(t, reg, from, namedType("int"))
 	alpha := resolveOK(t, reg, from, namedType("Alpha"))
-	if !reg.Assignable(intH, alpha, false) {
+	if !fitsType(reg, intH, alpha, false) {
 		t.Errorf("int must accept Alpha (chain Alpha->Beta->int)")
 	}
-	if !reg.Assignable(alpha, intH, false) {
+	if !fitsType(reg, alpha, intH, false) {
 		t.Errorf("Alpha must accept int (want-side chain)")
 	}
 	cyc := resolveOK(t, reg, from, namedType("CycA"))
-	if reg.Assignable(intH, cyc, false) {
+	if fitsType(reg, intH, cyc, false) {
 		t.Errorf("cyclic alias must not assign to int")
 	}
-	if reg.Assignable(cyc, intH, false) {
+	if fitsType(reg, cyc, intH, false) {
 		t.Errorf("int must not assign to cyclic alias")
 	}
 	if _, ok := reg.ScalarCarrier(cyc); ok {
@@ -438,6 +438,8 @@ func TestNilAssignable(t *testing.T) {
 	}{
 		{"Type", true},
 		{"Color", true},
+		{"object", true}, // V1 canAssign object rule fires for nil operands
+		{"string", true}, // stock probe: string accepts nil (var/assign/return)
 		{"int", false},
 		{"StrictScore", false}, // [notnull]
 		{"Animal", true},       // plain define

@@ -126,8 +126,9 @@ func (c *checker) checkReturn(st *ast.ReturnStmt) {
 		}
 		return
 	}
-	t := c.checkExprExpected(st.Value, rc.result)
-	if t.Valid() && !c.reg.Assignable(rc.result, t, false) {
+	c.checkExprExpected(st.Value, rc.result)
+	if vv := c.valueOf(st.Value); (vv.Type.Valid() || vv.Form.Kind == FormNil) &&
+		!c.reg.CompatibleValue(rc.result, vv, ReturnCompat()) {
 		c.diag(RuleSemaAssignMismatch, st.Value.Span(), "return value does not fit result type")
 	}
 }
@@ -157,8 +158,11 @@ func (c *checker) checkVarDecl(decl *ast.VarDecl) {
 		} else {
 			initT = c.checkExpr(decl.Init)
 		}
-		if hasDeclared && initT.Valid() && !c.reg.Assignable(declared, initT, false) {
-			c.diag(RuleSemaAssignMismatch, decl.Init.Span(), "initializer does not fit declared type")
+		if hasDeclared {
+			if vv := c.valueOf(decl.Init); (vv.Type.Valid() || vv.Form.Kind == FormNil) &&
+				!c.reg.CompatibleValue(declared, vv, AssignCompat(false)) {
+				c.diag(RuleSemaAssignMismatch, decl.Init.Span(), "initializer does not fit declared type")
+			}
 		}
 	}
 	if !hasDeclared {
@@ -168,11 +172,10 @@ func (c *checker) checkVarDecl(decl *ast.VarDecl) {
 
 func (c *checker) checkAssign(st *ast.AssignStmt) {
 	targetT := c.checkExpr(st.Target)
-	var valueT TypeHandle
 	if targetT.Valid() {
-		valueT = c.checkExprExpected(st.Value, targetT)
+		c.checkExprExpected(st.Value, targetT)
 	} else {
-		valueT = c.checkExpr(st.Value)
+		c.checkExpr(st.Value)
 	}
 	tv := c.valueOf(st.Target)
 	vv := c.valueOf(st.Value)
@@ -196,13 +199,14 @@ func (c *checker) checkAssign(st *ast.AssignStmt) {
 		if !targetT.Valid() && !editor {
 			return
 		}
-		if !c.reg.GraphFieldWriteOK(targetT, vv, op, compound, editor) {
+		if !c.reg.CompatibleValue(targetT, vv, GraphFieldCompat(op, compound, editor)) {
 			c.diag(RuleSemaAssignMismatch, st.Span(), "graph field write rejected")
 		}
 		return
 	}
 	if st.Op == ast.AssignOpEq {
-		if targetT.Valid() && valueT.Valid() && !c.reg.Assignable(targetT, valueT, false) {
+		if targetT.Valid() && (vv.Type.Valid() || vv.Form.Kind == FormNil) &&
+			!c.reg.CompatibleValue(targetT, vv, AssignCompat(false)) {
 			c.diag(RuleSemaAssignMismatch, st.Value.Span(), "cannot assign value to target")
 		}
 		return
@@ -234,7 +238,7 @@ func (c *checker) checkAssign(st *ast.AssignStmt) {
 		c.diag(RuleSemaOperandInvalid, st.Span(), "compound operands invalid")
 		return
 	}
-	if targetT.Valid() && !c.reg.Assignable(targetT, res, false) {
+	if targetT.Valid() && !c.reg.CompatibleValue(targetT, RuntimeValue(res), AssignCompat(false)) {
 		c.diag(RuleSemaAssignMismatch, st.Span(), "compound result does not fit target")
 	}
 }

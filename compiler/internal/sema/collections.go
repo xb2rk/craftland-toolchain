@@ -85,7 +85,7 @@ func (r *Registry) IndexReadType(base TypeHandle, key CastValue) (TypeHandle, bo
 	if !ok || !key.Type.Valid() {
 		return TypeHandle{}, false
 	}
-	if !r.Assignable(keyType, key.Type, false) {
+	if !r.CompatibleValue(keyType, key, AssignCompat(false)) {
 		return TypeHandle{}, false
 	}
 	return elem, true
@@ -99,7 +99,8 @@ func (r *Registry) IndexWriteOK(base TypeHandle, key, value CastValue) bool {
 	if !ok || !key.Type.Valid() || !value.Type.Valid() {
 		return false
 	}
-	return r.Assignable(keyType, key.Type, false) && r.Assignable(elem, value.Type, false)
+	return r.CompatibleValue(keyType, key, AssignCompat(false)) &&
+		r.CompatibleValue(elem, value, AssignCompat(false))
 }
 
 // ConstructorFits reports whether cand is the builtin New
@@ -133,7 +134,7 @@ func (r *Registry) ListLiteralResult(expected TypeHandle, items []CastValue) (Ty
 		return TypeHandle{}, false
 	}
 	for _, it := range items {
-		if !it.Type.Valid() || !r.Assignable(elem, it.Type, false) {
+		if !it.Type.Valid() || !r.CompatibleValue(elem, it, AssignCompat(false)) {
 			return TypeHandle{}, false
 		}
 	}
@@ -149,8 +150,8 @@ func (r *Registry) MapLiteralResult(expected TypeHandle, entries [][2]CastValue)
 	}
 	for _, e := range entries {
 		if !e[0].Type.Valid() || !e[1].Type.Valid() ||
-			!r.Assignable(keyType, e[0].Type, false) ||
-			!r.Assignable(elem, e[1].Type, false) {
+			!r.CompatibleValue(keyType, e[0], AssignCompat(false)) ||
+			!r.CompatibleValue(elem, e[1], AssignCompat(false)) {
 			return TypeHandle{}, false
 		}
 	}
@@ -167,14 +168,15 @@ func (r *Registry) IndexedCompoundOK(base TypeHandle, key, value CastValue, op a
 	if !ok || !key.Type.Valid() || !value.Type.Valid() {
 		return false
 	}
-	if !r.Assignable(keyType, key.Type, false) || !r.Assignable(elem, value.Type, false) {
+	if !r.CompatibleValue(keyType, key, AssignCompat(false)) ||
+		!r.CompatibleValue(elem, value, AssignCompat(false)) {
 		return false
 	}
 	result, ok := r.BinaryResultMode(op, RuntimeValue(elem), value, true)
 	if !ok {
 		return false
 	}
-	return r.Assignable(elem, result, false)
+	return r.CompatibleValue(elem, RuntimeValue(result), AssignCompat(false))
 }
 
 // NeedsTempCapture reports whether an indexed-update address

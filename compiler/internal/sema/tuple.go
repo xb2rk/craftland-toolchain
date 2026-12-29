@@ -110,7 +110,7 @@ func (r *Registry) TupleLiteralPlan(target TypeHandle, overrides []NamedValue) (
 			Name: f.Name, Type: fh, Slot: i, HasDefault: f.Init != nil,
 		}
 		if ov, present := byName[f.Name]; present {
-			if !r.fieldValueOK(fh, ov) {
+			if !r.CompatibleValue(fh, ov, AssignCompat(false)) {
 				return nil, false
 			}
 			fv.HasOverride = true
@@ -123,13 +123,6 @@ func (r *Registry) TupleLiteralPlan(target TypeHandle, overrides []NamedValue) (
 		return nil, false // unknown override names remain
 	}
 	return plan, true
-}
-
-func (r *Registry) fieldValueOK(fieldType TypeHandle, v CastValue) bool {
-	if v.Form.Kind == FormNil {
-		return r.NilAssignable(fieldType)
-	}
-	return v.Type.Valid() && r.Assignable(fieldType, v.Type, false)
 }
 
 // DefaultGuard tracks tuple declarations whose defaults are

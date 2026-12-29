@@ -384,8 +384,11 @@ func (c *checker) checkFieldDecl(fd *ast.FieldDecl, graphField bool) {
 			initT = c.checkExpr(fd.Init)
 		}
 	}
-	if hasDeclared && fd.Init != nil && initT.Valid() && !c.reg.Assignable(declared, initT, false) {
-		c.diag(RuleSemaAssignMismatch, fd.Init.Span(), "field %s initializer type mismatch", fd.Name)
+	if hasDeclared && fd.Init != nil {
+		if vv := c.valueOf(fd.Init); (vv.Type.Valid() || vv.Form.Kind == FormNil) &&
+			!c.reg.CompatibleValue(declared, vv, AssignCompat(false)) {
+			c.diag(RuleSemaAssignMismatch, fd.Init.Span(), "field %s initializer type mismatch", fd.Name)
+		}
 	}
 	final := declared
 	if !hasDeclared {

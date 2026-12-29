@@ -25,6 +25,12 @@ func opFixture(t *testing.T) (*sema.Registry, sema.Module) {
 func sc(b dialect.BuiltinType) sema.TypeHandle { return sema.ScalarType(b) }
 func rv(h sema.TypeHandle) sema.CastValue      { return sema.RuntimeValue(h) }
 
+// fitsType is the assignability assertion for type-to-type
+// cases: a runtime value under the plain write context.
+func fitsType(reg *sema.Registry, want, actual sema.TypeHandle, inContainer bool) bool {
+	return reg.CompatibleValue(want, rv(actual), sema.AssignCompat(inContainer))
+}
+
 func TestUnaryResult(t *testing.T) {
 	reg, from := opFixture(t)
 	byName := func(n string) sema.TypeHandle { return resolveOK(t, reg, from, namedType(n)) }
