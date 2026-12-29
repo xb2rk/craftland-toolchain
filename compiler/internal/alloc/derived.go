@@ -6,14 +6,38 @@ import (
 	"craftland/compiler/internal/dialect"
 )
 
+// DerivedKind is the structural family of an interned derived
+// type. The spellings are the StableID namespace suffixes
+// ("derived:"+kind), so they must never change.
+type DerivedKind string
+
+const (
+	DerivedList   DerivedKind = "List"
+	DerivedMap    DerivedKind = "Map"
+	DerivedFunc   DerivedKind = "func"
+	DerivedEntity DerivedKind = "entity"
+)
+
 // DerivedType is one interned structural (anonymous) type entry:
 // a collection/tuple/function shape identified by a caller-built
 // structural key, with the component IDs it was built from.
 type DerivedType struct {
 	ID    uint64
 	Key   string
-	Kind  string
+	Kind  DerivedKind
 	Parts []uint64
+}
+
+// FamilyID maps collection kinds to their assembly generic
+// family tags; other kinds have no assembly declaration.
+func (d DerivedType) FamilyID() (uint64, bool) {
+	switch d.Kind {
+	case DerivedList:
+		return dialect.AssemblyFamilyList, true
+	case DerivedMap:
+		return dialect.AssemblyFamilyMap, true
+	}
+	return 0, false
 }
 
 // InternType returns the stable ID for a derived-type key,
@@ -23,7 +47,7 @@ type DerivedType struct {
 // MissingTypes and returns 0 instead of allocating: the sema
 // symbol phase must have pre-resolved every derived type the
 // lowering pass can request, in deterministic order.
-func (a *Allocator) InternType(key, kind string, parts []uint64) dialect.ID {
+func (a *Allocator) InternType(key string, kind DerivedKind, parts []uint64) dialect.ID {
 	if old, ok := a.derived[key]; ok {
 		return dialect.ID(old.ID)
 	}
@@ -34,7 +58,7 @@ func (a *Allocator) InternType(key, kind string, parts []uint64) dialect.ID {
 		a.missing[key] = true
 		return 0
 	}
-	id := a.StableID("derived:"+kind, key)
+	id := a.StableID("derived:"+string(kind), key)
 	if id != 0 {
 		a.derived[key] = DerivedType{ID: id.Uint64(), Key: key, Kind: kind, Parts: slices.Clone(parts)}
 		a.byID = nil // invalidate the DerivedByID index

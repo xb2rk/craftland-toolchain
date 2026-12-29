@@ -176,7 +176,7 @@ func TestTypeIDsEntityReturn(t *testing.T) {
 	set = regEd.TypeIDs(sema.GenericType(dialect.FamilyEntity, []sema.TypeHandle{
 		comp(sema.OriginProject, "project/Player.fcg", "Player"),
 	}), al)
-	wantDerived := al.InternType("runtime:entity:project/Player.fcg#Player", "entity", nil)
+	wantDerived := al.InternType("runtime:entity:project/Player.fcg#Player", alloc.DerivedEntity, nil)
 	if set.Return != wantDerived {
 		t.Errorf("entity<Player> Return = %d, want derived %d", set.Return, wantDerived)
 	}

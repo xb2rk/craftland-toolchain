@@ -279,7 +279,7 @@ func (r *Registry) entityReturnID(p *GenericTypePayload, al *alloc.Allocator) (d
 	}
 	t := np.Target
 	if t.Origin == OriginProject {
-		id := al.InternType(entityDerivedKey(t.Module, t.Name), "entity", nil)
+		id := al.InternType(entityDerivedKey(t.Module, t.Name), alloc.DerivedEntity, nil)
 		return id, id != 0
 	}
 	switch t.Name {
@@ -289,7 +289,7 @@ func (r *Registry) entityReturnID(p *GenericTypePayload, al *alloc.Allocator) (d
 		return r.ReceiverReturnID(true, al)
 	}
 	if wid, ok := r.WireID(t); ok && wid != 0 {
-		id := al.InternType(entityWireKey(wid), "entity", nil)
+		id := al.InternType(entityWireKey(wid), alloc.DerivedEntity, nil)
 		return id, id != 0
 	}
 	return 0, false

@@ -172,7 +172,7 @@ func (r *Registry) DerivedTypeID(h TypeHandle, al *alloc.Allocator) (dialect.ID,
 	case *NamedTypePayload:
 		if p.Target.Kind == KindFuncPoint {
 			key, _ := r.FuncClassKey(h)
-			id := al.InternType(key, "func", nil)
+			id := al.InternType(key, alloc.DerivedFunc, nil)
 			return id, id != 0
 		}
 		if id, ok := al.TypeID(p.Target.String()); ok && id != 0 {
@@ -196,7 +196,7 @@ func (r *Registry) DerivedTypeID(h TypeHandle, al *alloc.Allocator) (dialect.ID,
 			return 0, false
 		}
 		key, _ := r.DerivedKey(h)
-		id := al.InternType(key, "List", []uint64{elemID.Uint64()})
+		id := al.InternType(key, alloc.DerivedList, []uint64{elemID.Uint64()})
 		return id, id != 0
 	case *MapTypePayload:
 		if isObjectScalar(p.Key) && isObjectScalar(p.Elem) {
@@ -211,11 +211,11 @@ func (r *Registry) DerivedTypeID(h TypeHandle, al *alloc.Allocator) (dialect.ID,
 			return 0, false
 		}
 		key, _ := r.DerivedKey(h)
-		id := al.InternType(key, "Map", []uint64{keyID.Uint64(), elemID.Uint64()})
+		id := al.InternType(key, alloc.DerivedMap, []uint64{keyID.Uint64(), elemID.Uint64()})
 		return id, id != 0
 	case *FuncTypePayload:
 		key, _ := r.FuncClassKey(h)
-		id := al.InternType(key, "func", nil)
+		id := al.InternType(key, alloc.DerivedFunc, nil)
 		return id, id != 0
 	case *GenericTypePayload:
 		if p.Family != dialect.FamilyEntity {
@@ -234,7 +234,7 @@ func (r *Registry) DerivedTypeID(h TypeHandle, al *alloc.Allocator) (dialect.ID,
 			return 0, false
 		}
 		if arg, ok := p.Args[0].Payload.(*NamedTypePayload); ok && arg.Target.Kind == KindGraph {
-			id := al.InternType(entityDerivedKey(arg.Target.Module, arg.Target.Name), "entity", nil)
+			id := al.InternType(entityDerivedKey(arg.Target.Module, arg.Target.Name), alloc.DerivedEntity, nil)
 			return id, id != 0
 		}
 		// V1 falls back to the inner type's own ID.
@@ -279,7 +279,7 @@ func (r *Registry) ReceiverReturnID(global bool, al *alloc.Allocator) (dialect.I
 	if !r.hasEditor || al == nil {
 		return 0, false
 	}
-	id := al.InternType(receiverReturnKey(global), "entity", nil)
+	id := al.InternType(receiverReturnKey(global), alloc.DerivedEntity, nil)
 	return id, id != 0
 }
 

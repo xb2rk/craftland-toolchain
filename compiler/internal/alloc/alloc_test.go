@@ -149,18 +149,18 @@ func TestAllocateSpacesAreIdentityKeyedAndIdempotent(t *testing.T) {
 
 func TestInternTypeAndFreeze(t *testing.T) {
 	a := New(uint64(dialect.IDFloor), nil)
-	id := a.InternType("List<int>", "list", []uint64{7})
+	id := a.InternType("List<int>", DerivedList, []uint64{7})
 	if id == 0 {
 		t.Fatalf("InternType returned 0")
 	}
-	if again := a.InternType("List<int>", "list", []uint64{7}); again != id {
+	if again := a.InternType("List<int>", DerivedList, []uint64{7}); again != id {
 		t.Fatalf("re-intern: %d want %d", again, id)
 	}
 	a.FreezeTypes()
-	if got := a.InternType("List<int>", "list", []uint64{7}); got != id {
+	if got := a.InternType("List<int>", DerivedList, []uint64{7}); got != id {
 		t.Fatalf("frozen hit: %d want %d", got, id)
 	}
-	if got := a.InternType("Map<string,int>", "map", []uint64{1, 2}); got != 0 {
+	if got := a.InternType("Map<string,int>", DerivedMap, []uint64{1, 2}); got != 0 {
 		t.Fatalf("frozen miss must return 0, got %d", got)
 	}
 	missing := a.MissingTypes()
@@ -254,7 +254,7 @@ func TestAllocateOrderedIndependentOfAdditions(t *testing.T) {
 	da.AllocateOrdered(base)
 	dc := New(100017, nil)
 	dc.AllocateOrdered(extra)
-	if got, want := dc.InternType("List<int>", "list", []uint64{intPin}), da.InternType("List<int>", "list", []uint64{intPin}); got != want || got == 0 {
+	if got, want := dc.InternType("List<int>", DerivedList, []uint64{intPin}), da.InternType("List<int>", DerivedList, []uint64{intPin}); got != want || got == 0 {
 		t.Fatalf("derived id changed after additions: %d vs %d", got, want)
 	}
 }

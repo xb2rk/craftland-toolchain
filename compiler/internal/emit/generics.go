@@ -25,14 +25,8 @@ func (b *builder) genericDeclFor(id uint64) (*wire.Msg, bool) {
 	if !ok || len(dt.Parts) == 0 {
 		return nil, false
 	}
-	family := uint64(0)
-	switch dt.Kind {
-	case "List":
-		family = dialect.AssemblyFamilyList
-	case "Map":
-		family = dialect.AssemblyFamilyMap
-	}
-	if family == 0 {
+	family, ok := dt.FamilyID()
+	if !ok {
 		return nil, false
 	}
 	return assemblyGenericMsg(id, family, dt.Parts), true
@@ -66,14 +60,7 @@ func (b *builder) collectHeaderGenerics(f *ir.File) []uint64 {
 		if !ok || len(dt.Parts) == 0 {
 			return
 		}
-		family := uint64(0)
-		switch dt.Kind {
-		case "List":
-			family = dialect.AssemblyFamilyList
-		case "Map":
-			family = dialect.AssemblyFamilyMap
-		}
-		if family == 0 {
+		if _, ok := dt.FamilyID(); !ok {
 			return
 		}
 		seen[id] = true
