@@ -254,6 +254,28 @@ func TestRealProjectCompile(t *testing.T) {
 				}
 				t.Logf("  topmsg x%d %s", mc.n, mc.msg)
 			}
+			if os.Getenv("CRAFTLAND_DIAG_DETAIL") != "" {
+				byPath := map[string][]byte{}
+				for _, f := range files {
+					byPath[f.Path] = f.Bytes
+				}
+				samples := map[string]int{}
+				for _, d := range diags {
+					if samples[d.Message] >= 3 {
+						continue
+					}
+					samples[d.Message]++
+					sp := d.Span
+					line := ""
+					if data, ok := byPath[sp.Path]; ok && sp.StartLine > 0 {
+						lines := strings.Split(string(data), "\n")
+						if sp.StartLine-1 < len(lines) {
+							line = strings.TrimSpace(lines[sp.StartLine-1])
+						}
+					}
+					t.Logf("  detail msg=%q span=%s:%d:%d :: %s", d.Message, sp.Path, sp.StartLine, sp.StartCol, line)
+				}
+			}
 			for i, d := range diags {
 				if i >= 5 {
 					break

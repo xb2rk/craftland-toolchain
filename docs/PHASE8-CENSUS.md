@@ -1,0 +1,55 @@
+# Phase 8 census baseline — diag của project thật
+
+Chạy (chỉ PVZ + fish-it có editorGen trên đĩa; 4 project còn lại thiếu
+`Temp/UGCLanguage/editorGen` nên diag của chúng phần lớn là noise môi
+trường — không dùng để cluster):
+
+```bash
+export CRAFTLAND_PROJECTS_ROOT='C:/Users/N0BODY/Documents/Craftland Studio/Projects'
+go test ./compiler/internal/session/ -run 'TestRealProjectCompile/(pvz|fishit)' -count=1 -v
+# kèm mẫu span + dòng source (3 mẫu/message):
+CRAFTLAND_DIAG_DETAIL=1 go test ./compiler/internal/session/ -run 'TestRealProjectCompile/(pvz|fishit)' -count=1 -v
+```
+
+## Baseline 2026-12-29 (trước đợt generic A–G)
+
+| Project | Files | Diags |
+|---|---|---|
+| PVZ | 329 | 230 |
+| fish-it | 525 | 314 |
+
+Sau fix enum bare-member (xem dưới): PVZ **182**, fish-it **164**.
+
+## Cluster (theo message, PVZ+fish-it, trạng thái sau fix enum)
+
+- `binary operands invalid` — 73 (PVZ). Mẫu: so sánh enum đã resolve
+  (`wantItem != ItemIDType.DefaultFist`) và toán tử trên biến out-var
+  chưa resolve được — hậu quả phụ của cluster scope, không phải lỗi
+  toán tử thuần.
+- `cannot assign value to target` — 12 PVZ + 90 fish-it. Mẫu fish-it:
+  ghi qua chuỗi entity member `thisEntity<C>.ItemName<W>.Content = ...`.
+- `graph field write rejected` — 38 fish-it. Mẫu:
+  `samples = List<StringOrLocString>{}` (empty list literal).
+- `cast rejected by rule ` — 11 PVZ + 28 fish-it (rule ID rỗng khi
+  không rule nào accept). Mẫu: `sourceUID as UUID`.
+- `tuple literal plan rejected` — 9 PVZ. Mẫu:
+  `List.Append(result, GrantEntry{...})` — tuple lit làm call arg.
+- `initializer does not fit declared type` — 7 PVZ + 3 fish-it.
+- `indexed compound update invalid` — 3 PVZ + 2 fish-it. Mẫu:
+  `_ItemsPurchased[playerUID] += quantity`.
+- `unresolved name <out-var>` — nhiều (PVZ JsonUtil/Storage codec).
+  Mẫu: `if !TryParse(..., out var emptyDocument) || Has(emptyDocument,...)`
+  và các dòng sau — out-var khai báo trong condition phải sống đến
+  hết block bao ngoài.
+- `call to X does not bind` — phần lớn là hậu quả của unresolved
+  out-var / enum member ở cùng biểu thức.
+
+## Đã sửa generic
+
+- **Enum bare-member** (`elementenums.go decodeEnumMembers`): enum
+  không member nào mang literal (stock `ItemIDType`, project protocol
+  enums) mặc định carrier `int` và valid như V1
+  `carrier.EnumCarrierKind`. Editor-origin chỉ bind member từ decl
+  khi decl mang literal (declared-value editor enums); member trần
+  của editor chỉ qua snapshot join. Hiệu quả census: PVZ 230→182,
+  fish-it 314→164.
