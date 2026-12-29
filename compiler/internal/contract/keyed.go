@@ -32,12 +32,6 @@ func NewKeyedTable[K comparable, C any, T any](rows []KeyedRow[K, C, T]) KeyedTa
 	return t
 }
 
-// Lookup returns the row registered for k.
-func (t KeyedTable[K, C, T]) Lookup(k K) (KeyedRow[K, C, T], bool) {
-	r, ok := t.rows[k]
-	return r, ok
-}
-
 // Keys lists the registered keys in declaration order — the
 // exhaustiveness surface stage tests and archguard compare
 // against the kind enumerations.

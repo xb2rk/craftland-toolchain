@@ -102,9 +102,6 @@ func TestStableIDReservedSkipProbes(t *testing.T) {
 	if got := a.StableID(ns, key); got != dialect.ID(want) {
 		t.Fatalf("StableID=%d want probed %d (reserved %d)", got, want, blocked)
 	}
-	if !a.IsReserved(dialect.ID(blocked)) {
-		t.Fatalf("IsReserved(%d)=false", blocked)
-	}
 }
 
 func TestAllocateOrderIndependent(t *testing.T) {
@@ -267,13 +264,5 @@ func TestAllocateSetIndependentOfAdditions(t *testing.T) {
 	dc.AllocateSet(extra)
 	if got, want := dc.InternType("List<int>", DerivedList, []dialect.ID{dialect.ID(intPin)}), da.InternType("List<int>", DerivedList, []dialect.ID{dialect.ID(intPin)}); got != want || got == 0 {
 		t.Fatalf("derived id changed after additions: %d vs %d", got, want)
-	}
-}
-
-func TestReserveAfterConstruction(t *testing.T) {
-	a := New(dialect.IDFloor, nil)
-	a.Reserve(1234567)
-	if !a.IsReserved(1234567) || a.IsReserved(7654321) {
-		t.Fatalf("Reserve/IsReserved mismatch")
 	}
 }

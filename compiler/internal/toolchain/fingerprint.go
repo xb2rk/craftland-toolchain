@@ -6,11 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"io/fs"
 	"sort"
-
-	"craftland/compiler/internal/contract"
-	"craftland/compiler/internal/source"
 )
 
 // registrationIDPrefix marks editor registration IDs that the
@@ -355,20 +351,4 @@ func EditorFingerprintParts(data []byte) (stable, generation string, err error) 
 	th := sha256.Sum256(tb)
 	generation = "generation:" + hex.EncodeToString(th[:])
 	return stable, generation, nil
-}
-
-// LoadEditorFingerprint reads EditorGenSymbol.json at p exactly
-// once and returns its stable/generation fingerprint parts plus
-// the raw content digest.
-func LoadEditorFingerprint(fsys fs.FS, p string) (stable, generation string, digest contract.Digest, err error) {
-	data, err := fs.ReadFile(fsys, source.NormalizePath(p))
-	if err != nil {
-		return "", "", contract.Digest{}, fmt.Errorf("toolchain: read editor symbol %s: %w", p, err)
-	}
-	digest = contract.SumSHA256(data)
-	stable, generation, err = EditorFingerprintParts(data)
-	if err != nil {
-		return "", "", contract.Digest{}, err
-	}
-	return stable, generation, digest, nil
 }

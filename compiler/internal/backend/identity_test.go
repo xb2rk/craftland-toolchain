@@ -82,12 +82,6 @@ func TestProofRoundTripAndTamper(t *testing.T) {
 	if err := VerifyProof(proof, extra); err == nil {
 		t.Fatal("VerifyProof accepted extra file")
 	}
-	if got := BundleDigest(files); got == "" || got != BundleDigest(map[string][]byte{
-		assembly.ScriptManifestFileName: files[assembly.ScriptManifestFileName],
-		"blob1":                         {1, 2, 3},
-	}) {
-		t.Fatalf("BundleDigest not order-independent: %s", got)
-	}
 	// Digests pin exact bytes.
 	sum := FileDigests(map[string][]byte{"a": []byte("abc")})["a"]
 	if want := "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"; sum != want {

@@ -36,12 +36,6 @@ type Backend struct{}
 // New returns a stateless Backend.
 func New() *Backend { return &Backend{} }
 
-// Name identifies this producer (recorded in every identity).
-func (b *Backend) Name() string { return ProducerName }
-
-// Version identifies this producer build (recorded in identity).
-func (b *Backend) Version() string { return ProducerVersion }
-
 // Compile runs one full compile over prepared inputs and returns
 // the verified bundle: identity + proof over the emitted files,
 // the structural validation verdict (session validates every

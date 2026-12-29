@@ -52,7 +52,6 @@ type Allocator struct {
 	taken    map[dialect.ID]string
 	spaces   map[Space]map[string]dialect.ID
 	derived  map[string]DerivedType
-	byID     map[dialect.ID]DerivedType
 	frozen   bool
 	missing  map[string]bool
 	exceeded bool
@@ -74,20 +73,11 @@ func New(seedEff dialect.ID, reserved map[dialect.ID]bool) *Allocator {
 	}
 }
 
-// SeedEff returns the effective seed the allocator was built with.
-func (a *Allocator) SeedEff() dialect.ID { return a.seedEff }
-
 // Exceeded reports whether the allocatable range was exhausted
 // (seed at/above the ceiling, or no free ID found within the
 // bounded probe). Session turns this into a diagnostic; the
 // allocator never reports on its own.
 func (a *Allocator) Exceeded() bool { return a.exceeded }
-
-// Reserve marks an ID as editor-reserved so probing avoids it.
-func (a *Allocator) Reserve(id dialect.ID) { a.reserved[id] = true }
-
-// IsReserved reports whether id is in the reserved set.
-func (a *Allocator) IsReserved(id dialect.ID) bool { return a.reserved[id] }
 
 // StableHash is the deterministic keyed hash behind StableID:
 // sha256(namespace || 0 || key || 0 || salt), first 8 bytes

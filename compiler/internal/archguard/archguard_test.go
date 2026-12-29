@@ -325,7 +325,7 @@ var fieldRatchet = map[string]int{
 	// alloc (Phase 2): pure mechanics package — seed/reserved
 	// arrive as plain inputs from session, so the struct must not
 	// grow a back-pointer to toolchain/frontend.
-	"alloc.Allocator":   9, // +byID DerivedByID index (8R Inc3-perf)
+	"alloc.Allocator":   8, // -byID lazy DerivedByID index removed with its only reader (Phase 10.1 dead sweep)
 	"alloc.DerivedType": 4,
 	"alloc.BulkItem":    2,
 	// ir (Phase 2): every exported IR struct capped at landing

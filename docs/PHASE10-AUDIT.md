@@ -246,3 +246,24 @@ Phase 3). `archived/` đóng băng, không viết lại.
 
 Mọi increment: `go test ./compiler/... -count=1` + vet + parity liên quan +
 binary 6 project khi chạm ngữ nghĩa; ghi số LOC trước/sau trong commit.
+
+## Kết quả thực thi 10.1 (2026-12-29)
+
+Đã xoá 15 hàm unreachable, deadcode 68 → 53, binary byte-identical
+(LethalRun kiểm chứng SHA-256): alloc `SeedEff`/`Reserve`/`IsReserved`/
+`FamilyID`/`DerivedByID` (+field `byID` và test của nó), contract
+`Bag.Warning` + `KeyedTable.Lookup`, backend `BundleDigest`/
+`SortSourceFiles`/`Name`/`Version`, toolchain `NewGeneration`/
+`LoadEditorFingerprint`, assembly `containsString`/`SourceKeyFromDisplay`
+(+test nghịch đảo của nó).
+
+Giữ lại có chủ ý sau đối chiếu tham chiếu (khác nhãn DELETE ban đầu):
+`alloc.Exceeded` (tín hiệu fail-closed được sema/alloc test pin),
+`contract.Bag.Sorted`+`compareDiagnostics` (parity test dùng để so
+diagnostic tất định), `Bag.Warningf` (contract test pin dedupe warning),
+`KeyedTable.Keys` (lower/emit/sema HeaderKinds dùng), toolchain
+`GraphRegistrationID`/`GraphFieldID`/`EnumMemberValue` (toolchain test pin
+parse snapshot; Phase 11 có thể cần registration IDs), các `All*`
+enumeration ở dialect/ir (test pin vocabulary + archguard exhaustiveness).
+Nhóm sema ~22 hàm unreachable để dành 10.6 rà soát theo từng symbol đối
+chiếu test nội bộ sema.

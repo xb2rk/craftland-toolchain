@@ -90,12 +90,6 @@ func (g *Generation) IdentityParts(sourcesDigest string, mode, gateContext int, 
 	}
 }
 
-// NewGeneration builds a generation from the mirror and library
-// sources (no editor tier).
-func NewGeneration(id string, mirror *Mirror, libs []source.File) *Generation {
-	return NewGenerationFull(id, mirror, libs, nil, "", nil)
-}
-
 // NewGenerationFull additionally records EditorGen lib sources,
 // the parsed editor snapshot, and its stable fingerprint.
 // RawDigest covers every input byte digest including editor

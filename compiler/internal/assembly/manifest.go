@@ -211,15 +211,6 @@ func BuildManifest(files []*ir.File, graphs []emit.EmittedGraph, rows map[string
 	return m, bag
 }
 
-func containsString(list []string, want string) bool {
-	for _, s := range list {
-		if s == want {
-			return true
-		}
-	}
-	return false
-}
-
 func rowNonEmpty(r DependencyRow) bool {
 	return len(r.Scripts) > 0 || len(r.ComponentItems) > 0 ||
 		len(r.PartialPropItems) > 0 || len(r.EnumItems) > 0 || len(r.EventItems) > 0

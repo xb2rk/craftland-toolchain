@@ -26,16 +26,6 @@ func DisplayPath(path string) string {
 // DisplayPathFunc returns DisplayPath as an emit.Deps seam func.
 func DisplayPathFunc() func(string) string { return DisplayPath }
 
-// SourceKeyFromDisplay inverts DisplayPath (V1 emit/files.go):
-// backslashes fold to slashes, one leading "./" and one leading
-// "Assets/" strip.
-func SourceKeyFromDisplay(p string) string {
-	p = strings.ReplaceAll(p, "\\", "/")
-	p = strings.TrimPrefix(p, "./")
-	p = strings.TrimPrefix(p, "Assets/")
-	return p
-}
-
 // BlobSourcePath decodes a blob/graph name back to its display
 // path (V1 generation/manifest.go BlobSourcePath): the name is
 // base64(prefix || displayPath) with an optional .fccb suffix.

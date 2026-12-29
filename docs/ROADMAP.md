@@ -731,6 +731,10 @@ Big-bang/breaking-change được phép *trong ranh giới một package*; khôn
   244, `validate.Validate` ~250, `session.Compile` 172, `assembly.GraphRow` 165), helper trùng lặp,
   vùng field-ratchet đang căng, seam stringly còn sót. Mỗi finding gắn nhãn *xoá / đơn giản hoá /
   giữ (kèm lý do)*.
+- **10.1 Xoá chết đợt 1 — DONE 2026-12-29**: xoá 15 hàm unreachable (alloc/contract/backend/
+  toolchain/assembly), deadcode 68→53, vài mục giữ lại có chủ ý vì test/archguard pin
+  (`Exceeded`, `Bag.Sorted`, snapshot getters, `All*` enumerations) — chi tiết ở mục
+  "Kết quả thực thi 10.1" trong `docs/PHASE10-AUDIT.md`.
 - **10.1…N — mỗi package một increment**: tự do viết lại nội bộ và API nội bộ; bất biến: contract
   vào/ra của package, DAG archguard, và **output byte-identical trên 6 project thật**. Đổi behavior
   chủ ý → thêm row `intentional-delta` vào FEATURE-MATRIX *trước* khi code. Thứ tự ROI đề xuất:

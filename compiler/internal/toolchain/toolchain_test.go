@@ -266,7 +266,7 @@ func TestGenerationDigestSplit(t *testing.T) {
 	if g3.SemanticDigest == g1.SemanticDigest {
 		t.Fatal("different stable fingerprint must change semantic digest")
 	}
-	g4 := toolchain.NewGeneration("gen", mirror, []source.File{lib})
+	g4 := toolchain.NewGenerationFull("gen", mirror, []source.File{lib}, nil, "", nil)
 	if g4.Digest.IsZero() || g4.RawDigest != g4.Digest {
 		t.Fatal("descriptor-free generation digest must be populated")
 	}

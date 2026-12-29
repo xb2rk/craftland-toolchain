@@ -26,26 +26,6 @@ func TestDisplayPathPinsV1Rule(t *testing.T) {
 	}
 }
 
-// TestSourceKeyFromDisplayInvertsDisplay pins the V1
-// SourceKeyFromDisplay inverse (emit/files.go): strip ./ then
-// a single Assets/ prefix.
-func TestSourceKeyFromDisplayInvertsDisplay(t *testing.T) {
-	cases := map[string]string{
-		"./Assets/Main.fcg":      "Main.fcg",
-		"./Assets/Sub/Types.fcc": "Sub/Types.fcc",
-		"Main.fcg":               "Main.fcg",
-		`.\Assets\Main.fcg`:      "Main.fcg",
-	}
-	for in, want := range cases {
-		if got := assembly.SourceKeyFromDisplay(in); got != want {
-			t.Errorf("SourceKeyFromDisplay(%q) = %q, want %q", in, got, want)
-		}
-	}
-	if got := assembly.SourceKeyFromDisplay(assembly.DisplayPath("Assets/Main.fcg")); got != "Main.fcg" {
-		t.Errorf("round-trip = %q, want Main.fcg", got)
-	}
-}
-
 // TestBlobIDRoundTrip pins the editor BlobID formula
 // base64(prefix || displayPath) and its inverse, plus the
 // fail-closed validation of V1 loader/editor.go BlobID.

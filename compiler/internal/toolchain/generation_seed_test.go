@@ -12,7 +12,7 @@ import (
 // set is the snapshot's reserved IDs handed to the allocator
 // verbatim (previously dropped at the session wiring).
 func TestGenerationSeedAndReserved(t *testing.T) {
-	gen := toolchain.NewGeneration("t", nil, nil)
+	gen := toolchain.NewGenerationFull("t", nil, nil, nil, "", nil)
 	if got := gen.SeedEff(); got != dialect.IDFloor {
 		t.Errorf("no-editor SeedEff = %d, want floor %d", got, dialect.IDFloor)
 	}

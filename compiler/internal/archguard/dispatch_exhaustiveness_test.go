@@ -129,7 +129,7 @@ func TestEmitKindDispatchExhaustiveness(t *testing.T) {
 // emit production code imports neither alloc nor toolchain
 // and never touches mirror tables directly. Numeric
 // identity arrives through sema.Registry oracle methods
-// (APIID, EventIDByName, PropBinding, DerivedByID, IDFor,
+// (APIID, EventIDByName, PropBinding, IDFor,
 // StableID) — the DAG allowlist above pins the import edge,
 // this scan pins the selector surface.
 func TestEmitIdentityOracleOnly(t *testing.T) {

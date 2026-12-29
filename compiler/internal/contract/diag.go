@@ -100,12 +100,6 @@ func (b *Bag) Error(rule RuleID, phase Phase, span Span, msg string) {
 	b.Add(Diagnostic{Rule: rule, Severity: SeverityError, Phase: phase, Span: span, Message: msg})
 }
 
-// Warning records a warning-severity diagnostic with a
-// preformatted message.
-func (b *Bag) Warning(rule RuleID, phase Phase, span Span, msg string) {
-	b.Add(Diagnostic{Rule: rule, Severity: SeverityWarning, Phase: phase, Span: span, Message: msg})
-}
-
 // Errorf records an error diagnostic, formatting the message here
 // so producers never Sprintf into a Diagnostic themselves.
 func (b *Bag) Errorf(rule RuleID, phase Phase, span Span, format string, args ...any) {
@@ -115,7 +109,7 @@ func (b *Bag) Errorf(rule RuleID, phase Phase, span Span, format string, args ..
 // Warningf records a warning diagnostic, formatting the message
 // here (see Errorf).
 func (b *Bag) Warningf(rule RuleID, phase Phase, span Span, format string, args ...any) {
-	b.Warning(rule, phase, span, fmt.Sprintf(format, args...))
+	b.Add(Diagnostic{Rule: rule, Severity: SeverityWarning, Phase: phase, Span: span, Message: fmt.Sprintf(format, args...)})
 }
 
 // Items returns a defensive copy of the collected diagnostics in

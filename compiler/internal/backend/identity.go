@@ -14,8 +14,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"slices"
-	"sort"
 	"strconv"
 
 	"craftland/compiler/internal/assembly"
@@ -228,23 +226,6 @@ func VerifyProof(proof Proof, files map[string][]byte) error {
 	return nil
 }
 
-// BundleDigest hashes the output file set canonically (sorted
-// paths, length-prefixed contents).
-func BundleDigest(files map[string][]byte) string {
-	names := make([]string, 0, len(files))
-	for name := range files {
-		names = append(names, name)
-	}
-	slices.Sort(names)
-	h := sha256.New()
-	for _, name := range names {
-		data := files[name]
-		fmt.Fprintf(h, "%s\x00%d\n", name, len(data))
-		h.Write(data)
-	}
-	return hex.EncodeToString(h.Sum(nil))
-}
-
 // FileDigests returns path -> SHA-256 hex for every file.
 func FileDigests(files map[string][]byte) map[string]string {
 	out := make(map[string]string, len(files))
@@ -305,11 +286,3 @@ type VerifiedBundle struct {
 // completed. Parity's comparator uses it to bind return-class
 // witnesses against the candidate's own registry.
 func (vb VerifiedBundle) ReturnOracle() sema.ReturnClassOracle { return vb.oracle }
-
-// SortSourceFiles returns a defensive sorted copy by path (the
-// canonical input order for digests).
-func SortSourceFiles(files []source.File) []source.File {
-	out := append([]source.File(nil), files...)
-	sort.Slice(out, func(i, j int) bool { return out[i].Path < out[j].Path })
-	return out
-}
