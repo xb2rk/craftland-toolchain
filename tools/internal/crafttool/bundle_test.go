@@ -99,6 +99,31 @@ func TestInstallSwapAndUninstall(t *testing.T) {
 	if err := restoreUninstall(slot); err == nil {
 		t.Fatal("second uninstall should error (no backup)")
 	}
+	// Poison guard: reinstalling the SAME binary after the
+	// .real backups were deleted must not back up our own
+	// wrapper as if it were stock.
+	if err := os.WriteFile(cand, []byte("ours-v1"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := swapInstall(slot, cand); err != nil {
+		t.Fatal(err)
+	}
+	for _, bk := range []string{backup, filepath.Join(slot, slotBackupName("fccompile.exe"))} {
+		if err := os.Remove(bk); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := swapInstall(slot, cand); err != nil {
+		t.Fatal(err)
+	}
+	for _, bk := range []string{backup, filepath.Join(slot, slotBackupName("fccompile.exe"))} {
+		if _, err := os.Stat(bk); !os.IsNotExist(err) {
+			t.Fatalf("backup %s recreated from our own binary (poisoned), stat err = %v", bk, err)
+		}
+	}
+	if got := readMust(t, stock); got != "ours-v1" {
+		t.Fatalf("slot after same-content reinstall = %q, want ours-v1", got)
+	}
 }
 
 func readMust(t *testing.T, path string) string {

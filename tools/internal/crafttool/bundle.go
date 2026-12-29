@@ -383,30 +383,52 @@ func fileExists(path string) bool {
 	return err == nil
 }
 
-func hasAnyStockBackup(slotDir string) bool {
-	for _, name := range slotNames {
-		if fileExists(filepath.Join(slotDir, slotBackupName(name))) {
-			return true
-		}
+// sameFileContent reports whether two files have identical
+// bytes (size first, then SHA-256 via the bundle checksum path).
+func sameFileContent(a, b string) (bool, error) {
+	sa, err := os.Stat(a)
+	if err != nil {
+		return false, err
 	}
-	return false
+	sb, err := os.Stat(b)
+	if err != nil {
+		return false, err
+	}
+	if sa.Size() != sb.Size() {
+		return false, nil
+	}
+	ha, err := fileSHA256(a)
+	if err != nil {
+		return false, err
+	}
+	hb, err := fileSHA256(b)
+	if err != nil {
+		return false, err
+	}
+	return ha == hb, nil
 }
 
 // swapInstall backs up each stock slot binary once (to its .real.exe
-// sibling) and copies candidate into every slot name. If any stock
-// backup already exists, we treat the slot as already installed and
-// never back up a slot file again (it may be our own wrapper).
+// sibling, per name) and copies candidate into every slot name. A
+// backup is taken only when that name has none yet AND the current
+// slot content differs from the candidate — so reinstalling our own
+// binary (e.g. after a user deleted the .real backup) can never
+// poison the backup with our wrapper, and an existing .real is
+// never overwritten (it is the trusted stock copy by definition).
 func swapInstall(slotDir, candidate string) error {
 	if st, err := os.Stat(slotDir); err != nil || !st.IsDir() {
 		return fmt.Errorf("slot dir %s not found (pass --slot)", slotDir)
 	}
-	alreadyInstalled := hasAnyStockBackup(slotDir)
 	for _, name := range slotNames {
 		slot := filepath.Join(slotDir, name)
 		backup := filepath.Join(slotDir, slotBackupName(name))
-		if !alreadyInstalled {
-			if _, err := os.Stat(backup); errors.Is(err, fs.ErrNotExist) {
-				if _, err := os.Stat(slot); err == nil {
+		if !fileExists(backup) {
+			if st, err := os.Stat(slot); err == nil && !st.IsDir() {
+				same, herr := sameFileContent(slot, candidate)
+				if herr != nil {
+					return fmt.Errorf("backup %s: %w", name, herr)
+				}
+				if !same {
 					if err := os.Rename(slot, backup); err != nil {
 						return fmt.Errorf("backup %s: %w", name, err)
 					}

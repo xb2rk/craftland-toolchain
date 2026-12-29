@@ -811,6 +811,25 @@ thay đường nạp snapshot mặc định bằng bản tự sinh (snapshot c�
 Gate: snapshot tự sinh ≡ snapshot Studio trên 6 project thật (field-diff), hoặc báo cáo điểm
 khác biệt còn lại kèm lý do. Không đụng app.asar gốc (read-only evidence như archived/).
 
+## Tools consolidation — một nguồn duy nhất cho install path (sau Phase 10)
+
+Hiện trạng: `crafttool` (Go, tools/go.mod) đã là chủ sở hữu của compiler slot
+(bundle/install/uninstall/cache/verify), còn tầng app.asar (hash-guard từ
+`tools/stock-hashes.json`, build npm, apply/restore) nằm trong
+`tools/studio-common.ps1`, với `install.ps1`/`uninstall.ps1` là shim mỏng.
+Hai nửa này từng drift khỏi nhau (build path `cmd/fccompiler` chết, installer
+bị ghi đè) — kế hoạch gộp: chuyển toàn bộ orchestration asar (resolve stock,
+hash guard, npm build, apply/rollback) vào crafttool dưới dạng subcommand
+(trước lệ `verify` đã exec node), thu hẹp ps1 còn bootstrap shim tìm Go rồi
+gọi crafttool. Pin hiện tại: app.asar có SHA-256 pin trong
+`tools/stock-hashes.json` (enforced fail-closed phía ps1); compiler slot
+không có hash pin của stock (bundle có checksums.sha256 cho candidate).
+Backup `.real.exe`: không bao giờ ghi đè; quyết định backup theo từng tên
+file + so khớp nội dung với candidate (chống tự đầu độc khi reinstall cùng
+binary sau khi xoá backup) — xem swapInstall. Việc gộp chỉ làm khi kiểm
+chứng được trên Studio thật (build candidate + apply/rollback trên thư mục
+tạm trước), không làm mù.
+
 ## Memory mỗi session (protocol)
 
 - Mở đầu: đọc AGENTS + row matrix của package hôm nay + engram search theo topic (vd
