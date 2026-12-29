@@ -1,7 +1,6 @@
 package wire
 
 import (
-	"bytes"
 	"fmt"
 	"sort"
 )
@@ -338,117 +337,159 @@ func EncodeMsg(m *Msg) []byte {
 	if m == nil {
 		return nil
 	}
-	type item struct {
-		num  int
-		data []byte
-	}
-	var items []item
 	fields := make([]Field, 0, len(m.V))
 	for f := range m.V {
 		fields = append(fields, f)
 	}
 	sort.Slice(fields, func(i, j int) bool { return fields[i].num < fields[j].num })
+	// Unknown fields interleave by number. The previous
+	// collect-then-stable-sort emitted known-field values
+	// first on ties; the merge below preserves that order
+	// exactly while writing straight into the output buffer
+	// (Phase 10 tour T2: one pass, no per-value intermediates).
+	unknown := append([]RawField(nil), m.U...)
+	sort.SliceStable(unknown, func(a, b int) bool { return unknown[a].Num < unknown[b].Num })
+	var buf []byte
+	var packed []byte
+	ui := 0
 	for _, f := range fields {
+		for ui < len(unknown) && unknown[ui].Num < f.num {
+			buf = appendRawField(buf, unknown[ui])
+			ui++
+		}
 		spec, known := specOf(f)
 		for _, v := range m.V[f] {
-			var rf *RawField
 			if known {
-				rf = encodeValue(spec, v)
+				buf = appendEncodedValue(buf, spec, v, &packed)
 			} else {
-				rf = encodeLooseValue(f, v)
+				buf = appendLooseValue(buf, f, v, &packed)
 			}
-			if rf == nil {
-				continue
-			}
-			items = append(items, item{rf.Num, EncodeFields([]RawField{*rf})})
 		}
 	}
-	for _, u := range m.U {
-		items = append(items, item{u.Num, EncodeFields([]RawField{u})})
+	for ; ui < len(unknown); ui++ {
+		buf = appendRawField(buf, unknown[ui])
 	}
-	sort.SliceStable(items, func(a, b int) bool { return items[a].num < items[b].num })
-	var buf bytes.Buffer
-	for _, it := range items {
-		buf.Write(it.data)
-	}
-	return buf.Bytes()
+	return buf
 }
 
-// encodeValue encodes one value under its schema spec, returning
-// nil when the concrete type cannot be encoded for that kind.
-func encodeValue(spec FieldSpec, v Value) *RawField {
+// appendRawField encodes one raw field (tag + payload) — the
+// single framing owner shared by EncodeFields and EncodeMsg.
+func appendRawField(dst []byte, f RawField) []byte {
+	dst = AppendVarint(dst, uint64(f.Num<<3|f.Wire))
+	switch f.Wire {
+	case 0:
+		dst = AppendVarint(dst, f.Var)
+	case 2:
+		dst = AppendVarint(dst, uint64(len(f.Data)))
+		dst = append(dst, f.Data...)
+	case 5, 1:
+		dst = append(dst, f.Data...)
+	}
+	return dst
+}
+
+// appendEncodedValue appends one value under its schema spec
+// directly to dst; unencodable concrete types append nothing
+// (the previous encodeValue returned nil for them). packed is
+// reusable scratch for KindPacked payloads.
+func appendEncodedValue(dst []byte, spec FieldSpec, v Value, packed *[]byte) []byte {
 	num := spec.Field.num
 	switch spec.Kind {
 	case KindString:
 		s, ok := v.(StringValue)
 		if !ok {
-			return nil
+			return dst
 		}
-		return &RawField{Num: num, Wire: 2, Data: []byte(s)}
+		dst = AppendVarint(dst, uint64(num<<3|2))
+		dst = AppendVarint(dst, uint64(len(s)))
+		return append(dst, s...)
 	case KindPacked:
 		list, ok := v.(PackedValue)
 		if !ok {
-			return nil
+			return dst
 		}
-		var packed []byte
+		*packed = (*packed)[:0]
 		for _, x := range list {
-			packed = AppendVarint(packed, uint64(x))
+			*packed = AppendVarint(*packed, uint64(x))
 		}
-		return &RawField{Num: num, Wire: 2, Data: packed}
+		dst = AppendVarint(dst, uint64(num<<3|2))
+		dst = AppendVarint(dst, uint64(len(*packed)))
+		return append(dst, (*packed)...)
 	case KindMessage:
 		switch t := v.(type) {
 		case MessageValue:
-			return &RawField{Num: num, Wire: 2, Data: EncodeMsg(t.Msg)}
+			data := EncodeMsg(t.Msg)
+			dst = AppendVarint(dst, uint64(num<<3|2))
+			dst = AppendVarint(dst, uint64(len(data)))
+			return append(dst, data...)
 		case BytesValue:
-			return &RawField{Num: num, Wire: 2, Data: t}
+			dst = AppendVarint(dst, uint64(num<<3|2))
+			dst = AppendVarint(dst, uint64(len(t)))
+			return append(dst, t...)
 		case VarintValue:
-			return &RawField{Num: num, Wire: 0, Var: uint64(t)}
+			dst = AppendVarint(dst, uint64(num<<3|0))
+			return AppendVarint(dst, uint64(t))
 		}
-		return nil
+		return dst
 	case KindFixed:
 		bs, ok := v.(BytesValue)
 		if !ok || len(bs) != 4 {
-			return nil
+			return dst
 		}
-		return &RawField{Num: num, Wire: 5, Data: bs}
+		dst = AppendVarint(dst, uint64(num<<3|5))
+		return append(dst, bs...)
 	case KindOpaque:
 		switch t := v.(type) {
 		case BytesValue:
-			return &RawField{Num: num, Wire: 2, Data: t}
+			dst = AppendVarint(dst, uint64(num<<3|2))
+			dst = AppendVarint(dst, uint64(len(t)))
+			return append(dst, t...)
 		case VarintValue:
-			return &RawField{Num: num, Wire: 0, Var: uint64(t)}
+			dst = AppendVarint(dst, uint64(num<<3|0))
+			return AppendVarint(dst, uint64(t))
 		}
-		return nil
+		return dst
 	default: // KindVarint
 		u, ok := v.(VarintValue)
 		if !ok {
-			return nil
+			return dst
 		}
-		return &RawField{Num: num, Wire: 0, Var: uint64(u)}
+		dst = AppendVarint(dst, uint64(num<<3|0))
+		return AppendVarint(dst, uint64(u))
 	}
 }
 
-// encodeLooseValue encodes a value whose field is not in the
+// appendLooseValue encodes a value whose field is not in the
 // schema (hand-assembled Msg bypassing Set): the concrete type
 // decides the wire shape, so nothing is silently dropped.
-func encodeLooseValue(f Field, v Value) *RawField {
+func appendLooseValue(dst []byte, f Field, v Value, packed *[]byte) []byte {
 	switch t := v.(type) {
 	case VarintValue:
-		return &RawField{Num: f.num, Wire: 0, Var: uint64(t)}
+		dst = AppendVarint(dst, uint64(f.num<<3|0))
+		return AppendVarint(dst, uint64(t))
 	case StringValue:
-		return &RawField{Num: f.num, Wire: 2, Data: []byte(t)}
+		dst = AppendVarint(dst, uint64(f.num<<3|2))
+		dst = AppendVarint(dst, uint64(len(t)))
+		return append(dst, t...)
 	case BytesValue:
-		return &RawField{Num: f.num, Wire: 2, Data: t}
+		dst = AppendVarint(dst, uint64(f.num<<3|2))
+		dst = AppendVarint(dst, uint64(len(t)))
+		return append(dst, t...)
 	case PackedValue:
-		var packed []byte
+		*packed = (*packed)[:0]
 		for _, x := range t {
-			packed = AppendVarint(packed, uint64(x))
+			*packed = AppendVarint(*packed, uint64(x))
 		}
-		return &RawField{Num: f.num, Wire: 2, Data: packed}
+		dst = AppendVarint(dst, uint64(f.num<<3|2))
+		dst = AppendVarint(dst, uint64(len(*packed)))
+		return append(dst, (*packed)...)
 	case MessageValue:
-		return &RawField{Num: f.num, Wire: 2, Data: EncodeMsg(t.Msg)}
+		data := EncodeMsg(t.Msg)
+		dst = AppendVarint(dst, uint64(f.num<<3|2))
+		dst = AppendVarint(dst, uint64(len(data)))
+		return append(dst, data...)
 	}
-	return nil
+	return dst
 }
 
 // DecodeBlob decodes a wrapped UGC blob: it requires the
