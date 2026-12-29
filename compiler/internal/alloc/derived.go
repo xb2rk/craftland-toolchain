@@ -2,6 +2,8 @@ package alloc
 
 import (
 	"slices"
+
+	"craftland/compiler/internal/dialect"
 )
 
 // DerivedType is one interned structural (anonymous) type entry:
@@ -21,9 +23,9 @@ type DerivedType struct {
 // MissingTypes and returns 0 instead of allocating: the sema
 // symbol phase must have pre-resolved every derived type the
 // lowering pass can request, in deterministic order.
-func (a *Allocator) InternType(key, kind string, parts []uint64) uint64 {
+func (a *Allocator) InternType(key, kind string, parts []uint64) dialect.ID {
 	if old, ok := a.derived[key]; ok {
-		return old.ID
+		return dialect.ID(old.ID)
 	}
 	if a.frozen {
 		if a.missing == nil {
@@ -34,7 +36,7 @@ func (a *Allocator) InternType(key, kind string, parts []uint64) uint64 {
 	}
 	id := a.StableID("derived:"+kind, key)
 	if id != 0 {
-		a.derived[key] = DerivedType{ID: id, Key: key, Kind: kind, Parts: slices.Clone(parts)}
+		a.derived[key] = DerivedType{ID: id.Uint64(), Key: key, Kind: kind, Parts: slices.Clone(parts)}
 	}
 	return id
 }

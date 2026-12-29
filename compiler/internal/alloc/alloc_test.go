@@ -21,12 +21,12 @@ import (
 // the formula, not to captured output.
 func expectedID(seedEff uint64, namespace, key string, reserved, taken map[uint64]bool) uint64 {
 	minID := seedEff + 1
-	span := dialect.MaxStableID - minID + 1
+	span := dialect.MaxStableID.Uint64() - minID + 1
 	for salt := uint64(0); ; salt++ {
 		h := sha256.New()
 		fmt.Fprintf(h, "%s\x00%s\x00%d", namespace, key, salt)
 		sum := h.Sum(nil)
-		id := minID + (binary.BigEndian.Uint64(sum[:8])&dialect.MaxStableID)%span
+		id := minID + (binary.BigEndian.Uint64(sum[:8])&dialect.MaxStableID.Uint64())%span
 		if reserved[id] || taken[id] {
 			continue
 		}
@@ -70,13 +70,13 @@ func TestStableIDMatchesDocumentedFormula(t *testing.T) {
 	for _, g := range c.Golden {
 		want := expectedID(c.SeedEff, g.Namespace, g.Key, nil, taken)
 		got := a.StableID(g.Namespace, g.Key)
-		if got != want {
+		if got != dialect.ID(want) {
 			t.Fatalf("%s/%s: StableID=%d want formula %d", g.Namespace, g.Key, got, want)
 		}
-		if got == 0 || got <= c.SeedEff || got > dialect.MaxStableID {
+		if got == 0 || got.Uint64() <= c.SeedEff || got > dialect.MaxStableID {
 			t.Fatalf("%s/%s: id %d out of range", g.Namespace, g.Key, got)
 		}
-		taken[got] = true
+		taken[got.Uint64()] = true
 	}
 	if StableHash("prop", "Monster.HP", 0) != expectedHash("prop", "Monster.HP", 0) {
 		t.Fatalf("StableHash drifted from documented formula")
@@ -87,7 +87,7 @@ func expectedHash(namespace, key string, salt uint64) uint64 {
 	h := sha256.New()
 	fmt.Fprintf(h, "%s\x00%s\x00%d", namespace, key, salt)
 	sum := h.Sum(nil)
-	return binary.BigEndian.Uint64(sum[:8]) & dialect.MaxStableID
+	return binary.BigEndian.Uint64(sum[:8]) & dialect.MaxStableID.Uint64()
 }
 
 func TestStableIDReservedSkipProbes(t *testing.T) {
@@ -99,7 +99,7 @@ func TestStableIDReservedSkipProbes(t *testing.T) {
 		t.Fatalf("test setup: probe did not move past reserved id %d", blocked)
 	}
 	a := New(c.SeedEff, map[uint64]bool{blocked: true})
-	if got := a.StableID(ns, key); got != want {
+	if got := a.StableID(ns, key); got != dialect.ID(want) {
 		t.Fatalf("StableID=%d want probed %d (reserved %d)", got, want, blocked)
 	}
 	if !a.IsReserved(blocked) {
@@ -168,20 +168,20 @@ func TestInternTypeAndFreeze(t *testing.T) {
 		t.Fatalf("MissingTypes=%v, want Map<string,int> recorded", missing)
 	}
 	dts := a.DerivedTypes()
-	if len(dts) != 1 || dts[0].ID != id || dts[0].Key != "List<int>" || !slices.Equal(dts[0].Parts, []uint64{7}) {
+	if len(dts) != 1 || dts[0].ID != id.Uint64() || dts[0].Key != "List<int>" || !slices.Equal(dts[0].Parts, []uint64{7}) {
 		t.Fatalf("DerivedTypes=%+v", dts)
 	}
 }
 
 func TestExceededFailsClosed(t *testing.T) {
-	a := New(dialect.MaxStableID, nil)
+	a := New(dialect.MaxStableID.Uint64(), nil)
 	if got := a.StableID("type", "MyType"); got != 0 {
 		t.Fatalf("seed at ceiling: StableID=%d want 0", got)
 	}
 	if !a.Exceeded() {
 		t.Fatalf("Exceeded()=false after range exhaustion")
 	}
-	b := New(dialect.MaxStableID+1, nil)
+	b := New(dialect.MaxStableID.Uint64()+1, nil)
 	if got := b.Allocate(SpaceType, "MyType"); got != 0 || !b.Exceeded() {
 		t.Fatalf("seed past ceiling: id=%d exceeded=%v", got, b.Exceeded())
 	}

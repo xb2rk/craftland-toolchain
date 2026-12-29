@@ -47,7 +47,30 @@ func funcTypeOf(params []ir.TypeRef, result *ir.TypeRef) ir.TypeRef {
 		ft.Sig.Params = append(ft.Sig.Params, ir.Param{Type: p, Slot: -1})
 	}
 	ft.Sig.Result = result
-	return ir.TypeRef{Class: ir.TypeFunc, Payload: &ir.FuncPayload{Func: ft}}
+	// Stamp as lower would: func storage is the FuncPoint
+	// mirror carrier (4243 in testMirror).
+	return ir.TypeRef{
+		Class: ir.TypeFunc,
+		IDs: ir.TypeIDs{
+			Storage: 4243, HasStorage: true,
+		},
+		Payload: &ir.FuncPayload{Func: ft},
+	}
+}
+
+// propRegistry builds the hermetic builtin registry whose View
+// component carries Title, joined to testMirror's stock prop ID
+// 5555 (Phase 8R Inc2: property lookup lives in Registry).
+func propRegistry() *sema.Registry {
+	reg := sema.Build(nil, []*ast.File{{
+		Path: "Lib.fcc",
+		HeaderDecls: []ast.Decl{&ast.ComponentDecl{
+			Name:   ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeNamed, Name: "View"}},
+			Fields: []ast.FieldDecl{{Name: "Title"}},
+		}},
+	}}, nil, nil)
+	reg.AttachMirror(testMirror())
+	return reg
 }
 
 // emitFieldInit emits a one-field graph whose field initializer
@@ -219,7 +242,7 @@ func TestEmitCallShapes(t *testing.T) {
 func TestEmitMemberReads(t *testing.T) {
 	intT := intType()
 	strT := scalar(dialect.BuiltinString)
-	deps := emit.Deps{Mirror: testMirror()}
+	deps := emit.Deps{Mirror: testMirror(), Reg: propRegistry()}
 	// Graph field via alias head.
 	gfObj := identE("Other", -1, sema.NewGraphRef(otherGraphID, true), scalar(dialect.BuiltinStaticScriptID), sp(4, 3))
 	gf := &ir.Expr{
@@ -498,7 +521,7 @@ func TestEmitEntityAndFuncValues(t *testing.T) {
 	if bag.HasErrors() {
 		t.Fatalf("event diags: %v", bag.Items())
 	}
-	if iv, ok := v.GetVar(wire.VarValue_Int64Value); !ok || iv != allocID {
+	if iv, ok := v.GetVar(wire.VarValue_Int64Value); !ok || iv != allocID.Uint64() {
 		t.Errorf("event value = %d,%v want allocated %d", iv, ok, allocID)
 	}
 	// Editor event value via the joined wire ID (snapshot
@@ -635,7 +658,7 @@ func TestEmitLocalReadAndOutVar(t *testing.T) {
 	if code, _ := vd.GetVar(wire.FuncCaller_Type); code != 2004 {
 		t.Errorf("vardecl opcode = %d, want DefLocalVar 2004", code)
 	}
-	if rt, _ := vd.GetVar(wire.FuncCaller_ReturnType); rt != dialect.RetSub {
+	if rt, _ := vd.GetVar(wire.FuncCaller_ReturnType); rt != dialect.RetSub.Uint64() {
 		t.Errorf("vardecl ReturnType = %d, want RetSub %d", rt, dialect.RetSub)
 	}
 	vparams := vd.GetMessages(wire.FuncCaller_Params)

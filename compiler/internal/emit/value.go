@@ -199,7 +199,7 @@ func (b *builder) emitTupleValue(fc *fnCtx, e *ir.Expr) *wire.Msg {
 	p := e.Payload.(*ir.TuplePayload)
 	var declFields []ir.Field
 	if e.HasType && e.Type.HasSymbol {
-		declFields = b.tupleFields[e.Type.SymbolID]
+		declFields = b.tupleFields[e.Type.SymbolID.Uint64()]
 	}
 	if len(declFields) == 0 {
 		items := make([]*wire.Msg, 0, len(p.Fields))

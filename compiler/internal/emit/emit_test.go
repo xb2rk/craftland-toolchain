@@ -9,7 +9,6 @@ import (
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/emit"
 	"craftland/compiler/internal/ir"
-	"craftland/compiler/internal/toolchain"
 	"craftland/compiler/internal/wire"
 )
 
@@ -19,7 +18,18 @@ func sp(line, col int) contract.Span {
 
 func scalar(c dialect.BuiltinType) ir.TypeRef {
 	row, _ := dialect.CarrierOf(c)
-	return ir.TypeRef{Class: ir.TypeScalar, Carrier: c, Scalar: row.Scalar}
+	out := ir.TypeRef{Class: ir.TypeScalar, Carrier: c, Scalar: row.Scalar}
+	// Hand-built IR must carry the stamp lower would write:
+	// scalar pin in all three projections (8R Inc2).
+	if row.HasPin {
+		pin := dialect.ID(row.Pin)
+		out.IDs = ir.TypeIDs{
+			Storage: pin, HasStorage: true,
+			Declared: pin, HasDeclared: true,
+			Return: pin, HasReturn: true,
+		}
+	}
+	return out
 }
 
 func litExpr(kind ir.LiteralKind, text string, t ir.TypeRef, span contract.Span) *ir.Expr {
@@ -157,7 +167,7 @@ func TestEmitEnvelopeAndParams(t *testing.T) {
 		t.Errorf("out param OutType = %d, want int pin 3", v)
 	}
 	ping := fns[1]
-	if v, ok := ping.GetVar(wire.FuncCaller_ReturnType); !ok || v != dialect.RetVoid {
+	if v, ok := ping.GetVar(wire.FuncCaller_ReturnType); !ok || v != dialect.RetVoid.Uint64() {
 		t.Errorf("Ping ReturnType = %d,%v want RetVoid %d", v, ok, dialect.RetVoid)
 	}
 	rules := g.GetMessages(wire.Graph_Rules)
@@ -261,22 +271,34 @@ func TestEmitStorageIDs(t *testing.T) {
 			},
 		}}
 	}
-	// Hermetic: erased list has no mirror -> missing-id diag.
+	// Unstamped generic -> missing-id diag, fail-closed (emit
+	// never falls back to name/mirror lookups; the erase
+	// decision itself is pinned in sema's storage tests).
 	res := runEmit(t, mkFile(listT), emit.Deps{})
 	if !hasEmitRule(res.Diags, emit.RuleEmitMissingID) {
-		t.Errorf("hermetic List result diags = %v, want missing_id", res.Diags.Items())
+		t.Errorf("unstamped List result diags = %v, want missing_id", res.Diags.Items())
 	}
-	// With mirror stub: erased ID flows through.
-	mirror := &toolchain.Mirror{TypesByName: map[string]int64{"List<object>": 4242}}
-	res = runEmit(t, mkFile(listT), emit.Deps{Mirror: mirror})
+	// Stamped erased ID (as lower writes from the mirror join)
+	// flows through verbatim.
+	listT.IDs = ir.TypeIDs{
+		Storage: 4242, HasStorage: true,
+		Return: 4242, HasReturn: true,
+	}
+	res = runEmit(t, mkFile(listT), emit.Deps{})
 	if res.Diags.HasErrors() {
-		t.Fatalf("mirror diags: %v", res.Diags.Items())
+		t.Fatalf("stamped list diags: %v", res.Diags.Items())
 	}
 	fn := res.Graphs[0].Msg.GetMessages(wire.Graph_Functions)[0]
 	if v, _ := fn.GetVar(wire.FuncCaller_ReturnType); v != 4242 {
-		t.Errorf("List ReturnType = %d, want mirror erased 4242", v)
+		t.Errorf("List ReturnType = %d, want stamped erased 4242", v)
 	}
-	// Bare entity result -> dialect pin 240, no mirror needed.
+	// Bare entity result -> dialect pin 240 stamped by lower.
+	erow, _ := dialect.CarrierOf(dialect.BuiltinEntity)
+	entityT.IDs = ir.TypeIDs{
+		Storage: dialect.ID(erow.Pin), HasStorage: true,
+		Declared: dialect.ID(erow.Pin), HasDeclared: true,
+		Return: dialect.ID(erow.Pin), HasReturn: true,
+	}
 	res = runEmit(t, mkFile(entityT), emit.Deps{})
 	if res.Diags.HasErrors() {
 		t.Fatalf("entity diags: %v", res.Diags.Items())

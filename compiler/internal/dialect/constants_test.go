@@ -36,7 +36,7 @@ func TestIDSpaceConstants(t *testing.T) {
 	if uint64(dialect.IDFloor) != f.IDFloor {
 		t.Fatalf("IDFloor = %d, want %d", dialect.IDFloor, f.IDFloor)
 	}
-	if dialect.MaxStableID != f.MaxStableID {
+	if dialect.MaxStableID.Uint64() != f.MaxStableID {
 		t.Fatalf("MaxStableID = %d, want %d", dialect.MaxStableID, f.MaxStableID)
 	}
 	// The floor bounds the reserved stock/editor range from
@@ -46,7 +46,7 @@ func TestIDSpaceConstants(t *testing.T) {
 	if dialect.IDFloor >= dialect.MaxStableID {
 		t.Fatalf("IDFloor %d must be < MaxStableID %d", dialect.IDFloor, dialect.MaxStableID)
 	}
-	if want := (uint64(1) << 53) - 1; dialect.MaxStableID != want {
+	if want := (uint64(1) << 53) - 1; dialect.MaxStableID.Uint64() != want {
 		t.Fatalf("MaxStableID = %d, want 2^53-1 = %d", dialect.MaxStableID, want)
 	}
 	// 2^53-1 is exactly representable and its successor is the

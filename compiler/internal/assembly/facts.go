@@ -68,63 +68,28 @@ func (d *factDeriver) symbolNum(sym sema.SymbolID) (uint64, bool) {
 	if d.al != nil {
 		if space, ok := sema.SpaceForKind(sym.Kind); ok {
 			if id, ok2 := d.al.IDFor(space, sym.String()); ok2 {
-				return id, true
+				return id.Uint64(), true
 			}
 		}
 	}
 	// Stock parts resolve through the joined wire IDs.
 	if d.reg != nil {
-		return d.reg.WireID(sym)
+		if id, ok := d.reg.WireID(sym); ok {
+			return id.Uint64(), true
+		}
 	}
 	return 0, false
 }
 
-// propNum resolves (owner, member) to its property ID through
-// the registry member table — the same lookup emit's propIDFor
-// uses, kept here because facts own the (owner, property) pair.
 // propBinding resolves (property ID, declaring-owner ID) for
-// one property reference. Component identity is by name
-// across tiers (Pattern A): the declaring part may live in
-// another origin's split part, so search every part's members
-// and report that part as the binding owner — the index
-// claims components by their declaring part's ID.
+// one property reference through the single Registry-owned
+// member lookup (Pattern A parts search lives there now).
 func (d *factDeriver) propBinding(owner sema.SymbolID, member string) (uint64, uint64, bool) {
 	if d.reg == nil {
 		return 0, 0, false
 	}
-	parts := []sema.SymbolID{owner}
-	if owner.Kind == sema.KindComponent {
-		parts = parts[:0]
-		for _, e := range d.reg.ComponentEntries(owner.Name) {
-			parts = append(parts, e.ID)
-		}
-	}
-	for _, part := range parts {
-		for _, m := range d.reg.MembersOf(part) {
-			if m.ID.Kind == sema.KindField && m.ID.Name == member {
-				// Field members live in SpaceProp directly (namedSpace
-				// covers top-level kinds only, sema/symbol_phase.go);
-				// stock props resolve through the joined wire IDs.
-				var id uint64
-				var ok bool
-				if d.al != nil {
-					id, ok = d.al.IDFor(alloc.SpaceProp, m.ID.String())
-				}
-				if !ok {
-					id, ok = d.reg.WireID(m.ID)
-				}
-				if !ok {
-					continue
-				}
-				ownerID, ok := d.symbolNum(part)
-				if !ok {
-					continue
-				}
-				return id, ownerID, true
-			}
-		}
-	}
-	return 0, 0, false
+	id, ownerID, ok := d.reg.PropBinding(owner, member, d.al)
+	return id.Uint64(), ownerID.Uint64(), ok
 }
 
 // DeriveFacts builds per-file GraphFacts from lowered IR:
@@ -366,7 +331,7 @@ func (d *factDeriver) walkExpr(e *ir.Expr) {
 // the symbol itself plus generic arguments (entity<T> view).
 func (d *factDeriver) recordTypeComponents(t ir.TypeRef) {
 	if t.HasSymbol && t.SymbolID != 0 {
-		d.facts.Components[t.SymbolID] = true
+		d.facts.Components[t.SymbolID.Uint64()] = true
 	}
 	if gp, ok := t.Payload.(*ir.GenericPayload); ok {
 		for _, a := range gp.Args {

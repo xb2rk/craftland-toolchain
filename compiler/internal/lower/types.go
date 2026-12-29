@@ -17,9 +17,35 @@ func (l *lowerer) convertBySpan(dt ast.DomainType) ir.TypeRef {
 	h, ok := l.res.TypesBySpan[dt.Span()]
 	if !ok {
 		l.diag(RuleLowerTypeMissing, dt.Span(), "no checked type for type position")
-		return ir.TypeRef{Class: ir.TypeUnknown}
+		return unknownTypeRef()
 	}
 	return l.convertType(h, dt.Span())
+}
+
+// unknownTypeRef is the fail-closed IR unknown: storage and
+// return stamp the RetSub sentinel, matching the projection
+// emit applied to TypeUnknown before stamping existed.
+func unknownTypeRef() ir.TypeRef {
+	return ir.TypeRef{
+		Class: ir.TypeUnknown,
+		IDs: ir.TypeIDs{
+			Storage: dialect.RetSub, HasStorage: true,
+			Return: dialect.RetSub, HasReturn: true,
+		},
+	}
+}
+
+// stampIDs fills the wire-ID projections of out from the sema
+// resolver. Lower runs after the allocator freeze, so this is
+// the one place resolution happens; emit/assembly only read.
+func (l *lowerer) stampIDs(out ir.TypeRef, h sema.TypeHandle) ir.TypeRef {
+	set := l.reg.TypeIDs(h, l.al)
+	out.IDs = ir.TypeIDs{
+		Storage: set.Storage, HasStorage: set.HasStorage,
+		Declared: set.Declared, HasDeclared: set.HasDeclared,
+		Return: set.Return, HasReturn: set.HasReturn,
+	}
+	return out
 }
 
 func (l *lowerer) convertBySpanPtr(dt *ast.DomainType) *ir.TypeRef {
@@ -38,17 +64,18 @@ func (l *lowerer) convertBySpanPtr(dt *ast.DomainType) *ir.TypeRef {
 func (l *lowerer) convertType(h sema.TypeHandle, span contract.Span) ir.TypeRef {
 	if !h.Valid() {
 		l.diag(RuleLowerTypeMissing, span, "invalid type handle")
-		return ir.TypeRef{Class: ir.TypeUnknown}
+		return unknownTypeRef()
 	}
 	switch p := h.Payload.(type) {
 	case *sema.ScalarTypePayload:
 		row, _ := dialect.CarrierOf(p.Carrier)
-		return ir.TypeRef{
+		out := ir.TypeRef{
 			Class:        ir.TypeScalar,
 			Carrier:      p.Carrier,
 			Scalar:       row.Scalar,
 			ColorCarrier: p.Carrier == dialect.BuiltinColor,
 		}
+		return l.stampIDs(out, h)
 	case *sema.NamedTypePayload:
 		out := ir.TypeRef{Class: ir.TypeNamed, Name: p.Target.Name}
 		if car, ok := l.reg.ScalarCarrier(h); ok {
@@ -62,7 +89,7 @@ func (l *lowerer) convertType(h sema.TypeHandle, span contract.Span) ir.TypeRef 
 		} else if diag {
 			l.diag(RuleLowerTypeIDMissing, span, "named type %s has no allocated ID", p.Target)
 		}
-		return out
+		return l.stampIDs(out, h)
 	case *sema.ListTypePayload:
 		return l.convertGeneric(h, span, ir.FamilyList, []sema.TypeHandle{p.Elem})
 	case *sema.MapTypePayload:
@@ -90,10 +117,10 @@ func (l *lowerer) convertType(h sema.TypeHandle, span contract.Span) ir.TypeRef 
 		} else {
 			l.diag(RuleLowerTypeIDMissing, span, "func type has no derived ID")
 		}
-		return out
+		return l.stampIDs(out, h)
 	}
 	l.diag(RuleLowerTypeMissing, span, "unhandled type payload %T", h.Payload)
-	return ir.TypeRef{Class: ir.TypeUnknown}
+	return unknownTypeRef()
 }
 
 func (l *lowerer) convertGeneric(h sema.TypeHandle, span contract.Span, fam ir.GenericFamily, args []sema.TypeHandle) ir.TypeRef {
@@ -111,7 +138,7 @@ func (l *lowerer) convertGeneric(h sema.TypeHandle, span contract.Span, fam ir.G
 	} else {
 		l.diag(RuleLowerTypeIDMissing, span, "generic type has no derived ID")
 	}
-	return out
+	return l.stampIDs(out, h)
 }
 
 // numericID resolves the allocated numeric ID for a named type
@@ -119,7 +146,7 @@ func (l *lowerer) convertGeneric(h sema.TypeHandle, span contract.Span, fam ir.G
 // symbols must have been allocated by the symbol phase;
 // builtin/editor named parts wait for the wire-ID join (Task 5)
 // and stay symbol-less without a diagnostic.
-func (l *lowerer) numericID(h sema.TypeHandle, target sema.SymbolID) (uint64, bool, bool) {
+func (l *lowerer) numericID(h sema.TypeHandle, target sema.SymbolID) (dialect.ID, bool, bool) {
 	if target.Kind == sema.KindFuncPoint {
 		id, ok := l.reg.DerivedTypeID(h, l.al)
 		return id, ok, !ok
@@ -151,6 +178,13 @@ func (l *lowerer) convertAlias(e ast.AliasExpr) ir.TypeRef {
 		}
 		return ir.TypeRef{
 			Class: ir.TypeAlias,
+			// Alias roots carry no handle; emit's alias branch
+			// projected them to object (0) — stamp that here
+			// with presence bits (0 is a valid pin).
+			IDs: ir.TypeIDs{
+				Storage: 0, HasStorage: true,
+				Return: 0, HasReturn: true,
+			},
 			Payload: &ir.AliasPayload{
 				Op:           op,
 				Alternatives: []ir.TypeRef{l.convertAlias(a.Left), l.convertAlias(a.Right)},
@@ -158,6 +192,6 @@ func (l *lowerer) convertAlias(e ast.AliasExpr) ir.TypeRef {
 		}
 	default:
 		l.diag(RuleLowerUnsupported, e.Span(), "unhandled alias expr %T", e)
-		return ir.TypeRef{Class: ir.TypeUnknown}
+		return unknownTypeRef()
 	}
 }

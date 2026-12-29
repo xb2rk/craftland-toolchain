@@ -111,13 +111,13 @@ func SymbolNumbers(reg *sema.Registry, al *alloc.Allocator) map[uint64]sema.Symb
 		}
 		if al != nil {
 			if id, ok2 := al.IDFor(space, sym.ID.String()); ok2 {
-				out[id] = sym.ID
+				out[id.Uint64()] = sym.ID
 				continue
 			}
 		}
 		// Stock parts carry joined wire IDs, never allocations.
 		if id, ok2 := reg.WireID(sym.ID); ok2 {
-			out[id] = sym.ID
+			out[id.Uint64()] = sym.ID
 		}
 	}
 	return out
@@ -200,7 +200,7 @@ func BuildIndex(asms []emit.EmittedAssembly, ed *toolchain.EditorSnapshot, reg *
 			if !ok {
 				continue
 			}
-			d.props[id] = propertyEdge{owner: ownerID, name: sym.Name, ownerName: sym.Owner}
+			d.props[id] = propertyEdge{owner: ownerID.Uint64(), name: sym.Name, ownerName: sym.Owner}
 		}
 	}
 	if ed != nil {

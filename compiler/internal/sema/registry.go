@@ -3,6 +3,7 @@ package sema
 import (
 	"sort"
 
+	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/frontend/ast"
 	"craftland/compiler/internal/toolchain"
 )
@@ -163,7 +164,12 @@ type Registry struct {
 	// wireIDs holds stock wire IDs for builtin/editor named
 	// parts (mirror/editor tables), joined at Build/AttachMirror;
 	// project parts resolve through the allocator instead.
-	wireIDs map[SymbolID]uint64
+	wireIDs map[SymbolID]dialect.ID
+	// mirror is retained by AttachMirror so storage
+	// resolution can name stock erased/carrier types
+	// (List<object>, FuncPoint, Property) that have no
+	// single registry symbol to join through wireIDs.
+	mirror *toolchain.Mirror
 }
 
 // Build indexes already-parsed files per origin. Parsing is the

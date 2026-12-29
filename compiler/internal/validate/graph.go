@@ -38,7 +38,7 @@ func (t *symbolTables) checkGraph(gid string, g *wire.Msg, manifest manifestDoc,
 	// whole caller tree; name/arity agreement with graph
 	// declarations is the recorder's contract, not wire).
 	_ = walkCallers(g, func(f *wire.Msg) error {
-		if rt, ok := f.GetVar(wire.FuncCaller_ReturnType); ok && rt != 0 && rt != dialect.RetVoid && rt != dialect.RetSub {
+		if rt, ok := f.GetVar(wire.FuncCaller_ReturnType); ok && rt != 0 && !dialect.IDFromUint64(rt).IsReturnSentinel() {
 			if !t.resolvesTypeLike(rt) {
 				fail(RuleUnresolved, "validate: %s: unresolved return type %d", rel, rt)
 			}

@@ -194,10 +194,10 @@ func TestOpcodeZeroAndSentinels(t *testing.T) {
 	if _, ok := dialect.Opcode(9999).Code(); ok {
 		t.Error("out-of-table opcode must have no code")
 	}
-	if dialect.RetVoid != ^uint64(0) {
-		t.Errorf("RetVoid = %d, want %d", dialect.RetVoid, ^uint64(0))
+	if dialect.RetVoid.Uint64() != ^uint64(0) {
+		t.Errorf("RetVoid = %d, want %d", dialect.RetVoid, -1)
 	}
-	if dialect.RetSub != ^uint64(0)-1 {
-		t.Errorf("RetSub = %d, want %d", dialect.RetSub, ^uint64(0)-1)
+	if dialect.RetSub.Uint64() != ^uint64(0)-1 {
+		t.Errorf("RetSub = %d, want %d", dialect.RetSub, -2)
 	}
 }

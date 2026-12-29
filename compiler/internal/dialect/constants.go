@@ -12,7 +12,7 @@ package dialect
 // is an ID-space constant of the toolchain, not an OB56 feature —
 // hence the name IDFloor, not OB56Floor (the V3 name wrongly
 // implied OB56 origin).
-const IDFloor = 100000
+const IDFloor ID = 100000
 
 // MaxStableID is the largest allocatable ID: 2^53-1, the largest
 // integer exact in float64 and in JS, since IDs cross the
@@ -21,7 +21,7 @@ const IDFloor = 100000
 //
 // Provenance: same as IDFloor — OB55-era, carried into OB56
 // unchanged (V1 alloc StableMaxID).
-const MaxStableID uint64 = (uint64(1) << 53) - 1
+const MaxStableID ID = (ID(1) << 53) - 1
 
 // Assembly generic family tags (UgcType GenericsID): the erased
 // List<object> / Map<object,object> assembly declarations carry

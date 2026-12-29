@@ -167,7 +167,7 @@ func newBuilder(files []*ir.File, deps *Deps) *builder {
 			}
 			if space, ok := sema.SpaceForKind(sym.ID.Kind); ok && deps.Alloc != nil {
 				if id, ok2 := deps.Alloc.IDFor(space, sym.ID.String()); ok2 {
-					b.numToSym[id] = sym.ID
+					b.numToSym[id.Uint64()] = sym.ID
 				}
 			}
 		}

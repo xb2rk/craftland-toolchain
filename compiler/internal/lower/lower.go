@@ -113,7 +113,7 @@ func (l *lowerer) numericFor(id sema.SymbolID) (uint64, bool) {
 		return 0, false
 	}
 	v, ok := l.al.IDFor(space, id.String())
-	return v, ok && v != 0
+	return v.Uint64(), ok && v != 0
 }
 
 func (l *lowerer) fileDecl(f *ast.File) *ir.File {
@@ -290,7 +290,7 @@ func (l *lowerer) eventListener(ev *ast.EventListenerDecl) ir.EventListener {
 			if v, ok3 := l.numericFor(p.Target); ok3 {
 				out.EventID, out.HasEventID = v, true
 			} else if v, ok3 := l.reg.WireID(p.Target); ok3 {
-				out.EventID, out.HasEventID = v, true
+				out.EventID, out.HasEventID = v.Uint64(), true
 			}
 		}
 	}

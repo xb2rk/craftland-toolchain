@@ -332,7 +332,7 @@ func ParseEditorSnapshot(data []byte, ctr EditorContract) (*EditorSnapshot, erro
 	if err != nil || len(prefix) == 0 || len(prefix)%3 != 0 {
 		return nil, fmt.Errorf("toolchain: invalid EditorGen namespace")
 	}
-	if doc.NameSpace.UIDSeed == nil || *doc.NameSpace.UIDSeed > dialect.MaxStableID {
+	if doc.NameSpace.UIDSeed == nil || *doc.NameSpace.UIDSeed > dialect.MaxStableID.Uint64() {
 		return nil, fmt.Errorf("toolchain: invalid EditorGen UIDSeed")
 	}
 	e := &EditorSnapshot{

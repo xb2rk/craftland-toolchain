@@ -266,6 +266,22 @@ archguard chống drift; tránh lỗi V1 (god-object, switch chuỗi, key bare-n
 2. **ID resolution một chủ (increment big-bang trung tâm)**: decision list của `emit/types.go` thành ordered
    rule table ở sema (`storage-*` rows, probe-pinned); lower stamp storage ID + derived ID vào `ir.TypeRef`;
    emit xóa mirror/editor lookup và khôi phục identity từ tên; `assembly/facts` dùng ID đã stamp, xóa `propIDFor` trùng.
+   **DONE (2026-12-29)**: `dialect.ID` (int64, `Uint64`/`IDFromUint64`, `IsAllocated`/`IsStock`/
+   `IsReturnSentinel`) + `IDFloor`/`MaxStableID`/`RetVoid`/`RetSub` chuyển typed; alloc/sema
+   (`DerivedTypeID`, `WireID`) trả `dialect.ID`. Bảng `storageRules` 13 rows trong
+   `sema/storage_ids.go` giữ đúng thứ tự V1/emit cũ; `Registry.PropBinding` là lookup property
+   duy nhất (emit `propID`/`propIDFor` và assembly `propBinding` cũ xóa). `ir.TypeRef` thêm field
+   lồng `IDs TypeIDs{Storage,Declared,Return + Has*}` (ratchet 8→9, `sema.Registry` 9→10 do
+   mirror retention); lower stamp sau freeze (kể cả generic args đệ quy, unknown/alias roots),
+   emit/assembly chỉ đọc stamp và chuyển `Uint64()` ở biên wire — toàn bộ mirror/editor lookup
+   theo tên trong `emit/types.go` đã xóa. Cổng thật: `go test ./compiler/... -count=1` 17 package
+   ok, vet/gofmt sạch, census đủ 6 project 0 diag deterministic (pvz 330/331, fishit 536/537,
+   digapet 256/257, lethalrun 115/116, plantsvspet 118/119, stealapet 319/320), field-diff fish-it
+   vs stock `compiled/` = assemblies=23 graphs=500 manifest=462 — **trùng khít với baseline đo lại
+   tại commit Inc1 trên cùng stock output** (mốc Inc0 ghi 22 do thư mục `compiled/` trên đĩa đã
+   được stock regenerate từ đó; không hồi quy do Inc2), bench `EmitPipeline` 0.956 ms/op (đo lại
+   0.786 ms/op; không chậm hơn baseline 1.02 ms/op). JSON docs của toolchain/validate chưa chuyển `uint64` trần
+   theo quyết định ở Inc7.
 3. **Decl-kind handler tables**: đăng ký handler theo `ir.HeaderKind` cho sema/lower/emit-assembly; archguard ép
    exhaustiveness; tách `emitTupleLikeAssembly` thành handler tuple/component riêng dùng chung helper layout;
    đăng ký generics thành pre-pass tường minh ở session thay vì side-effect lúc encode.

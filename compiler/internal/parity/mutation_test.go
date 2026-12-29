@@ -32,10 +32,10 @@ func cloneBundle(in map[string][]byte) map[string][]byte {
 }
 
 func TestMutationHarness(t *testing.T) {
-	orig := bundleWithIDs(t, dialect.IDFloor, "")
+	orig := bundleWithIDs(t, dialect.IDFloor.Uint64(), "")
 
 	t.Run("accept consistent ID renaming", func(t *testing.T) {
-		renamed := bundleWithIDs(t, dialect.IDFloor*5, "")
+		renamed := bundleWithIDs(t, dialect.IDFloor.Uint64()*5, "")
 		if rep := parity.Compare(orig, renamed, nil); !rep.Equal() {
 			t.Fatalf("renamed bundle must compare equal: %s", rep.Summary())
 		}
@@ -52,7 +52,7 @@ func TestMutationHarness(t *testing.T) {
 				gid, _ := assembly.BlobID(nil, "Main.fcg")
 				g := wire.DecodeMsg(wire.UnwrapBlob(files[gid]), wire.MsgGraph)
 				vd := g.GetMessages(wire.Graph_Variables)[0]
-				vd.Set(wire.VarDef_TypeID, wire.VarintValue(dialect.IDFloor+999))
+				vd.Set(wire.VarDef_TypeID, wire.VarintValue((dialect.IDFloor + 999).Uint64()))
 				files[gid] = wire.WrapBlob(wire.EncodeMsg(g))
 			},
 			check: func(rep parity.Report) bool { return len(rep.GraphDiffs) > 0 },

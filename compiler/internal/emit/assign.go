@@ -14,7 +14,7 @@ import (
 // the RetSub (-2) return sentinel (V1 statementCaller).
 func statementCaller(pos, name string, op uint64, params, subs []*wire.Msg) *wire.Msg {
 	m := callerMsg(pos, name, op, params, subs)
-	m.Set(wire.FuncCaller_ReturnType, wire.VarintValue(dialect.RetSub))
+	m.Set(wire.FuncCaller_ReturnType, wire.VarintValue(dialect.RetSub.Uint64()))
 	return m
 }
 
@@ -326,7 +326,7 @@ func (b *builder) emitIndexCompound(fc *fnCtx, span contract.Span, target *ir.Ex
 		if sym, ok2 := b.symbolOf(p.Object.Type); ok2 && sym.Kind == sema.KindTuple {
 			fam = sema.FamilyList
 		} else if p.Object.Type.HasSymbol {
-			if _, isTuple := b.tupleFields[p.Object.Type.SymbolID]; isTuple {
+			if _, isTuple := b.tupleFields[p.Object.Type.SymbolID.Uint64()]; isTuple {
 				fam = sema.FamilyList
 			} else {
 				b.unsupported(span, "assign compound index on non-collection")

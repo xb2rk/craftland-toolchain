@@ -157,7 +157,7 @@ func namedKindSpelling(k Kind) string {
 // way). It fails closed (0,false) when a part has no ID yet,
 // and after alloc.FreezeTypes for shapes not interned before
 // the freeze (recorded in alloc.MissingTypes).
-func (r *Registry) DerivedTypeID(h TypeHandle, al *alloc.Allocator) (uint64, bool) {
+func (r *Registry) DerivedTypeID(h TypeHandle, al *alloc.Allocator) (dialect.ID, bool) {
 	if !h.Valid() || al == nil {
 		return 0, false
 	}
@@ -167,7 +167,7 @@ func (r *Registry) DerivedTypeID(h TypeHandle, al *alloc.Allocator) (uint64, boo
 		if !ok || !row.HasPin {
 			return 0, false
 		}
-		return row.Pin, true
+		return dialect.ID(row.Pin), true
 	case *NamedTypePayload:
 		if p.Target.Kind == KindFuncPoint {
 			key, _ := r.FuncClassKey(h)
@@ -188,18 +188,18 @@ func (r *Registry) DerivedTypeID(h TypeHandle, al *alloc.Allocator) (uint64, boo
 		// carry the pinned assembly family ID, never an
 		// interned derived entry.
 		if isObjectScalar(p.Elem) {
-			return dialect.AssemblyFamilyList, true
+			return dialect.ID(dialect.AssemblyFamilyList), true
 		}
 		elemID, ok := r.DerivedTypeID(p.Elem, al)
 		if !ok {
 			return 0, false
 		}
 		key, _ := r.DerivedKey(h)
-		id := al.InternType(key, "List", []uint64{elemID})
+		id := al.InternType(key, "List", []uint64{elemID.Uint64()})
 		return id, id != 0
 	case *MapTypePayload:
 		if isObjectScalar(p.Key) && isObjectScalar(p.Elem) {
-			return dialect.AssemblyFamilyMap, true
+			return dialect.ID(dialect.AssemblyFamilyMap), true
 		}
 		keyID, ok := r.DerivedTypeID(p.Key, al)
 		if !ok {
@@ -210,7 +210,7 @@ func (r *Registry) DerivedTypeID(h TypeHandle, al *alloc.Allocator) (uint64, boo
 			return 0, false
 		}
 		key, _ := r.DerivedKey(h)
-		id := al.InternType(key, "Map", []uint64{keyID, elemID})
+		id := al.InternType(key, "Map", []uint64{keyID.Uint64(), elemID.Uint64()})
 		return id, id != 0
 	case *FuncTypePayload:
 		key, _ := r.FuncClassKey(h)
@@ -227,7 +227,7 @@ func (r *Registry) DerivedTypeID(h TypeHandle, al *alloc.Allocator) (uint64, boo
 			if !ok || !row.HasPin {
 				return 0, false
 			}
-			return row.Pin, true
+			return dialect.ID(row.Pin), true
 		}
 		if len(p.Args) != 1 {
 			return 0, false

@@ -186,7 +186,7 @@ func TestDerivedTypeIDInterning(t *testing.T) {
 	found := false
 	for _, dt := range al.DerivedTypes() {
 		if dt.Key == `List["int"]` && dt.Kind == "List" &&
-			len(dt.Parts) == 1 && dt.Parts[0] == 3 && dt.ID == id1 {
+			len(dt.Parts) == 1 && dt.Parts[0] == 3 && dt.ID == id1.Uint64() {
 			found = true
 		}
 	}
@@ -201,7 +201,7 @@ func TestDerivedTypeIDInterning(t *testing.T) {
 		t.Fatalf("Map<string,Mood> intern = %d/%v", mapID, ok)
 	}
 	for _, dt := range al.DerivedTypes() {
-		if dt.ID == mapID && (len(dt.Parts) != 2 || dt.Parts[0] != 5 || dt.Parts[1] != enumID) {
+		if dt.ID == mapID.Uint64() && (len(dt.Parts) != 2 || dt.Parts[0] != 5 || dt.Parts[1] != enumID.Uint64()) {
 			t.Errorf("map parts = %v, want [5 %d]", dt.Parts, enumID)
 		}
 	}
@@ -213,7 +213,7 @@ func TestDerivedTypeIDInterning(t *testing.T) {
 		t.Fatalf("nested list intern = %d/%v", outerID, ok)
 	}
 	for _, dt := range al.DerivedTypes() {
-		if dt.ID == outerID && (len(dt.Parts) != 1 || dt.Parts[0] != innerID) {
+		if dt.ID == outerID.Uint64() && (len(dt.Parts) != 1 || dt.Parts[0] != innerID.Uint64()) {
 			t.Errorf("nested parts = %v, want [%d]", dt.Parts, innerID)
 		}
 	}
@@ -280,7 +280,7 @@ func TestDerivedBareEntityNumeric(t *testing.T) {
 	reg.AllocateNamedSymbols(al)
 	bare := sema.GenericType("entity", nil)
 	row, _ := dialect.CarrierOf(dialect.BuiltinEntity)
-	if id, ok := reg.DerivedTypeID(bare, al); !ok || id != row.Pin {
+	if id, ok := reg.DerivedTypeID(bare, al); !ok || id != dialect.ID(row.Pin) {
 		t.Fatalf("bare entity ID = %d/%v, want dialect pin %d", id, ok, row.Pin)
 	}
 	if len(al.DerivedTypes()) != 0 {
@@ -296,7 +296,7 @@ func TestDerivedBareEntityNumeric(t *testing.T) {
 	}
 	found := false
 	for _, dt := range al.DerivedTypes() {
-		if dt.ID == id && len(dt.Parts) == 1 && dt.Parts[0] == row.Pin {
+		if dt.ID == id.Uint64() && len(dt.Parts) == 1 && dt.Parts[0] == row.Pin {
 			found = true
 		}
 	}
@@ -326,10 +326,10 @@ func TestDerivedAllObjectCollapse(t *testing.T) {
 	al := alloc.New(uint64(dialect.IDFloor), nil)
 	reg.AllocateNamedSymbols(al)
 	obj := sema.ScalarType(dialect.BuiltinObject)
-	if id, ok := reg.DerivedTypeID(sema.ListType(obj), al); !ok || id != dialect.AssemblyFamilyList {
+	if id, ok := reg.DerivedTypeID(sema.ListType(obj), al); !ok || id != dialect.ID(dialect.AssemblyFamilyList) {
 		t.Errorf("List<object> = %d/%v, want family %d", id, ok, dialect.AssemblyFamilyList)
 	}
-	if id, ok := reg.DerivedTypeID(sema.MapType(obj, obj), al); !ok || id != dialect.AssemblyFamilyMap {
+	if id, ok := reg.DerivedTypeID(sema.MapType(obj, obj), al); !ok || id != dialect.ID(dialect.AssemblyFamilyMap) {
 		t.Errorf("Map<object,object> = %d/%v, want family %d", id, ok, dialect.AssemblyFamilyMap)
 	}
 	for _, dt := range al.DerivedTypes() {
@@ -338,10 +338,10 @@ func TestDerivedAllObjectCollapse(t *testing.T) {
 		}
 	}
 	// Mixed shapes still intern.
-	if id, ok := reg.DerivedTypeID(sema.ListType(sema.ScalarType(dialect.BuiltinInt)), al); !ok || id == 0 || id == dialect.AssemblyFamilyList {
+	if id, ok := reg.DerivedTypeID(sema.ListType(sema.ScalarType(dialect.BuiltinInt)), al); !ok || id == 0 || id == dialect.ID(dialect.AssemblyFamilyList) {
 		t.Errorf("List<int> = %d/%v, want interned derived ID", id, ok)
 	}
-	if id, ok := reg.DerivedTypeID(sema.MapType(obj, sema.ScalarType(dialect.BuiltinInt)), al); !ok || id == 0 || id == dialect.AssemblyFamilyMap {
+	if id, ok := reg.DerivedTypeID(sema.MapType(obj, sema.ScalarType(dialect.BuiltinInt)), al); !ok || id == 0 || id == dialect.ID(dialect.AssemblyFamilyMap) {
 		t.Errorf("Map<object,int> = %d/%v, want interned derived ID", id, ok)
 	}
 }
@@ -354,7 +354,7 @@ func TestDerivedAllObjectCollapse(t *testing.T) {
 func TestDerivedTypeIDMirrorJoin(t *testing.T) {
 	reg, from := derivedFixture(t)
 	byName := func(n string) sema.TypeHandle { return resolveOK(t, reg, from, namedType(n)) }
-	al := alloc.New(dialect.IDFloor, nil)
+	al := alloc.New(uint64(dialect.IDFloor), nil)
 
 	base := byName("BuiltinBase")
 	if _, ok := reg.DerivedTypeID(base, al); ok {

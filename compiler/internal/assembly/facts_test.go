@@ -57,6 +57,7 @@ func runAssemblyPipeline(t *testing.T) asmPipeline {
 	)
 	builtin := parseAsmFixture(t, "builtin/Lib.fcc")
 	reg := sema.Build(project, builtin, nil, nil)
+	reg.AttachMirror(asmMirror())
 	res := sema.CheckProgram(reg, project, sema.PlatformGate{})
 	if res.Diags.HasErrors() {
 		t.Fatalf("checker diags: %v", res.Diags.Items())
@@ -108,7 +109,7 @@ func symbolNum(t *testing.T, p asmPipeline, kind sema.Kind, name string) uint64 
 	if !ok {
 		t.Fatalf("symbol %s has no allocated ID", id)
 	}
-	return num
+	return num.Uint64()
 }
 
 // TestDeriveFactsFromIR pins approach A: Main.fcg facts derived

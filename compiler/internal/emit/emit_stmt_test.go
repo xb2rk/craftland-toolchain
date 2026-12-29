@@ -93,7 +93,7 @@ func TestEmitControlShapes(t *testing.T) {
 	if name := ifBody.GetString(wire.FuncCaller_Name); name != "Invoke ProcessCtlIf" {
 		t.Errorf("if name = %q", name)
 	}
-	if rt, _ := ifBody.GetVar(wire.FuncCaller_ReturnType); rt != dialect.RetSub {
+	if rt, _ := ifBody.GetVar(wire.FuncCaller_ReturnType); rt != dialect.RetSub.Uint64() {
 		t.Errorf("if ReturnType = %d, want RetSub", rt)
 	}
 	params := ifBody.GetMessages(wire.FuncCaller_Params)
@@ -140,6 +140,7 @@ func TestEmitForShapes(t *testing.T) {
 	deps := emit.Deps{Mirror: stmtMirror()}
 	listOfInt := ir.TypeRef{
 		Class:   ir.TypeGeneric,
+		IDs:     ir.TypeIDs{Storage: 4242, HasStorage: true, Return: 4242, HasReturn: true},
 		Payload: &ir.GenericPayload{Family: ir.FamilyList, Args: []ir.TypeRef{intT}},
 	}
 	fn := ir.Func{
@@ -228,7 +229,7 @@ func TestEmitAssignShapes(t *testing.T) {
 	if code, _ := subs[0].GetVar(wire.FuncCaller_Type); code != 94 {
 		t.Errorf("setlocal opcode = %d, want 94", code)
 	}
-	if rt, _ := subs[0].GetVar(wire.FuncCaller_ReturnType); rt != dialect.RetSub {
+	if rt, _ := subs[0].GetVar(wire.FuncCaller_ReturnType); rt != dialect.RetSub.Uint64() {
 		t.Errorf("setlocal ReturnType = %d, want RetSub", rt)
 	}
 	prm := subs[0].GetMessages(wire.FuncCaller_Params)
@@ -278,6 +279,7 @@ func TestEmitIndexCompound(t *testing.T) {
 	deps := emit.Deps{Mirror: stmtMirror()}
 	listOfInt := ir.TypeRef{
 		Class:   ir.TypeGeneric,
+		IDs:     ir.TypeIDs{Storage: 4242, HasStorage: true, Return: 4242, HasReturn: true},
 		Payload: &ir.GenericPayload{Family: ir.FamilyList, Args: []ir.TypeRef{intT}},
 	}
 	target := &ir.Expr{

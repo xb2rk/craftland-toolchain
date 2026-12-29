@@ -161,7 +161,7 @@ func TestEditorSnapshotParse(t *testing.T) {
 	if string(e.Prefix) != "ABC" || e.UIDSeed != 12345 {
 		t.Fatalf("prefix/seed = %q/%d", e.Prefix, e.UIDSeed)
 	}
-	if got := e.EffectiveSeed(dialect.IDFloor); got != dialect.IDFloor {
+	if got := e.EffectiveSeed(dialect.IDFloor.Uint64()); got != dialect.IDFloor.Uint64() {
 		t.Fatalf("EffectiveSeed(floor) = %d, want floor (seed below it)", got)
 	}
 	if got := e.EffectiveSeed(5); got != 12345 {

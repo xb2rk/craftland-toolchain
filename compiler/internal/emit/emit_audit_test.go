@@ -76,7 +76,7 @@ func TestEmitMemberAssigns(t *testing.T) {
 	strT := scalar(dialect.BuiltinString)
 	floatT := scalar(dialect.BuiltinFloat)
 	vec3T := scalar(dialect.BuiltinVector3)
-	deps := emit.Deps{Mirror: stmtMirror()}
+	deps := emit.Deps{Mirror: stmtMirror(), Reg: propRegistry()}
 	mainGraphID := sema.SymbolID{Origin: sema.OriginProject, Module: "Assets/Main.fcg", Kind: sema.KindGraph, Name: "Main"}
 
 	mk := func(target *ir.Expr, op ir.AssignOp, value *ir.Expr) ir.Func {
@@ -128,7 +128,7 @@ func TestEmitMemberAssigns(t *testing.T) {
 	if mv, _ := pp[3].GetVar(wire.VarValue_IntValue); mv != 0 {
 		t.Errorf("property plain mode = %d", mv)
 	}
-	if rt, _ := subs[0].GetVar(wire.FuncCaller_ReturnType); rt != dialect.RetSub {
+	if rt, _ := subs[0].GetVar(wire.FuncCaller_ReturnType); rt != dialect.RetSub.Uint64() {
 		t.Errorf("property assign ReturnType = %d, want RetSub", rt)
 	}
 
@@ -289,7 +289,13 @@ func TestEmitMemberAssigns(t *testing.T) {
 // declaration order with zero-fill for unwritten fields.
 func TestEmitTupleValueDeclOrder(t *testing.T) {
 	intT := intType()
-	pairType := ir.TypeRef{Class: ir.TypeNamed, Name: "Pair", SymbolID: 888, HasSymbol: true}
+	pairType := ir.TypeRef{
+		Class: ir.TypeNamed, Name: "Pair", SymbolID: 888, HasSymbol: true,
+		IDs: ir.TypeIDs{
+			Storage: 4242, HasStorage: true,
+			Declared: 888, HasDeclared: true,
+		},
+	}
 	tupleFile := &ir.File{
 		Path: "Assets/Types.fcc", Kind: ir.HeaderFileKind,
 		Headers: []ir.HeaderDecl{{

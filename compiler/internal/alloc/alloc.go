@@ -76,7 +76,7 @@ func StableHash(namespace, key string, salt uint64) uint64 {
 	h := sha256.New()
 	fmt.Fprintf(h, "%s\x00%s\x00%d", namespace, key, salt)
 	sum := h.Sum(nil)
-	return binary.BigEndian.Uint64(sum[:8]) & dialect.MaxStableID
+	return binary.BigEndian.Uint64(sum[:8]) & dialect.MaxStableID.Uint64()
 }
 
 // StableID derives a key-addressed ID in [seedEff+1,
@@ -86,13 +86,14 @@ func StableHash(namespace, key string, salt uint64) uint64 {
 // if two keys collide at salt 0, whichever allocates first holds
 // the ID; the Phase 3 bulk allocation runs in a deterministic
 // (topological) order, which is what makes probing reproducible.
-func (a *Allocator) StableID(namespace, key string) uint64 {
-	if a.seedEff >= dialect.MaxStableID {
+func (a *Allocator) StableID(namespace, key string) dialect.ID {
+	maxID := dialect.MaxStableID.Uint64()
+	if a.seedEff >= maxID {
 		a.exceeded = true
 		return 0
 	}
 	minID := a.seedEff + 1
-	span := dialect.MaxStableID - a.seedEff // == MaxStableID-minID+1
+	span := maxID - a.seedEff // == MaxStableID-minID+1
 	for salt := uint64(0); salt < span; salt++ {
 		id := minID + StableHash(namespace, key, salt)%span
 		if id == 0 || a.reserved[id] {
@@ -102,30 +103,30 @@ func (a *Allocator) StableID(namespace, key string) uint64 {
 			continue
 		}
 		a.taken[id] = namespace + "\x00" + key
-		return id
+		return dialect.ID(id)
 	}
 	a.exceeded = true
 	return 0
 }
 
 // IDFor returns the allocated ID for an identity in a space.
-func (a *Allocator) IDFor(space Space, identity string) (uint64, bool) {
+func (a *Allocator) IDFor(space Space, identity string) (dialect.ID, bool) {
 	if m, ok := a.spaces[space]; ok {
 		id, ok := m[identity]
-		return id, ok
+		return dialect.ID(id), ok
 	}
 	return 0, false
 }
 
 // TypeID is IDFor(SpaceType, identity).
-func (a *Allocator) TypeID(identity string) (uint64, bool) {
+func (a *Allocator) TypeID(identity string) (dialect.ID, bool) {
 	return a.IDFor(SpaceType, identity)
 }
 
 // Allocate returns the ID for an identity, allocating it on first
 // use. Re-allocating the same identity is idempotent. It returns 0
 // only when the range is exhausted (see Exceeded).
-func (a *Allocator) Allocate(space Space, identity string) uint64 {
+func (a *Allocator) Allocate(space Space, identity string) dialect.ID {
 	if id, ok := a.IDFor(space, identity); ok {
 		return id
 	}
@@ -138,7 +139,7 @@ func (a *Allocator) Allocate(space Space, identity string) uint64 {
 		m = map[string]uint64{}
 		a.spaces[space] = m
 	}
-	m[identity] = id
+	m[identity] = id.Uint64()
 	return id
 }
 
@@ -157,8 +158,8 @@ type BulkItem struct {
 // second identical batch returns identical IDs. This is the
 // bulk entry point for the sema symbol phase: the allocator
 // owns the mechanics, the caller owns the order.
-func (a *Allocator) AllocateOrdered(items []BulkItem) []uint64 {
-	out := make([]uint64, len(items))
+func (a *Allocator) AllocateOrdered(items []BulkItem) []dialect.ID {
+	out := make([]dialect.ID, len(items))
 	for i, it := range items {
 		out[i] = a.Allocate(it.Space, it.Identity)
 	}

@@ -44,17 +44,35 @@ const (
 // the carrier is not builtin itself (define/enum over a scalar).
 // SymbolID is the allocator-assigned symbol ID when the type is
 // declared by a project symbol; HasSymbol distinguishes "no
-// symbol" from a (never-issued) zero ID. IR never re-resolves
-// names: lower copies these fields from sema verbatim.
+// symbol" from a (never-issued) zero ID. IDs carries the
+// storage/declared/return wire projections resolved by sema
+// and stamped by lower after the freeze (Phase 8R Inc2): emit
+// and assembly read them verbatim and never re-resolve names.
+// IR never re-resolves names: lower copies these fields from
+// sema verbatim.
 type TypeRef struct {
 	Class        TypeClass
 	Name         string
 	Carrier      dialect.BuiltinType
 	Scalar       dialect.ScalarKind
 	ColorCarrier bool
-	SymbolID     uint64
+	SymbolID     dialect.ID
 	HasSymbol    bool
+	IDs          TypeIDs
 	Payload      TypePayload
+}
+
+// TypeIDs is the stamped wire identity of a TypeRef: the three
+// projections (storage / declared / return) with explicit
+// presence bits, because 0 is a valid pin (object) and a
+// missing ID must fail closed downstream, never default to 0.
+type TypeIDs struct {
+	Storage     dialect.ID
+	HasStorage  bool
+	Declared    dialect.ID
+	HasDeclared bool
+	Return      dialect.ID
+	HasReturn   bool
 }
 
 // TypePayload is sealed to this package; consumers type-switch

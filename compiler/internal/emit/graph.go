@@ -168,7 +168,7 @@ func (b *builder) emitFunc(path string, g *ir.Graph, fields map[string]string, f
 	for _, s := range body {
 		m.Add(wire.FuncCaller_SubCallerData, wire.MessageValue{Msg: s})
 	}
-	retID := dialect.RetVoid
+	retID := dialect.RetVoid.Uint64()
 	setRet := true
 	if fn.Result != nil {
 		if id, ok := b.returnTypeIDOf(*fn.Result); ok {

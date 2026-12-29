@@ -321,7 +321,7 @@ var fieldRatchet = map[string]int{
 	// adds a payload entry here, not envelope fields. Expr: 5
 	// at landing, raised to 6 in Phase 3.1 (T5) when the sealed
 	// sema Ref slot landed — the only planned envelope growth.
-	"ir.TypeRef":                   8,
+	"ir.TypeRef":                   9, // +IDs TypeIDs stamp (8R Inc2)
 	"ir.GenericPayload":            3,
 	"ir.FuncPayload":               1,
 	"ir.AliasPayload":              2,
@@ -391,7 +391,7 @@ var fieldRatchet = map[string]int{
 	"sema.Entry":          2,
 	"sema.ResolvedImport": 2,
 	"sema.LookupResult":   3,
-	"sema.Registry":       9, // +compBases (Pattern A) +editorGraphs/editorEnums (Pattern C) +wireIDs (mirror/editor wire-ID join for DerivedTypeID)
+	"sema.Registry":       10, // +compBases (Pattern A) +editorGraphs/editorEnums (Pattern C) +wireIDs (mirror/editor wire-ID join for DerivedTypeID) +mirror (retained for storage erased-name joins, 8R Inc2)
 	// sema Ref union (Phase 3.1 T5): envelope is kind+payload
 	// only; each family adds its payload cap here, never a
 	// field on Ref.

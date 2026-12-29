@@ -5,7 +5,6 @@ import (
 	"strconv"
 	"strings"
 
-	"craftland/compiler/internal/alloc"
 	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/ir"
@@ -267,7 +266,7 @@ func (b *builder) emitAliasEntries(t ir.TypeRef, h ir.HeaderDecl, site string) [
 						continue
 					}
 					childSite := site + "/" + strconv.Itoa(i)
-					childID := b.deps.Alloc.StableID("alias", childSite)
+					childID := b.deps.Alloc.StableID("alias", childSite).Uint64()
 					emit(alt, childID, "", childSite)
 					refs = append(refs, childID)
 				}
@@ -339,9 +338,11 @@ func (b *builder) emitTupleLikeAssembly(h ir.HeaderDecl, fields []ir.Field, base
 	for _, bt := range bases {
 		bid := uint64(0)
 		if bt.HasSymbol {
-			bid = bt.SymbolID
-		} else if id, ok := b.mirrorOrEditorTypeID(bt.Name); ok {
-			bid = id
+			bid = bt.SymbolID.Uint64()
+		} else if bt.IDs.HasDeclared {
+			bid = bt.IDs.Declared.Uint64()
+		} else if bt.IDs.HasStorage {
+			bid = bt.IDs.Storage.Uint64()
 		}
 		if bid == 0 || bid == tid {
 			b.diag(RuleEmitMissingID, h.Span, "component %s base %s unresolved", h.Name, bt.Name)
@@ -353,17 +354,11 @@ func (b *builder) emitTupleLikeAssembly(h ir.HeaderDecl, fields []ir.Field, base
 }
 
 func (b *builder) propIDFor(owner sema.SymbolID, hasOwner bool, member string) (uint64, bool) {
-	if !hasOwner || b.deps.Reg == nil || b.deps.Alloc == nil {
+	if !hasOwner || b.deps.Reg == nil {
 		return 0, false
 	}
-	for _, m := range b.deps.Reg.MembersOf(owner) {
-		if m.ID.Kind == sema.KindField && m.ID.Name == member {
-			if id, ok := b.deps.Alloc.IDFor(alloc.SpaceProp, m.ID.String()); ok {
-				return id, true
-			}
-		}
-	}
-	return 0, false
+	id, _, ok := b.deps.Reg.PropBinding(owner, member, b.deps.Alloc)
+	return id.Uint64(), ok
 }
 
 // assemblyPropertyType resolves a property type ID and
@@ -382,8 +377,11 @@ func (b *builder) assemblyPropertyType(t ir.TypeRef, span contract.Span) uint64 
 }
 
 func (b *builder) assemblyTypeID(t ir.TypeRef) (uint64, bool) {
+	if t.IDs.HasDeclared {
+		return t.IDs.Declared.Uint64(), true
+	}
 	if t.HasSymbol {
-		return t.SymbolID, true
+		return t.SymbolID.Uint64(), true
 	}
 	if t.Class == ir.TypeScalar {
 		return pinOf(t.Carrier)

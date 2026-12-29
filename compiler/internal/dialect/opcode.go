@@ -49,11 +49,13 @@ const (
 
 // Return-type sentinels in the FuncCaller return-type field:
 // -1 (void) and the -2 sub-result marker, pinned as uint64 in V1
-// bind/opcodes.go. They sit beside the opcode table because emit
+// bind/opcodes.go. They are domain sentinels, not IDs (see
+// ID.IsReturnSentinel); emit converts via ID.Uint64 at the wire
+// boundary. They sit beside the opcode table because emit
 // writes them into the same caller messages.
 const (
-	RetVoid uint64 = ^uint64(0)
-	RetSub  uint64 = ^uint64(0) - 1
+	RetVoid ID = -1
+	RetSub  ID = -2
 )
 
 // opcodeRow is the single fact row for one opcode: its pinned

@@ -124,7 +124,7 @@ func (b *builder) emitCall(fc *fnCtx, span contract.Span, e *ir.Expr, fromStmt b
 	if fromStmt && hasCallRef && !cp.HasResult {
 		// Statement-position callers carry the RetSub sentinel
 		// (V1 statementCaller) unless a result type overrides.
-		m.Set(wire.FuncCaller_ReturnType, wire.VarintValue(dialect.RetSub))
+		m.Set(wire.FuncCaller_ReturnType, wire.VarintValue(dialect.RetSub.Uint64()))
 	}
 	if hasCallRef && cp.HasResult {
 		if e.HasType {

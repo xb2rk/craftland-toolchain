@@ -90,8 +90,8 @@ func bundleWithIDs(t *testing.T, base uint64, graphIDPrefix string) map[string][
 }
 
 func TestAlphaRenamingEqualAcrossAllocations(t *testing.T) {
-	stock := bundleWithIDs(t, dialect.IDFloor, "")
-	cand := bundleWithIDs(t, dialect.IDFloor*5, "")
+	stock := bundleWithIDs(t, dialect.IDFloor.Uint64(), "")
+	cand := bundleWithIDs(t, dialect.IDFloor.Uint64()*5, "")
 	rep := parity.Compare(stock, cand, nil)
 	if !rep.Equal() {
 		t.Fatalf("alpha-renamed bundles must compare equal:\n%s", rep.Summary())
@@ -106,8 +106,8 @@ func TestAlphaRenamingEqualAcrossAllocations(t *testing.T) {
 // normalizePath key (first real captures: Increment 0
 // field-diff on fish-it, 502 graph diffs purely from IDs).
 func TestPathStringCanonicalization(t *testing.T) {
-	stock := bundleWithIDs(t, dialect.IDFloor, "")
-	cand := bundleWithIDs(t, dialect.IDFloor, "")
+	stock := bundleWithIDs(t, dialect.IDFloor.Uint64(), "")
+	cand := bundleWithIDs(t, dialect.IDFloor.Uint64(), "")
 	gid, _ := assembly.BlobID(nil, "Main.fcg")
 	g := wire.DecodeMsg(wire.UnwrapBlob(stock[gid]), wire.MsgGraph)
 	g.Set(wire.Graph_ID, wire.StringValue(base64.StdEncoding.EncodeToString([]byte(`D:\Craftland Projects\fish-it\Assets\Main.fcg`))))
@@ -154,8 +154,8 @@ func TestPathStringCanonicalization(t *testing.T) {
 }
 
 func TestComparatorReportsRealDiffs(t *testing.T) {
-	stock := bundleWithIDs(t, dialect.IDFloor, "")
-	cand := bundleWithIDs(t, dialect.IDFloor*5, "")
+	stock := bundleWithIDs(t, dialect.IDFloor.Uint64(), "")
+	cand := bundleWithIDs(t, dialect.IDFloor.Uint64()*5, "")
 	// Rename the graph variable on the candidate side only.
 	gid, _ := assembly.BlobID(nil, "Main.fcg")
 	g := wire.DecodeMsg(wire.UnwrapBlob(cand[gid]), wire.MsgGraph)
@@ -173,7 +173,7 @@ func TestComparatorReportsRealDiffs(t *testing.T) {
 		t.Fatalf("extra candidate file must be reported, got: %s", rep.Summary())
 	}
 	// Manifest asymmetry.
-	cand2 := bundleWithIDs(t, dialect.IDFloor, "")
+	cand2 := bundleWithIDs(t, dialect.IDFloor.Uint64(), "")
 	delete(cand2, assembly.ScriptManifestFileName)
 	rep = parity.Compare(stock, cand2, nil)
 	if rep.Equal() {
