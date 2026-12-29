@@ -320,6 +320,15 @@ func (c *checker) graphSymbol(name string) (SymbolID, bool) {
 func (c *checker) checkGraph(g *ast.GraphDecl) {
 	c.graph = g
 	c.fields = map[string]fieldInfo{}
+	// Platform context is the enclosing graph's decorator
+	// platform (V1 bindGraph platform): call/property points
+	// inside check against it. Restored on exit (graphs nest
+	// only via on-demand field inference, which mirrors this).
+	savedGate := c.gate
+	if p := PlatformFromDecorators(g.Decorators); p != PlatformAny {
+		c.gate.Context = p
+	}
+	defer func() { c.gate = savedGate }()
 	if id, ok := c.graphSymbol(g.Name); ok {
 		c.graphID = id
 		c.hasGraph = true
@@ -376,6 +385,10 @@ func (c *checker) inferGraphField(tgt GraphTarget, name string) (TypeHandle, boo
 		return TypeHandle{}, false
 	}
 	saveMod, saveGraph, saveID, saveHas, saveFields := c.mod, c.graph, c.graphID, c.hasGraph, c.fields
+	saveGate := c.gate
+	if p := PlatformFromDecorators(d.Decorators); p != PlatformAny {
+		c.gate.Context = p
+	}
 	c.mod, c.graph, c.graphID, c.hasGraph = tgt.Module, d, tgt.Graph, true
 	c.fields = map[string]fieldInfo{}
 	for i := range d.Body {
@@ -391,6 +404,7 @@ func (c *checker) inferGraphField(tgt GraphTarget, name string) (TypeHandle, boo
 	c.checkFieldDecl(fd, false)
 	c.popScope()
 	c.mod, c.graph, c.graphID, c.hasGraph, c.fields = saveMod, saveGraph, saveID, saveHas, saveFields
+	c.gate = saveGate
 	res := c.res.Fields[fd]
 	return res.Type, res.HasType
 }
