@@ -8,6 +8,7 @@ import (
 
 	"craftland/compiler/internal/alloc"
 	"craftland/compiler/internal/assembly"
+	"craftland/compiler/internal/blobstore"
 	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/emit"
@@ -50,6 +51,11 @@ type Request struct {
 	Gate       sema.PlatformGate
 	Mode       Mode
 	Manifest   bool
+	// Cache, when non-nil, enables the L3 exact-bundle cache
+	// (Phase 9.1b): a hit returns the stored bundle + oracle
+	// without compiling; a miss compiles and publishes
+	// best-effort (publish failures never fail the compile).
+	Cache *blobstore.Store
 }
 
 // Result is the compile outcome: a fail-closed empty bundle
@@ -106,6 +112,20 @@ func Compile(req Request) Result {
 		return Result{Diags: bag}
 	}
 	ed := gen.Editor
+
+	// L3 exact-bundle lookup (Phase 9.1b): keyed by everything
+	// that can change the output; a hit skips the whole pipeline.
+	var cacheKey string
+	if req.Cache != nil {
+		cacheKey = l3CacheKey(req, gen)
+		if raw, ok := req.Cache.Get(cacheKey); ok {
+			if bundle, oracle, err := decodeCacheEntry(raw); err == nil {
+				return Result{Bundle: bundle, Diags: &contract.Bag{}, ReturnOracle: oracle}
+			}
+			// Undecodable entry (format drift): fall through to a
+			// full compile; the publish below overwrites it.
+		}
+	}
 
 	project := parseAll(req.Files, bag)
 	builtin := parseAll(gen.Libs, bag)
@@ -238,7 +258,14 @@ func Compile(req Request) Result {
 	if bag.HasErrors() {
 		return abort(bag, "mode")
 	}
-	return Result{Bundle: out, Diags: bag, ReturnOracle: newReturnOracle(reg)}
+	oracle := newReturnOracle(reg)
+	result := Result{Bundle: out, Diags: bag, ReturnOracle: oracle}
+	if req.Cache != nil {
+		if raw, err := encodeCacheEntry(out, oracle); err == nil {
+			_ = req.Cache.Put(cacheKey, raw) // best-effort publish
+		}
+	}
+	return result
 }
 
 // manifestInput derives the session-owned manifest edges

@@ -517,7 +517,7 @@ var fieldRatchet = map[string]int{
 	// session (Phase 6): the composition root's envelopes.
 	// Growing Request means a new compile input source that
 	// must argue its single-read provenance here.
-	"session.Request": 6,
+	"session.Request": 7, // +Cache L3 store seam (Phase 9.1b)
 	"session.Result":  3, // +ReturnOracle same-compile parity oracle (D7)
 }
 
@@ -684,7 +684,10 @@ var internalImportAllowlist = map[string][]string{
 	// pipeline stages and may import every stage package, but
 	// decides nothing itself (no heuristics; the V3 P0-A
 	// anti-pattern stays forbidden by review of this list).
-	"session": {"alloc", "assembly", "contract", "dialect", "emit", "frontend/ast", "frontend/parser", "lower", "sema", "source", "toolchain", "validate", "wire"},
+	// blobstore joined at Phase 9.1b: session's L3 cache seam
+	// (Request.Cache) — blobstore is a stdlib-only leaf, so the
+	// edge is acyclic and carries no compiler semantics.
+	"session": {"alloc", "assembly", "blobstore", "contract", "dialect", "emit", "frontend/ast", "frontend/parser", "lower", "sema", "source", "toolchain", "validate", "wire"},
 }
 
 // TestImportDAGAllowlist enforces internalImportAllowlist by

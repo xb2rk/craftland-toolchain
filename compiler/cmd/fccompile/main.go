@@ -42,6 +42,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 	editorDir := flags.String("editor", "", "editorGen dir (default <project>/Temp/UGCLanguage/editorGen when present)")
 	mirrorSHA := flags.String("mirror-sha", "", "expected SHA-256 of BuiltinSymbol.json (optional pin)")
 	editorSHA := flags.String("editor-sha", "", "expected SHA-256 of EditorGenSymbol.json (optional pin)")
+	cacheEnabled := flags.Bool("cache", true, "enable the L3 exact-bundle cache (Phase 9.1b)")
+	cacheRoot := flags.String("cache-root", "", "cache root (default $CRAFTLAND_CACHE_DIR or <user cache>/craftland-toolchain/cache)")
 	if err := flags.Parse(args); err != nil {
 		return 2
 	}
@@ -50,7 +52,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		flags.Usage()
 		return 2
 	}
-	err := compileAll(*assetsDir, *outDir, *releaseDir, *editorDir, *mirrorSHA, *editorSHA, stdout, stderr)
+	err := compileAll(*assetsDir, *outDir, *releaseDir, *editorDir, *mirrorSHA, *editorSHA, *cacheEnabled, *cacheRoot, stdout, stderr)
 	if err == nil {
 		return 0
 	}
@@ -64,7 +66,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 // tree, and writes the bundle. Diagnostics are printed to stderr;
 // errCompileFailed distinguishes a rejected compile from I/O or
 // wiring failures.
-func compileAll(assetsDir, outDir, releaseFlag, editorFlag, mirrorSHA, editorSHA string, stdout, stderr io.Writer) error {
+func compileAll(assetsDir, outDir, releaseFlag, editorFlag, mirrorSHA, editorSHA string, cacheEnabled bool, cacheRootFlag string, stdout, stderr io.Writer) error {
 	absAssets, err := filepath.Abs(assetsDir)
 	if err != nil {
 		return err
@@ -114,7 +116,20 @@ func compileAll(assetsDir, outDir, releaseFlag, editorFlag, mirrorSHA, editorSHA
 		return err
 	}
 
-	req := session.Request{Generation: gen, Files: files, Mode: session.ModeFull, Manifest: true}
+	var cacheStore *blobstore.Store
+	if cacheEnabled {
+		if root, rerr := resolveCacheRoot(cacheRootFlag); rerr == nil {
+			if st, oerr := blobstore.Open(blobstore.DefaultPolicy(root)); oerr == nil {
+				cacheStore = st
+			} else {
+				fmt.Fprintf(stderr, "fccompile: cache disabled (%v)\n", oerr)
+			}
+		} else {
+			fmt.Fprintf(stderr, "fccompile: cache disabled (%v)\n", rerr)
+		}
+	}
+
+	req := session.Request{Generation: gen, Files: files, Mode: session.ModeFull, Manifest: true, Cache: cacheStore}
 	if ed != nil {
 		req.Gate.Enforce = ed.Contract.EnforcePlatform
 	}
@@ -141,6 +156,10 @@ func compileAll(assetsDir, outDir, releaseFlag, editorFlag, mirrorSHA, editorSHA
 		if err := os.WriteFile(target, data, 0o644); err != nil {
 			return err
 		}
+	}
+	if cacheStore != nil {
+		h, m, s := cacheStore.Counters()
+		fmt.Fprintf(stderr, "fccompile: cache hits=%d misses=%d stores=%d\n", h, m, s)
 	}
 	fmt.Fprintf(stdout, "fccompile: wrote %d files to %s\n", len(res.Bundle.Files), outDir)
 	return nil

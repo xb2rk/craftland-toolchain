@@ -21,6 +21,12 @@ const (
 	SpaceEvent Space = "event"
 )
 
+// FormatVersion identifies the StableHash byte format. Cache
+// keys embed it (Phase 9.1b) so a format change busts L3
+// entries instead of silently reusing numbers from another
+// scheme. Bump only when the hash input format changes.
+const FormatVersion = "stablehash-v1"
+
 // maxCollisionRounds bounds the keyed-salt probe in StableID
 // (V2 policy lesson): a key whose first 1024 candidate slots are
 // all reserved or taken fails closed via Exceeded instead of
