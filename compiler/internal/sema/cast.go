@@ -58,7 +58,9 @@ func (k ValueFormKind) String() string {
 
 // ValueForm is the operand-shape facts cast rules need beyond
 // the operand's type. Only the fields for Kind are meaningful
-// (LiteralText for FormLiteral; Enum* for FormEnumValue) —
+// (LiteralText for FormLiteral; Enum* for FormEnumValue;
+// CtorTarget/HasCtor for a FormRuntime operand that is a fresh
+// builtin collection-constructor call, V1 value.Call.Target) —
 // unlike V3's Ref god-struct this is a small input descriptor
 // constructed by sema itself, never a stored node payload.
 type ValueForm struct {
@@ -67,6 +69,8 @@ type ValueForm struct {
 	EnumBase     dialect.BuiltinType
 	HasEnumBase  bool
 	EnumIsString bool
+	CtorTarget   SymbolID
+	HasCtor      bool
 }
 
 // CastValue is one cast operand: resolved type + form.
@@ -328,9 +332,12 @@ func ruleCastEnumAccepts(r *Registry, target TypeHandle, value CastValue) (CastR
 
 // runtimeCastTarget mirrors V1 runtimeCastTarget over handles:
 // scalar carriers (any dialect row — V1's mirror self-check),
-// List/Map, inline funcs, and named alias/enum/funcpoint
-// types. Tuples, components, defines, and entity generics are
-// not runtime targets (entity reaches cast via RuleCastEntity).
+// List/Map, inline funcs, named alias/enum/funcpoint types, and
+// builtin define types (V1 sameBuiltinType(t,t) via mirror pin:
+// any builtin-tier define, e.g. UUID : object, is a runtime
+// target). Project defines, tuples, components, and entity
+// generics are not runtime targets (entity reaches cast via
+// RuleCastEntity).
 func runtimeCastTarget(h TypeHandle) bool {
 	switch h.Class {
 	case TypeScalar, TypeList, TypeMap, TypeFunc:
@@ -340,6 +347,8 @@ func runtimeCastTarget(h TypeHandle) bool {
 		switch p.Target.Kind {
 		case KindAlias, KindEnum, KindFuncPoint:
 			return true
+		case KindType:
+			return p.Target.Origin == OriginBuiltin
 		}
 	}
 	return false

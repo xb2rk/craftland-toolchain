@@ -78,6 +78,11 @@ func TestCastMatrix(t *testing.T) {
 		{"runtime var->BigFloat scalar", scalar(dialect.BuiltinBigFloat), scalar(dialect.BuiltinString), runtimeForm(), true, sema.RuleCastRuntimeTarget, 0, false},
 		{"runtime var->alias", byName("ScoreText"), scalar(dialect.BuiltinInt), runtimeForm(), true, sema.RuleCastRuntimeTarget, 0, false},
 		{"runtime var->List", listOf(scalar(dialect.BuiltinInt)), scalar(dialect.BuiltinString), runtimeForm(), true, sema.RuleCastRuntimeTarget, 0, false},
+		// Builtin define targets are runtime-cast targets in V1
+		// (sameBuiltinType(t,t) via mirror pin): object/string
+		// runtime values cast to e.g. UUID (define : object).
+		{"runtime object->builtin define", byName("LibBase"), obj, runtimeForm(), true, sema.RuleCastRuntimeTarget, 0, false},
+		{"runtime string->builtin define", byName("LibBase"), scalar(dialect.BuiltinString), runtimeForm(), true, sema.RuleCastRuntimeTarget, 0, false},
 
 		{"tuple from object", pair, obj, runtimeForm(), true, sema.RuleCastTuple, 0, false},
 		{"tuple from List<object>", pair, listOf(obj), runtimeForm(), true, sema.RuleCastTuple, 0, false},
