@@ -271,6 +271,7 @@ func TestCorpusLowerSmokeDeterministic(t *testing.T) {
 	run := func(s corpusSet) string {
 		reg, files := parseSetFiles(t, s, false)
 		al := alloc.New(uint64(dialect.IDFloor), nil)
+		reg.AttachAllocator(al)
 		reg.AllocateNamedSymbols(al)
 		res := sema.CheckProgram(reg, files, sema.PlatformGate{})
 		reg.InternDerivedTypes(&res, al)
@@ -286,8 +287,9 @@ func TestCorpusLowerSmokeDeterministic(t *testing.T) {
 		}
 		fmt.Fprintf(&sb, "missing=%v\n", al.MissingTypes())
 		deps := emit.Deps{
-			Alloc: al, Reg: reg,
-			GraphID: assembly.GraphIDFunc(nil), DisplayPath: assembly.DisplayPathFunc(),
+			Reg:         reg,
+			GraphID:     assembly.GraphIDFunc(nil),
+			DisplayPath: assembly.DisplayPathFunc(),
 		}
 		emitRes := emit.EmitGraphs(irFiles, deps)
 		for _, g := range emitRes.Graphs {

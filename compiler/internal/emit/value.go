@@ -336,13 +336,12 @@ func literalNumber(e *ir.Expr) (float64, bool) {
 	return 0, false
 }
 
-// emitCastValue (V1 bind-time cast semantics): literal
-// operands dispatch through the cast-lit tables in
-// carrier_behavior.go (Phase 8R Increment 5) — special cells
-// keep their value, unmatched scalar targets read the target
-// zero slot; non-literals keep their wire shape. The sema
-// cast-literal rows (sema/cast_literal.go) are the match side
-// of the same matrix; probes I5P* pin both.
+// emitCastValue executes the sema-stamped literal-cast
+// action (Phase 8R Inc9b): the verdict matrix lives in
+// sema (cast_literal.go litCastAction) and arrives stamped
+// on the payload; emit never re-derives it. Non-literal
+// operands keep their wire shape. An unstamped literal is
+// a lower omission and fails closed, never guessed.
 func (b *builder) emitCastValue(fc *fnCtx, e *ir.Expr) *wire.Msg {
 	p := e.Payload.(*ir.CastPayload)
 	target := p.Target
@@ -352,33 +351,21 @@ func (b *builder) emitCastValue(fc *fnCtx, e *ir.Expr) *wire.Msg {
 	v := p.Value
 	if v.Kind == ir.ExprLiteral {
 		if lit, ok := v.Payload.(*ir.LiteralPayload); ok {
-			tc := carrierOf(target)
-			if act, ok := castLitSpecialTable[castLitKey{kind: lit.Value.Kind, target: tc}]; ok {
-				switch act {
-				case castActInt64Raw:
-					n, _ := lit.Value.Int64()
-					return wire.VarValueInt64(uint64(n))
-				case castActEncodeTarget:
-					return b.encodeLiteral(lit, target, v.Span)
-				default: // castActIntRaw
-					n, _ := lit.Value.Int64()
-					return wire.VarValueInt(n)
-				}
+			if !p.HasLitAction {
+				b.unsupported(v.Span, "literal cast has no stamped action")
+				return wire.NewMsg(wire.MsgVarValue)
 			}
-			switch castLitDefaultMode[lit.Value.Kind] {
-			case castModeNilZero:
+			switch p.LitAction {
+			case dialect.CastLitKeepInt64:
+				n, _ := lit.Value.Int64()
+				return wire.VarValueInt64(uint64(n))
+			case dialect.CastLitKeepInt:
+				n, _ := lit.Value.Int64()
+				return wire.VarValueInt(n)
+			case dialect.CastLitZeroSlot:
 				return b.zeroValue(target)
-			case castModeMatchCarrier:
-				if litCarrierByKind[lit.Value.Kind] == tc {
-					return b.encodeLiteral(lit, target, v.Span)
-				}
-				if _, ok := dialect.CarrierOf(tc); ok {
-					return b.zeroValue(target)
-				}
-			case castModeNumericZero:
-				if _, ok := dialect.CarrierOf(tc); ok {
-					return b.zeroValue(target)
-				}
+			default: // CastLitEncodeTarget
+				return b.encodeLiteral(lit, target, v.Span)
 			}
 		}
 	}
@@ -407,13 +394,7 @@ func (b *builder) emitEnumRefValue(e *ir.Expr, pl *sema.EnumValueRefPayload) *wi
 	// rows (missing row = undecodable); other carriers use the
 	// per-kind defaults.
 	carrier := enumBaseCarrier(b, pl)
-	action := enumDecodeUnsupported
-	if fam, hasFam := enumDecodeCarrierFamilies[carrier]; hasFam {
-		action = fam[v.Kind]
-	} else {
-		action = enumDecodeDefaultByKind[v.Kind]
-	}
-	return b.runEnumDecode(action, carrier, v, e.Span)
+	return b.runEnumDecode(carrier, v, e.Span)
 }
 
 // isEntityEnumBase reports whether an enum storage base is

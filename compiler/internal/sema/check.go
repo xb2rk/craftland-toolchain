@@ -47,6 +47,11 @@ type Resolved struct {
 	TempCapture  bool
 	StepDelta    int64
 	HasStepDelta bool
+	// LitCast is the stamped literal-cast action (Phase 8R
+	// Inc9b), present only on cast nodes whose operand is a
+	// literal; lower copies it into ir.CastPayload verbatim.
+	LitCast    dialect.CastLitAction
+	HasLitCast bool
 }
 
 // ResolvedParam is one resolved signature parameter.

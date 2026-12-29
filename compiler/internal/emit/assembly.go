@@ -48,7 +48,7 @@ func EmitAssemblies(files []*ir.File, deps Deps) ([]EmittedAssembly, *contract.B
 }
 
 func (b *builder) tupleAssemblyOn() bool {
-	return b.deps.Editor != nil && b.deps.Editor.Contract.TupleAssembly
+	return b.deps.TupleAssembly
 }
 
 // assemblyCtx is the per-header input of emit-assembly's
@@ -356,12 +356,12 @@ func (b *builder) emitAliasEntries(t ir.TypeRef, h ir.HeaderDecl, site string) [
 						b.diag(RuleEmitMissingID, h.Span, "alias %s leaf type unresolved", h.Name)
 					}
 				} else {
-					if b.deps.Alloc == nil {
+					if b.deps.Reg == nil {
 						b.diag(RuleEmitMissingID, h.Span, "alias %s nested entry needs allocator", h.Name)
 						continue
 					}
 					childSite := site + "/" + strconv.Itoa(i)
-					childID := b.deps.Alloc.StableID("alias", childSite)
+					childID := b.deps.Reg.StableID("alias", childSite)
 					emit(alt, childID, "", childSite)
 					refs = append(refs, childID.Uint64())
 				}
@@ -473,7 +473,7 @@ func (b *builder) propIDFor(owner sema.SymbolID, hasOwner bool, member string) (
 	if !hasOwner || b.deps.Reg == nil {
 		return 0, false
 	}
-	id, _, ok := b.deps.Reg.PropBinding(owner, member, b.deps.Alloc)
+	id, _, ok := b.deps.Reg.PropBinding(owner, member)
 	return id.Uint64(), ok
 }
 
@@ -519,10 +519,10 @@ func (b *builder) genericDeclFor(id uint64) (*wire.Msg, bool) {
 	if id == dialect.AssemblyFamilyList || id == dialect.AssemblyFamilyMap {
 		return assemblyGenericMsg(id, id, nil), true
 	}
-	if b.deps.Alloc == nil {
+	if b.deps.Reg == nil {
 		return nil, false
 	}
-	dt, ok := b.deps.Alloc.DerivedByID(id)
+	dt, ok := b.deps.Reg.DerivedByID(dialect.IDFromUint64(id))
 	if !ok || len(dt.Parts) == 0 {
 		return nil, false
 	}
@@ -560,10 +560,10 @@ func (b *builder) collectHeaderGenerics(f *ir.File) []uint64 {
 			order = append(order, id)
 			return
 		}
-		if b.deps.Alloc == nil {
+		if b.deps.Reg == nil {
 			return
 		}
-		dt, ok := b.deps.Alloc.DerivedByID(id)
+		dt, ok := b.deps.Reg.DerivedByID(dialect.IDFromUint64(id))
 		if !ok || len(dt.Parts) == 0 {
 			return
 		}

@@ -3,6 +3,7 @@ package sema
 import (
 	"sort"
 
+	"craftland/compiler/internal/alloc"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/frontend/ast"
 	"craftland/compiler/internal/toolchain"
@@ -175,6 +176,11 @@ type Registry struct {
 	// (List<object>, FuncPoint, Property) that have no
 	// single registry symbol to join through wireIDs.
 	mirror *toolchain.Mirror
+	// alloc is retained by AttachAllocator (Phase 8R Inc9b)
+	// so emit consumes numeric identity through Registry
+	// oracle methods instead of holding the allocator (and
+	// the mirror) itself.
+	alloc *alloc.Allocator
 }
 
 // Build indexes already-parsed files per origin. Parsing is the

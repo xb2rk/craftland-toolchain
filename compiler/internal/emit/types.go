@@ -100,37 +100,23 @@ func (b *builder) storageTypeID(t ir.TypeRef) uint64 {
 	return id
 }
 
-// apiID resolves a mirror API ID by (library, name), falling
-// back to the unique-across-files reading. Module may be a
-// full path or a basename; both are tried (V3 apiID shape).
+// apiID resolves a stock API ID through the Registry
+// oracle (Phase 8R Inc9b; the mirror walk moved to sema).
 func (b *builder) apiID(module, name string) (uint64, bool) {
-	if b.deps.Mirror == nil || name == "" {
+	if b.deps.Reg == nil {
 		return 0, false
 	}
-	m := b.deps.Mirror
-	for _, mod := range []string{module, baseName(module)} {
-		if mod == "" || mod == "." {
-			continue
-		}
-		if byFile, ok := m.APIsByFile[mod]; ok {
-			if id, ok2 := byFile[name]; ok2 && id != 0 {
-				return uint64(id), true
-			}
-		}
-	}
-	if id, ok := m.UniqueAPI(name); ok {
-		return uint64(id), true
-	}
-	return 0, false
+	id, ok := b.deps.Reg.APIID(module, name)
+	return id.Uint64(), ok
 }
 
-func baseName(p string) string {
-	for i := len(p) - 1; i >= 0; i-- {
-		if p[i] == '/' {
-			return p[i+1:]
-		}
+// eventIDByName resolves a stock event ID by bare name
+// through the Registry oracle (Inc9b).
+func (b *builder) eventIDByName(name string) (dialect.ID, bool) {
+	if b.deps.Reg == nil {
+		return 0, false
 	}
-	return p
+	return b.deps.Reg.EventIDByName(name)
 }
 
 // propID resolves a component property ID through the single
@@ -140,7 +126,7 @@ func (b *builder) propID(owner sema.SymbolID, member string) (uint64, bool) {
 	if b.deps.Reg == nil {
 		return 0, false
 	}
-	id, _, ok := b.deps.Reg.PropBinding(owner, member, b.deps.Alloc)
+	id, _, ok := b.deps.Reg.PropBinding(owner, member)
 	return id.Uint64(), ok
 }
 
@@ -150,19 +136,22 @@ func (b *builder) propID(owner sema.SymbolID, member string) (uint64, bool) {
 // bare-name mirror fallback for registries built without the
 // join.
 func (b *builder) eventIDForSymbol(target sema.SymbolID) (uint64, bool) {
-	if b.deps.Alloc != nil && target.Kind == sema.KindEvent {
-		if space, ok := sema.SpaceForKind(target.Kind); ok {
-			if id, ok2 := b.deps.Alloc.IDFor(space, target.String()); ok2 {
-				return id.Uint64(), true
+	if b.deps.Reg != nil {
+		if target.Kind == sema.KindEvent {
+			if space, ok := sema.SpaceForKind(target.Kind); ok {
+				if id, ok2 := b.deps.Reg.IDFor(space, target.String()); ok2 {
+					return id.Uint64(), true
+				}
 			}
 		}
-	}
-	if b.deps.Reg != nil {
 		if id, ok := b.deps.Reg.WireID(target); ok {
 			return id.Uint64(), true
 		}
 	}
-	return b.eventIDFor(target.Name)
+	if id, ok := b.eventIDByName(target.Name); ok {
+		return id.Uint64(), true
+	}
+	return 0, false
 }
 
 // typeLiteralID resolves a typeof/type-value position to its

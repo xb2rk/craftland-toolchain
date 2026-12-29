@@ -210,6 +210,12 @@ func (*BinaryPayload) isExprPayload() {}
 type CastPayload struct {
 	Value  *Expr
 	Target TypeRef
+	// LitAction is the sema-stamped literal-cast verdict
+	// (Phase 8R Inc9b), present iff the operand is a literal;
+	// emit executes it verbatim and never re-derives cast
+	// behavior. Non-literal casts carry no stamp.
+	LitAction    dialect.CastLitAction
+	HasLitAction bool
 }
 
 func (*CastPayload) isExprPayload() {}

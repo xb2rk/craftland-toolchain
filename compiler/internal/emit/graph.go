@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"strings"
 
-	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/ir"
 	"craftland/compiler/internal/wire"
@@ -190,13 +189,13 @@ func (b *builder) emitFunc(path string, g *ir.Graph, fields map[string]string, f
 func (b *builder) emitEventRule(path string, g *ir.Graph, fields map[string]string, ev *ir.EventListener) *wire.Msg {
 	id, ok := ev.EventID, ev.HasEventID
 	if !ok {
-		if v, ok2 := b.eventIDFor(strings.Join(ev.Segments, ".")); ok2 {
-			id, ok = dialect.IDFromUint64(v), true
+		if v, ok2 := b.eventIDByName(strings.Join(ev.Segments, ".")); ok2 {
+			id, ok = v, true
 		}
 	}
 	if !ok && len(ev.Segments) > 1 {
-		if v, ok2 := b.eventIDFor(ev.Segments[len(ev.Segments)-1]); ok2 {
-			id, ok = dialect.IDFromUint64(v), true
+		if v, ok2 := b.eventIDByName(ev.Segments[len(ev.Segments)-1]); ok2 {
+			id, ok = v, true
 		}
 	}
 	if !ok {
@@ -213,19 +212,6 @@ func (b *builder) emitEventRule(path string, g *ir.Graph, fields map[string]stri
 	r.Set(wire.Rule_EventType, wire.VarintValue(id.Uint64()))
 	r.Set(wire.Rule_CallerData, wire.MessageValue{Msg: m})
 	return r
-}
-
-// eventIDFor resolves a builtin event ID from the mirror
-// (project events arrive with allocated IDs on the listener).
-func (b *builder) eventIDFor(name string) (uint64, bool) {
-	if b.deps.Mirror != nil {
-		for _, file := range contract.SortedKeys(b.deps.Mirror.EventsByFile) {
-			if id, ok := b.deps.Mirror.EventsByFile[file][name]; ok && id != 0 {
-				return uint64(id), true
-			}
-		}
-	}
-	return 0, false
 }
 
 // registerAnon assigns the next funcpoint slot in a static

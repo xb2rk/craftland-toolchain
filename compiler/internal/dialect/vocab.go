@@ -138,6 +138,19 @@ func (f GenericFamily) String() string {
 	return ""
 }
 
+// CastLitAction is the stamped verdict for one literal cast
+// (Phase 8R Inc9b): sema decides, lower stamps it into
+// ir.CastPayload, emit only executes it. The zero value is
+// the natural encoding through the target carrier.
+type CastLitAction uint8
+
+const (
+	CastLitEncodeTarget CastLitAction = iota // re-encode the literal through the target carrier
+	CastLitKeepInt                           // LitInt as int: value kept, unboxed
+	CastLitKeepInt64                         // LitInt as int64: value kept, boxed
+	CastLitZeroSlot                          // read the target carrier's zero slot
+)
+
 // AliasOp classifies an alias combination operator (GRAMMAR §9.4).
 type AliasOp uint8
 

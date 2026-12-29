@@ -82,7 +82,11 @@ func (l *lowerer) expr(e ast.Expr) *ir.Expr {
 		out.Payload = &ir.BinaryPayload{Op: mapBinaryOp(v.Op), Left: l.expr(v.Left), Right: l.expr(v.Right), OpSpan: v.OpSpan}
 	case *ast.CastExpr:
 		out.Kind = ir.ExprCast
-		out.Payload = &ir.CastPayload{Value: l.expr(v.Value), Target: l.convertBySpan(v.Type)}
+		p := &ir.CastPayload{Value: l.expr(v.Value), Target: l.convertBySpan(v.Type)}
+		if rv, ok := l.res.ByNode[v]; ok && rv.HasLitCast {
+			p.LitAction, p.HasLitAction = rv.LitCast, true
+		}
+		out.Payload = p
 	case *ast.TypeofExpr:
 		out.Kind = ir.ExprTypeof
 		out.Payload = &ir.TypeofPayload{Target: l.convertBySpan(v.Type)}

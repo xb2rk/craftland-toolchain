@@ -44,8 +44,10 @@ func TestAssemblyHeaderKindsCoverAllIRKinds(t *testing.T) {
 func TestGenericsCollectedAtEncode(t *testing.T) {
 	p := runAsmPipeline(t, nil)
 	ed := &toolchain.EditorSnapshot{Contract: toolchain.DefaultEditorContract()}
+	p.reg.AttachMirror(asmMirror())
+	p.reg.AttachAllocator(p.al)
 	deps := emit.Deps{
-		Alloc: p.al, Reg: p.reg, Mirror: asmMirror(), Editor: ed,
+		Reg: p.reg, HasEditor: true, TupleAssembly: ed.Contract.TupleAssembly,
 		GraphID: assembly.GraphIDFunc(ed), DisplayPath: assembly.DisplayPathFunc(),
 	}
 	out, bag := emit.EmitAssemblies(p.files, deps)
@@ -87,7 +89,7 @@ func TestGenericsCollectedAtEncode(t *testing.T) {
 	// Gate: without the tuple-assembly contract no generic
 	// declarations are emitted at all.
 	off := deps
-	off.Editor = &toolchain.EditorSnapshot{}
+	off.HasEditor, off.TupleAssembly = false, false
 	outOff, bagOff := emit.EmitAssemblies(p.files, off)
 	if bagOff.HasErrors() {
 		t.Fatalf("gate-off assembly diags: %v", bagOff.Items())

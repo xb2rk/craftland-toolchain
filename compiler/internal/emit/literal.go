@@ -15,14 +15,14 @@ import (
 // lives here. Spelling is used solely for diagnostic text.
 func (b *builder) encodeLiteral(lit *ir.LiteralPayload, target ir.TypeRef, span contract.Span) *wire.Msg {
 	carrier := carrierOf(target)
-	plan, ok := encodePlanTable[encodeKey{kind: lit.Value.Kind, target: carrier}]
-	if !ok {
-		plan, ok = defaultEncodePlan[lit.Value.Kind]
-		if !ok {
-			plan = planUnsupported
-		}
+	if fn, ok := encodeSpecialTable[encodeKey{kind: lit.Value.Kind, target: carrier}]; ok {
+		return fn(b, lit, target, span)
 	}
-	return b.runEncodePlan(plan, lit, span)
+	if fn, ok := encodeDefaultTable[lit.Value.Kind]; ok {
+		return fn(b, lit, target, span)
+	}
+	b.unsupported(span, "unsupported literal kind %d", lit.Value.Kind)
+	return wire.VarValueInt(0)
 }
 
 // zeroValue builds the zero VarValue for a type from its

@@ -56,7 +56,9 @@ func BenchmarkEmitPipeline(b *testing.B) {
 		reg.InternDerivedTypes(&res, al)
 		al.FreezeTypes()
 		irFiles, _ := lower.LowerProject(files, &res, reg, al)
-		out := emit.EmitGraphs(irFiles, emit.Deps{Alloc: al, Reg: reg, Mirror: testMirror(), GraphID: assembly.GraphIDFunc(nil), DisplayPath: assembly.DisplayPathFunc()})
+		reg.AttachMirror(testMirror())
+		reg.AttachAllocator(al)
+		out := emit.EmitGraphs(irFiles, emit.Deps{Reg: reg, GraphID: assembly.GraphIDFunc(nil), DisplayPath: assembly.DisplayPathFunc()})
 		if len(out.Graphs) == 0 {
 			b.Fatal("no graphs emitted")
 		}

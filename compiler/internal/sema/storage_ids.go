@@ -282,7 +282,7 @@ func (r *Registry) mirrorTypeID(name string) (dialect.ID, bool) {
 // across tiers (Pattern A): the declaring part may live in
 // another origin's split part, so every part is searched and
 // the declaring part is reported as binding owner.
-func (r *Registry) PropBinding(owner SymbolID, member string, al *alloc.Allocator) (dialect.ID, dialect.ID, bool) {
+func (r *Registry) PropBinding(owner SymbolID, member string) (dialect.ID, dialect.ID, bool) {
 	parts := []SymbolID{owner}
 	if owner.Kind == KindComponent {
 		parts = parts[:0]
@@ -297,8 +297,8 @@ func (r *Registry) PropBinding(owner SymbolID, member string, al *alloc.Allocato
 			}
 			var id dialect.ID
 			var ok bool
-			if al != nil {
-				id, ok = al.IDFor(alloc.SpaceProp, m.ID.String())
+			if r.alloc != nil {
+				id, ok = r.alloc.IDFor(alloc.SpaceProp, m.ID.String())
 			}
 			if !ok {
 				id, ok = r.WireID(m.ID)
@@ -306,7 +306,7 @@ func (r *Registry) PropBinding(owner SymbolID, member string, al *alloc.Allocato
 			if !ok {
 				continue
 			}
-			ownerID, ok := r.symbolNumber(part, al)
+			ownerID, ok := r.symbolNumber(part, r.alloc)
 			if !ok {
 				continue
 			}

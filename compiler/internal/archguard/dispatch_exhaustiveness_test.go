@@ -125,6 +125,43 @@ func TestEmitKindDispatchExhaustiveness(t *testing.T) {
 	}
 }
 
+// TestEmitIdentityOracleOnly is the Phase 8R Inc9b ratchet:
+// emit production code imports neither alloc nor toolchain
+// and never touches mirror tables directly. Numeric
+// identity arrives through sema.Registry oracle methods
+// (APIID, EventIDByName, PropBinding, DerivedByID, IDFor,
+// StableID) — the DAG allowlist above pins the import edge,
+// this scan pins the selector surface.
+func TestEmitIdentityOracleOnly(t *testing.T) {
+	root := compilerRoot(t)
+	emitDir := filepath.Join(root, "internal", "emit")
+	files := packageFiles(t, emitDir)
+	banned := map[string]bool{
+		"APIsByFile": true, "EventsByFile": true, "TypesByName": true,
+		"UniqueAPI": true, "ComponentsByFile": true, "EnumsByName": true,
+	}
+	refs := selectorNames(t, files)
+	for name := range banned {
+		if refs[name] {
+			t.Errorf("emit references mirror table %s; use the Registry identity oracle (8R Inc9b)", name)
+		}
+	}
+	// Import-surface half: no alloc/toolchain imports.
+	fset := token.NewFileSet()
+	for _, p := range files {
+		f, err := parser.ParseFile(fset, p, nil, parser.ImportsOnly)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, imp := range f.Imports {
+			path := strings.Trim(imp.Path.Value, `"`)
+			if path == "craftland/compiler/internal/alloc" || path == "craftland/compiler/internal/toolchain" {
+				t.Errorf("%s imports %s; emit identity flows through sema.Registry only (8R Inc9b)", p, path)
+			}
+		}
+	}
+}
+
 func TestFactsPayloadDispatchExhaustiveness(t *testing.T) {
 	root := compilerRoot(t)
 	factsFile := filepath.Join(root, "internal", "assembly", "facts.go")

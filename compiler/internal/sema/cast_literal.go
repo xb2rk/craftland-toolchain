@@ -90,3 +90,59 @@ func ruleCastLiteral(r *Registry, target TypeHandle, value CastValue) (CastResul
 	res, _, ok := contract.RunOrdered(litCastCtx{reg: r, target: target, value: value}, litCastRows)
 	return res, ok
 }
+
+// (The carrier a bare literal classifies as comes from
+// literalCarrier in check.go — dialect facts, one owner.)
+
+// litCastAction derives the stamped emit action for one
+// literal cast from the cast verdict (Phase 8R Inc9b: sema
+// stamps, emit executes — the emit-side castLit tables this
+// replaces re-derived the same matrix). Semantics replicate
+// the pre-Inc9 emit dispatch exactly: same-carrier numeric
+// literals keep their value (probes I5P8/S009, I5P15), other
+// numeric literals read the target zero slot when the cast
+// verdict says so and the target has a carrier row,
+// non-numeric literals encode into their own carrier or zero
+// into any other carrier, nil zeroes.
+func (r *Registry) litCastAction(target TypeHandle, val CastValue, cr CastResult) dialect.CastLitAction {
+	if val.Form.Kind == FormNil {
+		return dialect.CastLitZeroSlot
+	}
+	if val.Form.Kind != FormLiteral {
+		return dialect.CastLitEncodeTarget
+	}
+	tc, tok := scalarCarrierOf(target)
+	_, rowOK := dialect.CarrierOf(tc)
+	rowOK = rowOK && tok
+	lit := val.Form.Literal
+	switch lit.Kind {
+	case dialect.LitInt:
+		if tok && tc == dialect.BuiltinInt {
+			return dialect.CastLitKeepInt
+		}
+		if tok && tc == dialect.BuiltinInt64 {
+			if _, ok := lit.Int64(); ok {
+				return dialect.CastLitKeepInt64
+			}
+		}
+	case dialect.LitFloat, dialect.LitImag:
+		if tok && tc == dialect.BuiltinFloat {
+			return dialect.CastLitEncodeTarget
+		}
+	case dialect.LitString, dialect.LitRune, dialect.LitBool, dialect.LitColor:
+		if tok && literalCarrier(lit.Kind) == tc {
+			return dialect.CastLitEncodeTarget
+		}
+		if rowOK {
+			return dialect.CastLitZeroSlot
+		}
+		return dialect.CastLitEncodeTarget
+	case dialect.LitNil:
+		return dialect.CastLitZeroSlot
+	}
+	// Numeric kinds without a same-carrier cell.
+	if cr.HasLiteralZero && rowOK {
+		return dialect.CastLitZeroSlot
+	}
+	return dialect.CastLitEncodeTarget
+}

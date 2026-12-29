@@ -114,6 +114,7 @@ func Compile(req Request) Result {
 		seed = ed.EffectiveSeed(seed)
 	}
 	al := alloc.New(seed, nil)
+	reg.AttachAllocator(al)
 	reg.AllocateNamedSymbols(al)
 	res := sema.CheckProgram(reg, project, req.Gate)
 	mergeBag(bag, res.Diags)
@@ -137,8 +138,9 @@ func Compile(req Request) Result {
 	}
 
 	deps := emit.Deps{
-		Alloc: al, Reg: reg, Mirror: gen.Mirror, Editor: ed,
+		Reg:     reg,
 		GraphID: assembly.GraphIDFunc(ed), DisplayPath: assembly.DisplayPathFunc(),
+		HasEditor: ed != nil, TupleAssembly: ed != nil && ed.Contract.TupleAssembly,
 	}
 	graphRes := emit.EmitGraphs(irFiles, deps)
 	mergeBag(bag, graphRes.Diags)

@@ -3,12 +3,10 @@ package emit
 import (
 	"fmt"
 
-	"craftland/compiler/internal/alloc"
 	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/ir"
 	"craftland/compiler/internal/sema"
-	"craftland/compiler/internal/toolchain"
 	"craftland/compiler/internal/wire"
 )
 
@@ -23,21 +21,32 @@ const (
 // RuleID is emit diagnostic vocabulary shorthand.
 type RuleID = contract.RuleID
 
-// Deps carries every numeric-identity source emit may consult.
-// Alloc must be frozen (symbol phase complete). Mirror and
-// Editor may be nil in hermetic generations; lookups against
-// them then miss and diagnose. GraphID/DisplayPath are the
+// Deps carries the identity oracle emit may consult (Phase
+// 8R Inc9b tiered purity: Reg owner APIs only, no mirror or
+// allocator handles). Reg may be nil in hermetic
+// generations; lookups then miss and diagnose.
+// GraphID/DisplayPath are the
 // canonical-spelling seams owned by internal/assembly
 // (assembly.GraphIDFunc / assembly.DisplayPathFunc): emit never
 // invents a spelling — a nil DisplayPath passes paths through
 // unchanged and a nil/empty GraphID diagnoses missing_id.
 type Deps struct {
-	Alloc       *alloc.Allocator
-	Reg         *sema.Registry
-	Mirror      *toolchain.Mirror
-	Editor      *toolchain.EditorSnapshot
+	// Reg is the identity oracle (Phase 8R Inc9b): numeric
+	// identity (prop/event/API/derived IDs) is consumed
+	// through Registry owner methods only — emit holds no
+	// allocator, mirror, or editor snapshot and never
+	// resolves a name against stock tables itself.
+	Reg *sema.Registry
+	// GraphID/DisplayPath are the canonical-spelling seams
+	// owned by internal/assembly.
 	GraphID     func(path string) string
 	DisplayPath func(path string) string
+	// HasEditor reports an editor generation is present;
+	// TupleAssembly is its contract gate for tuple/layout
+	// assembly emission. (The snapshot itself is consumed
+	// through Reg's editor joins, not here.)
+	HasEditor     bool
+	TupleAssembly bool
 }
 
 // EmittedGraph pairs a source path with its encoded Graph

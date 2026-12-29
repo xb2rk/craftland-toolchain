@@ -51,15 +51,16 @@ func intType() ir.TypeRef { return scalar(dialect.BuiltinInt) }
 
 func runEmit(t *testing.T, files []*ir.File, deps emit.Deps) emit.Result {
 	t.Helper()
-	if deps.Alloc == nil {
-		deps.Alloc = alloc.New(uint64(dialect.IDFloor), nil)
-		deps.Alloc.FreezeTypes()
+	if deps.Reg != nil && !deps.Reg.HasAllocator() {
+		al := alloc.New(uint64(dialect.IDFloor), nil)
+		al.FreezeTypes()
+		deps.Reg.AttachAllocator(al)
 	}
 	// Canonical spellings are assembly-owned; hermetic tests pin
 	// the editor-less synthetic forms through the same seams
 	// production uses.
 	if deps.GraphID == nil {
-		deps.GraphID = assembly.GraphIDFunc(deps.Editor)
+		deps.GraphID = assembly.GraphIDFunc(nil)
 	}
 	if deps.DisplayPath == nil {
 		deps.DisplayPath = assembly.DisplayPathFunc()

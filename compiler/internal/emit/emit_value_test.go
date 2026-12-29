@@ -28,6 +28,20 @@ var (
 	moodEnumID   = sema.SymbolID{Origin: sema.OriginProject, Module: "Assets/Types.fcc", Kind: sema.KindEnum, Name: "Mood"}
 )
 
+// mirrorReg builds a bare registry carrying m as its mirror
+// (Phase 8R Inc9b: emit resolves identity through Reg only).
+func mirrorReg(m *toolchain.Mirror) *sema.Registry {
+	r := sema.Build(nil, nil, nil, nil)
+	r.AttachMirror(m)
+	return r
+}
+
+// withMirror attaches m to an existing registry in place.
+func withMirror(reg *sema.Registry, m *toolchain.Mirror) *sema.Registry {
+	reg.AttachMirror(m)
+	return reg
+}
+
 func testMirror() *toolchain.Mirror {
 	return &toolchain.Mirror{
 		TypesByName: map[string]dialect.ID{"List<object>": 4242, "FuncPoint": 4243},
@@ -158,7 +172,7 @@ func TestEmitCallShapes(t *testing.T) {
 			Payload: &ir.CallPayload{Callee: callee, Args: args},
 		}
 	}
-	deps := emit.Deps{Mirror: testMirror()}
+	deps := emit.Deps{Reg: mirrorReg(testMirror())}
 	// Local same-module call -> 1014 + decl pos + list args.
 	calleeLocal := identE("Bump", -1, sema.NewFuncValueRef(bumpID, 0), ft, sp(4, 3))
 	v, bag := emitFieldInit(t, mkCall(calleeLocal, bumpID, true, sema.CallPlain), intT, deps)
@@ -244,7 +258,7 @@ func TestEmitCallShapes(t *testing.T) {
 func TestEmitMemberReads(t *testing.T) {
 	intT := intType()
 	strT := scalar(dialect.BuiltinString)
-	deps := emit.Deps{Mirror: testMirror(), Reg: propRegistry()}
+	deps := emit.Deps{Reg: withMirror(propRegistry(), testMirror())}
 	// Graph field via alias head.
 	gfObj := identE("Other", -1, sema.NewGraphRef(otherGraphID, true), scalar(dialect.BuiltinStaticScriptID), sp(4, 3))
 	gf := &ir.Expr{
@@ -391,7 +405,7 @@ func TestEmitMemberReads(t *testing.T) {
 // TestEmitValueKinds pins remaining operand shapes.
 func TestEmitValueKinds(t *testing.T) {
 	intT := intType()
-	deps := emit.Deps{Mirror: testMirror()}
+	deps := emit.Deps{Reg: mirrorReg(testMirror())}
 	// Index read: pos keys on bracket span.
 	base := identE("nums", 0, sema.NewLocalRef(), ir.TypeRef{
 		Class:   ir.TypeGeneric,
@@ -414,7 +428,7 @@ func TestEmitValueKinds(t *testing.T) {
 	// Cast: float literal as int -> zero int.
 	cast := &ir.Expr{
 		Kind: ir.ExprCast, Span: sp(4, 3), Type: intT, HasType: true,
-		Payload: &ir.CastPayload{Value: litExpr(dialect.LitFloat, "1.5", scalar(dialect.BuiltinFloat), sp(4, 3)), Target: intT},
+		Payload: &ir.CastPayload{Value: litExpr(dialect.LitFloat, "1.5", scalar(dialect.BuiltinFloat), sp(4, 3)), Target: intT, LitAction: dialect.CastLitZeroSlot, HasLitAction: true},
 	}
 	v, _ = emitFieldInit(t, cast, intT, deps)
 	if iv, ok := v.GetVar(wire.VarValue_IntValue); !ok || iv != 0 {
@@ -423,7 +437,7 @@ func TestEmitValueKinds(t *testing.T) {
 	// Cast: int literal as int64 -> boxed.
 	cast64 := &ir.Expr{
 		Kind: ir.ExprCast, Span: sp(4, 3), Type: scalar(dialect.BuiltinInt64), HasType: true,
-		Payload: &ir.CastPayload{Value: litExpr(dialect.LitInt, "7", intT, sp(4, 3)), Target: scalar(dialect.BuiltinInt64)},
+		Payload: &ir.CastPayload{Value: litExpr(dialect.LitInt, "7", intT, sp(4, 3)), Target: scalar(dialect.BuiltinInt64), LitAction: dialect.CastLitKeepInt64, HasLitAction: true},
 	}
 	v, _ = emitFieldInit(t, cast64, scalar(dialect.BuiltinInt64), deps)
 	if iv, ok := v.GetVar(wire.VarValue_Int64Value); !ok || iv != 7 {
@@ -436,7 +450,7 @@ func TestEmitValueKinds(t *testing.T) {
 	// for the unmatched numeric targets).
 	castInt := &ir.Expr{
 		Kind: ir.ExprCast, Span: sp(4, 3), Type: intT, HasType: true,
-		Payload: &ir.CastPayload{Value: litExpr(dialect.LitInt, "5", intT, sp(4, 3)), Target: intT},
+		Payload: &ir.CastPayload{Value: litExpr(dialect.LitInt, "5", intT, sp(4, 3)), Target: intT, LitAction: dialect.CastLitKeepInt, HasLitAction: true},
 	}
 	v, _ = emitFieldInit(t, castInt, intT, deps)
 	if iv, ok := v.GetVar(wire.VarValue_IntValue); !ok || iv != 5 {
@@ -444,7 +458,7 @@ func TestEmitValueKinds(t *testing.T) {
 	}
 	castF64 := &ir.Expr{
 		Kind: ir.ExprCast, Span: sp(4, 3), Type: scalar(dialect.BuiltinInt64), HasType: true,
-		Payload: &ir.CastPayload{Value: litExpr(dialect.LitFloat, "1.5", scalar(dialect.BuiltinFloat), sp(4, 3)), Target: scalar(dialect.BuiltinInt64)},
+		Payload: &ir.CastPayload{Value: litExpr(dialect.LitFloat, "1.5", scalar(dialect.BuiltinFloat), sp(4, 3)), Target: scalar(dialect.BuiltinInt64), LitAction: dialect.CastLitZeroSlot, HasLitAction: true},
 	}
 	v, _ = emitFieldInit(t, castF64, scalar(dialect.BuiltinInt64), deps)
 	if iv, ok := v.GetVar(wire.VarValue_IsInt64); !ok || iv != 1 {
@@ -458,7 +472,7 @@ func TestEmitValueKinds(t *testing.T) {
 	}
 	castStr := &ir.Expr{
 		Kind: ir.ExprCast, Span: sp(4, 3), Type: scalar(dialect.BuiltinString), HasType: true,
-		Payload: &ir.CastPayload{Value: litExpr(dialect.LitInt, "5", intT, sp(4, 3)), Target: scalar(dialect.BuiltinString)},
+		Payload: &ir.CastPayload{Value: litExpr(dialect.LitInt, "5", intT, sp(4, 3)), Target: scalar(dialect.BuiltinString), LitAction: dialect.CastLitZeroSlot, HasLitAction: true},
 	}
 	v, _ = emitFieldInit(t, castStr, scalar(dialect.BuiltinString), deps)
 	if _, present := v.V[wire.VarValue_StringValue]; !present || v.GetString(wire.VarValue_StringValue) != "" {
@@ -466,7 +480,7 @@ func TestEmitValueKinds(t *testing.T) {
 	}
 	castBool := &ir.Expr{
 		Kind: ir.ExprCast, Span: sp(4, 3), Type: scalar(dialect.BuiltinBool), HasType: true,
-		Payload: &ir.CastPayload{Value: litExpr(dialect.LitInt, "5", intT, sp(4, 3)), Target: scalar(dialect.BuiltinBool)},
+		Payload: &ir.CastPayload{Value: litExpr(dialect.LitInt, "5", intT, sp(4, 3)), Target: scalar(dialect.BuiltinBool), LitAction: dialect.CastLitZeroSlot, HasLitAction: true},
 	}
 	v, _ = emitFieldInit(t, castBool, scalar(dialect.BuiltinBool), deps)
 	if bv, ok := v.GetVar(wire.VarValue_BoolValue); !ok || bv != 0 {
@@ -476,7 +490,7 @@ func TestEmitValueKinds(t *testing.T) {
 	// emit previously read the zero slot for this cell).
 	castFF := &ir.Expr{
 		Kind: ir.ExprCast, Span: sp(4, 3), Type: scalar(dialect.BuiltinFloat), HasType: true,
-		Payload: &ir.CastPayload{Value: litExpr(dialect.LitFloat, "1.5", scalar(dialect.BuiltinFloat), sp(4, 3)), Target: scalar(dialect.BuiltinFloat)},
+		Payload: &ir.CastPayload{Value: litExpr(dialect.LitFloat, "1.5", scalar(dialect.BuiltinFloat), sp(4, 3)), Target: scalar(dialect.BuiltinFloat), LitAction: dialect.CastLitEncodeTarget, HasLitAction: true},
 	}
 	v, _ = emitFieldInit(t, castFF, scalar(dialect.BuiltinFloat), deps)
 	fb := v.GetBytes(wire.VarValue_FloatValue)
@@ -551,7 +565,7 @@ func TestEmitValueKinds(t *testing.T) {
 // values, func-point values and anon registration.
 func TestEmitEntityAndFuncValues(t *testing.T) {
 	intT := intType()
-	deps := emit.Deps{Mirror: testMirror()}
+	deps := emit.Deps{Reg: mirrorReg(testMirror())}
 	// thisEntity / globalEntity.
 	thisE := &ir.Expr{Kind: ir.ExprEntityRef, Span: sp(4, 3), Type: intT, HasType: true, Ref: sema.NewEntityRef(false)}
 	v, _ := emitFieldInit(t, thisE, intT, deps)
@@ -571,7 +585,9 @@ func TestEmitEntityAndFuncValues(t *testing.T) {
 	eventID := sema.SymbolID{Origin: sema.OriginProject, Module: "Assets/Main.fcg", Kind: sema.KindEvent, Name: "Pulse"}
 	allocID := al.Allocate(alloc.SpaceEvent, eventID.String())
 	al.FreezeTypes()
-	depsEv := emit.Deps{Mirror: testMirror(), Alloc: al}
+	evReg := mirrorReg(testMirror())
+	evReg.AttachAllocator(al)
+	depsEv := emit.Deps{Reg: evReg}
 	evE := identE("Pulse", -1, sema.NewEventValueRef(eventID), scalar(dialect.BuiltinEventID), sp(4, 3))
 	v, bag := emitFieldInit(t, evE, scalar(dialect.BuiltinEventID), depsEv)
 	if bag.HasErrors() {
@@ -591,7 +607,7 @@ func TestEmitEntityAndFuncValues(t *testing.T) {
 	if len(evEnts) != 1 {
 		t.Fatalf("editor event entries = %d, want 1", len(evEnts))
 	}
-	depsEvEd := emit.Deps{Mirror: testMirror(), Reg: edReg}
+	depsEvEd := emit.Deps{Reg: withMirror(edReg, testMirror())}
 	evEd := identE("OnPlaySoundEffect", -1, sema.NewEventValueRef(evEnts[0].Symbol.ID), scalar(dialect.BuiltinEventID), sp(4, 3))
 	v, bag = emitFieldInit(t, evEd, scalar(dialect.BuiltinEventID), depsEvEd)
 	if bag.HasErrors() {
@@ -669,7 +685,7 @@ func TestEmitLocalReadAndOutVar(t *testing.T) {
 				},
 			},
 		}}}
-	res := runEmit(t, files, emit.Deps{Mirror: testMirror()})
+	res := runEmit(t, files, emit.Deps{Reg: mirrorReg(testMirror())})
 	if res.Diags.HasErrors() {
 		t.Fatalf("diags: %v", res.Diags.Items())
 	}

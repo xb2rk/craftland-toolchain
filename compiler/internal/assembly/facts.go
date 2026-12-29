@@ -88,7 +88,7 @@ func (d *factDeriver) propBinding(owner sema.SymbolID, member string) (uint64, u
 	if d.reg == nil {
 		return 0, 0, false
 	}
-	id, ownerID, ok := d.reg.PropBinding(owner, member, d.al)
+	id, ownerID, ok := d.reg.PropBinding(owner, member)
 	return id.Uint64(), ownerID.Uint64(), ok
 }
 
@@ -107,6 +107,9 @@ func (d *factDeriver) propBinding(owner sema.SymbolID, member string) (uint64, u
 // (sema.ResolveElementEnumValues owns the missing-key report
 // for session; here an unresolvable request is a diag).
 func DeriveFacts(files []*ir.File, reg *sema.Registry, al *alloc.Allocator, elements *sema.ElementEnumRecorder, resolved map[string]sema.ElementEnumValue) (map[string]*GraphFacts, *contract.Bag) {
+	if reg != nil && al != nil && !reg.HasAllocator() {
+		reg.AttachAllocator(al)
+	}
 	bag := &contract.Bag{}
 	out := map[string]*GraphFacts{}
 	for _, f := range files {

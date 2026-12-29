@@ -36,41 +36,43 @@ func TestCarrierBehaviorTablesExhaustive(t *testing.T) {
 		}
 	}
 
-	// Every literal kind needs a default encode plan and a cast
-	// default mode; kinds with a natural carrier need a
-	// litCarrierByKind row. LitNil has no carrier by construction.
+	// Every literal kind needs a default encode func (Inc9b
+	// func-table form; the Inc5 plan enums are gone). The
+	// literal-cast matrix itself moved to sema in Inc9b and
+	// is pinned by TestLitCastAction in sema.
 	kinds := []dialect.LiteralKind{
 		dialect.LitInt, dialect.LitFloat, dialect.LitImag, dialect.LitString,
 		dialect.LitRune, dialect.LitBool, dialect.LitNil, dialect.LitColor,
 	}
 	for _, k := range kinds {
-		if _, ok := defaultEncodePlan[k]; !ok {
-			t.Errorf("literal kind %d has no defaultEncodePlan row", k)
-		}
-		if _, ok := castLitDefaultMode[k]; !ok {
-			t.Errorf("literal kind %d has no castLitDefaultMode row", k)
-		}
-		if k != dialect.LitNil {
-			if _, ok := litCarrierByKind[k]; !ok {
-				t.Errorf("literal kind %d has no litCarrierByKind row", k)
-			}
+		if fn, ok := encodeDefaultTable[k]; !ok || fn == nil {
+			t.Errorf("literal kind %d has no encodeDefaultTable row", k)
 		}
 	}
 
-	// Special encode/cast rows must key on real carriers.
-	for key := range encodePlanTable {
+	// Special encode rows and enum-decode families must key
+	// on real carriers with non-nil behavior.
+	for key, fn := range encodeSpecialTable {
 		if _, ok := dialect.CarrierOf(key.target); !ok {
-			t.Errorf("encodePlanTable keys on unknown carrier %d", key.target)
+			t.Errorf("encodeSpecialTable keys on unknown carrier %d", key.target)
+		}
+		if fn == nil {
+			t.Errorf("encodeSpecialTable[%v] has a nil func", key)
 		}
 	}
-	for key := range castLitSpecialTable {
-		if _, ok := dialect.CarrierOf(key.target); !ok {
-			t.Errorf("castLitSpecialTable keys on unknown carrier %d", key.target)
-		}
-	}
-	for carrier := range enumDecodeCarrierFamilies {
+	for carrier, fam := range enumDecodeFamilyTable {
 		if _, ok := dialect.CarrierOf(carrier); !ok {
-			t.Errorf("enumDecodeCarrierFamilies keys on unknown carrier %d", carrier)
+			t.Errorf("enumDecodeFamilyTable keys on unknown carrier %d", carrier)
+		}
+		for kind, fn := range fam {
+			if fn == nil {
+				t.Errorf("enumDecodeFamilyTable[%d][%d] has a nil func", carrier, kind)
+			}
+		}
+	}
+	for kind, fn := range enumDecodeDefaultTable {
+		if fn == nil {
+			t.Errorf("enumDecodeDefaultTable[%d] has a nil func", kind)
 		}
 	}
 	for kind, carrier := range enumItemTargetByKind {

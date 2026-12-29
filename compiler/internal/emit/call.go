@@ -201,7 +201,7 @@ func (b *builder) graphCallReceiver(fc *fnCtx, callee *ir.Expr) *wire.Msg {
 // editor generation is present. Debug-feature gating joins
 // with the toolchain generation descriptor (deferred).
 func (b *builder) isStrippedLogAPI(cp *sema.CallRefPayload) bool {
-	if b.deps.Editor == nil || !cp.HasTarget {
+	if !b.deps.HasEditor || !cp.HasTarget {
 		return false
 	}
 	if cp.Target.Origin != sema.OriginBuiltin || path.Base(cp.Target.Module) != "StdLibrary.fcc" {

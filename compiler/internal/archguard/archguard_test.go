@@ -347,7 +347,7 @@ var fieldRatchet = map[string]int{
 	"ir.CallPayload":               2,
 	"ir.UnaryPayload":              2,
 	"ir.BinaryPayload":             4,
-	"ir.CastPayload":               2,
+	"ir.CastPayload":               4, // +LitAction/HasLitAction sema stamp (8R Inc9b)
 	"ir.TypeofPayload":             1,
 	"ir.IdentLiteralPayload":       2,
 	"ir.GenericPostfixPayload":     2,
@@ -404,7 +404,7 @@ var fieldRatchet = map[string]int{
 	"sema.Entry":          2,
 	"sema.ResolvedImport": 2,
 	"sema.LookupResult":   3,
-	"sema.Registry":       11, // +compBases (Pattern A) +editorGraphs/editorEnums (Pattern C) +wireIDs (mirror/editor wire-ID join for DerivedTypeID) +mirror (retained for storage erased-name joins, 8R Inc2) +declIndex (declOf map index, 8R Inc3-perf)
+	"sema.Registry":       12, // +compBases (Pattern A) +editorGraphs/editorEnums (Pattern C) +wireIDs (mirror/editor wire-ID join for DerivedTypeID) +mirror (retained for storage erased-name joins, 8R Inc2) +declIndex (declOf map index, 8R Inc3-perf) +alloc (identity oracle retention, 8R Inc9b)
 	// sema Ref union (Phase 3.1 T5): envelope is kind+payload
 	// only; each family adds its payload cap here, never a
 	// field on Ref.
@@ -459,7 +459,7 @@ var fieldRatchet = map[string]int{
 	"sema.PlatformViolation":    5,
 	// sema checker (Phase 4): walker verdict structs and the
 	// new Ref payloads land with their caps.
-	"sema.Resolved":             7,
+	"sema.Resolved":             9, // +LitCast/HasLitCast stamped verdict (8R Inc9b)
 	"sema.ResolvedParam":        7,
 	"sema.ResolvedSig":          4,
 	"sema.ResolvedField":        2,
@@ -483,8 +483,8 @@ var fieldRatchet = map[string]int{
 	"sema.headerCheckCtx": 2, // header-check ctx (8R Inc3)
 	// carrier behavior (8R Inc5): table keys/ctx at landing size;
 	// facts stay on dialect.Carrier (cap 17 unchanged).
-	"emit.encodeKey":  2,
-	"emit.castLitKey": 2,
+	"emit.encodeKey": 2,
+	// emit.castLitKey deleted in 8R Inc9b (cast matrix moved to sema stamps).
 	"sema.litCastCtx": 3,
 	// operator matrices (8R Inc6): operand classes and row
 	// ctxs at landing size. (8R Inc9: emit assignBaseRow/
@@ -651,7 +651,7 @@ var internalImportAllowlist = map[string][]string{
 	// payloads + registry identity facts), alloc (frozen ID
 	// lookups), contract (Bag/spans), toolchain (mirror/editor
 	// ID tables). No frontend/ast edge: emit never sees source.
-	"emit": {"ir", "wire", "dialect", "sema", "alloc", "contract", "toolchain"},
+	"emit": {"ir", "wire", "dialect", "sema", "contract"}, // identity via Registry oracle only (8R Inc9b; alloc/toolchain edges deleted)
 	// assembly (Phase 5): consumes emitted wire (emit/wire),
 	// IR facts sources (ir/sema), frozen IDs (alloc), the
 	// editor tier (toolchain), dialect constants, and

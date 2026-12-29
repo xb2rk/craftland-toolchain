@@ -3,6 +3,8 @@ package sema
 import (
 	"path"
 
+	"craftland/compiler/internal/alloc"
+	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/toolchain"
 )
@@ -37,6 +39,81 @@ func (r *Registry) AttachMirror(m *toolchain.Mirror) {
 			r.wireIDs[id] = wid
 		}
 	}
+}
+
+// AttachAllocator retains the compilation allocator so
+// emit consumes numeric identity through Registry oracle
+// methods (Phase 8R Inc9b) instead of holding the allocator
+// itself. Session calls it once after alloc.New, before
+// AllocateNamedSymbols. Nil is a no-op.
+func (r *Registry) AttachAllocator(al *alloc.Allocator) {
+	if al == nil {
+		return
+	}
+	r.alloc = al
+}
+
+// HasAllocator reports whether AttachAllocator has run.
+func (r *Registry) HasAllocator() bool { return r.alloc != nil }
+
+// IDFor resolves an allocated ID through the attached
+// allocator (false when none is attached).
+func (r *Registry) IDFor(space alloc.Space, identity string) (dialect.ID, bool) {
+	if r.alloc == nil {
+		return 0, false
+	}
+	return r.alloc.IDFor(space, identity)
+}
+
+// StableID derives a keyed-hash ID through the attached
+// allocator (0 when none is attached).
+func (r *Registry) StableID(namespace, key string) dialect.ID {
+	if r.alloc == nil {
+		return 0
+	}
+	return r.alloc.StableID(namespace, key)
+}
+
+// DerivedByID returns the frozen derived shape for id
+// through the attached allocator.
+func (r *Registry) DerivedByID(id dialect.ID) (alloc.DerivedType, bool) {
+	if r.alloc == nil {
+		return alloc.DerivedType{}, false
+	}
+	return r.alloc.DerivedByID(id.Uint64())
+}
+
+// APIID resolves a stock API ID by (library, name) through
+// the retained mirror: exact module, then basename, then
+// the unique-across-files reading. This is the single
+// mirror-API lookup owner (moved from emit apiID in Inc9b).
+func (r *Registry) APIID(module, name string) (dialect.ID, bool) {
+	if r.mirror == nil || name == "" {
+		return 0, false
+	}
+	for _, mod := range []string{module, path.Base(module)} {
+		if byFile, ok := r.mirror.APIsByFile[mod]; ok {
+			if id, ok2 := byFile[name]; ok2 && id != 0 {
+				return id, true
+			}
+		}
+	}
+	return r.mirror.UniqueAPI(name)
+}
+
+// EventIDByName resolves a stock event ID by bare name
+// through the retained mirror (moved from emit eventIDFor
+// in Inc9b).
+func (r *Registry) EventIDByName(name string) (dialect.ID, bool) {
+	if r.mirror == nil || name == "" {
+		return 0, false
+	}
+	for _, file := range contract.SortedKeys(r.mirror.EventsByFile) {
+		if id, ok := r.mirror.EventsByFile[file][name]; ok && id != 0 {
+			return id, true
+		}
+	}
+	return 0, false
 }
 
 // WireID returns the joined stock wire ID for a

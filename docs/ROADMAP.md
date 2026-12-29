@@ -495,16 +495,44 @@ gặp nhau liên tục (mirror join, facts, validate) nên tách kiểu chỉ si
      `encodePlan`/`castLitAction`/`enumDecodeAction` rồi switch lại (`emit/carrier_behavior.go`);
      sema sở hữu cast action (keep/zero/encode-target) và stamp vào Ref payload lúc check — emit xóa
      `castLitSpecialTable`/`litCarrierByKind` tự phân loại song song (hiện là hai chủ cho một quyết định).
-   - Emit không tra tên nữa: lower stamp nốt prop ID (qua `Registry.PropBinding`), event ID và API ID
-     vào IR payloads; xóa `apiID`/`eventIDFor`/`eventIDForSymbol` tra mirror theo tên trong emit
-     (`emit/types.go`, `emit/graph.go`). `Deps` đích: chỉ còn seam `GraphID`/`DisplayPath` (+ generics
-     nội bộ); `Mirror`/`Reg`/`Alloc`/`Editor` rời khỏi emit.
+   - Emit không tra tên nữa theo **tầng purity đã chốt khi làm** (thay cho đích stamp-toàn-bộ ban đầu):
+     `Alloc`/`Mirror`/snapshot rời khỏi `emit.Deps` (còn `Reg` oracle + `GraphID`/`DisplayPath` +
+     hai bool editor); mọi lookup số qua method của Registry (`PropBinding` không tham số allocator,
+     `APIID`, `EventIDByName`, `DerivedByID`, `IDFor`, `StableID`); session gắn allocator vào registry
+     (`AttachAllocator`). Stamp prop/event/API ID vào IR payloads và loại hẳn `Reg` khỏi emit là
+     quyết định mở sau Inc9, không nhồi vào increment này.
    - Generics registration thành pha nội bộ của emit (collect từ stamped TypeRefs rồi encode trong cùng
      entry point), xóa điểm gọi `emit.PreRegisterGenerics` riêng ở session và field `Deps.Generics`.
    - Emit operators: bảng đóng kín chuyển sang array indexing theo `dialect.BinaryOp`/`AssignOp`
      (enum dày đặc, O(1)) thay 5 vòng linear-search tự chế; xóa mirror `assignBaseTable` (đã thừa sau Inc8).
    **Cổng:** như Inc8; field-diff không hồi quy (cụm event-binding trong graphs=500 được phép giảm
    nếu stamp event ID sửa đúng — ghi số thật trước/sau, không bắt buộc giảm trong increment này).
+   **DONE (2026-12-29, hai commit `26175ad` inc9a + inc9b)**: (9a) `contract.KeyedTable` dùng chung;
+   ba bảng header chuyển keyed bằng `dialect.HeaderKind` qua `ast.DeclKindOf` (sema bỏ key chuỗi,
+   GraphDecl giữ fallback row riêng), 3 wrapper + 3 vòng collect biến mất; generics collect thành
+   pha nội bộ của emit (`collectHeaderGenerics` walk payload TypeRefs — `PreRegisterGenerics`,
+   `genericCollectRows`, `Deps.Generics` và lời gọi ở session đều xóa); emit operators chuyển sang
+   array indexing theo enum dày đặc, `assignBaseTable` xóa nhờ `dialect.AssignOp.Binary()`;
+   archguard `TestEmitKindDispatchExhaustiveness`/`TestFactsPayloadDispatchExhaustiveness` quét
+   case labels của emit + facts so với `ir.AllStmtKinds`/`AllExprKinds` và danh sách payload.
+   (9b) Carrier encode/enum-decode thành func-table thật (xóa `encodePlan`→switch và
+   `enumDecodeAction`→switch); sema sở hữu cast action — `Registry.litCastAction` stamp vào
+   `Resolved.LitCast` rồi `ir.CastPayload.LitAction` (kèm `HasLitCast`/`HasLitAction` cho literal
+   và nil), emit chỉ thực thi (xóa `castLitSpecialTable`/`castLitDefaultMode`/`litCarrierByKind`
+   phía emit; test pin `TestLitCastAction` ở sema + các ô I5P* ở emit giữ nguyên kết quả);
+   identity theo tầng purity: Registry giữ allocator+mirror và expose oracle methods,
+   `emit.Deps` còn `Reg` + `GraphID`/`DisplayPath` + `HasEditor`/`TupleAssembly`
+   (ratchet 7→6 sau khi Generics rời đi ở 9a), DAG emit bỏ cạnh `alloc`/`toolchain`,
+   archguard `TestEmitIdentityOracleOnly` cấm selector bảng mirror trong emit.
+   Ratchet mới: `contract.KeyedRow`=2, `contract.KeyedTable`=2, `ir.CastPayload` 2→4,
+   `sema.Resolved` 7→9, `sema.Registry` 11→12; xóa ratchet của 9 struct wrapper đã chết.
+   Cổng thật: `go test ./compiler/... -count=1` 18 package ok, vet/gofmt sạch; census đủ 6 project
+   0 diag deterministic (pvz 331/332 — cây PVZ thêm file Compensation untracked trong phiên và
+   đạt sạch ở lần đo cuối, fishit 536/537, digapet 256/257, lethalrun 115/116, plantsvspet 118/119,
+   stealapet 319/320); field-diff fish-it trên cùng stock output `fishit-real2`:
+   assemblies=22 graphs=500 manifest=462 — không hồi quy; bench `EmitPipeline` A/B xen kẽ cùng máy
+   với cây inc9a (worktree `26175ad`, 3 vòng 200ms): median inc9b ~0.912 ms/op vs inc9a ~0.909 ms/op
+   (+0.3%, trong nhiễu tải) — không hồi quy.
 10. **Băm file god còn lại + cổng đo lường + đóng Phase 8R**: phần cơ học thuần, làm cuối khi cơ chế đã ổn:
     - `sema/check.go` (còn lại sau Inc8) → walker/scope/output-buffer/result tách file;
       `sema/assign.go` (635) → assign / nominal / entity-view;

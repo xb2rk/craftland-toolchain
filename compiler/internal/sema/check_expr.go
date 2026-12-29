@@ -86,12 +86,19 @@ func (c *checker) checkExprInner(e ast.Expr, expected *TypeHandle) TypeHandle {
 			c.diag(RuleSemaTypeUnknown, v.Type.Span(), "unknown cast target type")
 		}
 		c.checkExpr(v.Value)
+		res := Resolved{Type: target, HasType: target.Valid()}
 		if ok {
-			if cr := c.reg.Cast(target, c.valueOf(v.Value)); !cr.OK {
+			val := c.valueOf(v.Value)
+			cr := c.reg.Cast(target, val)
+			if !cr.OK {
 				c.diag(RuleSemaOperandInvalid, v.Span(), "cast rejected by rule %s", cr.Rule)
 			}
+			if val.Form.Kind == FormLiteral || val.Form.Kind == FormNil {
+				res.LitCast = c.reg.litCastAction(target, val, cr)
+				res.HasLitCast = true
+			}
 		}
-		c.recordType(v, target)
+		c.record(v, res)
 		return target
 	case *ast.TypeofExpr:
 		c.checkDomainType(v.Type)

@@ -553,3 +553,48 @@ field-diff fish-it trên cùng stock output với mốc đo lại Inc0
 trùng mốc Inc0 đo lại trên output này (Inc7 ghi 23 trên thư mục stock đã
 regenerate); bench `EmitPipeline` các lần đo đơn lẻ 0.84–1.01 ms/op,
 allocs/op hằng định 5691 (độ dao động tải máy ±20% như đã ghi ở Inc5/6).
+
+## Phase 8R Increment 9 (2026-12-29, hai commit)
+
+9a (`26175ad`): keyed dispatch dùng chung + generics nội bộ + operators array +
+exhaustiveness scans. `contract.KeyedTable` thay 3 wrapper header tự chế và bảng
+collect thứ tư; classifier duy nhất `ast.DeclKindOf`. `EmitAssemblies` tự collect
+generics từ TypeRefs đã stamp (`collectHeaderGenerics`): entry points giữ đúng thứ
+tự encounter cũ (fields của tuple/component rồi event params, theo thứ tự header);
+`PreRegisterGenerics`, `genericCollectRows`, `Deps.Generics` và lời gọi riêng ở
+session bị xóa. Operators phía emit chuyển sang mảng index theo enum dày đặc;
+`assignBaseTable` bị xóa nhờ `dialect.AssignOp.Binary()` (Inc8 đã đặt method này
+về dialect). Archguard: `TestEmitKindDispatchExhaustiveness` (case labels của emit
+so với `ir.AllStmtKinds`/`AllExprKinds`, Ref kinds theo selector presence vì một
+số kind đi đường Validate-guarded if thay vì case) và
+`TestFactsPayloadDispatchExhaustiveness` (mọi stmt/expr/header payload phải có
+case trong facts walker). Ratchet bị xóa cho 9 struct wrapper đã chết; `emit.Deps`
+7→6.
+
+9b: carrier func-tables + cast stamp + identity oracle. Encode và enum-decode
+chứa hàm trực tiếp (xóa `encodePlan`/`enumDecodeAction` và hai vòng switch gián
+tiếp). Cast matrix một chủ ở sema: `Registry.litCastAction` suy ra từ
+`CastResult` (kể cả nhánh overflow int64 → zero slot và nil form → zero slot),
+checker stamp vào `Resolved.LitCast`, lower chép vào `ir.CastPayload.LitAction`,
+emit chỉ thực thi bốn action — `castLitSpecialTable`/`castLitDefaultMode`/
+`litCarrierByKind` phía emit bị xóa. Pin bằng `TestLitCastAction` (sema, gồm cả
+ô overflow và nil form) và giữ nguyên các ô I5P* ở emit value tests.
+Identity theo tầng purity đã chốt: Registry giữ allocator + mirror
+(`AttachAllocator`, ratchet 11→12) và expose oracle methods (`APIID`,
+`EventIDByName`, `DerivedByID`, `IDFor`, `StableID`, `PropBinding` không tham số
+allocator); `emit.Deps` còn `Reg` + hai seam spelling + hai bool editor;
+DAG của emit bỏ cạnh `alloc` và `toolchain`; archguard
+`TestEmitIdentityOracleOnly` cấm selector bảng mirror trong emit. `DeriveFacts`
+tự gắn allocator vào registry khi caller chưa gắn (giữ hợp đồng cũ của API).
+Ratchet mới: `contract.KeyedRow`=2, `contract.KeyedTable`=2, `ir.CastPayload`
+2→4, `sema.Resolved` 7→9.
+
+Cổng thật: `go test ./compiler/... -count=1` 18 package ok, vet/gofmt sạch;
+census đủ 6 project 0 diag deterministic ở lần đo cuối (pvz **331**/332 —
+cây PVZ thêm thư mục Compensation untracked trong phiên, đạt sạch sau khi
+file ổn định; fishit 536/537, digapet 256/257, lethalrun 115/116,
+plantsvspet 118/119, stealapet 319/320); field-diff fish-it trên cùng stock
+output `fishit-real2`: assemblies=22, graphs=500, manifest=462 — không hồi
+quy; bench `EmitPipeline` A/B xen kẽ cùng máy với cây inc9a
+(worktree `26175ad`, 3 vòng 200ms): median inc9b ~0.912 ms/op vs inc9a
+~0.909 ms/op (+0.3%, trong nhiễu tải) — không hồi quy.
