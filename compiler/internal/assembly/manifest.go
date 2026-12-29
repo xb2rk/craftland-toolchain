@@ -81,6 +81,11 @@ type ManifestInput struct {
 	// (stock manifest key shape). Types absent here keep the
 	// by-name key (recorded Phase 5 drift for hermetic calls).
 	EnumIDs map[string]uint64
+	// ElementEnumValueIDs, when non-nil, is used verbatim as
+	// the manifest element-enum table (session precomputes it
+	// in recorder encounter order, Phase 8 C7); nil keeps the
+	// facts merge below for hermetic callers.
+	ElementEnumValueIDs map[string]json.RawMessage
 }
 
 // BuildManifest assembles the ScriptManifest from per-graph
@@ -112,18 +117,31 @@ func BuildManifest(files []*ir.File, graphs []emit.EmittedGraph, rows map[string
 		seenIDs[id] = g.Path
 		m.GraphID2Path[id] = DisplayPath(g.Path)
 		row := rows[g.Path]
-		if in != nil {
+		if in != nil && len(in.ScriptImports[g.Path]) > 0 {
+			// Stock Scripts are the file's project imports in
+			// source order repeated three times (Phase 8 C6
+			// controlled probe + whole-project harvests:
+			// every row is the import cycle x3, including
+			// unused imports). Declaring-file paths from
+			// graphRow are a subset of imports for project
+			// decls, so the import list replaces them.
+			ids := make([]string, 0, len(in.ScriptImports[g.Path]))
+			okAll := true
 			for _, imp := range in.ScriptImports[g.Path] {
 				impID, err := GraphID(ed, imp)
 				if err != nil {
 					bag.Errorf(RuleAssemblyInvalid, contract.PhaseAssembly, contract.Span{Path: g.Path}, "import graph ID for %s: %v", imp, err)
+					okAll = false
 					continue
 				}
-				if !containsString(row.Scripts, impID) {
-					row.Scripts = append(row.Scripts, impID)
+				ids = append(ids, impID)
+			}
+			if okAll && len(ids) > 0 {
+				row.Scripts = nil
+				for i := 0; i < 3; i++ {
+					row.Scripts = append(row.Scripts, ids...)
 				}
 			}
-			sort.Strings(row.Scripts)
 		}
 		if rowNonEmpty(row) {
 			m.ScriptDepend[id] = row
@@ -141,6 +159,10 @@ func BuildManifest(files []*ir.File, graphs []emit.EmittedGraph, rows map[string
 			}
 		}
 		sort.Strings(m.ModuleDepend)
+	}
+	if in != nil && in.ElementEnumValueIDs != nil {
+		m.ElementEnumValueIDs = in.ElementEnumValueIDs
+		return m, bag
 	}
 	// Element-enum values merged program-wide, grouped by type.
 	byType := map[string]map[any]bool{}

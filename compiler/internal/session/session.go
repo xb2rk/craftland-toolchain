@@ -1,7 +1,9 @@
 package session
 
 import (
+	"encoding/json"
 	"sort"
+	"strconv"
 	"strings"
 
 	"craftland/compiler/internal/alloc"
@@ -159,7 +161,14 @@ func Compile(req Request) Result {
 		return abort(bag, "generics")
 	}
 
-	factsByFile, factsBag := assembly.DeriveFacts(irFiles, reg, al, res.Elements, nil)
+	// Reviewed element-enum resolution table (Phase 8 C7):
+	// the dialect implicit values; only builtin element
+	// requests are recorded, so no editor overlay is needed.
+	resolved := map[string]sema.ElementEnumValue{}
+	for k, v := range dialect.ImplicitEnumValues() {
+		resolved[k] = sema.ElementEnumValue{Name: v.Name, Integer: v.Integer, Str: v.Str, IsString: v.IsString}
+	}
+	factsByFile, factsBag := assembly.DeriveFacts(irFiles, reg, al, res.Elements, resolved)
 	mergeBag(bag, factsBag)
 	idx, idxBag := assembly.BuildIndex(asms, ed, reg, al)
 	mergeBag(bag, idxBag)
@@ -176,7 +185,7 @@ func Compile(req Request) Result {
 		return abort(bag, "graphrow")
 	}
 
-	manifest, manBag := assembly.BuildManifest(irFiles, graphRes.Graphs, rows, factsByFile, ed, manifestInput(reg, al))
+	manifest, manBag := assembly.BuildManifest(irFiles, graphRes.Graphs, rows, factsByFile, ed, manifestInput(reg, al, res.Elements, resolved))
 	mergeBag(bag, manBag)
 	if bag.HasErrors() {
 		return abort(bag, "manifest")
@@ -225,7 +234,7 @@ func Compile(req Request) Result {
 // path, and builtin/editor module base names (extension
 // stripped) for ModuleDepend. No stems are scanned in wire;
 // every edge comes from a resolved import.
-func manifestInput(reg *sema.Registry, al *alloc.Allocator) *assembly.ManifestInput {
+func manifestInput(reg *sema.Registry, al *alloc.Allocator, elements *sema.ElementEnumRecorder, resolved map[string]sema.ElementEnumValue) *assembly.ManifestInput {
 	in := &assembly.ManifestInput{ScriptImports: map[string][]string{}, EnumIDs: map[string]uint64{}}
 	// Element-enum numeric keys (stock manifest shape): join
 	// frozen enum IDs by type name through the single
@@ -245,6 +254,51 @@ func manifestInput(reg *sema.Registry, al *alloc.Allocator) *assembly.ManifestIn
 		}
 		if _, dup := in.EnumIDs[sym.Name]; !dup {
 			in.EnumIDs[sym.Name] = id
+		}
+	}
+	// Element-enum manifest values in recorder encounter
+	// order (stock order is deterministic encounter order,
+	// Phase 8 C7): group resolved values by enum type,
+	// preserving first-reference order, keys joined to
+	// numeric enum IDs when available.
+	if elements != nil && resolved != nil {
+		groups := map[string][]any{}
+		seenVal := map[string]map[any]bool{}
+		var keyOrder []string
+		for _, req := range elements.Order() {
+			v, ok := resolved[req.Key()]
+			if !ok {
+				continue // DeriveFacts reports unresolved fail-closed
+			}
+			key := req.Type
+			if id, ok := in.EnumIDs[key]; ok {
+				key = strconv.FormatUint(id, 10)
+			}
+			var val any
+			if v.IsString {
+				val = v.Str
+			} else {
+				val = v.Integer
+			}
+			if seenVal[key] == nil {
+				seenVal[key] = map[any]bool{}
+			}
+			if seenVal[key][val] {
+				continue
+			}
+			seenVal[key][val] = true
+			if _, exists := groups[key]; !exists {
+				keyOrder = append(keyOrder, key)
+			}
+			groups[key] = append(groups[key], val)
+		}
+		if len(groups) > 0 {
+			in.ElementEnumValueIDs = map[string]json.RawMessage{}
+			for _, k := range keyOrder {
+				if data, err := json.Marshal(groups[k]); err == nil {
+					in.ElementEnumValueIDs[k] = data
+				}
+			}
 		}
 	}
 	modules := map[string]bool{}
@@ -272,8 +326,7 @@ func manifestInput(reg *sema.Registry, al *alloc.Allocator) *assembly.ManifestIn
 		in.ModuleDepend = append(in.ModuleDepend, name)
 	}
 	sort.Strings(in.ModuleDepend)
-	for k := range in.ScriptImports {
-		sort.Strings(in.ScriptImports[k])
-	}
+	// ScriptImports keep ImportsOf source order: stock emits
+	// them verbatim (Phase 8 C6 probe), never sorted.
 	return in
 }

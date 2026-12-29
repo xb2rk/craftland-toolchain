@@ -210,9 +210,8 @@ func (c *checker) enumMember(v *ast.MemberExpr, typeName string, enumType TypeHa
 		c.record(v, Resolved{})
 		return TypeHandle{}, true
 	}
-	if item.ElementBacked {
-		c.rec.Record(ElementEnumRequest{Type: typeName, Member: v.Name, Library: item.ElementLibrary})
-	}
+	// Element-enum facts are recorded centrally in
+	// resolveEnumItem (Phase 8 C7); no local record here.
 	c.record(v, Resolved{Ref: NewEnumValueRef(item.Enum, v.Name, item.Base, item.Value), HasRef: true, Type: enumType, HasType: true})
 	return enumType, true
 }

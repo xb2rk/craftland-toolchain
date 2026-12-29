@@ -453,7 +453,7 @@ var fieldRatchet = map[string]int{
 	"sema.ResolvedEnumItem":     6, // +Value typed literal (Phase 4 emit member literal; text -> typed in 8R Inc4)
 	"sema.ElementEnumRequest":   3,
 	"sema.ElementEnumValue":     4,
-	"sema.ElementEnumRecorder":  1,
+	"sema.ElementEnumRecorder":  2, // +order (first-encounter manifest order, Phase 8 C7)
 	"sema.EnumValueRefPayload":  4, // +Value typed literal (Phase 4 emit member literal; text -> typed in 8R Inc4)
 	"sema.PlatformGate":         2,
 	"sema.PlatformViolation":    5,

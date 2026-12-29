@@ -568,9 +568,7 @@ func (c *checker) checkIdentLiteral(v *ast.IdentLiteralExpr) TypeHandle {
 	}
 	if id, isNamed := namedTarget(t); isNamed && id.Kind == KindEnum {
 		if item, ok2 := c.resolveEnumItem(v.Type.Type.Name, v.Name, c.localShadowed(v.Type.Type.Name)); ok2 {
-			if item.ElementBacked {
-				c.rec.Record(ElementEnumRequest{Type: v.Type.Type.Name, Member: v.Name, Library: item.ElementLibrary})
-			}
+			// Element-enum facts recorded in resolveEnumItem.
 			c.record(v, Resolved{Ref: NewEnumValueRef(item.Enum, v.Name, item.Base, item.Value), HasRef: true, Type: t, HasType: true})
 			return t
 		}

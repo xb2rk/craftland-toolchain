@@ -1,0 +1,45 @@
+package dialect
+
+import (
+	_ "embed"
+	"encoding/json"
+	"sync"
+)
+
+// ImplicitEnumValue is one reviewed implicit element-enum
+// member value (integer or string form).
+type ImplicitEnumValue struct {
+	Name     string `json:"name"`
+	Integer  int64  `json:"integer"`
+	Str      string `json:"string"`
+	IsString bool   `json:"isString"`
+}
+
+// implicitenums.json is the reviewed implicit element-enum
+// value table, extracted verbatim from the V1 dialect
+// profile ob56-1.14.0 (archived/compiler-v1/internal/
+// dialect/profiles.json, ImplicitEnumValues), which V1
+// captured offline from stock. The localType field of the
+// source entries is dropped: candidate resolution keys only
+// on Type.Member and needs only the value. Verified against
+// stock manifests (lethalrun ItemIDType values, Phase 8 C7).
+//
+//go:embed implicitenums.json
+var implicitEnumsJSON []byte
+
+var implicitEnumsOnce = sync.OnceValue(loadImplicitEnums)
+
+// ImplicitEnumValues returns the reviewed implicit
+// element-enum table keyed by "Type.Member". The returned
+// map is shared and must not be mutated.
+func ImplicitEnumValues() map[string]ImplicitEnumValue {
+	return implicitEnumsOnce()
+}
+
+func loadImplicitEnums() map[string]ImplicitEnumValue {
+	var m map[string]ImplicitEnumValue
+	if err := json.Unmarshal(implicitEnumsJSON, &m); err != nil {
+		panic("dialect: embedded implicit enum table is corrupt: " + err.Error())
+	}
+	return m
+}

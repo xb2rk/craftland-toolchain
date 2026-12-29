@@ -176,10 +176,47 @@ func (r *Registry) ResolveEnumItem(from Module, typeName, member string, shadowe
 // bindEditorEnum, tried before bindEnum in binding.go), then
 // the registry's project/builtin binding.
 func (c *checker) resolveEnumItem(typeName, member string, shadowed bool) (ResolvedEnumItem, bool) {
-	if item, ok := c.reg.ResolveEditorEnumItem(c.mod, typeName, member, shadowed); ok {
-		return item, true
+	item, ok := c.reg.ResolveEditorEnumItem(c.mod, typeName, member, shadowed)
+	if !ok {
+		item, ok = c.reg.ResolveEnumItem(c.mod, typeName, member, shadowed)
 	}
-	return c.reg.ResolveEnumItem(c.mod, typeName, member, shadowed)
+	// Record builtin element-backed requests as typed facts
+	// (Phase 8 C7: the manifest merge consumes the recorder).
+	// Editor-enum items are deliberately NOT recorded: stock
+	// manifests carry only builtin implicit element enums
+	// (whole-project harvests: ItemIDType/CameraType/
+	// EffectType keys only). Among builtin enums, only those
+	// whose [element T] target is a defined type register;
+	// [element Type] (BuiltInUIType) does not (see
+	// elementTypeIsDefine).
+	if ok && c.rec != nil && item.ElementBacked && c.reg.elementTypeIsDefine(item.Enum) {
+		c.rec.Record(ElementEnumRequest{Type: item.Enum.Name, Member: item.Name, Library: item.ElementLibrary})
+	}
+	return item, ok
+}
+
+// elementTypeIsDefine reports whether a builtin enum's
+// [element T] target is a defined (named) type rather than a
+// carrier scalar such as Type. Stock registers only
+// define-element enums in the manifest (Phase 8 C7
+// harvests: ItemID/AssetConfigID/EffectID are defines,
+// BuiltInUIType's [element Type] is excluded on every
+// project that references it).
+func (r *Registry) elementTypeIsDefine(enum SymbolID) bool {
+	d, ok := r.declOf(enum).(*ast.EnumDecl)
+	if !ok {
+		return false
+	}
+	et := enumElementDecorator(d)
+	if et == nil {
+		return false
+	}
+	h, ok := r.ResolveType(r.SourceModule(enum.Module), *et)
+	if !ok {
+		return false
+	}
+	_, isNamed := h.Payload.(*NamedTypePayload)
+	return isNamed
 }
 
 // ElementEnumRequest is one implicit builtin element-enum
@@ -300,7 +337,8 @@ func ResolveElementEnumValues(reqs []ElementEnumRequest, table map[string]Elemen
 // The Phase 5 facts owner merges these into the manifest;
 // no ad-hoc lists are kept elsewhere.
 type ElementEnumRecorder struct {
-	seen map[string]ElementEnumRequest
+	seen  map[string]ElementEnumRequest
+	order []ElementEnumRequest
 }
 
 // NewElementEnumRecorder returns an empty recorder.
@@ -310,7 +348,17 @@ func NewElementEnumRecorder() *ElementEnumRecorder {
 
 // Record adds one request (idempotent by key).
 func (rec *ElementEnumRecorder) Record(req ElementEnumRequest) {
+	if _, dup := rec.seen[req.Key()]; !dup {
+		rec.order = append(rec.order, req)
+	}
 	rec.seen[req.Key()] = req
+}
+
+// Order returns the recorded requests in first-encounter
+// order (the order manifest values are emitted in, Phase 8
+// C7: stock lists element values in encounter order).
+func (rec *ElementEnumRecorder) Order() []ElementEnumRequest {
+	return append([]ElementEnumRequest(nil), rec.order...)
 }
 
 // Requests returns the collected requests sorted by key.

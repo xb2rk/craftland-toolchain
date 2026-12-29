@@ -907,3 +907,27 @@ tại cho 227 và hai graph "tăng" kia là drift của cây PVZ giữa hai
 lần harvest (EventType allocation đã dịch chuyển) — không phải
 regression của oracle; năm project còn lại không đổi (fishit
 426, digapet 181, lethalrun 64, plantsvspet 110, stealapet 264).
+
+**C6+C7 (manifest Scripts + element-enum registration):**
+Scripts pin bằng controlled probe + harvest toàn project:
+stock Scripts = project imports theo thứ tự khai báo lặp đúng
+3 lần, không sort/dedupe (V1 sort+compact lệch OB56 ở điểm này —
+intentional-delta của V1, candidate theo stock). Session bỏ sort
+ScriptImports; assembly thay Scripts bằng imports×3 khi có edges.
+Facts ghi theo bind points kiểu V1: chỉ prop đã cấp phát
+(>IDFloor) vào PartialPropItems; enum items từ type positions
+(fields/params/results/vars/typeof/postfix — KHÔNG từ cast
+targets) với joined wire ID cho builtin/editor types; editor
+enum value refs chỉ ghi khi joined ID thuộc vùng đã cấp phát
+(EResKeyEffect 741421 vào, EResCSV ID âm ra). Element enums:
+checker ghi request tại resolveEnumItem duy nhất (xoá hai điểm
+ghi trùng ở member/expr), chỉ khi enum builtin có `[element T]`
+với T là define (BuiltInUIType `[element Type]` và
+LevelObjectType bị loại trên mọi stock manifest); bảng giá trị
+reviewed port từ V1 profiles.json (1325 entries) vào dialect
+embedded JSON; session resolve + phát values theo encounter
+order với key numeric qua EnumIDs. Lethalrun manifest về 0 diff;
+PVZ/fishit/digapet/plantsvspet/stealapet manifest giảm còn
+42/36/30/3/149. Residual đã biết: digapet $elementEnum còn lệch
+key VFXType (join số 29 chưa nối được trong SymbolNumbers);
+graphs/assemblies/orphan-emission là việc tiếp theo.

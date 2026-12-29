@@ -3,6 +3,7 @@ package assembly
 import (
 	"craftland/compiler/internal/alloc"
 	"craftland/compiler/internal/contract"
+	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/ir"
 	"craftland/compiler/internal/sema"
 )
@@ -148,6 +149,9 @@ func DeriveFacts(files []*ir.File, reg *sema.Registry, al *alloc.Allocator, elem
 func (d *factDeriver) walkFile(f *ir.File) {
 	if g := f.Graph; g != nil {
 		for i := range g.Fields {
+			if g.Fields[i].Type != nil {
+				d.recordTypeComponents(*g.Fields[i].Type)
+			}
 			d.walkExpr(g.Fields[i].Init)
 		}
 		for i := range g.Funcs {
@@ -156,6 +160,7 @@ func (d *factDeriver) walkFile(f *ir.File) {
 		for i := range g.Events {
 			ev := &g.Events[i]
 			for _, p := range ev.Params {
+				d.recordTypeComponents(p.Type)
 				d.walkExpr(p.Default)
 			}
 			d.walkBlock(ev.Body)
@@ -166,20 +171,31 @@ func (d *factDeriver) walkFile(f *ir.File) {
 		switch pl := h.Payload.(type) {
 		case *ir.TupleHeaderPayload:
 			for _, fld := range pl.Fields {
+				if fld.Type != nil {
+					d.recordTypeComponents(*fld.Type)
+				}
 				d.walkExpr(fld.Init)
 			}
 		case *ir.ComponentHeaderPayload:
 			for _, fld := range pl.Fields {
+				if fld.Type != nil {
+					d.recordTypeComponents(*fld.Type)
+				}
 				d.walkExpr(fld.Init)
 			}
 		case *ir.EventHeaderPayload:
 			for _, p := range pl.Params {
+				d.recordTypeComponents(p.Type)
 				d.walkExpr(p.Default)
 			}
 		case *ir.FuncHeaderPayload:
 			if pl.Func != nil {
 				for _, p := range pl.Func.Params {
+					d.recordTypeComponents(p.Type)
 					d.walkExpr(p.Default)
+				}
+				if pl.Func.Result != nil {
+					d.recordTypeComponents(*pl.Func.Result)
 				}
 			}
 		case *ir.EnumHeaderPayload, *ir.DefineHeaderPayload, *ir.FuncPointHeaderPayload,
@@ -199,7 +215,11 @@ func (d *factDeriver) walkFunc(fn *ir.Func) {
 		return
 	}
 	for _, p := range fn.Params {
+		d.recordTypeComponents(p.Type)
 		d.walkExpr(p.Default)
+	}
+	if fn.Result != nil {
+		d.recordTypeComponents(*fn.Result)
 	}
 	d.walkBlock(fn.Body)
 }
@@ -225,6 +245,9 @@ func (d *factDeriver) walkStmt(s *ir.Stmt) {
 	case *ir.CallStmtPayload:
 		d.walkExpr(pl.Call)
 	case *ir.VarDeclPayload:
+		if pl.Declared != nil {
+			d.recordTypeComponents(*pl.Declared)
+		}
 		d.walkExpr(pl.Init)
 	case *ir.AssignPayload:
 		d.walkExpr(pl.Target)
@@ -286,6 +309,10 @@ func (d *factDeriver) walkExpr(e *ir.Expr) {
 		d.walkExpr(pl.Left)
 		d.walkExpr(pl.Right)
 	case *ir.CastPayload:
+		// Cast targets are not type-load facts (V1 records
+		// components at binder type loads — typeof/postfix/
+		// declared types — not at cast targets, Phase 8 C6
+		// fishit harvests: `x as FishRarity` never registers).
 		d.walkExpr(pl.Value)
 	case *ir.TypeofPayload:
 		d.recordTypeComponents(pl.Target)
@@ -332,15 +359,44 @@ func (d *factDeriver) walkExpr(e *ir.Expr) {
 // recordTypeComponents folds a type-load target's named symbols
 // into Components (V1 TypeLiteral.RecordComponents recursion):
 // the symbol itself plus generic arguments (entity<T> view).
+// Named types record their joined wire ID when one exists
+// (builtin/editor parts keep stock identity in the dependency
+// index; candidate-allocated IDs would never match), else the
+// declared stamp. Enum-typed positions also register EnumItems
+// (Phase 8 C6: stock lists enums used as types, editor-origin
+// included, while bare value references do not register).
 func (d *factDeriver) recordTypeComponents(t ir.TypeRef) {
+	if p, ok := t.Payload.(*ir.NamedTypePayload); ok {
+		if wid, ok := d.joinedNum(p.Symbol); ok {
+			d.facts.Components[wid] = true
+			if p.Symbol.Kind == sema.KindEnum {
+				d.facts.Enums[wid] = true
+			}
+			return
+		}
+	}
 	if t.IDs.HasDeclared && t.IDs.Declared != 0 {
 		d.facts.Components[t.IDs.Declared.Uint64()] = true
+		if p, ok := t.Payload.(*ir.NamedTypePayload); ok && p.Symbol.Kind == sema.KindEnum {
+			d.facts.Enums[t.IDs.Declared.Uint64()] = true
+		}
 	}
 	if gp, ok := t.Payload.(*ir.GenericPayload); ok {
 		for _, a := range gp.Args {
 			d.recordTypeComponents(a)
 		}
 	}
+}
+
+// joinedNum resolves a declaration identity to its joined
+// stock wire ID when one exists, else its allocated ID.
+func (d *factDeriver) joinedNum(sym sema.SymbolID) (uint64, bool) {
+	if d.reg != nil {
+		if id, ok := d.reg.WireID(sym); ok {
+			return id.Uint64(), true
+		}
+	}
+	return d.symbolNum(sym)
 }
 
 // recordRef folds one expression's resolved Ref into facts.
@@ -355,7 +411,14 @@ func (d *factDeriver) recordRef(e *ir.Expr) {
 			d.diag(RuleAssemblyMissingID, "property %s.%s has no allocated ID", p.Owner.Name, p.Member)
 			return
 		}
-		d.facts.Properties[BoundProperty{Owner: ownerNum, ID: propNum}] = true
+		// Only allocator-owned props register as partial
+		// (Phase 8 C6 harvests: stock PartialPropItems hold
+		// exclusively IDs above IDFloor; editor/native props
+		// keep stock local IDs — negative or small — and
+		// never register).
+		if int64(propNum) > int64(dialect.IDFloor) {
+			d.facts.Properties[BoundProperty{Owner: ownerNum, ID: propNum}] = true
+		}
 	case *sema.EventValueRefPayload:
 		if num, ok := d.symbolNum(p.Target); ok {
 			d.facts.Events[num] = true
@@ -363,8 +426,24 @@ func (d *factDeriver) recordRef(e *ir.Expr) {
 			d.diag(RuleAssemblyMissingID, "event %s has no allocated ID", p.Target.Name)
 		}
 	case *sema.EnumValueRefPayload:
+		// Value references register the enum and (bare-type
+		// loads, V1 RecordGraphEnum) the component side.
+		// Editor enums register only with an allocated-range
+		// joined ID: EResKeyEffect (741421) is in stock
+		// manifests, EResCSV (negative snapshot ID) is not
+		// (Phase 8 C6 harvests).
+		if p.Enum.Origin == sema.OriginEditor {
+			wid, ok := d.reg.WireID(p.Enum)
+			if !ok || int64(wid) <= int64(dialect.IDFloor) {
+				return
+			}
+			d.facts.Enums[wid.Uint64()] = true
+			d.facts.Components[wid.Uint64()] = true
+			return
+		}
 		if num, ok := d.symbolNum(p.Enum); ok {
 			d.facts.Enums[num] = true
+			d.facts.Components[num] = true
 		} else {
 			d.diag(RuleAssemblyMissingID, "enum %s has no allocated ID", p.Enum.Name)
 		}
