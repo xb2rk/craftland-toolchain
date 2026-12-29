@@ -584,6 +584,17 @@ func canonicalPathString(f wire.Field, s string) string {
 		if strings.Contains(s, "Assets/") || strings.Contains(s, `Assets\`) {
 			return normalizePath(s)
 		}
+		// Blob IDs travel as base64 of the absolute path
+		// (stock temp workdir vs candidate display root);
+		// decode-fold them like Graph.ID (Phase 8 C4).
+		if f == wire.VarValue_StringValue {
+			if raw, err := base64.StdEncoding.DecodeString(s); err == nil {
+				d := string(raw)
+				if strings.Contains(d, "Assets/") || strings.Contains(d, `Assets\`) {
+					return normalizePath(d)
+				}
+			}
+		}
 		return s
 	case wire.Graph_ID:
 		if raw, err := base64.StdEncoding.DecodeString(s); err == nil {

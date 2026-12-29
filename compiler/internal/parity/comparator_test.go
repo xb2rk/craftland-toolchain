@@ -118,9 +118,10 @@ func TestPathStringCanonicalization(t *testing.T) {
 	stock[compKey+".fccb"] = wire.WrapBlob(wire.EncodeMsg(a))
 	// FuncCaller position strings fold the same way.
 	for _, side := range []struct {
-		files map[string][]byte
-		pos   string
-	}{{stock, "D:/Craftland Projects/fish-it/Assets/Main.fcg:33:10"}, {cand, "./Assets/Main.fcg:33:10"}} {
+		files     map[string][]byte
+		pos       string
+		blobPath  string
+	}{{stock, "D:/Craftland Projects/fish-it/Assets/Main.fcg:33:10", `D:\Craftland Projects\fish-it\Assets\Other.fcg`}, {cand, "./Assets/Main.fcg:33:10", "./Assets/Other.fcg"}} {
 		gg := wire.DecodeMsg(wire.UnwrapBlob(side.files[gid]), wire.MsgGraph)
 		caller := wire.NewMsg(wire.MsgFuncCaller)
 		caller.Set(wire.FuncCaller_ID, wire.StringValue(side.pos))
@@ -129,6 +130,11 @@ func TestPathStringCanonicalization(t *testing.T) {
 		vv := wire.NewMsg(wire.MsgVarValue)
 		vv.Set(wire.VarValue_StringValue, wire.StringValue(side.pos))
 		caller.Add(wire.FuncCaller_Params, wire.MessageValue{Msg: vv})
+		// Blob IDs arrive base64-encoded absolute paths and
+		// fold by decode (C4).
+		vv2 := wire.NewMsg(wire.MsgVarValue)
+		vv2.Set(wire.VarValue_StringValue, wire.StringValue(base64.StdEncoding.EncodeToString([]byte(side.blobPath))))
+		caller.Add(wire.FuncCaller_Params, wire.MessageValue{Msg: vv2})
 		gg.GetMessages(wire.Graph_Rules)[0].Set(wire.Rule_CallerData, wire.MessageValue{Msg: caller})
 		side.files[gid] = wire.WrapBlob(wire.EncodeMsg(gg))
 	}

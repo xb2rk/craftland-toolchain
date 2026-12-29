@@ -832,3 +832,16 @@ first-diff: VarValue.StringValue dạng base64-blobID chưa fold
 (~335), ReturnType derived phía candidate chưa nối tên (~237),
 zero Map/List (~88), cột lệch còn sót ở một dạng caller (~80) —
 xử lý tiếp theo thứ tự đó.
+
+**C4 (fold blob-ID base64 trong `VarValue.StringValue`):** các
+StringValue mang blob ID là base64 của đường dẫn tuyệt đối (stock
+chạy trên bản copy temp, candidate trên cây gốc) nên không fold
+được bằng kiểm tra chứa `Assets/` trực tiếp. `canonicalPathString`
+thử decode base64 cho field này: decode được và chứa Assets/ thì
+normalize như `Graph.ID` (guard giữ nguyên cho chuỗi thường) +
+case pin trong `TestPathStringCanonicalization`. Đo lại trên cùng
+stock outputs (full test xanh): graphs pvz 306→235, fishit
+456→431, lethalrun 100→71. Lớp nhiễu đo lường theo first-diff đã
+hầu hết đóng; phần còn lại là diff ngữ nghĩa thật (ReturnType ở
+caller thường, zero shape, cột sót) — đào tiếp theo mẫu bằng dump
+có cấu trúc.
