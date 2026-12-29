@@ -63,14 +63,15 @@ func (b *Backend) Compile(in PreparedInputs, opts CompileOptions) (VerifiedBundl
 		in.SourcesDigest = source.DigestFiles(files)
 	}
 	res := session.Compile(session.Request{
-		Generation: in.Generation,
-		Files:      files,
-		Mode:       opts.Mode,
-		Manifest:   opts.Manifest,
-		Gate:       gate,
-		Cache:      opts.Cache,
-		Workers:    opts.Workers,
-		Debug:      opts.Debug,
+		Generation:     in.Generation,
+		Files:          files,
+		Mode:           opts.Mode,
+		Manifest:       opts.Manifest,
+		Gate:           gate,
+		Cache:          opts.Cache,
+		Workers:        opts.Workers,
+		Debug:          opts.Debug,
+		CacheNamespace: ProducerVersion,
 	})
 	vb := VerifiedBundle{
 		Producer:        ProducerName,

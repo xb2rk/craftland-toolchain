@@ -68,6 +68,13 @@ type Request struct {
 	// default strips them. It changes output bytes, so the
 	// L3 cache key carries it (see cache.go).
 	Debug bool
+	// CacheNamespace namespaces L3 entries by producer
+	// version (backend stamps ProducerVersion): bumping the
+	// producer version on any output-affecting compiler
+	// change makes old entries unreachable instead of
+	// silently serving stale bundles. Empty = no namespace
+	// part (direct session callers/tests).
+	CacheNamespace string
 }
 
 // Result is the compile outcome: a fail-closed empty bundle

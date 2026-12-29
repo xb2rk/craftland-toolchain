@@ -98,3 +98,40 @@ func TestCompileL3CacheHitMissAndCorrupt(t *testing.T) {
 		}
 	}
 }
+
+// TestCompileL3CacheNamespaceBustsKey pins the producer
+// namespace contract: identical inputs under a different
+// CacheNamespace (backend ProducerVersion, bumped whenever
+// emitted bytes change) must miss — an upgraded compiler
+// must never serve a previous version's bundle from L3.
+func TestCompileL3CacheNamespaceBustsKey(t *testing.T) {
+	store, err := blobstore.Open(blobstore.DefaultPolicy(t.TempDir()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := func(ns string) session.Request {
+		return session.Request{
+			Generation: fakeGeneration(), Files: projectFiles(),
+			Mode: session.ModeFull, Manifest: true, Cache: store,
+			CacheNamespace: ns,
+		}
+	}
+	if res := session.Compile(req("prod-v1")); res.Diags.HasErrors() {
+		t.Fatalf("v1 compile: %v", res.Diags.Items())
+	}
+	if hits, _, stores := store.Counters(); hits != 0 || stores != 1 {
+		t.Fatalf("after v1 miss: hits=%d stores=%d, want 0/1", hits, stores)
+	}
+	if res := session.Compile(req("prod-v2")); res.Diags.HasErrors() {
+		t.Fatalf("v2 compile: %v", res.Diags.Items())
+	}
+	if hits, _, stores := store.Counters(); hits != 0 || stores != 2 {
+		t.Fatalf("v2 must miss v1 entry: hits=%d stores=%d, want 0/2", hits, stores)
+	}
+	if res := session.Compile(req("prod-v2")); res.Diags.HasErrors() {
+		t.Fatalf("v2 cached compile: %v", res.Diags.Items())
+	}
+	if hits, _, _ := store.Counters(); hits != 1 {
+		t.Fatalf("second v2 compile hits = %d, want 1", hits)
+	}
+}

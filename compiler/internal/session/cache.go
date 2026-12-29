@@ -36,6 +36,14 @@ func l3CacheKey(req Request, gen *toolchain.Generation) string {
 		// stay valid for non-debug requests.
 		parts = append(parts, "debug")
 	}
+	if req.CacheNamespace != "" {
+		// Producer namespace (backend ProducerVersion):
+		// bumped on every output-affecting compiler change
+		// so an upgraded binary can never hit a previous
+		// version's bundle. Absent parts keep pre-namespace
+		// entries valid for direct session callers.
+		parts = append(parts, "ns:"+req.CacheNamespace)
+	}
 	return blobstore.DiskCacheKey(parts...)
 }
 

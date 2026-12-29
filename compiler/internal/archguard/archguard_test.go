@@ -520,8 +520,8 @@ var fieldRatchet = map[string]int{
 	// session (Phase 6): the composition root's envelopes.
 	// Growing Request means a new compile input source that
 	// must argue its single-read provenance here.
-	"session.Request": 9, // +Cache L3 store seam (Phase 9.1b) +Workers (configurable stage-pool cap, Phase 9.6a; output-invariant tuning knob, not an input source) +Debug (stock -d mode; changes emit log stripping, keyed in L3)
-	"session.Result":  3, // +ReturnOracle same-compile parity oracle (D7)
+	"session.Request": 10, // +Cache L3 store seam (Phase 9.1b) +Workers (configurable stage-pool cap, Phase 9.6a; output-invariant tuning knob, not an input source) +Debug (stock -d mode; changes emit log stripping, keyed in L3) +CacheNamespace (backend ProducerVersion; busts L3 across producer bumps)
+	"session.Result":  3,  // +ReturnOracle same-compile parity oracle (D7)
 }
 
 // TestStructFieldRatchet enforces fieldRatchet for the listed

@@ -26,10 +26,16 @@ import (
 
 // Producer and schema identification recorded in every bundle
 // identity. Producer namespaces are part of the identity so a
-// cache can never serve bytes across producers.
+// cache can never serve bytes across producers. MUST bump
+// ProducerVersion on ANY change that alters emitted bytes
+// (emit/lower/sema semantics): session's L3 key namespaces
+// by it (Request.CacheNamespace, stamped in Compile), so a
+// bump makes every pre-change cache entry unreachable.
 const (
-	ProducerName     = "craftland-toolchain/fccompile"
-	ProducerVersion  = "1"
+	ProducerName = "craftland-toolchain/fccompile"
+	// v2: -d log-strip gate restored, collection zero
+	// values, tuple declared defaults, vector unary fold.
+	ProducerVersion  = "2"
 	SchemaVersion    = "ob56-wire-1"
 	ValidatorVersion = "r1"
 
