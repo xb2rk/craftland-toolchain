@@ -74,11 +74,11 @@ func dotOrName(p *ir.MemberPayload) contract.Span {
 }
 
 func (b *builder) emitPropertyValue(fc *fnCtx, e *ir.Expr, p *ir.MemberPayload, pl *sema.PropertyRefPayload) *wire.Msg {
-	pid, ok := p.PropID.Uint64(), p.HasPropID
-	if !ok {
+	if p.Prop == nil {
 		b.diag(RuleEmitMissingID, e.Span, "property %s.%s ID unresolved", pl.Owner.Name, pl.Member)
 		return wire.NewMsg(wire.MsgVarValue)
 	}
+	pid := p.Prop.ID.Uint64()
 	if pl.Static {
 		return wire.VarValueInt64(pid)
 	}
@@ -138,7 +138,10 @@ func (b *builder) emitGraphFieldRead(fc *fnCtx, e *ir.Expr, p *ir.MemberPayload,
 // an editor graph field, stamped on the payload by lower (D3).
 // Empty means the lower stamp missed; callers diagnose.
 func (b *builder) editorGraphFieldIDs(fc *fnCtx, p *ir.MemberPayload, pl *sema.GraphFieldRefPayload) (string, string) {
-	return p.EditorGraphID, p.EditorFieldID
+	if p.Editor == nil {
+		return "", ""
+	}
+	return p.Editor.GraphID, p.Editor.FieldID
 }
 
 // graphFieldReceiver: postfix hosts evaluate their receiver,
@@ -156,13 +159,13 @@ func (b *builder) graphFieldReceiver(fc *fnCtx, p *ir.MemberPayload) *wire.Msg {
 		if span.StartLine == 0 {
 			span = obj.Span
 		}
-		if !p.HasReceiverReturn {
+		if p.Receiver == nil {
 			b.diag(RuleEmitMissingID, span, "graph field receiver return ID unresolved")
 			return wire.NewMsg(wire.MsgVarValue)
 		}
 		return funcVal(b.entityCaller(&ir.Expr{
 			Kind: ir.ExprEntityRef, Span: span, HasType: true,
-			Type: ir.TypeRef{IDs: ir.TypeIDs{Return: p.ReceiverReturnID, HasReturn: true}},
+			Type: ir.TypeRef{IDs: ir.TypeIDs{Return: p.Receiver.ReturnID, HasReturn: true}},
 			Ref:  sema.NewEntityRef(true),
 		}))
 	}

@@ -175,13 +175,12 @@ func (l *lowerer) stampMember(mp *ir.MemberPayload, rv sema.Resolved) {
 	switch pl := rv.Ref.Payload.(type) {
 	case *sema.PropertyRefPayload:
 		if pid, ownerID, ok := l.reg.PropBinding(pl.Owner, pl.Member); ok {
-			mp.PropID, mp.HasPropID = pid, true
-			mp.PropOwnerID, mp.HasPropOwnerID = ownerID, true
+			mp.Prop = &ir.PropStamp{ID: pid, OwnerID: ownerID}
 		}
 	case *sema.GraphFieldRefPayload:
 		if pl.Editor {
 			if ef, _, ok := l.reg.EditorGraphFieldByTarget(pl.Target, pl.Field); ok {
-				mp.EditorGraphID, mp.EditorFieldID = ef.GraphID, ef.FieldID
+				mp.Editor = &ir.EditorStamp{GraphID: ef.GraphID, FieldID: ef.FieldID}
 			}
 		}
 	}
@@ -192,7 +191,7 @@ func (l *lowerer) stampMember(mp *ir.MemberPayload, rv sema.Resolved) {
 	// so the stamp follows the same shape condition.
 	if mp.Object != nil && mp.Object.Kind == ir.ExprIdent {
 		if id, ok := l.reg.ReceiverReturnID(true); ok {
-			mp.ReceiverReturnID, mp.HasReceiverReturn = id, true
+			mp.Receiver = &ir.ReceiverStamp{ReturnID: id}
 		}
 	}
 }

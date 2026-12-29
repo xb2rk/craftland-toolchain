@@ -367,7 +367,7 @@ func (d *factDeriver) recordRef(e *ir.Expr) {
 		// single PropBinding owner); derivation never
 		// re-resolves through the registry.
 		mp, ok := e.Payload.(*ir.MemberPayload)
-		if !ok || !mp.HasPropID || !mp.HasPropOwnerID {
+		if !ok || mp.Prop == nil {
 			d.diag(RuleAssemblyMissingID, "property %s.%s has no allocated ID", p.Owner.Name, p.Member)
 			return
 		}
@@ -376,8 +376,8 @@ func (d *factDeriver) recordRef(e *ir.Expr) {
 		// exclusively allocated IDs; editor/native props keep
 		// stock local IDs — negative or small — and never
 		// register).
-		if mp.PropID.IsAllocated() {
-			d.facts.Properties[BoundProperty{Owner: mp.PropOwnerID, ID: mp.PropID}] = true
+		if mp.Prop.ID.IsAllocated() {
+			d.facts.Properties[BoundProperty{Owner: mp.Prop.OwnerID, ID: mp.Prop.ID}] = true
 		}
 	case *sema.EventValueRefPayload:
 		if e.HasEventID {

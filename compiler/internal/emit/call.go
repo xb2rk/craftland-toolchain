@@ -189,13 +189,13 @@ func (b *builder) graphCallReceiver(fc *fnCtx, callee *ir.Expr) *wire.Msg {
 		if mp.Object.Kind != ir.ExprIdent {
 			return b.emitValueExpr(fc, mp.Object)
 		}
-		if !mp.HasReceiverReturn {
+		if mp.Receiver == nil {
 			b.diag(RuleEmitMissingID, calleeSpan(callee), "graph call receiver return ID unresolved")
 			return wire.NewMsg(wire.MsgVarValue)
 		}
 		return funcVal(b.entityCaller(&ir.Expr{
 			Kind: ir.ExprEntityRef, Span: calleeSpan(callee), HasType: true,
-			Type: ir.TypeRef{IDs: ir.TypeIDs{Return: mp.ReceiverReturnID, HasReturn: true}},
+			Type: ir.TypeRef{IDs: ir.TypeIDs{Return: mp.Receiver.ReturnID, HasReturn: true}},
 			Ref:  sema.NewEntityRef(true),
 		}))
 	}

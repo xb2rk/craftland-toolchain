@@ -109,7 +109,7 @@ func TestEmitMemberAssigns(t *testing.T) {
 		Payload: &ir.MemberPayload{
 			Object: postfix(subject(), "View"), Name: "Title",
 			NameSpan: sp(3, 22), DotSpan: sp(3, 21),
-			PropID: 5555, HasPropID: true,
+			Prop: &ir.PropStamp{ID: 5555},
 		},
 	}
 	subs, bag := emitFuncBody(t, mk(propTarget, ir.AssignOpEq, litExpr(dialect.LitString, `"x"`, strT, sp(3, 30))), deps)
@@ -154,7 +154,7 @@ func TestEmitMemberAssigns(t *testing.T) {
 		Payload: &ir.MemberPayload{
 			Object: identE("Other", -1, sema.NewGraphRef(otherGraphID, true), scalar(dialect.BuiltinStaticScriptID), sp(3, 3)),
 			Name:   "Hits", NameSpan: sp(3, 9), DotSpan: sp(3, 8),
-			ReceiverReturnID: 424242, HasReceiverReturn: true,
+			Receiver: &ir.ReceiverStamp{ReturnID: 424242},
 		},
 	}
 	subs, bag = emitFuncBody(t, mk(gfTarget, ir.AssignOpEq, litExpr(dialect.LitInt, "1", intT, sp(3, 16))), deps, otherGraphFile())

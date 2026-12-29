@@ -767,7 +767,10 @@ package chúng thuộc về.
 - **T5 sema — DONE 2026-12-29**: toàn bộ suite chuyển white-box (18 file), 13 funcs +
   type `defaultGuard` hạ unexported (exported funcs 152→139); mổ `Registry` god-struct
   hoãn sang lần quay lại sema (rủi ro/đổi-được thấp). (10.6 assignable rule table đã xong.)
-- **T6 ir**: rà soát flat stamp fields theo kind payload; phần lớn kỳ vọng KEEP có ghi.
+- **T6 ir — DONE 2026-12-29**: `MemberPayload` 12 fields (sát trần, stamp theo từng
+  RefKind) gom thành ba struct con theo họ — `PropStamp`/`ReceiverStamp`/`EditorStamp`
+  với presence bằng nil thay cho cặp `Has*` (7 fields, ratchet hạ trần kèm entry mới);
+  các payload khác giữ nguyên sealed-pay-per-kind như cũ.
 - **T7 lower**: tách pha `eventListener`/`expr`.
 - **T8 emit**: assembly pass chuyển sang per-file clone, song song hoá EmitAssemblies.
 - **T9 assembly**: đơn giản hoá `GraphRow`; song song hoá graphrow loop trong session.

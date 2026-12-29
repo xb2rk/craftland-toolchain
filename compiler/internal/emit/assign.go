@@ -264,11 +264,11 @@ func (b *builder) emitSelfFieldMemberAssign(fc *fnCtx, span contract.Span, targe
 }
 
 func (b *builder) emitPropertyAssign(fc *fnCtx, span contract.Span, target *ir.Expr, p *ir.MemberPayload, pl *sema.PropertyRefPayload, op ir.AssignOp, value *ir.Expr, compound bool) []*wire.Msg {
-	pid, ok := p.PropID.Uint64(), p.HasPropID
-	if !ok {
+	if p.Prop == nil {
 		b.diag(RuleEmitMissingID, span, "property %s.%s ID unresolved", pl.Owner.Name, pl.Member)
 		return nil
 	}
+	pid := p.Prop.ID.Uint64()
 	setID, ok := b.apiID("", "SetReplicationData")
 	if !ok {
 		b.diag(RuleEmitMissingID, span, "SetReplicationData API unresolved")

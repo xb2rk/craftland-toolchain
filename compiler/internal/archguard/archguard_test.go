@@ -343,7 +343,10 @@ var fieldRatchet = map[string]int{
 	"ir.Expr":                      8, // +EventID/HasEventID D3 stamp
 	"ir.LiteralPayload":            2, // Text + typed Value (8R Inc4; kind+neg folded into Value)
 	"ir.IdentPayload":              2,
-	"ir.MemberPayload":             12, // +D3 stamps: PropID/ReceiverReturn/EditorGraphField IDs + presence bits; +PropOwnerID D5 facts stamp
+	"ir.MemberPayload":             7,  // stamps grouped by family (tour T6): Prop/Receiver/Editor pointers replace flat fields + Has bits
+	"ir.PropStamp":               2,
+	"ir.ReceiverStamp":           1,
+	"ir.EditorStamp":             2,
 	"ir.CallPayload":               4,  // +APIID/HasAPIID D3 stamp
 	"ir.UnaryPayload":              2,
 	"ir.BinaryPayload":             4,

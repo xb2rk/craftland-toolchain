@@ -199,7 +199,7 @@ func TestEmitCallShapes(t *testing.T) {
 		Payload: &ir.MemberPayload{
 			Object: identE("Other", -1, sema.NewGraphRef(otherGraphID, true), scalar(dialect.BuiltinStaticScriptID), sp(4, 3)),
 			Name:   "Ping", NameSpan: sp(4, 9),
-			ReceiverReturnID: 424242, HasReceiverReturn: true,
+			Receiver: &ir.ReceiverStamp{ReturnID: 424242},
 		},
 	}
 	v, bag = emitFieldInit(t, mkCall(calleeMember, pingID, true, sema.CallPlain), intT, deps, otherGraphFile())
@@ -267,7 +267,7 @@ func TestEmitMemberReads(t *testing.T) {
 	gf := &ir.Expr{
 		Kind: ir.ExprMember, Span: sp(4, 3), Type: intT, HasType: true,
 		Ref:     sema.NewGraphFieldRef(otherGraphID, "Hits", false),
-		Payload: &ir.MemberPayload{Object: gfObj, Name: "Hits", NameSpan: sp(4, 9), DotSpan: sp(4, 8), ReceiverReturnID: 424242, HasReceiverReturn: true},
+		Payload: &ir.MemberPayload{Object: gfObj, Name: "Hits", NameSpan: sp(4, 9), DotSpan: sp(4, 8), Receiver: &ir.ReceiverStamp{ReturnID: 424242}},
 	}
 	v, bag := emitFieldInit(t, gf, intT, deps, otherGraphFile())
 	if bag.HasErrors() {
@@ -289,7 +289,7 @@ func TestEmitMemberReads(t *testing.T) {
 	prop := &ir.Expr{
 		Kind: ir.ExprMember, Span: sp(4, 3), Type: strT, HasType: true,
 		Ref:     sema.NewPropertyRef(viewCompID, "Title", false),
-		Payload: &ir.MemberPayload{Object: postfix, Name: "Title", NameSpan: sp(4, 20), DotSpan: sp(4, 19), PropID: 5555, HasPropID: true},
+		Payload: &ir.MemberPayload{Object: postfix, Name: "Title", NameSpan: sp(4, 20), DotSpan: sp(4, 19), Prop: &ir.PropStamp{ID: 5555}},
 	}
 	v, bag = emitFieldInit(t, prop, strT, deps)
 	if bag.HasErrors() {
@@ -309,7 +309,7 @@ func TestEmitMemberReads(t *testing.T) {
 	staticProp := &ir.Expr{
 		Kind: ir.ExprMember, Span: sp(4, 3), Type: scalar(dialect.BuiltinProperty), HasType: true,
 		Ref:     sema.NewPropertyRef(viewCompID, "Title", true),
-		Payload: &ir.MemberPayload{Object: identE("View", -1, sema.Ref{}, scalar(dialect.BuiltinUnknown), sp(4, 3)), Name: "Title", NameSpan: sp(4, 8), PropID: 5555, HasPropID: true},
+		Payload: &ir.MemberPayload{Object: identE("View", -1, sema.Ref{}, scalar(dialect.BuiltinUnknown), sp(4, 3)), Name: "Title", NameSpan: sp(4, 8), Prop: &ir.PropStamp{ID: 5555}},
 	}
 	v, bag = emitFieldInit(t, staticProp, scalar(dialect.BuiltinProperty), deps)
 	if bag.HasErrors() {

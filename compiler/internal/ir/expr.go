@@ -181,17 +181,33 @@ type MemberPayload struct {
 	NameSpan contract.Span
 	DotSpan  contract.Span
 
-	// D3 stamps (lower): numeric identity emit previously
-	// resolved through the Registry oracle at encode time.
-	// Has* bits because 0 is a valid pin, never an absent stamp.
-	PropID            dialect.ID // property refs: bound property ID
-	HasPropID         bool
-	PropOwnerID       dialect.ID // property refs: declaring owner component ID (D5 facts)
-	HasPropOwnerID    bool
-	ReceiverReturnID  dialect.ID // alias-head graph receivers: global-entity return ID
-	HasReceiverReturn bool
-	EditorGraphID     string // editor graph fields: stock registration IDs
-	EditorFieldID     string
+	// D3/D5 stamps (lower): numeric/registration identity emit
+	// and facts previously resolved through the Registry oracle
+	// at encode time. Grouped by stamp family (Phase 10 tour
+	// T6); a nil group means lower did not stamp that family.
+	Prop     *PropStamp
+	Receiver *ReceiverStamp
+	Editor   *EditorStamp
+}
+
+// PropStamp is the bound property identity for property refs:
+// the property ID and its declaring owner component ID.
+type PropStamp struct {
+	ID      dialect.ID
+	OwnerID dialect.ID
+}
+
+// ReceiverStamp is the global-entity return ID synthesized for
+// alias-head receivers in graph field/call position.
+type ReceiverStamp struct {
+	ReturnID dialect.ID
+}
+
+// EditorStamp carries stock registration IDs for editor graph
+// fields.
+type EditorStamp struct {
+	GraphID string
+	FieldID string
 }
 
 func (*MemberPayload) isExprPayload() {}
