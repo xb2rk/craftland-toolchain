@@ -423,7 +423,7 @@ func isEntityEnumBase(b *builder, base sema.TypeHandle) bool {
 	if !base.Valid() {
 		return false
 	}
-	if gp, ok := base.Payload.(*sema.GenericTypePayload); ok && base.Class == sema.TypeGeneric && gp.Family == "entity" {
+	if gp, ok := base.Payload.(*sema.GenericTypePayload); ok && base.Class == sema.TypeGeneric && gp.Family == dialect.FamilyEntity {
 		return true
 	}
 	if b.deps.Reg != nil {

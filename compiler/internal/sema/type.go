@@ -99,7 +99,7 @@ func (*FuncTypePayload) isTypePayload() {}
 // GenericTypePayload is a generic-family instantiation that is
 // neither List nor Map (today: entity<Arg>).
 type GenericTypePayload struct {
-	Family string
+	Family dialect.GenericFamily
 	Args   []TypeHandle
 }
 
@@ -188,7 +188,7 @@ func FuncType(async bool, params []ParamType, result TypeHandle, hasResult bool)
 }
 
 // GenericType builds a generic-family handle (entity today).
-func GenericType(family string, args []TypeHandle) TypeHandle {
+func GenericType(family dialect.GenericFamily, args []TypeHandle) TypeHandle {
 	as := append([]TypeHandle(nil), args...)
 	for _, a := range as {
 		if !a.Valid() {

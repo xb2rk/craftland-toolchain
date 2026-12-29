@@ -210,7 +210,7 @@ func isEntityReceiver(v CastValue) bool {
 		return c == dialect.BuiltinEntity
 	}
 	p, ok := v.Type.Payload.(*GenericTypePayload)
-	return ok && v.Type.Class == TypeGeneric && p.Family == "entity"
+	return ok && v.Type.Class == TypeGeneric && p.Family == dialect.FamilyEntity
 }
 
 // ResolveGraphProjection resolves a selector to its graph:

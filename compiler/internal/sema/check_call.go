@@ -3,6 +3,7 @@ package sema
 import (
 	"path/filepath"
 
+	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/frontend/ast"
 )
 
@@ -390,7 +391,7 @@ func (c *checker) memberOwnerOf(objT TypeHandle, obj ast.Expr) (SymbolID, bool) 
 		return target, true
 	}
 	if objT.Class == TypeGeneric {
-		if p, ok := objT.Payload.(*GenericTypePayload); ok && p.Family == "entity" && len(p.Args) == 1 {
+		if p, ok := objT.Payload.(*GenericTypePayload); ok && p.Family == dialect.FamilyEntity && len(p.Args) == 1 {
 			if target, ok2 := namedTarget(p.Args[0]); ok2 {
 				return target, true
 			}

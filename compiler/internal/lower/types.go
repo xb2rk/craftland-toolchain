@@ -93,11 +93,7 @@ func (l *lowerer) convertType(h sema.TypeHandle, span contract.Span) ir.TypeRef 
 	case *sema.MapTypePayload:
 		return l.convertGeneric(h, span, ir.FamilyMap, []sema.TypeHandle{p.Key, p.Elem})
 	case *sema.GenericTypePayload:
-		fam := ir.FamilyNone
-		if p.Family == "entity" {
-			fam = ir.FamilyEntity
-		}
-		return l.convertGeneric(h, span, fam, p.Args)
+		return l.convertGeneric(h, span, p.Family, p.Args)
 	case *sema.FuncTypePayload:
 		out := ir.TypeRef{Class: ir.TypeFunc}
 		ft := &ir.FuncTypeRef{Async: p.Async}

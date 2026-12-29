@@ -46,7 +46,7 @@ func (c *checker) checkExprInner(e ast.Expr, expected *TypeHandle) TypeHandle {
 	case *ast.IdentExpr:
 		return c.checkIdent(v, expected)
 	case *ast.EntityRefExpr:
-		t := GenericType("entity", nil)
+		t := GenericType(dialect.FamilyEntity, nil)
 		c.record(e, Resolved{Ref: NewEntityRef(v.Global), HasRef: true, Type: t, HasType: true})
 		return t
 	case *ast.ParenExpr:
@@ -201,7 +201,7 @@ func (c *checker) checkIdent(v *ast.IdentExpr, expected *TypeHandle) TypeHandle 
 		}
 	}
 	if name == "thisEntity" || name == "globalEntity" {
-		t := GenericType("entity", nil)
+		t := GenericType(dialect.FamilyEntity, nil)
 		c.record(v, Resolved{Ref: NewEntityRef(name == "globalEntity"), HasRef: true, Type: t, HasType: true})
 		return t
 	}
@@ -351,14 +351,14 @@ func (c *checker) checkGenericPostfix(v *ast.GenericPostfixExpr) TypeHandle {
 	// with one argument denotes entity<T>.
 	if len(argTypes) == 1 && argTypes[0].Valid() {
 		if isEntityType(objT) {
-			t := GenericType("entity", argTypes)
+			t := GenericType(dialect.FamilyEntity, argTypes)
 			c.recordType(v, t)
 			return t
 		}
 		if !objT.Valid() {
 			// Unknown receiver: V3/V1 both still denote the
 			// entity view of the argument (expr<Arg> form).
-			t := GenericType("entity", argTypes)
+			t := GenericType(dialect.FamilyEntity, argTypes)
 			c.recordType(v, t)
 			return t
 		}
@@ -373,7 +373,7 @@ func isEntityType(h TypeHandle) bool {
 	}
 	if h.Class == TypeGeneric {
 		if p, ok := h.Payload.(*GenericTypePayload); ok {
-			return p.Family == "entity"
+			return p.Family == dialect.FamilyEntity
 		}
 	}
 	return false

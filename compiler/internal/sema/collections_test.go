@@ -141,7 +141,7 @@ func TestCollectionLiterals(t *testing.T) {
 	}
 	// Nil items fit nullable element types (stock shape:
 	// List<entity<Entity>> = {nil, nil}).
-	bareEnt := sema.GenericType("entity", nil)
+	bareEnt := sema.GenericType(dialect.FamilyEntity, nil)
 	got, ok = reg.ListLiteralResult(sema.ListType(bareEnt),
 		[]sema.CastValue{sema.NilCastValue(), sema.NilCastValue()})
 	if !ok {

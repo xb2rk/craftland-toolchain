@@ -107,7 +107,7 @@ func TestResolveGraphRefAndProjection(t *testing.T) {
 	_ = intH
 
 	// Alias selector with receiver -> instance graph.
-	entityRecv := sema.RuntimeValue(sema.GenericType("entity", nil))
+	entityRecv := sema.RuntimeValue(sema.GenericType(dialect.FamilyEntity, nil))
 	sel := sema.Selector{Qualifier: "LibInst", Receiver: entityRecv, HasReceiver: true}
 	tgt, ok := reg.ResolveGraphProjection(from, "Main", sel, false)
 	if !ok || tgt.Static {
@@ -386,7 +386,7 @@ func TestDerivedEntityGraphArg(t *testing.T) {
 		t.Fatalf("LibI entries = %d", len(ents))
 	}
 	graphH := sema.NamedType(ents[0].Symbol.ID)
-	entH := sema.GenericType("entity", []sema.TypeHandle{graphH})
+	entH := sema.GenericType(dialect.FamilyEntity, []sema.TypeHandle{graphH})
 	id, ok := reg.DerivedTypeID(entH, al)
 	if !ok || id == 0 {
 		t.Fatalf("entity<graph> intern = %d/%v", id, ok)

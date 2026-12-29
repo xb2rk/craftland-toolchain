@@ -417,7 +417,7 @@ func TestBareEntityResolution(t *testing.T) {
 	reg := typeFixtureRegistry(t)
 	from := typeModule(t, reg)
 	bare := resolveOK(t, reg, from, namedType("entity"))
-	if !sema.SameType(bare, sema.GenericType("entity", nil)) {
+	if !sema.SameType(bare, sema.GenericType(dialect.FamilyEntity, nil)) {
 		t.Fatalf("bare entity handle = %+v, want Generic(entity,nil)", bare)
 	}
 	reserved := resolveOK(t, reg, from, ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeReserved, Name: "entity"}})

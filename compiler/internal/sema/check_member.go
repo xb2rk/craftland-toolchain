@@ -384,7 +384,7 @@ func (c *checker) ruleMemberTypedObject(v *ast.MemberExpr) (TypeHandle, bool) {
 	}
 	// Entity-view receivers: entity<Comp>.Prop / entity<Graph>.F.
 	if objT.Class == TypeGeneric {
-		if p, ok := objT.Payload.(*GenericTypePayload); ok && p.Family == "entity" && len(p.Args) == 1 {
+		if p, ok := objT.Payload.(*GenericTypePayload); ok && p.Family == dialect.FamilyEntity && len(p.Args) == 1 {
 			if argTarget, isNamed := namedTarget(p.Args[0]); isNamed {
 				return c.memberOfNamed(v, argTarget, v.Object)
 			}

@@ -273,7 +273,7 @@ func TestDerivedTypeIDFailClosed(t *testing.T) {
 	// Entity generics (graph-refs increment): a graph argument
 	// interns runtime:entity:… (covered in graphrefs_test.go);
 	// any other argument falls back to its own ID (V1 rule).
-	ent := sema.GenericType("entity", []sema.TypeHandle{byName("View")})
+	ent := sema.GenericType(dialect.FamilyEntity, []sema.TypeHandle{byName("View")})
 	viewID := byName("View").Payload.(*sema.NamedTypePayload).Target
 	wantView, _ := al.TypeID(viewID.String())
 	if id, ok := reg.DerivedTypeID(ent, al); !ok || id != wantView {
@@ -311,7 +311,7 @@ func TestDerivedBareEntityNumeric(t *testing.T) {
 	reg, from := derivedFixture(t)
 	al := alloc.New(uint64(dialect.IDFloor), nil)
 	reg.AllocateNamedSymbols(al)
-	bare := sema.GenericType("entity", nil)
+	bare := sema.GenericType(dialect.FamilyEntity, nil)
 	row, _ := dialect.CarrierOf(dialect.BuiltinEntity)
 	if id, ok := reg.DerivedTypeID(bare, al); !ok || id != dialect.ID(row.Pin) {
 		t.Fatalf("bare entity ID = %d/%v, want dialect pin %d", id, ok, row.Pin)

@@ -387,7 +387,7 @@ func TestEmitMemberReads(t *testing.T) {
 	sceneNode := &ir.Expr{
 		Kind: ir.ExprMember, Span: sp(4, 3), Type: intT, HasType: true,
 		Ref: sema.NewEnumValueRef(moodEnumID, "EmptyParentNode",
-			sema.GenericType("entity", nil), dialect.StringLiteralOf("/204/c5Sl1Tlu")),
+			sema.GenericType(dialect.FamilyEntity, nil), dialect.StringLiteralOf("/204/c5Sl1Tlu")),
 		Payload: &ir.MemberPayload{
 			Object: identE("EResSceneMainScene", -1, sema.Ref{}, intT, sp(4, 3)),
 			Name:   "EmptyParentNode", NameSpan: sp(4, 8),

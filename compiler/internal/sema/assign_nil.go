@@ -46,7 +46,7 @@ func (r *Registry) NilAssignable(want TypeHandle) bool {
 		// Entity views (bare and <T>) accept nil (V1
 		// operandAssignable isEntity branch; Phase 7 stock
 		// probe accepted var v entity<LevelObject> = nil).
-		return want.Class == TypeGeneric && p.Family == "entity"
+		return want.Class == TypeGeneric && p.Family == dialect.FamilyEntity
 	}
 	return false
 }
@@ -55,7 +55,7 @@ func (r *Registry) NilAssignable(want TypeHandle) bool {
 // entity<Comp> handle.
 func entityViewArg(h TypeHandle) (TypeHandle, bool) {
 	p, ok := h.Payload.(*GenericTypePayload)
-	if !ok || h.Class != TypeGeneric || p.Family != "entity" || len(p.Args) != 1 {
+	if !ok || h.Class != TypeGeneric || p.Family != dialect.FamilyEntity || len(p.Args) != 1 {
 		return TypeHandle{}, false
 	}
 	return p.Args[0], true
@@ -125,14 +125,14 @@ func (r *Registry) entityViewAssignable(want, actual TypeHandle) bool {
 // isBareEntity reports the empty entity generic handle.
 func isBareEntity(h TypeHandle) bool {
 	p, ok := h.Payload.(*GenericTypePayload)
-	return ok && h.Class == TypeGeneric && p.Family == "entity" && len(p.Args) == 0
+	return ok && h.Class == TypeGeneric && p.Family == dialect.FamilyEntity && len(p.Args) == 0
 }
 
 // isEntityGeneric reports any entity generic handle, bare or
 // with one argument.
 func isEntityGeneric(h TypeHandle) bool {
 	p, ok := h.Payload.(*GenericTypePayload)
-	return ok && h.Class == TypeGeneric && p.Family == "entity" && len(p.Args) <= 1
+	return ok && h.Class == TypeGeneric && p.Family == dialect.FamilyEntity && len(p.Args) <= 1
 }
 
 func hasNotNull(decs []ast.Decorator) bool {

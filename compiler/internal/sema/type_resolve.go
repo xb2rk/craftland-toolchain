@@ -48,7 +48,7 @@ func scalarByName(name string) (TypeHandle, bool) {
 		// ScalarType(BuiltinEntity) because the empty generic
 		// is the load-bearing bare-entity handle across cast,
 		// graph-refs, lower and emit).
-		return GenericType("entity", nil), true
+		return GenericType(dialect.FamilyEntity, nil), true
 	}
 	return ScalarType(row.Type), true
 }
@@ -107,7 +107,7 @@ func (r *Registry) resolveGenericType(from Module, dt ast.DomainType) (TypeHandl
 			}
 			hs = append(hs, h)
 		}
-		return GenericType("entity", hs), true
+		return GenericType(dialect.FamilyEntity, hs), true
 	}
 	return TypeHandle{}, false
 }

@@ -398,7 +398,7 @@ func TestCheckerEntityRefsV3(t *testing.T) {
 			t.Errorf("entity ref at %v kind = %v, want RefEntityRef", er.Span(), r.Ref.Kind)
 			return
 		}
-		if !r.HasType || !sema.SameType(r.Type, sema.GenericType("entity", nil)) {
+		if !r.HasType || !sema.SameType(r.Type, sema.GenericType(dialect.FamilyEntity, nil)) {
 			t.Errorf("entity ref type = %+v, want bare entity generic", r.Type)
 		}
 		p := r.Ref.Payload.(*sema.EntityRefPayload)

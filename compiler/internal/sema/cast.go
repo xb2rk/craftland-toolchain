@@ -268,7 +268,7 @@ func ruleCastEnumScalar(r *Registry, target TypeHandle, value CastValue) (CastRe
 
 func entityGenericArgs(h TypeHandle) ([]TypeHandle, bool) {
 	p, ok := h.Payload.(*GenericTypePayload)
-	if !ok || h.Class != TypeGeneric || p.Family != "entity" {
+	if !ok || h.Class != TypeGeneric || p.Family != dialect.FamilyEntity {
 		return nil, false
 	}
 	return p.Args, true

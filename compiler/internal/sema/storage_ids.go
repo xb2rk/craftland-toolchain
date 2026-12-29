@@ -82,7 +82,7 @@ var storageRules = []contract.Row[storageCtx, dialect.ID]{
 	}},
 	{Rule: contract.Rule{ID: "storage-entity", Why: "entity<T> storage: bare pin, graph-owner derived ID, else component/declared ID", Source: "V1 typid.go entity storage"}, Try: func(x storageCtx) (dialect.ID, bool) {
 		p, ok := x.h.Payload.(*GenericTypePayload)
-		if !ok || p.Family != "entity" {
+		if !ok || p.Family != dialect.FamilyEntity {
 			return 0, false
 		}
 		return x.entityStorageID(p)
@@ -224,7 +224,7 @@ func (r *Registry) returnID(h TypeHandle, al *alloc.Allocator, set TypeIDSet) (d
 			return set.Declared, true
 		}
 	case *GenericTypePayload:
-		if p.Family == "entity" && r.hasEditor {
+		if p.Family == dialect.FamilyEntity && r.hasEditor {
 			if id, ok := r.entityReturnID(p, al); ok {
 				return id, true
 			}

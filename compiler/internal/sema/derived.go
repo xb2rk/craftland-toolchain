@@ -120,14 +120,14 @@ func (r *Registry) typeIdentity(h TypeHandle) string {
 	case *FuncTypePayload:
 		return r.signatureIdentity(p)
 	case *GenericTypePayload:
-		if p.Family == "entity" && len(p.Args) == 0 {
+		if p.Family == dialect.FamilyEntity && len(p.Args) == 0 {
 			return "entity"
 		}
 		parts := make([]string, len(p.Args))
 		for i, a := range p.Args {
 			parts[i] = r.typeIdentity(a)
 		}
-		return p.Family + "<" + strings.Join(parts, ",") + ">"
+		return p.Family.String() + "<" + strings.Join(parts, ",") + ">"
 	}
 	return ""
 }
@@ -218,7 +218,7 @@ func (r *Registry) DerivedTypeID(h TypeHandle, al *alloc.Allocator) (dialect.ID,
 		id := al.InternType(key, "func", nil)
 		return id, id != 0
 	case *GenericTypePayload:
-		if p.Family != "entity" {
+		if p.Family != dialect.FamilyEntity {
 			return 0, false
 		}
 		if len(p.Args) == 0 {

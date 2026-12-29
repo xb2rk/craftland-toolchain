@@ -124,7 +124,7 @@ func TestTypeIDsStorageProjections(t *testing.T) {
 	}
 
 	// Bare entity: pin everywhere.
-	set = reg.TypeIDs(sema.GenericType("entity", nil), al)
+	set = reg.TypeIDs(sema.GenericType(dialect.FamilyEntity, nil), al)
 	if set.Storage != pinOf(t, dialect.BuiltinEntity) || set.Declared != set.Storage || set.Return != set.Storage {
 		t.Errorf("entity TypeIDs = %+v, want pin %d everywhere", set, pinOf(t, dialect.BuiltinEntity))
 	}
@@ -132,7 +132,7 @@ func TestTypeIDsStorageProjections(t *testing.T) {
 	// entity<View>: storage resolves to the component's own ID.
 	view := byName("View")
 	wantView := allocated(alloc.SpaceType, targetOf(view))
-	set = reg.TypeIDs(sema.GenericType("entity", []sema.TypeHandle{view}), al)
+	set = reg.TypeIDs(sema.GenericType(dialect.FamilyEntity, []sema.TypeHandle{view}), al)
 	if set.Storage != wantView {
 		t.Errorf("entity<View> storage = %d, want component %d", set.Storage, wantView)
 	}
@@ -167,13 +167,13 @@ func TestTypeIDsEntityReturn(t *testing.T) {
 	if !ok || wantThis == 0 {
 		t.Fatalf("receiver thisEntity unavailable: %d,%v", wantThis, ok)
 	}
-	set := regEd.TypeIDs(sema.GenericType("entity", []sema.TypeHandle{
+	set := regEd.TypeIDs(sema.GenericType(dialect.FamilyEntity, []sema.TypeHandle{
 		comp(sema.OriginBuiltin, "Builtin.fcc", "Entity"),
 	}), al)
 	if set.Return != wantThis {
 		t.Errorf("entity<Entity> Return = %d, want receiver %d", set.Return, wantThis)
 	}
-	set = regEd.TypeIDs(sema.GenericType("entity", []sema.TypeHandle{
+	set = regEd.TypeIDs(sema.GenericType(dialect.FamilyEntity, []sema.TypeHandle{
 		comp(sema.OriginProject, "project/Player.fcg", "Player"),
 	}), al)
 	wantDerived := al.InternType("runtime:entity:project/Player.fcg#Player", "entity", nil)
@@ -184,7 +184,7 @@ func TestTypeIDsEntityReturn(t *testing.T) {
 	// Without editor: no derived return projection.
 	regNo := sema.Build(nil, nil, nil, nil)
 	alNo := alloc.New(uint64(dialect.IDFloor), nil)
-	set = regNo.TypeIDs(sema.GenericType("entity", []sema.TypeHandle{
+	set = regNo.TypeIDs(sema.GenericType(dialect.FamilyEntity, []sema.TypeHandle{
 		comp(sema.OriginProject, "project/Player.fcg", "Player"),
 	}), alNo)
 	if set.Return == wantDerived {

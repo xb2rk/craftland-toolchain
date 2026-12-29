@@ -35,7 +35,7 @@ func TestCastMatrix(t *testing.T) {
 	}
 	scalar := func(b dialect.BuiltinType) sema.TypeHandle { return sema.ScalarType(b) }
 	entityOf := func(h sema.TypeHandle) sema.TypeHandle {
-		return sema.GenericType("entity", []sema.TypeHandle{h})
+		return sema.GenericType(dialect.FamilyEntity, []sema.TypeHandle{h})
 	}
 	listOf := func(h sema.TypeHandle) sema.TypeHandle { return sema.ListType(h) }
 
@@ -69,7 +69,7 @@ func TestCastMatrix(t *testing.T) {
 		{"entity runtime int->entity<View>", entityOf(view), scalar(dialect.BuiltinInt), runtimeForm(), true, sema.RuleCastEntity, 0, false},
 		{"entity enum item->entity<View>", entityOf(view), mood,
 			sema.ValueForm{Kind: sema.FormEnumValue, EnumIsString: true}, true, sema.RuleCastEntity, 0, false},
-		{"entity runtime object->bare entity", sema.GenericType("entity", nil), obj, runtimeForm(), true, sema.RuleCastEntity, 0, false},
+		{"entity runtime object->bare entity", sema.GenericType(dialect.FamilyEntity, nil), obj, runtimeForm(), true, sema.RuleCastEntity, 0, false},
 
 		{"enum accepts nominal", byName("Wide"), byName("LibChild"), runtimeForm(), true, sema.RuleCastEnumAccepts, 0, false},
 		{"enum accepts via value element", byName("Wide"), byName("BaseEnum"), runtimeForm(), true, sema.RuleCastEnumAccepts, 0, false},

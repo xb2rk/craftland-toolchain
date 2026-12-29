@@ -168,7 +168,7 @@ func TestTupleFieldCarrierGrid(t *testing.T) {
 		))
 	outer := resolveOK(t, reg, from, namedType("Outer"))
 	typ, slot, ok := reg.TupleFieldType(outer, "Owner")
-	if !ok || slot != 1 || !sema.SameType(typ, sema.GenericType("entity", nil)) {
+	if !ok || slot != 1 || !sema.SameType(typ, sema.GenericType(dialect.FamilyEntity, nil)) {
 		t.Fatalf("Outer.Owner = %+v slot=%d ok=%v, want bare entity slot 1", typ, slot, ok)
 	}
 	intH := sc(dialect.BuiltinInt)
@@ -178,7 +178,7 @@ func TestTupleFieldCarrierGrid(t *testing.T) {
 	}
 	pairH := resolveOK(t, reg, from, namedType("Pair"))
 	plan, ok := reg.TupleLiteralPlan(outer, []sema.NamedValue{
-		{Name: "Owner", Value: rv(sema.GenericType("entity", nil))},
+		{Name: "Owner", Value: rv(sema.GenericType(dialect.FamilyEntity, nil))},
 		{Name: "In", Value: rv(pairH)},
 		{Name: "Items", Value: sema.NilCastValue()},
 	})
