@@ -51,10 +51,8 @@ const (
 // carrier fact lives here exactly once — pin, scalar kind, zero,
 // literal classes, enum storage, numeric/boxed/runtime-cast
 // classification — so adding a fact is editing one row, and no
-// consumer switches on type names. (V1 D-050 proved this shape;
-// V3 split zero/encode out of the row, which this design fixes:
-// zero is owned here as ZeroLiteral+ZeroKind, and emit encodes
-// from those facts.)
+// consumer switches on type names. Zero is owned here as
+// ZeroLiteral+ZeroKind; emit encodes from those facts.
 //
 // Zero-valued fields are meaningful: HasPin=false means stock
 // pins no mirror ID for the type; Required=false means a mirror

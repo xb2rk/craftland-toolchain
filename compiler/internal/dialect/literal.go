@@ -33,7 +33,7 @@ type Decimal struct {
 
 // LiteralValue is a literal parsed exactly once by the frontend
 // (frontend/ast.ParseLiteralValue) and consumed typed by every
-// later stage. It is a sealed envelope (Phase 8R Inc8): Kind
+// later stage. It is a sealed envelope: Kind
 // classifies the spelling for dispatch, Lit carries the
 // payload selected by Kind. Payload fields for other kinds do
 // not exist, so an impossible combination (a string payload on

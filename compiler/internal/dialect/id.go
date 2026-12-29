@@ -1,7 +1,6 @@
 package dialect
 
-// ID is the single domain identifier type (Phase 8R ID
-// decision, 2026-12-29): every ID above the wire layer —
+// ID is the single domain identifier type: every ID above the wire layer —
 // allocated, stock mirror/editor, derived — is an ID. Three
 // value domains share the one physical type:
 //

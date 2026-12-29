@@ -1,6 +1,6 @@
 package dialect
 
-// Language vocabulary shared by every stage (Phase 8R Inc8):
+// Language vocabulary shared by every stage:
 // the single definition of the operator/decl-kind enums that
 // frontend/ast and ir previously mirrored by hand. Aliases in
 // those packages re-export these types (identical types, no
@@ -23,7 +23,7 @@ const (
 
 // AllHeaderKinds lists every HeaderKind in declaration order:
 // the single enumeration stage handler tables prove
-// exhaustiveness against (Phase 8R Inc3/Inc8).
+// exhaustiveness against.
 func AllHeaderKinds() []HeaderKind {
 	return []HeaderKind{
 		HeaderTuple, HeaderComponent, HeaderEnum, HeaderDefine,
@@ -139,7 +139,7 @@ func (f GenericFamily) String() string {
 }
 
 // CastLitAction is the stamped verdict for one literal cast
-// (Phase 8R Inc9b): sema decides, lower stamps it into
+//: sema decides, lower stamps it into
 // ir.CastPayload, emit only executes it. The zero value is
 // the natural encoding through the target carrier.
 type CastLitAction uint8
