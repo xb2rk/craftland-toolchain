@@ -180,7 +180,7 @@ func inventoryGraphs(files map[string][]byte, manifest manifestDoc, workers int,
 			fail(RuleInventory, "validate: missing graph blob %q", gid)
 			return
 		}
-		g := decodeBlob(data, wire.MsgGraph)
+		g := wire.DecodeBlob(data, wire.MsgGraph)
 		if g == nil {
 			fail(RuleInvalid, "validate: graph %s (%s): missing UGC blob envelope or empty payload", gid, rel)
 			return

@@ -731,6 +731,11 @@ Big-bang/breaking-change được phép *trong ranh giới một package*; khôn
   244, `validate.Validate` ~250, `session.Compile` 172, `assembly.GraphRow` 165), helper trùng lặp,
   vùng field-ratchet đang căng, seam stringly còn sót. Mỗi finding gắn nhãn *xoá / đơn giản hoá /
   giữ (kèm lý do)*.
+- **10.4 Parity tách file + canonical rule table (mức B) — DONE 2026-12-29**: `parity.go`
+  1.118 dòng → binder/witness/canonical/compare; `canonicalPathString` thành ordered
+  rule table `pathFoldRules` (ba rule có ID + why, test pin từng ID); `decodeBlob` trùng
+  lặp gộp về `wire.DecodeBlob`. Mức C (decode-once + typed Report) hoãn sang trạm parity
+  của tour — đã lưu engram `refactor-v1/phase10-104-parity-level-c`.
 - **10.3 Validate tách pha + gộp một lượt walkCallers — DONE 2026-12-29**: orchestrator
   ~50 dòng + `inventoryGraphs`/`checkScriptDepend`/`checkAllGraphs`; signature+link gộp
   một lượt duyệt toàn cây (tập diagnostic không đổi, thứ tự xen kẽ theo walk order).

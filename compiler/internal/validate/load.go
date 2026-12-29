@@ -24,7 +24,7 @@ func (t *symbolTables) loadAssemblies(files map[string][]byte, fail failFunc) {
 	}
 	sort.Strings(names)
 	for _, name := range names {
-		m := decodeBlob(files[name], wire.MsgAssembly)
+		m := wire.DecodeBlob(files[name], wire.MsgAssembly)
 		if m == nil {
 			fail(RuleInvalid, "validate: assembly %s: missing UGC blob envelope or empty payload", name)
 			continue

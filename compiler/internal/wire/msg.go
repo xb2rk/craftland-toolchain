@@ -451,6 +451,24 @@ func encodeLooseValue(f Field, v Value) *RawField {
 	return nil
 }
 
+// DecodeBlob decodes a wrapped UGC blob: it requires the
+// envelope (field 2, length-delimited) and a non-empty payload,
+// then schema-decodes. Returns nil when the envelope is absent
+// or the payload is empty. Single owner (Phase 10.4; previously
+// duplicated in validate and parity).
+func DecodeBlob(data []byte, kind MessageKind) *Msg {
+	for _, f := range ParseFields(data) {
+		if f.Num == 2 && f.Wire == 2 {
+			inner := f.Data
+			if len(inner) == 0 {
+				return nil
+			}
+			return DecodeMsg(inner, kind)
+		}
+	}
+	return nil
+}
+
 // UnwrapBlob returns field 2 (ContentData) payload of a
 // UGCVersionControlData blob, or data unchanged when absent.
 func UnwrapBlob(data []byte) []byte {

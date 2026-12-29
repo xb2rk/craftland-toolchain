@@ -269,6 +269,28 @@ enumeration ở dialect/ir (test pin vocabulary + archguard exhaustiveness).
 Nhóm sema ~22 hàm unreachable để dành 10.6 rà soát theo từng symbol đối
 chiếu test nội bộ sema.
 
+## Kết quả thực thi 10.4 (2026-12-29) — mức B
+
+`parity.go` (1.118 dòng) tách thành `binder.go` (BindingsOf + binder),
+`witness.go` (event/receiver/derived-return/generic witness binders),
+`canonical.go` (canonical rendering + path/manifest canonicalization),
+`compare.go` (Report/Equal/UnknownFields/Compare) — thuần cơ học theo
+khai báo, test hiện có xanh nguyên. Phần thiết kế mới: **path-fold thành
+ordered rule table** `pathFoldRules` trong canonical.go — ba rule có ID
+(`canon.path.position`, `canon.path.blob-varvalue`, `canon.path.blob-graph-id`)
+mỗi rule mang `why` tại chỗ, `canonicalPathString` là vòng lặp match-first;
+`TestCanonicalPathFoldRules` pin từng rule ID + fallback. Equivalence
+relation của cổng parity giờ đọc được trong một bảng duy nhất thay vì suy
+ra từ các nhánh switch rải rác. `foldBase64Path` dùng chung cho rule
+blob-varvalue và `canonicalManifest.pathOf` (trước đây trùng logic inline).
+
+`decodeBlob` trùng lặp ở validate và parity gộp về một chủ sở hữu:
+`wire.DecodeBlob` trong wire/msg.go; cả hai bản cục bộ bị xoá.
+
+Hoãn sang trạm parity trong tour (mức C, đã lưu engram): decode-once một
+lượt qua các witness pass + `Report` typed diffs thay `[]string` (đụng
+API studiowrap/test — làm khi tour tới parity).
+
 ## Kết quả thực thi 10.3 (2026-12-29)
 
 `Validate` (229 dòng) tách thành orchestrator ~50 dòng + ba pha có tên:
