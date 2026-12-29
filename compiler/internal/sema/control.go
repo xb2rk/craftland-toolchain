@@ -1,8 +1,6 @@
 package sema
 
 import (
-	"strconv"
-
 	"craftland/compiler/internal/dialect"
 )
 
@@ -64,12 +62,15 @@ func (r *Registry) IndexPlanFor(args []CastValue) (IndexPlan, bool) {
 	return plan, true
 }
 
+// literalInt64 reads the frontend-parsed int64 value. Every
+// spelling stock accepts as a for bound works (hex and
+// underscore forms included, probes I4P4/I4P5); the historical
+// base-10 re-parse rejected them.
 func literalInt64(v CastValue) (int64, bool) {
 	if v.Form.Kind != FormLiteral {
 		return 0, false
 	}
-	n, err := strconv.ParseInt(v.Form.LiteralText, 10, 64)
-	return n, err == nil
+	return v.Form.Literal.I64, v.Form.Literal.I64OK
 }
 
 // RangeTypes decomposes a for-range operand (V1 RangeControl

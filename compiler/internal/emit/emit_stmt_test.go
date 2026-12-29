@@ -61,10 +61,10 @@ func TestEmitControlShapes(t *testing.T) {
 	boolT := scalar(dialect.BuiltinBool)
 	deps := emit.Deps{Mirror: stmtMirror()}
 	trueLit := func(span contract.Span) *ir.Expr {
-		return litExpr(ir.LitBool, "true", boolT, span)
+		return litExpr(dialect.LitBool, "true", boolT, span)
 	}
-	body := &ir.Block{Span: sp(3, 14), Stmts: []*ir.Stmt{retStmt(litExpr(ir.LitInt, "1", intT, sp(3, 20)), sp(3, 16))}}
-	elseBody := &ir.Block{Span: sp(5, 9), Stmts: []*ir.Stmt{retStmt(litExpr(ir.LitInt, "2", intT, sp(5, 15)), sp(5, 11))}}
+	body := &ir.Block{Span: sp(3, 14), Stmts: []*ir.Stmt{retStmt(litExpr(dialect.LitInt, "1", intT, sp(3, 20)), sp(3, 16))}}
+	elseBody := &ir.Block{Span: sp(5, 9), Stmts: []*ir.Stmt{retStmt(litExpr(dialect.LitInt, "2", intT, sp(5, 15)), sp(5, 11))}}
 	fn := ir.Func{
 		Name: "F", NameSpan: sp(2, 6), Span: sp(2, 1),
 		Body: &ir.Block{Span: sp(2, 12), Stmts: []*ir.Stmt{
@@ -150,9 +150,9 @@ func TestEmitForShapes(t *testing.T) {
 			{Kind: ir.StmtFor, Span: sp(3, 3), Payload: &ir.ForPayload{
 				Clause: &ir.ForClauseIR{
 					Var: "i", VarSpan: sp(3, 7), IterSlot: 1,
-					Start: litExpr(ir.LitInt, "1", intT, sp(3, 11)),
-					End:   litExpr(ir.LitInt, "3", intT, sp(3, 14)),
-					Step:  litExpr(ir.LitInt, "1", intT, sp(3, 17)),
+					Start: litExpr(dialect.LitInt, "1", intT, sp(3, 11)),
+					End:   litExpr(dialect.LitInt, "3", intT, sp(3, 14)),
+					Step:  litExpr(dialect.LitInt, "1", intT, sp(3, 17)),
 				},
 				Body: &ir.Block{Span: sp(3, 20), Stmts: []*ir.Stmt{
 					retStmt(localIdent("i", 1, intT, sp(3, 22)), sp(3, 21)),
@@ -207,13 +207,13 @@ func TestEmitAssignShapes(t *testing.T) {
 		Body: &ir.Block{Span: sp(2, 22), Stmts: []*ir.Stmt{
 			{Kind: ir.StmtAssign, Span: sp(3, 3), Payload: &ir.AssignPayload{
 				Op: ir.AssignOpEq, Target: localIdent("x", 0, intT, sp(3, 3)),
-				Value: litExpr(ir.LitInt, "5", intT, sp(3, 8))}},
+				Value: litExpr(dialect.LitInt, "5", intT, sp(3, 8))}},
 			{Kind: ir.StmtAssign, Span: sp(4, 3), Payload: &ir.AssignPayload{
 				Op: ir.AssignOpAdd, Target: localIdent("x", 0, intT, sp(4, 3)),
-				Value: litExpr(ir.LitInt, "2", intT, sp(4, 8))}},
+				Value: litExpr(dialect.LitInt, "2", intT, sp(4, 8))}},
 			{Kind: ir.StmtAssign, Span: sp(5, 3), Payload: &ir.AssignPayload{
 				Op: ir.AssignOpAdd, Target: localIdent("s", 1, strT, sp(5, 3)),
-				Value: litExpr(ir.LitString, `"y"`, strT, sp(5, 8))}},
+				Value: litExpr(dialect.LitString, `"y"`, strT, sp(5, 8))}},
 			{Kind: ir.StmtSelfModify, Span: sp(6, 3), Payload: &ir.SelfModifyPayload{
 				Target: localIdent("x", 0, intT, sp(6, 3)), Inc: true}},
 		}},
@@ -286,7 +286,7 @@ func TestEmitIndexCompound(t *testing.T) {
 		Kind: ir.ExprIndex, Span: sp(3, 3), Type: intT, HasType: true,
 		Payload: &ir.IndexPayload{
 			Object:      localIdent("nums", 0, listOfInt, sp(3, 3)),
-			Index:       litExpr(ir.LitInt, "0", intT, sp(3, 8)),
+			Index:       litExpr(dialect.LitInt, "0", intT, sp(3, 8)),
 			BracketSpan: sp(3, 7),
 		},
 	}
@@ -296,7 +296,7 @@ func TestEmitIndexCompound(t *testing.T) {
 		Body: &ir.Block{Span: sp(2, 18), Stmts: []*ir.Stmt{
 			{Kind: ir.StmtAssign, Span: sp(3, 3), Payload: &ir.AssignPayload{
 				Op: ir.AssignOpAdd, Target: target,
-				Value: litExpr(ir.LitInt, "5", intT, sp(3, 13))}},
+				Value: litExpr(dialect.LitInt, "5", intT, sp(3, 13))}},
 		}},
 	}
 	subs, bag := emitFuncBody(t, fn, deps)
@@ -479,10 +479,10 @@ func TestEmitSwitchDesugar(t *testing.T) {
 			{Kind: ir.StmtSwitch, Span: sp(3, 3), Payload: &ir.SwitchPayload{
 				Subject: subject,
 				Clauses: []ir.SwitchClauseIR{
-					{Value: litExpr(ir.LitInt, "1", intT, sp(3, 18)), Span: sp(3, 16),
-						Body: &ir.Block{Stmts: []*ir.Stmt{retStmt(litExpr(ir.LitInt, "10", intT, sp(3, 24)), sp(3, 22))}}},
+					{Value: litExpr(dialect.LitInt, "1", intT, sp(3, 18)), Span: sp(3, 16),
+						Body: &ir.Block{Stmts: []*ir.Stmt{retStmt(litExpr(dialect.LitInt, "10", intT, sp(3, 24)), sp(3, 22))}}},
 					{IsDefault: true, Span: sp(4, 16),
-						Body: &ir.Block{Stmts: []*ir.Stmt{retStmt(litExpr(ir.LitInt, "20", intT, sp(4, 24)), sp(4, 22))}}},
+						Body: &ir.Block{Stmts: []*ir.Stmt{retStmt(litExpr(dialect.LitInt, "20", intT, sp(4, 24)), sp(4, 22))}}},
 				},
 			}},
 		}},

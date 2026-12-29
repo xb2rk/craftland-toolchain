@@ -873,7 +873,7 @@ func (c *checker) valueOf(e ast.Expr) CastValue {
 		}
 	}
 	if lit, isLit := e.(*ast.LiteralExpr); isLit {
-		return LiteralValue(r.Type, lit.Text)
+		return LiteralValue(r.Type, lit.Value)
 	}
 	if r.HasRef && r.Ref.Kind == RefCall {
 		if p, ok2 := r.Ref.Payload.(*CallRefPayload); ok2 && p.HasTarget {

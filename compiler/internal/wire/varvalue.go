@@ -4,6 +4,8 @@ import (
 	"math"
 	"strconv"
 	"strings"
+
+	"craftland/compiler/internal/dialect"
 )
 
 // VarValue constructors for the scalar carriers. These are the
@@ -106,50 +108,25 @@ func incrementDecimal(d string) string {
 	return "1" + string(b)
 }
 
-// VarValueBigFloat encodes a decimal literal as BigFloatValue
-// (mantissa * 10^exponent; zero fields omitted).
-//
-// Stock rounds every BigFloat literal to 18 significant decimal
-// digits before encoding (fresh stock probes P6/P7, Increment 0:
-// 12345678901234567890 -> 123456789012345679e2, pi digits ->
-// 314159265358979324e-17, 0.1 -> 1e-1), so the mantissa always
-// fits a uint64 varint. V1's exact ParseUint path overflowed
-// on literals past 64 bits; rounding is done on the decimal
-// string itself (round half up on the first dropped digit),
-// never through float64.
-func VarValueBigFloat(text string) (*Msg, bool) {
-	s := strings.TrimSpace(text)
-	neg := false
-	if strings.HasPrefix(s, "-") {
-		neg = true
-		s = s[1:]
-	} else if strings.HasPrefix(s, "+") {
-		s = s[1:]
-	}
-	exp10 := 0
-	if i := strings.IndexAny(s, "eE"); i >= 0 {
-		e, err := strconv.Atoi(s[i+1:])
-		if err != nil {
-			return nil, false
-		}
-		exp10 = e
-		s = s[:i]
-	}
-	intPart, fracPart := s, ""
-	if i := strings.IndexByte(s, '.'); i >= 0 {
-		intPart, fracPart = s[:i], s[i+1:]
-	}
-	digits := strings.ReplaceAll(intPart+fracPart, "_", "")
-	for _, r := range digits {
-		if r < '0' || r > '9' {
-			return nil, false
-		}
-	}
-	exp10 -= len(fracPart)
-	digits = strings.TrimLeft(digits, "0")
+// VarValueBigFloat encodes already-parsed decimal parts as
+// BigFloatValue (mantissa * 10^exponent; zero fields omitted).
+// Parsing happened exactly once in the frontend (Phase 8R
+// Increment 4): dec is exact (sign, coefficient digits,
+// exponent), and this encoder only applies stock's wire
+// rounding — every BigFloat literal rounds to 18 significant
+// decimal digits before encoding (fresh stock probes P6/P7,
+// Increment 0: 12345678901234567890 -> 123456789012345679e2,
+// pi digits -> 314159265358979324e-17, 0.1 -> 1e-1), so the
+// mantissa always fits a uint64 varint. Rounding is done on
+// the digit string itself (round half up on the first dropped
+// digit), never through float64.
+func VarValueBigFloat(dec dialect.Decimal) *Msg {
+	neg := dec.Neg
+	exp10 := int(dec.Exp)
+	digits := strings.TrimLeft(dec.Digits, "0")
 	bf := NewMsg(MsgBigFloatValue)
 	if digits == "" {
-		return varField(VarValue_BigFloatValue, MessageValue{bf}), true
+		return varField(VarValue_BigFloatValue, MessageValue{bf})
 	}
 	for strings.HasSuffix(digits, "0") {
 		digits = strings.TrimSuffix(digits, "0")
@@ -169,7 +146,10 @@ func VarValueBigFloat(text string) (*Msg, bool) {
 	}
 	n, err := strconv.ParseUint(digits, 10, 64)
 	if err != nil {
-		return nil, false
+		// Unreachable for frontend-parsed parts (digits are
+		// decimal and ≤18 significant digits after rounding);
+		// a zero mantissa is the safe degradation.
+		return varField(VarValue_BigFloatValue, MessageValue{bf})
 	}
 	mant := n
 	if neg {
@@ -181,5 +161,5 @@ func VarValueBigFloat(text string) (*Msg, bool) {
 	if exp10 != 0 {
 		bf.Add(BigFloatValue_Exponent, VarintValue(uint64(int64(exp10))))
 	}
-	return varField(VarValue_BigFloatValue, MessageValue{bf}), true
+	return varField(VarValue_BigFloatValue, MessageValue{bf})
 }

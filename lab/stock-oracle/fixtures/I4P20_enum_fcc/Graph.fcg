@@ -1,0 +1,9 @@
+import "StdLibrary.fcc" as StdLibrary
+import "Graph.fcc" as Graph
+static graph P {
+  func Run() int {
+    var e Graph.E = Graph.E.C
+    var f Graph.E = Graph.E.B
+    return 0
+  }
+}

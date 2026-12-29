@@ -218,12 +218,19 @@ func TestNoDuplicatedIDSpaceLiterals(t *testing.T) {
 // lands together with its entry here (Phase 1: Diagnostic, Span;
 // later phases add IR/Ref/TypeRef as they land).
 var fieldRatchet = map[string]int{
-	"contract.Diagnostic":       5,
-	"contract.Span":             6,
-	"contract.Bag":              2,
-	"contract.Rule":             3,
-	"contract.Row":              2,
-	"dialect.Carrier":           17,
+	"contract.Diagnostic": 5,
+	"contract.Span":       6,
+	"contract.Bag":        2,
+	"contract.Rule":       3,
+	"contract.Row":        2,
+	"dialect.Carrier":     17,
+	// literal-once (8R Inc4): the typed literal value and its
+	// decimal parts are dialect vocabulary shared by
+	// frontend/ast (producer), sema/ir/emit (consumers), and
+	// wire (BigFloat encoder). Field sets are fixed by the
+	// per-kind payload rule documented on the types.
+	"dialect.LiteralValue":      12,
+	"dialect.Decimal":           3,
 	"wire.Msg":                  3,
 	"wire.RawField":             4,
 	"wire.Field":                2,
@@ -275,7 +282,7 @@ var fieldRatchet = map[string]int{
 	"ast.AliasBinaryExpr":     4,
 	"ast.IdentExpr":           2,
 	"ast.EntityRefExpr":       2,
-	"ast.LiteralExpr":         4,
+	"ast.LiteralExpr":         5, // +Value typed literal (8R Inc4, json:"-" so V3 goldens pin shape only)
 	"ast.VectorLitExpr":       3,
 	"ast.ListLitExpr":         3,
 	"ast.MapItem":             3,
@@ -332,7 +339,7 @@ var fieldRatchet = map[string]int{
 	"ir.FuncSig":                   2,
 	"ir.FuncTypeRef":               2,
 	"ir.Expr":                      6,
-	"ir.LiteralPayload":            3,
+	"ir.LiteralPayload":            2, // Text + typed Value (8R Inc4; kind+neg folded into Value)
 	"ir.IdentPayload":              2,
 	"ir.MemberPayload":             4,
 	"ir.CallPayload":               2,
@@ -413,7 +420,7 @@ var fieldRatchet = map[string]int{
 	"sema.GenericTypePayload": 2,
 	// sema cast (Phase 3 cast) + call (Phase 3 call-candidates):
 	// input descriptors and match results at landing size.
-	"sema.ValueForm":          7, // +CtorTarget/HasCtor: fresh builtin New() call identity (V1 value.Call.Target, Pattern F constructor rule)
+	"sema.ValueForm":          7, // +CtorTarget/HasCtor: fresh builtin New() call identity (V1 value.Call.Target, Pattern F constructor rule); LiteralText -> typed Literal (8R Inc4, same count)
 	"sema.CastValue":          2,
 	"sema.CastResult":         4,
 	"sema.CallParam":          3,
@@ -441,11 +448,11 @@ var fieldRatchet = map[string]int{
 	"sema.GraphRefPayload":      2,
 	"sema.GraphFieldRefPayload": 3,
 	"sema.EntityRefPayload":     1,
-	"sema.ResolvedEnumItem":     6, // +Text (Phase 4 emit member literal)
+	"sema.ResolvedEnumItem":     6, // +Value typed literal (Phase 4 emit member literal; text -> typed in 8R Inc4)
 	"sema.ElementEnumRequest":   3,
 	"sema.ElementEnumValue":     4,
 	"sema.ElementEnumRecorder":  1,
-	"sema.EnumValueRefPayload":  4, // +Text (Phase 4 emit member literal)
+	"sema.EnumValueRefPayload":  4, // +Value typed literal (Phase 4 emit member literal; text -> typed in 8R Inc4)
 	"sema.PlatformGate":         2,
 	"sema.PlatformViolation":    5,
 	// sema checker (Phase 4): walker verdict structs and the
@@ -587,20 +594,27 @@ func TestStructFieldRatchet(t *testing.T) {
 // heuristics partly because nothing stopped the edges. Packages
 // join the table as they land (sema/lower/emit tighten it further).
 var internalImportAllowlist = map[string][]string{
-	// Phase 1 packages (backfilled 2026-12-28 audit): contract,
-	// dialect and wire are leaves (stdlib only); source reads
+	// Phase 1 packages (backfilled 2026-12-28 audit): contract
+	// and dialect are leaves (stdlib only); source reads
 	// contract digests; toolchain assembles contract+dialect+
 	// source. Entries are the imports the packages actually have
 	// today — a new edge must widen this table first.
-	"contract":        {},
-	"dialect":         {},
-	"wire":            {},
-	"source":          {"contract"},
-	"toolchain":       {"contract", "dialect", "source"},
-	"alloc":           {"dialect"},
-	"frontend/ast":    {"contract"},
-	"frontend/lexer":  {"contract"},
-	"frontend/parser": {"contract", "source", "frontend/ast", "frontend/lexer"},
+	// 8R Inc4 widenings: frontend/ast -> dialect (LiteralValue/
+	// Decimal types it produces; ir cannot import ast, so the
+	// shared typed value must live in the vocabulary leaf) and
+	// wire -> dialect (VarValueBigFloat encodes dialect.Decimal
+	// parts; dialect imports nothing internal, so no cycle).
+	"contract":       {},
+	"dialect":        {},
+	"wire":           {"dialect"},
+	"source":         {"contract"},
+	"toolchain":      {"contract", "dialect", "source"},
+	"alloc":          {"dialect"},
+	"frontend/ast":   {"contract", "dialect"},
+	"frontend/lexer": {"contract"},
+	// parser -> dialect (8R Inc4): token kinds map to
+	// dialect.LiteralKind at the single literal parse point.
+	"frontend/parser": {"contract", "source", "frontend/ast", "frontend/lexer", "dialect"},
 	// ir -> sema is the Ref slot edge (Phase 3.1 T5): ir carries
 	// sema.Ref verbatim. One-directional by construction —
 	// sema payloads never reference ir types.

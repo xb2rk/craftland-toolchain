@@ -111,7 +111,7 @@ func TestEmitMemberAssigns(t *testing.T) {
 			NameSpan: sp(3, 22), DotSpan: sp(3, 21),
 		},
 	}
-	subs, bag := emitFuncBody(t, mk(propTarget, ir.AssignOpEq, litExpr(ir.LitString, `"x"`, strT, sp(3, 30))), deps)
+	subs, bag := emitFuncBody(t, mk(propTarget, ir.AssignOpEq, litExpr(dialect.LitString, `"x"`, strT, sp(3, 30))), deps)
 	if bag.HasErrors() || len(subs) != 1 {
 		t.Fatalf("property assign subs=%d diags=%v", len(subs), bag.Items())
 	}
@@ -133,7 +133,7 @@ func TestEmitMemberAssigns(t *testing.T) {
 	}
 
 	// Property string compound -> Get + Connect + Set(mode 0).
-	subs, bag = emitFuncBody(t, mk(propTarget, ir.AssignOpAdd, litExpr(ir.LitString, `"y"`, strT, sp(3, 30))), deps)
+	subs, bag = emitFuncBody(t, mk(propTarget, ir.AssignOpAdd, litExpr(dialect.LitString, `"y"`, strT, sp(3, 30))), deps)
 	if bag.HasErrors() || len(subs) != 1 {
 		t.Fatalf("property compound subs=%d diags=%v", len(subs), bag.Items())
 	}
@@ -155,7 +155,7 @@ func TestEmitMemberAssigns(t *testing.T) {
 			Name:   "Hits", NameSpan: sp(3, 9), DotSpan: sp(3, 8),
 		},
 	}
-	subs, bag = emitFuncBody(t, mk(gfTarget, ir.AssignOpEq, litExpr(ir.LitInt, "1", intT, sp(3, 16))), deps, otherGraphFile())
+	subs, bag = emitFuncBody(t, mk(gfTarget, ir.AssignOpEq, litExpr(dialect.LitInt, "1", intT, sp(3, 16))), deps, otherGraphFile())
 	if bag.HasErrors() || len(subs) != 1 {
 		t.Fatalf("graphfield assign subs=%d diags=%v", len(subs), bag.Items())
 	}
@@ -179,7 +179,7 @@ func TestEmitMemberAssigns(t *testing.T) {
 			Name:   "Score", NameSpan: sp(3, 8), DotSpan: sp(3, 7),
 		},
 	}
-	subs, bag = emitFuncBody(t, mk(selfTarget, ir.AssignOpEq, litExpr(ir.LitInt, "1", intT, sp(3, 16))), deps)
+	subs, bag = emitFuncBody(t, mk(selfTarget, ir.AssignOpEq, litExpr(dialect.LitInt, "1", intT, sp(3, 16))), deps)
 	if bag.HasErrors() || len(subs) != 1 {
 		t.Fatalf("self graphfield subs=%d diags=%v", len(subs), bag.Items())
 	}
@@ -196,7 +196,7 @@ func TestEmitMemberAssigns(t *testing.T) {
 			NameSpan: sp(3, 5), DotSpan: sp(3, 4),
 		},
 	}
-	subs, bag = emitFuncBody(t, mk(axisTarget, ir.AssignOpEq, litExpr(ir.LitFloat, "1.5", floatT, sp(3, 10))), deps)
+	subs, bag = emitFuncBody(t, mk(axisTarget, ir.AssignOpEq, litExpr(dialect.LitFloat, "1.5", floatT, sp(3, 10))), deps)
 	if bag.HasErrors() || len(subs) != 1 {
 		t.Fatalf("axis assign subs=%d diags=%v", len(subs), bag.Items())
 	}
@@ -207,7 +207,7 @@ func TestEmitMemberAssigns(t *testing.T) {
 		t.Error("axis setter must not carry RetSub (plain caller)")
 	}
 	// Vector axis compound: getter + arithmetic + setter.
-	subs, bag = emitFuncBody(t, mk(axisTarget, ir.AssignOpAdd, litExpr(ir.LitFloat, "1.5", floatT, sp(3, 10))), deps)
+	subs, bag = emitFuncBody(t, mk(axisTarget, ir.AssignOpAdd, litExpr(dialect.LitFloat, "1.5", floatT, sp(3, 10))), deps)
 	if bag.HasErrors() || len(subs) != 1 {
 		t.Fatalf("axis compound subs=%d diags=%v", len(subs), bag.Items())
 	}
@@ -229,7 +229,7 @@ func TestEmitMemberAssigns(t *testing.T) {
 			NameSpan: sp(3, 5), DotSpan: sp(3, 4),
 		},
 	}
-	subs, bag = emitFuncBody(t, mk(tfTarget, ir.AssignOpEq, litExpr(ir.LitInt, "9", intT, sp(3, 12))), deps)
+	subs, bag = emitFuncBody(t, mk(tfTarget, ir.AssignOpEq, litExpr(dialect.LitInt, "9", intT, sp(3, 12))), deps)
 	if bag.HasErrors() || len(subs) != 1 {
 		t.Fatalf("tuple assign subs=%d diags=%v", len(subs), bag.Items())
 	}
@@ -255,7 +255,7 @@ func TestEmitMemberAssigns(t *testing.T) {
 			Payload: &ir.TupleHeaderPayload{Fields: []ir.Field{{Name: "Low", Type: &intT}, {Name: "High", Type: &intT}}},
 		}},
 	}
-	subs, bag = emitFuncBody(t, mk(tfTarget, ir.AssignOpAdd, litExpr(ir.LitInt, "1", intT, sp(3, 12))), deps, tupleFile)
+	subs, bag = emitFuncBody(t, mk(tfTarget, ir.AssignOpAdd, litExpr(dialect.LitInt, "1", intT, sp(3, 12))), deps, tupleFile)
 	if bag.HasErrors() || len(subs) != 2 {
 		t.Fatalf("tuple compound subs=%d diags=%v", len(subs), bag.Items())
 	}
@@ -276,7 +276,7 @@ func TestEmitMemberAssigns(t *testing.T) {
 			NameSpan: sp(3, 5), DotSpan: sp(3, 4),
 		},
 	}
-	subs, bag = emitFuncBody(t, mk(sfTarget, ir.AssignOpEq, litExpr(ir.LitInt, "1", intT, sp(3, 12))), deps)
+	subs, bag = emitFuncBody(t, mk(sfTarget, ir.AssignOpEq, litExpr(dialect.LitInt, "1", intT, sp(3, 12))), deps)
 	if bag.HasErrors() || len(subs) != 1 {
 		t.Fatalf("selffield member subs=%d diags=%v", len(subs), bag.Items())
 	}
@@ -308,7 +308,7 @@ func TestEmitTupleValueDeclOrder(t *testing.T) {
 	lit := &ir.Expr{
 		Kind: ir.ExprTupleLit, Span: sp(4, 3), Type: pairType, HasType: true,
 		Payload: &ir.TuplePayload{Name: "Pair", Fields: []ir.NamedFieldIR{
-			{Name: "High", Value: litExpr(ir.LitInt, "4", intT, sp(4, 15)), Span: sp(4, 10)},
+			{Name: "High", Value: litExpr(dialect.LitInt, "4", intT, sp(4, 15)), Span: sp(4, 10)},
 		}},
 	}
 	v, bag := emitFieldInit(t, lit, pairType, emit.Deps{Mirror: stmtMirror()}, tupleFile)

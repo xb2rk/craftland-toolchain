@@ -38,7 +38,7 @@ func (l *lowerer) expr(e ast.Expr) *ir.Expr {
 	switch v := e.(type) {
 	case *ast.LiteralExpr:
 		out.Kind = ir.ExprLiteral
-		out.Payload = &ir.LiteralPayload{Kind: mapLiteralKind(v.Kind), Text: v.Text, Neg: v.Neg}
+		out.Payload = &ir.LiteralPayload{Text: v.Text, Value: v.Value}
 	case *ast.IdentExpr:
 		out.Kind = ir.ExprIdent
 		slot := -1
@@ -307,28 +307,6 @@ func (l *lowerer) anonFunc(v *ast.AnonFuncExpr) *ir.Func {
 	return out
 }
 
-func mapLiteralKind(k ast.LiteralKind) ir.LiteralKind {
-	switch k {
-	case ast.LitInt:
-		return ir.LitInt
-	case ast.LitFloat:
-		return ir.LitFloat
-	case ast.LitImag:
-		return ir.LitImag
-	case ast.LitString:
-		return ir.LitString
-	case ast.LitRune:
-		return ir.LitRune
-	case ast.LitBool:
-		return ir.LitBool
-	case ast.LitNil:
-		return ir.LitNil
-	case ast.LitColor:
-		return ir.LitColor
-	}
-	return ir.LitInt
-}
-
 func mapUnaryOp(op ast.UnaryOp) ir.UnaryOp {
 	switch op {
 	case ast.OpPos:
@@ -387,16 +365,20 @@ func mapBinaryOp(op ast.BinaryOp) ir.BinaryOp {
 
 // synthStepExpr builds the literal step expression for a
 // two-operand for-index clause from the checker's StepDelta.
+// The value is typed directly (the sign lives in I64); Text
+// keeps the historical magnitude spelling for diagnostics.
 func synthStepExpr(delta int64, span contract.Span) *ir.Expr {
 	text := strconv.FormatInt(delta, 10)
-	neg := delta < 0
-	if neg {
+	if delta < 0 {
 		text = text[1:]
 	}
 	return &ir.Expr{
 		Kind: ir.ExprLiteral, Span: span,
 		Type:    ir.TypeRef{Class: ir.TypeScalar, Carrier: dialect.BuiltinInt, Scalar: dialect.ScalarInt},
 		HasType: true,
-		Payload: &ir.LiteralPayload{Kind: ir.LitInt, Text: text, Neg: neg},
+		Payload: &ir.LiteralPayload{
+			Text:  text,
+			Value: dialect.LiteralValue{Kind: dialect.LitInt, I64: delta, I64OK: true},
+		},
 	}
 }

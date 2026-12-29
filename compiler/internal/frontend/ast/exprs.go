@@ -1,6 +1,9 @@
 package ast
 
-import "craftland/compiler/internal/contract"
+import (
+	"craftland/compiler/internal/contract"
+	"craftland/compiler/internal/dialect"
+)
 
 // IdentExpr is a single-token identifier (qualifiedIdent, including
 // thisEntity/globalEntity spellings preserved in Name).
@@ -41,10 +44,15 @@ const (
 
 // LiteralExpr is an atomic literal. Text is the token spelling; Neg
 // records a folded leading minus from basicLit (enum/default forms).
+// Value is the typed value parsed once at construction
+// (ParseLiteralValue, Phase 8R Increment 4); it is excluded from
+// JSON so the frozen-V3 AST goldens keep pinning tree shape and
+// spelling — typed values are pinned by parser truth-table tests.
 type LiteralExpr struct {
 	Kind  LiteralKind
 	Text  string
 	Neg   bool
+	Value dialect.LiteralValue `json:"-"`
 	Span_ contract.Span
 }
 

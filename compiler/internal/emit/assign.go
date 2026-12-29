@@ -181,7 +181,10 @@ func (b *builder) emitTupleFieldAssign(fc *fnCtx, span contract.Span, target *ir
 	if compound {
 		slotLit := &ir.Expr{
 			Kind: ir.ExprLiteral, Span: p.NameSpan, Type: scalarType(dialect.BuiltinInt), HasType: true,
-			Payload: &ir.LiteralPayload{Kind: ir.LitInt, Text: strconv.Itoa(pl.Slot)},
+			Payload: &ir.LiteralPayload{
+				Text:  strconv.Itoa(pl.Slot),
+				Value: dialect.LiteralValue{Kind: dialect.LitInt, I64: int64(pl.Slot), I64OK: true},
+			},
 		}
 		idxTarget := &ir.Expr{
 			Kind: ir.ExprIndex, Span: target.Span, Type: target.Type, HasType: target.HasType,

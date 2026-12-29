@@ -3,7 +3,6 @@ package sema
 import (
 	"path"
 	"sort"
-	"strconv"
 	"strings"
 
 	"craftland/compiler/internal/dialect"
@@ -28,39 +27,38 @@ type ResolvedEnumItem struct {
 	Enum SymbolID
 	Name string
 	Base TypeHandle
-	// Text is the member's literal text (source spelling,
-	// sign-folded), or its sequential value for members
-	// without an explicit literal. Emit encodes from it.
-	Text           string
+	// Value is the member's typed literal value: the frontend
+	// parse for explicit literals, the running sequential
+	// value for bare members. Emit encodes from it directly
+	// (Phase 8R Increment 4 — no text round-trip).
+	Value          dialect.LiteralValue
 	ElementBacked  bool
 	ElementLibrary string
 }
 
-// enumMemberText computes one member's wire text: explicit
-// literal spelling, else the running sequential value.
-func enumMemberText(d *ast.EnumDecl, member string) string {
+// enumMemberValue computes one member's typed value: the
+// explicit literal's frontend-parsed value (sign already
+// folded), else the running sequential int value. Sequential
+// tracking follows the historical rule — only LitInt members
+// whose value parsed advance the counter.
+func enumMemberValue(d *ast.EnumDecl, member string) dialect.LiteralValue {
 	var next int64
 	for _, m := range d.Members {
-		text := ""
+		var v dialect.LiteralValue
 		if lit, ok := m.Value.(*ast.LiteralExpr); ok && lit != nil {
-			text = lit.Text
-			if lit.Neg && !strings.HasPrefix(text, "-") {
-				text = "-" + text
-			}
-			if lit.Kind == ast.LitInt {
-				if n, err := strconv.ParseInt(strings.ReplaceAll(text, "_", ""), 0, 64); err == nil {
-					next = n + 1
-				}
+			v = lit.Value
+			if lit.Kind == ast.LitInt && v.I64OK {
+				next = v.I64 + 1
 			}
 		} else {
-			text = strconv.FormatInt(next, 10)
+			v = dialect.LiteralValue{Kind: dialect.LitInt, I64: next, I64OK: true}
 			next++
 		}
 		if m.Name == member {
-			return text
+			return v
 		}
 	}
-	return ""
+	return dialect.LiteralValue{}
 }
 
 // decodeEnumMembers validates an enum declaration's members:
@@ -165,7 +163,7 @@ func (r *Registry) ResolveEnumItem(from Module, typeName, member string, shadowe
 	if !ok {
 		return ResolvedEnumItem{}, false
 	}
-	out := ResolvedEnumItem{Enum: id, Name: member, Base: base, Text: enumMemberText(d, member)}
+	out := ResolvedEnumItem{Enum: id, Name: member, Base: base, Value: enumMemberValue(d, member)}
 	if enumElementDecorator(d) != nil && id.Origin == OriginBuiltin {
 		out.ElementBacked = true
 		out.ElementLibrary = id.Module

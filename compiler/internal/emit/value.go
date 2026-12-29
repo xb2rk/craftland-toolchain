@@ -1,7 +1,7 @@
 package emit
 
 import (
-	"strings"
+	"strconv"
 
 	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
@@ -311,6 +311,10 @@ func (b *builder) emitVectorValue(fc *fnCtx, e *ir.Expr) *wire.Msg {
 	return funcVal(m)
 }
 
+// literalNumber reads a literal element's typed numeric value
+// for the all-literal vector fast path. Representability is
+// the frontend's verdict (I64OK/F64OK), exactly where the old
+// re-parse reported failure.
 func literalNumber(e *ir.Expr) (float64, bool) {
 	if e == nil || e.Kind != ir.ExprLiteral {
 		return 0, false
@@ -319,16 +323,15 @@ func literalNumber(e *ir.Expr) (float64, bool) {
 	if !ok {
 		return 0, false
 	}
-	text := lit.Text
-	if lit.Neg && !strings.HasPrefix(text, "-") {
-		text = "-" + text
-	}
-	switch lit.Kind {
-	case ir.LitInt:
-		n, ok := parseIntLiteral(text)
-		return float64(n), ok
-	case ir.LitFloat, ir.LitImag:
-		return parseFloatLiteral(text)
+	switch lit.Value.Kind {
+	case dialect.LitInt:
+		if lit.Value.I64OK {
+			return float64(lit.Value.I64), true
+		}
+	case dialect.LitFloat, dialect.LitImag:
+		if lit.Value.F64OK {
+			return lit.Value.F64, true
+		}
 	}
 	return 0, false
 }
@@ -346,11 +349,11 @@ func (b *builder) emitCastValue(fc *fnCtx, e *ir.Expr) *wire.Msg {
 	if v.Kind == ir.ExprLiteral {
 		if lit, ok := v.Payload.(*ir.LiteralPayload); ok {
 			tc := carrierOf(target)
-			switch lit.Kind {
-			case ir.LitNil:
+			switch lit.Value.Kind {
+			case dialect.LitNil:
 				return b.zeroValue(target)
-			case ir.LitInt:
-				n, _ := parseIntLiteral(litText(lit))
+			case dialect.LitInt:
+				n := lit.Value.I64
 				switch {
 				case tc == dialect.BuiltinInt64:
 					return wire.VarValueInt64(uint64(n))
@@ -359,12 +362,12 @@ func (b *builder) emitCastValue(fc *fnCtx, e *ir.Expr) *wire.Msg {
 				case tc == dialect.BuiltinFloat || tc == dialect.BuiltinBigFloat:
 					return b.zeroValue(target)
 				}
-			case ir.LitFloat, ir.LitImag:
+			case dialect.LitFloat, dialect.LitImag:
 				if tc == dialect.BuiltinInt || tc == dialect.BuiltinFloat {
 					return b.zeroValue(target)
 				}
 			default:
-				if litCarrierOf(lit.Kind) == tc {
+				if litCarrierOf(lit.Value.Kind) == tc {
 					return b.encodeLiteral(lit, target, v.Span)
 				}
 				if _, ok := dialect.CarrierOf(tc); ok {
@@ -376,67 +379,74 @@ func (b *builder) emitCastValue(fc *fnCtx, e *ir.Expr) *wire.Msg {
 	return b.emitValueExpr(fc, v)
 }
 
-func litText(lit *ir.LiteralPayload) string {
-	text := lit.Text
-	if lit.Neg && !strings.HasPrefix(text, "-") {
-		return "-" + text
-	}
-	return text
-}
-
-func litCarrierOf(k ir.LiteralKind) dialect.BuiltinType {
+func litCarrierOf(k dialect.LiteralKind) dialect.BuiltinType {
 	switch k {
-	case ir.LitInt, ir.LitRune:
+	case dialect.LitInt, dialect.LitRune:
 		return dialect.BuiltinInt
-	case ir.LitFloat, ir.LitImag:
+	case dialect.LitFloat, dialect.LitImag:
 		return dialect.BuiltinFloat
-	case ir.LitString:
+	case dialect.LitString:
 		return dialect.BuiltinString
-	case ir.LitBool:
+	case dialect.LitBool:
 		return dialect.BuiltinBool
-	case ir.LitColor:
+	case dialect.LitColor:
 		return dialect.BuiltinColor
 	}
 	return dialect.BuiltinUnknown
 }
 
 // emitEnumRefValue encodes a resolved enum item from its
-// recorded literal text (checker-owned).
+// recorded typed value (checker-owned, Phase 8R Increment 4).
 func (b *builder) emitEnumRefValue(e *ir.Expr, pl *sema.EnumValueRefPayload) *wire.Msg {
-	text := pl.Text
-	if text == "" {
+	v := pl.Value
+	if v.Kind == 0 {
 		b.unsupported(e.Span, "enum item %s.%s has no recorded value", pl.Enum.Name, pl.Member)
 		return wire.NewMsg(wire.MsgVarValue)
 	}
 	// Entity-backed string enums (stock editor scene-node keys,
-	// [element entity]): the quoted snapshot ID is an entity
+	// [element entity]): the snapshot ID string is an entity
 	// reference operand, not a plain string (V1
 	// EnumWireValue isEntity arm).
-	if isEntityEnumBase(b, pl.Base) && strings.HasPrefix(text, "\"") {
+	if isEntityEnumBase(b, pl.Base) && v.Kind == dialect.LitString {
 		m := wire.NewMsg(wire.MsgVarValue)
-		m.Set(wire.VarValue_EntityRefValue, wire.StringValue(unquoteString(text)))
+		m.Set(wire.VarValue_EntityRefValue, wire.StringValue(v.Str))
 		return m
 	}
 	carrier := enumBaseCarrier(b, pl)
 	if carrier == dialect.BuiltinString {
-		return wire.VarValueString(unquoteString(text))
-	}
-	if strings.HasPrefix(text, "#") {
-		if v, ok := parseColorLiteral(text); ok {
-			return wire.VarValueInt(v)
+		switch v.Kind {
+		case dialect.LitString:
+			return wire.VarValueString(v.Str)
+		case dialect.LitRune:
+			return wire.VarValueString(string(v.Rune))
+		case dialect.LitInt:
+			if v.I64OK {
+				return wire.VarValueString(strconv.FormatInt(v.I64, 10))
+			}
 		}
-		b.unsupported(e.Span, "enum color value %q undecodable", text)
+		b.unsupported(e.Span, "enum value undecodable (kind %d)", v.Kind)
 		return wire.NewMsg(wire.MsgVarValue)
 	}
-	n, ok := parseIntLiteral(strings.TrimSpace(text))
-	if !ok {
-		b.unsupported(e.Span, "enum value %q undecodable", text)
+	switch v.Kind {
+	case dialect.LitColor:
+		if v.ColorOK {
+			return wire.VarValueInt(v.Color)
+		}
+		b.unsupported(e.Span, "enum color value undecodable")
+		return wire.NewMsg(wire.MsgVarValue)
+	case dialect.LitInt:
+		if !v.I64OK {
+			b.unsupported(e.Span, "enum value undecodable (kind %d)", v.Kind)
+			return wire.NewMsg(wire.MsgVarValue)
+		}
+		if row, ok := dialect.CarrierOf(carrier); ok && row.BoxedInt64 {
+			return wire.VarValueInt64(uint64(v.I64))
+		}
+		return wire.VarValueInt(v.I64)
+	default:
+		b.unsupported(e.Span, "enum value undecodable (kind %d)", v.Kind)
 		return wire.NewMsg(wire.MsgVarValue)
 	}
-	if row, ok := dialect.CarrierOf(carrier); ok && row.BoxedInt64 {
-		return wire.VarValueInt64(uint64(n))
-	}
-	return wire.VarValueInt(n)
 }
 
 // isEntityEnumBase reports whether an enum storage base is

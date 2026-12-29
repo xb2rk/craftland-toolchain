@@ -137,7 +137,7 @@ func TestCastMatrix(t *testing.T) {
 func runtimeForm() sema.ValueForm { return sema.ValueForm{Kind: sema.FormRuntime} }
 func nilForm() sema.ValueForm     { return sema.ValueForm{Kind: sema.FormNil} }
 func litForm(text string) sema.ValueForm {
-	return sema.ValueForm{Kind: sema.FormLiteral, LiteralText: text}
+	return sema.ValueForm{Kind: sema.FormLiteral, Literal: ast.ParseLiteralValue(dialect.LitInt, text, false)}
 }
 
 func TestCastValueConstructors(t *testing.T) {
@@ -145,7 +145,7 @@ func TestCastValueConstructors(t *testing.T) {
 	if cv := sema.RuntimeValue(h); cv.Type != h || cv.Form.Kind != sema.FormRuntime {
 		t.Errorf("RuntimeValue = %+v", cv)
 	}
-	if cv := sema.LiteralValue(h, "42"); cv.Form.Kind != sema.FormLiteral || cv.Form.LiteralText != "42" {
+	if cv := sema.LiteralValue(h, ast.ParseLiteralValue(dialect.LitInt, "42", false)); cv.Form.Kind != sema.FormLiteral || cv.Form.Literal.I64 != 42 || !cv.Form.Literal.I64OK {
 		t.Errorf("LiteralValue = %+v", cv.Form)
 	}
 	if cv := sema.NilCastValue(); cv.Form.Kind != sema.FormNil || cv.Type.Valid() {

@@ -1,7 +1,6 @@
 package sema
 
 import (
-	"strconv"
 	"strings"
 
 	"craftland/compiler/internal/dialect"
@@ -31,8 +30,11 @@ type joinedEditorGraph struct {
 }
 
 type joinedEditorEnumItem struct {
-	text string
-	base TypeHandle
+	// value is built typed at join time from the snapshot's
+	// already-typed EditorEnumValue (Phase 8R Increment 4);
+	// emit never re-parses a rendered spelling.
+	value dialect.LiteralValue
+	base  TypeHandle
 }
 
 // joinEditorTables pairs every snapshot editor graph/enum
@@ -104,11 +106,11 @@ func (r *Registry) joinEditorTables(ed *toolchain.EditorSnapshot) {
 		}
 		joined := make(map[string]joinedEditorEnumItem, len(members))
 		for memberName, v := range members {
-			text := strconv.FormatInt(v.Integer, 10)
+			value := dialect.LiteralValue{Kind: dialect.LitInt, I64: v.Integer, I64OK: true}
 			if v.IsString {
-				text = strconv.Quote(v.Str)
+				value = dialect.LiteralValue{Kind: dialect.LitString, Str: v.Str}
 			}
-			joined[memberName] = joinedEditorEnumItem{text: text, base: base}
+			joined[memberName] = joinedEditorEnumItem{value: value, base: base}
 		}
 		r.editorEnums[id] = joined
 	}
@@ -169,6 +171,6 @@ func (r *Registry) ResolveEditorEnumItem(from Module, typeName, member string, s
 	}
 	return ResolvedEnumItem{
 		Enum: res.Symbol.ID, Name: member,
-		Base: item.base, Text: item.text,
+		Base: item.base, Value: item.value,
 	}, true
 }

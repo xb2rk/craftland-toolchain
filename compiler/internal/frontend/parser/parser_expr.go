@@ -2,15 +2,48 @@ package parser
 
 import (
 	"craftland/compiler/internal/contract"
+	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/frontend/ast"
 	"craftland/compiler/internal/frontend/lexer"
 )
 
 // --- literals & composites (GRAMMAR §10) ---
 
+// dialectKindOf maps the AST spelling kind to the value kind
+// dialect.LiteralValue carries. The two enums mirror each other
+// by construction; this map is the only conversion site.
+func dialectKindOf(k ast.LiteralKind) dialect.LiteralKind {
+	switch k {
+	case ast.LitInt:
+		return dialect.LitInt
+	case ast.LitFloat:
+		return dialect.LitFloat
+	case ast.LitImag:
+		return dialect.LitImag
+	case ast.LitString:
+		return dialect.LitString
+	case ast.LitRune:
+		return dialect.LitRune
+	case ast.LitBool:
+		return dialect.LitBool
+	case ast.LitNil:
+		return dialect.LitNil
+	case ast.LitColor:
+		return dialect.LitColor
+	}
+	return dialect.LitInt
+}
+
 // litTok builds a LiteralExpr from a consumed token (GRAMMAR §10.2).
+// The typed value is parsed here, exactly once (Phase 8R
+// Increment 4); every later stage consumes Value.
 func litTok(kind ast.LiteralKind, tok lexer.Token) *ast.LiteralExpr {
-	return &ast.LiteralExpr{Kind: kind, Text: tok.Text, Span_: tok.Span}
+	return &ast.LiteralExpr{
+		Kind:  kind,
+		Text:  tok.Text,
+		Value: ast.ParseLiteralValue(dialectKindOf(kind), tok.Text, false),
+		Span_: tok.Span,
+	}
 }
 
 func (p *parser) basicLit() ast.Expr {
@@ -35,10 +68,16 @@ func (p *parser) basicLit() ast.Expr {
 			kind = ast.LitImag
 		default:
 			p.errorf("expected numeric literal after '-'")
-			return &ast.LiteralExpr{Kind: ast.LitInt, Neg: true, Span_: tok.Span}
+			return &ast.LiteralExpr{Kind: ast.LitInt, Neg: true, Value: ast.ParseLiteralValue(dialect.LitInt, "", true), Span_: tok.Span}
 		}
 		p.advance()
-		return &ast.LiteralExpr{Kind: kind, Text: n.Text, Neg: true, Span_: spanBetween(tok.Span, n.Span)}
+		return &ast.LiteralExpr{
+			Kind:  kind,
+			Text:  n.Text,
+			Neg:   true,
+			Value: ast.ParseLiteralValue(dialectKindOf(kind), n.Text, true),
+			Span_: spanBetween(tok.Span, n.Span),
+		}
 	case lexer.IntLit:
 		p.advance()
 		return litTok(ast.LitInt, tok)
@@ -61,7 +100,7 @@ func (p *parser) basicLit() ast.Expr {
 		return p.vectorV()
 	default:
 		p.errorf("expected literal")
-		return &ast.LiteralExpr{Kind: ast.LitInt, Span_: tok.Span}
+		return &ast.LiteralExpr{Kind: ast.LitInt, Value: ast.ParseLiteralValue(dialect.LitInt, "", false), Span_: tok.Span}
 	}
 }
 
@@ -300,7 +339,7 @@ func (p *parser) operand() ast.Expr {
 		return &ast.IdentExpr{Name: name, Span_: tok.Span}
 	default:
 		p.errorf("expected expression")
-		return &ast.LiteralExpr{Kind: ast.LitNil, Text: "nil", Span_: tok.Span}
+		return litTok(ast.LitNil, tok)
 	}
 }
 
@@ -324,7 +363,7 @@ const (
 
 func (p *parser) parseExpression(minPrec int) ast.Expr {
 	if !p.enterDepth() {
-		return &ast.LiteralExpr{Kind: ast.LitNil, Text: "nil", Span_: p.cur().Span}
+		return litTok(ast.LitNil, p.cur())
 	}
 	defer p.exitDepth()
 	return p.parseExpressionInner(minPrec)
@@ -556,7 +595,7 @@ func (p *parser) parsePrimary() ast.Expr {
 			if len(args) > 0 {
 				return args[0]
 			}
-			return &ast.LiteralExpr{Kind: ast.LitNil, Text: "nil", Span_: p.cur().Span}
+			return litTok(ast.LitNil, p.cur())
 		}
 		lp := p.advance()
 		var inner ast.Expr

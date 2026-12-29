@@ -2,8 +2,8 @@
   "schema": "craftland-seeds-v1",
   "generatedBy": "lab/stock-oracle/gen_seeds.py",
   "counts": {
-    "total": 89,
-    "run": 89
+    "total": 112,
+    "run": 112
   },
   "seeds": [
     {
@@ -1131,6 +1131,283 @@
         "Types.fcc"
       ],
       "fixtureSha256": "9bc1f970d1de88c73c1860a0d4c21e084bd5651fcd6c8ca17abbd47858c34dd3",
+      "run": true
+    },
+    {
+      "case": "I4P10_color_forms",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §2.11 (color literal expansion)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I4P10_color_forms",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "dcbcbaf9e46d5da147215717e6331140cbba1eff26f76655c650574a5c633ae8",
+      "run": true
+    },
+    {
+      "case": "I4P11_color_badlen",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §2.11 (color literal bad length)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I4P11_color_badlen",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "69a4c4b6c9be36cd8944e4d4a24078f41c0ef9f8baf9b76777cdb7a6eebd7f40",
+      "run": true
+    },
+    {
+      "case": "I4P12_rune_string",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §2.12 (rune/string literals)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I4P12_rune_string",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "ed15c960a8ee75462347800a1380febef70d878e642dc9215bf6a8d7c3718ef1",
+      "run": true
+    },
+    {
+      "case": "I4P13_imag",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §2.10 (imaginary literal)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I4P13_imag",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "ad4ede841bf3a000f499ff187496ff9c16a51cca46cd1e30842d071c99f4c4de",
+      "run": true
+    },
+    {
+      "case": "I4P14_enum_seq",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §4.4 (enum member sequential values)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I4P14_enum_seq",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "2a39ae6220c4ccc99d869d28c6d8ce7a28102a899149839b0fd5897478d2bd1c",
+      "run": true
+    },
+    {
+      "case": "I4P15_leadzero_only",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §2.8 (leading-zero octal value)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I4P15_leadzero_only",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "dae52e830188bcd8eb87a12663c1e4b270e5566bdba8f3e8b037ce431c4895a6",
+      "run": true
+    },
+    {
+      "case": "I4P16_rune_string2",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §2.12 (rune literal into int)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I4P16_rune_string2",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "3e23eb02115f472638e3d1c9b6ec2f0dd2eda907e8d32c3c59ce920afb3fc7a9",
+      "run": true
+    },
+    {
+      "case": "I4P17_enum_in_graph",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §4.4 (enum declaration placement)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I4P17_enum_in_graph",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "3ef26d61935c3695f21d5a5e22c1982cc347c53cc764d0028519045b2f066a5f",
+      "run": true
+    },
+    {
+      "case": "I4P18_bigfloat_intforms",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §2.8/§10.2 (leading-zero int into BigFloat)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I4P18_bigfloat_intforms",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "1b7f8dca8254662079640ce7ec40b5633ce0e72178d673819ce5c820353f997c",
+      "run": true
+    },
+    {
+      "case": "I4P19_string_forms",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §2.12 (string escapes, raw form)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I4P19_string_forms",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "4ea8550c1027735ceee141f0f9968ed86646d03e2b7891aff58ae3314c245747",
+      "run": true
+    },
+    {
+      "case": "I4P1_leadzero",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §2.8 (leading-zero integer form)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I4P1_leadzero",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "c9a4d2e9575f8bb773486627dc095f8e1ddd50e82bba907cf48098b4e1376904",
+      "run": true
+    },
+    {
+      "case": "I4P20_enum_fcc",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §4.4 (enum in library file)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I4P20_enum_fcc",
+      "files": [
+        "Graph.fcc",
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "28b3a55cb120b100be55696bc8d4410579e422c477fa8da2d8258068d0dffe62",
+      "run": true
+    },
+    {
+      "case": "I4P21_bigfloat_intforms2",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §2.8/§10.2 (hex int into BigFloat)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I4P21_bigfloat_intforms2",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "0187719c0a28d9ba59eaf8aef33754a6f20fa7f48573950d560d84e33faa19f2",
+      "run": true
+    },
+    {
+      "case": "I4P22_bigfloat_misc",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §2.9/§10.2 (BigFloat decimal spellings)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I4P22_bigfloat_misc",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "fd0f98b9c5973e75830dfec266b682e5314d1db3869f4fc9c6dfdfafc5b172de",
+      "run": true
+    },
+    {
+      "case": "I4P23_enum_element",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §4.4 (enum decorator form)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I4P23_enum_element",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "b81907fbe2bc2c30325fec2d6093ed5c69c1b85422d0a0a9f6e3cb74b3b76767",
+      "run": true
+    },
+    {
+      "case": "I4P2_int_forms",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §2.8 (integer literal forms)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I4P2_int_forms",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "f53e743732f5ef7d4eca530db0b900afb3b2115915b6c4245aedebf9685a40c5",
+      "run": true
+    },
+    {
+      "case": "I4P3_underscore_edge",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §2.8 (underscore placement)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I4P3_underscore_edge",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "17f0d573926c5b1cbd879dc12eab88b0a089b1fe811fe891b8ce48af3347a766",
+      "run": true
+    },
+    {
+      "case": "I4P4_for_bounds_hex",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §7.8 (for-index bounds, hex)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I4P4_for_bounds_hex",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "0e92517d427f3afe0e04314d4e6f7c5fe2ab813c4fcbde5d123d1a5c0f873eab",
+      "run": true
+    },
+    {
+      "case": "I4P5_for_bounds_underscore",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §7.8 (for-index bounds, underscore)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I4P5_for_bounds_underscore",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "5b2b22b2957763763762da909fe398a26b7445ba69d638f6b04b33e3c945cbd4",
+      "run": true
+    },
+    {
+      "case": "I4P6_overflow_int",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §2.8/§10.2 (int64-range int literal into int)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I4P6_overflow_int",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "51f7ddb8a164b636f593563f6fae99eacd1f18f3b2741c8fd5ef665371c41dbd",
+      "run": true
+    },
+    {
+      "case": "I4P7_overflow_int64",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §2.8/§10.2 (overflowing literal into int64)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I4P7_overflow_int64",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "f232e5c07df53de724b08a5ca6d8e6608cd55e59d487e97b8015b03b04bfa538",
+      "run": true
+    },
+    {
+      "case": "I4P8_float_forms",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §2.9 (float literal forms)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I4P8_float_forms",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "24d77d2735e9b1bf6d2ed2e9f1c14a452e428fa8375ed34c3fc4a4ae930439e8",
+      "run": true
+    },
+    {
+      "case": "I4P9_bigfloat_hexfloat",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §2.9/§10.2 (hex float into BigFloat)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/I4P9_bigfloat_hexfloat",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "4e1ee8969283d780f0588df61a2078b498c21a9429a0a7325066a0918d0507f3",
       "run": true
     }
   ]

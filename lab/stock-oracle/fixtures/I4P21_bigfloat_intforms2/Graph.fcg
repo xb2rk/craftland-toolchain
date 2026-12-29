@@ -1,0 +1,10 @@
+import "StdLibrary.fcc" as StdLibrary
+static graph P {
+  func Run() BigFloat {
+    var b BigFloat = 0x10
+    var c BigFloat = 0b101
+    var d BigFloat = 1_000
+    var e BigFloat = 0
+    return b + c + d + e
+  }
+}

@@ -58,7 +58,10 @@ func (b *builder) emitStmt(fc *fnCtx, s *ir.Stmt) []*wire.Msg {
 		}
 		oneLit := &ir.Expr{
 			Kind: ir.ExprLiteral, Span: s.Span, Type: scalarType(dialect.BuiltinInt), HasType: true,
-			Payload: &ir.LiteralPayload{Kind: ir.LitInt, Text: "1"},
+			Payload: &ir.LiteralPayload{
+				Text:  "1",
+				Value: dialect.LiteralValue{Kind: dialect.LitInt, I64: 1, I64OK: true},
+			},
 		}
 		return b.emitAssignOp(fc, s.Span, p.Target, op, oneLit)
 	case ir.StmtFuncPointAssign:

@@ -244,7 +244,7 @@ func TestLowerValidFixtureSlots(t *testing.T) {
 	if step == nil {
 		t.Fatal("index-for step not synthesized")
 	}
-	if lp, ok := step.Payload.(*ir.LiteralPayload); !ok || lp.Kind != ir.LitInt || lp.Text != "1" || lp.Neg {
+	if lp, ok := step.Payload.(*ir.LiteralPayload); !ok || lp.Value.Kind != dialect.LitInt || lp.Text != "1" || lp.Value.I64 != 1 || !lp.Value.I64OK {
 		t.Errorf("synthesized step = %+v, want LitInt 1", step.Payload)
 	}
 }

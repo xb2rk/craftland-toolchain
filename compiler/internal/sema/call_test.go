@@ -371,7 +371,7 @@ func TestCandidateFromDecl(t *testing.T) {
 			&ast.FuncHeaderDecl{Name: "Clamp", Sig: ast.Signature{
 				Params: []ast.ParamWithOut{
 					{Name: "v", Type: namedType("int")},
-					{Name: "lo", Type: namedType("int"), Default: &ast.LiteralExpr{Kind: ast.LitInt, Text: "0"}},
+					{Name: "lo", Type: namedType("int"), Default: &ast.LiteralExpr{Kind: ast.LitInt, Text: "0", Value: ast.ParseLiteralValue(dialect.LitInt, "0", false)}},
 					{Name: "hi", Type: namedType("int"), Default: &ast.IdentExpr{Name: "Max"}},
 				},
 				Result: ptr(namedType("int")),

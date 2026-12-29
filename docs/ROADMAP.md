@@ -310,6 +310,28 @@ archguard chống drift; tránh lỗi V1 (god-object, switch chuỗi, key bare-n
    `control.go`, `elementenums.go` ParseInt, `emit/literal.go` parseInt/Float/unquote/rune/color,
    `emit/value.go literalNumber`); `wire.VarValueBigFloat` chỉ còn encode từ decimal parts đã parse.
    Truth tables: probe I0P6/I0P7 + numeric probes mới cho int/float/color edge (hex, underscore, leading-zero).
+   **DONE (2026-12-29)**: typed value nằm ở `dialect.LiteralValue` + `dialect.Decimal`
+   (ir cấm import ast nên type dùng chung phải ở vocabulary leaf), parse duy nhất tại
+   `frontend/ast.ParseLiteralValue` do parser gọi (`Value` `json:"-"` — AST goldens V3
+   đóng băng giữ nguyên, giá trị typed pin bằng truth-table test mới trong `frontend/ast`).
+   `ir.LiteralKind` bị xóa; `ir.LiteralPayload{Text, Value}`, `sema.ValueForm.Literal`,
+   `ResolvedEnumItem`/`EnumValueRefPayload` mang typed value; editor join build typed từ
+   `EditorEnumValue` tại join (decode JSON toolchain vẫn Inc7); `wire.VarValueBigFloat(Decimal)`
+   chỉ encode + làm tròn 18 số. Xóa toàn bộ re-parser đã liệt kê + nhánh encode-from-text
+   chết của `zeroValue`. Probe tươi `I4P1`–`I4P23` (chi tiết + delta trong
+   `docs/PHASE8-CENSUS.md` mục Inc4): ngữ nghĩa int là base-0 gồm legacy-octal
+   (`0123`=83); ba delta probe-backed so với candidate cũ — for-bound hex/underscore
+   nay accept đúng stock, BigFloat với int leading-zero/prefixed nay reject đúng stock
+   (trước mã hoá sai giá trị 123), raw string giải escape đúng stock (không project nào
+   trong 6 project dùng raw-chứa-backslash). Divergence ghi nhận không sửa: rune→int
+   candidate permissive hơn stock, underscore đặt sai quy cách candidate còn chấp nhận.
+   Ratchet mới: `dialect.LiteralValue`=12, `dialect.Decimal`=3, `ast.LiteralExpr` 4→5,
+   `ir.LiteralPayload` 3→2; DAG nới `ast→dialect`, `wire→dialect`, `parser→dialect`.
+   Cổng thật: `go test ./compiler/... -count=1` 18 package ok (thêm `frontend/ast`),
+   vet/gofmt sạch, census đủ 6 project 0 diag deterministic (pvz 330/331, fishit 536/537,
+   digapet 256/257, lethalrun 115/116, plantsvspet 118/119, stealapet 319/320),
+   field-diff fish-it assemblies=23 graphs=500 manifest=462 — trùng khít baseline
+   Inc3-perf, bench `EmitPipeline` 0.550 ms/op (đo lại đầu phiên 0.573, −4.0%).
 5. **Carrier behavior một chỗ**: dialect giữ facts; hành vi (zero/literal match+encode/enum decode) khai báo thành
    bảng keyed theo carrier trong đúng package chủ, dispatcher chỉ tra bảng; archguard cấm switch trực tiếp trên
    carrier ngoài các bảng đó. (Bài học D-050 của V1, giữ ranh giới package thay vì closures trong dialect.)

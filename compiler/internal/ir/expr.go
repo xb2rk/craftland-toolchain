@@ -6,20 +6,6 @@ import (
 	"craftland/compiler/internal/sema"
 )
 
-// LiteralKind classifies atomic literals (mirrors AST, GRAMMAR §10.2).
-type LiteralKind uint8
-
-const (
-	LitInt LiteralKind = iota + 1
-	LitFloat
-	LitImag
-	LitString
-	LitRune
-	LitBool
-	LitNil
-	LitColor
-)
-
 // UnaryOp classifies prefix operators (mirrors AST).
 type UnaryOp uint8
 
@@ -101,12 +87,14 @@ type Expr struct {
 // here (duplicating them would fork the fact).
 type ExprPayload interface{ isExprPayload() }
 
-// LiteralPayload is an atomic literal (text kept; carrier encode
-// is emit's job via the dialect row).
+// LiteralPayload is an atomic literal: the source spelling
+// (kept for diagnostics) plus the frontend-parsed typed value
+// (Phase 8R Increment 4). The value's Kind is the single
+// classification emit switches on; carrier-driven boxing and
+// encoding remain emit's job via the dialect row.
 type LiteralPayload struct {
-	Kind LiteralKind
-	Text string
-	Neg  bool
+	Text  string
+	Value dialect.LiteralValue
 }
 
 func (*LiteralPayload) isExprPayload() {}

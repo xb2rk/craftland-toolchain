@@ -6,8 +6,11 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
+	"craftland/compiler/internal/dialect"
+	"craftland/compiler/internal/frontend/ast"
 	"craftland/compiler/internal/wire"
 )
 
@@ -144,10 +147,23 @@ func TestVarValueConstructors(t *testing.T) {
 	if got := wire.VarValueVector2(0, 0).GetBytes(wire.VarValue_Vector2Value); len(got) != 0 {
 		t.Fatalf("VarValueVector2(0,0) payload = %x, want empty", got)
 	}
-	bf, ok := wire.VarValueBigFloat("1.50e3")
-	if !ok {
-		t.Fatal("VarValueBigFloat(1.50e3) rejected")
+	// Phase 8R Increment 4: the encoder consumes frontend-
+	// parsed decimal parts; spelling rejection moved to the
+	// frontend parse (pinned in frontend/ast literal tests).
+	bigFloatOf := func(text string) *wire.Msg {
+		neg := strings.HasPrefix(text, "-")
+		s := strings.TrimPrefix(text, "-")
+		kind := dialect.LitInt
+		if strings.ContainsAny(s, ".eE") {
+			kind = dialect.LitFloat
+		}
+		lv := ast.ParseLiteralValue(kind, s, neg)
+		if !lv.DecOK {
+			t.Fatalf("test spelling %q has no decimal parts", text)
+		}
+		return wire.VarValueBigFloat(lv.Dec)
 	}
+	bf := bigFloatOf("1.50e3")
 	sub := bf.GetMessage(wire.VarValue_BigFloatValue)
 	if sub == nil {
 		t.Fatal("VarValueBigFloat missing sub-message")
@@ -158,10 +174,7 @@ func TestVarValueConstructors(t *testing.T) {
 	if v, _ := sub.GetVar(wire.BigFloatValue_Exponent); v != 2 {
 		t.Fatalf("exponent = %d, want 2", v)
 	}
-	bfNeg, ok := wire.VarValueBigFloat("-0.5e-2")
-	if !ok {
-		t.Fatal("VarValueBigFloat(-0.5e-2) rejected")
-	}
+	bfNeg := bigFloatOf("-0.5e-2")
 	subNeg := bfNeg.GetMessage(wire.VarValue_BigFloatValue)
 	if v, _ := subNeg.GetVar(wire.BigFloatValue_Mantissa); v != ^uint64(4) {
 		t.Fatalf("neg mantissa = %d, want -5 as uint64", v)
@@ -169,12 +182,9 @@ func TestVarValueConstructors(t *testing.T) {
 	if v, _ := subNeg.GetVar(wire.BigFloatValue_Exponent); v != ^uint64(2) {
 		t.Fatalf("neg exponent = %d, want -3 as uint64", v)
 	}
-	bfZero, ok := wire.VarValueBigFloat("0")
-	if !ok || bfZero.GetMessage(wire.VarValue_BigFloatValue) == nil {
+	bfZero := bigFloatOf("0")
+	if bfZero.GetMessage(wire.VarValue_BigFloatValue) == nil {
 		t.Fatal("VarValueBigFloat(0) must produce an empty BigFloatValue sub-message")
-	}
-	if _, ok := wire.VarValueBigFloat("not-a-number"); ok {
-		t.Fatal("VarValueBigFloat(not-a-number) must be rejected")
 	}
 	// Stock rounding probes P6/P7 (Increment 0): every literal
 	// rounds to 18 significant decimal digits.
@@ -194,11 +204,7 @@ func TestVarValueConstructors(t *testing.T) {
 		{"987654321.123456789", 987654321123456789, -9},
 	}
 	for _, tc := range bfCases {
-		v, ok := wire.VarValueBigFloat(tc.text)
-		if !ok {
-			t.Errorf("VarValueBigFloat(%q) rejected", tc.text)
-			continue
-		}
+		v := bigFloatOf(tc.text)
 		sub := v.GetMessage(wire.VarValue_BigFloatValue)
 		mant, _ := sub.GetVar(wire.BigFloatValue_Mantissa)
 		exp, _ := sub.GetVar(wire.BigFloatValue_Exponent)

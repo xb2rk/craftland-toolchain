@@ -190,7 +190,7 @@ func TestDeriveFactsElementsMerge(t *testing.T) {
 // statement/expression payload kind (mechanical traversal: no
 // panics, nil-safe) plus header payloads.
 func TestDeriveFactsWalksAllShapes(t *testing.T) {
-	lit := &ir.Expr{Kind: ir.ExprLiteral, Payload: &ir.LiteralPayload{Kind: ir.LitInt, Text: "1"}}
+	lit := &ir.Expr{Kind: ir.ExprLiteral, Payload: &ir.LiteralPayload{Text: "1", Value: dialect.LiteralValue{Kind: dialect.LitInt, I64: 1, I64OK: true}}}
 	ident := &ir.Expr{Kind: ir.ExprIdent, Payload: &ir.IdentPayload{Name: "x"}}
 	intT := ir.TypeRef{Class: ir.TypeScalar}
 	block := &ir.Block{Stmts: []*ir.Stmt{{Kind: ir.StmtReturn, Payload: &ir.ReturnPayload{Value: lit}}}}
@@ -270,7 +270,7 @@ func TestDeriveFactsMissingIDsFailClosed(t *testing.T) {
 	if _, bag := assembly.DeriveFacts([]*ir.File{f2}, nil, nil, nil, nil); !bag.HasErrors() {
 		t.Errorf("event without allocated ID must diag")
 	}
-	en := &ir.Expr{Kind: ir.ExprMember, Ref: sema.NewEnumValueRef(sema.SymbolID{Origin: sema.OriginProject, Module: "h.fcc", Kind: sema.KindEnum, Name: "Mood"}, "Calm", sema.TypeHandle{}, ""), Payload: &ir.MemberPayload{Name: "Calm"}}
+	en := &ir.Expr{Kind: ir.ExprMember, Ref: sema.NewEnumValueRef(sema.SymbolID{Origin: sema.OriginProject, Module: "h.fcc", Kind: sema.KindEnum, Name: "Mood"}, "Calm", sema.TypeHandle{}, dialect.LiteralValue{}), Payload: &ir.MemberPayload{Name: "Calm"}}
 	f3 := &ir.File{Path: "Assets/M.fcg", Kind: ir.GraphFileKind, Graph: &ir.Graph{Name: "M", Funcs: []ir.Func{{Name: "F", Body: &ir.Block{Stmts: []*ir.Stmt{{Kind: ir.StmtExpr, Payload: &ir.ExprStmtPayload{Expr: en}}}}}}}}
 	if _, bag := assembly.DeriveFacts([]*ir.File{f3}, nil, nil, nil, nil); !bag.HasErrors() {
 		t.Errorf("enum without allocated ID must diag")

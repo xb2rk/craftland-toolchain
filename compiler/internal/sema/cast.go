@@ -1,8 +1,6 @@
 package sema
 
 import (
-	"strconv"
-
 	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/frontend/ast"
@@ -59,7 +57,8 @@ func (k ValueFormKind) String() string {
 
 // ValueForm is the operand-shape facts cast rules need beyond
 // the operand's type. Only the fields for Kind are meaningful
-// (LiteralText for FormLiteral; Enum* for FormEnumValue;
+// (Literal for FormLiteral — the frontend-parsed typed value,
+// Phase 8R Increment 4; Enum* for FormEnumValue;
 // CtorTarget/HasCtor for a FormRuntime operand that is a fresh
 // stock-library collection-constructor call (List.fcc/Map.fcc
 // New, any alias spelling; V1 value.Call.Target) —
@@ -67,7 +66,7 @@ func (k ValueFormKind) String() string {
 // constructed by sema itself, never a stored node payload.
 type ValueForm struct {
 	Kind         ValueFormKind
-	LiteralText  string
+	Literal      dialect.LiteralValue
 	EnumBase     dialect.BuiltinType
 	HasEnumBase  bool
 	EnumIsString bool
@@ -86,9 +85,10 @@ func RuntimeValue(h TypeHandle) CastValue {
 	return CastValue{Type: h, Form: ValueForm{Kind: FormRuntime}}
 }
 
-// LiteralValue classifies a literal operand with its source text.
-func LiteralValue(h TypeHandle, text string) CastValue {
-	return CastValue{Type: h, Form: ValueForm{Kind: FormLiteral, LiteralText: text}}
+// LiteralValue classifies a literal operand with its typed
+// value (parsed once by the frontend, Phase 8R Increment 4).
+func LiteralValue(h TypeHandle, v dialect.LiteralValue) CastValue {
+	return CastValue{Type: h, Form: ValueForm{Kind: FormLiteral, Literal: v}}
 }
 
 // NilCastValue is the nil operand (no type).
@@ -397,8 +397,10 @@ func ruleCastLiteral(r *Registry, target TypeHandle, value CastValue) (CastResul
 	vc, vok := scalarCarrierOf(value.Type)
 	tc, tok := scalarCarrierOf(target)
 	if vok && tok {
-		// int constant -> int64 keeps its text when it parses.
-		if vc == dialect.BuiltinInt && tc == dialect.BuiltinInt64 && parseIntegerLiteral(value.Form.LiteralText) {
+		// int constant -> int64 keeps its text when it parses:
+		// the frontend value is representable in int64 (base-0
+		// parse, stock probe I4P15 semantics).
+		if vc == dialect.BuiltinInt && tc == dialect.BuiltinInt64 && value.Form.Literal.I64OK {
 			return accept(CastResult{})
 		}
 		// Cross-scalar constant casts read the target zero slot.
@@ -413,14 +415,4 @@ func ruleCastLiteral(r *Registry, target TypeHandle, value CastValue) (CastResul
 		return accept(CastResult{LiteralZero: carrier, HasLiteralZero: true})
 	}
 	return CastResult{}, false
-}
-
-// parseIntegerLiteral mirrors V1 syntax.ParseIntegerLiteral:
-// base-0 parse, falling back to base-10 (leading-zero decimals).
-func parseIntegerLiteral(text string) bool {
-	if _, err := strconv.ParseInt(text, 0, 64); err == nil {
-		return true
-	}
-	_, err := strconv.ParseInt(text, 10, 64)
-	return err == nil
 }

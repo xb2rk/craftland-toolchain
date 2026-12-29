@@ -1,6 +1,7 @@
 package emit_test
 
 import (
+	"strings"
 	"testing"
 
 	"craftland/compiler/internal/alloc"
@@ -8,6 +9,7 @@ import (
 	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/emit"
+	"craftland/compiler/internal/frontend/ast"
 	"craftland/compiler/internal/ir"
 	"craftland/compiler/internal/wire"
 )
@@ -32,11 +34,16 @@ func scalar(c dialect.BuiltinType) ir.TypeRef {
 	return out
 }
 
-func litExpr(kind ir.LiteralKind, text string, t ir.TypeRef, span contract.Span) *ir.Expr {
+// litExpr builds a hand IR literal through the same single
+// parse production uses (frontend ast.ParseLiteralValue), so
+// test fixtures carry exactly the typed values the parser
+// would have produced for the spelling.
+func litExpr(kind dialect.LiteralKind, text string, t ir.TypeRef, span contract.Span) *ir.Expr {
+	neg := strings.HasPrefix(text, "-")
 	return &ir.Expr{
 		Kind: ir.ExprLiteral, Span: span,
 		Type: t, HasType: true,
-		Payload: &ir.LiteralPayload{Kind: kind, Text: text},
+		Payload: &ir.LiteralPayload{Text: text, Value: ast.ParseLiteralValue(kind, strings.TrimPrefix(text, "-"), neg)},
 	}
 }
 
@@ -84,7 +91,7 @@ func TestEmitEnvelopeAndParams(t *testing.T) {
 			Fields: []ir.Field{
 				{Name: "Score", NameSpan: sp(2, 3), Type: &intT, Span: sp(2, 3)},
 				{Name: "Label", NameSpan: sp(3, 3), Type: &strT, Span: sp(3, 3),
-					Init: litExpr(ir.LitString, `"hi"`, strT, sp(3, 12))},
+					Init: litExpr(dialect.LitString, `"hi"`, strT, sp(3, 12))},
 			},
 			Funcs: []ir.Func{
 				{
@@ -196,12 +203,12 @@ func TestEmitLiteralForms(t *testing.T) {
 	boolT := scalar(dialect.BuiltinBool)
 	colorT := scalar(dialect.BuiltinColor)
 	fields := []ir.Field{
-		{Name: "I", NameSpan: sp(2, 3), Type: &intT, Init: litExpr(ir.LitInt, "42", intT, sp(2, 8))},
-		{Name: "F", NameSpan: sp(3, 3), Type: &floatT, Init: litExpr(ir.LitFloat, "1.5", floatT, sp(3, 8))},
-		{Name: "Big", NameSpan: sp(4, 3), Type: &bigT, Init: litExpr(ir.LitFloat, "1.5", bigT, sp(4, 8))},
-		{Name: "V64", NameSpan: sp(5, 3), Type: &i64T, Init: litExpr(ir.LitInt, "7", i64T, sp(5, 8))},
-		{Name: "B", NameSpan: sp(6, 3), Type: &boolT, Init: litExpr(ir.LitBool, "true", boolT, sp(6, 8))},
-		{Name: "C", NameSpan: sp(7, 3), Type: &colorT, Init: litExpr(ir.LitColor, "#FF0000", colorT, sp(7, 8))},
+		{Name: "I", NameSpan: sp(2, 3), Type: &intT, Init: litExpr(dialect.LitInt, "42", intT, sp(2, 8))},
+		{Name: "F", NameSpan: sp(3, 3), Type: &floatT, Init: litExpr(dialect.LitFloat, "1.5", floatT, sp(3, 8))},
+		{Name: "Big", NameSpan: sp(4, 3), Type: &bigT, Init: litExpr(dialect.LitFloat, "1.5", bigT, sp(4, 8))},
+		{Name: "V64", NameSpan: sp(5, 3), Type: &i64T, Init: litExpr(dialect.LitInt, "7", i64T, sp(5, 8))},
+		{Name: "B", NameSpan: sp(6, 3), Type: &boolT, Init: litExpr(dialect.LitBool, "true", boolT, sp(6, 8))},
+		{Name: "C", NameSpan: sp(7, 3), Type: &colorT, Init: litExpr(dialect.LitColor, "#FF0000", colorT, sp(7, 8))},
 	}
 	files := []*ir.File{{
 		Path: "Assets/Main.fcg", Kind: ir.GraphFileKind,

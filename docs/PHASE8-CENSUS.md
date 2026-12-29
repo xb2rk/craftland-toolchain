@@ -218,3 +218,58 @@ Lưu ý hạ tầng: `lab/stock-oracle/gen_seeds.py` hiện tham chiếu
 cây hiện tại (rot có từ trước Increment 0); entries I0P* trong
 `seeds.json` được append đúng schema/hash của generator, và matrix
 expected sẽ regenerate khi chạy lại `run.sh` sau khi sửa generator.
+
+## Phase 8R Increment 4 — literal-once (2026-12-29)
+
+Probe tươi bằng stock `fccompile.exe` OB56 (release, sha `dac143c…`,
+như doctor) trên editor pin PVZ; 23 fixture `I4P1`–`I4P23` trong
+`lab/stock-oracle/fixtures` (seeds.json 89→112, append đúng hash
+generator), giá trị giải mã từ blob output stock bằng bộ giải mã
+tạm trên `wire` (đã xóa sau khi dùng). Bảng sự thật đã chốt:
+
+| Probe | Stock | Chốt trong code |
+|---|---|---|
+| I4P15 | `0123`→83, `0o123`→83, `0777`→511 (legacy-octal) | int parse = `ParseInt` base-0 (`ast.ParseLiteralValue`) |
+| I4P1 | `08` bị grammar bác tại ký tự `8` | `I64OK=false` (không giá trị) |
+| I4P2 | `0x10/0XFF/0b101/0o17/1_000` → 16/255/5/15/1000 | khớp base-0 + strip `_` |
+| I4P3 | `1__000` bị bác | candidate còn chấp nhận (strip-all) — divergence ghi nhận, không thuộc Inc4 |
+| I4P4/I4P5 | for-bound hex `0x0,0x10` và underscore `1_0,2_0`: accept, step synth +1 | **delta:** candidate cũ bác (base-10 ở `control.go`); typed value sửa đúng stock — test `TestIndexPlanFor` pin cả octal (`0123`=83) |
+| I4P6 | int64-max → int: accept (boxed int64); 2^63 → int: reject `AssignmentTypeNotMatch` | `I64OK=false` → emit unsupported (reject cùng chiều) |
+| I4P7 | >int64-max → int64: reject `UncompilableValue` | `I64OK=false` cùng chiều |
+| I4P8 | float `1_0.5/.5/0x1.8p1/0123.5/1e3` → 10.5/0.5/3/123.5/1000 | `ParseFloat` gồm hex-float |
+| I4P9/I4P18/I4P21 | hex-float, `0x10`, `0123` → BigFloat: reject `UncompilableValue` | **delta:** candidate cũ mã hoá `0123`→123 (sai giá trị); nay `DecOK=false` cho spelling prefixed/leading-zero |
+| I4P22 | BigFloat `1_000`→1e3, `0`, `0123.5`→1235e-1, `00.5`→5e-1 | float leading-zero là decimal parts hợp lệ |
+| I4P10 | color `#F00`→-16776961, `#F008`→-16777080, `#FF0000`→-16776961, `#FF000080`→-16777088 | khớp thuật toán expand cũ từng chút |
+| I4P11 | `#FF` reject | `ColorOK=false` |
+| I4P19 | `"x\ty"`→tab; raw `` `raw\n` `` → newline (stock giải escape cả raw); `"q\"z"`→`q"z` | **delta:** candidate cũ giữ backslash trong raw; đã gộp theo stock. Rg toàn bộ Assets 6 project: không raw string nào chứa backslash → cổng không đổi |
+| I4P12/I4P16 | rune `'\n'`/`'A'` → int: stock reject `UncompilableValue` | candidate vẫn chấp nhận qua rune-decode — **divergence ghi nhận**, thuộc phân loại sema chứ không phải parse; không sửa trong Inc4 |
+| I4P13 | `3i` → float: stock reject | `LitImag` không mang giá trị số (giữ hành vi cũ) |
+| I4P14/I4P17/I4P20/I4P23 | enum đặt đầu `.fcg`/trong graph/import đều bị grammar bác tại chỗ khai báo — không harvest được sequential từ stock bằng fixture này | sequential giữ nguyên thuật toán cũ trên typed value; cổng thay thế: enum assemblies của fish-it trong field-diff (không đổi) |
+
+Thiết kế đã land: `dialect.LiteralValue` + `dialect.Decimal` là
+vocabulary dùng chung (ir cấm import ast); `frontend/ast.ParseLiteralValue`
+là điểm parse duy nhất, parser gọi trong `litTok`/`basicLit`
+(`Value` đặt `json:"-"` để AST goldens V3 đóng băng nguyên vẹn).
+`ir.LiteralPayload{Text, Value}` (`ir.LiteralKind` bị xóa hẳn),
+`sema.ValueForm.Literal` thay `LiteralText`, `ResolvedEnumItem`/
+`EnumValueRefPayload` mang typed value (editor join build typed từ
+`EditorEnumValue` tại join; decode JSON của toolchain vẫn Inc7).
+`wire.VarValueBigFloat(dialect.Decimal)` chỉ encode + làm tròn 18
+số (thuật toán Inc0 giữ nguyên). Đã xóa: `parseIntegerLiteral`
+(sema), `parseIntLiteral/parseFloatLiteral/unquoteString/
+decodeRuneLiteral/parseColorLiteral/litText` (emit), nhánh
+encode-from-text của `zeroValue` (dead: mọi carrier có
+`ZeroLiteral` đều có `ZeroKind` tường minh). `emit.literalNumber`
+còn lại ở dạng đọc typed. Archguard: ratchet `dialect.LiteralValue`=12,
+`dialect.Decimal`=3, `ast.LiteralExpr` 4→5, `ir.LiteralPayload` 3→2;
+DAG nới `ast→dialect`, `wire→dialect`, `parser→dialect` kèm lý do.
+
+Cổng thật của increment (đo lại 2026-12-29): `go test ./compiler/... -count=1`
+với env 6 project: 18 package ok (thêm `frontend/ast` có
+truth-table test mới), vet/gofmt sạch; census đủ 6 project 0 diag
+deterministic (pvz 330/331, fishit 536/537, digapet 256/257,
+lethalrun 115/116, plantsvspet 118/119, stealapet 319/320; ~28s);
+field-diff fish-it vs stock `Temp/UGCLanguage/compiled`:
+assemblies=23, graphs=500, manifest=462 — trùng khít baseline
+Inc3-perf; bench `EmitPipeline` (100x) 0.550 ms/op so baseline đo
+lại đầu phiên 0.573 ms/op (−4.0%, không regression).

@@ -206,7 +206,7 @@ func TestIndexedCompoundAndCapture(t *testing.T) {
 	if !sema.NeedsTempCapture(rv(i)) {
 		t.Errorf("runtime operand must capture")
 	}
-	if sema.NeedsTempCapture(sema.LiteralValue(i, "3")) {
+	if sema.NeedsTempCapture(sema.LiteralValue(i, ast.ParseLiteralValue(dialect.LitInt, "3", false))) {
 		t.Errorf("literal must not capture")
 	}
 	if sema.NeedsTempCapture(sema.NilCastValue()) {

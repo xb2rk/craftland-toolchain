@@ -19,7 +19,24 @@ import (
 // deduped+sorted, reviewed values fail closed when missing.
 
 func enumMember(name, text string, kind ast.LiteralKind) ast.EnumMember {
-	return ast.EnumMember{Name: name, Value: &ast.LiteralExpr{Kind: kind, Text: text}}
+	dk := dialect.LitInt
+	switch kind {
+	case ast.LitString:
+		dk = dialect.LitString
+	case ast.LitColor:
+		dk = dialect.LitColor
+	case ast.LitFloat:
+		dk = dialect.LitFloat
+	case ast.LitRune:
+		dk = dialect.LitRune
+	case ast.LitBool:
+		dk = dialect.LitBool
+	}
+	return ast.EnumMember{Name: name, Value: &ast.LiteralExpr{
+		Kind:  kind,
+		Text:  text,
+		Value: ast.ParseLiteralValue(dk, text, false),
+	}}
 }
 
 func enumDecl(name string, element string, members ...ast.EnumMember) *ast.EnumDecl {
@@ -106,8 +123,8 @@ func TestResolveEnumItem(t *testing.T) {
 	if c, isSc := scalarCarrierOfT(got.Base); !isSc || c != dialect.BuiltinInt {
 		t.Errorf("bare-member base = %v, want default int", c)
 	}
-	if got.Text != "1" {
-		t.Errorf("bare-member text = %q, want sequential %q", got.Text, "1")
+	if got.Value.Kind != dialect.LitInt || got.Value.I64 != 1 || !got.Value.I64OK {
+		t.Errorf("bare-member value = %+v, want sequential int 1", got.Value)
 	}
 	// Shadowed head name rejects (V1 bindEnum local shadow).
 	if _, ok := reg.ResolveEnumItem(from, "Mood", "Calm", true); ok {
@@ -263,8 +280,8 @@ static graph G {
 	if ui.Enum.Origin != sema.OriginEditor {
 		t.Errorf("EResUI origin = %v, want editor", ui.Enum.Origin)
 	}
-	if ui.Text != `""` {
-		t.Errorf("EResUI.DialogBox text = %q, want quoted snapshot value", ui.Text)
+	if ui.Value.Kind != dialect.LitString || ui.Value.Str != "" {
+		t.Errorf("EResUI.DialogBox value = %+v, want snapshot string %q", ui.Value, "")
 	}
 	if c, isSc := scalarCarrierOfT(ui.Base); !isSc || c != dialect.BuiltinString {
 		t.Errorf("EResUI base = %v, want string", c)
@@ -273,8 +290,8 @@ static graph G {
 	if !ok {
 		t.Fatalf("EResKey.BackpackV2 did not resolve (refs=%v)", found)
 	}
-	if key.Text != "7" {
-		t.Errorf("EResKey.BackpackV2 text = %q, want snapshot integer 7", key.Text)
+	if key.Value.Kind != dialect.LitInt || key.Value.I64 != 7 || !key.Value.I64OK {
+		t.Errorf("EResKey.BackpackV2 value = %+v, want snapshot integer 7", key.Value)
 	}
 	if c, isSc := scalarCarrierOfT(key.Base); !isSc || c != dialect.BuiltinInt {
 		t.Errorf("EResKey base = %v, want int", c)
@@ -380,7 +397,7 @@ static graph G {
 func TestRefEnumValuePayload(t *testing.T) {
 	reg, from := enumRegistry(t)
 	got, _ := reg.ResolveEnumItem(from, "Mood", "Calm", false)
-	ref := sema.NewEnumValueRef(got.Enum, got.Name, got.Base, got.Text)
+	ref := sema.NewEnumValueRef(got.Enum, got.Name, got.Base, got.Value)
 	if ref.Kind != sema.RefEnumValue || !ref.Validate() {
 		t.Fatalf("enum ref = %+v", ref)
 	}

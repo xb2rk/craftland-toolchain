@@ -1,0 +1,9 @@
+import "StdLibrary.fcc" as StdLibrary
+static graph P {
+  func Run() int {
+    var b string = "x\ty"
+    var c string = `raw\n`
+    var d string = "q\"z"
+    return 0
+  }
+}

@@ -296,15 +296,13 @@ func (b *builder) emitEnumAssembly(h ir.HeaderDecl) (*wire.Msg, *wire.Msg) {
 			lt := carrierT
 			if mem.Value.Kind == ir.ExprLiteral {
 				if lp, ok := mem.Value.Payload.(*ir.LiteralPayload); ok {
-					if lp.Kind == ir.LitString {
+					if lp.Value.Kind == dialect.LitString {
 						lt = scalarType(dialect.BuiltinString)
-					} else if lp.Kind == ir.LitColor {
+					} else if lp.Value.Kind == dialect.LitColor {
 						lt = scalarType(dialect.BuiltinColor)
 					}
-					if lp.Kind == ir.LitInt {
-						if n, ok2 := parseIntLiteral(litText(lp)); ok2 {
-							next = n + 1
-						}
+					if lp.Value.Kind == dialect.LitInt && lp.Value.I64OK {
+						next = lp.Value.I64 + 1
 					}
 				}
 			}
@@ -718,13 +716,11 @@ func (b *builder) emitFieldDefault(fld *ir.Field) *wire.Msg {
 	}
 	init := fld.Init
 	if lp, ok := init.Payload.(*ir.LiteralPayload); ok && init.Kind == ir.ExprLiteral {
-		if lp.Kind == ir.LitNil {
+		if lp.Value.Kind == dialect.LitNil {
 			return nil
 		}
-		if lp.Kind == ir.LitInt && fld.Type != nil && carrierOf(*fld.Type) == dialect.BuiltinInt64 {
-			if n, ok := parseIntLiteral(litText(lp)); ok {
-				return wire.VarValueInt(n)
-			}
+		if lp.Value.Kind == dialect.LitInt && fld.Type != nil && carrierOf(*fld.Type) == dialect.BuiltinInt64 && lp.Value.I64OK {
+			return wire.VarValueInt(lp.Value.I64)
 		}
 	}
 	fc := newFnCtx(b, nil, b.curPath, nil, 0)

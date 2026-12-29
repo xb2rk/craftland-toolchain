@@ -196,7 +196,7 @@ func TestSampleTreeKindPayloadAgreement(t *testing.T) {
 	intRef := scalarRef(dialect.BuiltinInt)
 
 	lit := &ir.Expr{Kind: ir.ExprLiteral, Span: span, Type: intRef, HasType: true,
-		Payload: &ir.LiteralPayload{Kind: ir.LitInt, Text: "41"}}
+		Payload: &ir.LiteralPayload{Text: "41", Value: dialect.LiteralValue{Kind: dialect.LitInt, I64: 41, I64OK: true}}}
 	bin := &ir.Expr{Kind: ir.ExprBinary, Span: span, Type: intRef, HasType: true,
 		Payload: &ir.BinaryPayload{Op: ir.OpAdd, Left: lit, Right: lit, OpSpan: span}}
 	ret := &ir.Stmt{Kind: ir.StmtReturn, Span: span, Payload: &ir.ReturnPayload{Value: bin}}

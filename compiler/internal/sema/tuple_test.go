@@ -114,7 +114,7 @@ func TestTupleLiteralPlan(t *testing.T) {
 		&ast.AliasDecl{Name: "Text", Type: &ast.AliasTypeExpr{Type: namedType("string")}},
 		tupleDecl("Wrap",
 			field("S", "Text", nil),
-			field("N", "int", &ast.LiteralExpr{Kind: ast.LitInt, Text: "7"}),
+			field("N", "int", &ast.LiteralExpr{Kind: ast.LitInt, Text: "7", Value: ast.ParseLiteralValue(dialect.LitInt, "7", false)}),
 		))
 	wrap := resolveOK(t, reg2, from2, namedType("Wrap"))
 	plan, ok = reg2.TupleLiteralPlan(wrap, []sema.NamedValue{{Name: "S", Value: sema.NilCastValue()}})

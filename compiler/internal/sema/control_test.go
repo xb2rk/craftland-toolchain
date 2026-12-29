@@ -1,9 +1,11 @@
 package sema_test
 
 import (
+	"strings"
 	"testing"
 
 	"craftland/compiler/internal/dialect"
+	"craftland/compiler/internal/frontend/ast"
 	"craftland/compiler/internal/sema"
 )
 
@@ -33,7 +35,16 @@ func TestConditionOK(t *testing.T) {
 }
 
 func litArg(b dialect.BuiltinType, text string) sema.CastValue {
-	return sema.LiteralValue(sema.ScalarType(b), text)
+	neg := strings.HasPrefix(text, "-")
+	s := strings.TrimPrefix(text, "-")
+	kind := dialect.LitInt
+	switch {
+	case strings.HasPrefix(s, "\"") || strings.HasPrefix(s, "`"):
+		kind = dialect.LitString
+	case !strings.HasPrefix(s, "0x") && !strings.HasPrefix(s, "0X") && strings.ContainsAny(s, ".eE"):
+		kind = dialect.LitFloat
+	}
+	return sema.LiteralValue(sema.ScalarType(b), ast.ParseLiteralValue(kind, s, neg))
 }
 
 func TestIndexPlanFor(t *testing.T) {
@@ -60,6 +71,28 @@ func TestIndexPlanFor(t *testing.T) {
 	plan, ok = reg.IndexPlanFor([]sema.CastValue{litArg(i, "-3"), litArg(i, "3")})
 	if !ok || plan.StepLiteral != 1 {
 		t.Errorf("negative bounds = %+v/%v, want step +1", plan, ok)
+	}
+	// Stock probes I4P4/I4P5 (Phase 8R Inc4): hex and
+	// underscore bounds are accepted, with the same typed
+	// values the frontend parses for expression literals.
+	plan, ok = reg.IndexPlanFor([]sema.CastValue{litArg(i, "0x0"), litArg(i, "0x10")})
+	if !ok || plan.StepLiteral != 1 {
+		t.Errorf("hex bounds = %+v/%v, want step +1 (probe I4P4)", plan, ok)
+	}
+	plan, ok = reg.IndexPlanFor([]sema.CastValue{litArg(i, "1_0"), litArg(i, "2_0")})
+	if !ok || plan.StepLiteral != 1 {
+		t.Errorf("underscore bounds = %+v/%v, want step +1 (probe I4P5)", plan, ok)
+	}
+	// Legacy leading-zero octal (probe I4P15): "0x10" (16) down
+	// to "0" synthesizes -1; "0123" is 83, so 83 -> 300 is +1
+	// while the decimal reading 123 -> 100 would be -1.
+	plan, ok = reg.IndexPlanFor([]sema.CastValue{litArg(i, "0x10"), litArg(i, "0")})
+	if !ok || plan.StepLiteral != -1 {
+		t.Errorf("descending hex bounds = %+v/%v, want step -1", plan, ok)
+	}
+	plan, ok = reg.IndexPlanFor([]sema.CastValue{litArg(i, "0123"), litArg(i, "100")})
+	if !ok || plan.StepLiteral != 1 {
+		t.Errorf("octal bound 0123 = %+v/%v, want step +1 (83 < 100, probe I4P15)", plan, ok)
 	}
 
 	falseCases := []struct {
