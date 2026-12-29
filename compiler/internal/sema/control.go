@@ -132,10 +132,12 @@ type OutputDecl struct {
 
 // OutputBuffer models V1 commitOutputs timing: out-var
 // declarations produced by header operands (conditions, loop
-// bounds) become visible only when the checker commits them —
-// after the header is bound, before the body — never during
-// the header itself. Duplicate names (pending or declared)
-// reject, mirroring V1 validCallOutputs.
+// bounds) become visible only when the checker commits them.
+// Commits happen between successive operands (V1 bindAfter:
+// a right operand sees the left operand's outputs) and at
+// header end before the body — never to the producing operand
+// itself. Duplicate names (pending or declared) reject,
+// mirroring V1 validCallOutputs.
 type OutputBuffer struct {
 	pending  []OutputDecl
 	declared map[string]bool

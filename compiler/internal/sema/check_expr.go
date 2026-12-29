@@ -66,6 +66,11 @@ func (c *checker) checkExprInner(e ast.Expr, expected *TypeHandle) TypeHandle {
 		return res
 	case *ast.BinaryExpr:
 		c.checkExpr(v.Left)
+		// V1 bindOperator binds the right operand with
+		// bindAfter([left], right): out vars produced by the
+		// left operand are visible here (and only here — the
+		// left operand itself never sees its own outputs).
+		c.commitOutputs()
 		c.checkExpr(v.Right)
 		res, ok := c.reg.BinaryResult(v.Op, c.valueOf(v.Left), c.valueOf(v.Right))
 		if !ok {

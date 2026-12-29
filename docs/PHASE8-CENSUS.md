@@ -20,6 +20,7 @@ CRAFTLAND_DIAG_DETAIL=1 go test ./compiler/internal/session/ -run 'TestRealProje
 
 Sau fix enum bare-member (xem dưới): PVZ **182**, fish-it **164**.
 Sau Pattern F hoàn thiện + ma trận nil stock-probe: PVZ **173**, fish-it **160**.
+Sau out-var bindAfter commit (V1 bindOperator): PVZ **35**, fish-it **160**.
 
 ## Cluster (theo message, PVZ+fish-it, trạng thái sau fix enum)
 
@@ -41,7 +42,9 @@ Sau Pattern F hoàn thiện + ma trận nil stock-probe: PVZ **173**, fish-it **
 - `unresolved name <out-var>` — nhiều (PVZ JsonUtil/Storage codec).
   Mẫu: `if !TryParse(..., out var emptyDocument) || Has(emptyDocument,...)`
   và các dòng sau — out-var khai báo trong condition phải sống đến
-  hết block bao ngoài.
+  hết block bao ngoài. **Đã sửa generic**: V1 bindOperator bind toán
+  hạng phải bằng `bindAfter([left], right)`; checker commit outputs
+  giữa các toán hạng (binary/for/switch sequences). PVZ 173→35.
 - `call to X does not bind` — phần lớn là hậu quả của unresolved
   out-var / enum member ở cùng biểu thức.
 

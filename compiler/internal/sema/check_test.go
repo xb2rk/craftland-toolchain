@@ -544,11 +544,13 @@ func TestCheckerSigsRecorded(t *testing.T) {
 	}
 }
 
-// TestCheckerOutVarHeaderCommitTiming pins V1 commitOutputs
-// timing (bind/control.go + body_ir.go): an out var produced by
-// a header operand is invisible during the header itself
-// (`Try(out var x) && x > 0` must not resolve x) and visible in
-// the body. Consumes sema.OutputBuffer in the checker.
+// TestCheckerOutVarHeaderCommitTiming pins V1 bindAfter
+// commit timing (bind/operators.go bindOperator binds the
+// right operand with bindAfter([left], right);
+// bind/control.go commits header outputs before the body):
+// `Try(out var x) && x > 0` resolves x in the right operand
+// and in the body, but the producing call itself never sees
+// its own output. Consumes sema.OutputBuffer in the checker.
 func TestCheckerOutVarHeaderCommitTiming(t *testing.T) {
 	src := `graph G {
   func Try(out var v int) bool {
@@ -586,10 +588,10 @@ func TestCheckerOutVarHeaderCommitTiming(t *testing.T) {
 			unresolved = append(unresolved, d.Message)
 		}
 	}
-	// Exactly one unresolved name: x inside its own header.
-	// y (used only in the body) must resolve after commit.
-	if len(unresolved) != 1 || !strings.Contains(unresolved[0], "x") {
-		t.Fatalf("unresolved = %v, want exactly the header-self-use of x; all diags=%v", unresolved, res.Diags.Items())
+	// Both header right-operand use (x) and body use (y)
+	// resolve after the bindAfter commit; nothing is unresolved.
+	if len(unresolved) != 0 {
+		t.Fatalf("unresolved = %v, want none (bindAfter exposes left outputs to the right operand); all diags=%v", unresolved, res.Diags.Items())
 	}
 }
 

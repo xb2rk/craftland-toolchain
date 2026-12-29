@@ -212,18 +212,34 @@ func (c *checker) defineOutLocal(name string, typ TypeHandle, hasType bool) {
 // produced while checking one control header.
 func (c *checker) beginHeader() { c.deferOut++ }
 
-// endHeader closes the window; at the outermost header it
-// commits every queued output into the current scope (the body
-// scope chain sees them, exactly like V1 declareTypedSlot
-// running before bindBlock).
-func (c *checker) endHeader() {
-	c.deferOut--
-	if c.deferOut > 0 || c.outputs == nil {
+// commitOutputs flushes queued out-var declarations into the
+// current scope. V1 binds successive operands with bindAfter,
+// which exposes earlier operands' outputs to later ones
+// (bindOperator's right operand, bindControl's read sequence);
+// the checker mirrors that by committing between operands —
+// see the BinaryExpr case in checkExprInner and the header
+// sequences in checkFor/checkSwitch. Queued declarations stay
+// invisible to the operand that produced them, exactly like
+// V1's private overlay.
+func (c *checker) commitOutputs() {
+	if c.outputs == nil {
 		return
 	}
 	for _, decl := range c.outputs.Commit() {
 		c.defineLocal(decl.Name, decl.Type, decl.Type.Valid())
 	}
+}
+
+// endHeader closes the window; at the outermost header it
+// commits every remaining queued output into the current
+// scope (the body scope chain sees them, exactly like V1
+// declareTypedSlot running before bindBlock).
+func (c *checker) endHeader() {
+	c.deferOut--
+	if c.deferOut > 0 {
+		return
+	}
+	c.commitOutputs()
 }
 
 func (c *checker) pushScope() {

@@ -264,6 +264,7 @@ func (c *checker) checkFor(st *ast.ForStmt) {
 	res := Resolved{}
 	if st.Range != nil {
 		collT := c.checkExpr(st.Range.Expr)
+		c.commitOutputs() // later header operands see earlier outputs (V1 bindAfter)
 		keyT, elemT, ok := c.reg.RangeTypes(collT)
 		if !ok && collT.Valid() {
 			c.diag(RuleSemaOperandInvalid, st.Range.Expr.Span(), "for-range operand is not a collection")
@@ -274,7 +275,9 @@ func (c *checker) checkFor(st *ast.ForStmt) {
 	if st.Clause != nil {
 		cl := st.Clause
 		c.checkExpr(cl.Start)
+		c.commitOutputs()
 		c.checkExpr(cl.End)
+		c.commitOutputs()
 		args := []CastValue{c.valueOf(cl.Start), c.valueOf(cl.End)}
 		if cl.Step != nil {
 			c.checkExpr(cl.Step)
@@ -305,10 +308,12 @@ func (c *checker) checkFor(st *ast.ForStmt) {
 func (c *checker) checkSwitch(st *ast.SwitchStmt) {
 	c.beginHeader()
 	c.checkExpr(st.Subject)
+	c.commitOutputs()
 	var cases []CastValue
 	for _, cl := range st.Clauses {
 		if cl.Value != nil {
 			c.checkExpr(cl.Value)
+			c.commitOutputs()
 			cases = append(cases, c.valueOf(cl.Value))
 		}
 	}
