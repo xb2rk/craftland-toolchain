@@ -1,8 +1,6 @@
 package sema
 
 import (
-	"strconv"
-
 	"craftland/compiler/internal/alloc"
 	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
@@ -281,7 +279,7 @@ func (r *Registry) entityReturnID(p *GenericTypePayload, al *alloc.Allocator) (d
 	}
 	t := np.Target
 	if t.Origin == OriginProject {
-		id := al.InternType("runtime:entity:"+t.Module+"#"+t.Name, "entity", nil)
+		id := al.InternType(entityDerivedKey(t.Module, t.Name), "entity", nil)
 		return id, id != 0
 	}
 	switch t.Name {
@@ -291,7 +289,7 @@ func (r *Registry) entityReturnID(p *GenericTypePayload, al *alloc.Allocator) (d
 		return r.ReceiverReturnID(true, al)
 	}
 	if wid, ok := r.WireID(t); ok && wid != 0 {
-		id := al.InternType("runtime:entity:"+strconv.FormatInt(int64(wid), 10), "entity", nil)
+		id := al.InternType(entityWireKey(wid), "entity", nil)
 		return id, id != 0
 	}
 	return 0, false

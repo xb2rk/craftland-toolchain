@@ -2,6 +2,7 @@ package sema
 
 import (
 	"encoding/json"
+	"strconv"
 	"strings"
 
 	"craftland/compiler/internal/alloc"
@@ -233,14 +234,37 @@ func (r *Registry) DerivedTypeID(h TypeHandle, al *alloc.Allocator) (dialect.ID,
 			return 0, false
 		}
 		if arg, ok := p.Args[0].Payload.(*NamedTypePayload); ok && arg.Target.Kind == KindGraph {
-			key := "runtime:entity:" + arg.Target.Module + "#" + arg.Target.Name
-			id := al.InternType(key, "entity", nil)
+			id := al.InternType(entityDerivedKey(arg.Target.Module, arg.Target.Name), "entity", nil)
 			return id, id != 0
 		}
 		// V1 falls back to the inner type's own ID.
 		return r.DerivedTypeID(p.Args[0], al)
 	}
 	return 0, false
+}
+
+// entityDerivedKey is the single intern key shape for
+// component-qualified entity derived types (Phase 8 D1:
+// DerivedTypeID for entity<Graph> and entityReturnID for
+// entity<ProjectComp> must intern identically).
+func entityDerivedKey(module, name string) string {
+	return "runtime:entity:" + module + "#" + name
+}
+
+// entityWireKey is the intern key shape for builtin/editor
+// components keyed by their joined wire ID (V1
+// entityReturnBinding fallback branch).
+func entityWireKey(id dialect.ID) string {
+	return "runtime:entity:" + strconv.FormatInt(int64(id), 10)
+}
+
+// receiverReturnKey is the intern key shape of the two
+// entity singleton receivers (V1 runtimeEntity).
+func receiverReturnKey(global bool) string {
+	if global {
+		return "runtime:globalEntity"
+	}
+	return "runtime:thisEntity"
 }
 
 // ReceiverReturnID interns the wire return ID of one entity
@@ -255,11 +279,7 @@ func (r *Registry) ReceiverReturnID(global bool, al *alloc.Allocator) (dialect.I
 	if !r.hasEditor || al == nil {
 		return 0, false
 	}
-	key := "runtime:thisEntity"
-	if global {
-		key = "runtime:globalEntity"
-	}
-	id := al.InternType(key, "entity", nil)
+	id := al.InternType(receiverReturnKey(global), "entity", nil)
 	return id, id != 0
 }
 
