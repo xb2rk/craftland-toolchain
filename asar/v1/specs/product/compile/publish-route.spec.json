@@ -1,7 +1,7 @@
 {
   "id": "publish-route",
   "title": "Thread Studio build kind (fcMode) through to the compiler wrapper env",
-  "description": "Owns the whole publish-label chain. Computes fcBuildMode in chunk:2650 (publish when k||f, build for prebuild, else preview) and threads it as a trailing fcMode parameter through Export -> CompileForBuild -> runCompile -> runCompileInternal -> CompileInternal (OB56 already threads a second argument; Compile's third argument forwards as fcMode when it is a string; a string t no longer skips the dirty-words restore and becomes fcMode when fcMode is still 'editor'). Labels the ExportPackage progress compile as build, threads fcMode into GenerateEditorLib(fcMode) at the CompileInternal call site, and forwards it as FCC_BUILD_KIND (plus FCC_EDITORGEN_READY and optional FCC_TRACE_ID) in the compiler spawn env. The slot wrapper routes publish/build to stock-direct ONLY when this label arrives; without this spec every Studio compile looks like preview to the wrapper and Publish is served by the new emitter.",
+  "description": "Owns the whole publish-label chain. Computes fcBuildMode in chunk:2650 _OnBuild (publish when V||f||B — type release, release buildConfig, or ItemPackage; build for prebuild; else preview, which covers FERuntime play-test builds). The earlier k||f form was a bug: k is the always-truthy chunk module object (k.N GlobalIDAdapter), so EVERY _OnBuild — play-test included — was labeled publish and the wrapper sent play-test compiles to stock. Threads fcBuildMode as a trailing fcMode parameter through Export -> CompileForBuild -> runCompile -> runCompileInternal -> CompileInternal (OB56 already threads a second argument; Compile's third argument forwards as fcMode when it is a string; a string t no longer skips the dirty-words restore and becomes fcMode when fcMode is still 'editor'). Labels the ExportPackage progress compile as build, threads fcMode into GenerateEditorLib(fcMode) at the CompileInternal call site, and forwards it as FCC_BUILD_KIND (plus FCC_EDITORGEN_READY and optional FCC_TRACE_ID) in the compiler spawn env. The slot wrapper routes publish/build to stock-direct ONLY when this label arrives; without this spec every Studio compile looks like preview to the wrapper and Publish is served by the new emitter.",
   "risk": "medium",
   "dependsOn": ["ui-fc-killswitch"],
   "files": [
@@ -10,7 +10,7 @@
       "replacements": [
         {
           "find": "];if(f&&!Ce&&le.SetIgnoreActions([L.to.EUGCFunctionType_PrintString,",
-          "replace": "];const fcBuildMode=k||f?\"publish\":\"prebuild\"===K?\"build\":\"preview\";if(f&&!Ce&&le.SetIgnoreActions([L.to.EUGCFunctionType_PrintString,",
+          "replace": "];const fcBuildMode=V||f||B?\"publish\":\"prebuild\"===K?\"build\":\"preview\";if(f&&!Ce&&le.SetIgnoreActions([L.to.EUGCFunctionType_PrintString,",
           "count": 1
         },
         {
