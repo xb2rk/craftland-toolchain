@@ -731,6 +731,11 @@ Big-bang/breaking-change được phép *trong ranh giới một package*; khôn
   244, `validate.Validate` ~250, `session.Compile` 172, `assembly.GraphRow` 165), helper trùng lặp,
   vùng field-ratchet đang căng, seam stringly còn sót. Mỗi finding gắn nhãn *xoá / đơn giản hoá /
   giữ (kèm lý do)*.
+- **10.3 Validate tách pha + gộp một lượt walkCallers — DONE 2026-12-29**: orchestrator
+  ~50 dòng + `inventoryGraphs`/`checkScriptDepend`/`checkAllGraphs`; signature+link gộp
+  một lượt duyệt toàn cây (tập diagnostic không đổi, thứ tự xen kẽ theo walk order).
+  Perf đo thật: không thay đổi có ý nghĩa (LethalRun 610→605ms median, PVZ ~1.88s cả hai) —
+  giá trị là cấu trúc, ghi trung thực trong audit.
 - **10.2 `source.Snapshot` — DONE 2026-12-29**: giữ và nối vào `backend.LoadInputs` làm
   single-read owner (đọc một lần qua `ReadSnapshot`, `Compile` lấy file từ snapshot);
   cắt `Len`/`File`/`ByPath`/`Digest` không caller cùng index/digest trùng lặp nội bộ.

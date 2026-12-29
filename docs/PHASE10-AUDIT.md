@@ -269,6 +269,23 @@ enumeration ở dialect/ir (test pin vocabulary + archguard exhaustiveness).
 Nhóm sema ~22 hàm unreachable để dành 10.6 rà soát theo từng symbol đối
 chiếu test nội bộ sema.
 
+## Kết quả thực thi 10.3 (2026-12-29)
+
+`Validate` (229 dòng) tách thành orchestrator ~50 dòng + ba pha có tên:
+`inventoryGraphs` (decode song song + unreferenced), `checkScriptDepend`,
+`checkAllGraphs` — thứ tự diagnostic giữ nguyên từng pha. Trong
+`checkGraph`, hai lượt `walkCallers` toàn cây (signature types + cross-graph
+links) gộp thành **một lượt duyệt** với hai method `checkCallerSignature`/
+`checkGraphLink` trích riêng; tập diagnostic không đổi, chỉ thứ tự trong
+một graph xen kẽ theo walk order thay vì gom theo nhóm kiểm tra (mutation
+tests không pin thứ tự). `walkFuncTree` hoist `GetMessages(Params)` (trước
+đây gọi hai lần mỗi node).
+
+Đo thật: LethalRun median 610→605ms, PVZ ~1.88s cả trước/sau — **không có
+thay đổi tốc độ đo được** ở quy mô hiện tại (validate còn bị chi phối bởi
+loadAssemblies/decode và các lượt đi bộ cấu trúc). Giá trị của 10.3 là cấu
+trúc đọc được và một lượt duyệt toàn cây ít hơn; không khẳng định perf.
+
 ## Kết quả thực thi 10.2 (2026-12-29)
 
 Chủ dự án chốt **giữ** `source.Snapshot` — và nối nó vào đường nạp thật thay

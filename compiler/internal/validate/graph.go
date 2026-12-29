@@ -34,33 +34,16 @@ func validateForceExports(manifest manifestDoc, fail failFunc) {
 // cross-graph link checks for one graph.
 func (t *symbolTables) checkGraph(gid string, g *wire.Msg, manifest manifestDoc, members map[string]graphMembers, allowedProps map[dialect.ID]bool, opts Options, fail failFunc) {
 	rel := manifest.GraphID2Path[gid]
+	row := manifest.ScriptDepend[gid]
 
-	// Signature types must resolve (subset of V1
-	// ValidateGraphSignatures: type existence over the
-	// whole caller tree; name/arity agreement with graph
-	// declarations is the recorder's contract, not wire).
+	// One generic caller walk runs both signature-type and
+	// cross-graph link checks per caller (Phase 10.3: previously
+	// two identical schema traversals). The diagnostic set is
+	// unchanged; within a graph, signature/link diagnostics now
+	// interleave in walk order instead of grouping by check.
 	_ = walkCallers(g, func(f *wire.Msg) error {
-		if rt, ok := f.GetVar(wire.FuncCaller_ReturnType); ok {
-			rid := dialect.IDFromUint64(rt)
-			if rid != 0 && !rid.IsReturnSentinel() && !t.resolvesTypeLike(rid) {
-				fail(RuleUnresolved, "validate: %s: unresolved return type %d", rel, rid)
-			}
-		}
-		for _, pt := range packedIDs(f.GetPacked(wire.FuncCaller_ParamTypes)) {
-			if pt != 0 && !t.resolvesTypeLike(pt) {
-				fail(RuleUnresolved, "validate: %s: unresolved param type %d", rel, pt)
-			}
-		}
-		for _, dp := range f.GetMessages(wire.FuncCaller_DefParamInfos) {
-			for _, fld := range []wire.Field{wire.FuncDefParam_Type, wire.FuncDefParam_OutType} {
-				if v, ok := dp.GetVar(fld); ok {
-					vid := dialect.IDFromUint64(v)
-					if vid != 0 && !t.resolvesTypeLike(vid) {
-						fail(RuleUnresolved, "validate: %s: unresolved def param type %d", rel, vid)
-					}
-				}
-			}
-		}
+		t.checkCallerSignature(f, rel, fail)
+		t.checkGraphLink(f, gid, rel, manifest, members, row, fail)
 		return nil
 	})
 
@@ -84,51 +67,78 @@ func (t *symbolTables) checkGraph(gid string, g *wire.Msg, manifest manifestDoc,
 			t.checkVVRoles(vv, allowedProps, opts, rel, fail)
 		}
 	}
+}
 
-	// Cross-graph links require a recorded dependency edge.
-	row := manifest.ScriptDepend[gid]
-	_ = walkCallers(g, func(f *wire.Msg) error {
-		op, _ := f.GetVar(wire.FuncCaller_Type)
-		isFunc := op == opInvokeGraphFunc || op == opStartGraphFunc
-		if !isFunc && op != opGetGraphField && op != opSetGraphField {
-			return nil
+// checkCallerSignature verifies every type ID carried by one
+// caller (return, params, def-param infos) resolves.
+func (t *symbolTables) checkCallerSignature(f *wire.Msg, rel string, fail failFunc) {
+	if rt, ok := f.GetVar(wire.FuncCaller_ReturnType); ok {
+		rid := dialect.IDFromUint64(rt)
+		if rid != 0 && !rid.IsReturnSentinel() && !t.resolvesTypeLike(rid) {
+			fail(RuleUnresolved, "validate: %s: unresolved return type %d", rel, rid)
 		}
-		p := f.GetMessages(wire.FuncCaller_Params)
-		if len(p) < 3 {
-			fail(RuleLink, "validate: %s: incomplete graph link", rel)
-			return nil
+	}
+	for _, pt := range packedIDs(f.GetPacked(wire.FuncCaller_ParamTypes)) {
+		if pt != 0 && !t.resolvesTypeLike(pt) {
+			fail(RuleUnresolved, "validate: %s: unresolved param type %d", rel, pt)
 		}
-		to := p[1].GetString(wire.VarValue_StringValue)
-		at := p[2].GetString(wire.VarValue_StringValue)
-		if ext, external := t.editorGraphs[to]; external {
-			if manifest.GraphID2Path[to] != "" || containsString(row.Scripts, to) {
-				fail(RuleLink, "validate: %s: external graph registration appears in project inventory", rel)
-				return nil
+	}
+	for _, dp := range f.GetMessages(wire.FuncCaller_DefParamInfos) {
+		for _, fld := range []wire.Field{wire.FuncDefParam_Type, wire.FuncDefParam_OutType} {
+			if v, ok := dp.GetVar(fld); ok {
+				vid := dialect.IDFromUint64(v)
+				if vid != 0 && !t.resolvesTypeLike(vid) {
+					fail(RuleUnresolved, "validate: %s: unresolved def param type %d", rel, vid)
+				}
 			}
-			if err := validateExternalGraphLink(f, ext, at, op); err != nil {
-				fail(RuleLink, "validate: %s: %v", rel, err)
-			}
-			return nil
 		}
-		target, ok := members[to]
-		if !ok || manifest.GraphID2Path[to] == "" {
-			fail(RuleLink, "validate: %s: unknown graph link target %q", rel, to)
-			return nil
+	}
+}
+
+// checkGraphLink verifies one caller's cross-graph link
+// target against the member inventory and the recorded
+// Scripts dependency edge (or the editor-graph rules).
+func (t *symbolTables) checkGraphLink(f *wire.Msg, gid, rel string, manifest manifestDoc, members map[string]graphMembers, row manifestRow, fail failFunc) {
+	op, _ := f.GetVar(wire.FuncCaller_Type)
+	isFunc := op == opInvokeGraphFunc || op == opStartGraphFunc
+	if !isFunc && op != opGetGraphField && op != opSetGraphField {
+		return
+	}
+	p := f.GetMessages(wire.FuncCaller_Params)
+	if len(p) < 3 {
+		fail(RuleLink, "validate: %s: incomplete graph link", rel)
+		return
+	}
+	to := p[1].GetString(wire.VarValue_StringValue)
+	at := p[2].GetString(wire.VarValue_StringValue)
+	if ext, external := t.editorGraphs[to]; external {
+		if manifest.GraphID2Path[to] != "" || containsString(row.Scripts, to) {
+			fail(RuleLink, "validate: %s: external graph registration appears in project inventory", rel)
+			return
 		}
-		if to != gid && !containsString(row.Scripts, to) {
-			fail(RuleLink, "validate: %s: graph link %q missing from Scripts dependency", rel, to)
-			return nil
+		if err := validateExternalGraphLink(f, ext, at, op); err != nil {
+			fail(RuleLink, "validate: %s: %v", rel, err)
 		}
-		if isFunc {
-			name := strings.TrimPrefix(f.GetString(wire.FuncCaller_Name), "Invoke ")
-			if target.functions[at] == "" || target.functions[at] != name {
-				fail(RuleLink, "validate: %s: function %q does not belong to linked graph", rel, name)
-			}
-		} else if !target.fields[at] {
-			fail(RuleLink, "validate: %s: property %q does not belong to linked graph", rel, at)
+		return
+	}
+	target, ok := members[to]
+	if !ok || manifest.GraphID2Path[to] == "" {
+		fail(RuleLink, "validate: %s: unknown graph link target %q", rel, to)
+		return
+	}
+	if to != gid && !containsString(row.Scripts, to) {
+		fail(RuleLink, "validate: %s: graph link %q missing from Scripts dependency", rel, to)
+		return
+	}
+	if isFunc {
+		name := strings.TrimPrefix(f.GetString(wire.FuncCaller_Name), "Invoke ")
+		if target.functions[at] == "" || target.functions[at] != name {
+			fail(RuleLink, "validate: %s: function %q does not belong to linked graph", rel, name)
 		}
-		return nil
-	})
+	} else if !target.fields[at] {
+		fail(RuleLink, "validate: %s: property %q does not belong to linked graph", rel, at)
+	}
+	return
 }
 
 // validateExternalGraphLink pins an editor-registered graph
@@ -189,9 +199,9 @@ func (t *symbolTables) walkFuncTree(f *wire.Msg, allowed map[dialect.ID]bool, op
 	if f == nil {
 		return
 	}
+	args := f.GetMessages(wire.FuncCaller_Params)
 	if opts.Roles != nil {
 		if role, ok := opts.Roles[func() uint64 { c, _ := f.GetVar(wire.FuncCaller_Type); return c }()]; ok && role.Position >= 0 {
-			args := f.GetMessages(wire.FuncCaller_Params)
 			if role.Position < len(args) {
 				if raw, ok := args[role.Position].GetVar(wire.VarValue_Int64Value); ok {
 					id := dialect.IDFromUint64(raw)
@@ -213,7 +223,7 @@ func (t *symbolTables) walkFuncTree(f *wire.Msg, allowed map[dialect.ID]bool, op
 			}
 		}
 	}
-	for _, p := range f.GetMessages(wire.FuncCaller_Params) {
+	for _, p := range args {
 		t.checkVVSub(p, allowed, opts, rel, fail)
 	}
 	for _, sub := range f.GetMessages(wire.FuncCaller_SubCallerData) {

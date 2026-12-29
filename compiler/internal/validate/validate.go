@@ -127,6 +127,26 @@ func Validate(opts Options) *contract.Bag {
 	t.mergeEditorProps(opts.Editor)
 
 	// Graph inventory: every declared graph must exist, decode,
+	// carry its own ID, and bind to its manifest path.
+	graphsByID := inventoryGraphs(files, manifest, opts.Workers, bag, fail)
+
+	// ScriptDepend rows: IDs must resolve, partial props must
+	// belong to their declared owner.
+	allowedProps := t.checkScriptDepend(files, manifest, opts.Workers, bag)
+
+	// Per-graph semantic checks (signatures, rule events,
+	// caller roles, cross-graph links).
+	t.checkAllGraphs(graphsByID, manifest, allowedProps, opts, bag)
+
+	validateForceExports(manifest, fail)
+	return bag
+}
+
+// inventoryGraphs decodes every declared graph blob in parallel
+// (per-graph Bags merged in sorted-gid order), then flags
+// unreferenced files. Diagnostics land in bag in gid order.
+func inventoryGraphs(files map[string][]byte, manifest manifestDoc, workers int, bag *contract.Bag, fail failFunc) map[string]*wire.Msg {
+	// Graph inventory: every declared graph must exist, decode,
 	// carry its own ID, and bind to its manifest path. Decoding
 	// is independent per graph (files/manifest read-only), so it
 	// fans out on the pool into per-index slots (Phase 9.3,
@@ -135,7 +155,7 @@ func Validate(opts Options) *contract.Bag {
 	inventoryGids := contract.SortedKeys(manifest.GraphID2Path)
 	decoded := make([]*wire.Msg, len(inventoryGids))
 	decodeBags := make([]*contract.Bag, len(inventoryGids))
-	parallel.ForContext(context.Background(), parallel.Effective(opts.Workers), len(inventoryGids), func(_, i int) {
+	parallel.ForContext(context.Background(), parallel.Effective(workers), len(inventoryGids), func(_, i int) {
 		gid := inventoryGids[i]
 		localBag := &contract.Bag{}
 		defer func() { decodeBags[i] = localBag }()
@@ -193,7 +213,13 @@ func Validate(opts Options) *contract.Bag {
 			fail(RuleInventory, "validate: unreferenced graph blob %q", name)
 		}
 	}
+	return graphsByID
+}
 
+// checkScriptDepend validates ScriptDepend rows in parallel
+// (per-gid Bags merged in sorted order) and returns each
+// graph's allowed partial-prop set for the per-graph checks.
+func (t *symbolTables) checkScriptDepend(files map[string][]byte, manifest manifestDoc, workers int, bag *contract.Bag) map[string]map[dialect.ID]bool {
 	// ScriptDepend rows: IDs must resolve, partial props must
 	// belong to their declared owner.
 	// Dependency rows check independently per gid (symbol
@@ -202,7 +228,7 @@ func Validate(opts Options) *contract.Bag {
 	depGids := contract.SortedKeys(manifest.ScriptDepend)
 	allowedSlots := make([]map[dialect.ID]bool, len(depGids))
 	depBags := make([]*contract.Bag, len(depGids))
-	parallel.ForContext(context.Background(), parallel.Effective(opts.Workers), len(depGids), func(_, i int) {
+	parallel.ForContext(context.Background(), parallel.Effective(workers), len(depGids), func(_, i int) {
 		gid := depGids[i]
 		localBag := &contract.Bag{}
 		defer func() { depBags[i] = localBag }()
@@ -279,7 +305,13 @@ func Validate(opts Options) *contract.Bag {
 			allowedProps[gid] = allowedSlots[i]
 		}
 	}
+	return allowedProps
+}
 
+// checkAllGraphs runs the per-graph semantic checks in
+// parallel with per-index Bags merged in sorted-gid order
+// (diagnostics identical for any worker count).
+func (t *symbolTables) checkAllGraphs(graphsByID map[string]*wire.Msg, manifest manifestDoc, allowedProps map[string]map[dialect.ID]bool, opts Options, bag *contract.Bag) {
 	// Per-graph semantic checks (signatures, rule events,
 	// caller roles, cross-graph links). checkGraph only reads
 	// the symbol tables/manifest/members, so graphs check in
@@ -301,8 +333,6 @@ func Validate(opts Options) *contract.Bag {
 			bag.Add(d)
 		}
 	}
-	validateForceExports(manifest, fail)
-	return bag
 }
 
 // graphMember inventory: functions and fields a graph declares,
