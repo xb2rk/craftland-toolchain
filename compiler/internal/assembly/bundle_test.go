@@ -183,7 +183,7 @@ func TestBundleEndToEndCase3(t *testing.T) {
 		IntrinsicAPIs: emit.BuildIntrinsicAPIs(p.reg.APIID), HasEditor: true, TupleAssembly: ed.Contract.TupleAssembly,
 		GraphID: assembly.GraphIDFunc(ed), DisplayPath: assembly.DisplayPathFunc(),
 	}
-	graphRes := emit.EmitGraphs(p.files, deps)
+	graphRes := emit.EmitGraphs(p.files, deps, 0)
 	// Hermetic emit of the checker fixture carries known gaps
 	// (anon func in a non-static graph, the undeclared Pulse
 	// listener event) — the Phase 5 chain under test is

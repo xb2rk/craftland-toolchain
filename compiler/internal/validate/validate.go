@@ -57,6 +57,10 @@ type Options struct {
 	// generation.Context derived tables.
 	DerivedIDs map[dialect.ID]string
 	Roles      map[uint64]assembly.OperandRole
+	// Workers caps the per-graph fan-out pools; 0 selects
+	// parallel.Resolve's default. Diagnostics are identical
+	// for any worker count (canonical-order merges).
+	Workers int
 }
 
 type manifestDoc struct {
@@ -131,7 +135,7 @@ func Validate(opts Options) *contract.Bag {
 	inventoryGids := contract.SortedKeys(manifest.GraphID2Path)
 	decoded := make([]*wire.Msg, len(inventoryGids))
 	decodeBags := make([]*contract.Bag, len(inventoryGids))
-	parallel.ForContext(context.Background(), parallel.DefaultWorkers(), len(inventoryGids), func(_, i int) {
+	parallel.ForContext(context.Background(), parallel.Resolve(opts.Workers), len(inventoryGids), func(_, i int) {
 		gid := inventoryGids[i]
 		localBag := &contract.Bag{}
 		defer func() { decodeBags[i] = localBag }()
@@ -198,7 +202,7 @@ func Validate(opts Options) *contract.Bag {
 	depGids := contract.SortedKeys(manifest.ScriptDepend)
 	allowedSlots := make([]map[dialect.ID]bool, len(depGids))
 	depBags := make([]*contract.Bag, len(depGids))
-	parallel.ForContext(context.Background(), parallel.DefaultWorkers(), len(depGids), func(_, i int) {
+	parallel.ForContext(context.Background(), parallel.Resolve(opts.Workers), len(depGids), func(_, i int) {
 		gid := depGids[i]
 		localBag := &contract.Bag{}
 		defer func() { depBags[i] = localBag }()
@@ -284,7 +288,7 @@ func Validate(opts Options) *contract.Bag {
 	members := graphMembersOf(graphsByID)
 	gids := contract.SortedKeys(graphsByID)
 	graphBags := make([]*contract.Bag, len(gids))
-	parallel.ForContext(context.Background(), parallel.DefaultWorkers(), len(gids), func(_, i int) {
+	parallel.ForContext(context.Background(), parallel.Resolve(opts.Workers), len(gids), func(_, i int) {
 		b := &contract.Bag{}
 		gfail := func(rule contract.RuleID, format string, args ...any) {
 			b.Errorf(rule, contract.PhaseValidate, contract.Span{}, format, args...)

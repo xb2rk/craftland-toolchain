@@ -70,7 +70,7 @@ func runPipeline(t *testing.T, mutate func(*sema.CheckResult)) *pipeline {
 	reg.AllocateNamedSymbols(al)
 	reg.InternDerivedTypes(&res)
 	al.FreezeTypes()
-	irFiles, bag := lower.LowerProject(project, &res, reg, al)
+	irFiles, bag := lower.LowerProject(project, &res, reg, al, 0)
 	return &pipeline{files: project, reg: reg, res: res, al: al, ir: irFiles, bag: bag}
 }
 
@@ -487,7 +487,7 @@ func TestLowerSwitchShape(t *testing.T) {
 	reg.AllocateNamedSymbols(al)
 	reg.InternDerivedTypes(&res)
 	al.FreezeTypes()
-	irFiles, _ := lower.LowerProject(project, &res, reg, al)
+	irFiles, _ := lower.LowerProject(project, &res, reg, al, 0)
 	if len(irFiles) != 1 || irFiles[0].Graph == nil || len(irFiles[0].Graph.Funcs) != 1 {
 		t.Fatalf("ir files = %+v", irFiles)
 	}

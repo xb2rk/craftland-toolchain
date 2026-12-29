@@ -62,7 +62,7 @@ type lowerer struct {
 // (bySymbol/byIdent built once here; reg/res/al are read-only
 // after freeze). Results and diagnostics merge back in input
 // order, so output is byte-identical for any worker count.
-func LowerProject(files []*ast.File, res *sema.CheckResult, reg *sema.Registry, al *alloc.Allocator) ([]*ir.File, *contract.Bag) {
+func LowerProject(files []*ast.File, res *sema.CheckResult, reg *sema.Registry, al *alloc.Allocator, workers int) ([]*ir.File, *contract.Bag) {
 	bag := &contract.Bag{}
 	if res == nil || reg == nil || al == nil {
 		bag.Errorf(RuleLowerNilInput, contract.PhaseLower, contract.Span{}, "lower: nil check result, registry, or allocator")
@@ -80,7 +80,7 @@ func LowerProject(files []*ast.File, res *sema.CheckResult, reg *sema.Registry, 
 	}
 	slots := make([]*ir.File, len(files))
 	bags := make([]*contract.Bag, len(files))
-	parallel.ForContext(context.Background(), parallel.DefaultWorkers(), len(files), func(_, i int) {
+	parallel.ForContext(context.Background(), parallel.Resolve(workers), len(files), func(_, i int) {
 		f := files[i]
 		if f == nil {
 			return

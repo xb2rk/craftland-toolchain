@@ -58,6 +58,10 @@ type Request struct {
 	// without compiling; a miss compiles and publishes
 	// best-effort (publish failures never fail the compile).
 	Cache *blobstore.Store
+	// Workers caps the deterministic stage pools (parse, lower,
+	// emit, validate); 0 selects parallel.DefaultWorkers.
+	// Worker count never changes output (canonical merges).
+	Workers int
 }
 
 // Result is the compile outcome: a fail-closed empty bundle
@@ -76,7 +80,7 @@ type Result struct {
 // input order): FileIDs are assigned before the pool runs, each
 // worker writes only its own slot, and diagnostics merge in file
 // order — output identical for any worker count.
-func parseAll(files []source.File, bag *contract.Bag) []*ast.File {
+func parseAll(files []source.File, bag *contract.Bag, workers int) []*ast.File {
 	// Copy so FileID assignment never mutates the caller's slice.
 	files = append([]source.File(nil), files...)
 	for i := range files {
@@ -84,7 +88,7 @@ func parseAll(files []source.File, bag *contract.Bag) []*ast.File {
 	}
 	slots := make([]*ast.File, len(files))
 	bags := make([]*contract.Bag, len(files))
-	parallel.ForContext(context.Background(), parallel.DefaultWorkers(), len(files), func(_, i int) {
+	parallel.ForContext(context.Background(), parallel.Resolve(workers), len(files), func(_, i int) {
 		b := &contract.Bag{}
 		slots[i] = parser.ParseFile(files[i], b)
 		bags[i] = b
@@ -144,9 +148,9 @@ func Compile(req Request) Result {
 		}
 	}
 
-	project := parseAll(req.Files, bag)
-	builtin := parseAll(gen.Libs, bag)
-	editorLibs := parseAll(gen.EditorLibs, bag)
+	project := parseAll(req.Files, bag, req.Workers)
+	builtin := parseAll(gen.Libs, bag, req.Workers)
+	editorLibs := parseAll(gen.EditorLibs, bag, req.Workers)
 	if bag.HasErrors() {
 		return abort(bag, "parse")
 	}
@@ -167,7 +171,7 @@ func Compile(req Request) Result {
 	}
 	reg.InternDerivedTypes(&res)
 	al.FreezeTypes()
-	irFiles, lowerBag := lower.LowerProject(project, &res, reg, al)
+	irFiles, lowerBag := lower.LowerProject(project, &res, reg, al, req.Workers)
 	mergeBag(bag, lowerBag)
 	// Fail closed on derived shapes lower requested but the
 	// pre-intern walk missed (D2): before this gate they fell
@@ -192,7 +196,7 @@ func Compile(req Request) Result {
 		GraphID:       assembly.GraphIDFunc(ed), DisplayPath: assembly.DisplayPathFunc(),
 		HasEditor: ed != nil, TupleAssembly: ed != nil && ed.Contract.TupleAssembly,
 	}
-	graphRes := emit.EmitGraphs(irFiles, deps)
+	graphRes := emit.EmitGraphs(irFiles, deps, req.Workers)
 	mergeBag(bag, graphRes.Diags)
 	asms, asmBag := emit.EmitAssemblies(irFiles, deps)
 	mergeBag(bag, asmBag)
@@ -265,6 +269,7 @@ func Compile(req Request) Result {
 	if vb := validate.Validate(validate.Options{
 		Files: bundle.Files, Editor: ed, Mirror: gen.Mirror,
 		AllocatedEnums: allocatedEnums, DerivedIDs: derivedIDs, Roles: roles,
+		Workers: req.Workers,
 	}); vb.HasErrors() {
 		mergeBag(bag, vb)
 		return abort(bag, "validate")

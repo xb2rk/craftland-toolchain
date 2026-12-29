@@ -25,6 +25,18 @@ func DefaultWorkers() int {
 	return n
 }
 
+// Resolve maps a caller-configured worker count to the count
+// the pool should run: <=0 means the default cap. Pipeline
+// stages take explicit counts (configurable via backend/
+// studiowrap config, Phase 9.6) instead of reading the default
+// themselves, so tuning stays a caller decision.
+func Resolve(workers int) int {
+	if workers <= 0 {
+		return DefaultWorkers()
+	}
+	return workers
+}
+
 // ForContext runs fn(worker, index) for every index in [0, jobs).
 // Work is claimed atomically so uneven per-item sizes self-balance;
 // results are written into caller-owned per-index slots and merged

@@ -59,7 +59,7 @@ func runEmit(t *testing.T, files []*ir.File, deps emit.Deps) emit.Result {
 	if deps.DisplayPath == nil {
 		deps.DisplayPath = assembly.DisplayPathFunc()
 	}
-	res := emit.EmitGraphs(files, deps)
+	res := emit.EmitGraphs(files, deps, 0)
 	return res
 }
 

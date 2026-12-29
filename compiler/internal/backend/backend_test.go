@@ -107,6 +107,33 @@ func TestBackendCompilePublishHermetic(t *testing.T) {
 	}
 }
 
+// Worker count is configuration, never semantics: compiles at
+// 1 and 8 workers must produce byte-identical bundles and the
+// same identity (Phase 9.6a plumbing pin).
+func TestBackendWorkersInvariant(t *testing.T) {
+	files := []source.File{{Path: "Assets/Main.fcg", Bytes: []byte(mainSrc)}}
+	b := backend.New()
+	one, err := b.Compile(fakeInputs(files), backend.CompileOptions{Mode: session.ModeFull, Manifest: true, Workers: 1})
+	if err != nil {
+		t.Fatalf("workers=1: %v", err)
+	}
+	eight, err := b.Compile(fakeInputs(files), backend.CompileOptions{Mode: session.ModeFull, Manifest: true, Workers: 8})
+	if err != nil {
+		t.Fatalf("workers=8: %v", err)
+	}
+	if one.Identity.Key != eight.Identity.Key {
+		t.Fatalf("identity differs by workers: %s vs %s", one.Identity.Key, eight.Identity.Key)
+	}
+	if len(one.Files) != len(eight.Files) {
+		t.Fatalf("file counts differ: %d vs %d", len(one.Files), len(eight.Files))
+	}
+	for name, data := range one.Files {
+		if string(eight.Files[name]) != string(data) {
+			t.Fatalf("file %s differs between workers=1 and workers=8", name)
+		}
+	}
+}
+
 // Diagnostic failure surfaces as ErrCompileFailed with the
 // diagnostics on the bundle and no files.
 func TestBackendCompileFailure(t *testing.T) {

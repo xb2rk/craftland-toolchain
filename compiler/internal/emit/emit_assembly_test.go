@@ -67,7 +67,7 @@ func runAsmPipeline(t *testing.T, mirror *toolchain.Mirror) asmPipeline {
 	reg.AllocateNamedSymbols(al)
 	reg.InternDerivedTypes(&res)
 	al.FreezeTypes()
-	irFiles, bag := lower.LowerProject(project, &res, reg, al)
+	irFiles, bag := lower.LowerProject(project, &res, reg, al, 0)
 	if bag.HasErrors() {
 		t.Fatalf("lower diags: %v", bag.Items())
 	}

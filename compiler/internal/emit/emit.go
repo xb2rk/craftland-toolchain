@@ -180,11 +180,11 @@ func newBuilder(files []*ir.File, deps *Deps) *builder {
 // clone sharing the indexes with its own Bag; messages and
 // diagnostics merge back in input order, byte-identical for
 // any worker count.
-func EmitGraphs(files []*ir.File, deps Deps) Result {
+func EmitGraphs(files []*ir.File, deps Deps, workers int) Result {
 	base := newBuilder(files, &deps)
 	bags := make([]*contract.Bag, len(files))
 	msgs := make([]*wire.Msg, len(files))
-	parallel.ForContext(context.Background(), parallel.DefaultWorkers(), len(files), func(_, i int) {
+	parallel.ForContext(context.Background(), parallel.Resolve(workers), len(files), func(_, i int) {
 		f := files[i]
 		if f == nil || f.Graph == nil {
 			return

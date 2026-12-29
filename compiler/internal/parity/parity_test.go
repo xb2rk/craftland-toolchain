@@ -276,7 +276,7 @@ func TestCorpusLowerSmokeDeterministic(t *testing.T) {
 		res := sema.CheckProgram(reg, files, sema.PlatformGate{})
 		reg.InternDerivedTypes(&res)
 		al.FreezeTypes()
-		irFiles, bag := lower.LowerProject(files, &res, reg, al)
+		irFiles, bag := lower.LowerProject(files, &res, reg, al, 0)
 		var sb strings.Builder
 		for _, f := range irFiles {
 			dumpValue(&sb, reflect.ValueOf(f), 0)
@@ -291,7 +291,7 @@ func TestCorpusLowerSmokeDeterministic(t *testing.T) {
 			GraphID:       assembly.GraphIDFunc(nil),
 			DisplayPath:   assembly.DisplayPathFunc(),
 		}
-		emitRes := emit.EmitGraphs(irFiles, deps)
+		emitRes := emit.EmitGraphs(irFiles, deps, 0)
 		for _, g := range emitRes.Graphs {
 			dumpValue(&sb, reflect.ValueOf(g.Msg), 0)
 			sb.WriteString("\n")

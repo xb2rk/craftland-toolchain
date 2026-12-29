@@ -23,6 +23,10 @@ type CompileOptions struct {
 	Mode     session.Mode
 	Manifest bool
 	Cache    *blobstore.Store
+	// Workers caps the deterministic stage pools; 0 selects
+	// the parallel package default. Output is identical for
+	// any count.
+	Workers int
 }
 
 // Backend is the compile adapter over session. It is stateless;
@@ -59,11 +63,13 @@ func (b *Backend) Compile(in PreparedInputs, opts CompileOptions) (VerifiedBundl
 		Manifest:   opts.Manifest,
 		Gate:       gate,
 		Cache:      opts.Cache,
+		Workers:    opts.Workers,
 	})
 	vb := VerifiedBundle{
 		Producer:        ProducerName,
 		ProducerVersion: ProducerVersion,
 		Diagnostics:     res.Diags.Items(),
+		oracle:          res.ReturnOracle,
 	}
 	vb.Validation = validationOf(res.Diags)
 	if res.Diags.HasErrors() {

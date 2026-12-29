@@ -20,6 +20,7 @@ import (
 
 	"craftland/compiler/internal/assembly"
 	"craftland/compiler/internal/contract"
+	"craftland/compiler/internal/sema"
 	"craftland/compiler/internal/source"
 	"craftland/compiler/internal/toolchain"
 )
@@ -292,7 +293,18 @@ type VerifiedBundle struct {
 	Proof           Proof                 `json:"proof"`
 	Diagnostics     []contract.Diagnostic `json:"diagnostics,omitempty"`
 	Validation      ValidationResult      `json:"validation"`
+
+	// oracle is this compile's return-class witness oracle
+	// (parity binding); not serialized, exposed via
+	// ReturnOracle for shadow-mode comparison (Phase 9.6).
+	oracle sema.ReturnClassOracle
 }
+
+// ReturnOracle returns the return-class oracle bound during
+// this compile, or nil when the compile aborted before checks
+// completed. Parity's comparator uses it to bind return-class
+// witnesses against the candidate's own registry.
+func (vb VerifiedBundle) ReturnOracle() sema.ReturnClassOracle { return vb.oracle }
 
 // SortSourceFiles returns a defensive sorted copy by path (the
 // canonical input order for digests).
