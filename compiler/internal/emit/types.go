@@ -47,6 +47,18 @@ func carrierOf(t ir.TypeRef) dialect.BuiltinType {
 		return dialect.BuiltinInt
 	case dialect.ScalarFloat:
 		return dialect.BuiltinFloat
+	case dialect.ScalarList:
+		return dialect.BuiltinList
+	case dialect.ScalarMap:
+		return dialect.BuiltinMap
+	}
+	if gp, ok := t.Payload.(*ir.GenericPayload); ok {
+		switch gp.Family {
+		case ir.FamilyList:
+			return dialect.BuiltinList
+		case ir.FamilyMap:
+			return dialect.BuiltinMap
+		}
 	}
 	return dialect.BuiltinUnknown
 }

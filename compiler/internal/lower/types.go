@@ -135,6 +135,19 @@ func (l *lowerer) convertGeneric(h sema.TypeHandle, span contract.Span, fam ir.G
 	return l.stampIDs(out, h)
 }
 
+// isMapTypeHandle reports whether a checked type handle is a
+// map shape (direct Map<K,V> or generic family map), used to
+// reclassify bare {} literals by their target type in expr.
+func isMapTypeHandle(h sema.TypeHandle) bool {
+	switch p := h.Payload.(type) {
+	case *sema.MapTypePayload:
+		return true
+	case *sema.GenericTypePayload:
+		return p.Family == dialect.FamilyMap
+	}
+	return false
+}
+
 // numericID resolves the allocated numeric ID for a named type
 // handle. diag reports whether a miss is an error: project
 // symbols must have been allocated by the symbol phase;

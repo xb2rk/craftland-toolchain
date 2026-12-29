@@ -74,6 +74,64 @@ func runPipeline(t *testing.T, mutate func(*sema.CheckResult)) *pipeline {
 	return &pipeline{files: project, reg: reg, res: res, al: al, ir: irFiles, bag: bag}
 }
 
+// TestEmptyBraceLiteralByTargetType pins type-directed
+// lowering of the bare {} literal: the parser speculatively
+// parses it as a list, but in a Map-typed field it must
+// lower to an (empty) map literal — stock encodes IsMap,
+// and an IsList value in a map field surfaces at runtime
+// as a nil/incorrect map. In a List-typed field it stays a
+// list literal.
+func TestEmptyBraceLiteralByTargetType(t *testing.T) {
+	src := `static graph Main {
+  _M Map<string, int> = {}
+  _L List<int> = {}
+}
+`
+	bag := &contract.Bag{}
+	project := []*ast.File{parser.ParseFile(source.File{
+		ID: contract.FileID(1), Path: "Assets/Main.fcg", Bytes: []byte(src),
+	}, bag)}
+	if bag.HasErrors() {
+		t.Fatalf("parse diags: %v", bag.Items())
+	}
+	builtin := parseAt(t, "builtin/Lib.fcc")
+	reg := sema.Build(project, builtin, nil, nil)
+	res := sema.CheckProgram(reg, project, sema.PlatformGate{})
+	if res.Diags.HasErrors() {
+		t.Fatalf("checker diags: %v", res.Diags.Items())
+	}
+	al := alloc.New(dialect.IDFloor, nil)
+	reg.AttachAllocator(al)
+	reg.AllocateNamedSymbols(al)
+	reg.InternDerivedTypes(&res)
+	al.FreezeTypes()
+	irFiles, lbag := lower.LowerProject(project, &res, reg, al, 0)
+	if lbag.HasErrors() {
+		t.Fatalf("lower diags: %v", lbag.Items())
+	}
+	var g *ir.Graph
+	for _, f := range irFiles {
+		if f.Graph != nil && f.Graph.Name == "Main" {
+			g = f.Graph
+		}
+	}
+	if g == nil {
+		t.Fatal("Main graph not lowered")
+	}
+	kinds := map[string]ir.ExprKind{}
+	for _, fld := range g.Fields {
+		if fld.Init != nil {
+			kinds[fld.Name] = fld.Init.Kind
+		}
+	}
+	if kinds["_M"] != ir.ExprMapLit {
+		t.Errorf("_M init kind = %v, want ExprMapLit (bare {} in Map field)", kinds["_M"])
+	}
+	if kinds["_L"] != ir.ExprListLit {
+		t.Errorf("_L init kind = %v, want ExprListLit (bare {} in List field)", kinds["_L"])
+	}
+}
+
 func mainGraph(t *testing.T, p *pipeline) *ir.Graph {
 	t.Helper()
 	for _, f := range p.ir {

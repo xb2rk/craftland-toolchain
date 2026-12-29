@@ -85,6 +85,13 @@ const (
 	// ZeroBigFloat is the BigFloatValue wire form (zero
 	// mantissa/exponent, both fields omitted on the wire).
 	ZeroBigFloat
+	// ZeroList is the empty-list wire form (IsList flag, no
+	// elements): a non-nil empty list, unlike ZeroNone's
+	// empty VarValue (nil).
+	ZeroList
+	// ZeroMap is the empty-map wire form (IsMap flag plus an
+	// empty MapValue): a non-nil empty map.
+	ZeroMap
 )
 
 // EnumStorageKind is how an enum's member values are stored for

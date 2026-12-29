@@ -106,12 +106,24 @@ func (l *lowerer) expr(e ast.Expr) *ir.Expr {
 		out.Kind = ir.ExprIndex
 		out.Payload = &ir.IndexPayload{Object: l.expr(v.Object), Index: l.expr(v.Index), BracketSpan: v.BracketSpan}
 	case *ast.ListLitExpr:
-		out.Kind = ir.ExprListLit
-		p := &ir.ListPayload{ElemType: l.convertBySpanPtr(v.Type)}
-		for _, el := range v.Elems {
-			p.Elems = append(p.Elems, l.expr(el))
+		// The parser speculatively parses bare {} as an empty
+		// list (it has no expected-type context); when the
+		// checked verdict type is a map, reclassify to the
+		// empty map literal — stock encodes IsMap there, and
+		// an IsList value in a map field reads back as a nil
+		// map at runtime (V1 localDefault type-directed path).
+		if len(v.Elems) == 0 && v.Type == nil && rv.HasType && isMapTypeHandle(rv.Type) {
+			out.Kind = ir.ExprMapLit
+			et := l.convertType(rv.Type, e.Span())
+			out.Payload = &ir.MapPayload{ElemType: &et}
+		} else {
+			out.Kind = ir.ExprListLit
+			p := &ir.ListPayload{ElemType: l.convertBySpanPtr(v.Type)}
+			for _, el := range v.Elems {
+				p.Elems = append(p.Elems, l.expr(el))
+			}
+			out.Payload = p
 		}
-		out.Payload = p
 	case *ast.MapLitExpr:
 		out.Kind = ir.ExprMapLit
 		p := &ir.MapPayload{ElemType: l.convertBySpanPtr(v.Type)}

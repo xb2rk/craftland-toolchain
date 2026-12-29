@@ -188,6 +188,63 @@ func TestEmitEnvelopeAndParams(t *testing.T) {
 	}
 }
 
+// TestEmitCollectionZeroValues pins stock zero shapes for
+// uninitialized collection fields: a Map field's VarDef
+// value is IsMap with an empty MapValue (non-nil map at
+// runtime), a List field's is IsList — never the empty
+// VarValue (nil) the generic ZeroNone path produced.
+func TestEmitCollectionZeroValues(t *testing.T) {
+	intT := intType()
+	strT := scalar(dialect.BuiltinString)
+	mapT := ir.TypeRef{
+		Class: ir.TypeGeneric,
+		IDs:   ir.TypeIDs{Storage: dialect.ID(dialect.AssemblyFamilyMap), HasStorage: true},
+		Payload: &ir.GenericPayload{Family: ir.FamilyMap,
+			Args: []ir.TypeRef{strT, intT}},
+	}
+	listT := ir.TypeRef{
+		Class: ir.TypeGeneric,
+		IDs:   ir.TypeIDs{Storage: dialect.ID(dialect.AssemblyFamilyList), HasStorage: true},
+		Payload: &ir.GenericPayload{Family: ir.FamilyList,
+			Args: []ir.TypeRef{intT}},
+	}
+	files := []*ir.File{{
+		Path: "Assets/Main.fcg", Kind: ir.GraphFileKind,
+		Graph: &ir.Graph{
+			Name: "Main", Static: true, Module: "Assets/Main.fcg", Span: sp(1, 1),
+			Fields: []ir.Field{
+				{Name: "M", NameSpan: sp(2, 3), Type: &mapT, Span: sp(2, 3)},
+				{Name: "L", NameSpan: sp(3, 3), Type: &listT, Span: sp(3, 3)},
+			},
+		},
+	}}
+	res := runEmit(t, files, emit.Deps{HasEditor: true})
+	if res.Diags.HasErrors() {
+		t.Fatalf("diags: %v", res.Diags.Items())
+	}
+	vars := res.Graphs[0].Msg.GetMessages(wire.Graph_Variables)
+	if len(vars) != 2 {
+		t.Fatalf("vars = %d", len(vars))
+	}
+	mv := vars[0].GetMessage(wire.VarDef_Value)
+	if mv == nil {
+		t.Fatal("map field zero value omitted (nil map at runtime)")
+	}
+	if v, _ := mv.GetVar(wire.VarValue_IsMap); v != 1 {
+		t.Errorf("map zero IsMap = %d, want 1 (%+v)", v, mv)
+	}
+	if mv.GetMessage(wire.VarValue_MapValue) == nil {
+		t.Errorf("map zero MapValue missing: %+v", mv)
+	}
+	lv := vars[1].GetMessage(wire.VarDef_Value)
+	if lv == nil {
+		t.Fatal("list field zero value omitted (nil list at runtime)")
+	}
+	if v, _ := lv.GetVar(wire.VarValue_IsList); v != 1 {
+		t.Errorf("list zero IsList = %d, want 1 (%+v)", v, lv)
+	}
+}
+
 // TestEmitLiteralForms pins literal encoding through VarDef
 // initializers, including BigFloat promotion and boxed int64.
 func TestEmitLiteralForms(t *testing.T) {
