@@ -669,11 +669,16 @@ Thứ tự increment:
    nguyên tử, mặc định 4 workers theo số đo PVZ của V1, caller sở hữu per-index slots và merge
    theo thứ tự canonical). Đã song song hoá: session `parseAll`, `lower.LowerProject` (lowerer +
    Bag riêng theo file trên index read-only dùng chung), `assembly.WriteBundle` staged writes,
-   `validate` vòng `checkGraph` theo graph. Đo cold no-cache trên 6 project thật trước/sau:
-   giảm 10–14% wall (PVZ 3.15s→2.86s, fish-it 3.64s→3.25s, StealAPet 2.48s→2.15s; output
-   byte-identical từng project). Còn tuần tự (chờ audit state riêng): emit-graphs (builder dùng
-   chung), check/intern (whole-program), validate decode/loadAssemblies, materialize encode +
-   ValidateRows. Row matrix `seam-parallel` → ported cùng commit.
+   `validate` vòng `checkGraph` theo graph (wave 1: −10–14%). Wave 2 cùng ngày, sau khi audit
+   state từng stage: `emit.EmitGraphs` (builder clone dùng chung index read-only, anonFuncs là
+   state tạm theo graph), validate decode loop + ScriptDepend loop (slots + Bag riêng, merge
+   sorted-gid), `assembly.Materialize` encode/naming (merge giữ ngữ nghĩa fail-đầu-tiên-theo-
+   thứ-tự-input). Đo cold no-cache 6 project: wave2 giảm thêm ~25% so với wave1, tổng −32..37%
+   so với bản trước parallel (PVZ 3.15s→2.16s, DigAPet 3.03s→1.91s, StealAPet 2.48s→1.67s;
+   output byte-identical từng wave). Còn tuần tự (audit đã kết luận khó/nguy hiểm): check + intern
+   (whole-program state của sema), validate `loadAssemblies` (ghi bảng symbol), graphrow +
+   `ValidateRows` ở session/assembly (đang cân nhắc đợt 3), `EmitAssemblies` (0.2%, bỏ qua).
+   Row matrix `seam-parallel` → ported cùng commit wave 1.
 4. **Backend public API**: `contract`/`backend` kiểu V1 (`LoadInputs`, `BundleIdentity`, `Proof`,
    `CompareOutputs`) để wrapper/daemon dùng mà không chạm internals.
 5. **Daemon / hot-reload**: vòng lặp mỏng quanh session — giữ `Generation` + `Index` + program;

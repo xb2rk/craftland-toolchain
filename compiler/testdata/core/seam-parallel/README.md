@@ -7,5 +7,8 @@ extra work) plus the full `go test ./compiler/...` suite and the
 with the pool active. Stages parallelized: session `parseAll`,
 `lower.LowerProject` (per-file lowerer + Bag, merged in input
 order), `assembly.WriteBundle` staged writes (first error in
-sorted-name order), and `validate` per-graph `checkGraph`
-(Bags merged in sorted-gid order).
+sorted-name order), `validate` per-graph `checkGraph`
+(Bags merged in sorted-gid order), `emit.EmitGraphs`
+(builder clones over read-only indexes), the validate
+decode + ScriptDepend loops, and `assembly.Materialize`
+encode/naming (merge replays first-failure-in-input-order).

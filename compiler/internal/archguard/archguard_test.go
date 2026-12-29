@@ -661,7 +661,9 @@ var internalImportAllowlist = map[string][]string{
 	// payloads + registry identity facts), alloc (frozen ID
 	// lookups), contract (Bag/spans), toolchain (mirror/editor
 	// ID tables). No frontend/ast edge: emit never sees source.
-	"emit": {"ir", "wire", "dialect", "sema", "contract"}, // identity via Registry oracle only (8R Inc9b; alloc/toolchain edges deleted)
+	// parallel joined at Phase 9.3 wave 2 for EmitGraphs
+	// fan-out (per-file builder clones over read-only indexes).
+	"emit": {"ir", "wire", "dialect", "sema", "contract", "parallel"}, // identity via Registry oracle only (8R Inc9b; alloc/toolchain edges deleted)
 	// assembly (Phase 5): consumes emitted wire (emit/wire),
 	// IR facts sources (ir/sema), frozen IDs (alloc), the
 	// editor tier (toolchain), dialect constants, and

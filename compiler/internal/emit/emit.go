@@ -1,11 +1,13 @@
 package emit
 
 import (
+	"context"
 	"fmt"
 
 	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/ir"
+	"craftland/compiler/internal/parallel"
 	"craftland/compiler/internal/sema"
 	"craftland/compiler/internal/wire"
 )
@@ -168,14 +170,41 @@ func newBuilder(files []*ir.File, deps *Deps) *builder {
 
 // EmitGraphs encodes every graph file in files, in input
 // order. Header files produce no graph output.
+//
+// Graphs encode in parallel (Phase 9.3, second wave): the
+// index maps built by indexFiles are read-only during encode
+// (audit: emitGraph only reads graphFields/graphFuncs/
+// graphModules/tupleFields + deps) and the only per-graph
+// mutable state is anonFuncs (reset at emitGraph entry, drained
+// at exit) and the diagnostic Bag. Each file therefore gets a
+// clone sharing the indexes with its own Bag; messages and
+// diagnostics merge back in input order, byte-identical for
+// any worker count.
 func EmitGraphs(files []*ir.File, deps Deps) Result {
-	b := newBuilder(files, &deps)
-	res := Result{Diags: b.bag}
-	for _, f := range files {
+	base := newBuilder(files, &deps)
+	bags := make([]*contract.Bag, len(files))
+	msgs := make([]*wire.Msg, len(files))
+	parallel.ForContext(context.Background(), parallel.DefaultWorkers(), len(files), func(_, i int) {
+		f := files[i]
 		if f == nil || f.Graph == nil {
-			continue
+			return
 		}
-		res.Graphs = append(res.Graphs, EmittedGraph{Path: f.Path, Msg: b.emitGraph(f)})
+		b := *base // shared read-only indexes + deps
+		b.bag = &contract.Bag{}
+		b.anonFuncs = nil
+		b.curPath = ""
+		b.assemblyTypes = nil
+		msgs[i] = b.emitGraph(f)
+		bags[i] = b.bag
+	})
+	res := Result{Diags: &contract.Bag{}}
+	for i, f := range files {
+		if bags[i] != nil { // graph file (Bag slot set even if Msg were nil)
+			for _, d := range bags[i].Items() {
+				res.Diags.Add(d)
+			}
+			res.Graphs = append(res.Graphs, EmittedGraph{Path: f.Path, Msg: msgs[i]})
+		}
 	}
 	return res
 }

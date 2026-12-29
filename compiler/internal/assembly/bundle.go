@@ -70,43 +70,74 @@ func Materialize(in BundleInput, diags *contract.Bag) (Bundle, *contract.Bag) {
 		return fail(RuleAssemblyInvalid, "materializing bundle needs an editor snapshot")
 	}
 	files := make(map[string][]byte, len(in.Graphs)+len(in.Assemblies)+1)
-	put := func(name string, payload []byte, path string) bool {
-		if name == "" || filepath.Base(name) != name || !filepath.IsLocal(name) {
-			bag.Errorf(RuleAssemblyInvalid, contract.PhaseAssembly, contract.Span{Path: path}, "unusable bundle file name %q for %s", name, path)
-			return false
-		}
-		if _, dup := files[name]; dup {
-			bag.Errorf(RuleAssemblyDuplicate, contract.PhaseAssembly, contract.Span{Path: path}, "duplicate bundle file name %q for %s", name, path)
-			return false
-		}
-		files[name] = wire.WrapBlob(payload)
-		return true
+	// Encoding is independent per item, so naming (EditorBlobID,
+	// a pure editor-table lookup) and wire encoding fan out on
+	// the pool into per-index slots (Phase 9.3, second wave).
+	// The merge below replays the original order-sensitive
+	// semantics exactly: the first failure in input order wins,
+	// duplicate names are detected against earlier slots only,
+	// and a failure discards the whole bundle.
+	type encodedItem struct {
+		name     string
+		payload  []byte // wrapped blob, ready to store
+		path     string
+		kind     string // "graph" | "assembly" (error wording)
+		blobErr  error
+		identGot string // non-empty: graph identity mismatch detail
+		identID  string
 	}
+	items := make([]encodedItem, 0, len(in.Graphs)+len(in.Assemblies))
 	for _, g := range in.Graphs {
-		id, err := EditorBlobID(in.Editor, g.Path)
-		if err != nil {
-			return fail(RuleAssemblyInvalid, "graph %s: %v", g.Path, err)
-		}
-		// V1 bundle identity check: a graph message carrying an
-		// ID must carry this file's ID (hand-built hermetic
-		// messages with no ID field pass; a wrong ID fails).
-		if g.Msg != nil {
-			if got := g.Msg.GetString(wire.Graph_ID); got != "" && got != id {
-				return fail(RuleAssemblyInvalid, "graph identity %q does not bind to path %s", got, g.Path)
-			}
-		}
-		if !put(id, wire.EncodeMsg(g.Msg), g.Path) {
-			return Bundle{}, bag
-		}
+		items = append(items, encodedItem{path: g.Path, kind: "graph"})
 	}
 	for _, a := range in.Assemblies {
-		id, err := EditorBlobID(in.Editor, a.Path)
+		items = append(items, encodedItem{path: a.Path, kind: "assembly"})
+	}
+	parallel.ForContext(context.Background(), parallel.DefaultWorkers(), len(items), func(_, i int) {
+		it := &items[i]
+		id, err := EditorBlobID(in.Editor, it.path)
 		if err != nil {
-			return fail(RuleAssemblyInvalid, "assembly %s: %v", a.Path, err)
+			it.blobErr = err
+			return
 		}
-		if !put(id+".fccb", wire.EncodeMsg(a.Msg), a.Path) {
+		var msg *wire.Msg
+		var name string
+		if it.kind == "graph" {
+			g := in.Graphs[i]
+			msg = g.Msg
+			name = id
+			// V1 bundle identity check: a graph message carrying an
+			// ID must carry this file's ID (hand-built hermetic
+			// messages with no ID field pass; a wrong ID fails).
+			if msg != nil {
+				if got := msg.GetString(wire.Graph_ID); got != "" && got != id {
+					it.identGot, it.identID = got, it.path
+					return
+				}
+			}
+		} else {
+			msg = in.Assemblies[i-len(in.Graphs)].Msg
+			name = id + ".fccb"
+		}
+		it.name = name
+		it.payload = wire.WrapBlob(wire.EncodeMsg(msg))
+	})
+	for _, it := range items {
+		if it.blobErr != nil {
+			return fail(RuleAssemblyInvalid, "%s %s: %v", it.kind, it.path, it.blobErr)
+		}
+		if it.identGot != "" {
+			return fail(RuleAssemblyInvalid, "graph identity %q does not bind to path %s", it.identGot, it.identID)
+		}
+		if it.name == "" || filepath.Base(it.name) != it.name || !filepath.IsLocal(it.name) {
+			bag.Errorf(RuleAssemblyInvalid, contract.PhaseAssembly, contract.Span{Path: it.path}, "unusable bundle file name %q for %s", it.name, it.path)
 			return Bundle{}, bag
 		}
+		if _, dup := files[it.name]; dup {
+			bag.Errorf(RuleAssemblyDuplicate, contract.PhaseAssembly, contract.Span{Path: it.path}, "duplicate bundle file name %q for %s", it.name, it.path)
+			return Bundle{}, bag
+		}
+		files[it.name] = it.payload
 	}
 	if in.Manifest != nil {
 		data, err := json.MarshalIndent(in.Manifest, "", "  ")

@@ -123,40 +123,63 @@ func Validate(opts Options) *contract.Bag {
 	t.mergeEditorProps(opts.Editor)
 
 	// Graph inventory: every declared graph must exist, decode,
-	// carry its own ID, and bind to its manifest path.
-	graphsByID := map[string]*wire.Msg{}
-	for _, gid := range contract.SortedKeys(manifest.GraphID2Path) {
+	// carry its own ID, and bind to its manifest path. Decoding
+	// is independent per graph (files/manifest read-only), so it
+	// fans out on the pool into per-index slots (Phase 9.3,
+	// second wave); diagnostics and the graphsByID table rebuild
+	// in sorted-gid order below.
+	inventoryGids := contract.SortedKeys(manifest.GraphID2Path)
+	decoded := make([]*wire.Msg, len(inventoryGids))
+	decodeBags := make([]*contract.Bag, len(inventoryGids))
+	parallel.ForContext(context.Background(), parallel.DefaultWorkers(), len(inventoryGids), func(_, i int) {
+		gid := inventoryGids[i]
+		localBag := &contract.Bag{}
+		defer func() { decodeBags[i] = localBag }()
+		fail := func(rule contract.RuleID, format string, args ...any) {
+			localBag.Errorf(rule, contract.PhaseValidate, contract.Span{}, format, args...)
+		}
 		rel := manifest.GraphID2Path[gid]
 		if !filepath.IsLocal(gid) || filepath.Base(gid) != gid || strings.Contains(gid, "\\") {
 			fail(RuleInventory, "validate: invalid graph ID %q", gid)
-			continue
+			return
 		}
 		if !strings.HasSuffix(rel, ".fcg") {
 			fail(RuleInventory, "validate: graph path %q is not an .fcg", rel)
-			continue
+			return
 		}
 		if source := assembly.BlobSourcePath(gid); strings.TrimPrefix(source, "./") != strings.TrimPrefix(rel, "./") {
 			fail(RuleInventory, "validate: graph ID %q does not bind to %q", gid, rel)
-			continue
+			return
 		}
 		data, ok := files[gid]
 		if !ok {
 			fail(RuleInventory, "validate: missing graph blob %q", gid)
-			continue
+			return
 		}
 		g := decodeBlob(data, wire.MsgGraph)
 		if g == nil {
 			fail(RuleInvalid, "validate: graph %s (%s): missing UGC blob envelope or empty payload", gid, rel)
-			continue
+			return
 		}
 		if err := checkUnknown(g); err != nil {
 			fail(RuleUnknownField, "validate: graph %s: %v", gid, err)
 		}
 		if got := g.GetString(wire.Graph_ID); got != gid {
 			fail(RuleInventory, "validate: graph %s (%s) carries ID %q", gid, rel, got)
-			continue
+			return
 		}
-		graphsByID[gid] = g
+		decoded[i] = g
+	})
+	graphsByID := map[string]*wire.Msg{}
+	for i, gid := range inventoryGids {
+		if b := decodeBags[i]; b != nil {
+			for _, d := range b.Items() {
+				bag.Add(d)
+			}
+		}
+		if decoded[i] != nil {
+			graphsByID[gid] = decoded[i]
+		}
 	}
 	for _, name := range contract.SortedKeys(files) {
 		if name == assembly.ScriptManifestFileName || strings.HasSuffix(name, ".fccb") || strings.HasSuffix(name, ".json") {
@@ -169,12 +192,23 @@ func Validate(opts Options) *contract.Bag {
 
 	// ScriptDepend rows: IDs must resolve, partial props must
 	// belong to their declared owner.
-	allowedProps := map[string]map[dialect.ID]bool{}
-	for _, gid := range contract.SortedKeys(manifest.ScriptDepend) {
+	// Dependency rows check independently per gid (symbol
+	// tables/files read-only; the allowed set is built locally),
+	// so this loop fans out the same way (Phase 9.3 wave 2).
+	depGids := contract.SortedKeys(manifest.ScriptDepend)
+	allowedSlots := make([]map[dialect.ID]bool, len(depGids))
+	depBags := make([]*contract.Bag, len(depGids))
+	parallel.ForContext(context.Background(), parallel.DefaultWorkers(), len(depGids), func(_, i int) {
+		gid := depGids[i]
+		localBag := &contract.Bag{}
+		defer func() { depBags[i] = localBag }()
+		fail := func(rule contract.RuleID, format string, args ...any) {
+			localBag.Errorf(rule, contract.PhaseValidate, contract.Span{}, format, args...)
+		}
 		row := manifest.ScriptDepend[gid]
 		if !filepath.IsLocal(gid) || filepath.Base(gid) != gid || strings.Contains(gid, "\\") {
 			fail(RuleInventory, "validate: invalid dependency key %q", gid)
-			continue
+			return
 		}
 		if manifest.GraphID2Path[gid] == "" {
 			if _, ok := files[gid+".fccb"]; !ok {
@@ -228,7 +262,18 @@ func Validate(opts Options) *contract.Bag {
 				allowed[id] = true
 			}
 		}
-		allowedProps[gid] = allowed
+		allowedSlots[i] = allowed
+	})
+	allowedProps := map[string]map[dialect.ID]bool{}
+	for i, gid := range depGids {
+		if b := depBags[i]; b != nil {
+			for _, d := range b.Items() {
+				bag.Add(d)
+			}
+		}
+		if allowedSlots[i] != nil {
+			allowedProps[gid] = allowedSlots[i]
+		}
 	}
 
 	// Per-graph semantic checks (signatures, rule events,
