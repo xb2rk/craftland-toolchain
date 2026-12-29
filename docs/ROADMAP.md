@@ -720,7 +720,11 @@ Quyết định 2026-12-29 (chủ dự án): thay đợt 3 song song hoá (graph
 ưu tiên mổ xẻ nội bộ từng package để code dễ đọc/bảo trì dễ dàng và tối ưu sau đó rẻ hơn.
 Big-bang/breaking-change được phép *trong ranh giới một package*; không tính năng mới trong phase này.
 
-- **10.0 Audit (đọc, chưa sửa code)**: `docs/PHASE10-AUDIT.md` — mỗi package một mục: code chết /
+- **10.0 Audit — DONE 2026-12-29** (`docs/PHASE10-AUDIT.md`): 32.725 dòng sống, 68 hàm
+  unreachable (deadcode từ hai cmd), 568 dòng comment khảo cổ, sema 140 exported funcs là
+  điểm phình lớn nhất; `source.Snapshot` toàn bộ API không có caller production (quyết định
+  nối vào backend hoặc xoá ở 10.2); backlog 10.1–10.9 đã xếp hạng ROI/rủi ro trong audit.
+  - **10.0 Audit (đọc, chưa sửa code)**: `docs/PHASE10-AUDIT.md` — mỗi package một mục: code chết /
   export thừa (785 exported symbols hiện tại chưa ai đối chiếu caller), comment khảo cổ
   (~630 chỗ nhắc V1/V2/V3/"Phase N" trong code sống — chuẩn hoá: giữ pin nguồn ngắn, xoá lịch sử
   kể chuyện, đúng luật AGENTS), hàm dài/nặng state (`wire.IDSpaceOf` 263, `lower.eventListener`
