@@ -3,31 +3,33 @@ package sema
 import (
 	"path/filepath"
 
+	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/frontend/ast"
 )
 
-// memberRule is one ordered row of member resolution, in V1
-// bindExpectedType/bindProperty order. A rule returns handled
-// when it owns the member (even when it diagnoses); the first
-// handling rule wins.
-type memberRule struct {
-	id  string
-	why string
-	try func(c *checker, v *ast.MemberExpr) (TypeHandle, bool)
+// memberCtx is the per-question input of member resolution:
+// the checker plus the member expression being resolved.
+type memberCtx struct {
+	c *checker
+	v *ast.MemberExpr
 }
 
-// memberRulesList builds the ordered table per call: a package
+// memberRulesList is the ordered table of member resolution on
+// the shared contract runner, in V1
+// bindExpectedType/bindProperty order. A row reports handled
+// when it owns the member (even when it diagnoses); the first
+// handling row wins. The table is built per call: a package
 // var would form an initialization cycle through checkExpr.
-func memberRulesList() []memberRule {
-	return []memberRule{
-		{"member-import-alias", "alias-qualified project/editor graph member (V1 graphImport/bindEditorGraphField)", (*checker).ruleMemberImportAlias},
-		{"member-editor-part-import", "part-import alias to an editor declare graph (V1 bindEditorGraphField)", (*checker).ruleMemberEditorPartImport},
-		{"member-qualified-event", "qualified event value (V1 bindEvent)", (*checker).ruleMemberQualifiedEvent},
-		{"member-enum-head", "Enum.Member on a type-name head (V1 bindEnum)", (*checker).ruleMemberEnumHead},
-		{"member-three-part", "Qual.Enum.Member / Qual.Component.Member (V1 bindEnum/bindPropertyValue)", (*checker).ruleMemberThreePart},
-		{"member-type-head", "Graph.Field / Component.Field on a type-name head (V1 bindGraphField/bindPropertyValue static)", (*checker).ruleMemberTypeHead},
-		{"member-typed-object", "field/property/axis on a typed receiver (V1 bindProperty/bindVectorAxis/bindTupleField/bindGraphField)", (*checker).ruleMemberTypedObject},
+func memberRulesList() []contract.Row[memberCtx, TypeHandle] {
+	return []contract.Row[memberCtx, TypeHandle]{
+		{Rule: contract.Rule{ID: "member-import-alias", Why: "alias-qualified project/editor graph member", Source: "V1 graphImport/bindEditorGraphField"}, Try: func(x memberCtx) (TypeHandle, bool) { return x.c.ruleMemberImportAlias(x.v) }},
+		{Rule: contract.Rule{ID: "member-editor-part-import", Why: "part-import alias to an editor declare graph", Source: "V1 bindEditorGraphField"}, Try: func(x memberCtx) (TypeHandle, bool) { return x.c.ruleMemberEditorPartImport(x.v) }},
+		{Rule: contract.Rule{ID: "member-qualified-event", Why: "qualified event value", Source: "V1 bindEvent"}, Try: func(x memberCtx) (TypeHandle, bool) { return x.c.ruleMemberQualifiedEvent(x.v) }},
+		{Rule: contract.Rule{ID: "member-enum-head", Why: "Enum.Member on a type-name head", Source: "V1 bindEnum"}, Try: func(x memberCtx) (TypeHandle, bool) { return x.c.ruleMemberEnumHead(x.v) }},
+		{Rule: contract.Rule{ID: "member-three-part", Why: "Qual.Enum.Member / Qual.Component.Member", Source: "V1 bindEnum/bindPropertyValue"}, Try: func(x memberCtx) (TypeHandle, bool) { return x.c.ruleMemberThreePart(x.v) }},
+		{Rule: contract.Rule{ID: "member-type-head", Why: "Graph.Field / Component.Field on a type-name head", Source: "V1 bindGraphField/bindPropertyValue static"}, Try: func(x memberCtx) (TypeHandle, bool) { return x.c.ruleMemberTypeHead(x.v) }},
+		{Rule: contract.Rule{ID: "member-typed-object", Why: "field/property/axis on a typed receiver", Source: "V1 bindProperty/bindVectorAxis/bindTupleField/bindGraphField"}, Try: func(x memberCtx) (TypeHandle, bool) { return x.c.ruleMemberTypedObject(x.v) }},
 	}
 }
 
@@ -36,10 +38,8 @@ func memberRulesList() []memberRule {
 // silent unknown type (V3's corpus-gate fallback deliberately
 // not taken).
 func (c *checker) checkMember(v *ast.MemberExpr) TypeHandle {
-	for _, r := range memberRulesList() {
-		if t, handled := r.try(c, v); handled {
-			return t
-		}
+	if t, _, handled := contract.RunOrdered(memberCtx{c: c, v: v}, memberRulesList()); handled {
+		return t
 	}
 	c.diag(RuleSemaUnresolvedName, v.NameSpan, "unresolved member %s", v.Name)
 	c.record(v, Resolved{})

@@ -255,6 +255,14 @@ archguard chống drift; tránh lỗi V1 (god-object, switch chuỗi, key bare-n
    Plantsvspet không cần regen editorGen — snapshot khớp, 489 diag là gap ứng viên thuần.
 1. **Rule engine chung trong `contract`** + migrate 3 bảng sẵn có lên cơ chế chung (`castRules`,
    `memberRulesList`, `attemptMatrix`): thuần refactor, 0 đổi hành vi, fixture theo rule ID giữ nguyên.
+   **DONE (2026-12-29)**: `contract.Rule{ID,Why,Source}` + `Row[C,T]` + `RunOrdered`/`Filter`
+   (`internal/contract/rule.go`, ratchet `contract.Rule`=3/`Row`=2); cả 3 bảng migrate giữ nguyên
+   thứ tự row và rule ID (attempts nhận ID metadata mới `attempt-*`, không phải diagnostic ID);
+   `memberRulesList` giữ builder-per-call tránh init cycle; provenance test pin unique ID +
+   non-empty Why/Source. Cổng thật: `go test ./compiler/... -count=1` 17 package ok, vet sạch,
+   census pvz 0 diag/331 bundleFiles + fishit 0 diag/537 bundleFiles deterministic
+   (`CRAFTLAND_PROJECTS_ROOT=D:\Craftland Projects`), bench `EmitPipeline` 0.973 ms/op vs
+   baseline 1.02 ms/op (−4.6%, trong ngưỡng 5%).
 2. **ID resolution một chủ (increment big-bang trung tâm)**: decision list của `emit/types.go` thành ordered
    rule table ở sema (`storage-*` rows, probe-pinned); lower stamp storage ID + derived ID vào `ir.TypeRef`;
    emit xóa mirror/editor lookup và khôi phục identity từ tên; `assembly/facts` dùng ID đã stamp, xóa `propIDFor` trùng.

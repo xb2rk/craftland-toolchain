@@ -217,6 +217,8 @@ var fieldRatchet = map[string]int{
 	"contract.Diagnostic":       5,
 	"contract.Span":             6,
 	"contract.Bag":              2,
+	"contract.Rule":             3,
+	"contract.Row":              2,
 	"dialect.Carrier":           17,
 	"wire.Msg":                  3,
 	"wire.RawField":             4,

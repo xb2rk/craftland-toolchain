@@ -3,6 +3,7 @@ package sema
 import (
 	"strconv"
 
+	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/frontend/ast"
 )
@@ -115,26 +116,28 @@ type CastResult struct {
 	HasLiteralZero bool
 }
 
-// castRule is one ordered row of the acceptance matrix. The
-// order is V1 bindCast's check order; reordering rows changes
-// which rule a legal cast reports, so tests pin rule IDs.
-type castRule struct {
-	id  CastRuleID
-	why string
-	src string
-	fn  func(r *Registry, target TypeHandle, value CastValue) (CastResult, bool)
+// castCtx is the per-question input of the cast matrix: the
+// registry plus the target/value pair being decided.
+type castCtx struct {
+	reg    *Registry
+	target TypeHandle
+	value  CastValue
 }
 
-var castRules = []castRule{
-	{RuleCastDeclared, "same declared type, nominal parent, or enum element type either side (V1 declarationValueAssignable)", "bind/binding_types.go bindCast", ruleCastDeclared},
-	{RuleCastEnumValue, "enum item flows to its carrier (named base, else string/int)", "bind/binding_types.go enumAssignableTo", ruleCastEnumValue},
-	{RuleCastEnumScalar, "enum storage carrier (int/string) either direction; enum item to string", "bind/binding_types.go enumCast", ruleCastEnumScalar},
-	{RuleCastEntity, "runtime value or enum item asserted to an entity view whose component exists", "bind/binding_types.go entityCast", ruleCastEntity},
-	{RuleCastEnumAccepts, "builtin enum [accept T]: T nominally accepts the value (or its element type)", "bind/enums.go enumAcceptsValue", ruleCastEnumAccepts},
-	{RuleCastRuntimeTarget, "runtime value may be cast to a runtime-cast target shape", "bind/binding_types.go runtimeCastTarget", ruleCastRuntimeTarget},
-	{RuleCastTuple, "stock casts to tuples only from object or List<object>", "bind/binding_types.go tupleCastAllowed", ruleCastTuple},
-	{RuleCastNil, "nil casts to any valid target (default via NilCastDefault)", "bind/binding_types.go bindCast nil branch", ruleCastNil},
-	{RuleCastLiteral, "literal casts: int->int64 parsed, cross-scalar reads target zero slot, else target carrier zero slot", "bind/binding_types.go bindLiteralCast", ruleCastLiteral},
+// castRules is the ordered acceptance matrix on the shared
+// contract runner. The order is V1 bindCast's check order;
+// reordering rows changes which rule a legal cast reports, so
+// tests pin rule IDs.
+var castRules = []contract.Row[castCtx, CastResult]{
+	{Rule: contract.Rule{ID: string(RuleCastDeclared), Why: "same declared type, nominal parent, or enum element type either side (V1 declarationValueAssignable)", Source: "bind/binding_types.go bindCast"}, Try: func(x castCtx) (CastResult, bool) { return ruleCastDeclared(x.reg, x.target, x.value) }},
+	{Rule: contract.Rule{ID: string(RuleCastEnumValue), Why: "enum item flows to its carrier (named base, else string/int)", Source: "bind/binding_types.go enumAssignableTo"}, Try: func(x castCtx) (CastResult, bool) { return ruleCastEnumValue(x.reg, x.target, x.value) }},
+	{Rule: contract.Rule{ID: string(RuleCastEnumScalar), Why: "enum storage carrier (int/string) either direction; enum item to string", Source: "bind/binding_types.go enumCast"}, Try: func(x castCtx) (CastResult, bool) { return ruleCastEnumScalar(x.reg, x.target, x.value) }},
+	{Rule: contract.Rule{ID: string(RuleCastEntity), Why: "runtime value or enum item asserted to an entity view whose component exists", Source: "bind/binding_types.go entityCast"}, Try: func(x castCtx) (CastResult, bool) { return ruleCastEntity(x.reg, x.target, x.value) }},
+	{Rule: contract.Rule{ID: string(RuleCastEnumAccepts), Why: "builtin enum [accept T]: T nominally accepts the value (or its element type)", Source: "bind/enums.go enumAcceptsValue"}, Try: func(x castCtx) (CastResult, bool) { return ruleCastEnumAccepts(x.reg, x.target, x.value) }},
+	{Rule: contract.Rule{ID: string(RuleCastRuntimeTarget), Why: "runtime value may be cast to a runtime-cast target shape", Source: "bind/binding_types.go runtimeCastTarget"}, Try: func(x castCtx) (CastResult, bool) { return ruleCastRuntimeTarget(x.reg, x.target, x.value) }},
+	{Rule: contract.Rule{ID: string(RuleCastTuple), Why: "stock casts to tuples only from object or List<object>", Source: "bind/binding_types.go tupleCastAllowed"}, Try: func(x castCtx) (CastResult, bool) { return ruleCastTuple(x.reg, x.target, x.value) }},
+	{Rule: contract.Rule{ID: string(RuleCastNil), Why: "nil casts to any valid target (default via NilCastDefault)", Source: "bind/binding_types.go bindCast nil branch"}, Try: func(x castCtx) (CastResult, bool) { return ruleCastNil(x.reg, x.target, x.value) }},
+	{Rule: contract.Rule{ID: string(RuleCastLiteral), Why: "literal casts: int->int64 parsed, cross-scalar reads target zero slot, else target carrier zero slot", Source: "bind/binding_types.go bindLiteralCast"}, Try: func(x castCtx) (CastResult, bool) { return ruleCastLiteral(x.reg, x.target, x.value) }},
 }
 
 // Cast decides whether value may be cast to target, reporting
@@ -151,13 +154,12 @@ func (r *Registry) Cast(target TypeHandle, value CastValue) CastResult {
 	if value.Form.Kind != FormNil && !value.Type.Valid() {
 		return CastResult{}
 	}
-	for _, rule := range castRules {
-		if res, ok := rule.fn(r, target, value); ok {
-			res.Rule = rule.id
-			return res
-		}
+	res, rule, ok := contract.RunOrdered(castCtx{reg: r, target: target, value: value}, castRules)
+	if !ok {
+		return CastResult{}
 	}
-	return CastResult{}
+	res.Rule = CastRuleID(rule.ID)
+	return res
 }
 
 // Castable reports whether the cast is accepted (any rule).
