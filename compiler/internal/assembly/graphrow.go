@@ -1,6 +1,7 @@
 package assembly
 
 import (
+	"slices"
 	"sort"
 	"strconv"
 
@@ -21,62 +22,8 @@ import (
 func (d *Index) GraphRow(g *wire.Msg, facts *GraphFacts, roles map[uint64]OperandRole) (DependencyRow, *contract.Bag) {
 	bag := &contract.Bag{}
 	row := DependencyRow{}
-	comps := map[dialect.ID]bool{}
-	enums := map[dialect.ID]bool{}
-	events := map[dialect.ID]bool{}
-	props := map[dialect.ID]map[dialect.ID]bool{}
-
-	addProperty := func(id, owner dialect.ID) {
-		// Native stable properties have a signed mirror
-		// identity; they bind but stay out of PartialPropItems.
-		if id < 0 && owner == 0 && d.propertyNames[id] != "" {
-			return
-		}
-		p, ok := d.props[id]
-		if !ok || (owner != 0 && owner != p.owner) {
-			bag.Errorf(RuleAssemblyInvalid, contract.PhaseAssembly, contract.Span{},
-				"property operand %d does not bind to owner %d", id, owner)
-			return
-		}
-		if p.owner.IsAllocated() {
-			comps[p.owner] = true
-		}
-		if props[p.owner] == nil {
-			props[p.owner] = map[dialect.ID]bool{}
-		}
-		props[p.owner][id] = true
-	}
-
-	if facts != nil {
-		for id := range facts.Events {
-			if _, known := d.eventPaths[id]; !known {
-				bag.Errorf(RuleAssemblyInvalid, contract.PhaseAssembly, contract.Span{}, "source event %d has no declaration", id)
-				continue
-			}
-			events[id] = true
-		}
-		for p := range facts.Properties {
-			if p.Owner == 0 {
-				bag.Errorf(RuleAssemblyInvalid, contract.PhaseAssembly, contract.Span{}, "unbound owner of source property %d", p.ID)
-				continue
-			}
-			addProperty(p.ID, p.Owner)
-		}
-		for id := range facts.Enums {
-			if id.IsAllocated() {
-				enums[id] = true
-			}
-		}
-		for id := range facts.Components {
-			if id.IsAllocated() {
-				_, isComp := d.compPaths[id]
-				_, isEnum := d.enumPaths[id]
-				if isComp || isEnum {
-					comps[id] = true
-				}
-			}
-		}
-	}
+	sets := newRowSets()
+	d.addFacts(sets, facts, bag)
 
 	var visit func(m *wire.Msg, parent OperandRole)
 	visit = func(m *wire.Msg, parent OperandRole) {
@@ -87,7 +34,7 @@ func (d *Index) GraphRow(g *wire.Msg, facts *GraphFacts, roles map[uint64]Operan
 			if idU, ok := m.GetVar(wire.Rule_EventType); ok {
 				id := dialect.IDFromUint64(idU)
 				if _, known := d.eventPaths[id]; known {
-					events[id] = true
+					sets.events[id] = true
 				}
 			}
 		}
@@ -129,7 +76,7 @@ func (d *Index) GraphRow(g *wire.Msg, facts *GraphFacts, roles map[uint64]Operan
 					id := dialect.IDFromUint64(idU)
 					if isID && space == wire.IDSpaceType {
 						if _, known := d.compPaths[id]; known && id.IsAllocated() {
-							comps[id] = true
+							sets.comps[id] = true
 						}
 					}
 					if m.Kind != wire.MsgVarValue || f != wire.VarValue_Int64Value {
@@ -137,12 +84,12 @@ func (d *Index) GraphRow(g *wire.Msg, facts *GraphFacts, roles map[uint64]Operan
 					}
 					switch parent.Space {
 					case SpaceProp:
-						addProperty(id, 0)
+						d.addProperty(sets, bag, id, 0)
 					case SpaceEvent:
 						if _, ok := d.eventPaths[id]; !ok {
 							bag.Errorf(RuleAssemblyInvalid, contract.PhaseAssembly, contract.Span{}, "event operand %d has no declaration", idU)
 						} else {
-							events[id] = true
+							sets.events[id] = true
 						}
 					}
 				}
@@ -151,10 +98,10 @@ func (d *Index) GraphRow(g *wire.Msg, facts *GraphFacts, roles map[uint64]Operan
 	}
 	visit(g, OperandRole{})
 
-	row.ComponentItems = sortedIDValues(comps)
-	row.EnumItems = sortedIDValues(enums)
-	row.EventItems = sortedIDValues(events)
-	for owner, ps := range props {
+	row.ComponentItems = sortedIDValues(sets.comps)
+	row.EnumItems = sortedIDValues(sets.enums)
+	row.EventItems = sortedIDValues(sets.events)
+	for owner, ps := range sets.props {
 		if row.PartialPropItems == nil {
 			row.PartialPropItems = map[string][]uint64{}
 		}
@@ -180,19 +127,86 @@ func (d *Index) GraphRow(g *wire.Msg, facts *GraphFacts, roles map[uint64]Operan
 		}
 	}
 	sort.Strings(row.Scripts)
-	row.Scripts = dedupeStrings(row.Scripts)
+	row.Scripts = slices.Compact(row.Scripts)
 	return row, bag
 }
 
-func dedupeStrings(in []string) []string {
-	if len(in) == 0 {
-		return nil
+// rowSets accumulates one graph row's dependency sets while
+// its facts and wire evidence are merged (tour T9: extracted
+// from GraphRow's closures so the facts pass and the wire
+// visit share one declared shape).
+type rowSets struct {
+	comps  map[dialect.ID]bool
+	enums  map[dialect.ID]bool
+	events map[dialect.ID]bool
+	props  map[dialect.ID]map[dialect.ID]bool
+}
+
+func newRowSets() *rowSets {
+	return &rowSets{
+		comps:  map[dialect.ID]bool{},
+		enums:  map[dialect.ID]bool{},
+		events: map[dialect.ID]bool{},
+		props:  map[dialect.ID]map[dialect.ID]bool{},
 	}
-	out := in[:1]
-	for _, s := range in[1:] {
-		if s != out[len(out)-1] {
-			out = append(out, s)
+}
+
+// addFacts validates sourced facts against the index and
+// folds them into the row sets (undeclared events and
+// unbound/wrong-owner properties are errors).
+func (d *Index) addFacts(sets *rowSets, facts *GraphFacts, bag *contract.Bag) {
+	if facts == nil {
+		return
+	}
+	for id := range facts.Events {
+		if _, known := d.eventPaths[id]; !known {
+			bag.Errorf(RuleAssemblyInvalid, contract.PhaseAssembly, contract.Span{}, "source event %d has no declaration", id)
+			continue
+		}
+		sets.events[id] = true
+	}
+	for p := range facts.Properties {
+		if p.Owner == 0 {
+			bag.Errorf(RuleAssemblyInvalid, contract.PhaseAssembly, contract.Span{}, "unbound owner of source property %d", p.ID)
+			continue
+		}
+		d.addProperty(sets, bag, p.ID, p.Owner)
+	}
+	for id := range facts.Enums {
+		if id.IsAllocated() {
+			sets.enums[id] = true
 		}
 	}
-	return out
+	for id := range facts.Components {
+		if id.IsAllocated() {
+			_, isComp := d.compPaths[id]
+			_, isEnum := d.enumPaths[id]
+			if isComp || isEnum {
+				sets.comps[id] = true
+			}
+		}
+	}
+}
+
+// addProperty validates one property operand against the
+// index and records it under its owner.
+func (d *Index) addProperty(sets *rowSets, bag *contract.Bag, id, owner dialect.ID) {
+	// Native stable properties have a signed mirror
+	// identity; they bind but stay out of PartialPropItems.
+	if id < 0 && owner == 0 && d.propertyNames[id] != "" {
+		return
+	}
+	p, ok := d.props[id]
+	if !ok || (owner != 0 && owner != p.owner) {
+		bag.Errorf(RuleAssemblyInvalid, contract.PhaseAssembly, contract.Span{},
+			"property operand %d does not bind to owner %d", id, owner)
+		return
+	}
+	if p.owner.IsAllocated() {
+		sets.comps[p.owner] = true
+	}
+	if sets.props[p.owner] == nil {
+		sets.props[p.owner] = map[dialect.ID]bool{}
+	}
+	sets.props[p.owner][id] = true
 }

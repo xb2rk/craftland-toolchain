@@ -3,6 +3,7 @@ package assembly
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -142,7 +143,7 @@ func BuildManifest(files []*ir.File, graphs []emit.EmittedGraph, rows map[string
 			if okAll {
 				row.Scripts = append(row.Scripts, ids...)
 				sort.Strings(row.Scripts)
-				row.Scripts = dedupeStrings(row.Scripts)
+				row.Scripts = slices.Compact(row.Scripts)
 			}
 		}
 		if rowNonEmpty(row) {

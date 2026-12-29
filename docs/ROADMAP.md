@@ -775,7 +775,7 @@ package chúng thuộc về.
   của bảng `headerRows` nằm liền sau (hàm thật ~48 dòng); `expr` là dispatch switch thuần
   — không tách pha vô ích. Chỉ strip phase-tags trong comment lower. Chi tiết ở audit.
 - **T8 emit**: assembly pass chuyển sang per-file clone, song song hoá EmitAssemblies.
-- **T9 assembly**: đơn giản hoá `GraphRow`; song song hoá graphrow loop trong session.
+- **T9 assembly — DONE 2026-12-29**: `GraphRow` trích `rowSets`+`addFacts`/`addProperty` (bỏ closures dùng chung), dedupe về `slices.Compact`; vòng graphrow trong session song song hoá (slots, merge theo thứ tự graph).
 - **T10 validate**: manifest schema về một type (SOT trên) + song song hoá
   `loadAssemblies` (decode vào slots, merge bảng theo thứ tự).
 - **T11 parity**: mức C (decode-once + typed Report diffs) — engram

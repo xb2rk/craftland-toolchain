@@ -301,11 +301,22 @@ func (p *pipeline) assemble() *Result {
 	if p.bag.HasErrors() {
 		return p.abort("facts")
 	}
+	// GraphRow reads only the frozen index and per-graph
+	// facts (tour T9: the deferred wave-3 parallelization),
+	// so rows fan out on the pool into per-index slots and
+	// merge in graph order.
+	graphs := p.graphRes.Graphs
+	rowSlots := make([]assembly.DependencyRow, len(graphs))
+	rowBags := make([]*contract.Bag, len(graphs))
+	parallel.ForContext(context.Background(), parallel.Effective(p.req.Workers), len(graphs), func(_, i int) {
+		row, rowBag := idx.GraphRow(graphs[i].Msg, factsByFile[graphs[i].Path], p.roles)
+		rowSlots[i] = row
+		rowBags[i] = rowBag
+	})
 	rows := map[string]assembly.DependencyRow{}
-	for _, g := range p.graphRes.Graphs {
-		row, rowBag := idx.GraphRow(g.Msg, factsByFile[g.Path], p.roles)
-		mergeBag(p.bag, rowBag)
-		rows[g.Path] = row
+	for i, g := range graphs {
+		mergeBag(p.bag, rowBags[i])
+		rows[g.Path] = rowSlots[i]
 	}
 	if p.bag.HasErrors() {
 		return p.abort("graphrow")
