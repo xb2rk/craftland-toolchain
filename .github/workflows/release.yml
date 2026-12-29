@@ -57,7 +57,7 @@ jobs:
           for bin in fccompile fcwrap; do
             go build -trimpath -o "staging/$bin${{ matrix.ext }}" "./compiler/cmd/$bin"
           done
-          cp tools/fcwrap.example.json staging/fcwrap.json
+          cp scripts/fcwrap.example.json staging/fcwrap.json
           (cd staging && sha256sum * > "../dist/SHA256SUMS-${{ matrix.label }}.txt")
           if [ "${{ matrix.goos }}" = "windows" ]; then
             (cd staging && zip -qr "../dist/fccompile-${{ matrix.label }}.zip" .)

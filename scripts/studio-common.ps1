@@ -1,4 +1,4 @@
-# Shared helpers for tools/install.ps1 and tools/uninstall.ps1.
+# Shared helpers for scripts/install.ps1 and scripts/uninstall.ps1.
 # Dot-sourced by entrypoint scripts; do not execute directly.
 
 Set-StrictMode -Version Latest

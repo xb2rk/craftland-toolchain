@@ -4,14 +4,14 @@ Người dùng chỉ cần nhắn 1 câu với agent đang làm việc trong rep
 
 > Đọc `INSTALL-PROMPT.md` và làm theo hướng dẫn cài đầy đủ cho tôi.
 
-Agent đọc toàn bộ file này rồi thực hiện tuần tự. Mục tiêu là cài **đầy đủ**: toolchain dev (`bootstrap` + `verify`) và cài vào Craftland Studio (`tools/install.ps1`).
+Agent đọc toàn bộ file này rồi thực hiện tuần tự. Mục tiêu là cài **đầy đủ**: toolchain dev (`bootstrap` + `verify`) và cài vào Craftland Studio (`scripts/install.ps1`).
 
 ## Luật làm việc
 
 - Chạy từng bước, nêu lệnh trước khi chạy, báo kết quả/exit code sau mỗi lệnh. Fail ở bước nào thì dừng ở bước đó, báo nguyên văn output, không tự bịa cách sửa, không bỏ qua gate.
 - Không có shell (chat thuần): mỗi lần chỉ đưa 1 khối lệnh PowerShell của bước hiện tại, chờ người dùng dán output về rồi mới đi tiếp.
 - Nguồn sự thật về version là `README.md` + `package.json` + `go.work` trong repo sau khi clone; khác bảng dưới đây thì repo thắng, báo lại chỗ khác.
-- Được phép: cài tool thiếu bằng `winget`, `git clone` / `git pull --ff-only`, `npm ci`, chạy `crafttool bootstrap|verify`, chạy `tools/install.ps1`.
+- Được phép: cài tool thiếu bằng `winget`, `git clone` / `git pull --ff-only`, `npm ci`, chạy `crafttool bootstrap|verify`, chạy `scripts/install.ps1`.
 - Cấm: `git reset`/`clean`/`stash`, xóa thư mục, sửa `tools/stock-hashes.json`, copy đè để né lỗi hash, tải Craftland Studio từ nguồn lạ, commit/push code, xin hoặc in token trong chat.
 - Cần quyền Admin (UAC): không tự nâng quyền hay né quyền; dừng lại, hướng dẫn người dùng mở PowerShell "Run as Administrator" rồi chạy lại đúng lệnh của bước đó. Các bước đều chạy lại an toàn.
 - Cấm tự đóng Craftland Studio ở mọi bước: không dùng `taskkill` / `Stop-Process` / `CloseMainWindow` hay lệnh tương đương, kể cả khi file đang bị khóa. Đóng Studio luôn do người dùng chủ động làm sau khi tự lưu tiến trình — force-close lúc đang sửa UI chưa lưu là mất việc. Agent chỉ nhắc và hỏi xác nhận theo Bước 5; chưa được xác nhận thì dừng, không đi tiếp.

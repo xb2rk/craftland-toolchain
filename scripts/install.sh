@@ -40,7 +40,7 @@ for bin in fccompile fcwrap; do
 done
 
 if [ ! -f "$BIN_DIR/fcwrap.json" ]; then
-  cp "$repo_root/tools/fcwrap.example.json" "$BIN_DIR/fcwrap.json"
+  cp "$repo_root/scripts/fcwrap.example.json" "$BIN_DIR/fcwrap.json"
   echo "wrote config template $BIN_DIR/fcwrap.json (mode: shadow; set stockExe)"
 fi
 

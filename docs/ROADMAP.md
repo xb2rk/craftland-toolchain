@@ -816,7 +816,10 @@ khác biệt còn lại kèm lý do. Không đụng app.asar gốc (read-only ev
 Hiện trạng: `crafttool` (Go, tools/go.mod) đã là chủ sở hữu của compiler slot
 (bundle/install/uninstall/cache/verify), còn tầng app.asar (hash-guard từ
 `tools/stock-hashes.json`, build npm, apply/restore) nằm trong
-`tools/studio-common.ps1`, với `install.ps1`/`uninstall.ps1` là shim mỏng.
+`scripts/studio-common.ps1`, với `install.ps1`/`uninstall.ps1` là shim mỏng.
+(Cập nhật 2026-12-29: toàn bộ ps1/sh + `fcwrap.example.json` đã chuyển từ
+`tools/` sang `scripts/`; `tools/` chỉ còn Go module crafttool +
+`stock-hashes.json`. Root `package.json` scripts trỏ vào `scripts/`.)
 Hai nửa này từng drift khỏi nhau (build path `cmd/fccompiler` chết, installer
 bị ghi đè) — kế hoạch gộp: chuyển toàn bộ orchestration asar (resolve stock,
 hash guard, npm build, apply/rollback) vào crafttool dưới dạng subcommand

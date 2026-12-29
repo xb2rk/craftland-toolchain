@@ -37,7 +37,7 @@ go run ./tools/cmd/crafttool version
 - `pin`/`release`: sinh/verify manifest hash chéo unit (R3/R4).
 - `evidence`: tạo entry/log ngoài Git đúng mẫu.
 
-`bench`/`parity` nhận `--project`/`--editorgen`/`--compiler` và export env `FC_TEST_PROJECT`/`FC_TEST_EDITORGEN`/`FC_TEST_COMPILER`; `cache` delegate cho `compiler/cmd/fccache` để logic cache nằm trong package `compiler/cache`.
+`bench`/`parity` nhận `--project`/`--editorgen`/`--compiler` và export env `FC_TEST_PROJECT`/`FC_TEST_EDITORGEN`/`FC_TEST_COMPILER`; `cache` delegate cho `fccompile cache` để logic cache nằm trong binary compiler.
 
 `parity` mặc định chạy corpus, parity project khi có `--project`, ma trận carrier sinh từ `BuiltinSymbol.json` và các khai báo `.fcc`, cùng fixture cho các ngữ cảnh binder. Hai bài kiểm carrier tự sinh hoặc mang theo EditorGen và chạy với OB56 cục bộ. Nếu thiếu compiler, lệnh parity báo lỗi để gate có verdict rõ ràng.
 
@@ -45,13 +45,13 @@ Mã nguồn: `cmd/crafttool/main.go` (mỏng), `internal/crafttool/crafttool.go`
 
 ## Install / Uninstall (Craftland Studio)
 
-Entry points (thin wrappers, shared logic in `tools/studio-common.ps1`):
+Entry points live in `scripts/` (thin wrappers, shared logic in `scripts/studio-common.ps1`); the Go dev tool itself lives in this `tools/` module:
 
 ```powershell
-pwsh -ExecutionPolicy Bypass -File .\tools\install.ps1
-pwsh -ExecutionPolicy Bypass -File .\tools\install.ps1 -StudioDir "C:\Program Files\Craftland Studio"
-pwsh -ExecutionPolicy Bypass -File .\tools\install.ps1 -NoApplyAsar   # build candidate only
-pwsh -ExecutionPolicy Bypass -File .\tools\uninstall.ps1
+pwsh -ExecutionPolicy Bypass -File .\scripts\install.ps1
+pwsh -ExecutionPolicy Bypass -File .\scripts\install.ps1 -StudioDir "C:\Program Files\Craftland Studio"
+pwsh -ExecutionPolicy Bypass -File .\scripts\install.ps1 -NoApplyAsar   # build candidate only
+pwsh -ExecutionPolicy Bypass -File .\scripts\uninstall.ps1
 ```
 
 Flags: `-StudioDir`, `-SlotDir` (advanced compiler slot override), `-SkipCompiler`, `-SkipAsar`, `-NoApplyAsar` (install only).
