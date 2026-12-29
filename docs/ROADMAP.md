@@ -642,11 +642,11 @@ Thứ tự increment:
      purge tuổi+quota (`Maintain`: hết hạn trước, vượt quota xoá cũ nhất,
      bỏ qua grace window + entry đang khoá). CLI qua `fccompile cache
      stats|purge` (một binary; bề mặt Studio sau này gọi thư viện).
-   - **9.1b L3 exact-bundle** (làm trước L1/L2 vì đúng đắn trivially với
+   - **9.1b L3 exact-bundle — DONE 2026-12-29** (làm trước L1/L2 vì đúng đắn trivially với
      kiến trúc hiện tại): key gồm semantic digest + snapshot digest + mode/gate
      + phiên bản format/allocator; hit dựng lại Bundle + ReturnOracle không
      compile. Invariant: output có cache ≡ không cache từng byte.
-   - **9.1c L2 per-graph**: key theo interface-digest của các khai báo graph
+   - **9.1c L2 per-graph — DONE 2026-12-29**: key theo interface-digest của các khai báo graph
      chạm tới (mẫu V1 `L2*Digest`), entry chứa graph bytes + facts của graph.
      Cần recorder tập symbol-theo-graph ở checker — thiết kế riêng.
    - **L1 parse cache: hoãn** chờ profiling cho thấy parse chiếm tỷ lệ đáng kể

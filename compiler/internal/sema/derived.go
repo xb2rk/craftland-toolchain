@@ -107,6 +107,14 @@ func (r *Registry) signatureIdentity(p *FuncTypePayload) string {
 // signatures at the FuncTypePayload level, where sameParams
 // already compares them) — matching V1, whose per-parameter
 // identity strings also omit the out flag.
+// TypeIdentityString is the exported structural identity of a
+// handle (Phase 9.1c cache keys): the same string DerivedKey
+// hashes, exposed so session can fingerprint checked verdicts
+// without re-deriving type shapes. Deterministic per shape.
+func (r *Registry) TypeIdentityString(h TypeHandle) string {
+	return r.typeIdentity(h)
+}
+
 func (r *Registry) typeIdentity(h TypeHandle) string {
 	switch p := h.Payload.(type) {
 	case *ScalarTypePayload:

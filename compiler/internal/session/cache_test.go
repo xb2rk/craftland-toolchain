@@ -33,8 +33,9 @@ func TestCompileL3CacheHitMissAndCorrupt(t *testing.T) {
 	if res1.Diags.HasErrors() {
 		t.Fatalf("first compile diags: %v", res1.Diags.Items())
 	}
-	if _, _, stores := store.Counters(); stores != 1 {
-		t.Fatalf("after miss stores = %d, want 1", stores)
+	// Cold compile publishes 2 L2 entries (one per file) + 1 L3.
+	if _, _, stores := store.Counters(); stores != 3 {
+		t.Fatalf("after miss stores = %d, want 3 (2xL2 + L3)", stores)
 	}
 
 	res2 := session.Compile(req(files))
@@ -64,8 +65,10 @@ func TestCompileL3CacheHitMissAndCorrupt(t *testing.T) {
 	if res3.Diags.HasErrors() {
 		t.Fatalf("mutated compile diags: %v", res3.Diags.Items())
 	}
-	if hits, misses, stores := store.Counters(); hits != 1 || misses != 2 || stores != 2 {
-		t.Errorf("after mutation counters hits=%d misses=%d stores=%d, want 1/2/2", hits, misses, stores)
+	// Mutation compile: L3 miss + Main L2 miss, Types L2 hit;
+	// publishes Main L2 + L3 again.
+	if hits, misses, stores := store.Counters(); hits != 2 || misses != 5 || stores != 5 {
+		t.Errorf("after mutation counters hits=%d misses=%d stores=%d, want 2/5/5", hits, misses, stores)
 	}
 
 	// Corrupt the stored entry: integrity failure must fall

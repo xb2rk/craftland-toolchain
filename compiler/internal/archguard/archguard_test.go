@@ -687,7 +687,9 @@ var internalImportAllowlist = map[string][]string{
 	// blobstore joined at Phase 9.1b: session's L3 cache seam
 	// (Request.Cache) — blobstore is a stdlib-only leaf, so the
 	// edge is acyclic and carries no compiler semantics.
-	"session": {"alloc", "assembly", "blobstore", "contract", "dialect", "emit", "frontend/ast", "frontend/parser", "lower", "sema", "source", "toolchain", "validate", "wire"},
+	// ir joined at Phase 9.1c: session's L2 cache layer
+	// encodes/decodes lowered ir.Files directly.
+	"session": {"alloc", "assembly", "blobstore", "contract", "dialect", "emit", "frontend/ast", "frontend/parser", "ir", "lower", "sema", "source", "toolchain", "validate", "wire"},
 }
 
 // TestImportDAGAllowlist enforces internalImportAllowlist by
