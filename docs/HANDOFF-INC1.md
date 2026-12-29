@@ -5,9 +5,13 @@ topic được liệt kê là toàn bộ ngữ cảnh cần thiết; không cầ
 
 ## Trạng thái tại điểm handoff
 
-- Branch: `refactor/v1`, HEAD `d7a11e4` ("phase8r inc0: probe-pinned generic fixes,
-  6/6 projects 0-diag, field-diff baseline"). Chưa push nếu bạn chưa push — kiểm tra
-  `git status`/`git log --oneline -3` trước khi làm.
+- Branch: `refactor/v1`, HEAD `48c143c` ("phase8r: ID type decision — dialect.ID int64
+  for domain, uint64 only at wire boundary"). Các commit sau Increment 0:
+  `5f16311` (audit toàn cục + increment mở rộng + chính handoff này) và `48c143c`
+  (quyết định kiểu ID — đọc mục "Quyết định kiểu ID" trong `docs/ROADMAP.md` Phase 8R
+  trước khi đụng bất cứ thứ gì có chữ ID). Chưa push nếu bạn chưa push (kèm chunk
+  `.engram/` đã export ở working tree) — kiểm tra `git status`/`git log --oneline -3`
+  trước khi làm, và pull nếu đang ở máy khác.
 - Increment 0 DONE: cả 6 project thật 0 diag/deterministic
   (`CRAFTLAND_PROJECTS_ROOT` đặt vào thư mục chứa 6 projects; máy công ty là
   `D:\Craftland Projects`). Baseline + truth tables: `docs/PHASE8-CENSUS.md`.
@@ -89,11 +93,11 @@ Thiết kế engine (chốt trong thiết kế của increment này, không tự
 ## Prompt mẫu cho session mới
 
 ```text
-Đang ở branch refactor/v1 (craftland-toolchain), HEAD d7a11e4. Đọc AGENTS.md,
-docs/ROADMAP.md (Phase 8R), docs/RESPONSIBILITY-AUDIT-20261229.md,
+Đang ở branch refactor/v1 (craftland-toolchain), HEAD 48c143c. Đọc AGENTS.md,
+docs/ROADMAP.md (Phase 8R + mục Quyết định kiểu ID), docs/RESPONSIBILITY-AUDIT-20261229.md,
 docs/HANDOFF-INC1.md (đọc kỹ mục Ngoài phạm vi + Gotcha), và engram topics
 refactor-v1/restructure-roadmap, refactor-v1/rule-engine-probe,
-refactor-v1/increment0-closeout. Làm Phase 8R Increment 1: rule engine chung trong
+refactor-v1/increment0-closeout, refactor-v1/id-type-decision. Làm Phase 8R Increment 1: rule engine chung trong
 contract + migrate castRules/memberRulesList/attemptMatrix (thuần refactor, 0 đổi
 hành vi, giữ nguyên rule ID và thứ tự rows). Kiểm tra git branch/status + crafttool
 doctor trước, nêu cổng nghiệm thu, fixture/test hiện có làm hồi quy (không bịa test
