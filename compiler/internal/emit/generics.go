@@ -36,10 +36,13 @@ func (b *builder) genericDeclFor(id uint64) (*wire.Msg, bool) {
 // header file's assembly must declare, in encounter order
 // recursing into derived part IDs (Phase 8R Inc9: internal to
 // emit; the Inc3 session pre-pass and its kind-keyed collect
-// table are gone). Entry points are exactly the type
-// positions the old collect table visited: tuple/component
-// field types and event param types, per header in file
-// order. Other kinds reference no property/event type.
+// table are gone). Entry points mirror V1
+// assemblyPropertyTypeFor: tuple/component FIELD types only
+// (Phase 8 C8: event param types register nothing in stock —
+// V1 emits their IDs via typeIDOfSource without declaring;
+// collecting them over-declared erased families across
+// assemblies stock never declares). Other kinds reference no
+// property type.
 func (b *builder) collectHeaderGenerics(f *ir.File) []uint64 {
 	seen := map[uint64]bool{}
 	var order []uint64
@@ -86,11 +89,8 @@ func (b *builder) collectHeaderGenerics(f *ir.File) []uint64 {
 		case *ir.ComponentHeaderPayload:
 			collectFields(pl.Fields)
 		case *ir.EventHeaderPayload:
-			for _, prm := range pl.Params {
-				if id, ok := b.assemblyTypeID(prm.Type); ok {
-					collect(id)
-				}
-			}
+			// Event param types never register generic
+			// declarations (V1 typeIDOfSource path).
 		}
 	}
 	return order

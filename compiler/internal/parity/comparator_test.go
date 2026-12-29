@@ -258,26 +258,28 @@ func TestReceiverWitnessBinding(t *testing.T) {
 
 	// Derived return IDs of ordinary callers (stock interns
 	// entity<T> results per component; no assembly names
-	// them): ordinal naming by first encounter makes
-	// differing numbers compare equal (C5), while swapped
-	// shapes stay distinct.
+	// them) bind by semantic class through the oracle (C8:
+	// the C5 ordinal fallback is retired).
+	oracle := fakeRetOracle{builtin: map[uint64]string{
+		75: "runtime:entity:project/Player.fcg#Player",
+		76: "runtime:entity:project/Player.fcg#Player",
+		77: "runtime:entity:project/Player.fcg#Other",
+	}}
 	stock3 := bundleWithIDs(t, base, "")
 	cand3 := bundleWithIDs(t, base, "")
 	withCallers(stock3, receiver("Invoke GetLocalPlayer", 75, 100029))
 	withCallers(cand3, receiver("Invoke GetLocalPlayer", 75, 700001))
-	if rep := parity.Compare(stock3, cand3, nil); !rep.Equal() {
+	if rep := parity.Compare(stock3, cand3, nil, oracle); !rep.Equal() {
 		t.Fatalf("derived return IDs must canonicalize equal:\n%s", rep.Summary())
 	}
-	// Ordinal naming is positional by construction (first
-	// encounter wins the slot): a missing derived return on
-	// one side still diffs, but shape identity between two
-	// present IDs is the sema layer's contract, pinned by
-	// TestTypeIDsEntityReturn rather than here.
+	// A missing derived return on one side still diffs;
+	// shape identity between present IDs is the sema
+	// layer's contract, pinned by TestTypeIDsEntityReturn.
 	stock4 := bundleWithIDs(t, base, "")
 	cand4 := bundleWithIDs(t, base, "")
 	withCallers(stock4, receiver("Invoke A", 76, 100029), receiver("Invoke B", 77, 100030))
 	withCallers(cand4, receiver("Invoke A", 76, 700001))
-	if rep := parity.Compare(stock4, cand4, nil); rep.Equal() {
+	if rep := parity.Compare(stock4, cand4, nil, oracle); rep.Equal() {
 		t.Fatalf("missing derived return ID must not compare equal")
 	}
 }
@@ -364,6 +366,41 @@ func TestReturnClassOracleBinding(t *testing.T) {
 	withCallers(cand3, receiver("Invoke GetLocalPlayer", 75, 700001), receiver("Invoke GetLocalPlayer", 75, 700001))
 	if rep := parity.Compare(stock3, cand3, nil, oracle); rep.Equal() {
 		t.Fatalf("conflicting return-class witness must not compare equal")
+	}
+}
+
+// TestEventWitnessBinding pins listener event witness
+// binding (Phase 8 C8): graph-local listener IDs differ per
+// side but bind by listener name; a conflicting name/id
+// pairing stays unbound and diffs.
+func TestEventWitnessBinding(t *testing.T) {
+	base := dialect.IDFloor.Uint64()
+	withListener := func(files map[string][]byte, eventID uint64, listener string) {
+		gid, _ := assembly.BlobID(nil, "Main.fcg")
+		g := wire.DecodeMsg(wire.UnwrapBlob(files[gid]), wire.MsgGraph)
+		caller := wire.NewMsg(wire.MsgFuncCaller)
+		caller.Set(wire.FuncCaller_ID, wire.StringValue("./Assets/Main.fcg:1:1"))
+		caller.Set(wire.FuncCaller_Name, wire.StringValue(listener))
+		r := wire.NewMsg(wire.MsgRule)
+		r.Set(wire.Rule_EventType, wire.VarintValue(eventID))
+		r.Set(wire.Rule_CallerData, wire.MessageValue{Msg: caller})
+		g.Add(wire.Graph_Rules, wire.MessageValue{Msg: r})
+		files[gid] = wire.WrapBlob(wire.EncodeMsg(g))
+	}
+	stock := bundleWithIDs(t, base, "")
+	cand := bundleWithIDs(t, base, "")
+	withListener(stock, 3000, "OnAwake")
+	withListener(cand, 3007, "OnAwake")
+	if rep := parity.Compare(stock, cand, nil); !rep.Equal() {
+		t.Fatalf("listener event witness must canonicalize equal:\n%s", rep.Summary())
+	}
+	stock2 := bundleWithIDs(t, base, "")
+	cand2 := bundleWithIDs(t, base, "")
+	withListener(stock2, 3000, "OnAwake")
+	withListener(stock2, 3001, "OnAwake")
+	withListener(cand2, 3007, "OnAwake")
+	if rep := parity.Compare(stock2, cand2, nil); rep.Equal() {
+		t.Fatalf("conflicting event witness must not compare equal")
 	}
 }
 

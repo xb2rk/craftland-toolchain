@@ -66,6 +66,7 @@ func BindingsOf(files map[string][]byte, ed *toolchain.EditorSnapshot, oracle ..
 	for _, pin := range dialect.Pins() {
 		b.bind(wire.IDSpaceType, pin.ID, pin.Name)
 	}
+	generics := map[uint64]genericEnt{}
 	names := []string{}
 	for name := range files {
 		if strings.HasSuffix(name, ".fccb") {
@@ -86,6 +87,10 @@ func BindingsOf(files map[string][]byte, ed *toolchain.EditorSnapshot, oracle ..
 			declareKind, _ := ty.GetVar(wire.UgcType_Declare)
 			if tname == "" && declareKind == 16 {
 				tname = genericDeclarationName(ty)
+				tag, _ := ty.GetVar(wire.UgcType_GenericsID)
+				t0, _ := ty.GetVar(wire.UgcType_T0ID)
+				t1, _ := ty.GetVar(wire.UgcType_T1ID)
+				generics[id] = genericEnt{tag: tag, t0: t0, t1: t1}
 			}
 			if tname == "" && declareKind == 4 {
 				tname = fmt.Sprintf("anonymous alias %d", id)
@@ -144,13 +149,87 @@ func BindingsOf(files map[string][]byte, ed *toolchain.EditorSnapshot, oracle ..
 			b.bind(wire.IDSpaceProp, id.Uint64(), name)
 		}
 	}
+	bindGenericShapes(generics, b)
 	bindReceiverWitness(files, b)
 	var oc ReturnClassOracle
 	if len(oracle) > 0 {
 		oc = oracle[0]
 	}
 	bindDerivedReturnIDs(files, b, oc)
+	bindEventWitness(files, b)
 	return b
+}
+
+// bindEventWitness binds graph-listener event IDs by their
+// listener name (Phase 8 C8, after V1 BindStockReceiverTypes'
+// witness shape): stock and candidate allocate listener
+// event IDs independently (sequential from disjoint bases),
+// and no assembly declares graph-local listeners, so only
+// the Rule caller name identifies the event across sides.
+// A name binds only when every Rule with that name in the
+// bundle agrees on one ID and that ID names nothing else;
+// conflicts stay unbound and diff loudly.
+func bindEventWitness(files map[string][]byte, b Bindings) {
+	man := loadManifest(files)
+	if man == nil {
+		return
+	}
+	nameToID := map[string]uint64{}
+	idToName := map[uint64]string{}
+	badName := map[string]bool{}
+	badID := map[uint64]bool{}
+	names := make([]string, 0, len(files))
+	for name := range files {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		if man.GraphID2Path[name] == "" {
+			continue
+		}
+		g := decodeBlob(files[name], wire.MsgGraph)
+		if g == nil {
+			continue
+		}
+		for _, r := range g.GetMessages(wire.Graph_Rules) {
+			id, ok := r.GetVar(wire.Rule_EventType)
+			if !ok || id == 0 {
+				continue
+			}
+			cd := r.GetMessage(wire.Rule_CallerData)
+			if cd == nil {
+				continue
+			}
+			listener := cd.GetString(wire.FuncCaller_Name)
+			if listener == "" {
+				continue
+			}
+			if prev, exists := nameToID[listener]; exists && prev != id {
+				badName[listener] = true
+				delete(nameToID, listener)
+				if idToName[prev] == listener {
+					delete(idToName, prev)
+				}
+				continue
+			}
+			if prevName, exists := idToName[id]; exists && prevName != listener {
+				badID[id] = true
+				delete(idToName, id)
+				if nameToID[prevName] == id {
+					delete(nameToID, prevName)
+				}
+				continue
+			}
+			nameToID[listener] = id
+			idToName[id] = listener
+		}
+	}
+	for listener, id := range nameToID {
+		if badName[listener] || badID[id] {
+			continue
+		}
+		b.bind(wire.IDSpaceEvent, id, listener)
+	}
 }
 
 // bindReceiverWitness binds the entity-receiver return type
@@ -230,12 +309,10 @@ func bindReceiverWitness(files map[string][]byte, b Bindings) {
 // binds only when every witness in the bundle agrees on one
 // ID — conflict stays unbound and diffs loudly, exactly as
 // V1 refuses to authorize comparison on a conflicting
-// witness. Without an oracle (hermetic callers), the C5
-// ordinal fallback names IDs by first-encounter order
-// (files by normalized display path, messages in schema
-// order); ordinal naming is positional and cannot
-// distinguish shapes swapped between call sites, which is
-// why production compares pass an oracle.
+// witness. Without an oracle, derived return IDs stay
+// unbound and render raw (Phase 8 C8: the C5 ordinal
+// fallback is retired — positional naming masked shape
+// swaps; hermetic tests pass a fake oracle instead).
 func bindDerivedReturnIDs(files map[string][]byte, b Bindings, oracle ReturnClassOracle) {
 	man := loadManifest(files)
 	if man == nil {
@@ -253,31 +330,6 @@ func bindDerivedReturnIDs(files map[string][]byte, b Bindings, oracle ReturnClas
 		return ents[i].blob < ents[j].blob
 	})
 	if oracle == nil {
-		next := 0
-		var walk func(m *wire.Msg)
-		walk = func(m *wire.Msg) {
-			if m == nil {
-				return
-			}
-			if m.Kind == wire.MsgFuncCaller {
-				if id, ok := m.GetVar(wire.FuncCaller_ReturnType); ok && id > dialect.IDFloor.Uint64() && id != dialect.RetVoid.Uint64() && id != dialect.RetSub.Uint64() {
-					if _, named := b[wire.IDSpaceType][id]; !named {
-						b.bind(wire.IDSpaceType, id, "struct:derived:"+strconv.Itoa(next))
-						next++
-					}
-				}
-			}
-			for _, spec := range wire.Schemas[m.Kind] {
-				for _, v := range m.Values(spec.Field) {
-					if mv, ok := v.(wire.MessageValue); ok {
-						walk(mv.Msg)
-					}
-				}
-			}
-		}
-		for _, e := range ents {
-			walk(decodeBlob(files[e.blob], wire.MsgGraph))
-		}
 		return
 	}
 	classToID := map[string]uint64{}
@@ -376,6 +428,61 @@ func stripPos(pos string) string {
 		pos = pos[:j]
 	}
 	return pos
+}
+
+// genericEnt is one Declare=16 generic type entry collected
+// from assemblies for structural naming.
+type genericEnt struct{ tag, t0, t1 uint64 }
+
+// bindGenericShapes names declared generic types by their
+// structure (Phase 8 C8): family tag plus argument names
+// resolved through the bindings themselves, iterated to a
+// fixpoint so nested generics (List<List<int>>) name
+// identically on both sides regardless of allocator IDs.
+// This replaces raw-number rendering (struct:List<3> becomes
+// struct:List<int>) and the old ordinal derived naming.
+func bindGenericShapes(generics map[uint64]genericEnt, b Bindings) {
+	if len(generics) == 0 {
+		return
+	}
+	if b[wire.IDSpaceType] == nil {
+		b[wire.IDSpaceType] = map[uint64]string{}
+	}
+	for iter := 0; iter <= len(generics); iter++ {
+		changed := false
+		for id, g := range generics {
+			name := genericStructName(g, b)
+			if b[wire.IDSpaceType][id] != name {
+				b[wire.IDSpaceType][id] = name
+				changed = true
+			}
+		}
+		if !changed {
+			break
+		}
+	}
+}
+
+func genericStructName(g genericEnt, b Bindings) string {
+	fam := ""
+	switch g.tag {
+	case 1:
+		fam = "List"
+	case 216:
+		fam = "Map"
+	default:
+		fam = fmt.Sprintf("generic:%d", g.tag)
+	}
+	arg := func(id uint64) string {
+		if n := b[wire.IDSpaceType][id]; n != "" {
+			return n
+		}
+		return "#" + strconv.FormatInt(int64(id), 10)
+	}
+	if g.tag == 216 {
+		return "struct:" + fam + "<" + arg(g.t0) + "," + arg(g.t1) + ">"
+	}
+	return "struct:" + fam + "<" + arg(g.t0) + ">"
 }
 
 func genericDeclarationName(m *wire.Msg) string {
