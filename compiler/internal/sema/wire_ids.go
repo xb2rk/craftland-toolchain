@@ -53,9 +53,6 @@ func (r *Registry) AttachAllocator(al *alloc.Allocator) {
 	r.alloc = al
 }
 
-// HasAllocator reports whether AttachAllocator has run.
-func (r *Registry) HasAllocator() bool { return r.alloc != nil }
-
 // StableID derives a keyed-hash ID through the attached
 // allocator (0 when none is attached).
 func (r *Registry) StableID(namespace, key string) dialect.ID {

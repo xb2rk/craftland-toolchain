@@ -269,6 +269,37 @@ enumeration ở dialect/ir (test pin vocabulary + archguard exhaustiveness).
 Nhóm sema ~22 hàm unreachable để dành 10.6 rà soát theo từng symbol đối
 chiếu test nội bộ sema.
 
+## Kết quả thực thi 10.6 (2026-12-29)
+
+Phần thiết kế: `assignable` (143 dòng if-chain tuần tự) thành **ordered rule
+table** `assignableRules` (15 rows có ID, dùng chung `contract.Row` +
+`RunOrdered`): same-type → mirror-alias → object-root → number-union →
+bare-entity → entity-view → string-any → alias-want → alias-actual →
+func-signature (row quyết định cả khi false) → enum-carrier → strict-id-pair
+→ nominal-chain → enum-element (fall-through khi false) →
+collection-recurse. Thứ tự và seen-guard mutations giữ nguyên từng row
+(guard nằm trong row sở hữu nó); bảng khởi tạo trong `init()` để phá vòng
+khởi tạo đệ quy (var initializer tham chiếu `assignable` là initialization
+cycle), đúng tiền lệ init-populated tables trong dialect/wire. Archguard:
+allowlist entry của assign_core chuyển từ `assignable` sang `init` kèm lý
+do (các so sánh carrier giờ nằm trong bảng rows).
+
+`operator_matrix.go` không cần đụng: nó vốn đã là ordered rows mẫu mực
+(`vectorBinaryTry` chỉ là thân của row `op-vector-abi`).
+
+Xoá đúng một hàm zero-ref thật: `Registry.HasAllocator`. **Giữ lại** sau đối
+chiếu tham chiếu (khác nhãn DELETE ban đầu): `PlatformGate.OK` (platform_test
+dùng qua receiver), toàn bộ nhóm helper mà black-box test của sema pin
+(`IsKnownType`, `Castable`, `IndexWriteOK`, `NeedsTempCapture`,
+`NilCastDefault`, `VectorAxisWriteOK`, `RequiredElementEnums`,
+`ResolveElementEnumValues`, `ElementEnumItem`, `ResolveGraphProjection`,
+`NewDefaultGuard` trio, `OutputBuffer.IsPending/IsDeclared`) và các
+`String()` methods. Lý do hoãn thu hẹp export: helpers dùng chung
+(`resolveOK`/`namedType` định nghĩa ở type_test.go, dùng bởi ~10 test file
+kể cả các file behavior-level như check/derived/call) khiến việc chuyển
+white-box phải làm toàn bộ suite một lần — việc này thuộc trạm sema của
+tour, không thuộc đợt dọn dễ-trước của backlog hiện tại.
+
 ## Kết quả thực thi 10.5 (2026-12-29)
 
 `session.Compile` (175 dòng) tách thành `pipeline` struct với năm stage

@@ -1,152 +1,234 @@
 package sema
 
 import (
+	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/frontend/ast"
 )
 
-// noStringRule suppresses the want==string branch. Alias leaf
+// assignCtx is the per-question input of the assignable rule
+// table: the two handles plus the recursion guards.
+// noStringRule suppresses the want==string row. Alias leaf
 // evaluation passes it set: V1 aliasAccepts checks leaves with
 // operandAssignable, which has no string rule, while direct
 // assignment (and container element checks, which recurse
 // through assignmentCompatibleAtMode) do apply it.
+type assignCtx struct {
+	r            *Registry
+	want, actual TypeHandle
+	inContainer  bool
+	noStringRule bool
+	seen         map[SymbolID]bool
+}
+
+// assignableRules is the ordered assignability decision table
+// (Phase 10.6; formerly one sequential if-chain in assignable).
+// Order is semantics: the first deciding row wins, and rows
+// whose Try reports a decision return their result even when
+// false (the alias cycle guards and the func-signature row are
+// deciding rows). seen-guard mutation stays inside the rows
+// that own it. Undecided at the end means not assignable.
+var assignableRules []contract.Row[assignCtx, bool]
+
+// init populates the table (rather than a var initializer)
+// because rows recurse through assignable, which reads the
+// table — a var initializer would be an initialization cycle.
+func init() {
+	assignableRules = []contract.Row[assignCtx, bool]{
+		{
+			Rule: contract.Rule{ID: "assign.same-type", Why: "identical handles assign reflectively", Source: "identity (pre-table first check)"},
+			Try: func(c assignCtx) (bool, bool) {
+				if SameType(c.want, c.actual) {
+					return true, true
+				}
+				return false, false
+			},
+		},
+		{
+			Rule: contract.Rule{ID: "assign.mirror-alias", Why: "builtin named parts sharing one mirror ID are the same type (stock deprecated aliases CustomHudWidgetID/CustomUIWidgetID, PlayerUISwitchType/DefaultUIType)", Source: "V1 sameBuiltinType; stock probes P2/P4"},
+			Try: func(c assignCtx) (bool, bool) {
+				if c.r.sameMirrorNamed(c.want, c.actual) {
+					return true, true
+				}
+				return false, false
+			},
+		},
+		{
+			Rule: contract.Rule{ID: "assign.object-root", Why: "object accepts any valid actual", Source: "V1 canAssign top-of-operandAssignable; stock probes P3b/P3c"},
+			Try: func(c assignCtx) (bool, bool) {
+				if wp, ok := c.want.Payload.(*ScalarTypePayload); ok && c.want.Class == TypeScalar && wp.Carrier == dialect.BuiltinObject {
+					return true, true
+				}
+				return false, false
+			},
+		},
+		{
+			Rule: contract.Rule{ID: "assign.number-union", Why: "Number accepts the numeric carriers; stock probes widen V1's int/float/Number set with int64 and BigFloat (Number is the numeric union)", Source: "V1 canAssign; stock probes P5d/P5f"},
+			Try: func(c assignCtx) (bool, bool) {
+				wp, ok := c.want.Payload.(*ScalarTypePayload)
+				if !ok || c.want.Class != TypeScalar || wp.Carrier != dialect.BuiltinNumber {
+					return false, false
+				}
+				if ac, ok := scalarCarrierOf(c.actual); ok {
+					switch ac {
+					case dialect.BuiltinInt, dialect.BuiltinInt64, dialect.BuiltinFloat, dialect.BuiltinNumber, dialect.BuiltinBigFloat:
+						return true, true
+					}
+				}
+				return false, false
+			},
+		},
+		{
+			Rule: contract.Rule{ID: "assign.bare-entity", Why: "bare entity accepts any entity-view actual, never the reverse", Source: "V1 canAssign rootEntityType rule; Phase 7 stock probe rejected bare -> entity<Comp>"},
+			Try: func(c assignCtx) (bool, bool) {
+				if isBareEntity(c.want) && isEntityGeneric(c.actual) {
+					return true, true
+				}
+				return false, false
+			},
+		},
+		{
+			Rule: contract.Rule{ID: "assign.entity-view", Why: "entity<Entity> is the root view accepting every entity view, and a [combine Base] component view assigns to its base view transitively; reverse directions reject", Source: "V1 canAssign rootEntityType + entityComponentAssignable"},
+			Try: func(c assignCtx) (bool, bool) {
+				if c.r.entityViewAssignable(c.want, c.actual) {
+					return true, true
+				}
+				return false, false
+			},
+		},
+		{
+			Rule: contract.Rule{ID: "assign.string-any", Why: "string accepts any valid actual before alias expansion on either side (a binary-alias actual such as StringOrLocString flows to string); suppressed for alias leaves via noStringRule", Source: "V1 assignmentCompatibleAtMode string check"},
+			Try: func(c assignCtx) (bool, bool) {
+				if wp, ok := c.want.Payload.(*ScalarTypePayload); ok && !c.noStringRule && wp.Carrier == dialect.BuiltinString && c.want.Class == TypeScalar {
+					return true, true
+				}
+				return false, false
+			},
+		},
+		{
+			Rule: contract.Rule{ID: "assign.alias-want", Why: "alias on the want side evaluates the alias expression against the actual type; a cyclic or undeclared alias decides false", Source: "V1 aliasAccepts"},
+			Try: func(c assignCtx) (bool, bool) {
+				p, ok := c.want.Payload.(*NamedTypePayload)
+				if !ok || p.Target.Kind != KindAlias {
+					return false, false
+				}
+				d, ok := c.r.declOf(p.Target).(*ast.AliasDecl)
+				if !ok || c.seen[p.Target] {
+					return false, true
+				}
+				c.seen[p.Target] = true
+				defer delete(c.seen, p.Target)
+				return c.r.aliasAcceptsTypes(d, moduleOf(p.Target), d.Type, c.actual, c.inContainer, true, c.seen), true
+			},
+		},
+		{
+			Rule: contract.Rule{ID: "assign.alias-actual", Why: "alias on the actual side expands single-leaf aliases to their target and recurses; binary aliases have no single target; cyclic pairs fail closed", Source: "V1 aliasAccepts operandAssignable; Phase 7 audit seen guard"},
+			Try: func(c assignCtx) (bool, bool) {
+				p, ok := c.actual.Payload.(*NamedTypePayload)
+				if !ok || p.Target.Kind != KindAlias {
+					return false, false
+				}
+				if c.seen[p.Target] {
+					return false, true
+				}
+				d, ok := c.r.declOf(p.Target).(*ast.AliasDecl)
+				if !ok {
+					return false, true
+				}
+				c.seen[p.Target] = true
+				defer delete(c.seen, p.Target)
+				target, ok := c.r.aliasLeafHandle(d, moduleOf(p.Target))
+				if !ok {
+					return false, true
+				}
+				return c.r.assignable(c.want, target, c.inContainer, c.noStringRule, c.seen), true
+			},
+		},
+		{
+			Rule: contract.Rule{ID: "assign.func-signature", Why: "function types compare by signature; this row DECIDES whenever either side is func-shaped, even on mismatch", Source: "V1 sameFunctionType"},
+			Try: func(c assignCtx) (bool, bool) {
+				wf, wok := c.r.funcSignatureOf(c.want)
+				if !wok && !isFuncish(c.actual) {
+					return false, false
+				}
+				af, aok := c.r.funcSignatureOf(c.actual)
+				return wok && aok && sameFuncSignature(wf, af), true
+			},
+		},
+		{
+			Rule: contract.Rule{ID: "assign.enum-carrier", Why: "enum value flows to its storage carrier; nominal chains reach the same rule through ScalarCarrier on the way to object roots", Source: "V1 enumScalar branch"},
+			Try: func(c assignCtx) (bool, bool) {
+				if wp, ok := c.want.Payload.(*ScalarTypePayload); ok && c.want.Class == TypeScalar {
+					if sc, sok := c.r.ScalarCarrier(c.actual); sok && sc == wp.Carrier {
+						return true, true
+					}
+				}
+				return false, false
+			},
+		},
+		{
+			Rule: contract.Rule{ID: "assign.strict-id-pair", Why: "strict ID-pair conversions by dialect pin", Source: "dialect strict ID pairs"},
+			Try: func(c assignCtx) (bool, bool) {
+				if strictIDPair(c.want, c.actual, c.inContainer) {
+					return true, true
+				}
+				return false, false
+			},
+		},
+		{
+			Rule: contract.Rule{ID: "assign.nominal-chain", Why: "want appears in actual's parent chain (nominal inheritance)", Source: "V1 nominal assignment"},
+			Try: func(c assignCtx) (bool, bool) {
+				if c.r.nominalAssignable(c.want, c.actual) {
+					return true, true
+				}
+				return false, false
+			},
+		},
+		{
+			Rule: contract.Rule{ID: "assign.enum-element", Why: "enum values flow to their element type, covering [element T] define targets the carrier row cannot see; failure falls through (seen guard keeps cyclic element decorators fail-closed)", Source: "V1 declarationValueAssignable enumElementType branch"},
+			Try: func(c assignCtx) (bool, bool) {
+				p, ok := c.actual.Payload.(*NamedTypePayload)
+				if !ok || p.Target.Kind != KindEnum || c.seen[p.Target] {
+					return false, false
+				}
+				elem, ok := c.r.enumElementHandle(c.actual)
+				if !ok {
+					return false, false
+				}
+				c.seen[p.Target] = true
+				defer delete(c.seen, p.Target)
+				if c.r.assignable(c.want, elem, c.inContainer, c.noStringRule, c.seen) {
+					return true, true
+				}
+				return false, false
+			},
+		},
+		{
+			Rule: contract.Rule{ID: "assign.collection-recurse", Why: "collections recurse element-wise inside the container (string rule applies to elements too: noStringRule resets to false, matching V1 recursion through assignmentCompatibleAtMode)", Source: "V1 assignmentCompatibleAtMode recursion"},
+			Try: func(c assignCtx) (bool, bool) {
+				switch wp := c.want.Payload.(type) {
+				case *ListTypePayload:
+					if ap, ok := c.actual.Payload.(*ListTypePayload); ok && c.want.Class == TypeList && c.actual.Class == TypeList {
+						return c.r.assignable(wp.Elem, ap.Elem, true, false, c.seen), true
+					}
+				case *MapTypePayload:
+					if ap, ok := c.actual.Payload.(*MapTypePayload); ok && c.want.Class == TypeMap && c.actual.Class == TypeMap {
+						return c.r.assignable(wp.Key, ap.Key, true, false, c.seen) &&
+							c.r.assignable(wp.Elem, ap.Elem, true, false, c.seen), true
+					}
+				}
+				return false, false
+			},
+		},
+	}
+}
+
 func (r *Registry) assignable(want, actual TypeHandle, inContainer, noStringRule bool, seen map[SymbolID]bool) bool {
 	if !want.Valid() || !actual.Valid() {
 		return false
 	}
-	if SameType(want, actual) {
-		return true
-	}
-	// Builtin named parts sharing one mirror ID are the same
-	// type (stock deprecated aliases: CustomHudWidgetID/
-	// CustomUIWidgetID, PlayerUISwitchType/DefaultUIType;
-	// V1 sameBuiltinType). Stock probes P2/P4 (Increment 0).
-	if r.sameMirrorNamed(want, actual) {
-		return true
-	}
-	// V1 canAssign top-of-operandAssignable: object accepts any
-	// valid actual; Number accepts the numeric carriers.
-	// Stock probes P3b/P3c/P5d/P5f widen V1's int/float/Number
-	// set with int64 and BigFloat (Number is the numeric union).
-	if wp, ok := want.Payload.(*ScalarTypePayload); ok && want.Class == TypeScalar {
-		switch wp.Carrier {
-		case dialect.BuiltinObject:
-			return true
-		case dialect.BuiltinNumber:
-			if ac, ok := scalarCarrierOf(actual); ok {
-				switch ac {
-				case dialect.BuiltinInt, dialect.BuiltinInt64, dialect.BuiltinFloat, dialect.BuiltinNumber, dialect.BuiltinBigFloat:
-					return true
-				}
-			}
-		}
-	}
-	// Bare entity accepts any entity-view actual, never the
-	// reverse (V1 canAssign rootEntityType rule; Phase 7 stock
-	// probe rejected bare -> entity<Comp>).
-	if isBareEntity(want) && isEntityGeneric(actual) {
-		return true
-	}
-	// Entity views: entity<Entity> is the root view accepting
-	// every entity view (V1 canAssign rootEntityType), and a
-	// [combine Base] component view assigns to its base view
-	// transitively (V1 entityComponentAssignable). Reverse
-	// directions reject.
-	if r.entityViewAssignable(want, actual) {
-		return true
-	}
-	// string accepts any valid actual (V1
-	// assignmentCompatibleAtMode checks typ=="string" before
-	// alias expansion on either side: a binary-alias actual
-	// such as StringOrLocString flows to string). Suppressed
-	// for alias leaves (noStringRule, see below).
-	if wp, ok := want.Payload.(*ScalarTypePayload); ok && !noStringRule && wp.Carrier == dialect.BuiltinString && want.Class == TypeScalar {
-		return true
-	}
-	// Alias on the want side: evaluate the alias expression
-	// against the actual type (V1 aliasAccepts).
-	if p, ok := want.Payload.(*NamedTypePayload); ok && p.Target.Kind == KindAlias {
-		d, ok := r.declOf(p.Target).(*ast.AliasDecl)
-		if !ok || seen[p.Target] {
-			return false
-		}
-		seen[p.Target] = true
-		defer delete(seen, p.Target)
-		return r.aliasAcceptsTypes(d, moduleOf(p.Target), d.Type, actual, inContainer, true, seen)
-	}
-	// Alias on the actual side: single-leaf aliases expand to
-	// their target; binary aliases have no single target type.
-	// Cyclic alias pairs fail closed via the same seen guard
-	// as the want side (Phase 7 audit: unbounded recursion).
-	if p, ok := actual.Payload.(*NamedTypePayload); ok && p.Target.Kind == KindAlias {
-		if seen[p.Target] {
-			return false
-		}
-		d, ok := r.declOf(p.Target).(*ast.AliasDecl)
-		if !ok {
-			return false
-		}
-		seen[p.Target] = true
-		defer delete(seen, p.Target)
-		target, ok := r.aliasLeafHandle(d, moduleOf(p.Target))
-		if !ok {
-			return false
-		}
-		return r.assignable(want, target, inContainer, noStringRule, seen)
-	}
-	// Function types compare by signature (V1 sameFunctionType).
-	if wf, wok := r.funcSignatureOf(want); wok || isFuncish(actual) {
-		af, aok := r.funcSignatureOf(actual)
-		return wok && aok && sameFuncSignature(wf, af)
-	}
-	// Enum value flows to its storage carrier (V1 enumScalar
-	// branch); nominal chains reach the same rule through
-	// ScalarCarrier on the way to object roots.
-	if wp, ok := want.Payload.(*ScalarTypePayload); ok && want.Class == TypeScalar {
-		if sc, sok := r.ScalarCarrier(actual); sok && sc == wp.Carrier {
-			return true
-		}
-	}
-	// Strict ID-pair conversions by dialect pin.
-	if strictIDPair(want, actual, inContainer) {
-		return true
-	}
-	// Nominal inheritance: want appears in actual's parent chain.
-	if r.nominalAssignable(want, actual) {
-		return true
-	}
-	// Enum values flow to their element type (V1
-	// declarationValueAssignable's enumElementType branch):
-	// covers [element T] define targets the scalar-carrier
-	// branch above cannot see. The seen guard keeps cyclic
-	// element decorators fail-closed.
-	if p, ok := actual.Payload.(*NamedTypePayload); ok && p.Target.Kind == KindEnum && !seen[p.Target] {
-		if elem, ok := r.enumElementHandle(actual); ok {
-			seen[p.Target] = true
-			defer delete(seen, p.Target)
-			if r.assignable(want, elem, inContainer, noStringRule, seen) {
-				return true
-			}
-		}
-	}
-	// Collections recurse element-wise inside the container.
-	switch wp := want.Payload.(type) {
-	case *ListTypePayload:
-		ap, ok := actual.Payload.(*ListTypePayload)
-		if ok && want.Class == TypeList && actual.Class == TypeList {
-			// V1 recurses through assignmentCompatibleAtMode, so
-			// the string rule applies to elements too (noStringRule
-			// resets to false here, matching that recursion).
-			return r.assignable(wp.Elem, ap.Elem, true, false, seen)
-		}
-	case *MapTypePayload:
-		ap, ok := actual.Payload.(*MapTypePayload)
-		if ok && want.Class == TypeMap && actual.Class == TypeMap {
-			return r.assignable(wp.Key, ap.Key, true, false, seen) &&
-				r.assignable(wp.Elem, ap.Elem, true, false, seen)
-		}
-	}
-	return false
+	result, _, _ := contract.RunOrdered(assignCtx{r: r, want: want, actual: actual, inContainer: inContainer, noStringRule: noStringRule, seen: seen}, assignableRules)
+	return result
 }
 
 // aliasAcceptsTypes evaluates an alias expression against the

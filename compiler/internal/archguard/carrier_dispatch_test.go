@@ -51,7 +51,7 @@ var carrierBehaviorAllowlist = map[string]map[string]string{
 		"LoopIndexType": "loop-index type classification (assignability family, not carrier behavior)",
 	},
 	"sema/assign_core.go": {
-		"assignable": "assignability matrix (future owner); the compound gate moved to operator_matrix.go in Inc6, this matrix stays",
+		"init": "assignableRules ordered table (Phase 10.6; formerly the assignable if-chain, now init-populated to break the recursion cycle): rows own assignability carrier comparisons, not zero/encode/cast behavior",
 	},
 	"sema/assign_matrix.go": {
 		"strictIDPair": "assignability ID-pair matrix (future owner, not operator dispatch)",
