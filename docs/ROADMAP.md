@@ -680,8 +680,17 @@ Thứ tự increment:
    `ValidateRows` ở session/assembly (đợt 3 rút gọn: chủ dự án chốt hoãn — xem Phase 10),
    `EmitAssemblies` (0.2%, bỏ qua).
    Row matrix `seam-parallel` → ported cùng commit wave 1.
-4. **Backend public API**: `contract`/`backend` kiểu V1 (`LoadInputs`, `BundleIdentity`, `Proof`,
-   `CompareOutputs`) để wrapper/daemon dùng mà không chạm internals.
+4. **Backend public API — DONE 2026-12-29** (9.4a identity core `8e2a563` + 9.4b adapter):
+   `internal/backend` một package sở hữu identity/proof (`BundleIdentity` hash namespace riêng
+   `bundle-identity-v1` trên cùng part-list `Generation.IdentityParts` với L3 cache key — key cũ
+   giữ nguyên bytes), `LoadInputs` (gom toàn bộ glue load từ cmd: resolve release, mirror/editor/libs,
+   walk Assets), `Backend.Compile` → `VerifiedBundle` (identity + proof + validation + diagnostics),
+   `Publish` (verify proof rồi `assembly.WriteBundle` nguyên tử). `cmd/fccompile` thành thin shell
+   (~190 dòng, chủ yếu cache admin); vòng ghi file tay bị xoá — `WriteBundle` cuối cùng có caller
+   production. Lệch V1 có chủ ý: không field Debug/Optimize/dialect-profile (dialect cố định OB56),
+   không port máy móc parity của backend V1 (`ReturnOracle` thay thế). Binary A/B byte-identical
+   6 project, nhanh hơn nhờ publish nguyên tử song song. Hoãn: migrate census harness sang
+   `LoadInputs` (harness hiện bỏ editorStable — để Phase 10 audit).
 5. **Daemon / hot-reload**: vòng lặp mỏng quanh session — giữ `Generation` + `Index` + program;
    snapshot mới → rebuild Index (phần rẻ, đo được) → chỉ emit lại graph đổi qua Store.
    Đây là row `seam-daemon-hotreload` trong FEATURE-MATRIX.
