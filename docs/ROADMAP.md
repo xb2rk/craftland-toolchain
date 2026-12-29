@@ -677,7 +677,8 @@ Thứ tự increment:
    so với bản trước parallel (PVZ 3.15s→2.16s, DigAPet 3.03s→1.91s, StealAPet 2.48s→1.67s;
    output byte-identical từng wave). Còn tuần tự (audit đã kết luận khó/nguy hiểm): check + intern
    (whole-program state của sema), validate `loadAssemblies` (ghi bảng symbol), graphrow +
-   `ValidateRows` ở session/assembly (đang cân nhắc đợt 3), `EmitAssemblies` (0.2%, bỏ qua).
+   `ValidateRows` ở session/assembly (đợt 3 rút gọn: chủ dự án chốt hoãn — xem Phase 10),
+   `EmitAssemblies` (0.2%, bỏ qua).
    Row matrix `seam-parallel` → ported cùng commit wave 1.
 4. **Backend public API**: `contract`/`backend` kiểu V1 (`LoadInputs`, `BundleIdentity`, `Proof`,
    `CompareOutputs`) để wrapper/daemon dùng mà không chạm internals.
@@ -690,6 +691,32 @@ Thứ tự increment:
 **Cổng của mỗi mục:** output phải *không đổi* so với đường không cache/không parallel/đầy đủ
 (invariant parity trên fixture của Phase 5–6) — cache/parallel chỉ được nhanh hơn, không được khác;
 cải tiến hiệu năng phải có số bench trước/sau trong commit.
+
+## Phase 10 — Internal simplification big-bang (sau khi Phase 9 đóng)
+
+Quyết định 2026-12-29 (chủ dự án): thay đợt 3 song song hoá (graphrow/ValidateRows còn lại ~7%),
+ưu tiên mổ xẻ nội bộ từng package để code dễ đọc/bảo trì dễ dàng và tối ưu sau đó rẻ hơn.
+Big-bang/breaking-change được phép *trong ranh giới một package*; không tính năng mới trong phase này.
+
+- **10.0 Audit (đọc, chưa sửa code)**: `docs/PHASE10-AUDIT.md` — mỗi package một mục: code chết /
+  export thừa (785 exported symbols hiện tại chưa ai đối chiếu caller), comment khảo cổ
+  (~630 chỗ nhắc V1/V2/V3/"Phase N" trong code sống — chuẩn hoá: giữ pin nguồn ngắn, xoá lịch sử
+  kể chuyện, đúng luật AGENTS), hàm dài/nặng state (`wire.IDSpaceOf` 263, `lower.eventListener`
+  244, `validate.Validate` ~250, `session.Compile` 172, `assembly.GraphRow` 165), helper trùng lặp,
+  vùng field-ratchet đang căng, seam stringly còn sót. Mỗi finding gắn nhãn *xoá / đơn giản hoá /
+  giữ (kèm lý do)*.
+- **10.1…N — mỗi package một increment**: tự do viết lại nội bộ và API nội bộ; bất biến: contract
+  vào/ra của package, DAG archguard, và **output byte-identical trên 6 project thật**. Đổi behavior
+  chủ ý → thêm row `intentional-delta` vào FEATURE-MATRIX *trước* khi code. Thứ tự ROI đề xuất:
+  assembly + validate → session → emit → lower → sema (cuối, đụng ít nhất — rule tables là tài
+  sản đã kiểm chứng); wire/dialect/toolchain chủ yếu data/loader nên nhẹ tay.
+- **Dọn tài liệu sống**: ROADMAP/AGENTS/package docs theo kết quả audit. `archived/` giữ nguyên
+  đóng băng làm evidence, không viết lại lịch sử.
+- Đo hiệu năng lại sau mỗi increment (code gọn thường nhanh hơn); regression >5% phải có lý do
+  bằng văn bản theo luật Test của AGENTS.
+
+**Cổng của phase:** full suite + census 6 project xanh, output byte-identical (trừ intentional-delta
+đã khai báo), số LOC/exported-symbol trước-sau ghi trong commit.
 
 ## Memory mỗi session (protocol)
 
