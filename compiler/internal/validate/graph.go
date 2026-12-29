@@ -201,10 +201,11 @@ func (t *symbolTables) walkFuncTree(f *wire.Msg, allowed map[dialect.ID]bool, op
 							fail(RuleUnresolved, "validate: %s: unresolved event operand %d (%s)", rel, id, f.GetString(wire.FuncCaller_Name))
 						}
 					case assembly.SpaceProp:
-						// Historical bound: positive operands at
-						// or above the ID floor must be bound by
-						// the graph's PartialPropItems.
-						if id > 0 && id >= dialect.IDFloor && !allowed[id] {
+						// Allocated-range property operands must
+						// be bound by the graph's
+						// PartialPropItems (provenance predicate,
+						// dialect-owned range law — D6).
+						if id.IsAllocated() && !allowed[id] {
 							fail(RuleUnresolved, "validate: %s: unbound property operand %d (%s)", rel, id, f.GetString(wire.FuncCaller_Name))
 						}
 					}

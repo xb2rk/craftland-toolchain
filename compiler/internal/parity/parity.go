@@ -240,15 +240,14 @@ func bindEventWitness(files map[string][]byte, b Bindings) {
 // Witnesses are the callers NAMED Invoke ThisEntity / Invoke
 // GetGlobalEntity (any opcode: entity-typed ordinary callers
 // reuse the same receiver IDs, Phase 8 C5). A kind binds only
-// when every witness caller agrees on a single ID above the
-// ID floor; disagreement (or a sentinel) stays unbound and
-// diffs loudly.
+// when every witness caller agrees on a single ID in the
+// allocated range; disagreement (or a sentinel) stays unbound
+// and diffs loudly.
 func bindReceiverWitness(files map[string][]byte, b Bindings) {
 	man := loadManifest(files)
 	if man == nil {
 		return
 	}
-	floor := dialect.IDFloor.Uint64()
 	seen := map[string]uint64{} // receiver caller name -> sole return ID
 	bad := map[string]bool{}
 	var walk func(m *wire.Msg)
@@ -260,7 +259,7 @@ func bindReceiverWitness(files map[string][]byte, b Bindings) {
 			name := m.GetString(wire.FuncCaller_Name)
 			if name == "Invoke ThisEntity" || name == "Invoke GetGlobalEntity" {
 				if len(m.GetMessages(wire.FuncCaller_Params)) == 0 {
-					if id, ok := m.GetVar(wire.FuncCaller_ReturnType); ok && id > floor && id != dialect.RetVoid.Uint64() && id != dialect.RetSub.Uint64() {
+					if id, ok := m.GetVar(wire.FuncCaller_ReturnType); ok && dialect.IDFromUint64(id).IsAllocated() && id != dialect.RetVoid.Uint64() && id != dialect.RetSub.Uint64() {
 						if prev, exists := seen[name]; exists && prev != id {
 							bad[name] = true
 						} else {
@@ -337,7 +336,7 @@ func bindDerivedReturnIDs(files map[string][]byte, b Bindings, oracle ReturnClas
 	badClass := map[string]bool{}
 	badID := map[uint64]bool{}
 	record := func(class string, id uint64) {
-		if class == "" || id == 0 || id <= dialect.IDFloor.Uint64() || id == dialect.RetVoid.Uint64() || id == dialect.RetSub.Uint64() {
+		if class == "" || id == 0 || !dialect.IDFromUint64(id).IsAllocated() || id == dialect.RetVoid.Uint64() || id == dialect.RetSub.Uint64() {
 			return
 		}
 		if badClass[class] || badID[id] {

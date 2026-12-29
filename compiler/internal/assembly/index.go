@@ -107,6 +107,20 @@ func BuildSymbolTables(reg *sema.Registry, al *alloc.Allocator) SymbolTables {
 	return t
 }
 
+// DerivedNames snapshots the allocator's frozen derived table
+// as ID -> structural key for validate (D6: validate receives
+// frozen data built here, never a live allocator view).
+func DerivedNames(al *alloc.Allocator) map[dialect.ID]string {
+	out := map[dialect.ID]string{}
+	if al == nil {
+		return out
+	}
+	for _, dt := range al.DerivedTypes() {
+		out[dt.ID] = dt.Key
+	}
+	return out
+}
+
 // BindingNames returns the id -> declaration-name table the
 // generics binder resolves type arguments against (V1's
 // TypeSpace text join): every allocated (non-field) symbol by

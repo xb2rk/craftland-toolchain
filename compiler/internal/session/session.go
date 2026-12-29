@@ -219,10 +219,7 @@ func Compile(req Request) Result {
 			allocatedEnums[id] = sym.Name
 		}
 	}
-	derivedIDs := map[dialect.ID]string{}
-	for _, dt := range al.DerivedTypes() {
-		derivedIDs[dt.ID] = dt.Key
-	}
+	derivedIDs := assembly.DerivedNames(al)
 	if vb := validate.Validate(validate.Options{
 		Files: bundle.Files, Editor: ed, Mirror: gen.Mirror,
 		AllocatedEnums: allocatedEnums, DerivedIDs: derivedIDs, Roles: roles,
