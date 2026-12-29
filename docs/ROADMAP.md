@@ -714,62 +714,76 @@ Thứ tự increment:
 (invariant parity trên fixture của Phase 5–6) — cache/parallel chỉ được nhanh hơn, không được khác;
 cải tiến hiệu năng phải có số bench trước/sau trong commit.
 
-## Phase 10 — Internal simplification big-bang (sau khi Phase 9 đóng)
+## Phase 10 — Tour đại tu theo package (sau khi Phase 9 đóng)
 
-Quyết định 2026-12-29 (chủ dự án): thay đợt 3 song song hoá (graphrow/ValidateRows còn lại ~7%),
-ưu tiên mổ xẻ nội bộ từng package để code dễ đọc/bảo trì dễ dàng và tối ưu sau đó rẻ hơn.
-Big-bang/breaking-change được phép *trong ranh giới một package*; không tính năng mới trong phase này.
+Quyết định 2026-12-29 (chủ dự án): Phase 10 đi theo **tour từng package** — mỗi trạm là
+một increment đại tu trọn vẹn một package (hoặc cụm domain): được big-bang, rewrite,
+di chuyển code và viết lại test *trong* package; mục tiêu là code sạch, dễ mở rộng và
+bảo trì, tối giản hoá và — nơi có số đo — nhanh hơn. Audit nền tảng:
+`docs/PHASE10-AUDIT.md` (10.0 DONE). Các mục backlog 10.1–10.6 đã xong được hấp thụ vào
+trạm tương ứng bên dưới; 10.7–10.9 không còn là increment riêng mà nằm trong trạm của
+package chúng thuộc về.
 
-- **10.0 Audit — DONE 2026-12-29** (`docs/PHASE10-AUDIT.md`): 32.725 dòng sống, 68 hàm
-  unreachable (deadcode từ hai cmd), 568 dòng comment khảo cổ, sema 140 exported funcs là
-  điểm phình lớn nhất; `source.Snapshot` toàn bộ API không có caller production (quyết định
-  nối vào backend hoặc xoá ở 10.2); backlog 10.1–10.9 đã xếp hạng ROI/rủi ro trong audit.
-  - **10.0 Audit (đọc, chưa sửa code)**: `docs/PHASE10-AUDIT.md` — mỗi package một mục: code chết /
-  export thừa (785 exported symbols hiện tại chưa ai đối chiếu caller), comment khảo cổ
-  (~630 chỗ nhắc V1/V2/V3/"Phase N" trong code sống — chuẩn hoá: giữ pin nguồn ngắn, xoá lịch sử
-  kể chuyện, đúng luật AGENTS), hàm dài/nặng state (`wire.IDSpaceOf` 263, `lower.eventListener`
-  244, `validate.Validate` ~250, `session.Compile` 172, `assembly.GraphRow` 165), helper trùng lặp,
-  vùng field-ratchet đang căng, seam stringly còn sót. Mỗi finding gắn nhãn *xoá / đơn giản hoá /
-  giữ (kèm lý do)*.
-- **10.6 Sema: assignable rule table — DONE 2026-12-29**: `assignable` 143 dòng if-chain
-  thành ordered table 15 rows có ID (`assign.*`, init-populated phá cycle, archguard
-  allowlist chuyển entry kèm lý do); xoá `HasAllocator` (zero-ref duy nhất thật). Thu hẹp
-  export qua white-box test suite hoãn sang trạm sema của tour (helpers dùng chung toàn
-  suite). `operator_matrix` đã là table mẫu mực, không đụng.
-- **10.5 Session tách stage — DONE 2026-12-29**: `Compile` thành `pipeline` struct +
-  setup/front/emit/assemble/validateMode/finish (logic nguyên vẹn từng stage, abort
-  giữ tên stage); sidecar JSON đặt tên miền giá trị `sidecarDoc` (thuật toán giữ nguyên
-  vì keys động theo schema). Binary identical LethalRun + DigAPet.
-- **10.4 Parity tách file + canonical rule table (mức B) — DONE 2026-12-29**: `parity.go`
-  1.118 dòng → binder/witness/canonical/compare; `canonicalPathString` thành ordered
-  rule table `pathFoldRules` (ba rule có ID + why, test pin từng ID); `decodeBlob` trùng
-  lặp gộp về `wire.DecodeBlob`. Mức C (decode-once + typed Report) hoãn sang trạm parity
-  của tour — đã lưu engram `refactor-v1/phase10-104-parity-level-c`.
-- **10.3 Validate tách pha + gộp một lượt walkCallers — DONE 2026-12-29**: orchestrator
-  ~50 dòng + `inventoryGraphs`/`checkScriptDepend`/`checkAllGraphs`; signature+link gộp
-  một lượt duyệt toàn cây (tập diagnostic không đổi, thứ tự xen kẽ theo walk order).
-  Perf đo thật: không thay đổi có ý nghĩa (LethalRun 610→605ms median, PVZ ~1.88s cả hai) —
-  giá trị là cấu trúc, ghi trung thực trong audit.
-- **10.2 `source.Snapshot` — DONE 2026-12-29**: giữ và nối vào `backend.LoadInputs` làm
-  single-read owner (đọc một lần qua `ReadSnapshot`, `Compile` lấy file từ snapshot);
-  cắt `Len`/`File`/`ByPath`/`Digest` không caller cùng index/digest trùng lặp nội bộ.
-  Digest vẫn thuộc `source.DigestFiles` nên identity/L3 không đổi byte nào.
-- **10.1 Xoá chết đợt 1 — DONE 2026-12-29**: xoá 15 hàm unreachable (alloc/contract/backend/
-  toolchain/assembly), deadcode 68→53, vài mục giữ lại có chủ ý vì test/archguard pin
-  (`Exceeded`, `Bag.Sorted`, snapshot getters, `All*` enumerations) — chi tiết ở mục
-  "Kết quả thực thi 10.1" trong `docs/PHASE10-AUDIT.md`.
-- **10.1…N — mỗi package một increment**: tự do viết lại nội bộ và API nội bộ; bất biến: contract
-  vào/ra của package, DAG archguard, và **output byte-identical trên 6 project thật**. Đổi behavior
-  chủ ý → thêm row `intentional-delta` vào FEATURE-MATRIX *trước* khi code. Thứ tự ROI đề xuất:
-  assembly + validate → session → emit → lower → sema (cuối, đụng ít nhất — rule tables là tài
-  sản đã kiểm chứng); wire/dialect/toolchain chủ yếu data/loader nên nhẹ tay.
-- **Dọn tài liệu sống**: ROADMAP/AGENTS/package docs theo kết quả audit. `archived/` giữ nguyên
-  đóng băng làm evidence, không viết lại lịch sử.
-- Đo hiệu năng lại sau mỗi increment (code gọn thường nhanh hơn); regression >5% phải có lý do
-  bằng văn bản theo luật Test của AGENTS.
+### Nguyên tắc xuyên tour
 
-**Cổng của phase:** full suite + census 6 project xanh, output byte-identical (trừ intentional-delta
-đã khai báo), số LOC/exported-symbol trước-sau ghi trong commit.
+1. **Một câu hỏi, một chủ sở hữu** (luật AGENTS): mỗi trạm truy quét các chỗ đang có
+   2–3 chủ sở hữu cùng trả lời một câu hỏi và gộp về một.
+2. **Data thay code:** họ quyết định có thứ tự thành ordered rule table
+   `Rule{ID, Why, Source}` (tiền lệ: sema storage/cast/op tables, parity
+   `pathFoldRules`, `assignableRules`).
+3. **Xoá concept hơn là thêm layer:** không abstraction/interface mới khi chưa có
+   ≥2 implementation thật; ưu tiên cắt khái niệm thừa.
+4. **File là chương:** một file một mối quan tâm, cỡ ~300–500 dòng; god-file được tách.
+5. **Test pin behavior, không pin API nội bộ:** helper chỉ test dùng thì unexport
+   (white-box) hoặc xoá.
+
+### Hàng rào
+
+- Contract liên-package đóng băng trong từng trạm (package khác chỉ sửa call-site cơ
+  học); test của package khác và các cổng ngoài (stock oracle, census) là bất khả xâm
+  phạm. Output mặc định byte-identical trên 6 project thật; đổi behavior phải khai row
+  `intentional-delta` trước.
+- **Không làm dù được phép big-bang:** query-driven checker (số đo bước 0 không ủng
+  hộ); đổi wire representation khỏi map (rủi ro vào phần được stock pin từng byte,
+  bằng chứng perf chưa đủ — wire chỉ ăn allocation wins).
+- Thuật toán lexer/parser giữ nguyên; `archived/` đóng băng evidence.
+
+### SOT hoá đã lên lịch trong tour
+
+- Manifest schema một type duy nhất (validate bỏ `manifestDoc` riêng, dùng
+  `assembly.ScriptManifest`).
+- Path canonical key một chủ sở hữu (assembly) cho parity/validate tiêu thụ.
+- Header-kind universe một nguồn (ir) cho ba header tables tự định nghĩa payload riêng.
+- Đã xong trước tour: blob decode về `wire` (10.4), snapshot digest về `source` (9.4),
+  set-digest về `source.DigestFiles` (10.2).
+
+### Các trạm tour
+
+- **T1 contract + dialect**: gộp họ Row (`keyed.go` → `rule.go`), tỉa vocabulary thừa.
+- **T2 wire**: allocation wins của codec (pre-size), giữ representation map.
+- **T3 source + alloc + toolchain**: source đã xong ở 10.2, alloc ở 10.1; toolchain
+  tách decode khỏi dựng bảng ở `ParseMirror`/`ParseEditorSnapshot`.
+- **T4 frontend**: exports/comments (thuật toán giữ nguyên), token prealloc nếu đo được.
+- **T5 sema**: chuyển toàn bộ test suite sang white-box + thu hẹp ~20 exports chỉ-test;
+  mổ `Registry` god-struct theo index sở hữu. (10.6 assignable rule table đã xong.)
+- **T6 ir**: rà soát flat stamp fields theo kind payload; phần lớn kỳ vọng KEEP có ghi.
+- **T7 lower**: tách pha `eventListener`/`expr`.
+- **T8 emit**: assembly pass chuyển sang per-file clone, song song hoá EmitAssemblies.
+- **T9 assembly**: đơn giản hoá `GraphRow`; song song hoá graphrow loop trong session.
+- **T10 validate**: manifest schema về một type (SOT trên) + song song hoá
+  `loadAssemblies` (decode vào slots, merge bảng theo thứ tự).
+- **T11 parity**: mức C (decode-once + typed Report diffs) — engram
+  `refactor-v1/phase10-104-parity-level-c`.
+- **T12 session + backend + studiowrap**: tách resolve-kind/mode thuần trong
+  studiowrap; chuẩn bị seam IncrementalState (không làm daemon).
+
+Đã xong trước khi tour hoá (giữ nguyên giá trị, không làm lại): 10.1 xoá chết đợt 1,
+10.2 Snapshot nối vào backend, 10.3 validate tách pha + gộp walkCallers, 10.4 parity
+tách file + `pathFoldRules`, 10.5 session pipeline stages, 10.6 assignable rule table.
+
+**Cổng của mỗi trạm:** full suite + census 6 project, output byte-identical, ghi LOC
+trước/sau + số đo perf (nếu có) trong commit. Cổng của phase: toàn bộ tour xong, số
+LOC + exported-surface before/after tổng hợp trong audit doc.
 
 ## Phase 11 — Tự sinh EditorGenLib không qua editor (điều tra app.asar)
 
