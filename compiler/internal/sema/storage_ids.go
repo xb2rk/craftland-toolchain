@@ -289,10 +289,13 @@ func (r *Registry) entityReturnKey(p *GenericTypePayload) (string, bool) {
 		return "", false
 	}
 	np, ok := p.Args[0].Payload.(*NamedTypePayload)
-	if !ok || np.Target.Kind != KindComponent {
+	if !ok || (np.Target.Kind != KindComponent && np.Target.Kind != KindGraph) {
 		return "", false
 	}
 	t := np.Target
+	if t.Kind == KindGraph {
+		return entityDerivedKey(t.Module, t.Name), true
+	}
 	if t.Origin == OriginProject {
 		return entityDerivedKey(t.Module, t.Name), true
 	}

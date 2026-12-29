@@ -121,7 +121,7 @@ func (b *builder) emitTupleFieldRead(fc *fnCtx, e *ir.Expr, p *ir.MemberPayload,
 }
 
 func (b *builder) emitGraphFieldRead(fc *fnCtx, e *ir.Expr, p *ir.MemberPayload, pl *sema.GraphFieldRefPayload) *wire.Msg {
-	recv := b.graphFieldReceiver(fc, p.Object)
+	recv := b.graphFieldReceiver(fc, p)
 	gid, fpos, ok := b.graphFieldOperand(fc, p, pl)
 	if !ok {
 		b.diag(RuleEmitMissingID, e.Span, "graph field %s operand unresolved", pl.Field)
@@ -151,14 +151,21 @@ func (b *builder) editorGraphFieldIDs(fc *fnCtx, p *ir.MemberPayload, pl *sema.G
 
 // graphFieldReceiver: postfix hosts evaluate their receiver,
 // alias/type heads read through the global entity (V1
-// graphReceiver), everything else evaluates the object.
-func (b *builder) graphFieldReceiver(fc *fnCtx, obj *ir.Expr) *wire.Msg {
+// graphReceiver), everything else evaluates the object. The
+// synthesized receiver stamps at the member DOT (V1
+// SelectorPosition), not the alias head span.
+func (b *builder) graphFieldReceiver(fc *fnCtx, p *ir.MemberPayload) *wire.Msg {
+	obj := p.Object
 	if gp, ok := obj.Payload.(*ir.GenericPostfixPayload); ok {
 		return b.emitValueExpr(fc, gp.Object)
 	}
 	if obj.Kind == ir.ExprIdent {
+		span := p.DotSpan
+		if span.StartLine == 0 {
+			span = obj.Span
+		}
 		return funcVal(b.entityCaller(&ir.Expr{
-			Kind: ir.ExprEntityRef, Span: obj.Span,
+			Kind: ir.ExprEntityRef, Span: span,
 			Ref: sema.NewEntityRef(true),
 		}))
 	}

@@ -223,7 +223,7 @@ func (b *builder) emitGraphFieldAssign(fc *fnCtx, span contract.Span, target *ir
 		return one(b.statementCallerByOp(span, dialect.OpSetSelfGraphProperty,
 			[]*wire.Msg{wire.VarValueString(fpos), rhs, wire.VarValueInt(mode)}, nil))
 	}
-	recv := b.graphFieldReceiver(fc, p.Object)
+	recv := b.graphFieldReceiver(fc, p)
 	rhs := b.emitValueExpr(fc, value)
 	if compound && compoundIsStringAdd(target.Type, op) {
 		_, isPostfix := p.Object.Payload.(*ir.GenericPostfixPayload)

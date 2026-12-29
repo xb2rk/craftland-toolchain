@@ -931,3 +931,20 @@ PVZ/fishit/digapet/plantsvspet/stealapet manifest giảm còn
 42/36/30/3/149. Residual đã biết: digapet $elementEnum còn lệch
 key VFXType (join số 29 chưa nối được trong SymbolNumbers);
 graphs/assemblies/orphan-emission là việc tiếp theo.
+
+**C8+C9 (structural generic naming + receiver span):** parity
+đặt tên derived types theo cấu trúc bằng fixpoint trên bindings
+(struct:List<int> thay vì số thô) và retire ordinal fallback —
+derived return chỉ còn bind theo class qua oracle (kèm test
+fake-oracle); event witness theo tên listener fail-closed.
+Emit generic collection quay về đúng trigger V1
+(assemblyPropertyTypeFor): chỉ tuple/component field types
+đăng ký declarations, event params không đăng ký — erased
+families chỉ khai báo khi field thật sự tham chiếu chúng
+(stock: PVZ đúng một lần ở CustomTuple, fishit bằng không).
+Receiver của graph field reads neo tại dot token
+(SelectorPosition của V1) thay vì đầu alias — calls vẫn neo
+tại member name. ReturnClassKey mở rộng cho entity<Graph>.
+Đo lại: fishit graphs 384→280, lethalrun 64→47, assemblies
+fishit 23→16, PVZ manifest còn 6 trên harvest tươi (số PVZ
+dao động theo cây đang sửa, chỉ dùng làm thông tin).

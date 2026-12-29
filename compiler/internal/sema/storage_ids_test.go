@@ -180,6 +180,13 @@ func TestTypeIDsEntityReturn(t *testing.T) {
 	if set.Return != wantDerived {
 		t.Errorf("entity<Player> Return = %d, want derived %d", set.Return, wantDerived)
 	}
+	// entity<Graph>: same intern key via the derived path.
+	graphH := sema.TypeHandle{Class: sema.TypeNamed, Payload: &sema.NamedTypePayload{
+		Target: sema.SymbolID{Origin: sema.OriginProject, Module: "project/Lib.fcg", Kind: sema.KindGraph, Name: "Lib"},
+	}}
+	if key, ok := regEd.ReturnClassKey(sema.GenericType(dialect.FamilyEntity, []sema.TypeHandle{graphH})); !ok || key != "runtime:entity:project/Lib.fcg#Lib" {
+		t.Errorf("entity<Graph> class = %q,%v, want runtime:entity:project/Lib.fcg#Lib", key, ok)
+	}
 
 	// Without editor: no derived return projection.
 	regNo := sema.Build(nil, nil, nil, nil)
