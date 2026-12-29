@@ -48,11 +48,11 @@ func TestParseMirrorFixture(t *testing.T) {
 	if _, ok := m.EnumItems["Mode"]; ok {
 		t.Fatal("conflicting enum must not appear in global EnumItems")
 	}
-	if got := m.EnumItemsByFile["Game.fcc"]["Mode"]["On"]; got != "3" {
-		t.Fatalf("per-file Mode.On = %q, want 3", got)
+	if got := m.EnumItemsByFile["Game.fcc"]["Mode"]["On"]; got.IsString || got.Integer != 3 || !got.Has {
+		t.Fatalf("per-file Mode.On = %+v, want typed integer 3", got)
 	}
-	if got := m.EnumItems["OnlyStd"]["A"]; got != "7" {
-		t.Fatalf("OnlyStd.A = %q, want 7", got)
+	if got := m.EnumItems["OnlyStd"]["A"]; got.IsString || got.Integer != 7 || !got.Has {
+		t.Fatalf("OnlyStd.A = %+v, want typed integer 7", got)
 	}
 	if id, ok := m.UniqueAPI("Log"); !ok || id != 5 {
 		t.Fatalf("UniqueAPI(Log) = %d,%v", id, ok)
@@ -323,6 +323,29 @@ func TestEditorSnapshotNegativeEnumItems(t *testing.T) {
 	v, ok := e.EnumMemberValue("Local", "A")
 	if !ok || v.IsString || v.Integer != 3 {
 		t.Fatalf("Local.A = %+v,%v, want integer 3", v, ok)
+	}
+}
+
+// TestEditorSnapshotNegativeComponentIDs pins the Phase 8R Inc7
+// ID decision: editor component/prop IDs are dialect.ID (signed),
+// so a stock-style negative local ID decodes instead of failing
+// the whole snapshot (the old bare uint64 fields did exactly that).
+func TestEditorSnapshotNegativeComponentIDs(t *testing.T) {
+	doc := `{"NameSpace":{"Name":"QUJD","UIDSeed":1},"FileSpaces":[
+		{"Path":"A.fcc","Symbol":{"Components":[
+			{"ID":-174009,"Name":"Local","Props":[{"ID":-174010,"Name":"Vigor"}]}]}}]}`
+	e, err := toolchain.ParseEditorSnapshot([]byte(doc), toolchain.DefaultEditorContract())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if id, ok := e.ComponentID("Local"); !ok || id != -174009 {
+		t.Fatalf("ComponentID = %d,%v, want -174009", id, ok)
+	}
+	if id, ok := e.PropID("Local", "Vigor"); !ok || id != -174010 {
+		t.Fatalf("PropID = %d,%v, want -174010", id, ok)
+	}
+	if !e.Reserved[-174010] {
+		t.Fatal("negative prop ID must be reserved")
 	}
 }
 

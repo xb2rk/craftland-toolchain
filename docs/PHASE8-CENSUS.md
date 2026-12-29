@@ -444,3 +444,77 @@ Bench `EmitPipeline` A/B xen kẽ cùng máy với cây Inc5 (worktree
 `4baa568`, 200x, 7 vòng): median Inc6 ~0.872 ms/op, Inc5 ~0.894
 ms/op (−2.5%, trong biên dao động ±30% của cùng một cây dưới tải
 hiện tại) — không hồi quy rõ ràng attributable cho bảng tra.
+
+## Phase 8R Increment 7 — hết stringly + JSON-once ở các biên (2026-12-29)
+
+Validate: `spaceHandlers` đăng ký theo `wire.Field` (`UgcType_ID`/
+`EnumType_TypeID`/`CustomEvent_ID`/`CustomAPI_ID`), init assert
+`wire.IDSpaceOf(field) == space` — schema đổi phân loại là panic
+lúc load, không lặng lẽ vào sai bảng. Toàn bộ symbol tables
+(types/enums/events/apis/components/props/aliases/pins/derived/
+editor*) key bằng `dialect.ID`; `Options.AllocatedEnums`/
+`DerivedIDs` cũng typed. Chuyển đổi `Uint64()`/`IDFromUint64()`
+chỉ ở biên wire (đọc assembly/graph varint, `packedIDs`) và biên
+JSON manifest. `resolvesEvent` nhận diện sentinel bằng
+`IsReturnSentinel()` + `id < 0` (stock âm luôn resolve, giữ hành vi
+cũ `int64(id) < 0`). Manifest rows giữ `[]uint64` (artifact JSON).
+
+Roles: `session/roles.go` không còn so `Name == "EventID"/"PropID"`;
+tên param qua `dialect.CarrierByName` (biên name→identity duy nhất
+theo luật AGENTS), dispatch so handle typed. Validate dispatch
+role bằng hằng `assembly.SpaceEvent`/`SpaceProp` thay chuỗi trần.
+
+Toolchain ID: mirror mọi map ID + `MirrorComponent/MirrorProp.ID` +
+accessor `TypeID/EnumID/UniqueAPI` sang `dialect.ID` (sentinel
+ambiguous-enum 0 giữ hành vi quan sát được, comment rõ). Editor doc:
+`Components`/`Props` từ `uint64` trần sang `dialect.ID` — ID âm
+trong JSON không còn làm fail cả snapshot (fixture đỏ
+`TestEditorSnapshotNegativeComponentIDs` với component −174009 /
+prop −174010). `EditorSnapshot` + bảng liên quan key typed;
+`UIDSeed` giữ `uint64` (seed, không phải ID).
+
+Enum typed tại decode edge: `EditorEnumValue.UnmarshalJSON`
+decode một lần (string→`Str`, integer→`Integer`, còn lại
+`Has=false` rồi item bị drop — đúng tập shape đường hand-parse cũ
+bỏ). Mirror bỏ giữ literal text: `EnumItems`/`EnumItemsByFile`
+thành map `EditorEnumValue`; xóa `decodeEditorEnumItem`. Digest
+mirror giữ byte shape trước Inc7 cho item chuỗi (JSON-quoted) để
+không đổi cache identity.
+
+Fingerprint: `memberCollectionDesc{name, raw}` là nguồn duy nhất
+tên section + accessor, thay switch tay trong `collection()` và
+list chuỗi riêng; golden fingerprint không đổi một byte.
+
+`sortedKeys`: xóa `validate.sortedKeys`, `validate.sortedStringKeys`,
+`parity.sortedKeys2`; mọi nơi dùng `contract.SortedKeys`. Cạnh DAG
+`parity → contract` (lá, chỉ SortedKeys) nới trong allowlist kèm
+lý do; ratchet `toolchain.EditorEnumValue` 4→5 (+Has). Archguard
+mới `TestStringlySurfacesBanned` (`stringly_surface_test.go`): AST
+scan cấm sorter tự chế ngoài contract, `declare(<string>)` trong
+validate, và so tên `"EventID"`/`"PropID"` bằng chuỗi ở mọi package
+— đã kiểm chứng đỏ bằng mutation tạm (file probe so chuỗi) rồi gỡ,
+xanh lại sau khi gỡ.
+
+Divergence: không có thay đổi ngữ nghĩa quan sát được. Hai điểm
+cần nêu: (1) mirror digest của item chuỗi giữ dạng JSON-quoted như
+trước (chủ đích, xem trên) thay vì unquoted; (2) `EnumItems` của
+mirror đổi kiểu giá trị từ `string` sang `EditorEnumValue` — API
+breaking có chủ đích trong cùng commit, consumer duy nhất là
+toolchain digest/test (sema không đọc EnumItems của mirror).
+
+LOC prod non-test: 27971 → 28060 (**+89**, cùng lệnh
+`git ls-files 'compiler/**/*.go'` trừ `_test.go`): chi phí của
+bảng space handler + `UnmarshalJSON` + descriptor table lớn hơn
+phần xóa (2 sorter, hand-parse, switch fingerprint).
+
+Cổng thật của increment (đo lại 2026-12-29): `go test
+./compiler/... -count=1` với env 6 project: 18 package ok,
+vet/gofmt sạch; census đủ 6 project 0 diag deterministic (pvz
+330/331, fishit 536/537, digapet 256/257, lethalrun 115/116,
+plantsvspet 118/119, stealapet 319/320); field-diff fish-it vs
+stock `Temp/UGCLanguage/compiled` (`CRAFTLAND_STOCK_OUT_FISHIT`):
+assemblies=23, graphs=500, manifest=462 — trùng khít baseline
+Inc6 trên cùng stock output. Bench `EmitPipeline` A/B xen kẽ cùng
+máy với cây Inc6 (worktree `c9d04e2`, 200x, 7 vòng): median Inc7
+~0.773 ms/op, Inc6 ~0.825 ms/op (−6.3%, trong biên dao động tải;
+bench này chỉ đi qua emit nên kỳ vọng trung tính) — không hồi quy.

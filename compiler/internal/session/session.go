@@ -196,15 +196,15 @@ func Compile(req Request) Result {
 		return abort(bag, "materialize")
 	}
 
-	allocatedEnums := map[uint64]string{}
+	allocatedEnums := map[dialect.ID]string{}
 	for id, sym := range assembly.SymbolNumbers(reg, al) {
 		if sym.Origin == sema.OriginEditor && sym.Kind == sema.KindEnum {
-			allocatedEnums[id] = sym.Name
+			allocatedEnums[dialect.IDFromUint64(id)] = sym.Name
 		}
 	}
-	derivedIDs := map[uint64]string{}
+	derivedIDs := map[dialect.ID]string{}
 	for _, dt := range al.DerivedTypes() {
-		derivedIDs[dt.ID] = dt.Key
+		derivedIDs[dialect.IDFromUint64(dt.ID)] = dt.Key
 	}
 	if vb := validate.Validate(validate.Options{
 		Files: bundle.Files, Editor: ed, Mirror: gen.Mirror,

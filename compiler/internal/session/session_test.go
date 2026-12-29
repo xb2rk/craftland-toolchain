@@ -39,13 +39,13 @@ static graph Main {
 `
 
 func fakeMirror() *toolchain.Mirror {
-	types := map[string]int64{}
+	types := map[string]dialect.ID{}
 	for _, pin := range dialect.Pins() {
-		types[pin.Name] = int64(pin.ID)
+		types[pin.Name] = dialect.IDFromUint64(pin.ID)
 	}
 	return &toolchain.Mirror{
 		TypesByName: types,
-		APIsByFile: map[string]map[string]int64{
+		APIsByFile: map[string]map[string]dialect.ID{
 			"Lib.fcc": {"ListenIt": 777001, "SetIt": 777002},
 		},
 		ComponentsByFile: map[string]map[string]toolchain.MirrorComponent{},

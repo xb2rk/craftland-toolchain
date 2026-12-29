@@ -29,13 +29,13 @@ func TestTypeIDsStorageProjections(t *testing.T) {
 	al := alloc.New(uint64(dialect.IDFloor), nil)
 	reg.AllocateNamedSymbols(al)
 	reg.AttachMirror(&toolchain.Mirror{
-		TypesByName: map[string]int64{
+		TypesByName: map[string]dialect.ID{
 			"BuiltinBase":         777,
 			"List<object>":        4242,
 			"Map<object, object>": 4244,
 			"Property":            31337,
 		},
-		EnumsByName: map[string]int64{"BuiltinEnum": 888},
+		EnumsByName: map[string]dialect.ID{"BuiltinEnum": 888},
 	})
 
 	allocated := func(space alloc.Space, sym sema.SymbolID) dialect.ID {

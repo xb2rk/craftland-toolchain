@@ -258,8 +258,8 @@ func TestAssignableSameMirrorBuiltin(t *testing.T) {
 		t.Errorf("same-name pair must stay distinct before mirror join")
 	}
 	reg.AttachMirror(&toolchain.Mirror{
-		TypesByName: map[string]int64{"LegacyWidgetID": 325, "NewWidgetID": 325},
-		EnumsByName: map[string]int64{"LegacySwitchType": 247, "NewSwitchType": 247},
+		TypesByName: map[string]dialect.ID{"LegacyWidgetID": 325, "NewWidgetID": 325},
+		EnumsByName: map[string]dialect.ID{"LegacySwitchType": 247, "NewSwitchType": 247},
 	})
 	if !fitsType(reg, byName(reg, "NewWidgetID"), byName(reg, "LegacyWidgetID"), false) {
 		t.Errorf("define pair sharing mirror ID 325 must assign")
@@ -279,8 +279,8 @@ func TestAssignableSameMirrorBuiltin(t *testing.T) {
 	// sameBuiltinType separated the TypesByName/EnumsByName arms).
 	reg2 := typeFixtureRegistry(t)
 	reg2.AttachMirror(&toolchain.Mirror{
-		TypesByName: map[string]int64{"LegacyWidgetID": 247},
-		EnumsByName: map[string]int64{"NewSwitchType": 247},
+		TypesByName: map[string]dialect.ID{"LegacyWidgetID": 247},
+		EnumsByName: map[string]dialect.ID{"NewSwitchType": 247},
 	})
 	if fitsType(reg2, byName(reg2, "NewSwitchType"), byName(reg2, "LegacyWidgetID"), false) {
 		t.Errorf("type/enum mirror ID collision must not assign across spaces")

@@ -13,6 +13,7 @@ import (
 
 	"craftland/compiler/internal/assembly"
 	"craftland/compiler/internal/contract"
+	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/frontend/ast"
 	"craftland/compiler/internal/toolchain"
 )
@@ -44,11 +45,23 @@ func InferRoles(builtin []*ast.File, mirror *toolchain.Mirror, bag *contract.Bag
 			var role assembly.OperandRole
 			found := false
 			for i, p := range fn.sig.Params {
+				// Carrier identity, not name comparison
+				// (Phase 8R Inc7): the param type name resolves
+				// once through dialect's carrier table — the
+				// single owned name->identity boundary — and
+				// the dispatch compares builtin handles.
+				if p.Type.Type.Kind != ast.TypeNamed {
+					continue
+				}
+				row, ok := dialect.CarrierByName(p.Type.Type.Name)
+				if !ok {
+					continue
+				}
 				var space assembly.OperandSpace
-				switch {
-				case p.Type.Type.Kind == ast.TypeNamed && p.Type.Type.Name == "EventID":
+				switch row.Type {
+				case dialect.BuiltinEventID:
 					space = assembly.SpaceEvent
-				case p.Type.Type.Kind == ast.TypeNamed && p.Type.Type.Name == "PropID":
+				case dialect.BuiltinPropID:
 					space = assembly.SpaceProp
 				default:
 					continue

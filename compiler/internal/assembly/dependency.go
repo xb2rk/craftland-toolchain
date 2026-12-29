@@ -205,22 +205,22 @@ func BuildIndex(asms []emit.EmittedAssembly, ed *toolchain.EditorSnapshot, reg *
 	}
 	if ed != nil {
 		for _, id := range ed.Components {
-			d.compPaths[id] = ""
+			d.compPaths[id.Uint64()] = ""
 		}
 		for _, ev := range ed.Events {
 			if ev.ID != 0 {
-				d.eventPaths[ev.ID] = ""
+				d.eventPaths[ev.ID.Uint64()] = ""
 			}
 		}
 		for id, p := range ed.Props {
-			d.props[id] = propertyEdge{owner: p.OwnerID, name: p.Name, ownerName: p.Component}
-			d.compPaths[p.OwnerID] = ""
+			d.props[id.Uint64()] = propertyEdge{owner: p.OwnerID.Uint64(), name: p.Name, ownerName: p.Component}
+			d.compPaths[p.OwnerID.Uint64()] = ""
 			if p.Component != "" {
-				d.propertyNames[id] = p.Component + "." + p.Name
+				d.propertyNames[id.Uint64()] = p.Component + "." + p.Name
 			}
 		}
 		for id := range ed.EnumTypes {
-			d.enumPaths[id] = ""
+			d.enumPaths[id.Uint64()] = ""
 		}
 	}
 	for _, a := range asms {

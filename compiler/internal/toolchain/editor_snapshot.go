@@ -30,18 +30,48 @@ func DefaultEditorContract() EditorContract {
 }
 
 // EditorEnumValue is one decoded editor enum member: exactly one
-// of Str/Integer is meaningful per IsString.
+// of Str/Integer is meaningful per IsString. Has reports whether
+// the JSON value carried a usable literal (string or integer);
+// missing/null/unsupported shapes decode with Has=false and the
+// containing item is dropped by the caller.
 type EditorEnumValue struct {
 	Name     string
 	Str      string
 	Integer  int64
 	IsString bool
+	Has      bool
+}
+
+// UnmarshalJSON decodes one enum literal at the JSON edge
+// (Phase 8R Inc7): a JSON string becomes Str, a JSON integer
+// becomes Integer, anything else (null, float, bool, composite)
+// leaves Has=false — the same shapes the old hand parser dropped.
+func (v *EditorEnumValue) UnmarshalJSON(data []byte) error {
+	*v = EditorEnumValue{}
+	s := strings.TrimSpace(string(data))
+	if s == "" || s == "null" {
+		return nil
+	}
+	if s[0] == '"' {
+		var str string
+		if err := json.Unmarshal(data, &str); err != nil {
+			return nil
+		}
+		v.Str, v.IsString, v.Has = str, true, true
+		return nil
+	}
+	n, err := strconv.ParseInt(s, 10, 64)
+	if err != nil {
+		return nil
+	}
+	v.Integer, v.Has = n, true
+	return nil
 }
 
 // EditorProperty is one editor component property registration.
 type EditorProperty struct {
-	OwnerID   uint64
-	ID        uint64
+	OwnerID   dialect.ID
+	ID        dialect.ID
 	Component string
 	Name      string
 	Library   string
@@ -49,7 +79,7 @@ type EditorProperty struct {
 
 // EditorEvent is one editor event registration.
 type EditorEvent struct {
-	ID      uint64
+	ID      dialect.ID
 	Library string
 }
 
@@ -75,18 +105,18 @@ type EditorSnapshot struct {
 	UIDSeed  uint64
 	Contract EditorContract
 
-	Reserved map[uint64]bool
+	Reserved map[dialect.ID]bool
 	// Types maps a component/enum name to its editor type ID
 	// (positive IDs only); conflicts fail the parse.
-	Types      map[string]uint64
-	EnumTypes  map[uint64]string // positive enum ID -> name
-	EnumIDs    map[string]uint64 // positive enum name -> ID
-	Components map[string]uint64 // component name -> ID
+	Types      map[string]dialect.ID
+	EnumTypes  map[dialect.ID]string // positive enum ID -> name
+	EnumIDs    map[string]dialect.ID // positive enum name -> ID
+	Components map[string]dialect.ID // component name -> ID
 	// ComponentsByFile keeps the per-file grouping sema registers
 	// TierEditor symbols from.
-	ComponentsByFile map[string]map[string]uint64
-	Props            map[uint64]EditorProperty
-	PropsByComponent map[string]map[string]uint64 // component -> member -> prop ID
+	ComponentsByFile map[string]map[string]dialect.ID
+	Props            map[dialect.ID]EditorProperty
+	PropsByComponent map[string]map[string]dialect.ID // component -> member -> prop ID
 	// Enums holds JSON-carried values of negative-ID (local) enums,
 	// keyed by SymbolSite(file, name).
 	Enums map[string]map[string]EditorEnumValue
@@ -127,7 +157,7 @@ func (e *EditorSnapshot) GraphFieldID(library, graph, field string) (string, boo
 }
 
 // ComponentID returns the editor ID for a component name.
-func (e *EditorSnapshot) ComponentID(name string) (uint64, bool) {
+func (e *EditorSnapshot) ComponentID(name string) (dialect.ID, bool) {
 	if e == nil {
 		return 0, false
 	}
@@ -136,7 +166,7 @@ func (e *EditorSnapshot) ComponentID(name string) (uint64, bool) {
 }
 
 // EnumID returns the editor ID for a positive-ID enum name.
-func (e *EditorSnapshot) EnumID(name string) (uint64, bool) {
+func (e *EditorSnapshot) EnumID(name string) (dialect.ID, bool) {
 	if e == nil {
 		return 0, false
 	}
@@ -145,7 +175,7 @@ func (e *EditorSnapshot) EnumID(name string) (uint64, bool) {
 }
 
 // PropID returns the editor property ID for (component, member).
-func (e *EditorSnapshot) PropID(component, member string) (uint64, bool) {
+func (e *EditorSnapshot) PropID(component, member string) (dialect.ID, bool) {
 	if e == nil {
 		return 0, false
 	}
@@ -187,11 +217,11 @@ func (e *EditorSnapshot) EnumMemberValue(enum, member string) (EditorEnumValue, 
 
 // EventID returns the editor event ID for a bare event name. The
 // ID must be unique across declaring files.
-func (e *EditorSnapshot) EventID(name string) (uint64, bool) {
+func (e *EditorSnapshot) EventID(name string) (dialect.ID, bool) {
 	if e == nil {
 		return 0, false
 	}
-	found := map[uint64]bool{}
+	found := map[dialect.ID]bool{}
 	for site, ev := range e.Events {
 		_, n, _ := strings.Cut(site, "\x00")
 		if n == name && ev.ID != 0 {
@@ -225,7 +255,7 @@ func (e *EditorSnapshot) Digest() contract.Digest {
 	}
 	var parts [][]byte
 	parts = append(parts, []byte("prefix"), e.Prefix, []byte("seed"), contract.IDBytes(int64(e.UIDSeed)))
-	reserved := make([]uint64, 0, len(e.Reserved))
+	reserved := make([]dialect.ID, 0, len(e.Reserved))
 	for id := range e.Reserved {
 		reserved = append(reserved, id)
 	}
@@ -241,7 +271,7 @@ func (e *EditorSnapshot) Digest() contract.Digest {
 			parts = append(parts, []byte("component"), []byte(file), []byte(name), contract.IDBytes(int64(e.ComponentsByFile[file][name])))
 		}
 	}
-	propIDs := make([]uint64, 0, len(e.Props))
+	propIDs := make([]dialect.ID, 0, len(e.Props))
 	for id := range e.Props {
 		propIDs = append(propIDs, id)
 	}
@@ -283,27 +313,27 @@ type editorSnapshotDoc struct {
 		Path   string
 		Symbol struct {
 			Components []struct {
-				ID    uint64
+				ID    dialect.ID
 				Name  string
 				Props []struct {
-					ID   uint64
+					ID   dialect.ID
 					Name string
 				}
 			}
 			Enums []struct {
-				ID    int64
+				ID    dialect.ID
 				Name  string
 				Items []struct {
 					Name  string
-					Value json.RawMessage
+					Value *EditorEnumValue
 				}
 			}
 			Events []struct {
-				ID   int64
+				ID   dialect.ID
 				Name string
 			}
 			APIs []struct {
-				ID   int64
+				ID   dialect.ID
 				Name string
 			}
 			Graphs []struct {
@@ -339,19 +369,19 @@ func ParseEditorSnapshot(data []byte, ctr EditorContract) (*EditorSnapshot, erro
 		Prefix:           prefix,
 		UIDSeed:          *doc.NameSpace.UIDSeed,
 		Contract:         ctr,
-		Reserved:         map[uint64]bool{},
-		Types:            map[string]uint64{},
-		EnumTypes:        map[uint64]string{},
-		EnumIDs:          map[string]uint64{},
-		Components:       map[string]uint64{},
-		ComponentsByFile: map[string]map[string]uint64{},
-		Props:            map[uint64]EditorProperty{},
-		PropsByComponent: map[string]map[string]uint64{},
+		Reserved:         map[dialect.ID]bool{},
+		Types:            map[string]dialect.ID{},
+		EnumTypes:        map[dialect.ID]string{},
+		EnumIDs:          map[string]dialect.ID{},
+		Components:       map[string]dialect.ID{},
+		ComponentsByFile: map[string]map[string]dialect.ID{},
+		Props:            map[dialect.ID]EditorProperty{},
+		PropsByComponent: map[string]map[string]dialect.ID{},
 		Enums:            map[string]map[string]EditorEnumValue{},
 		Events:           map[string]EditorEvent{},
 		Graphs:           map[string]EditorGraph{},
 	}
-	addType := func(name string, id uint64) error {
+	addType := func(name string, id dialect.ID) error {
 		if id == 0 || name == "" {
 			return fmt.Errorf("toolchain: invalid EditorGen type %q (%d)", name, id)
 		}
@@ -367,7 +397,7 @@ func ParseEditorSnapshot(data []byte, ctr EditorContract) (*EditorSnapshot, erro
 			return nil, fmt.Errorf("toolchain: invalid EditorGen library identity %q", f.Path)
 		}
 		seenFiles[f.Path] = true
-		compFile := map[string]uint64{}
+		compFile := map[string]dialect.ID{}
 		for _, c := range f.Symbol.Components {
 			if err := addType(c.Name, c.ID); err != nil {
 				return nil, err
@@ -376,7 +406,7 @@ func ParseEditorSnapshot(data []byte, ctr EditorContract) (*EditorSnapshot, erro
 			compFile[c.Name] = c.ID
 			byMember := e.PropsByComponent[c.Name]
 			if byMember == nil {
-				byMember = map[string]uint64{}
+				byMember = map[string]dialect.ID{}
 				e.PropsByComponent[c.Name] = byMember
 			}
 			seen := map[string]bool{}
@@ -395,18 +425,19 @@ func ParseEditorSnapshot(data []byte, ctr EditorContract) (*EditorSnapshot, erro
 		}
 		for _, n := range f.Symbol.Enums {
 			if n.ID > 0 {
-				if err := addType(n.Name, uint64(n.ID)); err != nil {
+				if err := addType(n.Name, n.ID); err != nil {
 					return nil, err
 				}
-				if prev, exists := e.EnumTypes[uint64(n.ID)]; exists && prev != n.Name {
+				if prev, exists := e.EnumTypes[n.ID]; exists && prev != n.Name {
 					return nil, fmt.Errorf("toolchain: ambiguous EditorGen enum %d", n.ID)
 				}
-				e.EnumTypes[uint64(n.ID)] = n.Name
-				e.EnumIDs[n.Name] = uint64(n.ID)
+				e.EnumTypes[n.ID] = n.Name
+				e.EnumIDs[n.Name] = n.ID
 			}
 			// JSON-carried items are stored for both ID spaces;
 			// sema merges them into header declarations with
-			// conflict checks.
+			// conflict checks. Values arrive typed from the
+			// decode edge (EditorEnumValue.UnmarshalJSON).
 			items := map[string]EditorEnumValue{}
 			for _, item := range n.Items {
 				if item.Name == "" {
@@ -416,8 +447,9 @@ func ParseEditorSnapshot(data []byte, ctr EditorContract) (*EditorSnapshot, erro
 					delete(items, item.Name)
 					continue
 				}
-				v, ok := decodeEditorEnumItem(item.Name, item.Value)
-				if ok {
+				if item.Value != nil && item.Value.Has {
+					v := *item.Value
+					v.Name = item.Name
 					items[item.Name] = v
 				}
 			}
@@ -427,13 +459,13 @@ func ParseEditorSnapshot(data []byte, ctr EditorContract) (*EditorSnapshot, erro
 		}
 		for _, n := range f.Symbol.Events {
 			if n.ID > 0 {
-				e.Reserved[uint64(n.ID)] = true
-				e.Events[symbolSite(f.Path, n.Name)] = EditorEvent{ID: uint64(n.ID), Library: f.Path}
+				e.Reserved[n.ID] = true
+				e.Events[symbolSite(f.Path, n.Name)] = EditorEvent{ID: n.ID, Library: f.Path}
 			}
 		}
 		for _, n := range f.Symbol.APIs {
 			if n.ID > 0 {
-				e.Reserved[uint64(n.ID)] = true
+				e.Reserved[n.ID] = true
 			}
 		}
 		for _, g := range f.Symbol.Graphs {
@@ -458,25 +490,6 @@ func ParseEditorSnapshot(data []byte, ctr EditorContract) (*EditorSnapshot, erro
 		}
 	}
 	return e, nil
-}
-
-func decodeEditorEnumItem(name string, raw json.RawMessage) (EditorEnumValue, bool) {
-	s := strings.TrimSpace(string(raw))
-	if s == "null" || s == "" {
-		return EditorEnumValue{}, false
-	}
-	if strings.HasPrefix(s, "\"") {
-		var str string
-		if err := json.Unmarshal([]byte(s), &str); err != nil {
-			return EditorEnumValue{}, false
-		}
-		return EditorEnumValue{Name: name, Str: str, IsString: true}, true
-	}
-	n, err := strconv.ParseInt(s, 10, 64)
-	if err != nil {
-		return EditorEnumValue{}, false
-	}
-	return EditorEnumValue{Name: name, Integer: n}, true
 }
 
 // LoadEditorSnapshot reads EditorGenSymbol.json at p exactly once

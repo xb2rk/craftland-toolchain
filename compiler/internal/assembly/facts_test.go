@@ -75,8 +75,8 @@ func runAssemblyPipeline(t *testing.T) asmPipeline {
 
 func asmMirror() *toolchain.Mirror {
 	m := &toolchain.Mirror{
-		TypesByName: map[string]int64{"List<object>": 4242, "FuncPoint": 4243, "Counter": 6101},
-		APIsByFile: map[string]map[string]int64{
+		TypesByName: map[string]dialect.ID{"List<object>": 4242, "FuncPoint": 4243, "Counter": 6101},
+		APIsByFile: map[string]map[string]dialect.ID{
 			"Lib.fcc":        {"BuiltinAdd": 9001},
 			"List.fcc":       {"ListGetElement": 9101, "ListSetElement": 9102},
 			"Math.fcc":       {"GetX": 9301, "NewVector3": 9302, "SetX": 9303, "Add": 9401, "Vector2Scale": 9402},

@@ -17,7 +17,7 @@ func stmtMirror() *toolchain.Mirror {
 	m.APIsByFile["StdLibrary.fcc"]["Connect"] = 9501
 	m.APIsByFile["StdLibrary.fcc"]["SetReplicationData"] = 9202
 	m.APIsByFile["List.fcc"]["ListSetElement"] = 9102
-	m.APIsByFile["Map.fcc"] = map[string]int64{"MapGetValue": 9601, "SetElement": 9602}
+	m.APIsByFile["Map.fcc"] = map[string]dialect.ID{"MapGetValue": 9601, "SetElement": 9602}
 	m.APIsByFile["Math.fcc"]["SetX"] = 9303
 	m.APIsByFile["Math.fcc"]["Add"] = 9401
 	m.APIsByFile["Math.fcc"]["Vector2Scale"] = 9402

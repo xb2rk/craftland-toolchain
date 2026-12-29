@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"path/filepath"
-	"sort"
 	"strconv"
 	"strings"
 
@@ -46,7 +45,7 @@ type Options struct {
 	// AllocatedEnums maps locally allocated editor enum IDs
 	// (negative snapshot enums allocated by the session
 	// symbol phase) to their names.
-	AllocatedEnums map[uint64]string
+	AllocatedEnums map[dialect.ID]string
 	// DerivedIDs maps allocator-interned derived type IDs
 	// (collection/func shapes from the session symbol phase)
 	// to their structural keys. Stock declares no assembly
@@ -54,7 +53,7 @@ type Options struct {
 	// signature-class IDs appear only in caller ReturnType),
 	// so they resolve from this table, exactly like V1's
 	// generation.Context derived tables.
-	DerivedIDs map[uint64]string
+	DerivedIDs map[dialect.ID]string
 	Roles      map[uint64]assembly.OperandRole
 }
 
@@ -113,7 +112,7 @@ func Validate(opts Options) *contract.Bag {
 	t.mergeEditor(opts.Editor, fail)
 	t.mergeMirror(opts.Mirror, fail)
 	for id, name := range opts.AllocatedEnums {
-		t.declare("enum", id, name, fail)
+		t.declare(wire.EnumType_TypeID, id, name, fail)
 	}
 	for id := range opts.DerivedIDs {
 		t.derived[id] = true
@@ -124,7 +123,7 @@ func Validate(opts Options) *contract.Bag {
 	// Graph inventory: every declared graph must exist, decode,
 	// carry its own ID, and bind to its manifest path.
 	graphsByID := map[string]*wire.Msg{}
-	for _, gid := range sortedKeys(manifest.GraphID2Path) {
+	for _, gid := range contract.SortedKeys(manifest.GraphID2Path) {
 		rel := manifest.GraphID2Path[gid]
 		if !filepath.IsLocal(gid) || filepath.Base(gid) != gid || strings.Contains(gid, "\\") {
 			fail(RuleInventory, "validate: invalid graph ID %q", gid)
@@ -157,7 +156,7 @@ func Validate(opts Options) *contract.Bag {
 		}
 		graphsByID[gid] = g
 	}
-	for _, name := range sortedKeys(files) {
+	for _, name := range contract.SortedKeys(files) {
 		if name == assembly.ScriptManifestFileName || strings.HasSuffix(name, ".fccb") || strings.HasSuffix(name, ".json") {
 			continue
 		}
@@ -168,8 +167,8 @@ func Validate(opts Options) *contract.Bag {
 
 	// ScriptDepend rows: IDs must resolve, partial props must
 	// belong to their declared owner.
-	allowedProps := map[string]map[uint64]bool{}
-	for _, gid := range sortedKeys(manifest.ScriptDepend) {
+	allowedProps := map[string]map[dialect.ID]bool{}
+	for _, gid := range contract.SortedKeys(manifest.ScriptDepend) {
 		row := manifest.ScriptDepend[gid]
 		if !filepath.IsLocal(gid) || filepath.Base(gid) != gid || strings.Contains(gid, "\\") {
 			fail(RuleInventory, "validate: invalid dependency key %q", gid)
@@ -191,29 +190,36 @@ func Validate(opts Options) *contract.Bag {
 				}
 			}
 		}
-		for _, id := range row.ComponentItems {
+		// Manifest rows stay uint64 on the wire artifact; the
+		// typed conversion happens here, at validate's JSON edge.
+		for _, raw := range row.ComponentItems {
+			id := dialect.IDFromUint64(raw)
 			if !t.resolvesType(id) && !t.resolvesEnum(id) && !t.scalarPins[id] {
 				fail(RuleUnresolved, "validate: %s: ComponentItems has no declaration for %d", gid, id)
 			}
 		}
-		for _, id := range row.EnumItems {
+		for _, raw := range row.EnumItems {
+			id := dialect.IDFromUint64(raw)
 			if !t.resolvesEnum(id) {
 				fail(RuleUnresolved, "validate: %s: EnumItems has no declaration for %d", gid, id)
 			}
 		}
-		for _, id := range row.EventItems {
+		for _, raw := range row.EventItems {
+			id := dialect.IDFromUint64(raw)
 			if !t.resolvesEvent(id) {
 				fail(RuleUnresolved, "validate: %s: EventItems has no declaration for %d", gid, id)
 			}
 		}
-		allowed := map[uint64]bool{}
-		for _, ownerKey := range sortedKeys(row.PartialPropItems) {
-			owner, err := strconv.ParseUint(ownerKey, 10, 64)
-			if err != nil || strconv.FormatUint(owner, 10) != ownerKey {
+		allowed := map[dialect.ID]bool{}
+		for _, ownerKey := range contract.SortedKeys(row.PartialPropItems) {
+			ownerRaw, err := strconv.ParseUint(ownerKey, 10, 64)
+			if err != nil || strconv.FormatUint(ownerRaw, 10) != ownerKey {
 				fail(RuleOwner, "validate: %s: invalid partial owner %q", gid, ownerKey)
 				continue
 			}
-			for _, id := range row.PartialPropItems[ownerKey] {
+			owner := dialect.IDFromUint64(ownerRaw)
+			for _, raw := range row.PartialPropItems[ownerKey] {
+				id := dialect.IDFromUint64(raw)
 				if !t.propertyOwnedBy(owner, id) {
 					fail(RuleOwner, "validate: %s: PropID %d does not belong to owner %d", gid, id, owner)
 				}
@@ -226,20 +232,11 @@ func Validate(opts Options) *contract.Bag {
 	// Per-graph semantic checks (signatures, rule events,
 	// caller roles, cross-graph links).
 	members := graphMembersOf(graphsByID)
-	for _, gid := range sortedKeys(graphsByID) {
+	for _, gid := range contract.SortedKeys(graphsByID) {
 		t.checkGraph(gid, graphsByID[gid], manifest, members, allowedProps[gid], opts, fail)
 	}
 	validateForceExports(manifest, fail)
 	return bag
-}
-
-func sortedKeys[V any](m map[string]V) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
 }
 
 // graphMember inventory: functions and fields a graph declares,

@@ -361,8 +361,8 @@ func TestDerivedTypeIDMirrorJoin(t *testing.T) {
 		t.Fatalf("builtin define must not resolve before mirror join")
 	}
 	reg.AttachMirror(&toolchain.Mirror{
-		TypesByName: map[string]int64{"BuiltinBase": 777},
-		EnumsByName: map[string]int64{"BuiltinEnum": 888},
+		TypesByName: map[string]dialect.ID{"BuiltinBase": 777},
+		EnumsByName: map[string]dialect.ID{"BuiltinEnum": 888},
 		ComponentsByFile: map[string]map[string]toolchain.MirrorComponent{
 			"Lib.fcc": {"Entity": {Name: "Entity", ID: 999}},
 		},

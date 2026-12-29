@@ -243,7 +243,7 @@ var fieldRatchet = map[string]int{
 	"toolchain.EditorContract":  3,
 	"toolchain.MirrorComponent": 3,
 	"toolchain.MirrorProp":      2,
-	"toolchain.EditorEnumValue": 4,
+	"toolchain.EditorEnumValue": 5, // +Has, typed decode edge (8R Inc7)
 	"toolchain.EditorProperty":  5,
 	"toolchain.EditorEvent":     2,
 	"toolchain.EditorGraph":     3,
@@ -666,7 +666,9 @@ var internalImportAllowlist = map[string][]string{
 	// decoded wire plus dialect pins and the editor snapshot
 	// type. Its _test.go smoke harness files may import widely
 	// and are exempt by design (archguard scans non-test only).
-	"parity": {"dialect", "toolchain", "wire"},
+	// contract added in 8R Inc7 solely for SortedKeys, the one
+	// owned key-sorting helper (leaf package, no back-edge).
+	"parity": {"contract", "dialect", "toolchain", "wire"},
 	// validate (Phase 6): independent, bytes-only. Edges:
 	// wire (schemas), assembly (manifest name/BlobSourcePath/
 	// OperandRole types), dialect (pins/opcodes/IDFloor),

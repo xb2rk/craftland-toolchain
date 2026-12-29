@@ -63,7 +63,7 @@ func mirrorWireID(m *toolchain.Mirror, id SymbolID) (dialect.ID, bool) {
 		}
 		for _, p := range comp.Props {
 			if p.Name == id.Name && p.ID != 0 {
-				return dialect.ID(p.ID), true
+				return p.ID, true
 			}
 		}
 		return 0, false
@@ -71,19 +71,19 @@ func mirrorWireID(m *toolchain.Mirror, id SymbolID) (dialect.ID, bool) {
 	switch id.Kind {
 	case KindType, KindAlias, KindTuple:
 		if v, ok := m.TypeID(id.Name); ok && v != 0 {
-			return dialect.ID(v), true
+			return v, true
 		}
 	case KindEnum:
 		if v, ok := m.EnumID(id.Name); ok && v != 0 {
-			return dialect.ID(v), true
+			return v, true
 		}
 	case KindComponent:
 		if comp, ok := m.ComponentsByFile[path.Base(id.Module)][id.Name]; ok && comp.ID != 0 {
-			return dialect.ID(comp.ID), true
+			return comp.ID, true
 		}
 	case KindEvent:
 		if v, ok := m.EventsByFile[path.Base(id.Module)][id.Name]; ok && v != 0 {
-			return dialect.ID(v), true
+			return v, true
 		}
 	}
 	return 0, false
@@ -107,7 +107,7 @@ func (r *Registry) joinEditorWireIDs(ed *toolchain.EditorSnapshot) {
 		if id.Owner != "" {
 			if id.Kind == KindField {
 				if v, ok := ed.PropID(id.Owner, id.Name); ok && v != 0 {
-					r.wireIDs[id] = dialect.ID(v)
+					r.wireIDs[id] = v
 				}
 			}
 			continue
@@ -115,15 +115,15 @@ func (r *Registry) joinEditorWireIDs(ed *toolchain.EditorSnapshot) {
 		switch id.Kind {
 		case KindComponent:
 			if v, ok := ed.ComponentID(id.Name); ok && v != 0 {
-				r.wireIDs[id] = dialect.ID(v)
+				r.wireIDs[id] = v
 			}
 		case KindEnum:
 			if v, ok := ed.EnumID(id.Name); ok && v != 0 {
-				r.wireIDs[id] = dialect.ID(v)
+				r.wireIDs[id] = v
 			}
 		case KindEvent:
 			if v, ok := ed.EventID(id.Name); ok && v != 0 {
-				r.wireIDs[id] = dialect.ID(v)
+				r.wireIDs[id] = v
 			}
 		}
 	}

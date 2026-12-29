@@ -9,13 +9,15 @@ import (
 	"fmt"
 	"strings"
 
+	"craftland/compiler/internal/assembly"
+	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/toolchain"
 	"craftland/compiler/internal/wire"
 )
 
 func validateForceExports(manifest manifestDoc, fail failFunc) {
-	for _, gid := range sortedKeys(manifest.ForceExportScripts) {
+	for _, gid := range contract.SortedKeys(manifest.ForceExportScripts) {
 		list := manifest.ForceExportScripts[gid]
 		if manifest.GraphID2Path[gid] == "" {
 			fail(RuleInventory, "validate: ForceExportScripts references unknown graph %q", gid)
@@ -30,7 +32,7 @@ func validateForceExports(manifest manifestDoc, fail failFunc) {
 
 // checkGraph runs signature, rule-event, caller-role and
 // cross-graph link checks for one graph.
-func (t *symbolTables) checkGraph(gid string, g *wire.Msg, manifest manifestDoc, members map[string]graphMembers, allowedProps map[uint64]bool, opts Options, fail failFunc) {
+func (t *symbolTables) checkGraph(gid string, g *wire.Msg, manifest manifestDoc, members map[string]graphMembers, allowedProps map[dialect.ID]bool, opts Options, fail failFunc) {
 	rel := manifest.GraphID2Path[gid]
 
 	// Signature types must resolve (subset of V1
@@ -38,20 +40,24 @@ func (t *symbolTables) checkGraph(gid string, g *wire.Msg, manifest manifestDoc,
 	// whole caller tree; name/arity agreement with graph
 	// declarations is the recorder's contract, not wire).
 	_ = walkCallers(g, func(f *wire.Msg) error {
-		if rt, ok := f.GetVar(wire.FuncCaller_ReturnType); ok && rt != 0 && !dialect.IDFromUint64(rt).IsReturnSentinel() {
-			if !t.resolvesTypeLike(rt) {
-				fail(RuleUnresolved, "validate: %s: unresolved return type %d", rel, rt)
+		if rt, ok := f.GetVar(wire.FuncCaller_ReturnType); ok {
+			rid := dialect.IDFromUint64(rt)
+			if rid != 0 && !rid.IsReturnSentinel() && !t.resolvesTypeLike(rid) {
+				fail(RuleUnresolved, "validate: %s: unresolved return type %d", rel, rid)
 			}
 		}
-		for _, pt := range f.GetPacked(wire.FuncCaller_ParamTypes) {
+		for _, pt := range packedIDs(f.GetPacked(wire.FuncCaller_ParamTypes)) {
 			if pt != 0 && !t.resolvesTypeLike(pt) {
 				fail(RuleUnresolved, "validate: %s: unresolved param type %d", rel, pt)
 			}
 		}
 		for _, dp := range f.GetMessages(wire.FuncCaller_DefParamInfos) {
 			for _, fld := range []wire.Field{wire.FuncDefParam_Type, wire.FuncDefParam_OutType} {
-				if v, ok := dp.GetVar(fld); ok && v != 0 && !t.resolvesTypeLike(v) {
-					fail(RuleUnresolved, "validate: %s: unresolved def param type %d", rel, v)
+				if v, ok := dp.GetVar(fld); ok {
+					vid := dialect.IDFromUint64(v)
+					if vid != 0 && !t.resolvesTypeLike(vid) {
+						fail(RuleUnresolved, "validate: %s: unresolved def param type %d", rel, vid)
+					}
 				}
 			}
 		}
@@ -61,8 +67,8 @@ func (t *symbolTables) checkGraph(gid string, g *wire.Msg, manifest manifestDoc,
 	// Rule events must resolve; rule/function/variable
 	// caller trees carry role-checked operands.
 	for _, rule := range g.GetMessages(wire.Graph_Rules) {
-		if id, ok := rule.GetVar(wire.Rule_EventType); ok && id != 0 {
-			if !t.resolvesEvent(id) {
+		if raw, ok := rule.GetVar(wire.Rule_EventType); ok {
+			if id := dialect.IDFromUint64(raw); id != 0 && !t.resolvesEvent(id) {
 				fail(RuleUnresolved, "validate: %s: unresolved rule event %d", rel, id)
 			}
 		}
@@ -155,11 +161,11 @@ func validateExternalGraphLink(f *wire.Msg, ext toolchain.EditorGraph, fieldID s
 	return nil
 }
 
-func (t *symbolTables) checkCallerRoles(f *wire.Msg, allowed map[uint64]bool, opts Options, rel string, fail failFunc) {
+func (t *symbolTables) checkCallerRoles(f *wire.Msg, allowed map[dialect.ID]bool, opts Options, rel string, fail failFunc) {
 	t.walkFuncTree(f, allowed, opts, rel, fail)
 }
 
-func (t *symbolTables) checkVVRoles(v *wire.Msg, allowed map[uint64]bool, opts Options, rel string, fail failFunc) {
+func (t *symbolTables) checkVVRoles(v *wire.Msg, allowed map[dialect.ID]bool, opts Options, rel string, fail failFunc) {
 	if v == nil {
 		return
 	}
@@ -179,7 +185,7 @@ func (t *symbolTables) checkVVRoles(v *wire.Msg, allowed map[uint64]bool, opts O
 	}
 }
 
-func (t *symbolTables) walkFuncTree(f *wire.Msg, allowed map[uint64]bool, opts Options, rel string, fail failFunc) {
+func (t *symbolTables) walkFuncTree(f *wire.Msg, allowed map[dialect.ID]bool, opts Options, rel string, fail failFunc) {
 	if f == nil {
 		return
 	}
@@ -187,14 +193,18 @@ func (t *symbolTables) walkFuncTree(f *wire.Msg, allowed map[uint64]bool, opts O
 		if role, ok := opts.Roles[func() uint64 { c, _ := f.GetVar(wire.FuncCaller_Type); return c }()]; ok && role.Position >= 0 {
 			args := f.GetMessages(wire.FuncCaller_Params)
 			if role.Position < len(args) {
-				if id, ok := args[role.Position].GetVar(wire.VarValue_Int64Value); ok {
+				if raw, ok := args[role.Position].GetVar(wire.VarValue_Int64Value); ok {
+					id := dialect.IDFromUint64(raw)
 					switch role.Space {
-					case "event":
+					case assembly.SpaceEvent:
 						if !t.resolvesEvent(id) {
 							fail(RuleUnresolved, "validate: %s: unresolved event operand %d (%s)", rel, id, f.GetString(wire.FuncCaller_Name))
 						}
-					case "prop":
-						if int64(id) > 0 && id >= uint64(dialect.IDFloor) && !allowed[id] {
+					case assembly.SpaceProp:
+						// Historical bound: positive operands at
+						// or above the ID floor must be bound by
+						// the graph's PartialPropItems.
+						if id > 0 && id >= dialect.IDFloor && !allowed[id] {
 							fail(RuleUnresolved, "validate: %s: unbound property operand %d (%s)", rel, id, f.GetString(wire.FuncCaller_Name))
 						}
 					}
@@ -210,7 +220,7 @@ func (t *symbolTables) walkFuncTree(f *wire.Msg, allowed map[uint64]bool, opts O
 	}
 }
 
-func (t *symbolTables) checkVVSub(v *wire.Msg, allowed map[uint64]bool, opts Options, rel string, fail failFunc) {
+func (t *symbolTables) checkVVSub(v *wire.Msg, allowed map[dialect.ID]bool, opts Options, rel string, fail failFunc) {
 	if v == nil {
 		return
 	}

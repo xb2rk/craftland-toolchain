@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"craftland/compiler/internal/assembly"
+	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/emit"
 	"craftland/compiler/internal/ir"
 	"craftland/compiler/internal/toolchain"
@@ -169,7 +170,7 @@ func TestGraphRowFalsePositives(t *testing.T) {
 // and a Rule naming an undeclared event is ignored (facts and
 // role operands, by contrast, fail closed — see owner test).
 func TestGraphRowBelowFloorAndUnknownRule(t *testing.T) {
-	ed := &toolchain.EditorSnapshot{Components: map[string]uint64{"Builtin": 14}}
+	ed := &toolchain.EditorSnapshot{Components: map[string]dialect.ID{"Builtin": 14}}
 	idx, bag := assembly.BuildIndex(nil, ed, nil, nil)
 	if bag.HasErrors() {
 		t.Fatalf("BuildIndex: %v", bag.Items())
@@ -219,10 +220,10 @@ func TestGraphRowNoRoleEventEnumValues(t *testing.T) {
 // prop role binds when named, stays out of PartialPropItems,
 // and fails when unbound.
 func TestGraphRowNativeNegativeProperty(t *testing.T) {
-	const negID = ^uint64(4) // int64(-5) as uint64
+	const negID = dialect.ID(-5)
 	ed := &toolchain.EditorSnapshot{
-		Components: map[string]uint64{"EdComp": 150001},
-		Props: map[uint64]toolchain.EditorProperty{
+		Components: map[string]dialect.ID{"EdComp": 150001},
+		Props: map[dialect.ID]toolchain.EditorProperty{
 			negID: {OwnerID: 150001, ID: negID, Component: "EdComp", Name: "Level"},
 		},
 	}
@@ -231,7 +232,7 @@ func TestGraphRowNativeNegativeProperty(t *testing.T) {
 		t.Fatalf("BuildIndex: %v", bag.Items())
 	}
 	roles := map[uint64]assembly.OperandRole{77: {Space: assembly.SpaceProp, Position: 0}}
-	g := graphWithPropCaller(wire.VarValueInt64(negID))
+	g := graphWithPropCaller(wire.VarValueInt64(negID.Uint64()))
 	row, bag := idx.GraphRow(g, assembly.NewGraphFacts(), roles)
 	if bag.HasErrors() {
 		t.Fatalf("native prop must bind silently: %v", bag.Items())
@@ -383,10 +384,10 @@ func TestBuildManifestCollisionForceExportElements(t *testing.T) {
 // paths, so facts referencing them validate without Scripts.
 func TestBuildIndexEditorSeed(t *testing.T) {
 	ed := &toolchain.EditorSnapshot{
-		Components: map[string]uint64{"EdComp": 150001},
-		EnumTypes:  map[uint64]string{150002: "EdEnum"},
+		Components: map[string]dialect.ID{"EdComp": 150001},
+		EnumTypes:  map[dialect.ID]string{150002: "EdEnum"},
 		Events:     map[string]toolchain.EditorEvent{"site": {ID: 150003}},
-		Props: map[uint64]toolchain.EditorProperty{
+		Props: map[dialect.ID]toolchain.EditorProperty{
 			160001: {OwnerID: 150001, ID: 160001, Component: "EdComp", Name: "Level"},
 		},
 	}

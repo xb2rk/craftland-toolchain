@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/toolchain"
 	"craftland/compiler/internal/wire"
@@ -110,24 +111,24 @@ func BindingsOf(files map[string][]byte, ed *toolchain.EditorSnapshot) Bindings 
 	}
 	if ed != nil {
 		for name, id := range ed.Components {
-			b.bind(wire.IDSpaceType, id, name)
+			b.bind(wire.IDSpaceType, id.Uint64(), name)
 		}
 		for name, id := range ed.Types {
-			b.bind(wire.IDSpaceType, id, name)
+			b.bind(wire.IDSpaceType, id.Uint64(), name)
 		}
 		for name, id := range ed.EnumIDs {
-			b.bind(wire.IDSpaceType, id, name)
+			b.bind(wire.IDSpaceType, id.Uint64(), name)
 		}
 		for site, ev := range ed.Events {
 			_, name, _ := strings.Cut(site, "\x00")
-			b.bind(wire.IDSpaceEvent, ev.ID, name)
+			b.bind(wire.IDSpaceEvent, ev.ID.Uint64(), name)
 		}
 		for id, p := range ed.Props {
 			name := p.Name
 			if p.Component != "" && !strings.Contains(name, ".") {
 				name = p.Component + "." + name
 			}
-			b.bind(wire.IDSpaceProp, id, name)
+			b.bind(wire.IDSpaceProp, id.Uint64(), name)
 		}
 	}
 	return b
@@ -487,7 +488,7 @@ func canonicalManifest(man *manifestDoc, b Bindings) map[string]string {
 		var sb strings.Builder
 		fmt.Fprintf(&sb, "scripts=%v comp=%v enum=%v event=%v partial={", scripts,
 			names(row.ComponentItems, wire.IDSpaceType), names(row.EnumItems, wire.IDSpaceType), names(row.EventItems, wire.IDSpaceEvent))
-		for _, ownerKey := range sortedKeys2(row.PartialPropItems) {
+		for _, ownerKey := range contract.SortedKeys(row.PartialPropItems) {
 			ownerID, _ := strconv.ParseUint(ownerKey, 10, 64)
 			fmt.Fprintf(&sb, "%s=%v;", b.name(wire.IDSpaceType, ownerID), names(row.PartialPropItems[ownerKey], wire.IDSpaceProp))
 		}
@@ -546,13 +547,4 @@ func compareManifests(stock, cand *manifestDoc, stockB, candB Bindings) []string
 	}
 	sort.Strings(diffs)
 	return diffs
-}
-
-func sortedKeys2[V any](m map[string]V) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
 }

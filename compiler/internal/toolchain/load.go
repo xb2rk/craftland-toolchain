@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"path"
 	"slices"
+	"strconv"
 	"strings"
 
 	"craftland/compiler/internal/contract"
@@ -17,14 +18,14 @@ import (
 // property IDs (BuiltinSymbol.json Components).
 type MirrorComponent struct {
 	Name  string
-	ID    int64
+	ID    dialect.ID
 	Props []MirrorProp
 }
 
 // MirrorProp is one mirror component property.
 type MirrorProp struct {
 	Name string
-	ID   int64
+	ID   dialect.ID
 }
 
 // Mirror is the parsed builtin symbol mirror: ID tables from
@@ -38,17 +39,18 @@ type MirrorProp struct {
 // name within one file is an error; an API name declared twice
 // with different IDs within one file is dropped.
 type Mirror struct {
-	TypesByName map[string]int64
-	EnumsByName map[string]int64
-	// EnumItems maps enum name -> member name -> literal value text.
-	// It is a global view and is cleared when the same enum name has
+	TypesByName map[string]dialect.ID
+	EnumsByName map[string]dialect.ID
+	// EnumItems maps enum name -> member name -> typed literal
+	// value (decoded once at this edge, Phase 8R Inc7). It is a
+	// global view and is cleared when the same enum name has
 	// conflicting definitions across files.
-	EnumItems map[string]map[string]string
-	// EnumItemsByFile maps builtin library basename -> enum name -> member name -> literal value text.
-	EnumItemsByFile  map[string]map[string]map[string]string
-	EnumsByFile      map[string]map[string]int64
-	APIsByFile       map[string]map[string]int64
-	EventsByFile     map[string]map[string]int64
+	EnumItems map[string]map[string]EditorEnumValue
+	// EnumItemsByFile maps builtin library basename -> enum name -> member name -> typed literal value.
+	EnumItemsByFile  map[string]map[string]map[string]EditorEnumValue
+	EnumsByFile      map[string]map[string]dialect.ID
+	APIsByFile       map[string]map[string]dialect.ID
+	EventsByFile     map[string]map[string]dialect.ID
 	ComponentsByFile map[string]map[string]MirrorComponent
 }
 
@@ -56,25 +58,28 @@ type mirrorFile struct {
 	Path   string `json:"Path"`
 	Symbol struct {
 		Components []struct {
-			ID    int64  `json:"ID"`
-			Name  string `json:"Name"`
+			ID    dialect.ID `json:"ID"`
+			Name  string     `json:"Name"`
 			Props []struct {
-				Name string `json:"Name"`
-				ID   int64  `json:"ID"`
+				Name string     `json:"Name"`
+				ID   dialect.ID `json:"ID"`
 			} `json:"Props"`
 		} `json:"Components"`
 		Enums []struct {
-			Name  string            `json:"Name"`
-			ID    int64             `json:"ID"`
-			Items []json.RawMessage `json:"Items"`
+			Name  string     `json:"Name"`
+			ID    dialect.ID `json:"ID"`
+			Items []struct {
+				Name  string           `json:"Name"`
+				Value *EditorEnumValue `json:"Value"`
+			} `json:"Items"`
 		} `json:"Enums"`
 		APIs []struct {
-			Name string `json:"Name"`
-			ID   int64  `json:"ID"`
+			Name string     `json:"Name"`
+			ID   dialect.ID `json:"ID"`
 		} `json:"APIs"`
 		Events []struct {
-			Name string `json:"Name"`
-			ID   int64  `json:"ID"`
+			Name string     `json:"Name"`
+			ID   dialect.ID `json:"ID"`
 		} `json:"Events"`
 	} `json:"Symbol"`
 }
@@ -88,13 +93,13 @@ func ParseMirror(data []byte) (*Mirror, error) {
 		return nil, fmt.Errorf("toolchain: parse builtin mirror: %w", err)
 	}
 	m := &Mirror{
-		TypesByName:      map[string]int64{},
-		EnumsByName:      map[string]int64{},
-		EnumItems:        map[string]map[string]string{},
-		EnumItemsByFile:  map[string]map[string]map[string]string{},
-		EnumsByFile:      map[string]map[string]int64{},
-		APIsByFile:       map[string]map[string]int64{},
-		EventsByFile:     map[string]map[string]int64{},
+		TypesByName:      map[string]dialect.ID{},
+		EnumsByName:      map[string]dialect.ID{},
+		EnumItems:        map[string]map[string]EditorEnumValue{},
+		EnumItemsByFile:  map[string]map[string]map[string]EditorEnumValue{},
+		EnumsByFile:      map[string]map[string]dialect.ID{},
+		APIsByFile:       map[string]map[string]dialect.ID{},
+		EventsByFile:     map[string]map[string]dialect.ID{},
 		ComponentsByFile: map[string]map[string]MirrorComponent{},
 	}
 	for _, f := range doc.FileSpaces {
@@ -126,7 +131,7 @@ func ParseMirror(data []byte) (*Mirror, error) {
 			}
 			byFile := m.EnumsByFile[base]
 			if byFile == nil {
-				byFile = map[string]int64{}
+				byFile = map[string]dialect.ID{}
 				m.EnumsByFile[base] = byFile
 			}
 			if old, dup := byFile[e.Name]; dup && old != e.ID {
@@ -142,25 +147,19 @@ func ParseMirror(data []byte) (*Mirror, error) {
 			}
 			fileItems := m.EnumItemsByFile[base]
 			if fileItems == nil {
-				fileItems = map[string]map[string]string{}
+				fileItems = map[string]map[string]EditorEnumValue{}
 				m.EnumItemsByFile[base] = fileItems
 			}
-			items := map[string]string{}
-			for _, raw := range e.Items {
-				var it struct {
-					Name  string          `json:"Name"`
-					Value json.RawMessage `json:"Value"`
-				}
-				if err := json.Unmarshal(raw, &it); err != nil {
-					return nil, fmt.Errorf("toolchain: malformed enum item in %s: %w", base, err)
-				}
+			items := map[string]EditorEnumValue{}
+			for _, it := range e.Items {
 				if it.Name == "" {
 					return nil, fmt.Errorf("toolchain: unnamed enum item in %s enum %q", base, e.Name)
 				}
-				v := strings.TrimSpace(string(it.Value))
-				if v != "" && v != "null" {
-					// Numeric values keep their literal text ("3",
-					// "-19"); string values keep their JSON quoting.
+				// Typed at this decode edge (Phase 8R Inc7):
+				// missing/null/unsupported shapes carry no value.
+				if it.Value != nil && it.Value.Has {
+					v := *it.Value
+					v.Name = it.Name
 					items[it.Name] = v
 				}
 			}
@@ -182,7 +181,7 @@ func ParseMirror(data []byte) (*Mirror, error) {
 			if _, exists := m.APIsByFile[base]; exists {
 				return nil, fmt.Errorf("toolchain: duplicate builtin API library basename %q", base)
 			}
-			apis := map[string]int64{}
+			apis := map[string]dialect.ID{}
 			ambiguous := map[string]bool{}
 			for _, a := range f.Symbol.APIs {
 				if a.Name == "" {
@@ -200,7 +199,7 @@ func ParseMirror(data []byte) (*Mirror, error) {
 			m.APIsByFile[base] = apis
 		}
 		if len(f.Symbol.Events) > 0 {
-			events := map[string]int64{}
+			events := map[string]dialect.ID{}
 			for _, e := range f.Symbol.Events {
 				if e.Name == "" {
 					return nil, fmt.Errorf("toolchain: unnamed event in %s", base)
@@ -214,7 +213,7 @@ func ParseMirror(data []byte) (*Mirror, error) {
 }
 
 // TypeID returns the builtin type ID for name, if declared.
-func (m *Mirror) TypeID(name string) (int64, bool) {
+func (m *Mirror) TypeID(name string) (dialect.ID, bool) {
 	if m == nil {
 		return 0, false
 	}
@@ -225,7 +224,7 @@ func (m *Mirror) TypeID(name string) (int64, bool) {
 // EnumID returns the builtin enum ID for name. A present 0 means
 // the name is ambiguous across library files (V1 sentinel), not
 // ID zero.
-func (m *Mirror) EnumID(name string) (int64, bool) {
+func (m *Mirror) EnumID(name string) (dialect.ID, bool) {
 	if m == nil {
 		return 0, false
 	}
@@ -235,11 +234,11 @@ func (m *Mirror) EnumID(name string) (int64, bool) {
 
 // UniqueAPI returns the API ID for name when every library file
 // agrees on it (or only one file declares it).
-func (m *Mirror) UniqueAPI(name string) (int64, bool) {
+func (m *Mirror) UniqueAPI(name string) (dialect.ID, bool) {
 	if m == nil {
 		return 0, false
 	}
-	var seen int64
+	var seen dialect.ID
 	for _, list := range m.APIsByFile {
 		if id := list[name]; id != 0 {
 			if seen != 0 && seen != id {
@@ -258,9 +257,9 @@ func (m *Mirror) Digest() contract.Digest {
 		return contract.Digest{}
 	}
 	var parts [][]byte
-	add := func(label string, mm map[string]int64) {
+	add := func(label string, mm map[string]dialect.ID) {
 		for _, k := range contract.SortedKeys(mm) {
-			parts = append(parts, []byte(label), []byte(k), contract.IDBytes(mm[k]))
+			parts = append(parts, []byte(label), []byte(k), contract.IDBytes(int64(mm[k])))
 		}
 	}
 	add("type", m.TypesByName)
@@ -268,7 +267,16 @@ func (m *Mirror) Digest() contract.Digest {
 	for _, name := range contract.SortedKeys(m.EnumItems) {
 		members := m.EnumItems[name]
 		for _, k := range contract.SortedKeys(members) {
-			parts = append(parts, []byte("enumitem"), []byte(name), []byte(k), []byte(members[k]))
+			v := members[k]
+			text := strconv.FormatInt(v.Integer, 10)
+			if v.IsString {
+				// Digest keeps the pre-Inc7 byte shape for
+				// string items: the JSON-quoted text.
+				if b, err := json.Marshal(v.Str); err == nil {
+					text = string(b)
+				}
+			}
+			parts = append(parts, []byte("enumitem"), []byte(name), []byte(k), []byte(text))
 		}
 	}
 	for _, f := range contract.SortedKeys(m.EnumsByFile) {
@@ -287,9 +295,9 @@ func (m *Mirror) Digest() contract.Digest {
 		parts = append(parts, []byte("compfile"), []byte(f))
 		for _, name := range contract.SortedKeys(m.ComponentsByFile[f]) {
 			c := m.ComponentsByFile[f][name]
-			parts = append(parts, []byte("component"), []byte(name), contract.IDBytes(c.ID))
+			parts = append(parts, []byte("component"), []byte(name), contract.IDBytes(int64(c.ID)))
 			for _, pr := range c.Props {
-				parts = append(parts, []byte("prop"), []byte(pr.Name), contract.IDBytes(pr.ID))
+				parts = append(parts, []byte("prop"), []byte(pr.Name), contract.IDBytes(int64(pr.ID)))
 			}
 		}
 	}
@@ -309,7 +317,7 @@ func (m *Mirror) ValidatePins() error {
 	for _, bt := range dialect.AllBuiltins() {
 		row, _ := dialect.CarrierOf(bt)
 		if id, ok := m.TypesByName[row.Name]; ok {
-			got[bt] = uint64(id)
+			got[bt] = id.Uint64()
 		}
 	}
 	return dialect.ValidatePins(got)

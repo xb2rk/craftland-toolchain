@@ -20,47 +20,47 @@ import (
 type failFunc func(contract.RuleID, string, ...any)
 
 type symbolTables struct {
-	types      map[uint64]string
-	enums      map[uint64]string
-	events     map[uint64]string
-	apis       map[uint64]string
-	components map[uint64]string
-	propNames  map[uint64]string
-	propOwners map[uint64]uint64
-	aliases    map[uint64]*wire.Msg
-	scalarPins map[uint64]bool
+	types      map[dialect.ID]string
+	enums      map[dialect.ID]string
+	events     map[dialect.ID]string
+	apis       map[dialect.ID]string
+	components map[dialect.ID]string
+	propNames  map[dialect.ID]string
+	propOwners map[dialect.ID]dialect.ID
+	aliases    map[dialect.ID]*wire.Msg
+	scalarPins map[dialect.ID]bool
 	// derived: allocator-interned derived type IDs injected
 	// via Options.DerivedIDs (func-class shapes stock never
 	// declares in assemblies). Kept out of the declare tables
 	// so a derived ID an assembly also declares generically
 	// cannot conflict by name.
-	derived     map[uint64]bool
-	editorProps map[uint64]toolchain.EditorProperty
+	derived     map[dialect.ID]bool
+	editorProps map[dialect.ID]toolchain.EditorProperty
 	// editorEvents: IDs declared by the editor snapshot.
-	editorEvents map[uint64]bool
-	editorEnums  map[uint64]bool
+	editorEvents map[dialect.ID]bool
+	editorEnums  map[dialect.ID]bool
 	// editorGraphs keyed by registration ID.
 	editorGraphs map[string]toolchain.EditorGraph
 }
 
 func newSymbolTables(ed *toolchain.EditorSnapshot) *symbolTables {
 	t := &symbolTables{
-		types:        map[uint64]string{},
-		enums:        map[uint64]string{},
-		events:       map[uint64]string{},
-		apis:         map[uint64]string{},
-		components:   map[uint64]string{},
-		propNames:    map[uint64]string{},
-		propOwners:   map[uint64]uint64{},
-		aliases:      map[uint64]*wire.Msg{},
-		scalarPins:   map[uint64]bool{},
-		derived:      map[uint64]bool{},
-		editorEvents: map[uint64]bool{},
-		editorEnums:  map[uint64]bool{},
+		types:        map[dialect.ID]string{},
+		enums:        map[dialect.ID]string{},
+		events:       map[dialect.ID]string{},
+		apis:         map[dialect.ID]string{},
+		components:   map[dialect.ID]string{},
+		propNames:    map[dialect.ID]string{},
+		propOwners:   map[dialect.ID]dialect.ID{},
+		aliases:      map[dialect.ID]*wire.Msg{},
+		scalarPins:   map[dialect.ID]bool{},
+		derived:      map[dialect.ID]bool{},
+		editorEvents: map[dialect.ID]bool{},
+		editorEnums:  map[dialect.ID]bool{},
 		editorGraphs: map[string]toolchain.EditorGraph{},
 	}
 	for _, pin := range dialect.Pins() {
-		t.scalarPins[pin.ID] = true
+		t.scalarPins[dialect.IDFromUint64(pin.ID)] = true
 	}
 	if ed != nil {
 		for _, ev := range ed.Events {
@@ -74,7 +74,7 @@ func newSymbolTables(ed *toolchain.EditorSnapshot) *symbolTables {
 		for id := range ed.EnumTypes {
 			t.editorEnums[id] = true
 		}
-		for _, name := range sortedStringKeys(ed.EnumIDs) {
+		for _, name := range contract.SortedKeys(ed.EnumIDs) {
 			t.editorEnums[ed.EnumIDs[name]] = true
 		}
 		for _, g := range ed.Graphs {
@@ -86,33 +86,57 @@ func newSymbolTables(ed *toolchain.EditorSnapshot) *symbolTables {
 	return t
 }
 
-func sortedStringKeys[V any](m map[string]V) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
+// spaceHandler is one validate registration row (Phase 8R
+// Inc7): declarations register by the wire field that carries
+// them, and the row asserts wire.IDSpaceOf(field) == space at
+// init, so a schema reclassification fails loudly instead of
+// silently landing declarations in the wrong table. The label
+// preserves the historical diagnostic wording only.
+type spaceHandler struct {
+	field wire.Field
+	space wire.IDSpace
+	label string
+	table func(*symbolTables) map[dialect.ID]string
 }
 
-func (t *symbolTables) declare(space string, id uint64, name string, fail failFunc) {
-	if id == 0 || name == "" {
-		fail(RuleInvalid, "validate: invalid %s declaration %d=%q", space, id, name)
+var spaceHandlers = []spaceHandler{
+	{wire.UgcType_ID, wire.IDSpaceType, "type", func(t *symbolTables) map[dialect.ID]string { return t.types }},
+	{wire.EnumType_TypeID, wire.IDSpaceType, "enum", func(t *symbolTables) map[dialect.ID]string { return t.enums }},
+	{wire.CustomEvent_ID, wire.IDSpaceEvent, "event", func(t *symbolTables) map[dialect.ID]string { return t.events }},
+	{wire.CustomAPI_ID, wire.IDSpaceAPI, "api", func(t *symbolTables) map[dialect.ID]string { return t.apis }},
+}
+
+var spaceHandlerByField = func() map[wire.Field]spaceHandler {
+	byField := make(map[wire.Field]spaceHandler, len(spaceHandlers))
+	for _, h := range spaceHandlers {
+		space, ok := wire.IDSpaceOf(h.field)
+		if !ok || space != h.space {
+			panic(fmt.Sprintf("validate: space handler for field %v claims space %q, wire says %q (ok=%v)", h.field, h.space, space, ok))
+		}
+		if _, dup := byField[h.field]; dup {
+			panic(fmt.Sprintf("validate: duplicate space handler for field %v", h.field))
+		}
+		byField[h.field] = h
+	}
+	return byField
+}()
+
+// declare registers one declaration in the space handler row
+// registered for field; ids arrive already typed at the wire
+// edge (IDFromUint64), the table never sees raw varints.
+func (t *symbolTables) declare(field wire.Field, id dialect.ID, name string, fail failFunc) {
+	h, ok := spaceHandlerByField[field]
+	if !ok {
+		fail(RuleInvalid, "validate: unregistered declaration field %v", field)
 		return
 	}
-	var table map[uint64]string
-	switch space {
-	case "type":
-		table = t.types
-	case "enum":
-		table = t.enums
-	case "event":
-		table = t.events
-	case "api":
-		table = t.apis
+	if id == 0 || name == "" {
+		fail(RuleInvalid, "validate: invalid %s declaration %d=%q", h.label, id, name)
+		return
 	}
+	table := h.table(t)
 	if old, exists := table[id]; exists && old != name {
-		fail(RuleInvalid, "validate: %s %d conflicts: %q vs %q", space, id, old, name)
+		fail(RuleInvalid, "validate: %s %d conflicts: %q vs %q", h.label, id, old, name)
 		return
 	}
 	table[id] = name
@@ -141,7 +165,8 @@ func (t *symbolTables) loadAssemblies(files map[string][]byte, fail failFunc) {
 		}
 		tree := m.GetMessage(wire.Assembly_CustomTypeMap)
 		for _, ty := range tree.GetMessages(wire.TypeTree_TypeMap) {
-			id, _ := ty.GetVar(wire.UgcType_ID)
+			rawID, _ := ty.GetVar(wire.UgcType_ID)
+			id := dialect.IDFromUint64(rawID)
 			tname := ty.GetString(wire.UgcType_Name)
 			declareKind, _ := ty.GetVar(wire.UgcType_Declare)
 			if declareKind == 4 {
@@ -159,24 +184,25 @@ func (t *symbolTables) loadAssemblies(files map[string][]byte, fail failFunc) {
 				// display name (List/Map instantiations).
 				tname = genericDeclarationName(ty)
 			}
-			t.declare("type", id, tname, fail)
+			t.declare(wire.UgcType_ID, id, tname, fail)
 		}
 		for _, en := range m.GetMessages(wire.Assembly_CustomEnumData) {
-			id, _ := en.GetVar(wire.EnumType_TypeID)
+			rawID, _ := en.GetVar(wire.EnumType_TypeID)
 			if ename := en.GetString(wire.EnumType_Name); ename != "" {
-				t.declare("enum", id, ename, fail)
+				t.declare(wire.EnumType_TypeID, dialect.IDFromUint64(rawID), ename, fail)
 			}
 		}
 		for _, ev := range m.GetMessages(wire.Assembly_CustomEventData) {
-			id, _ := ev.GetVar(wire.CustomEvent_ID)
-			t.declare("event", id, ev.GetString(wire.CustomEvent_Name), fail)
+			rawID, _ := ev.GetVar(wire.CustomEvent_ID)
+			t.declare(wire.CustomEvent_ID, dialect.IDFromUint64(rawID), ev.GetString(wire.CustomEvent_Name), fail)
 		}
 		for _, api := range m.GetMessages(wire.Assembly_CustomAPIData) {
-			id, _ := api.GetVar(wire.CustomAPI_ID)
-			t.declare("api", id, api.GetString(wire.CustomAPI_Name), fail)
+			rawID, _ := api.GetVar(wire.CustomAPI_ID)
+			t.declare(wire.CustomAPI_ID, dialect.IDFromUint64(rawID), api.GetString(wire.CustomAPI_Name), fail)
 		}
 		for _, prop := range tree.GetMessages(wire.TypeTree_CmpProps) {
-			id, _ := prop.GetVar(wire.TypeProp_ID)
+			rawID, _ := prop.GetVar(wire.TypeProp_ID)
+			id := dialect.IDFromUint64(rawID)
 			pname := prop.GetString(wire.TypeProp_Name)
 			if id == 0 || pname == "" {
 				fail(RuleInvalid, "validate: assembly %s has invalid property %d=%q", name, id, pname)
@@ -189,14 +215,16 @@ func (t *symbolTables) loadAssemblies(files map[string][]byte, fail failFunc) {
 			t.propNames[id] = pname
 		}
 		for _, comp := range tree.GetMessages(wire.TypeTree_Components) {
-			owner, _ := comp.GetVar(wire.TypeComp_ID)
+			rawOwner, _ := comp.GetVar(wire.TypeComp_ID)
+			owner := dialect.IDFromUint64(rawOwner)
 			ownerName := t.types[owner]
 			if ownerName == "" {
 				fail(RuleInvalid, "validate: assembly %s component %d has no type declaration", name, owner)
 				continue
 			}
 			t.components[owner] = ownerName
-			for _, pid := range comp.GetPacked(wire.TypeComp_Props) {
+			for _, rawPID := range comp.GetPacked(wire.TypeComp_Props) {
+				pid := dialect.IDFromUint64(rawPID)
 				if t.propNames[pid] == "" {
 					fail(RuleUnresolved, "validate: assembly %s component %s references undefined property %d", name, ownerName, pid)
 					continue
@@ -227,24 +255,24 @@ func (t *symbolTables) mergeEditor(ed *toolchain.EditorSnapshot, fail failFunc) 
 	if ed == nil {
 		return
 	}
-	for _, name := range sortedStringKeys(ed.Components) {
+	for _, name := range contract.SortedKeys(ed.Components) {
 		id := ed.Components[name]
-		t.declare("type", id, name, fail)
+		t.declare(wire.UgcType_ID, id, name, fail)
 		t.components[id] = name
 	}
-	for _, name := range sortedStringKeys(ed.Types) {
-		t.declare("type", ed.Types[name], name, fail)
+	for _, name := range contract.SortedKeys(ed.Types) {
+		t.declare(wire.UgcType_ID, ed.Types[name], name, fail)
 	}
-	for _, name := range sortedStringKeys(ed.EnumIDs) {
-		t.declare("enum", ed.EnumIDs[name], name, fail)
+	for _, name := range contract.SortedKeys(ed.EnumIDs) {
+		t.declare(wire.EnumType_TypeID, ed.EnumIDs[name], name, fail)
 	}
 	for id, name := range ed.EnumTypes {
-		t.declare("enum", id, name, fail)
+		t.declare(wire.EnumType_TypeID, id, name, fail)
 	}
 	for site, ev := range ed.Events {
 		_, name, _ := strings.Cut(site, "\x00")
 		if ev.ID != 0 && name != "" {
-			t.declare("event", ev.ID, name, fail)
+			t.declare(wire.CustomEvent_ID, ev.ID, name, fail)
 		}
 	}
 }
@@ -259,52 +287,56 @@ func (t *symbolTables) mergeMirror(m *toolchain.Mirror, fail failFunc) {
 	if m == nil {
 		return
 	}
-	declareQuiet := func(table map[uint64]string, id uint64, name string) {
+	declareQuiet := func(field wire.Field, id dialect.ID, name string) {
 		if id == 0 || name == "" {
 			return
 		}
+		h, ok := spaceHandlerByField[field]
+		if !ok {
+			return
+		}
+		table := h.table(t)
 		if _, exists := table[id]; !exists {
 			table[id] = name
 		}
 	}
-	for _, name := range sortedStringKeys(m.TypesByName) {
-		declareQuiet(t.types, uint64(m.TypesByName[name]), name)
+	for _, name := range contract.SortedKeys(m.TypesByName) {
+		declareQuiet(wire.UgcType_ID, m.TypesByName[name], name)
 	}
-	for _, name := range sortedStringKeys(m.EnumsByName) {
-		declareQuiet(t.enums, uint64(m.EnumsByName[name]), name)
+	for _, name := range contract.SortedKeys(m.EnumsByName) {
+		declareQuiet(wire.EnumType_TypeID, m.EnumsByName[name], name)
 	}
-	for _, file := range sortedStringKeys(m.ComponentsByFile) {
-		for _, name := range sortedStringKeys(m.ComponentsByFile[file]) {
+	for _, file := range contract.SortedKeys(m.ComponentsByFile) {
+		for _, name := range contract.SortedKeys(m.ComponentsByFile[file]) {
 			comp := m.ComponentsByFile[file][name]
 			if comp.ID == 0 {
 				continue
 			}
-			declareQuiet(t.types, uint64(comp.ID), name)
-			if _, exists := t.components[uint64(comp.ID)]; !exists {
-				t.components[uint64(comp.ID)] = name
+			declareQuiet(wire.UgcType_ID, comp.ID, name)
+			if _, exists := t.components[comp.ID]; !exists {
+				t.components[comp.ID] = name
 			}
 			for _, pr := range comp.Props {
 				if pr.ID == 0 {
 					continue
 				}
-				pid := uint64(pr.ID)
-				if old, exists := t.propOwners[pid]; exists && old != uint64(comp.ID) {
+				if old, exists := t.propOwners[pr.ID]; exists && old != comp.ID {
 					continue // first file wins; mirror IDs are global
 				}
-				t.propOwners[pid] = uint64(comp.ID)
-				t.propNames[pid] = name + "." + pr.Name
+				t.propOwners[pr.ID] = comp.ID
+				t.propNames[pr.ID] = name + "." + pr.Name
 			}
 		}
 	}
-	for _, file := range sortedStringKeys(m.EventsByFile) {
-		for _, name := range sortedStringKeys(m.EventsByFile[file]) {
-			declareQuiet(t.events, uint64(m.EventsByFile[file][name]), name)
+	for _, file := range contract.SortedKeys(m.EventsByFile) {
+		for _, name := range contract.SortedKeys(m.EventsByFile[file]) {
+			declareQuiet(wire.CustomEvent_ID, m.EventsByFile[file][name], name)
 		}
 	}
 }
 
 func (t *symbolTables) mergeEditorProps(ed *toolchain.EditorSnapshot) {
-	t.editorProps = map[uint64]toolchain.EditorProperty{}
+	t.editorProps = map[dialect.ID]toolchain.EditorProperty{}
 	if ed == nil {
 		return
 	}
@@ -317,9 +349,9 @@ func (t *symbolTables) mergeEditorProps(ed *toolchain.EditorSnapshot) {
 // resolution, cycles, and that every anonymous alias is
 // reached from a named one (V1 validateAliases).
 func (t *symbolTables) validateAliases(fail failFunc) {
-	visited, active := map[uint64]bool{}, map[uint64]bool{}
-	var visit func(uint64)
-	visit = func(id uint64) {
+	visited, active := map[dialect.ID]bool{}, map[dialect.ID]bool{}
+	var visit func(dialect.ID)
+	visit = func(id dialect.ID) {
 		if active[id] {
 			fail(RuleInvalid, "validate: cyclic alias %d", id)
 			return
@@ -329,8 +361,8 @@ func (t *symbolTables) validateAliases(fail failFunc) {
 		}
 		active[id] = true
 		alias := t.aliases[id]
-		base := alias.GetPacked(wire.UgcType_BaseTypeIDs)
-		accept := alias.GetPacked(wire.UgcType_AcceptTypeIDs)
+		base := packedIDs(alias.GetPacked(wire.UgcType_BaseTypeIDs))
+		accept := packedIDs(alias.GetPacked(wire.UgcType_AcceptTypeIDs))
 		if (len(base) == 0) == (len(accept) == 0) {
 			fail(RuleInvalid, "validate: invalid alias relation %d", id)
 			delete(active, id)
@@ -361,19 +393,30 @@ func (t *symbolTables) validateAliases(fail failFunc) {
 	}
 }
 
-func (t *symbolTables) resolvesType(id uint64) bool {
+// packedIDs converts wire varints to typed IDs at the decode
+// edge (the one conversion validate performs on wire values).
+func packedIDs(raw []uint64) []dialect.ID {
+	out := make([]dialect.ID, len(raw))
+	for i, v := range raw {
+		out[i] = dialect.IDFromUint64(v)
+	}
+	return out
+}
+
+func (t *symbolTables) resolvesType(id dialect.ID) bool {
 	return t.types[id] != "" || t.components[id] != ""
 }
 
-func (t *symbolTables) resolvesEnum(id uint64) bool {
+func (t *symbolTables) resolvesEnum(id dialect.ID) bool {
 	return t.enums[id] != "" || t.editorEnums[id]
 }
 
-// resolvesEvent: sentinels (0, void, sub-result, negative)
-// always resolve; otherwise the event must be declared in an
-// assembly or by the editor snapshot (V1 StableOperand).
-func (t *symbolTables) resolvesEvent(id uint64) bool {
-	if id == 0 || id == ^uint64(0) || id == ^uint64(0)-1 || int64(id) < 0 {
+// resolvesEvent: sentinels (unset 0, return sentinels via the
+// named predicate, negative stock IDs) always resolve; otherwise
+// the event must be declared in an assembly or by the editor
+// snapshot (V1 StableOperand).
+func (t *symbolTables) resolvesEvent(id dialect.ID) bool {
+	if id == 0 || id.IsReturnSentinel() || id < 0 {
 		return true
 	}
 	return t.events[id] != "" || t.editorEvents[id]
@@ -381,11 +424,11 @@ func (t *symbolTables) resolvesEvent(id uint64) bool {
 
 // resolvesTypeLike admits type, enum, alias (already in types)
 // and scalar pin IDs — signature positions (V1 gm maps).
-func (t *symbolTables) resolvesTypeLike(id uint64) bool {
+func (t *symbolTables) resolvesTypeLike(id dialect.ID) bool {
 	return t.resolvesType(id) || t.resolvesEnum(id) || t.scalarPins[id] || t.derived[id]
 }
 
-func (t *symbolTables) componentName(id uint64) string {
+func (t *symbolTables) componentName(id dialect.ID) string {
 	if name := t.components[id]; name != "" {
 		return name
 	}
@@ -395,7 +438,7 @@ func (t *symbolTables) componentName(id uint64) string {
 // propertyOwnedBy: direct assembly ownership, editor partial
 // ownership (by owner ID or component name), or the dotted
 // "Component.member" prop-name convention.
-func (t *symbolTables) propertyOwnedBy(owner, id uint64) bool {
+func (t *symbolTables) propertyOwnedBy(owner, id dialect.ID) bool {
 	if pidOwner, ok := t.propOwners[id]; ok && pidOwner == owner {
 		return true
 	}

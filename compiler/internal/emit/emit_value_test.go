@@ -30,8 +30,8 @@ var (
 
 func testMirror() *toolchain.Mirror {
 	return &toolchain.Mirror{
-		TypesByName: map[string]int64{"List<object>": 4242, "FuncPoint": 4243},
-		APIsByFile: map[string]map[string]int64{
+		TypesByName: map[string]dialect.ID{"List<object>": 4242, "FuncPoint": 4243},
+		APIsByFile: map[string]map[string]dialect.ID{
 			"Lib.fcc":        {"BuiltinAdd": 9001},
 			"List.fcc":       {"ListGetElement": 9101},
 			"Math.fcc":       {"GetX": 9301, "NewVector3": 9302},

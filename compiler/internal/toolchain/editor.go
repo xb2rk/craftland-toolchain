@@ -19,10 +19,27 @@ import (
 // sessions (V1 generation.NormalizeSymbolBytes semantics).
 const registrationIDPrefix = "EDITOR_GEN_RESOURCE_REGISTERATION_ID"
 
-// editorMemberCollections are entry-level member arrays whose
+// memberCollectionDesc is one entry-level member array of the
+// fingerprint entry: its JSON section name and the raw accessor
+// (Phase 8R Inc7 descriptor table — before, a hand switch mapped
+// names to fields and a separate list named the same sections).
+type memberCollectionDesc struct {
+	name string
+	raw  func(*editorFingerprintEntry) json.RawMessage
+}
+
+// memberCollections are the entry-level member arrays whose
 // (collection, Name, ID) triples enter the stable projection for
 // non-ERes entries (V1 symbolMemberCollections).
-var editorMemberCollections = []string{"Props", "Funcs", "Vars", "Items", "Params", "Members", "APIs"}
+var memberCollections = []memberCollectionDesc{
+	{"Props", func(e *editorFingerprintEntry) json.RawMessage { return e.Props }},
+	{"Funcs", func(e *editorFingerprintEntry) json.RawMessage { return e.Funcs }},
+	{"Vars", func(e *editorFingerprintEntry) json.RawMessage { return e.Vars }},
+	{"Items", func(e *editorFingerprintEntry) json.RawMessage { return e.Items }},
+	{"Params", func(e *editorFingerprintEntry) json.RawMessage { return e.Params }},
+	{"Members", func(e *editorFingerprintEntry) json.RawMessage { return e.Members }},
+	{"APIs", func(e *editorFingerprintEntry) json.RawMessage { return e.APIs }},
+}
 
 // NormalizeSymbolBytes rewrites every registration ID suffix to a
 // constant so EditorGenSymbol.json compares equal across sessions.
@@ -89,26 +106,22 @@ func (e *editorFingerprintEntry) idString() string {
 	return rawJSONValueString(e.ID)
 }
 
+// itemsCollectionDesc returns the Items descriptor (the ERes
+// branch reads only Items); the table stays the single owner of
+// section names.
+func itemsCollectionDesc() memberCollectionDesc {
+	for _, d := range memberCollections {
+		if d.name == "Items" {
+			return d
+		}
+	}
+	return memberCollectionDesc{}
+}
+
 // collection decodes one member array; absent or non-array fields
 // yield nil (skipped), matching the previous generic-map behavior.
-func (e *editorFingerprintEntry) collection(field string) []json.RawMessage {
-	var raw json.RawMessage
-	switch field {
-	case "Props":
-		raw = e.Props
-	case "Funcs":
-		raw = e.Funcs
-	case "Vars":
-		raw = e.Vars
-	case "Items":
-		raw = e.Items
-	case "Params":
-		raw = e.Params
-	case "Members":
-		raw = e.Members
-	case "APIs":
-		raw = e.APIs
-	}
+func (e *editorFingerprintEntry) collection(desc memberCollectionDesc) []json.RawMessage {
+	raw := desc.raw(e)
 	if len(raw) == 0 {
 		return nil
 	}
@@ -295,7 +308,7 @@ func EditorFingerprintParts(data []byte) (stable, generation string, err error) 
 				}
 				if isEResName(name) {
 					items := []symNameValue{}
-					for _, it := range em.collection("Items") {
+					for _, it := range em.collection(itemsCollectionDesc()) {
 						if im, ok2 := decodeFingerprintEntry(it); ok2 {
 							items = append(items, symNameValue{Name: im.name(), Value: rawJSONValueString(im.Value)})
 						} else {
@@ -307,12 +320,12 @@ func EditorFingerprintParts(data []byte) (stable, generation string, err error) 
 					continue
 				}
 				members := []symMemberTriple{}
-				for _, coll := range editorMemberCollections {
+				for _, coll := range memberCollections {
 					for _, m := range em.collection(coll) {
 						if mm, ok2 := decodeFingerprintEntry(m); ok2 {
-							members = append(members, symMemberTriple{Collection: coll, Name: mm.name(), ID: mm.idString()})
+							members = append(members, symMemberTriple{Collection: coll.name, Name: mm.name(), ID: mm.idString()})
 						} else {
-							members = append(members, symMemberTriple{Collection: coll, Name: "", ID: rawJSONValueString(m)})
+							members = append(members, symMemberTriple{Collection: coll.name, Name: "", ID: rawJSONValueString(m)})
 						}
 					}
 				}

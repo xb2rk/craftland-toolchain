@@ -381,6 +381,29 @@ archguard chống drift; tránh lỗi V1 (god-object, switch chuỗi, key bare-n
    xóa hand-parse `RawMessage` (`decodeEditorEnumItem`, mirror enum item giữ text rồi re-parse) thành typed value
    ngay tại decode edge; editor fingerprint sections thành descriptor table; gom 3 bản `sortedKeys`
    (contract làm chuẩn, xóa bản ở validate ×2 và parity `sortedKeys2`).
+   **DONE (2026-12-29)**: validate đăng ký 4 space handler theo `wire.Field`
+   (`spaceHandlers` trong `validate/resolve.go`, init assert `wire.IDSpaceOf(field)==space`);
+   toàn bộ bảng symbol của validate key bằng `dialect.ID`, chuyển `Uint64()`/`IDFromUint64()` chỉ ở
+   biên wire/JSON; `resolvesEvent` dùng `IsReturnSentinel` có tên thay kiểm tra varint trần.
+   Manifest rows (`assembly.DependencyRow` + manifestDoc) giữ `uint64` — artifact biên wire.
+   Roles ở `session/roles.go` suy từ carrier identity: tên param qua `dialect.CarrierByName` (biên
+   name→identity duy nhất), dispatch so handle `BuiltinEventID`/`BuiltinPropID`. Mirror (mọi map ID,
+   `MirrorComponent`/`MirrorProp.ID`, accessor) và editor doc (Components/Props `uint64` trần → `dialect.ID`)
+   typed hết; ID âm JSON decode nguyên vẹn tới ±2^63−1 (fixture đỏ
+   `TestEditorSnapshotNegativeComponentIDs`). Enum item decode typed ngay tại edge:
+   `EditorEnumValue.UnmarshalJSON` (+`Has`) dùng chung cho mirror lẫn editor, xóa
+   `decodeEditorEnumItem` và đường giữ text+re-parse; digest mirror giữ nguyên byte shape cũ
+   (số qua `FormatInt`, chuỗi qua JSON-quoted). Fingerprint sections thành descriptor table
+   `memberCollectionDesc` (một nguồn tên+accessor, hash golden giữ nguyên). Xóa cả 3 bản `sortedKeys`
+   tự chế, dùng `contract.SortedKeys` (DAG parity nới thêm cạnh lá `contract` kèm lý do).
+   Archguard `TestStringlySurfacesBanned` cấm quay lại cả ba bề mặt (data-driven, đã kiểm chứng đỏ
+   bằng mutation tạm rồi gỡ); ratchet `toolchain.EditorEnumValue` 4→5 (+Has).
+   LOC prod non-test 27971→28060 (**+89**: bảng handler + `UnmarshalJSON` + descriptor thay các hack
+   gọn hơn nhưng giấu quyết định). Cổng thật: `go test ./compiler/... -count=1` với env 6 project
+   18 package ok, vet/gofmt sạch, census đủ 6 project 0 diag deterministic (pvz 330/331, fishit 536/537,
+   digapet 256/257, lethalrun 115/116, plantsvspet 118/119, stealapet 319/320), field-diff fish-it
+   assemblies=23 graphs=500 manifest=462 — trùng khít baseline Inc6, bench `EmitPipeline` A/B xen kẽ
+   7 vòng với cây Inc6: median Inc7 ~0.773 ms/op vs Inc6 ~0.825 ms/op (trong nhiễu tải, không hồi quy).
 
 **Quyết định kiểu ID (chốt 2026-12-29, áp dụng từ increment 2):** một kiểu duy nhất
 `dialect.ID` (newtype trên `int64`; dialect đã sở hữu `IDFloor`/`MaxStableID`) cho mọi ID

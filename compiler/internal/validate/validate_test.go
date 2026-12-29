@@ -18,6 +18,7 @@ import (
 	"testing"
 
 	"craftland/compiler/internal/assembly"
+	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/toolchain"
 	"craftland/compiler/internal/validate"
 	"craftland/compiler/internal/wire"
@@ -207,7 +208,7 @@ func TestMirrorMergeResolvesStockRefs(t *testing.T) {
 	st.files[assembly.ScriptManifestFileName] = []byte(manifest)
 
 	mirror := &toolchain.Mirror{
-		EnumsByName: map[string]int64{"BuiltinEnum": 777},
+		EnumsByName: map[string]dialect.ID{"BuiltinEnum": 777},
 		ComponentsByFile: map[string]map[string]toolchain.MirrorComponent{
 			"StdLibrary.fcc": {"Entity": {Name: "Entity", ID: 14, Props: []toolchain.MirrorProp{{Name: "UserUID", ID: -14052}}}},
 		},
@@ -221,7 +222,7 @@ func TestMirrorMergeResolvesStockRefs(t *testing.T) {
 	bag = validate.Validate(validate.Options{
 		Files:          st.files,
 		Mirror:         mirror,
-		AllocatedEnums: map[uint64]string{900001: "EResUI"},
+		AllocatedEnums: map[dialect.ID]string{900001: "EResUI"},
 	})
 	if bag.HasErrors() {
 		t.Fatalf("stock refs unresolved with mirror merge: %v", bag.Items())
@@ -288,7 +289,7 @@ func TestDerivedIDOptionResolvesFuncClassReturnType(t *testing.T) {
 	files[s.mainID] = wire.WrapBlob(wire.EncodeMsg(g))
 	bag := validate.Validate(validate.Options{
 		Files:      files,
-		DerivedIDs: map[uint64]string{99998: "runtime:func:{...}"},
+		DerivedIDs: map[dialect.ID]string{99998: "runtime:func:{...}"},
 	})
 	if bag.HasErrors() {
 		t.Fatalf("derived func-class return type must resolve via DerivedIDs: %v", bag.Items())
@@ -550,9 +551,9 @@ func TestGenericAndAliasControls(t *testing.T) {
 func TestExternalGraphLinkControls(t *testing.T) {
 	s := setupValid(t)
 	ed := &toolchain.EditorSnapshot{
-		Components: map[string]uint64{"EdComp": 200001},
-		Types:      map[string]uint64{"EdType": 200002},
-		EnumIDs:    map[string]uint64{"EdEnum": 200003},
+		Components: map[string]dialect.ID{"EdComp": 200001},
+		Types:      map[string]dialect.ID{"EdType": 200002},
+		EnumIDs:    map[string]dialect.ID{"EdEnum": 200003},
 		Graphs: map[string]toolchain.EditorGraph{
 			"lib\x00Ext": {ID: "extgraph", FieldIDs: map[string]string{"Field": "fieldReg"}},
 		},
