@@ -2,8 +2,13 @@ package main
 
 import (
 	"bytes"
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
+
+	"craftland/compiler/internal/blobstore"
 )
 
 // The binary wiring itself (real compiles) is covered end-to-end
@@ -27,5 +32,43 @@ func TestRunUsageAndReleaseErrors(t *testing.T) {
 	}
 	if !bytes.Contains(stderr.Bytes(), []byte("stock release not found")) {
 		t.Errorf("stderr should name the missing release, got: %s", stderr.String())
+	}
+}
+
+// Phase 9.1a CLI: stats on an empty root, then purge removes an
+// aged entry through the same run() dispatch the binary uses.
+func TestRunCacheStatsPurge(t *testing.T) {
+	root := t.TempDir()
+	var stdout, stderr bytes.Buffer
+	if code := run([]string{"cache", "stats", "-root", root}, &stdout, &stderr); code != 0 {
+		t.Fatalf("cache stats = %d (stderr: %s)", code, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "cache: 0 entries, 0 bytes") {
+		t.Errorf("stats output = %q", stdout.String())
+	}
+
+	store, err := blobstore.Open(blobstore.DefaultPolicy(root))
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := blobstore.DiskCacheKey("test-v1", "aged")
+	if err := store.Put(key, []byte("data")); err != nil {
+		t.Fatal(err)
+	}
+	blobPath := filepath.Join(root, "blobs", key[:2], key[2:]+".bin")
+	past := time.Now().Add(-72 * time.Hour)
+	if err := os.Chtimes(blobPath, past, past); err != nil {
+		t.Fatal(err)
+	}
+	stdout.Reset()
+	stderr.Reset()
+	if code := run([]string{"cache", "purge", "-root", root, "-max-age-days", "1"}, &stdout, &stderr); code != 0 {
+		t.Fatalf("cache purge = %d (stderr: %s)", code, stderr.String())
+	}
+	if _, ok := store.Get(key); ok {
+		t.Error("purged aged entry must miss")
+	}
+	if !strings.Contains(stdout.String(), "cache: 0 entries, 0 bytes") {
+		t.Errorf("post-purge stats = %q", stdout.String())
 	}
 }

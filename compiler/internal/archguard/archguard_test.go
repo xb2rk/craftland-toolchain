@@ -537,6 +537,7 @@ func TestStructFieldRatchet(t *testing.T) {
 		"source":    "source",
 		"toolchain": "toolchain",
 		"ast":       "frontend/ast",
+		"blobstore": "blobstore",
 		"lexer":     "frontend/lexer",
 		"alloc":     "alloc",
 		"ir":        "ir",
@@ -617,8 +618,11 @@ var internalImportAllowlist = map[string][]string{
 	// shared typed value must live in the vocabulary leaf) and
 	// wire -> dialect (VarValueBigFloat encodes dialect.Decimal
 	// parts; dialect imports nothing internal, so no cycle).
-	"contract":       {},
-	"dialect":        {},
+	"contract": {},
+	"dialect":  {},
+	// blobstore (Phase 9.1a): bounded cache IO boundary,
+	// stdlib only — a leaf like source.
+	"blobstore":      {},
 	"wire":           {"dialect"},
 	"source":         {"contract"},
 	"toolchain":      {"contract", "dialect", "source"},

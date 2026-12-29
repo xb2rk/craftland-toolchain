@@ -630,11 +630,27 @@ Nguyên tắc xuyên suốt: mọi thứ dưới đây nằm ở `session` trở
 là điều kiện tiên quyết đã giữ từ Phase 1, nên các mục này là thêm package ở seam có sẵn, không sửa lõi.
 Thứ tự increment:
 
-1. **Store + khóa cache**: `session.Store` với khóa suy từ dữ liệu tất định
-   `(Generation.Digest, source digest, allocator seed)` — allocator keyed-hash làm ID ổn định không
-   phụ thuộc thứ tự nên cache per-graph có ý nghĩa thật. L1 (parse) + L2 (per-graph) chỉ chứa dữ liệu
-   *pre-ID* (bài học V1); L3 exact-bundle publish nguyên tử bằng rename, maintenance dùng try-lock
-   kiểu V1 `filelock` (entry bận thì skip, không block compile), có CLI quản lý kiểu `fccache`.
+1. **Store + khóa cache** (chia nhỏ theo độ đúng đắn giảm dần, lệch thứ tự chữ
+   ban đầu kèm lý do tại đây): key suy từ dữ liệu tất định
+   `(Generation.Digest, source digest, allocator seed)` — allocator keyed-hash
+   thuần-tập-đanh-tính (D1) làm ID ổn định không phụ thuộc thứ tự nên cache
+   per-graph có ý nghĩa thật.
+   - **9.1a Store nền tảng**: package `internal/blobstore` (leaf stdlib-only,
+     mẫu V2 `blobstore` D-057 + V1 `blobcodec.DiskCache`): entry một-blob
+     content-keyed, framing integrity SHA-256 fail-closed, publish nguyên tử
+     bằng stage+rename dưới try-lock (entry bận thì skip, không block compile),
+     purge tuổi+quota (`Maintain`: hết hạn trước, vượt quota xoá cũ nhất,
+     bỏ qua grace window + entry đang khoá). CLI qua `fccompile cache
+     stats|purge` (một binary; bề mặt Studio sau này gọi thư viện).
+   - **9.1b L3 exact-bundle** (làm trước L1/L2 vì đúng đắn trivially với
+     kiến trúc hiện tại): key gồm semantic digest + snapshot digest + mode/gate
+     + phiên bản format/allocator; hit dựng lại Bundle + ReturnOracle không
+     compile. Invariant: output có cache ≡ không cache từng byte.
+   - **9.1c L2 per-graph**: key theo interface-digest của các khai báo graph
+     chạm tới (mẫu V1 `L2*Digest`), entry chứa graph bytes + facts của graph.
+     Cần recorder tập symbol-theo-graph ở checker — thiết kế riêng.
+   - **L1 parse cache: hoãn** chờ profiling cho thấy parse chiếm tỷ lệ đáng kể
+     (AST codec + bind lại FileID là chi phí chính, lợi ích chưa đo).
 2. **Incremental**: đơn vị là một graph; closure của graph = module imports + symbol đã dùng,
    suy trực tiếp từ `Ref` của sema (dữ liệu typed có sẵn từ Phase 3) → chỉ emit lại graph đổi +
    graph phụ thuộc đổi. Không cần sửa sema/emit.

@@ -18,7 +18,9 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
+	"craftland/compiler/internal/blobstore"
 	"craftland/compiler/internal/session"
 	"craftland/compiler/internal/source"
 	"craftland/compiler/internal/toolchain"
@@ -29,6 +31,9 @@ var errCompileFailed = errors.New("compile failed")
 func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }
 
 func run(args []string, stdout, stderr io.Writer) int {
+	if len(args) > 0 && args[0] == "cache" {
+		return runCache(args[1:], stdout, stderr)
+	}
 	flags := flag.NewFlagSet("fccompile", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	assetsDir := flags.String("i", "", "project Assets directory (required)")
@@ -191,4 +196,74 @@ func walkProject(assetsDir, root string) ([]source.File, error) {
 	}
 	sort.Slice(files, func(i, j int) bool { return files[i].Path < files[j].Path })
 	return files, nil
+}
+
+// runCache is the cache administration CLI (Phase 9.1a):
+// `fccompile cache stats|purge [-root DIR] [-max-bytes N]
+// [-max-age-days D]`. Stats is read-only apart from creating
+// the root directories; purge runs Maintain (age expiry, then
+// quota eviction oldest-first, locked entries skipped).
+func runCache(args []string, stdout, stderr io.Writer) int {
+	if len(args) == 0 {
+		fmt.Fprintln(stderr, "usage: fccompile cache stats|purge [-root DIR] [-max-bytes N] [-max-age-days D]")
+		return 2
+	}
+	cmd := args[0]
+	if cmd != "stats" && cmd != "purge" {
+		fmt.Fprintf(stderr, "fccompile cache: unknown subcommand %q (want stats|purge)\n", cmd)
+		return 2
+	}
+	flags := flag.NewFlagSet("fccompile cache "+cmd, flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	rootFlag := flags.String("root", "", "cache root (default $CRAFTLAND_CACHE_DIR or <user cache>/craftland-toolchain/cache)")
+	maxBytes := flags.Int64("max-bytes", 0, "total cache budget in bytes for purge (0 = default 1GiB)")
+	maxAgeDays := flags.Int("max-age-days", 14, "expire entries older than this many days on purge (0 = no age expiry)")
+	if err := flags.Parse(args[1:]); err != nil {
+		return 2
+	}
+	root, err := resolveCacheRoot(*rootFlag)
+	if err != nil {
+		fmt.Fprintln(stderr, "fccompile cache:", err)
+		return 1
+	}
+	policy := blobstore.DefaultPolicy(root)
+	if *maxBytes > 0 {
+		policy.MaxBytes = *maxBytes
+	}
+	policy.MaxAge = time.Duration(*maxAgeDays) * 24 * time.Hour
+	store, err := blobstore.Open(policy)
+	if err != nil {
+		fmt.Fprintln(stderr, "fccompile cache:", err)
+		return 1
+	}
+	if cmd == "purge" {
+		if err := store.Maintain(); err != nil {
+			fmt.Fprintln(stderr, "fccompile cache:", err)
+			return 1
+		}
+	}
+	total, count, err := store.Stats()
+	if err != nil {
+		fmt.Fprintln(stderr, "fccompile cache:", err)
+		return 1
+	}
+	fmt.Fprintf(stdout, "cache: %d entries, %d bytes at %s\n", count, total, root)
+	return 0
+}
+
+// resolveCacheRoot picks the cache root: flag first, then
+// $CRAFTLAND_CACHE_DIR, then the per-user cache dir's
+// craftland-toolchain/cache (the cache.root reference token).
+func resolveCacheRoot(flagVal string) (string, error) {
+	if flagVal != "" {
+		return flagVal, nil
+	}
+	if env := os.Getenv("CRAFTLAND_CACHE_DIR"); env != "" {
+		return env, nil
+	}
+	cache, err := os.UserCacheDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(cache, "craftland-toolchain", "cache"), nil
 }
