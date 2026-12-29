@@ -696,11 +696,11 @@ Thứ tự increment:
    đại tu API của Phase 10, và CLI+L3 đã nhanh khi không đổi. Chuyển xuống phase QoL sau
    Phase 10 nếu lúc đó còn nhu cầu đo được. Row matrix `seam-daemon-hotreload` giữ deferred.
 6. **Studiowrap slot mode — DONE 2026-12-29** (9.6a workers plumbing `57faf1a` + studiowrap):
-   `internal/studiowrap` + `cmd/fcwrap`. Routing theo kind (env `FCC_BUILD_KIND`): publish/build
-   luôn stock-direct, preview/editor vào mode `off|shadow|serve|dangerous` (serve là
-   mặc định, `editor` là alias legacy được canonicalize về serve); mode `dangerous` mới cho phép
-   thay slot publish nhưng đòi **hai công tắc** (mode + consent: `FC_WRAP_DANGEROUS=1` hoặc
-   slot-local `dangerousEnabled:true` cạnh binary) và allowlist tường minh, telemetry gắn cờ. Flag lạ + delegate flags (`-k/-m/-c/-agent/-session/-beta`...) đi
+   `internal/studiowrap` + `cmd/fcwrap`. Routing theo kind (env `FCC_BUILD_KIND` do patch
+   `publish-route` của chính toolchain gắn trong app.asar — app.asar stock gốc không gửi nhãn):
+   mode `off|shadow|serve` (serve là mặc định, `editor`/`dangerous` là alias legacy được
+   canonicalize về serve). Serve trả lời **mọi kind** mà Studio spawn (xem sửa cuối mục),
+   lỗi compile thì fallback stock. Flag lạ + delegate flags (`-k/-m/-c/-agent/-session/-beta`...) đi
    stock nguyên xi. Config Go-native: mặc định code ← file JSON (`.fcwrap.json` ở project root
    hoặc cạnh binary) ← dev flags `-fcwrap-*` (lớp CLI khi chạy tay); env chỉ còn bootstrap
    (`FC_WRAP_CONFIG`) + kill-switch rollback. Workers/cache/lock timeout/allowlist đều cấu hình
@@ -708,17 +708,19 @@ Thứ tự increment:
    Shadow: stock publish, mình compile phụ + `parity.Compare` (kèm `ReturnOracle` từ
    `VerifiedBundle`) + telemetry JSONL; editor: mình publish, lỗi thì fallback stock.
    Kiểm chứng binary với stock thật trên bản sao LethalRun: editor = output fccompile
-   byte-identical; dangerous chỉ mở khi đủ hai khoá; shadow publish đúng cây stock vừa chạy
+   byte-identical; shadow publish đúng cây stock vừa chạy
    (stock tự nó không tất định giữa hai lần chạy) và ghi diffs đúng lớp ledger đã biết.
-   Sửa 2026-12-29 (chủ dự án): định nghĩa routing được khôi phục đúng nghĩa — serve/editor
-   chỉ sở hữu luồng editor/debug (preview/editor: save UI, auto-save, play preview);
-   publish/build chỉ qua mode `dangerous` (thử nghiệm publish bằng compiler mình), giữ
-   nguyên hai khoá + allowlist + telemetry gắn cờ. Điểm nghẽn cũ là khoá env
-   (`FC_WRAP_DANGEROUS=1`) không bấm được từ Studio desktop, nên consent thứ hai chuyển
-   sang file máy cục bộ cạnh binary slot (`fcwrap.json`, trường `dangerousEnabled`,
-   installer ghi một lần, không ghi đè, không commit được): intent (mode+allowlist) ở
-   config project, consent ở máy. Env/dev-flag vẫn là đường tắt cho CLI chạy tay.
-   app.asar giữ nguyên vai gắn nhãn `FCC_BUILD_KIND`, không bypass patch catalog.
+   Sửa chốt 2026-12-29 (chủ dự án, thay cả hai bản sửa trước trong ngày): **serve phục vụ
+   mọi kind, `dangerous` gộp thành alias của serve, bỏ toàn bộ gate** (env/allowlist-bind/
+   slot-consent). Lý do: nhãn `publish/build` do patch của chính toolchain gắn từ pipeline
+   Export dùng chung của app.asar — compile editor/GameView/auto-save cũng mang nhãn này,
+   nên chặn serve theo nhãn đã đẩy cả luồng debug về stock (~67s trên PVZ). Đây cũng là
+   hành vi hiệu dụng thật của V1 (app.asar gốc không gửi nhãn → mọi compile đều preview →
+   serve). An toàn dựa vào fallback-on-failure + parity đã kiểm chứng, không dựa vào nhãn.
+   Trường config cũ `dangerousEnabled` được parser chịu đựng-bỏ qua để file slot thời
+   template-consent không làm wrapper fail-closed về `off`. Hai bản sửa trước (`ea45ca7`
+   serve-nuốt-publish còn giữ cờ dangerous; `62570fe` khôi phục serve=chỉ-editor + slot
+   consent) đều bị thay thế bởi bản chốt này.
 
 **Cổng của mỗi mục:** output phải *không đổi* so với đường không cache/không parallel/đầy đủ
 (invariant parity trên fixture của Phase 5–6) — cache/parallel chỉ được nhanh hơn, không được khác;

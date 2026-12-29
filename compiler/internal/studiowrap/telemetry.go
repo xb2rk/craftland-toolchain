@@ -26,8 +26,6 @@ type telemetryEvent struct {
 	Shadow string   `json:"shadowStatus,omitempty"`
 	Diffs  int      `json:"diffs,omitempty"`
 	Sample []string `json:"sample,omitempty"`
-	// Dangerous records publish-replacement invocations.
-	Dangerous bool `json:"dangerous,omitempty"`
 }
 
 func newEvent(kind, mode, project string) telemetryEvent {

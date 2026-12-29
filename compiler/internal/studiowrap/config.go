@@ -1,13 +1,16 @@
 // Package studiowrap is the Studio slot adapter: it sits where
 // Studio expects the stock fccompile.exe and routes each
 // invocation to stock, shadow comparison, or this compiler
-// (backend) according to a resolved Config. Serve/editor own
-// the editor/debug flows (preview/editor kinds: UI save,
-// auto-save, play preview); publish/build invocations go to
-// stock unless the dangerous mode — the explicit experiment
-// switch for answering publish/build with this compiler —
-// is unlocked by env or by slot-local consent (see
-// Config.DangerousLocal).
+// (backend) according to a resolved Config. Serve answers
+// every build kind the Studio shell launches it with
+// (preview/editor/publish/build): the FCC_BUILD_KIND label
+// is computed inside the shell's shared Export pipeline and
+// also fires for editor/GameView compiles, so it is
+// telemetry, never a reason to send serve back to stock.
+// Any serve compile failure falls back to stock. The legacy
+// "editor" and "dangerous" mode spellings canonicalize to
+// serve in resolveConfig; off/shadow are the only modes
+// that keep publish/build stock-owned.
 //
 // Configuration is Go-native, not machine-env: one
 // Config struct resolved from defaults <- JSON config file <-
@@ -34,27 +37,29 @@ var Version = "dev"
 
 // Routing modes (Config.Mode). "serve" is the canonical name
 // for ours-compiles-into-the-editor-slot (V1 vocabulary);
-// "editor" is accepted as a legacy alias and canonicalized to
-// serve in resolveConfig.
+// "editor" and "dangerous" are accepted as legacy aliases
+// and canonicalized to serve in resolveConfig ("dangerous"
+// has no separate gate any more: with the shell labeling
+// editor compiles as publish/build too, a serve variant
+// gated on a second switch only reproduced stock slowness).
 const (
 	ModeOff       = "off"       // stock passthrough only
 	ModeShadow    = "shadow"    // stock publishes; ours compiles aside and compares (telemetry)
-	ModeServe     = "serve"     // ours compiles into the editor slot for fast preview/run
+	ModeServe     = "serve"     // ours answers every build kind; stock fallback on failure
 	ModeEditor    = "editor"    // legacy alias of ModeServe (canonicalized in resolveConfig)
-	ModeDangerous = "dangerous" // ours may answer publish/build too; doubly gated, see Run
+	ModeDangerous = "dangerous" // legacy alias of ModeServe (canonicalized in resolveConfig)
 )
 
 // DefaultMode is used when no config file or flag says otherwise:
-// serve (ours answers preview/editor builds and falls back
-// to stock on failure; publish/build stay stock-owned unless
-// dangerous mode is unlocked).
+// serve (ours answers every build kind and falls back to
+// stock on any compile failure).
 const DefaultMode = ModeServe
 
 // Config is the complete wrapper configuration. JSON field names
 // are the on-disk config file format (.fcwrap.json).
 type Config struct {
-	// Mode is one of off|shadow|serve|dangerous
-	// ("editor" accepted as alias of serve).
+	// Mode is one of off|shadow|serve ("editor" and
+	// "dangerous" accepted as legacy aliases of serve).
 	Mode string `json:"mode,omitempty"`
 	// StockExe overrides stock compiler discovery (empty =
 	// env/sibling/release-dir search, see resolveStockExe).
@@ -73,30 +78,14 @@ type Config struct {
 	CacheMaxBytes   int64 `json:"cacheMaxBytes,omitempty"`
 	CacheMaxAgeDays int   `json:"cacheMaxAgeDays,omitempty"`
 	// Allowlist gates projects by basename (case-insensitive)
-	// or absolute path; empty allows every project. The
-	// dangerous mode additionally requires an explicit match.
+	// or absolute path; empty allows every project. A
+	// non-matching project delegates to stock.
 	Allowlist []string `json:"allowlist,omitempty"`
 	// TelemetryPath is the JSONL event log (empty = default
 	// under the cache root).
 	TelemetryPath string `json:"telemetryPath,omitempty"`
 	// LockTimeoutSeconds bounds project-lock acquisition.
 	LockTimeoutSeconds int `json:"lockTimeoutSeconds,omitempty"`
-	// DangerousEnv is one unlock switch for the dangerous
-	// mode, set in the environment at runtime
-	// (FC_WRAP_DANGEROUS) or by the -fcwrap-dangerous dev
-	// flag.
-	DangerousEnv bool `json:"-"`
-	// DangerousLocal is the slot-local consent switch: true
-	// when the wrapper's own slot directory config
-	// (fcwrap.json beside the binary, written by the
-	// installer and never committable) carries
-	// "dangerousEnabled": true. It exists so a desktop
-	// Studio launch — whose process environment the user
-	// cannot set — can still unlock dangerous mode, while a
-	// committable project config alone never can: intent
-	// (mode dangerous + allowlist) may live in the project
-	// file, consent lives on the machine.
-	DangerousLocal bool `json:"-"`
 }
 
 // DefaultConfig returns the built-in defaults (no file, no flags).
@@ -176,32 +165,12 @@ type fileConfig struct {
 	Allowlist         []string `json:"allowlist,omitempty"`
 	TelemetryPath     *string  `json:"telemetryPath,omitempty"`
 	LockTimeoutSecond *int     `json:"lockTimeoutSeconds,omitempty"`
-	// DangerousEnabled is parsed only so the slot-local file
-	// may carry it without tripping DisallowUnknownFields;
-	// apply deliberately ignores it — consent is honored
-	// solely through slotDangerousConsent on the slot file.
+	// DangerousEnabled is retired (the dangerous gate it
+	// fed no longer exists) but stays parsed-and-ignored so
+	// slot config files written by the brief installer
+	// template era do not trip DisallowUnknownFields and
+	// force the whole wrapper off. apply never reads it.
 	DangerousEnabled *bool `json:"dangerousEnabled,omitempty"`
-}
-
-// slotDangerousConsent reports the machine-local dangerous
-// consent: true only when <exeDir>/fcwrap.json exists and
-// carries "dangerousEnabled": true. Missing, malformed or
-// false config never consents. The slot file is read
-// independently of the main config precedence so project
-// intent (mode dangerous + allowlist) and machine consent
-// compose instead of one file shadowing the other.
-func slotDangerousConsent(exeDir string) bool {
-	data, err := os.ReadFile(filepath.Join(exeDir, "fcwrap.json"))
-	if err != nil {
-		return false
-	}
-	var probe struct {
-		DangerousEnabled *bool `json:"dangerousEnabled"`
-	}
-	if json.Unmarshal(data, &probe) != nil || probe.DangerousEnabled == nil {
-		return false
-	}
-	return *probe.DangerousEnabled
 }
 
 // apply overlays the file's present fields onto c.
@@ -265,7 +234,6 @@ type devFlags struct {
 	mode       string
 	workers    int
 	cacheRoot  string
-	dangerous  bool
 }
 
 // extractDevFlags pulls -fcwrap-* tokens (either "-flag value"
@@ -307,7 +275,9 @@ func extractDevFlags(args []string) ([]string, devFlags) {
 			dev.cacheRoot = next()
 			continue
 		case "-fcwrap-dangerous", "--fcwrap-dangerous":
-			dev.dangerous = true
+			// Retired gate: dangerous mode canonicalizes to
+			// serve, so the token is consumed as a no-op for
+			// argv compatibility with older manual invocations.
 			continue
 		}
 		cleaned = append(cleaned, a)
@@ -355,13 +325,12 @@ func resolveConfig(path string, dev devFlags) (Config, string) {
 		cfg.CacheRoot = dev.cacheRoot
 	}
 	cfg.Mode = strings.ToLower(strings.TrimSpace(cfg.Mode))
-	if cfg.Mode == ModeEditor {
+	if cfg.Mode == ModeEditor || cfg.Mode == ModeDangerous {
 		cfg.Mode = ModeServe // legacy alias canonicalization
 	}
 	if cfg.Mode == "" {
 		cfg.Mode = DefaultMode
 	}
-	cfg.DangerousEnv = envTruthy(os.Getenv("FC_WRAP_DANGEROUS")) || dev.dangerous
 	if rollbackRequested() {
 		cfg.Mode = ModeOff
 		warning = "rollback-env"

@@ -196,81 +196,54 @@ func TestDelegateFlagsGoToStock(t *testing.T) {
 	}
 }
 
-func TestPublishKindStockUnderServe(t *testing.T) {
-	// Serve/editor own the editor/debug flows only; publish
-	// stays stock-owned unless dangerous is unlocked (see
-	// TestDangerousPublishViaSlotConsent).
+// TestPublishKindServedByServeMode: serve answers
+// publish/build-labeled invocations too. The label comes
+// from the app.asar publish-route patch and also fires for
+// editor/GameView compiles sharing the Export pipeline, so
+// it must never route serve back to stock.
+func TestPublishKindServedByServeMode(t *testing.T) {
 	t.Setenv("FCC_BUILD_KIND", "publish")
 	e := newTestEnv(t, `{"mode":"serve","stockExe":"__STOCK__","cacheRoot":"__CACHE__","telemetryPath":"__TELEMETRY__"}`, nil)
 	stock := &fakeStock{}
-	code, _ := runWrap(e, stock, e.stockArgs())
-	if code != 0 || stock.calls != 1 {
-		t.Fatalf("publish+serve: code=%d stock=%d, want stock-direct", code, stock.calls)
+	code, stderr := runWrap(e, stock, e.stockArgs())
+	if code != 0 || stock.calls != 0 {
+		t.Fatalf("publish+serve: code=%d stock=%d stderr=%s, want ours to serve", code, stock.calls, stderr.String())
 	}
 	entries, _ := os.ReadDir(e.outDir)
-	if len(entries) != 0 {
-		t.Fatalf("publish+serve wrote %d files via our compiler, want none", len(entries))
+	if len(entries) == 0 {
+		t.Fatal("publish+serve produced no output")
+	}
+	evs := telemetryEvents(t, filepath.Join(e.root, "..", "telemetry.jsonl"))
+	if len(evs) != 1 || evs[0].Status != "ok" || evs[0].Kind != "publish" || evs[0].Mode != "serve" {
+		t.Fatalf("telemetry = %+v, want one ok publish/serve event", evs)
 	}
 }
 
-// TestDangerousPublishViaSlotConsent: the publish-experiment
-// unlock without any environment variable — intent lives in
-// the project config (mode dangerous + allowlist), machine
-// consent lives in the slot-local fcwrap.json beside the
-// wrapper binary ("dangerousEnabled":true), which Studio
-// desktop launches cannot supply via env.
-func TestDangerousPublishViaSlotConsent(t *testing.T) {
+// TestDangerousModeAliasesToServe: a legacy
+// "mode":"dangerous" config canonicalizes to serve and
+// serves publish with no env unlock and no allowlist. A
+// slot-local fcwrap.json carrying the retired
+// dangerousEnabled field must be tolerated by the strict
+// config decoder, never required.
+func TestDangerousModeAliasesToServe(t *testing.T) {
 	t.Setenv("FCC_BUILD_KIND", "publish")
-	e := newTestEnv(t, `{"mode":"dangerous","stockExe":"__STOCK__","cacheRoot":"__CACHE__","telemetryPath":"__TELEMETRY__","allowlist":["Proj"]}`, nil)
-	// No slot consent yet: dangerous stays locked, stock answers.
-	stock := &fakeStock{}
-	if code, _ := runWrap(e, stock, e.stockArgs()); code != 0 || stock.calls != 1 {
-		t.Fatalf("dangerous without slot consent: code=%d stock=%d, want stock", code, stock.calls)
-	}
-	// Grant consent in the slot-local file (exeDir of ownExe).
+	e := newTestEnv(t, `{"mode":"dangerous","stockExe":"__STOCK__","cacheRoot":"__CACHE__","telemetryPath":"__TELEMETRY__"}`, nil)
 	slotCfg := filepath.Join(e.root, "..", "fcwrap.json")
 	if err := os.WriteFile(slotCfg, []byte(`{"dangerousEnabled":true}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	stock2 := &fakeStock{}
-	code, stderr := runWrap(e, stock2, e.stockArgs())
-	if code != 0 || stock2.calls != 0 {
-		t.Fatalf("dangerous with slot consent: code=%d stock=%d stderr=%s, want ours to serve publish", code, stock2.calls, stderr.String())
+	stock := &fakeStock{}
+	code, stderr := runWrap(e, stock, e.stockArgs())
+	if code != 0 || stock.calls != 0 {
+		t.Fatalf("dangerous-as-serve publish: code=%d stock=%d stderr=%s, want ours to serve", code, stock.calls, stderr.String())
 	}
 	entries, _ := os.ReadDir(e.outDir)
 	if len(entries) == 0 {
-		t.Fatal("dangerous publish via slot consent produced no output")
+		t.Fatal("dangerous-as-serve publish produced no output")
 	}
 	evs := telemetryEvents(t, filepath.Join(e.root, "..", "telemetry.jsonl"))
-	last := evs[len(evs)-1]
-	if !last.Dangerous || last.Status != "ok" || last.Kind != "publish" {
-		t.Fatalf("telemetry last = %+v, want dangerous ok publish event", last)
-	}
-}
-
-func TestSlotDangerousConsent(t *testing.T) {
-	dir := t.TempDir()
-	if slotDangerousConsent(dir) {
-		t.Fatal("missing slot config must not consent")
-	}
-	p := filepath.Join(dir, "fcwrap.json")
-	if err := os.WriteFile(p, []byte(`{"dangerousEnabled":false}`), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if slotDangerousConsent(dir) {
-		t.Fatal("dangerousEnabled:false must not consent")
-	}
-	if err := os.WriteFile(p, []byte(`{"dangerousEnabled":true}`), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if !slotDangerousConsent(dir) {
-		t.Fatal("dangerousEnabled:true in slot config must consent")
-	}
-	if err := os.WriteFile(p, []byte(`{"dangerousEnabled":`), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if slotDangerousConsent(dir) {
-		t.Fatal("malformed slot config must not consent")
+	if len(evs) != 1 || evs[0].Status != "ok" || evs[0].Mode != "serve" {
+		t.Fatalf("telemetry = %+v, want one ok serve event (dangerous canonicalized)", evs)
 	}
 }
 
@@ -341,35 +314,16 @@ func TestShadowModeEqualAndDiff(t *testing.T) {
 	}
 }
 
-func TestDangerousPublishDoubleSwitch(t *testing.T) {
+func TestPublishServeFailureFallsBackToStock(t *testing.T) {
+	// Serve answering publish is safe only because any
+	// compile failure falls back to stock (runEditor).
 	t.Setenv("FCC_BUILD_KIND", "publish")
-	cfgJSON := `{"mode":"dangerous","stockExe":"__STOCK__","cacheRoot":"__CACHE__","telemetryPath":"__TELEMETRY__","allowlist":["Proj"]}`
-	// Without the env unlock: stock.
-	e := newTestEnv(t, cfgJSON, nil)
-	stock := &fakeStock{}
-	if code, _ := runWrap(e, stock, e.stockArgs()); code != 0 || stock.calls != 1 {
-		t.Fatalf("dangerous locked: code=%d stock=%d, want stock", code, stock.calls)
-	}
-	// With env unlock: ours answers the publish invocation.
-	t.Setenv("FC_WRAP_DANGEROUS", "1")
-	stock2 := &fakeStock{}
-	code, stderr := runWrap(e, stock2, e.stockArgs())
-	if code != 0 || stock2.calls != 0 {
-		t.Fatalf("dangerous unlocked: code=%d stock=%d stderr=%s", code, stock2.calls, stderr.String())
-	}
-	entries, _ := os.ReadDir(e.outDir)
-	if len(entries) == 0 {
-		t.Fatal("dangerous publish produced no output")
-	}
-	evs := telemetryEvents(t, filepath.Join(e.root, "..", "telemetry.jsonl"))
-	found := false
-	for _, ev := range evs {
-		if ev.Dangerous {
-			found = true
-		}
-	}
-	if !found {
-		t.Fatalf("no dangerous telemetry event: %+v", evs)
+	bad := []source.File{{Path: "Assets/Bad.fcg", Bytes: []byte("static graph Bad { func Broken( }")}}
+	e := newTestEnv(t, `{"mode":"serve","stockExe":"__STOCK__","cacheRoot":"__CACHE__","telemetryPath":"__TELEMETRY__"}`, bad)
+	stock := &fakeStock{code: 0}
+	code, _ := runWrap(e, stock, e.stockArgs())
+	if code != 0 || stock.calls != 1 {
+		t.Fatalf("publish failure fallback: code=%d stock=%d, want stock rescue", code, stock.calls)
 	}
 }
 
@@ -424,48 +378,42 @@ func TestConfigPrecedence(t *testing.T) {
 }
 
 // TestResolveRoute pins the pure kind×mode routing decision:
-// serve/editor own preview/editor (debug) flows only;
-// publish/build are stock-owned unless dangerous mode is
-// unlocked by env or by slot-local consent; dangerous mode
-// set but not unlocked never serves.
+// serve (and the editor/dangerous aliases) answer every
+// build kind — the FCC_BUILD_KIND label also fires for
+// editor/GameView compiles, so it never routes serve back
+// to stock; off/shadow keep publish/build stock-owned.
 func TestResolveRoute(t *testing.T) {
 	editor := Config{Mode: ModeEditor}
 	serve := Config{Mode: ModeServe}
 	off := Config{Mode: ModeOff}
 	shadow := Config{Mode: ModeShadow}
-	dangerLocked := Config{Mode: ModeDangerous}
-	dangerOpen := Config{Mode: ModeDangerous, DangerousEnv: true}
-	dangerLocal := Config{Mode: ModeDangerous, DangerousLocal: true}
+	dangerous := Config{Mode: ModeDangerous}
 	cases := []struct {
 		name       string
 		kind       string
 		cfg        Config
 		wantReason string
-		wantDanger bool
 	}{
-		{"publish editor mode", "publish", editor, "publish-direct", false},
-		{"build editor mode", "build", editor, "build-direct", false},
-		{"publish serve mode", "publish", serve, "publish-direct", false},
-		{"build serve mode", "build", serve, "build-direct", false},
-		{"publish off mode", "publish", off, "publish-direct", false},
-		{"publish shadow mode", "publish", shadow, "publish-direct", false},
-		{"publish dangerous locked", "publish", dangerLocked, "publish-direct", false},
-		{"publish dangerous open", "publish", dangerOpen, "", true},
-		{"build dangerous open", "build", dangerOpen, "", true},
-		{"publish dangerous slot consent", "publish", dangerLocal, "", true},
-		{"build dangerous slot consent", "build", dangerLocal, "", true},
-		{"preview editor mode", "preview", editor, "", false},
-		{"empty kind editor mode", "", editor, "", false},
-		{"editor kind dangerous locked", "editor", dangerLocked, "dangerous-not-unlocked", false},
-		{"editor kind dangerous open", "editor", dangerOpen, "", false},
-		{"unknown kind", "frobnicate", editor, "unsupported-build-kind:frobnicate", false},
-		{"kind case folding", "Publish", serve, "publish-direct", false},
+		{"publish editor mode", "publish", editor, ""},
+		{"build editor mode", "build", editor, ""},
+		{"publish serve mode", "publish", serve, ""},
+		{"build serve mode", "build", serve, ""},
+		{"publish dangerous alias", "publish", dangerous, ""},
+		{"build dangerous alias", "build", dangerous, ""},
+		{"publish off mode", "publish", off, "publish-direct"},
+		{"publish shadow mode", "publish", shadow, "publish-direct"},
+		{"preview editor mode", "preview", editor, ""},
+		{"empty kind editor mode", "", editor, ""},
+		{"preview dangerous alias", "preview", dangerous, ""},
+		{"editor kind dangerous alias", "editor", dangerous, ""},
+		{"unknown kind", "frobnicate", editor, "unsupported-build-kind:frobnicate"},
+		{"kind case folding", "Publish", serve, ""},
 	}
 	for _, tc := range cases {
 		got := resolveRoute(tc.kind, tc.cfg)
-		if got.stockReason != tc.wantReason || got.dangerous != tc.wantDanger {
-			t.Errorf("%s: resolveRoute(%q, mode=%s env=%v) = %+v, want reason=%q dangerous=%v",
-				tc.name, tc.kind, tc.cfg.Mode, tc.cfg.DangerousEnv, got, tc.wantReason, tc.wantDanger)
+		if got.stockReason != tc.wantReason {
+			t.Errorf("%s: resolveRoute(%q, mode=%s) = %+v, want reason=%q",
+				tc.name, tc.kind, tc.cfg.Mode, got, tc.wantReason)
 		}
 	}
 	if r := modeStockReason(ModeOff); r != "mode-off" {

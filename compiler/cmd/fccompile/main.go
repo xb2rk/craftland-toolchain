@@ -3,7 +3,7 @@
 // dev flags it compiles via backend and publishes atomically;
 // invoked with stock slot argv (or the explicit "wrap"
 // subcommand) it runs the studiowrap routing (stock/shadow/
-// serve/dangerous) instead. Slot detection is isSlotInvocation
+// serve) instead. Slot detection is isSlotInvocation
 // below. The cache admin subcommand (`cache stats|purge`)
 // shares the same binary.
 package main
