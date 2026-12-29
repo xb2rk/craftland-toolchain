@@ -15,7 +15,7 @@ func BenchmarkStableID(b *testing.B) {
 	b.ReportAllocs()
 	b.ResetTimer()
 	for b.Loop() {
-		a := New(uint64(dialect.IDFloor), nil)
+		a := New(dialect.IDFloor, nil)
 		for _, k := range keys {
 			if id := a.StableID("prop", k); id == 0 {
 				b.Fatal("StableID returned 0")

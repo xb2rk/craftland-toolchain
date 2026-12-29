@@ -52,7 +52,7 @@ func intType() ir.TypeRef { return scalar(dialect.BuiltinInt) }
 func runEmit(t *testing.T, files []*ir.File, deps emit.Deps) emit.Result {
 	t.Helper()
 	if deps.Reg != nil && !deps.Reg.HasAllocator() {
-		al := alloc.New(uint64(dialect.IDFloor), nil)
+		al := alloc.New(dialect.IDFloor, nil)
 		al.FreezeTypes()
 		deps.Reg.AttachAllocator(al)
 	}

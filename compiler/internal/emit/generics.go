@@ -16,7 +16,7 @@ func (b *builder) genericDeclFor(id uint64) (*wire.Msg, bool) {
 		return nil, false
 	}
 	if id == dialect.AssemblyFamilyList || id == dialect.AssemblyFamilyMap {
-		return assemblyGenericMsg(id, id, nil), true
+		return assemblyGenericMsg(id, dialect.IDFromUint64(id), nil), true
 	}
 	if b.deps.Reg == nil {
 		return nil, false
@@ -69,7 +69,7 @@ func (b *builder) collectHeaderGenerics(f *ir.File) []uint64 {
 		seen[id] = true
 		order = append(order, id)
 		for _, part := range dt.Parts {
-			collect(part)
+			collect(part.Uint64())
 		}
 	}
 	collectFields := func(fields []ir.Field) {
@@ -96,16 +96,16 @@ func (b *builder) collectHeaderGenerics(f *ir.File) []uint64 {
 	return order
 }
 
-func assemblyGenericMsg(id, family uint64, parts []uint64) *wire.Msg {
+func assemblyGenericMsg(id uint64, family dialect.ID, parts []dialect.ID) *wire.Msg {
 	m := wire.NewMsg(wire.MsgUgcType)
 	m.Set(wire.UgcType_Declare, wire.VarintValue(dialect.AssemblyGenericDeclare))
 	m.Set(wire.UgcType_ID, wire.VarintValue(id))
-	m.Set(wire.UgcType_GenericsID, wire.VarintValue(family))
+	m.Set(wire.UgcType_GenericsID, wire.VarintValue(family.Uint64()))
 	if len(parts) > 0 && parts[0] != 0 {
-		m.Set(wire.UgcType_T0ID, wire.VarintValue(parts[0]))
+		m.Set(wire.UgcType_T0ID, wire.VarintValue(parts[0].Uint64()))
 	}
 	if len(parts) > 1 && parts[1] != 0 {
-		m.Set(wire.UgcType_T1ID, wire.VarintValue(parts[1]))
+		m.Set(wire.UgcType_T1ID, wire.VarintValue(parts[1].Uint64()))
 	}
 	return m
 }

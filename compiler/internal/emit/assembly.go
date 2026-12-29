@@ -361,7 +361,7 @@ func (b *builder) emitAliasEntries(t ir.TypeRef, h ir.HeaderDecl, site string) [
 						continue
 					}
 					childSite := site + "/" + strconv.Itoa(i)
-					childID := b.deps.Reg.StableID("alias", childSite)
+					childID := b.deps.Reg.AliasChildID(childSite)
 					emit(alt, childID, "", childSite)
 					refs = append(refs, childID.Uint64())
 				}

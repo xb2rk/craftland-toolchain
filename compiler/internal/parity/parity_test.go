@@ -28,7 +28,7 @@ import (
 //   - compiler/stable_ids_test.go -> alloc tests (formula,
 //     reserved-skip, exceeded landed Phase 2; additions-
 //     independence translated in alloc's
-//     TestAllocateOrderedIndependentOfAdditions). DONE.
+//     TestAllocateSetIndependentOfAdditions). DONE.
 //   - compiler/symbol_phase_test.go (deterministic symbol phase,
 //     frozen table rejects late allocation) -> sema T6 tests +
 //     alloc InternType/FreezeTypes tests. DONE-equivalent.
@@ -161,7 +161,7 @@ func parseSetFiles(t *testing.T, s corpusSet, reverse bool) (*sema.Registry, []*
 }
 
 func snapshotIDs(reg *sema.Registry) map[string]string {
-	al := alloc.New(uint64(dialect.IDFloor), nil)
+	al := alloc.New(dialect.IDFloor, nil)
 	reg.AllocateNamedSymbols(al)
 	out := map[string]string{}
 	for _, sym := range reg.Symbols() {
@@ -270,7 +270,7 @@ func TestCorpusLowerSmokeDeterministic(t *testing.T) {
 	sets := collectSets(t)
 	run := func(s corpusSet) string {
 		reg, files := parseSetFiles(t, s, false)
-		al := alloc.New(uint64(dialect.IDFloor), nil)
+		al := alloc.New(dialect.IDFloor, nil)
 		reg.AttachAllocator(al)
 		reg.AllocateNamedSymbols(al)
 		res := sema.CheckProgram(reg, files, sema.PlatformGate{})

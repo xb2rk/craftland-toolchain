@@ -22,20 +22,20 @@ const (
 // a collection/tuple/function shape identified by a caller-built
 // structural key, with the component IDs it was built from.
 type DerivedType struct {
-	ID    uint64
+	ID    dialect.ID
 	Key   string
 	Kind  DerivedKind
-	Parts []uint64
+	Parts []dialect.ID
 }
 
 // FamilyID maps collection kinds to their assembly generic
 // family tags; other kinds have no assembly declaration.
-func (d DerivedType) FamilyID() (uint64, bool) {
+func (d DerivedType) FamilyID() (dialect.ID, bool) {
 	switch d.Kind {
 	case DerivedList:
-		return dialect.AssemblyFamilyList, true
+		return dialect.ID(dialect.AssemblyFamilyList), true
 	case DerivedMap:
-		return dialect.AssemblyFamilyMap, true
+		return dialect.ID(dialect.AssemblyFamilyMap), true
 	}
 	return 0, false
 }
@@ -47,9 +47,9 @@ func (d DerivedType) FamilyID() (uint64, bool) {
 // MissingTypes and returns 0 instead of allocating: the sema
 // symbol phase must have pre-resolved every derived type the
 // lowering pass can request, in deterministic order.
-func (a *Allocator) InternType(key string, kind DerivedKind, parts []uint64) dialect.ID {
+func (a *Allocator) InternType(key string, kind DerivedKind, parts []dialect.ID) dialect.ID {
 	if old, ok := a.derived[key]; ok {
-		return dialect.ID(old.ID)
+		return old.ID
 	}
 	if a.frozen {
 		if a.missing == nil {
@@ -60,7 +60,7 @@ func (a *Allocator) InternType(key string, kind DerivedKind, parts []uint64) dia
 	}
 	id := a.StableID("derived:"+string(kind), key)
 	if id != 0 {
-		a.derived[key] = DerivedType{ID: id.Uint64(), Key: key, Kind: kind, Parts: slices.Clone(parts)}
+		a.derived[key] = DerivedType{ID: id, Key: key, Kind: kind, Parts: slices.Clone(parts)}
 		a.byID = nil // invalidate the DerivedByID index
 	}
 	return id
@@ -94,9 +94,9 @@ func (a *Allocator) MissingTypes() []string {
 // need an owned copy use DerivedTypes. This is the hot-path
 // lookup emit's generic registration uses per derived ID —
 // DerivedTypes copies and sorts the whole table per call.
-func (a *Allocator) DerivedByID(id uint64) (DerivedType, bool) {
+func (a *Allocator) DerivedByID(id dialect.ID) (DerivedType, bool) {
 	if a.byID == nil {
-		a.byID = make(map[uint64]DerivedType, len(a.derived))
+		a.byID = make(map[dialect.ID]DerivedType, len(a.derived))
 		for _, t := range a.derived {
 			a.byID[t.ID] = t
 		}

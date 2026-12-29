@@ -139,6 +139,6 @@ func (r *Registry) AllocateNamedSymbols(al *alloc.Allocator) {
 		}
 	}
 	if len(items) > 0 {
-		al.AllocateOrdered(items)
+		al.AllocateSet(items)
 	}
 }

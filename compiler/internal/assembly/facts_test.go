@@ -62,7 +62,7 @@ func runAssemblyPipeline(t *testing.T) asmPipeline {
 	if res.Diags.HasErrors() {
 		t.Fatalf("checker diags: %v", res.Diags.Items())
 	}
-	al := alloc.New(uint64(dialect.IDFloor), nil)
+	al := alloc.New(dialect.IDFloor, nil)
 	reg.AllocateNamedSymbols(al)
 	reg.InternDerivedTypes(&res, al)
 	al.FreezeTypes()
@@ -327,7 +327,7 @@ func TestSymbolNumbersWireJoin(t *testing.T) {
 			"Lib.fcc": {"Entity": {Name: "Entity", ID: 10, Props: []toolchain.MirrorProp{{Name: "Title", ID: 5555}}}},
 		},
 	})
-	nums := assembly.SymbolNumbers(reg, alloc.New(uint64(dialect.IDFloor), nil))
+	nums := assembly.SymbolNumbers(reg, alloc.New(dialect.IDFloor, nil))
 	compID := sema.SymbolID{Origin: sema.OriginBuiltin, Module: "Lib.fcc", Kind: sema.KindComponent, Name: "Entity"}
 	if got, ok := nums[10]; !ok || got != compID {
 		t.Errorf("SymbolNumbers[10] = %+v/%v, want Entity component", got, ok)

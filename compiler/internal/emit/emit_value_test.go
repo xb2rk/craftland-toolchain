@@ -581,7 +581,7 @@ func TestEmitEntityAndFuncValues(t *testing.T) {
 		t.Errorf("globalEntity opcode = %d, want 10002", code)
 	}
 	// Event value via allocated space.
-	al := alloc.New(uint64(dialect.IDFloor), nil)
+	al := alloc.New(dialect.IDFloor, nil)
 	eventID := sema.SymbolID{Origin: sema.OriginProject, Module: "Assets/Main.fcg", Kind: sema.KindEvent, Name: "Pulse"}
 	allocID := al.Allocate(alloc.SpaceEvent, eventID.String())
 	al.FreezeTypes()
@@ -685,7 +685,7 @@ func TestEmitEntityCallerReturnType(t *testing.T) {
 // build an unstamped entity expr): the return ID comes from
 // the Registry oracle (Phase 8 C3).
 func TestEmitEntityCallerSynthesizedReturnType(t *testing.T) {
-	al := alloc.New(uint64(dialect.IDFloor), nil)
+	al := alloc.New(dialect.IDFloor, nil)
 	reg := sema.Build(nil, nil, nil, &toolchain.EditorSnapshot{})
 	reg.AttachAllocator(al)
 	want, ok := reg.ReceiverReturnID(true, al)

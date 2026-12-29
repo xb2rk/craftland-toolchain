@@ -378,8 +378,8 @@ func TestGraphRefPayloads(t *testing.T) {
 
 func TestDerivedEntityGraphArg(t *testing.T) {
 	reg, from := graphRefsRegistry(t, nil)
-	reg.AllocateNamedSymbols(alloc.New(uint64(dialect.IDFloor), nil)) // placeholder no-op guard
-	al := alloc.New(uint64(dialect.IDFloor), nil)
+	reg.AllocateNamedSymbols(alloc.New(dialect.IDFloor, nil)) // placeholder no-op guard
+	al := alloc.New(dialect.IDFloor, nil)
 	reg.AllocateNamedSymbols(al)
 	ents := reg.Entries(sema.KindGraph, "LibI")
 	if len(ents) != 1 {

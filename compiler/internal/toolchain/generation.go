@@ -45,11 +45,11 @@ type Generation struct {
 // without an editor tier. Session passes it to the allocator
 // verbatim; no other layer recomputes the seed (Audit-1 D0: the
 // seed is generation data, like V1 Context.Symbol.Seed).
-func (g *Generation) SeedEff() uint64 {
+func (g *Generation) SeedEff() dialect.ID {
 	if g == nil || g.Editor == nil {
-		return uint64(dialect.IDFloor)
+		return dialect.IDFloor
 	}
-	return g.Editor.EffectiveSeed(uint64(dialect.IDFloor))
+	return dialect.ID(g.Editor.EffectiveSeed(uint64(dialect.IDFloor)))
 }
 
 // Reserved returns a copy of the editor-reserved ID set (IDs the

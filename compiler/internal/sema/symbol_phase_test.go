@@ -81,7 +81,7 @@ func findID(t *testing.T, reg *sema.Registry, kind sema.Kind, name string) sema.
 
 func TestAllocateNamedSymbols(t *testing.T) {
 	reg := buildFixtureRegistry(t)
-	al := alloc.New(uint64(dialect.IDFloor), nil)
+	al := alloc.New(dialect.IDFloor, nil)
 	reg.AllocateNamedSymbols(al)
 	if al.Exceeded() {
 		t.Fatalf("allocator exceeded on fixture symbols")
@@ -151,9 +151,9 @@ func TestSymbolPhaseOrderIndependentOfFileOrder(t *testing.T) {
 	if idA != idB {
 		t.Fatalf("identity drift between builds: %v vs %v", idA, idB)
 	}
-	alA := alloc.New(uint64(dialect.IDFloor), nil)
+	alA := alloc.New(dialect.IDFloor, nil)
 	regA.AllocateNamedSymbols(alA)
-	alB := alloc.New(uint64(dialect.IDFloor), nil)
+	alB := alloc.New(dialect.IDFloor, nil)
 	regB.AllocateNamedSymbols(alB)
 	a, _ := alA.IDFor(alloc.SpaceType, idA.String())
 	b, _ := alB.IDFor(alloc.SpaceType, idB.String())

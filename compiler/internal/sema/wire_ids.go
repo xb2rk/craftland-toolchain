@@ -80,7 +80,16 @@ func (r *Registry) DerivedByID(id dialect.ID) (alloc.DerivedType, bool) {
 	if r.alloc == nil {
 		return alloc.DerivedType{}, false
 	}
-	return r.alloc.DerivedByID(id.Uint64())
+	return r.alloc.DerivedByID(id)
+}
+
+// AliasChildID derives the assembly alias-child ID for one site
+// through the attached allocator. The "alias" namespace spelling
+// is the one emit has always used for nested alias entries; D3
+// moves this minting to a lower stamp, after which this oracle
+// method is deleted with the rest of emit's identity lookups.
+func (r *Registry) AliasChildID(site string) dialect.ID {
+	return r.StableID("alias", site)
 }
 
 // APIID resolves a stock API ID by (library, name) through

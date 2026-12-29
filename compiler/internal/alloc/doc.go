@@ -19,8 +19,9 @@
 // can never mint an order-dependent ID (a post-freeze intern miss
 // is recorded in MissingTypes and returns 0). The allocator itself
 // knows nothing of sema, the frontend, or the toolchain: session
-// passes the effective seed (toolchain EditorSnapshot.EffectiveSeed
-// over dialect.IDFloor) and the editor reserved set. Failure is
+// passes the effective seed (toolchain Generation.SeedEff over
+// dialect.IDFloor) and the editor reserved set, both in the
+// domain ID type. Failure is
 // reported by a 0 return plus Exceeded()/MissingTypes(); session
 // converts those to contract diagnostics at its boundary.
 //

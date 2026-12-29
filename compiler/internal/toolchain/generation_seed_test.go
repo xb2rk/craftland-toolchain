@@ -13,8 +13,8 @@ import (
 // verbatim (previously dropped at the session wiring).
 func TestGenerationSeedAndReserved(t *testing.T) {
 	gen := toolchain.NewGeneration("t", nil, nil)
-	if got := gen.SeedEff(); got != uint64(dialect.IDFloor) {
-		t.Errorf("no-editor SeedEff = %d, want floor %d", got, uint64(dialect.IDFloor))
+	if got := gen.SeedEff(); got != dialect.IDFloor {
+		t.Errorf("no-editor SeedEff = %d, want floor %d", got, dialect.IDFloor)
 	}
 	if len(gen.Reserved()) != 0 {
 		t.Errorf("no-editor Reserved = %v, want empty", gen.Reserved())
@@ -25,7 +25,7 @@ func TestGenerationSeedAndReserved(t *testing.T) {
 		Reserved: map[dialect.ID]bool{-5: true, 130000: true},
 	}
 	gen = toolchain.NewGenerationFull("t", nil, nil, nil, "", ed)
-	if got := gen.SeedEff(); got != 250000 {
+	if got := gen.SeedEff(); got != dialect.ID(250000) {
 		t.Errorf("editor SeedEff = %d, want UIDSeed 250000", got)
 	}
 	res := gen.Reserved()
@@ -40,7 +40,7 @@ func TestGenerationSeedAndReserved(t *testing.T) {
 	// A UIDSeed below the floor stays at the floor.
 	low := &toolchain.EditorSnapshot{UIDSeed: 42}
 	gen = toolchain.NewGenerationFull("t", nil, nil, nil, "", low)
-	if got := gen.SeedEff(); got != uint64(dialect.IDFloor) {
-		t.Errorf("below-floor SeedEff = %d, want floor %d", got, uint64(dialect.IDFloor))
+	if got := gen.SeedEff(); got != dialect.IDFloor {
+		t.Errorf("below-floor SeedEff = %d, want floor %d", got, dialect.IDFloor)
 	}
 }

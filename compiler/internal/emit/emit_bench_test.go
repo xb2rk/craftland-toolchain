@@ -51,7 +51,7 @@ func BenchmarkEmitPipeline(b *testing.B) {
 	for i := 0; i < b.N; i++ {
 		reg := sema.Build(files, builtin, nil, nil)
 		res := sema.CheckProgram(reg, files, sema.PlatformGate{})
-		al := alloc.New(uint64(dialect.IDFloor), nil)
+		al := alloc.New(dialect.IDFloor, nil)
 		reg.AllocateNamedSymbols(al)
 		reg.InternDerivedTypes(&res, al)
 		al.FreezeTypes()

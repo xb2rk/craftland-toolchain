@@ -26,7 +26,7 @@ func pinOf(t *testing.T, c dialect.BuiltinType) dialect.ID {
 func TestTypeIDsStorageProjections(t *testing.T) {
 	reg, from := derivedFixture(t)
 	byName := func(n string) sema.TypeHandle { return resolveOK(t, reg, from, namedType(n)) }
-	al := alloc.New(uint64(dialect.IDFloor), nil)
+	al := alloc.New(dialect.IDFloor, nil)
 	reg.AllocateNamedSymbols(al)
 	reg.AttachMirror(&toolchain.Mirror{
 		TypesByName: map[string]dialect.ID{
@@ -161,7 +161,7 @@ func TestTypeIDsEntityReturn(t *testing.T) {
 	}
 
 	regEd := sema.Build(nil, nil, nil, &toolchain.EditorSnapshot{})
-	al := alloc.New(uint64(dialect.IDFloor), nil)
+	al := alloc.New(dialect.IDFloor, nil)
 	regEd.InternDerivedTypes(&sema.CheckResult{}, al)
 	wantThis, ok := regEd.ReceiverReturnID(false, al)
 	if !ok || wantThis == 0 {
@@ -190,7 +190,7 @@ func TestTypeIDsEntityReturn(t *testing.T) {
 
 	// Without editor: no derived return projection.
 	regNo := sema.Build(nil, nil, nil, nil)
-	alNo := alloc.New(uint64(dialect.IDFloor), nil)
+	alNo := alloc.New(dialect.IDFloor, nil)
 	set = regNo.TypeIDs(sema.GenericType(dialect.FamilyEntity, []sema.TypeHandle{
 		comp(sema.OriginProject, "project/Player.fcg", "Player"),
 	}), alNo)

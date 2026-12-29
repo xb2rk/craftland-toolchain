@@ -10,12 +10,12 @@ import (
 // hit returns the interned shape, miss reports false, and an
 // InternType after a lookup invalidates the cached index.
 func TestDerivedByID(t *testing.T) {
-	a := New(uint64(dialect.IDFloor), nil)
-	id := a.InternType("list:int", DerivedList, []uint64{3})
+	a := New(dialect.IDFloor, nil)
+	id := a.InternType("list:int", DerivedList, []dialect.ID{3})
 	if id == 0 {
 		t.Fatal("InternType returned 0")
 	}
-	dt, ok := a.DerivedByID(id.Uint64())
+	dt, ok := a.DerivedByID(id)
 	if !ok {
 		t.Fatalf("DerivedByID(%d) miss after intern", id)
 	}
@@ -26,8 +26,8 @@ func TestDerivedByID(t *testing.T) {
 		t.Error("DerivedByID(999999999) hit, want miss")
 	}
 	// Invalidation: intern after the index was built.
-	id2 := a.InternType("map:int,string", DerivedMap, []uint64{3, 5})
-	dt2, ok := a.DerivedByID(id2.Uint64())
+	id2 := a.InternType("map:int,string", DerivedMap, []dialect.ID{3, 5})
+	dt2, ok := a.DerivedByID(id2)
 	if !ok || dt2.Kind != "Map" || len(dt2.Parts) != 2 {
 		t.Errorf("DerivedByID after second intern = %+v,%v, want Map parts [3 5]", dt2, ok)
 	}

@@ -65,7 +65,7 @@ func runPipeline(t *testing.T, mutate func(*sema.CheckResult)) *pipeline {
 	if mutate != nil {
 		mutate(&res)
 	}
-	al := alloc.New(uint64(dialect.IDFloor), nil)
+	al := alloc.New(dialect.IDFloor, nil)
 	reg.AllocateNamedSymbols(al)
 	reg.InternDerivedTypes(&res, al)
 	al.FreezeTypes()
@@ -481,7 +481,7 @@ func TestLowerSwitchShape(t *testing.T) {
 	project := parseAt(t, "invalid/Assets/Bad.fcg")
 	reg := sema.Build(project, nil, nil, nil)
 	res := sema.CheckProgram(reg, project, sema.PlatformGate{})
-	al := alloc.New(uint64(dialect.IDFloor), nil)
+	al := alloc.New(dialect.IDFloor, nil)
 	reg.AllocateNamedSymbols(al)
 	reg.InternDerivedTypes(&res, al)
 	al.FreezeTypes()

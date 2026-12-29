@@ -65,7 +65,7 @@ func loadCases(t *testing.T) allocCases {
 
 func TestStableIDMatchesDocumentedFormula(t *testing.T) {
 	c := loadCases(t)
-	a := New(c.SeedEff, nil)
+	a := New(dialect.ID(c.SeedEff), nil)
 	taken := map[uint64]bool{}
 	for _, g := range c.Golden {
 		want := expectedID(c.SeedEff, g.Namespace, g.Key, nil, taken)
@@ -98,19 +98,19 @@ func TestStableIDReservedSkipProbes(t *testing.T) {
 	if want == blocked {
 		t.Fatalf("test setup: probe did not move past reserved id %d", blocked)
 	}
-	a := New(c.SeedEff, map[uint64]bool{blocked: true})
+	a := New(dialect.ID(c.SeedEff), map[dialect.ID]bool{dialect.ID(blocked): true})
 	if got := a.StableID(ns, key); got != dialect.ID(want) {
 		t.Fatalf("StableID=%d want probed %d (reserved %d)", got, want, blocked)
 	}
-	if !a.IsReserved(blocked) {
+	if !a.IsReserved(dialect.ID(blocked)) {
 		t.Fatalf("IsReserved(%d)=false", blocked)
 	}
 }
 
 func TestAllocateOrderIndependent(t *testing.T) {
 	c := loadCases(t)
-	forward := New(c.SeedEff, nil)
-	reverse := New(c.SeedEff, nil)
+	forward := New(dialect.ID(c.SeedEff), nil)
+	reverse := New(dialect.ID(c.SeedEff), nil)
 	for _, k := range c.OrderKeys {
 		forward.Allocate(SpaceType, k)
 	}
@@ -127,7 +127,7 @@ func TestAllocateOrderIndependent(t *testing.T) {
 }
 
 func TestAllocateSpacesAreIdentityKeyedAndIdempotent(t *testing.T) {
-	a := New(uint64(dialect.IDFloor), nil)
+	a := New(dialect.IDFloor, nil)
 	id1 := a.Allocate(SpaceType, "modA.ScoreType")
 	id2 := a.Allocate(SpaceType, "modA.ScoreType")
 	id3 := a.Allocate(SpaceType, "modB.ScoreType")
@@ -148,19 +148,19 @@ func TestAllocateSpacesAreIdentityKeyedAndIdempotent(t *testing.T) {
 }
 
 func TestInternTypeAndFreeze(t *testing.T) {
-	a := New(uint64(dialect.IDFloor), nil)
-	id := a.InternType("List<int>", DerivedList, []uint64{7})
+	a := New(dialect.IDFloor, nil)
+	id := a.InternType("List<int>", DerivedList, []dialect.ID{7})
 	if id == 0 {
 		t.Fatalf("InternType returned 0")
 	}
-	if again := a.InternType("List<int>", DerivedList, []uint64{7}); again != id {
+	if again := a.InternType("List<int>", DerivedList, []dialect.ID{7}); again != id {
 		t.Fatalf("re-intern: %d want %d", again, id)
 	}
 	a.FreezeTypes()
-	if got := a.InternType("List<int>", DerivedList, []uint64{7}); got != id {
+	if got := a.InternType("List<int>", DerivedList, []dialect.ID{7}); got != id {
 		t.Fatalf("frozen hit: %d want %d", got, id)
 	}
-	if got := a.InternType("Map<string,int>", DerivedMap, []uint64{1, 2}); got != 0 {
+	if got := a.InternType("Map<string,int>", DerivedMap, []dialect.ID{1, 2}); got != 0 {
 		t.Fatalf("frozen miss must return 0, got %d", got)
 	}
 	missing := a.MissingTypes()
@@ -168,31 +168,31 @@ func TestInternTypeAndFreeze(t *testing.T) {
 		t.Fatalf("MissingTypes=%v, want Map<string,int> recorded", missing)
 	}
 	dts := a.DerivedTypes()
-	if len(dts) != 1 || dts[0].ID != id.Uint64() || dts[0].Key != "List<int>" || !slices.Equal(dts[0].Parts, []uint64{7}) {
+	if len(dts) != 1 || dts[0].ID != id || dts[0].Key != "List<int>" || !slices.Equal(dts[0].Parts, []dialect.ID{7}) {
 		t.Fatalf("DerivedTypes=%+v", dts)
 	}
 }
 
 func TestExceededFailsClosed(t *testing.T) {
-	a := New(dialect.MaxStableID.Uint64(), nil)
+	a := New(dialect.MaxStableID, nil)
 	if got := a.StableID("type", "MyType"); got != 0 {
 		t.Fatalf("seed at ceiling: StableID=%d want 0", got)
 	}
 	if !a.Exceeded() {
 		t.Fatalf("Exceeded()=false after range exhaustion")
 	}
-	b := New(dialect.MaxStableID.Uint64()+1, nil)
+	b := New(dialect.MaxStableID+1, nil)
 	if got := b.Allocate(SpaceType, "MyType"); got != 0 || !b.Exceeded() {
 		t.Fatalf("seed past ceiling: id=%d exceeded=%v", got, b.Exceeded())
 	}
 }
 
-// AllocateOrdered allocates in the caller's canonical order
-// (the sema symbol phase's topo order), across spaces in one
-// sequence (the taken table is global, so cross-space order is
-// part of the result), deduping repeated identities, and must
-// match sequential Allocate calls exactly.
-func TestAllocateOrdered(t *testing.T) {
+// AllocateSet allocates a batch as a pure function of the
+// identity set (D1): input order never changes per-identity IDs,
+// repeated identities dedupe, the returned slice aligns with
+// input order, and a second pass is idempotent. This supersedes
+// the old caller-order contract of AllocateOrdered.
+func TestAllocateSet(t *testing.T) {
 	items := []BulkItem{
 		{SpaceType, "modB.TypeB"},
 		{SpaceProp, "modB.TypeB.Field"},
@@ -200,22 +200,33 @@ func TestAllocateOrdered(t *testing.T) {
 		{SpaceType, "modB.TypeB"},
 		{SpaceEvent, "modC.Event"},
 	}
-	a := New(uint64(dialect.IDFloor), nil)
-	ids := a.AllocateOrdered(items)
-	b := New(uint64(dialect.IDFloor), nil)
-	for i, it := range items {
-		want := b.Allocate(it.Space, it.Identity)
-		if ids[i] != want || ids[i] == 0 {
-			t.Fatalf("ids[%d] (%v/%q) = %d, want %d", i, it.Space, it.Identity, ids[i], want)
+	a := New(dialect.IDFloor, nil)
+	ids := a.AllocateSet(items)
+	for i, id := range ids {
+		if id == 0 {
+			t.Fatalf("ids[%d] (%v/%q) = 0", i, items[i].Space, items[i].Identity)
 		}
 	}
 	if ids[0] != ids[3] {
 		t.Fatalf("repeated identity must dedupe: %d vs %d", ids[0], ids[3])
 	}
-	again := a.AllocateOrdered(items)
+	byItem := make(map[BulkItem]dialect.ID, len(items))
+	for i, it := range items {
+		byItem[it] = ids[i]
+	}
+	// Shuffled input order yields identical per-identity IDs.
+	shuffled := []BulkItem{items[4], items[2], items[3], items[1], items[0]}
+	b := New(dialect.IDFloor, nil)
+	sids := b.AllocateSet(shuffled)
+	for i, it := range shuffled {
+		if sids[i] != byItem[it] {
+			t.Fatalf("shuffled allocation for %v/%q = %d, want %d", it.Space, it.Identity, sids[i], byItem[it])
+		}
+	}
+	again := a.AllocateSet(items)
 	for i := range items {
 		if again[i] != ids[i] {
-			t.Fatalf("second ordered pass ids[%d] = %d, want %d (idempotent)", i, again[i], ids[i])
+			t.Fatalf("second set pass ids[%d] = %d, want %d (idempotent)", i, again[i], ids[i])
 		}
 	}
 }
@@ -224,7 +235,7 @@ func TestAllocateOrdered(t *testing.T) {
 // AndAdditions (stable_ids_test.go): appending unrelated symbols
 // at the end of the canonical order must not change existing
 // IDs, and derived interning is independent of named allocation.
-func TestAllocateOrderedIndependentOfAdditions(t *testing.T) {
+func TestAllocateSetIndependentOfAdditions(t *testing.T) {
 	base := []BulkItem{
 		{SpaceType, "project/A.fcc/component/Widget"},
 		{SpaceType, "project/A.fcc/enum/Mode"},
@@ -235,10 +246,10 @@ func TestAllocateOrderedIndependentOfAdditions(t *testing.T) {
 		BulkItem{SpaceType, "project/Z.fcc/type/Added"},
 		BulkItem{SpaceProp, "project/Z.fcc/component/Other.X"},
 	)
-	a := New(100017, nil)
-	idsA := a.AllocateOrdered(base)
-	c := New(100017, nil)
-	idsC := c.AllocateOrdered(extra)
+	a := New(dialect.ID(100017), nil)
+	idsA := a.AllocateSet(base)
+	c := New(dialect.ID(100017), nil)
+	idsC := c.AllocateSet(extra)
 	for i := range base {
 		if idsA[i] == 0 || idsC[i] != idsA[i] {
 			t.Fatalf("item %d changed after additions: %d vs %d", i, idsA[i], idsC[i])
@@ -250,17 +261,17 @@ func TestAllocateOrderedIndependentOfAdditions(t *testing.T) {
 	// Derived interning does not depend on unrelated named ids.
 	intRow, _ := dialect.CarrierByName("int")
 	intPin := intRow.Pin
-	da := New(100017, nil)
-	da.AllocateOrdered(base)
-	dc := New(100017, nil)
-	dc.AllocateOrdered(extra)
-	if got, want := dc.InternType("List<int>", DerivedList, []uint64{intPin}), da.InternType("List<int>", DerivedList, []uint64{intPin}); got != want || got == 0 {
+	da := New(dialect.ID(100017), nil)
+	da.AllocateSet(base)
+	dc := New(dialect.ID(100017), nil)
+	dc.AllocateSet(extra)
+	if got, want := dc.InternType("List<int>", DerivedList, []dialect.ID{dialect.ID(intPin)}), da.InternType("List<int>", DerivedList, []dialect.ID{dialect.ID(intPin)}); got != want || got == 0 {
 		t.Fatalf("derived id changed after additions: %d vs %d", got, want)
 	}
 }
 
 func TestReserveAfterConstruction(t *testing.T) {
-	a := New(uint64(dialect.IDFloor), nil)
+	a := New(dialect.IDFloor, nil)
 	a.Reserve(1234567)
 	if !a.IsReserved(1234567) || a.IsReserved(7654321) {
 		t.Fatalf("Reserve/IsReserved mismatch")

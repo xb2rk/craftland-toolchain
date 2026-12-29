@@ -62,7 +62,7 @@ func runAsmPipeline(t *testing.T, mirror *toolchain.Mirror) asmPipeline {
 	if res.Diags.HasErrors() {
 		t.Fatalf("checker diags: %v", res.Diags.Items())
 	}
-	al := alloc.New(uint64(dialect.IDFloor), nil)
+	al := alloc.New(dialect.IDFloor, nil)
 	reg.AllocateNamedSymbols(al)
 	reg.InternDerivedTypes(&res, al)
 	al.FreezeTypes()

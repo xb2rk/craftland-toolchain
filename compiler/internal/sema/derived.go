@@ -196,7 +196,7 @@ func (r *Registry) DerivedTypeID(h TypeHandle, al *alloc.Allocator) (dialect.ID,
 			return 0, false
 		}
 		key, _ := r.DerivedKey(h)
-		id := al.InternType(key, alloc.DerivedList, []uint64{elemID.Uint64()})
+		id := al.InternType(key, alloc.DerivedList, []dialect.ID{elemID})
 		return id, id != 0
 	case *MapTypePayload:
 		if isObjectScalar(p.Key) && isObjectScalar(p.Elem) {
@@ -211,7 +211,7 @@ func (r *Registry) DerivedTypeID(h TypeHandle, al *alloc.Allocator) (dialect.ID,
 			return 0, false
 		}
 		key, _ := r.DerivedKey(h)
-		id := al.InternType(key, alloc.DerivedMap, []uint64{keyID.Uint64(), elemID.Uint64()})
+		id := al.InternType(key, alloc.DerivedMap, []dialect.ID{keyID, elemID})
 		return id, id != 0
 	case *FuncTypePayload:
 		key, _ := r.FuncClassKey(h)
