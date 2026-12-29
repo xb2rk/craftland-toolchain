@@ -80,7 +80,7 @@ func LowerProject(files []*ast.File, res *sema.CheckResult, reg *sema.Registry, 
 	}
 	slots := make([]*ir.File, len(files))
 	bags := make([]*contract.Bag, len(files))
-	parallel.ForContext(context.Background(), parallel.Resolve(workers), len(files), func(_, i int) {
+	parallel.ForContext(context.Background(), parallel.Effective(workers), len(files), func(_, i int) {
 		f := files[i]
 		if f == nil {
 			return

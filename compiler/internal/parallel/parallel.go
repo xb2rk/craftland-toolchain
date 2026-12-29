@@ -25,12 +25,14 @@ func DefaultWorkers() int {
 	return n
 }
 
-// Resolve maps a caller-configured worker count to the count
-// the pool should run: <=0 means the default cap. Pipeline
-// stages take explicit counts (configurable via backend/
-// studiowrap config, Phase 9.6) instead of reading the default
-// themselves, so tuning stays a caller decision.
-func Resolve(workers int) int {
+// Effective maps a caller-configured worker count to the
+// count the pool should run: <=0 means the default cap.
+// Pipeline stages take explicit counts (configurable via
+// backend/studiowrap config, Phase 9.6) instead of reading the
+// default themselves, so tuning stays a caller decision.
+// (Named Effective, not Resolve: lower/emit ban the Resolve
+// selector as a sema resolution entry point.)
+func Effective(workers int) int {
 	if workers <= 0 {
 		return DefaultWorkers()
 	}

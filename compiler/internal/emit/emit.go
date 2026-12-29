@@ -184,7 +184,7 @@ func EmitGraphs(files []*ir.File, deps Deps, workers int) Result {
 	base := newBuilder(files, &deps)
 	bags := make([]*contract.Bag, len(files))
 	msgs := make([]*wire.Msg, len(files))
-	parallel.ForContext(context.Background(), parallel.Resolve(workers), len(files), func(_, i int) {
+	parallel.ForContext(context.Background(), parallel.Effective(workers), len(files), func(_, i int) {
 		f := files[i]
 		if f == nil || f.Graph == nil {
 			return

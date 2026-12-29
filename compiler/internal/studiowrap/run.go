@@ -1,0 +1,406 @@
+package studiowrap
+
+import (
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"craftland/compiler/internal/backend"
+	"craftland/compiler/internal/blobstore"
+	"craftland/compiler/internal/parity"
+	"craftland/compiler/internal/session"
+)
+
+// StockRunner executes the real stock compiler. The process
+// machinery lives in the binary (cmd/fcwrap), not here: this
+// package stays free of os/exec (archguard core purity), and
+// tests inject fakes through the same seam.
+type StockRunner interface {
+	Run(exe string, args []string, dir string, stdout, stderr io.Writer) int
+}
+
+// Hooks are the injectable dependencies of Run (stock execution
+// and the backend compile seam) so routing is hermetically
+// testable without a real stock binary.
+type Hooks struct {
+	Stock      StockRunner
+	LoadInputs func(backend.LoadOptions) (backend.PreparedInputs, error)
+	Compile    func(backend.PreparedInputs, backend.CompileOptions) (backend.VerifiedBundle, error)
+}
+
+func defaultHooks(stock StockRunner) Hooks {
+	b := backend.New()
+	return Hooks{
+		Stock:      stock,
+		LoadInputs: backend.LoadInputs,
+		Compile:    b.Compile,
+	}
+}
+
+// Run is the slot entry point: ownExe is this wrapper binary's
+// path (used for stock discovery and self-delegation guard),
+// cwd is the invocation working directory (Studio = project
+// root), stock is the production process runner supplied by
+// the binary. Returns the process exit code; output always
+// comes from exactly one producer (stock or ours), never both.
+func Run(args []string, ownExe, cwd string, stdout, stderr io.Writer, stock StockRunner) int {
+	return run(args, ownExe, cwd, stdout, stderr, defaultHooks(stock))
+}
+
+func run(args []string, ownExe, cwd string, stdout, stderr io.Writer, hooks Hooks) int {
+	exeDir := filepath.Dir(ownExe)
+	cleaned, dev := extractDevFlags(args)
+	parsed := parseInvocation(cleaned)
+	kind := strings.TrimSpace(os.Getenv("FCC_BUILD_KIND"))
+
+	// Project root estimate for config discovery (from -i).
+	projectRoot := ""
+	if v := parsed.values["-i"]; v != "" {
+		projectRoot = filepath.Dir(resolvePath(cwd, v))
+	}
+	cfgPath := FindConfigFile(dev.configPath, projectRoot, exeDir)
+	cfg, cfgWarning := resolveConfig(cfgPath, dev)
+
+	event := newEvent(kind, cfg.Mode, filepath.Base(projectRoot))
+	if cfgWarning != "" {
+		event.Warning = cfgWarning
+	}
+	finish := func(status, reason string, code int) int {
+		event.Status = status
+		event.Reason = reason
+		event.Exit = code
+		if err := appendTelemetry(cfg.TelemetryPathOrDefault(), event); err != nil {
+			fmt.Fprintf(stderr, "fcwrap: telemetry: %v\n", err)
+		}
+		return code
+	}
+	warn := func(format string, args ...any) {
+		msg := fmt.Sprintf(format, args...)
+		if event.Warning != "" {
+			event.Warning += "; "
+		}
+		event.Warning += msg
+		fmt.Fprintf(stderr, "fcwrap: %s\n", msg)
+	}
+
+	stockExe := resolveStockExe(cfg, ownExe)
+	runStock := func(reason string) int {
+		if stockExe == "" {
+			fmt.Fprintf(stderr, "fcwrap: stock compiler not found (set stockExe in config or FC_WRAP_STOCK_EXE)\n")
+			return finish("error", "stock-not-found:"+reason, 1)
+		}
+		code := hooks.Stock.Run(stockExe, cleaned, cwd, stdout, stderr)
+		return finish("stock-direct", reason, code)
+	}
+
+	if parsed.delegateReason != "" {
+		return runStock(parsed.delegateReason)
+	}
+
+	// Invocation kind routing: publish/build are stock-owned
+	// (the app.asar publish flow), preview/editor is where our
+	// compiler serves. The dangerous mode is the single,
+	// doubly-gated exception.
+	dangerousUnlocked := cfg.Mode == ModeDangerous && cfg.DangerousEnv
+	switch k := strings.ToLower(kind); k {
+	case "publish", "build":
+		if !dangerousUnlocked {
+			return runStock(k + "-direct")
+		}
+		event.Dangerous = true
+		warn("DANGEROUS: %s invocation answered by this compiler (publish replacement)", k)
+	case "", "preview", "editor":
+		if cfg.Mode == ModeDangerous && !dangerousUnlocked {
+			return runStock("dangerous-not-unlocked")
+		}
+	default:
+		return runStock("unsupported-build-kind:" + kind)
+	}
+
+	switch cfg.Mode {
+	case ModeOff:
+		return runStock("mode-off")
+	case ModeShadow, ModeEditor, ModeDangerous:
+		// continue below
+	default:
+		return runStock("unsupported-mode:" + cfg.Mode)
+	}
+
+	assetsAbs := resolvePath(cwd, parsed.values["-i"])
+	outAbs := resolvePath(cwd, parsed.values["-o"])
+	egenAbs := resolvePath(cwd, parsed.values["-e"])
+	symbolAbs := resolvePath(cwd, parsed.values["-s"])
+	if info, err := os.Stat(symbolAbs); err == nil && info.IsDir() {
+		symbolAbs = filepath.Join(symbolAbs, "EditorGenSymbol.json")
+	}
+	if !samePath(symbolAbs, filepath.Join(egenAbs, "EditorGenSymbol.json")) {
+		return runStock("unsupported-symbol-path")
+	}
+	rootAbs := projectRoot
+	if !projectAllowed(cfg.Allowlist, rootAbs, cwd) {
+		return runStock("not-allowlisted")
+	}
+	if cfg.Mode == ModeDangerous && len(cfg.Allowlist) == 0 {
+		return runStock("dangerous-needs-allowlist")
+	}
+
+	cacheRoot := cfg.CacheRootOrDefault()
+	lock, err := acquireProjectLock(filepath.Join(cacheRoot, "locks", lockNameForPath(rootAbs)), cfg.LockTimeout(), 100*time.Millisecond)
+	if err != nil {
+		fmt.Fprintf(stderr, "fcwrap: project lock: %v\n", err)
+		return finish("error", "lock:"+err.Error(), 1)
+	}
+	defer lock.Release()
+
+	var store *blobstore.Store
+	if cfg.CacheEnabled {
+		policy := blobstore.DefaultPolicy(cacheRoot)
+		if cfg.CacheMaxBytes > 0 {
+			policy.MaxBytes = cfg.CacheMaxBytes
+		}
+		if cfg.CacheMaxAgeDays > 0 {
+			policy.MaxAge = time.Duration(cfg.CacheMaxAgeDays) * 24 * time.Hour
+		}
+		if st, oerr := blobstore.Open(policy); oerr == nil {
+			store = st
+		} else {
+			warn("cache-open: %v", oerr)
+		}
+	}
+
+	invKind := backend.InvocationPreview
+	if strings.EqualFold(kind, "publish") {
+		invKind = backend.InvocationPublish
+	}
+	loadOpts := backend.LoadOptions{
+		ProjectID:  filepath.Base(rootAbs),
+		Kind:       invKind,
+		AssetsDir:  assetsAbs,
+		ReleaseDir: cfg.ReleaseDir,
+		EditorDir:  egenAbs,
+	}
+	compileOpts := backend.CompileOptions{
+		Mode:     session.ModeFull,
+		Manifest: parsed.has["-g"],
+		Cache:    store,
+		Workers:  cfg.Workers,
+	}
+
+	if cfg.Mode == ModeShadow {
+		return runShadow(cfg, &event, finish, warn, hooks, stockExe, cleaned, cwd, stdout, stderr, outAbs, loadOpts, compileOpts)
+	}
+	return runEditor(cfg, &event, finish, warn, hooks, stockExe, cleaned, cwd, stdout, stderr, outAbs, loadOpts, compileOpts)
+}
+
+// runEditor compiles with our backend and publishes into the
+// slot output. Any failure falls back to stock (with telemetry):
+// an editor build must never be worse than stock.
+func runEditor(cfg Config, event *telemetryEvent, finish func(string, string, int) int, warn func(string, ...any),
+	hooks Hooks, stockExe string, cleaned []string, cwd string, stdout, stderr io.Writer, outAbs string,
+	loadOpts backend.LoadOptions, compileOpts backend.CompileOptions) int {
+	fallback := func(reason string) int {
+		warn("%s: falling back to stock", reason)
+		if stockExe == "" {
+			return finish("error", reason+":stock-not-found", 1)
+		}
+		code := hooks.Stock.Run(stockExe, cleaned, cwd, stdout, stderr)
+		return finish("stock-fallback", reason, code)
+	}
+	in, err := hooks.LoadInputs(loadOpts)
+	if err != nil {
+		return fallback("editor-load-failed:" + err.Error())
+	}
+	start := time.Now()
+	vb, cerr := hooks.Compile(in, compileOpts)
+	event.EmitMS = time.Since(start).Milliseconds()
+	if cerr != nil {
+		return fallback("editor-compile-failed:" + cerr.Error())
+	}
+	if err := backend.Publish(outAbs, vb); err != nil {
+		return fallback("editor-publish-failed:" + err.Error())
+	}
+	return finish("ok", cfg.Mode, 0)
+}
+
+// runShadow runs stock first (its output is the published one),
+// then compiles the same inputs aside and compares canonically.
+// Exit code is always stock's: shadow never changes an outcome.
+func runShadow(cfg Config, event *telemetryEvent, finish func(string, string, int) int, warn func(string, ...any),
+	hooks Hooks, stockExe string, cleaned []string, cwd string, stdout, stderr io.Writer, outAbs string,
+	loadOpts backend.LoadOptions, compileOpts backend.CompileOptions) int {
+	if stockExe == "" {
+		fmt.Fprintf(stderr, "fcwrap: stock compiler not found (shadow needs stock)\n")
+		return finish("error", "stock-not-found", 1)
+	}
+	start := time.Now()
+	stockCode := hooks.Stock.Run(stockExe, cleaned, cwd, stdout, stderr)
+	event.StockMS = time.Since(start).Milliseconds()
+	if stockCode != 0 {
+		event.Shadow = "stock-failed"
+		return finish("stock-failed", "shadow-stock-failed", stockCode)
+	}
+	in, err := hooks.LoadInputs(loadOpts)
+	if err != nil {
+		warn("shadow load: %v", err)
+		event.Shadow = "emitter-failed"
+		return finish("emitter-failed", "shadow-load", 0)
+	}
+	start = time.Now()
+	vb, cerr := hooks.Compile(in, compileOpts)
+	event.EmitMS = time.Since(start).Milliseconds()
+	if cerr != nil {
+		warn("shadow compile: %v", cerr)
+		event.Shadow = "emitter-failed"
+		return finish("emitter-failed", "shadow-compile", 0)
+	}
+	stockFiles, rerr := readTree(outAbs)
+	if rerr != nil {
+		warn("shadow read stock tree: %v", rerr)
+		event.Shadow = "emitter-failed"
+		return finish("emitter-failed", "shadow-read-stock", 0)
+	}
+	rep := compareShadow(stockFiles, vb, in)
+	event.Diffs = rep.TotalDiff()
+	event.Sample = sampleDiffs(rep, 16)
+	if rep.Equal() {
+		event.Shadow = "equal"
+		return finish("equal", "shadow", 0)
+	}
+	event.Shadow = "diff"
+	return finish("diff", "shadow", 0)
+}
+
+// compareShadow runs the canonical comparator stock-vs-candidate.
+func compareShadow(stockFiles map[string][]byte, vb backend.VerifiedBundle, in backend.PreparedInputs) parity.Report {
+	if oracle := vb.ReturnOracle(); oracle != nil {
+		return parity.Compare(stockFiles, vb.Files, in.Generation.Editor, oracle)
+	}
+	return parity.Compare(stockFiles, vb.Files, in.Generation.Editor)
+}
+
+func sampleDiffs(rep parity.Report, limit int) []string {
+	var out []string
+	add := func(prefix string, items []string) {
+		for _, s := range items {
+			if len(out) >= limit {
+				return
+			}
+			out = append(out, prefix+s)
+		}
+	}
+	add("missing-stock:", rep.MissingStock)
+	add("missing-candidate:", rep.MissingCandidate)
+	add("assembly:", rep.AssemblyDiffs)
+	add("graph:", rep.GraphDiffs)
+	add("manifest:", rep.ManifestDiffs)
+	return out
+}
+
+// readTree loads a directory tree into slash-relative file map.
+func readTree(root string) (map[string][]byte, error) {
+	files := map[string][]byte{}
+	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			return nil
+		}
+		data, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(root, p)
+		if err != nil {
+			return err
+		}
+		files[filepath.ToSlash(rel)] = data
+		return nil
+	})
+	return files, err
+}
+
+// resolveStockExe finds the real stock compiler: config, env,
+// sibling aliases, then the stock release dir. It never returns
+// the wrapper's own path (self-delegation would loop forever).
+func resolveStockExe(cfg Config, ownExe string) string {
+	ownAbs, _ := filepath.Abs(ownExe)
+	candidates := []string{}
+	if cfg.StockExe != "" {
+		candidates = append(candidates, cfg.StockExe)
+	}
+	if env := os.Getenv("FC_WRAP_STOCK_EXE"); env != "" {
+		candidates = append(candidates, env)
+	}
+	exeDir := filepath.Dir(ownAbs)
+	candidates = append(candidates,
+		filepath.Join(exeDir, "fccompile.stock.exe"),
+		filepath.Join(exeDir, "stock-fccompile.exe"),
+		filepath.Join(releaseDirDefault(cfg), "fccompile.exe"),
+	)
+	for _, c := range candidates {
+		abs, err := filepath.Abs(c)
+		if err != nil || samePath(abs, ownAbs) {
+			continue
+		}
+		if st, err := os.Stat(abs); err == nil && !st.IsDir() {
+			return abs
+		}
+	}
+	return ""
+}
+
+// releaseDirDefault mirrors backend's release resolution
+// (explicit config > env > standard Studio install).
+func releaseDirDefault(cfg Config) string {
+	if cfg.ReleaseDir != "" {
+		return cfg.ReleaseDir
+	}
+	if env := os.Getenv("CRAFTLAND_STOCK_RELEASE"); env != "" {
+		return env
+	}
+	cache, err := os.UserCacheDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(cache, "Programs", "Craftland Studio", "resources", "LocalData", "Utilities", "UGCLanguage", "release")
+}
+
+// projectAllowed: empty allowlist allows everything; entries
+// match by basename (case-insensitive) or absolute path.
+func projectAllowed(allowlist []string, rootAbs, cwd string) bool {
+	if len(allowlist) == 0 {
+		return true
+	}
+	for _, entry := range allowlist {
+		e := strings.TrimSpace(entry)
+		if e == "" {
+			continue
+		}
+		if e == "*" {
+			return true
+		}
+		if strings.EqualFold(filepath.Base(rootAbs), e) {
+			return true
+		}
+		if samePath(resolvePath(cwd, e), rootAbs) {
+			return true
+		}
+	}
+	return false
+}
+
+func resolvePath(cwd, p string) string {
+	if filepath.IsAbs(p) {
+		return filepath.Clean(p)
+	}
+	return filepath.Clean(filepath.Join(cwd, p))
+}
+
+func samePath(a, b string) bool {
+	return strings.EqualFold(filepath.Clean(a), filepath.Clean(b))
+}

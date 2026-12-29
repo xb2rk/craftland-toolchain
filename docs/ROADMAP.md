@@ -691,11 +691,24 @@ Thứ tự increment:
    không port máy móc parity của backend V1 (`ReturnOracle` thay thế). Binary A/B byte-identical
    6 project, nhanh hơn nhờ publish nguyên tử song song. Hoãn: migrate census harness sang
    `LoadInputs` (harness hiện bỏ editorStable — để Phase 10 audit).
-5. **Daemon / hot-reload**: vòng lặp mỏng quanh session — giữ `Generation` + `Index` + program;
-   snapshot mới → rebuild Index (phần rẻ, đo được) → chỉ emit lại graph đổi qua Store.
-   Đây là row `seam-daemon-hotreload` trong FEATURE-MATRIX.
-6. **Studiowrap slot mode**: cuối cùng vì phụ thuộc bề mặt Studio/asar (argv slot, project lock,
-   serve/shadow/off, rollback về stock khi lỗi, telemetry JSONL; publish luôn stock-direct).
+5. **Daemon / hot-reload — DEFER sau Phase 10 (chốt 2026-12-29)**: không có client sống lâu
+   (Studio/studiowrap đều invoke từng lần build), `IncrementalState` sẽ bị thiết kế lại bởi
+   đại tu API của Phase 10, và CLI+L3 đã nhanh khi không đổi. Chuyển xuống phase QoL sau
+   Phase 10 nếu lúc đó còn nhu cầu đo được. Row matrix `seam-daemon-hotreload` giữ deferred.
+6. **Studiowrap slot mode — DONE 2026-12-29** (9.6a workers plumbing `57faf1a` + studiowrap):
+   `internal/studiowrap` + `cmd/fcwrap`. Routing theo kind (env `FCC_BUILD_KIND`): publish/build
+   luôn stock-direct, preview/editor vào mode `off|shadow|editor`; mode `dangerous` mới cho phép
+   thay slot publish nhưng đòi **hai công tắc** (mode + `FC_WRAP_DANGEROUS=1`) và allowlist tường
+   minh, telemetry gắn cờ. Flag lạ + delegate flags (`-k/-m/-c/-agent/-session/-beta`...) đi
+   stock nguyên xi. Config Go-native: mặc định code ← file JSON (`.fcwrap.json` ở project root
+   hoặc cạnh binary) ← dev flags `-fcwrap-*` (lớp CLI khi chạy tay); env chỉ còn bootstrap
+   (`FC_WRAP_CONFIG`) + kill-switch rollback. Workers/cache/lock timeout/allowlist đều cấu hình
+   được; `session.Request.Workers` luồn xuống parse/lower/emit/validate (output bất biến).
+   Shadow: stock publish, mình compile phụ + `parity.Compare` (kèm `ReturnOracle` từ
+   `VerifiedBundle`) + telemetry JSONL; editor: mình publish, lỗi thì fallback stock.
+   Kiểm chứng binary với stock thật trên bản sao LethalRun: editor = output fccompile
+   byte-identical; dangerous chỉ mở khi đủ hai khoá; shadow publish đúng cây stock vừa chạy
+   (stock tự nó không tất định giữa hai lần chạy) và ghi diffs đúng lớp ledger đã biết.
 
 **Cổng của mỗi mục:** output phải *không đổi* so với đường không cache/không parallel/đầy đủ
 (invariant parity trên fixture của Phase 5–6) — cache/parallel chỉ được nhanh hơn, không được khác;

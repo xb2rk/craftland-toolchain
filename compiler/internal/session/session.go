@@ -88,7 +88,7 @@ func parseAll(files []source.File, bag *contract.Bag, workers int) []*ast.File {
 	}
 	slots := make([]*ast.File, len(files))
 	bags := make([]*contract.Bag, len(files))
-	parallel.ForContext(context.Background(), parallel.Resolve(workers), len(files), func(_, i int) {
+	parallel.ForContext(context.Background(), parallel.Effective(workers), len(files), func(_, i int) {
 		b := &contract.Bag{}
 		slots[i] = parser.ParseFile(files[i], b)
 		bags[i] = b

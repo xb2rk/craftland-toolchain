@@ -510,14 +510,14 @@ var fieldRatchet = map[string]int{
 	// validate (Phase 6): the independent bundle validator's
 	// input envelope; growing it means a new evidence source,
 	// which must be argued, not slipped in.
-	"validate.Options": 6, // +Mirror (stock declaration tables, V1 Context) +AllocatedEnums (session-allocated editor enum names) +DerivedIDs (allocator derived shapes, V1 Context derived tables)
+	"validate.Options": 7, // +Mirror (stock declaration tables, V1 Context) +AllocatedEnums (session-allocated editor enum names) +DerivedIDs (allocator derived shapes, V1 Context derived tables) +Workers (configurable fan-out cap, Phase 9.6a; output-invariant tuning knob, not evidence)
 	// parity (Phase 6): the comparator verdict shape; a new
 	// diff category needs a reason here, not a stray field.
 	"parity.Report": 8, // +Conflicts (D7 isomorphism verdict)
 	// session (Phase 6): the composition root's envelopes.
 	// Growing Request means a new compile input source that
 	// must argue its single-read provenance here.
-	"session.Request": 7, // +Cache L3 store seam (Phase 9.1b)
+	"session.Request": 8, // +Cache L3 store seam (Phase 9.1b) +Workers (configurable stage-pool cap, Phase 9.6a; output-invariant tuning knob, not an input source)
 	"session.Result":  3, // +ReturnOracle same-compile parity oracle (D7)
 }
 
@@ -712,6 +712,11 @@ var internalImportAllowlist = map[string][]string{
 	// value type; nothing may import backend except cmd/tests
 	// (it is the outermost internal package).
 	"backend": {"assembly", "blobstore", "contract", "sema", "session", "source", "toolchain"},
+	// studiowrap (Phase 9.6): the Studio slot adapter, outermost
+	// like backend — composes backend (compile/publish), parity
+	// (shadow compare) and blobstore (cache). Nothing internal
+	// imports it; only cmd/fcwrap does.
+	"studiowrap": {"backend", "blobstore", "parity", "session"},
 }
 
 // TestImportDAGAllowlist enforces internalImportAllowlist by

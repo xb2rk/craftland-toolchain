@@ -1,0 +1,379 @@
+package studiowrap
+
+import (
+	"bytes"
+	"encoding/json"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"craftland/compiler/internal/backend"
+	"craftland/compiler/internal/dialect"
+	"craftland/compiler/internal/source"
+	"craftland/compiler/internal/toolchain"
+)
+
+// --- fakes ---------------------------------------------------------
+
+type fakeStock struct {
+	calls int
+	code  int
+	write func(outDir string)
+}
+
+func (f *fakeStock) Run(exe string, args []string, dir string, stdout, stderr io.Writer) int {
+	f.calls++
+	if f.write != nil {
+		out := ""
+		for i, a := range args {
+			if a == "-o" && i+1 < len(args) {
+				out = args[i+1]
+			}
+		}
+		if out != "" {
+			f.write(out)
+		}
+	}
+	return f.code
+}
+
+const libSrc = `func ListenIt(ev EventID)
+func SetIt(p PropID) int
+`
+
+const mainSrc = `import "Lib.fcc" as Lib
+
+static graph Main {
+  Count int = 0
+
+  func Bump() int {
+    Count += 1
+    return Count
+  }
+}
+`
+
+func fakeMirror() *toolchain.Mirror {
+	types := map[string]dialect.ID{}
+	for _, pin := range dialect.Pins() {
+		types[pin.Name] = dialect.IDFromUint64(pin.ID)
+	}
+	return &toolchain.Mirror{
+		TypesByName: types,
+		APIsByFile: map[string]map[string]dialect.ID{
+			"Lib.fcc": {"ListenIt": 777001, "SetIt": 777002},
+		},
+		ComponentsByFile: map[string]map[string]toolchain.MirrorComponent{},
+	}
+}
+
+func fakeInputs(files []source.File) backend.PreparedInputs {
+	ed := &toolchain.EditorSnapshot{Prefix: []byte("FC"), Contract: toolchain.DefaultEditorContract()}
+	gen := toolchain.NewGenerationFull("test", fakeMirror(),
+		[]source.File{{Path: "Lib.fcc", Bytes: []byte(libSrc)}}, nil, "", ed)
+	return backend.PreparedInputs{
+		ProjectID:     "test",
+		Generation:    gen,
+		Files:         files,
+		SourcesDigest: source.DigestFiles(files),
+		SourceCount:   len(files),
+	}
+}
+
+// testEnv lays out a temp project + fake stock exe + config file,
+// returning the pieces a Run call needs.
+type testEnv struct {
+	root     string // project root (cwd)
+	ownExe   string
+	stockExe string
+	outDir   string
+	egenDir  string
+	files    []source.File
+}
+
+func newTestEnv(t *testing.T, configJSON string, files []source.File) testEnv {
+	t.Helper()
+	root := t.TempDir()
+	proj := filepath.Join(root, "Proj")
+	egen := filepath.Join(root, "editorGen")
+	out := filepath.Join(root, "out")
+	for _, d := range []string{filepath.Join(proj, "Assets"), egen, out} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(egen, "EditorGenSymbol.json"), []byte("{}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	stockExe := filepath.Join(root, "fake-stock.exe")
+	if err := os.WriteFile(stockExe, []byte("fake"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	ownExe := filepath.Join(root, "fcwrap.exe")
+	if err := os.WriteFile(ownExe, []byte("wrap"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if configJSON != "" {
+		// JSON strings need forward slashes on Windows.
+		slash := func(p string) string { return strings.ReplaceAll(p, "\\", "/") }
+		cfg := strings.ReplaceAll(configJSON, "__STOCK__", slash(stockExe))
+		cfg = strings.ReplaceAll(cfg, "__CACHE__", slash(filepath.Join(root, "cache")))
+		cfg = strings.ReplaceAll(cfg, "__TELEMETRY__", slash(filepath.Join(root, "telemetry.jsonl")))
+		if err := os.WriteFile(filepath.Join(proj, ".fcwrap.json"), []byte(cfg), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if files == nil {
+		files = []source.File{{Path: "Assets/Main.fcg", Bytes: []byte(mainSrc)}}
+	}
+	return testEnv{root: proj, ownExe: ownExe, stockExe: stockExe, outDir: out, egenDir: egen, files: files}
+}
+
+func (e testEnv) stockArgs() []string {
+	return []string{
+		"-i", filepath.Join(e.root, "Assets"),
+		"-o", e.outDir,
+		"-e", e.egenDir,
+		"-s", filepath.Join(e.egenDir, "EditorGenSymbol.json"),
+		"-g",
+	}
+}
+
+func testHooks(stock *fakeStock, files []source.File) Hooks {
+	b := backend.New()
+	return Hooks{
+		Stock: stock,
+		LoadInputs: func(backend.LoadOptions) (backend.PreparedInputs, error) {
+			return fakeInputs(files), nil
+		},
+		Compile: b.Compile,
+	}
+}
+
+func telemetryEvents(t *testing.T, path string) []telemetryEvent {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read telemetry: %v", err)
+	}
+	var out []telemetryEvent
+	for _, line := range strings.Split(strings.TrimSpace(string(data)), "\n") {
+		if line == "" {
+			continue
+		}
+		var ev telemetryEvent
+		if err := json.Unmarshal([]byte(line), &ev); err != nil {
+			t.Fatalf("telemetry line: %v (%s)", err, line)
+		}
+		out = append(out, ev)
+	}
+	return out
+}
+
+func runWrap(e testEnv, stock *fakeStock, args []string) (int, *bytes.Buffer) {
+	var stderr bytes.Buffer
+	code := run(args, e.ownExe, e.root, io.Discard, &stderr, testHooks(stock, e.files))
+	return code, &stderr
+}
+
+// --- routing tests -------------------------------------------------
+
+func TestDelegateFlagsGoToStock(t *testing.T) {
+	for _, flag := range []string{"-k", "-m", "-agent"} {
+		e := newTestEnv(t, `{"mode":"editor","stockExe":"__STOCK__","cacheRoot":"__CACHE__","telemetryPath":"__TELEMETRY__"}`, nil)
+		stock := &fakeStock{code: 7}
+		args := append(e.stockArgs(), flag)
+		if flag == "-agent" {
+			args = append(args, "x")
+		}
+		code, _ := runWrap(e, stock, args)
+		if code != 7 || stock.calls != 1 {
+			t.Fatalf("%s: code=%d stockCalls=%d, want stock passthrough exit 7", flag, code, stock.calls)
+		}
+	}
+}
+
+func TestPublishKindAlwaysStockUnlessDangerous(t *testing.T) {
+	t.Setenv("FCC_BUILD_KIND", "publish")
+	e := newTestEnv(t, `{"mode":"editor","stockExe":"__STOCK__","cacheRoot":"__CACHE__","telemetryPath":"__TELEMETRY__"}`, nil)
+	stock := &fakeStock{}
+	code, _ := runWrap(e, stock, e.stockArgs())
+	if code != 0 || stock.calls != 1 {
+		t.Fatalf("publish+editor: code=%d stock=%d, want stock-direct", code, stock.calls)
+	}
+	entries, _ := os.ReadDir(e.outDir)
+	if len(entries) != 0 {
+		t.Fatalf("publish wrote %d files via our compiler, want none", len(entries))
+	}
+}
+
+func TestEditorModeCompilesAndPublishes(t *testing.T) {
+	e := newTestEnv(t, `{"mode":"editor","stockExe":"__STOCK__","cacheRoot":"__CACHE__","telemetryPath":"__TELEMETRY__"}`, nil)
+	stock := &fakeStock{}
+	code, stderr := runWrap(e, stock, e.stockArgs())
+	if code != 0 {
+		t.Fatalf("editor compile exit=%d stderr=%s", code, stderr.String())
+	}
+	if stock.calls != 0 {
+		t.Fatalf("stock called %d times in editor success path", stock.calls)
+	}
+	entries, err := os.ReadDir(e.outDir)
+	if err != nil || len(entries) == 0 {
+		t.Fatalf("editor output missing: %v (%d entries)", err, len(entries))
+	}
+	evs := telemetryEvents(t, filepath.Join(e.root, "..", "telemetry.jsonl"))
+	if len(evs) != 1 || evs[0].Status != "ok" {
+		t.Fatalf("telemetry = %+v, want one ok event", evs)
+	}
+}
+
+func TestEditorFailureFallsBackToStock(t *testing.T) {
+	bad := []source.File{{Path: "Assets/Bad.fcg", Bytes: []byte("static graph Bad { func Broken( }")}}
+	e := newTestEnv(t, `{"mode":"editor","stockExe":"__STOCK__","cacheRoot":"__CACHE__","telemetryPath":"__TELEMETRY__"}`, bad)
+	stock := &fakeStock{code: 0}
+	code, _ := runWrap(e, stock, e.stockArgs())
+	if code != 0 || stock.calls != 1 {
+		t.Fatalf("fallback: code=%d stock=%d, want stock rescue", code, stock.calls)
+	}
+}
+
+func TestShadowModeEqualAndDiff(t *testing.T) {
+	// Precompute our bundle so fake stock can emit byte-identical tree.
+	e0 := newTestEnv(t, "", nil)
+	vb, err := backend.New().Compile(fakeInputs(e0.files), backend.CompileOptions{Mode: 0, Manifest: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := newTestEnv(t, `{"mode":"shadow","stockExe":"__STOCK__","cacheRoot":"__CACHE__","telemetryPath":"__TELEMETRY__"}`, nil)
+	stock := &fakeStock{write: func(outDir string) {
+		for name, data := range vb.Files {
+			_ = os.WriteFile(filepath.Join(outDir, name), data, 0o644)
+		}
+	}}
+	code, _ := runWrap(e, stock, e.stockArgs())
+	if code != 0 || stock.calls != 1 {
+		t.Fatalf("shadow equal: code=%d stock=%d", code, stock.calls)
+	}
+	evs := telemetryEvents(t, filepath.Join(e.root, "..", "telemetry.jsonl"))
+	if len(evs) != 1 || evs[0].Shadow != "equal" {
+		t.Fatalf("shadow equal telemetry = %+v", evs)
+	}
+
+	// Diff: stock writes garbage instead.
+	stock2 := &fakeStock{write: func(outDir string) {
+		_ = os.WriteFile(filepath.Join(outDir, "whatever.blob"), []byte("x"), 0o644)
+	}}
+	code, _ = runWrap(e, stock2, e.stockArgs())
+	if code != 0 {
+		t.Fatalf("shadow diff exit=%d, want 0 (stock outcome preserved)", code)
+	}
+	evs = telemetryEvents(t, filepath.Join(e.root, "..", "telemetry.jsonl"))
+	last := evs[len(evs)-1]
+	if last.Shadow != "diff" || last.Diffs == 0 {
+		t.Fatalf("shadow diff telemetry = %+v", last)
+	}
+}
+
+func TestDangerousPublishDoubleSwitch(t *testing.T) {
+	t.Setenv("FCC_BUILD_KIND", "publish")
+	cfgJSON := `{"mode":"dangerous","stockExe":"__STOCK__","cacheRoot":"__CACHE__","telemetryPath":"__TELEMETRY__","allowlist":["Proj"]}`
+	// Without the env unlock: stock.
+	e := newTestEnv(t, cfgJSON, nil)
+	stock := &fakeStock{}
+	if code, _ := runWrap(e, stock, e.stockArgs()); code != 0 || stock.calls != 1 {
+		t.Fatalf("dangerous locked: code=%d stock=%d, want stock", code, stock.calls)
+	}
+	// With env unlock: ours answers the publish invocation.
+	t.Setenv("FC_WRAP_DANGEROUS", "1")
+	stock2 := &fakeStock{}
+	code, stderr := runWrap(e, stock2, e.stockArgs())
+	if code != 0 || stock2.calls != 0 {
+		t.Fatalf("dangerous unlocked: code=%d stock=%d stderr=%s", code, stock2.calls, stderr.String())
+	}
+	entries, _ := os.ReadDir(e.outDir)
+	if len(entries) == 0 {
+		t.Fatal("dangerous publish produced no output")
+	}
+	evs := telemetryEvents(t, filepath.Join(e.root, "..", "telemetry.jsonl"))
+	found := false
+	for _, ev := range evs {
+		if ev.Dangerous {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("no dangerous telemetry event: %+v", evs)
+	}
+}
+
+func TestMalformedConfigForcesOff(t *testing.T) {
+	e := newTestEnv(t, `{"mode":`, nil)
+	stock := &fakeStock{code: 3}
+	code, _ := runWrap(e, stock, e.stockArgs())
+	if code != 3 || stock.calls != 1 {
+		t.Fatalf("malformed config: code=%d stock=%d, want stock passthrough", code, stock.calls)
+	}
+}
+
+func TestUnknownFlagDelegates(t *testing.T) {
+	e := newTestEnv(t, `{"mode":"editor","stockExe":"__STOCK__","cacheRoot":"__CACHE__","telemetryPath":"__TELEMETRY__"}`, nil)
+	stock := &fakeStock{}
+	args := append(e.stockArgs(), "-zzz")
+	code, _ := runWrap(e, stock, args)
+	if code != 0 || stock.calls != 1 {
+		t.Fatalf("unknown flag: code=%d stock=%d, want delegate", code, stock.calls)
+	}
+}
+
+// --- config unit tests ----------------------------------------------
+
+func TestConfigPrecedence(t *testing.T) {
+	root := t.TempDir()
+	cfgPath := filepath.Join(root, ".fcwrap.json")
+	if err := os.WriteFile(cfgPath, []byte(`{"mode":"editor","workers":2,"cacheEnabled":false}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, _ := resolveConfig(cfgPath, devFlags{})
+	if cfg.Mode != "editor" || cfg.Workers != 2 || cfg.CacheEnabled {
+		t.Fatalf("file layer: %+v", cfg)
+	}
+	cfg, _ = resolveConfig(cfgPath, devFlags{mode: "off", workers: 7})
+	if cfg.Mode != "off" || cfg.Workers != 7 {
+		t.Fatalf("dev-flag layer must win: %+v", cfg)
+	}
+	cfg, _ = resolveConfig("", devFlags{})
+	if cfg.Mode != DefaultMode || !cfg.CacheEnabled {
+		t.Fatalf("defaults: %+v", cfg)
+	}
+	t.Setenv("FC_WRAP_ROLLBACK", "1")
+	cfg, warn := resolveConfig(cfgPath, devFlags{mode: "editor"})
+	if cfg.Mode != ModeOff || warn != "rollback-env" {
+		t.Fatalf("rollback must force off: %+v warn=%q", cfg, warn)
+	}
+}
+
+func TestProjectLockStealsStale(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, lockNameForPath(filepath.Join(dir, "Proj")))
+	lock, err := acquireProjectLock(path, time.Second, 10*time.Millisecond)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Age the lock beyond timeout: next acquire steals it.
+	old := time.Now().Add(-time.Hour)
+	if err := os.Chtimes(path, old, old); err != nil {
+		t.Fatal(err)
+	}
+	lock2, err := acquireProjectLock(path, time.Second, 10*time.Millisecond)
+	if err != nil {
+		t.Fatalf("stale steal: %v", err)
+	}
+	lock.Release()
+	lock2.Release()
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("lock file remains after release: %v", err)
+	}
+}
