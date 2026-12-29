@@ -389,7 +389,7 @@ var fieldRatchet = map[string]int{
 	"sema.Entry":          2,
 	"sema.ResolvedImport": 2,
 	"sema.LookupResult":   3,
-	"sema.Registry":       6, // +compBases: precomputed [combine] bases per name (Pattern A polish, Build-time)
+	"sema.Registry":       8, // +compBases (Pattern A, Build-time bases) +editorGraphs/editorEnums (Pattern C, Build-time editor join)
 	// sema Ref union (Phase 3.1 T5): envelope is kind+payload
 	// only; each family adds its payload cap here, never a
 	// field on Ref.

@@ -62,7 +62,7 @@ func TestTopoOrderCycleBreaksDeterministically(t *testing.T) {
 	reg := sema.Build([]*ast.File{
 		mk("project/A.fcg", "B.fcg"),
 		mk("project/B.fcg", "A.fcg"),
-	}, nil, nil)
+	}, nil, nil, nil)
 	got := modulePaths(reg.TopoOrder())
 	want := []string{"project/B.fcg", "project/A.fcg"}
 	if len(got) != 2 || got[0] != want[0] || got[1] != want[1] {
@@ -134,7 +134,7 @@ func TestSymbolPhaseOrderIndependentOfFileOrder(t *testing.T) {
 		for _, f := range append(builtin, editor...) {
 			f.Path = filepath.Base(f.Path)
 		}
-		reg := sema.Build(project, builtin, editor)
+		reg := sema.Build(project, builtin, editor, nil)
 		return reg, findID(t, reg, sema.KindEnum, "ScoreRank")
 	}
 	names := []string{

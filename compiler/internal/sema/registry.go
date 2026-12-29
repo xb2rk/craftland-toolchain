@@ -4,6 +4,7 @@ import (
 	"sort"
 
 	"craftland/compiler/internal/frontend/ast"
+	"craftland/compiler/internal/toolchain"
 )
 
 // Origin classifies the module a declaration came from. The
@@ -155,6 +156,10 @@ type Registry struct {
 	// compBases caches [combine] bases per component name,
 	// precomputed at Build (the registry is immutable after).
 	compBases map[string][]TypeHandle
+	// Editor joins precomputed at Build (editor_join.go):
+	// snapshot registration IDs paired with declared types.
+	editorGraphs map[string]joinedEditorGraph
+	editorEnums  map[SymbolID]map[string]joinedEditorEnumItem
 }
 
 // Build indexes already-parsed files per origin. Parsing is the
@@ -162,7 +167,7 @@ type Registry struct {
 // law); files are sorted by path within each origin so the index
 // is a pure function of the file set, never of argument order.
 // Origins are indexed Project, then Builtin, then Editor.
-func Build(project, builtin, editor []*ast.File) *Registry {
+func Build(project, builtin, editor []*ast.File, ed *toolchain.EditorSnapshot) *Registry {
 	r := &Registry{
 		entries: map[declKey][]int{},
 		members: map[SymbolID][]int{},
@@ -259,6 +264,7 @@ func Build(project, builtin, editor []*ast.File) *Registry {
 			r.compBases[key.name] = r.computeComponentBases(key.name)
 		}
 	}
+	r.joinEditorTables(ed)
 	return r
 }
 

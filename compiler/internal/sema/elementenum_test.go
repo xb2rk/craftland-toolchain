@@ -66,7 +66,7 @@ func enumRegistry(t *testing.T) (*sema.Registry, sema.Module) {
 		enumDecl("NoElement", "",
 			enumMember("Plain", "0", ast.LitInt)),
 	}}
-	reg := sema.Build([]*ast.File{project}, []*ast.File{builtin}, nil)
+	reg := sema.Build([]*ast.File{project}, []*ast.File{builtin}, nil, nil)
 	return reg, reg.SourceModule("project/E.fcc")
 }
 
@@ -225,7 +225,6 @@ static graph G {
 	if ef == nil || gf == nil || bag.HasErrors() {
 		t.Fatalf("parse: %v", bag.Items())
 	}
-	reg := sema.Build([]*ast.File{gf}, nil, []*ast.File{ef})
 	ed := &toolchain.EditorSnapshot{Enums: map[string]map[string]toolchain.EditorEnumValue{
 		"EditorGenLib.fcc\x00EResUI": {
 			"DialogBox": {Name: "DialogBox", Str: "", IsString: true},
@@ -236,7 +235,8 @@ static graph G {
 			"Wallet":     {Name: "Wallet", Integer: 9},
 		},
 	}}
-	res := sema.CheckProgram(reg, []*ast.File{gf}, ed, sema.PlatformGate{})
+	reg := sema.Build([]*ast.File{gf}, nil, []*ast.File{ef}, ed)
+	res := sema.CheckProgram(reg, []*ast.File{gf}, sema.PlatformGate{})
 	var unresolved []contract.Diagnostic
 	for _, d := range res.Diags.Items() {
 		if d.Rule == sema.RuleSemaUnresolvedName {
@@ -279,9 +279,10 @@ static graph G {
 	if c, isSc := scalarCarrierOfT(key.Base); !isSc || c != dialect.BuiltinInt {
 		t.Errorf("EResKey base = %v, want int", c)
 	}
-	// Nil snapshot: editor members must not resolve from the
-	// bare-member declaration alone.
-	resNil := sema.CheckProgram(reg, []*ast.File{gf}, nil, sema.PlatformGate{})
+	// Registry built without a snapshot: editor members must
+	// not resolve from the bare-member declaration alone.
+	regNil := sema.Build([]*ast.File{gf}, nil, []*ast.File{ef}, nil)
+	resNil := sema.CheckProgram(regNil, []*ast.File{gf}, sema.PlatformGate{})
 	nilUnresolved := 0
 	for _, d := range resNil.Diags.Items() {
 		if d.Rule == sema.RuleSemaUnresolvedName {
@@ -325,13 +326,13 @@ static graph G {
 	if bf == nil || ef == nil || gf == nil || bag.HasErrors() {
 		t.Fatalf("parse: %v", bag.Items())
 	}
-	reg := sema.Build([]*ast.File{gf}, []*ast.File{bf}, []*ast.File{ef})
 	ed := &toolchain.EditorSnapshot{Enums: map[string]map[string]toolchain.EditorEnumValue{
 		"EditorGenLib.fcc\x00EResUI": {
 			"DialogBox": {Name: "DialogBox", Str: "Editor_Gen_Resource_UI_DialogBox", IsString: true},
 		},
 	}}
-	res := sema.CheckProgram(reg, []*ast.File{gf}, ed, sema.PlatformGate{})
+	reg := sema.Build([]*ast.File{gf}, []*ast.File{bf}, []*ast.File{ef}, ed)
+	res := sema.CheckProgram(reg, []*ast.File{gf}, sema.PlatformGate{})
 	if res.Diags.HasErrors() {
 		t.Fatalf("editor enum element assignability diags: %v", res.Diags.Items())
 	}
@@ -368,9 +369,9 @@ static graph G {
 	if ef == nil || gf == nil || bag.HasErrors() {
 		t.Fatalf("parse: %v", bag.Items())
 	}
-	reg := sema.Build([]*ast.File{gf}, nil, []*ast.File{ef})
 	ed := &toolchain.EditorSnapshot{Enums: map[string]map[string]toolchain.EditorEnumValue{}}
-	res := sema.CheckProgram(reg, []*ast.File{gf}, ed, sema.PlatformGate{})
+	reg := sema.Build([]*ast.File{gf}, nil, []*ast.File{ef}, ed)
+	res := sema.CheckProgram(reg, []*ast.File{gf}, sema.PlatformGate{})
 	if res.Diags.HasErrors() {
 		t.Fatalf("editor declared enum diags: %v", res.Diags.Items())
 	}

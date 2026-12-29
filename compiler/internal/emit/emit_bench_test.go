@@ -49,8 +49,8 @@ func BenchmarkEmitPipeline(b *testing.B) {
 	builtin := parse([]string{"builtin/Lib.fcc"})
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		reg := sema.Build(files, builtin, nil)
-		res := sema.CheckProgram(reg, files, nil, sema.PlatformGate{})
+		reg := sema.Build(files, builtin, nil, nil)
+		res := sema.CheckProgram(reg, files, sema.PlatformGate{})
 		al := alloc.New(uint64(dialect.IDFloor), nil)
 		reg.AllocateNamedSymbols(al)
 		reg.InternDerivedTypes(&res, al)

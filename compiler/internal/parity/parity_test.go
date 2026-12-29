@@ -157,7 +157,7 @@ func parseSetFiles(t *testing.T, s corpusSet, reverse bool) (*sema.Registry, []*
 		}
 		asts = append(asts, f)
 	}
-	return sema.Build(asts, nil, nil), asts
+	return sema.Build(asts, nil, nil, nil), asts
 }
 
 func snapshotIDs(reg *sema.Registry) map[string]string {
@@ -272,7 +272,7 @@ func TestCorpusLowerSmokeDeterministic(t *testing.T) {
 		reg, files := parseSetFiles(t, s, false)
 		al := alloc.New(uint64(dialect.IDFloor), nil)
 		reg.AllocateNamedSymbols(al)
-		res := sema.CheckProgram(reg, files, nil, sema.PlatformGate{})
+		res := sema.CheckProgram(reg, files, sema.PlatformGate{})
 		reg.InternDerivedTypes(&res, al)
 		al.FreezeTypes()
 		irFiles, bag := lower.LowerProject(files, &res, reg, al)

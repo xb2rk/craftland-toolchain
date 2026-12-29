@@ -4,7 +4,6 @@ import (
 	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/frontend/ast"
-	"craftland/compiler/internal/toolchain"
 )
 
 // Diagnostic rules emitted by the checker. Declared here beside
@@ -112,7 +111,6 @@ type retCtx struct {
 
 type checker struct {
 	reg      *Registry
-	ed       *toolchain.EditorSnapshot
 	gate     PlatformGate
 	rec      *ElementEnumRecorder
 	res      *CheckResult
@@ -144,7 +142,7 @@ type checker struct {
 // scopes, expected-type propagation, candidate gathering, and
 // member resolution. It never allocates IDs (alloc freeze is
 // the session boundary) and never touches disk.
-func CheckProgram(reg *Registry, files []*ast.File, ed *toolchain.EditorSnapshot, gate PlatformGate) CheckResult {
+func CheckProgram(reg *Registry, files []*ast.File, gate PlatformGate) CheckResult {
 	res := CheckResult{
 		ByNode:      map[ast.Node]Resolved{},
 		Sigs:        map[ast.Node]ResolvedSig{},
@@ -153,7 +151,7 @@ func CheckProgram(reg *Registry, files []*ast.File, ed *toolchain.EditorSnapshot
 		Elements:    NewElementEnumRecorder(),
 		TypesBySpan: map[contract.Span]TypeHandle{},
 	}
-	c := &checker{reg: reg, ed: ed, gate: gate, rec: res.Elements, res: &res, bag: res.Diags, loops: &LoopState{}, outputs: NewOutputBuffer()}
+	c := &checker{reg: reg, gate: gate, rec: res.Elements, res: &res, bag: res.Diags, loops: &LoopState{}, outputs: NewOutputBuffer()}
 	c.graphs = NewGraphResolver(reg, c.inferGraphField)
 	for _, f := range files {
 		if f == nil {

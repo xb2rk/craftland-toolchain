@@ -16,7 +16,7 @@ import (
 func tupleInlineRegistry(t *testing.T, decls ...ast.Decl) (*sema.Registry, sema.Module) {
 	t.Helper()
 	f := &ast.File{Path: "project/Tup.fcc", HeaderDecls: decls}
-	reg := sema.Build([]*ast.File{f}, nil, nil)
+	reg := sema.Build([]*ast.File{f}, nil, nil, nil)
 	return reg, reg.SourceModule("project/Tup.fcc")
 }
 

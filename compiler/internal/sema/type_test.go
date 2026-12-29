@@ -26,7 +26,7 @@ func typeFixtureRegistry(t *testing.T) *sema.Registry {
 	for _, f := range builtin {
 		f.Path = filepath.Base(f.Path)
 	}
-	return sema.Build(project, builtin, nil)
+	return sema.Build(project, builtin, nil, nil)
 }
 
 func namedType(name string) ast.DomainType {
@@ -326,7 +326,7 @@ func TestMapEntityAndAliasIntersection(t *testing.T) {
 			alias("BothInt", ast.AliasAnd, "int", "int"),
 			alias("Mixed", ast.AliasAnd, "int", "string"),
 		}},
-	}, nil, []*ast.File{editor})
+	}, nil, []*ast.File{editor}, nil)
 	from2 := reg2.SourceModule("project/Main.fcc")
 	intH := resolveOK(t, reg2, from2, namedType("int"))
 	if !fitsType(reg2, resolveOK(t, reg2, from2, namedType("BothInt")), intH, false) {
@@ -407,7 +407,7 @@ func TestAliasChainAndCycle(t *testing.T) {
 		aliasTo("Alpha", "Beta"), aliasTo("Beta", "int"),
 		aliasTo("CycA", "CycB"), aliasTo("CycB", "CycA"),
 	}}
-	reg := sema.Build([]*ast.File{f}, nil, nil)
+	reg := sema.Build([]*ast.File{f}, nil, nil, nil)
 	from := reg.SourceModule("project/Alias.fcc")
 	intH := resolveOK(t, reg, from, namedType("int"))
 	alpha := resolveOK(t, reg, from, namedType("Alpha"))

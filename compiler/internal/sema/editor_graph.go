@@ -1,14 +1,9 @@
 package sema
 
-import (
-	"strings"
-
-	"craftland/compiler/internal/toolchain"
-)
-
 // Editor graph fields: snapshot registration identity joined
 // with the declared property type from the editor declare
-// graph (V1 bindEditorGraphField), resolved in one place.
+// graph at Build (editor_join.go, V1 bindEditorGraphField);
+// lookups here are pure hits on the joined table.
 
 // EditorGraphField is one resolved editor graph field identity
 // (snapshot registration IDs). Type is joined by the resolver
@@ -23,16 +18,10 @@ type EditorGraphField struct {
 // ResolveEditorGraphField resolves a field of an editor graph
 // imported by part import (V1 bindEditorGraphField): the
 // local name matches the import's alias (or its Ident when no
-// alias), the snapshot must carry exactly one such graph, and
-// the field must be registered. The field type is joined from
-// the editor declare-graph decl when available (single join).
-func (r *Registry) ResolveEditorGraphField(ed *toolchain.EditorSnapshot, from Module, local, field string) (EditorGraphField, TypeHandle, bool) {
-	if ed == nil {
-		return EditorGraphField{}, TypeHandle{}, false
-	}
-	var picked *toolchain.EditorGraph
-	var pickedSite string
-	var pickedMod Module
+// alias), the joined table must carry exactly one such graph,
+// and the field must be registered there.
+func (r *Registry) ResolveEditorGraphField(from Module, local, field string) (EditorGraphField, TypeHandle, bool) {
+	var picked *joinedEditorGraph
 	for _, im := range r.imports[from] {
 		if im.decl.Name == "" {
 			continue
@@ -48,29 +37,25 @@ func (r *Registry) ResolveEditorGraphField(ed *toolchain.EditorSnapshot, from Mo
 			return EditorGraphField{}, TypeHandle{}, false
 		}
 		site := im.module.Path + "\x00" + im.decl.Name
-		g, ok := ed.Graphs[site]
-		if picked != nil || !ok || g.ID == "" {
+		g, ok := r.editorGraphs[site]
+		if picked != nil || !ok {
 			return EditorGraphField{}, TypeHandle{}, false
 		}
 		gg := g
 		picked = &gg
-		pickedSite = site
-		pickedMod = im.module
 	}
 	if picked == nil {
 		return EditorGraphField{}, TypeHandle{}, false
 	}
-	fid, ok := picked.FieldIDs[field]
-	if !ok || fid == "" {
+	f, ok := picked.fields[field]
+	if !ok || f.id == "" {
 		return EditorGraphField{}, TypeHandle{}, false
 	}
-	_, graphName, _ := strings.Cut(pickedSite, "\x00")
 	out := EditorGraphField{
-		GraphID: picked.ID, FieldID: fid,
-		Library: picked.Library, Graph: graphName,
+		GraphID: picked.id, FieldID: f.id,
+		Library: picked.library, Graph: picked.graph,
 	}
-	t, _ := r.editorDeclareGraphFieldType(pickedMod, graphName, field)
-	return out, t, true
+	return out, f.typ, true
 }
 
 func (r *Registry) editorDeclareGraphFieldType(mod Module, graph, field string) (TypeHandle, bool) {

@@ -125,9 +125,9 @@ static graph G {
 		t.Fatalf("parse: %v", bag.Items())
 	}
 	files := []*ast.File{hf, gf}
-	reg := sema.Build(files, nil, nil)
+	reg := sema.Build(files, nil, nil, nil)
 	gate := sema.PlatformGate{Context: sema.PlatformServer, Enforce: true}
-	res := sema.CheckProgram(reg, files, nil, gate)
+	res := sema.CheckProgram(reg, files, gate)
 	wantLine := strings.Count(src[:strings.Index(src, "a<CompA>.Hp")], "\n") + 1
 	var platformDiags []contract.Diagnostic
 	for _, d := range res.Diags.Items() {
@@ -157,7 +157,7 @@ func TestCandidatePlatformFromDecl(t *testing.T) {
 			},
 		}},
 	}
-	reg := sema.Build(files, nil, nil)
+	reg := sema.Build(files, nil, nil, nil)
 	ents := reg.Entries(sema.KindFunc, "ClientOnly")
 	if len(ents) != 1 {
 		t.Fatalf("ClientOnly entries = %d", len(ents))

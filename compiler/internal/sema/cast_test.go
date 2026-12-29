@@ -24,7 +24,7 @@ func castFixtureRegistry(t *testing.T) *sema.Registry {
 	for _, f := range builtin {
 		f.Path = filepath.Base(f.Path)
 	}
-	return sema.Build(project, builtin, nil)
+	return sema.Build(project, builtin, nil, nil)
 }
 
 func TestCastMatrix(t *testing.T) {

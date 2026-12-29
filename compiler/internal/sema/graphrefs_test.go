@@ -18,7 +18,7 @@ func graphFile(path, gname string, static bool, body ...ast.Decl) *ast.File {
 	return &ast.File{Path: path, Graph: &ast.GraphDecl{Name: gname, Static: static, Body: body}}
 }
 
-func graphRefsRegistry(t *testing.T) (*sema.Registry, sema.Module) {
+func graphRefsRegistry(t *testing.T, ed *toolchain.EditorSnapshot) (*sema.Registry, sema.Module) {
 	t.Helper()
 	main := graphFile("project/Main.fcg", "Main", true,
 		&ast.FieldDecl{Name: "Counter", Type: &ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeNamed, Name: "int"}}},
@@ -43,12 +43,12 @@ func graphRefsRegistry(t *testing.T) (*sema.Registry, sema.Module) {
 	)
 	helper := graphFile("project/Helper.fcg", "HelperG", true)
 	editor := &ast.File{Path: "EditorLib.fcc"}
-	reg := sema.Build([]*ast.File{main, libStatic, libInst, helper}, nil, []*ast.File{editor})
+	reg := sema.Build([]*ast.File{main, libStatic, libInst, helper}, nil, []*ast.File{editor}, ed)
 	return reg, reg.SourceModule("project/Main.fcg")
 }
 
 func TestResolveGraphImport(t *testing.T) {
-	reg, from := graphRefsRegistry(t)
+	reg, from := graphRefsRegistry(t, nil)
 
 	// Static graph via library import alias.
 	tgt, ok := reg.ResolveGraphImport(from, "Main", "LibStatic", false, false)
@@ -85,7 +85,7 @@ func TestResolveGraphImport(t *testing.T) {
 }
 
 func TestResolveGraphRefAndProjection(t *testing.T) {
-	reg, from := graphRefsRegistry(t)
+	reg, from := graphRefsRegistry(t, nil)
 	intH := sc(dialect.BuiltinInt)
 
 	_, typ, ok := reg.ResolveGraphRef(from, "Main", "LibInst", false)
@@ -126,7 +126,7 @@ func TestResolveGraphRefAndProjection(t *testing.T) {
 }
 
 func TestGraphFieldTypeAndProjectCandidates(t *testing.T) {
-	reg, from := graphRefsRegistry(t)
+	reg, from := graphRefsRegistry(t, nil)
 	tgt, _ := reg.ResolveGraphImport(from, "Main", "LibStatic", false, false)
 	typ, ok := reg.GraphFieldType(tgt, "Score")
 	if !ok || !sema.SameType(typ, sc(dialect.BuiltinInt)) {
@@ -148,22 +148,23 @@ func TestGraphFieldTypeAndProjectCandidates(t *testing.T) {
 }
 
 func TestEditorGraphField(t *testing.T) {
-	reg, from := graphRefsRegistry(t)
 	ed := &toolchain.EditorSnapshot{Graphs: map[string]toolchain.EditorGraph{
 		"EditorLib.fcc\x00RuntimeGraph": {ID: "g-rt", FieldIDs: map[string]string{"Speed": "f-speed"}},
 	}}
-	got, _, ok := reg.ResolveEditorGraphField(ed, from, "RuntimeGraph", "Speed")
+	reg, from := graphRefsRegistry(t, ed)
+	got, _, ok := reg.ResolveEditorGraphField(from, "RuntimeGraph", "Speed")
 	if !ok || got.FieldID != "f-speed" || got.GraphID != "g-rt" {
 		t.Fatalf("editor field = %+v/%v", got, ok)
 	}
-	if _, _, ok := reg.ResolveEditorGraphField(ed, from, "RuntimeGraph", "Nope"); ok {
+	if _, _, ok := reg.ResolveEditorGraphField(from, "RuntimeGraph", "Nope"); ok {
 		t.Errorf("unknown editor field must reject")
 	}
-	if _, _, ok := reg.ResolveEditorGraphField(ed, from, "LibStatic", "Speed"); ok {
+	if _, _, ok := reg.ResolveEditorGraphField(from, "LibStatic", "Speed"); ok {
 		t.Errorf("non-editor part import must reject")
 	}
-	if _, _, ok := reg.ResolveEditorGraphField(nil, from, "RuntimeGraph", "Speed"); ok {
-		t.Errorf("nil snapshot must reject")
+	regNil, fromNil := graphRefsRegistry(t, nil)
+	if _, _, ok := regNil.ResolveEditorGraphField(fromNil, "RuntimeGraph", "Speed"); ok {
+		t.Errorf("registry built without snapshot must reject")
 	}
 }
 
@@ -175,12 +176,12 @@ func TestEditorGraphFieldJoinType(t *testing.T) {
 			&ast.DeclarePropDecl{Name: "Speed", Type: ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeNamed, Name: "int"}}},
 		}},
 	}}
-	reg := sema.Build([]*ast.File{main}, nil, []*ast.File{editor})
-	from := reg.SourceModule("project/Main.fcg")
 	ed := &toolchain.EditorSnapshot{Graphs: map[string]toolchain.EditorGraph{
 		"EditorLib.fcc\x00RuntimeGraph": {ID: "g-rt", FieldIDs: map[string]string{"Speed": "f-speed"}},
 	}}
-	got, typ, ok := reg.ResolveEditorGraphField(ed, from, "RuntimeGraph", "Speed")
+	reg := sema.Build([]*ast.File{main}, nil, []*ast.File{editor}, ed)
+	from := reg.SourceModule("project/Main.fcg")
+	got, typ, ok := reg.ResolveEditorGraphField(from, "RuntimeGraph", "Speed")
 	if !ok || !typ.Valid() || !sema.SameType(typ, sc(dialect.BuiltinInt)) {
 		t.Fatalf("editor field join = %+v type=%+v/%v", got, typ, ok)
 	}
@@ -226,7 +227,7 @@ func TestGraphFieldWriteModes(t *testing.T) {
 }
 
 func TestGraphRefPayloads(t *testing.T) {
-	reg, from := graphRefsRegistry(t)
+	reg, from := graphRefsRegistry(t, nil)
 	tgt, _ := reg.ResolveGraphImport(from, "Main", "LibStatic", false, false)
 	ref := sema.NewGraphRef(tgt.Graph, tgt.Static)
 	if ref.Kind != sema.RefGraphRef || !ref.Validate() {
@@ -253,7 +254,7 @@ func TestGraphRefPayloads(t *testing.T) {
 }
 
 func TestDerivedEntityGraphArg(t *testing.T) {
-	reg, from := graphRefsRegistry(t)
+	reg, from := graphRefsRegistry(t, nil)
 	reg.AllocateNamedSymbols(alloc.New(uint64(dialect.IDFloor), nil)) // placeholder no-op guard
 	al := alloc.New(uint64(dialect.IDFloor), nil)
 	reg.AllocateNamedSymbols(al)

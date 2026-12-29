@@ -8,7 +8,6 @@ import (
 
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/frontend/ast"
-	"craftland/compiler/internal/toolchain"
 )
 
 // Enum member resolution ports V1 bind/enums.go bindEnum and
@@ -179,44 +178,10 @@ func (r *Registry) ResolveEnumItem(from Module, typeName, member string, shadowe
 // bindEditorEnum, tried before bindEnum in binding.go), then
 // the registry's project/builtin binding.
 func (c *checker) resolveEnumItem(typeName, member string, shadowed bool) (ResolvedEnumItem, bool) {
-	if item, ok := c.reg.ResolveEditorEnumItem(c.ed, c.mod, typeName, member, shadowed); ok {
+	if item, ok := c.reg.ResolveEditorEnumItem(c.mod, typeName, member, shadowed); ok {
 		return item, true
 	}
 	return c.reg.ResolveEnumItem(c.mod, typeName, member, shadowed)
-}
-
-// ResolveEditorEnumItem joins editor snapshot values with the
-// editor enum declaration (Pattern C single join owner). A
-// visible project enum of the same name wins (V1 Alloc.Types
-// guard). Storage base comes from the declaration [element T].
-func (r *Registry) ResolveEditorEnumItem(ed *toolchain.EditorSnapshot, from Module, typeName, member string, shadowed bool) (ResolvedEnumItem, bool) {
-	if ed == nil || shadowed {
-		return ResolvedEnumItem{}, false
-	}
-	if res := r.Resolve(from, OriginProject, KindEnum, typeName, false); res.Status == LookupFound {
-		return ResolvedEnumItem{}, false
-	}
-	res := r.Resolve(from, OriginEditor, KindEnum, typeName, false)
-	if res.Status != LookupFound {
-		return ResolvedEnumItem{}, false
-	}
-	d, ok := r.declOf(res.Symbol.ID).(*ast.EnumDecl)
-	if !ok {
-		return ResolvedEnumItem{}, false
-	}
-	v, ok := ed.EnumMemberValue(typeName, member)
-	if !ok {
-		return ResolvedEnumItem{}, false
-	}
-	base, ok := r.enumBaseHandle(d, moduleOf(res.Symbol.ID))
-	if !ok {
-		return ResolvedEnumItem{}, false
-	}
-	text := strconv.FormatInt(v.Integer, 10)
-	if v.IsString {
-		text = strconv.Quote(v.Str)
-	}
-	return ResolvedEnumItem{Enum: res.Symbol.ID, Name: member, Base: base, Text: text}, true
 }
 
 // ElementEnumRequest is one implicit builtin element-enum

@@ -57,8 +57,8 @@ func runPipeline(t *testing.T, mutate func(*sema.CheckResult)) *pipeline {
 		"project/Assets/Main.fcg",
 	)
 	builtin := parseAt(t, "builtin/Lib.fcc")
-	reg := sema.Build(project, builtin, nil)
-	res := sema.CheckProgram(reg, project, nil, sema.PlatformGate{})
+	reg := sema.Build(project, builtin, nil, nil)
+	res := sema.CheckProgram(reg, project, sema.PlatformGate{})
 	if res.Diags.HasErrors() {
 		t.Fatalf("checker diags on valid fixture: %v", res.Diags.Items())
 	}
@@ -470,8 +470,8 @@ func TestLowerAnonCaptureSlot(t *testing.T) {
 // failures the session owns.
 func TestLowerSwitchShape(t *testing.T) {
 	project := parseAt(t, "invalid/Assets/Bad.fcg")
-	reg := sema.Build(project, nil, nil)
-	res := sema.CheckProgram(reg, project, nil, sema.PlatformGate{})
+	reg := sema.Build(project, nil, nil, nil)
+	res := sema.CheckProgram(reg, project, sema.PlatformGate{})
 	al := alloc.New(uint64(dialect.IDFloor), nil)
 	reg.AllocateNamedSymbols(al)
 	reg.InternDerivedTypes(&res, al)

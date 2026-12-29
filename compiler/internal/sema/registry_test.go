@@ -68,7 +68,7 @@ func buildFixtureRegistry(t *testing.T) *sema.Registry {
 	for _, f := range append(builtin, editor...) {
 		f.Path = filepath.Base(f.Path)
 	}
-	return sema.Build(project, builtin, editor)
+	return sema.Build(project, builtin, editor, nil)
 }
 
 // Import resolution: project-local paths join the importing
@@ -309,7 +309,7 @@ func TestRegistryImportPathEdges(t *testing.T) {
 		mk("project/Sibling.fcc"),
 		nil, // skipped
 		{Path: "project/Weird.fcc", HeaderDecls: []ast.Decl{&ast.GraphDecl{}}}, // unnamed: skipped
-	}, nil, nil)
+	}, nil, nil, nil)
 	mod := reg.SourceModule("project/Main.fcg")
 	byAlias := map[string]sema.Module{}
 	for _, im := range reg.ImportsOf(mod) {
@@ -343,7 +343,7 @@ func TestRegistryMoreBranches(t *testing.T) {
 	}}}
 	reg := sema.Build([]*ast.File{g}, []*ast.File{
 		enumFile("B1.fcc", "DupEnum"), enumFile("B2.fcc", "DupEnum"),
-	}, nil)
+	}, nil, nil)
 	ents := reg.Entries(sema.KindGraph, "G")
 	members := reg.MembersOf(ents[0].Symbol.ID)
 	if len(members) != 1 || members[0].ID.Kind != sema.KindEvent || members[0].ID.Name != "Seg.Tick" {
@@ -358,7 +358,7 @@ func TestRegistryMoreBranches(t *testing.T) {
 		{Path: "project/M.fcg", Imports: []*ast.ImportDecl{{Lib: true, Path: `"./Assets/"`, Alias: "Empty"}}},
 		{Path: "/abs/Main.fcg", Imports: []*ast.ImportDecl{{Lib: true, Path: `"Lib.fcc"`, Alias: "Lib"}}},
 		{Path: "/abs/Lib.fcc"},
-	}, nil, nil)
+	}, nil, nil, nil)
 	m1 := degenerate.ImportsOf(degenerate.SourceModule("project/M.fcg"))
 	if len(m1) != 1 || m1[0].Module.Path != "" {
 		t.Errorf("./Assets/ bare target must stay unresolved, got %+v", m1)
@@ -405,7 +405,7 @@ static graph G {
 	if bag.HasErrors() {
 		t.Fatalf("parse diags: %v", bag.Items())
 	}
-	reg := sema.Build([]*ast.File{graph}, []*ast.File{base, part}, nil)
+	reg := sema.Build([]*ast.File{graph}, []*ast.File{base, part}, nil, nil)
 	ents := reg.Entries(sema.KindComponent, "Foo")
 	if len(ents) != 1 {
 		t.Fatalf("component Foo entries = %d, want 1 merged canonical", len(ents))
@@ -414,7 +414,7 @@ static graph G {
 	if len(members) != 2 {
 		t.Fatalf("Foo members = %d, want unioned A+B", len(members))
 	}
-	res := sema.CheckProgram(reg, []*ast.File{graph}, nil, sema.PlatformGate{})
+	res := sema.CheckProgram(reg, []*ast.File{graph}, sema.PlatformGate{})
 	if res.Diags.HasErrors() {
 		t.Fatalf("entity<Foo> view check diags: %v", res.Diags.Items())
 	}
@@ -450,8 +450,8 @@ graph G {
 	if bag.HasErrors() {
 		t.Fatalf("parse diags: %v", bag.Items())
 	}
-	reg := sema.Build([]*ast.File{graph}, []*ast.File{lib}, nil)
-	res := sema.CheckProgram(reg, []*ast.File{graph}, nil, sema.PlatformGate{})
+	reg := sema.Build([]*ast.File{graph}, []*ast.File{lib}, nil, nil)
+	res := sema.CheckProgram(reg, []*ast.File{graph}, sema.PlatformGate{})
 	if res.Diags.HasErrors() {
 		t.Fatalf("probe diags: %v", res.Diags.Items())
 	}
@@ -513,8 +513,8 @@ graph G {
 	if bag.HasErrors() {
 		t.Fatalf("parse diags: %v", bag.Items())
 	}
-	reg := sema.Build([]*ast.File{graph}, []*ast.File{lib}, nil)
-	res := sema.CheckProgram(reg, []*ast.File{graph}, nil, sema.PlatformGate{})
+	reg := sema.Build([]*ast.File{graph}, []*ast.File{lib}, nil, nil)
+	res := sema.CheckProgram(reg, []*ast.File{graph}, sema.PlatformGate{})
 	if res.Diags.HasErrors() {
 		t.Fatalf("combine/root-entity check diags: %v", res.Diags.Items())
 	}
@@ -588,8 +588,8 @@ graph Main {
 		t.Fatalf("parse diags: %v", bag.Items())
 	}
 	files := []*ast.File{other, main}
-	reg := sema.Build(files, nil, nil)
-	res := sema.CheckProgram(reg, files, nil, sema.PlatformGate{})
+	reg := sema.Build(files, nil, nil, nil)
+	res := sema.CheckProgram(reg, files, sema.PlatformGate{})
 	if res.Diags.HasErrors() {
 		t.Fatalf("entity<graph-alias> check diags: %v", res.Diags.Items())
 	}
@@ -634,8 +634,8 @@ static graph Config {
 		t.Fatalf("parse diags: %v", bag.Items())
 	}
 	files := []*ast.File{caller, config}
-	reg := sema.Build(files, nil, nil)
-	res := sema.CheckProgram(reg, files, nil, sema.PlatformGate{})
+	reg := sema.Build(files, nil, nil, nil)
+	res := sema.CheckProgram(reg, files, sema.PlatformGate{})
 	if res.Diags.HasErrors() {
 		t.Fatalf("cross-graph untyped field diags: %v", res.Diags.Items())
 	}
@@ -676,8 +676,8 @@ graph G {
 	if bag.HasErrors() {
 		t.Fatalf("parse diags: %v", bag.Items())
 	}
-	reg := sema.Build([]*ast.File{caller}, nil, []*ast.File{editor})
-	res := sema.CheckProgram(reg, []*ast.File{caller}, nil, sema.PlatformGate{})
+	reg := sema.Build([]*ast.File{caller}, nil, []*ast.File{editor}, nil)
+	res := sema.CheckProgram(reg, []*ast.File{caller}, sema.PlatformGate{})
 	if res.Diags.HasErrors() {
 		t.Fatalf("declare-graph field diags: %v", res.Diags.Items())
 	}
@@ -735,8 +735,8 @@ graph G {
 	if bag.HasErrors() {
 		t.Fatalf("parse diags: %v", bag.Items())
 	}
-	reg := sema.Build([]*ast.File{graph}, []*ast.File{builtin}, []*ast.File{editor})
-	res := sema.CheckProgram(reg, []*ast.File{graph}, nil, sema.PlatformGate{})
+	reg := sema.Build([]*ast.File{graph}, []*ast.File{builtin}, []*ast.File{editor}, nil)
+	res := sema.CheckProgram(reg, []*ast.File{graph}, sema.PlatformGate{})
 	if res.Diags.HasErrors() {
 		t.Fatalf("cross-origin component diags: %v", res.Diags.Items())
 	}
@@ -770,7 +770,7 @@ partial component Player {
 	if bag.HasErrors() {
 		t.Fatalf("parse: %v", bag.Items())
 	}
-	reg := sema.Build(nil, []*ast.File{builtin}, []*ast.File{editor})
+	reg := sema.Build(nil, []*ast.File{builtin}, []*ast.File{editor}, nil)
 	entries := reg.Entries(sema.KindComponent, "Player")
 	if len(entries) != 2 {
 		t.Fatalf("expected 2 Player parts, got %d", len(entries))
@@ -852,8 +852,8 @@ graph G {
 	if bag.HasErrors() {
 		t.Fatalf("parse diags: %v", bag.Items())
 	}
-	reg := sema.Build([]*ast.File{graph}, []*ast.File{lib}, nil)
-	res := sema.CheckProgram(reg, []*ast.File{graph}, nil, sema.PlatformGate{})
+	reg := sema.Build([]*ast.File{graph}, []*ast.File{lib}, nil, nil)
+	res := sema.CheckProgram(reg, []*ast.File{graph}, sema.PlatformGate{})
 	if res.Diags.HasErrors() {
 		t.Fatalf("cluster batch diags: %v", res.Diags.Items())
 	}
@@ -866,7 +866,7 @@ func TestRegistryDeclareGraphMembers(t *testing.T) {
 			&ast.DeclareFuncDecl{Name: "Refresh"},
 		}},
 	}}
-	reg := sema.Build([]*ast.File{f}, nil, nil)
+	reg := sema.Build([]*ast.File{f}, nil, nil, nil)
 	ents := reg.Entries(sema.KindGraph, "Ext")
 	if len(ents) != 1 {
 		t.Fatalf("Entries(graph Ext) = %d, want 1", len(ents))

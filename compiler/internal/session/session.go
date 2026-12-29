@@ -107,14 +107,14 @@ func Compile(req Request) Result {
 		return abort(bag, "parse")
 	}
 
-	reg := sema.Build(project, builtin, editorLibs)
+	reg := sema.Build(project, builtin, editorLibs, ed)
 	seed := uint64(dialect.IDFloor)
 	if ed != nil {
 		seed = ed.EffectiveSeed(seed)
 	}
 	al := alloc.New(seed, nil)
 	reg.AllocateNamedSymbols(al)
-	res := sema.CheckProgram(reg, project, ed, req.Gate)
+	res := sema.CheckProgram(reg, project, req.Gate)
 	mergeBag(bag, res.Diags)
 	if bag.HasErrors() {
 		return abort(bag, "check")

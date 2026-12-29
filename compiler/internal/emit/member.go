@@ -140,7 +140,7 @@ func (b *builder) emitGraphFieldRead(fc *fnCtx, e *ir.Expr, p *ir.MemberPayload,
 // for an editor graph field (checker recorded resolution, not
 // the strings — see GraphFieldRefPayload doc).
 func (b *builder) editorGraphFieldIDs(fc *fnCtx, p *ir.MemberPayload, pl *sema.GraphFieldRefPayload) (string, string) {
-	if b.deps.Editor == nil || b.deps.Reg == nil {
+	if b.deps.Reg == nil {
 		return "", ""
 	}
 	local := ""
@@ -148,7 +148,7 @@ func (b *builder) editorGraphFieldIDs(fc *fnCtx, p *ir.MemberPayload, pl *sema.G
 		local = id.Name
 	}
 	from := b.deps.Reg.SourceModule(fc.module)
-	if ef, _, ok := b.deps.Reg.ResolveEditorGraphField(b.deps.Editor, from, local, pl.Field); ok {
+	if ef, _, ok := b.deps.Reg.ResolveEditorGraphField(from, local, pl.Field); ok {
 		return ef.GraphID, ef.FieldID
 	}
 	return "", ""

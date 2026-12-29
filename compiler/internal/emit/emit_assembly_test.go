@@ -53,8 +53,8 @@ func runAsmPipeline(t *testing.T, mirror *toolchain.Mirror) asmPipeline {
 		"project/Assets/Main.fcg",
 	)
 	builtin := parseFixtureFiles(t, "builtin/Lib.fcc")
-	reg := sema.Build(project, builtin, nil)
-	res := sema.CheckProgram(reg, project, nil, sema.PlatformGate{})
+	reg := sema.Build(project, builtin, nil, nil)
+	res := sema.CheckProgram(reg, project, sema.PlatformGate{})
 	if res.Diags.HasErrors() {
 		t.Fatalf("checker diags: %v", res.Diags.Items())
 	}

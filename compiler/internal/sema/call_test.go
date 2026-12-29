@@ -282,7 +282,7 @@ func TestVisibleBuiltinCandidates(t *testing.T) {
 		{Lib: true, Path: `"Lib2.fcc"`, Alias: "Lib2"},
 	}}
 	reg := sema.Build([]*ast.File{project},
-		[]*ast.File{lib("Lib.fcc"), lib("Lib2.fcc")}, nil)
+		[]*ast.File{lib("Lib.fcc"), lib("Lib2.fcc")}, nil, nil)
 	from := reg.SourceModule("project/Main.fcg")
 	inLib := sema.Candidate{Module: "Lib.fcc"}
 	inLib2 := sema.Candidate{Module: "Lib2.fcc"}
@@ -378,7 +378,7 @@ func TestCandidateFromDecl(t *testing.T) {
 			}},
 		}},
 	}
-	reg2 := sema.Build(files, nil, nil)
+	reg2 := sema.Build(files, nil, nil, nil)
 	ents2 := reg2.Entries(sema.KindFunc, "Clamp")
 	if len(ents2) != 1 {
 		t.Fatalf("Clamp entries = %d", len(ents2))

@@ -22,7 +22,7 @@ func buildCheckerFixture(t *testing.T) (*sema.Registry, []*ast.File, *ast.File) 
 	root := filepath.Join(checkerFixtureRoot)
 	project := parseFixtureAt(t, root, "project/Assets/Types.fcc", "project/Assets/Other.fcg", "project/Assets/Main.fcg")
 	builtin := parseFixtureAt(t, root, "builtin/Lib.fcc")
-	reg := sema.Build(project, builtin, nil)
+	reg := sema.Build(project, builtin, nil, nil)
 	var main *ast.File
 	for _, f := range project {
 		if f.Path == "project/Assets/Main.fcg" {
@@ -206,7 +206,7 @@ func scalarIs(h sema.TypeHandle, b dialect.BuiltinType) bool {
 // the walker visits must carry a resolved entry.
 func TestCheckerValidFixtureClean(t *testing.T) {
 	reg, project, _ := buildCheckerFixture(t)
-	res := sema.CheckProgram(reg, project, nil, sema.PlatformGate{})
+	res := sema.CheckProgram(reg, project, sema.PlatformGate{})
 	if res.Diags.HasErrors() {
 		for _, d := range res.Diags.Items() {
 			t.Errorf("unexpected diag %s %s: %s", d.Rule, d.Phase, d.Message)
@@ -233,7 +233,7 @@ func TestCheckerValidFixtureClean(t *testing.T) {
 // value, tuple field, vector axis, graph field, property.
 func TestCheckerRefKinds(t *testing.T) {
 	reg, project, main := buildCheckerFixture(t)
-	res := sema.CheckProgram(reg, project, nil, sema.PlatformGate{})
+	res := sema.CheckProgram(reg, project, sema.PlatformGate{})
 	if res.Diags.HasErrors() {
 		t.Fatalf("fixture diags: %v", res.Diags.Items())
 	}
@@ -360,8 +360,8 @@ func TestCheckerRefKinds(t *testing.T) {
 func TestCheckerInvalidFixtureDiags(t *testing.T) {
 	root := filepath.Join(checkerFixtureRoot)
 	project := parseFixtureAt(t, root, "invalid/Assets/Bad.fcg")
-	reg := sema.Build(project, nil, nil)
-	res := sema.CheckProgram(reg, project, nil, sema.PlatformGate{})
+	reg := sema.Build(project, nil, nil, nil)
+	res := sema.CheckProgram(reg, project, sema.PlatformGate{})
 	if !res.Diags.HasErrors() {
 		t.Fatal("invalid fixture produced no diagnostics")
 	}
@@ -383,7 +383,7 @@ func TestCheckerInvalidFixtureDiags(t *testing.T) {
 // bare reference itself (V1's entity<Entity> Typ is not used).
 func TestCheckerEntityRefsV3(t *testing.T) {
 	reg, project, main := buildCheckerFixture(t)
-	res := sema.CheckProgram(reg, project, nil, sema.PlatformGate{})
+	res := sema.CheckProgram(reg, project, sema.PlatformGate{})
 	if res.Diags.HasErrors() {
 		t.Fatalf("fixture diags: %v", res.Diags.Items())
 	}
@@ -417,8 +417,8 @@ func TestCheckerEntityRefsV3(t *testing.T) {
 // identical diagnostic sets and identical resolved kinds/types.
 func TestCheckerDeterministic(t *testing.T) {
 	reg, project, _ := buildCheckerFixture(t)
-	a := sema.CheckProgram(reg, project, nil, sema.PlatformGate{})
-	b := sema.CheckProgram(reg, project, nil, sema.PlatformGate{})
+	a := sema.CheckProgram(reg, project, sema.PlatformGate{})
+	b := sema.CheckProgram(reg, project, sema.PlatformGate{})
 	if len(a.Diags.Items()) != len(b.Diags.Items()) || len(a.ByNode) != len(b.ByNode) {
 		t.Fatalf("run mismatch: diags %d vs %d, nodes %d vs %d",
 			len(a.Diags.Items()), len(b.Diags.Items()), len(a.ByNode), len(b.ByNode))
@@ -499,9 +499,9 @@ func TestCheckerCorpusSmoke(t *testing.T) {
 				files = append(files, f)
 			}
 		}
-		reg := sema.Build(files, nil, nil)
-		a := sema.CheckProgram(reg, files, nil, sema.PlatformGate{})
-		b2 := sema.CheckProgram(reg, files, nil, sema.PlatformGate{})
+		reg := sema.Build(files, nil, nil, nil)
+		a := sema.CheckProgram(reg, files, sema.PlatformGate{})
+		b2 := sema.CheckProgram(reg, files, sema.PlatformGate{})
 		if len(a.Diags.Items()) != len(b2.Diags.Items()) || len(a.ByNode) != len(b2.ByNode) {
 			t.Errorf("set %s: nondeterministic walker (diags %d/%d nodes %d/%d)",
 				key, len(a.Diags.Items()), len(b2.Diags.Items()), len(a.ByNode), len(b2.ByNode))
@@ -517,7 +517,7 @@ func TestCheckerCorpusSmoke(t *testing.T) {
 // land in the typed side tables lower will consume.
 func TestCheckerSigsRecorded(t *testing.T) {
 	reg, project, main := buildCheckerFixture(t)
-	res := sema.CheckProgram(reg, project, nil, sema.PlatformGate{})
+	res := sema.CheckProgram(reg, project, sema.PlatformGate{})
 	funcs := findFuncDecls(main)
 	if len(funcs) == 0 {
 		t.Fatal("no FuncDecls in Main")
@@ -578,8 +578,8 @@ func TestCheckerOutVarHeaderCommitTiming(t *testing.T) {
 	if f == nil || bag.HasErrors() {
 		t.Fatalf("parse: %v", bag.Items())
 	}
-	reg := sema.Build([]*ast.File{f}, nil, nil)
-	res := sema.CheckProgram(reg, []*ast.File{f}, nil, sema.PlatformGate{})
+	reg := sema.Build([]*ast.File{f}, nil, nil, nil)
+	res := sema.CheckProgram(reg, []*ast.File{f}, sema.PlatformGate{})
 	var unresolved []string
 	for _, d := range res.Diags.Items() {
 		if d.Rule == sema.RuleSemaUnresolvedName {
@@ -615,8 +615,8 @@ static graph G {
 	if f == nil || bag.HasErrors() {
 		t.Fatalf("parse: %v", bag.Items())
 	}
-	reg := sema.Build([]*ast.File{f}, nil, nil)
-	res := sema.CheckProgram(reg, []*ast.File{f}, nil, sema.PlatformGate{})
+	reg := sema.Build([]*ast.File{f}, nil, nil, nil)
+	res := sema.CheckProgram(reg, []*ast.File{f}, sema.PlatformGate{})
 	found := 0
 	for _, d := range res.Diags.Items() {
 		if strings.Contains(d.Message, "async func must not declare a result type") {
