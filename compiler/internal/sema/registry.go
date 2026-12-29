@@ -186,22 +186,7 @@ func Build(project, builtin, editor []*ast.File) *Registry {
 			}
 			return pi < pj
 		})
-		// Split declarations: one abstract component plus
-		// partial continuations in other files (and [partial]
-		// enums) are a single stock declaration. They index
-		// as one canonical symbol — the first part in sorted
-		// file order — with unioned members, or every
-		// prelude lookup of the name reads ambiguous.
-		type splitKey struct {
-			kind Kind
-			name string
-		}
-		type splitState struct {
-			idx   int
-			id    SymbolID
-			parts []ast.Decl
-		}
-		splits := map[splitKey]*splitState{}
+		si := newSplitIndexer()
 		for _, f := range sorted {
 			if f == nil {
 				continue
@@ -223,10 +208,8 @@ func Build(project, builtin, editor []*ast.File) *Registry {
 				}
 				id := SymbolID{Origin: origin, Module: f.Path, Kind: kind, Name: name}
 				if kind == KindComponent || kind == KindEnum {
-					key := splitKey{kind, name}
-					if st, exists := splits[key]; exists && splitMergeable(st.parts, d) {
-						st.parts = append(st.parts, d)
-						id = st.id
+					if canon, merged := si.continuation(kind, name, d); merged {
+						id = canon
 						for _, m := range memberDecls(d) {
 							mkind, mname, mok := declKindName(m)
 							if !mok || mname == "" {
@@ -238,14 +221,12 @@ func Build(project, builtin, editor []*ast.File) *Registry {
 						}
 						continue
 					}
-					if _, exists := splits[key]; !exists {
-						splits[key] = &splitState{id: id, parts: []ast.Decl{d}}
-					}
+					si.noteFirst(kind, name, id, d)
 				}
 				r.symbols = append(r.symbols, Symbol{ID: id, Decl: d})
 				idx := len(r.symbols) - 1
 				if kind == KindComponent || kind == KindEnum {
-					splits[splitKey{kind, name}].idx = idx
+					si.noteIndexed(kind, name, idx)
 				}
 				r.entries[declKey{kind, name}] = append(r.entries[declKey{kind, name}], idx)
 				for _, m := range memberDecls(d) {
@@ -262,11 +243,7 @@ func Build(project, builtin, editor []*ast.File) *Registry {
 				raw = append(raw, pending{mod, im})
 			}
 		}
-		for _, st := range splits {
-			if len(st.parts) > 1 {
-				r.symbols[st.idx].Decl = mergeSplitDecl(st.parts)
-			}
-		}
+		si.finish(r)
 	}
 	add(OriginProject, project)
 	add(OriginBuiltin, builtin)
@@ -283,63 +260,6 @@ func Build(project, builtin, editor []*ast.File) *Registry {
 		}
 	}
 	return r
-}
-
-// splitMergeable reports whether d continues an already
-// indexed split declaration: a component when either side
-// carries an abstract/partial modifier (GRAMMAR §4.6), an
-// enum when either side is [partial] (§4.4). Plain duplicate
-// declarations never merge — ambiguity stays fail-closed.
-func splitMergeable(parts []ast.Decl, d ast.Decl) bool {
-	for _, p := range parts {
-		switch p := p.(type) {
-		case *ast.ComponentDecl:
-			if p.Modifier != "" {
-				return true
-			}
-		case *ast.EnumDecl:
-			if p.Partial {
-				return true
-			}
-		}
-	}
-	switch d := d.(type) {
-	case *ast.ComponentDecl:
-		return d.Modifier != ""
-	case *ast.EnumDecl:
-		return d.Partial
-	}
-	return false
-}
-
-// mergeSplitDecl folds split parts into one declaration view:
-// fields/members and decorators union in part order (a later
-// part may carry the [combine …] bases or [element] decorator
-// the first part lacks); identity comes from the first part.
-func mergeSplitDecl(parts []ast.Decl) ast.Decl {
-	switch first := parts[0].(type) {
-	case *ast.ComponentDecl:
-		out := *first
-		for _, p := range parts[1:] {
-			part := p.(*ast.ComponentDecl)
-			out.Fields = append(out.Fields, part.Fields...)
-			// Union decorators: a later part may carry the
-			// [combine …] base list the first part lacks
-			// (stock Player: combine on the StdLibrary main
-			// part, partials elsewhere sorted earlier).
-			out.Decorators = append(out.Decorators, part.Decorators...)
-		}
-		return &out
-	case *ast.EnumDecl:
-		out := *first
-		for _, p := range parts[1:] {
-			part := p.(*ast.EnumDecl)
-			out.Members = append(out.Members, part.Members...)
-			out.Decorators = append(out.Decorators, part.Decorators...)
-		}
-		return &out
-	}
-	return parts[0]
 }
 
 // declKindName maps one AST declaration to its registry kind
