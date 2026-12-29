@@ -24,7 +24,7 @@ Taxonomy (theo plan §2, phân loại theo **provenance**, không theo giá tr�
 - **S Sentinel**: không phải ID (`RetVoid=-1`, `RetSub=-2`, pin `0`=object).
 
 Bảng phân loại wire hiện có một nguồn duy nhất cho không gian ID:
-`idFieldSpaces` trong `compiler/internal/wire/schema.go:116` (27 field, 4 space
+`idFieldSpaces` trong `compiler/internal/wire/schema.go:116` (26 field, 4 space
 `type`/`owner.property`/`event`/`api`, port từ V1 `compwire.IDFieldSpaces`). Nâng cấp SOT
 đã lập ở plan §7: thêm cột provenance vào đúng bảng này thay vì tự phân loại rải rác.
 
