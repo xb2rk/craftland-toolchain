@@ -41,12 +41,15 @@ entity-backed string enum encoding, event WireID + checker
 listener binding, member-prop wire joins, editor negative-ID
 allocation, native-prop index seeding): cả hai project qua emit,
 generics, facts, graphrow, manifest và materialize — dừng ở stage
-**validate** (PVZ 1414 diag, fish-it 1759): `validate.owner`
-(prop operands của builtin components chưa có declaration trong
-bundle) và `validate.unresolved` (EnumItems/event/rule refs trỏ tới
-editor/builtin declarations chưa nằm trong bundle). Đây là câu hỏi
-về thành phần bundle + độ nghiêm của validator so với stock, không
-còn là gap của sema/lower/emit/assembly.
+validate.
+
+Sau đợt validate mirror merge (`validate.Options.Mirror` +
+`AllocatedEnums`, khôi phục generation.Context tables của V1):
+**PVZ và fish-it compile sạch end-to-end — 0 diag, bundleFiles
+330 / 526, deterministic qua hai lần compile.** Stock bundle cũng
+không chứa builtin/editor assemblies (Temp/Build của PVZ chỉ có
+project assemblies) — validator resolve stock refs từ mirror +
+snapshot tables, đúng thiết kế V1.
 
 Census cũ để tham chiếu (stage check): PVZ 230→…→35→21→10→7→0;
 fish-it 314→…→160→33→5→3→0.

@@ -242,6 +242,60 @@ func (t *symbolTables) mergeEditor(ed *toolchain.EditorSnapshot, fail failFunc) 
 	}
 }
 
+// mergeMirror declares builtin stock symbols from the mirror
+// tables (V1 generation.Context): types, enums, components
+// with their (signed native) properties, and events. The
+// mirror is trusted stock data: alias names sharing an ID
+// within it (and bundle declarations loaded first) win
+// silently — set-if-absent, never a conflict diagnostic.
+func (t *symbolTables) mergeMirror(m *toolchain.Mirror, fail failFunc) {
+	if m == nil {
+		return
+	}
+	declareQuiet := func(table map[uint64]string, id uint64, name string) {
+		if id == 0 || name == "" {
+			return
+		}
+		if _, exists := table[id]; !exists {
+			table[id] = name
+		}
+	}
+	for _, name := range sortedStringKeys(m.TypesByName) {
+		declareQuiet(t.types, uint64(m.TypesByName[name]), name)
+	}
+	for _, name := range sortedStringKeys(m.EnumsByName) {
+		declareQuiet(t.enums, uint64(m.EnumsByName[name]), name)
+	}
+	for _, file := range sortedStringKeys(m.ComponentsByFile) {
+		for _, name := range sortedStringKeys(m.ComponentsByFile[file]) {
+			comp := m.ComponentsByFile[file][name]
+			if comp.ID == 0 {
+				continue
+			}
+			declareQuiet(t.types, uint64(comp.ID), name)
+			if _, exists := t.components[uint64(comp.ID)]; !exists {
+				t.components[uint64(comp.ID)] = name
+			}
+			for _, pr := range comp.Props {
+				if pr.ID == 0 {
+					continue
+				}
+				pid := uint64(pr.ID)
+				if old, exists := t.propOwners[pid]; exists && old != uint64(comp.ID) {
+					continue // first file wins; mirror IDs are global
+				}
+				t.propOwners[pid] = uint64(comp.ID)
+				t.propNames[pid] = name + "." + pr.Name
+			}
+		}
+	}
+	for _, file := range sortedStringKeys(m.EventsByFile) {
+		for _, name := range sortedStringKeys(m.EventsByFile[file]) {
+			declareQuiet(t.events, uint64(m.EventsByFile[file][name]), name)
+		}
+	}
+}
+
 func (t *symbolTables) mergeEditorProps(ed *toolchain.EditorSnapshot) {
 	t.editorProps = map[uint64]toolchain.EditorProperty{}
 	if ed == nil {

@@ -178,6 +178,56 @@ func cloneFiles(in map[string][]byte) map[string][]byte {
 	return out
 }
 
+// TestMirrorMergeResolvesStockRefs pins the builtin mirror
+// declaration merge (V1 validate Context tables): stock
+// component/prop/enum references resolve from the mirror even
+// though no builtin assembly is in the bundle, and allocated
+// editor enum IDs (negative snapshot enums allocated locally
+// by the session) resolve from the caller-supplied table.
+func TestMirrorMergeResolvesStockRefs(t *testing.T) {
+	st := setupValid(t)
+	var negPropID int64 = -14052
+	negProp := uint64(negPropID)
+	manifest := fmt.Sprintf(`{
+  "ScriptDepend": {
+    %q: {
+      "Scripts": [],
+      "ComponentItems": [%d, 14],
+      "PartialPropItems": {%q: [%d], "14": [%d]},
+      "EnumItems": [%d, 777, 900001],
+      "EventItems": [%d]
+    },
+    %q: {"Scripts": [%q], "ComponentItems": [], "PartialPropItems": {}, "EnumItems": [], "EventItems": []}
+  },
+  "ModuleDepend": [],
+  "ForceExportScripts": {},
+  "GraphID2Path": {%q: "./Assets/Main.fcg", %q: "./Assets/Uses.fcg"},
+  "ElementEnumValueIDs": {}
+}`, st.mainID, compTypeID, fmt.Sprint(compTypeID), propID, negProp, enumID, eventID, st.usesID, st.mainID, st.mainID, st.usesID)
+	st.files[assembly.ScriptManifestFileName] = []byte(manifest)
+
+	mirror := &toolchain.Mirror{
+		EnumsByName: map[string]int64{"BuiltinEnum": 777},
+		ComponentsByFile: map[string]map[string]toolchain.MirrorComponent{
+			"StdLibrary.fcc": {"Entity": {Name: "Entity", ID: 14, Props: []toolchain.MirrorProp{{Name: "UserUID", ID: -14052}}}},
+		},
+	}
+	// Without the mirror/allocated tables the stock refs must
+	// stay unresolved (the merge is what resolves them).
+	bag := validate.Validate(validate.Options{Files: st.files})
+	if !bag.HasErrors() {
+		t.Fatalf("stock refs resolved without mirror tables")
+	}
+	bag = validate.Validate(validate.Options{
+		Files:          st.files,
+		Mirror:         mirror,
+		AllocatedEnums: map[uint64]string{900001: "EResUI"},
+	})
+	if bag.HasErrors() {
+		t.Fatalf("stock refs unresolved with mirror merge: %v", bag.Items())
+	}
+}
+
 func validateFiles(files map[string][]byte) (string, bool) {
 	bag := validate.Validate(validate.Options{Files: files})
 	var sb strings.Builder

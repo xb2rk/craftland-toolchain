@@ -37,7 +37,17 @@ const (
 type Options struct {
 	Files  map[string][]byte
 	Editor *toolchain.EditorSnapshot
-	Roles  map[uint64]assembly.OperandRole
+	// Mirror is the stock builtin mirror (BuiltinSymbol.json
+	// tables): builtin assemblies are not part of the bundle,
+	// so stock type/enum/component/prop/event references
+	// resolve from these declarations, exactly like V1's
+	// generation.Context tables.
+	Mirror *toolchain.Mirror
+	// AllocatedEnums maps locally allocated editor enum IDs
+	// (negative snapshot enums allocated by the session
+	// symbol phase) to their names.
+	AllocatedEnums map[uint64]string
+	Roles          map[uint64]assembly.OperandRole
 }
 
 type manifestDoc struct {
@@ -93,6 +103,10 @@ func Validate(opts Options) *contract.Bag {
 	t := newSymbolTables(opts.Editor)
 	t.loadAssemblies(files, fail)
 	t.mergeEditor(opts.Editor, fail)
+	t.mergeMirror(opts.Mirror, fail)
+	for id, name := range opts.AllocatedEnums {
+		t.declare("enum", id, name, fail)
+	}
 	t.validateAliases(fail)
 	t.mergeEditorProps(opts.Editor)
 

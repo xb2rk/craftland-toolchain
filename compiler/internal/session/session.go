@@ -192,7 +192,16 @@ func Compile(req Request) Result {
 		return abort(bag, "materialize")
 	}
 
-	if vb := validate.Validate(validate.Options{Files: bundle.Files, Editor: ed, Roles: roles}); vb.HasErrors() {
+	allocatedEnums := map[uint64]string{}
+	for id, sym := range assembly.SymbolNumbers(reg, al) {
+		if sym.Origin == sema.OriginEditor && sym.Kind == sema.KindEnum {
+			allocatedEnums[id] = sym.Name
+		}
+	}
+	if vb := validate.Validate(validate.Options{
+		Files: bundle.Files, Editor: ed, Mirror: gen.Mirror,
+		AllocatedEnums: allocatedEnums, Roles: roles,
+	}); vb.HasErrors() {
 		mergeBag(bag, vb)
 		return abort(bag, "validate")
 	}
