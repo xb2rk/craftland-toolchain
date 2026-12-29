@@ -57,19 +57,22 @@ Không khẳng định "không có môi trường" khi chưa kiểm tra path/has
 
 ```text
 compiler/
-  cmd/fccompile/
+  cmd/fccompile/ cmd/fcwrap/
   internal/
     contract/ dialect/ wire/ source/ toolchain/
     frontend/{ast,lexer,parser}/
     sema/ facts/ alloc/ ir/ lower/ emit/ assembly/ validate/
-    parity/ (test-only)  archguard/ (test-only)  testkit/ (test-only)
-    session/
+    parity/ archguard/ (test-only)  testkit/ (test-only)
+    session/ backend/ studiowrap/ blobstore/ parallel/
   FEATURE-MATRIX.json
   testdata/{core,edge,false_positive,corpus_v1,stock_oracle}/
 ```
 
 Luồng dữ liệu: `Snapshot → AST → sema(Ref + Facts) → alloc freeze → IR → wire .fcg/.fccb → index/row/manifest → validate`.
-Session chỉ orchestrate; cache/incremental/parallel/studiowrap là các row `deferred-seam` ở session (Phase 8+), không vào core.
+Session chỉ orchestrate. Các package ngoài lõi (đều qua seam có chủ sở hữu, không vào core):
+`blobstore` (cache store, Phase 9.1a), `backend` (identity/load/compile/publish, 9.4),
+`studiowrap` (Studio slot adapter, 9.6), `parallel` (worker pool tất định, 9.3) và
+`cmd/fcwrap`. Row `seam-daemon-hotreload` vẫn deferred (hoãn sau Phase 10 — xem ROADMAP).
 
 ## Luật kỹ thuật (bắt buộc)
 

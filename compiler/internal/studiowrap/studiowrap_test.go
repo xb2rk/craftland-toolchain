@@ -355,6 +355,51 @@ func TestConfigPrecedence(t *testing.T) {
 	}
 }
 
+// TestResolveRoute pins the pure kind×mode routing decision
+// (Phase 10 tour T12): publish/build are stock-owned unless
+// the dangerous double switch is on; dangerous mode set but
+// not unlocked never serves.
+func TestResolveRoute(t *testing.T) {
+	editor := Config{Mode: ModeEditor}
+	dangerLocked := Config{Mode: ModeDangerous}
+	dangerOpen := Config{Mode: ModeDangerous, DangerousEnv: true}
+	cases := []struct {
+		name       string
+		kind       string
+		cfg        Config
+		wantReason string
+		wantDanger bool
+	}{
+		{"publish editor mode", "publish", editor, "publish-direct", false},
+		{"build editor mode", "build", editor, "build-direct", false},
+		{"publish dangerous locked", "publish", dangerLocked, "publish-direct", false},
+		{"publish dangerous open", "publish", dangerOpen, "", true},
+		{"build dangerous open", "build", dangerOpen, "", true},
+		{"preview editor mode", "preview", editor, "", false},
+		{"empty kind editor mode", "", editor, "", false},
+		{"editor kind dangerous locked", "editor", dangerLocked, "dangerous-not-unlocked", false},
+		{"editor kind dangerous open", "editor", dangerOpen, "", false},
+		{"unknown kind", "frobnicate", editor, "unsupported-build-kind:frobnicate", false},
+		{"kind case folding", "Publish", editor, "publish-direct", false},
+	}
+	for _, tc := range cases {
+		got := resolveRoute(tc.kind, tc.cfg)
+		if got.stockReason != tc.wantReason || got.dangerous != tc.wantDanger {
+			t.Errorf("%s: resolveRoute(%q, mode=%s env=%v) = %+v, want reason=%q dangerous=%v",
+				tc.name, tc.kind, tc.cfg.Mode, tc.cfg.DangerousEnv, got, tc.wantReason, tc.wantDanger)
+		}
+	}
+	if r := modeStockReason(ModeOff); r != "mode-off" {
+		t.Errorf("modeStockReason(off) = %q", r)
+	}
+	if r := modeStockReason(ModeShadow); r != "" {
+		t.Errorf("modeStockReason(shadow) = %q, want serving", r)
+	}
+	if r := modeStockReason("bogus"); r != "unsupported-mode:bogus" {
+		t.Errorf("modeStockReason(bogus) = %q", r)
+	}
+}
+
 func TestProjectLockStealsStale(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, lockNameForPath(filepath.Join(dir, "Proj")))

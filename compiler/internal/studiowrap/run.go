@@ -105,29 +105,16 @@ func run(args []string, ownExe, cwd string, stdout, stderr io.Writer, hooks Hook
 	// (the app.asar publish flow), preview/editor is where our
 	// compiler serves. The dangerous mode is the single,
 	// doubly-gated exception.
-	dangerousUnlocked := cfg.Mode == ModeDangerous && cfg.DangerousEnv
-	switch k := strings.ToLower(kind); k {
-	case "publish", "build":
-		if !dangerousUnlocked {
-			return runStock(k + "-direct")
-		}
-		event.Dangerous = true
-		warn("DANGEROUS: %s invocation answered by this compiler (publish replacement)", k)
-	case "", "preview", "editor":
-		if cfg.Mode == ModeDangerous && !dangerousUnlocked {
-			return runStock("dangerous-not-unlocked")
-		}
-	default:
-		return runStock("unsupported-build-kind:" + kind)
+	r := resolveRoute(kind, cfg)
+	if r.stockReason != "" {
+		return runStock(r.stockReason)
 	}
-
-	switch cfg.Mode {
-	case ModeOff:
-		return runStock("mode-off")
-	case ModeShadow, ModeEditor, ModeDangerous:
-		// continue below
-	default:
-		return runStock("unsupported-mode:" + cfg.Mode)
+	if r.dangerous {
+		event.Dangerous = true
+		warn("DANGEROUS: %s invocation answered by this compiler (publish replacement)", strings.ToLower(kind))
+	}
+	if reason := modeStockReason(cfg.Mode); reason != "" {
+		return runStock(reason)
 	}
 
 	assetsAbs := resolvePath(cwd, parsed.values["-i"])
@@ -194,6 +181,50 @@ func run(args []string, ownExe, cwd string, stdout, stderr io.Writer, hooks Hook
 		return runShadow(cfg, &event, finish, warn, hooks, stockExe, cleaned, cwd, stdout, stderr, outAbs, loadOpts, compileOpts)
 	}
 	return runEditor(cfg, &event, finish, warn, hooks, stockExe, cleaned, cwd, stdout, stderr, outAbs, loadOpts, compileOpts)
+}
+
+// route is the pure kind×mode routing decision (Phase 10
+// tour T12): stockReason non-empty delegates to stock with
+// that telemetry reason; dangerous marks a publish/build
+// invocation answered by our compiler.
+type route struct {
+	stockReason string
+	dangerous   bool
+}
+
+// resolveRoute decides kind routing without any I/O: publish
+// and build are stock-owned unless the dangerous mode is
+// doubly unlocked (mode + env); preview/editor kinds proceed
+// unless dangerous mode is set but not unlocked.
+func resolveRoute(kind string, cfg Config) route {
+	dangerousUnlocked := cfg.Mode == ModeDangerous && cfg.DangerousEnv
+	switch k := strings.ToLower(kind); k {
+	case "publish", "build":
+		if !dangerousUnlocked {
+			return route{stockReason: k + "-direct"}
+		}
+		return route{dangerous: true}
+	case "", "preview", "editor":
+		if cfg.Mode == ModeDangerous && !dangerousUnlocked {
+			return route{stockReason: "dangerous-not-unlocked"}
+		}
+		return route{}
+	default:
+		return route{stockReason: "unsupported-build-kind:" + kind}
+	}
+}
+
+// modeStockReason returns the stock-delegation reason for a
+// mode that does not serve, or "" for serving modes.
+func modeStockReason(mode string) string {
+	switch mode {
+	case ModeOff:
+		return "mode-off"
+	case ModeShadow, ModeEditor, ModeDangerous:
+		return ""
+	default:
+		return "unsupported-mode:" + mode
+	}
 }
 
 // runEditor compiles with our backend and publishes into the
