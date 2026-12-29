@@ -85,10 +85,19 @@ func LoadInputs(opts LoadOptions) (PreparedInputs, error) {
 	}
 	gen := toolchain.NewGenerationFull(projectID, mirror, libs, editorLibs, stable, ed)
 
-	files, err := walkProject(absAssets, projectRoot)
+	paths, err := collectProjectPaths(absAssets, projectRoot)
 	if err != nil {
 		return PreparedInputs{}, err
 	}
+	// Single-read through source.Snapshot (Phase 10.2): each
+	// source file is read exactly once, paths normalized and
+	// sorted by the snapshot owner, per-file digests computed
+	// there. Files() hands session deep copies.
+	snap, err := source.ReadSnapshot(os.DirFS(projectRoot), paths)
+	if err != nil {
+		return PreparedInputs{}, err
+	}
+	files := snap.Files()
 	return PreparedInputs{
 		ProjectID:     projectID,
 		Kind:          opts.Kind,
@@ -96,6 +105,7 @@ func LoadInputs(opts LoadOptions) (PreparedInputs, error) {
 		AssetsDir:     absAssets,
 		Generation:    gen,
 		Files:         files,
+		Snapshot:      snap,
 		SourcesDigest: source.DigestFiles(files),
 		SourceCount:   len(files),
 	}, nil
@@ -118,10 +128,12 @@ func resolveRelease(flagVal string) (string, error) {
 	return filepath.Join(cache, "Programs", "Craftland Studio", "resources", "LocalData", "Utilities", "UGCLanguage", "release"), nil
 }
 
-// walkProject reads every .fcg/.fcc under the Assets dir with
-// paths relative to the project root, in sorted order.
-func walkProject(assetsDir, root string) ([]source.File, error) {
-	var files []source.File
+// collectProjectPaths lists every .fcg/.fcc under the Assets
+// dir as slash paths relative to the project root, sorted.
+// Reading the bytes themselves is source.ReadSnapshot's job
+// (single-read owner, Phase 10.2).
+func collectProjectPaths(assetsDir, root string) ([]string, error) {
+	var paths []string
 	err := filepath.WalkDir(assetsDir, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -133,20 +145,16 @@ func walkProject(assetsDir, root string) ([]source.File, error) {
 		if ext != ".fcg" && ext != ".fcc" {
 			return nil
 		}
-		data, err := os.ReadFile(p)
-		if err != nil {
-			return err
-		}
 		rel, err := filepath.Rel(root, p)
 		if err != nil {
 			return err
 		}
-		files = append(files, source.File{Path: filepath.ToSlash(rel), Bytes: data})
+		paths = append(paths, filepath.ToSlash(rel))
 		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
-	sort.Slice(files, func(i, j int) bool { return files[i].Path < files[j].Path })
-	return files, nil
+	sort.Strings(paths)
+	return paths, nil
 }

@@ -731,6 +731,10 @@ Big-bang/breaking-change được phép *trong ranh giới một package*; khôn
   244, `validate.Validate` ~250, `session.Compile` 172, `assembly.GraphRow` 165), helper trùng lặp,
   vùng field-ratchet đang căng, seam stringly còn sót. Mỗi finding gắn nhãn *xoá / đơn giản hoá /
   giữ (kèm lý do)*.
+- **10.2 `source.Snapshot` — DONE 2026-12-29**: giữ và nối vào `backend.LoadInputs` làm
+  single-read owner (đọc một lần qua `ReadSnapshot`, `Compile` lấy file từ snapshot);
+  cắt `Len`/`File`/`ByPath`/`Digest` không caller cùng index/digest trùng lặp nội bộ.
+  Digest vẫn thuộc `source.DigestFiles` nên identity/L3 không đổi byte nào.
 - **10.1 Xoá chết đợt 1 — DONE 2026-12-29**: xoá 15 hàm unreachable (alloc/contract/backend/
   toolchain/assembly), deadcode 68→53, vài mục giữ lại có chủ ý vì test/archguard pin
   (`Exceeded`, `Bag.Sorted`, snapshot getters, `All*` enumerations) — chi tiết ở mục

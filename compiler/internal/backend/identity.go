@@ -61,10 +61,15 @@ type PreparedInputs struct {
 	Root      string `json:"-"`
 	AssetsDir string `json:"-"`
 
-	Generation    *toolchain.Generation `json:"-"`
-	Files         []source.File         `json:"-"`
-	SourcesDigest string                `json:"sourcesDigest"`
-	SourceCount   int                   `json:"sourceCount"`
+	Generation *toolchain.Generation `json:"-"`
+	Files      []source.File         `json:"-"`
+	// Snapshot is the immutable single-read of Files when
+	// loaded via LoadInputs (Phase 10.2: source.Snapshot kept
+	// and wired in as the loader owner). Nil for hand-built
+	// inputs (tests), which fall back to Files directly.
+	Snapshot      *source.Snapshot `json:"-"`
+	SourcesDigest string           `json:"sourcesDigest"`
+	SourceCount   int              `json:"sourceCount"`
 }
 
 // BundleIdentity is the complete content-addressed identity of a

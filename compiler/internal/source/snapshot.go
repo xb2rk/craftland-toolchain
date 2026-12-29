@@ -23,10 +23,14 @@ type File struct {
 // Snapshot is an immutable compile input snapshot. IDs are
 // assigned 1..n in sorted-path order, so the same input set
 // always yields the same IDs regardless of argument order.
+//
+// Phase 10.2: Snapshot was kept (owner decision) but trimmed to
+// the surface production actually uses — ReadSnapshot + Files.
+// The previous Len/File/ByPath/Digest accessors had no callers
+// outside this package's tests and were deleted; per-file
+// digests remain on File, and set digests are DigestFiles.
 type Snapshot struct {
-	files  []File
-	byPath map[string]contract.FileID
-	digest contract.Digest
+	files []File
 }
 
 // Files returns a deep copy of files in deterministic order: the
@@ -42,49 +46,6 @@ func (s *Snapshot) Files() []File {
 		out[i] = File{ID: f.ID, Path: f.Path, Digest: f.Digest, Bytes: append([]byte(nil), f.Bytes...)}
 	}
 	return out
-}
-
-// Len returns the number of files in the snapshot.
-func (s *Snapshot) Len() int {
-	if s == nil {
-		return 0
-	}
-	return len(s.files)
-}
-
-// File returns a copy of the file with the given ID.
-func (s *Snapshot) File(id contract.FileID) (File, bool) {
-	if s == nil || id == contract.NoFileID {
-		return File{}, false
-	}
-	i := int(id - 1)
-	if i < 0 || i >= len(s.files) {
-		return File{}, false
-	}
-	f := s.files[i]
-	f.Bytes = append([]byte(nil), f.Bytes...)
-	return f, true
-}
-
-// ByPath normalizes p and returns the matching file copy.
-func (s *Snapshot) ByPath(p string) (File, bool) {
-	if s == nil {
-		return File{}, false
-	}
-	id, ok := s.byPath[NormalizePath(p)]
-	if !ok {
-		return File{}, false
-	}
-	return s.File(id)
-}
-
-// Digest returns the snapshot content digest (over sorted
-// path+file-digest pairs).
-func (s *Snapshot) Digest() contract.Digest {
-	if s == nil {
-		return contract.Digest{}
-	}
-	return s.digest
 }
 
 // DigestFiles hashes a file set independent of slice order:
@@ -159,18 +120,13 @@ func ReadSnapshot(fsys fs.FS, paths []string) (*Snapshot, error) {
 	slices.Sort(normalized)
 
 	files := make([]File, 0, len(normalized))
-	byPath := make(map[string]contract.FileID, len(normalized))
-	parts := make([][]byte, 0, len(normalized)*2)
 	for i, p := range normalized {
 		b, err := fs.ReadFile(fsys, p)
 		if err != nil {
 			return nil, fmt.Errorf("source: read %s: %w", p, err)
 		}
 		id := contract.FileID(i + 1)
-		f := File{ID: id, Path: p, Digest: contract.SumSHA256(b), Bytes: append([]byte(nil), b...)}
-		files = append(files, f)
-		byPath[p] = id
-		parts = append(parts, []byte(p), f.Digest[:])
+		files = append(files, File{ID: id, Path: p, Digest: contract.SumSHA256(b), Bytes: append([]byte(nil), b...)})
 	}
-	return &Snapshot{files: files, byPath: byPath, digest: contract.SumParts(parts...)}, nil
+	return &Snapshot{files: files}, nil
 }

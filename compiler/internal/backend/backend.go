@@ -9,6 +9,7 @@ import (
 	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/sema"
 	"craftland/compiler/internal/session"
+	"craftland/compiler/internal/source"
 )
 
 // ErrCompileFailed marks a compile rejected by diagnostics
@@ -50,9 +51,16 @@ func (b *Backend) Compile(in PreparedInputs, opts CompileOptions) (VerifiedBundl
 	if ed := in.Generation.Editor; ed != nil {
 		gate.Enforce = ed.Contract.EnforcePlatform
 	}
+	files := in.Files
+	if in.Snapshot != nil {
+		files = in.Snapshot.Files()
+	}
+	if in.SourcesDigest == "" {
+		in.SourcesDigest = source.DigestFiles(files)
+	}
 	res := session.Compile(session.Request{
 		Generation: in.Generation,
-		Files:      in.Files,
+		Files:      files,
 		Mode:       opts.Mode,
 		Manifest:   opts.Manifest,
 		Gate:       gate,

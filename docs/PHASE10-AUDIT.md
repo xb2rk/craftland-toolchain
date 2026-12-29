@@ -63,13 +63,14 @@ Phase 3). `archived/` đóng băng, không viết lại.
   bảng format, không phải độ phức tạp.
 
 ### source (185 dòng) — finding lớn nhất đợt
-- P10-source-01 **REDESIGN (quyết định kiến trúc)**: toàn bộ API
+- P10-source-01 **REDESIGN (quyết định kiến trúc) — ĐÃ LÀM ở 10.2**: toàn bộ API
   `Snapshot` (`ReadSnapshot`, `Files`, `Len`, `File`, `ByPath`, `Digest`)
   unreachable từ cả hai cmd — session/backend làm việc thẳng với
   `[]source.File`. Hoặc nối `Snapshot` vào đường nạp của backend (đây là
   hình dạng daemon tương lai cần) hoặc xoá cả package API này, chỉ giữ
   `File`/`DigestFiles`/`NormalizePath`. Không giữ trạng thái "có mà không
-  ai dùng" thêm một phase nữa.
+  ai dùng" thêm một phase nữa. → Kết quả: giữ + nối vào LoadInputs, cắt
+  4 method thừa (xem mục Kết quả thực thi 10.2).
 
 ### toolchain (1.500 dòng)
 - P10-toolchain-01 **DELETE**: `NewGeneration` (wrapper không caller —
@@ -267,3 +268,17 @@ parse snapshot; Phase 11 có thể cần registration IDs), các `All*`
 enumeration ở dialect/ir (test pin vocabulary + archguard exhaustiveness).
 Nhóm sema ~22 hàm unreachable để dành 10.6 rà soát theo từng symbol đối
 chiếu test nội bộ sema.
+
+## Kết quả thực thi 10.2 (2026-12-29)
+
+Chủ dự án chốt **giữ** `source.Snapshot` — và nối nó vào đường nạp thật thay
+vì giữ dạng chết: `backend.LoadInputs` giờ thu thập path (.fcg/.fcc) rồi đọc
+một lần qua `source.ReadSnapshot` (single-read owner), `PreparedInputs` mang
+theo `Snapshot`, `Backend.Compile` lấy file từ snapshot khi có (fallback
+`Files` cho input dựng tay ở test). Phần thừa của API cũ bị cắt: `Len`/
+`File`/`ByPath`/`Digest` (0 caller production) cùng `byPath` index và phép
+tính digest trùng lặp trong `ReadSnapshot` — set-digest vẫn thuộc
+`source.DigestFiles` như cũ nên BundleIdentity và L3 key không đổi một byte
+nào. Deadcode sau 10.2: 47 unreachable (cụm Snapshot biến mất hoàn toàn khỏi
+danh sách). Test của source được viết lại theo bề mặt còn lại
+(ReadSnapshot/Files/NormalizePath + DigestFiles).

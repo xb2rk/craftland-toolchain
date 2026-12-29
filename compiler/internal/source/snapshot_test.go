@@ -25,10 +25,10 @@ func TestReadSnapshotDeterministicOrderAndDigests(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if snap.Len() != 2 {
-		t.Fatalf("Len = %d, want 2", snap.Len())
-	}
 	files := snap.Files()
+	if len(files) != 2 {
+		t.Fatalf("len(Files()) = %d, want 2", len(files))
+	}
 	if files[0].Path != "Assets/Lib.fcc" || files[0].ID != contract.FileID(1) {
 		t.Fatalf("files[0] = %+v, want Assets/Lib.fcc ID 1", files[0])
 	}
@@ -47,31 +47,21 @@ func TestReadSnapshotDeterministicOrderAndDigests(t *testing.T) {
 			t.Fatalf("%s bytes mismatch", f.Path)
 		}
 	}
-	// ByPath normalizes separators the same way ReadSnapshot does.
-	got, ok := snap.ByPath(`Assets\Main.fcg`)
-	if !ok || got.ID != contract.FileID(2) {
-		t.Fatalf("ByPath backslash = %v,%v", got, ok)
-	}
-	if _, ok := snap.ByPath("Assets/Missing.fcg"); ok {
-		t.Fatal("missing path must not resolve")
-	}
-	if _, ok := snap.File(contract.NoFileID); ok {
-		t.Fatal("NoFileID must not resolve")
-	}
-	if _, ok := snap.File(contract.FileID(99)); ok {
-		t.Fatal("out-of-range ID must not resolve")
-	}
-	if snap.Digest().IsZero() {
-		t.Fatal("snapshot digest must be non-zero")
-	}
 	// Deterministic: a second read of the same inputs (even in
-	// different argument order) yields the same digest.
+	// different argument order) yields identical files and the
+	// same set digest via DigestFiles (the one digest owner).
 	snap2, err := source.ReadSnapshot(fsys, []string{"Assets/Lib.fcc", "Assets/Main.fcg"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if snap2.Digest() != snap.Digest() {
-		t.Fatal("snapshot digest must not depend on input argument order")
+	files2 := snap2.Files()
+	if len(files2) != len(files) || source.DigestFiles(files2) != source.DigestFiles(files) {
+		t.Fatal("snapshot content must not depend on input argument order")
+	}
+	for i := range files {
+		if files[i].Path != files2[i].Path || string(files[i].Bytes) != string(files2[i].Bytes) {
+			t.Fatalf("file %d differs across reads", i)
+		}
 	}
 }
 
@@ -86,12 +76,6 @@ func TestSnapshotImmutability(t *testing.T) {
 	again := snap.Files()
 	if again[0].Path != "Assets/Main.fcg" || again[0].Bytes[0] == 'X' {
 		t.Fatalf("snapshot mutated through returned File: %+v", again[0])
-	}
-	one, _ := snap.File(contract.FileID(1))
-	one.Bytes[0] = 'Y'
-	two, _ := snap.File(contract.FileID(1))
-	if two.Bytes[0] == 'Y' {
-		t.Fatal("snapshot mutated through File() result")
 	}
 }
 
@@ -141,41 +125,19 @@ func TestNormalizePath(t *testing.T) {
 	}
 }
 
-// Audit additions (Step 1): nil-snapshot and miss-path behavior.
-func TestSnapshotNilAndMiss(t *testing.T) {
+// Nil-snapshot behavior: Files() on a nil snapshot is empty.
+func TestSnapshotNil(t *testing.T) {
 	var nilSnap *source.Snapshot
-	if nilSnap.Len() != 0 {
-		t.Errorf("nil Len = %d, want 0", nilSnap.Len())
-	}
-	if nilSnap.Digest() != (contract.Digest{}) {
-		t.Errorf("nil Digest must be zero")
-	}
-	if _, ok := nilSnap.ByPath("Assets/Main.fcg"); ok {
-		t.Errorf("nil ByPath must miss")
-	}
-	if _, ok := nilSnap.File(1); ok {
-		t.Errorf("nil File must miss")
-	}
 	if files := nilSnap.Files(); len(files) != 0 {
 		t.Errorf("nil Files = %v, want empty", files)
 	}
-
 	snap, err := source.ReadSnapshot(fstest.MapFS{
 		"Assets/Main.fcg": {Data: []byte("graph A {}")},
 	}, []string{"Assets/Main.fcg"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if snap.Len() != 1 || snap.Digest() == (contract.Digest{}) {
-		t.Errorf("Len/Digest = %d/%v, want 1/nonzero", snap.Len(), snap.Digest())
-	}
-	if _, ok := snap.ByPath("Assets/Missing.fcg"); ok {
-		t.Errorf("ByPath miss must return false")
-	}
-	if _, ok := snap.ByPath("Assets\\Main.fcg"); !ok {
-		t.Errorf("ByPath must normalize backslashes")
-	}
-	if _, ok := snap.File(contract.FileID(99)); ok {
-		t.Errorf("File(99) out of range must miss")
+	if files := snap.Files(); len(files) != 1 || files[0].Path != "Assets/Main.fcg" {
+		t.Errorf("Files() = %+v, want the single Assets/Main.fcg", files)
 	}
 }
