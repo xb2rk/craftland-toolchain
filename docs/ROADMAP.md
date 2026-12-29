@@ -699,8 +699,8 @@ Thứ tự increment:
    `internal/studiowrap` + `cmd/fcwrap`. Routing theo kind (env `FCC_BUILD_KIND`): publish/build
    luôn stock-direct, preview/editor vào mode `off|shadow|serve|dangerous` (serve là
    mặc định, `editor` là alias legacy được canonicalize về serve); mode `dangerous` mới cho phép
-   thay slot publish nhưng đòi **hai công tắc** (mode + `FC_WRAP_DANGEROUS=1`) và allowlist tường
-   minh, telemetry gắn cờ. Flag lạ + delegate flags (`-k/-m/-c/-agent/-session/-beta`...) đi
+   thay slot publish nhưng đòi **hai công tắc** (mode + consent: `FC_WRAP_DANGEROUS=1` hoặc
+   slot-local `dangerousEnabled:true` cạnh binary) và allowlist tường minh, telemetry gắn cờ. Flag lạ + delegate flags (`-k/-m/-c/-agent/-session/-beta`...) đi
    stock nguyên xi. Config Go-native: mặc định code ← file JSON (`.fcwrap.json` ở project root
    hoặc cạnh binary) ← dev flags `-fcwrap-*` (lớp CLI khi chạy tay); env chỉ còn bootstrap
    (`FC_WRAP_CONFIG`) + kill-switch rollback. Workers/cache/lock timeout/allowlist đều cấu hình
@@ -710,11 +710,15 @@ Thứ tự increment:
    Kiểm chứng binary với stock thật trên bản sao LethalRun: editor = output fccompile
    byte-identical; dangerous chỉ mở khi đủ hai khoá; shadow publish đúng cây stock vừa chạy
    (stock tự nó không tất định giữa hai lần chạy) và ghi diffs đúng lớp ledger đã biết.
-   Sửa 2026-12-29 (chủ dự án): serve cũng trả lời publish/build (lỗi compile vẫn fallback
-   stock; telemetry phân biệt bằng kind+mode+status); off/shadow giữ publish stock-owned;
-   dangerous giữ nguyên hai khoá + allowlist tường minh như đường thay-publish có đánh dấu
-   riêng. Lý do: luồng publish từ Studio bị stock-direct ~67s trên PVZ trong khi editor
-   serve ~4s — mode serve đã cài nhưng không bao phủ compile publish.
+   Sửa 2026-12-29 (chủ dự án): định nghĩa routing được khôi phục đúng nghĩa — serve/editor
+   chỉ sở hữu luồng editor/debug (preview/editor: save UI, auto-save, play preview);
+   publish/build chỉ qua mode `dangerous` (thử nghiệm publish bằng compiler mình), giữ
+   nguyên hai khoá + allowlist + telemetry gắn cờ. Điểm nghẽn cũ là khoá env
+   (`FC_WRAP_DANGEROUS=1`) không bấm được từ Studio desktop, nên consent thứ hai chuyển
+   sang file máy cục bộ cạnh binary slot (`fcwrap.json`, trường `dangerousEnabled`,
+   installer ghi một lần, không ghi đè, không commit được): intent (mode+allowlist) ở
+   config project, consent ở máy. Env/dev-flag vẫn là đường tắt cho CLI chạy tay.
+   app.asar giữ nguyên vai gắn nhãn `FCC_BUILD_KIND`, không bypass patch catalog.
 
 **Cổng của mỗi mục:** output phải *không đổi* so với đường không cache/không parallel/đầy đủ
 (invariant parity trên fixture của Phase 5–6) — cache/parallel chỉ được nhanh hơn, không được khác;

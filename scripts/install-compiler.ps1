@@ -91,6 +91,7 @@ try {
             cacheEnabled       = $true
             cacheMaxAgeDays    = 14
             lockTimeoutSeconds = 600
+            dangerousEnabled   = $false
         }
         ($cfg | ConvertTo-Json) | Set-Content -Path $cfgPath -Encoding UTF8
         Write-Host "wrote config template $cfgPath (mode: serve; edit stockExe/mode as needed)"
@@ -113,7 +114,7 @@ try {
         Write-Host "WARNING: installing fccompile into the Studio compiler slot:" -ForegroundColor Yellow
         Write-Host "  slot:   $slotExe"
         Write-Host "  backup: $backup (created from current stock binary if absent)"
-        Write-Host "Mode in fcwrap.json still decides routing (serve default = ours answers preview and publish builds with stock fallback on failure; off/shadow keep publish stock)."
+        Write-Host "Mode in fcwrap.json still decides routing (serve default = ours answers preview/editor debug builds with stock fallback; publish/build stay stock unless dangerous mode is unlocked in the project config + slot consent)."
         $confirm = Read-Host "Type REPLACE to continue"
         if ($confirm -ne "REPLACE") { Write-Host "aborted; bin install above is unaffected"; return }
         if ((Test-Path $slotExe) -and -not (Test-Path $backup)) {

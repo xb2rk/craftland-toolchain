@@ -1,12 +1,13 @@
 // Package studiowrap is the Studio slot adapter: it sits where
 // Studio expects the stock fccompile.exe and routes each
 // invocation to stock, shadow comparison, or this compiler
-// (backend) according to a resolved Config. In serve mode
-// this compiler answers every build kind — preview/editor
-// and publish/build alike — falling back to stock on any
-// compile failure; off/shadow keep publish/build
-// stock-owned, and the dangerous mode additionally marks
-// publish replacement when doubly unlocked.
+// (backend) according to a resolved Config. Serve/editor own
+// the editor/debug flows (preview/editor kinds: UI save,
+// auto-save, play preview); publish/build invocations go to
+// stock unless the dangerous mode — the explicit experiment
+// switch for answering publish/build with this compiler —
+// is unlocked by env or by slot-local consent (see
+// Config.DangerousLocal).
 //
 // Configuration is Go-native, not machine-env: one
 // Config struct resolved from defaults <- JSON config file <-
@@ -44,8 +45,9 @@ const (
 )
 
 // DefaultMode is used when no config file or flag says otherwise:
-// serve (ours answers preview/editor and publish/build
-// invocations; any compiler failure falls back to stock).
+// serve (ours answers preview/editor builds and falls back
+// to stock on failure; publish/build stay stock-owned unless
+// dangerous mode is unlocked).
 const DefaultMode = ModeServe
 
 // Config is the complete wrapper configuration. JSON field names
@@ -79,11 +81,22 @@ type Config struct {
 	TelemetryPath string `json:"telemetryPath,omitempty"`
 	// LockTimeoutSeconds bounds project-lock acquisition.
 	LockTimeoutSeconds int `json:"lockTimeoutSeconds,omitempty"`
-	// DangerousEnv is the second unlock switch for the
-	// dangerous mode; it must be set in the environment at
-	// runtime (FC_WRAP_DANGEROUS) — a committable config file
-	// alone can never enable publish replacement.
+	// DangerousEnv is one unlock switch for the dangerous
+	// mode, set in the environment at runtime
+	// (FC_WRAP_DANGEROUS) or by the -fcwrap-dangerous dev
+	// flag.
 	DangerousEnv bool `json:"-"`
+	// DangerousLocal is the slot-local consent switch: true
+	// when the wrapper's own slot directory config
+	// (fcwrap.json beside the binary, written by the
+	// installer and never committable) carries
+	// "dangerousEnabled": true. It exists so a desktop
+	// Studio launch — whose process environment the user
+	// cannot set — can still unlock dangerous mode, while a
+	// committable project config alone never can: intent
+	// (mode dangerous + allowlist) may live in the project
+	// file, consent lives on the machine.
+	DangerousLocal bool `json:"-"`
 }
 
 // DefaultConfig returns the built-in defaults (no file, no flags).
@@ -163,6 +176,32 @@ type fileConfig struct {
 	Allowlist         []string `json:"allowlist,omitempty"`
 	TelemetryPath     *string  `json:"telemetryPath,omitempty"`
 	LockTimeoutSecond *int     `json:"lockTimeoutSeconds,omitempty"`
+	// DangerousEnabled is parsed only so the slot-local file
+	// may carry it without tripping DisallowUnknownFields;
+	// apply deliberately ignores it — consent is honored
+	// solely through slotDangerousConsent on the slot file.
+	DangerousEnabled *bool `json:"dangerousEnabled,omitempty"`
+}
+
+// slotDangerousConsent reports the machine-local dangerous
+// consent: true only when <exeDir>/fcwrap.json exists and
+// carries "dangerousEnabled": true. Missing, malformed or
+// false config never consents. The slot file is read
+// independently of the main config precedence so project
+// intent (mode dangerous + allowlist) and machine consent
+// compose instead of one file shadowing the other.
+func slotDangerousConsent(exeDir string) bool {
+	data, err := os.ReadFile(filepath.Join(exeDir, "fcwrap.json"))
+	if err != nil {
+		return false
+	}
+	var probe struct {
+		DangerousEnabled *bool `json:"dangerousEnabled"`
+	}
+	if json.Unmarshal(data, &probe) != nil || probe.DangerousEnabled == nil {
+		return false
+	}
+	return *probe.DangerousEnabled
 }
 
 // apply overlays the file's present fields onto c.

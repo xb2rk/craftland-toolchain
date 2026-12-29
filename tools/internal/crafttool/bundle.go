@@ -285,9 +285,51 @@ func cmdInstall(root string, args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "install: %v\n", err)
 		return 1
 	}
+	if created, werr := writeSlotConfigTemplate(*slot); werr != nil {
+		fmt.Fprintf(stderr, "[install] slot config template: %v\n", werr)
+	} else if created {
+		fmt.Fprintf(stdout, "[install] wrote slot config template %s (mode serve; dangerousEnabled false — flip it plus a project mode:dangerous+allowlist to experiment with publish)\n", filepath.Join(*slot, "fcwrap.json"))
+	}
 	fmt.Fprintf(stdout, "[install] wrapper installed into %s\n", filepath.Join(*slot, "fccompile_external.exe"))
 	fmt.Fprintln(stdout, "[install] rollback: crafttool uninstall (restores fccompile_external.real.exe)")
 	return 0
+}
+
+const slotConfigTemplate = `{
+  "mode": "serve",
+  "stockExe": "",
+  "workers": 0,
+  "cacheEnabled": true,
+  "cacheMaxAgeDays": 14,
+  "lockTimeoutSeconds": 600,
+  "dangerousEnabled": false
+}
+`
+
+// writeSlotConfigTemplate lays down the machine-local slot
+// config beside the wrapper binary exactly once. The file
+// carries the dangerous-mode consent switch
+// ("dangerousEnabled"): the installer never overwrites an
+// existing file, so a user's consent survives reinstalls,
+// and a fresh install defaults consent off. Reports whether
+// the file was created.
+func writeSlotConfigTemplate(slotDir string) (bool, error) {
+	path := filepath.Join(slotDir, "fcwrap.json")
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+	if err != nil {
+		if os.IsExist(err) {
+			return false, nil
+		}
+		return false, err
+	}
+	if _, err := f.WriteString(slotConfigTemplate); err != nil {
+		_ = f.Close()
+		return false, err
+	}
+	if err := f.Close(); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 // resolveCandidate locates the fccompiler binary inside a bundle zip,
