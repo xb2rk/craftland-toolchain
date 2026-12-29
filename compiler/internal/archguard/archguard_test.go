@@ -407,7 +407,7 @@ var fieldRatchet = map[string]int{
 	"sema.GenericTypePayload": 2,
 	// sema cast (Phase 3 cast) + call (Phase 3 call-candidates):
 	// input descriptors and match results at landing size.
-	"sema.ValueForm":          5,
+	"sema.ValueForm":          7, // +CtorTarget/HasCtor: fresh builtin New() call identity (V1 value.Call.Target, Pattern F constructor rule)
 	"sema.CastValue":          2,
 	"sema.CastResult":         4,
 	"sema.CallParam":          3,

@@ -1,11 +1,15 @@
 package sema_test
 
 import (
+	"strings"
 	"testing"
 
+	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/frontend/ast"
+	"craftland/compiler/internal/frontend/parser"
 	"craftland/compiler/internal/sema"
+	"craftland/compiler/internal/source"
 )
 
 // sema-collections red tests. Semantics: V1 bind/collection_ir.go
@@ -93,10 +97,7 @@ func TestIndexReadWrite(t *testing.T) {
 func TestConstructorFits(t *testing.T) {
 	reg := typeFixtureRegistry(t)
 	i := sc(dialect.BuiltinInt)
-	newList := sema.Candidate{
-		Builtin: true, Module: "List.fcc", HasTarget: true,
-		Target: sema.SymbolID{Origin: sema.OriginBuiltin, Module: "List.fcc", Kind: sema.KindFunc, Name: "New"},
-	}
+	newList := sema.SymbolID{Origin: sema.OriginBuiltin, Module: "List.fcc", Kind: sema.KindFunc, Name: "New"}
 	if !reg.ConstructorFits(listTypeOf(i), newList) {
 		t.Errorf("List.New must fit List<int>")
 	}
@@ -104,14 +105,26 @@ func TestConstructorFits(t *testing.T) {
 		t.Errorf("List.New must not fit Map")
 	}
 	notNew := newList
-	notNew.Target.Name = "Clone"
+	notNew.Name = "Clone"
 	if reg.ConstructorFits(listTypeOf(i), notNew) {
 		t.Errorf("List.Clone must not fit constructor rule")
 	}
 	src := newList
-	src.Builtin = false
+	src.Origin = sema.OriginProject
 	if reg.ConstructorFits(listTypeOf(i), src) {
 		t.Errorf("source candidate must not fit")
+	}
+	// CompatibleValue: a fresh List.New() call (List<object>
+	// result) fits any List<T> target; a plain List<object>
+	// runtime value does not (V1 collectionConstructorFits).
+	o := sc(dialect.BuiltinObject)
+	fresh := sema.CastValue{Type: sema.ListType(o),
+		Form: sema.ValueForm{Kind: sema.FormRuntime, CtorTarget: newList, HasCtor: true}}
+	if !reg.CompatibleValue(listTypeOf(i), fresh, sema.AssignCompat(false)) {
+		t.Errorf("fresh List.New call must fit List<int> target")
+	}
+	if reg.CompatibleValue(listTypeOf(i), rv(sema.ListType(o)), sema.AssignCompat(false)) {
+		t.Errorf("plain List<object> value must not fit List<int> target")
 	}
 }
 
@@ -125,6 +138,17 @@ func TestCollectionLiterals(t *testing.T) {
 	}
 	if _, ok := reg.ListLiteralResult(listTypeOf(i), []sema.CastValue{rv(s)}); ok {
 		t.Errorf("string item in List<int> must reject")
+	}
+	// Nil items fit nullable element types (stock shape:
+	// List<entity<Entity>> = {nil, nil}).
+	bareEnt := sema.GenericType("entity", nil)
+	got, ok = reg.ListLiteralResult(sema.ListType(bareEnt),
+		[]sema.CastValue{sema.NilCastValue(), sema.NilCastValue()})
+	if !ok {
+		t.Errorf("nil items in List<entity> must accept, got %+v", got)
+	}
+	if _, ok := reg.ListLiteralResult(listTypeOf(i), []sema.CastValue{sema.NilCastValue()}); ok {
+		t.Errorf("nil item in List<int> must reject")
 	}
 	// Expected object with no explicit type becomes List<object>.
 	got, ok = reg.ListLiteralResult(o, []sema.CastValue{rv(i), rv(s)})
@@ -190,6 +214,32 @@ func TestIndexedCompoundAndCapture(t *testing.T) {
 	}
 	if sema.NeedsTempCapture(sema.EnumItemValue(i, 0, false, false)) {
 		t.Errorf("enum item must not capture")
+	}
+}
+
+// TestCheckerIndexedCompoundAtCheckerSite pins the checker
+// wiring: IndexedCompoundOK takes the base collection type,
+// not the index-read element type.
+func TestCheckerIndexedCompoundAtCheckerSite(t *testing.T) {
+	src := `
+static graph G {
+  counts Map<string, int>
+  func Inc(key string, n int) {
+    counts[key] += n
+  }
+}
+`
+	bag := &contract.Bag{}
+	f := parser.ParseFile(source.File{ID: 1, Path: "Assets/G.fcg", Bytes: []byte(src)}, bag)
+	if f == nil {
+		t.Fatalf("parse failed")
+	}
+	reg := sema.Build([]*ast.File{f}, nil, nil, nil)
+	res := sema.CheckProgram(reg, []*ast.File{f}, sema.PlatformGate{})
+	for _, d := range res.Diags.Items() {
+		if strings.Contains(d.Message, "indexed compound") {
+			t.Fatalf("indexed compound rejected at checker site: %v (all: %v)", d.Message, res.Diags.Items())
+		}
 	}
 }
 

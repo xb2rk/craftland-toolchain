@@ -103,16 +103,26 @@ func (r *Registry) IndexWriteOK(base TypeHandle, key, value CastValue) bool {
 		r.CompatibleValue(elem, value, AssignCompat(false))
 }
 
-// ConstructorFits reports whether cand is the builtin New
+// ConstructorFits reports whether target is the builtin New
 // constructor supplying an untyped container for typ's family
 // (V1 collectionConstructorFits).
-func (r *Registry) ConstructorFits(typ TypeHandle, cand Candidate) bool {
+func (r *Registry) ConstructorFits(typ TypeHandle, target SymbolID) bool {
 	fam, _, _, ok := r.Decompose(typ)
-	if !ok || !cand.Builtin || !cand.HasTarget || cand.Target.Name != "New" {
+	if !ok || target.Origin != OriginBuiltin || target.Kind != KindFunc || target.Name != "New" {
 		return false
 	}
 	spec, ok := CollectionABISpec(fam)
-	return ok && cand.Module == spec.Library
+	return ok && target.Module == spec.Library
+}
+
+// valueConstructorFits reports whether arg is a fresh builtin
+// New() call whose untyped container fits want (V1
+// assignmentCompatibleAtMode's collectionConstructorFits arm).
+func (r *Registry) valueConstructorFits(want TypeHandle, arg CastValue) bool {
+	if !arg.Form.HasCtor {
+		return false
+	}
+	return r.ConstructorFits(want, arg.Form.CtorTarget)
 }
 
 // ListLiteralResult types a list literal against an expected
@@ -134,7 +144,7 @@ func (r *Registry) ListLiteralResult(expected TypeHandle, items []CastValue) (Ty
 		return TypeHandle{}, false
 	}
 	for _, it := range items {
-		if !it.Type.Valid() || !r.CompatibleValue(elem, it, AssignCompat(false)) {
+		if (it.Form.Kind != FormNil && !it.Type.Valid()) || !r.CompatibleValue(elem, it, AssignCompat(false)) {
 			return TypeHandle{}, false
 		}
 	}
@@ -149,7 +159,8 @@ func (r *Registry) MapLiteralResult(expected TypeHandle, entries [][2]CastValue)
 		return TypeHandle{}, false
 	}
 	for _, e := range entries {
-		if !e[0].Type.Valid() || !e[1].Type.Valid() ||
+		if (e[0].Form.Kind != FormNil && !e[0].Type.Valid()) ||
+			(e[1].Form.Kind != FormNil && !e[1].Type.Valid()) ||
 			!r.CompatibleValue(keyType, e[0], AssignCompat(false)) ||
 			!r.CompatibleValue(elem, e[1], AssignCompat(false)) {
 			return TypeHandle{}, false

@@ -22,6 +22,11 @@ Sau fix enum bare-member (xem dưới): PVZ **182**, fish-it **164**.
 Sau Pattern F hoàn thiện + ma trận nil stock-probe: PVZ **173**, fish-it **160**.
 Sau out-var bindAfter commit (V1 bindOperator): PVZ **35**, fish-it **160**.
 Sau string-rule trước alias expansion: PVZ **21**, fish-it **33**.
+Sau cast builtin-define + indexed-compound base-type + constructor rule:
+cả hai project **0 diag ở stage check** (lần đầu đạt được) — điểm
+chặn tiếp theo là stage lower (wire-ID join cho builtin/editor named
+parts trong derived generics + ident refs mà lower kỳ vọng), không
+còn ở sema.
 
 ## Cluster (theo message, PVZ+fish-it, trạng thái sau fix enum)
 

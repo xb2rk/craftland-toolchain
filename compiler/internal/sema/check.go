@@ -687,6 +687,15 @@ func (c *checker) valueOf(e ast.Expr) CastValue {
 	if lit, isLit := e.(*ast.LiteralExpr); isLit {
 		return LiteralValue(r.Type, lit.Text)
 	}
+	if r.HasRef && r.Ref.Kind == RefCall {
+		if p, ok2 := r.Ref.Payload.(*CallRefPayload); ok2 && p.HasTarget {
+			// Fresh-call identity for the constructor rule
+			// (V1 value.Call.Target).
+			return CastValue{Type: r.Type, Form: ValueForm{
+				Kind: FormRuntime, CtorTarget: p.Target, HasCtor: true,
+			}}
+		}
+	}
 	return RuntimeValue(r.Type)
 }
 

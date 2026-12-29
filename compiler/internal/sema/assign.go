@@ -123,6 +123,9 @@ func (r *Registry) CompatibleValue(want TypeHandle, arg CastValue, ctx CompatCtx
 		if !arg.Type.Valid() {
 			return false
 		}
+		if !ctx.Compound && r.valueConstructorFits(want, arg) {
+			return true
+		}
 		if !ctx.Compound {
 			return r.typeFits(want, arg.Type, ctx.InContainer)
 		}
@@ -148,6 +151,9 @@ func (r *Registry) CompatibleValue(want TypeHandle, arg CastValue, ctx CompatCtx
 		result, ok := r.BinaryResultMode(ctx.Op, RuntimeValue(want), arg, true)
 		return ok && r.typeFits(want, result, ctx.InContainer)
 	case CompatCallArg:
+		if r.valueConstructorFits(want, arg) {
+			return true
+		}
 		if arg.Type.Valid() && r.typeFits(want, arg.Type, ctx.InContainer) {
 			return true
 		}
@@ -189,6 +195,9 @@ func (r *Registry) CompatibleValue(want TypeHandle, arg CastValue, ctx CompatCtx
 		if !arg.Type.Valid() {
 			return false
 		}
+		if r.valueConstructorFits(want, arg) {
+			return true
+		}
 		return r.typeFits(want, arg.Type, ctx.InContainer)
 	default: // CompatAssign
 		if arg.Form.Kind == FormNil {
@@ -196,6 +205,9 @@ func (r *Registry) CompatibleValue(want TypeHandle, arg CastValue, ctx CompatCtx
 		}
 		if !arg.Type.Valid() {
 			return false
+		}
+		if r.valueConstructorFits(want, arg) {
+			return true
 		}
 		return r.typeFits(want, arg.Type, ctx.InContainer)
 	}

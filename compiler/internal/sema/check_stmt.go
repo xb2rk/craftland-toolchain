@@ -222,7 +222,9 @@ func (c *checker) checkAssign(st *ast.AssignStmt) {
 	// shapes): an operand needs a temp unless it is a literal
 	// or ident-literal that can be re-read cheaply.
 	if idx, isIndex := st.Target.(*ast.IndexExpr); isIndex {
-		if !c.reg.IndexedCompoundOK(tv.Type, c.valueOf(idx.Index), vv, op) {
+		// IndexedCompoundOK decomposes the base collection;
+		// tv.Type is the index-read element type, not the base.
+		if !c.reg.IndexedCompoundOK(c.valueOf(idx.Object).Type, c.valueOf(idx.Index), vv, op) {
 			c.diag(RuleSemaOperandInvalid, st.Span(), "indexed compound update invalid")
 		}
 		if needsTempShape(idx.Object) || needsTempShape(idx.Index) {
