@@ -77,7 +77,7 @@ func (b *builder) tupleAssemblyOn() bool {
 }
 
 // assemblyCtx is the per-header input of emit-assembly's
-// decl-kind handler table (Phase 8R Inc3): each row's Try
+// decl-kind handler table: each row's Try
 // matches ctx.h.Kind and appends into ctx.acc in header order.
 type assemblyCtx struct {
 	b   *builder

@@ -31,7 +31,7 @@ type joinedEditorGraph struct {
 
 type joinedEditorEnumItem struct {
 	// value is built typed at join time from the snapshot's
-	// already-typed EditorEnumValue (Phase 8R Increment 4);
+	// already-typed EditorEnumValue;
 	// emit never re-parses a rendered spelling.
 	value dialect.LiteralValue
 	base  TypeHandle

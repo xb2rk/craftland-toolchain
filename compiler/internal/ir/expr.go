@@ -7,7 +7,7 @@ import (
 )
 
 // UnaryOp classifies prefix operators. Canonical vocabulary
-// in dialect (Phase 8R Inc8); this alias is the identical type.
+// in dialect; this alias is the identical type.
 type UnaryOp = dialect.UnaryOp
 
 const (
@@ -18,7 +18,7 @@ const (
 )
 
 // BinaryOp classifies infix operators (GRAMMAR §8.1).
-// Canonical vocabulary in dialect (Phase 8R Inc8).
+// Canonical vocabulary in dialect.
 type BinaryOp = dialect.BinaryOp
 
 const (
@@ -154,8 +154,8 @@ type Expr struct {
 type ExprPayload interface{ isExprPayload() }
 
 // LiteralPayload is an atomic literal: the source spelling
-// (kept for diagnostics) plus the frontend-parsed typed value
-// (Phase 8R Increment 4). The value's Kind is the single
+// (kept for diagnostics) plus the frontend-parsed typed value.
+// The value's Kind is the single
 // classification emit switches on; carrier-driven boxing and
 // encoding remain emit's job via the dialect row.
 type LiteralPayload struct {
@@ -249,7 +249,7 @@ type CastPayload struct {
 	Value  *Expr
 	Target TypeRef
 	// LitAction is the sema-stamped literal-cast verdict
-	// (Phase 8R Inc9b), present iff the operand is a literal;
+	//, present iff the operand is a literal;
 	// emit executes it verbatim and never re-derives cast
 	// behavior. Non-literal casts carry no stamp.
 	LitAction    dialect.CastLitAction

@@ -7,7 +7,7 @@
 // doubly unlocked; preview/editor invocations are the fast
 // debug/run path this compiler serves.
 //
-// Configuration is Go-native, not machine-env (Phase 9.6): one
+// Configuration is Go-native, not machine-env: one
 // Config struct resolved from defaults <- JSON config file <-
 // wrapper CLI dev flags. Environment variables survive only as
 // bootstrap (locating the config file) and as the emergency

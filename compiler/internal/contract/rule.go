@@ -60,13 +60,13 @@ func Filter[E any](rows []E, keep func(E) bool) []E {
 // row: the row's Try still decides, but the owning stage
 // looks the row up by key (its decl/IR kind) instead of
 // running the whole table in order. Use for disjoint kinds
-// where order is provenance, not priority (Phase 8R Inc9).
+// where order is provenance, not priority.
 type KeyedRow[K comparable, C any, T any] struct {
 	Key K
 	Row Row[C, T]
 }
 
-// KeyedTable indexes KeyedRows by key (Phase 8R Inc9).
+// KeyedTable indexes KeyedRows by key.
 // Construction panics on a duplicate key: two handlers for one
 // kind is a programmer error that must surface at init, like
 // the dialect opcode table.

@@ -43,7 +43,7 @@ type EditorEnumValue struct {
 }
 
 // UnmarshalJSON decodes one enum literal at the JSON edge
-// (Phase 8R Inc7): a JSON string becomes Str, a JSON integer
+//: a JSON string becomes Str, a JSON integer
 // becomes Integer, anything else (null, float, bool, composite)
 // leaves Has=false — the same shapes the old hand parser dropped.
 func (v *EditorEnumValue) UnmarshalJSON(data []byte) error {

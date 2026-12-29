@@ -8,7 +8,7 @@ import (
 	"craftland/compiler/internal/frontend/ast"
 )
 
-// Operator typing matrix (Phase 8R Increment 6). Every operator
+// Operator typing matrix. Every operator
 // decision — operand classes x operator x mode (expression vs
 // compound) -> result carrier or reject — is declared as data
 // in this file; UnaryResult/BinaryResultMode (operators.go) only

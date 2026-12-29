@@ -139,7 +139,7 @@ func (f GenericFamily) String() string {
 }
 
 // CastLitAction is the stamped verdict for one literal cast
-//: sema decides, lower stamps it into
+// : sema decides, lower stamps it into
 // ir.CastPayload, emit only executes it. The zero value is
 // the natural encoding through the target carrier.
 type CastLitAction uint8

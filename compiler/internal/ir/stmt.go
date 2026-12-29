@@ -6,7 +6,7 @@ import (
 )
 
 // AssignOp classifies varModify operators (GRAMMAR §7.6).
-// Canonical vocabulary in dialect (Phase 8R Inc8).
+// Canonical vocabulary in dialect.
 type AssignOp = dialect.AssignOp
 
 const (

@@ -31,7 +31,7 @@ type LoadOptions struct {
 // LoadInputs scans a project/toolchain from disk and returns
 // the immutable prepared inputs: the pinned generation plus the
 // sorted project sources with their digest. This is the one
-// loader owner (Phase 9.4): cmd used to inline this glue, and
+// loader owner: cmd used to inline this glue, and
 // the session real-project test harness duplicated it.
 func LoadInputs(opts LoadOptions) (PreparedInputs, error) {
 	if opts.AssetsDir == "" {
@@ -89,7 +89,7 @@ func LoadInputs(opts LoadOptions) (PreparedInputs, error) {
 	if err != nil {
 		return PreparedInputs{}, err
 	}
-	// Single-read through source.Snapshot (Phase 10.2): each
+	// Single-read through source.Snapshot: each
 	// source file is read exactly once, paths normalized and
 	// sorted by the snapshot owner, per-file digests computed
 	// there. Files() hands session deep copies.

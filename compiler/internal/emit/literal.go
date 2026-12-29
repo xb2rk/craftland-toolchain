@@ -9,7 +9,7 @@ import (
 
 // encodeLiteral is the single typed-value → VarValue path.
 // The literal was parsed exactly once by the frontend
-// (Phase 8R Increment 4); the target carrier (from the checked
+//; the target carrier (from the checked
 // type at the site) selects an encode-plan row in
 // carrier_behavior.go and nothing else — no carrier branching
 // lives here. Spelling is used solely for diagnostic text.

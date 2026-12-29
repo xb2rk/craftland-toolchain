@@ -121,7 +121,7 @@ func writeValue(sb *strings.Builder, v wire.Value, spec wire.FieldSpec, space wi
 
 // Path-fold rules (order matters, first match wins): the
 // equivalence definition for path-bearing string fields lives
-// in this one ordered table (Phase 10.4). Each row names its
+// in this one ordered table. Each row names its
 // wire fields and carries its reason inline; a string no rule
 // folds renders unchanged (fuzz/hermetic spellings).
 //

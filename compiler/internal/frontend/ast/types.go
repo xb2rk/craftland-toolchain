@@ -27,7 +27,7 @@ const (
 // GenericFamily is the typed generic base of a TypeGeneric,
 // assigned by the parser from the List/Map/entity token kind so
 // downstream phases compare enums, not spellings. Canonical
-// vocabulary in dialect (Phase 8R Inc8).
+// vocabulary in dialect.
 type GenericFamily = dialect.GenericFamily
 
 const (
@@ -115,7 +115,7 @@ func (*AliasParenExpr) node()                 {}
 func (*AliasParenExpr) aliasExpr()            {}
 
 // AliasOp classifies an alias combination operator (GRAMMAR
-// §9.4). Canonical vocabulary in dialect (Phase 8R Inc8).
+// §9.4). Canonical vocabulary in dialect.
 type AliasOp = dialect.AliasOp
 
 const (

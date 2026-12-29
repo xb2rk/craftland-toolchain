@@ -9,7 +9,7 @@ import (
 	"craftland/compiler/internal/wire"
 )
 
-// Carrier behavior, one owner (Phase 8R Increment 5): dialect
+// Carrier behavior, one owner: dialect
 // owns the carrier FACTS (ZeroKind, BoxedInt64, Numeric,
 // PrimitiveLiteral, EnumLiteral, EnumStorage); emit owns what
 // they DO on the wire. Zero/encode/literal-cast/enum-decode

@@ -19,7 +19,7 @@ type headerCheckCtx struct {
 
 // headerCheckRows is sema's decl-kind handler table. Rows
 // match disjoint kinds, so keyed lookup replaces the ordered
-// run (Phase 8R Inc9); Try bodies keep their type asserts as
+// run; Try bodies keep their type asserts as
 // the safety net behind the classifier.
 var headerCheckRows = []contract.KeyedRow[dialect.HeaderKind, headerCheckCtx, bool]{
 	{Key: dialect.HeaderFunc, Row: contract.Row[headerCheckCtx, bool]{
@@ -168,7 +168,7 @@ var headerGraphRow = contract.Row[headerCheckCtx, bool]{
 
 // HeaderDeclKinds lists the dialect.HeaderKind values sema's
 // header table handles, in table order. Archguard proves the
-// set equal to dialect.AllHeaderKinds (Phase 8R Inc9).
+// set equal to dialect.AllHeaderKinds.
 func HeaderDeclKinds() []dialect.HeaderKind {
 	return headerCheckTable.Keys()
 }

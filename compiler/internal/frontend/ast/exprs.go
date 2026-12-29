@@ -30,7 +30,7 @@ func (*EntityRefExpr) expr()                 {}
 
 // LiteralKind classifies atomic literals (GRAMMAR §10.2
 // basicLit atoms). Canonical vocabulary lives in dialect
-// (Phase 8R Inc8); this alias is the identical type.
+//; this alias is the identical type.
 type LiteralKind = dialect.LiteralKind
 
 const (
@@ -208,7 +208,7 @@ func (*ParenExpr) node()                 {}
 func (*ParenExpr) expr()                 {}
 
 // UnaryOp classifies prefix unary operators (GRAMMAR §8.1
-// level 10). Canonical vocabulary in dialect (Phase 8R Inc8).
+// level 10). Canonical vocabulary in dialect.
 type UnaryOp = dialect.UnaryOp
 
 const (
@@ -230,7 +230,7 @@ func (*UnaryExpr) node()                 {}
 func (*UnaryExpr) expr()                 {}
 
 // BinaryOp classifies binary operators (GRAMMAR §8.1 levels
-// 1-9). Canonical vocabulary in dialect (Phase 8R Inc8).
+// 1-9). Canonical vocabulary in dialect.
 type BinaryOp = dialect.BinaryOp
 
 const (

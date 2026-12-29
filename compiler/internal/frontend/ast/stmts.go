@@ -60,7 +60,7 @@ func (*VarDeclStmt) node()                 {}
 func (*VarDeclStmt) stmt()                 {}
 
 // AssignOp classifies varModify operators (GRAMMAR §7.6).
-// Canonical vocabulary in dialect (Phase 8R Inc8); Binary()
+// Canonical vocabulary in dialect; Binary()
 // lives on the dialect type.
 type AssignOp = dialect.AssignOp
 

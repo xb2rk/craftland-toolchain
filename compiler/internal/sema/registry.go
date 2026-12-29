@@ -176,7 +176,7 @@ type Registry struct {
 	// (List<object>, FuncPoint, Property) that have no
 	// single registry symbol to join through wireIDs.
 	mirror *toolchain.Mirror
-	// alloc is retained by AttachAllocator (Phase 8R Inc9b)
+	// alloc is retained by AttachAllocator
 	// so emit consumes numeric identity through Registry
 	// oracle methods instead of holding the allocator (and
 	// the mirror) itself.

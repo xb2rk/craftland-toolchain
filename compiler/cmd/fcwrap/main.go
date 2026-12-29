@@ -1,4 +1,4 @@
-// Command fcwrap is the Studio slot wrapper (Phase 9.6): it
+// Command fcwrap is the Studio slot wrapper: it
 // sits where Studio expects the stock fccompile.exe and routes
 // each invocation by kind and configured mode — stock
 // passthrough, shadow comparison, or our compiler for

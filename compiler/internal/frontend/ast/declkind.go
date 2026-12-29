@@ -3,7 +3,7 @@ package ast
 import "craftland/compiler/internal/dialect"
 
 // DeclKindOf classifies a header declaration by its dialect
-// HeaderKind (Phase 8R Inc9): the single decl->kind mapping
+// HeaderKind: the single decl->kind mapping
 // every stage keys its handler table on. GraphDecl reports
 // false — a graph in a header file lowers as a graph file,
 // not a header kind (sema keeps its extra graph row).

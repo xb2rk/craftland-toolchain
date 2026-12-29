@@ -46,7 +46,7 @@ func InferRoles(builtin []*ast.File, mirror *toolchain.Mirror, bag *contract.Bag
 			found := false
 			for i, p := range fn.sig.Params {
 				// Carrier identity, not name comparison
-				// (Phase 8R Inc7): the param type name resolves
+				//: the param type name resolves
 				// once through dialect's carrier table — the
 				// single owned name->identity boundary — and
 				// the dispatch compares builtin handles.

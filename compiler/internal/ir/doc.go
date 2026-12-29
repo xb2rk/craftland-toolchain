@@ -1,7 +1,7 @@
 // Package ir is the typed intermediate representation between
 // sema and emit: a self-contained, lowered mirror of the frontend
 // AST in which every node already carries its resolved type and
-// the semantic facts emit needs. Lower (Phase 4) copies sema's
+// the semantic facts emit needs. Lower copies sema's
 // resolutions into these nodes verbatim; emit only encodes. IR
 // contains no name-resolution decisions and must never re-derive
 // semantics from names.
@@ -22,6 +22,6 @@
 // HeaderDecl are small envelopes (kind + span + sealed payload).
 // Adding a kind means adding a payload struct, never a field on
 // the envelope. Expr.Ref carries the sealed sema Ref union
-// (Phase 3): lower copies it verbatim and emit switches on it;
+//: lower copies it verbatim and emit switches on it;
 // the zero Ref is the unresolved state, never a valid outcome.
 package ir

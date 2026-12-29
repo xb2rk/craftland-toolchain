@@ -72,7 +72,7 @@ func (g *Generation) Reserved() map[dialect.ID]bool {
 // generation digest (mirror + editor stable tier + library
 // digests; volatile editor registrations excluded), the project
 // sources digest, mode, manifest flag, platform gate and the
-// effective seed. This list has exactly one owner (Phase 9.4):
+// effective seed. This list has exactly one owner:
 // session's L3 cache key and backend's BundleIdentity are two
 // different hashes (different namespaces/version strings) over
 // this same list, so the parts can never drift apart. Callers

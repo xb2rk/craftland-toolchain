@@ -81,7 +81,7 @@ func applyMode(in assembly.Bundle, mode Mode, manifest bool, graphs []emit.Emitt
 	return assembly.Bundle{Files: out}, bag
 }
 
-// sidecarDoc is the keepname JSON sidecar shape (Phase 10.5):
+// sidecarDoc is the keepname JSON sidecar shape:
 // schema-keyed nested JSON. The rendering stays map-based by
 // necessity — keys are wire schema field names, dynamic per
 // message kind — but the value domain is closed: every leaf is

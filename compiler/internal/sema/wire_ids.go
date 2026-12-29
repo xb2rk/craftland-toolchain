@@ -43,7 +43,7 @@ func (r *Registry) AttachMirror(m *toolchain.Mirror) {
 
 // AttachAllocator retains the compilation allocator so
 // emit consumes numeric identity through Registry oracle
-// methods (Phase 8R Inc9b) instead of holding the allocator
+// methods instead of holding the allocator
 // itself. Session calls it once after alloc.New, before
 // AllocateNamedSymbols. Nil is a no-op.
 func (r *Registry) AttachAllocator(al *alloc.Allocator) {

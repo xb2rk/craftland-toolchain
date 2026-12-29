@@ -5,7 +5,7 @@ import (
 	"craftland/compiler/internal/frontend/ast"
 )
 
-// Operator typing dispatch (Phase 8R Increment 6): every
+// Operator typing dispatch: every
 // decision lives in the data matrix of operator_matrix.go —
 // unary rows for prefix ops, binaryOpRows for the binary
 // families. These entry points only classify operands, gate

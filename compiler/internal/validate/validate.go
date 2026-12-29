@@ -299,7 +299,7 @@ func (t *symbolTables) checkAllGraphs(graphsByID map[string]*wire.Msg, manifest 
 	// caller roles, cross-graph links). checkGraph only reads
 	// the symbol tables/manifest/members, so graphs check in
 	// parallel with per-index Bags merged in sorted-gid order
-	// (Phase 9.3): diagnostics identical for any worker count.
+	//: diagnostics identical for any worker count.
 	members := graphMembersOf(graphsByID)
 	gids := contract.SortedKeys(graphsByID)
 	graphBags := make([]*contract.Bag, len(gids))

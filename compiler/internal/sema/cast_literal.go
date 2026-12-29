@@ -5,7 +5,7 @@ import (
 	"craftland/compiler/internal/dialect"
 )
 
-// Literal-cast match table (Phase 8R Increment 5). Sema
+// Literal-cast match table. Sema
 // decides whether a literal cast accepts and whether the
 // literal reads its target's zero slot (this table, body of the
 // cast-literal outer rule in cast.go); emit encodes the verdict

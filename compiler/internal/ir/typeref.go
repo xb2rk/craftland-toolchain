@@ -20,7 +20,7 @@ const (
 )
 
 // GenericFamily is the generic constructor family. Canonical
-// vocabulary in dialect (Phase 8R Inc8).
+// vocabulary in dialect.
 type GenericFamily = dialect.GenericFamily
 
 const (
@@ -31,7 +31,7 @@ const (
 )
 
 // AliasOp is the alias combination operator. Canonical
-// vocabulary in dialect (Phase 8R Inc8).
+// vocabulary in dialect.
 type AliasOp = dialect.AliasOp
 
 const (
@@ -52,7 +52,7 @@ const (
 // though the carrier is not builtin itself (define/enum over a
 // scalar). IDs carries the storage/declared/return wire
 // projections resolved by sema and stamped by lower after the
-// freeze (Phase 8R Inc2): emit and assembly read them verbatim
+// freeze: emit and assembly read them verbatim
 // and never re-resolve names. IR never re-resolves names:
 // lower copies these fields from sema verbatim. The pre-Inc8
 // envelope SymbolID duplicated IDs.Declared; it is gone.

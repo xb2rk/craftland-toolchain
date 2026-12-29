@@ -8,7 +8,7 @@ import (
 	"craftland/compiler/internal/wire"
 )
 
-// Operator wire matrix (Phase 8R Increment 6). Every operator
+// Operator wire matrix. Every operator
 // decision on the emit side — binary op -> opcode/selector/
 // return carrier, compound assign op -> base binary op, setter
 // mode per target carrier, vector intrinsic token, unary wire
@@ -31,7 +31,7 @@ type operatorRow struct {
 }
 
 // operatorByOp is indexed by the dense dialect.BinaryOp
-// values (Phase 8R Inc9): O(1) lookup, zero row = no wire op.
+// values: O(1) lookup, zero row = no wire op.
 var operatorByOp = [int(dialect.OpShr) + 1]operatorRow{
 	ir.OpLt:     {op: ir.OpLt, opcode: dialect.OpCompare, selector: 1, ret: dialect.BuiltinBool},
 	ir.OpLte:    {op: ir.OpLte, opcode: dialect.OpCompare, selector: 2, ret: dialect.BuiltinBool},
@@ -96,7 +96,7 @@ func assignOpToken(op ir.AssignOp) string {
 // which keys intrinsics by written token so emit never
 // imports frontend/ast for enum keys.
 // vectorTokenByOp is indexed by the dense dialect.BinaryOp
-// values (Phase 8R Inc9); empty cell = not a vector op.
+// values; empty cell = not a vector op.
 var vectorTokenByOp = [int(dialect.OpShr) + 1]string{
 	ir.OpAdd: "+",
 	ir.OpSub: "-",
@@ -184,7 +184,7 @@ const (
 )
 
 // unaryShapeByOp is indexed by the dense dialect.UnaryOp
-// values (Phase 8R Inc9); unaryNone = no wire shape.
+// values; unaryNone = no wire shape.
 var unaryShapeByOp = [int(dialect.UnaryBitNot) + 1]unaryShape{
 	ir.OpNot:    unaryNot,
 	ir.OpNeg:    unaryNegMul,

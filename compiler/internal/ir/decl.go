@@ -88,7 +88,7 @@ type Graph struct {
 }
 
 // HeaderKind classifies header-file declarations. Canonical
-// vocabulary in dialect (Phase 8R Inc8) as DeclKind; this alias
+// vocabulary in dialect as DeclKind; this alias
 // keeps ir-local spellings working.
 type HeaderKind = dialect.HeaderKind
 

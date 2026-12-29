@@ -282,7 +282,7 @@ type VerifiedBundle struct {
 
 	// oracle is this compile's return-class witness oracle
 	// (parity binding); not serialized, exposed via
-	// ReturnOracle for shadow-mode comparison (Phase 9.6).
+	// ReturnOracle for shadow-mode comparison.
 	oracle sema.ReturnClassOracle
 }
 

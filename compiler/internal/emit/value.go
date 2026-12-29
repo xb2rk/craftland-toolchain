@@ -349,7 +349,7 @@ func literalNumber(e *ir.Expr) (float64, bool) {
 }
 
 // emitCastValue executes the sema-stamped literal-cast
-// action (Phase 8R Inc9b): the verdict matrix lives in
+// action: the verdict matrix lives in
 // sema (cast_literal.go litCastAction) and arrives stamped
 // on the payload; emit never re-derives it. Non-literal
 // operands keep their wire shape. An unstamped literal is
