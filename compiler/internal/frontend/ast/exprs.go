@@ -30,7 +30,7 @@ func (*EntityRefExpr) expr()                 {}
 
 // LiteralKind classifies atomic literals (GRAMMAR §10.2
 // basicLit atoms). Canonical vocabulary lives in dialect
-//; this alias is the identical type.
+// ; this alias is the identical type.
 type LiteralKind = dialect.LiteralKind
 
 const (

@@ -9,7 +9,7 @@ import (
 
 // ParseLiteralValue decodes one literal token spelling into its
 // typed value. This is the single literal parse in the compiler
-//: the lexer classifies spellings, the
+// : the lexer classifies spellings, the
 // parser calls this once per literal, and sema/emit/wire only
 // consume the result. Semantics are pinned by fresh stock
 // probes (lab/stock-oracle fixtures I4P*, 2026-12-29):

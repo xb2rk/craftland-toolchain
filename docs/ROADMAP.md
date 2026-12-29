@@ -763,7 +763,7 @@ package chúng thuộc về.
 - **T2 wire**: allocation wins của codec (pre-size), giữ representation map.
 - **T3 source + alloc + toolchain**: source đã xong ở 10.2, alloc ở 10.1; toolchain
   tách decode khỏi dựng bảng ở `ParseMirror`/`ParseEditorSnapshot`.
-- **T4 frontend**: exports/comments (thuật toán giữ nguyên), token prealloc nếu đo được.
+- **T4 frontend — DONE 2026-12-29**: xoá `KeywordText` (pin completeness viết lại qua `String()`), hạ cấp `lookupKeyword`/`eosCapable`/`isLiteral` về nội bộ (gộp hai bản lookupKeyword trùng), preallocate token slice. Thuật toán giữ nguyên.
 - **T5 sema — DONE 2026-12-29**: toàn bộ suite chuyển white-box (18 file), 13 funcs +
   type `defaultGuard` hạ unexported (exported funcs 152→139); mổ `Registry` god-struct
   hoãn sang lần quay lại sema (rủi ro/đổi-được thấp). (10.6 assignable rule table đã xong.)
@@ -774,7 +774,7 @@ package chúng thuộc về.
 - **T7 lower — DONE (verdict) 2026-12-29**: số đo 246 dòng của `eventListener` là artifact
   của bảng `headerRows` nằm liền sau (hàm thật ~48 dòng); `expr` là dispatch switch thuần
   — không tách pha vô ích. Chỉ strip phase-tags trong comment lower. Chi tiết ở audit.
-- **T8 emit**: assembly pass chuyển sang per-file clone, song song hoá EmitAssemblies.
+- **T8 emit — DONE 2026-12-29**: `EmitAssemblies` song song hoá bằng per-file builder clone (state curPath/assemblyTypes/Bag), giữ sort-by-path đầu ra.
 - **T9 assembly — DONE 2026-12-29**: `GraphRow` trích `rowSets`+`addFacts`/`addProperty` (bỏ closures dùng chung), dedupe về `slices.Compact`; vòng graphrow trong session song song hoá (slots, merge theo thứ tự graph).
 - **T10 validate — DONE 2026-12-29**: validate dùng `assembly.ScriptManifest`/
   `DependencyRow` (xoá `manifestDoc`/`manifestRow` trùng); `genericDeclarationName`
@@ -783,8 +783,10 @@ package chúng thuộc về.
 - **T11 parity — DONE 2026-12-29**: mức C đã lưu engram hoàn thành — decode-once
   (`decodedBundle` dùng chung binder/witness/compare), manifest schema về
   `assembly.ScriptManifest`, `Report` typed diffs với accessors giữ nguyên chuỗi cũ.
-- **T12 session + backend + studiowrap**: tách resolve-kind/mode thuần trong
-  studiowrap; chuẩn bị seam IncrementalState (không làm daemon).
+- **T12 session + backend + studiowrap — DONE 2026-12-29**: routing studiowrap tách thành
+  hàm thuần `resolveRoute`/`modeStockReason` có table test; AGENTS.md drift sửa (sơ đồ
+  cấu trúc + câu deferred-seam lỗi thời). Seam IncrementalState đã có sẵn từ pipeline
+  stages (10.5), daemon vẫn hoãn sau phase này.
 
 Đã xong trước khi tour hoá (giữ nguyên giá trị, không làm lại): 10.1 xoá chết đợt 1,
 10.2 Snapshot nối vào backend, 10.3 validate tách pha + gộp walkCallers, 10.4 parity

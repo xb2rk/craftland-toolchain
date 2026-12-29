@@ -22,6 +22,6 @@
 // HeaderDecl are small envelopes (kind + span + sealed payload).
 // Adding a kind means adding a payload struct, never a field on
 // the envelope. Expr.Ref carries the sealed sema Ref union
-//: lower copies it verbatim and emit switches on it;
+// : lower copies it verbatim and emit switches on it;
 // the zero Ref is the unresolved state, never a valid outcome.
 package ir
