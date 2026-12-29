@@ -1,5 +1,10 @@
 # HANDOFF — Phase 8R Increment 8: vocabulary + sealed payloads (big-bang tầng kiểu)
 
+> **SUPERSEDED (2026-12-29, Inc10):** tài liệu lịch sử tại điểm handoff Inc8
+> (HEAD gồm Inc1–Inc7). Inc8/Inc9/Inc10 đã DONE — trạng thái hiện tại xem
+> `docs/ROADMAP.md` Phase 8R và mục mới nhất trong `docs/PHASE8-CENSUS.md`;
+> đừng chạy prompt mẫu dưới đây.
+
 Dán nguyên văn prompt mẫu ở cuối file này vào session mới là đủ. Toàn bộ ngữ cảnh cần
 thiết nằm trong repo (`AGENTS.md` + roadmap + audit) và các engram topic được liệt kê;
 không cần lịch sử chat.

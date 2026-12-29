@@ -598,3 +598,78 @@ output `fishit-real2`: assemblies=22, graphs=500, manifest=462 — không hồi
 quy; bench `EmitPipeline` A/B xen kẽ cùng máy với cây inc9a
 (worktree `26175ad`, 3 vòng 200ms): median inc9b ~0.912 ms/op vs inc9a
 ~0.909 ms/op (+0.3%, trong nhiễu tải) — không hồi quy.
+
+## Phase 8R Increment 10 (2026-12-29) — đóng 8R
+
+10a (`41fc25f`, cơ học thuần): băm file god theo domain — `sema/check.go`
+760 → `check.go` (walker/registry entry) + `check_result.go` (Resolved/
+CheckResult types) + `check_scope.go` (locals/scopes/output buffer) +
+`check_graph.go` (graph/field/func/listener + signatures) + `check_type.go`
+(resolveType/valueOf/literal carrier/platform điểm nối; `check_header.go`
+từ Inc8 giữ nguyên); `sema/assign.go` 635 → cổng tương thích ở file gốc +
+`assign_core.go` (assignable/alias/func-signature) + `assign_matrix.go`
+(strictIDPair/sameMirrorNamed/nominal) + `assign_nil.go` (NilAssignable/
+entity views); `assembly/dependency.go` 638 → `manifest.go` (shapes +
+BuildManifest) + `index.go` (SymbolNumbers/BindingNames/BuildIndex/
+ValidateRows) + `graphrow.go` (GraphRow); `validate/resolve.go` 525 →
+`tables.go` (symbolTables + space handlers) + `load.go` (loadAssemblies/
+merge/aliases) + `resolve.go` (predicates) + `wirewalk.go`
+(decodeBlob/checkUnknown/walkCallers); `emit/assembly.go` generics tách
+sang `generics.go`; `toolchain/editor.go` → `fingerprint.go` (rename thuần,
+fingerprint là domain duy nhất của file). `frontend/lexer.go` **không
+tách** (một scanner state machine dùng chung `Lexer`; tách theo nhóm hàm
+chỉ thêm file). Không hàm nào đổi thân; cổng sau mỗi nhóm tách là test
+của package liên quan.
+
+10b (`785d962`): sửa lab SOT + schema gate + bench e2e.
+- `gen_seeds.py`: đường dẫn corpus/fixtures trỏ lại layout
+  `corpus_v1/frontend-lexer-parser/`; `LAB_REF` bổ sung đủ I4P1–I4P23;
+  fail-fast khi thiếu assets dir hoặc thiếu grammarRef (không còn
+  fallback `GRAMMAR §13` im lặng cho lab fixtures); output ghi LF.
+  Tái sinh ra đúng 187 seeds như bản kê tay cũ (0 added/removed;
+  143 entries đổi chỉ ở assetsDir/run/editorGenKind/grammarRef).
+- `run.sh` + `extract_catalog.py`: bỏ đường dẫn ext 1.12.0 đã biến mất —
+  discovery theo thứ tự env `FC_1140_EXE` → LocalAppData release →
+  ext 1.12.1; fail-fast khi không tìm thấy binary. Catalog tái sinh:
+  94 error codes + 6 warnings **không đổi một entry nào**, chỉ pins đổi
+  (stock `dac143c3…`, editor pin PVZ hiện tại); `pins.json` khớp catalog.
+- Tái sinh toàn bộ: matrix 187 rows (exit 0×104, exit 1×80, exit 2×3 —
+  hai panic BigFloat-cast của stock I5P2/I5P4 và panic enum-assembly
+  v1invalid đã biết từ trước); so với matrix cũ 80 rows: **0 thay đổi
+  ngữ nghĩa** trên mọi field ổn định (exit/codes/spans/fileCount/
+  manifestPaths/messages). `expected/<case>/out/` materialize cho đủ
+  187 case; tên blob gốc mã hóa đường dẫn tuyệt đối của work dir và
+  vượt giới hạn 260 ký tự của Windows khi commit (158/414 files) nên
+  bản đóng băng dùng surrogate ngắn (`g0`, `a0.fccb`…) với manifest keys
+  remap theo, nội dung byte-identical. Một seed setup-fail thật duy
+  nhất: `I4P20_enum_fcc` (import `Graph.fcc` không có trên đĩa theo
+  cách stock resolve — fixture giữ nguyên để cổng bắt được nó).
+- Schema gate: `parity.UnknownFields` dùng chung; test luôn-chạy
+  `TestStockOracleSchemaCoverage` quét mọi seed output, đối chiếu
+  số file với `fileCount` trong matrix (thư mục rỗng chỉ hợp lệ khi
+  fileCount=0), assert không unknown field nào — kết quả lần đo đầu:
+  187/187 claimed. `TestRealProjectStockCompare` hard-fail khi stock
+  output của project thật chứa schema gap (0 gaps trên fish-it).
+- Bench: `BenchmarkCompile` hermetic trong session (fake generation +
+  96 graph file in-memory qua toàn bộ pipeline, setup ngoài timer):
+  các lần đo 300ms cho 14.08–14.64 ms/op, ~10.0 MB/op,
+  121384 allocs/op — mốc chính thức **~14.1 ms/op** cho cổng >5%
+  từ nay; `EmitPipeline` các lần đo đơn lẻ 200ms: 0.87–1.11 ms/op,
+  allocs hằng định 5692 (dao động tải như đã ghi).
+
+Cổng đóng 8R: `go test ./compiler/... -count=1` 18 package ok,
+vet/gofmt sạch; census đủ 6 project 0 diag deterministic (pvz
+332/333 — cây tiếp tục được sửa trong phiên; fishit 536/537, digapet
+256/257, lethalrun 115/116, plantsvspet 118/119, stealapet 319/320);
+field-diff fish-it trên cùng stock output `fishit-real2`:
+assemblies=22, graphs=500, manifest=462 — không hồi quy. Giảm các
+con số diff là việc của Phase 8 cutover, không thuộc 8R.
+
+Backlog sau 8R (không chặn đóng, ghi để không quên): (1) `sema`
+`GenericTypePayload.Family` còn là `string` so với `"entity"` ở ~15
+điểm và `alloc.DerivedType.Kind` còn là chuỗi `"List"/"Map"` với hai
+switch theo chuỗi ở emit — đổi sang enum typed giữ nguyên giá trị
+chuỗi (hash ID không đổi); (2) cắt phình `Source` trong
+FEATURE-MATRIX về anchor ngắn theo luật AGENTS (lý do dài đã có
+trong census/engram này); (3) stamp prop/event/API ID vào IR và bỏ
+hẳn `Reg` oracle khỏi emit nếu còn muốn tầng purity cao nhất.

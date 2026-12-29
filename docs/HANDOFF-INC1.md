@@ -1,5 +1,9 @@
 # HANDOFF — Phase 8R Increment 1: rule engine chung trong `contract`
 
+> **SUPERSEDED (2026-12-29, Inc10):** tài liệu lịch sử tại điểm handoff Inc1
+> (HEAD `48c143c`). Trạng thái hiện tại xem `docs/ROADMAP.md` Phase 8R và
+> mục mới nhất trong `docs/PHASE8-CENSUS.md`; đừng chạy prompt mẫu dưới đây.
+
 Dán nguyên văn prompt mẫu ở cuối file này vào session mới là đủ. File này + các engram
 topic được liệt kê là toàn bộ ngữ cảnh cần thiết; không cần lịch sử chat.
 

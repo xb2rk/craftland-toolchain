@@ -227,16 +227,21 @@ archguard chống drift; tránh lỗi V1 (god-object, switch chuỗi, key bare-n
 5. **Không facade/shim.** Mỗi increment xóa đường cũ trong cùng commit; cổng hồi quy là census thật
    (baseline dưới đây) + probe truth tables bị đụng + full suite.
 
-### Baseline bắt buộc giữ (audit 2026-12-29, lệnh thật)
+### Baseline bắt buộc giữ (điểm neo sống: `docs/PHASE8-CENSUS.md` mục mới nhất)
 
-- `go test ./compiler/... -count=1`: 17 package ok; `go vet` sạch.
+> Cập nhật Inc10 (2026-12-29): mục baseline cũ tại đây (fish-it 525/0,
+> PVZ 4 diag, plantsvspet 489 của thời Inc0) đã bị thay bởi các mục
+> increment trong PHASE8-CENSUS.md — đọc mục mới nhất ở đó làm mốc,
+> không đọc khối này như trạng thái hiện tại.
+
+- `go test ./compiler/... -count=1`: 18 package ok; `go vet` sạch.
 - Census (`CRAFTLAND_PROJECTS_ROOT` đặt vào thư mục 6 projects, `TestRealProjectCompile`):
-  fish-it 525 files **0 diag / 526 bundleFiles / deterministic**; PVZ 330 files 4 diag (toàn bộ từ file
-  mới `Debug/Server_DebugBenchmark.fcg`: BigFloat→Number assign ×2, `_IdNumberText` call_none) — project drift;
-  digapet 3 diag (`SetDefaultUIStatus` call_none), lethalrun 2 + stealapet 3 (`GetWidgetFromCustomUI` call_none),
-  plantsvspet 489 (chưa phân biệt được stale editorGen snapshot hay gap ứng viên — phải regen trong Studio trước).
-- Bench nhanh: `EmitPipeline` ~1.02 ms/op ≈ baseline Phase 5 (~0.99 ms/op); chưa có bench e2e cấp project
-  (proxy census: fish-it ~13–23s/525 files vs PVZ ~1.3s/330 files).
+  cổng cứng là **0 diag + deterministic** cho cả 6 project; số source/bundle
+  files là thông tin tại thời điểm đo (cây project do user sửa liên tục —
+  PVZ đã đi 330→331→332 files trong riêng đợt Inc9/Inc10), không phải hằng số.
+  Số đo mới nhất nằm ở mục Inc9/Inc10 của `docs/PHASE8-CENSUS.md`.
+- Bench: cổng hồi quy chính là `BenchmarkCompile` hermetic trong session
+  (Inc10) + `EmitPipeline` làm mốc phụ; baseline số liệu trong census Inc10.
 
 ### Thứ tự increment (mỗi increment = 1 commit nhỏ, revert được)
 
@@ -553,6 +558,23 @@ gặp nhau liên tục (mirror join, facts, validate) nên tách kiểu chỉ si
       không gộp vào increment này.
     **Cổng đóng 8R:** như trên + field-diff đủ 6 project vs stock đã chạy một lượt và ghi số vào
     `docs/PHASE8-CENSUS.md` (giảm từ 23/500/462 là mục tiêu của Phase 8 cutover, không phải của 8R).
+    **DONE (2026-12-29, ba commit `41fc25f` inc10a + `785d962` inc10b + đóng gói này)**: 10a băm file
+    cơ học theo domain (check/assign/dependency/resolve splits + emit generics + fingerprint rename;
+    lexer giữ nguyên một scanner). 10b sửa lab SOT (gen_seeds về layout corpus_v1 + LAB_REF đủ
+    I4P* + fail-fast, stock discovery bỏ đường dẫn 1.12.0 đã biến mất, catalog/pins tái sinh theo
+    binary hiện tại — 94 codes không đổi, chỉ pins đổi), tái sinh đủ 187 seed rows + materialize
+    expected outputs dưới surrogate names (blob names gốc vượt giới hạn đường dẫn Windows),
+    0 thay đổi ngữ nghĩa so với matrix cũ 80 rows; schema gate `parity.UnknownFields` luôn-chạy
+    trên lab (187/187 claimed, đối chiếu fileCount) và hard-fail trong
+    `TestRealProjectStockCompare`; `BenchmarkCompile` hermetic trong session (baseline
+    ~14.1 ms/op, 121384 allocs/op) làm cổng >5%. 10c reconciliation docs: banner SUPERSEDED cho
+    HANDOFF-INC1/INC8 và audit Inc0, mục baseline cũ trong roadmap thay bằng pointer về census.
+    Cổng thật: `go test ./compiler/... -count=1` 18 package ok, vet/gofmt sạch; census đủ 6 project
+    0 diag deterministic (pvz 332/333, fishit 536/537, digapet 256/257, lethalrun 115/116,
+    plantsvspet 118/119, stealapet 319/320); field-diff fish-it trên cùng stock output
+    `fishit-real2`: assemblies=22 graphs=500 manifest=462, gaps=0 — không hồi quy.
+    **Phase 8R đóng tại đây.** Việc còn lại thuộc Phase 8 cutover (field-diff đủ 6 project để giảm
+    22/500/462, bench tổng thể, khôi phục CI, dọn vật lý) rồi Phase 9 deferred seams.
 
 ### Quan hệ với Phase 8 (cutover) và Phase 9
 

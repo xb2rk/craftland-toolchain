@@ -1,5 +1,11 @@
 # Audit toàn cục 2026-12-29 — chỗ nào hand-written lẻ, chỗ nào đã có luật chung
 
+> **SUPERSEDED (2026-12-29, Inc10):** snapshot tại Inc0 (`d7a11e4`) cộng
+> Addendum sau Inc7. Các finding đã được xử lý qua Inc1–Inc10 — trạng thái
+> hiện tại xem các mục DONE trong `docs/ROADMAP.md` Phase 8R và
+> `docs/PHASE8-CENSUS.md`. File này giữ làm bằng chứng lịch sử, không còn
+> là bản đồ việc-open.
+
 Phạm vi: toàn bộ `compiler/` sau khi đóng Phase 8R Increment 0 (commit `d7a11e4`).
 Mục đích: trả lời "ngoài đống đã lên roadmap, còn chỗ nào phải big-bang/băm file thật sự
 không" bằng bằng chứng file:line, không bằng cảm giác. Kết quả map trực tiếp vào
