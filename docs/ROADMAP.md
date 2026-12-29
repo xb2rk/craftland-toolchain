@@ -182,22 +182,47 @@ fixture sai; harness một lệnh local (`go test ./compiler/... -count=1`); sto
 
 ## Phase 8 — Cutover
 
-- Field-diff vs stock trên đủ 6 project thật (smoke project nhỏ nhất mỗi increment từ Phase 4 trở đi);
-  bench tổng thể, regression >5% phải có lý do văn bản.
-  **Bắt đầu 2026-12-29 (C0–C3):** đích đến chốt là equal modulo sổ
-  intentional-delta (switch giữ nguyên delta `ob56-deltas`); baseline
-  6 project + phân cụm diff + từng increment ghi ở
-  `docs/PHASE8-CENSUS.md` mục "Phase 8 Cutover C0". CI khôi phục ở
-  `.github/workflows/verify.yml` (commit `bcc67e6`) là một phần của
-  phase này, chạy trước các increment diff.
-- Khôi phục CI: chuyển `archived/ci/verify.yml` về `.github/workflows/`, `go-version-file: compiler/go.mod`
-  đã đúng sẵn; cổng CI = lệnh local Phase 6.
+**DONE (2026-12-29).** Định nghĩa cổng chốt lại sau Audit-0/Audit-1
+(`docs/PHASE8-V1-AUDIT.md`, `docs/PHASE8-AUDIT1.md`): parity là **isomorphism**
+(F1 khớp tuyệt đối + bijection witness nhất quán cho F2/A1 + chuẩn hoá spelling A2
++ collection không xác định của stock so như tập có khoá), không phải đếm field-diff
+thô về 0 — stock tự nó không xác định run-to-run (C2a) và số ID tự cấp là artifact
+của traversal (bài học V2 đã debunk). Kiến trúc đích sau big-bang là identity
+lifecycle collect → assign → freeze → stamp → encode thuần → assemble từ stamp →
+validate theo provenance. Census đầy đủ ở `docs/PHASE8-CENSUS.md` (mục C0 baseline
++ mục đóng Phase 8). Văn bản cũ của mục này ("equal modulo sổ intentional-delta",
+field-diff đủ 6 project làm cổng) đã bị thay bởi định nghĩa trên — lịch sử giữ
+trong census và git history.
+
+- Field-diff vs stock đủ 6 project (smoke project nhỏ nhất mỗi increment từ Phase 4
+  trở đi): số diff thô với stock từ nay là **thông tin ledger**, không phải cổng đóng —
+  các lớp còn lại đã phân loại ở census (thứ tự khai báo event trong assembly, lặp
+  Scripts ×3 của stock, spelling literal int64, vị trí neo ở vài shape caller).
+  Cổng cứng: isomorphism trên hermetic corpus + V1 parity + schema gate
+  (`parity.UnknownFields` hard-fail) + census 6 project 0 diag deterministic +
+  entrypoint thật `cmd/fccompile`.
+- Bench tổng thể: `BenchmarkCompile` hermetic ~9.3 ms/op median (3×2s, máy này)
+  so baseline Inc10 ~14.1 ms/op — không regression >5% attributable; dao động tải
+  máy ±20% đã ghi từ Inc5, đọc số ngắn hạn thận trọng.
+- CI khôi phục ở `.github/workflows/verify.yml` (commit `bcc67e6`): hai lane —
+  `go` nhanh trên Ubuntu (gofmt+vet+test compiler/tools) và `verify` đầy đủ trên
+  Windows (asar build/test + `crafttool verify`); cổng CI = lệnh local Phase 6.
+  (Văn bản cũ ở mục này nhắc đường dẫn/`go-version-file` không còn đúng sau lần
+  viết lại ở `bcc67e6` — lịch sử nằm trong commit đó.)
+- Big-bang D0–D7 theo V1 đã land: Generation-as-SOT + entrypoint thật (D0),
+  allocator hàm thuần của tập danh tính (D1), bảng quyết định sema + sửa gốc A-UIW
+  (D2), stamp mọi ID ngữ nghĩa vào IR (D3), emit thuần encoder xoá oracle (D4),
+  facts một nguồn + bảng join đóng băng + Scripts công thức V1 (D5), validate
+  theo provenance (D6), parity cổng isomorphism (D7). Bằng chứng từng bước ở
+  census (mục C8+C9, D0–D7) và engram topics `refactor-v1/bigbang-*`.
 - Deferred-seam: xem Phase 9 (cache/blob, incremental, parallel, daemon/hot-reload) — làm sau cutover
   theo từng increment, không chặn cutover.
-- Dọn vật lý cuối: `.agents/v2.5/` → `archived/agents-v2.5/`, docs cũ thừa xác nhận đã vào matrix thì xóa;
-  giữ `archived/compiler-v1` làm oracle cho tới khi parity matrix xanh toàn bộ.
+- Dọn vật lý đã làm: `.agents/v2.5/` → `archived/agents-v2.5/`;
+  `docs/HANDOFF-INC1.md`/`HANDOFF-INC8.md` đã xoá (đã banner SUPERSEDED từ Inc10c,
+  nội dung còn trong git history + engram). Giữ `archived/compiler-v1` làm oracle
+  ngữ nghĩa cho tới khi Phase 9 xong.
 
-## Phase 8R — Responsibility restructure: big-bang theo cơ chế rule chung (PLANNED 2026-12-29)
+## Phase 8R — Responsibility restructure: big-bang theo cơ chế rule chung (DONE 2026-12-29, đóng tại Inc10)
 
 Bối cảnh: Phase 0–7 DONE, Patterns A–G đã consolidation (engram
 `refactor-v1/patterns-ag-consolidation`), PVZ/fish-it từng compile sạch end-to-end trên máy nhà.
@@ -599,7 +624,7 @@ phải có lý do văn bản trong commit.
 
 ## Phase 9 — Deferred seams: cache/blob, incremental, parallel, daemon (sau cutover)
 
-Thiết kế theo `.agents/v2.5/DESIGN-BIGBANG.md` §7 + bằng chứng V1 (`internal/incremental` 787 LOC,
+Thiết kế theo `archived/agents-v2.5/DESIGN-BIGBANG.md` §7 + bằng chứng V1 (`internal/incremental` 787 LOC,
 cache L3 + `cmd/fccache`, `internal/filelock`, `internal/parallel`, `internal/studiowrap`).
 Nguyên tắc xuyên suốt: mọi thứ dưới đây nằm ở `session` trở lên; core thuần (archguard cấm IO/spawn)
 là điều kiện tiên quyết đã giữ từ Phase 1, nên các mục này là thêm package ở seam có sẵn, không sửa lõi.

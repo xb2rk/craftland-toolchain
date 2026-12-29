@@ -948,3 +948,45 @@ tại member name. ReturnClassKey mở rộng cho entity<Graph>.
 Đo lại: fishit graphs 384→280, lethalrun 64→47, assemblies
 fishit 23→16, PVZ manifest còn 6 trên harvest tươi (số PVZ
 dao động theo cây đang sửa, chỉ dùng làm thông tin).
+
+## Đóng Phase 8 (2026-12-29) — big-bang D0–D7 theo V1
+
+Sau Audit-0 (`docs/PHASE8-V1-AUDIT.md`) và Audit-1 (`docs/PHASE8-AUDIT1.md`,
+gồm V2 spot-check), đợt redesign theo domain đã land trọn trong các commit
+`4eede67` (D0) → `03cc2a9` (D1) → `57508de` (D2a) → `926599f` (D2b) →
+`c833d29` (D3) → `ce83ba9` (D4) → `291903e` (D5) → `a408a58` (D6) →
+`26f79c2` (D7). Cổng đóng đổi từ "field-diff thô bằng 0 modulo ledger" sang
+**isomorphism**: F1 khớp tuyệt đối qua snapshot pin, F2/A1 so qua bijection
+witness nhất quán toàn cục, A2 chuẩn hoá spelling, collection không xác định
+của stock (`Graph.Variables`) so như tập có khoá. Số diff thô với stock trên
+project thật từ nay là thông tin ledger trong mục này, không phải cổng.
+
+Số đo cuối (full gate trên máy này, `CRAFTLAND_PROJECTS_ROOT` đặt đúng):
+
+- `go test ./compiler/... -count=1` xanh toàn bộ (18 package + cmd), gồm census
+  đủ 6 project thật qua `TestRealProjectCompile`: **0 diag, deterministic**
+  (pvz 332/333, fishit 536/537, digapet 256/257, lethalrun 115/116,
+  plantsvspet 118/119, stealapet 319/320 — số file/cây tại thời điểm đo;
+  PVZ trôi theo nhịp dev của user nên chỉ có giá trị tại thời điểm đo).
+- Entrypoint thật `cmd/fccompile` (thay skeleton Phase 0): chạy trên LethalRun
+  cho 116 files; output sau D3/D4/D5/D6/D7 đối chiếu từng bước bằng hash
+  toàn bundle (graphs+assemblies identical qua D4–D7; manifest chỉ khác ở
+  Scripts sau D5: 1230 → 410 entries = đúng loại bỏ ×3 của stock, sorted+unique).
+- `BenchmarkCompile` hermetic: median ~9.3 ms/op (3 lần × 2s) so baseline
+  Inc10 ~14.1 ms/op — không có regression >5% attributable (dao động tải máy
+  ±20% đã ghi từ Inc5; lần đo ngắn 300ms đầu phiên cho 15.0 ms/op rồi đo dài
+  về 8.7–9.5, đọc số ngắn hạn thận trọng).
+- Fishit stock-compare (harvest tươi trong hồ sơ C0–C9): assemblies=16,
+  graphs=280 ở lần đo C9; sau D7 conflicts chỉ còn cặp đối xứng
+  `event witness OnSinkSection disagrees` hai phía (triệt tiêu trong Equal).
+  Các diff còn lại là lớp đã phân loại ở các mục C2–C9 (thứ tự khai báo
+  CustomEventData trong assembly, neo vị trí ở vài shape caller, spelling
+  literal int64, thứ tự Rule) — thông tin ledger, không chặn Phase 9.
+
+Dọn vật lý kèm đóng: `.agents/v2.5/` → `archived/agents-v2.5/` (git mv),
+`docs/HANDOFF-INC1.md` + `docs/HANDOFF-INC8.md` đã xoá (banner SUPERSEDED từ
+Inc10c; nội dung còn trong git history + engram), tham chiếu đường dẫn cũ trong
+AGENTS.md/ROADMAP đã cập nhật. Matrix hiện tại: 35 ported / 6 deferred-seam /
+2 intentional-delta (`ob56-deltas`, `manifest-scripts-order` thêm ở D5) /
+0 inventoried. Việc tiếp theo là Phase 9 (cache/blob, incremental, parallel,
+backend API, daemon, studiowrap) theo thứ tự trong ROADMAP.

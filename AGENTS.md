@@ -12,7 +12,7 @@ refactor. Mọi tài liệu cũ đều là evidence, không còn là authority.
 - `archived/compiler-v1/` = V1 gốc, đóng băng, oracle ngữ nghĩa (đọc để trích facts, không sửa).
 - `archived/compiler-v2/`, `archived/compiler-v2.5/`, `archived/compiler-v3/` = các đời trước, đóng băng làm reference.
 - `archived/ci/verify.yml` = CI đã tắt ở Phase 0 (trước đây đỏ triền miên; khôi phục ở Phase 8 khi cổng local xanh).
-- `archived/agents/`, `archived/docs/`, `.agents/v2.5/` = evidence/audit cũ, hạ quyền non-authoritative.
+- `archived/agents/`, `archived/docs/`, `archived/agents-v2.5/` = evidence/audit cũ, hạ quyền non-authoritative.
 - `corpus/`, `lab/oracle/`, `lab/stock-oracle/`, `lab/grammar-oracle/` = tài sản bằng chứng giữ nguyên.
 - `tools/`, `asar/` = tooling hạ tầng, không thuộc đợt big-bang này.
 
