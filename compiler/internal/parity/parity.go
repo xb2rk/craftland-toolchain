@@ -131,7 +131,82 @@ func BindingsOf(files map[string][]byte, ed *toolchain.EditorSnapshot) Bindings 
 			b.bind(wire.IDSpaceProp, id.Uint64(), name)
 		}
 	}
+	bindReceiverWitness(files, b)
 	return b
+}
+
+// bindReceiverWitness binds the entity-receiver return type
+// singletons (Phase 8 C3, after V1 BindStockReceiverTypes in
+// archived bind/witnessbind.go): stock interns one return ID
+// per receiver kind per generation and declares it in no
+// assembly, so assembly-derived bindings can never name it.
+// A kind binds only when every witness caller in the bundle
+// agrees on a single ID above the ID floor; disagreement (or
+// a sentinel) stays unbound and diffs loudly.
+func bindReceiverWitness(files map[string][]byte, b Bindings) {
+	man := loadManifest(files)
+	if man == nil {
+		return
+	}
+	thisCode, thisOK := dialect.OpThisEntity.Code()
+	globCode, globOK := dialect.OpGlobalEntity.Code()
+	if !thisOK || !globOK {
+		return
+	}
+	floor := dialect.IDFloor.Uint64()
+	seen := map[uint64]uint64{} // receiver opcode -> sole return ID
+	bad := map[uint64]bool{}
+	var walk func(m *wire.Msg)
+	walk = func(m *wire.Msg) {
+		if m == nil {
+			return
+		}
+		if m.Kind == wire.MsgFuncCaller {
+			if op, ok := m.GetVar(wire.FuncCaller_Type); ok && (op == thisCode || op == globCode) {
+				label := "Invoke ThisEntity"
+				if op == globCode {
+					label = "Invoke GetGlobalEntity"
+				}
+				if m.GetString(wire.FuncCaller_Name) == label && len(m.GetMessages(wire.FuncCaller_Params)) == 0 {
+					if id, ok := m.GetVar(wire.FuncCaller_ReturnType); ok && id > floor && id != dialect.RetVoid.Uint64() && id != dialect.RetSub.Uint64() {
+						if prev, exists := seen[op]; exists && prev != id {
+							bad[op] = true
+						} else {
+							seen[op] = id
+						}
+					}
+				}
+			}
+		}
+		for _, vals := range m.V {
+			for _, v := range vals {
+				if mv, ok := v.(wire.MessageValue); ok {
+					walk(mv.Msg)
+				}
+			}
+		}
+	}
+	names := make([]string, 0, len(files))
+	for name := range files {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		if man.GraphID2Path[name] == "" {
+			continue
+		}
+		walk(decodeBlob(files[name], wire.MsgGraph))
+	}
+	for op, id := range seen {
+		if bad[op] {
+			continue
+		}
+		name := "struct:runtime:thisEntity"
+		if op == globCode {
+			name = "struct:runtime:globalEntity"
+		}
+		b.bind(wire.IDSpaceType, id, name)
+	}
 }
 
 func genericDeclarationName(m *wire.Msg) string {

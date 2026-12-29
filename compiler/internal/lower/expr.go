@@ -200,6 +200,18 @@ func (l *lowerer) finishExpr(out *ir.Expr, e ast.Expr, rv sema.Resolved, hasEntr
 		if rv.HasType {
 			out.Type = l.convertType(rv.Type, e.Span())
 			out.HasType = true
+			// Entity singleton receivers override the return
+			// projection with their per-kind receiver ID
+			// (sema ReceiverReturnID); semantically both
+			// kinds remain the bare entity generic.
+			if out.Kind == ir.ExprEntityRef && rv.Ref.Validate() {
+				if pl, ok := rv.Ref.Payload.(*sema.EntityRefPayload); ok {
+					if id, ok := l.reg.ReceiverReturnID(pl.Global, l.al); ok {
+						out.Type.IDs.Return = id
+						out.Type.IDs.HasReturn = true
+					}
+				}
+			}
 		} else if !isHead && !l.typeOptional(out, e, rv) {
 			l.diag(RuleLowerMissingType, e.Span(), "expression %T has no checked type", e)
 		}

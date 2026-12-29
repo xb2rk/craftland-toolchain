@@ -202,6 +202,55 @@ func TestVarDefOrderCanonicalized(t *testing.T) {
 	}
 }
 
+// TestReceiverWitnessBinding pins the entity-receiver return
+// type witness (Phase 8 C3, after V1 BindStockReceiverTypes):
+// stock interns one return ID per receiver kind per generation
+// and declares it in no assembly, so the comparator binds each
+// kind's unique ID to its canonical name; differing numbers on
+// the two sides compare equal, while a side carrying two
+// different IDs for one kind stays unbound and diffs.
+func TestReceiverWitnessBinding(t *testing.T) {
+	base := dialect.IDFloor.Uint64()
+	receiver := func(name string, op, ret uint64) *wire.Msg {
+		c := wire.NewMsg(wire.MsgFuncCaller)
+		c.Set(wire.FuncCaller_ID, wire.StringValue("./Assets/Main.fcg:1:1"))
+		c.Set(wire.FuncCaller_Name, wire.StringValue(name))
+		c.Set(wire.FuncCaller_Type, wire.VarintValue(op))
+		c.Set(wire.FuncCaller_ReturnType, wire.VarintValue(ret))
+		return c
+	}
+	withCallers := func(files map[string][]byte, callers ...*wire.Msg) {
+		gid, _ := assembly.BlobID(nil, "Main.fcg")
+		g := wire.DecodeMsg(wire.UnwrapBlob(files[gid]), wire.MsgGraph)
+		for _, c := range callers {
+			r := wire.NewMsg(wire.MsgRule)
+			r.Set(wire.Rule_EventType, wire.VarintValue(base+301))
+			r.Set(wire.Rule_CallerData, wire.MessageValue{Msg: c})
+			g.Add(wire.Graph_Rules, wire.MessageValue{Msg: r})
+		}
+		files[gid] = wire.WrapBlob(wire.EncodeMsg(g))
+	}
+
+	// Same shapes, different stock/candidate receiver IDs.
+	stock := bundleWithIDs(t, base, "")
+	cand := bundleWithIDs(t, base, "")
+	withCallers(stock, receiver("Invoke ThisEntity", 10000, 100026), receiver("Invoke GetGlobalEntity", 10002, 102737))
+	withCallers(cand, receiver("Invoke ThisEntity", 10000, 700001), receiver("Invoke GetGlobalEntity", 10002, 700002))
+	if rep := parity.Compare(stock, cand, nil); !rep.Equal() {
+		t.Fatalf("receiver witness IDs must canonicalize equal:\n%s", rep.Summary())
+	}
+
+	// Two different global-receiver IDs on one side: the witness
+	// does not authorize comparison for that kind.
+	stock2 := bundleWithIDs(t, base, "")
+	cand2 := bundleWithIDs(t, base, "")
+	withCallers(stock2, receiver("Invoke GetGlobalEntity", 10002, 102737), receiver("Invoke GetGlobalEntity", 10002, 102738))
+	withCallers(cand2, receiver("Invoke GetGlobalEntity", 10002, 700002))
+	if rep := parity.Compare(stock2, cand2, nil); rep.Equal() {
+		t.Fatalf("ambiguous receiver witness must not compare equal")
+	}
+}
+
 func TestComparatorReportsRealDiffs(t *testing.T) {
 	stock := bundleWithIDs(t, dialect.IDFloor.Uint64(), "")
 	cand := bundleWithIDs(t, dialect.IDFloor.Uint64()*5, "")

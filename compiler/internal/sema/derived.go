@@ -242,3 +242,35 @@ func (r *Registry) DerivedTypeID(h TypeHandle, al *alloc.Allocator) (dialect.ID,
 	}
 	return 0, false
 }
+
+// ReceiverReturnID interns the wire return ID of one entity
+// singleton receiver (thisEntity / globalEntity). Stock
+// carries one such ID per kind per generation (V1
+// runtimeEntity interns "runtime:"+name, gated on its editor
+// tier; archived bind/project_calls.go). The semantic type of
+// both receivers stays the bare entity generic; only the
+// caller ReturnType projection differs. No editor snapshot
+// (or no allocator) means no stamp.
+func (r *Registry) ReceiverReturnID(global bool, al *alloc.Allocator) (dialect.ID, bool) {
+	if !r.hasEditor || al == nil {
+		return 0, false
+	}
+	key := "runtime:thisEntity"
+	if global {
+		key = "runtime:globalEntity"
+	}
+	id := al.InternType(key, "entity", nil)
+	return id, id != 0
+}
+
+// ReceiverReturnIDValue is the allocator-bound form for emit
+// oracle consumers (the Registry retains the allocator since
+// Phase 8R Inc9b); lower stamps via ReceiverReturnID with its
+// own allocator handle.
+func (r *Registry) ReceiverReturnIDValue(global bool) (uint64, bool) {
+	id, ok := r.ReceiverReturnID(global, r.alloc)
+	if !ok {
+		return 0, false
+	}
+	return id.Uint64(), true
+}

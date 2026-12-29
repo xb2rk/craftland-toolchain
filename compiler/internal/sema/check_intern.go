@@ -30,6 +30,12 @@ func (r *Registry) InternDerivedTypes(res *CheckResult, al *alloc.Allocator) {
 	if res == nil || al == nil {
 		return
 	}
+	// Receiver singleton return IDs pre-intern here, in the
+	// symbol phase, so lower's post-freeze lookups hit (the
+	// bare-entity handles themselves never intern). No editor
+	// snapshot: ReceiverReturnID is a no-op (Phase 8 C3).
+	r.ReceiverReturnID(false, al)
+	r.ReceiverReturnID(true, al)
 	seen := map[TypeHandle]bool{}
 	var visit func(h TypeHandle)
 	visit = func(h TypeHandle) {

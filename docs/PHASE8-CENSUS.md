@@ -802,3 +802,33 @@ first-diff sập tiếp (pvz 130→28, fishit 148→55, lethalrun 57→9)
 và dồn vào bucket "other" — lớp diff ngữ nghĩa thật nằm sâu trong
 thân graph (ReturnType của FuncCaller, thứ tự params, zero value),
 đào tiếp ở C3 theo từng dạng.
+
+**C3 (receiver return types — sema/lower/emit/parity):** cơ chế
+lấy từ V1 (`runtimeEntity` intern + `BindStockReceiverTypes`,
+archived `bind/project_calls.go`/`witnessbind.go`) và pin bằng
+dump trên stock thật: stock intern một return ID cho mỗi receiver
+kind toàn generation (`runtime:thisEntity` /
+`runtime:globalEntity`), không khai báo trong assembly nào nên
+bindings thuần không nối được. Bốn phần: sema thêm
+`ReceiverReturnID` (intern, gated theo editor như V1) +
+pre-intern trong symbol phase (`InternDerivedTypes` — bắt buộc vì
+lower chạy sau freeze) + cờ `hasEditor` (ratchet Registry 12→13);
+lower override stamp Return cho EntityRef exprs từ Ref payload;
+emit `entityCaller` chép stamp và fallback qua Registry oracle
+cho receiver tổng hợp ở `graphFieldReceiver`/
+`graphCallReceiver` (không có node sema tương ứng); parity
+`bindReceiverWitness` bind tên chuẩn hoá
+`struct:runtime:<kind>` khi mọi witness caller cùng kind đồng
+nhất một ID lớn hơn IDFloor, không bind khi bất đồng (đúng tinh
+thần V1). Tests mới ở cả bốn tầng (sema intern + hit sau freeze,
+emit stamp tay + nhánh tổng hợp, parity witness equal/ambiguous).
+Dump chẩn đoán tạm (đã xóa): 0 presence mismatch trên 6 file mẫu
+sau sửa; hai lỗi thứ tự đã bắt và sửa trong lúc làm: intern sau
+freeze trượt (phải pre-intern ở symbol phase) và receiver tổng
+hợp không có stamp (fallback qua oracle). Đo lại trên cùng stock
+outputs (full test/vet/gofmt sạch): graphs pvz 309→306, fishit
+474→456, lethalrun 105→100. Mẫu "other" còn lại xếp lớp theo
+first-diff: VarValue.StringValue dạng base64-blobID chưa fold
+(~335), ReturnType derived phía candidate chưa nối tên (~237),
+zero Map/List (~88), cột lệch còn sót ở một dạng caller (~80) —
+xử lý tiếp theo thứ tự đó.

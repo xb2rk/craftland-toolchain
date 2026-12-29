@@ -404,7 +404,7 @@ var fieldRatchet = map[string]int{
 	"sema.Entry":          2,
 	"sema.ResolvedImport": 2,
 	"sema.LookupResult":   3,
-	"sema.Registry":       12, // +compBases (Pattern A) +editorGraphs/editorEnums (Pattern C) +wireIDs (mirror/editor wire-ID join for DerivedTypeID) +mirror (retained for storage erased-name joins, 8R Inc2) +declIndex (declOf map index, 8R Inc3-perf) +alloc (identity oracle retention, 8R Inc9b)
+	"sema.Registry":       13, // +compBases (Pattern A) +editorGraphs/editorEnums (Pattern C) +wireIDs (mirror/editor wire-ID join for DerivedTypeID) +mirror (retained for storage erased-name joins, 8R Inc2) +declIndex (declOf map index, 8R Inc3-perf) +alloc (identity oracle retention, 8R Inc9b) +hasEditor (receiver return stamping gate, Phase 8 C3)
 	// sema Ref union (Phase 3.1 T5): envelope is kind+payload
 	// only; each family adds its payload cap here, never a
 	// field on Ref.

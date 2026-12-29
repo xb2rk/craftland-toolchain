@@ -36,6 +36,39 @@ func funcHandle(t *testing.T, reg *sema.Registry, from sema.Module, async bool, 
 	return resolveOK(t, reg, from, dt)
 }
 
+// TestReceiverReturnID pins the entity receiver return IDs
+// (Phase 8 C3): one interned ID per kind per generation,
+// gated on an editor snapshot (V1 runtimeEntity); without an
+// editor the registry stamps nothing.
+func TestReceiverReturnID(t *testing.T) {
+	al := alloc.New(uint64(dialect.IDFloor), nil)
+	noEd := sema.Build(nil, nil, nil, nil)
+	if _, ok := noEd.ReceiverReturnID(false, al); ok {
+		t.Fatalf("no-editor registry must not stamp receiver IDs")
+	}
+	reg := sema.Build(nil, nil, nil, &toolchain.EditorSnapshot{})
+	thisID, ok := reg.ReceiverReturnID(false, al)
+	if !ok || thisID == 0 {
+		t.Fatalf("thisEntity receiver ID = %d,%v", thisID, ok)
+	}
+	globID, ok := reg.ReceiverReturnID(true, al)
+	if !ok || globID == 0 || globID == thisID {
+		t.Fatalf("globalEntity receiver ID = %d,%v (this %d)", globID, ok, thisID)
+	}
+	again, _ := reg.ReceiverReturnID(false, al)
+	if again != thisID {
+		t.Fatalf("receiver ID not stable: %d != %d", again, thisID)
+	}
+	// The IDs must be pre-interned before FreezeTypes (lower
+	// runs after the freeze and would miss otherwise).
+	al2 := alloc.New(uint64(dialect.IDFloor), nil)
+	reg.InternDerivedTypes(&sema.CheckResult{}, al2)
+	al2.FreezeTypes()
+	if id, ok := reg.ReceiverReturnID(true, al2); !ok || id == 0 {
+		t.Fatalf("post-freeze globalEntity receiver ID = %d,%v, want pre-interned hit", id, ok)
+	}
+}
+
 func TestDerivedKeyShapes(t *testing.T) {
 	reg, from := derivedFixture(t)
 	byName := func(n string) sema.TypeHandle { return resolveOK(t, reg, from, namedType(n)) }

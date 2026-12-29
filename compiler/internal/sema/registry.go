@@ -181,6 +181,9 @@ type Registry struct {
 	// oracle methods instead of holding the allocator (and
 	// the mirror) itself.
 	alloc *alloc.Allocator
+	// hasEditor records whether Build saw an editor snapshot;
+	// receiver return stamping is editor-gated (Phase 8 C3).
+	hasEditor bool
 }
 
 // Build indexes already-parsed files per origin. Parsing is the
@@ -190,10 +193,11 @@ type Registry struct {
 // Origins are indexed Project, then Builtin, then Editor.
 func Build(project, builtin, editor []*ast.File, ed *toolchain.EditorSnapshot) *Registry {
 	r := &Registry{
-		entries: map[declKey][]int{},
-		members: map[SymbolID][]int{},
-		imports: map[Module][]resolvedImport{},
-		modules: map[Module]bool{},
+		entries:   map[declKey][]int{},
+		members:   map[SymbolID][]int{},
+		imports:   map[Module][]resolvedImport{},
+		modules:   map[Module]bool{},
+		hasEditor: ed != nil,
 	}
 	type pending struct {
 		from Module

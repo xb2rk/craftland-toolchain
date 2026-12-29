@@ -180,9 +180,10 @@ func (b *builder) funcSlotOf(target sema.SymbolID, recorded int) int {
 }
 
 // entityCaller builds a ThisEntity/GlobalEntity value caller.
-// The entity ReturnType interning of V1/V3 is omitted under
-// the frozen allocator (entity debt); the caller shape is
-// otherwise stock-identical.
+// ReturnType carries the return projection stamped by lower:
+// in an editor-backed generation that is the per-kind
+// receiver ID (sema ReceiverReturnID, Phase 8 C3; stock
+// interns one per kind and declares it in no assembly).
 func (b *builder) entityCaller(e *ir.Expr) *wire.Msg {
 	op := dialect.OpThisEntity
 	if e.Ref.Validate() && e.Ref.Kind == sema.RefEntityRef {
@@ -190,7 +191,25 @@ func (b *builder) entityCaller(e *ir.Expr) *wire.Msg {
 			op = dialect.OpGlobalEntity
 		}
 	}
-	return callerMsg(b.posString(e.Span), op.CallerName(), b.opcode(op, e.Span), nil, nil)
+	m := callerMsg(b.posString(e.Span), op.CallerName(), b.opcode(op, e.Span), nil, nil)
+	var retID uint64
+	var haveRet bool
+	if e.HasType {
+		retID, haveRet = b.returnTypeIDOf(e.Type)
+	}
+	if !haveRet || retID == 0 {
+		// Synthesized receivers (graphFieldReceiver /
+		// graphCallReceiver alias heads) carry no stamped
+		// type; the return ID comes from the Registry
+		// oracle instead (Phase 8 C3).
+		if pl, ok := e.Ref.Payload.(*sema.EntityRefPayload); ok && b.deps.Reg != nil {
+			retID, haveRet = b.deps.Reg.ReceiverReturnIDValue(pl.Global)
+		}
+	}
+	if haveRet && retID != 0 {
+		m.Set(wire.FuncCaller_ReturnType, wire.VarintValue(retID))
+	}
+	return m
 }
 
 func (b *builder) emitTupleValue(fc *fnCtx, e *ir.Expr) *wire.Msg {

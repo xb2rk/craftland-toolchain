@@ -650,6 +650,59 @@ func TestEmitEntityAndFuncValues(t *testing.T) {
 	}
 }
 
+// TestEmitEntityCallerReturnType pins the entity singleton
+// callers carrying the result type's return projection
+// (Phase 8 C3: stock sets ReturnType on ThisEntity/
+// GetGlobalEntity to the derived entity type ID; the
+// candidate omitted it under the old entity debt).
+func TestEmitEntityCallerReturnType(t *testing.T) {
+	entT := ir.TypeRef{
+		Class: ir.TypeGeneric,
+		IDs:   ir.TypeIDs{Storage: 424242, HasStorage: true, Return: 424242, HasReturn: true},
+	}
+	deps := emit.Deps{Reg: mirrorReg(testMirror())}
+	for _, tc := range []struct {
+		global bool
+		name   string
+		opcode uint64
+	}{{false, "Invoke ThisEntity", 10000}, {true, "Invoke GetGlobalEntity", 10002}} {
+		e := &ir.Expr{Kind: ir.ExprEntityRef, Span: sp(4, 3), Type: entT, HasType: true, Ref: sema.NewEntityRef(tc.global)}
+		v, bag := emitFieldInit(t, e, entT, deps)
+		if bag.HasErrors() {
+			t.Fatalf("%s diags: %v", tc.name, bag.Items())
+		}
+		if code := callOp(t, v); code != tc.opcode {
+			t.Errorf("%s opcode = %d, want %d", tc.name, code, tc.opcode)
+		}
+		if rt, ok := callerOf(t, v).GetVar(wire.FuncCaller_ReturnType); !ok || rt != 424242 {
+			t.Errorf("%s ReturnType = %d,%v want 424242,true", tc.name, rt, ok)
+		}
+	}
+}
+
+// TestEmitEntityCallerSynthesizedReturnType pins the
+// synthesized-receiver path (graphCallReceiver alias heads
+// build an unstamped entity expr): the return ID comes from
+// the Registry oracle (Phase 8 C3).
+func TestEmitEntityCallerSynthesizedReturnType(t *testing.T) {
+	al := alloc.New(uint64(dialect.IDFloor), nil)
+	reg := sema.Build(nil, nil, nil, &toolchain.EditorSnapshot{})
+	reg.AttachAllocator(al)
+	want, ok := reg.ReceiverReturnID(true, al)
+	if !ok || want == 0 {
+		t.Fatalf("receiver ID unavailable: %d,%v", want, ok)
+	}
+	deps := emit.Deps{Reg: reg}
+	e := &ir.Expr{Kind: ir.ExprEntityRef, Span: sp(4, 3), Ref: sema.NewEntityRef(true)}
+	v, bag := emitFieldInit(t, e, intType(), deps)
+	if bag.HasErrors() {
+		t.Fatalf("synthesized globalEntity diags: %v", bag.Items())
+	}
+	if rt, ok := callerOf(t, v).GetVar(wire.FuncCaller_ReturnType); !ok || rt != want.Uint64() {
+		t.Errorf("synthesized ReturnType = %d,%v want %d,true", rt, ok, want.Uint64())
+	}
+}
+
 // TestEmitLocalReadAndOutVar pins local reads in a func body
 // and out-var declaration during call arg lowering.
 func TestEmitLocalReadAndOutVar(t *testing.T) {
