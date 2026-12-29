@@ -89,6 +89,8 @@ func (b *builder) emitVarDef(path string, g *ir.Graph, fld *ir.Field, fieldPos m
 	if fld.Init != nil {
 		fc := newFnCtx(b, g, path, fieldPos, 0)
 		initVal = b.emitValueExpr(fc, fld.Init)
+	} else if dv, ok := b.defaultTupleList(typ, newFnCtx(b, g, path, fieldPos, 0)); ok {
+		initVal = dv
 	} else {
 		initVal = b.zeroValue(typ)
 	}

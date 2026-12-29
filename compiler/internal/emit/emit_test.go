@@ -1,6 +1,8 @@
 package emit_test
 
 import (
+	"encoding/binary"
+	"math"
 	"strings"
 	"testing"
 
@@ -10,6 +12,7 @@ import (
 	"craftland/compiler/internal/emit"
 	"craftland/compiler/internal/frontend/ast"
 	"craftland/compiler/internal/ir"
+	"craftland/compiler/internal/sema"
 	"craftland/compiler/internal/wire"
 )
 
@@ -242,6 +245,134 @@ func TestEmitCollectionZeroValues(t *testing.T) {
 	}
 	if v, _ := lv.GetVar(wire.VarValue_IsList); v != 1 {
 		t.Errorf("list zero IsList = %d, want 1 (%+v)", v, lv)
+	}
+}
+
+// TestEmitTupleDeclaredDefaults pins tuple-literal filling:
+// fields the literal does not write take their DECLARED
+// defaults (stock materializes e.g. Size float = 1.0,
+// MergeTier int = -1), not the carrier zero. Regression:
+// PVZ PlantMetadata{} defaults were emitted as all-zero,
+// corrupting storage-template defaults built from them.
+func TestEmitTupleDeclaredDefaults(t *testing.T) {
+	intT := intType()
+	floatT := scalar(dialect.BuiltinFloat)
+	strT := scalar(dialect.BuiltinString)
+	sym := sema.SymbolID{Origin: sema.OriginProject, Module: "Assets/Types.fcc", Kind: sema.KindTuple, Name: "Meta"}
+	hdr := &ir.File{
+		Path: "Assets/Types.fcc", Kind: ir.HeaderFileKind,
+		Headers: []ir.HeaderDecl{{
+			Kind: ir.HeaderTuple, Name: "Meta", Symbol: sym,
+			Payload: &ir.TupleHeaderPayload{Fields: []ir.Field{
+				{Name: "Size", NameSpan: sp(2, 3), Type: &floatT,
+					Init: litExpr(dialect.LitFloat, "1.0", floatT, sp(2, 15)), Span: sp(2, 3)},
+				{Name: "Level", NameSpan: sp(3, 3), Type: &intT,
+					Init: litExpr(dialect.LitInt, "1", intT, sp(3, 15)), Span: sp(3, 3)},
+				{Name: "MergeTier", NameSpan: sp(4, 3), Type: &intT,
+					Init: litExpr(dialect.LitInt, "-1", intT, sp(4, 15)), Span: sp(4, 3)},
+				{Name: "Note", NameSpan: sp(5, 3), Type: &strT, Span: sp(5, 3)},
+			}},
+		}},
+	}
+	metaT := ir.TypeRef{
+		Class:   ir.TypeNamed,
+		Payload: &ir.NamedTypePayload{Symbol: sym, Name: "Meta"},
+		IDs:     ir.TypeIDs{Storage: 424242, HasStorage: true},
+	}
+	tupleLit := &ir.Expr{
+		Kind: ir.ExprTupleLit, Span: sp(7, 10), Type: metaT, HasType: true,
+		Payload: &ir.TuplePayload{},
+	}
+	files := []*ir.File{hdr, {
+		Path: "Assets/Main.fcg", Kind: ir.GraphFileKind,
+		Graph: &ir.Graph{
+			Name: "Main", Static: true, Module: "Assets/Main.fcg", Span: sp(1, 1),
+			Fields: []ir.Field{
+				{Name: "P", NameSpan: sp(7, 3), Type: &metaT, Init: tupleLit, Span: sp(7, 3)},
+				{Name: "Q", NameSpan: sp(8, 3), Type: &metaT, Span: sp(8, 3)},
+			},
+		},
+	}}
+	res := runEmit(t, files, emit.Deps{HasEditor: true})
+	if res.Diags.HasErrors() {
+		t.Fatalf("diags: %v", res.Diags.Items())
+	}
+	vars := res.Graphs[0].Msg.GetMessages(wire.Graph_Variables)
+	if len(vars) != 2 {
+		t.Fatalf("vars = %d", len(vars))
+	}
+	// Q has no initializer at all: its VarDef value is the
+	// same declared-defaults list, never empty.
+	qval := vars[1].GetMessage(wire.VarDef_Value)
+	if qval == nil {
+		t.Fatal("tuple field without init: VarDef value omitted (runtime would read nil defaults)")
+	}
+	qelems := qval.GetMessages(wire.VarValue_ListValue)
+	if len(qelems) != 4 {
+		t.Fatalf("Q defaults elems = %d, want 4", len(qelems))
+	}
+	if fb := qelems[0].GetBytes(wire.VarValue_FloatValue); len(fb) != 4 || math.Float32frombits(binary.LittleEndian.Uint32(fb)) != 1.0 {
+		t.Errorf("Q Size default bytes = %v, want float32 1.0", fb)
+	}
+	val := vars[0].GetMessage(wire.VarDef_Value)
+	if val == nil {
+		t.Fatal("tuple field value omitted")
+	}
+	elems := val.GetMessages(wire.VarValue_ListValue)
+	if len(elems) != 4 {
+		t.Fatalf("tuple defaults elems = %d, want 4 (%+v)", len(elems), val)
+	}
+	if fb := elems[0].GetBytes(wire.VarValue_FloatValue); len(fb) != 4 || math.Float32frombits(binary.LittleEndian.Uint32(fb)) != 1.0 {
+		t.Errorf("Size default bytes = %v, want float32 1.0", fb)
+	}
+	if v, ok := elems[1].GetVar(wire.VarValue_IntValue); !ok || int64(v) != 1 {
+		t.Errorf("Level default = %d/%v, want 1", v, ok)
+	}
+	if v, ok := elems[2].GetVar(wire.VarValue_IntValue); !ok || int64(v) != -1 {
+		t.Errorf("MergeTier default = %d/%v, want -1 (uint64 wrap)", v, ok)
+	}
+	if s := elems[3].GetString(wire.VarValue_StringValue); s != "" {
+		t.Errorf("Note (no declared default) = %q, want empty string zero", s)
+	}
+}
+
+// TestEmitVectorLiteralUnaryFold pins the all-literal vector
+// fast path through unary +/- elements: Vector3{0,-1000,0}
+// folds to the dirty Vector3Value bytes (stock shape), not
+// a NewVector3 constructor call.
+func TestEmitVectorLiteralUnaryFold(t *testing.T) {
+	intT := intType()
+	neg := &ir.Expr{
+		Kind: ir.ExprUnary, Span: sp(3, 15), Type: intT, HasType: true,
+		Payload: &ir.UnaryPayload{Op: ir.OpNeg, Value: litExpr(dialect.LitInt, "1000", intT, sp(3, 16))},
+	}
+	vec := &ir.Expr{
+		Kind: ir.ExprVectorLit, Span: sp(3, 10), Type: scalar(dialect.BuiltinVector3), HasType: true,
+		Payload: &ir.VectorPayload{Head: "Vector3", Carrier: dialect.BuiltinVector3,
+			Elems: []*ir.Expr{litExpr(dialect.LitInt, "0", intT, sp(3, 11)), neg, litExpr(dialect.LitInt, "0", intT, sp(3, 23))}},
+	}
+	files := []*ir.File{{
+		Path: "Assets/Main.fcg", Kind: ir.GraphFileKind,
+		Graph: &ir.Graph{
+			Name: "Main", Static: true, Module: "Assets/Main.fcg", Span: sp(1, 1),
+			Fields: []ir.Field{
+				{Name: "P", NameSpan: sp(3, 3), Init: vec, Span: sp(3, 3)},
+			},
+		},
+	}}
+	res := runEmit(t, files, emit.Deps{HasEditor: true})
+	if res.Diags.HasErrors() {
+		t.Fatalf("diags: %v", res.Diags.Items())
+	}
+	vars := res.Graphs[0].Msg.GetMessages(wire.Graph_Variables)
+	val := vars[0].GetMessage(wire.VarDef_Value)
+	if val == nil {
+		t.Fatal("vector field value omitted")
+	}
+	raw := val.GetBytes(wire.VarValue_Vector3Value)
+	want := wire.VectorPayload([]float64{0, -1000, 0})
+	if string(raw) != string(want) {
+		t.Errorf("Vector3Value = %x, want folded dirty bytes %x (constructor call emitted instead?)", raw, want)
 	}
 }
 

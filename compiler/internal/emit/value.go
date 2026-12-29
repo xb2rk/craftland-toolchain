@@ -205,6 +205,33 @@ func (b *builder) entityCaller(e *ir.Expr) *wire.Msg {
 	return m
 }
 
+// defaultTupleList materializes a tuple type's declared
+// field defaults as the stock list representation (each
+// unwritten field takes its declared Init, else carrier
+// zero). Used for tuple-typed slots with no initializer
+// (VarDef/local decl) — stock never leaves those empty:
+// the runtime reads field defaults out of this list.
+func (b *builder) defaultTupleList(t ir.TypeRef, fc *fnCtx) (*wire.Msg, bool) {
+	sym, ok := t.NamedSymbol()
+	if !ok {
+		return nil, false
+	}
+	declFields := b.tupleFields[sym]
+	if len(declFields) == 0 {
+		return nil, false
+	}
+	items := make([]*wire.Msg, 0, len(declFields))
+	for i := range declFields {
+		df := &declFields[i]
+		if df.Init != nil {
+			items = append(items, b.emitValueExpr(fc, df.Init))
+		} else {
+			items = append(items, b.zeroValue(fieldTypeOf(df)))
+		}
+	}
+	return listVal(items), true
+}
+
 func (b *builder) emitTupleValue(fc *fnCtx, e *ir.Expr) *wire.Msg {
 	p := e.Payload.(*ir.TuplePayload)
 	var declFields []ir.Field
@@ -229,6 +256,12 @@ func (b *builder) emitTupleValue(fc *fnCtx, e *ir.Expr) *wire.Msg {
 		df := &declFields[i]
 		if v, ok := written[df.Name]; ok {
 			items = append(items, b.emitValueExpr(fc, v))
+		} else if df.Init != nil {
+			// Unwritten fields take their DECLARED default
+			// (stock materializes tuple defaults verbatim,
+			// e.g. Size float = 1.0, MergeTier int = -1);
+			// zeroValue is only the no-default fallback.
+			items = append(items, b.emitValueExpr(fc, df.Init))
 		} else {
 			items = append(items, b.zeroValue(fieldTypeOf(df)))
 		}
@@ -328,7 +361,25 @@ func (b *builder) emitVectorValue(fc *fnCtx, e *ir.Expr) *wire.Msg {
 // the frontend's verdict (I64OK/F64OK), exactly where the old
 // re-parse reported failure.
 func literalNumber(e *ir.Expr) (float64, bool) {
-	if e == nil || e.Kind != ir.ExprLiteral {
+	if e == nil {
+		return 0, false
+	}
+	if e.Kind == ir.ExprUnary {
+		if p, ok := e.Payload.(*ir.UnaryPayload); ok && p.Value != nil {
+			if v, ok2 := literalNumber(p.Value); ok2 {
+				if shape, ok3 := unaryShapeOf(p.Op); ok3 {
+					switch shape {
+					case unaryNegMul:
+						return -v, true
+					case unaryPassthrough:
+						return v, true
+					}
+				}
+			}
+		}
+		return 0, false
+	}
+	if e.Kind != ir.ExprLiteral {
 		return 0, false
 	}
 	lit, ok := e.Payload.(*ir.LiteralPayload)

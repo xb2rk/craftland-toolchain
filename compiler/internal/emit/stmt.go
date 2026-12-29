@@ -132,6 +132,8 @@ func (b *builder) emitVarDecl(fc *fnCtx, s *ir.Stmt) *wire.Msg {
 	init := b.zeroValue(slotType)
 	if p.Init != nil {
 		init = b.emitValueExpr(fc, p.Init)
+	} else if dv, ok := b.defaultTupleList(slotType, fc); ok {
+		init = dv
 	}
 	fc.declareLocal(p.Name, pos, p.Slot, p.NameSpan)
 	typeInfo := wire.BoxedInt64Value(0)
