@@ -56,15 +56,15 @@ func (t *symbolTables) checkGraph(gid string, g *wire.Msg, manifest assembly.Scr
 			}
 		}
 		if c := rule.GetMessage(wire.Rule_CallerData); c != nil {
-			t.checkCallerRoles(c, allowedProps, opts, rel, fail)
+			t.walkFuncTree(c, allowedProps, opts, rel, fail)
 		}
 	}
 	for _, fn := range g.GetMessages(wire.Graph_Functions) {
-		t.checkCallerRoles(fn, allowedProps, opts, rel, fail)
+		t.walkFuncTree(fn, allowedProps, opts, rel, fail)
 	}
 	for _, v := range g.GetMessages(wire.Graph_Variables) {
 		if vv := v.GetMessage(wire.VarDef_Value); vv != nil {
-			t.checkVVRoles(vv, allowedProps, opts, rel, fail)
+			t.checkVVSub(vv, allowedProps, opts, rel, fail)
 		}
 	}
 }
@@ -169,30 +169,6 @@ func validateExternalGraphLink(f *wire.Msg, ext toolchain.EditorGraph, fieldID s
 		return fmt.Errorf("invalid external graph receiver")
 	}
 	return nil
-}
-
-func (t *symbolTables) checkCallerRoles(f *wire.Msg, allowed map[dialect.ID]bool, opts Options, rel string, fail failFunc) {
-	t.walkFuncTree(f, allowed, opts, rel, fail)
-}
-
-func (t *symbolTables) checkVVRoles(v *wire.Msg, allowed map[dialect.ID]bool, opts Options, rel string, fail failFunc) {
-	if v == nil {
-		return
-	}
-	for _, x := range v.GetMessages(wire.VarValue_ListValue) {
-		t.checkVVRoles(x, allowed, opts, rel, fail)
-	}
-	for _, x := range v.GetMessages(wire.VarValue_FuncValue) {
-		t.checkCallerRoles(x, allowed, opts, rel, fail)
-	}
-	if mv := v.GetMessage(wire.VarValue_MapValue); mv != nil {
-		for _, x := range mv.GetMessages(wire.MapValue_Keys) {
-			t.checkVVRoles(x, allowed, opts, rel, fail)
-		}
-		for _, x := range mv.GetMessages(wire.MapValue_Values) {
-			t.checkVVRoles(x, allowed, opts, rel, fail)
-		}
-	}
 }
 
 func (t *symbolTables) walkFuncTree(f *wire.Msg, allowed map[dialect.ID]bool, opts Options, rel string, fail failFunc) {

@@ -48,11 +48,7 @@ func EmitAssemblies(files []*ir.File, deps Deps, workers int) ([]EmittedAssembly
 		if !isHeader && len(f.Headers) == 0 {
 			return
 		}
-		b := *base // shared read-only indexes + deps
-		b.bag = &contract.Bag{}
-		b.anonFuncs = nil
-		b.curPath = ""
-		b.assemblyTypes = nil
+		b := base.cloneForFile()
 		msgs[i] = b.emitAssemblyFile(f)
 		bags[i] = b.bag
 	})

@@ -155,6 +155,20 @@ type builder struct {
 	assemblyTypes map[uint64]*wire.Msg
 }
 
+// cloneForFile returns a per-file builder sharing the
+// read-only indexes and deps, with its own Bag and per-file
+// state reset (graphs: anonFuncs; assemblies: curPath/
+// assemblyTypes). Single owner of the clone-reset contract
+// shared by EmitGraphs and EmitAssemblies (Phase 10 tour T12).
+func (b *builder) cloneForFile() *builder {
+	nb := *b
+	nb.bag = &contract.Bag{}
+	nb.anonFuncs = nil
+	nb.curPath = ""
+	nb.assemblyTypes = nil
+	return &nb
+}
+
 func newBuilder(files []*ir.File, deps *Deps) *builder {
 	b := &builder{
 		deps:         deps,
@@ -189,11 +203,7 @@ func EmitGraphs(files []*ir.File, deps Deps, workers int) Result {
 		if f == nil || f.Graph == nil {
 			return
 		}
-		b := *base // shared read-only indexes + deps
-		b.bag = &contract.Bag{}
-		b.anonFuncs = nil
-		b.curPath = ""
-		b.assemblyTypes = nil
+		b := base.cloneForFile()
 		msgs[i] = b.emitGraph(f)
 		bags[i] = b.bag
 	})
