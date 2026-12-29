@@ -19,8 +19,8 @@ import (
 // A name binds only when every Rule with that name in the
 // bundle agrees on one ID and that ID names nothing else;
 // conflicts stay unbound and diff loudly.
-func bindEventWitness(files map[string][]byte, bb *binder) {
-	man := loadManifest(files)
+func bindEventWitness(db decodedBundle, bb *binder) {
+	man := db.manifest
 	if man == nil {
 		return
 	}
@@ -28,16 +28,8 @@ func bindEventWitness(files map[string][]byte, bb *binder) {
 	idToName := map[uint64]string{}
 	badName := map[string]bool{}
 	badID := map[uint64]bool{}
-	names := make([]string, 0, len(files))
-	for name := range files {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	for _, name := range names {
-		if man.GraphID2Path[name] == "" {
-			continue
-		}
-		g := wire.DecodeBlob(files[name], wire.MsgGraph)
+	for _, name := range db.sortedGraphNames() {
+		g := db.graphs[name]
 		if g == nil {
 			continue
 		}
@@ -110,8 +102,8 @@ func bindEventWitness(files map[string][]byte, bb *binder) {
 // when every witness caller agrees on a single ID in the
 // allocated range; disagreement (or a sentinel) stays unbound
 // and diffs loudly.
-func bindReceiverWitness(files map[string][]byte, bb *binder) {
-	man := loadManifest(files)
+func bindReceiverWitness(db decodedBundle, bb *binder) {
+	man := db.manifest
 	if man == nil {
 		return
 	}
@@ -144,16 +136,8 @@ func bindReceiverWitness(files map[string][]byte, bb *binder) {
 			}
 		}
 	}
-	names := make([]string, 0, len(files))
-	for name := range files {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	for _, name := range names {
-		if man.GraphID2Path[name] == "" {
-			continue
-		}
-		walk(wire.DecodeBlob(files[name], wire.MsgGraph))
+	for _, name := range db.sortedGraphNames() {
+		walk(db.graphs[name])
 	}
 	for name, id := range seen {
 		if bad[name] {
@@ -194,8 +178,8 @@ func bindReceiverWitness(files map[string][]byte, bb *binder) {
 // unbound and render raw (Phase 8 C8: the C5 ordinal
 // fallback is retired — positional naming masked shape
 // swaps; hermetic tests pass a fake oracle instead).
-func bindDerivedReturnIDs(files map[string][]byte, bb *binder, oracle ReturnClassOracle) {
-	man := loadManifest(files)
+func bindDerivedReturnIDs(db decodedBundle, bb *binder, oracle ReturnClassOracle) {
+	man := db.manifest
 	if man == nil {
 		return
 	}
@@ -245,7 +229,7 @@ func bindDerivedReturnIDs(files map[string][]byte, bb *binder, oracle ReturnClas
 	}
 	declPos := map[string]bool{}
 	for _, e := range ents {
-		g := wire.DecodeBlob(files[e.blob], wire.MsgGraph)
+		g := db.graphs[e.blob]
 		if g == nil {
 			continue
 		}
@@ -287,7 +271,7 @@ func bindDerivedReturnIDs(files map[string][]byte, bb *binder, oracle ReturnClas
 		}
 	}
 	for _, e := range ents {
-		walk(wire.DecodeBlob(files[e.blob], wire.MsgGraph))
+		walk(db.graphs[e.blob])
 	}
 	for class, id := range classToID {
 		if badClass[class] || badID[id] {

@@ -686,7 +686,10 @@ var internalImportAllowlist = map[string][]string{
 	// sema added in D7 solely for the ReturnClassOracle
 	// interface type (sema owns the return-class keys; the
 	// edge is acyclic — sema never imports parity).
-	"parity": {"contract", "dialect", "sema", "toolchain", "wire"},
+	// assembly joined at Phase 10 tour T11: parity decodes the
+	// manifest into assembly.ScriptManifest (single schema
+	// owner; assembly does not import parity, acyclic).
+	"parity": {"assembly", "contract", "dialect", "sema", "toolchain", "wire"},
 	// validate (Phase 6): independent, bytes-only. Edges:
 	// wire (schemas), assembly (manifest name/BlobSourcePath/
 	// OperandRole types), dialect (pins/opcodes/IDFloor),

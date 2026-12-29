@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 
+	"craftland/compiler/internal/assembly"
 	"craftland/compiler/internal/toolchain"
 	"craftland/compiler/internal/wire"
 )
@@ -63,34 +64,82 @@ func UnknownFields(files map[string][]byte) []string {
 	return gaps
 }
 
+// DiffKind classifies one canonical difference (Phase 10
+// tour T11 level C: typed diffs replace the former parallel
+// []string fields; the accessor methods below reproduce
+// those exact strings for existing consumers).
+type DiffKind string
+
+const (
+	DiffAssembly         DiffKind = "assembly"
+	DiffGraph            DiffKind = "graph"
+	DiffManifest         DiffKind = "manifest"
+	DiffMissingStock     DiffKind = "missing-stock"
+	DiffMissingCandidate DiffKind = "missing-candidate"
+)
+
+// Diff is one canonical difference: File is the inventory key
+// (or missing side's file name), Detail is the human-readable
+// remainder (empty for missing-side entries).
+type Diff struct {
+	Kind   DiffKind
+	File   string
+	Detail string
+}
+
 // Report is the canonical parity verdict across file
 // inventory, assemblies, graphs and manifest rows.
 type Report struct {
-	StockFiles       int
-	CandidateFiles   int
-	MissingStock     []string
-	MissingCandidate []string
-	AssemblyDiffs    []string
-	GraphDiffs       []string
-	ManifestDiffs    []string
+	StockFiles     int
+	CandidateFiles int
+	Diffs          []Diff
 	// Conflicts lists witness/bind disagreements that kept a
 	// name unbound on either side (D7): canonical equality is
 	// only an isomorphism verdict when bindings are consistent
-	// bijections, so Equal requires zero conflicts. Entries are
-	// prefixed with the side ("stock:" / "candidate:").
+	// bijections, so Equal requires symmetric conflicts.
+	// Entries are prefixed with the side ("stock:" /
+	// "candidate:").
 	Conflicts []string
 }
 
-func (r Report) TotalDiff() int {
-	return len(r.MissingStock) + len(r.MissingCandidate) + len(r.AssemblyDiffs) + len(r.GraphDiffs) + len(r.ManifestDiffs)
+// diffStrings renders one kind's diffs in the former
+// []string shape ("file: detail", or the bare file name for
+// missing-side entries), sorted for determinism.
+func (r Report) diffStrings(kind DiffKind) []string {
+	var out []string
+	for _, d := range r.Diffs {
+		if d.Kind != kind {
+			continue
+		}
+		if d.Detail == "" {
+			out = append(out, d.File)
+		} else {
+			out = append(out, d.File+": "+d.Detail)
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
-// Equal is the isomorphism verdict (D7): canonical renderings
-// match AND both sides' binding conflicts agree (symmetric
-// conflicts leave both sides equally unbound, so the raw
-// renderings still compare meaningfully; a one-sided conflict
-// means the sides bound evidence differently and no
-// isomorphism is claimed). Raw diff counts alone never pass.
+// MissingStock lists candidate files with no stock counterpart.
+func (r Report) MissingStock() []string { return r.diffStrings(DiffMissingStock) }
+
+// MissingCandidate lists stock files with no candidate counterpart.
+func (r Report) MissingCandidate() []string { return r.diffStrings(DiffMissingCandidate) }
+
+// AssemblyDiffs lists canonical assembly differences.
+func (r Report) AssemblyDiffs() []string { return r.diffStrings(DiffAssembly) }
+
+// GraphDiffs lists canonical graph differences.
+func (r Report) GraphDiffs() []string { return r.diffStrings(DiffGraph) }
+
+// ManifestDiffs lists canonical manifest differences.
+func (r Report) ManifestDiffs() []string { return r.diffStrings(DiffManifest) }
+
+func (r Report) TotalDiff() int {
+	return len(r.Diffs)
+}
+
 // Equal is the isomorphism verdict (D7): canonical renderings
 // match AND both sides' binding conflicts agree (symmetric
 // conflicts leave both sides equally unbound, so the raw
@@ -130,8 +179,8 @@ func (r Report) Summary() string {
 	}
 	var parts []string
 	for _, kv := range [][2]any{
-		{"missingStock", r.MissingStock}, {"missingCandidate", r.MissingCandidate},
-		{"assemblies", r.AssemblyDiffs}, {"graphs", r.GraphDiffs}, {"manifest", r.ManifestDiffs},
+		{"missingStock", r.MissingStock()}, {"missingCandidate", r.MissingCandidate()},
+		{"assemblies", r.AssemblyDiffs()}, {"graphs", r.GraphDiffs()}, {"manifest", r.ManifestDiffs()},
 		{"conflicts", r.Conflicts},
 	} {
 		items := kv[1].([]string)
@@ -142,37 +191,18 @@ func (r Report) Summary() string {
 	return fmt.Sprintf("diff (stock=%d candidate=%d files): %s", r.StockFiles, r.CandidateFiles, strings.Join(parts, "; "))
 }
 
-type manifestRow struct {
-	Scripts          []string            `json:"Scripts"`
-	ComponentItems   []uint64            `json:"ComponentItems"`
-	PartialPropItems map[string][]uint64 `json:"PartialPropItems"`
-	EnumItems        []uint64            `json:"EnumItems"`
-	EventItems       []uint64            `json:"EventItems"`
-}
-type manifestDoc struct {
-	ScriptDepend        map[string]manifestRow     `json:"ScriptDepend"`
-	ModuleDepend        []string                   `json:"ModuleDepend"`
-	ForceExportScripts  map[string][]string        `json:"ForceExportScripts"`
-	GraphID2Path        map[string]string          `json:"GraphID2Path"`
-	ElementEnumValueIDs map[string]json.RawMessage `json:"ElementEnumValueIDs"`
-}
-
 const manifestName = "ScriptManifest.json"
 
 // inventoryKey pairs files across sides: graphs by manifest
 // display path, assemblies by OriginalScriptPath, the rest
 // by name. Blob names themselves embed absolute paths (stock
 // temp dirs) and must never be compared directly.
-// inventoryKey pairs files across sides: graphs by manifest
-// display path, assemblies by OriginalScriptPath, the rest
-// by name. Blob names themselves embed absolute paths (stock
-// temp dirs) and must never be compared directly.
-func inventoryKey(name string, files map[string][]byte, man *manifestDoc) string {
+func inventoryKey(name string, db decodedBundle) string {
 	if name == manifestName {
 		return name
 	}
 	if strings.HasSuffix(name, ".fccb") {
-		if m := wire.DecodeBlob(files[name], wire.MsgAssembly); m != nil {
+		if m := db.assemblies[name]; m != nil {
 			if p := m.GetString(wire.Assembly_OriginalScriptPath); p != "" {
 				return "asm:" + normalizePath(p)
 			}
@@ -182,19 +212,22 @@ func inventoryKey(name string, files map[string][]byte, man *manifestDoc) string
 		// editor prefix matches; reported, not hidden).
 		return "asmfile:" + name
 	}
-	if man != nil {
-		if p, ok := man.GraphID2Path[name]; ok {
+	if db.manifest != nil {
+		if p, ok := db.manifest.GraphID2Path[name]; ok {
 			return "graph:" + normalizePath(p)
 		}
 	}
 	return "file:" + name
 }
-func loadManifest(files map[string][]byte) *manifestDoc {
+
+// loadManifest decodes ScriptManifest.json into the assembly
+// schema type (single manifest owner, Phase 10 tour T10/T11).
+func loadManifest(files map[string][]byte) *assembly.ScriptManifest {
 	data, ok := files[manifestName]
 	if !ok {
 		return nil
 	}
-	var man manifestDoc
+	var man assembly.ScriptManifest
 	if err := json.Unmarshal(data, &man); err != nil {
 		return nil
 	}
@@ -215,9 +248,10 @@ func loadManifest(files map[string][]byte) *manifestDoc {
 // back to ordinal naming.
 func Compare(stock, candidate map[string][]byte, ed *toolchain.EditorSnapshot, oracle ...ReturnClassOracle) Report {
 	rep := Report{StockFiles: len(stock), CandidateFiles: len(candidate)}
-	stockMan, candMan := loadManifest(stock), loadManifest(candidate)
-	stockB, stockConf := BindingsOf(stock, ed, oracle...)
-	candB, candConf := BindingsOf(candidate, ed, oracle...)
+	stockDB, candDB := decodeBundle(stock), decodeBundle(candidate)
+	stockMan, candMan := stockDB.manifest, candDB.manifest
+	stockB, stockConf := bindingsOf(stockDB, ed, oracle...)
+	candB, candConf := bindingsOf(candDB, ed, oracle...)
 	for _, c := range stockConf {
 		rep.Conflicts = append(rep.Conflicts, "stock: "+c)
 	}
@@ -226,25 +260,23 @@ func Compare(stock, candidate map[string][]byte, ed *toolchain.EditorSnapshot, o
 	}
 
 	stockInv := map[string]string{}
-	for name := range stock {
-		stockInv[inventoryKey(name, stock, stockMan)] = name
+	for _, name := range stockDB.names {
+		stockInv[inventoryKey(name, stockDB)] = name
 	}
 	candInv := map[string]string{}
-	for name := range candidate {
-		candInv[inventoryKey(name, candidate, candMan)] = name
+	for _, name := range candDB.names {
+		candInv[inventoryKey(name, candDB)] = name
 	}
 	for key, name := range stockInv {
 		if _, ok := candInv[key]; !ok {
-			rep.MissingCandidate = append(rep.MissingCandidate, name)
+			rep.Diffs = append(rep.Diffs, Diff{Kind: DiffMissingCandidate, File: name})
 		}
 	}
 	for key, name := range candInv {
 		if _, ok := stockInv[key]; !ok {
-			rep.MissingStock = append(rep.MissingStock, name)
+			rep.Diffs = append(rep.Diffs, Diff{Kind: DiffMissingStock, File: name})
 		}
 	}
-	sort.Strings(rep.MissingStock)
-	sort.Strings(rep.MissingCandidate)
 
 	for key, sName := range stockInv {
 		cName, ok := candInv[key]
@@ -252,31 +284,32 @@ func Compare(stock, candidate map[string][]byte, ed *toolchain.EditorSnapshot, o
 			continue
 		}
 		isAsm := strings.HasSuffix(sName, ".fccb")
-		kind := wire.MsgGraph
-		diffs := &rep.GraphDiffs
+		kind := DiffGraph
+		var sm, cm *wire.Msg
 		if isAsm {
-			kind = wire.MsgAssembly
-			diffs = &rep.AssemblyDiffs
-		} else if key == manifestName || !strings.HasPrefix(key, "graph:") {
+			kind = DiffAssembly
+			sm, cm = stockDB.assemblies[sName], candDB.assemblies[cName]
+		} else if !strings.HasPrefix(key, "graph:") {
 			continue
+		} else {
+			sm, cm = stockDB.graphs[sName], candDB.graphs[cName]
 		}
-		sm := wire.DecodeBlob(stock[sName], kind)
-		cm := wire.DecodeBlob(candidate[cName], kind)
 		if sm == nil || cm == nil {
-			*diffs = append(*diffs, fmt.Sprintf("%s: undecodable blob (stock=%v candidate=%v)", key, sm != nil, cm != nil))
+			rep.Diffs = append(rep.Diffs, Diff{Kind: kind, File: key, Detail: fmt.Sprintf("undecodable blob (stock=%v candidate=%v)", sm != nil, cm != nil)})
 			continue
 		}
 		sText, cText := CanonicalMsg(sm, stockB), CanonicalMsg(cm, candB)
 		if sText != cText {
-			*diffs = append(*diffs, fmt.Sprintf("%s: %s", key, firstDiff(sText, cText)))
+			rep.Diffs = append(rep.Diffs, Diff{Kind: kind, File: key, Detail: firstDiff(sText, cText)})
 		}
 	}
-	sort.Strings(rep.AssemblyDiffs)
-	sort.Strings(rep.GraphDiffs)
-
-	rep.ManifestDiffs = compareManifests(stockMan, candMan, stockB, candB)
+	for _, md := range compareManifests(stockMan, candMan, stockB, candB) {
+		k, detail, _ := strings.Cut(md, ": ")
+		rep.Diffs = append(rep.Diffs, Diff{Kind: DiffManifest, File: k, Detail: detail})
+	}
 	return rep
 }
+
 func firstDiff(a, b string) string {
 	n := min(len(a), len(b))
 	i := 0

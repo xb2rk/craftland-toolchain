@@ -116,21 +116,21 @@ func (b Bindings) name(space wire.IDSpace, id uint64) string {
 // side's half of alpha-renaming: IDs mean whatever that side's
 // own evidence binds them to.
 func BindingsOf(files map[string][]byte, ed *toolchain.EditorSnapshot, oracle ...ReturnClassOracle) (Bindings, []string) {
+	return bindingsOf(decodeBundle(files), ed, oracle...)
+}
+
+// bindingsOf derives bindings from an already-decoded bundle
+// (Phase 10 tour T11: decode-once — binder, witnesses and the
+// comparator share one decode of each blob per side).
+func bindingsOf(db decodedBundle, ed *toolchain.EditorSnapshot, oracle ...ReturnClassOracle) (Bindings, []string) {
 	var conflicts []string
 	bb := &binder{b: Bindings{}, conflicts: &conflicts}
 	for _, pin := range dialect.Pins() {
 		bb.bind(wire.IDSpaceType, pin.ID, pin.Name)
 	}
 	generics := map[uint64]genericEnt{}
-	names := []string{}
-	for name := range files {
-		if strings.HasSuffix(name, ".fccb") {
-			names = append(names, name)
-		}
-	}
-	sort.Strings(names)
-	for _, name := range names {
-		m := wire.DecodeBlob(files[name], wire.MsgAssembly)
+	for _, name := range db.sortedAssemblyNames() {
+		m := db.assemblies[name]
 		if m == nil {
 			continue
 		}
@@ -205,13 +205,13 @@ func BindingsOf(files map[string][]byte, ed *toolchain.EditorSnapshot, oracle ..
 		}
 	}
 	bindGenericShapes(generics, bb)
-	bindReceiverWitness(files, bb)
+	bindReceiverWitness(db, bb)
 	var oc ReturnClassOracle
 	if len(oracle) > 0 {
 		oc = oracle[0]
 	}
-	bindDerivedReturnIDs(files, bb, oc)
-	bindEventWitness(files, bb)
+	bindDerivedReturnIDs(db, bb, oc)
+	bindEventWitness(db, bb)
 	return bb.b, conflicts
 }
 

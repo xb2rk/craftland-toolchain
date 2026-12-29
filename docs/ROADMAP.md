@@ -780,8 +780,9 @@ package chúng thuộc về.
   `DependencyRow` (xoá `manifestDoc`/`manifestRow` trùng); `genericDeclarationName`
   trùng lặp gộp về `wire.GenericDeclarationName`; `loadAssemblies` song song hoá pha
   decode (slots theo tên đã sort, merge bảng tuần tự giữ ngữ nghĩa first-wins).
-- **T11 parity**: mức C (decode-once + typed Report diffs) — engram
-  `refactor-v1/phase10-104-parity-level-c`.
+- **T11 parity — DONE 2026-12-29**: mức C đã lưu engram hoàn thành — decode-once
+  (`decodedBundle` dùng chung binder/witness/compare), manifest schema về
+  `assembly.ScriptManifest`, `Report` typed diffs với accessors giữ nguyên chuỗi cũ.
 - **T12 session + backend + studiowrap**: tách resolve-kind/mode thuần trong
   studiowrap; chuẩn bị seam IncrementalState (không làm daemon).
 

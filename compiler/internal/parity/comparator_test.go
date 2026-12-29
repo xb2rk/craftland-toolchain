@@ -414,13 +414,13 @@ func TestComparatorReportsRealDiffs(t *testing.T) {
 	vd.Set(wire.VarDef_Name, wire.StringValue("renamed"))
 	cand[gid] = wire.WrapBlob(wire.EncodeMsg(g))
 	rep := parity.Compare(stock, cand, nil)
-	if rep.Equal() || len(rep.GraphDiffs) == 0 {
+	if rep.Equal() || len(rep.GraphDiffs()) == 0 {
 		t.Fatalf("renamed variable must diff, got: %s", rep.Summary())
 	}
 	// Inventory asymmetry.
 	cand["extra.fcg"] = cand[gid]
 	rep = parity.Compare(stock, cand, nil)
-	if len(rep.MissingStock) == 0 {
+	if len(rep.MissingStock()) == 0 {
 		t.Fatalf("extra candidate file must be reported, got: %s", rep.Summary())
 	}
 	// Manifest asymmetry.

@@ -290,6 +290,22 @@ các index con — thay đổi này chạm mọi constructor/caller trong sema v
 giá trị cấu trúc thấp hơn rủi ro phá vỡ thứ tự index; đánh giá lại khi
 tour sema quay lại lần hai, không gộp vào đợt chuyển đổi cơ học này.
 
+## Kết quả thực thi tour T11 parity mức C (2026-12-29)
+
+Decode-once: `decodedBundle` mới (decode.go) decode mỗi blob đúng một lần
+cho mỗi phía — assemblies (.fccb), inventory graphs và manifest
+(`assembly.ScriptManifest`, xoá `manifestDoc`/`manifestRow` trùng lặp thứ
+hai sau validate) — và được dùng chung bởi binder, ba witness pass,
+inventory pairing và canonical rendering thay vì mỗi pass tự decode lại.
+BindingsOf giữ nguyên API công khai bằng wrapper trên `bindingsOf(db,…)`;
+thứ tự duyệt (tên file đã sort) giữ nguyên từng pass. Typed diffs:
+`Report.Diffs []Diff{Kind, File, Detail}` với năm `DiffKind` (assembly,
+graph, manifest, missing-stock, missing-candidate) thay cho năm field
+`[]string` song song; accessors `MissingStock()`/`AssemblyDiffs()`/… trả
+đúng chuỗi cũ (sorted, "file: detail") để studiowrap và census test không
+đổi hành vi; `Equal`/`TotalDiff` giữ nguyên logic trên `len(Diffs)`.
+DAG thêm cạnh `parity -> assembly` kèm lý do trong archguard.
+
 ## Kết quả thực thi 10.6 (2026-12-29)
 
 Phần thiết kế: `assignable` (143 dòng if-chain tuần tự) thành **ordered rule

@@ -55,7 +55,7 @@ func TestMutationHarness(t *testing.T) {
 				vd.Set(wire.VarDef_TypeID, wire.VarintValue((dialect.IDFloor + 999).Uint64()))
 				files[gid] = wire.WrapBlob(wire.EncodeMsg(g))
 			},
-			check: func(rep parity.Report) bool { return len(rep.GraphDiffs) > 0 },
+			check: func(rep parity.Report) bool { return len(rep.GraphDiffs()) > 0 },
 		},
 		{
 			name: "unknown wire field",
@@ -66,7 +66,7 @@ func TestMutationHarness(t *testing.T) {
 					wire.EncodeFields([]wire.RawField{{Num: 99, Wire: 0, Var: 1}})...)
 				files[gid] = wire.WrapBlob(tampered)
 			},
-			check: func(rep parity.Report) bool { return len(rep.GraphDiffs) > 0 },
+			check: func(rep parity.Report) bool { return len(rep.GraphDiffs()) > 0 },
 		},
 		{
 			name: "assembly dropped",
@@ -78,7 +78,7 @@ func TestMutationHarness(t *testing.T) {
 				}
 			},
 			check: func(rep parity.Report) bool {
-				return len(rep.MissingCandidate) > 0 || len(rep.AssemblyDiffs) > 0
+				return len(rep.MissingCandidate()) > 0 || len(rep.AssemblyDiffs()) > 0
 			},
 		},
 		{
@@ -98,7 +98,7 @@ func TestMutationHarness(t *testing.T) {
 				}
 				files[assembly.ScriptManifestFileName] = data
 			},
-			check: func(rep parity.Report) bool { return len(rep.ManifestDiffs) > 0 },
+			check: func(rep parity.Report) bool { return len(rep.ManifestDiffs()) > 0 },
 		},
 	}
 	for _, tc := range cases {

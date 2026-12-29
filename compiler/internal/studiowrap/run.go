@@ -292,11 +292,11 @@ func sampleDiffs(rep parity.Report, limit int) []string {
 			out = append(out, prefix+s)
 		}
 	}
-	add("missing-stock:", rep.MissingStock)
-	add("missing-candidate:", rep.MissingCandidate)
-	add("assembly:", rep.AssemblyDiffs)
-	add("graph:", rep.GraphDiffs)
-	add("manifest:", rep.ManifestDiffs)
+	add("missing-stock:", rep.MissingStock())
+	add("missing-candidate:", rep.MissingCandidate())
+	add("assembly:", rep.AssemblyDiffs())
+	add("graph:", rep.GraphDiffs())
+	add("manifest:", rep.ManifestDiffs())
 	return out
 }
 

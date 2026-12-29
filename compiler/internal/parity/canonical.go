@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"craftland/compiler/internal/assembly"
 	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/wire"
 )
@@ -216,7 +217,7 @@ func normalizePath(p string) string {
 
 // canonicalManifest renders a manifest keyed by display path
 // with every ID renamed through the side's bindings.
-func canonicalManifest(man *manifestDoc, b Bindings) map[string]string {
+func canonicalManifest(man *assembly.ScriptManifest, b Bindings) map[string]string {
 	out := map[string]string{}
 	if man == nil {
 		return out
@@ -293,7 +294,7 @@ func canonicalManifest(man *manifestDoc, b Bindings) map[string]string {
 	out["$elementEnum"] = strings.Join(ee, ";")
 	return out
 }
-func compareManifests(stock, cand *manifestDoc, stockB, candB Bindings) []string {
+func compareManifests(stock, cand *assembly.ScriptManifest, stockB, candB Bindings) []string {
 	sMap, cMap := canonicalManifest(stock, stockB), canonicalManifest(cand, candB)
 	keys := map[string]bool{}
 	for k := range sMap {

@@ -352,19 +352,19 @@ func TestRealProjectStockCompare(t *testing.T) {
 			for _, c := range rep.Conflicts {
 				t.Logf("  conflict: %s", c)
 			}
-			for _, d := range rep.AssemblyDiffs {
+			for _, d := range rep.AssemblyDiffs() {
 				if len(d) > 220 {
 					d = d[:220]
 				}
 				t.Logf("  assembly diff: %s", d)
 			}
-			for _, d := range rep.GraphDiffs {
+			for _, d := range rep.GraphDiffs() {
 				if len(d) > 220 {
 					d = d[:220]
 				}
 				t.Logf("  graph diff: %s", d)
 			}
-			for _, d := range rep.ManifestDiffs {
+			for _, d := range rep.ManifestDiffs() {
 				if len(d) > 220 {
 					d = d[:220]
 				}
