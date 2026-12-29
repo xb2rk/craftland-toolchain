@@ -2,6 +2,7 @@ package validate
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"path/filepath"
@@ -11,6 +12,7 @@ import (
 	"craftland/compiler/internal/assembly"
 	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
+	"craftland/compiler/internal/parallel"
 	"craftland/compiler/internal/toolchain"
 	"craftland/compiler/internal/wire"
 )
@@ -230,10 +232,25 @@ func Validate(opts Options) *contract.Bag {
 	}
 
 	// Per-graph semantic checks (signatures, rule events,
-	// caller roles, cross-graph links).
+	// caller roles, cross-graph links). checkGraph only reads
+	// the symbol tables/manifest/members, so graphs check in
+	// parallel with per-index Bags merged in sorted-gid order
+	// (Phase 9.3): diagnostics identical for any worker count.
 	members := graphMembersOf(graphsByID)
-	for _, gid := range contract.SortedKeys(graphsByID) {
-		t.checkGraph(gid, graphsByID[gid], manifest, members, allowedProps[gid], opts, fail)
+	gids := contract.SortedKeys(graphsByID)
+	graphBags := make([]*contract.Bag, len(gids))
+	parallel.ForContext(context.Background(), parallel.DefaultWorkers(), len(gids), func(_, i int) {
+		b := &contract.Bag{}
+		gfail := func(rule contract.RuleID, format string, args ...any) {
+			b.Errorf(rule, contract.PhaseValidate, contract.Span{}, format, args...)
+		}
+		t.checkGraph(gids[i], graphsByID[gids[i]], manifest, members, allowedProps[gids[i]], opts, gfail)
+		graphBags[i] = b
+	})
+	for _, b := range graphBags {
+		for _, d := range b.Items() {
+			bag.Add(d)
+		}
 	}
 	validateForceExports(manifest, fail)
 	return bag

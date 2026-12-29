@@ -1,6 +1,7 @@
 package assembly
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -9,6 +10,7 @@ import (
 
 	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/emit"
+	"craftland/compiler/internal/parallel"
 	"craftland/compiler/internal/toolchain"
 	"craftland/compiler/internal/wire"
 )
@@ -153,8 +155,16 @@ func WriteBundle(outDir string, b Bundle) error {
 			_ = os.RemoveAll(stage)
 		}
 	}()
-	for _, name := range b.Names() {
-		if err := os.WriteFile(filepath.Join(stage, name), b.Files[name], 0o644); err != nil {
+	// File writes are independent (distinct paths in the staged
+	// tree): run them on the pool and report the first failure
+	// in sorted-name order, so the error is deterministic.
+	names := b.Names()
+	errs := make([]error, len(names))
+	parallel.ForContext(context.Background(), parallel.DefaultWorkers(), len(names), func(_, i int) {
+		errs[i] = os.WriteFile(filepath.Join(stage, names[i]), b.Files[names[i]], 0o644)
+	})
+	for _, err := range errs {
+		if err != nil {
 			return err
 		}
 	}

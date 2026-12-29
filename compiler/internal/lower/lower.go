@@ -1,6 +1,7 @@
 package lower
 
 import (
+	"context"
 	"strings"
 
 	"craftland/compiler/internal/alloc"
@@ -8,6 +9,7 @@ import (
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/frontend/ast"
 	"craftland/compiler/internal/ir"
+	"craftland/compiler/internal/parallel"
 	"craftland/compiler/internal/sema"
 )
 
@@ -54,31 +56,52 @@ type lowerer struct {
 // verdicts. al must be frozen (symbol phase + derived interning
 // complete); lookups that miss are diagnostics recorded in the
 // returned Bag, never allocations.
+//
+// Files lower in parallel (Phase 9.3 seam promoted): each file
+// gets its own lowerer and Bag, sharing only read-only indexes
+// (bySymbol/byIdent built once here; reg/res/al are read-only
+// after freeze). Results and diagnostics merge back in input
+// order, so output is byte-identical for any worker count.
 func LowerProject(files []*ast.File, res *sema.CheckResult, reg *sema.Registry, al *alloc.Allocator) ([]*ir.File, *contract.Bag) {
 	bag := &contract.Bag{}
 	if res == nil || reg == nil || al == nil {
 		bag.Errorf(RuleLowerNilInput, contract.PhaseLower, contract.Span{}, "lower: nil check result, registry, or allocator")
 		return nil, bag
 	}
-	l := &lowerer{
-		reg: reg, res: res, al: al, bag: bag,
-		bySymbol: map[sema.SymbolID]ast.Node{},
-		byIdent:  map[identityKey]sema.SymbolID{},
-	}
+	bySymbol := map[sema.SymbolID]ast.Node{}
+	byIdent := map[identityKey]sema.SymbolID{}
 	for _, sym := range reg.Symbols() {
-		l.bySymbol[sym.ID] = sym.Decl
+		bySymbol[sym.ID] = sym.Decl
 		mod := moduleOfID(sym.ID)
 		key := identityKey{kind: sym.ID.Kind, module: mod.Path, origin: mod.Origin, owner: sym.ID.Owner, name: sym.ID.Name}
-		if _, exists := l.byIdent[key]; !exists {
-			l.byIdent[key] = sym.ID
+		if _, exists := byIdent[key]; !exists {
+			byIdent[key] = sym.ID
 		}
 	}
-	var out []*ir.File
-	for _, f := range files {
+	slots := make([]*ir.File, len(files))
+	bags := make([]*contract.Bag, len(files))
+	parallel.ForContext(context.Background(), parallel.DefaultWorkers(), len(files), func(_, i int) {
+		f := files[i]
 		if f == nil {
-			continue
+			return
 		}
-		out = append(out, l.fileDecl(f))
+		l := &lowerer{
+			reg: reg, res: res, al: al, bag: &contract.Bag{},
+			bySymbol: bySymbol, byIdent: byIdent,
+		}
+		slots[i] = l.fileDecl(f)
+		bags[i] = l.bag
+	})
+	var out []*ir.File
+	for i := range files {
+		if b := bags[i]; b != nil {
+			for _, d := range b.Items() {
+				bag.Add(d)
+			}
+		}
+		if slots[i] != nil {
+			out = append(out, slots[i])
+		}
 	}
 	return out, bag
 }

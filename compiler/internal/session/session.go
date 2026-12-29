@@ -1,6 +1,7 @@
 package session
 
 import (
+	"context"
 	"encoding/json"
 	"sort"
 	"strconv"
@@ -15,6 +16,7 @@ import (
 	"craftland/compiler/internal/frontend/ast"
 	"craftland/compiler/internal/frontend/parser"
 	"craftland/compiler/internal/lower"
+	"craftland/compiler/internal/parallel"
 	"craftland/compiler/internal/sema"
 	"craftland/compiler/internal/source"
 	"craftland/compiler/internal/toolchain"
@@ -70,13 +72,28 @@ type Result struct {
 	ReturnOracle sema.ReturnClassOracle
 }
 
+// parseAll parses files in parallel (per-file Bags, merged in
+// input order): FileIDs are assigned before the pool runs, each
+// worker writes only its own slot, and diagnostics merge in file
+// order — output identical for any worker count.
 func parseAll(files []source.File, bag *contract.Bag) []*ast.File {
+	// Copy so FileID assignment never mutates the caller's slice.
+	files = append([]source.File(nil), files...)
+	for i := range files {
+		files[i].ID = contract.FileID(i + 1)
+	}
+	slots := make([]*ast.File, len(files))
+	bags := make([]*contract.Bag, len(files))
+	parallel.ForContext(context.Background(), parallel.DefaultWorkers(), len(files), func(_, i int) {
+		b := &contract.Bag{}
+		slots[i] = parser.ParseFile(files[i], b)
+		bags[i] = b
+	})
 	out := make([]*ast.File, 0, len(files))
-	for i, f := range files {
-		f.ID = contract.FileID(i + 1)
-		parsed := parser.ParseFile(f, bag)
-		if parsed != nil {
-			out = append(out, parsed)
+	for i := range files {
+		mergeBag(bag, bags[i])
+		if slots[i] != nil {
+			out = append(out, slots[i])
 		}
 	}
 	return out

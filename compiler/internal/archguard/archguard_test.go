@@ -622,7 +622,11 @@ var internalImportAllowlist = map[string][]string{
 	"dialect":  {},
 	// blobstore (Phase 9.1a): bounded cache IO boundary,
 	// stdlib only — a leaf like source.
-	"blobstore":      {},
+	"blobstore": {},
+	// parallel (Phase 9.3 seam promoted): deterministic worker
+	// pool, stdlib only — a leaf like blobstore; callers own
+	// per-index slots and merge in canonical order.
+	"parallel":       {},
 	"wire":           {"dialect"},
 	"source":         {"contract"},
 	"toolchain":      {"contract", "dialect", "source"},
@@ -649,7 +653,9 @@ var internalImportAllowlist = map[string][]string{
 	// alloc (frozen ID lookups), contract (Bag/spans), dialect
 	// (carrier rows). Resolution entry points are banned by
 	// TestNoResolveInLowerEmit below.
-	"lower": {"frontend/ast", "sema", "ir", "alloc", "contract", "dialect"},
+	// parallel joined when LowerProject went per-file parallel
+	// (Phase 9.3): leaf pool edge, no semantics.
+	"lower": {"frontend/ast", "sema", "ir", "alloc", "contract", "dialect", "parallel"},
 	// emit (Phase 4): encodes IR only. Edges: ir (input), wire
 	// (output schemas), dialect (pins/opcodes), sema (Ref
 	// payloads + registry identity facts), alloc (frozen ID
@@ -663,7 +669,9 @@ var internalImportAllowlist = map[string][]string{
 	// (EmittedGraph/EmittedAssembly) — never the reverse: emit
 	// reaches assembly solely through Deps func seams injected
 	// by session, keeping the edge one-directional.
-	"assembly": {"alloc", "contract", "dialect", "emit", "ir", "sema", "toolchain", "wire"},
+	// parallel joined for staged-tree file writes in
+	// WriteBundle (Phase 9.3): leaf pool edge.
+	"assembly": {"alloc", "contract", "dialect", "emit", "ir", "parallel", "sema", "toolchain", "wire"},
 	// parity (Phase 6 comparator): pure canonicalization over
 	// decoded wire plus dialect pins and the editor snapshot
 	// type. Its _test.go smoke harness files may import widely
@@ -679,7 +687,9 @@ var internalImportAllowlist = map[string][]string{
 	// OperandRole types), dialect (pins/opcodes/IDFloor),
 	// toolchain (EditorSnapshot), contract (Bag). NEVER emit
 	// or sema — the checker must not share code with producers.
-	"validate": {"assembly", "contract", "dialect", "toolchain", "wire"},
+	// parallel joined for per-graph checkGraph fan-out
+	// (Phase 9.3): leaf pool edge; validate stays bytes-only.
+	"validate": {"assembly", "contract", "dialect", "parallel", "toolchain", "wire"},
 	// session (Phase 6): composition root only — it wires the
 	// pipeline stages and may import every stage package, but
 	// decides nothing itself (no heuristics; the V3 P0-A
@@ -688,8 +698,11 @@ var internalImportAllowlist = map[string][]string{
 	// (Request.Cache) — blobstore is a stdlib-only leaf, so the
 	// edge is acyclic and carries no compiler semantics.
 	// ir joined at Phase 9.1c: session's L2 cache layer
-	// encodes/decodes lowered ir.Files directly.
-	"session": {"alloc", "assembly", "blobstore", "contract", "dialect", "emit", "frontend/ast", "frontend/parser", "ir", "lower", "sema", "source", "toolchain", "validate", "wire"},
+	// encodes/decodes lowered ir.Files directly (layer later
+	// removed as net-negative at 9.2 step-0; edge kept for the
+	// ir types session still names).
+	// parallel joined for parseAll (Phase 9.3): leaf pool edge.
+	"session": {"alloc", "assembly", "blobstore", "contract", "dialect", "emit", "frontend/ast", "frontend/parser", "ir", "lower", "parallel", "sema", "source", "toolchain", "validate", "wire"},
 }
 
 // TestImportDAGAllowlist enforces internalImportAllowlist by

@@ -665,9 +665,15 @@ Thứ tự increment:
    graph; closure của graph = module imports + symbol đã dùng. Incremental
    checking thật (bỏ check cho file không đổi) chỉ xét lại khi profiling daemon
    cho thấy check là cổ chai đo được.
-3. **Parallel**: lowering song song tất định ở tầng session (worker pool không mang type compiler,
-   mẫu V1 `internal/parallel`); invariant bắt buộc: sort trước khi hash/ghi, số worker không đổi output
-   (có test đổi worker count). Đo bằng bench cùng harness Phase 4.
+3. **Parallel — DONE phần đầu 2026-12-29**: `internal/parallel` port theo mẫu V1 (pool claim
+   nguyên tử, mặc định 4 workers theo số đo PVZ của V1, caller sở hữu per-index slots và merge
+   theo thứ tự canonical). Đã song song hoá: session `parseAll`, `lower.LowerProject` (lowerer +
+   Bag riêng theo file trên index read-only dùng chung), `assembly.WriteBundle` staged writes,
+   `validate` vòng `checkGraph` theo graph. Đo cold no-cache trên 6 project thật trước/sau:
+   giảm 10–14% wall (PVZ 3.15s→2.86s, fish-it 3.64s→3.25s, StealAPet 2.48s→2.15s; output
+   byte-identical từng project). Còn tuần tự (chờ audit state riêng): emit-graphs (builder dùng
+   chung), check/intern (whole-program), validate decode/loadAssemblies, materialize encode +
+   ValidateRows. Row matrix `seam-parallel` → ported cùng commit.
 4. **Backend public API**: `contract`/`backend` kiểu V1 (`LoadInputs`, `BundleIdentity`, `Proof`,
    `CompareOutputs`) để wrapper/daemon dùng mà không chạm internals.
 5. **Daemon / hot-reload**: vòng lặp mỏng quanh session — giữ `Generation` + `Index` + program;
