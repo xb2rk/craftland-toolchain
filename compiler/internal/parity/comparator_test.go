@@ -168,6 +168,40 @@ func TestPathStringCanonicalization(t *testing.T) {
 	}
 }
 
+// TestVarDefOrderCanonicalized pins the Graph.Variables
+// canonical ordering: stock emits variables in Go-map
+// iteration order (nondeterministic run-to-run, Phase 8 C2),
+// so a permutation of the same variables must compare equal.
+func TestVarDefOrderCanonicalized(t *testing.T) {
+	base := dialect.IDFloor.Uint64()
+	stock := bundleWithIDs(t, base, "")
+	cand := bundleWithIDs(t, base, "")
+	gid, _ := assembly.BlobID(nil, "Main.fcg")
+	mk := func(name string) *wire.Msg {
+		vd := wire.NewMsg(wire.MsgVarDef)
+		vd.Set(wire.VarDef_ID, wire.StringValue("./Assets/Main.fcg:1:1"))
+		vd.Set(wire.VarDef_Name, wire.StringValue(name))
+		vd.Set(wire.VarDef_TypeID, wire.VarintValue(base+1))
+		return vd
+	}
+	// Stock: [thing (built in), aaa appended].
+	sg := wire.DecodeMsg(wire.UnwrapBlob(stock[gid]), wire.MsgGraph)
+	sg.Add(wire.Graph_Variables, wire.MessageValue{Msg: mk("aaa")})
+	stock[gid] = wire.WrapBlob(wire.EncodeMsg(sg))
+	// Candidate: [aaa, thing] — the same set, permuted.
+	cg := wire.DecodeMsg(wire.UnwrapBlob(cand[gid]), wire.MsgGraph)
+	existing := cg.GetMessages(wire.Graph_Variables)[0]
+	cg.V[wire.Graph_Variables] = []wire.Value{
+		wire.MessageValue{Msg: mk("aaa")},
+		wire.MessageValue{Msg: existing},
+	}
+	cand[gid] = wire.WrapBlob(wire.EncodeMsg(cg))
+	rep := parity.Compare(stock, cand, nil)
+	if !rep.Equal() {
+		t.Fatalf("permuted VarDefs must canonicalize equal:\n%s", rep.Summary())
+	}
+}
+
 func TestComparatorReportsRealDiffs(t *testing.T) {
 	stock := bundleWithIDs(t, dialect.IDFloor.Uint64(), "")
 	cand := bundleWithIDs(t, dialect.IDFloor.Uint64()*5, "")

@@ -229,6 +229,17 @@ func CanonicalMsg(m *wire.Msg, b Bindings) string {
 	return sb.String()
 }
 
+// varDefKey extracts the canonical sort key of one
+// Graph.Variables entry: (name, folded position ID).
+// Non-message values key as empty, keeping stable order.
+func varDefKey(v wire.Value) (string, string) {
+	mv, ok := v.(wire.MessageValue)
+	if !ok || mv.Msg == nil {
+		return "", ""
+	}
+	return mv.Msg.GetString(wire.VarDef_Name), canonicalPathString(wire.VarDef_ID, mv.Msg.GetString(wire.VarDef_ID))
+}
+
 func writeMsg(sb *strings.Builder, m *wire.Msg, b Bindings) {
 	if m == nil {
 		sb.WriteString("<nil>")
@@ -240,6 +251,25 @@ func writeMsg(sb *strings.Builder, m *wire.Msg, b Bindings) {
 		vals := m.Values(spec.Field)
 		if len(vals) == 0 {
 			continue
+		}
+		if spec.Field == wire.Graph_Variables && len(vals) > 1 {
+			// Stock emits Graph.Variables in Go-map
+			// iteration order, nondeterministic run-to-run
+			// (Phase 8 C2: two stock runs on one tree gave
+			// rotated orders of the same declaration
+			// sequence). Variables are a name-keyed set, so
+			// canonical rendering sorts by (name, folded ID)
+			// and both sides compare alike. Copy first:
+			// never mutate the decoded message in place.
+			vals = append([]wire.Value(nil), vals...)
+			sort.SliceStable(vals, func(i, j int) bool {
+				ni, idi := varDefKey(vals[i])
+				nj, idj := varDefKey(vals[j])
+				if ni != nj {
+					return ni < nj
+				}
+				return idi < idj
+			})
 		}
 		space, hasSpace := wire.IDSpaceOf(spec.Field)
 		sb.WriteString(spec.Field.String())

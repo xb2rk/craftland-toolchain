@@ -790,3 +790,15 @@ spelling với C1. `canonicalPathString` thêm field này (guard chứa
 graphs pvz 323→312, fishit 492→480, lethalrun 115→109. Phần còn
 lại theo first-diff chủ yếu là thứ tự VarDef (C2c) và một số điểm
 neo position còn lệch — đào tiếp sau C2c.
+
+**C2c (canonicalize thứ tự VarDef):** `parity.writeMsg` sort
+`Graph.Variables` theo (tên, ID đã fold) trước khi render (trên
+bản sao; không mutate message đã decode) + test pin hoán vị
+(`TestVarDefOrderCanonicalized`). Lý do đã chốt ở C2a: thứ tự
+Variables của stock là Go-map iteration không xác định run-to-run
+nên chỉ so sánh được như tập có khóa tên. Đo lại: graphs pvz
+312→309, fishit 480→474, lethalrun 109→105; caller-position theo
+first-diff sập tiếp (pvz 130→28, fishit 148→55, lethalrun 57→9)
+và dồn vào bucket "other" — lớp diff ngữ nghĩa thật nằm sâu trong
+thân graph (ReturnType của FuncCaller, thứ tự params, zero value),
+đào tiếp ở C3 theo từng dạng.
