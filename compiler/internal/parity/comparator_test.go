@@ -124,6 +124,11 @@ func TestPathStringCanonicalization(t *testing.T) {
 		gg := wire.DecodeMsg(wire.UnwrapBlob(side.files[gid]), wire.MsgGraph)
 		caller := wire.NewMsg(wire.MsgFuncCaller)
 		caller.Set(wire.FuncCaller_ID, wire.StringValue(side.pos))
+		// declPos params carry position strings in VarValue
+		// StringValue fields and fold the same way (C2b).
+		vv := wire.NewMsg(wire.MsgVarValue)
+		vv.Set(wire.VarValue_StringValue, wire.StringValue(side.pos))
+		caller.Add(wire.FuncCaller_Params, wire.MessageValue{Msg: vv})
 		gg.GetMessages(wire.Graph_Rules)[0].Set(wire.Rule_CallerData, wire.MessageValue{Msg: caller})
 		side.files[gid] = wire.WrapBlob(wire.EncodeMsg(gg))
 	}

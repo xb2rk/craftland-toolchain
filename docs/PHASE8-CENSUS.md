@@ -780,3 +780,13 @@ caller-position theo first-diff sập xuống (pvz 303→81, fishit
 giảm vì mọi graph còn ít nhất một diff tiếp theo — bucket "other"
 mới gồm hai lớp nhiễu đo lường còn lại: `VarValue.StringValue`
 chứa position string chưa được fold (C2b) và thứ tự VarDef (C2c).
+
+**C2b (fold `VarValue.StringValue`):** declPos trong FuncCaller
+params cũng là position string qua `emit.posString` nhưng nằm ở
+field `VarValue.StringValue` nên chưa được fold — cùng họ nhiễu
+spelling với C1. `canonicalPathString` thêm field này (guard chứa
+`Assets/` giữ nguyên) + case pin trong
+`TestPathStringCanonicalization`. Đo lại trên cùng stock outputs:
+graphs pvz 323→312, fishit 492→480, lethalrun 115→109. Phần còn
+lại theo first-diff chủ yếu là thứ tự VarDef (C2c) và một số điểm
+neo position còn lệch — đào tiếp sau C2c.
