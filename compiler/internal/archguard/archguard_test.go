@@ -513,12 +513,12 @@ var fieldRatchet = map[string]int{
 	"validate.Options": 6, // +Mirror (stock declaration tables, V1 Context) +AllocatedEnums (session-allocated editor enum names) +DerivedIDs (allocator derived shapes, V1 Context derived tables)
 	// parity (Phase 6): the comparator verdict shape; a new
 	// diff category needs a reason here, not a stray field.
-	"parity.Report": 7,
+	"parity.Report": 8, // +Conflicts (D7 isomorphism verdict)
 	// session (Phase 6): the composition root's envelopes.
 	// Growing Request means a new compile input source that
 	// must argue its single-read provenance here.
 	"session.Request": 6,
-	"session.Result":  2,
+	"session.Result":  3, // +ReturnOracle same-compile parity oracle (D7)
 }
 
 // TestStructFieldRatchet enforces fieldRatchet for the listed
@@ -666,7 +666,10 @@ var internalImportAllowlist = map[string][]string{
 	// and are exempt by design (archguard scans non-test only).
 	// contract added in 8R Inc7 solely for SortedKeys, the one
 	// owned key-sorting helper (leaf package, no back-edge).
-	"parity": {"contract", "dialect", "toolchain", "wire"},
+	// sema added in D7 solely for the ReturnClassOracle
+	// interface type (sema owns the return-class keys; the
+	// edge is acyclic — sema never imports parity).
+	"parity": {"contract", "dialect", "sema", "toolchain", "wire"},
 	// validate (Phase 6): independent, bytes-only. Edges:
 	// wire (schemas), assembly (manifest name/BlobSourcePath/
 	// OperandRole types), dialect (pins/opcodes/IDFloor),

@@ -397,6 +397,18 @@ func (r *Registry) ReturnClassKey(h TypeHandle) (string, bool) {
 	return "", false
 }
 
+// ReturnClassOracle answers the semantic return-class key of
+// a caller for parity witness binding (D7 interface home: sema
+// owns the class keys and tables; parity and session only
+// consume answers): builtin callables by wire opcode, declared
+// funcs by (display file key, func name). The same oracle
+// serves both comparison sides; class keys are generation
+// semantics (ReturnClassKey), never bundle-derived.
+type ReturnClassOracle interface {
+	BuiltinReturnClass(opcode uint64) (string, bool)
+	DeclaredReturnClass(fileKey, name string) (string, bool)
+}
+
 // BuiltinReturnClasses maps builtin callable wire opcodes to
 // their return-class keys (parity witness oracle input).
 func (r *Registry) BuiltinReturnClasses() map[uint64]string {

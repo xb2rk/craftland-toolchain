@@ -537,7 +537,7 @@ func TestStockOracleSelfCompare(t *testing.T) {
 		if !rep.Equal() {
 			t.Fatalf("%s self-compare must be equal: %s", tc.dir, rep.Summary())
 		}
-		bindings := parity.BindingsOf(files, nil)
+		bindings, _ := parity.BindingsOf(files, nil)
 		found := false
 		for name, data := range files {
 			if strings.HasSuffix(name, ".fccb") || name == assembly.ScriptManifestFileName {

@@ -10,38 +10,72 @@ import (
 
 	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
+	"craftland/compiler/internal/sema"
 	"craftland/compiler/internal/toolchain"
 	"craftland/compiler/internal/wire"
 )
 
-// ReturnClassOracle answers the semantic return-class key of
-// a caller for witness binding (Phase 8 D2, after V1
-// BindStockReturnTypes): builtin callables by wire opcode,
-// declared funcs by (display file key, func name). The same
-// oracle serves both sides; class keys are generation
-// semantics (sema.ReturnClassKey), never bundle-derived.
-// A nil oracle keeps the ordinal fallback in
-// bindDerivedReturnIDs.
-type ReturnClassOracle interface {
-	BuiltinReturnClass(opcode uint64) (string, bool)
-	DeclaredReturnClass(fileKey, name string) (string, bool)
-}
+// ReturnClassOracle is parity's witness-query contract. The
+// interface lives in sema (D7: sema owns the return class keys
+// and tables; parity only consumes answers, and session
+// carries the same-compile oracle on its Result without
+// importing parity). A nil oracle leaves derived returns
+// unbound in bindDerivedReturnIDs.
+type ReturnClassOracle = sema.ReturnClassOracle
 
 // Bindings maps one ID space to id -> canonical name.
 type Bindings map[wire.IDSpace]map[uint64]string
 
-func (b Bindings) bind(space wire.IDSpace, id uint64, name string) {
+// binder accumulates one side's bindings plus the witness
+// conflicts that kept names unbound (D7): a binding table is
+// only a valid alpha-renaming when it is consistent, so
+// conflicts are surfaced on Report instead of silently
+// rendering raw IDs. The sink is nil-safe (discard mode).
+type binder struct {
+	b         Bindings
+	conflicts *[]string
+}
+
+func (bb *binder) bind(space wire.IDSpace, id uint64, name string) {
 	if id == 0 || name == "" {
 		return
 	}
-	m := b[space]
+	m := bb.b[space]
 	if m == nil {
 		m = map[uint64]string{}
-		b[space] = m
+		bb.b[space] = m
 	}
-	if _, exists := m[id]; !exists {
-		m[id] = name
+	if prev, exists := m[id]; exists {
+		if prev != name {
+			bb.conflict("%s id %d bound to both %q and %q", space, id, prev, name)
+		}
+		return
 	}
+	m[id] = name
+}
+
+func (bb *binder) conflict(format string, args ...any) {
+	if bb.conflicts != nil {
+		*bb.conflicts = append(*bb.conflicts, fmt.Sprintf(format, args...))
+	}
+}
+
+func sortedKeysOf(m map[string]bool) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}
+
+func sortedIDsOf(m map[uint64]bool) []uint64 {
+	out := make([]uint64, 0, len(m))
+	for id := range m {
+		out = append(out, id)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i] < out[j] })
+	return out
 }
 
 // name returns the canonical rendering of id in space: the
@@ -57,14 +91,20 @@ func (b Bindings) name(space wire.IDSpace, id uint64) string {
 
 // BindingsOf derives the binding table for one bundle from
 // its own assemblies (declared types/enums/events/apis/props),
-// the dialect scalar pins, and optionally the editor snapshot
-// (component/enum/event registrations). This is the stock
-// side's half of alpha-renaming: stock IDs mean whatever its
-// assemblies declare.
-func BindingsOf(files map[string][]byte, ed *toolchain.EditorSnapshot, oracle ...ReturnClassOracle) Bindings {
-	b := Bindings{}
+// the dialect scalar pins, optionally the editor snapshot
+// (component/enum/event registrations), and witness binding
+// for correspondence the assemblies never declare (receiver
+// singletons, derived returns, graph listeners). It also
+// returns the witness conflicts that kept names unbound:
+// bindings are a valid alpha-renaming only when consistent,
+// and Report.Equal (D7) requires zero conflicts. This is each
+// side's half of alpha-renaming: IDs mean whatever that side's
+// own evidence binds them to.
+func BindingsOf(files map[string][]byte, ed *toolchain.EditorSnapshot, oracle ...ReturnClassOracle) (Bindings, []string) {
+	var conflicts []string
+	bb := &binder{b: Bindings{}, conflicts: &conflicts}
 	for _, pin := range dialect.Pins() {
-		b.bind(wire.IDSpaceType, pin.ID, pin.Name)
+		bb.bind(wire.IDSpaceType, pin.ID, pin.Name)
 	}
 	generics := map[uint64]genericEnt{}
 	names := []string{}
@@ -96,68 +136,68 @@ func BindingsOf(files map[string][]byte, ed *toolchain.EditorSnapshot, oracle ..
 				tname = fmt.Sprintf("anonymous alias %d", id)
 			}
 			types[id] = tname
-			b.bind(wire.IDSpaceType, id, tname)
+			bb.bind(wire.IDSpaceType, id, tname)
 		}
 		for _, prop := range tree.GetMessages(wire.TypeTree_CmpProps) {
 			id, _ := prop.GetVar(wire.TypeProp_ID)
 			pname := prop.GetString(wire.TypeProp_Name)
-			b.bind(wire.IDSpaceProp, id, pname)
+			bb.bind(wire.IDSpaceProp, id, pname)
 		}
 		for _, comp := range tree.GetMessages(wire.TypeTree_Components) {
 			owner, _ := comp.GetVar(wire.TypeComp_ID)
 			ownerName := types[owner]
 			for _, pid := range comp.GetPacked(wire.TypeComp_Props) {
-				if pname := b[wire.IDSpaceProp][pid]; pname != "" && ownerName != "" && !strings.Contains(pname, ".") {
+				if pname := bb.b[wire.IDSpaceProp][pid]; pname != "" && ownerName != "" && !strings.Contains(pname, ".") {
 					// Owner-qualified form wins over the bare
 					// prop name (bind() never overwrites).
-					b[wire.IDSpaceProp][pid] = ownerName + "." + pname
+					bb.b[wire.IDSpaceProp][pid] = ownerName + "." + pname
 				}
 			}
 		}
 		for _, en := range m.GetMessages(wire.Assembly_CustomEnumData) {
 			id, _ := en.GetVar(wire.EnumType_TypeID)
-			b.bind(wire.IDSpaceType, id, en.GetString(wire.EnumType_Name))
+			bb.bind(wire.IDSpaceType, id, en.GetString(wire.EnumType_Name))
 		}
 		for _, ev := range m.GetMessages(wire.Assembly_CustomEventData) {
 			id, _ := ev.GetVar(wire.CustomEvent_ID)
-			b.bind(wire.IDSpaceEvent, id, ev.GetString(wire.CustomEvent_Name))
+			bb.bind(wire.IDSpaceEvent, id, ev.GetString(wire.CustomEvent_Name))
 		}
 		for _, api := range m.GetMessages(wire.Assembly_CustomAPIData) {
 			id, _ := api.GetVar(wire.CustomAPI_ID)
-			b.bind(wire.IDSpaceAPI, id, api.GetString(wire.CustomAPI_Name))
+			bb.bind(wire.IDSpaceAPI, id, api.GetString(wire.CustomAPI_Name))
 		}
 	}
 	if ed != nil {
 		for name, id := range ed.Components {
-			b.bind(wire.IDSpaceType, id.Uint64(), name)
+			bb.bind(wire.IDSpaceType, id.Uint64(), name)
 		}
 		for name, id := range ed.Types {
-			b.bind(wire.IDSpaceType, id.Uint64(), name)
+			bb.bind(wire.IDSpaceType, id.Uint64(), name)
 		}
 		for name, id := range ed.EnumIDs {
-			b.bind(wire.IDSpaceType, id.Uint64(), name)
+			bb.bind(wire.IDSpaceType, id.Uint64(), name)
 		}
 		for site, ev := range ed.Events {
 			_, name, _ := strings.Cut(site, "\x00")
-			b.bind(wire.IDSpaceEvent, ev.ID.Uint64(), name)
+			bb.bind(wire.IDSpaceEvent, ev.ID.Uint64(), name)
 		}
 		for id, p := range ed.Props {
 			name := p.Name
 			if p.Component != "" && !strings.Contains(name, ".") {
 				name = p.Component + "." + name
 			}
-			b.bind(wire.IDSpaceProp, id.Uint64(), name)
+			bb.bind(wire.IDSpaceProp, id.Uint64(), name)
 		}
 	}
-	bindGenericShapes(generics, b)
-	bindReceiverWitness(files, b)
+	bindGenericShapes(generics, bb)
+	bindReceiverWitness(files, bb)
 	var oc ReturnClassOracle
 	if len(oracle) > 0 {
 		oc = oracle[0]
 	}
-	bindDerivedReturnIDs(files, b, oc)
-	bindEventWitness(files, b)
-	return b
+	bindDerivedReturnIDs(files, bb, oc)
+	bindEventWitness(files, bb)
+	return bb.b, conflicts
 }
 
 // bindEventWitness binds graph-listener event IDs by their
@@ -169,7 +209,7 @@ func BindingsOf(files map[string][]byte, ed *toolchain.EditorSnapshot, oracle ..
 // A name binds only when every Rule with that name in the
 // bundle agrees on one ID and that ID names nothing else;
 // conflicts stay unbound and diff loudly.
-func bindEventWitness(files map[string][]byte, b Bindings) {
+func bindEventWitness(files map[string][]byte, bb *binder) {
 	man := loadManifest(files)
 	if man == nil {
 		return
@@ -228,7 +268,13 @@ func bindEventWitness(files map[string][]byte, b Bindings) {
 		if badName[listener] || badID[id] {
 			continue
 		}
-		b.bind(wire.IDSpaceEvent, id, listener)
+		bb.bind(wire.IDSpaceEvent, id, listener)
+	}
+	for _, listener := range sortedKeysOf(badName) {
+		bb.conflict("event witness %s disagrees on listener ID", listener)
+	}
+	for _, id := range sortedIDsOf(badID) {
+		bb.conflict("event witness id %d names multiple listeners", id)
 	}
 }
 
@@ -243,7 +289,7 @@ func bindEventWitness(files map[string][]byte, b Bindings) {
 // when every witness caller agrees on a single ID in the
 // allocated range; disagreement (or a sentinel) stays unbound
 // and diffs loudly.
-func bindReceiverWitness(files map[string][]byte, b Bindings) {
+func bindReceiverWitness(files map[string][]byte, bb *binder) {
 	man := loadManifest(files)
 	if man == nil {
 		return
@@ -296,7 +342,10 @@ func bindReceiverWitness(files map[string][]byte, b Bindings) {
 		if name == "Invoke GetGlobalEntity" {
 			bindName = "struct:runtime:globalEntity"
 		}
-		b.bind(wire.IDSpaceType, id, bindName)
+		bb.bind(wire.IDSpaceType, id, bindName)
+	}
+	for _, name := range sortedKeysOf(bad) {
+		bb.conflict("receiver witness %s disagrees on return ID", name)
 	}
 }
 
@@ -312,7 +361,7 @@ func bindReceiverWitness(files map[string][]byte, b Bindings) {
 // unbound and render raw (Phase 8 C8: the C5 ordinal
 // fallback is retired — positional naming masked shape
 // swaps; hermetic tests pass a fake oracle instead).
-func bindDerivedReturnIDs(files map[string][]byte, b Bindings, oracle ReturnClassOracle) {
+func bindDerivedReturnIDs(files map[string][]byte, bb *binder, oracle ReturnClassOracle) {
 	man := loadManifest(files)
 	if man == nil {
 		return
@@ -411,7 +460,21 @@ func bindDerivedReturnIDs(files map[string][]byte, b Bindings, oracle ReturnClas
 		if badClass[class] || badID[id] {
 			continue
 		}
-		b.bind(wire.IDSpaceType, id, "struct:class:"+class)
+		// Receiver singleton classes (entity<Entity>/entity<Global>
+		// returns) are the same identities the receiver witness
+		// binds as struct:runtime:* — one canonical name per ID,
+		// or the two witnesses conflict on every bundle (D7).
+		name := "struct:class:" + class
+		if class == "runtime:thisEntity" || class == "runtime:globalEntity" {
+			name = "struct:" + class
+		}
+		bb.bind(wire.IDSpaceType, id, name)
+	}
+	for _, class := range sortedKeysOf(badClass) {
+		bb.conflict("derived return class %s disagrees on ID", class)
+	}
+	for _, id := range sortedIDsOf(badID) {
+		bb.conflict("derived return id %d names multiple classes", id)
 	}
 }
 
@@ -440,10 +503,11 @@ type genericEnt struct{ tag, t0, t1 uint64 }
 // identically on both sides regardless of allocator IDs.
 // This replaces raw-number rendering (struct:List<3> becomes
 // struct:List<int>) and the old ordinal derived naming.
-func bindGenericShapes(generics map[uint64]genericEnt, b Bindings) {
+func bindGenericShapes(generics map[uint64]genericEnt, bb *binder) {
 	if len(generics) == 0 {
 		return
 	}
+	b := bb.b
 	if b[wire.IDSpaceType] == nil {
 		b[wire.IDSpaceType] = map[uint64]string{}
 	}
@@ -603,7 +667,7 @@ func writeMsg(sb *strings.Builder, m *wire.Msg, b Bindings) {
 			continue
 		}
 		if spec.Field == wire.Graph_Variables && len(vals) > 1 {
-			// Stock emits Graph.Variables in Go-map
+			// [stock-nondet] Stock emits Graph.Variables in Go-map
 			// iteration order, nondeterministic run-to-run
 			// (Phase 8 C2: two stock runs on one tree gave
 			// rotated orders of the same declaration
@@ -684,13 +748,51 @@ type Report struct {
 	AssemblyDiffs    []string
 	GraphDiffs       []string
 	ManifestDiffs    []string
+	// Conflicts lists witness/bind disagreements that kept a
+	// name unbound on either side (D7): canonical equality is
+	// only an isomorphism verdict when bindings are consistent
+	// bijections, so Equal requires zero conflicts. Entries are
+	// prefixed with the side ("stock:" / "candidate:").
+	Conflicts []string
 }
 
 func (r Report) TotalDiff() int {
 	return len(r.MissingStock) + len(r.MissingCandidate) + len(r.AssemblyDiffs) + len(r.GraphDiffs) + len(r.ManifestDiffs)
 }
 
-func (r Report) Equal() bool { return r.TotalDiff() == 0 }
+// Equal is the isomorphism verdict (D7): canonical renderings
+// match AND both sides' binding conflicts agree (symmetric
+// conflicts leave both sides equally unbound, so the raw
+// renderings still compare meaningfully; a one-sided conflict
+// means the sides bound evidence differently and no
+// isomorphism is claimed). Raw diff counts alone never pass.
+func (r Report) Equal() bool {
+	if r.TotalDiff() != 0 {
+		return false
+	}
+	var stock, cand []string
+	for _, c := range r.Conflicts {
+		switch {
+		case strings.HasPrefix(c, "stock: "):
+			stock = append(stock, strings.TrimPrefix(c, "stock: "))
+		case strings.HasPrefix(c, "candidate: "):
+			cand = append(cand, strings.TrimPrefix(c, "candidate: "))
+		default:
+			return false
+		}
+	}
+	sort.Strings(stock)
+	sort.Strings(cand)
+	if len(stock) != len(cand) {
+		return false
+	}
+	for i := range stock {
+		if stock[i] != cand[i] {
+			return false
+		}
+	}
+	return true
+}
 
 func (r Report) Summary() string {
 	if r.Equal() {
@@ -700,6 +802,7 @@ func (r Report) Summary() string {
 	for _, kv := range [][2]any{
 		{"missingStock", r.MissingStock}, {"missingCandidate", r.MissingCandidate},
 		{"assemblies", r.AssemblyDiffs}, {"graphs", r.GraphDiffs}, {"manifest", r.ManifestDiffs},
+		{"conflicts", r.Conflicts},
 	} {
 		items := kv[1].([]string)
 		if len(items) > 0 {
@@ -775,7 +878,14 @@ func loadManifest(files map[string][]byte) *manifestDoc {
 func Compare(stock, candidate map[string][]byte, ed *toolchain.EditorSnapshot, oracle ...ReturnClassOracle) Report {
 	rep := Report{StockFiles: len(stock), CandidateFiles: len(candidate)}
 	stockMan, candMan := loadManifest(stock), loadManifest(candidate)
-	stockB, candB := BindingsOf(stock, ed, oracle...), BindingsOf(candidate, ed, oracle...)
+	stockB, stockConf := BindingsOf(stock, ed, oracle...)
+	candB, candConf := BindingsOf(candidate, ed, oracle...)
+	for _, c := range stockConf {
+		rep.Conflicts = append(rep.Conflicts, "stock: "+c)
+	}
+	for _, c := range candConf {
+		rep.Conflicts = append(rep.Conflicts, "candidate: "+c)
+	}
 
 	stockInv := map[string]string{}
 	for name := range stock {
@@ -844,6 +954,13 @@ func firstDiff(a, b string) string {
 	return fmt.Sprintf("stock %q vs candidate %q (at %d)", win(a), win(b), i)
 }
 
+// Fold classes in this comparator (D7 audit): [A2 spelling]
+// the path/position folding in canonicalPathString below;
+// [stock-nondet] Graph.Variables order in writeMsg;
+// [binding] witness renaming in BindingsOf — the isomorphism
+// itself, not a fold. No fold compensates for unstamped IDs
+// anymore: D3/D4 stamps removed that need.
+//
 // canonicalPathString folds the path-bearing string fields
 // onto their normalizePath keys: OriginalScriptPath carries
 // the path verbatim, Graph.ID carries it base64 encoded

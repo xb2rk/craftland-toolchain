@@ -57,6 +57,11 @@ type Request struct {
 type Result struct {
 	Bundle assembly.Bundle
 	Diags  *contract.Bag
+	// ReturnOracle answers parity's return-class witness
+	// queries from this compile's own registry (D7, after V1
+	// CompileForParity). Nil on abort paths that never reached
+	// a completed check.
+	ReturnOracle sema.ReturnClassOracle
 }
 
 func parseAll(files []source.File, bag *contract.Bag) []*ast.File {
@@ -233,7 +238,7 @@ func Compile(req Request) Result {
 	if bag.HasErrors() {
 		return abort(bag, "mode")
 	}
-	return Result{Bundle: out, Diags: bag}
+	return Result{Bundle: out, Diags: bag, ReturnOracle: newReturnOracle(reg)}
 }
 
 // manifestInput derives the session-owned manifest edges
