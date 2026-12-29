@@ -740,6 +740,21 @@ Big-bang/breaking-change được phép *trong ranh giới một package*; khôn
 **Cổng của phase:** full suite + census 6 project xanh, output byte-identical (trừ intentional-delta
 đã khai báo), số LOC/exported-symbol trước-sau ghi trong commit.
 
+## Phase 11 — Tự sinh EditorGenLib không qua editor (điều tra app.asar)
+
+Câu hỏi mở (chốt 2026-12-29): `EditorGenSymbol.json` do app.asar/EditorGenLib sinh mỗi lần Studio
+mở project; các ID đăng ký (Types/Components/Props), tập Reserved và UIDSeed nằm trong
+`EditorSnapshot.Digest()` + `SeedEff` nên đổi regen là đổi cả hai — L3 key vì vậy **miss an toàn**
+(không bao giờ trả output cũ), nhưng hit-rate bị ảnh hưởng. Phần volatile thuần tuý (ERes*/Res)
+đã được fingerprint ổn định hoá (`EditorFingerprintParts` tách tokenPairs vào generation hash).
+Phase 11 điều tra app.asar để trả lời bằng bằng chứng: (1) thuật toán cấp ID/seed/reserved của
+EditorGenLib có tất định theo nội dung project không, phần nào là rerandomize thật; (2) có tái
+tạo được EditorGenLib cho một project bất kỳ từ Assets mà không cần mở editor không (quét khai
+báo như editor làm); (3) nếu sinh được với ID ổn định thì L3 hit sống qua regen và Phase 11
+thay đường nạp snapshot mặc định bằng bản tự sinh (snapshot của Studio vẫn là oracle đối chiếu).
+Gate: snapshot tự sinh ≡ snapshot Studio trên 6 project thật (field-diff), hoặc báo cáo điểm
+khác biệt còn lại kèm lý do. Không đụng app.asar gốc (read-only evidence như archived/).
+
 ## Memory mỗi session (protocol)
 
 - Mở đầu: đọc AGENTS + row matrix của package hôm nay + engram search theo topic (vd
