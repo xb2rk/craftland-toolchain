@@ -127,6 +127,12 @@ func Compile(req Request) Result {
 	al.FreezeTypes()
 	irFiles, lowerBag := lower.LowerProject(project, &res, reg, al)
 	mergeBag(bag, lowerBag)
+	// Fail closed on derived shapes lower requested but the
+	// pre-intern walk missed (D2): before this gate they fell
+	// back to storage projections silently (A-UIW).
+	for _, key := range al.MissingTypes() {
+		bag.Errorf(contract.RuleID("session.missing_derived"), contract.PhaseSession, contract.Span{}, "derived type %q was not pre-interned before freeze", key)
+	}
 	if bag.HasErrors() {
 		return abort(bag, "lower")
 	}

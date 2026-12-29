@@ -148,53 +148,44 @@ func TestTypeIDsStorageProjections(t *testing.T) {
 }
 
 // TestTypeIDsEntityReturn pins the entity<T> return
-// projection (Phase 8 C5): with an editor snapshot,
-// entity<Entity> carries the thisEntity receiver ID and
-// entity<ProjectComp> an interned derived ID; without an
-// editor the storage projection stands (V1 gates both on
-// its editor tier).
+// projection (Phase 8 C5, D2 identity join): with an editor
+// snapshot, entity<Entity> carries the thisEntity receiver ID
+// and entity<ProjectComp> an interned derived ID; without an
+// editor the storage projection stands (V1 gates both on its
+// editor tier). Fixtures use the matrix registry so builtin
+// Entity is mirror-joined exactly as in production (the old
+// fabricated-symbol fixture relied on the pre-D2 name switch).
 func TestTypeIDsEntityReturn(t *testing.T) {
-	comp := func(origin sema.Origin, mod, name string) sema.TypeHandle {
-		return sema.TypeHandle{Class: sema.TypeNamed, Payload: &sema.NamedTypePayload{
-			Target: sema.SymbolID{Origin: origin, Module: mod, Kind: sema.KindComponent, Name: name},
-		}}
-	}
-
-	regEd := sema.Build(nil, nil, nil, &toolchain.EditorSnapshot{})
+	regEd, _ := entityMatrixRegistry(t, true)
 	al := alloc.New(dialect.IDFloor, nil)
+	regEd.AttachAllocator(al)
+	regEd.AllocateNamedSymbols(al)
 	regEd.InternDerivedTypes(&sema.CheckResult{}, al)
 	wantThis, ok := regEd.ReceiverReturnID(false, al)
 	if !ok || wantThis == 0 {
 		t.Fatalf("receiver thisEntity unavailable: %d,%v", wantThis, ok)
 	}
-	set := regEd.TypeIDs(sema.GenericType(dialect.FamilyEntity, []sema.TypeHandle{
-		comp(sema.OriginBuiltin, "Builtin.fcc", "Entity"),
-	}), al)
+	set := regEd.TypeIDs(entityOf(targetHandle(t, regEd, "Entity", sema.OriginBuiltin)), al)
 	if set.Return != wantThis {
 		t.Errorf("entity<Entity> Return = %d, want receiver %d", set.Return, wantThis)
 	}
-	set = regEd.TypeIDs(sema.GenericType(dialect.FamilyEntity, []sema.TypeHandle{
-		comp(sema.OriginProject, "project/Player.fcg", "Player"),
-	}), al)
-	wantDerived := al.InternType("runtime:entity:project/Player.fcg#Player", alloc.DerivedEntity, nil)
+	set = regEd.TypeIDs(entityOf(targetHandle(t, regEd, "Widget", sema.OriginProject)), al)
+	wantDerived := al.InternType("runtime:entity:project/A.fcc#Widget", alloc.DerivedEntity, nil)
 	if set.Return != wantDerived {
-		t.Errorf("entity<Player> Return = %d, want derived %d", set.Return, wantDerived)
+		t.Errorf("entity<Widget> Return = %d, want derived %d", set.Return, wantDerived)
 	}
 	// entity<Graph>: same intern key via the derived path.
-	graphH := sema.TypeHandle{Class: sema.TypeNamed, Payload: &sema.NamedTypePayload{
-		Target: sema.SymbolID{Origin: sema.OriginProject, Module: "project/Lib.fcg", Kind: sema.KindGraph, Name: "Lib"},
-	}}
-	if key, ok := regEd.ReturnClassKey(sema.GenericType(dialect.FamilyEntity, []sema.TypeHandle{graphH})); !ok || key != "runtime:entity:project/Lib.fcg#Lib" {
-		t.Errorf("entity<Graph> class = %q,%v, want runtime:entity:project/Lib.fcg#Lib", key, ok)
+	if key, ok := regEd.ReturnClassKey(entityOf(targetHandle(t, regEd, "Lib", sema.OriginProject))); !ok || key != "runtime:entity:project/G.fcg#Lib" {
+		t.Errorf("entity<Graph> class = %q,%v, want runtime:entity:project/G.fcg#Lib", key, ok)
 	}
 
 	// Without editor: no derived return projection.
-	regNo := sema.Build(nil, nil, nil, nil)
+	regNo, _ := entityMatrixRegistry(t, false)
 	alNo := alloc.New(dialect.IDFloor, nil)
-	set = regNo.TypeIDs(sema.GenericType(dialect.FamilyEntity, []sema.TypeHandle{
-		comp(sema.OriginProject, "project/Player.fcg", "Player"),
-	}), alNo)
-	if set.Return == wantDerived {
-		t.Errorf("no-editor entity<Player> Return = %d, want storage fallback", set.Return)
+	regNo.AttachAllocator(alNo)
+	regNo.AllocateNamedSymbols(alNo)
+	set = regNo.TypeIDs(entityOf(targetHandle(t, regNo, "Widget", sema.OriginProject)), alNo)
+	if set.Return == wantDerived || !set.HasReturn || set.Return != set.Storage {
+		t.Errorf("no-editor entity<Widget> Return = %d, want storage fallback %d", set.Return, set.Storage)
 	}
 }

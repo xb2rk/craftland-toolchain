@@ -165,23 +165,55 @@ func (r *Registry) TypeIDs(h TypeHandle, al *alloc.Allocator) TypeIDSet {
 	return out
 }
 
+// declaredCtx is the per-question input of declared-ID
+// resolution (the identity lower records as SymbolID).
+type declaredCtx struct {
+	reg *Registry
+	al  *alloc.Allocator
+	h   TypeHandle
+}
+
+// declaredRules is the ordered declared-ID decision list (D2:
+// one table per projection question, like storageRules). Rows
+// are disjoint by payload shape except funcpoint-named, which
+// must precede the allocated-named row.
+var declaredRules = []contract.Row[declaredCtx, dialect.ID]{
+	{Rule: contract.Rule{ID: "declared-scalar-pin", Why: "scalar declared identity is its carrier pin", Source: "V1 typid.go scalar branch"}, Try: func(x declaredCtx) (dialect.ID, bool) {
+		p, ok := x.h.Payload.(*ScalarTypePayload)
+		if !ok {
+			return 0, false
+		}
+		return pinID(p.Carrier)
+	}},
+	{Rule: contract.Rule{ID: "declared-funcpoint-derived", Why: "named funcpoint declared identity is its interned derived ID", Source: "V1 typid.go funcpoint branch"}, Try: func(x declaredCtx) (dialect.ID, bool) {
+		p, ok := x.h.Payload.(*NamedTypePayload)
+		if !ok || p.Target.Kind != KindFuncPoint {
+			return 0, false
+		}
+		return x.reg.DerivedTypeID(x.h, x.al)
+	}},
+	{Rule: contract.Rule{ID: "declared-structural-derived", Why: "structural shapes declared identity is the interned derived ID", Source: "V1 derivedTypeOf"}, Try: func(x declaredCtx) (dialect.ID, bool) {
+		switch x.h.Payload.(type) {
+		case *ListTypePayload, *MapTypePayload, *FuncTypePayload, *GenericTypePayload:
+			return x.reg.DerivedTypeID(x.h, x.al)
+		}
+		return 0, false
+	}},
+	{Rule: contract.Rule{ID: "declared-named-allocated", Why: "project named types declared identity is the allocated ID (never the wire join)", Source: "V1 typid.go allocated branch"}, Try: func(x declaredCtx) (dialect.ID, bool) {
+		if _, ok := x.h.Payload.(*NamedTypePayload); !ok {
+			return 0, false
+		}
+		return declaredOfNamed(x.h, x.al)
+	}},
+}
+
 // declaredID mirrors the identity lower recorded as SymbolID:
 // allocated ID for project named types (never the wire join),
 // interned derived ID for structural shapes, carrier pin for
 // scalars.
 func (r *Registry) declaredID(h TypeHandle, al *alloc.Allocator) (dialect.ID, bool) {
-	switch p := h.Payload.(type) {
-	case *ScalarTypePayload:
-		return pinID(p.Carrier)
-	case *NamedTypePayload:
-		if p.Target.Kind == KindFuncPoint {
-			return r.DerivedTypeID(h, al)
-		}
-		return declaredOfNamed(h, al)
-	case *ListTypePayload, *MapTypePayload, *FuncTypePayload, *GenericTypePayload:
-		return r.DerivedTypeID(h, al)
-	}
-	return 0, false
+	id, _, ok := contract.RunOrdered(declaredCtx{reg: r, al: al, h: h}, declaredRules)
+	return id, ok
 }
 
 func declaredOfNamed(h TypeHandle, al *alloc.Allocator) (dialect.ID, bool) {
@@ -197,44 +229,77 @@ func declaredOfNamed(h TypeHandle, al *alloc.Allocator) (dialect.ID, bool) {
 	return id, ok && id != 0
 }
 
+// returnCtx is the per-question input of return-ID resolution:
+// the handle plus its already-computed declared/storage
+// projections (rows may fall back to them in order).
+type returnCtx struct {
+	reg *Registry
+	al  *alloc.Allocator
+	h   TypeHandle
+	set TypeIDSet
+}
+
+// returnRules is the ordered return-ID decision list (D2): the
+// V1 returnTypeID overrides on top of the storage projection.
+// Row order is semantics where shapes overlap (project enum
+// declared before stock-enum wire join; entity derived before
+// the storage fallback).
+var returnRules = []contract.Row[returnCtx, dialect.ID]{
+	{Rule: contract.Rule{ID: "return-property", Why: "Property results carry the Property identity, not the int64 storage carrier", Source: "V1 returnTypeID Property branch"}, Try: func(x returnCtx) (dialect.ID, bool) {
+		p, ok := x.h.Payload.(*ScalarTypePayload)
+		if !ok || p.Carrier != dialect.BuiltinProperty {
+			return 0, false
+		}
+		if id, ok := x.reg.mirrorTypeID(dialect.BuiltinProperty.Name()); ok {
+			return id, true
+		}
+		// The carrier pin is validated fail-closed at dialect
+		// load, so this miss is unreachable in practice; if it
+		// ever misses, the storage fallback below applies.
+		return pinID(dialect.BuiltinProperty)
+	}},
+	{Rule: contract.Rule{ID: "return-enum-project", Why: "project enum results carry their allocated declared ID", Source: "V1 returnTypeID project-enum branch"}, Try: func(x returnCtx) (dialect.ID, bool) {
+		p, ok := x.h.Payload.(*NamedTypePayload)
+		if !ok || p.Target.Kind != KindEnum || p.Target.Origin != OriginProject || !x.set.HasDeclared {
+			return 0, false
+		}
+		return x.set.Declared, true
+	}},
+	{Rule: contract.Rule{ID: "return-enum-stock", Why: "stock enum results carry their joined wire ID", Source: "V1 returnTypeID editor/builtin-enum branch"}, Try: func(x returnCtx) (dialect.ID, bool) {
+		p, ok := x.h.Payload.(*NamedTypePayload)
+		if !ok || p.Target.Kind != KindEnum || p.Target.Origin == OriginProject {
+			return 0, false
+		}
+		return x.reg.WireID(p.Target)
+	}},
+	{Rule: contract.Rule{ID: "return-func-declared", Why: "inline func results carry their interned derived ID", Source: "V1 returnTypeID func branch"}, Try: func(x returnCtx) (dialect.ID, bool) {
+		if _, ok := x.h.Payload.(*FuncTypePayload); !ok || !x.set.HasDeclared {
+			return 0, false
+		}
+		return x.set.Declared, true
+	}},
+	{Rule: contract.Rule{ID: "return-entity-derived", Why: "entity<T> results carry the derived entity return ID, editor-gated like V1", Source: "V1 entityReturnBinding + returnTypeID"}, Try: func(x returnCtx) (dialect.ID, bool) {
+		p, ok := x.h.Payload.(*GenericTypePayload)
+		if !ok || p.Family != dialect.FamilyEntity || !x.reg.hasEditor {
+			return 0, false
+		}
+		return x.reg.entityReturnID(p, x.al)
+	}},
+	{Rule: contract.Rule{ID: "return-storage-fallback", Why: "unmatched results follow the storage projection", Source: "V1 returnTypeID storage fallthrough"}, Try: func(x returnCtx) (dialect.ID, bool) {
+		if !x.set.HasStorage {
+			return 0, false
+		}
+		return x.set.Storage, true
+	}},
+}
+
 // returnID applies the V1 returnTypeID overrides on top of the
 // storage projection: Property results carry the Property ID,
 // project enum results their declared ID, stock enum results
 // their wire ID, inline func results their derived ID.
 func (r *Registry) returnID(h TypeHandle, al *alloc.Allocator, set TypeIDSet) (dialect.ID, bool) {
-	switch p := h.Payload.(type) {
-	case *ScalarTypePayload:
-		if p.Carrier == dialect.BuiltinProperty {
-			if id, ok := r.mirrorTypeID(dialect.BuiltinProperty.Name()); ok {
-				return id, true
-			}
-			return pinID(dialect.BuiltinProperty)
-		}
-	case *NamedTypePayload:
-		if p.Target.Kind == KindEnum {
-			if p.Target.Origin == OriginProject {
-				if set.HasDeclared {
-					return set.Declared, true
-				}
-			} else if id, ok := r.WireID(p.Target); ok {
-				return id, true
-			}
-		}
-	case *FuncTypePayload:
-		if set.HasDeclared {
-			return set.Declared, true
-		}
-	case *GenericTypePayload:
-		if p.Family == dialect.FamilyEntity && r.hasEditor {
-			if id, ok := r.entityReturnID(p, al); ok {
-				return id, true
-			}
-		}
-	}
-	if set.HasStorage {
-		return set.Storage, true
-	}
-	return 0, false
+	id, _, ok := contract.RunOrdered(returnCtx{reg: r, al: al, h: h, set: set}, returnRules)
+	return id, ok
 }
 
 func (x storageCtx) entityStorageID(p *GenericTypePayload) (dialect.ID, bool) {
@@ -283,7 +348,12 @@ func (r *Registry) entityReturnID(p *GenericTypePayload, al *alloc.Allocator) (d
 }
 
 // entityReturnKey is the intern key of an entity<T> return
-// projection (see entityReturnID for the rule).
+// projection (see entityReturnID for the rule). The two
+// receiver singletons are recognized by joined wire identity —
+// the mirror IDs of the canonical Entity/Global components —
+// not by name spelling (D2: V1's post-join name switch replaced
+// with identity comparison; a join miss now fails closed like
+// V1's id==0 branch instead of keying by name alone).
 func (r *Registry) entityReturnKey(p *GenericTypePayload) (string, bool) {
 	if len(p.Args) != 1 {
 		return "", false
@@ -299,16 +369,17 @@ func (r *Registry) entityReturnKey(p *GenericTypePayload) (string, bool) {
 	if t.Origin == OriginProject {
 		return entityDerivedKey(t.Module, t.Name), true
 	}
-	switch t.Name {
-	case "Entity":
+	wid, ok := r.WireID(t)
+	if !ok || wid == 0 {
+		return "", false
+	}
+	if eid, eok := r.mirrorTypeID("Entity"); eok && wid == eid {
 		return receiverReturnKey(false), true
-	case "Global":
+	}
+	if gid, gok := r.mirrorTypeID("Global"); gok && wid == gid {
 		return receiverReturnKey(true), true
 	}
-	if wid, ok := r.WireID(t); ok && wid != 0 {
-		return entityWireKey(wid), true
-	}
-	return "", false
+	return entityWireKey(wid), true
 }
 
 // ReturnClassKey is the semantic class name of a result type

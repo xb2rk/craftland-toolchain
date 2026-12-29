@@ -18,14 +18,17 @@ func SpaceForKind(k Kind) (alloc.Space, bool) {
 // InternDerivedTypes pre-interns every structural type shape
 // reachable from a CheckResult into al, in deterministic
 // traversal order (span order). Session calls it after
-// AllocateNamedSymbols and before FreezeTypes: afterwards
-// DerivedTypeID lookups for these shapes hit, and any shape
-// the walker produced but this pass missed surfaces as an
-// alloc.MissingTypes failure at lower instead of a silent 0.
-// Scalar and named handles intern nothing (pins/allocated IDs
-// already exist); recursion covers nested shapes (func params,
-// collection elements) because DerivedTypeID records only the
-// top shape's key.
+// AllocateNamedSymbols and before FreezeTypes: afterwards the
+// TypeIDs projections (declared/storage/return) for these
+// shapes hit, and any shape the walker produced but this pass
+// missed surfaces as an alloc.MissingTypes failure at lower
+// instead of a silent 0. The visit resolves the full TypeIDs
+// set, not just DerivedTypeID: entity<T> return keys are
+// interned only by the return projection, so a declared-only
+// walk missed them and lower fell back to storage silently
+// (A-UIW root cause, D2). Scalar and named handles intern
+// nothing (pins/allocated IDs already exist); recursion covers
+// nested shapes (func params, collection elements).
 func (r *Registry) InternDerivedTypes(res *CheckResult, al *alloc.Allocator) {
 	if res == nil || al == nil {
 		return
@@ -43,7 +46,7 @@ func (r *Registry) InternDerivedTypes(res *CheckResult, al *alloc.Allocator) {
 			return
 		}
 		seen[h] = true
-		r.DerivedTypeID(h, al)
+		r.TypeIDs(h, al)
 		switch p := h.Payload.(type) {
 		case *ListTypePayload:
 			visit(p.Elem)
