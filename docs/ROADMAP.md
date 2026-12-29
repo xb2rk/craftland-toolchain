@@ -719,6 +719,10 @@ Thứ tự increment:
    installer ghi một lần, không ghi đè, không commit được): intent (mode+allowlist) ở
    config project, consent ở máy. Env/dev-flag vẫn là đường tắt cho CLI chạy tay.
    app.asar giữ nguyên vai gắn nhãn `FCC_BUILD_KIND`, không bypass patch catalog.
+   Giảm thiểu cùng ngày (chủ dự án): dangerous từ desktop chỉ cần **một file** — khi không
+   có `.fcwrap.json` ở project, slot `fcwrap.json` chính là config được tìm thấy (mode +
+   allowlist + `dangerousEnabled` cùng file, installer ghi sẵn cả ba trường); file ở
+   project chỉ là surface override tuỳ chọn theo project, không bắt buộc.
 
 **Cổng của mỗi mục:** output phải *không đổi* so với đường không cache/không parallel/đầy đủ
 (invariant parity trên fixture của Phase 5–6) — cache/parallel chỉ được nhanh hơn, không được khác;

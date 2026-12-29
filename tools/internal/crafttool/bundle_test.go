@@ -143,6 +143,9 @@ func TestWriteSlotConfigTemplate(t *testing.T) {
 	if !strings.Contains(got, `"mode": "serve"`) {
 		t.Fatalf("template = %q, want mode serve default", got)
 	}
+	if !strings.Contains(got, `"allowlist": []`) {
+		t.Fatalf("template = %q, want empty allowlist field visible for the one-file dangerous setup", got)
+	}
 	if err := os.WriteFile(filepath.Join(slot, "fcwrap.json"), []byte(`{"dangerousEnabled":true}`), 0o644); err != nil {
 		t.Fatal(err)
 	}

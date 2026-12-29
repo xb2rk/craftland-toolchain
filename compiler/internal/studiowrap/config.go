@@ -189,7 +189,13 @@ type fileConfig struct {
 // false config never consents. The slot file is read
 // independently of the main config precedence so project
 // intent (mode dangerous + allowlist) and machine consent
-// compose instead of one file shadowing the other.
+// compose instead of one file shadowing the other. With no
+// project config present the slot file IS the located
+// config (FindConfigFile falls through to it), so the
+// one-file desktop setup — mode+allowlist+dangerousEnabled
+// all in fcwrap.json beside the binary — works as-is; the
+// project .fcwrap.json remains an optional per-project
+// override surface, never a requirement for dangerous.
 func slotDangerousConsent(exeDir string) bool {
 	data, err := os.ReadFile(filepath.Join(exeDir, "fcwrap.json"))
 	if err != nil {

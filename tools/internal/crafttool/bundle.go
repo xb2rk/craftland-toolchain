@@ -288,7 +288,7 @@ func cmdInstall(root string, args []string, stdout, stderr io.Writer) int {
 	if created, werr := writeSlotConfigTemplate(*slot); werr != nil {
 		fmt.Fprintf(stderr, "[install] slot config template: %v\n", werr)
 	} else if created {
-		fmt.Fprintf(stdout, "[install] wrote slot config template %s (mode serve; dangerousEnabled false — flip it plus a project mode:dangerous+allowlist to experiment with publish)\n", filepath.Join(*slot, "fcwrap.json"))
+		fmt.Fprintf(stdout, "[install] wrote slot config template %s (mode serve; to experiment with publish via dangerous, edit this one file: mode dangerous + allowlist + dangerousEnabled true)\n", filepath.Join(*slot, "fcwrap.json"))
 	}
 	fmt.Fprintf(stdout, "[install] wrapper installed into %s\n", filepath.Join(*slot, "fccompile_external.exe"))
 	fmt.Fprintln(stdout, "[install] rollback: crafttool uninstall (restores fccompile_external.real.exe)")
@@ -302,6 +302,7 @@ const slotConfigTemplate = `{
   "cacheEnabled": true,
   "cacheMaxAgeDays": 14,
   "lockTimeoutSeconds": 600,
+  "allowlist": [],
   "dangerousEnabled": false
 }
 `

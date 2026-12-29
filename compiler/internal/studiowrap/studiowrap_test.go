@@ -248,6 +248,32 @@ func TestDangerousPublishViaSlotConsent(t *testing.T) {
 	}
 }
 
+// TestDangerousViaSlotFileOnly: the reduced desktop setup —
+// no project .fcwrap.json at all. The slot fcwrap.json is
+// both the located config file (mode+allowlist) and the
+// consent carrier (dangerousEnabled), so enabling dangerous
+// publish experiments is editing that one machine-local file.
+func TestDangerousViaSlotFileOnly(t *testing.T) {
+	t.Setenv("FCC_BUILD_KIND", "publish")
+	e := newTestEnv(t, "", nil)
+	slotCfg := filepath.Join(e.root, "..", "fcwrap.json")
+	slash := func(p string) string { return strings.ReplaceAll(p, "\\", "/") }
+	content := `{"mode":"dangerous","stockExe":"` + slash(e.stockExe) + `","cacheRoot":"` + slash(filepath.Join(e.root, "..", "cache")) + `","telemetryPath":"` + slash(filepath.Join(e.root, "..", "telemetry.jsonl")) + `","allowlist":["Proj"],"dangerousEnabled":true}`
+	if err := os.WriteFile(slotCfg, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	stock := &fakeStock{}
+	code, stderr := runWrap(e, stock, e.stockArgs())
+	if code != 0 || stock.calls != 0 {
+		t.Fatalf("slot-file-only dangerous: code=%d stock=%d stderr=%s, want ours to serve publish", code, stock.calls, stderr.String())
+	}
+	evs := telemetryEvents(t, filepath.Join(e.root, "..", "telemetry.jsonl"))
+	last := evs[len(evs)-1]
+	if !last.Dangerous || last.Status != "ok" || last.Kind != "publish" {
+		t.Fatalf("telemetry last = %+v, want dangerous ok publish event", last)
+	}
+}
+
 func TestSlotDangerousConsent(t *testing.T) {
 	dir := t.TempDir()
 	if slotDangerousConsent(dir) {

@@ -91,6 +91,7 @@ try {
             cacheEnabled       = $true
             cacheMaxAgeDays    = 14
             lockTimeoutSeconds = 600
+            allowlist          = @()
             dangerousEnabled   = $false
         }
         ($cfg | ConvertTo-Json) | Set-Content -Path $cfgPath -Encoding UTF8
