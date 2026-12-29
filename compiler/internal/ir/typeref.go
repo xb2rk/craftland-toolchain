@@ -63,6 +63,13 @@ type TypeRef struct {
 	ColorCarrier bool
 	IDs          TypeIDs
 	Payload      TypePayload
+	// ScalarCarrier is the resolved scalar carrier for named
+	// types (D3 stamp): lower fills it from sema's ScalarCarrier
+	// decision so emit never re-resolves enum bases through the
+	// Registry. BuiltinUnknown when the type has no scalar
+	// carrier. Distinct from Carrier, which only scalar-class
+	// refs record directly.
+	ScalarCarrier dialect.BuiltinType
 }
 
 // Named returns the declared symbol identity and display name
@@ -129,6 +136,12 @@ func (*FuncPayload) isTypePayload() {}
 type AliasPayload struct {
 	Op           AliasOp
 	Alternatives []TypeRef
+	// ChildID is the assembly entry ID minted for this nested
+	// alias node (D3 stamp, lower): emit reads it instead of
+	// minting at encode time. HasChildID is false on the root
+	// node (its ID is the header SymbolID) and on hand-built IR.
+	ChildID    dialect.ID
+	HasChildID bool
 }
 
 func (*AliasPayload) isTypePayload() {}

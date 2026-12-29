@@ -26,10 +26,8 @@ func (b *builder) emitMemberValue(fc *fnCtx, e *ir.Expr) *wire.Msg {
 			return b.emitPropertyValue(fc, e, p, pl)
 		}
 	case sema.RefEventValue:
-		if pl, ok := e.Ref.Payload.(*sema.EventValueRefPayload); ok {
-			if id, ok2 := b.eventIDForSymbol(pl.Target); ok2 {
-				return wire.VarValueInt64(id)
-			}
+		if e.HasEventID {
+			return wire.VarValueInt64(e.EventID.Uint64())
 		}
 		b.diag(RuleEmitMissingID, e.Span, "event value %s unresolved", p.Name)
 		return wire.VarValueInt64(0)
@@ -76,7 +74,7 @@ func dotOrName(p *ir.MemberPayload) contract.Span {
 }
 
 func (b *builder) emitPropertyValue(fc *fnCtx, e *ir.Expr, p *ir.MemberPayload, pl *sema.PropertyRefPayload) *wire.Msg {
-	pid, ok := b.propID(pl.Owner, pl.Member)
+	pid, ok := p.PropID.Uint64(), p.HasPropID
 	if !ok {
 		b.diag(RuleEmitMissingID, e.Span, "property %s.%s ID unresolved", pl.Owner.Name, pl.Member)
 		return wire.NewMsg(wire.MsgVarValue)
@@ -136,17 +134,11 @@ func (b *builder) emitGraphFieldRead(fc *fnCtx, e *ir.Expr, p *ir.MemberPayload,
 	return funcVal(m)
 }
 
-// editorGraphFieldIDs looks up the stock registration IDs
-// for an editor graph field by the ref's target identity
-// (checker recorded resolution; no alias re-derivation).
+// editorGraphFieldIDs returns the stock registration IDs for
+// an editor graph field, stamped on the payload by lower (D3).
+// Empty means the lower stamp missed; callers diagnose.
 func (b *builder) editorGraphFieldIDs(fc *fnCtx, p *ir.MemberPayload, pl *sema.GraphFieldRefPayload) (string, string) {
-	if b.deps.Reg == nil {
-		return "", ""
-	}
-	if ef, _, ok := b.deps.Reg.EditorGraphFieldByTarget(pl.Target, pl.Field); ok {
-		return ef.GraphID, ef.FieldID
-	}
-	return "", ""
+	return p.EditorGraphID, p.EditorFieldID
 }
 
 // graphFieldReceiver: postfix hosts evaluate their receiver,
@@ -164,9 +156,14 @@ func (b *builder) graphFieldReceiver(fc *fnCtx, p *ir.MemberPayload) *wire.Msg {
 		if span.StartLine == 0 {
 			span = obj.Span
 		}
+		if !p.HasReceiverReturn {
+			b.diag(RuleEmitMissingID, span, "graph field receiver return ID unresolved")
+			return wire.NewMsg(wire.MsgVarValue)
+		}
 		return funcVal(b.entityCaller(&ir.Expr{
-			Kind: ir.ExprEntityRef, Span: span,
-			Ref: sema.NewEntityRef(true),
+			Kind: ir.ExprEntityRef, Span: span, HasType: true,
+			Type: ir.TypeRef{IDs: ir.TypeIDs{Return: p.ReceiverReturnID, HasReturn: true}},
+			Ref:  sema.NewEntityRef(true),
 		}))
 	}
 	return b.emitValueExpr(fc, obj)

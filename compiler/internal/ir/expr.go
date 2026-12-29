@@ -139,6 +139,12 @@ type Expr struct {
 	HasType bool
 	Ref     sema.Ref
 	Payload ExprPayload
+	// EventID is the resolved event ID for RefEventValue exprs
+	// (D3 stamp, lower): allocated space first, joined wire ID
+	// next, bare-name mirror fallback last. HasEventID false
+	// when no resolution succeeded (emit diagnoses).
+	EventID    dialect.ID
+	HasEventID bool
 }
 
 // ExprPayload is sealed to this package; emit type-switches
@@ -174,6 +180,16 @@ type MemberPayload struct {
 	Name     string
 	NameSpan contract.Span
 	DotSpan  contract.Span
+
+	// D3 stamps (lower): numeric identity emit previously
+	// resolved through the Registry oracle at encode time.
+	// Has* bits because 0 is a valid pin, never an absent stamp.
+	PropID            dialect.ID // property refs: bound property ID
+	HasPropID         bool
+	ReceiverReturnID  dialect.ID // alias-head graph receivers: global-entity return ID
+	HasReceiverReturn bool
+	EditorGraphID     string // editor graph fields: stock registration IDs
+	EditorFieldID     string
 }
 
 func (*MemberPayload) isExprPayload() {}
@@ -183,6 +199,10 @@ func (*MemberPayload) isExprPayload() {}
 type CallPayload struct {
 	Callee *Expr
 	Args   []*Expr
+	// APIID is the joined stock API ID for builtin call targets
+	// (D3 stamp, lower). HasAPIID false for non-builtin calls.
+	APIID    dialect.ID
+	HasAPIID bool
 }
 
 func (*CallPayload) isExprPayload() {}

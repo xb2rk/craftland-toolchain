@@ -2,7 +2,6 @@ package emit
 
 import (
 	"fmt"
-	"strings"
 
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/ir"
@@ -188,16 +187,6 @@ func (b *builder) emitFunc(path string, g *ir.Graph, fields map[string]string, f
 
 func (b *builder) emitEventRule(path string, g *ir.Graph, fields map[string]string, ev *ir.EventListener) *wire.Msg {
 	id, ok := ev.EventID, ev.HasEventID
-	if !ok {
-		if v, ok2 := b.eventIDByName(strings.Join(ev.Segments, ".")); ok2 {
-			id, ok = v, true
-		}
-	}
-	if !ok && len(ev.Segments) > 1 {
-		if v, ok2 := b.eventIDByName(ev.Segments[len(ev.Segments)-1]); ok2 {
-			id, ok = v, true
-		}
-	}
 	if !ok {
 		b.diag(RuleEmitMissingID, ev.NameSpan, "event rule %s missing event ID mapping", ev.Segments[len(ev.Segments)-1])
 		return nil

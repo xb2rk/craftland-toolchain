@@ -8,7 +8,6 @@ import (
 	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/ir"
-	"craftland/compiler/internal/sema"
 	"craftland/compiler/internal/wire"
 )
 
@@ -256,15 +255,13 @@ func (b *builder) emitEnumAssembly(h ir.HeaderDecl) (*wire.Msg, *wire.Msg) {
 		return nil, nil
 	}
 	tid := h.SymbolID
+	pl := h.Payload.(*ir.EnumHeaderPayload)
 	itemType := uint64(3) // int pin fallback (V1 kind default)
-	if b.deps.Reg != nil {
-		if car, ok2 := b.deps.Reg.ScalarCarrier(sema.NamedType(h.Symbol)); ok2 {
-			if pid, ok3 := pinOf(car); ok3 {
-				itemType = pid
-			}
+	if pl.ElemCarrier != dialect.BuiltinUnknown {
+		if pid, ok3 := pinOf(pl.ElemCarrier); ok3 {
+			itemType = pid
 		}
 	}
-	pl := h.Payload.(*ir.EnumHeaderPayload)
 	em := wire.NewMsg(wire.MsgEnumType)
 	em.Set(wire.EnumType_TypeID, wire.VarintValue(tid.Uint64()))
 	em.Set(wire.EnumType_ItemTypeID, wire.VarintValue(itemType))
@@ -356,13 +353,13 @@ func (b *builder) emitAliasEntries(t ir.TypeRef, h ir.HeaderDecl, site string) [
 						b.diag(RuleEmitMissingID, h.Span, "alias %s leaf type unresolved", h.Name)
 					}
 				} else {
-					if b.deps.Reg == nil {
-						b.diag(RuleEmitMissingID, h.Span, "alias %s nested entry needs allocator", h.Name)
+					ap2, _ := alt.Payload.(*ir.AliasPayload)
+					if ap2 == nil || !ap2.HasChildID {
+						b.diag(RuleEmitMissingID, h.Span, "alias %s nested entry ID unresolved", h.Name)
 						continue
 					}
-					childSite := site + "/" + strconv.Itoa(i)
-					childID := b.deps.Reg.AliasChildID(childSite)
-					emit(alt, childID, "", childSite)
+					childID := ap2.ChildID
+					emit(alt, childID, "", site+"/"+strconv.Itoa(i))
 					refs = append(refs, childID.Uint64())
 				}
 			}
@@ -393,12 +390,11 @@ func (b *builder) emitLayoutProps(h ir.HeaderDecl, fields []ir.Field) (dialect.I
 		return 0, nil, nil, false
 	}
 	tid := h.SymbolID
-	owner, hasOwner := h.Symbol, h.HasSymbol && h.Symbol.Name != ""
 	var props []*wire.Msg
 	var positions []uint64
 	for i := range fields {
 		fld := &fields[i]
-		pid, ok := b.propIDFor(owner, hasOwner, fld.Name)
+		pid, ok := fld.PropID.Uint64(), fld.HasPropID
 		if !ok {
 			b.diag(RuleEmitMissingID, fld.Span, "prop %s.%s ID unresolved", h.Name, fld.Name)
 			continue
@@ -467,14 +463,6 @@ func (b *builder) emitComponentAssembly(h ir.HeaderDecl, pl *ir.ComponentHeaderP
 		baseIDs = append(baseIDs, bid)
 	}
 	return ugcTypeMsg(2, baseIDs, tid.Uint64(), h.Name), props, comp
-}
-
-func (b *builder) propIDFor(owner sema.SymbolID, hasOwner bool, member string) (uint64, bool) {
-	if !hasOwner || b.deps.Reg == nil {
-		return 0, false
-	}
-	id, _, ok := b.deps.Reg.PropBinding(owner, member)
-	return id.Uint64(), ok
 }
 
 // assemblyPropertyType resolves a property type ID.

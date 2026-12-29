@@ -30,12 +30,17 @@ var carrierBehaviorAllowlist = map[string]map[string]string{
 	"emit/operators.go":       {"*": "Inc6 operator wire matrix (opcode/compound-mode/vector/unary tables) lives here by design"},
 	// Identity/vocabulary helpers, not behavior dispatch.
 	"emit/types.go": {
-		"carrierOf":  "ScalarKind->BuiltinType vocabulary mapping (identity, not behavior)",
-		"typeNameOf": "BuiltinUnknown sentinel check for display-name rendering",
+		"carrierOf":       "ScalarKind->BuiltinType vocabulary mapping (identity, not behavior)",
+		"typeNameOf":      "BuiltinUnknown sentinel check for display-name rendering",
+		"scalarCarrierOf": "stamped-carrier presence read (D3), not behavior dispatch",
 	},
 	"emit/value.go": {
 		"emitVectorValue":  "vector literal wire shape by carrier arity; vector ABI shape is outside Inc5 literal behavior",
 		"isEntityEnumBase": "entity enum-base identity check feeding the enum-decode entity pre-branch",
+		"enumBaseCarrier":  "stamped-carrier presence check (D3), not behavior dispatch",
+	},
+	"emit/assembly.go": {
+		"emitEnumAssembly": "ElemCarrier presence check for the enum item-type pin (D3 stamp), not behavior dispatch",
 	},
 	// Declared future owners (later 8R increments retire these).
 	"sema/vector.go": {

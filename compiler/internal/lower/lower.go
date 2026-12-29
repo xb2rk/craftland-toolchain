@@ -1,6 +1,8 @@
 package lower
 
 import (
+	"strings"
+
 	"craftland/compiler/internal/alloc"
 	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
@@ -295,6 +297,18 @@ func (l *lowerer) eventListener(ev *ast.EventListenerDecl) ir.EventListener {
 			}
 		}
 	}
+	if !out.HasEventID {
+		// D3: the bare-name mirror fallback moved from emit's
+		// emitEventRule to this stamp site (joined segments,
+		// then last segment), so emit never re-resolves.
+		if v, ok := l.reg.EventIDByName(strings.Join(ev.Segments, ".")); ok {
+			out.EventID, out.HasEventID = v, true
+		} else if len(ev.Segments) > 1 {
+			if v, ok := l.reg.EventIDByName(ev.Segments[len(ev.Segments)-1]); ok {
+				out.EventID, out.HasEventID = v, true
+			}
+		}
+	}
 	saved := l.frame
 	l.frame = newFrame()
 	for _, p := range ev.Params {
@@ -375,6 +389,9 @@ var headerRows = []contract.KeyedRow[ir.HeaderKind, headerCtx, bool]{
 			l := ctx.l
 			l.markHeader(ctx.out, ir.HeaderEnum, h.Name.Type.Name, sema.KindEnum)
 			p := &ir.EnumHeaderPayload{}
+			if car, ok := l.reg.ScalarCarrier(sema.NamedType(ctx.out.Symbol)); ok {
+				p.ElemCarrier = car
+			}
 			for _, m := range h.Members {
 				em := ir.EnumMemberIR{Name: m.Name, Span: m.Span_}
 				if m.Value != nil {
@@ -427,7 +444,7 @@ var headerRows = []contract.KeyedRow[ir.HeaderKind, headerCtx, bool]{
 			}
 			l := ctx.l
 			l.markHeader(ctx.out, ir.HeaderAlias, h.Name, sema.KindAlias)
-			ctx.out.Payload = &ir.AliasHeaderPayload{Type: l.convertAlias(h.Type)}
+			ctx.out.Payload = &ir.AliasHeaderPayload{Type: l.convertAlias(h.Type, l.file.Path+"#"+h.Name)}
 			return true, true
 		}}},
 	{Key: ir.HeaderFunc, Row: contract.Row[headerCtx, bool]{
@@ -518,11 +535,36 @@ func (l *lowerer) markHeader(out *ir.HeaderDecl, kind ir.HeaderKind, name string
 	}
 }
 
+// stampHeaderPropIDs fills the D3 PropID stamps of tuple and
+// component header fields from the single PropBinding owner.
+// Fields whose owner identity or binding is absent stay
+// unstamped; emit diagnoses them at encode time.
+func (l *lowerer) stampHeaderPropIDs(h *ir.HeaderDecl) {
+	if !h.HasSymbol || h.Symbol.Name == "" {
+		return
+	}
+	var fields []ir.Field
+	switch pl := h.Payload.(type) {
+	case *ir.TupleHeaderPayload:
+		fields = pl.Fields
+	case *ir.ComponentHeaderPayload:
+		fields = pl.Fields
+	default:
+		return
+	}
+	for i := range fields {
+		if pid, _, ok := l.reg.PropBinding(h.Symbol, fields[i].Name); ok {
+			fields[i].PropID, fields[i].HasPropID = pid, true
+		}
+	}
+}
+
 func (l *lowerer) header(d ast.Decl) (ir.HeaderDecl, bool) {
 	out := ir.HeaderDecl{Span: d.Span()}
 	ctx := headerCtx{l: l, d: d, out: &out}
 	if kind, ok := ast.DeclKindOf(d); ok {
 		if _, _, handled := headerTable.Run(kind, ctx); handled {
+			l.stampHeaderPropIDs(&out)
 			return out, true
 		}
 	}

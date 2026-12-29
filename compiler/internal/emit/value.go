@@ -144,10 +144,8 @@ func (b *builder) emitIdentValue(fc *fnCtx, e *ir.Expr) *wire.Msg {
 				[]*wire.Msg{wire.VarValueString(fpos)}, nil)
 			return funcVal(m)
 		case sema.RefEventValue:
-			if pl, ok := e.Ref.Payload.(*sema.EventValueRefPayload); ok {
-				if id, ok2 := b.eventIDForSymbol(pl.Target); ok2 {
-					return wire.VarValueInt64(id)
-				}
+			if e.HasEventID {
+				return wire.VarValueInt64(e.EventID.Uint64())
 			}
 			b.diag(RuleEmitMissingID, e.Span, "event value %s unresolved", name)
 			return wire.VarValueInt64(0)
@@ -197,17 +195,10 @@ func (b *builder) entityCaller(e *ir.Expr) *wire.Msg {
 	if e.HasType {
 		retID, haveRet = b.returnTypeIDOf(e.Type)
 	}
-	if !haveRet || retID == 0 {
-		// Synthesized receivers (graphFieldReceiver /
-		// graphCallReceiver alias heads) carry no stamped
-		// type; the return ID comes from the Registry
-		// oracle instead (Phase 8 C3).
-		if pl, ok := e.Ref.Payload.(*sema.EntityRefPayload); ok && b.deps.Reg != nil {
-			if id, ok := b.deps.Reg.ReceiverReturnID(pl.Global); ok {
-				retID, haveRet = id.Uint64(), true
-			}
-		}
-	}
+	// Receiver return IDs are stamped by lower (real entity
+	// refs via TypeIDs, alias-head graph receivers via the
+	// member payload stamp constructed by graphFieldReceiver /
+	// graphCallReceiver); emit never re-resolves them (D3).
 	if haveRet && retID != 0 {
 		m.Set(wire.FuncCaller_ReturnType, wire.VarintValue(retID))
 	}
@@ -405,7 +396,7 @@ func (b *builder) emitEnumRefValue(e *ir.Expr, pl *sema.EnumValueRefPayload) *wi
 	// [element entity]): the snapshot ID string is an entity
 	// reference operand, not a plain string (V1
 	// EnumWireValue isEntity arm).
-	if isEntityEnumBase(b, pl.Base) && v.Kind == dialect.LitString {
+	if isEntityEnumBase(e, pl) && v.Kind == dialect.LitString {
 		m := wire.NewMsg(wire.MsgVarValue)
 		m.Set(wire.VarValue_EntityRefValue, wire.StringValue(v.StrVal()))
 		return m
@@ -414,38 +405,33 @@ func (b *builder) emitEnumRefValue(e *ir.Expr, pl *sema.EnumValueRefPayload) *wi
 	// carrier with its own decode family uses that family's
 	// rows (missing row = undecodable); other carriers use the
 	// per-kind defaults.
-	carrier := enumBaseCarrier(b, pl)
+	carrier := enumBaseCarrier(e, pl)
 	return b.runEnumDecode(carrier, v, e.Span)
 }
 
 // isEntityEnumBase reports whether an enum storage base is
 // the entity carrier or an entity generic view (bare or
-// entity<Comp>), by payload shape only.
-func isEntityEnumBase(b *builder, base sema.TypeHandle) bool {
-	if !base.Valid() {
-		return false
-	}
-	if gp, ok := base.Payload.(*sema.GenericTypePayload); ok && base.Class == sema.TypeGeneric && gp.Family == dialect.FamilyEntity {
+// entity<Comp>): by checker-recorded base shape, stamped IR
+// payload shape, or resolved scalar carrier (D3) — payload
+// inspection only, never oracle resolution.
+func isEntityEnumBase(e *ir.Expr, pl *sema.EnumValueRefPayload) bool {
+	if gp, ok := pl.Base.Payload.(*sema.GenericTypePayload); ok && pl.Base.Class == sema.TypeGeneric && gp.Family == dialect.FamilyEntity {
 		return true
 	}
-	if b.deps.Reg != nil {
-		if car, ok := b.deps.Reg.ScalarCarrier(base); ok && car == dialect.BuiltinEntity {
-			return true
-		}
+	if gp, ok := e.Type.Payload.(*ir.GenericPayload); ok && e.Type.Class == ir.TypeGeneric && gp.Family == ir.FamilyEntity {
+		return true
 	}
-	return false
+	return scalarCarrierOf(e.Type) == dialect.BuiltinEntity
 }
 
-func enumBaseCarrier(b *builder, pl *sema.EnumValueRefPayload) dialect.BuiltinType {
-	if pl.Base.Valid() {
-		if sp, ok := pl.Base.Payload.(*sema.ScalarTypePayload); ok {
-			return sp.Carrier
-		}
-		if b.deps.Reg != nil {
-			if car, ok := b.deps.Reg.ScalarCarrier(pl.Base); ok {
-				return car
-			}
-		}
+func enumBaseCarrier(e *ir.Expr, pl *sema.EnumValueRefPayload) dialect.BuiltinType {
+	if car := scalarCarrierOf(e.Type); car != dialect.BuiltinUnknown {
+		return car
+	}
+	// Checker-recorded scalar base (editor element enums whose
+	// named type carries no resolved carrier stamp).
+	if sp, ok := pl.Base.Payload.(*sema.ScalarTypePayload); ok {
+		return sp.Carrier
 	}
 	return dialect.BuiltinUnknown
 }

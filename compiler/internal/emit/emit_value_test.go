@@ -199,6 +199,7 @@ func TestEmitCallShapes(t *testing.T) {
 		Payload: &ir.MemberPayload{
 			Object: identE("Other", -1, sema.NewGraphRef(otherGraphID, true), scalar(dialect.BuiltinStaticScriptID), sp(4, 3)),
 			Name:   "Ping", NameSpan: sp(4, 9),
+			ReceiverReturnID: 424242, HasReceiverReturn: true,
 		},
 	}
 	v, bag = emitFieldInit(t, mkCall(calleeMember, pingID, true, sema.CallPlain), intT, deps, otherGraphFile())
@@ -225,7 +226,9 @@ func TestEmitCallShapes(t *testing.T) {
 	// Builtin call -> mirror API id directly.
 	builtinID := sema.SymbolID{Origin: sema.OriginBuiltin, Module: "Lib.fcc", Kind: sema.KindFunc, Name: "BuiltinAdd"}
 	calleeBuiltin := identE("BuiltinAdd", -1, sema.NewFuncValueRef(builtinID, -1), ft, sp(4, 3))
-	v, bag = emitFieldInit(t, mkCall(calleeBuiltin, builtinID, true, sema.CallPlain), intT, deps)
+	builtinCall := mkCall(calleeBuiltin, builtinID, true, sema.CallPlain)
+	builtinCall.Payload.(*ir.CallPayload).APIID, builtinCall.Payload.(*ir.CallPayload).HasAPIID = 9001, true
+	v, bag = emitFieldInit(t, builtinCall, intT, deps)
 	if bag.HasErrors() {
 		t.Fatalf("builtin call diags: %v", bag.Items())
 	}
@@ -264,7 +267,7 @@ func TestEmitMemberReads(t *testing.T) {
 	gf := &ir.Expr{
 		Kind: ir.ExprMember, Span: sp(4, 3), Type: intT, HasType: true,
 		Ref:     sema.NewGraphFieldRef(otherGraphID, "Hits", false),
-		Payload: &ir.MemberPayload{Object: gfObj, Name: "Hits", NameSpan: sp(4, 9), DotSpan: sp(4, 8)},
+		Payload: &ir.MemberPayload{Object: gfObj, Name: "Hits", NameSpan: sp(4, 9), DotSpan: sp(4, 8), ReceiverReturnID: 424242, HasReceiverReturn: true},
 	}
 	v, bag := emitFieldInit(t, gf, intT, deps, otherGraphFile())
 	if bag.HasErrors() {
@@ -286,7 +289,7 @@ func TestEmitMemberReads(t *testing.T) {
 	prop := &ir.Expr{
 		Kind: ir.ExprMember, Span: sp(4, 3), Type: strT, HasType: true,
 		Ref:     sema.NewPropertyRef(viewCompID, "Title", false),
-		Payload: &ir.MemberPayload{Object: postfix, Name: "Title", NameSpan: sp(4, 20), DotSpan: sp(4, 19)},
+		Payload: &ir.MemberPayload{Object: postfix, Name: "Title", NameSpan: sp(4, 20), DotSpan: sp(4, 19), PropID: 5555, HasPropID: true},
 	}
 	v, bag = emitFieldInit(t, prop, strT, deps)
 	if bag.HasErrors() {
@@ -306,7 +309,7 @@ func TestEmitMemberReads(t *testing.T) {
 	staticProp := &ir.Expr{
 		Kind: ir.ExprMember, Span: sp(4, 3), Type: scalar(dialect.BuiltinProperty), HasType: true,
 		Ref:     sema.NewPropertyRef(viewCompID, "Title", true),
-		Payload: &ir.MemberPayload{Object: identE("View", -1, sema.Ref{}, scalar(dialect.BuiltinUnknown), sp(4, 3)), Name: "Title", NameSpan: sp(4, 8)},
+		Payload: &ir.MemberPayload{Object: identE("View", -1, sema.Ref{}, scalar(dialect.BuiltinUnknown), sp(4, 3)), Name: "Title", NameSpan: sp(4, 8), PropID: 5555, HasPropID: true},
 	}
 	v, bag = emitFieldInit(t, staticProp, scalar(dialect.BuiltinProperty), deps)
 	if bag.HasErrors() {
@@ -355,8 +358,9 @@ func TestEmitMemberReads(t *testing.T) {
 	}
 	// Enum member (string + implicit int).
 	mood := &ir.Expr{
-		Kind: ir.ExprMember, Span: sp(4, 3), Type: intT, HasType: true,
-		Ref: sema.NewEnumValueRef(moodEnumID, "Calm", sema.ScalarType(dialect.BuiltinString), dialect.StringLiteralOf("calm")),
+		Kind: ir.ExprMember, Span: sp(4, 3), HasType: true,
+		Type: ir.TypeRef{Class: ir.TypeNamed, ScalarCarrier: dialect.BuiltinString, Payload: &ir.NamedTypePayload{Name: "Mood"}},
+		Ref:  sema.NewEnumValueRef(moodEnumID, "Calm", sema.ScalarType(dialect.BuiltinString), dialect.StringLiteralOf("calm")),
 		Payload: &ir.MemberPayload{
 			Object: identE("Mood", -1, sema.Ref{}, intT, sp(4, 3)),
 			Name:   "Calm", NameSpan: sp(4, 8),
@@ -385,7 +389,8 @@ func TestEmitMemberReads(t *testing.T) {
 	// the quoted snapshot ID encodes as an entity reference,
 	// not a plain string or int (V1 EnumWireValue isEntity arm).
 	sceneNode := &ir.Expr{
-		Kind: ir.ExprMember, Span: sp(4, 3), Type: intT, HasType: true,
+		Kind: ir.ExprMember, Span: sp(4, 3), HasType: true,
+		Type: ir.TypeRef{Class: ir.TypeGeneric, Payload: &ir.GenericPayload{Family: ir.FamilyEntity}},
 		Ref: sema.NewEnumValueRef(moodEnumID, "EmptyParentNode",
 			sema.GenericType(dialect.FamilyEntity, nil), dialect.StringLiteralOf("/204/c5Sl1Tlu")),
 		Payload: &ir.MemberPayload{
@@ -589,6 +594,7 @@ func TestEmitEntityAndFuncValues(t *testing.T) {
 	evReg.AttachAllocator(al)
 	depsEv := emit.Deps{Reg: evReg}
 	evE := identE("Pulse", -1, sema.NewEventValueRef(eventID), scalar(dialect.BuiltinEventID), sp(4, 3))
+	evE.EventID, evE.HasEventID = allocID, true
 	v, bag := emitFieldInit(t, evE, scalar(dialect.BuiltinEventID), depsEv)
 	if bag.HasErrors() {
 		t.Fatalf("event diags: %v", bag.Items())
@@ -609,6 +615,7 @@ func TestEmitEntityAndFuncValues(t *testing.T) {
 	}
 	depsEvEd := emit.Deps{Reg: withMirror(edReg, testMirror())}
 	evEd := identE("OnPlaySoundEffect", -1, sema.NewEventValueRef(evEnts[0].Symbol.ID), scalar(dialect.BuiltinEventID), sp(4, 3))
+	evEd.EventID, evEd.HasEventID = 424242, true
 	v, bag = emitFieldInit(t, evEd, scalar(dialect.BuiltinEventID), depsEvEd)
 	if bag.HasErrors() {
 		t.Fatalf("editor event diags: %v", bag.Items())
@@ -680,11 +687,13 @@ func TestEmitEntityCallerReturnType(t *testing.T) {
 	}
 }
 
-// TestEmitEntityCallerSynthesizedReturnType pins the
-// synthesized-receiver path (graphCallReceiver alias heads
-// build an unstamped entity expr): the return ID comes from
-// the Registry oracle (Phase 8 C3).
-func TestEmitEntityCallerSynthesizedReturnType(t *testing.T) {
+// TestEmitEntityCallerStampedReturnType pins the stamped
+// receiver path (D3): entityCaller reads the return ID lower
+// stamped on the expr Type; the pre-D3 synthesized-receiver
+// oracle fallback is deleted (alias-head receivers now carry
+// the member payload stamp, covered by the call/member-shape
+// tests above).
+func TestEmitEntityCallerStampedReturnType(t *testing.T) {
 	al := alloc.New(dialect.IDFloor, nil)
 	reg := sema.Build(nil, nil, nil, &toolchain.EditorSnapshot{})
 	reg.AttachAllocator(al)
@@ -693,13 +702,14 @@ func TestEmitEntityCallerSynthesizedReturnType(t *testing.T) {
 		t.Fatalf("receiver ID unavailable: %d,%v", want, ok)
 	}
 	deps := emit.Deps{Reg: reg}
-	e := &ir.Expr{Kind: ir.ExprEntityRef, Span: sp(4, 3), Ref: sema.NewEntityRef(true)}
+	e := &ir.Expr{Kind: ir.ExprEntityRef, Span: sp(4, 3), HasType: true, Ref: sema.NewEntityRef(true),
+		Type: ir.TypeRef{IDs: ir.TypeIDs{Return: want, HasReturn: true}}}
 	v, bag := emitFieldInit(t, e, intType(), deps)
 	if bag.HasErrors() {
 		t.Fatalf("synthesized globalEntity diags: %v", bag.Items())
 	}
 	if rt, ok := callerOf(t, v).GetVar(wire.FuncCaller_ReturnType); !ok || rt != want.Uint64() {
-		t.Errorf("synthesized ReturnType = %d,%v want %d,true", rt, ok, want.Uint64())
+		t.Errorf("stamped ReturnType = %d,%v want %d,true", rt, ok, want.Uint64())
 	}
 }
 

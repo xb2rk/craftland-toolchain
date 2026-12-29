@@ -59,7 +59,7 @@ func (b *builder) emitCall(fc *fnCtx, span contract.Span, e *ir.Expr, fromStmt b
 	isBuiltinOrIndirect := false
 	switch {
 	case hasCallRef && cp.HasTarget && cp.Target.Origin == sema.OriginBuiltin:
-		id, ok := b.apiID(cp.Target.Module, cp.Target.Name)
+		id, ok := p.APIID.Uint64(), p.HasAPIID
 		if !ok {
 			b.diag(RuleEmitMissingID, span, "builtin call %s API ID unresolved", name)
 			return nil
@@ -189,6 +189,15 @@ func (b *builder) graphCallReceiver(fc *fnCtx, callee *ir.Expr) *wire.Msg {
 		if mp.Object.Kind != ir.ExprIdent {
 			return b.emitValueExpr(fc, mp.Object)
 		}
+		if !mp.HasReceiverReturn {
+			b.diag(RuleEmitMissingID, calleeSpan(callee), "graph call receiver return ID unresolved")
+			return wire.NewMsg(wire.MsgVarValue)
+		}
+		return funcVal(b.entityCaller(&ir.Expr{
+			Kind: ir.ExprEntityRef, Span: calleeSpan(callee), HasType: true,
+			Type: ir.TypeRef{IDs: ir.TypeIDs{Return: mp.ReceiverReturnID, HasReturn: true}},
+			Ref:  sema.NewEntityRef(true),
+		}))
 	}
 	return funcVal(b.entityCaller(&ir.Expr{
 		Kind: ir.ExprEntityRef, Span: calleeSpan(callee),

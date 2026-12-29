@@ -3,7 +3,6 @@ package emit
 import (
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/ir"
-	"craftland/compiler/internal/sema"
 )
 
 // Erased collection type spellings in the mirror (V1
@@ -19,6 +18,17 @@ const (
 func scalarType(c dialect.BuiltinType) ir.TypeRef {
 	row, _ := dialect.CarrierOf(c)
 	return ir.TypeRef{Class: ir.TypeScalar, Carrier: c, Scalar: row.Scalar}
+}
+
+// scalarCarrierOf returns the resolved scalar carrier of a
+// type: the D3 stamp lower recorded from sema's ScalarCarrier
+// decision (named types included), falling back to the directly
+// recorded carrier for scalar refs.
+func scalarCarrierOf(t ir.TypeRef) dialect.BuiltinType {
+	if t.ScalarCarrier != dialect.BuiltinUnknown {
+		return t.ScalarCarrier
+	}
+	return carrierOf(t)
 }
 
 // carrierOf returns the builtin carrier handle for a type when
@@ -110,49 +120,10 @@ func (b *builder) apiID(module, name string) (uint64, bool) {
 	return id.Uint64(), ok
 }
 
-// eventIDByName resolves a stock event ID by bare name
-// through the Registry oracle (Inc9b).
-func (b *builder) eventIDByName(name string) (dialect.ID, bool) {
-	if b.deps.Reg == nil {
-		return 0, false
-	}
-	return b.deps.Reg.EventIDByName(name)
-}
-
-// propID resolves a component property ID through the single
-// Registry-owned member lookup (Phase 8R Inc2); the former
-// emit-local mirror scan duplicated assembly's propBinding.
-func (b *builder) propID(owner sema.SymbolID, member string) (uint64, bool) {
-	if b.deps.Reg == nil {
-		return 0, false
-	}
-	id, _, ok := b.deps.Reg.PropBinding(owner, member)
-	return id.Uint64(), ok
-}
-
-// eventIDForSymbol resolves an event value ID: allocated
-// space for project events, joined stock/editor wire ID
-// next (mirror/editor tables precomputed at Build), then the
-// bare-name mirror fallback for registries built without the
-// join.
-func (b *builder) eventIDForSymbol(target sema.SymbolID) (uint64, bool) {
-	if b.deps.Reg != nil {
-		if target.Kind == sema.KindEvent {
-			if space, ok := sema.SpaceForKind(target.Kind); ok {
-				if id, ok2 := b.deps.Reg.IDFor(space, target.String()); ok2 {
-					return id.Uint64(), true
-				}
-			}
-		}
-		if id, ok := b.deps.Reg.WireID(target); ok {
-			return id.Uint64(), true
-		}
-	}
-	if id, ok := b.eventIDByName(target.Name); ok {
-		return id.Uint64(), true
-	}
-	return 0, false
-}
+// Event and property IDs are stamped on IR by lower (D3);
+// emit never resolves them through the Registry. The remaining
+// oracle read in this file is apiID for emit-synthesized
+// intrinsic calls, replaced by a frozen table in D4.
 
 // typeLiteralID resolves a typeof/type-value position to its
 // wire ID (storage projection; V3 typeLiteralID shape).

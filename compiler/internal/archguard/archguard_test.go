@@ -334,17 +334,17 @@ var fieldRatchet = map[string]int{
 	// adds a payload entry here, not envelope fields. Expr: 5
 	// at landing, raised to 6 in Phase 3.1 (T5) when the sealed
 	// sema Ref slot landed — the only planned envelope growth.
-	"ir.TypeRef":                   6, // sealed Named payload replaces SymbolID/HasSymbol/Name envelope fields (8R Inc8)
+	"ir.TypeRef":                   7, // sealed Named payload replaces SymbolID/HasSymbol/Name envelope fields (8R Inc8); +ScalarCarrier D3 stamp
 	"ir.GenericPayload":            3,
 	"ir.FuncPayload":               1,
-	"ir.AliasPayload":              2,
+	"ir.AliasPayload":              4, // +ChildID/HasChildID D3 stamp
 	"ir.FuncSig":                   2,
 	"ir.FuncTypeRef":               2,
-	"ir.Expr":                      6,
+	"ir.Expr":                      8, // +EventID/HasEventID D3 stamp
 	"ir.LiteralPayload":            2, // Text + typed Value (8R Inc4; kind+neg folded into Value)
 	"ir.IdentPayload":              2,
-	"ir.MemberPayload":             4,
-	"ir.CallPayload":               2,
+	"ir.MemberPayload":             10, // +D3 stamps: PropID/ReceiverReturn/EditorGraphField IDs + presence bits
+	"ir.CallPayload":               4,  // +APIID/HasAPIID D3 stamp
 	"ir.UnaryPayload":              2,
 	"ir.BinaryPayload":             4,
 	"ir.CastPayload":               4, // +LitAction/HasLitAction sema stamp (8R Inc9b)
@@ -380,13 +380,13 @@ var fieldRatchet = map[string]int{
 	"ir.SwitchPayload":             2,
 	"ir.Param":                     7,
 	"ir.Func":                      7,
-	"ir.Field":                     6, // +ReadOnly (Phase 4 assembly attrs)
+	"ir.Field":                     8, // +ReadOnly (Phase 4 assembly attrs); +PropID/HasPropID D3 stamp
 	"ir.EventListener":             8,
 	"ir.Graph":                     10,
 	"ir.HeaderDecl":                9, // +Symbol sema identity stamped by lower, kills emit reverse-map (8R Inc8)
 	"ir.TupleHeaderPayload":        1,
 	"ir.ComponentHeaderPayload":    3, // +Bases (Phase 4 [combine] bases)
-	"ir.EnumHeaderPayload":         1,
+	"ir.EnumHeaderPayload":         2, // +ElemCarrier D3 stamp
 	"ir.EnumMemberIR":              3,
 	"ir.DefineHeaderPayload":       1,
 	"ir.FuncPointHeaderPayload":    1,

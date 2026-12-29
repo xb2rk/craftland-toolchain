@@ -1,6 +1,8 @@
 package lower
 
 import (
+	"strconv"
+
 	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/frontend/ast"
@@ -70,15 +72,17 @@ func (l *lowerer) convertType(h sema.TypeHandle, span contract.Span) ir.TypeRef 
 	case *sema.ScalarTypePayload:
 		row, _ := dialect.CarrierOf(p.Carrier)
 		out := ir.TypeRef{
-			Class:        ir.TypeScalar,
-			Carrier:      p.Carrier,
-			Scalar:       row.Scalar,
-			ColorCarrier: p.Carrier == dialect.BuiltinColor,
+			Class:         ir.TypeScalar,
+			Carrier:       p.Carrier,
+			Scalar:        row.Scalar,
+			ColorCarrier:  p.Carrier == dialect.BuiltinColor,
+			ScalarCarrier: p.Carrier,
 		}
 		return l.stampIDs(out, h)
 	case *sema.NamedTypePayload:
 		out := ir.TypeRef{Class: ir.TypeNamed, Payload: &ir.NamedTypePayload{Symbol: p.Target, Name: p.Target.Name}}
 		if car, ok := l.reg.ScalarCarrier(h); ok {
+			out.ScalarCarrier = car
 			if row, ok2 := dialect.CarrierOf(car); ok2 {
 				out.Scalar = row.Scalar
 				out.ColorCarrier = car == dialect.BuiltinColor
@@ -155,16 +159,28 @@ func (l *lowerer) numericID(h sema.TypeHandle, target sema.SymbolID) (dialect.ID
 // convertAlias renders an alias declaration's type expression
 // verbatim: leaves come from TypesBySpan, operator nodes keep
 // their tree shape (lower does not pick alternatives).
-func (l *lowerer) convertAlias(e ast.AliasExpr) ir.TypeRef {
+func (l *lowerer) convertAlias(e ast.AliasExpr, site string) ir.TypeRef {
 	switch a := e.(type) {
 	case *ast.AliasTypeExpr:
 		return l.convertBySpan(a.Type)
 	case *ast.AliasParenExpr:
-		return l.convertAlias(a.Inner)
+		return l.convertAlias(a.Inner, site)
 	case *ast.AliasBinaryExpr:
 		op := ir.AliasOr
 		if a.Op == ast.AliasAnd {
 			op = ir.AliasAnd
+		}
+		alts := make([]ir.TypeRef, 2)
+		for i, sub := range []ast.AliasExpr{a.Left, a.Right} {
+			cs := site + "/" + strconv.Itoa(i)
+			ct := l.convertAlias(sub, cs)
+			if ct.Class == ir.TypeAlias {
+				if ap, ok := ct.Payload.(*ir.AliasPayload); ok {
+					ap.ChildID = l.reg.AliasChildID(cs)
+					ap.HasChildID = ap.ChildID != 0
+				}
+			}
+			alts[i] = ct
 		}
 		return ir.TypeRef{
 			Class: ir.TypeAlias,
@@ -177,7 +193,7 @@ func (l *lowerer) convertAlias(e ast.AliasExpr) ir.TypeRef {
 			},
 			Payload: &ir.AliasPayload{
 				Op:           op,
-				Alternatives: []ir.TypeRef{l.convertAlias(a.Left), l.convertAlias(a.Right)},
+				Alternatives: alts,
 			},
 		}
 	default:

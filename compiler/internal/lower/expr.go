@@ -59,10 +59,12 @@ func (l *lowerer) expr(e ast.Expr) *ir.Expr {
 		out.Kind = ir.ExprEntityRef
 	case *ast.MemberExpr:
 		out.Kind = ir.ExprMember
-		out.Payload = &ir.MemberPayload{
+		mp := &ir.MemberPayload{
 			Object: l.expr(v.Object), Name: v.Name,
 			NameSpan: v.NameSpan, DotSpan: v.DotSpan,
 		}
+		l.stampMember(mp, rv)
+		out.Payload = mp
 	case *ast.CallExpr:
 		return l.callExpr(e, v.Callee, v.Args)
 	case *ast.OutVarArgExpr:
@@ -161,11 +163,58 @@ func (l *lowerer) expr(e ast.Expr) *ir.Expr {
 	return out
 }
 
+// stampMember fills the D3 identity stamps of a lowered member
+// from its checker verdict: bound property ID, editor graph
+// registration IDs, and the global-entity receiver return ID
+// for alias-head graph fields (the exact shape emit's
+// graphFieldReceiver synthesizes a receiver for).
+func (l *lowerer) stampMember(mp *ir.MemberPayload, rv sema.Resolved) {
+	if !rv.HasRef {
+		return
+	}
+	switch pl := rv.Ref.Payload.(type) {
+	case *sema.PropertyRefPayload:
+		if pid, _, ok := l.reg.PropBinding(pl.Owner, pl.Member); ok {
+			mp.PropID, mp.HasPropID = pid, true
+		}
+	case *sema.GraphFieldRefPayload:
+		if pl.Editor {
+			if ef, _, ok := l.reg.EditorGraphFieldByTarget(pl.Target, pl.Field); ok {
+				mp.EditorGraphID, mp.EditorFieldID = ef.GraphID, ef.FieldID
+			}
+		}
+	}
+	// Alias-head receivers: emit synthesizes a global-entity
+	// receiver for every ident-headed member in graph
+	// field/call position, whatever the ref payload kind
+	// (callee members carry FuncValueRef, not GraphFieldRef),
+	// so the stamp follows the same shape condition.
+	if mp.Object != nil && mp.Object.Kind == ir.ExprIdent {
+		if id, ok := l.reg.ReceiverReturnID(true); ok {
+			mp.ReceiverReturnID, mp.HasReceiverReturn = id, true
+		}
+	}
+}
+
 // finishExpr applies the fail-closed verdict rules shared by
 // every non-call expression: required kinds must carry a valid
 // Ref, structural kinds must not, and types must be present
 // (nil literal and void calls excepted).
 func (l *lowerer) finishExpr(out *ir.Expr, e ast.Expr, rv sema.Resolved, hasEntry bool) {
+	// D3 stamp: event-value identity (allocated, joined wire,
+	// bare-name mirror fallback — the order emit's old
+	// eventIDForSymbol used), so emit never re-resolves events.
+	if rv.HasRef && rv.Ref.Kind == sema.RefEventValue {
+		if pl, ok := rv.Ref.Payload.(*sema.EventValueRefPayload); ok {
+			if v, ok2 := l.numericFor(pl.Target); ok2 {
+				out.EventID, out.HasEventID = v, true
+			} else if v, ok2 := l.reg.WireID(pl.Target); ok2 {
+				out.EventID, out.HasEventID = v, true
+			} else if v, ok2 := l.reg.EventIDByName(pl.Target.Name); ok2 {
+				out.EventID, out.HasEventID = v, true
+			}
+		}
+	}
 	if hasEntry {
 		// Head identifiers (enum/type heads of a member, and
 		// module-alias heads of qualified calls like
@@ -265,6 +314,13 @@ func (l *lowerer) callExpr(node ast.Node, callee ast.Expr, args []ast.Expr) *ir.
 	// (recordUnwalkedSignatures); lower only copies them.
 	if rv.HasRef && rv.Ref.Kind == sema.RefCall {
 		if cp, ok := rv.Ref.Payload.(*sema.CallRefPayload); ok && cp.HasTarget {
+			// D3 stamp: builtin call targets carry their joined
+			// stock API ID on the payload; emit never re-resolves.
+			if cp.Target.Origin == sema.OriginBuiltin {
+				if id, ok3 := l.reg.APIID(cp.Target.Module, cp.Target.Name); ok3 {
+					p.APIID, p.HasAPIID = id, true
+				}
+			}
 			if sig, ok2 := l.declSignature(cp.Target); ok2 {
 				for len(p.Args) < len(sig.Params) {
 					prm := sig.Params[len(p.Args)]

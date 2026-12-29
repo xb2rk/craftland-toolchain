@@ -49,6 +49,11 @@ type Field struct {
 	Init     *Expr
 	ReadOnly bool
 	Span     contract.Span
+	// PropID is the bound property ID for header fields (D3
+	// stamp, lower); HasPropID false when unbound or unstamped
+	// (hand-built IR).
+	PropID    dialect.ID
+	HasPropID bool
 }
 
 // EventListener is a graph event rule body in IR form. Segments
@@ -148,8 +153,13 @@ type ComponentHeaderPayload struct {
 
 func (*ComponentHeaderPayload) isHeaderPayload() {}
 
-// EnumHeaderPayload is an enum declaration.
-type EnumHeaderPayload struct{ Members []EnumMemberIR }
+// EnumHeaderPayload is an enum declaration. ElemCarrier is
+// the resolved element carrier (D3 stamp, lower) driving the
+// assembly item-type pin; BuiltinUnknown when unresolved.
+type EnumHeaderPayload struct {
+	Members     []EnumMemberIR
+	ElemCarrier dialect.BuiltinType
+}
 
 func (*EnumHeaderPayload) isHeaderPayload() {}
 
