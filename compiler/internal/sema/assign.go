@@ -242,6 +242,14 @@ func (r *Registry) assignable(want, actual TypeHandle, inContainer, noStringRule
 	if r.entityViewAssignable(want, actual) {
 		return true
 	}
+	// string accepts any valid actual (V1
+	// assignmentCompatibleAtMode checks typ=="string" before
+	// alias expansion on either side: a binary-alias actual
+	// such as StringOrLocString flows to string). Suppressed
+	// for alias leaves (noStringRule, see below).
+	if wp, ok := want.Payload.(*ScalarTypePayload); ok && !noStringRule && wp.Carrier == dialect.BuiltinString && want.Class == TypeScalar {
+		return true
+	}
 	// Alias on the want side: evaluate the alias expression
 	// against the actual type (V1 aliasAccepts).
 	if p, ok := want.Payload.(*NamedTypePayload); ok && p.Target.Kind == KindAlias {
@@ -277,11 +285,6 @@ func (r *Registry) assignable(want, actual TypeHandle, inContainer, noStringRule
 	if wf, wok := r.funcSignatureOf(want); wok || isFuncish(actual) {
 		af, aok := r.funcSignatureOf(actual)
 		return wok && aok && sameFuncSignature(wf, af)
-	}
-	// string accepts any valid actual (V1 operand branch;
-	// suppressed for alias leaves, see noStringRule).
-	if wp, ok := want.Payload.(*ScalarTypePayload); ok && !noStringRule && wp.Carrier == dialect.BuiltinString && want.Class == TypeScalar {
-		return true
 	}
 	// Enum value flows to its storage carrier (V1 enumScalar
 	// branch); nominal chains reach the same rule through

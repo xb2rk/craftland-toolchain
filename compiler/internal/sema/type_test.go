@@ -325,6 +325,7 @@ func TestMapEntityAndAliasIntersection(t *testing.T) {
 		{Path: "project/Main.fcc", HeaderDecls: []ast.Decl{
 			alias("BothInt", ast.AliasAnd, "int", "int"),
 			alias("Mixed", ast.AliasAnd, "int", "string"),
+			alias("StrOrInt", ast.AliasOr, "string", "int"),
 		}},
 	}, nil, []*ast.File{editor}, nil)
 	from2 := reg2.SourceModule("project/Main.fcc")
@@ -334,6 +335,14 @@ func TestMapEntityAndAliasIntersection(t *testing.T) {
 	}
 	if fitsType(reg2, resolveOK(t, reg2, from2, namedType("Mixed")), intH, false) {
 		t.Errorf("int & string alias must reject int")
+	}
+	// V1 assignmentCompatibleAtMode checks typ=="string" before
+	// alias-on-actual expansion: a binary-alias actual flows to
+	// string (stock shapes: StringOrLocString -> Content string).
+	strH := resolveOK(t, reg2, from2, namedType("string"))
+	aliasH := resolveOK(t, reg2, from2, namedType("StrOrInt"))
+	if !fitsType(reg2, strH, aliasH, false) {
+		t.Errorf("string must accept string|int alias actual (V1 string rule before alias expansion)")
 	}
 	ed := resolveOK(t, reg2, from2, namedType("EdEnum"))
 	if p := ed.Payload.(*sema.NamedTypePayload); p.Target.Origin != sema.OriginEditor {

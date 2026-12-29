@@ -21,6 +21,7 @@ CRAFTLAND_DIAG_DETAIL=1 go test ./compiler/internal/session/ -run 'TestRealProje
 Sau fix enum bare-member (xem dưới): PVZ **182**, fish-it **164**.
 Sau Pattern F hoàn thiện + ma trận nil stock-probe: PVZ **173**, fish-it **160**.
 Sau out-var bindAfter commit (V1 bindOperator): PVZ **35**, fish-it **160**.
+Sau string-rule trước alias expansion: PVZ **21**, fish-it **33**.
 
 ## Cluster (theo message, PVZ+fish-it, trạng thái sau fix enum)
 
