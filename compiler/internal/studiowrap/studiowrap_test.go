@@ -311,6 +311,10 @@ func TestDangerousPublishDoubleSwitch(t *testing.T) {
 
 func TestMalformedConfigForcesOff(t *testing.T) {
 	e := newTestEnv(t, `{"mode":`, nil)
+	// Malformed config yields no stockExe; point discovery at
+	// the fake exe explicitly so the test does not depend on a
+	// stock install existing on the host (CI has none).
+	t.Setenv("FC_WRAP_STOCK_EXE", e.stockExe)
 	stock := &fakeStock{code: 3}
 	code, _ := runWrap(e, stock, e.stockArgs())
 	if code != 3 || stock.calls != 1 {

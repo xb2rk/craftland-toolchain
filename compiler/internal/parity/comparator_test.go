@@ -480,8 +480,16 @@ func TestStockOracleSchemaCoverage(t *testing.T) {
 		outDir := filepath.Join(root, "expected", s.Case, "out")
 		entries, err := os.ReadDir(outDir)
 		if err != nil {
-			t.Errorf("seed %s: expected output missing at %s (regenerate with lab/stock-oracle/run.sh)", s.Case, outDir)
-			continue
+			// Empty out dirs are not tracked by git (stock
+			// reject cases with fileCount 0), so a fresh CI
+			// checkout has no directory at all: missing is
+			// legal exactly when the matrix says 0 files.
+			if count, ok := fileCounts[s.Case]; ok && count == 0 && os.IsNotExist(err) {
+				entries = nil
+			} else {
+				t.Errorf("seed %s: expected output missing at %s (regenerate with lab/stock-oracle/run.sh)", s.Case, outDir)
+				continue
+			}
 		}
 		files := map[string][]byte{}
 		for _, e := range entries {
