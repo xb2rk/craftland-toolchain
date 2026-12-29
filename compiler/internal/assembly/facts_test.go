@@ -307,3 +307,32 @@ func TestDeriveFactsLeafPayloadsQuiet(t *testing.T) {
 		}
 	}
 }
+
+// TestSymbolNumbersWireJoin pins the stock wire-ID join at the
+// assembly boundary: builtin component symbols (mirror ID 10
+// for Entity) and their property members resolve through
+// Registry.WireID when the allocator never issued them, so
+// BindingNames/generics and facts see stock parts.
+func TestSymbolNumbersWireJoin(t *testing.T) {
+	builtin := &ast.File{Path: "Lib.fcc", HeaderDecls: []ast.Decl{
+		&ast.ComponentDecl{
+			Name:   ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeNamed, Name: "Entity"}},
+			Fields: []ast.FieldDecl{{Name: "Title", Type: &ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeNamed, Name: "string"}}}},
+		},
+	}}
+	reg := sema.Build(nil, []*ast.File{builtin}, nil, nil)
+	reg.AttachMirror(&toolchain.Mirror{
+		ComponentsByFile: map[string]map[string]toolchain.MirrorComponent{
+			"Lib.fcc": {"Entity": {Name: "Entity", ID: 10, Props: []toolchain.MirrorProp{{Name: "Title", ID: 5555}}}},
+		},
+	})
+	nums := assembly.SymbolNumbers(reg, alloc.New(uint64(dialect.IDFloor), nil))
+	compID := sema.SymbolID{Origin: sema.OriginBuiltin, Module: "Lib.fcc", Kind: sema.KindComponent, Name: "Entity"}
+	if got, ok := nums[10]; !ok || got != compID {
+		t.Errorf("SymbolNumbers[10] = %+v/%v, want Entity component", got, ok)
+	}
+	propID := sema.SymbolID{Origin: sema.OriginBuiltin, Module: "Lib.fcc", Kind: sema.KindField, Owner: "Entity", Name: "Title"}
+	if got, ok := nums[5555]; !ok || got != propID {
+		t.Errorf("SymbolNumbers[5555] = %+v/%v, want Entity.Title prop", got, ok)
+	}
+}

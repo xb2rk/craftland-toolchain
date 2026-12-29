@@ -98,7 +98,7 @@ type Index struct {
 // not rebuild it by hand.
 func SymbolNumbers(reg *sema.Registry, al *alloc.Allocator) map[uint64]sema.SymbolID {
 	out := map[uint64]sema.SymbolID{}
-	if reg == nil || al == nil {
+	if reg == nil {
 		return out
 	}
 	for _, sym := range reg.Symbols() {
@@ -109,7 +109,14 @@ func SymbolNumbers(reg *sema.Registry, al *alloc.Allocator) map[uint64]sema.Symb
 			}
 			space = alloc.SpaceProp
 		}
-		if id, ok2 := al.IDFor(space, sym.ID.String()); ok2 {
+		if al != nil {
+			if id, ok2 := al.IDFor(space, sym.ID.String()); ok2 {
+				out[id] = sym.ID
+				continue
+			}
+		}
+		// Stock parts carry joined wire IDs, never allocations.
+		if id, ok2 := reg.WireID(sym.ID); ok2 {
 			out[id] = sym.ID
 		}
 	}
@@ -161,6 +168,39 @@ func BuildIndex(asms []emit.EmittedAssembly, ed *toolchain.EditorSnapshot, reg *
 	for id, sym := range numToSym {
 		if sym.Kind == sema.KindField {
 			d.propertyNames[id] = sym.String()
+		}
+	}
+	// Native mirror properties (signed wire identities) are
+	// seeded with their declaring component's joined ID:
+	// no assembly claims them (builtin assemblies come from
+	// the mirror), but facts and wire operands reference
+	// them by (owner, signed ID) and must bind.
+	if reg != nil {
+		for id, sym := range numToSym {
+			if sym.Kind != sema.KindField || int64(id) >= 0 {
+				continue
+			}
+			// The declaring part may be a split continuation:
+			// the canonical component symbol (first part in the
+			// origin) carries the joined ID, not the member's
+			// own module.
+			var ownerSym sema.SymbolID
+			for _, e := range reg.Entries(sema.KindComponent, sym.Owner) {
+				if e.Module.Origin == sym.Origin {
+					ownerSym = e.Symbol.ID
+					break
+				}
+			}
+			ownerID, ok := reg.WireID(ownerSym)
+			if !ok && ownerSym != (sema.SymbolID{}) {
+				if space, okSpace := sema.SpaceForKind(sema.KindComponent); okSpace && al != nil {
+					ownerID, ok = al.IDFor(space, ownerSym.String())
+				}
+			}
+			if !ok {
+				continue
+			}
+			d.props[id] = propertyEdge{owner: ownerID, name: sym.Name, ownerName: sym.Owner}
 		}
 	}
 	if ed != nil {

@@ -4,6 +4,7 @@ import (
 	"strconv"
 	"strings"
 
+	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/frontend/ast"
 	"craftland/compiler/internal/toolchain"
 )
@@ -41,7 +42,7 @@ type joinedEditorEnumItem struct {
 // behaved). Field/element types resolve through the registry
 // now that imports are indexed.
 func (r *Registry) joinEditorTables(ed *toolchain.EditorSnapshot) {
-	r.editorGraphs = map[string]joinedEditorGraph{}
+	r.editorGraphs = map[SymbolID]joinedEditorGraph{}
 	r.editorEnums = map[SymbolID]map[string]joinedEditorEnumItem{}
 	r.joinEditorWireIDs(ed)
 	if ed == nil {
@@ -53,15 +54,30 @@ func (r *Registry) joinEditorTables(ed *toolchain.EditorSnapshot) {
 		}
 		libPath, graphName, _ := strings.Cut(site, "\x00")
 		mod := Module{Origin: OriginEditor, Path: libPath}
+		// Key by the declare-graph symbol identity: checker and
+		// emit both arrive with that identity (member refs carry
+		// the target), never with an alias spelling to re-derive.
+		var target SymbolID
+		found := false
+		for _, idx := range r.entries[declKey{KindGraph, graphName}] {
+			if moduleOf(r.symbols[idx].ID) == mod {
+				target = r.symbols[idx].ID
+				found = true
+				break
+			}
+		}
+		if !found {
+			continue
+		}
 		joined := joinedEditorGraph{
 			id: g.ID, library: g.Library, graph: graphName,
 			fields: make(map[string]joinedEditorField, len(g.FieldIDs)),
 		}
 		for fieldName, fid := range g.FieldIDs {
-			t, tok := r.editorDeclareGraphFieldType(mod, graphName, fieldName)
+			t, tok := r.GraphFieldType(GraphTarget{Module: mod, Graph: target}, fieldName)
 			joined.fields[fieldName] = joinedEditorField{id: fid, typ: t, hasType: tok}
 		}
-		r.editorGraphs[site] = joined
+		r.editorGraphs[target] = joined
 	}
 	for site, members := range ed.Enums {
 		libPath, enumName, _ := strings.Cut(site, "\x00")
@@ -82,7 +98,7 @@ func (r *Registry) joinEditorTables(ed *toolchain.EditorSnapshot) {
 		if !ok {
 			continue
 		}
-		base, ok := r.enumBaseHandle(d, moduleOf(id))
+		base, ok := r.editorEnumJoinBase(d, moduleOf(id), members)
 		if !ok {
 			continue
 		}
@@ -96,6 +112,41 @@ func (r *Registry) joinEditorTables(ed *toolchain.EditorSnapshot) {
 		}
 		r.editorEnums[id] = joined
 	}
+}
+
+// editorEnumJoinBase picks the storage base for a snapshot-
+// joined editor enum: the declaration's [element T] when
+// present; else the carrier voted by literal members in the
+// declaration; else (bare editor members carry no literals)
+// the carrier voted by the snapshot values themselves —
+// string-valued editor enums (e.g. scene-node keys holding
+// "/204/..." IDs) stay string-backed instead of defaulting
+// to int against their own quoted text.
+func (r *Registry) editorEnumJoinBase(d *ast.EnumDecl, from Module, members map[string]toolchain.EditorEnumValue) (TypeHandle, bool) {
+	if enumElementDecorator(d) != nil {
+		return r.enumBaseHandle(d, from)
+	}
+	for _, m := range d.Members {
+		if m.Value != nil {
+			return r.enumBaseHandle(d, from)
+		}
+	}
+	var carrier dialect.BuiltinType
+	for _, v := range members {
+		c := dialect.BuiltinInt
+		if v.IsString {
+			c = dialect.BuiltinString
+		}
+		if carrier == 0 {
+			carrier = c
+		} else if carrier != c {
+			return TypeHandle{}, false
+		}
+	}
+	if carrier == 0 {
+		carrier = dialect.BuiltinInt
+	}
+	return ScalarType(carrier), true
 }
 
 // ResolveEditorEnumItem resolves an editor enum member from

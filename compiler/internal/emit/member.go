@@ -136,19 +136,14 @@ func (b *builder) emitGraphFieldRead(fc *fnCtx, e *ir.Expr, p *ir.MemberPayload,
 	return funcVal(m)
 }
 
-// editorGraphFieldIDs re-derives the stock registration IDs
-// for an editor graph field (checker recorded resolution, not
-// the strings — see GraphFieldRefPayload doc).
+// editorGraphFieldIDs looks up the stock registration IDs
+// for an editor graph field by the ref's target identity
+// (checker recorded resolution; no alias re-derivation).
 func (b *builder) editorGraphFieldIDs(fc *fnCtx, p *ir.MemberPayload, pl *sema.GraphFieldRefPayload) (string, string) {
 	if b.deps.Reg == nil {
 		return "", ""
 	}
-	local := ""
-	if id, ok := p.Object.Payload.(*ir.IdentPayload); ok {
-		local = id.Name
-	}
-	from := b.deps.Reg.SourceModule(fc.module)
-	if ef, _, ok := b.deps.Reg.ResolveEditorGraphField(from, local, pl.Field); ok {
+	if ef, _, ok := b.deps.Reg.EditorGraphFieldByTarget(pl.Target, pl.Field); ok {
 		return ef.GraphID, ef.FieldID
 	}
 	return "", ""

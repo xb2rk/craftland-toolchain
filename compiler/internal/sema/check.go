@@ -461,6 +461,13 @@ func (c *checker) checkEventListener(ev *ast.EventListenerDecl) {
 	}
 	if hdr, ok := c.findEventHeader(ev); ok {
 		platform = hdr.platform
+		if hdr.hasTarget {
+			// Listener→header binding verdict for lower
+			// (V1 listenerID): lower copies the target and
+			// joins its allocated/mirror ID, never resolving
+			// the header itself.
+			c.record(ev, Resolved{Ref: NewEventValueRef(hdr.target), HasRef: true})
+		}
 	}
 	listenerName := ""
 	if len(ev.Segments) > 0 {
@@ -490,8 +497,10 @@ func (c *checker) checkEventListener(ev *ast.EventListenerDecl) {
 }
 
 type eventHeaderInfo struct {
-	platform Platform
-	params   []ast.Param
+	platform  Platform
+	params    []ast.Param
+	target    SymbolID
+	hasTarget bool
 }
 
 // findEventHeader looks up the header declaring this listener's
@@ -515,9 +524,12 @@ func (c *checker) findEventHeader(ev *ast.EventListenerDecl) (eventHeaderInfo, b
 			continue
 		}
 		if hd, ok := res.Symbol.Decl.(*ast.EventHeaderDecl); ok {
-			return eventHeaderInfo{platform: PlatformFromDecorators(hd.Decorators), params: hd.Params}, true
+			return eventHeaderInfo{
+				platform: PlatformFromDecorators(hd.Decorators), params: hd.Params,
+				target: res.Symbol.ID, hasTarget: true,
+			}, true
 		}
-		return eventHeaderInfo{}, true
+		return eventHeaderInfo{target: res.Symbol.ID, hasTarget: true}, true
 	}
 	return eventHeaderInfo{}, false
 }

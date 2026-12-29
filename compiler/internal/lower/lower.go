@@ -281,9 +281,17 @@ func (l *lowerer) eventListener(ev *ast.EventListenerDecl) ir.EventListener {
 	if len(ev.Segments) > 0 {
 		out.Name = ev.Segments[len(ev.Segments)-1]
 	}
-	if id, ok := l.findEventSymbol(out.Name); ok {
-		if v, ok2 := l.numericFor(id); ok2 {
-			out.EventID, out.HasEventID = v, true
+	// Listener→header binding is a checker verdict on the
+	// listener node (V1 listenerID order); lower only joins
+	// the target's allocated/stock wire ID. No verdict means
+	// no visible header: emit falls back to the mirror table.
+	if rv, ok := l.res.ByNode[ev]; ok && rv.HasRef && rv.Ref.Kind == sema.RefEventValue {
+		if p, ok2 := rv.Ref.Payload.(*sema.EventValueRefPayload); ok2 {
+			if v, ok3 := l.numericFor(p.Target); ok3 {
+				out.EventID, out.HasEventID = v, true
+			} else if v, ok3 := l.reg.WireID(p.Target); ok3 {
+				out.EventID, out.HasEventID = v, true
+			}
 		}
 	}
 	saved := l.frame
@@ -300,21 +308,6 @@ func (l *lowerer) eventListener(ev *ast.EventListenerDecl) ir.EventListener {
 	}
 	l.frame = saved
 	return out
-}
-
-// findEventSymbol locates the event header identity for a
-// listener name: same module first, then any origin (builtin
-// listener signatures live in mirror modules).
-func (l *lowerer) findEventSymbol(name string) (sema.SymbolID, bool) {
-	if id, ok := l.findSymbol(sema.KindEvent, "", name); ok {
-		return id, true
-	}
-	for _, sym := range l.reg.Symbols() {
-		if sym.ID.Kind == sema.KindEvent && sym.ID.Name == name {
-			return sym.ID, true
-		}
-	}
-	return sema.SymbolID{}, false
 }
 
 func (l *lowerer) header(d ast.Decl) (ir.HeaderDecl, bool) {

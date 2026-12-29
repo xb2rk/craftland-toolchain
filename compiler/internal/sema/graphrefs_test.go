@@ -42,7 +42,11 @@ func graphRefsRegistry(t *testing.T, ed *toolchain.EditorSnapshot) (*sema.Regist
 		&ast.FuncDecl{Name: "Touch"},
 	)
 	helper := graphFile("project/Helper.fcg", "HelperG", true)
-	editor := &ast.File{Path: "EditorLib.fcc"}
+	editor := &ast.File{Path: "EditorLib.fcc", HeaderDecls: []ast.Decl{
+		&ast.DeclareGraphDecl{Name: "RuntimeGraph", Body: []ast.DeclareMember{
+			&ast.DeclarePropDecl{Name: "Speed", Type: ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeNamed, Name: "int"}}},
+		}},
+	}}
 	reg := sema.Build([]*ast.File{main, libStatic, libInst, helper}, nil, []*ast.File{editor}, ed)
 	return reg, reg.SourceModule("project/Main.fcg")
 }
@@ -147,43 +151,29 @@ func TestGraphFieldTypeAndProjectCandidates(t *testing.T) {
 	}
 }
 
-func TestEditorGraphField(t *testing.T) {
+func TestEditorGraphFieldByTarget(t *testing.T) {
 	ed := &toolchain.EditorSnapshot{Graphs: map[string]toolchain.EditorGraph{
 		"EditorLib.fcc\x00RuntimeGraph": {ID: "g-rt", FieldIDs: map[string]string{"Speed": "f-speed"}},
 	}}
-	reg, from := graphRefsRegistry(t, ed)
-	got, _, ok := reg.ResolveEditorGraphField(from, "RuntimeGraph", "Speed")
+	reg, _ := graphRefsRegistry(t, ed)
+	ents := reg.Entries(sema.KindGraph, "RuntimeGraph")
+	if len(ents) != 1 {
+		t.Fatalf("RuntimeGraph entries = %d, want 1", len(ents))
+	}
+	target := ents[0].Symbol.ID
+	got, typ, ok := reg.EditorGraphFieldByTarget(target, "Speed")
 	if !ok || got.FieldID != "f-speed" || got.GraphID != "g-rt" {
 		t.Fatalf("editor field = %+v/%v", got, ok)
 	}
-	if _, _, ok := reg.ResolveEditorGraphField(from, "RuntimeGraph", "Nope"); ok {
+	if !typ.Valid() || !sema.SameType(typ, sc(dialect.BuiltinInt)) {
+		t.Fatalf("editor field joined type = %+v, want int", typ)
+	}
+	if _, _, ok := reg.EditorGraphFieldByTarget(target, "Nope"); ok {
 		t.Errorf("unknown editor field must reject")
 	}
-	if _, _, ok := reg.ResolveEditorGraphField(from, "LibStatic", "Speed"); ok {
-		t.Errorf("non-editor part import must reject")
-	}
-	regNil, fromNil := graphRefsRegistry(t, nil)
-	if _, _, ok := regNil.ResolveEditorGraphField(fromNil, "RuntimeGraph", "Speed"); ok {
+	regNil, _ := graphRefsRegistry(t, nil)
+	if _, _, ok := regNil.EditorGraphFieldByTarget(target, "Speed"); ok {
 		t.Errorf("registry built without snapshot must reject")
-	}
-}
-
-func TestEditorGraphFieldJoinType(t *testing.T) {
-	main := graphFile("project/Main.fcg", "Main", true)
-	main.Imports = []*ast.ImportDecl{{Lib: false, Name: "RuntimeGraph", Path: `"EditorLib.fcc"`}}
-	editor := &ast.File{Path: "EditorLib.fcc", HeaderDecls: []ast.Decl{
-		&ast.DeclareGraphDecl{Name: "RuntimeGraph", Body: []ast.DeclareMember{
-			&ast.DeclarePropDecl{Name: "Speed", Type: ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeNamed, Name: "int"}}},
-		}},
-	}}
-	ed := &toolchain.EditorSnapshot{Graphs: map[string]toolchain.EditorGraph{
-		"EditorLib.fcc\x00RuntimeGraph": {ID: "g-rt", FieldIDs: map[string]string{"Speed": "f-speed"}},
-	}}
-	reg := sema.Build([]*ast.File{main}, nil, []*ast.File{editor}, ed)
-	from := reg.SourceModule("project/Main.fcg")
-	got, typ, ok := reg.ResolveEditorGraphField(from, "RuntimeGraph", "Speed")
-	if !ok || !typ.Valid() || !sema.SameType(typ, sc(dialect.BuiltinInt)) {
-		t.Fatalf("editor field join = %+v type=%+v/%v", got, typ, ok)
 	}
 }
 

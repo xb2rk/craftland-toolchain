@@ -408,6 +408,15 @@ func (b *builder) emitEnumRefValue(e *ir.Expr, pl *sema.EnumValueRefPayload) *wi
 		b.unsupported(e.Span, "enum item %s.%s has no recorded value", pl.Enum.Name, pl.Member)
 		return wire.NewMsg(wire.MsgVarValue)
 	}
+	// Entity-backed string enums (stock editor scene-node keys,
+	// [element entity]): the quoted snapshot ID is an entity
+	// reference operand, not a plain string (V1
+	// EnumWireValue isEntity arm).
+	if isEntityEnumBase(b, pl.Base) && strings.HasPrefix(text, "\"") {
+		m := wire.NewMsg(wire.MsgVarValue)
+		m.Set(wire.VarValue_EntityRefValue, wire.StringValue(unquoteString(text)))
+		return m
+	}
 	carrier := enumBaseCarrier(b, pl)
 	if carrier == dialect.BuiltinString {
 		return wire.VarValueString(unquoteString(text))
@@ -428,6 +437,24 @@ func (b *builder) emitEnumRefValue(e *ir.Expr, pl *sema.EnumValueRefPayload) *wi
 		return wire.VarValueInt64(uint64(n))
 	}
 	return wire.VarValueInt(n)
+}
+
+// isEntityEnumBase reports whether an enum storage base is
+// the entity carrier or an entity generic view (bare or
+// entity<Comp>), by payload shape only.
+func isEntityEnumBase(b *builder, base sema.TypeHandle) bool {
+	if !base.Valid() {
+		return false
+	}
+	if gp, ok := base.Payload.(*sema.GenericTypePayload); ok && base.Class == sema.TypeGeneric && gp.Family == "entity" {
+		return true
+	}
+	if b.deps.Reg != nil {
+		if car, ok := b.deps.Reg.ScalarCarrier(base); ok && car == dialect.BuiltinEntity {
+			return true
+		}
+	}
+	return false
 }
 
 func enumBaseCarrier(b *builder, pl *sema.EnumValueRefPayload) dialect.BuiltinType {

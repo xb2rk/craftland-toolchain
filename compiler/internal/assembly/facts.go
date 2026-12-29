@@ -65,28 +65,66 @@ func (d *factDeriver) diag(rule contract.RuleID, format string, args ...any) {
 // allocator ID. A miss is a derivation failure, never a guessed
 // 0 silently taken as a dependency.
 func (d *factDeriver) symbolNum(sym sema.SymbolID) (uint64, bool) {
-	space, ok := sema.SpaceForKind(sym.Kind)
-	if !ok || d.al == nil {
-		return 0, false
+	if d.al != nil {
+		if space, ok := sema.SpaceForKind(sym.Kind); ok {
+			if id, ok2 := d.al.IDFor(space, sym.String()); ok2 {
+				return id, true
+			}
+		}
 	}
-	return d.al.IDFor(space, sym.String())
+	// Stock parts resolve through the joined wire IDs.
+	if d.reg != nil {
+		return d.reg.WireID(sym)
+	}
+	return 0, false
 }
 
 // propNum resolves (owner, member) to its property ID through
 // the registry member table — the same lookup emit's propIDFor
 // uses, kept here because facts own the (owner, property) pair.
-func (d *factDeriver) propNum(owner sema.SymbolID, member string) (uint64, bool) {
+// propBinding resolves (property ID, declaring-owner ID) for
+// one property reference. Component identity is by name
+// across tiers (Pattern A): the declaring part may live in
+// another origin's split part, so search every part's members
+// and report that part as the binding owner — the index
+// claims components by their declaring part's ID.
+func (d *factDeriver) propBinding(owner sema.SymbolID, member string) (uint64, uint64, bool) {
 	if d.reg == nil {
-		return 0, false
+		return 0, 0, false
 	}
-	for _, m := range d.reg.MembersOf(owner) {
-		if m.ID.Kind == sema.KindField && m.ID.Name == member {
-			// Field members live in SpaceProp directly (namedSpace
-			// covers top-level kinds only, sema/symbol_phase.go).
-			return d.al.IDFor(alloc.SpaceProp, m.ID.String())
+	parts := []sema.SymbolID{owner}
+	if owner.Kind == sema.KindComponent {
+		parts = parts[:0]
+		for _, e := range d.reg.ComponentEntries(owner.Name) {
+			parts = append(parts, e.ID)
 		}
 	}
-	return 0, false
+	for _, part := range parts {
+		for _, m := range d.reg.MembersOf(part) {
+			if m.ID.Kind == sema.KindField && m.ID.Name == member {
+				// Field members live in SpaceProp directly (namedSpace
+				// covers top-level kinds only, sema/symbol_phase.go);
+				// stock props resolve through the joined wire IDs.
+				var id uint64
+				var ok bool
+				if d.al != nil {
+					id, ok = d.al.IDFor(alloc.SpaceProp, m.ID.String())
+				}
+				if !ok {
+					id, ok = d.reg.WireID(m.ID)
+				}
+				if !ok {
+					continue
+				}
+				ownerID, ok := d.symbolNum(part)
+				if !ok {
+					continue
+				}
+				return id, ownerID, true
+			}
+		}
+	}
+	return 0, 0, false
 }
 
 // DeriveFacts builds per-file GraphFacts from lowered IR:
@@ -344,9 +382,8 @@ func (d *factDeriver) recordTypeComponents(t ir.TypeRef) {
 func (d *factDeriver) recordRef(e *ir.Expr) {
 	switch p := e.Ref.Payload.(type) {
 	case *sema.PropertyRefPayload:
-		ownerNum, ok1 := d.symbolNum(p.Owner)
-		propNum, ok2 := d.propNum(p.Owner, p.Member)
-		if !ok1 || !ok2 {
+		propNum, ownerNum, ok := d.propBinding(p.Owner, p.Member)
+		if !ok {
 			d.diag(RuleAssemblyMissingID, "property %s.%s has no allocated ID", p.Owner.Name, p.Member)
 			return
 		}

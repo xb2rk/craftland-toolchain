@@ -333,13 +333,21 @@ func (b *builder) propID(owner sema.SymbolID, member string) (uint64, bool) {
 }
 
 // eventIDForSymbol resolves an event value ID: allocated
-// space for project events, mirror event tables otherwise.
+// space for project events, joined stock/editor wire ID
+// next (mirror/editor tables precomputed at Build), then the
+// bare-name mirror fallback for registries built without the
+// join.
 func (b *builder) eventIDForSymbol(target sema.SymbolID) (uint64, bool) {
 	if b.deps.Alloc != nil && target.Kind == sema.KindEvent {
 		if space, ok := sema.SpaceForKind(target.Kind); ok {
 			if id, ok2 := b.deps.Alloc.IDFor(space, target.String()); ok2 {
 				return id, true
 			}
+		}
+	}
+	if b.deps.Reg != nil {
+		if id, ok := b.deps.Reg.WireID(target); ok {
+			return id, true
 		}
 	}
 	return b.eventIDFor(target.Name)

@@ -227,9 +227,14 @@ func (*GraphFieldRefPayload) isRefPayload() {}
 
 var _ RefPayload = (*GraphFieldRefPayload)(nil)
 
-// NewGraphFieldRef binds a resolved graph field access.
+// NewGraphFieldRef binds a resolved graph field access. The
+// editor flag derives from the target's origin (single owner):
+// editor-tier declare graphs are the editor fields, whatever
+// the recording call site believed.
 func NewGraphFieldRef(target SymbolID, field string, editor bool) Ref {
-	return Ref{Kind: RefGraphField, Payload: &GraphFieldRefPayload{Target: target, Field: field, Editor: editor}}
+	return Ref{Kind: RefGraphField, Payload: &GraphFieldRefPayload{
+		Target: target, Field: field, Editor: editor || target.Origin == OriginEditor,
+	}}
 }
 
 // EntityRefPayload is a thisEntity/globalEntity reference.

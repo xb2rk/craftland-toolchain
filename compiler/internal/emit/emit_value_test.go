@@ -7,6 +7,7 @@ import (
 	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/emit"
+	"craftland/compiler/internal/frontend/ast"
 	"craftland/compiler/internal/ir"
 	"craftland/compiler/internal/sema"
 	"craftland/compiler/internal/toolchain"
@@ -341,6 +342,25 @@ func TestEmitMemberReads(t *testing.T) {
 	if iv, ok := v.GetVar(wire.VarValue_IntValue); !ok || iv != 3 {
 		t.Errorf("enum int = %d,%v want 3", iv, ok)
 	}
+	// Entity-backed string enum (stock editor scene-node keys):
+	// the quoted snapshot ID encodes as an entity reference,
+	// not a plain string or int (V1 EnumWireValue isEntity arm).
+	sceneNode := &ir.Expr{
+		Kind: ir.ExprMember, Span: sp(4, 3), Type: intT, HasType: true,
+		Ref: sema.NewEnumValueRef(moodEnumID, "EmptyParentNode",
+			sema.GenericType("entity", nil), `"/204/c5Sl1Tlu"`),
+		Payload: &ir.MemberPayload{
+			Object: identE("EResSceneMainScene", -1, sema.Ref{}, intT, sp(4, 3)),
+			Name:   "EmptyParentNode", NameSpan: sp(4, 8),
+		},
+	}
+	v, bag = emitFieldInit(t, sceneNode, intT, deps)
+	if bag.HasErrors() {
+		t.Fatalf("entity enum diags: %v", bag.Items())
+	}
+	if got := v.GetString(wire.VarValue_EntityRefValue); got != "/204/c5Sl1Tlu" {
+		t.Errorf("entity enum ref = %q, want /204/c5Sl1Tlu", got)
+	}
 }
 
 // TestEmitValueKinds pins remaining operand shapes.
@@ -480,6 +500,26 @@ func TestEmitEntityAndFuncValues(t *testing.T) {
 	}
 	if iv, ok := v.GetVar(wire.VarValue_Int64Value); !ok || iv != allocID {
 		t.Errorf("event value = %d,%v want allocated %d", iv, ok, allocID)
+	}
+	// Editor event value via the joined wire ID (snapshot
+	// EditorGen events carry stock IDs, never allocated).
+	edReg := sema.Build(nil, nil, []*ast.File{{Path: "EditorGenLib.fcc",
+		HeaderDecls: []ast.Decl{&ast.EventHeaderDecl{Name: "OnPlaySoundEffect"}}}},
+		&toolchain.EditorSnapshot{Events: map[string]toolchain.EditorEvent{
+			"EditorGenLib.fcc\x00OnPlaySoundEffect": {ID: 424242, Library: "EditorGenLib.fcc"},
+		}})
+	evEnts := edReg.Entries(sema.KindEvent, "OnPlaySoundEffect")
+	if len(evEnts) != 1 {
+		t.Fatalf("editor event entries = %d, want 1", len(evEnts))
+	}
+	depsEvEd := emit.Deps{Mirror: testMirror(), Reg: edReg}
+	evEd := identE("OnPlaySoundEffect", -1, sema.NewEventValueRef(evEnts[0].Symbol.ID), scalar(dialect.BuiltinEventID), sp(4, 3))
+	v, bag = emitFieldInit(t, evEd, scalar(dialect.BuiltinEventID), depsEvEd)
+	if bag.HasErrors() {
+		t.Fatalf("editor event diags: %v", bag.Items())
+	}
+	if iv, ok := v.GetVar(wire.VarValue_Int64Value); !ok || iv != 424242 {
+		t.Errorf("editor event value = %d,%v want joined wire ID 424242", iv, ok)
 	}
 	// Func value (ident) -> funcpoint shape.
 	fvE := identE("Ping", -1, sema.NewFuncValueRef(pingID, 0), funcTypeOf(nil, &intT), sp(4, 3))

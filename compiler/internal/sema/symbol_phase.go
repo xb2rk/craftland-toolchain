@@ -89,23 +89,53 @@ func namedSpace(k Kind) (alloc.Space, bool) {
 // is idempotent: re-running returns the same IDs.
 func (r *Registry) AllocateNamedSymbols(al *alloc.Allocator) {
 	var items []alloc.BulkItem
+	add := func(s *Symbol) {
+		if space, ok := namedSpace(s.ID.Kind); ok {
+			if _, joined := r.WireID(s.ID); !joined {
+				items = append(items, alloc.BulkItem{Space: space, Identity: s.ID.String()})
+			}
+		}
+		if s.ID.Kind == KindComponent || s.ID.Kind == KindTuple {
+			for _, mi := range r.members[s.ID] {
+				m := &r.symbols[mi]
+				if m.ID.Kind == KindField {
+					if _, joined := r.WireID(m.ID); !joined {
+						items = append(items, alloc.BulkItem{Space: alloc.SpaceProp, Identity: m.ID.String()})
+					}
+				}
+			}
+		}
+	}
 	for _, mod := range r.TopoOrder() {
 		for i := range r.symbols {
 			s := &r.symbols[i]
 			if s.ID.Owner != "" || moduleOf(s.ID) != mod {
 				continue
 			}
-			if space, ok := namedSpace(s.ID.Kind); ok {
-				items = append(items, alloc.BulkItem{Space: space, Identity: s.ID.String()})
+			add(s)
+		}
+	}
+	// Editor-tier locals (negative-ID snapshot enums and any
+	// part without a joined stock ID) allocate locally above
+	// the effective seed, exactly like V1's AllocateWithEditor
+	// pass over the editor index: positive stock IDs come
+	// from the join and are skipped. Builtin parts are never
+	// allocated (mirror-owned).
+	var editorPaths []string
+	for m := range r.modules {
+		if m.Origin == OriginEditor {
+			editorPaths = append(editorPaths, m.Path)
+		}
+	}
+	sort.Strings(editorPaths)
+	for _, p := range editorPaths {
+		mod := Module{Origin: OriginEditor, Path: p}
+		for i := range r.symbols {
+			s := &r.symbols[i]
+			if s.ID.Owner != "" || moduleOf(s.ID) != mod {
+				continue
 			}
-			if s.ID.Kind == KindComponent || s.ID.Kind == KindTuple {
-				for _, mi := range r.members[s.ID] {
-					m := &r.symbols[mi]
-					if m.ID.Kind == KindField {
-						items = append(items, alloc.BulkItem{Space: alloc.SpaceProp, Identity: m.ID.String()})
-					}
-				}
-			}
+			add(s)
 		}
 	}
 	if len(items) > 0 {

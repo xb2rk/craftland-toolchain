@@ -158,7 +158,7 @@ type Registry struct {
 	compBases map[string][]TypeHandle
 	// Editor joins precomputed at Build (editor_join.go):
 	// snapshot registration IDs paired with declared types.
-	editorGraphs map[string]joinedEditorGraph
+	editorGraphs map[SymbolID]joinedEditorGraph
 	editorEnums  map[SymbolID]map[string]joinedEditorEnumItem
 	// wireIDs holds stock wire IDs for builtin/editor named
 	// parts (mirror/editor tables), joined at Build/AttachMirror;
