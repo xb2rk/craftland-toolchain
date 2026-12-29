@@ -873,3 +873,37 @@ của shape pin ở tầng sema bởi `TestTypeIDsEntityReturn`).
 sạch): graphs pvz 235→231, fishit 431→426, digapet 255→181 (so
 C0), lethalrun 71→64, plantsvspet 117→110 (so C0), stealapet
 292→264 (so C0).
+
+**D1+D3 typed hygiene (không đổi ngữ nghĩa):** intern key của
+entity derived types gộp về một nguồn trong `sema` (derived.go:
+`entityDerivedKey`/`entityWireKey`/`receiverReturnKey` dùng chung
+cho DerivedTypeID, entityReturnID, ReceiverReturnID);
+`GenericTypePayload.Family` và `GenericType()` chuyển từ `string`
+sang `dialect.GenericFamily` (mọi so sánh với "entity" thành so
+enum, DerivedKey render qua `String()` nên intern key giữ nguyên
+byte); `alloc.DerivedType.Kind` và tham số kind của `InternType`
+chuyển sang `alloc.DerivedKind` typed (giá trị chuỗi giữ nguyên
+vì chúng là hậu tố namespace StableID), và hai switch List/Map
+trùng lặp trong emit gộp thành một `DerivedType.FamilyID()` duy
+nhất. Full test/vet/gofmt xanh sau mỗi bước.
+
+**D2 (derived return witness theo class):** nửa comparator của
+C5 được thay bằng cơ chế kiểu V1 `BindStockReturnTypes`:
+`sema.ReturnClassKey` là nguồn key ngữ nghĩa duy nhất (entity
+theo `entityReturnKey` dùng chung với đường intern, inline func
+theo `FuncClassKey`); `BuiltinReturnClasses` (opcode→class từ
+mirror callables) và `DeclaredReturnClasses` (file+name→class từ
+project funcs) dựng bảng oracle; parity nhận oracle tùy chọn qua
+`Compare(..., oracle)` — có oracle thì bind theo class
+(`struct:class:<key>`) fail-closed khi witness xung đột (một
+class hai ID hoặc một ID hai class thì không bind, diff lộ ra),
+không có oracle (hermetic) mới dùng ordinal C5. Session test
+dựng oracle từ một registry thứ hai dựng giống hệt Compile
+(class key độc lập allocator nên khớp). Test mới: parity
+(buildin/declared class equal + conflict không equal), sema C5
+giữ nguyên. Đo lại đủ 6 project (full test xanh): graphs pvz
+231→233 trên bản harvest cũ, nhưng harvest lại PVZ từ cây hiện
+tại cho 227 và hai graph "tăng" kia là drift của cây PVZ giữa hai
+lần harvest (EventType allocation đã dịch chuyển) — không phải
+regression của oracle; năm project còn lại không đổi (fishit
+426, digapet 181, lethalrun 64, plantsvspet 110, stealapet 264).

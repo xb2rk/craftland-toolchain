@@ -21,7 +21,12 @@ import (
 	"strings"
 	"testing"
 
+	"craftland/compiler/internal/assembly"
+	"craftland/compiler/internal/contract"
+	"craftland/compiler/internal/frontend/ast"
+	"craftland/compiler/internal/frontend/parser"
 	"craftland/compiler/internal/parity"
+	"craftland/compiler/internal/sema"
 	"craftland/compiler/internal/session"
 	"craftland/compiler/internal/source"
 	"craftland/compiler/internal/toolchain"
@@ -298,6 +303,49 @@ func TestRealProjectCompile(t *testing.T) {
 	}
 }
 
+type retOracle struct {
+	builtin  map[uint64]string
+	declared map[string]string
+}
+
+func (o retOracle) BuiltinReturnClass(op uint64) (string, bool) {
+	v, ok := o.builtin[op]
+	return v, ok
+}
+
+func (o retOracle) DeclaredReturnClass(fileKey, name string) (string, bool) {
+	v, ok := o.declared[fileKey+"\x00"+name]
+	return v, ok
+}
+
+// buildRetOracle mirrors session.Compile's registry
+// construction to harvest return-class tables for parity
+// witness binding (Phase 8 D2). Class keys are
+// allocator-independent semantic strings, so a second
+// registry built here agrees with the compile's own.
+func buildRetOracle(t *testing.T, gen *toolchain.Generation, ed *toolchain.EditorSnapshot, files []source.File) retOracle {
+	t.Helper()
+	parse := func(srcs []source.File) []*ast.File {
+		bag := &contract.Bag{}
+		out := make([]*ast.File, 0, len(srcs))
+		for i, f := range srcs {
+			f.ID = contract.FileID(i + 1)
+			if p := parser.ParseFile(f, bag); p != nil {
+				out = append(out, p)
+			}
+		}
+		return out
+	}
+	reg := sema.Build(parse(files), parse(gen.Libs), parse(gen.EditorLibs), ed)
+	reg.AttachMirror(gen.Mirror)
+	declared := map[string]string{}
+	for k, v := range reg.DeclaredReturnClasses() {
+		path, name, _ := strings.Cut(k, "\x00")
+		declared[assembly.DisplayPath(path)+"\x00"+name] = v
+	}
+	return retOracle{builtin: reg.BuiltinReturnClasses(), declared: declared}
+}
+
 func TestRealProjectStockCompare(t *testing.T) {
 	root := os.Getenv("CRAFTLAND_PROJECTS_ROOT")
 	if root == "" {
@@ -344,7 +392,8 @@ func TestRealProjectStockCompare(t *testing.T) {
 					t.Errorf("stock schema gap: %s", g)
 				}
 			}
-			rep := parity.Compare(stockFiles, res.Bundle.Files, ed)
+			oracle := buildRetOracle(t, gen, ed, files)
+			rep := parity.Compare(stockFiles, res.Bundle.Files, ed, oracle)
 			t.Logf("%s vs stock: %s", proj.key, rep.Summary())
 			for _, d := range rep.AssemblyDiffs {
 				if len(d) > 220 {

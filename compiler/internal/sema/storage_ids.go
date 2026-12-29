@@ -4,6 +4,7 @@ import (
 	"craftland/compiler/internal/alloc"
 	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
+	"craftland/compiler/internal/frontend/ast"
 )
 
 // TypeIDSet is the resolved wire identity of one type handle:
@@ -270,29 +271,113 @@ func (x storageCtx) entityStorageID(p *GenericTypePayload) (dialect.ID, bool) {
 // joined wire ID. Bare entity and non-component arguments
 // fall through to storage like V1.
 func (r *Registry) entityReturnID(p *GenericTypePayload, al *alloc.Allocator) (dialect.ID, bool) {
-	if len(p.Args) != 1 || al == nil {
+	if al == nil {
 		return 0, false
+	}
+	key, ok := r.entityReturnKey(p)
+	if !ok {
+		return 0, false
+	}
+	id := al.InternType(key, alloc.DerivedEntity, nil)
+	return id, id != 0
+}
+
+// entityReturnKey is the intern key of an entity<T> return
+// projection (see entityReturnID for the rule).
+func (r *Registry) entityReturnKey(p *GenericTypePayload) (string, bool) {
+	if len(p.Args) != 1 {
+		return "", false
 	}
 	np, ok := p.Args[0].Payload.(*NamedTypePayload)
 	if !ok || np.Target.Kind != KindComponent {
-		return 0, false
+		return "", false
 	}
 	t := np.Target
 	if t.Origin == OriginProject {
-		id := al.InternType(entityDerivedKey(t.Module, t.Name), alloc.DerivedEntity, nil)
-		return id, id != 0
+		return entityDerivedKey(t.Module, t.Name), true
 	}
 	switch t.Name {
 	case "Entity":
-		return r.ReceiverReturnID(false, al)
+		return receiverReturnKey(false), true
 	case "Global":
-		return r.ReceiverReturnID(true, al)
+		return receiverReturnKey(true), true
 	}
 	if wid, ok := r.WireID(t); ok && wid != 0 {
-		id := al.InternType(entityWireKey(wid), alloc.DerivedEntity, nil)
-		return id, id != 0
+		return entityWireKey(wid), true
 	}
-	return 0, false
+	return "", false
+}
+
+// ReturnClassKey is the semantic class name of a result type
+// for parity witness binding (Phase 8 D2, after V1
+// entityReturnClass / FunctionResultClass): derived entity
+// and inline-func results key by their intern key; plain
+// results have no class. Entity classes are editor-gated,
+// matching returnID.
+func (r *Registry) ReturnClassKey(h TypeHandle) (string, bool) {
+	switch p := h.Payload.(type) {
+	case *GenericTypePayload:
+		if p.Family == dialect.FamilyEntity && r.hasEditor {
+			return r.entityReturnKey(p)
+		}
+	case *FuncTypePayload:
+		return r.FuncClassKey(h)
+	}
+	return "", false
+}
+
+// BuiltinReturnClasses maps builtin callable wire opcodes to
+// their return-class keys (parity witness oracle input).
+func (r *Registry) BuiltinReturnClasses() map[uint64]string {
+	out := map[uint64]string{}
+	for _, s := range r.Symbols() {
+		if s.ID.Origin != OriginBuiltin || s.ID.Kind != KindFunc {
+			continue
+		}
+		fd, ok := s.Decl.(*ast.FuncDecl)
+		if !ok || fd.Sig.Result == nil {
+			continue
+		}
+		h, ok := r.ResolveType(r.SourceModule(s.ID.Module), *fd.Sig.Result)
+		if !ok {
+			continue
+		}
+		key, ok := r.ReturnClassKey(h)
+		if !ok {
+			continue
+		}
+		if op, ok := r.APIID(string(s.ID.Module), s.ID.Name); ok && op != 0 {
+			out[op.Uint64()] = key
+		}
+	}
+	return out
+}
+
+// DeclaredReturnClasses maps project func declarations to
+// their return-class keys, keyed by decl file path and func
+// name (path + "\x00" + name). Session converts paths to
+// display form for the parity oracle.
+func (r *Registry) DeclaredReturnClasses() map[string]string {
+	out := map[string]string{}
+	for _, s := range r.Symbols() {
+		if s.ID.Origin != OriginProject || s.ID.Kind != KindFunc {
+			continue
+		}
+		fd, ok := s.Decl.(*ast.FuncDecl)
+		if !ok || fd.Sig.Result == nil {
+			continue
+		}
+		h, ok := r.ResolveType(r.SourceModule(s.ID.Module), *fd.Sig.Result)
+		if !ok {
+			continue
+		}
+		key, ok := r.ReturnClassKey(h)
+		if !ok {
+			continue
+		}
+		out[fd.Span().Path+"\x00"+s.ID.Name] = key
+	}
+	return out
 }
 
 func pinID(c dialect.BuiltinType) (dialect.ID, bool) {

@@ -282,6 +282,91 @@ func TestReceiverWitnessBinding(t *testing.T) {
 	}
 }
 
+type fakeRetOracle struct {
+	builtin map[uint64]string
+	decl    map[string]string
+}
+
+func (f fakeRetOracle) BuiltinReturnClass(op uint64) (string, bool) {
+	v, ok := f.builtin[op]
+	return v, ok
+}
+
+func (f fakeRetOracle) DeclaredReturnClass(fileKey, name string) (string, bool) {
+	v, ok := f.decl[fileKey+"\x00"+name]
+	return v, ok
+}
+
+// TestReturnClassOracleBinding pins class-based derived
+// return binding (Phase 8 D2): builtin opcode classes and
+// declared-func classes name their IDs semantically on both
+// sides; a conflicting witness (one class, two IDs in one
+// bundle) stays unbound and diffs.
+func TestReturnClassOracleBinding(t *testing.T) {
+	base := dialect.IDFloor.Uint64()
+	receiver := func(name string, op, ret uint64) *wire.Msg {
+		c := wire.NewMsg(wire.MsgFuncCaller)
+		c.Set(wire.FuncCaller_ID, wire.StringValue("./Assets/Main.fcg:1:1"))
+		c.Set(wire.FuncCaller_Name, wire.StringValue(name))
+		c.Set(wire.FuncCaller_Type, wire.VarintValue(op))
+		c.Set(wire.FuncCaller_ReturnType, wire.VarintValue(ret))
+		return c
+	}
+	withCallers := func(files map[string][]byte, callers ...*wire.Msg) {
+		gid, _ := assembly.BlobID(nil, "Main.fcg")
+		g := wire.DecodeMsg(wire.UnwrapBlob(files[gid]), wire.MsgGraph)
+		for _, c := range callers {
+			r := wire.NewMsg(wire.MsgRule)
+			r.Set(wire.Rule_EventType, wire.VarintValue(base+301))
+			r.Set(wire.Rule_CallerData, wire.MessageValue{Msg: c})
+			g.Add(wire.Graph_Rules, wire.MessageValue{Msg: r})
+		}
+		files[gid] = wire.WrapBlob(wire.EncodeMsg(g))
+	}
+	withFuncDecl := func(files map[string][]byte, pos, name string, ret uint64) {
+		gid, _ := assembly.BlobID(nil, "Main.fcg")
+		g := wire.DecodeMsg(wire.UnwrapBlob(files[gid]), wire.MsgGraph)
+		fm := wire.NewMsg(wire.MsgFuncCaller)
+		fm.Set(wire.FuncCaller_ID, wire.StringValue(pos))
+		fm.Set(wire.FuncCaller_Name, wire.StringValue(name))
+		fm.Set(wire.FuncCaller_ReturnType, wire.VarintValue(ret))
+		g.Add(wire.Graph_Functions, wire.MessageValue{Msg: fm})
+		files[gid] = wire.WrapBlob(wire.EncodeMsg(g))
+	}
+	oracle := fakeRetOracle{
+		builtin: map[uint64]string{75: "runtime:entity:project/Player.fcg#Player"},
+		decl:    map[string]string{"./Assets/Main.fcg\x00BossOf": "runtime:thisEntity"},
+	}
+
+	// Builtin class: differing numbers, same class -> equal.
+	stock := bundleWithIDs(t, base, "")
+	cand := bundleWithIDs(t, base, "")
+	withCallers(stock, receiver("Invoke GetLocalPlayer", 75, 100029))
+	withCallers(cand, receiver("Invoke GetLocalPlayer", 75, 700001))
+	if rep := parity.Compare(stock, cand, nil, oracle); !rep.Equal() {
+		t.Fatalf("builtin return class must canonicalize equal:\n%s", rep.Summary())
+	}
+
+	// Declared class: differing numbers, same class -> equal.
+	stock2 := bundleWithIDs(t, base, "")
+	cand2 := bundleWithIDs(t, base, "")
+	withFuncDecl(stock2, "./Assets/Main.fcg:9:3", "BossOf", 100026)
+	withFuncDecl(cand2, "./Assets/Main.fcg:9:3", "BossOf", 700001)
+	if rep := parity.Compare(stock2, cand2, nil, oracle); !rep.Equal() {
+		t.Fatalf("declared return class must canonicalize equal:\n%s", rep.Summary())
+	}
+
+	// Conflicting witness: one class, two IDs on the stock
+	// side -> stays unbound and diffs.
+	stock3 := bundleWithIDs(t, base, "")
+	cand3 := bundleWithIDs(t, base, "")
+	withCallers(stock3, receiver("Invoke GetLocalPlayer", 75, 100029), receiver("Invoke GetLocalPlayer", 75, 100030))
+	withCallers(cand3, receiver("Invoke GetLocalPlayer", 75, 700001), receiver("Invoke GetLocalPlayer", 75, 700001))
+	if rep := parity.Compare(stock3, cand3, nil, oracle); rep.Equal() {
+		t.Fatalf("conflicting return-class witness must not compare equal")
+	}
+}
+
 func TestComparatorReportsRealDiffs(t *testing.T) {
 	stock := bundleWithIDs(t, dialect.IDFloor.Uint64(), "")
 	cand := bundleWithIDs(t, dialect.IDFloor.Uint64()*5, "")

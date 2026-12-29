@@ -14,6 +14,19 @@ import (
 	"craftland/compiler/internal/wire"
 )
 
+// ReturnClassOracle answers the semantic return-class key of
+// a caller for witness binding (Phase 8 D2, after V1
+// BindStockReturnTypes): builtin callables by wire opcode,
+// declared funcs by (display file key, func name). The same
+// oracle serves both sides; class keys are generation
+// semantics (sema.ReturnClassKey), never bundle-derived.
+// A nil oracle keeps the ordinal fallback in
+// bindDerivedReturnIDs.
+type ReturnClassOracle interface {
+	BuiltinReturnClass(opcode uint64) (string, bool)
+	DeclaredReturnClass(fileKey, name string) (string, bool)
+}
+
 // Bindings maps one ID space to id -> canonical name.
 type Bindings map[wire.IDSpace]map[uint64]string
 
@@ -48,7 +61,7 @@ func (b Bindings) name(space wire.IDSpace, id uint64) string {
 // (component/enum/event registrations). This is the stock
 // side's half of alpha-renaming: stock IDs mean whatever its
 // assemblies declare.
-func BindingsOf(files map[string][]byte, ed *toolchain.EditorSnapshot) Bindings {
+func BindingsOf(files map[string][]byte, ed *toolchain.EditorSnapshot, oracle ...ReturnClassOracle) Bindings {
 	b := Bindings{}
 	for _, pin := range dialect.Pins() {
 		b.bind(wire.IDSpaceType, pin.ID, pin.Name)
@@ -132,7 +145,11 @@ func BindingsOf(files map[string][]byte, ed *toolchain.EditorSnapshot) Bindings 
 		}
 	}
 	bindReceiverWitness(files, b)
-	bindDerivedReturnIDs(files, b)
+	var oc ReturnClassOracle
+	if len(oracle) > 0 {
+		oc = oracle[0]
+	}
+	bindDerivedReturnIDs(files, b, oc)
 	return b
 }
 
@@ -206,21 +223,20 @@ func bindReceiverWitness(files map[string][]byte, b Bindings) {
 }
 
 // bindDerivedReturnIDs names otherwise-unbound derived
-// return IDs by first-encounter order per bundle (Phase 8
-// C5, the comparator half of V1 BindStockReturnTypes):
-// stock and candidate intern the same derived shapes while
-// walking the same generation structure, so ordinal names
-// line up across sides. Only FuncCaller.ReturnType IDs
-// above the ID floor that no assembly/editor/pin/witness
-// named participate; everything else keeps rendering raw.
-// Encounter order is deterministic: graph files by
-// normalized display path, messages in schema order (the
-// same order CanonicalMsg renders). Ordinal naming is
-// positional: it cannot distinguish two shapes swapped
-// between call sites (V1 avoids that by deriving classes
-// from source, which a pure bundle comparator cannot);
-// shape identity is pinned at the sema layer instead.
-func bindDerivedReturnIDs(files map[string][]byte, b Bindings) {
+// return IDs (Phase 8 C5/D2, the comparator half of V1
+// BindStockReturnTypes). With an oracle, binding is by
+// semantic class: declared funcs contribute their class by
+// (file, name), builtin call sites by opcode, and a class
+// binds only when every witness in the bundle agrees on one
+// ID — conflict stays unbound and diffs loudly, exactly as
+// V1 refuses to authorize comparison on a conflicting
+// witness. Without an oracle (hermetic callers), the C5
+// ordinal fallback names IDs by first-encounter order
+// (files by normalized display path, messages in schema
+// order); ordinal naming is positional and cannot
+// distinguish shapes swapped between call sites, which is
+// why production compares pass an oracle.
+func bindDerivedReturnIDs(files map[string][]byte, b Bindings, oracle ReturnClassOracle) {
 	man := loadManifest(files)
 	if man == nil {
 		return
@@ -236,17 +252,96 @@ func bindDerivedReturnIDs(files map[string][]byte, b Bindings) {
 		}
 		return ents[i].blob < ents[j].blob
 	})
-	next := 0
+	if oracle == nil {
+		next := 0
+		var walk func(m *wire.Msg)
+		walk = func(m *wire.Msg) {
+			if m == nil {
+				return
+			}
+			if m.Kind == wire.MsgFuncCaller {
+				if id, ok := m.GetVar(wire.FuncCaller_ReturnType); ok && id > dialect.IDFloor.Uint64() && id != dialect.RetVoid.Uint64() && id != dialect.RetSub.Uint64() {
+					if _, named := b[wire.IDSpaceType][id]; !named {
+						b.bind(wire.IDSpaceType, id, "struct:derived:"+strconv.Itoa(next))
+						next++
+					}
+				}
+			}
+			for _, spec := range wire.Schemas[m.Kind] {
+				for _, v := range m.Values(spec.Field) {
+					if mv, ok := v.(wire.MessageValue); ok {
+						walk(mv.Msg)
+					}
+				}
+			}
+		}
+		for _, e := range ents {
+			walk(decodeBlob(files[e.blob], wire.MsgGraph))
+		}
+		return
+	}
+	classToID := map[string]uint64{}
+	idToClass := map[uint64]string{}
+	badClass := map[string]bool{}
+	badID := map[uint64]bool{}
+	record := func(class string, id uint64) {
+		if class == "" || id == 0 || id <= dialect.IDFloor.Uint64() || id == dialect.RetVoid.Uint64() || id == dialect.RetSub.Uint64() {
+			return
+		}
+		if badClass[class] || badID[id] {
+			return
+		}
+		if prev, ok := classToID[class]; ok && prev != id {
+			badClass[class] = true
+			delete(classToID, class)
+			if idToClass[prev] == class {
+				delete(idToClass, prev)
+			}
+			return
+		}
+		if prevClass, ok := idToClass[id]; ok && prevClass != class {
+			badID[id] = true
+			delete(idToClass, id)
+			if classToID[prevClass] == id {
+				delete(classToID, prevClass)
+			}
+			return
+		}
+		classToID[class] = id
+		idToClass[id] = class
+	}
+	declPos := map[string]bool{}
+	for _, e := range ents {
+		g := decodeBlob(files[e.blob], wire.MsgGraph)
+		if g == nil {
+			continue
+		}
+		for _, fm := range g.GetMessages(wire.Graph_Functions) {
+			if fm.Kind != wire.MsgFuncCaller {
+				continue
+			}
+			pos := fm.GetString(wire.FuncCaller_ID)
+			declPos[pos] = true
+			id, ok := fm.GetVar(wire.FuncCaller_ReturnType)
+			if !ok {
+				continue
+			}
+			if class, ok := oracle.DeclaredReturnClass(stripPos(pos), fm.GetString(wire.FuncCaller_Name)); ok {
+				record(class, id)
+			}
+		}
+	}
 	var walk func(m *wire.Msg)
 	walk = func(m *wire.Msg) {
 		if m == nil {
 			return
 		}
-		if m.Kind == wire.MsgFuncCaller {
-			if id, ok := m.GetVar(wire.FuncCaller_ReturnType); ok && id > dialect.IDFloor.Uint64() && id != dialect.RetVoid.Uint64() && id != dialect.RetSub.Uint64() {
-				if _, named := b[wire.IDSpaceType][id]; !named {
-					b.bind(wire.IDSpaceType, id, "struct:derived:"+strconv.Itoa(next))
-					next++
+		if m.Kind == wire.MsgFuncCaller && !declPos[m.GetString(wire.FuncCaller_ID)] {
+			if op, ok := m.GetVar(wire.FuncCaller_Type); ok && op != 0 {
+				if id, ok := m.GetVar(wire.FuncCaller_ReturnType); ok {
+					if class, ok := oracle.BuiltinReturnClass(op); ok {
+						record(class, id)
+					}
 				}
 			}
 		}
@@ -261,6 +356,26 @@ func bindDerivedReturnIDs(files map[string][]byte, b Bindings) {
 	for _, e := range ents {
 		walk(decodeBlob(files[e.blob], wire.MsgGraph))
 	}
+	for class, id := range classToID {
+		if badClass[class] || badID[id] {
+			continue
+		}
+		b.bind(wire.IDSpaceType, id, "struct:class:"+class)
+	}
+}
+
+// stripPos drops the trailing :line:col from a position
+// string, leaving the display file path used as the
+// declared-class oracle key.
+func stripPos(pos string) string {
+	for i := 0; i < 2; i++ {
+		j := strings.LastIndex(pos, ":")
+		if j < 0 {
+			return pos
+		}
+		pos = pos[:j]
+	}
+	return pos
 }
 
 func genericDeclarationName(m *wire.Msg) string {
@@ -547,11 +662,14 @@ func loadManifest(files map[string][]byte) *manifestDoc {
 
 // Compare canonically compares a stock bundle against a
 // candidate bundle. ed, when non-nil, extends both binding
-// tables with editor registrations.
-func Compare(stock, candidate map[string][]byte, ed *toolchain.EditorSnapshot) Report {
+// tables with editor registrations. oracle, when given,
+// drives class-based derived return witness binding on both
+// sides (Phase 8 D2); without it, derived return IDs fall
+// back to ordinal naming.
+func Compare(stock, candidate map[string][]byte, ed *toolchain.EditorSnapshot, oracle ...ReturnClassOracle) Report {
 	rep := Report{StockFiles: len(stock), CandidateFiles: len(candidate)}
 	stockMan, candMan := loadManifest(stock), loadManifest(candidate)
-	stockB, candB := BindingsOf(stock, ed), BindingsOf(candidate, ed)
+	stockB, candB := BindingsOf(stock, ed, oracle...), BindingsOf(candidate, ed, oracle...)
 
 	stockInv := map[string]string{}
 	for name := range stock {
