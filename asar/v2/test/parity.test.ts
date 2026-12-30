@@ -25,7 +25,10 @@ const catalogDir = join(repoRoot, "asar", "v2", "catalog");
 // Re-pinned again 2026-12-30 (Phase 11.4) for the editorgen-stable-ids
 // bail-out warn (v1 oracle spec updated in the same commit): the candidate
 // change is exactly the fcBail console.warn additions in that one spec.
-const V1_OLD_CANDIDATE_SHA256 = "7cbca5a0c33ed11a34b741884af0a79463c42afd033fa00e61472f40c93912b0";
+// Re-pinned again 2026-12-30 (Phase 11.6) for ui-save-compile-guard joining
+// the selection on both sides (v1 spec activated in active.json, v2 port
+// added): the candidate change is exactly that one save-listener guard.
+const V1_OLD_CANDIDATE_SHA256 = "3b66475145c498a0e9fec600d02131f50b57a48db6583b35469a1335de6ff562";
 
 function sha256File(p: string): string {
   const { readFileSync } = require("node:fs") as typeof import("node:fs");

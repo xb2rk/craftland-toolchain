@@ -22,6 +22,7 @@
     "ui-layout-autosave-editor",
     "ui-layout-autosave-gameview",
     "ui-saveproject-chunking",
+    "ui-save-compile-guard",
     "ui-build-phase-yields",
     "editorgen-stable-ids",
     "publish-route",
