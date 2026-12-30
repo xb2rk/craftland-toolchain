@@ -46,19 +46,6 @@ const libSrc = `func ListenIt(ev EventID)
 func SetIt(p PropID) int
 `
 
-// fakeSymbolDoc is a minimal valid EditorGenSymbol.json: the
-// fake generation parses it so editor-tier verify compares
-// like with like in husk tests.
-const fakeSymbolDoc = `{"NameSpace":{"Name":"QUJD","UIDSeed":7},"FileSpaces":[
-	{"Path":"Lib.fcc","Symbol":{"Enums":[
-		{"ID":100258,"Name":"EResA","Items":[{"Name":"X","Value":"x"}]}
-	]}}]}`
-
-const fakeSymbolDocDrifted = `{"NameSpace":{"Name":"QUJD","UIDSeed":7},"FileSpaces":[
-	{"Path":"Lib.fcc","Symbol":{"Enums":[
-		{"ID":100258,"Name":"EResA","Items":[{"Name":"X","Value":"y"}]}
-	]}}]}`
-
 const mainSrc = `import "Lib.fcc" as Lib
 
 static graph Main {
@@ -85,33 +72,17 @@ func fakeMirror() *toolchain.Mirror {
 	}
 }
 
-func fakeGenFromDoc(doc string) *toolchain.Generation {
-	snap, err := toolchain.ParseEditorSnapshot([]byte(doc), toolchain.DefaultEditorContract())
-	if err != nil {
-		panic("fake symbol doc must parse: " + err.Error())
-	}
-	stable, _, err := toolchain.EditorFingerprintParts([]byte(doc))
-	if err != nil {
-		panic("fake symbol fingerprint: " + err.Error())
-	}
-	return toolchain.NewGenerationFull("test", fakeMirror(),
-		[]source.File{{Path: "Lib.fcc", Bytes: []byte(libSrc)}}, nil, stable, snap)
-}
-
 func fakeInputs(files []source.File) backend.PreparedInputs {
+	ed := &toolchain.EditorSnapshot{Prefix: []byte("FC"), Contract: toolchain.DefaultEditorContract()}
+	gen := toolchain.NewGenerationFull("test", fakeMirror(),
+		[]source.File{{Path: "Lib.fcc", Bytes: []byte(libSrc)}}, nil, "", ed)
 	return backend.PreparedInputs{
 		ProjectID:     "test",
-		Generation:    fakeGenFromDoc(fakeSymbolDoc),
+		Generation:    gen,
 		Files:         files,
 		SourcesDigest: source.DigestFiles(files),
 		SourceCount:   len(files),
 	}
-}
-
-func fakeInputsFromDoc(doc string, files []source.File) backend.PreparedInputs {
-	in := fakeInputs(files)
-	in.Generation = fakeGenFromDoc(doc)
-	return in
 }
 
 // testEnv lays out a temp project + fake stock exe + config file,
@@ -136,7 +107,7 @@ func newTestEnv(t *testing.T, configJSON string, files []source.File) testEnv {
 			t.Fatal(err)
 		}
 	}
-	if err := os.WriteFile(filepath.Join(egen, "EditorGenSymbol.json"), []byte(fakeSymbolDoc), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(egen, "EditorGenSymbol.json"), []byte("{}"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	stockExe := filepath.Join(root, "fake-stock.exe")
@@ -377,147 +348,6 @@ func TestEditorFailureFallsBackToStock(t *testing.T) {
 	code, _ := runWrap(e, stock, e.stockArgs())
 	if code != 0 || stock.calls != 1 {
 		t.Fatalf("fallback: code=%d stock=%d, want stock rescue", code, stock.calls)
-	}
-}
-
-// TestEditorSnapshotDriftReloadsOnce pins the V1-style
-// verify guard: a generation loaded from a superseded
-// editor snapshot (regen landed after load) is reloaded
-// once and compiles against the fresh snapshot instead of
-// serving a torn pairing.
-func TestEditorSnapshotDriftReloadsOnce(t *testing.T) {
-	e := newTestEnv(t, `{"mode":"editor","stockExe":"__STOCK__","cacheRoot":"__CACHE__","telemetryPath":"__TELEMETRY__"}`, nil)
-	// Disk snapshot is the drifted doc; the first load
-	// returns the stale generation, the reload reads disk.
-	if err := os.WriteFile(filepath.Join(e.egenDir, "EditorGenSymbol.json"), []byte(fakeSymbolDocDrifted), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	stock := &fakeStock{}
-	loads := 0
-	hooks := testHooks(stock, e.files)
-	hooks.LoadInputs = func(backend.LoadOptions) (backend.PreparedInputs, error) {
-		loads++
-		if loads == 1 {
-			return fakeInputsFromDoc(fakeSymbolDoc, e.files), nil
-		}
-		return fakeInputsFromDoc(fakeSymbolDocDrifted, e.files), nil
-	}
-	var stderr bytes.Buffer
-	code := run(e.stockArgs(), e.ownExe, e.root, io.Discard, &stderr, hooks)
-	if code != 0 {
-		t.Fatalf("drift-reload exit=%d stderr=%s", code, stderr.String())
-	}
-	if stock.calls != 0 {
-		t.Fatalf("stock called %d times, want 0 (reload recovered)", stock.calls)
-	}
-	if loads != 2 {
-		t.Fatalf("LoadInputs calls = %d, want 2 (initial + reload)", loads)
-	}
-}
-
-// TestEditorSnapshotPersistentDriftFallsBack pins the
-// fail-closed side: snapshot drift that survives the reload
-// delegates to stock instead of compiling torn inputs.
-func TestEditorSnapshotPersistentDriftFallsBack(t *testing.T) {
-	e := newTestEnv(t, `{"mode":"editor","stockExe":"__STOCK__","cacheRoot":"__CACHE__","telemetryPath":"__TELEMETRY__"}`, nil)
-	if err := os.WriteFile(filepath.Join(e.egenDir, "EditorGenSymbol.json"), []byte(fakeSymbolDocDrifted), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	stock := &fakeStock{code: 7}
-	hooks := testHooks(stock, e.files)
-	hooks.LoadInputs = func(backend.LoadOptions) (backend.PreparedInputs, error) {
-		return fakeInputsFromDoc(fakeSymbolDoc, e.files), nil
-	}
-	var stderr bytes.Buffer
-	code := run(e.stockArgs(), e.ownExe, e.root, io.Discard, &stderr, hooks)
-	if code != 7 || stock.calls != 1 {
-		t.Fatalf("persistent drift: code=%d stock=%d, want stock fallback (7,1); stderr=%s", code, stock.calls, stderr.String())
-	}
-}
-
-const fakeSymbolDocV3 = `{"NameSpace":{"Name":"QUJD","UIDSeed":7},"FileSpaces":[
-	{"Path":"Lib.fcc","Symbol":{"Enums":[
-		{"ID":100258,"Name":"EResA","Items":[{"Name":"X","Value":"z"}]}
-	]}}]}`
-
-// TestEditorSnapshotPostCompileDriftReloads pins the
-// pre-publish verify: a regen landing during compile
-// (editor storm) discards the torn bundle and recompiles
-// against the settled snapshot instead of publishing it.
-func TestEditorSnapshotPostCompileDriftReloads(t *testing.T) {
-	e := newTestEnv(t, `{"mode":"editor","stockExe":"__STOCK__","cacheRoot":"__CACHE__","telemetryPath":"__TELEMETRY__"}`, nil)
-	symPath := filepath.Join(e.egenDir, "EditorGenSymbol.json")
-	if err := os.WriteFile(symPath, []byte(fakeSymbolDocDrifted), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	stock := &fakeStock{}
-	hooks := testHooks(stock, e.files)
-	docs := []string{fakeSymbolDoc, fakeSymbolDocDrifted, fakeSymbolDocDrifted, fakeSymbolDocV3}
-	loads := 0
-	hooks.LoadInputs = func(backend.LoadOptions) (backend.PreparedInputs, error) {
-		loads++
-		doc := docs[min(loads-1, len(docs)-1)]
-		return fakeInputsFromDoc(doc, e.files), nil
-	}
-	compiles := 0
-	realCompile := hooks.Compile
-	hooks.Compile = func(in backend.PreparedInputs, opts backend.CompileOptions) (backend.VerifiedBundle, error) {
-		compiles++
-		if compiles == 1 {
-			// Regen lands while the first compile runs.
-			if err := os.WriteFile(symPath, []byte(fakeSymbolDocV3), 0o644); err != nil {
-				t.Fatal(err)
-			}
-		}
-		return realCompile(in, opts)
-	}
-	var stderr bytes.Buffer
-	code := run(e.stockArgs(), e.ownExe, e.root, io.Discard, &stderr, hooks)
-	if code != 0 {
-		t.Fatalf("post-compile drift exit=%d stderr=%s", code, stderr.String())
-	}
-	if stock.calls != 0 {
-		t.Fatalf("stock called %d times, want 0 (reload recovered)", stock.calls)
-	}
-	if loads != 4 || compiles != 2 {
-		t.Fatalf("loads=%d compiles=%d, want 4/2 (load reload + post-compile reload)", loads, compiles)
-	}
-}
-
-// TestEditorSnapshotPersistentPostCompileDriftFallsBack pins
-// the fail-closed side of the pre-publish verify.
-func TestEditorSnapshotPersistentPostCompileDriftFallsBack(t *testing.T) {
-	e := newTestEnv(t, `{"mode":"editor","stockExe":"__STOCK__","cacheRoot":"__CACHE__","telemetryPath":"__TELEMETRY__"}`, nil)
-	symPath := filepath.Join(e.egenDir, "EditorGenSymbol.json")
-	if err := os.WriteFile(symPath, []byte(fakeSymbolDocDrifted), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	stock := &fakeStock{code: 7}
-	hooks := testHooks(stock, e.files)
-	hooks.LoadInputs = func(backend.LoadOptions) (backend.PreparedInputs, error) {
-		data, err := os.ReadFile(symPath)
-		if err != nil {
-			return backend.PreparedInputs{}, err
-		}
-		return fakeInputsFromDoc(string(data), e.files), nil
-	}
-	realCompile := hooks.Compile
-	flip := false
-	hooks.Compile = func(in backend.PreparedInputs, opts backend.CompileOptions) (backend.VerifiedBundle, error) {
-		flip = !flip
-		doc := fakeSymbolDocDrifted
-		if flip {
-			doc = fakeSymbolDocV3
-		}
-		if err := os.WriteFile(symPath, []byte(doc), 0o644); err != nil {
-			t.Fatal(err)
-		}
-		return realCompile(in, opts)
-	}
-	var stderr bytes.Buffer
-	code := run(e.stockArgs(), e.ownExe, e.root, io.Discard, &stderr, hooks)
-	if code != 7 || stock.calls != 1 {
-		t.Fatalf("persistent post-compile drift: code=%d stock=%d, want stock fallback (7,1); stderr=%s", code, stock.calls, stderr.String())
 	}
 }
 

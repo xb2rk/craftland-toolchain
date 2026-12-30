@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
-	"os"
 	"path"
 	"path/filepath"
 	"slices"
@@ -264,46 +263,6 @@ func (e *EditorSnapshot) Digest() contract.Digest { return e.digest(false) }
 // producer-carried collections/values (EResPrefab item sets,
 // UI enum values) are real semantics whose changes must bust.
 func (e *EditorSnapshot) SemanticDigest() contract.Digest { return e.digest(true) }
-
-// VerifyEditorDir re-reads the editor tier from dir and
-// reports whether it still matches the generation loaded
-// from it: snapshot semantic digest + stable fingerprint
-// (registration-suffix changes alone pass, matching
-// SemanticDigest semantics) and every editor lib file's
-// path+digest (raw equality, V1 snapshot.Verify editor-tier
-// scope). A generation with no editor tier verifies clean.
-// Callers use it to reject torn reads taken while the
-// editor regenerates its snapshot (the loaded inputs would
-// pair a stale snapshot with the runtime's final one).
-func (g *Generation) VerifyEditorDir(dir string) error {
-	if g == nil || g.Editor == nil {
-		return nil
-	}
-	fsys := os.DirFS(dir)
-	snap, stable, _, _, err := LoadEditorSnapshot(fsys, "EditorGenSymbol.json", "", DefaultEditorContract())
-	if err != nil {
-		return err
-	}
-	if snap.SemanticDigest() != g.Editor.SemanticDigest() {
-		return fmt.Errorf("editor snapshot semantic digest drift")
-	}
-	if stable != g.EditorStable {
-		return fmt.Errorf("editor snapshot stable fingerprint drift")
-	}
-	libs, err := LoadEditorSources(fsys, ".", nil)
-	if err != nil {
-		return err
-	}
-	if len(libs) != len(g.EditorLibs) {
-		return fmt.Errorf("editor lib file count drift: loaded %d, verified %d", len(g.EditorLibs), len(libs))
-	}
-	for i := range libs {
-		if libs[i].Path != g.EditorLibs[i].Path || libs[i].Digest != g.EditorLibs[i].Digest {
-			return fmt.Errorf("editor lib %s drift", g.EditorLibs[i].Path)
-		}
-	}
-	return nil
-}
 
 func (e *EditorSnapshot) digest(canonical bool) contract.Digest {
 	if e == nil {
