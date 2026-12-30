@@ -100,6 +100,36 @@ vắng. Điểm vá đúng là tại chính handler:
   `spriteNames` của atlas khi chưa có GFile cũ — cần đọc kỹ đường đồng
   bộ atlas `F()` trước khi vá, tránh làm hỏng sprite list.
 
+## `ve()` prepare — fingerprint rẻ, công việc chuẩn bị mới đắt
+
+Số liệu lượt mở warm sau khi cài trial concurrency (PVZ 17:23 và DigAPet
+17:39 local) làm rõ chi phí không nằm ở hàm fingerprint: `fe.v` chỉ md5
+của chuỗi `metaJSON,size,mtimeMs` (đã được `io-load-yields` memo hoá
+trong tiến trình). Phần đắt là `desc.onPrepareImport` cho từng file ứng
+viên trong `ve()` (kiểm tra cache/convert trước, chạy `Math.min(ye=4)`
+worker): PVZ warm chuẩn bị 0,6–2,6s, DigAPet có lượt 32,9s khi cache
+lạnh/churn, lượt warm sau đó 1,1s. Tức prepare đắt khi phải convert
+thật hoặc kiểm cache sâu trên nhiều file, không phải do md5.
+
+Hướng tối ưu xếp theo độ chắc:
+
+1. **Nâng workerConcurrency (trial `io-ve-concurrency`, 4→12):** nếu
+   prepare là convert/check IO-bound thì thắng tuyến tính theo worker;
+   cần thí nghiệm cold-prepare đối chứng (đổi tên thư mục `Cache` của
+   project rồi mở lại) mới quy được công.
+2. **Persist memo fingerprint/prepare xuống đĩa** (`Temp/ProjectCache`,
+   cạnh `filecahce.json` hiện có): key `path|size|mtime|metaJSON` đã đủ
+   tự vô hiệu khi file đổi; lúc mở sau chỉ cần stat để khớp key thay vì
+   chạy lại prepare cho file không đổi. Trần lợi ích ~vài giây/lần mở
+   (phần prepare), ít rủi ro hơn hai phương án dưới.
+3. **Restore cây GFile từ snapshot đĩa:** `loadCache` hiện chỉ khôi phục
+   danh sách `projectFiles`, không khôi phục cây — nên llf loop phải
+   `importSingle` lại từng file và `ve()` chuẩn bị lại từ đầu. Nếu cây
+   được persist kèm fingerprint từng file, `ve()` bỏ qua được ứng viên
+   nào `FindGFile(fileId)` đã có (điều kiện sẵn có trong `ve`) và llf
+   early-hit hàng loạt. Thắng lớn nhất nhưng rủi ro nhất (stale tree
+   phải vô hiệu theo fingerprint từng file).
+
 ## Độ ưu tiên đề xuất cho các increment tiếp theo
 
 | Ưu tiên | Việc | Lợi ích kỳ vọng | Rủi ro |
