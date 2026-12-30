@@ -3,8 +3,11 @@ package sema
 import (
 	"testing"
 
+	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/frontend/ast"
+	"craftland/compiler/internal/frontend/parser"
+	"craftland/compiler/internal/source"
 )
 
 // sema-tuple-fields red tests. Semantics: V1 bind/tuple_fields.go
@@ -200,5 +203,100 @@ func TestRefTupleFieldPayload(t *testing.T) {
 	}
 	if RefTupleField.String() != "tuple_field" {
 		t.Errorf("RefTupleField.String() = %q", RefTupleField.String())
+	}
+}
+
+// TestTupleRecursiveDefaultRejected pins stock behavior
+// (probe 2026-12-30): a tuple whose field default constructs
+// the tuple itself — directly or through a mutual cycle — is
+// rejected at the declaration (stock Error_NotSupportFeature
+// at the default site), even when the tuple is never used.
+// Non-recursive nested defaults stay valid. Before the fix
+// the emit-stage default expansion recursed until stack
+// overflow.
+func TestTupleRecursiveDefaultRejected(t *testing.T) {
+	parse := func(id int, path, src string) *ast.File {
+		bag := &contract.Bag{}
+		f := parser.ParseFile(source.File{ID: contract.FileID(id), Path: path, Bytes: []byte(src)}, bag)
+		if f == nil || bag.HasErrors() {
+			t.Fatalf("parse %s: %v", path, bag.Items())
+		}
+		return f
+	}
+	cases := []struct {
+		name       string
+		header     string
+		graph      string
+		wantReject bool
+	}{
+		{"self-used", `
+tuple Node {
+  Next Node = Node{}
+}
+`, `
+import "./Lib.fcc" as Lib
+[platform_server]
+graph Main {
+  V Node = Node{}
+}
+`, true},
+		{"self-decl-only", `
+tuple Node {
+  Next Node = Node{}
+}
+`, `
+import "./Lib.fcc" as Lib
+[platform_server]
+graph Main {
+}
+`, true},
+		{"mutual", `
+tuple A {
+  Other B = B{}
+}
+tuple B {
+  Other A = A{}
+}
+`, `
+import "./Lib.fcc" as Lib
+[platform_server]
+graph Main {
+  V A = A{}
+}
+`, true},
+		{"nested-ok", `
+tuple Inner {
+  X int = 1
+}
+tuple Outer {
+  In Inner = Inner{}
+}
+`, `
+import "./Lib.fcc" as Lib
+[platform_server]
+graph Main {
+  V Outer = Outer{}
+}
+`, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			hf := parse(1, "Assets/Lib.fcc", tc.header)
+			gf := parse(2, "Assets/Main.fcg", tc.graph)
+			reg := Build([]*ast.File{gf, hf}, nil, nil, nil)
+			res := CheckProgram(reg, []*ast.File{gf, hf}, PlatformGate{})
+			rejected := false
+			for _, d := range res.Diags.Items() {
+				if d.Rule == RuleSemaTupleRecursiveDefault {
+					rejected = true
+				}
+			}
+			if tc.wantReject && !rejected {
+				t.Errorf("diags = %v, want tuple_recursive_default rejection", res.Diags.Items())
+			}
+			if !tc.wantReject && res.Diags.HasErrors() {
+				t.Errorf("diags = %v, want clean compile", res.Diags.Items())
+			}
+		})
 	}
 }

@@ -129,6 +129,14 @@ func (r *Registry) litCastAction(target TypeHandle, val CastValue, cr CastResult
 		if tok && tc == dialect.BuiltinFloat {
 			return dialect.CastLitEncodeTarget
 		}
+	case dialect.LitVector2:
+		if tok && tc == dialect.BuiltinVector2 {
+			return dialect.CastLitEncodeTarget
+		}
+	case dialect.LitVector3:
+		if tok && tc == dialect.BuiltinVector3 {
+			return dialect.CastLitEncodeTarget
+		}
 	case dialect.LitString, dialect.LitRune, dialect.LitBool, dialect.LitColor:
 		if tok && literalCarrier(lit.Kind) == tc {
 			return dialect.CastLitEncodeTarget

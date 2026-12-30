@@ -68,14 +68,16 @@ var encodeSpecialTable = map[encodeKey]encodeFunc{
 }
 
 var encodeDefaultTable = map[dialect.LiteralKind]encodeFunc{
-	dialect.LitInt:    encodeIntRange,
-	dialect.LitFloat:  encodeFloatValue,
-	dialect.LitImag:   encodeFloatValue,
-	dialect.LitString: encodeStringValue,
-	dialect.LitBool:   encodeBoolValue,
-	dialect.LitNil:    encodeNilValue,
-	dialect.LitRune:   encodeRuneValue,
-	dialect.LitColor:  encodeColorValue,
+	dialect.LitInt:     encodeIntRange,
+	dialect.LitFloat:   encodeFloatValue,
+	dialect.LitImag:    encodeFloatValue,
+	dialect.LitString:  encodeStringValue,
+	dialect.LitBool:    encodeBoolValue,
+	dialect.LitNil:     encodeNilValue,
+	dialect.LitRune:    encodeRuneValue,
+	dialect.LitColor:   encodeColorValue,
+	dialect.LitVector2: encodeVector2Value,
+	dialect.LitVector3: encodeVector3Value,
 }
 
 const (
@@ -145,6 +147,22 @@ func encodeColorValue(b *builder, lit *ir.LiteralPayload, _ ir.TypeRef, span con
 	return wire.VarValueInt(0)
 }
 
+func encodeVector2Value(b *builder, lit *ir.LiteralPayload, _ ir.TypeRef, span contract.Span) *wire.Msg {
+	if comps, ok := lit.Value.Vector2Val(); ok {
+		return wire.VarValueVector2(comps[0], comps[1])
+	}
+	b.unsupported(span, "unsupported Vector2 literal %q", lit.Text)
+	return wire.NewMsg(wire.MsgVarValue)
+}
+
+func encodeVector3Value(b *builder, lit *ir.LiteralPayload, _ ir.TypeRef, span contract.Span) *wire.Msg {
+	if comps, ok := lit.Value.Vector3Val(); ok {
+		return wire.VarValueVector3(comps[0], comps[1], comps[2])
+	}
+	b.unsupported(span, "unsupported Vector3 literal %q", lit.Text)
+	return wire.NewMsg(wire.MsgVarValue)
+}
+
 // --- enum value decode -------------------------------------------------
 
 // enumDecodeFunc is one enum-decode row's behaviour
@@ -166,8 +184,37 @@ var enumDecodeFamilyTable = map[dialect.BuiltinType]map[dialect.LiteralKind]enum
 }
 
 var enumDecodeDefaultTable = map[dialect.LiteralKind]enumDecodeFunc{
-	dialect.LitColor: decodeColorInt,
-	dialect.LitInt:   decodeIntCarrier,
+	dialect.LitColor:   decodeColorInt,
+	dialect.LitInt:     decodeIntCarrier,
+	dialect.LitFloat:   decodeFloatValue,
+	dialect.LitBool:    decodeBoolValue,
+	dialect.LitVector2: decodeVector2Value,
+	dialect.LitVector3: decodeVector3Value,
+}
+
+func decodeFloatValue(_ *builder, _ dialect.BuiltinType, v dialect.LiteralValue, _ contract.Span) (*wire.Msg, bool) {
+	if f, ok := v.Float64(); ok {
+		return wire.VarValueFloat(f), true
+	}
+	return nil, false
+}
+
+func decodeBoolValue(_ *builder, _ dialect.BuiltinType, v dialect.LiteralValue, _ contract.Span) (*wire.Msg, bool) {
+	return wire.VarValueBool(v.BoolVal()), true
+}
+
+func decodeVector2Value(_ *builder, _ dialect.BuiltinType, v dialect.LiteralValue, _ contract.Span) (*wire.Msg, bool) {
+	if comps, ok := v.Vector2Val(); ok {
+		return wire.VarValueVector2(comps[0], comps[1]), true
+	}
+	return nil, false
+}
+
+func decodeVector3Value(_ *builder, _ dialect.BuiltinType, v dialect.LiteralValue, _ contract.Span) (*wire.Msg, bool) {
+	if comps, ok := v.Vector3Val(); ok {
+		return wire.VarValueVector3(comps[0], comps[1], comps[2]), true
+	}
+	return nil, false
 }
 
 func decodeStringText(_ *builder, _ dialect.BuiltinType, v dialect.LiteralValue, _ contract.Span) (*wire.Msg, bool) {

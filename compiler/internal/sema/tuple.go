@@ -1,6 +1,9 @@
 package sema
 
-import "craftland/compiler/internal/frontend/ast"
+import (
+	"craftland/compiler/internal/contract"
+	"craftland/compiler/internal/frontend/ast"
+)
 
 // Tuple typing ports V1 bind/tuple_fields.go (audit 15.20)
 // over handles: field reads by declaration slot (the tuple
@@ -152,4 +155,138 @@ func (g *defaultGuard) Enter(target SymbolID) bool {
 // Leave ends a tuple's default binding.
 func (g *defaultGuard) Leave(target SymbolID) {
 	delete(g.active, target)
+}
+
+// tupleDefaultEdge is one field default constructing another
+// tuple: from is the declaring tuple, to is the constructed
+// tuple (checker-verdict identity), span is the construction
+// site inside the default.
+type tupleDefaultEdge struct {
+	from SymbolID
+	to   SymbolID
+	span contract.Span
+}
+
+// checkTupleRecursiveDefaults rejects tuple declarations
+// whose field defaults construct tuples in a cycle (direct
+// self-reference or mutual recursion). Stock rejects these
+// at the declaration (Error_NotSupportFeature at the default
+// site, probe 2026-12-30); without the check, emit's default
+// expansion recurses until stack overflow. Edges resolve
+// through checker verdicts on TupleLitExpr nodes inside
+// field initializers; distinct acyclic nesting is untouched.
+// defaultGuard bounds the reachability walk per edge.
+func (c *checker) checkTupleRecursiveDefaults() {
+	edges := map[SymbolID][]tupleDefaultEdge{}
+	for _, sym := range c.reg.Symbols() {
+		if sym.ID.Kind != KindTuple || sym.ID.Origin != OriginProject {
+			continue
+		}
+		d, ok := c.reg.declOf(sym.ID).(*ast.TupleDecl)
+		if !ok {
+			continue
+		}
+		for i := range d.Fields {
+			init := d.Fields[i].Init
+			if init == nil {
+				continue
+			}
+			collectTupleLitTargets(init, func(tl *ast.TupleLitExpr) {
+				rv, has := c.res.ByNode[tl]
+				if !has {
+					return
+				}
+				to, isNamed := namedTarget(rv.Type)
+				if !isNamed || to.Kind != KindTuple {
+					return
+				}
+				edges[sym.ID] = append(edges[sym.ID], tupleDefaultEdge{from: sym.ID, to: to, span: tl.Span()})
+			})
+		}
+	}
+	reported := map[tupleDefaultEdge]bool{}
+	for _, list := range edges {
+		for _, e := range list {
+			if reported[e] {
+				continue
+			}
+			guard := newDefaultGuard()
+			if e.to == e.from || tupleDefaultReaches(edges, e.to, e.from, guard) {
+				reported[e] = true
+				c.diag(RuleSemaTupleRecursiveDefault, e.span,
+					"tuple %s default recursively constructs itself through %s", e.from.Name, e.to.Name)
+			}
+		}
+	}
+}
+
+// tupleDefaultReaches reports whether `from` can construct
+// `target` through field defaults, with defaultGuard cutting
+// cyclic re-entry along the current walk path.
+func tupleDefaultReaches(edges map[SymbolID][]tupleDefaultEdge, from, target SymbolID, guard *defaultGuard) bool {
+	if from == target {
+		return true
+	}
+	if !guard.Enter(from) {
+		return false
+	}
+	defer guard.Leave(from)
+	for _, e := range edges[from] {
+		if tupleDefaultReaches(edges, e.to, target, guard) {
+			return true
+		}
+	}
+	return false
+}
+
+// collectTupleLitTargets visits every TupleLitExpr inside e
+// (anonymous-function bodies excluded: constructing a tuple
+// there is a call-time act, not a default expansion).
+func collectTupleLitTargets(e ast.Expr, visit func(*ast.TupleLitExpr)) {
+	switch v := e.(type) {
+	case *ast.TupleLitExpr:
+		visit(v)
+		for i := range v.Fields {
+			collectTupleLitTargets(v.Fields[i].Value, visit)
+		}
+	case *ast.ParenExpr:
+		collectTupleLitTargets(v.Value, visit)
+	case *ast.VectorLitExpr:
+		for _, el := range v.Elems {
+			collectTupleLitTargets(el, visit)
+		}
+	case *ast.ListLitExpr:
+		for _, el := range v.Elems {
+			collectTupleLitTargets(el, visit)
+		}
+	case *ast.MapLitExpr:
+		for _, it := range v.Items {
+			collectTupleLitTargets(it.Key, visit)
+			collectTupleLitTargets(it.Value, visit)
+		}
+	case *ast.LocStringLitExpr:
+		collectTupleLitTargets(v.Text, visit)
+		if v.Args != nil {
+			collectTupleLitTargets(v.Args, visit)
+		}
+	case *ast.CallExpr:
+		collectTupleLitTargets(v.Callee, visit)
+		for _, a := range v.Args {
+			collectTupleLitTargets(a, visit)
+		}
+	case *ast.MemberExpr:
+		collectTupleLitTargets(v.Object, visit)
+	case *ast.IndexExpr:
+		collectTupleLitTargets(v.Object, visit)
+		collectTupleLitTargets(v.Index, visit)
+	case *ast.GenericPostfixExpr:
+		collectTupleLitTargets(v.Object, visit)
+	case *ast.UnaryExpr:
+		collectTupleLitTargets(v.Value, visit)
+	case *ast.BinaryExpr:
+		collectTupleLitTargets(v.Left, visit)
+		collectTupleLitTargets(v.Right, visit)
+	case *ast.CastExpr:
+		collectTupleLitTargets(v.Value, visit)
+	}
 }

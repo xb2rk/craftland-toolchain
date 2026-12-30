@@ -234,7 +234,18 @@ func (b *builder) emitTupleValue(fc *fnCtx, e *ir.Expr) *wire.Msg {
 			// (stock materializes tuple defaults verbatim,
 			// e.g. Size float = 1.0, MergeTier int = -1);
 			// zeroValue is only the no-default fallback.
+			// Recursive defaults are rejected in sema (stock
+			// Error_NotSupportFeature); the depth bound here
+			// is the backstop that keeps any missed cycle a
+			// diagnostic instead of a stack overflow.
+			if fc.tupleDefaultDepth >= 100 {
+				b.unsupported(df.Init.Span, "tuple default expansion too deep (recursive default?)")
+				items = append(items, wire.NewMsg(wire.MsgVarValue))
+				continue
+			}
+			fc.tupleDefaultDepth++
 			items = append(items, b.emitValueExpr(fc, df.Init))
+			fc.tupleDefaultDepth--
 		} else {
 			items = append(items, b.zeroValue(fieldTypeOf(df)))
 		}

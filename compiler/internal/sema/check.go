@@ -9,22 +9,23 @@ import (
 // the checker that emits them (contract.RuleID stays Phase 1-2
 // vocabulary); parity maps these to stock error codes later.
 const (
-	RuleSemaUnresolvedName    contract.RuleID = "sema.unresolved_name"
-	RuleSemaAmbiguousName     contract.RuleID = "sema.ambiguous_name"
-	RuleSemaTypeUnknown       contract.RuleID = "sema.type_unknown"
-	RuleSemaAssignMismatch    contract.RuleID = "sema.assign_mismatch"
-	RuleSemaReturnMismatch    contract.RuleID = "sema.return_mismatch"
-	RuleSemaConditionInvalid  contract.RuleID = "sema.condition_invalid"
-	RuleSemaOperandInvalid    contract.RuleID = "sema.operand_invalid"
-	RuleSemaJumpOutsideLoop   contract.RuleID = "sema.jump_outside_loop"
-	RuleSemaSwitchUnsupported contract.RuleID = "sema.switch_unsupported"
-	RuleSemaCallNone          contract.RuleID = "sema.call_none"
-	RuleSemaCallAmbiguous     contract.RuleID = "sema.call_ambiguous"
-	RuleSemaCallMode          contract.RuleID = "sema.call_mode"
-	RuleSemaOutArg            contract.RuleID = "sema.out_arg"
-	RuleSemaPlatform          contract.RuleID = "sema.platform"
-	RuleSemaImport            contract.RuleID = "sema.import"
-	RuleSemaUnhandled         contract.RuleID = "sema.unhandled"
+	RuleSemaUnresolvedName        contract.RuleID = "sema.unresolved_name"
+	RuleSemaAmbiguousName         contract.RuleID = "sema.ambiguous_name"
+	RuleSemaTypeUnknown           contract.RuleID = "sema.type_unknown"
+	RuleSemaAssignMismatch        contract.RuleID = "sema.assign_mismatch"
+	RuleSemaReturnMismatch        contract.RuleID = "sema.return_mismatch"
+	RuleSemaConditionInvalid      contract.RuleID = "sema.condition_invalid"
+	RuleSemaOperandInvalid        contract.RuleID = "sema.operand_invalid"
+	RuleSemaJumpOutsideLoop       contract.RuleID = "sema.jump_outside_loop"
+	RuleSemaSwitchUnsupported     contract.RuleID = "sema.switch_unsupported"
+	RuleSemaCallNone              contract.RuleID = "sema.call_none"
+	RuleSemaCallAmbiguous         contract.RuleID = "sema.call_ambiguous"
+	RuleSemaCallMode              contract.RuleID = "sema.call_mode"
+	RuleSemaOutArg                contract.RuleID = "sema.out_arg"
+	RuleSemaPlatform              contract.RuleID = "sema.platform"
+	RuleSemaImport                contract.RuleID = "sema.import"
+	RuleSemaUnhandled             contract.RuleID = "sema.unhandled"
+	RuleSemaTupleRecursiveDefault contract.RuleID = "sema.tuple_recursive_default"
 )
 
 // RuleID is checker diagnostic vocabulary shorthand.
@@ -80,6 +81,7 @@ func CheckProgram(reg *Registry, files []*ast.File, gate PlatformGate) CheckResu
 		}
 		c.checkFile(f)
 	}
+	c.checkTupleRecursiveDefaults()
 	c.recordUnwalkedSignatures()
 	return res
 }

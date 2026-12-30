@@ -545,3 +545,87 @@ func TestRefEnumValuePayload(t *testing.T) {
 		t.Errorf("RefEnumValue.String() = %q", RefEnumValue.String())
 	}
 }
+
+// TestResolveEnumItemBoolFloatVectorCarriers pins stock enum
+// carrier acceptance (probe 2026-12-30, stock dac143): bool,
+// float and vector-literal members resolve with their literal
+// carriers (Toggle->bool, [element float] Weight->float,
+// Offset->Vector2), while a bare member in a non-int enum is
+// an int-type mismatch (stock Error_EnumElementTypeMismatch:
+// "expected float/string, actually int") and all-bare enums
+// stay sequential int.
+func TestResolveEnumItemBoolFloatVectorCarriers(t *testing.T) {
+	floatLit := func(text string) *ast.LiteralExpr {
+		return &ast.LiteralExpr{Kind: ast.LitFloat, Text: text,
+			Value: ast.ParseLiteralValue(dialect.LitFloat, text, false)}
+	}
+	project := &ast.File{Path: "project/E.fcc", Imports: []*ast.ImportDecl{
+		{Lib: true, Path: `"Lib.fcc"`, Alias: "Lib"},
+	}}
+	builtin := &ast.File{Path: "Lib.fcc", HeaderDecls: []ast.Decl{
+		enumDecl("Toggle", "",
+			enumMember("Off", "false", ast.LitBool),
+			enumMember("On", "true", ast.LitBool)),
+		enumDecl("Weight", "float",
+			enumMember("Half", "0.5", ast.LitFloat),
+			enumMember("Full", "1.0", ast.LitFloat)),
+		enumDecl("Offset", "",
+			ast.EnumMember{Name: "Ahead", Value: &ast.VectorLitExpr{
+				Head:  "Vector2",
+				Elems: []ast.Expr{floatLit("1.0"), floatLit("2.0")},
+			}}),
+		enumDecl("BareStringMix", "",
+			enumMember("A", `"x"`, ast.LitString),
+			ast.EnumMember{Name: "B"}),
+		enumDecl("AllBare", "",
+			ast.EnumMember{Name: "Lo"},
+			ast.EnumMember{Name: "Hi"}),
+	}}
+	reg := Build([]*ast.File{project}, []*ast.File{builtin}, nil, nil)
+	from := reg.SourceModule("project/E.fcc")
+
+	got, ok := reg.ResolveEnumItem(from, "Toggle", "On", false)
+	if !ok {
+		t.Fatalf("Toggle.On must resolve (stock accepts bool enums)")
+	}
+	if c, isSc := scalarCarrierOfT(got.Base); !isSc || c != dialect.BuiltinBool {
+		t.Errorf("Toggle base = %v, want bool carrier", c)
+	}
+	if got.Value.Kind != dialect.LitBool || !got.Value.BoolVal() {
+		t.Errorf("Toggle.On value = %+v, want LitBool true", got.Value)
+	}
+	got, ok = reg.ResolveEnumItem(from, "Weight", "Full", false)
+	if !ok {
+		t.Fatalf("Weight.Full must resolve (stock accepts float enums)")
+	}
+	if c, isSc := scalarCarrierOfT(got.Base); !isSc || c != dialect.BuiltinFloat {
+		t.Errorf("Weight base = %v, want float carrier", c)
+	}
+	if got.Value.Kind != dialect.LitFloat {
+		t.Errorf("Weight.Full value kind = %v, want LitFloat", got.Value.Kind)
+	} else if f, ok := got.Value.Float64(); !ok || f != 1.0 {
+		t.Errorf("Weight.Full value = %v,%v, want 1.0", f, ok)
+	}
+	got, ok = reg.ResolveEnumItem(from, "Offset", "Ahead", false)
+	if !ok {
+		t.Fatalf("Offset.Ahead must resolve (stock accepts vector enums)")
+	}
+	if c, isSc := scalarCarrierOfT(got.Base); !isSc || c != dialect.BuiltinVector2 {
+		t.Errorf("Offset base = %v, want Vector2 carrier", c)
+	}
+	if got.Value.Kind != dialect.LitVector2 {
+		t.Errorf("Offset.Ahead value kind = %v, want LitVector2", got.Value.Kind)
+	} else if comps, ok := got.Value.Vector2Val(); !ok || comps != [2]float64{1, 2} {
+		t.Errorf("Offset.Ahead comps = %v,%v, want [1 2]", comps, ok)
+	}
+	if _, ok := reg.ResolveEnumItem(from, "BareStringMix", "B", false); ok {
+		t.Errorf("bare member in string enum must reject (stock: bare votes int, mismatch)")
+	}
+	got, ok = reg.ResolveEnumItem(from, "AllBare", "Hi", false)
+	if !ok {
+		t.Fatalf("all-bare enum must resolve as sequential int")
+	}
+	if n, _ := got.Value.Int64(); n != 1 {
+		t.Errorf("AllBare.Hi = %d, want sequential 1", n)
+	}
+}

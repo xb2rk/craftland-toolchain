@@ -125,6 +125,30 @@ locals) — fish-it is the clean three-way lane.
     `TestImplicitEnumValueLiteral`,
     `TestEditorEnumIntOverDefineValue`. PVZ PlayerLoadout canonical
     diff after fix: only the two known Int64 hash-ID artifacts.
+12. **Bool/float/vector enum carriers** (2026-12-30, ProducerVersion
+    10; stock-probed, V1 agrees): `decodeEnumMembers` only accepted
+    int/string/rune/color, so `Toggle` (bool), `[element float]
+    Weight`, and `Offset` (Vector2) all failed `unresolved_name`
+    while stock compiles them (`ItemTypeID` pins 2/4/159). Fix:
+    bool/float/vector-lit votes in decode + base inference,
+    `dialect.LitVector2/LitVector3` synthetic values, emit
+    enum-decode rows. Stock also votes bare members as **int**
+    (`Error_EnumElementTypeMismatch` for bare-in-float/string/
+    color enums) — decode follows stock there, where V1's
+    string-bare=empty diverges. Tests:
+    `TestResolveEnumItemBoolFloatVectorCarriers`,
+    `TestEmitEnumBoolFloatVectorDecode`,
+    `TestEmitAssemblyEnumCarrierPins`.
+13. **Recursive tuple defaults** (2026-12-30, ProducerVersion 10;
+    stock-probed): `tuple Node { Next Node = Node{} }` crashed
+    the candidate with stack overflow (emit default expansion
+    recursed; `defaultGuard` had no callers) while stock rejects
+    at the declaration (`Error_NotSupportFeature`, decl-only
+    included) and V1 rejects via its guard. Fix:
+    `checkTupleRecursiveDefaults` (checker-verdict edges +
+    guard reachability, `sema.tuple_recursive_default`) plus an
+    emit depth backstop. Tests: `TestTupleRecursiveDefaultRejected`
+    (self-used, self-decl-only, mutual, nested-ok control).
 
 ## Post-fix 6-project audit (2026-12-30, frozen snapshots)
 

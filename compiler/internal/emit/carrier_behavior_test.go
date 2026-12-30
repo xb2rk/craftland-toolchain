@@ -43,6 +43,7 @@ func TestCarrierBehaviorTablesExhaustive(t *testing.T) {
 	kinds := []dialect.LiteralKind{
 		dialect.LitInt, dialect.LitFloat, dialect.LitImag, dialect.LitString,
 		dialect.LitRune, dialect.LitBool, dialect.LitNil, dialect.LitColor,
+		dialect.LitVector2, dialect.LitVector3,
 	}
 	for _, k := range kinds {
 		if fn, ok := encodeDefaultTable[k]; !ok || fn == nil {

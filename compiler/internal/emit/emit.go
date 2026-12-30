@@ -103,6 +103,11 @@ type fnCtx struct {
 	nextSlot   int
 	slotBase   int
 	declScopes []map[string]string
+	// tupleDefaultDepth counts nested tuple-default expansions
+	// on this context path; the sema recursive-default check
+	// is primary, this bound is the emit backstop so a missed
+	// cycle degrades to a diagnostic instead of stack overflow.
+	tupleDefaultDepth int
 }
 
 func newFnCtx(b *builder, g *ir.Graph, module string, fields map[string]string, paramStart int) *fnCtx {

@@ -48,7 +48,10 @@ const (
 	// v9: define-typed zero slots emit empty VarValue (was
 	// carrier zero); manifest element-enum keys join forward
 	// (numeric ID collision fix).
-	ProducerVersion  = "9"
+	// v10: bool/float/vector-carried enums resolve and emit
+	// (was unresolved); recursive tuple defaults rejected in
+	// sema (was stack overflow).
+	ProducerVersion  = "10"
 	SchemaVersion    = "ob56-wire-1"
 	ValidatorVersion = "r1"
 

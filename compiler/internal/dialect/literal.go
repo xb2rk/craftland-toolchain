@@ -16,6 +16,12 @@ const (
 	LitBool
 	LitNil
 	LitColor
+	// LitVector2/LitVector3 are synthetic literal values minted
+	// by sema for vector-carried enum members (stock probe
+	// 2026-12-30: Vector2{1.0, 2.0} as an enum member value);
+	// appended so existing kind values stay frozen.
+	LitVector2
+	LitVector3
 )
 
 // Decimal holds the exact decimal parts of a numeric literal:
@@ -110,6 +116,24 @@ type ColorLit struct {
 
 func (*ColorLit) isLiteralPayload() {}
 
+// Vector2Lit is a LitVector2 value: the resolved components
+// of a Vector2{...} enum member (stock probe 2026-12-30).
+type Vector2Lit struct {
+	Comps [2]float64
+	OK    bool
+}
+
+func (*Vector2Lit) isLiteralPayload() {}
+
+// Vector3Lit is a LitVector3 value: the resolved components
+// of a Vector3{...} enum member.
+type Vector3Lit struct {
+	Comps [3]float64
+	OK    bool
+}
+
+func (*Vector3Lit) isLiteralPayload() {}
+
 // NilLit is a LitNil value: no payload.
 type NilLit struct{}
 
@@ -124,6 +148,18 @@ func IntLiteralOf(n int64) LiteralValue {
 // StringLiteralOf builds a LitString value from decoded text.
 func StringLiteralOf(s string) LiteralValue {
 	return LiteralValue{Kind: LitString, Lit: &StringLit{Str: s}}
+}
+
+// Vector2LiteralOf builds a LitVector2 value from resolved
+// components (sema enum-member synthesis).
+func Vector2LiteralOf(comps [2]float64) LiteralValue {
+	return LiteralValue{Kind: LitVector2, Lit: &Vector2Lit{Comps: comps, OK: true}}
+}
+
+// Vector3LiteralOf builds a LitVector3 value from resolved
+// components (sema enum-member synthesis).
+func Vector3LiteralOf(comps [3]float64) LiteralValue {
+	return LiteralValue{Kind: LitVector3, Lit: &Vector3Lit{Comps: comps, OK: true}}
 }
 
 // Int64 returns the int64 payload when the value is a
@@ -187,4 +223,20 @@ func (v LiteralValue) ColorVal() (int64, bool) {
 		return p.Color, true
 	}
 	return 0, false
+}
+
+// Vector2Val returns the components of a LitVector2 value.
+func (v LiteralValue) Vector2Val() ([2]float64, bool) {
+	if p, ok := v.Lit.(*Vector2Lit); ok && p.OK {
+		return p.Comps, true
+	}
+	return [2]float64{}, false
+}
+
+// Vector3Val returns the components of a LitVector3 value.
+func (v LiteralValue) Vector3Val() ([3]float64, bool) {
+	if p, ok := v.Lit.(*Vector3Lit); ok && p.OK {
+		return p.Comps, true
+	}
+	return [3]float64{}, false
 }

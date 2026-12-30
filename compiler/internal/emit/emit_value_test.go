@@ -855,3 +855,58 @@ func TestEmitStrippedLogAPIDebugGate(t *testing.T) {
 		t.Errorf("debug log call opcode = %d, want builtin API ID 9201", code)
 	}
 }
+
+// TestEmitEnumBoolFloatVectorDecode pins stock enum operand
+// shapes for bool/float/vector-carried enums (probe
+// 2026-12-30): Toggle.On encodes BoolValue, Weight.Full
+// FloatValue, Offset.Ahead Vector2Value — never undecodable.
+func TestEmitEnumBoolFloatVectorDecode(t *testing.T) {
+	deps := emit.Deps{IntrinsicAPIs: emit.BuildIntrinsicAPIs(mirrorReg(testMirror()).APIID)}
+	member := func(enumName, memberName string, carrier dialect.BuiltinType, val dialect.LiteralValue) *ir.Expr {
+		return &ir.Expr{
+			Kind: ir.ExprMember, Span: sp(4, 3), HasType: true,
+			Type: ir.TypeRef{Class: ir.TypeNamed, ScalarCarrier: carrier,
+				Payload: &ir.NamedTypePayload{Name: enumName}},
+			Ref: sema.NewEnumValueRef(moodEnumID, memberName, sema.ScalarType(carrier), val),
+			Payload: &ir.MemberPayload{
+				Object: identE(enumName, -1, sema.Ref{}, scalar(carrier), sp(4, 3)),
+				Name:   memberName, NameSpan: sp(4, 8),
+			},
+		}
+	}
+	// Bool.
+	v, bag := emitFieldInit(t,
+		member("Toggle", "On", dialect.BuiltinBool,
+			dialect.LiteralValue{Kind: dialect.LitBool, Lit: &dialect.BoolLit{Bool: true}}),
+		scalar(dialect.BuiltinBool), deps)
+	if bag.HasErrors() {
+		t.Fatalf("bool enum diags: %v", bag.Items())
+	}
+	if bv, ok := v.GetVar(wire.VarValue_BoolValue); !ok || bv != 1 {
+		t.Errorf("Toggle.On = %d,%v want BoolValue 1", bv, ok)
+	}
+	// Float.
+	v, bag = emitFieldInit(t,
+		member("Weight", "Full", dialect.BuiltinFloat,
+			ast.ParseLiteralValue(dialect.LitFloat, "1.0", false)),
+		scalar(dialect.BuiltinFloat), deps)
+	if bag.HasErrors() {
+		t.Fatalf("float enum diags: %v", bag.Items())
+	}
+	fb := v.GetBytes(wire.VarValue_FloatValue)
+	if len(fb) != 4 || math.Float32frombits(binary.LittleEndian.Uint32(fb)) != 1.0 {
+		t.Errorf("Weight.Full float bytes = %x, want 1.0", fb)
+	}
+	// Vector2.
+	v, bag = emitFieldInit(t,
+		member("Offset", "Ahead", dialect.BuiltinVector2,
+			dialect.Vector2LiteralOf([2]float64{1, 2})),
+		scalar(dialect.BuiltinVector2), deps)
+	if bag.HasErrors() {
+		t.Fatalf("vector enum diags: %v", bag.Items())
+	}
+	wantVec := wire.VarValueVector2(1, 2).GetBytes(wire.VarValue_Vector2Value)
+	if got := v.GetBytes(wire.VarValue_Vector2Value); string(got) != string(wantVec) {
+		t.Errorf("Offset.Ahead vector bytes = %x, want %x", got, wantVec)
+	}
+}

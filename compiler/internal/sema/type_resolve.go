@@ -262,6 +262,15 @@ func (r *Registry) enumBaseHandle(d *ast.EnumDecl, from Module) (TypeHandle, boo
 		}
 	}
 	for _, m := range d.Members {
+		if vl, ok := m.Value.(*ast.VectorLitExpr); ok && vl != nil {
+			switch vl.Head {
+			case "Vector2":
+				return ScalarType(dialect.BuiltinVector2), true
+			case "Vector3":
+				return ScalarType(dialect.BuiltinVector3), true
+			}
+			break
+		}
 		lit, ok := m.Value.(*ast.LiteralExpr)
 		if !ok {
 			continue
@@ -271,10 +280,11 @@ func (r *Registry) enumBaseHandle(d *ast.EnumDecl, from Module) (TypeHandle, boo
 			return ScalarType(dialect.BuiltinString), true
 		case ast.LitColor:
 			return ScalarType(dialect.BuiltinColor), true
-		case ast.LitInt, ast.LitFloat, ast.LitImag, ast.LitBool:
-			// int-backed per V1 inference for numeric members;
-			// float/bool members are rejected by the enum
-			// family, not silently typed here.
+		case ast.LitBool:
+			return ScalarType(dialect.BuiltinBool), true
+		case ast.LitFloat:
+			return ScalarType(dialect.BuiltinFloat), true
+		case ast.LitInt, ast.LitImag:
 			return ScalarType(dialect.BuiltinInt), true
 		}
 		break

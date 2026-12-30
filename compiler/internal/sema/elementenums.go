@@ -41,9 +41,13 @@ type ResolvedEnumItem struct {
 
 // enumMemberValue computes one member's typed value: the
 // explicit literal's frontend-parsed value (sign already
-// folded), else the running sequential int value. Sequential
-// tracking follows the historical rule — only LitInt members
-// whose value parsed advance the counter.
+// folded), a vector literal's resolved components, else the
+// running sequential int value. Sequential tracking follows
+// the historical rule — only LitInt members whose value
+// parsed advance the counter. Bare members only reach here
+// in int-carrier enums (decodeEnumMembers votes bare=int,
+// stock probe 2026-12-30), so the sequential stamp is the
+// stock shape.
 func enumMemberValue(d *ast.EnumDecl, member string) dialect.LiteralValue {
 	var next int64
 	for _, m := range d.Members {
@@ -53,6 +57,8 @@ func enumMemberValue(d *ast.EnumDecl, member string) dialect.LiteralValue {
 			if n, ok2 := v.Int64(); ok2 {
 				next = n + 1
 			}
+		} else if vl, ok := m.Value.(*ast.VectorLitExpr); ok && vl != nil {
+			v = vectorEnumMemberValue(vl)
 		} else {
 			v = dialect.IntLiteralOf(next)
 			next++
@@ -64,21 +70,85 @@ func enumMemberValue(d *ast.EnumDecl, member string) dialect.LiteralValue {
 	return dialect.LiteralValue{}
 }
 
+// vectorEnumMemberValue resolves a Vector2{...}/Vector3{...}
+// enum member to its typed literal value. Components must be
+// numeric literals (int spellings widen to float); anything
+// else yields the zero LiteralValue and decodeEnumMembers
+// rejects the declaration upstream.
+func vectorEnumMemberValue(vl *ast.VectorLitExpr) dialect.LiteralValue {
+	comps := make([]float64, 0, len(vl.Elems))
+	for _, el := range vl.Elems {
+		lit, ok := el.(*ast.LiteralExpr)
+		if !ok || lit == nil {
+			return dialect.LiteralValue{}
+		}
+		if f, ok := lit.Value.Float64(); ok {
+			comps = append(comps, f)
+			continue
+		}
+		if n, ok := lit.Value.Int64(); ok {
+			comps = append(comps, float64(n))
+			continue
+		}
+		return dialect.LiteralValue{}
+	}
+	switch vl.Head {
+	case "Vector2":
+		if len(comps) == 2 {
+			return dialect.Vector2LiteralOf([2]float64{comps[0], comps[1]})
+		}
+	case "Vector3":
+		if len(comps) == 3 {
+			return dialect.Vector3LiteralOf([3]float64{comps[0], comps[1], comps[2]})
+		}
+	}
+	return dialect.LiteralValue{}
+}
+
 // decodeEnumMembers validates an enum declaration's members:
-// every literal member must share one carrier class
-// (int/string/color) and names must be unique. Bare members
-// (no literal) do not vote; an enum with no voting member
-// (stock ItemIDType, project protocol enums) defaults to the
-// int carrier and stays valid (V1 carrier.EnumCarrierKind).
+// every member must share one carrier class and names must
+// be unique. Carriers by spelling: int, string/rune, color,
+// bool, float, Vector2, Vector3 (stock probe 2026-12-30:
+// bool/float/vector enums compile with those item types).
+// A bare member votes INT (stock Error_EnumElementTypeMismatch
+// "expected float/string, actually int" for bare members in
+// float/string enums), so a bare member is only valid in
+// int enums (stock ItemIDType, project protocol enums) where
+// it takes the sequential value.
 func decodeEnumMembers(d *ast.EnumDecl) (dialect.BuiltinType, bool) {
 	var carrier dialect.BuiltinType
 	seen := map[string]bool{}
+	vote := func(c dialect.BuiltinType) bool {
+		if carrier == 0 {
+			carrier = c
+			return true
+		}
+		return carrier == c
+	}
 	for _, m := range d.Members {
 		if seen[m.Name] {
 			return 0, false
 		}
 		seen[m.Name] = true
 		if m.Value == nil {
+			if !vote(dialect.BuiltinInt) {
+				return 0, false
+			}
+			continue
+		}
+		if vl, ok := m.Value.(*ast.VectorLitExpr); ok && vl != nil {
+			var c dialect.BuiltinType
+			switch vl.Head {
+			case "Vector2":
+				c = dialect.BuiltinVector2
+			case "Vector3":
+				c = dialect.BuiltinVector3
+			default:
+				return 0, false
+			}
+			if v := vectorEnumMemberValue(vl); v.Kind == 0 || !vote(c) {
+				return 0, false
+			}
 			continue
 		}
 		lit, ok := m.Value.(*ast.LiteralExpr)
@@ -93,17 +163,19 @@ func decodeEnumMembers(d *ast.EnumDecl) (dialect.BuiltinType, bool) {
 			c = dialect.BuiltinString
 		case ast.LitColor:
 			c = dialect.BuiltinColor
+		case ast.LitBool:
+			c = dialect.BuiltinBool
+		case ast.LitFloat:
+			c = dialect.BuiltinFloat
 		default:
 			return 0, false
 		}
-		if carrier == 0 {
-			carrier = c
-		} else if carrier != c {
+		if !vote(c) {
 			return 0, false
 		}
 	}
 	if carrier == 0 {
-		carrier = dialect.BuiltinInt // V1 EnumCarrierKind no-vote default
+		carrier = dialect.BuiltinInt
 	}
 	return carrier, true
 }

@@ -383,3 +383,78 @@ func TestEmitAssemblyPresence(t *testing.T) {
 		}
 	}
 }
+
+// TestEmitAssemblyEnumCarrierPins pins stock enum assembly
+// item types for bool/float/vector-carried enums (probe
+// 2026-12-30: Toggle ItemTypeID=bool pin 2, Weight=float 4,
+// Offset=Vector2 159) driven by the lower-stamped
+// ElemCarrier, with items encoded in the carrier shape.
+func TestEmitAssemblyEnumCarrierPins(t *testing.T) {
+	sym := func(name string) sema.SymbolID {
+		return sema.SymbolID{Origin: sema.OriginProject, Module: "Assets/Types.fcc", Kind: sema.KindEnum, Name: name}
+	}
+	header := func(name string, id dialect.ID, carrier dialect.BuiltinType, members []ir.EnumMemberIR) ir.HeaderDecl {
+		return ir.HeaderDecl{
+			Kind: ir.HeaderEnum, Name: name, SymbolID: id, HasSymbol: true,
+			Symbol: sym(name), Module: "Assets/Types.fcc",
+			Payload: &ir.EnumHeaderPayload{Members: members, ElemCarrier: carrier},
+		}
+	}
+	boolT := scalar(dialect.BuiltinBool)
+	floatT := scalar(dialect.BuiltinFloat)
+	vec2T := scalar(dialect.BuiltinVector2)
+	file := &ir.File{
+		Path: "Assets/Types.fcc", Kind: ir.HeaderFileKind,
+		Headers: []ir.HeaderDecl{
+			header("Toggle", 9001, dialect.BuiltinBool, []ir.EnumMemberIR{
+				{Name: "Off", Value: litExpr(dialect.LitBool, "false", boolT, sp(2, 3))},
+				{Name: "On", Value: litExpr(dialect.LitBool, "true", boolT, sp(3, 3))},
+			}),
+			header("Weight", 9002, dialect.BuiltinFloat, []ir.EnumMemberIR{
+				{Name: "Full", Value: litExpr(dialect.LitFloat, "1.0", floatT, sp(5, 3))},
+			}),
+			header("Offset", 9003, dialect.BuiltinVector2, []ir.EnumMemberIR{
+				{Name: "Ahead", Value: &ir.Expr{
+					Kind: ir.ExprVectorLit, Span: sp(7, 3), Type: vec2T, HasType: true,
+					Payload: &ir.VectorPayload{Head: "Vector2", Carrier: dialect.BuiltinVector2,
+						Elems: []*ir.Expr{
+							litExpr(dialect.LitFloat, "1.0", floatT, sp(7, 12)),
+							litExpr(dialect.LitFloat, "2.0", floatT, sp(7, 17)),
+						}},
+				}},
+			}),
+		},
+	}
+	out, bag := emit.EmitAssemblies([]*ir.File{file}, emit.Deps{
+		GraphID: assembly.GraphIDFunc(nil), DisplayPath: assembly.DisplayPathFunc(),
+	}, 0)
+	if bag.HasErrors() {
+		t.Fatalf("diags: %v", bag.Items())
+	}
+	if len(out) != 1 {
+		t.Fatalf("assemblies = %d, want 1", len(out))
+	}
+	enums := map[string]*wire.Msg{}
+	for _, e := range out[0].Msg.GetMessages(wire.Assembly_CustomEnumData) {
+		enums[e.GetString(wire.EnumType_Name)] = e
+	}
+	for name, want := range map[string]uint64{"Toggle": 2, "Weight": 4, "Offset": 159} {
+		em, ok := enums[name]
+		if !ok {
+			t.Fatalf("enum %s assembly missing", name)
+		}
+		if it, _ := em.GetVar(wire.EnumType_ItemTypeID); it != want {
+			t.Errorf("%s ItemTypeID = %d, want stock pin %d", name, it, want)
+		}
+	}
+	if items := enums["Toggle"].GetMessages(wire.EnumType_ItemData); len(items) != 2 {
+		t.Fatalf("Toggle items = %d", len(items))
+	} else if bv, ok := items[1].GetMessage(wire.EnumItem_Value).GetVar(wire.VarValue_BoolValue); !ok || bv != 1 {
+		t.Errorf("Toggle.On item = %d,%v want BoolValue 1", bv, ok)
+	}
+	if items := enums["Offset"].GetMessages(wire.EnumType_ItemData); len(items) != 1 {
+		t.Fatalf("Offset items = %d", len(items))
+	} else if got := items[0].GetMessage(wire.EnumItem_Value).GetBytes(wire.VarValue_Vector2Value); len(got) == 0 {
+		t.Errorf("Offset.Ahead item carries no Vector2Value")
+	}
+}
