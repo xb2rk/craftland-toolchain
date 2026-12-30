@@ -3,8 +3,11 @@ package sema
 import (
 	"testing"
 
+	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/frontend/ast"
+	"craftland/compiler/internal/frontend/parser"
+	"craftland/compiler/internal/source"
 )
 
 // sema-call-candidates red tests. Semantics: V1 bind/binding_calls.go
@@ -345,6 +348,14 @@ func TestDisambiguateFuncValue(t *testing.T) {
 	if st != MatchAmbiguous {
 		t.Errorf("duplicate sigs = %d/%v, want Ambiguous", idx, st)
 	}
+	// Single candidate with a mismatched expected type still
+	// binds (stock probe 2026-12-30: unique func value binds
+	// regardless of expected signature; strict positions
+	// reject later at compatibility).
+	idx, st = DisambiguateFuncValue(cands[:1], &other)
+	if st != MatchFound || idx != 0 {
+		t.Errorf("single+mismatch = %d/%v, want 0/Found (stock unique-bind)", idx, st)
+	}
 }
 
 func TestCandidateFromDecl(t *testing.T) {
@@ -412,5 +423,89 @@ func TestRefCallPayload(t *testing.T) {
 	}
 	if RefCall.String() != "call" {
 		t.Errorf("RefCall.String() = %q", RefCall.String())
+	}
+}
+
+// TestCheckerFuncValueReturnSignatureLax pins stock behavior
+// (probe 2026-12-30): returning a func value whose signature
+// differs from the declared result func type is ACCEPTED
+// (params and result both unchecked, member and bare-ident
+// forms alike, plain local reads too), while decl-init,
+// assignment, and call-arg positions reject the mismatch.
+func TestCheckerFuncValueReturnSignatureLax(t *testing.T) {
+	parse := func(id int, path, src string) *ast.File {
+		bag := &contract.Bag{}
+		f := parser.ParseFile(source.File{ID: contract.FileID(id), Path: path, Bytes: []byte(src)}, bag)
+		if f == nil || bag.HasErrors() {
+			t.Fatalf("parse %s: %v", path, bag.Items())
+		}
+		return f
+	}
+	lib := parse(1, "Assets/Lib.fcg", `
+static graph G {
+  func F(a int) int { return a }
+}
+`)
+	cases := []struct {
+		name       string
+		body       string
+		wantReject bool
+	}{
+		{"ret-member-param-mismatch", `
+  func Pick() func(a float) int { return G.F }
+`, false},
+		{"ret-member-result-mismatch", `
+  func Pick() func(a int) string { return G.F }
+`, false},
+		{"ret-bare-mismatch", `
+  func F(a int) int { return a }
+  func Pick() func(a float) int { return F }
+`, false},
+		{"ret-local-mismatch", `
+  func Pick() func(a string) int {
+    var f func(a int) int = G.F
+    return f
+  }
+`, false},
+		{"ret-exact", `
+  func Pick() func(a int) int { return G.F }
+`, false},
+		{"decl-init-mismatch", `
+  func Pick() int {
+    var f func(a string) int = G.F
+    return f("x")
+  }
+`, true},
+		{"assign-stmt-mismatch", `
+  func Pick() int {
+    var f func(a string) int
+    f = G.F
+    return f("x")
+  }
+`, true},
+		{"callarg-mismatch", `
+  func Take(f func(a float) int) int { return f(1.5) }
+  func Call() int { return Take(G.F) }
+`, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			main := parse(2, "Assets/Main.fcg", `
+import "./Lib.fcg" as G
+
+[platform_server]
+graph Main {
+`+tc.body+`
+}
+`)
+			reg := Build([]*ast.File{main, lib}, nil, nil, nil)
+			res := CheckProgram(reg, []*ast.File{main, lib}, PlatformGate{})
+			if tc.wantReject && !res.Diags.HasErrors() {
+				t.Errorf("diags = %v, want rejection", res.Diags.Items())
+			}
+			if !tc.wantReject && res.Diags.HasErrors() {
+				t.Errorf("diags = %v, want clean (stock accepts)", res.Diags.Items())
+			}
+		})
 	}
 }

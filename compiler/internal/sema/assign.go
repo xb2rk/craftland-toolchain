@@ -182,6 +182,16 @@ func (r *Registry) CompatibleValue(want TypeHandle, arg CastValue, ctx CompatCtx
 		if r.valueConstructorFits(want, arg) {
 			return true
 		}
+		// Stock return compatibility does not compare
+		// func-point signatures at all (probe 2026-12-30:
+		// param- and result-mismatched func values return
+		// cleanly, including plain local reads); every
+		// other write position checks the signature.
+		if _, ok := r.funcSignatureOf(want); ok {
+			if _, ok := r.funcSignatureOf(arg.Type); ok {
+				return true
+			}
+		}
 		return r.typeFits(want, arg.Type, ctx.InContainer)
 	default: // CompatAssign
 		if arg.Form.Kind == FormNil {

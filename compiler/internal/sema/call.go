@@ -301,6 +301,10 @@ type FuncValueCandidate struct {
 // are equivalent compete; without one, the name alone must be
 // unique. Zero matches is None, more than one is Ambiguous
 // (V1 returns false in both cases; we keep them distinct).
+// Exception (stock probe 2026-12-30): a single candidate binds
+// even when its signature differs from the expected type —
+// stock binds the unique func value and lets the write-site
+// compatibility decide (strict positions still reject).
 func DisambiguateFuncValue(cands []FuncValueCandidate, expected *FuncTypePayload) (int, MatchStatus) {
 	found := -1
 	for i := range cands {
@@ -313,6 +317,9 @@ func DisambiguateFuncValue(cands []FuncValueCandidate, expected *FuncTypePayload
 		found = i
 	}
 	if found < 0 {
+		if expected != nil && len(cands) == 1 {
+			return 0, MatchFound
+		}
 		return -1, MatchNone
 	}
 	return found, MatchFound

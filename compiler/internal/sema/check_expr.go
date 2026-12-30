@@ -106,7 +106,7 @@ func (c *checker) checkExprInner(e ast.Expr, expected *TypeHandle) TypeHandle {
 		c.recordType(v, t)
 		return t
 	case *ast.MemberExpr:
-		return c.checkMember(v)
+		return c.checkMemberExpected(v, expected)
 	case *ast.IndexExpr:
 		objT := c.checkExpr(v.Object)
 		c.checkExpr(v.Index)
