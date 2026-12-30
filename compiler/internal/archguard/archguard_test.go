@@ -363,7 +363,7 @@ var fieldRatchet = map[string]int{
 	"ir.VectorPayload":             3,
 	"ir.LocStringPayload":          2,
 	"ir.AnonFuncPayload":           1,
-	"ir.OutVarPayload":             3,
+	"ir.OutVarPayload":             4, // +KwSpan (out-keyword operand anchor, stock span rule)
 	"ir.Block":                     2,
 	"ir.Stmt":                      3,
 	"ir.BlockPayload":              1,

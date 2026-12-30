@@ -75,7 +75,7 @@ func (l *lowerer) expr(e ast.Expr) *ir.Expr {
 		} else {
 			l.diag(RuleLowerFrameMismatch, v.Span(), "out var outside a frame")
 		}
-		out.Payload = &ir.OutVarPayload{Name: v.Name, NameSpan: v.NameSpan, Slot: slot}
+		out.Payload = &ir.OutVarPayload{Name: v.Name, NameSpan: v.NameSpan, KwSpan: v.Span_, Slot: slot}
 	case *ast.UnaryExpr:
 		out.Kind = ir.ExprUnary
 		out.Payload = &ir.UnaryPayload{Op: mapUnaryOp(v.Op), Value: l.expr(v.Value)}

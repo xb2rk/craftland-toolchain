@@ -133,6 +133,12 @@ func TestParseLiteralValueStringRuneBoolColor(t *testing.T) {
 		{"`a \" b`", `a " b`}, // raw content: escaped quote decodes like interpreted
 		{`""`, ""},            // empty
 		{"`plain`", "plain"},  // raw without escapes
+		// Stock (OB56, PVZ JsonUtil evidence): only \" \n \t
+		// decode; \b \f \r \\ stay literal backslash+char. Go
+		// strconv.Unquote semantics (all C escapes) drift here.
+		{"\"a\\b\\f\\r\"", `a\b\f\r`},
+		{"\"x\\\\y\\n\"", "x\\\\y\n"},
+		{"`a\\b`", `a\b`}, // raw form shares the same escape set
 	}
 	for _, tc := range strCases {
 		v := ast.ParseLiteralValue(dialect.LitString, tc.text, false)

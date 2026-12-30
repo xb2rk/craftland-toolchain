@@ -25,9 +25,11 @@ import (
 //     (probes I4P18/I4P21 reject "0123"/"0x10") and decimal
 //     floats (probe I4P22: "0123.5" and "1_000" are fine).
 //   - Strings decode escapes in both interpreted and raw form
-//     (probe I4P19: a raw `raw\n` yields a newline); an
-//     undecodable escape falls back to the dequoted spelling,
-//     the historical candidate behavior.
+//     (probe I4P19: a raw `raw\n` yields a newline) with the
+//     STOCK escape set only: \" \n \t decode; every other
+//     escape (\b \f \r \\ ...) stays literal backslash+char
+//     (OB56 evidence: PVZ JsonUtil string literals — Go
+//     strconv.Unquote semantics drift on \b\f\r\\).
 //   - Colors expand #RGB/#RGBA/#RRGGBB/#RRGGBBAA exactly as the
 //     historical emit parser did (probe I4P10 values match).
 //
@@ -133,26 +135,49 @@ func decimalFloatParts(s string, neg bool) (dialect.Decimal, bool) {
 	return dialect.Decimal{Neg: neg, Digits: digits, Exp: int32(exp10 - len(fracPart))}, true
 }
 
-// decodeStringLiteral decodes one string token spelling. Raw
+// decodeStringLiteral decodes one string token spelling
+// with the stock escape set (\" \n \t decode; any other
+// escape sequence stays as literal backslash+char — OB56
+// PVZ JsonUtil evidence: \\ stays two backslashes). Raw
 // (backtick) spellings decode escapes in their content too
-// (stock probe I4P19); if the content is not a valid quoted
-// body it is kept byte-for-byte, which is also the fallback
-// for unterminated/multiline interpreted spellings.
+// (stock probe I4P19). Unterminated spellings fall back to
+// the inner content (historical candidate behavior).
 func decodeStringLiteral(s string) string {
-	if len(s) >= 2 && s[0] == '`' && s[len(s)-1] == '`' {
-		content := s[1 : len(s)-1]
-		if u, err := strconv.Unquote("\"" + content + "\""); err == nil {
-			return u
-		}
-		return content
-	}
-	if u, err := strconv.Unquote(s); err == nil {
-		return u
-	}
-	if len(s) >= 2 && s[0] == '"' && s[len(s)-1] == '"' {
-		return s[1 : len(s)-1]
+	if len(s) >= 2 && (s[0] == '`' || s[0] == '"') && s[len(s)-1] == s[0] {
+		return unescapeStockString(s[1 : len(s)-1])
 	}
 	return s
+}
+
+// unescapeStockString applies the stock escape set to a
+// string body (quotes already stripped).
+func unescapeStockString(content string) string {
+	if !strings.ContainsRune(content, '\\') {
+		return content
+	}
+	var b strings.Builder
+	b.Grow(len(content))
+	for i := 0; i < len(content); i++ {
+		c := content[i]
+		if c != '\\' || i+1 >= len(content) {
+			b.WriteByte(c)
+			continue
+		}
+		switch content[i+1] {
+		case '"':
+			b.WriteByte('"')
+		case 'n':
+			b.WriteByte('\n')
+		case 't':
+			b.WriteByte('\t')
+		default:
+			// Not a stock escape: keep both characters.
+			b.WriteByte('\\')
+			b.WriteByte(content[i+1])
+		}
+		i++
+	}
+	return b.String()
 }
 
 // decodeRuneLiteral decodes one rune token spelling to its

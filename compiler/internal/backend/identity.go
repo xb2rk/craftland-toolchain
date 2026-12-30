@@ -35,7 +35,8 @@ const (
 	ProducerName = "craftland-toolchain/fccompile"
 	// v2: -d log-strip gate restored, collection zero
 	// values, tuple declared defaults, vector unary fold.
-	ProducerVersion  = "2"
+	// v3: stock string escape set (no \b\f\r\\ decoding).
+	ProducerVersion  = "3"
 	SchemaVersion    = "ob56-wire-1"
 	ValidatorVersion = "r1"
 

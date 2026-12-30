@@ -132,6 +132,88 @@ func TestEmptyBraceLiteralByTargetType(t *testing.T) {
 	}
 }
 
+// TestOutVarKwSpanStampsOutKeyword: the out-var operand
+// position stock emits is the `out` keyword token, not the
+// name token (PVZ span diffs were uniformly +8 = len("out
+// var ") on out-var call arguments).
+func TestOutVarKwSpanStampsOutKeyword(t *testing.T) {
+	src := "static graph Main {\n" +
+		"  func G(out var v int) { v = 1 }\n" +
+		"  func F() {\n" +
+		"    G(out var total)\n" +
+		"  }\n" +
+		"}\n"
+	bag := &contract.Bag{}
+	project := []*ast.File{parser.ParseFile(source.File{
+		ID: contract.FileID(1), Path: "Assets/Main.fcg", Bytes: []byte(src),
+	}, bag)}
+	if bag.HasErrors() {
+		t.Fatalf("parse diags: %v", bag.Items())
+	}
+	builtin := parseAt(t, "builtin/Lib.fcc")
+	reg := sema.Build(project, builtin, nil, nil)
+	res := sema.CheckProgram(reg, project, sema.PlatformGate{})
+	al := alloc.New(dialect.IDFloor, nil)
+	reg.AttachAllocator(al)
+	reg.AllocateNamedSymbols(al)
+	reg.InternDerivedTypes(&res)
+	al.FreezeTypes()
+	irFiles, lbag := lower.LowerProject(project, &res, reg, al, 0)
+	if lbag.HasErrors() {
+		t.Fatalf("lower diags: %v", lbag.Items())
+	}
+	found := false
+	var walk func(e *ir.Expr)
+	walk = func(e *ir.Expr) {
+		if e == nil {
+			return
+		}
+		if e.Kind == ir.ExprOutVar {
+			p := e.Payload.(*ir.OutVarPayload)
+			found = true
+			// Line 4: "    G(out var total)" —
+			// 'out' starts at rune column 7, name at 15.
+			if p.KwSpan.StartCol != 7 {
+				t.Errorf("KwSpan col = %d, want 7 (out keyword)", p.KwSpan.StartCol)
+			}
+			if p.NameSpan.StartCol != 15 {
+				t.Errorf("NameSpan col = %d, want 15 (name token)", p.NameSpan.StartCol)
+			}
+		}
+		if cp, ok := e.Payload.(*ir.CallPayload); ok && cp != nil {
+			walk(cp.Callee)
+			for _, a := range cp.Args {
+				walk(a)
+			}
+		}
+	}
+	for _, f := range irFiles {
+		if f.Graph == nil {
+			continue
+		}
+		for _, fn := range f.Graph.Funcs {
+			var walkBlock func(b *ir.Block)
+			walkBlock = func(b *ir.Block) {
+				if b == nil {
+					return
+				}
+				for _, s := range b.Stmts {
+					if s.Payload == nil {
+						continue
+					}
+					if cp, ok := s.Payload.(*ir.CallStmtPayload); ok {
+						walk(cp.Call)
+					}
+				}
+			}
+			walkBlock(fn.Body)
+		}
+	}
+	if !found {
+		t.Fatal("no out-var arg lowered")
+	}
+}
+
 func mainGraph(t *testing.T, p *pipeline) *ir.Graph {
 	t.Helper()
 	for _, f := range p.ir {
