@@ -455,6 +455,41 @@ locals) — fish-it is the clean three-way lane.
     typeof emit only). Frozen 6-project parity unchanged,
     0 diags. Residual unchanged from item 26: anon funcs
     in non-static graphs (4 probe shapes, stock accepts).
+28. **Domain verdict sweep #4: statement/literal/type/
+    assign/operator edges** (2026-12-30; 335 probes total,
+    stock dac143c3): already matching — break/continue in
+    switch-in-loop, for-var after loop (reject), map range,
+    use-before-assign, hex/binary/underscore literals,
+    overflow literals (reject), exp floats, 1/0 const,
+    empty-brace literals (reject even typed), nested-list
+    mismatch, generic arity (List<>/Map<int>/entity<A,B>
+    reject), define chains (B: A rejects in stock too),
+    lowercase `list`, user type named Int, List<int> to
+    List<object>, cast chains. Six clusters fixed (fixtures
+    in `sema-verdicts`, now 30 cases): (a) trailing-dot
+    floats lex (`5.`, `5.e3`) — lexer consumes '.' after
+    digits unconditionally. (b) Rune literals are
+    uncompilable in stock everywhere (decl/return/object/
+    element/key/enum member) — checkLiteral diagnoses,
+    keeping the string carrier to avoid cascades. (c)
+    Unary + is identity on any usable operand (new
+    op-unary-pos-identity row; Int64 carrier excluded per
+    audit pin — program-level Int64 is unnameable in both
+    compilers). (d) Literal defaults are compat-checked in
+    assign context (float-lit/nil for int reject; int for
+    float, string for object accept). (e) Defaults on out
+    params reject (Error_DefaultValueOnOutParam). (f)
+    Calls through define-func/funcpoint-typed values bind
+    indirect: candFromValueType unfolds define aliases and
+    strips the funcpoint decl target (previously emit
+    demanded a project decl pos). Two pre-existing tests
+    corrected to stock shapes (TestUnaryResult Int64 pin
+    scoped to the carrier; TestCheckerRefKinds now expects
+    the indirect `inc` call targetless). No
+    ProducerVersion bump (verdicts + previously-rejected
+    legal programs). Frozen parity unchanged, 0 diags;
+    sweep divergence = only the item-26 anon residual
+    (4 shapes, one cluster).
 
 ## Post-fix 6-project audit (2026-12-30, frozen snapshots)
 

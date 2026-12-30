@@ -330,12 +330,28 @@ var unaryOpRows = []contract.Row[unOpCtx, TypeHandle]{
 	},
 	{
 		Rule: contract.Rule{
+			ID:     "op-unary-pos-identity",
+			Why:    "unary + is the identity on any usable operand (int/float/bool/string/enum/list all accept, result keeps the operand type); only - is restricted",
+			Source: "stock probes 2026-12-30 (s6_up_*; V1 bind/operators.go audit 15.2 wrongly restricted + like -)",
+		},
+		Try: func(c unOpCtx) (TypeHandle, bool) {
+			// Int64-carrier operands stay rejected (audit
+			// 15.2 pin; Int64 is not a nameable user type
+			// in stock either, probes 2026-12-30).
+			if c.op == ast.OpPos && c.oc.valid && c.oc.exact != dialect.BuiltinInt64 {
+				return c.operand.Type, true
+			}
+			return TypeHandle{}, false
+		},
+	},
+	{
+		Rule: contract.Rule{
 			ID:     "op-unary-negpos-exact",
-			Why:    "+ and - require an exact int/float/Number/BigFloat scalar (int64, string, enum and vector reject) and keep the operand type",
+			Why:    "- requires an exact int/float/Number/BigFloat scalar (int64, string, enum and vector reject) and keeps the operand type",
 			Source: "V1 bind/operators.go (audit 15.2); stock probes I6P01-I6P05/I6P13/I6P14",
 		},
 		Try: func(c unOpCtx) (TypeHandle, bool) {
-			if (c.op == ast.OpNeg || c.op == ast.OpPos) && c.oc.exactOK &&
+			if c.op == ast.OpNeg && c.oc.exactOK &&
 				slices.Contains(arithCarriersPlain, c.oc.exact) {
 				return c.operand.Type, true
 			}

@@ -295,13 +295,42 @@ func (c *checker) gatherIdentCallees(id *ast.IdentExpr) ([]Candidate, bool) {
 // named funcpoint types (identity stays named by design)
 // resolve through their declaration.
 func (c *checker) candFromValueType(t TypeHandle) []Candidate {
-	if cands := candFromFuncType(t); len(cands) > 0 {
-		return cands
-	}
-	if id, isNamed := namedTarget(t); isNamed && id.Kind == KindFuncPoint {
-		if cand, ok := c.reg.CandidateFromDecl(id); ok {
-			return []Candidate{cand}
+	// Unfold define aliases (define F2: func(...) int) to the
+	// underlying func/funcpoint type so calls through a
+	// define-typed local bind as indirect func-value calls
+	// (stock accepts; probes 2026-12-30). Depth-capped
+	// against cyclic defines.
+	for depth := 0; depth < 8; depth++ {
+		if cands := candFromFuncType(t); len(cands) > 0 {
+			return cands
 		}
+		id, isNamed := namedTarget(t)
+		if !isNamed {
+			return nil
+		}
+		if id.Kind == KindFuncPoint {
+			if cand, ok := c.reg.CandidateFromDecl(id); ok {
+				// Value call through a funcpoint-typed
+				// local/field is indirect, exactly like a
+				// plain func-typed var: carrying the
+				// funcpoint decl as a project-call target
+				// makes emit demand a graph-func decl pos
+				// that does not exist (probe 2026-12-30).
+				cand.Target = SymbolID{}
+				cand.HasTarget = false
+				return []Candidate{cand}
+			}
+			return nil
+		}
+		dd, ok := c.reg.declOf(id).(*ast.DefineTypeDecl)
+		if !ok || dd.Domain == nil {
+			return nil
+		}
+		h2, ok := c.reg.ResolveType(moduleOf(id), *dd.Domain)
+		if !ok || SameType(h2, t) {
+			return nil
+		}
+		t = h2
 	}
 	return nil
 }

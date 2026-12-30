@@ -301,7 +301,10 @@ func (l *Lexer) lexNumberOrDot() {
 	}
 	l.scanDigits()
 	isFloat := false
-	if l.peek(0) == '.' && l.peekDigit(1) {
+	// Stock accepts trailing-dot floats (5., 5.e3; probes
+	// 2026-12-30): a '.' after digits always joins the
+	// number (int literals have no member access here).
+	if l.peek(0) == '.' {
 		isFloat = true
 		l.i++
 		l.col++

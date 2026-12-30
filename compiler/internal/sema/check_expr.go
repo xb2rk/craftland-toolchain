@@ -175,6 +175,14 @@ func (c *checker) checkLiteral(v *ast.LiteralExpr, expected *TypeHandle) TypeHan
 		c.record(v, Resolved{})
 		return TypeHandle{}
 	}
+	// Stock cannot compile rune literals anywhere
+	// (Error_UncompilableValue, probes 2026-12-30: decl,
+	// return, object, collection element/key and even enum
+	// members). Diagnose but keep the string carrier so
+	// checking continues without cascading mismatches.
+	if v.Kind == ast.LitRune {
+		c.diag(RuleSemaOperandInvalid, v.Span(), "uncompilable rune literal")
+	}
 	carrier := literalCarrier(v.Kind)
 	t := ScalarType(carrier)
 	// V1 bindExpectedType: an int/float literal under a

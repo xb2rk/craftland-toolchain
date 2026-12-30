@@ -347,7 +347,23 @@ func (c *checker) resolveSignature(sig ast.Signature, async bool) ResolvedSig {
 		}
 		if p.Default != nil {
 			rp.HasDefault = true
+			// Stock: out params cannot carry defaults
+			// (Error_DefaultValueOnOutParam, probe
+			// 2026-12-30), and a literal default must fit
+			// the parameter type under the plain assign
+			// context (Error_AssignmentTypeNotMatch:
+			// float-lit/nil for int reject; int for float
+			// and string for object accept).
+			if p.Out {
+				c.diag(RuleSemaCallMode, p.Default.Span(), "out parameter %s cannot have a default value", p.Name)
+			}
 			c.checkExpr(p.Default)
+			if rp.HasType {
+				if vv := c.valueOf(p.Default); (vv.Type.Valid() || vv.Form.Kind == FormNil) &&
+					!c.reg.CompatibleValue(rp.Type, vv, AssignCompat(false)) {
+					c.diag(RuleSemaAssignMismatch, p.Default.Span(), "default value does not fit parameter type")
+				}
+			}
 			if r, ok2 := c.res.ByNode[p.Default]; ok2 {
 				rr := r
 				rp.Default = &rr

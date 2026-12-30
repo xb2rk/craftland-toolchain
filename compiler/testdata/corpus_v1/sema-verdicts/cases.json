@@ -1,7 +1,13 @@
 {
-  "comment": "Stock-probed (fccompile dac143c3, 2026-12-30) accept/reject verdicts per domain, pinned at the sema layer (reject-vs-accept only; diagnostic rule text/counts not pinned). Findings baked in: stock does NOT check a valued return against the declared result type (any value type accepts; decl-init and assignment DO check), a result-declared named func needs at least one syntactic valued return anywhere in its body (nested anon returns count; if/while/for-only returns count; anon funcs themselves are exempt), and component fields are only reachable through the e<Comp>.Field accessor (direct e.Field on an entity<Comp> value rejects in stock). Sweep #3 additions (2026-12-30): writes to [readonly] component/graph fields reject (reads accept); partial components need a non-partial base declaration; event listeners must match header param count and types; typeof of an unknown type is dynamic and accepts; [element] decorates enums only.",
+  "comment": "Stock-probed (fccompile dac143c3, 2026-12-30) accept/reject verdicts per domain, pinned at the sema layer (reject-vs-accept only; diagnostic rule text/counts not pinned). Findings baked in: stock does NOT check a valued return against the declared result type (any value type accepts; decl-init and assignment DO check), a result-declared named func needs at least one syntactic valued return anywhere in its body (nested anon returns count; if/while/for-only returns count; anon funcs themselves are exempt), and component fields are only reachable through the e<Comp>.Field accessor (direct e.Field on an entity<Comp> value rejects in stock). Sweep #3 additions (2026-12-30): writes to [readonly] component/graph fields reject (reads accept); partial components need a non-partial base declaration; event listeners must match header param count and types; typeof of an unknown type is dynamic and accepts; [element] decorates enums only. Sweep #4 additions (2026-12-30): trailing-dot floats lex (5., 5.e3); rune literals are uncompilable everywhere; unary + is identity on any usable operand; literal defaults must fit the param type (assign context) and out params cannot have defaults; calls through define-func/funcpoint-typed values are indirect.",
   "cases": [
     {"id": "accessor-field-ok", "expect": "accept"},
+    {"id": "default-on-out-param", "expect": "reject"},
+    {"id": "default-wrong-type", "expect": "reject"},
+    {"id": "define-func-call", "expect": "accept"},
+    {"id": "float-trailing-dot", "expect": "accept"},
+    {"id": "rune-literal", "expect": "reject"},
+    {"id": "unary-plus-string", "expect": "accept"},
     {"id": "element-on-component", "expect": "reject"},
     {"id": "element-on-tuple", "expect": "reject"},
     {"id": "listener-match", "expect": "accept"},

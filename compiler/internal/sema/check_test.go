@@ -266,8 +266,10 @@ func TestCheckerRefKinds(t *testing.T) {
 		t.Fatalf("missing ident cases local=%v self=%v", sawLocal, sawSelf)
 	}
 	// Calls: Bump (own graph), WithOut (out), Other.Ping
-	// (qualified), BuiltinAdd (builtin).
-	var sawOwn, sawOut, sawQualified, sawBuiltin bool
+	// (qualified), BuiltinAdd (builtin), inc (indirect through
+	// a funcpoint-typed local: no target by design, stock
+	// probes 2026-12-30).
+	var sawOwn, sawOut, sawQualified, sawBuiltin, sawIndirect bool
 	for _, c := range findCalls(main) {
 		r, ok := res.ByNode[c]
 		if !ok || !r.HasRef || r.Ref.Kind != RefCall {
@@ -276,6 +278,10 @@ func TestCheckerRefKinds(t *testing.T) {
 		}
 		p := r.Ref.Payload.(*CallRefPayload)
 		if !p.HasTarget {
+			if id, isIdent := c.Callee.(*ast.IdentExpr); isIdent && id.Name == "inc" {
+				sawIndirect = true
+				continue
+			}
 			t.Errorf("call at %v has no target", c.Span())
 			continue
 		}
@@ -296,8 +302,8 @@ func TestCheckerRefKinds(t *testing.T) {
 			}
 		}
 	}
-	if !sawOwn || !sawOut || !sawQualified || !sawBuiltin {
-		t.Fatalf("call coverage own=%v out=%v qualified=%v builtin=%v", sawOwn, sawOut, sawQualified, sawBuiltin)
+	if !sawOwn || !sawOut || !sawQualified || !sawBuiltin || !sawIndirect {
+		t.Fatalf("call coverage own=%v out=%v qualified=%v builtin=%v indirect=%v", sawOwn, sawOut, sawQualified, sawBuiltin, sawIndirect)
 	}
 	// Member families.
 	var sawEnum, sawTuple, sawAxis, sawProp, sawGraphField, sawStatic bool
