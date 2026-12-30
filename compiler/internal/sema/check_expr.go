@@ -199,6 +199,19 @@ func (c *checker) checkIdent(v *ast.IdentExpr, expected *TypeHandle) TypeHandle 
 			}
 			return TypeHandle{}
 		}
+		// On-demand inference for fields not yet seeded by
+		// the sequential pre-pass (untyped siblings declared
+		// later, rev-order chains): the resolver memoizes
+		// and busy-guards cycles (stock probe 2026-12-30:
+		// A = B / B = 1 resolves in both declaration orders,
+		// own-graph and cross-graph alike).
+		if c.hasGraph && c.graphs != nil {
+			if h, ok := c.graphs.FieldType(GraphTarget{Module: c.mod, Graph: c.graphID}, name); ok {
+				c.fields[name] = fieldInfo{typ: h, hasType: true}
+				c.record(v, Resolved{Ref: NewSelfFieldRef(c.graphID, name), HasRef: true, Type: h, HasType: true})
+				return h
+			}
+		}
 	}
 	if name == "thisEntity" || name == "globalEntity" {
 		t := GenericType(dialect.FamilyEntity, nil)
@@ -442,10 +455,17 @@ func (c *checker) checkListLit(v *ast.ListLitExpr, expected *TypeHandle) TypeHan
 			c.diag(RuleSemaOperandInvalid, v.Span(), "list literal does not fit expected type")
 			result = *expected
 		}
-	} else if len(vals) > 0 && vals[0].Type.Valid() {
-		result = ListType(vals[0].Type)
 	} else {
-		result = ListType(ScalarType(dialect.BuiltinObject))
+		// Bare-brace literal with no declared or expected
+		// type: stock rejects (Error_GenericMissTypeDecl,
+		// probe 2026-12-30). Keep the synthesized result so
+		// downstream checks stay quiet.
+		c.diag(RuleSemaBareCollection, v.Span(), "bare list literal needs a type constraint")
+		if len(vals) > 0 && vals[0].Type.Valid() {
+			result = ListType(vals[0].Type)
+		} else {
+			result = ListType(ScalarType(dialect.BuiltinObject))
+		}
 	}
 	c.recordType(v, result)
 	return result
@@ -497,10 +517,13 @@ func (c *checker) checkMapLit(v *ast.MapLitExpr, expected *TypeHandle) TypeHandl
 			c.diag(RuleSemaOperandInvalid, v.Span(), "map literal does not fit expected type")
 			result = *expected
 		}
-	} else if len(entries) > 0 && entries[0][0].Type.Valid() && entries[0][1].Type.Valid() {
-		result = MapType(entries[0][0].Type, entries[0][1].Type)
 	} else {
-		result = MapType(ScalarType(dialect.BuiltinObject), ScalarType(dialect.BuiltinObject))
+		c.diag(RuleSemaBareCollection, v.Span(), "bare map literal needs a type constraint")
+		if len(entries) > 0 && entries[0][0].Type.Valid() && entries[0][1].Type.Valid() {
+			result = MapType(entries[0][0].Type, entries[0][1].Type)
+		} else {
+			result = MapType(ScalarType(dialect.BuiltinObject), ScalarType(dialect.BuiltinObject))
+		}
 	}
 	c.recordType(v, result)
 	return result

@@ -403,3 +403,67 @@ func TestDerivedEntityGraphArg(t *testing.T) {
 	}
 	_ = from
 }
+
+// TestCrossGraphUntypedFieldChain pins stock untyped-field
+// inference (probe 2026-12-30): a chain A = B, B = 1 resolves
+// cross-graph and own-graph in BOTH declaration orders;
+// failures are not memoized into false negatives.
+func TestCrossGraphUntypedFieldChain(t *testing.T) {
+	parse := func(id int, path, src string) *ast.File {
+		bag := &contract.Bag{}
+		f := parser.ParseFile(source.File{ID: contract.FileID(id), Path: path, Bytes: []byte(src)}, bag)
+		if f == nil || bag.HasErrors() {
+			t.Fatalf("parse %s: %v", path, bag.Items())
+		}
+		return f
+	}
+	mkLib := func(order string) string {
+		if order == "fwd" {
+			return `
+static graph Lib {
+  B = 1
+  A = B
+  func Get() int { return A }
+}
+`
+		}
+		return `
+static graph Lib {
+  A = B
+  B = 1
+  func Get() int { return A }
+}
+`
+	}
+	for _, tc := range []struct {
+		name  string
+		order string
+		read  string
+	}{
+		{"cross-fwd", "fwd", "Lib.A"},
+		{"cross-rev", "rev", "Lib.A"},
+		{"own-rev", "rev", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			lib := parse(1, "Assets/Lib.fcg", mkLib(tc.order))
+			read := tc.read
+			if read == "" {
+				read = "Lib.Get()"
+			}
+			main := parse(2, "Assets/Main.fcg", `
+import "./Lib.fcg" as Lib
+
+[platform_server]
+graph Main {
+  func F() int { return `+read+` }
+}
+`)
+			files := []*ast.File{main, lib}
+			reg := Build(files, nil, nil, nil)
+			res := CheckProgram(reg, files, PlatformGate{})
+			if res.Diags.HasErrors() {
+				t.Errorf("diags = %v, want clean", res.Diags.Items())
+			}
+		})
+	}
+}

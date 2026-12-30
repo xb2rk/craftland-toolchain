@@ -261,6 +261,21 @@ locals) — fish-it is the clean three-way lane.
     `TestCheckerAnonFuncScope`,
     `TestCompileForHeaderOutVarSlots`. PVZ frozen parity
     unchanged (156/2/2, 0 diags).
+20. **Untyped field inference and bare collection literals**
+    (2026-12-30; stock-probed, no ProducerVersion bump): an
+    own-graph ident miss now falls back to resolver inference
+    for the enclosing graph, so `A = B` / `B = 1` chains
+    resolve in both declaration orders (own-graph and
+    cross-graph; failures were memoizable false negatives
+    under sequential seeding). Conversely, bare-brace
+    list/map literals with no declared or expected type now
+    reject everywhere (field/local/tuple/component positions;
+    stock `Error_GenericMissTypeDecl`) instead of synthesizing
+    `List<first-elem>` — typed and explicit `List<int>{...}`
+    forms unchanged. Tests:
+    `TestCrossGraphUntypedFieldChain`,
+    `TestBareCollectionLiteralNeedsType`. PVZ frozen parity
+    unchanged (156/2/2, 0 diags).
 
 ## Post-fix 6-project audit (2026-12-30, frozen snapshots)
 

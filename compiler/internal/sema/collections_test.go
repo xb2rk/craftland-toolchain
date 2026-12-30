@@ -371,3 +371,90 @@ func TestAssignableObjectAndNumberRules(t *testing.T) {
 		t.Errorf("invalid actual must reject")
 	}
 }
+
+// TestBareCollectionLiteralNeedsType pins stock generic
+// constraint rules (probe 2026-12-30): a bare-brace list/map
+// literal with no declared/expected type rejects (field and
+// local positions, empty included); typed fields and
+// explicit List<int>{...} forms accept.
+func TestBareCollectionLiteralNeedsType(t *testing.T) {
+	parse := func(id int, path, src string) *ast.File {
+		bag := &contract.Bag{}
+		f := parser.ParseFile(source.File{ID: contract.FileID(id), Path: path, Bytes: []byte(src)}, bag)
+		if f == nil || bag.HasErrors() {
+			t.Fatalf("parse %s: %v", path, bag.Items())
+		}
+		return f
+	}
+	cases := []struct {
+		name       string
+		src        string
+		wantReject bool
+	}{
+		{"field-bare-list", `
+static graph Lib {
+  L = {1, 2}
+}
+`, true},
+		{"field-bare-map", `
+static graph Lib {
+  M = {"a": 1}
+}
+`, true},
+		{"field-bare-empty", `
+static graph Lib {
+  L = {}
+}
+`, true},
+		{"field-typed", `
+static graph Lib {
+  L List<int> = {1, 2}
+}
+`, false},
+		{"field-explicit", `
+static graph Lib {
+  L = List<int>{1, 2}
+}
+`, false},
+		{"local-bare", `
+graph Main {
+  func F() int {
+    var l = {1, 2}
+    return l[0]
+  }
+}
+`, true},
+		{"local-typed", `
+graph Main {
+  func F() int {
+    var l List<int> = {1, 2}
+    return l[0]
+  }
+}
+`, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			isLib := tc.name != "local-bare" && tc.name != "local-typed"
+			path := "Assets/Main.fcg"
+			files := []*ast.File{}
+			if isLib {
+				path = "Assets/Lib.fcg"
+				files = append(files, parse(2, "Assets/Main.fcg", `
+[platform_server]
+graph Main {
+}
+`))
+			}
+			files = append(files, parse(1, path, tc.src))
+			reg := Build(files, nil, nil, nil)
+			res := CheckProgram(reg, files, PlatformGate{})
+			if tc.wantReject && !res.Diags.HasErrors() {
+				t.Errorf("diags = %v, want rejection", res.Diags.Items())
+			}
+			if !tc.wantReject && res.Diags.HasErrors() {
+				t.Errorf("diags = %v, want clean", res.Diags.Items())
+			}
+		})
+	}
+}
