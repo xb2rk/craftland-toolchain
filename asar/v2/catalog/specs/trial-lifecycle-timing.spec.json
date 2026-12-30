@@ -1,0 +1,176 @@
+{
+  "id": "trial-lifecycle-timing",
+  "title": "Phase 12.0 observatory: lifecycle timestamps index->project->editor->run->gameview",
+  "description": "Trial probe (never selected): entry-init timestamps for background/index/editorview/gameview/debugView plus milestone marks (project load start/end, project-loaded event, RunGame window open, _OnBuild entry, Sentry WrapSpan/WrapTransaction durations, gameview BUS env-ready + loadProject loop) appended as JSONL to %TEMP%/fc12-lifecycle.jsonl. Pure observer: timing/logging calls only, failures swallowed, no behavior change. Join with compile-dedupe.log and fcwrap-telemetry.jsonl via scripts/p12-join-lifecycle.py. Build chained after the production selection (temp catalog) for live measurement; strict-builds standalone on all frozen baselines as a gate.",
+  "risk": "low",
+  "status": "trial",
+  "targets": [
+    {
+      "selector": {
+        "kind": "literal",
+        "value": "background.js"
+      },
+      "patches": [
+        {
+          "id": "t0-main-head",
+          "prependSnippet": "snippets/lifecycle-entry.js",
+          "anchor": "(()=>{"
+        },
+        {
+          "id": "t0-wrapspan",
+          "template": "WrapSpan(e,t,$v1){if(!this._sentry)return $v1();\"string\"==typeof t&&(t={name:t,op:t});let r=t;return this._sentry.withActiveSpan(e,(()=>this._sentry.startSpan(r,$v1)))}",
+          "replace": "WrapSpan(e,t,$v1){const __fcS=performance.now(),__fcN=\"string\"==typeof t?t:(t?.name??\"?\"),__fcW=(...__a)=>{let __r;try{__r=$v1(...__a)}catch(__e){globalThis.__fcLC&&globalThis.__fcLC('span:'+__fcN,performance.now()-__fcS,'err');throw __e}if(__r&&typeof __r.then==\"function\")return __r.then(__v=>{globalThis.__fcLC&&globalThis.__fcLC('span:'+__fcN,performance.now()-__fcS,'ok');return __v},__e=>{globalThis.__fcLC&&globalThis.__fcLC('span:'+__fcN,performance.now()-__fcS,'err');throw __e});globalThis.__fcLC&&globalThis.__fcLC('span:'+__fcN,performance.now()-__fcS,'ok');return __r};if(!this._sentry)return __fcW();\"string\"==typeof t&&(t={name:t,op:t});let r=t;return this._sentry.withActiveSpan(e,(()=>this._sentry.startSpan(r,__fcW)))}",
+          "count": 1
+        },
+        {
+          "id": "t0-wraptx",
+          "template": "WrapTransaction(e,$v1){if(!this._sentry)return $v1();\"string\"==typeof e&&(e={name:e,op:\"transaction\"});let $v2=e;return $v2.forceTransaction=!0,this._sentry.withActiveSpan(void 0,(()=>this._sentry.startSpan($v2,$v1)))}",
+          "replace": "WrapTransaction(e,$v1){const __fcS=performance.now(),__fcN=\"string\"==typeof e?e:(e?.name??\"?\"),__fcW=(...__a)=>{let __r;try{__r=$v1(...__a)}catch(__e){globalThis.__fcLC&&globalThis.__fcLC('tx:'+__fcN,performance.now()-__fcS,'err');throw __e}if(__r&&typeof __r.then==\"function\")return __r.then(__v=>{globalThis.__fcLC&&globalThis.__fcLC('tx:'+__fcN,performance.now()-__fcS,'ok');return __v},__e=>{globalThis.__fcLC&&globalThis.__fcLC('tx:'+__fcN,performance.now()-__fcS,'err');throw __e});globalThis.__fcLC&&globalThis.__fcLC('tx:'+__fcN,performance.now()-__fcS,'ok');return __r};if(!this._sentry)return __fcW();\"string\"==typeof e&&(e={name:e,op:\"transaction\"});let $v2=e;return $v2.forceTransaction=!0,this._sentry.withActiveSpan(void 0,(()=>this._sentry.startSpan($v2,__fcW)))}",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "selector": {
+        "kind": "entry",
+        "value": "index"
+      },
+      "patches": [
+        {
+          "id": "t1-index-head",
+          "prependSnippet": "snippets/lifecycle-entry.js",
+          "anchor": "(()=>{"
+        }
+      ]
+    },
+    {
+      "selector": {
+        "kind": "entry",
+        "value": "editorview"
+      },
+      "patches": [
+        {
+          "id": "t2-editor-head",
+          "prependSnippet": "snippets/lifecycle-entry.js",
+          "anchor": "(()=>{"
+        }
+      ]
+    },
+    {
+      "selector": {
+        "kind": "entry",
+        "value": "gameview"
+      },
+      "patches": [
+        {
+          "id": "t3-game-head",
+          "prependSnippet": "snippets/lifecycle-entry.js",
+          "anchor": "(()=>{"
+        }
+      ]
+    },
+    {
+      "selector": {
+        "kind": "entry",
+        "value": "debugView"
+      },
+      "patches": [
+        {
+          "id": "t4-debug-head",
+          "prependSnippet": "snippets/lifecycle-entry.js",
+          "anchor": "(()=>{"
+        },
+        {
+          "id": "t4-loaded-event",
+          "find": "this.pm.OnEvtProjectLoaded.Listen(this.loadFiles.bind(this))",
+          "replace": "this.pm.OnEvtProjectLoaded.Listen(((...__a)=>{globalThis.__fcLC&&globalThis.__fcLC('project-loaded-event',null,'');return this.loadFiles(...__a)}))",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "selector": {
+        "kind": "entry",
+        "value": "common~ED"
+      },
+      "patches": [
+        {
+          "id": "t5-wrapspan",
+          "template": "WrapSpan(e,t,$v1){if(!this._sentry)return $v1();\"string\"==typeof t&&(t={name:t,op:t});let r=t;return this._sentry.withActiveSpan(e,(()=>this._sentry.startSpan(r,$v1)))}",
+          "replace": "WrapSpan(e,t,$v1){const __fcS=performance.now(),__fcN=\"string\"==typeof t?t:(t?.name??\"?\"),__fcW=(...__a)=>{let __r;try{__r=$v1(...__a)}catch(__e){globalThis.__fcLC&&globalThis.__fcLC('span:'+__fcN,performance.now()-__fcS,'err');throw __e}if(__r&&typeof __r.then==\"function\")return __r.then(__v=>{globalThis.__fcLC&&globalThis.__fcLC('span:'+__fcN,performance.now()-__fcS,'ok');return __v},__e=>{globalThis.__fcLC&&globalThis.__fcLC('span:'+__fcN,performance.now()-__fcS,'err');throw __e});globalThis.__fcLC&&globalThis.__fcLC('span:'+__fcN,performance.now()-__fcS,'ok');return __r};if(!this._sentry)return __fcW();\"string\"==typeof t&&(t={name:t,op:t});let r=t;return this._sentry.withActiveSpan(e,(()=>this._sentry.startSpan(r,__fcW)))}",
+          "count": 1
+        },
+        {
+          "id": "t5-wraptx",
+          "template": "WrapTransaction(e,$v1){if(!this._sentry)return $v1();\"string\"==typeof e&&(e={name:e,op:\"transaction\"});let $v2=e;return $v2.forceTransaction=!0,this._sentry.withActiveSpan(void 0,(()=>this._sentry.startSpan($v2,$v1)))}",
+          "replace": "WrapTransaction(e,$v1){const __fcS=performance.now(),__fcN=\"string\"==typeof e?e:(e?.name??\"?\"),__fcW=(...__a)=>{let __r;try{__r=$v1(...__a)}catch(__e){globalThis.__fcLC&&globalThis.__fcLC('tx:'+__fcN,performance.now()-__fcS,'err');throw __e}if(__r&&typeof __r.then==\"function\")return __r.then(__v=>{globalThis.__fcLC&&globalThis.__fcLC('tx:'+__fcN,performance.now()-__fcS,'ok');return __v},__e=>{globalThis.__fcLC&&globalThis.__fcLC('tx:'+__fcN,performance.now()-__fcS,'err');throw __e});globalThis.__fcLC&&globalThis.__fcLC('tx:'+__fcN,performance.now()-__fcS,'ok');return __r};if(!this._sentry)return __fcW();\"string\"==typeof e&&(e={name:e,op:\"transaction\"});let $v2=e;return $v2.forceTransaction=!0,this._sentry.withActiveSpan(void 0,(()=>this._sentry.startSpan($v2,__fcW)))}",
+          "count": 1
+        },
+        {
+          "id": "t5-loadproject-start",
+          "find": "async LoadProject(e,t){this.UnloadProject(),console.log(\"openProject\"),",
+          "replace": "async LoadProject(e,t){const __fcS=performance.now();globalThis.__fcLC&&globalThis.__fcLC('project-load-start',null,'');this.UnloadProject(),console.log(\"openProject\"),",
+          "count": 1
+        },
+        {
+          "id": "t5-loadproject-end",
+          "template": "this.projectReady.SetReady(!0),$v1.Ay.ERR_OK}",
+          "replace": "this.projectReady.SetReady(!0),globalThis.__fcLC&&globalThis.__fcLC('project-load-end',performance.now()-__fcS),$v1.Ay.ERR_OK}",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "selector": {
+        "kind": "leafPrefix",
+        "value": "common~"
+      },
+      "patches": [
+        {
+          "id": "t6-loaded-event",
+          "find": "this.pm.OnEvtProjectLoaded.Listen(this.loadFiles.bind(this))",
+          "replace": "this.pm.OnEvtProjectLoaded.Listen(((...__a)=>{globalThis.__fcLC&&globalThis.__fcLC('project-loaded-event',null,'');return this.loadFiles(...__a)}))",
+          "count": 1
+        },
+        {
+          "id": "t6-rungame",
+          "find": "async RunGame(e,t,i){if(this.IsGameRunning())return null;this.clientIndex=e,this.gameRunId=i,await this.openGameWindow(e,this.getStartupPath(e))}",
+          "replace": "async RunGame(e,t,i){globalThis.__fcLC&&globalThis.__fcLC('rungame-start',null,'');if(this.IsGameRunning())return null;const __fcS=performance.now();this.clientIndex=e,this.gameRunId=i,await this.openGameWindow(e,this.getStartupPath(e));globalThis.__fcLC&&globalThis.__fcLC('rungame-window',performance.now()-__fcS)}",
+          "count": 1
+        },
+        {
+          "id": "t6-onbuild",
+          "find": "async _OnBuild(e,t){this.isCanceled=!1;",
+          "replace": "async _OnBuild(e,t){globalThis.__fcLC&&globalThis.__fcLC('onbuild-start',null,'');this.isCanceled=!1;",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "selector": {
+        "kind": "chunk",
+        "value": "6907"
+      },
+      "patches": [
+        {
+          "id": "t7-envready",
+          "template": "case $v1.H.EU2VMessageType.UnityEditorEnvReady:clearTimeout(a),e(!0);break",
+          "replace": "case $v1.H.EU2VMessageType.UnityEditorEnvReady:globalThis.__fcLC&&globalThis.__fcLC('unity-env-ready',null,'');clearTimeout(a),e(!0);break",
+          "count": 1
+        },
+        {
+          "id": "t7-busload-start",
+          "find": "async loadProject(e,t){try{await this.envReady;",
+          "replace": "async loadProject(e,t){const __fcS=performance.now();try{await this.envReady;globalThis.__fcLC&&globalThis.__fcLC('bus-env-ready',performance.now()-__fcS);",
+          "count": 1
+        },
+        {
+          "id": "t7-busload-loop",
+          "template": "await(0,$v1.z7)(100)}catch(a){console.error(a)}}async loadData(",
+          "replace": "await(0,$v1.z7)(100);globalThis.__fcLC&&globalThis.__fcLC('bus-loadproject-loop',performance.now()-__fcS)}catch(a){console.error(a)}}async loadData(",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

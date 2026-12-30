@@ -63,6 +63,14 @@
       "patchId": "t0p1",
       "leaf": "js/dynamicProfilerView.827cd159.js",
       "reason": "exact find duplicated in this leaf; copy intentionally unpatched (accepted candidate, cf. v1 dupscan allowlist)"
+    },
+    {
+      "baselineId": "9683f6dd99744961",
+      "kind": "dupscan",
+      "specId": "trial-lifecycle-timing",
+      "patchId": "t6-rungame",
+      "leaf": "js/debugView.736d5621.js",
+      "reason": "RunGame copy in old-baseline debugView intentionally unpatched by lifecycle probe (probe observes the common~ copy; debugView rungame path not in 12.0 chain)"
     }
   ]
 }

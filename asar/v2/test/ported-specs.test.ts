@@ -29,6 +29,7 @@ const PORTED = [
   "ui-log-panel-perf",
   "ui-asset-search-perf",
   "trial-editorgen-timing",
+  "trial-lifecycle-timing",
 ];
 
 function captureIo(): CliIO & { out: string[]; err: string[] } {
