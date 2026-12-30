@@ -130,8 +130,14 @@
     },
     {
       "id": "project.stealapet",
-      "path": "${PROJECTS_ROOT}\\stealapet",
-      "purpose": "Test/parity corpus project: Assets (.fcg/.fcc) + Temp\\UGCLanguage\\editorGen.",
+      "path": "${PROJECTS_ROOT}\\StealAPet",
+      "purpose": "Test/parity corpus project (source project, not the -build copy): Assets (.fcg/.fcc) + Temp\\UGCLanguage\\editorGen.",
+      "readOnly": true
+    },
+    {
+      "id": "project.steal-an-egg",
+      "path": "${PROJECTS_ROOT}\\Steal-An-Egg",
+      "purpose": "Test/parity corpus project (always-on since 2026-12-30): Assets (.fcg/.fcc) + Temp\\UGCLanguage\\editorGen.",
       "readOnly": true
     },
     {

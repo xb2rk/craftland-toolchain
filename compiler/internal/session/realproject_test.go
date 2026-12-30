@@ -184,7 +184,8 @@ var realProjects = []struct{ key, dir, stockEnv string }{
 	{"digapet", "DigAPet", "CRAFTLAND_STOCK_OUT_DIGAPET"},
 	{"lethalrun", "LethalRun", "CRAFTLAND_STOCK_OUT_LETHALRUN"},
 	{"plantsvspet", "plantsvspet", "CRAFTLAND_STOCK_OUT_PLANTSVSPET"},
-	{"stealapet", "stealapet", "CRAFTLAND_STOCK_OUT_STEALAPET"},
+	{"stealapet", "StealAPet", "CRAFTLAND_STOCK_OUT_STEALAPET"},
+	{"stealanegg", "Steal-An-Egg", "CRAFTLAND_STOCK_OUT_STEALANEGG"},
 }
 
 func TestRealProjectCompile(t *testing.T) {
