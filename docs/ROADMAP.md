@@ -828,11 +828,21 @@ compiler trước khi rework editor guard. Phần tự-sinh-EditorGenLib gốc g
   (quan trọng: slot hiện chứa stock, chưa arm wrapper — xem baseline §2).
   Vá kèm phát hiện trong lúc đo: asar parity pin cũ bị bỏ lại sau fix publish-route
   (`eb16965`, asar tests 61/61 xanh sau re-pin).
-- **11.1 Chứng minh publish-label chain end-to-end**: mọi caller tới CompileInternal
-  có kind đúng (Run/play-test, Publish/TryBuild, prebuild/ExportPackage, manual,
-  project-load awaited, autosave background, force-run/reschedule, contextless).
-  Phạm vi rủi ro chính: default `fcMode='editor'` ở CompileInternal — hoặc chứng minh
-  không còn đường publish nào thiếu label, hoặc đổi default contextless về stock.
+- **11.1 Chứng minh publish-label chain end-to-end — bằng chứng động phần lớn DONE
+  2026-12-30**: sau reinstall stock 4830487, các run thật trên PVZ cho thấy
+  Publish (14:01 local) và ExportPackage/prebuild (14:04) tới wrapper với
+  `kind=publish/build` + `purpose` tương ứng + `editorDigest`, đều `stock-direct`
+  (argv có `-c` nên delegate ở tầng parse `delegate-token:-c` trước khi tới
+  `resolveRoute`; trace trống đúng quy ước `-c`). Run/preview và editor/project-load
+  đã có bằng chứng từ 11.2/11.5. Autosave: candidate đang cài **không** chứa
+  `ui-autosave-no-compile` (trial, chưa selected; marker `__fcAutosaveCompile`
+  vắng trong cả candidate lẫn stock) — các đợt editor-compile nền cách ~10 phút
+  trong telemetry/dedupe là đường autosave contextless→`editor` chạy thật, thường
+  L3-hit 35–58ms nên không hiện foreground. Contextless ngoài Studio (gọi thẳng
+  binary không env, vd repro CLI 13:36) được wrapper serve ở mode serve
+  (`resolveRoute` nhánh kind rỗng) — quyết định giữ/siết thuộc 11.6. Còn thiếu
+  bằng chứng động riêng cho manual-direct và CheckWords (cùng default
+  contextless→`editor` theo tĩnh).
 - **11.2 Observatory EditorGenLib — DONE (hạ tầng + baseline log) 2026-12-30**:
   trial spec `trial-editorgen-timing` (đo từng generator con, strict-build cả hai
   baseline + chained sau publish-route), telemetry wrapper ghi purpose/trace,
