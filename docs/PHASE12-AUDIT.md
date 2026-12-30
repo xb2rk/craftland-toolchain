@@ -77,6 +77,29 @@ duy nhất còn convert lại warm (FBX/PNG/MAT đều khớp), nên giả thuy�
 đang là ứng viên chính. Probe v5 đếm `early-hit / fp-hit / fp-miss /
 no-prepared` theo đuôi file trên một lần mở warm sẽ phân định.
 
+## Kết quả probe v6/v7 (đã đo, không còn là giả thuyết)
+
+Mở warm PVZ với probe v6/v7 cho thấy gif/fab/mat/particles đều là
+`noprep-nodesc-newid-md5absent`: descriptor của chúng không đăng ký
+`onPrepareImport` (khác texture `I.kS`, sound `G.Zv`, FBX `D.T9` đều có),
+và meta tại thời điểm import không mang `__infoMd5` — handler GIF có đặt
+`__infoMd5` trong nhánh readOnly/convert nhưng không được persist ổn
+định vào `.meta`. Hệ quả: `ve()` bỏ qua các loại này, `_importSingle`
+không có prepared result, handler convert từ đầu mỗi lần mở. Vá tại seam
+bằng cách so fingerprint với `__infoMd5` **không khả thi** vì field này
+vắng. Điểm vá đúng là tại chính handler:
+
+- **FAB (đã làm trial `io-fab-cache-skip`):** handler `T` luôn đọc toàn
+  bộ file `.fab` qua JSZip (`A()`) trước khi `w()` hỏi
+  `CheckCacheUpToDate`. Trial đặt chính phép kiểm tra đó lên trước
+  `A()`+`w()`: cache tươi + đã có manifest trong meta + thư mục Cache
+  tồn tại thì bỏ qua cả hai, đi thẳng tới đoạn dựng GFile từ manifest.
+  Nghi ngờ bất kỳ điểm nào cũng rơi về stock.
+- **GIF (chưa làm):** handler `z` có nhánh rẻ khi `readOnly` (dùng cache
+  `Cache/Gif/<fileId>/source.gif`) nhưng nhánh đó đánh mất
+  `spriteNames` của atlas khi chưa có GFile cũ — cần đọc kỹ đường đồng
+  bộ atlas `F()` trước khi vá, tránh làm hỏng sprite list.
+
 ## Độ ưu tiên đề xuất cho các increment tiếp theo
 
 | Ưu tiên | Việc | Lợi ích kỳ vọng | Rủi ro |
