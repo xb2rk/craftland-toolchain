@@ -281,31 +281,16 @@ function Invoke-PatchmodsSync([string]$RepoRoot, [string]$Studio) {
   # app.asar (loader snippets in the candidate load modules from
   # LocalData/Utilities/_patchmods at editor startup). Installing
   # only app.asar silently left a stale runtime behind (found in
-  # the 11.5 audit: installed copy dated 2026-12-25). Sync runs the
-  # v1 loader-sync (hash-verifying, never deletes) with --allow-live
-  # because this installer is the explicit consent gate; moving
-  # sync ownership into crafttool is tracked under Tools
-  # consolidation in docs/ROADMAP.md.
-  $v1Dir = Join-Path $RepoRoot "asar\v1"
-  $cli = Join-Path $v1Dir "dist\src\cli.js"
-  if (-not (Test-Path -LiteralPath $cli)) {
-    # Fresh checkouts ship no v1 dist; build it the same way the
-    # v2 path above bootstraps itself (--ignore-scripts: no
-    # lifecycle scripts in either package's allowScripts policy).
-    Write-Info "Patchmods sync CLI missing ($cli); building asar/v1 first."
-    Assert-Command "npm"
-    Remove-Item Env:npm_config_allow_scripts -ErrorAction SilentlyContinue
-    if (-not (Test-Path -LiteralPath (Join-Path $v1Dir "node_modules"))) {
-      Invoke-Native "npm" @("ci", "--ignore-scripts") $v1Dir
-    }
-    Invoke-Native "npm" @("run", "build") $v1Dir
-    if (-not (Test-Path -LiteralPath $cli)) {
-      Fail $script:ToolchainExit.Prerequisite "Patchmods sync CLI still not found after v1 build: $cli."
-    }
-  }
+  # the 11.5 audit: installed copy dated 2026-12-25). Sync ownership
+  # lives in crafttool (Go port of the v1 loader-sync semantics:
+  # hash-verifying, never deletes, dry-run default); this installer
+  # is the explicit consent gate, hence --allow-live. asar/v1 is no
+  # longer required on the install path (its remaining role is the
+  # parity oracle in tests).
+  Assert-Command "go"
   $dest = Join-Path $Studio "resources\LocalData\Utilities\_patchmods"
-  Invoke-Native "node" @("asar/v1/dist/src/cli.js", "loader", "sync", "--source", "asar/v2/dist/runtime", "--dest", $dest, "--allow-live", "--apply") $RepoRoot
-  $srcModule = Join-Path $RepoRoot "asar\v2\dist\runtime\modules\compile-dedupe.js"
+  Invoke-Native "go" @("run", "./cmd/crafttool", "patchmods", "sync", "--source", (Join-Path $RepoRoot "asar\v2\runtime"), "--dest", $dest, "--allow-live", "--apply") (Join-Path $RepoRoot "tools")
+  $srcModule = Join-Path $RepoRoot "asar\v2\runtime\modules\compile-dedupe.js"
   $dstModule = Join-Path $dest "modules\compile-dedupe.js"
   if ((Test-Path -LiteralPath $srcModule) -and (Test-Path -LiteralPath $dstModule)) {
     $srcHash = Get-FileSha256Lower $srcModule

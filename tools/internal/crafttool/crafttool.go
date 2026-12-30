@@ -66,6 +66,8 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		return cmdInstall(root, args[1:], stdout, stderr)
 	case "uninstall":
 		return cmdUninstall(root, args[1:], stdout, stderr)
+	case "patchmods":
+		return cmdPatchmods(root, args[1:], stdout, stderr)
 	default:
 		fmt.Fprintf(stderr, "crafttool: unknown command %q\n\n", args[0])
 		printUsage(stderr)
@@ -95,6 +97,8 @@ Commands:
                      Install the wrapper (fcwrap) into the Studio compiler slot (stock backed up once)
   uninstall [--slot dir]
                      Restore the backed-up stock compiler
+  patchmods sync --source <runtime-dir> --dest <dir> [--apply] [--allow-live]
+                     Sync the _patchmods runtime layout into a Studio install (dry-run default)
   version            Print the repository version from VERSION
 
 The CLI only orchestrates units. Domain logic belongs in compiler/,
