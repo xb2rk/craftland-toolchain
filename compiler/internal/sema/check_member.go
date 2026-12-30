@@ -222,8 +222,10 @@ func (c *checker) ruleMemberQualifiedEvent(v *ast.MemberExpr) (TypeHandle, bool)
 }
 
 // enumMember resolves Type.Member against an enum type handle
-// and records the RefEnumValue + element-enum fact.
-func (c *checker) enumMember(v *ast.MemberExpr, typeName string, enumType TypeHandle) (TypeHandle, bool) {
+// and records the RefEnumValue + element-enum fact. qualified
+// marks three-part (Alias.Enum.Member) references: stock
+// registers Enums only for those (probe 2026-12-30).
+func (c *checker) enumMember(v *ast.MemberExpr, typeName string, enumType TypeHandle, qualified bool) (TypeHandle, bool) {
 	item, ok := c.resolveEnumItem(typeName, v.Name, c.localShadowed(typeName))
 	if !ok {
 		c.diag(RuleSemaUnresolvedName, v.NameSpan, "enum %s has no member %s", typeName, v.Name)
@@ -232,7 +234,7 @@ func (c *checker) enumMember(v *ast.MemberExpr, typeName string, enumType TypeHa
 	}
 	// Element-enum facts are recorded centrally in
 	// resolveEnumItem (Phase 8 C7); no local record here.
-	c.record(v, Resolved{Ref: NewEnumValueRef(item.Enum, v.Name, item.Base, item.Value), HasRef: true, Type: enumType, HasType: true})
+	c.record(v, Resolved{Ref: NewEnumValueRef(item.Enum, v.Name, item.Base, item.Value, qualified), HasRef: true, Type: enumType, HasType: true})
 	return enumType, true
 }
 
@@ -255,7 +257,7 @@ func (c *checker) ruleMemberEnumHead(v *ast.MemberExpr) (TypeHandle, bool) {
 		return TypeHandle{}, false
 	}
 	c.recordRefType(id, h)
-	return c.enumMember(v, id.Name, h)
+	return c.enumMember(v, id.Name, h, false)
 }
 
 func (c *checker) ruleMemberThreePart(v *ast.MemberExpr) (TypeHandle, bool) {
@@ -281,7 +283,7 @@ func (c *checker) ruleMemberThreePart(v *ast.MemberExpr) (TypeHandle, bool) {
 	if target.Kind == KindEnum {
 		c.record(inner, Resolved{Ref: NewTypeNameRef(target, inner.NameSpan), HasRef: true, Type: h, HasType: true})
 		c.record(head, Resolved{Type: h, HasType: true})
-		return c.enumMember(v, inner.Name, h)
+		return c.enumMember(v, inner.Name, h, true)
 	}
 	if target.Kind == KindComponent {
 		if _, ok2 := c.fieldOf(target, v.Name); ok2 {

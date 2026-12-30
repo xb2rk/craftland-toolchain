@@ -251,8 +251,13 @@ func TestDeriveFactsWalksAllShapes(t *testing.T) {
 		t.Fatalf("diags: %v", bag.Items())
 	}
 	got := facts["Assets/Walk.fcg"]
-	if !got.Components[424242] || !got.Components[424243] || !got.Components[424244] {
-		t.Errorf("Components = %v, want typeof+generic+postfix symbols", got.Components)
+	// typeof of a bare/generic-nonentity target registers
+	// nothing (stock probe 2026-12-30); the postfix arg does.
+	if got.Components[424242] || got.Components[424243] {
+		t.Errorf("Components = %v, typeof bare targets must not register", got.Components)
+	}
+	if !got.Components[424244] {
+		t.Errorf("Components = %v, want postfix symbol registered", got.Components)
 	}
 }
 
@@ -271,7 +276,7 @@ func TestDeriveFactsMissingIDsFailClosed(t *testing.T) {
 	if _, bag := assembly.DeriveFacts([]*ir.File{f2}, assembly.SymbolTables{}, nil, nil); !bag.HasErrors() {
 		t.Errorf("event without allocated ID must diag")
 	}
-	en := &ir.Expr{Kind: ir.ExprMember, Ref: sema.NewEnumValueRef(sema.SymbolID{Origin: sema.OriginProject, Module: "h.fcc", Kind: sema.KindEnum, Name: "Mood"}, "Calm", sema.TypeHandle{}, dialect.LiteralValue{}), Payload: &ir.MemberPayload{Name: "Calm"}}
+	en := &ir.Expr{Kind: ir.ExprMember, Ref: sema.NewEnumValueRef(sema.SymbolID{Origin: sema.OriginProject, Module: "h.fcc", Kind: sema.KindEnum, Name: "Mood"}, "Calm", sema.TypeHandle{}, dialect.LiteralValue{}, false), Payload: &ir.MemberPayload{Name: "Calm"}}
 	f3 := &ir.File{Path: "Assets/M.fcg", Kind: ir.GraphFileKind, Graph: &ir.Graph{Name: "M", Funcs: []ir.Func{{Name: "F", Body: &ir.Block{Stmts: []*ir.Stmt{{Kind: ir.StmtExpr, Payload: &ir.ExprStmtPayload{Expr: en}}}}}}}}
 	if _, bag := assembly.DeriveFacts([]*ir.File{f3}, assembly.SymbolTables{}, nil, nil); !bag.HasErrors() {
 		t.Errorf("enum without allocated ID must diag")
@@ -371,9 +376,25 @@ func TestDeriveFactsEnumRegistrationMatrix(t *testing.T) {
 	enumVal := func() *ir.Expr {
 		return &ir.Expr{
 			Kind: ir.ExprIdentLiteral, Type: rankT, HasType: true,
-			Ref:     sema.NewEnumValueRef(rankSym, "Bronze", sema.ScalarType(dialect.BuiltinInt), dialect.IntLiteralOf(5)),
+			Ref:     sema.NewEnumValueRef(rankSym, "Bronze", sema.ScalarType(dialect.BuiltinInt), dialect.IntLiteralOf(5), false),
 			Payload: &ir.IdentLiteralPayload{Name: "Bronze"},
 		}
+	}
+	enumValQualified := func() *ir.Expr {
+		e := enumVal()
+		e.Ref = sema.NewEnumValueRef(rankSym, "Bronze", sema.ScalarType(dialect.BuiltinInt), dialect.IntLiteralOf(5), true)
+		return e
+	}
+	typeofExpr := func(t ir.TypeRef) *ir.Expr {
+		return &ir.Expr{
+			Kind:    ir.ExprTypeof,
+			Payload: &ir.TypeofPayload{Target: t},
+		}
+	}
+	compT := ir.TypeRef{
+		Class:   ir.TypeNamed,
+		Payload: &ir.NamedTypePayload{Symbol: compSym, Name: "Thing"},
+		IDs:     ir.TypeIDs{Declared: compID, HasDeclared: true},
 	}
 	ident := func(name string) *ir.Expr {
 		return &ir.Expr{Kind: ir.ExprIdent, Payload: &ir.IdentPayload{Name: name}}
@@ -437,6 +458,30 @@ func TestDeriveFactsEnumRegistrationMatrix(t *testing.T) {
 			}},
 		}})), false, false, 0},
 		{"EntityViewField", mkFile("I", graph("I", []ir.Field{{Name: "V", Type: &entityCompT}}, nil)), false, true, compID},
+		// Qualified value refs (Lib.Rank.Bronze): Enums only,
+		// never Components (stock probe 2026-12-30).
+		{"ReturnQualifiedEnumValue", mkFile("J", graph("J", nil, []ir.Func{{
+			Name: "Get", Result: &rankT,
+			Body: &ir.Block{Stmts: []*ir.Stmt{ret(enumValQualified())}},
+		}})), true, false, 0},
+		// typeof of a bare named enum registers nothing
+		// (stock probe 2026-12-30).
+		{"TypeofEnum", mkFile("K", graph("K", nil, []ir.Func{{
+			Name: "Run",
+			Body: &ir.Block{Stmts: []*ir.Stmt{ret(typeofExpr(rankT))}},
+		}})), false, false, 0},
+		{"TypeofComp", mkFile("L", graph("L", nil, []ir.Func{{
+			Name: "Run",
+			Body: &ir.Block{Stmts: []*ir.Stmt{ret(typeofExpr(compT))}},
+		}})), false, false, 0},
+		{"TypeofListEnum", mkFile("M", graph("M", nil, []ir.Func{{
+			Name: "Run",
+			Body: &ir.Block{Stmts: []*ir.Stmt{ret(typeofExpr(listRankT))}},
+		}})), false, false, 0},
+		{"TypeofEntityComp", mkFile("N", graph("N", nil, []ir.Func{{
+			Name: "Run",
+			Body: &ir.Block{Stmts: []*ir.Stmt{ret(typeofExpr(entityCompT))}},
+		}})), false, true, compID},
 	}
 	for _, tc := range cases {
 		facts, bag := assembly.DeriveFacts([]*ir.File{tc.file}, tables, nil, nil)

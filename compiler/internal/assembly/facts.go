@@ -316,7 +316,7 @@ func (d *factDeriver) walkExpr(e *ir.Expr) {
 		// fishit harvests: `x as FishRarity` never registers).
 		d.walkExpr(pl.Value)
 	case *ir.TypeofPayload:
-		d.recordTypeComponentsMode(pl.Target, true)
+		d.recordTypeofComponents(pl.Target)
 	case *ir.GenericPostfixPayload:
 		d.walkExpr(pl.Object)
 		for _, a := range pl.Args {
@@ -435,6 +435,19 @@ func (d *factDeriver) recordTypeComponentsMode(t ir.TypeRef, recurseAll bool) {
 	}
 }
 
+// recordTypeofComponents registers a typeof target's
+// components (stock probe 2026-12-30): a bare named type —
+// enum, component, or inside List/Map generics — registers
+// nothing; only an entity view recurses to its argument
+// (typeof(entity<Comp>) registers Comp, as postfix loads do).
+func (d *factDeriver) recordTypeofComponents(t ir.TypeRef) {
+	if gp, ok := t.Payload.(*ir.GenericPayload); ok && gp.Family == ir.FamilyEntity {
+		for _, a := range gp.Args {
+			d.recordTypeComponentsMode(a, false)
+		}
+	}
+}
+
 func mustEnumSym(t ir.TypeRef) sema.SymbolID {
 	sym, _ := namedEnum(t)
 	return sym
@@ -497,11 +510,12 @@ func (d *factDeriver) recordRef(e *ir.Expr) {
 		}
 	case *sema.EnumValueRefPayload:
 		// Value references register Enums always, and
-		// Components too — EXCEPT the direct field-decl
-		// init operand (d.suppressEnumComp), where stock
-		// registers Enums only (probe matrix G1/G2; nested
-		// subexpressions inside the init still register
-		// both). Editor enums register only with an
+		// Components too — EXCEPT qualified (three-part)
+		// references and the direct field-decl init operand
+		// (d.suppressEnumComp), where stock registers Enums
+		// only (probe matrix G1/G2 + 2026-12-30 three-part
+		// probes; nested subexpressions inside the init
+		// still register both). Editor enums register only with an
 		// allocated-range wire ID: EResKeyEffect (741421)
 		// is in stock manifests, EResCSV (negative snapshot
 		// ID) is not (Phase 8 C6 harvests).
@@ -511,14 +525,14 @@ func (d *factDeriver) recordRef(e *ir.Expr) {
 				return
 			}
 			d.facts.Enums[wid] = true
-			if e != d.suppressEnumComp {
+			if !p.Qualified && e != d.suppressEnumComp {
 				d.facts.Components[wid] = true
 			}
 			return
 		}
 		if num, ok := d.joined[p.Enum]; ok {
 			d.facts.Enums[num] = true
-			if e != d.suppressEnumComp {
+			if !p.Qualified && e != d.suppressEnumComp {
 				d.facts.Components[num] = true
 			}
 		} else {

@@ -360,7 +360,7 @@ func TestEmitMemberReads(t *testing.T) {
 	mood := &ir.Expr{
 		Kind: ir.ExprMember, Span: sp(4, 3), HasType: true,
 		Type: ir.TypeRef{Class: ir.TypeNamed, ScalarCarrier: dialect.BuiltinString, Payload: &ir.NamedTypePayload{Name: "Mood"}},
-		Ref:  sema.NewEnumValueRef(moodEnumID, "Calm", sema.ScalarType(dialect.BuiltinString), dialect.StringLiteralOf("calm")),
+		Ref:  sema.NewEnumValueRef(moodEnumID, "Calm", sema.ScalarType(dialect.BuiltinString), dialect.StringLiteralOf("calm"), false),
 		Payload: &ir.MemberPayload{
 			Object: identE("Mood", -1, sema.Ref{}, intT, sp(4, 3)),
 			Name:   "Calm", NameSpan: sp(4, 8),
@@ -375,7 +375,7 @@ func TestEmitMemberReads(t *testing.T) {
 	}
 	rank := &ir.Expr{
 		Kind: ir.ExprMember, Span: sp(4, 3), Type: intT, HasType: true,
-		Ref: sema.NewEnumValueRef(moodEnumID, "Silver", sema.ScalarType(dialect.BuiltinInt), dialect.IntLiteralOf(3)),
+		Ref: sema.NewEnumValueRef(moodEnumID, "Silver", sema.ScalarType(dialect.BuiltinInt), dialect.IntLiteralOf(3), false),
 		Payload: &ir.MemberPayload{
 			Object: identE("Rank", -1, sema.Ref{}, intT, sp(4, 3)),
 			Name:   "Silver", NameSpan: sp(4, 9),
@@ -392,7 +392,7 @@ func TestEmitMemberReads(t *testing.T) {
 		Kind: ir.ExprMember, Span: sp(4, 3), HasType: true,
 		Type: ir.TypeRef{Class: ir.TypeGeneric, Payload: &ir.GenericPayload{Family: ir.FamilyEntity}},
 		Ref: sema.NewEnumValueRef(moodEnumID, "EmptyParentNode",
-			sema.GenericType(dialect.FamilyEntity, nil), dialect.StringLiteralOf("/204/c5Sl1Tlu")),
+			sema.GenericType(dialect.FamilyEntity, nil), dialect.StringLiteralOf("/204/c5Sl1Tlu"), false),
 		Payload: &ir.MemberPayload{
 			Object: identE("EResSceneMainScene", -1, sema.Ref{}, intT, sp(4, 3)),
 			Name:   "EmptyParentNode", NameSpan: sp(4, 8),
@@ -886,7 +886,7 @@ func TestEmitEnumBoolFloatVectorDecode(t *testing.T) {
 			Kind: ir.ExprMember, Span: sp(4, 3), HasType: true,
 			Type: ir.TypeRef{Class: ir.TypeNamed, ScalarCarrier: carrier,
 				Payload: &ir.NamedTypePayload{Name: enumName}},
-			Ref: sema.NewEnumValueRef(moodEnumID, memberName, sema.ScalarType(carrier), val),
+			Ref: sema.NewEnumValueRef(moodEnumID, memberName, sema.ScalarType(carrier), val, false),
 			Payload: &ir.MemberPayload{
 				Object: identE(enumName, -1, sema.Ref{}, scalar(carrier), sp(4, 3)),
 				Name:   memberName, NameSpan: sp(4, 8),

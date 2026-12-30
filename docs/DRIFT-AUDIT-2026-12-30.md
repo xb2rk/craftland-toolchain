@@ -276,6 +276,26 @@ locals) — fish-it is the clean three-way lane.
     `TestCrossGraphUntypedFieldChain`,
     `TestBareCollectionLiteralNeedsType`. PVZ frozen parity
     unchanged (156/2/2, 0 diags).
+22. **Qualified enum facts and typeof registration**
+    (2026-12-30, ProducerVersion 14; stock-probed): a
+    three-part enum value reference (`Lib.Mood.Bright`)
+    registers **Enums only** in stock — Components require
+    an unqualified head — while unqualified member refs and
+    ident-literal forms in tuple fields register both, and
+    the field-decl direct-operand exception is unchanged.
+    `EnumValueRefPayload.Qualified` carries the distinction
+    from sema (three-part rule stamps true; ident-literal
+    stamps from its qualifier spelling). `typeof` registers
+    only through entity views (`typeof(entity<Comp>)`
+    registers Comp; bare named types and List/Map payloads
+    register nothing). This closes the ScriptDepend residual:
+    frozen manifest diffs fishit 11→0, digapet 3→0; the two
+    remaining stealiapet rows are the pre-existing header-row
+    spelling pair. Tests: `TestDeriveFactsEnumRegistrationMatrix`
+    (qualified + 4 typeof cases), `TestDeriveFactsWalksAllShapes`
+    (typeof walker expectation corrected to stock).
+
+## Post-fix 6-project audit (2026-12-30, frozen snapshots)
 21. **Alias-head projection, editor reserved types, validator
     caller-Type** (2026-12-30; stock-probed where reachable):
     alias-head field reads bind instance graphs (global

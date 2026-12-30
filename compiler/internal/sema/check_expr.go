@@ -592,7 +592,7 @@ func (c *checker) checkIdentLiteral(v *ast.IdentLiteralExpr) TypeHandle {
 	if id, isNamed := namedTarget(t); isNamed && id.Kind == KindEnum {
 		if item, ok2 := c.resolveEnumItem(v.Type.Type.Name, v.Name, c.localShadowed(v.Type.Type.Name)); ok2 {
 			// Element-enum facts recorded in resolveEnumItem.
-			c.record(v, Resolved{Ref: NewEnumValueRef(item.Enum, v.Name, item.Base, item.Value), HasRef: true, Type: t, HasType: true})
+			c.record(v, Resolved{Ref: NewEnumValueRef(item.Enum, v.Name, item.Base, item.Value, v.Type.Qualifier != ""), HasRef: true, Type: t, HasType: true})
 			return t
 		}
 		c.diag(RuleSemaUnresolvedName, v.Span(), "enum %s has no member %s", v.Type.Type.Name, v.Name)

@@ -533,7 +533,7 @@ static graph G {
 func TestRefEnumValuePayload(t *testing.T) {
 	reg, from := enumRegistry(t)
 	got, _ := reg.ResolveEnumItem(from, "Mood", "Calm", false)
-	ref := NewEnumValueRef(got.Enum, got.Name, got.Base, got.Value)
+	ref := NewEnumValueRef(got.Enum, got.Name, got.Base, got.Value, false)
 	if ref.Kind != RefEnumValue || !ref.Validate() {
 		t.Fatalf("enum ref = %+v", ref)
 	}

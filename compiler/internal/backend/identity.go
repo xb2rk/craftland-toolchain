@@ -60,7 +60,10 @@ const (
 	// builtin enum declared IDs join wire IDs; Type/EventID/
 	// Property enum operands box int64; cast zero-slots read
 	// carrier zero (define defaults stay empty).
-	ProducerVersion  = "13"
+	// v14: qualified enum refs register Enums only (was both);
+	// typeof registers only through entity views (was bare
+	// named types too).
+	ProducerVersion  = "14"
 	SchemaVersion    = "ob56-wire-1"
 	ValidatorVersion = "r1"
 

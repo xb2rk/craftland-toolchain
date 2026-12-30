@@ -260,15 +260,22 @@ type EnumValueRefPayload struct {
 	Member string
 	Base   TypeHandle
 	Value  dialect.LiteralValue
+	// Qualified marks a three-part (Lib.Enum.Member) or
+	// otherwise qualifier-carrying reference: stock registers
+	// Enums only for those, never Components (probe
+	// 2026-12-30). Unqualified (bare Enum.Member heads and
+	// ident-literal forms) register both.
+	Qualified bool
 }
 
 func (*EnumValueRefPayload) isRefPayload() {}
 
 var _ RefPayload = (*EnumValueRefPayload)(nil)
 
-// NewEnumValueRef binds a resolved enum item.
-func NewEnumValueRef(enum SymbolID, member string, base TypeHandle, value dialect.LiteralValue) Ref {
-	return Ref{Kind: RefEnumValue, Payload: &EnumValueRefPayload{Enum: enum, Member: member, Base: base, Value: value}}
+// NewEnumValueRef binds a resolved enum item. qualified
+// marks qualifier-carrying references (three-part heads).
+func NewEnumValueRef(enum SymbolID, member string, base TypeHandle, value dialect.LiteralValue, qualified bool) Ref {
+	return Ref{Kind: RefEnumValue, Payload: &EnumValueRefPayload{Enum: enum, Member: member, Base: base, Value: value, Qualified: qualified}}
 }
 
 // NewTypeNameRef binds a resolved type declaration to its
