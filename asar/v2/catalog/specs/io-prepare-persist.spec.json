@@ -1,0 +1,35 @@
+{
+  "id": "io-prepare-persist",
+  "title": "Trial: persist ve() prepare results across launches (Temp/ProjectCache/prepared-memo.json)",
+  "description": "Trial (Phase 12.1 candidate): ve() currently re-prepares every candidate file on every project open (cache checks/conversions behind onPrepareImport, 4 workers; measured llf-prepared 0.6-2.6s warm PVZ, up to ~33-101s when caches are cold/churned). Persist successful prepare results keyed by full path with both fingerprints (no-meta and with-meta, fe.v) to Temp/ProjectCache/prepared-memo.json at the end of ve(); on later opens a fingerprint match (fp0 and fp1 recomputed from current file+meta) reuses the stored result without calling prepare. Only JSON-round-trip-stable results <8KB are persisted; any doubt (missing/corrupt memo, fingerprint mismatch, unstable result shape) falls through to stock prepare. _importSingle and GFile construction are untouched - handlers still receive the same prepared result object shape as a live prepare would return. Gate: second warm PVZ open shows llf-prepared near zero with identical fp-hit decide counts and no load errors; DigAPet warm open likewise.",
+  "risk": "medium",
+  "status": "trial",
+  "targets": [
+    {
+      "selector": {
+        "kind": "leafPrefix",
+        "value": "common~ED"
+      },
+      "patches": [
+        {
+          "id": "t0p0-memo-load",
+          "find": "const a=n.V.Get(o.Ol),l=new Map,c=[],d=new Set;",
+          "replace": "const a=n.V.Get(o.Ol),l=new Map,c=[],d=new Set;let __fcMemo={};try{const __mf=s().join(e,\"Temp\",\"ProjectCache\",\"prepared-memo.json\");if(a.ExistsSync(__mf)){const __mj=JSON.parse(a.ReadFileSync(__mf,\"utf8\")||\"{}\");if(__mj&&__mj.v===1&&__mj.entries)__fcMemo=__mj.entries}}catch(_){}",
+          "count": 1
+        },
+        {
+          "id": "t0p1-memo-hit",
+          "find": "const i=(0,fe.v)(t.fullPath),r=(0,fe.v)(t.fullPath,e),n=await t.prepare(t.assetPath,e);",
+          "replace": "const i=(0,fe.v)(t.fullPath),r=(0,fe.v)(t.fullPath,e);const __fcHit=__fcMemo[t.fullPath];let n;if(__fcHit&&__fcHit.fp0===i&&__fcHit.fp1===r&&__fcHit.result){n=__fcHit.result}else{n=await t.prepare(t.assetPath,e);if(n&&n.success){try{const __fcF=(0,fe.v)(t.fullPath,e);const __fcS=JSON.stringify(n);if(__fcF&&__fcS&&__fcS.length<8192&&JSON.stringify(JSON.parse(__fcS))===__fcS)__fcMemo[t.fullPath]={fp0:i,fp1:__fcF,result:n}}catch(_){}}}",
+          "count": 1
+        },
+        {
+          "id": "t0p2-memo-save",
+          "find": "return await Promise.all(Array.from({length:Math.min(ye,c.length)},f)),r?.(1),console.log(`Resource cache preparation: ${c.length} file(s), ${Date.now()-g}ms, concurrency=${ye}`),l}",
+          "replace": "await Promise.all(Array.from({length:Math.min(ye,c.length)},f));try{const __mf=s().join(e,\"Temp\",\"ProjectCache\",\"prepared-memo.json\");require(\"fs\").mkdirSync(s().dirname(__mf),{recursive:true});require(\"fs\").writeFileSync(__mf,JSON.stringify({v:1,entries:__fcMemo}),\"utf8\")}catch(_){}r?.(1);console.log(`Resource cache preparation: ${c.length} file(s), ${Date.now()-g}ms, concurrency=${ye}`);return l}",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}
