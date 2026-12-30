@@ -217,7 +217,7 @@
         {
           "id": "t5-import-decide-fp",
           "find": "const i=t&&t.fingerprint===(0,fe.v)(e,s)?t.result:void 0;",
-          "replace": "const __fcM=t&&t.fingerprint===(0,fe.v)(e,s);const i=__fcM?t.result:void 0;globalThis.__fcDecide&&globalThis.__fcDecide(e,t?(__fcM?'fp-hit':'fp-miss'):'noprep-'+(c?.onPrepareImport?'hasprep':'nodesc')+'-'+(s.fileId&&this.FindGFile(s.fileId)?'knownid':'newid'));",
+          "replace": "const __fcM=t&&t.fingerprint===(0,fe.v)(e,s);const i=__fcM?t.result:void 0;globalThis.__fcDecide&&globalThis.__fcDecide(e,t?(__fcM?'fp-hit':'fp-miss'):'noprep-'+(c?.onPrepareImport?'hasprep':'nodesc')+'-'+(s.fileId&&this.FindGFile(s.fileId)?'knownid':'newid')+'-'+(s.__infoMd5?(s.__infoMd5===(0,fe.v)(e,s)?'md5match':'md5diff'):'md5absent'));",
           "count": 1
         }
       ]
