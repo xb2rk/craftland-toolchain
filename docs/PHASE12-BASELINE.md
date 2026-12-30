@@ -106,6 +106,52 @@ và `debug-loadproject-start/end`. Kết quả chính:
   atlas lạnh sau loạt churn thư mục cache) — minh hoạ atlas là biến
   thiên lớn nhất theo trạng thái cache, không theo thời gian ấm đều.
 
+## Phiên 3 (probe v3, Steal-An-Egg + PVZ): import lặp lại là nút thắt mở project
+
+Thêm probe `llf-start/prepared/done` và log import chậm >30ms kèm thời
+gian chờ `_importSingleMutex`. Steal-An-Egg (1.594 FBX, meta đã có sẵn)
+mở ba lần trong phiên — các lần mở chồng lấn nhau (mở PVZ song song lần
+thứ ba) nên số tuyệt đối có nhiễu tranh chấp CPU, thứ hạng nguyên nhân
+thì ổn định:
+
+| Lần mở Steal-An-Egg | LoadProject | `ve()` prepared | vòng llf (importSingle tuần tự) | importFolder assets |
+| --- | --- | --- | --- | --- |
+| 09:17Z lần đầu trong phiên | 56,5s | (trước cửa sổ trích) | **48,6s** | ~3,7s |
+| 09:22Z | 36,8s | 0,6s | 3,3s | **~29,5s** |
+| 09:25Z | 39,5s | 1,6s | **~28s** | ~3s (chồng lấn mở PVZ) |
+
+Tổng hợp 195 lần import chậm (>30ms) trên mọi lần mở trong phiên:
+
+| Đuôi | Số lần chậm | Tổng | Median | Max |
+| --- | --- | --- | --- | --- |
+| `.gif` | 66 | **34,4s** | 550ms | 1.028ms |
+| `.fab` | 28 | **30,6s** | 234ms | **9.597ms** (`BallHit.fab`, lặp lại 9,1s và 9,6s ở hai lần mở) |
+| `.ogg` | 15 | 3,6s | 194ms | 362ms |
+| `.mat` | 46 | 2,6s | 49ms | 222ms |
+| `.fbx` | 17 | 1,4s | 67ms | 267ms |
+
+Kết luận trái với giả thuyết ban đầu: **FBX khi đã có meta thì rẻ** (median
+67ms); chi phí mở project là import tuần tự qua mutex của một tập file
+không bao giờ "ổn định" — `.gif` sprite (~0,55s/file) và `.fab` (tới
+9,6s/file) bị import lại ở các lần mở sau, luân phiên xuất hiện ở pha
+llf-loop và pha importFolder tuỳ trạng thái `projectFiles`. Trường hợp
+cold thật (chưa có meta/Temp) chưa đo trong phiên này — cần thí nghiệm
+copy project bỏ Temp/meta; kỳ vọng tệ hơn nữa vì thêm tạo meta +
+convert lần đầu.
+
+Về build/export: các lần exportFCG của Steal-An-Egg qua đường
+`kind=build` (stock-direct, argv `-c`) có `span:compile` tường 26–27s
+(bao gồm chờ hàng đợi dedupe + regen + stock compile) trong khi các lần
+Run preview của PVZ qua wrapper là 0,4–1,7s. Người dùng quan sát tiến
+trình build-zip kẹt 0% và nút X không có tác dụng: cancel của Build
+service chỉ được kiểm tra giữa các pha (`isCanceled` + yield giữa pha),
+nên một pha dài (stock compile, atlas, đóng gói zip ở main process)
+không dừng được bằng X; StopRunGame chỉ giết client. Không còn tiến
+trình compiler treo nào tại thời điểm kiểm tra (16:31). ExportPackage
+trên PVZ hoàn tất bình thường (log 16:26:57, collected 2232 gfiles).
+Ứng viên UX cho 12.x: truyền cancel xuống tiến trình con / pha dài và
+hiển thị tiến độ theo span thật thay vì 0% câm.
+
 ## Chốt cho 12.1+
 
 - Probe v2 cho đường load phía client (debugview: entry → loadFiles →
