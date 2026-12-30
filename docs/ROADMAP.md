@@ -813,20 +813,51 @@ tách file + `pathFoldRules`, 10.5 session pipeline stages, 10.6 assignable rule
 trước/sau + số đo perf (nếu có) trong commit. Cổng của phase: toàn bộ tour xong, số
 LOC + exported-surface before/after tổng hợp trong audit doc.
 
-## Phase 11 — Tự sinh EditorGenLib không qua editor (điều tra app.asar)
+## Phase 11 — app.asar × compiler pairing + tự sinh EditorGenLib
 
-Câu hỏi mở (chốt 2026-12-29): `EditorGenSymbol.json` do app.asar/EditorGenLib sinh mỗi lần Studio
-mở project; các ID đăng ký (Types/Components/Props), tập Reserved và UIDSeed nằm trong
-`EditorSnapshot.Digest()` + `SeedEff` nên đổi regen là đổi cả hai — L3 key vì vậy **miss an toàn**
-(không bao giờ trả output cũ), nhưng hit-rate bị ảnh hưởng. Phần volatile thuần tuý (ERes*/Res)
-đã được fingerprint ổn định hoá (`EditorFingerprintParts` tách tokenPairs vào generation hash).
-Phase 11 điều tra app.asar để trả lời bằng bằng chứng: (1) thuật toán cấp ID/seed/reserved của
-EditorGenLib có tất định theo nội dung project không, phần nào là rerandomize thật; (2) có tái
-tạo được EditorGenLib cho một project bất kỳ từ Assets mà không cần mở editor không (quét khai
-báo như editor làm); (3) nếu sinh được với ID ổn định thì L3 hit sống qua regen và Phase 11
-thay đường nạp snapshot mặc định bằng bản tự sinh (snapshot của Studio vẫn là oracle đối chiếu).
-Gate: snapshot tự sinh ≡ snapshot Studio trên 6 project thật (field-diff), hoặc báo cáo điểm
-khác biệt còn lại kèm lý do. Không đụng app.asar gốc (read-only evidence như archived/).
+Quyết định 2026-12-30: Phase 11 là phase điều tra và khoá contract giữa app.asar với
+compiler trước khi rework editor guard. Phần tự-sinh-EditorGenLib gốc giữ nguyên là
+11.3/11.4 bên dưới, đặt sau khi chuỗi label và vòng đời EditorGen đã được chứng minh.
+
+- **11.0 Baseline/inventory — DONE 2026-12-30** (`docs/PHASE11-BASELINE.md`): chốt HEAD,
+  hash hai frozen baselines (new `32d0f0d4…` 1.20.4825069, old `50f8678c…` 1.20.4813431),
+  catalog (38 specs, 25 selected production khớp bộ selected), candidate đang cài khớp
+  rebuild từ stock thật, AST inventory toàn bộ caller tới Compile/CompileInternal/
+  GenerateEditorLib trong frozen stocks, producer/input của GenerateSymbolFile,
+  randomness inventory, dedupe-key + log timing thực tế, trạng thái slot lúc đo
+  (quan trọng: slot hiện chứa stock, chưa arm wrapper — xem baseline §2).
+  Vá kèm phát hiện trong lúc đo: asar parity pin cũ bị bỏ lại sau fix publish-route
+  (`eb16965`, asar tests 61/61 xanh sau re-pin).
+- **11.1 Chứng minh publish-label chain end-to-end**: mọi caller tới CompileInternal
+  có kind đúng (Run/play-test, Publish/TryBuild, prebuild/ExportPackage, manual,
+  project-load awaited, autosave background, force-run/reschedule, contextless).
+  Phạm vi rủi ro chính: default `fcMode='editor'` ở CompileInternal — hoặc chứng minh
+  không còn đường publish nào thiếu label, hoặc đổi default contextless về stock.
+- **11.2 Observatory EditorGenLib**: instrument tạm các boundary GenerateEditorLib/
+  GenerateSymbolFile/producers để trả lời tần suất gọi, input thật, và lần ghi file.
+- **11.3 Ma trận regen**: lặp regen không đổi / đóng mở editor / sửa thân script /
+  thêm-xoá enum-component-event-graph-resource / đổi tên project; ghi raw hash,
+  semantic fingerprint, snapshot fields compiler tiêu thụ, L3 hit/miss và thời gian.
+- **11.4 Identity quyết định**: đánh giá `editorgen-stable-ids` (chỉ resource enum IDs,
+  hash input, bail-out im lặng, Res graph ID chưa ổn định) rồi chọn một đường:
+  stabilize trong app.asar / canonicalize phía compiler / tự sinh / hybrid — có kiểm chứng.
+- **11.5 Pairing protocol**: chốt contract env/telemetry hai chiều (kind, purpose,
+  trace ID, EditorGen digest thay boolean ready, changed-files, structured diagnostics).
+- **11.6 Editor guard rework**: chỉ sau 11.1–11.4 có bằng chứng — đánh giá lại
+  publish-label guard của installer và mô hình consent dangerous một-file hiện tại.
+
+Gate của phase: ma trận caller bao phủ 100% đường compile; không còn đường publish
+contextless mơ hồ; no-op regen không làm L3 miss không giải thích được; publish/build
+mặc định vẫn stock trừ dangerous tường minh; mọi thay đổi guard có test trên app.asar
+build từ đúng stock hash đã pin.
+
+## Phase 12 — Editor UX/perf (asar/v2 thuần, độc lập với Phase 11)
+
+Tối ưu luồng editor: boot/load lúc mở editor; gameview (compile → assets/atlas →
+scene); thiết kế lại search + lazy load (cách window 80-row hiện tại được ghi nhận
+chưa đạt); UX/QOL và tính năng mới từ các trial spec sẵn có. Không đụng pairing của
+Phase 11 trừ spec `publish-route` (giữ nguyên id + chuỗi label đã kiểm chứng).
+Cổng: asar tests xanh + số đo trước/sau (boot, play-test, search latency) trên project thật.
 
 ## Tools consolidation — một nguồn duy nhất cho install path (sau Phase 10)
 
