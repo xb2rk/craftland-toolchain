@@ -145,10 +145,6 @@ func (c *checker) checkVarDecl(decl *ast.VarDecl) {
 			c.diag(RuleSemaTypeUnknown, decl.Type.Span(), "unknown variable type")
 		} else {
 			declared, hasDeclared = h, true
-			// Declare before the initializer runs so a
-			// self-referential initializer sees the declared
-			// type (V1 declareTypedSlot order).
-			c.defineLocal(decl.Name, declared, true)
 		}
 	}
 	var initT TypeHandle
@@ -165,7 +161,17 @@ func (c *checker) checkVarDecl(decl *ast.VarDecl) {
 			}
 		}
 	}
-	if !hasDeclared {
+	// Declare AFTER the initializer runs (V1 bindLocal order:
+	// bindExpectedType first, declareTypedSlot last), so a
+	// same-named initializer reads the OUTER variable being
+	// shadowed — `var rewardType ItemType = rewardType[key]`
+	// indexes the outer List<ItemType>, it does not index the
+	// scalar being declared. Anon-func initializers are
+	// unaffected: their bodies check in fresh scopes that never
+	// see enclosing locals.
+	if hasDeclared {
+		c.defineLocal(decl.Name, declared, true)
+	} else {
 		c.defineLocal(decl.Name, initT, initT.Valid())
 	}
 }

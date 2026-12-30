@@ -458,3 +458,44 @@ graph Main {
 		})
 	}
 }
+
+// TestCheckerVarDeclInitializerSeesOuterShadowing pins V1
+// bindLocal order (bind initializer first, declare the slot
+// after): a typed local whose name shadows an outer collection
+// reads the OUTER variable in its own initializer
+// (`var rewardType ItemType = rewardType[key]` in Steal-An-Egg
+// HudActivities.fcg:779, where pre-declaring made the base the
+// scalar ItemType and the index read invalid). Stock accepts.
+func TestCheckerVarDeclInitializerSeesOuterShadowing(t *testing.T) {
+	bag := &contract.Bag{}
+	parse := func(id int, path, src string) *ast.File {
+		f := parser.ParseFile(source.File{ID: contract.FileID(id), Path: path, Bytes: []byte(src)}, bag)
+		if f == nil || bag.HasErrors() {
+			t.Fatalf("parse failed: %v", bag.Items())
+		}
+		return f
+	}
+	f := parse(1, "Assets/G.fcg", `
+static graph G {
+  func F(items List<int>) int {
+    var item int = items[0]
+    var items int = items[item]
+    return items
+  }
+  func R(widgets List<string>, types List<int>) int {
+    for key, w in widgets {
+      var types int = types[key]
+      if w == "" {
+        return types
+      }
+    }
+    return 0
+  }
+}
+`)
+	reg := Build([]*ast.File{f}, nil, nil, nil)
+	res := CheckProgram(reg, []*ast.File{f}, PlatformGate{})
+	if res.Diags.HasErrors() {
+		t.Fatalf("shadowed-name initializer must read the outer variable; diags=%v", res.Diags.Items())
+	}
+}

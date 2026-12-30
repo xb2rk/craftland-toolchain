@@ -332,7 +332,11 @@ func printDiagnostics(stderr io.Writer, vb backend.VerifiedBundle) {
 			fmt.Fprintf(stderr, "fcwrap: ... and %d more diagnostic(s)\n", len(vb.Diagnostics)-i)
 			return
 		}
-		fmt.Fprintf(stderr, "fcwrap: %s: %s\n", d.Rule, d.Message)
+		loc := ""
+		if d.Span.StartLine > 0 && d.Span.Path != "" {
+			loc = fmt.Sprintf("%s:%d:%d: ", d.Span.Path, d.Span.StartLine, d.Span.StartCol)
+		}
+		fmt.Fprintf(stderr, "fcwrap: %s%s: %s\n", loc, d.Rule, d.Message)
 	}
 }
 

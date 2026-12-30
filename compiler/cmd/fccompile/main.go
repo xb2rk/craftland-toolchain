@@ -23,6 +23,7 @@ import (
 
 	"craftland/compiler/internal/backend"
 	"craftland/compiler/internal/blobstore"
+	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/session"
 	"craftland/compiler/internal/studiowrap"
 )
@@ -226,7 +227,7 @@ func compileAll(assetsDir, outDir, releaseFlag, editorFlag, mirrorSHA, editorSHA
 	if cerr != nil {
 		if errors.Is(cerr, backend.ErrCompileFailed) {
 			for _, d := range vb.Diagnostics {
-				fmt.Fprintf(stderr, "%s: %s\n", d.Rule, d.Message)
+				fmt.Fprintf(stderr, "%s\n", formatDiagnostic(d))
 			}
 			return errCompileFailed
 		}
@@ -246,6 +247,17 @@ func compileAll(assetsDir, outDir, releaseFlag, editorFlag, mirrorSHA, editorSHA
 	}
 	fmt.Fprintf(stdout, "fccompile: wrote %d files to %s\n", len(vb.Files), outDir)
 	return nil
+}
+
+// formatDiagnostic renders one diagnostic with its source
+// location when the span carries one (path:line:col prefix,
+// stock-style), so a bare rule+message line never has to be
+// chased back to a file by hand.
+func formatDiagnostic(d contract.Diagnostic) string {
+	if d.Span.StartLine > 0 && d.Span.Path != "" {
+		return fmt.Sprintf("%s:%d:%d: %s: %s", d.Span.Path, d.Span.StartLine, d.Span.StartCol, d.Rule, d.Message)
+	}
+	return fmt.Sprintf("%s: %s", d.Rule, d.Message)
 }
 
 // runCache is the cache administration CLI (Phase 9.1a):
