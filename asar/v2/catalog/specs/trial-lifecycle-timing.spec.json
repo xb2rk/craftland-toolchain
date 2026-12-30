@@ -183,6 +183,30 @@
           "find": "OnProjectLoaded(){this.ensureTupleSettingAsset(),this.LoadTuplesFromLibraries(),this.RefreshDescription()}",
           "replace": "OnProjectLoaded(){const __fcS=performance.now();this.ensureTupleSettingAsset(),this.LoadTuplesFromLibraries(),this.RefreshDescription();globalThis.__fcLC&&globalThis.__fcLC('onProjectLoaded-tuples',performance.now()-__fcS)}",
           "count": 1
+        },
+        {
+          "id": "t5-llf-start",
+          "find": "async loadLastExistingFiles(e){const t=e?.progressCallback;",
+          "replace": "async loadLastExistingFiles(e){const __fcS=performance.now();globalThis.__fcLC&&globalThis.__fcLC('llf-start',null,'');const t=e?.progressCallback;",
+          "count": 1
+        },
+        {
+          "id": "t5-llf-prepared",
+          "template": "(0,$v1.Q)(t??void 0,l,0)));let c=0;",
+          "replace": "(0,$v1.Q)(t??void 0,l,0)));globalThis.__fcLC&&globalThis.__fcLC('llf-prepared',performance.now()-__fcS);let c=0;",
+          "count": 1
+        },
+        {
+          "id": "t5-llf-done",
+          "find": "finally{this.preparedImports.clear()}",
+          "replace": "finally{globalThis.__fcLC&&globalThis.__fcLC('llf-done',performance.now()-__fcS);this.preparedImports.clear()}",
+          "count": 1
+        },
+        {
+          "id": "t5-importsingle-slow",
+          "find": "async importSingle(e,t){let i=await this._importSingleMutex.acquire();try{return await this._importSingle(e,t)}finally{i()}}",
+          "replace": "async importSingle(e,t){const __fcS=performance.now();let i=await this._importSingleMutex.acquire();const __fcW=performance.now()-__fcS;try{const __r=await this._importSingle(e,t);const __fcD=performance.now()-__fcS;if(__fcD>30)globalThis.__fcLC&&globalThis.__fcLC('importSingle-slow',__fcD,'wait='+Math.round(__fcW),String(e).split(/[\\/]/).pop());return __r}finally{i()}}",
+          "count": 1
         }
       ]
     },
