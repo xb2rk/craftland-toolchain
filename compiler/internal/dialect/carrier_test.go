@@ -218,15 +218,8 @@ func TestExtendedBuiltinPins(t *testing.T) {
 				row.Name, row.Pin, row.HasPin, row.Scalar, row.Numeric, row.Required,
 				w.pin, w.hasPin, w.scalar, w.numeric, w.required)
 		}
-		wantZero := dialect.ZeroNone
-		switch b {
-		case dialect.BuiltinList:
-			wantZero = dialect.ZeroList
-		case dialect.BuiltinMap:
-			wantZero = dialect.ZeroMap
-		}
-		if row.ZeroKind != wantZero {
-			t.Errorf("%s: extended builtin must have ZeroKind %v, got %v", row.Name, wantZero, row.ZeroKind)
+		if row.ZeroKind != dialect.ZeroNone {
+			t.Errorf("%s: extended builtin must have ZeroNone, got %v", row.Name, row.ZeroKind)
 		}
 	}
 }

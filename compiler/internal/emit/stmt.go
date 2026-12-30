@@ -129,11 +129,14 @@ func (b *builder) emitVarDecl(fc *fnCtx, s *ir.Stmt) *wire.Msg {
 			break
 		}
 	}
+	// Locals always carry a value: carrier zero when no
+	// initializer (tuple-typed locals zero to the empty
+	// VarValue via zeroValue's unknown-carrier path —
+	// declared defaults materialize only through tuple
+	// literals, stock probe G16).
 	init := b.zeroValue(slotType)
 	if p.Init != nil {
 		init = b.emitValueExpr(fc, p.Init)
-	} else if dv, ok := b.defaultTupleList(slotType, fc); ok {
-		init = dv
 	}
 	fc.declareLocal(p.Name, pos, p.Slot, p.NameSpan)
 	typeInfo := wire.BoxedInt64Value(0)

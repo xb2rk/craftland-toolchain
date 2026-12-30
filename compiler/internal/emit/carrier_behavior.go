@@ -38,13 +38,6 @@ var zeroWireByKind = map[dialect.ZeroKind]func() *wire.Msg{
 	dialect.ZeroVector3:    func() *wire.Msg { return wire.VarValueVector3(0, 0, 0) },
 	dialect.ZeroQuaternion: func() *wire.Msg { return wire.VarValueQuaternion([]float64{0, 0, 0, 0}) },
 	dialect.ZeroBigFloat:   func() *wire.Msg { return wire.VarValueBigFloat(dialect.Decimal{Digits: "0"}) },
-	dialect.ZeroList:       func() *wire.Msg { return listVal(nil) },
-	dialect.ZeroMap: func() *wire.Msg {
-		m := wire.NewMsg(wire.MsgVarValue)
-		m.Set(wire.VarValue_IsMap, wire.VarintValue(1))
-		m.Set(wire.VarValue_MapValue, wire.MessageValue{Msg: wire.NewMsg(wire.MsgMapValue)})
-		return m
-	},
 }
 
 // --- literal encode --------------------------------------------------

@@ -205,33 +205,6 @@ func (b *builder) entityCaller(e *ir.Expr) *wire.Msg {
 	return m
 }
 
-// defaultTupleList materializes a tuple type's declared
-// field defaults as the stock list representation (each
-// unwritten field takes its declared Init, else carrier
-// zero). Used for tuple-typed slots with no initializer
-// (VarDef/local decl) — stock never leaves those empty:
-// the runtime reads field defaults out of this list.
-func (b *builder) defaultTupleList(t ir.TypeRef, fc *fnCtx) (*wire.Msg, bool) {
-	sym, ok := t.NamedSymbol()
-	if !ok {
-		return nil, false
-	}
-	declFields := b.tupleFields[sym]
-	if len(declFields) == 0 {
-		return nil, false
-	}
-	items := make([]*wire.Msg, 0, len(declFields))
-	for i := range declFields {
-		df := &declFields[i]
-		if df.Init != nil {
-			items = append(items, b.emitValueExpr(fc, df.Init))
-		} else {
-			items = append(items, b.zeroValue(fieldTypeOf(df)))
-		}
-	}
-	return listVal(items), true
-}
-
 func (b *builder) emitTupleValue(fc *fnCtx, e *ir.Expr) *wire.Msg {
 	p := e.Payload.(*ir.TuplePayload)
 	var declFields []ir.Field

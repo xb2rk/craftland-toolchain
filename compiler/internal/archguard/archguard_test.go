@@ -509,7 +509,7 @@ var fieldRatchet = map[string]int{
 	"assembly.OperandRole":    2,
 	"assembly.Bundle":         1,
 	"assembly.BundleInput":    4,
-	"assembly.factDeriver":    5,
+	"assembly.factDeriver":    6, // +suppressEnumComp (field-decl enum registration exception)
 	// validate (Phase 6): the independent bundle validator's
 	// input envelope; growing it means a new evidence source,
 	// which must be argued, not slipped in.

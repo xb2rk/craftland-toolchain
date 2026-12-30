@@ -39,7 +39,9 @@ const (
 	// v4: out-param declPos anchor = out keyword.
 	// v5: manifest header rows + PartialPropItems {} +
 	// assembly generic interleave order.
-	ProducerVersion  = "5"
+	// v6: facts registration sites per stock probe matrix,
+	// VarDef omits Value for enum/tuple/List/Map fields.
+	ProducerVersion  = "6"
 	SchemaVersion    = "ob56-wire-1"
 	ValidatorVersion = "r1"
 

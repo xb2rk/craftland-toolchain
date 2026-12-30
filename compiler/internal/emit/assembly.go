@@ -202,6 +202,25 @@ func AssemblyHeaderKinds() []ir.HeaderKind {
 	return assemblyHeaderTable.Keys()
 }
 
+// assemblyHeaderOrder is stock's TypeMap emission order
+// (OB56 probe, mini-facts Types/Types2): every
+// non-component header first in source order (alias/enum/
+// tuple/define entries in file order), then component
+// headers in source order. V1 emitted source order
+// regardless of kind — the pass split is stock's.
+func assemblyHeaderOrder(headers []ir.HeaderDecl) []int {
+	order := make([]int, 0, len(headers))
+	for pass := 0; pass < 2; pass++ {
+		for i, h := range headers {
+			isComp := h.Kind == ir.HeaderComponent
+			if (pass == 1) == isComp {
+				order = append(order, i)
+			}
+		}
+	}
+	return order
+}
+
 func (b *builder) emitAssemblyFile(f *ir.File) *wire.Msg {
 	b.curPath = f.Path
 	b.assemblyTypes = nil
@@ -223,7 +242,8 @@ func (b *builder) emitAssemblyFile(f *ir.File) *wire.Msg {
 		}
 	}
 	acc := &assemblyAccum{}
-	for hi, h := range f.Headers {
+	for _, hi := range assemblyHeaderOrder(f.Headers) {
+		h := f.Headers[hi]
 		if _, _, handled := assemblyHeaderTable.Run(h.Kind, assemblyCtx{b: b, f: f, h: h, acc: acc}); !handled {
 			b.unsupported(h.Span, "header kind %v assembly unsupported", h.Kind)
 		}

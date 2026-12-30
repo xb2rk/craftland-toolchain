@@ -5,6 +5,7 @@ import (
 
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/ir"
+	"craftland/compiler/internal/sema"
 	"craftland/compiler/internal/wire"
 )
 
@@ -69,6 +70,24 @@ func fieldTypeOf(fld *ir.Field) ir.TypeRef {
 	return ir.TypeRef{Class: ir.TypeUnknown}
 }
 
+// omitVarDefZero reports whether a no-initializer field of
+// type t omits VarDef.Value in stock: enum-named, tuple-named
+// (present in the tuple registry), and List/Map generic
+// fields omit; scalar carriers emit their zero.
+func omitVarDefZero(t ir.TypeRef, tupleFields map[sema.SymbolID][]ir.Field) bool {
+	if p, ok := t.Payload.(*ir.NamedTypePayload); ok {
+		if p.Symbol.Kind == sema.KindEnum {
+			return true
+		}
+		_, isTuple := tupleFields[p.Symbol]
+		return isTuple
+	}
+	if gp, ok := t.Payload.(*ir.GenericPayload); ok {
+		return gp.Family == ir.FamilyList || gp.Family == ir.FamilyMap
+	}
+	return false
+}
+
 func (b *builder) emitVarDef(path string, g *ir.Graph, fld *ir.Field, fieldPos map[string]string) *wire.Msg {
 	pos := b.posString(fld.NameSpan)
 	if pos == "" {
@@ -85,13 +104,16 @@ func (b *builder) emitVarDef(path string, g *ir.Graph, fld *ir.Field, fieldPos m
 	} else if typePresent(typ) {
 		b.diag(RuleEmitMissingID, fld.NameSpan, "vardef %s unresolved storage type ID", fld.Name)
 	}
+	// Fields without an initializer: stock emits the
+	// carrier zero for scalar fields only; enum, tuple and
+	// List/Map fields omit VarDef.Value entirely (probe
+	// G6/G9/G16/G17). Declared defaults materialize only
+	// through tuple literals and local declarations.
 	var initVal *wire.Msg
 	if fld.Init != nil {
 		fc := newFnCtx(b, g, path, fieldPos, 0)
 		initVal = b.emitValueExpr(fc, fld.Init)
-	} else if dv, ok := b.defaultTupleList(typ, newFnCtx(b, g, path, fieldPos, 0)); ok {
-		initVal = dv
-	} else {
+	} else if !omitVarDefZero(typ, b.tupleFields) {
 		initVal = b.zeroValue(typ)
 	}
 	if initVal != nil && len(initVal.V) > 0 {

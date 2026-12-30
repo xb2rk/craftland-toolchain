@@ -57,6 +57,13 @@ type factDeriver struct {
 	facts  *GraphFacts
 	span   contract.Span
 	bag    *contract.Bag
+	// suppressEnumComp, when set, is the exact field-init
+	// root expression whose enum-value component
+	// registration is suppressed (stock field-decl
+	// exception applies to the direct bound operand only,
+	// not nested subexpressions — map/list elements inside
+	// a field init still register both lists).
+	suppressEnumComp *ir.Expr
 }
 
 func (d *factDeriver) diag(rule contract.RuleID, format string, args ...any) {
@@ -116,10 +123,10 @@ func DeriveFacts(files []*ir.File, tables SymbolTables, elements *sema.ElementEn
 func (d *factDeriver) walkFile(f *ir.File) {
 	if g := f.Graph; g != nil {
 		for i := range g.Fields {
-			if g.Fields[i].Type != nil {
-				d.recordTypeComponents(*g.Fields[i].Type)
-			}
-			d.walkExpr(g.Fields[i].Init)
+			// Field type annotations register nothing in
+			// stock (probe matrix: typed field without a
+			// value use contributes neither list).
+			d.walkFieldInit(g.Fields[i].Init)
 		}
 		for i := range g.Funcs {
 			d.walkFunc(&g.Funcs[i])
@@ -127,7 +134,6 @@ func (d *factDeriver) walkFile(f *ir.File) {
 		for i := range g.Events {
 			ev := &g.Events[i]
 			for _, p := range ev.Params {
-				d.recordTypeComponents(p.Type)
 				d.walkExpr(p.Default)
 			}
 			d.walkBlock(ev.Body)
@@ -141,14 +147,14 @@ func (d *factDeriver) walkFile(f *ir.File) {
 				if fld.Type != nil {
 					d.recordTypeComponents(*fld.Type)
 				}
-				d.walkExpr(fld.Init)
+				d.walkFieldInit(fld.Init)
 			}
 		case *ir.ComponentHeaderPayload:
 			for _, fld := range pl.Fields {
 				if fld.Type != nil {
 					d.recordTypeComponents(*fld.Type)
 				}
-				d.walkExpr(fld.Init)
+				d.walkFieldInit(fld.Init)
 			}
 		case *ir.EventHeaderPayload:
 			for _, p := range pl.Params {
@@ -181,14 +187,33 @@ func (d *factDeriver) walkFunc(fn *ir.Func) {
 	if fn == nil {
 		return
 	}
+	// Param/result annotations register nothing in stock
+	// (probe matrix); registrations come from operand
+	// binding sites inside the body.
 	for _, p := range fn.Params {
-		d.recordTypeComponents(p.Type)
 		d.walkExpr(p.Default)
 	}
-	if fn.Result != nil {
-		d.recordTypeComponents(*fn.Result)
-	}
 	d.walkBlock(fn.Body)
+}
+
+// walkFieldInit walks a field-decl initializer, suppressing
+// component registration for the root expression only when
+// it is itself a direct enum value (stock field-decl
+// exception, probe matrix G1/G2 vs nested map elements).
+func (d *factDeriver) walkFieldInit(e *ir.Expr) {
+	if isEnumValueRef(e) {
+		d.suppressEnumComp = e
+		defer func() { d.suppressEnumComp = nil }()
+	}
+	d.walkExpr(e)
+}
+
+func isEnumValueRef(e *ir.Expr) bool {
+	if e == nil {
+		return false
+	}
+	_, ok := e.Ref.Payload.(*sema.EnumValueRefPayload)
+	return ok
 }
 
 func (d *factDeriver) walkBlock(b *ir.Block) {
@@ -213,7 +238,13 @@ func (d *factDeriver) walkStmt(s *ir.Stmt) {
 		d.walkExpr(pl.Call)
 	case *ir.VarDeclPayload:
 		if pl.Declared != nil {
-			d.recordTypeComponents(*pl.Declared)
+			if _, isEnum := namedEnum(*pl.Declared); !isEnum {
+				d.recordTypeComponents(*pl.Declared)
+			}
+			// Enum-typed locals register via their init's
+			// value refs (recordRef below), never via the
+			// type annotation alone (UIPlantInfo evidence:
+			// typed local from a call registers neither).
 		}
 		d.walkExpr(pl.Init)
 	case *ir.AssignPayload:
@@ -282,11 +313,11 @@ func (d *factDeriver) walkExpr(e *ir.Expr) {
 		// fishit harvests: `x as FishRarity` never registers).
 		d.walkExpr(pl.Value)
 	case *ir.TypeofPayload:
-		d.recordTypeComponents(pl.Target)
+		d.recordTypeComponentsMode(pl.Target, true)
 	case *ir.GenericPostfixPayload:
 		d.walkExpr(pl.Object)
 		for _, a := range pl.Args {
-			d.recordTypeComponents(a)
+			d.recordTypeComponentsMode(a, true)
 		}
 	case *ir.IndexPayload:
 		d.walkExpr(pl.Object)
@@ -323,36 +354,87 @@ func (d *factDeriver) walkExpr(e *ir.Expr) {
 	}
 }
 
+// namedEnum reports whether t is a named enum type and
+// returns its symbol.
+func namedEnum(t ir.TypeRef) (sema.SymbolID, bool) {
+	p, ok := t.Payload.(*ir.NamedTypePayload)
+	if !ok || p.Symbol.Kind != sema.KindEnum {
+		return sema.SymbolID{}, false
+	}
+	return p.Symbol, true
+}
+
+// enumWireID resolves an enum symbol's registrable ID:
+// editor enums need an allocated-range wire ID (negative
+// snapshot IDs never register — Phase 8 C6 harvests);
+// project enums use the joined table, falling back to an
+// allocated declared stamp.
+func (d *factDeriver) enumWireID(sym sema.SymbolID, t ir.TypeRef) (dialect.ID, bool) {
+	if sym.Origin == sema.OriginEditor {
+		wid, ok := d.wire[sym]
+		return wid, ok && wid.IsAllocated()
+	}
+	if wid, ok := d.joined[sym]; ok {
+		return wid, true
+	}
+	if t.IDs.HasDeclared && t.IDs.Declared.IsAllocated() {
+		return t.IDs.Declared, true
+	}
+	return 0, false
+}
+
 // recordTypeComponents folds a type-load target's named symbols
-// into Components (V1 TypeLiteral.RecordComponents recursion):
-// the symbol itself plus generic arguments (entity<T> view).
-// Named types record their joined wire ID when one exists
-// (builtin/editor parts keep stock identity in the dependency
-// index; candidate-allocated IDs would never match), else the
-// declared stamp. Enum-typed positions also register EnumItems
-// (Phase 8 C6: stock lists enums used as types, editor-origin
-// included, while bare value references do not register).
+// into Components (V1 TypeLiteral.RecordComponents recursion).
+// Enum named types register Enums ONLY here (component-side
+// registration for enums comes from expected-type binding
+// sites — see registerEnumBoth); generic recursion follows
+// entity views only (List/Map arguments register nothing in
+// stock — probe matrix 2026-12-30). Named types record their
+// joined wire ID when one exists (builtin/editor parts keep
+// stock identity in the dependency index; candidate-allocated
+// IDs would never match), else the declared stamp.
 func (d *factDeriver) recordTypeComponents(t ir.TypeRef) {
+	d.recordTypeComponentsMode(t, false)
+}
+
+// recordTypeComponentsMode is recordTypeComponents with the
+// generic-recursion policy explicit: type-load sites
+// (typeof targets, generic postfix args — V1
+// TypeLiteral.RecordComponents) recurse every generic
+// argument; declaration/annotation sites recurse entity
+// views only (stock probe matrix).
+func (d *factDeriver) recordTypeComponentsMode(t ir.TypeRef, recurseAll bool) {
 	if p, ok := t.Payload.(*ir.NamedTypePayload); ok {
-		if wid, ok := d.joined[p.Symbol]; ok {
-			d.facts.Components[wid] = true
-			if p.Symbol.Kind == sema.KindEnum {
+		if p.Symbol.Kind == sema.KindEnum {
+			if wid, ok := d.enumWireID(p.Symbol, t); ok {
 				d.facts.Enums[wid] = true
 			}
 			return
 		}
+		if wid, ok := d.joined[p.Symbol]; ok {
+			d.facts.Components[wid] = true
+			return
+		}
 	}
 	if t.IDs.HasDeclared && t.IDs.Declared != 0 {
-		d.facts.Components[t.IDs.Declared] = true
-		if p, ok := t.Payload.(*ir.NamedTypePayload); ok && p.Symbol.Kind == sema.KindEnum {
-			d.facts.Enums[t.IDs.Declared] = true
+		if _, isEnum := namedEnum(t); isEnum {
+			if wid, ok := d.enumWireID(mustEnumSym(t), t); ok {
+				d.facts.Enums[wid] = true
+			}
+		} else {
+			d.facts.Components[t.IDs.Declared] = true
 		}
 	}
-	if gp, ok := t.Payload.(*ir.GenericPayload); ok {
+	if gp, ok := t.Payload.(*ir.GenericPayload); ok && (recurseAll || gp.Family == ir.FamilyEntity) {
 		for _, a := range gp.Args {
-			d.recordTypeComponents(a)
+			d.recordTypeComponentsMode(a, recurseAll)
 		}
 	}
+}
+
+func mustEnumSym(t ir.TypeRef) sema.SymbolID {
+	sym, _ := namedEnum(t)
+	return sym
 }
 
 // recordRef folds one expression's resolved Ref into facts.
@@ -386,24 +468,31 @@ func (d *factDeriver) recordRef(e *ir.Expr) {
 			d.diag(RuleAssemblyMissingID, "event %s has no allocated ID", p.Target.Name)
 		}
 	case *sema.EnumValueRefPayload:
-		// Value references register the enum and (bare-type
-		// loads, V1 RecordGraphEnum) the component side.
-		// Editor enums register only with an allocated-range
-		// joined ID: EResKeyEffect (741421) is in stock
-		// manifests, EResCSV (negative snapshot ID) is not
-		// (Phase 8 C6 harvests).
+		// Value references register Enums always, and
+		// Components too — EXCEPT the direct field-decl
+		// init operand (d.suppressEnumComp), where stock
+		// registers Enums only (probe matrix G1/G2; nested
+		// subexpressions inside the init still register
+		// both). Editor enums register only with an
+		// allocated-range wire ID: EResKeyEffect (741421)
+		// is in stock manifests, EResCSV (negative snapshot
+		// ID) is not (Phase 8 C6 harvests).
 		if p.Enum.Origin == sema.OriginEditor {
 			wid, ok := d.wire[p.Enum]
 			if !ok || !wid.IsAllocated() {
 				return
 			}
 			d.facts.Enums[wid] = true
-			d.facts.Components[wid] = true
+			if e != d.suppressEnumComp {
+				d.facts.Components[wid] = true
+			}
 			return
 		}
 		if num, ok := d.joined[p.Enum]; ok {
 			d.facts.Enums[num] = true
-			d.facts.Components[num] = true
+			if e != d.suppressEnumComp {
+				d.facts.Components[num] = true
+			}
 		} else {
 			d.diag(RuleAssemblyMissingID, "enum %s has no allocated ID", p.Enum.Name)
 		}

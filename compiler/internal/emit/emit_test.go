@@ -191,11 +191,13 @@ func TestEmitEnvelopeAndParams(t *testing.T) {
 	}
 }
 
-// TestEmitCollectionZeroValues pins stock zero shapes for
-// uninitialized collection fields: a Map field's VarDef
-// value is IsMap with an empty MapValue (non-nil map at
-// runtime), a List field's is IsList — never the empty
-// VarValue (nil) the generic ZeroNone path produced.
+// TestEmitCollectionZeroValues pins stock zero shapes:
+// uninitialized collection FIELDS omit VarDef.Value
+// entirely (probe G6/G9/G16), and uninitialized collection
+// LOCALS carry the empty VarValue in DefLocalVar (probe
+// G16: stock VarValue{} for `var m Map<...>`). Explicit
+// {} literals are a different path (ExprMapLit/ExprListLit
+// IsMap/IsList shapes, pinned by lower tests).
 // TestEmitOutParamDeclPosAnchor pins the declaration-side
 // out-param anchor: the declPos recorded for reads/writes
 // of an out param is the `out` keyword position (stock
@@ -275,6 +277,15 @@ func TestEmitCollectionZeroValues(t *testing.T) {
 				{Name: "M", NameSpan: sp(2, 3), Type: &mapT, Span: sp(2, 3)},
 				{Name: "L", NameSpan: sp(3, 3), Type: &listT, Span: sp(3, 3)},
 			},
+			Funcs: []ir.Func{{
+				Name: "Run", NameSpan: sp(5, 6), Span: sp(5, 1),
+				Body: &ir.Block{Stmts: []*ir.Stmt{
+					{Kind: ir.StmtVarDecl, Span: sp(6, 5),
+						Payload: &ir.VarDeclPayload{Name: "m", NameSpan: sp(6, 9), Declared: &mapT, Slot: 0}},
+					{Kind: ir.StmtVarDecl, Span: sp(7, 5),
+						Payload: &ir.VarDeclPayload{Name: "l", NameSpan: sp(7, 9), Declared: &listT, Slot: 1}},
+				}},
+			}},
 		},
 	}}
 	res := runEmit(t, files, emit.Deps{HasEditor: true})
@@ -285,22 +296,28 @@ func TestEmitCollectionZeroValues(t *testing.T) {
 	if len(vars) != 2 {
 		t.Fatalf("vars = %d", len(vars))
 	}
-	mv := vars[0].GetMessage(wire.VarDef_Value)
-	if mv == nil {
-		t.Fatal("map field zero value omitted (nil map at runtime)")
+	for i, vn := range []string{"M", "L"} {
+		if vars[i].GetMessage(wire.VarDef_Value) != nil {
+			t.Errorf("field %s without init carries VarDef.Value %+v, want omitted (stock)", vn, vars[i].GetMessage(wire.VarDef_Value))
+		}
 	}
-	if v, _ := mv.GetVar(wire.VarValue_IsMap); v != 1 {
-		t.Errorf("map zero IsMap = %d, want 1 (%+v)", v, mv)
+	fns := res.Graphs[0].Msg.GetMessages(wire.Graph_Functions)
+	subs := fns[0].GetMessages(wire.FuncCaller_SubCallerData)
+	if len(subs) != 2 {
+		t.Fatalf("local decl subs = %d", len(subs))
 	}
-	if mv.GetMessage(wire.VarValue_MapValue) == nil {
-		t.Errorf("map zero MapValue missing: %+v", mv)
+	mparams := subs[0].GetMessages(wire.FuncCaller_Params)
+	if len(mparams) != 3 {
+		t.Fatalf("DefLocalVar params = %d", len(mparams))
 	}
-	lv := vars[1].GetMessage(wire.VarDef_Value)
-	if lv == nil {
-		t.Fatal("list field zero value omitted (nil list at runtime)")
+	mv := mparams[1]
+	if len(mv.V) != 0 {
+		t.Errorf("local map zero = %+v, want empty VarValue (stock probe G16)", mv)
 	}
-	if v, _ := lv.GetVar(wire.VarValue_IsList); v != 1 {
-		t.Errorf("list zero IsList = %d, want 1 (%+v)", v, lv)
+	lparams := subs[1].GetMessages(wire.FuncCaller_Params)
+	lv := lparams[1]
+	if len(lv.V) != 0 {
+		t.Errorf("local list zero = %+v, want empty VarValue (stock probe G16)", lv)
 	}
 }
 
@@ -357,18 +374,12 @@ func TestEmitTupleDeclaredDefaults(t *testing.T) {
 	if len(vars) != 2 {
 		t.Fatalf("vars = %d", len(vars))
 	}
-	// Q has no initializer at all: its VarDef value is the
-	// same declared-defaults list, never empty.
-	qval := vars[1].GetMessage(wire.VarDef_Value)
-	if qval == nil {
-		t.Fatal("tuple field without init: VarDef value omitted (runtime would read nil defaults)")
-	}
-	qelems := qval.GetMessages(wire.VarValue_ListValue)
-	if len(qelems) != 4 {
-		t.Fatalf("Q defaults elems = %d, want 4", len(qelems))
-	}
-	if fb := qelems[0].GetBytes(wire.VarValue_FloatValue); len(fb) != 4 || math.Float32frombits(binary.LittleEndian.Uint32(fb)) != 1.0 {
-		t.Errorf("Q Size default bytes = %v, want float32 1.0", fb)
+	// Q has no initializer at all: stock omits VarDef.Value
+	// for initializer-less fields of every type, tuples
+	// included (probe G16); declared defaults materialize
+	// only through tuple literals (P below) and locals.
+	if qval := vars[1].GetMessage(wire.VarDef_Value); qval != nil {
+		t.Errorf("tuple field without init carries VarDef.Value %+v, want omitted (stock)", qval)
 	}
 	val := vars[0].GetMessage(wire.VarDef_Value)
 	if val == nil {

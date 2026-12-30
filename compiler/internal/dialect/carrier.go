@@ -214,11 +214,11 @@ var carrierTable = []Carrier{
 	},
 	{
 		Type: BuiltinList, Name: "List", Scalar: ScalarList,
-		Pin: 19, HasPin: true, ZeroKind: ZeroList,
+		Pin: 19, HasPin: true,
 	},
 	{
 		Type: BuiltinMap, Name: "Map", Scalar: ScalarMap,
-		Pin: 217, HasPin: true, ZeroKind: ZeroMap,
+		Pin: 217, HasPin: true,
 	},
 	{
 		Type: BuiltinEventID, Name: "EventID", Scalar: ScalarUnknown,
