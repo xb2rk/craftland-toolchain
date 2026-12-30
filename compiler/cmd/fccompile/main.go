@@ -55,7 +55,7 @@ func run(argv0 string, args []string, stdout, stderr io.Writer) int {
 	flags.SetOutput(stderr)
 	assetsDir := flags.String("i", "", "project Assets directory (required)")
 	outDir := flags.String("o", "", "output directory for the compiled bundle (required)")
-	releaseDir := flags.String("release", "", "stock release dir holding BuiltinSymbol.json and *.fcc libs (default $CRAFTLAND_STOCK_RELEASE or the standard Craftland Studio install)")
+	releaseDir := flags.String("release", "", "stock release dir holding BuiltinSymbol.json and *.fcc libs (default $CRAFTLAND_STOCK_RELEASE, this binary's own directory, or a standard Craftland Studio install)")
 	editorDir := flags.String("editor", "", "editorGen dir (default <project>/Temp/UGCLanguage/editorGen when present)")
 	mirrorSHA := flags.String("mirror-sha", "", "expected SHA-256 of BuiltinSymbol.json (optional pin)")
 	editorSHA := flags.String("editor-sha", "", "expected SHA-256 of EditorGenSymbol.json (optional pin)")
@@ -70,7 +70,14 @@ func run(argv0 string, args []string, stdout, stderr io.Writer) int {
 		flags.Usage()
 		return 2
 	}
-	err := compileAll(*assetsDir, *outDir, *releaseDir, *editorDir, *mirrorSHA, *editorSHA, *cacheEnabled, *cacheRoot, *debugMode, stdout, stderr)
+	// The binary's own directory is a release hint: a copy
+	// installed into the Studio slot lives in the release dir
+	// itself, at whatever install root the machine used.
+	exeHint := ""
+	if own, oerr := os.Executable(); oerr == nil {
+		exeHint = filepath.Dir(own)
+	}
+	err := compileAll(*assetsDir, *outDir, *releaseDir, *editorDir, *mirrorSHA, *editorSHA, *cacheEnabled, *cacheRoot, *debugMode, exeHint, stdout, stderr)
 	if err == nil {
 		return 0
 	}
@@ -181,14 +188,18 @@ func (execStockRunner) Run(exe string, args []string, dir string, stdout, stderr
 // publishes the verified bundle atomically. Diagnostics are
 // printed to stderr; errCompileFailed distinguishes a rejected
 // compile from I/O or wiring failures.
-func compileAll(assetsDir, outDir, releaseFlag, editorFlag, mirrorSHA, editorSHA string, cacheEnabled bool, cacheRootFlag string, debugMode bool, stdout, stderr io.Writer) error {
-	in, err := backend.LoadInputs(backend.LoadOptions{
+func compileAll(assetsDir, outDir, releaseFlag, editorFlag, mirrorSHA, editorSHA string, cacheEnabled bool, cacheRootFlag string, debugMode bool, exeHint string, stdout, stderr io.Writer) error {
+	loadOpts := backend.LoadOptions{
 		AssetsDir:  assetsDir,
 		ReleaseDir: releaseFlag,
 		EditorDir:  editorFlag,
 		MirrorSHA:  mirrorSHA,
 		EditorSHA:  editorSHA,
-	})
+	}
+	if exeHint != "" {
+		loadOpts.ReleaseHints = []string{exeHint}
+	}
+	in, err := backend.LoadInputs(loadOpts)
 	if err != nil {
 		return err
 	}

@@ -213,12 +213,35 @@ func verifyChecksumsInDir(dir string) error {
 	return nil
 }
 
+// defaultSlotDir resolves the Studio compiler slot without
+// assuming one install root: $CRAFTLAND_STUDIO_DIR first, then
+// the candidate roots that actually exist on this machine
+// (per-user LocalAppData, Program Files, Program Files (x86) —
+// mirroring scripts/studio-common.ps1 Resolve-StudioDir), and
+// finally the per-user default path.
 func defaultSlotDir() string {
-	local := os.Getenv("LOCALAPPDATA")
-	if local == "" {
-		return ""
+	rel := filepath.Join("resources", "LocalData", "Utilities", "UGCLanguage", "release")
+	if studio := os.Getenv("CRAFTLAND_STUDIO_DIR"); studio != "" {
+		return filepath.Join(studio, rel)
 	}
-	return filepath.Join(local, "Programs", "Craftland Studio", "resources", "LocalData", "Utilities", "UGCLanguage", "release")
+	candidates := []string{}
+	if local := os.Getenv("LOCALAPPDATA"); local != "" {
+		candidates = append(candidates, filepath.Join(local, "Programs", "Craftland Studio", rel))
+	}
+	for _, env := range []string{"ProgramFiles", "ProgramFiles(x86)"} {
+		if root := os.Getenv(env); root != "" {
+			candidates = append(candidates, filepath.Join(root, "Craftland Studio", rel))
+		}
+	}
+	for _, c := range candidates {
+		if st, err := os.Stat(c); err == nil && st.IsDir() {
+			return c
+		}
+	}
+	if len(candidates) > 0 {
+		return candidates[0]
+	}
+	return ""
 }
 
 // publishLabelSpec is the asar spec that threads Studio's build mode
@@ -569,9 +592,19 @@ const installSlotPS1 = `# Installs the bundled fccompiler into the Craftland Stu
 # Verifies SHA-256 checksums, backs up the stock binary once, then swaps.
 param(
   [string]$BundleDir = $PSScriptRoot,
-  [string]$SlotDir = (Join-Path $env:LOCALAPPDATA "Programs\Craftland Studio\resources\LocalData\Utilities\UGCLanguage\release")
+  [string]$SlotDir = ""
 )
 $ErrorActionPreference = "Stop"
+if (-not $SlotDir) {
+  $rel = "resources\LocalData\Utilities\UGCLanguage\release"
+  $roots = @()
+  if ($env:CRAFTLAND_STUDIO_DIR) { $roots += $env:CRAFTLAND_STUDIO_DIR }
+  if ($env:LOCALAPPDATA) { $roots += Join-Path $env:LOCALAPPDATA "Programs\Craftland Studio" }
+  if ($env:ProgramFiles) { $roots += Join-Path $env:ProgramFiles "Craftland Studio" }
+  if (${env:ProgramFiles(x86)}) { $roots += Join-Path ${env:ProgramFiles(x86)} "Craftland Studio" }
+  foreach ($r in $roots) { $c = Join-Path $r $rel; if (Test-Path $c) { $SlotDir = $c; break } }
+  if (-not $SlotDir) { throw "cannot determine Studio slot dir; pass -SlotDir" }
+}
 $names = @("fccompile_external.exe", "fccompile.exe")
 $sumFile = Join-Path $BundleDir "checksums.sha256"
 if (Test-Path $sumFile) {
@@ -601,9 +634,19 @@ Write-Host "rollback: run uninstall-slot.ps1"
 
 const uninstallSlotPS1 = `# Restores the backed-up stock compiler into the Studio slot.
 param(
-  [string]$SlotDir = (Join-Path $env:LOCALAPPDATA "Programs\Craftland Studio\resources\LocalData\Utilities\UGCLanguage\release")
+  [string]$SlotDir = ""
 )
 $ErrorActionPreference = "Stop"
+if (-not $SlotDir) {
+  $rel = "resources\LocalData\Utilities\UGCLanguage\release"
+  $roots = @()
+  if ($env:CRAFTLAND_STUDIO_DIR) { $roots += $env:CRAFTLAND_STUDIO_DIR }
+  if ($env:LOCALAPPDATA) { $roots += Join-Path $env:LOCALAPPDATA "Programs\Craftland Studio" }
+  if ($env:ProgramFiles) { $roots += Join-Path $env:ProgramFiles "Craftland Studio" }
+  if (${env:ProgramFiles(x86)}) { $roots += Join-Path ${env:ProgramFiles(x86)} "Craftland Studio" }
+  foreach ($r in $roots) { $c = Join-Path $r $rel; if (Test-Path $c) { $SlotDir = $c; break } }
+  if (-not $SlotDir) { throw "cannot determine Studio slot dir; pass -SlotDir" }
+}
 $names = @("fccompile_external.exe", "fccompile.exe")
 $restored = 0
 foreach ($n in $names) {

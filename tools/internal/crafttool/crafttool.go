@@ -368,6 +368,11 @@ func findAsarStock(root string) string {
 	if local := os.Getenv("LOCALAPPDATA"); local != "" {
 		candidates = append(candidates, filepath.Join(local, "Programs", "Craftland Studio", "resources", "app.real.asar"))
 	}
+	for _, env := range []string{"ProgramFiles", "ProgramFiles(x86)"} {
+		if root := os.Getenv(env); root != "" {
+			candidates = append(candidates, filepath.Join(root, "Craftland Studio", "resources", "app.real.asar"))
+		}
+	}
 	if studio := os.Getenv("CRAFTLAND_STUDIO_DIR"); studio != "" {
 		candidates = append(candidates, filepath.Join(studio, "resources", "app.real.asar"))
 	}

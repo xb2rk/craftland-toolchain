@@ -22,7 +22,15 @@ type LoadOptions struct {
 	AssetsDir string // required: the project Assets directory
 
 	ReleaseDir string // stock release dir (BuiltinSymbol.json + *.fcc libs)
-	EditorDir  string // editorGen dir holding EditorGenSymbol.json
+	// ReleaseHints are additional candidate release dirs consulted
+	// in order after the explicit/env values and before the
+	// standard install roots; each candidate counts only when it
+	// actually holds BuiltinSymbol.json. The Studio slot wrapper
+	// passes its own exe dir: an installed slot binary lives in
+	// the release dir itself, whatever the machine's install
+	// root (per-user LocalAppData, Program Files, or custom).
+	ReleaseHints []string
+	EditorDir    string // editorGen dir holding EditorGenSymbol.json
 
 	MirrorSHA string // optional expected SHA-256 pins
 	EditorSHA string
@@ -43,7 +51,7 @@ func LoadInputs(opts LoadOptions) (PreparedInputs, error) {
 	}
 	projectRoot := filepath.Dir(absAssets)
 
-	release, err := resolveRelease(opts.ReleaseDir)
+	release, err := resolveRelease(opts.ReleaseDir, opts.ReleaseHints)
 	if err != nil {
 		return PreparedInputs{}, err
 	}
@@ -111,21 +119,79 @@ func LoadInputs(opts LoadOptions) (PreparedInputs, error) {
 	}, nil
 }
 
-// resolveRelease picks the stock release directory: explicit
-// flag first, then $CRAFTLAND_STOCK_RELEASE, then the standard
-// per-user Craftland Studio install location.
-func resolveRelease(flagVal string) (string, error) {
+// resolveRelease picks the stock release directory. Precedence:
+// explicit flag/config, then $CRAFTLAND_STOCK_RELEASE (both
+// trusted as-is), then existence-checked candidates in order:
+// the $CRAFTLAND_STUDIO_DIR-derived release path, caller hints
+// (the slot wrapper's own exe dir — the binary lives in the
+// release dir whatever the install root), and the standard
+// install roots (per-user LocalAppData, Program Files,
+// Program Files (x86)). A candidate counts only when it holds
+// BuiltinSymbol.json, so discovery never depends on guessing
+// which root a machine used. When nothing exists the error
+// lists every tried candidate.
+func resolveRelease(flagVal string, hints []string) (string, error) {
 	if flagVal != "" {
 		return flagVal, nil
 	}
 	if env := os.Getenv("CRAFTLAND_STOCK_RELEASE"); env != "" {
 		return env, nil
 	}
-	cache, err := os.UserCacheDir()
-	if err != nil {
-		return "", err
+	candidates := []string{}
+	if studio := os.Getenv("CRAFTLAND_STUDIO_DIR"); studio != "" {
+		candidates = append(candidates, releaseDirUnder(studio))
 	}
-	return filepath.Join(cache, "Programs", "Craftland Studio", "resources", "LocalData", "Utilities", "UGCLanguage", "release"), nil
+	candidates = append(candidates, hints...)
+	candidates = append(candidates, standardReleaseDirs()...)
+	tried := []string{}
+	for _, c := range candidates {
+		if c == "" {
+			continue
+		}
+		tried = append(tried, c)
+		if hasBuiltinSymbol(c) {
+			return c, nil
+		}
+	}
+	return "", fmt.Errorf("stock release not found (tried: %s); pass -release or set CRAFTLAND_STOCK_RELEASE", strings.Join(tried, "; "))
+}
+
+// releaseDirUnder maps a Craftland Studio install root to its
+// stock release directory.
+func releaseDirUnder(studioRoot string) string {
+	return filepath.Join(studioRoot, "resources", "LocalData", "Utilities", "UGCLanguage", "release")
+}
+
+// standardReleaseDirs lists the stock release dir under each
+// standard Studio install root: per-user (%LOCALAPPDATA%\Programs)
+// and machine-wide Program Files (both bitnesses). Existence is
+// the caller's check; this list only names the candidates.
+func standardReleaseDirs() []string {
+	dirs := []string{}
+	seen := map[string]bool{}
+	add := func(d string) {
+		key := strings.ToLower(filepath.Clean(d))
+		if d != "" && !seen[key] {
+			seen[key] = true
+			dirs = append(dirs, d)
+		}
+	}
+	if cache, err := os.UserCacheDir(); err == nil {
+		add(filepath.Join(cache, "Programs", "Craftland Studio", "resources", "LocalData", "Utilities", "UGCLanguage", "release"))
+	}
+	for _, env := range []string{"ProgramFiles", "ProgramFiles(x86)"} {
+		if root := os.Getenv(env); root != "" {
+			add(releaseDirUnder(filepath.Join(root, "Craftland Studio")))
+		}
+	}
+	return dirs
+}
+
+// hasBuiltinSymbol reports whether dir looks like a stock
+// release dir (holds the builtin mirror file).
+func hasBuiltinSymbol(dir string) bool {
+	st, err := os.Stat(filepath.Join(dir, "BuiltinSymbol.json"))
+	return err == nil && !st.IsDir()
 }
 
 // collectProjectPaths lists every .fcg/.fcc under the Assets

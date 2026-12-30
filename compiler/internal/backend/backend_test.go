@@ -195,3 +195,84 @@ func TestLoadInputsHermetic(t *testing.T) {
 		t.Fatalf("Root = %q, want under %q", in.Root, root)
 	}
 }
+
+// releaseFixtureEnv points every standard install root at empty
+// temp dirs so resolution can only succeed via an explicit hint
+// (a Program Files machine layout, where the per-user default
+// path does not exist).
+func releaseFixtureEnv(t *testing.T, root string) {
+	t.Helper()
+	for _, env := range []string{"LOCALAPPDATA", "ProgramFiles", "ProgramFiles(x86)"} {
+		d := filepath.Join(root, "empty-"+env)
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv(env, d)
+	}
+	t.Setenv("CRAFTLAND_STOCK_RELEASE", "")
+	t.Setenv("CRAFTLAND_STUDIO_DIR", "")
+}
+
+func writeReleaseFixture(t *testing.T, root string) (release, proj string) {
+	t.Helper()
+	mirrorBytes, err := os.ReadFile(filepath.Join("..", "..", "testdata", "core", "toolchain-generation", "mirror.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	release = filepath.Join(root, "hint-release")
+	proj = filepath.Join(root, "Proj")
+	for _, d := range []string{release, filepath.Join(proj, "Assets")} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(release, "BuiltinSymbol.json"), mirrorBytes, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(proj, "Assets", "Main.fcg"), []byte(mainSrc), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return release, proj
+}
+
+// TestLoadInputsReleaseHint: a slot binary lives inside the
+// release dir itself, so the wrapper passes its own exe dir as a
+// hint and load succeeds even when no standard install root
+// exists on this machine (Program Files installs).
+func TestLoadInputsReleaseHint(t *testing.T) {
+	root := t.TempDir()
+	release, proj := writeReleaseFixture(t, root)
+	releaseFixtureEnv(t, root)
+	in, err := backend.LoadInputs(backend.LoadOptions{
+		AssetsDir:    filepath.Join(proj, "Assets"),
+		ReleaseHints: []string{filepath.Join(root, "nope"), release},
+	})
+	if err != nil {
+		t.Fatalf("LoadInputs via hint: %v", err)
+	}
+	if in.Generation == nil {
+		t.Fatal("hint load produced no generation")
+	}
+}
+
+// TestLoadInputsReleaseNotFoundListsTried: when no candidate
+// exists the error names every tried path (hint and standard
+// roots), not one guessed default.
+func TestLoadInputsReleaseNotFoundListsTried(t *testing.T) {
+	root := t.TempDir()
+	_, proj := writeReleaseFixture(t, root)
+	releaseFixtureEnv(t, root)
+	hint := filepath.Join(root, "hint-missing")
+	_, err := backend.LoadInputs(backend.LoadOptions{
+		AssetsDir:    filepath.Join(proj, "Assets"),
+		ReleaseHints: []string{hint},
+	})
+	if err == nil {
+		t.Fatal("LoadInputs succeeded with no release dir anywhere")
+	}
+	for _, want := range []string{hint, filepath.Join(root, "empty-ProgramFiles")} {
+		if !strings.Contains(err.Error(), want) {
+			t.Fatalf("error %q does not list tried candidate %q", err, want)
+		}
+	}
+}

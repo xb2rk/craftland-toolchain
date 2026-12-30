@@ -169,11 +169,15 @@ func run(args []string, ownExe, cwd string, stdout, stderr io.Writer, hooks Hook
 		invKind = backend.InvocationPublish
 	}
 	loadOpts := backend.LoadOptions{
-		ProjectID:  filepath.Base(rootAbs),
-		Kind:       invKind,
-		AssetsDir:  assetsAbs,
-		ReleaseDir: cfg.ReleaseDir,
-		EditorDir:  egenAbs,
+		ProjectID: filepath.Base(rootAbs),
+		Kind:      invKind,
+		AssetsDir: assetsAbs,
+		// The slot binary lives in the release dir itself; hinting
+		// exeDir makes load independent of the machine's install
+		// root (per-user vs Program Files vs custom).
+		ReleaseDir:   cfg.ReleaseDir,
+		ReleaseHints: []string{exeDir},
+		EditorDir:    egenAbs,
 	}
 	compileOpts := backend.CompileOptions{
 		Mode:     session.ModeFull,
@@ -410,7 +414,10 @@ func resolveStockExe(cfg Config, ownExe string) string {
 		filepath.Join(exeDir, "fccompile.real.exe"),
 		filepath.Join(exeDir, "fccompile.stock.exe"),
 		filepath.Join(exeDir, "stock-fccompile.exe"),
-		filepath.Join(releaseDirDefault(cfg), "fccompile.exe"),
+		// Plain sibling stock in the slot dir (any install root),
+		// ahead of guessed standard release paths.
+		filepath.Join(exeDir, "fccompile.exe"),
+		filepath.Join(releaseDirDefault(cfg, exeDir), "fccompile.exe"),
 	)
 	for _, c := range candidates {
 		abs, err := filepath.Abs(c)
@@ -424,20 +431,60 @@ func resolveStockExe(cfg Config, ownExe string) string {
 	return ""
 }
 
-// releaseDirDefault mirrors backend's release resolution
-// (explicit config > env > standard Studio install).
-func releaseDirDefault(cfg Config) string {
+// releaseDirDefault mirrors backend's release resolution for
+// stock-exe discovery: explicit config > $CRAFTLAND_STOCK_RELEASE
+// > $CRAFTLAND_STUDIO_DIR-derived path > the wrapper's own exe
+// dir (slot installs live in the release dir at any install
+// root) > the first standard install root actually holding a
+// stock fccompile.exe. The caller stats the joined candidate
+// and rejects the wrapper's own path, so a guessed fallback is
+// harmless.
+func releaseDirDefault(cfg Config, exeDir string) string {
 	if cfg.ReleaseDir != "" {
 		return cfg.ReleaseDir
 	}
 	if env := os.Getenv("CRAFTLAND_STOCK_RELEASE"); env != "" {
 		return env
 	}
-	cache, err := os.UserCacheDir()
-	if err != nil {
-		return ""
+	if studio := os.Getenv("CRAFTLAND_STUDIO_DIR"); studio != "" {
+		return filepath.Join(studio, "resources", "LocalData", "Utilities", "UGCLanguage", "release")
 	}
-	return filepath.Join(cache, "Programs", "Craftland Studio", "resources", "LocalData", "Utilities", "UGCLanguage", "release")
+	if exeDir != "" {
+		if st, err := os.Stat(filepath.Join(exeDir, "fccompile.exe")); err == nil && !st.IsDir() {
+			return exeDir
+		}
+	}
+	for _, d := range standardReleaseRoots() {
+		if st, err := os.Stat(filepath.Join(d, "fccompile.exe")); err == nil && !st.IsDir() {
+			return d
+		}
+	}
+	return exeDir
+}
+
+// standardReleaseRoots lists the stock release dir under each
+// standard Studio install root (per-user LocalAppData, Program
+// Files, Program Files (x86)), mirroring backend's candidates.
+func standardReleaseRoots() []string {
+	rel := filepath.Join("resources", "LocalData", "Utilities", "UGCLanguage", "release")
+	dirs := []string{}
+	seen := map[string]bool{}
+	add := func(d string) {
+		key := strings.ToLower(filepath.Clean(d))
+		if d != "" && !seen[key] {
+			seen[key] = true
+			dirs = append(dirs, d)
+		}
+	}
+	if cache, err := os.UserCacheDir(); err == nil {
+		add(filepath.Join(cache, "Programs", "Craftland Studio", rel))
+	}
+	for _, env := range []string{"ProgramFiles", "ProgramFiles(x86)"} {
+		if root := os.Getenv(env); root != "" {
+			add(filepath.Join(root, "Craftland Studio", rel))
+		}
+	}
+	return dirs
 }
 
 // projectAllowed: empty allowlist allows everything; entries

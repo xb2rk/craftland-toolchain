@@ -556,6 +556,57 @@ func TestResolveStockExePrefersRealSibling(t *testing.T) {
 	}
 }
 
+// TestEditorCarriesExeDirReleaseHint: the slot binary lives in
+// the release dir, so the wrapper hands its own exe dir to the
+// loader as a release hint — load must not depend on guessing
+// the machine's install root (LocalAppData vs Program Files).
+func TestEditorCarriesExeDirReleaseHint(t *testing.T) {
+	e := newTestEnv(t, `{"mode":"serve","stockExe":"__STOCK__","cacheRoot":"__CACHE__","telemetryPath":"__TELEMETRY__"}`, nil)
+	stock := &fakeStock{}
+	var got backend.LoadOptions
+	hooks := Hooks{
+		Stock: stock,
+		LoadInputs: func(o backend.LoadOptions) (backend.PreparedInputs, error) {
+			got = o
+			return fakeInputs(e.files), nil
+		},
+		Compile: backend.New().Compile,
+	}
+	var stderr bytes.Buffer
+	code := run(e.stockArgs(), e.ownExe, e.root, io.Discard, &stderr, hooks)
+	if code != 0 {
+		t.Fatalf("serve: code=%d stderr=%s, want ok", code, stderr.String())
+	}
+	want := filepath.Dir(e.ownExe)
+	found := false
+	for _, h := range got.ReleaseHints {
+		if h == want {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("LoadOptions.ReleaseHints = %v, want exe dir %q", got.ReleaseHints, want)
+	}
+}
+
+// TestResolveStockExeFindsSiblingFccompile: without a .real
+// backup the plain fccompile.exe beside the wrapper (same slot
+// dir, any install root) is the stock to delegate to, ahead of
+// any guessed standard release path.
+func TestResolveStockExeFindsSiblingFccompile(t *testing.T) {
+	dir := t.TempDir()
+	own := filepath.Join(dir, "fccompile_external.exe")
+	sibling := filepath.Join(dir, "fccompile.exe")
+	if err := os.WriteFile(sibling, []byte("stock-sibling"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("FC_WRAP_STOCK_EXE", "")
+	t.Setenv("CRAFTLAND_STOCK_RELEASE", "")
+	if got := resolveStockExe(Config{}, own); got != sibling {
+		t.Fatalf("resolveStockExe = %q, want sibling %q", got, sibling)
+	}
+}
+
 func TestProjectLockStealsStale(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, lockNameForPath(filepath.Join(dir, "Proj")))
