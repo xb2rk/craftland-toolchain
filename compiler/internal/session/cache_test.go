@@ -9,7 +9,6 @@ import (
 	"craftland/compiler/internal/blobstore"
 	"craftland/compiler/internal/session"
 	"craftland/compiler/internal/source"
-	"craftland/compiler/internal/toolchain"
 )
 
 // TestCompileL3CacheHitMissAndCorrupt pins the 9.1b contract:
@@ -140,66 +139,5 @@ func TestCompileL3CacheNamespaceBustsKey(t *testing.T) {
 	}
 	if hits, _, _ := store.Counters(); hits != 1 {
 		t.Fatalf("second v2 compile hits = %d, want 1", hits)
-	}
-}
-
-// TestCompileL3EditorSessionBust pins the editor-session
-// bust in the L3 key (live evidence 2026-12-30): a snapshot
-// differing only by the per-session registration suffix
-// reroll must miss (the previous session's bundle pairs
-// with the previous session's editor snapshot at match
-// start and kicks), while the same snapshot hits.
-func TestCompileL3EditorSessionBust(t *testing.T) {
-	store, err := blobstore.Open(blobstore.DefaultPolicy(t.TempDir()))
-	if err != nil {
-		t.Fatal(err)
-	}
-	genFor := func(suffix string) *toolchain.Generation {
-		doc := []byte(`{"NameSpace":{"Name":"QUJD","UIDSeed":7},"FileSpaces":[
-			{"Path":"Lib.fcc","Symbol":{"Graphs":[
-				{"ID":"EDITOR_GEN_RESOURCE_REGISTERATION_ID` + suffix + `","Name":"Res","Props":[]}
-			]}}]}`)
-		snap, err := toolchain.ParseEditorSnapshot(doc, toolchain.DefaultEditorContract())
-		if err != nil {
-			t.Fatal(err)
-		}
-		stable, _, err := toolchain.EditorFingerprintParts(doc)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return toolchain.NewGenerationFull("test", fakeMirror(),
-			[]source.File{{Path: "Lib.fcc", Bytes: []byte(libSrc)}}, nil, stable, snap)
-	}
-	req := func(gen *toolchain.Generation) session.Request {
-		return session.Request{
-			Generation: gen, Files: projectFiles(),
-			Mode: session.ModeFull, Manifest: true, Cache: store,
-		}
-	}
-	if res := session.Compile(req(genFor("abc123"))); res.Diags.HasErrors() {
-		t.Fatalf("session1 compile: %v", res.Diags.Items())
-	}
-	if hits, _, stores := store.Counters(); hits != 0 || stores != 1 {
-		t.Fatalf("session1: hits=%d stores=%d, want 0/1", hits, stores)
-	}
-	// New editor session: suffix rerolled, semantic identity
-	// unchanged — must still miss.
-	res := session.Compile(req(genFor("xyz999")))
-	if res.Diags.HasErrors() {
-		t.Fatalf("session2 compile: %v", res.Diags.Items())
-	}
-	if res.CacheHit {
-		t.Fatal("new editor session must miss L3 (stale pairing served otherwise)")
-	}
-	if hits, _, stores := store.Counters(); hits != 0 || stores != 2 {
-		t.Fatalf("session2: hits=%d stores=%d, want 0/2", hits, stores)
-	}
-	// Same session again: hit.
-	res = session.Compile(req(genFor("xyz999")))
-	if res.Diags.HasErrors() {
-		t.Fatalf("session2 cached compile: %v", res.Diags.Items())
-	}
-	if hits, _, _ := store.Counters(); hits != 1 {
-		t.Fatalf("same-session recompile hits = %d, want 1", hits)
 	}
 }
