@@ -426,6 +426,43 @@ func TestRefCallPayload(t *testing.T) {
 	}
 }
 
+// TestAgreedParamTypeViabilityFilter pins expected-type
+// propagation for contextual literals at the mechanism
+// level: candidates that cannot take the call (arity with
+// unfillable trailing params, or call mode) do not vote on
+// the agreed parameter type, so a bare-brace literal retypes
+// against the sole remaining candidate. Same-name overloads
+// are stock-rejected at declaration and same-module builtin
+// duplicates do not exist in BuiltinSymbol, so this pins the
+// V1 bindAfterType filter over hand-built candidates.
+func TestAgreedParamTypeViabilityFilter(t *testing.T) {
+	c := &checker{}
+	intH := sc(dialect.BuiltinInt)
+	floatList := ListType(sc(dialect.BuiltinFloat))
+	bigList := ListType(sc(dialect.BuiltinBigFloat))
+	cands := []Candidate{
+		{Params: []CallParam{{Type: floatList}, {Type: intH}}, HasResult: true, Result: intH},
+		{Params: []CallParam{{Type: bigList}}, HasResult: true, Result: intH},
+	}
+	got, ok := c.agreedParamType(cands, 0, 1, CallExpression)
+	if !ok || !SameType(got, bigList) {
+		t.Errorf("agreed = %+v/%v, want List<BigFloat> (arity-unique candidate)", got, ok)
+	}
+	// Mode filter: an async candidate cannot take a plain
+	// expression call, so it must not veto either.
+	cands[0].Params = []CallParam{{Type: floatList}}
+	cands[0].Async = true
+	got, ok = c.agreedParamType(cands, 0, 1, CallExpression)
+	if !ok || !SameType(got, bigList) {
+		t.Errorf("mode-filtered agreed = %+v/%v, want List<BigFloat>", got, ok)
+	}
+	// Two viable disagreeing candidates still veto.
+	cands[0].Async = false
+	if _, ok := c.agreedParamType(cands, 0, 1, CallExpression); ok {
+		t.Error("viable disagreement must not agree")
+	}
+}
+
 // TestCheckerFuncValueReturnSignatureLax pins stock behavior
 // (probe 2026-12-30): returning a func value whose signature
 // differs from the declared result func type is ACCEPTED

@@ -28,7 +28,7 @@ func (c *checker) checkCallNode(node ast.Node, callee ast.Expr, args []ast.Expr,
 		// carries a real type; disagreement falls back to a
 		// plain check and the winner pass below re-checks.
 		if isContextualLiteral(a) {
-			if h, ok := c.agreedParamType(cands, i); ok {
+			if h, ok := c.agreedParamType(cands, i, len(args), mode); ok {
 				c.checkExprExpected(a, h)
 				continue
 			}
@@ -108,13 +108,27 @@ func (c *checker) checkCallNode(node ast.Node, callee ast.Expr, args []ast.Expr,
 }
 
 // agreedParamType reports the parameter type at position i
-// when every candidate with that many parameters agrees on it
-// (structurally). Candidates shorter than i+1 do not vote.
-func (c *checker) agreedParamType(cands []Candidate, i int) (TypeHandle, bool) {
+// when every VIABLE candidate agrees on it (structurally).
+// Viability mirrors MatchCall steps 2-3: arity must fit (with
+// trailing non-out defaults fillable) and the call mode must
+// accept the candidate — a candidate that cannot take this
+// call never votes, so its parameter type cannot veto the
+// expected-type retype of a contextual literal.
+func (c *checker) agreedParamType(cands []Candidate, i, nargs int, mode CallMode) (TypeHandle, bool) {
 	var found TypeHandle
 	seen := false
 	for _, cand := range cands {
-		if i >= len(cand.Params) || cand.Params[i].Out {
+		if len(cand.Params) < nargs || !acceptCallMode(cand, mode, MatchContext{AsyncContext: c.asyncContext()}) {
+			continue
+		}
+		viable := true
+		for j := nargs; j < len(cand.Params); j++ {
+			if !cand.Params[j].HasDefault || cand.Params[j].Out {
+				viable = false
+				break
+			}
+		}
+		if !viable || i >= len(cand.Params) || cand.Params[i].Out {
 			continue
 		}
 		t := cand.Params[i].Type

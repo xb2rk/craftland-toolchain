@@ -341,6 +341,24 @@ locals) — fish-it is the clean three-way lane.
     `TestMutationHarness/bogus_caller_Type_rejected_by_validator`.
     PVZ frozen parity unchanged (156/2/2, 0 diags).
 
+24. **Contextual-literal viability filter; editorEnumCast
+    probe** (2026-12-30; stock-probed): contextual-literal
+    expected types now vote only among arity/mode-viable
+    candidates (a candidate that cannot take the call no
+    longer vetoes the retype). Full per-candidate rebind was
+    not implemented: stock rejects same-name overloads at
+    declaration, same-module builtin duplicates do not exist
+    in BuiltinSymbol, and cross-module duplicates are
+    package-ambiguous before arguments — so the reachable
+    divergence was the veto, not the rebind. Editor-enum
+    casts needed no new rule: decl-backed bare editor enums
+    (real PVZ EResCSV/EResLevelObject shapes, string and int
+    runtime values) cast cleanly through existing arms on
+    both compilers, and snapshot-only enums are TypeUndefined
+    in stock exactly as here. Tests:
+    `TestAgreedParamTypeViabilityFilter`, `TestEditorEnumCast`.
+    PVZ frozen parity unchanged (156/1/2, 0 diags).
+
 ## Post-fix 6-project audit (2026-12-30, frozen snapshots)
 
 Method note: stock compile **rewrites** `Temp/UGCLanguage/editorGen`

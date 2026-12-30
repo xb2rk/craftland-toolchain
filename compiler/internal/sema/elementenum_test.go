@@ -491,6 +491,52 @@ static graph G {
 	}
 }
 
+// TestEditorEnumCast pins editor-enum cast acceptance for
+// decl-backed bare enums whose values live only in the
+// snapshot (stock probes 2026-12-30 on real PVZ EResCSV:
+// string and int runtime values cast cleanly). Snapshot-only
+// enums (no parsed decl) stay unresolvable as types, matching
+// stock TypeUndefined.
+func TestEditorEnumCast(t *testing.T) {
+	editorSrc := `
+[element string]
+enum EResCSV {
+    ActiveSkillData
+    BossData
+}
+`
+	graphSrc := `
+import "EditorGenLib.fcc" as EditorLib
+
+graph Main {
+  func FromString(s string) EResCSV { return s as EResCSV }
+  func FromInt(x int) EResCSV { return x as EResCSV }
+  func Member() EResCSV { return EResCSV.ActiveSkillData }
+}
+`
+	bag := &contract.Bag{}
+	ef := parser.ParseFile(source.File{ID: contract.FileID(1), Path: "EditorGenLib.fcc", Bytes: []byte(editorSrc)}, bag)
+	gf := parser.ParseFile(source.File{ID: contract.FileID(2), Path: "Assets/Main.fcg", Bytes: []byte(graphSrc)}, bag)
+	if ef == nil || gf == nil || bag.HasErrors() {
+		t.Fatalf("parse: %v", bag.Items())
+	}
+	ed := &toolchain.EditorSnapshot{Enums: map[string]map[string]toolchain.EditorEnumValue{
+		"EditorGenLib.fcc\x00EResCSV": {
+			"ActiveSkillData": {Name: "ActiveSkillData", Str: "u61z4Fw9.active", IsString: true},
+			"BossData":        {Name: "BossData", Str: "u61z4Fw9.boss", IsString: true},
+		},
+	}}
+	reg := Build([]*ast.File{gf}, nil, []*ast.File{ef}, ed)
+	res := CheckProgram(reg, []*ast.File{gf}, PlatformGate{})
+	if res.Diags.HasErrors() {
+		t.Fatalf("editor enum cast diags: %v", res.Diags.Items())
+	}
+	// Snapshot-only enum (no decl anywhere) must not resolve.
+	if _, ok := reg.ResolveType(reg.SourceModule("Assets/Main.fcg"), ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeNamed, Name: "SnapOnly"}}); ok {
+		t.Error("snapshot-only enum name must not resolve as a type (stock TypeUndefined)")
+	}
+}
+
 // TestEditorEnumDeclaredValues pins positive-ID editor enums:
 // EditorGenSymbol.json carries Items=[] for them (values live
 // as literals in EditorGenLib.fcc, e.g. PVZ EResKeySprite
