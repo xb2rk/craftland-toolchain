@@ -37,7 +37,8 @@
           "variants": [
             {
               "when": "if(i){t._curCount++;if(Date.now()-__fcT>=50){__fcT=Date.now();const r=t._curCount,n=t._totalCount;i(r/n,{cur:r,total:n,filename:e})}}",
-              "replace": "if(i){t._curCount++;if(Date.now()-__fcT>=50){__fcT=Date.now();const r=t._curCount,n=t._totalCount;i(r/n,{cur:r,total:n,filename:n})}}"
+              "replace": "if(i){t._curCount++;if(Date.now()-__fcT>=50){__fcT=Date.now();const r=t._curCount,n=t._totalCount;i(r/n,{cur:r,total:n,filename:n})}}",
+              "find": "if(i){t._curCount++;if(Date.now()-__fcT>=50){__fcT=Date.now();const r=t._curCount,n=t._totalCount;i(r/n,{cur:r,total:n,filename:e})}}"
             }
           ]
         }
