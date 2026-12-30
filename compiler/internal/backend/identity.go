@@ -41,7 +41,9 @@ const (
 	// assembly generic interleave order.
 	// v6: facts registration sites per stock probe matrix,
 	// VarDef omits Value for enum/tuple/List/Map fields.
-	ProducerVersion  = "6"
+	// v7: field-decl enum exception narrowed to the direct
+	// initializer operand (nested uses register both).
+	ProducerVersion  = "7"
 	SchemaVersion    = "ob56-wire-1"
 	ValidatorVersion = "r1"
 
