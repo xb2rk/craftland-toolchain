@@ -351,7 +351,18 @@ func runShadow(cfg Config, event *telemetryEvent, finish func(string, string, in
 // match start). One reload is attempted on drift (storms
 // settle); persistent drift errors so the caller falls
 // back instead of compiling torn inputs.
+//
+// Before loading, it waits for the editorGen dir to go
+// quiet: a regen storm writes files over several seconds
+// around launch/save, and a spawn that reads mid-storm
+// pairs with a snapshot the runtime has already superseded
+// by match start (live evidence 2026-12-30: editor-kind
+// spawn read a transient digest seconds before the regen
+// landed, no drift was visible at publish time, and the
+// match still kicked). Quiescence is mtime-based: settled
+// dirs (the common case) pass immediately.
 func loadVerified(hooks Hooks, loadOpts backend.LoadOptions, warn func(string, ...any)) (backend.PreparedInputs, error) {
+	waitEditorQuiescent(loadOpts.EditorDir)
 	in, err := hooks.LoadInputs(loadOpts)
 	if err != nil {
 		return in, err
@@ -369,6 +380,61 @@ func loadVerified(hooks Hooks, loadOpts backend.LoadOptions, warn func(string, .
 		return in2, fmt.Errorf("editor snapshot drift after reload: %w", verr2)
 	}
 	return in2, nil
+}
+
+const (
+	editorQuietAge      = 1500 * time.Millisecond
+	editorQuietPoll     = 200 * time.Millisecond
+	editorQuietMaxWait  = 20 * time.Second
+	editorQuietMaxFiles = 4096
+)
+
+// waitEditorQuiescent blocks until no file in dir has been
+// modified within editorQuietAge (bounded by
+// editorQuietMaxWait). A missing or empty dir returns
+// immediately (the load/verify path reports real errors).
+func waitEditorQuiescent(dir string) {
+	if dir == "" {
+		return
+	}
+	deadline := time.Now().Add(editorQuietMaxWait)
+	for {
+		latest, err := newestMtime(dir)
+		if err != nil || latest.IsZero() {
+			return
+		}
+		now := time.Now()
+		if now.Sub(latest) >= editorQuietAge || now.After(deadline) {
+			return
+		}
+		time.Sleep(editorQuietPoll)
+	}
+}
+
+func newestMtime(dir string) (time.Time, error) {
+	var latest time.Time
+	count := 0
+	err := filepath.WalkDir(dir, func(_ string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			return nil
+		}
+		count++
+		if count > editorQuietMaxFiles {
+			return fs.SkipAll
+		}
+		info, err := d.Info()
+		if err != nil {
+			return nil
+		}
+		if mt := info.ModTime(); mt.After(latest) {
+			latest = mt
+		}
+		return nil
+	})
+	return latest, err
 }
 
 func verifyEditor(in backend.PreparedInputs, loadOpts backend.LoadOptions) error {
