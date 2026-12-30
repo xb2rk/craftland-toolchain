@@ -269,7 +269,39 @@ function Invoke-AsarInstall([string]$RepoRoot, [string]$Studio, [bool]$Apply) {
   $appliedHash = Get-FileSha256Lower $target
   Write-Info "app.asar applied: $target"
   Write-Info "app.asar applied SHA256: $appliedHash"
+  if ($appliedHash -ne $candidateHash) {
+    Fail $script:ToolchainExit.General "Applied app.asar hash mismatch: expected candidate $candidateHash, got $appliedHash."
+  }
+  Invoke-PatchmodsSync -RepoRoot $RepoRoot -Studio $Studio
   return @{ Applied = $true; Candidate = $candidate; CandidateHash = $candidateHash; Stock = $stock; Target = $target; TargetHash = $appliedHash }
+}
+
+function Invoke-PatchmodsSync([string]$RepoRoot, [string]$Studio) {
+  # Phase 11.6: the _patchmods runtime is a separate deployable from
+  # app.asar (loader snippets in the candidate load modules from
+  # LocalData/Utilities/_patchmods at editor startup). Installing
+  # only app.asar silently left a stale runtime behind (found in
+  # the 11.5 audit: installed copy dated 2026-12-25). Sync runs the
+  # v1 loader-sync (hash-verifying, never deletes) with --allow-live
+  # because this installer is the explicit consent gate; moving
+  # sync ownership into crafttool is tracked under Tools
+  # consolidation in docs/ROADMAP.md.
+  $cli = Join-Path $RepoRoot "asar\v1\dist\src\cli.js"
+  if (-not (Test-Path -LiteralPath $cli)) {
+    Fail $script:ToolchainExit.Prerequisite "Patchmods sync CLI not found: $cli. Run the v1 build first (asar/v1 dist), then retry."
+  }
+  $dest = Join-Path $Studio "resources\LocalData\Utilities\_patchmods"
+  Invoke-Native "node" @("asar/v1/dist/src/cli.js", "loader", "sync", "--source", "asar/v2/dist/runtime", "--dest", $dest, "--allow-live", "--apply") $RepoRoot
+  $srcModule = Join-Path $RepoRoot "asar\v2\dist\runtime\modules\compile-dedupe.js"
+  $dstModule = Join-Path $dest "modules\compile-dedupe.js"
+  if ((Test-Path -LiteralPath $srcModule) -and (Test-Path -LiteralPath $dstModule)) {
+    $srcHash = Get-FileSha256Lower $srcModule
+    $dstHash = Get-FileSha256Lower $dstModule
+    if ($srcHash -ne $dstHash) {
+      Fail $script:ToolchainExit.General "Patchmods verify failed: compile-dedupe.js hash mismatch (source $srcHash, destination $dstHash)."
+    }
+    Write-Info "Patchmods runtime synced + verified: $dest"
+  }
 }
 
 function Invoke-AsarRestore([string]$RepoRoot, [string]$Studio) {

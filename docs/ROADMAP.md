@@ -887,8 +887,17 @@ compiler trước khi rework editor guard. Phần tự-sinh-EditorGenLib gốc g
   `session.Result.CacheHit`, `sources`, `diagErrors`. Recording-only, routing
   và key derivation không đổi. Kiểm chứng: test đỏ→xanh ba tầng, asar 63/63,
   Go các package liên quan xanh + vet. App.asar cài đặt cần restart Studio.
-- **11.6 Editor guard rework**: chỉ sau 11.1–11.4 có bằng chứng — đánh giá lại
-  publish-label guard của installer và mô hình consent dangerous một-file hiện tại.
+- **11.6 Editor guard rework — DONE 2026-12-30** (`docs/PHASE11-GUARD.md`,
+  mô hình build EditorGen chốt ở `docs/PHASE11-EDITORGEN.md`): publish/build
+  mặc định stock và dangerous consent một-file ở slot **giữ nguyên** (đã chứng
+  minh động ở 11.1); contextless serve ở wrapper **giữ tường minh** theo quyết
+  định 30/12; autosave chuyển sang **smart guard** (`ui-save-compile-guard` vào
+  production cả hai phía v1/v2 — skip khi save không dirty file script-affecting,
+  fallback stock khi không đọc được dirty state; suppress vô điều kiện giữ dạng
+  trial opt-in); loader-sync `_patchmods` **gộp vào installer** (`Invoke-AsarInstall`
+  sync + hash-verify ngay sau khi apply asar, fail nếu lệch) — trước đó runtime
+  là deployable thứ hai dễ quên. Gate: smart guard strict-build sạch trên cả ba
+  baseline đóng băng, parity pin re-pin `3b664751…`.
 
 Gate của phase: ma trận caller bao phủ 100% đường compile; không còn đường publish
 contextless mơ hồ; no-op regen không làm L3 miss không giải thích được; publish/build
