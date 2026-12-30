@@ -192,8 +192,8 @@
         },
         {
           "id": "t5-llf-prepared",
-          "template": "(0,$v1.Q)(t??void 0,l,0)));let c=0;",
-          "replace": "(0,$v1.Q)(t??void 0,l,0)));globalThis.__fcLC&&globalThis.__fcLC('llf-prepared',performance.now()-__fcS);let c=0;",
+          "template": "(0,$v1.Q)(t??void 0,l,0)));",
+          "replace": "(0,$v1.Q)(t??void 0,l,0)));globalThis.__fcLC&&globalThis.__fcLC('llf-prepared',performance.now()-__fcS);",
           "count": 1
         },
         {
