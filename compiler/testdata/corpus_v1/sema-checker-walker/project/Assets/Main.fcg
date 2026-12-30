@@ -58,7 +58,7 @@ graph Main {
   }
 
   func WithAnon(seed int) int {
-    var inc ScoreFunc = func(step int) int { return step + seed }
+    var inc ScoreFunc = func(step int) int { return step * 2 }
     return inc(1)
   }
 

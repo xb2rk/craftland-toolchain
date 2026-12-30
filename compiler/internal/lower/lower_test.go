@@ -571,8 +571,9 @@ func TestLowerHeaderKinds(t *testing.T) {
 
 // TestLowerAnonCaptureSlot: an anonymous function frame starts
 // numbering at the enclosing frame's next slot (V1
-// bindAnonymous firstSlot), and captured locals keep their
-// enclosing slot numbers.
+// bindAnonymous firstSlot). Stock rejects enclosing-local
+// capture inside anon bodies (probe 2026-12-30), so the
+// fixture body uses only its own param.
 func TestLowerAnonCaptureSlot(t *testing.T) {
 	p := runPipeline(t, nil)
 	if p.bag.HasErrors() {
@@ -594,7 +595,7 @@ func TestLowerAnonCaptureSlot(t *testing.T) {
 	if len(anon.Params) != 1 || anon.Params[0].Slot != 1 {
 		t.Fatalf("anon params = %+v, want step at slot 1 (enclosing next)", anon.Params)
 	}
-	// Body: return step + seed; seed is a capture at slot 0.
+	// Body: return step * 2; step reads its own slot 1.
 	if anon.Body == nil || len(anon.Body.Stmts) == 0 {
 		t.Fatal("anon body missing")
 	}
@@ -606,9 +607,9 @@ func TestLowerAnonCaptureSlot(t *testing.T) {
 	if !ok {
 		t.Fatalf("anon return expr = %T", ret.Value.Payload)
 	}
-	seedID, ok := bin.Right.Payload.(*ir.IdentPayload)
-	if !ok || seedID.Name != "seed" || seedID.LocalSlot != 0 {
-		t.Errorf("capture seed = %+v, want LocalSlot 0", bin.Right.Payload)
+	stepID, ok := bin.Left.Payload.(*ir.IdentPayload)
+	if !ok || stepID.Name != "step" || stepID.LocalSlot != 1 {
+		t.Errorf("step operand = %+v, want LocalSlot 1", bin.Left.Payload)
 	}
 }
 

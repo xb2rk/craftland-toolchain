@@ -591,20 +591,25 @@ func (c *checker) checkAnonFunc(v *ast.AnonFuncExpr, expected *TypeHandle) TypeH
 		}
 	}
 	c.res.Sigs[v] = r
+	// Anon bodies see only their own params (stock probe
+	// 2026-12-30: enclosing locals/params are undefined
+	// inside; graph fields still resolve through the field
+	// table). Loop depth is INHERITED from the definition
+	// site — break inside an anon func defined in a loop is
+	// legal in stock; outside a loop it still rejects.
+	savedScopes := c.scopes
+	c.scopes = nil
 	c.pushScope()
 	for _, p := range sig.Params {
 		c.defineLocal(p.Name, p.Type, p.HasType)
 	}
 	// V1 bindFunctionBody: anon func async follows signature.
 	c.rets = append(c.rets, retCtx{result: r.Result, hasResult: r.HasResult, async: sig.Async})
-	savedLoops := c.loops
-	c.loops = &LoopState{}
 	if v.Body != nil {
 		c.checkBlock(v.Body)
 	}
-	c.loops = savedLoops
 	c.rets = c.rets[:len(c.rets)-1]
-	c.popScope()
+	c.scopes = savedScopes
 	t := funcHandleFromSig(r)
 	c.recordType(v, t)
 	return t

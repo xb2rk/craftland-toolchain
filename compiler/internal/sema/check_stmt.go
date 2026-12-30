@@ -260,19 +260,23 @@ func (c *checker) checkCond(e ast.Expr) {
 }
 
 func (c *checker) checkFor(st *ast.ForStmt) {
-	c.pushScope()
-	defer c.popScope()
+	// Header operands check in the ENCLOSING scope: their
+	// out-var outputs commit there and stay visible after
+	// the loop (stock probe 2026-12-30; V1 commitOutputs
+	// before bindLoopBody). Only the loop variables
+	// (iter/key/value) are scoped to the body.
 	c.beginHeader()
 	res := Resolved{}
+	var keyT, elemT, iterT TypeHandle
+	var keyOK, elemOK, iterOK bool
 	if st.Range != nil {
 		collT := c.checkExpr(st.Range.Expr)
 		c.commitOutputs() // later header operands see earlier outputs (V1 bindAfter)
-		keyT, elemT, ok := c.reg.RangeTypes(collT)
-		if !ok && collT.Valid() {
+		keyT, elemT, keyOK = c.reg.RangeTypes(collT)
+		elemOK = keyOK
+		if !keyOK && collT.Valid() {
 			c.diag(RuleSemaOperandInvalid, st.Range.Expr.Span(), "for-range operand is not a collection")
 		}
-		c.defineLocal(st.Range.Key, keyT, ok)
-		c.defineLocal(st.Range.Value, elemT, ok)
 	}
 	if st.Clause != nil {
 		cl := st.Clause
@@ -289,7 +293,7 @@ func (c *checker) checkFor(st *ast.ForStmt) {
 		if !ok {
 			c.diag(RuleSemaOperandInvalid, st.Span(), "for-index operands invalid")
 		} else {
-			c.defineLocal(cl.Var, plan.VarType, true)
+			iterT, iterOK = plan.VarType, true
 			if plan.SynthesizedStep {
 				res.StepDelta = plan.StepLiteral
 				res.HasStepDelta = true
@@ -298,9 +302,18 @@ func (c *checker) checkFor(st *ast.ForStmt) {
 	}
 	c.record(st, res)
 	c.endHeader()
+	c.pushScope()
+	if st.Range != nil {
+		c.defineLocal(st.Range.Key, keyT, keyOK)
+		c.defineLocal(st.Range.Value, elemT, elemOK)
+	}
+	if st.Clause != nil {
+		c.defineLocal(st.Clause.Var, iterT, iterOK)
+	}
 	c.loops.Enter()
 	c.checkBlock(st.Body)
 	c.loops.Exit()
+	c.popScope()
 }
 
 // checkSwitch checks operands and bodies (stock probe

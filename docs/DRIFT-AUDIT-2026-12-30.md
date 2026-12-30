@@ -244,6 +244,23 @@ locals) — fish-it is the clean three-way lane.
     type). Tests: `TestEnumAcceptsReturnCompat`,
     `TestIndexReadWrite` (nil cases),
     `TestIndexedCompoundAndCapture` (nil value cases).
+19. **For-header out-vars and anon-func scope** (2026-12-30;
+    stock-probed, no ProducerVersion bump — previously
+    rejected programs only): for-header `out var`s commit
+    into the enclosing scope (visible in body and after the
+    loop; loop variables stay loop-scoped), and emit orders
+    header operands before the iter slot declaration (was
+    slot-mismatch invariant). Anon bodies see only their own
+    params — enclosing locals/params are undefined in stock
+    (the corpus fixture's capture shape was corrected; stock
+    rejects it in inline, named-funcpoint, and static-graph
+    variants alike) — but inherit loop depth, so `break`
+    inside an anon func defined in a loop is legal, and
+    graph fields still resolve. Tests:
+    `TestCheckerForHeaderOutVarScope`,
+    `TestCheckerAnonFuncScope`,
+    `TestCompileForHeaderOutVarSlots`. PVZ frozen parity
+    unchanged (156/2/2, 0 diags).
 
 ## Post-fix 6-project audit (2026-12-30, frozen snapshots)
 

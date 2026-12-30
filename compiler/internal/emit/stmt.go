@@ -293,6 +293,18 @@ func (b *builder) emitFor(fc *fnCtx, s *ir.Stmt) *wire.Msg {
 		return nil
 	}
 	cl := p.Clause
+	// Header operands emit first (their out-var slots come
+	// before the loop variable's, mirroring lower), then the
+	// iter slot is declared for the body; the tracker
+	// restores to the post-header position so header out
+	// vars keep their slots after the loop (stock probe
+	// 2026-12-30).
+	start := b.emitValueExpr(fc, cl.Start)
+	end := b.emitValueExpr(fc, cl.End)
+	var step *wire.Msg
+	if cl.Step != nil {
+		step = b.emitValueExpr(fc, cl.Step)
+	}
 	saved := fc.nextSlot
 	fc.pushScope()
 	iPos := b.posString(cl.VarSpan)
@@ -300,12 +312,7 @@ func (b *builder) emitFor(fc *fnCtx, s *ir.Stmt) *wire.Msg {
 		iPos = b.posString(s.Span)
 	}
 	fc.declareLocal(cl.Var, iPos, cl.IterSlot, cl.VarSpan)
-	start := b.emitValueExpr(fc, cl.Start)
-	end := b.emitValueExpr(fc, cl.End)
-	var step *wire.Msg
-	if cl.Step != nil {
-		step = b.emitValueExpr(fc, cl.Step)
-	} else {
+	if cl.Step == nil {
 		b.unsupported(s.Span, "numeric-for implicit step needs lower synthesis")
 		fc.popScope()
 		fc.nextSlot = saved

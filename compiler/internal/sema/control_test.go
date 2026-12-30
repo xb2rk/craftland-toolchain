@@ -348,3 +348,150 @@ graph Main {
 		})
 	}
 }
+
+// TestCheckerForHeaderOutVarScope pins stock for-header
+// output scoping (probe 2026-12-30): an `out var` produced by
+// a for-header operand commits into the ENCLOSING scope —
+// visible in the body and after the loop — while the loop
+// variable itself stays loop-scoped.
+func TestCheckerForHeaderOutVarScope(t *testing.T) {
+	parse := func(id int, src string) *ast.File {
+		bag := &contract.Bag{}
+		f := parser.ParseFile(source.File{ID: contract.FileID(id), Path: "Assets/Main.fcg", Bytes: []byte(src)}, bag)
+		if f == nil || bag.HasErrors() {
+			t.Fatalf("parse: %v", bag.Items())
+		}
+		return f
+	}
+	cases := []struct {
+		name       string
+		body       string
+		wantReject bool
+	}{
+		{"out-after-loop", `
+  func F() {
+    for i = Next(out var x), 3, 1 {
+      Out = i
+    }
+    Out = x
+  }
+`, false},
+		{"out-in-body", `
+  func F() {
+    for i = Next(out var x), 3, 1 {
+      Out = x
+    }
+  }
+`, false},
+		{"iter-after-loop-rejected", `
+  func F() {
+    for i = Next(out var x), 3, 1 {
+      Out = i
+    }
+    Out = i
+  }
+`, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			f := parse(1, `
+[platform_server]
+graph Main {
+  Out int = 0
+  func Next(out var v int) int { v = 7; return 0 }
+`+tc.body+`
+}
+`)
+			reg := Build([]*ast.File{f}, nil, nil, nil)
+			res := CheckProgram(reg, []*ast.File{f}, PlatformGate{})
+			if tc.wantReject && !res.Diags.HasErrors() {
+				t.Errorf("diags = %v, want rejection", res.Diags.Items())
+			}
+			if !tc.wantReject && res.Diags.HasErrors() {
+				t.Errorf("diags = %v, want clean", res.Diags.Items())
+			}
+		})
+	}
+}
+
+// TestCheckerAnonFuncScope pins stock anon-func scoping
+// (probe 2026-12-30): loop depth is inherited from the
+// definition site (break inside an anon func defined in a
+// loop is legal), enclosing locals/params are NOT visible
+// (capture rejects as undefined), and graph fields remain
+// reachable.
+func TestCheckerAnonFuncScope(t *testing.T) {
+	parse := func(id int, src string) *ast.File {
+		bag := &contract.Bag{}
+		f := parser.ParseFile(source.File{ID: contract.FileID(id), Path: "Assets/Main.fcg", Bytes: []byte(src)}, bag)
+		if f == nil || bag.HasErrors() {
+			t.Fatalf("parse: %v", bag.Items())
+		}
+		return f
+	}
+	cases := []struct {
+		name       string
+		body       string
+		wantReject bool
+	}{
+		{"break-in-loop", `
+  func F() {
+    for i = 0, 3, 1 {
+      var f func() int = func() int {
+        break
+        return 1
+      }
+      Out = f()
+    }
+  }
+`, false},
+		{"break-outside-loop", `
+  func F() {
+    var f func() int = func() int {
+      break
+      return 1
+    }
+    Out = f()
+  }
+`, true},
+		{"capture-local", `
+  func F() {
+    var y int = 5
+    var f func() int = func() int { return y }
+    Out = f()
+  }
+`, true},
+		{"capture-param", `
+  func F(a int) int {
+    var f func() int = func() int { return a }
+    return f()
+  }
+`, true},
+		{"graph-field-ok", `
+  func F() int {
+    var f func() int = func() int { return GF }
+    return f()
+  }
+`, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			f := parse(1, `
+[platform_server]
+static graph Main {
+  Out int = 0
+  GF int = 3
+`+tc.body+`
+}
+`)
+			reg := Build([]*ast.File{f}, nil, nil, nil)
+			res := CheckProgram(reg, []*ast.File{f}, PlatformGate{})
+			if tc.wantReject && !res.Diags.HasErrors() {
+				t.Errorf("diags = %v, want rejection", res.Diags.Items())
+			}
+			if !tc.wantReject && res.Diags.HasErrors() {
+				t.Errorf("diags = %v, want clean", res.Diags.Items())
+			}
+		})
+	}
+}

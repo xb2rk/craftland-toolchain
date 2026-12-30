@@ -182,6 +182,38 @@ func TestInferRoles(t *testing.T) {
 	}
 }
 
+// TestCompileForHeaderOutVarSlots pins for-header out-var
+// slot order end to end (stock probe 2026-12-30): the header
+// operand's out var takes the slot before the loop variable,
+// and the out var stays visible after the loop.
+func TestCompileForHeaderOutVarSlots(t *testing.T) {
+	files := []source.File{{Path: "Assets/Main.fcg", Bytes: []byte(`
+[platform_server]
+graph Main {
+  Out int = 0
+  func Next(out var v int) int { v = 7; return 0 }
+  func F() {
+    for i = Next(out var x), 3, 1 {
+      Out = x + i
+    }
+    Out = x
+  }
+}
+`)}}
+	res := session.Compile(session.Request{
+		Generation: fakeGeneration(),
+		Files:      files,
+		Mode:       session.ModeFull,
+		Manifest:   true,
+	})
+	if res.Diags.HasErrors() {
+		t.Fatalf("diags: %v", res.Diags.Items())
+	}
+	if len(res.Bundle.Files) == 0 {
+		t.Fatal("empty bundle")
+	}
+}
+
 func TestBundleModes(t *testing.T) {
 	compile := func(mode session.Mode, manifest bool) session.Result {
 		return session.Compile(session.Request{
