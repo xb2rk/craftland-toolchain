@@ -833,8 +833,14 @@ compiler trước khi rework editor guard. Phần tự-sinh-EditorGenLib gốc g
   project-load awaited, autosave background, force-run/reschedule, contextless).
   Phạm vi rủi ro chính: default `fcMode='editor'` ở CompileInternal — hoặc chứng minh
   không còn đường publish nào thiếu label, hoặc đổi default contextless về stock.
-- **11.2 Observatory EditorGenLib**: instrument tạm các boundary GenerateEditorLib/
-  GenerateSymbolFile/producers để trả lời tần suất gọi, input thật, và lần ghi file.
+- **11.2 Observatory EditorGenLib — DONE (hạ tầng + baseline log) 2026-12-30**:
+  trial spec `trial-editorgen-timing` (đo từng generator con, strict-build cả hai
+  baseline + chained sau publish-route), telemetry wrapper ghi purpose/trace,
+  watcher editorGen + công cụ join; baseline log thật 1.014 lần regen
+  (median 64ms, p90 1.035ms). Số per-generator chờ một phiên editor với trial
+  được cài — xem `docs/PHASE11-OBSERVATORY.md`. Manh mối slot: hook tự cài lúc
+  commit ghi lại cả hai binary (10:38:52 khớp commit `34ee50c`); việc
+  `fccompile_external.exe` mất khoảng 09:56–10:19 chưa rõ thủ phạm, watcher còn chạy.
 - **11.3 Ma trận regen**: lặp regen không đổi / đóng mở editor / sửa thân script /
   thêm-xoá enum-component-event-graph-resource / đổi tên project; ghi raw hash,
   semantic fingerprint, snapshot fields compiler tiêu thụ, L3 hit/miss và thời gian.

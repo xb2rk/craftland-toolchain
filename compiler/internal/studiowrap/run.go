@@ -67,6 +67,8 @@ func run(args []string, ownExe, cwd string, stdout, stderr io.Writer, hooks Hook
 	cfg.DangerousLocal = slotDangerousConsent(exeDir)
 
 	event := newEvent(kind, cfg.Mode, filepath.Base(projectRoot))
+	event.Purpose = strings.TrimSpace(os.Getenv("FCC_COMPILE_PURPOSE"))
+	event.TraceID = strings.TrimSpace(os.Getenv("FCC_TRACE_ID"))
 	if cfgWarning != "" {
 		event.Warning = cfgWarning
 	}

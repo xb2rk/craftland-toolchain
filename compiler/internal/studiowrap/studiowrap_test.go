@@ -301,6 +301,9 @@ func TestSlotDangerousConsent(t *testing.T) {
 }
 
 func TestEditorModeCompilesAndPublishes(t *testing.T) {
+	// Phase 11.2 trace join: purpose/trace env must land in telemetry.
+	t.Setenv("FCC_COMPILE_PURPOSE", "preview")
+	t.Setenv("FCC_TRACE_ID", "trace-123")
 	e := newTestEnv(t, `{"mode":"editor","stockExe":"__STOCK__","cacheRoot":"__CACHE__","telemetryPath":"__TELEMETRY__"}`, nil)
 	stock := &fakeStock{}
 	code, stderr := runWrap(e, stock, e.stockArgs())
@@ -317,6 +320,9 @@ func TestEditorModeCompilesAndPublishes(t *testing.T) {
 	evs := telemetryEvents(t, filepath.Join(e.root, "..", "telemetry.jsonl"))
 	if len(evs) != 1 || evs[0].Status != "ok" {
 		t.Fatalf("telemetry = %+v, want one ok event", evs)
+	}
+	if evs[0].Purpose != "preview" || evs[0].TraceID != "trace-123" {
+		t.Fatalf("telemetry purpose/trace = %q/%q, want preview/trace-123 (env join)", evs[0].Purpose, evs[0].TraceID)
 	}
 }
 

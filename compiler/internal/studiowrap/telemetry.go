@@ -14,6 +14,13 @@ import (
 type telemetryEvent struct {
 	Time    string `json:"time"`
 	Kind    string `json:"kind,omitempty"` // FCC_BUILD_KIND as seen
+	// Purpose is FCC_COMPILE_PURPOSE as derived by asar-v2
+	// compile-dedupe (editor/preview/build/publish or caller-set);
+	// recording only, routing is unchanged (Phase 11.2 trace join).
+	Purpose string `json:"purpose,omitempty"`
+	// TraceID is FCC_TRACE_ID as threaded by publish-route, when
+	// present; joins one editor action across dedupe/wrapper logs.
+	TraceID string `json:"traceId,omitempty"`
 	Mode    string `json:"mode,omitempty"`
 	Status  string `json:"status"`
 	Reason  string `json:"reason,omitempty"`
