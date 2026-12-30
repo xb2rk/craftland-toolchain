@@ -47,9 +47,11 @@ type Msg struct {
 }
 
 // NewMsg returns an empty message of the given kind, ready for
-// Set/Add.
+// Set/Add. The field map is allocated lazily by Set/Add
+// (profile: eager maps for millions of transient messages
+// dominated allocation volume).
 func NewMsg(kind MessageKind) *Msg {
-	return &Msg{Kind: kind, V: map[Field][]Value{}}
+	return &Msg{Kind: kind}
 }
 
 // Encode serialises the message (see EncodeMsg).
@@ -258,6 +260,7 @@ func wireCompatible(spec FieldSpec, wireType int) bool {
 // MsgUnknown claims nothing: everything is preserved in U.
 func DecodeMsg(data []byte, kind MessageKind) *Msg {
 	m := NewMsg(kind)
+	m.V = map[Field][]Value{}
 	for _, f := range ParseFields(data) {
 		spec, known := specAtNum(kind, f.Num)
 		if !known || !wireCompatible(spec, f.Wire) {
@@ -351,15 +354,20 @@ func encodeMsgInto(dst []byte, m *Msg, depth int, scratch *[][]byte) []byte {
 	for f := range m.V {
 		fields = append(fields, f)
 	}
-	sort.Slice(fields, func(i, j int) bool { return fields[i].num < fields[j].num })
+	if len(fields) > 1 {
+		sort.Slice(fields, func(i, j int) bool { return fields[i].num < fields[j].num })
+	}
 	// Unknown fields interleave by number. The previous
 	// collect-then-stable-sort emitted known-field values
 	// first on ties; the merge below preserves that order
 	// exactly while writing straight into the output buffer
 	// (Phase 10 tour T2: one pass, no per-value intermediates).
-	unknown := append([]RawField(nil), m.U...)
-	sort.SliceStable(unknown, func(a, b int) bool { return unknown[a].Num < unknown[b].Num })
-	var buf []byte
+	unknown := m.U
+	if len(unknown) > 1 {
+		unknown = append([]RawField(nil), m.U...)
+		sort.SliceStable(unknown, func(a, b int) bool { return unknown[a].Num < unknown[b].Num })
+	}
+	buf := dst
 	var packed []byte
 	ui := 0
 	for _, f := range fields {
