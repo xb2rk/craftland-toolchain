@@ -541,7 +541,10 @@ func (e *EditorSnapshot) addSpace(f editorSpaceDoc) error {
 }
 
 // addType registers one declared type ID, failing closed on
-// invalid or conflicting declarations.
+// invalid or conflicting declarations. Positive type IDs join
+// the reserved set so the allocator never mints a colliding
+// project ID (V1 loader addType invariant); negative (local)
+// enum IDs live below the allocation floor and stay unreserved.
 func (e *EditorSnapshot) addType(name string, id dialect.ID) error {
 	if id == 0 || name == "" {
 		return fmt.Errorf("toolchain: invalid EditorGen type %q (%d)", name, id)
@@ -550,6 +553,9 @@ func (e *EditorSnapshot) addType(name string, id dialect.ID) error {
 		return fmt.Errorf("toolchain: conflicting EditorGen type %q (%d vs %d)", name, prev, id)
 	}
 	e.Types[name] = id
+	if id > 0 {
+		e.Reserved[id] = true
+	}
 	return nil
 }
 

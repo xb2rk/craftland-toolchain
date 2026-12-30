@@ -404,6 +404,84 @@ func TestDerivedEntityGraphArg(t *testing.T) {
 	_ = from
 }
 
+// TestAliasHeadInstanceCallAndShadow pins stock alias-head
+// semantics (probe 2026-12-30): field reads through an
+// instance-graph alias bind (global receiver), but DIRECT
+// calls into an instance graph are rejected even when no
+// local shadows the alias; a shadowed alias head never
+// resolves as a graph (read or call).
+func TestAliasHeadInstanceCallAndShadow(t *testing.T) {
+	parse := func(id int, path, src string) *ast.File {
+		bag := &contract.Bag{}
+		f := parser.ParseFile(source.File{ID: contract.FileID(id), Path: path, Bytes: []byte(src)}, bag)
+		if f == nil || bag.HasErrors() {
+			t.Fatalf("parse %s: %v", path, bag.Items())
+		}
+		return f
+	}
+	libI := parse(1, "Assets/LibI.fcg", `
+graph LibI {
+  HP int = 3
+  func Ping() int { return HP }
+}
+`)
+	libS := parse(2, "Assets/LibS.fcg", `
+static graph LibS {
+  HP int = 3
+  func Ping() int { return HP }
+}
+`)
+	cases := []struct {
+		name       string
+		importLine string
+		body       string
+		wantReject bool
+	}{
+		{"instance-read", `import "./LibI.fcg" as LibI`, `
+  func F() int { return LibI.HP }
+`, false},
+		{"instance-call", `import "./LibI.fcg" as LibI`, `
+  func F() int { return LibI.Ping() }
+`, true},
+		{"static-call", `import "./LibS.fcg" as LibS`, `
+  func F() int { return LibS.Ping() }
+`, false},
+		{"shadow-read", `import "./LibI.fcg" as LibI`, `
+  func F() int {
+    var LibI int = 5
+    return LibI.HP
+  }
+`, true},
+		{"shadow-call", `import "./LibI.fcg" as LibI`, `
+  func F() int {
+    var LibI int = 5
+    return LibI.Ping()
+  }
+`, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			main := parse(3, "Assets/Main.fcg", `
+`+tc.importLine+`
+
+[platform_server]
+graph Main {
+`+tc.body+`
+}
+`)
+			files := []*ast.File{main, libI, libS}
+			reg := Build(files, nil, nil, nil)
+			res := CheckProgram(reg, files, PlatformGate{})
+			if tc.wantReject && !res.Diags.HasErrors() {
+				t.Errorf("diags = %v, want rejection", res.Diags.Items())
+			}
+			if !tc.wantReject && res.Diags.HasErrors() {
+				t.Errorf("diags = %v, want clean", res.Diags.Items())
+			}
+		})
+	}
+}
+
 // TestCrossGraphUntypedFieldChain pins stock untyped-field
 // inference (probe 2026-12-30): a chain A = B, B = 1 resolves
 // cross-graph and own-graph in BOTH declaration orders;

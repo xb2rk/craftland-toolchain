@@ -276,6 +276,26 @@ locals) — fish-it is the clean three-way lane.
     `TestCrossGraphUntypedFieldChain`,
     `TestBareCollectionLiteralNeedsType`. PVZ frozen parity
     unchanged (156/2/2, 0 diags).
+21. **Alias-head projection, editor reserved types, validator
+    caller-Type** (2026-12-30; stock-probed where reachable):
+    alias-head field reads bind instance graphs (global
+    receiver) but direct calls resolve static graphs only —
+    instance-alias calls reject in sema instead of binding
+    with a synthesized receiver (stock
+    `Error_CallMemberNotStatic`); type-head instance calls
+    reject likewise. A locally shadowed alias head never
+    resolves as a graph (read path previously hardcoded
+    `shadowed=false`). Editor snapshot `addType` now reserves
+    positive component/enum type IDs (V1 invariant; negative
+    local-enum IDs stay unreserved). The validator resolves
+    `FuncCaller.Type` (harvested API IDs — mirror APIs now
+    merged into the tables — pinned opcode codes from the
+    dialect table, or declared types) and rejects bogus
+    values; the parity mutation harness pins it. Tests:
+    `TestAliasHeadInstanceCallAndShadow`,
+    `TestEditorSnapshotParse` (reserved assertions),
+    `TestMutationHarness/bogus_caller_Type_rejected_by_validator`.
+    PVZ frozen parity unchanged (156/2/2, 0 diags).
 
 ## Post-fix 6-project audit (2026-12-30, frozen snapshots)
 

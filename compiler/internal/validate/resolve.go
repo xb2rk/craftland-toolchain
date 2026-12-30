@@ -46,6 +46,38 @@ func (t *symbolTables) resolvesTypeLike(id dialect.ID) bool {
 	return t.resolvesType(id) || t.resolvesEnum(id) || t.scalarPins[id] || t.derived[id]
 }
 
+// callerKindCodes is the pinned opcode code set stamped on
+// FuncCaller.Type for intrinsic callers (dialect opcodeTable
+// is the single owner of the codes).
+var callerKindCodes = func() map[dialect.ID]bool {
+	out := map[dialect.ID]bool{}
+	for _, op := range dialect.AllOpcodes() {
+		if code, ok := op.Code(); ok {
+			out[dialect.IDFromUint64(code)] = true
+		}
+	}
+	return out
+}()
+
+// resolvesCallerType reports whether a FuncCaller.Type value
+// is legitimate: a harvested API ID, a pinned opcode code
+// (caller-kind tags 55/56/1011-1015 et al. in V1's table), or
+// a declared type ID (named func-point types). Declared
+// funcs/functions carrying an allocated type slot are
+// covered by the declared-type arm via resolvesTypeLike.
+func (t *symbolTables) resolvesCallerType(id dialect.ID) bool {
+	if callerKindCodes[id] {
+		return true
+	}
+	if _, ok := t.apis[id]; ok {
+		return true
+	}
+	if _, ok := t.editorEvents[id]; ok {
+		return true
+	}
+	return t.resolvesTypeLike(id)
+}
+
 func (t *symbolTables) componentName(id dialect.ID) string {
 	if name := t.components[id]; name != "" {
 		return name

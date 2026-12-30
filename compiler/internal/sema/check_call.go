@@ -314,13 +314,21 @@ func (c *checker) gatherMemberCallees(m *ast.MemberExpr) ([]Candidate, bool) {
 		if im, isAlias := c.importAliasOf(id.Name); isAlias {
 			if im.Module.Origin == OriginProject && filepath.Ext(im.Module.Path) == ".fcg" {
 				owner := c.ownerName()
-				for _, instance := range []bool{true, false} {
-					if tgt, ok2 := c.reg.ResolveGraphImport(c.mod, owner, id.Name, instance, false); ok2 {
-						c.recordGraphHead(id, tgt)
-						cands := c.reg.ProjectCandidates(tgt, m.Name)
-						c.recordCalleeMember(m, cands)
-						return cands, false
-					}
+				// Direct calls resolve static graphs only
+				// (stock Error_CallMemberNotStatic for
+				// instance graphs, probe 2026-12-30); field
+				// reads through the same alias still bind
+				// instance graphs.
+				if tgt, ok2 := c.reg.ResolveGraphImport(c.mod, owner, id.Name, false, false); ok2 {
+					c.recordGraphHead(id, tgt)
+					cands := c.reg.ProjectCandidates(tgt, m.Name)
+					c.recordCalleeMember(m, cands)
+					return cands, false
+				}
+				if _, ok2 := c.reg.ResolveGraphImport(c.mod, owner, id.Name, true, false); ok2 {
+					c.record(id, Resolved{})
+					c.diag(RuleSemaCallNone, m.NameSpan, "direct call to member of non-static graph %s", id.Name)
+					return nil, false
 				}
 			}
 		}
@@ -348,9 +356,16 @@ func (c *checker) gatherMemberCallees(m *ast.MemberExpr) ([]Candidate, bool) {
 			c.record(id, Resolved{})
 			return nil, false
 		}
-		// Graph type head: GraphName.Func(...).
+		// Graph type head: GraphName.Func(...). Instance
+		// graphs reject direct calls here too (the static
+		// check lives in ProjectCandidates' caller).
 		if h, ok2 := c.resolveType(ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeNamed, Name: id.Name}}); ok2 {
 			if target, isNamed := namedTarget(h); isNamed && target.Kind == KindGraph {
+				if gd, isGraph := c.reg.declOf(target).(*ast.GraphDecl); isGraph && !gd.Static {
+					c.recordRefType(id, h)
+					c.diag(RuleSemaCallNone, m.NameSpan, "direct call to member of non-static graph %s", id.Name)
+					return nil, false
+				}
 				c.recordRefType(id, h)
 				tgt := GraphTarget{Module: moduleOf(target), Graph: target}
 				cands := c.reg.ProjectCandidates(tgt, m.Name)

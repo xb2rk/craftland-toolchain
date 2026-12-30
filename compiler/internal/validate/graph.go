@@ -70,8 +70,15 @@ func (t *symbolTables) checkGraph(gid string, g *wire.Msg, manifest assembly.Scr
 }
 
 // checkCallerSignature verifies every type ID carried by one
-// caller (return, params, def-param infos) resolves.
+// caller (its own Type, return, params, def-param infos)
+// resolves (V1 generation validateGraphSignatures).
 func (t *symbolTables) checkCallerSignature(f *wire.Msg, rel string, fail failFunc) {
+	if raw, ok := f.GetVar(wire.FuncCaller_Type); ok {
+		id := dialect.IDFromUint64(raw)
+		if id != 0 && !t.resolvesCallerType(id) {
+			fail(RuleUnresolved, "validate: %s: unresolved caller type %d (%s)", rel, id, f.GetString(wire.FuncCaller_Name))
+		}
+	}
 	if rt, ok := f.GetVar(wire.FuncCaller_ReturnType); ok {
 		rid := dialect.IDFromUint64(rt)
 		if rid != 0 && !rid.IsReturnSentinel() && !t.resolvesTypeLike(rid) {

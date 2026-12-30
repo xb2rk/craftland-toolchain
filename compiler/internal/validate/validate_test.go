@@ -421,7 +421,7 @@ func TestVarDefNestedRoleRejection(t *testing.T) {
 		vv := wire.NewMsg(wire.MsgVarValue)
 		fc := wire.NewMsg(wire.MsgFuncCaller)
 		fc.Set(wire.FuncCaller_Name, wire.StringValue("Invoke SetIt"))
-		fc.Set(wire.FuncCaller_Type, wire.VarintValue(5555))
+		fc.Set(wire.FuncCaller_Type, wire.VarintValue(enumID))
 		fc.Add(wire.FuncCaller_Params, wire.MessageValue{Msg: vvInt64(100999)})
 		vv.Add(wire.VarValue_FuncValue, wire.MessageValue{Msg: fc})
 		return vv
@@ -442,7 +442,7 @@ func TestVarDefNestedRoleRejection(t *testing.T) {
 	}
 	bag = validate.Validate(validate.Options{
 		Files: files,
-		Roles: map[uint64]assembly.OperandRole{5555: {Space: assembly.SpaceProp, Position: 0}},
+		Roles: map[uint64]assembly.OperandRole{enumID: {Space: assembly.SpaceProp, Position: 0}},
 	})
 	found := false
 	for _, d := range bag.Items() {
@@ -461,7 +461,7 @@ func TestVarDefNestedRoleRejection(t *testing.T) {
 	files2[s.mainID] = wire.WrapBlob(wire.EncodeMsg(g3))
 	bag = validate.Validate(validate.Options{
 		Files: files2,
-		Roles: map[uint64]assembly.OperandRole{5555: {Space: assembly.SpaceProp, Position: 0}},
+		Roles: map[uint64]assembly.OperandRole{enumID: {Space: assembly.SpaceProp, Position: 0}},
 	})
 	found = false
 	for _, d := range bag.Items() {
@@ -627,7 +627,7 @@ func TestCallerRoleRejection(t *testing.T) {
 	fn := g.GetMessages(wire.Graph_Functions)[0]
 	caller := wire.NewMsg(wire.MsgFuncCaller)
 	caller.Set(wire.FuncCaller_Name, wire.StringValue("Invoke SetIt"))
-	caller.Set(wire.FuncCaller_Type, wire.VarintValue(5555))
+	caller.Set(wire.FuncCaller_Type, wire.VarintValue(enumID))
 	caller.Add(wire.FuncCaller_Params, wire.MessageValue{Msg: vvInt64(100999)})
 	fn.Add(wire.FuncCaller_SubCallerData, wire.MessageValue{Msg: caller})
 	files[s.mainID] = wire.WrapBlob(wire.EncodeMsg(g))
@@ -638,7 +638,7 @@ func TestCallerRoleRejection(t *testing.T) {
 	}
 	bag = validate.Validate(validate.Options{
 		Files: files,
-		Roles: map[uint64]assembly.OperandRole{5555: {Space: assembly.SpaceProp, Position: 0}},
+		Roles: map[uint64]assembly.OperandRole{enumID: {Space: assembly.SpaceProp, Position: 0}},
 	})
 	found := false
 	for _, d := range bag.Items() {

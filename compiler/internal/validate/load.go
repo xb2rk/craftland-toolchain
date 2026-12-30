@@ -224,6 +224,11 @@ func (t *symbolTables) mergeMirror(m *toolchain.Mirror, fail failFunc) {
 			declareQuiet(wire.CustomEvent_ID, m.EventsByFile[file][name], name)
 		}
 	}
+	for _, file := range contract.SortedKeys(m.APIsByFile) {
+		for _, name := range contract.SortedKeys(m.APIsByFile[file]) {
+			declareQuiet(wire.CustomAPI_ID, m.APIsByFile[file][name], name)
+		}
+	}
 }
 
 func (t *symbolTables) mergeEditorProps(ed *toolchain.EditorSnapshot) {

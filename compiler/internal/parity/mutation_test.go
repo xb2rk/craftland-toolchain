@@ -115,6 +115,36 @@ func TestMutationHarness(t *testing.T) {
 		})
 	}
 
+	// Caller-Type mutation: V1 validate rejects a FuncCaller
+	// whose Type is neither a registry API ID, a caller-kind
+	// tag, nor a declared type. The validator must reject
+	// the same shape (comparator-only coverage above misses
+	// it: a self-consistent rename stays "equal" per-side).
+	t.Run("bogus caller Type rejected by validator", func(t *testing.T) {
+		mutated := cloneBundle(orig)
+		gid, _ := assembly.BlobID(nil, "Main.fcg")
+		g := wire.DecodeMsg(wire.UnwrapBlob(mutated[gid]), wire.MsgGraph)
+		fc := wire.NewMsg(wire.MsgFuncCaller)
+		fc.Set(wire.FuncCaller_ID, wire.StringValue("bogus:1:1"))
+		fc.Set(wire.FuncCaller_Name, wire.StringValue("Invoke Bogus"))
+		fc.Set(wire.FuncCaller_Type, wire.VarintValue(dialect.IDFloor.Uint64()+424242))
+		rule := wire.NewMsg(wire.MsgRule)
+		rule.Set(wire.Rule_EventType, wire.VarintValue(dialect.IDFloor.Uint64()+301))
+		rule.Add(wire.Rule_CallerData, wire.MessageValue{Msg: fc})
+		g.Set(wire.Graph_Rules, wire.MessageValue{Msg: rule})
+		mutated[gid] = wire.WrapBlob(wire.EncodeMsg(g))
+		bag := validate.Validate(validate.Options{Files: mutated})
+		found := false
+		for _, d := range bag.Items() {
+			if strings.Contains(d.Message, "unresolved caller type") {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatalf("validator did not reject bogus caller Type: %v", bag.Items())
+		}
+	})
+
 	// Wire corruption must also be rejected by the
 	// independent validator (defense in depth: comparator
 	// says "different", validator says "invalid").

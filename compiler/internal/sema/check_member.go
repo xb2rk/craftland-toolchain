@@ -83,7 +83,7 @@ func (c *checker) importAliasOf(alias string) (ResolvedImport, bool) {
 
 func (c *checker) ruleMemberImportAlias(v *ast.MemberExpr, expected *TypeHandle) (TypeHandle, bool) {
 	id, ok := v.Object.(*ast.IdentExpr)
-	if !ok {
+	if !ok || c.localShadowed(id.Name) {
 		return TypeHandle{}, false
 	}
 	im, isAlias := c.importAliasOf(id.Name)
