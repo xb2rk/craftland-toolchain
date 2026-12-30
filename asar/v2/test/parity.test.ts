@@ -19,7 +19,10 @@ const catalogDir = join(repoRoot, "asar", "v2", "catalog");
 // minus ui-controls-no-expand-on-hover (retired 2026-12-25), with the
 // wait-instead-of-block ui-build-run-busy-guard (2026-12-25, see SPEC-AUDIT.md).
 // Earlier pins: 7e5dd798… (pre-retirement), 853b95ab… (post-retirement).
-const V1_OLD_CANDIDATE_SHA256 = "1a1dc0a2d6d3543cbda51b8fb1762705f362c27e6cd0c02d626d97798c5eed52";
+// Re-pinned 2026-12-30 for the publish-route V||f||B label fix (194451d):
+// the only selected-spec change since 1a1dc0a2…, so the candidate change is
+// exactly that intentional label-expression change.
+const V1_OLD_CANDIDATE_SHA256 = "3797a4d233698e43a4fd4ee43bebcbb4ae97a63737c26ae1567e9817a20c6c0f";
 
 function sha256File(p: string): string {
   const { readFileSync } = require("node:fs") as typeof import("node:fs");
