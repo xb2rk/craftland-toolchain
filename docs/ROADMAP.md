@@ -838,9 +838,12 @@ compiler trước khi rework editor guard. Phần tự-sinh-EditorGenLib gốc g
   baseline + chained sau publish-route), telemetry wrapper ghi purpose/trace,
   watcher editorGen + công cụ join; baseline log thật 1.014 lần regen
   (median 64ms, p90 1.035ms). Số per-generator chờ một phiên editor với trial
-  được cài — xem `docs/PHASE11-OBSERVATORY.md`. Manh mối slot: hook tự cài lúc
-  commit ghi lại cả hai binary (10:38:52 khớp commit `34ee50c`); việc
-  `fccompile_external.exe` mất khoảng 09:56–10:19 chưa rõ thủ phạm, watcher còn chạy.
+  được cài (phiên thật 30/12 đã chạy: header generation vài ms, Enums lạnh
+  232–453ms rồi ấm ~3ms, đuôi ghi file 65–92ms ấm / ~1s lạnh; khoảng trống 2s
+  cạnh nút Run nằm ở SaveProject/phases trước compile chứ không phải regen hay
+  compiler) — xem `docs/PHASE11-OBSERVATORY.md`. Manh mối slot: hook tự cài lúc
+  commit ghi lại cả hai binary (10:38:52 khớp commit `34ee50c`, lặp lại 10:51:11);
+  việc `fccompile_external.exe` mất khoảng 09:56–10:19 chưa rõ thủ phạm, watcher còn chạy.
 - **11.3 Ma trận regen**: lặp regen không đổi / đóng mở editor / sửa thân script /
   thêm-xoá enum-component-event-graph-resource / đổi tên project; ghi raw hash,
   semantic fingerprint, snapshot fields compiler tiêu thụ, L3 hit/miss và thời gian.

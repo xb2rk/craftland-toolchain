@@ -103,6 +103,51 @@ Watcher slot (`evidence/p11-slot-watch.log`, poll 1s + chụp tiến trình khi
 4. Gỡ trial khỏi selection, cài lại candidate production, xoá
    `%TEMP%/fc11-observatory.jsonl` sau khi đã tổng hợp vào báo cáo 11.3.
 
+## Kết quả phiên đo thật đầu tiên (2026-12-30, trial candidate đã gỡ sau đo)
+
+Phiên: Studio khởi động lại với candidate production+trial (`c33c6316…`),
+mở PVZ, Run, sửa nhỏ + lưu, Run lại, đóng/mở lại project. Bốn lần
+`GenerateEditorLib` được trial ghi trọn vẹn (297 dòng observatory):
+
+| # | Tổng | header-root | symbolfile | trong đó Enums | đuôi ghi file (tổng − header − symbolfile) |
+| --- | --- | --- | --- | --- | --- |
+| 1 (load, purpose=editor) | 1.264,8ms | 19,8ms | 248,1ms | 232,4ms | **996,9ms** |
+| 2 (Run preview) | 554,3ms | 16,1ms | 472,8ms | 453,3ms | 65,4ms |
+| 3 (Run sau sửa, bắt đúng mốc 2s) | 152,0ms | 28,8ms | 31,1ms | 3,1ms | 92,1ms |
+| 4 (mở lại project) | 104,3ms | 25,0ms | 11,0ms | 2,3ms | 68,3ms |
+
+Đọc số liệu:
+
+- **Header generation không phải nút thắt.** Cả 16 generator + collector
+  cộng lại ở mức vài ms mỗi scope; `header-root` (gọi `GenerateHeaderFile()`
+  đầu tiên trọn vẹn) chỉ 16–29ms kể cả lạnh.
+- **`GenerateEnumsSymbol` là phần đắt của symbol file khi lạnh** (232ms,
+  453ms) rồi rớt xuống ~3ms khi ấm — lazy-load lần đầu của resource
+  settings/description, không phải chi phí tính toán ổn định.
+- **Đuôi ghi file bất định lớn:** lần đầu ~997ms cho ~230KB qua năm lần
+  `WriteFile` bất đồng bộ; các lần sau ổn định 65–92ms. Nguyên nhân lần đầu
+  chưa chứng minh (ứng viên: hàng đợi ghi của editor/AV quét file mới) —
+  ghi rõ là **giả thuyết**, cần lặp lại để khẳng định.
+- **Khoảng trống ~2s cạnh nút Run (10:51:52 → spawn 10:51:54)** phân rã
+  thành: tiền xử lý phía Build service (SaveProject + các pha export trước
+  `exportFCG`) chiếm phần lớn; regen của lượt đó chỉ 152ms (kết thúc
+  10:51:54,618) và compiler spawn ngay sau (~90ms kể cả tính dedupe key).
+  Bản thân wrapper emit của lượt đó mất 1.461ms (telemetry). Kết luận:
+  độ trễ cảm nhận trước dòng `$ …fccompile_external.exe` **không nằm ở
+  compiler hay regen**.
+- Watch editorGen cho thấy các lần regen ấm ghi lại **nội dung y hệt**
+  (hash từng file không đổi qua các lần ghi 10:50–10:51) — ứng viên tối ưu
+  trực tiếp: bỏ qua `WriteFile` khi nội dung không đổi (đo ở 11.3; kỳ vọng
+  tiết kiệm phần lớn của đuôi ghi file mỗi compile ấm).
+- Hai đợt ghi lúc 10:50:22 và 10:50:30 (mở lại project) không có dòng
+  `total` tương ứng trong trial cũng như dòng regen trong dedupe log —
+  chưa giải thích được theo quan sát hiện tại; ghi vào 11.3 để truy vết
+  bằng trace ID (trial hiện chưa phát `FCC_TRACE_ID`, xem hạn chế dưới).
+- Purpose đã vào telemetry từ lượt thứ ba trở đi (binary trong slot được
+  hook tự cài lại lúc 10:51:11 — cùng cơ chế đã ghi ở 11.0); `traceId` vẫn
+  trống trong mọi lượt vì `fcTrace` chỉ được cấp bởi focus-probe của trial
+  v1 cũ, bản v2 chưa có nguồn phát trace.
+
 ## Câu hỏi còn mở sau đợt này
 
 - Trong các lần regen vài giây, thời gian nằm ở `CollectEditor*` (manager
