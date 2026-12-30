@@ -3,6 +3,7 @@ package studiowrap
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -11,6 +12,7 @@ import (
 	"time"
 
 	"craftland/compiler/internal/backend"
+	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/source"
 	"craftland/compiler/internal/toolchain"
@@ -586,6 +588,32 @@ func TestEditorCarriesExeDirReleaseHint(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("LoadOptions.ReleaseHints = %v, want exe dir %q", got.ReleaseHints, want)
+	}
+}
+
+// TestEditorCompileFailurePrintsDiagnostics: on compile failure
+// the wrapper prints the diagnostics (rule + message, capped)
+// to stderr before falling back to stock, so the editor output
+// carries the reason instead of only a count in telemetry.
+func TestEditorCompileFailurePrintsDiagnostics(t *testing.T) {
+	e := newTestEnv(t, `{"mode":"serve","stockExe":"__STOCK__","cacheRoot":"__CACHE__","telemetryPath":"__TELEMETRY__"}`, nil)
+	stock := &fakeStock{}
+	hooks := Hooks{
+		Stock:      stock,
+		LoadInputs: func(backend.LoadOptions) (backend.PreparedInputs, error) { return fakeInputs(e.files), nil },
+		Compile: func(backend.PreparedInputs, backend.CompileOptions) (backend.VerifiedBundle, error) {
+			return backend.VerifiedBundle{Diagnostics: []contract.Diagnostic{
+				{Rule: "test/rule", Message: "boom diag"},
+			}}, errors.New("backend: compile failed: 1 error(s)")
+		},
+	}
+	var stderr bytes.Buffer
+	code := run(e.stockArgs(), e.ownExe, e.root, io.Discard, &stderr, hooks)
+	if code != 0 || stock.calls != 1 {
+		t.Fatalf("code=%d stock=%d, want stock fallback exit 0", code, stock.calls)
+	}
+	if !strings.Contains(stderr.String(), "test/rule") || !strings.Contains(stderr.String(), "boom diag") {
+		t.Fatalf("stderr missing diagnostics before fallback: %q", stderr.String())
 	}
 }
 

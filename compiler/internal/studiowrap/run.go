@@ -262,6 +262,7 @@ func runEditor(cfg Config, event *telemetryEvent, finish func(string, string, in
 	event.EmitMS = time.Since(start).Milliseconds()
 	recordCompileOutcome(cfg, event, vb)
 	if cerr != nil {
+		printDiagnostics(stderr, vb)
 		return fallback("editor-compile-failed:" + cerr.Error())
 	}
 	if err := backend.Publish(outAbs, vb); err != nil {
@@ -299,6 +300,7 @@ func runShadow(cfg Config, event *telemetryEvent, finish func(string, string, in
 	event.EmitMS = time.Since(start).Milliseconds()
 	recordCompileOutcome(cfg, event, vb)
 	if cerr != nil {
+		printDiagnostics(stderr, vb)
 		warn("shadow compile: %v", cerr)
 		event.Shadow = "emitter-failed"
 		return finish("emitter-failed", "shadow-compile", 0)
@@ -318,6 +320,20 @@ func runShadow(cfg Config, event *telemetryEvent, finish func(string, string, in
 	}
 	event.Shadow = "diff"
 	return finish("diff", "shadow", 0)
+}
+
+// printDiagnostics surfaces compile diagnostics on stderr
+// (rule + message, capped) before a stock fallback: telemetry
+// only counts them, so without this the editor output would
+// show the fallback without ever showing why ours failed.
+func printDiagnostics(stderr io.Writer, vb backend.VerifiedBundle) {
+	for i, d := range vb.Diagnostics {
+		if i >= 16 {
+			fmt.Fprintf(stderr, "fcwrap: ... and %d more diagnostic(s)\n", len(vb.Diagnostics)-i)
+			return
+		}
+		fmt.Fprintf(stderr, "fcwrap: %s: %s\n", d.Rule, d.Message)
+	}
 }
 
 // recordCompileOutcome stamps the pairing telemetry (Phase 11.5)

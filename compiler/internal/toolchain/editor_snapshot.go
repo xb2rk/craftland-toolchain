@@ -477,9 +477,15 @@ func (e *EditorSnapshot) addSpace(f editorSpaceDoc) error {
 			if err := e.addType(n.Name, n.ID); err != nil {
 				return err
 			}
-			if prev, exists := e.EnumTypes[n.ID]; exists && prev != n.Name {
-				return fmt.Errorf("toolchain: ambiguous EditorGen enum %d", n.ID)
-			}
+			// Duplicate positive IDs across distinct enum names
+			// occur in real snapshots: the stock editor allocates
+			// resource enum IDs randomly per regeneration, so two
+			// names can collide on one ID. Stock fccompile
+			// tolerates the collision (probed: exit 0 on a snapshot
+			// this loader used to reject), so we do too — name->ID
+			// stays per-name and only the reverse ID->name map is
+			// lossy, last declaration wins (plain map assignment).
+			// Same-name/different-ID still fails in addType above.
 			e.EnumTypes[n.ID] = n.Name
 			e.EnumIDs[n.Name] = n.ID
 		}

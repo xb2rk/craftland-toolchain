@@ -221,6 +221,34 @@ func TestEditorSnapshotRejects(t *testing.T) {
 	}
 }
 
+// TestEditorSnapshotToleratesDuplicateEnumID: the stock editor
+// allocates resource enum IDs randomly on every regeneration, so
+// two distinct enum names can collide on one positive ID in a
+// real snapshot. Stock fccompile tolerates the collision (it
+// compiled such a snapshot with exit 0 while we failed closed);
+// the loader must too: name->ID stays per-name, only the reverse
+// ID->name map is lossy and last declaration wins.
+func TestEditorSnapshotToleratesDuplicateEnumID(t *testing.T) {
+	doc := []byte(`{"NameSpace":{"Name":"QUJD","UIDSeed":7},"FileSpaces":[
+		{"Path":"Lib.fcc","Symbol":{"Enums":[
+			{"ID":100258,"Name":"EResA","Items":[]},
+			{"ID":100258,"Name":"EResB","Items":[]}
+		]}}]}`)
+	e, err := toolchain.ParseEditorSnapshot(doc, toolchain.DefaultEditorContract())
+	if err != nil {
+		t.Fatalf("duplicate enum ID must load (stock tolerates): %v", err)
+	}
+	for _, name := range []string{"EResA", "EResB"} {
+		id, ok := e.EnumID(name)
+		if !ok || id != 100258 {
+			t.Fatalf("EnumID(%s) = %d,%v, want 100258,true", name, id, ok)
+		}
+	}
+	if got := e.EnumTypes[100258]; got != "EResB" {
+		t.Fatalf("EnumTypes[100258] = %q, want last declaration EResB", got)
+	}
+}
+
 func TestEditorFingerprintStableAcrossVolatileIDs(t *testing.T) {
 	mk := func(registration, eresID string) []byte {
 		return []byte(`{"NameSpace":{"Name":"QUJD","UIDSeed":7},"FileSpaces":[
