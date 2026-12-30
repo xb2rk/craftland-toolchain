@@ -30,5 +30,19 @@ try {
     }
     globalThis.__fcImpAcc = {};
   };
+  globalThis.__fcDecAcc = {};
+  globalThis.__fcDecide = (path, outcome) => {
+    const bn = String(path).split(/[\\/]/).pop() || "";
+    if (!bn.includes(".")) return;
+    const ext = bn.split(".").pop().toLowerCase();
+    const k = ext + ":" + outcome;
+    globalThis.__fcDecAcc[k] = (globalThis.__fcDecAcc[k] || 0) + 1;
+  };
+  globalThis.__fcDecFlush = (tag) => {
+    for (const k of Object.keys(globalThis.__fcDecAcc)) {
+      globalThis.__fcLC("import-decide:" + k, null, tag, "n=" + globalThis.__fcDecAcc[k]);
+    }
+    globalThis.__fcDecAcc = {};
+  };
   globalThis.__fcLC("entry-init", null, "");
 } catch {}

@@ -175,7 +175,7 @@
         {
           "id": "t5-lp-imports",
           "template": "return this.addFileWatcher(),$v1.Ay.ERR_OK}",
-          "replace": "globalThis.__fcLC&&globalThis.__fcLC('lp-imports-done',performance.now()-__fcS);globalThis.__fcImpFlush&&globalThis.__fcImpFlush('imports');return this.addFileWatcher(),$v1.Ay.ERR_OK}",
+          "replace": "globalThis.__fcLC&&globalThis.__fcLC('lp-imports-done',performance.now()-__fcS);globalThis.__fcImpFlush&&globalThis.__fcImpFlush('imports');globalThis.__fcDecFlush&&globalThis.__fcDecFlush('imports');return this.addFileWatcher(),$v1.Ay.ERR_OK}",
           "count": 1
         },
         {
@@ -199,13 +199,25 @@
         {
           "id": "t5-llf-done",
           "find": "finally{this.preparedImports.clear()}",
-          "replace": "finally{globalThis.__fcLC&&globalThis.__fcLC('llf-done',performance.now()-__fcS);globalThis.__fcImpFlush&&globalThis.__fcImpFlush('llf');this.preparedImports.clear()}",
+          "replace": "finally{globalThis.__fcLC&&globalThis.__fcLC('llf-done',performance.now()-__fcS);globalThis.__fcImpFlush&&globalThis.__fcImpFlush('llf');globalThis.__fcDecFlush&&globalThis.__fcDecFlush('llf');this.preparedImports.clear()}",
           "count": 1
         },
         {
           "id": "t5-importsingle-slow",
           "find": "async importSingle(e,t){let i=await this._importSingleMutex.acquire();try{return await this._importSingle(e,t)}finally{i()}}",
           "replace": "async importSingle(e,t){const __fcS=performance.now();let i=await this._importSingleMutex.acquire();const __fcW=performance.now()-__fcS;try{const __r=await this._importSingle(e,t);const __fcD=performance.now()-__fcS;{const __fcExt=(String(e).split(/[\\/]/).pop()||'').split('.').pop().toLowerCase();if(globalThis.__fcImpAdd)globalThis.__fcImpAdd(__fcExt,__fcD)}if(__fcD>30)globalThis.__fcLC&&globalThis.__fcLC('importSingle-slow',__fcD,'wait='+Math.round(__fcW),String(e).split(/[\\/]/).pop());return __r}finally{i()}}",
+          "count": 1
+        },
+        {
+          "id": "t5-import-decide-early",
+          "find": "if(a&&(this.readOnly||!t?.update))return a;",
+          "replace": "if(a&&(this.readOnly||!t?.update)){globalThis.__fcDecide&&globalThis.__fcDecide(e,'early-hit');return a}",
+          "count": 1
+        },
+        {
+          "id": "t5-import-decide-fp",
+          "find": "const i=t&&t.fingerprint===(0,fe.v)(e,s)?t.result:void 0;",
+          "replace": "const __fcM=t&&t.fingerprint===(0,fe.v)(e,s);const i=__fcM?t.result:void 0;globalThis.__fcDecide&&globalThis.__fcDecide(e,t?(__fcM?'fp-hit':'fp-miss'):'no-prepared');",
           "count": 1
         }
       ]
