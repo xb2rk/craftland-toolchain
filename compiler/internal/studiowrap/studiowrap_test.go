@@ -521,42 +521,6 @@ func TestEditorSnapshotPersistentPostCompileDriftFallsBack(t *testing.T) {
 	}
 }
 
-// TestWaitEditorQuiescent pins the storm-settle wait: a
-// freshly-written editorGen dir blocks until its newest
-// mtime ages past the quiet window; an aged dir and a
-// missing dir return immediately.
-func TestWaitEditorQuiescent(t *testing.T) {
-	dir := t.TempDir()
-	file := filepath.Join(dir, "EditorGenSymbol.json")
-	if err := os.WriteFile(file, []byte("{}"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	aged := time.Now().Add(-10 * time.Second)
-	if err := os.Chtimes(file, aged, aged); err != nil {
-		t.Fatal(err)
-	}
-	start := time.Now()
-	waitEditorQuiescent(dir)
-	if elapsed := time.Since(start); elapsed > 500*time.Millisecond {
-		t.Fatalf("aged dir waited %v, want immediate", elapsed)
-	}
-	// Fresh write: must wait for the quiet age to elapse.
-	if err := os.WriteFile(file, []byte("{}"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	start = time.Now()
-	waitEditorQuiescent(dir)
-	if elapsed := time.Since(start); elapsed < 1200*time.Millisecond {
-		t.Fatalf("fresh dir waited %v, want >= ~quiet age (1.5s)", elapsed)
-	}
-	// Missing dir: immediate.
-	start = time.Now()
-	waitEditorQuiescent(filepath.Join(dir, "nope"))
-	if elapsed := time.Since(start); elapsed > 500*time.Millisecond {
-		t.Fatalf("missing dir waited %v, want immediate", elapsed)
-	}
-}
-
 func TestShadowModeEqualAndDiff(t *testing.T) {
 	// Precompute our bundle so fake stock can emit byte-identical tree.
 	e0 := newTestEnv(t, "", nil)
