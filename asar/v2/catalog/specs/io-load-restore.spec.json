@@ -1,0 +1,47 @@
+{
+  "id": "io-load-restore",
+  "title": "Trial v2: restore GFile registrations from snapshot (register-only + onInit, no parent linking)",
+  "description": "Trial (Phase 12.1 candidate, replaces retired io-load-snapshot): the v1 trial broke live (publish exportFCG error, error flood) because restored GFiles missed desc.onInit and were pre-linked into parents that importFolder then linked again. This v2 restores registrations only - construct via the same l.o constructor _importSingle uses, call desc.onInit(g) like the stock registration block, addGfileInternal(g,false), and deliberately do NOT AddChild: stock llf/importFolder flows link parents and fire CREATE exactly as before. Entries validate projectFolder, existence, meta.fileId and fe.v fingerprint; any doubt drops to stock import. Snapshot format v2 (project-scoped); v1 files are ignored. Gate: second warm PVZ open shows llf-prepared near zero + early-hit decides, no editor errors, Run and Publish/export succeed.",
+  "risk": "medium",
+  "status": "trial",
+  "targets": [
+    {
+      "selector": {
+        "kind": "leafPrefix",
+        "value": "common~ED"
+      },
+      "patches": [
+        {
+          "id": "t0p0-loadcache-restore",
+          "find": "(r=n[\"projectFiles\"])&&\"object\"===typeof r&&null!=r&&(this.projectFiles=r)}}",
+          "replace": "(r=n[\"projectFiles\"])&&\"object\"===typeof r&&null!=r&&(this.projectFiles=r);try{this.__fcRestore2(e)}catch(_){}}}",
+          "count": 1
+        },
+        {
+          "id": "t0p1-restore-method",
+          "find": "updateCache(){const e=n.V.Get(o.Ol);",
+          "replace": "__fcRestore2(e){try{const t=e.JoinPath(this.GetTempPath(),\"ProjectCache\",\"gfile-snapshot.json\");if(!e.ExistsSync(t))return;const n=JSON.parse(e.ReadFileSync(t,\"utf8\")||\"{}\");if(2!==n.v||n.project!==this.projectFolder||!Array.isArray(n.entries))return;let __fcOk=0;for(const ent of n.entries){try{if(this.FindGFileByPath(ent.path))continue;const full=e.JoinPath(this.projectFolder,ent.path);if(!e.ExistsSync(full))continue;const meta=_.X.Create(full);if(!meta||meta.fileId!==ent.id)continue;if((0,fe.v)(full,meta)!==ent.fp)continue;const g=new l.o(ent.id,ent.type,ent.path,meta);const d=h.A.GetDesc(ent.type);d&&d.onInit&&d.onInit(g);this.addGfileInternal(g,false);__fcOk++}catch(_){}}globalThis.__fcLC&&globalThis.__fcLC('snapshot-restored',null,'','n='+__fcOk)}catch(_){}}updateCache(){const e=n.V.Get(o.Ol);",
+          "count": 1
+        },
+        {
+          "id": "t0p2-postload-write",
+          "find": "postLoadProject(){this.projectFiles={};for(let[e,t]of this.fileDictByID)t.isPackageFile||(this.projectFiles[e]=t.path);this.saveProjectInfo()}",
+          "replace": "postLoadProject(){this.projectFiles={};for(let[e,t]of this.fileDictByID)t.isPackageFile||(this.projectFiles[e]=t.path);this.saveProjectInfo();try{this.__fcWrite2()}catch(_){}}__fcWrite2(){try{const e=n.V.Get(o.Ol);const d=e.JoinPath(this.GetTempPath(),\"ProjectCache\");o.ik.EnsureDir(d);const entries=[];for(const[id,g]of this.fileDictByID){if(g.isPackageFile)continue;try{const full=e.JoinPath(this.projectFolder,g.path);const fp=(0,fe.v)(full,g.meta);fp&&entries.push({id,path:g.path,type:g.fileType,fp})}catch(_){}}entries.sort((a,b)=>a.path.split(\"/\").length-b.path.split(\"/\").length||a.path.localeCompare(b.path));e.WriteFileSync(e.JoinPath(d,\"gfile-snapshot.json\"),JSON.stringify({v:2,project:this.projectFolder,entries}),\"utf8\")}catch(_){}}",
+          "count": 1
+        },
+        {
+          "id": "t0p3-importfolder-filename",
+          "find": "if(i){t._curCount++;const r=t._curCount,n=t._totalCount;i(r/n,{cur:r,total:n,filename:e})}",
+          "replace": "if(i){t._curCount++;const r=t._curCount,n=t._totalCount;i(r/n,{cur:r,total:n,filename:n})}",
+          "count": 1,
+          "variants": [
+            {
+              "when": "if(i){t._curCount++;if(Date.now()-__fcT>=50){__fcT=Date.now();const r=t._curCount,n=t._totalCount;i(r/n,{cur:r,total:n,filename:e})}}",
+              "replace": "if(i){t._curCount++;if(Date.now()-__fcT>=50){__fcT=Date.now();const r=t._curCount,n=t._totalCount;i(r/n,{cur:r,total:n,filename:n})}}"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
