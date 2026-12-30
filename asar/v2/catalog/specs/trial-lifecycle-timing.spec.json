@@ -83,7 +83,13 @@
         {
           "id": "t4-loaded-event",
           "find": "this.pm.OnEvtProjectLoaded.Listen(this.loadFiles.bind(this))",
-          "replace": "this.pm.OnEvtProjectLoaded.Listen(((...__a)=>{globalThis.__fcLC&&globalThis.__fcLC('project-loaded-event',null,'');return this.loadFiles(...__a)}))",
+          "replace": "this.pm.OnEvtProjectLoaded.Listen(((...__a)=>{const __fcS=performance.now();globalThis.__fcLC&&globalThis.__fcLC('project-loaded-event',null,'');const __r=this.loadFiles(...__a);if(__r&&typeof __r.then==\"function\")return __r.then(__v=>{globalThis.__fcLC&&globalThis.__fcLC('loadFiles',performance.now()-__fcS);return __v},__e=>{globalThis.__fcLC&&globalThis.__fcLC('loadFiles',performance.now()-__fcS,'err');throw __e});globalThis.__fcLC&&globalThis.__fcLC('loadFiles',performance.now()-__fcS);return __r}))",
+          "count": 1
+        },
+        {
+          "id": "t4-debug-loadproject",
+          "template": "async LoadProject(e,t){return this.UnloadProject(),await this.loadProject(e),this.projectLoaded=!0,this.projectReady.SetReady(!0),this.onEvtProjectLoaded.Fire(this.projectPath),$v1.rW}",
+          "replace": "async LoadProject(e,t){const __fcS=performance.now();globalThis.__fcLC&&globalThis.__fcLC('debug-loadproject-start',null,'');return this.UnloadProject(),await this.loadProject(e),this.projectLoaded=!0,this.projectReady.SetReady(!0),globalThis.__fcLC&&globalThis.__fcLC('debug-loadproject-end',performance.now()-__fcS),this.onEvtProjectLoaded.Fire(this.projectPath),$v1.rW}",
           "count": 1
         }
       ]
@@ -117,6 +123,66 @@
           "template": "this.projectReady.SetReady(!0),$v1.Ay.ERR_OK}",
           "replace": "this.projectReady.SetReady(!0),globalThis.__fcLC&&globalThis.__fcLC('project-load-end',performance.now()-__fcS),$v1.Ay.ERR_OK}",
           "count": 1
+        },
+        {
+          "id": "t5-lp-start",
+          "template": "async loadProject(e,t){const i=n.V.Get($v1.$u);",
+          "replace": "async loadProject(e,t){const __fcS=performance.now();globalThis.__fcLC&&globalThis.__fcLC('lp-start',null,'');const i=n.V.Get($v1.$u);",
+          "count": 1
+        },
+        {
+          "id": "t5-lp-after-cache",
+          "find": "this.loadCache();let a=this.GetCurrentProjectType();",
+          "replace": "this.loadCache();globalThis.__fcLC&&globalThis.__fcLC('lp-after-cache',performance.now()-__fcS);let a=this.GetCurrentProjectType();",
+          "count": 1
+        },
+        {
+          "id": "t5-lp-cache-server",
+          "find": "await this.pm.RequestCacheServerUrl(this.projectFolder,this.projectInfo.cachePort),",
+          "replace": "await this.pm.RequestCacheServerUrl(this.projectFolder,this.projectInfo.cachePort),globalThis.__fcLC&&globalThis.__fcLC('lp-cache-server',performance.now()-__fcS),",
+          "count": 1
+        },
+        {
+          "id": "t5-lp-loadpackage",
+          "find": "await this.onEvtProjectLoadPackage.Fire(this.rootLibraries);",
+          "replace": "await this.onEvtProjectLoadPackage.Fire(this.rootLibraries);globalThis.__fcLC&&globalThis.__fcLC('lp-loadpackage-fire',performance.now()-__fcS);",
+          "count": 1
+        },
+        {
+          "id": "t5-lp-official",
+          "template": "let h=$v1.ReaddirSync(this.libraryFolder);",
+          "replace": "globalThis.__fcLC&&globalThis.__fcLC('lp-official-done',performance.now()-__fcS);let h=$v1.ReaddirSync(this.libraryFolder);",
+          "count": 1
+        },
+        {
+          "id": "t5-lp-libraries",
+          "template": "this.refreshResPackages();const p=n.V.Get($v1.jM);",
+          "replace": "this.refreshResPackages();globalThis.__fcLC&&globalThis.__fcLC('lp-libraries-done',performance.now()-__fcS);const p=n.V.Get($v1.jM);",
+          "count": 1
+        },
+        {
+          "id": "t5-lp-lastfiles",
+          "template": "await this.loadLastExistingFiles({progressCallback:(0,$v1.Q)(t,.5,0)}),",
+          "replace": "await this.loadLastExistingFiles({progressCallback:(0,$v1.Q)(t,.5,0)}),globalThis.__fcLC&&globalThis.__fcLC('lp-lastfiles-done',performance.now()-__fcS),",
+          "count": 1
+        },
+        {
+          "id": "t5-lp-assets",
+          "template": "this.rootProjectGFile=await this.importFolder(this.assetFolder,{progressCallback:(0,$v1.Q)(t,.25,.5)}),",
+          "replace": "this.rootProjectGFile=await this.importFolder(this.assetFolder,{progressCallback:(0,$v1.Q)(t,.25,.5)}),globalThis.__fcLC&&globalThis.__fcLC('lp-assets-imported',performance.now()-__fcS),",
+          "count": 1
+        },
+        {
+          "id": "t5-lp-imports",
+          "template": "return this.addFileWatcher(),$v1.Ay.ERR_OK}",
+          "replace": "globalThis.__fcLC&&globalThis.__fcLC('lp-imports-done',performance.now()-__fcS);return this.addFileWatcher(),$v1.Ay.ERR_OK}",
+          "count": 1
+        },
+        {
+          "id": "t5-ontuples",
+          "find": "OnProjectLoaded(){this.ensureTupleSettingAsset(),this.LoadTuplesFromLibraries(),this.RefreshDescription()}",
+          "replace": "OnProjectLoaded(){const __fcS=performance.now();this.ensureTupleSettingAsset(),this.LoadTuplesFromLibraries(),this.RefreshDescription();globalThis.__fcLC&&globalThis.__fcLC('onProjectLoaded-tuples',performance.now()-__fcS)}",
+          "count": 1
         }
       ]
     },
@@ -129,7 +195,7 @@
         {
           "id": "t6-loaded-event",
           "find": "this.pm.OnEvtProjectLoaded.Listen(this.loadFiles.bind(this))",
-          "replace": "this.pm.OnEvtProjectLoaded.Listen(((...__a)=>{globalThis.__fcLC&&globalThis.__fcLC('project-loaded-event',null,'');return this.loadFiles(...__a)}))",
+          "replace": "this.pm.OnEvtProjectLoaded.Listen(((...__a)=>{const __fcS=performance.now();globalThis.__fcLC&&globalThis.__fcLC('project-loaded-event',null,'');const __r=this.loadFiles(...__a);if(__r&&typeof __r.then==\"function\")return __r.then(__v=>{globalThis.__fcLC&&globalThis.__fcLC('loadFiles',performance.now()-__fcS);return __v},__e=>{globalThis.__fcLC&&globalThis.__fcLC('loadFiles',performance.now()-__fcS,'err');throw __e});globalThis.__fcLC&&globalThis.__fcLC('loadFiles',performance.now()-__fcS);return __r}))",
           "count": 1
         },
         {

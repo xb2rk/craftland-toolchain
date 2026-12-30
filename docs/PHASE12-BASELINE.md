@@ -61,12 +61,12 @@ cộng lại, rungame-window ~1,1s ổn định.
    (mesh/bus/pvr trials) nhắm vào BUS preview, không phải đường Run chính.
    12.1 phải probe lại đường load phía client (loadFiles/scene load trong
    debugview) trước khi quyết định tối ưu gì.
-4. **Anomaly telemetry/cache:** giữa phiên, thư mục cache bị thay
-   (`cache_failed/` xuất hiện 15:41, `cache/` tái tạo 15:49 với 1 blob
-   25MB). Không có code path nào trong repo tạo `cache_failed` (grep 0 hit)
-   — nghi thao tác ngoài (chuyển thư mục cache khi swap binary). Hệ quả:
-   telemetry 15:36–15:40 mất, run 15:49 là `cache=miss` đúng nghĩa cache
-   lạnh mới. Baseline này dựa vào span durations thay thế.
+4. **Telemetry bị đứt do thao tác cache của người dùng (đã xác nhận):**
+   người dùng copy thư mục cache sang `cache_failed/` để backup trong lúc
+   debug một session khác bị lỗi cache, nên telemetry bị phân mảnh giữa
+   hai thư mục và run 15:49 là `cache=miss` trên cache lạnh mới. Không có
+   code path nào trong repo tự tạo `cache_failed` (grep 0 hit). Baseline
+   này dựa vào span durations thay thế; join script đọc cả hai thư mục.
 5. **Smart guard (partial):** trong toàn phiên chỉ có hai editor-spawn,
    đều ngay sau hai lượt project-load; không có editor-compile nền nào
    ngoài load. Không có `.fcg` nào có mtime mới trong cửa sổ phiên, nên
