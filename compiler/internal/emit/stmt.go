@@ -205,29 +205,50 @@ func (b *builder) emitIf(fc *fnCtx, span contract.Span, p *ir.IfPayload) *wire.M
 	return b.emitIfArms(fc, span, arms)
 }
 
-// emitSwitch desugars to an if-chain over equality arms (no
-// stock switch opcode exists in the pinned table; V1 had no
-// switch lowering). Checker already diagnosed the semantics
-// (ob56-deltas); the shape keeps bodies reachable.
+// emitSwitch emits the stock switch shape (probe
+// 2026-12-30): the subject evaluates once into a DefLocalVar
+// capture slot named for the switch statement span, then one
+// ProcessCtlIf carries a Compare (selector 5) per case plus
+// the default Bool arm, with one CodeBlock per clause in
+// source order. An empty switch emits only the capture.
 func (b *builder) emitSwitch(fc *fnCtx, s *ir.Stmt) []*wire.Msg {
 	p := s.Payload.(*ir.SwitchPayload)
+	pos := b.posString(s.Span)
+	slot := p.SubjectSlot
+	if slot < 0 {
+		slot = fc.nextSlot
+	}
+	fc.declareLocal("$switch", pos, slot, s.Span)
+	typeInfo := wire.BoxedInt64Value(0)
+	if tid, ok := b.storageTypeIDOK(p.Subject.Type); ok && tid != 0 {
+		typeInfo = wire.BoxedInt64Value(tid)
+	} else if typePresent(p.Subject.Type) {
+		b.diag(RuleEmitMissingID, s.Span, "switch subject %s unresolved storage type ID", pos)
+	}
+	capture := b.statementCallerByOp(s.Span, dialect.OpDefLocalVar,
+		[]*wire.Msg{wire.VarValueString(pos), b.emitValueExpr(fc, p.Subject), typeInfo}, nil)
+	if len(p.Clauses) == 0 {
+		return one(capture)
+	}
 	arms := []ifArm{}
 	for _, c := range p.Clauses {
 		if c.IsDefault || c.Value == nil {
-			arms = append(arms, ifArm{cond: nil, body: c.Body})
+			arms = append(arms, ifArm{cond: nil, body: c.Body, pos: c.Span})
 			continue
 		}
-		eq := &ir.Expr{
-			Kind: ir.ExprBinary, Span: s.Span,
-			Type: scalarType(dialect.BuiltinBool), HasType: true,
-			Payload: &ir.BinaryPayload{Op: ir.OpEq, Left: p.Subject, Right: c.Value},
+		left := &ir.Expr{
+			Kind: ir.ExprIdent, Span: c.Span,
+			Type: p.Subject.Type, HasType: p.Subject.HasType,
+			Payload: &ir.IdentPayload{Name: "$switch", LocalSlot: slot},
 		}
-		arms = append(arms, ifArm{cond: eq, body: c.Body})
+		eq := &ir.Expr{
+			Kind: ir.ExprBinary, Span: c.Value.Span,
+			Type: scalarType(dialect.BuiltinBool), HasType: true,
+			Payload: &ir.BinaryPayload{Op: ir.OpEq, Left: left, Right: c.Value, OpSpan: c.Value.Span},
+		}
+		arms = append(arms, ifArm{cond: eq, body: c.Body, condSpan: c.Span})
 	}
-	if len(arms) == 0 {
-		return nil
-	}
-	return one(b.emitIfArms(fc, s.Span, arms))
+	return []*wire.Msg{capture, b.emitIfArms(fc, s.Span, arms)}
 }
 
 func (b *builder) emitCodeBlock(fc *fnCtx, blk *ir.Block, posSpan contract.Span) *wire.Msg {

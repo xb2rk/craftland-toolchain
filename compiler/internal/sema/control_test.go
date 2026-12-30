@@ -4,8 +4,11 @@ import (
 	"strings"
 	"testing"
 
+	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/frontend/ast"
+	"craftland/compiler/internal/frontend/parser"
+	"craftland/compiler/internal/source"
 )
 
 // sema-control red tests. Semantics: V1 bind/control.go +
@@ -222,5 +225,126 @@ func TestSwitchOperandsOK(t *testing.T) {
 	}
 	if !SwitchOperandsOK(rv(i), nil) {
 		t.Errorf("zero clauses is parser-valid shape")
+	}
+}
+
+// TestCheckerSwitchSemantics pins stock switch acceptance
+// (probe 2026-12-30): basic/call-subject/duplicate-case/
+// string/empty/default-only switches and break-in-loop
+// compile clean; default not in last position (or repeated)
+// rejects.
+func TestCheckerSwitchSemantics(t *testing.T) {
+	parse := func(id int, src string) *ast.File {
+		bag := &contract.Bag{}
+		f := parser.ParseFile(source.File{ID: contract.FileID(id), Path: "Assets/Main.fcg", Bytes: []byte(src)}, bag)
+		if f == nil || bag.HasErrors() {
+			t.Fatalf("parse: %v", bag.Items())
+		}
+		return f
+	}
+	wrap := func(body string) string {
+		return `
+[platform_server]
+graph Main {
+  Out int = 0
+  func Next() int { return 1 }
+` + body + `
+}
+`
+	}
+	cases := []struct {
+		name       string
+		body       string
+		wantReject bool
+	}{
+		{"basic", `
+  func F(x int) {
+    switch x {
+    case 1:
+      Out = 10
+    default:
+      Out = 30
+    }
+  }
+`, false},
+		{"call-subject", `
+  func F() {
+    switch Next() {
+    case 1:
+      Out = 10
+    }
+  }
+`, false},
+		{"duplicate-case", `
+  func F(x int) {
+    switch x {
+    case 1:
+      Out = 10
+    case 1:
+      Out = 11
+    }
+  }
+`, false},
+		{"empty", `
+  func F(x int) {
+    switch x {
+    }
+  }
+`, false},
+		{"default-only", `
+  func F(x int) {
+    switch x {
+    default:
+      Out = 30
+    }
+  }
+`, false},
+		{"break-in-loop", `
+  func F() {
+    for i = 0, 10, 1 {
+      switch i {
+      case 3:
+        break
+      default:
+        Out += 1
+      }
+    }
+  }
+`, false},
+		{"default-middle", `
+  func F(x int) {
+    switch x {
+    case 1:
+      Out = 10
+    default:
+      Out = 30
+    case 2:
+      Out = 20
+    }
+  }
+`, true},
+		{"default-twice", `
+  func F(x int) {
+    switch x {
+    default:
+      Out = 30
+    default:
+      Out = 31
+    }
+  }
+`, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			f := parse(1, wrap(tc.body))
+			reg := Build([]*ast.File{f}, nil, nil, nil)
+			res := CheckProgram(reg, []*ast.File{f}, PlatformGate{})
+			if tc.wantReject && !res.Diags.HasErrors() {
+				t.Errorf("diags = %v, want rejection", res.Diags.Items())
+			}
+			if !tc.wantReject && res.Diags.HasErrors() {
+				t.Errorf("diags = %v, want clean", res.Diags.Items())
+			}
+		})
 	}
 }

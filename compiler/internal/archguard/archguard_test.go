@@ -380,7 +380,7 @@ var fieldRatchet = map[string]int{
 	"ir.ForClauseIR":               6,
 	"ir.ForPayload":                3,
 	"ir.SwitchClauseIR":            4,
-	"ir.SwitchPayload":             2,
+	"ir.SwitchPayload":             3, // +SubjectSlot capture slot (stock switch shape, 2026-12-30)
 	"ir.Param":                     7,
 	"ir.Func":                      7,
 	"ir.Field":                     8, // +ReadOnly (Phase 4 assembly attrs); +PropID/HasPropID D3 stamp

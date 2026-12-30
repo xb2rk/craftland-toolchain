@@ -612,10 +612,11 @@ func TestLowerAnonCaptureSlot(t *testing.T) {
 	}
 }
 
-// TestLowerSwitchShape: switch lowers structurally (checker
-// already diagnosed the semantics); bodies lower in child
-// scopes without disturbing the lower Bag beyond checker
-// failures the session owns.
+// TestLowerSwitchShape: switch lowers structurally with a
+// capture slot for the subject; bodies lower in child scopes
+// without disturbing the lower Bag beyond checker failures
+// the session owns (the invalid fixture's default-first
+// switch is diagnosed in sema, lowered structurally here).
 func TestLowerSwitchShape(t *testing.T) {
 	project := parseAt(t, "invalid/Assets/Bad.fcg")
 	reg := sema.Build(project, nil, nil, nil)
@@ -639,7 +640,8 @@ func TestLowerSwitchShape(t *testing.T) {
 		switch pl := s.Payload.(type) {
 		case *ir.SwitchPayload:
 			sawSwitch = true
-			if pl.Subject == nil || len(pl.Clauses) != 1 || pl.Clauses[0].IsDefault || pl.Clauses[0].Value == nil {
+			if pl.Subject == nil || pl.SubjectSlot < 0 || len(pl.Clauses) != 2 ||
+				!pl.Clauses[0].IsDefault || pl.Clauses[1].IsDefault || pl.Clauses[1].Value == nil {
 				t.Errorf("switch payload = %+v", pl)
 			}
 		case *ir.BlockPayload:

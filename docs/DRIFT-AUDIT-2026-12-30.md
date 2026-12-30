@@ -209,6 +209,26 @@ locals) — fish-it is the clean three-way lane.
     assembly fixed, no new graph diffs), digapet manifest
     $elementEnum row fixed, lethalrun/plantsvspet/stealapet
     unchanged.
+17. **Switch statements** (2026-12-30; stock-probed, no
+    ProducerVersion bump — previously rejected, other
+    programs' bytes unchanged): stock captures the subject
+    once into a synthetic local slot (`DefLocalVar` named by
+    the switch span), then emits one `ProcessCtlIf` whose
+    params are a `Compare(...,5,case)` per case plus the
+    default `BoolValue=1` arm, with one `CodeBlock` per
+    clause in source order (clause-span anchors). Duplicates
+    accepted, no fallthrough, empty and default-only switches
+    valid, break/continue bind enclosing loops, and default
+    must be unique and last (`Error_SwitchDefault` in stock;
+    `sema.switch_default` here). The old unconditional
+    `switch_unsupported` diag and re-evaluating if-chain
+    desugar are gone; lower allocates the capture slot
+    (`ir.SwitchPayload.SubjectSlot`, ratchet 2→3) and emit
+    declares it in the fnCtx tracker. Tests:
+    `TestCheckerSwitchSemantics` (8 cases),
+    `TestEmitSwitchDesugar` (stock shape). End-to-end: 8/8
+    accepted probe shapes canonical-equal to stock, plus a
+    local-after-switch slot-numbering case.
 
 ## Post-fix 6-project audit (2026-12-30, frozen snapshots)
 

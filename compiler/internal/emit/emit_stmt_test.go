@@ -467,7 +467,11 @@ func TestEmitOperators(t *testing.T) {
 	}
 }
 
-// TestEmitSwitchDesugar pins if-chain desugaring incl. default.
+// TestEmitSwitchDesugar pins the stock switch shape
+// (probe 2026-12-30): the subject is captured once into a
+// DefLocalVar slot, then one ProcessCtlIf carries a Compare
+// per case (selector 5) plus the default Bool arm, with a
+// CodeBlock per clause in source order.
 func TestEmitSwitchDesugar(t *testing.T) {
 	intT := intType()
 	deps := emit.Deps{IntrinsicAPIs: emit.BuildIntrinsicAPIs(mirrorReg(stmtMirror()).APIID)}
@@ -477,7 +481,8 @@ func TestEmitSwitchDesugar(t *testing.T) {
 		Params: []ir.Param{{Name: "x", NameSpan: sp(2, 10), Type: intT, Slot: 0, Span: sp(2, 10)}},
 		Body: &ir.Block{Span: sp(2, 14), Stmts: []*ir.Stmt{
 			{Kind: ir.StmtSwitch, Span: sp(3, 3), Payload: &ir.SwitchPayload{
-				Subject: subject,
+				Subject:     subject,
+				SubjectSlot: 1,
 				Clauses: []ir.SwitchClauseIR{
 					{Value: litExpr(dialect.LitInt, "1", intT, sp(3, 18)), Span: sp(3, 16),
 						Body: &ir.Block{Stmts: []*ir.Stmt{retStmt(litExpr(dialect.LitInt, "10", intT, sp(3, 24)), sp(3, 22))}}},
@@ -491,13 +496,23 @@ func TestEmitSwitchDesugar(t *testing.T) {
 	if bag.HasErrors() {
 		t.Fatalf("diags: %v", bag.Items())
 	}
-	if len(subs) != 1 {
-		t.Fatalf("subs = %d, want one if-chain", len(subs))
+	if len(subs) != 2 {
+		t.Fatalf("subs = %d, want DefLocalVar + ProcessCtlIf", len(subs))
 	}
-	if name := subs[0].GetString(wire.FuncCaller_Name); name != "Invoke ProcessCtlIf" {
+	if name := subs[0].GetString(wire.FuncCaller_Name); name != "Invoke DefLocalVar" {
+		t.Errorf("capture name = %q, want DefLocalVar", name)
+	}
+	dparams := subs[0].GetMessages(wire.FuncCaller_Params)
+	if len(dparams) != 3 {
+		t.Fatalf("DefLocalVar params = %d", len(dparams))
+	}
+	if tv, ok := dparams[2].GetVar(wire.VarValue_Int64Value); !ok || tv != 3 {
+		t.Errorf("capture typeInfo = %d,%v want boxed int pin 3", tv, ok)
+	}
+	if name := subs[1].GetString(wire.FuncCaller_Name); name != "Invoke ProcessCtlIf" {
 		t.Errorf("switch name = %q", name)
 	}
-	params := subs[0].GetMessages(wire.FuncCaller_Params)
+	params := subs[1].GetMessages(wire.FuncCaller_Params)
 	if len(params) != 2 {
 		t.Fatalf("switch params = %d", len(params))
 	}
@@ -507,6 +522,23 @@ func TestEmitSwitchDesugar(t *testing.T) {
 	}
 	if bp := eq.GetMessages(wire.FuncCaller_Params); len(bp) != 3 {
 		t.Fatalf("eq params = %d", len(bp))
+	} else {
+		// Left operand reads the captured subject slot, not
+		// the original subject expression.
+		inner := callerOf(t, bp[0])
+		if code, _ := inner.GetVar(wire.FuncCaller_Type); code != 95 {
+			t.Errorf("eq left opcode = %d, want GetLocalVarByIndex 95", code)
+		}
+		ip := inner.GetMessages(wire.FuncCaller_Params)
+		if len(ip) != 2 {
+			t.Fatalf("eq left params = %d", len(ip))
+		}
+		if sv, _ := ip[0].GetVar(wire.VarValue_IntValue); sv != 1 {
+			t.Errorf("eq left slot = %d, want captured slot 1", sv)
+		}
+		if sel, _ := bp[1].GetVar(wire.VarValue_IntValue); sel != 5 {
+			t.Errorf("eq selector = %d, want 5 (Eq)", sel)
+		}
 	}
 	if bv, _ := params[1].GetVar(wire.VarValue_BoolValue); bv != 1 {
 		t.Errorf("default arm param = %d, want true", bv)

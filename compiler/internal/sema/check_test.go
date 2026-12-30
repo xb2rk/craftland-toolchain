@@ -368,7 +368,7 @@ func TestCheckerInvalidFixtureDiags(t *testing.T) {
 	for _, d := range res.Diags.Items() {
 		seen[string(d.Rule)] = true
 	}
-	for _, want := range []string{string(RuleSemaAssignMismatch), string(RuleSemaUnresolvedName), string(RuleSemaJumpOutsideLoop), string(RuleSemaSwitchUnsupported)} {
+	for _, want := range []string{string(RuleSemaAssignMismatch), string(RuleSemaUnresolvedName), string(RuleSemaJumpOutsideLoop), string(RuleSemaSwitchDefault)} {
 		if !seen[want] {
 			t.Errorf("missing diag rule %q (seen %v)", want, seen)
 		}

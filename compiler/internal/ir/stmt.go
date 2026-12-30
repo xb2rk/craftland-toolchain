@@ -229,11 +229,14 @@ type SwitchClauseIR struct {
 	Span      contract.Span
 }
 
-// SwitchPayload is a switch statement (OB56 form; semantics are
-// the ob56-deltas row's, the shape is IR's).
+// SwitchPayload is a switch statement (OB56 form). Subject
+// is evaluated once into the capture local at SubjectSlot
+// (lower-allocated, named "$switch" in emit); clauses compare
+// against that slot in source order with no fallthrough.
 type SwitchPayload struct {
-	Subject *Expr
-	Clauses []SwitchClauseIR
+	Subject     *Expr
+	SubjectSlot int
+	Clauses     []SwitchClauseIR
 }
 
 func (*SwitchPayload) isStmtPayload() {}

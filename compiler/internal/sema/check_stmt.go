@@ -303,16 +303,22 @@ func (c *checker) checkFor(st *ast.ForStmt) {
 	c.loops.Exit()
 }
 
-// checkSwitch checks operands and bodies for completeness and
-// diagnoses the statement itself: switch semantics are the
-// ob56-deltas row (stock probe pending), so the walker must
-// neither invent dispatch rules nor skip the bodies silently.
+// checkSwitch checks operands and bodies (stock probe
+// 2026-12-30): the subject evaluates once into a capture
+// slot, cases compare for equality in order (duplicates
+// accepted, no fallthrough), break/continue target enclosing
+// loops only, and default must appear at most once as the
+// last clause (Error_SwitchDefault otherwise). Empty and
+// default-only switches are valid.
 func (c *checker) checkSwitch(st *ast.SwitchStmt) {
 	c.beginHeader()
 	c.checkExpr(st.Subject)
 	c.commitOutputs()
 	var cases []CastValue
-	for _, cl := range st.Clauses {
+	for i, cl := range st.Clauses {
+		if cl.IsDefault() && i != len(st.Clauses)-1 {
+			c.diag(RuleSemaSwitchDefault, cl.Span_, "default must appear at most once and be the last switch label")
+		}
 		if cl.Value != nil {
 			c.checkExpr(cl.Value)
 			c.commitOutputs()
@@ -332,5 +338,4 @@ func (c *checker) checkSwitch(st *ast.SwitchStmt) {
 		}
 		c.popScope()
 	}
-	c.diag(RuleSemaSwitchUnsupported, st.Span(), "switch semantics pending stock probe")
 }

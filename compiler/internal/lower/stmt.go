@@ -94,7 +94,12 @@ func (l *lowerer) stmt(s ast.Stmt) *ir.Stmt {
 	case *ast.ForStmt:
 		return l.forStmt(v, mk)
 	case *ast.SwitchStmt:
-		p := &ir.SwitchPayload{Subject: l.expr(v.Subject)}
+		p := &ir.SwitchPayload{Subject: l.expr(v.Subject), SubjectSlot: -1}
+		if l.frame != nil {
+			p.SubjectSlot = l.frame.declare("$switch")
+		} else {
+			l.diag(RuleLowerFrameMismatch, v.Span(), "switch outside a frame")
+		}
 		for _, c := range v.Clauses {
 			cl := ir.SwitchClauseIR{Span: c.Span_, IsDefault: c.IsDefault()}
 			if c.Value != nil {

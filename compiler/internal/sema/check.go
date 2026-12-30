@@ -17,7 +17,7 @@ const (
 	RuleSemaConditionInvalid      contract.RuleID = "sema.condition_invalid"
 	RuleSemaOperandInvalid        contract.RuleID = "sema.operand_invalid"
 	RuleSemaJumpOutsideLoop       contract.RuleID = "sema.jump_outside_loop"
-	RuleSemaSwitchUnsupported     contract.RuleID = "sema.switch_unsupported"
+	RuleSemaSwitchDefault         contract.RuleID = "sema.switch_default"
 	RuleSemaCallNone              contract.RuleID = "sema.call_none"
 	RuleSemaCallAmbiguous         contract.RuleID = "sema.call_ambiguous"
 	RuleSemaCallMode              contract.RuleID = "sema.call_mode"
