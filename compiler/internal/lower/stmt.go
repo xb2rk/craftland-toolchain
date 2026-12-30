@@ -162,14 +162,23 @@ func (l *lowerer) varDecl(v *ast.VarDeclStmt) *ir.Stmt {
 	if d.Type != nil {
 		p.Declared = l.convertBySpanPtr(d.Type)
 	}
+	if l.frame == nil {
+		l.diag(RuleLowerFrameMismatch, v.Span(), "var decl outside a frame")
+		if d.Init != nil {
+			p.Init = l.expr(d.Init)
+		}
+		return &ir.Stmt{Kind: ir.StmtVarDecl, Span: v.Span_, Payload: p}
+	}
+	// Init-first allocation (out-vars in the initializer
+	// take earlier slots, stock wire order), with the
+	// pending count marking this declaration for anon
+	// child-frame bases inside the initializer.
+	l.frame.pending++
 	if d.Init != nil {
 		p.Init = l.expr(d.Init)
 	}
-	if l.frame != nil {
-		p.Slot = l.frame.declare(d.Name)
-	} else {
-		l.diag(RuleLowerFrameMismatch, v.Span(), "var decl outside a frame")
-	}
+	p.Slot = l.frame.declare(d.Name)
+	l.frame.pending--
 	return &ir.Stmt{Kind: ir.StmtVarDecl, Span: v.Span_, Payload: p}
 }
 

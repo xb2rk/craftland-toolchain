@@ -102,6 +102,7 @@ type fnCtx struct {
 	fields     map[string]string
 	nextSlot   int
 	slotBase   int
+	pending    int
 	declScopes []map[string]string
 	// tupleDefaultDepth counts nested tuple-default expansions
 	// on this context path; the sema recursive-default check

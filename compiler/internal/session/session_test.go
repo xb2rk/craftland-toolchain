@@ -217,6 +217,49 @@ graph Main {
 	}
 }
 
+// TestCompileAnonInNonStaticGraph pins stock acceptance of
+// anon funcs in non-static graphs (local + funcpoint field;
+// probes 2026-12-30): candidate emit previously rejected
+// them, and stock wire is canonical-identical to the static
+// shape (slot model, param bases, AnonFunc naming).
+func TestCompileAnonInNonStaticGraph(t *testing.T) {
+	files := []source.File{
+		{Path: "Assets/Types.fcc", Bytes: []byte("define F2: func(a int) int\n")},
+		{Path: "Assets/Main.fcg", Bytes: []byte(`
+import "./Types.fcc" as Types
+
+[platform_server]
+graph Main {
+  Handler F2
+  func F() int {
+    var g F2 = func(a int) int { return a + 1 }
+    Handler = func(a int) int { return a + 2 }
+    return g(1) + Handler(2)
+  }
+}
+`)}}
+	res := session.Compile(session.Request{
+		Generation: fakeGeneration(),
+		Files:      files,
+		Mode:       session.ModeFull,
+		Manifest:   true,
+	})
+	if res.Diags.HasErrors() {
+		t.Fatalf("diags: %v", res.Diags.Items())
+	}
+	found := false
+	for name, data := range res.Bundle.Files {
+		if strings.Contains(string(data), "AnonFunc") {
+			found = true
+			_ = name
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("bundle lacks AnonFunc graph: %v", res.Bundle.Names())
+	}
+}
+
 func TestBundleModes(t *testing.T) {
 	compile := func(mode session.Mode, manifest bool) session.Result {
 		return session.Compile(session.Request{

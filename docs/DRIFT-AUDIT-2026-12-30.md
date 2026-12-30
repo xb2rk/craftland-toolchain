@@ -424,7 +424,7 @@ locals) — fish-it is the clean three-way lane.
     candidate emit rejects (`anon func in non-static
     graph`, V1 static-only slot table). No frozen project
     uses the shape; needs an emit slot-model probe of its
-    own before touching.
+    own before touching. **Resolved in item 31.**
 27. **Domain verdict sweep #3: graphs/decorators/entity/
     builtin components/events/funcpoints** (2026-12-30; 226
     probes total across sweeps, stock dac143c3): static vs
@@ -551,6 +551,31 @@ locals) — fish-it is the clean three-way lane.
     only changes for subjects that declare locals, of
     which frozen projects have none — parity unchanged).
     Sweep divergence = only the item-26 anon residual.
+31. **Anon funcs in non-static graphs** (2026-12-30;
+    stock wire probes): stock emits anon funcs in
+    non-static graphs with the identical slot model as
+    static ones (named funcs first, anons appended;
+    local/field/cross-func shapes canonical-identical to
+    candidate after the fix, including the funcpoint slot
+    value and param bases). Two latent bugs fixed along
+    the way: (a) static-graph anon param slots were off
+    by the pending var-decl — stock bases anon params at
+    the host next-slot AFTER the enclosing declaration
+    completes, while out-vars inside the initializer
+    still take earlier slots (init-first allocation with
+    a pending count in lower frame + emit fnCtx,
+    mirroring each other). (b) The AnonFunc name column
+    is stock's raw 0-based ANTLR position. The V1
+    static-only gate in registerAnon is removed. Pins:
+    `TestCompileAnonInNonStaticGraph` (session),
+    `TestLowerAnonCaptureSlot` (slot 2). ProducerVersion
+    bumped (emitted bytes change for anon shapes:
+    previously rejected programs now emit, and static
+    anon param slots shift to stock numbering). Frozen
+    parity unchanged, 0 diags (no frozen project uses
+    anon-in-init shapes affected, or the changes land in
+    already-diffing graphs). Full 889-probe sweep now
+    diverges on NOTHING.
 
 ## Post-fix 6-project audit (2026-12-30, frozen snapshots)
 

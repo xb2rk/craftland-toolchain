@@ -66,7 +66,11 @@ const (
 	// v15: generic declarations emit post-order in emission
 	// grouping; alias leaves resolve declared IDs and carry
 	// their generic entries (was storage projections).
-	ProducerVersion  = "15"
+	// v16: anon funcs emit in non-static graphs (was
+	// rejected); anon param slots base after the pending
+	// var-decl (was enclosing next at registration);
+	// AnonFunc name column is stock 0-based.
+	ProducerVersion  = "16"
 	SchemaVersion    = "ob56-wire-1"
 	ValidatorVersion = "r1"
 

@@ -14,10 +14,11 @@ package lower
 // the anon frame's own declarations never disturb the
 // enclosing numbering.
 type frame struct {
-	scopes []map[string]int
-	next   int
-	saved  []int
-	parent *frame
+	scopes  []map[string]int
+	next    int
+	saved   []int
+	parent  *frame
+	pending int
 }
 
 func newFrame() *frame { return &frame{scopes: []map[string]int{{}}} }
@@ -44,6 +45,21 @@ func (f *frame) declare(name string) int {
 	f.next++
 	f.scopes[len(f.scopes)-1][name] = slot
 	return slot
+}
+
+// pending counts var-decls whose initializer is currently
+// lowering in this frame chain segment: their locals are
+// allocated AFTER the initializer (init-first slot order,
+// matching stock out-var numbering), but anon child frames
+// created inside such an initializer start after the
+// pending locals (stock wire: anon param base = host
+// next-slot at declaration completion, probes 2026-12-30).
+func (f *frame) pendingTotal() int {
+	n := 0
+	for cur := f; cur != nil; cur = cur.parent {
+		n += cur.pending
+	}
+	return n
 }
 
 func (f *frame) lookup(name string) (int, bool) {

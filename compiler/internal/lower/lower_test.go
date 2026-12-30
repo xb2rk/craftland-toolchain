@@ -592,10 +592,13 @@ func TestLowerAnonCaptureSlot(t *testing.T) {
 		t.Fatalf("inc init = %T, want anon func", vd.Init.Payload)
 	}
 	anon := ap.Func
-	if len(anon.Params) != 1 || anon.Params[0].Slot != 1 {
-		t.Fatalf("anon params = %+v, want step at slot 1 (enclosing next)", anon.Params)
+	// Stock wire (probes 2026-12-30): the anon param starts
+	// AFTER the enclosing local (inc) is allocated — the
+	// pending declaration counts into the child base.
+	if len(anon.Params) != 1 || anon.Params[0].Slot != 2 {
+		t.Fatalf("anon params = %+v, want step at slot 2 (enclosing next + pending decl)", anon.Params)
 	}
-	// Body: return step * 2; step reads its own slot 1.
+	// Body: return step * 2; step reads its own slot 2.
 	if anon.Body == nil || len(anon.Body.Stmts) == 0 {
 		t.Fatal("anon body missing")
 	}
@@ -608,8 +611,8 @@ func TestLowerAnonCaptureSlot(t *testing.T) {
 		t.Fatalf("anon return expr = %T", ret.Value.Payload)
 	}
 	stepID, ok := bin.Left.Payload.(*ir.IdentPayload)
-	if !ok || stepID.Name != "step" || stepID.LocalSlot != 1 {
-		t.Errorf("step operand = %+v, want LocalSlot 1", bin.Left.Payload)
+	if !ok || stepID.Name != "step" || stepID.LocalSlot != 2 {
+		t.Errorf("step operand = %+v, want LocalSlot 2", bin.Left.Payload)
 	}
 }
 

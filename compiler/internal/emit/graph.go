@@ -234,17 +234,21 @@ func (b *builder) emitEventRule(path string, g *ir.Graph, fields map[string]stri
 	return r
 }
 
-// registerAnon assigns the next funcpoint slot in a static
-// graph (V1 anonymousTable: base = named func count).
+// registerAnon assigns the next funcpoint slot (named
+// funcs of the graph first, then anons in registration
+// order). Stock accepts anon funcs in non-static graphs
+// with the identical slot model (probes 2026-12-30); the
+// earlier static-only gate was a V1 anonymousTable limit
+// that stock does not share.
 func (b *builder) registerAnon(fc *fnCtx, fn *ir.Func) (int, bool) {
-	if fc.graph == nil || !fc.graph.Static {
-		b.unsupported(fn.Span, "anon func in non-static graph %s", fc.graphName)
+	if fc.graph == nil {
+		b.unsupported(fn.Span, "anon func outside a graph")
 		return 0, false
 	}
 	slot := len(b.graphFuncs[fc.module]) + len(b.anonFuncs)
 	b.anonFuncs = append(b.anonFuncs, anonFuncEntry{
 		module: fc.module, graphName: fc.graphName, fields: fc.fields,
-		fn: fn, slot: slot, startSlot: fc.nextSlot,
+		fn: fn, slot: slot, startSlot: fc.nextSlot + fc.pending,
 	})
 	return slot, true
 }
@@ -253,7 +257,9 @@ func (b *builder) emitAnonFunc(e anonFuncEntry) *wire.Msg {
 	fn := *e.fn
 	fn.Name = "AnonFunc"
 	if e.fn.Span.StartLine != 0 {
-		fn.Name = fmt.Sprintf("AnonFunc:%d:%d", e.fn.Span.StartLine, e.fn.Span.StartCol)
+		// Stock formats the ANTLR char position (0-based)
+		// raw into the name; candidate spans are 1-based.
+		fn.Name = fmt.Sprintf("AnonFunc:%d:%d", e.fn.Span.StartLine, e.fn.Span.StartCol-1)
 		fn.NameSpan = e.fn.Span
 	}
 	g := &ir.Graph{Name: e.graphName, Static: true}

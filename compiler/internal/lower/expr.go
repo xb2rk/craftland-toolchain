@@ -373,7 +373,7 @@ func (l *lowerer) anonFunc(v *ast.AnonFuncExpr) *ir.Func {
 	rs := l.sigOf(v, v.Sig, v.Async)
 	saved := l.frame
 	if saved != nil {
-		l.frame = newChildFrame(saved, saved.next)
+		l.frame = newChildFrame(saved, saved.next+saved.pendingTotal())
 	} else {
 		l.frame = newFrame()
 	}

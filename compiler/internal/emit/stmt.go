@@ -135,10 +135,16 @@ func (b *builder) emitVarDecl(fc *fnCtx, s *ir.Stmt) *wire.Msg {
 	// declared defaults materialize only through tuple
 	// literals, stock probe G16).
 	init := b.zeroValue(slotType)
+	// Init-first slot order (out-vars in the initializer
+	// take earlier slots); pending marks this declaration
+	// so anon funcs registered inside the initializer base
+	// their params after it (registerAnon).
+	fc.pending++
 	if p.Init != nil {
 		init = b.emitValueExpr(fc, p.Init)
 	}
 	fc.declareLocal(p.Name, pos, p.Slot, p.NameSpan)
+	fc.pending--
 	typeInfo := wire.BoxedInt64Value(0)
 	if tid, ok := b.storageTypeIDOK(slotType); ok {
 		if tid != 0 {
