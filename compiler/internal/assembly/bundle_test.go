@@ -10,6 +10,7 @@ import (
 	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/emit"
+	"craftland/compiler/internal/ir"
 	"craftland/compiler/internal/wire"
 )
 
@@ -99,6 +100,55 @@ func TestMaterializeNilManifestAndNilMsg(t *testing.T) {
 	}
 	if _, ok := bundle.Files[id]; !ok {
 		t.Errorf("nil-Msg graph blob missing: %v", bundle.Names())
+	}
+}
+
+// TestBuildManifestHeaderRows: header-only files (no graph)
+// still get ScriptDepend rows from their import edges, keyed
+// by blob ID but absent from GraphID2Path (stock shape:
+// CustomEvent.fcc row in PVZ manifests). Headers without
+// imports stay rowless.
+func TestBuildManifestHeaderRows(t *testing.T) {
+	ed := asmEditor()
+	files := []*ir.File{
+		{Path: "Assets/Main.fcg", Kind: ir.GraphFileKind, Graph: &ir.Graph{}},
+		{Path: "Assets/Types.fcc", Kind: ir.HeaderFileKind},
+		{Path: "Assets/Leaf.fcc", Kind: ir.HeaderFileKind},
+	}
+	graphs := []emit.EmittedGraph{{Path: "Assets/Main.fcg", Msg: wire.NewMsg(wire.MsgGraph)}}
+	in := &assembly.ManifestInput{ScriptImports: map[string][]string{
+		"Assets/Types.fcc": {"Assets/Main.fcg", "Assets/Leaf.fcc"},
+		"Assets/Main.fcg":  {"Assets/Types.fcc"},
+	}}
+	m, bag := assembly.BuildManifest(files, graphs, nil, nil, ed, in)
+	if bag.HasErrors() {
+		t.Fatalf("BuildManifest: %v", bag.Items())
+	}
+	typesID, err := assembly.GraphID(ed, "Assets/Types.fcc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	row, ok := m.ScriptDepend[typesID]
+	if !ok {
+		t.Fatalf("header row missing for Types.fcc; ScriptDepend keys=%v", keysOf(m.ScriptDepend))
+	}
+	mainID, _ := assembly.GraphID(ed, "Assets/Main.fcg")
+	leafID, _ := assembly.GraphID(ed, "Assets/Leaf.fcc")
+	want := map[string]bool{mainID: true, leafID: true}
+	if len(row.Scripts) != 2 {
+		t.Fatalf("header Scripts = %v, want 2 imports", row.Scripts)
+	}
+	for _, s := range row.Scripts {
+		if !want[s] {
+			t.Errorf("header Scripts contains unexpected %q", s)
+		}
+	}
+	if _, bad := m.GraphID2Path[typesID]; bad {
+		t.Error("header file must not enter GraphID2Path")
+	}
+	leafRowID, _ := assembly.GraphID(ed, "Assets/Leaf.fcc")
+	if _, bad := m.ScriptDepend[leafRowID]; bad {
+		t.Error("importless header must not get a row")
 	}
 }
 

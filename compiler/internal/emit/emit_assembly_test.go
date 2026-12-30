@@ -314,6 +314,26 @@ func TestEmitAssemblyGenerics(t *testing.T) {
 	if _, ok := erasedEntry.GetVar(wire.UgcType_T0ID); ok {
 		t.Error("erased entry must carry no T0ID")
 	}
+	// Stock order: generic declarations interleave right
+	// after the declaration that first references them
+	// (View's List<int> then erased List<object>, in field
+	// encounter order) — not appended sorted at the end.
+	entries := tree.GetMessages(wire.TypeTree_TypeMap)
+	viewIdx, listIdx, erasedIdx := -1, -1, -1
+	for i, m := range entries {
+		if m.GetString(wire.UgcType_Name) == "View" {
+			viewIdx = i
+		}
+		if id, _ := m.GetVar(wire.UgcType_ID); id == scoresType {
+			listIdx = i
+		}
+		if id, _ := m.GetVar(wire.UgcType_ID); id == dialect.AssemblyFamilyList {
+			erasedIdx = i
+		}
+	}
+	if viewIdx < 0 || listIdx != viewIdx+1 || erasedIdx != viewIdx+2 {
+		t.Errorf("generic interleave: view=%d list=%d erased=%d, want consecutive view,list,erased", viewIdx, listIdx, erasedIdx)
+	}
 }
 
 // TestEmitAssemblyPresence pins the header-file presence rule:

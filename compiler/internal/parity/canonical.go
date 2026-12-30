@@ -174,6 +174,44 @@ var pathFoldRules = []pathFoldRule{
 			return "path:" + normalizePath(d), true
 		},
 	},
+	{
+		id:     "canon.path.registration-id",
+		why:    "EDITOR_GEN_RESOURCE_REGISTERATION_ID suffixes are rerandomized per editor session (toolchain.NormalizeSymbolBytes semantics); fold the suffix run to the bare prefix so cross-session bundles compare.",
+		fields: []wire.Field{wire.VarValue_StringValue, wire.Assembly_OriginalScriptPath, wire.Graph_ID, wire.FuncCaller_ID, wire.VarDef_ID},
+		fold:   foldRegistrationID,
+	},
+}
+
+// registrationIDPrefix marks editor registration IDs whose
+// alphanumeric suffix the editor rerandomizes per session.
+const registrationIDPrefix = "EDITOR_GEN_RESOURCE_REGISTERATION_ID"
+
+// foldRegistrationID drops the rerandomized suffix run after
+// every registration-ID prefix in s.
+func foldRegistrationID(s string) (string, bool) {
+	if !strings.Contains(s, registrationIDPrefix) {
+		return "", false
+	}
+	var b strings.Builder
+	b.Grow(len(s))
+	for i := 0; i < len(s); {
+		if strings.HasPrefix(s[i:], registrationIDPrefix) {
+			b.WriteString(registrationIDPrefix)
+			i += len(registrationIDPrefix)
+			for i < len(s) {
+				c := s[i]
+				if (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') {
+					i++
+				} else {
+					break
+				}
+			}
+			continue
+		}
+		b.WriteByte(s[i])
+		i++
+	}
+	return b.String(), true
 }
 
 // foldBase64Path decodes a base64 blob ID and reports its
@@ -250,6 +288,11 @@ func canonicalManifest(man *assembly.ScriptManifest, b Bindings) map[string]stri
 			scripts = append(scripts, pathOf(s))
 		}
 		sort.Strings(scripts)
+		// Fold class [manifest.scripts-dedup]: stock repeats
+		// every dependency x3 verbatim, candidate dedupes
+		// (recorded intentional delta) — the dependency SET
+		// is the semantics, duplicates carry no information.
+		scripts = slices.Compact(scripts)
 		var sb strings.Builder
 		fmt.Fprintf(&sb, "scripts=%v comp=%v enum=%v event=%v partial={", scripts,
 			names(row.ComponentItems, wire.IDSpaceType), names(row.EnumItems, wire.IDSpaceType), names(row.EventItems, wire.IDSpaceEvent))

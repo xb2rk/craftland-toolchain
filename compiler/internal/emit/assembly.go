@@ -205,33 +205,38 @@ func AssemblyHeaderKinds() []ir.HeaderKind {
 func (b *builder) emitAssemblyFile(f *ir.File) *wire.Msg {
 	b.curPath = f.Path
 	b.assemblyTypes = nil
+	var genByHeader [][]genericDecl
 	if b.tupleAssemblyOn() {
 		// Generic declarations are collected from this
-		// file's own header type positions and materialized
-		// here (Phase 8R Inc9: the Inc3 session pre-pass is
-		// internal to emit now).
+		// file's own header type positions grouped by first
+		// referencing header (Phase 8R Inc9: the Inc3
+		// session pre-pass is internal to emit now). The
+		// map remains the tuple-row gate (non-nil iff the
+		// contract is on); messages materialize interleaved
+		// after their referencing declaration below.
+		genByHeader = b.collectHeaderGenericsByHeader(f)
 		b.assemblyTypes = map[uint64]*wire.Msg{}
-		for _, decl := range b.collectHeaderGenerics(f) {
-			b.assemblyTypes[decl.id] = assemblyGenericMsg(decl.id, decl.family, decl.parts)
+		for _, per := range genByHeader {
+			for _, decl := range per {
+				b.assemblyTypes[decl.id] = assemblyGenericMsg(decl.id, decl.family, decl.parts)
+			}
 		}
 	}
 	acc := &assemblyAccum{}
-	for _, h := range f.Headers {
+	for hi, h := range f.Headers {
 		if _, _, handled := assemblyHeaderTable.Run(h.Kind, assemblyCtx{b: b, f: f, h: h, acc: acc}); !handled {
 			b.unsupported(h.Span, "header kind %v assembly unsupported", h.Kind)
 		}
+		// Stock order: generics first referenced by this
+		// declaration follow its entry immediately, in
+		// encounter order — not sorted at the end of the map.
+		if genByHeader != nil {
+			for _, decl := range genByHeader[hi] {
+				acc.typeMap = append(acc.typeMap, b.assemblyTypes[decl.id])
+			}
+		}
 	}
 	typeMap, cmpProps, compList, enums, events := acc.typeMap, acc.cmpProps, acc.compList, acc.enums, acc.events
-	if b.assemblyTypes != nil {
-		ids := make([]uint64, 0, len(b.assemblyTypes))
-		for id := range b.assemblyTypes {
-			ids = append(ids, id)
-		}
-		sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
-		for _, id := range ids {
-			typeMap = append(typeMap, b.assemblyTypes[id])
-		}
-	}
 	asm := wire.NewMsg(wire.MsgAssembly)
 	asm.Set(wire.Assembly_OriginalScriptPath, wire.StringValue(b.displayPath(f.Path)))
 	if len(typeMap) > 0 || len(cmpProps) > 0 || len(compList) > 0 {

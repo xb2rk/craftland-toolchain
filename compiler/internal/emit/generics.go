@@ -25,11 +25,17 @@ type genericDecl struct {
 // family entry. Recursion follows payload args only, matching
 // V1's Parts-chain walk (func/entity shapes declare nothing
 // and are not recursed into).
-func (b *builder) collectHeaderGenerics(f *ir.File) []genericDecl {
+// collectHeaderGenericsByHeader computes generic
+// declarations grouped by the header that first references
+// them (index-aligned with f.Headers), each group in
+// encounter order recursing into generic argument shapes.
+// Stock emits each group right after its referencing
+// declaration's entry; later declarations' groups follow.
+func (b *builder) collectHeaderGenericsByHeader(f *ir.File) [][]genericDecl {
 	seen := map[uint64]bool{}
-	var out []genericDecl
-	var visit func(t ir.TypeRef)
-	visit = func(t ir.TypeRef) {
+	out := make([][]genericDecl, len(f.Headers))
+	var visit func(t ir.TypeRef, hi int)
+	visit = func(t ir.TypeRef, hi int) {
 		gp, ok := t.Payload.(*ir.GenericPayload)
 		if !ok || (gp.Family != ir.FamilyList && gp.Family != ir.FamilyMap) {
 			return
@@ -44,7 +50,7 @@ func (b *builder) collectHeaderGenerics(f *ir.File) []genericDecl {
 			fam = dialect.AssemblyFamilyMap
 		}
 		if id == fam {
-			out = append(out, genericDecl{id: id, family: dialect.ID(id)})
+			out[hi] = append(out[hi], genericDecl{id: id, family: dialect.ID(id)})
 			return
 		}
 		parts := make([]dialect.ID, 0, len(gp.Args))
@@ -53,24 +59,24 @@ func (b *builder) collectHeaderGenerics(f *ir.File) []genericDecl {
 				parts = append(parts, dialect.IDFromUint64(aid))
 			}
 		}
-		out = append(out, genericDecl{id: id, family: dialect.ID(fam), parts: parts})
+		out[hi] = append(out[hi], genericDecl{id: id, family: dialect.ID(fam), parts: parts})
 		for _, a := range gp.Args {
-			visit(a)
+			visit(a, hi)
 		}
 	}
-	collectFields := func(fields []ir.Field) {
+	collectFields := func(fields []ir.Field, hi int) {
 		for i := range fields {
 			if fields[i].Type != nil {
-				visit(*fields[i].Type)
+				visit(*fields[i].Type, hi)
 			}
 		}
 	}
-	for _, h := range f.Headers {
+	for hi, h := range f.Headers {
 		switch pl := h.Payload.(type) {
 		case *ir.TupleHeaderPayload:
-			collectFields(pl.Fields)
+			collectFields(pl.Fields, hi)
 		case *ir.ComponentHeaderPayload:
-			collectFields(pl.Fields)
+			collectFields(pl.Fields, hi)
 		case *ir.EventHeaderPayload:
 			// Event param types never register generic
 			// declarations (V1 typeIDOfSource path).

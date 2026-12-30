@@ -107,6 +107,23 @@ func BuildManifest(files []*ir.File, graphs []emit.EmittedGraph, rows map[string
 			byPath[f.Path] = f
 		}
 	}
+	// importIDs resolves direct-import blob IDs for one
+	// source path (graph or header), reporting failure via
+	// bag like the graph loop always has.
+	importIDs := func(srcPath string, imps []string) ([]string, bool) {
+		ids := make([]string, 0, len(imps))
+		okAll := true
+		for _, imp := range imps {
+			impID, err := GraphID(ed, imp)
+			if err != nil {
+				bag.Errorf(RuleAssemblyInvalid, contract.PhaseAssembly, contract.Span{Path: srcPath}, "import graph ID for %s: %v", imp, err)
+				okAll = false
+				continue
+			}
+			ids = append(ids, impID)
+		}
+		return ids, okAll
+	}
 	seenIDs := map[string]string{}
 	for _, g := range graphs {
 		id, err := GraphID(ed, g.Path)
@@ -129,22 +146,16 @@ func BuildManifest(files []*ir.File, graphs []emit.EmittedGraph, rows map[string
 			// probe) — a recorded intentional delta (matrix
 			// manifest-scripts-order); validate.link requires
 			// graph-link targets present, which the union gives.
-			ids := make([]string, 0, len(in.ScriptImports[g.Path]))
-			okAll := true
-			for _, imp := range in.ScriptImports[g.Path] {
-				impID, err := GraphID(ed, imp)
-				if err != nil {
-					bag.Errorf(RuleAssemblyInvalid, contract.PhaseAssembly, contract.Span{Path: g.Path}, "import graph ID for %s: %v", imp, err)
-					okAll = false
-					continue
-				}
-				ids = append(ids, impID)
-			}
+			ids, okAll := importIDs(g.Path, in.ScriptImports[g.Path])
 			if okAll {
 				row.Scripts = append(row.Scripts, ids...)
 				sort.Strings(row.Scripts)
 				row.Scripts = slices.Compact(row.Scripts)
 			}
+		}
+		if row.PartialPropItems == nil {
+			// Stock rows always carry {} here, never null.
+			row.PartialPropItems = map[string][]uint64{}
 		}
 		if rowNonEmpty(row) {
 			m.ScriptDepend[id] = row
@@ -152,6 +163,41 @@ func BuildManifest(files []*ir.File, graphs []emit.EmittedGraph, rows map[string
 		if f := byPath[g.Path]; f != nil && f.Graph != nil && f.Graph.Static && len(f.Graph.Events) > 0 {
 			m.ForceExportScripts[id] = []string{id}
 		}
+	}
+	// Header-only files (no graph) still carry ScriptDepend
+	// rows in stock manifests (e.g. PVZ CustomEvent.fcc:
+	// import edges only, no GraphID2Path entry). Their rows
+	// come from the same ScriptImports edges graphs use;
+	// facts rows keyed by header path win when present.
+	for _, f := range files {
+		if f == nil || f.Graph != nil {
+			continue
+		}
+		row := rows[f.Path]
+		if in != nil && len(in.ScriptImports[f.Path]) > 0 {
+			if ids, okAll := importIDs(f.Path, in.ScriptImports[f.Path]); okAll {
+				row.Scripts = append(row.Scripts, ids...)
+				sort.Strings(row.Scripts)
+				row.Scripts = slices.Compact(row.Scripts)
+			}
+		}
+		if row.PartialPropItems == nil {
+			row.PartialPropItems = map[string][]uint64{}
+		}
+		if !rowNonEmpty(row) {
+			continue
+		}
+		id, err := GraphID(ed, f.Path)
+		if err != nil {
+			bag.Errorf(RuleAssemblyInvalid, contract.PhaseAssembly, contract.Span{Path: f.Path}, "header graph ID: %v", err)
+			continue
+		}
+		if prev, dup := seenIDs[id]; dup && prev != f.Path {
+			bag.Errorf(RuleAssemblyConflict, contract.PhaseAssembly, contract.Span{Path: f.Path}, "graph ID collision for %s and %s", prev, f.Path)
+			continue
+		}
+		seenIDs[id] = f.Path
+		m.ScriptDepend[id] = row
 	}
 	if in != nil && len(in.ModuleDepend) > 0 {
 		seen := map[string]bool{}
