@@ -36,7 +36,8 @@ const (
 	// v2: -d log-strip gate restored, collection zero
 	// values, tuple declared defaults, vector unary fold.
 	// v3: stock string escape set (no \b\f\r\\ decoding).
-	ProducerVersion  = "3"
+	// v4: out-param declPos anchor = out keyword.
+	ProducerVersion  = "4"
 	SchemaVersion    = "ob56-wire-1"
 	ValidatorVersion = "r1"
 

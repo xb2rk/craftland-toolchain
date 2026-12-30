@@ -132,7 +132,10 @@ func (b *builder) emitFunc(path string, g *ir.Graph, fields map[string]string, f
 			b.unsupported(p.NameSpan, "param %s of %s missing name span", p.Name, fn.Name)
 		}
 		keys = append(keys, wire.VarValueString(pPos))
-		fc.declareLocal(p.Name, b.posString(p.NameSpan), p.Slot, p.NameSpan)
+		// The recorded declPos uses the same anchor as the
+		// param key: stock SetLocalVarByIndex/GetLocalVar
+		// operands for out params sit on the out keyword.
+		fc.declareLocal(p.Name, pPos, p.Slot, p.NameSpan)
 		def := wire.NewMsg(wire.MsgFuncDefParam)
 		tid, tidOK := b.storageTypeIDOK(p.Type)
 		if tidOK && tid != 0 {

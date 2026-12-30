@@ -132,11 +132,12 @@ func TestEmptyBraceLiteralByTargetType(t *testing.T) {
 	}
 }
 
-// TestOutVarKwSpanStampsOutKeyword: the out-var operand
-// position stock emits is the `out` keyword token, not the
-// name token (PVZ span diffs were uniformly +8 = len("out
-// var ") on out-var call arguments).
-func TestOutVarKwSpanStampsOutKeyword(t *testing.T) {
+// TestOutVarArgNameSpanAnchor: call-site out-var args keep
+// the name-token span as their operand/declpos anchor
+// (stock wire sample: ReadIntWithRetry/SetMaterialProperty
+// out-var args sit on the name, unlike declaration out
+// params which sit on the out keyword — see emit test).
+func TestOutVarArgNameSpanAnchor(t *testing.T) {
 	src := "static graph Main {\n" +
 		"  func G(out var v int) { v = 1 }\n" +
 		"  func F() {\n" +
@@ -173,9 +174,6 @@ func TestOutVarKwSpanStampsOutKeyword(t *testing.T) {
 			found = true
 			// Line 4: "    G(out var total)" —
 			// 'out' starts at rune column 7, name at 15.
-			if p.KwSpan.StartCol != 7 {
-				t.Errorf("KwSpan col = %d, want 7 (out keyword)", p.KwSpan.StartCol)
-			}
 			if p.NameSpan.StartCol != 15 {
 				t.Errorf("NameSpan col = %d, want 15 (name token)", p.NameSpan.StartCol)
 			}

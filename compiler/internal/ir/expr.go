@@ -356,14 +356,10 @@ type AnonFuncPayload struct{ Func *Func }
 func (*AnonFuncPayload) isExprPayload() {}
 
 // OutVarPayload is an `out var name` call argument; lower
-// assigned Slot in the current frame. KwSpan is the `out`
-// keyword span: stock keys the out-var operand (and its
-// declaration position) on the keyword, not the name token
-// (PVZ span diffs were uniformly +8 = len("out var ")).
+// assigned Slot in the current frame.
 type OutVarPayload struct {
 	Name     string
 	NameSpan contract.Span
-	KwSpan   contract.Span
 	Slot     int
 }
 

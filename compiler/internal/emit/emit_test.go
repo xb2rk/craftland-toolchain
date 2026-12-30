@@ -196,6 +196,62 @@ func TestEmitEnvelopeAndParams(t *testing.T) {
 // value is IsMap with an empty MapValue (non-nil map at
 // runtime), a List field's is IsList — never the empty
 // VarValue (nil) the generic ZeroNone path produced.
+// TestEmitOutParamDeclPosAnchor pins the declaration-side
+// out-param anchor: the declPos recorded for reads/writes
+// of an out param is the `out` keyword position (stock
+// wire sample: PreparePlayerData result param keys and its
+// SetLocalVarByIndex declPos both sit on `out`), not the
+// name token. Call-site out-var args anchor on the name
+// token instead (separate path, unchanged).
+func TestEmitOutParamDeclPosAnchor(t *testing.T) {
+	intT := intType()
+	read := identE("v", 0, sema.Ref{}, intT, sp(5, 3))
+	fn := ir.Func{
+		Name: "F", NameSpan: sp(3, 6), Span: sp(3, 1),
+		Params: []ir.Param{
+			{Name: "v", NameSpan: sp(3, 20), Span: sp(3, 12), Type: intT, Out: true, Slot: 0},
+		},
+		Body: &ir.Block{Stmts: []*ir.Stmt{
+			{Kind: ir.StmtReturn, Span: sp(5, 1),
+				Payload: &ir.ReturnPayload{Value: read}},
+		}},
+	}
+	files := []*ir.File{{
+		Path: "Assets/Main.fcg", Kind: ir.GraphFileKind,
+		Graph: &ir.Graph{
+			Name: "Main", Static: true, Module: "Assets/Main.fcg", Span: sp(1, 1),
+			Funcs: []ir.Func{fn},
+		},
+	}}
+	res := runEmit(t, files, emit.Deps{HasEditor: true})
+	if res.Diags.HasErrors() {
+		t.Fatalf("diags: %v", res.Diags.Items())
+	}
+	fns := res.Graphs[0].Msg.GetMessages(wire.Graph_Functions)
+	if len(fns) != 1 {
+		t.Fatalf("funcs = %d", len(fns))
+	}
+	subs := fns[0].GetMessages(wire.FuncCaller_SubCallerData)
+	if len(subs) != 1 {
+		t.Fatalf("subs = %d", len(subs))
+	}
+	params := subs[0].GetMessages(wire.FuncCaller_Params)
+	if len(params) != 1 {
+		t.Fatalf("return params = %d", len(params))
+	}
+	getter := params[0].GetMessage(wire.VarValue_FuncValue)
+	if getter == nil {
+		t.Fatalf("return value not a func-value read: %+v", params[0])
+	}
+	gp := getter.GetMessages(wire.FuncCaller_Params)
+	if len(gp) != 2 {
+		t.Fatalf("getter params = %d (%+v)", len(gp), getter)
+	}
+	if got := gp[1].GetString(wire.VarValue_StringValue); got != "./Assets/Main.fcg:3:11" {
+		t.Errorf("out param declPos = %q, want out-keyword anchor ./Assets/Main.fcg:3:11", got)
+	}
+}
+
 func TestEmitCollectionZeroValues(t *testing.T) {
 	intT := intType()
 	strT := scalar(dialect.BuiltinString)

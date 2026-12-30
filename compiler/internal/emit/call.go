@@ -170,10 +170,11 @@ func (b *builder) declareOutVar(fc *fnCtx, e *ir.Expr) *wire.Msg {
 	if !ok {
 		return b.emitValueExpr(fc, e)
 	}
-	pos := b.posString(p.KwSpan)
-	if pos == "" {
-		pos = b.posString(p.NameSpan)
-	}
+	// Call-site out-var operands anchor on the NAME token
+	// (stock wire sample: ReadIntWithRetry/SetMaterialProperty
+	// out-var args) — the opposite anchor from declaration
+	// out params, which sit on the out keyword.
+	pos := b.posString(p.NameSpan)
 	if pos == "" {
 		pos = b.posString(e.Span)
 	}
