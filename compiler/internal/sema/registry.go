@@ -191,6 +191,12 @@ type Registry struct {
 	// hasEditor records whether Build saw an editor snapshot;
 	// receiver return stamping is editor-gated (Phase 8 C3).
 	hasEditor bool
+	// implicitEnums is the reviewed builtin element-enum value
+	// table retained by AttachImplicitEnums; nil means no table
+	// attached (hand-built test registries fall back to the
+	// sequential member value), non-nil (even empty) means
+	// attached and missing keys fail closed.
+	implicitEnums map[string]dialect.ImplicitEnumValue
 }
 
 // Build indexes already-parsed files per origin. Parsing is the

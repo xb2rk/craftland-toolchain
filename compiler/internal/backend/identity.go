@@ -43,7 +43,9 @@ const (
 	// VarDef omits Value for enum/tuple/List/Map fields.
 	// v7: field-decl enum exception narrowed to the direct
 	// initializer operand (nested uses register both).
-	ProducerVersion  = "7"
+	// v8: builtin element-enum operands emit reviewed implicit
+	// values (was sequential member index).
+	ProducerVersion  = "8"
 	SchemaVersion    = "ob56-wire-1"
 	ValidatorVersion = "r1"
 

@@ -139,6 +139,83 @@ func TestResolveEnumItem(t *testing.T) {
 	}
 }
 
+// TestResolveEnumItemImplicitTableValues pins the operand-value
+// half of V1 bindEnum: for builtin element-backed enums the
+// recorded operand value is the reviewed implicit value from
+// the dialect table (stock StdLibrary emits bare members whose
+// values live in the item/element table), NOT the sequential
+// member index. Table miss fails closed when a table is
+// attached; without a table the sequential fallback remains
+// (hand-built test registries).
+func TestResolveEnumItemImplicitTableValues(t *testing.T) {
+	project := &ast.File{Path: "project/P.fcc", Imports: []*ast.ImportDecl{
+		{Lib: true, Path: `"Lib.fcc"`, Alias: "Lib"},
+	}}
+	builtin := &ast.File{Path: "Lib.fcc", HeaderDecls: []ast.Decl{
+		enumDecl("ItemIDType", "int",
+			ast.EnumMember{Name: "DefaultFist"},
+			ast.EnumMember{Name: "Kar98K"},
+			ast.EnumMember{Name: "USP"}),
+		enumDecl("FxStringID", "string",
+			ast.EnumMember{Name: "Alpha"},
+			ast.EnumMember{Name: "Beta"}),
+	}}
+	build := func() (*Registry, Module) {
+		reg := Build([]*ast.File{project}, []*ast.File{builtin}, nil, nil)
+		return reg, reg.SourceModule("project/P.fcc")
+	}
+
+	// No table attached: sequential fallback (bare member 0).
+	reg, from := build()
+	got, ok := reg.ResolveEnumItem(from, "ItemIDType", "DefaultFist", false)
+	if !ok {
+		t.Fatalf("DefaultFist must resolve without table")
+	}
+	if n, _ := got.Value.Int64(); n != 0 {
+		t.Errorf("no-table DefaultFist = %d, want sequential 0", n)
+	}
+
+	reg, from = build()
+	reg.AttachImplicitEnums(map[string]dialect.ImplicitEnumValue{
+		"ItemIDType.DefaultFist": {Name: "DefaultFist", Integer: 1},
+		"ItemIDType.USP":         {Name: "USP", Integer: 3},
+		"FxStringID.Beta":        {Name: "Beta", Str: "WS_BETA", IsString: true},
+	})
+	got, ok = reg.ResolveEnumItem(from, "ItemIDType", "DefaultFist", false)
+	if !ok || got.Value.Kind != dialect.LitInt {
+		t.Fatalf("DefaultFist = %+v/%v", got, ok)
+	}
+	if n, _ := got.Value.Int64(); n != 1 {
+		t.Errorf("DefaultFist value = %d, want reviewed implicit 1 (not sequential 0)", n)
+	}
+	got, ok = reg.ResolveEnumItem(from, "ItemIDType", "USP", false)
+	if !ok {
+		t.Fatalf("USP must resolve")
+	}
+	if n, _ := got.Value.Int64(); n != 3 {
+		t.Errorf("USP value = %d, want reviewed implicit 3 (not sequential 2)", n)
+	}
+	got, ok = reg.ResolveEnumItem(from, "FxStringID", "Beta", false)
+	if !ok || got.Value.Kind != dialect.LitString || got.Value.StrVal() != "WS_BETA" {
+		t.Errorf("FxStringID.Beta = %+v/%v, want string WS_BETA", got, ok)
+	}
+	// Table attached but member missing: fail closed (V1
+	// ResolveElementEnums error analogue), never sequential.
+	if _, ok := reg.ResolveEnumItem(from, "ItemIDType", "Kar98K", false); ok {
+		t.Errorf("Kar98K missing from attached table must fail closed")
+	}
+	// Non-element-backed builtin enum untouched by table.
+	reg2, from2 := enumRegistry(t)
+	reg2.AttachImplicitEnums(map[string]dialect.ImplicitEnumValue{})
+	got, ok = reg2.ResolveEnumItem(from2, "NoElement", "Plain", false)
+	if !ok {
+		t.Fatalf("NoElement.Plain must resolve")
+	}
+	if n, _ := got.Value.Int64(); n != 0 {
+		t.Errorf("NoElement.Plain = %d, want declared 0", n)
+	}
+}
+
 func TestRequiredElementEnums(t *testing.T) {
 	reg, from := enumRegistry(t)
 	reqs := reg.requiredElementEnums(from, []string{
@@ -351,6 +428,66 @@ static graph G {
 	res := CheckProgram(reg, []*ast.File{gf}, PlatformGate{})
 	if res.Diags.HasErrors() {
 		t.Fatalf("editor enum element assignability diags: %v", res.Diags.Items())
+	}
+}
+
+// TestEditorEnumIntOverDefineValue pins the PVZ
+// EResUIDailyLoginUI shape: [element CustomUIWidgetID] where
+// the element type is a builtin define over AssetConfigID and
+// the snapshot carries integer values. The operand ref must
+// carry the snapshot integer (319), not the bare member's
+// sequential index (0).
+func TestEditorEnumIntOverDefineValue(t *testing.T) {
+	builtinSrc := `
+define WidgetID : AssetConfigID
+func TakeID(id WidgetID) int
+`
+	editorSrc := `
+[element WidgetID]
+enum EResUI {
+    DialogBox
+    Home
+}
+`
+	graphSrc := `
+import "EditorGenLib.fcc" as EditorLib
+
+static graph G {
+  func Pick() int {
+    return TakeID(EResUI.DialogBox)
+  }
+}
+`
+	bag := &contract.Bag{}
+	bf := parser.ParseFile(source.File{ID: 1, Path: "Lib.fcc", Bytes: []byte(builtinSrc)}, bag)
+	ef := parser.ParseFile(source.File{ID: 2, Path: "EditorGenLib.fcc", Bytes: []byte(editorSrc)}, bag)
+	gf := parser.ParseFile(source.File{ID: 3, Path: "Assets/G.fcg", Bytes: []byte(graphSrc)}, bag)
+	if bf == nil || ef == nil || gf == nil || bag.HasErrors() {
+		t.Fatalf("parse: %v", bag.Items())
+	}
+	ed := &toolchain.EditorSnapshot{Enums: map[string]map[string]toolchain.EditorEnumValue{
+		"EditorGenLib.fcc\x00EResUI": {
+			"DialogBox": {Name: "DialogBox", Integer: 319},
+			"Home":      {Name: "Home", Integer: 320},
+		},
+	}}
+	reg := Build([]*ast.File{gf}, []*ast.File{bf}, []*ast.File{ef}, ed)
+	res := CheckProgram(reg, []*ast.File{gf}, PlatformGate{})
+	if res.Diags.HasErrors() {
+		t.Fatalf("diags: %v", res.Diags.Items())
+	}
+	var payload *EnumValueRefPayload
+	walkNodes(gf, func(n ast.Node) {
+		r, ok := res.ByNode[n]
+		if ok && r.HasRef && r.Ref.Kind == RefEnumValue {
+			payload = r.Ref.Payload.(*EnumValueRefPayload)
+		}
+	})
+	if payload == nil {
+		t.Fatalf("EResUI.DialogBox did not resolve to an enum ref")
+	}
+	if n, ok := payload.Value.Int64(); !ok || n != 319 {
+		t.Errorf("EResUI.DialogBox value = %+v, want snapshot integer 319", payload.Value)
 	}
 }
 

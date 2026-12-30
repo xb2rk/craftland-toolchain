@@ -225,6 +225,7 @@ func (p *pipeline) front() *Result {
 
 	p.reg = sema.Build(project, p.builtin, editorLibs, p.ed)
 	p.reg.AttachMirror(p.gen.Mirror)
+	p.reg.AttachImplicitEnums(dialect.ImplicitEnumValues())
 	// Seed and reserved set are generation data (toolchain owns
 	// the editor snapshot) and cross into the allocator in the
 	// domain ID type (Audit-0 finding: reserved was previously

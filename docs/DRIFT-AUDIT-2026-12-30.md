@@ -99,12 +99,79 @@ locals) — fish-it is the clean three-way lane.
   nondeterministic. Header rows now match.
 - **Param-key span anchors** for declarations: residual debug-metadata
   differences only (runtime reads positions for diagnostics).
-- **Small value diffs**: PlayerLoadout int selector (1 vs 0),
-  TowerAbyssDirector empty-vs-IsMap placeholder, TowerAbyssSpawn
-  `$modify` slot numbering, DebugBenchmark BigFloat-as-Int,
-  UIDebugV2 constant. Each needs its own probe before touching.
+- **Small value diffs**: TowerAbyssDirector empty-vs-IsMap placeholder,
+  TowerAbyssSpawn `$modify` slot numbering, DebugBenchmark
+  BigFloat-as-Int, UIDebugV2 constant. Each needs its own probe
+  before touching. (PlayerLoadout int selector (1 vs 0) resolved
+  2026-12-30 — see Fixed #11.)
 - **Editor registration IDs**: volatile per editor session by design
   (both compilers); comparator folds them.
+
+11. **Builtin element-enum operand values** (2026-12-30, ProducerVersion
+    8): `sema.ResolveEnumItem` stamped bare members with the sequential
+    member index, while stock operands carry the reviewed implicit
+    value (`ItemIDType.DefaultFist`=1, `USP`=3, `M4A1`=2…). The
+    dialect implicit table was wired only into the manifest
+    (`ElementEnumValueIDs`), never into operand resolution — V1
+    substituted the witness at bind (`enums.go:148-156`). Fix:
+    `Registry.AttachImplicitEnums` (session attaches
+    `dialect.ImplicitEnumValues()`), element-backed builtin items
+    stamp `ImplicitEnumValue.LiteralValue()` (dialect owns the
+    int/string table decode), missing/zero key fails closed.
+    Runtime symptom was PVZ `[PlayerLoadout] AddItem failed during
+    reconciliation` (engine created 0 entities from wrong item ids
+    built out of these literals). Tests:
+    `TestResolveEnumItemImplicitTableValues`,
+    `TestImplicitEnumValueLiteral`,
+    `TestEditorEnumIntOverDefineValue`. PVZ PlayerLoadout canonical
+    diff after fix: only the two known Int64 hash-ID artifacts.
+
+## Post-fix 6-project audit (2026-12-30, frozen snapshots)
+
+Method note: stock compile **rewrites** `Temp/UGCLanguage/editorGen`
+in its `-e` dir, so snapshot-churn produces phantom editor-enum
+diffs between a stock harvest and a later candidate compile. The
+audit therefore captures a pristine editorGen copy per project and
+gives stock and candidate separate copies (candidate via swap-in
+with backup/restore). Controlled experiment confirmed candidate
+stamps snapshot values faithfully (patched-snapshot PVZ compile:
+operand 319).
+
+Frozen-snapshot diff counts (graphs / assemblies / manifest rows):
+
+| project | graphs | assemblies | manifest | main buckets |
+| --- | --- | --- | --- | --- |
+| pvz | 156 | 2 | 2 | returntype naming 83, rule-order 20, hash-int64 ~43, INT64 type-id allocation 39 |
+| fishit | 216 | 16 | 11 | returntype 108, rule-order 62, hash-int64 23, INT64 type-id 13 |
+| digapet | 119 | 0 | 3 | returntype 68, rule-order 37, type-id 6, $modify 7 |
+| lethalrun | 40 | 0 | 0 | returntype 32, rule-order 7, $modify 1 |
+| plantsvspet | 83 | 1 | 0 | returntype-hash 36, type-id 25, rule-order 20 |
+| stealiapet | 165 | 3 | 3 | returntype 108, rule-order 42, $modify 4, type-id 5+1 |
+
+New residuals found (each needs its own probe before touching):
+
+- **VarDef zero for define-typed fields** (digapet
+  `HudOnlineReward._ButtonSprite SpriteID`): stock omits
+  `VarDef.Value` for define-over-string fields without
+  initializer; candidate emits carrier zero `""`. The
+  carrier-scalar rule from Fixed #2 keys on carrier, stock keys
+  on the named define type.
+- **Manifest element-enum key** (digapet): candidate emits
+  `ElementEnumValueIDs["VFXType"]` (name) where stock keys by
+  numeric ID `"29"` — the `EnumIDs` join in
+  `session.manifestInput` missed VFXType for this project.
+  Values identical.
+- **Manifest ScriptDepend rows** (fishit 11 rows, digapet 2,
+  stealiapet 3): script set differences on individual rows
+  (facts/index drift, sets not just repetition).
+- **Assembly TypeProp type naming** (fishit
+  `ConfigDefine.FishTuple.Rarity`): stock `type:FishRarity`,
+  candidate `type:int` (carrier) for enum-typed tuple fields.
+- Rest is the known accepted classes: rule ordering (identical
+  in V1), hash-keyed vs sequential IDs (self-consistent within
+  bundle), return-type witness naming, `$modify` slot
+  numbering, CustomEvent declaration order in assemblies
+  (fishit 15 of 16), DebugBenchmark BigFloat shape (1 graph).
 
 ## Verification baseline
 

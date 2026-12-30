@@ -14,11 +14,14 @@ import (
 // decode validity (one carrier class, duplicate names reject),
 // element-backed implicit builtin enums collected as typed
 // requests, and reviewed values resolved fail-closed. The
-// reviewed implicit-enum value table itself (V1's offline
-// dialect descriptor) is not yet in our dialect package;
-// resolveElementEnumValues takes it as a caller-supplied map
-// so session can supply it once the table lands — recorded
-// drift in the matrix row. Facts recording here is the
+// reviewed implicit-enum table lives in dialect
+// (dialect.ImplicitEnumValues) and is attached by session via
+// AttachImplicitEnums; ResolveEnumItem stamps the table value
+// as the operand value for element-backed builtin items (V1
+// bindEnum witness substitution) — bare stock members carry no
+// literal, so the sequential index is never the operand.
+// resolveElementEnumValues keeps the caller-supplied-map form
+// for the facts/manifest path. Facts recording here is the
 // sema-local typed record; the Phase 5 facts owner merges it
 // into the manifest (never ad-hoc lists).
 
@@ -167,8 +170,29 @@ func (r *Registry) ResolveEnumItem(from Module, typeName, member string, shadowe
 	if enumElementDecorator(d) != nil && id.Origin == OriginBuiltin {
 		out.ElementBacked = true
 		out.ElementLibrary = id.Module
+		// V1 bindEnum witness substitution: the operand value
+		// of an element-backed builtin item is the reviewed
+		// implicit value, not the sequential index the bare
+		// member decodes to. With a table attached a missing
+		// or zero-value key fails closed (V1
+		// ResolveElementEnums), never silently sequential.
+		if r.implicitEnums != nil {
+			v, ok := r.implicitEnums[id.Name+"."+member]
+			if !ok || v.IsZero() {
+				return ResolvedEnumItem{}, false
+			}
+			out.Value = v.LiteralValue()
+		}
 	}
 	return out, true
+}
+
+// AttachImplicitEnums retains the reviewed builtin
+// element-enum value table (dialect.ImplicitEnumValues,
+// keyed "Type.Member") for operand substitution in
+// ResolveEnumItem. The map must not be mutated afterwards.
+func (r *Registry) AttachImplicitEnums(table map[string]dialect.ImplicitEnumValue) {
+	r.implicitEnums = table
 }
 
 // resolveEnumItem is the checker entry point: editor-generated

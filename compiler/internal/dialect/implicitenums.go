@@ -15,6 +15,26 @@ type ImplicitEnumValue struct {
 	IsString bool   `json:"isString"`
 }
 
+// IsZero reports the all-zero entry, which resolution treats
+// as missing (V1 ResolveElementEnums rule): a reviewed member
+// always carries a name and a value.
+func (v ImplicitEnumValue) IsZero() bool {
+	return v.Integer == 0 && !v.IsString && v.Str == "" && v.Name == ""
+}
+
+// LiteralValue renders the reviewed value as a typed basic
+// literal — the same LiteralValue shape an explicit enum
+// member carries — so consumers stamp operands without
+// branching on the table's storage form. The reviewed table
+// only ever carries integer or string entries (V1 harvest
+// format); a future literal kind extends this decode here.
+func (v ImplicitEnumValue) LiteralValue() LiteralValue {
+	if v.IsString {
+		return StringLiteralOf(v.Str)
+	}
+	return IntLiteralOf(v.Integer)
+}
+
 // implicitenums.json is the reviewed implicit element-enum
 // value table, extracted verbatim from the V1 dialect
 // profile ob56-1.14.0 (archived/compiler-v1/internal/

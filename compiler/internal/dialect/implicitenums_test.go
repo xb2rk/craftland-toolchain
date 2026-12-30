@@ -35,3 +35,28 @@ func TestImplicitEnumValuesTable(t *testing.T) {
 		}
 	}
 }
+
+// TestImplicitEnumValueLiteral pins the table decode: a
+// reviewed entry renders as the same typed basic literal an
+// explicit enum member would carry (LitInt / LitString), and
+// the zero entry is detectable for fail-closed resolution.
+func TestImplicitEnumValueLiteral(t *testing.T) {
+	m := dialect.ImplicitEnumValues()
+	iv := m["ItemIDType.DefaultFist"].LiteralValue()
+	if iv.Kind != dialect.LitInt {
+		t.Fatalf("ItemIDType.DefaultFist literal kind = %v, want LitInt", iv.Kind)
+	}
+	if n, ok := iv.Int64(); !ok || n != 1 {
+		t.Errorf("ItemIDType.DefaultFist literal = %d/%v, want 1", n, ok)
+	}
+	sv := m["EffectType.Ammo"].LiteralValue()
+	if sv.Kind != dialect.LitString || sv.StrVal() != "VFX_INGAME_WS_WATER_BULLET" {
+		t.Errorf("EffectType.Ammo literal = kind %v %q, want LitString VFX_INGAME_WS_WATER_BULLET", sv.Kind, sv.StrVal())
+	}
+	if (dialect.ImplicitEnumValue{}).IsZero() != true {
+		t.Errorf("zero entry must report IsZero")
+	}
+	if m["ItemIDType.DefaultFist"].IsZero() {
+		t.Errorf("reviewed entry must not report IsZero")
+	}
+}
