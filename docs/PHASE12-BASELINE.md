@@ -152,6 +152,36 @@ trên PVZ hoàn tất bình thường (log 16:26:57, collected 2232 gfiles).
 Ứng viên UX cho 12.x: truyền cancel xuống tiến trình con / pha dài và
 hiển thị tiến độ theo span thật thay vì 0% câm.
 
+## Phiên 4 (probe v3, cold Steal-An-Egg không Temp/Cache): convert FBX tuần tự
+
+Người dùng xoá `Temp` + cache của Steal-An-Egg (file `.meta` trong Assets
+vẫn nguyên, 2.458 file) rồi mở project hai lần liên tiếp, tự tắt cả hai
+lần vì quá chậm (đĩa ~0MB/s). Cả hai lần đều chết trong pha
+`importFolder` — `lp-assets-imported` không bao giờ tới. Vì `projectFiles`
+trống khi thiếu Temp, `loadLastExistingFiles` thoát gần như ngay (1–4s)
+và toàn bộ chi phí dồn vào importFolder → `importSingle` từng file qua
+mutex. Tổng hợp các lần import chậm >30ms:
+
+| Lần chạy | Cửa sổ | FBX chậm | TB median | Tới được |
+| --- | --- | --- | --- | --- |
+| Lần 1 (16:35:55–16:40:14 local) | 259s | 286 file, tổng 254,3s | 851ms | `Meshes/BiomeDecorations/CandyLand/Mint_B_03.fbx` |
+| Lần 2 (16:40:24–16:43:03 local) | 159s | 153 file, tổng 138,7s | 847ms | `Meshes/BiomeDecorations/NatureForest/Shrub_Btm_B_03.fbx` |
+
+- Lần 2 bắt đầu đúng chỗ lần 1 dừng (các file đã convert được giữ trong
+  Temp tái tạo) — tức cold mở project là **bài toán cộng dồn theo file**,
+  dừng giữa chừng không mất phần đã convert.
+- Quy mô thật: Steal-An-Egg có **797 FBX** (số 1.594 trước đó là đếm trùng
+  do glob không phân biệt hoa thường trên Windows). Ngoại suy tuyến tính
+  theo median 850ms/FBX: riêng FBX ≈ 11 phút cold, chưa kể các loại file
+  còn lại. Đĩa ~0MB/s vì công việc là spawn tiến trình convert từng file
+  nhỏ, tuần tự một lõi — không phải tắc đọc đĩa.
+- Đây là chi phí cold-init thật, khác hẳn warm-open ở phiên 3 (FBX có
+  cache thì 67ms). Hai đường tối ưu tách bạch: (a) song song hoá convert
+  FBX (phá vỡ tính tuần tự của `_importSingleMutex` cho các file không
+  tranh chấp cây GFile), (b) giảm overhead spawn từng file nếu converter
+  hỗ trợ batch. Cả hai cần trial spec + đo lại cold bằng đúng thí nghiệm
+  này (xoá Temp/Cache trên bản copy).
+
 ## Chốt cho 12.1+
 
 - Probe v2 cho đường load phía client (debugview: entry → loadFiles →
