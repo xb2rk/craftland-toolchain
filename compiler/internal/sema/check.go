@@ -27,6 +27,7 @@ const (
 	RuleSemaUnhandled             contract.RuleID = "sema.unhandled"
 	RuleSemaEnumDeclInvalid       contract.RuleID = "sema.enum_decl_invalid"
 	RuleSemaBareCollection        contract.RuleID = "sema.bare_collection_literal"
+	RuleSemaDuplicate             contract.RuleID = "sema.duplicate_identifier"
 	RuleSemaTupleRecursiveDefault contract.RuleID = "sema.tuple_recursive_default"
 )
 

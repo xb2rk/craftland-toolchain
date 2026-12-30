@@ -1,5 +1,7 @@
 package sema
 
+import "craftland/compiler/internal/contract"
+
 type localVar struct {
 	typ     TypeHandle
 	hasType bool
@@ -32,6 +34,24 @@ func (c *checker) defineLocal(name string, typ TypeHandle, hasType bool) {
 	c.scopes[len(c.scopes)-1][name] = localVar{typ: typ, hasType: hasType}
 }
 
+// defineLocalChecked declares a local and rejects a second
+// declaration of the same name in the SAME scope (stock
+// Error_IdentifierRedefinition, probes 2026-12-30: duplicate
+// locals/params/out-vars and body-top locals shadowing a
+// parameter all reject, while a nested block may shadow an
+// outer name freely). The later declaration still wins so
+// checking can continue past the error.
+func (c *checker) defineLocalChecked(name string, typ TypeHandle, hasType bool, span contract.Span) {
+	if name == "" || len(c.scopes) == 0 {
+		return
+	}
+	cur := c.scopes[len(c.scopes)-1]
+	if _, dup := cur[name]; dup {
+		c.diag(RuleSemaDuplicate, span, "duplicate local %s in the same scope", name)
+	}
+	cur[name] = localVar{typ: typ, hasType: hasType}
+}
+
 // defineOutLocal declares one winning call's `out var` argument.
 // Inside a control header (deferOut > 0) the declaration queues
 // in the OutputBuffer and stays invisible until endHeader —
@@ -39,11 +59,25 @@ func (c *checker) defineLocal(name string, typ TypeHandle, hasType bool) {
 // can never read its own output. Outside headers it defines
 // immediately, which is the same commit point for a statement
 // call (after the call binds, before the next statement).
-func (c *checker) defineOutLocal(name string, typ TypeHandle, hasType bool) {
-	if c.deferOut > 0 && c.outputs != nil && c.outputs.Queue(name, typ) {
-		return
+func (c *checker) defineOutLocal(name string, typ TypeHandle, hasType bool, span contract.Span) {
+	if c.deferOut > 0 && c.outputs != nil {
+		if c.outputs.Queue(name, typ, span) {
+			return
+		}
+		if c.outputs.isPending(name) {
+			// Second out-var for a name already queued in
+			// this header (stock Error_IdentifierRedefinition,
+			// probe 2026-12-30: same-call and cross-operand
+			// duplicates in one header).
+			c.diag(RuleSemaDuplicate, span, "duplicate out var %s in the same header", name)
+			return
+		}
+		// Already committed by an earlier header/batch: fall
+		// through to the checked define, which rejects only
+		// a same-scope collision (sibling-scope reuse of an
+		// out-var name stays legal).
 	}
-	c.defineLocal(name, typ, hasType)
+	c.defineLocalChecked(name, typ, hasType, span)
 }
 
 // beginHeader opens a deferral window for out-var declarations
@@ -64,7 +98,10 @@ func (c *checker) commitOutputs() {
 		return
 	}
 	for _, decl := range c.outputs.Commit() {
-		c.defineLocal(decl.Name, decl.Type, decl.Type.Valid())
+		// Checked define: a queued out-var colliding with a
+		// local (or an earlier committed out-var) in the
+		// scope it lands in rejects (stock probes 2026-12-30).
+		c.defineLocalChecked(decl.Name, decl.Type, decl.Type.Valid(), decl.Span)
 	}
 }
 

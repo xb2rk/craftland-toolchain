@@ -90,7 +90,7 @@ func (c *checker) checkCallNode(node ast.Node, callee ast.Expr, args []ast.Expr,
 		}
 		if i < len(winner.Params) {
 			pt := winner.Params[i].Type
-			c.defineOutLocal(ov.Name, pt, pt.Valid())
+			c.defineOutLocal(ov.Name, pt, pt.Valid(), ov.NameSpan)
 			c.record(ov, Resolved{Type: pt, HasType: pt.Valid()})
 		} else {
 			c.defineLocal(ov.Name, TypeHandle{}, false)

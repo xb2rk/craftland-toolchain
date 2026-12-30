@@ -1,6 +1,7 @@
 package sema
 
 import (
+	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
 )
 
@@ -129,6 +130,7 @@ func (s *LoopState) JumpOK(kind JumpKind) bool {
 type OutputDecl struct {
 	Name string
 	Type TypeHandle
+	Span contract.Span
 }
 
 // OutputBuffer models V1 commitOutputs timing: out-var
@@ -151,7 +153,7 @@ func NewOutputBuffer() *OutputBuffer {
 
 // Queue records a pending output declaration. It returns false
 // when the name is already pending or declared.
-func (b *OutputBuffer) Queue(name string, typ TypeHandle) bool {
+func (b *OutputBuffer) Queue(name string, typ TypeHandle, span contract.Span) bool {
 	if b.declared[name] {
 		return false
 	}
@@ -160,7 +162,7 @@ func (b *OutputBuffer) Queue(name string, typ TypeHandle) bool {
 			return false
 		}
 	}
-	b.pending = append(b.pending, OutputDecl{Name: name, Type: typ})
+	b.pending = append(b.pending, OutputDecl{Name: name, Type: typ, Span: span})
 	return true
 }
 

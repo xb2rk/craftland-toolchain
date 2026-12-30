@@ -1,0 +1,5 @@
+import "./Lib.fcc" as Lib
+
+[platform_server]
+graph Main {
+}

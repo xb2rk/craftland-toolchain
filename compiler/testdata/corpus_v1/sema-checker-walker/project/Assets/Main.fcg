@@ -72,14 +72,19 @@ graph Main {
     Score += amount
   }
 
-  // Regression (Steal-An-Egg HudActivities.fcg:779): a typed
-  // local shadowing an outer collection reads the OUTER
+  // Regression: a typed local in a nested block shadowing
+  // an outer collection (parameter) reads the OUTER
   // variable in its own initializer (V1 bindLocal binds the
-  // initializer before declaring the slot).
+  // initializer before declaring the slot). A body-top
+  // local redeclaring the parameter itself is a stock
+  // redefinition error — see sema-duplicate-identifiers.
   func ShadowedInit(items List<int>) int {
     var first int = items[0]
-    var items int = items[first]
-    return items + first
+    if first >= 0 {
+      var items int = items[first]
+      return items + first
+    }
+    return first
   }
 
   func ShadowedInitInRange(widgets List<string>, types List<int>) int {

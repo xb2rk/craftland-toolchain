@@ -106,8 +106,11 @@ func vectorEnumMemberValue(vl *ast.VectorLitExpr) dialect.LiteralValue {
 }
 
 // decodeEnumMembers validates an enum declaration's members:
-// every member must share one carrier class and names must
-// be unique. Carriers by spelling: int, string/rune, color,
+// every member must share one carrier class. Member names
+// need NOT be unique: stock accepts a repeated name, emits
+// both items, and an operand resolves to the FIRST member
+// (stock probe 2026-12-30, enum Mood { Calm = 1, Calm = 2 }).
+// Carriers by spelling: int, string/rune, color,
 // bool, float, Vector2, Vector3 (stock probe 2026-12-30:
 // bool/float/vector enums compile with those item types).
 // A bare member votes INT (stock Error_EnumElementTypeMismatch
@@ -117,7 +120,6 @@ func vectorEnumMemberValue(vl *ast.VectorLitExpr) dialect.LiteralValue {
 // it takes the sequential value.
 func decodeEnumMembers(d *ast.EnumDecl) (dialect.BuiltinType, bool) {
 	var carrier dialect.BuiltinType
-	seen := map[string]bool{}
 	vote := func(c dialect.BuiltinType) bool {
 		if carrier == 0 {
 			carrier = c
@@ -126,10 +128,6 @@ func decodeEnumMembers(d *ast.EnumDecl) (dialect.BuiltinType, bool) {
 		return carrier == c
 	}
 	for _, m := range d.Members {
-		if seen[m.Name] {
-			return 0, false
-		}
-		seen[m.Name] = true
 		if m.Value == nil {
 			if !vote(dialect.BuiltinInt) {
 				return 0, false
@@ -202,7 +200,9 @@ func (r *Registry) resolveEnumDecl(from Module, typeName string, shadowed bool) 
 }
 
 // ResolveEnumItem resolves Type.Member to its typed value:
-// valid single-carrier decode, unique member name, base type
+// valid single-carrier decode, first member of that name
+// (duplicate names decode and emit in stock; operands take
+// the first — stock probe 2026-12-30), base type
 // from the [element] decorator or carrier inference.
 func (r *Registry) ResolveEnumItem(from Module, typeName, member string, shadowed bool) (ResolvedEnumItem, bool) {
 	d, id, ok := r.resolveEnumDecl(from, typeName, shadowed)
@@ -212,19 +212,15 @@ func (r *Registry) ResolveEnumItem(from Module, typeName, member string, shadowe
 	if _, valid := decodeEnumMembers(d); !valid {
 		return ResolvedEnumItem{}, false
 	}
-	found := false
 	var memberDecl *ast.EnumMember
 	for i := range d.Members {
 		m := &d.Members[i]
 		if m.Name == member {
-			if found {
-				return ResolvedEnumItem{}, false
-			}
-			found = true
 			memberDecl = m
+			break
 		}
 	}
-	if !found {
+	if memberDecl == nil {
 		return ResolvedEnumItem{}, false
 	}
 	// Editor-origin decls bind members only when the decl

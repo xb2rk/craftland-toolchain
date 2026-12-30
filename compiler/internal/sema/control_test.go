@@ -183,10 +183,10 @@ func TestLoopStateJumps(t *testing.T) {
 func TestOutputBufferCommitTiming(t *testing.T) {
 	buf := NewOutputBuffer()
 	intH := sc(dialect.BuiltinInt)
-	if !buf.Queue("x", intH) || !buf.Queue("y", intH) {
+	if !buf.Queue("x", intH, contract.Span{}) || !buf.Queue("y", intH, contract.Span{}) {
 		t.Fatal("queue x/y must succeed")
 	}
-	if buf.Queue("x", intH) {
+	if buf.Queue("x", intH, contract.Span{}) {
 		t.Errorf("duplicate pending queue must reject")
 	}
 	// Pending outputs are not visible until committed (V1
@@ -204,7 +204,7 @@ func TestOutputBufferCommitTiming(t *testing.T) {
 	if !buf.isDeclared("x") || buf.isPending("x") {
 		t.Errorf("x must be declared-not-pending after commit")
 	}
-	if buf.Queue("x", intH) {
+	if buf.Queue("x", intH, contract.Span{}) {
 		t.Errorf("queue of declared name must reject")
 	}
 	if got := buf.Commit(); len(got) != 0 {

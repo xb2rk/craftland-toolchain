@@ -438,7 +438,7 @@ var fieldRatchet = map[string]int{
 	// sema control (Phase 3 control): loop/output plan structs.
 	"sema.IndexPlan":            3,
 	"sema.LoopState":            1,
-	"sema.OutputDecl":           2,
+	"sema.OutputDecl":           3,
 	"sema.OutputBuffer":         2,
 	"sema.CollectionABI":        4,
 	"sema.VectorABI":            4,

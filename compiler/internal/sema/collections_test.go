@@ -461,11 +461,14 @@ graph Main {
 
 // TestCheckerVarDeclInitializerSeesOuterShadowing pins V1
 // bindLocal order (bind initializer first, declare the slot
-// after): a typed local whose name shadows an outer collection
-// reads the OUTER variable in its own initializer
-// (`var rewardType ItemType = rewardType[key]` in Steal-An-Egg
-// HudActivities.fcg:779, where pre-declaring made the base the
-// scalar ItemType and the index read invalid). Stock accepts.
+// after): a typed local whose name shadows an OUTER
+// collection reads the OUTER variable in its own initializer
+// (pre-declaring made the base the scalar being declared and
+// the index read invalid). Stock accepts a local shadowing
+// a graph FIELD (probe 2026-12-30) and a param shadowed
+// inside a nested for body (shadow warning), but rejects a
+// body-top local redeclaring a parameter — see
+// testdata/corpus_v1/sema-duplicate-identifiers.
 func TestCheckerVarDeclInitializerSeesOuterShadowing(t *testing.T) {
 	bag := &contract.Bag{}
 	parse := func(id int, path, src string) *ast.File {
@@ -477,10 +480,11 @@ func TestCheckerVarDeclInitializerSeesOuterShadowing(t *testing.T) {
 	}
 	f := parse(1, "Assets/G.fcg", `
 static graph G {
-  func F(items List<int>) int {
-    var item int = items[0]
-    var items int = items[item]
-    return items
+  Items List<int>
+  func F() int {
+    var item int = Items[0]
+    var Items int = Items[item]
+    return Items
   }
   func R(widgets List<string>, types List<int>) int {
     for key, w in widgets {

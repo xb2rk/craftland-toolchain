@@ -1,0 +1,6 @@
+import "./Lib.fcc" as Lib
+
+[platform_server]
+graph Main {
+  func F() Mood { return Mood.Nope }
+}

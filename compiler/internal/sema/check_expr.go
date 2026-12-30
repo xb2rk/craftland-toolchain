@@ -624,12 +624,12 @@ func (c *checker) checkAnonFunc(v *ast.AnonFuncExpr, expected *TypeHandle) TypeH
 	c.scopes = nil
 	c.pushScope()
 	for _, p := range sig.Params {
-		c.defineLocal(p.Name, p.Type, p.HasType)
+		c.defineLocalChecked(p.Name, p.Type, p.HasType, p.NameSpan)
 	}
 	// V1 bindFunctionBody: anon func async follows signature.
 	c.rets = append(c.rets, retCtx{result: r.Result, hasResult: r.HasResult, async: sig.Async})
 	if v.Body != nil {
-		c.checkBlock(v.Body)
+		c.checkBlockShared(v.Body)
 	}
 	c.rets = c.rets[:len(c.rets)-1]
 	c.scopes = savedScopes

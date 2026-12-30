@@ -17,6 +17,22 @@ func (c *checker) checkBlock(b *ast.BlockStmt) {
 	c.popScope()
 }
 
+// checkBlockShared checks a body block in the CURRENT scope:
+// function bodies share their top block with the parameter
+// scope and loop bodies share theirs with the loop-variable
+// scope, so a body-top local redeclaring a parameter or loop
+// variable is a same-scope duplicate (stock probes
+// 2026-12-30), while nested blocks still shadow freely via
+// checkBlock. The caller owns the scope's lifetime.
+func (c *checker) checkBlockShared(b *ast.BlockStmt) {
+	if b == nil {
+		return
+	}
+	for _, s := range b.Stmts {
+		c.checkStmt(s)
+	}
+}
+
 // checkStmt is the single statement dispatcher: every visited
 // statement node gets a Resolved entry (statements carry no
 // Ref/Type of their own except the for-index facts).
@@ -170,9 +186,9 @@ func (c *checker) checkVarDecl(decl *ast.VarDecl) {
 	// unaffected: their bodies check in fresh scopes that never
 	// see enclosing locals.
 	if hasDeclared {
-		c.defineLocal(decl.Name, declared, true)
+		c.defineLocalChecked(decl.Name, declared, true, decl.NameSpan)
 	} else {
-		c.defineLocal(decl.Name, initT, initT.Valid())
+		c.defineLocalChecked(decl.Name, initT, initT.Valid(), decl.NameSpan)
 	}
 }
 
@@ -310,14 +326,14 @@ func (c *checker) checkFor(st *ast.ForStmt) {
 	c.endHeader()
 	c.pushScope()
 	if st.Range != nil {
-		c.defineLocal(st.Range.Key, keyT, keyOK)
-		c.defineLocal(st.Range.Value, elemT, elemOK)
+		c.defineLocalChecked(st.Range.Key, keyT, keyOK, st.Range.KeySpan)
+		c.defineLocalChecked(st.Range.Value, elemT, elemOK, st.Range.ValSpan)
 	}
 	if st.Clause != nil {
-		c.defineLocal(st.Clause.Var, iterT, iterOK)
+		c.defineLocalChecked(st.Clause.Var, iterT, iterOK, st.Clause.VarSpan)
 	}
 	c.loops.Enter()
-	c.checkBlock(st.Body)
+	c.checkBlockShared(st.Body)
 	c.loops.Exit()
 	c.popScope()
 }

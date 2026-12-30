@@ -1,0 +1,29 @@
+{
+  "comment": "Stock-probed (fccompile dac143c3, 2026-12-30) duplicate/missing identifier verdicts, pinned at the sema layer: each case dir holds one tiny project (.fcc/.fcg sources, imports relative) and 'expect' is the stock verdict — reject compiles with errors, accept checks clean. Diagnostic rule text/counts are intentionally not pinned (only reject-vs-accept), so tightening a rule ID stays free. Probes: graph members (func/field/listener) share one namespace; function body-top scope shares with params and loop bodies share with loop vars (nested blocks may shadow); out-vars collide within one header and with same-scope locals; duplicate enum member names ACCEPT in stock (both items emitted, operand takes the first); duplicate component fields ACCEPT in stock. Missing enum member/type/import/graph field reject on both compilers.",
+  "cases": [
+    {"id": "anon-dup-param", "expect": "reject"},
+    {"id": "dup-component-field", "expect": "accept"},
+    {"id": "dup-enum-member", "expect": "accept"},
+    {"id": "dup-event", "expect": "reject"},
+    {"id": "dup-field", "expect": "reject"},
+    {"id": "dup-field-func", "expect": "reject"},
+    {"id": "dup-func", "expect": "reject"},
+    {"id": "dup-local", "expect": "reject"},
+    {"id": "dup-outvar-header", "expect": "reject"},
+    {"id": "dup-outvar-same-call", "expect": "reject"},
+    {"id": "dup-param", "expect": "reject"},
+    {"id": "dup-type-files", "expect": "reject"},
+    {"id": "dup-type-same-file", "expect": "reject"},
+    {"id": "missing-enum-member", "expect": "reject"},
+    {"id": "missing-graph-field", "expect": "reject"},
+    {"id": "missing-import", "expect": "reject"},
+    {"id": "missing-type", "expect": "reject"},
+    {"id": "outvar-collides-local", "expect": "reject"},
+    {"id": "param-body-local", "expect": "reject"},
+    {"id": "range-key-value-same", "expect": "reject"},
+    {"id": "range-var-body-local", "expect": "reject"},
+    {"id": "shadow-nested-block", "expect": "accept"},
+    {"id": "shadow-param-nested", "expect": "accept"},
+    {"id": "sibling-block-locals", "expect": "accept"}
+  ]
+}

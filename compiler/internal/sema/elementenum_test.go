@@ -109,8 +109,13 @@ func TestResolveEnumItem(t *testing.T) {
 	if _, ok := reg.ResolveEnumItem(from, "Nope", "Calm", false); ok {
 		t.Errorf("unknown enum must reject")
 	}
-	if _, ok := reg.ResolveEnumItem(from, "Dup", "A", false); ok {
-		t.Errorf("duplicate member names must reject")
+	// Duplicate member names decode in stock and an operand
+	// takes the FIRST member's value (stock probe 2026-12-30:
+	// Mood { Calm = 1, Calm = 2 } compiles; Calm operand = 1).
+	if gotDup, ok := reg.ResolveEnumItem(from, "Dup", "A", false); !ok {
+		t.Errorf("duplicate member names must resolve to the first member (stock)")
+	} else if n, nok := gotDup.Value.Int64(); !nok || n != 0 {
+		t.Errorf("duplicate member A value = %v (nok=%v), want first member 0", gotDup.Value, nok)
 	}
 	if _, ok := reg.ResolveEnumItem(from, "Mixed", "A", false); ok {
 		t.Errorf("mixed-carrier enum must reject decode")

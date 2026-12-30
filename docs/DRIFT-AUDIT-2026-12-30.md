@@ -358,6 +358,39 @@ locals) — fish-it is the clean three-way lane.
     in stock exactly as here. Tests:
     `TestAgreedParamTypeViabilityFilter`, `TestEditorEnumCast`.
     PVZ frozen parity unchanged (156/1/2, 0 diags).
+25. **Duplicate identifiers; durable verdict fixtures**
+    (2026-12-30; stock-probed, dac143c3): stock rejects
+    duplicate graph members (func/field/listener share one
+    namespace), duplicate params/locals in one scope,
+    body-top locals redeclaring parameters (incl. anon
+    funcs), loop-body locals redeclaring loop variables,
+    range key==value, and out-vars colliding within one
+    header (same call or cross-operand) or with a same-scope
+    local. Nested-block shadowing and same-name locals in
+    sibling blocks accept (shadow warning in stock). The
+    checker now mirrors this (RuleSemaDuplicate): function
+    and loop bodies share the parameter/loop-variable scope
+    (checkBlockShared), out-var commits use checked defines
+    with spans (OutputDecl.Span). Two stock-ACCEPT shapes
+    reversed earlier candidate strictness: duplicate enum
+    member names decode, emit both items, and operands take
+    the first member (Mood.Calm=1 with Calm=1/Calm=2 —
+    candidate assembly canonical-identical to stock);
+    duplicate component fields accept. Field-shadowing
+    locals and param-shadowing inside nested blocks accept,
+    so the bind-initializer-first fixtures were corrected
+    to those legal shapes (the body-top param shadow shape
+    is stock-illegal). No ProducerVersion bump: only
+    verdicts for previously divergent programs change. All
+    probes are now durable fixtures:
+    `testdata/corpus_v1/sema-duplicate-identifiers`
+    (24 cases, reject/accept pinned in cases.json), driven
+    by `TestCheckerDuplicateIdentifiers`; enum first-member
+    pinned in elementenum Dup case. Frozen 6-project parity
+    unchanged except stealiapet graph diffs 165->163
+    (deterministic on re-run; ItemConfigs_Client and
+    RewardRandomConfig now canonical-equal), 0 diags
+    everywhere.
 
 ## Post-fix 6-project audit (2026-12-30, frozen snapshots)
 

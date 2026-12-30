@@ -1,6 +1,9 @@
 package sema
 
-import "craftland/compiler/internal/frontend/ast"
+import (
+	"craftland/compiler/internal/contract"
+	"craftland/compiler/internal/frontend/ast"
+)
 
 func (c *checker) checkFile(f *ast.File) {
 	c.file = f
@@ -45,6 +48,7 @@ func (c *checker) checkGraph(g *ast.GraphDecl) {
 		c.graphID = id
 		c.hasGraph = true
 	}
+	c.checkGraphMemberDuplicates(g)
 	c.pushScope()
 	// Field pre-pass in source order: later fields may infer
 	// from earlier ones, funcs see the complete field set.
@@ -157,19 +161,52 @@ func (c *checker) checkFieldDecl(fd *ast.FieldDecl, graphField bool) {
 	}
 }
 
+// checkGraphMemberDuplicates rejects a second graph member
+// under a name already used in the same graph: fields, funcs
+// and event listeners share one member namespace in stock
+// (Error_IdentifierRedefinition / Error_DuplicateIdentifier,
+// probes 2026-12-30 — func/func, field/field, field/func and
+// listener/listener duplicates all reject). Checking
+// continues with the later declaration winning lookups.
+func (c *checker) checkGraphMemberDuplicates(g *ast.GraphDecl) {
+	seen := map[string]bool{}
+	mark := func(name string, span contract.Span) {
+		if name == "" {
+			return
+		}
+		if seen[name] {
+			c.diag(RuleSemaDuplicate, span, "duplicate graph member %s", name)
+			return
+		}
+		seen[name] = true
+	}
+	for _, d := range g.Body {
+		switch m := d.(type) {
+		case *ast.FieldDecl:
+			mark(m.Name, m.NameSpan)
+		case *ast.FuncDecl:
+			mark(m.Name, m.NameSpan)
+		case *ast.EventListenerDecl:
+			if len(m.Segments) > 0 {
+				mark(m.Segments[len(m.Segments)-1], m.NameSpan)
+			}
+		}
+	}
+}
+
 func (c *checker) checkFuncDecl(fn *ast.FuncDecl) {
 	sig := c.resolveSignature(fn.Sig, fn.Async)
 	c.res.Sigs[fn] = sig
 	c.pushScope()
 	for _, p := range sig.Params {
-		c.defineLocal(p.Name, p.Type, p.HasType)
+		c.defineLocalChecked(p.Name, p.Type, p.HasType, p.NameSpan)
 	}
 	// V1 bindFunctionBody: async context follows function signature.
 	c.rets = append(c.rets, retCtx{result: sig.Result, hasResult: sig.HasResult, async: sig.Async})
 	savedLoops := c.loops
 	c.loops = &LoopState{}
 	if fn.Body != nil {
-		c.checkBlock(fn.Body)
+		c.checkBlockShared(fn.Body)
 	}
 	c.loops = savedLoops
 	c.rets = c.rets[:len(c.rets)-1]
@@ -206,14 +243,14 @@ func (c *checker) checkEventListener(ev *ast.EventListenerDecl) {
 		if !ok {
 			c.diag(RuleSemaTypeUnknown, p.Type.Span(), "unknown event param type %s", p.Type.Type.Name)
 		}
-		c.defineLocal(p.Name, h, ok)
+		c.defineLocalChecked(p.Name, h, ok, p.NameSpan)
 	}
 	// V1 bindFunctionBody(listener): event handler body is async context.
 	c.rets = append(c.rets, retCtx{async: true})
 	savedLoops := c.loops
 	c.loops = &LoopState{}
 	if ev.Body != nil {
-		c.checkBlock(ev.Body)
+		c.checkBlockShared(ev.Body)
 	}
 	c.loops = savedLoops
 	c.rets = c.rets[:len(c.rets)-1]

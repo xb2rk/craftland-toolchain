@@ -1,0 +1,6 @@
+import "./Lib.fcg" as Lib
+
+[platform_server]
+graph Main {
+  func F() int { return Lib.Nope }
+}

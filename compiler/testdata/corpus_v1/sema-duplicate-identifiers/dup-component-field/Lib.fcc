@@ -1,0 +1,4 @@
+component C {
+  HP int
+  HP string
+}
