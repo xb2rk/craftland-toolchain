@@ -27,6 +27,10 @@ nghĩa, (b) không bao giờ hit sai khi semantics đổi thật.
 > ngày): L3 key mang thêm generation token + suffix Res (`edsuffix:`),
 > semantic digest giữ nguyên cho identity/dedupe. Phần còn lại của mục
 > này giữ nguyên như bằng chứng lịch sử.
+>
+> **Live-verified 2026-12-30:** sau khi cài slot build mới, compile đầu
+> của editor session mới là `cache=miss` (~1,4s), preview sau hit 43ms;
+> match vào bình thường không cần rename cache (người dùng xác nhận).
 
 **Canonical hoá Res suffix ở compiler là an toàn** vì compiler không tiêu
 thụ graph ID của snapshot ở bất kỳ đường output nào: `GraphRegistrationID`
