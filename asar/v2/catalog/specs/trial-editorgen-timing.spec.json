@@ -25,15 +25,29 @@
         },
         {
           "id": "t2-symbolfile-def",
-          "find": "GenerateSymbolFile(){const e=f.V.Get(V.B),",
-          "replace": "GenerateSymbolFile(){const __fcObs=(n,s,x)=>{try{require('fs').appendFileSync(require('path').join(require('os').tmpdir(),'fc11-observatory.jsonl'),JSON.stringify({phase:'gensymbol',name:n,ms:Math.round((performance.now()-s)*10)/10,scope:x||'',ts:new Date().toISOString()})+String.fromCharCode(10))}catch{}};const __fcT=()=>performance.now();const e=f.V.Get(V.B),",
-          "count": 1
+          "find": "GenerateSymbolFile(fcStable){const fcResources=fcStable?{static:[],keys:[]}:null;const e=f.V.Get(V.B),",
+          "replace": "GenerateSymbolFile(fcStable){const __fcObs=(n,s,x)=>{try{require('fs').appendFileSync(require('path').join(require('os').tmpdir(),'fc11-observatory.jsonl'),JSON.stringify({phase:'gensymbol',name:n,ms:Math.round((performance.now()-s)*10)/10,scope:x||'',ts:new Date().toISOString()})+String.fromCharCode(10))}catch{}};const __fcT=()=>performance.now();const fcResources=fcStable?{static:[],keys:[]}:null;const e=f.V.Get(V.B),",
+          "count": 1,
+          "variants": [
+            {
+              "when": "GenerateSymbolFile(){const e=f.V.Get(V.B),",
+              "find": "GenerateSymbolFile(){const e=f.V.Get(V.B),",
+              "replace": "GenerateSymbolFile(){const __fcObs=(n,s,x)=>{try{require('fs').appendFileSync(require('path').join(require('os').tmpdir(),'fc11-observatory.jsonl'),JSON.stringify({phase:'gensymbol',name:n,ms:Math.round((performance.now()-s)*10)/10,scope:x||'',ts:new Date().toISOString()})+String.fromCharCode(10))}catch{}};const __fcT=()=>performance.now();const e=f.V.Get(V.B),"
+            }
+          ]
         },
         {
           "id": "t3-symbolfile-root",
-          "find": "const r=this.GenerateComponentsSymbol(),i=this.GenerateEventsSymbol(),n=this.GenerateGraphsSymbol(),o=this.GenerateEnumsSymbol(),s=this.GenerateTuplesSymbol(),",
-          "replace": "let __s=__fcT();const r=this.GenerateComponentsSymbol();__fcObs('Components',__s,'');__s=__fcT();const i=this.GenerateEventsSymbol();__fcObs('Events',__s,'');__s=__fcT();const n=this.GenerateGraphsSymbol();__fcObs('Graphs',__s,'');__s=__fcT();const o=this.GenerateEnumsSymbol();__fcObs('Enums',__s,'');__s=__fcT();const s=this.GenerateTuplesSymbol();__fcObs('Tuples',__s,'');const ",
-          "count": 1
+          "find": "const r=this.GenerateComponentsSymbol(),i=this.GenerateEventsSymbol(),n=this.GenerateGraphsSymbol(),o=this.GenerateEnumsSymbol('',fcResources),s=this.GenerateTuplesSymbol(),",
+          "replace": "let __s=__fcT();const r=this.GenerateComponentsSymbol();__fcObs('Components',__s,'');__s=__fcT();const i=this.GenerateEventsSymbol();__fcObs('Events',__s,'');__s=__fcT();const n=this.GenerateGraphsSymbol();__fcObs('Graphs',__s,'');__s=__fcT();const o=this.GenerateEnumsSymbol('',fcResources);__fcObs('Enums',__s,'');__s=__fcT();const s=this.GenerateTuplesSymbol();__fcObs('Tuples',__s,'');const ",
+          "count": 1,
+          "variants": [
+            {
+              "when": "const r=this.GenerateComponentsSymbol(),i=this.GenerateEventsSymbol(),n=this.GenerateGraphsSymbol(),o=this.GenerateEnumsSymbol(),s=this.GenerateTuplesSymbol(),",
+              "find": "const r=this.GenerateComponentsSymbol(),i=this.GenerateEventsSymbol(),n=this.GenerateGraphsSymbol(),o=this.GenerateEnumsSymbol(),s=this.GenerateTuplesSymbol(),",
+              "replace": "let __s=__fcT();const r=this.GenerateComponentsSymbol();__fcObs('Components',__s,'');__s=__fcT();const i=this.GenerateEventsSymbol();__fcObs('Events',__s,'');__s=__fcT();const n=this.GenerateGraphsSymbol();__fcObs('Graphs',__s,'');__s=__fcT();const o=this.GenerateEnumsSymbol();__fcObs('Enums',__s,'');__s=__fcT();const s=this.GenerateTuplesSymbol();__fcObs('Tuples',__s,'');const "
+            }
+          ]
         },
         {
           "id": "t4-symbolfile-pkg",
@@ -66,9 +80,16 @@
         },
         {
           "id": "t6-editorgen-symbolfile",
-          "find": "const n=this.editorLibGenerator.GenerateSymbolFile(),o=t.JoinPath(this.editorGenPath,",
-          "replace": "const __fcS=performance.now();const n=this.editorLibGenerator.GenerateSymbolFile();__fcObsT('symbolfile',__fcS);const o=t.JoinPath(this.editorGenPath,",
-          "count": 1
+          "find": "const n=this.editorLibGenerator.GenerateSymbolFile(fcStable),o=t.JoinPath(this.editorGenPath,",
+          "replace": "const __fcS=performance.now();const n=this.editorLibGenerator.GenerateSymbolFile(fcStable);__fcObsT('symbolfile',__fcS);const o=t.JoinPath(this.editorGenPath,",
+          "count": 1,
+          "variants": [
+            {
+              "when": "const n=this.editorLibGenerator.GenerateSymbolFile(),o=t.JoinPath(this.editorGenPath,",
+              "find": "const n=this.editorLibGenerator.GenerateSymbolFile(),o=t.JoinPath(this.editorGenPath,",
+              "replace": "const __fcS=performance.now();const n=this.editorLibGenerator.GenerateSymbolFile();__fcObsT('symbolfile',__fcS);const o=t.JoinPath(this.editorGenPath,"
+            }
+          ]
         },
         {
           "id": "t7-editorgen-total",
