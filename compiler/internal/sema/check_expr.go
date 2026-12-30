@@ -101,7 +101,18 @@ func (c *checker) checkExprInner(e ast.Expr, expected *TypeHandle) TypeHandle {
 		c.record(v, res)
 		return target
 	case *ast.TypeofExpr:
-		c.checkDomainType(v.Type)
+		// Stock treats typeof of an unresolvable BARE type
+		// name as a dynamic value (probes 2026-12-30:
+		// typeof(NopeComp) and HasComponent(e,
+		// typeof(NopeComp)) compile, emitting -1), so
+		// resolve without the unknown-type diagnostic.
+		// A QUALIFIED unresolvable typeof (typeof(e.Nope))
+		// still rejects. c.resolveType still records the
+		// span for lower on the resolvable paths (including
+		// graph-type fallbacks reg.ResolveType alone misses).
+		if _, ok := c.resolveType(v.Type); !ok && v.Type.Qualifier != "" {
+			c.diag(RuleSemaTypeUnknown, v.Type.Span(), "unknown type %s.%s", v.Type.Qualifier, v.Type.Type.Name)
+		}
 		t := ScalarType(dialect.BuiltinTypeType)
 		c.recordType(v, t)
 		return t

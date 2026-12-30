@@ -17,6 +17,34 @@ type headerCheckCtx struct {
 	d ast.Decl
 }
 
+// hasElementDecorator reports an [element] decorator, which
+// stock's grammar accepts only on enum declarations (probes
+// 2026-12-30: on component/tuple/graph it is a parse error).
+func hasElementDecorator(ds []ast.Decorator) (ast.Decorator, bool) {
+	for _, d := range ds {
+		if d.Kind == ast.DecoratorElement {
+			return d, true
+		}
+	}
+	return ast.Decorator{}, false
+}
+
+// componentHasBase reports whether any non-partial component
+// declaration shares the name (any origin: builtin abstract
+// bases satisfy editor partials, e.g. Player).
+func (c *checker) componentHasBase(name string) bool {
+	for i := range c.reg.symbols {
+		s := c.reg.symbols[i]
+		if s.ID.Kind != KindComponent || s.ID.Name != name {
+			continue
+		}
+		if cd, ok := c.reg.declOf(s.ID).(*ast.ComponentDecl); ok && cd.Modifier != "partial" {
+			return true
+		}
+	}
+	return false
+}
+
 // headerCheckRows is sema's decl-kind handler table. Rows
 // match disjoint kinds, so keyed lookup replaces the ordered
 // run; Try bodies keep their type asserts as
@@ -52,6 +80,9 @@ var headerCheckRows = []contract.KeyedRow[dialect.HeaderKind, headerCheckCtx, bo
 				return false, false
 			}
 			ctx.c.checkDomainType(h.Name)
+			if dec, bad := hasElementDecorator(h.Decorators); bad {
+				ctx.c.diag(RuleSemaUnhandled, dec.Span(), "[element] is only valid on enum declarations")
+			}
 			for i := range h.Fields {
 				ctx.c.checkFieldDecl(&h.Fields[i], false)
 			}
@@ -65,6 +96,16 @@ var headerCheckRows = []contract.KeyedRow[dialect.HeaderKind, headerCheckCtx, bo
 				return false, false
 			}
 			ctx.c.checkDomainType(h.Name)
+			if dec, bad := hasElementDecorator(h.Decorators); bad {
+				ctx.c.diag(RuleSemaUnhandled, dec.Span(), "[element] is only valid on enum declarations")
+			}
+			// Stock: a partial component without a non-partial
+			// base declaration of the same name is undefined
+			// (Error_SymbolIdentifierUndefined, probe
+			// 2026-12-30); abstract/concrete bases satisfy it.
+			if h.Modifier == "partial" && !ctx.c.componentHasBase(h.Name.Type.Name) {
+				ctx.c.diag(RuleSemaUnresolvedName, h.Name.Span(), "partial component %s has no base declaration", h.Name.Type.Name)
+			}
 			for _, dec := range h.Decorators {
 				if dec.Kind == ast.DecoratorCombine {
 					for _, bt := range dec.Types {

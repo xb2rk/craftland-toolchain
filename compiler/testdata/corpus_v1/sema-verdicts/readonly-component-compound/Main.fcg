@@ -1,0 +1,6 @@
+import "./Lib.fcc" as Lib
+
+[platform_server]
+graph Main {
+  func F(e entity<C>) int { e<C>.HP += 1; return e<C>.HP }
+}

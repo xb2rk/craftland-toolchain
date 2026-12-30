@@ -425,6 +425,36 @@ locals) — fish-it is the clean three-way lane.
     graph`, V1 static-only slot table). No frozen project
     uses the shape; needs an emit slot-model probe of its
     own before touching.
+27. **Domain verdict sweep #3: graphs/decorators/entity/
+    builtin components/events/funcpoints** (2026-12-30; 226
+    probes total across sweeps, stock dac143c3): static vs
+    instance graph access, unknown/both platform
+    decorators, entity views/copies, builtin Entity/Player/
+    Collider fields, ItemIDType, switch/for/vector/BigFloat/
+    Int64 misc already match stock. Five clusters fixed
+    (fixtures in `sema-verdicts`, now 24 cases): (a)
+    [readonly] fields reject ALL writes (assign, compound,
+    ++/--, funcpoint-assign) for component and graph fields
+    (Error_Readonly; reads accept) — writeTargetReadonly in
+    check_stmt.go. (b) Partial components need a
+    non-partial base declaration of the same name anywhere
+    (abstract/concrete satisfy; partial-only is undefined).
+    (c) Event listeners must match header param count and
+    types (names free) — enforced when an AST header decl
+    resolves. (d) typeof of an unresolvable bare type is
+    dynamic: sema accepts, lower soft-converts, emit stamps
+    the -1 sentinel (stock-identical bytes); qualified
+    unknown typeof (typeof(e.Nope)) still rejects. (e)
+    [element] on component/tuple/graph rejects (enum-only
+    decorator in stock grammar). One false-positive found
+    and fixed during parity: the first typeof guard used
+    reg.ResolveType and missed graph-type fallbacks,
+    breaking digapet/stealapet lower type positions —
+    now goes through checker.resolveType. No
+    ProducerVersion bump (verdicts + previously-impossible
+    typeof emit only). Frozen 6-project parity unchanged,
+    0 diags. Residual unchanged from item 26: anon funcs
+    in non-static graphs (4 probe shapes, stock accepts).
 
 ## Post-fix 6-project audit (2026-12-30, frozen snapshots)
 

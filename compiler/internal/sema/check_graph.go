@@ -35,6 +35,11 @@ func (c *checker) graphSymbol(name string) (SymbolID, bool) {
 }
 
 func (c *checker) checkGraph(g *ast.GraphDecl) {
+	// [element] decorates enums only in stock's grammar
+	// (probe 2026-12-30: on a graph it is a parse error).
+	if dec, bad := hasElementDecorator(g.Decorators); bad {
+		c.diag(RuleSemaUnhandled, dec.Span(), "[element] is only valid on enum declarations")
+	}
 	c.graph = g
 	c.fields = map[string]fieldInfo{}
 	// Platform context is the enclosing graph's decorator
@@ -229,6 +234,24 @@ func (c *checker) checkEventListener(ev *ast.EventListenerDecl) {
 	}
 	if hdr, ok := c.findEventHeader(ev); ok {
 		platform = hdr.platform
+		// Stock binds the listener against its header:
+		// parameter count must match (Error_ArgsCountMissMatch)
+		// and each parameter type must agree
+		// (Error_AssignmentTypeNotMatch); parameter NAMES are
+		// free (probes 2026-12-30).
+		if hdr.hasDecl {
+			if len(ev.Params) != len(hdr.params) {
+				c.diag(RuleSemaCallMode, ev.NameSpan, "event listener parameter count does not match its header")
+			} else {
+				for i := range ev.Params {
+					lh, lok := c.resolveType(ev.Params[i].Type)
+					hh, hok := c.resolveType(hdr.params[i].Type)
+					if lok && hok && !SameType(lh, hh) {
+						c.diag(RuleSemaAssignMismatch, ev.Params[i].Type.Span(), "event listener parameter type does not match its header")
+					}
+				}
+			}
+		}
 		if hdr.hasTarget {
 			// Listener→header binding verdict for lower
 			// (V1 listenerID): lower copies the target and
@@ -269,6 +292,7 @@ type eventHeaderInfo struct {
 	params    []ast.Param
 	target    SymbolID
 	hasTarget bool
+	hasDecl   bool // an AST EventHeaderDecl was found (params authoritative)
 }
 
 // findEventHeader looks up the header declaring this listener's
@@ -294,7 +318,7 @@ func (c *checker) findEventHeader(ev *ast.EventListenerDecl) (eventHeaderInfo, b
 		if hd, ok := res.Symbol.Decl.(*ast.EventHeaderDecl); ok {
 			return eventHeaderInfo{
 				platform: PlatformFromDecorators(hd.Decorators), params: hd.Params,
-				target: res.Symbol.ID, hasTarget: true,
+				target: res.Symbol.ID, hasTarget: true, hasDecl: true,
 			}, true
 		}
 		return eventHeaderInfo{target: res.Symbol.ID, hasTarget: true}, true

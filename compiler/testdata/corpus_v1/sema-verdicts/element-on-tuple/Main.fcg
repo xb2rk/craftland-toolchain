@@ -1,0 +1,6 @@
+import "./Lib.fcc" as Lib
+
+[platform_server]
+graph Main {
+  func F() int { var p P = P{Low = 1}; return p.Low }
+}

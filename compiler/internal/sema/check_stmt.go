@@ -60,9 +60,15 @@ func (c *checker) checkStmt(s ast.Stmt) {
 		c.checkAssign(st)
 	case *ast.FuncPointAssignStmt:
 		targetT := c.checkExpr(st.Target)
+		if c.writeTargetReadonly(st.Target) {
+			c.diag(RuleSemaAssignMismatch, st.Span(), "read-only target cannot be modified")
+		}
 		c.checkAnonFunc(st.Value, &targetT)
 	case *ast.SelfModifyStmt:
 		t := c.checkExpr(st.Target)
+		if c.writeTargetReadonly(st.Target) {
+			c.diag(RuleSemaAssignMismatch, st.Span(), "read-only target cannot be modified")
+		}
 		if !numericTarget(c.reg, t) {
 			c.diag(RuleSemaOperandInvalid, st.Span(), "++/-- requires a numeric target")
 		}
@@ -327,12 +333,65 @@ func (c *checker) checkVarDecl(decl *ast.VarDecl) {
 	}
 }
 
+// fieldIsReadonly reports whether a field declaration
+// carries [readonly] (stock Error_Readonly on any write:
+// plain, compound and ++/-- alike, component and graph
+// fields; reads accept — probes 2026-12-30).
+func fieldIsReadonly(fd *ast.FieldDecl) bool {
+	if fd == nil {
+		return false
+	}
+	for _, d := range fd.Decorators {
+		if d.Kind == ast.DecoratorReadOnly {
+			return true
+		}
+	}
+	return false
+}
+
+// writeTargetReadonly reports whether an already-checked
+// write target resolved to a [readonly] field (component
+// property or graph field).
+func (c *checker) writeTargetReadonly(target ast.Expr) bool {
+	r, ok := c.res.ByNode[target]
+	if !ok || !r.HasRef {
+		return false
+	}
+	switch p := r.Ref.Payload.(type) {
+	case *PropertyRefPayload:
+		_, fd, ok2 := c.reg.FieldDecl(p.Owner, p.Member)
+		return ok2 && fieldIsReadonly(fd)
+	case *GraphFieldRefPayload:
+		return c.graphFieldReadonly(p.Target, p.Field)
+	case *SelfFieldRefPayload:
+		return c.graphFieldReadonly(p.Graph, p.Field)
+	}
+	return false
+}
+
+func (c *checker) graphFieldReadonly(graph SymbolID, name string) bool {
+	gd, ok := c.reg.declOf(graph).(*ast.GraphDecl)
+	if !ok {
+		return false
+	}
+	for i := range gd.Body {
+		if fd, ok2 := gd.Body[i].(*ast.FieldDecl); ok2 && fd.Name == name {
+			return fieldIsReadonly(fd)
+		}
+	}
+	return false
+}
+
 func (c *checker) checkAssign(st *ast.AssignStmt) {
 	targetT := c.checkExpr(st.Target)
 	if targetT.Valid() {
 		c.checkExprExpected(st.Value, targetT)
 	} else {
 		c.checkExpr(st.Value)
+	}
+	if c.writeTargetReadonly(st.Target) {
+		c.diag(RuleSemaAssignMismatch, st.Span(), "read-only target cannot be modified")
+		return
 	}
 	tv := c.valueOf(st.Target)
 	vv := c.valueOf(st.Value)

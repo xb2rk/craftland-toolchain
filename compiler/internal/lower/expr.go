@@ -91,7 +91,7 @@ func (l *lowerer) expr(e ast.Expr) *ir.Expr {
 		out.Payload = p
 	case *ast.TypeofExpr:
 		out.Kind = ir.ExprTypeof
-		out.Payload = &ir.TypeofPayload{Target: l.convertBySpan(v.Type)}
+		out.Payload = &ir.TypeofPayload{Target: l.convertBySpanSoft(v.Type)}
 	case *ast.IdentLiteralExpr:
 		out.Kind = ir.ExprIdentLiteral
 		out.Payload = &ir.IdentLiteralPayload{Type: l.convertBySpan(v.Type), Name: v.Name}

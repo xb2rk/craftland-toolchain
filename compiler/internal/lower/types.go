@@ -50,6 +50,18 @@ func (l *lowerer) stampIDs(out ir.TypeRef, h sema.TypeHandle) ir.TypeRef {
 	return out
 }
 
+// convertBySpanSoft is convertBySpan without the diag: a
+// miss yields the unknown sentinel. Used only for typeof,
+// whose target stock treats dynamically when unresolvable
+// (typeof(NopeComp) emits the -1 sentinel, probe 2026-12-30).
+func (l *lowerer) convertBySpanSoft(dt ast.DomainType) ir.TypeRef {
+	h, ok := l.res.TypesBySpan[dt.Span()]
+	if !ok {
+		return unknownTypeRef()
+	}
+	return l.convertType(h, dt.Span())
+}
+
 func (l *lowerer) convertBySpanPtr(dt *ast.DomainType) *ir.TypeRef {
 	if dt == nil {
 		return nil

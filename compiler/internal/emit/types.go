@@ -139,6 +139,11 @@ func (b *builder) apiID(module, name string) (uint64, bool) {
 // typeLiteralID resolves a typeof/type-value position to its
 // wire ID (storage projection; V3 typeLiteralID shape).
 func (b *builder) typeLiteralID(t ir.TypeRef) uint64 {
+	// Unknown typeof target: stock emits the -1 sentinel
+	// (probe 2026-12-30, typeof(NopeComp)).
+	if t.Class == ir.TypeUnknown {
+		return ^uint64(0)
+	}
 	if id, ok := b.storageTypeIDOK(t); ok {
 		return id
 	}
