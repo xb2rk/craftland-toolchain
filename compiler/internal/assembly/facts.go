@@ -123,9 +123,12 @@ func DeriveFacts(files []*ir.File, tables SymbolTables, elements *sema.ElementEn
 func (d *factDeriver) walkFile(f *ir.File) {
 	if g := f.Graph; g != nil {
 		for i := range g.Fields {
-			// Field type annotations register nothing in
-			// stock (probe matrix: typed field without a
-			// value use contributes neither list).
+			// Field type annotations register components
+			// (entity views/named components) but never
+			// enums (stock probe matrix G5 vs G9).
+			if g.Fields[i].Type != nil {
+				d.recordFieldTypeComponents(*g.Fields[i].Type)
+			}
 			d.walkFieldInit(g.Fields[i].Init)
 		}
 		for i := range g.Funcs {
@@ -145,14 +148,14 @@ func (d *factDeriver) walkFile(f *ir.File) {
 		case *ir.TupleHeaderPayload:
 			for _, fld := range pl.Fields {
 				if fld.Type != nil {
-					d.recordTypeComponents(*fld.Type)
+					d.recordFieldTypeComponents(*fld.Type)
 				}
 				d.walkFieldInit(fld.Init)
 			}
 		case *ir.ComponentHeaderPayload:
 			for _, fld := range pl.Fields {
 				if fld.Type != nil {
-					d.recordTypeComponents(*fld.Type)
+					d.recordFieldTypeComponents(*fld.Type)
 				}
 				d.walkFieldInit(fld.Init)
 			}
@@ -435,6 +438,31 @@ func (d *factDeriver) recordTypeComponentsMode(t ir.TypeRef, recurseAll bool) {
 func mustEnumSym(t ir.TypeRef) sema.SymbolID {
 	sym, _ := namedEnum(t)
 	return sym
+}
+
+// recordFieldTypeComponents registers a field-declared
+// type's components (stock probe: entity<Comp> fields
+// register, enum-typed fields register nothing at all).
+func (d *factDeriver) recordFieldTypeComponents(t ir.TypeRef) {
+	if p, ok := t.Payload.(*ir.NamedTypePayload); ok {
+		if p.Symbol.Kind == sema.KindEnum {
+			return
+		}
+		if wid, ok := d.joined[p.Symbol]; ok {
+			d.facts.Components[wid] = true
+			return
+		}
+	}
+	if t.IDs.HasDeclared && t.IDs.Declared != 0 {
+		if _, isEnum := namedEnum(t); !isEnum {
+			d.facts.Components[t.IDs.Declared] = true
+		}
+	}
+	if gp, ok := t.Payload.(*ir.GenericPayload); ok && gp.Family == ir.FamilyEntity {
+		for _, a := range gp.Args {
+			d.recordFieldTypeComponents(a)
+		}
+	}
 }
 
 // recordRef folds one expression's resolved Ref into facts.

@@ -338,3 +338,125 @@ func TestSymbolNumbersWireJoin(t *testing.T) {
 		t.Errorf("SymbolNumbers[5555] = %+v/%v, want Entity.Title prop", got, ok)
 	}
 }
+
+// TestDeriveFactsEnumRegistrationMatrix pins stock's
+// enum registration sites (probe matrix vs OB56 stock,
+// G1-G15): bare enum VALUE refs register Enums always and
+// Components too — EXCEPT as a direct field-decl
+// initializer. Type annotations (field/param/result/local
+// declared) register nothing for enums; casts register
+// nothing; generic List/Map type arguments register
+// nothing; entity views register their component.
+func TestDeriveFactsEnumRegistrationMatrix(t *testing.T) {
+	rankSym := sema.SymbolID{Origin: sema.OriginProject, Module: "Assets/Types.fcc", Kind: sema.KindEnum, Name: "Rank"}
+	compSym := sema.SymbolID{Origin: sema.OriginProject, Module: "Assets/Types.fcc", Kind: sema.KindComponent, Name: "Thing"}
+	const rankID = dialect.ID(424242)
+	const compID = dialect.ID(424243)
+	tables := assembly.SymbolTables{Joined: map[sema.SymbolID]dialect.ID{
+		rankSym: rankID, compSym: compID,
+	}}
+	rankT := ir.TypeRef{
+		Class:   ir.TypeNamed,
+		Payload: &ir.NamedTypePayload{Symbol: rankSym, Name: "Rank"},
+		IDs:     ir.TypeIDs{Declared: rankID, HasDeclared: true},
+	}
+	listRankT := ir.TypeRef{
+		Class:   ir.TypeGeneric,
+		Payload: &ir.GenericPayload{Family: ir.FamilyList, Args: []ir.TypeRef{rankT}},
+	}
+	entityCompT := ir.TypeRef{
+		Class:   ir.TypeGeneric,
+		Payload: &ir.GenericPayload{Family: ir.FamilyEntity, Args: []ir.TypeRef{{Class: ir.TypeNamed, Payload: &ir.NamedTypePayload{Symbol: compSym, Name: "Thing"}, IDs: ir.TypeIDs{Declared: compID, HasDeclared: true}}}},
+	}
+	enumVal := func() *ir.Expr {
+		return &ir.Expr{
+			Kind: ir.ExprIdentLiteral, Type: rankT, HasType: true,
+			Ref:     sema.NewEnumValueRef(rankSym, "Bronze", sema.ScalarType(dialect.BuiltinInt), dialect.IntLiteralOf(5)),
+			Payload: &ir.IdentLiteralPayload{Name: "Bronze"},
+		}
+	}
+	ident := func(name string) *ir.Expr {
+		return &ir.Expr{Kind: ir.ExprIdent, Payload: &ir.IdentPayload{Name: name}}
+	}
+	mkFile := func(name string, g *ir.Graph) *ir.File {
+		return &ir.File{Path: "Assets/" + name + ".fcg", Kind: ir.GraphFileKind, Graph: g}
+	}
+	graph := func(name string, fields []ir.Field, funcs []ir.Func) *ir.Graph {
+		return &ir.Graph{Name: name, Static: true, Module: "Assets/" + name + ".fcg", Fields: fields, Funcs: funcs}
+	}
+	ret := func(v *ir.Expr) *ir.Stmt {
+		return &ir.Stmt{Kind: ir.StmtReturn, Payload: &ir.ReturnPayload{Value: v}}
+	}
+	cases := []struct {
+		name       string
+		file       *ir.File
+		wantEnum   bool
+		wantComp   bool
+		wantCompID dialect.ID
+	}{
+		{"FieldInitEnumValue", mkFile("A", graph("A", []ir.Field{{Name: "F", Type: &rankT, Init: enumVal()}}, nil)), true, false, 0},
+		{"FieldTypeOnly", mkFile("B", graph("B", []ir.Field{{Name: "F", Type: &rankT}}, nil)), false, false, 0},
+		{"LocalEnumInit", mkFile("C", graph("C", nil, []ir.Func{{
+			Name: "Run", Body: &ir.Block{Stmts: []*ir.Stmt{
+				{Kind: ir.StmtVarDecl, Payload: &ir.VarDeclPayload{Name: "v", Declared: &rankT, Init: enumVal()}},
+			}},
+		}})), true, true, rankID},
+		{"LocalEnumCast", mkFile("D", graph("D", nil, []ir.Func{{
+			Name: "Run", Params: []ir.Param{{Name: "o", Type: ir.TypeRef{Class: ir.TypeScalar}}},
+			Body: &ir.Block{Stmts: []*ir.Stmt{
+				{Kind: ir.StmtVarDecl, Payload: &ir.VarDeclPayload{Name: "v", Declared: &rankT, Init: &ir.Expr{
+					Kind: ir.ExprCast, Type: rankT, HasType: true,
+					Payload: &ir.CastPayload{Value: ident("o"), Target: rankT},
+				}}},
+			}},
+		}})), false, false, 0},
+		{"ReturnEnumValue", mkFile("E", graph("E", nil, []ir.Func{{
+			Name: "Get", Result: &rankT,
+			Body: &ir.Block{Stmts: []*ir.Stmt{ret(enumVal())}},
+		}})), true, true, rankID},
+		{"ParamTypeOnly", mkFile("F", graph("F", nil, []ir.Func{{
+			Name: "Take", Params: []ir.Param{{Name: "v", Type: rankT}},
+			Body: &ir.Block{Stmts: []*ir.Stmt{ret(lit1())}},
+		}})), false, false, 0},
+		{"CallArgEnumValue", mkFile("G", graph("G", nil, []ir.Func{
+			{Name: "Take", Params: []ir.Param{{Name: "v", Type: rankT}}, Body: &ir.Block{Stmts: []*ir.Stmt{ret(lit1())}}},
+			{Name: "Run", Body: &ir.Block{Stmts: []*ir.Stmt{
+				{Kind: ir.StmtReturn, Payload: &ir.ReturnPayload{Value: &ir.Expr{
+					Kind: ir.ExprCall,
+					Payload: &ir.CallPayload{
+						Callee: ident("Take"),
+						Args:   []*ir.Expr{enumVal()},
+					},
+				}}},
+			}}},
+		})), true, true, rankID},
+		{"LocalListOfEnum", mkFile("H", graph("H", nil, []ir.Func{{
+			Name: "Run",
+			Body: &ir.Block{Stmts: []*ir.Stmt{
+				{Kind: ir.StmtVarDecl, Payload: &ir.VarDeclPayload{Name: "l", Declared: &listRankT}},
+			}},
+		}})), false, false, 0},
+		{"EntityViewField", mkFile("I", graph("I", []ir.Field{{Name: "V", Type: &entityCompT}}, nil)), false, true, compID},
+	}
+	for _, tc := range cases {
+		facts, bag := assembly.DeriveFacts([]*ir.File{tc.file}, tables, nil, nil)
+		if bag.HasErrors() {
+			t.Fatalf("%s: diags: %v", tc.name, bag.Items())
+		}
+		got := facts[tc.file.Path]
+		if got.Enums[rankID] != tc.wantEnum {
+			t.Errorf("%s: Enums[rank]=%v want %v (all=%v)", tc.name, got.Enums[rankID], tc.wantEnum, got.Enums)
+		}
+		if tc.wantComp {
+			if !got.Components[tc.wantCompID] {
+				t.Errorf("%s: Components[%d]=false want true (all=%v)", tc.name, tc.wantCompID, got.Components)
+			}
+		} else if len(got.Components) != 0 {
+			t.Errorf("%s: Components = %v, want empty", tc.name, got.Components)
+		}
+	}
+}
+
+func lit1() *ir.Expr {
+	return &ir.Expr{Kind: ir.ExprLiteral, Payload: &ir.LiteralPayload{Text: "1", Value: dialect.IntLiteralOf(1)}}
+}
