@@ -1,0 +1,29 @@
+{
+  "id": "io-fab-prepare",
+  "title": "Trial P2a: register onPrepareImport for fab (zip read + cache extraction off the mutex)",
+  "description": "Phase 12 P2a: the fab descriptor has onImport but no onPrepareImport, so ve()/prepass parallelism never applies: onImport T() reads the whole .fab zip and JSZip-parses Manifest.json (A()) inside _importSingleMutex on every open where the prepared result is absent, before w() can apply the promoted cache check. Add __fcFabPrep in the fab module reusing stock A()+w() (dup-UUID handling and skip preserved: any failure returns null so ve stores nothing usable and onImport re-runs stock A() itself; T() treats only truthy prepared results as ready, which is why failures must be null, not {success:false}). On cache-hit w() returns 2 and the manifest comes from the disk meta exactly as stock; on re-extract w() calls SaveCacheInfo which saves meta, so the prepared fingerprint (ve computes with-meta after prepare) matches _importSingle's meta. Registration gains onPrepareImport:__fcFabPrep. Gate: warm opens show fab importSingle-slow rows gone/shrunk, llf loop down, no duplicate-id dialogs or errors, fab objects render in scene.",
+  "risk": "medium",
+  "status": "trial",
+  "targets": [
+    {
+      "selector": {
+        "kind": "leafPrefix",
+        "value": "common~ED"
+      },
+      "patches": [
+        {
+          "id": "t0p0-fab-prep-fn",
+          "count": 1,
+          "find": "async function T(e,t,i,r){",
+          "replace": "async function __fcFabPrep(e,t){try{const a2=n.V.Get(o.B),s2=n.V.Get(c.Ol);let l=await A(e,t,null,a2,s2);if(null==l||\"skip\"===l)return null;let r2=await w(t,a2,e,s2,l);return 0!==r2?{success:!0}:null}catch(_){return null}}async function T(e,t,i,r){"
+        },
+        {
+          "id": "t0p1-fab-reg",
+          "count": 1,
+          "find": "neverSave:!0,onImport:T,onCollectPackageDeps:",
+          "replace": "neverSave:!0,onImport:T,onPrepareImport:__fcFabPrep,onCollectPackageDeps:"
+        }
+      ]
+    }
+  ]
+}
