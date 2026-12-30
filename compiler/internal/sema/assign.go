@@ -92,6 +92,10 @@ func AssignCompat(inContainer bool) CompatCtx {
 // nil literal against the declared result type (probe: return
 // nil accepted for int/float/bool/enum results alike), so nil
 // fits any valid result type here, unlike plain assignment.
+// NOTE (probe 2026-12-30): valued returns are not type-checked
+// against the result at all in stock, so checkReturn no longer
+// consults this context; the compat-core cell remains pinned
+// by cast tests as the [accept T] decision semantics.
 func ReturnCompat() CompatCtx {
 	return CompatCtx{Kind: CompatReturn}
 }

@@ -397,7 +397,7 @@ partial component Foo {
 	graph := parse(3, "Assets/G.fcg", `
 static graph G {
   func Run(e entity<Foo>) int {
-    return e.A + e.B
+    return e<Foo>.A + e<Foo>.B
   }
 }
 `)
@@ -724,8 +724,8 @@ graph G {
   func Run(p entity<Player>) int {
     Touch(p)
     TouchBase(p)
-    var u int = p.UserUID
-    var ok bool = p.AllDataLoaded
+    var u int = p<Player>.UserUID
+    var ok bool = p<Player>.AllDataLoaded
     if ok {
       return u
     }

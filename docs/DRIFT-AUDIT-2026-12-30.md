@@ -391,6 +391,40 @@ locals) — fish-it is the clean three-way lane.
     (deterministic on re-run; ItemConfigs_Client and
     RewardRandomConfig now canonical-equal), 0 diags
     everywhere.
+26. **Domain verdict sweep #2: return laxness, missing
+    return, direct component field** (2026-12-30; 145
+    stock-vs-candidate probes across assign/control/enum/
+    tuple/component/collections/operators/calls/casts/
+    graph-refs, stock dac143c3): operators, control,
+    collections, tuple, calls and casts already match
+    stock on every probed cell. Three divergences fixed:
+    (a) valued returns are NOT type-checked against the
+    declared result in stock (string-from-int,
+    List<string>-from-List<int>, wrong tuple, wrong
+    entity<Comp> all accept) — checkReturn's compat diag
+    removed; decl-init/assign stay strict, and a bare
+    return in a value func / value in a void func still
+    reject. (b) Result-declared named funcs need a
+    syntactic valued return somewhere in the body
+    (Error_MissingReturn): if/while/for-only returns count,
+    returns inside nested anon funcs count for the outer
+    func, anon funcs themselves are exempt. (c) Component
+    fields require the accessor form (e<Comp>.Field);
+    plain e.Field on an entity<Comp> value rejects
+    (Error_UnsupportedDynamicRef). Fixtures:
+    `testdata/corpus_v1/sema-verdicts` (12 cases,
+    `TestCheckerVerdictFixtures`); three pre-existing
+    candidate-only tests corrected to stock-legal shapes
+    (accessor form in component-merge tests; fail-closed
+    session fixture now uses decl-init mismatch). No
+    ProducerVersion bump (verdicts only for previously
+    divergent programs). Frozen 6-project parity
+    byte-identical counts, 0 diags. Residual found, not
+    fixed: anon funcs in non-static graphs — stock accepts,
+    candidate emit rejects (`anon func in non-static
+    graph`, V1 static-only slot table). No frozen project
+    uses the shape; needs an emit slot-model probe of its
+    own before touching.
 
 ## Post-fix 6-project audit (2026-12-30, frozen snapshots)
 

@@ -152,10 +152,13 @@ func TestCompileFailClosed(t *testing.T) {
 func SessionRequestBad() session.Request {
 	return session.Request{
 		Generation: fakeGeneration(),
+		// Decl-init mismatch: stock rejects (return-type
+		// mismatch alone is stock-legal, probes 2026-12-30).
 		Files: []source.File{{Path: "Assets/Bad.fcg", Bytes: []byte(`
 static graph Bad {
   func Run() int {
-    return "not an int"
+    var x int = "not an int"
+    return x
   }
 }
 `)}},

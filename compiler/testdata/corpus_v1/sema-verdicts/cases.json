@@ -1,0 +1,17 @@
+{
+  "comment": "Stock-probed (fccompile dac143c3, 2026-12-30) accept/reject verdicts per domain, pinned at the sema layer (reject-vs-accept only; diagnostic rule text/counts not pinned). Findings baked in: stock does NOT check a valued return against the declared result type (any value type accepts; decl-init and assignment DO check), a result-declared named func needs at least one syntactic valued return anywhere in its body (nested anon returns count; if/while/for-only returns count; anon funcs themselves are exempt), and component fields are only reachable through the e<Comp>.Field accessor (direct e.Field on an entity<Comp> value rejects in stock).",
+  "cases": [
+    {"id": "accessor-field-ok", "expect": "accept"},
+    {"id": "decl-init-mismatch", "expect": "reject"},
+    {"id": "direct-component-field", "expect": "reject"},
+    {"id": "missing-return", "expect": "reject"},
+    {"id": "return-bare-in-value-func", "expect": "reject"},
+    {"id": "return-floatlit-from-int", "expect": "accept"},
+    {"id": "return-in-anon-only", "expect": "accept"},
+    {"id": "return-in-if", "expect": "accept"},
+    {"id": "return-int-from-bool-func", "expect": "accept"},
+    {"id": "return-liststr-var", "expect": "accept"},
+    {"id": "return-str-from-int", "expect": "accept"},
+    {"id": "void-return-value", "expect": "reject"}
+  ]
+}

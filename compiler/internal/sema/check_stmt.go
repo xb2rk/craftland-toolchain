@@ -142,11 +142,146 @@ func (c *checker) checkReturn(st *ast.ReturnStmt) {
 		}
 		return
 	}
+	// Stock binds the return expression against the result
+	// type (contextual literals, nil) but does NOT check the
+	// value's type against it: string-from-int, float-from-
+	// int, List<string>-from-List<int>, wrong tuple and
+	// wrong entity<Comp> all compile in stock (probes
+	// 2026-12-30, sema-verdicts fixtures). Decl-init and
+	// assignment contexts DO check (AssignCompat).
 	c.checkExprExpected(st.Value, rc.result)
-	if vv := c.valueOf(st.Value); (vv.Type.Valid() || vv.Form.Kind == FormNil) &&
-		!c.reg.CompatibleValue(rc.result, vv, ReturnCompat()) {
-		c.diag(RuleSemaAssignMismatch, st.Value.Span(), "return value does not fit result type")
+}
+
+// bodyHasValuedReturn reports whether a function body holds
+// at least one `return <value>` statement anywhere — nested
+// blocks and nested anon-func bodies included (stock
+// Error_MissingReturn is syntactic: an if-only or
+// while-only return satisfies it, and a return inside an
+// anon func counts for the enclosing named func; anon
+// funcs themselves are exempt, probes 2026-12-30).
+func bodyHasValuedReturn(b *ast.BlockStmt) bool {
+	return b != nil && stmtsHaveValuedReturn(b.Stmts)
+}
+
+func stmtsHaveValuedReturn(stmts []ast.Stmt) bool {
+	for _, s := range stmts {
+		if stmtHasValuedReturn(s) {
+			return true
+		}
 	}
+	return false
+}
+
+func stmtHasValuedReturn(s ast.Stmt) bool {
+	switch st := s.(type) {
+	case *ast.BlockStmt:
+		return stmtsHaveValuedReturn(st.Stmts)
+	case *ast.ReturnStmt:
+		return st.Value != nil
+	case *ast.IfStmt:
+		if blockHasValuedReturn(st.Then) {
+			return true
+		}
+		return st.Else != nil && stmtHasValuedReturn(st.Else)
+	case *ast.WhileStmt:
+		return blockHasValuedReturn(st.Body)
+	case *ast.ForStmt:
+		return blockHasValuedReturn(st.Body)
+	case *ast.SwitchStmt:
+		for _, cl := range st.Clauses {
+			if stmtsHaveValuedReturn(cl.Body) {
+				return true
+			}
+		}
+		return false
+	case *ast.VarDeclStmt:
+		return st.Decl != nil && exprHasValuedReturn(st.Decl.Init)
+	case *ast.AssignStmt:
+		return exprHasValuedReturn(st.Target) || exprHasValuedReturn(st.Value)
+	case *ast.FuncPointAssignStmt:
+		return exprHasValuedReturn(st.Target) || exprHasValuedReturn(st.Value)
+	case *ast.SelfModifyStmt:
+		return exprHasValuedReturn(st.Target)
+	case *ast.CallStmt:
+		if exprHasValuedReturn(st.Callee) {
+			return true
+		}
+		for _, a := range st.Args {
+			if exprHasValuedReturn(a) {
+				return true
+			}
+		}
+		return false
+	case *ast.ExprStmt:
+		return exprHasValuedReturn(st.Expr)
+	}
+	return false
+}
+
+func blockHasValuedReturn(b *ast.BlockStmt) bool {
+	return b != nil && stmtsHaveValuedReturn(b.Stmts)
+}
+
+// exprHasValuedReturn reports whether an expression subtree
+// holds an anon func whose body contains a valued return.
+func exprHasValuedReturn(e ast.Expr) bool {
+	switch v := e.(type) {
+	case *ast.AnonFuncExpr:
+		return blockHasValuedReturn(v.Body)
+	case *ast.BinaryExpr:
+		return exprHasValuedReturn(v.Left) || exprHasValuedReturn(v.Right)
+	case *ast.UnaryExpr:
+		return exprHasValuedReturn(v.Value)
+	case *ast.ParenExpr:
+		return exprHasValuedReturn(v.Value)
+	case *ast.CastExpr:
+		return exprHasValuedReturn(v.Value)
+	case *ast.CallExpr:
+		if exprHasValuedReturn(v.Callee) {
+			return true
+		}
+		for _, a := range v.Args {
+			if exprHasValuedReturn(a) {
+				return true
+			}
+		}
+	case *ast.MemberExpr:
+		return exprHasValuedReturn(v.Object)
+	case *ast.IndexExpr:
+		return exprHasValuedReturn(v.Object) || exprHasValuedReturn(v.Index)
+	case *ast.GenericPostfixExpr:
+		return exprHasValuedReturn(v.Object)
+	case *ast.ListLitExpr:
+		for _, el := range v.Elems {
+			if exprHasValuedReturn(el) {
+				return true
+			}
+		}
+	case *ast.VectorLitExpr:
+		for _, el := range v.Elems {
+			if exprHasValuedReturn(el) {
+				return true
+			}
+		}
+	case *ast.MapLitExpr:
+		for _, it := range v.Items {
+			if exprHasValuedReturn(it.Key) || exprHasValuedReturn(it.Value) {
+				return true
+			}
+		}
+	case *ast.TupleLitExpr:
+		for _, f := range v.Fields {
+			if exprHasValuedReturn(f.Value) {
+				return true
+			}
+		}
+	case *ast.LocStringLitExpr:
+		if exprHasValuedReturn(v.Text) {
+			return true
+		}
+		return v.Args != nil && exprHasValuedReturn(v.Args)
+	}
+	return false
 }
 
 func (c *checker) checkVarDecl(decl *ast.VarDecl) {

@@ -207,6 +207,13 @@ func (c *checker) checkFuncDecl(fn *ast.FuncDecl) {
 	c.loops = &LoopState{}
 	if fn.Body != nil {
 		c.checkBlockShared(fn.Body)
+		// Stock Error_MissingReturn (probe 2026-12-30): a
+		// result-declared named func needs at least one
+		// syntactic valued return in its body (nested anon
+		// returns count; see bodyHasValuedReturn).
+		if sig.HasResult && !bodyHasValuedReturn(fn.Body) {
+			c.diag(RuleSemaReturnMismatch, fn.Span(), "missing return statement in function %s", fn.Name)
+		}
 	}
 	c.loops = savedLoops
 	c.rets = c.rets[:len(c.rets)-1]

@@ -406,6 +406,18 @@ func (c *checker) ruleMemberTypedObject(v *ast.MemberExpr, expected *TypeHandle)
 	if objT.Class == TypeGeneric {
 		if p, ok := objT.Payload.(*GenericTypePayload); ok && p.Family == dialect.FamilyEntity && len(p.Args) == 1 {
 			if argTarget, isNamed := namedTarget(p.Args[0]); isNamed {
+				// Component fields are reachable only through
+				// the accessor form e<Comp>.Field; a plain
+				// e.Field on an entity<Comp> value is stock
+				// Error_UnsupportedDynamicRef (probe
+				// 2026-12-30). The accessor object is a
+				// GenericPostfixExpr (possibly parenthesized);
+				// both forms otherwise share the same handle.
+				if argTarget.Kind == KindComponent && !isAccessorObject(v.Object) {
+					c.diag(RuleSemaOperandInvalid, v.NameSpan, "component field %s requires the <Comp> accessor", v.Name)
+					c.record(v, Resolved{})
+					return TypeHandle{}, true
+				}
 				return c.memberOfNamed(v, argTarget, v.Object, expected)
 			}
 		}
@@ -415,6 +427,20 @@ func (c *checker) ruleMemberTypedObject(v *ast.MemberExpr, expected *TypeHandle)
 		return c.memberOfNamed(v, target, v.Object, expected)
 	}
 	return TypeHandle{}, false
+}
+
+// isAccessorObject reports whether a member object is in
+// accessor form (e<Comp>, possibly parenthesized) as opposed
+// to a plain entity-typed value.
+func isAccessorObject(e ast.Expr) bool {
+	for {
+		if p, ok := e.(*ast.ParenExpr); ok {
+			e = p.Value
+			continue
+		}
+		_, ok := e.(*ast.GenericPostfixExpr)
+		return ok
+	}
 }
 
 // memberOfNamed resolves a member on a named component/graph
