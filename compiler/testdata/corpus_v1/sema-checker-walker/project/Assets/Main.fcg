@@ -71,4 +71,25 @@ graph Main {
   event Pulse(amount int) {
     Score += amount
   }
+
+  // Regression (Steal-An-Egg HudActivities.fcg:779): a typed
+  // local shadowing an outer collection reads the OUTER
+  // variable in its own initializer (V1 bindLocal binds the
+  // initializer before declaring the slot).
+  func ShadowedInit(items List<int>) int {
+    var first int = items[0]
+    var items int = items[first]
+    return items + first
+  }
+
+  func ShadowedInitInRange(widgets List<string>, types List<int>) int {
+    var total int = 0
+    for key, w in widgets {
+      var types int = types[key]
+      if w == "" {
+        total += types
+      }
+    }
+    return total
+  }
 }

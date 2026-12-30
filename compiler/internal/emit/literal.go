@@ -4,7 +4,6 @@ import (
 	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/ir"
-	"craftland/compiler/internal/sema"
 	"craftland/compiler/internal/wire"
 )
 
@@ -27,14 +26,19 @@ func (b *builder) encodeLiteral(lit *ir.LiteralPayload, target ir.TypeRef, span 
 }
 
 // zeroValue builds the declaration-default zero VarValue for
-// a type. Named define types (KindType decls: SpriteID,
-// AssetConfigID, …) zero to the empty VarValue regardless of
-// their scalar base — stock probe 2026-12-30: define-typed
-// fields omit VarDef.Value and define-typed locals carry
-// VarValue{}, never the base carrier's zero. All other types
-// use carrierZeroValue.
+// a type. Every named type (define KindType, enum KindEnum,
+// alias KindAlias, …) zeros to the empty VarValue regardless
+// of its scalar base — stock probes: define-typed fields omit
+// VarDef.Value and define-typed locals carry VarValue{}
+// (2026-12-30, digapet SpriteID), and enum-typed locals carry
+// VarValue{} too (StealAPet ItemType int-enum and RarityEnum
+// string-enum locals, shadow-compared 2026-12-30). This mirrors
+// V1 carrier ZeroWire, which resolves the zero by carrier NAME:
+// named types have no carrier-name entry, so they fall through
+// to the empty VarValue while plain scalar spellings get their
+// carrier zero. All other types use carrierZeroValue.
 func (b *builder) zeroValue(t ir.TypeRef) *wire.Msg {
-	if p, ok := t.Payload.(*ir.NamedTypePayload); ok && p.Symbol.Kind == sema.KindType {
+	if _, ok := t.Payload.(*ir.NamedTypePayload); ok {
 		return wire.NewMsg(wire.MsgVarValue)
 	}
 	return b.carrierZeroValue(t)

@@ -338,8 +338,8 @@ func TestCheckerRefKinds(t *testing.T) {
 	}
 	// For range/index stmts carry step/index facts; index for first.
 	fors := findFors(main)
-	if len(fors) != 2 {
-		t.Fatalf("fors = %d, want 2", len(fors))
+	if len(fors) != 3 {
+		t.Fatalf("fors = %d, want 3 (index loop, range loop, shadowed-init range regression)", len(fors))
 	}
 	for _, f := range fors {
 		r, ok := res.ByNode[f]

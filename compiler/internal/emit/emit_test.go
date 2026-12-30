@@ -332,7 +332,7 @@ func TestEmitCollectionZeroValues(t *testing.T) {
 func TestEmitDefineZeroValues(t *testing.T) {
 	intT := intType()
 	strT := scalar(dialect.BuiltinString)
-	defineRef := func(name string, carrier dialect.BuiltinType, id dialect.ID) ir.TypeRef {
+	namedRef := func(name string, carrier dialect.BuiltinType, id dialect.ID, kind sema.Kind) ir.TypeRef {
 		scalar := dialect.ScalarInt
 		if carrier == dialect.BuiltinString {
 			scalar = dialect.ScalarString
@@ -342,14 +342,19 @@ func TestEmitDefineZeroValues(t *testing.T) {
 			Scalar:        scalar,
 			ScalarCarrier: carrier,
 			Payload: &ir.NamedTypePayload{
-				Symbol: sema.SymbolID{Origin: sema.OriginBuiltin, Module: "StdLibrary.fcc", Kind: sema.KindType, Name: name},
+				Symbol: sema.SymbolID{Origin: sema.OriginBuiltin, Module: "StdLibrary.fcc", Kind: kind, Name: name},
 				Name:   name,
 			},
 			IDs: ir.TypeIDs{Storage: id, HasStorage: true},
 		}
 	}
+	defineRef := func(name string, carrier dialect.BuiltinType, id dialect.ID) ir.TypeRef {
+		return namedRef(name, carrier, id, sema.KindType)
+	}
 	spriteT := defineRef("SpriteID", dialect.BuiltinString, 214)
 	configT := defineRef("AssetConfigID", dialect.BuiltinInt, 282)
+	enumStrT := namedRef("RarityEnum", dialect.BuiltinString, 9100, sema.KindEnum)
+	aliasIntT := namedRef("ScoreAlias", dialect.BuiltinInt, 9200, sema.KindAlias)
 	files := []*ir.File{{
 		Path: "Assets/Main.fcg", Kind: ir.GraphFileKind,
 		Graph: &ir.Graph{
@@ -366,6 +371,10 @@ func TestEmitDefineZeroValues(t *testing.T) {
 						Payload: &ir.VarDeclPayload{Name: "a", NameSpan: sp(7, 9), Declared: &spriteT, Slot: 0}},
 					{Kind: ir.StmtVarDecl, Span: sp(8, 5),
 						Payload: &ir.VarDeclPayload{Name: "b", NameSpan: sp(8, 9), Declared: &intT, Slot: 1}},
+					{Kind: ir.StmtVarDecl, Span: sp(9, 5),
+						Payload: &ir.VarDeclPayload{Name: "c", NameSpan: sp(9, 9), Declared: &enumStrT, Slot: 2}},
+					{Kind: ir.StmtVarDecl, Span: sp(10, 5),
+						Payload: &ir.VarDeclPayload{Name: "d", NameSpan: sp(10, 9), Declared: &aliasIntT, Slot: 3}},
 				}},
 			}},
 		},
@@ -388,7 +397,7 @@ func TestEmitDefineZeroValues(t *testing.T) {
 	}
 	fns := res.Graphs[0].Msg.GetMessages(wire.Graph_Functions)
 	subs := fns[0].GetMessages(wire.FuncCaller_SubCallerData)
-	if len(subs) != 2 {
+	if len(subs) != 4 {
 		t.Fatalf("local decl subs = %d", len(subs))
 	}
 	ap := subs[0].GetMessages(wire.FuncCaller_Params)
@@ -404,6 +413,20 @@ func TestEmitDefineZeroValues(t *testing.T) {
 	}
 	if iv, ok := bp[1].GetVar(wire.VarValue_IntValue); !ok || iv != 0 {
 		t.Errorf("plain int local zero = %+v, want IntValue 0", bp[1])
+	}
+	// Enum- and alias-typed locals also zero to the empty
+	// VarValue (stock samples 2026-12-30: StealAPet ItemType
+	// int-enum local and RarityEnum string-enum local both carry
+	// VarValue{}; V1 ZeroWire resolves zero by carrier NAME, and
+	// named types have no carrier-name entry).
+	for i, name := range []string{"c", "d"} {
+		p := subs[2+i].GetMessages(wire.FuncCaller_Params)
+		if len(p) != 3 {
+			t.Fatalf("DefLocalVar(%s) params = %d", name, len(p))
+		}
+		if len(p[1].V) != 0 {
+			t.Errorf("named local %s zero = %+v, want empty VarValue", name, p[1])
+		}
 	}
 }
 
