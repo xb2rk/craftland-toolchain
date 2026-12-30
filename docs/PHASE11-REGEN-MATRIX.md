@@ -84,6 +84,35 @@ chưa chứng minh. Đợt 10:56 rơi vào khoảng slot `fccompile_external.exe
 quả. Chốt các đợt mồ côi cần trace ID xuyên view (11.5) hoặc patch mọi bản
 copy của host class trong candidate đo.
 
+## Addendum: bão regen 11:02:33–11:02:47 (quan sát tình cờ, cùng phiên)
+
+Ngay khi dựng snapshot watcher, editor vào một vòng lặp regen thuần:
+**38 lần `GenerateEditorLib` liên tiếp trong ~14 giây** (mỗi lần 56–138ms,
+cách nhau 0,1–0,7s), **không kèm một lần spawn compile nào** (dedupe log:
+38 dòng `took`, 0 dòng `spawn`). Nguồn gọi nằm ngoài đường compile
+(ứng viên: import-registration / panel resource tự refresh — tác nhân tại
+11:02:33 chưa xác định, đang hỏi người vận hành).
+
+Snapshot symbol trong suốt vòng bão cho thấy **cơ chế churn đã lộ mặt**:
+
+- Mọi cặp snapshot liên tiếp chỉ khác đúng **một leaf**:
+  `FileSpaces[0].Symbol.Enums[2].Items` của enum `EResPrefab`
+  (ID `-673074` ổn định tuyệt đối; diff tool phân loại `structure` vì độ
+  dài list đổi).
+- Số item trôi dần kèm jitter: 223 → 205 → 202 → 203 → 198 → 199 → 196 →
+  (một snapshot 0-byte bắt giữa lúc ghi) → 186 → 185. Item của snapshot
+  ít hơn là **tập con đúng nguyên văn** của snapshot đầy hơn (0 item chỉ
+  có ở phía ít) — danh tính từng item ổn định, chỉ **tập thu thập được**
+  thay đổi. Đây là producer resource enum chạy đua với trạng thái
+  lazy-load (khớp với `GenerateEnumsSymbol` lạnh 232–453ms ở 11.2).
+- `NameSpace.Name` (`u61z4Fw9`) **không đổi** qua toàn bộ bão — ứng viên
+  churn ban đầu bị loại cho cặp này.
+
+Hệ quả cho 11.4: ổn định hoá symbol trước hết phải xử lý **tính đầy đủ
+không xác định của collection** (producer thu thập được bao nhiêu resource
+tuỳ nhịp nạp), không phải random ID. Hash tái diễn ở bảng trên là các
+trạng thái tập con lặp lại.
+
 ## Ma trận kịch bản 11.3 — trạng thái
 
 | Kịch bản | Trạng thái | Ghi chú |
@@ -96,6 +125,7 @@ copy của host class trong candidate đo.
 | Thêm enum/component/event/graph/resource (mỗi loại một lần) | TODO | chờ phiên editor có snapshot watcher |
 | Xoá một symbol trên | TODO | như trên |
 | Đổi tên project | TODO | như trên; kỳ vọng NameSpace/symbol đổi thật |
+| No-op regen loop ngoài đường compile | DONE (quan sát) | bão 38 lần/14s lúc 11:02:33, 0 spawn; trần chứng EResPrefab ở addendum |
 | No-op Run ×2 liên tiếp (không save ở giữa) | TODO | chốt câu hỏi dedupe-coalesce có bắt được cặp này không |
 
 ## Hạ tầng đã dựng cho các kịch bản TODO

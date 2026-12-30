@@ -77,8 +77,12 @@ def diff(a, b, path, out):
 
 
 def summarize(a_path, b_path):
-    a = json.load(open(a_path, encoding="utf-8"))
-    b = json.load(open(b_path, encoding="utf-8"))
+    try:
+        a = json.load(open(a_path, encoding="utf-8"))
+        b = json.load(open(b_path, encoding="utf-8"))
+    except Exception as e:
+        print(f"\nSKIP unreadable snapshot pair: {a_path} vs {b_path} ({e})")
+        return Counter()
     out = []
     diff(a, b, "", out)
     by = Counter(c for c, _, _, _ in out)
