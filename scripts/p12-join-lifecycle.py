@@ -107,6 +107,9 @@ def main():
     events += load_lifecycle(os.path.join(TEMP, "fc12-lifecycle.jsonl"))
     events += load_dedupe(os.path.join(TEMP, "fc-compile-dedupe.log"))
     events += load_telemetry(os.path.join(LOCAL, "craftland-toolchain", "cache", "fcwrap-telemetry.jsonl"))
+    # Mid-session cache churn (2026-12-30) moved the live cache root
+    # aside to cache_failed; include it so no pairing rows are lost.
+    events += load_telemetry(os.path.join(LOCAL, "craftland-toolchain", "cache_failed", "fcwrap-telemetry.jsonl"))
     events.sort(key=lambda e: e[0])
 
     shown = 0

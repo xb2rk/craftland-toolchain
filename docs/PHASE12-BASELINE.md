@@ -1,0 +1,87 @@
+# Phase 12.0 Baseline — chuỗi index → project → editor → Run → gameview đo thật
+
+Ngày: 2026-12-30, phiên 15:36–15:49 local trên PlantsVsZombiesFCC, candidate
+production + lifecycle probe (`trial-lifecycle-timing`, `e54ce037…`).
+Probe: entry-init từng window, project-load start/end, project-loaded
+event, `RunGame` mở cửa sổ, `_OnBuild`, mọi `WrapSpan`/`WrapTransaction`
+(exportFCG/scene/UI/loc/resource, visit/atlas/strategy, finalExport,
+upload/applyForServer, tx:build) về `%TEMP%/fc12-lifecycle.jsonl` (190 dòng),
+join với dedupe log + telemetry bằng `scripts/p12-join-lifecycle.py`.
+
+Caveat kiểm soát phiên: người dùng làm việc thật giữa các run (sửa scene,
+đóng/mở project) nên input giữa các run không giống hệt — số liệu dưới đây
+là phân bố quan sát, không phải A/B có kiểm soát. Lần build 15:44 bị abort
+dở dang bởi thao tác đóng/mở project, loại khỏi thống kê. Thư mục cache
+bị thay giữa phiên (xem Finding 4) nên telemetry của phần lớn run bị mất;
+span durations từ probe là nguồn chính.
+
+## Cold launch + project load
+
+| Mốc | Thời gian (local) | Delta |
+| --- | --- | --- |
+| main entry-init | 15:36:09.048 | — |
+| index entry-init | 15:36:09.919 | +0,87s |
+| editorview entry-init | 15:36:13.800 | +3,88s |
+| project-load-start | 15:36:18.548 | +4,75s (gồm thời gian người dùng bấm mở project — cận trên) |
+| project-load-end | 15:36:40.889 | **LoadProject = 22.341ms** |
+| load compile (spawn editor) | 15:36:42.510, span:compile 2.529s | regen 2.263ms |
+
+Mở lại project (15:44): editor entry-init → load-start +4,6s (thao tác
+người dùng), **LoadProject = 13.953ms**, load compile span 1.857s.
+
+## Các lần Run (tx:build và các span con chính, ms)
+
+| Run (giờ local) | tx:build | exportFCG (trong đó compile) | visit | atlas | strategy | resourceExport (cha) | finalExport | upload+applyForServer | rungame-window | debugview entry→loaded |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 15:36 lần đầu | **31.774** | 1.796 (388) | 13.490 | 9.295 | 1.918 | 24.907 | 4.760 | 584+2.461 | 1.176 | 10,28s |
+| 15:38 | 18.490 | 1.451 (522) | 2.291 | 4.766 | 2.653 | 11.003 | 4.901 | 1.487+3.276 | 1.210 | 8,19s |
+| 15:41 | 15.439 | 3.209 (1.733) | 2.356 | 4.085 | 1.366 | 8.776 | 2.621 | 699+1.958 | 1.178 | 9,17s |
+| 15:46 | 19.149 | 1.906 (404) | 2.422 | 9.663 | 1.550 | 13.915 | 2.910 | 765+2.074 | 1.036 | 8,09s |
+| 15:48 | 9.141 | 2.047 (414) | 2.025 | 691 | 1.420 | 4.337 | 2.455 | 518+1.504 | 1.064 | 10,79s |
+| 15:49 | 9.693 | 2.666 (1.746) | 1.865 | 678 | 1.469 | 4.239 | 2.533 | 554+1.525 | 1.098 | 8,59s |
+
+Median warm (5 run sau lần đầu): tx:build **15.439ms** (9.141–19.149),
+exportFCG 2.047ms, visit 2.291ms, atlas 4.085ms, strategy 1.469ms,
+resourceExport 8.776ms, finalExport 2.621ms, upload+applyForServer ~2,7s
+cộng lại, rungame-window ~1,1s ổn định.
+
+## Findings
+
+1. **Chi phí Run nằm ở export tài nguyên, không phải compiler.** exportFCG
+   (kể cả compile spawn) chỉ ~2s median trong tx:build warm ~15,4s. Cụm
+   resourceExport (visit → meshCombine → atlas → strategy, chạy tuần tự
+   theo span) + finalExport (~2,6s) + upload/applyForServer chiếm phần lớn.
+2. **Cold penalty tập trung ở visit/atlas:** visit 13,5s lần đầu → ~2s warm;
+   atlas 9,3s → 0,7–9,7s (biến thiên theo tập tài nguyên dirty từng run,
+   không đơn điệu theo thời gian).
+3. **Hộp đen lớn nhất: debugview/gameview client load.** Từ debugview
+   entry-init tới project-loaded-event mất **8,1–10,8s mọi run, không ấm
+   lên**. Các probe 6907 (BUS slave `loadProject`/env-ready) **không bao
+   giờ bắn** trong Run thường — đường `loadData` song song hoá sẵn có
+   (mesh/bus/pvr trials) nhắm vào BUS preview, không phải đường Run chính.
+   12.1 phải probe lại đường load phía client (loadFiles/scene load trong
+   debugview) trước khi quyết định tối ưu gì.
+4. **Anomaly telemetry/cache:** giữa phiên, thư mục cache bị thay
+   (`cache_failed/` xuất hiện 15:41, `cache/` tái tạo 15:49 với 1 blob
+   25MB). Không có code path nào trong repo tạo `cache_failed` (grep 0 hit)
+   — nghi thao tác ngoài (chuyển thư mục cache khi swap binary). Hệ quả:
+   telemetry 15:36–15:40 mất, run 15:49 là `cache=miss` đúng nghĩa cache
+   lạnh mới. Baseline này dựa vào span durations thay thế.
+5. **Smart guard (partial):** trong toàn phiên chỉ có hai editor-spawn,
+   đều ngay sau hai lượt project-load; không có editor-compile nền nào
+   ngoài load. Không có `.fcg` nào có mtime mới trong cửa sổ phiên, nên
+   nhánh "sửa script + save → vẫn compile" chưa được tách riêng — cần một
+   phiên có ghi mốc thao tác để chốt.
+6. Entry-init cho thấy editorview window được tạo ~4,8s sau main dù project
+   chưa mở (cửa sổ editor dựng sẵn chờ openProject) — phần boot tối đa
+   hoá bằng việc mở cửa sổ song song, không phải tuần tự.
+
+## Chốt cho 12.1+
+
+- Probe v2 cho đường load phía client (debugview: entry → loadFiles →
+  scene ready) trước mọi tối ưu gameview.
+- Đánh giá lại giá trị của bốn trial song song hoá `loadData` sau probe v2:
+  nếu chúng chỉ tác động BUS preview thì giữ trial cho đúng phạm vi đó,
+  không tính vào ngân sách Run.
+- Mục tiêu đo tiếp theo: tách `visit` và `atlas` warm (2–10s biến thiên)
+  theo tập file dirty; finalExport ~2,6s ổn định là ứng viên nén sau.
