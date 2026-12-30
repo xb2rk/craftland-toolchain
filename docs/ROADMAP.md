@@ -858,9 +858,16 @@ compiler trước khi rework editor guard. Phần tự-sinh-EditorGenLib gốc g
   đổi tên project quyết định skip (lý do trong ma trận; watcher + diff vẫn
   armed cho thay đổi phát sinh cơ hội). Hạ tầng:
   `scripts/p11-symbol-watch.ps1`, `p11-symbol-diff.py`.
-- **11.4 Identity quyết định**: đánh giá `editorgen-stable-ids` (chỉ resource enum IDs,
-  hash input, bail-out im lặng, Res graph ID chưa ổn định) rồi chọn một đường:
-  stabilize trong app.asar / canonicalize phía compiler / tự sinh / hybrid — có kiểm chứng.
+- **11.4 Identity quyết định — DONE 2026-12-30 (hybrid)** (`docs/PHASE11-IDENTITY.md`):
+  compiler canonical hoá duy nhất hậu tố registration của Res (không tiêu thụ
+  graph ID của snapshot — an toàn đã chứng minh bằng caller grep),
+  `SemanticDigest` nay tách khỏi strict `Digest` ở tầng generation; ERes enum
+  IDs giữ strict phía compiler vì chúng vào wire qua `joinEditorWireIDs`, việc
+  ổn định thuộc app.asar (`editorgen-stable-ids`, giữ nguyên cơ chế, nay warn
+  khi bail-out); producer completeness (tập/giá trị item) giữ strict cố ý —
+  L3 miss là đúng. Tự sinh headless bị bác bỏ (manager state trong RAM).
+  Kiểm chứng: test đỏ→xanh mới, probe 37 snapshot thật phân biệt trọn vẹn,
+  strict-build hai baseline sạch, parity pin re-pin `7cbca5a0…`.
 - **11.5 Pairing protocol**: chốt contract env/telemetry hai chiều (kind, purpose,
   trace ID, EditorGen digest thay boolean ready, changed-files, structured diagnostics).
 - **11.6 Editor guard rework**: chỉ sau 11.1–11.4 có bằng chứng — đánh giá lại

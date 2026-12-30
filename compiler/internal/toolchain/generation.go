@@ -16,7 +16,10 @@ import (
 // content only. RawDigest additionally covers raw EditorGen lib
 // bytes (audit; changes on every editor regeneration). This
 // split is the V1/V2 lesson of DEBT-009: volatile registration
-// IDs must not bust identity.
+// IDs must not bust identity. The semantic half uses the
+// snapshot's canonical digest (registration suffixes normalized,
+// everything else strict — see EditorSnapshot.SemanticDigest);
+// the raw half keeps the strict snapshot digest.
 //
 // There is deliberately no dialect.Descriptor field (V3 carried
 // one): the dialect carrier table is global immutable vocabulary,
@@ -93,27 +96,38 @@ func (g *Generation) IdentityParts(sourcesDigest string, mode, gateContext int, 
 // NewGenerationFull additionally records EditorGen lib sources,
 // the parsed editor snapshot, and its stable fingerprint.
 // RawDigest covers every input byte digest including editor
-// libs; SemanticDigest (also in Digest) covers the same stable
-// inputs but replaces editor lib digests with the stable
-// fingerprint, so a regeneration that only rerandomizes volatile
-// IDs keeps the semantic identity.
+// libs and the strict snapshot digest; SemanticDigest (also in
+// Digest) covers the same stable inputs but replaces editor lib
+// digests with the stable fingerprint and the strict snapshot
+// digest with its canonical form (registration suffixes
+// normalized), so a regeneration that only rerandomizes the Res
+// registration suffix keeps the semantic identity while real
+// producer-state changes (enum IDs/values, collected items)
+// still bust it.
 func NewGenerationFull(id string, mirror *Mirror, libs, editorLibs []source.File, editorStable string, editor *EditorSnapshot) *Generation {
 	g := &Generation{ID: id, Mirror: mirror, Libs: libs, EditorLibs: editorLibs, EditorStable: editorStable, Editor: editor}
 	base := [][]byte{[]byte(id)}
+	semBase := [][]byte{[]byte(id)}
 	if mirror != nil {
 		d := mirror.Digest()
 		base = append(base, []byte("mirror"), d[:])
+		semBase = append(semBase, []byte("mirror"), d[:])
 	} else {
 		base = append(base, []byte("mirror:none"))
+		semBase = append(semBase, []byte("mirror:none"))
 	}
 	if editor != nil {
 		d := editor.Digest()
 		base = append(base, []byte("editor"), d[:])
+		sd := editor.SemanticDigest()
+		semBase = append(semBase, []byte("editor"), sd[:])
 	} else {
 		base = append(base, []byte("editor:none"))
+		semBase = append(semBase, []byte("editor:none"))
 	}
 	for _, f := range libs {
 		base = append(base, []byte("lib"), []byte(f.Path), f.Digest[:])
+		semBase = append(semBase, []byte("lib"), []byte(f.Path), f.Digest[:])
 	}
 	rawParts := append([][]byte{}, base...)
 	for _, f := range editorLibs {
@@ -125,7 +139,7 @@ func NewGenerationFull(id string, mirror *Mirror, libs, editorLibs []source.File
 		// the semantic identity is the raw identity.
 		g.SemanticDigest = g.RawDigest
 	} else {
-		semParts := append([][]byte{}, base...)
+		semParts := append([][]byte{}, semBase...)
 		semParts = append(semParts, []byte("editor-semantic"), []byte(editorStable))
 		g.SemanticDigest = contract.SumParts(semParts...)
 	}

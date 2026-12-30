@@ -319,7 +319,15 @@ func EditorFingerprintParts(data []byte) (stable, generation string, err error) 
 				for _, coll := range memberCollections {
 					for _, m := range em.collection(coll) {
 						if mm, ok2 := decodeFingerprintEntry(m); ok2 {
-							members = append(members, symMemberTriple{Collection: coll.name, Name: mm.name(), ID: mm.idString()})
+							// Enum Items carry their semantics in
+							// Value, not ID; keying the triple on ID
+							// alone made the stable projection blind
+							// to plain-enum value changes (11.4 probe).
+							idStr := mm.idString()
+							if coll.name == "Items" {
+								idStr = rawJSONValueString(mm.Value)
+							}
+							members = append(members, symMemberTriple{Collection: coll.name, Name: mm.name(), ID: idStr})
 						} else {
 							members = append(members, symMemberTriple{Collection: coll.name, Name: "", ID: rawJSONValueString(m)})
 						}

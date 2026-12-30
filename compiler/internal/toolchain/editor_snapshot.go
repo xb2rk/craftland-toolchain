@@ -249,7 +249,22 @@ func (e *EditorSnapshot) EffectiveSeed(floor uint64) uint64 {
 }
 
 // Digest is a deterministic digest of the snapshot tables.
-func (e *EditorSnapshot) Digest() contract.Digest {
+func (e *EditorSnapshot) Digest() contract.Digest { return e.digest(false) }
+
+// SemanticDigest is the identity digest: identical to Digest
+// except graph registration IDs are normalized to the bare
+// registration prefix. The compiler consumes no snapshot graph
+// IDs (GraphRegistrationID has no production caller), and the
+// Res registration suffix rerandomizes per editor module load
+// in stock, so including it would bust semantic identity once
+// per editor session for zero output change (Phase 11.4,
+// docs/PHASE11-IDENTITY.md). Everything else stays strict:
+// ERes enum IDs reach wire IDs via sema's editor join, and
+// producer-carried collections/values (EResPrefab item sets,
+// UI enum values) are real semantics whose changes must bust.
+func (e *EditorSnapshot) SemanticDigest() contract.Digest { return e.digest(true) }
+
+func (e *EditorSnapshot) digest(canonical bool) contract.Digest {
 	if e == nil {
 		return contract.Digest{}
 	}
@@ -296,9 +311,17 @@ func (e *EditorSnapshot) Digest() contract.Digest {
 	}
 	for _, site := range contract.SortedKeys(e.Graphs) {
 		g := e.Graphs[site]
-		parts = append(parts, []byte("graph"), []byte(site), []byte(g.ID))
+		gid := g.ID
+		if canonical {
+			gid = string(NormalizeSymbolBytes([]byte(gid)))
+		}
+		parts = append(parts, []byte("graph"), []byte(site), []byte(gid))
 		for _, field := range contract.SortedKeys(g.FieldIDs) {
-			parts = append(parts, []byte("graphfield"), []byte(field), []byte(g.FieldIDs[field]))
+			fid := g.FieldIDs[field]
+			if canonical {
+				fid = string(NormalizeSymbolBytes([]byte(fid)))
+			}
+			parts = append(parts, []byte("graphfield"), []byte(field), []byte(fid))
 		}
 	}
 	return contract.SumParts(parts...)

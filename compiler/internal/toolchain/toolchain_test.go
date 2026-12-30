@@ -243,6 +243,105 @@ func TestEditorFingerprintStableAcrossVolatileIDs(t *testing.T) {
 	}
 }
 
+// p11IdentityDoc builds a minimal EditorGenSymbol document varying
+// the three identity-relevant axes probed in Phase 11.4: the Res
+// registration suffix (session-random in stock), a positive ERes
+// enum ID (graph-map random domain, stabilized app.asar-side), and
+// a plain enum item value (producer-carried semantics).
+func p11IdentityDoc(registrationSuffix string, eresID int, modeValue string) []byte {
+	return []byte(`{"NameSpace":{"Name":"QUJD","UIDSeed":7},"FileSpaces":[
+		{"Path":"Lib.fcc","Symbol":{
+			"Components":[],"Events":[],"APIs":[],
+			"Enums":[
+				{"ID":` + itoa(eresID) + `,"Name":"EResPrefab","Items":[{"Name":"A","Value":"/1/x"}]},
+				{"ID":9100,"Name":"Mode","Items":[{"Name":"Off","Value":"` + modeValue + `"}]}
+			],
+			"Graphs":[{"ID":"EDITOR_GEN_RESOURCE_REGISTERATION_ID` + registrationSuffix + `","Name":"Res","Props":[{"Name":"f1","ID":"EDITOR_GEN_RESOURCE_REGISTERATION_ID` + registrationSuffix + `"}]}]
+		}}]}`)
+}
+
+func itoa(v int) string {
+	if v == 0 {
+		return "0"
+	}
+	neg := v < 0
+	if neg {
+		v = -v
+	}
+	var b []byte
+	for v > 0 {
+		b = append([]byte{byte('0' + v%10)}, b...)
+		v /= 10
+	}
+	if neg {
+		return "-" + string(b)
+	}
+	return string(b)
+}
+
+func TestEditorSnapshotSemanticDigestIgnoresRegistrationReroll(t *testing.T) {
+	mk := func(doc []byte) *toolchain.EditorSnapshot {
+		e, err := toolchain.ParseEditorSnapshot(doc, toolchain.DefaultEditorContract())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return e
+	}
+	a := mk(p11IdentityDoc("abc123", 123, "off"))
+	rerolled := mk(p11IdentityDoc("zz9900", 123, "off"))
+	if a.Digest() == rerolled.Digest() {
+		t.Fatal("strict Digest must differ when the registration suffix rerolls")
+	}
+	if a.SemanticDigest() != rerolled.SemanticDigest() {
+		t.Fatal("SemanticDigest must ignore registration-suffix rerolls (compiler consumes no snapshot graph IDs)")
+	}
+	// Safety pins: producer-state changes stay strict. ERes IDs reach
+	// wire IDs (sema joinEditorWireIDs), so they must bust identity;
+	// enum item values are producer semantics and must bust identity.
+	if b := mk(p11IdentityDoc("abc123", 456, "off")); a.SemanticDigest() == b.SemanticDigest() {
+		t.Fatal("SemanticDigest must differ when an ERes enum ID changes")
+	}
+	if b := mk(p11IdentityDoc("abc123", 123, "on")); a.SemanticDigest() == b.SemanticDigest() {
+		t.Fatal("SemanticDigest must differ when an enum item value changes")
+	}
+}
+
+func TestEditorFingerprintDistinguishesEnumItemValues(t *testing.T) {
+	s1, _, err := toolchain.EditorFingerprintParts(p11IdentityDoc("abc123", 123, "off"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s2, _, err := toolchain.EditorFingerprintParts(p11IdentityDoc("abc123", 123, "on"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s1 == s2 {
+		t.Fatal("stable fingerprint must distinguish a plain enum item value change")
+	}
+}
+
+func TestGenerationSemanticDigestIgnoresResReroll(t *testing.T) {
+	mirror, err := toolchain.ParseMirror(fixtureBytes(t, "mirror.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	mk := func(doc []byte) *toolchain.Generation {
+		ed, err := toolchain.ParseEditorSnapshot(doc, toolchain.DefaultEditorContract())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return toolchain.NewGenerationFull("gen", mirror, nil, nil, "stable:x", ed)
+	}
+	g1 := mk(p11IdentityDoc("abc123", 123, "off"))
+	g2 := mk(p11IdentityDoc("zz9900", 123, "off"))
+	if g1.SemanticDigest != g2.SemanticDigest {
+		t.Fatal("generation SemanticDigest must ignore Res registration rerolls")
+	}
+	if g1.RawDigest == g2.RawDigest {
+		t.Fatal("RawDigest must cover the strict snapshot digest")
+	}
+}
+
 func TestGenerationDigestSplit(t *testing.T) {
 	mirror, err := toolchain.ParseMirror(fixtureBytes(t, "mirror.json"))
 	if err != nil {
@@ -380,7 +479,11 @@ func TestEditorFingerprintGolden(t *testing.T) {
 		t.Fatal(err)
 	}
 	const (
-		wantStable     = "stable:e448149553456ca2c476477008673c5158ef12cd1f9524492cf97e30df789cd0"
+		// Stable re-pinned 2026-12-30 (Phase 11.4): enum Items now
+		// key on Value instead of the missing ID field, so plain
+		// enum value changes enter the fingerprint. One-time L3
+		// bust; correctness fix, not shape churn.
+		wantStable     = "stable:618beaf06a2d5ab269e05e5727293cca272bea4d473fa1ac658b1c381431eade"
 		wantGeneration = "generation:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
 	)
 	if stable != wantStable {

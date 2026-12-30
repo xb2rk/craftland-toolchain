@@ -22,7 +22,10 @@ const catalogDir = join(repoRoot, "asar", "v2", "catalog");
 // Re-pinned 2026-12-30 for the publish-route V||f||B label fix (194451d):
 // the only selected-spec change since 1a1dc0a2…, so the candidate change is
 // exactly that intentional label-expression change.
-const V1_OLD_CANDIDATE_SHA256 = "3797a4d233698e43a4fd4ee43bebcbb4ae97a63737c26ae1567e9817a20c6c0f";
+// Re-pinned again 2026-12-30 (Phase 11.4) for the editorgen-stable-ids
+// bail-out warn (v1 oracle spec updated in the same commit): the candidate
+// change is exactly the fcBail console.warn additions in that one spec.
+const V1_OLD_CANDIDATE_SHA256 = "7cbca5a0c33ed11a34b741884af0a79463c42afd033fa00e61472f40c93912b0";
 
 function sha256File(p: string): string {
   const { readFileSync } = require("node:fs") as typeof import("node:fs");
