@@ -76,6 +76,36 @@ cộng lại, rungame-window ~1,1s ổn định.
    chưa mở (cửa sổ editor dựng sẵn chờ openProject) — phần boot tối đa
    hoá bằng việc mở cửa sổ song song, không phải tuần tự.
 
+## Phiên 2 (probe v2, 15:55–16:09): ruột LoadProject và phía debugview
+
+Probe v2 thêm mốc pha bên trong `loadProject` dùng chung cho cả editor
+lẫn debugview (phân biệt bằng entry href), `loadFiles` có đo thời lượng,
+và `debug-loadproject-start/end`. Kết quả chính:
+
+- **Debugview load = cùng một `LoadProject`** như editor (không phải hộp
+  đen riêng): vào ra theo cùng trình tự pha, `loadFiles` chỉ ~3ms,
+  tuples ~0,2ms. Thời gian 7,4–12,5s của nó là các pha dưới đây chạy lại
+  trong cửa sổ debug.
+- Pha chiếm ưu thế ở mọi lần load là **`loadLastExistingFiles`**:
+  editor 6,8s (lần 1) và 8,5s (mở lại project 16:01) trong tổng
+  LoadProject 11,6s/15,3s; debugview 3,6–6,1s trong tổng 7,4–12,5s.
+  Các pha còn lại: loadPackage-fire 1,1–3,4s, official libraries
+  0,3–1,4s, importFolder assets 1,0–2,2s, đoạn sau imports ~1,1s.
+  Đây là ứng viên tối ưu load số một cho 12.2 (đọc lại last-existing
+  files mỗi lần mở project/debug window).
+- **Smart guard — verdict từng nhánh:** (a) lưu UI 15:59: không có
+  editor-spawn/regen nào trước Run kế tiếp 15:59:11 → khớp nhánh skip.
+  (b) sửa comment `Server_PlayerTeleport.fcg` (file ghi 16:07:59): không
+  có editor-spawn autosave nào trước Run preview 16:08:03 (key đổi vì
+  stamp nguồn đổi, compile miss 1.250ms). Tức nhánh script cũng không
+  phát sinh autosave-compile quan sát được — có thể do file đã được ghi
+  sạch dirty trước `BeforeSave`, hoặc guard bỏ qua nhầm; log hiện tại
+  không tách được hai khả năng. Chưa chốt nhánh script; cần một phiên
+  sửa-trong-editor-chưa-lưu-file rồi save project để phân định.
+- Run 16:08 là ngoại lệ atlas: `span:atlas` 26,5s, tx:build 40,2s (cache
+  atlas lạnh sau loạt churn thư mục cache) — minh hoạ atlas là biến
+  thiên lớn nhất theo trạng thái cache, không theo thời gian ấm đều.
+
 ## Chốt cho 12.1+
 
 - Probe v2 cho đường load phía client (debugview: entry → loadFiles →
