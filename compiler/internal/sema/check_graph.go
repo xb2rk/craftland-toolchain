@@ -115,7 +115,7 @@ func (c *checker) inferGraphField(tgt GraphTarget, name string) (TypeHandle, boo
 		if !ok || f == fd || f.Type == nil {
 			continue
 		}
-		if h, ok := c.reg.ResolveType(tgt.Module, *f.Type); ok {
+		if h, ok := c.reg.ResolveTypeFull(tgt.Module, *f.Type); ok {
 			c.fields[f.Name] = fieldInfo{typ: h, hasType: true}
 		}
 	}

@@ -6,35 +6,17 @@ import (
 	"craftland/compiler/internal/frontend/ast"
 )
 
-// resolveType resolves a type position in the current module,
-// with one checker-level addition over ResolveType: graph
-// names as generic arguments (entity<Other>): the named-type
-// attempts deliberately exclude KindGraph (graphs are not
-// value types), but postfix projections name them in type
-// position; resolve the visible graph. (Bare `entity`
-// resolves in ResolveType itself since Phase 7.)
+// resolveType resolves a type position in the current module
+// via ResolveTypeFull (registry-owned fallback: graph names
+// as generic arguments, entity<Other>) and records the span
+// for lower.
 func (c *checker) resolveType(dt ast.DomainType) (TypeHandle, bool) {
-	if h, ok := c.reg.ResolveType(c.mod, dt); ok {
-		c.recordTypeSpan(dt, h)
-		return h, true
+	h, ok := c.reg.ResolveTypeFull(c.mod, dt)
+	if !ok {
+		return TypeHandle{}, false
 	}
-	if dt.Qualifier == "" && dt.Type.Kind == ast.TypeNamed {
-		// Alias-to-module resolution first (V1 graphImport):
-		// the alias need not equal the graph name.
-		if h, ok := c.reg.resolveGraphTypeArg(c.mod, dt); ok {
-			c.recordTypeSpan(dt, h)
-			return h, true
-		}
-		for _, origin := range [3]Origin{OriginProject, OriginEditor, OriginBuiltin} {
-			res := c.reg.Resolve(c.mod, origin, KindGraph, dt.Type.Name, origin != OriginProject)
-			if res.Status == LookupFound {
-				h := NamedType(res.Symbol.ID)
-				c.recordTypeSpan(dt, h)
-				return h, true
-			}
-		}
-	}
-	return TypeHandle{}, false
+	c.recordTypeSpan(dt, h)
+	return h, true
 }
 
 // recordTypeSpan stores a resolved type position for lower.
@@ -112,7 +94,11 @@ func (c *checker) valueOf(e ast.Expr) CastValue {
 			}}
 		}
 	}
-	return RuntimeValue(r.Type)
+	cv := RuntimeValue(r.Type)
+	if isCompositeLitExpr(e) {
+		cv.Form.Composite = true
+	}
+	return cv
 }
 
 // literalCarrier maps an atomic literal kind to its carrier

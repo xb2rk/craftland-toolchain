@@ -37,6 +37,12 @@ type Func struct {
 	Result   *TypeRef
 	Body     *Block
 	Span     contract.Span
+	// ParamBase is the frame slot of Params[0] for anon
+	// funcs (stamped by lower, which owns slot numbering);
+	// HasParamBase distinguishes an unstamped hand-built
+	// func (emit falls back to its own tracker).
+	ParamBase    int
+	HasParamBase bool
 }
 
 // Field is a graph/tuple/component/declare field in IR form.

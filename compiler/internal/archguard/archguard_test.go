@@ -382,7 +382,7 @@ var fieldRatchet = map[string]int{
 	"ir.SwitchClauseIR":            4,
 	"ir.SwitchPayload":             3, // +SubjectSlot capture slot (stock switch shape, 2026-12-30)
 	"ir.Param":                     7,
-	"ir.Func":                      7,
+	"ir.Func":                      9, // +ParamBase/HasParamBase: lower stamps anon param base (single slot owner)
 	"ir.Field":                     8, // +ReadOnly (Phase 4 assembly attrs); +PropID/HasPropID D3 stamp
 	"ir.EventListener":             8,
 	"ir.Graph":                     11, // +PlatformBoth (both-decorators declare flags, 2026-12-30)
@@ -425,7 +425,7 @@ var fieldRatchet = map[string]int{
 	"sema.GenericTypePayload": 2,
 	// sema cast (Phase 3 cast) + call (Phase 3 call-candidates):
 	// input descriptors and match results at landing size.
-	"sema.ValueForm":          8, // +EnumEditor: editor-origin enum items cast to entity views (stock matrix probes 2026-12-30); +CtorTarget/HasCtor (Pattern F); LiteralText -> typed Literal (8R Inc4, same count)
+	"sema.ValueForm":          9, // +Composite: composite-literal cast gate moved into cast core; +EnumEditor: editor enum items cast to entity views; +CtorTarget/HasCtor (Pattern F); LiteralText -> typed Literal (8R Inc4, same count)
 	"sema.CastValue":          2,
 	"sema.CastResult":         4,
 	"sema.CallParam":          3,

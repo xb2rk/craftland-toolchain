@@ -18,6 +18,31 @@ import (
 // alias, component, funcpoint) intersected per origin below.
 // Alias and funcpoint names stay Named handles — expansion and
 // signature equivalence are assignability rules, not identity.
+// ResolveTypeFull is ResolveType plus the checker-context
+// fallbacks for bare graph names in type positions: alias-
+// to-module graph resolution first (V1 graphImport: the
+// alias need not equal the graph name), then a direct
+// KindGraph lookup per origin. Checker type positions must
+// use this entry (single owner for the fallback semantics);
+// registry-internal resolution keeps plain ResolveType.
+func (r *Registry) ResolveTypeFull(from Module, dt ast.DomainType) (TypeHandle, bool) {
+	if h, ok := r.ResolveType(from, dt); ok {
+		return h, true
+	}
+	if dt.Qualifier == "" && dt.Type.Kind == ast.TypeNamed {
+		if h, ok := r.resolveGraphTypeArg(from, dt); ok {
+			return h, true
+		}
+		for _, origin := range [3]Origin{OriginProject, OriginEditor, OriginBuiltin} {
+			res := r.Resolve(from, origin, KindGraph, dt.Type.Name, origin != OriginProject)
+			if res.Status == LookupFound {
+				return NamedType(res.Symbol.ID), true
+			}
+		}
+	}
+	return TypeHandle{}, false
+}
+
 func (r *Registry) ResolveType(from Module, dt ast.DomainType) (TypeHandle, bool) {
 	switch dt.Type.Kind {
 	case ast.TypeReserved:

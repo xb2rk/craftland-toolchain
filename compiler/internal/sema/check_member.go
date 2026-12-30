@@ -328,7 +328,7 @@ func (c *checker) fieldOf(owner SymbolID, name string) (TypeHandle, bool) {
 	if !ok {
 		return TypeHandle{}, false
 	}
-	return c.reg.ResolveType(moduleOf(declOwner), *fd.Type)
+	return c.reg.ResolveTypeFull(moduleOf(declOwner), *fd.Type)
 }
 
 func (c *checker) ruleMemberTypeHead(v *ast.MemberExpr, expected *TypeHandle) (TypeHandle, bool) {

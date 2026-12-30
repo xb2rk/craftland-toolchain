@@ -246,9 +246,16 @@ func (b *builder) registerAnon(fc *fnCtx, fn *ir.Func) (int, bool) {
 		return 0, false
 	}
 	slot := len(b.graphFuncs[fc.module]) + len(b.anonFuncs)
+	// Lower owns slot numbering: anon param base is stamped
+	// on the IR func. The tracker fallback serves hand-built
+	// IR without a stamp.
+	startSlot := fc.nextSlot
+	if fn.HasParamBase {
+		startSlot = fn.ParamBase
+	}
 	b.anonFuncs = append(b.anonFuncs, anonFuncEntry{
 		module: fc.module, graphName: fc.graphName, fields: fc.fields,
-		fn: fn, slot: slot, startSlot: fc.nextSlot + fc.pending,
+		fn: fn, slot: slot, startSlot: startSlot,
 	})
 	return slot, true
 }

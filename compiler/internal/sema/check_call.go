@@ -326,7 +326,7 @@ func (c *checker) candFromValueType(t TypeHandle) []Candidate {
 		if !ok || dd.Domain == nil {
 			return nil
 		}
-		h2, ok := c.reg.ResolveType(moduleOf(id), *dd.Domain)
+		h2, ok := c.reg.ResolveTypeFull(moduleOf(id), *dd.Domain)
 		if !ok || SameType(h2, t) {
 			return nil
 		}

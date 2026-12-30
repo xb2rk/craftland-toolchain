@@ -74,6 +74,11 @@ type ValueForm struct {
 	// allows editor enum items to cast to entity views
 	// regardless of declared carrier (probes 2026-12-30).
 	EnumEditor bool
+	// Composite marks a composite literal operand
+	// (vector/list/tuple literal syntax): stock rejects
+	// every cast of those (matrix probes 2026-12-30), so
+	// the cast core owns the gate.
+	Composite  bool
 	CtorTarget SymbolID
 	HasCtor    bool
 }
@@ -157,6 +162,9 @@ func (r *Registry) Cast(target TypeHandle, value CastValue) CastResult {
 		return CastResult{}
 	}
 	if value.Form.Kind != FormNil && !value.Type.Valid() {
+		return CastResult{}
+	}
+	if value.Form.Composite {
 		return CastResult{}
 	}
 	res, rule, ok := contract.RunOrdered(castCtx{reg: r, target: target, value: value}, castRules)
