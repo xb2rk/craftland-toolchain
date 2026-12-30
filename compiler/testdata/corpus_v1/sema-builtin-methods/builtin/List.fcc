@@ -1,0 +1,13 @@
+func Length(target List<object>) int
+func Append(target List<object>, value object)
+func RemoveAt(target List<object>, index int)
+func Clear(target List<object>)
+func Clone(target List<object>) List<object>
+func Insert(target List<object>, index int, value object)
+func IsEqual(leftValue List<object>, rightValue List<object>) bool
+func New(length int, capacity int) List<object>
+func Contain(target List<object>, value object) bool
+func Contains(target List<object>, value object) bool
+func AppendRange(target List<object>, value List<object>)
+func IndexOf(target List<object>, value object) int
+func Max(target List<object>, out var isSuccess bool, out var result Number)

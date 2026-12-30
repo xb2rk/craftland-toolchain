@@ -1,0 +1,12 @@
+func Format(content string, params List<object>) string
+func Connect(left object, right object) string
+func Length(value string) int
+func Replace(target string, oldValue string, newValue string) string
+func Find(target string, findValue string, startIndex int) int
+func Sub(target string, startIndex int, length int) string
+func Split(target string, sepStr string) List<string>
+func ToUpper(target string) string
+func Upper(target string) string
+func ToLower(target string) string
+func Strip(target string) string
+func Join(target List<string>, sep string) string

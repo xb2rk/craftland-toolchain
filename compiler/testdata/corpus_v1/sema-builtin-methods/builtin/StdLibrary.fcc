@@ -1,0 +1,2 @@
+async func WaitForNextFrame()
+async func WaitForMillisecond(duration int)

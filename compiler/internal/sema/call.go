@@ -191,7 +191,11 @@ func (r *Registry) MatchCall(cands []Candidate, args []CallArg, mode CallMode, c
 func acceptCallMode(c Candidate, mode CallMode, ctx MatchContext) bool {
 	switch mode {
 	case CallStart:
-		return c.Async
+		// Stock: start on a BUILTIN async process from a
+		// sync context rejects (Error_FuncDefMissAsync);
+		// user async funcs spawn from sync contexts
+		// (probes 2026-12-30 a10/a11).
+		return c.Async && (ctx.AsyncContext || c.Target.Origin != OriginBuiltin)
 	case CallWait:
 		return c.Async && ctx.AsyncContext
 	case CallExpression:

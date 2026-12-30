@@ -576,6 +576,31 @@ locals) — fish-it is the clean three-way lane.
     anon-in-init shapes affected, or the changes land in
     already-diffing graphs). Full 889-probe sweep now
     diverges on NOTHING.
+32. **Refactor (single-owner slots/forms/resolve) +
+    builtin-methods & async matrices** (2026-12-30):
+    refactor commits first (b431cf9): IR stamps anon
+    ParamBase (emit no longer mirrors slot numbering),
+    composite-literal cast gate moved into the cast core
+    via ValueForm.Composite, checker type resolution
+    unified behind Registry.ResolveTypeFull — all
+    byte-neutral on frozen parity. Then probes: builtin
+    List/Map/Strings methods (66 cells) match stock
+    exactly, including erased-object signatures accepting
+    mismatched element/key argument types on both
+    compilers (candidate mirror matching was already
+    faithful); member-style (`xs.Length`) and bare-name
+    calls reject on both. Async start/wait matrix (37
+    cells) matches after one fix in acceptCallMode:
+    start on a BUILTIN async process from a sync context
+    rejects (Error_FuncDefMissAsync) while user async
+    funcs spawn from sync; wait/plain async calls still
+    require async context; out-var async shapes reject
+    on both. Fixture: `testdata/corpus_v1/
+    sema-builtin-methods` (103 cases +
+    `TestBuiltinMethodsStockVerdicts`, builtin stubs are
+    verbatim release header signatures). Full sweep now
+    992 probes, zero divergence. No ProducerVersion bump
+    beyond v16 (verdicts only).
 
 ## Post-fix 6-project audit (2026-12-30, frozen snapshots)
 
