@@ -128,6 +128,27 @@ type EditorSnapshot struct {
 
 func symbolSite(file, name string) string { return file + "\x00" + name }
 
+// ResRegistrationSuffix returns the rerolled suffix of the Res
+// graph's registration ID (the part after the
+// EDITOR_GEN_RESOURCE_REGISTERATION_ID prefix), or "" when the
+// snapshot carries no Res graph or its ID is not
+// registration-shaped. The suffix rerandomizes per editor module
+// load and IS embedded in compiled output (lower stamps editor
+// graph IDs into IR payloads), so the session L3 key carries it
+// to bust cross-session bundles; see session cache.go.
+func (e *EditorSnapshot) ResRegistrationSuffix() string {
+	if e == nil {
+		return ""
+	}
+	for site, g := range e.Graphs {
+		_, name, _ := strings.Cut(site, "\x00")
+		if name == "Res" && strings.HasPrefix(g.ID, registrationIDPrefix) {
+			return strings.TrimPrefix(g.ID, registrationIDPrefix)
+		}
+	}
+	return ""
+}
+
 // GraphRegistrationID returns the registration ID of an editor
 // graph declared in library (stock operand for editor-graph
 // addresses), if the snapshot carries it.

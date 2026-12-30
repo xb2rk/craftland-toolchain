@@ -18,6 +18,16 @@ nghĩa, (b) không bao giờ hit sai khi semantics đổi thật.
 
 ## Bằng chứng an toàn cho từng phía
 
+> **Erratum (2026-12-30, lỗi kick lần đầu của PVZ):** khẳng định dưới đây
+> sai. Compiler **có** tiêu thụ registration ID của snapshot qua đường
+> stamp của lower vào IR payload (`emit/editorGraphFieldIDs`,
+> `emit/assign.go`): output đã compile nhúng suffix của Res 218 chỗ trên
+> PVZ, trong khi semantic digest chuẩn hoá nó đi. L3 hit xuyên editor
+> session vì thế trả bundle mang suffix cũ → match kick ngay. Vá (cùng
+> ngày): L3 key mang thêm generation token + suffix Res (`edsuffix:`),
+> semantic digest giữ nguyên cho identity/dedupe. Phần còn lại của mục
+> này giữ nguyên như bằng chứng lịch sử.
+
 **Canonical hoá Res suffix ở compiler là an toàn** vì compiler không tiêu
 thụ graph ID của snapshot ở bất kỳ đường output nào: `GraphRegistrationID`
 /`GraphFieldID` chỉ có caller là test (grep toàn `compiler/internal`),

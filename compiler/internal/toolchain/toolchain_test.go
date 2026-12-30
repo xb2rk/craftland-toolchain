@@ -340,6 +340,32 @@ func TestEditorSnapshotSemanticDigestIgnoresRegistrationReroll(t *testing.T) {
 	}
 }
 
+func TestResRegistrationSuffix(t *testing.T) {
+	ed, err := toolchain.ParseEditorSnapshot(p11IdentityDoc("abc123", 123, "off"), toolchain.DefaultEditorContract())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := ed.ResRegistrationSuffix(); got != "abc123" {
+		t.Fatalf("ResRegistrationSuffix = %q, want abc123", got)
+	}
+	plain := []byte(`{"NameSpace":{"Name":"QUJD","UIDSeed":7},"FileSpaces":[{"Path":"Lib.fcc","Symbol":{"Graphs":[{"ID":"plain-id","Name":"Res","Props":[]}]}}]}`)
+	ed2, err := toolchain.ParseEditorSnapshot(plain, toolchain.DefaultEditorContract())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := ed2.ResRegistrationSuffix(); got != "" {
+		t.Fatalf("plain Res ID suffix = %q, want empty", got)
+	}
+	none := []byte(`{"NameSpace":{"Name":"QUJD","UIDSeed":7},"FileSpaces":[]}`)
+	ed3, err := toolchain.ParseEditorSnapshot(none, toolchain.DefaultEditorContract())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := ed3.ResRegistrationSuffix(); got != "" {
+		t.Fatalf("missing Res suffix = %q, want empty", got)
+	}
+}
+
 func TestEditorFingerprintDistinguishesEnumItemValues(t *testing.T) {
 	s1, _, err := toolchain.EditorFingerprintParts(p11IdentityDoc("abc123", 123, "off"))
 	if err != nil {

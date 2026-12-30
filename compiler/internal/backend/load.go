@@ -75,9 +75,10 @@ func LoadInputs(opts LoadOptions) (PreparedInputs, error) {
 	var ed *toolchain.EditorSnapshot
 	var editorLibs []source.File
 	stable := ""
+	volatile := ""
 	if _, err := os.Stat(filepath.Join(editorDir, "EditorGenSymbol.json")); err == nil {
 		var loadErr error
-		ed, stable, _, _, loadErr = toolchain.LoadEditorSnapshot(os.DirFS(editorDir), "EditorGenSymbol.json", opts.EditorSHA, toolchain.DefaultEditorContract())
+		ed, stable, volatile, _, loadErr = toolchain.LoadEditorSnapshot(os.DirFS(editorDir), "EditorGenSymbol.json", opts.EditorSHA, toolchain.DefaultEditorContract())
 		if loadErr != nil {
 			return PreparedInputs{}, loadErr
 		}
@@ -92,6 +93,7 @@ func LoadInputs(opts LoadOptions) (PreparedInputs, error) {
 		projectID = filepath.Base(projectRoot)
 	}
 	gen := toolchain.NewGenerationFull(projectID, mirror, libs, editorLibs, stable, ed)
+	gen.EditorVolatile = volatile
 
 	paths, err := collectProjectPaths(absAssets, projectRoot)
 	if err != nil {

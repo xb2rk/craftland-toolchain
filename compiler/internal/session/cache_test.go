@@ -9,6 +9,7 @@ import (
 	"craftland/compiler/internal/blobstore"
 	"craftland/compiler/internal/session"
 	"craftland/compiler/internal/source"
+	"craftland/compiler/internal/toolchain"
 )
 
 // TestCompileL3CacheHitMissAndCorrupt pins the 9.1b contract:
@@ -102,6 +103,58 @@ func TestCompileL3CacheHitMissAndCorrupt(t *testing.T) {
 		if !bytes.Equal(data, res4.Bundle.Files[name]) {
 			t.Errorf("post-corruption bundle file %s differs", name)
 		}
+	}
+}
+
+// TestCompileL3EditorSessionBust pins the 2026-12-30 PVZ
+// first-launch kick fix: compiled output embeds the Res
+// registration suffix (rerolled per editor module load), but
+// the semantic digest canonicalizes it away — so the L3 key
+// carries the volatile token + suffix. Same suffix hits;
+// rerolled suffix misses; rerolled again hits the new entry.
+func TestCompileL3EditorSessionBust(t *testing.T) {
+	store, err := blobstore.Open(blobstore.DefaultPolicy(t.TempDir()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	genFor := func(suffix string) *toolchain.Generation {
+		doc := []byte(`{"NameSpace":{"Name":"QUJD","UIDSeed":7},"FileSpaces":[{"Path":"Lib.fcc","Symbol":{"Components":[],"Events":[],"APIs":[],"Enums":[],"Graphs":[{"ID":"EDITOR_GEN_RESOURCE_REGISTERATION_ID` + suffix + `","Name":"Res","Props":[]}]}}]}`)
+		ed, err := toolchain.ParseEditorSnapshot(doc, toolchain.DefaultEditorContract())
+		if err != nil {
+			t.Fatal(err)
+		}
+		g := toolchain.NewGenerationFull("test", fakeMirror(),
+			[]source.File{{Path: "Lib.fcc", Bytes: []byte(libSrc)}}, nil, "stable:x", ed)
+		g.EditorVolatile = "generation:tok"
+		return g
+	}
+	req := func(gen *toolchain.Generation) session.Request {
+		return session.Request{
+			Generation: gen, Files: projectFiles(),
+			Mode: session.ModeFull, Manifest: true, Cache: store,
+		}
+	}
+	compile := func(gen *toolchain.Generation) bool {
+		res := session.Compile(req(gen))
+		if res.Diags.HasErrors() {
+			t.Fatalf("compile diags: %v", res.Diags.Items())
+		}
+		return res.CacheHit
+	}
+	if compile(genFor("aaa111")) {
+		t.Fatal("first compile must miss")
+	}
+	if !compile(genFor("aaa111")) {
+		t.Fatal("same-session compile must hit")
+	}
+	if compile(genFor("bbb222")) {
+		t.Fatal("rerolled Res suffix (new editor session) must miss")
+	}
+	if !compile(genFor("bbb222")) {
+		t.Fatal("second compile under the new suffix must hit")
+	}
+	if hits, misses, stores := store.Counters(); hits != 2 || misses != 2 || stores != 2 {
+		t.Fatalf("counters hits=%d misses=%d stores=%d, want 2/2/2", hits, misses, stores)
 	}
 }
 

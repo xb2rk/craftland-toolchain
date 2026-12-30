@@ -66,9 +66,10 @@ func loadGeneration(t *testing.T, projectRoot string) (*toolchain.Generation, *t
 
 	editorDir := filepath.Join(projectRoot, "Temp", "UGCLanguage", "editorGen")
 	var ed *toolchain.EditorSnapshot
+	volatile := ""
 	if _, statErr := os.Stat(filepath.Join(editorDir, "EditorGenSymbol.json")); statErr == nil {
 		var loadErr error
-		ed, _, _, _, loadErr = toolchain.LoadEditorSnapshot(os.DirFS(editorDir), "EditorGenSymbol.json", "", toolchain.DefaultEditorContract())
+		ed, _, volatile, _, loadErr = toolchain.LoadEditorSnapshot(os.DirFS(editorDir), "EditorGenSymbol.json", "", toolchain.DefaultEditorContract())
 		if loadErr != nil {
 			t.Fatalf("editor snapshot: %v", loadErr)
 		}
@@ -90,6 +91,7 @@ func loadGeneration(t *testing.T, projectRoot string) (*toolchain.Generation, *t
 	}
 	sort.Slice(editorLibs, func(i, j int) bool { return editorLibs[i].Path < editorLibs[j].Path })
 	gen := toolchain.NewGenerationFull("real", mirror, libs, editorLibs, "", ed)
+	gen.EditorVolatile = volatile
 	return gen, ed
 }
 

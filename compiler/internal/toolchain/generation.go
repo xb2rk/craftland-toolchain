@@ -38,7 +38,15 @@ type Generation struct {
 	// EditorStable is the stable EditorGen fingerprint
 	// projection (see EditorFingerprintParts); empty when no
 	// editor tier.
-	EditorStable   string
+	EditorStable string
+	// EditorVolatile is the volatile generation token (the
+	// second EditorFingerprintParts return): ERes/Res entry IDs
+	// after registration normalization. It is NOT part of the
+	// semantic digest, but the session L3 key carries it (with
+	// the Res suffix) so a bundle compiled under a superseded
+	// editor snapshot is never served across sessions — see
+	// session cache.go. Empty when no editor tier.
+	EditorVolatile string
 	Digest         contract.Digest // semantic digest
 	RawDigest      contract.Digest
 	SemanticDigest contract.Digest

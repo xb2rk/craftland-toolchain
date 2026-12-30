@@ -44,6 +44,27 @@ func l3CacheKey(req Request, gen *toolchain.Generation) string {
 		// entries valid for direct session callers.
 		parts = append(parts, "ns:"+req.CacheNamespace)
 	}
+	if gen != nil && gen.Editor != nil {
+		// Editor-session bust (live evidence 2026-12-30, PVZ
+		// first-launch kicks): compiled output embeds the Res
+		// registration suffix (rerolled per editor module
+		// load) and volatile enum IDs, both excluded from the
+		// semantic digest by design (Phase 11.4). Serving a
+		// previous session's L3 bundle pairs its registration
+		// IDs with the new editorGen and the match fails
+		// registration/prefab lookups; renaming the cache dir
+		// (forcing a miss) was the manual workaround. Keying
+		// the generation token plus the Res suffix makes the
+		// first compile of every editor session a miss while
+		// within-session hits stay valid. Mirrors V1, whose
+		// identity carried EditorVolatile — V1 was only
+		// accidentally safe because stock-random ERes IDs
+		// busted its token every regen (the suffix itself is
+		// normalized away in the token, hence the explicit
+		// suffix part); our stable-ids spec removed that
+		// accidental bust.
+		parts = append(parts, "edvolatile:"+gen.EditorVolatile, "edsuffix:"+gen.Editor.ResRegistrationSuffix())
+	}
 	return blobstore.DiskCacheKey(parts...)
 }
 

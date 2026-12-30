@@ -240,7 +240,7 @@ var fieldRatchet = map[string]int{
 	"source.File":               4,
 	"source.Snapshot":           3,
 	"toolchain.Mirror":          8,
-	"toolchain.Generation":      9,
+	"toolchain.Generation":      10, // +EditorVolatile generation token carried for the L3 session bust (2026-12-30 fix)
 	"toolchain.EditorSnapshot":  14,
 	"toolchain.EditorContract":  3,
 	"toolchain.MirrorComponent": 3,
