@@ -847,14 +847,17 @@ compiler trước khi rework editor guard. Phần tự-sinh-EditorGenLib gốc g
 - **11.3 Ma trận regen — DONE phần quyết định 2026-12-30** (`docs/PHASE11-REGEN-MATRIX.md`):
   phiên 11.2 cho 5 kịch bản (cold load, Run sau load, sửa+save+Run, reopen
   project, editor-compile no-op) cộng hai storm import thật (11:02:33 và
-  11:06:05, tổng 78 regen/0 spawn): bốn file `.fcc` byte-identical qua mọi
-  regen; churn duy nhất trong symbol là tập item của `EResPrefab` chỉ giảm
-  đơn điệu 223→145 qua hai storm, không thêm item, ID `-673074` và
-  `NameSpace.Name` ổn định — producer collection/registration state chứ
-  không phải random ID; không dedupe/L3 hit nào (emitMs 1,0–1,5s). Kịch bản
-  tay thêm/xoá từng loại symbol, đổi tên project, no-op Run×2 quyết định
-  skip (lý do trong ma trận; watcher + diff vẫn armed cho thay đổi phát
-  sinh cơ hội). Hạ tầng: `scripts/p11-symbol-watch.ps1`, `p11-symbol-diff.py`.
+  11:06:05, tổng 78 regen/0 spawn) và cặp preview 11:14:32/11:14:46: bốn file
+  `.fcc` byte-identical qua mọi regen; trong storm churn duy nhất là tập
+  item của `EResPrefab` chỉ giảm đơn điệu 223→145, không thêm item, ID
+  `-673074` và `NameSpace.Name` ổn định; đến 11:14 toàn bộ giá trị item của
+  UI resource enums chuyển từ placeholder (blank/0) sang giá trị thật
+  (374 leaf) — producer collection/registration state chứ không phải random
+  ID. Cặp Run thứ hai lúc 11:14 vẫn spawn (dedupe bị regen vô hiệu) nhưng
+  emitMs 1377→50ms khớp L3 hit. Kịch bản tay thêm/xoá từng loại symbol và
+  đổi tên project quyết định skip (lý do trong ma trận; watcher + diff vẫn
+  armed cho thay đổi phát sinh cơ hội). Hạ tầng:
+  `scripts/p11-symbol-watch.ps1`, `p11-symbol-diff.py`.
 - **11.4 Identity quyết định**: đánh giá `editorgen-stable-ids` (chỉ resource enum IDs,
   hash input, bail-out im lặng, Res graph ID chưa ổn định) rồi chọn một đường:
   stabilize trong app.asar / canonicalize phía compiler / tự sinh / hybrid — có kiểm chứng.

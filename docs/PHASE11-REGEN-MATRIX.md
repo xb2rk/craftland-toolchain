@@ -1,9 +1,10 @@
 # Phase 11.3 Regen Matrix — cái gì churn, cái gì ổn định, dedupe/L3 nhìn thấy gì
 
 Ngày: 2026-12-30. Nguồn chính: phiên đo thật 10:49–10:59 (trial candidate
-trong RAM từ 10:48:58, app.asar trên đĩa đã khôi phục production;
-`%TEMP%/fc11-observatory.jsonl` 495 dòng / 5 đoạn regen trọn vẹn,
-`fc11-editorgen-watch.jsonl`, `fc-compile-dedupe.log`, telemetry wrapper).
+trong RAM từ 10:48:58, app.asar trên đĩa đã khôi phục production) cộng các
+addendum quan sát tiếp lúc 11:02–11:14 trong cùng phiên
+(`%TEMP%/fc11-observatory.jsonl`, `fc11-editorgen-watch.jsonl`,
+`fc-compile-dedupe.log`, telemetry wrapper, snapshot symbol).
 Xem `docs/PHASE11-OBSERVATORY.md` cho chi phí từng generator; file này trả
 lời câu hỏi **identity**: regen nào đổi nội dung thật, dedupe key và L3 của
 compiler có nhìn thấy đổi đó không.
@@ -54,10 +55,11 @@ compiler có nhìn thấy đổi đó không.
 | 4 | preview | `238330aff404` | `3ED9CC4E` | 1316 |
 | 5 | editor | `62699415433c` | `665C2C52` | 1063 |
 
-- **Không có dedupe hit nào trong phiên** (mọi compile đều spawn; log chỉ
-  có dòng `spawn`, không có hit), và **không có L3 hit**: emitMs luôn
-  ~1,0–1,5s (một L3 hit sẽ gần 0). Telemetry không có field hit/miss riêng
-  — emitMs là thước gián tiếp hiện tại.
+- **Trong 5 segment đầu không có dedupe hit nào** (mọi compile đều spawn;
+  log chỉ có dòng `spawn`, không có hit), và **không có L3 hit**: emitMs
+  luôn ~1,0–1,5s. Telemetry không có field hit/miss riêng — emitMs là
+  thước gián tiếp hiện tại. (Addendum 11:14 bên dưới ghi nhận cặp spawn
+  đầu tiên khớp L3 hit.)
 - Key đổi ở cả seg3→seg4 dù symbol sau chuẩn hoá registration-ID và mọi
   file editorGen đều giống hệt: phần key còn lại là exe content + argv/cwd
   + fcconfig + stamp `.fcg/.fcc/.ecad` trong Assets/packages. Ứng viên cho
@@ -69,9 +71,9 @@ compiler có nhìn thấy đổi đó không.
   trước khi spawn nên **memoize theo thiết kế không bao giờ trúng** trên
   đường compile chính; giá trị thật của module là coalesce + serialize
   các call đua nhau (save-triggered vs Run). L3 phía compiler là lớp
-  memoize có thể trúng giữa hai lần Run — hiện chưa trúng vì key L3 chứa
-  semantic digest của snapshot gồm cả EditorGen đã chuẩn hoá một phần;
-  đối chiếu chi tiết thuộc 11.4.
+  memoize có thể trúng giữa hai lần Run — trong 5 segment đầu chưa trúng
+  vì key L3 chứa semantic digest của snapshot gồm cả EditorGen đã chuẩn
+  hoá một phần; đối chiếu chi tiết thuộc 11.4.
 
 ### Các đợt ghi "mồ côi" (không có dòng trial/dedupe)
 
@@ -122,6 +124,30 @@ không xác định của collection** (producer thu thập được bao nhiêu 
 tuỳ nhịp nạp), không phải random ID. Hash tái diễn ở bảng trên là các
 trạng thái tập con lặp lại.
 
+### Addendum 11:14:32–11:14:46 — giá trị UI enums được điền đầy; cặp preview khớp L3 hit
+
+Trong mọi snapshot storm, các enum UI resource còn ở trạng thái placeholder:
+`EResUI` 49 item với `Value=""`, và 325 giá trị số của các UI sub-enum đều
+bằng 0. Lượt regen preview 11:14:32 (sau khi `BaseModel_9_0.prefab` và
+`ZombieVisualData.csv` được ghi lúc 11:13:35) giữ nguyên `EResPrefab` ở
+145 item nhưng điền đầy toàn bộ các giá trị đó (hash `55267854…`): diff với
+snapshot cuối storm là **374 leaf** (49 `value` chuỗi của `EResUI` + 325
+`numeric-id` của các UI sub-enum). Diff với snapshot đầu storm (223 item)
+là 375 leaf. Lượt regen thứ hai lúc 11:14:46 tạo ra symbol **y hệt**
+(không có snapshot mới; hash hiện tại vẫn `55267854…`).
+
+Cặp spawn preview 11:14:32 / 11:14:46 mang cùng dedupe key
+(`72431f361c90…`): cả hai đều spawn thật (regen ở giữa vô hiệu memoize của
+dedupe như thiết kế), nhưng wrapper `emitMs` rớt 1377 → **50ms** — khớp
+L3 hit phía compiler. Telemetry chưa có field hit/miss nên đây là suy luận
+có căn cứ, không phải nhãn tường minh. Đây cũng chính là kịch bản
+"Run lại không đổi gì" mà không cần phiên đo dựng sẵn: lần đầu trượt vì
+symbol vừa chuyển trạng thái registration, lần hai trúng L3.
+
+Hệ quả bổ sung cho 11.4: tính đầy đủ của producer không chỉ là *tập item*
+của `EResPrefab` mà còn là *giá trị item* của toàn bộ resource enums
+(blank/0 → giá trị thật tuỳ trạng thái registration lúc regen).
+
 ## Ma trận kịch bản 11.3 — trạng thái
 
 | Kịch bản | Trạng thái | Ghi chú |
@@ -135,7 +161,7 @@ trạng thái tập con lặp lại.
 | Thêm/xoá enum/component/event/graph từng loại | SKIP có chủ đích | không cần cho quyết định identity 11.4: schema/producer của từng nhóm đã inventoried ở 11.0, diff classifier đã sẵn sàng bắt các thay đổi này cơ hội khi phát sinh thật |
 | Đổi tên project | SKIP có chủ đích | thao tác phá vỡ project thật; `NameSpace.Name` đã chứng minh ổn định qua các storm và không suy ra được từ tên thư mục — nếu 11.5 cần, đo trên bản copy project |
 | No-op regen loop ngoài đường compile | DONE (quan sát) | bão 38 lần/14s lúc 11:02:33 + 40 lần/22s lúc 11:06:05, 0 spawn; bằng chứng EResPrefab ở addendum |
-| No-op Run ×2 liên tiếp (không save ở giữa) | SKIP có chủ đích | thiết kế dedupe đã chốt: regen vô hiệu memoize, nên hit chỉ có thể xảy ra giữa các call đua nhau; lượt 11:09:31 cho thấy symbol ổn định khi không import (145 item giữ nguyên) |
+| No-op Run ×2 liên tiếp (không save ở giữa) | DONE (quan sát) | cặp preview 11:14:32/11:14:46 cùng dedupe key, symbol lượt hai y hệt lượt một; dedupe vẫn spawn (regen vô hiệu memoize) nhưng emitMs 1377→50ms khớp L3 hit |
 
 ## Hạ tầng đo (giữ lại cho các đợt sau)
 
