@@ -921,6 +921,13 @@ chưa đạt); UX/QOL và tính năng mới từ các trial spec sẵn có. Khô
 Phase 11 trừ spec `publish-route` (giữ nguyên id + chuỗi label đã kiểm chứng).
 Cổng: asar tests xanh + số đo trước/sau (boot, play-test, search latency) trên project thật.
 
+- **12.0 Baseline — DONE 2026-12-30** (`docs/PHASE12-BASELINE.md`, registry hàm
+  nặng `docs/PHASE12-HOTSPOTS.md`): cold launch main→index 0,87s,
+  LoadProject 22,3s lạnh/11,6–15,3s ấm (pha đắt nhất `loadLastExistingFiles`),
+  warm tx:build median 15,4s với compiler chỉ ~2s; cold không Temp/Cache trên
+  Steal-An-Egg là convert FBX tuần tự ~0,85s/file qua `_importSingleMutex`
+  (ngoại suy ~11 phút cho 797 FBX, disk ~0MB/s). Corpus đo: PVZ + Steal-An-Egg.
+
 ## Tools consolidation — một nguồn duy nhất cho install path (sau Phase 10)
 
 Hiện trạng: `crafttool` (Go, tools/go.mod) đã là chủ sở hữu của compiler slot
