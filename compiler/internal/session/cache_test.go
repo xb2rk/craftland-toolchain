@@ -36,6 +36,9 @@ func TestCompileL3CacheHitMissAndCorrupt(t *testing.T) {
 	if _, _, stores := store.Counters(); stores != 1 {
 		t.Fatalf("after miss stores = %d, want 1", stores)
 	}
+	if res1.CacheHit {
+		t.Fatal("first compile must report CacheHit=false (Phase 11.5 pairing telemetry)")
+	}
 
 	res2 := session.Compile(req(files))
 	if res2.Diags.HasErrors() {
@@ -46,6 +49,9 @@ func TestCompileL3CacheHitMissAndCorrupt(t *testing.T) {
 	}
 	if res2.ReturnOracle == nil {
 		t.Fatal("cache hit must carry the same-compile oracle")
+	}
+	if !res2.CacheHit {
+		t.Fatal("second compile must report CacheHit=true (Phase 11.5 pairing telemetry)")
 	}
 	if len(res1.Bundle.Files) != len(res2.Bundle.Files) {
 		t.Fatalf("bundle sizes differ: %d vs %d", len(res1.Bundle.Files), len(res2.Bundle.Files))

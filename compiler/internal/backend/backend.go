@@ -78,6 +78,7 @@ func (b *Backend) Compile(in PreparedInputs, opts CompileOptions) (VerifiedBundl
 		ProducerVersion: ProducerVersion,
 		Diagnostics:     res.Diags.Items(),
 		oracle:          res.ReturnOracle,
+		cacheHit:        res.CacheHit,
 	}
 	vb.Validation = validationOf(res.Diags)
 	if res.Diags.HasErrors() {

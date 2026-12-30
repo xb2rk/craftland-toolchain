@@ -521,7 +521,7 @@ var fieldRatchet = map[string]int{
 	// Growing Request means a new compile input source that
 	// must argue its single-read provenance here.
 	"session.Request": 10, // +Cache L3 store seam (Phase 9.1b) +Workers (configurable stage-pool cap, Phase 9.6a; output-invariant tuning knob, not an input source) +Debug (stock -d mode; changes emit log stripping, keyed in L3) +CacheNamespace (backend ProducerVersion; busts L3 across producer bumps)
-	"session.Result":  3,  // +ReturnOracle same-compile parity oracle (D7)
+	"session.Result":  4,  // +ReturnOracle same-compile parity oracle (D7) +CacheHit L3 outcome flag for pairing telemetry (11.5; output-invariant reporting, not an input)
 }
 
 // TestStructFieldRatchet enforces fieldRatchet for the listed

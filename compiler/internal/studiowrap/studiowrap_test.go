@@ -302,8 +302,12 @@ func TestSlotDangerousConsent(t *testing.T) {
 
 func TestEditorModeCompilesAndPublishes(t *testing.T) {
 	// Phase 11.2 trace join: purpose/trace env must land in telemetry.
+	// Phase 11.5 pairing: editor digest env and the L3 outcome must
+	// land alongside them (first cold compile in a fresh cache root
+	// is a miss; sources counts the prepared inputs).
 	t.Setenv("FCC_COMPILE_PURPOSE", "preview")
 	t.Setenv("FCC_TRACE_ID", "trace-123")
+	t.Setenv("FCC_EDITORGEN_DIGEST", "d15e57c0ffee")
 	e := newTestEnv(t, `{"mode":"editor","stockExe":"__STOCK__","cacheRoot":"__CACHE__","telemetryPath":"__TELEMETRY__"}`, nil)
 	stock := &fakeStock{}
 	code, stderr := runWrap(e, stock, e.stockArgs())
@@ -323,6 +327,15 @@ func TestEditorModeCompilesAndPublishes(t *testing.T) {
 	}
 	if evs[0].Purpose != "preview" || evs[0].TraceID != "trace-123" {
 		t.Fatalf("telemetry purpose/trace = %q/%q, want preview/trace-123 (env join)", evs[0].Purpose, evs[0].TraceID)
+	}
+	if evs[0].EditorDigest != "d15e57c0ffee" {
+		t.Fatalf("telemetry editorDigest = %q, want FCC_EDITORGEN_DIGEST value (11.5 env join)", evs[0].EditorDigest)
+	}
+	if evs[0].Cache != "miss" {
+		t.Fatalf("telemetry cache = %q, want miss on first cold compile (11.5 L3 outcome)", evs[0].Cache)
+	}
+	if evs[0].Sources < 1 {
+		t.Fatalf("telemetry sources = %d, want >=1 prepared inputs (11.5 changed-inputs proxy)", evs[0].Sources)
 	}
 }
 

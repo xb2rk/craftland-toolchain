@@ -868,8 +868,15 @@ compiler trước khi rework editor guard. Phần tự-sinh-EditorGenLib gốc g
   L3 miss là đúng. Tự sinh headless bị bác bỏ (manager state trong RAM).
   Kiểm chứng: test đỏ→xanh mới, probe 37 snapshot thật phân biệt trọn vẹn,
   strict-build hai baseline sạch, parity pin re-pin `7cbca5a0…`.
-- **11.5 Pairing protocol**: chốt contract env/telemetry hai chiều (kind, purpose,
-  trace ID, EditorGen digest thay boolean ready, changed-files, structured diagnostics).
+- **11.5 Pairing protocol — DONE 2026-12-30** (`docs/PHASE11-PAIRING.md`): env vào
+  chốt đủ kind/purpose/**traceId tự mint ở compile-dedupe** (caller và quy ước
+  `-c` được tôn trọng)/**`FCC_EDITORGEN_DIGEST`** tính tại spawn thay vai trò
+  boolean ready cho join (ready vẫn gửi cho tương thích); spawn log kèm
+  trace/editor/per-part summary để truy nguyên nhân key đổi; telemetry wrapper
+  thêm `editorDigest`, **`cache` hit/miss/disabled như sự kiện ghi lại** từ
+  `session.Result.CacheHit`, `sources`, `diagErrors`. Recording-only, routing
+  và key derivation không đổi. Kiểm chứng: test đỏ→xanh ba tầng, asar 63/63,
+  Go các package liên quan xanh + vet. App.asar cài đặt cần restart Studio.
 - **11.6 Editor guard rework**: chỉ sau 11.1–11.4 có bằng chứng — đánh giá lại
   publish-label guard của installer và mô hình consent dangerous một-file hiện tại.
 

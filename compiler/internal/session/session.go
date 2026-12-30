@@ -82,6 +82,11 @@ type Request struct {
 type Result struct {
 	Bundle assembly.Bundle
 	Diags  *contract.Bag
+	// CacheHit reports the bundle came from the L3 exact-bundle
+	// store without running the pipeline (Phase 11.5 pairing:
+	// surfaces the outcome to backend/studiowrap telemetry so a
+	// hit is a recorded fact, not an emitMs inference).
+	CacheHit bool
 	// ReturnOracle answers parity's return-class witness
 	// queries from this compile's own registry (D7, after V1
 	// CompileForParity). Nil on abort paths that never reached
@@ -202,7 +207,7 @@ func (p *pipeline) setup() *Result {
 		p.cacheKey = l3CacheKey(p.req, p.gen)
 		if raw, ok := p.req.Cache.Get(p.cacheKey); ok {
 			if bundle, oracle, err := decodeCacheEntry(raw); err == nil {
-				r := Result{Bundle: bundle, Diags: &contract.Bag{}, ReturnOracle: oracle}
+				r := Result{Bundle: bundle, Diags: &contract.Bag{}, ReturnOracle: oracle, CacheHit: true}
 				return &r
 			}
 			// Undecodable entry (format drift): fall through to a

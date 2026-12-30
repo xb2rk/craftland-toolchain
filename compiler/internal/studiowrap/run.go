@@ -69,6 +69,7 @@ func run(args []string, ownExe, cwd string, stdout, stderr io.Writer, hooks Hook
 	event := newEvent(kind, cfg.Mode, filepath.Base(projectRoot))
 	event.Purpose = strings.TrimSpace(os.Getenv("FCC_COMPILE_PURPOSE"))
 	event.TraceID = strings.TrimSpace(os.Getenv("FCC_TRACE_ID"))
+	event.EditorDigest = strings.TrimSpace(os.Getenv("FCC_EDITORGEN_DIGEST"))
 	if cfgWarning != "" {
 		event.Warning = cfgWarning
 	}
@@ -251,9 +252,11 @@ func runEditor(cfg Config, event *telemetryEvent, finish func(string, string, in
 	if err != nil {
 		return fallback("editor-load-failed:" + err.Error())
 	}
+	event.Sources = in.SourceCount
 	start := time.Now()
 	vb, cerr := hooks.Compile(in, compileOpts)
 	event.EmitMS = time.Since(start).Milliseconds()
+	recordCompileOutcome(cfg, event, vb)
 	if cerr != nil {
 		return fallback("editor-compile-failed:" + cerr.Error())
 	}
@@ -286,9 +289,11 @@ func runShadow(cfg Config, event *telemetryEvent, finish func(string, string, in
 		event.Shadow = "emitter-failed"
 		return finish("emitter-failed", "shadow-load", 0)
 	}
+	event.Sources = in.SourceCount
 	start = time.Now()
 	vb, cerr := hooks.Compile(in, compileOpts)
 	event.EmitMS = time.Since(start).Milliseconds()
+	recordCompileOutcome(cfg, event, vb)
 	if cerr != nil {
 		warn("shadow compile: %v", cerr)
 		event.Shadow = "emitter-failed"
@@ -309,6 +314,28 @@ func runShadow(cfg Config, event *telemetryEvent, finish func(string, string, in
 	}
 	event.Shadow = "diff"
 	return finish("diff", "shadow", 0)
+}
+
+// recordCompileOutcome stamps the pairing telemetry (Phase 11.5)
+// from one finished backend compile: the L3 outcome as a recorded
+// fact and the structured error count. Runs on failure too — the
+// VerifiedBundle carries diagnostics even when Compile errors.
+func recordCompileOutcome(cfg Config, event *telemetryEvent, vb backend.VerifiedBundle) {
+	event.Cache = cacheOutcome(cfg, vb)
+	event.DiagErrors = len(vb.Validation.Errors)
+}
+
+// cacheOutcome folds config + bundle into the telemetry cache
+// vocabulary: disabled when the L3 store is off, else the
+// bundle's own hit/miss report.
+func cacheOutcome(cfg Config, vb backend.VerifiedBundle) string {
+	if !cfg.CacheEnabled {
+		return "disabled"
+	}
+	if vb.CacheHit() {
+		return "hit"
+	}
+	return "miss"
 }
 
 // compareShadow runs the canonical comparator stock-vs-candidate.

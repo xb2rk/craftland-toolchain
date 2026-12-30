@@ -110,7 +110,7 @@ def main():
             print(f"  editorGen watch: {len(w_rows)} change record(s) in window")
         telem = window(telemetry, ts)
         for r in telem:
-            print(f"  wrapper telemetry: status={r.get('status')} kind={r.get('kind')} purpose={r.get('purpose')} trace={r.get('traceId')} emitMs={r.get('emitMs')}")
+            print(f"  wrapper telemetry: status={r.get('status')} kind={r.get('kind')} purpose={r.get('purpose')} trace={r.get('traceId')} editor={str(r.get('editorDigest') or '')[:12]} cache={r.get('cache')} sources={r.get('sources')} diagErrors={r.get('diagErrors')} emitMs={r.get('emitMs')}")
     print(f"\nspawns shown: {n} (regen total in log: {len(regens)}, trial rows: {len(trial)}, watch rows: {len(watch)}, telemetry rows: {len(telemetry)})")
 
 

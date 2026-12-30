@@ -325,7 +325,15 @@ type VerifiedBundle struct {
 	// (parity binding); not serialized, exposed via
 	// ReturnOracle for shadow-mode comparison.
 	oracle sema.ReturnClassOracle
+	// cacheHit mirrors session.Result.CacheHit (L3 exact-bundle
+	// hit); not serialized, exposed via CacheHit for the slot
+	// wrapper's pairing telemetry (Phase 11.5).
+	cacheHit bool
 }
+
+// CacheHit reports whether this bundle was served from the L3
+// exact-bundle cache without compiling.
+func (vb VerifiedBundle) CacheHit() bool { return vb.cacheHit }
 
 // ReturnOracle returns the return-class oracle bound during
 // this compile, or nil when the compile aborted before checks

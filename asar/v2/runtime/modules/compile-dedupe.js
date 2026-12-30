@@ -28,6 +28,19 @@
 // background editor compile. Note the save-time editor compile itself is
 // suppressed at the source by the ui-autosave-no-compile catalog spec.
 //
+// Pairing contract (Phase 11.5, docs/PHASE11-PAIRING.md): every spawn
+// also carries FCC_TRACE_ID (caller/publish-route value when present,
+// otherwise minted here per logical call; never minted for `-c`,
+// mirroring publish-route) and FCC_EDITORGEN_DIGEST (SHA-256 of the
+// registration-normalized EditorGenSymbol.json — the same value as
+// the genSymbolNorm key part — superseding the boolean
+// FCC_EDITORGEN_READY assertion for wrapper-side joins). The spawn
+// log line gains trace=, editor= and a per-part key summary
+// (exe/genSymbolNorm/fcconfig/scripts) so a dedupe key change can be
+// attributed to an input part instead of a bare digest prefix.
+// All pairing fields are recording-only: routing and key derivation
+// are unchanged.
+//
 // Problem (live evidence): one UI save + Run triggers compiler spawns A
 // (save-triggered), B (build-game), C (start-clients). This module wraps
 // the host class prototype:
@@ -77,7 +90,77 @@ function isSuccessResult(res, successValues) {
         return successValues.indexOf(res) >= 0;
     return res === null;
 }
-function defaultKey(self, api, args) {
+// mintTraceId creates one pairing trace id per logical compile
+// call (fc-<randomUUID>). Caller-supplied ids always win; the
+// publish-route `-c` convention (no trace on verdict/check runs)
+// is honored by the caller not minting in that case.
+function mintTraceId() {
+    try {
+        const c = require("crypto");
+        if (c && typeof c.randomUUID === "function")
+            return "fc-" + c.randomUUID();
+    }
+    catch (_) { }
+    return "fc-" + Date.now().toString(36) + "-" + Math.floor(Math.random() * 1e9).toString(36);
+}
+// normalizedSymbolDigest hashes EditorGenSymbol.json with the same
+// registration-suffix normalization defaultKey applies, returning
+// "" when the symbol file is unreadable (pairing env then omitted).
+function normalizedSymbolDigest(api, self) {
+    try {
+        const fs = (api && api.fs) || require("fs");
+        const path = (api && api.path) || require("path");
+        if (!fs || !path || !self || !self.editorGenPath)
+            return "";
+        const raw = String(fs.readFileSync(path.join(self.editorGenPath, "EditorGenSymbol.json"), "utf8"));
+        const norm = raw.replace(/EDITOR_GEN_RESOURCE_REGISTERATION_ID[0-9A-Za-z]*/g, "EDITOR_GEN_RESOURCE_REGISTERATION_IDX");
+        return require("crypto").createHash("sha256").update(norm).digest("hex");
+    }
+    catch (_) {
+        return "";
+    }
+}
+// withEditorDigest returns args cloned with FCC_EDITORGEN_DIGEST
+// filled from the symbol file as it stands now (spawn time), unless
+// the caller already supplied one. Used at entry (bypass paths) and
+// again right before spawn so a regen while queued cannot pair a
+// stale digest with fresh outputs.
+function withEditorDigest(args, api, self) {
+    try {
+        const opts = args[2] || {};
+        const env = opts.env || {};
+        if (env.FCC_EDITORGEN_DIGEST)
+            return args;
+        const dig = normalizedSymbolDigest(api, self);
+        if (!dig)
+            return args;
+        const cloned = args.slice();
+        cloned[2] = Object.assign({}, opts, { env: Object.assign({}, env, { FCC_EDITORGEN_DIGEST: dig }) });
+        return cloned;
+    }
+    catch (_) {
+        return args;
+    }
+}
+// keyPartsSummary renders the captured defaultKey parts for the
+// spawn log: short-hash prefixes per part plus the scripts stamp
+// count/hash, enough to attribute a key change to one input.
+function keyPartsSummary(parts) {
+    if (!parts)
+        return "none";
+    const bits = [];
+    const short = (v) => (v ? String(v).slice(0, 12) : "");
+    if (parts.exeContent)
+        bits.push("exeContent=" + short(parts.exeContent));
+    if (parts.genSymbolNorm)
+        bits.push("genSymbolNorm=" + short(parts.genSymbolNorm));
+    if (parts.fcconfig)
+        bits.push("fcconfig=" + short(parts.fcconfig));
+    if (parts.scriptsHash)
+        bits.push("scripts=" + (parts.scriptsCount || "?") + "@" + short(parts.scriptsHash));
+    return bits.length ? bits.join(",") : "none";
+}
+function defaultKey(self, api, args, partsOut) {
     try {
         const fs = api && api.fs;
         const path = api && api.path;
@@ -90,6 +173,11 @@ function defaultKey(self, api, args) {
             h.update("\0");
             h.update(value === undefined || value === null ? "" : String(value));
             h.update("\0");
+            // Pairing diagnostics (11.5): capture short part values
+            // for the spawn log; the scripts part is summarized by
+            // count+hash below instead of a raw prefix.
+            if (partsOut && label !== "scripts")
+                partsOut[label] = value === undefined || value === null ? "" : String(value).slice(0, 12);
         };
         const exe = args && args[0] ? String(args[0]) : "";
         const argv = args && Array.isArray(args[1]) ? args[1].join(" ") : "";
@@ -137,7 +225,10 @@ function defaultKey(self, api, args) {
         try {
             const symRaw = String(fs.readFileSync(path.join(self.editorGenPath, "EditorGenSymbol.json"), "utf8"));
             const symNorm = symRaw.replace(/EDITOR_GEN_RESOURCE_REGISTERATION_ID[0-9A-Za-z]*/g, "EDITOR_GEN_RESOURCE_REGISTERATION_IDX");
-            part("genSymbolNorm", crypto.createHash("sha256").update(symNorm).digest("hex"));
+            const symDigest = crypto.createHash("sha256").update(symNorm).digest("hex");
+            part("genSymbolNorm", symDigest);
+            if (partsOut)
+                partsOut.editorDigest = symDigest;
         }
         catch (_) {
             return null;
@@ -209,7 +300,12 @@ function defaultKey(self, api, args) {
         if (overflow)
             return null;
         stamps.sort();
-        part("scripts", stamps.join(";"));
+        const stampsJoined = stamps.join(";");
+        part("scripts", stampsJoined);
+        if (partsOut) {
+            partsOut.scriptsCount = String(stamps.length);
+            partsOut.scriptsHash = crypto.createHash("sha256").update(stampsJoined).digest("hex");
+        }
         return h.digest("hex");
     }
     catch (_) {
@@ -421,6 +517,13 @@ function compileDedupe(api) {
                     (project === "plantsvszombiesfcc" || project === "digapet");
                 const existingPurpose = childOptions === null || childOptions === void 0 ? void 0 : (childOptions.env && childOptions.env.FCC_COMPILE_PURPOSE);
                 const purpose = existingPurpose || (kind === "editor" || !kind ? "editor" : kind);
+                // Pairing (11.5): one trace id per logical call.
+                // Caller/process values win; minted here when absent
+                // (the publish-route path only forwards fcTrace when
+                // a probe supplied one, which production never does).
+                // `-c` runs stay traceless per publish-route.
+                const argvHasDashC = Array.isArray(args[1]) && args[1].includes("-c");
+                let traceId = "";
                 let argsWithPurpose = args;
                 try {
                     const procEnv = typeof process !== "undefined" && process.env ? process.env : null;
@@ -429,9 +532,12 @@ function compileDedupe(api) {
                         const baseEnv = Object.assign({}, procEnv || {}, childEnv || {});
                         if (!baseEnv.FCC_COMPILE_PURPOSE)
                             baseEnv.FCC_COMPILE_PURPOSE = purpose;
+                        if (!baseEnv.FCC_TRACE_ID && !argvHasDashC)
+                            baseEnv.FCC_TRACE_ID = mintTraceId();
+                        traceId = baseEnv.FCC_TRACE_ID || "";
                         const cloned = args.slice();
                         cloned[2] = Object.assign({}, childOptions || {}, { env: baseEnv });
-                        argsWithPurpose = cloned;
+                        argsWithPurpose = withEditorDigest(cloned, api, self);
                     }
                 }
                 catch (_) { }
@@ -440,14 +546,20 @@ function compileDedupe(api) {
                     strictPreview ||
                     (Array.isArray(args[1]) && args[1].includes("-c"))) {
                     lastGood = null;
-                    dlog("bypass purpose=" + purpose + " kind=" + (kind || ""));
+                    dlog("bypass purpose=" + purpose + " kind=" + (kind || "") + " trace=" + traceId);
                     return origCall.apply(self, argsWithPurpose);
                 }
+                let lastKeyParts = null;
                 const computeKey = () => {
                     try {
-                        return typeof opts.keyFn === "function"
-                            ? opts.keyFn(self, api, argsWithPurpose)
-                            : defaultKey(self, api, argsWithPurpose);
+                        if (typeof opts.keyFn === "function") {
+                            lastKeyParts = null;
+                            return opts.keyFn(self, api, argsWithPurpose);
+                        }
+                        const parts = {};
+                        const k = defaultKey(self, api, argsWithPurpose, parts);
+                        lastKeyParts = parts;
+                        return k;
                     }
                     catch (_) {
                         return null;
@@ -481,8 +593,15 @@ function compileDedupe(api) {
                     if (freshKey !== null && lastGood && lastGood.key === freshKey && outputsExistFor(self)) {
                         return lastGood.result;
                     }
-                    dlog("spawn purpose=" + purpose + " kind=" + (kind || "") + " key=" + (freshKey ? freshKey.slice(0, 12) : "null"));
-                    return spawnTracked(self, argsWithPurpose, freshKey, spawnEpoch);
+                    // Refresh the pairing digest against the symbol
+                    // as it stands at spawn (a regen may have landed
+                    // while queued; freshKey was computed just above).
+                    const spawnArgs = withEditorDigest(argsWithPurpose, api, self);
+                    const spawnEnv = (spawnArgs[2] && spawnArgs[2].env) || {};
+                    const editorPart = (lastKeyParts && lastKeyParts.editorDigest) || spawnEnv.FCC_EDITORGEN_DIGEST || "";
+                    dlog("spawn purpose=" + purpose + " kind=" + (kind || "") + " key=" + (freshKey ? freshKey.slice(0, 12) : "null") +
+                        " trace=" + traceId + " editor=" + editorPart.slice(0, 12) + " parts=" + keyPartsSummary(lastKeyParts));
+                    return spawnTracked(self, spawnArgs, freshKey, spawnEpoch);
                 });
                 const settled = task.then((v) => v, (e) => {
                     throw e;
