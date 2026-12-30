@@ -528,6 +528,29 @@ locals) — fish-it is the clean three-way lane.
     casts were previously accepted-but-mislowered).
     Frozen parity unchanged, 0 diags. Sweep divergence =
     only the item-26 anon residual.
+30. **Statement sweep** (2026-12-30; 889 probes total,
+    stock dac143c3): jumps in nested blocks/switches/
+    anon-in-loop, empty bodies, else-if chains, range/map
+    forms, self-modify and compound ops on every target
+    kind, start/wait matrices, switch on enums, and
+    field-initializer forms mostly already match stock
+    (including oddballs: start/wait reject alike,
+    other-field initializers legal, binary/concat/call
+    field inits reject alike). Three fixes: (a) two-
+    operand for bounds may be float literals — loop
+    variable stays int, step direction synthesizes
+    numerically (IndexPlanFor via literalNumber).
+    (b) Switch capture slot allocates BEFORE the subject
+    lowers, so switch subjects declaring out-vars
+    (`switch G(out var x)`) emit instead of slot-mismatch
+    failing (verified at CLI level; sema already
+    accepted). (c) A field cannot initialize from itself
+    (Error_PropInitNotConst; other-field refs legal).
+    Fixtures in `sema-verdicts` (now 32 cases). No
+    ProducerVersion bump (verdicts; switch slot order
+    only changes for subjects that declare locals, of
+    which frozen projects have none — parity unchanged).
+    Sweep divergence = only the item-26 anon residual.
 
 ## Post-fix 6-project audit (2026-12-30, frozen snapshots)
 

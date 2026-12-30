@@ -144,6 +144,12 @@ func (c *checker) checkFieldDecl(fd *ast.FieldDecl, graphField bool) {
 	}
 	var initT TypeHandle
 	if fd.Init != nil {
+		// A field cannot initialize from itself (stock
+		// Error_PropInitNotConst, probe 2026-12-30);
+		// references to OTHER fields are legal.
+		if id, isIdent := fd.Init.(*ast.IdentExpr); isIdent && id.Name == fd.Name {
+			c.diag(RuleSemaOperandInvalid, fd.Init.Span(), "field %s cannot initialize from itself", fd.Name)
+		}
 		if hasDeclared {
 			initT = c.checkExprExpected(fd.Init, declared)
 		} else {

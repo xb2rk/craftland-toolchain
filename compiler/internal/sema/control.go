@@ -32,9 +32,10 @@ type IndexPlan struct {
 // IndexPlanFor validates for-index operands (start, end[, step])
 // and plans the loop variable: always int (V1 IndexControl adds
 // the variable before reading args), every operand must satisfy
-// LoopIndexType. With two operands both must be decimal integer
-// literals and the step is synthesized (+1, or -1 when start >
-// end) exactly as V1 derives it; with three, the step operand
+// LoopIndexType. With two operands both must be numeric
+// literals (float bounds legal, probes 2026-12-30) and the
+// step is synthesized (+1, or -1 when start > end) exactly
+// as V1 derives it; with three, the step operand
 // is used as written (its type is args[2]'s, checked here).
 func (r *Registry) IndexPlanFor(args []CastValue) (IndexPlan, bool) {
 	if len(args) != 2 && len(args) != 3 {
@@ -49,8 +50,13 @@ func (r *Registry) IndexPlanFor(args []CastValue) (IndexPlan, bool) {
 	if len(args) == 3 {
 		return plan, true
 	}
-	start, ok1 := literalInt64(args[0])
-	end, ok2 := literalInt64(args[1])
+	// Two-operand bounds must be numeric literals; float
+	// bounds are legal and the loop variable stays int
+	// (stock probes 2026-12-30: float start/end accept,
+	// body assignments of the index to both int and float
+	// locals accept). Direction compares numerically.
+	start, ok1 := literalNumber(args[0])
+	end, ok2 := literalNumber(args[1])
 	if !ok1 || !ok2 {
 		return IndexPlan{}, false
 	}
@@ -61,6 +67,21 @@ func (r *Registry) IndexPlanFor(args []CastValue) (IndexPlan, bool) {
 	plan.StepLiteral = step
 	plan.SynthesizedStep = true
 	return plan, true
+}
+
+// literalNumber reads a frontend-parsed int or float literal
+// as float64 for bound-direction comparison.
+func literalNumber(v CastValue) (float64, bool) {
+	if v.Form.Kind != FormLiteral {
+		return 0, false
+	}
+	if f, ok := v.Form.Literal.Float64(); ok {
+		return f, true
+	}
+	if n, ok := v.Form.Literal.Int64(); ok {
+		return float64(n), true
+	}
+	return 0, false
 }
 
 // literalInt64 reads the frontend-parsed int64 value. Every

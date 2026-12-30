@@ -94,12 +94,18 @@ func (l *lowerer) stmt(s ast.Stmt) *ir.Stmt {
 	case *ast.ForStmt:
 		return l.forStmt(v, mk)
 	case *ast.SwitchStmt:
-		p := &ir.SwitchPayload{Subject: l.expr(v.Subject), SubjectSlot: -1}
+		// Allocate the capture slot BEFORE lowering the
+		// subject: emit declares $switch before emitting
+		// the subject value, so an out-var declared by the
+		// subject call must receive the following slot
+		// (probe 2026-12-30: switch G(out var x)).
+		p := &ir.SwitchPayload{SubjectSlot: -1}
 		if l.frame != nil {
 			p.SubjectSlot = l.frame.declare("$switch")
 		} else {
 			l.diag(RuleLowerFrameMismatch, v.Span(), "switch outside a frame")
 		}
+		p.Subject = l.expr(v.Subject)
 		for _, c := range v.Clauses {
 			cl := ir.SwitchClauseIR{Span: c.Span_, IsDefault: c.IsDefault()}
 			if c.Value != nil {

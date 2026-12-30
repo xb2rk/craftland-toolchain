@@ -96,6 +96,17 @@ func TestIndexPlanFor(t *testing.T) {
 	if !ok || plan.StepLiteral != 1 {
 		t.Errorf("octal bound 0123 = %+v/%v, want step +1 (83 < 100, probe I4P15)", plan, ok)
 	}
+	// Float literal bounds accept in stock and synthesize
+	// direction numerically; the loop variable stays int
+	// (probes 2026-12-30).
+	plan, ok = reg.IndexPlanFor([]CastValue{litArg(f, "1.5"), litArg(f, "2.5")})
+	if !ok || !plan.SynthesizedStep || plan.StepLiteral != 1 {
+		t.Errorf("float literal bounds = %+v/%v, want synthesized +1", plan, ok)
+	}
+	plan, ok = reg.IndexPlanFor([]CastValue{litArg(f, "2.5"), litArg(i, "0")})
+	if !ok || plan.StepLiteral != -1 {
+		t.Errorf("descending float bounds = %+v/%v, want step -1", plan, ok)
+	}
 
 	falseCases := []struct {
 		desc string
@@ -104,7 +115,6 @@ func TestIndexPlanFor(t *testing.T) {
 		{"one arg", []CastValue{litArg(i, "0")}},
 		{"four args", []CastValue{litArg(i, "0"), litArg(i, "1"), litArg(i, "1"), litArg(i, "1")}},
 		{"non-literal bounds no step", []CastValue{rv(sc(i)), rv(sc(i))}},
-		{"float literal bounds", []CastValue{litArg(f, "1.5"), litArg(f, "2.5")}},
 		{"int64 bound", []CastValue{litArg(dialect.BuiltinInt64, "0"), litArg(i, "3")}},
 		{"string bound", []CastValue{litArg(dialect.BuiltinString, `"a"`), litArg(i, "3")}},
 		{"int64 step", []CastValue{rv(sc(i)), rv(sc(i)), rv(sc(dialect.BuiltinInt64))}},

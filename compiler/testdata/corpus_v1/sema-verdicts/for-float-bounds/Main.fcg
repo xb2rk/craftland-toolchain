@@ -1,0 +1,4 @@
+[platform_server]
+graph Main {
+  func F() int { var t int = 0; for i = 0.5, 10 { t += 1 }; return t }
+}
