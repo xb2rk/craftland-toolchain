@@ -43,7 +43,10 @@ func parseVarint(b []byte, i int) (uint64, int) {
 // ParseFields splits raw protobuf bytes into ordered RawFields,
 // stopping at the first malformed field and returning the valid
 // prefix. It never panics on malformed input (fuzz-hardened in V3:
-// an overflowing length prefix must not reach make()).
+// an overflowing length prefix must not reach make()). Payload
+// slices alias data (no copies — profile: per-field payload
+// copies dominated decode allocations); callers must not mutate
+// the returned Data slices or retain them past the input buffer.
 func ParseFields(data []byte) []RawField {
 	var out []RawField
 	i := 0
@@ -66,21 +69,19 @@ func ParseFields(data []byte) []RawField {
 			if ln > uint64(len(data)-i) {
 				return out
 			}
-			payload := make([]byte, ln)
-			copy(payload, data[i:i+int(ln)])
-			out = append(out, RawField{Num: num, Wire: 2, Data: payload})
+			out = append(out, RawField{Num: num, Wire: 2, Data: data[i : i+int(ln)]})
 			i += int(ln)
 		case 5:
 			if i+4 > len(data) {
 				return out
 			}
-			out = append(out, RawField{Num: num, Wire: 5, Data: append([]byte{}, data[i:i+4]...)})
+			out = append(out, RawField{Num: num, Wire: 5, Data: data[i : i+4]})
 			i += 4
 		case 1:
 			if i+8 > len(data) {
 				return out
 			}
-			out = append(out, RawField{Num: num, Wire: 1, Data: append([]byte{}, data[i:i+8]...)})
+			out = append(out, RawField{Num: num, Wire: 1, Data: data[i : i+8]})
 			i += 8
 		default:
 			return out

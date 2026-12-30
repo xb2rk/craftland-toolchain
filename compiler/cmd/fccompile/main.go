@@ -17,6 +17,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"time"
 
@@ -28,7 +29,17 @@ import (
 
 var errCompileFailed = errors.New("compile failed")
 
-func main() { os.Exit(run(os.Args[0], os.Args[1:], os.Stdout, os.Stderr)) }
+func main() {
+	// Short-lived batch compiler over multi-hundred-MB
+	// source trees: allocation volume dominates GC cost
+	// (PVZ profile: GC ~25% CPU at the default 100 goal).
+	// Raise the heap goal unless the user pinned GOGC.
+	// Measured: -10% wall on PVZ full compile at 400.
+	if os.Getenv("GOGC") == "" {
+		debug.SetGCPercent(400)
+	}
+	os.Exit(run(os.Args[0], os.Args[1:], os.Stdout, os.Stderr))
+}
 
 func run(argv0 string, args []string, stdout, stderr io.Writer) int {
 	if len(args) > 0 && args[0] == "wrap" {

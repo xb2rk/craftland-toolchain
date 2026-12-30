@@ -283,16 +283,16 @@ func DecodeMsg(data []byte, kind MessageKind) *Msg {
 				if _, hasSchema := Schemas[spec.Sub]; hasSchema {
 					v = MessageValue{DecodeMsg(f.Data, spec.Sub)}
 				} else {
-					v = BytesValue(append([]byte{}, f.Data...))
+					v = BytesValue(f.Data)
 				}
 			} else {
 				v = VarintValue(f.Var)
 			}
 		case KindFixed:
-			v = BytesValue(append([]byte{}, f.Data...))
+			v = BytesValue(f.Data)
 		case KindOpaque:
 			if f.Wire == 2 {
-				v = BytesValue(append([]byte{}, f.Data...))
+				v = BytesValue(f.Data)
 			} else {
 				v = VarintValue(f.Var)
 			}
@@ -337,6 +337,16 @@ func EncodeMsg(m *Msg) []byte {
 	if m == nil {
 		return nil
 	}
+	var scratch [][]byte
+	return encodeMsgInto(nil, m, 0, &scratch)
+}
+
+// encodeMsgInto is EncodeMsg's worker: nested message
+// payloads encode into depth-indexed scratch buffers reused
+// across siblings (profile: per-message payload allocation
+// dominated encode allocations). Scratch buffers are only
+// read (appended to dst) before reuse at the same depth.
+func encodeMsgInto(dst []byte, m *Msg, depth int, scratch *[][]byte) []byte {
 	fields := make([]Field, 0, len(m.V))
 	for f := range m.V {
 		fields = append(fields, f)
@@ -360,9 +370,9 @@ func EncodeMsg(m *Msg) []byte {
 		spec, known := specOf(f)
 		for _, v := range m.V[f] {
 			if known {
-				buf = appendEncodedValue(buf, spec, v, &packed)
+				buf = appendEncodedValue(buf, spec, v, &packed, depth, scratch)
 			} else {
-				buf = appendLooseValue(buf, f, v, &packed)
+				buf = appendLooseValue(buf, f, v, &packed, depth, scratch)
 			}
 		}
 	}
@@ -392,7 +402,7 @@ func appendRawField(dst []byte, f RawField) []byte {
 // directly to dst; unencodable concrete types append nothing
 // (the previous encodeValue returned nil for them). packed is
 // reusable scratch for KindPacked payloads.
-func appendEncodedValue(dst []byte, spec FieldSpec, v Value, packed *[]byte) []byte {
+func appendEncodedValue(dst []byte, spec FieldSpec, v Value, packed *[]byte, depth int, scratch *[][]byte) []byte {
 	num := spec.Field.num
 	switch spec.Kind {
 	case KindString:
@@ -418,10 +428,14 @@ func appendEncodedValue(dst []byte, spec FieldSpec, v Value, packed *[]byte) []b
 	case KindMessage:
 		switch t := v.(type) {
 		case MessageValue:
-			data := EncodeMsg(t.Msg)
+			for len(*scratch) <= depth {
+				*scratch = append(*scratch, nil)
+			}
+			tmp := encodeMsgInto((*scratch)[depth][:0], t.Msg, depth+1, scratch)
+			(*scratch)[depth] = tmp
 			dst = AppendVarint(dst, uint64(num<<3|2))
-			dst = AppendVarint(dst, uint64(len(data)))
-			return append(dst, data...)
+			dst = AppendVarint(dst, uint64(len(tmp)))
+			return append(dst, tmp...)
 		case BytesValue:
 			dst = AppendVarint(dst, uint64(num<<3|2))
 			dst = AppendVarint(dst, uint64(len(t)))
@@ -462,7 +476,7 @@ func appendEncodedValue(dst []byte, spec FieldSpec, v Value, packed *[]byte) []b
 // appendLooseValue encodes a value whose field is not in the
 // schema (hand-assembled Msg bypassing Set): the concrete type
 // decides the wire shape, so nothing is silently dropped.
-func appendLooseValue(dst []byte, f Field, v Value, packed *[]byte) []byte {
+func appendLooseValue(dst []byte, f Field, v Value, packed *[]byte, depth int, scratch *[][]byte) []byte {
 	switch t := v.(type) {
 	case VarintValue:
 		dst = AppendVarint(dst, uint64(f.num<<3|0))
@@ -484,10 +498,14 @@ func appendLooseValue(dst []byte, f Field, v Value, packed *[]byte) []byte {
 		dst = AppendVarint(dst, uint64(len(*packed)))
 		return append(dst, (*packed)...)
 	case MessageValue:
-		data := EncodeMsg(t.Msg)
+		for len(*scratch) <= depth {
+			*scratch = append(*scratch, nil)
+		}
+		tmp := encodeMsgInto((*scratch)[depth][:0], t.Msg, depth+1, scratch)
+		(*scratch)[depth] = tmp
 		dst = AppendVarint(dst, uint64(f.num<<3|2))
-		dst = AppendVarint(dst, uint64(len(data)))
-		return append(dst, data...)
+		dst = AppendVarint(dst, uint64(len(tmp)))
+		return append(dst, tmp...)
 	}
 	return dst
 }

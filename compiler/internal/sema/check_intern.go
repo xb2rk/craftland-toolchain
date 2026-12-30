@@ -1,6 +1,8 @@
 package sema
 
 import (
+	"cmp"
+	"slices"
 	"sort"
 
 	"craftland/compiler/internal/alloc"
@@ -66,41 +68,40 @@ func (r *Registry) InternDerivedTypes(res *CheckResult) {
 			}
 		}
 	}
-	nodes := make([]ast.Node, 0, len(res.ByNode))
-	for n := range res.ByNode {
-		nodes = append(nodes, n)
+	// Span order visitation (deterministic intern order):
+	// spans are materialized once per node — recomputing
+	// Span() inside the sort comparator dominated the
+	// profile (650ms cum on PVZ).
+	type spannedNode struct {
+		node ast.Node
+		span contract.Span
 	}
-	sort.Slice(nodes, func(i, j int) bool {
-		si, sj := nodes[i].Span(), nodes[j].Span()
-		if si.Path != sj.Path {
-			return si.Path < sj.Path
+	bySpan := func(a, b spannedNode) int {
+		if c := cmp.Compare(a.span.Path, b.span.Path); c != 0 {
+			return c
 		}
-		if si.StartByte != sj.StartByte {
-			return si.StartByte < sj.StartByte
+		if c := cmp.Compare(a.span.StartByte, b.span.StartByte); c != 0 {
+			return c
 		}
-		if si.EndByte != sj.EndByte {
-			return si.EndByte < sj.EndByte
-		}
-		return false
-	})
-	for _, n := range nodes {
-		if rv := res.ByNode[n]; rv.HasType {
+		return cmp.Compare(a.span.EndByte, b.span.EndByte)
+	}
+	nodes := make([]spannedNode, 0, len(res.ByNode))
+	for n := range res.ByNode {
+		nodes = append(nodes, spannedNode{node: n, span: n.Span()})
+	}
+	slices.SortFunc(nodes, bySpan)
+	for _, sn := range nodes {
+		if rv := res.ByNode[sn.node]; rv.HasType {
 			visit(rv.Type)
 		}
 	}
-	sigNodes := make([]ast.Node, 0, len(res.Sigs))
+	sigNodes := make([]spannedNode, 0, len(res.Sigs))
 	for n := range res.Sigs {
-		sigNodes = append(sigNodes, n)
+		sigNodes = append(sigNodes, spannedNode{node: n, span: n.Span()})
 	}
-	sort.Slice(sigNodes, func(i, j int) bool {
-		si, sj := sigNodes[i].Span(), sigNodes[j].Span()
-		if si.Path != sj.Path {
-			return si.Path < sj.Path
-		}
-		return si.StartByte < sj.StartByte
-	})
-	for _, n := range sigNodes {
-		sig := res.Sigs[n]
+	slices.SortFunc(sigNodes, bySpan)
+	for _, sn := range sigNodes {
+		sig := res.Sigs[sn.node]
 		for _, p := range sig.Params {
 			visit(p.Type)
 		}
@@ -108,18 +109,13 @@ func (r *Registry) InternDerivedTypes(res *CheckResult) {
 			visit(sig.Result)
 		}
 	}
-	fields := make([]*ast.FieldDecl, 0, len(res.Fields))
+	fields := make([]spannedNode, 0, len(res.Fields))
 	for fd := range res.Fields {
-		fields = append(fields, fd)
+		fields = append(fields, spannedNode{node: fd, span: fd.Span()})
 	}
-	sort.Slice(fields, func(i, j int) bool {
-		si, sj := fields[i].Span(), fields[j].Span()
-		if si.Path != sj.Path {
-			return si.Path < sj.Path
-		}
-		return si.StartByte < sj.StartByte
-	})
-	for _, fd := range fields {
+	slices.SortFunc(fields, bySpan)
+	for _, sn := range fields {
+		fd := sn.node.(*ast.FieldDecl)
 		if rf := res.Fields[fd]; rf.HasType {
 			visit(rf.Type)
 		}
