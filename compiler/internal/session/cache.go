@@ -44,6 +44,26 @@ func l3CacheKey(req Request, gen *toolchain.Generation) string {
 		// entries valid for direct session callers.
 		parts = append(parts, "ns:"+req.CacheNamespace)
 	}
+	if gen != nil && gen.Editor != nil {
+		// Editor-session bust (live evidence 2026-12-30):
+		// the semantic digest intentionally ignores the
+		// per-session registration suffix reroll, so an L3
+		// hit can serve a bundle compiled under a PREVIOUS
+		// editor session's snapshot pairing. In the editor
+		// Run flow the regen lands seconds after spawn; a
+		// fast hit publishes before it (stale pairing,
+		// runtime registration/prefab lookups miss and the
+		// match kicks), while a slow miss compiles across
+		// the regen and the pre-publish verify reloads onto
+		// the settled snapshot. Keying the strict (suffix-
+		// sensitive) snapshot digest makes the first compile
+		// of every editor session a miss — the manual
+		// rename-cache workaround, automated — while
+		// within-session hits stay valid (suffix is stable
+		// for the session; item flicker still busts via the
+		// semantic digest).
+		parts = append(parts, "edraw:"+gen.Editor.Digest().String())
+	}
 	return blobstore.DiskCacheKey(parts...)
 }
 
