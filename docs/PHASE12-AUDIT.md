@@ -150,6 +150,25 @@ CPU cho chúng.
 Quyết định tạm thời: giữ `io-ve-concurrency` ở trạng thái trial, không
 đưa vào production selection cho tới khi có A/B lạnh sạch.
 
+## Trial snapshot thất bại lần đầu (2026-12-30, đã retired)
+
+`io-load-snapshot` (khôi phục cây GFile từ snapshot đĩa) gãy ngay lần
+chạy thật đầu tiên trên PVZ: publish kết thúc bằng `span:exportFCG`
+error sau 41,6s và editor ngập lỗi quanh các GFile được khôi phục.
+Nguyên nhân cấu trúc, không phải lỗi đánh máy: GFile được dựng bằng
+constructor trần (`new l.o(id,type,path,meta)`) thiếu các bất biến mà
+đường import thường bảo đảm — `content` chưa nạp, `treeViewData`
+chưa dựng, và việc `importFolder` AddChild + bắn CREATE event trên
+các file đã khôi phục tạo trùng lặp. Ngoài ra hai cửa sổ editor mở
+song song đua nhau ghi snapshot. Trial đã chuyển trạng thái
+`retired` kèm lý do; production khôi phục ngay trong ngày. File
+`Temp/ProjectCache/gfile-snapshot.json` còn lại trong project bị
+production bỏ qua hoàn toàn. Muốn theo hướng này phải dựng lại
+GFile qua đúng đường construction của `_importSingle` (kèm onInit/
+content/treeViewData) và chỉ khôi phục khi một cửa sổ duy nhất mở
+project — chi phí/rủi ro cao hơn persist memo prepare (P4), nên
+thứ tự ưu tiên đổi lại: persist memo trước, snapshot sau.
+
 ## Độ ưu tiên đề xuất cho các increment tiếp theo
 
 | Ưu tiên | Việc | Lợi ích kỳ vọng | Rủi ro |

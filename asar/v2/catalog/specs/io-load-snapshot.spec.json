@@ -3,7 +3,7 @@
   "title": "Trial: persist/restore GFile tree snapshot in Temp/ProjectCache (skip ve+llf re-import on warm opens)",
   "description": "Trial (Phase 12.1 candidate): loadCache() also restores a GFile tree snapshot written at postLoadProject (Temp/ProjectCache/gfile-snapshot.json: fileId+path+type+fingerprint per non-package file). Each entry is validated before registration (file exists, meta.fileId matches, fe.v(fullPath,meta) equals stored fingerprint); any doubt drops the entry and stock import proceeds. With the tree restored, ve() skips prepared candidates whose fileId is known and the llf loop early-hits by path, so warm opens no longer re-import/re-convert unchanged files (measured warm llf-prepared 0.6-32.9s and loop seconds collapse). Snapshot refreshes every successful load; deleting Temp falls back to stock cold behavior. Gate: two consecutive warm PVZ opens (second must show llf-prepared ~0 and no gif/fab slow imports), Steal-An-Egg warm open correctness, Run works.",
   "risk": "medium",
-  "status": "trial",
+  "status": "retired",
   "targets": [
     {
       "selector": {
@@ -31,5 +31,7 @@
         }
       ]
     }
-  ]
+  ],
+  "retiredReason": "First live test FAILED (2026-12-30, PVZ): publish exportFCG returned error after 41.6s and the editor flooded with errors around restored GFiles. Restored entries lack content/treeViewData invariants that downstream exporters and importFolder AddChild/CREATE flows assume (duplicate registration/child spam), and concurrent windows raced the snapshot write. Do not re-enable without rebuilding restored GFiles through the same construction path as _importSingle (content/onInit/treeViewData) and single-window gating. Production app.asar was restored the same day; the snapshot file in Temp/ProjectCache is ignored by production code.",
+  "retiredDate": "2026-12-30"
 }
