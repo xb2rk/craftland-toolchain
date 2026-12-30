@@ -182,6 +182,44 @@ mutex. Tổng hợp các lần import chậm >30ms:
   hỗ trợ batch. Cả hai cần trial spec + đo lại cold bằng đúng thí nghiệm
   này (xoá Temp/Cache trên bản copy).
 
+## Phiên 5 (probe v4 aggregates + cold chạy hết): tổng theo loại file và bẫy tiến độ 52%
+
+Probe v4 cộng dồn mọi lần `importSingle` theo đuôi file (kể cả file
+nhanh) và xả ở cuối llf/imports. Hai bức tranh tách bạch:
+
+**Cold Steal-An-Egg (xoá Temp/Cache, để chạy hết):** một lần
+`LoadProject` kéo dài **1.018,9s** trong đó pha importFolder đóng góp
+~998s và tổng thời gian importSingle đo được là **990,3s**, gồm:
+FBX 797 file / 725,5s (TB 910ms — đã gồm sinh LOD0–3), PNG 640 file /
+225,3s (TB 352ms), GIF 19 / 20,2s, JPG 4,6s, MP3 4,1s, FAB 3,1s.
+Đây là lần cold đầu tiên được đo trọn vẹn (các lần trước người dùng
+tắt giữa chừng; các file đã convert được giữ lại nên cold là cộng dồn
+theo tiến độ duyệt cây thư mục).
+
+**Warm PVZ (mỗi lần mở, pha llf):** PNG 782 file / 2,4–3,0s (TB ~3,4ms),
+FBX 247 / 1,2–1,3s (TB ~5ms), MAT 337 / ~0,5s, còn lại <0,3s mỗi loại;
+ngoại lệ là 2 GIF (~0,8s/file) và 2 FAB (~0,3–0,6s/file) bị convert lại
+mỗi lần mở. Audio warm không đáng kể (OGG/WAV tổng <0,2s/mỗi lần mở);
+scene/prefab/UI import cũng ~0. Tức: warm chậm vì **số lượng file ×
+chi phí cố định nhỏ cộng với vài file ngoại lệ đắt**, cold chậm vì
+**convert thật từng file**, chủ yếu FBX và PNG texture.
+
+**Bẫy tiến độ 52%:** thanh tiến độ của `LoadProject` chia ba băng bằng
+helper map `(0,k.Q)(cb,scale,offset)`: llf chiếm 0–50% (ve() nửa đầu,
+loop nửa sau), `importFolder(Assets)` 50–75%, settings 75–99%. 52%
+=tức ~8% số file của importFolder — nhưng mẫu số là **số file**
+(`GetTotalFileCount` bằng Dirent), còn tử số chỉ tăng sau khi từng
+`importSingle` hoàn tất, nên các cụm file đắt (FBX lúc cold, GIF/FAB
+lúc warm) làm băng đứng yên hàng chục giây trong khi các thư mục file
+nhẹ thì trôi nhanh. Nhãn filename cũng không cứu được: ở pha llf nó là
+đường dẫn tương đối dài (bị CSS cắt cụt), ở pha importFolder callback
+lại truyền `filename=e` — biến thư mục cha, không phải file đang xử
+lý. Ở phía Run/build, các pha dài (compile trong exportFCG, atlas,
+đóng zip) không phát progress theo thời gian thực nên thanh đứng ở
+mốc pha trước đó (thường là 0%) — đúng quan sát "kẹt 0% rất lâu".
+Cancel chỉ được kiểm tra giữa các pha nên nút X trông chết trong lúc
+một pha dài đang chạy.
+
 ## Chốt cho 12.1+
 
 - Probe v2 cho đường load phía client (debugview: entry → loadFiles →

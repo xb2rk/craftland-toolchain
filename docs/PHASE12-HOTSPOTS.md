@@ -62,6 +62,28 @@ Probe: `trial-lifecycle-timing` → `%TEMP%/fc12-lifecycle.jsonl`, join bằng
 | Spawn compiler đầu sau khi slot đổi binary | L3 key đổi theo `exeContent` (by design) | miss một lần rồi hit |
 | Mở debug window mỗi Run | Toàn bộ `loadProject` chạy lại trong cửa sổ debug | 7,4–12,5s |
 
+## Tổng theo loại file (đo bằng import-agg của probe v4)
+
+Cold (Steal-An-Egg, xoá Temp/Cache, một lần nhập trọn ~990s import):
+FBX 797 file/725,5s (TB 910ms, gồm LOD0–3) · PNG 640/225,3s (TB 352ms) ·
+GIF 19/20,2s · JPG 4,6s · MP3 4,1s · FAB 17/3,1s.
+Warm mỗi lần mở (PVZ, pha llf): PNG 782/2,4–3,0s · FBX 247/1,2s ·
+MAT 337/0,5s · GIF 2/1,4–1,8s · FAB 2/0,6–1,2s · còn lại (fcg/prefab/
+ui/scene/audio) <0,3s mỗi loại. Kết luận: warm chậm vì số lượng × chi
+phí nhỏ + vài file ngoại lệ (gif/fab) bị convert lại; cold chậm vì
+convert thật, FBX và PNG texture chiếm ~96%.
+
+## Bẫy tiến độ (giải thích các mốc đứng yên người dùng thấy)
+
+Thanh % của LoadProject chia băng: llf 0–50% → importFolder(Assets)
+50–75% → settings 75–99% (helper `(0,k.Q)(cb,scale,offset)`).
+Mẫu số là số file, tử số chỉ tăng **sau** khi từng `importSingle`
+xong — cụm file đắt (FBX cold, GIF/FAB warm) làm thanh đứng ở 52%
+hàng chục giây. Filename ở pha importFolder lại là thư mục cha
+(`filename=e`), và ở pha llf là đường dẫn dài bị cắt cụt. Phía Run:
+các pha dài (compile, atlas, đóng zip) không phát progress theo thời
+gian thực nên thanh đứng ở mốc đầu pha (thường 0%).
+
 ## Cancel mù (UX bug đã ghi nhận)
 
 Cancel của Build service chỉ được kiểm tra giữa các pha `_OnBuild`
