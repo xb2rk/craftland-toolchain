@@ -66,8 +66,10 @@ func TestCastMatrix(t *testing.T) {
 
 		{"entity object->entity<View>", entityOf(view), obj, runtimeForm(), true, RuleCastEntity, 0, false},
 		{"entity runtime int->entity<View>", entityOf(view), scalar(dialect.BuiltinInt), runtimeForm(), true, RuleCastEntity, 0, false},
+		// Stock rejects enum items cast to entity views
+		// (matrix probe 2026-12-30; V1 entityCast accepted).
 		{"entity enum item->entity<View>", entityOf(view), mood,
-			ValueForm{Kind: FormEnumValue, EnumIsString: true}, true, RuleCastEntity, 0, false},
+			ValueForm{Kind: FormEnumValue, EnumIsString: true}, false, "", 0, false},
 		{"entity runtime object->bare entity", GenericType(dialect.FamilyEntity, nil), obj, runtimeForm(), true, RuleCastEntity, 0, false},
 
 		{"enum accepts nominal", byName("Wide"), byName("LibChild"), runtimeForm(), true, RuleCastEnumAccepts, 0, false},
@@ -161,7 +163,7 @@ func TestCastValueConstructors(t *testing.T) {
 	if cv := NilCastValue(); cv.Form.Kind != FormNil || cv.Type.Valid() {
 		t.Errorf("NilCastValue = %+v", cv)
 	}
-	ev := EnumItemValue(h, dialect.BuiltinString, true, false)
+	ev := EnumItemValue(h, dialect.BuiltinString, true, false, false)
 	if ev.Form.Kind != FormEnumValue || !ev.Form.HasEnumBase ||
 		ev.Form.EnumBase != dialect.BuiltinString || ev.Form.EnumIsString {
 		t.Errorf("EnumItemValue = %+v", ev.Form)

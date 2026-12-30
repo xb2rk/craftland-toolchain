@@ -66,7 +66,39 @@ func (r *Registry) resolveNamedType(from Module, dt ast.DomainType) (TypeHandle,
 	if !ok {
 		return TypeHandle{}, false
 	}
+	// A define whose bare-named Domain chain cycles back
+	// to itself (define A: B / define B: A) is not a usable
+	// type in stock (probe 2026-12-30); reject the name so
+	// every type position diagnoses uniformly.
+	if _, isDef := r.declOf(id).(*ast.DefineTypeDecl); isDef && r.defineChainCycles(id) {
+		return TypeHandle{}, false
+	}
 	return NamedType(id), true
+}
+
+// defineChainCycles reports whether following bare-named
+// define Domains from id revisits a define in the chain.
+func (r *Registry) defineChainCycles(id SymbolID) bool {
+	seen := map[SymbolID]bool{}
+	for {
+		if seen[id] {
+			return true
+		}
+		seen[id] = true
+		d, ok := r.declOf(id).(*ast.DefineTypeDecl)
+		if !ok || d.Domain == nil {
+			return false
+		}
+		dom := *d.Domain
+		if dom.Qualifier != "" || dom.Type.Kind != ast.TypeNamed {
+			return false
+		}
+		next, ok := r.resolveNamedByAttempts(moduleOf(id), dom.Type.Name, namedTypeAttempts)
+		if !ok {
+			return false
+		}
+		id = next
+	}
 }
 
 func (r *Registry) resolveGenericType(from Module, dt ast.DomainType) (TypeHandle, bool) {

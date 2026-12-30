@@ -490,6 +490,44 @@ locals) — fish-it is the clean three-way lane.
     legal programs). Frozen parity unchanged, 0 diags;
     sweep divergence = only the item-26 anon residual
     (4 shapes, one cluster).
+29. **Cast + default matrices** (2026-12-30; 805 probes
+    total, stock dac143c3): the cast matrix diverges
+    structurally from the V1-derived candidate rules in 76
+    cells. Stock shape: runtime casts accept every target
+    except tuples (tuple only from object/List<object>,
+    not even Pair as Pair); basic literals accept only
+    {int,float,string,bool,color,Type,entity} carriers,
+    named enums and entity generics (reject BigFloat,
+    object, Number, Int64-name, LocString, UUID-define,
+    Vector3, list/map/tuple/func); composite literals
+    (vector/list/tuple) reject ALL casts; enum items
+    accept {int,float,string,BigFloat,object,Type,enum}
+    plus entity views when editor-origin or entity-based
+    (EResKeySound/EResSceneMainScene real-code shapes);
+    nil follows the basic-literal set. Fixes: tuple-target
+    gate in the declared row, entity row restricted to
+    runtime + editor/entity-base enum items (ValueForm
+    gains EnumEditor; valueOf now maps entity-family enum
+    bases), enum-scalar row extended, nil row and
+    carrier-zero row restricted to the basic-literal
+    target set (Int64 carrier kept core-only since the
+    name is unnameable), syntactic composite-literal cast
+    gate in the checker. One parity regression caught and
+    fixed in flight: editor entity-enums initially lost
+    their entity base (generic family invisible to
+    scalarCarrierOf). Defaults matrix (112 cells) matches
+    after allowing VectorLitExpr defaults to fill calls;
+    tuple/list literal defaults reject in both. Bonus
+    finds: cyclic defines (A: B / B: A) now reject
+    deterministically in ResolveType, and [element entity]
+    project enums gate member carriers like stock.
+    Fixture: `testdata/corpus_v1/sema-cast-matrix`
+    (461 cells, `TestCastMatrixStockVerdicts`; run
+    int->UUID not pinned — harness lacks builtin define
+    decls). No ProducerVersion bump (verdicts; composite
+    casts were previously accepted-but-mislowered).
+    Frozen parity unchanged, 0 diags. Sweep divergence =
+    only the item-26 anon residual.
 
 ## Post-fix 6-project audit (2026-12-30, frozen snapshots)
 

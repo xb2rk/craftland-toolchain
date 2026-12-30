@@ -89,6 +89,15 @@ func (c *checker) checkExprInner(e ast.Expr, expected *TypeHandle) TypeHandle {
 		res := Resolved{Type: target, HasType: target.Valid()}
 		if ok {
 			val := c.valueOf(v.Value)
+			// Composite literals (vector/list/tuple) are
+			// not castable in stock to ANY target (matrix
+			// probes 2026-12-30); valueOf classifies them
+			// FormRuntime, so the gate is syntactic here.
+			if isCompositeLitExpr(v.Value) {
+				c.diag(RuleSemaOperandInvalid, v.Span(), "cast of a composite literal is not supported")
+				c.record(v, res)
+				return target
+			}
 			cr := c.reg.Cast(target, val)
 			if !cr.OK {
 				c.diag(RuleSemaOperandInvalid, v.Span(), "cast rejected by rule %s", cr.Rule)
@@ -168,6 +177,18 @@ func (c *checker) checkExprInner(e ast.Expr, expected *TypeHandle) TypeHandle {
 		c.record(e, Resolved{})
 		return TypeHandle{}
 	}
+}
+
+// isCompositeLitExpr reports whether an expression is a
+// composite literal (vector/list/tuple), unwrapping parens.
+func isCompositeLitExpr(e ast.Expr) bool {
+	switch v := e.(type) {
+	case *ast.ParenExpr:
+		return isCompositeLitExpr(v.Value)
+	case *ast.VectorLitExpr, *ast.ListLitExpr, *ast.TupleLitExpr:
+		return true
+	}
+	return false
 }
 
 func (c *checker) checkLiteral(v *ast.LiteralExpr, expected *TypeHandle) TypeHandle {

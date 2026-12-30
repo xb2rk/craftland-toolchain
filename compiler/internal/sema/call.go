@@ -284,8 +284,11 @@ func isBasicLitDefault(e ast.Expr) bool {
 	if e == nil {
 		return false
 	}
-	_, ok := e.(*ast.LiteralExpr)
-	return ok
+	switch e.(type) {
+	case *ast.LiteralExpr, *ast.VectorLitExpr:
+		return true
+	}
+	return false
 }
 
 // FuncValueCandidate is one named function usable as a value,

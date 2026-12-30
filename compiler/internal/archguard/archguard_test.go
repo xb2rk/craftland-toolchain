@@ -425,7 +425,7 @@ var fieldRatchet = map[string]int{
 	"sema.GenericTypePayload": 2,
 	// sema cast (Phase 3 cast) + call (Phase 3 call-candidates):
 	// input descriptors and match results at landing size.
-	"sema.ValueForm":          7, // +CtorTarget/HasCtor: fresh builtin New() call identity (V1 value.Call.Target, Pattern F constructor rule); LiteralText -> typed Literal (8R Inc4, same count)
+	"sema.ValueForm":          8, // +EnumEditor: editor-origin enum items cast to entity views (stock matrix probes 2026-12-30); +CtorTarget/HasCtor (Pattern F); LiteralText -> typed Literal (8R Inc4, same count)
 	"sema.CastValue":          2,
 	"sema.CastResult":         4,
 	"sema.CallParam":          3,

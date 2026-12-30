@@ -136,7 +136,17 @@ var headerCheckRows = []contract.KeyedRow[dialect.HeaderKind, headerCheckCtx, bo
 				ctx.c.diag(RuleSemaEnumDeclInvalid, h.Name.Span(), "enum %s members do not decode to one carrier", h.Name.Type.Name)
 			} else if dec := enumElementDecorator(h); dec != nil {
 				if eh, ok := ctx.c.resolveType(*dec); ok {
-					if ec, ok := ctx.c.reg.ScalarCarrier(eh); ok && ec != carrier {
+					// [element entity] carries the entity
+					// family handle, invisible to
+					// ScalarCarrier; map it explicitly so
+					// int members mismatch like stock
+					// (Error_EnumElementTypeMismatch,
+					// probe 2026-12-30).
+					ec, ok := ctx.c.reg.ScalarCarrier(eh)
+					if !ok && isEntityType(eh) {
+						ec, ok = dialect.BuiltinEntity, true
+					}
+					if ok && ec != carrier {
 						ctx.c.diag(RuleSemaEnumDeclInvalid, dec.Span(), "enum %s element carrier %v does not match member carrier %v", h.Name.Type.Name, ec, carrier)
 					}
 				}

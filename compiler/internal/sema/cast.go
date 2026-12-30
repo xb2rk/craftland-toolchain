@@ -70,8 +70,12 @@ type ValueForm struct {
 	EnumBase     dialect.BuiltinType
 	HasEnumBase  bool
 	EnumIsString bool
-	CtorTarget   SymbolID
-	HasCtor      bool
+	// EnumEditor marks an editor-origin enum item: stock
+	// allows editor enum items to cast to entity views
+	// regardless of declared carrier (probes 2026-12-30).
+	EnumEditor bool
+	CtorTarget SymbolID
+	HasCtor    bool
 }
 
 // CastValue is one cast operand: resolved type + form.
@@ -99,9 +103,10 @@ func NilCastValue() CastValue {
 // EnumItemValue classifies a resolved enum-item operand. base is
 // the item's declared carrier when the enum declares one;
 // isString marks string-carrier items without a named base.
-func EnumItemValue(h TypeHandle, base dialect.BuiltinType, hasBase, isString bool) CastValue {
+func EnumItemValue(h TypeHandle, base dialect.BuiltinType, hasBase, isString, editor bool) CastValue {
 	return CastValue{Type: h, Form: ValueForm{
 		Kind: FormEnumValue, EnumBase: base, HasEnumBase: hasBase, EnumIsString: isString,
+		EnumEditor: editor,
 	}}
 }
 
@@ -169,8 +174,43 @@ func (r *Registry) castable(target TypeHandle, value CastValue) bool {
 
 func accept(res CastResult) (CastResult, bool) { res.OK = true; return res, true }
 
+// basicLitTargetOK reports whether a basic scalar literal
+// (or nil) may cast to target, per the stock literal-cast
+// matrix (probes 2026-12-30, sweep c9/s8): scalar carriers
+// int/float/string/bool/color/Type/entity, named enums (via
+// their carrier chain), and entity generics accept;
+// BigFloat/object/Number/Int64/LocString/Vector3/UUID-define,
+// list/map/func and tuple targets reject.
+func basicLitTargetOK(r *Registry, target TypeHandle) bool {
+	if _, ok := entityGenericArgs(target); ok {
+		return true
+	}
+	carrier, ok := r.ScalarCarrier(target)
+	if !ok {
+		return false
+	}
+	switch carrier {
+	case dialect.BuiltinInt, dialect.BuiltinFloat, dialect.BuiltinString,
+		dialect.BuiltinBool, dialect.BuiltinColor, dialect.BuiltinTypeType,
+		dialect.BuiltinEntity, dialect.BuiltinInt64:
+		// BuiltinInt64 is core-only here: the Int64 type
+		// name does not resolve at program level in
+		// either compiler, so program verdicts are
+		// unaffected; internally constructed Int64
+		// targets keep the V1 zero-slot semantics.
+		return true
+	}
+	return false
+}
+
 func ruleCastDeclared(r *Registry, target TypeHandle, value CastValue) (CastResult, bool) {
 	if !value.Type.Valid() {
+		return CastResult{}, false
+	}
+	// Tuple targets are governed solely by the tuple row
+	// (stock rejects even Pair as Pair; only object and
+	// List<object> sources cast to tuples).
+	if id, isNamed := namedTarget(target); isNamed && id.Kind == KindTuple {
 		return CastResult{}, false
 	}
 	if r.sameOrNominal(target, value.Type) {
@@ -259,8 +299,17 @@ func ruleCastEnumScalar(r *Registry, target TypeHandle, value CastValue) (CastRe
 		}
 	}
 	if value.Form.Kind == FormEnumValue {
-		if tc, ok := scalarCarrierOf(target); ok && tc == dialect.BuiltinString {
-			return accept(CastResult{})
+		if tc, ok := scalarCarrierOf(target); ok {
+			// Stock enum-literal matrix (probes
+			// 2026-12-30): float/BigFloat/object/Type
+			// targets accept alongside int/string;
+			// bool/color/Vector3/entity/list/tuple reject.
+			switch tc {
+			case dialect.BuiltinString, dialect.BuiltinFloat,
+				dialect.BuiltinBigFloat, dialect.BuiltinObject,
+				dialect.BuiltinTypeType:
+				return accept(CastResult{})
+			}
 		}
 	}
 	return CastResult{}, false
@@ -284,9 +333,18 @@ func ruleCastEntity(_ *Registry, target TypeHandle, value CastValue) (CastResult
 	if !ok {
 		return CastResult{}, false
 	}
+	// Enum items cast to entity views only when the enum
+	// is editor-origin (EResKeySound/EResSceneMainScene in
+	// real projects) or its element/base carrier is entity
+	// itself; project int/string enums reject (stock
+	// matrix probes 2026-12-30).
 	switch value.Form.Kind {
 	case FormEnumValue:
-		return acceptIf(len(args) == 1 && isComponentHandle(args[0]))
+		if value.Form.EnumEditor ||
+			(value.Form.HasEnumBase && value.Form.EnumBase == dialect.BuiltinEntity) {
+			return acceptIf(len(args) == 1 && isComponentHandle(args[0]))
+		}
+		return CastResult{}, false
 	case FormRuntime:
 		if len(args) == 0 {
 			return accept(CastResult{})
@@ -405,8 +463,11 @@ func ruleCastTuple(_ *Registry, target TypeHandle, value CastValue) (CastResult,
 	return CastResult{}, false
 }
 
-func ruleCastNil(_ *Registry, _ TypeHandle, value CastValue) (CastResult, bool) {
-	if value.Form.Kind == FormNil {
+func ruleCastNil(r *Registry, target TypeHandle, value CastValue) (CastResult, bool) {
+	// Stock nil casts follow the basic-literal target set
+	// (probes 2026-12-30): BigFloat/object/Vector3/List/
+	// tuple targets reject.
+	if value.Form.Kind == FormNil && basicLitTargetOK(r, target) {
 		return accept(CastResult{})
 	}
 	return CastResult{}, false

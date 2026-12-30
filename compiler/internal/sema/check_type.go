@@ -91,7 +91,13 @@ func (c *checker) valueOf(e ast.Expr) CastValue {
 	if r.HasRef && r.Ref.Kind == RefEnumValue {
 		if p, ok2 := r.Ref.Payload.(*EnumValueRefPayload); ok2 {
 			base, hasBase := scalarCarrierOf(p.Base)
-			return EnumItemValue(r.Type, base, hasBase, hasBase && base == dialect.BuiltinString)
+			if !hasBase && isEntityType(p.Base) {
+				// [element entity] enums: the base is the
+				// entity family (generic handle), which
+				// scalarCarrierOf cannot see.
+				base, hasBase = dialect.BuiltinEntity, true
+			}
+			return EnumItemValue(r.Type, base, hasBase, hasBase && base == dialect.BuiltinString, p.Enum.Origin == OriginEditor)
 		}
 	}
 	if lit, isLit := e.(*ast.LiteralExpr); isLit {

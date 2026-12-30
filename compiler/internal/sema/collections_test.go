@@ -233,7 +233,7 @@ func TestIndexedCompoundAndCapture(t *testing.T) {
 	if needsTempCapture(NilCastValue()) {
 		t.Errorf("nil must not capture")
 	}
-	if needsTempCapture(EnumItemValue(i, 0, false, false)) {
+	if needsTempCapture(EnumItemValue(i, 0, false, false, false)) {
 		t.Errorf("enum item must not capture")
 	}
 }
