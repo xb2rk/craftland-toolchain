@@ -41,6 +41,132 @@ func TestPlatformFromDecorators(t *testing.T) {
 	}
 }
 
+// TestGraphPlatformDefaults pins stock graph-context
+// semantics (probe 2026-12-30): an undecorated graph runs in
+// the server context, and a graph carrying both platform
+// decorators gets the distinct both context (it cannot call
+// client, server, or even both-decorated graphs).
+func TestGraphPlatformDefaults(t *testing.T) {
+	custom := func(name string) ast.Decorator {
+		return ast.Decorator{Kind: ast.DecoratorCustom, Name: name}
+	}
+	cases := []struct {
+		desc string
+		decs []ast.Decorator
+		want Platform
+	}{
+		{"none defaults server", nil, PlatformServer},
+		{"server", []ast.Decorator{custom("platform_server")}, PlatformServer},
+		{"client", []ast.Decorator{custom("platform_client")}, PlatformClient},
+		{"both", []ast.Decorator{custom("platform_server"), custom("platform_client")}, PlatformBoth},
+	}
+	for _, tc := range cases {
+		if got := GraphPlatform(tc.decs); got != tc.want {
+			t.Errorf("%s: GraphPlatform = %v, want %v", tc.desc, got, tc.want)
+		}
+	}
+	if PlatformBoth.String() != "both" {
+		t.Errorf("PlatformBoth spelling = %q, want both", PlatformBoth.String())
+	}
+	bothGate := PlatformGate{Context: PlatformBoth, Enforce: true}
+	for _, target := range []Platform{PlatformClient, PlatformServer, PlatformBoth} {
+		if v := bothGate.Check(target, PointCall, "Foo"); v == nil {
+			t.Errorf("both context x %v must reject", target)
+		}
+	}
+	for _, ctx := range []Platform{PlatformClient, PlatformServer} {
+		g := PlatformGate{Context: ctx, Enforce: true}
+		if v := g.Check(PlatformBoth, PointCall, "Foo"); v == nil {
+			t.Errorf("%v context x both target must reject", ctx)
+		}
+	}
+}
+
+// TestCheckerGraphPlatformContext pins stock graph-to-graph
+// platform enforcement end to end (probe 2026-12-30): the
+// enclosing graph's context is its decorator platform with
+// the server default, and a qualified graph func carries
+// its containing graph's platform when undecorated.
+func TestCheckerGraphPlatformContext(t *testing.T) {
+	parse := func(id int, path, src string) *ast.File {
+		bag := &contract.Bag{}
+		f := parser.ParseFile(source.File{ID: contract.FileID(id), Path: path, Bytes: []byte(src)}, bag)
+		if f == nil || bag.HasErrors() {
+			t.Fatalf("parse %s: %v", path, bag.Items())
+		}
+		return f
+	}
+	libs := []*ast.File{
+		parse(1, "Assets/ClientLib.fcg", `
+[platform_client]
+static graph ClientLib {
+  func Hello() int { return 1 }
+}
+`),
+		parse(2, "Assets/ServerLib.fcg", `
+[platform_server]
+static graph ServerLib {
+  func Hello() int { return 2 }
+}
+`),
+		parse(3, "Assets/PlainLib.fcg", `
+static graph PlainLib {
+  func Hello() int { return 3 }
+}
+`),
+		parse(4, "Assets/BothLib.fcg", `
+[platform_server]
+[platform_client]
+static graph BothLib {
+  func Hello() int { return 4 }
+}
+`),
+	}
+	cases := []struct {
+		name       string
+		decorators string
+		alias      string
+		wantReject bool
+	}{
+		{"undecorated-to-client", "", "ClientLib", true},
+		{"undecorated-to-server", "", "ServerLib", false},
+		{"undecorated-to-plain", "", "PlainLib", false},
+		{"server-to-client", "[platform_server]\n", "ClientLib", true},
+		{"client-to-plain", "[platform_client]\n", "PlainLib", true},
+		{"client-to-client", "[platform_client]\n", "ClientLib", false},
+		{"client-to-both", "[platform_client]\n", "BothLib", true},
+		{"both-to-client", "[platform_server]\n[platform_client]\n", "ClientLib", true},
+		{"both-to-server", "[platform_server]\n[platform_client]\n", "ServerLib", true},
+		{"both-to-both", "[platform_server]\n[platform_client]\n", "BothLib", true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			main := parse(10, "Assets/Main.fcg", `
+import "./`+tc.alias+`.fcg" as Lib
+
+`+tc.decorators+`graph Main {
+  func F() int { return Lib.Hello() }
+}
+`)
+			files := append([]*ast.File{main}, libs...)
+			reg := Build(files, nil, nil, nil)
+			res := CheckProgram(reg, files, PlatformGate{Enforce: true})
+			rejected := false
+			for _, d := range res.Diags.Items() {
+				if d.Rule == RuleSemaPlatform {
+					rejected = true
+				}
+			}
+			if tc.wantReject && !rejected {
+				t.Errorf("diags = %v, want platform rejection", res.Diags.Items())
+			}
+			if !tc.wantReject && res.Diags.HasErrors() {
+				t.Errorf("diags = %v, want clean", res.Diags.Items())
+			}
+		})
+	}
+}
+
 func TestPlatformGateMatrix(t *testing.T) {
 	points := []PlatformPoint{
 		PointCall, PointListener, PointPropertyRead,

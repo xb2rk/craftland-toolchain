@@ -78,13 +78,16 @@ type Graph struct {
 	// PlatformClient records a [platform_client] decorator; stock
 	// uses server declare flags when it is omitted.
 	PlatformClient bool
-	Fields         []Field
-	Funcs          []Func
-	Events         []EventListener
-	Module         string
-	SymbolID       dialect.ID
-	HasSymbol      bool
-	Span           contract.Span
+	// PlatformBoth records both platform decorators on the
+	// graph; stock declare flags carry both platform sets.
+	PlatformBoth bool
+	Fields       []Field
+	Funcs        []Func
+	Events       []EventListener
+	Module       string
+	SymbolID     dialect.ID
+	HasSymbol    bool
+	Span         contract.Span
 }
 
 // HeaderKind classifies header-file declarations. Canonical

@@ -39,9 +39,7 @@ func (c *checker) checkGraph(g *ast.GraphDecl) {
 	// inside check against it. Restored on exit (graphs nest
 	// only via on-demand field inference, which mirrors this).
 	savedGate := c.gate
-	if p := PlatformFromDecorators(g.Decorators); p != PlatformAny {
-		c.gate.Context = p
-	}
+	c.gate.Context = GraphPlatform(g.Decorators)
 	defer func() { c.gate = savedGate }()
 	if id, ok := c.graphSymbol(g.Name); ok {
 		c.graphID = id
@@ -100,9 +98,7 @@ func (c *checker) inferGraphField(tgt GraphTarget, name string) (TypeHandle, boo
 	}
 	saveMod, saveGraph, saveID, saveHas, saveFields := c.mod, c.graph, c.graphID, c.hasGraph, c.fields
 	saveGate := c.gate
-	if p := PlatformFromDecorators(d.Decorators); p != PlatformAny {
-		c.gate.Context = p
-	}
+	c.gate.Context = GraphPlatform(d.Decorators)
 	c.mod, c.graph, c.graphID, c.hasGraph = tgt.Module, d, tgt.Graph, true
 	c.fields = map[string]fieldInfo{}
 	for i := range d.Body {

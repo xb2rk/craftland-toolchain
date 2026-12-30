@@ -371,10 +371,13 @@ func (c *checker) gatherMemberCallees(m *ast.MemberExpr) ([]Candidate, bool) {
 			continue
 		}
 		if cand, ok2 := c.reg.CandidateFromDecl(mem.ID); ok2 {
-			if c.reg.declOf(owner) != nil {
-				if _, isDeclare := c.reg.declOf(mem.ID).(*ast.DeclareFuncDecl); isDeclare {
-					cand.Platform = c.declPlatform(owner)
-				}
+			if _, isDeclare := c.reg.declOf(mem.ID).(*ast.DeclareFuncDecl); isDeclare {
+				cand.Platform = c.declPlatform(owner)
+			} else if cand.Platform == PlatformAny && owner.Kind == KindGraph && owner != c.graphID {
+				// Cross-graph typed receivers carry the
+				// containing graph's platform (stock probe
+				// 2026-12-30); own-graph calls stay Any.
+				cand.Platform = c.declPlatform(owner)
 			}
 			cands = append(cands, cand)
 		}

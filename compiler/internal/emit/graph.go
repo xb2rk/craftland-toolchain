@@ -10,13 +10,17 @@ import (
 )
 
 // graphDeclareValue (V1 graphDeclareValue): base 12, +1 static,
-// +8 when not platform_client (server flags are the default).
+// +8 when not platform_client (server flags are the default);
+// a graph with both platform decorators carries both flag
+// sets (+16, stock probe 2026-12-30: declare 28).
 func graphDeclareValue(g *ir.Graph) uint64 {
 	v := uint64(12)
 	if g.Static {
 		v++
 	}
-	if !g.PlatformClient {
+	if g.PlatformBoth {
+		v += 16
+	} else if !g.PlatformClient {
 		v += 8
 	}
 	return v

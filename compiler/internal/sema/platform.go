@@ -22,6 +22,11 @@ const (
 	PlatformAny Platform = iota
 	PlatformServer
 	PlatformClient
+	// PlatformBoth is the graph context/target of a graph
+	// carrying both platform decorators (stock probe
+	// 2026-12-30): it matches no platform at the gate, not
+	// even itself, for cross-graph references.
+	PlatformBoth
 )
 
 func (p Platform) String() string {
@@ -30,6 +35,8 @@ func (p Platform) String() string {
 		return "server"
 	case PlatformClient:
 		return "client"
+	case PlatformBoth:
+		return "both"
 	}
 	return ""
 }
@@ -58,6 +65,37 @@ func PlatformFromDecorators(decs []ast.Decorator) Platform {
 		return PlatformServer
 	}
 	return PlatformAny
+}
+
+// GraphPlatform derives a graph's own platform context (and
+// the platform its undecorated member funcs carry as call
+// targets): client-only is client, server-only is server,
+// undecorated defaults to server, and both decorators give
+// PlatformBoth. Stock probe 2026-12-30: an undecorated graph
+// calling a client graph is rejected, declare flags match
+// the server graph, and every cross-graph call to/from a
+// both-decorated graph is rejected.
+func GraphPlatform(decs []ast.Decorator) Platform {
+	client, server := false, false
+	for _, d := range decs {
+		if d.Kind != ast.DecoratorCustom {
+			continue
+		}
+		switch d.Name {
+		case "platform_client":
+			client = true
+		case "platform_server":
+			server = true
+		}
+	}
+	switch {
+	case client && server:
+		return PlatformBoth
+	case client:
+		return PlatformClient
+	default:
+		return PlatformServer
+	}
 }
 
 // PlatformPoint names one enforcement site. The set mirrors
@@ -98,8 +136,19 @@ type PlatformGate struct {
 // Check returns the violation for accessing a target of the
 // given platform from this context, or nil when allowed: no
 // restriction either side, same platform, or enforcement off.
+// A both-decorated graph context or target matches nothing —
+// not even another both graph (stock probe 2026-12-30).
 func (g PlatformGate) Check(target Platform, point PlatformPoint, name string) *PlatformViolation {
-	if !g.Enforce || target == PlatformAny || g.Context == PlatformAny || target == g.Context {
+	if !g.Enforce || target == PlatformAny || g.Context == PlatformAny {
+		return nil
+	}
+	if g.Context == PlatformBoth || target == PlatformBoth {
+		return &PlatformViolation{
+			Code: "Error_CallNonServerMetaWithServer", Point: point, Name: name,
+			Context: g.Context, Target: target,
+		}
+	}
+	if target == g.Context {
 		return nil
 	}
 	code := "Error_CallNonServerMetaWithServer"

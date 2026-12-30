@@ -174,7 +174,8 @@ func (l *lowerer) graph(g *ast.GraphDecl) *ir.Graph {
 	out := &ir.Graph{
 		Name:           g.Name,
 		Static:         g.Static,
-		PlatformClient: sema.PlatformFromDecorators(g.Decorators) == sema.PlatformClient,
+		PlatformClient: sema.GraphPlatform(g.Decorators) == sema.PlatformClient,
+		PlatformBoth:   sema.GraphPlatform(g.Decorators) == sema.PlatformBoth,
 		Module:         l.mod.Path,
 		Span:           g.Span_,
 	}

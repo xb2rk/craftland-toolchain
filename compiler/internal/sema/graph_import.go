@@ -264,6 +264,11 @@ func (r *Registry) ProjectCandidates(target GraphTarget, name string) []Candidat
 			continue
 		}
 		cand.Module = target.Module.Path
+		if cand.Platform == PlatformAny {
+			if gd, ok := r.declOf(target.Graph).(*ast.GraphDecl); ok {
+				cand.Platform = GraphPlatform(gd.Decorators)
+			}
+		}
 		out = append(out, cand)
 	}
 	return out

@@ -51,7 +51,9 @@ const (
 	// v10: bool/float/vector-carried enums resolve and emit
 	// (was unresolved); recursive tuple defaults rejected in
 	// sema (was stack overflow).
-	ProducerVersion  = "10"
+	// v11: graph platform context defaults to server and
+	// both-decorated graphs carry declare 28 (was any/20).
+	ProducerVersion  = "11"
 	SchemaVersion    = "ob56-wire-1"
 	ValidatorVersion = "r1"
 

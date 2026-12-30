@@ -309,7 +309,7 @@ func (c *checker) declPlatform(id SymbolID) Platform {
 	case *ast.ComponentDecl:
 		return PlatformFromDecorators(d.Decorators)
 	case *ast.GraphDecl:
-		return PlatformFromDecorators(d.Decorators)
+		return GraphPlatform(d.Decorators)
 	case *ast.FuncDecl:
 		return PlatformFromDecorators(d.Decorators)
 	case *ast.FuncHeaderDecl:

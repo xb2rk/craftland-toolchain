@@ -407,6 +407,43 @@ func TestEmitDefineZeroValues(t *testing.T) {
 	}
 }
 
+// TestEmitGraphDeclarePlatformFlags pins stock Graph.declare
+// platform bits (probe 2026-12-30): base 12, undecorated and
+// server graphs carry the +8 server flags (20), client-only
+// graphs carry neither (12), and a graph with both platform
+// decorators carries both sets (28).
+func TestEmitGraphDeclarePlatformFlags(t *testing.T) {
+	cases := []struct {
+		name   string
+		client bool
+		both   bool
+		want   uint64
+	}{
+		{"undecorated-server-default", false, false, 20},
+		{"client-only", true, false, 12},
+		{"both", true, true, 28},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			files := []*ir.File{{
+				Path: "Assets/Main.fcg", Kind: ir.GraphFileKind,
+				Graph: &ir.Graph{
+					Name: "Main", Module: "Assets/Main.fcg", Span: sp(1, 1),
+					PlatformClient: tc.client, PlatformBoth: tc.both,
+				},
+			}}
+			res := runEmit(t, files, emit.Deps{HasEditor: true})
+			if res.Diags.HasErrors() {
+				t.Fatalf("diags: %v", res.Diags.Items())
+			}
+			got, ok := res.Graphs[0].Msg.GetVar(wire.Graph_Declare)
+			if !ok || got != tc.want {
+				t.Errorf("Graph.declare = %d,%v want %d", got, ok, tc.want)
+			}
+		})
+	}
+}
+
 // TestEmitTupleDeclaredDefaults pins tuple-literal filling:
 // fields the literal does not write take their DECLARED
 // defaults (stock materializes e.g. Size float = 1.0,

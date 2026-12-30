@@ -149,6 +149,21 @@ locals) — fish-it is the clean three-way lane.
     guard reachability, `sema.tuple_recursive_default`) plus an
     emit depth backstop. Tests: `TestTupleRecursiveDefaultRejected`
     (self-used, self-decl-only, mutual, nested-ok control).
+14. **Graph platform context** (2026-12-30, ProducerVersion 11;
+    stock-probed): an undecorated graph runs in the **server**
+    context (stock declare 20; calls to client graphs rejected),
+    not `PlatformAny`; qualified graph funcs inherit their
+    containing graph's platform when undecorated (server graphs
+    calling client graphs now reject). A graph with both
+    decorators gets the distinct `PlatformBoth` context/target
+    that matches nothing (both→client, both→server, and even
+    both→both cross-graph calls all reject in stock) and
+    declare 28. Tests: `TestGraphPlatformDefaults`,
+    `TestCheckerGraphPlatformContext` (10 cases),
+    `TestEmitGraphDeclarePlatformFlags`. PVZ frozen-snapshot
+    parity unchanged (156/2/2); a transient 157th diff under
+    the live snapshot was editorGen churn, proven by
+    re-running against the frozen snapshot.
 
 ## Post-fix 6-project audit (2026-12-30, frozen snapshots)
 

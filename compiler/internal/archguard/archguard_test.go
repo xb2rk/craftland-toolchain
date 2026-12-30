@@ -385,8 +385,8 @@ var fieldRatchet = map[string]int{
 	"ir.Func":                      7,
 	"ir.Field":                     8, // +ReadOnly (Phase 4 assembly attrs); +PropID/HasPropID D3 stamp
 	"ir.EventListener":             8,
-	"ir.Graph":                     10,
-	"ir.HeaderDecl":                9, // +Symbol sema identity stamped by lower, kills emit reverse-map (8R Inc8)
+	"ir.Graph":                     11, // +PlatformBoth (both-decorators declare flags, 2026-12-30)
+	"ir.HeaderDecl":                9,  // +Symbol sema identity stamped by lower, kills emit reverse-map (8R Inc8)
 	"ir.TupleHeaderPayload":        1,
 	"ir.ComponentHeaderPayload":    3, // +Bases (Phase 4 [combine] bases)
 	"ir.EnumHeaderPayload":         2, // +ElemCarrier D3 stamp
