@@ -85,8 +85,11 @@ func TestTypeIDsStorageProjections(t *testing.T) {
 	if set.Storage != pinOf(t, dialect.BuiltinInt) || set.Return != 888 {
 		t.Errorf("BuiltinEnum TypeIDs = %+v, want storage int pin, return 888", set)
 	}
-	if set.HasDeclared {
-		t.Errorf("BuiltinEnum Declared = %d, want absent (no allocation)", set.Declared)
+	// Declared falls back to the joined wire ID when no
+	// allocation exists (stock probe 2026-12-30: TypeProp.Type
+	// for editor/builtin enum fields is the wire ID).
+	if !set.HasDeclared || set.Declared != 888 {
+		t.Errorf("BuiltinEnum Declared = %d,%v, want wire 888", set.Declared, set.HasDeclared)
 	}
 
 	// Stock define over object: wire join beats the scalar

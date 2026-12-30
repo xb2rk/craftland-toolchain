@@ -56,7 +56,11 @@ const (
 	// v12: entity<Graph> type rejected (was globalEntity
 	// receiver); graph-field string += compiles via Connect;
 	// self-postfix writes use SetSelfGraphProperty.
-	ProducerVersion  = "12"
+	// v13: project enum declarations decode-gated; editor/
+	// builtin enum declared IDs join wire IDs; Type/EventID/
+	// Property enum operands box int64; cast zero-slots read
+	// carrier zero (define defaults stay empty).
+	ProducerVersion  = "13"
 	SchemaVersion    = "ob56-wire-1"
 	ValidatorVersion = "r1"
 

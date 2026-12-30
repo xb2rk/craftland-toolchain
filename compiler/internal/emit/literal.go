@@ -26,20 +26,30 @@ func (b *builder) encodeLiteral(lit *ir.LiteralPayload, target ir.TypeRef, span 
 	return wire.VarValueInt(0)
 }
 
-// zeroValue builds the zero VarValue for a type from its
-// carrier's ZeroKind fact via the zeroWireByKind table
-// (dialect owns the fact, emit owns the wire constructor,
-// carrier_behavior.go owns the row). Non-carrier types and
-// ZeroNone rows zero to the empty VarValue. Named define
-// types (KindType decls: SpriteID, AssetConfigID, …) also
-// zero to the empty VarValue regardless of their scalar base
-// — stock probe 2026-12-30: define-typed fields omit
-// VarDef.Value and define-typed locals carry VarValue{},
-// never the base carrier's zero.
+// zeroValue builds the declaration-default zero VarValue for
+// a type. Named define types (KindType decls: SpriteID,
+// AssetConfigID, …) zero to the empty VarValue regardless of
+// their scalar base — stock probe 2026-12-30: define-typed
+// fields omit VarDef.Value and define-typed locals carry
+// VarValue{}, never the base carrier's zero. All other types
+// use carrierZeroValue.
 func (b *builder) zeroValue(t ir.TypeRef) *wire.Msg {
 	if p, ok := t.Payload.(*ir.NamedTypePayload); ok && p.Symbol.Kind == sema.KindType {
 		return wire.NewMsg(wire.MsgVarValue)
 	}
+	return b.carrierZeroValue(t)
+}
+
+// carrierZeroValue builds the carrier zero VarValue for a
+// type from its carrier's ZeroKind fact via the
+// zeroWireByKind table (dialect owns the fact, emit owns the
+// wire constructor, carrier_behavior.go owns the row).
+// Non-carrier types and ZeroNone rows zero to the empty
+// VarValue. Cast zero-slots use this directly: stock encodes
+// `nil as MaterialID` as a present carrier-zero string, not
+// the define declaration default above (fishit GlobalSkybox
+// probe 2026-12-30).
+func (b *builder) carrierZeroValue(t ir.TypeRef) *wire.Msg {
 	row, ok := dialect.CarrierOf(carrierOf(t))
 	if !ok {
 		return wire.NewMsg(wire.MsgVarValue)

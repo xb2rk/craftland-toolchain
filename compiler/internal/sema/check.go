@@ -25,6 +25,7 @@ const (
 	RuleSemaPlatform              contract.RuleID = "sema.platform"
 	RuleSemaImport                contract.RuleID = "sema.import"
 	RuleSemaUnhandled             contract.RuleID = "sema.unhandled"
+	RuleSemaEnumDeclInvalid       contract.RuleID = "sema.enum_decl_invalid"
 	RuleSemaTupleRecursiveDefault contract.RuleID = "sema.tuple_recursive_default"
 )
 

@@ -85,6 +85,21 @@ var headerCheckRows = []contract.KeyedRow[dialect.HeaderKind, headerCheckCtx, bo
 				return false, false
 			}
 			ctx.c.checkDomainType(h.Name)
+			// Declaration-level decode gate (stock probe
+			// 2026-12-30): members must decode to one
+			// carrier (bare members vote int), and an
+			// [element T] carrier must equal it — stock
+			// rejects unused declarations too. Builtin-tier
+			// enums never reach this (project headers only).
+			if carrier, valid := decodeEnumMembers(h); !valid {
+				ctx.c.diag(RuleSemaEnumDeclInvalid, h.Name.Span(), "enum %s members do not decode to one carrier", h.Name.Type.Name)
+			} else if dec := enumElementDecorator(h); dec != nil {
+				if eh, ok := ctx.c.resolveType(*dec); ok {
+					if ec, ok := ctx.c.reg.ScalarCarrier(eh); ok && ec != carrier {
+						ctx.c.diag(RuleSemaEnumDeclInvalid, dec.Span(), "enum %s element carrier %v does not match member carrier %v", h.Name.Type.Name, ec, carrier)
+					}
+				}
+			}
 			for _, m := range h.Members {
 				if m.Value != nil {
 					ctx.c.checkExpr(m.Value)

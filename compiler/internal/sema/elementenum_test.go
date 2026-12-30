@@ -629,3 +629,125 @@ func TestResolveEnumItemBoolFloatVectorCarriers(t *testing.T) {
 		t.Errorf("AllBare.Hi = %d, want sequential 1", n)
 	}
 }
+
+// TestCheckerEnumDeclDecodeGate pins stock declaration-level
+// enum validation (probe 2026-12-30): a project enum whose
+// members do not decode uniformly (bare member voting int in
+// a string enum) or whose literal carrier mismatches its
+// [element T] carrier ([element Type] with int members) is
+// rejected at the declaration even when never used; builtin
+// tier enums (stock-generated, e.g. BuiltInUIType) are not
+// subject to the project header check.
+func TestCheckerEnumDeclDecodeGate(t *testing.T) {
+	parse := func(id int, path, src string) *ast.File {
+		bag := &contract.Bag{}
+		f := parser.ParseFile(source.File{ID: contract.FileID(id), Path: path, Bytes: []byte(src)}, bag)
+		if f == nil || bag.HasErrors() {
+			t.Fatalf("parse %s: %v", path, bag.Items())
+		}
+		return f
+	}
+	cases := []struct {
+		name       string
+		lib        string
+		wantReject bool
+	}{
+		{"bare-in-string", `
+enum S {
+  A = "x"
+  B
+}
+`, true},
+		{"element-type-int-members", `
+[element Type]
+enum ScreenKind {
+  Home = 7
+  Away = 9
+}
+`, true},
+		{"element-float-float-members", `
+[element float]
+enum Weight {
+  Half = 0.5
+  Full = 1.0
+}
+`, false},
+		{"all-bare-int", `
+enum Proto {
+  Lo
+  Hi
+}
+`, false},
+		{"mixed-int-string", `
+enum Mixed {
+  A = 1
+  B = "x"
+}
+`, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			lib := parse(1, "Assets/Lib.fcc", tc.lib)
+			main := parse(2, "Assets/Main.fcg", `
+[platform_server]
+graph Main {
+}
+`)
+			files := []*ast.File{main, lib}
+			reg := Build(files, nil, nil, nil)
+			res := CheckProgram(reg, files, PlatformGate{})
+			if tc.wantReject && !res.Diags.HasErrors() {
+				t.Errorf("diags = %v, want declaration rejection", res.Diags.Items())
+			}
+			if !tc.wantReject && res.Diags.HasErrors() {
+				t.Errorf("diags = %v, want clean", res.Diags.Items())
+			}
+		})
+	}
+}
+
+// TestTypeIDsEditorEnumDeclaredWire pins the declared
+// projection for editor enums (probe 2026-12-30, fishit
+// FishTuple.Rarity / PVZ EResKeySprite): TypeProp.Type in
+// stock assembly is the editor enum's snapshot ID (503442),
+// not its element pin; storage stays the element carrier.
+func TestTypeIDsEditorEnumDeclaredWire(t *testing.T) {
+	editorSrc := `
+enum EResKeySprite {
+    UNKNOWN = "UNKNOWN"
+}
+`
+	graphSrc := `
+import "EditorGenLib.fcc" as EditorLib
+
+static graph G {
+  func Pick() EResKeySprite { return EResKeySprite.UNKNOWN }
+}
+`
+	bag := &contract.Bag{}
+	ef := parser.ParseFile(source.File{ID: contract.FileID(1), Path: "EditorGenLib.fcc", Bytes: []byte(editorSrc)}, bag)
+	gf := parser.ParseFile(source.File{ID: contract.FileID(2), Path: "Assets/G.fcg", Bytes: []byte(graphSrc)}, bag)
+	if ef == nil || gf == nil || bag.HasErrors() {
+		t.Fatalf("parse: %v", bag.Items())
+	}
+	ed := &toolchain.EditorSnapshot{
+		EnumIDs: map[string]dialect.ID{"EResKeySprite": 503442},
+		Enums:   map[string]map[string]toolchain.EditorEnumValue{},
+	}
+	reg := Build([]*ast.File{gf}, nil, []*ast.File{ef}, ed)
+	res := CheckProgram(reg, []*ast.File{gf}, PlatformGate{})
+	if res.Diags.HasErrors() {
+		t.Fatalf("diags: %v", res.Diags.Items())
+	}
+	h, ok := reg.ResolveType(reg.SourceModule("Assets/G.fcg"), ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeNamed, Name: "EResKeySprite"}})
+	if !ok {
+		t.Fatalf("EResKeySprite must resolve")
+	}
+	ids := reg.TypeIDs(h)
+	if !ids.HasDeclared || ids.Declared != 503442 {
+		t.Errorf("declared = %d,%v want snapshot wire ID 503442", ids.Declared, ids.HasDeclared)
+	}
+	if !ids.HasStorage || ids.Storage != 5 {
+		t.Errorf("storage = %d,%v want string pin 5", ids.Storage, ids.HasStorage)
+	}
+}

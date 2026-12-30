@@ -203,6 +203,13 @@ var declaredRules = []contract.Row[declaredCtx, dialect.ID]{
 		}
 		return x.reg.declaredOfNamed(x.h)
 	}},
+	{Rule: contract.Rule{ID: "declared-named-wire", Why: "builtin/editor named types without allocation carry their joined wire ID as declared identity (stock TypeProp.Type for editor enums, probe 2026-12-30)", Source: "V1 typid.go mirror/editor branch"}, Try: func(x declaredCtx) (dialect.ID, bool) {
+		p, ok := x.h.Payload.(*NamedTypePayload)
+		if !ok {
+			return 0, false
+		}
+		return x.reg.WireID(p.Target)
+	}},
 }
 
 // declaredID mirrors the identity lower recorded as SymbolID:

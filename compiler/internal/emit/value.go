@@ -410,7 +410,7 @@ func (b *builder) emitCastValue(fc *fnCtx, e *ir.Expr) *wire.Msg {
 				n, _ := lit.Value.Int64()
 				return wire.VarValueInt(n)
 			case dialect.CastLitZeroSlot:
-				return b.zeroValue(target)
+				return b.carrierZeroValue(target)
 			default: // CastLitEncodeTarget
 				return b.encodeLiteral(lit, target, v.Span)
 			}

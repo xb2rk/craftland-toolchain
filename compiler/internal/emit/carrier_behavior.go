@@ -181,6 +181,25 @@ var enumDecodeFamilyTable = map[dialect.BuiltinType]map[dialect.LiteralKind]enum
 		dialect.LitRune:   decodeStringRune,
 		dialect.LitInt:    decodeStringInt,
 	},
+	// Type/EventID/Property element enums box their int
+	// operands to int64 (stock probe 2026-12-30:
+	// BuiltInUIType operands are IsInt64=1).
+	dialect.BuiltinTypeType: {
+		dialect.LitInt: decodeBoxedInt,
+	},
+	dialect.BuiltinEventID: {
+		dialect.LitInt: decodeBoxedInt,
+	},
+	dialect.BuiltinProperty: {
+		dialect.LitInt: decodeBoxedInt,
+	},
+}
+
+func decodeBoxedInt(_ *builder, _ dialect.BuiltinType, v dialect.LiteralValue, _ contract.Span) (*wire.Msg, bool) {
+	if n, ok := v.Int64(); ok {
+		return wire.VarValueInt64(uint64(n)), true
+	}
+	return nil, false
 }
 
 var enumDecodeDefaultTable = map[dialect.LiteralKind]enumDecodeFunc{

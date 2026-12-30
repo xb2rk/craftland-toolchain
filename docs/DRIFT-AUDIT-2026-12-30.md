@@ -184,6 +184,31 @@ locals) — fish-it is the clean three-way lane.
     156→164 traced to concurrent PVZ source edits
     (CSVIndex AppearanceGroup column), proven by recompiling
     the frozen Assets copy (graphs canonical-equal).
+16. **Enum declaration gate, declared wire IDs, operand
+    boxing, cast zero split** (2026-12-30, ProducerVersion 13;
+    stock-probed): project enum headers now reject at the
+    declaration when members do not decode to one carrier
+    (bare member votes int) or when `[element T]`'s carrier
+    differs from the member carrier — unused decls included,
+    builtin/generated enums exempt (`sema.enum_decl_invalid`).
+    Declared TypeIDs for allocation-less editor/builtin enums
+    join their wire ID, so tuple/component `TypeProp.Type`
+    carries the enum ID (fishit `FishTuple.Rarity` fixed;
+    assemblies 16→15). `[element Type|EventID|Property]` enum
+    operands box to int64 like stock (`BuiltInUIType` probe:
+    1010/1011 boxed). Cast zero-slots (`CastLitZeroSlot`) now
+    read the **carrier** zero while define-typed declaration
+    defaults stay empty — a regression caught by the fishit
+    audit (`nil as MaterialID` must encode present `""`, not
+    `VarValue{}`; `carrierZeroValue` split in emit). Tests:
+    `TestCheckerEnumDeclDecodeGate`,
+    `TestTypeIDsEditorEnumDeclaredWire`,
+    `TestEmitEnumBoolFloatVectorDecode` (boxing case),
+    `TestEmitValueKinds` (define cast-zero case). Frozen
+    6-project parity: pvz 156/2/2, fishit 216/15/11 (one
+    assembly fixed, no new graph diffs), digapet manifest
+    $elementEnum row fixed, lethalrun/plantsvspet/stealapet
+    unchanged.
 
 ## Post-fix 6-project audit (2026-12-30, frozen snapshots)
 

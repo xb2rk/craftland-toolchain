@@ -491,6 +491,25 @@ func TestEmitValueKinds(t *testing.T) {
 	if bv, ok := v.GetVar(wire.VarValue_BoolValue); !ok || bv != 0 {
 		t.Errorf("cast int->bool = %d,%v want zero", bv, ok)
 	}
+	// Cast zero-slot into a define type reads the CARRIER
+	// zero, not the define default empty (stock probe
+	// 2026-12-30 via fishit GlobalSkybox: nil as MaterialID
+	// encodes present StringValue "").
+	defineStr := ir.TypeRef{
+		Class: ir.TypeNamed, Scalar: dialect.ScalarString, ScalarCarrier: dialect.BuiltinString,
+		Payload: &ir.NamedTypePayload{
+			Symbol: sema.SymbolID{Origin: sema.OriginBuiltin, Module: "StdLibrary.fcc", Kind: sema.KindType, Name: "MaterialID"},
+			Name:   "MaterialID",
+		},
+	}
+	castDef := &ir.Expr{
+		Kind: ir.ExprCast, Span: sp(4, 3), Type: defineStr, HasType: true,
+		Payload: &ir.CastPayload{Value: litExpr(dialect.LitInt, "5", intT, sp(4, 3)), Target: defineStr, LitAction: dialect.CastLitZeroSlot, HasLitAction: true},
+	}
+	v, _ = emitFieldInit(t, castDef, defineStr, deps)
+	if _, present := v.V[wire.VarValue_StringValue]; !present {
+		t.Errorf("cast int->define-string = %+v, want present carrier zero string", v.V)
+	}
 	// Cast: float literal as float keeps its value (probe I5P15;
 	// emit previously read the zero slot for this cell).
 	castFF := &ir.Expr{
@@ -896,6 +915,18 @@ func TestEmitEnumBoolFloatVectorDecode(t *testing.T) {
 	fb := v.GetBytes(wire.VarValue_FloatValue)
 	if len(fb) != 4 || math.Float32frombits(binary.LittleEndian.Uint32(fb)) != 1.0 {
 		t.Errorf("Weight.Full float bytes = %x, want 1.0", fb)
+	}
+	// Type-carrier element enum: boxed int64 (stock probe
+	// 2026-12-30: BuiltInUIType operands are IsInt64=1).
+	v, bag = emitFieldInit(t,
+		member("BuiltInUIType", "CountdownHud", dialect.BuiltinTypeType,
+			dialect.IntLiteralOf(1010)),
+		scalar(dialect.BuiltinTypeType), deps)
+	if bag.HasErrors() {
+		t.Fatalf("Type-carrier enum diags: %v", bag.Items())
+	}
+	if iv, ok := v.GetVar(wire.VarValue_Int64Value); !ok || iv != 1010 {
+		t.Errorf("BuiltInUIType.CountdownHud = %d,%v want boxed Int64Value 1010", iv, ok)
 	}
 	// Vector2.
 	v, bag = emitFieldInit(t,
