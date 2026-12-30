@@ -286,9 +286,22 @@ function Invoke-PatchmodsSync([string]$RepoRoot, [string]$Studio) {
   # because this installer is the explicit consent gate; moving
   # sync ownership into crafttool is tracked under Tools
   # consolidation in docs/ROADMAP.md.
-  $cli = Join-Path $RepoRoot "asar\v1\dist\src\cli.js"
+  $v1Dir = Join-Path $RepoRoot "asar\v1"
+  $cli = Join-Path $v1Dir "dist\src\cli.js"
   if (-not (Test-Path -LiteralPath $cli)) {
-    Fail $script:ToolchainExit.Prerequisite "Patchmods sync CLI not found: $cli. Run the v1 build first (asar/v1 dist), then retry."
+    # Fresh checkouts ship no v1 dist; build it the same way the
+    # v2 path above bootstraps itself (--ignore-scripts: no
+    # lifecycle scripts in either package's allowScripts policy).
+    Write-Info "Patchmods sync CLI missing ($cli); building asar/v1 first."
+    Assert-Command "npm"
+    Remove-Item Env:npm_config_allow_scripts -ErrorAction SilentlyContinue
+    if (-not (Test-Path -LiteralPath (Join-Path $v1Dir "node_modules"))) {
+      Invoke-Native "npm" @("ci", "--ignore-scripts") $v1Dir
+    }
+    Invoke-Native "npm" @("run", "build") $v1Dir
+    if (-not (Test-Path -LiteralPath $cli)) {
+      Fail $script:ToolchainExit.Prerequisite "Patchmods sync CLI still not found after v1 build: $cli."
+    }
   }
   $dest = Join-Path $Studio "resources\LocalData\Utilities\_patchmods"
   Invoke-Native "node" @("asar/v1/dist/src/cli.js", "loader", "sync", "--source", "asar/v2/dist/runtime", "--dest", $dest, "--allow-live", "--apply") $RepoRoot
