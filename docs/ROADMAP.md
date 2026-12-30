@@ -844,9 +844,14 @@ compiler trước khi rework editor guard. Phần tự-sinh-EditorGenLib gốc g
   compiler) — xem `docs/PHASE11-OBSERVATORY.md`. Manh mối slot: hook tự cài lúc
   commit ghi lại cả hai binary (10:38:52 khớp commit `34ee50c`, lặp lại 10:51:11);
   việc `fccompile_external.exe` mất khoảng 09:56–10:19 chưa rõ thủ phạm, watcher còn chạy.
-- **11.3 Ma trận regen**: lặp regen không đổi / đóng mở editor / sửa thân script /
-  thêm-xoá enum-component-event-graph-resource / đổi tên project; ghi raw hash,
-  semantic fingerprint, snapshot fields compiler tiêu thụ, L3 hit/miss và thời gian.
+- **11.3 Ma trận regen — IN PROGRESS 2026-12-30** (`docs/PHASE11-REGEN-MATRIX.md`):
+  phiên 11.2 đã cho 5 kịch bản (cold load, Run sau load, sửa+save+Run, reopen
+  project, editor-compile no-op): bốn file `.fcc` byte-identical qua mọi regen;
+  `EditorGenSymbol.json` churn giữa tập hash tái diễn (`3ED9CC4E`×5, `A85E2247`×3)
+  kể cả khi không sửa gì (seg5); không dedupe/L3 hit nào (emitMs 1,0–1,5s mọi
+  lượt). Hạ tầng snapshot symbol + diff phân loại leaf đã dựng
+  (`scripts/p11-symbol-watch.ps1`, `p11-symbol-diff.py`), watcher đang chạy;
+  còn TODO: thêm/xoá từng loại symbol, đổi tên project, no-op Run×2.
 - **11.4 Identity quyết định**: đánh giá `editorgen-stable-ids` (chỉ resource enum IDs,
   hash input, bail-out im lặng, Res graph ID chưa ổn định) rồi chọn một đường:
   stabilize trong app.asar / canonicalize phía compiler / tự sinh / hybrid — có kiểm chứng.
