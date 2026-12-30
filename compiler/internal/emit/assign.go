@@ -209,9 +209,11 @@ func (b *builder) emitGraphFieldAssign(fc *fnCtx, span contract.Span, target *ir
 		b.diag(RuleEmitMissingID, span, "graph field %s operand unresolved", p.Name)
 		return nil
 	}
-	// Self-graph writes through a type head encode as
-	// SetSelfGraphProperty (V1 lowerGraphFieldWrite Self path).
-	if !pl.Editor && pl.Target.Module == fc.module && p.Object.Kind == ir.ExprIdent {
+	// Self-graph writes encode as SetSelfGraphProperty for
+	// every receiver shape (type head, thisEntity<G> postfix,
+	// e<G> postfix) — the discriminator is the target module,
+	// not the receiver shape (stock probe 2026-12-30).
+	if !pl.Editor && pl.Target.Module == fc.module {
 		rhs := b.emitValueExpr(fc, value)
 		if compound && compoundIsStringAdd(target.Type, op) {
 			concat := b.stringConcatValue(span, b.emitValueExpr(fc, target), rhs)
@@ -226,20 +228,18 @@ func (b *builder) emitGraphFieldAssign(fc *fnCtx, span contract.Span, target *ir
 	recv := b.graphFieldReceiver(fc, p)
 	rhs := b.emitValueExpr(fc, value)
 	if compound && compoundIsStringAdd(target.Type, op) {
-		_, isPostfix := p.Object.Payload.(*ir.GenericPostfixPayload)
-		if isPostfix {
-			pos := p.NameSpan
-			if isPostfix {
-				pos = dotOrName(p)
-			}
-			current := funcVal(callerMsg(b.posString(pos), dialect.OpGetGraphField.CallerName(), b.opcode(dialect.OpGetGraphField, span),
-				[]*wire.Msg{recv, wire.VarValueString(gid), wire.VarValueString(fpos)}, nil))
-			concat := b.stringConcatValue(span, current, rhs)
-			if concat == nil {
-				return nil
-			}
-			rhs, mode = concat, 0
+		// Every receiver shape (alias head, type head,
+		// postfix) reads the current value through
+		// GetGraphProperty and concatenates (stock probe
+		// 2026-12-30); a plain RHS assign would silently
+		// drop the concatenation.
+		current := funcVal(callerMsg(b.posString(dotOrName(p)), dialect.OpGetGraphField.CallerName(), b.opcode(dialect.OpGetGraphField, span),
+			[]*wire.Msg{recv, wire.VarValueString(gid), wire.VarValueString(fpos)}, nil))
+		concat := b.stringConcatValue(span, current, rhs)
+		if concat == nil {
+			return nil
 		}
+		rhs, mode = concat, 0
 	}
 	return one(b.statementCallerByOp(span, dialect.OpSetGraphField,
 		[]*wire.Msg{recv, wire.VarValueString(gid), wire.VarValueString(fpos), rhs, wire.VarValueInt(mode)}, nil))

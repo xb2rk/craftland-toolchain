@@ -266,6 +266,66 @@ static graph G {
 	}
 }
 
+// TestCheckerEntityGraphTypeRejected pins stock type
+// resolution (probe 2026-12-30): entity<Graph> is NOT a
+// usable type (param/local positions reject with
+// TypeUndefined) even though postfix selectors
+// `e<Graph>.Member` on a bare entity receiver are valid.
+func TestCheckerEntityGraphTypeRejected(t *testing.T) {
+	parse := func(id int, path, src string) *ast.File {
+		bag := &contract.Bag{}
+		f := parser.ParseFile(source.File{ID: contract.FileID(id), Path: path, Bytes: []byte(src)}, bag)
+		if f == nil || bag.HasErrors() {
+			t.Fatalf("parse %s: %v", path, bag.Items())
+		}
+		return f
+	}
+	lib := parse(1, "Assets/Lib.fcg", `
+static graph Lib {
+  S string = "a"
+}
+`)
+	cases := []struct {
+		name       string
+		body       string
+		wantReject bool
+	}{
+		{"param-entity-graph", `
+  func Read(g entity<Lib>) string { return "x" }
+`, true},
+		{"local-entity-graph", `
+  func Read() string {
+    var g entity<Lib>
+    return "x"
+  }
+`, true},
+		{"postfix-bare-entity", `
+  func Read(e entity) string { return e<Lib>.S }
+`, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			main := parse(2, "Assets/Main.fcg", `
+import "./Lib.fcg" as Lib
+
+[platform_server]
+graph Main {
+`+tc.body+`
+}
+`)
+			files := []*ast.File{main, lib}
+			reg := Build(files, nil, nil, nil)
+			res := CheckProgram(reg, files, PlatformGate{})
+			if tc.wantReject && !res.Diags.HasErrors() {
+				t.Errorf("diags = %v, want type rejection", res.Diags.Items())
+			}
+			if !tc.wantReject && res.Diags.HasErrors() {
+				t.Errorf("diags = %v, want clean", res.Diags.Items())
+			}
+		})
+	}
+}
+
 func TestCandidatePlatformFromDecl(t *testing.T) {
 	files := []*ast.File{
 		{Path: "project/P.fcc", HeaderDecls: []ast.Decl{

@@ -189,6 +189,58 @@ func TestEmitMemberAssigns(t *testing.T) {
 		t.Errorf("self graphfield opcode = %d, want SetSelfGraphProperty 2013", code)
 	}
 
+	// Self graph field write via postfix receiver ->
+	// SetSelfGraphProperty too (stock probe 2026-12-30:
+	// thisEntity<Main>.Score and e<Main>.Score both encode
+	// self; the discriminator is the target module, not the
+	// receiver shape).
+	selfPostfixTarget := &ir.Expr{
+		Kind: ir.ExprMember, Span: sp(3, 3), Type: intT, HasType: true,
+		Ref: sema.NewGraphFieldRef(mainGraphID, "Score", false),
+		Payload: &ir.MemberPayload{
+			Object: postfix(localIdent("subject", 0, scalar(dialect.BuiltinEntity), sp(3, 3)), "Main"),
+			Name:   "Score", NameSpan: sp(3, 24), DotSpan: sp(3, 23),
+		},
+	}
+	subs, bag = emitFuncBody(t, mk(selfPostfixTarget, ir.AssignOpEq, litExpr(dialect.LitInt, "1", intT, sp(3, 31))), deps)
+	if bag.HasErrors() || len(subs) != 1 {
+		t.Fatalf("self postfix subs=%d diags=%v", len(subs), bag.Items())
+	}
+	if code, _ := subs[0].GetVar(wire.FuncCaller_Type); code != 2013 {
+		t.Errorf("self postfix opcode = %d, want SetSelfGraphProperty 2013", code)
+	}
+
+	// Cross-graph string compound via alias head ->
+	// GetGraphProperty + Connect + SetGraphProperty(mode 0),
+	// never a plain assign of the RHS (stock probe
+	// 2026-12-30).
+	strTarget := &ir.Expr{
+		Kind: ir.ExprMember, Span: sp(3, 3), Type: strT, HasType: true,
+		Ref: sema.NewGraphFieldRef(otherGraphID, "Hits", false),
+		Payload: &ir.MemberPayload{
+			Object: identE("Other", -1, sema.NewGraphRef(otherGraphID, true), scalar(dialect.BuiltinStaticScriptID), sp(3, 3)),
+			Name:   "Hits", NameSpan: sp(3, 9), DotSpan: sp(3, 8),
+			Receiver: &ir.ReceiverStamp{ReturnID: 424242},
+		},
+	}
+	subs, bag = emitFuncBody(t, mk(strTarget, ir.AssignOpAdd, litExpr(dialect.LitString, `"y"`, strT, sp(3, 16))), deps, otherGraphFile())
+	if bag.HasErrors() || len(subs) != 1 {
+		t.Fatalf("alias string compound subs=%d diags=%v", len(subs), bag.Items())
+	}
+	if code, _ := subs[0].GetVar(wire.FuncCaller_Type); code != 2002 {
+		t.Errorf("alias string compound opcode = %d, want SetGraphProperty 2002", code)
+	}
+	gp = subs[0].GetMessages(wire.FuncCaller_Params)
+	if len(gp) != 5 {
+		t.Fatalf("alias string compound params = %d", len(gp))
+	}
+	if name := callerOf(t, gp[3]).GetString(wire.FuncCaller_Name); name != "Invoke Connect" {
+		t.Errorf("alias string compound rhs = %q, want Connect", name)
+	}
+	if mv, _ := gp[4].GetVar(wire.VarValue_IntValue); mv != 0 {
+		t.Errorf("alias string compound mode = %d, want 0", mv)
+	}
+
 	// Vector axis plain write -> setter intrinsic, no RetSub.
 	axisTarget := &ir.Expr{
 		Kind: ir.ExprMember, Span: sp(3, 3), Type: floatT, HasType: true,

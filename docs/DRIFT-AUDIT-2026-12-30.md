@@ -164,6 +164,26 @@ locals) — fish-it is the clean three-way lane.
     parity unchanged (156/2/2); a transient 157th diff under
     the live snapshot was editorGen churn, proven by
     re-running against the frozen snapshot.
+15. **Graph receivers and writes** (2026-12-30, ProducerVersion
+    12; stock-probed): `entity<Graph>` is not a usable type in
+    stock (TypeUndefined in param/local positions; was
+    accepted here and mislowered to a globalEntity receiver) —
+    graphs are named only via postfix selectors on a bare
+    entity receiver, which stay valid. Graph-field string
+    `+=` compiles on every receiver shape (self Get+Connect+
+    SetSelf, alias/postfix GetGraphProperty+Connect+
+    SetGraphProperty mode 0) and accepts any concat operand
+    stock accepts (+= int/float/bool/nil probed clean).
+    Self-target postfix writes (`thisEntity<G>.F`, `e<G>.F`)
+    encode `SetSelfGraphProperty` by target module, not
+    receiver shape. Tests:
+    `TestCheckerEntityGraphTypeRejected`,
+    `TestGraphFieldCompoundGate` (string cases),
+    `TestEmitMemberAssigns` (self-postfix + alias Connect).
+    PVZ frozen-snapshot parity unchanged; live-tree diffs
+    156→164 traced to concurrent PVZ source edits
+    (CSVIndex AppearanceGroup column), proven by recompiling
+    the frozen Assets copy (graphs canonical-equal).
 
 ## Post-fix 6-project audit (2026-12-30, frozen snapshots)
 

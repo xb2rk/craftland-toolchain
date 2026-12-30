@@ -366,10 +366,12 @@ func isCompoundAssign(op ast.AssignOp) bool {
 
 // compoundWantOK is the graph-field compound gate (assign.go):
 // the want carrier must be an exact numeric scalar for
-// arithmetic ops, exact int for bitwise ops; anything else —
-// including string want under +, which plain BinaryResultMode
-// would concat — rejects here. The gate moved into the matrix
-// in Inc6; its verdicts are unchanged.
+// arithmetic ops, exact int for bitwise ops. String want
+// under + is admitted (stock probe 2026-12-30: self, alias,
+// and postfix graph-field string += all compile to
+// Get+Connect+Set shapes; BinaryResultMode still gates the
+// argument to string). The gate moved into the matrix in
+// Inc6.
 func compoundWantOK(op ast.BinaryOp, want TypeHandle) bool {
 	c, ok := scalarCarrierOf(want)
 	if !ok {
@@ -377,6 +379,9 @@ func compoundWantOK(op ast.BinaryOp, want TypeHandle) bool {
 	}
 	switch binaryOpFamily[op] {
 	case famArith:
+		if c == dialect.BuiltinString {
+			return op == ast.OpAdd
+		}
 		return slices.Contains(compoundArithWant, c)
 	case famBitwise:
 		return c == dialect.BuiltinInt

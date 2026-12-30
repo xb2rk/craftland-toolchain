@@ -53,7 +53,10 @@ const (
 	// sema (was stack overflow).
 	// v11: graph platform context defaults to server and
 	// both-decorated graphs carry declare 28 (was any/20).
-	ProducerVersion  = "11"
+	// v12: entity<Graph> type rejected (was globalEntity
+	// receiver); graph-field string += compiles via Connect;
+	// self-postfix writes use SetSelfGraphProperty.
+	ProducerVersion  = "12"
 	SchemaVersion    = "ob56-wire-1"
 	ValidatorVersion = "r1"
 

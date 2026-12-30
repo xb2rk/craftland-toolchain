@@ -572,14 +572,16 @@ graph HudImpl {
   }
 }
 `)
+	// Stock probe 2026-12-30: entity<GraphAlias> as a type
+	// is TypeUndefined (param included); only the postfix
+	// selector p<HudManager>.Ping() on a bare entity binds.
 	main := parse(2, "Assets/Main.fcg", `
 import "./Server_HudManager.fcg" as HudManager
 
 graph Main {
-  func Run(p entity, q entity<HudManager>) int {
+  func Run(p entity) int {
     var a int = p<HudManager>.Ping()
-    var b int = q<HudManager>.Ping()
-    return a + b
+    return a
   }
 }
 `)

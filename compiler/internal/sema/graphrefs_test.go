@@ -343,8 +343,8 @@ func TestGraphFieldWriteModes(t *testing.T) {
 	if write(i, rv(i), ast.OpAdd, true, true) {
 		t.Errorf("external editor field write must reject")
 	}
-	if write(s, rv(i), ast.OpAdd, true, false) {
-		t.Errorf("string += int must reject (mode)")
+	if !write(s, rv(i), ast.OpAdd, true, false) {
+		t.Errorf("string += int must accept (stock concat, probe 2026-12-30)")
 	}
 }
 
