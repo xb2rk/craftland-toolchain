@@ -130,6 +130,26 @@ Hướng tối ưu xếp theo độ chắc:
    early-hit hàng loạt. Thắng lớn nhất nhưng rủi ro nhất (stale tree
    phải vô hiệu theo fingerprint từng file).
 
+## Thí nghiệm cold-prepare (DigAPet, xoá Cache, 12 worker)
+
+Đổi tên `DigAPet/Cache` (576MB) sang `Cache.bak` rồi mở lại project với
+trial `io-ve-concurrency` đang cài: `llf-prepared` = **100.845ms** trong
+tổng LoadProject 129,4s — tức prepare lạnh chiếm ~78% thời gian mở.
+Con số này **không** chứng minh 12 worker tốt hơn 4: baseline 32,9s trước
+đây đo ở trạng thái cache churn một phần và không có cửa sổ PVZ mở song
+song tranh chấp CPU như lần này (PVZ load 10:48:41–10:49:02 chồng lên
+giữa prepare). Kết luận chặt: (1) fingerprint `fe.v` tự nó rẻ — phần đắt
+là `onPrepareImport` của từng descriptor (texture/FBX/sound) khi cache
+lạnh, và công việc đó không tự động song song hoá tuyến tính theo worker;
+(2) trial concurrency **chưa promote** — cần A/B cùng trạng thái lạnh
+(đổi tên Cache, mở một mình, không mở project khác song song) mới kết
+luận được; (3) hướng persist verdict prepare xuống đĩa vẫn là ứng viên
+chính cho cold lẫn warm, vì nó cắt hẳn công việc lặp lại thay vì tranh
+CPU cho chúng.
+
+Quyết định tạm thời: giữ `io-ve-concurrency` ở trạng thái trial, không
+đưa vào production selection cho tới khi có A/B lạnh sạch.
+
 ## Độ ưu tiên đề xuất cho các increment tiếp theo
 
 | Ưu tiên | Việc | Lợi ích kỳ vọng | Rủi ro |
