@@ -927,6 +927,12 @@ Cổng: asar tests xanh + số đo trước/sau (boot, play-test, search latency
   warm tx:build median 15,4s với compiler chỉ ~2s; cold không Temp/Cache trên
   Steal-An-Egg là convert FBX tuần tự ~0,85s/file qua `_importSingleMutex`
   (ngoại suy ~11 phút cho 797 FBX, disk ~0MB/s). Corpus đo: PVZ + Steal-An-Egg.
+- **12.0 Audit đào sâu — DONE 2026-12-30** (`docs/PHASE12-AUDIT.md`): các patch
+  hiện có (`io-load-yields`, `io-purge-fast`, `cache-uptodate`) đã tốt ở phần
+  của chúng; nút thắt còn lại là convert trong `_importSingle` khi fingerprint
+  trượt (gif/fab mỗi lần mở) và convert lạnh tuần tự qua mutex. Thứ tự ưu tiên
+  P0–P5 trong audit; P0 = probe v5 quyết định import (đã cài candidate
+  `c5a29409…`, chờ một lần mở warm PVZ).
 
 ## Tools consolidation — một nguồn duy nhất cho install path (sau Phase 10)
 

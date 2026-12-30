@@ -1,0 +1,89 @@
+# Phase 12 Audit — các patch tối ưu hiện có còn cải thiện được gì, và các đường chưa chạm vào
+
+Ngày: 2026-12-30. Phạm vi: các spec production liên quan load/run/save
+(`io-load-yields`, `io-purge-fast`, `ui-saveproject-chunking`,
+`ui-build-phase-yields`, runtime `cache-uptodate`, `compile-dedupe`) và
+các đường chưa có patch nào bảo vệ (cold convert, atlas/visit, debugview
+load trùng, progress/cancel). Số đo nền ở `docs/PHASE12-BASELINE.md`,
+registry hàm ở `docs/PHASE12-HOTSPOTS.md`.
+
+## Audit từng patch hiện có
+
+### `io-load-yields` (production) — còn dư địa nhỏ, không phải nút thắt chính
+
+- Cơ chế: memo StatSync theo path (30s, trong RAM) + memo kết quả md5
+  theo `path|size|mtimeMs|metaJSON` trong fingerprint module `74310`;
+  `GetTotalFileCount` bằng Dirent; throttle progress callback 50ms.
+- Hạn chế đã thấy: cả hai memo đều **chết theo tiến trình** — mỗi lần mở
+  editor mới lại stat + md5 lại toàn bộ `ve()` prepare (0,6–2,6s). Persist
+  memo xuống đĩa (kèm key size+mtime+meta như hiện tại) là cải thiện được,
+  nhưng trần lợi ích chỉ ~2s/lần mở — ưu tiên thấp.
+- Throttle 50ms tự nó vô hại, nhưng cộng với việc progress chỉ tăng sau
+  từng `importSingle` xong thì cảm giác đứng hình ở các cụm file đắt là do
+  cơ chế gốc, không phải throttle.
+
+### `io-purge-fast` (production) — đã tốt, không còn gì nhiều
+
+- Một Dirent walk dựng map path→isDirectory, tái dùng qua depth counter,
+  rebuild khi cũ hơn 5s, lỗi thì fallback stock vĩnh viễn (sticky flag).
+- Lưu ý vận hành: map key là đường dẫn join từ `projectFolder` — trên
+  Windows phân biệt hoa thường của path từ `GetFullPath` phải khớp với
+  Dirent walk, nếu không sẽ miss và fallback `removeGFileAndChildren`
+  (hành vi stock). Không có bằng chứng việc này đang xảy ra; giữ nguyên.
+
+### `cache-uptodate` runtime (production) — đúng hướng nhưng phạm vi hẹp
+
+- Fast-path mtime cho `CheckCacheUpToDate`: source cũ hơn `.info`
+  snapshot + mọi output còn tồn tại ⇒ coi là up-to-date, adopt `infoMd5`.
+  Chỉ các importer có gọi `CheckCacheUpToDate` (audio/texture/terrain
+  theo thiết kế module) mới hưởng lợi.
+- Khoảng trống: các handler gif/fab có vẻ không đi qua đường này (hoặc
+  đi qua mà snapshot không khớp) — đây là một trong hai giả thuyết cho
+  việc chúng convert lại mỗi lần mở. Probe v5 (`import-decide:*`) sẽ trả
+  lời phía fingerprint; phía `CheckCacheUpToDate` của gif/fab cần đọc
+  handler trong `common~E` ở lượt đào sâu tiếp theo.
+
+### Các đường chưa có patch bảo vệ nào
+
+1. **`_importSingle` convert khi fingerprint miss** — toàn bộ chi phí
+   cold (FBX 725s, PNG 225s trên Steal-An-Egg) và phần warm đắt nhất
+   (gif/fab re-convert). Mutex `_importSingleMutex` khoá toàn cục kể cả
+   phần convert stateless. Đây là mục tiêu tối ưu số một cho cả cold
+   lẫn warm.
+2. **Debugview load lại toàn bộ project mỗi Run** — cùng một
+   `loadProject` dùng chung chạy lại trong cửa sổ debug (7,4–12,5s).
+   Chưa rõ có đường snapshot/IPC nào của stock để tái dùng cây GFile của
+   editor hay không; cần đọc đường `bus-loadproject` trước khi đề xuất.
+3. **Atlas rebuild theo trạng thái cache** — `loadAtlasesFromCache` loại
+   sprite nào `md5Info != meta.__infoMd5` rồi `SetDirty` → rebuild ở
+   build (`span:atlas` 0,7–26,5s). Nếu gif/fab không có `__infoMd5` ổn
+   định thì atlas dirty theo chuỗi — cùng một gốc rễ với mục 1.
+4. **Progress/cancel** — thanh % theo số file (đứng ở 52% lúc cụm FBX),
+   filename ở importFolder là thư mục cha, cancel chỉ kiểm tra giữa các
+   pha. Sửa biểu diễn tiến độ là thắng nhanh về cảm nhận; cancel xuyên
+   pha/tiến trình con là thay đổi hành vi cần thiết kế riêng.
+
+## Cổ máy fingerprint — vì sao gif/fab trượt (giả thuyết cần probe v5 kiểm chứng)
+
+`_importSingle` có hai cửa thoát nhanh: (a) GFile đã có theo path và
+không `update` → return ngay; (b) `preparedImports` từ `ve()` khớp
+fingerprint `(0,fe.v)(e,meta)` → handler nhận `t.result` và bỏ qua
+convert. Cửa (a) hiếm khi trúng ở llf vì cây GFile đang được chính vòng
+llf dựng lên; nên mọi thứ đi qua cửa (b). Nếu meta của file bị ghi lại
+trong lúc import (nhánh duplicate-guid: `s.fileId=t, s.Save(e)`), meta
+đổi → fingerprint lần mở sau không khớp bản `ve()` đã chuẩn bị → convert
+lại → ghi meta lại → vòng lặp vô hạn qua các lần mở. GIF/FAB là hai loại
+duy nhất còn convert lại warm (FBX/PNG/MAT đều khớp), nên giả thuyết này
+đang là ứng viên chính. Probe v5 đếm `early-hit / fp-hit / fp-miss /
+no-prepared` theo đuôi file trên một lần mở warm sẽ phân định.
+
+## Độ ưu tiên đề xuất cho các increment tiếp theo
+
+| Ưu tiên | Việc | Lợi ích kỳ vọng | Rủi ro |
+| --- | --- | --- | --- |
+| P0 | Chạy probe v5 trên một lần mở warm (PVZ) để chốt giả thuyết fingerprint | Quyết định đúng điểm sửa | Không (chỉ đo) |
+| P1 | Sửa điểm trượt fingerprint của gif/fab (tạo meta một lần ổn định, hoặc tính fingerprint sau lần Save cuối) | Warm mở nhanh hơn vài giây; atlas bớt dirty | Trung bình — động chạm meta/fileId, cần kiểm chứng fileId ổn định qua hai lần mở liên tiếp |
+| P2 | Tách pha convert khỏi mutex (convert song song có giới hạn → đăng ký GFile tuần tự trong khoá) cho FBX/PNG cold | Cold 11 phút → kỳ vọng vài phút trên máy nhiều lõi | Cao hơn — race trên cây GFile, thứ tự lỗi liêng quan; cần thí nghiệm cold trên bản copy + so sánh output convert |
+| P3 | Sửa tiến độ/cancel (filename thật, % theo chi phí/pha, cancel xuyên pha dài khi khả thi) | Cảm nhận tiến độ đúng bản chất | Thấp |
+| P4 | Persist memo fingerprint/stat xuống đĩa (kèm key size+mtime+meta) | ~1–2s mỗi lần mở editor mới | Thấp — key đã gồm mtime+size+meta nên stale tự vô hiệu |
+| P5 | Điều tra tái dùng load giữa editor/debugview | Tới -7..12s mỗi Run | Cao — thay đổi kiến trúc luồng load, cần đọc đường IPC trước |
