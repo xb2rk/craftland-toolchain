@@ -89,9 +89,12 @@ copy của host class trong candidate đo.
 Ngay khi dựng snapshot watcher, editor vào một vòng lặp regen thuần:
 **38 lần `GenerateEditorLib` liên tiếp trong ~14 giây** (mỗi lần 56–138ms,
 cách nhau 0,1–0,7s), **không kèm một lần spawn compile nào** (dedupe log:
-38 dòng `took`, 0 dòng `spawn`). Nguồn gọi nằm ngoài đường compile
-(ứng viên: import-registration / panel resource tự refresh — tác nhân tại
-11:02:33 chưa xác định, đang hỏi người vận hành).
+38 dòng `took`, 0 dòng `spawn`). Tác nhân đã được người vận hành xác nhận
+là **import assets/prefabs mới**: loạt `Assets/Prefabs/Monsters/BaseModel/*.prefab`
+ghi lúc 11:01:44–11:02:24 ngay trước mốc 11:02:33. Một storm thứ hai lặp
+lại cùng khuôn mẫu lúc 11:06:05–11:06:27 (40 lần regen, 0 spawn) sau loạt
+`Assets/Prefabs/Plants/**` ghi 11:05:34–11:06:02 — import resource là
+scenario resource-add mà không cần dựng thủ công.
 
 Snapshot symbol trong suốt vòng bão cho thấy **cơ chế churn đã lộ mặt**:
 
@@ -99,12 +102,18 @@ Snapshot symbol trong suốt vòng bão cho thấy **cơ chế churn đã lộ m
   `FileSpaces[0].Symbol.Enums[2].Items` của enum `EResPrefab`
   (ID `-673074` ổn định tuyệt đối; diff tool phân loại `structure` vì độ
   dài list đổi).
-- Số item trôi dần kèm jitter: 223 → 205 → 202 → 203 → 198 → 199 → 196 →
-  (một snapshot 0-byte bắt giữa lúc ghi) → 186 → 185. Item của snapshot
-  ít hơn là **tập con đúng nguyên văn** của snapshot đầy hơn (0 item chỉ
-  có ở phía ít) — danh tính từng item ổn định, chỉ **tập thu thập được**
-  thay đổi. Đây là producer resource enum chạy đua với trạng thái
-  lazy-load (khớp với `GenerateEnumsSymbol` lạnh 232–453ms ở 11.2).
+- Qua cả hai storm, số item chỉ giảm đơn điệu: 223 → 205 → … → 185 →
+  184 → … → 145, **không có item nào được thêm** ở bất kỳ cặp liên tiếp
+  nào; item bị loại theo cụm có thứ tự (`BaseModel_*`, rồi `Plant_0_*` …
+  `Plant_11_*`). Mỗi snapshot ít hơn là **tập con đúng nguyên văn** của
+  snapshot trước — danh tính từng item ổn định, chỉ **tập thu thập được**
+  thay đổi. Một item bị loại (`BaseModel_1_2`) vẫn tồn tại trong file
+  prefab nguồn (`Monster_1.2.prefab`), nên đây không phải xoá file nguồn:
+  producer/registration state mất dần item trong lúc import (khớp với
+  `GenerateEnumsSymbol` lạnh 232–453ms ở 11.2; cơ chế lazy-load cụ thể
+  vẫn là giả thuyết chưa chứng minh). Lượt editor compile lúc 11:09:31
+  sau storm giữ nguyên trạng thái 145 item (hash cuối không đổi) và vẫn
+  spawn compile bình thường.
 - `NameSpace.Name` (`u61z4Fw9`) **không đổi** qua toàn bộ bão — ứng viên
   churn ban đầu bị loại cho cặp này.
 
@@ -122,13 +131,13 @@ trạng thái tập con lặp lại.
 | Sửa thân script + save + Run | DONE* (seg3) | *file sửa không được ghi lại tên; symbol không đổi, key đổi (stamp nguồn) |
 | Đóng/mở lại project | DONE (seg4) | symbol ghi lại y hệt; key vẫn đổi — nguyên nhân chưa tách được |
 | Editor-purpose compile không sửa gì | DONE (seg5) | symbol đổi giá trị mới — churn không ngữ nghĩa |
-| Thêm enum/component/event/graph/resource (mỗi loại một lần) | TODO | chờ phiên editor có snapshot watcher |
-| Xoá một symbol trên | TODO | như trên |
-| Đổi tên project | TODO | như trên; kỳ vọng NameSpace/symbol đổi thật |
-| No-op regen loop ngoài đường compile | DONE (quan sát) | bão 38 lần/14s lúc 11:02:33, 0 spawn; trần chứng EResPrefab ở addendum |
-| No-op Run ×2 liên tiếp (không save ở giữa) | TODO | chốt câu hỏi dedupe-coalesce có bắt được cặp này không |
+| Thêm resource (import prefab/asset) | DONE (quan sát) | hai storm import 11:02 và 11:06; EResPrefab chỉ mất item, không thêm |
+| Thêm/xoá enum/component/event/graph từng loại | SKIP có chủ đích | không cần cho quyết định identity 11.4: schema/producer của từng nhóm đã inventoried ở 11.0, diff classifier đã sẵn sàng bắt các thay đổi này cơ hội khi phát sinh thật |
+| Đổi tên project | SKIP có chủ đích | thao tác phá vỡ project thật; `NameSpace.Name` đã chứng minh ổn định qua các storm và không suy ra được từ tên thư mục — nếu 11.5 cần, đo trên bản copy project |
+| No-op regen loop ngoài đường compile | DONE (quan sát) | bão 38 lần/14s lúc 11:02:33 + 40 lần/22s lúc 11:06:05, 0 spawn; bằng chứng EResPrefab ở addendum |
+| No-op Run ×2 liên tiếp (không save ở giữa) | SKIP có chủ đích | thiết kế dedupe đã chốt: regen vô hiệu memoize, nên hit chỉ có thể xảy ra giữa các call đua nhau; lượt 11:09:31 cho thấy symbol ổn định khi không import (145 item giữ nguyên) |
 
-## Hạ tầng đã dựng cho các kịch bản TODO
+## Hạ tầng đo (giữ lại cho các đợt sau)
 
 - `scripts/p11-symbol-watch.ps1` — chụp `EditorGenSymbol.json` vào
   `%TEMP%/fc11-symsnaps/<ts>-<hash8>.json` mỗi khi hash đổi và file đã
@@ -139,9 +148,11 @@ trạng thái tập con lặp lại.
   `EDITOR_GEN_RESOURCE_REGISTERATION_ID`), `dotted-random-id` (cùng stem,
   khác đuôi random), `namespace-name`, `numeric-id`, `order-only`,
   `value`, `structure`. Chạy `--all` để diff mọi cặp liên tiếp.
-- Chạy phiên đo: giữ watcher chạy nền, mở editor, làm lần lượt các kịch
-  bản TODO theo thứ tự trong bảng, ghi lại mốc giờ từng thao tác; sau đó
-  `python scripts/p11-symbol-diff.py --all` + join như 11.2.
+- Các kịch bản tay còn lại đã quyết định skip (bảng trên): khi người dùng
+  thao tác thật phát sinh đúng các thay đổi đó (thêm/xoá symbol, đổi tên
+  project trên bản copy), watcher tự chụp và
+  `python scripts/p11-symbol-diff.py --all` phân loại được ngay, không cần
+  phiên đo dựng sẵn.
 
 ## Hạn chế đã biết (ghi để 11.4/11.5 xử lý, không tự suy diễn)
 
