@@ -127,3 +127,29 @@ func TestBindAssemblyGenericsRejects(t *testing.T) {
 		}
 	}
 }
+
+// TestBindAssemblyGenericsAcceptsFuncDerivedArgument pins
+// stock behavior for func-type generic arguments (probe
+// 2026-12-30, Map<func(int) int, int>): the func derived ID
+// carries no declare-16 entry; it resolves through the
+// caller-supplied derived-name table (session merges the
+// allocator's func derived keys), so the outer Map binds.
+func TestBindAssemblyGenericsAcceptsFuncDerivedArgument(t *testing.T) {
+	text := map[dialect.ID]string{
+		3:      "int",
+		400001: "runtime:func:{...}",
+	}
+	out, failed := bindGenerics(t, text,
+		genericDecl(500001, dialect.AssemblyFamilyMap, 400001, 3, true),
+	)
+	if failed {
+		t.Fatal("Map<func,int> with a named func derived argument must bind")
+	}
+	if out[500001] == "" {
+		t.Error("500001 must bind to a canonical name")
+	}
+	if _, failed := bindGenerics(t, map[dialect.ID]string{3: "int"},
+		genericDecl(500001, dialect.AssemblyFamilyMap, 400001, 3, true)); !failed {
+		t.Error("unnamed func derived argument must still fail closed")
+	}
+}

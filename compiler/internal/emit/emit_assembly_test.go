@@ -458,3 +458,200 @@ func TestEmitAssemblyEnumCarrierPins(t *testing.T) {
 		t.Errorf("Offset.Ahead item carries no Vector2Value")
 	}
 }
+
+func genRefForTest(fam ir.GenericFamily, id dialect.ID, args ...ir.TypeRef) ir.TypeRef {
+	return ir.TypeRef{
+		Class:   ir.TypeGeneric,
+		Payload: &ir.GenericPayload{Family: fam, Args: args},
+		IDs:     ir.TypeIDs{Storage: id, HasStorage: true, Declared: id, HasDeclared: true, Return: id, HasReturn: true},
+	}
+}
+
+func typeMapSeqForTest(tree *wire.Msg) [][2]uint64 {
+	var out [][2]uint64
+	for _, m := range tree.GetMessages(wire.TypeTree_TypeMap) {
+		d, _ := m.GetVar(wire.UgcType_Declare)
+		id, _ := m.GetVar(wire.UgcType_ID)
+		out = append(out, [2]uint64{d, id})
+	}
+	return out
+}
+
+// TestEmitAssemblyGenericPostOrder pins stock nested-generic
+// emission order (probe 2026-12-30): inner generic
+// declarations land before the outer shape referencing them,
+// per field in encounter order.
+func TestEmitAssemblyGenericPostOrder(t *testing.T) {
+	strT := scalar(dialect.BuiltinString)
+	intT := scalar(dialect.BuiltinInt)
+	innerMap := genRefForTest(ir.FamilyMap, 8001, strT, intT)
+	outerMap := genRefForTest(ir.FamilyMap, 8002, strT, innerMap)
+	listInt := genRefForTest(ir.FamilyList, 8003, intT)
+	outer2 := genRefForTest(ir.FamilyMap, 8004, strT, listInt)
+	tupleSym := sema.SymbolID{Origin: sema.OriginProject, Module: "Assets/Types.fcc", Kind: sema.KindTuple, Name: "T"}
+	fld := func(name string, typRef ir.TypeRef, pid dialect.ID) ir.Field {
+		typ := typRef
+		return ir.Field{Name: name, NameSpan: sp(2, 3), Type: &typ, Span: sp(2, 3), PropID: pid, HasPropID: true}
+	}
+	file := &ir.File{
+		Path: "Assets/Types.fcc", Kind: ir.HeaderFileKind,
+		Headers: []ir.HeaderDecl{{
+			Kind: ir.HeaderTuple, Name: "T", SymbolID: 7001, HasSymbol: true,
+			Symbol: tupleSym, Module: "Assets/Types.fcc",
+			Payload: &ir.TupleHeaderPayload{Fields: []ir.Field{
+				fld("A", outerMap, 7101),
+				fld("B", outer2, 7102),
+			}},
+		}},
+	}
+	out, bag := emit.EmitAssemblies([]*ir.File{file}, emit.Deps{
+		HasEditor: true, TupleAssembly: true,
+		GraphID: assembly.GraphIDFunc(nil), DisplayPath: assembly.DisplayPathFunc(),
+	}, 0)
+	if bag.HasErrors() {
+		t.Fatalf("diags: %v", bag.Items())
+	}
+	tree := out[0].Msg.GetMessage(wire.Assembly_CustomTypeMap)
+	got := typeMapSeqForTest(tree)
+	want := [][2]uint64{{64, 7001}, {16, 8001}, {16, 8002}, {16, 8003}, {16, 8004}}
+	if len(got) != len(want) {
+		t.Fatalf("TypeMap seq = %v, want %v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("TypeMap[%d] = %v, want %v (all %v)", i, got[i], want[i], got)
+		}
+	}
+}
+
+// TestEmitAssemblyGenericComponentFirstGrouping pins stock
+// grouping under component-last header order (probe
+// 2026-12-30): a generic first referenced by a component
+// (source-first) but also by an earlier-emitted tuple is
+// declared with the tuple, before the component entry.
+func TestEmitAssemblyGenericComponentFirstGrouping(t *testing.T) {
+	strT := scalar(dialect.BuiltinString)
+	intT := scalar(dialect.BuiltinInt)
+	boolT := scalar(dialect.BuiltinBool)
+	mapSI := genRefForTest(ir.FamilyMap, 8001, strT, intT)
+	listB := genRefForTest(ir.FamilyList, 8002, boolT)
+	compSym := sema.SymbolID{Origin: sema.OriginProject, Module: "Assets/Types.fcc", Kind: sema.KindComponent, Name: "C"}
+	tupleSym := sema.SymbolID{Origin: sema.OriginProject, Module: "Assets/Types.fcc", Kind: sema.KindTuple, Name: "T"}
+	fld := func(name string, typRef ir.TypeRef, pid dialect.ID) ir.Field {
+		typ := typRef
+		return ir.Field{Name: name, NameSpan: sp(2, 3), Type: &typ, Span: sp(2, 3), PropID: pid, HasPropID: true}
+	}
+	file := &ir.File{
+		Path: "Assets/Types.fcc", Kind: ir.HeaderFileKind,
+		Headers: []ir.HeaderDecl{
+			{
+				Kind: ir.HeaderComponent, Name: "C", SymbolID: 7001, HasSymbol: true,
+				Symbol: compSym, Module: "Assets/Types.fcc",
+				Payload: &ir.ComponentHeaderPayload{Fields: []ir.Field{fld("M", mapSI, 7101)}},
+			},
+			{
+				Kind: ir.HeaderTuple, Name: "T", SymbolID: 7002, HasSymbol: true,
+				Symbol: tupleSym, Module: "Assets/Types.fcc",
+				Payload: &ir.TupleHeaderPayload{Fields: []ir.Field{fld("N", mapSI, 7102), fld("O", listB, 7103)}},
+			},
+		},
+	}
+	out, bag := emit.EmitAssemblies([]*ir.File{file}, emit.Deps{
+		HasEditor: true, TupleAssembly: true,
+		GraphID: assembly.GraphIDFunc(nil), DisplayPath: assembly.DisplayPathFunc(),
+	}, 0)
+	if bag.HasErrors() {
+		t.Fatalf("diags: %v", bag.Items())
+	}
+	tree := out[0].Msg.GetMessage(wire.Assembly_CustomTypeMap)
+	got := typeMapSeqForTest(tree)
+	want := [][2]uint64{{64, 7002}, {16, 8001}, {16, 8002}, {2, 7001}}
+	if len(got) != len(want) {
+		t.Fatalf("TypeMap seq = %v, want %v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("TypeMap[%d] = %v, want %v (all %v)", i, got[i], want[i], got)
+		}
+	}
+}
+
+// TestEmitAssemblyAliasLeafProjections pins stock alias-leaf
+// IDs (probe 2026-12-30): leaves resolve by DECLARED identity
+// (editor enum wire ID, project enum/tuple allocated ID,
+// interned derived generic ID), never the storage projection
+// (element pin / erased family), and a generic leaf carries
+// its declare-16 entry immediately before the alias entry.
+func TestEmitAssemblyAliasLeafProjections(t *testing.T) {
+	strT := scalar(dialect.BuiltinString)
+	intT := scalar(dialect.BuiltinInt)
+	named := func(origin sema.Origin, kind sema.Kind, name string, storage, declared dialect.ID) ir.TypeRef {
+		return ir.TypeRef{
+			Class:   ir.TypeNamed,
+			Payload: &ir.NamedTypePayload{Symbol: sema.SymbolID{Origin: origin, Module: "Assets/Types.fcc", Kind: kind, Name: name}, Name: name},
+			IDs:     ir.TypeIDs{Storage: storage, HasStorage: true, Declared: declared, HasDeclared: true},
+		}
+	}
+	editorEnum := named(sema.OriginEditor, sema.KindEnum, "EResKeySprite", 5, 503442)
+	projEnum := named(sema.OriginProject, sema.KindEnum, "ProjEnum", 3, 7001)
+	listInt := genRefForTest(ir.FamilyList, 8001, intT)
+	// Erased storage (family 1) must not win over declared.
+	listInt.IDs.Storage = dialect.ID(dialect.AssemblyFamilyList)
+	pair := named(sema.OriginProject, sema.KindTuple, "Pair", 1, 7002)
+	alias := func(name string, id dialect.ID, leaf ir.TypeRef) ir.HeaderDecl {
+		return ir.HeaderDecl{
+			Kind: ir.HeaderAlias, Name: name, SymbolID: id, HasSymbol: true,
+			Symbol:  sema.SymbolID{Origin: sema.OriginProject, Module: "Assets/Types.fcc", Kind: sema.KindAlias, Name: name},
+			Module:  "Assets/Types.fcc",
+			Payload: &ir.AliasHeaderPayload{Type: leaf},
+		}
+	}
+	_ = strT
+	file := &ir.File{
+		Path: "Assets/Types.fcc", Kind: ir.HeaderFileKind,
+		Headers: []ir.HeaderDecl{
+			alias("AEditor", 9001, editorEnum),
+			alias("AProj", 9002, projEnum),
+			alias("AList", 9003, listInt),
+			alias("ATuple", 9004, pair),
+		},
+	}
+	out, bag := emit.EmitAssemblies([]*ir.File{file}, emit.Deps{
+		HasEditor: true, TupleAssembly: true,
+		GraphID: assembly.GraphIDFunc(nil), DisplayPath: assembly.DisplayPathFunc(),
+	}, 0)
+	if bag.HasErrors() {
+		t.Fatalf("diags: %v", bag.Items())
+	}
+	tree := out[0].Msg.GetMessage(wire.Assembly_CustomTypeMap)
+	byName := map[string]*wire.Msg{}
+	var seq [][2]uint64
+	for _, m := range tree.GetMessages(wire.TypeTree_TypeMap) {
+		byName[m.GetString(wire.UgcType_Name)] = m
+		d, _ := m.GetVar(wire.UgcType_Declare)
+		id, _ := m.GetVar(wire.UgcType_ID)
+		seq = append(seq, [2]uint64{d, id})
+	}
+	for name, want := range map[string]uint64{
+		"AEditor": 503442, "AProj": 7001, "AList": 8001, "ATuple": 7002,
+	} {
+		m := byName[name]
+		if m == nil {
+			t.Fatalf("alias %s entry missing (seq %v)", name, seq)
+		}
+		refs := packedOf(m, wire.UgcType_AcceptTypeIDs)
+		if len(refs) != 1 || refs[0] != want {
+			t.Errorf("%s AcceptTypeIDs = %v, want [%d]", name, refs, want)
+		}
+	}
+	// List<int> declare-16 entry immediately before AList.
+	found := false
+	for i := 0; i+1 < len(seq); i++ {
+		if seq[i] == [2]uint64{16, 8001} && seq[i+1] == [2]uint64{4, 9003} {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("generic entry must precede AList (seq %v)", seq)
+	}
+}

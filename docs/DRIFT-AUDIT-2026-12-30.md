@@ -149,6 +149,30 @@ locals) — fish-it is the clean three-way lane.
     guard reachability, `sema.tuple_recursive_default`) plus an
     emit depth backstop. Tests: `TestTupleRecursiveDefaultRejected`
     (self-used, self-decl-only, mutual, nested-ok control).
+13a. **Nested generics, alias leaves, func generic arguments**
+    (2026-12-30, ProducerVersion 15; stock-probed): generic
+    declarations emit **post-order** (inner shapes before the
+    outer referencing them) grouped by first reference in
+    emission order — a generic first touched by a source-first
+    component but also by an emitted-earlier tuple declares
+    with the tuple. Unresolved generic arguments now diag in
+    emit instead of being silently dropped (which shifted
+    T0/T1). Func-type arguments (`Map<func(int) int, int>`)
+    carry no declare-16 entry in stock; the binder resolves
+    them through `DerivedFuncNames` merged by session
+    (previously `undeclared generic argument` aborts).
+    Alias leaves resolve by **declared** identity (editor
+    enum wire ID, project enum/tuple allocated ID, interned
+    generic ID — never storage pin/erased family), define
+    domains likewise, and a generic alias leaf's declare-16
+    entry precedes the alias entry. Tests:
+    `TestEmitAssemblyGenericPostOrder`,
+    `TestEmitAssemblyGenericComponentFirstGrouping`,
+    `TestEmitAssemblyAliasLeafProjections`,
+    `TestBindAssemblyGenericsAcceptsFuncDerivedArgument`.
+    End-to-end TypeMap sequences match stock on all five probe
+    shapes; PVZ frozen assemblies 2→1 (Storage nested-generic
+    naming resolved), fishit unchanged 216/15.
 14. **Graph platform context** (2026-12-30, ProducerVersion 11;
     stock-probed): an undecorated graph runs in the **server**
     context (stock declare 20; calls to client graphs rejected),

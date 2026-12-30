@@ -121,6 +121,24 @@ func DerivedNames(al *alloc.Allocator) map[dialect.ID]string {
 	return out
 }
 
+// DerivedFuncNames snapshots the allocator's frozen
+// func-derived table as ID -> func-class key. Func shapes
+// carry no declare-16 assembly entry, so the generics binder
+// resolves them only through this caller-supplied table
+// (stock probe 2026-12-30: Map<func(int) int, int> fields).
+func DerivedFuncNames(al *alloc.Allocator) map[dialect.ID]string {
+	out := map[dialect.ID]string{}
+	if al == nil {
+		return out
+	}
+	for _, dt := range al.DerivedTypes() {
+		if dt.Kind == alloc.DerivedFunc {
+			out[dt.ID] = dt.Key
+		}
+	}
+	return out
+}
+
 // BindingNames returns the id -> declaration-name table the
 // generics binder resolves type arguments against (V1's
 // TypeSpace text join): every allocated (non-field) symbol by

@@ -295,6 +295,9 @@ func (p *pipeline) emit() *Result {
 	for _, pin := range dialect.Pins() {
 		text[dialect.ID(pin.ID)] = pin.Name
 	}
+	for id, name := range assembly.DerivedFuncNames(p.al) {
+		text[id] = name
+	}
 	if _, gb := assembly.BindAssemblyGenerics(p.asms, text); gb.HasErrors() {
 		mergeBag(p.bag, gb)
 		return p.abort("generics")

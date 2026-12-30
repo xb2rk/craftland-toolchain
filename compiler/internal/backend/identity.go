@@ -63,7 +63,10 @@ const (
 	// v14: qualified enum refs register Enums only (was both);
 	// typeof registers only through entity views (was bare
 	// named types too).
-	ProducerVersion  = "14"
+	// v15: generic declarations emit post-order in emission
+	// grouping; alias leaves resolve declared IDs and carry
+	// their generic entries (was storage projections).
+	ProducerVersion  = "15"
 	SchemaVersion    = "ob56-wire-1"
 	ValidatorVersion = "r1"
 

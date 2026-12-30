@@ -1,6 +1,7 @@
 package emit
 
 import (
+	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/ir"
 	"craftland/compiler/internal/wire"
@@ -27,15 +28,19 @@ type genericDecl struct {
 // and are not recursed into).
 // collectHeaderGenericsByHeader computes generic
 // declarations grouped by the header that first references
-// them (index-aligned with f.Headers), each group in
-// encounter order recursing into generic argument shapes.
-// Stock emits each group right after its referencing
-// declaration's entry; later declarations' groups follow.
+// them in EMISSION order (index-aligned with f.Headers),
+// each group in post-order encounter sequence: nested
+// generic arguments land before the outer shape referencing
+// them (stock probe 2026-12-30). Stock emits each group
+// right after its referencing declaration's entry;
+// grouping follows assemblyHeaderOrder, so a generic first
+// referenced by a source-first component but also by an
+// earlier-emitted tuple declares with the tuple.
 func (b *builder) collectHeaderGenericsByHeader(f *ir.File) [][]genericDecl {
 	seen := map[uint64]bool{}
 	out := make([][]genericDecl, len(f.Headers))
-	var visit func(t ir.TypeRef, hi int)
-	visit = func(t ir.TypeRef, hi int) {
+	var visit func(t ir.TypeRef, hi int, span contract.Span)
+	visit = func(t ir.TypeRef, hi int, span contract.Span) {
 		gp, ok := t.Payload.(*ir.GenericPayload)
 		if !ok || (gp.Family != ir.FamilyList && gp.Family != ir.FamilyMap) {
 			return
@@ -53,30 +58,51 @@ func (b *builder) collectHeaderGenericsByHeader(f *ir.File) [][]genericDecl {
 			out[hi] = append(out[hi], genericDecl{id: id, family: dialect.ID(id)})
 			return
 		}
+		for _, a := range gp.Args {
+			visit(a, hi, span)
+		}
 		parts := make([]dialect.ID, 0, len(gp.Args))
 		for _, a := range gp.Args {
 			if aid, ok := b.assemblyTypeID(a); ok {
 				parts = append(parts, dialect.IDFromUint64(aid))
+			} else {
+				// Never drop an argument silently: a
+				// dropped slot shifts T0/T1 positions.
+				b.diag(RuleEmitMissingID, span, "generic argument type unresolved")
+				parts = append(parts, 0)
 			}
 		}
 		out[hi] = append(out[hi], genericDecl{id: id, family: dialect.ID(fam), parts: parts})
-		for _, a := range gp.Args {
-			visit(a, hi)
+	}
+	var visitAlias func(t ir.TypeRef, hi int, span contract.Span)
+	visitAlias = func(t ir.TypeRef, hi int, span contract.Span) {
+		if ap, ok := t.Payload.(*ir.AliasPayload); ok {
+			for _, alt := range ap.Alternatives {
+				visitAlias(alt, hi, span)
+			}
+			return
 		}
+		visit(t, hi, span)
 	}
 	collectFields := func(fields []ir.Field, hi int) {
 		for i := range fields {
 			if fields[i].Type != nil {
-				visit(*fields[i].Type, hi)
+				visit(*fields[i].Type, hi, fields[i].Span)
 			}
 		}
 	}
-	for hi, h := range f.Headers {
+	for _, hi := range assemblyHeaderOrder(f.Headers) {
+		h := f.Headers[hi]
 		switch pl := h.Payload.(type) {
 		case *ir.TupleHeaderPayload:
 			collectFields(pl.Fields, hi)
 		case *ir.ComponentHeaderPayload:
 			collectFields(pl.Fields, hi)
+		case *ir.AliasHeaderPayload:
+			// Alias leaves that are generic shapes carry
+			// their declare-16 entry before the alias entry
+			// (stock probe 2026-12-30, AList shape).
+			visitAlias(pl.Type, hi, h.Span)
 		case *ir.EventHeaderPayload:
 			// Event param types never register generic
 			// declarations (V1 typeIDOfSource path).

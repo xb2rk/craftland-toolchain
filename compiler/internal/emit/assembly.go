@@ -244,16 +244,28 @@ func (b *builder) emitAssemblyFile(f *ir.File) *wire.Msg {
 	acc := &assemblyAccum{}
 	for _, hi := range assemblyHeaderOrder(f.Headers) {
 		h := f.Headers[hi]
-		if _, _, handled := assemblyHeaderTable.Run(h.Kind, assemblyCtx{b: b, f: f, h: h, acc: acc}); !handled {
-			b.unsupported(h.Span, "header kind %v assembly unsupported", h.Kind)
+		appendGroup := func() {
+			if genByHeader == nil {
+				return
+			}
+			for _, decl := range genByHeader[hi] {
+				acc.typeMap = append(acc.typeMap, b.assemblyTypes[decl.id])
+			}
 		}
 		// Stock order: generics first referenced by this
 		// declaration follow its entry immediately, in
 		// encounter order — not sorted at the end of the map.
-		if genByHeader != nil {
-			for _, decl := range genByHeader[hi] {
-				acc.typeMap = append(acc.typeMap, b.assemblyTypes[decl.id])
-			}
+		// Alias leaves are the exception: their generic
+		// entries precede the alias entry itself (probe
+		// 2026-12-30, AList shape).
+		if h.Kind == ir.HeaderAlias {
+			appendGroup()
+		}
+		if _, _, handled := assemblyHeaderTable.Run(h.Kind, assemblyCtx{b: b, f: f, h: h, acc: acc}); !handled {
+			b.unsupported(h.Span, "header kind %v assembly unsupported", h.Kind)
+		}
+		if h.Kind != ir.HeaderAlias {
+			appendGroup()
 		}
 	}
 	typeMap, cmpProps, compList, enums, events := acc.typeMap, acc.cmpProps, acc.compList, acc.enums, acc.events
@@ -363,7 +375,7 @@ func (b *builder) emitDefineAssembly(h ir.HeaderDecl) *wire.Msg {
 	tid := h.SymbolID
 	base := tid.Uint64()
 	if pl, ok := h.Payload.(*ir.DefineHeaderPayload); ok && pl.Domain != nil {
-		if id, ok2 := b.storageTypeIDOK(*pl.Domain); ok2 && id != 0 {
+		if id, ok2 := b.assemblyTypeID(*pl.Domain); ok2 && id != 0 {
 			base = id
 		}
 	}
@@ -381,7 +393,7 @@ func (b *builder) emitAliasEntries(t ir.TypeRef, h ir.HeaderDecl, site string) [
 		field := wire.UgcType_AcceptTypeIDs
 		var refs []uint64
 		if t.Class != ir.TypeAlias {
-			if rid, ok := b.storageTypeIDOK(t); ok {
+			if rid, ok := b.assemblyTypeID(t); ok {
 				refs = append(refs, rid)
 			} else {
 				b.diag(RuleEmitMissingID, h.Span, "alias %s leaf type unresolved", h.Name)
@@ -392,7 +404,7 @@ func (b *builder) emitAliasEntries(t ir.TypeRef, h ir.HeaderDecl, site string) [
 			}
 			for i, alt := range ap.Alternatives {
 				if alt.Class != ir.TypeAlias {
-					if rid, ok := b.storageTypeIDOK(alt); ok {
+					if rid, ok := b.assemblyTypeID(alt); ok {
 						refs = append(refs, rid)
 					} else {
 						b.diag(RuleEmitMissingID, h.Span, "alias %s leaf type unresolved", h.Name)
