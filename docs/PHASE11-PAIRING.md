@@ -84,3 +84,23 @@ editor digest trong row telemetry với `cache=hit|miss` tường minh.
 - App.asar đang cài trong Studio chưa chứa runtime mới (candidate
   `e410b9d2…`); cài ở lần restart Studio kế tiếp. Trace/digest sẽ bắt đầu
   xuất hiện trong telemetry từ lúc đó.
+
+## Audit sau đợt (2026-12-30, cùng ngày)
+
+- **Lỗi thật đã sửa**: digest được gắn ở entry nên lần "refresh" lúc spawn
+  là no-op trên đường thường — regen khi đang xếp hàng sẽ cặp digest cũ
+  với output mới, và `editor=` trong log lệch env. Fix: spawn chỉ ghi đè
+  khi digest hiện tại là do dedupe tự gắn (`hadCallerDigest` phân biệt
+  nguồn), có test queue-regen đỏ→xanh.
+- **Runtime không đi qua `install:asar`**: candidate `app.asar` không chứa
+  code của `compile-dedupe.js`; tầng runtime sống ở
+  `LocalData/Utilities/_patchmods` và chỉ được đồng bộ bằng
+  `asar-tool loader sync --source asar/v2/dist/runtime --dest … --allow-live --apply`.
+  Bản trên đĩa Studio đã cũ từ 25/12 cho tới đợt cài này — tức runtime
+  11.5 chưa từng được deploy bởi đường cài mặc định. Đã sync + hash-verify
+  trong đợt audit; việc gộp bước sync vào installer chính thức là đầu việc
+  cho 11.6/install-path consolidation, không âm thầm thêm vào đợt này.
+- Các điểm còn lại của audit đều sạch: `diagErrors` đếm đúng diagnostic
+  lỗi (`validationOf` chỉ lắp severity error), `cache=miss` trên compile
+  lỗi là đúng ngữ nghĩa (hit không thể lỗi), trace của call bị coalesce
+  dùng chung trace của spawn thật (đúng thiết kế một spawn một trace).

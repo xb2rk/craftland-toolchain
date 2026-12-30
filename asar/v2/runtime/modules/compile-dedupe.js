@@ -121,15 +121,18 @@ function normalizedSymbolDigest(api, self) {
     }
 }
 // withEditorDigest returns args cloned with FCC_EDITORGEN_DIGEST
-// filled from the symbol file as it stands now (spawn time), unless
-// the caller already supplied one. Used at entry (bypass paths) and
-// again right before spawn so a regen while queued cannot pair a
-// stale digest with fresh outputs.
-function withEditorDigest(args, api, self) {
+// filled from the symbol file as it stands now. Without force it
+// only fills an absent digest (entry path / bypass paths). With
+// force it overwrites the currently stamped digest with a fresh
+// one — used right before spawn, where the caller must pass force
+// only when the stamp came from dedupe itself (never when the
+// caller supplied the digest), so a regen while queued cannot
+// pair a stale digest with fresh outputs (11.5 audit fix).
+function withEditorDigest(args, api, self, force) {
     try {
         const opts = args[2] || {};
         const env = opts.env || {};
-        if (env.FCC_EDITORGEN_DIGEST)
+        if (env.FCC_EDITORGEN_DIGEST && !force)
             return args;
         const dig = normalizedSymbolDigest(api, self);
         if (!dig)
@@ -524,6 +527,7 @@ function compileDedupe(api) {
                 // `-c` runs stay traceless per publish-route.
                 const argvHasDashC = Array.isArray(args[1]) && args[1].includes("-c");
                 let traceId = "";
+                let hadCallerDigest = false;
                 let argsWithPurpose = args;
                 try {
                     const procEnv = typeof process !== "undefined" && process.env ? process.env : null;
@@ -535,6 +539,7 @@ function compileDedupe(api) {
                         if (!baseEnv.FCC_TRACE_ID && !argvHasDashC)
                             baseEnv.FCC_TRACE_ID = mintTraceId();
                         traceId = baseEnv.FCC_TRACE_ID || "";
+                        hadCallerDigest = !!baseEnv.FCC_EDITORGEN_DIGEST;
                         const cloned = args.slice();
                         cloned[2] = Object.assign({}, childOptions || {}, { env: baseEnv });
                         argsWithPurpose = withEditorDigest(cloned, api, self);
@@ -596,7 +601,7 @@ function compileDedupe(api) {
                     // Refresh the pairing digest against the symbol
                     // as it stands at spawn (a regen may have landed
                     // while queued; freshKey was computed just above).
-                    const spawnArgs = withEditorDigest(argsWithPurpose, api, self);
+                    const spawnArgs = withEditorDigest(argsWithPurpose, api, self, !hadCallerDigest);
                     const spawnEnv = (spawnArgs[2] && spawnArgs[2].env) || {};
                     const editorPart = (lastKeyParts && lastKeyParts.editorDigest) || spawnEnv.FCC_EDITORGEN_DIGEST || "";
                     dlog("spawn purpose=" + purpose + " kind=" + (kind || "") + " key=" + (freshKey ? freshKey.slice(0, 12) : "null") +

@@ -216,6 +216,44 @@ test("spawn log carries per-part key summary (11.5 pairing)", async () => {
   assert.ok(spawn!.includes("fcconfig=missing"), `spawn log must carry fcconfig part: ${spawn}`);
 });
 
+test("queued spawn refreshes editor digest after symbol change (11.5 audit)", async () => {
+  const { mkdtempSync, writeFileSync, readFileSync } = require("node:fs") as typeof import("node:fs");
+  const { tmpdir } = require("node:os") as typeof import("node:os");
+  const dir = mkdtempSync(join(tmpdir(), "fc11-digest-"));
+  const symPath = join(dir, "EditorGenSymbol.json");
+  const v1 = '{"NameSpace":{"Name":"QUJD"},"FileSpaces":[],"v":1}';
+  const v2 = '{"NameSpace":{"Name":"QUJD"},"FileSpaces":[],"v":2}';
+  writeFileSync(symPath, v1);
+  const logs: string[] = [];
+  const { Host, state } = makeHost(60);
+  await install(Host, null, {
+    logs,
+    fs: {
+      appendFileSync: () => undefined,
+      readFileSync: (p: string, enc?: string) => readFileSync(p, enc as BufferEncoding),
+      statSync: () => null,
+      readdirSync: () => [],
+    },
+  });
+  const h = new Host() as InstanceType<typeof Host> & { editorGenPath: string };
+  h.editorGenPath = dir;
+
+  const first = h.CallCompiler("exe", ["-g"], { cwd: "/proj", env: { FCC_BUILD_KIND: "preview" } });
+  const second = h.CallCompiler("exe", ["-g"], { cwd: "/proj", env: { FCC_BUILD_KIND: "preview" } });
+  await delay(15);
+  // Simulate a regen completing while the second call is queued: the
+  // symbol on disk changes before its spawn.
+  writeFileSync(symPath, v2);
+  await Promise.all([first, second]);
+
+  const env = (state.lastArgs![2] as { env: Record<string, string> }).env;
+  const want = createHash("sha256").update(v2).digest("hex");
+  assert.equal(env.FCC_EDITORGEN_DIGEST, want, "spawn env digest must reflect the symbol at spawn time, not enqueue time");
+  const spawnLines = logs.filter((l) => l.startsWith("spawn "));
+  const last = spawnLines[spawnLines.length - 1];
+  assert.ok(last!.includes(`editor=${want.slice(0, 12)}`), `spawn log editor= must match env digest: ${last}`);
+});
+
 test("concurrent identical compiles still coalesce to one spawn", async () => {
   const { Host, state } = makeHost(20);
   await install(Host, () => "same");
