@@ -33,10 +33,7 @@ const catalogDir = join(repoRoot, "asar", "v2", "catalog");
 // change is exactly that one fab-import gate.
 // Re-pinned again 2026-12-30 (Phase 12.1) for io-prepare-persist joining the
 // selection on both sides: the candidate change is exactly the ve() memo.
-// Re-pinned again 2026-12-30 (Phase 12.1) for io-load-restore joining the
-// selection on both sides: the candidate change is exactly the snapshot
-// restore/write methods plus the importFolder progress filename.
-const V1_OLD_CANDIDATE_SHA256 = "cd3c66f52e5ff00affbd57be9e5ca3c1a24ba881517292714a69bae8ce76e096";
+const V1_OLD_CANDIDATE_SHA256 = "8c00c96e062ca1f029f75efb427ea7d735a73c9ea07fab5cde4a3d0832674a22";
 
 function sha256File(p: string): string {
   const { readFileSync } = require("node:fs") as typeof import("node:fs");

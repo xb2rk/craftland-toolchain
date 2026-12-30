@@ -169,6 +169,25 @@ content/treeViewData) và chỉ khôi phục khi một cửa sổ duy nhất m�
 project — chi phí/rủi ro cao hơn persist memo prepare (P4), nên
 thứ tự ưu tiên đổi lại: persist memo trước, snapshot sau.
 
+### Hồi v2/v3.2: promote rồi revert trong ngày
+
+Bản v2 (đăng ký thuần + `onInit` + lưu/khôi phục `info`, không tự nối
+cha) sửa được lỗi publish của v1 và tự chữa được `info` rỗng của gif
+(v3.2): load ấm PVZ xuống 10,1s, không còn `pac sprite error`, Run/
+exportFCG vẫn ok — nên đã promote (`fff0586`). Ngay sau đó người dùng
+phát hiện vật thể trong scene (cây/cỏ) **mất visual** ở các lần mở
+khôi phục bằng snapshot: GFile khôi phục chỉ có identity + info, bỏ
+qua đường `_importSingle` dựng và nạp content thật (mesh/prefab +
+đăng ký cache server) mà bundle cho gameview được dựng từ đó; client
+chỉ render những gì bundle có nên vật thể vô hình. Đây là lỗi đúng/
+sai phía editor JS, không liên quan wasm. Đã revert cùng ngày: gỡ
+selection hai phía, khôi phục pin parity `8c00c96e…`, build production
+sạch cho đúng hash trước promote (`b70403ca…`, asar test 64/64). Kết
+luận: hướng khôi phục cây GFile bị bỏ hẳn — muốn đúng phải đi qua
+đúng đường construction + content của `_importSingle`, tức là làm lại
+import. Phần thắng ấm còn giữ được là persist memo prepare
+(`io-prepare-persist`, production).
+
 ## Độ ưu tiên đề xuất cho các increment tiếp theo
 
 | Ưu tiên | Việc | Lợi ích kỳ vọng | Rủi ro |

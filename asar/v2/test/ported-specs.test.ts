@@ -32,7 +32,6 @@ const PORTED = [
   "trial-lifecycle-timing",
   "io-fab-cache-skip",
   "io-prepare-persist",
-  "io-load-restore",
 ];
 
 function captureIo(): CliIO & { out: string[]; err: string[] } {
