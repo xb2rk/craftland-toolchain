@@ -321,6 +321,92 @@ func TestEmitCollectionZeroValues(t *testing.T) {
 	}
 }
 
+// TestEmitDefineZeroValues pins stock zero shapes for
+// define-typed slots (probe 2026-12-30, digapet
+// HudOnlineReward._ButtonSprite SpriteID): a no-initializer
+// field of a named define type omits VarDef.Value entirely
+// (like enum/List/Map fields), and a no-initializer local of
+// a define type carries the empty VarValue — never the
+// carrier zero its scalar base would produce. Plain scalar
+// fields/locals keep carrier zeros.
+func TestEmitDefineZeroValues(t *testing.T) {
+	intT := intType()
+	strT := scalar(dialect.BuiltinString)
+	defineRef := func(name string, carrier dialect.BuiltinType, id dialect.ID) ir.TypeRef {
+		scalar := dialect.ScalarInt
+		if carrier == dialect.BuiltinString {
+			scalar = dialect.ScalarString
+		}
+		return ir.TypeRef{
+			Class:         ir.TypeNamed,
+			Scalar:        scalar,
+			ScalarCarrier: carrier,
+			Payload: &ir.NamedTypePayload{
+				Symbol: sema.SymbolID{Origin: sema.OriginBuiltin, Module: "StdLibrary.fcc", Kind: sema.KindType, Name: name},
+				Name:   name,
+			},
+			IDs: ir.TypeIDs{Storage: id, HasStorage: true},
+		}
+	}
+	spriteT := defineRef("SpriteID", dialect.BuiltinString, 214)
+	configT := defineRef("AssetConfigID", dialect.BuiltinInt, 282)
+	files := []*ir.File{{
+		Path: "Assets/Main.fcg", Kind: ir.GraphFileKind,
+		Graph: &ir.Graph{
+			Name: "Main", Static: true, Module: "Assets/Main.fcg", Span: sp(1, 1),
+			Fields: []ir.Field{
+				{Name: "BSprite", NameSpan: sp(2, 3), Type: &spriteT, Span: sp(2, 3)},
+				{Name: "BConfig", NameSpan: sp(3, 3), Type: &configT, Span: sp(3, 3)},
+				{Name: "PlainStr", NameSpan: sp(4, 3), Type: &strT, Span: sp(4, 3)},
+			},
+			Funcs: []ir.Func{{
+				Name: "Run", NameSpan: sp(6, 6), Span: sp(6, 1),
+				Body: &ir.Block{Stmts: []*ir.Stmt{
+					{Kind: ir.StmtVarDecl, Span: sp(7, 5),
+						Payload: &ir.VarDeclPayload{Name: "a", NameSpan: sp(7, 9), Declared: &spriteT, Slot: 0}},
+					{Kind: ir.StmtVarDecl, Span: sp(8, 5),
+						Payload: &ir.VarDeclPayload{Name: "b", NameSpan: sp(8, 9), Declared: &intT, Slot: 1}},
+				}},
+			}},
+		},
+	}}
+	res := runEmit(t, files, emit.Deps{HasEditor: true})
+	if res.Diags.HasErrors() {
+		t.Fatalf("diags: %v", res.Diags.Items())
+	}
+	vars := res.Graphs[0].Msg.GetMessages(wire.Graph_Variables)
+	if len(vars) != 3 {
+		t.Fatalf("vars = %d", len(vars))
+	}
+	for i, vn := range []string{"BSprite", "BConfig"} {
+		if vars[i].GetMessage(wire.VarDef_Value) != nil {
+			t.Errorf("define field %s carries VarDef.Value %+v, want omitted (stock probe 2026-12-30)", vn, vars[i].GetMessage(wire.VarDef_Value))
+		}
+	}
+	if pv := vars[2].GetMessage(wire.VarDef_Value); pv == nil {
+		t.Errorf("plain string field VarDef.Value missing, want carrier zero")
+	}
+	fns := res.Graphs[0].Msg.GetMessages(wire.Graph_Functions)
+	subs := fns[0].GetMessages(wire.FuncCaller_SubCallerData)
+	if len(subs) != 2 {
+		t.Fatalf("local decl subs = %d", len(subs))
+	}
+	ap := subs[0].GetMessages(wire.FuncCaller_Params)
+	if len(ap) != 3 {
+		t.Fatalf("DefLocalVar(a) params = %d", len(ap))
+	}
+	if len(ap[1].V) != 0 {
+		t.Errorf("define local zero = %+v, want empty VarValue (stock probe 2026-12-30)", ap[1])
+	}
+	bp := subs[1].GetMessages(wire.FuncCaller_Params)
+	if len(bp) != 3 {
+		t.Fatalf("DefLocalVar(b) params = %d", len(bp))
+	}
+	if iv, ok := bp[1].GetVar(wire.VarValue_IntValue); !ok || iv != 0 {
+		t.Errorf("plain int local zero = %+v, want IntValue 0", bp[1])
+	}
+}
+
 // TestEmitTupleDeclaredDefaults pins tuple-literal filling:
 // fields the literal does not write take their DECLARED
 // defaults (stock materializes e.g. Size float = 1.0,

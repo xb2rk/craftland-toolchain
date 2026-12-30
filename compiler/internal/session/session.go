@@ -407,22 +407,35 @@ func manifestInput(reg *sema.Registry, tables assembly.SymbolTables, elements *s
 	in := &assembly.ManifestInput{ScriptImports: map[string][]string{}, EnumIDs: map[string]dialect.ID{}}
 	// Element-enum numeric keys (stock manifest shape): join
 	// frozen enum IDs by type name through the single
-	// SymbolTables join. Name collisions across modules
-	// keep the lowest ID (facts merge program-wide by name
-	// already, so the join key space matches).
-	nums := tables.ByNumber
-	ids := make([]dialect.ID, 0, len(nums))
-	for id := range nums {
-		ids = append(ids, id)
+	// SymbolTables join. The join walks the FORWARD Joined
+	// map, not the reverse ByNumber: stock numeric IDs are
+	// not globally unique across kinds/files (mirror:
+	// VFXType and EffectType both carry 29), so the reverse
+	// map silently loses every enum whose ID collides with a
+	// later-written symbol (digapet VFXType fell back to a
+	// name key). Name collisions across modules keep the
+	// lowest ID (facts merge program-wide by name already,
+	// so the join key space matches).
+	type enumJoin struct {
+		name string
+		id   dialect.ID
 	}
-	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
-	for _, id := range ids {
-		sym := nums[id]
-		if sym.Kind != sema.KindEnum {
+	joins := make([]enumJoin, 0, len(tables.Joined))
+	for symID, id := range tables.Joined {
+		if symID.Kind != sema.KindEnum || id == 0 {
 			continue
 		}
-		if _, dup := in.EnumIDs[sym.Name]; !dup {
-			in.EnumIDs[sym.Name] = id
+		joins = append(joins, enumJoin{name: symID.Name, id: id})
+	}
+	sort.Slice(joins, func(i, j int) bool {
+		if joins[i].id != joins[j].id {
+			return joins[i].id < joins[j].id
+		}
+		return joins[i].name < joins[j].name
+	})
+	for _, j := range joins {
+		if _, dup := in.EnumIDs[j.name]; !dup {
+			in.EnumIDs[j.name] = j.id
 		}
 	}
 	// Element-enum manifest values in recorder encounter

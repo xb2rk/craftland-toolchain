@@ -45,7 +45,10 @@ const (
 	// initializer operand (nested uses register both).
 	// v8: builtin element-enum operands emit reviewed implicit
 	// values (was sequential member index).
-	ProducerVersion  = "8"
+	// v9: define-typed zero slots emit empty VarValue (was
+	// carrier zero); manifest element-enum keys join forward
+	// (numeric ID collision fix).
+	ProducerVersion  = "9"
 	SchemaVersion    = "ob56-wire-1"
 	ValidatorVersion = "r1"
 

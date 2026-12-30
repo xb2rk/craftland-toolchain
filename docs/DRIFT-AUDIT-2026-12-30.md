@@ -155,12 +155,23 @@ New residuals found (each needs its own probe before touching):
   `VarDef.Value` for define-over-string fields without
   initializer; candidate emits carrier zero `""`. The
   carrier-scalar rule from Fixed #2 keys on carrier, stock keys
-  on the named define type.
+  on the named define type. **Resolved 2026-12-30 (ProducerVersion
+  9):** stock probe (fields + locals of `SpriteID`/`AssetID`/
+  `AssetConfigID`) shows define types zero to the empty
+  VarValue — fields omit, locals carry `VarValue{}` — so
+  `emit.zeroValue` returns empty for `KindType` named types.
+  Test: `TestEmitDefineZeroValues`.
 - **Manifest element-enum key** (digapet): candidate emits
   `ElementEnumValueIDs["VFXType"]` (name) where stock keys by
   numeric ID `"29"` — the `EnumIDs` join in
   `session.manifestInput` missed VFXType for this project.
-  Values identical.
+  Values identical. **Resolved 2026-12-30 (ProducerVersion 9):**
+  root cause was the reverse `ByNumber` map — stock IDs are
+  not unique across kinds (mirror: VFXType and EffectType
+  both 29), so the reverse join lost VFXType to the overwrite.
+  `manifestInput` now joins forward via `tables.Joined`.
+  Test: `TestManifestInputElementEnumNumericKeyCollision`;
+  digapet keys now `['29','34','147']` like stock.
 - **Manifest ScriptDepend rows** (fishit 11 rows, digapet 2,
   stealiapet 3): script set differences on individual rows
   (facts/index drift, sets not just repetition).
