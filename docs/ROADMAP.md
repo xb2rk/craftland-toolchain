@@ -904,6 +904,15 @@ contextless mơ hồ; no-op regen không làm L3 miss không giải thích đư�
 mặc định vẫn stock trừ dangerous tường minh; mọi thay đổi guard có test trên app.asar
 build từ đúng stock hash đã pin.
 
+**Trạng thái đóng phase (2026-12-30): đạt phần quyết định, chuyển Phase 12.**
+`install:studio` từ HEAD `cb4f84a` xanh cả ba deployable (candidate
+`8ed00f03…`, slot wrapper `68c73083…` hai tên + backup stock `dac143c3…`,
+`_patchmods` sync hash-verify). Carry-over có chủ đích, không chặn: verify sống
+smart guard bằng hai cú save (layout-only vs sửa script); bằng chứng động riêng
+cho manual-direct/CheckWords; thủ phạm mất `fccompile_external.exe` khoảng
+09:56–10:19 vẫn chưa rõ (watcher nền cũ đã chết theo shell session); máy thứ hai
+(`E:\New folder\...`, Program Files) cần pull commit mới rồi cài lại.
+
 ## Phase 12 — Editor UX/perf (asar/v2 thuần, độc lập với Phase 11)
 
 Tối ưu luồng editor: boot/load lúc mở editor; gameview (compile → assets/atlas →
