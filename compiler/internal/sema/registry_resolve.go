@@ -81,8 +81,14 @@ func (r *Registry) Symbols() []Symbol {
 
 // MembersOf returns the direct member symbols of owner in
 // source order (graph fields/functions/listeners, tuple and
-// component fields, declare-graph members).
+// component fields, declare-graph members). The returned
+// slice is registry-owned and read-only for callers (built
+// once at Build; hand-assembled registries fall back to a
+// fresh copy per call).
 func (r *Registry) MembersOf(owner SymbolID) []Symbol {
+	if r.memberSymbols != nil {
+		return r.memberSymbols[owner]
+	}
 	var out []Symbol
 	for _, idx := range r.members[owner] {
 		out = append(out, r.symbols[idx])

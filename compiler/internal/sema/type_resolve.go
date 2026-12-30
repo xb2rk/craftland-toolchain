@@ -137,13 +137,45 @@ func (r *Registry) resolveFuncType(from Module, dt ast.DomainType) (TypeHandle, 
 	return FuncType(ft.Async, params, result, hasResult), true
 }
 
+// graphFirstKey keys graphInModule's first-match index.
+type graphFirstKey struct {
+	mod      Module
+	instance bool
+}
+
 // buildDeclIndex indexes symbols by ID, first occurrence
-// winning (the linear scan's semantics for duplicate IDs).
+// winning (the linear scan's semantics for duplicate IDs),
+// and materializes the MembersOf slices plus the
+// graphInModule first-match table (profile: linear scans
+// and per-call member copies were top checker costs).
 func (r *Registry) buildDeclIndex() {
 	r.declIndex = make(map[SymbolID]int, len(r.symbols))
 	for i := range r.symbols {
 		if _, exists := r.declIndex[r.symbols[i].ID]; !exists {
 			r.declIndex[r.symbols[i].ID] = i
+		}
+	}
+	r.memberSymbols = make(map[SymbolID][]Symbol, len(r.members))
+	for owner, idxs := range r.members {
+		mems := make([]Symbol, len(idxs))
+		for i, idx := range idxs {
+			mems[i] = r.symbols[idx]
+		}
+		r.memberSymbols[owner] = mems
+	}
+	r.graphFirst = map[graphFirstKey]SymbolID{}
+	for i := range r.symbols {
+		s := &r.symbols[i]
+		if s.ID.Kind != KindGraph || s.ID.Owner != "" {
+			continue
+		}
+		d, ok := r.declOf(s.ID).(*ast.GraphDecl)
+		if !ok {
+			continue
+		}
+		key := graphFirstKey{mod: moduleOf(s.ID), instance: !d.Static}
+		if _, exists := r.graphFirst[key]; !exists {
+			r.graphFirst[key] = s.ID
 		}
 	}
 }

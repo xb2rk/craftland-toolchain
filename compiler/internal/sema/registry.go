@@ -158,8 +158,15 @@ type Registry struct {
 	// tests); declOf then falls back to the linear scan.
 	declIndex map[SymbolID]int
 	members   map[SymbolID][]int
-	imports   map[Module][]resolvedImport
-	modules   map[Module]bool
+	// memberSymbols is the materialized MembersOf view
+	// (built with declIndex); nil falls back to per-call
+	// copies. graphFirst is the first graph symbol per
+	// (module, instance-projection), same build point;
+	// graphInModule/graphNamed fall back to scans without it.
+	memberSymbols map[SymbolID][]Symbol
+	graphFirst    map[graphFirstKey]SymbolID
+	imports       map[Module][]resolvedImport
+	modules       map[Module]bool
 	// compBases caches [combine] bases per component name,
 	// precomputed at Build (the registry is immutable after).
 	compBases map[string][]TypeHandle

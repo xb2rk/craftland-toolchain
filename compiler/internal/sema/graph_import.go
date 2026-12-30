@@ -29,6 +29,10 @@ type GraphTarget struct {
 // instance wants a non-static graph, static wants a static one
 // (V1 graphImport's IsStatic != instance test).
 func (r *Registry) graphInModule(mod Module, instance bool) (SymbolID, bool) {
+	if r.graphFirst != nil {
+		id, ok := r.graphFirst[graphFirstKey{mod: mod, instance: instance}]
+		return id, ok
+	}
 	for i := range r.symbols {
 		s := &r.symbols[i]
 		if s.ID.Kind != KindGraph || s.ID.Owner != "" || moduleOf(s.ID) != mod {
@@ -138,6 +142,22 @@ func (r *Registry) ResolvePartImportGraph(from Module, qualifier string) (GraphT
 }
 
 func (r *Registry) graphNamed(mod Module, name string, instance bool) (SymbolID, bool) {
+	// Entries are name-indexed at Build; iterate only the
+	// candidates with this name (profile: full-symbol scans
+	// per graph reference were a top checker cost).
+	for _, idx := range r.entries[declKey{KindGraph, name}] {
+		s := &r.symbols[idx]
+		if s.ID.Owner != "" || moduleOf(s.ID) != mod {
+			continue
+		}
+		d, ok := r.declOf(s.ID).(*ast.GraphDecl)
+		if ok && d.Static != instance {
+			return s.ID, true
+		}
+	}
+	if r.entries != nil {
+		return SymbolID{}, false
+	}
 	for i := range r.symbols {
 		s := &r.symbols[i]
 		if s.ID.Kind != KindGraph || s.ID.Name != name || moduleOf(s.ID) != mod {
