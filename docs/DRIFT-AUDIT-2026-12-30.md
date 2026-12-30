@@ -229,6 +229,21 @@ locals) — fish-it is the clean three-way lane.
     `TestEmitSwitchDesugar` (stock shape). End-to-end: 8/8
     accepted probe shapes canonical-equal to stock, plus a
     local-after-switch slot-numbering case.
+18. **Assign/collection compatibility cells** (2026-12-30;
+    stock-probed, no ProducerVersion bump — only previously
+    rejected programs change verdict): `[accept T]` builtin
+    enums/defines accept T values in **return position only**
+    (assign/call-arg/graph-field reject, matching stock;
+    casts already accepted). `acceptsValue` is shared by the
+    cast arm and `CompatReturn`. Nil index keys bind per
+    `NilAssignable` (string/object keys accept, int rejects)
+    across index read/write and indexed compound updates,
+    including `List<string>[0] += nil` concat. The erased-Map
+    builtin cell now also requires an object element type
+    (V1 rule; key-object alone no longer accepts any value
+    type). Tests: `TestEnumAcceptsReturnCompat`,
+    `TestIndexReadWrite` (nil cases),
+    `TestIndexedCompoundAndCapture` (nil value cases).
 
 ## Post-fix 6-project audit (2026-12-30, frozen snapshots)
 

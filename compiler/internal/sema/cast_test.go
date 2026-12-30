@@ -194,3 +194,49 @@ func TestCastValueConstructors(t *testing.T) {
 	}
 	_ = ast.TypeNamed // keep ast import pinned to fixture helpers
 }
+
+// TestEnumAcceptsReturnCompat pins stock [accept] semantics
+// (probe 2026-12-30): a builtin enum (or define) carrying
+// [accept T] accepts a T value in RETURN position only —
+// plain assignment, call args, and graph-field writes reject
+// the same value, while casts accept (existing cast arm).
+// The erased-Map builtin cell mirrors V1: element must be
+// object (key-object alone is not enough).
+func TestEnumAcceptsReturnCompat(t *testing.T) {
+	reg := castFixtureRegistry(t)
+	from := reg.SourceModule("project/Types.fcc")
+	byName := func(n string) TypeHandle { return resolveOK(t, reg, from, namedType(n)) }
+
+	// Fixture Lib.fcc declares the accepts shapes: Wide is
+	// [accept LibBase], DirectedPoint is [accept Vector3].
+	libBase := byName("LibBase")
+	wide := byName("Wide")
+	if !reg.CompatibleValue(wide, rv(libBase), ReturnCompat()) {
+		t.Errorf("return LibBase -> [accept LibBase] Wide must accept (stock)")
+	}
+	if reg.CompatibleValue(wide, rv(libBase), AssignCompat(false)) {
+		t.Errorf("assign LibBase -> Wide must reject (stock)")
+	}
+	if reg.CompatibleValue(wide, rv(libBase), CallCompat(false)) {
+		t.Errorf("call-arg LibBase -> Wide must reject (stock)")
+	}
+	vec3 := sc(dialect.BuiltinVector3)
+	directed := byName("DirectedPoint")
+	if !reg.CompatibleValue(directed, rv(vec3), ReturnCompat()) {
+		t.Errorf("return Vector3 -> [accept Vector3] define must accept (stock)")
+	}
+	if reg.CompatibleValue(directed, rv(vec3), AssignCompat(false)) {
+		t.Errorf("assign Vector3 -> define must reject (stock)")
+	}
+
+	// Erased-map builtin cell: want element must be object.
+	obj := sc(dialect.BuiltinObject)
+	i, s := sc(dialect.BuiltinInt), sc(dialect.BuiltinString)
+	erased := MapType(obj, obj)
+	if !reg.CompatibleValue(erased, rv(MapType(s, i)), CallCompat(true)) {
+		t.Errorf("builtin Map<object,object> <- Map<string,int> must accept (erased)")
+	}
+	if reg.CompatibleValue(MapType(obj, i), rv(MapType(s, sc(dialect.BuiltinFloat))), CallCompat(true)) {
+		t.Errorf("builtin Map<object,int> <- Map<string,float> must reject (V1 element rule)")
+	}
+}

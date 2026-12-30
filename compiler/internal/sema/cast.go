@@ -305,15 +305,37 @@ func acceptIf(ok bool) (CastResult, bool) {
 
 func ruleCastEnumAccepts(r *Registry, target TypeHandle, value CastValue) (CastResult, bool) {
 	p, ok := target.Payload.(*NamedTypePayload)
-	if !ok || p.Target.Kind != KindEnum || p.Target.Origin != OriginBuiltin {
+	if !ok || p.Target.Kind != KindEnum {
 		return CastResult{}, false
 	}
-	d, ok := r.declOf(p.Target).(*ast.EnumDecl)
-	if !ok {
-		return CastResult{}, false
+	if r.acceptsValue(target, value) {
+		return accept(CastResult{})
+	}
+	return CastResult{}, false
+}
+
+// acceptsValue reports whether a builtin named decl (enum or
+// define) carrying [accept T] decorators accepts arg: T
+// nominally accepts the arg type, or the arg enum's element
+// type (V1 enumAcceptsValue). Stock probe 2026-12-30 gates
+// this to return position outside casts: plain assignment,
+// call args, and graph-field writes reject the same value.
+func (r *Registry) acceptsValue(target TypeHandle, arg CastValue) bool {
+	p, ok := target.Payload.(*NamedTypePayload)
+	if !ok || p.Target.Origin != OriginBuiltin {
+		return false
+	}
+	var decs []ast.Decorator
+	switch d := r.declOf(p.Target).(type) {
+	case *ast.EnumDecl:
+		decs = d.Decorators
+	case *ast.DefineTypeDecl:
+		decs = d.Decorators
+	default:
+		return false
 	}
 	from := moduleOf(p.Target)
-	for _, dec := range d.Decorators {
+	for _, dec := range decs {
 		if dec.Kind != ast.DecoratorAccept {
 			continue
 		}
@@ -322,15 +344,15 @@ func ruleCastEnumAccepts(r *Registry, target TypeHandle, value CastValue) (CastR
 			if !ok {
 				continue
 			}
-			if r.sameOrNominal(accepted, value.Type) {
-				return accept(CastResult{})
+			if r.sameOrNominal(accepted, arg.Type) {
+				return true
 			}
-			if elem, ok := r.enumElementHandle(value.Type); ok && r.sameOrNominal(accepted, elem) {
-				return accept(CastResult{})
+			if elem, ok := r.enumElementHandle(arg.Type); ok && r.sameOrNominal(accepted, elem) {
+				return true
 			}
 		}
 	}
-	return CastResult{}, false
+	return false
 }
 
 // runtimeCastTarget mirrors V1 runtimeCastTarget over handles:

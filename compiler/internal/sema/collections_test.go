@@ -91,6 +91,20 @@ func TestIndexReadWrite(t *testing.T) {
 	if !reg.indexWriteOK(MapType(s, i), rv(i), rv(i)) {
 		t.Errorf("Map<string,int>[int] key accepted by V1 string rule, want accept")
 	}
+	// Nil keys bind per key assignability (stock probe
+	// 2026-12-30): string keys accept nil, int keys reject.
+	if _, ok := reg.IndexReadType(MapType(s, i), NilCastValue()); !ok {
+		t.Errorf("Map<string,int>[nil] read must accept")
+	}
+	if _, ok := reg.IndexReadType(MapType(i, s), NilCastValue()); ok {
+		t.Errorf("Map<int,string>[nil] read must reject")
+	}
+	if !reg.indexWriteOK(MapType(s, i), NilCastValue(), rv(i)) {
+		t.Errorf("Map<string,int>[nil]=int must accept")
+	}
+	if reg.indexWriteOK(MapType(i, i), NilCastValue(), rv(i)) {
+		t.Errorf("Map<int,int>[nil] write must reject")
+	}
 }
 
 func TestConstructorFits(t *testing.T) {
@@ -198,6 +212,14 @@ func TestIndexedCompoundAndCapture(t *testing.T) {
 	}
 	if reg.IndexedCompoundOK(listTypeOf(i), rv(i), rv(s), ast.OpSub) {
 		t.Errorf("string operand must reject compound sub")
+	}
+	// Nil value in a string-element compound concat (stock
+	// probe 2026-12-30: List<string>[0] += nil compiles).
+	if !reg.IndexedCompoundOK(listTypeOf(s), rv(i), NilCastValue(), ast.OpAdd) {
+		t.Errorf("List<string> += nil must accept (stock concat)")
+	}
+	if reg.IndexedCompoundOK(listTypeOf(i), rv(i), NilCastValue(), ast.OpAdd) {
+		t.Errorf("List<int> += nil must reject")
 	}
 
 	// Temp capture: runtime base/key operands capture once;

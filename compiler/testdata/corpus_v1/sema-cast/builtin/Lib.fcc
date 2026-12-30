@@ -10,3 +10,6 @@ enum Wide {
 enum BaseEnum {
   Only = "only"
 }
+
+[accept Vector3]
+define DirectedPoint : object

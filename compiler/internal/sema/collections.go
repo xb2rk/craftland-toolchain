@@ -82,7 +82,7 @@ func (r *Registry) Decompose(h TypeHandle) (FamilyKind, TypeHandle, TypeHandle, 
 // (V1 bindCollectionRead with bindAfterType + compatibility).
 func (r *Registry) IndexReadType(base TypeHandle, key CastValue) (TypeHandle, bool) {
 	_, keyType, elem, ok := r.Decompose(base)
-	if !ok || !key.Type.Valid() {
+	if !ok || (!key.Type.Valid() && key.Form.Kind != FormNil) {
 		return TypeHandle{}, false
 	}
 	if !r.CompatibleValue(keyType, key, AssignCompat(false)) {
@@ -96,7 +96,8 @@ func (r *Registry) IndexReadType(base TypeHandle, key CastValue) (TypeHandle, bo
 // element type.
 func (r *Registry) indexWriteOK(base TypeHandle, key, value CastValue) bool {
 	_, keyType, elem, ok := r.Decompose(base)
-	if !ok || !key.Type.Valid() || !value.Type.Valid() {
+	if !ok || (!key.Type.Valid() && key.Form.Kind != FormNil) ||
+		(!value.Type.Valid() && value.Form.Kind != FormNil) {
 		return false
 	}
 	return r.CompatibleValue(keyType, key, AssignCompat(false)) &&
@@ -178,7 +179,8 @@ func (r *Registry) MapLiteralResult(expected TypeHandle, entries [][2]CastValue)
 // must fit the element type again.
 func (r *Registry) IndexedCompoundOK(base TypeHandle, key, value CastValue, op ast.BinaryOp) bool {
 	_, keyType, elem, ok := r.Decompose(base)
-	if !ok || !key.Type.Valid() || !value.Type.Valid() {
+	if !ok || (!key.Type.Valid() && key.Form.Kind != FormNil) ||
+		(!value.Type.Valid() && value.Form.Kind != FormNil) {
 		return false
 	}
 	if !r.CompatibleValue(keyType, key, AssignCompat(false)) ||

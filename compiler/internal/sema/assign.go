@@ -165,7 +165,7 @@ func (r *Registry) CompatibleValue(want TypeHandle, arg CastValue, ctx CompatCtx
 					return true
 				}
 			}
-			if mp, ok := want.Payload.(*MapTypePayload); ok && want.Class == TypeMap && isObjectScalar(mp.Key) {
+			if mp, ok := want.Payload.(*MapTypePayload); ok && want.Class == TypeMap && isObjectScalar(mp.Key) && isObjectScalar(mp.Elem) {
 				if _, ok := arg.Type.Payload.(*MapTypePayload); ok && arg.Type.Class == TypeMap {
 					return true
 				}
@@ -180,6 +180,11 @@ func (r *Registry) CompatibleValue(want TypeHandle, arg CastValue, ctx CompatCtx
 			return false
 		}
 		if r.valueConstructorFits(want, arg) {
+			return true
+		}
+		// [accept T] builtin enums/defines accept T values
+		// in return position only (stock probe 2026-12-30).
+		if r.acceptsValue(want, arg) {
 			return true
 		}
 		// Stock return compatibility does not compare
