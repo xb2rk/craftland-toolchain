@@ -252,23 +252,43 @@ func runEditor(cfg Config, event *telemetryEvent, finish func(string, string, in
 		code := hooks.Stock.Run(stockExe, cleaned, cwd, stdout, stderr)
 		return finish("stock-fallback", reason, code)
 	}
-	in, err := hooks.LoadInputs(loadOpts)
+	in, err := loadVerified(hooks, loadOpts, warn)
 	if err != nil {
 		return fallback("editor-load-failed:" + err.Error())
 	}
 	event.Sources = in.SourceCount
-	start := time.Now()
-	vb, cerr := hooks.Compile(in, compileOpts)
-	event.EmitMS = time.Since(start).Milliseconds()
-	recordCompileOutcome(cfg, event, vb)
-	if cerr != nil {
-		printDiagnostics(stderr, vb)
-		return fallback("editor-compile-failed:" + cerr.Error())
+	// Publish only a bundle compiled against the snapshot
+	// that is still current: the editor regenerates its
+	// snapshot around launch/save storms, and a regen
+	// landing during compile supersedes the loaded inputs
+	// (runtime registration/prefab lookups then miss).
+	// One reload+recompile is attempted on post-compile
+	// drift; persistent drift falls back to stock.
+	for attempt := 0; ; attempt++ {
+		start := time.Now()
+		vb, cerr := hooks.Compile(in, compileOpts)
+		event.EmitMS = time.Since(start).Milliseconds()
+		recordCompileOutcome(cfg, event, vb)
+		if cerr != nil {
+			printDiagnostics(stderr, vb)
+			return fallback("editor-compile-failed:" + cerr.Error())
+		}
+		if verr := verifyEditor(in, loadOpts); verr == nil {
+			if err := backend.Publish(outAbs, vb); err != nil {
+				return fallback("editor-publish-failed:" + err.Error())
+			}
+			return finish("ok", cfg.Mode, 0)
+		} else if attempt == 1 {
+			return fallback("editor-snapshot-drift:" + verr.Error())
+		} else {
+			warn("editor snapshot drift after compile (%v); reloading inputs", verr)
+		}
+		in, err = loadVerified(hooks, loadOpts, warn)
+		if err != nil {
+			return fallback("editor-load-failed:" + err.Error())
+		}
+		event.Sources = in.SourceCount
 	}
-	if err := backend.Publish(outAbs, vb); err != nil {
-		return fallback("editor-publish-failed:" + err.Error())
-	}
-	return finish("ok", cfg.Mode, 0)
 }
 
 // runShadow runs stock first (its output is the published one),
@@ -288,7 +308,7 @@ func runShadow(cfg Config, event *telemetryEvent, finish func(string, string, in
 		event.Shadow = "stock-failed"
 		return finish("stock-failed", "shadow-stock-failed", stockCode)
 	}
-	in, err := hooks.LoadInputs(loadOpts)
+	in, err := loadVerified(hooks, loadOpts, warn)
 	if err != nil {
 		warn("shadow load: %v", err)
 		event.Shadow = "emitter-failed"
@@ -320,6 +340,43 @@ func runShadow(cfg Config, event *telemetryEvent, finish func(string, string, in
 	}
 	event.Shadow = "diff"
 	return finish("diff", "shadow", 0)
+}
+
+// loadVerified loads inputs and verifies the editor tier
+// still matches the loaded generation (V1 snapshot.Verify
+// editor scope): the editor regenerates its snapshot
+// around launch/save storms, and a compile paired with a
+// torn or superseded snapshot produces bundles the runtime
+// cannot attach (registration and prefab lookups fail at
+// match start). One reload is attempted on drift (storms
+// settle); persistent drift errors so the caller falls
+// back instead of compiling torn inputs.
+func loadVerified(hooks Hooks, loadOpts backend.LoadOptions, warn func(string, ...any)) (backend.PreparedInputs, error) {
+	in, err := hooks.LoadInputs(loadOpts)
+	if err != nil {
+		return in, err
+	}
+	verr := verifyEditor(in, loadOpts)
+	if verr == nil {
+		return in, nil
+	}
+	warn("editor snapshot drift (%v); reloading inputs", verr)
+	in2, err2 := hooks.LoadInputs(loadOpts)
+	if err2 != nil {
+		return in2, err2
+	}
+	if verr2 := verifyEditor(in2, loadOpts); verr2 != nil {
+		return in2, fmt.Errorf("editor snapshot drift after reload: %w", verr2)
+	}
+	return in2, nil
+}
+
+func verifyEditor(in backend.PreparedInputs, loadOpts backend.LoadOptions) error {
+	dir := loadOpts.EditorDir
+	if dir == "" {
+		dir = filepath.Join(in.Root, "Temp", "UGCLanguage", "editorGen")
+	}
+	return in.Generation.VerifyEditorDir(dir)
 }
 
 // printDiagnostics surfaces compile diagnostics on stderr
