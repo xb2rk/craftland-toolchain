@@ -188,23 +188,23 @@ func (r *Registry) castable(target TypeHandle, value CastValue) bool {
 // path (no rule accepted) applies. Category only — the
 // verdict is unchanged.
 func castRejectCategory(r *Registry, target TypeHandle, value CastValue) string {
+	tf := r.FactsOf(target)
 	// Component targets reject every source with stock's
 	// dedicated code, including enum items and literals.
-	if id, isNamed := namedTarget(target); isNamed && id.Kind == KindComponent {
+	if tf.NamedOK && tf.Named.Kind == KindComponent {
 		return "component"
 	}
-	if id, isNamed := namedTarget(target); isNamed && id.Kind == KindTuple {
+	if tf.NamedOK && tf.Named.Kind == KindTuple {
 		return "tuple-source"
 	}
 	if value.Form.Kind == FormEnumValue {
 		enumCarrier, eok := enumItemCarrier(r, value)
-		targetCarrier, tok := r.ScalarCarrier(target)
-		if eok && tok && enumCarrier != targetCarrier {
+		if eok && tf.CarrierOK && enumCarrier != tf.Carrier {
 			return "enum-diff"
 		}
 	}
 	if value.Form.Kind == FormLiteral || value.Form.Kind == FormNil {
-		if carrier, ok := r.ScalarCarrier(target); ok && carrier == dialect.BuiltinObject {
+		if tf.CarrierOK && tf.Carrier == dialect.BuiltinObject {
 			return "literal-object"
 		}
 		if target.Class == TypeList {
@@ -311,14 +311,6 @@ func (r *Registry) enumStorageCarrier(h TypeHandle) (dialect.BuiltinType, bool) 
 		return p.Carrier, true
 	}
 	return 0, false
-}
-
-func scalarCarrierOf(h TypeHandle) (dialect.BuiltinType, bool) {
-	p, ok := h.Payload.(*ScalarTypePayload)
-	if !ok || h.Class != TypeScalar {
-		return 0, false
-	}
-	return p.Carrier, true
 }
 
 func ruleCastEnumValue(_ *Registry, target TypeHandle, value CastValue) (CastResult, bool) {

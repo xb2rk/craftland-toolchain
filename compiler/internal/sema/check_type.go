@@ -140,15 +140,3 @@ func (c *checker) platformDiag(platform Platform, point PlatformPoint, name stri
 		c.diag(RuleSemaPlatform, span, "%s", platformMessage(v))
 	}
 }
-
-// namedTarget returns the SymbolID when h is a named type.
-func namedTarget(h TypeHandle) (SymbolID, bool) {
-	if h.Class != TypeNamed {
-		return SymbolID{}, false
-	}
-	p, ok := h.Payload.(*NamedTypePayload)
-	if !ok {
-		return SymbolID{}, false
-	}
-	return p.Target, true
-}

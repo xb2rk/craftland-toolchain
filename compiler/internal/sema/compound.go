@@ -1,8 +1,6 @@
 package sema
 
 import (
-	"slices"
-
 	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/frontend/ast"
@@ -150,7 +148,7 @@ var compoundRows = []contract.Row[compoundCtx, CompoundVerdict]{
 			if c.in.Site != SiteValue || binaryOpFamily[c.in.Op] != famArith {
 				return CompoundVerdict{}, false
 			}
-			if carrier, ok := c.reg.ScalarCarrier(c.in.TargetType); ok && slices.Contains(vectorCarriers, carrier) {
+			if c.reg.FactsOf(c.in.TargetType).IsVector {
 				return CompoundVerdict{Fail: FailOperatorInvalid, Category: "arithmetic"}, true
 			}
 			return CompoundVerdict{}, false
@@ -237,7 +235,7 @@ var compoundRows = []contract.Row[compoundCtx, CompoundVerdict]{
 			if !c.in.TargetType.Valid() || (!vv.Type.Valid() && vv.Form.Kind != FormNil) {
 				return CompoundVerdict{}, false
 			}
-			scalarOrIndexed := c.in.Site == SiteIndexed || compoundTargetScalarOrEnum(c.in.TargetType)
+			scalarOrIndexed := c.in.Site == SiteIndexed || c.reg.FactsOf(c.in.TargetType).ScalarOrEnum
 			if scalarOrIndexed && !c.reg.CompatibleValue(c.in.TargetType, vv, AssignCompat(false)) {
 				return CompoundVerdict{Fail: FailValueNotFit}, true
 			}
@@ -278,21 +276,15 @@ func (r *Registry) compoundEnumAcceptable(op ast.BinaryOp, vv CastValue, targetT
 	if binaryOpFamily[op] != famArith {
 		return false
 	}
-	id, isNamed := namedTarget(vv.Type)
-	if !isNamed || id.Kind != KindEnum {
+	vf := r.FactsOf(vv.Type)
+	if !vf.IsEnum || !vf.CarrierOK || vf.Carrier != dialect.BuiltinInt {
 		return false
 	}
-	carrier, ok := r.ScalarCarrier(vv.Type)
-	if !ok || carrier != dialect.BuiltinInt {
-		return false
-	}
-	if tc, ok := scalarCarrierOf(targetT); ok && tc == dialect.BuiltinInt {
+	tf := r.FactsOf(targetT)
+	if tf.ExactOK && tf.ExactCarrier == dialect.BuiltinInt {
 		return true
 	}
-	if tid, isNamed := namedTarget(targetT); isNamed && tid == id {
-		return true
-	}
-	return false
+	return tf.NamedOK && tf.Named == vf.Named
 }
 
 // compoundModOnBigFloatTarget is the BigFloat % predicate of
@@ -301,24 +293,13 @@ func (r *Registry) compoundModOnBigFloatTarget(op ast.BinaryOp, targetT TypeHand
 	if op != ast.OpMod {
 		return false
 	}
-	carrier, ok := r.ScalarCarrier(targetT)
-	return ok && carrier == dialect.BuiltinBigFloat
-}
-
-// compoundTargetScalarOrEnum reports whether a compound
-// target is a scalar or enum type (the value-not-fit row's
-// value-target scope).
-func compoundTargetScalarOrEnum(t TypeHandle) bool {
-	if _, ok := scalarCarrierOf(t); ok {
-		return true
-	}
-	id, isNamed := namedTarget(t)
-	return isNamed && id.Kind == KindEnum
+	f := r.FactsOf(targetT)
+	return f.CarrierOK && f.Carrier == dialect.BuiltinBigFloat
 }
 
 // indexedStringElementRejectsOp is the string-element
 // predicate of the compound-indexed-string-operator row.
 func (r *Registry) indexedStringElementRejectsOp(targetT TypeHandle, op ast.BinaryOp) bool {
-	carrier, ok := r.ScalarCarrier(targetT)
-	return ok && carrier == dialect.BuiltinString && op != ast.OpAdd
+	f := r.FactsOf(targetT)
+	return f.CarrierOK && f.Carrier == dialect.BuiltinString && op != ast.OpAdd
 }

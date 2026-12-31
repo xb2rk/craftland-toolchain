@@ -105,22 +105,12 @@ func classifyOpnd(r *Registry, v CastValue) opndClass {
 		nilForm: v.Form.Kind == FormNil,
 		valid:   v.Type.Valid(),
 	}
-	if carrier, ok := scalarCarrierOf(v.Type); ok {
-		c.exact, c.exactOK = carrier, true
-		if orderCarriers[carrier] {
-			c.orderOK = true
-		}
-	}
-	// canOrder chain: anything not already orderable and
-	// not nil may still order via its scalar-carrier chain.
-	if !c.orderOK && !c.nilForm {
-		if carrier, ok := r.ScalarCarrier(v.Type); ok && orderCarriers[carrier] {
-			c.orderOK = true
-		}
-	}
-	if c.nilForm {
-		c.orderOK = true
-	}
+	// Exact-scalar and orderability facts come from the
+	// single facts owner (facts.go), including the
+	// scalar-carrier (canOrder) chain.
+	f := r.FactsOf(v.Type)
+	c.exact, c.exactOK = f.ExactCarrier, f.ExactOK
+	c.orderOK = f.OrderOK || c.nilForm
 	return c
 }
 
