@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/frontend/ast"
 )
 
@@ -139,13 +140,61 @@ func (r *Registry) Visible(from, target Module, qualifier, name string) bool {
 	return from == target || r.importCount(from, target, "", name) != 0
 }
 
+// preludeCtx is the input to the prelude-eligibility table:
+// which tier the name lives in, which tier the lookup comes
+// from, and the declaration kind being resolved.
+type preludeCtx struct {
+	Origin     Origin
+	FromOrigin Origin
+	Kind       Kind
+}
+
+// preludeRows decides whether the unqualified prelude
+// fallback may rescue a name whose owning module was not
+// imported. Ordered: the first deciding row wins. Deny is
+// represented by a row deciding false; the final row allows.
+var preludeRows = []contract.Row[preludeCtx, bool]{
+	{
+		Rule: contract.Rule{
+			ID:     "prelude-deny-builtin-enum-from-project",
+			Why:    "builtin enum decls looked up from project modules require importing the owning module; bare EmoteType without importing Collection.fcc is TypeUndefined in stock",
+			Source: "stock probes 2026-12-31 (batch 1): builtin ENUM from project denies, while builtin types/components/defines and all editor-tier names keep the prelude (bare LevelObject/WeaponSkinID accept) and intra-builtin/editor lookups cross-reference freely",
+		},
+		Try: func(c preludeCtx) (bool, bool) {
+			if c.Origin == OriginBuiltin && c.FromOrigin == OriginProject && c.Kind == KindEnum {
+				return false, true
+			}
+			return false, false
+		},
+	},
+	{
+		Rule: contract.Rule{
+			ID:     "prelude-allow",
+			Why:    "every other unqualified lookup with the prelude enabled may fall back to a unique same-tier declaration",
+			Source: "External prelude rule (bind/source_types.go); batch 1 visibility matrix",
+		},
+		Try: func(c preludeCtx) (bool, bool) {
+			return true, true
+		},
+	},
+}
+
+// PreludeEligible reports whether an unimported unique decl
+// of kind in origin may resolve from a module of fromOrigin
+// under the prelude fallback.
+func (r *Registry) PreludeEligible(fromOrigin, origin Origin, kind Kind) bool {
+	ok, _, decided := contract.RunOrdered(preludeCtx{Origin: origin, FromOrigin: fromOrigin, Kind: kind}, preludeRows)
+	return decided && ok
+}
+
 // Resolve finds the declaration of kind for a possibly qualified
 // name ("Alias.Name" or "Name") in origin, as visible from the
 // from module. When nothing visible exists and prelude is set
 // with an unqualified name, a unique same-kind declaration in
-// origin is the fallback (the External prelude rule; callers
-// choose per origin/kind — the registry keeps no name table).
-// More than one candidate in either tier is Ambiguous.
+// origin is the fallback when the prelude table allows it
+// (External prelude rule; callers choose per origin/kind —
+// the registry keeps no name table). More than one candidate
+// in either tier is Ambiguous.
 func (r *Registry) Resolve(from Module, origin Origin, kind Kind, qualified string, prelude bool) LookupResult {
 	qualifier, name := splitQualified(qualified)
 	var imported, fallback []Symbol
@@ -157,17 +206,7 @@ func (r *Registry) Resolve(from Module, origin Origin, kind Kind, qualified stri
 		switch {
 		case r.Visible(from, moduleOf(s.ID), qualifier, name):
 			imported = append(imported, s)
-		case prelude && qualifier == "" && !(origin == OriginBuiltin && from.Origin == OriginProject && kind == KindEnum):
-			// Prelude fallback: a unique same-origin decl
-			// resolves unimported — except builtin ENUM
-			// decls looked up from project modules, which
-			// stock requires importing the owning module
-			// for (bare EmoteType without importing
-			// Collection.fcc is TypeUndefined). Builtin
-			// types/components/defines and all editor-tier
-			// names keep the fallback (stock accepts bare
-			// LevelObject/WeaponSkinID; builtin libraries
-			// cross-reference freely).
+		case prelude && qualifier == "" && r.PreludeEligible(from.Origin, origin, kind):
 			fallback = append(fallback, s)
 		}
 	}
