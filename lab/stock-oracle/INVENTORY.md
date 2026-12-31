@@ -95,6 +95,18 @@ is fused into binding via `ParseExpr2*ValueData` helpers and
   emit (now InvokeFunctionValue like stock).
 - Binary/unary operand errors cascaded after unresolved
   operands already diagnosed.
+- Plain project defines registered as types (stock never
+  registers them: IdentifierUndefined at the declaration,
+  qualified uses silent-permissive, funcpoint defines
+  register normally).
+- PackageCircularRef fired on graph (.fcg) import cycles
+  (stock: legal; the rule covers .fcc header cycles only).
+  This had blocked every real project candidate-side.
+- Decl-init did not Nil-cascade beside invalid-typed
+  initializers; bitwise folds, Quaternion classification,
+  call-arg invalid suppression, and the per-function
+  unresolved-abort gates (incl. the 20-error presentation
+  cap) were aligned by probe matrix.
 
 ## Remaining systematic work
 
