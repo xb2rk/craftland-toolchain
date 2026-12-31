@@ -20,34 +20,34 @@ func TestVectorArityAndLiteral(t *testing.T) {
 	i, f, n := sc(dialect.BuiltinInt), sc(dialect.BuiltinFloat), sc(dialect.BuiltinNumber)
 
 	for h, want := range map[TypeHandle]int{v2: 2, v3: 3, q: 4} {
-		got, ok := reg.VectorArity(h)
+		got, ok := reg.vectorArity(h)
 		if !ok || got != want {
 			t.Errorf("arity(%+v) = %d/%v, want %d", h, got, ok, want)
 		}
 	}
-	if _, ok := reg.VectorArity(i); ok {
+	if _, ok := reg.vectorArity(i); ok {
 		t.Errorf("int has no vector arity")
 	}
 
-	if !reg.VectorLiteralOK(v3, []CastValue{rv(i), rv(f), rv(n)}) {
+	if !reg.vectorLiteralOK(v3, []CastValue{rv(i), rv(f), rv(n)}) {
 		t.Errorf("Vector3{int,float,Number} must accept")
 	}
-	if reg.VectorLiteralOK(v3, []CastValue{rv(i), rv(f)}) {
+	if reg.vectorLiteralOK(v3, []CastValue{rv(i), rv(f)}) {
 		t.Errorf("Vector3 with 2 elems must reject (arity 3)")
 	}
-	if reg.VectorLiteralOK(v3, []CastValue{rv(i), rv(i), rv(sc(dialect.BuiltinString))}) {
+	if reg.vectorLiteralOK(v3, []CastValue{rv(i), rv(i), rv(sc(dialect.BuiltinString))}) {
 		t.Errorf("string component must reject")
 	}
-	if reg.VectorLiteralOK(v3, []CastValue{rv(i), rv(i), rv(sc(dialect.BuiltinBigFloat))}) {
+	if reg.vectorLiteralOK(v3, []CastValue{rv(i), rv(i), rv(sc(dialect.BuiltinBigFloat))}) {
 		t.Errorf("BigFloat component must reject (numberType set)")
 	}
-	if reg.VectorLiteralOK(v3, []CastValue{rv(i), rv(i), rv(sc(dialect.BuiltinInt64))}) {
+	if reg.vectorLiteralOK(v3, []CastValue{rv(i), rv(i), rv(sc(dialect.BuiltinInt64))}) {
 		t.Errorf("int64 component must reject")
 	}
-	if !reg.VectorLiteralOK(q, []CastValue{rv(f), rv(f), rv(f), rv(f)}) {
+	if !reg.vectorLiteralOK(q, []CastValue{rv(f), rv(f), rv(f), rv(f)}) {
 		t.Errorf("Quaternion literal (4 numerics) must accept")
 	}
-	if reg.VectorLiteralOK(i, []CastValue{rv(i)}) {
+	if reg.vectorLiteralOK(i, []CastValue{rv(i)}) {
 		t.Errorf("non-vector literal type must reject")
 	}
 }
@@ -59,30 +59,30 @@ func TestVectorAxisType(t *testing.T) {
 	q := sc(dialect.BuiltinQuaternion)
 	flt := sc(dialect.BuiltinFloat)
 
-	got, ok := reg.VectorAxisType(v3, dialect.VectorAxisZ)
+	got, ok := reg.vectorAxisType(v3, dialect.VectorAxisZ)
 	if !ok || !SameType(got, flt) {
 		t.Errorf("Vector3.Z = %+v/%v, want float", got, ok)
 	}
-	if _, ok := reg.VectorAxisType(v2, dialect.VectorAxisZ); ok {
+	if _, ok := reg.vectorAxisType(v2, dialect.VectorAxisZ); ok {
 		t.Errorf("Vector2 has no Z axis")
 	}
-	if _, ok := reg.VectorAxisType(q, dialect.VectorAxisX); ok {
+	if _, ok := reg.vectorAxisType(q, dialect.VectorAxisX); ok {
 		t.Errorf("Quaternion has no axis ABI")
 	}
-	if _, ok := reg.VectorAxisType(sc(dialect.BuiltinInt), dialect.VectorAxisX); ok {
+	if _, ok := reg.vectorAxisType(sc(dialect.BuiltinInt), dialect.VectorAxisX); ok {
 		t.Errorf("int has no axes")
 	}
 
 	// Axis writes judge against the axis type (float) through
 	// the generic assign/compound cores.
-	axisT, _ := reg.VectorAxisType(v3, dialect.VectorAxisX)
-	if v := reg.TypeCompound(Place{Type: axisT, Read: RuntimeValue(axisT)}, ast.OpAdd, rv(sc(dialect.BuiltinInt))); !v.OK {
+	axisT, _ := reg.vectorAxisType(v3, dialect.VectorAxisX)
+	if v := reg.typeCompound(Place{Type: axisT, Read: RuntimeValue(axisT)}, ast.OpAdd, rv(sc(dialect.BuiltinInt))); !v.OK {
 		t.Errorf("Vector3.X += int must accept, got %+v", v)
 	}
-	if !reg.CompatibleValue(axisT, rv(flt), AssignCompat(false)) {
+	if !reg.compatibleValue(axisT, rv(flt), AssignCompat(false)) {
 		t.Errorf("Vector3.X = float must accept")
 	}
-	if reg.CompatibleValue(axisT, rv(sc(dialect.BuiltinString)), AssignCompat(false)) {
+	if reg.compatibleValue(axisT, rv(sc(dialect.BuiltinString)), AssignCompat(false)) {
 		t.Errorf("Vector3.X = string must reject")
 	}
 }
@@ -120,7 +120,7 @@ func TestVectorBinaryType(t *testing.T) {
 		{"V3+string concat fallthrough", ast.OpAdd, v3, s, s, true},
 	}
 	for _, tc := range cases {
-		v := reg.BinaryType(tc.op, rv(tc.l), rv(tc.r), false)
+		v := reg.binaryType(tc.op, rv(tc.l), rv(tc.r), false)
 		got, ok := v.Result, v.OK
 		if ok != tc.ok {
 			t.Errorf("%s: ok=%v want %v", tc.desc, ok, tc.ok)

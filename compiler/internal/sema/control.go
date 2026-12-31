@@ -13,12 +13,12 @@ import (
 // permissiveness, index-loop shape, range decomposition,
 // jump gating, output commit timing — are pinned here.
 
-// ConditionOK reports whether an operand may head an if/while
+// conditionOK reports whether an operand may head an if/while
 // condition. the binder imposes no type restriction (any
 // successfully bound operand arms a branch); the
 // bool/int/float restriction is a recorded divergence pending
 // a stock probe, following the `!` precedent in operators.
-func (r *Registry) ConditionOK(v CastValue) bool {
+func (r *Registry) conditionOK(v CastValue) bool {
 	return operandUsable(v)
 }
 
@@ -29,7 +29,7 @@ type IndexPlan struct {
 	SynthesizedStep bool
 }
 
-// IndexPlanFor validates for-index operands (start, end[, step])
+// indexPlanFor validates for-index operands (start, end[, step])
 // and plans the loop variable: always int (IndexControl adds
 // the variable before reading args), every operand must satisfy
 // LoopIndexType. With two operands both must be numeric
@@ -37,7 +37,7 @@ type IndexPlan struct {
 // step is synthesized (+1, or -1 when start > end) exactly
 // as derives it; with three, the step operand
 // is used as written (its type is args[2]'s, checked here).
-func (r *Registry) IndexPlanFor(args []CastValue) (IndexPlan, bool) {
+func (r *Registry) indexPlanFor(args []CastValue) (IndexPlan, bool) {
 	if len(args) != 2 && len(args) != 3 {
 		return IndexPlan{}, false
 	}
@@ -84,13 +84,13 @@ func literalNumber(v CastValue) (float64, bool) {
 	return 0, false
 }
 
-// RangeTypes decomposes a for-range operand (RangeControl
+// rangeTypes decomposes a for-range operand (RangeControl
 // via SourceType.Collection): List<T> iterates with an int key
 // and T values; Map<K,V> with K/V. Anything else is not a
 // range collection. Delegates to Decompose (collections.go) so
 // the decomposition lives in exactly one place.
-func (r *Registry) RangeTypes(h TypeHandle) (key, elem TypeHandle, ok bool) {
-	_, key, elem, ok = r.Decompose(h)
+func (r *Registry) rangeTypes(h TypeHandle) (key, elem TypeHandle, ok bool) {
+	_, key, elem, ok = r.decompose(h)
 	return key, elem, ok
 }
 

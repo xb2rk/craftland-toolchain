@@ -28,11 +28,11 @@ import (
 // belongs to emit-assembly, where the editor TupleAssembly
 // contract lives; sema always interns the structural shape.
 
-// DerivedKey returns the intern key for a derived shape:
+// derivedKey returns the intern key for a derived shape:
 // `List["int"]`, `Map["string","int"]`, or the func class key
 // for function shapes. ok is false for scalars, named types,
 // and shapes deferred to later families.
-func (r *Registry) DerivedKey(h TypeHandle) (string, bool) {
+func (r *Registry) derivedKey(h TypeHandle) (string, bool) {
 	f := r.FactsOf(h)
 	if f.IsCollection {
 		switch f.Family {
@@ -43,10 +43,10 @@ func (r *Registry) DerivedKey(h TypeHandle) (string, bool) {
 		}
 	}
 	if f.Func != nil {
-		return r.FuncClassKey(h)
+		return r.funcClassKey(h)
 	}
 	if f.NamedOK && f.Named.Kind == KindFuncPoint {
-		return r.FuncClassKey(h)
+		return r.funcClassKey(h)
 	}
 	return "", false
 }
@@ -56,12 +56,12 @@ func jsonStrings(parts []string) string {
 	return string(b)
 }
 
-// FuncClassKey returns the derived func-class key for an inline
+// funcClassKey returns the derived func-class key for an inline
 // signature or a named funcpoint:
 // named funcpoints key by declaration site; inline signatures
 // key by structural JSON identity (async, per-parameter type
 // identities, result identity — parameter names excluded).
-func (r *Registry) FuncClassKey(h TypeHandle) (string, bool) {
+func (r *Registry) funcClassKey(h TypeHandle) (string, bool) {
 	f := r.FactsOf(h)
 	if f.NamedOK && f.Named.Kind == KindFuncPoint {
 		return "runtime:func-declaration:" + f.Named.Module.Path + ":" + f.Named.Name, true
@@ -167,7 +167,7 @@ func (r *Registry) DerivedTypeID(h TypeHandle) (dialect.ID, bool) {
 	if f.NamedOK {
 		target := f.Named
 		if target.Kind == KindFuncPoint {
-			key, _ := r.FuncClassKey(h)
+			key, _ := r.funcClassKey(h)
 			id := r.alloc.InternType(key, alloc.DerivedFunc, nil)
 			return id, id != 0
 		}
@@ -203,7 +203,7 @@ func (r *Registry) DerivedTypeID(h TypeHandle) (dialect.ID, bool) {
 			}
 			partIDs = append(partIDs, id)
 		}
-		key, _ := r.DerivedKey(h)
+		key, _ := r.derivedKey(h)
 		kind := alloc.DerivedList
 		if f.Family == dialect.FamilyMap {
 			kind = alloc.DerivedMap
@@ -212,7 +212,7 @@ func (r *Registry) DerivedTypeID(h TypeHandle) (dialect.ID, bool) {
 		return id, id != 0
 	}
 	if f.Func != nil {
-		key, _ := r.FuncClassKey(h)
+		key, _ := r.funcClassKey(h)
 		id := r.alloc.InternType(key, alloc.DerivedFunc, nil)
 		return id, id != 0
 	}

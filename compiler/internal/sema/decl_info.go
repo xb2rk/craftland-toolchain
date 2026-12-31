@@ -150,7 +150,7 @@ func (r *Registry) computeDeclInfo(id SymbolID, decl ast.Node) DeclInfo {
 				continue
 			}
 			fact := DeclFieldFact{Name: p.Name}
-			if h, ok := r.ResolveType(id.Module, p.Type); ok {
+			if h, ok := r.resolveType(id.Module, p.Type); ok {
 				fact.Type, fact.HasType = h, true
 			}
 			info.Fields = append(info.Fields, fact)
@@ -166,7 +166,7 @@ func (r *Registry) computeDeclInfo(id SymbolID, decl ast.Node) DeclInfo {
 				continue
 			}
 			for _, bt := range dec.Types {
-				if h, ok := r.ResolveType(id.Module, bt); ok {
+				if h, ok := r.resolveType(id.Module, bt); ok {
 					info.Bases = append(info.Bases, h)
 				}
 			}
@@ -181,7 +181,7 @@ func (r *Registry) computeDeclInfo(id SymbolID, decl ast.Node) DeclInfo {
 		}
 		if dec := enumElementDecorator(d); dec != nil {
 			info.EnumHasElement = true
-			if h, ok := r.ResolveType(id.Module, *dec); ok {
+			if h, ok := r.resolveType(id.Module, *dec); ok {
 				info.EnumElementType = h
 				_, info.EnumElementIsDefine = h.Payload.(*NamedTypePayload)
 			}
@@ -204,7 +204,7 @@ func (r *Registry) computeDeclInfo(id SymbolID, decl ast.Node) DeclInfo {
 		info.IsDefine = true
 		info.DefineNotNull = hasNotNull(d.Decorators)
 		if d.Domain != nil {
-			if h, ok := r.ResolveTypeFull(id.Module, *d.Domain); ok {
+			if h, ok := r.resolveTypeFull(id.Module, *d.Domain); ok {
 				info.DefineTarget = h
 			}
 			if d.Domain.Qualifier == "" && d.Domain.Type.Kind == ast.TypeNamed {
@@ -219,7 +219,7 @@ func (r *Registry) computeDeclInfo(id SymbolID, decl ast.Node) DeclInfo {
 }
 
 // fieldFact resolves one field decl's type. full selects the
-// ResolveTypeFull mode component fields use through fieldOf;
+// resolveTypeFull mode component fields use through fieldOf;
 // graph and tuple fields resolve plainly.
 func (r *Registry) fieldFact(from Module, fd *ast.FieldDecl, full bool) DeclFieldFact {
 	fact := DeclFieldFact{
@@ -231,9 +231,9 @@ func (r *Registry) fieldFact(from Module, fd *ast.FieldDecl, full bool) DeclFiel
 		var h TypeHandle
 		var ok bool
 		if full {
-			h, ok = r.ResolveTypeFull(from, *fd.Type)
+			h, ok = r.resolveTypeFull(from, *fd.Type)
 		} else {
-			h, ok = r.ResolveType(from, *fd.Type)
+			h, ok = r.resolveType(from, *fd.Type)
 		}
 		if ok {
 			fact.Type, fact.HasType = h, true
@@ -252,7 +252,7 @@ func (r *Registry) acceptTypes(from Module, decs []ast.Decorator) []TypeHandle {
 			continue
 		}
 		for _, dt := range dec.Types {
-			if h, ok := r.ResolveType(from, dt); ok {
+			if h, ok := r.resolveType(from, dt); ok {
 				out = append(out, h)
 			}
 		}
@@ -270,7 +270,7 @@ func (r *Registry) buildCandidate(target SymbolID, sig ast.Signature, async bool
 	from := target.Module
 	cand := Candidate{Target: target, HasTarget: true, Module: target.Module.Path, Async: async, Platform: platform}
 	for _, p := range sig.Params {
-		h, ok := r.ResolveType(from, p.Type)
+		h, ok := r.resolveType(from, p.Type)
 		if !ok {
 			return Candidate{}, false
 		}
@@ -279,7 +279,7 @@ func (r *Registry) buildCandidate(target SymbolID, sig ast.Signature, async bool
 		})
 	}
 	if sig.Result != nil {
-		h, ok := r.ResolveType(from, *sig.Result)
+		h, ok := r.resolveType(from, *sig.Result)
 		if !ok {
 			return Candidate{}, false
 		}

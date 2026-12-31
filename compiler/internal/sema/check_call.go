@@ -52,7 +52,7 @@ func (c *checker) checkCallNode(node ast.Node, callee ast.Expr, args []ast.Expr,
 	var mres MatchResult
 	if len(cands) > 0 {
 		sortCandidates(cands)
-		mres = c.reg.MatchCall(cands, callArgs, mode, ctx)
+		mres = c.reg.matchCall(cands, callArgs, mode, ctx)
 		if mres.Status == MatchFound {
 			winner = &cands[mres.Index]
 		}
@@ -98,7 +98,7 @@ func (c *checker) checkCallNode(node ast.Node, callee ast.Expr, args []ast.Expr,
 			rule = RuleSemaCallAmbiguous
 			n := 0
 			for _, cand := range cands {
-				if c.reg.MatchCall([]Candidate{cand}, callArgs, mode, ctx).Status == MatchFound {
+				if c.reg.matchCall([]Candidate{cand}, callArgs, mode, ctx).Status == MatchFound {
 					n++
 				}
 			}
@@ -207,7 +207,7 @@ func (c *checker) memberCallLibrary(m *ast.MemberExpr) (string, bool) {
 		}
 		return "./" + p
 	}
-	if qmod := c.reg.QualifiedImport(c.mod, id.Name, m.Name); qmod.Path != "" {
+	if qmod := c.reg.qualifiedImport(c.mod, id.Name, m.Name); qmod.Path != "" {
 		return display(qmod), true
 	}
 	if im, isAlias := c.importAliasOf(id.Name); isAlias {

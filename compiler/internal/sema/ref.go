@@ -404,7 +404,7 @@ var typeNameKindOrder = [6]Kind{
 	KindType, KindEnum, KindTuple, KindAlias, KindComponent, KindFuncPoint,
 }
 
-// TypeNameRef resolves a type-position qualified name against
+// typeNameRef resolves a type-position qualified name against
 // the visible project declarations and returns its Ref. The
 // first kind in typeNameKindOrder with a unique visible match
 // wins; an Ambiguous result in any kind stops the search
@@ -413,10 +413,10 @@ var typeNameKindOrder = [6]Kind{
 // Full origin/prelude policy (editor components, builtin
 // enums) belongs to the type/assign family and extends this
 // helper there.
-func (r *Registry) TypeNameRef(from Module, qualified string, span contract.Span, prelude bool) (Ref, LookupResult) {
+func (r *Registry) typeNameRef(from Module, qualified string, span contract.Span, prelude bool) (Ref, LookupResult) {
 	var res LookupResult
 	for _, kind := range typeNameKindOrder {
-		res = r.Resolve(from, OriginProject, kind, qualified, prelude)
+		res = r.resolve(from, OriginProject, kind, qualified, prelude)
 		switch res.Status {
 		case LookupAmbiguous:
 			return Ref{}, res

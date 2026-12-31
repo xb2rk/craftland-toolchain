@@ -237,7 +237,7 @@ func (r *Registry) aliasAcceptsTypes(from Module, expr ast.AliasExpr, actual Typ
 	case *ast.AliasParenExpr:
 		return r.aliasAcceptsTypes(from, e.Inner, actual, inContainer, noStringRule, seen)
 	case *ast.AliasTypeExpr:
-		leaf, ok := r.ResolveType(from, e.Type)
+		leaf, ok := r.resolveType(from, e.Type)
 		if !ok {
 			return false
 		}
@@ -274,7 +274,7 @@ func (r *Registry) funcSignatureOf(h TypeHandle) (*FuncTypePayload, bool) {
 	if !ok || p.Target.Kind != KindFuncPoint {
 		return nil, false
 	}
-	cand, ok := r.CandidateFromDecl(p.Target)
+	cand, ok := r.candidateFromDecl(p.Target)
 	if !ok {
 		return nil, false
 	}

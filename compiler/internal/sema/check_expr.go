@@ -132,7 +132,7 @@ func (c *checker) checkExprBinding(e ast.Expr, expected *TypeHandle) binding {
 		return valBinding(RuntimeValue(t))
 	case *ast.UnaryExpr:
 		ov := c.checkExprFull(v.Value)
-		verdict := c.reg.UnaryType(v.Op, ov)
+		verdict := c.reg.unaryType(v.Op, ov)
 		if !verdict.OK {
 			if verdict.Fail != FailGeneric {
 				c.diagk(RuleSemaOperandInvalid, verdict.Fail.DiagKind(), v.Span(), "unary operand invalid: %s ('%s' on %s%s)", verdict.Fail, unaryOpText(v.Op), c.typeNameOf(ov), unaryExpectedText(v.Op))
@@ -152,7 +152,7 @@ func (c *checker) checkExprBinding(e ast.Expr, expected *TypeHandle) binding {
 		// left operand itself never sees its own outputs).
 		c.commitOutputs()
 		rv := c.checkExprFull(v.Right)
-		verdict := c.reg.BinaryType(v.Op, lv, rv, false)
+		verdict := c.reg.binaryType(v.Op, lv, rv, false)
 		if !verdict.OK {
 			span := v.Span()
 			if verdict.Fail == FailBitwise {
@@ -176,7 +176,7 @@ func (c *checker) checkExprBinding(e ast.Expr, expected *TypeHandle) binding {
 		val := c.checkExprFull(v.Value)
 		res := Resolved{Type: target, HasType: target.Valid()}
 		if ok {
-			cr := c.reg.Cast(target, val)
+			cr := c.reg.cast(target, val)
 			if !cr.OK {
 				reject := cr.Reject
 				// Stock anchors component/tuple cast
@@ -238,7 +238,7 @@ func (c *checker) checkExprBinding(e ast.Expr, expected *TypeHandle) binding {
 		objVal := c.checkExprFull(v.Object)
 		objT := objVal.Type
 		keyVal := c.checkExprFull(v.Index)
-		verdict := c.reg.IndexVerdictOf(objT, keyVal)
+		verdict := c.reg.indexVerdictOf(objT, keyVal)
 		idxBinding := func(cv CastValue) binding {
 			b := valBinding(cv)
 			b.idxObj, b.idxKey = objVal, keyVal
@@ -366,7 +366,7 @@ func (c *checker) resolveIdentBinding(v *ast.IdentExpr, expected *TypeHandle) bi
 	}
 	// Import-alias graph reference (ScriptID operands).
 	owner := c.ownerName()
-	if tgt, typ, ok := c.reg.ResolveGraphRef(c.mod, owner, name, false); ok {
+	if tgt, typ, ok := c.reg.resolveGraphRef(c.mod, owner, name, false); ok {
 		b := valueBinding(NewGraphRef(tgt.Graph, tgt.Static), true, typ)
 		c.record(v, b.resolved())
 		return b
@@ -384,7 +384,7 @@ func (c *checker) resolveIdentBinding(v *ast.IdentExpr, expected *TypeHandle) bi
 			c.record(v, b.resolved())
 			return b
 		}
-		ref, lr := c.reg.TypeNameRef(c.mod, name, v.Span(), true)
+		ref, lr := c.reg.typeNameRef(c.mod, name, v.Span(), true)
 		if lr.Status == LookupFound {
 			b := valueBinding(ref, true, h)
 			c.record(v, b.resolved())
@@ -414,7 +414,7 @@ func (c *checker) resolveEventValue(qualifier, name string, span contract.Span) 
 		qualified = qualifier + "." + name
 	}
 	for _, origin := range [3]Origin{OriginProject, OriginBuiltin, OriginEditor} {
-		res := c.reg.Resolve(c.mod, origin, KindEvent, qualified, origin != OriginProject)
+		res := c.reg.resolve(c.mod, origin, KindEvent, qualified, origin != OriginProject)
 		if res.Status == LookupFound {
 			return res.Symbol.ID, true
 		}
@@ -435,7 +435,7 @@ func (c *checker) checkFuncValueIdent(v *ast.IdentExpr, expected *TypeHandle) (T
 	}
 	var cands []FuncValueCandidate
 	var targets []SymbolID
-	for _, gf := range c.reg.GraphFuncCandidates(c.graphID, v.Name) {
+	for _, gf := range c.reg.graphFuncCandidates(c.graphID, v.Name) {
 		cands = append(cands, FuncValueCandidate{Slot: gf.slot, Sig: candToFuncPayload(gf.cand)})
 		targets = append(targets, gf.cand.Target)
 	}

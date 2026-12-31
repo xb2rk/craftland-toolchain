@@ -79,13 +79,13 @@ func (r *Registry) Symbols() []Symbol {
 	return out
 }
 
-// MembersOf returns the direct member symbols of owner in
+// membersOf returns the direct member symbols of owner in
 // source order (graph fields/functions/listeners, tuple and
 // component fields, declare-graph members). The returned
 // slice is registry-owned and read-only for callers (built
 // once at Build; hand-assembled registries fall back to a
 // fresh copy per call).
-func (r *Registry) MembersOf(owner SymbolID) []Symbol {
+func (r *Registry) membersOf(owner SymbolID) []Symbol {
 	if r.memberSymbols != nil {
 		return r.memberSymbols[owner]
 	}
@@ -106,12 +106,12 @@ func (r *Registry) importCount(from, target Module, qualifier, name string) int 
 	return n
 }
 
-// QualifiedImport returns the module bound to qualifier for
+// qualifiedImport returns the module bound to qualifier for
 // name, or the zero Module when the alias is missing or
 // duplicated. The alias count includes imports whose Ident does
 // not match name: a duplicated alias is
 // ambiguous even if only one of them could provide the name.
-func (r *Registry) QualifiedImport(from Module, qualifier, name string) Module {
+func (r *Registry) qualifiedImport(from Module, qualifier, name string) Module {
 	var target Module
 	count := 0
 	for _, im := range r.imports[from] {
@@ -128,13 +128,13 @@ func (r *Registry) QualifiedImport(from Module, qualifier, name string) Module {
 	return target
 }
 
-// Visible reports whether target is visible from from for name:
+// visible reports whether target is visible from from for name:
 // through the unique qualified alias when qualifier is set,
 // otherwise same-module or any import of target whose part
 // name (Ident) is empty or equals name.
-func (r *Registry) Visible(from, target Module, qualifier, name string) bool {
+func (r *Registry) visible(from, target Module, qualifier, name string) bool {
 	if qualifier != "" {
-		return target.Path != "" && r.QualifiedImport(from, qualifier, name) == target
+		return target.Path != "" && r.qualifiedImport(from, qualifier, name) == target
 	}
 	return from == target || r.importCount(from, target, "", name) != 0
 }
@@ -152,7 +152,7 @@ func preludeEligible(fromOrigin, origin Origin, kind Kind) bool {
 	return !(origin == OriginBuiltin && fromOrigin == OriginProject && kind == KindEnum)
 }
 
-// Resolve finds the declaration of kind for a possibly qualified
+// resolve finds the declaration of kind for a possibly qualified
 // name ("Alias.Name" or "Name") in origin, as visible from the
 // from module. When nothing visible exists and prelude is set
 // with an unqualified name, a unique same-kind declaration in
@@ -160,7 +160,7 @@ func preludeEligible(fromOrigin, origin Origin, kind Kind) bool {
 // (External prelude rule; callers choose per origin/kind —
 // the registry keeps no name table). More than one candidate
 // in either tier is Ambiguous.
-func (r *Registry) Resolve(from Module, origin Origin, kind Kind, qualified string, prelude bool) LookupResult {
+func (r *Registry) resolve(from Module, origin Origin, kind Kind, qualified string, prelude bool) LookupResult {
 	qualifier, name := splitQualified(qualified)
 	var imported, fallback []Symbol
 	for _, idx := range r.entries[declKey{kind, name}] {
@@ -169,7 +169,7 @@ func (r *Registry) Resolve(from Module, origin Origin, kind Kind, qualified stri
 			continue
 		}
 		switch {
-		case r.Visible(from, s.ID.Module, qualifier, name):
+		case r.visible(from, s.ID.Module, qualifier, name):
 			imported = append(imported, s)
 		case prelude && qualifier == "" && preludeEligible(from.Origin, origin, kind):
 			fallback = append(fallback, s)

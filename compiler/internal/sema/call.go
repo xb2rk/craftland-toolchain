@@ -105,7 +105,7 @@ type MatchResult struct {
 	FilledDefaults int
 }
 
-// MatchCall binds args to exactly one candidate, following
+// matchCall binds args to exactly one candidate, following
 // bindCall's acceptance order:
 //
 // 1. duplicate out-var names never match;
@@ -123,7 +123,7 @@ type MatchResult struct {
 // bindAfterType) and platform checks belong to the expression
 // checker families that construct the resolved args; this
 // function is the pure matching core they share.
-func (r *Registry) MatchCall(cands []Candidate, args []CallArg, mode CallMode, ctx MatchContext) MatchResult {
+func (r *Registry) matchCall(cands []Candidate, args []CallArg, mode CallMode, ctx MatchContext) MatchResult {
 	seen := map[string]bool{}
 	for _, a := range args {
 		if a.OutName == "" {
@@ -169,7 +169,7 @@ func (r *Registry) MatchCall(cands []Candidate, args []CallArg, mode CallMode, c
 			// callArgumentAssignable: erased builtin
 			// collections, func-signature equivalence, and
 			// nil-to-nullable ride the call-arg context.
-			if !p.Out && !r.CompatibleValue(p.Type, a.Value, CallCompat(c.Builtin)) {
+			if !p.Out && !r.compatibleValue(p.Type, a.Value, CallCompat(c.Builtin)) {
 				ok = false
 				break
 			}
@@ -215,7 +215,7 @@ func isNamedKind(h TypeHandle, k Kind) bool {
 	return ok && p.Target.Kind == k
 }
 
-// VisibleBuiltinCandidates filters builtin candidates to the
+// visibleBuiltinCandidates filters builtin candidates to the
 // caller's imported modules. Package resolution precedes
 // argument checks: two imported modules exporting the name is
 // ambiguous-package even if the arguments fit only one (
@@ -224,10 +224,10 @@ func isNamedKind(h TypeHandle, k Kind) bool {
 // imported (stock probe: bare ToString without importing
 // Convert.fcc is undefined; importing any other module does
 // not help).
-func (r *Registry) VisibleBuiltinCandidates(from Module, name string, cands []Candidate) (visible []Candidate, ambiguousPackage bool) {
+func (r *Registry) visibleBuiltinCandidates(from Module, name string, cands []Candidate) (visible []Candidate, ambiguousPackage bool) {
 	module := ""
 	for _, c := range cands {
-		if !r.Visible(from, Module{Origin: OriginBuiltin, Path: c.Module}, "", name) {
+		if !r.visible(from, Module{Origin: OriginBuiltin, Path: c.Module}, "", name) {
 			continue
 		}
 		if module != "" && module != c.Module {
@@ -239,11 +239,11 @@ func (r *Registry) VisibleBuiltinCandidates(from Module, name string, cands []Ca
 	return visible, false
 }
 
-// CandidateFromDecl returns the candidate precomputed into
+// candidateFromDecl returns the candidate precomputed into
 // the target's DeclInfo at Build (func, func header,
 // declare func, or funcpoint). The returned Params slice is
 // a copy; callers may stamp Builtin/Platform on the result.
-func (r *Registry) CandidateFromDecl(target SymbolID) (Candidate, bool) {
+func (r *Registry) candidateFromDecl(target SymbolID) (Candidate, bool) {
 	info, ok := r.infoOf(target)
 	if !ok || !info.HasCandidate {
 		return Candidate{}, false
@@ -271,21 +271,21 @@ type graphFunc struct {
 	slot int
 }
 
-// GraphFuncCandidates is the single owner scan for "funcs
+// graphFuncCandidates is the single owner scan for "funcs
 // named name declared on owner": members in declaration
 // order, CandidateFromDecl facts, func-local slots. Value
 // disambiguation and call gathering both consume it — the
 // per-consumer differences (platform stamping at call
 // position, recording) stay at the consumers.
-func (r *Registry) GraphFuncCandidates(owner SymbolID, name string) []graphFunc {
+func (r *Registry) graphFuncCandidates(owner SymbolID, name string) []graphFunc {
 	var out []graphFunc
 	slot := 0
-	for _, m := range r.MembersOf(owner) {
+	for _, m := range r.membersOf(owner) {
 		if m.ID.Kind != KindFunc {
 			continue
 		}
 		if m.ID.Name == name {
-			if cand, ok := r.CandidateFromDecl(m.ID); ok {
+			if cand, ok := r.candidateFromDecl(m.ID); ok {
 				out = append(out, graphFunc{cand: cand, slot: slot})
 			}
 		}

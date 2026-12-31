@@ -48,7 +48,7 @@ func (c *checker) checkVectorLit(v *ast.VectorLitExpr) TypeHandle {
 		vals = append(vals, c.checkExprFull(e))
 	}
 	if t.Valid() {
-		if !c.reg.VectorLiteralOK(t, vals) {
+		if !c.reg.vectorLiteralOK(t, vals) {
 			names := make([]string, 0, len(vals))
 			for _, cv := range vals {
 				names = append(names, c.typeNameOf(cv))
@@ -77,7 +77,7 @@ func (c *checker) checkListLit(v *ast.ListLitExpr, expected *TypeHandle) TypeHan
 		ctx = *expected
 	}
 	if ctx.Valid() {
-		if _, _, elem, ok := c.reg.Decompose(ctx); ok {
+		if _, _, elem, ok := c.reg.decompose(ctx); ok {
 			e := elem
 			elemExp = &e
 		}
@@ -94,7 +94,7 @@ func (c *checker) checkListLit(v *ast.ListLitExpr, expected *TypeHandle) TypeHan
 	if hasDeclared {
 		result = declared
 	} else if expected != nil && expected.Valid() {
-		if r, ok := c.reg.ListLiteralResult(*expected, vals); ok {
+		if r, ok := c.reg.listLiteralResult(*expected, vals); ok {
 			result = r
 		} else {
 			c.diagk(RuleSemaOperandInvalid, DiagKindListLiteral, v.Span(), "list literal does not fit expected type %s", c.typeName(*expected))
@@ -133,7 +133,7 @@ func (c *checker) checkMapLit(v *ast.MapLitExpr, expected *TypeHandle) TypeHandl
 	}
 	var keyExp, elemExp *TypeHandle
 	if ctx.Valid() {
-		if _, key, elem, ok := c.reg.Decompose(ctx); ok {
+		if _, key, elem, ok := c.reg.decompose(ctx); ok {
 			k, e := key, elem
 			keyExp, elemExp = &k, &e
 		}
@@ -157,7 +157,7 @@ func (c *checker) checkMapLit(v *ast.MapLitExpr, expected *TypeHandle) TypeHandl
 	if hasDeclared {
 		result = declared
 	} else if expected != nil && expected.Valid() {
-		if r, ok := c.reg.MapLiteralResult(*expected, entries); ok {
+		if r, ok := c.reg.mapLiteralResult(*expected, entries); ok {
 			result = r
 		} else {
 			c.diagk(RuleSemaOperandInvalid, DiagKindMapLiteral, v.Span(), "map literal does not fit expected type %s", c.typeName(*expected))
@@ -204,7 +204,7 @@ func (c *checker) checkTupleLit(v *ast.TupleLitExpr, expected *TypeHandle) TypeH
 		var ft TypeHandle
 		hasFT := false
 		if target.Valid() && f.Name != "" {
-			if h, _, ok := c.reg.TupleFieldType(target, f.Name); ok {
+			if h, _, ok := c.reg.tupleFieldType(target, f.Name); ok {
 				ft, hasFT = h, true
 			}
 		}
@@ -221,7 +221,7 @@ func (c *checker) checkTupleLit(v *ast.TupleLitExpr, expected *TypeHandle) TypeH
 		overrides = append(overrides, NamedValue{Name: f.Name, Value: fv})
 	}
 	if target.Valid() {
-		if _, ok := c.reg.TupleLiteralPlan(target, overrides); !ok {
+		if _, ok := c.reg.tupleLiteralPlan(target, overrides); !ok {
 			if id, isNamed := namedTarget(target); isNamed && id.Kind == KindEnum {
 				// Stock treats an enum head in literal
 				// position as an unsupported feature

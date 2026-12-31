@@ -30,7 +30,7 @@ func TestConditionOK(t *testing.T) {
 		{"invalid operand", rv(TypeHandle{}), false},
 	}
 	for _, tc := range cases {
-		if got := reg.ConditionOK(tc.v); got != tc.ok {
+		if got := reg.conditionOK(tc.v); got != tc.ok {
 			t.Errorf("%s: ConditionOK=%v want %v", tc.desc, got, tc.ok)
 		}
 	}
@@ -53,57 +53,57 @@ func TestIndexPlanFor(t *testing.T) {
 	reg := typeFixtureRegistry(t)
 	i, f := dialect.BuiltinInt, dialect.BuiltinFloat
 
-	plan, ok := reg.IndexPlanFor([]CastValue{litArg(i, "0"), litArg(i, "10")})
+	plan, ok := reg.indexPlanFor([]CastValue{litArg(i, "0"), litArg(i, "10")})
 	if !ok || !plan.SynthesizedStep || plan.StepLiteral != 1 {
 		t.Fatalf("ascending literals = %+v/%v, want step +1 synthesized", plan, ok)
 	}
 	if c, isSc := scalarCarrierOfT(plan.VarType); !isSc || c != dialect.BuiltinInt {
 		t.Errorf("loop var type carrier = %v, want int always", c)
 	}
-	plan, ok = reg.IndexPlanFor([]CastValue{litArg(i, "10"), litArg(i, "0")})
+	plan, ok = reg.indexPlanFor([]CastValue{litArg(i, "10"), litArg(i, "0")})
 	if !ok || plan.StepLiteral != -1 {
 		t.Errorf("descending literals step = %+v/%v, want -1", plan, ok)
 	}
 	// Equal bounds synthesize +1.
-	plan, ok = reg.IndexPlanFor([]CastValue{litArg(i, "5"), litArg(i, "5")})
+	plan, ok = reg.indexPlanFor([]CastValue{litArg(i, "5"), litArg(i, "5")})
 	if !ok || plan.StepLiteral != 1 {
 		t.Errorf("equal bounds step = %+v/%v, want +1", plan, ok)
 	}
 	// Negative literal bounds parse (base-10, sign included).
-	plan, ok = reg.IndexPlanFor([]CastValue{litArg(i, "-3"), litArg(i, "3")})
+	plan, ok = reg.indexPlanFor([]CastValue{litArg(i, "-3"), litArg(i, "3")})
 	if !ok || plan.StepLiteral != 1 {
 		t.Errorf("negative bounds = %+v/%v, want step +1", plan, ok)
 	}
 	// Stock probes I4P4/I4P5: hex and
 	// underscore bounds are accepted, with the same typed
 	// values the frontend parses for expression literals.
-	plan, ok = reg.IndexPlanFor([]CastValue{litArg(i, "0x0"), litArg(i, "0x10")})
+	plan, ok = reg.indexPlanFor([]CastValue{litArg(i, "0x0"), litArg(i, "0x10")})
 	if !ok || plan.StepLiteral != 1 {
 		t.Errorf("hex bounds = %+v/%v, want step +1 (probe I4P4)", plan, ok)
 	}
-	plan, ok = reg.IndexPlanFor([]CastValue{litArg(i, "1_0"), litArg(i, "2_0")})
+	plan, ok = reg.indexPlanFor([]CastValue{litArg(i, "1_0"), litArg(i, "2_0")})
 	if !ok || plan.StepLiteral != 1 {
 		t.Errorf("underscore bounds = %+v/%v, want step +1 (probe I4P5)", plan, ok)
 	}
 	// Legacy leading-zero octal (probe I4P15): "0x10" (16) down
 	// to "0" synthesizes -1; "0123" is 83, so 83 -> 300 is +1
 	// while the decimal reading 123 -> 100 would be -1.
-	plan, ok = reg.IndexPlanFor([]CastValue{litArg(i, "0x10"), litArg(i, "0")})
+	plan, ok = reg.indexPlanFor([]CastValue{litArg(i, "0x10"), litArg(i, "0")})
 	if !ok || plan.StepLiteral != -1 {
 		t.Errorf("descending hex bounds = %+v/%v, want step -1", plan, ok)
 	}
-	plan, ok = reg.IndexPlanFor([]CastValue{litArg(i, "0123"), litArg(i, "100")})
+	plan, ok = reg.indexPlanFor([]CastValue{litArg(i, "0123"), litArg(i, "100")})
 	if !ok || plan.StepLiteral != 1 {
 		t.Errorf("octal bound 0123 = %+v/%v, want step +1 (83 < 100, probe I4P15)", plan, ok)
 	}
 	// Float literal bounds accept in stock and synthesize
 	// direction numerically; the loop variable stays int
 	// (probes 2026-12-30).
-	plan, ok = reg.IndexPlanFor([]CastValue{litArg(f, "1.5"), litArg(f, "2.5")})
+	plan, ok = reg.indexPlanFor([]CastValue{litArg(f, "1.5"), litArg(f, "2.5")})
 	if !ok || !plan.SynthesizedStep || plan.StepLiteral != 1 {
 		t.Errorf("float literal bounds = %+v/%v, want synthesized +1", plan, ok)
 	}
-	plan, ok = reg.IndexPlanFor([]CastValue{litArg(f, "2.5"), litArg(i, "0")})
+	plan, ok = reg.indexPlanFor([]CastValue{litArg(f, "2.5"), litArg(i, "0")})
 	if !ok || plan.StepLiteral != -1 {
 		t.Errorf("descending float bounds = %+v/%v, want step -1", plan, ok)
 	}
@@ -120,14 +120,14 @@ func TestIndexPlanFor(t *testing.T) {
 		{"int64 step", []CastValue{rv(sc(i)), rv(sc(i)), rv(sc(dialect.BuiltinInt64))}},
 	}
 	for _, tc := range falseCases {
-		if plan, ok := reg.IndexPlanFor(tc.args); ok {
+		if plan, ok := reg.indexPlanFor(tc.args); ok {
 			t.Errorf("%s: plan=%+v, want rejection", tc.desc, plan)
 		}
 	}
 
 	// Three operands: step comes from the third argument, and
 	// the loop variable is still always int even for float bounds.
-	plan, ok = reg.IndexPlanFor([]CastValue{rv(sc(f)), rv(sc(f)), rv(sc(f))})
+	plan, ok = reg.indexPlanFor([]CastValue{rv(sc(f)), rv(sc(f)), rv(sc(f))})
 	if !ok || plan.SynthesizedStep {
 		t.Fatalf("float bounds with step = %+v/%v, want ok/not synthesized", plan, ok)
 	}
@@ -140,24 +140,24 @@ func TestRangeTypes(t *testing.T) {
 	reg, from := derivedFixture(t)
 	byName := func(n string) TypeHandle { return resolveOK(t, reg, from, namedType(n)) }
 
-	key, elem, ok := reg.RangeTypes(listTypeOf(byName("Mood")))
+	key, elem, ok := reg.rangeTypes(listTypeOf(byName("Mood")))
 	if !ok || !SameType(key, sc(dialect.BuiltinInt)) {
 		t.Fatalf("list range key = %+v/%v, want int", key, ok)
 	}
 	if !SameType(elem, byName("Mood")) {
 		t.Errorf("list range elem = %+v, want Mood", elem)
 	}
-	key, elem, ok = reg.RangeTypes(MapType(sc(dialect.BuiltinString), sc(dialect.BuiltinInt)))
+	key, elem, ok = reg.rangeTypes(MapType(sc(dialect.BuiltinString), sc(dialect.BuiltinInt)))
 	if !ok || !SameType(key, sc(dialect.BuiltinString)) || !SameType(elem, sc(dialect.BuiltinInt)) {
 		t.Errorf("map range = %+v/%+v/%v, want string/int", key, elem, ok)
 	}
-	if _, _, ok := reg.RangeTypes(sc(dialect.BuiltinString)); ok {
+	if _, _, ok := reg.rangeTypes(sc(dialect.BuiltinString)); ok {
 		t.Errorf("string is not a range collection")
 	}
-	if _, _, ok := reg.RangeTypes(TypeHandle{}); ok {
+	if _, _, ok := reg.rangeTypes(TypeHandle{}); ok {
 		t.Errorf("invalid handle is not rangeable")
 	}
-	if _, _, ok := reg.RangeTypes(byName("Pair")); ok {
+	if _, _, ok := reg.rangeTypes(byName("Pair")); ok {
 		t.Errorf("tuple is not a range collection")
 	}
 }

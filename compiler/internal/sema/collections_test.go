@@ -21,18 +21,18 @@ func TestCollectionDecompose(t *testing.T) {
 	byName := func(n string) TypeHandle { return resolveOK(t, reg, from, namedType(n)) }
 	intH := sc(dialect.BuiltinInt)
 
-	fam, key, elem, ok := reg.Decompose(listTypeOf(intH))
+	fam, key, elem, ok := reg.decompose(listTypeOf(intH))
 	if !ok || fam != dialect.FamilyList || !SameType(key, intH) || !SameType(elem, intH) {
 		t.Fatalf("List decompose = %v %v %v %v", fam, key, elem, ok)
 	}
-	fam, key, elem, ok = reg.Decompose(MapType(sc(dialect.BuiltinString), byName("Mood")))
+	fam, key, elem, ok = reg.decompose(MapType(sc(dialect.BuiltinString), byName("Mood")))
 	if !ok || fam != dialect.FamilyMap || !SameType(key, sc(dialect.BuiltinString)) || !SameType(elem, byName("Mood")) {
 		t.Fatalf("Map decompose = %v %v %v %v", fam, key, elem, ok)
 	}
-	if _, _, _, ok := reg.Decompose(byName("Pair")); ok {
+	if _, _, _, ok := reg.decompose(byName("Pair")); ok {
 		t.Errorf("tuple must not decompose as collection")
 	}
-	if _, _, _, ok := reg.Decompose(TypeHandle{}); ok {
+	if _, _, _, ok := reg.decompose(TypeHandle{}); ok {
 		t.Errorf("invalid must not decompose")
 	}
 	if fam.String() != "Map" || dialect.GenericFamily(99).String() != "" {
@@ -55,7 +55,7 @@ func TestIndexVerdicts(t *testing.T) {
 	i, s := sc(dialect.BuiltinInt), sc(dialect.BuiltinString)
 
 	read := func(base TypeHandle, key CastValue) IndexVerdict {
-		return reg.IndexVerdictOf(base, key)
+		return reg.indexVerdictOf(base, key)
 	}
 	v := read(listTypeOf(i), rv(i))
 	if v.Fail != IndexOK || !SameType(v.Elem, i) {
@@ -81,10 +81,10 @@ func TestIndexVerdicts(t *testing.T) {
 	// Indexed writes themselves are judged by the checker
 	// (key verdict + element fit), pinned by the compound
 	// verdict matrix; there is no separate write helper.
-	if got := reg.IndexVerdictOf(MapType(s, i), NilCastValue()); got.Fail != IndexOK {
+	if got := reg.indexVerdictOf(MapType(s, i), NilCastValue()); got.Fail != IndexOK {
 		t.Errorf("Map<string,int>[nil] read = %+v, want accept", got)
 	}
-	if got := reg.IndexVerdictOf(MapType(i, s), NilCastValue()); got.Fail != IndexKeyNotFit {
+	if got := reg.indexVerdictOf(MapType(i, s), NilCastValue()); got.Fail != IndexKeyNotFit {
 		t.Errorf("Map<int,string>[nil] read = %+v, want key-not-fit", got)
 	}
 }
@@ -93,20 +93,20 @@ func TestConstructorFits(t *testing.T) {
 	reg := typeFixtureRegistry(t)
 	i := sc(dialect.BuiltinInt)
 	newList := SymbolID{Module: Module{Origin: OriginBuiltin, Path: "List.fcc"}, Kind: KindFunc, Name: "New"}
-	if !reg.ConstructorFits(listTypeOf(i), newList) {
+	if !reg.constructorFits(listTypeOf(i), newList) {
 		t.Errorf("List.New must fit List<int>")
 	}
-	if reg.ConstructorFits(MapType(i, i), newList) {
+	if reg.constructorFits(MapType(i, i), newList) {
 		t.Errorf("List.New must not fit Map")
 	}
 	notNew := newList
 	notNew.Name = "Clone"
-	if reg.ConstructorFits(listTypeOf(i), notNew) {
+	if reg.constructorFits(listTypeOf(i), notNew) {
 		t.Errorf("List.Clone must not fit constructor rule")
 	}
 	src := newList
 	src.Module.Origin = OriginProject
-	if reg.ConstructorFits(listTypeOf(i), src) {
+	if reg.constructorFits(listTypeOf(i), src) {
 		t.Errorf("source candidate must not fit")
 	}
 	// CompatibleValue: a fresh List.New call (List<object>
@@ -115,10 +115,10 @@ func TestConstructorFits(t *testing.T) {
 	o := sc(dialect.BuiltinObject)
 	fresh := CastValue{Type: ListType(o),
 		Form: ValueForm{Kind: FormRuntime, CtorTarget: newList, HasCtor: true}}
-	if !reg.CompatibleValue(listTypeOf(i), fresh, AssignCompat(false)) {
+	if !reg.compatibleValue(listTypeOf(i), fresh, AssignCompat(false)) {
 		t.Errorf("fresh List.New call must fit List<int> target")
 	}
-	if reg.CompatibleValue(listTypeOf(i), rv(ListType(o)), AssignCompat(false)) {
+	if reg.compatibleValue(listTypeOf(i), rv(ListType(o)), AssignCompat(false)) {
 		t.Errorf("plain List<object> value must not fit List<int> target")
 	}
 }
@@ -127,49 +127,49 @@ func TestCollectionLiterals(t *testing.T) {
 	reg := typeFixtureRegistry(t)
 	i, s, o := sc(dialect.BuiltinInt), sc(dialect.BuiltinString), sc(dialect.BuiltinObject)
 
-	got, ok := reg.ListLiteralResult(listTypeOf(i), []CastValue{rv(i), rv(i)})
+	got, ok := reg.listLiteralResult(listTypeOf(i), []CastValue{rv(i), rv(i)})
 	if !ok || !SameType(got, listTypeOf(i)) {
 		t.Errorf("List<int> literal = %+v/%v", got, ok)
 	}
-	if _, ok := reg.ListLiteralResult(listTypeOf(i), []CastValue{rv(s)}); ok {
+	if _, ok := reg.listLiteralResult(listTypeOf(i), []CastValue{rv(s)}); ok {
 		t.Errorf("string item in List<int> must reject")
 	}
 	// Nil items fit nullable element types (stock shape:
 	// List<entity<Entity>> = {nil, nil}).
 	bareEnt := GenericType(dialect.FamilyEntity, nil)
-	got, ok = reg.ListLiteralResult(ListType(bareEnt),
+	got, ok = reg.listLiteralResult(ListType(bareEnt),
 		[]CastValue{NilCastValue(), NilCastValue()})
 	if !ok {
 		t.Errorf("nil items in List<entity> must accept, got %+v", got)
 	}
-	if _, ok := reg.ListLiteralResult(listTypeOf(i), []CastValue{NilCastValue()}); ok {
+	if _, ok := reg.listLiteralResult(listTypeOf(i), []CastValue{NilCastValue()}); ok {
 		t.Errorf("nil item in List<int> must reject")
 	}
 	// Expected object with no explicit type becomes List<object>.
-	got, ok = reg.ListLiteralResult(o, []CastValue{rv(i), rv(s)})
+	got, ok = reg.listLiteralResult(o, []CastValue{rv(i), rv(s)})
 	if !ok || !SameType(got, listTypeOf(o)) {
 		t.Errorf("object-expected literal = %+v/%v, want List<object>", got, ok)
 	}
 	// Empty braces in Map context use the Map type.
-	got, ok = reg.ListLiteralResult(MapType(s, i), nil)
+	got, ok = reg.listLiteralResult(MapType(s, i), nil)
 	if !ok || !SameType(got, MapType(s, i)) {
 		t.Errorf("empty braces in Map context = %+v/%v", got, ok)
 	}
-	if _, ok := reg.ListLiteralResult(TypeHandle{}, nil); ok {
+	if _, ok := reg.listLiteralResult(TypeHandle{}, nil); ok {
 		t.Errorf("empty braces without expected type must reject")
 	}
 
-	got, ok = reg.MapLiteralResult(MapType(s, i), [][2]CastValue{{rv(s), rv(i)}})
+	got, ok = reg.mapLiteralResult(MapType(s, i), [][2]CastValue{{rv(s), rv(i)}})
 	if !ok || !SameType(got, MapType(s, i)) {
 		t.Errorf("Map literal = %+v/%v", got, ok)
 	}
-	if _, ok := reg.MapLiteralResult(MapType(i, i), [][2]CastValue{{rv(s), rv(i)}}); ok {
+	if _, ok := reg.mapLiteralResult(MapType(i, i), [][2]CastValue{{rv(s), rv(i)}}); ok {
 		t.Errorf("string key in Map<int,int> must reject")
 	}
-	if _, ok := reg.MapLiteralResult(MapType(s, i), [][2]CastValue{{rv(s), rv(s)}}); ok {
+	if _, ok := reg.mapLiteralResult(MapType(s, i), [][2]CastValue{{rv(s), rv(s)}}); ok {
 		t.Errorf("string value in Map<string,int> must reject")
 	}
-	if _, ok := reg.MapLiteralResult(listTypeOf(i), nil); ok {
+	if _, ok := reg.mapLiteralResult(listTypeOf(i), nil); ok {
 		t.Errorf("Map literal against List type must reject")
 	}
 }
@@ -180,11 +180,11 @@ func TestIndexedCompoundAndCapture(t *testing.T) {
 
 	// Compound mode allows int64 arithmetic on indexed updates.
 	indexedOK := func(base TypeHandle, key, value CastValue, op ast.BinaryOp) bool {
-		_, _, elem, ok := reg.Decompose(base)
+		_, _, elem, ok := reg.decompose(base)
 		if !ok {
 			return false
 		}
-		v := reg.TypeCompound(Place{Type: elem, Read: RuntimeValue(elem), Index: &IndexPlace{Base: base, Key: key}}, op, value)
+		v := reg.typeCompound(Place{Type: elem, Read: RuntimeValue(elem), Index: &IndexPlace{Base: base, Key: key}}, op, value)
 		return v.OK
 	}
 	if !indexedOK(listTypeOf(i64), rv(i), rv(i), ast.OpAdd) {

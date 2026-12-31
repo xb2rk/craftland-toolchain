@@ -332,7 +332,7 @@ func (c *checker) checkVarDecl(decl *ast.VarDecl) {
 		initT = vv.Type
 		if hasDeclared {
 			if (vv.Type.Valid() || vv.Form.Kind == FormNil) &&
-				!c.reg.CompatibleValue(declared, vv, AssignCompat(false)) {
+				!c.reg.compatibleValue(declared, vv, AssignCompat(false)) {
 				span := decl.NameSpan
 				if span.StartLine == 0 {
 					span = decl.Init.Span()
@@ -382,7 +382,7 @@ func (c *checker) assignPlace(target ast.Expr, tb binding) Place {
 	if tb.HasRef {
 		switch pl := tb.Ref.Payload.(type) {
 		case *PropertyRefPayload:
-			_, fd, ok2 := c.reg.FieldDecl(pl.Owner, pl.Member)
+			_, fd, ok2 := c.reg.fieldDecl(pl.Owner, pl.Member)
 			p.Readonly = ok2 && fieldIsReadonly(fd)
 		case *GraphFieldRefPayload:
 			p.External = pl.Editor
@@ -467,7 +467,7 @@ func (c *checker) checkAssign(st *ast.AssignStmt) {
 		// (compound.go), sharing categorization with local
 		// targets; external places reject there.
 		if !compound {
-			if !c.reg.CompatibleValue(targetT, vv, GraphFieldCompat(editor)) {
+			if !c.reg.compatibleValue(targetT, vv, GraphFieldCompat(editor)) {
 				c.diagk(RuleSemaAssignMismatch, DiagKindGraphWrite, st.Span(), "graph field write rejected: cannot assign %s to %s", c.typeNameOf(vv), c.typeName(targetT))
 			}
 			return
@@ -478,10 +478,10 @@ func (c *checker) checkAssign(st *ast.AssignStmt) {
 		// bracket-anchored diagnostic must not cascade a
 		// second assignment diagnostic.
 		keyMismatch := place.Index != nil &&
-			c.reg.IndexVerdictOf(place.Index.Base, place.Index.Key).Fail == IndexKeyNotFit
+			c.reg.indexVerdictOf(place.Index.Base, place.Index.Key).Fail == IndexKeyNotFit
 		if targetT.Valid() && (vv.Type.Valid() || vv.Form.Kind == FormNil) &&
 			!keyMismatch &&
-			!c.reg.CompatibleValue(targetT, vv, AssignCompat(false)) {
+			!c.reg.compatibleValue(targetT, vv, AssignCompat(false)) {
 			c.diagk(RuleSemaAssignMismatch, DiagKindValueNotFit, st.Target.Span(), "cannot assign %s to %s", c.typeNameOf(vv), c.typeName(targetT))
 		}
 		return
@@ -497,12 +497,12 @@ func (c *checker) checkAssign(st *ast.AssignStmt) {
 		// The indexed binary types against the element
 		// value, not the index-read result (which may be
 		// the element type only on a good key).
-		if _, _, elem, ok := c.reg.Decompose(place.Index.Base); ok {
+		if _, _, elem, ok := c.reg.decompose(place.Index.Base); ok {
 			place.Type = elem
 			place.Read = RuntimeValue(elem)
 		}
 	}
-	c.renderCompoundVerdict(st, op, place, vv, c.reg.TypeCompound(place, op, vv))
+	c.renderCompoundVerdict(st, op, place, vv, c.reg.typeCompound(place, op, vv))
 	c.stampTempCapture(st, st.Target, tb)
 }
 
@@ -539,7 +539,7 @@ func (c *checker) checkCond(e ast.Expr) {
 	c.beginHeader()
 	cv := c.checkExprFull(e)
 	c.endHeader()
-	if !c.reg.ConditionOK(cv) && cv.Type.Valid() {
+	if !c.reg.conditionOK(cv) && cv.Type.Valid() {
 		c.diag(RuleSemaConditionInvalid, e.Span(), "condition operand invalid: actual %s", c.typeNameOf(cv))
 	}
 }
@@ -557,7 +557,7 @@ func (c *checker) checkFor(st *ast.ForStmt) {
 	if st.Range != nil {
 		collT := c.checkExpr(st.Range.Expr)
 		c.commitOutputs() // later header operands see earlier outputs
-		keyT, elemT, keyOK = c.reg.RangeTypes(collT)
+		keyT, elemT, keyOK = c.reg.rangeTypes(collT)
 		elemOK = keyOK
 		if !keyOK && collT.Valid() {
 			span := st.Range.KeySpan
@@ -577,7 +577,7 @@ func (c *checker) checkFor(st *ast.ForStmt) {
 		if cl.Step != nil {
 			args = append(args, c.checkExprFull(cl.Step))
 		}
-		plan, ok := c.reg.IndexPlanFor(args)
+		plan, ok := c.reg.indexPlanFor(args)
 		if !ok {
 			span := cl.VarSpan
 			if span.StartLine == 0 {

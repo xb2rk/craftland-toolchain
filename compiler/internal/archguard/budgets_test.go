@@ -81,7 +81,7 @@ func TestNoProductionDeadHelpers(t *testing.T) {
 // *sema.Registry. The registry is the read-only snapshot
 // facade; new surface should go through existing owners
 // (facts, decl infos, candidates) instead of growing it.
-const registryMethodBudget = 69 // measured at landing; raise only with a reason in the same commit
+const registryMethodBudget = 24 // measured after demoting sema-only methods to unexported; raise only with a reason in the same commit
 
 func TestRegistryMethodBudget(t *testing.T) {
 	root := compilerRoot(t)

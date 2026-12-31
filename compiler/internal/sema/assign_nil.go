@@ -5,7 +5,7 @@ import (
 	"craftland/compiler/internal/frontend/ast"
 )
 
-// NilAssignable reports whether nil may be assigned to a
+// nilAssignable reports whether nil may be assigned to a
 // target of type want: string, Type,
 // Color, and object carriers, aliases, function types,
 // tuples, and components are nullable; a define type is
@@ -16,7 +16,7 @@ import (
 // isEntity/collection nil branch). The object carrier also
 // accepts nil: canAssign's object rule fires before the
 // nullable check (want=="object" wins even for nil operands).
-func (r *Registry) NilAssignable(want TypeHandle) bool {
+func (r *Registry) nilAssignable(want TypeHandle) bool {
 	if !want.Valid() {
 		return false
 	}
@@ -112,7 +112,7 @@ func (r *Registry) entityViewAssignable(want, actual TypeHandle) bool {
 		if wp2, ok := wantArg.Payload.(*NamedTypePayload); ok && SameComponent(p.Target, wp2.Target) {
 			return true
 		}
-		for _, base := range r.ComponentBases(p.Target.Name) {
+		for _, base := range r.componentBases(p.Target.Name) {
 			if extends(base) {
 				return true
 			}

@@ -128,7 +128,7 @@ func TestCastMatrix(t *testing.T) {
 		{"invalid value (runtime) rejected", scalar(dialect.BuiltinInt), TypeHandle{}, runtimeForm(), false, "", 0, false},
 	}
 	for _, tc := range cases {
-		got := reg.Cast(tc.target, CastValue{Type: tc.val, Form: tc.form})
+		got := reg.cast(tc.target, CastValue{Type: tc.val, Form: tc.form})
 		if got.OK != tc.ok {
 			t.Errorf("%s: OK=%v rule=%v, want OK=%v", tc.desc, got.OK, got.Rule, tc.ok)
 			continue
@@ -170,10 +170,10 @@ func TestCastValueConstructors(t *testing.T) {
 	reg := castFixtureRegistry(t)
 	from := reg.SourceModule("project/Types.fcc")
 	intH := resolveOK(t, reg, from, namedType("int"))
-	if !reg.Cast(intH, RuntimeValue(intH)).OK {
+	if !reg.cast(intH, RuntimeValue(intH)).OK {
 		t.Errorf("cast int->int must accept")
 	}
-	if reg.Cast(resolveOK(t, reg, from, namedType("Pair")), RuntimeValue(intH)).OK {
+	if reg.cast(resolveOK(t, reg, from, namedType("Pair")), RuntimeValue(intH)).OK {
 		t.Errorf("cast int->Pair must reject")
 	}
 	forms := map[ValueFormKind]string{
@@ -213,21 +213,21 @@ func TestEnumAcceptsCastSemantics(t *testing.T) {
 	// [accept LibBase], DirectedPoint is [accept Vector3].
 	libBase := byName("LibBase")
 	wide := byName("Wide")
-	if !reg.Cast(wide, rv(libBase)).OK {
+	if !reg.cast(wide, rv(libBase)).OK {
 		t.Errorf("cast LibBase -> [accept LibBase] Wide must accept (stock)")
 	}
-	if reg.CompatibleValue(wide, rv(libBase), AssignCompat(false)) {
+	if reg.compatibleValue(wide, rv(libBase), AssignCompat(false)) {
 		t.Errorf("assign LibBase -> Wide must reject (stock)")
 	}
-	if reg.CompatibleValue(wide, rv(libBase), CallCompat(false)) {
+	if reg.compatibleValue(wide, rv(libBase), CallCompat(false)) {
 		t.Errorf("call-arg LibBase -> Wide must reject (stock)")
 	}
 	vec3 := sc(dialect.BuiltinVector3)
 	directed := byName("DirectedPoint")
-	if !reg.Cast(directed, rv(vec3)).OK {
+	if !reg.cast(directed, rv(vec3)).OK {
 		t.Errorf("cast Vector3 -> [accept Vector3] define must accept (stock)")
 	}
-	if reg.CompatibleValue(directed, rv(vec3), AssignCompat(false)) {
+	if reg.compatibleValue(directed, rv(vec3), AssignCompat(false)) {
 		t.Errorf("assign Vector3 -> define must reject (stock)")
 	}
 
@@ -235,10 +235,10 @@ func TestEnumAcceptsCastSemantics(t *testing.T) {
 	obj := sc(dialect.BuiltinObject)
 	i, s := sc(dialect.BuiltinInt), sc(dialect.BuiltinString)
 	erased := MapType(obj, obj)
-	if !reg.CompatibleValue(erased, rv(MapType(s, i)), CallCompat(true)) {
+	if !reg.compatibleValue(erased, rv(MapType(s, i)), CallCompat(true)) {
 		t.Errorf("builtin Map<object,object> <- Map<string,int> must accept (erased)")
 	}
-	if reg.CompatibleValue(MapType(obj, i), rv(MapType(s, sc(dialect.BuiltinFloat))), CallCompat(true)) {
+	if reg.compatibleValue(MapType(obj, i), rv(MapType(s, sc(dialect.BuiltinFloat))), CallCompat(true)) {
 		t.Errorf("builtin Map<object,int> <- Map<string,float> must reject (element rule)")
 	}
 }

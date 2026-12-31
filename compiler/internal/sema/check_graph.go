@@ -27,7 +27,7 @@ func (c *checker) checkFile(f *ast.File) {
 // graphSymbol finds the registry identity of a graph decl in
 // the current module (index order is deterministic).
 func (c *checker) graphSymbol(name string) (SymbolID, bool) {
-	res := c.reg.Resolve(c.mod, c.mod.Origin, KindGraph, name, false)
+	res := c.reg.resolve(c.mod, c.mod.Origin, KindGraph, name, false)
 	if res.Status == LookupFound {
 		return res.Symbol.ID, true
 	}
@@ -115,7 +115,7 @@ func (c *checker) inferGraphField(tgt GraphTarget, name string) (TypeHandle, boo
 		if !ok || f == fd || f.Type == nil {
 			continue
 		}
-		if h, ok := c.reg.ResolveTypeFull(tgt.Module, *f.Type); ok {
+		if h, ok := c.reg.resolveTypeFull(tgt.Module, *f.Type); ok {
 			c.fields[f.Name] = fieldInfo{typ: h, hasType: true}
 		}
 	}
@@ -160,7 +160,7 @@ func (c *checker) checkFieldDecl(fd *ast.FieldDecl, graphField bool) {
 	}
 	if hasDeclared && fd.Init != nil {
 		if vv := initVal; (vv.Type.Valid() || vv.Form.Kind == FormNil) &&
-			!c.reg.CompatibleValue(declared, vv, AssignCompat(false)) {
+			!c.reg.compatibleValue(declared, vv, AssignCompat(false)) {
 			c.diagk(RuleSemaAssignMismatch, DiagKindInitializer, fd.Init.Span(), "field %s initializer type mismatch: expected %s, actual %s", fd.Name, c.typeName(declared), c.typeNameOf(vv))
 		}
 	}
@@ -320,7 +320,7 @@ func (c *checker) findEventHeader(ev *ast.EventListenerDecl) (eventHeaderInfo, b
 		qualified = qualifier + "." + name
 	}
 	for _, origin := range [3]Origin{OriginProject, OriginBuiltin, OriginEditor} {
-		res := c.reg.Resolve(c.mod, origin, KindEvent, qualified, origin != OriginProject)
+		res := c.reg.resolve(c.mod, origin, KindEvent, qualified, origin != OriginProject)
 		if res.Status != LookupFound {
 			continue
 		}
@@ -381,7 +381,7 @@ func (c *checker) resolveSignature(sig ast.Signature, async bool) ResolvedSig {
 			dv := c.checkExprFull(p.Default)
 			if rp.HasType {
 				if vv := dv; (vv.Type.Valid() || vv.Form.Kind == FormNil) &&
-					!c.reg.CompatibleValue(rp.Type, vv, AssignCompat(false)) {
+					!c.reg.compatibleValue(rp.Type, vv, AssignCompat(false)) {
 					c.diagk(RuleSemaAssignMismatch, DiagKindValueNotFit, p.Default.Span(), "default value does not fit parameter %s type %s: actual %s", p.Name, c.typeName(rp.Type), c.typeNameOf(vv))
 				}
 			}

@@ -2,14 +2,14 @@ package sema
 
 import "craftland/compiler/internal/frontend/ast"
 
-// ComponentEntries returns every registered component declaration
+// componentEntries returns every registered component declaration
 // part with this name across origins, in index order. Stock
 // component identity is by name across tiers (editor partials
 // extend builtin mains; split parts merge within an origin at
 // Build), so member, platform, and [combine]-base lookups union
 // over all of them. This is the single owner of that cross-origin
 // union rule.
-func (r *Registry) ComponentEntries(name string) []Symbol {
+func (r *Registry) componentEntries(name string) []Symbol {
 	var out []Symbol
 	for _, idx := range r.entries[declKey{KindComponent, name}] {
 		out = append(out, r.symbols[idx])
@@ -24,15 +24,15 @@ func SameComponent(a, b SymbolID) bool {
 	return a.Kind == KindComponent && b.Kind == KindComponent && a.Name == b.Name
 }
 
-// FieldDecl resolves one field declared on owner. For components,
+// fieldDecl resolves one field declared on owner. For components,
 // the lookup unions across same-named parts in other origins
 // (owner origin first, then others in index order). The returned
 // owner is the part that declares the field (its module is the
 // type-resolution context). ok is false when no part declares the
 // field.
-func (r *Registry) FieldDecl(owner SymbolID, name string) (SymbolID, *ast.FieldDecl, bool) {
+func (r *Registry) fieldDecl(owner SymbolID, name string) (SymbolID, *ast.FieldDecl, bool) {
 	if owner.Kind == KindComponent {
-		for _, e := range r.ComponentEntries(owner.Name) {
+		for _, e := range r.componentEntries(owner.Name) {
 			if e.ID.Module.Origin != owner.Module.Origin {
 				continue
 			}
@@ -40,7 +40,7 @@ func (r *Registry) FieldDecl(owner SymbolID, name string) (SymbolID, *ast.FieldD
 				return e.ID, fd, true
 			}
 		}
-		for _, e := range r.ComponentEntries(owner.Name) {
+		for _, e := range r.componentEntries(owner.Name) {
 			if e.ID.Module.Origin == owner.Module.Origin {
 				continue
 			}
@@ -88,13 +88,13 @@ func (r *Registry) fieldFactIn(owner SymbolID, name string) (DeclFieldFact, bool
 	return DeclFieldFact{}, false
 }
 
-// FieldPlatform derives a field's platform from the declaring
+// fieldPlatform derives a field's platform from the declaring
 // FIELD decorator. For components, the lookup unions across
 // same-named parts (cross-tier identity). Missing field or missing
 // decorator yields PlatformAny.
-func (r *Registry) FieldPlatform(owner SymbolID, name string) Platform {
+func (r *Registry) fieldPlatform(owner SymbolID, name string) Platform {
 	if owner.Kind == KindComponent {
-		for _, e := range r.ComponentEntries(owner.Name) {
+		for _, e := range r.componentEntries(owner.Name) {
 			if p, ok := r.fieldPlatformIn(e.ID, name); ok {
 				return p
 			}
@@ -113,9 +113,9 @@ func (r *Registry) fieldPlatformIn(owner SymbolID, name string) (Platform, bool)
 	return fact.Platform, true
 }
 
-// ComponentBases returns the [combine …] bases of a component
+// componentBases returns the [combine …] bases of a component
 // name across origins, precomputed at Build (stock identity is
 // by name across tiers; BS.ComponentBases).
-func (r *Registry) ComponentBases(name string) []TypeHandle {
+func (r *Registry) componentBases(name string) []TypeHandle {
 	return r.compBases[name]
 }

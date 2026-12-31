@@ -25,9 +25,9 @@ func binaryToken(op ast.BinaryOp) string {
 	return binaryTokens[op]
 }
 
-// VectorArity returns the literal arity of a vector carrier
+// vectorArity returns the literal arity of a vector carrier
 // handle: Vector2=2, Vector3=3, Quaternion=4.
-func (r *Registry) VectorArity(h TypeHandle) (int, bool) {
+func (r *Registry) vectorArity(h TypeHandle) (int, bool) {
 	c, ok := scalarCarrierOf(h)
 	if !ok {
 		return 0, false
@@ -57,11 +57,11 @@ func numberScalar(h TypeHandle) bool {
 	return false
 }
 
-// VectorLiteralOK reports whether elems form a valid vector
+// vectorLiteralOK reports whether elems form a valid vector
 // literal of h's carrier: exact arity and every component a
 // numberType scalar.
-func (r *Registry) VectorLiteralOK(h TypeHandle, elems []CastValue) bool {
-	arity, ok := r.VectorArity(h)
+func (r *Registry) vectorLiteralOK(h TypeHandle, elems []CastValue) bool {
+	arity, ok := r.vectorArity(h)
 	if !ok || len(elems) != arity {
 		return false
 	}
@@ -73,9 +73,9 @@ func (r *Registry) VectorLiteralOK(h TypeHandle, elems []CastValue) bool {
 	return true
 }
 
-// VectorAxisType returns the axis value type (always float)
+// vectorAxisType returns the axis value type (always float)
 // for a supported (base, axis) pair.
-func (r *Registry) VectorAxisType(base TypeHandle, axis dialect.VectorAxis) (TypeHandle, bool) {
+func (r *Registry) vectorAxisType(base TypeHandle, axis dialect.VectorAxis) (TypeHandle, bool) {
 	carrier, cok := scalarCarrierOf(base)
 	if !cok {
 		return TypeHandle{}, false

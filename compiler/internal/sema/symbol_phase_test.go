@@ -100,7 +100,7 @@ func TestAllocateNamedSymbols(t *testing.T) {
 	}
 	compID := findID(t, reg, KindComponent, "ScoreView")
 	foundProp := false
-	for _, m := range reg.MembersOf(compID) {
+	for _, m := range reg.membersOf(compID) {
 		if m.ID.Name == "Value" {
 			_, foundProp = al.IDFor(alloc.SpaceProp, m.ID.String())
 		}

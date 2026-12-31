@@ -73,7 +73,7 @@ func TestRegistryTypeNameRef(t *testing.T) {
 	main := reg.SourceModule("project/Main.fcg")
 	span := contract.Span{File: 1, StartLine: 12}
 
-	ref, res := reg.TypeNameRef(main, "ScoreRank", span, false)
+	ref, res := reg.typeNameRef(main, "ScoreRank", span, false)
 	if res.Status != LookupFound {
 		t.Fatalf("ScoreRank = %+v, want Found", res.Status)
 	}
@@ -87,12 +87,12 @@ func TestRegistryTypeNameRef(t *testing.T) {
 	}
 
 	helper := reg.SourceModule("project/Helper.fcg") // imports nothing
-	ref, res = reg.TypeNameRef(helper, "ScoreRank", span, false)
+	ref, res = reg.typeNameRef(helper, "ScoreRank", span, false)
 	if res.Status != LookupNotFound || ref.Payload != nil {
 		t.Fatalf("unimported ScoreRank = %+v / %T, want NotFound + zero Ref", res.Status, ref.Payload)
 	}
 
-	_, res = reg.TypeNameRef(main, "Widget", span, false)
+	_, res = reg.typeNameRef(main, "Widget", span, false)
 	if res.Status != LookupAmbiguous {
 		t.Fatalf("ambiguous Widget = %+v, want Ambiguous (no fall-through)", res.Status)
 	}

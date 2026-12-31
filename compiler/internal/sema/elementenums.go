@@ -186,13 +186,13 @@ func enumElementDecorator(d *ast.EnumDecl) *ast.DomainType {
 	return nil
 }
 
-// ResolveEnumItem resolves Type.Member to its typed value:
+// resolveEnumItem resolves Type.Member to its typed value:
 // valid single-carrier decode, first member of that name
 // (duplicate names decode and emit in stock; operands take
 // the first — stock probe 2026-12-30), base type
 // from the [element] decorator or carrier inference. All
 // decl facts come from the Build-time DeclInfo row.
-func (r *Registry) ResolveEnumItem(from Module, typeName, member string, shadowed bool) (ResolvedEnumItem, bool) {
+func (r *Registry) resolveEnumItem(from Module, typeName, member string, shadowed bool) (ResolvedEnumItem, bool) {
 	if shadowed {
 		return ResolvedEnumItem{}, false
 	}
@@ -255,9 +255,9 @@ func (r *Registry) AttachImplicitEnums(table map[string]dialect.ImplicitEnumValu
 // bindEditorEnum, tried before bindEnum in binding.go), then
 // the registry's project/builtin binding.
 func (c *checker) resolveEnumItem(typeName, member string, shadowed bool) (ResolvedEnumItem, bool) {
-	item, ok := c.reg.ResolveEditorEnumItem(c.mod, typeName, member, shadowed)
+	item, ok := c.reg.resolveEditorEnumItem(c.mod, typeName, member, shadowed)
 	if !ok {
-		item, ok = c.reg.ResolveEnumItem(c.mod, typeName, member, shadowed)
+		item, ok = c.reg.resolveEnumItem(c.mod, typeName, member, shadowed)
 	}
 	// Record builtin element-backed requests as typed facts.
 	// Editor-enum items are deliberately NOT recorded: stock

@@ -53,7 +53,7 @@ func (c *checker) resolveIdentCallee(id *ast.IdentExpr) binding {
 	if c.hasGraph {
 		var own []Candidate
 		var slots []int
-		for _, gf := range c.reg.GraphFuncCandidates(c.graphID, id.Name) {
+		for _, gf := range c.reg.graphFuncCandidates(c.graphID, id.Name) {
 			own = append(own, gf.cand)
 			slots = append(slots, gf.slot)
 		}
@@ -70,9 +70,9 @@ func (c *checker) resolveIdentCallee(id *ast.IdentExpr) binding {
 	}
 	// Visible project/editor header funcs.
 	for _, origin := range [2]Origin{OriginProject, OriginEditor} {
-		res := c.reg.Resolve(c.mod, origin, KindFunc, id.Name, origin == OriginEditor)
+		res := c.reg.resolve(c.mod, origin, KindFunc, id.Name, origin == OriginEditor)
 		if res.Status == LookupFound {
-			if cand, ok := c.reg.CandidateFromDecl(res.Symbol.ID); ok {
+			if cand, ok := c.reg.candidateFromDecl(res.Symbol.ID); ok {
 				cand.Builtin = origin == OriginBuiltin
 				t := funcHandleFromCand(cand)
 				c.record(id, Resolved{Ref: NewFuncValueRef(cand.Target, -1), HasRef: true, Type: t, HasType: true})
@@ -87,13 +87,13 @@ func (c *checker) resolveIdentCallee(id *ast.IdentExpr) binding {
 		if e.Symbol.ID.Module.Origin != OriginBuiltin {
 			continue
 		}
-		if cand, ok := c.reg.CandidateFromDecl(e.Symbol.ID); ok {
+		if cand, ok := c.reg.candidateFromDecl(e.Symbol.ID); ok {
 			cand.Builtin = true
 			builtin = append(builtin, cand)
 		}
 	}
 	if len(builtin) > 0 {
-		visible, ambiguous := c.reg.VisibleBuiltinCandidates(c.mod, id.Name, builtin)
+		visible, ambiguous := c.reg.visibleBuiltinCandidates(c.mod, id.Name, builtin)
 		if ambiguous {
 			c.record(id, Resolved{})
 			return binding{Fail: bindAmbiguous, BuiltinAmbig: true}
@@ -130,7 +130,7 @@ func (c *checker) candFromValueType(t TypeHandle) []Candidate {
 			return nil
 		}
 		if id.Kind == KindFuncPoint {
-			if cand, ok := c.reg.CandidateFromDecl(id); ok {
+			if cand, ok := c.reg.candidateFromDecl(id); ok {
 				// Value call through a funcpoint-typed
 				// local/field is indirect, exactly like a
 				// plain func-typed var: carrying the
@@ -185,10 +185,10 @@ func (c *checker) resolveMemberCallee(m *ast.MemberExpr) binding {
 		// alias and reaches the type-head step below instead.
 		if im, isAlias := c.importAliasOf(id.Name); isAlias &&
 			im.Module.Origin == OriginProject && filepath.Ext(im.Module.Path) == ".fcg" {
-			gh := c.reg.GraphHead(c.mod, c.ownerName(), id.Name, false)
+			gh := c.reg.graphHead(c.mod, c.ownerName(), id.Name, false)
 			if gh.HasStatic {
 				c.recordGraphHead(id, gh.Static)
-				cands := c.reg.ProjectCandidates(gh.Static, m.Name)
+				cands := c.reg.projectCandidates(gh.Static, m.Name)
 				c.recordCalleeMember(m, cands)
 				return binding{Cands: cands}
 			}
@@ -203,13 +203,13 @@ func (c *checker) resolveMemberCallee(m *ast.MemberExpr) binding {
 		// owner, Registry.QualifiedImport (qualifiedImport,
 		// incl. part imports). The resolved builtin-tier
 		// module — never the alias spelling — decides candidacy.
-		if qmod := c.reg.QualifiedImport(c.mod, id.Name, m.Name); qmod.Origin == OriginBuiltin {
+		if qmod := c.reg.qualifiedImport(c.mod, id.Name, m.Name); qmod.Origin == OriginBuiltin {
 			var cands []Candidate
 			for _, e := range c.reg.Entries(KindFunc, m.Name) {
 				if e.Symbol.ID.Module != qmod {
 					continue
 				}
-				if cand, ok2 := c.reg.CandidateFromDecl(e.Symbol.ID); ok2 {
+				if cand, ok2 := c.reg.candidateFromDecl(e.Symbol.ID); ok2 {
 					cand.Builtin = true
 					cands = append(cands, cand)
 				}
@@ -234,7 +234,7 @@ func (c *checker) resolveMemberCallee(m *ast.MemberExpr) binding {
 				}
 				c.recordRefType(id, h)
 				tgt := GraphTarget{Module: target.Module, Graph: target}
-				cands := c.reg.ProjectCandidates(tgt, m.Name)
+				cands := c.reg.projectCandidates(tgt, m.Name)
 				c.recordCalleeMember(m, cands)
 				return binding{Cands: cands}
 			}
@@ -247,7 +247,7 @@ func (c *checker) resolveMemberCallee(m *ast.MemberExpr) binding {
 		return binding{Fail: bindUnresolved}
 	}
 	var cands []Candidate
-	for _, gf := range c.reg.GraphFuncCandidates(owner, m.Name) {
+	for _, gf := range c.reg.graphFuncCandidates(owner, m.Name) {
 		cand := gf.cand
 		if info, isDeclare := c.reg.infoOf(cand.Target); isDeclare && info.DeclareFunc {
 			cand.Platform = c.declPlatform(owner)

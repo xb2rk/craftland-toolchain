@@ -50,7 +50,7 @@ func (c *checker) classifyMemberHead(v *ast.MemberExpr) memberHead {
 			_, h.isField = c.fields[id.Name]
 		}
 		if !h.shadowed && !h.isField {
-			if th, ok := c.reg.ResolveTypeFull(c.mod, ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeNamed, Name: id.Name}}); ok {
+			if th, ok := c.reg.resolveTypeFull(c.mod, ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeNamed, Name: id.Name}}); ok {
 				if target, isNamed := namedTarget(th); isNamed {
 					h.namedType, h.namedTarget, h.namedOK = th, target, true
 				}
@@ -60,7 +60,7 @@ func (c *checker) classifyMemberHead(v *ast.MemberExpr) memberHead {
 	if inner, ok := v.Object.(*ast.MemberExpr); ok {
 		if head, ok2 := inner.Object.(*ast.IdentExpr); ok2 {
 			h.threeInner, h.threeHead = inner, head
-			if th, ok3 := c.reg.ResolveTypeFull(c.mod, ast.DomainType{
+			if th, ok3 := c.reg.resolveTypeFull(c.mod, ast.DomainType{
 				Qualifier: head.Name,
 				Type:      ast.TypeRef{Kind: ast.TypeNamed, Name: inner.Name},
 			}); ok3 {
@@ -82,7 +82,7 @@ func (c *checker) resolveMemberValue(v *ast.MemberExpr, expected *TypeHandle) bi
 	if head.id != nil && !head.shadowed {
 		if im, isAlias := c.importAliasOf(head.id.Name); isAlias &&
 			im.Module.Origin == OriginProject && filepath.Ext(im.Module.Path) == ".fcg" {
-			gh := c.reg.GraphHead(c.mod, c.ownerName(), head.id.Name, false)
+			gh := c.reg.graphHead(c.mod, c.ownerName(), head.id.Name, false)
 			var tgt GraphTarget
 			var found bool
 			switch {
@@ -101,7 +101,7 @@ func (c *checker) resolveMemberValue(v *ast.MemberExpr, expected *TypeHandle) bi
 	// Step 2: editor part-import alias to a declare graph.
 	// Part imports carry a Name, so step 1 skipped them.
 	if head.id != nil && !head.shadowed && !head.isField {
-		if tgt, ok := c.reg.ResolvePartImportGraph(c.mod, head.id.Name); ok {
+		if tgt, ok := c.reg.resolvePartImportGraph(c.mod, head.id.Name); ok {
 			c.recordGraphHead(head.id, tgt)
 			return c.graphMemberTail(v, head.id.Name, tgt, true, true, false, expected)
 		}
@@ -265,7 +265,7 @@ func (c *checker) recordGraphHead(id *ast.IdentExpr, tgt GraphTarget) {
 // the first overload.
 func (c *checker) memberFuncValue(owner SymbolID, name string, expected *TypeHandle) (TypeHandle, int, bool) {
 	var cands []FuncValueCandidate
-	for _, gf := range c.reg.GraphFuncCandidates(owner, name) {
+	for _, gf := range c.reg.graphFuncCandidates(owner, name) {
 		cands = append(cands, FuncValueCandidate{Slot: gf.slot, Sig: candToFuncPayload(gf.cand)})
 	}
 	if len(cands) == 0 {
@@ -311,7 +311,7 @@ func (c *checker) enumMemberBinding(v *ast.MemberExpr, typeName string, enumType
 // same-named cross-origin parts (Pattern A single owner in
 // Registry.FieldPlatform).
 func (c *checker) fieldPlatform(owner SymbolID, name string) Platform {
-	return c.reg.FieldPlatform(owner, name)
+	return c.reg.fieldPlatform(owner, name)
 }
 
 func (c *checker) declPlatform(id SymbolID) Platform {
@@ -326,7 +326,7 @@ func (c *checker) declPlatform(id SymbolID) Platform {
 // lookup unions across same-named cross-origin parts (Pattern A
 // single owner in Registry.FieldDecl).
 func (c *checker) fieldOf(owner SymbolID, name string) (TypeHandle, bool) {
-	declOwner, _, ok := c.reg.FieldDecl(owner, name)
+	declOwner, _, ok := c.reg.fieldDecl(owner, name)
 	if !ok {
 		return TypeHandle{}, false
 	}
@@ -347,7 +347,7 @@ func (c *checker) memberOfTypedObject(v *ast.MemberExpr, expected *TypeHandle) (
 	}
 	// Tuple field by declaration slot.
 	if _, isNamed := namedTarget(objT); isNamed {
-		if ft, slot, ok := c.reg.TupleFieldType(objT, v.Name); ok {
+		if ft, slot, ok := c.reg.tupleFieldType(objT, v.Name); ok {
 			target, _ := namedTarget(objT)
 			b := valueBinding(NewTupleFieldRef(target, v.Name, slot), true, ft)
 			c.record(v, b.resolved())
@@ -357,7 +357,7 @@ func (c *checker) memberOfTypedObject(v *ast.MemberExpr, expected *TypeHandle) (
 	// Vector axis read.
 	if car, ok := scalarCarrierOf(objT); ok {
 		if axis, ok2 := dialect.ParseVectorAxis(v.Name); ok2 {
-			if ft, ok3 := c.reg.VectorAxisType(objT, axis); ok3 {
+			if ft, ok3 := c.reg.vectorAxisType(objT, axis); ok3 {
 				b := valueBinding(NewVectorAxisRef(car, axis), true, ft)
 				c.record(v, b.resolved())
 				return b, true

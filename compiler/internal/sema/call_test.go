@@ -43,25 +43,25 @@ func TestMatchCallUniqueness(t *testing.T) {
 	ctx := MatchContext{}
 
 	// Exactly one exact candidate.
-	res := reg.MatchCall([]Candidate{mkCand([]CallParam{cp(intH)}, false, intH)},
+	res := reg.matchCall([]Candidate{mkCand([]CallParam{cp(intH)}, false, intH)},
 		[]CallArg{argOf(intH)}, CallPlain, ctx)
 	if res.Status != MatchFound || res.Index != 0 || res.FilledDefaults != 0 {
 		t.Fatalf("exact match = %+v", res)
 	}
 	// Assignable (not just identical) argument conversions count.
-	res = reg.MatchCall([]Candidate{mkCand([]CallParam{cp(fltH)}, false, fltH)},
+	res = reg.matchCall([]Candidate{mkCand([]CallParam{cp(fltH)}, false, fltH)},
 		[]CallArg{argOf(intH)}, CallPlain, ctx)
 	if res.Status != MatchFound {
 		t.Fatalf("int->float param = %+v, want Found", res)
 	}
 	// No candidate accepts the argument.
-	res = reg.MatchCall([]Candidate{mkCand([]CallParam{cp(intH)}, false, intH)},
+	res = reg.matchCall([]Candidate{mkCand([]CallParam{cp(intH)}, false, intH)},
 		[]CallArg{argOf(strH)}, CallPlain, ctx)
 	if res.Status != MatchNone {
 		t.Fatalf("string->int param = %+v, want None", res)
 	}
 	// Second candidate also matches: ambiguous, never first-wins.
-	res = reg.MatchCall([]Candidate{
+	res = reg.matchCall([]Candidate{
 		mkCand([]CallParam{cp(intH)}, false, intH),
 		mkCand([]CallParam{cp(bigH)}, false, bigH),
 	}, []CallArg{argOf(intH)}, CallPlain, ctx)
@@ -71,7 +71,7 @@ func TestMatchCallUniqueness(t *testing.T) {
 	// First rejects, second accepts: second wins. (A string
 	// param would also accept the int argument under the
 	// string rule and make this ambiguous — by design there.)
-	res = reg.MatchCall([]Candidate{
+	res = reg.matchCall([]Candidate{
 		mkCand([]CallParam{cp(ScalarType(dialect.BuiltinBool))}, false, intH),
 		mkCand([]CallParam{cp(intH)}, false, intH),
 	}, []CallArg{argOf(intH)}, CallPlain, ctx)
@@ -79,7 +79,7 @@ func TestMatchCallUniqueness(t *testing.T) {
 		t.Fatalf("second-wins = %+v, want Found/1", res)
 	}
 	// A candidate with an unresolved param type never matches.
-	res = reg.MatchCall([]Candidate{mkCand([]CallParam{cp(TypeHandle{})}, false, intH)},
+	res = reg.matchCall([]Candidate{mkCand([]CallParam{cp(TypeHandle{})}, false, intH)},
 		[]CallArg{argOf(intH)}, CallPlain, ctx)
 	if res.Status != MatchNone {
 		t.Fatalf("invalid param type = %+v, want None", res)
@@ -94,21 +94,21 @@ func TestMatchCallDefaultsAndOut(t *testing.T) {
 	plain := CallPlain
 
 	// Trailing defaults fill missing arguments.
-	res := reg.MatchCall([]Candidate{{
+	res := reg.matchCall([]Candidate{{
 		Params: []CallParam{cp(intH), cpDef(intH), cpDef(strH)}, HasResult: true, Result: intH,
 	}}, []CallArg{argOf(intH)}, plain, ctx)
 	if res.Status != MatchFound || res.FilledDefaults != 2 {
 		t.Fatalf("defaults fill = %+v, want Found/2", res)
 	}
 	// A required param after a defaulted one cannot be skipped.
-	res = reg.MatchCall([]Candidate{{
+	res = reg.matchCall([]Candidate{{
 		Params: []CallParam{cpDef(intH), cp(intH)}, HasResult: true, Result: intH,
 	}}, nil, plain, ctx)
 	if res.Status != MatchNone {
 		t.Fatalf("non-trailing default = %+v, want None", res)
 	}
 	// Out params never fill from defaults.
-	res = reg.MatchCall([]Candidate{{
+	res = reg.matchCall([]Candidate{{
 		Params:    []CallParam{cp(intH), {Type: intH, Out: true, HasDefault: true}},
 		HasResult: true, Result: intH,
 	}}, []CallArg{argOf(intH)}, plain, ctx)
@@ -116,23 +116,23 @@ func TestMatchCallDefaultsAndOut(t *testing.T) {
 		t.Fatalf("out default fill = %+v, want None", res)
 	}
 	// Out pairing is by flag: out arg <-> out param only.
-	res = reg.MatchCall([]Candidate{{Params: []CallParam{cpOut(intH)}}},
+	res = reg.matchCall([]Candidate{{Params: []CallParam{cpOut(intH)}}},
 		[]CallArg{outArg("x")}, plain, ctx)
 	if res.Status != MatchFound {
 		t.Fatalf("out/out = %+v, want Found", res)
 	}
-	res = reg.MatchCall([]Candidate{{Params: []CallParam{cp(intH)}}},
+	res = reg.matchCall([]Candidate{{Params: []CallParam{cp(intH)}}},
 		[]CallArg{outArg("x")}, plain, ctx)
 	if res.Status != MatchNone {
 		t.Fatalf("out arg to value param = %+v, want None", res)
 	}
-	res = reg.MatchCall([]Candidate{{Params: []CallParam{cpOut(intH)}}},
+	res = reg.matchCall([]Candidate{{Params: []CallParam{cpOut(intH)}}},
 		[]CallArg{argOf(intH)}, plain, ctx)
 	if res.Status != MatchNone {
 		t.Fatalf("value arg to out param = %+v, want None", res)
 	}
 	// Duplicate out-var names never match.
-	res = reg.MatchCall([]Candidate{{Params: []CallParam{cpOut(intH), cpOut(intH)}}},
+	res = reg.matchCall([]Candidate{{Params: []CallParam{cpOut(intH), cpOut(intH)}}},
 		[]CallArg{outArg("x"), outArg("x")}, plain, ctx)
 	if res.Status != MatchNone {
 		t.Fatalf("duplicate out names = %+v, want None", res)
@@ -165,7 +165,7 @@ func TestMatchCallModes(t *testing.T) {
 		{"plain async in ctx", asyncRes, CallPlain, MatchContext{AsyncContext: true}, true},
 	}
 	for _, tc := range cases {
-		res := reg.MatchCall([]Candidate{tc.cand}, args, tc.mode, tc.ctx)
+		res := reg.matchCall([]Candidate{tc.cand}, args, tc.mode, tc.ctx)
 		want := MatchNone
 		if tc.ok {
 			want = MatchFound
@@ -187,16 +187,16 @@ func TestMatchCallArgSpecialCases(t *testing.T) {
 
 	// Nil to nullable param types only.
 	pairCand := []Candidate{mkCand([]CallParam{cp(byName("Pair"))}, false, intH)}
-	res := reg.MatchCall(pairCand, []CallArg{{Value: NilCastValue()}}, plain, ctx)
+	res := reg.matchCall(pairCand, []CallArg{{Value: NilCastValue()}}, plain, ctx)
 	if res.Status != MatchFound {
 		t.Errorf("nil->tuple param = %+v, want Found", res)
 	}
-	res = reg.MatchCall([]Candidate{mkCand([]CallParam{cp(byName("Mood"))}, false, intH)},
+	res = reg.matchCall([]Candidate{mkCand([]CallParam{cp(byName("Mood"))}, false, intH)},
 		[]CallArg{{Value: NilCastValue()}}, plain, ctx)
 	if res.Status != MatchNone {
 		t.Errorf("nil->enum param = %+v, want None", res)
 	}
-	res = reg.MatchCall([]Candidate{mkCand([]CallParam{cp(intH)}, false, intH)},
+	res = reg.matchCall([]Candidate{mkCand([]CallParam{cp(intH)}, false, intH)},
 		[]CallArg{{Value: NilCastValue()}}, plain, ctx)
 	if res.Status != MatchNone {
 		t.Errorf("nil->int param = %+v, want None", res)
@@ -206,19 +206,19 @@ func TestMatchCallArgSpecialCases(t *testing.T) {
 	scoreFunc := byName("ScoreFunc")
 	inline := funcHandle(t, reg, from, false,
 		[]ast.ParamWithOut{{Name: "v", Type: namedType("int")}}, "int")
-	res = reg.MatchCall([]Candidate{mkCand([]CallParam{cp(scoreFunc)}, false, intH)},
+	res = reg.matchCall([]Candidate{mkCand([]CallParam{cp(scoreFunc)}, false, intH)},
 		[]CallArg{argOf(inline)}, plain, ctx)
 	if res.Status != MatchFound {
 		t.Errorf("inline sig -> funcpoint param = %+v, want Found", res)
 	}
-	res = reg.MatchCall([]Candidate{mkCand([]CallParam{cp(scoreFunc)}, false, intH)},
+	res = reg.matchCall([]Candidate{mkCand([]CallParam{cp(scoreFunc)}, false, intH)},
 		[]CallArg{{Value: NilCastValue()}}, plain, ctx)
 	if res.Status != MatchFound {
 		t.Errorf("nil -> funcpoint param = %+v, want Found", res)
 	}
 	wrongSig := funcHandle(t, reg, from, false,
 		[]ast.ParamWithOut{{Name: "v", Type: namedType("string")}}, "int")
-	res = reg.MatchCall([]Candidate{mkCand([]CallParam{cp(scoreFunc)}, false, intH)},
+	res = reg.matchCall([]Candidate{mkCand([]CallParam{cp(scoreFunc)}, false, intH)},
 		[]CallArg{argOf(wrongSig)}, plain, ctx)
 	if res.Status != MatchNone {
 		t.Errorf("wrong sig -> funcpoint param = %+v, want None", res)
@@ -227,12 +227,12 @@ func TestMatchCallArgSpecialCases(t *testing.T) {
 	// Builtin erased collections: List<object> param accepts any
 	// list or a tuple value; non-builtin candidates do not.
 	erased := Candidate{Builtin: true, Params: []CallParam{cp(listTypeOf(objH))}}
-	res = reg.MatchCall([]Candidate{erased},
+	res = reg.matchCall([]Candidate{erased},
 		[]CallArg{argOf(listTypeOf(intH))}, plain, ctx)
 	if res.Status != MatchFound {
 		t.Errorf("builtin List<object> <- List<int> = %+v, want Found", res)
 	}
-	res = reg.MatchCall([]Candidate{erased},
+	res = reg.matchCall([]Candidate{erased},
 		[]CallArg{argOf(byName("Pair"))}, plain, ctx)
 	if res.Status != MatchFound {
 		t.Errorf("builtin List<object> <- tuple = %+v, want Found", res)
@@ -241,12 +241,12 @@ func TestMatchCallArgSpecialCases(t *testing.T) {
 	// canAssign object rule reaches container elements, so a
 	// plain List<object> param also accepts List<int>; the
 	// builtin-only distinction is the tuple case below.
-	res = reg.MatchCall([]Candidate{plainCand},
+	res = reg.matchCall([]Candidate{plainCand},
 		[]CallArg{argOf(listTypeOf(intH))}, plain, ctx)
 	if res.Status != MatchFound {
 		t.Errorf("non-builtin List<object> <- List<int> = %+v, want Found (object rule)", res)
 	}
-	res = reg.MatchCall([]Candidate{plainCand},
+	res = reg.matchCall([]Candidate{plainCand},
 		[]CallArg{argOf(byName("Pair"))}, plain, ctx)
 	if res.Status != MatchNone {
 		t.Errorf("non-builtin List<object> <- tuple = %+v, want None (builtin-only rule)", res)
@@ -254,13 +254,13 @@ func TestMatchCallArgSpecialCases(t *testing.T) {
 	// Map<object,_> builtin param accepts any map.
 	mapErased := Candidate{Builtin: true, Params: []CallParam{
 		cp(MapType(objH, intH))}}
-	res = reg.MatchCall([]Candidate{mapErased},
+	res = reg.matchCall([]Candidate{mapErased},
 		[]CallArg{argOf(MapType(strH, intH))}, plain, ctx)
 	if res.Status != MatchFound {
 		t.Errorf("builtin Map<object,int> <- Map<string,int> = %+v, want Found", res)
 	}
 	// Non-function argument to a function-typed param rejects.
-	res = reg.MatchCall([]Candidate{mkCand([]CallParam{cp(scoreFunc)}, false, intH)},
+	res = reg.matchCall([]Candidate{mkCand([]CallParam{cp(scoreFunc)}, false, intH)},
 		[]CallArg{argOf(intH)}, plain, ctx)
 	if res.Status != MatchNone {
 		t.Errorf("int -> funcpoint param = %+v, want None", res)
@@ -292,29 +292,29 @@ func TestVisibleBuiltinCandidates(t *testing.T) {
 
 	// Single candidate in an unimported module is filtered:
 	// bare builtin names require importing their module.
-	vis, amb := reg.VisibleBuiltinCandidates(from, "Length", []Candidate{inOther})
+	vis, amb := reg.visibleBuiltinCandidates(from, "Length", []Candidate{inOther})
 	if amb || len(vis) != 0 {
 		t.Fatalf("single unimported = %v/%v, want 0/false", vis, amb)
 	}
 	// Single candidate in an imported module passes through.
-	vis, amb = reg.VisibleBuiltinCandidates(from, "Length", []Candidate{inLib})
+	vis, amb = reg.visibleBuiltinCandidates(from, "Length", []Candidate{inLib})
 	if amb || len(vis) != 1 {
 		t.Fatalf("single imported = %v/%v, want 1/false", vis, amb)
 	}
 	// Two candidates in one imported module stay.
-	vis, amb = reg.VisibleBuiltinCandidates(from, "Length", []Candidate{inLib, inLib})
+	vis, amb = reg.visibleBuiltinCandidates(from, "Length", []Candidate{inLib, inLib})
 	if amb || len(vis) != 2 {
 		t.Fatalf("same-module pair = %d/%v, want 2/false", len(vis), amb)
 	}
 	// Two imported modules exporting the name: package-ambiguous
 	// before arguments are even considered.
-	vis, amb = reg.VisibleBuiltinCandidates(from, "Length", []Candidate{inLib, inLib2})
+	vis, amb = reg.visibleBuiltinCandidates(from, "Length", []Candidate{inLib, inLib2})
 	if !amb || len(vis) != 0 {
 		t.Fatalf("two modules = %d/%v, want 0/true", len(vis), amb)
 	}
 	// None imported: no candidates (stock resolves bare names
 	// only through an imported package).
-	vis, amb = reg.VisibleBuiltinCandidates(from, "Length", []Candidate{inOther, inOther})
+	vis, amb = reg.visibleBuiltinCandidates(from, "Length", []Candidate{inOther, inOther})
 	if amb || len(vis) != 0 {
 		t.Fatalf("unimported pair = %d/%v, want 0/false", len(vis), amb)
 	}
@@ -371,7 +371,7 @@ func TestCandidateFromDecl(t *testing.T) {
 	if len(ents) != 1 {
 		t.Fatalf("ScoreFunc entries = %d", len(ents))
 	}
-	cand, ok := reg.CandidateFromDecl(ents[0].Symbol.ID)
+	cand, ok := reg.candidateFromDecl(ents[0].Symbol.ID)
 	if !ok || !cand.HasTarget || cand.Target != ents[0].Symbol.ID {
 		t.Fatalf("funcpoint candidate = %+v/%v", cand, ok)
 	}
@@ -399,7 +399,7 @@ func TestCandidateFromDecl(t *testing.T) {
 	if len(ents2) != 1 {
 		t.Fatalf("Clamp entries = %d", len(ents2))
 	}
-	cand2, ok := reg2.CandidateFromDecl(ents2[0].Symbol.ID)
+	cand2, ok := reg2.candidateFromDecl(ents2[0].Symbol.ID)
 	if !ok || len(cand2.Params) != 3 {
 		t.Fatalf("header candidate = %+v/%v", cand2, ok)
 	}
@@ -408,7 +408,7 @@ func TestCandidateFromDecl(t *testing.T) {
 			cand2.Params[0].HasDefault, cand2.Params[1].HasDefault, cand2.Params[2].HasDefault)
 	}
 	// Unknown targets fail closed.
-	if _, ok := reg2.CandidateFromDecl(SymbolID{
+	if _, ok := reg2.candidateFromDecl(SymbolID{
 		Module: Module{Origin: OriginProject, Path: "project/H.fcc"}, Kind: KindFunc, Name: "Nope",
 	}); ok {
 		t.Errorf("unknown decl must not build a candidate")

@@ -98,7 +98,7 @@ func TestEntityReturnClassMatrix(t *testing.T) {
 		{"bare entity", GenericType(dialect.FamilyEntity, nil), "", false},
 	}
 	for _, c := range cases {
-		key, ok := reg.ReturnClassKey(c.h)
+		key, ok := reg.returnClassKey(c.h)
 		if ok != c.ok || key != c.want {
 			t.Errorf("%s: ReturnClassKey = %q,%v, want %q,%v", c.desc, key, ok, c.want, c.ok)
 		}
@@ -107,7 +107,7 @@ func TestEntityReturnClassMatrix(t *testing.T) {
 	// Without an editor tier the whole entity-return projection
 	// is gated off, even for project components.
 	noEd, _ := entityMatrixRegistry(t, false)
-	key, ok := noEd.ReturnClassKey(entityOf(targetHandle(t, noEd, "Widget", OriginProject)))
+	key, ok := noEd.returnClassKey(entityOf(targetHandle(t, noEd, "Widget", OriginProject)))
 	if ok || key != "" {
 		t.Errorf("no-editor entity<Widget> class = %q,%v, want gated off", key, ok)
 	}

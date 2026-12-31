@@ -5,7 +5,7 @@ import (
 	"craftland/compiler/internal/frontend/ast"
 )
 
-// ResolveType converts one AST domain type to its handle. The
+// resolveType converts one AST domain type to its handle. The
 // second result is false when the type does not resolve (unknown
 // or ambiguous name, malformed generic arity); the handle is
 // then invalid and callers diagnose at their own rule site.
@@ -18,15 +18,15 @@ import (
 // alias, component, funcpoint) intersected per origin below.
 // Alias and funcpoint names stay Named handles — expansion and
 // signature equivalence are assignability rules, not identity.
-// ResolveTypeFull is ResolveType plus the checker-context
+// resolveTypeFull is ResolveType plus the checker-context
 // fallbacks for bare graph names in type positions: alias-
 // to-module graph resolution first (graphImport: the
 // alias need not equal the graph name), then a direct
 // KindGraph lookup per origin. Checker type positions must
 // use this entry (single owner for the fallback semantics);
 // registry-internal resolution keeps plain ResolveType.
-func (r *Registry) ResolveTypeFull(from Module, dt ast.DomainType) (TypeHandle, bool) {
-	if h, ok := r.ResolveType(from, dt); ok {
+func (r *Registry) resolveTypeFull(from Module, dt ast.DomainType) (TypeHandle, bool) {
+	if h, ok := r.resolveType(from, dt); ok {
 		return h, true
 	}
 	if dt.Qualifier == "" && dt.Type.Kind == ast.TypeNamed {
@@ -34,7 +34,7 @@ func (r *Registry) ResolveTypeFull(from Module, dt ast.DomainType) (TypeHandle, 
 			return h, true
 		}
 		for _, origin := range [3]Origin{OriginProject, OriginEditor, OriginBuiltin} {
-			res := r.Resolve(from, origin, KindGraph, dt.Type.Name, origin != OriginProject)
+			res := r.resolve(from, origin, KindGraph, dt.Type.Name, origin != OriginProject)
 			if res.Status == LookupFound {
 				return NamedType(res.Symbol.ID), true
 			}
@@ -43,7 +43,7 @@ func (r *Registry) ResolveTypeFull(from Module, dt ast.DomainType) (TypeHandle, 
 	return TypeHandle{}, false
 }
 
-func (r *Registry) ResolveType(from Module, dt ast.DomainType) (TypeHandle, bool) {
+func (r *Registry) resolveType(from Module, dt ast.DomainType) (TypeHandle, bool) {
 	switch dt.Type.Kind {
 	case ast.TypeReserved:
 		return scalarByName(dt.Type.Name)
@@ -129,7 +129,7 @@ func (r *Registry) resolveGenericType(from Module, dt ast.DomainType) (TypeHandl
 		if len(args) != 1 {
 			return TypeHandle{}, false
 		}
-		elem, ok := r.ResolveType(from, args[0])
+		elem, ok := r.resolveType(from, args[0])
 		if !ok {
 			return TypeHandle{}, false
 		}
@@ -138,8 +138,8 @@ func (r *Registry) resolveGenericType(from Module, dt ast.DomainType) (TypeHandl
 		if len(args) != 2 {
 			return TypeHandle{}, false
 		}
-		key, ok1 := r.ResolveType(from, args[0])
-		elem, ok2 := r.ResolveType(from, args[1])
+		key, ok1 := r.resolveType(from, args[0])
+		elem, ok2 := r.resolveType(from, args[1])
 		if !ok1 || !ok2 {
 			return TypeHandle{}, false
 		}
@@ -147,7 +147,7 @@ func (r *Registry) resolveGenericType(from Module, dt ast.DomainType) (TypeHandl
 	case ast.FamilyEntity:
 		hs := make([]TypeHandle, 0, len(args))
 		for _, a := range args {
-			h, ok := r.ResolveType(from, a)
+			h, ok := r.resolveType(from, a)
 			if !ok {
 				// entity<Graph> is not a usable type in
 				// stock (probe 2026-12-30: TypeUndefined
@@ -172,7 +172,7 @@ func (r *Registry) resolveFuncType(from Module, dt ast.DomainType) (TypeHandle, 
 	}
 	params := make([]ParamType, 0, len(ft.Sig.Params))
 	for _, p := range ft.Sig.Params {
-		h, ok := r.ResolveType(from, p.Type)
+		h, ok := r.resolveType(from, p.Type)
 		if !ok {
 			return TypeHandle{}, false
 		}
@@ -181,7 +181,7 @@ func (r *Registry) resolveFuncType(from Module, dt ast.DomainType) (TypeHandle, 
 	var result TypeHandle
 	hasResult := ft.Sig.Result != nil
 	if hasResult {
-		h, ok := r.ResolveType(from, *ft.Sig.Result)
+		h, ok := r.resolveType(from, *ft.Sig.Result)
 		if !ok {
 			return TypeHandle{}, false
 		}
@@ -307,7 +307,7 @@ func (r *Registry) ScalarCarrier(h TypeHandle) (dialect.BuiltinType, bool) {
 func (r *Registry) enumBaseHandle(d *ast.EnumDecl, from Module) (TypeHandle, bool) {
 	for _, dec := range d.Decorators {
 		if dec.Kind == ast.DecoratorElement && dec.Type != nil {
-			return r.ResolveType(from, *dec.Type)
+			return r.resolveType(from, *dec.Type)
 		}
 	}
 	for _, m := range d.Members {
@@ -351,7 +351,7 @@ func (r *Registry) aliasLeafHandleExpr(expr ast.AliasExpr, from Module) (TypeHan
 		case *ast.AliasParenExpr:
 			expr = e.Inner
 		case *ast.AliasTypeExpr:
-			return r.ResolveType(from, e.Type)
+			return r.resolveType(from, e.Type)
 		default:
 			return TypeHandle{}, false
 		}

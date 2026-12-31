@@ -75,7 +75,7 @@ func (r *Registry) joinEditorTables(ed *toolchain.EditorSnapshot) {
 			fields: make(map[string]joinedEditorField, len(g.FieldIDs)),
 		}
 		for fieldName, fid := range g.FieldIDs {
-			t, tok := r.GraphFieldType(GraphTarget{Module: mod, Graph: target}, fieldName)
+			t, tok := r.graphFieldType(GraphTarget{Module: mod, Graph: target}, fieldName)
 			joined.fields[fieldName] = joinedEditorField{id: fid, typ: t, hasType: tok}
 		}
 		r.editorGraphs[target] = joined
@@ -147,17 +147,17 @@ func editorEnumBase(info DeclInfo, members map[string]toolchain.EditorEnumValue)
 	return ScalarType(carrier), true
 }
 
-// ResolveEditorEnumItem resolves an editor enum member from
+// resolveEditorEnumItem resolves an editor enum member from
 // the Build-time join. A visible project enum of the same
 // name wins.
-func (r *Registry) ResolveEditorEnumItem(from Module, typeName, member string, shadowed bool) (ResolvedEnumItem, bool) {
+func (r *Registry) resolveEditorEnumItem(from Module, typeName, member string, shadowed bool) (ResolvedEnumItem, bool) {
 	if shadowed {
 		return ResolvedEnumItem{}, false
 	}
-	if res := r.Resolve(from, OriginProject, KindEnum, typeName, false); res.Status == LookupFound {
+	if res := r.resolve(from, OriginProject, KindEnum, typeName, false); res.Status == LookupFound {
 		return ResolvedEnumItem{}, false
 	}
-	res := r.Resolve(from, OriginEditor, KindEnum, typeName, false)
+	res := r.resolve(from, OriginEditor, KindEnum, typeName, false)
 	if res.Status != LookupFound {
 		return ResolvedEnumItem{}, false
 	}

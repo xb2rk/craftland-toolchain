@@ -89,38 +89,38 @@ func enumRegistry(t *testing.T) (*Registry, Module) {
 func TestResolveEnumItem(t *testing.T) {
 	reg, from := enumRegistry(t)
 
-	got, ok := reg.ResolveEnumItem(from, "Mood", "Calm", false)
+	got, ok := reg.resolveEnumItem(from, "Mood", "Calm", false)
 	if !ok || got.Name != "Calm" || got.Enum.Name != "Mood" || got.Enum.Kind != KindEnum {
 		t.Fatalf("Mood.Calm = %+v/%v", got, ok)
 	}
 	if c, isSc := scalarCarrierOfT(got.Base); !isSc || c != dialect.BuiltinString {
 		t.Errorf("Mood base carrier = %v, want string (element decorator)", c)
 	}
-	got, ok = reg.ResolveEnumItem(from, "PlainRank", "Silver", false)
+	got, ok = reg.resolveEnumItem(from, "PlainRank", "Silver", false)
 	if !ok {
 		t.Fatalf("PlainRank.Silver must resolve")
 	}
 	if c, isSc := scalarCarrierOfT(got.Base); !isSc || c != dialect.BuiltinInt {
 		t.Errorf("PlainRank base = %v, want inferred int", c)
 	}
-	if _, ok := reg.ResolveEnumItem(from, "Mood", "Nope", false); ok {
+	if _, ok := reg.resolveEnumItem(from, "Mood", "Nope", false); ok {
 		t.Errorf("unknown member must reject")
 	}
-	if _, ok := reg.ResolveEnumItem(from, "Nope", "Calm", false); ok {
+	if _, ok := reg.resolveEnumItem(from, "Nope", "Calm", false); ok {
 		t.Errorf("unknown enum must reject")
 	}
 	// Duplicate member names decode in stock and an operand
 	// takes the FIRST member's value (stock probe 2026-12-30:
 	// Mood { Calm = 1, Calm = 2 } compiles; Calm operand = 1).
-	if gotDup, ok := reg.ResolveEnumItem(from, "Dup", "A", false); !ok {
+	if gotDup, ok := reg.resolveEnumItem(from, "Dup", "A", false); !ok {
 		t.Errorf("duplicate member names must resolve to the first member (stock)")
 	} else if n, nok := gotDup.Value.Int64(); !nok || n != 0 {
 		t.Errorf("duplicate member A value = %v (nok=%v), want first member 0", gotDup.Value, nok)
 	}
-	if _, ok := reg.ResolveEnumItem(from, "Mixed", "A", false); ok {
+	if _, ok := reg.resolveEnumItem(from, "Mixed", "A", false); ok {
 		t.Errorf("mixed-carrier enum must reject decode")
 	}
-	got, ok = reg.ResolveEnumItem(from, "BareProto", "DataUpdate", false)
+	got, ok = reg.resolveEnumItem(from, "BareProto", "DataUpdate", false)
 	if !ok {
 		t.Fatalf("bare-member enum must resolve (default int carrier)")
 	}
@@ -131,14 +131,14 @@ func TestResolveEnumItem(t *testing.T) {
 		t.Errorf("bare-member value = %+v, want sequential int 1", got.Value)
 	}
 	// Shadowed head name rejects.
-	if _, ok := reg.ResolveEnumItem(from, "Mood", "Calm", true); ok {
+	if _, ok := reg.resolveEnumItem(from, "Mood", "Calm", true); ok {
 		t.Errorf("shadowed enum head must reject")
 	}
 	// Builtin enum with prelude=false in bindEnum path: project
 	// enum first; builtin resolves when visible via fallback in
 	// ResolveEnumItem's builtin attempt (prelude=false there is
 	// bindEnum's External(...,false) after visibleDecl fails).
-	got, ok = reg.ResolveEnumItem(from, "VFXType", "Sparkle", false)
+	got, ok = reg.resolveEnumItem(from, "VFXType", "Sparkle", false)
 	if !ok || got.ElementBacked != true {
 		t.Errorf("builtin VFXType.Sparkle = %+v/%v, want element-backed", got, ok)
 	}
@@ -172,7 +172,7 @@ func TestResolveEnumItemImplicitTableValues(t *testing.T) {
 
 	// No table attached: sequential fallback (bare member 0).
 	reg, from := build()
-	got, ok := reg.ResolveEnumItem(from, "ItemIDType", "DefaultFist", false)
+	got, ok := reg.resolveEnumItem(from, "ItemIDType", "DefaultFist", false)
 	if !ok {
 		t.Fatalf("DefaultFist must resolve without table")
 	}
@@ -186,33 +186,33 @@ func TestResolveEnumItemImplicitTableValues(t *testing.T) {
 		"ItemIDType.USP":         {Name: "USP", Integer: 3},
 		"FxStringID.Beta":        {Name: "Beta", Str: "WS_BETA", IsString: true},
 	})
-	got, ok = reg.ResolveEnumItem(from, "ItemIDType", "DefaultFist", false)
+	got, ok = reg.resolveEnumItem(from, "ItemIDType", "DefaultFist", false)
 	if !ok || got.Value.Kind != dialect.LitInt {
 		t.Fatalf("DefaultFist = %+v/%v", got, ok)
 	}
 	if n, _ := got.Value.Int64(); n != 1 {
 		t.Errorf("DefaultFist value = %d, want reviewed implicit 1 (not sequential 0)", n)
 	}
-	got, ok = reg.ResolveEnumItem(from, "ItemIDType", "USP", false)
+	got, ok = reg.resolveEnumItem(from, "ItemIDType", "USP", false)
 	if !ok {
 		t.Fatalf("USP must resolve")
 	}
 	if n, _ := got.Value.Int64(); n != 3 {
 		t.Errorf("USP value = %d, want reviewed implicit 3 (not sequential 2)", n)
 	}
-	got, ok = reg.ResolveEnumItem(from, "FxStringID", "Beta", false)
+	got, ok = reg.resolveEnumItem(from, "FxStringID", "Beta", false)
 	if !ok || got.Value.Kind != dialect.LitString || got.Value.StrVal() != "WS_BETA" {
 		t.Errorf("FxStringID.Beta = %+v/%v, want string WS_BETA", got, ok)
 	}
 	// Table attached but member missing: fail closed (
 	// ResolveElementEnums error analogue), never sequential.
-	if _, ok := reg.ResolveEnumItem(from, "ItemIDType", "Kar98K", false); ok {
+	if _, ok := reg.resolveEnumItem(from, "ItemIDType", "Kar98K", false); ok {
 		t.Errorf("Kar98K missing from attached table must fail closed")
 	}
 	// Non-element-backed builtin enum untouched by table.
 	reg2, from2 := enumRegistry(t)
 	reg2.AttachImplicitEnums(map[string]dialect.ImplicitEnumValue{})
-	got, ok = reg2.ResolveEnumItem(from2, "NoElement", "Plain", false)
+	got, ok = reg2.resolveEnumItem(from2, "NoElement", "Plain", false)
 	if !ok {
 		t.Fatalf("NoElement.Plain must resolve")
 	}
@@ -497,7 +497,7 @@ graph Main {
 		t.Fatalf("editor enum cast diags: %v", res.Diags.Items())
 	}
 	// Snapshot-only enum (no decl anywhere) must not resolve.
-	if _, ok := reg.ResolveType(reg.SourceModule("Assets/Main.fcg"), ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeNamed, Name: "SnapOnly"}}); ok {
+	if _, ok := reg.resolveType(reg.SourceModule("Assets/Main.fcg"), ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeNamed, Name: "SnapOnly"}}); ok {
 		t.Error("snapshot-only enum name must not resolve as a type (stock TypeUndefined)")
 	}
 }
@@ -543,7 +543,7 @@ static graph G {
 
 func TestRefEnumValuePayload(t *testing.T) {
 	reg, from := enumRegistry(t)
-	got, _ := reg.ResolveEnumItem(from, "Mood", "Calm", false)
+	got, _ := reg.resolveEnumItem(from, "Mood", "Calm", false)
 	ref := NewEnumValueRef(got.Enum, got.Name, got.Base, got.Value, false)
 	if ref.Kind != RefEnumValue || !ref.Validate() {
 		t.Fatalf("enum ref = %+v", ref)
@@ -595,7 +595,7 @@ func TestResolveEnumItemBoolFloatVectorCarriers(t *testing.T) {
 	reg := Build([]*ast.File{project}, []*ast.File{builtin}, nil, nil)
 	from := reg.SourceModule("project/E.fcc")
 
-	got, ok := reg.ResolveEnumItem(from, "Toggle", "On", false)
+	got, ok := reg.resolveEnumItem(from, "Toggle", "On", false)
 	if !ok {
 		t.Fatalf("Toggle.On must resolve (stock accepts bool enums)")
 	}
@@ -605,7 +605,7 @@ func TestResolveEnumItemBoolFloatVectorCarriers(t *testing.T) {
 	if got.Value.Kind != dialect.LitBool || !got.Value.BoolVal() {
 		t.Errorf("Toggle.On value = %+v, want LitBool true", got.Value)
 	}
-	got, ok = reg.ResolveEnumItem(from, "Weight", "Full", false)
+	got, ok = reg.resolveEnumItem(from, "Weight", "Full", false)
 	if !ok {
 		t.Fatalf("Weight.Full must resolve (stock accepts float enums)")
 	}
@@ -617,7 +617,7 @@ func TestResolveEnumItemBoolFloatVectorCarriers(t *testing.T) {
 	} else if f, ok := got.Value.Float64(); !ok || f != 1.0 {
 		t.Errorf("Weight.Full value = %v,%v, want 1.0", f, ok)
 	}
-	got, ok = reg.ResolveEnumItem(from, "Offset", "Ahead", false)
+	got, ok = reg.resolveEnumItem(from, "Offset", "Ahead", false)
 	if !ok {
 		t.Fatalf("Offset.Ahead must resolve (stock accepts vector enums)")
 	}
@@ -629,10 +629,10 @@ func TestResolveEnumItemBoolFloatVectorCarriers(t *testing.T) {
 	} else if comps, ok := got.Value.Vector2Val(); !ok || comps != [2]float64{1, 2} {
 		t.Errorf("Offset.Ahead comps = %v,%v, want [1 2]", comps, ok)
 	}
-	if _, ok := reg.ResolveEnumItem(from, "BareStringMix", "B", false); ok {
+	if _, ok := reg.resolveEnumItem(from, "BareStringMix", "B", false); ok {
 		t.Errorf("bare member in string enum must reject (stock: bare votes int, mismatch)")
 	}
-	got, ok = reg.ResolveEnumItem(from, "AllBare", "Hi", false)
+	got, ok = reg.resolveEnumItem(from, "AllBare", "Hi", false)
 	if !ok {
 		t.Fatalf("all-bare enum must resolve as sequential int")
 	}
@@ -750,7 +750,7 @@ static graph G {
 	if res.Diags.HasErrors() {
 		t.Fatalf("diags: %v", res.Diags.Items())
 	}
-	h, ok := reg.ResolveType(reg.SourceModule("Assets/G.fcg"), ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeNamed, Name: "EResKeySprite"}})
+	h, ok := reg.resolveType(reg.SourceModule("Assets/G.fcg"), ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeNamed, Name: "EResKeySprite"}})
 	if !ok {
 		t.Fatalf("EResKeySprite must resolve")
 	}

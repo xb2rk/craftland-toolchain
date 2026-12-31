@@ -73,8 +73,8 @@ type OperatorVerdict struct {
 	Fail   OperatorFail
 }
 
-// UnaryType types a prefix operation.
-func (r *Registry) UnaryType(op ast.UnaryOp, operand CastValue) OperatorVerdict {
+// unaryType types a prefix operation.
+func (r *Registry) unaryType(op ast.UnaryOp, operand CastValue) OperatorVerdict {
 	facts := r.FactsOf(operand.Type)
 	ctx := unOpCtx{op: op, operand: operand, facts: facts, nilForm: operand.Form.Kind == FormNil}
 	res, _, ok := contract.RunOrdered(ctx, unaryOpRows)
@@ -84,11 +84,11 @@ func (r *Registry) UnaryType(op ast.UnaryOp, operand CastValue) OperatorVerdict 
 	return OperatorVerdict{Result: res, OK: true}
 }
 
-// BinaryType types a binary operation. allowInt64 is the
+// binaryType types a binary operation. allowInt64 is the
 // compound-assignment mode: local/field and indexed
 // compound updates accept int64 arithmetic even though
 // stock arithmetic expressions reject it.
-func (r *Registry) BinaryType(op ast.BinaryOp, left, right CastValue, allowInt64 bool) OperatorVerdict {
+func (r *Registry) binaryType(op ast.BinaryOp, left, right CastValue, allowInt64 bool) OperatorVerdict {
 	lf := r.FactsOf(left.Type)
 	if left.Form.Kind == FormNil {
 		lf.OrderOK = true

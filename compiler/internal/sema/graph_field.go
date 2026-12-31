@@ -43,7 +43,7 @@ func NewGraphResolver(reg *Registry, infer func(GraphTarget, string) (TypeHandle
 
 // FieldType resolves one cross-graph field's type.
 func (gr *GraphResolver) FieldType(target GraphTarget, name string) (TypeHandle, bool) {
-	if h, ok := gr.reg.GraphFieldType(target, name); ok {
+	if h, ok := gr.reg.graphFieldType(target, name); ok {
 		return h, true
 	}
 	key := fieldKey{graph: target.Graph, name: name}
@@ -60,13 +60,13 @@ func (gr *GraphResolver) FieldType(target GraphTarget, name string) (TypeHandle,
 	return h, ok
 }
 
-// GraphFieldType resolves a declared graph field's type from
+// graphFieldType resolves a declared graph field's type from
 // the target graph. Duplicate field names reject; fields
 // written without a type fail here (initializer inference is
 // the resolver's hook, recorded in the row).
 // Declare graphs (EditorGenLib) carry their property types
 // in source: DeclarePropDecl members resolve the same way.
-func (r *Registry) GraphFieldType(target GraphTarget, name string) (TypeHandle, bool) {
+func (r *Registry) graphFieldType(target GraphTarget, name string) (TypeHandle, bool) {
 	info, ok := r.infoOf(target.Graph)
 	if !ok {
 		return TypeHandle{}, false

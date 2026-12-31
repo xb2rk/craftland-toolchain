@@ -118,7 +118,7 @@ func (c *checker) callArgMismatch(cands []Candidate, args []CallArg, mode CallMo
 			p := cand.Params[idx]
 			a := args[idx]
 			rejected := (a.OutName != "") != p.Out ||
-				(!p.Out && !c.reg.CompatibleValue(p.Type, a.Value, CallCompat(cand.Builtin)))
+				(!p.Out && !c.reg.compatibleValue(p.Type, a.Value, CallCompat(cand.Builtin)))
 			if !rejected {
 				allReject = false
 				break

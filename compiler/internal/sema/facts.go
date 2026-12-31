@@ -82,7 +82,7 @@ func (r *Registry) FactsOf(t TypeHandle) TypeFacts {
 		f.IsEnum = id.Kind == KindEnum
 	}
 	f.ScalarOrEnum = f.ExactOK || f.IsEnum
-	if fam, key, elem, ok := r.Decompose(t); ok {
+	if fam, key, elem, ok := r.decompose(t); ok {
 		f.IsCollection, f.Family, f.KeyType, f.ElemType = true, fam, key, elem
 		switch fam {
 		case dialect.FamilyList:

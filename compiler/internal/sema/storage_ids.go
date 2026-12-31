@@ -264,20 +264,20 @@ func (r *Registry) entityReturnKey(p *GenericTypePayload) (string, bool) {
 	return entityWireKey(wid), true
 }
 
-// ReturnClassKey is the semantic class name of a result type
+// returnClassKey is the semantic class name of a result type
 // for parity witness binding (D2, after
 // entityReturnClass / FunctionResultClass): derived entity
 // and inline-func results key by their intern key; plain
 // results have no class. Entity classes are editor-gated,
 // matching returnID.
-func (r *Registry) ReturnClassKey(h TypeHandle) (string, bool) {
+func (r *Registry) returnClassKey(h TypeHandle) (string, bool) {
 	switch p := h.Payload.(type) {
 	case *GenericTypePayload:
 		if p.Family == dialect.FamilyEntity && r.hasEditor {
 			return r.entityReturnKey(p)
 		}
 	case *FuncTypePayload:
-		return r.FuncClassKey(h)
+		return r.funcClassKey(h)
 	}
 	return "", false
 }
@@ -306,11 +306,11 @@ func (r *Registry) BuiltinReturnClasses() map[uint64]string {
 		if !ok || fd.Sig.Result == nil {
 			continue
 		}
-		h, ok := r.ResolveType(r.SourceModule(s.ID.Module.Path), *fd.Sig.Result)
+		h, ok := r.resolveType(r.SourceModule(s.ID.Module.Path), *fd.Sig.Result)
 		if !ok {
 			continue
 		}
-		key, ok := r.ReturnClassKey(h)
+		key, ok := r.returnClassKey(h)
 		if !ok {
 			continue
 		}
@@ -335,11 +335,11 @@ func (r *Registry) DeclaredReturnClasses() map[string]string {
 		if !ok || fd.Sig.Result == nil {
 			continue
 		}
-		h, ok := r.ResolveType(r.SourceModule(s.ID.Module.Path), *fd.Sig.Result)
+		h, ok := r.resolveType(r.SourceModule(s.ID.Module.Path), *fd.Sig.Result)
 		if !ok {
 			continue
 		}
-		key, ok := r.ReturnClassKey(h)
+		key, ok := r.returnClassKey(h)
 		if !ok {
 			continue
 		}
@@ -380,12 +380,12 @@ func (r *Registry) PropBinding(owner SymbolID, member string) (dialect.ID, diale
 	parts := []SymbolID{owner}
 	if owner.Kind == KindComponent {
 		parts = parts[:0]
-		for _, e := range r.ComponentEntries(owner.Name) {
+		for _, e := range r.componentEntries(owner.Name) {
 			parts = append(parts, e.ID)
 		}
 	}
 	for _, part := range parts {
-		for _, m := range r.MembersOf(part) {
+		for _, m := range r.membersOf(part) {
 			if m.ID.Kind != KindField || m.ID.Name != member {
 				continue
 			}

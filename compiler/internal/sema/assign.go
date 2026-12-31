@@ -91,14 +91,14 @@ func GraphFieldCompat(external bool) CompatCtx {
 	return CompatCtx{Kind: CompatGraphField, External: external}
 }
 
-// CompatibleValue reports whether arg may be written to want
+// compatibleValue reports whether arg may be written to want
 // under ctx. Single owner for write-site compatibility (F).
 // Plain assigns and plain graph-field writes share one
 // prefix (nil → constructor fit → type fit); graph fields
 // add only the external-editor guard. Call arguments keep
 // their own branch: erased-collection and func-signature
 // rules have no plain-write equivalent.
-func (r *Registry) CompatibleValue(want TypeHandle, arg CastValue, ctx CompatCtx) bool {
+func (r *Registry) compatibleValue(want TypeHandle, arg CastValue, ctx CompatCtx) bool {
 	if ctx.Kind == CompatGraphField && ctx.External {
 		return false
 	}
@@ -113,7 +113,7 @@ func (r *Registry) CompatibleValue(want TypeHandle, arg CastValue, ctx CompatCtx
 		if arg.Form.Kind == FormNil && isObjectScalar(want) {
 			return true
 		}
-		if arg.Form.Kind == FormNil && r.NilAssignable(want) {
+		if arg.Form.Kind == FormNil && r.nilAssignable(want) {
 			return true
 		}
 		if wf, ok := r.funcSignatureOf(want); ok {
@@ -143,7 +143,7 @@ func (r *Registry) CompatibleValue(want TypeHandle, arg CastValue, ctx CompatCtx
 		return false
 	default: // CompatAssign + plain CompatGraphField (external handled above)
 		if arg.Form.Kind == FormNil {
-			return r.NilAssignable(want)
+			return r.nilAssignable(want)
 		}
 		if !arg.Type.Valid() {
 			return false

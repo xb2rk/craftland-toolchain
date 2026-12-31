@@ -58,35 +58,35 @@ func TestResolveGraphImport(t *testing.T) {
 	reg, from := graphRefsRegistry(t, nil)
 
 	// Static graph via library import alias.
-	tgt, ok := reg.ResolveGraphImport(from, "Main", "LibStatic", false, false)
+	tgt, ok := reg.resolveGraphImport(from, "Main", "LibStatic", false, false)
 	if !ok || !tgt.Static || tgt.Graph.Name != "LibS" || tgt.Module.Path != "project/LibStatic.fcg" || tgt.Self {
 		t.Fatalf("static target = %+v/%v", tgt, ok)
 	}
 	// Instance graph needs instance=true.
-	if _, ok := reg.ResolveGraphImport(from, "Main", "LibInst", false, false); ok {
+	if _, ok := reg.resolveGraphImport(from, "Main", "LibInst", false, false); ok {
 		t.Errorf("instance graph must not resolve as static")
 	}
-	tgt, ok = reg.ResolveGraphImport(from, "Main", "LibInst", true, false)
+	tgt, ok = reg.resolveGraphImport(from, "Main", "LibInst", true, false)
 	if !ok || tgt.Static || tgt.Graph.Name != "LibI" {
 		t.Fatalf("instance target = %+v/%v", tgt, ok)
 	}
 	// Part-import (Ident set) never resolves as graph import.
-	if _, ok := reg.ResolveGraphImport(from, "Main", "Helper", false, false); ok {
+	if _, ok := reg.resolveGraphImport(from, "Main", "Helper", false, false); ok {
 		t.Errorf("part-import qualifier must reject")
 	}
 	// Shadowed local wins over static resolution.
-	if _, ok := reg.ResolveGraphImport(from, "Main", "LibStatic", false, true); ok {
+	if _, ok := reg.resolveGraphImport(from, "Main", "LibStatic", false, true); ok {
 		t.Errorf("shadowed qualifier must reject for static")
 	}
 	// Owner self-reference.
-	tgt, ok = reg.ResolveGraphImport(from, "Main", "Main", false, false)
+	tgt, ok = reg.resolveGraphImport(from, "Main", "Main", false, false)
 	if !ok || !tgt.Self || tgt.Graph.Name != "Main" {
 		t.Fatalf("self target = %+v/%v", tgt, ok)
 	}
-	if _, ok := reg.ResolveGraphImport(from, "Main", "", false, false); ok {
+	if _, ok := reg.resolveGraphImport(from, "Main", "", false, false); ok {
 		t.Errorf("empty qualifier must reject")
 	}
-	if _, ok := reg.ResolveGraphImport(from, "Main", "Nope", false, false); ok {
+	if _, ok := reg.resolveGraphImport(from, "Main", "Nope", false, false); ok {
 		t.Errorf("unknown qualifier must reject")
 	}
 }
@@ -94,11 +94,11 @@ func TestResolveGraphImport(t *testing.T) {
 func TestResolveGraphRef(t *testing.T) {
 	reg, from := graphRefsRegistry(t, nil)
 
-	_, typ, ok := reg.ResolveGraphRef(from, "Main", "LibInst", false)
+	_, typ, ok := reg.resolveGraphRef(from, "Main", "LibInst", false)
 	if !ok || !SameType(typ, sc(dialect.BuiltinScriptID)) {
 		t.Fatalf("instance graph ref type = %+v/%v, want ScriptID", typ, ok)
 	}
-	_, typ, ok = reg.ResolveGraphRef(from, "Main", "LibStatic", false)
+	_, typ, ok = reg.resolveGraphRef(from, "Main", "LibStatic", false)
 	if !ok || !SameType(typ, sc(dialect.BuiltinStaticScriptID)) {
 		t.Fatalf("static graph ref type = %+v/%v, want StaticScriptID", typ, ok)
 	}
@@ -106,22 +106,22 @@ func TestResolveGraphRef(t *testing.T) {
 
 func TestGraphFieldTypeAndProjectCandidates(t *testing.T) {
 	reg, from := graphRefsRegistry(t, nil)
-	tgt, _ := reg.ResolveGraphImport(from, "Main", "LibStatic", false, false)
-	typ, ok := reg.GraphFieldType(tgt, "Score")
+	tgt, _ := reg.resolveGraphImport(from, "Main", "LibStatic", false, false)
+	typ, ok := reg.graphFieldType(tgt, "Score")
 	if !ok || !SameType(typ, sc(dialect.BuiltinInt)) {
 		t.Fatalf("Score field = %+v/%v", typ, ok)
 	}
-	if _, ok := reg.GraphFieldType(tgt, "Nope"); ok {
+	if _, ok := reg.graphFieldType(tgt, "Nope"); ok {
 		t.Errorf("unknown graph field must reject")
 	}
-	cands := reg.ProjectCandidates(tgt, "Ping")
+	cands := reg.projectCandidates(tgt, "Ping")
 	if len(cands) != 1 || len(cands[0].Params) != 1 || !cands[0].HasResult {
 		t.Fatalf("Ping candidates = %+v", cands)
 	}
 	if cands[0].Module != "project/LibStatic.fcg" {
 		t.Errorf("candidate module = %q", cands[0].Module)
 	}
-	if got := reg.ProjectCandidates(tgt, "Nope"); len(got) != 0 {
+	if got := reg.projectCandidates(tgt, "Nope"); len(got) != 0 {
 		t.Errorf("unknown func candidates = %+v", got)
 	}
 }
@@ -286,9 +286,9 @@ func TestGraphFieldWriteModes(t *testing.T) {
 	i, i64, f, s := sc(dialect.BuiltinInt), sc(dialect.BuiltinInt64), sc(dialect.BuiltinFloat), sc(dialect.BuiltinString)
 	write := func(fieldType TypeHandle, value CastValue, op ast.BinaryOp, compound, external bool) bool {
 		if compound {
-			return reg.TypeCompound(Place{Type: fieldType, Read: RuntimeValue(fieldType), External: external}, op, value).OK
+			return reg.typeCompound(Place{Type: fieldType, Read: RuntimeValue(fieldType), External: external}, op, value).OK
 		}
-		return reg.CompatibleValue(fieldType, value, GraphFieldCompat(external))
+		return reg.compatibleValue(fieldType, value, GraphFieldCompat(external))
 	}
 
 	if !write(i, rv(i), ast.OpAdd, false, false) {
@@ -325,7 +325,7 @@ func TestGraphFieldWriteModes(t *testing.T) {
 
 func TestGraphRefPayloads(t *testing.T) {
 	reg, from := graphRefsRegistry(t, nil)
-	tgt, _ := reg.ResolveGraphImport(from, "Main", "LibStatic", false, false)
+	tgt, _ := reg.resolveGraphImport(from, "Main", "LibStatic", false, false)
 	ref := NewGraphRef(tgt.Graph, tgt.Static)
 	if ref.Kind != RefGraphRef || !ref.Validate() {
 		t.Fatalf("graph ref = %+v", ref)

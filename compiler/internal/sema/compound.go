@@ -85,12 +85,12 @@ type CompoundVerdict struct {
 	Category OperatorFail // operator-invalid category (FailOperatorInvalid only)
 }
 
-// TypeCompound types one compound assignment update against
+// typeCompound types one compound assignment update against
 // place and returns its structured verdict. It is the
 // single owner for compound legality; callers render the
 // verdict. Steps run in stock order — reordering them
 // changes which failure a given update reports.
-func (r *Registry) TypeCompound(place Place, op ast.BinaryOp, value CastValue) CompoundVerdict {
+func (r *Registry) typeCompound(place Place, op ast.BinaryOp, value CastValue) CompoundVerdict {
 	// External editor fields reject every write before typing.
 	if place.External {
 		return CompoundVerdict{Fail: FailExternalTarget}
@@ -98,7 +98,7 @@ func (r *Registry) TypeCompound(place Place, op ast.BinaryOp, value CastValue) C
 	indexed := place.Indexed()
 	// Indexed keys were already diagnosed at the bracket by
 	// the index check; a key mismatch stays silent here.
-	if indexed && r.IndexVerdictOf(place.Index.Base, place.Index.Key).Fail == IndexKeyNotFit {
+	if indexed && r.indexVerdictOf(place.Index.Base, place.Index.Key).Fail == IndexKeyNotFit {
 		return CompoundVerdict{Fail: FailKeyNotFit}
 	}
 	// Vector-valued value targets reject arithmetic compound
@@ -111,9 +111,9 @@ func (r *Registry) TypeCompound(place Place, op ast.BinaryOp, value CastValue) C
 	}
 	// The compound-mode binary types against the read value;
 	// when it types, its result must fit the target again.
-	bv := r.BinaryType(op, place.Read, value, true)
+	bv := r.binaryType(op, place.Read, value, true)
 	if bv.OK {
-		if place.Type.Valid() && !r.CompatibleValue(place.Type, RuntimeValue(bv.Result), AssignCompat(false)) {
+		if place.Type.Valid() && !r.compatibleValue(place.Type, RuntimeValue(bv.Result), AssignCompat(false)) {
 			return CompoundVerdict{Fail: FailResultNotFit, Result: bv.Result}
 		}
 		return CompoundVerdict{OK: true, Result: bv.Result}
@@ -145,14 +145,14 @@ func (r *Registry) TypeCompound(place Place, op ast.BinaryOp, value CastValue) C
 	// assignment, not the operator (batch 4).
 	if place.Type.Valid() && (value.Type.Valid() || value.Form.Kind == FormNil) &&
 		(indexed || r.FactsOf(place.Type).ScalarOrEnum) &&
-		!r.CompatibleValue(place.Type, value, AssignCompat(false)) {
+		!r.compatibleValue(place.Type, value, AssignCompat(false)) {
 		return CompoundVerdict{Fail: FailValueNotFit}
 	}
 	return CompoundVerdict{Fail: FailOperatorInvalid, Category: bv.Fail}
 }
 
 // compoundEnumAcceptable is the enum-flow predicate of the
-// TypeCompound enum step.
+// typeCompound enum step.
 func (r *Registry) compoundEnumAcceptable(op ast.BinaryOp, vv CastValue, targetT TypeHandle) bool {
 	if binaryOpFamily[op] != famArith {
 		return false

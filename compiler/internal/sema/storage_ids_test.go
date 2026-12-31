@@ -178,7 +178,7 @@ func TestTypeIDsEntityReturn(t *testing.T) {
 		t.Errorf("entity<Widget> Return = %d, want derived %d", set.Return, wantDerived)
 	}
 	// entity<Graph>: same intern key via the derived path.
-	if key, ok := regEd.ReturnClassKey(entityOf(targetHandle(t, regEd, "Lib", OriginProject))); !ok || key != "runtime:entity:project/G.fcg#Lib" {
+	if key, ok := regEd.returnClassKey(entityOf(targetHandle(t, regEd, "Lib", OriginProject))); !ok || key != "runtime:entity:project/G.fcg#Lib" {
 		t.Errorf("entity<Graph> class = %q,%v, want runtime:entity:project/G.fcg#Lib", key, ok)
 	}
 

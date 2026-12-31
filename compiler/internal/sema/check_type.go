@@ -11,7 +11,7 @@ import (
 // as generic arguments, entity<Other>) and records the span
 // for lower.
 func (c *checker) resolveType(dt ast.DomainType) (TypeHandle, bool) {
-	h, ok := c.reg.ResolveTypeFull(c.mod, dt)
+	h, ok := c.reg.resolveTypeFull(c.mod, dt)
 	if !ok {
 		return TypeHandle{}, false
 	}

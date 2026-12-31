@@ -347,12 +347,12 @@ func TestCandidatePlatformFromDecl(t *testing.T) {
 	if len(ents) != 1 {
 		t.Fatalf("ClientOnly entries = %d", len(ents))
 	}
-	cand, ok := reg.CandidateFromDecl(ents[0].Symbol.ID)
+	cand, ok := reg.candidateFromDecl(ents[0].Symbol.ID)
 	if !ok || cand.Platform != PlatformClient {
 		t.Fatalf("platform candidate = %+v/%v", cand.Platform, ok)
 	}
 	ents = reg.Entries(KindFunc, "Anywhere")
-	cand, ok = reg.CandidateFromDecl(ents[0].Symbol.ID)
+	cand, ok = reg.candidateFromDecl(ents[0].Symbol.ID)
 	if !ok || cand.Platform != PlatformAny {
 		t.Fatalf("anywhere candidate platform = %+v/%v", cand.Platform, ok)
 	}

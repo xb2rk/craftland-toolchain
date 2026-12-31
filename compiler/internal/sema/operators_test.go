@@ -27,7 +27,7 @@ func rv(h TypeHandle) CastValue           { return RuntimeValue(h) }
 // fitsType is the assignability assertion for type-to-type
 // cases: a runtime value under the plain write context.
 func fitsType(reg *Registry, want, actual TypeHandle, inContainer bool) bool {
-	return reg.CompatibleValue(want, rv(actual), AssignCompat(inContainer))
+	return reg.compatibleValue(want, rv(actual), AssignCompat(inContainer))
 }
 
 func TestUnaryType(t *testing.T) {
@@ -57,7 +57,7 @@ func TestUnaryType(t *testing.T) {
 		{"bitnot float rejected (stock probe)", ast.OpBitNot, sc(dialect.BuiltinFloat), 0, false},
 	}
 	for _, tc := range cases {
-		v := reg.UnaryType(tc.op, rv(tc.in))
+		v := reg.unaryType(tc.op, rv(tc.in))
 		got, ok := v.Result, v.OK
 		if ok != tc.ok {
 			t.Errorf("%s: ok=%v, want %v", tc.desc, ok, tc.ok)
@@ -71,12 +71,12 @@ func TestUnaryType(t *testing.T) {
 		}
 	}
 	// Nil operand: `!` still types bool per bindOperand flow.
-	nv := reg.UnaryType(ast.OpNot, NilCastValue())
+	nv := reg.unaryType(ast.OpNot, NilCastValue())
 	got, ok := nv.Result, nv.OK
 	if !ok || !SameType(got, sc(dialect.BuiltinBool)) {
 		t.Errorf("not nil = %+v/%v, want bool/true", got, ok)
 	}
-	if reg.UnaryType(ast.OpNeg, NilCastValue()).OK {
+	if reg.unaryType(ast.OpNeg, NilCastValue()).OK {
 		t.Errorf("neg nil must reject")
 	}
 }
@@ -124,7 +124,7 @@ func TestBinaryTypeArithmetic(t *testing.T) {
 		{"vector+vector via vector ABI", ast.OpAdd, sc(dialect.BuiltinVector3), sc(dialect.BuiltinVector3), false, dialect.BuiltinVector3, true},
 	}
 	for _, tc := range cases {
-		v := reg.BinaryType(tc.op, rv(tc.l), rv(tc.r), tc.compound)
+		v := reg.binaryType(tc.op, rv(tc.l), rv(tc.r), tc.compound)
 		got, ok := v.Result, v.OK
 		if ok != tc.ok {
 			t.Errorf("%s: ok=%v, want %v", tc.desc, ok, tc.ok)
@@ -137,7 +137,7 @@ func TestBinaryTypeArithmetic(t *testing.T) {
 		}
 	}
 	// Expression mode (allowInt64=false) rejects int64 arithmetic.
-	if reg.BinaryType(ast.OpAdd, rv(i64), rv(i), false).OK {
+	if reg.binaryType(ast.OpAdd, rv(i64), rv(i), false).OK {
 		t.Errorf("plain BinaryType must reject int64 arithmetic")
 	}
 }
@@ -164,7 +164,7 @@ func TestBinaryTypeBitwiseAndCompare(t *testing.T) {
 		{"enum int&int rejected", ast.OpBitAnd, byName("PlainRank"), i, false},
 	}
 	for _, tc := range bit {
-		v := reg.BinaryType(tc.op, rv(tc.l), rv(tc.r), false)
+		v := reg.binaryType(tc.op, rv(tc.l), rv(tc.r), false)
 		got, ok := v.Result, v.OK
 		if ok != tc.ok {
 			t.Errorf("%s: ok=%v want %v", tc.desc, ok, tc.ok)
@@ -195,7 +195,7 @@ func TestBinaryTypeBitwiseAndCompare(t *testing.T) {
 		{"vector < vector deferred", ast.OpLt, rv(sc(dialect.BuiltinVector3)), rv(sc(dialect.BuiltinVector3)), false},
 	}
 	for _, tc := range cmp {
-		v := reg.BinaryType(tc.op, tc.l, tc.r, false)
+		v := reg.binaryType(tc.op, tc.l, tc.r, false)
 		got, ok := v.Result, v.OK
 		if ok != tc.ok {
 			t.Errorf("%s: ok=%v want %v", tc.desc, ok, tc.ok)
@@ -206,7 +206,7 @@ func TestBinaryTypeBitwiseAndCompare(t *testing.T) {
 		}
 	}
 	// Invalid operand handles reject even equality.
-	if reg.BinaryType(ast.OpEq, rv(TypeHandle{}), rv(i), false).OK {
+	if reg.binaryType(ast.OpEq, rv(TypeHandle{}), rv(i), false).OK {
 		t.Errorf("invalid operand must reject equality")
 	}
 }
@@ -235,7 +235,7 @@ func TestGraphFieldCompoundVerdicts(t *testing.T) {
 		{"int64 &= int rejects (bitwise fold)", ast.OpBitAnd, i64, i, false},
 	}
 	for _, tc := range cases {
-		v := reg.TypeCompound(Place{Type: tc.want, Read: RuntimeValue(tc.want)}, tc.op, rv(tc.arg))
+		v := reg.typeCompound(Place{Type: tc.want, Read: RuntimeValue(tc.want)}, tc.op, rv(tc.arg))
 		if v.OK != tc.ok {
 			t.Errorf("%s: verdict OK=%v (fail=%v), want %v", tc.desc, v.OK, v.Fail, tc.ok)
 		}

@@ -34,7 +34,7 @@ func TestLitCastAction(t *testing.T) {
 		{"runtime defaults encode", sc(dialect.BuiltinInt), RuntimeValue(sc(dialect.BuiltinInt)), dialect.CastLitEncodeTarget},
 	}
 	for _, tc := range cases {
-		cr := r.Cast(tc.target, tc.val)
+		cr := r.cast(tc.target, tc.val)
 		if got := r.litCastAction(tc.target, tc.val, cr); got != tc.want {
 			t.Errorf("%s: litCastAction = %d, want %d (cast ok=%v rule=%q zero=%v/%v)", tc.desc, got, tc.want, cr.OK, cr.Rule, cr.LiteralZero, cr.HasLiteralZero)
 		}

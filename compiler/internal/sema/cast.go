@@ -152,14 +152,14 @@ var castRules = []contract.Row[castCtx, CastResult]{
 	{Rule: contract.Rule{ID: string(RuleCastLiteral), Why: "literal casts: int->int64 parsed, cross-scalar reads target zero slot, else target carrier zero slot", Source: "bind/binding_types.go bindLiteralCast"}, Try: func(x castCtx) (CastResult, bool) { return ruleCastLiteral(x.reg, x.target, x.value) }},
 }
 
-// Cast decides whether value may be cast to target, reporting
+// cast decides whether value may be cast to target, reporting
 // the first accepting rule in table order. The editor-snapshot
 // enum rule of (editorEnumCast, needs JSON-only editor enum
 // storage) is not represented: editor enums declared in parsed
 // files resolve through the registry and are covered by the
 // declared/enum-scalar rules; snapshot-only enums join with
 // the wire-ID metadata work.
-func (r *Registry) Cast(target TypeHandle, value CastValue) CastResult {
+func (r *Registry) cast(target TypeHandle, value CastValue) CastResult {
 	rejected := func() CastResult {
 		return CastResult{Reject: castRejectKind(r, target, value)}
 	}

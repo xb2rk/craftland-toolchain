@@ -24,10 +24,10 @@ func (r *Registry) tupleInfo(h TypeHandle) (SymbolID, DeclInfo, bool) {
 	return p.Target, info, ok
 }
 
-// TupleFieldType resolves one tuple field by name: its type
+// tupleFieldType resolves one tuple field by name: its type
 // and declaration slot (index among declared fields). Duplicate
 // declared names and untyped fields reject, as in.
-func (r *Registry) TupleFieldType(base TypeHandle, name string) (TypeHandle, int, bool) {
+func (r *Registry) tupleFieldType(base TypeHandle, name string) (TypeHandle, int, bool) {
 	_, info, ok := r.tupleInfo(base)
 	if !ok {
 		return TypeHandle{}, 0, false
@@ -72,12 +72,12 @@ type TupleFieldValue struct {
 	HasDefault  bool
 }
 
-// TupleLiteralPlan validates a tuple literal's overrides
+// tupleLiteralPlan validates a tuple literal's overrides
 // against the tuple declaration and returns the per-field
 // plan in declaration order. Unknown and duplicate override
 // names reject; present overrides must be assignable to the
 // field type (nil only where the field type is nullable).
-func (r *Registry) TupleLiteralPlan(target TypeHandle, overrides []NamedValue) ([]TupleFieldValue, bool) {
+func (r *Registry) tupleLiteralPlan(target TypeHandle, overrides []NamedValue) ([]TupleFieldValue, bool) {
 	_, info, ok := r.tupleInfo(target)
 	if !ok {
 		return nil, false
@@ -102,7 +102,7 @@ func (r *Registry) TupleLiteralPlan(target TypeHandle, overrides []NamedValue) (
 			Name: f.Name, Type: fh, Slot: i, HasDefault: f.Default != nil,
 		}
 		if ov, present := byName[f.Name]; present {
-			if !r.CompatibleValue(fh, ov, AssignCompat(false)) {
+			if !r.compatibleValue(fh, ov, AssignCompat(false)) {
 				return nil, false
 			}
 			fv.HasOverride = true

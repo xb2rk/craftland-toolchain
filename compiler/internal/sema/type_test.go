@@ -40,7 +40,7 @@ func typeModule(t *testing.T, reg *Registry) Module {
 
 func resolveOK(t *testing.T, reg *Registry, from Module, dt ast.DomainType) TypeHandle {
 	t.Helper()
-	h, ok := reg.ResolveType(from, dt)
+	h, ok := reg.resolveType(from, dt)
 	if !ok || !h.Valid() {
 		t.Fatalf("ResolveType(%+v) = %+v/%v, want valid handle", dt.Type, h, ok)
 	}
@@ -67,7 +67,7 @@ func TestResolveTypeHandles(t *testing.T) {
 		t.Fatalf("BuiltinEnum handle = %+v", h.Payload)
 	}
 	// Unknown names are invalid handles, never guesses.
-	if h, ok := reg.ResolveType(from, namedType("NoSuchType")); ok || h.Valid() {
+	if h, ok := reg.resolveType(from, namedType("NoSuchType")); ok || h.Valid() {
 		t.Fatalf("unknown type = %+v/%v, want invalid", h, ok)
 	}
 	// Collections and inline function types are structural.
@@ -255,7 +255,7 @@ func TestAssignableSameMirrorBuiltin(t *testing.T) {
 	if !fitsType(reg, byName(reg, "NewSwitchType"), byName(reg, "LegacySwitchType"), false) {
 		t.Errorf("enum pair sharing mirror ID 247 must assign")
 	}
-	res := reg.Cast(byName(reg, "NewSwitchType"), RuntimeValue(byName(reg, "LegacySwitchType")))
+	res := reg.cast(byName(reg, "NewSwitchType"), RuntimeValue(byName(reg, "LegacySwitchType")))
 	if !res.OK {
 		t.Errorf("cast across same-mirror enum pair must accept, got %+v", res)
 	}
@@ -341,7 +341,7 @@ func TestMapEntityAndAliasIntersection(t *testing.T) {
 	}
 	// Malformed generic arity does not resolve.
 	bad := ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeGeneric, Name: "List", Family: ast.FamilyList}}
-	if h, ok := reg.ResolveType(from, bad); ok || h.Valid() {
+	if h, ok := reg.resolveType(from, bad); ok || h.Valid() {
 		t.Errorf("List<> without args must not resolve, got %+v", h)
 	}
 
@@ -431,7 +431,7 @@ func TestBareEntityResolution(t *testing.T) {
 		"Map<string,int>": resolveOK(t, reg, from, ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeGeneric,
 			Name: "Map", Family: ast.FamilyMap, Args: []ast.DomainType{namedType("string"), namedType("int")}}}),
 	} {
-		if !reg.NilAssignable(h) {
+		if !reg.nilAssignable(h) {
 			t.Errorf("nil must assign to %s (stock probe)", name)
 		}
 	}
@@ -494,7 +494,7 @@ func TestNilAssignable(t *testing.T) {
 	}
 	for _, tc := range cases {
 		h := resolveOK(t, reg, from, namedType(tc.name))
-		if got := reg.NilAssignable(h); got != tc.ok {
+		if got := reg.nilAssignable(h); got != tc.ok {
 			t.Errorf("NilAssignable(%s) = %v, want %v", tc.name, got, tc.ok)
 		}
 	}

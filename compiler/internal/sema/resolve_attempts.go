@@ -75,7 +75,7 @@ var (
 // ordered attempts; ambiguous/found stop the scan.
 func (r *Registry) resolveNamedByAttempts(from Module, name string, attempts []attempt) (SymbolID, bool) {
 	for _, at := range attempts {
-		res := r.Resolve(from, at.origin, at.kind, name, at.prelude)
+		res := r.resolve(from, at.origin, at.kind, name, at.prelude)
 		if res.Status == LookupAmbiguous {
 			return SymbolID{}, false
 		}

@@ -117,26 +117,26 @@ func TestRegistryVisibility(t *testing.T) {
 	helper := Module{Origin: OriginProject, Path: "project/Helper.fcg"}
 	types := Module{Origin: OriginProject, Path: "project/Types.fcc"}
 
-	if !reg.Visible(helper, helper, "", "Helper") {
+	if !reg.visible(helper, helper, "", "Helper") {
 		t.Errorf("same-module must be visible")
 	}
-	if !reg.Visible(main, helper, "", "Helper") {
+	if !reg.visible(main, helper, "", "Helper") {
 		t.Errorf("part import Ident=Helper must make Helper visible")
 	}
-	if reg.Visible(main, helper, "", "Other") {
+	if reg.visible(main, helper, "", "Other") {
 		t.Errorf("part import Ident=Helper must hide other names")
 	}
-	if !reg.Visible(main, types, "", "ScoreRank") {
+	if !reg.visible(main, types, "", "ScoreRank") {
 		t.Errorf("library import (empty Ident) must make any name visible")
 	}
-	if reg.Visible(helper, types, "", "ScoreRank") {
+	if reg.visible(helper, types, "", "ScoreRank") {
 		t.Errorf("unimported module must not be visible")
 	}
-	if got := reg.QualifiedImport(main, "A", "Widget"); got != (Module{Origin: OriginProject, Path: "project/AmbA.fcc"}) {
+	if got := reg.qualifiedImport(main, "A", "Widget"); got != (Module{Origin: OriginProject, Path: "project/AmbA.fcc"}) {
 		t.Errorf("QualifiedImport A.Widget = %+v", got)
 	}
 	dup := reg.SourceModule("project/DupAlias.fcg")
-	if got := reg.QualifiedImport(dup, "Same", "Widget"); got.Path != "" {
+	if got := reg.qualifiedImport(dup, "Same", "Widget"); got.Path != "" {
 		t.Errorf("duplicated alias must resolve to zero module, got %+v", got)
 	}
 }
@@ -147,11 +147,11 @@ func TestRegistryResolveAmbiguity(t *testing.T) {
 	reg := buildFixtureRegistry(t)
 	main := reg.SourceModule("project/Main.fcg")
 
-	res := reg.Resolve(main, OriginProject, KindComponent, "Widget", false)
+	res := reg.resolve(main, OriginProject, KindComponent, "Widget", false)
 	if res.Status != LookupAmbiguous || len(res.Candidates) != 2 {
 		t.Fatalf("unqualified Widget = %+v (candidates %d), want Ambiguous/2", res.Status, len(res.Candidates))
 	}
-	res = reg.Resolve(main, OriginProject, KindComponent, "A.Widget", false)
+	res = reg.resolve(main, OriginProject, KindComponent, "A.Widget", false)
 	if res.Status != LookupFound {
 		t.Fatalf("qualified A.Widget = %+v, want Found", res.Status)
 	}
@@ -171,20 +171,20 @@ func TestRegistryPreludeFallback(t *testing.T) {
 	reg := buildFixtureRegistry(t)
 	types := reg.SourceModule("project/Types.fcc") // does not import StdLibrary
 
-	res := reg.Resolve(types, OriginBuiltin, KindEnum, "ScoreKind", true)
+	res := reg.resolve(types, OriginBuiltin, KindEnum, "ScoreKind", true)
 	if res.Status != LookupNotFound {
 		t.Fatalf("project-module prelude enum = %+v, want NotFound (import required)", res.Status)
 	}
 	builtin := reg.SourceModule("StdLibrary.fcc")
-	res = reg.Resolve(builtin, OriginBuiltin, KindEnum, "ScoreKind", true)
+	res = reg.resolve(builtin, OriginBuiltin, KindEnum, "ScoreKind", true)
 	if res.Status != LookupFound {
 		t.Fatalf("builtin-origin prelude enum = %+v, want Found", res.Status)
 	}
-	res = reg.Resolve(types, OriginBuiltin, KindEnum, "ScoreKind", false)
+	res = reg.resolve(types, OriginBuiltin, KindEnum, "ScoreKind", false)
 	if res.Status != LookupNotFound {
 		t.Fatalf("strict enum = %+v, want NotFound", res.Status)
 	}
-	res = reg.Resolve(types, OriginBuiltin, KindEnum, "Core.ScoreKind", true)
+	res = reg.resolve(types, OriginBuiltin, KindEnum, "Core.ScoreKind", true)
 	if res.Status != LookupNotFound {
 		t.Fatalf("qualified prelude must not fall back, got %+v", res.Status)
 	}
@@ -212,11 +212,11 @@ func TestRegistryKindsAndMembers(t *testing.T) {
 	}
 
 	main := reg.SourceModule("project/Main.fcg")
-	res := reg.Resolve(main, OriginProject, KindGraph, "Helper", false)
+	res := reg.resolve(main, OriginProject, KindGraph, "Helper", false)
 	if res.Status != LookupFound {
 		t.Fatalf("Helper graph = %+v, want Found", res.Status)
 	}
-	members := reg.MembersOf(res.Symbol.ID)
+	members := reg.membersOf(res.Symbol.ID)
 	kinds := map[Kind]int{}
 	for _, m := range members {
 		kinds[m.ID.Kind]++
@@ -243,11 +243,11 @@ func TestRegistryTupleComponentMembers(t *testing.T) {
 		{KindTuple, "ScorePair", 2},
 		{KindComponent, "ScoreView", 2},
 	} {
-		res := reg.Resolve(main, OriginProject, tc.kind, "Types."+tc.name, false)
+		res := reg.resolve(main, OriginProject, tc.kind, "Types."+tc.name, false)
 		if res.Status != LookupFound {
 			t.Fatalf("%s resolve = %+v, want Found", tc.name, res.Status)
 		}
-		if got := len(reg.MembersOf(res.Symbol.ID)); got != tc.want {
+		if got := len(reg.membersOf(res.Symbol.ID)); got != tc.want {
 			t.Errorf("%s members = %d, want %d", tc.name, got, tc.want)
 		}
 	}
@@ -352,15 +352,15 @@ func TestRegistryMoreBranches(t *testing.T) {
 		enumFile("B1.fcc", "DupEnum"), enumFile("B2.fcc", "DupEnum"), enumFile("B3.fcc", "OtherEnum"),
 	}, nil, nil)
 	ents := reg.Entries(KindGraph, "G")
-	members := reg.MembersOf(ents[0].Symbol.ID)
+	members := reg.membersOf(ents[0].Symbol.ID)
 	if len(members) != 1 || members[0].ID.Kind != KindEvent || members[0].ID.Name != "Seg.Tick" {
 		t.Fatalf("listener member = %+v", members)
 	}
-	res := reg.Resolve(reg.SourceModule("project/G.fcg"), OriginBuiltin, KindEnum, "DupEnum", true)
+	res := reg.resolve(reg.SourceModule("project/G.fcg"), OriginBuiltin, KindEnum, "DupEnum", true)
 	if res.Status != LookupNotFound {
 		t.Fatalf("project-module enum prelude = %+v (%d), want NotFound (import required)", res.Status, len(res.Candidates))
 	}
-	res = reg.Resolve(reg.SourceModule("B3.fcc"), OriginBuiltin, KindEnum, "DupEnum", true)
+	res = reg.resolve(reg.SourceModule("B3.fcc"), OriginBuiltin, KindEnum, "DupEnum", true)
 	if res.Status != LookupAmbiguous || len(res.Candidates) != 2 {
 		t.Fatalf("ambiguous prelude fallback = %+v (%d), want Ambiguous/2", res.Status, len(res.Candidates))
 	}
@@ -423,7 +423,7 @@ static graph G {
 	if len(ents) != 1 {
 		t.Fatalf("component Foo entries = %d, want 1 merged canonical", len(ents))
 	}
-	members := reg.MembersOf(ents[0].Symbol.ID)
+	members := reg.membersOf(ents[0].Symbol.ID)
 	if len(members) != 2 {
 		t.Fatalf("Foo members = %d, want unioned A+B", len(members))
 	}
@@ -799,20 +799,20 @@ partial component Player {
 			builtinOwner = e.Symbol.ID
 		}
 	}
-	declOwner, fd, ok := reg.FieldDecl(editorOwner, "HP")
+	declOwner, fd, ok := reg.fieldDecl(editorOwner, "HP")
 	if !ok || fd == nil {
 		t.Fatalf("FieldDecl must find builtin HP from editor owner")
 	}
 	if declOwner.Module.Origin != OriginBuiltin {
 		t.Fatalf("HP declaring owner origin = %v, want builtin", declOwner.Module.Origin)
 	}
-	if p := reg.FieldPlatform(editorOwner, "HP"); p != PlatformServer {
+	if p := reg.fieldPlatform(editorOwner, "HP"); p != PlatformServer {
 		t.Fatalf("FieldPlatform(HP) = %v, want server", p)
 	}
-	if _, _, ok := reg.FieldDecl(builtinOwner, "Name"); !ok {
+	if _, _, ok := reg.fieldDecl(builtinOwner, "Name"); !ok {
 		t.Fatalf("FieldDecl must find editor Name from builtin owner")
 	}
-	bases := reg.ComponentBases("Player")
+	bases := reg.componentBases("Player")
 	if len(bases) != 1 {
 		t.Fatalf("ComponentBases(Player) = %d, want 1", len(bases))
 	}
@@ -885,7 +885,7 @@ func TestRegistryDeclareGraphMembers(t *testing.T) {
 	if len(ents) != 1 {
 		t.Fatalf("Entries(graph Ext) = %d, want 1", len(ents))
 	}
-	members := reg.MembersOf(ents[0].Symbol.ID)
+	members := reg.membersOf(ents[0].Symbol.ID)
 	if len(members) != 2 || members[0].ID.Kind != KindField || members[1].ID.Kind != KindFunc {
 		t.Fatalf("declare members = %+v", members)
 	}

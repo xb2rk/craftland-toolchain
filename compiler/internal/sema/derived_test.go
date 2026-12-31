@@ -89,16 +89,16 @@ func TestDerivedKeyShapes(t *testing.T) {
 		{"list of named enum", listTypeOf(byName("Mood")), `List["enum:project/Types.fcc:Mood"]`},
 	}
 	for _, tc := range cases {
-		got, ok := reg.DerivedKey(tc.h)
+		got, ok := reg.derivedKey(tc.h)
 		if !ok || got != tc.want {
 			t.Errorf("%s: DerivedKey = %q/%v, want %q", tc.desc, got, ok, tc.want)
 		}
 	}
 	// Scalars and named types are not derived shapes.
-	if _, ok := reg.DerivedKey(intH); ok {
+	if _, ok := reg.derivedKey(intH); ok {
 		t.Errorf("scalar must have no derived key")
 	}
-	if _, ok := reg.DerivedKey(byName("Mood")); ok {
+	if _, ok := reg.derivedKey(byName("Mood")); ok {
 		t.Errorf("named enum must have no derived key")
 	}
 	// Every named kind spells kind:module:name inside identities.
@@ -106,7 +106,7 @@ func TestDerivedKeyShapes(t *testing.T) {
 		"Animal": "type", "Mood": "enum", "Pair": "tuple",
 		"ScoreText": "alias", "View": "component", "ScoreFunc": "funcpoint",
 	} {
-		key, ok := reg.DerivedKey(listTypeOf(byName(name)))
+		key, ok := reg.derivedKey(listTypeOf(byName(name)))
 		want := "List[\"" + kind + ":project/Types.fcc:" + name + "\"]"
 		if !ok || key != want {
 			t.Errorf("List<%s> key = %q/%v, want %q", name, key, ok, want)
@@ -126,7 +126,7 @@ func TestDerivedTypeIDFuncShapes(t *testing.T) {
 	if !ok || id == 0 {
 		t.Fatalf("inline func intern = %d/%v", id, ok)
 	}
-	key, _ := reg.FuncClassKey(inline)
+	key, _ := reg.funcClassKey(inline)
 	found := false
 	for _, dt := range al.DerivedTypes() {
 		if dt.Key == key && dt.Kind == "func" && len(dt.Parts) == 0 {
@@ -149,7 +149,7 @@ func TestDerivedTypeIDFuncShapes(t *testing.T) {
 		Args: []ast.DomainType{namedType("View")},
 	}}}
 	entFunc := funcHandle(t, reg, from, false, []ast.ParamWithOut{entParam}, "int")
-	fk, ok := reg.FuncClassKey(entFunc)
+	fk, ok := reg.funcClassKey(entFunc)
 	wantFK := `runtime:func:{"Async":false,"Params":["entity\u003ccomponent:project/Types.fcc:View\u003e"],"Result":"int"}`
 	if !ok || fk != wantFK {
 		t.Errorf("entity-param func class = %q/%v, want %q", fk, ok, wantFK)
@@ -161,26 +161,26 @@ func TestFuncClassKey(t *testing.T) {
 	intParam := ast.ParamWithOut{Name: "v", Type: namedType("int")}
 
 	inline := funcHandle(t, reg, from, false, []ast.ParamWithOut{intParam}, "int")
-	got, ok := reg.FuncClassKey(inline)
+	got, ok := reg.funcClassKey(inline)
 	want := `runtime:func:{"Async":false,"Params":["int"],"Result":"int"}`
 	if !ok || got != want {
 		t.Fatalf("inline func class = %q/%v, want %q", got, ok, want)
 	}
 	// Parameter names are not identity.
 	renamed := funcHandle(t, reg, from, false, []ast.ParamWithOut{{Name: "other", Type: namedType("int")}}, "int")
-	got2, _ := reg.FuncClassKey(renamed)
+	got2, _ := reg.funcClassKey(renamed)
 	if got2 != want {
 		t.Errorf("renamed param changed func class: %q vs %q", got2, want)
 	}
 	// Async is identity.
 	asyncH := funcHandle(t, reg, from, true, []ast.ParamWithOut{intParam}, "int")
-	got3, _ := reg.FuncClassKey(asyncH)
+	got3, _ := reg.funcClassKey(asyncH)
 	if got3 == want {
 		t.Errorf("async func must differ from sync func class")
 	}
 	// Named funcpoint keys by declaration site.
 	scoreFunc := resolveOK(t, reg, from, namedType("ScoreFunc"))
-	got4, ok := reg.FuncClassKey(scoreFunc)
+	got4, ok := reg.funcClassKey(scoreFunc)
 	want4 := "runtime:func-declaration:project/Types.fcc:ScoreFunc"
 	if !ok || got4 != want4 {
 		t.Errorf("named funcpoint class = %q/%v, want %q", got4, ok, want4)
@@ -284,7 +284,7 @@ func TestDerivedTypeIDFailClosed(t *testing.T) {
 	if id, ok := reg.DerivedTypeID(ent); !ok || id != wantView {
 		t.Errorf("entity<View> = %d/%v, want inner View ID %d", id, ok, wantView)
 	}
-	if _, ok := reg.DerivedKey(ent); ok {
+	if _, ok := reg.derivedKey(ent); ok {
 		t.Errorf("entity generic must have no derived key")
 	}
 	// After freeze, new shapes fail closed and record the miss.
@@ -327,7 +327,7 @@ func TestDerivedBareEntityNumeric(t *testing.T) {
 		t.Fatalf("bare entity must not intern a derived entry")
 	}
 	listBare := ListType(bare)
-	if key, ok := reg.DerivedKey(listBare); !ok || key != `List["entity"]` {
+	if key, ok := reg.derivedKey(listBare); !ok || key != `List["entity"]` {
 		t.Fatalf("List<entity> key = %q/%v, want List[\"entity\"]", key, ok)
 	}
 	id, ok := reg.DerivedTypeID(listBare)
@@ -347,7 +347,7 @@ func TestDerivedBareEntityNumeric(t *testing.T) {
 	// (the pre-intern walk keys off checker handles).
 	intH := ScalarType(dialect.BuiltinInt)
 	mapH := MapType(bare, intH)
-	if key, ok := reg.DerivedKey(mapH); !ok || key != `Map["entity","int"]` {
+	if key, ok := reg.derivedKey(mapH); !ok || key != `Map["entity","int"]` {
 		t.Errorf("Map<entity,int> key = %q/%v", key, ok)
 	}
 	resolved := resolveOK(t, reg, from, ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeGeneric,
