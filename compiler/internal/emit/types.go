@@ -71,7 +71,7 @@ func pinOf(c dialect.BuiltinType) (uint64, bool) {
 }
 
 // storageTypeIDOK reads the storage projection stamped by
-// lower (sema's storageRules table). Emit never
+// lower (sema's TypeIDs projections). Emit never
 // re-resolves a type name or recovers identity: a missing
 // stamp is a miss the caller diagnoses, fail-closed.
 func (b *builder) storageTypeIDOK(t ir.TypeRef) (uint64, bool) {

@@ -72,7 +72,7 @@ var carrierBehaviorAllowlist = map[string]map[string]string{
 		"isEntityType":   "entity-carrier identity predicate",
 	},
 	"sema/collections.go":  {"ListLiteralResult": "object-element expectation shape for list literals"},
-	"sema/storage_ids.go":  {"*": "storageRules table owns storage/derived ID projection; its carrier checks are storage decisions"},
+	"sema/storage_ids.go":  {"*": "TypeIDs projection owns storage/derived ID decisions; its carrier checks are storage decisions"},
 	"sema/type_resolve.go": {"scalarByName": "generic family spelling -> handle construction in type resolution"},
 }
 

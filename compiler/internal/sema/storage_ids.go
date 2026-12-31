@@ -2,7 +2,6 @@ package sema
 
 import (
 	"craftland/compiler/internal/alloc"
-	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/frontend/ast"
 )
@@ -12,117 +11,69 @@ import (
 // wire-joined identity), and Return (Property/enum results
 // carry their own IDs, not storage).
 
-// storageCtx is the per-question input of storage resolution.
-type storageCtx struct {
-	reg *Registry
-	h   TypeHandle
-}
-
-// storageRules is the ordered storage decision list, ported
-// from emit's storageTypeIDOK onto the
-// shared contract runner. Row order is semantics: where
-// payloads overlap (enum element pin before the generic named
-// fallthrough, funcpoint derived before allocated lookup) the
-// earlier row wins. IR TypeAlias roots never reach this table
-// (they have no handle); lower stamps them object/0 directly,
-// mirroring emit's name-less alias branch.
-var storageRules = []contract.Row[storageCtx, dialect.ID]{
-	{Rule: contract.Rule{ID: "storage-unknown-sentinel", Why: "invalid handle yields the RetSub sentinel", Source: "storageTypeIDFor unknown branch"}, Try: func(x storageCtx) (dialect.ID, bool) {
-		if !x.h.Valid() {
-			return dialect.RetSub, true
-		}
-		return 0, false
-	}},
-	{Rule: contract.Rule{ID: "storage-tuple-erased", Why: "tuple storage is the erased List<object> mirror type", Source: "storageTypeIDFor tuple branch"}, Try: func(x storageCtx) (dialect.ID, bool) {
-		p, ok := x.h.Payload.(*NamedTypePayload)
-		if !ok || p.Target.Kind != KindTuple {
-			return 0, false
-		}
-		return x.reg.mirrorTypeID(erasedListTypeName)
-	}},
-	{Rule: contract.Rule{ID: "storage-func-shape", Why: "inline func storage is the FuncPoint carrier", Source: "storageTypeIDFor func branch"}, Try: func(x storageCtx) (dialect.ID, bool) {
-		if _, ok := x.h.Payload.(*FuncTypePayload); !ok {
-			return 0, false
-		}
-		return x.reg.mirrorTypeID(funcPointTypeName)
-	}},
-	{Rule: contract.Rule{ID: "storage-property-int64", Why: "Property carrier stores as int64", Source: "storageTypeIDFor property branch"}, Try: func(x storageCtx) (dialect.ID, bool) {
-		p, ok := x.h.Payload.(*ScalarTypePayload)
-		if !ok || p.Carrier != dialect.BuiltinProperty {
-			return 0, false
-		}
-		return pinID(dialect.BuiltinInt64)
-	}},
-	{Rule: contract.Rule{ID: "storage-enum-element", Why: "enum storage is its element carrier pin", Source: "enumElementTypeID via carrier table"}, Try: func(x storageCtx) (dialect.ID, bool) {
-		p, ok := x.h.Payload.(*NamedTypePayload)
-		if !ok || p.Target.Kind != KindEnum {
-			return 0, false
-		}
-		car, ok := x.reg.ScalarCarrier(x.h)
-		if !ok {
-			return 0, false
-		}
-		return pinID(car)
-	}},
-	{Rule: contract.Rule{ID: "storage-entity", Why: "entity<T> storage: bare pin, graph-owner derived ID, else component/declared ID", Source: "typid.go entity storage"}, Try: func(x storageCtx) (dialect.ID, bool) {
-		p, ok := x.h.Payload.(*GenericTypePayload)
-		if !ok || p.Family != dialect.FamilyEntity {
-			return 0, false
-		}
-		return x.entityStorageID(p)
-	}},
-	{Rule: contract.Rule{ID: "storage-list-erased", Why: "List<T> storage is the erased List<object> mirror type", Source: "storageTypeIDFor list branch"}, Try: func(x storageCtx) (dialect.ID, bool) {
-		if _, ok := x.h.Payload.(*ListTypePayload); !ok {
-			return 0, false
-		}
-		return x.reg.mirrorTypeID(erasedListTypeName)
-	}},
-	{Rule: contract.Rule{ID: "storage-map-erased", Why: "Map<K,V> storage is the erased Map<object, object> mirror type", Source: "storageTypeIDFor map branch"}, Try: func(x storageCtx) (dialect.ID, bool) {
-		if _, ok := x.h.Payload.(*MapTypePayload); !ok {
-			return 0, false
-		}
-		return x.reg.mirrorTypeID(erasedMapTypeName)
-	}},
-	{Rule: contract.Rule{ID: "storage-funcpoint-derived", Why: "named funcpoint storage is its interned derived ID", Source: "typeIDOfSource funcpoint branch"}, Try: func(x storageCtx) (dialect.ID, bool) {
-		p, ok := x.h.Payload.(*NamedTypePayload)
-		if !ok || p.Target.Kind != KindFuncPoint {
-			return 0, false
-		}
-		return x.reg.DerivedTypeID(x.h)
-	}},
-	{Rule: contract.Rule{ID: "storage-scalar-pin", Why: "scalar storage is the carrier pin", Source: "typeIDOfSource scalar branch"}, Try: func(x storageCtx) (dialect.ID, bool) {
-		p, ok := x.h.Payload.(*ScalarTypePayload)
-		if !ok {
-			return 0, false
+// storageID resolves the storage projection directly by
+// payload shape. Order mirrors the former storageRules
+// table: tuple/funcpoint/enum special cases first, then the
+// generic named fallthrough (allocated, wire, scalar pin).
+// IR TypeAlias roots never reach here (they have no handle);
+// lower stamps them object/0 directly.
+func (r *Registry) storageID(h TypeHandle) (dialect.ID, bool) {
+	if !h.Valid() {
+		return dialect.RetSub, true
+	}
+	switch p := h.Payload.(type) {
+	case *ScalarTypePayload:
+		if p.Carrier == dialect.BuiltinProperty {
+			if id, ok := pinID(dialect.BuiltinInt64); ok {
+				return id, true
+			}
 		}
 		return pinID(p.Carrier)
-	}},
-	{Rule: contract.Rule{ID: "storage-named-allocated", Why: "project named types store as their allocated ID", Source: "typeIDOfSource allocated branch"}, Try: func(x storageCtx) (dialect.ID, bool) {
-		if _, ok := x.h.Payload.(*NamedTypePayload); !ok {
-			return 0, false
+	case *NamedTypePayload:
+		switch p.Target.Kind {
+		case KindTuple:
+			if id, ok := r.mirrorTypeID(erasedListTypeName); ok {
+				return id, true
+			}
+		case KindEnum:
+			if car, ok := r.ScalarCarrier(h); ok {
+				if id, ok := pinID(car); ok {
+					return id, true
+				}
+			}
+		case KindFuncPoint:
+			if id, ok := r.DerivedTypeID(h); ok {
+				return id, true
+			}
 		}
-		return x.reg.declaredOfNamed(x.h)
-	}},
-	{Rule: contract.Rule{ID: "storage-named-wire", Why: "builtin/editor named types store as their joined wire ID", Source: "typeIDOfSource mirror/editor branch"}, Try: func(x storageCtx) (dialect.ID, bool) {
-		p, ok := x.h.Payload.(*NamedTypePayload)
-		if !ok {
-			return 0, false
+		return r.namedStorageID(h, p.Target)
+	case *FuncTypePayload:
+		return r.mirrorTypeID(funcPointTypeName)
+	case *ListTypePayload:
+		return r.mirrorTypeID(erasedListTypeName)
+	case *MapTypePayload:
+		return r.mirrorTypeID(erasedMapTypeName)
+	case *GenericTypePayload:
+		if p.Family == dialect.FamilyEntity {
+			return r.entityStorageID(h, p)
 		}
-		if id, ok := x.reg.WireID(p.Target); ok {
-			return id, true
-		}
-		return 0, false
-	}},
-	{Rule: contract.Rule{ID: "storage-named-scalar-pin", Why: "named type over a scalar carrier stores as that carrier pin", Source: "typeIDOfSource carrier fallback"}, Try: func(x storageCtx) (dialect.ID, bool) {
-		if _, ok := x.h.Payload.(*NamedTypePayload); !ok {
-			return 0, false
-		}
-		car, ok := x.reg.ScalarCarrier(x.h)
-		if !ok {
-			return 0, false
-		}
+	}
+	return 0, false
+}
+
+// namedStorageID is the generic named-type fallthrough:
+// allocated ID, then joined wire ID, then scalar pin.
+func (r *Registry) namedStorageID(h TypeHandle, target SymbolID) (dialect.ID, bool) {
+	if id, ok := r.declaredOfNamed(h); ok {
+		return id, true
+	}
+	if id, ok := r.WireID(target); ok {
+		return id, true
+	}
+	if car, ok := r.ScalarCarrier(h); ok {
 		return pinID(car)
-	}},
+	}
+	return 0, false
 }
 
 const (
@@ -139,7 +90,7 @@ func (r *Registry) TypeIDs(h TypeHandle) dialect.TypeIDs {
 	if id, ok := r.declaredID(h); ok {
 		out.Declared, out.HasDeclared = id, true
 	}
-	if id, _, ok := contract.RunOrdered(storageCtx{reg: r, h: h}, storageRules); ok {
+	if id, ok := r.storageID(h); ok {
 		out.Storage, out.HasStorage = id, true
 	}
 	if id, ok := r.returnID(h, out); ok {
@@ -148,61 +99,29 @@ func (r *Registry) TypeIDs(h TypeHandle) dialect.TypeIDs {
 	return out
 }
 
-// declaredCtx is the per-question input of declared-ID
-// resolution (the identity lower records as SymbolID).
-type declaredCtx struct {
-	reg *Registry
-	h   TypeHandle
-}
-
-// declaredRules is the ordered declared-ID decision list (D2:
-// one table per projection question, like storageRules). Rows
-// are disjoint by payload shape except funcpoint-named, which
-// must precede the allocated-named row.
-var declaredRules = []contract.Row[declaredCtx, dialect.ID]{
-	{Rule: contract.Rule{ID: "declared-scalar-pin", Why: "scalar declared identity is its carrier pin", Source: "typid.go scalar branch"}, Try: func(x declaredCtx) (dialect.ID, bool) {
-		p, ok := x.h.Payload.(*ScalarTypePayload)
-		if !ok {
-			return 0, false
-		}
-		return pinID(p.Carrier)
-	}},
-	{Rule: contract.Rule{ID: "declared-funcpoint-derived", Why: "named funcpoint declared identity is its interned derived ID", Source: "typid.go funcpoint branch"}, Try: func(x declaredCtx) (dialect.ID, bool) {
-		p, ok := x.h.Payload.(*NamedTypePayload)
-		if !ok || p.Target.Kind != KindFuncPoint {
-			return 0, false
-		}
-		return x.reg.DerivedTypeID(x.h)
-	}},
-	{Rule: contract.Rule{ID: "declared-structural-derived", Why: "structural shapes declared identity is the interned derived ID", Source: "derivedTypeOf"}, Try: func(x declaredCtx) (dialect.ID, bool) {
-		switch x.h.Payload.(type) {
-		case *ListTypePayload, *MapTypePayload, *FuncTypePayload, *GenericTypePayload:
-			return x.reg.DerivedTypeID(x.h)
-		}
-		return 0, false
-	}},
-	{Rule: contract.Rule{ID: "declared-named-allocated", Why: "project named types declared identity is the allocated ID (never the wire join)", Source: "typid.go allocated branch"}, Try: func(x declaredCtx) (dialect.ID, bool) {
-		if _, ok := x.h.Payload.(*NamedTypePayload); !ok {
-			return 0, false
-		}
-		return x.reg.declaredOfNamed(x.h)
-	}},
-	{Rule: contract.Rule{ID: "declared-named-wire", Why: "builtin/editor named types without allocation carry their joined wire ID as declared identity (stock TypeProp.Type for editor enums, probe 2026-12-30)", Source: "typid.go mirror/editor branch"}, Try: func(x declaredCtx) (dialect.ID, bool) {
-		p, ok := x.h.Payload.(*NamedTypePayload)
-		if !ok {
-			return 0, false
-		}
-		return x.reg.WireID(p.Target)
-	}},
-}
-
-// declaredID mirrors the identity lower recorded as SymbolID:
-// allocated ID for project named types (never the wire join),
-// interned derived ID for structural shapes, carrier pin for
-// scalars.
+// declaredID mirrors the identity lower records as
+// SymbolID: carrier pin for scalars, interned derived ID for
+// structural shapes and named funcpoints, allocated ID for
+// project named types (never the wire join), then the joined
+// wire ID for stock named types.
 func (r *Registry) declaredID(h TypeHandle) (dialect.ID, bool) {
-	id, _, ok := contract.RunOrdered(declaredCtx{reg: r, h: h}, declaredRules)
-	return id, ok
+	switch p := h.Payload.(type) {
+	case *ScalarTypePayload:
+		return pinID(p.Carrier)
+	case *NamedTypePayload:
+		if p.Target.Kind == KindFuncPoint {
+			if id, ok := r.DerivedTypeID(h); ok {
+				return id, true
+			}
+		}
+		if id, ok := r.declaredOfNamed(h); ok {
+			return id, true
+		}
+		return r.WireID(p.Target)
+	case *ListTypePayload, *MapTypePayload, *FuncTypePayload, *GenericTypePayload:
+		return r.DerivedTypeID(h)
+	}
+	return 0, false
 }
 
 func (r *Registry) declaredOfNamed(h TypeHandle) (dialect.ID, bool) {
@@ -218,79 +137,54 @@ func (r *Registry) declaredOfNamed(h TypeHandle) (dialect.ID, bool) {
 	return id, ok && id != 0
 }
 
-// returnCtx is the per-question input of return-ID resolution:
-// the handle plus its already-computed declared/storage
-// projections (rows may fall back to them in order).
-type returnCtx struct {
-	reg *Registry
-	h   TypeHandle
-	set dialect.TypeIDs
-}
-
-// returnRules is the ordered return-ID decision list (D2): the
-// returnTypeID overrides on top of the storage projection.
-// Row order is semantics where shapes overlap (project enum
-// declared before stock-enum wire join; entity derived before
-// the storage fallback).
-var returnRules = []contract.Row[returnCtx, dialect.ID]{
-	{Rule: contract.Rule{ID: "return-property", Why: "Property results carry the Property identity, not the int64 storage carrier", Source: "returnTypeID Property branch"}, Try: func(x returnCtx) (dialect.ID, bool) {
-		p, ok := x.h.Payload.(*ScalarTypePayload)
-		if !ok || p.Carrier != dialect.BuiltinProperty {
-			return 0, false
-		}
-		if id, ok := x.reg.mirrorTypeID(dialect.BuiltinProperty.Name()); ok {
-			return id, true
-		}
-		// The carrier pin is validated fail-closed at dialect
-		// load, so this miss is unreachable in practice; if it
-		// ever misses, the storage fallback below applies.
-		return pinID(dialect.BuiltinProperty)
-	}},
-	{Rule: contract.Rule{ID: "return-enum-project", Why: "project enum results carry their allocated declared ID", Source: "returnTypeID project-enum branch"}, Try: func(x returnCtx) (dialect.ID, bool) {
-		p, ok := x.h.Payload.(*NamedTypePayload)
-		if !ok || p.Target.Kind != KindEnum || p.Target.Origin != OriginProject || !x.set.HasDeclared {
-			return 0, false
-		}
-		return x.set.Declared, true
-	}},
-	{Rule: contract.Rule{ID: "return-enum-stock", Why: "stock enum results carry their joined wire ID", Source: "returnTypeID editor/builtin-enum branch"}, Try: func(x returnCtx) (dialect.ID, bool) {
-		p, ok := x.h.Payload.(*NamedTypePayload)
-		if !ok || p.Target.Kind != KindEnum || p.Target.Origin == OriginProject {
-			return 0, false
-		}
-		return x.reg.WireID(p.Target)
-	}},
-	{Rule: contract.Rule{ID: "return-func-declared", Why: "inline func results carry their interned derived ID", Source: "returnTypeID func branch"}, Try: func(x returnCtx) (dialect.ID, bool) {
-		if _, ok := x.h.Payload.(*FuncTypePayload); !ok || !x.set.HasDeclared {
-			return 0, false
-		}
-		return x.set.Declared, true
-	}},
-	{Rule: contract.Rule{ID: "return-entity-derived", Why: "entity<T> results carry the derived entity return ID, editor-gated", Source: "entityReturnBinding + returnTypeID"}, Try: func(x returnCtx) (dialect.ID, bool) {
-		p, ok := x.h.Payload.(*GenericTypePayload)
-		if !ok || p.Family != dialect.FamilyEntity || !x.reg.hasEditor {
-			return 0, false
-		}
-		return x.reg.entityReturnID(p)
-	}},
-	{Rule: contract.Rule{ID: "return-storage-fallback", Why: "unmatched results follow the storage projection", Source: "returnTypeID storage fallthrough"}, Try: func(x returnCtx) (dialect.ID, bool) {
-		if !x.set.HasStorage {
-			return 0, false
-		}
-		return x.set.Storage, true
-	}},
-}
-
 // returnID applies the returnTypeID overrides on top of the
-// storage projection: Property results carry the Property ID,
-// project enum results their declared ID, stock enum results
-// their wire ID, inline func results their derived ID.
+// storage projection, in the former table order: Property
+// results carry the Property ID, project enum results their
+// declared ID, stock enum results their wire ID, inline func
+// results their derived ID, entity results their derived
+// entity ID; everything else follows storage.
 func (r *Registry) returnID(h TypeHandle, set dialect.TypeIDs) (dialect.ID, bool) {
-	id, _, ok := contract.RunOrdered(returnCtx{reg: r, h: h, set: set}, returnRules)
-	return id, ok
+	switch p := h.Payload.(type) {
+	case *ScalarTypePayload:
+		if p.Carrier == dialect.BuiltinProperty {
+			if id, ok := r.mirrorTypeID(dialect.BuiltinProperty.Name()); ok {
+				return id, true
+			}
+			// The carrier pin is validated fail-closed at
+			// dialect load; if it ever misses, storage
+			// below applies.
+			if id, ok := pinID(dialect.BuiltinProperty); ok {
+				return id, true
+			}
+		}
+	case *NamedTypePayload:
+		if p.Target.Kind == KindEnum {
+			if p.Target.Origin == OriginProject {
+				if set.HasDeclared {
+					return set.Declared, true
+				}
+			} else if id, ok := r.WireID(p.Target); ok {
+				return id, true
+			}
+		}
+	case *FuncTypePayload:
+		if set.HasDeclared {
+			return set.Declared, true
+		}
+	case *GenericTypePayload:
+		if p.Family == dialect.FamilyEntity && r.hasEditor {
+			if id, ok := r.entityReturnID(p); ok {
+				return id, true
+			}
+		}
+	}
+	if !set.HasStorage {
+		return 0, false
+	}
+	return set.Storage, true
 }
 
-func (x storageCtx) entityStorageID(p *GenericTypePayload) (dialect.ID, bool) {
+func (r *Registry) entityStorageID(h TypeHandle, p *GenericTypePayload) (dialect.ID, bool) {
 	if len(p.Args) == 0 {
 		return pinID(dialect.BuiltinEntity)
 	}
@@ -303,12 +197,12 @@ func (x storageCtx) entityStorageID(p *GenericTypePayload) (dialect.ID, bool) {
 		return 0, false
 	}
 	if np.Target.Kind == KindGraph {
-		return x.reg.DerivedTypeID(x.h)
+		return r.DerivedTypeID(h)
 	}
-	if id, ok := x.reg.declaredOfNamed(arg); ok {
+	if id, ok := r.declaredOfNamed(arg); ok {
 		return id, true
 	}
-	if id, ok := x.reg.WireID(np.Target); ok {
+	if id, ok := r.WireID(np.Target); ok {
 		return id, true
 	}
 	return 0, false
