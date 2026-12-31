@@ -6,18 +6,16 @@ import (
 	"craftland/compiler/internal/dialect"
 )
 
-// pinnedOpcodeCodes is the expected wire code for every opcode,
-// transcribed from the two archived oracles: 27 codes from V1
-// bind/opcodes.go (the semantic authority) plus BitwiseNot=118,
-// which exists only in V3's OB56Opcodes table — V1's binder
-// rejects unary ~, so V1 never emits it; the row stays dormant
-// until a stock probe pins ~ semantics (Phase 6). If a code here
-// changes, both archives must be re-read before touching dialect.
+// pinnedOpcodeCodes is the expected wire code for every opcode:
+// the stock codes (27) plus BitwiseNot=118. Stock rejects unary
+// ~ on int64/float but emits it for int (lab S005), so the
+// BitwiseNot row is live, not dormant. If a code here changes,
+// re-derive it from stock output before touching dialect.
 var pinnedOpcodeCodes = map[dialect.Opcode]uint64{
 	dialect.OpSetLocalVarByIndex:   94,
 	dialect.OpGetLocalVarByIndex:   95,
 	dialect.OpBitwiseCommon:        117,
-	dialect.OpBitwiseNot:           118, // V3-only; see above
+	dialect.OpBitwiseNot:           118, // stock S005; see above
 	dialect.OpProcessCtlIf:         1001,
 	dialect.OpProcessCtlForIndex:   1002,
 	dialect.OpProcessCtlBreak:      1004,
@@ -84,7 +82,7 @@ func TestOpcodeTablePins(t *testing.T) {
 
 // TestOpcodeNamesAndCallers pins the stock classification names
 // and caller display names. Most callers are "Invoke "+Name; the
-// irregulars are stock spellings verified in V1 bind:
+// irregulars are stock spellings:
 // CodeBlock carries no Invoke prefix, GlobalEntity's caller is
 // GetGlobalEntity, and the graph-field opcodes are named
 // Set/GetGraphProperty (their const names keep the shorter
@@ -139,8 +137,7 @@ func TestOpcodeNamesAndCallers(t *testing.T) {
 	}
 }
 
-// TestRequiredOpcodes pins the set emit depends on (V3
-// RequiredOpcodes, cross-checked against V1 emit usage): a
+// TestRequiredOpcodes pins the set emit depends on: a
 // missing or quietly renumbered required opcode must fail here,
 // not at emit time in a project compile.
 func TestRequiredOpcodes(t *testing.T) {

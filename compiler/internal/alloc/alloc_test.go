@@ -14,7 +14,7 @@ import (
 )
 
 // expectedID independently replicates the documented allocation
-// formula (V1 internal/alloc stableHash + StableID): salt probing
+// formula (stableHash + StableID): salt probing
 // over sha256(namespace || 0 || key || 0 || salt), first 8 bytes BE
 // masked with MaxStableID, mapped into [seedEff+1, MaxStableID],
 // skipping reserved and taken IDs. Tests pin the implementation to
@@ -228,10 +228,9 @@ func TestAllocateSet(t *testing.T) {
 	}
 }
 
-// Translated from V1 TestStableSymbolIDsIndependentOfFileOrder
-// AndAdditions (stable_ids_test.go): appending unrelated symbols
-// at the end of the canonical order must not change existing
-// IDs, and derived interning is independent of named allocation.
+// Appending unrelated symbols at the end of the canonical
+// order must not change existing IDs, and derived interning is
+// independent of named allocation.
 func TestAllocateSetIndependentOfAdditions(t *testing.T) {
 	base := []BulkItem{
 		{SpaceType, "project/A.fcc/component/Widget"},

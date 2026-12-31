@@ -6,8 +6,8 @@ import (
 	"craftland/compiler/internal/dialect"
 )
 
-// TestIDDomains pins the Phase 8R ID decision: one physical
-// type, three value domains, one wire conversion pair.
+// TestIDDomains pins the ID model: one physical type, three
+// value domains, one wire conversion pair.
 func TestIDDomains(t *testing.T) {
 	// Wire roundtrip preserves negatives (stock-local IDs) and
 	// sentinels exactly.

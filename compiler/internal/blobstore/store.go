@@ -1,6 +1,5 @@
 // Package blobstore is the single bounded IO boundary for cache
-// blobs (Phase 9.1a, pattern after V2 blobstore D-057 and V1
-// blobcodec DiskCache): content-keyed entries, atomic publish
+// blobs: content-keyed entries, atomic publish
 // via staging-file rename, integrity framing (fail-closed reads
 // delete corrupt entries), try-lock publish/removal so racing
 // processes skip instead of blocking, and age+quota eviction
@@ -48,9 +47,9 @@ type Policy struct {
 	RecentUseGrace time.Duration
 }
 
-// DefaultPolicy returns the reviewed combined budget (V2 D-057
-// values): 1 GiB total, 14-day age expiry, 5-minute grace
-// protecting just-written entries from quota eviction.
+// DefaultPolicy returns the reviewed combined budget:
+// 1 GiB total, 14-day age expiry, 5-minute grace protecting
+// just-written entries from quota eviction.
 func DefaultPolicy(root string) Policy {
 	return Policy{
 		Root: root, MaxBytes: 1 << 30, MaxAge: 14 * 24 * time.Hour,
@@ -92,8 +91,8 @@ func Open(p Policy) (*Store, error) {
 	return s, nil
 }
 
-// DiskCacheKey derives a cache key from ordered parts (V1
-// blobcodec byte format, preserved): SHA-256 over
+// DiskCacheKey derives a cache key from ordered parts (byte
+// format is part of the cache contract): SHA-256 over
 // length-prefixed parts, hex-encoded. Callers pass a format
 // version as the first part so format changes bust cleanly.
 func DiskCacheKey(parts ...string) string {

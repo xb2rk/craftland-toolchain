@@ -4,12 +4,10 @@
 // renumbers a field, this package's schema table is the one place
 // that changes — no consumer keeps its own field numbers.
 //
-// Semantics ported from V3 internal/wire (itself from V1 compwire);
-// the shape is new: V3 keyed Msg by raw int field numbers with
-// []any values, so a wrong-field access compiled fine and failed
-// silently. Here fields are typed handles (Field) and values are a
-// sealed Value union, so misuse is a panic at the call site or a
-// compile error.
+// Fields are typed handles (Field) and values are a sealed
+// Value union, so a wrong-field or wrong-type access is a
+// compile error or a panic at the call site — never a silent
+// encode-time loss.
 package wire
 
 import "encoding/binary"
@@ -42,8 +40,8 @@ func parseVarint(b []byte, i int) (uint64, int) {
 
 // ParseFields splits raw protobuf bytes into ordered RawFields,
 // stopping at the first malformed field and returning the valid
-// prefix. It never panics on malformed input (fuzz-hardened in V3:
-// an overflowing length prefix must not reach make()). Payload
+// prefix. It never panics on malformed input (an overflowing
+// length prefix must not reach make()). Payload
 // slices alias data (no copies — profile: per-field payload
 // copies dominated decode allocations); callers must not mutate
 // the returned Data slices or retain them past the input buffer.

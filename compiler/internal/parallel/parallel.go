@@ -11,9 +11,9 @@ import (
 )
 
 // DefaultWorkers is the default parallelism cap for compile work.
-// Measured on PVZ cold compile (V1): 4 workers beat 8/16
-// (contention grows CPU totals without reducing wall time), so
-// defaults stay modest; callers may still pass explicit counts.
+// Measured on PVZ cold compile: 4 workers beat 8/16 (contention
+// grows CPU totals without reducing wall time), so defaults
+// stay modest; callers may still pass explicit counts.
 func DefaultWorkers() int {
 	n := runtime.NumCPU()
 	if n > 4 {
@@ -28,8 +28,8 @@ func DefaultWorkers() int {
 // Effective maps a caller-configured worker count to the
 // count the pool should run: <=0 means the default cap.
 // Pipeline stages take explicit counts (configurable via
-// backend/studiowrap config, Phase 9.6) instead of reading the
-// default themselves, so tuning stays a caller decision.
+// backend/studiowrap config) instead of reading the default
+// themselves, so tuning stays a caller decision.
 // (Named Effective, not Resolve: lower/emit ban the Resolve
 // selector as a sema resolution entry point.)
 func Effective(workers int) int {

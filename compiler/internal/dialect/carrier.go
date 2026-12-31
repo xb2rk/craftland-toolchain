@@ -10,8 +10,8 @@ import (
 // name (GRAMMAR reserved-type vocabulary). Handles are compared,
 // never spelled strings, outside the name-resolution boundary.
 //
-// Declaration order is load-bearing in two places, inherited from
-// V1's carrier registry: the first block lists the value carriers
+// Declaration order is load-bearing in two places: the first
+// block lists the value carriers
 // in literal-classification precedence order (bool, string, int,
 // int64, Color, float, Vector3, Vector2, Quaternion, BigFloat,
 // object, Type, LocString), and the table below follows the same
@@ -104,9 +104,9 @@ type Carrier struct {
 // carrierTable is the OB56 carrier registry, in BuiltinType
 // declaration order. Pins are stock mirror IDs (BuiltinSymbol.json,
 // StdLibrary.fcc components; see testdata fixture provenance for
-// the three places stock overrules V1/V3: Quaternion 151,
-// LocString 149, Number 7). Required follows V1's
-// validateBuiltinScalars set; every other pinned builtin is
+// the three places stock overrules the old tables: Quaternion
+// 151, LocString 149, Number 7). Required follows the scalar
+// validation set; every other pinned builtin is
 // optional (a mirror may omit it without failing validation).
 var carrierTable = []Carrier{
 	{

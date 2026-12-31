@@ -8,13 +8,10 @@ import (
 	"craftland/compiler/internal/wire"
 )
 
-// Ported from V3 internal/wire/fuzz_test.go, adapted to the typed
-// API (MessageKind instead of schema-name strings, Set/Add instead
-// of map literals). The invariants are V3's fuzz-found ones:
-// decoding arbitrary bytes under any schema must never panic,
-// and decode->encode must be a byte fixpoint — the property that
-// keeps unknown/mismatched stock fields from corrupting on
-// round-trip.
+// Fuzz invariants: decoding arbitrary bytes under any schema
+// must never panic, and decode->encode must be a byte fixpoint
+// — the property that keeps unknown/mismatched stock fields
+// from corrupting on round-trip.
 
 func sampleGraphBytes() []byte {
 	v := wire.NewMsg(wire.MsgVarDef)

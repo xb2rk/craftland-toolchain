@@ -3,15 +3,16 @@
 // is assigned here, deterministically, from a typed namespace and an
 // identity key.
 //
-// WHY keyed hashing (V1 D-047/D-048, semantics ported): a symbol's
-// ID derives from sha256(namespace || key || salt) mapped into
+// WHY keyed hashing: a symbol's ID derives from
+// sha256(namespace || key || salt) mapped into
 // [seedEff+1, dialect.MaxStableID], probing past editor-reserved
 // IDs and collisions. Adding, removing or reordering unrelated
-// symbols therefore never changes an existing ID — the prerequisite
-// for the Phase 9 per-graph cache. A sequential counter would
-// renumber everything after any insertion and is deliberately not
-// used. The hash input format is part of the contract: it is the
-// V1 formula byte for byte, so IDs match the oracle.
+// symbols therefore never changes an existing ID — the
+// prerequisite for the per-graph cache. A sequential counter
+// would renumber everything after any insertion and is
+// deliberately not used. The hash input format is part of the
+// contract: it is the frozen formula byte for byte, so IDs
+// match the oracle.
 //
 // Lifecycle: named spaces (type/prop/event) are allocated by the
 // sema symbol phase; derived types are interned during that phase
@@ -27,5 +28,5 @@
 //
 // An Allocator is not safe for concurrent use; session owns one
 // allocator per compilation and hands it to phases sequentially
-// (parallel lowering is a Phase 9 seam at the session layer).
+// (parallel lowering is a session-layer concern).
 package alloc

@@ -11,7 +11,7 @@ import (
 )
 
 // Space is a named allocation space. The string value is the hash
-// namespace byte-for-byte (V1: "type", "prop", "event"), so it is
+// namespace byte-for-byte ("type", "prop", "event"), so it is
 // part of the ID contract, not a display label.
 type Space string
 
@@ -22,13 +22,13 @@ const (
 )
 
 // FormatVersion identifies the StableHash byte format. Cache
-// keys embed it (Phase 9.1b) so a format change busts L3
-// entries instead of silently reusing numbers from another
-// scheme. Bump only when the hash input format changes.
+// keys embed it so a format change busts L3 entries instead of
+// silently reusing numbers from another scheme. Bump only when
+// the hash input format changes.
 const FormatVersion = "stablehash-v1"
 
-// maxCollisionRounds bounds the keyed-salt probe in StableID
-// (V2 policy lesson): a key whose first 1024 candidate slots are
+// maxCollisionRounds bounds the keyed-salt probe in StableID:
+// a key whose first 1024 candidate slots are
 // all reserved or taken fails closed via Exceeded instead of
 // scanning an unbounded range. With the 2^53-scale span, reaching
 // the bound needs 1024 consecutive collisions for one key.
@@ -83,9 +83,10 @@ func (a *Allocator) Exceeded() bool { return a.exceeded }
 // sha256(namespace || 0 || key || 0 || salt), first 8 bytes
 // big-endian, masked to dialect.MaxStableID. Exported so tests and
 // diagnostics can reproduce candidate IDs from the documented
-// formula (the V1 byte format, preserved for ID parity; the salt
-// is decimal text — V2's binary-salt variant is deliberately not
-// adopted because the byte format is part of the cache contract).
+// formula (the frozen byte format, preserved for ID parity;
+// the salt is decimal text — a binary-salt variant is
+// deliberately not adopted because the byte format is part of
+// the cache contract).
 func StableHash(namespace, key string, salt uint64) uint64 {
 	h := sha256.New()
 	fmt.Fprintf(h, "%s\x00%s\x00%d", namespace, key, salt)

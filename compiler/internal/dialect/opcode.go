@@ -5,8 +5,7 @@ import "fmt"
 // Opcode is the typed handle for one pinned FuncCaller opcode in
 // the OB56 wire ABI. Numeric codes live only in opcodeTable below;
 // emit resolves handles through Code and never writes the numbers
-// itself (the values were scattered literals in V1's bind files
-// before opcodes.go collected them).
+// itself.
 //
 // Declaration order is load-bearing in the same way as
 // BuiltinType: the table must carry exactly one row per handle in
@@ -48,8 +47,8 @@ const (
 )
 
 // Return-type sentinels in the FuncCaller return-type field:
-// -1 (void) and the -2 sub-result marker, pinned as uint64 in V1
-// bind/opcodes.go. They are domain sentinels, not IDs (see
+// -1 (void) and the -2 sub-result marker. They are domain
+// sentinels, not IDs (see
 // ID.IsReturnSentinel); emit converts via ID.Uint64 at the wire
 // boundary. They sit beside the opcode table because emit
 // writes them into the same caller messages.
@@ -73,18 +72,18 @@ type opcodeRow struct {
 }
 
 // opcodeTable is the OB56 opcode registry in Opcode declaration
-// order. Codes are transcribed from V1 bind/opcodes.go; the one
-// V3-only row (BitwiseNot) is flagged at its row. Names are the
-// stock classification spellings — note Set/GetGraphProperty and
+// order. Codes are the stock wire codes; the BitwiseNot row is
+// flagged at its row. Names are the stock classification
+// spellings — note Set/GetGraphProperty and
 // ProcessCtlForLoopRange, where stock names differ from the
-// handle names both archives used.
+// handle names.
 var opcodeTable = []opcodeRow{
 	{Op: OpSetLocalVarByIndex, Name: "SetLocalVarByIndex", Code: 94, Required: true},
 	{Op: OpGetLocalVarByIndex, Name: "GetLocalVarByIndex", Code: 95, Required: true},
 	{Op: OpBitwiseCommon, Name: "BitwiseCommon", Code: 117, Required: true},
-	// BitwiseNot: stock-confirmed Phase 6 (lab S005 output
-	// carries type=118 "Invoke BitwiseNot"; fresh stock probes
-	// reject ~ on int64/float). V1's binder wrongly rejected ~.
+	// BitwiseNot: stock-confirmed (lab S005 output carries
+	// type=118 "Invoke BitwiseNot"; fresh stock probes reject
+	// ~ on int64/float).
 	{Op: OpBitwiseNot, Name: "BitwiseNot", Code: 118, Required: true},
 	{Op: OpProcessCtlIf, Name: "ProcessCtlIf", Code: 1001, Required: true},
 	{Op: OpProcessCtlForIndex, Name: "ProcessCtlForIndex", Code: 1002, Required: true},

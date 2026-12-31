@@ -2,7 +2,7 @@ package dialect
 
 // ScalarKind is the typed scalar vocabulary: the storage category
 // of a builtin type, independent of its pinned mirror ID. Values
-// and assignments follow V3's table (proven by its sema), with
+// and assignments follow the proven scalar table, with
 // carrier-specific facts living on the Carrier row, not here.
 type ScalarKind uint8
 
@@ -114,7 +114,7 @@ const (
 )
 
 // VectorAxis is one typed vector axis member. The set is closed
-// (X/Y/Z): V1's vector binding accepts exactly these spellings at
+// (X/Y/Z): vector binding accepts exactly these spellings at
 // the syntax boundary, and Quaternion intentionally has no axis
 // ABI (its Carrier row carries no Axes).
 type VectorAxis uint8

@@ -7,12 +7,12 @@ import (
 )
 
 // TestImplicitEnumValuesTable pins the reviewed table shape:
-// entry count from the V1 profile extraction and spot values
-// verified against stock manifests (Phase 8 C7).
+// entry count from the profile extraction and spot values
+// verified against stock manifests.
 func TestImplicitEnumValuesTable(t *testing.T) {
 	m := dialect.ImplicitEnumValues()
 	if len(m) != 1325 {
-		t.Fatalf("entries = %d, want 1325 (V1 ob56-1.14.0 profile)", len(m))
+		t.Fatalf("entries = %d, want 1325 (ob56-1.14.0 profile)", len(m))
 	}
 	if v := m["AIType.Regular"]; !v.IsString && v.Integer != 18 {
 		t.Errorf("AIType.Regular = %+v, want integer 18", v)

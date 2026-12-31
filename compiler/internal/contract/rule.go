@@ -4,8 +4,8 @@ package contract
 // ID is the stable machine name (fixtures and, where the domain
 // surfaces it, diagnostics carry it verbatim); Why is a short
 // statement of what the row decides; Source is the anchor the
-// row was derived from (a V1 function, a GRAMMAR section, a
-// probe). Why/Source are data, not prose: long rationale about
+// row was derived from (a reference function, a GRAMMAR
+// section, a probe). Why/Source are data, not prose: long rationale about
 // row ordering belongs in comments at the table, while these
 // fields exist so tests can ratchet that every row carries a
 // justification (unique ID, non-empty Why and Source).

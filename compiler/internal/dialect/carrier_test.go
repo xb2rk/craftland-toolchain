@@ -14,8 +14,8 @@ import (
 // TestCarrierTableCompleteness pins the table's structural
 // invariants: every builtin handle (except Unknown) has exactly
 // one row, names are unique and round-trip through CarrierByName,
-// and declaration order is stable (literal classification order in
-// V1 depended on it).
+// and declaration order is stable (literal classification order
+// depends on it).
 func TestCarrierTableCompleteness(t *testing.T) {
 	builtins := dialect.AllBuiltins()
 	if len(builtins) != 23 {
@@ -57,8 +57,8 @@ func TestCarrierTableCompleteness(t *testing.T) {
 	}
 }
 
-// TestCarrierFacts pins every fact of the 13 V1 value carriers
-// (the D-050 registry) row by row. A fact change must be a
+// TestCarrierFacts pins every fact of the 13 value carriers
+// row by row. A fact change must be a
 // deliberate edit here and in the table, with a GRAMMAR/stock
 // source — never a silent drift.
 func TestCarrierFacts(t *testing.T) {
@@ -187,7 +187,7 @@ func TestCarrierFacts(t *testing.T) {
 }
 
 // TestExtendedBuiltinPins spot-checks the builtins beyond the 13
-// V1 carriers: stock pins (pins.json is the full authority) and
+// value carriers: stock pins (pins.json is the full authority) and
 // the numeric classification of Number/BigFloat.
 func TestExtendedBuiltinPins(t *testing.T) {
 	cases := map[dialect.BuiltinType]struct {

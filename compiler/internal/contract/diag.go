@@ -8,7 +8,7 @@ import (
 
 // Phase identifies the producing pipeline package. The set mirrors
 // the compiler package layout (one phase per diagnostic-emitting
-// package), including alloc and assembly, which V3 lacked.
+// package).
 type Phase string
 
 const (
@@ -40,10 +40,10 @@ const (
 type RuleID string
 
 const (
-	// Phase 1-2 vocabulary owned here. Later phases (sema, alloc,
+	// Foundation vocabulary owned here. Later phases (sema, alloc,
 	// lower, emit, assembly, validate) declare their own RuleID
 	// consts in their owning package; do not grow this list by
-	// anticipated need — V3 declared rules nobody ever emitted.
+	// anticipated need — unemitted rules are rot.
 	RuleSourceRead               RuleID = "source.read"
 	RuleSourcePath               RuleID = "source.path"
 	RuleToolchainLoad            RuleID = "toolchain.load"

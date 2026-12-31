@@ -44,7 +44,7 @@ func TestAllocateSetPureFunctionOfIdentitySet(t *testing.T) {
 	}
 }
 
-// The collision probe is bounded (V2 lesson): when every
+// The collision probe is bounded: when every
 // candidate slot within the bound is reserved, StableID fails
 // closed (0 + Exceeded) instead of scanning forever.
 func TestStableIDBoundedProbeFailsClosed(t *testing.T) {

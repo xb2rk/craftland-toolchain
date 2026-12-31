@@ -11,7 +11,7 @@ import (
 // VarValue constructors for the scalar carriers. These are the
 // exact wire shapes every emitter zone must produce identically,
 // so they live with the schema instead of being rebuilt inline
-// at each site (V1 had them in compwire; V3 kept that placement).
+// at each site.
 
 // LocStringMarker is the stock locstring VarValue marker string,
 // single-sourced here with the other wire constants.
@@ -110,12 +110,11 @@ func incrementDecimal(d string) string {
 
 // VarValueBigFloat encodes already-parsed decimal parts as
 // BigFloatValue (mantissa * 10^exponent; zero fields omitted).
-// Parsing happened exactly once in the frontend (Phase 8R
-// Increment 4): dec is exact (sign, coefficient digits,
-// exponent), and this encoder only applies stock's wire
-// rounding — every BigFloat literal rounds to 18 significant
-// decimal digits before encoding (fresh stock probes P6/P7,
-// Increment 0: 12345678901234567890 -> 123456789012345679e2,
+// Parsing happens exactly once in the frontend: dec is exact
+// (sign, coefficient digits, exponent), and this encoder only
+// applies stock's wire rounding — every BigFloat literal
+// rounds to 18 significant decimal digits before encoding
+// (stock probes P6/P7: 12345678901234567890 -> 123456789012345679e2,
 // pi digits -> 314159265358979324e-17, 0.1 -> 1e-1), so the
 // mantissa always fits a uint64 varint. Rounding is done on
 // the digit string itself (round half up on the first dropped

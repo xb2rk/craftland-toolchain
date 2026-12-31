@@ -5,9 +5,8 @@ import (
 	"slices"
 )
 
-// MessageKind identifies a wire message type. The set mirrors the
-// stock compiler's protobuf layout (V3 Schemas table, cross-checked
-// against V1 compwire field constants).
+// MessageKind identifies a wire message type. The set mirrors
+// the stock compiler's protobuf layout.
 type MessageKind uint8
 
 const (
@@ -98,10 +97,9 @@ type FieldSpec struct {
 	Sub   MessageKind
 }
 
-// IDSpace classifies the numeric IDs a field carries (V1
-// compwire IDFieldSpaces, beside Schemas for the same reason:
-// the graphRow dependency visit and the Phase 6 comparator read
-// spaces from this table, never from hand-copied field numbers).
+// IDSpace classifies the numeric IDs a field carries (beside
+// Schemas: the graphRow dependency visit and the comparator
+// read spaces from this table, never from hand-copied numbers).
 type IDSpace string
 
 const (

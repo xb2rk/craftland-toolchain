@@ -6,8 +6,8 @@ import (
 )
 
 // Digest is a stable SHA-256 content digest, used for snapshot
-// file hashes and generation digests (source/toolchain/dialect in
-// V3 all hash through here).
+// file hashes and generation digests (source/toolchain/dialect
+// all hash through here).
 type Digest [32]byte
 
 func (d Digest) String() string { return hex.EncodeToString(d[:]) }

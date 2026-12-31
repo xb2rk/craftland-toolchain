@@ -15,8 +15,8 @@ const NoFileID FileID = 0
 // the file it is scanning. Precedence rule: when File != NoFileID
 // the snapshot identity (File) is authoritative and Path is display
 // data; Path alone is the fallback for pre-snapshot diagnostics.
-// Producers must never set the two from different files — every
-// consumer in V3 read Path for display and File for identity
+// Producers must never set the two from different files:
+// consumers read Path for display and File for identity
 // lookup, so a disagreement would silently split the two views.
 type Span struct {
 	File      FileID

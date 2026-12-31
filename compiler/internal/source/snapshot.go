@@ -24,11 +24,8 @@ type File struct {
 // assigned 1..n in sorted-path order, so the same input set
 // always yields the same IDs regardless of argument order.
 //
-// Phase 10.2: Snapshot was kept (owner decision) but trimmed to
-// the surface production actually uses — ReadSnapshot + Files.
-// The previous Len/File/ByPath/Digest accessors had no callers
-// outside this package's tests and were deleted; per-file
-// digests remain on File, and set digests are DigestFiles.
+// Surface is deliberately narrow — ReadSnapshot + Files.
+// Per-file digests live on File, and set digests are DigestFiles.
 type Snapshot struct {
 	files []File
 }
@@ -51,8 +48,7 @@ func (s *Snapshot) Files() []File {
 // DigestFiles hashes a file set independent of slice order:
 // sorted paths with per-file digests (computed from bytes when
 // the loader left Digest zero). This is the one owner of the
-// project-snapshot digest (Phase 9.4; previously session's
-// private snapshotDigest): session's L3 cache key and backend's
+// project-snapshot digest: session's L3 cache key and backend's
 // BundleIdentity both consume it via Generation.IdentityParts.
 func DigestFiles(files []File) string {
 	sorted := append([]File(nil), files...)

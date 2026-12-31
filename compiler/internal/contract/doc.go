@@ -2,15 +2,15 @@
 // shared by every compiler phase. It is a leaf package: standard
 // library only, no IO, no phase logic.
 //
-// WHY a Bag instead of a plain []Diagnostic: V3's Collector died
-// unused (zero callers) while five packages reinvented private
-// diag() helpers appending to raw slices, formatting messages with
-// Sprintf at each site. The Bag is therefore the accumulator the
-// pipeline actually passes around: session owns one Bag and hands
-// *Bag to each phase as an out-param; phases report through
-// Errorf/Warningf so formatting, dedupe, and ordering live in one
-// place. A phase returning a bare []Diagnostic re-creates the V3
-// failure mode.
+// WHY a Bag instead of a plain []Diagnostic: without a shared
+// accumulator, packages reinvent private diag() helpers
+// appending to raw slices and formatting with Sprintf at each
+// site. The Bag is the accumulator the pipeline actually
+// passes around: session owns one Bag and hands *Bag to each
+// phase as an out-param; phases report through
+// Errorf/Warningf so formatting, dedupe, and ordering live in
+// one place. A phase returning a bare []Diagnostic re-creates
+// that fragmentation.
 //
 // Ownership and concurrency: a Bag is NOT safe for concurrent use.
 // Parallel workers (a later seam) each own a private Bag; session
@@ -25,7 +25,7 @@
 //
 // RuleID values are owned by the producing package beside its rule
 // table (sema, alloc, lower, ... declare their own consts of this
-// type). This package only declares the Phase 1-2 vocabulary it
+// type). This package only declares the foundation vocabulary it
 // itself needs (source/toolchain/dialect/frontend/session) so the
 // taxonomy is not frozen before its owners exist.
 package contract

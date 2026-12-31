@@ -90,7 +90,7 @@ func TestRawFieldsPreserveOrder(t *testing.T) {
 		t.Fatalf("EncodeFields(ParseFields) = %x, want %x", got, in)
 	}
 	// Malformed tail stops parsing without panicking and keeps
-	// the valid prefix (V3 fuzz-found guards).
+	// the valid prefix.
 	if got := wire.ParseFields([]byte{0x0a, 0x05, 'x'}); len(got) != 0 {
 		t.Fatalf("truncated length payload: got %d fields, want 0", len(got))
 	}
@@ -147,9 +147,9 @@ func TestVarValueConstructors(t *testing.T) {
 	if got := wire.VarValueVector2(0, 0).GetBytes(wire.VarValue_Vector2Value); len(got) != 0 {
 		t.Fatalf("VarValueVector2(0,0) payload = %x, want empty", got)
 	}
-	// Phase 8R Increment 4: the encoder consumes frontend-
-	// parsed decimal parts; spelling rejection moved to the
-	// frontend parse (pinned in frontend/ast literal tests).
+	// The encoder consumes frontend-parsed decimal parts;
+	// spelling rejection lives in the frontend parse (pinned
+	// in frontend/ast literal tests).
 	bigFloatOf := func(text string) *wire.Msg {
 		neg := strings.HasPrefix(text, "-")
 		s := strings.TrimPrefix(text, "-")
@@ -239,7 +239,7 @@ func TestTypedAccessorsAndSetters(t *testing.T) {
 	assertPanics(t, "GetString with foreign field", func() {
 		_ = m.GetString(wire.VarValue_StringValue)
 	})
-	// Nil message accessors stay safe (V3 semantics).
+	// Nil message accessors stay safe.
 	var nilMsg *wire.Msg
 	if nilMsg.GetString(wire.Graph_Name) != "" || nilMsg.Encode() != nil {
 		t.Fatal("nil Msg accessors must return zero values")

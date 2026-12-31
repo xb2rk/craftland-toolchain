@@ -8,8 +8,8 @@ import (
 // Value is one decoded field occurrence. The set of concrete
 // types is sealed to this package; which type is legal for a
 // field is decided by the schema (see Set for the compatibility
-// table). This replaces V3's []any values, where a wrong-typed
-// value compiled silently and vanished at encode time.
+// table). (An untyped []any value would let a wrong-typed
+// value compile silently and vanish at encode time.)
 type Value interface{ isValue() }
 
 // VarintValue is a wire-0 varint value (also bool/enum/ID shaped
@@ -79,8 +79,8 @@ func (m *Msg) specFor(f Field) FieldSpec {
 
 // valueMatchesSpec reports whether concrete value v may be stored
 // under spec. KindMessage accepts message, opaque bytes, and
-// varint forms (V3 encode accepted all three; preserving that
-// permissiveness keeps hand-assembled payloads encodable).
+// varint forms (preserving that permissiveness keeps
+// hand-assembled payloads encodable).
 func valueMatchesSpec(spec FieldSpec, v Value) bool {
 	switch spec.Kind {
 	case KindVarint:
@@ -235,7 +235,7 @@ func (m *Msg) GetMessages(f Field) []*Msg {
 // encoding for the schema kind. A mismatch must be preserved
 // verbatim in Msg.U instead of reinterpreted: reinterpreting
 // discards the original wire type and the encoder then emits a
-// different byte layout, corrupting round-trips (fuzz-found in V3).
+// different byte layout, corrupting round-trips.
 func wireCompatible(spec FieldSpec, wireType int) bool {
 	switch spec.Kind {
 	case KindVarint:
@@ -327,13 +327,12 @@ func unpackVarints(data []byte) []uint64 {
 // fields in ascending number order (stable within a field), with
 // preserved unknown fields interleaved by number. A nil Msg
 // encodes as zero bytes instead of panicking: encoding must never
-// crash the whole compile for an unsupported subtree (V3 baseline
-// incident); producers report such subtrees as diagnostics
-// upstream.
+// crash the whole compile for an unsupported subtree;
+// producers report such subtrees as diagnostics upstream.
 //
 // Values whose concrete type cannot be encoded under their
-// field's schema kind are skipped (V3 behavior for hand-assembled
-// Msgs; Set/Add already reject them for built messages). A
+// field's schema kind are skipped (hand-assembled Msgs only;
+// Set/Add already reject them for built messages). A
 // KindFixed value that is not exactly 4 bytes is skipped rather
 // than emitting malformed bytes.
 func EncodeMsg(m *Msg) []byte {
@@ -361,7 +360,7 @@ func encodeMsgInto(dst []byte, m *Msg, depth int, scratch *[][]byte) []byte {
 	// collect-then-stable-sort emitted known-field values
 	// first on ties; the merge below preserves that order
 	// exactly while writing straight into the output buffer
-	// (Phase 10 tour T2: one pass, no per-value intermediates).
+	// (one pass, no per-value intermediates).
 	unknown := m.U
 	if len(unknown) > 1 {
 		unknown = append([]RawField(nil), m.U...)
@@ -520,8 +519,8 @@ func appendLooseValue(dst []byte, f Field, v Value, packed *[]byte, depth int, s
 
 // GenericDeclarationName renders a Declare=16 generic type
 // declaration's structural name from its tag/arguments
-// (List/Map by family tag). Single owner (Phase 10 tour T10;
-// previously duplicated in validate and parity).
+// (List/Map by family tag). Single owner — validate and
+// parity must not re-derive this rendering.
 func GenericDeclarationName(m *Msg) string {
 	tag, _ := m.GetVar(UgcType_GenericsID)
 	t0, _ := m.GetVar(UgcType_T0ID)
@@ -539,8 +538,8 @@ func GenericDeclarationName(m *Msg) string {
 // DecodeBlob decodes a wrapped UGC blob: it requires the
 // envelope (field 2, length-delimited) and a non-empty payload,
 // then schema-decodes. Returns nil when the envelope is absent
-// or the payload is empty. Single owner (Phase 10.4; previously
-// duplicated in validate and parity).
+// or the payload is empty. Single owner — validate and parity
+// must not re-implement envelope decoding.
 func DecodeBlob(data []byte, kind MessageKind) *Msg {
 	for _, f := range ParseFields(data) {
 		if f.Num == 2 && f.Wire == 2 {
